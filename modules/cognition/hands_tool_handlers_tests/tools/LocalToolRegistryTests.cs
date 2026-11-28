@@ -302,21 +302,36 @@ public sealed class LocalToolRegistryTests : IAsyncDisposable {
         const int n = 500;
         var handlers = Enumerable.Range(0, n).Select(i => CreateHandler($"perf_{i}", $"desc_{i}")).ToList();
 
-        var batchSw = System.Diagnostics.Stopwatch.StartNew();
-        var batchRegistry = new LocalToolRegistry();
-        await batchRegistry.RegisterToolsBatchAsync(handlers);
-        batchSw.Stop();
-        await batchRegistry.DisposeAsync();
-
-        var individualSw = System.Diagnostics.Stopwatch.StartNew();
-        var individualRegistry = new LocalToolRegistry();
-        foreach (var h in handlers) {
-            await individualRegistry.RegisterToolAsync(h);
+        async Task<long> MeasureBatchAsync() {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            await using var registry = new LocalToolRegistry();
+            await registry.RegisterToolsBatchAsync(handlers);
+            sw.Stop();
+            return sw.ElapsedMilliseconds;
         }
-        individualSw.Stop();
-        await individualRegistry.DisposeAsync();
 
-        batchSw.ElapsedMilliseconds.Should().BeLessThanOrEqualTo(individualSw.ElapsedMilliseconds + 5,
-            "批量注册应不慢于逐个注册（允许 5ms 容差）");
+        async Task<long> MeasureIndividualAsync() {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            await using var registry = new LocalToolRegistry();
+            foreach (var h in handlers) {
+                await registry.RegisterToolAsync(h);
+            }
+            sw.Stop();
+            return sw.ElapsedMilliseconds;
+        }
+
+        // 先各跑一次预热，避免 JIT/GC 首轮开销污染 5ms 级比较；测量取 3 轮最小值抵消调度抖动。
+        await MeasureBatchAsync();
+        await MeasureIndividualAsync();
+
+        var batchBest = long.MaxValue;
+        var individualBest = long.MaxValue;
+        for (var round = 0; round < 3; round++) {
+            batchBest = Math.Min(batchBest, await MeasureBatchAsync());
+            individualBest = Math.Min(individualBest, await MeasureIndividualAsync());
+        }
+
+        batchBest.Should().BeLessThanOrEqualTo(individualBest + 5,
+            "批量注册应不慢于逐个注册（3 轮取最小值，允许 5ms 容差）");
     }
 }

@@ -45,16 +45,24 @@ public sealed class SdkControlPlane {
     public IReadOnlyList<string> SupportedSubtypes => _subtypes;
 
     /// <summary>
-    /// 现网可接线的控制面：<c>interrupt</c>（TASK142-B）+ <c>set_permission_mode</c>（TASK143）。
+    /// 现网可接线的控制面：<c>interrupt</c>（TASK142-B）+ <c>set_permission_mode</c>（TASK143）
+    /// + <c>set_model</c>（TASK146）。
     /// </summary>
     /// <param name="applyPermissionMode">
     /// 权限模式应用器（协议字符串 → 实际生效值，<c>null</c> = 未知值或引擎无权限系统）。
     /// 传 <c>null</c> 表示引擎没有权限系统：<c>set_permission_mode</c> 一律回 error 而非假装成功。
     /// </param>
+    /// <param name="applyModel">
+    /// 模型切换应用器（协议字符串 → 实际生效模型或失败原因）；<c>null</c> = 引擎没有模型切换能力，
+    /// <c>set_model</c> 回 error 而非假装成功。
+    /// </param>
     /// <returns>控制面</returns>
-    public static SdkControlPlane CreateDefault(Func<string, string?>? applyPermissionMode) => new([
+    public static SdkControlPlane CreateDefault(
+        Func<string, string?>? applyPermissionMode,
+        Func<string, SdkModelSwitchResult>? applyModel = null) => new([
         new InterruptControlHandler(),
         new SetPermissionModeControlHandler(applyPermissionMode),
+        new SetModelControlHandler(applyModel),
     ]);
 
     /// <summary>

@@ -2,12 +2,13 @@ namespace Host.Tests.Adapters;
 
 /// <summary>
 /// TASK144 — SDK 控制面骨架：锁住「带 request_id 必回包」这条协议不变量，以及
-/// interrupt / set_permission_mode 两个参照实现与现网（TASK142-B/143）语义一致。
-/// <para>本轮骨架**未接线**（<c>NonInteractiveModeRunner</c> 未改），因此这里不测宿主循环，
-/// 只测控制面本身；真机验收留到 Phase 1 接线后按 TASK143 §5 口径做。</para>
+/// interrupt / set_permission_mode 两个参照实现与现网（TASK142-B/143）语义一致；
+/// TASK146 起追加 set_model（第三个 subtype 只加了 handler + 一次注册，共享类型未动）。
+/// <para>这里不测宿主回合循环（进程级证据见 <c>non_deliverables_tools/scripts/</c> 下的探针脚本）。</para>
 /// </summary>
 public sealed class SdkControlPlaneTests {
     private const string PermissionModeSubtype = "set_permission_mode";
+    private const string ModelSubtype = "set_model";
 
     /// <summary>interrupt 必须回空载荷 success，并要求调用方取消在途回合。</summary>
     [Fact]
@@ -32,14 +33,15 @@ public sealed class SdkControlPlaneTests {
     public void UnsupportedSubtype_RepliesErrorWithSameRequestId() {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(null);
 
-        var outcome = plane.Dispatch(Command("r-model", "set_model"));
+        var outcome = plane.Dispatch(Command("r-init", "initialize"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("error");
-        body.RequestId.Should().Be("r-model", "不回原 ID 客户端无法关联");
-        body.Error.Should().Contain("set_model");
+        body.RequestId.Should().Be("r-init", "不回原 ID 客户端无法关联");
+        body.Error.Should().Contain("initialize");
         body.Error.Should().Contain("interrupt", "拒绝原因要列出当前支持什么");
         body.Error.Should().Contain(PermissionModeSubtype);
+        body.Error.Should().Contain(ModelSubtype);
         outcome.Diagnostic.Should().Be(body.Error, "拒绝原因同时要进 stderr 便于本地排查");
     }
 
@@ -104,7 +106,87 @@ public sealed class SdkControlPlaneTests {
     public void SupportedSubtypes_FollowRegistrationOrder() {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(null);
 
-        plane.SupportedSubtypes.Should().Equal("interrupt", PermissionModeSubtype);
+        plane.SupportedSubtypes.Should().Equal("interrupt", PermissionModeSubtype, ModelSubtype);
+    }
+
+    // ── set_model（TASK146）────────────────────────────────────────────────
+
+    /// <summary>成功时必须回**实际生效模型**：别名与 default 都会解析成真实 id。</summary>
+    [Fact]
+    public void SetModel_ReturnsEffectiveModel() {
+        var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(
+            null,
+            _ => JoinCode.Cli.Output.SdkModelSwitchResult.Applied("gpt-4o-mini"));
+
+        var outcome = plane.Dispatch(Command("r-sm", ModelSubtype, model: "mini"));
+
+        var body = Body(outcome);
+        body.Subtype.Should().Be("success");
+        body.Response.Should().ContainKey("model").WhoseValue.Should().Be("gpt-4o-mini", "客户端传的是别名，必须回解析后的真实 id");
+        body.Error.Should().BeNull();
+    }
+
+    /// <summary>
+    /// 缺 model 等价于 <c>default</c>（对齐基准 <c>print.ts</c>：<c>model ?? 'default'</c>）——
+    /// 客户端表达「恢复默认」不必知道当前供应商的默认模型叫什么。
+    /// </summary>
+    [Fact]
+    public void SetModel_MissingModel_TreatedAsDefault() {
+        string? requested = null;
+        var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(
+            null,
+            model => {
+                requested = model;
+                return JoinCode.Cli.Output.SdkModelSwitchResult.Applied("gpt-4o");
+            });
+
+        var outcome = plane.Dispatch(Command("r-sm2", ModelSubtype));
+
+        requested.Should().Be(JoinCode.Cli.Output.SdkModelSwitchApplier.DefaultModelSentinel);
+        Body(outcome).Subtype.Should().Be("success");
+    }
+
+    /// <summary>引擎没有模型切换能力（应用器为 null）时回 error，不假装成功。</summary>
+    [Fact]
+    public void SetModel_NoModelCapability_RepliesError() {
+        var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(null);
+
+        var outcome = plane.Dispatch(Command("r-sm3", ModelSubtype, model: "gpt-4o"));
+
+        var body = Body(outcome);
+        body.Subtype.Should().Be("error");
+        body.Error.Should().Contain("无法应用");
+    }
+
+    /// <summary>应用器给的失败原因原样回给客户端（含已注册清单与注册方法）。</summary>
+    [Fact]
+    public void SetModel_ApplierRejects_RepliesItsReasonVerbatim() {
+        var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(
+            null, _ => JoinCode.Cli.Output.SdkModelSwitchResult.Rejected("模型 'nope' 未注册"));
+
+        var outcome = plane.Dispatch(Command("r-sm4", ModelSubtype, model: "nope"));
+
+        var body = Body(outcome);
+        body.Subtype.Should().Be("error");
+        body.Error.Should().Be("模型 'nope' 未注册");
+        outcome.Diagnostic.Should().Be(body.Error);
+    }
+
+    /// <summary>
+    /// 「成功但结果与请求不同」不能伪装成失败：快速模式占着请求模型时回 success + 实际生效值 + stderr 提醒。
+    /// </summary>
+    [Fact]
+    public void SetModel_SucceededWithWarning_RepliesSuccessAndDiagnostic() {
+        var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(
+            null,
+            _ => JoinCode.Cli.Output.SdkModelSwitchResult.Applied("fast-model", "快速模式开启中"));
+
+        var outcome = plane.Dispatch(Command("r-sm5", ModelSubtype, model: "gpt-4o"));
+
+        var body = Body(outcome);
+        body.Subtype.Should().Be("success");
+        body.Response.Should().ContainKey("model").WhoseValue.Should().Be("fast-model", "回的是下一轮请求真正会用的模型");
+        outcome.Diagnostic.Should().Be("快速模式开启中");
     }
 
     /// <summary>
@@ -173,10 +255,12 @@ public sealed class SdkControlPlaneTests {
     /// <para>用 <c>JsonObject</c> 结构化构造再序列化，不手写 JSON 字符串（JCC1017）。</para>
     /// </summary>
     private static JoinCode.Cli.Output.SdkControlCommand Command(
-        string requestId, string subtype, string? mode = null) {
+        string requestId, string subtype, string? mode = null, string? model = null) {
         var payload = new System.Text.Json.Nodes.JsonObject { ["subtype"] = subtype };
         if (mode is not null)
             payload["mode"] = mode;
+        if (model is not null)
+            payload["model"] = model;
         using var document = System.Text.Json.JsonDocument.Parse(payload.ToJsonString());
         return new JoinCode.Cli.Output.SdkControlCommand {
             RequestId = requestId,

@@ -60,11 +60,24 @@ public sealed record SdkStreamControlResponse {
     /// <param name="requestId">原请求 ID</param>
     /// <param name="effectiveMode">实际生效模式</param>
     /// <returns>应答消息</returns>
-    public static SdkStreamControlResponse Success(string requestId, string effectiveMode) => new() {
+    public static SdkStreamControlResponse Success(string requestId, string effectiveMode) =>
+        Success(requestId, "mode", effectiveMode);
+
+    /// <summary>
+    /// 成功应答 — 带回**实际生效**的某一个字段（键名由协议子类型决定：
+    /// <c>set_permission_mode</c> 用 <c>mode</c>、<c>set_model</c> 用 <c>model</c>）。
+    /// <para>基准侧 <c>response</c> 是开放 record（<c>z.record</c>），带任意键都合法；
+    /// 之所以要带：客户端传的是别名或 <c>default</c>，不回解析后的真实值它就不知道自己换到了什么。</para>
+    /// </summary>
+    /// <param name="requestId">原请求 ID</param>
+    /// <param name="key">字段名</param>
+    /// <param name="value">实际生效值</param>
+    /// <returns>应答消息</returns>
+    public static SdkStreamControlResponse Success(string requestId, string key, string value) => new() {
         Response = new SdkStreamControlResponseBody {
             Subtype = "success",
             RequestId = requestId,
-            Response = new Dictionary<string, string> { ["mode"] = effectiveMode },
+            Response = new Dictionary<string, string> { [key] = value },
         },
     };
 

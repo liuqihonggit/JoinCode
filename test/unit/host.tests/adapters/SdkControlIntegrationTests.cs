@@ -70,12 +70,29 @@ public sealed class SdkControlIntegrationTests {
     [Fact]
     public void UnsupportedSubtype_FromRawLine_RepliesErrorWithSameRequestId() {
         var outcome = Send(
-            """{"type":"control_request","request_id":"m-1","request":{"subtype":"set_model","model":"x"}}""");
+            """{"type":"control_request","request_id":"init-1","request":{"subtype":"initialize"}}""");
 
         var body = outcome.Response.Response;
         body.Subtype.Should().Be("error");
-        body.RequestId.Should().Be("m-1");
-        body.Error.Should().Contain("set_model").And.Contain("interrupt").And.Contain("set_permission_mode");
+        body.RequestId.Should().Be("init-1");
+        body.Error.Should().Contain("initialize").And.Contain("interrupt")
+            .And.Contain("set_permission_mode").And.Contain("set_model");
+    }
+
+    /// <summary>
+    /// set_model：<c>request.model</c> 必须原样穿过解析器到 handler（payload 是 <c>JsonElement</c>，
+    /// 解析器不再为每个 subtype 加字段）—— 应答带回解析后的真实模型 id。
+    /// </summary>
+    [Fact]
+    public void SetModel_FromRawLine_ReportsEffectiveModel() {
+        var outcome = Send(
+            """{"type":"control_request","request_id":"m-ok","request":{"subtype":"set_model","model":"mini"}}""",
+            applyModel: _ => JoinCode.Cli.Output.SdkModelSwitchResult.Applied("gpt-4o-mini"));
+
+        var body = outcome.Response.Response;
+        body.Subtype.Should().Be("success");
+        body.RequestId.Should().Be("m-ok");
+        body.Response.Should().ContainKey("model").WhoseValue.Should().Be("gpt-4o-mini");
     }
 
     /// <summary>
@@ -104,10 +121,12 @@ public sealed class SdkControlIntegrationTests {
 
     /// <summary>原始行 → 解析 → 控制面（解析必须产出命令，避免「解析器悄悄诊断掉」这类回归）。</summary>
     private static JoinCode.Cli.Output.SdkControlOutcome Send(
-        string line, Func<string, string?>? applyPermissionMode = null) {
+        string line,
+        Func<string, string?>? applyPermissionMode = null,
+        Func<string, JoinCode.Cli.Output.SdkModelSwitchResult>? applyModel = null) {
         var parsed = JoinCode.Cli.Output.SdkStreamInputParser.Interpret(line);
         var command = parsed.Control
                       ?? throw new InvalidOperationException($"控制行必须降成 SdkControlCommand：{line}");
-        return JoinCode.Cli.Output.SdkControlPlane.CreateDefault(applyPermissionMode).Dispatch(command);
+        return JoinCode.Cli.Output.SdkControlPlane.CreateDefault(applyPermissionMode, applyModel).Dispatch(command);
     }
 }

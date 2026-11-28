@@ -49,18 +49,21 @@ public sealed class VendorCommand : ChatCommandBase {
         }
 
         // 切换 — 对齐 GUI SetVendorAsync 语义：内存 Vendor + 默认模型跟随 + profile 持久化
-        // WorkflowConfig 是 immutable record，一次性构造新对象后无锁替换引用（避免中间对象）；
-        // 目录缺失（精简启动）降级：默认模型保持原值不跟随（TASK065 补测代理登记 bug —
+        // 原地改而不是 `config with { Provider = ... }`：内核在装配期就把 config.Provider 这个
+        // **引用**交给了请求层（ServiceRegistration.Kernel.cs:15 → 四个 QueryService 每轮读它的
+        // ModelId/Vendor），造新对象只是改了命令上下文里的一份拷贝，请求层永远看不到。
+        // 与 TUI（VendorPickerAssembly.ApplyVendor）同口径，否则「切了供应商」两个入口两种结果。
+        // 已知残余缺口（不属本次范围）：Protocol/Endpoint/Definition 是 init-only，切换后端点仍指向
+        // 旧供应商，需重启进程才完全生效；而 ModelId 现已立即跟随（TASK146 台账记录）。
+        // 目录缺失（精简启动）时默认模型保持原值不跟随（TASK065 补测代理登记 bug —
         // 原 [APP003] 未捕获异常传播 REPL，对齐 ModelCommand/EffortCommand 降级先例）
         var defaultModelId = ResolveCatalog(context)?.GetDefaultModelForProvider(targetValue) ?? string.Empty;
         var currentProvider = config.Provider
             ?? throw new InvalidOperationException("WorkflowConfig 缺少 Provider 配置");
-        var newProvider = currentProvider with {
-            Vendor = targetValue,
-            ModelId = string.IsNullOrEmpty(defaultModelId) ? currentProvider.ModelId : defaultModelId,
-        };
-        config = config with { Provider = newProvider };
-        context.GetCommandServices().WorkflowConfig = config;
+        currentProvider.Vendor = targetValue;
+        if (!string.IsNullOrEmpty(defaultModelId)) {
+            currentProvider.ModelId = defaultModelId;
+        }
 
         if (!string.IsNullOrEmpty(defaultModelId)) {
             var fastModeService = ChatCommandBase.GetService<IFastModeService>(context, typeof(IFastModeService));

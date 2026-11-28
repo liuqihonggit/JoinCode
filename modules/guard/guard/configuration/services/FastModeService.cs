@@ -8,6 +8,15 @@ public sealed partial class FastModeService : ActorBase<FastModeCommand, FastMod
     private bool _isActive;
     private string _fastModelId;
     private string _primaryModelId;
+    /// <summary>
+    /// 模型切换的写回目标 —— 构造期注入的 <see cref="WorkflowConfig.Provider"/>，
+    /// 也就是装配期交给内核的**同一个实例**（<c>ServiceRegistration.Kernel.cs</c> 把 <c>config.Provider</c>
+    /// 传进 <c>AddKernelWithPlugins</c>），而四个 QueryService 每轮请求都读它的 <c>ModelId</c>。
+    /// <para>因此「切模型对后续回合生效」不需要给 QueryService 加钩子，只要原地改这个实例；
+    /// 反过来，只更新本服务的私有字段就等于没切（TASK145 的结论）。</para>
+    /// <para>它不是 Actor 状态：写回必须由调用线程当场完成，见 <see cref="SetPrimaryModel"/>。</para>
+    /// </summary>
+    private readonly ProviderConfig? _provider;
     private readonly TimeSpan _cooldownDuration;
     private readonly ILogger<FastModeService>? _logger;
     private const string CooldownTimerKey = "cooldown";
@@ -30,6 +39,7 @@ public sealed partial class FastModeService : ActorBase<FastModeCommand, FastMod
         ILogger<FastModeService>? logger = null,
         IModelConfigLoader? modelConfigLoader = null) : base(logger: logger) {
         var loader = modelConfigLoader ?? new ModelConfigLoader();
+        _provider = config?.Provider;
         _primaryModelId = config?.Provider?.ModelId ?? loader.GetDefaultModelId(VendorKindEnumConstants.OpenAi);
         _fastModelId = fastModelId ?? loader.GetDefaultFastModelId(VendorKindEnumConstants.OpenAi);
         _cooldownDuration = cooldownDuration ?? TimeSpan.FromMinutes(5);
@@ -129,10 +139,19 @@ public sealed partial class FastModeService : ActorBase<FastModeCommand, FastMod
         TrySend(new SetFastModelCmd(modelId));
     }
 
-    /// <summary>设置主模型标识</summary>
+    /// <summary>
+    /// 设置主模型标识 —— 同时写回请求层当前使用的 Provider 配置
+    /// </summary>
     /// <param name="modelId">模型标识</param>
     public void SetPrimaryModel(string modelId) {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelId);
+        // 写回在调用线程当场完成，不等 Actor 邮箱：请求层下一轮就要读到新值，
+        // 若留到 Consumer 线程再改，「已切模型」的应答与真实请求所用模型之间就有一个窗口
+        // （SDK set_model 回什么都可能骗到客户端）。引用赋值是原子的，最坏情况是
+        // 并发中的那一轮请求仍用旧模型，不会读到半截状态。
+        if (_provider is not null) {
+            _provider.ModelId = modelId;
+        }
         TrySend(new SetPrimaryModelCmd(modelId));
     }
 

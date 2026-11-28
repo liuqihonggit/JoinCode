@@ -54,3 +54,50 @@ public sealed class SetPermissionModeControlHandler : ISdkControlHandler {
             : SdkControlOutcome.Reject(command.RequestId, PermissionModeApplierFactory.DescribeFailure(mode));
     }
 }
+
+/// <summary>
+/// <c>set_model</c> 子类型（TASK146）：解析（别名 / <c>default</c>）→ 校验已注册 → 写回运行期配置 →
+/// 回**实际生效模型**。<c>model</c> 缺省等价于 <c>default</c>（对齐基准
+/// <c>print.ts</c>：<c>message.request.model ?? 'default'</c>）。
+/// <para>接入成本只有本类 + 一次注册 —— payload 里的 <c>model</c> 由 handler 自读，
+/// 不回到共享 DTO 加字段（TASK144 骨架的设计兑现）。</para>
+/// </summary>
+public sealed class SetModelControlHandler : ISdkControlHandler {
+    private readonly Func<string, SdkModelSwitchResult>? _applyModel;
+
+    /// <summary>
+    /// 构造 handler。
+    /// </summary>
+    /// <param name="applyModel">
+    /// 应用器：协议字符串 → 实际生效模型或失败原因；<c>null</c> = 引擎没有模型切换能力。
+    /// </param>
+    public SetModelControlHandler(Func<string, SdkModelSwitchResult>? applyModel) => _applyModel = applyModel;
+
+    /// <summary>协议子类型名。</summary>
+    public string Subtype => "set_model";
+
+    /// <summary>应用模型切换并按实际生效值应答。</summary>
+    /// <param name="command">控制请求（<c>request.model</c> 可缺省）</param>
+    /// <returns>处理结果</returns>
+    public SdkControlOutcome Handle(SdkControlCommand command) {
+        // 缺 model 不是错误：基准侧把「没给」当成「回落到默认模型」，
+        // 客户端表达「恢复默认」不必知道当前供应商的默认模型叫什么。
+        var requested = SdkControlPayload.ReadString(command.Payload, "model");
+        if (string.IsNullOrWhiteSpace(requested))
+            requested = SdkModelSwitchApplier.DefaultModelSentinel;
+
+        if (_applyModel is null)
+            return SdkControlOutcome.Reject(
+                command.RequestId,
+                "set_model 无法应用：引擎未提供模型切换能力（IFastModeService 未注册）。");
+
+        var result = _applyModel(requested);
+        if (result.Error is { } error)
+            return SdkControlOutcome.Reject(command.RequestId, error);
+
+        var outcome = SdkControlOutcome.Acknowledge(
+            command.RequestId, "model", result.ModelId ?? requested);
+        // 成功但结果与请求值不同（快速模式占着请求模型）时，别把它伪装成失败，也别瞒着。
+        return result.Warning is { } warning ? outcome with { Diagnostic = warning } : outcome;
+    }
+}

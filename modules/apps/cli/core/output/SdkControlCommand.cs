@@ -57,8 +57,19 @@ public sealed record SdkControlOutcome {
     /// <param name="requestId">原请求 ID</param>
     /// <param name="effectiveMode">实际生效的模式</param>
     /// <returns>处理结果</returns>
-    public static SdkControlOutcome Acknowledge(string requestId, string effectiveMode) => new() {
-        Response = SdkStreamControlResponse.Success(requestId, effectiveMode),
+    public static SdkControlOutcome Acknowledge(string requestId, string effectiveMode) =>
+        Acknowledge(requestId, "mode", effectiveMode);
+
+    /// <summary>
+    /// 确认收到 — 带回**实际生效**的某一字段（键名由子类型决定：<c>mode</c> / <c>model</c>）。
+    /// 与两参重载的关系：那个是「权限模式」这一具体场景的便捷写法，新子类型别再各加一个重载。
+    /// </summary>
+    /// <param name="requestId">原请求 ID</param>
+    /// <param name="key">字段名</param>
+    /// <param name="value">实际生效值</param>
+    /// <returns>处理结果</returns>
+    public static SdkControlOutcome Acknowledge(string requestId, string key, string value) => new() {
+        Response = SdkStreamControlResponse.Success(requestId, key, value),
     };
 
     /// <summary>取消在途回合 — 应答空载荷，另带取消意图。</summary>

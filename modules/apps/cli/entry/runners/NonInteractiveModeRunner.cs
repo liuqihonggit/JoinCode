@@ -112,8 +112,11 @@ internal static class NonInteractiveModeRunner {
             await PermissionModeApplierFactory.ResolveAsync(sp).ConfigureAwait(false));
         // TASK144 Phase 1：控制行统一走控制面 —— subtype 分派、缺字段判定、未实现拒绝、
         // 「必须回包」兜底都在 SdkControlPlane 内，读循环只负责取消在途回合与写出。
+        // TASK146：set_model 与 /model 共用同一条写回通道（FastModeService.SetPrimaryModel
+        // 原地改内核持有的 ProviderConfig.ModelId），所以下一轮请求直接生效。
         var controlPlane = Cli.Output.SdkControlPlane.CreateDefault(
-            permissionModeApplier is null ? null : mode => permissionModeApplier(mode)?.ToValue());
+            permissionModeApplier is null ? null : mode => permissionModeApplier(mode)?.ToValue(),
+            Cli.Output.SdkModelSwitchApplier.Create(sp));
         // 有界邮箱：SDK 客户端连发多条时背压到 stdin 读取，避免无限堆积（S5 门禁亦禁止 unbounded）。
         var lines = System.Threading.Channels.Channel.CreateBounded<Cli.Output.SdkStreamInputLine>(
             new System.Threading.Channels.BoundedChannelOptions(256) {

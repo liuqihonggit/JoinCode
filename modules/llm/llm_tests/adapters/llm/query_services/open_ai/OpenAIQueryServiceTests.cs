@@ -29,6 +29,30 @@ public class OpenAIQueryServiceTests {
     }
 
     [Fact]
+    public void CreateRequest_AfterRuntimeModelSwitch_UsesNewModel() {
+        // 「运行时换模型对后续回合生效」的请求侧一半：写回侧见
+        // FastModeServiceTests.SetPrimaryModel_Should_Write_Through_To_ProviderConfig。
+        // 若请求模型是构造期快照，写回再及时也只对下一次进程启动有效。
+        var config = new ProviderConfig {
+            Vendor = "openai",
+            ApiKey = "sk-test",
+            ModelId = "old-model",
+            Definition = new FallbackProviderDefinition(ProtocolKind.OpenAiCompatible),
+        };
+        var service = new OpenAIQueryService(config);
+        var history = new MessageList { new(MessageRole.User, "hi") };
+
+        var beforeSwitch = service.CreateRequest(history, null, stream: false, null);
+
+        // 等价于 /model 与 SDK set_model 落地的那一步写回
+        config.ModelId = "new-model";
+        var afterSwitch = service.CreateRequest(history, null, stream: false, null);
+
+        beforeSwitch.Model.Should().Be("old-model");
+        afterSwitch.Model.Should().Be("new-model", "请求模型必须每轮重新读取配置，否则切模型只对重启后的进程生效");
+    }
+
+    [Fact]
     public void CreateRequest_FastMode_UsesFastModelId() {
         var service = CreateService();
         var history = new MessageList();

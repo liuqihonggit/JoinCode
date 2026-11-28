@@ -1,6 +1,6 @@
-# TASK147 — 供应商切换在运行期生效（任务单，未实施）
+# TASK151 — 供应商切换在运行期生效（任务单，未实施）
 
-> 由 [TASK146](TASK146-运行时换模型与set_model接入.md) §6.1 派生。TASK146 已让 `ModelId` 立即跟随，
+> 由 [TASK150](TASK150-运行时换模型与set_model接入.md) §6.1 派生。TASK150 已让 `ModelId` 立即跟随，
 > 但 `Protocol` / `Endpoint` / `Definition` 换不动 —— 本文说明为什么不是「再加一行写回」，
 > 以及要做需要动什么。
 
@@ -8,7 +8,7 @@
 
 会话内执行 `/vendor anthropic`（或 TUI 的供应商选择器）后：
 
-- `WorkflowConfig.Provider.Vendor` / `ModelId` 已改（TASK146 起原地写，请求层能看到）；
+- `WorkflowConfig.Provider.Vendor` / `ModelId` 已改（TASK150 起原地写，请求层能看到）；
 - 但下一轮请求仍发往**启动时那个供应商**的协议与端点，只是模型名换成了新供应商的默认模型。
 
 结果比「没生效」更糟：请求带着 A 供应商的模型名打到 B 供应商的端点。真实 API 会返回
@@ -56,7 +56,7 @@ QueryEngine ──► ProviderRoutingQueryService ──► 按 provider 身份�
 | 4 | pipe 模式不路由 | `AddKernelWithPlugins(providerConfig, pipeConfig)` 下 `IQueryService` 仍是 `PipeQueryService` |
 | 5 | 失败可归因 | 目标供应商缺少 API Key / 定义时，回一条可读错误而不是发到旧端点 |
 
-## 5. 不做时的最小诚实行为（TASK146 已落地）
+## 5. 不做时的最小诚实行为（TASK150 已落地）
 
 `/vendor` 原地改 `Vendor`/`ModelId`，并在输出里明说「协议与端点仍按启动时的配置发请求，重启后完全生效」。
 用户至少知道要重启，而不是对着一个 model-not-found 猜。

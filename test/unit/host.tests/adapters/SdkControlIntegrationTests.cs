@@ -1,7 +1,7 @@
 namespace Host.Tests.Adapters;
 
 /// <summary>
-/// TASK144 Phase 1 — 控制面接线后的**全链**验证：原始 NDJSON 行 → 解析 → 控制面 → 应答。
+/// TASK148 Phase 1 — 控制面接线后的**全链**验证：原始 NDJSON 行 → 解析 → 控制面 → 应答。
 /// <para>与 <see cref="SdkControlPlaneTests"/> 的分工：那边测控制面本身（构造命令直接调 plane），
 /// 这里测「接线没有漏行」—— 解析器不再分派 subtype，只把控制行降成
 /// <see cref="JoinCode.Cli.Output.SdkControlCommand"/>，未实现 subtype 也由 plane 统一回 error。</para>
@@ -65,7 +65,7 @@ public sealed class SdkControlIntegrationTests {
 
     /// <summary>
     /// 未实现 subtype：解析器只降级、不判实现，plane 回 error 并列出当前支持清单。
-    /// 这条是 TASK143 与 TASK144 的语义交界 —— 拒绝文案从此只由注册表生成。
+    /// 这条是 TASK143 与 TASK148 的语义交界 —— 拒绝文案从此只由注册表生成。
     /// </summary>
     [Fact]
     public void UnsupportedSubtype_FromRawLine_RepliesErrorWithSameRequestId() {

@@ -1,7 +1,7 @@
 namespace JoinCode.Cli.Output;
 
 /// <summary>
-/// SDK 控制面（TASK144 骨架）— 按 subtype 注册 <see cref="ISdkControlHandler"/>，把一条
+/// SDK 控制面（TASK148 骨架）— 按 subtype 注册 <see cref="ISdkControlHandler"/>，把一条
 /// <see cref="SdkControlCommand"/> 分发出去，并统一兜住三种「必须回 error」的情形：
 /// 未注册 subtype、subtype 为空、handler 抛异常。
 /// <para>**为什么兜底要放在这里而不是调用方**：现网（TASK142-B/143）这三类判断散在
@@ -46,7 +46,7 @@ public sealed class SdkControlPlane {
 
     /// <summary>
     /// 现网可接线的控制面：<c>interrupt</c>（TASK142-B）+ <c>set_permission_mode</c>（TASK143）
-    /// + <c>set_model</c>（TASK146）。
+    /// + <c>set_model</c>（TASK150）。
     /// </summary>
     /// <param name="applyPermissionMode">
     /// 权限模式应用器（协议字符串 → 实际生效值，<c>null</c> = 未知值或引擎无权限系统）。

@@ -1,7 +1,7 @@
 namespace JoinCode.Cli.Output;
 
 /// <summary>
-/// 一次模型切换的结果（TASK146）— <see cref="ModelId"/> 与 <see cref="Error"/> 互斥：
+/// 一次模型切换的结果（TASK150）— <see cref="ModelId"/> 与 <see cref="Error"/> 互斥：
 /// 成功给实际生效模型，失败给可读原因。<see cref="Warning"/> 是「成功了但结果和你要的不一样」
 /// （快速模式开着时请求仍走快速模型），不能并进 Error，否则客户端会把成功当失败。
 /// </summary>
@@ -19,7 +19,7 @@ public readonly record struct SdkModelSwitchResult(string? ModelId, string? Erro
 }
 
 /// <summary>
-/// 模型切换应用器（TASK146）— 把 <c>control_request/set_model</c> 的协议字符串落到运行期配置。
+/// 模型切换应用器（TASK150）— 把 <c>control_request/set_model</c> 的协议字符串落到运行期配置。
 /// <para><b>为什么会写回就生效</b>：<c>IFastModeService.SetPrimaryModel</c> 原地改的
 /// <c>WorkflowConfig.Provider.ModelId</c> 就是装配期交给内核的那个实例
 /// （<c>ServiceRegistration.Kernel.cs:15</c>），而四个 QueryService 每轮请求都读它的

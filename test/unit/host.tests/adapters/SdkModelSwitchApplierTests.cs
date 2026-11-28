@@ -1,7 +1,7 @@
 namespace Host.Tests.Adapters;
 
 /// <summary>
-/// TASK146 — 模型切换应用器：协议字符串（id / 别名 / <c>default</c>）→ 校验 → 能力降级 → 写回 → 实际生效值。
+/// TASK150 — 模型切换应用器：协议字符串（id / 别名 / <c>default</c>）→ 校验 → 能力降级 → 写回 → 实际生效值。
 /// <para>核心断言是「写回发生在运行期配置上」：只更新内存台账等于没切 —— 请求层读的是
 /// <c>WorkflowConfig.Provider.ModelId</c>（四个 QueryService 每轮读一次）。</para>
 /// <para>快速模式与 effort 的真相取自 <c>IExecutionSettingsProvider</c>（请求侧每轮读它），

@@ -110,9 +110,9 @@ internal static class NonInteractiveModeRunner {
         // 解析失败（引擎未注册 IPermissionChecker）时为 null，控制行会回 error 而不是静默成功。
         var permissionModeApplier = PermissionModeApplierFactory.Create(
             await PermissionModeApplierFactory.ResolveAsync(sp).ConfigureAwait(false));
-        // TASK144 Phase 1：控制行统一走控制面 —— subtype 分派、缺字段判定、未实现拒绝、
+        // TASK148 Phase 1：控制行统一走控制面 —— subtype 分派、缺字段判定、未实现拒绝、
         // 「必须回包」兜底都在 SdkControlPlane 内，读循环只负责取消在途回合与写出。
-        // TASK146：set_model 与 /model 共用同一条写回通道（FastModeService.SetPrimaryModel
+        // TASK150：set_model 与 /model 共用同一条写回通道（FastModeService.SetPrimaryModel
         // 原地改内核持有的 ProviderConfig.ModelId），所以下一轮请求直接生效。
         var controlPlane = Cli.Output.SdkControlPlane.CreateDefault(
             permissionModeApplier is null ? null : mode => permissionModeApplier(mode)?.ToValue(),
@@ -279,7 +279,7 @@ internal static class NonInteractiveModeRunner {
     }
 
     /// <summary>
-    /// 标记本回合被 SDK interrupt 打断（TASK144 真机补）— 幂等：catch 路径与「取消被引擎吞掉」路径都会调用。
+    /// 标记本回合被 SDK interrupt 打断（TASK148 真机补）— 幂等：catch 路径与「取消被引擎吞掉」路径都会调用。
     /// <para>退出码用 <see cref="ExitCode.Interrupted"/>（130）而不是 GeneralError：
     /// 中断不是失败，客户端/脚本可据此区分「被打断」与「跑错了」。</para>
     /// </summary>

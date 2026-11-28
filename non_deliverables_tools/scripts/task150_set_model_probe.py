@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TASK146 真机探针：验证 SDK control_request/set_model 能否让**后续回合真的换模型**。
+"""TASK150 真机探针：验证 SDK control_request/set_model 能否让**后续回合真的换模型**。
 
 为什么需要它：单元测试只能证明「SetPrimaryModel 写回了 WorkflowConfig.Provider.ModelId」
 与「CreateRequest 每轮读它」两半各自成立，拼不出「进程里换模型后下一轮请求体真的变了」。
@@ -7,9 +7,9 @@
 再驱动 jcc 跑两个回合，中间插一条 set_model，最后比对服务端观测到的模型序列。
 
 用法：
-  python task146_set_model_probe.py                # 跑 set_model 场景并断言
-  python task146_set_model_probe.py --server-only  # 只起服务端（手工调试）
-  python task146_set_model_probe.py --keep-log     # 保留 jcc stderr（排查用）
+  python task150_set_model_probe.py                # 跑 set_model 场景并断言
+  python task150_set_model_probe.py --server-only  # 只起服务端（手工调试）
+  python task150_set_model_probe.py --keep-log     # 保留 jcc stderr（排查用）
 
 退出码：0 = 断言全过；1 = 断言失败；2 = 环境/启动错误。
 """
@@ -206,7 +206,7 @@ def _run(port: int, scenario: str) -> tuple[list[dict], list[str | None], int]:
         "--model",
         START_MODEL,
     ]
-    # stderr 必须落文件：jcc 的日志足以写满管道缓冲，把进程卡死在写 stderr 上（TASK144 踩过）。
+    # stderr 必须落文件：jcc 的日志足以写满管道缓冲，把进程卡死在写 stderr 上（TASK148 踩过）。
     err_file = tempfile.TemporaryFile(mode="w+b")
     proc = subprocess.Popen(
         cmd,
@@ -226,7 +226,7 @@ def _run(port: int, scenario: str) -> tuple[list[dict], list[str | None], int]:
         return time.monotonic()
 
     # 读循环要等初始化管道跑完才启动；早于它就绪写进 stdin 的行会被吞掉。
-    # 用未实现 subtype 探测：收到 control_response 即代表控制面就绪（TASK144 的教训）。
+    # 用未实现 subtype 探测：收到 control_response 即代表控制面就绪（TASK148 的教训）。
     rounds = 0
     deadline = time.monotonic() + 150
     while time.monotonic() < deadline and not has_type(events, "control_response"):

@@ -42,7 +42,7 @@ public sealed class FastCommand : ToggleCommandBase {
 
         // 请求侧每轮读 WorkflowConfig.FastMode（ChatOptionsFactory → ExecutionSettingsProvider.FastMode），
         // 所以必须原地改这个实例：`config with { FastMode = true }` 只是换了命令上下文里的拷贝，
-        // 请求层拿的还是旧值（与 /model、/vendor 同一个坑，TASK146）。
+        // 请求层拿的还是旧值（与 /model、/vendor 同一个坑，TASK150）。
         if (config is not null) {
             config.FastMode = true;
         }

@@ -3,7 +3,7 @@ namespace JoinCode.Cli.Output;
 /// <summary>
 /// SDK 流式输入的 control_request（TASK142-B）— 形状取自基准侧
 /// <c>entrypoints/sdk/controlSchemas.ts::SDKControlRequestSchema</c>。
-/// <para>TASK144：<c>request</c> 不再展开成强类型 DTO，而是原样保留为 <c>JsonElement</c> ——
+/// <para>TASK148：<c>request</c> 不再展开成强类型 DTO，而是原样保留为 <c>JsonElement</c> ——
 /// subtype 的字段（<c>mode</c> / <c>model</c> / <c>mcpServers</c>）归各自的
 /// <see cref="ISdkControlHandler"/> 读，新增 subtype 不必回到共享 DTO 上加字段。</para>
 /// </summary>

@@ -137,7 +137,7 @@ public sealed class FastCommandTest {
     /// <summary>
     /// 服务存在时也必须写回 <c>WorkflowConfig.FastMode</c> —— 请求侧每轮读它
     /// （<c>ChatOptionsFactory</c> → <c>ExecutionSettingsProvider.FastMode</c>），
-    /// 只 Activate 内存台账的话「快速模式已启用」是假的：请求仍然发主模型（TASK146）。
+    /// 只 Activate 内存台账的话「快速模式已启用」是假的：请求仍然发主模型（TASK150）。
     /// </summary>
     [Theory]
     [InlineData("on", true)]

@@ -4,6 +4,9 @@ namespace NativeTui.Core.Repl;
 /// 工具主参数映射（消息操作域）— 对齐基准 messageActions.tsx PRIMARY_INPUT（12 工具）：
 /// Bash→command、Read/Write/Edit/NotebookEdit→path、Grep/Glob→pattern、WebFetch→url、
 /// WebSearch→query、Task/Agent→prompt、Tmux→command（args 数组拼接 "tmux a b"）。
+/// 工具名归一（TASK147）：engine bridge 下发槽位 id（read/notebook_edit/web_fetch 等 snake_case 小写），
+/// 基线运行时名（Read/NotebookEdit）与之等价 — 查表前统一 Normalize（小写 + 去下划线/连字符），
+/// 否则真实链路 p 段主参数永不命中。
 /// Args 容错解析（Args 为字符串）：JSON object（JsonDocument 动态字段提取 — AOT 安全）优先，
 /// 解析失败/非 object 形态回退首个双引号内字符串（简写摘要形态兜底）。
 /// 与基准的有意偏离：Agent 的 prompt 优先、description 兜底（本项目引擎 Agent 调用
@@ -11,7 +14,7 @@ namespace NativeTui.Core.Repl;
 /// </summary>
 public static class PrimaryInputMap
 {
-    /// <summary>12 工具主参数表（工具名精确匹配 → 标签 + 字段名集合；ArrayField = 数组拼接特例 Tmux）。</summary>
+    /// <summary>12 工具主参数表（归一工具名 → 标签 + 字段名集合；ArrayField = 数组拼接特例 Tmux）。</summary>
     private static readonly FrozenDictionary<string, ToolPrimaryInput> Map = new Dictionary<string, ToolPrimaryInput>
     {
         ["Read"] = new("path", ["file_path"]),
@@ -26,18 +29,24 @@ public static class PrimaryInputMap
         ["Task"] = new("prompt", ["prompt"]),
         ["Agent"] = new("prompt", ["prompt", "description"]),
         ["Tmux"] = new("command", [], ArrayField: "args"),
-    }.ToFrozenDictionary(StringComparer.Ordinal);
+    }.ToFrozenDictionary(static pair => Normalize(pair.Key), static pair => pair.Value, StringComparer.Ordinal);
+
+    /// <summary>工具名归一 — 小写 + 去下划线/连字符（槽位 id 与运行时名同表；未知工具原样参与判定）。</summary>
+    private static string Normalize(string toolName) =>
+        toolName.Replace("_", string.Empty, StringComparison.Ordinal)
+            .Replace("-", string.Empty, StringComparison.Ordinal)
+            .ToLowerInvariant();
 
     /// <summary>工具是否在主参数映射内（操作条 p 复制段显示依据 — 基准 applies: toolName in PRIMARY_INPUT）。</summary>
-    public static bool Supports(string toolName) => Map.ContainsKey(toolName);
+    public static bool Supports(string toolName) => Map.ContainsKey(Normalize(toolName));
 
     /// <summary>主参数标签（path/command/pattern/…；未映射工具 null — 操作条 "复制 {label}" 文案源）。</summary>
     public static string? LabelOf(string toolName) =>
-        Map.TryGetValue(toolName, out var input) ? input.Label : null;
+        Map.TryGetValue(Normalize(toolName), out var input) ? input.Label : null;
 
     /// <summary>提取工具调用的主参数值（JSON 容错解析 → 字段提取 → 首引号回退；未映射工具/全 miss → null）。</summary>
     public static string? ExtractPrimaryInput(string toolName, string args) =>
-        Map.TryGetValue(toolName, out var input) ? ExtractFromArgs(input, args) : null;
+        Map.TryGetValue(Normalize(toolName), out var input) ? ExtractFromArgs(input, args) : null;
 
     /// <summary>从参数串提取主参数值：合法 JSON object → 字段提取结果（miss 即 null 不回退 — object 内
     /// 首引号是 key，回退会误提取）；解析失败/非 object（简写摘要形态）→ 首引号回退。</summary>

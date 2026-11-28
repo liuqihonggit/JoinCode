@@ -72,7 +72,23 @@ public sealed class InProcessEventConsumerExtensionTests
         Assert.Equal(0, result.HiddenLines);
     }
 
-    /// <summary>超长多行结果（约 122KB）— 预截断防 64MB：RawOutput 截至字符上限 + HiddenLines 大值估算。</summary>
+    /// <summary>TASK146 — 常见 read 输出（40 行/约 2.4KB，超旧 960 字符渲染前缀预算）：RawOutput 必须保全文，
+    /// 点击原地展开才能看到更多行（旧行为截到 960 → 展开零新增行 = 数据丢失）。</summary>
+    [Fact]
+    public void OnToolEnd_ReadOutputBeyondLegacyRenderBudget_KeepsFullRawOutput()
+    {
+        var consumer = new InProcessEventConsumer();
+        var text = string.Join("\n", Enumerable.Range(0, 40).Select(static i => $"line {i} " + new string('x', 50)));
+
+        consumer.OnToolEnd("Read", text, "call-1", isError: false, patch: null);
+
+        var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(consumer.DrainEvents()));
+        Assert.Equal(text, result.RawOutput);
+        Assert.Equal(37, result.HiddenLines);
+    }
+
+    /// <summary>超长多行结果（约 122KB）— 预截断防 64MB：RawOutput 截至 64K 上限 + 尾部截断注记，
+    /// HiddenLines = 存量内容行数 − 3（展开可达行数口径）。</summary>
     [Fact]
     public void OnToolEnd_HugeMultiLineResult_PreTruncatedToLimit()
     {
@@ -82,10 +98,11 @@ public sealed class InProcessEventConsumerExtensionTests
         consumer.OnToolEnd("Bash", hugeResult, "call-1", isError: false, patch: null);
 
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(consumer.DrainEvents()));
-        // 预截断至字符上限（960 = 3 行 × 80 宽 × 4 倍余量 — 对齐基准 maxChars 公式）
-        Assert.Equal(960, result.RawOutput!.Length);
-        // 折叠隐藏行数按估算（ceil(121999/80) ≈ 1525 行 − 3 预览 → 四位数量级大值）
-        Assert.True(result.HiddenLines > 1000, $"隐藏行数应为估算大值，实际 {result.HiddenLines}");
+        Assert.NotNull(result.RawOutput);
+        Assert.StartsWith(hugeResult[..(64 * 1024)], result.RawOutput);
+        Assert.EndsWith("已截断)", result.RawOutput);
+        var storedLines = 1 + result.RawOutput.AsSpan().Count('\n');
+        Assert.Equal(storedLines - 3, result.HiddenLines);
     }
 
     /// <summary>OnDone 带 usage — assistant_message 之后发 TokenUsage（回合收尾汇总行序，与 bridge 侧镜像）。</summary>

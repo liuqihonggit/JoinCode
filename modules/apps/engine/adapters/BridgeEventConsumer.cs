@@ -15,12 +15,13 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     /// <summary>工具结果原始输出预览行数上限（对齐基准 terminal.ts MAX_LINES_TO_SHOW=3 — 超出折叠）。</summary>
     private const int ToolResultPreviewLines = 3;
 
-    /// <summary>工具结果原始输出假定折行宽度（协议无终端宽度回传 — 保守取 80 列，对齐基准 wrapWidth 语义）。</summary>
-    private const int ToolResultAssumedWrapWidth = 80;
+    /// <summary>工具结果原始输出存储上限（字符）— 点击原地展开必须能看全常见输出；
+    /// 旧值 960（= 基准 renderTruncatedContent 的 3 行渲染前缀预算）把数据本身截掉，
+    /// 展开零新增行 = 数据丢失。64K 覆盖常见 read/grep 输出，同时防 64MB dump 撑爆 JSON 事件行。</summary>
+    private const int ToolResultRawOutputLimit = 64 * 1024;
 
-    /// <summary>工具结果原始输出预截断字符上限（对齐基准 maxChars = MAX_LINES × wrapWidth × 4 —
-    /// 防 64MB 原始输出（如二进制 dump）撑爆 JSON 事件行）。</summary>
-    private const int ToolResultRawOutputLimit = ToolResultPreviewLines * ToolResultAssumedWrapWidth * 4;
+    /// <summary>预截断注记 — 追加在截断内容尾部（折叠态只显示前 3 行不可见；展开末行诚实告知缺失）。</summary>
+    private const string ToolResultTruncationNote = "… (输出超出 64K 字符上限，已截断)";
 
     private readonly TextWriter _stdout;
     private readonly Func<long> _wallClock;
@@ -180,9 +181,9 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     /// <summary>
     /// 工具结果原始输出投影（raw_output + hidden_lines）— 多行折叠语义，对齐基准 terminal.ts
     /// renderTruncatedContent：单行结果不投影（summary 已完整表达，旧 JSON golden 零破坏）；
-    /// 多行超预览上限（3+1 行）折叠，hiddenLines = 估算总行数 − 预览上限（预截断时对齐基准
-    /// estimatedRemaining 的 ceil(总长/折行宽) 估算）；超长预截断（960 字符上限）防 64MB
-    /// 原始输出撑爆 JSON 事件行；折叠外仅多 1 行时全显（基准特例 — 4 行直显比折叠提示省一行）。
+    /// 多行超预览上限（3+1 行）折叠，hiddenLines = 存量内容行数 − 预览上限（展开可达行数口径 —
+    /// 不再用全文估算，估算值会让展开名不副实）；超长按 64K 字符上限截断 + 尾行截断注记，
+    /// 防 64MB 原始输出撑爆 JSON 事件行；折叠外仅多 1 行时全显（基准特例 — 4 行直显比折叠提示省一行）。
     /// </summary>
     private static (string? RawOutput, int HiddenLines) ProjectRawOutput(string? resultText) {
         var text = resultText?.TrimEnd();
@@ -191,12 +192,11 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
         }
 
         var preTruncated = text.Length > ToolResultRawOutputLimit;
-        var content = preTruncated ? text[..ToolResultRawOutputLimit] : text;
+        var content = preTruncated
+            ? string.Concat(text.AsSpan(0, ToolResultRawOutputLimit), "\n", ToolResultTruncationNote)
+            : text;
         var contentLines = 1 + content.AsSpan().Count('\n');
-        var estimatedTotalLines = preTruncated
-            ? Math.Max(contentLines, (text.Length + ToolResultAssumedWrapWidth - 1) / ToolResultAssumedWrapWidth)
-            : contentLines;
-        var hiddenLines = estimatedTotalLines - ToolResultPreviewLines;
+        var hiddenLines = contentLines - ToolResultPreviewLines;
         return hiddenLines <= 1
             ? (content, 0)
             : (content, hiddenLines);

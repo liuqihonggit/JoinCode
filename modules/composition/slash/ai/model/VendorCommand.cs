@@ -48,13 +48,25 @@ public sealed class VendorCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        // 切换 — 对齐 GUI SetVendorAsync 语义：内存 Vendor + 默认模型跟随 + profile 持久化
-        // 原地改而不是 `config with { Provider = ... }`：内核在装配期就把 config.Provider 这个
-        // **引用**交给了请求层（ServiceRegistration.Kernel.cs:15 → 四个 QueryService 每轮读它的
-        // ModelId/Vendor），造新对象只是改了命令上下文里的一份拷贝，请求层永远看不到。
-        // 与 TUI（VendorPickerAssembly.ApplyVendor）同口径，否则「切了供应商」两个入口两种结果。
-        // 已知残余缺口（不属本次范围）：Protocol/Endpoint/Definition 是 init-only，切换后端点仍指向
-        // 旧供应商，需重启进程才完全生效；而 ModelId 现已立即跟随（TASK150 台账记录）。
+        var switchService = ChatCommandBase.GetService<IProviderSwitchService>(context, typeof(IProviderSwitchService));
+        if (switchService is not null) {
+            var switched = switchService.SwitchTo(targetValue);
+            if (!switched.Applied) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}{switched.Error}{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+
+            await PersistProfileAsync(context, targetValue).ConfigureAwait(false);
+            TerminalHelper.WriteLine($"已切换供应商: {currentVendor} → {switched.Vendor}" +
+                (string.IsNullOrEmpty(switched.ModelId) ? string.Empty : $"（默认模型: {switched.ModelId}）"));
+            foreach (var note in switched.Notes) {
+                TerminalHelper.WriteLine($"  {note}");
+            }
+            return ChatCommandResult.Continue();
+        }
+
+        // 降级：装配里没有配置域（精简启动/测试装配）时只改 Vendor + 默认模型，并说明重启才完全生效。
+        // 生产路径由 IProviderSwitchService 一次写齐六项（ADR 0170），这里不再重复那套解析。
         // 目录缺失（精简启动）时默认模型保持原值不跟随（TASK065 补测代理登记 bug —
         // 原 [APP003] 未捕获异常传播 REPL，对齐 ModelCommand/EffortCommand 降级先例）
         var defaultModelId = ResolveCatalog(context)?.GetDefaultModelForProvider(targetValue) ?? string.Empty;
@@ -70,17 +82,21 @@ public sealed class VendorCommand : ChatCommandBase {
             fastModeService?.SetPrimaryModel(defaultModelId);
         }
 
-        var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
-        if (configService is not null) {
-            await configService.SetAsync(ConfigKeys.Profile, targetValue, context.CancellationToken).ConfigureAwait(false);
-        }
+        await PersistProfileAsync(context, targetValue).ConfigureAwait(false);
 
         TerminalHelper.WriteLine($"已切换供应商: {currentVendor} → {targetValue}" +
             (string.IsNullOrEmpty(defaultModelId) ? string.Empty : $"（默认模型: {defaultModelId}）"));
-        // 说清哪一半已生效、哪一半要重启：协议/端点/定义在装配期就交给了请求层（QueryService 单例按
-        // ProtocolKind 选定），运行期改不动；不说明的话用户会以为「切了没反应」是自己操作错了。
+        // 说清哪一半已生效、哪一半要重启：这条降级路径不换协议实现。
         TerminalHelper.WriteLine("  协议与端点仍按启动时的配置发请求，重启后完全生效。");
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>持久化 profile — 与 TUI 选择器同一键（<see cref="ConfigKeys.Profile"/>）。</summary>
+    private static async Task PersistProfileAsync(ChatCommandContext context, string vendor) {
+        var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
+        if (configService is not null) {
+            await configService.SetAsync(ConfigKeys.Profile, vendor, context.CancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>模型目录可空解析（catalog 缺失精简启动形态 — 切换降级不跟随默认模型）。</summary>

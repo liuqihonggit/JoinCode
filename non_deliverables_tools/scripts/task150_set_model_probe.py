@@ -34,6 +34,9 @@ JCC = REPO_ROOT / "artifacts" / "bin" / "JoinCode" / "Debug" / "net10.0" / "jcc.
 # 两个 id 都必须在 ~/.jcc/providers_llm/openai/models.json 里注册（否则请求期 GRD016）
 START_MODEL = "gpt-4o-mini"
 SWITCH_MODEL = "gpt-4o"
+# 快速模式场景：主模型必须与快速模型不同，否则「换没换」看不出来
+FAST_PRIMARY_MODEL = "gpt-4o"
+FAST_MODEL = "gpt-4o-mini"
 UNREGISTERED_MODEL = "gpt-9-typo"
 
 
@@ -192,11 +195,21 @@ def run_probe(port: int) -> tuple[list[dict], list[str | None], int]:
 
 
 def run_slash_probe(port: int) -> tuple[list[dict], list[str | None], int]:
-    """slash 入口证据：`/model` 与 `/fast` 走的是命令链（不经 control_request）。"""
+    """slash 入口证据：`/model` 走的是命令链（不经 control_request）。"""
     return _run(port, scenario="slash")
 
 
+def run_fast_probe(port: int) -> tuple[list[dict], list[str | None], int]:
+    """快速模式证据（TASK152）：`/fast on` 之后请求模型必须真的换成快速模型。
+
+    修复前的实测是「配置写了、请求没变」—— 非交互路径没有 ChatOptionsFactory，
+    执行设置到不了请求层（TASK150 §6.2）。
+    """
+    return _run(port, scenario="fast")
+
+
 def _run(port: int, scenario: str) -> tuple[list[dict], list[str | None], int]:
+    primary_model = FAST_PRIMARY_MODEL if scenario == "fast" else START_MODEL
     cmd = [
         str(JCC),
         "--input-format",
@@ -204,7 +217,7 @@ def _run(port: int, scenario: str) -> tuple[list[dict], list[str | None], int]:
         "--output-format",
         "stream-json",
         "--model",
-        START_MODEL,
+        primary_model,
     ]
     # stderr 必须落文件：jcc 的日志足以写满管道缓冲，把进程卡死在写 stderr 上（TASK148 踩过）。
     err_file = tempfile.TemporaryFile(mode="w+b")
@@ -266,7 +279,16 @@ def _run(port: int, scenario: str) -> tuple[list[dict], list[str | None], int]:
         write_line({"type": "user", "message": {"role": "user", "content": text}})
         wait_until(events, lambda e: sum(1 for x in e if x["type"] == "result") > before, settle)
 
-    if scenario == "slash":
+    if scenario == "fast":
+        if not send_turn("第一轮：快速模式关闭时回答一行"):
+            print("[probe] 第一轮超时", file=sys.stderr)
+        send_command("/fast on")
+        if not send_turn("第二轮：/fast on 之后回答一行"):
+            print("[probe] 第二轮超时", file=sys.stderr)
+        send_command("/fast off")
+        if not send_turn("第三轮：/fast off 之后回答一行"):
+            print("[probe] 第三轮超时", file=sys.stderr)
+    elif scenario == "slash":
         # 只验 /model：它走 IFastModeService 写回，能被请求层看到。
         # /fast 不在此列 —— 真机打点显示这条路径的 ChatOptions 不是 ChatOptionsFactory 产出的，
         # 开关改了也到不了请求（台账 §6.2 记为独立缺口，不在这里假装验过）。
@@ -334,8 +356,8 @@ def summarize(events: list[dict]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--scenario", choices=["control", "slash"], default="control",
-                        help="control=SDK control_request/set_model；slash=/model 与 /fast 命令链")
+    parser.add_argument("--scenario", choices=["control", "slash", "fast"], default="control",
+                        help="control=SDK control_request/set_model；slash=/model 命令链；fast=快速模式到不到请求")
     parser.add_argument("--server-only", action="store_true", help="只起服务端")
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--keep-log", action="store_true", help="打印完整 stderr")
@@ -359,7 +381,8 @@ def main() -> int:
         except KeyboardInterrupt:
             return 0
 
-    events, _, exit_code = (run_slash_probe if args.scenario == "slash" else run_probe)(port)
+    runners = {"slash": run_slash_probe, "fast": run_fast_probe}
+    events, _, exit_code = runners.get(args.scenario, run_probe)(port)
     server.shutdown()
     models = log.snapshot()
 
@@ -371,11 +394,8 @@ def main() -> int:
             if event["type"] == "stderr":
                 print(event["raw"])
 
-    checks = (
-        slash_checks(models, events, exit_code)
-        if args.scenario == "slash"
-        else control_checks(models, events, exit_code)
-    )
+    check_builders = {"slash": slash_checks, "fast": fast_checks}
+    checks = check_builders.get(args.scenario, control_checks)(models, events, exit_code)
 
     print("\n[probe] 断言")
     failed = 0
@@ -386,6 +406,23 @@ def main() -> int:
 
     print(f"\n[probe] {'全部通过' if failed == 0 else f'{failed} 条失败'}")
     return 0 if failed == 0 else 1
+
+
+def fast_checks(models, events, exit_code) -> list[tuple[str, bool, str]]:
+    def at(index: int) -> str | None:
+        return models[index] if len(models) > index else None
+
+    first, fast, back = at(0), at(1), at(2)
+    return [
+        ("第一轮用启动模型", first == FAST_PRIMARY_MODEL, f"models[0]={first}"),
+        (
+            "/fast on 之后请求模型换成快速模型（判决性：开关到得了请求）",
+            fast == FAST_MODEL,
+            f"models[1]={fast} 期望 {FAST_MODEL}",
+        ),
+        ("/fast off 之后回到主模型", back == FAST_PRIMARY_MODEL, f"models[2]={back}"),
+        ("进程正常退出", exit_code == 0, f"exit={exit_code}"),
+    ]
 
 
 def control_checks(models, events, exit_code) -> list[tuple[str, bool, str]]:
@@ -446,9 +483,9 @@ def slash_checks(models, events, exit_code) -> list[tuple[str, bool, str]]:
             f"models[1]={models[1] if len(models) > 1 else None}",
         ),
         (
-            "已登记缺口不越界：/fast 不作为本探针的判据",
+            "证据不越界：/fast 由 --scenario fast 单独验证",
             True,
-            "该路径 ChatOptions 非 ChatOptionsFactory 产出，见台账 §6.2",
+            "快速模式判据在 fast 场景（TASK152），本场景只证 /model 链路",
         ),
         ("进程正常退出", exit_code == 0, f"exit={exit_code}"),
     ]

@@ -133,7 +133,7 @@ python non_deliverables_tools/scripts/task150_set_model_probe.py --scenario slas
 | 2 | `/model` 后下一轮请求换模型 | `models[1]=gpt-4o` |
 | 3 | 进程正常退出 | `exit=0` |
 
-（`/fast` 不作为本探针判据，原因见 §6.2 —— 不拿没验过的东西充证据。）
+（`/fast` 不并入本探针判据 —— 它有自己的场景 `--scenario fast`，见 TASK152。）
 
 ### 门禁 D — 风格/顺序门禁不升
 
@@ -168,7 +168,12 @@ dotnet test test/unit/host.tests/Host.Tests.csproj -c Debug --nologo
 `/vendor` 的输出已明说「协议与端点仍按启动时的配置发请求，重启后完全生效」，用户不必对着
 model-not-found 猜。完整修法见 [TASK151](TASK151-供应商切换运行期生效.md)（路由型 QueryService + 5 条验收）。
 
-### 6.2 快速模式开关：写入已修，入口消费未验
+> **已修（2026-11-28）**：TASK151 + [ADR 0170](../adr/0170-runtime-provider-switching.md) 把这一项做完了 ——
+> `Protocol`/`Endpoint`/`Definition` 改为可原地写，`IProviderSwitchService` 成为 `/vendor` 与 TUI 的唯一入口，
+> 非 pipe 路径的 `IQueryService` 外套 `ProviderRoutingQueryService` 按身份指纹重建实现。
+> 进程级证据：切到 anthropic 后下一轮请求从 `/chat/completions` 变成 `/v1/messages`（带 `x-api-key`）。
+
+### 6.2 快速模式开关：写入已修，入口消费未验（2026-11-28 已由 TASK152 修完）
 `/fast` 从前写的是 `config with { FastMode = ... }` 的拷贝（没人读），本轮改成原地写共享实例，
 `ExecutionSettingsProvider.FastMode` 读的就是它。但真机探针给了个更麻烦的事实：
 
@@ -177,12 +182,19 @@ model-not-found 猜。完整修法见 [TASK151](TASK151-供应商切换运行期
 > `ChatOptionsFactory` 产出的（`PreChatMiddleware` 链路没走到）。所以 `/fast` 在这条路径上
 > 即使写对了配置，也到不了请求。
 
-因此：`set_model` 的「实际生效模型」按 `config.FastMode || settings.FastMode` 判（宁可少报「已切」），
-但不拿 `/fast` 当探针判据。谁在非交互路径构造 ChatOptions、要不要让它读执行设置，是独立问题。
+因此：`set_model` 的「实际生效模型」按 `config.FastMode || settings.FastMode` 判（宁可少报「已切」），但不拿 `/fast` 当探针判据。谁在非交互路径构造 ChatOptions、要不要让它读执行设置，是独立问题。
 
-### 6.3 effort 降级同理
+> **已修（2026-11-28）**：[TASK152](TASK152-非交互路径执行设置生效.md) 定位到根因 —— 非交互路径既不经过
+> `ChatOptionsFactory`，也没人给 `QueryOptions.ExecutionOverrides` 赋值；`QueryEngine` 现在直接合并
+> `IExecutionSettingsProvider` 的快速模式/effort。进程级证据：`['gpt-4o','gpt-4o-mini','gpt-4o']`
+> （`/fast on` 后请求真的换成快速模型，`/fast off` 后回到主模型）。
+
+### 6.3 effort 降级同理（读取端已修，进程级证据仍缺）
 `set_model` 已复用 `/model` 的 `SupportsMaxEffort` 降级（写 `IExecutionSettingsProvider.EffortLevel`），
 单测锁住了写入；但「谁来读它」与 §6.2 是同一个待确认项，未取得进程级证据。
+
+> **读取端已修（2026-11-28）**：与 §6.2 同一处（`QueryEngine.MergeProviderExecutionSettings`），
+> 但进程级证据仍缺 —— 探针的判据是请求体 `model`，effort 落在别的字段上，见 TASK152 §5。
 
 ### 6.4 面包屑注入无对应物
 基准 `injectModelSwitchBreadcrumbs` 会把「模型已切换」写进对话上下文，让模型知道工具/能力可能变了。

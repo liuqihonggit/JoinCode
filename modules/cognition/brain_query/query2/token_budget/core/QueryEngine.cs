@@ -599,6 +599,35 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     }
 
     /// <summary>
+    /// 把执行设置提供者（快速模式 / effort）合并进本轮执行设置（TASK152）。
+    /// <para>为什么需要：`ChatService` 路径由 `ChatOptionsFactory` 产出 `ExecutionOverrides`，
+    /// 而 `-p` / SDK 路径直接调本引擎，没有任何地方把「快速模式开着」告诉请求层 —— 于是
+    /// `/fast on` 在这条路径上写了配置却不产生效果（TASK150 §6.2 的实测结论）。</para>
+    /// <para>快速模式需要 fast 模型才算数：只有开关没有模型时保持原样，避免把模型名换成空。</para>
+    /// </summary>
+    /// <param name="settings">本轮已合并聊天侧覆盖的执行设置。</param>
+    /// <param name="provider">执行设置提供者；null（独立宿主/测试）时原样返回。</param>
+    /// <returns>合并后的执行设置。</returns>
+    internal static ChatOptions MergeProviderExecutionSettings(ChatOptions settings, IExecutionSettingsProvider? provider) {
+        if (provider is null)
+            return settings;
+
+        var merged = settings;
+        if (provider.FastMode && !string.IsNullOrEmpty(provider.FastModelId))
+            merged = CloneExecutionSettings(merged, modelId: provider.FastModelId);
+
+        // effort 只在没人指定时补位：显式覆盖已经写进来的值优先级更高。
+        if (merged.EffortLevel is null && provider.EffortLevel != EffortLevel.Auto)
+            merged = CloneExecutionSettings(merged, effortLevel: provider.EffortLevel);
+
+        return merged;
+    }
+
+    /// <summary>延迟解析执行设置提供者 — 独立宿主没有它时返回 null，不影响既有行为。</summary>
+    private IExecutionSettingsProvider? ResolveExecutionSettingsProvider()
+        => _serviceProvider?.GetService<IExecutionSettingsProvider>();
+
+    /// <summary>
     /// 复制执行设置并覆盖 effort/model — 保留延迟工具、思考开关等其余字段（旧实现重建对象时丢失）。
     /// </summary>
     /// <param name="settings">原执行设置。</param>
@@ -644,6 +673,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         // TASK103：ChatService 灰度后端透传原聊天执行设置（温度/思考/延迟工具等），
         // 随后仍允许 QueryOptions 的显式 effort/model 覆盖。
         executionSettings = ApplyExecutionOverrides(executionSettings, context.Options?.ExecutionOverrides);
+        // TASK152：非交互路径（-p / SDK）不经过 ChatService 的 ChatOptionsFactory，
+        // 执行设置（快速模式 / effort）只能从 IExecutionSettingsProvider 直接取。
+        // 放在显式 QueryOptions 覆盖之前 —— 每轮请求指定的 effort/model 仍然优先。
+        executionSettings = MergeProviderExecutionSettings(executionSettings, ResolveExecutionSettingsProvider());
 
         // 对齐 TS executeForkedSkill: 传递 effort 给子智能体
         // 如果 QueryOptions 指定了 EffortLevel，覆盖默认值

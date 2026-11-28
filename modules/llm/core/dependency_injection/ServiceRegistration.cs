@@ -40,7 +40,7 @@ public static partial class ServiceRegistration {
         this IServiceCollection services,
         ProviderConfig providerConfig) {
         EnsureDefaultProvidersRegistered();
-        services.AddSingleton<IQueryService>(sp => CreateQueryService(sp, providerConfig));
+        services.AddSingleton<IQueryService>(sp => CreateRoutedQueryService(sp, providerConfig));
 
         return services;
     }
@@ -89,7 +89,9 @@ public static partial class ServiceRegistration {
         if (pipeEndpoint != null) {
             services.AddPipeQueryService(pipeEndpoint, providerConfig.ApiKey);
         } else {
-            services.AddSingleton<IQueryService>(sp => CreateQueryService(sp, providerConfig));
+            // ADR 0170：非 pipe 路径一律套路由层 —— 运行期切供应商要换协议实现，而 IQueryService
+            // 的引用不能换（17 处构造注入）。pipe 形态的请求由外部进程执行，没有「协议」可切。
+            services.AddSingleton<IQueryService>(sp => CreateRoutedQueryService(sp, providerConfig));
         }
 
         return services;
@@ -104,7 +106,21 @@ public static partial class ServiceRegistration {
         return services;
     }
 
-    private static IQueryService CreateQueryService(IServiceProvider sp, ProviderConfig providerConfig) {
+    /// <summary>
+    /// 路由型装配（ADR 0170）：fallback 装饰器在外、路由层在内，重建的只是最里面的真实现。
+    /// </summary>
+    private static IQueryService CreateRoutedQueryService(IServiceProvider sp, ProviderConfig providerConfig) {
+        var router = new Api.LLM.QueryServices.ProviderRoutingQueryService(
+            providerConfig,
+            cfg => CreateQueryServiceCore(sp, cfg),
+            sp.GetService<ILogger<Api.LLM.QueryServices.ProviderRoutingQueryService>>());
+        return WrapWithFallback(router, sp);
+    }
+
+    /// <summary>
+    /// 按协议创建真实现（不套 fallback 装饰器）—— 路由层重建时复用这里。
+    /// </summary>
+    private static IQueryService CreateQueryServiceCore(IServiceProvider sp, ProviderConfig providerConfig) {
         // TASK100 S3：profile 的 llm-providers 声明是启用集合；未声明该协议就明确拒绝，
         // 而不是落到 default factory 把 A 协议的配置按 B 协议发出去。
         sp.GetService<Api.LLM.QueryServices.Nodes.LlmProviderDeclaration>()?.AssertEnabled(providerConfig.ProtocolKind);
@@ -113,7 +129,7 @@ public static partial class ServiceRegistration {
         var fs = sp.GetService<IFileSystem>();
         var resilientExecutor = CreateLlmResilientExecutor(sp);
         var inner = s_factory.Create(providerConfig, logger: logger, fileSystem: fs, resilientExecutor: resilientExecutor);
-        return WrapWithFallback(inner, sp);
+        return inner;
     }
 
     /// <summary>

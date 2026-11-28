@@ -242,12 +242,18 @@ public sealed class ModelCommand : ChatCommandBase {
         }
 
         // 3. Fast Mode 自动关闭检查 — 对齐 TS handleFastModeAutoOff
-        if (fastModeService is not null && fastModeService.IsFastModeActive) {
-            var provider = GetCurrentProvider(context);
-            if (ResolveModelCatalog(context) is { } catalogFast && !catalogFast.SupportsFastMode(modelId, provider)) {
-                fastModeService.Deactivate();
-                TerminalHelper.WriteLine($"{TerminalColors.Warning}模型 {modelId} 不支持快速模式，已自动关闭{AnsiStyleEnumConstants.Reset}");
+        // 目录缺失（精简启动）时保守跳过能力判定（与列表/切换的降级一致）
+        var targetSupportsFastMode = ResolveModelCatalog(context) is { } catalogFast
+            ? catalogFast.SupportsFastMode(modelId, GetCurrentProvider(context))
+            : true;
+        if (fastModeService is { IsFastModeActive: true } && !targetSupportsFastMode) {
+            // 请求侧读的是 WorkflowConfig.FastMode（ExecutionSettingsProvider.FastMode），
+            // 只 Deactivate 内存台账不够 —— 必须原地清掉开关，否则「已自动关闭」是假的（TASK146）。
+            if (context.GetCommandServices().WorkflowConfig is { } workflowConfig) {
+                workflowConfig.FastMode = false;
             }
+            fastModeService.Deactivate();
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}模型 {modelId} 不支持快速模式，已自动关闭{AnsiStyleEnumConstants.Reset}");
         }
 
         // 4. Effort 自动降级检查 — 对齐 TS effortAutoDowngrade

@@ -172,6 +172,53 @@ public sealed class FastModeServiceTests : IDisposable {
         Assert.Equal(0, eventCount);
     }
 
+    // ── 运行时换模型的唯一生效通道 ────────────────────────────────────────────
+    // 请求层四个 QueryService 每轮都读 Config.ModelId（OpenAIQueryService.cs:274 /
+    // AnthropicQueryService.cs:70 / ResponsesQueryService.cs:292 / JevQueryService.cs:108），
+    // 而 Config 就是装配期传进内核的 WorkflowConfig.Provider 同一实例
+    // （ServiceRegistration.Kernel.cs:15）。所以「切了模型下一轮还发旧模型」的唯一原因，
+    // 是 SetPrimaryModel 只改了 Actor 私有字段、没写回这个实例。下面三条锁死这条通道。
+
+    [Fact]
+    public async Task SetPrimaryModel_Should_Write_Through_To_ProviderConfig() {
+        var config = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "openai", ModelId = "old-model" },
+        };
+        await using var service = new FastModeService(config, fastModelId: "fast-model");
+
+        service.SetPrimaryModel("new-model");
+
+        // 同步可见：调用一返回就写回，不等 Actor 邮箱 —— 否则「已切模型」的应答与
+        // 真实请求所用模型之间存在一个窗口，SDK 侧 set_model 回什么值都不算数。
+        Assert.Equal("new-model", config.Provider.ModelId);
+    }
+
+    [Fact]
+    public async Task SetPrimaryModel_Should_Mutate_The_Same_ProviderConfig_Instance() {
+        // 消费者持的是引用而非拷贝：必须原地改，换新对象（record with）对它不可见。
+        // /vendor 之所以切了供应商不生效，正是因为它用 `config with { Provider = ... }` 造了新对象。
+        var config = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "openai", ModelId = "old-model" },
+        };
+        var providerHeldByQueryService = config.Provider;
+        await using var service = new FastModeService(config, fastModelId: "fast-model");
+
+        service.SetPrimaryModel("new-model");
+
+        Assert.Equal("new-model", providerHeldByQueryService.ModelId);
+        Assert.Same(config.Provider, providerHeldByQueryService);
+    }
+
+    [Fact]
+    public async Task SetPrimaryModel_Without_Config_Should_Only_Update_Actor_State() {
+        // 精简启动与单测形态没有 WorkflowConfig：不得抛，只更新内存状态（既有行为）。
+        await using var service = new FastModeService(config: null, fastModelId: "fast-model");
+
+        service.SetPrimaryModel("gpt-4.1");
+
+        Assert.Equal("gpt-4.1", service.PrimaryModelId);
+    }
+
     public void Dispose() {
         if (_disposed) return;
         _disposed = true;

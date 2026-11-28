@@ -110,6 +110,13 @@ internal static class NonInteractiveModeRunner {
         // 解析失败（引擎未注册 IPermissionChecker）时为 null，控制行会回 error 而不是静默成功。
         var permissionModeApplier = PermissionModeApplierFactory.Create(
             await PermissionModeApplierFactory.ResolveAsync(sp).ConfigureAwait(false));
+        // TASK144 Phase 1：控制行统一走控制面 —— subtype 分派、缺字段判定、未实现拒绝、
+        // 「必须回包」兜底都在 SdkControlPlane 内，读循环只负责取消在途回合与写出。
+        // TASK146：set_model 与 /model 共用同一条写回通道（FastModeService.SetPrimaryModel
+        // 原地改内核持有的 ProviderConfig.ModelId），所以下一轮请求直接生效。
+        var controlPlane = Cli.Output.SdkControlPlane.CreateDefault(
+            permissionModeApplier is null ? null : mode => permissionModeApplier(mode)?.ToValue(),
+            Cli.Output.SdkModelSwitchApplier.Create(sp));
         // 有界邮箱：SDK 客户端连发多条时背压到 stdin 读取，避免无限堆积（S5 门禁亦禁止 unbounded）。
         var lines = System.Threading.Channels.Channel.CreateBounded<Cli.Output.SdkStreamInputLine>(
             new System.Threading.Channels.BoundedChannelOptions(256) {
@@ -129,21 +136,17 @@ internal static class NonInteractiveModeRunner {
                         break;
 
                     var parsed = Cli.Output.SdkStreamInputParser.Interpret(line);
-                    // 拒绝优先：带 request_id 的不合法/未实现指令必须回 error，否则客户端永久等待。
-                    if (parsed.ControlRejection is { } rejection && parsed.ControlRequestId is { } rejectedId) {
-                        Console.Error.WriteLine($"[INPUT] {rejection}");
-                        WriteControlResponse(Cli.Output.SdkStreamControlResponse.Failure(rejectedId, rejection));
-                        Diag.WriteLine($"[RUN] control request {rejectedId} rejected");
-                        continue;
-                    }
-                    if (parsed.IsInterrupt && parsed.ControlRequestId is { } interruptId) {
-                        turnCancellation.CancelActive();
-                        WriteControlResponse(Cli.Output.SdkStreamControlResponse.Success(interruptId));
-                        Diag.WriteLine($"[RUN] control_response sent for {interruptId}");
-                        continue;
-                    }
-                    if (parsed.RequestedPermissionMode is { } requestedMode && parsed.ControlRequestId is { } pmId) {
-                        ApplyPermissionMode(pmId, requestedMode, permissionModeApplier);
+                    // 控制行：一次分发决定「取消 / 诊断 / 应答」三种副作用，应答必定写出
+                    // （outcome.Response 为 required，协议不变量由类型兜住）。
+                    if (parsed.Control is { } control) {
+                        var outcome = controlPlane.Dispatch(control);
+                        if (outcome.CancelActiveTurn)
+                            turnCancellation.CancelActive();
+                        if (outcome.Diagnostic is { } rejection)
+                            Console.Error.WriteLine($"[INPUT] {rejection}");
+                        WriteControlResponse(outcome.Response);
+                        Diag.WriteLine(
+                            $"[RUN] control {control.Subtype} -> {outcome.Response.Response.Subtype} ({control.RequestId})");
                         continue;
                     }
                     if (parsed.Diagnostic is { } diagnostic) {
@@ -180,13 +183,17 @@ internal static class NonInteractiveModeRunner {
             try {
                 await turnPipeline.ExecuteAsync(context, turnCts.Token).ConfigureAwait(false);
             } catch (OperationCanceledException) when (turnCts.IsCancellationRequested) {
-                context.StructuredError = new Cli.Output.CliStructuredError(
-                    "INTERRUPTED", "查询已被 SDK control_request/interrupt 取消",
-                    hint: "确认取消后可用 type=user 提交下一回合", retryable: true);
-                context.ExitCode = (int)ExitCode.GeneralError;
+                MarkInterrupted(context);
             } finally {
                 turnCancellation.ClearActive(turnCts);
             }
+            // 引擎把任务取消吞成「正常结束」（CliSession.StreamResponseAsync 的 WasCancelled 分支只记录不抛，
+            // 单发模式 Ctrl+C 不该算错误），所以只有 CTS 能证明本回合其实被打断。
+            // 不补这一步，SDK 客户端会把截断结果当成功 —— 真机实测：30 个 chunk 只发 2 个就断开，
+            // result 却是 success / is_error=false，客户端无法归因。
+            if (turnCts.IsCancellationRequested)
+                MarkInterrupted(context);
+
             WriteResultMessage(context);
             lastExit = context.ExitCode;
             sawSuccess |= context.ExitCode == 0;
@@ -272,26 +279,16 @@ internal static class NonInteractiveModeRunner {
     }
 
     /// <summary>
-    /// 应用 <c>set_permission_mode</c> 控制行（TASK143）— 成功回实际生效模式（bypass 可能被安全闸拦成别的值），
-    /// 失败回协议 error 分支（含合法值清单）。不中断回合循环。
+    /// 标记本回合被 SDK interrupt 打断（TASK144 真机补）— 幂等：catch 路径与「取消被引擎吞掉」路径都会调用。
+    /// <para>退出码用 <see cref="ExitCode.Interrupted"/>（130）而不是 GeneralError：
+    /// 中断不是失败，客户端/脚本可据此区分「被打断」与「跑错了」。</para>
     /// </summary>
-    /// <param name="requestId">控制请求 ID</param>
-    /// <param name="mode">请求的权限模式（协议字符串）</param>
-    /// <param name="applier">权限模式应用器（null = 引擎无权限系统）</param>
-    private static void ApplyPermissionMode(
-        string requestId,
-        string mode,
-        CliCommands.BridgeServeLoop.PermissionModeApplier? applier) {
-        if (applier?.Invoke(mode) is { } effectiveMode) {
-            WriteControlResponse(Cli.Output.SdkStreamControlResponse.Success(requestId, effectiveMode.ToValue()));
-            Diag.WriteLine($"[RUN] permission mode '{mode}' applied as '{effectiveMode.ToValue()}' for {requestId}");
-            return;
-        }
-
-        // 确定性失败：不回 success —— 否则客户端以为权限已放宽，后续工具调用被拒时无法归因。
-        var failure = PermissionModeApplierFactory.DescribeFailure(mode);
-        WriteControlResponse(Cli.Output.SdkStreamControlResponse.Failure(requestId, failure));
-        Diag.WriteLine($"[RUN] permission mode '{mode}' rejected for {requestId}");
+    /// <param name="context">启动上下文</param>
+    private static void MarkInterrupted(StartupContext context) {
+        context.StructuredError = new Cli.Output.CliStructuredError(
+            "INTERRUPTED", "查询已被 SDK control_request/interrupt 取消",
+            hint: "确认取消后可用 type=user 提交下一回合", retryable: true);
+        context.ExitCode = (int)ExitCode.Interrupted;
     }
 
     /// <summary>写一条控制应答（单次写 + LF，stdout 为纯协议流）。</summary>

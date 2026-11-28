@@ -125,13 +125,31 @@ public sealed class FastCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        // with 表达式创建新 record 赋回 CommandServices,须从服务包读取替换后的配置
+        // 原地改（不再用 with 造新 record）：从命令行服务取到的是同一个实例
         var effectiveConfig = context.GetCommandServices().WorkflowConfig;
         effectiveConfig.Should().NotBeNull();
         Assert.NotNull(effectiveConfig);
         effectiveConfig.FastMode.Should().BeTrue("FastModeService 缺失时应回退设置 WorkflowConfig.FastMode 标志");
         output.Should().Contain("快速模式: 已启用 (使用 fast model)",
             "无服务时模型名回退为占位文案 fast model");
+    }
+
+    /// <summary>
+    /// 服务存在时也必须写回 <c>WorkflowConfig.FastMode</c> —— 请求侧每轮读它
+    /// （<c>ChatOptionsFactory</c> → <c>ExecutionSettingsProvider.FastMode</c>），
+    /// 只 Activate 内存台账的话「快速模式已启用」是假的：请求仍然发主模型（TASK146）。
+    /// </summary>
+    [Theory]
+    [InlineData("on", true)]
+    [InlineData("off", false)]
+    public async Task Execute_WithService_AlsoWritesWorkflowConfigFastMode(string arguments, bool expected) {
+        var config = new WorkflowConfig { FastMode = !expected };
+        var fastMode = CreateFastModeService(active: !expected);
+        var (cmd, context) = Arrange(arguments, fastMode: fastMode, workflowConfig: config);
+
+        await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        config.FastMode.Should().Be(expected, "开关必须写回请求侧读取的那份配置，否则 /fast 只改界面");
     }
 
     [Fact]

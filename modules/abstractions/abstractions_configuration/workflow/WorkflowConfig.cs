@@ -79,7 +79,12 @@ public sealed record WorkflowConfig {
     /// <summary>
     /// 快速模式（使用更小/更快的模型）
     /// </summary>
-    public bool FastMode { get; init; } = false;
+    /// <summary>
+    /// 快速模式开关 — 请求侧每轮读它（<c>ChatOptionsFactory</c> → <c>ExecutionSettingsProvider.FastMode</c>），
+    /// 因此可运行时改：`/fast` 与 `/model` 的自动关闭必须**原地写**这个属性，
+    /// 用 `config with { FastMode = ... }` 只会改命令上下文里的拷贝，请求层永远看不到（TASK146）。
+    /// </summary>
+    public bool FastMode { get; set; } = false;
 
     /// <summary>
     /// 语言偏好 — 对齐 TS settings.json language 键（如 "chinese"/"japanese"），

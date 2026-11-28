@@ -182,6 +182,31 @@ python non_deliverables_tools/scripts/Verify-StyleGate.py
 
 判据：退出 0，且 `总计` ≤ 1821（基线）。
 
+### 门禁 E — interrupt 真机探针（在途 HTTP 是否真被打断）
+
+门禁 C 只能证明「应答正确」：没有在途回合时，interrupt 是一句空话。
+本门禁用可控慢流服务端制造在途请求，验证三件事：应答、回合结论、HTTP 层真实断开。
+
+```bash
+python non_deliverables_tools/scripts/task144_interrupt_probe.py --scenario interrupt
+```
+
+脚本内部：起 OpenAI 兼容 SSE 服务（30 chunk × 300ms ≈ 9s，记录客户端是否中途断开）→
+启动 `jcc --input-format stream-json` → 用控制行探测读循环就绪 → 发 user 行 →
+**等服务端收到请求**后 0.5s 发 `interrupt` → 断言。
+
+| # | 判据 |
+|---|------|
+| 1 | `interrupt` 有且只有一条 `success` 应答 |
+| 2 | `result.is_error=true` 且 `subtype=error_during_execution` |
+| 3 | `interrupt → result` < 3s（远小于剩余流时长） |
+| 4 | 服务端 `aborted=true`（HTTP 在流结束前断开） |
+| 5 | `chunks_sent < chunks_total`（未发完全部 chunk） |
+| 6 | 进程正常退出（非超时） |
+
+对照：`--scenario single` 必须 `exit=0` + `is_error=false` + `aborted=false`，
+证明修复没有把「正常完成」误标成中断。
+
 ### 失败判读
 
 | 现象 | 归因 | 回到哪层 |
@@ -259,3 +284,70 @@ exit=0
 | B 全量 `Host.Tests` | 1460 通过 / 0 失败（26 s） |
 | C 真机（同一 5 条控制行脚本） | `OK 5/5 应答唯一；mode 实际生效值 = plan；stdout 行类型 = ['auth_status','control_response','system']`，exit 0 |
 | D StyleGate | 总计 1821，退出 0 |
+
+### Phase 2 — interrupt 真机深挖（补 TASK142-B 的空白）
+
+TASK142-B 当年只做了 CAS 单测，真机没有可控慢流服务端，所以「interrupt 真能打断在途 HTTP」
+一直是 `[~]`。本轮补上，并且**挖出一个产品缺陷**。
+
+#### 三轮实验记录（前两轮都是红）
+
+| 轮 | 现象 | 归因 |
+|----|------|------|
+| 1 | 探测 78s 无应答、进程挂死 | 探针把 stderr 接成管道却只在进程结束后才读；`JCC_DEBUGLOG=1` 写满管道缓冲，jcc 卡在写 stderr 上。改 `stderr=` 临时文件 |
+| 2 | `result` 在 `interrupt` 之前 0.4s 出现，`is_error=false` | 探针在服务端**请求结束**时才记录，误把「流已跑完」当成「请求刚开始」。改 `state.mark_started()` 在收到请求时置位 |
+| 3 | 服务端 `aborted=true`、`chunks_sent=2/30`，但 `result` 仍是 `success` | **产品缺陷**：取消被引擎吞成正常结束 |
+
+#### 根因（产品侧）
+
+`CliSession.StreamResponseAsync`：
+
+```csharp
+} else if (result.WasCancelled) {
+    Diag.WriteLine("[CliSession] OperationCanceledException (cancelled)");
+    LastResponse = result.Response;   // 只记录，不抛
+}
+```
+
+这是单发模式的设计：用户 Ctrl+C 主动中断，不该算「错误」。但 SDK `interrupt` 语义不同 ——
+客户端显式要求中止，`result` 若报 `success`，它会把**截断的结果当成功**（本轮实测只拿到 `chunk-0`）。
+`NonInteractiveExecuteStep` 的 `catch (OperationCanceledException)` 因此永远不触发。
+
+#### 修复
+
+`NonInteractiveModeRunner` 回合结束后按取消令牌补标（幂等方法 `MarkInterrupted`）：
+
+```csharp
+if (turnCts.IsCancellationRequested)
+    MarkInterrupted(context);
+```
+
+- `StructuredError = INTERRUPTED`（hint：确认取消后可提交下一回合）
+- `ExitCode = ExitCode.Interrupted`（130）—— 中断不是失败，客户端可据此区分「被打断」与「跑错了」
+
+#### 真机证据（门禁 E 全绿）
+
+```
+[probe] jcc exit=130
+  +  0.00s [control_response] success i-1 {}
+  +  0.05s [result] is_error=True subtype=error_during_execution
+          errors=['查询已被 SDK control_request/interrupt 取消']
+[probe] 服务端：[{'chunks_total': 30, 'chunks_sent': 2, 'aborted': True, 'elapsed_ms': 901}]
+[PASS] interrupt 有且只有一条 success 应答
+[PASS] 回合以 error_during_execution 结束
+[PASS] interrupt→result 0.05s < 3s
+[PASS] 服务端在流结束前观察到断开
+[PASS] 未发完全部 chunk
+[PASS] 进程正常退出（非超时）
+```
+
+对照（`--scenario single`，未打断）：`exit=0`、`is_error=false`、`aborted=false`、5/5 chunk 全发 ——
+修复没有误伤正常回合。
+
+回归门禁 C（5 条控制行、无回合）：仍 5/5 应答唯一、`exit=0`。
+
+#### 说明
+
+- 该修复位于 `NonInteractiveModeRunner` 的私有回合循环，**没有单测**（无法从外部构造该循环的取消时序）；
+  验收证据是门禁 E 的进程级断言，脚本已入库可复跑。
+- 单发模式（`-p`）行为不变：`MarkInterrupted` 只在流式输入循环里调用。

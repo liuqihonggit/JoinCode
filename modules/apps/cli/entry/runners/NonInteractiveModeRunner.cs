@@ -180,13 +180,17 @@ internal static class NonInteractiveModeRunner {
             try {
                 await turnPipeline.ExecuteAsync(context, turnCts.Token).ConfigureAwait(false);
             } catch (OperationCanceledException) when (turnCts.IsCancellationRequested) {
-                context.StructuredError = new Cli.Output.CliStructuredError(
-                    "INTERRUPTED", "查询已被 SDK control_request/interrupt 取消",
-                    hint: "确认取消后可用 type=user 提交下一回合", retryable: true);
-                context.ExitCode = (int)ExitCode.GeneralError;
+                MarkInterrupted(context);
             } finally {
                 turnCancellation.ClearActive(turnCts);
             }
+            // 引擎把任务取消吞成「正常结束」（CliSession.StreamResponseAsync 的 WasCancelled 分支只记录不抛，
+            // 单发模式 Ctrl+C 不该算错误），所以只有 CTS 能证明本回合其实被打断。
+            // 不补这一步，SDK 客户端会把截断结果当成功 —— 真机实测：30 个 chunk 只发 2 个就断开，
+            // result 却是 success / is_error=false，客户端无法归因。
+            if (turnCts.IsCancellationRequested)
+                MarkInterrupted(context);
+
             WriteResultMessage(context);
             lastExit = context.ExitCode;
             sawSuccess |= context.ExitCode == 0;
@@ -269,6 +273,19 @@ internal static class NonInteractiveModeRunner {
             hint: "请检查错误日志获取详细信息",
             retryable: false);
         ctx.ExitCode = (int)ExitCode.GeneralError;
+    }
+
+    /// <summary>
+    /// 标记本回合被 SDK interrupt 打断（TASK144 真机补）— 幂等：catch 路径与「取消被引擎吞掉」路径都会调用。
+    /// <para>退出码用 <see cref="ExitCode.Interrupted"/>（130）而不是 GeneralError：
+    /// 中断不是失败，客户端/脚本可据此区分「被打断」与「跑错了」。</para>
+    /// </summary>
+    /// <param name="context">启动上下文</param>
+    private static void MarkInterrupted(StartupContext context) {
+        context.StructuredError = new Cli.Output.CliStructuredError(
+            "INTERRUPTED", "查询已被 SDK control_request/interrupt 取消",
+            hint: "确认取消后可用 type=user 提交下一回合", retryable: true);
+        context.ExitCode = (int)ExitCode.Interrupted;
     }
 
     /// <summary>写一条控制应答（单次写 + LF，stdout 为纯协议流）。</summary>

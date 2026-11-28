@@ -1,7 +1,7 @@
 namespace JoinCode.Cli.Output;
 
 /// <summary>
-/// SDK 控制请求的**执行视图**（TASK144 骨架）— 把一条 <c>control_request</c> 从「JSON 行」降到
+/// SDK 控制请求的**执行视图**（TASK148 骨架）— 把一条 <c>control_request</c> 从「JSON 行」降到
 /// 「request_id + subtype + 原始 request 对象」，让 subtype 的执行方不必认识整行外壳。
 /// <para>为什么 payload 保留 <c>JsonElement</c> 而不逐 subtype 加 DTO 字段：每接一个新 subtype
 /// （<c>set_model</c> 的 <c>model</c>、<c>initialize</c> 的能力清单）都要回到共享 DTO 上加字段，
@@ -24,7 +24,7 @@ public sealed record SdkControlCommand {
 }
 
 /// <summary>
-/// 一条控制请求的处理结果（TASK144 骨架）— <see cref="Response"/> 为 <c>required</c>，
+/// 一条控制请求的处理结果（TASK148 骨架）— <see cref="Response"/> 为 <c>required</c>，
 /// 把「只要对方给了 request_id 就必须回包」这条协议不变量交给类型系统，而不是靠调用方记得。
 /// </summary>
 public sealed record SdkControlOutcome {
@@ -94,7 +94,7 @@ public sealed record SdkControlOutcome {
 }
 
 /// <summary>
-/// 控制请求 payload 的宽松读取（TASK144 骨架）— payload 是客户端给的 JSON，字段缺失、
+/// 控制请求 payload 的宽松读取（TASK148 骨架）— payload 是客户端给的 JSON，字段缺失、
 /// 类型不符都只当作「没给」，由 handler 决定回什么 error，不抛异常。
 /// </summary>
 public static class SdkControlPayload {

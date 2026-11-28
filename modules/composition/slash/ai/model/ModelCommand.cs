@@ -248,7 +248,7 @@ public sealed class ModelCommand : ChatCommandBase {
             : true;
         if (fastModeService is { IsFastModeActive: true } && !targetSupportsFastMode) {
             // 请求侧读的是 WorkflowConfig.FastMode（ExecutionSettingsProvider.FastMode），
-            // 只 Deactivate 内存台账不够 —— 必须原地清掉开关，否则「已自动关闭」是假的（TASK146）。
+            // 只 Deactivate 内存台账不够 —— 必须原地清掉开关，否则「已自动关闭」是假的（TASK150）。
             if (context.GetCommandServices().WorkflowConfig is { } workflowConfig) {
                 workflowConfig.FastMode = false;
             }

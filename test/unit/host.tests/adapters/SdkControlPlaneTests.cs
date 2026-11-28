@@ -1,9 +1,9 @@
 namespace Host.Tests.Adapters;
 
 /// <summary>
-/// TASK144 — SDK 控制面骨架：锁住「带 request_id 必回包」这条协议不变量，以及
+/// TASK148 — SDK 控制面骨架：锁住「带 request_id 必回包」这条协议不变量，以及
 /// interrupt / set_permission_mode 两个参照实现与现网（TASK142-B/143）语义一致；
-/// TASK146 起追加 set_model（第三个 subtype 只加了 handler + 一次注册，共享类型未动）。
+/// TASK150 起追加 set_model（第三个 subtype 只加了 handler + 一次注册，共享类型未动）。
 /// <para>这里不测宿主回合循环（进程级证据见 <c>non_deliverables_tools/scripts/</c> 下的探针脚本）。</para>
 /// </summary>
 public sealed class SdkControlPlaneTests {
@@ -109,7 +109,7 @@ public sealed class SdkControlPlaneTests {
         plane.SupportedSubtypes.Should().Equal("interrupt", PermissionModeSubtype, ModelSubtype);
     }
 
-    // ── set_model（TASK146）────────────────────────────────────────────────
+    // ── set_model（TASK150）────────────────────────────────────────────────
 
     /// <summary>成功时必须回**实际生效模型**：别名与 default 都会解析成真实 id。</summary>
     [Fact]

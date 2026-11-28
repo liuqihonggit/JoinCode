@@ -1,7 +1,7 @@
 namespace JoinCode.Cli.Output;
 
 /// <summary>
-/// 单个 <c>control_request</c> 子类型的处理契约（TASK144 骨架）— 「执行 + 应答」收在一处，
+/// 单个 <c>control_request</c> 子类型的处理契约（TASK148 骨架）— 「执行 + 应答」收在一处，
 /// 由 <see cref="SdkControlPlane"/> 按 <see cref="Subtype"/> 注册分发。
 /// <para>接入一个新 subtype 的最小代价 = 实现本接口 + 构造时注册一行：不必改共享 DTO、
 /// 不必在宿主读循环里加分支，也不必自己记得「必须回包」（由

@@ -77,10 +77,10 @@ public sealed class SdkStreamInputParserTests {
     }
 
     /// <summary>
-    /// TASK142-B / TASK144：控制请求的形状来自基准侧 controlSchemas.ts / structuredIO.ts：
+    /// TASK142-B / TASK148：控制请求的形状来自基准侧 controlSchemas.ts / structuredIO.ts：
     /// <c>{"type":"control_request","request_id":"...","request":{"subtype":"interrupt"}}</c>。
     /// 它不能被当成"非 user 消息"诊断掉，否则 SDK 客户端的 interrupt 永远打不断回合。
-    /// <para>TASK144 起解析器只**降级**成 SdkControlCommand，不再自己分派 subtype。</para>
+    /// <para>TASK148 起解析器只**降级**成 SdkControlCommand，不再自己分派 subtype。</para>
     /// </summary>
     [Fact]
     public void ControlInterrupt_IsRecognizedAsControlLine() {

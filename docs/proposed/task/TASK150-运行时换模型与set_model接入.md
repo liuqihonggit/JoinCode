@@ -1,8 +1,13 @@
-# TASK146 — 运行时换模型真正生效 + SDK `set_model` 接入
+# TASK150 — 运行时换模型真正生效 + SDK `set_model` 接入
 
-> 承接 [TASK145](TASK145-set_model可行性调研.md)（调研结论：运行时换模型未打通）与
-> [TASK144](TASK144-SDK输入侧控制面骨架.md)（控制面骨架：新 subtype 只需注册一个 handler）。
+> 承接 [TASK149](TASK149-set_model可行性调研.md)（调研结论：运行时换模型未打通）与
+> [TASK148](TASK148-SDK输入侧控制面骨架.md)（控制面骨架：新 subtype 只需注册一个 handler）。
 > 基准：`w2` = `origin/main` = `2f23c2b6b`；基准侧源码 `D:\project\claude-code-rust\claude-code-rev-main\src`。
+>
+> **编号说明**：本串任务（骨架 / 调研 / 生效 / 供应商）最初占用 TASK144–147，与同期并行合入的
+> [TASK144](TASK144-思考摘要零时长修复与TUI验收.md)、[TASK145](TASK145-每轮注入提示词透明化.md)、
+> [TASK146](TASK146-鼠标交互面真机验收与工具输出保全文修复.md) 撞号。为免「同一个号指两件事」，
+> 本串整体顺延为 TASK148–151（顺序不变），代码注释、探针脚本名、互链一并改齐；内容未改。
 
 ## 1. 一句话
 
@@ -27,7 +32,7 @@
 |------|--------|--------|
 | `modules/guard/guard/configuration/services/FastModeService.cs` | 构造期存 `_provider = config?.Provider`；`SetPrimaryModel` **在调用线程**写回 `_provider.ModelId` | 唯一入口补齐写回；放在调用线程是为了「应答已切」与「下一轮真的用」之间没有窗口 |
 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`（新） | 协议字符串 → 别名/`default` 解析 → 目录校验 → 能力降级 → 调 `SetPrimaryModel` → 回实际生效模型 | 分辨率与拒绝口径集中一处，handler 只管协议形状 |
-| `modules/apps/cli/core/output/SdkControlHandlers.cs` | 新增 `SetModelControlHandler` | TASK144 骨架兑现：新 subtype = 一个 handler |
+| `modules/apps/cli/core/output/SdkControlHandlers.cs` | 新增 `SetModelControlHandler` | TASK148 骨架兑现：新 subtype = 一个 handler |
 | `modules/apps/cli/core/output/SdkControlPlane.cs` | `CreateDefault` 增 `applyModel` 形参（默认 `null` = 无能力，回 error） | 保持「引擎没能力不假装成功」 |
 | `modules/apps/cli/core/output/SdkControlCommand.cs` / `SdkStreamControlMessage.cs` | `Acknowledge(requestId, key, value)` / `Success(requestId, key, value)` 重载 | 不再为每个 subtype 各加一个重载；`mode` 走同一实现 |
 | `modules/apps/cli/entry/runners/NonInteractiveModeRunner.cs` | 接线 `SdkModelSwitchApplier.Create(sp)` | 一处注入 |
@@ -89,7 +94,7 @@ dotnet test modules/llm/llm_tests/Llm.Tests.csproj -c Debug --nologo \
 ### 门禁 C — 真机（判决性证据：换模型对**后续回合**生效）
 
 ```bash
-python non_deliverables_tools/scripts/task146_set_model_probe.py
+python non_deliverables_tools/scripts/task150_set_model_probe.py
 ```
 
 脚本自建 OpenAI 兼容 SSE 服务端，记录**每个请求体的 `model` 字段**，驱动 `jcc
@@ -117,7 +122,7 @@ python non_deliverables_tools/scripts/task146_set_model_probe.py
 ### 门禁 C2 — 真机（slash 入口：`/model` 也必须影响后续回合）
 
 ```bash
-python non_deliverables_tools/scripts/task146_set_model_probe.py --scenario slash
+python non_deliverables_tools/scripts/task150_set_model_probe.py --scenario slash
 ```
 
 同一条服务端观测通道，但入口换成命令链（`user` 行 `/model gpt-4o`，不经 `control_request`）：
@@ -128,7 +133,7 @@ python non_deliverables_tools/scripts/task146_set_model_probe.py --scenario slas
 | 2 | `/model` 后下一轮请求换模型 | `models[1]=gpt-4o` |
 | 3 | 进程正常退出 | `exit=0` |
 
-（`/fast` 不作为本探针判据，原因见 §6.2 —— 不拿没验过的东西充证据。）
+（`/fast` 不并入本探针判据 —— 它有自己的场景 `--scenario fast`，见 TASK152。）
 
 ### 门禁 D — 风格/顺序门禁不升
 
@@ -151,7 +156,7 @@ dotnet test test/unit/host.tests/Host.Tests.csproj -c Debug --nologo
 
 ## 6. 残余缺口（明确记录，不当已完成）
 
-### 6.1 供应商切换只生效一半（→ 独立任务单 TASK147）
+### 6.1 供应商切换只生效一半（→ 独立任务单 TASK151）
 `/vendor` 现在与 TUI 同口径地原地改 `Provider.Vendor/ModelId`，但 `Protocol` / `Endpoint` /
 `Definition` 换不动，切换后请求会带着新供应商的模型名打到旧端点。不是「再加一行写回」能解决的：
 
@@ -161,9 +166,14 @@ dotnet test test/unit/host.tests/Host.Tests.csproj -c Debug --nologo
 - `Protocol`/`Endpoint`/`Definition` 是 `init`-only，且 `Definition` 缺了 `QueryServiceBase` 直接抛。
 
 `/vendor` 的输出已明说「协议与端点仍按启动时的配置发请求，重启后完全生效」，用户不必对着
-model-not-found 猜。完整修法见 [TASK147](TASK147-供应商切换运行期生效.md)（路由型 QueryService + 5 条验收）。
+model-not-found 猜。完整修法见 [TASK151](TASK151-供应商切换运行期生效.md)（路由型 QueryService + 5 条验收）。
 
-### 6.2 快速模式开关：写入已修，入口消费未验
+> **已修（2026-11-28）**：TASK151 + [ADR 0170](../adr/0170-runtime-provider-switching.md) 把这一项做完了 ——
+> `Protocol`/`Endpoint`/`Definition` 改为可原地写，`IProviderSwitchService` 成为 `/vendor` 与 TUI 的唯一入口，
+> 非 pipe 路径的 `IQueryService` 外套 `ProviderRoutingQueryService` 按身份指纹重建实现。
+> 进程级证据：切到 anthropic 后下一轮请求从 `/chat/completions` 变成 `/v1/messages`（带 `x-api-key`）。
+
+### 6.2 快速模式开关：写入已修，入口消费未验（2026-11-28 已由 TASK152 修完）
 `/fast` 从前写的是 `config with { FastMode = ... }` 的拷贝（没人读），本轮改成原地写共享实例，
 `ExecutionSettingsProvider.FastMode` 读的就是它。但真机探针给了个更麻烦的事实：
 
@@ -172,12 +182,19 @@ model-not-found 猜。完整修法见 [TASK147](TASK147-供应商切换运行期
 > `ChatOptionsFactory` 产出的（`PreChatMiddleware` 链路没走到）。所以 `/fast` 在这条路径上
 > 即使写对了配置，也到不了请求。
 
-因此：`set_model` 的「实际生效模型」按 `config.FastMode || settings.FastMode` 判（宁可少报「已切」），
-但不拿 `/fast` 当探针判据。谁在非交互路径构造 ChatOptions、要不要让它读执行设置，是独立问题。
+因此：`set_model` 的「实际生效模型」按 `config.FastMode || settings.FastMode` 判（宁可少报「已切」），但不拿 `/fast` 当探针判据。谁在非交互路径构造 ChatOptions、要不要让它读执行设置，是独立问题。
 
-### 6.3 effort 降级同理
+> **已修（2026-11-28）**：[TASK152](TASK152-非交互路径执行设置生效.md) 定位到根因 —— 非交互路径既不经过
+> `ChatOptionsFactory`，也没人给 `QueryOptions.ExecutionOverrides` 赋值；`QueryEngine` 现在直接合并
+> `IExecutionSettingsProvider` 的快速模式/effort。进程级证据：`['gpt-4o','gpt-4o-mini','gpt-4o']`
+> （`/fast on` 后请求真的换成快速模型，`/fast off` 后回到主模型）。
+
+### 6.3 effort 降级同理（读取端已修，进程级证据仍缺）
 `set_model` 已复用 `/model` 的 `SupportsMaxEffort` 降级（写 `IExecutionSettingsProvider.EffortLevel`），
 单测锁住了写入；但「谁来读它」与 §6.2 是同一个待确认项，未取得进程级证据。
+
+> **读取端已修（2026-11-28）**：与 §6.2 同一处（`QueryEngine.MergeProviderExecutionSettings`），
+> 但进程级证据仍缺 —— 探针的判据是请求体 `model`，effort 落在别的字段上，见 TASK152 §5。
 
 ### 6.4 面包屑注入无对应物
 基准 `injectModelSwitchBreadcrumbs` 会把「模型已切换」写进对话上下文，让模型知道工具/能力可能变了。
@@ -188,7 +205,7 @@ model-not-found 猜。完整修法见 [TASK147](TASK147-供应商切换运行期
 的 `response.model` 知道结果。
 
 ### 6.6 仍未接入的 subtype
-`initialize`（能力协商）、`mcp_*`、`get_context_usage`、`rewind_files`、多模态输入 —— 与 TASK144 §5 一致。
+`initialize`（能力协商）、`mcp_*`、`get_context_usage`、`rewind_files`、多模态输入 —— 与 TASK148 §5 一致。
 
 ## 7. 诚实提示：哪些是本轮验过的、哪些没验
 

@@ -57,6 +57,45 @@ public sealed class VendorPickerAssemblyTests
         Assert.Equal(("profile", "deepseek"), configService.LastSet);
     }
 
+    /// <summary>生产路径 — 装配里有切换服务时整条链交给它（协议/端点/定义一起换，与 /vendor 同一入口）。</summary>
+    [Fact]
+    public void ApplyVendor_WithSwitchService_DelegatesAndPersistsEffectiveVendor()
+    {
+        var config = new WorkflowConfig { Provider = new ProviderConfig { Vendor = "zhipu" } };
+        var configService = new FakeConfigurationService();
+        var switchService = new FakeSwitchService(ProviderSwitchResult.Switched("deepseek", "ds-model", []));
+        var services = new ServiceCollection()
+            .AddSingleton(config)
+            .AddSingleton<IConfigurationService>(configService)
+            .AddSingleton<IProviderSwitchService>(switchService)
+            .BuildServiceProvider();
+
+        var result = VendorPickerAssembly.ApplyVendor(services, "deepseek");
+
+        Assert.Equal("deepseek", result?.Vendor);
+        Assert.Equal("deepseek", switchService.LastRequested);
+        Assert.Equal(("profile", "deepseek"), configService.LastSet);
+    }
+
+    /// <summary>拒绝路径 — 切换服务拒绝时不写 profile（否则下次启动按一个没切成功的供应商起来）。</summary>
+    [Fact]
+    public void ApplyVendor_WithSwitchServiceRejected_DoesNotPersist()
+    {
+        var config = new WorkflowConfig { Provider = new ProviderConfig { Vendor = "zhipu" } };
+        var configService = new FakeConfigurationService();
+        var switchService = new FakeSwitchService(ProviderSwitchResult.Rejected("未知供应商 'bogus'"));
+        var services = new ServiceCollection()
+            .AddSingleton(config)
+            .AddSingleton<IConfigurationService>(configService)
+            .AddSingleton<IProviderSwitchService>(switchService)
+            .BuildServiceProvider();
+
+        var result = VendorPickerAssembly.ApplyVendor(services, "bogus");
+
+        Assert.False(result?.Applied ?? true);
+        Assert.Null(configService.LastSet);
+    }
+
     /// <summary>当前供应商解析 — WorkflowConfig DI 单例优先于环境变量（vendor 切换后实时）。</summary>
     [Fact]
     public void CurrentVendor_PrefersWorkflowConfigOverEnvironment()
@@ -85,5 +124,17 @@ public sealed class VendorPickerAssemblyTests
         public Task<bool> SetAsync(string key, string value, SettingSource source, string? appStateKey, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<bool> RemoveAsync(string key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Dictionary<string, string>> GetAllAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    /// <summary>切换服务假体 — 只记请求与返回预设结果，真实切换逻辑在 ProviderSwitchServiceTests 里验。</summary>
+    private sealed class FakeSwitchService(ProviderSwitchResult result) : IProviderSwitchService
+    {
+        public string? LastRequested { get; private set; }
+
+        public ProviderSwitchResult SwitchTo(string vendor)
+        {
+            LastRequested = vendor;
+            return result;
+        }
     }
 }

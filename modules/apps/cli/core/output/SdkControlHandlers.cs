@@ -1,7 +1,7 @@
 namespace JoinCode.Cli.Output;
 
 /// <summary>
-/// <c>interrupt</c> 子类型（TASK144 骨架的参照实现，语义沿用 TASK142-B）：
+/// <c>interrupt</c> 子类型（TASK148 骨架的参照实现，语义沿用 TASK142-B）：
 /// 应答空载荷 + 请求取消在途回合。取消动作本身不在这里执行 —— handler 不持有回合句柄，
 /// 由调用方读 <see cref="SdkControlOutcome.CancelActiveTurn"/> 后调用自己的取消器（现网是
 /// <c>NonInteractiveModeRunner.TurnCancellation.CancelActive</c>）。
@@ -18,7 +18,7 @@ public sealed class InterruptControlHandler : ISdkControlHandler {
 }
 
 /// <summary>
-/// <c>set_permission_mode</c> 子类型（TASK144 骨架的参照实现，语义沿用 TASK143）：
+/// <c>set_permission_mode</c> 子类型（TASK148 骨架的参照实现，语义沿用 TASK143）：
 /// 解析 → 应用 → 回**实际生效值**；未知值 / 引擎无权限系统 / 缺 mode 都回 error。
 /// <para>解析与应用交给 <see cref="PermissionModeApplierFactory"/>（唯一数据源：合法值清单、
 /// 失败文案、bypass 安全闸说明都在那里），本 handler 只负责协议字段与应答形状。</para>
@@ -56,11 +56,11 @@ public sealed class SetPermissionModeControlHandler : ISdkControlHandler {
 }
 
 /// <summary>
-/// <c>set_model</c> 子类型（TASK146）：解析（别名 / <c>default</c>）→ 校验已注册 → 写回运行期配置 →
+/// <c>set_model</c> 子类型（TASK150）：解析（别名 / <c>default</c>）→ 校验已注册 → 写回运行期配置 →
 /// 回**实际生效模型**。<c>model</c> 缺省等价于 <c>default</c>（对齐基准
 /// <c>print.ts</c>：<c>message.request.model ?? 'default'</c>）。
 /// <para>接入成本只有本类 + 一次注册 —— payload 里的 <c>model</c> 由 handler 自读，
-/// 不回到共享 DTO 加字段（TASK144 骨架的设计兑现）。</para>
+/// 不回到共享 DTO 加字段（TASK148 骨架的设计兑现）。</para>
 /// </summary>
 public sealed class SetModelControlHandler : ISdkControlHandler {
     private readonly Func<string, SdkModelSwitchResult>? _applyModel;

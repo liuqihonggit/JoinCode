@@ -28,7 +28,8 @@ public sealed class VendorCommandTest {
         string arguments,
         Mock<IModelCatalog>? catalog = null,
         Mock<IFastModeService>? fastMode = null,
-        WorkflowConfig? workflowConfig = null) {
+        WorkflowConfig? workflowConfig = null,
+        Mock<IProviderSwitchService>? switchService = null) {
         var config = new Mock<IConfigurationService>();
         var services = CommandTestHarness.CreateServices(
             workflowConfig: workflowConfig,
@@ -36,9 +37,46 @@ public sealed class VendorCommandTest {
                 di.AddSingleton(config.Object);
                 if (fastMode is not null) di.AddSingleton(fastMode.Object);
                 if (catalog is not null) di.AddSingleton(catalog.Object);
+                if (switchService is not null) di.AddSingleton(switchService.Object);
             });
         var context = CommandTestHarness.CreateContext(services, arguments: arguments);
         return (new VendorCommand(), context, config);
+    }
+
+    /// <summary>生产路径 — 装配里有 IProviderSwitchService 时整条切换交给它（协议/端点/定义一起换）。</summary>
+    [Fact]
+    public async Task Execute_WithSwitchService_DelegatesAndPrintsNotes() {
+        var switchService = new Mock<IProviderSwitchService>();
+        switchService.Setup(s => s.SwitchTo("deepseek"))
+            .Returns(ProviderSwitchResult.Switched("deepseek", "ds-model", ["端点已跟随供应商。"]));
+        var (cmd, context, config) = Arrange("deepseek", switchService: switchService, workflowConfig: CreateConfig());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已切换供应商: openai → deepseek（默认模型: ds-model）");
+        output.Should().Contain("端点已跟随供应商。", "附加说明必须让用户看见，否则「切了但要点重启」的疑问又回来了");
+        output.Should().NotContain("重启后完全生效", "走切换服务时协议与端点已即时生效，不该再提示重启");
+        config.Verify(c => c.SetAsync(ConfigKeys.Profile, "deepseek", It.IsAny<CancellationToken>()), Times.Once,
+            "切换服务只改内存配置，profile 持久化仍由命令负责");
+    }
+
+    /// <summary>拒绝路径 — 切换服务拒绝时不半生效、不持久化，原样打印原因。</summary>
+    [Fact]
+    public async Task Execute_WithSwitchServiceRejected_PrintsReasonAndKeepsVendor() {
+        var switchService = new Mock<IProviderSwitchService>();
+        switchService.Setup(s => s.SwitchTo("deepseek"))
+            .Returns(ProviderSwitchResult.Rejected("未知供应商 'deepseek'，可用值: openai。"));
+        var workflowConfig = CreateConfig();
+        var (cmd, context, config) = Arrange("deepseek", switchService: switchService, workflowConfig: workflowConfig);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知供应商 'deepseek'");
+        workflowConfig.Provider.Vendor.Should().Be("openai", "拒绝不能半生效");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "没切成就不能写 profile，否则下次启动会按一个没切成功的供应商起来");
     }
 
     [Fact]

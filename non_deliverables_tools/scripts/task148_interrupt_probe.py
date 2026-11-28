@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TASK144 真机探针：验证 SDK control_request/interrupt 能否真正打断在途 HTTP 流。
+"""TASK148 真机探针：验证 SDK control_request/interrupt 能否真正打断在途 HTTP 流。
 
 为什么需要它：现有 DeepSeek.MockServer 一次把整段 SSE 写完（无延迟），
 「打断在途查询」在那种服务端上必然瞬间结束，无法区分「被取消」与「正常跑完」。
@@ -7,9 +7,9 @@
 并记录服务端是否在发送完成前观察到客户端断开。
 
 用法：
-  python task144_interrupt_probe.py                # 跑 interrupt 场景并断言
-  python task144_interrupt_probe.py --scenario single   # 只验证连通（不发 interrupt）
-  python task144_interrupt_probe.py --server-only  # 只起慢速服务端（手工调试）
+  python task148_interrupt_probe.py                # 跑 interrupt 场景并断言
+  python task148_interrupt_probe.py --scenario single   # 只验证连通（不发 interrupt）
+  python task148_interrupt_probe.py --server-only  # 只起慢速服务端（手工调试）
 
 退出码：0 = 断言全过；1 = 断言失败；2 = 环境/启动错误。
 """

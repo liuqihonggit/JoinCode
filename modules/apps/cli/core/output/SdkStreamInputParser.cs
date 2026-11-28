@@ -22,7 +22,7 @@ public sealed record SdkStreamInputLine(string? Text, string? Diagnostic) {
     public static SdkStreamInputLine Turn(string text) => new(text, null);
 
     /// <summary>
-    /// 控制请求（TASK144 Phase 1）— 非空表示本行是 <c>control_request</c>，由
+    /// 控制请求（TASK148 Phase 1）— 非空表示本行是 <c>control_request</c>，由
     /// <see cref="SdkControlPlane.Dispatch"/> 执行并回 <c>control_response</c>。
     /// <para>解析器**不再判断 subtype 是否已实现**：它只把控制行降成
     /// <see cref="SdkControlCommand"/>（request_id + subtype + 原始 request 对象）。
@@ -94,7 +94,7 @@ public static class SdkStreamInputParser {
 
     /// <summary>
     /// 解释 control_request — 形状取自基准侧 <c>SDKControlRequestSchema</c>。
-    /// <para>TASK144 Phase 1：本方法只做**降级**（校验 request_id、读出 subtype、保留原始 request 对象），
+    /// <para>TASK148 Phase 1：本方法只做**降级**（校验 request_id、读出 subtype、保留原始 request 对象），
     /// 不再按 subtype 分叉。是否已实现、字段是否齐全、处理是否成功，全部由
     /// <see cref="SdkControlPlane"/> 决定 —— 拒绝文案与「当前支持什么」清单也从注册表生成，
     /// 不会出现「提示里说支持、实际没接」的漂移。</para>

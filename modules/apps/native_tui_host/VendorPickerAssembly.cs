@@ -25,10 +25,32 @@ internal static class VendorPickerAssembly
             .ToArray();
     }
 
-    /// <summary>切换链 — config.Provider 原地改 + 主模型跟随 + profile 持久化 + fast mode 自关（新默认模型不支持时）。</summary>
-    internal static void ApplyVendor(IServiceProvider services, string vendor)
+    /// <summary>
+    /// 切换链 — 生产路径交给 <see cref="IProviderSwitchService"/>（与 /vendor 同一个入口，ADR 0170）：
+    /// 供应商 / 协议 / 端点 / 定义 / 主模型 / API Key 一次写齐，协议变了由路由层在下一轮重建实现。
+    /// <para>装配里没有配置域时降级为旧行为（只改 Vendor + 默认模型），此时协议与端点要重启才生效。</para>
+    /// </summary>
+    /// <returns>切换结果；走降级路径时为 null。</returns>
+    internal static ProviderSwitchResult? ApplyVendor(IServiceProvider services, string vendor)
     {
         var config = services.GetService<WorkflowConfig>();
+
+        if (services.GetService<IProviderSwitchService>() is { } switchService) {
+            var result = switchService.SwitchTo(vendor);
+            if (result.Applied) {
+                PersistProfile(services, result.Vendor);
+            }
+            return result;
+        }
+
+        ApplyVendorWithoutSwitchService(services, config, vendor);
+        PersistProfile(services, vendor);
+        return null;
+    }
+
+    /// <summary>降级：装配缺配置域时只改 Vendor/默认模型 —— 与 TASK150 之前的行为一致。</summary>
+    private static void ApplyVendorWithoutSwitchService(IServiceProvider services, WorkflowConfig? config, string vendor)
+    {
         var catalog = services.GetService<IModelCatalog>();
         var defaultModelId = catalog?.GetDefaultModelForProvider(vendor) ?? string.Empty;
 
@@ -44,14 +66,16 @@ internal static class VendorPickerAssembly
             fastMode?.SetPrimaryModel(defaultModelId);
         }
 
-        services.GetService<IConfigurationService>()?.SetAsync("profile", vendor).GetAwaiter().GetResult();  // style-allow: sync-block — TUI 输入同步契约: 供应商选择在 UI 线程同步写配置
-
         if (fastMode is { IsFastModeActive: true } && defaultModelId.Length > 0) {
             if (catalog is not null && !catalog.SupportsFastMode(defaultModelId, vendor)) {
                 fastMode.Deactivate();
             }
         }
     }
+
+    /// <summary>profile 持久化 — 键语义对齐 VendorCommand / SettingsMapper（唯一键来源 ConfigKeys.Profile）。</summary>
+    private static void PersistProfile(IServiceProvider services, string vendor)
+        => services.GetService<IConfigurationService>()?.SetAsync("profile", vendor).GetAwaiter().GetResult();  // style-allow: sync-block — TUI 输入同步契约: 供应商选择在 UI 线程同步写配置
 
     /// <summary>当前供应商 — WorkflowConfig DI 单例优先（vendor 切换后实时），环境变量兜底（对齐 ModelPickerAssembly.CurrentProvider 取值顺序）。</summary>
     internal static string CurrentVendor(IServiceProvider services) =>

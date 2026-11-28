@@ -15,9 +15,11 @@ public sealed record ProviderConfig {
     /// <summary>
     /// 协议 — openai-compatible/anthropic/azure/agnes
     /// 决定 API 格式/认证/端点路径/QueryService 分派
+    /// <para>可原地写：运行期切供应商要换协议（ADR 0170）。写点集中在 IProviderSwitchService 一处，
+    /// 之后由 ProviderRoutingQueryService 按指纹重建实现 —— 改这里不等于换实现，别在别处改。</para>
     /// </summary>
     [Required]
-    public string Protocol { get; init; } = string.Empty;
+    public string Protocol { get; set; } = string.Empty;
 
     /// <summary>
     /// API Key（可运行时更新：GUI 模型页保存密钥后写回，下一次请求即生效）
@@ -31,8 +33,9 @@ public sealed record ProviderConfig {
 
     /// <summary>
     /// API 端点（Azure/商汤等需要）
+    /// <para>可原地写：切换供应商必须让端点跟随（ADR 0170）；JCC_ENDPOINT 显式设置时切换会保留它。</para>
     /// </summary>
-    public string? Endpoint { get; init; }
+    public string? Endpoint { get; set; }
 
     /// <summary>
     /// 是否启用 OAuth Token 支持（Anthropic）
@@ -61,8 +64,9 @@ public sealed record ProviderConfig {
 
     /// <summary>
     /// Provider 完整定义 — 由 ConfigLoader 在加载时注入，QueryService 等消费者通过此属性访问 Provider 知识
+    /// <para>可原地写：切换供应商要换成目标供应商的定义（ADR 0170）。</para>
     /// </summary>
-    public IProviderDefinition? Definition { get; init; }
+    public IProviderDefinition? Definition { get; set; }
 
     /// <summary>
     /// Agent 标识符 — Hub 模式下标识当前 jcc 实例，用于 Agent 间消息路由

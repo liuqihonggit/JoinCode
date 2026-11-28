@@ -108,7 +108,7 @@ public sealed class ActionsMessageActionsFooterTests
         Assert.True(MessageActionsState.Of(new SubagentGroupItem(coordinator))!.IsExpanded);
     }
 
-    /// <summary>Of 工厂 — 映射内工具调用项 → 主参数标签（无展开）。</summary>
+    /// <summary>Of 工厂 — 映射内工具调用项 → 主参数标签（无展开）；引擎槽位 id 形态同样命中（TASK147）。</summary>
     [Fact]
     public void Of_MappedToolCall_HasPrimaryLabel()
     {
@@ -116,6 +116,10 @@ public sealed class ActionsMessageActionsFooterTests
         Assert.NotNull(state);
         Assert.False(state.CanExpand);
         Assert.Equal("path", state.PrimaryInputLabel);
+
+        var slotState = MessageActionsState.Of(new FakeToolCall("read", "{\"file_path\":\"a.cs\"}"));
+        Assert.NotNull(slotState);
+        Assert.Equal("path", slotState.PrimaryInputLabel);
     }
 
     /// <summary>Of 工厂 — 映射外工具 / 普通消息 / null → 无标签或 null。</summary>

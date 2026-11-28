@@ -98,6 +98,24 @@ public sealed class ActionsPrimaryInputMapTests
         Assert.Null(PrimaryInputMap.ExtractPrimaryInput("Bash", "{\"description\":\"说明\"}"));
     }
 
+    /// <summary>TASK147 — 引擎槽位 id（read/write/bash…snake_case）与基线运行时名（Read/Bash…）
+    /// 必须同表命中：真实 bridge 下发的是槽位 id，旧实现大小写敏感 + 下划线不归一 → 操作条 p 段永不出现。</summary>
+    [Fact]
+    public void SlotIds_ResolveLikeDisplayNames()
+    {
+        (string Tool, string Label)[] slots =
+        [
+            ("read", "path"), ("edit", "path"), ("write", "path"), ("notebook_edit", "path"),
+            ("bash", "command"), ("grep", "pattern"), ("glob", "pattern"),
+            ("web_fetch", "url"), ("web_search", "query"),
+            ("task", "prompt"), ("agent", "prompt"), ("tmux", "command"),
+        ];
+        Assert.All(slots, pair => Assert.Equal(pair.Label, PrimaryInputMap.LabelOf(pair.Tool)));
+        Assert.Equal("src/main.rs", PrimaryInputMap.ExtractPrimaryInput("read", "{\"file_path\":\"src/main.rs\"}"));
+        Assert.False(PrimaryInputMap.Supports("todo_write"));
+        Assert.False(PrimaryInputMap.Supports(string.Empty));
+    }
+
     /// <summary>未映射工具 / 空白参数 → null。</summary>
     [Fact]
     public void Extract_UnknownToolOrBlank_ReturnsNull()

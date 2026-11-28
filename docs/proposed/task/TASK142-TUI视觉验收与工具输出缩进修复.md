@@ -28,7 +28,7 @@
 | 窄屏缩放（79 列） | ✅ | `wt-narrow.txt`：分隔线与内容同为 79 列 |
 | ctrl+l 刷新界面（内容保留、重绘） | ✅ | `A10-ctrl-l.txt`：执行后历史保留，语义为刷新而非清屏（勘正旧表述） |
 | 思考块摘要行（`∴ 思考 · ctrl+o 展开推理`） | ✅（修复后） | DeepSeek mock（`reasoning_content`）真实 WT：`C3-think.txt` 摘要行 + 正文；`C3-expand.txt` / `shot-C3-expand.png` 转录内推理全文。修复前同配置整块消失（缺陷 C） |
-| 429/500 错误卡 | ⚠️ 不可取景（设计使然） | `ApiException.IsRetryable`（≥500/429/408）会触发 `SuggestedRetryCount=3` 重试，mock 单回合失败被重试掩盖；改用非可重试 400 取到错误卡 |
+| 429/500 错误卡 | ✅（TASK147 补齐） | 连续 500 脚本回合逐个消耗 HTTP 层重试 + `JCC_DISABLE_RETRY=1` 跳过 QueryEngine 叠加重试，最终错误卡 `查询执行失败: … HTTP 500` |
 | 错误卡（HTTP 400，正文截断 + `...`） | ✅ | `B6-error400c2.txt` / `shot-B-error400c.png`：`● 查询执行失败: [LLM.StreamingChatCompletion] HTTP 400: {` + JSON 正文截断 |
 | 权限确认模态（bash） | ✅ | `B1-permission.txt` / `shot-B-permission.png`：`Tool use` / `Bash` / `Do you want to proceed?` / `❯ 1. Yes` / `2. Yes, and don't ask again` / `3. No` / `Esc to cancel · ctrl+e 解释 · Tab 修改说明`；spinner `✶ Jitterbugging… (bash 剩余 112s)`、footer `esc 打断` |
 | 权限允许后 bash 执行与折叠 | ✅ | `B2-after-allow.txt`：目录清单 3 行 + `… +8 lines (ctrl+o)` |
@@ -37,13 +37,13 @@
 | `/help` 全量面板 | ✅ | `A5-help.txt`：约 118 行命令清单，底部整宽分隔线与 footer 完整 |
 | ctrl+o 全屏 transcript | ✅ | `A8-transcript.txt`、`C3-expand.txt`：头部 `详细转录 · ctrl+o 切换 · ↑↓ 滚动 · / 搜索 · q 退出`，历史回合 + 思考全文；`q` 退出 |
 | 多行粘贴 chip | ✅ | `shot-A4.png`、`A17-multiline-paste2.txt`：5 行粘贴 → `[Pasted text #1 +4 lines]` |
-| QuickOpen（ctrl+shift+p） | ✅ 真实进程 | ConPTY 直喂 kitty CSI-u `ESC[112;6u`（parser 的双通道之一）到真实 `jcc.exe`：弹「快速打开」+ `❯ 输入以搜索文件…` + `.git/LICENSE/AGENTS.md…` + `… 及 12 项` + `↑↓ 导航 · enter 打开 · esc 关闭`（`Q-kitty-2seg.txt`）。WT 内该键仍被终端命令面板抢占 |
-| GlobalSearch（ctrl+shift+f） | ✅ 真实进程 | 同通道 `ESC[102;6u`：弹「全局搜索」；输入 `MessageRenderer` 后真实 rg 命中 `文件:行号 + 行文本`，列表 `… 还有 92 条+`，footer `↑↓ 导航 · enter 定位 · esc 关闭`（`G1-globalsearch.txt` / `G2-results.txt`） |
+| QuickOpen（ctrl+shift+p） | ✅ 真实进程 | ConPTY 直喂 kitty CSI-u `ESC[112;6u`（parser 的双通道之一）到真实 `jcc.exe`：弹「快速打开」+ `❯ 输入以搜索文件…` + `.git/LICENSE/AGENTS.md…` + `… 及 12 项` + `↑↓ 导航 · enter 打开 · esc 关闭`（`Q-kitty-2seg.txt`）。WT 内该键仍被终端命令面板抢占；TASK147 复验过滤 `agents` 命中 `AGENTS.md`（`quickopen.txt`） |
+| GlobalSearch（ctrl+shift+f） | ✅ 真实进程 | 同通道 `ESC[102;6u`：弹「全局搜索」；输入 `MessageRenderer` 后真实 rg 命中 `文件:行号 + 行文本`，列表 `… 还有 92 条+`，footer `↑↓ 导航 · enter 定位 · esc 关闭`（`G1-globalsearch.txt` / `G2-results.txt`）。TASK147 复验查询「鼠标交互面真机验收」命中 `docs\proposed\task\TASK146-鼠标交互面真机验收与工具保全文修复.md`（`globalsearch.txt`） |
 | 工具卡鼠标点击展开 | ✅ 真实 WT | 物理鼠标点击折叠行后，`… +8 lines` 消失并展开全部 11 行（含 `Directory.Build.props`、表格 `| ExitCode | Success | Duration |`、json 块），`M10-click-sweep.txt` / `shot-M10-expanded.png` |
 | 选区拖拽高亮 + 复制 | ✅ 真实 WT（修复后） | `SendInput` 相对位移拖拽（按住左键 20 步）→ 选区反色可见（`shot-MD8-selection.png`），Release 即复制；整行选择剪贴板得到 `● 默认回复。`（`shot-MD10-cjkl2.png`）。修复前同操作复制结果为 `认 回 复 。`（宽字符占位空格 + 起点错位，缺陷 D） |
-| message actions bar（Shift+↑） | ✅ 真实 WT | Shift+↑ 进入光标导航：选中行整块反色，footer 出现 `c 复制 · ↑↓ 导航 · esc 返回`；按 `c` 后剪贴板得到 `hello`、footer 追加「已复制全文」、Esc 退回普通输入（`shot-NAV2.png`、`NAV3-copy.txt`、`NAV4-esc.txt`） |
-| unread divider（`── N 条新消息 ──`） | ⚠️ 当前 host 无入口 | 分界条件为 `ScrollBox.Sticky == false`（应用内滚离底部）。宿主固定 `inline: true`，inline 模式滚动交给终端原生 scrollback（应用不改变 sticky），因此 divider 只在视口/全屏模式出现，而该模式当前无宿主入口 |
-| 鼠标交互面汇总（TASK146） | ✅ 鼠标通道 | ConPTY SGR 注入：工具卡 hover/点击展开、注入项 hover/点击、选区高亮与复制全 PASS；unread divider 与 message actions 属键盘/滚动面，另见上方两行 — `TASK146-鼠标交互面真机验收与工具输出保全文修复.md` |
+| message actions bar（Shift+↑） | ✅ 真实 WT + TASK147 p 段修复 | Shift+↑ 进入光标导航：选中行整块反色，footer 出现 `c 复制 · ↑↓ 导航 · esc 返回`；按 `c` 后剪贴板得到 `hello`、footer 追加「已复制全文」、Esc 退回普通输入（`shot-NAV2.png`、`NAV3-copy.txt`、`NAV4-esc.txt`）。TASK147 补齐真实链路 p 段：engine 槽位 id 归一修复后选中工具调用出现 `p 复制 path`，`c` 剪贴板读回 `D:/project/w3/README.md`（`actions_p.txt` / `actions_clipboard.txt`） |
+| unread divider（`── N 条新消息 ──`） | ✅ TASK147 真机 | 可达路径（TASK109 P19 约束下）：`ctrl+B` 前台查询转后台（EndTurn→闲态）→ 滚轮上滚进入应用内浏览态（sticky=false）→ 后台完成时 `BufferIfBackgroundQuery` 异步追加系统通知条目 → `── 1 条新消息 ──` 挂载（`unread_divider.txt`，含 `后台查询 q-… 已结束`）；滚回底部（ScrollTop ≥ MaxScroll 退出浏览）后清除（`unread_cleared.txt`）。注意：inline 模式并非「滚动全交终端原生 scrollback」—— 滚轮会进入应用内浏览态并翻转 sticky，故 divider 有真实入口 |
+| 鼠标交互面汇总（TASK146 + TASK147） | ✅ | TASK146 ConPTY SGR 注入：工具卡 hover/点击展开、注入项 hover/点击（下划线属性取证 `hover_on.txt`）、选区高亮与复制全 PASS。TASK147 补齐 QuickOpen/GlobalSearch/消息操作条/unread divider/429-500 错误卡 — 见 `TASK146-…保全文修复.md`、`TASK147-TASK142全遗留真机验收与主参数映射槽位归一.md` |
 
 ## 三、缺陷与修复
 
@@ -124,10 +124,10 @@
 
 ## 六、遗留
 
-- 429/500 错误卡仍不可稳定取景：脚本化 4 条 429 在本轮复核时 mock 端口未稳定监听，最终暴露的是连接拒绝错误卡（`E2-429.txt`：`● 查询执行失败: 由于目标计算机积极拒绝，无法连接。 (127.0.0.1:9911)`）。要验收重试动画/最终 429 文案，需先保证 mock 长驻并记录每次重试请求。
-- QuickOpen / GlobalSearch 在 WT 内仍被终端命令面板/查找抢占，物理按键不可达；已用 ConPTY 直喂 kitty CSI-u 验证 TUI 真实进程，如需 WT 内按键验收需改 WT keybindings。
-- unread divider 无宿主入口（inline 固定，见矩阵），需引入视口/全屏宿主开关后才能真机取景。
-- hover 下划线未观察到：Move 事件已送达（前一轮 `JCC_MOUSE_DEBUG` 日志可见 `kind=Move`），但 📎 行截图（含放大裁切 `crop-U6.png`）与移开鼠标后无差异，待定位（可能落点行不准或 hover 投影未生效）。
+- 429/500 错误卡：500 已由 TASK147 真机取景（连续 500 脚本回合逐个消耗 HTTP 层重试 + `JCC_DISABLE_RETRY=1`，最终 `查询执行失败: … HTTP 500`，`error500.txt`）；429 走同一可重试路径、重试动画仍待长驻 mock 复核（历史 `E2-429.txt` 暴露的是 mock 端口未监听的连接拒绝卡）。
+- QuickOpen / GlobalSearch：WT 内仍被终端命令面板/查找抢占，物理按键不可达；ConPTY 直喂 kitty CSI-u 已在真实 `jcc.exe` 验证（`Q-kitty-2seg.txt`、`G2-results.txt`），如需 WT 内按键验收需改 WT keybindings。
+- unread divider：TASK147 已真机取景（`ctrl+B` 后台查询完成通知 + 应用内浏览态，`unread_divider.txt` / `unread_cleared.txt`）；旧结论「inline 无宿主入口」不成立 —— 滚轮进入浏览态会翻转 sticky。
+- hover 下划线：TASK146 ConPTY 已证实（SGR Move → `[4m` 下划线序列 + pyte `underscore` 属性，`hover_on.txt`）；WT 物理鼠标取景未观察到属落点/坐标取景问题，行为本身已验证，WT 侧可再复核落点行。
 - CJK 选区的**词/行粒度**仍走文本投影（双击中文按「宽字符+占位」分段），字符粒度与整行复制已正确；如需中文分词级选择，需把 `WordBoundsAt` 一并升级为 cell 源。
 - 缺陷 B 若要产品化修复，需先决策是否切换 Windows 输入通道（见第三节方向）。
-- Windows/WT 逐字流式预览被平台门控关闭（`StreamingPreviewPolicy`，与 conhost yank bug 保护同源）。GIF 已证明当前是「spinner → 整段回复」，先做 WT 专属 yank 回归再决定是否放行。
+- Windows/WT 逐字流式预览被平台门控关闭（`StreamingPreviewPolicy`，与 conhost yank bug 保护同源）。GIF 已证明当前是「spinner → 整段回复」，先做 WT 专属 yank 回归再决定是否放行；TASK147 真机同样观察到回合内文本整段出现（与门控一致）。

@@ -146,3 +146,19 @@ if (settings?.FastMode == true && !string.IsNullOrEmpty(settings.FastModelId))
 - 不改任何生产代码（本轮是调研）。
 - 不接 `set_model`（能力未打通前接就是自造协议：客户端以为切了，实际没切）。
 - 不处理 `set_max_thinking_tokens` / `initialize` / 多模态（同属「能力先行」类）。
+
+## 7. 落点回填（TASK146 已完成）
+
+调研的两条判断在实现里被证实，且改动面比预期更小：
+
+1. **不需要新增 `IModelSelectionService`**，也不必改四个 QueryService —— `IQueryService` 持有的
+   `ProviderConfig` 就是 `WorkflowConfig.Provider` 同一实例（`ServiceRegistration.Kernel.cs:15`），
+   而 `ProviderConfig.ModelId` 是可变属性。于是「能力」这件事收敛成一处：`FastModeService.SetPrimaryModel`
+   在调用线程原地写回该实例。
+2. **顺带发现并修正**：`/vendor` 走的是 `config with { Provider = ... }`（造新对象），
+   所以切供应商对请求也从未生效；已与 TUI 同口径改为原地改（端点/协议仍是 init-only，需重启，见 TASK146 §6.1）。
+3. 真机证据已按 §5.3 补上：服务端观测到的请求模型序列
+   `['gpt-4o-mini', 'gpt-4o', 'gpt-4o', 'gpt-5.6-sol']`，替换了 §3.4 的旁证。
+
+实现与验收见 [TASK146](TASK146-运行时换模型与set_model接入.md)。方案 A 的三条「额外必须项」
+里，第 1、2 条已完成（default 解析、未注册拒绝）；第 3、4 条记录为残余缺口（§6.2–§6.4）。

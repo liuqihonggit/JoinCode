@@ -91,12 +91,15 @@ Phase 0 无真机证据（未接线）；正确性由 12 条控制面单测证�
    与 TASK142-B/143 的现网顺序一致（interrupt 先取消再回包；拒绝先 stderr 再回包）。
 4. 文案：`SupportedSubtypes` 仅两项，`" 与 "` 连接与 TASK143 原文一致，本轮不改分隔符；
    等接入第三项时再用 `"、"`（届时同步 §6 门禁 C 的期望文案）。
+   **已发生**：[TASK146](TASK146-运行时换模型与set_model接入.md) 接入 `set_model`，清单变三项
+   （分隔符仍是 `" 与 "`，改文案要同步本段与门禁 C）。
 5. 旧字段 `IsInterrupt` / `ControlRequestId` / `RequestedPermissionMode` / `ControlRejection`
    全仓零残留（`grep` 确认）。
 
 ## 5. 本轮不做
 
-1. **`set_model`**：已调研，见 [TASK145](TASK145-set_model可行性调研.md)。结论是「能力先行」——
+1. **`set_model`**：已调研，见 [TASK145](TASK145-set_model可行性调研.md)；能力已由
+   [TASK146](TASK146-运行时换模型与set_model接入.md) 打通并接入。调研结论是「能力先行」——
    运行时换模型**未打通**（请求层读 `ProviderConfig.ModelId`，全仓无运行时写入点；LLM 层不消费
    `IFastModeService`），`Rehydrate` 只是切换后的诚实提示、不是切换机制。骨架只是把它将来的接入
    成本降到「注册一个 handler」。
@@ -266,6 +269,10 @@ exit=0
 ```
 
 断言脚本输出：`OK 5/5 应答唯一；mode 实际生效值 = plan；stdout 行类型 = ['auth_status', 'control_response', 'system']`。
+
+> **复跑注意**：上表 `m-1` 用 `set_model` 当「未实现 subtype」样本。TASK146 接入后它已受支持，
+> 复跑本条会得到 `success` 或「无法应用」而不是 `Unsupported`；请换 `initialize` 作样本，
+> 期望文案同时含 `initialize` 与三项支持清单。
 
 判读：
 - 5 条控制行 → **5 条应答，无重复、无遗漏**，`request_id` 全部原样；

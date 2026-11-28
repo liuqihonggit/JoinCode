@@ -19,9 +19,10 @@ public sealed class PromptTransparencyEngineTests
     }
 
     /// <summary>模拟引擎每轮预处理完成后的注入快照事件（会话内按顺序到达）。</summary>
-    private static void InjectPrompt(FakeReplEngine inner, ReplShell shell, string promptBody)
+    private static void InjectPrompt(FakeReplEngine inner, ReplShell shell, string promptBody,
+        string? toolInventory = null, int toolCount = 0)
     {
-        inner.Events.Enqueue(new BridgeEvent.PromptInjected(promptBody));
+        inner.Events.Enqueue(new BridgeEvent.PromptInjected(promptBody, toolInventory, toolCount));
         shell.DrainEngine();
     }
 
@@ -41,6 +42,20 @@ public sealed class PromptTransparencyEngineTests
         Assert.Equal("第二轮系统提示词", items[1].ExpandedContent);
         Assert.Contains("第 1 轮注入", items[0].Summary);
         Assert.Contains("第 2 轮注入", items[1].Summary);
+    }
+
+    [Fact]
+    public void PromptInjected_WithTools_SummaryAndDetailIncludeToolInventory()
+    {
+        var (_, inner, shell) = Create();
+
+        InjectPrompt(inner, shell, "系统提示词正文", "  rg: 搜索\n  read: 读取\n", 2);
+
+        var item = Assert.Single(shell.View.Messages.Items.OfType<PromptContextItem>());
+        Assert.Equal(2, item.ToolCount);
+        Assert.Contains("工具 2 个", item.Summary);
+        Assert.Contains("【工具清单（本轮请求 tools）】", item.ExpandedContent);
+        Assert.Contains("rg: 搜索", item.ExpandedContent);
     }
 
     [Fact]

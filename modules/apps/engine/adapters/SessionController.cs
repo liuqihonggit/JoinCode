@@ -629,14 +629,15 @@ public sealed class SessionController {
         var contextManager = _serviceProvider.GetService<IChatContextManager>();
         if (contextManager is not null) {
             await contextManager.RecordPromptStateAsync(cancellationToken: ct).ConfigureAwait(false);
-            // TASK145 — 预处理完成后读取本轮真实注入的 System 消息（静态前缀 + 动态后缀），
-            // 供提示词透明化 UI 逐轮展示；读取失败不阻断回合（透明化是旁路能力）
+            // TASK145 — 预处理完成后读取本轮真实注入的 System 消息（静态前缀 + 动态后缀）与
+            // 请求 tools 字段的基础工具清单，供提示词透明化 UI 逐轮展示；读取失败不阻断回合（透明化是旁路能力）
             var messageList = await contextManager.GetMessageListAsync(ct).ConfigureAwait(false);
             var systemPrompt = string.Join("\n\n", messageList
                 .Where(static m => m.Role == MessageRole.System && !string.IsNullOrWhiteSpace(m.Content))
                 .Select(static m => m.Content));
             if (!string.IsNullOrWhiteSpace(systemPrompt)) {
-                _consumer.OnPromptInjected(new PromptInjectionSnapshot(systemPrompt));
+                var (toolInventory, toolCount) = BuildToolInventory(_mainAgent?.QueryEngine);
+                _consumer.OnPromptInjected(new PromptInjectionSnapshot(systemPrompt, toolInventory, toolCount));
             }
         }
 
@@ -662,6 +663,43 @@ public sealed class SessionController {
             preprocessResult,
             promptInjection,
             modalityInjection);
+    }
+
+    /// <summary>
+    /// 本轮请求 tools 字段清单（TASK145）— 与 LLM 适配层 BuildBaseTools 同源同过滤：
+    /// kernel 插件分组里能在 BaseToolRegistry（请求 tools 字段唯一来源）命中的工具才纳入。
+    /// </summary>
+    private static (string? Inventory, int Count) BuildToolInventory(IQueryEngine? queryEngine) {
+        var kernel = queryEngine?.GetKernel();
+        if (kernel is null) return (null, 0);
+        var registry = BaseToolRegistry.LoadDefault();
+        var sb = new StringBuilder();
+        var count = 0;
+        foreach (var pluginName in kernel.Plugins.GetPluginNames().OrderBy(static n => n, StringComparer.Ordinal)) {
+            if (kernel.Plugins.GetPlugin(pluginName) is not IToolGroup group) continue;
+            foreach (var function in group.Functions.OrderBy(static f => f.Name, StringComparer.Ordinal)) {
+                var descriptor = registry.Get(function.Name);
+                if (descriptor is null) continue;
+                sb.AppendLine($"  {function.Name}: {descriptor.Summary}");
+                foreach (var parameter in function.Parameters) {
+                    var required = parameter.IsRequired ? "必填" : "可选";
+                    sb.AppendLine($"    - {parameter.Name} ({ParameterTypeName(parameter.ParameterType)}, {required}): {parameter.Description}");
+                }
+                count++;
+            }
+        }
+        return count == 0 ? (null, 0) : (sb.ToString(), count);
+    }
+
+    /// <summary>参数类型名投影（与 LLM 适配层 JSON Schema 映射同口径；null 视为 string）。</summary>
+    private static string ParameterTypeName(Type? type) {
+        if (type is null) return "string";
+        return Type.GetTypeCode(type) switch {
+            TypeCode.Int32 or TypeCode.Int64 => "integer",
+            TypeCode.Single or TypeCode.Double or TypeCode.Decimal => "number",
+            TypeCode.Boolean => "boolean",
+            _ => "string",
+        };
     }
 
     /// <summary>

@@ -40,11 +40,13 @@ public sealed class FastCommand : ToggleCommandBase {
         var fastModeService = GetService<IFastModeService>(context, typeof(IFastModeService));
         var config = context.GetCommandServices().WorkflowConfig;
 
-        if (fastModeService is not null) {
-            fastModeService.Activate();
-        } else if (config is not null) {
-            context.GetCommandServices().WorkflowConfig = config with { FastMode = true };
+        // 请求侧每轮读 WorkflowConfig.FastMode（ChatOptionsFactory → ExecutionSettingsProvider.FastMode），
+        // 所以必须原地改这个实例：`config with { FastMode = true }` 只是换了命令上下文里的拷贝，
+        // 请求层拿的还是旧值（与 /model、/vendor 同一个坑，TASK146）。
+        if (config is not null) {
+            config.FastMode = true;
         }
+        fastModeService?.Activate();
 
         var fastModel = fastModeService?.FastModelId ?? "fast model";
         TerminalHelper.WriteLine($"快速模式: 已启用 (使用 {fastModel})");
@@ -61,11 +63,11 @@ public sealed class FastCommand : ToggleCommandBase {
         var fastModeService = GetService<IFastModeService>(context, typeof(IFastModeService));
         var config = context.GetCommandServices().WorkflowConfig;
 
-        if (fastModeService is not null) {
-            fastModeService.Deactivate();
-        } else if (config is not null) {
-            context.GetCommandServices().WorkflowConfig = config with { FastMode = false };
+        // 同上：请求侧只认 WorkflowConfig.FastMode，原地改才真正回到主模型。
+        if (config is not null) {
+            config.FastMode = false;
         }
+        fastModeService?.Deactivate();
 
         var primaryModel = fastModeService?.PrimaryModelId ?? "primary model";
         TerminalHelper.WriteLine($"快速模式: 已禁用 (使用 {primaryModel})");

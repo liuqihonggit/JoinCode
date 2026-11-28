@@ -77,6 +77,9 @@ public sealed class VendorCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine($"已切换供应商: {currentVendor} → {targetValue}" +
             (string.IsNullOrEmpty(defaultModelId) ? string.Empty : $"（默认模型: {defaultModelId}）"));
+        // 说清哪一半已生效、哪一半要重启：协议/端点/定义在装配期就交给了请求层（QueryService 单例按
+        // ProtocolKind 选定），运行期改不动；不说明的话用户会以为「切了没反应」是自己操作错了。
+        TerminalHelper.WriteLine("  协议与端点仍按启动时的配置发请求，重启后完全生效。");
         return ChatCommandResult.Continue();
     }
 

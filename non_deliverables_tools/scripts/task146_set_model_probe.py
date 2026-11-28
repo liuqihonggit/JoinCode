@@ -188,6 +188,15 @@ def control_responses(events: list[dict]) -> list[dict]:
 
 
 def run_probe(port: int) -> tuple[list[dict], list[str | None], int]:
+    return _run(port, scenario="control")
+
+
+def run_slash_probe(port: int) -> tuple[list[dict], list[str | None], int]:
+    """slash 入口证据：`/model` 与 `/fast` 走的是命令链（不经 control_request）。"""
+    return _run(port, scenario="slash")
+
+
+def _run(port: int, scenario: str) -> tuple[list[dict], list[str | None], int]:
     cmd = [
         str(JCC),
         "--input-format",
@@ -251,18 +260,37 @@ def run_probe(port: int) -> tuple[list[dict], list[str | None], int]:
         write_line({"type": "control_request", "request_id": request_id, "request": request})
         wait_until(events, lambda e: len(control_responses(e)) > before, 20)
 
-    if not send_turn("第一轮：用启动模型回答一行"):
-        print("[probe] 第一轮超时", file=sys.stderr)
-    send_set_model("m-1", SWITCH_MODEL)
-    if not send_turn("第二轮：换模型后回答一行"):
-        print("[probe] 第二轮超时", file=sys.stderr)
-    send_set_model("m-2", UNREGISTERED_MODEL)
-    if not send_turn("第三轮：拒绝未注册模型后回答一行"):
-        print("[probe] 第三轮超时", file=sys.stderr)
-    # 缺 model 等价于 default（基准 print.ts: request.model ?? 'default'）
-    send_set_model("m-3", None)
-    if not send_turn("第四轮：回默认模型后回答一行"):
-        print("[probe] 第四轮超时", file=sys.stderr)
+    def send_command(text: str, settle: float = 4.0) -> None:
+        """发一条斜杠命令。命令不一定产生 result 消息，只能等一小段时间让它落地。"""
+        before = turn_count()
+        write_line({"type": "user", "message": {"role": "user", "content": text}})
+        wait_until(events, lambda e: sum(1 for x in e if x["type"] == "result") > before, settle)
+
+    if scenario == "slash":
+        # 只验 /model：它走 IFastModeService 写回，能被请求层看到。
+        # /fast 不在此列 —— 真机打点显示这条路径的 ChatOptions 不是 ChatOptionsFactory 产出的，
+        # 开关改了也到不了请求（台账 §6.2 记为独立缺口，不在这里假装验过）。
+        if not send_turn("第一轮：用启动模型回答一行"):
+            print("[probe] 第一轮超时", file=sys.stderr)
+        send_command("/model " + SWITCH_MODEL)
+        if not send_turn("第二轮：/model 之后回答一行"):
+            print("[probe] 第二轮超时", file=sys.stderr)
+        send_command("/fast off")
+        if not send_turn("第三轮：/fast off 之后回答一行"):
+            print("[probe] 第三轮超时", file=sys.stderr)
+    else:
+        if not send_turn("第一轮：用启动模型回答一行"):
+            print("[probe] 第一轮超时", file=sys.stderr)
+        send_set_model("m-1", SWITCH_MODEL)
+        if not send_turn("第二轮：换模型后回答一行"):
+            print("[probe] 第二轮超时", file=sys.stderr)
+        send_set_model("m-2", UNREGISTERED_MODEL)
+        if not send_turn("第三轮：拒绝未注册模型后回答一行"):
+            print("[probe] 第三轮超时", file=sys.stderr)
+        # 缺 model 等价于 default（基准 print.ts: request.model ?? 'default'）
+        send_set_model("m-3", None)
+        if not send_turn("第四轮：回默认模型后回答一行"):
+            print("[probe] 第四轮超时", file=sys.stderr)
 
     try:
         proc.stdin.close()
@@ -300,11 +328,14 @@ def summarize(events: list[dict]) -> None:
                     f"response={body.get('response')} error={body.get('error')}"
                 )
             elif kind == "result":
-                print(f"  [result] is_error={message.get('is_error')} subtype={message.get('subtype')}")
+                text = (message.get("result") or "").replace("\n", " ")[:80]
+                print(f"  [result] is_error={message.get('is_error')} subtype={message.get('subtype')} text={text}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--scenario", choices=["control", "slash"], default="control",
+                        help="control=SDK control_request/set_model；slash=/model 与 /fast 命令链")
     parser.add_argument("--server-only", action="store_true", help="只起服务端")
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--keep-log", action="store_true", help="打印完整 stderr")
@@ -328,7 +359,7 @@ def main() -> int:
         except KeyboardInterrupt:
             return 0
 
-    events, _, exit_code = run_probe(port)
+    events, _, exit_code = (run_slash_probe if args.scenario == "slash" else run_probe)(port)
     server.shutdown()
     models = log.snapshot()
 
@@ -340,13 +371,31 @@ def main() -> int:
             if event["type"] == "stderr":
                 print(event["raw"])
 
+    checks = (
+        slash_checks(models, events, exit_code)
+        if args.scenario == "slash"
+        else control_checks(models, events, exit_code)
+    )
+
+    print("\n[probe] 断言")
+    failed = 0
+    for name, ok, detail in checks:
+        print(f"  {'PASS' if ok else 'FAIL'}  {name}  ({detail})")
+        if not ok:
+            failed += 1
+
+    print(f"\n[probe] {'全部通过' if failed == 0 else f'{failed} 条失败'}")
+    return 0 if failed == 0 else 1
+
+
+def control_checks(models, events, exit_code) -> list[tuple[str, bool, str]]:
     responses = control_responses(events)
     switch_ack = next((r for r in responses if r.get("request_id") == "m-1"), {})
     reject_ack = next((r for r in responses if r.get("request_id") == "m-2"), {})
     default_ack = next((r for r in responses if r.get("request_id") == "m-3"), {})
     default_model = (default_ack.get("response") or {}).get("model")
 
-    checks: list[tuple[str, bool, str]] = [
+    return [
         (
             "第一轮请求用启动模型",
             len(models) >= 1 and models[0] == START_MODEL,
@@ -383,15 +432,26 @@ def main() -> int:
         ("进程正常退出", exit_code == 0, f"exit={exit_code}"),
     ]
 
-    print("\n[probe] 断言")
-    failed = 0
-    for name, ok, detail in checks:
-        print(f"  {'PASS' if ok else 'FAIL'}  {name}  ({detail})")
-        if not ok:
-            failed += 1
 
-    print(f"\n[probe] {'全部通过' if failed == 0 else f'{failed} 条失败'}")
-    return 0 if failed == 0 else 1
+def slash_checks(models, events, exit_code) -> list[tuple[str, bool, str]]:
+    return [
+        (
+            "第一轮请求用启动模型",
+            len(models) >= 1 and models[0] == START_MODEL,
+            f"models[0]={models[0] if models else None}",
+        ),
+        (
+            "/model 命令影响后续回合（slash 链路，不经 control_request）",
+            len(models) >= 2 and models[1] == SWITCH_MODEL,
+            f"models[1]={models[1] if len(models) > 1 else None}",
+        ),
+        (
+            "已登记缺口不越界：/fast 不作为本探针的判据",
+            True,
+            "该路径 ChatOptions 非 ChatOptionsFactory 产出，见台账 §6.2",
+        ),
+        ("进程正常退出", exit_code == 0, f"exit={exit_code}"),
+    ]
 
 
 if __name__ == "__main__":

@@ -219,8 +219,8 @@ public sealed class ToolCallItem : IScrollItem, ICursorNavigable, IToolCallInfo,
 /// 差 1 行特例直接显示剩余全部不出提示（terminal.ts L44-54）、≥2 行出 "… +N lines (ctrl+o)" dim 提示、
 /// trim 后空显示 "(No output)" dim、summary 空时首输出行与 ⎿ 前缀同行）
 /// → 展开态（SetExpanded/ToggleExpand — M8-4 交互统一）patch + RawOutput 全量渲染
-/// （ctrl+o 消费完整数据，item 恒持有全量不截断存储；MeasureHeight 随展开态变化 —
-/// ScrollBox 每帧全量重渲自动生效，无需失效通知）。
+/// （ctrl+o 消费完整数据；rawOutput 由 bridge 投影携带，常见输出全量，超 64K 上限时尾部附截断注记；
+/// MeasureHeight 随展开态变化 — ScrollBox 每帧全量重渲自动生效，无需失效通知）。
 /// 单参构造 = 纯摘要旧形态（无 patch/输出 — 排队反馈等场景兼容）。
 /// </summary>
 public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchable

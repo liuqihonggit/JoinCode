@@ -38,7 +38,7 @@
 | ctrl+o 全屏 transcript | ✅ | `A8-transcript.txt`、`C3-expand.txt`：头部 `详细转录 · ctrl+o 切换 · ↑↓ 滚动 · / 搜索 · q 退出`，历史回合 + 思考全文；`q` 退出 |
 | 多行粘贴 chip | ✅ | `shot-A4.png`、`A17-multiline-paste2.txt`：5 行粘贴 → `[Pasted text #1 +4 lines]` |
 | QuickOpen / GlobalSearch | ⚠️ 真机不可达 | WT 抢占 `Ctrl+Shift+P`（终端命令面板）与 `Ctrl+Shift+F`（查找），按键不进入 TUI；仅组件单测覆盖。取景时该面板会吞掉后续所有按键，须先 Esc 退出 |
-| 鼠标交互面（hover/点击展开、选区、unread divider、message actions） | ⚠️ 未覆盖 | 需鼠标注入驱动，本轮未做 |
+| 鼠标交互面（hover/点击展开、选区、unread divider、message actions） | ✅ 鼠标通道（hover/点击展开/选区复制） | TASK146 真机：ConPTY SGR 注入全 PASS；unread divider（滚动分屏）与 message actions（键盘消息光标）非鼠标面不纳入 — 见 `TASK146-鼠标交互面真机验收与工具输出保全文修复.md` |
 
 ## 三、缺陷与修复
 
@@ -90,5 +90,6 @@
 
 - 429/500 错误卡因内建重试（`SuggestedRetryCount=3`）不可稳定取景；如需验收重试动画/最终失败文案，需可控重试次数开关。
 - QuickOpen / GlobalSearch 被 WT 快捷键抢占，真机不可达；如需真机验收，需改 WT keybindings 或换 ConPTY 直喂序列。
-- 鼠标交互面（工具卡 hover/点击展开、选区高亮与复制、unread divider、message actions bar）尚未取景。
+- 鼠标交互面已由 TASK146 真机补齐（工具卡 hover/点击展开、选区高亮与复制、注入项 hover/点击）；
+  unread divider（滚动分屏）与 message actions bar（键盘消息光标）非鼠标注入面，仍未取景。
 - 缺陷 B 若要产品化修复，需先决策是否切换 Windows 输入通道（见第三节方向）。

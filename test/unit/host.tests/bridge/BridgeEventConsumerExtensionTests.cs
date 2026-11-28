@@ -51,7 +51,23 @@ public sealed class BridgeEventConsumerExtensionTests
             @out.ToString());
     }
 
-    /// <summary>超长多行结果（约 122KB）— 预截断防 64MB 语义：rawOutput 截至字符上限、事件行总长有界、hiddenLines 大值估算。</summary>
+    /// <summary>TASK146 — 常见 read 输出（40 行/约 2.4KB，超旧 960 字符渲染前缀预算）：rawOutput 必须保全文，
+    /// 点击原地展开才能看到更多行（旧行为截到 960 → 展开零新增行 = 数据丢失）。</summary>
+    [Fact]
+    public void OnToolEnd_ReadOutputBeyondLegacyRenderBudget_KeepsFullRawOutput()
+    {
+        var (consumer, @out) = Create();
+        var text = string.Join("\n", Enumerable.Range(0, 40).Select(static i => $"line {i} " + new string('x', 50)));
+
+        consumer.OnToolEnd("Read", text, "call-1", isError: false, patch: null);
+
+        using var doc = JsonDocument.Parse(@out.ToString().TrimEnd('\n'));
+        Assert.Equal(text, doc.RootElement.GetProperty("rawOutput").GetString());
+        Assert.Equal(37, doc.RootElement.GetProperty("hiddenLines").GetInt32());
+    }
+
+    /// <summary>超长多行结果（约 122KB）— 预截断防 64MB 语义：rawOutput 截至 64K 上限 + 尾部截断注记，
+    /// hiddenLines = 存量内容行数 − 3（展开可见行数口径，注记行说明数据缺失）。</summary>
     [Fact]
     public void OnToolEnd_HugeMultiLineResult_PreTruncatedToLimit()
     {
@@ -60,13 +76,14 @@ public sealed class BridgeEventConsumerExtensionTests
 
         consumer.OnToolEnd("Bash", hugeResult, "call-1", isError: false, patch: null);
 
-        var line = @out.ToString().TrimEnd('\n');
-        // 事件行总长有界（960 字符上限 + summary 截 200 + JSON 结构开销 — 原始 122KB 不进事件行）
-        Assert.True(line.Length < 2000, $"事件行应预截断至有界长度，实际 {line.Length}");
-        // 预截断后连续 x 不超过上限（960 = 3 行 × 80 宽 × 4 倍余量）
-        Assert.DoesNotContain(new string('x', 961), line);
-        // 折叠隐藏行数按估算（ceil(121999/80) ≈ 1525 行 − 3 预览 → 四位数量级大值）
-        Assert.Matches("\"hiddenLines\":\\d{4}", line);
+        using var doc = JsonDocument.Parse(@out.ToString().TrimEnd('\n'));
+        var raw = doc.RootElement.GetProperty("rawOutput").GetString();
+        Assert.NotNull(raw);
+        Assert.StartsWith(hugeResult[..(64 * 1024)], raw);
+        Assert.EndsWith("已截断)", raw);
+        // 折叠隐藏行数 = 存量内容行数 − 3 预览（展开可达的行数口径）
+        var storedLines = 1 + raw.AsSpan().Count('\n');
+        Assert.Equal(storedLines - 3, doc.RootElement.GetProperty("hiddenLines").GetInt32());
     }
 
     /// <summary>OnDone 带 usage — assistant_message 之后发 token_usage（回合收尾汇总行序）。</summary>

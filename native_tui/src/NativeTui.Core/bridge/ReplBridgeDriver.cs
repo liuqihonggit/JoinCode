@@ -264,11 +264,11 @@ public sealed class ReplBridgeDriver
                 // TASK130-A5 — 系统旁白（hook systemMessage）：独立 dim 行，不结束回合、不进对话正文
                 AddMessage(new SystemNoticeItem(notice));
                 break;
-            case BridgeEvent.PromptInjected(var systemPrompt):
+            case BridgeEvent.PromptInjected(var systemPrompt, var toolInventory, var toolCount):
                 // TASK145 — 每轮一条注入折叠项：内容 = 本轮预处理后真实注入的系统提示词全文；
                 // 序号按注入到达顺序递增（会话内注入序，非用户消息序号）
                 _promptRound++;
-                var injectionItem = new PromptContextItem(_promptRound, systemPrompt.Length, systemPrompt);
+                var injectionItem = new PromptContextItem(_promptRound, systemPrompt.Length, systemPrompt, toolInventory, toolCount);
                 AddMessage(injectionItem);
                 PromptContextItemTarget = injectionItem;
                 break;

@@ -9,6 +9,9 @@ namespace Core.Agents.Coordinator;
 public class AgentBase : Entity, IAgent {
     /// <summary>LLM 查询引擎，用于发起对话请求</summary>
     protected readonly IQueryEngine _queryEngine;
+
+    /// <summary>LLM 查询引擎（只读消费面 — 提示词透明化读取本轮 kernel 工具清单，TASK145）。</summary>
+    public IQueryEngine QueryEngine => _queryEngine;
     /// <summary>日志记录器（可选），为 null 时不记录日志</summary>
     protected readonly ILogger? _logger;
     /// <summary>时钟服务，用于获取当前时间（便于测试注入）</summary>

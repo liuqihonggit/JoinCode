@@ -218,7 +218,7 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
     /// ReplBridgeDriver 建对应轮次的 PromptContextItem。显式实现：DIM 默认实现经类类型调用不可见 — 先例同上）。</summary>
     public void OnPromptInjected(PromptInjectionSnapshot snapshot) {
         if (!string.IsNullOrEmpty(snapshot.SystemPrompt)) {
-            WriteEvent(new BridgeEvent.PromptInjected(snapshot.SystemPrompt));
+            WriteEvent(new BridgeEvent.PromptInjected(snapshot.SystemPrompt, snapshot.ToolInventory, snapshot.ToolCount));
         }
     }
 

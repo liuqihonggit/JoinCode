@@ -607,8 +607,72 @@ public sealed class SessionControllerTests {
 
         Assert.True(result.Succeeded);
         var prompt = Assert.Single(consumer.PromptInjections);
-        Assert.Equal("静态前缀正文\n\n动态后缀正文", prompt);
-        Assert.DoesNotContain("test", prompt);
+        Assert.Equal("静态前缀正文\n\n动态后缀正文", prompt.SystemPrompt);
+        Assert.DoesNotContain("test", prompt.SystemPrompt);
+    }
+
+    /// <summary>TASK145 — 工具清单附参数明细（名称/JSON Schema 类型/必填性/说明），
+    /// 只纳入 BaseToolRegistry 命中的基础工具（请求 tools 字段同过滤）。</summary>
+    [Fact]
+    public async Task StreamResponseAsync_MainAgentPath_ToolInventory_IncludesParameterDetails() {
+        var toolParam = new Mock<IToolParam>();
+        toolParam.SetupGet(p => p.Name).Returns("file_path");
+        toolParam.SetupGet(p => p.Description).Returns("文件路径");
+        toolParam.SetupGet(p => p.ParameterType).Returns(typeof(string));
+        toolParam.SetupGet(p => p.IsRequired).Returns(true);
+
+        var toolDef = new Mock<IToolDef>();
+        toolDef.SetupGet(f => f.Name).Returns("read");
+        toolDef.SetupGet(f => f.Description).Returns("读取");
+        toolDef.SetupGet(f => f.Parameters).Returns([toolParam.Object]);
+
+        var toolGroup = new Mock<IToolGroup>();
+        toolGroup.SetupGet(g => g.Functions).Returns([toolDef.Object]);
+
+        var toolCollection = new Mock<IToolCollection>();
+        toolCollection.Setup(c => c.GetPluginNames()).Returns(["base"]);
+        toolCollection.Setup(c => c.GetPlugin("base")).Returns(toolGroup.Object);
+
+        var kernel = new Mock<IChatClient>();
+        kernel.SetupGet(k => k.Plugins).Returns(toolCollection.Object);
+
+        var queryEngine = new Mock<IQueryEngine>();
+        queryEngine.Setup(q => q.GetKernel()).Returns(kernel.Object);
+
+        await using var agent = new AgentBase(
+            task: string.Empty,
+            options: null,
+            queryEngine: queryEngine.Object,
+            logger: null,
+            name: "main",
+            role: AgentRole.Coordinator);
+
+        var contextManager = new Mock<IChatContextManager>();
+        contextManager.Setup(c => c.RecordPromptStateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PromptStateSnapshot {
+                SystemPromptHash = "sys",
+                ToolSpecsHash = "tools",
+                ToolCount = 1,
+                ToolNamesHash = "names",
+                DynamicContentHash = "dyn",
+            });
+        contextManager.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MessageList([new ApiMessage(MessageRole.System, "系统提示词")]));
+
+        var services = new ServiceCollection();
+        services.AddSingleton(contextManager.Object);
+        var sp = services.BuildServiceProvider();
+
+        var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
+        var consumer = new RecordingEventConsumer();
+        var controller = new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp, mainAgent: agent);
+
+        await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
+
+        var snapshot = Assert.Single(consumer.PromptInjections);
+        Assert.Equal(1, snapshot.ToolCount);
+        Assert.Contains("  read: 读取指定路径的文件内容", snapshot.ToolInventory);
+        Assert.Contains("    - file_path (string, 必填): 文件路径", snapshot.ToolInventory);
     }
 
     /// <summary>
@@ -1011,8 +1075,8 @@ public sealed class SessionControllerTests {
         /// <summary>TASK130-A5 — 系统旁白（hook systemMessage）回调记录。</summary>
         public List<string> SystemNotices { get; } = [];
 
-        /// <summary>TASK145 — 每轮注入快照回调记录（系统提示词全文）。</summary>
-        public List<string> PromptInjections { get; } = [];
+        /// <summary>TASK145 — 每轮注入快照回调记录（系统提示词 + 本轮工具清单）。</summary>
+        public List<PromptInjectionSnapshot> PromptInjections { get; } = [];
 
         public void OnText(string content) => TextEvents.Add(content);
         public void OnThinking(string thinking) => ThinkingEvents.Add(thinking);
@@ -1033,6 +1097,6 @@ public sealed class SessionControllerTests {
         public void OnSystemNotice(string message) => SystemNotices.Add(message);
 
         /// <summary>TASK145 — 显式实现（同上 — DIM 经类类型调用不可见）。</summary>
-        public void OnPromptInjected(PromptInjectionSnapshot snapshot) => PromptInjections.Add(snapshot.SystemPrompt);
+        public void OnPromptInjected(PromptInjectionSnapshot snapshot) => PromptInjections.Add(snapshot);
     }
 }

@@ -164,7 +164,10 @@ public sealed class CliPermissionAnalyzerTests {
 
     [Fact]
     public async Task MissingPolicyTool_ReportsJcc13001WithToolName() {
-        var policy = ValidPolicy.Replace("  read:\n", "  write:\n", StringComparison.Ordinal);
+        // Windows CRLF 检出时 raw string 保留 CRLF，直接按 "\n" 替换会 no-op；先归一化换行再改工具名。
+        var policy = ValidPolicy
+            .ReplaceLineEndings("\n")
+            .Replace("  read:\n", "  write:\n", StringComparison.Ordinal);
 
         var diagnostics = await AnalyzeAsync(FixtureSource, ("policy.yaml", policy));
 

@@ -26,16 +26,19 @@
 | 文件 | 改什么 | 为什么 |
 |------|--------|--------|
 | `modules/guard/guard/configuration/services/FastModeService.cs` | 构造期存 `_provider = config?.Provider`；`SetPrimaryModel` **在调用线程**写回 `_provider.ModelId` | 唯一入口补齐写回；放在调用线程是为了「应答已切」与「下一轮真的用」之间没有窗口 |
-| `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`（新） | 协议字符串 → 别名/`default` 解析 → 目录校验 → 调 `SetPrimaryModel` → 回实际生效模型 | 分辨率与拒绝口径集中一处，handler 只管协议形状 |
+| `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`（新） | 协议字符串 → 别名/`default` 解析 → 目录校验 → 能力降级 → 调 `SetPrimaryModel` → 回实际生效模型 | 分辨率与拒绝口径集中一处，handler 只管协议形状 |
 | `modules/apps/cli/core/output/SdkControlHandlers.cs` | 新增 `SetModelControlHandler` | TASK144 骨架兑现：新 subtype = 一个 handler |
 | `modules/apps/cli/core/output/SdkControlPlane.cs` | `CreateDefault` 增 `applyModel` 形参（默认 `null` = 无能力，回 error） | 保持「引擎没能力不假装成功」 |
 | `modules/apps/cli/core/output/SdkControlCommand.cs` / `SdkStreamControlMessage.cs` | `Acknowledge(requestId, key, value)` / `Success(requestId, key, value)` 重载 | 不再为每个 subtype 各加一个重载；`mode` 走同一实现 |
 | `modules/apps/cli/entry/runners/NonInteractiveModeRunner.cs` | 接线 `SdkModelSwitchApplier.Create(sp)` | 一处注入 |
-| `modules/composition/slash/ai/model/VendorCommand.cs` | `config with` 改为**原地改** `Provider.Vendor/ModelId`，与 TUI 同口径 | 写回目标就是这个实例，否则会把新供应商的默认模型写进旧供应商配置 |
+| `modules/composition/slash/ai/model/VendorCommand.cs` | `config with` 改为**原地改** `Provider.Vendor/ModelId`，与 TUI 同口径；输出补一句「协议与端点需重启」 | 写回目标就是这个实例，否则会把新供应商的默认模型写进旧供应商配置（只能修一半，见 §6.1） |
+| `modules/abstractions/abstractions_configuration/workflow/WorkflowConfig.cs` | `FastMode` 由 `init` 改 `set` | 它承载请求侧开关，切换必须能原地写（`with` 造拷贝的写法没人消费） |
+| `modules/composition/slash/ai/model/FastCommand.cs` | `/fast` 改为原地写 `config.FastMode` + 保留 Actor 开关 | 修「只改拷贝」这一处；入口是否消费记 §6.2 |
+| `modules/composition/slash/ai/model/ModelCommand.cs` | fast mode 自动关闭时同时原地清 `config.FastMode` | 否则「已自动关闭」只关在界面台账上 |
 
 单测：`FastModeServiceTests` +3、`OpenAIQueryServiceTests` +1、`SdkControlPlaneTests` +5（并把
 「未实现 subtype」样本从 `set_model` 换成 `initialize`）、`SdkControlIntegrationTests` +1、
-`SdkModelSwitchApplierTests`（新 8 条）。
+`SdkModelSwitchApplierTests`（新 12 条）、`FastCommandTest` +2（`/fast` 必须写回共享实例）。
 
 ## 4. 与基准的取舍（不是「顺手改」，逐条给理由）
 
@@ -79,8 +82,9 @@ dotnet test modules/llm/llm_tests/Llm.Tests.csproj -c Debug --nologo \
 | 2 | `SetPrimaryModel_Should_Mutate_The_Same_ProviderConfig_Instance` | 必须原地改（换新对象对持引用的消费者不可见） |
 | 3 | `SetPrimaryModel_Without_Config_Should_Only_Update_Actor_State` | 精简启动/单测形态不抛 |
 | 4 | `CreateRequest_AfterRuntimeModelSwitch_UsesNewModel` | 请求模型**每轮读**，不是构造期快照 |
-| 5 | `SdkModelSwitchApplierTests`（8 条） | 别名解析、`default`、未注册拒绝（带清单 + 注册方法）、无目录透传、快速模式回实际值、大小写 |
+| 5 | `SdkModelSwitchApplierTests`（12 条） | 别名解析、`default`、未注册拒绝（带清单 + 注册方法）、无目录透传、快速模式回实际值、fast 不支持时**关在 config 上**、max effort 不支持降 high、支持则不动、无执行设置按关闭处理、大小写 |
 | 6 | `SetModel_*`（`SdkControlPlaneTests` 5 条 + `SdkControlIntegrationTests` 1 条） | 应答带 `model`、缺省即 `default`、无能力回 error、拒绝文案原样透传、warning 不算失败 |
+| 7 | `Execute_WithService_AlsoWritesWorkflowConfigFastMode`（`FastCommandTest` 2 条） | `/fast` 必须写回请求侧读取的 `WorkflowConfig.FastMode`（不是改拷贝） |
 
 ### 门禁 C — 真机（判决性证据：换模型对**后续回合**生效）
 
@@ -110,6 +114,22 @@ python non_deliverables_tools/scripts/task146_set_model_probe.py
 ['gpt-4o-mini', 'gpt-4o', 'gpt-4o', 'gpt-5.6-sol']
 ```
 
+### 门禁 C2 — 真机（slash 入口：`/model` 也必须影响后续回合）
+
+```bash
+python non_deliverables_tools/scripts/task146_set_model_probe.py --scenario slash
+```
+
+同一条服务端观测通道，但入口换成命令链（`user` 行 `/model gpt-4o`，不经 `control_request`）：
+
+| # | 判据 | 实测 |
+|---|------|------|
+| 1 | 第一轮请求用启动模型 | `models[0]=gpt-4o-mini` |
+| 2 | `/model` 后下一轮请求换模型 | `models[1]=gpt-4o` |
+| 3 | 进程正常退出 | `exit=0` |
+
+（`/fast` 不作为本探针判据，原因见 §6.2 —— 不拿没验过的东西充证据。）
+
 ### 门禁 D — 风格/顺序门禁不升
 
 ```bash
@@ -131,19 +151,33 @@ dotnet test test/unit/host.tests/Host.Tests.csproj -c Debug --nologo
 
 ## 6. 残余缺口（明确记录，不当已完成）
 
-### 6.1 供应商切换只生效一半
+### 6.1 供应商切换只生效一半（→ 独立任务单 TASK147）
 `/vendor` 现在与 TUI 同口径地原地改 `Provider.Vendor/ModelId`，但 `Protocol` / `Endpoint` /
-`Definition` 是 `init`-only，切换后端点、协议仍指向旧供应商 —— 需重启进程才完全生效。
-要真修需要「运行期重建 ProviderConfig 并让内核重新解析」这一层，本任务不做。
-（本轮之前它是「造新对象、谁都不生效」，更糟；现在至少 `ModelId` 会跟随。）
+`Definition` 换不动，切换后请求会带着新供应商的模型名打到旧端点。不是「再加一行写回」能解决的：
 
-### 6.2 快速模式下的「当前生效模型」
-`set_model` 只切主模型；快速模式开着时请求走 `ChatOptions.FastModelId`。当前处理是
-**回实际生效值 + stderr 一条提醒**，没做「自动关闭快速模式」或「连快速模型一起换」的降级。
+- `IQueryService` 在 **DI 解析期一次性**构造，实现按 `providerConfig.ProtocolKind` 选定
+  （`ServiceRegistration.cs:84-114`）——换协议等于换实现；
+- `IQueryService` 被 **17 处**构造函数注入，换实例要重建这些消费者；
+- `Protocol`/`Endpoint`/`Definition` 是 `init`-only，且 `Definition` 缺了 `QueryServiceBase` 直接抛。
 
-### 6.3 effort 降级与诚实提示未复用
-`/model` 链里的 `SupportsMaxEffort` 降级与 `HonestyNotice.PrintAfterModelSwitchAsync` 没在 SDK
-路径复用：stdout 必须只有 NDJSON，诚实提示没有出口（写进去会污染协议流）。
+`/vendor` 的输出已明说「协议与端点仍按启动时的配置发请求，重启后完全生效」，用户不必对着
+model-not-found 猜。完整修法见 [TASK147](TASK147-供应商切换运行期生效.md)（路由型 QueryService + 5 条验收）。
+
+### 6.2 快速模式开关：写入已修，入口消费未验
+`/fast` 从前写的是 `config with { FastMode = ... }` 的拷贝（没人读），本轮改成原地写共享实例，
+`ExecutionSettingsProvider.FastMode` 读的就是它。但真机探针给了个更麻烦的事实：
+
+> 在 `-p --input-format stream-json` 这条路径上，临时打点（`ChatOptionsFactory.Create` 与
+> `ExecutionSettingsProvider.FastMode`）**一次都没触发** —— 说明该路径的 `ChatOptions` 不是
+> `ChatOptionsFactory` 产出的（`PreChatMiddleware` 链路没走到）。所以 `/fast` 在这条路径上
+> 即使写对了配置，也到不了请求。
+
+因此：`set_model` 的「实际生效模型」按 `config.FastMode || settings.FastMode` 判（宁可少报「已切」），
+但不拿 `/fast` 当探针判据。谁在非交互路径构造 ChatOptions、要不要让它读执行设置，是独立问题。
+
+### 6.3 effort 降级同理
+`set_model` 已复用 `/model` 的 `SupportsMaxEffort` 降级（写 `IExecutionSettingsProvider.EffortLevel`），
+单测锁住了写入；但「谁来读它」与 §6.2 是同一个待确认项，未取得进程级证据。
 
 ### 6.4 面包屑注入无对应物
 基准 `injectModelSwitchBreadcrumbs` 会把「模型已切换」写进对话上下文，让模型知道工具/能力可能变了。
@@ -158,7 +192,10 @@ dotnet test test/unit/host.tests/Host.Tests.csproj -c Debug --nologo
 
 ## 7. 诚实提示：哪些是本轮验过的、哪些没验
 
-- 验过（进程级）：`-p --input-format stream-json` 路径下的 `set_model` 与后续回合请求体。
-- 未单独验（同一写回通道，未跑进程级）：TUI 的 `/model` 选择器、`/vendor`、hub/bridge 入口。
-  这三处调用的都是 `IFastModeService.SetPrimaryModel`，但「调用了同一个方法」不是证据 ——
-  若要按 TASK142-B 的口径算证据，需要各自补一条进程级探针。
+- 验过（进程级，两条入口）：
+  - `control_request/set_model`：四轮模型序列（门禁 C）；
+  - slash `/model`：`models=['gpt-4o-mini','gpt-4o']`（门禁 C2）。
+- 未验（调用的是同一个 `IFastModeService.SetPrimaryModel`，但「调用同一方法」不是证据）：
+  TUI 的选择器、`/vendor` 之后的请求路径、hub/bridge 入口。要按 TASK142-B 的口径算证据，
+  需各自补进程级探针。
+- 观察到但未修：§6.2 的非交互路径 ChatOptions 来源问题（TEMP-DIAG 零触发即证据）。

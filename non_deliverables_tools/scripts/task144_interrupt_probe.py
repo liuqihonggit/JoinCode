@@ -98,8 +98,11 @@ def make_handler(state: SlowStreamState, chunks: int, delay_ms: float):
                 return
 
             length = int(self.headers.get("Content-Length") or 0)
-            if length:
-                self.rfile.read(length)
+            raw_body = self.rfile.read(length) if length else b"{}"
+            try:
+                request_model = json.loads(raw_body.decode("utf-8", errors="replace")).get("model")
+            except (json.JSONDecodeError, AttributeError):
+                request_model = None
 
             state.mark_started()
             started = time.monotonic()
@@ -135,6 +138,7 @@ def make_handler(state: SlowStreamState, chunks: int, delay_ms: float):
             finally:
                 state.record(
                     {
+                        "model": request_model,
                         "chunks_total": chunks,
                         "chunks_sent": sent,
                         "aborted": aborted,
@@ -256,18 +260,33 @@ def run_jcc(port: int, scenario: str, state: SlowStreamState) -> tuple[list[dict
         return events, -1
     print(f"[probe] 控制面就绪（探测 {probe_rounds} 轮）")
 
-    write_line({"type": "user", "message": {"role": "user", "content": "请慢速回答"}})
+    def turn_count() -> int:
+        return sum(1 for e in events if e["type"] == "result")
+
+    def send_turn(text: str, timeout: float = 90) -> bool:
+        before = turn_count()
+        write_line({"type": "user", "message": {"role": "user", "content": text}})
+        return wait_until(events, lambda e: sum(1 for x in e if x["type"] == "result") > before, timeout)
+
     interrupted_at = 0.0
-    if scenario == "interrupt":
-        # 以「服务端已收到 chat/completions 请求」为在途 HTTP 的确证，再等半秒让若干 chunk 发出。
-        if not wait_until(events, lambda _e: state.started.is_set(), 60):
-            print("[probe] 服务端未收到请求（60s）", file=sys.stderr)
-            proc.kill()
-            return events, -1
-        time.sleep(0.5)
-        interrupted_at = write_line(
-            {"type": "control_request", "request_id": "i-1", "request": {"subtype": "interrupt"}}
-        )
+    if scenario == "model-switch":
+        # 运行时切模型实验：先跑一轮，再用 /model 切，再跑一轮，比较两次请求体的 model 字段。
+        for text in ["hi", "/model gpt-4o", "hi again"]:
+            if not send_turn(text):
+                print(f"[probe] 回合超时：{text}", file=sys.stderr)
+                break
+    else:
+        write_line({"type": "user", "message": {"role": "user", "content": "请慢速回答"}})
+        if scenario == "interrupt":
+            # 以「服务端已收到 chat/completions 请求」为在途 HTTP 的确证，再等半秒让若干 chunk 发出。
+            if not wait_until(events, lambda _e: state.started.is_set(), 60):
+                print("[probe] 服务端未收到请求（60s）", file=sys.stderr)
+                proc.kill()
+                return events, -1
+            time.sleep(0.5)
+            interrupted_at = write_line(
+                {"type": "control_request", "request_id": "i-1", "request": {"subtype": "interrupt"}}
+            )
 
     got_result = wait_until(events, lambda e: has_type(e, "result"), 90)
     if not got_result:
@@ -321,7 +340,7 @@ def summarize(events: list[dict]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--scenario", choices=["interrupt", "single"], default="interrupt")
+    parser.add_argument("--scenario", choices=["interrupt", "single", "model-switch"], default="interrupt")
     parser.add_argument("--chunks", type=int, default=DEFAULT_CHUNKS)
     parser.add_argument("--delay-ms", type=float, default=DEFAULT_DELAY_MS)
     parser.add_argument("--server-only", action="store_true")
@@ -363,6 +382,16 @@ def main() -> int:
     if args.scenario == "single":
         ok = exit_code == 0 and bool(results) and not results[0].get("is_error")
         print(f"[probe] 连通性：{'OK' if ok else 'FAIL'}")
+        return 0 if ok else 1
+
+    if args.scenario == "model-switch":
+        models = [r.get("model") for r in state.requests]
+        print(f"[probe] 请求 model 序列 = {models}")
+        ok = len(models) >= 2 and models[0] != models[-1]
+        print(
+            f"[probe] 运行时切模型{'生效' if ok else '未生效'}"
+            f"（期望：首轮 gpt-4o-mini → /model gpt-4o → 末轮 gpt-4o）"
+        )
         return 0 if ok else 1
 
     interrupt_event = next((e for e in events if e["type"] == "interrupt_sent"), None)

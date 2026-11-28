@@ -96,8 +96,10 @@ Phase 0 无真机证据（未接线）；正确性由 12 条控制面单测证�
 
 ## 5. 本轮不做
 
-1. **`set_model`**：换模型要走 Rehydrate，链路与权限模式完全不同，需先查清运行时是否已具备
-   「不重建会话换模型」的能力，否则就是自造协议。骨架只是把它的接入成本降到「注册一个 handler」。
+1. **`set_model`**：已调研，见 [TASK145](TASK145-set_model可行性调研.md)。结论是「能力先行」——
+   运行时换模型**未打通**（请求层读 `ProviderConfig.ModelId`，全仓无运行时写入点；LLM 层不消费
+   `IFastModeService`），`Rehydrate` 只是切换后的诚实提示、不是切换机制。骨架只是把它将来的接入
+   成本降到「注册一个 handler」。
 2. **`initialize` 能力协商**：形状（tools/commands 清单）与消费方都要先查清。
 3. **多模态输入**：`content` 里的 `image` 块当前被忽略（`JoinTextBlocks`），需要先有图片输入通道。
 4. **`mcp_*` / `get_context_usage` / `rewind_files`**：本仓无对应运行时能力。

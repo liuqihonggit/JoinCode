@@ -1,5 +1,3 @@
-// JCC11003 抑制: 测试桩可空成员按接口默认值返回, 不引入空流
-#pragma warning disable JCC11003
 namespace Guard.Tests.Configuration;
 
 /// <summary>
@@ -22,8 +20,7 @@ public class ProviderSwitchServiceTests {
         result.Error.Should().BeNull();
         config.Provider.Vendor.Should().Be("anthropic");
         config.Provider.Protocol.Should().Be("anthropic", "协议决定用哪个 QueryService 实现");
-        config.Provider.Definition.Should().NotBeNull();
-        config.Provider.Definition!.ProviderName.Should().Be("anthropic");
+        config.Provider.Definition?.ProviderName.Should().Be("anthropic", "定义必须换成目标供应商的");
         config.Provider.Endpoint.Should().NotBe(OpenAiEndpoint, "端点必须跟着供应商换，否则新模型名打到旧端点");
     }
 

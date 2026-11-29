@@ -213,6 +213,12 @@ model-not-found 猜。完整修法见 [TASK151](TASK151-供应商切换运行期
   - `control_request/set_model`：四轮模型序列（门禁 C）；
   - slash `/model`：`models=['gpt-4o-mini','gpt-4o']`（门禁 C2）。
 - 未验（调用的是同一个 `IFastModeService.SetPrimaryModel`，但「调用同一方法」不是证据）：
-  TUI 的选择器、`/vendor` 之后的请求路径、hub/bridge 入口。要按 TASK142-B 的口径算证据，
-  需各自补进程级探针。
+  TUI 的选择器回调、hub/bridge 入口。要按 TASK142-B 的口径算证据，需各自补进程级探针。
 - 观察到但未修：§6.2 的非交互路径 ChatOptions 来源问题（TEMP-DIAG 零触发即证据）。
+
+> **后续补齐（2026-11-28）**：
+> - TUI 入口（打字 `/model`）已取得进程级证据：`['gpt-4o-mini','gpt-4o']`，见
+>   [TASK153](TASK153-TUI入口进程级证据.md)；
+> - §6.2 已修，见 [TASK152](TASK152-非交互路径执行设置生效.md)；
+> - 仍未验：TUI 选择器的回调路径（`ModelPickerAssembly.ApplyModel` / `VendorPickerAssembly.ApplyVendor`）、
+>   hub/bridge 入口 —— 它们由单测锁定「委派给同一服务」，进程级未驱动。

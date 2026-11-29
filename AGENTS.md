@@ -253,6 +253,17 @@
    - **✅ 正确做法**: 遇到 `git push` 被拒绝(non-fast-forward)时，**停止操作**，用 `ask_user` 工具告知用户"push 被拒绝，远程有新提交，请用户手动处理 pull/rebase"，让用户接管
    - **例外**: 用户明确要求 AI 执行 pull 时才允许执行
 
+4.2 **✅ PR 合并后的分支收尾（用户指令 2026-11-29，强制）**
+   - **触发**: 每个 PR 合并后（包括用户在任务途中合并其他已成功 PR）
+   - **合并判定**: `jcc gh pr view <n> --json state,mergeCommit` 确认已关闭，且 `git log origin/main --oneline -1` 顶部提交带 `(#n)`（squash 合并）；不凭页面/口头判断
+   - **回到工作分支**: `git switch w4`
+   - **同步最新 main**: 先 `git fetch origin main`；本地 `main` 可能落后于远端，**禁止直接信任本地 main**
+   - **重置**: `git reset --hard origin/main`（不要 rebase）
+   - **强推**: `git push -f origin w4`（仅 `w4` 允许；`main`/`master` 永远禁止 force push）
+   - **清理临时分支**: `git branch -D <branch>` + `git push origin --delete <branch>`；只删自己创建的分支，不动 `w1`–`w4` 及用户长期分支
+   - **目的**: `w4` 始终与 main 同点，下一任务从干净基线开始；用户途中合并其他 PR 时不会带着旧历史继续开发
+   - **授权边界**: 本流程覆盖 4.1 的默认禁令，仅限 `w4` 与自建临时分支
+
 5. **❌ 禁止猜测用户意图/背景/业务场景**（规划任务期间）
    
    - 信息模糊时，基于行业最佳实践自主选择技术方案，优先保守安全.
@@ -329,7 +340,7 @@
 | 提交前验证 | 改动的 csproj 在 Debug 模式下编译通过即可提交，Release 全量编译由 CI 执行 |
 | 禁止跳过 | 即使只改了一个注释，也必须走完整个流水线 |
 | 禁止单元测试不通过 | 单元测试不通过 = 不允许提交 |
-| 允许 push（非 main/master） | LLM 可 `git commit` + `git push` 到功能分支；禁止 force push 到 main/master |
+| 允许 push（非 main/master） | LLM 可 `git commit` + `git push` 到功能分支；禁止 force push 到 main/master；`w4` 按 4.2 的用户授权可 force push |
 | **PR 后守 CI：等绿即修即 push（合格行为，用户指令 2026-11-20）** | 创建 PR 后**主动**用 `jcc gh pr checks <n> --refresh` / `jcc gh run wait <run_id>`（有进度行，不像卡死）守候 CI。发现红：拉 `--log_failed --filter error` 定根因 → 修复 + 本地验证 → `git commit` → **直接 `git push`** 到同一功能分支（触发 CI 重跑是预期行为，不算浪费配额）。只有在 CI 全绿或遇 push 被拒（远程分叉）时才停手；push 被拒按老规则停下问用户。**不再适用"PR 后只 commit 不 push"的旧限制** |
 | HEREDOC 禁令 | PowerShell 不支持 HEREDOC。`git commit` 用多个 `-m` 参数；`gh pr create --body` 用双引号多行字符串 `--body "line1\nline2"`；Shell命令中HEREDOC由 `HeredocRewriter` 自动检测并转换为双引号字符串（优先级200，无需手动处理） |
 | 特殊字符禁令 | commit 消息禁止 `$`、反引号、三引号 |

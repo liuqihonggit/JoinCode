@@ -834,9 +834,10 @@ public sealed class ReplShell
         _wheelSpeed = new WheelSpeedTracker(() => WheelClock(), wheelBaseLines ?? 1);
         // TASK066 板块 E 收尾 — 剪贴板图片读取委托注入（null = 能力降级 alt+v/ctrl+v 无操作零行为变化）
         _readClipboardImage = readClipboardImage;
-        // TASK069 #13 — 流式预览门控（对齐基准 REPL.tsx:1495）：null = 按平台/环境判定
-        // （Windows conhost 或 WT_SESSION 禁用，避免 cursor-up yank 视口）；宿主若还接了
-        // prefersReducedMotion 设置，可综合两个条件后显式传 allowStreamingText 覆盖。
+        // TASK069 #13 — 流式预览门控（基准 REPL.tsx:1495）：null = 按平台/环境判定
+        // （Windows conhost 禁用，避免 cursor-up yank 视口；Windows Terminal 已真机验证无 yank，
+        // 按 WT_SESSION 放行）；宿主若还接了 prefersReducedMotion 设置，可综合两个条件后
+        // 显式传 allowStreamingText 覆盖。
         var streamingAllowed = allowStreamingText
             ?? StreamingPreviewPolicy.ShouldAllowStreaming(
                 reducedMotion: false,

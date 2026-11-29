@@ -90,8 +90,8 @@
 - **spinner 正常**：8fps 抓到的连续帧里前缀字形在 `· ✢ ✳ ✶` 间循环、颜色同步 shimmer，文本列起点不抖动；`✳ Musing… (thinking)` → `(thought for 1s)` 的阶段切换正常。
 - **输入框 / footer 无整块重绘闪烁**：原尺寸 PNG 帧差分（`pngseq-diff.ps1`）显示流式期间变化仅落在 spinner 行 `x171..256 y153..169`；输入框边框、`esc 打断` footer 像素零变化（此前 GIF 调色板导致的全宽 diff 是量化噪声，不是重绘）。
 - **命令菜单选中态只重绘受影响行**：按 `↓` 时差分窗口为 `x9..563 y275..308`（相邻两行），无残影、无整块菜单重绘；选中态用 `theme.Suggestion` 前景色，未选中 `Dim`（`SuggestionBox.Render`），不是背景高亮条。
-- **流式正文在 Windows/WT 上不逐字出现（平台门控，非渲染 bug）**：mock 100 分片 × 20ms（服务端逐片 flush）下按秒采样 UIA 文本，T+0.8/1.5/2.2/2.8s 均为 0 个回复词，T+3.5s 一次性出现 100 词并回 idle。代码依据 `StreamingPreviewPolicy.ShouldAllowStreaming(reducedMotion:false, isWindows:true, wtSession:"...")` → false（为规避 conhost cursor-up 视口 yank，`ReplShell` 构造 `ReplBridgeDriver` 时 `allowStreamingText=false`）。因此 GIF 里看到的是「spinner → 整段回复」而不是「spinner → 逐字增长」。
-- **待决策**：若要在 WT 上恢复逐字流式，先单独验证 WT 不发生 cursor-up yank，再给 `StreamingPreviewPolicy` 增加「WT 但非 conhost」判定；当前未改代码，避免拿未验证的终端行为换动画。
+- **流式正文在 Windows conhost 上不逐字出现（平台门控，非渲染 bug）**：早先 mock 100 分片 × 20ms（服务端逐片 flush）下按秒采样 UIA 文本，T+0.8/1.5/2.2/2.8s 均为 0 个回复词，T+3.5s 一次性出现 100 词并回 idle。代码依据当时 `StreamingPreviewPolicy.ShouldAllowStreaming(reducedMotion:false, isWindows:true, wtSession:"...")` → false（为规避 conhost cursor-up 视口 yank）。该结论只适用 conhost；Windows Terminal 已另行实测无 yank，见 TASK153。
+- **WT 放行逐字流式（TASK153）**：400 行 mock 逐片流式，UIA `GetVisibleRanges` 按 0.4s 采样全程为 22 行、首行 `ROW001→ROW379`、末行同步推进到 `ROW400`，无跳回顶部；流结束后稳定停在 `ROW379..ROW400` + idle footer。`StreamingPreviewPolicy` 改为「WT_SESSION 非空即放行，conhost（无 WT_SESSION）仍禁」。
 
 ### 取景器失真清单（真机验收教训）
 
@@ -130,4 +130,4 @@
 - hover 下划线：TASK146 ConPTY 已证实（SGR Move → `[4m` 下划线序列 + pyte `underscore` 属性，`hover_on.txt`）；WT 物理鼠标取景未观察到属落点/坐标取景问题，行为本身已验证，WT 侧可再复核落点行。
 - CJK 选区的**词/行粒度**仍走文本投影（双击中文按「宽字符+占位」分段），字符粒度与整行复制已正确；如需中文分词级选择，需把 `WordBoundsAt` 一并升级为 cell 源。
 - 缺陷 B 若要产品化修复，需先决策是否切换 Windows 输入通道（见第三节方向）。
-- Windows/WT 逐字流式预览被平台门控关闭（`StreamingPreviewPolicy`，与 conhost yank bug 保护同源）。GIF 已证明当前是「spinner → 整段回复」，先做 WT 专属 yank 回归再决定是否放行；TASK147 真机同样观察到回合内文本整段出现（与门控一致）。
+- ~~Windows/WT 逐字流式预览被平台门控关闭~~ → TASK153 已真机验证 WT 无 cursor-up yank，`StreamingPreviewPolicy` 对 WT_SESSION 放行；conhost（无 WT_SESSION）仍禁用。

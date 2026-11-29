@@ -173,6 +173,12 @@ public sealed class KestrelMockServer : IHttpMockServer {
 
             _responseStrategy.OnRequestStarted(requestJson.RootElement);
 
+            var responseDelayMs = _responseStrategy.GetResponseDelayMs(requestJson.RootElement);
+            if (responseDelayMs > 0) {
+                Console.WriteLine($"[{_serverName}]   Delay: {responseDelayMs}ms before response");
+                await Task.Delay(responseDelayMs, ctx.RequestAborted);
+            }
+
             // 两阶段工具加载: 首次请求只有 tool_groups(分组),没有 tool_descriptions(完整描述)
             // → 返回 tool_description_request,请求当前轮次需要的工具描述
             // 流式请求: 包装成 SSE 格式(用 BuildStreamChunk),客户端在流式解析中检测 tool_description_request

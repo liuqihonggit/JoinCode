@@ -62,6 +62,11 @@ public sealed class ScriptedTurn {
     /// HTTP 状态码覆盖 — 非空时返回指定错误码（如 429/500/503），用于测试错误恢复
     /// </summary>
     public int? HttpStatusCode { get; set; }
+
+    /// <summary>
+    /// 响应前延迟毫秒 — 用于触发客户端操作超时（如 30s）与重试动画；0/空 = 立即响应
+    /// </summary>
+    public int? DelayMs { get; set; }
 }
 
 /// <summary>

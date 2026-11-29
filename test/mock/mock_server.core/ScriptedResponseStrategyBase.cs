@@ -129,6 +129,11 @@ public abstract class ScriptedResponseStrategyBase : IResponseStrategy {
     public abstract string BuildStreamThinkingResponse(string id);
 
     /// <summary>
+    /// 根据当前脚本轮次的 DelayMs 字段返回响应前延迟（毫秒）。0 = 立即响应。
+    /// </summary>
+    public virtual int GetResponseDelayMs(JsonElement request) => CurrentTurn.DelayMs ?? 0;
+
+    /// <summary>
     /// 根据当前脚本轮次的 HttpStatusCode 字段返回 HTTP 状态码。
     /// 默认 200。非 200 时 KestrelMockServer 会返回错误响应。
     /// </summary>

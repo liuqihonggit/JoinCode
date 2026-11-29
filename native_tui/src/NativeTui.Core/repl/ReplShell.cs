@@ -3104,7 +3104,7 @@ public sealed class ReplShell
             return new SelectionScreen(static _ => ReadOnlySpan<char>.Empty, 0, 0);
         }
 
-        return new SelectionScreen(FrontLineAt, front.Cols, front.Rows, FrontCellCharAt);
+        return new SelectionScreen(FrontLineAt, front.Cols, front.Rows, FrontCellCharAt, FrontCellContinuationAt);
     }
 
     /// <summary>选区高亮叠加（TASK066 C6 补全 — SelectionState.Bounds 投影到 Screen cell 网格做反色）。
@@ -3175,6 +3175,18 @@ public sealed class ReplShell
         }
 
         return scalar == 0 ? ' ' : (char)scalar;
+    }
+
+    /// <summary>前缓冲 cell 是否为宽字符 SpacerTail 延续（SelectionScreen.CellContinuationAt 约定 —
+    /// 词粒度扫描据此把占位 cell 并入前导宽字符 run，CJK 双击不再被占位空格断词）。</summary>
+    private bool FrontCellContinuationAt(int row, int col)
+    {
+        if (_front is not { } front || row < 0 || row >= front.Rows || col < 0 || col >= front.Cols)
+        {
+            return false;
+        }
+
+        return front[row, col].Width == CellWidth.SpacerTail;
     }
 
     /// <summary>选中即复制（TASK066 C6 — Release 后选区固化即复制，基准 useCopyOnSelect.ts:44-80：

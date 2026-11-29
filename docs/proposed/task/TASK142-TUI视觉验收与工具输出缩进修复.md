@@ -28,7 +28,7 @@
 | 窄屏缩放（79 列） | ✅ | `wt-narrow.txt`：分隔线与内容同为 79 列 |
 | ctrl+l 刷新界面（内容保留、重绘） | ✅ | `A10-ctrl-l.txt`：执行后历史保留，语义为刷新而非清屏（勘正旧表述） |
 | 思考块摘要行（`∴ 思考 · ctrl+o 展开推理`） | ✅（修复后） | DeepSeek mock（`reasoning_content`）真实 WT：`C3-think.txt` 摘要行 + 正文；`C3-expand.txt` / `shot-C3-expand.png` 转录内推理全文。修复前同配置整块消失（缺陷 C） |
-| 429/500 错误卡 | ✅（TASK147 补齐） | 连续 500 脚本回合逐个消耗 HTTP 层重试 + `JCC_DISABLE_RETRY=1` 跳过 QueryEngine 叠加重试，最终错误卡 `查询执行失败: … HTTP 500` |
+| 429/500 错误卡 | ✅（TASK147 补齐；TASK149 补重试动画） | 连续 500 脚本回合逐个消耗 HTTP 层重试 + `JCC_DISABLE_RETRY=1` 跳过 QueryEngine 叠加重试，最终错误卡 `查询执行失败: … HTTP 500`；超时路径 `Retrying in 1s (1/3)` spinner 真机取证（TASK149） |
 | 错误卡（HTTP 400，正文截断 + `...`） | ✅ | `B6-error400c2.txt` / `shot-B-error400c.png`：`● 查询执行失败: [LLM.StreamingChatCompletion] HTTP 400: {` + JSON 正文截断 |
 | 权限确认模态（bash） | ✅ | `B1-permission.txt` / `shot-B-permission.png`：`Tool use` / `Bash` / `Do you want to proceed?` / `❯ 1. Yes` / `2. Yes, and don't ask again` / `3. No` / `Esc to cancel · ctrl+e 解释 · Tab 修改说明`；spinner `✶ Jitterbugging… (bash 剩余 112s)`、footer `esc 打断` |
 | 权限允许后 bash 执行与折叠 | ✅ | `B2-after-allow.txt`：目录清单 3 行 + `… +8 lines (ctrl+o)` |
@@ -124,7 +124,7 @@
 
 ## 六、遗留
 
-- 429/500 错误卡：500 已由 TASK147 真机取景（连续 500 脚本回合逐个消耗 HTTP 层重试 + `JCC_DISABLE_RETRY=1`，最终 `查询执行失败: … HTTP 500`，`error500.txt`）；429 走同一可重试路径、重试动画仍待长驻 mock 复核（历史 `E2-429.txt` 暴露的是 mock 端口未监听的连接拒绝卡）。
+- 429/500 错误卡：500 已由 TASK147 真机取景（连续 500 脚本回合逐个消耗 HTTP 层重试 + `JCC_DISABLE_RETRY=1`，最终 `查询执行失败: … HTTP 500`，`error500.txt`）；重试动画已由 TASK149 真机取景（`Retrying in 1s (1/3)`，见 `TASK149-重试动画真机验收与Mock延迟回合.md`）—— 429 本身走 HTTP 层静默重试、不产生动画，可见的「Retrying」只在 QueryEngine 超时重试层。
 - QuickOpen / GlobalSearch：WT 内仍被终端命令面板/查找抢占，物理按键不可达；ConPTY 直喂 kitty CSI-u 已在真实 `jcc.exe` 验证（`Q-kitty-2seg.txt`、`G2-results.txt`），如需 WT 内按键验收需改 WT keybindings。
 - unread divider：TASK147 已真机取景（`ctrl+B` 后台查询完成通知 + 应用内浏览态，`unread_divider.txt` / `unread_cleared.txt`）；旧结论「inline 无宿主入口」不成立 —— 滚轮进入浏览态会翻转 sticky。
 - hover 下划线：TASK146 ConPTY 已证实（SGR Move → `[4m` 下划线序列 + pyte `underscore` 属性，`hover_on.txt`）；WT 物理鼠标取景未观察到属落点/坐标取景问题，行为本身已验证，WT 侧可再复核落点行。

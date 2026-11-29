@@ -33,6 +33,11 @@ public interface IResponseStrategy {
     /// 用于测试错误处理场景（401/429/500 等）。
     /// </summary>
     int GetHttpStatusCode(JsonElement request) => 200;
+
+    /// <summary>
+    /// 响应前延迟毫秒。默认 0（立即响应），用于触发客户端操作超时重试。
+    /// </summary>
+    int GetResponseDelayMs(JsonElement request) => 0;
     /// <summary>
     /// 获取流式响应的内容分片。每个分片通过 BuildStreamChunk 格式化后发送。
     /// 默认返回 "Hello! This is a mock response from the test server."

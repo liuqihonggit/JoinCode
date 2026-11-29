@@ -75,6 +75,23 @@ public sealed class MockServerConfigTests : IDisposable {
         config.ScriptedTurns[1].FollowUpText.Should().Be("done reading");
     }
 
+    /// <summary>delay_ms 回合 — 响应前延迟（TASK149 真机验收 30s 操作超时 → 重试动画的数据源）。</summary>
+    [Fact]
+    public async Task LoadFromFile_TurnWithDelayMs_LoadsDelay() {
+        var path = Path.Combine(_tempDir, "delay.json");
+        await IO.FileSystem.SafeFileIO.WriteAllText(path, """
+            {
+              "scripted_turns": [
+                { "text_response": "slow", "delay_ms": 35000 }
+              ]
+            }
+            """);
+
+        var config = await MockServerConfig.LoadFromFile(path);
+
+        config.ScriptedTurns[0].DelayMs.Should().Be(35000);
+    }
+
     [Fact]
     public async Task LoadFromFile_InvalidJson_ThrowsJsonException() {
         var path = Path.Combine(_tempDir, "bad.json");

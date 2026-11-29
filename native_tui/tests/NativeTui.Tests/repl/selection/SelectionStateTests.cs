@@ -14,30 +14,37 @@ public sealed class SelectionStateTests
     private static SelectionScreen ScreenOf(int cols, params string[] lines) =>
         new(row => row >= 0 && row < lines.Length ? lines[row].AsSpan() : ReadOnlySpan<char>.Empty, cols, lines.Length);
 
-    /// <summary>构造带 cell 级投影的屏幕（宽字符占 2 cell：首 cell 原字符、次 cell 返回 '\0'；
-    /// 与 ReplShell.FrontCellCharAt 约定一致 — 用于 CJK 提取回归）。</summary>
+    /// <summary>构造带 cell 级投影的屏幕（宽字符占 2 cell：首 cell 原字符、次 cell 返回 '\0'
+    /// 且标记为 SpacerTail 延续；与 ReplShell.FrontCellCharAt / FrontCellContinuationAt 约定一致 —
+    /// 用于 CJK 提取与词粒度回归）。</summary>
     private static SelectionScreen CellScreenOf(int cols, params string[] lines)
     {
         var cells = new char[lines.Length][];
+        var tails = new bool[lines.Length][];
         var texts = new string[lines.Length];
         for (var row = 0; row < lines.Length; row++)
         {
             var rowCells = new List<char>(cols);
+            var rowTails = new List<bool>(cols);
             foreach (var ch in lines[row])
             {
                 rowCells.Add(ch);
+                rowTails.Add(false);
                 if (NativeTui.Core.Grid.RuneWidth.Of(new Rune(ch)) >= 2)
                 {
                     rowCells.Add('\0');
+                    rowTails.Add(true);
                 }
             }
 
             while (rowCells.Count < cols)
             {
                 rowCells.Add(' ');
+                rowTails.Add(false);
             }
 
             cells[row] = rowCells.ToArray();
+            tails[row] = rowTails.ToArray();
             texts[row] = new string(rowCells.ToArray()).Replace('\0', ' ');
         }
 
@@ -45,7 +52,8 @@ public sealed class SelectionStateTests
             row => row >= 0 && row < texts.Length ? texts[row].AsSpan() : ReadOnlySpan<char>.Empty,
             cols,
             lines.Length,
-            (row, col) => row >= 0 && row < cells.Length && col >= 0 && col < cells[row].Length ? cells[row][col] : '\0');
+            (row, col) => row >= 0 && row < cells.Length && col >= 0 && col < cells[row].Length ? cells[row][col] : '\0',
+            (row, col) => row >= 0 && row < tails.Length && col >= 0 && col < tails[row].Length && tails[row][col]);
     }
 
     /// <summary>构造左键 Press 事件。</summary>
@@ -136,6 +144,41 @@ public sealed class SelectionStateTests
         Assert.False(state.IsSelected(0, 5));
         Assert.True(state.IsSelected(0, 10));
         Assert.False(state.IsSelected(0, 11));
+    }
+
+    /// <summary>双击宽字符行 — SpacerTail 视为宽字符延续而非空白：连续 CJK 选为同一词 run
+    /// （TASK149 遗留修复：旧文本投影把占位 cell 当空格，双击中文只选 1 个汉字）。</summary>
+    [Fact]
+    public void DoubleClick_ContiguousCjk_SelectsWholeRun()
+    {
+        var screen = CellScreenOf(20, "中文代码 abc");
+        var time = 0L;
+        var state = new SelectionState(() => time);
+
+        state.HandleMouse(LeftPress(2, 0), screen);
+        time = 100;
+        state.HandleMouse(LeftPress(2, 0), screen);
+        state.HandleMouse(LeftRelease(2, 0), screen);
+
+        Assert.Equal(SelectionGranularity.Word, state.Granularity);
+        Assert.Equal(new SelectionBounds(new SelectionPoint(0, 0), new SelectionPoint(7, 0)), state.Bounds!.Value);
+        Assert.Equal("中文代码", state.GetSelectedText(screen));
+    }
+
+    /// <summary>双击宽字符后的 ASCII 词 — 词 run 停在空格处（宽字符占位不会把空格并进词）。</summary>
+    [Fact]
+    public void DoubleClick_AsciiWordAfterCjk_StopsAtBlank()
+    {
+        var screen = CellScreenOf(20, "中文代码 abc");
+        var time = 0L;
+        var state = new SelectionState(() => time);
+
+        state.HandleMouse(LeftPress(10, 0), screen);
+        time = 100;
+        state.HandleMouse(LeftPress(10, 0), screen);
+
+        Assert.Equal(new SelectionBounds(new SelectionPoint(9, 0), new SelectionPoint(11, 0)), state.Bounds!.Value);
+        Assert.Equal("abc", state.GetSelectedText(screen));
     }
 
     /// <summary>时间窗外两次单击 — 断链重锚（App.tsx:598：500ms 窗口外 = 新链 → 字符模式）。</summary>

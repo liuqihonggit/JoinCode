@@ -53,6 +53,15 @@ public delegate ReadOnlySpan<char> SelectionLineAt(int row);
 public delegate char SelectionCellCharAt(int row, int col);
 
 /// <summary>
+/// 宽字符延续 cell 判定委托 — row/col（0-based 屏幕网格）→ 该 cell 是否为宽字符
+/// SpacerTail 占位（词粒度扫描把它并入前导宽字符的同类 run，而非当作空白断词）。
+/// </summary>
+/// <param name="row">0-based 屏幕行号。</param>
+/// <param name="col">0-based 屏幕列号。</param>
+/// <returns>true = SpacerTail 延续 cell；越界/非延续返回 false。</returns>
+public delegate bool SelectionCellContinuationAt(int row, int col);
+
+/// <summary>
 /// 选区用屏幕投影 — 行文本提供器 + 网格尺寸（纯逻辑零 IO：终端事件与渲染由宿主接线）。
 /// 行文本约定：定长 Cols 的行文本（Blank cell 投影为空格）、越界行返回空 span；
 /// 列号 = 行文本索引（1 char = 1 列）。宽字符 SpacerTail 占位不反映在文本中为已知局限
@@ -63,7 +72,12 @@ public delegate char SelectionCellCharAt(int row, int col);
 /// <param name="Rows">屏幕行数。</param>
 /// <param name="CellAt">可选 cell 级文本提供器（非 null 时提取文本按 cell 走 —
 /// 宽字符占位跳过；null 时沿用行文本按列裁剪的旧路径，ASCII 行等价）。</param>
-public readonly record struct SelectionScreen(SelectionLineAt LineAt, int Cols, int Rows, SelectionCellCharAt? CellAt = null);
+public readonly record struct SelectionScreen(
+    SelectionLineAt LineAt,
+    int Cols,
+    int Rows,
+    SelectionCellCharAt? CellAt = null,
+    SelectionCellContinuationAt? CellContinuationAt = null);
 
 /// <summary>
 /// 终端文本选区状态机 — 对齐基准 ink/selection.ts（流式线性选区：锚点 anchor + 活动点 focus
@@ -347,7 +361,7 @@ public sealed class SelectionState
     private void SelectWordAt(int col, int row, SelectionScreen screen)
     {
         StartSelection(col, row);
-        if (WordBoundsAt(screen.LineAt(row), col, screen.Cols) is not { } word)
+        if (WordBoundsAt(screen, col, row) is not { } word)
         {
             Focus = Anchor;
             return;
@@ -404,7 +418,7 @@ public sealed class SelectionState
         SelectionPoint targetHi;
         if (span.Kind == SelectionGranularity.Word)
         {
-            var word = WordBoundsAt(screen.LineAt(row), col, screen.Cols);
+            var word = WordBoundsAt(screen, col, row);
             targetLo = new SelectionPoint(word?.Lo ?? col, row);
             targetHi = new SelectionPoint(word?.Hi ?? col, row);
         }
@@ -435,6 +449,69 @@ public sealed class SelectionState
             Anchor = span.Lo;
             Focus = span.Hi;
         }
+    }
+
+    /// <summary>
+    /// 词 run 边界 — cell 投影可用时按 cell 扫描（SpacerTail 并入前导宽字符同类 run，
+    /// 对齐基准 wordBoundsAt 的 SpacerTail 步进 selection.ts:162-224）；无 cell 投影的
+    /// 文本行回退旧路径。col/row 越界或行不存在返回 null。
+    /// </summary>
+    private static (int Lo, int Hi)? WordBoundsAt(SelectionScreen screen, int col, int row)
+    {
+        if (col < 0 || col >= screen.Cols || row < 0 || row >= screen.Rows)
+        {
+            return null;
+        }
+
+        return screen.CellAt is { } cellAt
+            ? CellWordBoundsAt(cellAt, screen.CellContinuationAt, row, col, screen.Cols)
+            : WordBoundsAt(screen.LineAt(row), col, screen.Cols);
+    }
+
+    /// <summary>
+    /// cell 级词 run — 占位 cell（SpacerTail / 补充平面）归入前导字符的类：延续 cell 继承
+    /// 左侧首个非延续 cell 的字符类，补充平面首 cell（单 char 不可表达）按「其它」类，
+    /// 保证宽字符词内不断链、emoji 不并入相邻词。列号始终按 cell 网格计。
+    /// </summary>
+    private static (int Lo, int Hi)? CellWordBoundsAt(
+        SelectionCellCharAt cellAt, SelectionCellContinuationAt? continuationAt, int row, int col, int cols)
+    {
+        int ClassOf(int c)
+        {
+            if (continuationAt is not null && continuationAt(row, c))
+            {
+                for (var owner = c - 1; owner >= 0; owner--)
+                {
+                    if (continuationAt(row, owner))
+                    {
+                        continue;
+                    }
+
+                    var ownerCh = cellAt(row, owner);
+                    return ownerCh == '\0' ? 2 : CharClass(ownerCh);
+                }
+
+                return 2;
+            }
+
+            var ch = cellAt(row, c);
+            return ch == '\0' ? 2 : CharClass(ch);
+        }
+
+        var cls = ClassOf(col);
+        var lo = col;
+        while (lo > 0 && ClassOf(lo - 1) == cls)
+        {
+            lo--;
+        }
+
+        var hi = col;
+        while (hi < cols - 1 && ClassOf(hi + 1) == cls)
+        {
+            hi++;
+        }
+
+        return (lo, hi);
     }
 
     /// <summary>

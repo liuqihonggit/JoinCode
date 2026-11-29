@@ -41,12 +41,28 @@
 | `ScriptedTurn.DelayMs` + `GetResponseDelayMs` + Kestrel 延迟写出 | 验收 harness `.xxx/task149_retry_capture.py`（4×35s 超时 + 第 5 回合成功） | ✅ | ✅ 真机 ConPTY：`retry_animation.txt` / `retry_recovered.txt` / `mock.log` |
 | QueryEngine `OnRetry`（既有，TASK070 E2/DSG046） | `SessionController` 绑定 → `IEventConsumer.OnRetry` → `ReplBridgeDriver` spinner 行 | ✅ | ✅ 真机同上 |
 
+## 四之二、CJK 双击词粒度修复（TASK142 遗留项）
+
+- **缺陷**：双击连续中文（如「中文代码」）只选 1 个汉字。根因：词扫描走文本投影，宽字符的
+  SpacerTail 占位 cell 被投影成空格 → 每个汉字成为独立 run。
+- **修复**：`SelectionScreen` 新增可选 `CellContinuationAt` 委托（宿主 `ReplShell.FrontCellContinuationAt`
+  按 `CellWidth.SpacerTail` 判定）；`WordBoundsAt` 在 cell 投影可用时走 `CellWordBoundsAt` —
+  延续 cell 继承左侧首个非延续 cell 的字符类，宽字符词内不断链；补充平面首 cell 按「其它」类
+  （emoji 不并入相邻词）。无 cell 投影的旧文本路径保留。
+- **红测试**：`DoubleClick_ContiguousCjk_SelectsWholeRun`（「中文代码 abc」双击 → cols 0..7、
+  复制「中文代码」）、`DoubleClick_AsciiWordAfterCjk_StopsAtBlank`（词 run 停在空格）。
+  修复前首个用例按旧分段失败（每字一个 run）。
+- **绿验证**：`NativeTui.Tests` 3386/3386；真机 ConPTY SGR 双击取证见 `.xxx/task149-cjk/`
+  （选中即复制 → 剪贴板读回整段词）。
+
 ## 五、回归
 
 | 套件 | 结果 |
 |------|------|
 | `MockServer.Core.Tests` | 91/91 通过（新增 `LoadFromFile_TurnWithDelayMs_LoadsDelay`） |
-| `DeepSeek.MockServer` 构建 | 0 警告 0 错误 |
+| `NativeTui.Tests` | 3386/3386 通过（新增 CJK 词粒度 2 例） |
+| `NativeTui.Host.Tests` | 186/186 通过 |
+| `DeepSeek.MockServer` / `jcc` Debug 构建 | 0 警告 0 错误 |
 
 <!-- 🤖 Auto Decision: 2026-11-29 -->
 <!-- 决策: 延迟能力做在回合级 ScriptedTurn.DelayMs（mock 核心层），而非 harness 侧 sleep 或改引擎超时配置 -->

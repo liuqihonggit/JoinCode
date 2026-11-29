@@ -52,8 +52,9 @@
 - **红测试**：`DoubleClick_ContiguousCjk_SelectsWholeRun`（「中文代码 abc」双击 → cols 0..7、
   复制「中文代码」）、`DoubleClick_AsciiWordAfterCjk_StopsAtBlank`（词 run 停在空格）。
   修复前首个用例按旧分段失败（每字一个 run）。
-- **绿验证**：`NativeTui.Tests` 3386/3386；真机 ConPTY SGR 双击取证见 `.xxx/task149-cjk/`
-  （选中即复制 → 剪贴板读回整段词）。
+- **绿验证**：`NativeTui.Tests` 3386/3386；真机 ConPTY SGR 双击取证（`.xxx/task149-cjk/`）：
+  双击「中」→ 选中即复制 → 剪贴板读回 `中文代码与英文`（整段宽字符 run；旧行为只选 1 字）。
+  SGR 列须按 cell 宽字符换算（pyte display 索引 ≠ cell 列 — harness 已修正）。
 
 ## 五、回归
 

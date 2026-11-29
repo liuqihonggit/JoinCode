@@ -128,6 +128,6 @@
 - QuickOpen / GlobalSearch：WT 内仍被终端命令面板/查找抢占，物理按键不可达；ConPTY 直喂 kitty CSI-u 已在真实 `jcc.exe` 验证（`Q-kitty-2seg.txt`、`G2-results.txt`），如需 WT 内按键验收需改 WT keybindings。
 - unread divider：TASK147 已真机取景（`ctrl+B` 后台查询完成通知 + 应用内浏览态，`unread_divider.txt` / `unread_cleared.txt`）；旧结论「inline 无宿主入口」不成立 —— 滚轮进入浏览态会翻转 sticky。
 - hover 下划线：TASK146 ConPTY 已证实（SGR Move → `[4m` 下划线序列 + pyte `underscore` 属性，`hover_on.txt`）；WT 物理鼠标取景未观察到属落点/坐标取景问题，行为本身已验证，WT 侧可再复核落点行。
-- CJK 选区的**词/行粒度**仍走文本投影（双击中文按「宽字符+占位」分段），字符粒度与整行复制已正确；如需中文分词级选择，需把 `WordBoundsAt` 一并升级为 cell 源。
+- CJK 选区词粒度已由 TASK149 修复（`SelectionScreen.CellContinuationAt` + cell 级词扫描，双击连续中文选中整段宽字符 run，真机剪贴板读回 `中文代码与英文`）；字符粒度与整行复制此前已正确。
 - 缺陷 B 若要产品化修复，需先决策是否切换 Windows 输入通道（见第三节方向）。
 - ~~Windows/WT 逐字流式预览被平台门控关闭~~ → TASK153 已真机验证 WT 无 cursor-up yank，`StreamingPreviewPolicy` 对 WT_SESSION 放行；conhost（无 WT_SESSION）仍禁用。

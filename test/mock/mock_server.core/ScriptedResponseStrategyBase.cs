@@ -131,11 +131,7 @@ public abstract class ScriptedResponseStrategyBase : IResponseStrategy {
     /// <summary>
     /// 根据当前脚本轮次的 DelayMs 字段返回响应前延迟（毫秒）。0 = 立即响应。
     /// </summary>
-    public virtual int GetResponseDelayMs(JsonElement request) {
-        lock (_lock) {
-            return CurrentTurn.DelayMs ?? 0;
-        }
-    }
+    public virtual int GetResponseDelayMs(JsonElement request) => CurrentTurn.DelayMs ?? 0;
 
     /// <summary>
     /// 根据当前脚本轮次的 HttpStatusCode 字段返回 HTTP 状态码。

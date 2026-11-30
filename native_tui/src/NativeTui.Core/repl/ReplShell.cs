@@ -635,6 +635,9 @@ public sealed class ReplShell
     /// <summary>inline（主屏 log-update）渲染模式 — 默认；false = 视口全屏 diff（旧模式）。</summary>
     private readonly bool _inline;
 
+    /// <summary>kitty 键盘协议启用（TASK151 — WT 物理 ctrl+shift 快捷键消歧义；Run 开启、WriteExit 对称关闭）。</summary>
+    private readonly bool _kittyKeyboard;
+
     private Screen? _front;
     private Screen? _back;
     private bool _frontValid;
@@ -775,7 +778,8 @@ public sealed class ReplShell
         string? defaultShell = null,
         Func<string, bool>? gitignorePredicate = null,
         ShellCompleter? shellCompleter = null,
-        bool? allowStreamingText = null)
+        bool? allowStreamingText = null,
+        bool kittyKeyboard = false)
     {
         _engine = engine;
         _banner = banner;
@@ -793,6 +797,7 @@ public sealed class ReplShell
         _terminalStatus = terminalStatus;
         // TASK066 B4 — 键位表注入（null = 默认表零行为变化 — 既有测试契约兜底）
         _keybindings = keybindings ?? KeybindingProfile.Default;
+        _kittyKeyboard = kittyKeyboard;
         _onStopTask = onStopTask;
         _launchExternalEditor = launchExternalEditor;
         _saveExportAsync = saveExportAsync;
@@ -994,6 +999,12 @@ public sealed class ReplShell
     {
         CursorLifecycle.HideCursor(_output);
         _output.Write(DecPrivateMode.Enable(DecPrivateModeKind.BracketedPaste));
+        // TASK151 — WT 启用 kitty 键盘协议（flags=1 消歧义）：物理 ctrl+shift+p/f 否则与 ctrl+p/f
+        // 在 WT 编码层不可区分；退出 WriteExit / 崩溃 TerminalRestoreGuard 对称 pop。
+        if (_kittyKeyboard)
+        {
+            _output.Write(KittyKeyboardProtocol.EnableDisambiguate);
+        }
         // TASK079 — 鼠标上报（Win32InputPump ReadConsoleInput 可见 MOUSE_EVENT 记录）
         // TASK077 — MouseAnyEventTracking(DEC 1003) 启用 hover 追踪（Move 事件驱动高亮）
         // 开关 JCC_NO_MOUSE_TRACKING — 设置时禁用所有鼠标追踪模式，恢复终端原生选区
@@ -5326,7 +5337,8 @@ public sealed class ReplShell
               + DecPrivateMode.Disable(DecPrivateModeKind.MouseEventTracking)
               + DecPrivateMode.Disable(DecPrivateModeKind.MouseClickTracking)
             : string.Empty;
-        _output.Write(sequences + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + mouseDisable + focusDisable);
+        var kittyDisable = _kittyKeyboard ? KittyKeyboardProtocol.Disable : string.Empty;
+        _output.Write(sequences + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + mouseDisable + focusDisable + kittyDisable);
         _terminalStatus?.Shutdown();
         _output.Flush();
         DrainPendingConsoleInput();

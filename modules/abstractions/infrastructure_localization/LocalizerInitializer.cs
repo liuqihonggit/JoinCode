@@ -13,24 +13,8 @@ public static partial class LocalizerInitializer {
         var defaultEntries = new Dictionary<string, string>();
         var zhEntries = new Dictionary<string, string>();
 
-        // 各模块注册自己的字符串
-        RegisterCoreEntries(defaultEntries, zhEntries);
-        RegisterSkillEntries(defaultEntries, zhEntries);
-        RegisterDevEntries(defaultEntries, zhEntries);
-        RegisterWorkflowEntries(defaultEntries, zhEntries);
-        RegisterUserEntries(defaultEntries, zhEntries);
-        RegisterTerminalEntries(defaultEntries, zhEntries);
-        RegisterTaskEntries(defaultEntries, zhEntries);
-        RegisterCommunicationEntries(defaultEntries, zhEntries);
-        RegisterHandsEntries(defaultEntries, zhEntries);
-        RegisterSyncEntries(defaultEntries, zhEntries);
-        RegisterVaultEntries(defaultEntries, zhEntries);
-        RegisterGuardEntries(defaultEntries, zhEntries);
-        RegisterBrainEntries(defaultEntries, zhEntries);
-        RegisterHostEntries(defaultEntries, zhEntries);
-        RegisterInfrastructureEntries(defaultEntries, zhEntries);
-        RegisterClockEntries(defaultEntries, zhEntries);
-        RegisterEyesEntries(defaultEntries, zhEntries);
+        // 注册表由 Localization.Generator 从 17 个 LocalizerInitializer.*.cs 数据文件生成
+        RegisterGeneratedEntries(defaultEntries, zhEntries);
 
         // 中文为基底，非中文时用英文覆盖
         var entries = new Dictionary<string, string>(zhEntries);

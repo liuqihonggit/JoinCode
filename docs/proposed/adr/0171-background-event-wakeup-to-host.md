@@ -1,0 +1,111 @@
+# ADR 0171: 后台事件回注宿主 —— 唤醒投递的地址、去重与打断
+
+- 状态: proposed（2026-11-30 起草；本次实现仅覆盖决策 1「地址与去重」）
+- 日期: 2026-11-30
+- 决策者: 用户主导（明确诉求：万物皆后台之后，子代理/工具在运行期间必须能被动唤醒主代理，而不是只有"await 超时"这一个出口）
+- 关联: [ADR 0165](0165-everything-is-background-query-identity.md)（万物皆后台：提交侧身份）、[ADR 0153](0153-tool-timeout-wake-host-decision.md)（工具超时唤醒宿主）、[ADR 0146](0146-steer-in-turn-injection-mailbox.md)（轮内注入）、[ADR 0152](0152-session-tool-lifecycle-map.md)（session 工具生命周期）、[ADR 0106](../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md)（子代理卡死防护）
+- 影响面: `SessionToolMap` / `ToolLifecycleInfo` / `ToolTimeoutInfo`、`SystemActuatorCommandContext`、`ToolTimeoutNotifier`、`AgentServiceImpl.FireAgentCompleted`、`BackgroundNotificationHandler`
+
+## 背景
+
+ADR 0165 解决了「用户提交 → 后台查询」这一侧的身份（queryId、per-query 主代理、前台只做订阅切换）。
+反方向的链路没有对应设计：**后台的东西（工具进程、子代理）在运行期间，如何主动把宿主叫醒**。
+
+现状经取证，四个断点：
+
+1. **工具侧没有会话地址**。`SystemActuatorCommandContext.StartAsync` 里
+   `var sessionId = SessionIdFactory.DefaultSessionId`（:113），工具注册到 `SessionToolMap` 时
+   拿到的是常量默认会话；`ToolLifecycleInfo` 也没有 `SessionId` 字段。
+   于是 `ToolTimeoutNotifier.NotifyWarningAsync` 只能去读 `SubAgentContext.Current?.SessionId`，
+   而调用它的是 `SessionToolMap.StartMonitoring` 里的 `Task.Run`（:130）——该循环在
+   hosted service 启动时创建，`ExecutionContext` 里没有子代理作用域。结果 sessionId 恒为 null，
+   `ToolTimeoutNotifier.cs:27-29` 直接 `LogDebug` 返回。**0153 打了 ✅，线上是静默失效。**
+2. **告警没有状态位**。`CheckTimeouts` 用 `else if (info.ShouldWarn(now))`，每 5s tick 都命中：
+   一个跑 5 分钟的工具会往 steer 邮箱推约 54 条 `<tool-timeout-warning>`，下一步一次性全部进历史。
+3. **注入 ≠ 唤醒**。steer 只在步首 drain（`QueryLoopMiddleware` 的 `OnIterationStart`）。
+   工具执行期间宿主正阻塞在同一步的 `await` 上，没有步首。ADR 0153 决策要求"置位
+   `_steerRequested` + Cancel 当前步"，实现里只做了 `Enqueue`；`RequestSteer` 的调用方只有
+   「人给子代理发消息」两条（`AgentServiceImpl.cs:631/657`），与工具无关。→ 30s 的警告实际
+   在工具返回（120s / 5min）时才被看到。
+4. **后台完成只入队，不唤醒**。`FireAgentCompleted` → `_notificationQueue.Enqueue`
+   （`AgentServiceImpl.cs:839`），消费点只有轮首/步首 drain，且 `QueryEngine.cs:294` 的续步
+   条件只在「轮次还活着」时有意义。空闲轮次下任务完成 = 没人知道，直到用户下一条输入。
+   `IAgentService.AgentCompleted` 事件全仓无订阅者。
+
+此外 `SessionToolMap` 的键是 `bash:<命令前 50 字符>`（:78-79）：同一命令并发两次会互相覆盖，
+`Unregister` 会把对方的注册项删掉。
+
+## 决策
+
+### 1. 地址优先：把会话身份进到数据形状里（本次实现）
+
+- `ToolLifecycleInfo` 增加 `SessionId` / `InstanceId` / `WarnedAt`（**非位置参数**，`init` 属性，
+  不改构造签名，12 个既有调用点零破坏）。
+- `Key => InstanceId ?? ToolName`，`_tools` 改按 `Key` 索引；`Get` / `Unregister` / `KillByCommand`
+  保留按 `ToolName` 查找的兼容路径（先按 Key 精确命中，再按名称扫描）。同一命令的并发实例因此可以共存。
+- `StartAsync` 用 `SubAgentContext.Current?.SessionId` 填充归因用 `SessionId`，
+  并在注册时生成 `InstanceId = "<ToolName>#<pid>"`；进程退出回调按 instanceId 注销。
+- `ToolTimeoutInfo` 增加 `SessionId`，由 `SessionToolMap` 从生命周期条目带出；
+  `ToolTimeoutNotifier` 优先用 `info.SessionId`，`SubAgentContext` 仅作兜底。
+- `CheckTimeouts` 改为「阈值首次越过才返回」：命中时用 `TryUpdate` 原子写回 `WarnedAt`，
+  并发多次调用只有一次能拿到该条。告警是建议性的，丢失一次不影响 KillThreshold 兜底。
+
+**不做开关的理由**：这不是"功能行为"而是缺陷修复（重复投递 + 地址丢失），
+开关化会把"静默失效"变成"可配置的静默失效"。
+
+### 2. 统一投递：`IAgentWaker`（未实现，下一阶段）
+
+```csharp
+Task WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default);
+```
+
+- 运行中 → `ISteerInputMailbox`（现有轮内注入）；空闲 → 起一轮 wakeup turn。
+- 复用 ADR 0165 已有的身份原语：`IReplEngine.Interrupt(queryId)` 是"按身份打断"，
+  `DshTurnRunner` 的「忙→steer / 闲→BeginTurn」是"按身份开轮"；不要在引擎层另造一套。
+- 生产点：`FireAgentCompleted`（子代理完成/失败）、`ToolTimeoutNotifier`（告警/杀死）、
+  cron 与 LocalAgentTask 完成点。队列保留（队列是事实，唤醒是加速）。
+- 必守：只在安全点消费（步首/轮首/工具边界）、200ms 微批合并、`EventId` 去重、同类事件 10s 冷却、
+  每轮 wakeup-turn 上限、`Blocking/Progress` 分层（Progress 默认不唤醒）。
+
+### 3. 可打断：检查点下沉到工具边界（未实现，下一阶段）
+
+`AgentBase.cs:431` 的检查点只在收到 chunk 时求值；工具执行期间没有 chunk，等于不存在。
+需要在工具执行中间件（与 `AbsoluteTimeoutMiddleware` 同层）加显式检查：
+CLI 工具走 `ISystemActuatorCommandContext.Interrupt()` 转后台并返回 `Deferred`，宿主下一步拍板。
+
+### 4. 同步 fork 默认后台化（未实现，下一阶段）
+
+`ForkExecutionMiddleware.cs:58` 的 `await ExecuteAsync` 是整条链路里最长、且完全不可唤醒的等待。
+改为"启动 + 立即返回 Running + 完成事件走 `IAgentWaker`"，让 `RunInBackground` 的差异只剩
+"是否在同一个 step 里等"。
+
+## 考虑过的替代方案
+
+| 方案 | 放弃原因 |
+|------|----------|
+| 只靠 `await` 超时兜底，不做唤醒 | 超时是"等的人放弃"，不携带任何运行期信息；且工具 120s 才超时，等于放弃前半段决策权 |
+| 复用 `IAgentNotificationQueue` 兼作唤醒 | 它是纯拉取桶、按 agentId 寻址、无会话维度；ADR 0146 已明确放弃复用 |
+| 定时轮询 `SessionToolMap` / `GetRunningAgents` | N 个任务 × M 秒 = N/M 次/秒唤醒；ADR 0106 已否决 Timer 轮询 |
+| 把 `SessionToolMap` 直接改成按会话分片的 DI 服务 | 涉及 `KillByAgent`、session 释放、`AbsoluteTimeoutMiddleware` 三处语义，必须与唤醒链路同批改；本次先补数据形状，分片留下一步 |
+| 不改数据形状，继续从 `SubAgentContext` 取 sessionId | 监控循环不在该作用域内，取不到是必然，不是偶发 |
+
+## 影响面与验收
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `ToolLifecycleInfo` 增 `SessionId/InstanceId/WarnedAt` + `Key` 索引（`SessionToolMap.cs`） | `SystemActuatorCommandContext.StartAsync` 注册、`KillByCommand`、`TryKillProcess` | ✅ | ✅ 单测（同命令并发实例共存 / 按实例注销不影响另一实例） |
+| `CheckTimeouts` 只报一次（`WarnedAt` CAS 写回） | `SessionToolMap.StartMonitoring` 监控循环 | ✅ | ✅ 单测（连续两次 CheckTimeouts 第二次为空） |
+| `ToolTimeoutInfo.SessionId` + `ToolTimeoutNotifier` 优先读 `info.SessionId` | `ToolTimeoutNotifier.NotifyWarningAsync` | ✅ | ⏳ 需真实 exe 手动验收（ADR 0080），单测仅覆盖分支 |
+| `IAgentWaker`（忙→steer / 闲→开轮） | `FireAgentCompleted`、`ToolTimeoutNotifier`、cron 完成点 | ❌ | ❌ |
+| 工具边界打断检查点（`Deferred` 结果） | 工具执行中间件 | ❌ | ❌ |
+| 同步 fork 默认后台化 | `ForkExecutionMiddleware` | ❌ | ❌ |
+| `SessionToolMap` 按会话分片 | `ServiceRegistration.Bridge`、session 释放 | ❌ | ❌ |
+
+## 后果
+
+- 正面：工具生命周期第一次具备可从监控循环外部正确寻址的会话身份；告警不再刷屏；
+  同一命令的并发实例不再互相覆盖；`ToolTimeoutNotifier` 的失败分支从"永远"降级为"仅历史无归因条目"。
+- 负面/未解决：唤醒投递、空闲开轮、工具边界打断、fork 后台化均未落地——本 ADR 目前只把
+  地基补到"能寻址"，闭环仍缺。
+- 观测：需要在 `posted/delivered/coalesced/dropped` 四个计数器落地后再谈验收；
+  当前所有"跳过"分支仍是 `LogDebug`，线上不可诊断。

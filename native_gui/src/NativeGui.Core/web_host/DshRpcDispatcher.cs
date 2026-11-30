@@ -4,7 +4,7 @@ namespace JoinCode.Gui.WebHost;
 /// DSH 一元 RPC 分发（ADR 0143）。启动期方法返回前端所需骨架数据，workspace/* 与 settings/* 已接宿主真实状态；
 /// 未实现的方法显式失败（fail-closed + 引导），便于定位与逐方法替换为自有引擎数据。
 /// </summary>
-internal sealed class DshRpcDispatcher {
+internal sealed partial class DshRpcDispatcher {
     /// <summary>一元处理器签名（同步方法用 <see cref="Sync"/> 适配）</summary>
     private delegate Task<DshRpcResult> Handler(JsonElement args, CancellationToken cancellationToken);
 
@@ -27,124 +27,7 @@ internal sealed class DshRpcDispatcher {
     internal DshRpcDispatcher(DshHostServices services) {
         _services = services;
         _turns = new DshTurnRunner(services);
-        _routes = new Dictionary<string, Handler>(StringComparer.Ordinal) {
-            ["session/list"] = SessionList,
-            ["session/create"] = SessionCreate,
-            ["session/rename"] = SessionRename,
-            ["session/prompt"] = SessionPrompt,
-            ["session/cancel"] = Sync(args => SessionCancel(args, CancellationToken.None)),
-            ["session/modelCatalog"] = Sync(SessionModelCatalog),
-            ["session/selectModel"] = SessionSelectModel,
-            ["session/fork"] = SessionFork,
-            ["session/projections"] = SessionProjections,
-            ["session/page"] = SessionPage,
-            ["session/search"] = SessionSearch,
-            ["session/canOpenWorkspacePath"] = Sync(CanOpenWorkspacePath),
-            ["session/initializeDefaultModel"] = Sync(InitializeDefaultModel),
-            ["session/openWorkspacePath"] = SessionOpenWorkspacePath,
-            ["session/workspacePathApplications"] = SessionWorkspacePathApplications,
-            ["agentPresets/list"] = AgentPresetsList,
-            ["agentPresets/read"] = Sync(AgentPresetsRead),
-            ["agentPresets/select"] = Sync(AgentPresetsSelect),
-            ["permissionPresets/catalog"] = PermissionPresetsCatalog,
-            ["pendingConfirmations/list"] = Sync(PendingConfirmationsList),
-            ["pendingConfirmations/resolve"] = Sync(PendingConfirmationsResolve),
-            ["pendingConfirmations/resolveAll"] = Sync(PendingConfirmationsResolveAll),
-            ["$events/result"] = EventsResult,
-            ["userQuestions/answer"] = Sync(UserQuestionsAnswer),
-            ["settings/describe"] = SettingsDescribe,
-            ["settings/mutate"] = SettingsMutate,
-            ["settings/replace"] = SettingsReplace,
-            ["settings/update"] = SettingsUpdate,
-            // 通用设置页「打开配置文件」：先落盘再交系统默认程序，失败时把文件路径写进引导
-            ["settings/openSettingsDocument"] = Sync(_ => _services.Settings.OpenDocument()),
-            ["credentials/describe"] = CredentialsDescribe,
-            ["credentials/set"] = CredentialsSet,
-            ["credentials/unset"] = CredentialsUnset,
-            ["llm/listProviders"] = Sync(LlmListProviders),
-            ["llm/listConfigurableProviders"] = Sync(_ => Ok(_services.Providers.DeclareProviders())),
-            ["llm/discoverModels"] = LlmDiscoverModels,
-            ["sessionReferenceResolver/candidates"] = SessionReferenceCandidates,
-            ["commands/list"] = Sync(CommandsList),
-            ["commands/execute"] = CommandsExecute,
-            ["messageFeedback/list"] = MessageFeedbackList,
-            ["messageFeedback/put"] = MessageFeedbackPut,
-            ["messageFeedback/delete"] = MessageFeedbackDelete,
-            ["sessionFeedback/record"] = SessionFeedbackRecord,
-            ["skills/list"] = SkillsList,
-            ["subagents/prompt"] = SubagentPrompt,
-            ["subagents/interruptByParent"] = SubagentInterruptByParent,
-            ["dynamicCordisRunner/inventory"] = Sync(_ => OkEmptyArray()),
-            ["dynamicCordisRunner/syncInspectManifest"] = Sync(_ => OkNull()),
-            // Cordis 面板停止/移除：本地宿主没有动态插件运行时，按严格 schema 回 plugin-missing（不再落 unknown method）
-            ["dynamicCordisRunner/stopFromPanel"] = Sync(_ => Ok(CordisPluginMissing("停止"))),
-            ["dynamicCordisRunner/undefineFromPanel"] = Sync(_ => Ok(CordisPluginMissing("移除"))),
-            // 插件页（TASK066 C7）：宿主没有可管理的 profile，诚实回 managementAvailable=false
-            ["pluginInventory/list"] = Sync(_ => Ok(new DshPluginInventorySnapshot())),
-            // 插件管理器读路径：无 profile 时给空清单/空注册表，页面显示空态而不是网络错误
-            ["pluginManager/listBundles"] = Sync(_ => OkEmptyArray()),
-            ["pluginManager/listPlugins"] = Sync(_ => OkEmptyArray()),
-            ["pluginManager/registries"] = Sync(_ => Ok(new DshPluginRegistriesView())),
-            ["pluginManager/listVersionExemptions"] = Sync(_ => Ok(new DshPluginVersionExemptions())),
-            ["pluginRegistryProbe/fastest"] = Sync(_ => OkNull()),
-            // 插件管理器写路径：本部署不支持安装/启停，拒绝并解释原因与下一步
-            ["pluginManager/inspect"] = Sync(_ => PluginManagementRejected("inspect")),
-            ["pluginManager/installBundle"] = Sync(_ => PluginManagementRejected("installBundle")),
-            ["pluginManager/waitForInstall"] = Sync(_ => PluginManagementRejected("waitForInstall")),
-            ["pluginManager/cancelInstall"] = Sync(_ => PluginManagementRejected("cancelInstall")),
-            ["pluginManager/removeBundle"] = Sync(_ => PluginManagementRejected("removeBundle")),
-            ["pluginManager/setBundleEnabled"] = Sync(_ => PluginManagementRejected("setBundleEnabled")),
-            ["pluginManager/setPluginEnabled"] = Sync(_ => PluginManagementRejected("setPluginEnabled")),
-            ["pluginManager/setVersionExemption"] = Sync(_ => PluginManagementRejected("setVersionExemption")),
-            // Office→PDF：本地宿主未接入转换服务，读一次generation后 render 明确不可用（docx/pptx 预览提示改用 PDF/xlsx）
-            ["officeToPdf/generation"] = Sync(_ => Success(JsonSerializer.SerializeToElement(OfficePdfGeneration, DshJsonContext.Default.String))),
-            ["officeToPdf/render"] = Sync(_ => OfficePdfUnavailable()),
-            ["directoryPicker/pick"] = Pick,
-            ["directoryPicker/list"] = Sync(DirectoryPickerList),
-            ["directoryPicker/createDirectory"] = Sync(DirectoryPickerCreateDirectory),
-            ["fileReferences/list"] = FileReferencesList,
-            ["workspace/list"] = Sync(_ => OkEmptyArray()),
-            ["workspace/create"] = WorkspaceCreate,
-            ["workspace/rename"] = WorkspaceRename,
-            ["workspace/delete"] = WorkspaceDelete,
-            ["workspace/insertBefore"] = WorkspaceInsertBefore,
-            ["workspace/insertSessionBefore"] = WorkspaceInsertSessionBefore,
-            ["workspace/archiveSession"] = WorkspaceArchiveSession,
-            ["workspace/unarchiveSession"] = WorkspaceUnarchiveSession,
-            ["workspace/pinSession"] = WorkspacePinSession,
-            ["workspace/unpinSession"] = WorkspaceUnpinSession,
-            // 宿主暂不提供默认工作区（M2 起由自有引擎的会话/工作区目录决定）
-            ["workspace/initializeDefault"] = Sync(_ => OkNull()),
-            // 工作区文件树（TASK058 P2-B1；changes 流属深化项，前端会收到未注册引导错误）
-            ["workspaceFiles/list"] = WorkspaceFilesList,
-            ["workspaceFiles/read"] = WorkspaceFilesRead,
-            ["workspaceFiles/readBytes"] = WorkspaceFilesReadBytes,
-            ["workspaceFiles/stat"] = WorkspaceFilesStat,
-            // 附件链（TASK058 P2-B2；uploadFileBinary 直传路由在 DshWebHost octet-stream 分支）
-            ["fileUploads/upload"] = FileUploadsUpload,
-            ["session/attachment"] = SessionAttachment,
-            // 队列编辑（TASK058 P2-B3；steer=引擎无注入点诚实拒绝）
-            ["session/updateQueue"] = SessionUpdateQueue,
-            // 后台任务（TASK066 C2；list/follow 是 WS 流，路由在 DshWebHost）
-            ["job/kill"] = JobKill,
-            // 侧栏终端（TASK066 C3；follow/retain 是 WS 流）
-            ["terminal/environment"] = TerminalEnvironment,
-            ["terminal/shells"] = Sync(TerminalShells),
-            ["terminal/list"] = Sync(TerminalList),
-            ["terminal/create"] = TerminalCreate,
-            ["terminal/write"] = Sync(TerminalWrite),
-            ["terminal/resize"] = Sync(TerminalResize),
-            ["terminal/rename"] = Sync(TerminalRename),
-            ["terminal/close"] = TerminalClose,
-            // 目标七方法（TASK058 P2-B5；写路径成功后推 goal 投影帧，前端 GoalDock 实时刷新）
-            ["goals/get"] = Sync(GoalsGet),
-            ["goals/create"] = GoalsCreate,
-            ["goals/edit"] = GoalsEdit,
-            ["goals/pause"] = GoalsPause,
-            ["goals/resume"] = GoalsResume,
-            ["goals/clear"] = GoalsClear,
-            ["goals/complete"] = GoalsComplete,
-        }.ToFrozenDictionary(StringComparer.Ordinal);
+        _routes = BuildRoutes();
     }
 
     /// <summary>分发一次一元调用；未知方法返回稳定错误码（前端日志可见）</summary>
@@ -1473,98 +1356,51 @@ internal sealed class DshRpcDispatcher {
         });
     }
 
-    private static DshRpcResult Ok(DshPendingConfirmationList value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshPendingConfirmationList));
-    private static DshRpcResult Ok(DshPendingConfirmationResolveResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshPendingConfirmationResolveResult));
 
-    private static DshRpcResult Ok(DshQueueAcceptedResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshQueueAcceptedResult));
-    private static DshRpcResult Ok(DshSessionList value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionList));
 
-    private static DshRpcResult Ok(DshJobKillResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshJobKillResult));
 
-    private static DshRpcResult Ok(DshSessionRenameResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionRenameResult));
 
-    private static DshRpcResult Ok(DshSessionCancelResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionCancelResult));
 
-    private static DshRpcResult Ok(DshSessionPromptValue value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionPromptValue));
 
-    private static DshRpcResult Ok(DshSessionCreateResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionCreateResult));
 
-    private static DshRpcResult Ok(DshModelCatalog value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshModelCatalog));
 
-    private static DshRpcResult Ok(DshSessionProjectionSnapshot value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionProjectionSnapshot));
-    private static DshRpcResult Ok(DshSessionPageResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionPageResult));
 
-    private static DshRpcResult Ok(DshAgentPresetList value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshAgentPresetList));
 
-    private static DshRpcResult Ok(DshAgentPresetReadResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshAgentPresetReadResult));
 
-    private static DshRpcResult Ok(DshPluginInventorySnapshot value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshPluginInventorySnapshot));
 
-    private static DshRpcResult Ok(DshSessionSearchResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionSearchResult));
 
-    private static DshRpcResult Ok(DshDirectoryListing value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshDirectoryListing));
 
-    private static DshRpcResult Ok(IReadOnlyList<DshFileReferenceItem> value) => Success(JsonSerializer.SerializeToElement(value.ToList(), DshJsonContext.Default.ListDshFileReferenceItem));
 
-    private static DshRpcResult Ok(IReadOnlyList<DshSessionReferenceCandidate> value) => Success(JsonSerializer.SerializeToElement(value.ToList(), DshJsonContext.Default.ListDshSessionReferenceCandidate));
 
     private static DshRpcResult OkBool(bool value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.Boolean));
 
-    private static DshRpcResult Ok(DshOpenWorkspacePathResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshOpenWorkspacePathResult));
 
-    private static DshRpcResult Ok(IReadOnlyList<DshWorkspacePathApp> value) => Success(JsonSerializer.SerializeToElement(value.ToList(), DshJsonContext.Default.ListDshWorkspacePathApp));
 
-    private static DshRpcResult Ok(DshPermissionPresetCatalog value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshPermissionPresetCatalog));
 
-    private static DshRpcResult Ok(DshEventsResultValue value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshEventsResultValue));
 
-    private static DshRpcResult Ok(DshSettingsDescribe value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSettingsDescribe));
 
-    private static DshRpcResult Ok(DshSkillList value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSkillList));
 
-    private static DshRpcResult Ok(DshSubagentPromptReceipt value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSubagentPromptReceipt));
 
-    private static DshRpcResult Ok(DshSubagentInterruptReceipt value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSubagentInterruptReceipt));
 
-    private static DshRpcResult Ok(DshMessageFeedbackListResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshMessageFeedbackListResult));
 
-    private static DshRpcResult Ok(DshMessageFeedbackPutResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshMessageFeedbackPutResult));
 
-    private static DshRpcResult Ok(DshMessageFeedbackDeleteResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshMessageFeedbackDeleteResult));
 
-    private static DshRpcResult Ok(DshSessionFeedbackRecordResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionFeedbackRecordResult));
 
-    private static DshRpcResult Ok(DshWorkspaceCreateResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshWorkspaceCreateResult));
 
-    private static DshRpcResult Ok(DshWorkspaceResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshWorkspaceResult));
 
-    private static DshRpcResult Ok(DshWorkspaceOrderResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshWorkspaceOrderResult));
 
-    private static DshRpcResult Ok(DshWorkspaceDeletedResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshWorkspaceDeletedResult));
 
-    private static DshRpcResult Ok(DshArchivedResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshArchivedResult));
 
-    private static DshRpcResult Ok(DshPinnedResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshPinnedResult));
 
-    private static DshRpcResult Ok(DshSessionSelectModelResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionSelectModelResult));
 
-    private static DshRpcResult Ok(DshSessionForkResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshSessionForkResult));
 
-    private static DshRpcResult Ok(List<DshProviderInfo> value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.ListDshProviderInfo));
 
-    private static DshRpcResult Ok(List<DshConfigurableProvider> value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.ListDshConfigurableProvider));
 
-    private static DshRpcResult Ok(List<DshCommandInfo> value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.ListDshCommandInfo));
 
-    private static DshRpcResult Ok(DshCommandsExecuteResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshCommandsExecuteResult));
 
-    private static DshRpcResult Ok(Dictionary<string, DshCredentialState> value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DictionaryStringDshCredentialState));
 
-    private static DshRpcResult Ok(DshPluginRegistriesView value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshPluginRegistriesView));
 
-    private static DshRpcResult Ok(DshPluginVersionExemptions value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshPluginVersionExemptions));
 
-    private static DshRpcResult Ok(DshCordisPanelActionResult value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.DshCordisPanelActionResult));
 
     /// <summary>插件管理写路径拒绝：说明本部署没有 profile + 下一步去哪管理</summary>
     private static DshRpcResult PluginManagementRejected(string method) =>

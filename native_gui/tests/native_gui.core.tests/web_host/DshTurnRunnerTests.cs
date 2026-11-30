@@ -86,6 +86,30 @@ public sealed class DshTurnRunnerTests {
     }
 
     [Fact]
+    public async Task TryWake_OnIdleSession_StartsNewTurn() {
+        var harness = await Harness.CreateAsync("回答：已醒", gate: true);
+        await using var transcripts = harness.Transcripts;
+
+        harness.Runner.TryWake(SessionId, "<task-notification/>").Should().BeTrue();
+
+        await harness.WaitForAsync("user/message");
+        var user = harness.Events.Single(entry => entry.Event.Type == "user/message").Event.Data;
+        user.GetProperty("content")[0].GetProperty("text").GetString().Should().Be("<task-notification/>");
+        harness.Hub.RunningTurn(SessionId).Should().Be(1, "wakeup turn 必须占用轮次");
+    }
+
+    [Fact]
+    public async Task TryWake_WhileTurnRunning_ReturnsFalse() {
+        var harness = await Harness.CreateAsync("慢回答", gate: true);
+        await using var transcripts = harness.Transcripts;
+
+        (await harness.Runner.StartAsync(TextRequest("rpc-1", "第一轮"), CancellationToken.None)).Should().BeNull();
+        await harness.WaitForAsync("user/message");
+
+        harness.Runner.TryWake(SessionId, "<task-notification/>").Should().BeFalse("轮次在跑时不得重复投递");
+    }
+
+    [Fact]
     public async Task Start_UnknownSession_ReturnsUnknown() {
         var harness = await Harness.CreateAsync("x", createSession: false);
         await using var transcripts = harness.Transcripts;

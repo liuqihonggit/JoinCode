@@ -53,6 +53,10 @@ public static partial class ServiceRegistration {
         services.AddSingleton<IToolLifecycleKiller>(sp => sp.GetRequiredService<SessionToolMap>());
         // 注册 IToolTimeoutNotifier（ADR 0153，工具超时唤醒宿主决策）
         services.AddSingleton<IToolTimeoutNotifier, ToolTimeoutNotifier>();
+        // 注册唤醒器与唤醒目标注册表（ADR 0171，后台事件空闲时开轮；宿主按会话登记 IAgentWakeTarget）
+        services.AddSingleton(sp => new AgentWaker(sp.GetService<ILoggerFactory>()?.CreateLogger<AgentWaker>()));
+        services.AddSingleton<IAgentWaker>(sp => sp.GetRequiredService<AgentWaker>());
+        services.AddSingleton<IAgentWakeTargetRegistry>(sp => sp.GetRequiredService<AgentWaker>());
         services.AddSubAgentStallDefense();
         services.AddHostedService<SubAgentStallDefenseHostedService>();
         services.AddHostedService<SessionToolMapMonitoringHostedService>();

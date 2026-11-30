@@ -1,6 +1,6 @@
 # ADR 0171: 后台事件回注宿主 —— 唤醒投递的地址、去重与打断
 
-- 状态: proposed（2026-11-30 起草；本次实现仅覆盖决策 1「地址与去重」）
+- 状态: proposed（2026-11-30 起草；已实现决策 1「地址与去重」与决策 2「空闲唤醒（GUI 接线）」）
 - 日期: 2026-11-30
 - 决策者: 用户主导（明确诉求：万物皆后台之后，子代理/工具在运行期间必须能被动唤醒主代理，而不是只有"await 超时"这一个出口）
 - 关联: [ADR 0165](0165-everything-is-background-query-identity.md)（万物皆后台：提交侧身份）、[ADR 0153](0153-tool-timeout-wake-host-decision.md)（工具超时唤醒宿主）、[ADR 0146](0146-steer-in-turn-injection-mailbox.md)（轮内注入）、[ADR 0152](0152-session-tool-lifecycle-map.md)（session 工具生命周期）、[ADR 0106](../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md)（子代理卡死防护）
@@ -53,19 +53,24 @@ ADR 0165 解决了「用户提交 → 后台查询」这一侧的身份（queryI
 **不做开关的理由**：这不是"功能行为"而是缺陷修复（重复投递 + 地址丢失），
 开关化会把"静默失效"变成"可配置的静默失效"。
 
-### 2. 统一投递：`IAgentWaker`（未实现，下一阶段）
+### 2. 统一投递：`IAgentWaker`（已实现，GUI 已接线，TUI 未接线）
 
 ```csharp
-Task WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default);
+Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default);
 ```
 
-- 运行中 → `ISteerInputMailbox`（现有轮内注入）；空闲 → 起一轮 wakeup turn。
-- 复用 ADR 0165 已有的身份原语：`IReplEngine.Interrupt(queryId)` 是"按身份打断"，
-  `DshTurnRunner` 的「忙→steer / 闲→BeginTurn」是"按身份开轮"；不要在引擎层另造一套。
-- 生产点：`FireAgentCompleted`（子代理完成/失败）、`ToolTimeoutNotifier`（告警/杀死）、
-  cron 与 LocalAgentTask 完成点。队列保留（队列是事实，唤醒是加速）。
-- 必守：只在安全点消费（步首/轮首/工具边界）、200ms 微批合并、`EventId` 去重、同类事件 10s 冷却、
-  每轮 wakeup-turn 上限、`Blocking/Progress` 分层（Progress 默认不唤醒）。
+**语义收敛**：只在「没有在途轮次」时开一轮。轮次在跑时返回 `RunningNoop`，**不投递**——
+轮内注入归 `ISteerInputMailbox`，步首排空归 `IAgentNotificationQueue`，第三条通道会双投递。
+这一条把 ADR 0146「注入」与本 ADR「唤醒」的边界钉死：注入负责"打断/插话"，唤醒负责"叫醒空闲"。
+
+- 目标注册表：宿主按会话登记 `IAgentWakeTarget`（`IsTurnRunning` / `TryStartTurn`），投递方按会话寻址。
+- 冷却：同 `(会话, 类别)` 500ms 窗口内只放行一次；计数 `StartedTurn/RunningNoop/Throttled/NoTarget/Rejected`。
+- 生产点：`FireAgentCompleted`（`AgentServiceImpl`）经后台 actor 投递，不阻塞完成路径。
+- 宿主接线：GUI `DshTurnRunner.TryWake` + `DshAgentWakeTarget`（`session/prompt` 首次受理时登记）。
+- TUI：`IReplEngine` 只有 `Submit`/`Interrupt`，没有 steer 通道，"忙"时开轮等于并发两条查询；
+  必须等 TUI 补 steer 或明确"唤醒即新查询"的产品口径，暂不接。
+
+必守：只在安全点消费（步首/轮首/工具边界）、`EventId` 去重、同类事件冷却、`Blocking/Progress` 分层。
 
 ### 3. 可打断：检查点下沉到工具边界（未实现，下一阶段）
 
@@ -96,7 +101,8 @@ CLI 工具走 `ISystemActuatorCommandContext.Interrupt()` 转后台并返回 `De
 | `ToolLifecycleInfo` 增 `SessionId/InstanceId/WarnedAt` + `Key` 索引（`SessionToolMap.cs`） | `SystemActuatorCommandContext.StartAsync` 注册、`KillByCommand`、`TryKillProcess` | ✅ | ✅ 单测（同命令并发实例共存 / 按实例注销不影响另一实例） |
 | `CheckTimeouts` 只报一次（`WarnedAt` CAS 写回） | `SessionToolMap.StartMonitoring` 监控循环 | ✅ | ✅ 单测（连续两次 CheckTimeouts 第二次为空） |
 | `ToolTimeoutInfo.SessionId` + `ToolTimeoutNotifier` 优先读 `info.SessionId` | `ToolTimeoutNotifier.NotifyWarningAsync` | ✅ | ⏳ 需真实 exe 手动验收（ADR 0080），单测仅覆盖分支 |
-| `IAgentWaker`（忙→steer / 闲→开轮） | `FireAgentCompleted`、`ToolTimeoutNotifier`、cron 完成点 | ❌ | ❌ |
+| `IAgentWaker`（空闲开轮，运行中不投递） | `FireAgentCompleted` 经后台 actor；GUI `DshTurnRunner.TryWake` + `DshAgentWakeTarget` | ✅ | ✅ 单测 9 条（无目标/在跑/空闲/冷却/跨类别/异常/注册表）+ GUI 2 条（空闲开轮、在跑拒绝） |
+| TUI 侧唤醒接线 | `EngineTurnClient` / `ReplShell`（需先补 steer 或定"唤醒即新查询"口径） | ❌ | ❌ |
 | 工具边界打断检查点（`Deferred` 结果） | 工具执行中间件 | ❌ | ❌ |
 | 同步 fork 默认后台化 | `ForkExecutionMiddleware` | ❌ | ❌ |
 | `SessionToolMap` 按会话分片 | `ServiceRegistration.Bridge`、session 释放 | ❌ | ❌ |

@@ -301,6 +301,9 @@ internal sealed class JccChatSession : IJccChatSession {
     public IAgentNotificationQueue? NotificationQueue => _services.GetService<IAgentNotificationQueue>();
 
     /// <inheritdoc />
+    public IAgentWakeTargetRegistry? WakeTargets => _services.GetService<IAgentWakeTargetRegistry>();
+
+    /// <inheritdoc />
     public IPendingConfirmationQueue? PendingConfirmationQueue => _services.GetService<IPendingConfirmationQueue>();
 
     /// <inheritdoc />

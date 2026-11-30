@@ -29,6 +29,12 @@ public interface IJccChatSession : IAsyncDisposable {
     /// </summary>
     IAgentNotificationQueue? NotificationQueue => null;
 
+    /// <summary>
+    /// 引擎的唤醒目标注册表（ADR 0171）— 宿主按会话登记 IAgentWakeTarget，
+    /// 后台完成事件在会话空闲时才能开出 wakeup turn。占位会话/测试桩默认 null（不启用唤醒）。
+    /// </summary>
+    IAgentWakeTargetRegistry? WakeTargets => null;
+
     /// <summary>后台待确认票据队列 — 宿主待确认收件箱读取与结算的数据源；占位会话默认 null。</summary>
     IPendingConfirmationQueue? PendingConfirmationQueue => null;
 

@@ -14,6 +14,9 @@ internal sealed class DshTurnRunner {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Collections.Concurrent.ConcurrentQueue<PendingPrompt>> _pending = new(StringComparer.Ordinal);
     private readonly DshSerialMailbox _queueActor = new();
 
+    /// <summary>唤醒目标（ADR 0171）— 按会话登记给引擎的投递层，懒建一次</summary>
+    private IAgentWakeTarget? _wakeTarget;
+
     /// <summary>构造执行器</summary>
     /// <param name="services">宿主服务容器</param>
     internal DshTurnRunner(DshHostServices services) => _services = services;
@@ -38,6 +41,7 @@ internal sealed class DshTurnRunner {
         if (await _services.Sessions.SnapshotAsync(request.SessionId, cancellationToken) is not { } snapshot) {
             return ("session/unknown", $"会话 {request.SessionId} 不在磁盘上；先用 session/create 建会话，或从侧栏选一个已有会话");
         }
+        RegisterWakeTarget(engine, request.SessionId);
         _services.Streams.Observe(request.SessionId, snapshot.Cursor, MaxTurn(snapshot.Records));
         if (_services.Streams.TryBeginTurn(request.SessionId) is not { } turn) {
             // 轮内注入（B11）：轮次运行中不排队、不开新轮，直接投递到引擎邮箱（DSH agent.steer）
@@ -52,6 +56,35 @@ internal sealed class DshTurnRunner {
         }
         await BeginTurnAsync(engine, request.SessionId, NewPending(request.RequestId, text), turn);
         return null;
+    }
+
+    /// <summary>
+    /// 唤醒空闲会话（ADR 0171）：没有在途轮次时开一轮，把文本作为该轮输入。
+    /// <para>轮次在跑时返回 false —— 后台事件的轮内消费由 steer 邮箱 / 步首排空承担，这里不重复投递。</para>
+    /// </summary>
+    /// <param name="sessionId">会话 ID</param>
+    /// <param name="text">作为该轮输入的文本（通常是后台完成通知）</param>
+    /// <returns>已开出新一轮返回 true；有在途轮次或引擎未就绪返回 false</returns>
+    internal bool TryWake(string sessionId, string text) {
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+        if (_services.Engine is not { } engine)
+            return false;
+        if (_services.Streams.TryBeginTurn(sessionId) is not { } turn)
+            return false;
+
+        _ = BeginTurnAsync(engine, sessionId, NewPending($"wake-{Guid.NewGuid():N}", text), turn);
+        return true;
+    }
+
+    /// <summary>把本会话登记到唤醒目标注册表 — 后台完成事件据此按会话寻址（ADR 0171）</summary>
+    /// <param name="engine">引擎会话</param>
+    /// <param name="sessionId">会话 ID</param>
+    private void RegisterWakeTarget(Hosting.IJccChatSession engine, string sessionId) {
+        if (engine.WakeTargets is not { } registry)
+            return;
+        _wakeTarget ??= new DshAgentWakeTarget(this, _services.Streams);
+        registry.Register(sessionId, _wakeTarget);
     }
 
     /// <summary>

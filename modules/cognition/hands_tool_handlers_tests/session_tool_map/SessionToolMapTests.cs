@@ -254,6 +254,20 @@ public sealed class SessionToolMapTests {
     }
 
     [Fact]
+    public void KillByCommand_Should_Only_Kill_Entries_In_Requested_Session() {
+        var map = new SessionToolMap();
+        var mine = CreateInfo("bash:npm test", 999997) with { InstanceId = "k-mine", SessionId = "s-1" };
+        var other = CreateInfo("bash:npm test", 999996) with { InstanceId = "k-other", SessionId = "s-2" };
+        map.Register(mine);
+        map.Register(other);
+
+        map.KillByCommand("npm test", sessionId: "s-1");
+
+        map.Get("k-mine").Should().BeNull("本次超时的那个实例必须被摘掉");
+        map.Get("k-other").Should().NotBeNull("另一会话的同名命令不得被误杀");
+    }
+
+    [Fact]
     public void CheckTimeouts_Should_Still_Report_Kill_After_Warned() {
         var map = new SessionToolMap();
         var startTime = DateTime.UtcNow;

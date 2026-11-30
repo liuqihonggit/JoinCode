@@ -75,17 +75,25 @@ Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, Ca
 
 必守：只在安全点消费（步首/轮首/工具边界）、`EventId` 去重、同类事件冷却、`Blocking/Progress` 分层。
 
-### 3. 可打断：检查点下沉到工具边界（未实现，下一阶段）
+### 3. 可打断：检查点下沉到工具边界（部分完成）
+
+现状修正：`AbsoluteTimeoutMiddleware` 在 120s 上是**杀进程 + 返回续期引导**（`ResumeTimedOutTask`），
+宿主并不会被无限阻塞，之前 ADR 里"最长尾是工具"的判断偏重了。真正的问题出在收割的范围：
+按命令名全局匹配会误杀别的会话里的同名命令。已改为按 `(SessionId, AgentId)` 作用域过滤
+（作用域取自工具执行中的 `SubAgentContext`，此处 AsyncLocal 有效）。
+`Deferred`（转后台而非杀死）仍未做——它要改工具结果契约，需单独一轮。
 
 `AgentBase.cs:431` 的检查点只在收到 chunk 时求值；工具执行期间没有 chunk，等于不存在。
-需要在工具执行中间件（与 `AbsoluteTimeoutMiddleware` 同层）加显式检查：
+后续需要在工具执行中间件（与 `AbsoluteTimeoutMiddleware` 同层）加显式检查，
 CLI 工具走 `ISystemActuatorCommandContext.Interrupt()` 转后台并返回 `Deferred`，宿主下一步拍板。
 
-### 4. 同步 fork 默认后台化（未实现，下一阶段）
+### 4. 同步 fork 默认后台化（未实现，需先定"detach 谁负责收尾"）
 
-`ForkExecutionMiddleware.cs:58` 的 `await ExecuteAsync` 是整条链路里最长、且完全不可唤醒的等待。
-改为"启动 + 立即返回 Running + 完成事件走 `IAgentWaker`"，让 `RunInBackground` 的差异只剩
-"是否在同一个 step 里等"。
+`ForkExecutionMiddleware.cs:58` 的 `await ExecuteAsync` 是唯一完全不可唤醒的等待。
+但在中途把 `context.IsBackground` 置 true 会触发 `ForkSubAgentManagerActor.cs:157` 再启动一次后台执行，
+造成同一子代理跑两遍。因此需要引入独立的 `Detached` 状态（manager 只回 `Running`、不再启动），
+并明确"detach 后由谁发完成通知"——目前同步路径的完成通知由 `AgentServiceImpl.FireAgentCompleted` 发起，
+与后台路径不是同一入口，必须一起核对。这一项不是加个超时能解决的。
 
 ## 考虑过的替代方案
 
@@ -107,8 +115,9 @@ CLI 工具走 `ISystemActuatorCommandContext.Interrupt()` 转后台并返回 `De
 | `IAgentWaker`（空闲开轮，运行中不投递） | `FireAgentCompleted` 经后台 actor；GUI `DshTurnRunner.TryWake` + `DshAgentWakeTarget` | ✅ | ✅ 单测 9 条（无目标/在跑/空闲/冷却/跨类别/异常/注册表）+ GUI 2 条（空闲开轮、在跑拒绝） |
 | `ToolTimeoutNotifier` 分档投递（空闲开轮 / 运行中进邮箱 / 无目标回退） | `ToolTimeoutNotifier.NotifyWarningAsync` / `NotifyKillAsync` | ✅ | ✅ 单测 5 条（邮箱回退/空闲开轮/运行中进邮箱/KillThreshold 开轮） |
 | TUI 侧唤醒接线 | `EngineTurnClient` / `ReplShell`（需先补 steer 或定"唤醒即新查询"口径） | ❌ | ❌ |
+| `KillByCommand` 按 `(SessionId, AgentId)` 作用域过滤 | `SessionToolMap.KillByCommand` ← `AbsoluteTimeoutMiddleware` | ✅ | ✅ 单测（同命令跨会话互不误杀） |
 | 工具边界打断检查点（`Deferred` 结果） | 工具执行中间件 | ❌ | ❌ |
-| 同步 fork 默认后台化 | `ForkExecutionMiddleware` | ❌ | ❌ |
+| 同步 fork 默认后台化（需 `Detached` 状态 + 收尾归属） | `ForkExecutionMiddleware` / `ForkSubAgentManagerActor` | ❌ | ❌ |
 | `SessionToolMap` 按会话分片 | `ServiceRegistration.Bridge`、session 释放 | ❌ | ❌ |
 
 ## 后果

@@ -103,11 +103,22 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     public IReadOnlyList<ToolLifecycleInfo> GetByAgent(string agentId) =>
         [.. _tools.Values.Where(t => t.AgentId == agentId)];
 
-    /// <summary>根据命令杀死对应工具子进程 — 供 AbsoluteTimeoutMiddleware 超时后调用（ADR 0153 统一超时）</summary>
-    public int KillByCommand(string command) {
+    /// <summary>
+    /// 根据命令杀死对应工具子进程 — 供 AbsoluteTimeoutMiddleware 超时后调用（ADR 0153 统一超时）
+    /// <para>
+    /// ADR 0171：按会话/代理范围过滤，避免同名命令在别的会话里被误杀。
+    /// 两个 scope 都为 null 时退化为"杀死全部同名实例"（无作用域的历史路径）。
+    /// </para>
+    /// </summary>
+    /// <param name="command">原始命令</param>
+    /// <param name="sessionId">限定会话；null 表示不限</param>
+    /// <param name="agentId">限定代理；null 表示不限</param>
+    public int KillByCommand(string command, string? sessionId = null, string? agentId = null) {
         var toolName = BuildToolName(command);
         var killed = 0;
-        foreach (var info in _tools.Values.Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal)).ToList()) {
+        foreach (var info in _tools.Values.Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal)
+                     && (sessionId is null || string.Equals(t.SessionId, sessionId, StringComparison.Ordinal))
+                     && (agentId is null || string.Equals(t.AgentId, agentId, StringComparison.Ordinal))).ToList()) {
             if (TryKillProcess(info))
                 killed++;
         }

@@ -126,7 +126,10 @@ public class GlobalBuildQueueTest {
                 events.Add(evt);
         }, cts.Token);
 
-        await queue.EnqueueAsync(CreateRequest("build-1"));
+        // 确定性驱动 Handle: 本用例只验证 OutputAsync 的事件流, 不依赖 Consumer 线程调度。
+        // EnqueueAsync 的 Ask 等待由同文件其他用例覆盖; 此处走 Ask 会在 CI 并发高压下撞 10s 超时。
+        queue.ProcessSingleCommand(new EnqueueGlobalBuildCmd(CreateRequest("build-1")), CancellationToken.None)
+            .Should().BeTrue();
 
         await TestWaitHelper.WaitUntilAsync(() => events.Count >= 2, TimeSpan.FromMilliseconds(500));
 

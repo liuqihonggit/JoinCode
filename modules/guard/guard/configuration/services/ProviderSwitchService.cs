@@ -18,6 +18,7 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
     private readonly IFastModeService? _fastMode;
     private readonly IEffortLevelSetting? _effortLevel;
     private readonly IProtocolEnablement? _protocolEnablement;
+    private readonly IProviderEndpointSource? _endpointSource;
 
     /// <summary>
     /// 初始化供应商切换服务。
@@ -27,17 +28,20 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
     /// <param name="fastMode">快速模式服务（主模型台账跟随；新模型不支持时关闭）。</param>
     /// <param name="effortLevel">努力级别通道（新模型不支持 max 时降为 high）；未装配时跳过降级。</param>
     /// <param name="protocolEnablement">协议启用判定（未在 profile 声明时提前拒绝）；未装配时不做前置检查。</param>
+    /// <param name="endpointSource">用户配置的端点来源（目标供应商在 settings.json 里配的端点）；未装配时只用定义默认值。</param>
     public ProviderSwitchService(
         WorkflowConfig? config = null,
         IProviderDefinitionRegistry? registry = null,
         IFastModeService? fastMode = null,
         IEffortLevelSetting? effortLevel = null,
-        IProtocolEnablement? protocolEnablement = null) {
+        IProtocolEnablement? protocolEnablement = null,
+        IProviderEndpointSource? endpointSource = null) {
         _config = config;
         _registry = registry;
         _fastMode = fastMode;
         _effortLevel = effortLevel;
         _protocolEnablement = protocolEnablement;
+        _endpointSource = endpointSource;
     }
 
     /// <inheritdoc />
@@ -70,7 +74,7 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
         provider.Definition = definition;
 
         ApplyProtocol(provider, definition, notes);
-        ApplyEndpoint(provider, definition, notes);
+        ApplyEndpoint(provider, definition, vendor, notes);
         ApplyApiKey(provider, definition, notes);
 
         var modelId = ResolveModelId(provider, definition);
@@ -93,12 +97,26 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
         provider.Protocol = definition.Protocol.ToValue();
     }
 
-    /// <summary>端点：JCC_ENDPOINT 显式设置时用它（本地 mock / 企业网关），否则跟目标定义走。</summary>
-    private static void ApplyEndpoint(ProviderConfig provider, IProviderDefinition definition, List<string> notes) {
+    /// <summary>
+    /// 端点：四级优先 —— <c>JCC_ENDPOINT</c> &gt; 配置端点（settings.json 的 vendor.&lt;名称&gt;.endpoint）
+    /// &gt; 定义默认值 &gt; 协议内置地址。
+    /// <para>为什么配置端点压过定义默认值：配置是**用户意图**（企业网关 / 区域代理 / 本地 mock），
+    /// 定义默认值只是「用户没配过」时的兜底。此前只认定义默认值，于是切换会把已生效的配置端点清空，
+    /// 请求退回官方地址，而用户看到的是「已切换」（TASK157）。</para>
+    /// <para>为什么 <c>JCC_ENDPOINT</c> 仍最高：它是开发者/探针对企业网关的显式覆盖，
+    /// 切换时保留是 TASK151 的既有契约。</para>
+    /// </summary>
+    private void ApplyEndpoint(ProviderConfig provider, IProviderDefinition definition, string vendor, List<string> notes) {
         var pinned = Environment.GetEnvironmentVariable(JccEnvVar.Endpoint.ToValue());
         if (!string.IsNullOrEmpty(pinned)) {
             provider.Endpoint = pinned;
             notes.Add($"端点按 {JccEnvVar.Endpoint.ToValue()} 保持为 {pinned}（环境变量显式指定，切换不覆盖）。");
+            return;
+        }
+
+        if (_endpointSource is not null && _endpointSource.TryGetEndpoint(vendor, out var configured)) {
+            provider.Endpoint = configured;
+            notes.Add($"端点按 settings.json 的 vendor.{vendor}.endpoint 设为 {configured}（配置优先于定义默认值）。");
             return;
         }
 

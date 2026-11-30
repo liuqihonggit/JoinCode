@@ -98,7 +98,7 @@ PASS Anthropic 请求带 x-api-key
 判决性：修复前第二轮必然还是 `chat/completions`（协议实现没换），现在变成 `/v1/messages` 且带上
 Anthropic 的认证头 —— 换的是**实现**，不只是字段。
 
-四个场景（2026-11-30 全部 PASS）：
+五个场景（2026-11-30 全部 PASS）：
 
 | 场景 | 判据 | 实测 |
 |------|------|------|
@@ -106,6 +106,7 @@ Anthropic 的认证头 —— 换的是**实现**，不只是字段。
 | `roundtrip` | 回切不是单向（§8.4） | 三条请求 `openai → anthropic → openai` |
 | `effort` | max 不支持时降 high（§8.3） | 请求体 `thinking.budget_tokens` 64000 → 32000 |
 | `protocol` | 未声明协议在切换期被拒（§8.2） | `/vendor jev` 被拒、模型未变、文案带 `LLM-PROVIDER-DISABLED` |
+| `endpoint` | 端点跟随配置（§8.1 / TASK157） | 两个服务端各配一个端点：A 收 `chat/completions`、B 收 `/v1/messages`，A 之后 0 请求 |
 
 回归：`task150_set_model_probe.py`（7/7）与 `--scenario slash`（4/4）、`--scenario fast`（4/4）、
 `task156_tui_entry_probe.py`（两个场景）在同一基线上仍全过。
@@ -115,16 +116,17 @@ StyleGate 与基线持平，两个顺序门禁双向一致（具体数字见 §9
 
 ## 8. 仍未闭合（如实记录）
 
-> 2026-11-30 更新：下面 2 / 3 / 4 已闭合（实现 + 进程级证据），1 拆成「已可观测 + 语义待修」，
-> 新增 5（profile `excludes` 摘不掉声明型节点）。
+> 2026-11-30 更新：下面 1 / 2 / 3 / 4 / 5 全部闭合（实现 + 进程级证据）。
+> 1 由 [TASK157](TASK157-切换时端点按用户配置解析.md) 修完；5 的根因是
+> `NodeProfileResolver.ResolveSelf` 根本不应用 excludes，已修（3 条回归测试 + 探针改用正式 `excludes` 复现）。
 
-1. **端点跟随：语义本身还没修，但现在可观测。**
-   - 已做：`/vendor` 成功输出多一行「实际生效端点」，被 `JCC_ENDPOINT` 钉住时写明来源；
-     探针的 `switch` 场景因此在进程级能看到端点是「按环境变量保留」而不是「丢了」。
-   - 未做（另立 [TASK157](TASK157-切换时端点按用户配置解析.md)）：`ApplyEndpoint` 用的是
-     `definition.DefaultEndpoint`，而 openai/anthropic 的定义默认端点是 `null` —— 用户在
-     `settings.json` 的 `vendor.<name>.endpoint` 里配的自建网关端点在切换时**会被清空**，
-     请求退回官方地址。要修需要给切换服务一个「目标供应商配置端点」的查询面。
+1. ~~端点只认定义默认值~~ → **已修（TASK157）**。
+   - 先让端点**可观测**：`/vendor` 成功输出多一行「实际生效端点」，被 `JCC_ENDPOINT` 钉住时写明来源；
+   - 再修**值本身**：新增 `IProviderEndpointSource`（配置层窄契约）+ `SettingsEndpointSource`（装配层实现，
+     与启动期同走 `SettingsLoader.LoadAllSourcesAsync` 合并链），`ApplyEndpoint` 改为四级优先
+     `JCC_ENDPOINT` > `settings.json` 的 `vendor.<名称>.endpoint` > `definition.DefaultEndpoint` > 协议内置。
+   - 判决性证据：探针 `endpoint` 场景两个服务端各配一个端点，切换后请求从 A 换到 B；
+     把配置端点分支临时摘掉重跑，B 收到 0 个请求且第二轮 `error_during_execution`（打到协议内置官方地址）。
 2. ~~协议未在 profile 声明时是请求期拒绝~~ → **已前置到切换期**。
    `IProtocolEnablement`（配置层契约）+ `ProfileProtocolEnablement`（装配层实现）把
    `LlmProviderDeclaration` 的判定与**措辞**搬到了写回之前；拒绝文案直接取自
@@ -134,19 +136,24 @@ StyleGate 与基线持平，两个顺序门禁双向一致（具体数字见 §9
    `ApplyFastMode` 之后按 `definition.SupportsMaxEffort` 把 `max` 降到 `high`。
    探针 `effort` 场景给出判决性证据 64000 → 32000。
 4. ~~回切进程级未做~~ → **已做**。探针 `roundtrip` 场景一条进程验三次切换。
-5. **profile `excludes` 摘不掉声明型节点（新发现）。** 想用 profile 的正式能力复现「协议未声明」时发现：
-   在外部 `base.yaml` 里加 `excludes: ["llm-providers:jev"]` 后，`--dump-profile` 里 `jev` 仍在；
-   连中间件节点（`crash-snapshot-mw`）一起测也不生效。本探针改用「直接删声明行」绕开。
-   这是框架缺口，不是本次改动引入的，需要单独确认 `excludes` 对 `contract: provider` 节点的语义。
+5. ~~profile `excludes` 摘不掉声明型节点~~ → **已修（根因不在 provider 契约）**。
+   想用 profile 的正式能力复现「协议未声明」时发现：在外部 `base.yaml` 里加
+   `excludes: ["llm-providers:jev"]` 后 `--dump-profile` 里 `jev` 仍在，连中间件节点
+   （`crash-snapshot-mw`）一起测也不生效。根因是 `NodeProfileResolver.ResolveSelf`（无 `inherits`
+   的根 profile）**完全跳过 excludes 应用**，静默丢弃；抽出 `ApplyExcludes` 给 `ResolveSelf` 与 `Merge`
+   共用后修复。验证：3 条回归测试（根 profile 排除 / 无 scope 排除 / 排除不存在的节点不抛）+ 探针
+   `protocol` 场景改回正式 `excludes` 仍能复现拒绝。
 
-## 9. 回归数字（2026-11-30）
+## 9. 回归数字（2026-11-30，含 TASK157 与 excludes 修复）
 
 | 项目 | 结果 |
 |------|------|
-| Host.Tests | 见 PR 描述 |
-| Guard.Config.Tests（含切换服务 16 条） | 全绿 |
-| Composition.Tests（含协议判定 7 条、effort 通道 3 条、`/vendor` 输出 14 条） | 全绿 |
-| Llm.Tests | 全绿 |
-| NativeTui.Host.Tests | 全绿 |
-| StyleGate | 与基线持平 |
+| Host.Tests | 1489 全绿 |
+| Guard.Config.Tests（含切换服务 21 条、端点来源 7 条、profile 解析 17 条） | 1389 全绿 |
+| Composition.Tests（含协议判定 7 条、effort 通道 3 条、`/vendor` 输出 14 条） | 1196 全绿 |
+| Llm.Tests | 624 全绿 |
+| NativeTui.Host.Tests | 186 全绿 |
+| StyleGate | 1822，与 HEAD 基线逐项相同（S1:123 / S2:9 / S3:1667 / S5:3 / S6:20） |
+| 探针 | `switch` / `roundtrip` / `effort` / `protocol` / `endpoint` 五场景 PASS；`task150_set_model_probe.py` 7/7 |
+| 门禁 | ExplicitOrder / RegistrationOrder / ToolParamNames / HonestyChecklist / NodeFactoryCoverage / NodeConsistency / ToolGroupNodes / ToolNodes 全过 |
 

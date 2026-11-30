@@ -34,6 +34,11 @@ public static partial class ServiceRegistration {
     /// </summary>
     public static IServiceCollection AddConfigurationServices(this IServiceCollection services) {
         services.TryAddSingleton<IModelConfigLoader, ModelConfigLoader>();
+        // 用户配置的供应商端点（TASK157）——与注册表同一份 settings.json，但只取 vendor.<名称>.endpoint。
+        // 运行期切换供应商时用它压过定义默认值，避免把企业网关端点清空退回官方地址。
+        services.TryAddSingleton<IProviderEndpointSource>(sp => new Core.Configuration.Providers.SettingsEndpointSource(
+            sp.GetService<IFileSystem>(),
+            sp.GetService<ILogger<Core.Configuration.Providers.SettingsEndpointSource>>()));
         services.TryAddSingleton<IProviderDefinitionRegistry>(sp => {
             // Hub 模式下客户端不需要供应商定义，注册空注册表避免读取 settings.json vendor 节点
             var config = sp.GetService<WorkflowConfig>();

@@ -6,13 +6,16 @@
 本脚本起一个同时说两种协议的服务端，记录每个 POST 的路径、关键请求头与请求体里与「模型/推理力度」
 相关的字段，再驱动 jcc 跑回合，中间插斜杠命令，最后比对服务端看到的事实。
 
-四个场景（--scenario）：
+五个场景（--scenario）：
 
   switch      openai → anthropic：路径由 chat/completions 变 /messages 且带 x-api-key（TASK151 判据 1）
   roundtrip   openai → anthropic → openai：第三条请求回到 chat/completions（判据 2，回切）
   effort      settings 里 effortLevel=max，切到 anthropic：请求体 thinking.budget_tokens 由 64000 降到 32000
               （max 与 high 的差别只在这里可观测 —— OpenAI 侧 EffortToReasoningEffort(Max) 也映射成 "high"）
   protocol    /vendor jev（协议 jev 未在 profile 声明）：切换被拒，后续请求仍是 openai 的模型
+  endpoint    两个服务端，openai 与 anthropic 在 settings.json 里各配一个端点，且不设 JCC_ENDPOINT：
+              切换后请求必须落到**新供应商配置的那个**端点（TASK157 判据；修复前会被定义默认值 null 覆盖，
+              请求退回协议内置的官方地址）
 
 修复前的事实正好相反：`/vendor` 只改 Vendor + ModelId，协议实现不变，第二个回合仍然是
 chat/completions —— 于是新供应商的模型名被按旧协议发出去。
@@ -30,7 +33,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import socket
 import subprocess
@@ -55,9 +57,16 @@ START_MODEL = "gpt-4o-mini"
 BUDGET_MAX = 64000
 BUDGET_HIGH = 32000
 
-# 裁掉 jev 声明的匹配式 — 现实里 base.yaml 把 jev 也声明了，
-# 「供应商注册了、协议却没声明」只能靠裁剪 profile 复现。
-JEV_DECLARATION_PATTERN = re.compile("      - id: jev\\n        priority: 200\\n")
+# 裁掉 jev 声明 — 现实里 base.yaml 把 jev 也声明了，
+# 「供应商注册了、协议却没声明」只能靠 profile 的 excludes 复现。
+# 用 excludes 而不是改文本：这是 profile 的正式能力，也顺带锁住「根 profile 的 excludes 生效」
+# 这条修复（此前 ResolveSelf 会静默丢掉它，见 TASK151 §8.5）。
+PROBE_PROFILE_SUFFIX = """
+
+# 探针追加：把 jev 从 llm-providers 声明里摘掉，制造「切到未声明协议」的场景。
+excludes:
+  - "llm-providers:jev"
+"""
 
 
 class RequestLog:
@@ -195,22 +204,61 @@ def pick_free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def write_isolated_settings(config_dir: Path, port: int, effort_level: str | None, start_vendor: str) -> None:
+def block_hub_port() -> ThreadingHTTPServer | None:
+    """占住 3457 并让 /health 回 404 —— 把 jcc 逼进直接连接模式。
+
+    为什么 endpoint 场景必须这样：要验的是「切换跟随 settings.json 里配置的端点」，
+    而 `JCC_ENDPOINT` 是最高优先级（一设就永远赢，切换逻辑根本不被走到）；
+    Hub 模式下又没有供应商切换（注册表是空的，`/vendor anthropic` 直接回「未知供应商」）。
+    两条路都堵死，只剩「Hub 不可用 + JCC_ALLOW_DIRECT_FALLBACK=1」这一条真实存在的部署形态
+    （精简部署 / 没装 jcchub 的环境），用它跑直接连接模式。
+    """
+    class UnavailableHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, fmt, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler 约定
+            # /health 不是 2xx 就够了：jcc 的 Hub 探测和「是否已在运行」都只认 IsSuccessStatusCode。
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_POST = do_GET
+
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", 3457), UnavailableHandler)
+    except OSError as ex:
+        print(f"[probe] 端口 3457 被占用（{ex}）—— 先结束 jcchub.exe 再跑 endpoint 场景", file=sys.stderr)
+        return None
+
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    print("[probe] 3457 已故意占住并回 404 — jcc 会判定 Hub 不可用，走直接连接模式")
+    return server
+
+
+def write_isolated_settings(config_dir: Path, endpoints: dict[str, int], effort_level: str | None, start_vendor: str) -> None:
     """隔离配置目录 — 不碰用户真实的 ~/.jcc。
 
     两件事必须做到：
     1. vendor 节点写全（注册表从 settings.json 的 vendor 段构建，缺了会变成「未知供应商」）；
     2. 需要停在 max 的场景直接写 effortLevel —— `/effort max` 会先校验模型能力、
        而本仓没有任何模型声明 maxEffort，命令路径必然降级，写不出「起点是 max」的前置条件。
+
+    endpoints 是「供应商 → 端口」：单服务端场景全部指向同一个端口；endpoint 场景下
+    openai 与 anthropic 各指一个独立服务端 —— 只有两个端点不同，才能证明切换后请求去了**新配置的**端点。
     """
-    endpoint = f"http://127.0.0.1:{port}"
+    def endpoint_of(vendor: str) -> str:
+        return f"http://127.0.0.1:{endpoints[vendor]}"
+
     settings: dict = {
         "vendor": {
             "openai": {
                 "provider": "openai",
                 "protocol": "openai-compatible",
                 "model": START_MODEL,
-                "endpoint": endpoint,
+                "endpoint": endpoint_of("openai"),
                 "apiKeyEnvVar": "OPENAI_API_KEY",
                 "models": [],
                 "modelsEndpoint": "models",
@@ -219,7 +267,7 @@ def write_isolated_settings(config_dir: Path, port: int, effort_level: str | Non
                 "provider": "anthropic",
                 "protocol": "anthropic",
                 "model": "claude-sonnet-probe",
-                "endpoint": endpoint,
+                "endpoint": endpoint_of("anthropic"),
                 "apiKeyEnvVar": "ANTHROPIC_API_KEY",
                 "models": [],
                 "modelsEndpoint": "models",
@@ -228,7 +276,7 @@ def write_isolated_settings(config_dir: Path, port: int, effort_level: str | Non
                 "provider": "deepseek",
                 "protocol": "anthropic",
                 "model": "deepseek-probe-model",
-                "endpoint": endpoint,
+                "endpoint": endpoint_of("deepseek"),
                 "apiKeyEnvVar": "DEEPSEEK_API_KEY",
                 "models": [],
                 "modelsEndpoint": "models",
@@ -237,7 +285,7 @@ def write_isolated_settings(config_dir: Path, port: int, effort_level: str | Non
                 "provider": "jev",
                 "protocol": "jev",
                 "model": "jev-probe-model",
-                "endpoint": endpoint,
+                "endpoint": endpoint_of("jev"),
                 "apiKeyEnvVar": "JEV_API_KEY",
                 "models": [],
                 "modelsEndpoint": "models",
@@ -264,24 +312,16 @@ def write_protocol_profile(config_dir: Path) -> None:
     profile_dir = config_dir / "profiles"
     profile_dir.mkdir(parents=True, exist_ok=True)
     source = REPO_ROOT / "resources" / "profiles" / "base.yaml"
-    text = source.read_text(encoding="utf-8")
-    # 直接删声明行而不是用 excludes：excludes 对 contract=provider 的声明型节点不生效
-    # （文件末尾追加 excludes 后 --dump-profile 里 jev 依旧存在），这是框架现状，记录在 TASK151 §8.5。
-    trimmed, removed = JEV_DECLARATION_PATTERN.subn("", text)
-    if removed != 1:
-        raise SystemExit(f"[probe] 裁剪 base.yaml 失败：期望删除 1 处 jev 声明，实际 {removed} 处")
-    (profile_dir / "base.yaml").write_text(trimmed, encoding="utf-8")
+    text = source.read_text(encoding="utf-8").rstrip()
+    (profile_dir / "base.yaml").write_text(text + PROBE_PROFILE_SUFFIX, encoding="utf-8")
 
 
-def jcc_env(port: int, config_dir: Path, scenario: str) -> dict[str, str]:
+def jcc_env(endpoints: dict[str, int], config_dir: Path, scenario: str) -> dict[str, str]:
     env = os.environ.copy()
     env.update(
         {
             "JCC_ALLOW_DIRECT_FALLBACK": "1",
             "JCC_VENDOR": EFFORT_START_VENDOR if scenario == "effort" else "openai",
-            # 端点钉在本地服务端：切换不该把它改回官方地址（这正是 ApplyEndpoint 的保留分支）。
-            # 协议仍会跟着供应商换，因此两条路径的形状差异就是本探针的判据。
-            "JCC_ENDPOINT": f"http://127.0.0.1:{port}",
             "JCC_APP_DATA_FOLDER": str(config_dir),
             "JCC_SKIP_MODEL_FETCH": "1",
             # protocol 场景用裁剪后的 profile 目录（去掉 jev 声明），其余场景用默认。
@@ -292,6 +332,12 @@ def jcc_env(port: int, config_dir: Path, scenario: str) -> dict[str, str]:
             "DEEPSEEK_API_KEY": "sk-deepseek-task151-probe",
         }
     )
+    if scenario != "endpoint":
+        # 端点钉在本地服务端：切换不该把它改回官方地址（这正是 ApplyEndpoint 的保留分支）。
+        # 协议仍会跟着供应商换，因此两条路径的形状差异就是本探针的判据。
+        # endpoint 场景故意不设 —— 那里要验的正是「配置里的端点」本身（TASK157），
+        # 环境变量一设就永远赢，切换逻辑不再被走到。
+        env["JCC_ENDPOINT"] = f"http://127.0.0.1:{endpoints['openai']}"
     return env
 
 
@@ -326,7 +372,7 @@ def turn_count(events: list[dict]) -> int:
     return sum(1 for e in events if e["type"] == "result")
 
 
-def run_probe(port: int, scenario: str, config_dir: Path) -> tuple[list[dict], int]:
+def run_probe(endpoints: dict[str, int], scenario: str, config_dir: Path) -> tuple[list[dict], int]:
     cmd = [
         str(JCC),
         "--input-format",
@@ -342,7 +388,7 @@ def run_probe(port: int, scenario: str, config_dir: Path) -> tuple[list[dict], i
     proc = subprocess.Popen(
         cmd,
         cwd=str(REPO_ROOT),
-        env=jcc_env(port, config_dir, scenario),
+        env=jcc_env(endpoints, config_dir, scenario),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=err_file,
@@ -495,6 +541,29 @@ def check_protocol(requests: list[dict], events: list[dict], start_model: str) -
     ]
 
 
+def check_endpoint(
+    openai_log: RequestLog, anthropic_log: RequestLog, events: list[dict], target_endpoint: str
+) -> list[tuple[str, bool, str]]:
+    """TASK157 判据：切换后请求打到**新供应商在配置里配的**端点。
+
+    修复前的事实相反：`ApplyEndpoint` 只写 `definition.DefaultEndpoint`（Anthropic/OpenAI 都是 null），
+    于是配置端点被清空，请求退回协议内置的官方地址 —— 第二个服务端一个请求都收不到。
+    """
+    start, after = openai_log.snapshot(), anthropic_log.snapshot()
+    first, second = head_request(start, 0), head_request(after, 0)
+    announced = any(target_endpoint in (event.get("raw") or "") for event in events)
+    return [
+        ("切换前请求打到 openai 配置的端点（A）", bool(first) and "chat/completions" in first["path"], f"A#1={first and first['path']}"),
+        (
+            "切换后请求打到 anthropic 配置的端点（B，判决性）",
+            bool(second) and second["path"].split("?")[0].rstrip("/").endswith("/messages"),
+            f"B#1={second and second['path']}",
+        ),
+        ("原端点切换后没再收到请求", len(start) == 1, f"A 请求数={len(start)}"),
+        ("/vendor 输出里写了实际生效端点", announced, f"输出含 {target_endpoint}={announced}"),
+    ]
+
+
 def summarize(events: list[dict]) -> None:
     for event in events:
         if event["type"] == "stderr":
@@ -512,9 +581,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--scenario",
-        choices=["switch", "roundtrip", "effort", "protocol"],
+        choices=["switch", "roundtrip", "effort", "protocol", "endpoint"],
         default="switch",
-        help="switch=协议跟随；roundtrip=回切；effort=max 降级；protocol=未声明协议拒绝",
+        help="switch=协议跟随；roundtrip=回切；effort=max 降级；protocol=未声明协议拒绝；endpoint=端点按配置跟随",
     )
     parser.add_argument("--server-only", action="store_true", help="只起服务端（手工调试）")
     parser.add_argument("--keep-log", action="store_true", help="保留 jcc stderr")
@@ -525,16 +594,39 @@ def main() -> int:
         print(f"[probe] 找不到 {JCC}，先编译 CLI", file=sys.stderr)
         return 2
 
-    port = pick_free_port()
-    log = RequestLog()
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(log))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    print(f"[probe] 服务端就绪 http://127.0.0.1:{port}")
+    logs: dict[str, RequestLog] = {}
+    servers: list[ThreadingHTTPServer] = []
+    hub_blocker: ThreadingHTTPServer | None = None
+    if args.scenario == "endpoint":
+        hub_blocker = block_hub_port()
+        if hub_blocker is None:
+            return 2
+        # 两个独立服务端：配置里 openai / anthropic 各指一个，切换前后必须换边。
+        # 同端口下「请求打到哪」看不出来，只能靠协议形状间接推断 —— 那是 weak evidence。
+        endpoints = {"openai": pick_free_port(), "anthropic": pick_free_port()}
+        for vendor in ("openai", "anthropic"):
+            port = endpoints[vendor]
+            logs[vendor] = RequestLog()
+            server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(logs[vendor]))
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            servers.append(server)
+            print(f"[probe] 服务端({vendor})就绪 http://127.0.0.1:{port}")
+        # deepseek / jev 复用 anthropic 那台，免得多开端口。
+        endpoints["deepseek"] = endpoints["anthropic"]
+        endpoints["jev"] = endpoints["anthropic"]
+    else:
+        port = pick_free_port()
+        logs["single"] = RequestLog()
+        server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(logs["single"]))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        print(f"[probe] 服务端就绪 http://127.0.0.1:{port}")
+        endpoints = {vendor: port for vendor in ("openai", "anthropic", "deepseek", "jev")}
 
     config_dir = Path(tempfile.mkdtemp(prefix=f"task151-{args.scenario}-"))
     write_isolated_settings(
         config_dir,
-        port,
+        endpoints,
         "max" if args.scenario == "effort" else None,
         EFFORT_START_VENDOR if args.scenario == "effort" else "openai",
     )
@@ -551,13 +643,20 @@ def main() -> int:
             return 0
 
     try:
-        events, exit_code = run_probe(port, args.scenario, config_dir)
+        events, exit_code = run_probe(endpoints, args.scenario, config_dir)
     finally:
         time.sleep(0.3)
-        server.shutdown()
+        for server in servers:
+            server.shutdown()
+        if hub_blocker is not None:
+            hub_blocker.shutdown()
 
-    requests = log.snapshot()
-    print(f"[probe] 进程退出码={exit_code} 服务端收到 {len(requests)} 个请求")
+    if args.scenario == "endpoint":
+        requests = logs["openai"].snapshot() + logs["anthropic"].snapshot()
+        print(f"[probe] A(openai) 收到 {len(logs['openai'].snapshot())} 个请求，B(anthropic) 收到 {len(logs['anthropic'].snapshot())} 个请求")
+    else:
+        requests = logs["single"].snapshot()
+    print(f"[probe] 进程退出码={exit_code} 服务端共收到 {len(requests)} 个请求")
     describe(requests)
     summarize(events)
 
@@ -567,6 +666,8 @@ def main() -> int:
         checks = check_effort(requests)
     elif args.scenario == "protocol":
         checks = check_protocol(requests, events, START_MODEL)
+    elif args.scenario == "endpoint":
+        checks = check_endpoint(logs["openai"], logs["anthropic"], events, f"127.0.0.1:{endpoints['anthropic']}")
     else:
         checks = check_switch(requests)
     checks.append(("进程正常退出", exit_code == 0, f"exit={exit_code}"))

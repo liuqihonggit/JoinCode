@@ -54,6 +54,27 @@ TASK150 把「切模型对后续回合生效」修成了**一处原地写回**�
    只改供应商与定义 —— 与 `SettingsMapper` 的「环境变量 > 设置 > 定义默认」优先级一致；
    否则会把开发者显式钉死的端点（本地 mock、企业网关）悄悄改回官方地址。
 
+7. **端点属于用户意图，定义默认值只是兜底（TASK157 补）。** 决策 6 只覆盖了「环境变量钉住」这一支，
+   漏了另一半：用户把端点写在 `settings.json` 的 `vendor.<名称>.endpoint` 里时，切换**必须跟随那个值**。
+   `ApplyEndpoint` 现在是四级优先：
+
+   | 优先级 | 来源 | 语义 |
+   |--------|------|------|
+   | 1（最高） | `JCC_ENDPOINT` | 开发者/探针的显式覆盖，切换不覆盖（决策 6） |
+   | 2 | `settings.json` 的 `vendor.<名称>.endpoint` | **用户意图**：企业网关、区域代理、本地 mock |
+   | 3 | `IProviderDefinition.DefaultEndpoint` | 用户没配过时的内置兜底（openai/anthropic 都是 `null`） |
+   | 4（最低） | 协议内置官方地址 | 端点 `null` 时由 QueryService 决定 |
+
+   数据来源是新的窄契约 `IProviderEndpointSource`（配置层）与 `SettingsEndpointSource`（装配层）：
+   它走 `SettingsLoader.LoadAllSourcesAsync` —— 与 `ConfigLoader` 启动时喂给 `SettingsMapper` 的
+   **同一条合并链**（User → Project → Local → Flag → Policy + `providers_llm/` 子文件），不是第二套解析。
+   为什么不复用 `IProviderDefinitionRegistry`：注册表只留**定义**，把用户配置值塞进
+   `DefaultEndpoint` 会让「用户配的」与「内置默认」两个概念不可区分 —— 而验收判据 2 恰恰要求
+   配置缺失时能落到定义默认值。
+
+   诚实边界：Hub 模式下供应商注册表是空的（`/vendor` 回「未知供应商」），本决策只在直接连接模式
+   （`JCC_ALLOW_DIRECT_FALLBACK=1` 且 Hub 不可用，或 `JCC_ENDPOINT` 显式指定）下有实际意义。
+
 ## 备选方案（放弃）
 
 - **换 `ProviderConfig` 实例（`config with { Provider = ... }`）**：最直觉，但 `FastModeService` 缓存了旧实例、
@@ -68,6 +89,8 @@ TASK150 把「切模型对后续回合生效」修成了**一处原地写回**�
 
 - 契约：`ProviderConfig` 三个属性由 `init` 放宽为 `set`（写点集中在 `IProviderSwitchService` 一处）；
   新增 `IProviderSwitchService` 与 `ProviderRoutingQueryService`。
+  端点语义（决策 7）另加窄契约 `IProviderEndpointSource` + 实现 `SettingsEndpointSource`，
+  注册在 `AddConfigurationServices`（与 `IProviderDefinitionRegistry` 同一处装配）。
 - 装配：`AddKernelWithPlugins`（无 pipe 分支）注册路由层；pipe 分支不变。
 - 消费者：17 处 `IQueryService` 注入零改动；`FastModeService` 写回目标仍是同一实例。
 - 观测：重建发生时打一条 `Diag` 生命周期日志（供应商/协议/是否换端点），便于「切了没生效」类问题定位。

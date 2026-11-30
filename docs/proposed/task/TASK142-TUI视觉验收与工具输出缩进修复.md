@@ -125,9 +125,9 @@
 ## 六、遗留
 
 - 429/500 错误卡：500 已由 TASK147 真机取景（连续 500 脚本回合逐个消耗 HTTP 层重试 + `JCC_DISABLE_RETRY=1`，最终 `查询执行失败: … HTTP 500`，`error500.txt`）；重试动画已由 TASK149 真机取景（`Retrying in 1s (1/3)`，见 `TASK149-重试动画真机验收与Mock延迟回合.md`）—— 429 本身走 HTTP 层静默重试、不产生动画，可见的「Retrying」只在 QueryEngine 超时重试层。
-- QuickOpen / GlobalSearch：WT 内仍被终端命令面板/查找抢占，物理按键不可达；ConPTY 直喂 kitty CSI-u 已在真实 `jcc.exe` 验证（`Q-kitty-2seg.txt`、`G2-results.txt`），如需 WT 内按键验收需改 WT keybindings。
+- ~~QuickOpen / GlobalSearch：WT 内仍被终端命令面板/查找抢占，物理按键不可达~~ → TASK151 已真机验收：应用启用 kitty 键盘协议（`CSI >1u`，WT_SESSION 门控）+ 临时解绑 WT `ctrl+shift+p/f` 后，**物理按键**打开两个对话框并命中结果（`TASK151-WT物理快捷键与hover落点验收.md`）。
 - unread divider：TASK147 已真机取景（`ctrl+B` 后台查询完成通知 + 应用内浏览态，`unread_divider.txt` / `unread_cleared.txt`）；旧结论「inline 无宿主入口」不成立 —— 滚轮进入浏览态会翻转 sticky。
-- hover 下划线：TASK146 ConPTY 已证实（SGR Move → `[4m` 下划线序列 + pyte `underscore` 属性，`hover_on.txt`）；WT 物理鼠标取景未观察到属落点/坐标取景问题，行为本身已验证，WT 侧可再复核落点行。
+- ~~hover 下划线：WT 物理鼠标取景未复核~~ → TASK151 已补 WT 真机像素差分：注入项行悬停前后变化 1380 px、移出恢复 1380 px、基线差 0（`task152-wt-hover/`）。
 - CJK 选区词粒度已由 TASK149 修复（`SelectionScreen.CellContinuationAt` + cell 级词扫描，双击连续中文选中整段宽字符 run，真机剪贴板读回 `中文代码与英文`）；字符粒度与整行复制此前已正确。
-- 缺陷 B 若要产品化修复，需先决策是否切换 Windows 输入通道（见第三节方向）。
+- ~~缺陷 B 若要产品化修复，需先决策是否切换 Windows 输入通道~~ → TASK151 决策：**接受为终端层限制**（§三字节级证据显示 U+FFFD 在进入进程前的 stdin 字节里已存在，应用层无法恢复；不切换 Win32 输入通道，避免全键位/鼠标/粘贴通道回归面）。
 - ~~Windows/WT 逐字流式预览被平台门控关闭~~ → TASK153 已真机验证 WT 无 cursor-up yank，`StreamingPreviewPolicy` 对 WT_SESSION 放行；conhost（无 WT_SESSION）仍禁用。

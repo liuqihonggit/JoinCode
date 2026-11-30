@@ -307,7 +307,10 @@ public static class Program {
         // E1 崩溃兜底 — CursorLifecycle 注释契约兑现：raw mode 运行期内任何未处理异常/信号退出路径，
         // 钩子统一补发硬件光标 Show + bracketed paste Disable（using RawConsoleMode 只恢复 console mode，
         // 覆盖不了 DEC 25/2004 两个终端层状态 — 对齐基准 ink.tsx signal-exit 恢复链）
-        using var restoreGuard = new TerminalRestoreGuard(tuiOutput);
+        // TASK151 — WT 物理 ctrl+shift 快捷键（QuickOpen/GlobalSearch）需要 kitty 键盘协议消歧义；
+// 崩溃兜底恢复链同步携带 pop（正常退出由 ReplShell.WriteExit 对称关闭）。
+        var kittyKeyboard = KittyKeyboardProtocol.ShouldEnable(Environment.GetEnvironmentVariable("WT_SESSION"));
+        using var restoreGuard = new TerminalRestoreGuard(tuiOutput, kittyKeyboard ? KittyKeyboardProtocol.Disable : null);
         // earlyInput — 引擎组装窗口期按键捕获（基准 earlyInput.ts:29-67 — 启动期输入不丢失，
         // 就绪后回填输入框；非阻塞 KeyAvailable 轮询，无按键零耗时）
         var earlyKeys = Environment.GetEnvironmentVariable("JCC_FORCE_TTY") == "1"
@@ -385,7 +388,8 @@ public static class Program {
                 Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")),
             issueOwnerRepo: issueOwnerRepo,
             shellTimeoutSeconds: 120,
-            workspaceRoot: Environment.CurrentDirectory);
+            workspaceRoot: Environment.CurrentDirectory,
+            kittyKeyboard: kittyKeyboard);
 
         // TASK077 — 启动行注入（TASK108 P12 — 语义分色随行携带）
         foreach (var (line, kind) in startupLines)

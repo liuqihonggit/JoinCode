@@ -20,6 +20,18 @@ public sealed class TerminalRestoreGuardTests
         Assert.Contains(DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste), text);
     }
 
+    /// <summary>附加恢复序列（TASK151 kitty 键盘协议 pop）— 构造注入后随恢复一起发射（兜底路径对称关闭）。</summary>
+    [Fact]
+    public void Restore_WithExtraSequence_EmitsIt()
+    {
+        var output = new StringWriter();
+        using var guard = new TerminalRestoreGuard(output, extraRestoreSequence: KittyKeyboardProtocol.Disable);
+
+        guard.RestoreTerminalForTest();
+
+        Assert.Contains(KittyKeyboardProtocol.Disable, output.ToString());
+    }
+
     /// <summary>重复触发幂等 — 恢复序列可安全重入（多钩子同时触达不产生破坏）。</summary>
     [Fact]
     public void Restore_IsIdempotent_AcrossMultipleTriggers()

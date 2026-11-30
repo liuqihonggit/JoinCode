@@ -12,12 +12,16 @@ namespace NativeTui.Core.Terminal;
 public sealed class TerminalRestoreGuard : IDisposable
 {
     private readonly TextWriter _output;
+    private readonly string _extraRestoreSequence;
     private bool _disposed;
 
     /// <summary>注册崩溃/退出兜底钩子（raw mode 进入后立即挂载 — 覆盖随后全部运行期）。</summary>
-    public TerminalRestoreGuard(TextWriter output)
+    /// <param name="output">终端输出通道。</param>
+    /// <param name="extraRestoreSequence">附加恢复序列（如 kitty 键盘协议 pop），随恢复一起发射；null/空 = 无。</param>
+    public TerminalRestoreGuard(TextWriter output, string? extraRestoreSequence = null)
     {
         _output = output;
+        _extraRestoreSequence = extraRestoreSequence ?? string.Empty;
         AppDomain.CurrentDomain.ProcessExit += RestoreTerminal;
         AppDomain.CurrentDomain.UnhandledException += RestoreTerminal;
         Console.CancelKeyPress += RestoreTerminal;
@@ -35,7 +39,7 @@ public sealed class TerminalRestoreGuard : IDisposable
 
         try
         {
-            _output.Write(CursorLifecycle.Show + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste));
+            _output.Write(CursorLifecycle.Show + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + _extraRestoreSequence);
             _output.Flush();
         }
         catch (Exception)

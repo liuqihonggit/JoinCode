@@ -90,8 +90,9 @@ jobs:
         if: matrix.project.name != 'jccgui-aot'
         run: |
           $dir = "publish/${{ matrix.project.name }}"
-          $exe = (Get-ChildItem $dir -Filter "jcc*.exe" -File | Select-Object -First 1).FullName
-          if (-not $exe) { Write-Error "AOT 产物目录 $dir 缺少 jcc*.exe"; exit 1 }
+          # 必须验证主程序 jcc.exe：jcc*.exe 通配会按字母序选中 jcc-gh.exe，验证对象错误
+          $exe = Join-Path $dir "jcc.exe"
+          if (-not (Test-Path $exe)) { Write-Error "AOT 产物目录 $dir 缺少 jcc.exe"; exit 1 }
           Write-Host "=== AOT/RTR 产物启动验证: $exe ==="
 
           # 1. 节点自动归纳（G5）+ G4 metadata：base profile 应带注入的 meta 值
@@ -121,6 +122,18 @@ jobs:
           $tree = & $exe tool tree 2>&1 | Out-String
           if ($tree -notmatch '635') { Write-Error "tool tree 未报告 635 工具: $tree"; exit 1 }
           Write-Host "  [OK] tool tree: 635 工具零回归"
+
+          # 5. jcc-gh 独立运行时：RTR 发布目录含 jcc-gh.exe 时必须能启动并初始化分组
+          $ghExe = Join-Path $dir "jcc-gh.exe"
+          if (Test-Path $ghExe) {
+            $ghVersion = & $ghExe --version 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { Write-Error "jcc-gh --version 退出码 $LASTEXITCODE"; exit 1 }
+            if ($ghVersion -notmatch 'jcc gh \(jcc-gh\)') { Write-Error "jcc-gh --version 输出异常: $ghVersion"; exit 1 }
+            $ghHelp = & $ghExe pr --help 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { Write-Error "jcc-gh pr --help 退出码 $LASTEXITCODE"; exit 1 }
+            if ($ghHelp -notmatch '分组: pr') { Write-Error "jcc-gh pr --help 输出异常: $ghHelp"; exit 1 }
+            Write-Host "  [OK] jcc-gh: 发布包内独立运行时可用"
+          }
         shell: pwsh
 
       - name: Upload artifact

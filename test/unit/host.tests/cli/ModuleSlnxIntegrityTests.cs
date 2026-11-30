@@ -194,6 +194,44 @@ public sealed class ModuleSlnxIntegrityTests {
     }
 
     /// <summary>
+    /// RTR 发布必须补齐 jcc-gh 独立运行时 —— Build 阶段复制进 TargetDir 的外来文件
+    /// 不会被 publish 完整收集，缺失 jcc-gh.dll 会让发布包内 jcc-gh.exe 无法启动。
+    /// </summary>
+    [Fact]
+    public async Task CliProject_ShouldCopyJccGhRuntimeToPublish() {
+        var fs = IO.FileSystem.FileSystemFactory.Create();
+        var projectPath = System.IO.Path.Combine(RepoRoot, "modules", "apps", "cli", "JoinCode.csproj");
+        var projectXml = await fs.ReadAllText(projectPath);
+        var document = System.Xml.Linq.XDocument.Parse(projectXml);
+        var publishTarget = document.Descendants("Target")
+            .SingleOrDefault(element => (string?)element.Attribute("Name") == "CopyJccGhRuntimeFilesToPublish");
+
+        publishTarget.Should().NotBeNull("RTR 发布必须补齐 jcc-gh 运行时，否则发布包内 jcc-gh.exe 找不到 jcc-gh.dll");
+        ((string?)publishTarget?.Attribute("AfterTargets")).Should().Be("Publish");
+        ((string?)publishTarget?.Attribute("Condition")).Should().Contain("PublishReadyToRun",
+            "仅 ReadyToRun 自包含发布需要补齐；NativeAOT 目录没有 CoreCLR 运行时");
+
+        var runtimeFiles = publishTarget?.Descendants("JccGhPublishRuntimeFiles").SingleOrDefault();
+        ((string?)runtimeFiles?.Attribute("Include")).Should().Be("$(JccGhPublishOutputDir)jcc-gh.*",
+            "jcc-gh 专用程序集、deps.json 与 runtimeconfig.json 必须进入发布目录");
+
+        var supportFiles = publishTarget?.Descendants("JccGhPublishSupportFiles").SingleOrDefault();
+        ((string?)supportFiles?.Attribute("Include")).Should().Contain("*.dll",
+            "jcc-gh 依赖但主项目依赖图未收集的共享程序集必须补齐");
+        ((string?)supportFiles?.Attribute("Exclude")).Should().Be("$(JccGhPublishOutputDir)jcc-gh.*",
+            "专用文件由独立复制项处理，避免重复");
+
+        var copies = publishTarget?.Descendants("Copy").ToList();
+        copies.Should().HaveCount(2, "专用文件与共享依赖必须分开复制");
+        ((string?)copies?[0].Attribute("SourceFiles")).Should().Be("@(JccGhPublishRuntimeFiles)");
+        ((string?)copies?[0].Attribute("DestinationFolder")).Should().Be("$(PublishDir)");
+        ((string?)copies?[1].Attribute("SourceFiles")).Should().Be("@(JccGhPublishSupportFiles)");
+        ((string?)copies?[1].Attribute("DestinationFolder")).Should().Be("$(PublishDir)");
+        ((string?)copies?[1].Attribute("Condition")).Should().Contain("!Exists('$(PublishDir)%(Filename)%(Extension)')",
+            "共享依赖只能补缺，不能覆盖发布目录中已 R2R 编译的程序集");
+    }
+
+    /// <summary>
     /// CLI 构建目标必须递归复制完整 Hub 运行时，且单元测试不得依赖跨 job 的构建产物。
     /// </summary>
     [Fact]

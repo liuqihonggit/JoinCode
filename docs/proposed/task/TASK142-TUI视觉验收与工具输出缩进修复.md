@@ -118,7 +118,7 @@
 
 ## 五、测试与回归
 
-- `NativeTui.Tests`：3393 通过（新增 3：CJK 选区提取 1 + Win32 鼠标移动细分 2；本轮另补 CJK 选区 5 例 + hover 样式 1 例）
+- `NativeTui.Tests`：3393 通过（当时基线；TASK160/161 后当前稳定基线为 3395。新增 3：CJK 选区提取 1 + Win32 鼠标移动细分 2；本轮另补 CJK 选区 5 例 + hover 样式 1 例）
 - `NativeTui.Host.Tests`：186 通过
 - `jcc.exe` Debug 构建 0 警告 0 错误
 

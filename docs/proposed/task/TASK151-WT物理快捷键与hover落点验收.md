@@ -55,7 +55,7 @@ StreamingPreviewPolicy：TASK153 已真机放行 WT 逐字流式；本任务 Con
 
 | 套件 | 结果 |
 |------|------|
-| `NativeTui.Tests` | 3393/3393 通过（新增 kitty 策略 6 + guard 附加序列 1） |
+| `NativeTui.Tests` | 3393/3393 通过（当时基线；TASK160/161 后当前稳定基线为 3395。新增 kitty 策略 6 + guard 附加序列 1） |
 | `NativeTui.Host.Tests` | 186/186 通过 |
 | `Verify-NoLockPrimitives.py` | 通过（28 文件 / 64 处存量，无新增锁） |
 | `jcc` Debug 构建 | 0 警告 0 错误 |

@@ -1,6 +1,7 @@
 # TASK160 — 权限规则热加载撤回与权限缓存一致性
 
 > 状态：实施完成 · 日期：2026-11-30 · 基线：`ada66eec2`（#787 TASK158）
+> 审计闭环：第 6 条由 TASK161（提交 `6e7fbc2b0`）修复，第 7 条由 TASK162（提交 `350f3249d`）修复，第 8/9 条文档债已同步。
 > 来源：TASK158 合并后的代码审计（不采信文档口径，逐条追到加载器/判定链/缓存实现）
 > 原则：settings.json 是持久化规则的唯一来源；删除规则必须撤回，规则变更必须失效旧缓存，缓存键必须覆盖权限粒度。
 
@@ -13,10 +14,10 @@
 | 3 | WebFetch 缓存键漏 URL | `PermissionManager.IsKeyParameter` 仅 `path/command/operation/action`；WebFetch 判定粒度是 `url` 主机 | `example.com` 批准后，`evil.com` 在同会话 5 分钟内命中同一 `web_fetch:noargs` 缓存 | 真缺陷（跨域名越权），本次修复 |
 | 4 | Ask 规则重载重复累积 | `PermissionRulesFileLoader.LoadAsync` 对 `AskRules` 只 `Add`，从不清空 | 每次 settings 变更 Ask 列表成倍增长；删除 ask 规则不生效 | 真缺陷，本次修复 |
 | 5 | 启动规则加载存在竞态 | `ServiceRegistration` fire-and-forget `LoadPermissionsFromSettingsAsync`；`PermissionChecker` 构造函数同时快照 mtime | 若快照早于加载完成，首次判定误判“未变化”，启动 allow 规则永久缺失 | 真缺陷，本次以“首判定必读一次”修复 |
-| 6 | Allow / AlwaysAllow 作用域过宽 | `PermissionConfirmationEffects.Apply` 对 Allow `ApproveToolTemporarily(1min)` + 对两类动作 `ApproveLevelTemporarily`；后者让同危险等级所有命令会话内免确认 | “允许本次”实际放行同工具任意命令 1 分钟，并放行同等级命令整会话 | 真缺陷，拆 TASK161（需单次执行票据，改动执行器/接口） |
-| 7 | 同一工具多条规则被折叠 | `PermissionConfig.AutoApprovedTools` 为 `HAM<toolName, 单规则>`；loader 逐个 `SetItem` | settings 写 `Bash(npm run:*)` + `Bash(npm test:*)` 只有最后一条生效 | 真缺陷，拆 TASK162（需改数据模型，跨 23 个消费点） |
-| 8 | TASK070 文档状态陈旧 | 文档三批次均勾选完成，但状态仍 `proposed`；文末保留 TASK069/三级弹窗两项后续 | 待办盘点误判 | 文档债，非本次代码范围 |
-| 9 | TASK142/TASK151 测试数陈旧 | 文档写 `NativeTui.Tests 3393`，实际 3399 | 统计失真 | 文档债，非本次代码范围 |
+| 6 | Allow / AlwaysAllow 作用域过宽 | `PermissionConfirmationEffects.Apply` 对 Allow `ApproveToolTemporarily(1min)` + 对两类动作 `ApproveLevelTemporarily`；后者让同危险等级所有命令会话内免确认 | “允许本次”实际放行同工具任意命令 1 分钟，并放行同等级命令整会话 | 真缺陷，已由 TASK161 修复（提交 `6e7fbc2b0`） |
+| 7 | 同一工具多条规则被折叠 | `PermissionConfig.AutoApprovedTools` 为 `HAM<toolName, 单规则>`；loader 逐个 `SetItem` | settings 写 `Bash(npm run:*)` + `Bash(npm test:*)` 只有最后一条生效 | 真缺陷，已由 TASK162 修复（提交 `350f3249d`） |
+| 8 | TASK070 文档状态陈旧 | 文档三批次均勾选完成，但状态仍 `proposed`；文末保留 TASK069/三级弹窗两项后续 | 待办盘点误判 | 文档债，已更新状态并区分未纳入后续 |
+| 9 | TASK142/TASK151 测试数陈旧 | 文档写 `NativeTui.Tests 3393`，当前稳定基线 3395（TASK160 回归记录同为 3395） | 统计失真 | 文档债，已标注当时基线与当前基线 |
 
 ## 二、修复设计
 

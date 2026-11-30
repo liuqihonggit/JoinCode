@@ -4,13 +4,11 @@ namespace JoinCode.Gui.Hosting;
 /// GUI 权限确认处理器 — 把引擎的同步确认点（<see cref="IPermissionConfirmationHandler"/>）
 /// 转接为宿主注入的异步委托（WebUI 模式 = PermissionPromptBroker 浏览器回帖；Avalonia 模式 = PermissionDialog）。
 /// 未注入委托 / 取消 / 非法决策一律拒绝（fail-closed）。
-/// 批准时对齐 CLI：临时批准工具 + 会话级批准危险等级（同一 <see cref="IToolPermissionManager"/> 数据源）。
+/// 批准副作用委托 <see cref="PermissionConfirmationEffects"/>（与 CLI/TUI 同一实现）：
+/// Allow 临时批准 1 分钟；AlwaysAllow 由执行器按作用域规则持久化，处理器不临时批准整工具。
 /// </summary>
 [Register(typeof(IPermissionConfirmationHandler), JoinCode.Abstractions.Attributes.ServiceLifetime.Singleton)]
 public sealed class GuiPermissionConfirmationHandler : IPermissionConfirmationHandler {
-    private static readonly TimeSpan AllowDuration = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan AlwaysAllowDuration = TimeSpan.FromMinutes(30);
-
     private readonly IToolPermissionManager? _permissionManager;
 
     /// <summary>宿主注入的确认委托 — 由 <see cref="IJccChatSession.PermissionConfirmationHandler"/> 转发赋值</summary>
@@ -52,15 +50,13 @@ public sealed class GuiPermissionConfirmationHandler : IPermissionConfirmationHa
             : PermissionConfirmAction.Allow);
     }
 
-    /// <summary>批准副作用 — 临时批准工具（时长按决策）+ 会话级批准危险等级，与 CLI 同源</summary>
+    /// <summary>批准副作用 — 统一委托 <see cref="PermissionConfirmationEffects"/>（TASK158）；
+    /// 会话级危险等级批准两者都保留，AlwaysAllow 不在此处临时批准整工具。</summary>
     private void ApproveDecision(string toolName, string confirmationPrompt, bool always) {
-        if (_permissionManager is null)
-            return;
-
-        _permissionManager.ApproveToolTemporarily(toolName, always ? AlwaysAllowDuration : AllowDuration);
-
-        var level = DangerLevelPromptParser.ParseLevelFromPrompt(confirmationPrompt);
-        if (level is not null)
-            _permissionManager.ApproveLevelTemporarily(level.Value);
+        PermissionConfirmationEffects.Apply(
+            _permissionManager,
+            toolName,
+            confirmationPrompt,
+            always ? PermissionConfirmAction.AlwaysAllow : PermissionConfirmAction.Allow);
     }
 }

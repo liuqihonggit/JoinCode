@@ -41,7 +41,7 @@ public sealed partial class WebFetchPermissionMiddleware : ServiceEntity, IPermi
         if (PreapprovedDomains.IsPreapprovedUrl(url))
             return ToolPermissionCheckResult.Approved();
 
-        var ruleContent = ExtractWebFetchRuleContent(url);
+        var ruleContent = PermissionRuleParser.ExtractWebFetchRuleContent(arguments) ?? $"input:{url}";
         var unattended = context.CurrentMode == PermissionMode.Unattended;
 
         // 2. deny 规则匹配 — 任何模式都必须拒绝
@@ -64,20 +64,6 @@ public sealed partial class WebFetchPermissionMiddleware : ServiceEntity, IPermi
             ? ToolPermissionCheckResult.Approved()
             : ToolPermissionCheckResult.PendingConfirmation(
                 $"JoinCode requested permissions to use {toolName}, but you haven't granted it yet.");
-    }
-
-    /// <summary>
-    /// 提取 WebFetch ruleContent — 格式: "domain:{hostname}"
-    /// </summary>
-    private static string ExtractWebFetchRuleContent(string url, ILogger? logger = null) {
-        try {
-            if (Uri.TryCreate(url, UriKind.Absolute, out var parsed))
-                return $"domain:{parsed.Host}";
-        } catch (Exception ex) {
-            logger?.LogWarning(ex, "Failed to parse URL '{Url}'", url);
-        }
-
-        return $"input:{url}";
     }
 
     /// <summary>

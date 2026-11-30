@@ -103,4 +103,54 @@ public static class PermissionRuleParser {
 
         return null;
     }
+
+    /// <summary>
+    /// 从 WebFetch 参数提取域名规则内容 — "domain:{host}"；非 WebFetch / 缺失 URL / 非法 URL 返回 null。
+    /// 供判定链与确认提示共用，禁止各处手写 URL 解析。
+    /// </summary>
+    /// <param name="arguments">工具调用参数。</param>
+    /// <returns>"domain:host"；null = 无可匹配域名。</returns>
+    public static string? ExtractWebFetchRuleContent(IReadOnlyDictionary<string, JsonElement>? arguments) {
+        if (arguments is null || arguments.Count == 0) {
+            return null;
+        }
+
+        if (!arguments.TryGetValue("url", out var urlElement) || urlElement.ValueKind != JsonValueKind.String) {
+            return null;
+        }
+
+        var url = urlElement.GetString();
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var parsed) || string.IsNullOrEmpty(parsed.Host)) {
+            return null;
+        }
+
+        return $"domain:{parsed.Host}";
+    }
+
+    /// <summary>
+    /// 规则内容是否命中本次调用参数（TASK158 — 判定链唯一内容匹配入口）：
+    /// 工具级（内容为空）恒命中；"prefix:*" 匹配 command 前缀；"domain:host" 匹配 WebFetch URL 主机；
+    /// 其余内容匹配 command 精确值；无法判定返回 false（调用方继续判定链，禁止退化为整工具放行）。
+    /// </summary>
+    /// <param name="ruleContent">规则内容（可为 null = 工具级）。</param>
+    /// <param name="arguments">工具调用参数。</param>
+    /// <returns>命中 true；无法判定/未命中 false。</returns>
+    public static bool MatchesArguments(string? ruleContent, IReadOnlyDictionary<string, JsonElement>? arguments) {
+        if (string.IsNullOrEmpty(ruleContent)) {
+            return true;
+        }
+
+        if (ruleContent.EndsWith(PrefixSuffix, StringComparison.Ordinal)) {
+            var prefix = ruleContent[..^PrefixSuffix.Length];
+            return MatchesContent(prefix, isPrefix: true, ExtractCommand(arguments));
+        }
+
+        if (ruleContent.StartsWith("domain:", StringComparison.OrdinalIgnoreCase)) {
+            var webContent = ExtractWebFetchRuleContent(arguments);
+            return webContent is not null && string.Equals(ruleContent, webContent, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var command = ExtractCommand(arguments);
+        return command is not null && MatchesContent(ruleContent, isPrefix: false, command);
+    }
 }

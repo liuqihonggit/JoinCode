@@ -123,8 +123,8 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
     }
 
     /// <summary>
-    /// 永久批准规则（TASK070 P1/DSG046）— 委托 PermissionChecker.AddToAutoApprovedAndPersistAsync
-    /// （内存 + settings.json 双写唯一数据源）；失败仅记日志不抛（持久化非关键路径，临时批准兜底本回合）。
+    /// 永久批准规则（TASK070 P1/DSG046 + TASK158）— 委托 PermissionChecker.AddToAutoApprovedAndPersistAsync
+    /// （内存 + settings.json 双写唯一数据源）；失败仅记日志不抛（内存规则已先生效，重试不会二次确认）。
     /// </summary>
     public async Task ApproveToolPermanentlyAsync(string toolName, string? ruleContent, CancellationToken cancellationToken = default) {
         ObjectDisposedException.ThrowIf(_disposed, this);

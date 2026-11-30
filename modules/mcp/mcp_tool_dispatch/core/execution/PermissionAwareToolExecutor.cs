@@ -225,12 +225,14 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
             return deniedError;
         }
 
-        // TASK070 P1/DSG046 — AlwaysAllow 持久化（对齐 TS persistPermissionUpdate）：
-        // Shell 类工具（带 command 参数）→ 前缀规则 "Bash(command:*)"；其他 → 工具级 "Tool"。
-        // 失败仅记日志（ApproveToolPermanentlyAsync 内吞）— 临时批准已兜底本回合。
+        // TASK070 P1/DSG046 + TASK158 — AlwaysAllow 持久化（对齐 TS persistPermissionUpdate）：
+        // 唯一副作用点（确认处理器不再本地批准）。规则来源优先级：
+        // 1) Shell 类 command 参数 → 前缀规则 "Bash(command:*)";
+        // 2) 非 Shell 的 context.PermissionRuleContent（WebFetch domain:host 等）→ 内容规则；
+        // 3) 两者都没有 → 工具级 "Tool"。
+        // 失败仅记日志（ApproveToolPermanentlyAsync 内吞）— 内存 SetItem 已先生效，重试不会二次确认。
         if (action == PermissionConfirmAction.AlwaysAllow) {
-            var command = PermissionRuleParser.ExtractCommand(arguments);
-            var ruleContent = command is not null ? $"{command}:*" : null;
+            var ruleContent = ResolveAlwaysAllowRuleContent(context, arguments);
             await _permissionManager.ApproveToolPermanentlyAsync(toolName, ruleContent, cancellationToken).ConfigureAwait(false);
         }
 
@@ -263,6 +265,25 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         CompleteExecutionEntity(retryContext);
         RaiseToolExecutionCompleted(toolName, retryNoResultError, arguments);
         return retryNoResultError;
+    }
+
+    /// <summary>
+    /// AlwaysAllow 的作用域规则内容（TASK158 — 单一规则来源）：
+    /// Shell command → "command:*" 前缀；否则沿用确认上下文里的内容规则（WebFetch domain:host）；
+    /// 都没有返回 null（工具级规则）。
+    /// </summary>
+    /// <param name="context">工具执行上下文（携带 PermissionRuleContent）。</param>
+    /// <param name="arguments">工具调用参数（Shell 类 command 字段）。</param>
+    /// <returns>规则内容；null = 工具级。</returns>
+    private static string? ResolveAlwaysAllowRuleContent(
+        ToolExecutionContext context,
+        IReadOnlyDictionary<string, JsonElement> arguments) {
+        var command = PermissionRuleParser.ExtractCommand(arguments);
+        if (command is not null) {
+            return $"{command}:*";
+        }
+
+        return string.IsNullOrEmpty(context.PermissionRuleContent) ? null : context.PermissionRuleContent;
     }
 
     /// <summary>结算待确认票据 — 无队列/无票据时静默跳过；票据只结算一次。</summary>

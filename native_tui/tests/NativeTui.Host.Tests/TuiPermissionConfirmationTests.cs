@@ -3,8 +3,7 @@ namespace NativeTui.Host.Tests;
 /// <summary>
 /// M7-3 权限确认 Host 链路测试 — TuiInteractionModule（bridge + handler 注册）+
 /// TuiPermissionBridge（引擎线程 Confirm → shell 对话框挂起 → 用户按键解除，未绑定降级 Deny 防死锁）+
-/// TuiPermissionConfirmationHandler（转发 bridge + 临时批准副作用 — Allow 1 分钟/AlwaysAllow 30 分钟，
-/// 对齐 CLI CliPermissionConfirmationHandler 先例）。
+/// TuiPermissionConfirmationHandler（转发 bridge + Allow 档临时批准；AlwaysAllow 由执行器按作用域规则持久化）。
 /// </summary>
 public sealed class TuiPermissionConfirmationTests {
     /// <summary>记录型假权限管理器 — 捕获临时批准调用。</summary>
@@ -188,17 +187,28 @@ public sealed class TuiPermissionConfirmationTests {
         Assert.Equal([("Bash", TimeSpan.FromMinutes(1))], manager.Approvals);
     }
 
-    /// <summary>AlwaysAllow — 持久化批准（DSG046 P1 — 对齐基准 settings.json 永久规则：
-    /// ApproveToolPermanentlyAsync 而非临时 30 分钟；旧"TemporarilyApprovesThirtyMinutes"推翻）。</summary>
+    /// <summary>TASK158 — AlwaysAllow 不在处理器内批准：宽工具级规则会放行同工具的其他命令；
+    /// 作用域规则由 PermissionAwareToolExecutor 按 command/ruleContent 统一持久化。</summary>
     [Fact]
-    public void Handler_AlwaysAllow_PermanentlyApproves() {
+    public void Handler_AlwaysAllow_DoesNotApproveLocally() {
         var manager = new FakePermissionManager();
         var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.AlwaysAllow), manager);
 
         handler.Confirm("Bash", "run tests");
 
-        Assert.Equal([("Bash", (string?)null)], manager.PermanentApprovals);
-        // AlwaysAllow 不再走临时批准（Approvals 仅 Allow 档）
+        Assert.Empty(manager.PermanentApprovals);
+        Assert.Empty(manager.Approvals);
+    }
+
+    /// <summary>TASK158 — AlwaysAllow 仍保留会话级危险等级批准（同等级本会话免二次确认），但不临时批准整工具。</summary>
+    [Fact]
+    public void Handler_AlwaysAllow_ApprovesDangerLevelOnly() {
+        var manager = new FakePermissionManager();
+        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.AlwaysAllow), manager);
+
+        handler.Confirm("Bash", "[红灯ask] run build");
+
+        Assert.Contains(manager.LevelApprovals, l => l == CommandDangerLevel.Execution);
         Assert.Empty(manager.Approvals);
     }
 

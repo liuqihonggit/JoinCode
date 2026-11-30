@@ -23,16 +23,20 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
 
     /// <inheritdoc />
     public Task NotifyWarningAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
-        var sessionId = SubAgentContext.Current?.SessionId;
-        if (sessionId is null) {
-            _logger?.LogDebug("[ToolTimeoutNotifier] 无 sessionId，跳过 steer 注入: {ToolName} PID={Pid}", info.ToolName, info.ProcessId);
+        // ADR 0171: 会话身份优先取生命周期条目随行带出的 SessionId。
+        // 监控循环跑在 hosted service 的 Task.Run 里，ExecutionContext 中没有子代理作用域，
+        // 只能作兜底（历史上工具在有作用域的调用栈内被通知时才会命中）。
+        var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
+        if (string.IsNullOrEmpty(sessionId)) {
+            _logger?.LogWarning("[ToolTimeoutNotifier] 工具条目无会话归因，无法唤醒宿主（ADR 0171 需补 SessionId）: {ToolName} 实例={Instance} PID={Pid}",
+                info.ToolName, info.InstanceId ?? "-", info.ProcessId);
             return Task.CompletedTask;
         }
 
         var prompt = BuildWarningPrompt(info);
         _mailbox.Enqueue(sessionId, prompt);
-        _logger?.LogInformation("[ToolTimeoutNotifier] 工具超时 steer 注入: {ToolName} 已运行 {Elapsed}s PID={Pid} Agent={Agent}",
-            info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, info.AgentId ?? "main");
+        _logger?.LogInformation("[ToolTimeoutNotifier] 工具超时 steer 注入: {ToolName} 已运行 {Elapsed}s PID={Pid} Session={Session} Agent={Agent}",
+            info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, sessionId, info.AgentId ?? "main");
 
         return Task.CompletedTask;
     }

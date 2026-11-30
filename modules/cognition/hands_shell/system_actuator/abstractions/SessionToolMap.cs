@@ -19,6 +19,26 @@ public sealed record ToolLifecycleInfo(
     TimeSpan KillThreshold,
     string? AgentId = null
 ) {
+    /// <summary>
+    /// 工具所属会话 ID — 让监控循环（不在子代理作用域内）也能按会话寻址（ADR 0171）
+    /// <para>null 表示未归因：历史调用点、单元测试构造，或工具在无会话作用域内启动。</para>
+    /// </summary>
+    public string? SessionId { get; init; }
+
+    /// <summary>
+    /// 工具实例唯一键 — 同一命令并发多个实例时区分彼此（ADR 0171）
+    /// <para>缺省为 null 时退化用 <see cref="ToolName"/> 作为键，保持历史行为。</para>
+    /// </summary>
+    public string? InstanceId { get; init; }
+
+    /// <summary>
+    /// 已发出告警的时刻 — null 表示尚未告警；写回后 <see cref="SessionToolMap.CheckTimeouts"/> 不再重复投递（ADR 0171）
+    /// </summary>
+    public DateTime? WarnedAt { get; init; }
+
+    /// <summary>map 内部索引键 — 有实例键用实例键，否则退化为工具名</summary>
+    public string Key => InstanceId ?? ToolName;
+
     /// <summary>是否到达警报时间</summary>
     public bool ShouldWarn(DateTime now) => now - StartTime >= WarningThreshold;
 
@@ -44,20 +64,37 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
 
     /// <summary>注册工具执行信息</summary>
     public void Register(ToolLifecycleInfo info) {
-        _tools[info.ToolName] = info;
-        _logger?.LogDebug("[SessionToolMap] 注册工具 {Name} PID={Pid} Agent={Agent}", info.ToolName, info.ProcessId, info.AgentId);
+        _tools[info.Key] = info;
+        _logger?.LogDebug("[SessionToolMap] 注册工具 {Name} 实例={Instance} PID={Pid} Agent={Agent} Session={Session}",
+            info.ToolName, info.InstanceId ?? "-", info.ProcessId, info.AgentId, info.SessionId ?? "-");
     }
 
-    /// <summary>注销工具（执行完成时调用）</summary>
-    public bool Unregister(string toolName) {
-        var removed = _tools.TryRemove(toolName, out var info);
-        if (removed && info is not null)
-            _logger?.LogDebug("[SessionToolMap] 注销工具 {Name} PID={Pid}", toolName, info.ProcessId);
-        return removed;
+    /// <summary>注销工具 — 优先按实例键精确注销，其次按工具名注销同名最早启动的实例（ADR 0171）</summary>
+    public bool Unregister(string keyOrToolName) {
+        if (_tools.TryRemove(keyOrToolName, out var exact)) {
+            _logger?.LogDebug("[SessionToolMap] 注销工具 {Name} PID={Pid}", exact.ToolName, exact.ProcessId);
+            return true;
+        }
+
+        var match = FindByToolName(keyOrToolName);
+        if (match is null)
+            return false;
+        if (!_tools.TryRemove(match.Key, out var removed))
+            return false;
+        _logger?.LogDebug("[SessionToolMap] 注销工具 {Name} 实例={Instance} PID={Pid}", removed.ToolName, removed.InstanceId ?? "-", removed.ProcessId);
+        return true;
     }
 
-    /// <summary>获取工具信息</summary>
-    public ToolLifecycleInfo? Get(string toolName) => _tools.TryGetValue(toolName, out var info) ? info : null;
+    /// <summary>获取工具信息 — 先按实例键/工具名精确命中，再退化为按工具名扫描（ADR 0171）</summary>
+    public ToolLifecycleInfo? Get(string keyOrToolName) =>
+        _tools.TryGetValue(keyOrToolName, out var info) ? info : FindByToolName(keyOrToolName);
+
+    /// <summary>按工具名扫描同名实例，返回最早启动的一个（注销与查询共用）</summary>
+    private ToolLifecycleInfo? FindByToolName(string toolName) =>
+        _tools.Values
+            .Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal))
+            .OrderBy(t => t.StartTime)
+            .FirstOrDefault();
 
     /// <summary>获取所有工具</summary>
     public IReadOnlyDictionary<string, ToolLifecycleInfo> GetAll() => _tools;
@@ -69,9 +106,12 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <summary>根据命令杀死对应工具子进程 — 供 AbsoluteTimeoutMiddleware 超时后调用（ADR 0153 统一超时）</summary>
     public int KillByCommand(string command) {
         var toolName = BuildToolName(command);
-        if (_tools.TryGetValue(toolName, out var info) && TryKillProcess(info))
-            return 1;
-        return 0;
+        var killed = 0;
+        foreach (var info in _tools.Values.Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal)).ToList()) {
+            if (TryKillProcess(info))
+                killed++;
+        }
+        return killed;
     }
 
     /// <summary>构造工具注册名 — 统一命名格式，供注册方和查找方共用</summary>
@@ -100,17 +140,27 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         return killed;
     }
 
-    /// <summary>检查超时工具 — 返回需要警报和需要杀死的工具列表（定时器调用）</summary>
+    /// <summary>
+    /// 检查超时工具 — 返回需要警报和需要杀死的工具列表（定时器调用）
+    /// <para>告警只在阈值首次越过时返回一次：命中即原子写回 <see cref="ToolLifecycleInfo.WarnedAt"/>，
+    /// 并发多次调用也只有一个能取到该条（ADR 0171 修重复投递）。</para>
+    /// </summary>
     public SessionToolTimeouts CheckTimeouts(DateTime now) {
         var toWarn = new List<ToolLifecycleInfo>();
         var toKill = new List<ToolLifecycleInfo>();
 
         foreach (var kvp in _tools) {
             var info = kvp.Value;
-            if (info.ShouldKill(now))
+            if (info.ShouldKill(now)) {
                 toKill.Add(info);
-            else if (info.ShouldWarn(now))
-                toWarn.Add(info);
+                continue;
+            }
+            if (!info.ShouldWarn(now) || info.WarnedAt is not null)
+                continue;
+
+            var marked = info with { WarnedAt = now };
+            if (_tools.TryUpdate(info.Key, marked, info))
+                toWarn.Add(marked);
         }
 
         return new SessionToolTimeouts(toWarn, toKill);
@@ -150,19 +200,20 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
 
     private static async Task NotifyWarningAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
         if (notifier is null) return;
-        var timeoutInfo = new ToolTimeoutInfo(
-            info.ToolName, info.ProcessId, info.AgentId,
-            now - info.StartTime, info.WarningThreshold, info.KillThreshold);
-        await notifier.NotifyWarningAsync(timeoutInfo).ConfigureAwait(false);
+        await notifier.NotifyWarningAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
     }
 
     private static async Task NotifyKillAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
         if (notifier is null) return;
-        var timeoutInfo = new ToolTimeoutInfo(
-            info.ToolName, info.ProcessId, info.AgentId,
-            now - info.StartTime, info.WarningThreshold, info.KillThreshold);
-        await notifier.NotifyKillAsync(timeoutInfo).ConfigureAwait(false);
+        await notifier.NotifyKillAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
     }
+
+    /// <summary>生命周期条目 → 超时通知信息，随行带出会话与实例身份（ADR 0171 地址）</summary>
+    private static ToolTimeoutInfo ToTimeoutInfo(ToolLifecycleInfo info, DateTime now) =>
+        new(info.ToolName, info.ProcessId, info.AgentId, now - info.StartTime, info.WarningThreshold, info.KillThreshold) {
+            SessionId = info.SessionId,
+            InstanceId = info.InstanceId,
+        };
 
     /// <summary>停止后台监控（不等待 — 释放函数禁止超时，ADR 0152）</summary>
     public void StopMonitoring() {
@@ -175,11 +226,12 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         try {
             var process = System.Diagnostics.Process.GetProcessById(info.ProcessId);
             process.Kill(entireProcessTree: true);
-            _tools.TryRemove(info.ToolName, out _);
-            _logger?.LogWarning("[SessionToolMap] 杀死工具 {Name} PID={Pid} Agent={Agent}", info.ToolName, info.ProcessId, info.AgentId);
+            _tools.TryRemove(info.Key, out _);
+            _logger?.LogWarning("[SessionToolMap] 杀死工具 {Name} 实例={Instance} PID={Pid} Agent={Agent}",
+                info.ToolName, info.InstanceId ?? "-", info.ProcessId, info.AgentId);
             return true;
         } catch (ArgumentException) {
-            _tools.TryRemove(info.ToolName, out _);
+            _tools.TryRemove(info.Key, out _);
             return false;
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "[SessionToolMap] 杀死工具 {Name} PID={Pid} 失败", info.ToolName, info.ProcessId);

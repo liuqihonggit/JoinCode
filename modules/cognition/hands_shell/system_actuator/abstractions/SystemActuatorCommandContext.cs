@@ -148,21 +148,27 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         process.Start();
 
         // ADR 0152: 注册工具生命周期信息到 SessionToolMap
-        string? registeredToolName = null;
+        // ADR 0171: 归因用会话 ID 取自当前子代理作用域（此处正处于工具执行 scope 内，AsyncLocal 有效），
+        //           并生成实例键，使同一命令的并发实例在 map 中共存而不互相覆盖。
         if (toolMap is not null) {
-            registeredToolName = SessionToolMap.BuildToolName(command);
+            var toolName = SessionToolMap.BuildToolName(command);
+            var attributionSessionId = SubAgentContext.Current?.SessionId;
+            var instanceKey = $"{toolName}#{process.Id}";
             toolMap.Register(new ToolLifecycleInfo(
-                ToolName: registeredToolName,
+                ToolName: toolName,
                 ProcessId: process.Id,
                 StartTime: DateTime.UtcNow,
                 TimeoutDuration: TimeSpan.FromMinutes(10),
                 WarningThreshold: TimeSpan.FromSeconds(30),
                 KillThreshold: TimeSpan.FromMinutes(5),
-                AgentId: agentId));
+                AgentId: agentId) {
+                SessionId = attributionSessionId,
+                InstanceId = instanceKey,
+            });
 
-            // 进程退出时注销
+            // 进程退出时按实例键注销（按名称注销会误删同命令的另一个实例）
             process.EnableRaisingEvents = true;
-            process.Exited += (_, _) => toolMap.Unregister(registeredToolName);
+            process.Exited += (_, _) => toolMap.Unregister(instanceKey);
         }
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();

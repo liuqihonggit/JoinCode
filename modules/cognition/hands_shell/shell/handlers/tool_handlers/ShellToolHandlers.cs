@@ -6,10 +6,14 @@ namespace Tools.Handlers;
 /// </summary>
 [McpToolDispatch(ToolCategory.Shell)]
 public partial class ShellToolHandlers : ShellToolBase {
+    /// <summary>命令默认超时（毫秒）— 与 `timeout` 参数默认值一致；时长记忆以此为下限</summary>
+    internal const int DefaultTimeoutMs = 180_000;
+
     private readonly MiddlewarePipeline<ShellPipelineContext> _pipeline;
     private readonly ISystemActuatorRegistry _registry;
     private readonly IFileSystem _fs;
     private readonly ILogger? _logger;
+    private readonly IToolDurationHistory? _durationHistory;
 
     /// <summary>
     /// 工具名称 — Bash
@@ -25,18 +29,21 @@ public partial class ShellToolHandlers : ShellToolBase {
     /// <param name="logger">日志器（可选）</param>
     /// <param name="gateService">Shell 工具门控服务（可选）</param>
     /// <param name="watchdog">进程看护（可选）</param>
+    /// <param name="durationHistory">命令历史耗时记忆（可选，ADR 0172：把"这类命令通常要多久"变成系统知识）</param>
     public ShellToolHandlers(
         MiddlewarePipeline<ShellPipelineContext> pipeline,
         ISystemActuatorRegistry registry,
         IFileSystem fs,
         ILogger? logger = null,
         IShellToolGateService? gateService = null,
-        IShellProcessWatchdog? watchdog = null)
+        IShellProcessWatchdog? watchdog = null,
+        IToolDurationHistory? durationHistory = null)
         : base(gateService, watchdog) {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));
         _logger = logger;
+        _durationHistory = durationHistory;
     }
 
     /// <summary>
@@ -60,11 +67,25 @@ public partial class ShellToolHandlers : ShellToolBase {
 
             var workDir = string.IsNullOrEmpty(working_directory) ? SubAgentContext.GetEffectiveCwd(_fs.GetCurrentDirectory()) : working_directory;
 
+            // ADR 0172 时长记忆：同类命令上次跑了多久是系统知识，不该依赖模型"还记得"——
+            // 上下文压缩后仍能从落盘历史把默认 3 分钟抬到实际需要的 5 分钟
+            var signature = _durationHistory is null || run_in_background == true
+                ? null
+                : ToolDurationHistory.Signature(command, workDir);
+            var effectiveTimeout = timeout;
+            if (timeout is null && _durationHistory is not null && signature is not null) {
+                effectiveTimeout = _durationHistory.SuggestTimeoutMs(signature, DefaultTimeoutMs);
+                if (effectiveTimeout != DefaultTimeoutMs) {
+                    _logger?.LogInformation("[ShellToolHandlers] 按时长记忆抬高超时: {Signature} {Default}ms → {Effective}ms",
+                        signature, DefaultTimeoutMs, effectiveTimeout);
+                }
+            }
+
             var context = new ShellPipelineContext {
                 Command = command,
                 Provider = actuator,
                 Description = description,
-                Timeout = timeout,
+                Timeout = effectiveTimeout,
                 TimeoutPolicy = TimeoutPolicy,
                 WorkingDirectory = workDir,
                 Background = run_in_background,
@@ -77,6 +98,7 @@ public partial class ShellToolHandlers : ShellToolBase {
             };
 
             await _pipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
+            RecordDuration(signature, context);
 
             var result = context.Result ?? ToolResultBuilder.PipelineNoResult();
 
@@ -102,12 +124,33 @@ public partial class ShellToolHandlers : ShellToolBase {
             };
 
             await _pipeline.ExecuteAsync(retryContext, cancellationToken).ConfigureAwait(false);
+            RecordDuration(signature, retryContext);
 
             var retryResult = retryContext.Result;
             return retryResult is not null && !retryResult.IsError ? retryResult : result;
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult(ShellToolNameEnumConstants.Bash, ex, _logger, "command", command);
         }
+    }
+
+    /// <summary>
+    /// 记录一次命令真实耗时 — 只采信"前台跑完"的样本：后台化/中断的耗时不代表命令本身的时长
+    /// </summary>
+    /// <param name="signature">命令特征（null 表示本次不采样）</param>
+    /// <param name="context">管道上下文</param>
+    private void RecordDuration(string? signature, ShellPipelineContext context) {
+        if (_durationHistory is null || signature is null)
+            return;
+
+        var execution = context.ExecutionResult;
+        if (execution is null || execution.Interrupted || execution.BackgroundTaskId is not null)
+            return;
+
+        var elapsedMs = (int)execution.ExecutionTime.TotalMilliseconds;
+        if (elapsedMs <= 0)
+            return;
+
+        _durationHistory.Record(signature, elapsedMs);
     }
 
     /// <summary>

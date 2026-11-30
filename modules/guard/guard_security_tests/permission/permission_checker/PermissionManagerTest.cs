@@ -229,28 +229,6 @@ public sealed class PermissionManagerTest {
 
     #endregion
 
-    #region ApproveLevelTemporarily
-
-    [Fact]
-    public void ApproveLevelTemporarily_Execution_委托给Checker() {
-        var (manager, _) = CreateManager();
-
-        manager.ApproveLevelTemporarily(CommandDangerLevel.Execution);
-
-        // 不抛异常即通过;级别批准由 PermissionChecker 内部管理
-    }
-
-    [Fact]
-    public void ApproveLevelTemporarily_Safe_无效果() {
-        var (manager, _) = CreateManager();
-
-        manager.ApproveLevelTemporarily(CommandDangerLevel.Safe);
-
-        // Safe 无需批准,不抛异常即通过
-    }
-
-    #endregion
-
     #region ClearCacheAsync
 
     [Fact]

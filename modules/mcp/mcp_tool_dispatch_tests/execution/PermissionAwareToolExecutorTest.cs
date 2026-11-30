@@ -96,6 +96,24 @@ public class PermissionAwareToolExecutorTest {
         }
     }
 
+    /// <summary>桩中间件 — 未带单次票据时要求确认；带票据时直接成功（用于验证票据恰好消费一次）。</summary>
+    private sealed class PendingUnlessApprovedOnceMiddleware : IMiddleware<ToolExecutionContext> {
+        public ErrorBehavior OnError => ErrorBehavior.Propagate;
+
+        public Task InvokeAsync(ToolExecutionContext context, MiddlewareDelegate<ToolExecutionContext> next, CancellationToken ct) {
+            if (!context.IsPermissionApprovedOnce) {
+                context.RequireConfirmation("confirm?");
+                return Task.CompletedTask;
+            }
+
+            context.Result = new ToolResult {
+                Content = [new() { Type = ToolContentType.Text, Text = "success after exact approval" }],
+                IsError = false
+            };
+            return Task.CompletedTask;
+        }
+    }
+
     // === ExecuteAsync ===
 
     [Fact]
@@ -356,6 +374,32 @@ public class PermissionAwareToolExecutorTest {
         result.GetFirstText().Should().Contain("success after confirm");
     }
 
+    /// <summary>TASK161 — Allow 只给确认后的那次重试发单次票据；同一执行器下一次调用必须重新确认。</summary>
+    [Fact]
+    public async Task HandlePendingConfirmation_UserAllowOnce_TicketConsumedByRetryOnly() {
+        var handler = CreateStubHandler();
+        var confirmHandler = new Mock<IPermissionConfirmationHandler>();
+        confirmHandler.SetupSequence(c => c.ConfirmAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PermissionConfirmResult.Of(PermissionConfirmAction.Allow))
+            .ReturnsAsync(PermissionConfirmResult.Of(PermissionConfirmAction.Deny));
+
+        await using var executor = new PermissionAwareToolExecutor(
+            CreateRegistry(handler), CreatePipeline(new PendingUnlessApprovedOnceMiddleware()),
+            CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
+            logger: NullLogger<PermissionAwareToolExecutor>.Instance);
+
+        var first = await executor.ExecuteAsync("test_tool", []);
+        var second = await executor.ExecuteAsync("test_tool", []);
+
+        first.IsError.Should().BeFalse();
+        first.GetFirstText().Should().Contain("success after exact approval");
+        second.IsError.Should().BeTrue();
+        second.GetFirstText().Should().Contain("用户拒绝工具执行");
+        confirmHandler.Verify(
+            c => c.ConfirmAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Exactly(2));
+    }
+
     [Fact]
     public async Task HandlePendingConfirmation_UserAlwaysAllow_RetriesAndReturnsSuccess() {
         var handler = CreateStubHandler();
@@ -425,9 +469,9 @@ public class PermissionAwareToolExecutorTest {
             p => p.ApproveToolPermanentlyAsync("WebFetch", "domain:example.com", It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    /// <summary>TASK070 P1/DSG046 — Allow（本次允许）不触发持久化。</summary>
+    /// <summary>TASK161 — Allow（本次允许）只放行本次重试：不得临时批准整工具，也不得批准危险等级。</summary>
     [Fact]
-    public async Task HandlePendingConfirmation_UserAllowOnce_DoesNotPersist() {
+    public async Task HandlePendingConfirmation_UserAllowOnce_DoesNotApproveWholeToolOrLevel() {
         var handler = CreateStubHandler();
         var confirmHandler = new Mock<IPermissionConfirmationHandler>();
         confirmHandler.Setup(c => c.ConfirmAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -443,6 +487,7 @@ public class PermissionAwareToolExecutorTest {
         await executor.ExecuteAsync("test_tool", []);
 
         permissionManager.Verify(p => p.ApproveToolPermanentlyAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        permissionManager.Verify(p => p.ApproveToolTemporarily(It.IsAny<string>(), It.IsAny<TimeSpan>()), Times.Never);
     }
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]

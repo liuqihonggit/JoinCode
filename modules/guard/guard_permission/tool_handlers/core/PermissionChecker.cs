@@ -10,7 +10,6 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
     private readonly ILogger<PermissionChecker>? _logger;
     private readonly HashSet<string> _autoApprovedTools;
     private readonly HashSet<string> _autoRejectedTools;
-    private HashSet<CommandDangerLevel> _approvedLevels;
     private readonly PermissionConfig _config;
     private PermissionMode _currentMode;
     private readonly IFileSystem _fs;
@@ -59,29 +58,10 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
             .Keys
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        // 会话级已批准危险等级 — 用户确认某等级后同会话内同等级自动通过，非持久化
-        _approvedLevels = new HashSet<CommandDangerLevel>();
         // 不在此快照 mtime：启动加载是 fire-and-forget，若快照早于加载完成，
         // 首次判定会误以为“文件未变化”而跳过加载，导致启动规则永久缺失（TASK160）。
         _rulesLastWriteUtc = null;
     }
-
-    /// <summary>
-    /// 会话级批准某危险等级 — 用户确认后同会话内同等级操作自动通过
-    /// 非持久化，每次打开新 exe 重新提示。由 IToolPermissionManager.ApproveLevelTemporarily 调用
-    /// </summary>
-    public void ApproveLevelTemporarily(CommandDangerLevel level) {
-        if (level == CommandDangerLevel.Safe || level == CommandDangerLevel.Dangerous)
-            return; // Safe 无需批准，Dangerous 永不批准
-
-        _approvedLevels.Add(level);
-        _logger?.LogInformation("危险等级已会话级批准: {Level}", level);
-    }
-
-    /// <summary>
-    /// 检查某危险等级是否已会话级批准
-    /// </summary>
-    public bool IsLevelApproved(CommandDangerLevel level) => _approvedLevels.Contains(level);
 
     /// <summary>
     /// 从 JCC_PERMISSION_MODE 环境变量解析启动时的权限模式 — 支持 E2E 测试自动升级权限
@@ -191,7 +171,6 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
             AutoRejectedTools = _autoRejectedTools,
             AllowedTools = ToToolSet(agentContext?.AllowedTools),
             DeniedTools = ToToolSet(agentContext?.DeniedTools),
-            ApprovedLevels = _approvedLevels
         };
 
         await _pipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
@@ -251,8 +230,6 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
 
             SyncRuleSet(_config.AutoApprovedTools, _autoApprovedTools);
             SyncRuleSet(_config.AutoRejectedTools, _autoRejectedTools);
-            // 规则变化后旧会话级等级批准必须撤回，否则新增 deny 会被等级批准绕过。
-            _approvedLevels = new HashSet<CommandDangerLevel>();
             _rulesLastWriteUtc = lastWrite;
             _logger?.LogInformation("[PermissionChecker] settings.json 权限规则热加载完成 (allow={Allow}, deny={Deny}, ask={Ask})",
                 _config.AutoApprovedTools.Count, _config.AutoRejectedTools.Count, _config.AskRules.Count);

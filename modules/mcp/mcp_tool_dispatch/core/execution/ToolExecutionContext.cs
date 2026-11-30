@@ -38,6 +38,12 @@ public sealed class ToolExecutionContext {
     /// <summary>权限拒绝原因 — PermissionDecision 为 Denied 时填充</summary>
     public string? PermissionDenyReason { get; set; }
 
+    /// <summary>
+    /// 单次执行票据 — 用户刚对“本次调用”确认允许，仅本次管道重跑跳过权限检查（TASK161）。
+    /// 由 <c>PermissionAwareToolExecutor</c> 在确认后的 retry 上下文置位，不持久化、不跨调用复用。
+    /// </summary>
+    public bool IsPermissionApprovedOnce { get; init; }
+
     /// <summary>权限确认提示 — PermissionDecision 为 PendingConfirmation 时填充</summary>
     public string? PermissionConfirmationPrompt { get; set; }
 

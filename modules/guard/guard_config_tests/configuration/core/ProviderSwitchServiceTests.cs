@@ -94,6 +94,71 @@ public class ProviderSwitchServiceTests {
     }
 
     [Fact]
+    public async Task SwitchTo_WhenTargetVendorHasConfiguredEndpoint_Should_UseConfiguredEndpoint() {
+        var config = Config();
+        await using var service = Service(config, new StubEndpointSource(("anthropic", "https://llm-gw.corp/anthropic")));
+
+        var result = service.SwitchTo("anthropic");
+
+        result.Applied.Should().BeTrue();
+        config.Provider.Endpoint.Should().Be("https://llm-gw.corp/anthropic",
+            "用户在 settings.json 里配的端点是用户意图（企业网关/区域代理），切换必须跟随；否则请求退回官方地址，人却看到「已切换」");
+        result.Notes.Should().Contain(note => note.Contains("vendor.anthropic.endpoint"),
+            "端点从哪来必须可归因 —— 与供应商/协议同一个口径");
+    }
+
+    [Fact]
+    public async Task SwitchTo_WhenTargetVendorNotConfigured_Should_FallBackToDefinitionDefault() {
+        var config = Config();
+        await using var service = Service(config, new StubEndpointSource(("openai", OpenAiEndpoint)));
+
+        var result = service.SwitchTo("no-fast");
+
+        result.Applied.Should().BeTrue();
+        config.Provider.Endpoint.Should().Be("https://no-fast.example/v1",
+            "配置里没给端点时才用定义默认值 —— 定义只是兜底，不是第一来源");
+    }
+
+    [Fact]
+    public async Task SwitchTo_WhenNeitherConfiguredNorDefinitionEndpoint_Should_LeaveEmpty() {
+        var config = Config();
+        await using var service = Service(config, new StubEndpointSource());
+
+        service.SwitchTo("anthropic");
+
+        config.Provider.Endpoint.Should().BeNull("两边都没有端点时交给协议内置地址；保留旧供应商端点才是错的");
+    }
+
+    [Fact]
+    public async Task SwitchTo_WhenEndpointPinnedByEnv_Should_IgnoreConfiguredEndpoint() {
+        var config = Config();
+        await using var service = Service(config, new StubEndpointSource(("anthropic", "https://llm-gw.corp/anthropic")));
+        var previous = Environment.GetEnvironmentVariable(JccEnvVar.Endpoint.ToValue());
+
+        try {
+            Environment.SetEnvironmentVariable(JccEnvVar.Endpoint.ToValue(), "http://localhost:18086/v1");
+
+            var result = service.SwitchTo("anthropic");
+
+            config.Provider.Endpoint.Should().Be("http://localhost:18086/v1",
+                "JCC_ENDPOINT 是企业网关/探针的显式覆盖，优先级高于 settings.json，切换不覆盖");
+            result.Notes.Should().Contain(note => note.Contains(JccEnvVar.Endpoint.ToValue()));
+        } finally {
+            Environment.SetEnvironmentVariable(JccEnvVar.Endpoint.ToValue(), previous);
+        }
+    }
+
+    [Fact]
+    public async Task SwitchTo_WithoutEndpointSource_Should_KeepDefinitionDefault() {
+        var config = Config();
+        await using var service = new ProviderSwitchService(config, Registry());
+
+        service.SwitchTo("no-fast");
+
+        config.Provider.Endpoint.Should().Be("https://no-fast.example/v1", "没有端点通道（精简装配）时行为不变");
+    }
+
+    [Fact]
     public async Task SwitchTo_WhenTargetApiKeyMissing_Should_NoteItInsteadOfReusingOldKey() {
         var config = Config();
         await using var service = Service(config);
@@ -249,6 +314,9 @@ public class ProviderSwitchServiceTests {
 
     private static ProviderSwitchService Service(WorkflowConfig config) => new(config, Registry());
 
+    private static ProviderSwitchService Service(WorkflowConfig config, IProviderEndpointSource endpointSource)
+        => new(config, Registry(), endpointSource: endpointSource);
+
     private static IProviderDefinitionRegistry Registry() => new TestRegistry();
 
     /// <summary>测试注册表 — 用真实定义类（与 SettingsMapperTests 同一口径），不依赖全局 settings.json。</summary>
@@ -319,6 +387,21 @@ public class ProviderSwitchServiceTests {
 
             reason = $"协议 '{protocol.ToValue()}' 未在 profile 消费点 'llm-providers' 中声明，已按配置拒绝。处置: 在 resources/profiles/base.yaml 补节点声明。";
             return true;
+        }
+    }
+
+    /// <summary>端点来源桩 — 只关心「这个供应商有没有配置端点」。</summary>
+    private sealed class StubEndpointSource(params (string Vendor, string Endpoint)[] configured) : IProviderEndpointSource {
+        public bool TryGetEndpoint(string vendor, out string endpoint) {
+            foreach (var (name, value) in configured) {
+                if (string.Equals(name, vendor, StringComparison.OrdinalIgnoreCase)) {
+                    endpoint = value;
+                    return true;
+                }
+            }
+
+            endpoint = string.Empty;
+            return false;
         }
     }
 

@@ -230,6 +230,58 @@ public sealed class NodeProfileResolverTest {
         meta.Capabilities.Should().Equal("rate-limit");     // 父继承（子未提及）
     }
 
+    /// <summary>
+    /// 根 profile（无 inherits）也要应用 excludes。
+    /// <para>此前 `ResolveSelf` 直接把 consumers 拷出来就返回，连 excludes 都不看 —— 于是
+    /// <c>base.yaml</c> 里写的排除项**静默无效**（没有警告、没有报错，节点照旧存在）。
+    /// 这个坑是在写「切到未声明协议」的探针时踩到的：给 base 加 `llm-providers:jev` 排除后
+    /// 声明集合一点没变，只能改用直接删声明行绕开。</para>
+    /// </summary>
+    [Fact]
+    public void Resolve_RootProfileWithExcludes_RemovesNode() {
+        var baseProfile = MakeProfile(
+            "base",
+            consumers: MakeConsumers(
+                MakeConsumer("pipeline-a", MakeNode("node-a", 100), MakeNode("node-b", 200))),
+            excludes: ["pipeline-a:node-b"]);
+        var resolver = new NodeProfileResolver(MakeProfilesDict(baseProfile));
+
+        var resolved = resolver.Resolve("base");
+
+        resolved.Consumers["pipeline-a"].Nodes.Should().NotContain(n => n.Id == "node-b");
+        resolved.Consumers["pipeline-a"].Nodes.Should().Contain(n => n.Id == "node-a");
+    }
+
+    [Fact]
+    public void Resolve_RootProfileWithUnscopedExclude_RemovesFromAllConsumers() {
+        var baseProfile = MakeProfile(
+            "base",
+            consumers: MakeConsumers(
+                MakeConsumer("pipeline-a", MakeNode("shared-mw", 50), MakeNode("node-a", 100)),
+                MakeConsumer("pipeline-b", MakeNode("shared-mw", 50), MakeNode("node-b", 100))),
+            excludes: ["shared-mw"]);
+        var resolver = new NodeProfileResolver(MakeProfilesDict(baseProfile));
+
+        var resolved = resolver.Resolve("base");
+
+        resolved.Consumers["pipeline-a"].Nodes.Should().NotContain(n => n.Id == "shared-mw");
+        resolved.Consumers["pipeline-b"].Nodes.Should().NotContain(n => n.Id == "shared-mw");
+    }
+
+    [Fact]
+    public void Resolve_RootProfileExcludingMissingNode_DoesNotThrow() {
+        var baseProfile = MakeProfile(
+            "base",
+            consumers: MakeConsumers(MakeConsumer("pipeline-a", MakeNode("node-a", 100))),
+            excludes: ["no-such-node"]);
+        var resolver = new NodeProfileResolver(MakeProfilesDict(baseProfile));
+
+        var act = () => resolver.Resolve("base");
+
+        act.Should().NotThrow("排除一个不存在的节点是配置错误，不该让整个装配起不来");
+        resolver.Resolve("base").Consumers["pipeline-a"].Nodes.Should().HaveCount(1);
+    }
+
     // === Helpers ===
 
     private static NodeProfile MakeProfile(

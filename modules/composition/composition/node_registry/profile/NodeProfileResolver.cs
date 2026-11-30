@@ -42,7 +42,7 @@ public sealed class NodeProfileResolver {
         return Merge(parent, profile);
     }
 
-    private static ResolvedProfile ResolveSelf(NodeProfile profile) {
+    private ResolvedProfile ResolveSelf(NodeProfile profile) {
         var consumers = new Dictionary<string, ResolvedConsumerConfig>(StringComparer.Ordinal);
         foreach (var (consumerId, config) in profile.Consumers) {
             var nodes = config.Nodes
@@ -50,6 +50,10 @@ public sealed class NodeProfileResolver {
                 .ToArray();
             consumers[consumerId] = new ResolvedConsumerConfig(consumerId, nodes, config.Contract ?? NodeContract.Middleware);
         }
+
+        // 根 profile（无 inherits）同样要应用 excludes：否则 base.yaml 里写的排除项会被静默丢掉
+        // —— 没有警告、没有报错，节点照旧在，排查时只能怀疑人生。
+        ApplyExcludes(profile, consumers);
         return new ResolvedProfile(profile.Name, consumers.ToFrozenDictionary(StringComparer.Ordinal));
     }
 
@@ -72,6 +76,40 @@ public sealed class NodeProfileResolver {
         return consumers.ContainsKey(prefix) ? (prefix, entry[(separator + 1)..]) : (null, entry);
     }
 
+    /// <summary>
+    /// 应用一条 profile 的 excludes —— 根 profile 与继承链子 profile 共用同一段逻辑。
+    /// <para>两种写法：</para>
+    /// <list type="bullet">
+    /// <item><c>node</c> — 从所有消费点移除（历史语义，<c>crash-snapshot-mw</c> 这类「全环境关掉」用它）</item>
+    /// <item><c>consumer:node</c> — 只从指定消费点移除（TASK100 S7）</item>
+    /// </list>
+    /// <para>为什么需要后者：节点 ID 是全局命名空间，工具组 <c>web</c> 与将来任何名为 web 的中间件会互相误伤。
+    /// 前缀只有在「确实是已存在的消费点」时才当限定符 —— 否则整串仍按节点 ID 处理。</para>
+    /// </summary>
+    /// <param name="profile">声明了 excludes 的 profile。</param>
+    /// <param name="consumers">正在合并的消费点集合（就地修改）。</param>
+    private void ApplyExcludes(NodeProfile profile, Dictionary<string, ResolvedConsumerConfig> consumers) {
+        foreach (var entry in profile.Excludes) {
+            var (scopedConsumer, nodeId) = SplitExclude(entry, consumers);
+            var foundAny = false;
+            foreach (var (consumerId, consumerConfig) in consumers) {
+                if (scopedConsumer is not null && consumerId != scopedConsumer) continue;
+                if (consumerConfig.Nodes.Any(n => n.Id == nodeId)) {
+                    foundAny = true;
+                    var filtered = consumerConfig.Nodes.Where(n => n.Id != nodeId).ToArray();
+                    consumers[consumerId] = consumerConfig with { Nodes = filtered };
+                }
+            }
+
+            if (foundAny) continue;
+
+            if (scopedConsumer is null)
+                _logger?.LogWarning("Profile '{ProfileName}' excludes node '{NodeId}' but it was not found in any consumer", profile.Name, nodeId);
+            else
+                _logger?.LogWarning("Profile '{ProfileName}' excludes node '{NodeId}' from consumer '{ConsumerId}' but it was not found there", profile.Name, nodeId, scopedConsumer);
+        }
+    }
+
     private static FrozenDictionary<string, string> MergeConfig(IReadOnlyDictionary<string, string> baseConfig, IReadOnlyDictionary<string, string> overrideConfig) {
         var merged = new Dictionary<string, string>(baseConfig, StringComparer.Ordinal);
         foreach (var (key, value) in overrideConfig)
@@ -83,30 +121,7 @@ public sealed class NodeProfileResolver {
         var consumers = new Dictionary<string, ResolvedConsumerConfig>(parent.Consumers, StringComparer.Ordinal);
 
         // 1. 排除子 Profile 明确移除的节点
-        //    两种写法：
-        //      `node`              → 从所有消费点移除（历史语义，`crash-snapshot-mw` 这类「全环境关掉」用它）
-        //      `consumer:node`     → 只从指定消费点移除（TASK100 S7）
-        //    为什么需要后者：节点 ID 是全局命名空间，工具组 `web` 与将来任何名为 web 的中间件会互相误伤。
-        //    前缀只有在「确实是已存在的消费点」时才当限定符 —— 否则整串仍按节点 ID 处理，
-        //    这样即使有人把节点 ID 写成带冒号的样子，也不会被悄悄解释成另一个消费点的排除。
-        foreach (var entry in child.Excludes) {
-            var (scopedConsumer, nodeId) = SplitExclude(entry, consumers);
-            var foundAny = false;
-            foreach (var (consumerId, consumerConfig) in consumers) {
-                if (scopedConsumer is not null && consumerId != scopedConsumer) continue;
-                if (consumerConfig.Nodes.Any(n => n.Id == nodeId)) {
-                    foundAny = true;
-                    var filtered = consumerConfig.Nodes.Where(n => n.Id != nodeId).ToArray();
-                    consumers[consumerId] = consumerConfig with { Nodes = filtered };
-                }
-            }
-            if (!foundAny) {
-                if (scopedConsumer is null)
-                    _logger?.LogWarning("Profile '{ProfileName}' excludes node '{NodeId}' but it was not found in any consumer", child.Name, nodeId);
-                else
-                    _logger?.LogWarning("Profile '{ProfileName}' excludes node '{NodeId}' from consumer '{ConsumerId}' but it was not found there", child.Name, nodeId, scopedConsumer);
-            }
-        }
+        ApplyExcludes(child, consumers);
 
         // 2. 添加子 Profile 明确新增的消费点或节点
         foreach (var (consumerId, config) in child.Includes) {

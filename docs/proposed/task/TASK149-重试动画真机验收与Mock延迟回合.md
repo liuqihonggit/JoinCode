@@ -56,12 +56,26 @@
   双击「中」→ 选中即复制 → 剪贴板读回 `中文代码与英文`（整段宽字符 run；旧行为只选 1 字）。
   SGR 列须按 cell 宽字符换算（pyte display 索引 ≠ cell 列 — harness 已修正）。
 
+### 本轮补验（WT 真实鼠标 + 覆盖补齐，2026-11-30）
+
+- **新增回归**：`SelectionStateTests` 补 3 例 — 双击 SpacerTail 回退 head、三击 CJK 整行无占位、
+  双击后拖拽按 cell 词边界跨标点/下一段汉字；`MouseWiringTests` 补 2 例 — 真实 `ReplShell`
+  前缓冲双击 CJK head / SpacerTail，断言 `Copies` 为 `默认回复`。
+- **真机 WT**：`OpenAI.MockServer` 9912 + 干净 app data（`.xxx/tui-visual/mock_cjk.json` /
+  `wt-run-cjk.ps1`），助手回复「默认回复。中文选区测试 / 中文代码 abc」。
+  用 UIA `TextPattern.FindText` 取「默」包围盒后真实鼠标双击：
+  head（443,394）与 SpacerTail（452,394）两次均选中反色 `默认回复`，
+  Release 即时复制，`Get-Clipboard` 读回 `默认回复`（无占位空格）。
+  取证：`.xxx/logs/tui-visual/cjk-double-real.png`、`cjk-double-tail.png`、`cjk-window2.png`。
+- **回归**：`NativeTui.Tests` 3392/3392、`NativeTui.Host.Tests` 186/186、
+  `jcc` Debug 构建 0 警告 0 错误（`build_cjk_selection.txt`）。
+
 ## 五、回归
 
 | 套件 | 结果 |
 |------|------|
 | `MockServer.Core.Tests` | 91/91 通过（新增 `LoadFromFile_TurnWithDelayMs_LoadsDelay`） |
-| `NativeTui.Tests` | 3386/3386 通过（新增 CJK 词粒度 2 例） |
+| `NativeTui.Tests` | 3392/3392 通过（含 CJK 词粒度及本轮 5 例补测） |
 | `NativeTui.Host.Tests` | 186/186 通过 |
 | `DeepSeek.MockServer` / `jcc` Debug 构建 | 0 警告 0 错误 |
 

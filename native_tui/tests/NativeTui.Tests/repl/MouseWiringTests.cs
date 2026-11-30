@@ -163,6 +163,38 @@ public sealed class MouseWiringTests
         Assert.Equal("beta", Assert.Single(harness.Copies));
     }
 
+    /// <summary>双击 CJK 字符 — 词粒度走 ReplShell cell 投影（CellAt+CellTailAt），
+    /// 不能按 FrontLineAt 的占位空格把一个汉字当成一个词；连续汉字整段复制。</summary>
+    [Fact]
+    public void DoubleClickCjk_SelectsWideCharacterRun()
+    {
+        var harness = Harness.Create(seeds: [new AssistantMessageItem("默认回复。")]);
+        harness.Shell.RenderAndFlush();
+        var (row, col) = LocateWord(harness.Shell.FrontBuffer!, "默");
+
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col, row));
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col, row));
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Release, MouseButton.Left, col, row));
+
+        Assert.Equal("默认回复", Assert.Single(harness.Copies));
+    }
+
+    /// <summary>双击落在宽字符 SpacerTail — host 的 CellTailAt 必须让词扫描回退到 head，
+    /// 否则占位 cell 会被当作空格 run（CJK 双击第二列选不中字）。</summary>
+    [Fact]
+    public void DoubleClickCjkSpacerTail_SelectsWideCharacterRun()
+    {
+        var harness = Harness.Create(seeds: [new AssistantMessageItem("默认回复。")]);
+        harness.Shell.RenderAndFlush();
+        var (row, col) = LocateWord(harness.Shell.FrontBuffer!, "默");
+
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col + 1, row));
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col + 1, row));
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Release, MouseButton.Left, col + 1, row));
+
+        Assert.Equal("默认回复", Assert.Single(harness.Copies));
+    }
+
     /// <summary>ESC 清选区 — 拖拽固化选区后 HandleEscape 清空（基准
     /// ScrollKeybindingHandler.tsx:595-598 escape → clearSelection）。</summary>
     [Fact]
@@ -313,3 +345,4 @@ public sealed class MouseWiringTests
         Assert.Equal(fullRows, harness.Shell.BackBuffer!.Rows);
     }
 }
+

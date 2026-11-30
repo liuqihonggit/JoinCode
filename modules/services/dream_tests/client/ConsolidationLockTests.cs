@@ -75,10 +75,80 @@ public sealed class ConsolidationLockBehaviorTests {
 
     [Fact]
     public void ParseBody_HandlesBothFormats() {
-        ConsolidationLock.ParseBody("1234:5678").Should().Be((1234, 5678L));
-        ConsolidationLock.ParseBody(" 5678 ").Should().Be((0, 5678L));
-        ConsolidationLock.ParseBody(null).Should().Be((0, 0L));
-        ConsolidationLock.ParseBody("garbage").Should().Be((0, 0L));
+        // TASK159 — 两段旧格式（无状态位）按「已完成」读：升级后不能把一个真做过的合并当成没做过。
+        ConsolidationLock.ParseBody("1234:5678").Should().Be(
+            new LockBody(1234, 5678L, ConsolidationLockState.Done));
+        ConsolidationLock.ParseBody(" 5678 ").Should().Be(
+            new LockBody(0, 5678L, ConsolidationLockState.Done));
+        ConsolidationLock.ParseBody(null).Should().Be(
+            new LockBody(0, 0L, ConsolidationLockState.Done));
+        ConsolidationLock.ParseBody("garbage").Should().Be(
+            new LockBody(0, 0L, ConsolidationLockState.Done));
+    }
+
+    // === TASK159 — 「进行中」与「已完成」必须可区分 ===
+
+    [Fact]
+    public void ParseBody_ReadsThreeSegmentStateSuffix() {
+        ConsolidationLock.ParseBody("1234:5678:done").Should().Be(
+            new LockBody(1234, 5678L, ConsolidationLockState.Done));
+        ConsolidationLock.ParseBody("1234:5678:pending").Should().Be(
+            new LockBody(1234, 5678L, ConsolidationLockState.Pending));
+        // 未知状态位保守按「进行中」：宁可下次重试一次，也不要把没跑完的当成品。
+        ConsolidationLock.ParseBody("1234:5678:weird").Should().Be(
+            new LockBody(1234, 5678L, ConsolidationLockState.Pending));
+    }
+
+    [Fact]
+    public async Task Read_PendingLock_ReturnsZeroSoTimeGateStaysOpen() {
+        var (lockFile, fs) = CreateLock();
+        await WriteRawAsync(fs, $"{Environment.ProcessId}:{(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())}:pending")
+            .ConfigureAwait(true);
+
+        (await lockFile.ReadLastConsolidatedAtAsync().ConfigureAwait(true)).Should().Be(0L,
+            "占锁时刻不是完成时刻 —— 把半成品读成「刚合并完」会白挡 24 小时，用户永远拿不到整合结果");
+    }
+
+    [Fact]
+    public async Task Read_DoneLock_ReturnsCompletionTimestamp() {
+        var (lockFile, fs) = CreateLock();
+        var ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        await WriteRawAsync(fs, $"1234:{ts}:done").ConfigureAwait(true);
+
+        (await lockFile.ReadLastConsolidatedAtAsync().ConfigureAwait(true)).Should().Be(ts);
+    }
+
+    [Fact]
+    public async Task TryAcquire_ReclaimsPendingLockFromDeadProcess_WithZeroPrior() {
+        var (lockFile, fs) = CreateLock();
+        var stampTs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        await WriteRawAsync(fs, $"999999:{stampTs}:pending").ConfigureAwait(true);
+
+        var prior = await lockFile.TryAcquireAsync(isProcessAlive: _ => false).ConfigureAwait(true);
+
+        prior.Should().Be(0L,
+            "上次被掐断（占锁了但没跑完）→ 回滚目标必须是「从未合并」，否则失败回滚反而把假值落成真值");
+        var body = await fs.ReadAllTextAsync(LockPath()).ConfigureAwait(true);
+        var parsed = ConsolidationLock.ParseBody(body);
+        parsed.Pid.Should().Be(Environment.ProcessId);
+        parsed.State.Should().Be(ConsolidationLockState.Pending, "抢到之后自己也在跑，仍是进行中");
+    }
+
+    [Fact]
+    public async Task AcquireThenComplete_ReadsCompletionAndKeepsStateDone() {
+        var (lockFile, fs) = CreateLock();
+
+        var prior = await lockFile.TryAcquireAsync(isProcessAlive: _ => true).ConfigureAwait(true);
+        prior.Should().Be(0L);
+        (await lockFile.ReadLastConsolidatedAtAsync().ConfigureAwait(true)).Should().Be(0L,
+            "占锁后、完成前，时间门必须仍视为「没合并过」");
+
+        await lockFile.WriteNowAsync().ConfigureAwait(true);
+
+        var read = await lockFile.ReadLastConsolidatedAtAsync().ConfigureAwait(true);
+        read.Should().BeGreaterThan(0L, "完成落锁后时间门才该闭");
+        ConsolidationLock.ParseBody(await fs.ReadAllTextAsync(LockPath()).ConfigureAwait(true))
+            .State.Should().Be(ConsolidationLockState.Done);
     }
 
     [Fact]

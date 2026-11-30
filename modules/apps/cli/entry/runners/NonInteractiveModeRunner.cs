@@ -2,6 +2,46 @@ namespace JoinCode.Entry;
 
 
 internal static class NonInteractiveModeRunner {
+    /// <summary>
+    /// 排空预算环境变量 — 0 表示不等待（立即取消在途工作）。
+    /// </summary>
+    private const string DrainBudgetEnvVar = "JCC_BACKGROUND_DRAIN_MS";
+
+    /// <summary>
+    /// 退出前排空「回合结束后才开始干活」的后台工作（TASK159）。
+    /// <para>
+    /// 为什么必须在退出前等：回合钩子的契约是「别拖慢回合」，实现类因此只投递不等待（dream 的
+    /// 自动整合就是这样）。基准跑在 Node 上时这不是问题 —— 有 pending 的 socket 时 event loop
+    /// 不会退出，进程自然会等 HTTP 请求回来。.NET 没有这个性质：<c>-p</c> 回合返回即退出，
+    /// 整合刚发起的请求被掐断，而它占住的锁还留着「刚占住」的时刻戳。
+    /// </para>
+    /// <para>
+    /// 预算默认 30 秒（<c>JCC_BACKGROUND_DRAIN_MS</c> 可覆盖）：真实整合要跑几分钟，让
+    /// <c>jcc -p hi</c> 变成几分钟是不可接受的产品行为。等不到就取消 —— 实现类负责回滚锁，
+    /// 语义是「这次不算，下次再来」，不会让时间门被假值挡住。
+    /// </para>
+    /// </summary>
+    /// <param name="sp">宿主服务提供者。</param>
+    internal static async Task DrainBackgroundWorkAsync(IServiceProvider sp) {
+        var works = sp.GetServices<Core.Query.StopHooks.IStopHookBackgroundWork>().ToList();
+        if (works.Count == 0) return;
+
+        var budgetMs = 30_000;
+        var raw = Environment.GetEnvironmentVariable(DrainBudgetEnvVar);
+        if (int.TryParse(raw, out var parsed) && parsed >= 0) budgetMs = parsed;
+
+        var budget = TimeSpan.FromMilliseconds(budgetMs);
+        Diag.WriteLine($"[RUN] drain background work: {works.Count} hook(s), budget={budgetMs}ms");
+        foreach (var work in works) {
+            try {
+                await work.DrainAsync(budget).ConfigureAwait(false);
+            } catch (Exception ex) {
+                // 退出路径：一个后台工作收不干净不该改变退出码，也不该拦住其它工作。
+                Diag.WriteLine($"[RUN] drain failed: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+    }
+
     internal static async Task<int> RunAsync(WorkflowConfig config, CommandLineOptions options, IHost host) {
         Cli.TerminalHelper.Init();
         Diag.WriteLine("[RUN] NonInteractiveModeRunner entry");

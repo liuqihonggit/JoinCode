@@ -1,6 +1,6 @@
 # ADR 0172: 执行权归后台 —— 工具与子代理域的终止权归还主代理
 
-- 状态: **部分实现**（阶段 A 已落地：到期不杀 + 交权 + 完成唤醒；终止面 `background_task_control` 与用户取消回灌未实现）
+- 状态: **部分实现**（阶段 A：到期不杀 + 交权 + 完成唤醒 + 句柄送达；阶段 B：用户关闭回灌（引擎泵与 GUI 两条通道）。未做：fork 默认后台、工具默认后台化、时长记忆、统一 list 视图）
 - 日期: 2026-11-30
 - 决策者: 用户（口径：默认全部后台；前台只展示；到期不自动杀，提示主代理决定；用户手动关闭也要提示主代理）
 - **上游设计: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)**（用户 2026-11-24 纠偏定稿：查询从第一刻就是有身份的 task，前台只是订阅视图，Ctrl+B 不 abort 不重跑）
@@ -86,14 +86,14 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 
 ## 分阶段实施
 
-| 阶段 | 内容 | 前置 | 验收 |
-|---|---|---|---|
-| P0 | `ToolLifecycleInfo` 增 `BackgroundTaskId`；注册时带上 | 无 | 单测：到期事件同时给出 instance 与 task_id |
-| P1 | 新增工具 `background_task_control`（list/stop，兼容两种 id） | P0 | 工具层单测 + 真实 exe 验收（ADR 0080） |
-| P2 | 到期改为提示（`NotifyExpiredAsync`），停止自动杀；加 `HardLimitThreshold` | P1 | `SessionToolMap` 单测：到期只返回待决、不杀；硬上限仍杀 |
-| P3 | 用户手动关闭 → 终止 + 投递 `<background-cancelled>` | P1、P2 | GUI 手动验收：点关闭后主代理收到事件并改口 |
-| P4 | fork 默认后台（`Detached` 状态，避免 `ForkSubAgentManagerActor.cs:157` 二次启动） | P2 | 单测：detach 只回 Running、不重复执行；完成通知只发一次 |
-| P5 | 工具调用默认后台化（返回句柄） | P1–P4 | 全链路回归 |
+| 阶段 | 内容 | 前置 | 验收 | 状态 |
+|---|---|---|---|---|
+| P0 | `ToolLifecycleInfo` 增 `BackgroundTaskId`；注册时带上 | 无 | 单测：到期事件同时给出 instance 与 task_id | ✅ |
+| P1 | 把后台句柄送到主代理手里（**复用既有 `shell_background_cancel/list`，不新造工具**） | P0 | `<tool-expired>` 直接输出可粘贴的 `shell_background_cancel task_id="…"` | ✅ |
+| P2 | 到期改为提示，停止自动杀；加硬上限兜底 | P1 | `SessionToolMap` 单测：到期只返回待决、不杀；硬上限仍杀 | ✅（`HardLimit` 30 分钟，可配） |
+| P3 | 用户手动关闭 → 终止 + 投递 `<background-cancelled>` | P1、P2 | 单测 + GUI 手动验收：点关闭后主代理收到事件并改口 | ✅（引擎泵 + GUI 两通道） |
+| P4 | fork 默认后台（`Detached` 状态，避免 `ForkSubAgentManagerActor.cs:157` 二次启动） | P2 | 单测：detach 只回 Running、不重复执行；完成通知只发一次 | ⬜ |
+| P5 | 工具调用默认后台化（返回句柄） | P1–P4 | 全链路回归 | ⬜ |
 
 ## 考虑过的替代方案
 
@@ -122,9 +122,22 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 `Hands.ToolHandlers.Tests` `SessionToolMap` 26 全绿（含新增"到期事件只投递一次且进程仍在 map"）；
 `Composition.Tests` `ToolTimeoutNotifier/AgentWaker` 12 全绿（含"提示语必须含 `tool-expired` 与 `仍在运行`"）。
 
+## 阶段 B 已实现：用户关闭回灌（2026-11-30）
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| 事件原因 | `WakeReason.BackgroundTaskCancelled` | 取消与完成分开归因，主代理不会把"被用户关掉"误读成"跑完了" |
+| 共用文案 | `BackgroundEventTexts.UserCancelled(kind, taskId)` | 引擎泵与 GUI 会话说同一句话，避免两条通道两套措辞 |
+| 引擎通道 | `BackgroundTaskEventPump.StopTaskAsync → NotifyUserCancelledAsync` | 停止成功后按会话状态投递：空闲 `StartedTurn` 直接开轮；运行中/无目标走邮箱；冷却期丢弃；无 `sessionId` 整体跳过 |
+| GUI 通道 | `IJccChatSession.NotifyBackgroundTaskCancelledAsync`（默认成员）+ `JccChatSession` 实现 | 取 `IAgentWaker` + `ISteerInputMailbox`，按 `WakeOutcome` 决定开轮或邮箱兜底 |
+| GUI 接线 | `DshJobService.KillAsync` | **引擎确认停止之后**才回灌；停止被拒则不发事件（不谎报），回灌失败不影响停止受理 |
+
+**验收**：`Host.Tests`（`BackgroundTaskEventPump|BridgeServeLoop`）47 全绿（含"空闲会话开轮""轮内邮箱兜底""无会话静默跳过"）；
+`NativeGui.Core.Tests`（`DshJobService`）6 全绿（含"kill 成功后必须回灌""停止被拒不回灌"）；
+`NativeGui.Host` / `NativeGui.Core.Tests` 均 0 警告 0 错误。
+
 ## 仍然未做
 
-- **P3 用户关闭回灌**：前台点停止（TUI 面板 `x` / GUI 停止按钮）走的 `BridgeServeLoop.StopTask → BackgroundTaskEventPump.StopTaskAsync` 只发 `cancelled` 终态给面板，**不投递 `<background-cancelled>` 给主代理** —— 用户关掉了任务，主代理仍在等。
 - **时长记忆**：命令类历史耗时（"这个仓库 `dotnet build` 中位 4 分钟"）没有落盘，上下文压缩后就丢了，下次还会按工具默认 3 分钟起步 —— 这是下一步最值得做的（把知识放在系统里，而不是指望模型记住）。
 - **`background_task_control(action=list)`**：现在 `list` 能力分散在 `shell_background_list`（registry）与 `SessionToolMap.GetAll()`（pid 面），主代理要自己拼；是否合并成一个视图待定。
 - `KillAll` 仍无生产调用（会话收尾缺失）。

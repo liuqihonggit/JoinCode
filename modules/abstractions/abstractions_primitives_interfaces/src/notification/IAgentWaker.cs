@@ -12,6 +12,8 @@ public enum WakeReason {
     AgentCompleted,
     /// <summary>后台子代理失败</summary>
     AgentFailed,
+    /// <summary>后台 shell 任务结束（到期交权后仍在后台跑的命令跑完了）</summary>
+    BackgroundTaskCompleted,
 }
 
 /// <summary>

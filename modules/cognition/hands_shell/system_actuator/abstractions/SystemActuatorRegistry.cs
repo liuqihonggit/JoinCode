@@ -17,6 +17,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     private readonly IPreventSleepService? _preventSleepService;
     private readonly ShellExecutionConfig? _config;
     private readonly SessionToolMap? _toolMap;
+    private readonly IAgentWaker? _agentWaker;
     private ImmutableHamT<string, SystemActuatorBackgroundTaskEntry> _tasks = ImmutableHamT<string, SystemActuatorBackgroundTaskEntry>.Empty;
     private int _disposed;
 
@@ -31,6 +32,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     /// <param name="telemetryService">遥测服务（用于记录后台任务指标）</param>
     /// <param name="notificationQueue">Agent 通知队列（用于推送任务完成通知）</param>
     /// <param name="toolMap">session 级别工具生命周期 map（ADR 0152，可选）</param>
+    /// <param name="agentWaker">后台事件唤醒器（ADR 0172：后台任务结束叫醒空闲会话，可选）</param>
     public SystemActuatorRegistry(
         IFileSystem fs,
         ILogger<SystemActuatorRegistry>? logger = null,
@@ -39,8 +41,10 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
         ShellExecutionConfig? config = null,
         ITelemetryService? telemetryService = null,
         IAgentNotificationQueue? notificationQueue = null,
-        SessionToolMap? toolMap = null) {
+        SessionToolMap? toolMap = null,
+        IAgentWaker? agentWaker = null) {
         _fs = fs;
+        _agentWaker = agentWaker;
         _logger = logger;
         _sandboxManager = sandboxManager;
         _preventSleepService = preventSleepService;
@@ -124,11 +128,17 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             CreatedAt = DateTime.UtcNow,
             StartedAt = DateTime.UtcNow,
             Context = context,
+            // 注册发生在工具执行作用域内，AsyncLocal 有效 —— 唤醒要按会话寻址，必须在这里取
+            SessionId = SubAgentContext.Current?.SessionId,
         };
 
         ImmutableInterlocked.Update(ref _tasks, d => d.SetItem(context.TaskId, entry));
 
-        _ = context.ResultTask.ContinueWith(t => {
+        // ADR 0172: 转后台时前台 ResultTask 会立刻以"已后台化"完成，真实退出必须等 ExitTask，
+        // 否则后台任务会被误判为"已完成"且拿不到真实退出码/输出
+        var exitTask = context is SystemActuatorCommandContext concrete ? concrete.ExitTask : context.ResultTask;
+
+        _ = exitTask.ContinueWith(t => {
             try {
                 var result = t.Result;
 
@@ -345,7 +355,6 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     }
 
     private void EnqueueTaskNotification(SystemActuatorBackgroundTaskEntry entry, ISystemActuatorCommandContext context, string? forcedStatus = null) {
-        if (_notificationQueue is null) return;
         if (Interlocked.CompareExchange(ref entry.Notified, 1, 0) != 0) return;
 
         var status = forcedStatus ?? (entry.ExitCode == 0 ? "completed" : "failed");
@@ -363,9 +372,28 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             </task-notification>
             """;
 
-        _notificationQueue.Enqueue(entry.AgentId, xml);
+        _notificationQueue?.Enqueue(entry.AgentId, xml);
+
+        // ADR 0172: 到期交权后会话可能已经没有在途轮次，光入队等于没人看 —— 空闲时直接开轮叫醒主代理
+        if (_agentWaker is { } waker && entry.SessionId is { Length: > 0 } sessionId) {
+            _ = SafeWakeAsync(waker, sessionId, xml);
+        }
 
         _logger?.LogDebug("后台任务通知已入队: {TaskId}, 状态: {Status}", entry.TaskId, status);
+    }
+
+    /// <summary>
+    /// 安全唤醒 — 唤醒失败不能影响任务完成路径
+    /// </summary>
+    /// <param name="waker">唤醒器</param>
+    /// <param name="sessionId">目标会话</param>
+    /// <param name="text">注入该轮的文本</param>
+    private async Task SafeWakeAsync(IAgentWaker waker, string sessionId, string text) {
+        try {
+            await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text).ConfigureAwait(false);
+        } catch (Exception ex) {
+            _logger?.LogDebug(ex, "后台任务完成唤醒失败: {SessionId}", sessionId);
+        }
     }
 
     private class SystemActuatorBackgroundTaskEntry {
@@ -375,6 +403,8 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
         public required string Command { get; init; }
         /// <summary>获取或设置工作目录（可为 null）。</summary>
         public string? WorkingDirectory { get; init; }
+        /// <summary>获取注册时所在会话（ADR 0172，后台完成唤醒按会话寻址，可为 null）。</summary>
+        public string? SessionId { get; init; }
         /// <summary>获取或设置代理 ID（可为 null）。</summary>
         public string? AgentId { get; init; }
         /// <summary>获取或设置任务执行状态。</summary>

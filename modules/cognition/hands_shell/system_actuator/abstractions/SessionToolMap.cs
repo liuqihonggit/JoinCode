@@ -36,6 +36,11 @@ public sealed record ToolLifecycleInfo(
     /// </summary>
     public DateTime? WarnedAt { get; init; }
 
+    /// <summary>
+    /// 已发出"到期待决"事件的时刻 — null 表示尚未投递；写回后不再重复投递（ADR 0172）
+    /// </summary>
+    public DateTime? KillNotifiedAt { get; init; }
+
     /// <summary>map 内部索引键 — 有实例键用实例键，否则退化为工具名</summary>
     public string Key => InstanceId ?? ToolName;
 
@@ -163,7 +168,13 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         foreach (var kvp in _tools) {
             var info = kvp.Value;
             if (info.ShouldKill(now)) {
-                toKill.Add(info);
+                // 到期事件只投递一次（ADR 0172）— 否则每个 5s tick 都会重复推同一件事
+                if (info.KillNotifiedAt is not null)
+                    continue;
+
+                var notified = info with { KillNotifiedAt = now };
+                if (_tools.TryUpdate(info.Key, notified, info))
+                    toKill.Add(notified);
                 continue;
             }
             if (!info.ShouldWarn(now) || info.WarnedAt is not null)
@@ -180,8 +191,12 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     private CancellationTokenSource? _monitoringCts;
     private Task? _monitoringTask;
 
-    /// <summary>启动后台监控 — 定期检查超时工具，通过 IToolTimeoutNotifier 唤醒宿主/杀死（ADR 0152 + ADR 0153）</summary>
-    /// <param name="notifier">工具超时通知器（null=不通知，仅杀死）</param>
+    /// <summary>启动后台监控 — 定期检查超时工具，到达告警阈值即投递事件（ADR 0152 + ADR 0153）</summary>
+    /// <remarks>
+    /// ADR 0172: 到期只提示主代理，不执行处决。只有超过 <see cref="HardLimit"/>（默认 30 分钟）仍无人决策时才强制终止，
+    /// 且终止前先投递事件，避免"杀→重跑→再杀"的空转。
+    /// </remarks>
+    /// <param name="notifier">工具超时通知器（null=不通知，仅硬上限兜底）</param>
     /// <param name="checkInterval">检查间隔（默认 5s）</param>
     /// <param name="ct">取消令牌</param>
     public void StartMonitoring(IToolTimeoutNotifier? notifier = null, TimeSpan? checkInterval = null, CancellationToken ct = default) {
@@ -198,7 +213,9 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                         await NotifyWarningAsync(notifier, info, now).ConfigureAwait(false);
                     foreach (var info in toKill) {
                         await NotifyKillAsync(notifier, info, now).ConfigureAwait(false);
-                        TryKillProcess(info);
+                        // 到期不执刑：只有越过硬上限（默认 30 分钟）仍无人决策才兜底终止
+                        if (now - info.StartTime >= HardLimit)
+                            TryKillProcess(info);
                     }
                 } catch (OperationCanceledException) {
                     break;
@@ -208,6 +225,11 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
             }
         }, _monitoringCts.Token);
     }
+
+    /// <summary>
+    /// 硬上限 — 到期后长时间无人决策才执行的兜底终止线（ADR 0172，默认 30 分钟）
+    /// </summary>
+    public TimeSpan HardLimit { get; set; } = TimeSpan.FromMinutes(30);
 
     private static async Task NotifyWarningAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
         if (notifier is null) return;

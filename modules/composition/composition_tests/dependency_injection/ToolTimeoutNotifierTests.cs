@@ -104,7 +104,8 @@ public sealed class ToolTimeoutNotifierTests {
         await notifier.NotifyKillAsync(info);
 
         target.Started.Should().ContainSingle();
-        target.Started[0].Should().Contain("tool-killed");
+        // ADR 0172: 到期不再处决，提示语必须如实说"仍在运行"，否则主代理会以为任务已死而去重跑
+        target.Started[0].Should().Contain("tool-expired").And.Contain("仍在运行");
         mailbox.HasPending("s-42").Should().BeFalse();
     }
 

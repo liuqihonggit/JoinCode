@@ -43,13 +43,16 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
             _logger?.LogWarning("沙箱包装降级: {Warning}", warning);
         }
 
-        await using var cmdContext = await context.Provider.StartWithBackgroundSupportAsync(
+        var cmdContext = await context.Provider.StartWithBackgroundSupportAsync(
             sandboxDecision.Command,
             context.OverrideTimeout ?? context.Timeout,
             context.WorkingDirectory,
             shouldAutoBackground: shouldAutoBackground,
             disableSandbox: sandboxDecision.DisableSandbox,
             cancellationToken: ct).ConfigureAwait(false);
+
+        // ADR 0172: 把执行上下文交给管道，AbsoluteTimeoutMiddleware 到期时用它交权（转后台）而不是杀进程
+        context.ExecutingContext = cmdContext;
 
         if (cmdContext is SystemActuatorCommandContext actuatorCtx) {
             actuatorCtx.Backgrounded += (ctx, taskId) => {
@@ -60,17 +63,24 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
         _foregroundTaskRegistry?.Register(cmdContext);
 
         var progressType = context.Provider.Kind == SystemActuatorKind.PowerShell ? "ps_progress" : "bash_progress";
-        await using var progressTimer = context.OnProgress is not null
-            ? CreateProgressTimer(cmdContext, context.OnProgress, progressType, _logger)
-            : null;
+        try {
+            await using var progressTimer = context.OnProgress is not null
+                ? CreateProgressTimer(cmdContext, context.OnProgress, progressType, _logger)
+                : null;
 
-        var result = await cmdContext.ResultTask.ConfigureAwait(false);
+            var result = await cmdContext.ResultTask.ConfigureAwait(false);
 
-        _foregroundTaskRegistry?.Unregister(cmdContext.TaskId);
+            _foregroundTaskRegistry?.Unregister(cmdContext.TaskId);
 
-        context.ExecutionResult = result;
+            context.ExecutionResult = result;
 
-        await next(context, ct).ConfigureAwait(false);
+            await next(context, ct).ConfigureAwait(false);
+        } finally {
+            // 转后台的命令所有权已移交注册表（Backgrounded 事件已 RegisterContextAsync）：
+            // 此处 Dispose 会杀死仍在运行的进程，因此只在前台终止/完成时释放
+            if (cmdContext.Status != SystemActuatorCommandStatus.Backgrounded)
+                await cmdContext.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>

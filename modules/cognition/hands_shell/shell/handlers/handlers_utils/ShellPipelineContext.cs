@@ -114,6 +114,11 @@ public sealed class ShellPipelineContext {
     /// </summary>
     public SystemActuatorExecutionResult? ExecutionResult { get; set; }
 
+    /// <summary>
+    /// 正在执行的命令上下文 — 由 ShellExecutionMiddleware 设置，AbsoluteTimeoutMiddleware 到期时用它交权（ADR 0172）
+    /// </summary>
+    public ISystemActuatorCommandContext? ExecutingContext { get; set; }
+
     // === ShellOutputMiddleware 填充 ===
 
     /// <summary>

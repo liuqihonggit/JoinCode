@@ -284,4 +284,25 @@ public sealed class SessionToolMapTests {
         warn.Should().BeEmpty();
         kill.Should().ContainSingle("告警去重不得影响 KillThreshold 兜底");
     }
+
+    [Fact]
+    public void CheckTimeouts_Should_Report_Expiry_Only_Once() {
+        var map = new SessionToolMap();
+        var startTime = DateTime.UtcNow;
+        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, startTime,
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(3)) {
+            InstanceId = "bash:dotnet#expiry",
+        });
+
+        map.CheckTimeouts(startTime.AddMinutes(4)).ToKill.Should().ContainSingle();
+
+        // ADR 0172: 到期是"待决事件"而不是处决，同一个实例只提示一次，不再每 5s tick 重复推送
+        var (_, again) = map.CheckTimeouts(startTime.AddMinutes(4.1));
+        again.Should().BeEmpty("到期事件只投递一次");
+
+        // 进程仍在 map 里（没被杀），主代理仍可凭 instance 键终止
+        map.Get("bash:dotnet#expiry").Should().NotBeNull();
+    }
 }

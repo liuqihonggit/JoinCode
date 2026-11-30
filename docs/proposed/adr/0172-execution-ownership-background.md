@@ -1,6 +1,6 @@
 # ADR 0172: 执行权归后台 —— 工具与子代理域的终止权归还主代理
 
-- 状态: proposed（2026-11-30 起草，未实现）
+- 状态: **部分实现**（阶段 A 已落地：到期不杀 + 交权 + 完成唤醒；终止面 `background_task_control` 与用户取消回灌未实现）
 - 日期: 2026-11-30
 - 决策者: 用户（口径：默认全部后台；前台只展示；到期不自动杀，提示主代理决定；用户手动关闭也要提示主代理）
 - **上游设计: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)**（用户 2026-11-24 纠偏定稿：查询从第一刻就是有身份的 task，前台只是订阅视图，Ctrl+B 不 abort 不重跑）
@@ -38,18 +38,20 @@ bridge 事件带 `queryId`、`ChatService`/`SessionController` 回合状态隔�
 
 ### 1. 到期语义：提示，不杀
 
-`KillThreshold` 更名为 `DecisionThreshold`。到点行为从「杀掉」改为「投递一条到期待决事件给主代理」：
+到点行为从「杀掉进程」改为「交权 + 投递一条到期待决事件给主代理」：
 
 ```
-<background-expired kind="tool" instance="bash:npm test#8412" task_id="local_bash_..." elapsed="312s">
- 已到决策点，仍在运行。请决定：
- - 继续（不处理，下个决策点在 X 秒后）
- - 结束（调用 background_task_control(action=stop, task_id=...)）
-</background-expired>
+<tool-expired>
+工具 "bash:dotnet build" 已运行 200 秒（PID=8412，实例=bash:dotnet build#8412），越过阈值但**仍在运行**。
+执行层不再自动终止，决定权在你：继续等（什么都不用做）/ 停止（shell_background_cancel）/ 换方案。
+</tool-expired>
 ```
 
 投递走 ADR 0171 的 `IAgentWaker`：运行中 → steer 邮箱；空闲 → 开一轮。
 **不再自动杀**，但保留一条硬兜底（见 §4）。
+
+关键不在于"提示"这三个字，而在于**提示语必须如实说"仍在运行"**：说成"已被终止"会诱导主代理重跑，
+而编译这类任务重跑等于把已跑的进度清零，反而更贵（这正是本决策的直接动机）。
 
 ### 2. 用户手动关闭 = 一次"主代理可感知的取消"
 
@@ -102,6 +104,29 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 | 保留自动杀，只加一条提示 | 与用户口径冲突：决策权应在主代理，而不是执行层抢先 |
 | 用 `SessionToolMap` 的 instance 作为唯一 id | registry 的 `CancelTaskAsync` 不认它；两套进程管理（registry 与 pid 跟踪）必须显式桥接 |
 | 一次性把所有工具后台化 | 工具结果契约（同步返回值）改动面过大，必须先有 `background_task_control` 与句柄投影 |
+
+## 阶段 A 已实现（2026-11-30）
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| 到期交权 | `SystemActuatorCommandContext.Background/Detach` | 转后台时前台 `ResultTask` 立刻以"已后台化"完成（`BackgroundTaskId` + `AssistantAutoBackgrounded`/`BackgroundedByUser`），进程继续跑；真实退出走新增 `ExitTask` |
+| 取消到期处决 | `AbsoluteTimeoutMiddleware` | 到上限不再 `Cancel + KillByCommand`，改为 `TryDetach`（转后台交句柄）；只有拿不到执行上下文时才回退旧的"中断 + 杀 + 超时结果" |
+| 取消阈值处决 | `SessionToolMap.StartMonitoring` | `KillThreshold` 到点只投递一次事件（`KillNotifiedAt` 去重），杀进程只在越过 `HardLimit`（默认 30 分钟）仍无人决策时兜底 |
+| 句柄一致性 | `Background/Interrupt/CompactAsync/ForegroundTaskRegistry.BackgroundAll` | 后台任务 ID 统一复用命令自身 `TaskId`，否则 registry 按 `TaskId` 建索引查不到句柄 |
+| 不误杀后台进程 | `ShellExecutionMiddleware` | 转后台的命令不再走 `await using` 释放（`DisposeAsync` 会杀进程），所有权移交 registry |
+| 完成唤醒 | `SystemActuatorRegistry` + `IAgentWaker` | 后台任务真实结束时按会话唤醒：空闲开会话轮，运行中入 steer/邮箱，不再"跑完了没人知道" |
+| 提示语修正 | `ToolTimeoutNotifier` | `tool-killed` → `tool-expired`，明确"仍在运行"，避免主代理误判后重跑 |
+
+**验收**：`Hands.Shell.Tests` 566 全绿（含新增 `ShellExecutionMiddlewareTests` 2 条：后台化不得 Dispose、前台完成必须 Dispose）；
+`Hands.ToolHandlers.Tests` `SessionToolMap` 26 全绿（含新增"到期事件只投递一次且进程仍在 map"）；
+`Composition.Tests` `ToolTimeoutNotifier/AgentWaker` 12 全绿（含"提示语必须含 `tool-expired` 与 `仍在运行`"）。
+
+## 仍然未做
+
+- **P1 终止面**：主代理对"到期交权后的工具"只有间接手段（转后台的命令可 `shell_background_cancel`，未注册进 registry 的只能用 `stop_long_running_task`）。
+- **P3 用户关闭回灌**：前台点停止仍只改状态，不投递 `<background-cancelled>`。
+- **时长记忆**：命令类历史耗时（"这个仓库 `dotnet build` 中位 4 分钟"）没有落盘，上下文压缩后就丢了，下次还会按默认 3 分钟起步 —— 这是下一步最值得做的（把知识放在系统里，而不是指望模型记住）。
+- `KillAll` 仍无生产调用（会话收尾缺失）。
 
 ## 后果
 

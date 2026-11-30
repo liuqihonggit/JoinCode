@@ -152,4 +152,30 @@
           SkipUnchangedFiles="true" />
   </Target>
 
+  <!-- publish 阶段补齐 jcc-gh 独立运行时：Build 阶段复制进 TargetDir 的外来文件不会被 RTR publish
+       完整收集（jcc-gh.dll/deps.json 与部分共享程序集缺失），发布包内 jcc-gh.exe 将找不到应用程序集。
+       仅 ReadyToRun 自包含发布需要补齐；NativeAOT 发布目录没有 CoreCLR 运行时，复制 jcc-gh 也无法启动。 -->
+  <Target Name="CopyJccGhRuntimeFilesToPublish" AfterTargets="Publish" Condition="'$(PublishReadyToRun)' == 'true'">
+    <MSBuild Projects="$(RepoRoot)modules/tools/gh/gh.csproj"
+             Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)">
+      <Output TaskParameter="TargetOutputs" ItemName="JccGhPublishTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <JccGhPublishOutputDir>@(JccGhPublishTargetPath-&gt;'%(RootDir)%(Directory)')</JccGhPublishOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <JccGhPublishRuntimeFiles Include="$(JccGhPublishOutputDir)jcc-gh.*" />
+      <JccGhPublishSupportFiles Include="$(JccGhPublishOutputDir)*.dll"
+                                Exclude="$(JccGhPublishOutputDir)jcc-gh.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(JccGhPublishRuntimeFiles)"
+          DestinationFolder="$(PublishDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(JccGhPublishSupportFiles)"
+          DestinationFolder="$(PublishDir)"
+          Condition="!Exists('$(PublishDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

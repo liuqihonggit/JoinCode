@@ -1,30 +1,5 @@
 # AGENTS.md
 
-## 核心规则：每次回复结束前必须调用 `ask_user` 工具
-
-这是不可跳过的强制协议。在你的每一轮回复中，你必须执行以下操作之一：
-
-1. **完成用户请求后** → 立即调用 `ask_user` 工具，提出与当前上下文相关的后续问题
-2. **存在任何不确定性时** → 不要猜测执行，立即调用 `ask_user` 工具进行澄清
-
-### 禁止行为
-
-- **禁止在不调用 `ask_user` 的情况下结束回复**
-- **禁止使用终结性表达**（如“希望对你有帮助”、“如有问题随时提问”等）
-- **禁止猜测用户意图** — 不确定就用 `ask_user` 询问
-
-### `ask_user` 调用要求
-
-- 问题必须与当前任务上下文直接相关
-
-- 问题必须具体、可操作，不要问泛泛的"还需要什么帮助"
-
-- 可以提供选项供用户选择，降低用户输入成本
-
-- **必须先编译+提交后再调用 `ask_user`** — 禁止在未编译验证和提交的情况下询问用户后续工作
-
-  
-
 ## 洞悉用户诉求
 不要服务于指令,服务指令背后的诉求,围绕用户诉求作为目标驱动开发.
 
@@ -60,20 +35,9 @@
 2. 每个任务都要：红测试 → 任务 → 编译 → 绿测试 → 文档 → (没有单元测试就不得)git 提交 → 差评大师 → 修复
 3. 禁止 subAgent 进行全量测试,只能编译+快速冒烟,由mainAgent进行全量测试
 
-### 项目风格与复用
+### 代码风格
 
-1. **无后向兼容** — 项目不需要任何后向兼容，遇到相关字样直接删除，大修大改
-2. **JSON 宽容** — 已实现 JSON 宽容解析（RelaxedJsonSerializer），无需重复实现
-3. **JSON DTO 双向转换** — 所有 JSON 处理必须用 DTO + JsonContext 双向转换（`JsonSerializer.Serialize`/`Deserialize`），禁止手写 JSON 字符串拼接（`StringBuilder` 拼 JSON、`$"{{...}}"` 内插、`EscapeJsonString` 手写转义）。GraphQL 用 `BuildGraphQL` 分层（外层 DTO + 内层 `$"..."` 查询字符串）。保留 `JsonDocument.Parse` 仅限动态字段过滤（> ADR: [0133](docs/implemented/adr/state_machine_serialization/0133-json-dto-typed-conversion-ban-concat.md)）
-4. **Rust 风格报错** — 已实现 Rust 编译器风格报错（带行列指示+代码片段+箭头），面向参数错误必须用此风格
-5. **BitMask 位掩码工具类** — 已实现 `BitMask` 静态工具类（`modules/abstractions/abstractions/abs_core/core_utils/core/misc/BitMask.cs`），类似 BitArray/Bitmap，减少 hash 查找、降低内存使用、提高性能。枚举集合优先用 `BitMask.Of()` + `BitMask.Contains()`，替代 `FrozenSet<Enum>`
-6. **字符串处理优先级** — 首选用 `Span<char>`（0-GC）、SIMD、mmap、`AsParallel()` 链式编程风格
-7. **纵深防御按层按名称** — 安全拦截按层（前缀树→结构化解析→专项预处理→五色灯→确认→执行→审计）按名称（每个守卫有明确 `Name` 属性和 `Priority`）组织，统一整齐。新增拦截层必须声明层名和优先级，禁止散落 ad-hoc 检查
-8. **代码风格：链式+有名函数** — 主逻辑用 LINQ 链式语法控制流程，不同部分提取为有名函数，调用处直观可见一切。或用 Actor 模型 / 管道中间件模型组织。禁止内联长 lambda 淹没主流程。**死锁处理用 Actor 邮箱模型**（消息传递替代共享锁），管道用中间件洋葱模型
-9. **错误提示必须有诱导方式** — 安全拒绝/错误提示必须解释：① 为什么拒绝 ② 是什么参数/子命令触发的 ③ 到哪个守卫/层拦截住了 ④ 接下来应该怎么做（正确写法）。**把通过+错误都告诉 AI**，禁止纯拒绝无引导，否则 AI 不知道错误含义会换命令尝试（禁止处发散，比安全策略更危险）。AI 调用时疑惑会导致它换用其他命令绕过，比直接拒绝更危险
-10. **提取重复为 LINQ 链式** — 发现代码重复部分必须提取为公共组件，并用 LINQ 链式语法组织。禁止散落重复逻辑，禁止复制粘贴。**万物皆 node，万物皆插件** — 写代码前先查看当前有多少 node 和插件，复用现有组件，禁止重复造轮子
-11. **硬编码变委托** — 硬编码字典/映射表/集合优先改为委托给统一数据源（如 `DangerousCommandCatalog`、`RetainedDeviceNames`），消除多套不一致的定义。唯一数据源 + 委托消费，禁止双向维护
-12. **目录层次化** — 文件夹按层次化组织：底层可看见上层，上层无法看见下层，平级之间可互相看见。通过构造 `private/` 目录包裹自己私有对象，提取公共部分放在上层文件夹。禁止跨层引用、禁止私有对象暴露到上层。**目录命名必须全小写+下划线，禁止连字符(-)**。**禁止 `core/core/` 嵌套**（对 move 不友好，导致工具调用错误），遇到时用 py 脚本全局检测修复
+代码风格以现有代码为准：动手前先读同域相邻实现，遵循其中的命名、组织与写法；基础格式见 `.editorconfig`，架构与组件约定见 `docs/implemented/adr/`（资源释放/异常控制见 ADR [0093](docs/implemented/adr/data_core_selection/0093-resource-management-exception-style.md)，JSON 处理见 ADR [0133](docs/implemented/adr/state_machine_serialization/0133-json-dto-typed-conversion-ban-concat.md)）。新增组件前先搜索并复用现有实现，不重复造轮子。项目不做后向兼容，旧写法直接替换。
 
 ***
 
@@ -107,26 +71,6 @@
 - e. 外部环境传入参数是异常，内部屏蔽就是断言。发布期间会自动清理
 - f. 如果当前已经进入了处理断言阶段，就逐个断言展开决策和修复方案，不要同时处理多个
 
-### 替换便利
-
-为了未来使用脚本替换函数方便,
-你应该把函数消费写得相同和类似,这样替换才能更便利.
-
-- 多态,在这个要求场景非常优美.
-- 函数重载要慎用,因为这个目的消除消费耦合,不要难以替换.
-- 实在不行就封装多一个函数.
-
-> 替换时必须为未来做工作：当当前生产代码的写法/格式与替换目标不一致时，必须先转为**统一写法和格式**，再执行替换（幂等可重复）。提示词来源：`ReplacementMethodologySection`（系统提示词 Section，关键词"替换/批量替换"触发注入）
-
-### 字典配置
-
-大量采用和改造为：**AOT 元编程 + 关注点分离 + 约定大于配置**。
-
-- 通过源码生成器获取特性（非 AOT 就反射）
-- 通过非耦合方式进行扩展，特性写在函数上面，构造各种字典，例如 cmdMap
-- 减少硬编码，大量采用 `nameof(xxType)` 防止改了类型忘记改字符串
-- 详见下文"枚举 + [EnumValue] 使用规范"和"封装要求"
-
 ### 不要预估时间
 
 你是 AI 助手写代码非常迅速，可以把人类的工作计划压缩到数分钟，因此你的 spec、adr、plan 等文档不要预估任何时间，除非用户明确要求。
@@ -136,7 +80,7 @@
 - 方案选择的时候需要面向未来，选择插件式，好扩展，好替换的方案，架构最美设计，明确向用户说明好坏。
 - **每次只问用户一个问题，**不要一次多个问题，多轮对话总能更好让用户选择方案，使用 `ask_user` 工具。
 - **让用户做选择题而不是问答题**，让你自主决策的时候，则按照第一条架构最美设计。
-- 详见上文"核心规则：每次回复结束前必须调用 ask_user 工具"
+
 ### 用户期望
 用户明确睡觉等无人值守环境,说明他期望你可以持续推进一个长任务.
 用户希望醒来之后看见所有任务都已经完成,并且没有遗漏任何边缘场景.
@@ -442,23 +386,9 @@
    - 脚本检测法：遍历用户项目代码，生成报告
    - 例如，用户需要你判断全部锁是否范围，重构锁，死锁问题
 
-## 封装要求
+## 组件策略
 
-> ADR: [0020](docs/implemented/adr/component_strategy/0020-encapsulation-requirements.md)（封装要求）、[0019](docs/implemented/adr/component_strategy/0019-enum-enumvalue-source-generator.md)（枚举扩展）
-
-| 规则 | 说明 |
-|------|------|
-| API 粒度 | 尽可能少暴露公开接口，测试用 `internal` 类 |
-| 字符串性能 | 用 Span 消除性能差异，用只读类型消除多线程不安全 |
-| 类拆分 | 字段太多时拆成多个类，封装层次更清晰 |
-| 枚举扩展 | 用 `[EnumValue]` + 源码生成器遍历特性收集函数，实现扩展 |
-| **禁止元组作为公开 API** | 公开接口/回调签名/DTO 字段禁止用 `ValueTuple`/`(T1,T2)` 元组，必须定义具名 `record`/`class` DTO。元组仅限内部临时计算。**用户明确厌恶元组** — 可读性差、无语义、重构困难 |
-| **⛔ 禁止 `#pragma warning disable` 抑制分析器** | 分析器报错必须真正修复根因，禁止用 `#pragma warning disable` / `[SuppressMessage]` 抑制。JCC9001(绕过 IFileSystem)/JCC9308(事件未取消)/JCC9305(资源未释放)/JCC3013(空 catch) 等必须按规范修复 |
-| **⛔ 禁止 `!` null-forgiving 运算符** | 禁止 `xx!.Member`，用 `if (xx is null) return;` / `if (xx is null) throw new(...)` 代替。断言后仍需显式 null 检查，不依赖 `!` 绕过可空分析 |
-
-### 数据容器选型规范（AOT编译 + GC释放效率优先）
-
-> ADR: [0085](docs/implemented/adr/data_core_selection/0085-data-container-selection-spec.md) — 详见 ADR 文档（含容器性能对比、禁止行为、正确模式）
+> 详细规范见 ADR：[0020](docs/implemented/adr/component_strategy/0020-encapsulation-requirements.md)（封装）、[0019](docs/implemented/adr/component_strategy/0019-enum-enumvalue-source-generator.md)（枚举扩展）、[0085](docs/implemented/adr/data_core_selection/0085-data-container-selection-spec.md)（容器选型）、[0135](docs/implemented/adr/component_strategy/0135-wellknown-param-generator-eliminate-description-duplication.md)（MCP 参数）。实现时以同域现有代码为准。
 
 ### Claude Code 复刻任务
 
@@ -475,124 +405,9 @@
 
 **原则**：ts 和 cs 两边功能完美同步，链路断裂不是删除而是修复；过渡方案、临时组件、过时的都删掉，消除两套实现；逐步消除冗余类和方法。
 
-### 枚举 + [EnumValue] 使用规范
+### 枚举与参数描述
 
-1. **有限集合的字符串常量必须枚举化** — 凡是有限个可选值的字符串标识（模型名、角色名、状态名等），必须定义枚举 + `[EnumValue]`，利用源码生成器自动生成 `XxxEnumConstants` + `XxxExtensions`
-2. **禁止手动维护 KV 完全相同的映射字典** — 当 Key == Value 时（如 `"gpt-4o" → "gpt-4o"`），直接用 `EnumType[]` + `ToValue()` 遍历匹配，不要写 `(string Key, string Value)[]` 冗余元组
-3. **枚举是唯一数据源** — 字符串值由 `[EnumValue]` 定义一次，所有消费方通过 `ToValue()`/`FromValue()`/`XxxEnumConstants` 获取，禁止在消费方重复硬编码相同字符串
-4. **Contains 匹配场景** — 对需要模糊匹配（如 `modelId.Contains("gpt-4o")`）的场景，用 `EnumType[]` 按优先级排列，遍历时 `model.ToValue()` 获取匹配串，无需额外字典
-5. 一个枚举可以多个特性注释，手动实现字典很蠢啊
-6. **MCP 工具参数描述用 WellKnownParam 枚举** — 公共参数（working_dir/repo/verbosity/limit 等）必须用 `[McpToolParameter(WellKnownParam.X)]` 替代手写字符串描述，由 `param_metadata.generator` 编译期自动填充。> ADR: [0135](docs/implemented/adr/component_strategy/0135-wellknown-param-generator-eliminate-description-duplication.md)
-
-## 代码风格规范（资源管理与异常控制）
-
-> ADR: [0093](docs/implemented/adr/data_core_selection/0093-resource-management-exception-style.md) — 详见 ADR 文档（含替代方案、DisposeSafe 扩展方法实现、验证清单）
-
-### 规则1：资源释放强制 `using var` / `await using var`
-
-任何 `IDisposable`/`IAsyncDisposable` 对象，在当前作用域内创建且不逃逸，**必须**用 `using var` / `await using var` 声明。禁止裸 `new` 后手动 `Dispose` 或 `try-finally` 释放。
-
-**✅ 正确**：
-```csharp
-using var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
-using var reader = new StreamReader(stream, encoding);
-return await reader.ReadToEndAsync(ct).ConfigureAwait(false);
-```
-
-**❌ 错误**（裸 new + try-finally）：
-```csharp
-var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read));
-try { return await reader.ReadToEndAsync(); }
-finally { reader.Dispose(); } // FileStream 未释放，且样板冗余
-```
-
-**例外**（允许手动释放，需注释说明）：
-- 字段持有的长生命周期资源 → 在 `Dispose(bool)` 中释放
-- 工厂方法返回可释放对象（如 `OpenRead()` 返回 `Stream`）→ 调用方负责
-- 故意不释放底层流（`leaveOpen: true` 或 `Console.OpenStandardInput()`）→ 注释说明
-
-### 规则2：一个方法一个 `try-catch`（尽量）
-
-一个方法内尽量只保留一个 `try-catch`。化解手段（按优先级）：
-1. **`using var` 消除 `finally`** — 资源释放交给 using，去掉 try-finally
-2. **提取辅助方法** — 每个资源操作独立成方法各自 using，主方法只编排
-3. **合并相邻 try-catch** — 异常处理相同时合并，用 `when` 子句区分类型
-4. **嵌套 try-catch 提取** — try 内套 try（补偿/回退逻辑）提取为独立方法，外层 catch 调用
-
-**❌ 错误**（Dispose 里 3 个 try-catch）：
-```csharp
-public void Dispose() {
-    try { _cts.Cancel(); } catch (ObjectDisposedException ex) { _logger?.LogWarning(ex, "x"); }
-    try { _cts.Dispose(); } catch (ObjectDisposedException ex) { _logger?.LogWarning(ex, "y"); }
-    try { _sem.Dispose(); } catch (ObjectDisposedException ex) { _logger?.LogWarning(ex, "z"); }
-}
-```
-
-**✅ 正确**（用 DisposeSafe 扩展方法）：
-```csharp
-public void Dispose() {
-    _cts.CancelAndDisposeSafe(_logger);
-    _sem.DisposeSafe(_logger);
-}
-```
-
-### 规则3：`DisposeSafe` 扩展方法（消除 Dispose 样板）
-
-`modules/abstractions/abstractions/abs_core/core_utils/core/misc` 提供 `DisposeSafeExtensions`：
-- `obj.DisposeSafe(logger)` — 吞 `ObjectDisposedException`（幂等），其他异常可选日志
-- `cts.CancelAndDisposeSafe(logger)` — Cancel + Dispose 合并
-
-所有 `Dispose()` 方法禁止再写 `try { x.Dispose(); } catch (ObjectDisposedException)` 样板，统一调 `x.DisposeSafe(_logger)`。
-
-### 规则4：释放函数禁止超时（强制）
-
-所有释放函数（`Dispose`/`DisposeAsync`/`Close`/`StopAsync`/`ShutdownAsync`）体内**禁止任何超时/阻塞等待**。释放是必须完成的操作，超时无意义——无论如何都要释放。
-
-**🚫 禁止模式**：
-- `.GetAwaiter().GetResult()` — 同步阻塞
-- `.Wait(TimeSpan)` / `.Wait()` — 阻塞等待
-- `.WaitAsync(TimeSpan)` — 超时等待
-- `new CancellationTokenSource(timeout)` — 超时令牌
-- `Task.WhenAny(task, Task.Delay(timeout))` — 超时竞赛
-- `Thread.Join(TimeSpan)` — 超时等待线程
-
-**✅ 正确做法**：
-- 直接 `await` 无超时：`await task.ConfigureAwait(false)`
-- 用 `CancellationToken.None`：`await _process.WaitForExitAsync(CancellationToken.None)`
-- fire-and-forget 后台释放：`_ = DisposeAsync().AsTask()`（Dispose 内不能 await 自己）
-- 遇到同步函数无法 await → **全部异步化改造**，关闭即释放，统一到 `DisposeAsync`
-- 用 `await using var` 自动释放，不手动调 Dispose
-
-**处理手法**：
-1. 移除超时参数，直接等待：`StopAsync(TimeSpan? timeout)` → `StopAsync()`
-2. 移除 CTS 超时：`using var cts = new CancellationTokenSource(timeout); await x.WaitAsync(cts.Token)` → `await x.WaitAsync(CancellationToken.None)`
-3. 移除 Task.WhenAny 竞赛：`await Task.WhenAny(task, Task.Delay(timeout))` → `await task`
-4. 同步释放改异步：`Close()` → 逻辑内联到 `DisposeAsync()`，调用方改 `await using`
-5. 弃用方法直接删除，不要任何后向兼容
-
-### 好代码一键清单（推荐模式速查）
-
-| 场景 | ✅ 推荐 | ❌ 禁止 |
-|------|---------|---------|
-| 作用域内资源 | `using var` / `await using var` | 裸 `new` + 手动 `Dispose` |
-| 异步资源 | `await using var` | async 方法里 `.Dispose()` |
-| Dispose 多资源 | `x.DisposeSafe(_logger)` | 每资源一个 try-catch |
-| 取消令牌链接 | `using var cts = CancellationTokenSource.CreateLinkedTokenSource(...)` | 手动链接 + try-finally |
-| 只读集合 | `FrozenSet<T>` / `FrozenDictionary<K,V>` | `HashSet` + `AsReadOnly()` |
-| 枚举集合 | `BitMask.Of()` + `BitMask.Contains()` | `FrozenSet<Enum>` |
-| 字符串切片 | `Span<char>` / `ReadOnlySpan<char>` | `Substring` 链式分配 |
-| JSON 请求/响应 | DTO + `JsonSerializer.Serialize/Deserialize` | `StringBuilder` 拼 JSON / `$"{{...}}"` 内插（> ADR: [0133](docs/implemented/adr/state_machine_serialization/0133-json-dto-typed-conversion-ban-concat.md)） |
-| JSON 解析 | `using var doc = JsonDocument.Parse(...)` | 不 using 的 JsonDocument |
-| 路径拼接 | `Path.Combine` | 字符串 `+` 拼接路径 |
-| 空检查 | `ArgumentNullException.ThrowIfNull` | `if (x == null) throw new...` |
-| 配置字典 | 枚举 + `[EnumValue]` 源码生成 | 手动 `(string,string)[]` 元组 |
-| 临时目录 | `await using var tmp = TempDirScope.Create(fs)` | 手写 `CreateDirectory` + try-finally `DeleteDirectory` |
-| 环境变量临时设置 | `using var env = EnvVarScope.Set("K","v").Add("K2","v2")` | 手写 `var prev=Get;Set;try{}finally{Set(prev)}` |
-| 工作目录切换 | `using var cwd = CwdScope.Enter(fs, newPath)` | 手写 `var prev=GetCwd;SetCwd;try{}finally{SetCwd(prev)}` |
-| 事件订阅 | `await using var sub = bus.SubscribeAsync(handler)` | `Subscribe` + 手动 `Unsubscribe` try-finally |
-| 后台 PeriodicTimer 循环 Dispose | `volatile bool _stopping` + `_timer?.Dispose()` | `CancellationTokenSource` 字段 + `_cts.Dispose()` 竞态 |
-| 后台循环退出检查 | `while (!_stopping && await _timer.WaitForNextTickAsync(CancellationToken.None))` | `await _timer.WaitForNextTickAsync(_cts.Token)` + CTS Dispose 后 ObjectDisposedException |
-| 释放函数内等待 | `await task.ConfigureAwait(false)` / `CancellationToken.None` | `.GetAwaiter().GetResult()` / `.Wait(TimeSpan)` / `Task.WhenAny+Task.Delay` / CTS超时 |
+枚举 + `[EnumValue]`、容器选型、MCP 参数描述等约定见上文 ADR 与现有实现，不在此重复细则。
 
 ## 🔴 平台专属操作禁令
 
@@ -776,12 +591,7 @@ nuget包: 拒绝全部微软的AI包，因为大部分不支持NativeAOT。
 
 # 特殊要求
 
-## 文件整理
-
-要求分类，通常一个文件夹内直接暴露的文件少于40个，可以多层文件夹。
-强迫症就是每个文件夹内文件和文件夹不应该同时存在，而是纯文件夹或者内纯文件，不得混淆。
-
-### 临时日志归置（强制）
+## 临时日志归置（强制）
 
 **AI 产生的编译日志/调试日志/探针输出**（`dotnet build` 重定向、测试输出捕获、计时探针、selftest 输出等）必须统一写入项目根 `.xxx/` 目录（如 `.xxx/logs/`），**禁止散落在仓库根目录**（污染 git status、混入误提交）。一次性分析产物用完即删；需跨步骤比对的留在 `.xxx/` 下命名（如 `.xxx/logs/build_red.txt`）。
 
@@ -819,48 +629,13 @@ nuget包: 拒绝全部微软的AI包，因为大部分不支持NativeAOT。
 
 > ADR: [0078](docs/implemented/adr/interaction/0078-merge-e2e-synonym-rules.md) — 详见 ADR 文档（含 rebase vs merge、reset --hard 生死线、两阶段流水线、PR创建/同步流程、auto-merge BLOCKED 排查、E2E定义）
 
-# 八荣八耻
-以瞎猜接口为耻,以认真查询为荣;
-以模糊执行为耻,以寻求确认为荣;
-以臆想业务为耻,以人类确认为荣;
-以创造接口为耻,以复用现有为荣;
-以跳过验证为耻,以主动测试为荣;
-以破坏架构为耻,以遵循规范为荣;
-以假装理解为耻,以诚实无知为荣;
-以盲目修改为耻,以谨慎重构为荣;
-
 # 本项目规则
 
 > 📖 各规则已收编为 ADR，详见 [docs/README.md](docs/README.md) 索引。下方每条规则标注对应 ADR 编号，可二次打开查看完整决策上下文与替代方案。
 
-## 🔧 开关优先 + 助记符命名（强制）
+## 开关优先
 
-任何功能行为都必须设计为可开关，**禁止硬编码启用/禁用**。处理任何事情都先想"这该是哪个开关"。
-
-| 规则 | 说明 |
-|------|------|
-| **助记符命名** | 环境变量用 `JCC_` 前缀 + 易记助记符（如 `JCC_NO_MOUSE_TRACKING`、`JCC_NATIVE_SELECTION`）。助记符 = 行为缩写，一眼能猜出含义，禁止晦涩编号 |
-| **开关粒度** | 每个独立行为一个开关，禁止一个开关控制多个不相关行为。正交行为用正交开关 |
-| **默认值** | 向后兼容 + 用户期望优先。默认值在开关定义处用 `const` 声明，禁止散落魔法值 |
-| **统一消费** | 通过 `JccFeatureFlags` 静态门面消费（内部读 `Environment.GetEnvironmentVariable`），禁止散落 ad-hoc `GetEnvironmentVariable` 调用 |
-| **助记符枚举** | 开关名收编为 `JccFeatureFlag` 枚举 + `[EnumValue]`，源码生成器产出常量，禁止手写字符串 |
-| **文档同步** | 新增开关必须同步更新 `JccFeatureFlags` XML 注释 + 启动诊断输出（`--help` 或启动 banner 列出当前开关状态） |
-| **三态语义** | 开关支持 `1`/`true`/`yes` 启用、`0`/`false`/`no` 禁用、未设置=默认。禁止二态强制 |
-
-### 开关命名助记符词典（现行）
-
-| 助记符 | 行为 | 默认 |
-|--------|------|------|
-| `JCC_NO_MOUSE_TRACKING` | 禁用鼠标追踪走 OSC 8 模式（终端原生选区 + OSC 8 hover/点击，ctrl+o 进第二屏） | 未设置=启用追踪 |
-| `JCC_FORCE_MOUSE_TRACKING` | 强制启用鼠标追踪（与 NO_MOUSE_TRACKING 互斥，FORCE 优先） | 未设置=启用追踪 |
-| `JCC_NO_HOVER` | 禁用 hover 高亮（Move 事件驱动 / OSC 8 终端原生下划线） | 未设置=启用 hover |
-| `JCC_NO_CLICK_EXPAND` | 禁用点击展开 PromptContextItem 第二屏（仅保留 ctrl+o 键盘入口） | 未设置=启用点击 |
-
-> **默认行为**：启用鼠标追踪 — 应用内选区高亮（反色叠加，不需要 Shift）+ hover 高亮 + 点击进第二屏。选区高亮渲染在 ReplShell.ApplySelectionHighlight（_view.Render 之后叠加反色到 _back cell 网格）。
->
-> **OSC 8 备选模式**：`JCC_NO_MOUSE_TRACKING=1` 禁用鼠标追踪 → 终端原生选区 + OSC 8 超链接 hover/点击 + ctrl+o 进第二屏（点击走终端原生打开 .md 文件，不进应用内第二屏）。
-
-> 新增开关时在此表登记，保持词典单一真相源。
+任何功能行为都必须设计为可开关，禁止硬编码启用/禁用。开关统一通过 `JccFeatureFlags` 门面与 `JccFeatureFlag` 枚举消费（单一真相源见代码），新增开关同步更新 XML 注释与启动诊断输出。
 
 ## ⚠️ 反例清单（踩过的坑，禁止再犯）
 

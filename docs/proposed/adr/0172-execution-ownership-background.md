@@ -1,31 +1,42 @@
-# ADR 0172: 执行权归后台 —— 前台只展示，终止权归主代理
+# ADR 0172: 执行权归后台 —— 工具与子代理域的终止权归还主代理
 
 - 状态: proposed（2026-11-30 起草，未实现）
 - 日期: 2026-11-30
-- 决策者: 用户（明确口径：默认全部后台；前台只展示；到期不自动杀，提示主代理决定；用户手动关闭也要提示主代理）
-- 关联: [ADR 0165](0165-everything-is-background-query-identity.md)（提交侧身份）、[ADR 0171](0171-background-event-wakeup-to-host.md)（后台事件回注宿主）、[ADR 0153](0153-tool-timeout-wake-host-decision.md)（工具超时）、[ADR 0106](../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md)（卡死防护）、[ADR 0152](0152-session-tool-lifecycle-map.md)（工具生命周期）
+- 决策者: 用户（口径：默认全部后台；前台只展示；到期不自动杀，提示主代理决定；用户手动关闭也要提示主代理）
+- **上游设计: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)**（用户 2026-11-24 纠偏定稿：查询从第一刻就是有身份的 task，前台只是订阅视图，Ctrl+B 不 abort 不重跑）
+- 关联: [ADR 0165](0165-everything-is-background-query-identity.md)（阶段 0 地基，已实现）、[ADR 0171](0171-background-event-wakeup-to-host.md)（后台事件回注宿主，已实现）、[ADR 0153](0153-tool-timeout-wake-host-decision.md)、[ADR 0106](../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md)、[ADR 0152](0152-session-tool-lifecycle-map.md)
 - 影响面: `SessionToolMap` 到期语义、`AbsoluteTimeoutMiddleware`、`ForkOptions.RunInBackground` 默认值、`ISystemActuatorRegistry` 取消面、GUI/TUI 后台面板、`IAgentWaker`
+
+## 0. 与既有设计的关系（不要重造）
+
+**本 ADR 不提出新概念。** 「执行权归后台、前台只做投影」已经是 DSG054 §9 定下的模型，
+查询域的地基已在 ADR 0165 阶段 0 落地（`queryId` 身份、`Interrupt(queryId)` 定向打断、
+bridge 事件带 `queryId`、`ChatService`/`SessionController` 回合状态隔离）。
+
+0172 只做**同一原则在另外两个域的补齐**，因为 0165 的覆盖面止于"查询"：
+
+| 域 | 身份 | 后台化 | 到期决策 | 用户取消回灌主代理 |
+|---|---|---|---|---|
+| 查询（用户提交） | `queryId`（`q-*`） | ✅ 0165 阶段 0 | — | — |
+| 子代理 | `agentId` + fork 任务 | ✅ 已等价（`AgentBackgroundSpawnMiddleware` + 面板/详情/停止） | ❌ 无"到期提示" | ❌ 停止只改状态，不回灌主代理 |
+| 工具 | `taskId`（`local_bash_*`）/ `InstanceId`（`bash:<cmd>#<pid>`） | ⚠️ 部分（registry 有后台任务，`SessionToolMap` 另有一套 pid 跟踪） | ❌ 到点**自动杀**，主代理不知情 | ❌ 无 |
+
+所以 0172 的净增量只有三件事：**①工具与子代理的"到期"变成给主代理的决策事件（而不是执行层抢先杀）②用户手动关闭走同一入口并把事件回灌主代理 ③两套工具身份（taskId / instanceId）桥接到一个可执行的终止面。**
 
 ## 背景
 
-现有模型是「前台持有执行权」：
+现有模型是「前台/执行层持有执行权」：
 
 - 工具调用默认**同步**执行，宿主阻塞在 `await` 上；120s 由 `AbsoluteTimeoutMiddleware` 直接**杀掉进程**并返回续期引导。
 - 工具还有一个 5min `KillThreshold`，`SessionToolMap` 监控循环到点**自动杀**（`KillAll`）。
-- 子代理默认 `RunInBackground=false`，主代理同步等待其整个生命周期（`ForkExecutionMiddleware.cs:58`）。
-- `KillAll()` 在文档里是「session 结束兜底」，但**生产代码零调用**——即当前根本没有"会话级收尾"。
+- 子代理默认 `RunInBackground=false`，主代理同步等待其整个生命周期（`ForkExecutionMiddleware.cs:58`）；后台路径有面板/停止，但停止**不产生**给主代理的事件。
+- `KillAll()` 在文档里是「session 结束兜底」，但**生产代码零调用**——当前没有"会话级收尾"。
 
-这套模型下，「到期提示主代理再决定」无处落地：到期点被执行层直接消费掉了，主代理既不知道，也没有可调用的终止手段。
+这与 DSG054 §9 的模型直接冲突：模型要求"终止是决策"，而现状是"执行层到点直接杀"，主代理既不知情也没有手段。
 
 ## 决策
 
-### 1. 执行归属：默认全部后台，前台只做投影
-
-- 工具调用返回**句柄**（`taskId` / 实例键）而不是结果正文；前台订阅事件流做展示。
-- 子代理派发默认 `RunInBackground=true`；同步等待退化为「显式请求同一步等待」，且必须有上界。
-- 前台（GUI/TUI）**不得**持有取消权柄本身，只能发出"用户意图"事件。
-
-### 2. 到期语义：提示，不杀
+### 1. 到期语义：提示，不杀
 
 `KillThreshold` 更名为 `DecisionThreshold`。到点行为从「杀掉」改为「投递一条到期待决事件给主代理」：
 
@@ -38,21 +49,22 @@
 ```
 
 投递走 ADR 0171 的 `IAgentWaker`：运行中 → steer 邮箱；空闲 → 开一轮。
-**不再自动杀**，但保留一条硬兜底（见 §5）。
+**不再自动杀**，但保留一条硬兜底（见 §4）。
 
-### 3. 用户手动关闭 = 一次"主代理可感知的取消"
+### 2. 用户手动关闭 = 一次"主代理可感知的取消"
 
 前台点"关闭"不是直接 `Process.Kill`，而是：
 
 1. 走同一个终止入口（`ISystemActuatorRegistry.CancelTaskAsync` / `IAgentService.StopAgentAsync`）；
-2. 成功后投递事件 `<background-cancelled by="user" ...>` 给主代理（同 §2 的投递通道）；
+2. 成功后投递 `<background-cancelled by="user" ...>` 给主代理（同 §1 的投递通道）；
 3. 主代理据此更新计划，而不是继续等一个已经不存在的任务。
 
-这条把「用户的动作」和「主代理的认知」显式对齐 —— 否则用户点了关闭，主代理还在等，就是一次悬空等待。
+这条把「用户的动作」与「主代理的认知」显式对齐 —— 否则用户点了关闭，主代理还在等，就是一次悬空等待。
+TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 
-### 4. 终止面必须统一到一个 id
+### 3. 终止面必须统一到一个 id
 
-当前三套身份互不通用，这是本决策最大的工程障碍：
+三套身份互不通用，这是本决策最大的工程障碍：
 
 | 层 | 身份 | 现有能力 |
 |---|---|---|
@@ -64,7 +76,7 @@
 `BackgroundTaskId`（若已知）与 `InstanceId` 一起写进 `ToolLifecycleInfo`，到期提示同时给出两者；
 新增工具 `background_task_control`（`action=list|stop`，按 `task_id` 或 `instance_id` 解析）。
 
-### 5. 兜底：只有"最终硬上限"，没有"到期即杀"
+### 4. 兜底：只有"最终硬上限"，没有"到期即杀"
 
 - `DecisionThreshold` 到点：提示（可多次，间隔递增）。
 - `HardLimitThreshold`（建议 30min，可配）：仍无人决策才强制终止，并投递 `<background-hard-killed>`。

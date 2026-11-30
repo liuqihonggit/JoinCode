@@ -3,13 +3,17 @@
 - 状态: proposed（2026-11-30 起草；已实现决策 1「地址与去重」与决策 2「空闲唤醒（GUI 接线）」）
 - 日期: 2026-11-30
 - 决策者: 用户主导（明确诉求：万物皆后台之后，子代理/工具在运行期间必须能被动唤醒主代理，而不是只有"await 超时"这一个出口）
-- 关联: [ADR 0165](0165-everything-is-background-query-identity.md)（万物皆后台：提交侧身份）、[ADR 0153](0153-tool-timeout-wake-host-decision.md)（工具超时唤醒宿主）、[ADR 0146](0146-steer-in-turn-injection-mailbox.md)（轮内注入）、[ADR 0152](0152-session-tool-lifecycle-map.md)（session 工具生命周期）、[ADR 0106](../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md)（子代理卡死防护）
+- 关联: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)（模型上游）· [ADR 0165](0165-everything-is-background-query-identity.md)（查询域身份，已实现）· [ADR 0172](0172-execution-ownership-background.md)（所有权，工具与子代理域）· [ADR 0153](0153-tool-timeout-wake-host-decision.md) · [ADR 0146](0146-steer-in-turn-injection-mailbox.md) · [ADR 0152](0152-session-tool-lifecycle-map.md) · [ADR 0106](../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md)
 - 影响面: `SessionToolMap` / `ToolLifecycleInfo` / `ToolTimeoutInfo`、`SystemActuatorCommandContext`、`ToolTimeoutNotifier`、`AgentServiceImpl.FireAgentCompleted`、`BackgroundNotificationHandler`
 
 ## 背景
 
-ADR 0165 解决了「用户提交 → 后台查询」这一侧的身份（queryId、per-query 主代理、前台只做订阅切换）。
-反方向的链路没有对应设计：**后台的东西（工具进程、子代理）在运行期间，如何主动把宿主叫醒**。
+模型不是本 ADR 提的：DSG054 §9 已定「查询从第一刻就是有身份的 task，前台只是订阅视图」，
+查询域的身份与事件归因由 ADR 0165 阶段 0/1 落地（`queryId`、`Interrupt(queryId)`、`_backgroundQueries`）。
+
+本 ADR 只补它**没有设计过的反方向链路**：后台的东西（工具进程、子代理）在运行期间，
+如何主动把宿主叫醒。DSG054 §9 / 0165 解决的是"用户提交的查询如何成为后台 task"，
+不解决"后台 task 完成后如何叫醒没有轮次在跑的宿主"。
 
 现状经取证，四个断点：
 

@@ -1,4 +1,4 @@
-namespace JoinCode.Composition.Pipelines;
+namespace JoinCode.Pipelines;
 
 /// <summary>DataDrivenPipelineComposition — Registration。</summary>
 public static partial class DataDrivenPipelineComposition {

@@ -557,16 +557,9 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// GhPrWait 核心逻辑 — 指数退避轮询 check-runs 直到全部 completed,失败时下载日志到磁盘
     /// </summary>
-    private async Task<ToolResult> GhPrWaitCoreAsync(IGitHubApiClient client, string owner, string repoName, string prNumber, int? timeoutSeconds, int? pollIntervalSeconds, bool failFast, string? workingDir, CancellationToken ct, ToolProgressCallback? onProgress) {
+    private Task<ToolResult> GhPrWaitCoreAsync(IGitHubApiClient client, string owner, string repoName, string prNumber, int? timeoutSeconds, int? pollIntervalSeconds, bool failFast, string? workingDir, CancellationToken ct, ToolProgressCallback? onProgress) {
         var number = ParseNumberFromRef(prNumber);
-        var tracker = GhTimingTracker.CurrentTimer.Value;
-        var prevCacheDisabled = tracker?.CacheDisabled ?? false;
-        if (tracker is not null) tracker.CacheDisabled = true;
-        try {
-            return await GhPrWaitCoreInnerAsync(client, owner, repoName, number, timeoutSeconds, pollIntervalSeconds, failFast, workingDir, ct, onProgress).ConfigureAwait(false);
-        } finally {
-            if (tracker is not null) tracker.CacheDisabled = prevCacheDisabled;
-        }
+        return WithCacheDisabledAsync(() => GhPrWaitCoreInnerAsync(client, owner, repoName, number, timeoutSeconds, pollIntervalSeconds, failFast, workingDir, ct, onProgress));
     }
 
     private async Task<ToolResult> GhPrWaitCoreInnerAsync(IGitHubApiClient client, string owner, string repoName, string number, int? timeoutSeconds, int? pollIntervalSeconds, bool failFast, string? workingDir, CancellationToken ct, ToolProgressCallback? onProgress) {

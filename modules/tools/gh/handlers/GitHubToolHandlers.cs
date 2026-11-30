@@ -72,6 +72,20 @@ public partial class GitHubToolHandlers {
     // === 共用辅助方法 ===
 
     /// <summary>
+    /// 临时禁用 gh 缓存执行等待轮询，结束后还原 — Run/Pr 的 wait 入口共用。
+    /// </summary>
+    private static async Task<ToolResult> WithCacheDisabledAsync(Func<Task<ToolResult>> action) {
+        var tracker = GhTimingTracker.CurrentTimer.Value;
+        var prevCacheDisabled = tracker?.CacheDisabled ?? false;
+        if (tracker is not null) tracker.CacheDisabled = true;
+        try {
+            return await action().ConfigureAwait(false);
+        } finally {
+            if (tracker is not null) tracker.CacheDisabled = prevCacheDisabled;
+        }
+    }
+
+    /// <summary>
     /// 转义并引用命令行参数 — 值用双引号包裹，内部双引号转义
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

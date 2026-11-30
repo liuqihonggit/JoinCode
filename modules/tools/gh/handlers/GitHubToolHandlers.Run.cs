@@ -1070,15 +1070,8 @@ public partial class GitHubToolHandlers {
     /// GhRunWait 核心逻辑 — 指数退避轮询直到 completed,失败时下载日志到磁盘
     /// <para>fail_fast=true:委托 GhRunWaitFailFastAsync 做 job 级别监控</para>
     /// </summary>
-    private async Task<ToolResult> GhRunWaitCoreAsync(IGitHubApiClient client, string owner, string repoName, string runId, TimeSpan timeout, TimeSpan totalTimeout, TimeSpan initialInterval, bool failFast, string? workingDir, CancellationToken ct, ToolProgressCallback? onProgress) {
-        var tracker = GhTimingTracker.CurrentTimer.Value;
-        var prevCacheDisabled = tracker?.CacheDisabled ?? false;
-        if (tracker is not null) tracker.CacheDisabled = true;
-        try {
-            return await GhRunWaitCoreInnerAsync(client, owner, repoName, runId, timeout, totalTimeout, initialInterval, failFast, workingDir, ct, onProgress).ConfigureAwait(false);
-        } finally {
-            if (tracker is not null) tracker.CacheDisabled = prevCacheDisabled;
-        }
+    private Task<ToolResult> GhRunWaitCoreAsync(IGitHubApiClient client, string owner, string repoName, string runId, TimeSpan timeout, TimeSpan totalTimeout, TimeSpan initialInterval, bool failFast, string? workingDir, CancellationToken ct, ToolProgressCallback? onProgress) {
+        return WithCacheDisabledAsync(() => GhRunWaitCoreInnerAsync(client, owner, repoName, runId, timeout, totalTimeout, initialInterval, failFast, workingDir, ct, onProgress));
     }
 
     private async Task<ToolResult> GhRunWaitCoreInnerAsync(IGitHubApiClient client, string owner, string repoName, string runId, TimeSpan timeout, TimeSpan totalTimeout, TimeSpan initialInterval, bool failFast, string? workingDir, CancellationToken ct, ToolProgressCallback? onProgress) {

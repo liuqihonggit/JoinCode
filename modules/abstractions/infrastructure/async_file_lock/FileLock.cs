@@ -1,17 +1,23 @@
 namespace AsyncFileLock;
 
 /// <summary>
-/// 异步文件锁 — 委托 NamedMutexMailboxLock 实现跨进程互斥
+/// 异步文件锁 — 委托 NamedMutexMailboxLock 实现跨进程互斥。
+/// <para>
+/// 获取时同步压入一个 async 链节点（<see cref="LeaseFlowContext.Enter"/>）：同一条链内
+/// 再次抢同一路径会被 <see cref="InProcessLeaseRegistry"/> 立即拒绝，避免自锁等待到超时。
+/// </para>
 /// </summary>
 internal sealed class FileLock : System.IAsyncDisposable {
     private readonly NamedMutexMailboxLock _inner;
+    private readonly LeaseFlowNode _flow;
     private int _disposed;
 
     /// <summary>已锁定的文件绝对路径</summary>
     public string FilePath { get; }
 
-    private FileLock(NamedMutexMailboxLock inner) {
+    private FileLock(NamedMutexMailboxLock inner, LeaseFlowNode flow) {
         _inner = inner;
+        _flow = flow;
         FilePath = inner.FilePath;
     }
 
@@ -23,13 +29,31 @@ internal sealed class FileLock : System.IAsyncDisposable {
     /// <param name="cancellationToken">取消令牌</param>
     /// <param name="logger">可选日志记录器</param>
     /// <returns>已获取的文件锁实例</returns>
-    public static async Task<FileLock> AcquireAsync(
+    public static Task<FileLock> AcquireAsync(
         string filePath,
         TimeSpan timeout,
         CancellationToken cancellationToken = default,
         ILogger? logger = null) {
-        var inner = await NamedMutexMailboxLock.AcquireAsync(filePath, timeout, cancellationToken, logger).ConfigureAwait(false);
-        return new FileLock(inner);
+        // 必须在调用方 ExecutionContext 上同步压栈；放进 async 方法里压栈不会回传给调用方。
+        var flow = LeaseFlowContext.Enter();
+        return AcquireCoreAsync(filePath, timeout, cancellationToken, logger, flow);
+    }
+
+    private static async Task<FileLock> AcquireCoreAsync(
+        string filePath,
+        TimeSpan timeout,
+        CancellationToken cancellationToken,
+        ILogger? logger,
+        LeaseFlowNode flow) {
+        try {
+            var inner = await NamedMutexMailboxLock
+                .AcquireAsync(filePath, timeout, cancellationToken, logger, null, flow.ActiveIds())
+                .ConfigureAwait(false);
+            return new FileLock(inner, flow);
+        } catch {
+            flow.Deactivate();
+            throw;
+        }
     }
 
     /// <summary>
@@ -37,6 +61,7 @@ internal sealed class FileLock : System.IAsyncDisposable {
     /// </summary>
     public ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return ValueTask.CompletedTask;
+        _flow.Deactivate();
         return _inner.DisposeAsync();
     }
 
@@ -45,6 +70,7 @@ internal sealed class FileLock : System.IAsyncDisposable {
     /// </summary>
     internal ValueTask Release() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return ValueTask.CompletedTask;
+        _flow.Deactivate();
         _inner.Release();
         return ValueTask.CompletedTask;
     }

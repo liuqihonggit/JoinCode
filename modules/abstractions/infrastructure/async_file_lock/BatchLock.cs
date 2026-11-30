@@ -5,6 +5,7 @@ namespace AsyncFileLock;
 /// </summary>
 public sealed class BatchLock : IAsyncDisposable {
     private readonly IReadOnlyList<FileLock> _locks;
+    private readonly LeaseFlowNode? _flow;
     private int _disposed;
 
     /// <summary>
@@ -16,8 +17,10 @@ public sealed class BatchLock : IAsyncDisposable {
     /// 内部构造函数 — 由 FileLockService.AcquireBatchAsync 在成功获取所有锁后调用
     /// </summary>
     /// <param name="locks">已获取的文件锁列表</param>
-    internal BatchLock(IReadOnlyList<FileLock> locks) {
+    /// <param name="flow">FileLockService 在调用方上下文压入的链节点（释放时一并失效）</param>
+    internal BatchLock(IReadOnlyList<FileLock> locks, LeaseFlowNode? flow = null) {
         _locks = locks;
+        _flow = flow;
         FilePaths = locks.Select(l => l.FilePath).ToList();
     }
 
@@ -26,6 +29,7 @@ public sealed class BatchLock : IAsyncDisposable {
     /// </summary>
     public ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return ValueTask.CompletedTask;
+        _flow?.Deactivate();
 
         return new ValueTask(Task.WhenAll(_locks.Select(l => l.DisposeAsync().AsTask())));
     }
@@ -101,13 +105,25 @@ public static class FileLockService {
     /// 此方法会自动对文件路径进行排序，确保按统一顺序获取锁，防止死锁。
     /// 建议始终使用此方法而不是单独获取多个文件的锁。
     /// </remarks>
-    public static async Task<BatchLockResult> AcquireBatchAsync(
+    public static Task<BatchLockResult> AcquireBatchAsync(
         IReadOnlyList<string> filePaths,
         TimeSpan timeout,
         CancellationToken cancellationToken = default,
         IClockService? clock = null) {
+        // 在调用方 ExecutionContext 上同步压栈，使「外层持锁 → 内层再取锁」的同链调用可被识别。
+        var flow = LeaseFlowContext.Enter();
+        return AcquireBatchCoreAsync(filePaths, timeout, cancellationToken, clock, flow);
+    }
+
+    private static async Task<BatchLockResult> AcquireBatchCoreAsync(
+        IReadOnlyList<string> filePaths,
+        TimeSpan timeout,
+        CancellationToken cancellationToken,
+        IClockService? clock,
+        LeaseFlowNode flow) {
         var c = clock ?? SystemClockService.Instance;
         if (filePaths.Count == 0) {
+            flow.Deactivate();
             return BatchLockResult.ErrorResult("No files specified");
         }
 
@@ -125,6 +141,7 @@ public static class FileLockService {
             foreach (var filePath in sorted) {
                 var remaining = timeout - (c.GetUtcNow() - startTime);
                 if (remaining <= TimeSpan.Zero) {
+                    flow.Deactivate();
                     return BatchLockResult.TimeoutResult(filePath, c.GetUtcNow() - startTime);
                 }
 
@@ -133,19 +150,23 @@ public static class FileLockService {
                         .ConfigureAwait(false);
                     acquired.Add(fileLock);
                 } catch (TimeoutException) {
+                    flow.Deactivate();
                     return BatchLockResult.TimeoutResult(filePath, c.GetUtcNow() - startTime);
                 } catch (OperationCanceledException) {
+                    flow.Deactivate();
                     await ReleaseAllReverse(acquired).ConfigureAwait(false);
                     throw;
                 }
             }
 
-            var batchLock = new BatchLock(acquired);
+            var batchLock = new BatchLock(acquired, flow);
             return BatchLockResult.SuccessResult(batchLock, c.GetUtcNow() - startTime);
         } catch (OperationCanceledException) {
+            flow.Deactivate();
             await ReleaseAllReverse(acquired).ConfigureAwait(false);
             throw;
         } catch (Exception ex) {
+            flow.Deactivate();
             await ReleaseAllReverse(acquired).ConfigureAwait(false);
             return BatchLockResult.ErrorResult($"Failed to acquire batch lock: {ex.Message}");
         }

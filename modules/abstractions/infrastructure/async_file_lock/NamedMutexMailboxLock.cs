@@ -32,16 +32,32 @@ public sealed class NamedMutexMailboxLock : IAsyncDisposable {
     /// <param name="logger">可选日志记录器</param>
     /// <param name="fs">可选文件系统（默认 PhysicalFileSystem，经 FileSystemFactory）</param>
     /// <returns>已获取的文件锁实例</returns>
-    public static async Task<NamedMutexMailboxLock> AcquireAsync(
+    public static Task<NamedMutexMailboxLock> AcquireAsync(
         string filePath,
         TimeSpan timeout,
         CancellationToken cancellationToken = default,
         ILogger? logger = null,
-        IFileSystem? fs = null) {
+        IFileSystem? fs = null)
+        => AcquireAsync(filePath, timeout, cancellationToken, logger, fs, null);
+
+    /// <summary>带 async 链身份的获取入口 — 供 <see cref="FileLock"/> 做同链重入检测。</summary>
+    /// <param name="filePath">要锁定的文件路径</param>
+    /// <param name="timeout">获取锁的超时时间</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="logger">可选日志记录器</param>
+    /// <param name="fs">可选文件系统</param>
+    /// <param name="flowIds">调用方 async 链上的活动节点 ID；无上下文的直连调用传 null。</param>
+    public static async Task<NamedMutexMailboxLock> AcquireAsync(
+        string filePath,
+        TimeSpan timeout,
+        CancellationToken cancellationToken,
+        ILogger? logger,
+        IFileSystem? fs,
+        HashSet<Guid>? flowIds) {
         var fullPath = Path.GetFullPath(filePath);
         var lockKey = OperatingSystem.IsWindows() ? fullPath.ToLowerInvariant() : fullPath;
 
-        await InProcessLeaseRegistry.ClaimAsync(lockKey, timeout, cancellationToken).ConfigureAwait(false);
+        await InProcessLeaseRegistry.ClaimAsync(lockKey, timeout, cancellationToken, flowIds).ConfigureAwait(false);
 
         try {
             var lease = await CrossProcessLock.AcquireAsync(lockKey, timeout, cancellationToken, logger, fs).ConfigureAwait(false);

@@ -51,6 +51,35 @@ public sealed class DreamTaskPersistenceRealLockTests {
     }
 
     [Fact]
+    public async Task DeleteAsync_WithRealFileOperationService_CompletesWithoutSelfDeadlock() {
+        var (fs, fileOperations, dir) = CreateTarget();
+        try {
+            await using var persistence = new JsonFileDreamTaskPersistence(
+                new AutoDreamConfig { AutoMemoryPath = dir }, fileOperations);
+
+            var task = new DreamTaskState {
+                Id = "delete-self-deadlock-probe",
+                Description = "TASK160",
+                StartTime = DateTime.UtcNow,
+                SessionsReviewing = 2,
+                PriorMtime = 0,
+            };
+
+            await persistence.SaveAsync(task).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            fs.FileExists(TaskFilePath(dir, task.Id)).Should().BeTrue("前置条件：文件必须已落盘");
+
+            // 旧实现 DeleteAsync 自己先 FileLock.AcquireAsync，再调 IFileOperationService.DeleteFileAsync，
+            // 后者（FileWriter.DeleteFileWithLockAsync）又对同一路径加锁 —— 同一 async 流自锁，
+            // 测试环境要等满 5s 租约超时，异常还被 FileWriter 吞成 false。真机是 30s 卡死。
+            await persistence.DeleteAsync(task.Id).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(true);
+
+            fs.FileExists(TaskFilePath(dir, task.Id)).Should().BeFalse("删除必须真的发生，不能只是「没抛异常」");
+        } finally {
+            Cleanup(dir);
+        }
+    }
+
+    [Fact]
     public async Task SaveAsync_TwiceInARow_DoesNotHoldLockAcrossCalls() {
         var (fs, fileOperations, dir) = CreateTarget();
         try {

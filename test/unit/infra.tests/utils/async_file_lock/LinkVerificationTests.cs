@@ -385,12 +385,19 @@ public sealed class LinkVerificationTests : IAsyncLifetime
         result1.Success.Should().BeTrue("first lock should be acquired");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var result2 = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(2)).ConfigureAwait(true);
+        // 必须是「另一个 async 流」的争用：同流再拿同一把锁会被重入守卫立即拒绝（见 LINK-008），
+        // 那种自锁没有等待价值，等满超时只会把死锁伪装成慢调用。SuppressFlow 让子任务不带入当前租约链。
+        // AsyncFlowControl 必须在创建它的线程上 Undo —— 只在同步块里创建任务，await 放到块外。
+        Task<BatchLockResult> result2Task;
+        using (var flow = System.Threading.ExecutionContext.SuppressFlow()) {
+            result2Task = Task.Run(() => FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(2)));
+        }
+        var result2 = await result2Task.ConfigureAwait(true);
         sw.Stop();
 
         result2.Success.Should().BeFalse("second lock should fail due to timeout");
         sw.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(1),
-            "should wait at least close to the timeout duration");
+            "genuine cross-flow contention should wait close to the timeout duration");
 
         await result1.Lock!.DisposeAsync().ConfigureAwait(true);
 
@@ -399,6 +406,39 @@ public sealed class LinkVerificationTests : IAsyncLifetime
         await result3.Lock!.DisposeAsync().ConfigureAwait(true);
 
         _output.WriteLine($"[{linkId}] PASSED: Lock timeout works correctly, waited {sw.ElapsedMilliseconds}ms");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // LINK-008: 同一 async 流重入同一把文件锁 → 立即失败，绝不等待
+    // 场景: 外层持锁后调用会再次加锁的文件服务（TASK159 Save / TASK160 Delete 的真实形态）
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task LINK_008_FileLockService_SameFlowReentrancy_FailsFast()
+    {
+        const string linkId = "LINK-008";
+        var filePath = Path.Combine(_testRoot, "same-flow-reentrancy.txt");
+
+        var outer = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        outer.Success.Should().BeTrue("first lock should be acquired");
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var inner = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        sw.Stop();
+
+        inner.Success.Should().BeFalse("same async flow must not wait on its own lease");
+        inner.ErrorMessage.Should().Contain("重入", "失败原因必须可归因，不能只报 timeout");
+        sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1),
+            "self-deadlock must be rejected immediately, not after the 10s timeout");
+
+        if (outer.Lock is null) throw new InvalidOperationException("first lock should carry a BatchLock");
+        await outer.Lock.DisposeAsync().ConfigureAwait(true);
+        var afterRelease = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        afterRelease.Success.Should().BeTrue("守卫不能把锁永久占住");
+        if (afterRelease.Lock is null) throw new InvalidOperationException("lock after release should carry a BatchLock");
+        await afterRelease.Lock.DisposeAsync().ConfigureAwait(true);
+
+        _output.WriteLine($"[{linkId}] PASSED: same-flow reentrancy rejected in {sw.ElapsedMilliseconds}ms");
     }
 
     // ─────────────────────────────────────────────────────────────

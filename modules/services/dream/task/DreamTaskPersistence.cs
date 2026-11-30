@@ -97,7 +97,8 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
         var filePath = GetFilePath(taskId);
 
         try {
-            await using var fileLock = await FileLock.AcquireAsync(filePath, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+            // 不在这里另加锁：写入方是「临时文件 + MoveFile(overwrite)」原子替换，
+            // 读侧用 FileShare.ReadWrite 直接读快照即可；外层锁只增加自锁面（TASK160）。
             var result = await _fileOperationService.ReadFileAsync(filePath, cancellationToken: ct).ConfigureAwait(false);
             if (!result.Success) {
                 return null;
@@ -145,7 +146,8 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
         ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
         var filePath = GetFilePath(taskId);
 
-        await using var fileLock = await FileLock.AcquireAsync(filePath, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+        // TASK160 — 与 SaveAsync 同理：IFileOperationService.DeleteFileAsync 内部已经加锁，
+        // 外层再拿同一把锁会被重入守卫当场拒绝（旧实现则是等 30s 超时后把失败吞成 false）。
         await _fileOperationService.DeleteFileAsync(filePath, ct).ConfigureAwait(false);
 
         _logger?.LogDebug("[DreamTaskPersistence] 删除任务 {TaskId}", taskId);

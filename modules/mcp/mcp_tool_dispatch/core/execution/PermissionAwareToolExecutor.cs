@@ -248,6 +248,7 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
             DeniedTools = context.DeniedTools,
             Span = span,
             ExecutionEntity = executionEntity,
+            IsPermissionApprovedOnce = true,
         };
 
         await _pipeline.ExecuteAsync(retryContext, cancellationToken).ConfigureAwait(false);

@@ -39,6 +39,14 @@ public sealed partial class PermissionCheckMiddleware : ServiceEntity, IToolExec
             return;
         }
 
+        // TASK161 — 用户刚确认“本次允许”的调用只放行确认后的那次重跑；
+        // 票据挂在 retry 上下文上，不写工具级临时批准、不跨调用复用。
+        if (context.IsPermissionApprovedOnce) {
+            _logger.LogDebug("单次权限票据放行: Tool={ToolName}", context.ToolName);
+            await next(context, ct).ConfigureAwait(false);
+            return;
+        }
+
         var invokeContext = new ToolInvokeContext(context.ToolName, context.Arguments);
         _logger.LogDebug(L.T(StringKey.PermissionCheckStartLog, context.ToolName, invokeContext.RequestId));
 

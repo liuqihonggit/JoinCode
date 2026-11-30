@@ -112,9 +112,6 @@ public class JccChatSessionPermissionSeamTests {
         public void ApproveToolTemporarily(string toolName, TimeSpan duration) {
         }
 
-        public void ApproveLevelTemporarily(CommandDangerLevel level) {
-        }
-
         public void RemoveTemporaryApproval(string toolName) {
         }
 

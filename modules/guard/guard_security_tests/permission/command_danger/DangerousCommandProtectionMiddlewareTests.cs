@@ -11,7 +11,7 @@ public class DangerousCommandProtectionMiddlewareTests {
     /// <summary>
     /// 构造 Shell 工具权限检查上下文
     /// </summary>
-    private static PermissionCheckContext CreateContext(PermissionMode mode, string command, HashSet<CommandDangerLevel>? approvedLevels = null) {
+    private static PermissionCheckContext CreateContext(PermissionMode mode, string command) {
         var config = PermissionConfig.CreateDefault();
         var args = new Dictionary<string, JsonElement> {
             ["command"] = JsonSerializer.SerializeToElement(command, HooksJsonContext.Default.String)
@@ -23,7 +23,6 @@ public class DangerousCommandProtectionMiddlewareTests {
             Config = config,
             AutoApprovedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             AutoRejectedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            ApprovedLevels = approvedLevels ?? []
         };
     }
 
@@ -117,64 +116,6 @@ public class DangerousCommandProtectionMiddlewareTests {
             info = null;
             return false;
         }
-    }
-
-    #endregion
-
-    #region 同级别自动通过验证
-
-    [Fact]
-    public async Task SameLevelApproval_LightValidation_Should_AutoApprove() {
-        await using var middleware = new DangerousCommandProtectionMiddleware(dangerClassifier: _classifier);
-        var approved = new HashSet<CommandDangerLevel> { CommandDangerLevel.LightValidation };
-        var context = CreateContext(PermissionMode.Ask, "git commit -m \"msg\"", approved);
-        var nextCalled = false;
-
-        await middleware.InvokeAsync(context, (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
-
-        nextCalled.Should().BeTrue("同等级已批准应自动放行");
-        context.Result.Should().BeNull("放行不应设置拒绝结果");
-    }
-
-    [Fact]
-    public async Task SameLevelApproval_Execution_Should_AutoApprove() {
-        await using var middleware = new DangerousCommandProtectionMiddleware(dangerClassifier: _classifier);
-        var approved = new HashSet<CommandDangerLevel> { CommandDangerLevel.Execution };
-        var context = CreateContext(PermissionMode.Ask, "rm file.txt", approved);
-        var nextCalled = false;
-
-        await middleware.InvokeAsync(context, (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
-
-        nextCalled.Should().BeTrue("同等级已批准应自动放行");
-        context.Result.Should().BeNull();
-    }
-
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
-    [Fact]
-    public async Task DifferentLevelApproval_Should_Still_Confirm() {
-        await using var middleware = new DangerousCommandProtectionMiddleware(dangerClassifier: _classifier);
-        var approved = new HashSet<CommandDangerLevel> { CommandDangerLevel.LightValidation };
-        var context = CreateContext(PermissionMode.Ask, "rm file.txt", approved);
-
-        await middleware.InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
-
-        context.Result.Should().NotBeNull("不同等级不应自动放行");
-        context.Result!.ConfirmationRequired.Should().BeTrue("红灯命令在绿灯已批准时仍需确认");
-    }
-
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
-    [Fact]
-    public async Task DangerousLevel_Should_Never_AutoApprove_Even_If_In_ApprovedLevels() {
-        await using var middleware = new DangerousCommandProtectionMiddleware(dangerClassifier: _classifier);
-        var approved = new HashSet<CommandDangerLevel> { CommandDangerLevel.Dangerous };
-        var context = CreateContext(PermissionMode.Ask, "rm -rf /", approved);
-        var nextCalled = false;
-
-        await middleware.InvokeAsync(context, (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
-
-        context.Result.Should().NotBeNull("Dangerous 永不自动通过");
-        context.Result!.IsApproved.Should().BeFalse();
-        nextCalled.Should().BeFalse();
     }
 
     #endregion

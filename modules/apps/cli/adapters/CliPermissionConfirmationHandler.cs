@@ -2,22 +2,20 @@ namespace JoinCode.Adapters;
 
 /// <summary>
 /// CLI 权限确认处理器 — ^ 提示符交互式确认
-/// 输入通过 ReplLoopStep 的 readTask 单通道路由，避免 stdin 竞争
+/// 输入通过 ReplLoopStep 的 readTask 单通道路由，避免 stdin 竞争。
+/// 只返回用户选择；批准副作用由 <c>PermissionAwareToolExecutor</c> 独占（TASK161）。
 /// </summary>
 [Register(typeof(IPermissionConfirmationHandler), ServiceLifetime.Singleton)]
 public sealed class CliPermissionConfirmationHandler : IPermissionConfirmationHandler {
-    private readonly IToolPermissionManager? _permissionManager;
     private readonly IConfirmationGate? _confirmationGate;
 
     /// <summary>初始化 <see cref="CliPermissionConfirmationHandler"/> 实例</summary>
-    /// <param name="permissionManager">可选的工具权限管理器，用于临时批准工具或危险等级</param>
     /// <param name="confirmationGate">可选的确认门，用于在 REPL 单通道中路由用户输入</param>
-    public CliPermissionConfirmationHandler(IToolPermissionManager? permissionManager = null, IConfirmationGate? confirmationGate = null) {
-        _permissionManager = permissionManager;
+    public CliPermissionConfirmationHandler(IConfirmationGate? confirmationGate = null) {
         _confirmationGate = confirmationGate;
     }
 
-    /// <summary>在控制台显示权限确认提示并解析用户响应，按结果临时批准工具或等级</summary>
+    /// <summary>在控制台显示权限确认提示并解析用户响应</summary>
     /// <param name="toolName">待确认的工具名称</param>
     /// <param name="confirmationPrompt">展示给用户的确认提示文本</param>
     /// <param name="ruleContent">触发本次确认的规则内容（TASK069-P5 — 非空时随提示打印原因与 /permissions 引导）</param>
@@ -66,19 +64,11 @@ public sealed class CliPermissionConfirmationHandler : IPermissionConfirmationHa
 
             Cli.TerminalHelper.NewLine();
 
-            var action = input.Trim().ToLowerInvariant() switch {
+            return input.Trim().ToLowerInvariant() switch {
                 "y" or "yes" => PermissionConfirmAction.Allow,
                 "a" or "always" => PermissionConfirmAction.AlwaysAllow,
                 _ => PermissionConfirmAction.Deny
             };
-
-            if (_permissionManager is not null) {
-                // TASK158 — 统一确认副作用：Allow 临时批准 1 分钟；AlwaysAllow 由执行器按 command/ruleContent
-                // 持久化作用域规则，处理器不再临时批准整工具（否则 30 分钟内同工具其他命令免确认）。
-                PermissionConfirmationEffects.Apply(_permissionManager, toolName, confirmationPrompt, action);
-            }
-
-            return action;
         } catch {
             _confirmationGate?.Clear();
             return PermissionConfirmAction.Deny;

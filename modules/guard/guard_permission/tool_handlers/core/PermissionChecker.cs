@@ -10,14 +10,13 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
     private readonly ILogger<PermissionChecker>? _logger;
     private readonly HashSet<string> _autoApprovedTools;
     private readonly HashSet<string> _autoRejectedTools;
-    private readonly HashSet<CommandDangerLevel> _approvedLevels;
     private readonly PermissionConfig _config;
     private PermissionMode _currentMode;
     private readonly IFileSystem _fs;
     private readonly FireAndForgetTask<Unit> _loadTask;
     private volatile bool _disableBypassGate;
     /// <summary>规则热加载 mtime 快照（TASK070 P1-P2/DSG046 — settings.json 最后写入时间，
-    /// 判定链前段比对变化触发重读；null = 启动时文件不存在）。</summary>
+    /// 判定链前段比对变化触发重读；null = 尚未完成首次规则加载，首判定必须读一次）。</summary>
     private DateTime? _rulesLastWriteUtc;
 
     /// <summary>
@@ -59,27 +58,10 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
             .Keys
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        // 会话级已批准危险等级 — 用户确认某等级后同会话内同等级自动通过，非持久化
-        _approvedLevels = new HashSet<CommandDangerLevel>();
-        _rulesLastWriteUtc = ReadRulesFileWriteTimeUtc();
+        // 不在此快照 mtime：启动加载是 fire-and-forget，若快照早于加载完成，
+        // 首次判定会误以为“文件未变化”而跳过加载，导致启动规则永久缺失（TASK160）。
+        _rulesLastWriteUtc = null;
     }
-
-    /// <summary>
-    /// 会话级批准某危险等级 — 用户确认后同会话内同等级操作自动通过
-    /// 非持久化，每次打开新 exe 重新提示。由 IToolPermissionManager.ApproveLevelTemporarily 调用
-    /// </summary>
-    public void ApproveLevelTemporarily(CommandDangerLevel level) {
-        if (level == CommandDangerLevel.Safe || level == CommandDangerLevel.Dangerous)
-            return; // Safe 无需批准，Dangerous 永不批准
-
-        _approvedLevels.Add(level);
-        _logger?.LogInformation("危险等级已会话级批准: {Level}", level);
-    }
-
-    /// <summary>
-    /// 检查某危险等级是否已会话级批准
-    /// </summary>
-    public bool IsLevelApproved(CommandDangerLevel level) => _approvedLevels.Contains(level);
 
     /// <summary>
     /// 从 JCC_PERMISSION_MODE 环境变量解析启动时的权限模式 — 支持 E2E 测试自动升级权限
@@ -177,7 +159,7 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
 
         await _loadTask.Task.ConfigureAwait(false);
-        await ReloadRulesIfSettingsChangedAsync().ConfigureAwait(false);
+        await RefreshRulesIfChangedAsync().ConfigureAwait(false);
 
         var agentContext = SubAgentContext.Current;
         var context = new PermissionCheckContext {
@@ -189,7 +171,6 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
             AutoRejectedTools = _autoRejectedTools,
             AllowedTools = ToToolSet(agentContext?.AllowedTools),
             DeniedTools = ToToolSet(agentContext?.DeniedTools),
-            ApprovedLevels = _approvedLevels
         };
 
         await _pipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
@@ -227,31 +208,42 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
     }
 
     /// <summary>
-    /// 规则热加载（TASK070 P1-P2/DSG046 — "加载判定链 + 热加载"）：settings.json mtime 变化时
-    /// 重读规则（PermissionRulesFileLoader 唯一加载实现 — 与启动加载同链），同步更新
-    /// _config 字典与判定链 HashSet（差量更新，避免 Clear 空窗）。失败沿用内存规则不阻塞判定。
+    /// 规则热加载（TASK070 P1-P2/DSG046 — "加载判定链 + 热加载"；TASK160 — 删除撤回 + 缓存失效信号）：
+    /// settings.json mtime 变化时重读规则（PermissionRulesFileLoader 唯一加载实现 — 与启动加载同链），
+    /// 同步更新 _config 字典与判定链 HashSet（差量更新，避免 Clear 空窗）。失败沿用内存规则不阻塞判定。
     /// </summary>
-    private async Task ReloadRulesIfSettingsChangedAsync() {
+    /// <returns>true = 规则已按 settings 重建（调用方必须失效权限缓存）；false = 未变化或读取失败。</returns>
+    internal async Task<bool> RefreshRulesIfChangedAsync() {
+        await _loadTask.Task.ConfigureAwait(false);
+
         var lastWrite = ReadRulesFileWriteTimeUtc();
         if (lastWrite == _rulesLastWriteUtc)
-            return;
+            return false;
 
         try {
-            await PermissionRulesFileLoader.LoadAsync(_config, _fs, _logger).ConfigureAwait(false);
+            var loaded = await PermissionRulesFileLoader.LoadAsync(_config, _fs, _logger).ConfigureAwait(false);
+            if (!loaded) {
+                _rulesLastWriteUtc = lastWrite; // 失败也更新快照，避免每次判定都重试 IO
+                _logger?.LogWarning("[PermissionChecker] 规则热加载失败（沿用内存规则）");
+                return false;
+            }
+
             SyncRuleSet(_config.AutoApprovedTools, _autoApprovedTools);
             SyncRuleSet(_config.AutoRejectedTools, _autoRejectedTools);
             _rulesLastWriteUtc = lastWrite;
-            _logger?.LogInformation("[PermissionChecker] settings.json 权限规则热加载完成 (allow={Allow}, deny={Deny})",
-                _config.AutoApprovedTools.Count, _config.AutoRejectedTools.Count);
+            _logger?.LogInformation("[PermissionChecker] settings.json 权限规则热加载完成 (allow={Allow}, deny={Deny}, ask={Ask})",
+                _config.AutoApprovedTools.AllRules().Count(), _config.AutoRejectedTools.AllRules().Count(), _config.AskRules.Count);
+            return true;
         } catch (Exception ex) {
             _rulesLastWriteUtc = lastWrite; // 失败也更新快照，避免每次判定都重试 IO
             _logger?.LogWarning(ex, "[PermissionChecker] 规则热加载失败（沿用内存规则）");
+            return false;
         }
     }
 
     /// <summary>规则集差量同步 — 移除消失键 + 追加/保留现存键（无 Clear 空窗，并发 Contains 容忍）。</summary>
     private static void SyncRuleSet(
-        Structura.Collections.ImmutableHamT<string, ToolPermissionRule> rules,
+        Structura.Collections.ImmutableHamT<string, ToolPermissionRuleGroup> rules,
         HashSet<string> toolNames) {
         toolNames.ExceptWith(toolNames.Where(k => !rules.ContainsKey(k)).ToList());
         foreach (var key in rules.Keys) {
@@ -274,7 +266,10 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
     public void AddToAutoApproved(string toolName) {
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
         _autoApprovedTools.Add(toolName);
-        _config.AutoApprovedTools = _config.AutoApprovedTools.SetItem(toolName, new ToolPermissionRule { ToolName = toolName });
+        _config.AutoApprovedTools = _config.AutoApprovedTools.Upsert(new ToolPermissionRule {
+            ToolName = toolName,
+            Origin = PermissionRuleOrigin.Runtime,
+        });
     }
 
     /// <summary>
@@ -294,10 +289,11 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
         _autoApprovedTools.Add(toolName);
 
         // 内容级规则: 工具名在集合中由 RuleContent 门控，不会无条件批准全部内容
-        _config.AutoApprovedTools = _config.AutoApprovedTools.SetItem(toolName, new ToolPermissionRule {
+        _config.AutoApprovedTools = _config.AutoApprovedTools.Upsert(new ToolPermissionRule {
             ToolName = toolName,
             RuleContent = ruleContent,
-            Description = $"Auto-approved: {ruleContent}"
+            Description = $"Auto-approved: {ruleContent}",
+            Origin = PermissionRuleOrigin.Runtime,
         });
     }
 
@@ -350,7 +346,10 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
     public void AddToAutoRejected(string toolName) {
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
         _autoRejectedTools.Add(toolName);
-        _config.AutoRejectedTools = _config.AutoRejectedTools.SetItem(toolName, new ToolPermissionRule { ToolName = toolName });
+        _config.AutoRejectedTools = _config.AutoRejectedTools.Upsert(new ToolPermissionRule {
+            ToolName = toolName,
+            Origin = PermissionRuleOrigin.Runtime,
+        });
     }
 
     /// <summary>

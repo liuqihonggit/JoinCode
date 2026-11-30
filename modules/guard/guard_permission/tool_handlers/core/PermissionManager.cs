@@ -54,6 +54,13 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
         _logger?.LogDebug("检查权限: Tool={ToolName}, RequestId={RequestId}",
             request.ToolName, request.RequestId);
 
+        // TASK160 — 规则变更必须先于缓存判定生效：否则新增 deny / 删除 allow 会被 5 分钟旧缓存掩盖。
+        if (await _permissionChecker.RefreshRulesIfChangedAsync().ConfigureAwait(false)) {
+            ClearTemporaryApprovals();
+            await ClearCacheAsync().ConfigureAwait(false);
+            _logger?.LogInformation("权限规则已变更，已失效权限缓存与临时工具批准");
+        }
+
         var cacheKey = GenerateCacheKey(request);
 
         if (TryGetCachedResult(cacheKey, out var cachedResult)) {
@@ -161,12 +168,6 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
         _logger?.LogInformation("工具临时批准已移除: Tool={ToolName}", toolName);
     }
 
-    /// <inheritdoc />
-    public void ApproveLevelTemporarily(CommandDangerLevel level) {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        _permissionChecker.ApproveLevelTemporarily(level);
-    }
-
     /// <summary>
     /// 清除所有缓存
     /// </summary>
@@ -174,6 +175,15 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
         foreach (var scope in SessionRouter.GetAllScopes())
             await scope.Cache.ClearAsync().ConfigureAwait(false);
         _logger?.LogDebug("权限缓存已清除");
+    }
+
+    /// <summary>清除会话级临时工具批准 — 规则变更时必须与权限缓存一起失效，避免临时批准绕过新 deny。</summary>
+    private void ClearTemporaryApprovals() {
+        while (true) {
+            var current = _approvedTools;
+            if (Interlocked.CompareExchange(ref _approvedTools, ImmutableHamT<string, DateTimeOffset>.Empty, current) == current)
+                return;
+        }
     }
 
     /// <summary>
@@ -209,7 +219,7 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
         };
 
         var strippedRules = _config.AutoApprovedTools
-            .Values
+            .AllRules()
             .Where(r => dangerousToolNames.Contains(r.ToolName))
             .ToList();
 
@@ -233,9 +243,7 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
 
         // 对齐 TS restoreDangerousPermissions: 恢复之前剥离的危险权限规则
         if (_strippedRules.Count > 0) {
-            foreach (var rule in _strippedRules) {
-                _config.AutoApprovedTools = _config.AutoApprovedTools.SetItem(rule.ToolName, rule);
-            }
+            _config.AutoApprovedTools = _config.AutoApprovedTools.AddRange(_strippedRules);
             _logger?.LogInformation("已恢复 {Count} 条危险权限规则", _strippedRules.Count);
             _strippedRules = [];
         }
@@ -276,10 +284,13 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
     }
 
     private static bool IsKeyParameter(string paramName) {
+        // TASK160 — url 必须进 key：WebFetch 的权限粒度是域名，漏 url 会让 example.com 的
+        // 已批准结果命中 evil.com（5 分钟内跨域名放行）。
         var keyParams = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "path",
             "command",
+            "url",
             "operation",
             "action"
         };

@@ -6,61 +6,6 @@ namespace NativeTui.Host.Tests;
 /// TuiPermissionConfirmationHandler（转发 bridge + Allow 档临时批准；AlwaysAllow 由执行器按作用域规则持久化）。
 /// </summary>
 public sealed class TuiPermissionConfirmationTests {
-    /// <summary>记录型假权限管理器 — 捕获临时批准调用。</summary>
-    private sealed class FakePermissionManager : IToolPermissionManager {
-        /// <summary>收到的 (工具名, 时长) 批准记录。</summary>
-        public List<(string Tool, TimeSpan Duration)> Approvals { get; } = [];
-
-        /// <summary>收到的等级批准记录。</summary>
-        public List<CommandDangerLevel> LevelApprovals { get; } = [];
-
-        /// <summary>收到的永久批准规则记录（TASK070 P1 — AlwaysAllow 持久化面）。</summary>
-        public List<(string Tool, string? RuleContent)> PermanentApprovals { get; } = [];
-
-        /// <summary>永久批准 — 记录不抛（AlwaysAllow 持久化失败仅记日志，fake 同语义）。</summary>
-        public Task ApproveToolPermanentlyAsync(string toolName, string? ruleContent, CancellationToken cancellationToken = default) {
-            PermanentApprovals.Add((toolName, ruleContent));
-            return Task.CompletedTask;
-        }
-
-        /// <summary>未使用（引擎 PermissionRequest 在 JoinCode.Abstractions.Security，与 Core Repl 同名 — 全限定消歧）。</summary>
-        public Task<JoinCode.Abstractions.Security.PermissionResult> CheckPermissionAsync(JoinCode.Abstractions.Security.PermissionRequest request, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        /// <summary>未使用。</summary>
-        public Task SetPermissionModeAsync(JoinCode.Abstractions.Security.PermissionMode mode, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        /// <summary>未使用。</summary>
-        public Task<JoinCode.Abstractions.Security.PermissionMode> GetCurrentModeAsync(CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        /// <summary>未使用。</summary>
-        public Task AddAllowedPromptAsync(string prompt, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        /// <summary>未使用。</summary>
-        public Task<int> StripDangerousRulesAsync(CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        /// <summary>未使用。</summary>
-        public Task RestoreDangerousRulesAsync(int ruleCount, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        /// <summary>记录工具批准。</summary>
-        public void ApproveToolTemporarily(string toolName, TimeSpan duration) => Approvals.Add((toolName, duration));
-
-        /// <summary>记录等级批准。</summary>
-        public void ApproveLevelTemporarily(CommandDangerLevel level) => LevelApprovals.Add(level);
-
-        /// <summary>未使用。</summary>
-        public void RemoveTemporaryApproval(string toolName) {
-        }
-
-        /// <summary>未使用。</summary>
-        public Task ClearCacheAsync() => Task.CompletedTask;
-    }
-
     /// <summary>最小假引擎（ReplShell 构造依赖 — 对话框交互不触达引擎）。</summary>
     private sealed class IdleEngine : IReplEngine {
         /// <summary>未使用。</summary>
@@ -175,62 +120,42 @@ public sealed class TuiPermissionConfirmationTests {
 
     // ---- TuiPermissionConfirmationHandler ----
 
-    /// <summary>Allow — 临时批准 1 分钟（对齐 CLI 先例）。</summary>
+    /// <summary>TASK161 — 处理器只返回用户选择；Allow 的单次票据由执行器发放。</summary>
     [Fact]
-    public void Handler_Allow_TemporarilyApprovesOneMinute() {
-        var manager = new FakePermissionManager();
-        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.Allow), manager);
+    public void Handler_Allow_ReturnsAllow() {
+        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.Allow));
 
         var result = handler.Confirm("Bash", "run tests");
 
         Assert.Equal(PermissionConfirmAction.Allow, result.Action);
-        Assert.Equal([("Bash", TimeSpan.FromMinutes(1))], manager.Approvals);
     }
 
-    /// <summary>TASK158 — AlwaysAllow 不在处理器内批准：宽工具级规则会放行同工具的其他命令；
-    /// 作用域规则由 PermissionAwareToolExecutor 按 command/ruleContent 统一持久化。</summary>
+    /// <summary>TASK161 — AlwaysAllow 的规则持久化由执行器完成，处理器不写任何批准状态。</summary>
     [Fact]
-    public void Handler_AlwaysAllow_DoesNotApproveLocally() {
-        var manager = new FakePermissionManager();
-        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.AlwaysAllow), manager);
+    public void Handler_AlwaysAllow_ReturnsAlwaysAllow() {
+        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.AlwaysAllow));
 
-        handler.Confirm("Bash", "run tests");
+        var result = handler.Confirm("Bash", "[红灯ask] run build");
 
-        Assert.Empty(manager.PermanentApprovals);
-        Assert.Empty(manager.Approvals);
+        Assert.Equal(PermissionConfirmAction.AlwaysAllow, result.Action);
     }
 
-    /// <summary>TASK158 — AlwaysAllow 仍保留会话级危险等级批准（同等级本会话免二次确认），但不临时批准整工具。</summary>
+    /// <summary>Deny — 原样返回拒绝。</summary>
     [Fact]
-    public void Handler_AlwaysAllow_ApprovesDangerLevelOnly() {
-        var manager = new FakePermissionManager();
-        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.AlwaysAllow), manager);
-
-        handler.Confirm("Bash", "[红灯ask] run build");
-
-        Assert.Contains(manager.LevelApprovals, l => l == CommandDangerLevel.Execution);
-        Assert.Empty(manager.Approvals);
-    }
-
-    /// <summary>Deny — 不产生临时批准。</summary>
-    [Fact]
-    public void Handler_Deny_NoTemporaryApproval() {
-        var manager = new FakePermissionManager();
-        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.Deny), manager);
+    public void Handler_Deny_ReturnsDeny() {
+        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.Deny));
 
         Assert.Equal(PermissionConfirmAction.Deny, handler.Confirm("Bash", "run tests").Action);
-        Assert.Empty(manager.Approvals);
     }
 
-    /// <summary>prompt 携带 levelTag — 同步批准对应等级（CLI 先例）。</summary>
+    /// <summary>TASK161 — prompt 中的 levelTag 只用于展示，不再触发会话级等级批准。</summary>
     [Fact]
-    public void Handler_LevelTagInPrompt_ApprovesLevel() {
-        var manager = new FakePermissionManager();
-        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.Allow), manager);
+    public void Handler_LevelTagInPrompt_ReturnsAllowWithoutSideEffects() {
+        var handler = new TuiPermissionConfirmationHandler(new FakeBridge(PermissionConfirmAction.Allow));
 
-        handler.Confirm("Bash", "[红灯ask] run build");
+        var result = handler.Confirm("Bash", "[红灯ask] run build");
 
-        Assert.Contains(manager.LevelApprovals, l => l == CommandDangerLevel.Execution);
+        Assert.Equal(PermissionConfirmAction.Allow, result.Action);
     }
 
     /// <summary>固定动作假 bridge — handler 单元测试解耦 shell；捕获收到的触发原因规则内容（P5）。</summary>
@@ -352,7 +277,7 @@ public sealed class TuiPermissionConfirmationTests {
     [Fact]
     public void Handler_PassesRuleContentToBridge() {
         var bridge = new FakeBridge(PermissionConfirmAction.Allow);
-        var handler = new TuiPermissionConfirmationHandler(bridge, new FakePermissionManager());
+        var handler = new TuiPermissionConfirmationHandler(bridge);
 
         handler.Confirm("WebFetch", "是否允许访问？", "domain:example.com");
 

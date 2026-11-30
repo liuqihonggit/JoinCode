@@ -150,7 +150,6 @@ public class BashAstEscalationTests {
             Config = PermissionConfig.CreateDefault(),
             AutoApprovedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             AutoRejectedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            ApprovedLevels = []
         };
     }
 }

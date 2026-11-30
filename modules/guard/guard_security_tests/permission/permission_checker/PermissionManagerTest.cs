@@ -47,17 +47,17 @@ public sealed class PermissionManagerTest {
 
         await manager.ApproveToolPermanentlyAsync("Bash", "npm run build:*");
 
-        Assert.True(config.AutoApprovedTools.TryGetValue("Bash", out var rule));
-        Assert.Equal("npm run build:*", rule.RuleContent);
+        Assert.True(config.AutoApprovedTools.TryGetValue("Bash", out var group));
+        Assert.Equal("npm run build:*", group.Rules.Single().RuleContent);
     }
 
     private static PermissionConfig CreateConfigWithDangerousTools() {
         var config = PermissionConfig.CreateDefault();
         config.AutoApprovedTools = config.AutoApprovedTools
-            .SetItem(ShellToolNameEnumConstants.Bash, new ToolPermissionRule { ToolName = ShellToolNameEnumConstants.Bash, Description = "Bash" })
-            .SetItem(FileToolNameEnumConstants.FileEdit, new ToolPermissionRule { ToolName = FileToolNameEnumConstants.FileEdit, Description = "Edit" })
-            .SetItem(FileToolNameEnumConstants.FileWrite, new ToolPermissionRule { ToolName = FileToolNameEnumConstants.FileWrite, Description = "Write" })
-            .SetItem(NotebookToolNameEnumConstants.NotebookEdit, new ToolPermissionRule { ToolName = NotebookToolNameEnumConstants.NotebookEdit, Description = "Notebook" });
+            .Upsert(new ToolPermissionRule { ToolName = ShellToolNameEnumConstants.Bash, Description = "Bash" })
+            .Upsert(new ToolPermissionRule { ToolName = FileToolNameEnumConstants.FileEdit, Description = "Edit" })
+            .Upsert(new ToolPermissionRule { ToolName = FileToolNameEnumConstants.FileWrite, Description = "Write" })
+            .Upsert(new ToolPermissionRule { ToolName = NotebookToolNameEnumConstants.NotebookEdit, Description = "Notebook" });
         return config;
     }
 
@@ -92,7 +92,7 @@ public sealed class PermissionManagerTest {
     public async Task StripDangerousRulesAsync_仅含Bash_剥离1条() {
         var config = PermissionConfig.CreateDefault();
         config.AutoApprovedTools = config.AutoApprovedTools
-            .SetItem(ShellToolNameEnumConstants.Bash, new ToolPermissionRule { ToolName = ShellToolNameEnumConstants.Bash });
+            .Upsert(new ToolPermissionRule { ToolName = ShellToolNameEnumConstants.Bash });
         var (manager, _) = CreateManager(config);
 
         var count = await manager.StripDangerousRulesAsync();
@@ -225,28 +225,6 @@ public sealed class PermissionManagerTest {
         manager.RemoveTemporaryApproval(ShellToolNameEnumConstants.Bash);
         var result = await manager.CheckPermissionAsync(new PermissionRequest(ShellToolNameEnumConstants.Bash));
         result.IsGranted.Should().BeFalse();
-    }
-
-    #endregion
-
-    #region ApproveLevelTemporarily
-
-    [Fact]
-    public void ApproveLevelTemporarily_Execution_委托给Checker() {
-        var (manager, _) = CreateManager();
-
-        manager.ApproveLevelTemporarily(CommandDangerLevel.Execution);
-
-        // 不抛异常即通过;级别批准由 PermissionChecker 内部管理
-    }
-
-    [Fact]
-    public void ApproveLevelTemporarily_Safe_无效果() {
-        var (manager, _) = CreateManager();
-
-        manager.ApproveLevelTemporarily(CommandDangerLevel.Safe);
-
-        // Safe 无需批准,不抛异常即通过
     }
 
     #endregion

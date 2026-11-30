@@ -43,4 +43,77 @@ public sealed class ToolTimeoutNotifierTests {
 
         mailbox.HasPending("s-42").Should().BeFalse();
     }
+
+    /// <summary>最简唤醒目标 — 固定"是否在跑"与"是否受理开轮"</summary>
+    private sealed class StaticWakeTarget(bool running, bool accept = true) : IAgentWakeTarget {
+        private readonly bool _running = running;
+        private readonly bool _accept = accept;
+
+        /// <summary>收到的开轮文本</summary>
+        public List<string> Started { get; } = [];
+
+        /// <inheritdoc />
+        public bool IsTurnRunning(string sessionId) => _running;
+
+        /// <inheritdoc />
+        public bool TryStartTurn(string sessionId, string text) {
+            Started.Add(text);
+            return _accept;
+        }
+    }
+
+    [Fact]
+    public async Task NotifyWarning_Should_Open_Turn_When_Session_Idle() {
+        var mailbox = new SteerInputMailbox();
+        var waker = new AgentWaker();
+        var target = new StaticWakeTarget(running: false);
+        waker.Register("s-42", target);
+        var notifier = new ToolTimeoutNotifier(mailbox, waker: waker);
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+
+        await notifier.NotifyWarningAsync(info);
+
+        target.Started.Should().ContainSingle("空闲会话应直接开出 wakeup turn");
+        mailbox.HasPending("s-42").Should().BeFalse("同一提示不得既进邮箱又进新轮");
+    }
+
+    [Fact]
+    public async Task NotifyWarning_Should_Use_Mailbox_When_Turn_Running() {
+        var mailbox = new SteerInputMailbox();
+        var waker = new AgentWaker();
+        var target = new StaticWakeTarget(running: true);
+        waker.Register("s-42", target);
+        var notifier = new ToolTimeoutNotifier(mailbox, waker: waker);
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+
+        await notifier.NotifyWarningAsync(info);
+
+        target.Started.Should().BeEmpty("轮次在跑时由步首排空消费，不重复开轮");
+        mailbox.HasPending("s-42").Should().BeTrue("运行中必须落到 steer 邮箱");
+    }
+
+    [Fact]
+    public async Task NotifyKill_Should_Open_Turn_When_Session_Idle() {
+        var mailbox = new SteerInputMailbox();
+        var waker = new AgentWaker();
+        var target = new StaticWakeTarget(running: false);
+        waker.Register("s-42", target);
+        var notifier = new ToolTimeoutNotifier(mailbox, waker: waker);
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+
+        await notifier.NotifyKillAsync(info);
+
+        target.Started.Should().ContainSingle();
+        target.Started[0].Should().Contain("tool-killed");
+        mailbox.HasPending("s-42").Should().BeFalse();
+    }
+
+    /// <summary>构造一个已运行 35 秒的工具超时条目</summary>
+    private static ToolTimeoutInfo TimeoutInfo(string toolName, int pid) => new(
+        toolName,
+        pid,
+        null,
+        TimeSpan.FromSeconds(35),
+        TimeSpan.FromSeconds(30),
+        TimeSpan.FromMinutes(5));
 }

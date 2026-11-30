@@ -67,6 +67,9 @@ Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, Ca
 - 冷却：同 `(会话, 类别)` 500ms 窗口内只放行一次；计数 `StartedTurn/RunningNoop/Throttled/NoTarget/Rejected`。
 - 生产点：`FireAgentCompleted`（`AgentServiceImpl`）经后台 actor 投递，不阻塞完成路径。
 - 宿主接线：GUI `DshTurnRunner.TryWake` + `DshAgentWakeTarget`（`session/prompt` 首次受理时登记）。
+- 工具侧同样分档：`ToolTimeoutNotifier` 先取投递结果 —— `StartedTurn` 不再进邮箱（文本已是新轮输入）、
+  `RunningNoop` 落 steer 邮箱、`NoTarget/Rejected` 回退邮箱、`Throttled` 丢弃。这条解决了
+  "工具被转到后台后宿主已收轮、告警永远躺在邮箱里"的孤儿问题（`Hook超时` 只剩 `await` 出口的原始症状）。
 - TUI：`IReplEngine` 只有 `Submit`/`Interrupt`，没有 steer 通道，"忙"时开轮等于并发两条查询；
   必须等 TUI 补 steer 或明确"唤醒即新查询"的产品口径，暂不接。
 
@@ -102,6 +105,7 @@ CLI 工具走 `ISystemActuatorCommandContext.Interrupt()` 转后台并返回 `De
 | `CheckTimeouts` 只报一次（`WarnedAt` CAS 写回） | `SessionToolMap.StartMonitoring` 监控循环 | ✅ | ✅ 单测（连续两次 CheckTimeouts 第二次为空） |
 | `ToolTimeoutInfo.SessionId` + `ToolTimeoutNotifier` 优先读 `info.SessionId` | `ToolTimeoutNotifier.NotifyWarningAsync` | ✅ | ⏳ 需真实 exe 手动验收（ADR 0080），单测仅覆盖分支 |
 | `IAgentWaker`（空闲开轮，运行中不投递） | `FireAgentCompleted` 经后台 actor；GUI `DshTurnRunner.TryWake` + `DshAgentWakeTarget` | ✅ | ✅ 单测 9 条（无目标/在跑/空闲/冷却/跨类别/异常/注册表）+ GUI 2 条（空闲开轮、在跑拒绝） |
+| `ToolTimeoutNotifier` 分档投递（空闲开轮 / 运行中进邮箱 / 无目标回退） | `ToolTimeoutNotifier.NotifyWarningAsync` / `NotifyKillAsync` | ✅ | ✅ 单测 5 条（邮箱回退/空闲开轮/运行中进邮箱/KillThreshold 开轮） |
 | TUI 侧唤醒接线 | `EngineTurnClient` / `ReplShell`（需先补 steer 或定"唤醒即新查询"口径） | ❌ | ❌ |
 | 工具边界打断检查点（`Deferred` 结果） | 工具执行中间件 | ❌ | ❌ |
 | 同步 fork 默认后台化 | `ForkExecutionMiddleware` | ❌ | ❌ |

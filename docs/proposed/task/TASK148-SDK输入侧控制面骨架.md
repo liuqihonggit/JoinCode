@@ -98,7 +98,7 @@ Phase 0 无真机证据（未接线）；正确性由 12 条控制面单测证�
 
 ## 5. 本轮不做
 
-1. **`set_model`**：已调研，见 [TASK149](TASK149-set_model可行性调研.md)；能力已由
+1. **`set_model`**：已调研，见 [TASK155](TASK155-set_model可行性调研.md)；能力已由
    [TASK150](TASK150-运行时换模型与set_model接入.md) 打通并接入。调研结论是「能力先行」——
    运行时换模型**未打通**（请求层读 `ProviderConfig.ModelId`，全仓无运行时写入点；LLM 层不消费
    `IFastModeService`），`Rehydrate` 只是切换后的诚实提示、不是切换机制。骨架只是把它将来的接入

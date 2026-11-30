@@ -108,7 +108,7 @@ Anthropic 的认证头 —— 换的是**实现**，不只是字段。
 | `protocol` | 未声明协议在切换期被拒（§8.2） | `/vendor jev` 被拒、模型未变、文案带 `LLM-PROVIDER-DISABLED` |
 
 回归：`task150_set_model_probe.py`（7/7）与 `--scenario slash`（4/4）、`--scenario fast`（4/4）、
-`task153_tui_entry_probe.py`（两个场景）在同一基线上仍全过。
+`task156_tui_entry_probe.py`（两个场景）在同一基线上仍全过。
 
 全量：Host.Tests / Llm.Tests / Guard.Config.Tests / Composition.Tests / NativeTui.Host.Tests 全绿；
 StyleGate 与基线持平，两个顺序门禁双向一致（具体数字见 §9）。
@@ -121,7 +121,7 @@ StyleGate 与基线持平，两个顺序门禁双向一致（具体数字见 §9
 1. **端点跟随：语义本身还没修，但现在可观测。**
    - 已做：`/vendor` 成功输出多一行「实际生效端点」，被 `JCC_ENDPOINT` 钉住时写明来源；
      探针的 `switch` 场景因此在进程级能看到端点是「按环境变量保留」而不是「丢了」。
-   - 未做（另立 [TASK154](TASK154-切换时端点按用户配置解析.md)）：`ApplyEndpoint` 用的是
+   - 未做（另立 [TASK157](TASK157-切换时端点按用户配置解析.md)）：`ApplyEndpoint` 用的是
      `definition.DefaultEndpoint`，而 openai/anthropic 的定义默认端点是 `null` —— 用户在
      `settings.json` 的 `vendor.<name>.endpoint` 里配的自建网关端点在切换时**会被清空**，
      请求退回官方地址。要修需要给切换服务一个「目标供应商配置端点」的查询面。

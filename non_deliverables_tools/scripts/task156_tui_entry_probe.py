@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TASK153 真机探针：TUI 入口（打字）里的 `/model` 与 `/vendor` 是否影响后续回合。
+"""TASK156 真机探针：TUI 入口（打字）里的 `/model` 与 `/vendor` 是否影响后续回合。
 
 为什么需要它：control_request 与 -p 两条入口已有进程级证据，但 TUI 走的是另一条链路
 （ConPTY 键入 → REPL 命令分派 → 同一份 WorkflowConfig）。「调用同一个方法」不算证据。
@@ -8,9 +8,9 @@
 一条斜杠命令、再键入一条消息，最后比对服务端观测到的序列。
 
 用法：
-  python task153_tui_entry_probe.py                  # /model 场景
-  python task153_tui_entry_probe.py --scenario vendor # /vendor 场景（协议路径变化）
-  python task153_tui_entry_probe.py --keep-screen     # 打印最终屏幕（排查用）
+  python task156_tui_entry_probe.py                  # /model 场景
+  python task156_tui_entry_probe.py --scenario vendor # /vendor 场景（协议路径变化）
+  python task156_tui_entry_probe.py --keep-screen     # 打印最终屏幕（排查用）
 
 依赖：pywinpty、pyte（pip install pywinpty pyte）。
 退出码：0 = 断言全过；1 = 断言失败；2 = 环境/启动错误。
@@ -54,7 +54,7 @@ class RequestLog:
 
 def openai_chunk(content: str, finish: str | None = None) -> bytes:
     payload = {
-        "id": "chatcmpl-task153",
+        "id": "chatcmpl-task156",
         "object": "chat.completion.chunk",
         "created": int(time.time()),
         "model": START_MODEL,
@@ -70,7 +70,7 @@ def anthropic_sse() -> bytes:
             {
                 "type": "message_start",
                 "message": {
-                    "id": "msg_task153",
+                    "id": "msg_task156",
                     "type": "message",
                     "role": "assistant",
                     "model": "probe-model",
@@ -160,8 +160,8 @@ def tui_env(port: int) -> dict[str, str]:
             "JCC_VENDOR": "openai",
             "JCC_ENDPOINT": f"http://127.0.0.1:{port}",
             "JCC_SKIP_MODEL_FETCH": "1",
-            "OPENAI_API_KEY": "sk-task153-probe",
-            "ANTHROPIC_API_KEY": "sk-ant-task153-probe",
+            "OPENAI_API_KEY": "sk-task156-probe",
+            "ANTHROPIC_API_KEY": "sk-ant-task156-probe",
             "JCC_NO_MOUSE_TRACKING": "1",
             # 交互式主代理默认开轮次闸门（auto），要求模型收尾前调 round_gate 工具；
             # 桩服务端不会调工具，于是每轮重试 6 次后强制结束，第二句话就再也没机会发。

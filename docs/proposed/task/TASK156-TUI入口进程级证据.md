@@ -1,4 +1,4 @@
-# TASK153 — TUI 入口的进程级证据（`/model` 与 `/vendor` 真的影响下一轮请求）
+# TASK156 — TUI 入口的进程级证据（`/model` 与 `/vendor` 真的影响下一轮请求）
 
 > 承接 [TASK150](TASK150-运行时换模型与set_model接入.md) §7「未验：TUI 的选择器」与
 > [TASK151](TASK151-供应商切换运行期生效.md) §8。
@@ -14,8 +14,8 @@ ConPTY 键入 → REPL 输入框 → 命令分派 → 同一份 `WorkflowConfig`
 ## 2. 探针
 
 ```bash
-python non_deliverables_tools/scripts/task153_tui_entry_probe.py                 # /model
-python non_deliverables_tools/scripts/task153_tui_entry_probe.py --scenario vendor # /vendor
+python non_deliverables_tools/scripts/task156_tui_entry_probe.py                 # /model
+python non_deliverables_tools/scripts/task156_tui_entry_probe.py --scenario vendor # /vendor
 ```
 
 构成：mock 服务端（记录每个请求的 `model` 与协议路径）+ `winpty.PtyProcess` 起 TUI（120×40）+ `pyte` 读屏。

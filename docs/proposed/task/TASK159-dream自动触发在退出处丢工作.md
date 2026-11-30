@@ -32,6 +32,7 @@ D 锁改 25 小时前  → [DREAM-AUTO] fire                             PASS
 
 > 教训：三个 bug 里只有 ② 能靠单测发现（而且必须用真文件锁）。①③ 都必须**真进程 + 真回合**才现形。
 > 这正是 TASK126 §5.3 那条「没做的验收」的价值 —— 它不是补流程，是唯一能抓到 ①③ 的手段。
+> 而 ② 的回归测试自己在 CI 上翻车过一轮（用了不可写的盘根路径），根因与修法见 §4.4。
 
 ---
 
@@ -154,6 +155,30 @@ B  [DREAM-AUTO] fire sessions=5 prior=0
 C  阶段 B 没留下锁，阶段 C 无法证明时间门 —— 直接判 FAIL
 ```
 
+### 4.4 CI（Linux）首个红灯：测试自身的路径假设
+
+PR 首轮 CI 只有 `unit-tests / Unit - services` 红，正是判据 6 这两条：
+
+```
+Failed SaveAsync_WithRealFileOperationService_CompletesWithoutSelfDeadlock [3 ms]
+  Expected fs.FileExists(Path.Combine(dir, "tasks", task.Id + ".json")) to be True ... but found False
+Failed SaveAsync_TwiceInARow_DoesNotHoldLockAcrossCalls [32 ms]
+```
+
+本机（Windows）全绿、CI（Linux）两条红，**不是持久化坏了，是测试路径假设坏了**：
+
+- 跨进程租约文件是 `{目标路径}.jcclease`，由 `CrossProcessLock.TryCreate` 在目标同目录
+  `CreateDirectory` + `FileMode.CreateNew` 创建，走的是**物理**文件系统
+  （`FileLock.AcquireAsync` 没有 fs 参数，默认 `PhysicalFileSystem`）。
+- 测试原来用 `/dream-{guid}`：Windows 上 `Path.GetFullPath` 落到当前盘根（`D:\dream-…`），
+  普通用户默认可在盘根建目录 → 租约建成、测试绿，但顺手在盘根留了 10 个空目录（已清）；
+  Linux 上 `/` 只有 root 可写 → 租约创建失败 → `FileWriter` 把异常吞成 `FailureResult`
+  （`SaveAsync` 只记日志不抛）→ 断言只看得到「文件没落盘」，3 ms 就结束。
+- 修法：目录换成 `Path.GetTempPath()` 下唯一子目录，`finally` 里删掉，并给测试类加
+  JCC9001 豁免（理由：跨进程租约必须落真实磁盘，内存 fs 下拿不到真锁）。
+  改完本地 2/2 绿、盘根与临时目录都无残留；重新注入外层锁仍是两条 `TimeoutException`（§4.2），
+  说明换目录没有把回归锁变成摆设。
+
 ---
 
 ## 5. 施工中发现的旁支（不在本轮修）
@@ -163,3 +188,9 @@ C  阶段 B 没留下锁，阶段 C 无法证明时间门 —— 直接判 FAIL
    与 TASK126 §1 问② 里「排除当前会话」的意图有偏差，但不会误触（只是更晚触发）。探针的
    `sessions=6`（3 假 + 2 个上一轮的 + 2 个本轮的 − 1 个当前）就是这个现象的账。
 2. **`session-gate` 的计数口径**依赖上面那条，等①修好后 `pending` 的语义才与文档一致。
+3. **`FileWriter` 拿着注入的 fs，锁却走默认物理 fs**（§4.4 的根因）。`I*FileOperationService` 的
+   写/读/删/拷都先对目标路径取 `FileLock`，而 `FileLockService.AcquireAsync` 没有 `IFileSystem` 参数，
+   于是「内容写进内存 fs、租约落到真实磁盘」，两者根本不指向同一处 —— 锁保护不到它要保护的写。
+   修复要把 `FileLockService → FileLock → NamedMutexMailboxLock`（后者已有 `fs` 参数）贯通一层，
+   再让 `FileWriter`/`FileReader`/`FileEditor` 传 `_fs`。波及面比本单大，单独开单做。
+

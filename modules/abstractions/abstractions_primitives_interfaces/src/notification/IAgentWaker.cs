@@ -14,6 +14,8 @@ public enum WakeReason {
     AgentFailed,
     /// <summary>后台 shell 任务结束（到期交权后仍在后台跑的命令跑完了）</summary>
     BackgroundTaskCompleted,
+    /// <summary>用户在前台手动关闭了后台任务（面板/按钮），主代理必须知道它不会再出结果</summary>
+    BackgroundTaskCancelled,
 }
 
 /// <summary>

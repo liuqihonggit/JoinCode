@@ -65,7 +65,7 @@ internal static class BridgeServeCommand {
 
             // M8-8 后台任务事件泵 — 订阅 ForkCompleted/TeammateCompleted 直推 consumer（绕开回合作用域通道），
             // 每回合终态后全量快照 upsert；两查询面均可选（引擎未注册时泵为 null，零行为变化）
-            var backgroundPump = CreateBackgroundTaskPump(engine.Services);
+            var backgroundPump = CreateBackgroundTaskPump(engine.Services, engine.SessionId);
 
             // ADR 0165 / TASK136 — 会话级 ObjectId 共享，**每查询新建 SessionController + 主代理**：
             // 回合级状态（_hasSubstantiveOutput/_lastStopReason/_turnToolCalls 等）不得跨查询共享，
@@ -86,12 +86,20 @@ internal static class BridgeServeCommand {
 
     /// <summary>构造后台任务事件泵（M8-8）— 解析 fork/teammate 查询面（均引擎单例注册，可选），
     /// 任一可用即建泵；两者皆缺返回 null（协议无 background_task 事件流，TUI 面板空置）。</summary>
-    private static BackgroundTaskEventPump? CreateBackgroundTaskPump(IServiceProvider services) {
+    /// <param name="services">引擎服务容器</param>
+    /// <param name="sessionId">会话 ID（ADR 0172：用户关闭后台任务后按会话回灌主代理）</param>
+    private static BackgroundTaskEventPump? CreateBackgroundTaskPump(IServiceProvider services, string? sessionId) {
         var forkManager = services.GetService<IForkSubAgentManager>();
         var teammateExecutor = services.GetService<IInProcessTeammateTaskExecutor>();
-        return forkManager is not null || teammateExecutor is not null
-            ? new BackgroundTaskEventPump(forkManager, teammateExecutor)
-            : null;
+        if (forkManager is null && teammateExecutor is null)
+            return null;
+
+        return new BackgroundTaskEventPump(
+            forkManager,
+            teammateExecutor,
+            waker: services.GetService<IAgentWaker>(),
+            mailbox: services.GetService<ISteerInputMailbox>(),
+            sessionId: sessionId);
     }
 
     /// <summary>

@@ -154,6 +154,32 @@ internal sealed class JccChatSession : IJccChatSession {
         return false;
     }
 
+    /// <summary>
+    /// 用户在前台关闭了后台任务 → 回灌主代理（ADR 0172 §2）：空闲直接开会话轮，运行中进注入邮箱。
+    /// 主代理据此不会再等一个不会出结果的任务。
+    /// </summary>
+    /// <param name="sessionId">会话 ID</param>
+    /// <param name="kind">任务类别</param>
+    /// <param name="taskId">任务标识</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    public async Task NotifyBackgroundTaskCancelledAsync(string sessionId, string kind, string taskId, CancellationToken cancellationToken = default) {
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return;
+
+        var text = JoinCode.Abstractions.Interfaces.BackgroundEventTexts.UserCancelled(kind, taskId);
+        var mailbox = _services.GetService<ISteerInputMailbox>();
+        var waker = _services.GetService<IAgentWaker>();
+        if (waker is null) {
+            mailbox?.Enqueue(sessionId, text);
+            return;
+        }
+
+        var outcome = await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCancelled, text, cancellationToken);
+        // 已开轮 = 文本已是新轮输入；冷却中 = 同类事件已有投递。其余走邮箱保底
+        if (outcome is not (WakeOutcome.StartedTurn or WakeOutcome.Throttled))
+            mailbox?.Enqueue(sessionId, text);
+    }
+
     /// <summary>中断子代理当前 work（非终止）— 委托 teammateExecutor.InterruptTeammateAsync，teammate 进 idle 等 next prompt</summary>
     public async Task<bool> InterruptSubAgentAsync(string agentId, CancellationToken cancellationToken = default) {
         var teammateExecutor = _services.GetService<IInProcessTeammateTaskExecutor>();

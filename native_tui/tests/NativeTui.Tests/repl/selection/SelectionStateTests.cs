@@ -181,6 +181,60 @@ public sealed class SelectionStateTests
         Assert.Equal("abc", state.GetSelectedText(screen));
     }
 
+    /// <summary>双击落在宽字符 SpacerTail — 延续 cell 继承左侧 head 的字符类，
+    /// 必须回退到 head 选整段 CJK run，而不是把占位 cell 当空格选中。</summary>
+    [Fact]
+    public void DoubleClickCjkSpacerTail_SelectsWideCharacterRun()
+    {
+        var screen = CellScreenOf(16, "默认回复。");
+        var time = 0L;
+        var state = new SelectionState(() => time);
+
+        state.HandleMouse(LeftPress(1, 0), screen); // 默 的 SpacerTail
+        time = 100;
+        state.HandleMouse(LeftPress(1, 0), screen);
+        state.HandleMouse(LeftRelease(1, 0), screen);
+
+        Assert.Equal(new SelectionBounds(new SelectionPoint(0, 0), new SelectionPoint(7, 0)), state.Bounds!.Value);
+        Assert.Equal("默认回复", state.GetSelectedText(screen));
+    }
+
+    /// <summary>三击 CJK 行 — 行粒度整行，cell 提取跳过占位，不插入空格。</summary>
+    [Fact]
+    public void TripleClickCjk_SelectsWholeLineWithoutPlaceholders()
+    {
+        var screen = CellScreenOf(16, "默认回复。");
+        var time = 0L;
+        var state = new SelectionState(() => time);
+
+        state.HandleMouse(LeftPress(0, 0), screen);
+        state.HandleMouse(LeftPress(0, 0), screen);
+        state.HandleMouse(LeftPress(0, 0), screen);
+
+        Assert.Equal(SelectionGranularity.Line, state.Granularity);
+        Assert.Equal("默认回复。", state.GetSelectedText(screen));
+    }
+
+    /// <summary>双击 CJK 后拖拽 — 词粒度扩展同样走 cell 扫描：跨到标点 run / 下一段汉字时
+    /// 目标范围按 cell 边界取（不能按占位空格切成单字）。</summary>
+    [Fact]
+    public void DoubleClickDragCjk_ExtendsByCellWordBounds()
+    {
+        var screen = CellScreenOf(20, "默认回复。测试");
+        var time = 0L;
+        var state = new SelectionState(() => time);
+
+        state.HandleMouse(LeftPress(0, 0), screen);
+        state.HandleMouse(LeftPress(0, 0), screen);
+        Assert.Equal("默认回复", state.GetSelectedText(screen));
+
+        state.HandleMouse(LeftDrag(8, 0), screen); // 。 的 head
+        Assert.Equal("默认回复。", state.GetSelectedText(screen));
+
+        state.HandleMouse(LeftDrag(10, 0), screen); // 测 的 head
+        Assert.Equal("默认回复。测试", state.GetSelectedText(screen));
+    }
+
     /// <summary>时间窗外两次单击 — 断链重锚（App.tsx:598：500ms 窗口外 = 新链 → 字符模式）。</summary>
     [Fact]
     public void ClickOutsideTimeWindow_StartsFreshChain()

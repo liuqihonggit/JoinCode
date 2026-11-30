@@ -37,6 +37,34 @@ public sealed class PromptContextItemTests
     }
 
     [Fact]
+    public void Hovered_UsesUnderline_NonHoveredUsesDim()
+    {
+        var previous = Environment.GetEnvironmentVariable("JCC_FORCE_MOUSE_TRACKING");
+        Environment.SetEnvironmentVariable("JCC_FORCE_MOUSE_TRACKING", "1");
+        try
+        {
+            var item = new PromptContextItem(round: 1, promptChars: 12307, content: "提示词正文");
+            using var normalScreen = new Screen(cols: 140, rows: 1);
+
+            item.Render(normalScreen, new Rect(0, 0, 140, 1), Theme.Dark);
+            var normal = normalScreen.Styles.Get(normalScreen[0, 0].StyleId);
+            Assert.True(normal.Dim);
+            Assert.False(normal.Underline);
+
+            using var hoverScreen = new Screen(cols: 140, rows: 1);
+            item.IsHovered = true;
+            item.Render(hoverScreen, new Rect(0, 0, 140, 1), Theme.Dark);
+            var hovered = hoverScreen.Styles.Get(hoverScreen[0, 0].StyleId);
+            Assert.True(hovered.Underline);
+            Assert.False(hovered.Dim);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("JCC_FORCE_MOUSE_TRACKING", previous);
+        }
+    }
+
+    [Fact]
     public void HitTestId_IsUniquePerRound_AndPrefixMatched()
     {
         var first = new PromptContextItem(round: 1, promptChars: 10, content: "一");

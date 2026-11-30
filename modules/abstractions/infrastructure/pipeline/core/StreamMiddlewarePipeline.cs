@@ -122,30 +122,8 @@ public sealed class StreamMiddlewarePipeline<TContext, TEvent> {
         if (predicate(context))
             yield break;
 
-        var shouldBreak = false;
-        var enumerator = middleware.InvokeAsync(context, next, ct).GetAsyncEnumerator(ct);
-        try {
-            while (!shouldBreak) {
-                bool hasMore;
-                try {
-                    hasMore = await enumerator.MoveNextAsync().ConfigureAwait(false);
-                } catch (OperationCanceledException) {
-                    throw;
-                } catch (Exception ex) {
-                    handler(context, ex);
-                    shouldBreak = true;
-                    continue;
-                }
-
-                if (!hasMore) {
-                    shouldBreak = true;
-                    continue;
-                }
-
-                yield return enumerator.Current;
-            }
-        } finally {
-            await enumerator.DisposeAsync().ConfigureAwait(false);
+        await foreach (var evt in WrapWithErrorHandler(middleware, next, handler, context, ct).ConfigureAwait(false)) {
+            yield return evt;
         }
     }
 

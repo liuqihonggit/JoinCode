@@ -62,6 +62,9 @@ public sealed class VendorCommand : ChatCommandBase {
             foreach (var note in switched.Notes) {
                 TerminalHelper.WriteLine($"  {note}");
             }
+            // 端点是切换后唯一直观可见的「请求到底发去哪」凭据：此前只在单测里验过，
+            // 用户与探针都只能猜（TASK151 §8.1）。
+            TerminalHelper.WriteLine($"  端点: {DescribeEndpoint(config)}");
             return ChatCommandResult.Continue();
         }
 
@@ -98,6 +101,26 @@ public sealed class VendorCommand : ChatCommandBase {
             await configService.SetAsync(ConfigKeys.Profile, vendor, context.CancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// 实际生效端点的可读描述 — 空端点表示「走协议内置默认地址」，这是 openai/anthropic 定义的常态；
+    /// 被 <see cref="JccEnvVar.Endpoint"/> 钉住时要说清来源，否则用户会以为切换把端点弄丢了。
+    /// </summary>
+    private static string DescribeEndpoint(WorkflowConfig config) {
+        var endpoint = config.Provider?.Endpoint;
+        var protocol = config.Provider?.Protocol ?? "未知协议";
+        if (string.IsNullOrEmpty(endpoint)) {
+            return $"协议默认地址（{protocol}）";
+        }
+
+        return IsEndpointPinned()
+            ? $"{endpoint}（{JccEnvVar.Endpoint.ToValue()} 指定，切换不覆盖）"
+            : endpoint;
+    }
+
+    /// <summary>端点是否被环境变量钉住（本地 mock / 企业网关的显式覆盖）。</summary>
+    private static bool IsEndpointPinned()
+        => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(JccEnvVar.Endpoint.ToValue()));
 
     /// <summary>模型目录可空解析（catalog 缺失精简启动形态 — 切换降级不跟随默认模型）。</summary>
     private static IModelCatalog? ResolveCatalog(ChatCommandContext context) {

@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""TASK151 真机探针：验证 `/vendor` 切换能把**后续回合**的请求换成目标供应商的协议实现。
+"""TASK151 真机探针：`/vendor` 切换在运行期真正生效的证据收集器。
 
 为什么需要它：单元测试只能证明「切换服务把 Protocol/Endpoint/Definition 写进了共享 ProviderConfig」
 与「路由层按指纹重建内层」两半各自成立，拼不出「进程里切供应商后下一轮请求真的换了协议路径」。
-本脚本起一个同时说两种协议的服务端，记录每个 POST 的路径与关键请求头，
-再驱动 jcc 跑两个回合，中间插一条 `/vendor anthropic`，最后比对协议事实：
+本脚本起一个同时说两种协议的服务端，记录每个 POST 的路径、关键请求头与请求体里与「模型/推理力度」
+相关的字段，再驱动 jcc 跑回合，中间插斜杠命令，最后比对服务端看到的事实。
 
-  切换前 → POST …/chat/completions（OpenAI 协议实现）
-  切换后 → POST …/messages       （Anthropic 协议实现，带 x-api-key / anthropic-version）
+四个场景（--scenario）：
 
-修复前的事实正好相反：`/vendor` 只改 Vendor + ModelId，协议实现不变，
-第二个回合仍然是 chat/completions —— 于是新供应商的模型名被按旧协议发出去。
+  switch      openai → anthropic：路径由 chat/completions 变 /messages 且带 x-api-key（TASK151 判据 1）
+  roundtrip   openai → anthropic → openai：第三条请求回到 chat/completions（判据 2，回切）
+  effort      settings 里 effortLevel=max，切到 anthropic：请求体 thinking.budget_tokens 由 64000 降到 32000
+              （max 与 high 的差别只在这里可观测 —— OpenAI 侧 EffortToReasoningEffort(Max) 也映射成 "high"）
+  protocol    /vendor jev（协议 jev 未在 profile 声明）：切换被拒，后续请求仍是 openai 的模型
+
+修复前的事实正好相反：`/vendor` 只改 Vendor + ModelId，协议实现不变，第二个回合仍然是
+chat/completions —— 于是新供应商的模型名被按旧协议发出去。
 
 用法：
-  python task151_vendor_switch_probe.py                 # 跑切换场景并断言
-  python task151_vendor_switch_probe.py --server-only   # 只起服务端（手工调试）
-  python task151_vendor_switch_probe.py --keep-log      # 保留 jcc stderr（排查用）
+  python task151_vendor_switch_probe.py                     # switch 场景
+  python task151_vendor_switch_probe.py --scenario roundtrip
+  python task151_vendor_switch_probe.py --keep-log           # 保留 jcc stderr（排查用）
 
 退出码：0 = 断言全过；1 = 断言失败；2 = 环境/启动错误。
 """
@@ -25,6 +30,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -38,22 +45,39 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 JCC = REPO_ROOT / "artifacts" / "bin" / "JoinCode" / "Debug" / "net10.0" / "jcc.exe"
 
 TARGET_VENDOR = "anthropic"
+BACK_VENDOR = "openai"
+UNDECLARED_VENDOR = "jev"
+# effort 场景要两轮同协议才可比：起点 anthropic，切到「同为 anthropic 协议」的 deepseek。
+# 切回 openai 不行 —— OpenAI 侧 EffortToReasoningEffort(Max) 本身就是 "high"，降级看不出来。
+EFFORT_START_VENDOR = "anthropic"
+EFFORT_TARGET_VENDOR = "deepseek"
+START_MODEL = "gpt-4o-mini"
+BUDGET_MAX = 64000
+BUDGET_HIGH = 32000
+
+# 裁掉 jev 声明的匹配式 — 现实里 base.yaml 把 jev 也声明了，
+# 「供应商注册了、协议却没声明」只能靠裁剪 profile 复现。
+JEV_DECLARATION_PATTERN = re.compile("      - id: jev\\n        priority: 200\\n")
 
 
 class RequestLog:
-    """服务端观测到的请求事实 —— 每条记 (路径, 是否有 x-api-key, 是否有 anthropic-version)。"""
+    """服务端观测到的请求事实 —— 路径、认证头、以及请求体里与模型/推理力度相关的字段。"""
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.requests: list[dict] = []
 
-    def record(self, path: str, headers) -> None:
+    def record(self, path: str, headers, body: dict) -> None:
+        thinking = body.get("thinking") if isinstance(body.get("thinking"), dict) else {}
         with self.lock:
             self.requests.append(
                 {
                     "path": path,
                     "api_key_header": headers.get("x-api-key") is not None,
                     "anthropic_version": headers.get("anthropic-version"),
+                    "model": body.get("model"),
+                    "reasoning_effort": body.get("reasoning_effort"),
+                    "budget_tokens": thinking.get("budget_tokens"),
                 }
             )
 
@@ -62,7 +86,7 @@ class RequestLog:
             return list(self.requests)
 
 
-def openai_chunk(content: str, finish: str | None = None) -> bytes:
+def openai_chunk(content: str, finish: str | None = None, usage: dict | None = None) -> bytes:
     payload = {
         "id": "chatcmpl-task151",
         "object": "chat.completion.chunk",
@@ -70,6 +94,8 @@ def openai_chunk(content: str, finish: str | None = None) -> bytes:
         "model": "probe-model",
         "choices": [{"index": 0, "delta": ({"content": content} if content else {}), "finish_reason": finish}],
     }
+    if usage is not None:
+        payload["usage"] = usage
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode("utf-8")
 
 
@@ -124,15 +150,25 @@ def make_handler(log: RequestLog):
 
         def do_POST(self):  # noqa: N802
             length = int(self.headers.get("Content-Length") or 0)
-            if length:
-                self.rfile.read(length)
-            log.record(self.path, self.headers)
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                body = json.loads(raw)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                body = {}
+            log.record(self.path, self.headers, body if isinstance(body, dict) else {})
 
             path = self.path.split("?")[0].rstrip("/")
             if path.endswith("/messages"):
-                body = anthropic_sse()
+                payload = anthropic_sse()
             elif path.endswith("/chat/completions"):
-                body = openai_chunk("ok") + openai_chunk("", finish="stop") + b"data: [DONE]\n\n"
+                usage = {
+                    "prompt_tokens": 10,
+                    "completion_tokens": 1,
+                    "total_tokens": 11,
+                    "prompt_cache_hit_tokens": 0,
+                    "prompt_cache_miss_tokens": 0,
+                }
+                payload = openai_chunk("ok") + openai_chunk("", finish="stop", usage=usage) + b"data: [DONE]\n\n"
             else:
                 self.send_response(404)
                 self.send_header("Content-Length", "0")
@@ -145,7 +181,7 @@ def make_handler(log: RequestLog):
             self.send_header("Connection", "close")
             self.end_headers()
             try:
-                self.wfile.write(body)
+                self.wfile.write(payload)
                 self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 pass
@@ -159,18 +195,101 @@ def pick_free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def jcc_env(port: int) -> dict[str, str]:
+def write_isolated_settings(config_dir: Path, port: int, effort_level: str | None, start_vendor: str) -> None:
+    """隔离配置目录 — 不碰用户真实的 ~/.jcc。
+
+    两件事必须做到：
+    1. vendor 节点写全（注册表从 settings.json 的 vendor 段构建，缺了会变成「未知供应商」）；
+    2. 需要停在 max 的场景直接写 effortLevel —— `/effort max` 会先校验模型能力、
+       而本仓没有任何模型声明 maxEffort，命令路径必然降级，写不出「起点是 max」的前置条件。
+    """
+    endpoint = f"http://127.0.0.1:{port}"
+    settings: dict = {
+        "vendor": {
+            "openai": {
+                "provider": "openai",
+                "protocol": "openai-compatible",
+                "model": START_MODEL,
+                "endpoint": endpoint,
+                "apiKeyEnvVar": "OPENAI_API_KEY",
+                "models": [],
+                "modelsEndpoint": "models",
+            },
+            "anthropic": {
+                "provider": "anthropic",
+                "protocol": "anthropic",
+                "model": "claude-sonnet-probe",
+                "endpoint": endpoint,
+                "apiKeyEnvVar": "ANTHROPIC_API_KEY",
+                "models": [],
+                "modelsEndpoint": "models",
+            },
+            "deepseek": {
+                "provider": "deepseek",
+                "protocol": "anthropic",
+                "model": "deepseek-probe-model",
+                "endpoint": endpoint,
+                "apiKeyEnvVar": "DEEPSEEK_API_KEY",
+                "models": [],
+                "modelsEndpoint": "models",
+            },
+            "jev": {
+                "provider": "jev",
+                "protocol": "jev",
+                "model": "jev-probe-model",
+                "endpoint": endpoint,
+                "apiKeyEnvVar": "JEV_API_KEY",
+                "models": [],
+                "modelsEndpoint": "models",
+            },
+        },
+        # effortLevel 与 profile 都在 current 段（CurrentSettings），写顶层读不到 ——
+        # 这正是本探针第一版「起点 max」抓不到的原因。
+        "current": {"profile": start_vendor, **({"effortLevel": effort_level} if effort_level else {})},
+        "autoFetchModels": False,
+    }
+    config_dir.mkdir(parents=True, exist_ok=True)
+    (config_dir / "settings.json").write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def write_protocol_profile(config_dir: Path) -> None:
+    """裁掉 jev 声明的 profile overlay（TASK151 §8.2 的进程级前置条件）。
+
+    为什么要自己造一个 profile：base.yaml 把 jev 也声明了，现实里不会出现「供应商注册了、
+    协议却没声明」的默认组合。`excludes` 是 profile 的正式能力，用它把 jev 摘掉，
+    就能在没有源码改动的前提下复现「切到未声明协议」这条路。
+    """
+    # 覆盖内嵌 base（默认装配用的就是它）：外部同名文件整体替换内嵌版本，
+    # 所以要把原文件读出来再补一条 excludes，不能只写增量。
+    profile_dir = config_dir / "profiles"
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    source = REPO_ROOT / "resources" / "profiles" / "base.yaml"
+    text = source.read_text(encoding="utf-8")
+    # 直接删声明行而不是用 excludes：excludes 对 contract=provider 的声明型节点不生效
+    # （文件末尾追加 excludes 后 --dump-profile 里 jev 依旧存在），这是框架现状，记录在 TASK151 §8.5。
+    trimmed, removed = JEV_DECLARATION_PATTERN.subn("", text)
+    if removed != 1:
+        raise SystemExit(f"[probe] 裁剪 base.yaml 失败：期望删除 1 处 jev 声明，实际 {removed} 处")
+    (profile_dir / "base.yaml").write_text(trimmed, encoding="utf-8")
+
+
+def jcc_env(port: int, config_dir: Path, scenario: str) -> dict[str, str]:
     env = os.environ.copy()
     env.update(
         {
             "JCC_ALLOW_DIRECT_FALLBACK": "1",
-            "JCC_VENDOR": "openai",
+            "JCC_VENDOR": EFFORT_START_VENDOR if scenario == "effort" else "openai",
             # 端点钉在本地服务端：切换不该把它改回官方地址（这正是 ApplyEndpoint 的保留分支）。
             # 协议仍会跟着供应商换，因此两条路径的形状差异就是本探针的判据。
             "JCC_ENDPOINT": f"http://127.0.0.1:{port}",
+            "JCC_APP_DATA_FOLDER": str(config_dir),
             "JCC_SKIP_MODEL_FETCH": "1",
+            # protocol 场景用裁剪后的 profile 目录（去掉 jev 声明），其余场景用默认。
+            **({"JCC_PROFILE_DIR": str(config_dir / "profiles")} if scenario == "protocol" else {}),
             "OPENAI_API_KEY": "sk-task151-probe",
             "ANTHROPIC_API_KEY": "sk-ant-task151-probe",
+            "JEV_API_KEY": "sk-jev-task151-probe",
+            "DEEPSEEK_API_KEY": "sk-deepseek-task151-probe",
         }
     )
     return env
@@ -207,7 +326,7 @@ def turn_count(events: list[dict]) -> int:
     return sum(1 for e in events if e["type"] == "result")
 
 
-def run_probe(port: int) -> tuple[list[dict], int]:
+def run_probe(port: int, scenario: str, config_dir: Path) -> tuple[list[dict], int]:
     cmd = [
         str(JCC),
         "--input-format",
@@ -215,14 +334,15 @@ def run_probe(port: int) -> tuple[list[dict], int]:
         "--output-format",
         "stream-json",
         "--model",
-        "gpt-4o-mini",
+        START_MODEL,
     ]
+
     # stderr 必须落文件：jcc 的日志足以写满管道缓冲，把进程卡死在写 stderr 上。
     err_file = tempfile.TemporaryFile(mode="w+b")
     proc = subprocess.Popen(
         cmd,
         cwd=str(REPO_ROOT),
-        env=jcc_env(port),
+        env=jcc_env(port, config_dir, scenario),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=err_file,
@@ -256,17 +376,30 @@ def run_probe(port: int) -> tuple[list[dict], int]:
         write_line({"type": "user", "message": {"role": "user", "content": text}})
         return wait_until(events, lambda e: turn_count(e) > before, timeout)
 
-    def send_command(text: str, settle: float = 4.0) -> None:
+    def send_command(text: str, settle: float = 5.0) -> None:
         """斜杠命令不一定产生 result 消息，只等一小段时间让它落地。"""
         before = turn_count(events)
         write_line({"type": "user", "message": {"role": "user", "content": text}})
         wait_until(events, lambda e: turn_count(e) > before, settle)
 
-    if not send_turn("第一轮：切换前回答一行"):
-        print("[probe] 第一轮超时", file=sys.stderr)
-    send_command(f"/vendor {TARGET_VENDOR}")
-    if not send_turn("第二轮：切换供应商后回答一行"):
-        print("[probe] 第二轮超时", file=sys.stderr)
+    if scenario == "protocol":
+        # 只有这一条不切到 anthropic：要验的是「未声明协议被拒」，切成功了反而验不到。
+        if not send_turn("第一轮：切换前回答一行"):
+            print("[probe] 第一轮超时", file=sys.stderr)
+        send_command(f"/vendor {UNDECLARED_VENDOR}")
+        if not send_turn("第二轮：被拒之后回答一行"):
+            print("[probe] 第二轮超时", file=sys.stderr)
+    else:
+        if not send_turn("第一轮：切换前回答一行"):
+            print("[probe] 第一轮超时", file=sys.stderr)
+        target = EFFORT_TARGET_VENDOR if scenario == "effort" else TARGET_VENDOR
+        send_command(f"/vendor {target}")
+        if not send_turn("第二轮：切换供应商后回答一行"):
+            print("[probe] 第二轮超时", file=sys.stderr)
+        if scenario == "roundtrip":
+            send_command(f"/vendor {BACK_VENDOR}")
+            if not send_turn("第三轮：切回原供应商后回答一行"):
+                print("[probe] 第三轮超时", file=sys.stderr)
 
     try:
         proc.stdin.close()
@@ -290,31 +423,76 @@ def has_type_control_response(events: list[dict]) -> bool:
     return has_type(events, "control_response")
 
 
-def assert_protocol_switched(requests: list[dict]) -> bool:
-    """判据：切换前只出现 chat/completions，切换后出现 /messages，且后者带 anthropic 头。"""
-    if len(requests) < 2:
-        print(f"[probe] FAIL 服务端只收到 {len(requests)} 个请求，无法判断切换是否生效")
-        return False
+def head_request(requests: list[dict], index: int) -> dict | None:
+    return requests[index] if len(requests) > index else None
 
-    first = requests[0]
-    print(f"[probe] 请求#1 path={first['path']}")
-    if "chat/completions" not in first["path"]:
-        print("[probe] FAIL 第一轮不是 OpenAI 协议路径 —— 起点就不对，后面无从比较")
-        return False
 
-    anthropic_requests = [r for r in requests[1:] if r["path"].split("?")[0].rstrip("/").endswith("/messages")]
-    print(f"[probe] 切换后请求数={len(requests) - 1} 其中 messages 路径={len(anthropic_requests)}")
-    for request in requests[1:]:
-        print(f"  [probe] path={request['path']} x-api-key={request['api_key_header']} "
-              f"anthropic-version={request['anthropic_version']}")
+def describe(requests: list[dict]) -> None:
+    for i, request in enumerate(requests, start=1):
+        print(
+            f"  [probe] #{i} path={request['path']} model={request['model']} "
+            f"reasoning_effort={request['reasoning_effort']} budget_tokens={request['budget_tokens']} "
+            f"x-api-key={request['api_key_header']}"
+        )
 
-    if not anthropic_requests:
-        print("[probe] FAIL 切换后仍是旧协议路径 —— /vendor 没有换掉协议实现")
-        return False
-    if not anthropic_requests[0]["api_key_header"]:
-        print("[probe] FAIL Anthropic 请求缺少 x-api-key 头 —— 认证方式没跟着协议换")
-        return False
-    return True
+
+def check_switch(requests: list[dict]) -> list[tuple[str, bool, str]]:
+    first, second = head_request(requests, 0), head_request(requests, 1)
+    return [
+        ("第一轮走 OpenAI 协议路径", bool(first) and "chat/completions" in first["path"], f"#1={first and first['path']}"),
+        (
+            "切换后协议实现换成 Anthropic（判决性）",
+            bool(second) and second["path"].split("?")[0].rstrip("/").endswith("/messages"),
+            f"#2={second and second['path']}",
+        ),
+        ("Anthropic 请求带 x-api-key", bool(second) and second["api_key_header"], f"#2 x-api-key={second and second['api_key_header']}"),
+    ]
+
+
+def check_roundtrip(requests: list[dict]) -> list[tuple[str, bool, str]]:
+    def shape(request: dict | None) -> str:
+        if not request:
+            return "(缺失)"
+        return "anthropic" if request["path"].split("?")[0].rstrip("/").endswith("/messages") else "openai"
+
+    first, second, third = head_request(requests, 0), head_request(requests, 1), head_request(requests, 2)
+    return [
+        ("第一轮 openai", shape(first) == "openai", shape(first)),
+        ("切到 anthropic 后协议变了", shape(second) == "anthropic", shape(second)),
+        ("切回 openai 后协议回到原样（判决性：回切不是单向）", shape(third) == "openai", shape(third)),
+        ("取到三条协议各异的请求", len(requests) >= 3, f"请求数={len(requests)}"),
+    ]
+
+
+def check_effort(requests: list[dict]) -> list[tuple[str, bool, str]]:
+    first, second = head_request(requests, 0), head_request(requests, 1)
+    return [
+        ("起点 effort=max（Anthropic 侧预算 64000 是 max 的展开值）", bool(first) and first["budget_tokens"] == BUDGET_MAX,
+         f"#1 budget_tokens={first and first['budget_tokens']}"),
+        (
+            "切到不支持 max 的供应商后降为 high（判决性：64000 → 32000）",
+            bool(second) and second["budget_tokens"] == BUDGET_HIGH,
+            f"#2 budget_tokens={second and second['budget_tokens']}",
+        ),
+        ("降级没把模型换掉", bool(second) and second["model"] is not None, f"#2 model={second and second['model']}"),
+    ]
+
+
+def check_protocol(requests: list[dict], events: list[dict], start_model: str) -> list[tuple[str, bool, str]]:
+    first, second = head_request(requests, 0), head_request(requests, 1)
+    rejected = any(
+        "LLM-PROVIDER-DISABLED" in (event.get("raw") or "") or "未在 profile" in (event.get("raw") or "")
+        for event in events
+    )
+    return [
+        ("第一轮 openai 正常", bool(first) and "chat/completions" in first["path"], f"#1={first and first['path']}"),
+        (
+            "未声明协议被切换期拒绝（判决性：模型没变）",
+            bool(second) and second["model"] == start_model,
+            f"#2 model={second and second['model']} 期望 {start_model}",
+        ),
+        ("拒绝原因出现在进程输出里", rejected, f"命中={rejected}"),
+    ]
 
 
 def summarize(events: list[dict]) -> None:
@@ -324,7 +502,7 @@ def summarize(events: list[dict]) -> None:
                 if "供应商" in line or "PROVIDER-ROUTE" in line or "LLM-PROVIDER" in line:
                     print(f"  [stderr] {line}")
         elif event["type"] == "non-json":
-            print(f"  [non-json] {event['raw'][:120]}")
+            print(f"  [non-json] {event['raw'][:160]}")
         elif event["type"] == "result":
             payload = event["message"]
             print(f"  [result] subtype={payload.get('subtype')} is_error={payload.get('is_error')}")
@@ -332,8 +510,15 @@ def summarize(events: list[dict]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--scenario",
+        choices=["switch", "roundtrip", "effort", "protocol"],
+        default="switch",
+        help="switch=协议跟随；roundtrip=回切；effort=max 降级；protocol=未声明协议拒绝",
+    )
     parser.add_argument("--server-only", action="store_true", help="只起服务端（手工调试）")
     parser.add_argument("--keep-log", action="store_true", help="保留 jcc stderr")
+    parser.add_argument("--keep-config", action="store_true", help="保留临时配置目录（排查用）")
     args = parser.parse_args()
 
     if not JCC.exists():
@@ -346,6 +531,18 @@ def main() -> int:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     print(f"[probe] 服务端就绪 http://127.0.0.1:{port}")
 
+    config_dir = Path(tempfile.mkdtemp(prefix=f"task151-{args.scenario}-"))
+    write_isolated_settings(
+        config_dir,
+        port,
+        "max" if args.scenario == "effort" else None,
+        EFFORT_START_VENDOR if args.scenario == "effort" else "openai",
+    )
+    print(f"[probe] 隔离配置目录 {config_dir}")
+
+    if args.scenario == "protocol":
+        write_protocol_profile(config_dir)
+
     if args.server_only:
         try:
             while True:
@@ -354,25 +551,39 @@ def main() -> int:
             return 0
 
     try:
-        events, exit_code = run_probe(port)
+        events, exit_code = run_probe(port, args.scenario, config_dir)
     finally:
         time.sleep(0.3)
         server.shutdown()
 
     requests = log.snapshot()
-    print(f"[probe] 进程退出码={exit_code}")
+    print(f"[probe] 进程退出码={exit_code} 服务端收到 {len(requests)} 个请求")
+    describe(requests)
     summarize(events)
 
-    passed = assert_protocol_switched(requests)
-    if exit_code != 0:
-        print(f"[probe] FAIL 进程未正常退出（{exit_code}）")
-        passed = False
+    if args.scenario == "roundtrip":
+        checks = check_roundtrip(requests)
+    elif args.scenario == "effort":
+        checks = check_effort(requests)
+    elif args.scenario == "protocol":
+        checks = check_protocol(requests, events, START_MODEL)
+    else:
+        checks = check_switch(requests)
+    checks.append(("进程正常退出", exit_code == 0, f"exit={exit_code}"))
+
+    passed = True
+    for name, ok, detail in checks:
+        print(f"[probe] {'PASS' if ok else 'FAIL'} {name} — {detail}")
+        passed = passed and ok
 
     if args.keep_log:
         for event in events:
             if event["type"] == "stderr":
                 Path(tempfile.gettempdir(), "task151_jcc_stderr.log").write_text(event["raw"], encoding="utf-8")
                 print(f"[probe] stderr 已写入 {tempfile.gettempdir()}/task151_jcc_stderr.log")
+
+    if not args.keep_config:
+        shutil.rmtree(config_dir, ignore_errors=True)
 
     print("[probe] PASS" if passed else "[probe] FAIL")
     return 0 if passed else 1

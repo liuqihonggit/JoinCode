@@ -66,8 +66,12 @@ Auto 不注入 / 无提供者原样返回）。
 
 ## 5. 仍未闭合
 
-- **effort 只有单测证据。** 探针的判据是请求体的 `model`；`effort` 落在请求的其他字段上，
-  本仓 mock 服务端没有对应的观测口径，因此未取得进程级证据。
+- ~~effort 只有单测证据~~ → **2026-11-30 已取得进程级证据**。
+  观测口径是 Anthropic 请求体的 `thinking.budget_tokens`：max = 64000、high = 32000
+  （`ChatOptions.EffortToBudgetTokens`）。探针 `task151_vendor_switch_probe.py --scenario effort`
+  的序列是 64000 → 32000，见 [TASK151](TASK151-供应商切换运行期生效.md) §7。
+  <br>为什么不用 OpenAI 侧：`EffortToReasoningEffort(Max)` 本身映射成 `"high"`，
+  max 与 high 在请求体上**不可区分**，所以 effort 降级的判据只能落在 Anthropic 的预算字段上。
 - **`IExecutionSettingsProvider` 走服务定位（`_serviceProvider.GetService`）**：`QueryEngine`
   构造期注入会与 `ExecutionSettingsProvider → WorkflowConfig` 形成装配顺序约束；这里沿用该类
   已有的「管道延迟解析」先例。若要改成构造注入，需要先确认 DI 图里没有环。

@@ -155,6 +155,87 @@ public class ProviderSwitchServiceTests {
             "两个入口都靠 SetPrimaryModel 同步 Actor 台账，漏了会出现「显示 A、请求用 B」");
     }
 
+    /// <summary>
+    /// 协议未在 profile 声明 → 切换期就拒绝。
+    /// <para>请求期（LLM 层的 LlmProviderDeclaration）也会拒，但那时配置已经写完了，
+    /// 用户看到「已切换」再看到下一轮报错，会以为是自己操作错了。</para>
+    /// </summary>
+    [Fact]
+    public async Task SwitchTo_ProtocolNotDeclaredInProfile_Should_RejectBeforeTouchingConfig() {
+        var config = Config();
+        var gate = new StubProtocolEnablement(disabled: [ProtocolKind.Anthropic]);
+        await using var service = new ProviderSwitchService(config, Registry(), protocolEnablement: gate);
+
+        var result = service.SwitchTo("anthropic");
+
+        result.Applied.Should().BeFalse();
+        result.Error.Should().Contain("anthropic").And.Contain("声明", "要告诉用户去哪里补声明");
+        config.Provider.Vendor.Should().Be("openai", "拒绝不能半生效");
+        config.Provider.Protocol.Should().Be("openai-compatible");
+        config.Provider.ModelId.Should().Be("gpt-4o");
+        config.Provider.Definition?.ProviderName.Should().Be("openai");
+    }
+
+    [Fact]
+    public async Task SwitchTo_ProtocolDeclared_Should_Apply() {
+        var config = Config();
+        await using var service = new ProviderSwitchService(config, Registry(), protocolEnablement: new StubProtocolEnablement());
+
+        var result = service.SwitchTo("anthropic");
+
+        result.Applied.Should().BeTrue();
+        config.Provider.Protocol.Should().Be("anthropic");
+    }
+
+    /// <summary>新模型不支持 max effort → 降为 high（与 set_model 的降级同口径，只降一档）。</summary>
+    [Fact]
+    public async Task SwitchTo_WhenNewModelLacksMaxEffort_Should_DowngradeToHigh() {
+        var config = Config();
+        var effort = new RecordingEffortLevelSetting { Current = EffortLevel.Max };
+        await using var service = new ProviderSwitchService(config, Registry(), effortLevel: effort);
+
+        var result = service.SwitchTo("no-max");
+
+        result.Applied.Should().BeTrue();
+        effort.Current.Should().Be(EffortLevel.High, "max 在发请求时是硬编码的大预算，不支持的模型会直接报错");
+        effort.SetCalls.Should().Be(1);
+        result.Notes.Should().Contain(note => note.Contains("max effort"));
+    }
+
+    [Fact]
+    public async Task SwitchTo_WhenNewModelSupportsMaxEffort_Should_KeepMax() {
+        var config = Config();
+        var effort = new RecordingEffortLevelSetting { Current = EffortLevel.Max };
+        await using var service = new ProviderSwitchService(config, Registry(), effortLevel: effort);
+
+        service.SwitchTo("max-ok");
+
+        effort.Current.Should().Be(EffortLevel.Max);
+        effort.SetCalls.Should().Be(0, "支持 max 的模型不该被无谓降级");
+    }
+
+    [Fact]
+    public async Task SwitchTo_WhenEffortBelowMax_Should_NotTouchIt() {
+        var config = Config();
+        var effort = new RecordingEffortLevelSetting { Current = EffortLevel.Medium };
+        await using var service = new ProviderSwitchService(config, Registry(), effortLevel: effort);
+
+        service.SwitchTo("no-max");
+
+        effort.Current.Should().Be(EffortLevel.Medium, "只处理「停在 max」这一种情况，其余是用户自己的选择");
+        effort.SetCalls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SwitchTo_WithoutEffortChannel_Should_NotThrow() {
+        var config = Config();
+        await using var service = new ProviderSwitchService(config, Registry());
+
+        var result = service.SwitchTo("no-max");
+
+        result.Applied.Should().BeTrue("没有 effort 通道（精简装配）不该让切换失败");
+    }
+
     private static WorkflowConfig Config() => new() {
         Provider = new ProviderConfig {
             Vendor = "openai",
@@ -177,6 +258,8 @@ public class ProviderSwitchServiceTests {
                 ["openai"] = new OpenAiCompatibleProviderDefinition(new ModelConfigLoader(), "openai", "OPENAI_API_KEY"),
                 ["anthropic"] = new AnthropicCompatibleProviderDefinition(new ModelConfigLoader(), "anthropic", "ANTHROPIC_API_KEY"),
                 ["no-fast"] = new NoFastDefinition(),
+                ["no-max"] = new CapabilityDefinition("no-max", supportsMax: false),
+                ["max-ok"] = new CapabilityDefinition("max-ok", supportsMax: true),
             };
 
         public IProviderDefinition? TryGet(string providerName) => _definitions.GetValueOrDefault(providerName);
@@ -202,6 +285,52 @@ public class ProviderSwitchServiceTests {
         public string GetChatEndpoint(ProviderConfig config) => "chat/completions";
         public void ConfigureHttpClient(HttpClient client, ProviderConfig config) { }
         public bool SupportsFastMode(string modelId) => false;
+    }
+
+    /// <summary>能力可配的定义 — 只用来锁「max effort 降级」的判据。</summary>
+    private sealed class CapabilityDefinition(string name, bool supportsMax) : IProviderDefinition {
+        public VendorKind Vendor => VendorKind.OpenAi;
+        public ProtocolKind Protocol => ProtocolKind.OpenAiCompatible;
+        public string ProviderName => name;
+        public string DisplayName => name;
+        public string DefaultModelId => $"{name}-model";
+        public string DefaultFastModelId => $"{name}-fast";
+        public string? DefaultEndpoint => $"https://{name}.example/v1";
+        public IEnumerable<ModelEntry> AvailableModels => [];
+        public string? ResolveApiKeyFromEnv() => "sk-test";
+        public string? ApiKeyEnvironmentVariable => "TEST_API_KEY";
+        public string? EndpointEnvironmentVariable => null;
+        public bool IsValid(ProviderConfig config) => true;
+        public string GetBaseUrl(ProviderConfig config) => config.Endpoint ?? string.Empty;
+        public string GetChatEndpoint(ProviderConfig config) => "chat/completions";
+        public void ConfigureHttpClient(HttpClient client, ProviderConfig config) { }
+        public bool SupportsMaxEffort(string modelId) => supportsMax;
+    }
+
+    /// <summary>协议启用判定桩 — 默认全启用，可指定禁用集合。</summary>
+    private sealed class StubProtocolEnablement(params ProtocolKind[] disabled) : IProtocolEnablement {
+        public bool IsEnabled(ProtocolKind protocol) => !disabled.Contains(protocol);
+
+        public bool TryDescribeDisabled(ProtocolKind protocol, out string reason) {
+            if (IsEnabled(protocol)) {
+                reason = string.Empty;
+                return false;
+            }
+
+            reason = $"协议 '{protocol.ToValue()}' 未在 profile 消费点 'llm-providers' 中声明，已按配置拒绝。处置: 在 resources/profiles/base.yaml 补节点声明。";
+            return true;
+        }
+    }
+
+    /// <summary>努力级别通道记录桩 — 只关心「当前值」与「被写过几次」。</summary>
+    private sealed class RecordingEffortLevelSetting : IEffortLevelSetting {
+        public EffortLevel Current { get; set; } = EffortLevel.Auto;
+        public int SetCalls { get; private set; }
+
+        public void Set(EffortLevel level) {
+            SetCalls++;
+            Current = level;
+        }
     }
 
     /// <summary>IFastModeService 记录桩 — 只关心「谁被叫过、叫成什么」。</summary>

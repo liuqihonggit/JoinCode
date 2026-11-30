@@ -41,6 +41,11 @@ public sealed record ToolLifecycleInfo(
     /// </summary>
     public DateTime? KillNotifiedAt { get; init; }
 
+    /// <summary>
+    /// 后台任务句柄 — 命令已转后台时回填，到期待决事件随行带出，主代理可直接兑换终止（ADR 0172）
+    /// </summary>
+    public string? BackgroundTaskId { get; init; }
+
     /// <summary>map 内部索引键 — 有实例键用实例键，否则退化为工具名</summary>
     public string Key => InstanceId ?? ToolName;
 
@@ -133,6 +138,26 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <summary>构造工具注册名 — 统一命名格式，供注册方和查找方共用</summary>
     public static string BuildToolName(string command) =>
         $"bash:{command[..Math.Min(50, command.Length)]}";
+
+    /// <summary>
+    /// 回填后台任务句柄 — 命令转后台后调用，使"到期待决"事件能带上可直接兑换的终止句柄（ADR 0172）
+    /// </summary>
+    /// <param name="keyOrToolName">实例键或工具名</param>
+    /// <param name="backgroundTaskId">后台任务 ID</param>
+    /// <returns>回填成功返回 true；条目不存在返回 false</returns>
+    public bool TrySetBackgroundTaskId(string keyOrToolName, string backgroundTaskId) {
+        for (var attempt = 0; attempt < 3; attempt++) {
+            var info = Get(keyOrToolName);
+            if (info is null) return false;
+
+            var updated = info with { BackgroundTaskId = backgroundTaskId };
+            if (_tools.TryUpdate(info.Key, updated, info)) {
+                _logger?.LogDebug("[SessionToolMap] 回填后台句柄 {Name} -> {TaskId}", updated.ToolName, backgroundTaskId);
+                return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>杀死指定子代理的所有工具子进程 — 子代理崩溃时调用（ADR 0152 双向绑定）</summary>
     public int KillByAgent(string agentId) {
@@ -246,6 +271,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         new(info.ToolName, info.ProcessId, info.AgentId, now - info.StartTime, info.WarningThreshold, info.KillThreshold) {
             SessionId = info.SessionId,
             InstanceId = info.InstanceId,
+            BackgroundTaskId = info.BackgroundTaskId,
         };
 
     /// <summary>停止后台监控（不等待 — 释放函数禁止超时，ADR 0152）</summary>

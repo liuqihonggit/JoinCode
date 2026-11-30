@@ -17,6 +17,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private readonly ILogger? _logger;
     private readonly IFileSystem _fs;
     private readonly bool _detached;
+    private readonly SessionToolMap? _toolMap;
+    private readonly string? _instanceKey;
 
     private int _isDisposed;
     private SystemActuatorCommandStatus _status = SystemActuatorCommandStatus.Running;
@@ -58,7 +60,9 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         ILogger? logger,
         IFileSystem fs,
         string? cwdFilePath,
-        bool detached) {
+        bool detached,
+        SessionToolMap? toolMap = null,
+        string? instanceKey = null) {
         _process = process;
         _command = command;
         _workingDirectory = workingDirectory;
@@ -66,6 +70,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         _logger = logger;
         _fs = fs;
         _detached = detached;
+        _toolMap = toolMap;
+        _instanceKey = instanceKey;
         _processCts = new CancellationTokenSource();
         _stopwatch.Start();
         ShouldAutoBackground = shouldAutoBackground;
@@ -156,6 +162,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         // ADR 0152: 注册工具生命周期信息到 SessionToolMap
         // ADR 0171: 归因用会话 ID 取自当前子代理作用域（此处正处于工具执行 scope 内，AsyncLocal 有效），
         //           并生成实例键，使同一命令的并发实例在 map 中共存而不互相覆盖。
+        string? registeredInstanceKey = null;
         if (toolMap is not null) {
             var toolName = SessionToolMap.BuildToolName(command);
             var attributionSessionId = SubAgentContext.Current?.SessionId;
@@ -171,6 +178,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
                 SessionId = attributionSessionId,
                 InstanceId = instanceKey,
             });
+            registeredInstanceKey = instanceKey;
 
             // 进程退出时按实例键注销（按名称注销会误删同命令的另一个实例）
             process.EnableRaisingEvents = true;
@@ -181,7 +189,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
 
         return new SystemActuatorCommandContext(
             process, command, workingDirectory, timeoutMs,
-            shouldAutoBackground, logger, fs, execResult.CwdFilePath, actuator.Detached);
+            shouldAutoBackground, logger, fs, execResult.CwdFilePath, actuator.Detached,
+            toolMap, registeredInstanceKey);
     }
 
     /// <summary>
@@ -213,6 +222,10 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         _cwdTracker.CleanupCwdTrackingFile();
 
         _logger?.LogInformation("命令已转后台: {TaskId}, 命令: {Command}", taskId, _command);
+
+        // ADR 0172 终止面：把句柄回填进生命周期条目，"到期待决"事件才能带上可兑换的 task_id
+        if (_toolMap is not null && _instanceKey is not null)
+            _toolMap.TrySetBackgroundTaskId(_instanceKey, taskId);
 
         // 前台等待立刻结束，交还句柄；进程仍在跑，最终结果由 ExitTask 承载
         _resultTcs.TrySetResult(new SystemActuatorExecutionResult {

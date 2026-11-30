@@ -109,6 +109,22 @@ public sealed class ToolTimeoutNotifierTests {
         mailbox.HasPending("s-42").Should().BeFalse();
     }
 
+    [Fact]
+    public async Task NotifyKill_Should_Carry_Cancel_Handle_When_Task_Is_Backgrounded() {
+        var mailbox = new SteerInputMailbox();
+        var waker = new AgentWaker();
+        var target = new StaticWakeTarget(running: false);
+        waker.Register("s-42", target);
+        var notifier = new ToolTimeoutNotifier(mailbox, waker: waker);
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42", BackgroundTaskId = "local_bash_abc" };
+
+        await notifier.NotifyKillAsync(info);
+
+        // ADR 0172 终止面：到期提示必须带上可直接兑换的句柄，否则"决定权"是空的
+        target.Started.Should().ContainSingle();
+        target.Started[0].Should().Contain("shell_background_cancel").And.Contain("local_bash_abc");
+    }
+
     /// <summary>构造一个已运行 35 秒的工具超时条目</summary>
     private static ToolTimeoutInfo TimeoutInfo(string toolName, int pid) => new(
         toolName,

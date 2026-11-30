@@ -305,4 +305,21 @@ public sealed class SessionToolMapTests {
         // 进程仍在 map 里（没被杀），主代理仍可凭 instance 键终止
         map.Get("bash:dotnet#expiry").Should().NotBeNull();
     }
+
+    [Fact]
+    public void TrySetBackgroundTaskId_Should_Travel_With_Expiry_Info() {
+        var map = new SessionToolMap();
+        var startTime = DateTime.UtcNow;
+        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, startTime,
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(3)) {
+            InstanceId = "bash:dotnet#handle",
+        });
+
+        map.TrySetBackgroundTaskId("bash:dotnet#handle", "local_bash_abc").Should().BeTrue();
+
+        var info = map.CheckTimeouts(startTime.AddMinutes(4)).ToKill.Should().ContainSingle().Subject;
+        info.BackgroundTaskId.Should().Be("local_bash_abc", "到期事件必须带上可直接兑换的终止句柄（ADR 0172）");
+    }
 }

@@ -87,12 +87,16 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     private static string BuildKilledPrompt(ToolTimeoutInfo info) {
         var elapsed = (int)info.Elapsed.TotalSeconds;
         var instance = info.InstanceId ?? info.ToolName;
+        // ADR 0172 终止面：命令已转后台时句柄随行带出，提示里直接给可复制的调用，别让模型去猜
+        var stopLine = info.BackgroundTaskId is { Length: > 0 } taskId
+            ? $"- 停止：shell_background_cancel task_id=\"{taskId}\""
+            : "- 停止：结束该任务（尚未转入后台任务表，暂无 task_id 可兑换）";
         return $"""
             <tool-expired>
-            工具 "{info.ToolName}" 已运行 {elapsed} 秒（PID={info.ProcessId}，实例={instance}），越过 KillThreshold 但**仍在运行**。
+            工具 "{info.ToolName}" 已运行 {elapsed} 秒（PID={info.ProcessId}，实例={instance}），越过阈值但**仍在运行**。
             执行层不再自动终止，决定权在你：
             - 继续等：什么都不用做，进程不会被打断；
-            - 停止：用 shell_background_cancel（若已转后台拿到 task_id），或结束该任务；
+            {stopLine}
             - 换方案：缩小范围、拆分步骤或改后台执行。
             判断依据请以"这个任务历史通常要多久"为准，不要用一次超时就推翻整个方案。
             </tool-expired>

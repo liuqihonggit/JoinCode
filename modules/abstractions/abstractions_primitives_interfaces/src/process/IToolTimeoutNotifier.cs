@@ -26,6 +26,12 @@ public sealed record ToolTimeoutInfo(
     /// 工具实例唯一键 — 同一命令并发多个实例时区分彼此（ADR 0171）
     /// </summary>
     public string? InstanceId { get; init; }
+
+    /// <summary>
+    /// 后台任务句柄 — 命令已转后台时携带，宿主据此直接调 shell_background_cancel 终止（ADR 0172 终止面）
+    /// <para>null 表示仍在前台执行或尚未登记到后台任务注册表。</para>
+    /// </summary>
+    public string? BackgroundTaskId { get; init; }
 }
 
 /// <summary>

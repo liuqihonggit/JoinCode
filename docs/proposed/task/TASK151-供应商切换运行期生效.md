@@ -80,36 +80,73 @@ QueryEngine ──► ProviderRoutingQueryService ──► 按 provider 身份�
 ## 7. 证据（进程级）
 
 ```bash
-python non_deliverables_tools/scripts/task151_vendor_switch_probe.py
+python non_deliverables_tools/scripts/task151_vendor_switch_probe.py --scenario switch
 ```
 
-探针起一个「两种协议都说」的服务端，记录每个 POST 的路径与关键请求头，驱动 jcc 跑两轮，中间 `/vendor anthropic`：
+探针起一个「两种协议都说」的服务端，记录每个 POST 的路径、关键请求头与请求体里与模型/推理力度
+相关的字段，驱动 jcc 跑两轮，中间 `/vendor anthropic`。**配置目录用 `JCC_APP_DATA_FOLDER` 隔离**，
+不再把 profile 持久化进用户真实的 `~/.jcc`。
 
 ```
-[probe] 请求#1 path=/chat/completions
-  [probe] path=/v1/messages x-api-key=True anthropic-version=2024-10-22
-[probe] PASS
+[probe] #1 path=/chat/completions model=gpt-4o-mini x-api-key=False
+[probe] #2 path=/v1/messages     model=gpt-4o-mini x-api-key=True
+PASS 第一轮走 OpenAI 协议路径
+PASS 切换后协议实现换成 Anthropic（判决性）
+PASS Anthropic 请求带 x-api-key
 ```
-
-stderr 同步可见 `已切换供应商: openai → anthropic（默认模型: claude-sonnet-5）`。
 
 判决性：修复前第二轮必然还是 `chat/completions`（协议实现没换），现在变成 `/v1/messages` 且带上
 Anthropic 的认证头 —— 换的是**实现**，不只是字段。
 
-回归：`task150_set_model_probe.py`（7/7）与 `--scenario slash`（4/4）在同一基线上仍全过，
-说明套上路由层没有打断 TASK150 的「每轮读同一实例」链路。
+四个场景（2026-11-30 全部 PASS）：
 
-全量：Host.Tests 1481 / Llm.Tests 624 / Guard.Config.Tests 1371 / Composition.Tests 1181 /
-NativeTui.Host.Tests 186，全绿；StyleGate 1821（= 基线），两个顺序门禁双向一致。
+| 场景 | 判据 | 实测 |
+|------|------|------|
+| `switch` | 协议实现跟随 | `chat/completions` → `/v1/messages` + `x-api-key` |
+| `roundtrip` | 回切不是单向（§8.4） | 三条请求 `openai → anthropic → openai` |
+| `effort` | max 不支持时降 high（§8.3） | 请求体 `thinking.budget_tokens` 64000 → 32000 |
+| `protocol` | 未声明协议在切换期被拒（§8.2） | `/vendor jev` 被拒、模型未变、文案带 `LLM-PROVIDER-DISABLED` |
+
+回归：`task150_set_model_probe.py`（7/7）与 `--scenario slash`（4/4）、`--scenario fast`（4/4）、
+`task156_tui_entry_probe.py`（两个场景）在同一基线上仍全过。
+
+全量：Host.Tests / Llm.Tests / Guard.Config.Tests / Composition.Tests / NativeTui.Host.Tests 全绿；
+StyleGate 与基线持平，两个顺序门禁双向一致（具体数字见 §9）。
 
 ## 8. 仍未闭合（如实记录）
 
-1. **端点跟随只有单测证据。** 探针把 `JCC_ENDPOINT` 钉在本地 mock（这也是 `ApplyEndpoint` 的保留分支），
-   所以进程级只能证明「协议/实现 + 认证头」换了，端点没换是**设计如此**。两个变量不能在同一进程里同时验。
-2. **协议未在 profile 声明时是请求期拒绝，不是切换期拒绝。** `LlmProviderDeclaration.AssertEnabled`
-   在 LLM 层（guard 看不到），所以 `/vendor` 会先成功、下一轮请求才报
-   `[LLM-PROVIDER-DISABLED] ... 处置: 在 profiles 补节点声明`。要提前到切换期需要把声明契约下沉到配置层。
-3. **effort 降级没有跟着供应商切换做。** `set_model` 那条链有 `SupportsMaxEffort` 降级；
-   `/vendor` 换了主模型后若仍停在 `max`，要等下一次 `/model` 或 `/effort` 才修正。
-4. **回切（判据 2）由扫描不到的服务端验证缺席。** 探针只切一次；回切在单测层面覆盖
-   （同一实例连切两次，指纹每次变），进程级未做第二个 mock。
+> 2026-11-30 更新：下面 2 / 3 / 4 已闭合（实现 + 进程级证据），1 拆成「已可观测 + 语义待修」，
+> 新增 5（profile `excludes` 摘不掉声明型节点）。
+
+1. **端点跟随：语义本身还没修，但现在可观测。**
+   - 已做：`/vendor` 成功输出多一行「实际生效端点」，被 `JCC_ENDPOINT` 钉住时写明来源；
+     探针的 `switch` 场景因此在进程级能看到端点是「按环境变量保留」而不是「丢了」。
+   - 未做（另立 [TASK157](TASK157-切换时端点按用户配置解析.md)）：`ApplyEndpoint` 用的是
+     `definition.DefaultEndpoint`，而 openai/anthropic 的定义默认端点是 `null` —— 用户在
+     `settings.json` 的 `vendor.<name>.endpoint` 里配的自建网关端点在切换时**会被清空**，
+     请求退回官方地址。要修需要给切换服务一个「目标供应商配置端点」的查询面。
+2. ~~协议未在 profile 声明时是请求期拒绝~~ → **已前置到切换期**。
+   `IProtocolEnablement`（配置层契约）+ `ProfileProtocolEnablement`（装配层实现）把
+   `LlmProviderDeclaration` 的判定与**措辞**搬到了写回之前；拒绝文案直接取自
+   `AssertEnabled` 抛出的异常原文，两处判据同源，不会分叉。单测 6 条 + 探针 `protocol` 场景。
+3. ~~effort 降级没有跟着供应商切换~~ → **已补**。`IEffortLevelSetting`（只读写的窄接口）
+   转发给请求侧的 `IExecutionSettingsProvider`，不自己存值；`ProviderSwitchService` 在
+   `ApplyFastMode` 之后按 `definition.SupportsMaxEffort` 把 `max` 降到 `high`。
+   探针 `effort` 场景给出判决性证据 64000 → 32000。
+4. ~~回切进程级未做~~ → **已做**。探针 `roundtrip` 场景一条进程验三次切换。
+5. **profile `excludes` 摘不掉声明型节点（新发现）。** 想用 profile 的正式能力复现「协议未声明」时发现：
+   在外部 `base.yaml` 里加 `excludes: ["llm-providers:jev"]` 后，`--dump-profile` 里 `jev` 仍在；
+   连中间件节点（`crash-snapshot-mw`）一起测也不生效。本探针改用「直接删声明行」绕开。
+   这是框架缺口，不是本次改动引入的，需要单独确认 `excludes` 对 `contract: provider` 节点的语义。
+
+## 9. 回归数字（2026-11-30）
+
+| 项目 | 结果 |
+|------|------|
+| Host.Tests | 见 PR 描述 |
+| Guard.Config.Tests（含切换服务 16 条） | 全绿 |
+| Composition.Tests（含协议判定 7 条、effort 通道 3 条、`/vendor` 输出 14 条） | 全绿 |
+| Llm.Tests | 全绿 |
+| NativeTui.Host.Tests | 全绿 |
+| StyleGate | 与基线持平 |
+

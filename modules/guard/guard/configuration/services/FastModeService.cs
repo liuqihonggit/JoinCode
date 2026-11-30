@@ -13,7 +13,7 @@ public sealed partial class FastModeService : ActorBase<FastModeCommand, FastMod
     /// 也就是装配期交给内核的**同一个实例**（<c>ServiceRegistration.Kernel.cs</c> 把 <c>config.Provider</c>
     /// 传进 <c>AddKernelWithPlugins</c>），而四个 QueryService 每轮请求都读它的 <c>ModelId</c>。
     /// <para>因此「切模型对后续回合生效」不需要给 QueryService 加钩子，只要原地改这个实例；
-    /// 反过来，只更新本服务的私有字段就等于没切（TASK149 的结论）。</para>
+    /// 反过来，只更新本服务的私有字段就等于没切（TASK150 的结论）。</para>
     /// <para>它不是 Actor 状态：写回必须由调用线程当场完成，见 <see cref="SetPrimaryModel"/>。</para>
     /// </summary>
     private readonly ProviderConfig? _provider;

@@ -1,6 +1,6 @@
 # TASK150 — 运行时换模型真正生效 + SDK `set_model` 接入
 
-> 承接 [TASK149](TASK149-set_model可行性调研.md)（调研结论：运行时换模型未打通）与
+> 承接 [TASK155](TASK155-set_model可行性调研.md)（调研结论：运行时换模型未打通）与
 > [TASK148](TASK148-SDK输入侧控制面骨架.md)（控制面骨架：新 subtype 只需注册一个 handler）。
 > 基准：`w2` = `origin/main` = `2f23c2b6b`；基准侧源码 `D:\project\claude-code-rust\claude-code-rev-main\src`。
 >
@@ -218,7 +218,7 @@ model-not-found 猜。完整修法见 [TASK151](TASK151-供应商切换运行期
 
 > **后续补齐（2026-11-28）**：
 > - TUI 入口（打字 `/model`）已取得进程级证据：`['gpt-4o-mini','gpt-4o']`，见
->   [TASK153](TASK153-TUI入口进程级证据.md)；
+>   [TASK156](TASK156-TUI入口进程级证据.md)；
 > - §6.2 已修，见 [TASK152](TASK152-非交互路径执行设置生效.md)；
 > - 仍未验：TUI 选择器的回调路径（`ModelPickerAssembly.ApplyModel` / `VendorPickerAssembly.ApplyVendor`）、
 >   hub/bridge 入口 —— 它们由单测锁定「委派给同一服务」，进程级未驱动。

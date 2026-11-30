@@ -61,6 +61,56 @@ public sealed class VendorCommandTest {
             "切换服务只改内存配置，profile 持久化仍由命令负责");
     }
 
+    /// <summary>
+    /// 端点可观测（TASK151 §8.1）— 切换后到底把请求发去哪，用户要能看见。
+    /// <para>空端点不是缺陷：openai/anthropic 的定义默认端点就是 null（走协议内置地址），
+    /// 关键是别让用户以为端点被切换弄丢了。</para>
+    /// </summary>
+    [Fact]
+    public async Task Execute_WithSwitchService_PrintsEffectiveEndpoint() {
+        var switchService = new Mock<IProviderSwitchService>();
+        switchService.Setup(s => s.SwitchTo("deepseek"))
+            .Returns(ProviderSwitchResult.Switched("deepseek", "ds-model", []));
+        var workflowConfig = new WorkflowConfig {
+            Provider = new ProviderConfig {
+                Vendor = "openai",
+                Protocol = "openai-compatible",
+                ModelId = "test-model",
+                Endpoint = null,
+            },
+        };
+        var (cmd, context, _) = Arrange("deepseek", switchService: switchService, workflowConfig: workflowConfig);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("端点: 协议默认地址（openai-compatible）",
+            "端点为空时要说明「走协议默认」，否则看起来像丢了配置");
+    }
+
+    [Fact]
+    public async Task Execute_WhenEndpointPinnedByEnv_SaysWhereItCameFrom() {
+        var switchService = new Mock<IProviderSwitchService>();
+        switchService.Setup(s => s.SwitchTo("deepseek"))
+            .Returns(ProviderSwitchResult.Switched("deepseek", "ds-model", []));
+        var pinned = "http://127.0.0.1:18086/v1";
+        var workflowConfig = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "openai", Protocol = "openai-compatible", ModelId = "test-model", Endpoint = pinned },
+        };
+        var (cmd, context, _) = Arrange("deepseek", switchService: switchService, workflowConfig: workflowConfig);
+        var previous = Environment.GetEnvironmentVariable(JccEnvVar.Endpoint.ToValue());
+
+        try {
+            Environment.SetEnvironmentVariable(JccEnvVar.Endpoint.ToValue(), pinned);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain(pinned);
+            output.Should().Contain("切换不覆盖", "钉住的端点不跟着换是设计如此，不说清会被当成 bug");
+        } finally {
+            Environment.SetEnvironmentVariable(JccEnvVar.Endpoint.ToValue(), previous);
+        }
+    }
+
     /// <summary>拒绝路径 — 切换服务拒绝时不半生效、不持久化，原样打印原因。</summary>
     [Fact]
     public async Task Execute_WithSwitchServiceRejected_PrintsReasonAndKeepsVendor() {

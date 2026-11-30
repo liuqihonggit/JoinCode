@@ -16,6 +16,8 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
     private readonly WorkflowConfig? _config;
     private readonly IProviderDefinitionRegistry? _registry;
     private readonly IFastModeService? _fastMode;
+    private readonly IEffortLevelSetting? _effortLevel;
+    private readonly IProtocolEnablement? _protocolEnablement;
 
     /// <summary>
     /// 初始化供应商切换服务。
@@ -23,13 +25,19 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
     /// <param name="config">工作流配置（提供原地写回的 <see cref="WorkflowConfig.Provider"/>）。</param>
     /// <param name="registry">供应商定义注册表（解析目标供应商的协议 / 端点 / 定义）。</param>
     /// <param name="fastMode">快速模式服务（主模型台账跟随；新模型不支持时关闭）。</param>
+    /// <param name="effortLevel">努力级别通道（新模型不支持 max 时降为 high）；未装配时跳过降级。</param>
+    /// <param name="protocolEnablement">协议启用判定（未在 profile 声明时提前拒绝）；未装配时不做前置检查。</param>
     public ProviderSwitchService(
         WorkflowConfig? config = null,
         IProviderDefinitionRegistry? registry = null,
-        IFastModeService? fastMode = null) {
+        IFastModeService? fastMode = null,
+        IEffortLevelSetting? effortLevel = null,
+        IProtocolEnablement? protocolEnablement = null) {
         _config = config;
         _registry = registry;
         _fastMode = fastMode;
+        _effortLevel = effortLevel;
+        _protocolEnablement = protocolEnablement;
     }
 
     /// <inheritdoc />
@@ -47,6 +55,16 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
             return ProviderSwitchResult.Rejected($"未知供应商 '{vendor}'，可用值: {string.Join(", ", available)}。");
         }
 
+        // 前置检查必须在任何写回之前：请求期也会拒（LLM 层的声明检查），但那时配置已经改完，
+        // 用户会先看到「已切换」再看到下一轮报错（TASK151 §8.2）。
+        if (_protocolEnablement is not null
+            && !_protocolEnablement.IsEnabled(definition.Protocol)
+            && _protocolEnablement.TryDescribeDisabled(definition.Protocol, out var reason)) {
+            return ProviderSwitchResult.Rejected(string.IsNullOrWhiteSpace(reason)
+                ? $"供应商 '{vendor}' 的协议 '{definition.Protocol.ToValue()}' 未在 profile 中声明启用，切换已取消。"
+                : reason);
+        }
+
         var notes = new List<string>();
         provider.Vendor = vendor;
         provider.Definition = definition;
@@ -59,6 +77,7 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
         provider.ModelId = modelId;
 
         ApplyFastMode(definition, modelId, notes);
+        ApplyEffort(definition, modelId, notes);
 
         return ProviderSwitchResult.Switched(vendor, modelId, notes);
     }
@@ -120,5 +139,19 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
         }
 
         _fastMode.SetPrimaryModel(modelId);
+    }
+
+    /// <summary>
+    /// 努力级别：停在 max 而新模型不支持 max 时降为 high（与 set_model 的降级同口径，只降一档）。
+    /// <para>为什么只处理 max：其余级别是用户明确选的，且请求体里只是不同档位；
+    /// max 在 Anthropic 侧会展开成 64000 的 thinking 预算，不支持的模型直接报错。</para>
+    /// </summary>
+    private void ApplyEffort(IProviderDefinition definition, string modelId, List<string> notes) {
+        if (_effortLevel is null) return;
+        if (_effortLevel.Current != EffortLevel.Max) return;
+        if (definition.SupportsMaxEffort(modelId)) return;
+
+        _effortLevel.Set(EffortLevel.High);
+        notes.Add($"模型 {modelId} 不支持 max effort，已降级为 high。");
     }
 }

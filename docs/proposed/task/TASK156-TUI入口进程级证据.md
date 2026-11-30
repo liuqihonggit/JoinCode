@@ -1,4 +1,4 @@
-# TASK153 — TUI 入口的进程级证据（`/model` 与 `/vendor` 真的影响下一轮请求）
+# TASK156 — TUI 入口的进程级证据（`/model` 与 `/vendor` 真的影响下一轮请求）
 
 > 承接 [TASK150](TASK150-运行时换模型与set_model接入.md) §7「未验：TUI 的选择器」与
 > [TASK151](TASK151-供应商切换运行期生效.md) §8。
@@ -14,8 +14,8 @@ ConPTY 键入 → REPL 输入框 → 命令分派 → 同一份 `WorkflowConfig`
 ## 2. 探针
 
 ```bash
-python non_deliverables_tools/scripts/task153_tui_entry_probe.py                 # /model
-python non_deliverables_tools/scripts/task153_tui_entry_probe.py --scenario vendor # /vendor
+python non_deliverables_tools/scripts/task156_tui_entry_probe.py                 # /model
+python non_deliverables_tools/scripts/task156_tui_entry_probe.py --scenario vendor # /vendor
 ```
 
 构成：mock 服务端（记录每个请求的 `model` 与协议路径）+ `winpty.PtyProcess` 起 TUI（120×40）+ `pyte` 读屏。
@@ -50,3 +50,16 @@ python non_deliverables_tools/scripts/task153_tui_entry_probe.py --scenario vend
   `/vendor` 无参在 TUI 里是列表输出，不是选择器；选择器由 UI 快捷键进入，本探针没有驱动那一层。
   这一层目前由单测锁「委派给同一个切换服务」（`VendorPickerAssemblyTests`），进程级未验。
 - **hub / bridge 入口**：未驱动。
+
+## 6. 2026-11-30 复跑
+
+同一脚本两个场景在本轮改动（供应商切换的协议前置拒绝 / effort 降级 / `/vendor` 输出端点）后仍全过：
+
+```
+/model 场景  ['gpt-4o-mini' → 'gpt-4o']
+/vendor 场景 ['/chat/completions' → '/v1/messages' + x-api-key]
+```
+
+§5 的两项仍未变：选择器回调层（由单测锁「委派给同一个切换服务」）与 hub/bridge 入口没有进程级证据。
+本轮新增的 `task151_vendor_switch_probe.py --scenario protocol` 走的是 `-p/stream-json` 入口，
+不能替代 TUI 选择器那一层。

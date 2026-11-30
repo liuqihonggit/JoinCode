@@ -90,6 +90,12 @@
 同链重入立即失败（不等待、不重试）；②业务侧能靠原子写入/单写者表达所有权的，不得再叠加外层锁。
 「等满超时后失败」不算无锁化，只是把自锁伪装成慢调用。
 
+2026-12-01 口径补记（TASK161）：文件写入的「取租约 → 临时文件 → rename」收口到
+`io/services/file_ops/AtomicFile.cs`，业务服务不得再各自实现；`Verify-AtomicFileSingleWriter.py`
+作为 CI 门禁拦截新增副本（含 `FileLockService.Acquire*` 与 `.tmp + MoveFile(` 两种特征）。
+读路径同样持租约——实测 Windows 上 `MoveFile` 覆盖被打开的读句柄会返回 `UnauthorizedAccessException`
+（即使读句柄声明 `FileShare.Delete`），因此「读者不加锁、只靠原子替换」不成立，不得据此删除读租约。
+
 ### D7 门禁
 
 新增分析器规则 `JCC4008`（编号当前未占用）：禁止显式锁原语，Severity = Error。同时增加 CI 源码扫描作为第二道门禁，防止分析器漏检或新项目未接入。

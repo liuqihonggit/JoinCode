@@ -284,67 +284,17 @@ public sealed class FileEditor {
     }
 
     private async Task<(string Content, bool HasCrlf, Encoding Encoding)> ReadFileWithLineEndingDetectionAsync(string path, CancellationToken ct) {
-        var timeout = IsTestEnvironment() ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30);
-        var result = await FileLockService.AcquireAsync(path, timeout, ct).ConfigureAwait(false);
-        if (!result.Success)
-            throw new TimeoutException($"Lock acquisition timed out: {path}");
-
-        await using (result.GetLock()) {
-            if (!_fs.FileExists(path))
-                return (string.Empty, false, Encoding.UTF8);
-
-            // 对齐 TS: FileEditTool.ts L207-213 — 检测 BOM 编码
-            var encoding = await FileEncodingDetector.DetectFromFileAsync(path, _fs, ct).ConfigureAwait(false);
-
-            await using var stream = _fs.CreateStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(stream, encoding);
-            var content = await reader.ReadToEndAsync(ct).ConfigureAwait(false);
-            var hasCrlf = content.Contains("\r\n");
-            return (content, hasCrlf, encoding);
-        }
+        var snapshot = await AtomicFile.ReadSnapshotAsync(_fs, path, ct).ConfigureAwait(false);
+        return (snapshot.Text, snapshot.HasCrlf, snapshot.Encoding);
     }
 
     private async Task<(string Content, Encoding Encoding)> ReadFileWithEncodingAsync(string path, CancellationToken ct) {
-        var timeout = IsTestEnvironment() ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30);
-        var result = await FileLockService.AcquireAsync(path, timeout, ct).ConfigureAwait(false);
-        if (!result.Success)
-            throw new TimeoutException($"Lock acquisition timed out: {path}");
-
-        await using (result.GetLock()) {
-            if (!_fs.FileExists(path))
-                return (string.Empty, Encoding.UTF8);
-
-            // 对齐 TS: 检测 BOM 编码
-            var encoding = await FileEncodingDetector.DetectFromFileAsync(path, _fs, ct).ConfigureAwait(false);
-
-            await using var stream = _fs.CreateStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(stream, encoding);
-            var content = await reader.ReadToEndAsync(ct).ConfigureAwait(false);
-            return (content, encoding);
-        }
+        var snapshot = await AtomicFile.ReadSnapshotAsync(_fs, path, ct).ConfigureAwait(false);
+        return (snapshot.Text, snapshot.Encoding);
     }
 
-    private async Task WriteFileWithLockAsync(string path, string content, CancellationToken ct, Encoding? encoding = null) {
-        var timeout = IsTestEnvironment() ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30);
-        var result = await FileLockService.AcquireAsync(path, timeout, ct).ConfigureAwait(false);
-        if (!result.Success)
-            throw new TimeoutException($"Lock acquisition timed out: {path}");
-
-        await using (result.GetLock()) {
-            var effectiveEncoding = encoding ?? Encoding.UTF8;
-            var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try {
-                await _fs.WriteAllTextAsync(tempPath, content, effectiveEncoding, ct).ConfigureAwait(false);
-                _fs.MoveFile(tempPath, path, overwrite: true);
-            } catch {
-                if (_fs.FileExists(tempPath)) _fs.DeleteFile(tempPath);
-                throw;
-            }
-        }
-    }
-
-    private static bool IsTestEnvironment() {
-        return TestEnvironmentDetector.IsTestEnvironment;
+    private Task WriteFileWithLockAsync(string path, string content, CancellationToken ct, Encoding? encoding = null) {
+        return AtomicFile.WriteAsync(_fs, path, content, encoding ?? Encoding.UTF8, ct);
     }
 
     #region TS-Aligned Edit Utilities

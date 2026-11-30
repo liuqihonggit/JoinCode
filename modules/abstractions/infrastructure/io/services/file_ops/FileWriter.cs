@@ -1,18 +1,16 @@
-
 namespace IO;
 
 /// <summary>
 /// 文件写入服务 - 提供文件写入、删除功能
+/// <para>
+/// 加锁与原子替换统一走 <see cref="AtomicFile"/>：本类只负责校验、编码选择与结果组装，
+/// 不再各自实现「取租约 → 临时文件 → rename」。
+/// </para>
 /// </summary>
 public sealed class FileWriter {
     private readonly IFileSystem _fs;
     private readonly ILogger? _logger;
     private readonly FileOperationConfig _config;
-
-    // 无 BOM 的 UTF-8 — 新文件默认编码。对齐 PhysicalFileSystem.s_utf8NoBom。
-    // Encoding.UTF8 带 BOM（preamble=EF BB BF），新文件会写入 3 字节 BOM，
-    // 破坏 JSON 解析、代码编译等依赖文件首字节的逻辑。
-    private static readonly Encoding s_utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
     /// <summary>
     /// 构造文件写入器
@@ -45,9 +43,9 @@ public sealed class FileWriter {
             Encoding? fileEncoding = null;
 
             if (operation == "update") {
-                var (existingContent, encoding) = await ReadFileWithEncodingAsync(normalizedPath, cancellationToken).ConfigureAwait(false);
-                originalContent = existingContent;
-                fileEncoding = encoding;
+                var snapshot = await AtomicFile.ReadSnapshotAsync(_fs, normalizedPath, cancellationToken).ConfigureAwait(false);
+                originalContent = snapshot.Text;
+                fileEncoding = snapshot.Encoding;
             }
 
             // 确保目录存在
@@ -55,7 +53,7 @@ public sealed class FileWriter {
             DirectoryHelper.EnsureDirectoryExists(_fs, directory);
 
             // 对齐 TS: writeTextContent — 保持原始编码写入
-            await WriteFileWithLockAsync(normalizedPath, content, cancellationToken, fileEncoding).ConfigureAwait(false);
+            await AtomicFile.WriteAsync(_fs, normalizedPath, content, fileEncoding ?? AtomicFile.Utf8NoBom, cancellationToken).ConfigureAwait(false);
 
             _logger?.LogInformation("文件已写入: {FilePath} (操作: {Operation})", normalizedPath, operation);
 
@@ -84,13 +82,11 @@ public sealed class FileWriter {
         var normalizedPath = NormalizePath(filePath);
 
         try {
-            if (!_fs.FileExists(normalizedPath)) {
-                return false;
+            var deleted = await AtomicFile.DeleteAsync(_fs, normalizedPath, cancellationToken).ConfigureAwait(false);
+            if (deleted) {
+                _logger?.LogInformation("文件已删除: {FilePath}", normalizedPath);
             }
-
-            await DeleteFileWithLockAsync(normalizedPath, cancellationToken).ConfigureAwait(false);
-            _logger?.LogInformation("文件已删除: {FilePath}", normalizedPath);
-            return true;
+            return deleted;
         } catch (Exception ex) {
             _logger?.LogError(ex, "删除文件失败: {FilePath}", normalizedPath);
             return false;
@@ -114,7 +110,7 @@ public sealed class FileWriter {
                 _fs.CreateDirectory(destDir);
             }
 
-            await CopyFileWithLockAsync(normalizedSource, normalizedDest, cancellationToken).ConfigureAwait(false);
+            await AtomicFile.CopyAsync(_fs, normalizedSource, normalizedDest, cancellationToken).ConfigureAwait(false);
             return true;
         } catch (Exception ex) {
             _logger?.LogError(ex, "复制文件失败: {Source} -> {Dest}", normalizedSource, normalizedDest);
@@ -139,7 +135,7 @@ public sealed class FileWriter {
                 _fs.CreateDirectory(destDir);
             }
 
-            await MoveFileWithLockAsync(normalizedSource, normalizedDest, cancellationToken).ConfigureAwait(false);
+            await AtomicFile.MoveAsync(_fs, normalizedSource, normalizedDest, cancellationToken).ConfigureAwait(false);
             return true;
         } catch (Exception ex) {
             _logger?.LogError(ex, "移动文件失败: {Source} -> {Dest}", normalizedSource, normalizedDest);
@@ -176,81 +172,5 @@ public sealed class FileWriter {
         }
 
         return _fs.GetFullPath(_fs.CombinePath(_fs.GetCurrentDirectory(), path));
-    }
-
-    private async Task<(string Content, Encoding Encoding)> ReadFileWithEncodingAsync(string path, CancellationToken ct) {
-        var timeout = IsTestEnvironment() ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30);
-        var result = await FileLockService.AcquireAsync(path, timeout, ct).ConfigureAwait(false);
-        if (!result.Success)
-            throw new TimeoutException($"[INF016] 获取锁超时: {path}");
-
-        await using (result.GetLock()) {
-            if (!_fs.FileExists(path))
-                return (string.Empty, Encoding.UTF8);
-
-            // 对齐 TS: 检测 BOM 编码
-            var encoding = await FileEncodingDetector.DetectFromFileAsync(path, _fs, ct).ConfigureAwait(false);
-
-            await using var stream = _fs.CreateStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(stream, encoding);
-            var content = await reader.ReadToEndAsync(ct).ConfigureAwait(false);
-            return (content, encoding);
-        }
-    }
-
-    private async Task WriteFileWithLockAsync(string path, string content, CancellationToken ct, Encoding? encoding = null) {
-        var timeout = IsTestEnvironment() ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30);
-        var result = await FileLockService.AcquireAsync(path, timeout, ct).ConfigureAwait(false);
-        if (!result.Success)
-            throw new TimeoutException($"[INF017] 获取锁超时: {path}");
-
-        await using (result.GetLock()) {
-            var effectiveEncoding = encoding ?? s_utf8NoBom;
-            var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try {
-                await _fs.WriteAllTextAsync(tempPath, content, effectiveEncoding, ct).ConfigureAwait(false);
-                _fs.MoveFile(tempPath, path, overwrite: true);
-            } catch {
-                if (_fs.FileExists(tempPath)) _fs.DeleteFile(tempPath);
-                throw;
-            }
-        }
-    }
-
-    private async Task DeleteFileWithLockAsync(string path, CancellationToken ct) {
-        var timeout = IsTestEnvironment() ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30);
-        var result = await FileLockService.AcquireAsync(path, timeout, ct).ConfigureAwait(false);
-        if (!result.Success)
-            throw new TimeoutException($"[INF018] 获取锁超时: {path}");
-
-        await using (result.GetLock()) {
-            _fs.DeleteFile(path);
-        }
-    }
-
-    private async Task CopyFileWithLockAsync(string source, string dest, CancellationToken ct) {
-        var timeout = IsTestEnvironment() ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30);
-        var result = await FileLockService.AcquireBatchAsync([source, dest], timeout, ct).ConfigureAwait(false);
-        if (!result.Success)
-            throw new TimeoutException($"[INF019] 获取锁超时");
-
-        await using (result.GetLock()) {
-            _fs.CopyFile(source, dest, overwrite: true);
-        }
-    }
-
-    private async Task MoveFileWithLockAsync(string source, string dest, CancellationToken ct) {
-        var timeout = IsTestEnvironment() ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30);
-        var result = await FileLockService.AcquireBatchAsync([source, dest], timeout, ct).ConfigureAwait(false);
-        if (!result.Success)
-            throw new TimeoutException($"[INF020] 获取锁超时");
-
-        await using (result.GetLock()) {
-            _fs.MoveFile(source, dest, overwrite: true);
-        }
-    }
-
-    private static bool IsTestEnvironment() {
-        return TestEnvironmentDetector.IsTestEnvironment;
     }
 }

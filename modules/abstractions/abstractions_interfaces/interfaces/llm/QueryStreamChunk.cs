@@ -19,6 +19,8 @@ public sealed class QueryStreamChunk {
     public ToolResult? ToolResult { get; init; }
     /// <summary>获取工具结果文本。</summary>
     public string? ToolResultText { get; init; }
+    /// <summary>获取工具错误码（对齐 <c>ChatStreamEvent.ToolErrorCode</c>）。</summary>
+    public string? ToolErrorCode { get; init; }
     /// <summary>获取是否为工具错误。</summary>
     public bool IsToolError { get; init; }
     /// <summary>获取结构化补丁块。</summary>

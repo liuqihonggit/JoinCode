@@ -38,7 +38,7 @@ public static class QueryStreamChunkAdapter {
                 chunk.ToolCallId,
                 chunk.IsToolError,
                 chunk.StructuredPatch,
-                chunk.ToolResult?.ErrorCode),
+                chunk.ToolResult?.ErrorCode ?? chunk.ToolErrorCode),
 
             AgentStreamChunkType.ToolProgress => ChatStreamEvent.ToolProgress(
                 chunk.ToolName ?? string.Empty,

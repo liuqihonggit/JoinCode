@@ -1,53 +1,41 @@
 namespace JoinCode.Adapters;
 
 /// <summary>
-/// AgentStreamChunk → ChatStreamEvent 适配器
-/// 将 AgentBase.ExecuteStreamAsync 产出的 AgentStreamChunk 转换为 SessionController/CliEventConsumer 期望的 ChatStreamEvent
-/// 返回 null 表示该 chunk 类型无对应 ChatStreamEvent（如 ThinkingEnd/Error），调用方应跳过
+/// AgentStreamChunk → ChatStreamEvent 适配器。
+/// 先映射为 <see cref="QueryStreamChunk"/>，再复用 <see cref="QueryStreamChunkAdapter"/> 的唯一事件 switch，
+/// 避免 Agent/Query 两条链路各自维护一份事件映射。
 /// </summary>
 public static class AgentStreamChunkAdapter {
     /// <summary>
-    /// 将 AgentStreamChunk 转换为 ChatStreamEvent，无对应映射时返回 null
+    /// 将 AgentStreamChunk 转换为 ChatStreamEvent，无对应映射时返回 null。
     /// </summary>
     public static ChatStreamEvent? ToChatStreamEvent(AgentStreamChunk chunk) {
-        return chunk.Type switch {
-            AgentStreamChunkType.Content => ChatStreamEvent.Text(chunk.Content ?? string.Empty),
+        ArgumentNullException.ThrowIfNull(chunk);
 
-            AgentStreamChunkType.ThinkingStart => ChatStreamEvent.Thinking(chunk.ThinkingContent ?? chunk.Content ?? string.Empty),
-            AgentStreamChunkType.Thinking => ChatStreamEvent.Thinking(chunk.ThinkingContent ?? chunk.Content ?? string.Empty),
-            AgentStreamChunkType.ThinkingEnd => null,
-
-            AgentStreamChunkType.ToolCallStart => ChatStreamEvent.ToolStart(
-                chunk.ToolName ?? string.Empty,
-                chunk.ToolCallId,
-                chunk.ToolArguments),
-
-            AgentStreamChunkType.ToolCallEnd => ChatStreamEvent.ToolEnd(
-                chunk.ToolName ?? string.Empty,
-                chunk.ToolResultText,
-                chunk.ToolCallId,
-                chunk.IsToolError,
-                chunk.StructuredPatch,
-                chunk.ToolResult?.ErrorCode ?? chunk.ToolErrorCode),
-
-            AgentStreamChunkType.ToolProgress => ChatStreamEvent.ToolProgress(
-                chunk.ToolName ?? string.Empty,
-                chunk.ProgressType ?? string.Empty,
-                chunk.ProgressMessage ?? string.Empty,
-                chunk.ToolCallId),
-
-            AgentStreamChunkType.LoopDetected => ChatStreamEvent.LoopDetected(
-                chunk.LoopTriggerCount,
-                chunk.LoopStartIndex,
-                chunk.Content),
-
-            AgentStreamChunkType.TimingSummary => ChatStreamEvent.TimingSummary(chunk.Content ?? string.Empty),
-
-            AgentStreamChunkType.Complete => ChatStreamEvent.Done(chunk.Usage, chunk.ModelId, chunk.StopReason),
-
-            AgentStreamChunkType.Error => null,
-
-            _ => null
-        };
+        return QueryStreamChunkAdapter.ToChatStreamEvent(new QueryStreamChunk {
+            Type = chunk.Type,
+            Content = chunk.Content,
+            ThinkingContent = chunk.ThinkingContent,
+            ToolName = chunk.ToolName,
+            ToolCallId = chunk.ToolCallId,
+            ToolArguments = chunk.ToolArguments,
+            ToolCallNumber = chunk.ToolCallNumber,
+            ToolResult = chunk.ToolResult,
+            ToolResultText = chunk.ToolResultText,
+            IsToolError = chunk.IsToolError,
+            ToolErrorCode = chunk.ToolErrorCode,
+            StructuredPatch = chunk.StructuredPatch,
+            ProgressMessage = chunk.ProgressMessage,
+            ProgressType = chunk.ProgressType,
+            LoopTriggerCount = chunk.LoopTriggerCount,
+            LoopStartIndex = chunk.LoopStartIndex,
+            ExecutionTimeMs = chunk.ExecutionTimeMs,
+            Usage = chunk.Usage,
+            ModelId = chunk.ModelId,
+            StopReason = chunk.StopReason,
+            TotalTurns = chunk.TotalTurns,
+            CostUsd = chunk.CostUsd,
+            StructuredOutput = chunk.StructuredOutput
+        });
     }
 }

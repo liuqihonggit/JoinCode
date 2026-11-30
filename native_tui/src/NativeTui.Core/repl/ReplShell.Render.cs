@@ -1,0 +1,314 @@
+namespace NativeTui.Core.Repl;
+
+/// <summary>ReplShell — 渲染与上屏（partial）。</summary>
+public sealed partial class ReplShell
+{
+    /// <summary>渲染一帧并差分上屏：inline 走相对光标 + append（历史滚入 scrollback）+ DEC 2026 原子上屏；视口走绝对定位 diff。
+    /// internal = resize/渲染测试的单帧驱动面。transcript 模态：视口投影 + 帧拍 Tick（S6 接线）+ 帧尾光标走搜索栏位。</summary>
+    internal void RenderAndFlush()
+    {
+        if (_screenClearPending)
+        {
+            _screenClearPending = false;
+            // 终端层清屏 + 清 scrollback（对话历史滚入区）+ 光标回原点；渲染基线重置 — 下一帧按首帧语义重绘 banner+spinner+输入区
+            _output.Write(Sgr.Reset + Csi.EraseScreen() + Csi.EraseSavedLines() + Csi.CursorPosition(1, 1));
+            _output.Flush();
+            _frontValid = false;
+            _prevOverride = null;
+            _cursor = new CursorPos(Col: 0, Row: 0);
+        }
+
+        // TASK109 P19 — 回合开始即退出 inline 浏览态：流式输出会不断增长内容，
+        // 浏览窗口（固定视口帧）会把新内容顶走/错位，先回到实时视图再渲染
+        if (_inlineBrowse && _driver.IsBusy)
+        {
+            ExitInlineBrowse();
+        }
+
+        SyncSuggestionState();
+        SyncCursorHighlight();
+        SyncTranscriptView();
+        SyncStatusLine();
+        _view.HelpOpen = _helpOpen;
+        ReassertTerminalModesIfIdle();
+        EnsureScreens();
+        if (_back is not { } back || _front is not { } front)
+        {
+            return;
+        }
+
+        back.Clear();
+        // A5 接线 — 会话三态归并驱动（waiting(权限/命令对话框挂起) > busy(回合中) > idle）+
+        // 标题动画时钟每拍推进（失焦冻结在 AdvanceAnimClock 内截停）
+        _terminalStatus?.SetStatus(ComputeSessionStatus());
+        _terminalStatus?.Tick(TickMs);
+        AdvanceAnimClock();
+        _transcript.Tick(TickMs);
+        _view.Footer.Notifications?.Tick(_animTimeMs);
+        _view.Input = _input.Text;
+        _view.CursorCol = _input.CursorCol;
+        // TASK066 F3 — 塌缩门控投影（视口模式屏高=终端 rows 才判 rows < 24；inline 不塌 —
+        // 基准 isFullscreen 条件，见 ReplView.ViewportRender）
+        // TASK109 P19 — inline 浏览态帧高也等于视口，投影同步打开（否则塌缩/视口语义不一致）
+        _view.ViewportRender = !_inline || _inlineBrowse;
+        _view.Render(back, _theme);
+        // TASK109 P19 — 进入浏览首帧的滚轮位移：帧高切换当帧 ScrollBox 才把 maxScroll 结算到新值，
+        // 故在 Render 之后再施加（本帧输出仍是底部视图，下一帧呈现滚动结果）
+        if (_inlineBrowsePendingWheel != 0)
+        {
+            _view.Messages.ScrollBy(_inlineBrowsePendingWheel);
+            _inlineBrowsePendingWheel = 0;
+        }
+        ApplySelectionHighlight(back, _selection);
+        if (_inline)
+        {
+            var viewportRows = _sizeSource.Current.Rows;
+            // TASK066 C3 — 备用屏激活时 transcript 走视口渲染分支天然兼容（无冲突已核实）：
+            // 屏高 = 终端行数（EnsureScreens transcript 分支 = 基准 AlternateScreen Box height=rows
+            // 高度约束）+ frameEnd 走 TranscriptRenderer 视口光标；备用屏无 scrollback，
+            // 整屏差分重绘语义与视口独占渲染一致（inline 历史留 scrollback 语义不适用于模态帧）
+            var frameEnd = _view.Transcript is { } transcript
+                ? TranscriptRenderer.CursorPos(transcript, back.Rows)
+                : _view.InputCursorPos(back.Rows, back.Cols, _input.CursorCol);
+            var prev = _frontValid ? front : _prevOverride;
+            if (_forceFullReset)
+            {
+                _forceFullReset = false;
+                _blankPrev ??= new Screen(0, 0, sharedStyles: _pool);
+                prev = _blankPrev;
+            }
+
+            var output = _inlineComposer.Compose(prev, back, viewportRows, _cursor, frameEnd, out _cursor);
+            _prevOverride = null;
+            if (output.Length > 0)
+            {
+                // S9 接线 — DEC 2026 探测结果条件包裹（不支持终端裸差分直出，对齐 FrameComposer 同一条件）
+                _output.Write(_syncOutputSupported
+                    ? Csi.SynchronizedOutputBegin() + output + Csi.SynchronizedOutputEnd()
+                    : output);
+            }
+        }
+        else
+        {
+            var output = _composer.Compose(_frontValid ? front : null, back);
+            if (output.Length > 0)
+            {
+                _output.Write(output);
+            }
+
+            // 6.13 空帧零输出（基准 diff.length===0 直接 return）— 帧间零变化且
+            // 光标位未变时跳过光标定位序列（旧行为恒发 ~8 字节/帧背景流量）
+            var cursorRow = back.Rows - 1;
+            var cursorCol = Math.Min(back.Cols, PromptInputBox.PromptWidth + _input.CursorCol + 1);
+            if (output.Length > 0 || _lastViewportCursor != (cursorRow, cursorCol))
+            {
+                _output.Write(Csi.CursorPosition(cursorRow, cursorCol));
+                _lastViewportCursor = (cursorRow, cursorCol);
+            }
+        }
+
+        _output.Flush();
+        _front = back;
+        _back = front;
+        _frontValid = true;
+    }
+
+    /// <summary>动画时钟推进 + 广播：每拍 +50ms，喂给滚动区全部 IAnimatable（基准 useBlink 共享时钟 — 全实例同步闪烁）；
+    /// spinner 专属墙钟一并注入（elapsed 暂停感知，语义区别于动画相位时钟）。
+    /// A7 接线 — 失焦冻结相位时钟（_focusBlurred 时不推进 — 失焦用户不可见动画全停省 CPU，
+    /// 恢复继续；spinner 墙钟照常注入 — 停滞检测用真实时间，失焦期流逝真实存在）。</summary>
+    internal void AdvanceAnimClock()
+    {
+        if (!_focusBlurred)
+        {
+            _animTimeMs += TickMs;
+        }
+
+        foreach (var item in _view.Messages.Items)
+        {
+            if (item is IAnimatable animatable)
+            {
+                animatable.AnimTimeMs = _animTimeMs;
+            }
+        }
+
+        _spinner.WallNowMs = Environment.TickCount64;
+    }
+
+    /// <summary>动画相位时钟（A7 测试断言面 — 失焦冻结/恢复推进验证）。</summary>
+    internal long AnimTimeMsInternal => _animTimeMs;
+
+    /// <summary>会话三态归并（A5 — 对齐基准 REPL.tsx:1187 sessionStatus 优先级）：
+    /// 权限/命令对话框挂起 = waiting（回合挂起等用户）；回合进行 = busy；其余 idle。</summary>
+    private TerminalSessionStatus ComputeSessionStatus() =>
+        _permission.IsPending || _commandDialog.IsPending || _askQuestions.IsPending
+            ? TerminalSessionStatus.Waiting
+            : _driver.IsBusy ? TerminalSessionStatus.Busy : TerminalSessionStatus.Idle;
+
+    /// <summary>后缓冲（resize 测试断言面 — 屏尺寸/重建复用判定）。</summary>
+    internal Screen? BackBuffer => _back;
+
+    /// <summary>前缓冲（渲染完成帧 — 测试断言面：RenderAndFlush 写入 _back 后交换至此）。</summary>
+    internal Screen? FrontBuffer => _front;
+
+    /// <summary>resize 跨尺寸 diff 旧帧（测试断言面 — 重建时保留旧屏供 InlineComposer append/fullReset）。</summary>
+    internal Screen? PrevOverride => _prevOverride;
+
+    /// <summary>同步补全建议到视图（渲染前状态投影 — EnsureScreens 屏高计算依赖建议区高度，必须先行）：
+    /// 斜杠建议优先；未激活时 @ 文件建议占用建议区（S10 接线 — 投影 CommandSuggestion 形态，
+    /// 裸名渲染借参数模式通道，列宽 = 最长路径 + 4）。</summary>
+    private void SyncSuggestionState()
+    {
+        if (_suggester is { IsActive: true })
+        {
+            _view.Suggestions = _suggester.Items;
+            _view.SuggestionIndex = _suggester.SelectedIndex;
+            _view.SuggestionNameColumnWidth = _suggester.NameColumnWidth;
+            _view.SuggestionArgumentMode = _suggester.IsArgumentMode;
+        }
+        else if (_atSuggestions is { Count: > 0 })
+        {
+            _view.Suggestions = _atSuggestions;
+            _view.SuggestionIndex = _atSuggestionIndex;
+            _view.SuggestionNameColumnWidth = _atSuggestions.Max(static item => item.Name.Length) + 4;
+            _view.SuggestionArgumentMode = true;
+        }
+        else if (_shellSuggestions is { Count: > 0 })
+        {
+            _view.Suggestions = _shellSuggestions;
+            _view.SuggestionIndex = _shellSuggestionIndex;
+            _view.SuggestionNameColumnWidth = _shellSuggestions.Max(static item => item.Name.Length) + 4;
+            _view.SuggestionArgumentMode = true;
+        }
+        else
+        {
+            _view.Suggestions = null;
+            _view.SuggestionIndex = 0;
+            _view.SuggestionNameColumnWidth = 0;
+            _view.SuggestionArgumentMode = false;
+        }
+
+        _view.GhostSuffix = _search is { Current.Length: > 0 } ? _search.Current : _suggester?.GhostSuffix ?? string.Empty;
+        // S7 队列元组化 — 渲染投影显示形态（每次重投影新列表：队列实例类型与视图契约解耦）
+        _view.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
+    }
+
+    /// <summary>同步消息光标选中态到视图（渲染前状态投影）：
+    /// 高亮项（ScrollBox 渲染后整块背景覆写）+ 消息操作条（MessageActionsState.Of(选中项) —
+    /// null = 光标态未激活不渲染；键位提示条随选中项动态派生 c 复制/p 主参数段）。</summary>
+    private void SyncCursorHighlight()
+    {
+        var selected = _cursorNav.IsCursorActive
+            && _cursorNav.SelectedIndex is >= 0 and var index
+            && index < _view.Messages.Count
+                ? _view.Messages.Items[index]
+                : null;
+        _view.Messages.HighlightItem = selected;
+        _view.MessageActions = selected is not null ? MessageActionsState.Of(selected) : null;
+    }
+
+    /// <summary>
+    /// 尺寸计算（含首帧）成对重建双缓冲 — 尺寸取自注入源（resize 事件化，不读 Console 静态环境）；
+    /// inline 屏高 = 内容总高（消息全量展示，可超视口 — 终端 rows 非 resize 敏感维度），
+    /// 重建时保留旧帧跨尺寸 diff（增长 append / 宽度变 fullReset）；视口模式屏高 = 尺寸源行数；
+    /// transcript 模态屏高 = 终端行数（整屏模态 — 进出 transcript 行数变化触发重建跨尺寸 diff）。
+    /// </summary>
+    /// <summary>stdin 长静默 gap 自愈（基准 App.tsx:359-368 — tmux detach→attach / ssh 重连 / 休眠唤醒
+    /// 场景终端侧 DEC 模式被外部重置）：静默超 5s 重发 bracketed paste Enable（幂等 —
+    /// 模式已生效时无害 no-op；持续静默每周期重断言直到输入恢复）。</summary>
+    private void ReassertTerminalModesIfIdle()
+    {
+        if (!_modeReasserter.ShouldReassert(Environment.TickCount64))
+        {
+            return;
+        }
+
+        _output.Write(DecPrivateMode.Enable(DecPrivateModeKind.BracketedPaste));
+        _output.Flush();
+    }
+
+    internal void EnsureScreens()
+    {
+        var (cols, rows) = _sizeSource.Current;
+        if (_inline && _lastViewportRows != 0 && rows != _lastViewportRows)
+        {
+            // inline 终端高度变化 — 物理屏已被终端 reflow 重排（相对光标模型失同步），
+            // 屏对象可复用（屏高=内容高与 rows 无关）但必须强制 fullReset 重绘
+            // （对齐基准 log-update.ts:142-147 高度变化无条件 fullReset）
+            _forceFullReset = true;
+        }
+
+        _lastViewportRows = rows;
+        var backRows = _inline
+            ? (_transcript.IsActive
+                ? rows
+                : _inlineBrowse
+                    // TASK109 P19 — 浏览态帧高 = 视口高 − 1：整帧重画每行收尾的 CRLF 还占一行物理行，
+                    // 这样正好填满视口、不触发视口底滚屏（否则每次浏览输出都会把首行顶进 scrollback）
+                    ? Math.Max(8, rows - 1)
+                    : Math.Max(8, _view.MeasureContentHeight(cols)))
+            : rows;
+        if (_back is not null && cols == _back.Cols && backRows == _back.Rows)
+        {
+            return;
+        }
+
+        _prevOverride = _inline && _frontValid ? _front : null;
+        _front = new Screen(cols, backRows, sharedStyles: _pool);
+        _back = new Screen(cols, backRows, sharedStyles: _pool);
+        _frontValid = false;
+    }
+
+    /// <summary>退出输出 — inline：清尾部动态区（间隔+输入区+footer），历史留终端 scrollback 可复制；视口：清屏复位；
+    /// transcript 残留防御（引擎死亡路径已先退出，此处兜底）：清屏复位（transcript 态无 scrollback 语义可保留）。
+    /// S9 接线 — 尾部对称恢复硬件光标（DEC 25 show，幂等可重入；崩溃路径由宿主全局异常兜底补发）；
+    /// S7 接线 — 尾部对称 Disable bracketed paste（DEC 2004 — Run 启用的对称恢复）。</summary>
+    public void WriteExit()
+    {
+        if (!_inline || _view.Transcript is not null)
+        {
+            WriteExitSequences(Sgr.Reset + Csi.EraseScreen() + Csi.CursorPosition(1, 1) + CursorLifecycle.Show);
+            return;
+        }
+
+        // 光标在输入位（上帧 frameEnd = 光标所在视觉行）→ 上移（光标视觉行距顶线 + 顶线距间隔行）到间隔行 →
+        // 清尾部动态区行 → 内容底行换行（DSG044 L3 软折行：上移量随光标视觉行增长，单行 = 既有 2 行语义）
+        var cols = _sizeSource.Current.Cols;
+        var tail = _view.TailHeightOf(cols);
+        var visualLines = InputLineLayout.Wrap(_input.Text, Math.Max(1, cols - PromptInputBox.PromptWidth));
+        var (cursorVisual, _) = PromptInputBox.LocateVisualCursor(_input.Text, visualLines, _input.CursorCol);
+        var up = cursorVisual + 2;
+        WriteExitSequences(Sgr.Reset + Csi.CursorUp(up) + "\r" + string.Concat(Enumerable.Repeat(Csi.EraseLine() + "\r\n", tail - 1)) + Csi.EraseLine() + "\r\n" + CursorLifecycle.Show);
+
+        // S10 接线 — 命令使用记忆持久化（fire-and-forget + try-catch 静默：退出路径不因持久化失败阻塞/报错）
+        _ = SaveCommandUsageAsync();
+    }
+
+    /// <summary>退出序列发射公共收尾（S7 接线 — 统一追加 bracketed paste Disable + Flush +
+    /// stdin 排空：基准 ink.tsx:1664-1718 drainStdin — 退出前清空在途键事件防泄漏到
+    /// 恢复 cooked 后的 shell 命令行；
+    /// A6 接线 — 焦点上报对称 Disable（仅启用过）+ 终端状态三路清理（标题空/CLEAR_TAB_STATUS/进度 clear））。</summary>
+    private void WriteExitSequences(string sequences)
+    {
+        // TASK066 C3 — 备用屏兜底对称退出（transcript 残留防御 — 引擎死亡路径已退，此处幂等重入
+        // no-op）：先回主屏再发退出序列，清屏复位作用于主屏（后发则清在备用屏上、主屏残留旧内容）
+        _alternateScreen?.Exit();
+        var focusDisable = _terminalStatus is not null
+            ? DecPrivateMode.Disable(DecPrivateModeKind.FocusReporting)
+            : string.Empty;
+        // TASK077 — 主屏鼠标武装对称解除（Run 启用 ?1000h/?1002h/?1006h，退出必须 Disable
+        // 否则终端残留鼠标应用模式影响 shell 正常使用）
+        // 开关 JCC_NO_MOUSE_TRACKING — 未启用则无需 Disable（避免发送冗余序列）
+        var mouseDisable = JccFeatureFlags.MouseTrackingEnabled
+            ? DecPrivateMode.Disable(DecPrivateModeKind.MouseSgrEncoding)
+              + DecPrivateMode.Disable(DecPrivateModeKind.MouseAnyEventTracking)
+              + DecPrivateMode.Disable(DecPrivateModeKind.MouseEventTracking)
+              + DecPrivateMode.Disable(DecPrivateModeKind.MouseClickTracking)
+            : string.Empty;
+        var kittyDisable = _kittyKeyboard ? KittyKeyboardProtocol.Disable : string.Empty;
+        _output.Write(sequences + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + mouseDisable + focusDisable + kittyDisable);
+        _terminalStatus?.Shutdown();
+        _output.Flush();
+        DrainPendingConsoleInput();
+    }
+}

@@ -122,7 +122,7 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 `Hands.ToolHandlers.Tests` `SessionToolMap` 26 全绿（含新增"到期事件只投递一次且进程仍在 map"）；
 `Composition.Tests` `ToolTimeoutNotifier/AgentWaker` 12 全绿（含"提示语必须含 `tool-expired` 与 `仍在运行`"）。
 
-## 阶段 B 已实现：用户关闭回灌（2026-11-30）
+## 阶段 B 已实现：用户关闭回灌 + 时长记忆（2026-11-30）
 
 | 改动 | 位置 | 效果 |
 |---|---|---|
@@ -131,14 +131,16 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 | 引擎通道 | `BackgroundTaskEventPump.StopTaskAsync → NotifyUserCancelledAsync` | 停止成功后按会话状态投递：空闲 `StartedTurn` 直接开轮；运行中/无目标走邮箱；冷却期丢弃；无 `sessionId` 整体跳过 |
 | GUI 通道 | `IJccChatSession.NotifyBackgroundTaskCancelledAsync`（默认成员）+ `JccChatSession` 实现 | 取 `IAgentWaker` + `ISteerInputMailbox`，按 `WakeOutcome` 决定开轮或邮箱兜底 |
 | GUI 接线 | `DshJobService.KillAsync` | **引擎确认停止之后**才回灌；停止被拒则不发事件（不谎报），回灌失败不影响停止受理 |
+| 时长记忆 | `IToolDurationHistory` + `ToolDurationHistory` + `ShellToolHandlers` | 命令耗时落盘（`%LOCALAPPDATA%\JoinCode\tool-durations.json`，特征键=目录末段+工具与前一个子命令）；未显式给 `timeout` 时按 P75×1.25 抬升默认值（上限 25 分钟），**上下文压缩后仍生效**，不再"上次 4 分钟、这次又从 3 分钟被杀" |
 
 **验收**：`Host.Tests`（`BackgroundTaskEventPump|BridgeServeLoop`）47 全绿（含"空闲会话开轮""轮内邮箱兜底""无会话静默跳过"）；
 `NativeGui.Core.Tests`（`DshJobService`）6 全绿（含"kill 成功后必须回灌""停止被拒不回灌"）；
-`NativeGui.Host` / `NativeGui.Core.Tests` 均 0 警告 0 错误。
+`Hands.Shell.Tests` 573 全绿（含新增 7 条时长记忆：特征键 / 抬升 / 钳制 / 噪声过滤 / 落盘往返）；
+`NativeGui.Host` / `NativeGui.Core.Tests` / `JoinCode`（cli）均 0 警告 0 错误。
 
 ## 仍然未做
 
-- **时长记忆**：命令类历史耗时（"这个仓库 `dotnet build` 中位 4 分钟"）没有落盘，上下文压缩后就丢了，下次还会按工具默认 3 分钟起步 —— 这是下一步最值得做的（把知识放在系统里，而不是指望模型记住）。
+- **到期提示里带出历史耗时**：`ToolDurationHistory` 已经把耗时记下来了，但 `<tool-expired>` 文案只写了"以历史耗时为判断依据"，没有直接把数字给出来 —— 需要在 `ToolTimeoutInfo` 增 `CommandSignature`（由 `SessionToolMap` 注册处回填），`ToolTimeoutNotifier` 再查一次历史。
 - **`background_task_control(action=list)`**：现在 `list` 能力分散在 `shell_background_list`（registry）与 `SessionToolMap.GetAll()`（pid 面），主代理要自己拼；是否合并成一个视图待定。
 - `KillAll` 仍无生产调用（会话收尾缺失）。
 

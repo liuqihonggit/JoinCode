@@ -53,20 +53,20 @@ public static class PermissionRulesFileLoader {
         return rules;
     }
 
-    /// <summary>重建工具规则字典 — 保留 Unknown 基线，移除 Settings/Runtime，再叠加本次 settings 规则。</summary>
-    private static Structura.Collections.ImmutableHamT<string, ToolPermissionRule> RebuildToolRules(
-        Structura.Collections.ImmutableHamT<string, ToolPermissionRule> existing,
+    /// <summary>重建工具规则映射 — 保留 Unknown 基线（按内容粒度），移除 Settings/Runtime，再叠加本次 settings 规则。</summary>
+    private static Structura.Collections.ImmutableHamT<string, ToolPermissionRuleGroup> RebuildToolRules(
+        Structura.Collections.ImmutableHamT<string, ToolPermissionRuleGroup> existing,
         IReadOnlyList<ToolPermissionRule> settingsRules) {
-        var result = Structura.Collections.ImmutableHamT<string, ToolPermissionRule>.Empty
+        var result = Structura.Collections.ImmutableHamT<string, ToolPermissionRuleGroup>.Empty
             .WithComparers(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var rule in existing.Values.Where(rule => !IsSettingsManaged(rule.Origin)))
-            result = result.SetItem(rule.ToolName, rule);
+        foreach (var (toolName, group) in existing) {
+            var baselineRules = group.Rules.Where(rule => !IsSettingsManaged(rule.Origin)).ToImmutableList();
+            if (baselineRules.Count > 0)
+                result = result.SetItem(toolName, new ToolPermissionRuleGroup { Rules = baselineRules });
+        }
 
-        foreach (var rule in settingsRules)
-            result = result.SetItem(rule.ToolName, rule);
-
-        return result;
+        return result.AddRange(settingsRules);
     }
 
     /// <summary>重建 ask 规则列表 — 保留 Unknown 基线，移除 Settings/Runtime，再叠加本次 settings 规则（防重复累积）。</summary>

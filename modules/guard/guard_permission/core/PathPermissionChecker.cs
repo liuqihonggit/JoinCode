@@ -70,13 +70,13 @@ public sealed partial class PathPermissionChecker : ServiceEntity, IPathPermissi
         var rules = new List<PathPermissionRule>();
 
         // 从 AutoRejectedTools 提取路径级 deny 规则
-        BuildPathRulesFromToolRules(config.AutoRejectedTools.Values, PermissionBehavior.Deny, rules);
+        BuildPathRulesFromToolRules(config.AutoRejectedTools.AllRules(), PermissionBehavior.Deny, rules);
 
         // 从 AskRules 提取路径级 ask 规则
         BuildPathRulesFromToolRules(config.AskRules, PermissionBehavior.Ask, rules);
 
         // 从 AutoApprovedTools 提取路径级 allow 规则
-        BuildPathRulesFromToolRules(config.AutoApprovedTools.Values, PermissionBehavior.Allow, rules);
+        BuildPathRulesFromToolRules(config.AutoApprovedTools.AllRules(), PermissionBehavior.Allow, rules);
 
         return rules;
     }

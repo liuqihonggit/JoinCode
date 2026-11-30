@@ -47,6 +47,6 @@ public sealed class AgentToolRestrictionsTests {
         var config = PermissionConfig.CreateDefault();
 
         // Assert — TaskOutput 是只读工具（获取后台任务输出），应在默认 AutoApprovedTools 中
-        Assert.Contains(config.AutoApprovedTools.Values, r => r.ToolName == SystemToolNameEnumConstants.TaskOutput);
+        Assert.Contains(config.AutoApprovedTools.AllRules(), r => r.ToolName == SystemToolNameEnumConstants.TaskOutput);
     }
 }

@@ -40,19 +40,20 @@ public sealed partial class ToolListPermissionMiddleware : ServiceEntity, IPermi
     }
 
     /// <summary>
-    /// 规则集匹配（TASK158 — 工具级 + 内容级统一语义）：集合含工具名且规则内容命中本次参数 → true。
-    /// 规则内容无法判定/未命中返回 false 继续判定链（落确认，不整工具放行）。
+    /// 规则集匹配（TASK158 — 工具级 + 内容级统一语义；TASK162 — 同工具多规则全部参与）：
+    /// 集合含工具名且该工具任意一条规则命中本次参数 → true。
+    /// 规则内容无法判定/全部未命中返回 false 继续判定链（落确认，不整工具放行）。
     /// </summary>
     private static bool MatchesRule(
         PermissionCheckContext context,
         HashSet<string> toolNames,
-        Structura.Collections.ImmutableHamT<string, ToolPermissionRule> rules) {
+        Structura.Collections.ImmutableHamT<string, ToolPermissionRuleGroup> rules) {
         if (!toolNames.Contains(context.ToolName)) {
             return false;
         }
 
-        var rule = rules.TryGetValue(context.ToolName, out var matched) ? matched : null;
+        var matchedRules = rules.RulesFor(context.ToolName);
         // 规则缺失视作不可判定（fail-closed）— 集合与配置字典不一致时禁止退化为整工具放行。
-        return rule is not null && PermissionRuleParser.MatchesArguments(rule.RuleContent, context.Arguments);
+        return matchedRules.Any(rule => PermissionRuleParser.MatchesArguments(rule.RuleContent, context.Arguments));
     }
 }

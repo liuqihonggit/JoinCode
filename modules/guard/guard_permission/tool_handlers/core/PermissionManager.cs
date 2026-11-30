@@ -219,7 +219,7 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
         };
 
         var strippedRules = _config.AutoApprovedTools
-            .Values
+            .AllRules()
             .Where(r => dangerousToolNames.Contains(r.ToolName))
             .ToList();
 
@@ -243,9 +243,7 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
 
         // 对齐 TS restoreDangerousPermissions: 恢复之前剥离的危险权限规则
         if (_strippedRules.Count > 0) {
-            foreach (var rule in _strippedRules) {
-                _config.AutoApprovedTools = _config.AutoApprovedTools.SetItem(rule.ToolName, rule);
-            }
+            _config.AutoApprovedTools = _config.AutoApprovedTools.AddRange(_strippedRules);
             _logger?.LogInformation("已恢复 {Count} 条危险权限规则", _strippedRules.Count);
             _strippedRules = [];
         }

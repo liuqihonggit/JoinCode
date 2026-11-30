@@ -59,8 +59,7 @@ public sealed class PermissionRuleReloadAndCacheTests {
     public async Task CheckPermissionAsync_SettingsAllowDeleted_KeepsBaselineRule() {
         await using var fs = new InMemoryFileSystem();
         var config = CreateConfig();
-        config.AutoApprovedTools = config.AutoApprovedTools.SetItem(
-            "Bash",
+        config.AutoApprovedTools = config.AutoApprovedTools.Upsert(
             new ToolPermissionRule { ToolName = "Bash", Description = "Baseline" });
         await using var checker = CreateChecker(config, fs);
         await WriteSettingsAsync(fs, "{\"current\": {\"permissions\": {\"allow\": [\"HotTool\"]}}}");
@@ -100,8 +99,7 @@ public sealed class PermissionRuleReloadAndCacheTests {
     public async Task CheckPermissionAsync_WebFetchDifferentUrls_DoNotShareCache() {
         await using var fs = new InMemoryFileSystem();
         var config = CreateConfig();
-        config.AutoApprovedTools = config.AutoApprovedTools.SetItem(
-            WebFetchTool,
+        config.AutoApprovedTools = config.AutoApprovedTools.Upsert(
             new ToolPermissionRule { ToolName = WebFetchTool, RuleContent = "domain:example.com" });
         await using var checker = CreateChecker(config, fs);
         await using var manager = new PermissionManager(checker, Options.Create(config), fs: fs);
@@ -118,6 +116,26 @@ public sealed class PermissionRuleReloadAndCacheTests {
         } finally {
             await SessionRouter.RemoveScopeAsync(sessionId);
         }
+    }
+
+    /// <summary>TASK162 — 同一工具的多条 settings 规则必须全部生效，不能被“工具名 → 单规则”折叠。</summary>
+    [Fact]
+    public async Task CheckPermissionAsync_SameToolMultipleAllowRules_AllEffective() {
+        await using var fs = new InMemoryFileSystem();
+        var config = CreateConfig();
+        await using var checker = CreateChecker(config, fs);
+        await WriteSettingsAsync(fs,
+            "{\"current\": {\"permissions\": {\"allow\": [\"Bash(npm run:*)\", \"Bash(npm test:*)\"]}}}");
+
+        var run = await checker.CheckPermissionAsync("Bash", new Dictionary<string, JsonElement> {
+            ["command"] = JsonDocument.Parse("\"npm run build\"").RootElement.Clone(),
+        });
+        var test = await checker.CheckPermissionAsync("Bash", new Dictionary<string, JsonElement> {
+            ["command"] = JsonDocument.Parse("\"npm test\"").RootElement.Clone(),
+        });
+
+        run.IsApproved.Should().BeTrue("Bash(npm run:*) 必须生效");
+        test.IsApproved.Should().BeTrue("Bash(npm test:*) 不能被同工具的另一条规则覆盖");
     }
 
     /// <summary>settings.json 新增 deny 后，旧的 allow 缓存必须失效，deny 立即生效。</summary>

@@ -45,7 +45,7 @@ public sealed partial class WebFetchPermissionMiddleware : ServiceEntity, IPermi
         var unattended = context.CurrentMode == PermissionMode.Unattended;
 
         // 2. deny 规则匹配 — 任何模式都必须拒绝
-        if (MatchesWebFetchRule(config.AutoRejectedTools.Values, ruleContent))
+        if (MatchesWebFetchRule(config.AutoRejectedTools.AllRules(), ruleContent))
             return ToolPermissionCheckResult.Rejected($"WebFetch denied access to {ruleContent}.");
 
         // 3. ask 规则匹配 — Unattended 无宿主可确认，按只读网络访问自动批准（硬 deny 仍在上面）
@@ -56,7 +56,7 @@ public sealed partial class WebFetchPermissionMiddleware : ServiceEntity, IPermi
                     $"{BrandConstants.ProductName} requested permissions to use {toolName}, but you haven't granted it yet.");
 
         // 4. allow 规则匹配（含 RuleContent 的细粒度规则）
-        if (MatchesWebFetchRuleWithContent(config.AutoApprovedTools.Values, ruleContent))
+        if (MatchesWebFetchRuleWithContent(config.AutoApprovedTools.AllRules(), ruleContent))
             return ToolPermissionCheckResult.Approved();
 
         // 5. 默认 — Unattended 自动批准只读 WebFetch；前台保持 ask

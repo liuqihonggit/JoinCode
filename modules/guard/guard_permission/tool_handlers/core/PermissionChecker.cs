@@ -232,7 +232,7 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
             SyncRuleSet(_config.AutoRejectedTools, _autoRejectedTools);
             _rulesLastWriteUtc = lastWrite;
             _logger?.LogInformation("[PermissionChecker] settings.json 权限规则热加载完成 (allow={Allow}, deny={Deny}, ask={Ask})",
-                _config.AutoApprovedTools.Count, _config.AutoRejectedTools.Count, _config.AskRules.Count);
+                _config.AutoApprovedTools.AllRules().Count(), _config.AutoRejectedTools.AllRules().Count(), _config.AskRules.Count);
             return true;
         } catch (Exception ex) {
             _rulesLastWriteUtc = lastWrite; // 失败也更新快照，避免每次判定都重试 IO
@@ -243,7 +243,7 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
 
     /// <summary>规则集差量同步 — 移除消失键 + 追加/保留现存键（无 Clear 空窗，并发 Contains 容忍）。</summary>
     private static void SyncRuleSet(
-        Structura.Collections.ImmutableHamT<string, ToolPermissionRule> rules,
+        Structura.Collections.ImmutableHamT<string, ToolPermissionRuleGroup> rules,
         HashSet<string> toolNames) {
         toolNames.ExceptWith(toolNames.Where(k => !rules.ContainsKey(k)).ToList());
         foreach (var key in rules.Keys) {
@@ -266,7 +266,7 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
     public void AddToAutoApproved(string toolName) {
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
         _autoApprovedTools.Add(toolName);
-        _config.AutoApprovedTools = _config.AutoApprovedTools.SetItem(toolName, new ToolPermissionRule {
+        _config.AutoApprovedTools = _config.AutoApprovedTools.Upsert(new ToolPermissionRule {
             ToolName = toolName,
             Origin = PermissionRuleOrigin.Runtime,
         });
@@ -289,7 +289,7 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
         _autoApprovedTools.Add(toolName);
 
         // 内容级规则: 工具名在集合中由 RuleContent 门控，不会无条件批准全部内容
-        _config.AutoApprovedTools = _config.AutoApprovedTools.SetItem(toolName, new ToolPermissionRule {
+        _config.AutoApprovedTools = _config.AutoApprovedTools.Upsert(new ToolPermissionRule {
             ToolName = toolName,
             RuleContent = ruleContent,
             Description = $"Auto-approved: {ruleContent}",
@@ -346,7 +346,7 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
     public void AddToAutoRejected(string toolName) {
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
         _autoRejectedTools.Add(toolName);
-        _config.AutoRejectedTools = _config.AutoRejectedTools.SetItem(toolName, new ToolPermissionRule {
+        _config.AutoRejectedTools = _config.AutoRejectedTools.Upsert(new ToolPermissionRule {
             ToolName = toolName,
             Origin = PermissionRuleOrigin.Runtime,
         });

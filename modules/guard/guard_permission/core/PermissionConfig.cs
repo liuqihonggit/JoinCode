@@ -29,14 +29,15 @@ public class PermissionConfig {
     public int LlmJudgeTimeoutMs { get; set; } = 2500;
 
     /// <summary>
-    /// 自动批准的工具列表
+    /// 自动批准的工具规则 — 键为工具名，值为该工具的多条内容规则（TASK162）。
+    /// 同一工具可同时存在 "Bash(npm run:*)" 与 "Bash(npm test:*)"，不再互相覆盖。
     /// </summary>
-    public ImmutableHamT<string, ToolPermissionRule> AutoApprovedTools { get; set; } = ImmutableHamT<string, ToolPermissionRule>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
+    public ImmutableHamT<string, ToolPermissionRuleGroup> AutoApprovedTools { get; set; } = ImmutableHamT<string, ToolPermissionRuleGroup>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// 自动拒绝的工具列表
+    /// 自动拒绝的工具规则 — 键为工具名，值为该工具的多条内容规则（TASK162）。
     /// </summary>
-    public ImmutableHamT<string, ToolPermissionRule> AutoRejectedTools { get; set; } = ImmutableHamT<string, ToolPermissionRule>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
+    public ImmutableHamT<string, ToolPermissionRuleGroup> AutoRejectedTools { get; set; } = ImmutableHamT<string, ToolPermissionRuleGroup>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// 需要用户确认的工具列表 — 对齐 TS 版 ask 规则
@@ -91,30 +92,30 @@ public class PermissionConfig {
     /// </summary>
     public static PermissionConfig CreateDefault() {
         return new PermissionConfig {
-            AutoApprovedTools = new Dictionary<string, ToolPermissionRule>(StringComparer.OrdinalIgnoreCase) {
-                [FileToolNameEnumConstants.FileRead] = new ToolPermissionRule { ToolName = FileToolNameEnumConstants.FileRead, Description = "Read file" },
-                ["file_list"] = new ToolPermissionRule { ToolName = "file_list", Description = "List files" },
-                [FileToolNameEnumConstants.DirectoryList] = new ToolPermissionRule { ToolName = FileToolNameEnumConstants.DirectoryList, Description = "List directory" },
-                [SearchToolNameEnumConstants.Glob] = new ToolPermissionRule { ToolName = SearchToolNameEnumConstants.Glob, Description = "File pattern matching" },
-                [SearchToolNameEnumConstants.Grep] = new ToolPermissionRule { ToolName = SearchToolNameEnumConstants.Grep, Description = "Text search" },
+            AutoApprovedTools = new ToolPermissionRule[] {
+                new() { ToolName = FileToolNameEnumConstants.FileRead, Description = "Read file" },
+                new() { ToolName = "file_list", Description = "List files" },
+                new() { ToolName = FileToolNameEnumConstants.DirectoryList, Description = "List directory" },
+                new() { ToolName = SearchToolNameEnumConstants.Glob, Description = "File pattern matching" },
+                new() { ToolName = SearchToolNameEnumConstants.Grep, Description = "Text search" },
                 // WebFetch 不在 AutoApprovedTools 中 — 对齐 TS 版: WebFetch 需要域名级权限检查
                 // 预批准域名由 PreapprovedDomains 管理，用户可通过 /allowed-tools 添加域名白名单
                 // WebSearch 只读操作，自动批准
-                [WebToolNameEnumConstants.WebSearch] = new ToolPermissionRule { ToolName = WebToolNameEnumConstants.WebSearch, Description = "Web search" },
-                [TaskToolNameEnumConstants.TaskList] = new ToolPermissionRule { ToolName = TaskToolNameEnumConstants.TaskList, Description = "List tasks" },
-                [TaskToolNameEnumConstants.TaskGet] = new ToolPermissionRule { ToolName = TaskToolNameEnumConstants.TaskGet, Description = "Get task" },
-                [SystemToolNameEnumConstants.TaskOutput] = new ToolPermissionRule { ToolName = SystemToolNameEnumConstants.TaskOutput, Description = "Get task output" },
+                new() { ToolName = WebToolNameEnumConstants.WebSearch, Description = "Web search" },
+                new() { ToolName = TaskToolNameEnumConstants.TaskList, Description = "List tasks" },
+                new() { ToolName = TaskToolNameEnumConstants.TaskGet, Description = "Get task" },
+                new() { ToolName = SystemToolNameEnumConstants.TaskOutput, Description = "Get task output" },
                 // 视觉只读测量工具 — 对齐 read/glob/grep 放行策略
-                ["measure_length"] = new ToolPermissionRule { ToolName = "measure_length", Description = "Measure pixel distance" },
-                ["measure_ratio"] = new ToolPermissionRule { ToolName = "measure_ratio", Description = "Measure aspect ratio" },
-                ["measure_depth"] = new ToolPermissionRule { ToolName = "measure_depth", Description = "Measure depth" },
-                ["quadtree_build"] = new ToolPermissionRule { ToolName = "quadtree_build", Description = "Build quadtree grid" },
-                ["quadtree_zoom"] = new ToolPermissionRule { ToolName = "quadtree_zoom", Description = "Zoom quadtree cell" },
-                ["quadtree_paint"] = new ToolPermissionRule { ToolName = "quadtree_paint", Description = "Paint quadtree cell" },
-                ["quadtree_render"] = new ToolPermissionRule { ToolName = "quadtree_render", Description = "Render quadtree" },
-                ["quadtree_neighbor"] = new ToolPermissionRule { ToolName = "quadtree_neighbor", Description = "Find quadtree neighbor" },
-                ["screen_indicate"] = new ToolPermissionRule { ToolName = "screen_indicate", Description = "Indicate screen cell" }
-            }.ToImmutableHamT().WithComparers(StringComparer.OrdinalIgnoreCase),
+                new() { ToolName = "measure_length", Description = "Measure pixel distance" },
+                new() { ToolName = "measure_ratio", Description = "Measure aspect ratio" },
+                new() { ToolName = "measure_depth", Description = "Measure depth" },
+                new() { ToolName = "quadtree_build", Description = "Build quadtree grid" },
+                new() { ToolName = "quadtree_zoom", Description = "Zoom quadtree cell" },
+                new() { ToolName = "quadtree_paint", Description = "Paint quadtree cell" },
+                new() { ToolName = "quadtree_render", Description = "Render quadtree" },
+                new() { ToolName = "quadtree_neighbor", Description = "Find quadtree neighbor" },
+                new() { ToolName = "screen_indicate", Description = "Indicate screen cell" }
+            }.ToToolRuleMap(),
             DangerousOperationPatterns =
             [
                 new OperationPattern { Pattern = OperationTypeEnumConstants.Delete, PatternType = PatternType.Contains, Description = "删除操作" },
@@ -190,6 +191,73 @@ public sealed record ToolPermissionRule {
     /// </summary>
     [JsonIgnore]
     public PermissionRuleOrigin Origin { get; init; } = PermissionRuleOrigin.Unknown;
+}
+
+/// <summary>
+/// 同一工具的多条权限规则 — 按 RuleContent 去重保存，空内容代表工具级规则（TASK162）。
+/// </summary>
+public sealed record ToolPermissionRuleGroup {
+    /// <summary>该工具的全部规则；顺序保持插入顺序。</summary>
+    public ImmutableList<ToolPermissionRule> Rules { get; init; } = ImmutableList<ToolPermissionRule>.Empty;
+
+    /// <summary>是否没有任何规则。</summary>
+    public bool IsEmpty => Rules.Count == 0;
+
+    /// <summary>新增或替换同内容规则 — 同工具同 RuleContent 只保留最新一条。</summary>
+    public ToolPermissionRuleGroup Upsert(ToolPermissionRule rule) {
+        var key = rule.RuleContent ?? string.Empty;
+        var remaining = Rules.RemoveAll(existing => SameContent(existing.RuleContent, key));
+        return this with { Rules = remaining.Add(rule) };
+    }
+
+    /// <summary>移除指定内容规则；null 表示工具级规则。</summary>
+    public ToolPermissionRuleGroup RemoveContent(string? ruleContent) {
+        var key = ruleContent ?? string.Empty;
+        return this with { Rules = Rules.RemoveAll(existing => SameContent(existing.RuleContent, key)) };
+    }
+
+    private static bool SameContent(string? left, string right) =>
+        string.Equals(left ?? string.Empty, right, StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// 工具规则映射扩展 — 统一多规则读写入口，避免消费方各自展开嵌套集合（TASK162）。
+/// </summary>
+public static class ToolPermissionRuleMapExtensions {
+    /// <summary>展开全部工具的全部规则（按工具分组顺序）。</summary>
+    public static IEnumerable<ToolPermissionRule> AllRules(
+        this ImmutableHamT<string, ToolPermissionRuleGroup> rules) =>
+        rules.Values.SelectMany(group => group.Rules);
+
+    /// <summary>取某工具的规则；不存在时返回空列表。</summary>
+    public static ImmutableList<ToolPermissionRule> RulesFor(
+        this ImmutableHamT<string, ToolPermissionRuleGroup> rules,
+        string toolName) =>
+        rules.TryGetValue(toolName, out var group) ? group.Rules : ImmutableList<ToolPermissionRule>.Empty;
+
+    /// <summary>新增或替换一条规则 — 保留同工具的其他规则。</summary>
+    public static ImmutableHamT<string, ToolPermissionRuleGroup> Upsert(
+        this ImmutableHamT<string, ToolPermissionRuleGroup> rules,
+        ToolPermissionRule rule) {
+        var group = rules.TryGetValue(rule.ToolName, out var existing)
+            ? existing
+            : new ToolPermissionRuleGroup();
+        return rules.SetItem(rule.ToolName, group.Upsert(rule));
+    }
+
+    /// <summary>批量新增规则 — 同工具多条规则全部保留。</summary>
+    public static ImmutableHamT<string, ToolPermissionRuleGroup> AddRange(
+        this ImmutableHamT<string, ToolPermissionRuleGroup> rules,
+        IEnumerable<ToolPermissionRule> additions) =>
+        additions.Aggregate(rules, static (current, rule) => current.Upsert(rule));
+
+    /// <summary>把单规则集合投影为多规则映射 — 供默认配置与构建器使用。</summary>
+    public static ImmutableHamT<string, ToolPermissionRuleGroup> ToToolRuleMap(
+        this IEnumerable<ToolPermissionRule> rules) {
+        var result = ImmutableHamT<string, ToolPermissionRuleGroup>.Empty
+            .WithComparers(StringComparer.OrdinalIgnoreCase);
+        return result.AddRange(rules);
+    }
 }
 
 /// <summary>
@@ -322,8 +390,8 @@ public sealed class PermissionConfigBuilder {
         var builder = new PermissionConfigBuilder();
         var defaultConfig = PermissionConfig.CreateDefault();
 
-        foreach (var kvp in defaultConfig.AutoApprovedTools)
-            builder._autoApprovedTools[kvp.Key] = kvp.Value;
+        foreach (var rule in defaultConfig.AutoApprovedTools.AllRules())
+            builder._autoApprovedTools[rule.ToolName] = rule;
         foreach (var p in defaultConfig.DangerousOperationPatterns)
             builder._dangerousOperationPatterns[p.Pattern] = p;
         foreach (var p in defaultConfig.WriteOperationPatterns)
@@ -446,8 +514,8 @@ public sealed class PermissionConfigBuilder {
     /// </summary>
     public PermissionConfig Build() {
         return new PermissionConfig {
-            AutoApprovedTools = _autoApprovedTools.ToImmutableHamT().WithComparers(StringComparer.OrdinalIgnoreCase),
-            AutoRejectedTools = _autoRejectedTools.ToImmutableHamT().WithComparers(StringComparer.OrdinalIgnoreCase),
+            AutoApprovedTools = _autoApprovedTools.Values.ToToolRuleMap(),
+            AutoRejectedTools = _autoRejectedTools.Values.ToToolRuleMap(),
             DangerousOperationPatterns = [.. _dangerousOperationPatterns.Values],
             WriteOperationPatterns = [.. _writeOperationPatterns.Values],
             ReadOperationPatterns = [.. _readOperationPatterns.Values],

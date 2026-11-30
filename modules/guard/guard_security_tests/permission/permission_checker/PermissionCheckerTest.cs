@@ -32,8 +32,7 @@ public sealed class PermissionCheckerTest {
 
     private static PermissionConfig CreateConfigWithBashApproved() {
         var config = PermissionConfig.CreateDefault();
-        config.AutoApprovedTools = config.AutoApprovedTools.SetItem(
-            ShellToolNameEnumConstants.Bash,
+        config.AutoApprovedTools = config.AutoApprovedTools.Upsert(
             new ToolPermissionRule { ToolName = ShellToolNameEnumConstants.Bash, Description = "Bash" });
         return config;
     }
@@ -145,7 +144,7 @@ public sealed class PermissionCheckerTest {
         // 域名级规则不添加到 HashSet(避免无条件批准所有域名)
         // 只添加带 RuleContent 的规则到配置
         config.AutoApprovedTools.Should().ContainKey("WebFetch");
-        config.AutoApprovedTools["WebFetch"].RuleContent.Should().Be("domain:example.com");
+        config.AutoApprovedTools["WebFetch"].Rules.Single().RuleContent.Should().Be("domain:example.com");
     }
 
     [Fact]
@@ -181,8 +180,7 @@ public sealed class PermissionCheckerTest {
     [Fact]
     public async Task RemoveFromAutoRejected_从集合移除() {
         var config = PermissionConfig.CreateDefault();
-        config.AutoRejectedTools = config.AutoRejectedTools.SetItem(
-            "DangerousTool",
+        config.AutoRejectedTools = config.AutoRejectedTools.Upsert(
             new ToolPermissionRule { ToolName = "DangerousTool" });
         await using var checker = CreateChecker(config: config);
 

@@ -43,7 +43,7 @@
 | 选区拖拽高亮 + 复制 | ✅ 真实 WT（修复后） | `SendInput` 相对位移拖拽（按住左键 20 步）→ 选区反色可见（`shot-MD8-selection.png`），Release 即复制；整行选择剪贴板得到 `● 默认回复。`（`shot-MD10-cjkl2.png`）。修复前同操作复制结果为 `认 回 复 。`（宽字符占位空格 + 起点错位，缺陷 D） |
 | message actions bar（Shift+↑） | ✅ 真实 WT + TASK147 p 段修复 | Shift+↑ 进入光标导航：选中行整块反色，footer 出现 `c 复制 · ↑↓ 导航 · esc 返回`；按 `c` 后剪贴板得到 `hello`、footer 追加「已复制全文」、Esc 退回普通输入（`shot-NAV2.png`、`NAV3-copy.txt`、`NAV4-esc.txt`）。TASK147 补齐真实链路 p 段：engine 槽位 id 归一修复后选中工具调用出现 `p 复制 path`，`c` 剪贴板读回 `D:/project/w3/README.md`（`actions_p.txt` / `actions_clipboard.txt`） |
 | unread divider（`── N 条新消息 ──`） | ✅ TASK147 真机 | 可达路径（TASK109 P19 约束下）：`ctrl+B` 前台查询转后台（EndTurn→闲态）→ 滚轮上滚进入应用内浏览态（sticky=false）→ 后台完成时 `BufferIfBackgroundQuery` 异步追加系统通知条目 → `── 1 条新消息 ──` 挂载（`unread_divider.txt`，含 `后台查询 q-… 已结束`）；滚回底部（ScrollTop ≥ MaxScroll 退出浏览）后清除（`unread_cleared.txt`）。注意：inline 模式并非「滚动全交终端原生 scrollback」—— 滚轮会进入应用内浏览态并翻转 sticky，故 divider 有真实入口 |
-| 鼠标交互面汇总（TASK146 + TASK147） | ✅ | TASK146 ConPTY SGR 注入：工具卡 hover/点击展开、注入项 hover/点击（下划线属性取证 `hover_on.txt`）、选区高亮与复制全 PASS。TASK147 补齐 QuickOpen/GlobalSearch/消息操作条/unread divider/429-500 错误卡 — 见 `TASK146-…保全文修复.md`、`TASK147-TASK142全遗留真机验收与主参数映射槽位归一.md` |
+| 鼠标交互面汇总（TASK146 + TASK147） | ✅ | TASK146 ConPTY SGR 注入：工具卡 hover/点击展开、注入项 hover/点击（下划线属性取证 `hover_on.txt`）、选区高亮与复制全 PASS。TASK147 补齐 QuickOpen/GlobalSearch/消息操作条/unread divider/429-500 错误卡 — 见 `TASK146-…保全文修复.md`、`TASK147-TASK142全遗留真机验收与主参数映射槽位归一.md`。本轮 WT 物理鼠标复核注入项 hover 下划线通过（`hover-expand.png`）。 |
 
 ## 三、缺陷与修复
 
@@ -100,7 +100,7 @@
 - `SendKeys("{ESC}/")` 会被 VT 解析为 Meta+`/`，Esc 必须单发、间隔后再发下一键。
 - 单个 Enter 偶发丢失 → 文本与 Enter 拆成两次驱动调用补发。
 - WT 内快捷键被抢占时，可改用 ConPTY 直喂 kitty CSI-u 序列（`ESC[codepoint;modifier u`）验证 TUI 真实进程；`modifier=6` 即 Ctrl+Shift。同进程的 `ESC[97u` 已验证可输入 `a`。
-- UIA TextPattern 在 WT 中 `FindText` 不可用、`TextUnit_Line` 退化到整文档、`GetBoundingRectangles` 会跳过空行 → 文本定位可用，几何坐标不可直接用；点击/拖拽须以截图坐标为准。
+- UIA TextPattern 的 `FindText` 在早期 WT 版本不可用；2026-11-30 复核当前 WT 已可用（返回精确文本范围）且 `GetBoundingRectangles` 返回 `System.Windows.Rect[]`，字符定位应优先 `FindText`，失败再回退按字符偏移遍历。`TextUnit_Line` 仍会退化到整文档，不能用于逐行几何。
 - 鼠标拖拽注入必须用 `SendInput` 的**相对位移**（`MOUSEEVENTF_MOVE` 逐步 dx/dy）：仅用 `SetCursorPos` 移动时，按住左键期间的 WM_MOUSEMOVE 不产生 SGR Drag 序列（真机日志只有 Press→Release，选区永远无 focus）。此前「坐标偏移 30px」的推断由此而来，实际换算正确。
 - inline 模式 SGR 行换算已用临时诊断实测：`cursorY=6 windowTop=0 contentCursorRow=6 offset=0`，即当前 WT/ConPTY 视口无偏移；`screenRow = sgrRow`。点击落点差异来自像素→行取整与窗口边框，不是换算公式。
 
@@ -118,8 +118,8 @@
 
 ## 五、测试与回归
 
-- `NativeTui.Tests`：3379 通过（新增 3：CJK 选区提取 1 + Win32 鼠标移动细分 2；累计本轮新增 11）
-- `NativeTui.Host.Tests`：183 通过
+- `NativeTui.Tests`：3393 通过（新增 3：CJK 选区提取 1 + Win32 鼠标移动细分 2；本轮另补 CJK 选区 5 例 + hover 样式 1 例）
+- `NativeTui.Host.Tests`：186 通过
 - `jcc.exe` Debug 构建 0 警告 0 错误
 
 ## 六、遗留
@@ -127,7 +127,7 @@
 - 429/500 错误卡：500 已由 TASK147 真机取景（连续 500 脚本回合逐个消耗 HTTP 层重试 + `JCC_DISABLE_RETRY=1`，最终 `查询执行失败: … HTTP 500`，`error500.txt`）；重试动画已由 TASK149 真机取景（`Retrying in 1s (1/3)`，见 `TASK149-重试动画真机验收与Mock延迟回合.md`）—— 429 本身走 HTTP 层静默重试、不产生动画，可见的「Retrying」只在 QueryEngine 超时重试层。
 - ~~QuickOpen / GlobalSearch：WT 内仍被终端命令面板/查找抢占，物理按键不可达~~ → TASK151 已真机验收：应用启用 kitty 键盘协议（`CSI >1u`，WT_SESSION 门控）+ 临时解绑 WT `ctrl+shift+p/f` 后，**物理按键**打开两个对话框并命中结果（`TASK151-WT物理快捷键与hover落点验收.md`）。
 - unread divider：TASK147 已真机取景（`ctrl+B` 后台查询完成通知 + 应用内浏览态，`unread_divider.txt` / `unread_cleared.txt`）；旧结论「inline 无宿主入口」不成立 —— 滚轮进入浏览态会翻转 sticky。
-- ~~hover 下划线：WT 物理鼠标取景未复核~~ → TASK151 已补 WT 真机像素差分：注入项行悬停前后变化 1380 px、移出恢复 1380 px、基线差 0（`task152-wt-hover/`）。
+- ~~hover 下划线：WT 物理鼠标取景未复核~~ → TASK151 已补 WT 真机像素差分：注入项行悬停前后变化 1380 px、移出恢复 1380 px、基线差 0（`task152-wt-hover/`）。独立复核补充：当前 WT 可用 UIA `FindText` 精确命中「点击展开」；悬停必须用 `SendInput` 相对位移，仅 `SetCursorPos` 不产生 SGR Move（`hover-expand.png` / `hover-before.png`）。
 - CJK 选区词粒度已由 TASK149 修复（`SelectionScreen.CellContinuationAt` + cell 级词扫描，双击连续中文选中整段宽字符 run，真机剪贴板读回 `中文代码与英文`）；字符粒度与整行复制此前已正确。
 - ~~缺陷 B 若要产品化修复，需先决策是否切换 Windows 输入通道~~ → TASK151 决策：**接受为终端层限制**（§三字节级证据显示 U+FFFD 在进入进程前的 stdin 字节里已存在，应用层无法恢复；不切换 Win32 输入通道，避免全键位/鼠标/粘贴通道回归面）。
 - ~~Windows/WT 逐字流式预览被平台门控关闭~~ → TASK153 已真机验证 WT 无 cursor-up yank，`StreamingPreviewPolicy` 对 WT_SESSION 放行；conhost（无 WT_SESSION）仍禁用。

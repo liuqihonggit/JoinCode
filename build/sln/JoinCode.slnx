@@ -7,6 +7,7 @@
     <Project Path="../../modules/generators/code_fixes/CodeFixes.csproj" />
     <Project Path="../../modules/generators/cli_option_generator/CliOption.Generator.csproj" />
     <Project Path="../../modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" />
+    <Project Path="../../modules/generators/localization_generator/Localization.Generator.csproj" />
     <Project Path="../../modules/generators/mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj" />
     <Project Path="../../modules/generators/prompt_section_generator/PromptSection.Generator.csproj" />
     <Project Path="../../modules/generators/prompt_template_generator/PromptTemplate.Generator.csproj" />

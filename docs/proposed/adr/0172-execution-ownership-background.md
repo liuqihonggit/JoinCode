@@ -115,6 +115,7 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 | 句柄一致性 | `Background/Interrupt/CompactAsync/ForegroundTaskRegistry.BackgroundAll` | 后台任务 ID 统一复用命令自身 `TaskId`，否则 registry 按 `TaskId` 建索引查不到句柄 |
 | 不误杀后台进程 | `ShellExecutionMiddleware` | 转后台的命令不再走 `await using` 释放（`DisposeAsync` 会杀进程），所有权移交 registry |
 | 完成唤醒 | `SystemActuatorRegistry` + `IAgentWaker` | 后台任务真实结束时按会话唤醒：空闲开会话轮，运行中入 steer/邮箱，不再"跑完了没人知道" |
+| 终止面（不新造工具） | `SessionToolMap.TrySetBackgroundTaskId` + `ToolLifecycleInfo.BackgroundTaskId` | 转后台时把句柄回填进生命周期条目，`<tool-expired>` 直接给出 `shell_background_cancel task_id="local_bash_…"` —— 终止能力本来就由 `shell_background_cancel` 提供，缺的是句柄没送到主代理手里 |
 | 提示语修正 | `ToolTimeoutNotifier` | `tool-killed` → `tool-expired`，明确"仍在运行"，避免主代理误判后重跑 |
 
 **验收**：`Hands.Shell.Tests` 566 全绿（含新增 `ShellExecutionMiddlewareTests` 2 条：后台化不得 Dispose、前台完成必须 Dispose）；
@@ -123,9 +124,9 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 
 ## 仍然未做
 
-- **P1 终止面**：主代理对"到期交权后的工具"只有间接手段（转后台的命令可 `shell_background_cancel`，未注册进 registry 的只能用 `stop_long_running_task`）。
-- **P3 用户关闭回灌**：前台点停止仍只改状态，不投递 `<background-cancelled>`。
-- **时长记忆**：命令类历史耗时（"这个仓库 `dotnet build` 中位 4 分钟"）没有落盘，上下文压缩后就丢了，下次还会按默认 3 分钟起步 —— 这是下一步最值得做的（把知识放在系统里，而不是指望模型记住）。
+- **P3 用户关闭回灌**：前台点停止（TUI 面板 `x` / GUI 停止按钮）走的 `BridgeServeLoop.StopTask → BackgroundTaskEventPump.StopTaskAsync` 只发 `cancelled` 终态给面板，**不投递 `<background-cancelled>` 给主代理** —— 用户关掉了任务，主代理仍在等。
+- **时长记忆**：命令类历史耗时（"这个仓库 `dotnet build` 中位 4 分钟"）没有落盘，上下文压缩后就丢了，下次还会按工具默认 3 分钟起步 —— 这是下一步最值得做的（把知识放在系统里，而不是指望模型记住）。
+- **`background_task_control(action=list)`**：现在 `list` 能力分散在 `shell_background_list`（registry）与 `SessionToolMap.GetAll()`（pid 面），主代理要自己拼；是否合并成一个视图待定。
 - `KillAll` 仍无生产调用（会话收尾缺失）。
 
 ## 后果

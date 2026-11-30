@@ -472,4 +472,33 @@ public sealed class PermissionCheckerTest {
     }
 
     #endregion
+
+    #region TASK158 — 运行时内容规则即时生效
+
+    /// <summary>TASK158 — AddToAutoApproved 带前缀规则时也必须进入判定集合；
+    /// 只命中同前缀命令，其他命令继续落确认（修复 AlwaysAllow 后二次弹窗与宽放行）。</summary>
+    [Fact]
+    public async Task CheckPermissionAsync_RuntimePrefixRule_AppliesOnlyToMatchingCommand() {
+        var pipeline = new MiddlewarePipeline<PermissionCheckContext>([new ToolListPermissionMiddleware()]);
+        await using var checker = CreateChecker(pipeline: pipeline);
+
+        checker.AddToAutoApproved(ShellToolNameEnumConstants.Bash, "npm run:*");
+
+        var matching = await checker.CheckPermissionAsync(
+            ShellToolNameEnumConstants.Bash,
+            new Dictionary<string, JsonElement> {
+                ["command"] = JsonDocument.Parse("\"npm run build\"").RootElement.Clone(),
+            });
+        matching.IsApproved.Should().BeTrue("前缀规则应即时生效，AlwaysAllow 后的重试不再二次弹窗");
+
+        var other = await checker.CheckPermissionAsync(
+            ShellToolNameEnumConstants.Bash,
+            new Dictionary<string, JsonElement> {
+                ["command"] = JsonDocument.Parse("\"rm -rf /\"").RootElement.Clone(),
+            });
+        other.IsApproved.Should().BeFalse("非前缀命令不得被整工具放行");
+        other.ConfirmationRequired.Should().BeTrue();
+    }
+
+    #endregion
 }

@@ -1,17 +1,15 @@
 namespace Core.Permission;
 
 /// <summary>
-/// 工具列表权限中间件 — 检查自动批准/拒绝工具列表（规则粒度两档，TASK070 P2/DSG046）：
-/// 工具级规则（无 RuleContent）与非命令内容规则（WebFetch domain 等 — 专用中间件兜底）→ 整工具决策（既有语义）；
-/// 命令前缀规则（"Bash(npm run:*)"）→ 参数 command 前缀匹配才决策，未命中继续判定链落确认
-/// （消除"前缀规则退化为整工具放行"的安全语义弱化 — 实证 Contains(toolName) 命中即放行全部 Bash）。
+/// 工具列表权限中间件 — 检查自动批准/拒绝工具列表（TASK070 P2 / TASK158 — 规则内容唯一匹配入口）：
+/// 工具级规则（无 RuleContent）→ 整工具决策（既有语义）；
+/// 内容规则（"Bash(npm run:*)" / "WebFetch(domain:example.com)" / 命令精确）→
+/// 委托 <see cref="PermissionRuleParser.MatchesArguments"/> 按本次参数匹配；
+/// 未命中或无法判定继续判定链（落确认/域名中间件），禁止退化为整工具放行。
 /// Default/Auto/Plan 模式下均生效。
 /// </summary>
 [Register(typeof(IPermissionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ToolListPermissionMiddleware : ServiceEntity, IPermissionMiddleware {
-    /// <summary>命令前缀规则后缀（对齐 TS "npm run:*" — PermissionRuleParser 同语义）。</summary>
-    private const string PrefixSuffix = ":*";
-
     /// <inheritdoc />
 
     /// <inheritdoc />
@@ -42,8 +40,8 @@ public sealed partial class ToolListPermissionMiddleware : ServiceEntity, IPermi
     }
 
     /// <summary>
-    /// 规则集匹配（TASK070 P2 — 两档粒度）：集合含工具名且（非前缀规则 或 前缀规则命中命令）→ true。
-    /// 前缀规则未命中返回 false 继续判定链（落确认，不整工具放行）。
+    /// 规则集匹配（TASK158 — 工具级 + 内容级统一语义）：集合含工具名且规则内容命中本次参数 → true。
+    /// 规则内容无法判定/未命中返回 false 继续判定链（落确认，不整工具放行）。
     /// </summary>
     private static bool MatchesRule(
         PermissionCheckContext context,
@@ -54,13 +52,7 @@ public sealed partial class ToolListPermissionMiddleware : ServiceEntity, IPermi
         }
 
         var rule = rules.TryGetValue(context.ToolName, out var matched) ? matched : null;
-        if (rule?.RuleContent is not { Length: > 0 } content || !content.EndsWith(PrefixSuffix, StringComparison.Ordinal)) {
-            return true; // 工具级 / 非命令内容规则 — 整工具决策（既有语义；WebFetch domain 由专用中间件兜底）
-        }
-
-        // 命令前缀规则（"npm run:*"）— 参数 command 以 prefix 开头才决策（未命中继续判定链）
-        var prefix = content[..^PrefixSuffix.Length];
-        var command = PermissionRuleParser.ExtractCommand(context.Arguments);
-        return PermissionRuleParser.MatchesContent(prefix, isPrefix: true, command);
+        // 规则缺失视作不可判定（fail-closed）— 集合与配置字典不一致时禁止退化为整工具放行。
+        return rule is not null && PermissionRuleParser.MatchesArguments(rule.RuleContent, context.Arguments);
     }
 }

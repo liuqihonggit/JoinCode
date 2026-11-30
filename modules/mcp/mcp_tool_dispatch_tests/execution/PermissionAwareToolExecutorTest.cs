@@ -400,6 +400,31 @@ public class PermissionAwareToolExecutorTest {
             p => p.ApproveToolPermanentlyAsync("Bash", "npm run build:*", It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>TASK158 — 非 Shell 工具带 context.PermissionRuleContent（WebFetch domain:host）时，
+    /// AlwaysAllow 必须持久化该内容规则，而不是退化为工具级规则。</summary>
+    [Fact]
+    public async Task HandlePendingConfirmation_UserAlwaysAllow_WithRuleContent_PersistsScopedRule() {
+        var handler = CreateStubHandler();
+        var confirmHandler = new Mock<IPermissionConfirmationHandler>();
+        confirmHandler.Setup(c => c.ConfirmAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PermissionConfirmResult.Of(PermissionConfirmAction.AlwaysAllow));
+        var permissionManager = new Mock<IToolPermissionManager>();
+        permissionManager.Setup(p => p.GetCurrentModeAsync(It.IsAny<CancellationToken>())).ReturnsAsync(PermissionMode.Auto);
+
+        await using var executor = new PermissionAwareToolExecutor(
+            CreateRegistry(handler, "WebFetch"), CreatePipeline(new PendingWithRuleMiddleware()),
+            permissionManager.Object, confirmationHandler: confirmHandler.Object,
+            logger: NullLogger<PermissionAwareToolExecutor>.Instance);
+        var arguments = new Dictionary<string, JsonElement> {
+            ["url"] = JsonDocument.Parse("\"https://example.com/a\"").RootElement.Clone(),
+        };
+
+        await executor.ExecuteAsync("WebFetch", arguments);
+
+        permissionManager.Verify(
+            p => p.ApproveToolPermanentlyAsync("WebFetch", "domain:example.com", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     /// <summary>TASK070 P1/DSG046 — Allow（本次允许）不触发持久化。</summary>
     [Fact]
     public async Task HandlePendingConfirmation_UserAllowOnce_DoesNotPersist() {

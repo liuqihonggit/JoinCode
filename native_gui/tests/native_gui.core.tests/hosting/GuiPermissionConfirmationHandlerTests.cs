@@ -76,16 +76,19 @@ public class GuiPermissionConfirmationHandlerTests {
         fakePermission.ApprovedLevel.Should().Be(CommandDangerLevel.Execution, "同等级在本会话内免二次确认");
     }
 
+    /// <summary>TASK158 — AlwaysAllow 不在处理器内临时批准整工具（否则 30 分钟内任意命令免确认）；
+    /// 作用域规则由 PermissionAwareToolExecutor 按 command/ruleContent 持久化，处理器只保留会话级危险等级批准。</summary>
     [Fact]
-    public async Task ConfirmAsync_AlwaysAllow_ApprovesWithLongerWindow() {
+    public async Task ConfirmAsync_AlwaysAllow_DoesNotTemporarilyApproveTool() {
         var fakePermission = new FakePermissionManager();
         var handler = new GuiPermissionConfirmationHandler(fakePermission);
         handler.Handler = _ => Task.FromResult(PermissionConfirmationDecision.AlwaysAllow);
 
-        var result = await handler.ConfirmAsync("bash", "[黄灯ask] 未知命令确认");
+        var result = await handler.ConfirmAsync("bash", "[红灯ask] 未知命令确认");
 
         result.Action.Should().Be(PermissionConfirmAction.AlwaysAllow);
-        fakePermission.LastDuration.Should().BeGreaterThan(TimeSpan.FromMinutes(1), "始终允许窗口应长于本次允许");
+        fakePermission.ApprovedTool.Should().BeNull("AlwaysAllow 的宽工具级临时批准会放行同工具其他命令");
+        fakePermission.ApprovedLevel.Should().Be(CommandDangerLevel.Execution, "会话级危险等级批准仍保留");
     }
 
     [Fact]

@@ -73,15 +73,9 @@ public sealed class CliPermissionConfirmationHandler : IPermissionConfirmationHa
             };
 
             if (_permissionManager is not null) {
-                if (action == PermissionConfirmAction.Allow)
-                    _permissionManager.ApproveToolTemporarily(toolName, TimeSpan.FromMinutes(1));
-                else if (action == PermissionConfirmAction.AlwaysAllow)
-                    _permissionManager.ApproveToolTemporarily(toolName, TimeSpan.FromMinutes(30));
-
-                // 同级别自动通过 — 解析 prompt 中的 levelTag，批准对应等级（会话级非持久化）
-                var level = DangerLevelPromptParser.ParseLevelFromPrompt(confirmationPrompt);
-                if (level is not null)
-                    _permissionManager.ApproveLevelTemporarily(level.Value);
+                // TASK158 — 统一确认副作用：Allow 临时批准 1 分钟；AlwaysAllow 由执行器按 command/ruleContent
+                // 持久化作用域规则，处理器不再临时批准整工具（否则 30 分钟内同工具其他命令免确认）。
+                PermissionConfirmationEffects.Apply(_permissionManager, toolName, confirmationPrompt, action);
             }
 
             return action;

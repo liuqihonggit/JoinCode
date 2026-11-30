@@ -289,8 +289,11 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
             return;
         }
 
-        // 域名级规则: 不添加工具名到 HashSet（避免无条件批准所有域名）
-        // 只添加带 RuleContent 的规则到配置列表
+        // TASK158 — 内容规则也必须进入判定集合：中间件先按工具名查集合，再由 RuleContent 决定是否命中；
+        // 不加入会导致 AlwaysAllow 后的重试仍二次弹窗（规则只在配置字典里、判定链看不到）。
+        _autoApprovedTools.Add(toolName);
+
+        // 内容级规则: 工具名在集合中由 RuleContent 门控，不会无条件批准全部内容
         _config.AutoApprovedTools = _config.AutoApprovedTools.SetItem(toolName, new ToolPermissionRule {
             ToolName = toolName,
             RuleContent = ruleContent,

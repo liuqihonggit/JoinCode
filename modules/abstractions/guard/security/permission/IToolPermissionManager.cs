@@ -61,7 +61,7 @@ public interface IToolPermissionManager {
     /// 永久批准规则（TASK070 P1/DSG046 — AlwaysAllow 持久化）：规则串写入 settings.json
     /// permissions.allow + 内存即时生效（AddToAutoApproved 双写先例 — 对齐 TS persistPermissionUpdate）。
     /// 规则串形态由 PermissionRuleParser 唯一数据源约束（"Tool" 工具级 / "Tool(content)" 内容级 /
-    /// "Tool(prefix:*)" 前缀级）。失败仅记日志不抛（持久化非关键路径，临时批准已兜底本回合）。
+    /// "Tool(prefix:*)" 前缀级）。失败仅记日志不抛（内存规则已先生效，重试不会二次确认）。
     /// </summary>
     /// <param name="toolName">工具名称</param>
     /// <param name="ruleContent">规则内容（null = 工具级；前缀规则传 "npm run:*" 含后缀）</param>

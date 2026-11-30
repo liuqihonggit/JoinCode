@@ -58,24 +58,11 @@ public sealed partial class PermissionCheckMiddleware : ServiceEntity, IToolExec
             case PermissionDecision.PendingConfirmation:
             var ruleContent = outcome.RuleContent;
             if (string.IsNullOrEmpty(ruleContent) && string.Equals(context.ToolName, WebToolNameEnumConstants.WebFetch, StringComparison.OrdinalIgnoreCase)) {
-                ruleContent = ExtractWebFetchRuleContent(context.Arguments);
+                ruleContent = PermissionRuleParser.ExtractWebFetchRuleContent(context.Arguments);
             }
             _logger.LogInformation("工具需要确认: Tool={ToolName}, Prompt={Prompt}", context.ToolName, outcome.ConfirmationPrompt);
             context.RequireConfirmation(outcome.ConfirmationPrompt ?? "需要确认", ruleContent);
             break;
         }
-    }
-
-    /// <summary>
-    /// 提取 WebFetch 的 ruleContent — domain:hostname 格式，用于域名级白名单持久化
-    /// 对齐旧聊天工具编排的权限检查逻辑
-    /// </summary>
-    private static string? ExtractWebFetchRuleContent(Dictionary<string, JsonElement> arguments) {
-        if (arguments.TryGetValue("url", out var urlEl) && urlEl.ValueKind == JsonValueKind.String) {
-            if (Uri.TryCreate(urlEl.GetString(), UriKind.Absolute, out var parsed)) {
-                return $"domain:{parsed.Host}";
-            }
-        }
-        return null;
     }
 }

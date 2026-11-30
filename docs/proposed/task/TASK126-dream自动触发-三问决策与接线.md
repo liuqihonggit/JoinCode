@@ -136,7 +136,15 @@ Chat → QueryLoopMiddleware → IQueryEngine(QueryEngine)
 | `Pipelines.Tests` | **76/76** | `AutoDreamStopHookTests` 6 项（orders.yaml 登记 → `OrderIndex` 不抛；无 trigger 时 Continue；**不 await dream**；缺依赖降级为永不触发；**延迟解析重试到就绪后缓存**；**同容器从降级恢复到触发**）+ 装配级串通 1 项（注册 → DI → 管理器构造期收集 → 钩子 → 触发器 → `IDreamFeature`） |
 | `Brain.Other.Tests` | **13/13**（`QueryStopHookManagerTests`） | 构造期收集 DI hook、注入顺序无关而执行顺序按 `Priority` |
 
-### 5.3 真机探针：本机缺一个前提，如实记录
+### 5.3 真机探针：本机缺一个前提，如实记录（**已由 TASK159 补上，并抓出三个真 bug**）
+
+> 2026-11-30 更新：[TASK159](TASK159-dream自动触发在退出处丢工作.md) 用假服务端补做了这条验收
+> （不需要真 API key），结果是这里列的「三行」里**只有前两行成立**，第三行跑出来是假的。三个真 bug：
+> ①`-p` 进程退出掐断整合（.NET 没有 Node 那种被 pending IO 撑住的 event loop）；
+> ②锁体一个字段两种语义（占锁时刻被读成完成时刻，白挡 24 小时）；
+> ③`JsonFileDreamTaskPersistence.SaveAsync` 自己锁自己（LLM 已返回、写进度文件卡到超时）。
+> 修完后四阶段 11/11 通过。下面保留原文，作为「当时为什么判断做不了」的记录。
+
 
 原计划用 `jcc -p "..."` 跑一个真实回合看 `[DREAM-AUTO]` 三态。**本机没有任何供应商 API key**（`~/.jcc/settings.json` 里 7 个 vendor 的 `apiKey` 全为空，`profile=sensenova`），真实回合拿不到 LLM 响应就到不了 `OnCompleteHooks`，因此**回合级真机探针本轮没做**。
 

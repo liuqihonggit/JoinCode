@@ -159,6 +159,10 @@ class Program {
             exitCode = await Entry.NonInteractiveModeRunner.RunAsync(config, options, host).ConfigureAwait(false);
             swRun?.Stop();
 
+            // TASK159 — 退出前排空回合钩子投递的后台工作（dream 自动整合）。
+            // 放在 RunAsync 之外而不是里面：内部有 stream-json 的早退分支，只包一处才不会漏。
+            await Entry.NonInteractiveModeRunner.DrainBackgroundWorkAsync(host.Services).ConfigureAwait(false);
+
             swTotal?.Stop();
             return exitCode;
         } catch (OperationCanceledException) {

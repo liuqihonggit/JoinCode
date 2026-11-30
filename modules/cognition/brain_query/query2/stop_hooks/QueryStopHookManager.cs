@@ -51,6 +51,28 @@ public interface IQueryStopHook {
 }
 
 /// <summary>
+/// 停止 Hook 投递出去的**后台工作** — 需要一个「进程退出前排空」的入口（TASK159）。
+/// <para>
+/// 为什么需要它：<see cref="IQueryStopHook"/> 的语义是「别拖慢回合」，所以实现类通常只投递不等待
+/// （dream 的自动整合就是这样）。在 Node 里这没问题 —— 有 pending 的 socket/Promise 时 event loop
+/// 不会退出，进程会等 HTTP 请求回来。.NET 没有这个性质：前台线程跑完就退出，线程池里的续体直接丢。
+/// 于是同一份 fire-and-forget 在 <c>jcc -p</c>（回合返回即退出）里会**掐断正在跑的工作**。
+/// </para>
+/// <para>
+/// 宿主在退出路径上解析本契约并逐个 <see cref="DrainAsync"/>：等一会儿，等不到就取消。
+/// 实现类负责在取消时把状态收拾干净（例如回滚占住的锁），不留「看起来像做完」的假值。
+/// </para>
+/// </summary>
+public interface IStopHookBackgroundWork {
+    /// <summary>
+    /// 等待在途工作结束（带超时）。
+    /// </summary>
+    /// <param name="timeout">最长等待时长；超时后实现类应取消并收敛状态。</param>
+    /// <param name="ct">宿主取消令牌。</param>
+    Task DrainAsync(TimeSpan timeout, CancellationToken ct = default);
+}
+
+/// <summary>
 /// 停止 Hook 上下文
 /// </summary>
 public sealed partial class StopHookContext {

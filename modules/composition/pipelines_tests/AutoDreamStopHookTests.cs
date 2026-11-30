@@ -11,8 +11,8 @@ public sealed class AutoDreamStopHookTests {
         new() { SessionId = "session-1", Reason = "query-complete" };
 
     [Fact]
-    public void Priority_ComesFromOrdersYaml() {
-        var hook = new AutoDreamStopHook(null);
+    public async Task Priority_ComesFromOrdersYaml() {
+        await using var hook = new AutoDreamStopHook(null);
 
         // OrderIndex.OrderOf 对未登记的注册名直接抛异常：本断言同时是 orders.yaml 的 CI 门禁。
         hook.Priority.Should().BeGreaterThan(0);
@@ -21,7 +21,7 @@ public sealed class AutoDreamStopHookTests {
 
     [Fact]
     public async Task NoTrigger_ReturnsContinue() {
-        var hook = new AutoDreamStopHook(null);
+        await using var hook = new AutoDreamStopHook(null);
 
         var result = await hook.OnStopAsync(Context(), CancellationToken.None).ConfigureAwait(true);
 
@@ -54,7 +54,7 @@ public sealed class AutoDreamStopHookTests {
             new JoinCode.Dream.Services.ConsolidationLock(config, new Testing.Common.Services.InMemoryFileSystem()));
 
         var resolveCount = 0;
-        var hook = new AutoDreamStopHook(() => {
+        await using var hook = new AutoDreamStopHook(() => {
             resolveCount++;
             return resolveCount <= 2 ? null : trigger;
         });
@@ -94,7 +94,7 @@ public sealed class AutoDreamStopHookTests {
             config,
             new JoinCode.Dream.Services.ConsolidationLock(config, fs),
             NullLogger<JoinCode.Dream.AutoDreamTrigger>.Instance);
-        var hook = new AutoDreamStopHook(() => trigger, NullLogger<AutoDreamStopHook>.Instance);
+        await using var hook = new AutoDreamStopHook(() => trigger, NullLogger<AutoDreamStopHook>.Instance);
 
         var result = await hook.OnStopAsync(Context(), CancellationToken.None).ConfigureAwait(true);
         await entered.Task.ConfigureAwait(true);
@@ -278,5 +278,88 @@ public sealed class AutoDreamStopHookTests {
 
         result.ShouldStop.Should().BeTrue("无人阻止停止时管理器末尾返回 Stop（钩子返回 Continue 不改变结论）");
         dream.Verify(d => d.ExecuteAsync(It.IsAny<JoinCode.Dream.DreamRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // === TASK159 — 退出前排空（否则 -p 里整合被掐断） ===
+
+    [Fact]
+    public async Task DrainAsync_WaitsForInFlightConsolidation() {
+        var entered = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var dream = new Mock<JoinCode.Dream.IDreamFeature>();
+        dream.Setup(d => d.ExecuteAsync(It.IsAny<JoinCode.Dream.DreamRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(async (JoinCode.Dream.DreamRequest request, CancellationToken token) => {
+                entered.TrySetResult();
+                await release.Task.ConfigureAwait(true);
+                return JoinCode.Dream.DreamResult.Success("ok", "task-1", 1, 5);
+            });
+        var scanner = new Mock<JoinCode.Dream.Services.ISessionScanner>();
+        scanner.Setup(s => s.ListSessionsTouchedSinceAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(["s1"]);
+        var fs = new Testing.Common.Services.InMemoryFileSystem();
+        var config = new JoinCode.Dream.AutoDreamConfig { MinHours = 0, MinSessions = 1, ProjectDir = "/proj-drain" };
+        var consolidationLock = new JoinCode.Dream.Services.ConsolidationLock(config, fs);
+        var trigger = new JoinCode.Dream.AutoDreamTrigger(
+            dream.Object, scanner.Object, config, consolidationLock, NullLogger<JoinCode.Dream.AutoDreamTrigger>.Instance);
+        await using var hook = new AutoDreamStopHook(() => trigger, NullLogger<AutoDreamStopHook>.Instance);
+
+        await hook.OnStopAsync(Context(), CancellationToken.None).ConfigureAwait(true);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+
+        var draining = hook.DrainAsync(TimeSpan.FromSeconds(10));
+        draining.IsCompleted.Should().BeFalse("整合还在跑 —— 排空如果立刻返回，就等于没排空");
+
+        release.TrySetResult();
+        await draining.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        (await consolidationLock.ReadLastConsolidatedAtAsync().ConfigureAwait(true)).Should().BeGreaterThan(0L,
+            "等到了就应该留下「已完成」的锁 —— 时间门下次才有真值可读");
+    }
+
+    [Fact]
+    public async Task DrainAsync_TimeoutCancelsAndRollsBackLock() {
+        var entered = new TaskCompletionSource();
+        var dream = new Mock<JoinCode.Dream.IDreamFeature>();
+        dream.Setup(d => d.ExecuteAsync(It.IsAny<JoinCode.Dream.DreamRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(async (JoinCode.Dream.DreamRequest request, CancellationToken token) => {
+                entered.TrySetResult();
+                await Task.Delay(Timeout.Infinite, token).ConfigureAwait(true);
+                return JoinCode.Dream.DreamResult.Success("ok", "task-1", 1, 5);
+            });
+        var scanner = new Mock<JoinCode.Dream.Services.ISessionScanner>();
+        scanner.Setup(s => s.ListSessionsTouchedSinceAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(["s1"]);
+        var fs = new Testing.Common.Services.InMemoryFileSystem();
+        var config = new JoinCode.Dream.AutoDreamConfig { MinHours = 0, MinSessions = 1, ProjectDir = "/proj-drain-timeout" };
+        var consolidationLock = new JoinCode.Dream.Services.ConsolidationLock(config, fs);
+        var trigger = new JoinCode.Dream.AutoDreamTrigger(
+            dream.Object, scanner.Object, config, consolidationLock, NullLogger<JoinCode.Dream.AutoDreamTrigger>.Instance);
+        await using var hook = new AutoDreamStopHook(() => trigger, NullLogger<AutoDreamStopHook>.Instance);
+
+        await hook.OnStopAsync(Context(), CancellationToken.None).ConfigureAwait(true);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+
+        await hook.DrainAsync(TimeSpan.FromMilliseconds(200)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        (await consolidationLock.ReadLastConsolidatedAtAsync().ConfigureAwait(true)).Should().Be(0L,
+            "排空超时必须回滚锁：留着占锁时刻会被时间门读成「刚合并完」，白挡 MinHours 小时");
+        fs.FileExists(consolidationLock.LockPath).Should().BeFalse(
+            "prior=0（从未合并）回滚 = 删文件，下次启动才能重新尝试");
+    }
+
+    /// <summary>
+    /// 两个契约必须是**同一实例** —— 否则宿主排空的是另一个没有在途任务的对象（等于没排空）。
+    /// </summary>
+    [Fact]
+    public async Task Registration_BackgroundWorkResolvesToSameInstanceAsHook() {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.RegisterBaseMiddlewareServices();
+
+        await using var sp = services.BuildServiceProvider();
+        var hook = sp.GetServices<Core.Query.StopHooks.IQueryStopHook>().Single();
+        var work = sp.GetServices<Core.Query.StopHooks.IStopHookBackgroundWork>().Single();
+
+        work.Should().BeSameAs(hook);
     }
 }

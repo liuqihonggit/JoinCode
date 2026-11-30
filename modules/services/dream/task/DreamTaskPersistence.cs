@@ -77,7 +77,11 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
         var filePath = GetFilePath(task.Id);
         var dto = DreamTaskDto.FromState(task);
 
-        await using var fileLock = await FileLock.AcquireAsync(filePath, TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+        // TASK159 — 这里**不能**再自己 FileLock.AcquireAsync：IFileOperationService.WriteFileAsync
+        // 内部已经对同一文件加锁（FileWriter.WriteFileWithLockAsync → AcquireBatchAsync）。
+        // 同进程的租约是排他的，外层持着再让内层抢同一个 key = 自己等自己，直到 30s 超时或取消。
+        // 症状是「整合的 LLM 已经回了、写进度文件却卡住」——真机表现为整个整合永远跑不完，
+        // 单元测试用 mock 掉 IFileOperationService 时看不见这一层。
         var json = JsonSerializer.Serialize(dto, DreamJsonContext.Default.DreamTaskDto);
         var result = await _fileOperationService.WriteFileAsync(filePath, json, ct).ConfigureAwait(false);
         if (!result.Success) {

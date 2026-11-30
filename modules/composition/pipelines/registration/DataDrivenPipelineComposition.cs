@@ -28,10 +28,15 @@ public static class DataDrivenPipelineComposition {
         // —— 真机 `jcc -p hi` 打出 [DREAM-AUTO] hook disabled: dream subsystem not registered，
         // 尽管同一份日志里 [CAPS-PLUGIN] dream=load。短会话（单回合 -p）会永久降级。
         // 改为每次 OnStop 尝试解析，成功即缓存（AutoDreamTrigger 持有扫描节流状态，不能每回合新建）。
-        services.AddSingleton<Core.Query.StopHooks.IQueryStopHook>(sp =>
-            new AutoDreamStopHook(
-                () => ResolveAutoDreamTrigger(sp),
-                sp.GetService<ILogger<AutoDreamStopHook>>()));
+        //
+        // TASK159 — 同一个实例注册两个身份：钩子被宿主当 IQueryStopHook 执行，又要在退出前被当
+        // IStopHookBackgroundWork 排空。原来是两个工厂各自 new 一个，排空时看到的是另一个没有
+        // 在途任务的对象（等于没排空，-p 的整合照样被掐断）。
+        services.AddSingleton(sp => new AutoDreamStopHook(
+            () => ResolveAutoDreamTrigger(sp),
+            sp.GetService<ILogger<AutoDreamStopHook>>()));
+        services.AddSingleton<Core.Query.StopHooks.IQueryStopHook>(sp => sp.GetRequiredService<AutoDreamStopHook>());
+        services.AddSingleton<Core.Query.StopHooks.IStopHookBackgroundWork>(sp => sp.GetRequiredService<AutoDreamStopHook>());
 
         return services;
     }

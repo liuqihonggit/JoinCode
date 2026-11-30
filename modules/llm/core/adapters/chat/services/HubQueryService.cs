@@ -212,31 +212,6 @@ public sealed partial class HubQueryService : IQueryService {
 
     internal static OpenAIApiMessage ConvertToMessage(ApiMessage content)
         => PipeQueryService.ConvertToMessage(content);
-
-
-    internal sealed class ChatRequest {
-        /// <summary>模型名称。</summary>
-        [JsonPropertyName("model")]
-        public string Model { get; set; } = string.Empty;
-
-        /// <summary>消息列表。</summary>
-        [JsonPropertyName("messages")]
-        public List<OpenAIApiMessage> Messages { get; set; } = new();
-
-        /// <summary>是否启用流式响应。</summary>
-        [JsonPropertyName("stream")]
-        public bool Stream { get; set; }
-
-        /// <summary>采样温度。</summary>
-        [JsonPropertyName("temperature")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public float? Temperature { get; set; }
-
-        /// <summary>最大生成 token 数。</summary>
-        [JsonPropertyName("max_tokens")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public int? MaxTokens { get; set; }
-    }
 }
 
 /// <summary>Hub 传输配置 — AgentHubServer 连接参数。</summary>

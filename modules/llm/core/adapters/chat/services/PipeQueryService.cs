@@ -274,29 +274,4 @@ public sealed partial class PipeQueryService : IQueryService {
 
         return msg;
     }
-
-
-    internal sealed class ChatRequest {
-        /// <summary>获取或设置模型名称。</summary>
-        [JsonPropertyName("model")]
-        public string Model { get; set; } = string.Empty;
-
-        /// <summary>获取或设置消息列表。</summary>
-        [JsonPropertyName("messages")]
-        public List<OpenAIApiMessage> Messages { get; set; } = new();
-
-        /// <summary>获取或设置是否流式。</summary>
-        [JsonPropertyName("stream")]
-        public bool Stream { get; set; }
-
-        /// <summary>获取或设置温度参数。</summary>
-        [JsonPropertyName("temperature")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public float? Temperature { get; set; }
-
-        /// <summary>获取或设置最大 Token 数。</summary>
-        [JsonPropertyName("max_tokens")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public int? MaxTokens { get; set; }
-    }
 }

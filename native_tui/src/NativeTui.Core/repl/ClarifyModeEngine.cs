@@ -11,7 +11,7 @@ namespace NativeTui.Core.Repl;
 /// </summary>
 public sealed class ClarifyModeEngine(
     IReplEngine inner,
-    string systemPrompt) : IReplEngine
+    string systemPrompt) : IReplEngine, IShellAttachable
 {
     /// <summary>拦截的命令名（/?? 主名 + /ask 别名 — 对齐 composition ChatCommandName AskClarify）。</summary>
     private static readonly string[] ClarifyCommands = ["/??", "/ask"];
@@ -21,7 +21,8 @@ public sealed class ClarifyModeEngine(
 
     /// <summary>外壳绑定透传 — 叠层装饰时传播给内层 CommandPickerEngine（对齐 CommandPickerEngine.Attach 先例）。</summary>
     public void Attach(ReplShell shell) {
-        if (inner is CommandPickerEngine nested) {
+        // 本层不持有外壳，只负责把绑定往内传 —— 断了这层，内层选择器就拿不到外壳（TASK158）。
+        if (inner is IShellAttachable nested) {
             nested.Attach(shell);
         }
     }

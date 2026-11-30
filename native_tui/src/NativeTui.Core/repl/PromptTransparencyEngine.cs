@@ -5,7 +5,7 @@ namespace NativeTui.Core.Repl;
 /// /prompt 打开最近一轮注入折叠项（PromptContextItem 每轮由引擎 PromptInjected 事件创建）的全文，
 /// 用户经终端滚动/transcript 回看；其余输入原样透传；非拦截成员全部委托内层。
 /// </summary>
-public sealed class PromptTransparencyEngine(IReplEngine inner) : IReplEngine
+public sealed class PromptTransparencyEngine(IReplEngine inner) : IReplEngine, IShellAttachable
 {
     /// <summary>外壳（延迟绑定 — Attach 注入；dump 落版经外壳 AddMessage 主线程通道）。</summary>
     private ReplShell? _shell;
@@ -13,7 +13,8 @@ public sealed class PromptTransparencyEngine(IReplEngine inner) : IReplEngine
     /// <summary>绑定外壳（new ReplShell(装饰器) 之后调用一次）— 叠层装饰时递归传播内层同族。</summary>
     public void Attach(ReplShell shell) {
         _shell = shell;
-        if (inner is CommandPickerEngine nested) {
+        // 按能力往内传：中间可以再插任意层装饰（澄清层就是这么插进来的，TASK158）。
+        if (inner is IShellAttachable nested) {
             nested.Attach(shell);
         }
     }

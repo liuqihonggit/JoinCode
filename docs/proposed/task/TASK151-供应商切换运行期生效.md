@@ -72,7 +72,7 @@ QueryEngine ──► ProviderRoutingQueryService ──► 按 provider 身份�
 | `ProviderRoutingQueryService.cs`（新，llm） | 按 (Vendor, Protocol, Endpoint, ApiKey, Definition) 指纹重建内层；`ModelId` **不入指纹**（切模型靠每轮读，不重建） | 1 / 3 |
 | `ServiceRegistration.cs`（llm） | 非 pipe 路径注册 `WrapWithFallback(router)`，pipe 路径原样；拆出 `CreateQueryServiceCore`（不带 fallback 装饰器） | 3 / 4 |
 | `VendorCommand.cs` | 生产路径调切换服务；拒绝时**不写 profile**、原样打印原因；装配缺切换服务时降级为旧行为并保留「重启后完全生效」提示 | 1 / 5 |
-| `VendorPickerAssembly.ApplyVendor`（TUI） | 同一条链；返回 `ProviderSwitchResult?` 供调用方展示；拒绝时不写 profile | 1 / 5 |
+| `VendorPickerAssembly.ApplyVendor`（TUI） | 同一条链；返回 `ProviderSwitchResult?` 供调用方展示；拒绝时不写 profile | 1 / 5（进程级见 TASK158） |
 
 单测：`ProviderRoutingQueryServiceTests` 8 条（含「模型变化不重建」「流式与非流式同一条路由」）、
 `ProviderSwitchServiceTests` 10 条、`VendorCommandTest` +2（委派/拒绝）、`VendorPickerAssemblyTests` +2。
@@ -116,7 +116,7 @@ StyleGate 与基线持平，两个顺序门禁双向一致（具体数字见 §9
 
 ## 8. 仍未闭合（如实记录）
 
-> 2026-11-30 更新：下面 1 / 2 / 3 / 4 / 5 全部闭合（实现 + 进程级证据）。
+> 2026-11-30 更新：下面 1 ~ 6 全部闭合（实现 + 进程级证据）。
 > 1 由 [TASK157](TASK157-切换时端点按用户配置解析.md) 修完；5 的根因是
 > `NodeProfileResolver.ResolveSelf` 根本不应用 excludes，已修（3 条回归测试 + 探针改用正式 `excludes` 复现）。
 
@@ -143,6 +143,12 @@ StyleGate 与基线持平，两个顺序门禁双向一致（具体数字见 §9
    的根 profile）**完全跳过 excludes 应用**，静默丢弃；抽出 `ApplyExcludes` 给 `ResolveSelf` 与 `Merge`
    共用后修复。验证：3 条回归测试（根 profile 排除 / 无 scope 排除 / 排除不存在的节点不抛）+ 探针
    `protocol` 场景改回正式 `excludes` 仍能复现拒绝。
+6. ~~TUI 选择器回调层没有进程级证据~~ → **已补，并修掉一个真 bug**（
+   [TASK158](TASK158-TUI选择器回调的进程级证据.md)）。补证据时发现 `/vendor`（无参）在真机里
+   **根本不打开选择器** —— 它去执行命令打印清单了。根因是三个装饰器的 `Attach` 传播都按具体类型判断
+   （`inner is CommandPickerEngine`），TASK078 在透明化层与选择器层之间插入澄清层后链就断了，
+   `CommandPickerEngine._shell` 恒为 null、拦截分支永不成立。改成按能力传播（`IShellAttachable`）后
+   修复；单测 3 条 + 探针两场景 11 条（屏幕 / 服务端 / 磁盘三处独立事实互相印证）。
 
 ## 9. 回归数字（2026-11-30，含 TASK157 与 excludes 修复）
 

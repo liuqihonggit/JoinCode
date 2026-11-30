@@ -41,11 +41,8 @@ public sealed class SettingsEndpointSource : IProviderEndpointSource {
 
     private FrozenDictionary<string, string> Load() {
         try {
-            // style-allow: sync-block — 切换是同步命令契约（IProviderSwitchService.SwitchTo），
-            // 且首次读取后即缓存；物理文件系统 UTF-8 走 mmap 同步完成，实际不阻塞。
-            var settings = SettingsLoader
-                .LoadAllSourcesAsync(_fs, projectDir: _fs.GetCurrentDirectory(), logger: _logger)
-                .GetAwaiter().GetResult();
+            var settings = SettingsLoader.LoadAllSourcesAsync(_fs, projectDir: _fs.GetCurrentDirectory(), logger: _logger)
+                .GetAwaiter().GetResult();  // style-allow: sync-block — 切换是同步命令契约，且首次读取后即缓存
             return ExtractConfiguredEndpoints(settings);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "SettingsEndpointSource: 读取供应商端点失败，切换将退回定义默认值");

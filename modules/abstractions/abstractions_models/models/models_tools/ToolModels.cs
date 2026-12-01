@@ -103,12 +103,43 @@ public class ToolContent {
 }
 
 /// <summary>
+/// 工具调用结果的状态（ADR 0173 P5b）。
+/// <para><see cref="Completed"/> 是既有语义：调用已经结束，<see cref="ToolResult.Content"/> 就是最终结果。
+/// <see cref="Pending"/> 表示调用已被托管到后台：结果尚未产生，句柄见 <see cref="ToolResult.BackgroundTaskId"/>。
+/// 二者的区别是结构化的，不靠文本约定 —— GUI/宿主需要可靠判定"这次调用是不是还在跑"。</para>
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ToolResultState>))]
+public enum ToolResultState {
+    /// <summary>调用已结束，内容即最终结果（默认）。</summary>
+    Completed,
+
+    /// <summary>调用已转后台执行，结果稍后经事件回灌。</summary>
+    Pending
+}
+
+/// <summary>
 /// 工具调用结果
 /// </summary>
 public sealed record ToolResult {
     /// <summary>获取内容列表。</summary>
     [JsonPropertyName("content")]
     public List<ToolContent> Content { get; init; } = new();
+
+    /// <summary>
+    /// 执行状态 — <see cref="ToolResultState.Pending"/> 时表示已转后台，内容只是句柄提示。
+    /// <para>不变式：Pending 时 <see cref="IsError"/> 必须为 false ——"还在跑"不是失败。</para>
+    /// </summary>
+    [JsonPropertyName("state")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ToolResultState State { get; init; } = ToolResultState.Completed;
+
+    /// <summary>
+    /// 后台任务句柄 — <see cref="State"/> 为 <see cref="ToolResultState.Pending"/> 时填充，
+    /// 供 <c>tool_task_output</c> / <c>tool_task_cancel</c> 使用；非后台调用为 null。
+    /// </summary>
+    [JsonPropertyName("backgroundTaskId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BackgroundTaskId { get; init; }
 
     /// <summary>获取是否为错误结果。</summary>
     [JsonPropertyName("isError")]

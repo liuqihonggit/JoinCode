@@ -185,4 +185,83 @@ web          5     3       2  0/2/1/2
 
 **已知边界**：`control=227` 里有 85 个来自 `slash` 组（宿主转发命令），这类的真实耗时由宿决定，
 目前按"分发即时"登记；如果后续发现某个斜杠命令本体长跑，应改工具级覆盖而不是改组默认。
+
+## 8. P5b 设计（已拍板：全量 255 个 bounded/backend + 新增 tool_task_* + 结构化「未完成」）
+
+### 8.1 三个已拍板的决定
+
+| 决定 | 结论 | 理由 |
+|---|---|---|
+| 首发范围 | **全部 255 个 bounded/backend** | 策略是数据驱动的（一张表 + 一个通用宿主），接 17 个和接 255 个的代码量相同；分批反而要维护两套路径 |
+| 句柄面 | **新增 `tool_task_output` / `tool_task_cancel` / `tool_task_list`** | `shell_background_*` 的语义是"进程"，P5b 托管的是"任意一次工具调用"；混装会让 pid 与 task_id 两套身份再次纠缠（0172 §3 刚把它们理顺） |
+| 结果表达 | **`ToolResult` 新增结构化「未完成」分支** | 文本约定无法被 GUI/宿主可靠判定；"转后台"必须是一个可断言的状态，而不是一句提示词 |
+
+### 8.2 组件与数据流
+
+```
+QueryEngine.ExecuteToolAsync(request)
+   └─ ToolExecutionPolicy.Resolve(group, tool)      ← P5a 的注册表
+        ├─ Sync / Control  → 现有路径（前台 await，行为不变）
+        └─ Bounded         → 前台 await，预算到点转托管（见 8.4）
+        └─ Backend         → IToolTaskHost.Start(...) → 立即返回 Pending ToolResult（带 task_id）
+                                  │
+                                  └─ 完成/失败/取消 → IAgentWaker.WakeAsync(
+                                         sessionId, WakeReason.ToolTaskCompleted, 文本)
+```
+
+- `IToolTaskHost`（接口放 `abstractions_primitives_interfaces`）：`Start` / `TryGet` / `List` / `TryCancel`。
+- `ToolTaskHost`（实现在工具执行层）：持有 `Task<ToolResult>`、`CancellationTokenSource`、开始时间、会话 id、工具名与所属组。
+- 任务 id 形如 `tooltask-<8 hex>`，与会话内其他身份（`local_bash_*`、`agentId`）不重叠。
+- 完成回灌走既有 `IAgentWaker`（0171 通道），不新造事件总线。
+
+### 8.3 `ToolResult` 的新分支
+
+```csharp
+public enum ToolResultState { Completed, Pending }
+
+public sealed record ToolResult {
+    [JsonPropertyName("state")] public ToolResultState State { get; init; } = ToolResultState.Completed;
+    [JsonPropertyName("backgroundTaskId")] public string? BackgroundTaskId { get; init; }
+}
+```
+
+不变式：`State == Pending` 时 `IsError` 必须为 false（"还在跑"不是失败），
+且 `Content` 必须包含 `task_id` 与查询命令 —— 模型只读文本，结构化字段是给宿主/GUI 判定用的。
+
+### 8.4 Bounded 的语义（超出预算怎么办）
+
+`Bounded` 不是"到点就杀"，而是**到点把 await 的对象交给宿主**：
+
+1. 前台 `await` 工具任务，最多 `sync_budget_seconds`；
+2. 未完成 → 注册进 `ToolTaskHost`（不取消、不重跑），返回 `Pending`；
+3. 完成时回灌主代理，主代理用 `tool_task_output` 取结果。
+
+这条与 0172「到期不杀、只提示」同源：预算只决定"谁在等"，不决定"是否终止"。
+
+### 8.5 生命周期与取消面
+
+- 会话关闭：`JccChatSession.StopSessionBackgroundWorkAsync` 已在 0172 阶段 D 收尾 `SessionToolMap`；
+  P5b 追加 `ToolTaskHost.CancelSession(sessionId)`（先取消再清表），复用同一收尾入口。
+- 用户手动取消：`tool_task_cancel` → `CancellationTokenSource.Cancel()` → 任务以 `Cancelled` 终态记录并回灌。
+- 宿主进程退出：任务终止，结果标记 `Abandoned`（与 0172 的"用户关闭回灌"同口径）。
+
+### 8.6 分批落地（同一个 PR 内按这个顺序推）
+
+| 片 | 内容 | 验收 |
+|---|---|---|
+| B1 | `ToolResultState` + 两个字段 + 序列化测试 | JSON 往返保真；`Completed` 不写字段（默认省略） |
+| B2 | `IToolTaskHost` + `ToolTaskHost` + 单测（完成/失败/取消/会话清理） | 任务终态可查，取消立即生效，无泄漏 |
+| B3 | `tool_task_output/cancel/list` 三个工具 + 安全分类 + 参数校验 | 工具树可见，`--list` 能查到在跑任务 |
+| B4 | `QueryEngine` 接线：策略分流 + Backend 起托管 + Bounded 预算转托管 | Backend 工具返回 Pending；完成后收到 wake |
+| B5 | `IAgentWaker` 增 `WakeReason.ToolTaskCompleted` + 文本模板 + 计数 | 事件可观测（`BackgroundEventMetrics` 增计数） |
+| B6 | 会话收尾接线 + 全量回归 | 关会话不残留；测试基线全绿 |
+
+### 8.7 风险（写清楚，避免实现时才发现）
+
+1. **并发安全**：QueryEngine 有并发批次（ADR 0160）。托管任务必须独立于回合生命周期，
+   否则回合结束会连带取消后台任务。
+2. **结果重复注入**：Pending 之后又回灌完整结果，模型会看到同一调用两次。回灌文本必须显式标注
+   "这是此前 task_id=X 的最终结果"，而不是伪装成新的 tool_result。
+3. **GUI 展示**：Pending 需要在运行面板出现一行（否则用户看不到"它还在跑"），复用 0172 的后台面板。
+4. **测试基线漂移**：把 255 个工具改成分流后，所有"工具立即返回结果"的既有测试都可能要显式传 sync 覆盖。
 4. P5b 句柄命名：新增 `tool_task_{output,cancel,list}`，还是复用 `shell_background_*`（后者语义是"进程"，前者是"任意工具调用"）。

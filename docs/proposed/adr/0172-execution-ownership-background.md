@@ -95,7 +95,7 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 | P1 | 把后台句柄送到主代理手里（**复用既有 `shell_background_cancel/list`，不新造工具**） | P0 | `<tool-expired>` 直接输出可粘贴的 `shell_background_cancel task_id="…"` | ✅ |
 | P2 | 到期改为提示，停止自动杀；加硬上限兜底（硬上限同样先问、宽限后才杀，且可续期） | P1 | `SessionToolMap` 单测：到期只返回待决、不杀；硬上限先提醒一次、宽限后才杀；续期可撤回终止 | ✅（`HardLimit` 30 分钟 / `GracePeriod` 2 分钟，均可配） |
 | P3 | 用户手动关闭 → 终止 + 投递 `<background-cancelled>` | P1、P2 | 单测 + GUI 手动验收：点关闭后主代理收到事件并改口 | ✅（引擎泵 + GUI 两通道） |
-| P4 | fork 默认后台（`Detached` 状态，避免 `ForkSubAgentManagerActor.cs:157` 二次启动） | P2 | 单测：detach 只回 Running、不重复执行；完成通知只发一次 | ⬜ |
+| P4 | 子代理启动默认后台 + 有界同步等待（60s） | P2 | 单测：未指定即后台；预算内完成回结果；超时只回句柄；默认后台不收窄工具域 | ✅（`AgentBackgroundSpawnMiddleware`） |
 | P5 | 工具调用默认后台化（返回句柄） | P1–P4 | 全链路回归 | ⬜ |
 
 ## 考虑过的替代方案
@@ -187,6 +187,24 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 **验收**：`Agents.Tests` 650 全绿（含新增 4 条：文案必须写"仍在运行"并带 pause/stop 命令 / 投递带 `SubAgentExpired` 原因落到目标会话 /
 无唤醒器返回 false 不抛 / 非正阈值退回默认）；
 `JoinCode`（cli）与 `NativeGui.Host` 均 0 警告 0 错误。
+
+## 阶段 F 已实现：子代理默认后台 + 60 秒有界等待（2026-12-01）
+
+先纠正一个事实：**fork 工具路径本来就是后台的**（`AgentForkMiddleware` 显式 `RunInBackground = true`，
+`ForkExecutionMiddleware` 只打标记、由 Manager 起后台任务，不存在二次执行）。真正会整轮阻塞的是
+`agent` 工具——`RunInBackground` 默认 `false`，主代理会同步等子代理整个生命周期。
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| 默认后台 | `AgentCreateOptions.RunInBackground = null` + `AgentBackgroundSpawnMiddleware`（`?? true`） | 不表态 = 后台启动；只有调用方明确"下一步要用结果"才走前台流式 |
+| 有界同步等待 | `AgentBackgroundSpawnMiddleware.SyncWaitBudget`（默认 60s）+ `TryAwaitCompletionAsync` | 预算内跑完照旧把结果返回给主代理（短任务体验不变）；超时立刻交还 `agentId`，由完成事件唤醒 |
+| 不取消代理 | 同上（`Task.WhenAny` + 独立延时，等待用 `CancellationToken.None`） | 预算用尽只是"这一轮不再等"，后台子代理继续跑，完成通知仍然有效 |
+| 工具域不被顺手收窄 | 同上（`context.RunInBackground is true` 才用 `AllowedTools` 白名单） | 默认后台只拒绝交互工具（`DeniedTools`）+ 固定 Unattended；否则 git 等父代理工具会凭空消失且不报错 |
+
+**验收**：`Hands.ToolHandlers.Tests` 650 全绿（含新增 6 条：未指定即后台 / 预算内回结果 / 超时只回句柄且不阻塞 /
+显式前台不 spawn / 默认后台不收窄工具域 / 显式后台仍用严格白名单）；`JoinCode` 与 `NativeGui.Host` 0 警告 0 错误。
+
+**已知取舍**：默认后台后，GUI 不再内联流式展示子代理过程（改由后台面板 + 完成事件展示），这是"前台只展示、执行在后台"的直接代价。
 
 ## 仍然未做
 

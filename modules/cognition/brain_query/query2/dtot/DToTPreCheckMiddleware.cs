@@ -75,9 +75,8 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
             var store = StateStoreOverride ?? _stateStore;
             var stateId = DToTStateStore.BuildStateId(sessionId);
             var snapshot = store.TryLoad(sessionId);
-            var resuming = snapshot is not null && IsClarifyNode(snapshot.CurrentNodeId);
-            if (snapshot is not null && resuming) {
-                Diag.WriteLine($"[DTOT-RESUME] 命中 S3 快照: {snapshot.CurrentNodeId}, turns={snapshot.S3Turns}");
+            if (snapshot is not null) {
+                Diag.WriteLine($"[DTOT-RESUME] 命中快照: {snapshot.CurrentNodeId}, turns={snapshot.S3Turns}");
             }
 
             var probes = ProbeExecutorOverride ?? new DToTProbeExecutor(Environment.CurrentDirectory, _gitCommandRunner, _fileSystem);
@@ -88,7 +87,7 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 
             DToTRunResult? result = null;
             try {
-                result = await machine.RunAsync(sessionId, stateId, userInput, resuming ? snapshot : null, timeout.Token).ConfigureAwait(false);
+                result = await machine.RunAsync(sessionId, stateId, userInput, snapshot, timeout.Token).ConfigureAwait(false);
             } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
                 Diag.WriteLine($"[DTOT-TIMEOUT] 预算 {catalog.Graph.Budget.TotalMs}ms 用尽 → 放行");
             }
@@ -112,12 +111,13 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
                     passThrough = false;
                     break;
 
-                case DToTTerminal.Pass:
-                    if (resuming) {
-                        store.Save(result.Snapshot);
-                    }
+                case DToTTerminal.Pass: {
+                    // 每轮都持久化：中途插入要求/第二句才给任务时靠它承接上一轮事实与证据
+                    store.Save(result.Snapshot);
+                    PublishChecklistIfAny(context, result.Snapshot);
                     Diag.WriteLine("[DTOT-PASS] 放行旧链路");
                     break;
+                }
 
                 default:
                     Diag.WriteLine("[DTOT-FAIL-OPEN] 状态机未得出可判定路径 → 放行");
@@ -144,9 +144,25 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
         }
     }
 
-    private static bool IsClarifyNode(string nodeId) =>
-        string.Equals(nodeId, DToTNodes.ClarifyIntent, StringComparison.Ordinal)
-        || string.Equals(nodeId, DToTNodes.ClarifyFallback, StringComparison.Ordinal);
+    /// <summary>把 D-ToT 清单渲染给用户并注入下游上下文——设计要求的「逐条暴露、逐条打勾」。</summary>
+    private static void PublishChecklistIfAny(QueryMiddlewareContext context, DToTStateSnapshot snapshot) {
+        if (!snapshot.Facts.TryGetValue(DToTFacts.EchoChecklist, out var checklist) || string.IsNullOrWhiteSpace(checklist.StringValue)) {
+            return;
+        }
+
+        var hasEvidence = snapshot.Facts.TryGetValue(DToTFacts.HistoryHits, out var hits) && hits.IntValue > 0;
+        var hasIntent = snapshot.Facts.ContainsKey(DToTFacts.IntentKind);
+        if (!hasEvidence && !hasIntent) {
+            return; // 全新任务：清单只有「未命中」两行，不打扰用户
+        }
+
+        context.PublishOutput(new QueryStreamChunk {
+            Type = AgentStreamChunkType.Content,
+            Content = $"[D-ToT 前置检查] 逐条核对：\n{checklist.StringValue}",
+        });
+        context.ChatHistory.AddSystemMessage(
+            $"[D-ToT 前置检查清单]\n{checklist.StringValue}\n\n要求：按上述清单逐条核对后再动手；不要重复已实现的部分，不要跳过已定位的缺陷相关代码。");
+    }
 
     private static string Truncate(string value, int max) =>
         string.IsNullOrEmpty(value) ? string.Empty : value.Length <= max ? value : value[..max] + "...";

@@ -3,7 +3,8 @@ version: 1
 entry: dtot.receive
 budget:
   total_ms: 6000
-  max_llm_calls: 1
+  # S0-S5 全部确定性：S3 用前缀/关键词解析，不调用模型（追问文案来自 clarify_intent.yml 的 questions 块）
+  max_llm_calls: 0
   max_turns_at_s3: 2
 
 nodes:
@@ -42,16 +43,26 @@ nodes:
         to: dtot.echo
 
   - id: dtot.clarify.intent
-    kind: llm_bounded
-    prompt: clarify_intent
-    max_tokens: 512
+    kind: deterministic
     inputs: [task_description, history_evidence, completion_verdict]
     outputs: [intent_kind, intent_reason, parse_ok]
     transitions:
-      - when: { fact: intent_kind, op: in, value: ["purpose", "defect", "requirement_change"] }
+      - when: { fact: intent_kind, op: eq, value: "purpose" }
         to: dtot.echo
+      - when: { fact: intent_kind, op: in, value: ["defect", "requirement_change"] }
+        to: dtot.verify.defect
       - when: { fact: parse_ok, op: eq, value: false }
         to: dtot.clarify.fallback
+
+  - id: dtot.verify.defect
+    kind: deterministic
+    tools: [symbol_grep]
+    timeout_ms: 1000
+    inputs: [intent_answer, task_description]
+    outputs: [defect_hits, defect_evidence]
+    transitions:
+      - when: { fact: defect_hits, op: gte, value: 0 }
+        to: dtot.echo
 
   - id: dtot.clarify.fallback
     kind: user_interaction
@@ -69,6 +80,7 @@ nodes:
       - when: { fact: info_sufficient, op: eq, value: true }
         to: dtot.dispatch
       - when: { fact: info_sufficient, op: eq, value: false }
+        # 回边全局只允许 1 次：第 2 次进入 dtot.check.history 时强制判定信息充分（见 DToTStateMachine historyVisits）
         to: dtot.check.history
 
   - id: dtot.dispatch

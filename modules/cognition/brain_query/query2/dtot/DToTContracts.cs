@@ -325,6 +325,8 @@ internal static class DToTNodes {
     public const string CheckHistory = "dtot.check.history";
     /// <summary>完成度验证。</summary>
     public const string VerifyCompletion = "dtot.verify.completion";
+    /// <summary>缺陷/变更级代码检索（2b/2c）。</summary>
+    public const string VerifyDefect = "dtot.verify.defect";
     /// <summary>意图追问（唯一打断点）。</summary>
     public const string ClarifyIntent = "dtot.clarify.intent";
     /// <summary>意图解析失败后的纯问句兜底。</summary>

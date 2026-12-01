@@ -31,10 +31,10 @@ public sealed class DToTGraphLoaderTests {
         var catalog = DToTGraphLoader.LoadConfigured(fileSystem);
 
         catalog.Graph.Entry.Should().Be(DToTNodes.Receive);
-        catalog.Graph.Nodes.Should().HaveCount(7);
+        catalog.Graph.Nodes.Should().HaveCount(8);
         catalog.Graph.Nodes.Keys.Should().BeEquivalentTo(new[] {
             DToTNodes.Receive, DToTNodes.CheckHistory, DToTNodes.VerifyCompletion,
-            DToTNodes.ClarifyIntent, DToTNodes.ClarifyFallback, DToTNodes.Echo, DToTNodes.Dispatch,
+            DToTNodes.ClarifyIntent, DToTNodes.VerifyDefect, DToTNodes.ClarifyFallback, DToTNodes.Echo, DToTNodes.Dispatch,
         });
         catalog.Graph.Budget.TotalMs.Should().Be(6000);
         catalog.Graph.Budget.MaxTurnsAtS3.Should().Be(2);

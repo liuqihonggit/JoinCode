@@ -20,6 +20,12 @@ internal static class DToTFacts {
     public const string CompletionEvidence = "completion_evidence";
     /// <summary>用户意图（purpose / defect / requirement_change）。</summary>
     public const string IntentKind = "intent_kind";
+    /// <summary>用户对意图追问的原话（缺陷/变更级检索的输入）。</summary>
+    public const string IntentAnswer = "intent_answer";
+    /// <summary>缺陷/变更描述级代码检索命中数。</summary>
+    public const string DefectHits = "defect_hits";
+    /// <summary>缺陷/变更描述级代码检索证据。</summary>
+    public const string DefectEvidence = "defect_evidence";
     /// <summary>意图判定理由。</summary>
     public const string IntentReason = "intent_reason";
     /// <summary>意图解析是否成功。</summary>
@@ -79,15 +85,33 @@ internal sealed class DToTStateMachine {
         ArgumentNullException.ThrowIfNull(userInput);
         ct.ThrowIfCancellationRequested();
 
-        var resuming = resumeSnapshot is not null && IsClarifyNode(resumeSnapshot.CurrentNodeId);
-        var facts = resumeSnapshot is null ? new Dictionary<string, FactValue>(StringComparer.Ordinal) : new Dictionary<string, FactValue>(resumeSnapshot.Facts, StringComparer.Ordinal);
-        if (!facts.ContainsKey(DToTFacts.TaskDescription)) {
+        var clarifyResume = resumeSnapshot is not null && IsClarifyNode(resumeSnapshot.CurrentNodeId);
+        var supplement = resumeSnapshot is not null && !clarifyResume && IsSupplement(resumeSnapshot, userInput);
+        var carryFacts = clarifyResume || supplement;
+        var facts = carryFacts && resumeSnapshot is not null
+            ? new Dictionary<string, FactValue>(resumeSnapshot.Facts, StringComparer.Ordinal)
+            : new Dictionary<string, FactValue>(StringComparer.Ordinal);
+        if (supplement && resumeSnapshot is not null) {
+            // 中途插入要求：承接上一轮任务描述与证据，把本轮输入作为补充要求追加，而不是从头按新句判定
+            var previous = GetString(resumeSnapshot.Facts, DToTFacts.TaskDescription);
+            facts[DToTFacts.TaskDescription] = FactValue.FromString($"{previous}\n补充要求: {userInput}");
+            foreach (var stale in new[] {
+                DToTFacts.TaskSignal, DToTFacts.CompletionVerdict, DToTFacts.CompletionEvidence,
+                DToTFacts.IntentKind, DToTFacts.IntentAnswer, DToTFacts.IntentReason, DToTFacts.ParseOk,
+                DToTFacts.EchoChecklist, DToTFacts.InfoSufficient, DToTFacts.DefectHits, DToTFacts.DefectEvidence,
+            }) {
+                facts.Remove(stale);
+            }
+            Diag.WriteLine("[DTOT-SUPPLEMENT] 承接上一轮快照并追加补充要求");
+            // 承接句往往不含动词/代码标记（如「把刚才那个加上吧」），强制按任务处理，不进退化为 non_task
+            facts[DToTFacts.TaskSignal] = FactValue.FromString("task");
+        } else if (!facts.ContainsKey(DToTFacts.TaskDescription)) {
             facts[DToTFacts.TaskDescription] = FactValue.FromString(userInput);
         }
-        var evidence = resumeSnapshot is null ? new List<EvidenceRecord>() : new List<EvidenceRecord>(resumeSnapshot.Evidence);
-        var s3Turns = resumeSnapshot?.S3Turns ?? 0;
-        var intentAnswer = resuming ? userInput : null;
-        var currentNodeId = resuming && resumeSnapshot is not null ? resumeSnapshot.CurrentNodeId : _graph.Entry;
+        var evidence = carryFacts && resumeSnapshot is not null ? new List<EvidenceRecord>(resumeSnapshot.Evidence) : new List<EvidenceRecord>();
+        var s3Turns = clarifyResume && resumeSnapshot is not null ? resumeSnapshot.S3Turns : 0;
+        var intentAnswer = clarifyResume ? userInput : null;
+        var currentNodeId = clarifyResume && resumeSnapshot is not null ? resumeSnapshot.CurrentNodeId : _graph.Entry;
         var lastNodeId = currentNodeId;
         var historyVisits = 0;
 
@@ -110,6 +134,9 @@ internal sealed class DToTStateMachine {
                 facts[DToTFacts.IntentKind] = FactValue.FromString(ToIntentFact(clarify.Intent));
                 facts[DToTFacts.IntentReason] = FactValue.FromString(clarify.Reason);
                 facts[DToTFacts.ParseOk] = FactValue.FromBool(clarify.ParseOk);
+                if (clarify.Intent is IntentKind.Defect or IntentKind.RequirementChange && !string.IsNullOrWhiteSpace(clarify.Reason)) {
+                    facts[DToTFacts.IntentAnswer] = FactValue.FromString(clarify.Reason);
+                }
             } else {
                 if (node.Id == DToTNodes.CheckHistory) {
                     historyVisits++;
@@ -168,7 +195,9 @@ internal sealed class DToTStateMachine {
         switch (node.Id) {
             case DToTNodes.Receive: {
                 var input = GetString(facts, DToTFacts.TaskDescription);
-                facts[DToTFacts.TaskSignal] = FactValue.FromString(DToTTaskSignalDetector.IsTask(input) ? "task" : "non_task");
+                if (!facts.TryGetValue(DToTFacts.TaskSignal, out var preset) || !string.Equals(preset.StringValue, "task", StringComparison.Ordinal)) {
+                    facts[DToTFacts.TaskSignal] = FactValue.FromString(DToTTaskSignalDetector.IsTask(input) ? "task" : "non_task");
+                }
                 break;
             }
 
@@ -193,6 +222,17 @@ internal sealed class DToTStateMachine {
                 facts[DToTFacts.CompletionEvidence] = FactValue.FromString(completion.EvidenceText);
                 evidence.Add(new EvidenceRecord(node.Id, "code+test", "symbol_grep + test_file_probe", completion.TopRefs.Length, completion.TopRefs));
                 Diag.WriteLine($"[DTOT-S2] 完成度={completion.Verdict}: {completion.EvidenceText}");
+                break;
+            }
+
+            case DToTNodes.VerifyDefect: {
+                var answer = GetString(facts, DToTFacts.IntentAnswer);
+                var input = string.IsNullOrWhiteSpace(answer) ? GetString(facts, DToTFacts.TaskDescription) : answer;
+                var code = await _probes.SearchCodeAsync(input, ct).ConfigureAwait(false);
+                facts[DToTFacts.DefectHits] = FactValue.FromInt(code.HitCount);
+                facts[DToTFacts.DefectEvidence] = FactValue.FromString(code.EvidenceText);
+                evidence.Add(new EvidenceRecord(node.Id, "code", "defect_description_grep", code.TopRefs.Length, code.TopRefs));
+                Diag.WriteLine($"[DTOT-S2B] 缺陷/变更相关代码: {code.EvidenceText}");
                 break;
             }
 
@@ -274,6 +314,10 @@ internal sealed class DToTStateMachine {
         }
         builder.Append("2. 完成度：").Append(GetString(facts, DToTFacts.CompletionVerdict, "未检查")).Append('\n');
         builder.Append("3. 用户意图：").Append(GetString(facts, DToTFacts.IntentKind, "未判定"));
+        var defectEvidence = GetString(facts, DToTFacts.DefectEvidence);
+        if (!string.IsNullOrWhiteSpace(defectEvidence)) {
+            builder.Append('\n').Append("4. 缺陷/变更相关代码：").Append(defectEvidence);
+        }
         return builder.ToString();
     }
 
@@ -293,6 +337,22 @@ internal sealed class DToTStateMachine {
     private static bool IsClarifyNode(string nodeId) =>
         string.Equals(nodeId, DToTNodes.ClarifyIntent, StringComparison.Ordinal)
         || string.Equals(nodeId, DToTNodes.ClarifyFallback, StringComparison.Ordinal);
+
+    /// <summary>能否把本轮输入当作「中途插入要求」承接上一轮快照（非任务语义 + 30 分钟内 + 已有任务描述）。</summary>
+    private bool IsSupplement(DToTStateSnapshot snapshot, string userInput) {
+        var trimmed = userInput.Trim();
+        if (trimmed.Length < 4 || DToTTaskSignalDetector.IsTask(trimmed)) {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(GetString(snapshot.Facts, DToTFacts.TaskDescription))) {
+            return false;
+        }
+
+        return snapshot.UpdatedAt >= _clock() - SupplementWindow;
+    }
+
+    private static readonly TimeSpan SupplementWindow = TimeSpan.FromMinutes(30);
 
     private static string ToIntentFact(IntentKind intent) => intent switch {
         IntentKind.Purpose => "purpose",

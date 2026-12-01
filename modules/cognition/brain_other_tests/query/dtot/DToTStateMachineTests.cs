@@ -14,8 +14,10 @@ public sealed class DToTStateMachineTests {
         public int Hits { get; init; }
         public bool IncludeRefs { get; init; } = true;
         public CompletionVerdict Verdict { get; init; } = CompletionVerdict.Fully;
+        public int CodeHits { get; init; } = 2;
         public bool Throw { get; init; }
         public int HistoryCalls { get; private set; }
+        public List<string> CodeProbeInputs { get; } = [];
 
         public Task<DToTHistoryProbeResult> SearchHistoryAsync(string taskDescription, CancellationToken ct) {
             HistoryCalls++;
@@ -29,6 +31,11 @@ public sealed class DToTStateMachineTests {
 
             var refs = IncludeRefs ? new[] { "docs/implemented/x.md:1" } : [];
             return Task.FromResult(new DToTHistoryProbeResult([new DToTProbeHit("docs", "q", Hits, refs)]));
+        }
+
+        public Task<DToTCodeProbeResult> SearchCodeAsync(string description, CancellationToken ct) {
+            CodeProbeInputs.Add(description);
+            return Task.FromResult(new DToTCodeProbeResult(CodeHits, $"相关代码文件 {CodeHits} 个", CodeHits == 0 ? [] : ["modules/x/Foo.cs"]));
         }
 
         public Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, CancellationToken ct) {
@@ -94,6 +101,61 @@ public sealed class DToTStateMachineTests {
 
         second.Terminal.Should().Be(DToTTerminal.Pass);
         second.Snapshot.Facts[DToTFacts.IntentKind].StringValue.Should().Be("defect");
+    }
+
+    [Fact]
+    public async Task ResumeWithDefect_RunsCodeProbeAndEchoesEvidence() {
+        var probes = new FakeProbes { Hits = 2, CodeHits = 3 };
+        var first = await RunAsync(probes, "实现增量编译优化", null).ConfigureAwait(true);
+
+        var second = await RunAsync(probes, "2 现有实现并发下计数丢更新", first.Snapshot).ConfigureAwait(true);
+
+        second.Terminal.Should().Be(DToTTerminal.Pass);
+        probes.CodeProbeInputs.Should().ContainSingle().Which.Should().Contain("计数丢更新", "2b 必须对缺陷描述做代码检索，而不是只追问");
+        second.Snapshot.Facts[DToTFacts.DefectHits].IntValue.Should().Be(3);
+        second.Snapshot.Facts[DToTFacts.EchoChecklist].StringValue.Should().Contain("缺陷/变更相关代码");
+    }
+
+    [Fact]
+    public async Task SupplementaryInput_CarriesPreviousTaskAndEvidence() {
+        var probes = new FakeProbes { Hits = 0 };
+        var snapshot = new DToTStateSnapshot(
+            SessionId,
+            StateId,
+            DToTNodes.Echo,
+            new Dictionary<string, FactValue>(StringComparer.Ordinal) { [DToTFacts.TaskDescription] = FactValue.FromString("实现增量编译优化") },
+            [],
+            [],
+            0,
+            DateTimeOffset.UtcNow);
+
+        var result = await RunAsync(probes, "把刚才那个加上吧", snapshot).ConfigureAwait(true);
+
+        result.Terminal.Should().Be(DToTTerminal.Pass);
+        var task = result.Snapshot.Facts[DToTFacts.TaskDescription].StringValue;
+        task.Should().StartWith("实现增量编译优化");
+        task.Should().Contain("补充要求: 把刚才那个加上吧");
+        result.Snapshot.Facts[DToTFacts.TaskSignal].StringValue.Should().Be("task", "承接句不含动词也按任务处理");
+        probes.HistoryCalls.Should().Be(1, "补充要求仍走 S1，但基于合并后的任务描述");
+    }
+
+    [Fact]
+    public async Task StaleSnapshot_NonTaskInputIsNotTreatedAsSupplement() {
+        var probes = new FakeProbes { Hits = 0 };
+        var snapshot = new DToTStateSnapshot(
+            SessionId,
+            StateId,
+            DToTNodes.Echo,
+            new Dictionary<string, FactValue>(StringComparer.Ordinal) { [DToTFacts.TaskDescription] = FactValue.FromString("实现增量编译优化") },
+            [],
+            [],
+            0,
+            DateTimeOffset.UtcNow.AddHours(-2));
+
+        var result = await RunAsync(probes, "把刚才那个加上吧", snapshot).ConfigureAwait(true);
+
+        result.Snapshot.Facts[DToTFacts.TaskDescription].StringValue.Should().Be("把刚才那个加上吧");
+        probes.HistoryCalls.Should().Be(0, "过期快照 + 非任务输入按 non_task 放行");
     }
 
     [Fact]

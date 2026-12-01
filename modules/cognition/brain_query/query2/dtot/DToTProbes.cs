@@ -23,6 +23,12 @@ internal sealed record DToTHistoryProbeResult(IReadOnlyList<DToTProbeHit> Hits) 
 /// <param name="TopRefs">代表性命中位置。</param>
 internal sealed record DToTCompletionProbeResult(CompletionVerdict Verdict, string EvidenceText, string[] TopRefs);
 
+/// <summary>S2b 缺陷/变更级代码检索结果。</summary>
+/// <param name="HitCount">命中文件数。</param>
+/// <param name="EvidenceText">可直接回显的证据摘要。</param>
+/// <param name="TopRefs">代表性命中位置。</param>
+internal sealed record DToTCodeProbeResult(int HitCount, string EvidenceText, string[] TopRefs);
+
 /// <summary>
 /// 确定性探针执行器接口 — 把 S1/S2 的检索行为与状态机解耦，纯内存测试可注入假实现。
 /// </summary>
@@ -38,6 +44,12 @@ internal interface IDToTProbeExecutor {
     /// <param name="ct">取消令牌。</param>
     /// <returns>完成度结果。</returns>
     Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, CancellationToken ct);
+
+    /// <summary>缺陷/变更描述级代码检索（2b/2c 的「搜索代码」一半）。</summary>
+    /// <param name="description">用户对缺陷/技术要求的描述。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>相关代码命中。</returns>
+    Task<DToTCodeProbeResult> SearchCodeAsync(string description, CancellationToken ct);
 }
 
 /// <summary>
@@ -201,6 +213,40 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
             Classify(codeHits, testHits),
             $"关键词 {string.Join("|", keywords)}：代码命中 {codeHits} 个文件，测试命中 {testHits} 个文件",
             refs.ToArray());
+    }
+
+    /// <inheritdoc />
+    public async Task<DToTCodeProbeResult> SearchCodeAsync(string description, CancellationToken ct) {
+        var keywords = DToTKeywordExtractor.Extract(description);
+        if (keywords.Length == 0) {
+            return new DToTCodeProbeResult(0, "缺陷/变更描述无可检索关键词", []);
+        }
+
+        var files = await TryGitGrepFilesAsync(keywords, "*.cs", ct).ConfigureAwait(false);
+        if (files is not null) {
+            return new DToTCodeProbeResult(
+                files.Length,
+                $"git grep 关键词 {string.Join("|", keywords)}：相关代码文件 {files.Length} 个",
+                files.Take(MaxRefs).ToArray());
+        }
+
+        var refs = new List<string>();
+        var hits = 0;
+        foreach (var root in new[] { Path.Combine(_workspaceRoot, "modules"), Path.Combine(_workspaceRoot, "test") }.Where(_fileSystem.DirectoryExists)) {
+            foreach (var file in EnumerateSourceFiles(root, "*.cs", MaxCodeFiles)) {
+                ct.ThrowIfCancellationRequested();
+                if (!TryReadText(file, out var text) || !ContainsAny(text, keywords)) {
+                    continue;
+                }
+
+                hits++;
+                if (refs.Count < MaxRefs) {
+                    refs.Add(RelativePath(file));
+                }
+            }
+        }
+
+        return new DToTCodeProbeResult(hits, $"关键词 {string.Join("|", keywords)}：相关代码文件 {hits} 个", refs.ToArray());
     }
 
     /// <summary>用 <c>git grep -l</c> 一次列出命中文件；不可用或失败返回 <see langword="null"/>。</summary>

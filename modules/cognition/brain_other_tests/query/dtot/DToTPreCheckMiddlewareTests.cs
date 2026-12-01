@@ -29,6 +29,15 @@ public sealed class DToTPreCheckMiddlewareTests {
 
             return Task.FromResult(new DToTCompletionProbeResult(CompletionVerdict.Fully, "fully", ["modules/x.cs:1"]));
         }
+
+        public Task<DToTCodeProbeResult> SearchCodeAsync(string description, CancellationToken ct) {
+            LastTask = description;
+            if (Throw) {
+                throw new InvalidOperationException("probe boom");
+            }
+
+            return Task.FromResult(new DToTCodeProbeResult(1, "相关代码文件 1 个", ["modules/x.cs"]));
+        }
     }
 
     private static QueryMiddlewareContext CreateContext(string input) => new() {
@@ -114,6 +123,28 @@ public sealed class DToTPreCheckMiddlewareTests {
         resumeContext.OutputReader.TryRead(out var echoChunk).Should().BeTrue();
         echoChunk.Should().NotBeNull();
         (echoChunk?.Content ?? string.Empty).Should().Contain("[D-ToT 前置检查]");
+    }
+
+    [Fact]
+    public async Task DefectResume_PublishesChecklistToUserAndPassesThrough() {
+        await using var fileSystem = new IOFileSystem();
+        var probes = new FixedProbes { Hits = 2 };
+        var store = NewStore(fileSystem);
+
+        await using var first = CreateMiddleware(fileSystem, probes, store);
+        await first.InvokeAsync(CreateContext("实现增量编译优化"), (_, _) => Task.CompletedTask, CancellationToken.None).ConfigureAwait(true);
+
+        await using var second = CreateMiddleware(fileSystem, probes, store);
+        var context = CreateContext("2 现有实现有缺陷");
+        var calls = 0;
+        await second.InvokeAsync(context, (_, _) => {
+            calls++;
+            return Task.CompletedTask;
+        }, CancellationToken.None).ConfigureAwait(true);
+
+        calls.Should().Be(1, "defect 分支放行主模型");
+        context.OutputReader.TryRead(out var checklistChunk).Should().BeTrue("PASS 分支必须把逐条清单暴露给用户");
+        (checklistChunk?.Content ?? string.Empty).Should().Contain("[D-ToT 前置检查] 逐条核对");
     }
 
     [Fact]

@@ -354,6 +354,13 @@ groups:
       - id: mcp_ai_workflow_workflow_chat
         execution: bounded
         sync_budget_seconds: 300
+      # 句柄面自身必须是控制面：查询后台任务不能再被后台化（ADR 0173 P5b-B3）。
+      - id: tool_task_output
+        execution: control
+      - id: tool_task_cancel
+        execution: control
+      - id: tool_task_list
+        execution: control
 
   # ── tools：技能检索/执行。检索即结果，执行可能长跑 ───────────────────────
   - id: tools

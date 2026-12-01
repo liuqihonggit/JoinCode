@@ -362,4 +362,16 @@ jcc-tool-system — system 工具分组（72 个工具）
     --query                      string    必填   Search query
     --limit                      integer   可选   Result count limit
 
+
+  tool_task_output — Read the result of a background tool task; waits by default
+    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
+    --block                      boolean   可选   Wait for the task to finish before returning (optional, default true)
+    --timeout_ms                 integer   可选   Max wait in milliseconds when block=true (optional, default 30000)
+
+  tool_task_cancel — Cancel a running background tool task
+    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
+
+  tool_task_list — List background tool tasks and their status
+    --session_id                 string    可选   Only list tasks of this session (optional)
+
 描述来源: 现有 [McpTool] / [McpToolParameter] 特性，由本脚本在编译期提取。

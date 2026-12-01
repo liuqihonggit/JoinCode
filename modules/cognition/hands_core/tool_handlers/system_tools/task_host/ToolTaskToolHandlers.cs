@@ -1,0 +1,145 @@
+namespace Tools.Handlers;
+
+/// <summary>
+/// 后台工具任务句柄面（ADR 0173 P5b-B3）—— 查看/取消/列举被托管到后台的工具调用。
+/// <para>三个工具只做一件事：把 <see cref="IToolTaskHost"/> 的状态翻译成模型能读的文本。
+/// 它们自己也是工具，因此必须登记为 <c>control</c> 执行位（见 tool_execution.yaml），否则查询后台任务会再被后台化。</para>
+/// </summary>
+[McpToolDispatch(ToolCategory.Task)]
+public sealed class ToolTaskToolHandlers {
+    private const int DefaultWaitMilliseconds = 30_000;
+
+    private readonly IToolTaskHost _host;
+
+    /// <summary>构造函数。</summary>
+    /// <param name="host">工具任务宿主。</param>
+    public ToolTaskToolHandlers(IToolTaskHost host) {
+        _host = host ?? throw new ArgumentNullException(nameof(host));
+    }
+
+    /// <summary>
+    /// 读取一次后台工具调用的结果；默认等到结束，可按 timeout_ms 提前返回。
+    /// </summary>
+    /// <param name="task_id">托管时返回的句柄（<c>tooltask-*</c>）。</param>
+    /// <param name="block">是否等到任务结束（默认 true）。</param>
+    /// <param name="timeout_ms">等待上界（毫秒，默认 30000）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    [McpTool(ToolTaskNameEnumConstants.Output, "Read the result of a background tool task; waits by default", "system")]
+    public async Task<ToolResult> ToolTaskOutputAsync(
+        [McpToolParameter("Task id returned when a tool was moved to background (tooltask-*)")] string task_id,
+        [McpToolParameter("Wait for the task to finish before returning (optional, default true)", Required = false, DefaultValue = "true")] bool? block = null,
+        [McpToolParameter("Max wait in milliseconds when block=true (optional, default 30000)", Required = false)] int? timeout_ms = null,
+        CancellationToken cancellationToken = default) {
+        if (string.IsNullOrWhiteSpace(task_id))
+            return Error("task_id 不能为空");
+
+        var snapshot = _host.TryGet(task_id);
+        if (snapshot is null)
+            return Error($"未知 task_id: {task_id}（可能已被会话收尾清理）");
+
+        if (snapshot.Status != ToolTaskStatus.Running)
+            return Describe(snapshot);
+
+        if (block ?? true) {
+            var completion = _host.TryGetCompletion(task_id);
+            if (completion is null)
+                return Error($"task_id {task_id} 的完成信号不可用");
+            var budget = timeout_ms is > 0 ? timeout_ms.Value : DefaultWaitMilliseconds;
+            try {
+                await completion.WaitAsync(TimeSpan.FromMilliseconds(budget), cancellationToken).ConfigureAwait(false);
+            } catch (TimeoutException) {
+                // 等待超时不是失败：任务仍在跑，模型可以稍后再查或直接取消。
+                return Running(_host.TryGet(task_id) ?? snapshot, budget);
+            }
+        }
+
+        return Describe(_host.TryGet(task_id) ?? snapshot);
+    }
+
+    /// <summary>
+    /// 取消一次仍在后台运行的调用；已终态返回说明而不是报错。
+    /// </summary>
+    /// <param name="task_id">句柄。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    [McpTool(ToolTaskNameEnumConstants.Cancel, "Cancel a running background tool task", "system")]
+    public Task<ToolResult> ToolTaskCancelAsync(
+        [McpToolParameter("Task id returned when a tool was moved to background (tooltask-*)")] string task_id,
+        CancellationToken cancellationToken = default) {
+        if (string.IsNullOrWhiteSpace(task_id))
+            return Task.FromResult(Error("task_id 不能为空"));
+
+        var snapshot = _host.TryGet(task_id);
+        if (snapshot is null)
+            return Task.FromResult(Error($"未知 task_id: {task_id}（可能已被会话收尾清理）"));
+        if (snapshot.Status != ToolTaskStatus.Running)
+            return Task.FromResult(Success($"任务 {task_id} 已是终态（{snapshot.Status}），无需取消"));
+
+        return Task.FromResult(_host.TryCancel(task_id)
+            ? Success($"已取消 {task_id}（{snapshot.ToolName}，已运行 {FormatDuration(snapshot.Elapsed)}）")
+            : Error($"取消 {task_id} 失败：任务可能在取消瞬间已结束，请用 tool_task_output 确认"));
+    }
+
+    /// <summary>
+    /// 列举后台工具调用；不给 <paramref name="session_id"/> 时列出本进程全部。
+    /// </summary>
+    /// <param name="session_id">会话 id（可选）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    [McpTool(ToolTaskNameEnumConstants.List, "List background tool tasks and their status", "system")]
+    public Task<ToolResult> ToolTaskListAsync(
+        [McpToolParameter("Only list tasks of this session (optional)", Required = false)] string? session_id = null,
+        CancellationToken cancellationToken = default) {
+        var tasks = _host.List(session_id);
+        if (tasks.Count == 0)
+            return Task.FromResult(Success("当前没有后台工具任务"));
+
+        var text = new StringBuilder();
+        text.Append("后台工具任务（").Append(tasks.Count).Append("）:");
+        foreach (var task in tasks) {
+            text.AppendLine()
+                .Append("- ").Append(task.TaskId)
+                .Append("  ").Append(task.ToolName)
+                .Append("  ").Append(task.Status)
+                .Append("  ").Append(FormatDuration(task.Elapsed));
+            if (task.Status == ToolTaskStatus.Failed && task.Error is not null)
+                text.Append("  ").Append(task.Error);
+        }
+        return Task.FromResult(Success(text.ToString()));
+    }
+
+    private ToolResult Describe(ToolTaskSnapshot snapshot) => snapshot.Status switch {
+        ToolTaskStatus.Completed => Success(
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已完成，用时 {FormatDuration(snapshot.Elapsed)}：\n" +
+            (snapshot.Result?.GetTextContent() ?? "(无文本输出)")),
+        ToolTaskStatus.Failed => Error(
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）失败（{FormatDuration(snapshot.Elapsed)}）：{snapshot.Error}\n" +
+            (snapshot.Result?.GetTextContent() ?? string.Empty)),
+        ToolTaskStatus.Cancelled => Error(
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已取消（{FormatDuration(snapshot.Elapsed)}）"),
+        _ => Running(snapshot, 0)
+    };
+
+    private ToolResult Running(ToolTaskSnapshot snapshot, int waitedMilliseconds) {
+        var waited = waitedMilliseconds > 0
+            ? $"，已等待 {FormatDuration(TimeSpan.FromMilliseconds(waitedMilliseconds))}"
+            : string.Empty;
+        return Success(
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）仍在运行（已运行 {FormatDuration(snapshot.Elapsed)}{waited}）。\n" +
+            $"稍后用 tool_task_output task_id=\"{snapshot.TaskId}\" 取结果，或 tool_task_cancel 取消。");
+    }
+
+    private static string FormatDuration(TimeSpan elapsed) =>
+        elapsed.TotalSeconds < 1
+            ? $"{elapsed.Milliseconds}ms"
+            : elapsed.TotalSeconds < 60
+                ? $"{elapsed.TotalSeconds:F0} 秒"
+                : elapsed.TotalMinutes < 60
+                    ? $"{(int)elapsed.TotalMinutes} 分 {elapsed.Seconds} 秒"
+                    : $"{(int)elapsed.TotalHours} 小时 {elapsed.Minutes} 分";
+
+    private static ToolResult Success(string text) =>
+        ToolResultBuilder.Success().WithText(text).Build();
+
+    private static ToolResult Error(string text) =>
+        ToolResultBuilder.Error().WithText(text).Build();
+}
+

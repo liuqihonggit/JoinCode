@@ -206,13 +206,16 @@ jobs:
       - name: Verify instance consumers resolve with fail-fast
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-FailFastConsumers.py
-      # 提示词 yml 一致性（DSG055）：schema 必填项、文件名必须等于 name、
-      # 占位符必须在 params 中声明、禁止孤儿 yml。缺这一步的后果是
-      # yml 是提示词唯一来源（[PromptTemplate] 元数据与生成注册表已移除），
-      # 症状是提示词静默变空或覆盖不生效，故在 CI 里校验 schema/文件名/占位符/重名。
+      # 提示词 yml 一致性（DSG055）：yml 是唯一来源（[PromptTemplate] 元数据与生成注册表已移除），
+      # 校验 schema 必填项、文件名=name、占位符声明、名称全局唯一。
       - name: Verify prompt yml consistency
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py
+      # 目录清单（resources/prompts/README.md、resources/dtot/README.md）必须与 yml 同步，
+      # 保证「检索文本即可见」的清单不会悄悄过期。
+      - name: Verify catalog docs
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Sync-CatalogDocs.py --check
       # G1 可逆注册 + metadata 能力路由（TASK097 §15）：插件装卸必须走 INodeRegistry.Register/
       # Dispose，能力过滤必须在两个解析入口与声明数校验处同源。缺这一步的机制会重新空转：
       # 桥接自建平行表、或「能力关闭」被误判成「节点装配失败」。

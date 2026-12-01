@@ -1,0 +1,311 @@
+namespace Core.Tests.Query;
+
+/// <summary>
+/// 执行位分流（ADR 0173 P5b-B4）—— QueryEngine 只凭工具名查注册表，决定"前台等不等"。
+/// <para>锁四件事：sync 照旧等；backend 立即返回 Pending 且不取消执行体；bounded 到预算转托管而不是杀；
+/// 无托管容器时退回旧语义（不能因为登记面存在就把调用吞掉）。</para>
+/// </summary>
+public sealed class QueryEngineExecutionClassTests {
+    private const string PolicyYaml = """
+        schema_version: 1
+        defaults:
+          execution: sync
+        groups:
+          - id: shell
+            execution: bounded
+            sync_budget_seconds: 1
+            tools:
+              - id: slow_bounded
+                execution: bounded
+                sync_budget_seconds: 1
+              - id: quick_sync
+                execution: sync
+          - id: system
+            execution: control
+            tools:
+              - id: long_backend
+                execution: backend
+                sync_budget_seconds: 1
+        """;
+
+    private const string IndexYaml = """
+        version: 1
+        groups:
+          - id: shell
+            tool_ids: ["slow_bounded", "quick_sync"]
+          - id: system
+            tool_ids: ["long_backend"]
+        """;
+
+    /// <summary>只提供执行语义与托管容器的服务提供者 —— 不解析任何真实中间件。</summary>
+    private sealed class PolicyProvider(ToolExecutionPolicy policy, IToolTaskHost? host, IAgentWaker? waker = null) : IServiceProvider {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(ToolExecutionPolicy) ? policy
+            : serviceType == typeof(IToolTaskHost) ? host
+            : serviceType == typeof(IAgentWaker) ? waker
+            : null;
+    }
+
+    private sealed class RecordingWaker : IAgentWaker {
+        private readonly ConcurrentQueue<(string SessionId, WakeReason Reason, string Text)> _calls = new();
+        private int _count;
+
+        public IReadOnlyCollection<(string SessionId, WakeReason Reason, string Text)> Calls => _calls;
+
+        public Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default) {
+            _calls.Enqueue((sessionId, reason, text));
+            Interlocked.Increment(ref _count);
+            return Task.FromResult(WakeOutcome.StartedTurn);
+        }
+
+        public int Count => Volatile.Read(ref _count);
+
+        public AgentWakeStats GetStats() => new(Count, 0, 0, 0, 0);
+    }
+
+    private static ToolExecutionPolicy CustomPolicy() =>
+        ToolExecutionPolicy.Parse(PolicyYaml, "test-policy.yaml")
+            .WithToolGroupIndex(ToolExecutionPolicy.ParseToolGroupIndex(IndexYaml, "test-groups.yaml"));
+
+    private static StreamEvent SingleToolCall(string name) {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream)) {
+            writer.WriteStartArray();
+            writer.WriteStartObject();
+            writer.WriteString("Id", "call-1");
+            writer.WriteString("Name", name);
+            writer.WriteString("Arguments", "{}");
+            writer.WriteEndObject();
+            writer.WriteEndArray();
+        }
+
+        using var document = JsonDocument.Parse(stream.ToArray());
+        return new StreamEvent {
+            Content = "执行工具",
+            Metadata = new Dictionary<string, JsonElement> { ["AllToolCalls"] = document.RootElement.Clone() }
+        };
+    }
+
+    /// <summary>首轮发工具调用，之后只回文本 — 避免引擎反复执行。</summary>
+    private sealed class ToolThenDoneQueryService(StreamEvent toolResponse) : IQueryService {
+        private int _calls;
+
+        public Task<IReadOnlyList<ApiMessage>> GetApiMessageContentsAsync(
+            MessageList chatHistory, ChatOptions? executionSettings = null, IChatClient? kernel = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("测试不走非流式接口");
+
+        public async IAsyncEnumerable<StreamEvent> GetStreamEventContentsAsync(
+            MessageList chatHistory, ChatOptions? executionSettings = null, IChatClient? kernel = null,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default) {
+            _calls++;
+            await Task.Yield();
+            yield return _calls == 1 ? toolResponse : new StreamEvent { Content = "完成" };
+        }
+    }
+
+    private static QueryEngine CreateEngine(IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider) {
+        var kernel = new Mock<IChatClient>();
+        kernel.Setup(k => k.GetChatCompletionService()).Returns(queryService);
+        return new QueryEngine(
+            kernel.Object,
+            registry.Object,
+            Microsoft.Extensions.Options.Options.Create(new QueryEngineConfig()),
+            serviceProvider: provider,
+            logger: NullLogger<QueryEngine>.Instance);
+    }
+
+    private static async Task<ToolResult> RunSingleToolAsync(QueryEngine engine, string toolName, QueryOptions? options = null) {
+        ToolResult? captured = null;
+        await foreach (var chunk in engine.QueryAsync("执行工具", new MessageList(), options ?? new QueryOptions()).ConfigureAwait(true)) {
+            if (chunk.Type == AgentStreamChunkType.ToolCallEnd && chunk.ToolName == toolName && chunk.ToolResult is { } result)
+                captured = result;
+        }
+        Assert.NotNull(captured);
+        return captured;
+    }
+
+    [Fact]
+    public async Task BackendTool_ReturnsPendingImmediatelyWithoutCancellingExecution() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                FakeToolTaskHost.BlockingExecution(ct));
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost));
+        var result = await RunSingleToolAsync(engine, "long_backend");
+
+        Assert.Equal(ToolResultState.Pending, result.State);
+        Assert.False(result.IsError);
+        Assert.NotNull(result.BackgroundTaskId);
+        var taskId = Assert.IsType<string>(fakeHost.LastTaskId);
+        Assert.Contains(taskId, result.GetFirstText(), StringComparison.Ordinal);
+        Assert.False(fakeHost.LastCancelled, "backend 分流不能顺手取消执行体");
+        fakeHost.CancelAll();
+    }
+
+    [Fact]
+    public async Task BoundedTool_ExceedingBudget_ReturnsPendingButKeepsRunning() {
+        using var fakeHost = new FakeToolTaskHost();
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns(async (string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => {
+                started.TrySetResult(true);
+                await gate.Task.WaitAsync(ct);
+                return new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "built" }] };
+            });
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("slow_bounded")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost));
+        var result = await RunSingleToolAsync(engine, "slow_bounded");
+
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(ToolResultState.Pending, result.State);
+        Assert.False(result.IsError);
+        Assert.False(fakeHost.LastCancelled, "预算到期不是取消：执行体必须继续跑");
+
+        // 到点之后任务还在托管中继续，最终能拿到结果 —— 这正是"编译 4 分钟不该被 3 分钟预算杀掉"。
+        gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "built" }] });
+        var taskId = Assert.IsType<string>(fakeHost.LastTaskId);
+        var completion = fakeHost.TryGetCompletion(taskId);
+        Assert.NotNull(completion);
+        var final = await completion.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("built", final.GetFirstText());
+    }
+
+    [Fact]
+    public async Task SyncTool_ReturnsCompletedInForeground() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "read ok" }] });
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("quick_sync")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost));
+        var result = await RunSingleToolAsync(engine, "quick_sync");
+
+        Assert.Equal("read ok", result.GetFirstText());
+        Assert.Equal(ToolResultState.Completed, result.State);
+        Assert.Equal(0, fakeHost.StartCount);
+    }
+
+    [Fact]
+    public async Task BackendTool_WithoutHost_FallsBackToForegroundWait() {
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "legacy" }] });
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), host: null));
+        var result = await RunSingleToolAsync(engine, "long_backend");
+
+        // 没有托管容器时不能假装后台化：登记面存在但无人接管，前台等待是唯一可执行解释。
+        Assert.Equal("legacy", result.GetFirstText());
+        Assert.Equal(ToolResultState.Completed, result.State);
+    }
+
+    [Fact]
+    public async Task BackendTool_WhenCompletionArrives_WakesSessionOnceWithFinalResult() {
+        var waker = new RecordingWaker();
+        using var fakeHost = new FakeToolTaskHost();
+        var gate = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost, waker));
+        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-b5" });
+        var taskId = Assert.IsType<string>(result.BackgroundTaskId);
+
+        gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "final answer" }] });
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (waker.Count == 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(20);
+
+        var call = Assert.Single(waker.Calls.ToArray());
+        Assert.Equal("session-b5", call.SessionId);
+        Assert.Equal(WakeReason.BackgroundTaskCompleted, call.Reason);
+        Assert.Contains(taskId, call.Text, StringComparison.Ordinal);
+        Assert.Contains("不是新一次调用", call.Text, StringComparison.Ordinal);
+        Assert.Contains("final answer", call.Text, StringComparison.Ordinal);
+
+        // 一次 Pending 只回灌一次：重复叫醒会让主代理把同一结果当成两件事。
+        await Task.Delay(150);
+        Assert.Equal(1, waker.Count);
+    }
+
+    /// <summary>最小托管容器 — 只为分流语义提供句柄与完成信号，真宿主行为由 ToolTaskHostTests 覆盖。</summary>
+    private sealed class FakeToolTaskHost : IToolTaskHost, IDisposable {
+        private readonly Dictionary<string, TaskCompletionSource<ToolResult>> _completions = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _cancelled = new(StringComparer.Ordinal);
+        private readonly List<CancellationTokenSource> _tokens = [];
+        private bool _disposed;
+        private int _seq;
+
+        public int StartCount { get; private set; }
+        public string? LastTaskId { get; private set; }
+        public bool LastCancelled => LastTaskId is not null && _cancelled.Contains(LastTaskId);
+
+        public static Task<ToolResult> BlockingExecution(CancellationToken cancellationToken) =>
+            Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith(
+                _ => new ToolResult(), TaskContinuationOptions.OnlyOnRanToCompletion);
+
+        public ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute) {
+            StartCount++;
+            var taskId = $"tooltask-fake{++_seq}";
+            LastTaskId = taskId;
+            var completion = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _completions[taskId] = completion;
+            var cts = new CancellationTokenSource();
+            _tokens.Add(cts);
+            _ = RunAsync(execute, cts.Token, taskId, completion);
+            return new ToolTaskHandle(taskId, completion.Task);
+        }
+
+        private async Task RunAsync(
+            Func<CancellationToken, Task<ToolResult>> execute, CancellationToken token, string taskId, TaskCompletionSource<ToolResult> completion) {
+            try {
+                completion.TrySetResult(await execute(token));
+            } catch (OperationCanceledException) {
+                _cancelled.Add(taskId);
+                completion.TrySetResult(new ToolResult { IsError = true });
+            } catch (Exception ex) {
+                completion.TrySetException(ex);
+            }
+        }
+
+        public ToolTaskSnapshot? TryGet(string taskId) => null;
+
+        public Task<ToolResult>? TryGetCompletion(string taskId) => _completions.TryGetValue(taskId, out var t) ? t.Task : null;
+
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) => [];
+
+        public bool TryCancel(string taskId) {
+            _cancelled.Add(taskId);
+            return true;
+        }
+
+        public int CancelSession(string sessionId) => 0;
+
+        public void CancelAll() {
+            foreach (var id in _completions.Keys) _cancelled.Add(id);
+        }
+
+        public void Dispose() {
+            if (_disposed) return;
+            _disposed = true;
+            foreach (var cts in _tokens) cts.Dispose();
+        }
+    }
+}
+
+

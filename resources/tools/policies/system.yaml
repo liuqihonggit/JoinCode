@@ -466,3 +466,22 @@ tools:
   mcp_ai_workflow_workflow_get_history:
     effect: allow
     parameters: []
+  tool_task_output:
+    effect: allow
+    parameters:
+      task_id:
+        effect: allow
+      block:
+        effect: allow
+      timeout_ms:
+        effect: allow
+  tool_task_cancel:
+    effect: allow
+    parameters:
+      task_id:
+        effect: allow
+  tool_task_list:
+    effect: allow
+    parameters:
+      session_id:
+        effect: allow

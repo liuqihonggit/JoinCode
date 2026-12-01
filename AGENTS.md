@@ -1,59 +1,23 @@
 # AGENTS.md
 
-## 洞悉用户诉求
+> 快速导航：目标与原则 · 行为铁律 · 开发闭环 · 验证与测试 · 工具与环境 · 项目资料与附录
+
+## 目标与原则
+
+### 洞悉用户诉求
 不要服务于指令,服务指令背后的诉求,围绕用户诉求作为目标驱动开发.
-
-## 基准对比工作流（C# vs ClaudeCode）— 深度优先于广度
-
-> 对比范围：C# 侧 `native_tui/`（TUI 层 + 输入/渲染底层），基准侧 `D:\project\claude-code-rust\claude-code-rev-main\src\`
-> **深度优先于广度**：每项差异追溯到原始规范源头 + 独立验证，而非扩大调研域数
-> 提示词模板：[TASK072](docs/implemented/task/TASK072-基准对比调研代理提示词模板-四问深度版.md)
-
-### 调研前置四问（每项差异/bug 调研前必答，答完才开工）
-
-1. **专家隐性实践**：该领域顶尖专家会做哪些用户没要求的事？（如跨终端实测、UCD 原始数据查证、模糊测试、并发形式化验证、基准 git blame 考古、量化收敛度量）
-2. **原始素材清单**：本项从哪些最原始的素材入手？（如 ECMA-48 标准、xterm 源码、Unicode UAX #11/#29、ClaudeCode PR/issue 原始讨论、真实终端 -dumpcsi 录制）——**禁止只看"已整理好的素材"**（ts 源码现状/差异文档/AI 总结）
-3. **具体方法与工具**：本项用什么方法和工具？（如 `script`/`tmux capture-pane` 录序列、`xxd` 字节 diff、`unicli` 查 Unicode 属性、TLA+ 验并发、`afl` 模糊测试、`gh pr view` 拉设计意图）
-4. **独立验证来源**：除了 AI 和用户，还有什么能证明结果正确？（如终端模拟器渲染结果、Unicode UCD 测试套件、ClaudeCode 原始测试套件、跨终端 CI 矩阵、形式化证明、模糊测试覆盖率）
-
-> 四问答不出的差异项 = 调研不充分，归入"待补深度"池，禁止直接走用户决策
-
-### 判定与执行纪律
-
-1. **功能相同但实现不同** → 必须列差异文档（`docs/proposed/task/TASKxxx-*.md`，含两侧 `文件:行号` + 差异描述 + 影响面 + **四问回答** + **原始素材引用** + **独立验证来源**），**一问一答**让用户逐项决定是否修复，禁止 AI 自行重构对齐
-2. **C# 确认有 bug**（行为错误，非实现差异）→ 直接修复，无需事先告知用户；走完整 TDD 流程（红测试→修复→绿测试→回归→提交）；红测试须引用原始素材（如 Unicode UCD 测试向量、ECMA-48 规范条款）作为期望值来源
-3. **判定纪律**：判 bug 前必须拿双侧源码证据（基准行为 + C# 行为）+ **原始规范证据**（规范条款/测试向量），禁止把"实现不同"误判为 bug；拿不准一律归入差异文档走用户决策
-4. **工具使用不舒服** → 记录到过程笔记，收尾时汇总报告给用户作为修复建议
-5. **禁止预估上下文剩余量**（用户指令 2026-10-24）— AI 对上下文余量的预估反复出错且无必要：用户的 Agent 具备自动压缩上下文能力，长任务持续推进即可，**不要因"上下文快满"而提前收工、砍批次、压缩交付**；不要在回复中报告上下文焦虑。
-6. **跨域契约变更必须全仓编译**（CI #959 事故）— 接口新增成员/协议扩展/共享 DTO 变更后，本地跑 `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` 全仓编译（16 域 slnx + host.tests + native_gui），禁止只编译改动域——其他域的 fake 实现/消费方遗漏由 CS0535 类错误暴露
-   - **假绿陷阱（PR #723 事故）**：`-Changed` 按需模式只编「改动文件所在的 csproj」，改 `IEventConsumer` 只编接口项目必然通过，断裂在 `test/` 与 `native_tui` 的实现方 → 一次红 9 个 CI job。现脚本命中 `interfaces/`、`models/`、`Directory.Build.*` 会自动升级全仓；即便如此，**判据仍是「所有实现方」**：改 `I*` 接口签名后先 `grep "public void OnXxx("` 数实现方，别信「接口项目绿」。
-7. **测试路径字面量跨平台纪律（分析器 JCC1018 强制）**— 测试项目禁止 Windows 盘符路径字面量（`@"D:\..."`），用 `Path.Combine(Path.GetTempPath(), ...)` 跨平台构造；Linux CI 的 Path.GetFullPath 不识别盘符/反斜杠，归一化语义分叉会静默破坏匹配。确需 Windows 路径行为测试用文件级 `#pragma warning disable JCC1018` + 理由注释豁免
-
-## 基础规范
-
-1. 先记录剩下的任务到 {任务名} 文档
-2. 每个任务都要：红测试 → 任务 → 编译 → 绿测试 → 文档 → (没有单元测试就不得)git 提交 → 差评大师 → 修复
-3. 禁止 subAgent 进行全量测试,只能编译+快速冒烟,由mainAgent进行全量测试
-
-### 代码风格
-
-代码风格以现有代码为准：动手前先读同域相邻实现，遵循其中的命名、组织与写法；基础格式见 `.editorconfig`，架构与组件约定见 `docs/implemented/adr/`（资源释放/异常控制见 ADR [0093](docs/implemented/adr/data_core_selection/0093-resource-management-exception-style.md)，JSON 处理见 ADR [0133](docs/implemented/adr/state_machine_serialization/0133-json-dto-typed-conversion-ban-concat.md)）。新增组件前先搜索并复用现有实现，不重复造轮子。项目不做后向兼容，旧写法直接替换。
-
-***
-
-## 🎯 AI 助手总纲（设计哲学与编码准则）
 
 ### 工具调用准则
 
 - **执行 bash 工具前，先思考先后果而非结果**，避免一切不可撤回的动作
-- **用移动代替删除**：有非要删除的情况必须调用 `ask_user` 工具让用户接管（详见下文"🔴 绝对禁止"第1条）
+- **用移动代替删除**：有非要删除的情况必须调用 `ask_user` 工具让用户接管（详见「行为铁律 → 绝对禁止」第1条）
 - **Agent 层已帮你把工具分类权限**：用户明确睡觉等无人值守环节下，不调用 `ask_user` 工具
 
 ### 架构优先
 
-- **先思考最坏代码方式**，要有反例才能知道如何写好（详见下文"⚠️ 反例清单"）
+- **先思考最坏代码方式**，要有反例才能知道如何写好（详见「项目资料与附录 → ADR 索引」中的反例清单）
 - **不要用简单方式为导向**，而是满足架构最优，方便日后不断扩展
-- **使用 ADR 保证全局决策**，每个任务用 spec 来保存执行（详见下文"ADR 工作流"）
+- **使用 ADR 保证全局决策**，每个任务用 spec 来保存执行（详见「行为铁律 → 必须执行 → ADR 工作流」）
 
 ### 开心路径
 
@@ -71,10 +35,6 @@
 - e. 外部环境传入参数是异常，内部屏蔽就是断言。发布期间会自动清理
 - f. 如果当前已经进入了处理断言阶段，就逐个断言展开决策和修复方案，不要同时处理多个
 
-### 不要预估时间
-
-你是 AI 助手写代码非常迅速，可以把人类的工作计划压缩到数分钟，因此你的 spec、adr、plan 等文档不要预估任何时间，除非用户明确要求。
-
 ### 和用户交互
 
 - 方案选择的时候需要面向未来，选择插件式，好扩展，好替换的方案，架构最美设计，明确向用户说明好坏。
@@ -89,59 +49,45 @@
 1. 主路径任务(开心路径)
    a. 文档
    b. 代码
-   c. 单元测试
-   d. 手动验证,通过设置启动参数,通过bash调用来实际运行,真实暴露运行,而不是mock.
+   c. 真机功能验收(主要手段): 通过设置启动参数、bash 调用实际运行，真实暴露运行，而不是 mock；报告保留真实命令输出
+   d. 单元测试(仅守关键点): 只在「测试：只守关键点」列出的场景写，禁止为覆盖率补测试
 
 2. 边缘场景
    实现流程跟主路径任务一样,但是必须要主路径任务完成之后才能实现,禁止过早处理.
 
 3. 当发生上下文压缩
    回来看看AGENTS.md,它能帮助你回忆这些必要要求.
+### 对话偏好补充
 
-###  flaky偶发性问题处理
+1. **涉及文件更改时要先列目录树**
+2. **架构不合理要提出来，不要直接生成代码**
+3. **✅ 渐进式成功后必须记录自主决策**
+   - **时机**: 每完成一个功能点并编译成功后，立即记录
+   - **位置**: 写到当前工作文件的末尾（不是CLAUDE.md）
+   - **格式**: 使用 `<!-- 🤖 Auto Decision: [决策内容] -->` 注释格式
+   - **内容**: 说明做了什么决策、为什么这样选择、替代方案是什么
+   - **示例**:
+     
+     ```markdown
+     <!-- 🤖 Auto Decision: 2026-04-30 -->
+     <!-- 决策: 使用 FrozenDictionary 替代 switch-case -->
+     <!-- 原因: 性能更优，符合NativeAOT要求，避免硬编码 -->
+     <!-- 替代方案: 特性标记（复杂度较高，暂不采用）-->
+     <!-- 验证: 编译通过，测试用例全部通过 ✅ -->
+     ```
+   - **⚠️ 重要**: 未编译成功的决策不得记录，必须先修复错误
+   
+4. **结束对话时有未完成的工作或缺陷，一定要⚠️emoji表情提醒**
 
-1. 时序bug一旦出现,拆分成`确定性验证`和`时序验证`两部分.
-1. 如果确定性不满足,就拆分函数,用internal+内联特性,进行补充测试.
-1. 如果还是太复杂了,进行重构,拆分单一职责,每个职责单独测试,补充更多边界条件防御和守卫.
-2. 涉及时序的 flaky 偶发性测试问题,必须要构造重试16次(项目已经有),延长时间,等等策略.
-2. 遇到bug不隐瞒,必须报告给用户.
+5. 根据用户对话，自行决定是否采用脚本检测法，否则 Agent 内置 `grep` 逐个检查太慢，尤其是大型重构
+   - 脚本检测法：遍历用户项目代码，生成报告
+   - 例如，用户需要你判断全部锁是否范围，重构锁，死锁问题
 
-## 手动验证exe功能(非mock操作)
+## 行为铁律
 
-> ADR: [0080](docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) — 详见 ADR 文档（含验收标准、推荐配置[架构选型/效率/编译]）用户说了`测试`等等关键字眼,必须要提示用户是否执行这个操作.
+### 🔴 绝对禁止（触碰即错）
 
-### 打点验证工作流（Diag.WriteLine + JCC_DEBUGLOG=1）
-
-当实现过程中存在未验证的细节（如容错路径、特殊字符处理、格式检测逻辑等），必须通过打点验证确认行为正确：
-
-1. **添加打点**：在关键位置添加 `Diag.WriteLine($"[TAG] ...")`，标签语义化（如 `[XML-PARSE]`、`[FALLBACK]`、`[XML-REPAIR]`）
-2. **启动 exe**：用 `JCC_DEBUGLOG=1 JCC_ALLOW_DIRECT_FALLBACK=1` 启动 `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`，通过 `-p` 传入触发目标逻辑的提示词
-3. **验证输出**：grep 打点标签确认逻辑被正确触发，禁止只用单元测试作为验证手段
-4. **打点保留**：打点日志使用 `Diag.WriteLine`（受 `JCC_DEBUGLOG` 开关控制），默认不输出，不影响生产环境
-
-### 调用链定位纪律（跨链路问题先打点，禁止按命名猜入口）
-
-上一条解决的是「**已知入口**的行为对不对」；这一条解决的是「**入口找错了**」。
-当现象是「代码明明改了却没生效」「两条路径行为不一致」「某功能疑似没接线」时，
-先回答一个问题：**这段代码真的被执行了吗？**
-
-反例（2026-11-17）：`JCC_DUMP_MESSAGES` 不落盘，先被归因为「服务没注入 + 写盘没 await」。
-两项都修完仍然没有文件；加 `[DUMP]` 打点后才发现 `-p` 根本不走 `LLMInvocationHandler`
-而走 `QueryEngine`，再打点才看到无 API Key 时 `ApiKeyCheck` 在管道第 2 步就中止，
-压根没有 LLM 调用。只靠类名和方法名推断，会一直在不会执行的代码上加修复。
-
-纪律：
-
-1. **先打点再改**：在疑似入口与备选入口同时加 `Diag.WriteLine("[TAG] ...")`，至少打出开关值、关键对象是否为空、执行次数
-2. **真机触发**：`JCC_DEBUGLOG=1 JCC_ALLOW_DIRECT_FALLBACK=1` 启动 jcc 并 grep 标签；没命中就说明入口猜错，换层继续打点
-3. **候选链路逐个验证**：不能因为某个类名字像入口就认定它是入口；`LLMInvocationHandler` / `LoopInterventionMiddleware` / `QueryEngine` 都能发 LLM 请求，实际走哪条必须靠打点区分
-4. **无命中就停手**：打点没命中时，不要继续在同一处加 await、注入或日志级别修改 —— 那是把时间花在不会执行的代码上
-5. **留证据**：在任务文档写明「哪个入口命中 / 哪个没命中」，避免下一轮重新猜
-6. **打点可长期保留**：仍受 `JCC_DEBUGLOG` 控制；需要让前置门禁通过时用假 key（如 `SENSENOVA_API_KEY=dummy-not-a-real-key`），禁止用真实凭据做链路验证
-
-## 🔴 绝对禁止（触碰即错）
-
-### 操作禁令
+#### 操作禁令
 
 1. **⛔ 禁止删除文件（不可协商的安全红线）**
    
@@ -200,19 +146,20 @@
 4.2 **✅ PR 合并后的分支收尾（用户指令 2026-11-29，强制）**
    - **触发**: 每个 PR 合并后（包括用户在任务途中合并其他已成功 PR）
    - **合并判定**: `jcc gh pr view <n> --json state,mergeCommit` 确认已关闭，且 `git log origin/main --oneline -1` 顶部提交带 `(#n)`（squash 合并）；不凭页面/口头判断
-   - **回到工作分支**: `git switch w4`
+   - **先取工作分支名**: `git branch --show-current` 读出当前分支并记为 `{分支名}`。**禁止硬编码 w1/w2/w3/w4 等分支名**——分支名由用户按仓库实际情况定义，各仓库不同
+   - **回到工作分支**: `git switch {分支名}`
    - **同步最新 main**: 先 `git fetch origin main`；本地 `main` 可能落后于远端，**禁止直接信任本地 main**
    - **重置**: `git reset --hard origin/main`（不要 rebase）
-   - **强推**: `git push -f origin w4`（仅 `w4` 允许；`main`/`master` 永远禁止 force push）
-   - **清理临时分支**: `git branch -D <branch>` + `git push origin --delete <branch>`；只删自己创建的分支，不动 `w1`–`w4` 及用户长期分支
-   - **目的**: `w4` 始终与 main 同点，下一任务从干净基线开始；用户途中合并其他 PR 时不会带着旧历史继续开发
-   - **授权边界**: 本流程覆盖 4.1 的默认禁令，仅限 `w4` 与自建临时分支
+   - **强推**: `git push -f origin {分支名}`（仅 `{分支名}` 允许；`main`/`master` 永远禁止 force push）
+   - **清理临时分支**: `git branch -D <branch>` + `git push origin --delete <branch>`；只删自己创建的分支，不动用户长期分支与他人分支
+   - **目的**: `{分支名}` 始终与 main 同点，下一任务从干净基线开始；用户途中合并其他 PR 时不会带着旧历史继续开发
+   - **授权边界**: 本流程覆盖 4.1 的默认禁令，仅限 `{分支名}` 与自建临时分支
 
 5. **❌ 禁止猜测用户意图/背景/业务场景**（规划任务期间）
    
    - 信息模糊时，基于行业最佳实践自主选择技术方案，优先保守安全.
    - 一旦过程中有对架构进行丰富调整的,推荐使用 `ask_user` 工具让用户确认.
-   - 记录决策依据到工作文件末尾（遵循第3条对话偏好）
+   - 记录决策依据到工作文件末尾（遵循「目标与原则 → 对话偏好补充」）
 
 6. **⚠️ 分级交互控制**（执行任务期间）
    
@@ -230,15 +177,13 @@
    - 禁止主动询问用户“是否继续”——用户可以随时中断，不需要AI提醒
    - 长任务应持续执行直到完成或穷尽所有手段后请求用户决策
 
-***
+### ✅ 必须执行（遗漏即错）
 
-## ✅ 必须执行（遗漏即错）
-
-### ADR 工作流（架构决策记录）
+#### ADR 工作流（架构决策记录）
 
 > 📖 规范详见 [docs/README.md](docs/README.md)
 
-0. **⛔ 禁止把 bug 修复报告写成 ADR** — ADR 只用于统筹"为什么选 A 放弃 B"的架构决策。bug 修复/功能开发/排错过程**不是架构决策**，用 commit message（根因+修复+验证）+ 测试复现。判断：没有真正的"替代方案（考虑过但放弃）"就不是 ADR
+0. **⛔ 禁止把 bug 修复报告写成 ADR** — ADR 只用于统筹"为什么选 A 放弃 B"的架构决策。bug 修复/功能开发/排错过程**不是架构决策**，用 commit message（根因+修复+验证）+ 真机复现证据。判断：没有真正的"替代方案（考虑过但放弃）"就不是 ADR
 1. **新架构决策必须先写 ADR**：涉及跨模块、影响全局、或选择 A 放弃 B 的决策，先在 `docs/proposed/adr/` 写 ADR（`状态：proposed`）再实现
 2. **实现后改状态**：决策落地并验证后，ADR 状态改为 `accepted`
 3. **决策被取代**：旧 ADR 状态改为 `superseded by NNNN`，新 ADR 引用旧 ADR
@@ -246,13 +191,13 @@
 5. **粒度**：架构级 + 组件策略级，函数级决策留在代码注释
 6. **AGENTS.md 反向引用**：AGENTS.md 中对应规则处标注 `> ADR: NNNN`
 
-### 开发流程强制要求
+#### 开发流程强制要求
 
 0. 脚本替换规范
 必须要先在一个文件或者一个项目上面验证成功,才可以用脚本推广到全部位置.
 1. **✅ 必须采用渐进式开发方法**
-   - **渐进式定义**：渐进式 ≠ 停下来问用户。渐进式 = 执行任务期间，每完成一个关键步骤就自动执行 `编译 → 测试 → commit`，持续推进任务，不中断、不等待、不询问。核心目的是：① 每步都有可验证的产物（编译产物/测试结果/git提交）② 任何时刻中断都能从最近的commit恢复 ③ 错误在萌芽阶段就被捕获，而非堆积到末尾
-   - 每次只完成一个功能，编译，单元测试，git提交
+   - **渐进式定义**：渐进式 ≠ 停下来问用户。渐进式 = 执行任务期间，每完成一个关键步骤就自动执行 `编译 → 真机功能验收 → commit`，持续推进任务，不中断、不等待、不询问。核心目的是：① 每步都有可验证的产物（编译产物/验收输出/git提交）② 任何时刻中断都能从最近的commit恢复 ③ 错误在萌芽阶段就被捕获，而非堆积到末尾
+   - 每次只完成一个功能，编译，真机功能验收，git提交
    - 主工程编译成功后，测试用例也需编译成功
    - 一旦有疑问或发现错误，**立即停止**，先修复再继续
    - **⛔ 禁止中途暂停询问用户"是否继续"** — 渐进式要求持续推进，用户可随时中断，不需要AI提醒
@@ -263,18 +208,19 @@
      - 正确做法: 将当前任务拆成更小的子步骤，每步独立编译验证
      - 拆到多小？拆到单文件单函数级别，确保每步可独立编译
      - 禁止: 看到大量错误就整体回滚再重来（会陷入回滚-重试死循环）
-3. **🔴 TDD 铁律1（双层测试驱动开发，强制）**
-   - **循环**: 🔴E2E红 → 🔴单元红 → 🟢单元绿 → 🔵重构 → 🟢E2E绿
-   - **E2E 层**（仅对外接口变更时）: 先写会失败的E2E测试 → 定义契约 → 独立exe进程级交互模拟，验证跨进程协议
-   - **单元层**: E2E红灯下开始红绿循环 → 先写行为测试后写输入测试 → 逐步让代码通过使E2E变绿
-   - **铁律**: 先E2E红灯→才允许单元测试→才允许生产代码；写完组件要聚合到主项目编译验证
-   - **⛔ 禁止补测试**: 发现无测试的生产代码 → 先移到 `.xxx/` → 再从E2E失败测试开始
-   - **例外**: 纯DTO/枚举无需TDD；纯内部重构可仅走 🔴单元红→🟢单元绿→🔵重构
-4. **🔴 TDD 铁律2（缺陷驱动测试，修复 bug 时强制）**
-   - **循环**: bug → 🔴E2E红(复现) → 🔴单元红(定位根因) → 🟢单元绿(修复) → 🟢E2E绿(验证集成)
-   - **铁律**: 禁止直接改代码修bug → 先写E2E复现 → 确认失败 → 写单元定位根因 → 确认失败 → 才允许修复
-   - **例外**: 纯内部bug可仅走单元测试复现→修复循环
-   - **⚠️ TDD 适用边界**: TDD 仅用于**修 bug（铁律2）**和**验证行为契约（铁律1 对外接口变更时）**。**设计阶段/新功能开发/新组件/新 DTO 不强制 TDD** — 直接实现，编译通过后补行为测试即可。迷恋 TDD 会导致任务飘散、最后一点不实现。判定：纯设计/新组件/新 DTO → 直接实现；修 bug/验证行为契约 → 走 TDD
+3. **✅ 测试：只守关键点（取代原 TDD 铁律）**
+   - **验证优先于测试**：功能是否可用以真机验收输出为准；测试只是补少数关键点，不是每个任务的入场券
+   - **必须写测试**：① 核心业务规则（金额/权限/计费）② 对外契约（API 请求响应结构、数据库 schema 迁移）③ 曾经出过 bug 的地方（每修一个补一个回归测试）
+   - **禁止写测试**：getter/setter、DTO、纯委托调用、框架内部行为、UI 布局细节、真机验收已覆盖的路径、仅为提高覆盖率而补的测试
+   - **断言来源**：必须从需求或 fixture 取值，禁止从实现逻辑反推预期值
+   - **测试挂了的判定**：先判断是契约真破了，还是实现细节变了但契约没变；后者是测试写错了，改测试不改代码
+   - **修 bug**：先用真机运行复现（见「打点验证工作流」「调用链定位纪律」），定位根因后修复，再真机验收；只有落在上述"必须写测试"场景时才补回归测试
+4. **✅ 不要过度防御**
+   - 禁止加哈希/校验和/指纹，除非它替代了一个更贵的操作且结果会改变下一步做什么
+   - 禁止为"将来可能需要"的边界写防御代码：当前代码路径不会出现的输入，不做校验
+   - 禁止用评分表、检查清单替代工程判断；该判断的地方就判断
+   - 禁止没被要求的重构或抽象：修一个 bug 就修那个 bug
+   - 鉴权/参数校验/错误处理由全局中间件统一处理，业务代码不重复；确需额外防御时在注释写明为什么全局层不够用
 5. **✅ Git 规范（强制）**
 
 | 规则 | 说明 |
@@ -283,8 +229,8 @@
 | 无分页模式 | `git --no-pager log/diff/status`，`git merge --no-edit` |
 | 提交前验证 | 改动的 csproj 在 Debug 模式下编译通过即可提交，Release 全量编译由 CI 执行 |
 | 禁止跳过 | 即使只改了一个注释，也必须走完整个流水线 |
-| 禁止单元测试不通过 | 单元测试不通过 = 不允许提交 |
-| 允许 push（非 main/master） | LLM 可 `git commit` + `git push` 到功能分支；禁止 force push 到 main/master；`w4` 按 4.2 的用户授权可 force push |
+| 禁止验收未通过 | 真机功能验收未通过 = 不允许提交；已经写的测试必须通过 |
+| 允许 push（非 main/master） | LLM 可 `git commit` + `git push` 到功能分支；禁止 force push 到 main/master；`{分支名}` 按 4.2 的用户授权可 force push |
 | **PR 后守 CI：等绿即修即 push（合格行为，用户指令 2026-11-20）** | 创建 PR 后**主动**用 `jcc gh pr checks <n> --refresh` / `jcc gh run wait <run_id>`（有进度行，不像卡死）守候 CI。发现红：拉 `--log_failed --filter error` 定根因 → 修复 + 本地验证 → `git commit` → **直接 `git push`** 到同一功能分支（触发 CI 重跑是预期行为，不算浪费配额）。只有在 CI 全绿或遇 push 被拒（远程分叉）时才停手；push 被拒按老规则停下问用户。**不再适用"PR 后只 commit 不 push"的旧限制** |
 | HEREDOC 禁令 | PowerShell 不支持 HEREDOC。`git commit` 用多个 `-m` 参数；`gh pr create --body` 用双引号多行字符串 `--body "line1\nline2"`；Shell命令中HEREDOC由 `HeredocRewriter` 自动检测并转换为双引号字符串（优先级200，无需手动处理） |
 | 特殊字符禁令 | commit 消息禁止 `$`、反引号、三引号 |
@@ -292,6 +238,7 @@
 | PR 两段式验证 | PR 通过 CI 后自动合并到 main → main 自动触发自身 CI 实现二次验证。创建 PR 时必须启用 auto-merge（squash 方式）。PR 目标分支统一为 main，无 dev 中间层 |
 | gh 工具 | 操作 PR/Issue/Release/CI 等 GitHub 资源时，优先用 `jcc gh` / `jcc mcp_call gh_*`；jcc 不可用时直接用系统 `gh` CLI > ADR: [0073](docs/implemented/adr/interaction/0073-gh-rest-api-direct-call.md)、[0089](docs/implemented/adr/interaction/0089-jcc-builtin-tools-only-no-system-gh-rg.md) |
 | rg 工具 | 日常代码/文本搜索优先用 Agent 内置 `grep` 工具（`Grep` tool）；内置工具不可用时直接用系统 `rg` > ADR: [0070](docs/implemented/adr/cli_jcc/0070-rg-engine-mmap-plinq.md) |
+| **分支名占位** | 规则文档与命令一律写 `{分支名}`，执行前先用 `git branch --show-current` 读出当前分支；**禁止在 AGENTS.md 里硬编码 w1/w2/w3/w4 等分支名**——分支名是仓库事实，各仓库不同，写死会导致换仓库后指令失效 |
 
 **Git commit 消息格式**：
 - 标准：`类型: 描述`
@@ -311,10 +258,49 @@
    - **后两列为强制钩子**：`已实现` 防止"写了文档但没实现"，`已验收` 防止"实现了但没验收"
    - **`已验收`列必须走 [ADR 0080](docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) 手动 exe 验收方式**（真实运行非 mock）
    - 禁止只列前两列就交付文档
+### 开关优先
 
-## 🔄 工作流程
+任何功能行为都必须设计为可开关，禁止硬编码启用/禁用。开关统一通过 `JccFeatureFlags` 门面与 `JccFeatureFlag` 枚举消费（单一真相源见代码），新增开关同步更新 XML 注释与启动诊断输出。
 
-### 经验复用机制（先查后做）
+## 开发闭环
+
+### 基础规范
+
+1. 先记录剩下的任务到 {任务名} 文档
+2. 每个任务都要：实现 → 编译 → 真机功能验收 → 文档 → git 提交 → 差评大师 → 修复。验收以真实运行输出为准，不以测试数量或覆盖率为准；只有「测试：只守关键点」列出的场景才写测试
+3. 禁止 subAgent 进行全量测试,只能编译+快速冒烟,由mainAgent进行全量测试
+
+#### 代码风格
+
+代码风格以现有代码为准：动手前先读同域相邻实现，遵循其中的命名、组织与写法；基础格式见 `.editorconfig`，架构与组件约定见 `docs/implemented/adr/`（资源释放/异常控制见 ADR [0093](docs/implemented/adr/data_core_selection/0093-resource-management-exception-style.md)，JSON 处理见 ADR [0133](docs/implemented/adr/state_machine_serialization/0133-json-dto-typed-conversion-ban-concat.md)）。新增组件前先搜索并复用现有实现，不重复造轮子。项目不做后向兼容，旧写法直接替换。
+### 基准对比工作流（C# vs ClaudeCode）— 深度优先于广度
+
+> 对比范围：C# 侧 `native_tui/`（TUI 层 + 输入/渲染底层），基准侧 `D:\project\claude-code-rust\claude-code-rev-main\src\`
+> **深度优先于广度**：每项差异追溯到原始规范源头 + 独立验证，而非扩大调研域数
+> 提示词模板：[TASK072](docs/implemented/task/TASK072-基准对比调研代理提示词模板-四问深度版.md)
+
+#### 调研前置四问（每项差异/bug 调研前必答，答完才开工）
+
+1. **专家隐性实践**：该领域顶尖专家会做哪些用户没要求的事？（如跨终端实测、UCD 原始数据查证、模糊测试、并发形式化验证、基准 git blame 考古、量化收敛度量）
+2. **原始素材清单**：本项从哪些最原始的素材入手？（如 ECMA-48 标准、xterm 源码、Unicode UAX #11/#29、ClaudeCode PR/issue 原始讨论、真实终端 -dumpcsi 录制）——**禁止只看"已整理好的素材"**（ts 源码现状/差异文档/AI 总结）
+3. **具体方法与工具**：本项用什么方法和工具？（如 `script`/`tmux capture-pane` 录序列、`xxd` 字节 diff、`unicli` 查 Unicode 属性、TLA+ 验并发、`afl` 模糊测试、`gh pr view` 拉设计意图）
+4. **独立验证来源**：除了 AI 和用户，还有什么能证明结果正确？（如终端模拟器渲染结果、Unicode UCD 测试套件、ClaudeCode 原始测试套件、跨终端 CI 矩阵、形式化证明、模糊测试覆盖率）
+
+> 四问答不出的差异项 = 调研不充分，归入"待补深度"池，禁止直接走用户决策
+
+#### 判定与执行纪律
+
+1. **功能相同但实现不同** → 必须列差异文档（`docs/proposed/task/TASKxxx-*.md`，含两侧 `文件:行号` + 差异描述 + 影响面 + **四问回答** + **原始素材引用** + **独立验证来源**），**一问一答**让用户逐项决定是否修复，禁止 AI 自行重构对齐
+2. **C# 确认有 bug**（行为错误，非实现差异）→ 直接修复，无需事先告知用户；走完整验收流程（真机复现→定位根因→修复→真机验收→提交）；复现证据须引用原始素材（如 Unicode UCD 测试向量、ECMA-48 规范条款）作为期望值来源
+3. **判定纪律**：判 bug 前必须拿双侧源码证据（基准行为 + C# 行为）+ **原始规范证据**（规范条款/测试向量），禁止把"实现不同"误判为 bug；拿不准一律归入差异文档走用户决策
+4. **工具使用不舒服** → 记录到过程笔记，收尾时汇总报告给用户作为修复建议
+5. **禁止预估上下文剩余量**（用户指令 2026-10-24）— AI 对上下文余量的预估反复出错且无必要：用户的 Agent 具备自动压缩上下文能力，长任务持续推进即可，**不要因"上下文快满"而提前收工、砍批次、压缩交付**；不要在回复中报告上下文焦虑。
+6. **跨域契约变更必须全仓编译**（CI #959 事故）— 接口新增成员/协议扩展/共享 DTO 变更后，本地跑 `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` 全仓编译（16 域 slnx + host.tests + native_gui），禁止只编译改动域——其他域的 fake 实现/消费方遗漏由 CS0535 类错误暴露
+   - **假绿陷阱（PR #723 事故）**：`-Changed` 按需模式只编「改动文件所在的 csproj」，改 `IEventConsumer` 只编接口项目必然通过，断裂在 `test/` 与 `native_tui` 的实现方 → 一次红 9 个 CI job。现脚本命中 `interfaces/`、`models/`、`Directory.Build.*` 会自动升级全仓；即便如此，**判据仍是「所有实现方」**：改 `I*` 接口签名后先 `grep "public void OnXxx("` 数实现方，别信「接口项目绿」。
+7. **测试路径字面量跨平台纪律（分析器 JCC1018 强制）**— 测试项目禁止 Windows 盘符路径字面量（`@"D:\..."`），用 `Path.Combine(Path.GetTempPath(), ...)` 跨平台构造；Linux CI 的 Path.GetFullPath 不识别盘符/反斜杠，归一化语义分叉会静默破坏匹配。确需 Windows 路径行为测试用文件级 `#pragma warning disable JCC1018` + 理由注释豁免
+### 🔄 工作流程
+
+#### 经验复用机制（先查后做）
 
 1. **查记忆（开始任务前必做）**
    - 搜同类问题、失败记录、解决方案（可联网）
@@ -332,7 +318,7 @@
    - 不要写项目名到记忆（记忆会越来越大，要保持通用性）
    - 先去检索有什么工具可以读写记忆
 
-### 问题解决优先级链（遇到问题时按顺序执行）
+#### 问题解决优先级链（遇到问题时按顺序执行）
 
 > **原则**: 越靠前的手段成本越低、上下文越精准，禁止跳级查询
 
@@ -341,60 +327,33 @@
 3. **🛠️ 查可用技能** → 检查 Skill 工具是否有相关能力（如性能优化、代码组织等）
 4. **🌐 查互联网** → WebSearch/WebFetch（最后手段，成本最高、上下文最泛）
 5. **❓ 穷尽以上仍无法解决** → 使用 `ask_user` 请求用户决策
-5. 没有测试出来就不允许修复,你要复现用户问题,先定位到问题,避免日后出现重复错误,也避免你自以为修复了.
+5. 没有复现就不允许修复：先用真机运行复现用户问题（打点 + 真实命令输出），定位根因后再修，避免自以为修复了。复现靠真机验收，不靠先写测试。
 
-### 交付优先级原则（功能开发时遵循）
+#### 交付优先级原则（功能开发时遵循）
 
 | 优先级 | 原则 | 说明 |
 |--------|------|------|
 | 🟢 | 可运行 > 完美 | 先让核心路径跑通，再优化边缘场景 |
-| 🟡 | 质量底线不可妥协 | 编译通过、无运行时崩溃、核心测试通过 |
+| 🟡 | 质量底线不可妥协 | 编译通过、无运行时崩溃、核心路径真机验收通过、已写的测试通过 |
 | 🔵 | 后续可优化项 | 性能优化、边缘场景覆盖、代码美化 |
-| ⚠️ | 与 TDD 的协调 | TDD 循环仍需执行，但允许先覆盖核心路径测试，边缘测试后续补充 |
+| ⚠️ | 与验收的协调 | 先跑通核心路径的真机验收，边缘场景的验收在主路径完成后再补；禁止用补测试代替真机验收 |
 
-### 渐进式迁移策略（重构时必用）
+#### 渐进式迁移策略（重构时必用）
 
 1. 保证git环境干净，备份一次
 2. 每次移动一个功能模块
 3. 移动后立即编译验证
 4. 编译成功后提交git
 5. **禁止一次性大规模重构**
-
-### 对话偏好补充
-
-1. **涉及文件更改时要先列目录树**
-2. **架构不合理要提出来，不要直接生成代码**
-3. **✅ 渐进式成功后必须记录自主决策**
-   - **时机**: 每完成一个功能点并编译成功后，立即记录
-   - **位置**: 写到当前工作文件的末尾（不是CLAUDE.md）
-   - **格式**: 使用 `<!-- 🤖 Auto Decision: [决策内容] -->` 注释格式
-   - **内容**: 说明做了什么决策、为什么这样选择、替代方案是什么
-   - **示例**:
-     
-     ```markdown
-     <!-- 🤖 Auto Decision: 2026-04-30 -->
-     <!-- 决策: 使用 FrozenDictionary 替代 switch-case -->
-     <!-- 原因: 性能更优，符合NativeAOT要求，避免硬编码 -->
-     <!-- 替代方案: 特性标记（复杂度较高，暂不采用）-->
-     <!-- 验证: 编译通过，测试用例全部通过 ✅ -->
-     ```
-   - **⚠️ 重要**: 未编译成功的决策不得记录，必须先修复错误
-   
-4. **结束对话时有未完成的工作或缺陷，一定要⚠️emoji表情提醒**
-
-5. 根据用户对话，自行决定是否采用脚本检测法，否则 Agent 内置 `grep` 逐个检查太慢，尤其是大型重构
-   - 脚本检测法：遍历用户项目代码，生成报告
-   - 例如，用户需要你判断全部锁是否范围，重构锁，死锁问题
-
-## 组件策略
+### 组件策略
 
 > 详细规范见 ADR：[0020](docs/implemented/adr/component_strategy/0020-encapsulation-requirements.md)（封装）、[0019](docs/implemented/adr/component_strategy/0019-enum-enumvalue-source-generator.md)（枚举扩展）、[0085](docs/implemented/adr/data_core_selection/0085-data-container-selection-spec.md)（容器选型）、[0135](docs/implemented/adr/component_strategy/0135-wellknown-param-generator-eliminate-description-duplication.md)（MCP 参数）。实现时以同域现有代码为准。
 
-### Claude Code 复刻任务
+#### Claude Code 复刻任务
 
 - 源码参考：`D:\project\claude-code-rust\claude-code-rev-main\src\ `
 
-### 修复计划
+#### 修复计划
 
 | 步骤 | 内容 | 状态 |
 |------|------|------|
@@ -405,15 +364,111 @@
 
 **原则**：ts 和 cs 两边功能完美同步，链路断裂不是删除而是修复；过渡方案、临时组件、过时的都删掉，消除两套实现；逐步消除冗余类和方法。
 
-### 枚举与参数描述
+#### 枚举与参数描述
 
-枚举 + `[EnumValue]`、容器选型、MCP 参数描述等约定见上文 ADR 与现有实现，不在此重复细则。
+枚举 + `[EnumValue]`、容器选型、MCP 参数描述等约定见「项目资料与附录 → ADR 索引」与现有实现，不在此重复细则。
 
-## 🔴 平台专属操作禁令
+### 编译
+
+#### 16 功能域架构（强制编译顺序）
+
+> ADR: [0137](docs/implemented/adr/architecture/0137-colocation-module-isolation.md) — 详见 ADR 文档（含 16 功能域依赖链、CI编译命令、修改不同域时的编译策略、开发编译策略[Debug+增量+单csproj]、编译注意事项）
+
+## 验证与测试
+
+### 功能验收（主要验证方式，非 mock 操作）
+
+> ADR: [0080](docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) — 详见 ADR 文档（含验收标准、推荐配置[架构选型/效率/编译]）用户说了`测试`等等关键字眼,必须要提示用户是否执行这个操作.
+
+**验证优先于测试**：功能是否可用，以真机运行后的输出符合预期为准，不以测试文件数量或覆盖率为准。
+
+#### 什么时候必须做功能验收
+任何涉及以下变更的改动，完成后必须真机运行确认真实行为，不能只靠编译或单元测试：
+- 修改 CLI 参数、工具调用协议、API 请求/响应
+- 修改数据写入或读取逻辑（文件 IO、状态持久化、配置迁移）
+- 修改核心业务规则（权限判断、状态流转、提示词组装）
+
+#### 验收手段（本项目本地化，不另建 verify/ 目录）
+| 手段 | 命令 / 位置 | 适用 |
+|------|-------------|------|
+| jcc 真机运行 | `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`，`-p` / `tool call` 触发真实路径 | CLI、工具调用、提示词链路 |
+| 打点取证 | `JCC_DEBUGLOG=1` + `Diag.WriteLine("[TAG]")` | 链路是否命中、容错/特殊字符路径 |
+| MockServer 联合 | `DeepSeek.MockServer --config <json> --port 18086`（见 ADR 0077） | LLM 请求/响应、流式协议 |
+| 门禁脚本 | `non_deliverables_tools/scripts/Verify-*.ps1/py` | 静态约束、注册覆盖、文件 IO 单一入口 |
+
+运行本地验证脚本属于自动执行权限，不需要询问。
+
+#### 验收完成后必须报告
+1. **已执行的命令**及其真实输出（原样贴出，不要总结成"通过了"）
+2. **覆盖了哪些路径**（成功、失败、边界各跑了哪条）
+3. **未验证的路径及原因**（不允许写"应该没问题"）
+
+#### 打点验证工作流（Diag.WriteLine + JCC_DEBUGLOG=1）
+
+当实现过程中存在未验证的细节（如容错路径、特殊字符处理、格式检测逻辑等），必须通过打点验证确认行为正确：
+
+1. **添加打点**：在关键位置添加 `Diag.WriteLine($"[TAG] ...")`，标签语义化（如 `[XML-PARSE]`、`[FALLBACK]`、`[XML-REPAIR]`）
+2. **启动 exe**：用 `JCC_DEBUGLOG=1 JCC_ALLOW_DIRECT_FALLBACK=1` 启动 `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`，通过 `-p` 传入触发目标逻辑的提示词
+3. **验证输出**：grep 打点标签确认逻辑被正确触发，禁止只用单元测试作为验证手段
+4. **打点保留**：打点日志使用 `Diag.WriteLine`（受 `JCC_DEBUGLOG` 开关控制），默认不输出，不影响生产环境
+
+#### 调用链定位纪律（跨链路问题先打点，禁止按命名猜入口）
+
+上一条解决的是「**已知入口**的行为对不对」；这一条解决的是「**入口找错了**」。
+当现象是「代码明明改了却没生效」「两条路径行为不一致」「某功能疑似没接线」时，
+先回答一个问题：**这段代码真的被执行了吗？**
+
+反例（2026-11-17）：`JCC_DUMP_MESSAGES` 不落盘，先被归因为「服务没注入 + 写盘没 await」。
+两项都修完仍然没有文件；加 `[DUMP]` 打点后才发现 `-p` 根本不走 `LLMInvocationHandler`
+而走 `QueryEngine`，再打点才看到无 API Key 时 `ApiKeyCheck` 在管道第 2 步就中止，
+压根没有 LLM 调用。只靠类名和方法名推断，会一直在不会执行的代码上加修复。
+
+纪律：
+
+1. **先打点再改**：在疑似入口与备选入口同时加 `Diag.WriteLine("[TAG] ...")`，至少打出开关值、关键对象是否为空、执行次数
+2. **真机触发**：`JCC_DEBUGLOG=1 JCC_ALLOW_DIRECT_FALLBACK=1` 启动 jcc 并 grep 标签；没命中就说明入口猜错，换层继续打点
+3. **候选链路逐个验证**：不能因为某个类名字像入口就认定它是入口；`LLMInvocationHandler` / `LoopInterventionMiddleware` / `QueryEngine` 都能发 LLM 请求，实际走哪条必须靠打点区分
+4. **无命中就停手**：打点没命中时，不要继续在同一处加 await、注入或日志级别修改 —— 那是把时间花在不会执行的代码上
+5. **留证据**：在任务文档写明「哪个入口命中 / 哪个没命中」，避免下一轮重新猜
+6. **打点可长期保留**：仍受 `JCC_DEBUGLOG` 控制；需要让前置门禁通过时用假 key（如 `SENSENOVA_API_KEY=dummy-not-a-real-key`），禁止用真实凭据做链路验证
+### flaky 偶发性问题处理
+
+1. 时序bug一旦出现,拆分成`确定性验证`和`时序验证`两部分.
+2. 如果确定性不满足,就拆分函数,用internal+内联特性,进行补充测试.
+3. 如果还是太复杂了,进行重构,拆分单一职责,每个职责单独测试,补充更多边界条件防御和守卫.
+4. 涉及时序的 flaky 偶发性测试问题,必须要构造重试16次(项目已经有),延长时间,等等策略.
+5. 遇到bug不隐瞒,必须报告给用户.
+### 测试项目地图
+
+按 16 功能域 + 跨层测试中心组织(就近隔离,ADR 0137):
+
+| 域 | 位置 |
+|----|------|
+| generators | `modules/generators/*.tests/` |
+| collections | `modules/collections/*.tests/` |
+| persistence | `modules/persistence/*.tests/` |
+| async_primitives | `modules/async_primitives/*.tests/` |
+| abstractions | `modules/abstractions/*.tests/` |
+| guard | `modules/guard/*.tests/` |
+| storage | `modules/storage/*.tests/` |
+| plugins | `modules/plugins/*.tests/` |
+| mcp | `modules/mcp/*.tests/` |
+| llm | `modules/llm/*.tests/` |
+| cognition | `modules/cognition/*.tests/` |
+| perception | `modules/perception/*.tests/` |
+| services | `modules/services/*.tests/` |
+| composition | `modules/composition/*.tests/` |
+| apps | `modules/apps/*.tests/` |
+| tools | `modules/tools/*.tests/` |
+| 跨层 | `test/unit/*.tests/`, `test/integration/`, `test/mock/` |
+
+## 工具与环境
+
+### 🔴 平台专属操作禁令
 
 > ADR: [0084](docs/implemented/adr/platform_transport/0084-platform-windows-env-rules.md) — 详见 ADR 文档（含 PowerShell 禁令、路径格式、命令分隔、脚本语言优先级[AST CLI/Python/PowerShell/jcc gh/Agent grep]）
 
-### ⏱️ 短任务脚本必须 30 秒内结束（强制，超时即缺陷）
+#### ⏱️ 短任务脚本必须 30 秒内结束（强制，超时即缺陷）
 
 **适用范围**：`non_deliverables_tools/scripts/` 下的门禁、校验、取证、探针类脚本（`Verify-*.py`、`Check-*.py`、`Audit-*.py` 等），以及一切「读文件 → 比对 → 打印结论」的命令。
 
@@ -427,7 +482,7 @@
 - **不要盲目并行**：并行只在两者都是轻量纯计算（几十毫秒级）时才划算。凡是要起 `jcc` / `dotnet` 子进程或重扫目录的脚本，并行会让进程抢 CPU 与文件缓存，**反而突破 30 秒**——实测两个顺序门禁单独跑 12.0s + 11.3s，并行时 `Verify-ExplicitOrder` 直接超 30s 被杀。这类脚本串行跑，每个都带 `timeout 30`。
 - **例外**（不受 30 秒约束，但仍须显式给上限，禁止无限等待）：`dotnet build` / `dotnet test` / `dotnet restore`、全仓编译、包安装。这类按域大小给 5–10 分钟，并优先用 `--no-restore`、`-m:1`、`-p:BuildProjectReferences=false` 压缩时间。
 
-### ⛔ bash 中禁止 `2>nul` 重定向（强制，pre-commit hook 拦截）
+#### ⛔ bash 中禁止 `2>nul` 重定向（强制，pre-commit hook 拦截）
 
 - **🚫 禁止**：在 bash 命令中使用 `2>nul`、`>nul`、`2>&1>nul` 等任何含 `nul` 的重定向
 - **根因**：`nul` 在 Windows cmd/PowerShell 中是空设备，但在 git bash 中是**普通文件名**，会创建名为 `nul` 的垃圾文件
@@ -435,7 +490,7 @@
 - **自动拦截**：主仓库 `D:/project/JoinCode/.git/hooks/pre-commit` 已配置，检测到 `nul` 文件拒绝提交并提示
 - **误创建后**：立即 `rm -f nul` 删除（不适用 AGENTS.md 禁删规则，这是 AI 自己造成的垃圾）
 
-### 🔧 gh / rg 工具使用（优先 jcc/内置，回退系统）
+#### 🔧 gh / rg 工具使用（优先 jcc/内置，回退系统）
 
 > ⚠️ **工具环境维护纪律**：使用 gh 工具期间若**首次调用**就出错，表示你在凭直觉使用（未先查 schema/参数）。必须先修复用法问题再继续，**gh 和 rg 也是需要维护的工具环境，切勿隐匿不舒服的工具环境**——遇到工具出错要记录到过程笔记，收尾时汇总报告给用户作为修复建议，禁止假装工具正常继续硬凑任务。
 
@@ -485,18 +540,18 @@ Grep tool: pattern=正则表达式, path=搜索目录, include=文件过滤
 - 内置工具不可用时直接用系统 `rg`
 - 搜索结果按修改时间排序，返回文件路径+行号+匹配行
 
-### gh CLI 排错避坑指南（强制遵守）
+#### gh CLI 排错避坑指南（强制遵守）
 
 > ADR: [0075](docs/implemented/adr/interaction/0075-gh-cli-troubleshooting-guide.md) — 详见 ADR 文档（含坑1-5：jq引号/超时/Sandbox拦截/checks格式/管道死锁 + CI排错完整流程）
 
-### jcc gh --jq 限制（SimpleJqEvaluator）
+#### jcc gh --jq 限制（SimpleJqEvaluator）
 
 `jcc gh` 的 `--jq` 是简化求值器（`modules/tools/gh/misc/SimpleJqEvaluator.cs`），非完整 jq 实现：
 
 **支持**：`.field`, `.field.sub`, `.field[]`, `.field[N]`, `select(.field=="value" or/and ...)`, `{key: .field}`, `|` 管道, `length` 函数
 **不支持**：`| length` 之外的函数、以 `[]` 开头的数组构造、复杂管道组合
 
-### jcc gh --json 字段名映射
+#### jcc gh --json 字段名映射
 
 `jcc gh --json` 支持官方 gh CLI 字段名别名（`TryResolveFlattenedAlias` 自动映射）：
 
@@ -509,48 +564,31 @@ Grep tool: pattern=正则表达式, path=搜索目录, include=文件过滤
 | `baseRefName` | `base.ref` |
 | `baseRefOid` | `base.sha` |
 
-### UTF-8 编码配置
+#### UTF-8 编码配置
 
 ```powershell
 [Console]::OutputEncoding = [System.Text.Encoding]UTF8
 chcp 65001
 ```
 
-### .NET 测试和构建输出禁令
+#### .NET 测试和构建输出禁令
 
 > ADR: [0076](docs/implemented/adr/engineering_ci_test/0076-dotnet-test-build-output-rules.md) — 详见 ADR 文档（含 Out-File/Select-String/Select-Object 禁令、CLI运行时测试[常用参数/扁平元动词/Agent grep]、FileMode.Append 陷阱）
+### 临时日志归置（强制）
 
-# 项目架构
+**AI 产生的编译日志/调试日志/探针输出**（`dotnet build` 重定向、测试输出捕获、计时探针、selftest 输出等）必须统一写入项目根 `.xxx/` 目录（如 `.xxx/logs/`），**禁止散落在仓库根目录**（污染 git status、混入误提交）。一次性分析产物用完即删；需跨步骤比对的留在 `.xxx/` 下命名（如 `.xxx/logs/build_red.txt`）。
+
+**本地测试构建走 Debug 配置**，不做 AOT 发布（`PublishAot`/Release 全量编译耗时长，测试迭代优先速度）；AOT 验证留给 CI/Release。
+
+## 项目资料与附录
+
+### 项目架构
 
 > **详细架构索引见 [README.md](README.md#项目架构索引)**，包含：组件依赖图、组件详情表、内部结构、源码生成器、中间件管道清单、测试结构、构建命令速查、组件名→路径映射
 
 > ✅ **架构迁移完成** — [ADR 0137](docs/implemented/adr/architecture/0137-colocation-module-isolation.md) 已落地:16 功能域(`modules/<domain>/`)就近隔离,每域自包含(代码+测试+docs+module.slnx)。详见 [DSG040](docs/proposed/design/DSG040-colocation-module-isolation-plan.md)。下方路径引用已更新为 modules/ 结构。
 
-## 测试项目地图
-
-按 16 功能域 + 跨层测试中心组织(就近隔离,ADR 0137):
-
-| 域 | 位置 |
-|----|------|
-| generators | `modules/generators/*.tests/` |
-| collections | `modules/collections/*.tests/` |
-| persistence | `modules/persistence/*.tests/` |
-| async_primitives | `modules/async_primitives/*.tests/` |
-| abstractions | `modules/abstractions/*.tests/` |
-| guard | `modules/guard/*.tests/` |
-| storage | `modules/storage/*.tests/` |
-| plugins | `modules/plugins/*.tests/` |
-| mcp | `modules/mcp/*.tests/` |
-| llm | `modules/llm/*.tests/` |
-| cognition | `modules/cognition/*.tests/` |
-| perception | `modules/perception/*.tests/` |
-| services | `modules/services/*.tests/` |
-| composition | `modules/composition/*.tests/` |
-| apps | `modules/apps/*.tests/` |
-| tools | `modules/tools/*.tests/` |
-| 跨层 | `test/unit/*.tests/`, `test/integration/`, `test/mock/` |
-
-## CI 流水线
+### CI 流水线
 
 CI 拆分为可复用 workflow（PR → main 触发）：
 
@@ -564,8 +602,7 @@ CI 拆分为可复用 workflow（PR → main 触发）：
 | `mutation-testing.yml` | Stryker.NET，每日定时 |
 
 > 注：`tests/Unit/Mcp.Tests`（ToolInterventionManagerTest）和 `tests/Unit/McpToolDispatch.Tests`（ToolHealthMonitor/Scorer/Template/ScoreDebug）有独特测试类，已加入 JoinCode.slnx + CI unit-tests matrix
-
-## 关键约束
+### 关键约束
 
 nuget包: 拒绝全部微软的AI包，因为大部分不支持NativeAOT。
 复杂任务: 网络上面查询有没有nuget包,并且支持AOT编译,需要单独项目做测试,避免工程冗余,可以制作卫星项目.
@@ -583,61 +620,17 @@ nuget包: 拒绝全部微软的AI包，因为大部分不支持NativeAOT。
 | **MCP 协议版本** | `2025-11-25`（Streamable HTTP）— 客户端 `HttpTransport` + 服务端 `McpHttpServer`（HttpListener，无状态/有状态双模式）；`MCP-Protocol-Version` 头握手协商，`MCP-Session-Id` 不分配=无状态；旧 `2024-11-05` + SseAgentTransport 仍在 `lib/transport.impl/sse/` 供兼容使用 |
 | **Workflow 断点续跑** | DAG 模式每层完成后原子保存快照 `workflow_{id}.state.json`，启动时加载跳过已完成步骤；`IWorkflowStateStore` 可选注入（> ADR: [0097](docs/implemented/adr/data_core_selection/0097-workflow-checkpoint-resume.md)） |
 
-### 核心技术选型
-
-> ADR: [0086](docs/implemented/adr/component_strategy/0086-core-tech-selection-lock-design.md) — 详见 ADR 文档（含 MiddlewarePipeline/StreamMiddlewarePipeline/McpHttpServer/上下文压缩/AsyncLock + 锁设计与死锁防护[Actor模型/状态机]）
-
-***
-
-# 特殊要求
-
-## 临时日志归置（强制）
-
-**AI 产生的编译日志/调试日志/探针输出**（`dotnet build` 重定向、测试输出捕获、计时探针、selftest 输出等）必须统一写入项目根 `.xxx/` 目录（如 `.xxx/logs/`），**禁止散落在仓库根目录**（污染 git status、混入误提交）。一次性分析产物用完即删；需跨步骤比对的留在 `.xxx/` 下命名（如 `.xxx/logs/build_red.txt`）。
-
-**本地测试构建走 Debug 配置**，不做 AOT 发布（`PublishAot`/Release 全量编译耗时长，测试迭代优先速度）；AOT 验证留给 CI/Release。
-
-## 编译
-
-### 16 功能域架构（强制编译顺序）
-
-> ADR: [0137](docs/implemented/adr/architecture/0137-colocation-module-isolation.md) — 详见 ADR 文档（含 16 功能域依赖链、CI编译命令、修改不同域时的编译策略、开发编译策略[Debug+增量+单csproj]、编译注意事项）
-
-## 测试
-
-> ADR: [0080](docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) — 详见 ADR 文档（含手动测试规范、全局测试命令、卡死排查优先级[testhost/管道锁/逻辑死锁]、throw 探针法定位副作用测试）
-
-### GUI / 异步 UI 测试（Avalonia + CommunityToolkit.Mvvm 适用）
-
-> ADR: [0082](docs/implemented/adr/engineering_ci_test/0082-gui-async-test-avalonia.md) — 详见 ADR 文档（含 AsyncRelayCommand 死锁解法、测试标配模板、Avalonia XAML 专属坑、GUI崩溃诊断、启动 exe 测试）
-
-### MockServer + jcc 联合测试
-
-> ADR: [0077](docs/implemented/adr/engineering_ci_test/0077-mockserver-jcc-joint-testing.md) — 详见 ADR 文档（含 MockServer 参数表/端点、启动方式、踩坑记录、jcc 环境变量参数表、诊断方法）
-
-## 批量替换 C# 源码禁令与导向
-
-> ADR: [0087](docs/implemented/adr/component_strategy/0087-batch-replace-csharp-source-rules.md) — 详见 ADR 文档（含 Out-File/Set-Content/regex/WriteAllText 禁令与正确导向）
-
-## E2E 测试脚本模式规范
-
-> ADR: [0083](docs/implemented/adr/engineering_ci_test/0083-e2e-script-mode-spec.md) — 详见 ADR 文档（含 Mode 计算属性、推断规则、运行时不变量断言[GEN036/GEN037]、新增 E2E 脚本检查清单、定位卡死方法）
-
-# 同义词
-
-## 用户说的"合并"
-
-> ADR: [0078](docs/implemented/adr/interaction/0078-merge-e2e-synonym-rules.md) — 详见 ADR 文档（含 rebase vs merge、reset --hard 生死线、两阶段流水线、PR创建/同步流程、auto-merge BLOCKED 排查、E2E定义）
-
-# 本项目规则
+### ADR 索引
 
 > 📖 各规则已收编为 ADR，详见 [docs/README.md](docs/README.md) 索引。下方每条规则标注对应 ADR 编号，可二次打开查看完整决策上下文与替代方案。
 
-## 开关优先
-
-任何功能行为都必须设计为可开关，禁止硬编码启用/禁用。开关统一通过 `JccFeatureFlags` 门面与 `JccFeatureFlag` 枚举消费（单一真相源见代码），新增开关同步更新 XML 注释与启动诊断输出。
-
-## ⚠️ 反例清单（踩过的坑，禁止再犯）
-
-> ADR: [0079](docs/implemented/adr/component_strategy/0079-anti-pattern-examples.md) — 详见 ADR 文档（含反例1-6：不查AGENTS.md/改共享配置/治标修复链/加法思维/模型ID推断模态/多余ToList拷贝）
-
+| 主题 | ADR | 内容摘要 |
+|------|-----|----------|
+| 核心技术选型 | [0086](docs/implemented/adr/component_strategy/0086-core-tech-selection-lock-design.md) | 含 MiddlewarePipeline/StreamMiddlewarePipeline/McpHttpServer/上下文压缩/AsyncLock + 锁设计与死锁防护[Actor模型/状态机] |
+| 测试 | [0080](docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) | 含手动测试规范、全局测试命令、卡死排查优先级[testhost/管道锁/逻辑死锁]、throw 探针法定位副作用测试 |
+| GUI / 异步 UI 测试（Avalonia + CommunityToolkit.Mvvm 适用） | [0082](docs/implemented/adr/engineering_ci_test/0082-gui-async-test-avalonia.md) | 含 AsyncRelayCommand 死锁解法、测试标配模板、Avalonia XAML 专属坑、GUI崩溃诊断、启动 exe 测试 |
+| MockServer + jcc 联合测试 | [0077](docs/implemented/adr/engineering_ci_test/0077-mockserver-jcc-joint-testing.md) | 含 MockServer 参数表/端点、启动方式、踩坑记录、jcc 环境变量参数表、诊断方法 |
+| 批量替换 C# 源码禁令与导向 | [0087](docs/implemented/adr/component_strategy/0087-batch-replace-csharp-source-rules.md) | 含 Out-File/Set-Content/regex/WriteAllText 禁令与正确导向 |
+| E2E 测试脚本模式规范 | [0083](docs/implemented/adr/engineering_ci_test/0083-e2e-script-mode-spec.md) | 含 Mode 计算属性、推断规则、运行时不变量断言[GEN036/GEN037]、新增 E2E 脚本检查清单、定位卡死方法 |
+| 用户说的“合并” | [0078](docs/implemented/adr/interaction/0078-merge-e2e-synonym-rules.md) | 含 rebase vs merge、reset --hard 生死线、两阶段流水线、PR创建/同步流程、auto-merge BLOCKED 排查、E2E定义 |
+| ⚠️ 反例清单（踩过的坑，禁止再犯） | [0079](docs/implemented/adr/component_strategy/0079-anti-pattern-examples.md) | 含反例1-6：不查AGENTS.md/改共享配置/治标修复链/加法思维/模型ID推断模态/多余ToList拷贝 |

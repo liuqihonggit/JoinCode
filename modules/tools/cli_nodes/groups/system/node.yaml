@@ -7,7 +7,7 @@ summary: "Get a configuration setting value; Set a configuration setting value; 
 category: system
 exe: jcc-tool-system.exe
 tags: [agent, analytics, ask, brief, config, confirm, continue, ctx]
-tool_count: 72
+tool_count: 75
 local_tool_count: 22
 parameters: []
 tools:
@@ -154,4 +154,10 @@ tools:
   - id: memory_remove_team_path
     mode: host
   - id: memory_scan_team
+    mode: host
+  - id: tool_task_output
+    mode: host
+  - id: tool_task_cancel
+    mode: host
+  - id: tool_task_list
     mode: host

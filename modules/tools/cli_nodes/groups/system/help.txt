@@ -1,4 +1,4 @@
-jcc-tool-system — system 工具分组（72 个工具）
+jcc-tool-system — system 工具分组（75 个工具）
 
 用法:
   jcc-tool-system.exe <工具名> [参数...]
@@ -78,6 +78,9 @@ jcc-tool-system — system 工具分组（72 个工具）
   memory_list_team_paths             List team memory paths
   memory_remove_team_path            Remove a team memory path
   memory_scan_team                   Scan team shared memories
+  tool_task_output                   Read the result of a background tool task; waits by default
+  tool_task_cancel                   Cancel a running background tool task
+  tool_task_list                     List background tool tasks and their status
 
 单个工具的参数说明:
 
@@ -361,5 +364,17 @@ jcc-tool-system — system 工具分组（72 个工具）
     --team_id                    string    必填   Team ID
     --query                      string    必填   Search query
     --limit                      integer   可选   Result count limit
+
+
+  tool_task_output — Read the result of a background tool task; waits by default
+    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
+    --block                      boolean   可选   Wait for the task to finish before returning (optional, default true)
+    --timeout_ms                 integer   可选   Max wait in milliseconds when block=true (optional, default 30000)
+
+  tool_task_cancel — Cancel a running background tool task
+    --task_id                    string    必填   Task id returned when a tool was moved to background (tooltask-*)
+
+  tool_task_list — List background tool tasks and their status
+    --session_id                 string    可选   Only list tasks of this session (optional)
 
 描述来源: 现有 [McpTool] / [McpToolParameter] 特性，由本脚本在编译期提取。

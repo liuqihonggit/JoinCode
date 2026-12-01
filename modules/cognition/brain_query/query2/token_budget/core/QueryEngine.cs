@@ -16,6 +16,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private readonly IServiceProvider? _serviceProvider;
     private readonly ILoggerFactory? _loggerFactory;
     private readonly Lazy<MiddlewarePipeline<QueryMiddlewareContext>> _pipeline;
+    private readonly Lazy<ToolExecutionPolicy> _executionPolicy;
 
     /// <summary>
     /// DI 构造函数 — 查询管道通过 IServiceProvider 延迟解析，避免在构造期
@@ -46,6 +47,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         _logger = logger;
         _loggerFactory = loggerFactory;
         _pipeline = new Lazy<MiddlewarePipeline<QueryMiddlewareContext>>(BuildPipeline, LazyThreadSafetyMode.ExecutionAndPublication);
+        // 执行位注册表以内嵌资源为唯一事实源：解析一次、全局复用（组级默认 + 工具级覆盖 + 工具→组索引）。
+        _executionPolicy = new Lazy<ToolExecutionPolicy>(
+            () => NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources(),
+            LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>
@@ -950,11 +955,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             // 工具进度中继（TASK065 P3 — 主代理路径 Bash 执行中输出流式上屏）：SessionController
             // 回合级 SubAgentEventChannel 作用域在场时 Emit 进度事件 → chunk 循环逐拍排空直投消费方；
             // 无作用域（CLI 纯文本/独立调用）null 零影响。registry 兜底路径无 onProgress 形参 — 遗留不发射
-            var result = _toolExecutionGateway is not null
-                ? await _toolExecutionGateway.ExecuteAsync(
-                    request.ToolName, request.Arguments, cancellationToken,
-                    JoinCode.Abstractions.LLM.Chat.ToolProgressRelay.Build(request.ToolName)).ConfigureAwait(false)
-                : await _toolRegistry.ExecuteToolAsync(request.ToolName, request.Arguments, cancellationToken).ConfigureAwait(false);
+            var result = await ExecuteByExecutionClassAsync(request, options, cancellationToken).ConfigureAwait(false);
             options?.ProgressTracker?.RecordToolUse(request.ToolName);
             return result;
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
@@ -969,6 +970,108 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             };
         }
     }
+
+    /// <summary>
+    /// 按执行位分流（ADR 0173 P5b-B4）—— "前台要不要等"由 <c>tool_execution.yaml</c> 决定，不再逐个工具各写各的。
+    /// <para>control / sync 保持原有前台等待；bounded 等到预算用尽就把执行权交给 <see cref="IToolTaskHost"/> 并返回
+    /// 「未完成」结果（不取消、不重跑 —— 编译跑 4 分钟不应该被 3 分钟预算杀掉）；backend 起托管立即返回。</para>
+    /// <para>没有托管容器（单测 / 独立宿主）时退回旧语义：登记面存在但无人托管，前台等待是唯一可执行的解释。</para>
+    /// </summary>
+    private async Task<ToolResult> ExecuteByExecutionClassAsync(
+        ToolCallRequest request, QueryOptions? options, CancellationToken cancellationToken) {
+        var policy = _serviceProvider?.GetService<ToolExecutionPolicy>() ?? _executionPolicy.Value;
+        var resolution = policy.ResolveByToolId(request.ToolName);
+        if (resolution.Execution is ToolExecutionClass.Control or ToolExecutionClass.Sync)
+            return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
+
+        var host = _serviceProvider?.GetService<IToolTaskHost>();
+        if (host is null)
+            return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
+
+        var handle = host.Start(
+            new ToolTaskStartOptions(request.ToolName, policy.TryGetGroup(request.ToolName) ?? string.Empty, options?.SessionId),
+            innerToken => InvokeToolAsync(request, innerToken));
+
+        if (resolution.Execution is ToolExecutionClass.Backend) {
+            ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
+            return BuildPendingResult(handle.TaskId, request.ToolName, "该工具登记为长跑工具");
+        }
+
+        try {
+            return await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
+        } catch (TimeoutException) {
+            // 到期不是失败：任务仍在后台跑，结果稍后由 tool_task_output 取或由宿主回灌。
+            ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
+            return BuildPendingResult(handle.TaskId, request.ToolName,
+                $"前台已等待 {resolution.SyncBudget.TotalSeconds:F0} 秒");
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+            // 回合被取消时才取消托管任务 —— 这是"用户不再需要这个结果"，与预算到期性质不同。
+            host.TryCancel(handle.TaskId);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// 完成回灌（ADR 0173 P5b-B5）—— 只在返回 Pending 的分支登记，前台已拿到结果就不该再叫醒会话。
+    /// <para>用 <see cref="CancellationToken.None"/> 而不是回合令牌：托管任务的生命周期独立于回合（ADR 0160/0172），
+    /// 回合结束不该让"结果没人送"。</para>
+    /// </summary>
+    private void ScheduleCompletionWake(
+        ToolTaskHandle handle, IToolTaskHost host, string toolName, string? sessionId) {
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return;
+        var waker = _serviceProvider?.GetService<IAgentWaker>();
+        if (waker is null)
+            return;
+        _ = WakeWhenToolTaskCompletesAsync(handle, host, toolName, sessionId, waker);
+    }
+
+    private async Task WakeWhenToolTaskCompletesAsync(
+        ToolTaskHandle handle, IToolTaskHost host, string toolName, string sessionId, IAgentWaker waker) {
+        try {
+            var result = await handle.Completion.ConfigureAwait(false);
+            var snapshot = host.TryGet(handle.TaskId);
+            // 会话收尾取消的任务没有"结果"可回灌：那个会话已经结束，叫醒它只会得到 NoTarget。
+            if (snapshot?.Status is ToolTaskStatus.Cancelled or ToolTaskStatus.Abandoned)
+                return;
+            var text = BackgroundEventTexts.ToolTaskCompleted(
+                toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError);
+            await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text, CancellationToken.None).ConfigureAwait(false);
+        } catch (Exception ex) {
+            // 回灌失败不能让工具执行的后台线程崩掉 —— 任务终态已记录，模型仍可用 tool_task_output 取回。
+            _logger?.LogWarning(ex, "[QueryEngine] 工具任务完成回灌失败: {ToolName}/{TaskId}", toolName, handle.TaskId);
+        }
+    }
+
+    /// <summary>真正的工具调用 —— 网关优先（权限管道在网关里），否则退回注册表。</summary>
+    private async Task<ToolResult> InvokeToolAsync(ToolCallRequest request, CancellationToken cancellationToken) =>
+        _toolExecutionGateway is not null
+            ? await _toolExecutionGateway.ExecuteAsync(
+                request.ToolName, request.Arguments, cancellationToken,
+                JoinCode.Abstractions.LLM.Chat.ToolProgressRelay.Build(request.ToolName)).ConfigureAwait(false)
+            : await _toolRegistry.ExecuteToolAsync(request.ToolName, request.Arguments, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// 「未完成」结果 —— 结构化标注 Pending + 句柄，文本里明确写"不是失败、不要重发"。
+    /// <para>措辞存在的理由：模型看到没有输出的工具结果，最自然的推断是"它失败了，我再试一次"。
+    /// 对已托管的任务来说，重发等于把同一件事跑两遍。</para>
+    /// </summary>
+    private static ToolResult BuildPendingResult(string taskId, string toolName, string reason) => new() {
+        Content = new List<ToolContent> {
+            new() {
+                Type = ToolContentType.Text,
+                Text = $"""
+                    [{toolName}] 已转入后台执行（task_id: {taskId}，{reason}）。
+                    这次调用尚未产生结果，**不是失败**，不要重复发起同一调用。
+                    取结果：tool_task_output task_id="{taskId}"；不需要了就 tool_task_cancel task_id="{taskId}"。
+                    到期不会自动终止它 —— 后台会继续跑并在完成时把最终结果送回来。
+                    """
+            }
+        },
+        State = ToolResultState.Pending,
+        BackgroundTaskId = taskId,
+        IsError = false
+    };
 
     /// <summary>
     /// 工具调用结束事件构造（TASK108 Q7）— 结构化补丁必须随事件下发：

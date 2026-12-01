@@ -50,6 +50,7 @@ public sealed class ToolExecutionPolicy {
     private readonly Dictionary<string, TimeSpan> _groupBudget;
     private readonly Dictionary<string, ToolExecutionClass> _toolExecution;
     private readonly Dictionary<string, TimeSpan> _toolBudget;
+    private readonly Dictionary<string, string> _toolToGroup;
 
     private ToolExecutionPolicy(
         ToolExecutionClass defaultExecution,
@@ -57,13 +58,15 @@ public sealed class ToolExecutionPolicy {
         Dictionary<string, ToolExecutionClass> groupExecution,
         Dictionary<string, TimeSpan> groupBudget,
         Dictionary<string, ToolExecutionClass> toolExecution,
-        Dictionary<string, TimeSpan> toolBudget) {
+        Dictionary<string, TimeSpan> toolBudget,
+        Dictionary<string, string>? toolToGroup = null) {
         _defaultExecution = defaultExecution;
         _defaultBudget = defaultBudget;
         _groupExecution = groupExecution;
         _groupBudget = groupBudget;
         _toolExecution = toolExecution;
         _toolBudget = toolBudget;
+        _toolToGroup = toolToGroup ?? new Dictionary<string, string>(StringComparer.Ordinal);
     }
 
     /// <summary>全局默认执行位（未登记组/工具时使用）。</summary>
@@ -205,6 +208,78 @@ public sealed class ToolExecutionPolicy {
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Select(id => (id, Resolve(groupId, id)))
             .ToArray();
+
+    /// <summary>
+    /// 解析 <c>cli_groups.yaml</c> 的工具归属索引（工具 id → 组 id）。
+    /// <para>存在理由：运行时（QueryEngine）只拿得到工具名，拿不到组名；<c>tool_execution.yaml</c>
+    /// 的键是"组/工具"，没有这张索引就只能退回全局默认 sync —— 于是 255 个登记为
+    /// bounded/backend 的工具在真实链路上仍然是前台等待，登记面变成装饰。</para>
+    /// </summary>
+    /// <param name="yaml">cli_groups.yaml 文本。</param>
+    /// <param name="source">来源标识，用于报错定位。</param>
+    /// <returns>工具 id → 组 id；同一 id 出现在多个组时保留首个并忽略重复。</returns>
+    public static IReadOnlyDictionary<string, string> ParseToolGroupIndex(string yaml, string source) {
+        if (string.IsNullOrWhiteSpace(yaml))
+            throw new InvalidOperationException($"工具组索引 '{source}' 为空");
+
+        var stream = new YamlStream();
+        try {
+            stream.Load(new StringReader(yaml));
+        } catch (YamlException ex) {
+            throw new InvalidOperationException($"工具组索引 '{source}' YAML 解析失败: {ex.Message}", ex);
+        }
+        if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
+            throw new InvalidOperationException($"工具组索引 '{source}' 根节点必须是 mapping");
+
+        var index = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var groupNode in ReadSequence(root, "groups").OfType<YamlMappingNode>()) {
+            var groupId = ReadScalar(groupNode, "id");
+            if (string.IsNullOrWhiteSpace(groupId))
+                throw new InvalidOperationException($"工具组索引 '{source}' 存在缺少 id 的组");
+            foreach (var toolNode in ReadSequence(groupNode, "tool_ids").OfType<YamlScalarNode>()) {
+                var toolId = toolNode.Value;
+                if (string.IsNullOrWhiteSpace(toolId))
+                    continue;
+                index.TryAdd(toolId, groupId);
+            }
+        }
+        return index;
+    }
+
+    /// <summary>
+    /// 附加工具归属索引 —— 返回新实例，原实例保持不变（注册表解析与索引来源互不影响）。
+    /// </summary>
+    /// <param name="toolToGroup">工具 id → 组 id。</param>
+    public ToolExecutionPolicy WithToolGroupIndex(IReadOnlyDictionary<string, string> toolToGroup) {
+        if (toolToGroup is null)
+            throw new ArgumentNullException(nameof(toolToGroup));
+        var copy = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in toolToGroup) {
+            if (!string.IsNullOrWhiteSpace(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value))
+                copy[pair.Key] = pair.Value;
+        }
+        return new ToolExecutionPolicy(
+            _defaultExecution, _defaultBudget,
+            _groupExecution, _groupBudget,
+            _toolExecution, _toolBudget,
+            copy);
+    }
+
+    /// <summary>
+    /// 只按工具 id 解析执行语义 —— 组归属来自 <see cref="ParseToolGroupIndex"/> 建立的索引。
+    /// <para>未在索引里出现的工具（MCP 外部工具等）退回全局默认，与未接入 P5 之前的行为一致。</para>
+    /// </summary>
+    /// <param name="toolId">工具 id。</param>
+    public ToolExecutionResolution ResolveByToolId(string toolId) {
+        if (!string.IsNullOrWhiteSpace(toolId) && _toolToGroup.TryGetValue(toolId, out var groupId))
+            return Resolve(groupId, toolId);
+        return new ToolExecutionResolution(_defaultExecution, BudgetOrZero(_defaultExecution, _defaultBudget));
+    }
+
+    /// <summary>查工具所属组（仅供托管侧记录与 GUI 分组，缺失时返回 null）。</summary>
+    /// <param name="toolId">工具 id。</param>
+    public string? TryGetGroup(string toolId) =>
+        !string.IsNullOrWhiteSpace(toolId) && _toolToGroup.TryGetValue(toolId, out var groupId) ? groupId : null;
 
     private static TimeSpan BudgetOrZero(ToolExecutionClass executionClass, TimeSpan budget) =>
         executionClass is ToolExecutionClass.Bounded or ToolExecutionClass.Backend ? budget : TimeSpan.Zero;

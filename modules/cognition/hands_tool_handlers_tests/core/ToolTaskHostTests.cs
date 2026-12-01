@@ -1,0 +1,136 @@
+namespace Hands.ToolHandlers.Tests.Core;
+
+/// <summary>
+/// 工具任务宿主契约（ADR 0173 P5b-B2）。
+/// <para>锁住四件事：终态被记录、取消真的能停住执行体、会话收尾只影响本会话、未知句柄不炸。</para>
+/// </summary>
+public sealed class ToolTaskHostTests {
+    private static ToolResult Text(string value) =>
+        new() { Content = [new() { Type = ToolContentType.Text, Text = value }] };
+
+    [Fact]
+    public async Task Start_CompletedTask_ReturnsResultAndCompletedSnapshot() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("github_pr_view", "github", "session-a"),
+            _ => Task.FromResult(Text("ok")));
+
+        var result = await handle.Completion;
+
+        Assert.Equal("ok", result.GetFirstText());
+        Assert.False(result.IsError);
+        var snapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(handle.TaskId));
+        Assert.Equal(ToolTaskStatus.Completed, snapshot.Status);
+        Assert.Equal("github_pr_view", snapshot.ToolName);
+        Assert.Equal("github", snapshot.GroupId);
+        Assert.Equal("session-a", snapshot.SessionId);
+        Assert.Same(result, snapshot.Result);
+    }
+
+    [Fact]
+    public async Task Start_ThrowingTask_ReturnsErrorResultAndFailedSnapshot() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("media_voice_transcribe", "media", "session-a"),
+            _ => throw new InvalidOperationException("模型不可用"));
+
+        var result = await handle.Completion;
+
+        Assert.True(result.IsError);
+        Assert.Contains("模型不可用", result.GetFirstText(), StringComparison.Ordinal);
+        var snapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(handle.TaskId));
+        Assert.Equal(ToolTaskStatus.Failed, snapshot.Status);
+        Assert.Equal("模型不可用", snapshot.Error);
+    }
+
+    [Fact]
+    public async Task TryCancel_RunningTask_StopsExecutionAndRecordsCancelled() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("shell_bash", "shell", "session-a"),
+            async cancellationToken => {
+                started.TrySetResult(true);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return Text("不应到达");
+            });
+
+        await started.Task;
+        Assert.True(host.TryCancel(handle.TaskId));
+
+        var result = await handle.Completion;
+        Assert.True(result.IsError);
+        var snapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(handle.TaskId));
+        Assert.Equal(ToolTaskStatus.Cancelled, snapshot.Status);
+    }
+
+    [Fact]
+    public async Task TryCancel_AfterTerminal_ReturnsFalse() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var handle = host.Start(new ToolTaskStartOptions("web_fetch", "web", "s"), _ => Task.FromResult(Text("done")));
+        await handle.Completion;
+
+        Assert.False(host.TryCancel(handle.TaskId));
+        Assert.False(host.TryCancel("tooltask-unknown"));
+    }
+
+    [Fact]
+    public async Task List_FiltersBySession() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var first = host.Start(new ToolTaskStartOptions("a", "web", "s1"), _ => Task.FromResult(Text("a")));
+        var second = host.Start(new ToolTaskStartOptions("b", "web", "s2"), _ => Task.FromResult(Text("b")));
+        await Task.WhenAll(first.Completion, second.Completion);
+
+        Assert.Single(host.List("s1"));
+        Assert.Single(host.List("s2"));
+        Assert.Equal(2, host.List(null).Count);
+        Assert.Equal(2, host.List().Count);
+    }
+
+    [Fact]
+    public async Task CancelSession_CancelsOnlyThatSessionAndClearsEntries() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var otherStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var doomed = host.Start(
+            new ToolTaskStartOptions("shell_bash", "shell", "s1"),
+            async cancellationToken => {
+                started.TrySetResult(true);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return Text("不应到达");
+            });
+        var survivor = host.Start(
+            new ToolTaskStartOptions("shell_bash", "shell", "s2"),
+            async cancellationToken => {
+                otherStarted.TrySetResult(true);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return Text("不应到达");
+            });
+
+        await Task.WhenAll(started.Task, otherStarted.Task);
+
+        Assert.Equal(1, host.CancelSession("s1"));
+        _ = await doomed.Completion;
+
+        // s1 的条目被清表：不会再出现在列表里，也不会查出快照。
+        Assert.Empty(host.List("s1"));
+        Assert.Null(host.TryGet(doomed.TaskId));
+        // s2 的任务仍在跑，不受影响。
+        Assert.Single(host.List("s2"));
+        Assert.True(host.TryCancel(survivor.TaskId));
+        _ = await survivor.Completion;
+    }
+
+    [Fact]
+    public void TryGet_UnknownOrBlankId_ReturnsNull() {
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
+
+        Assert.Null(host.TryGet("tooltask-missing"));
+        Assert.Null(host.TryGet("  "));
+    }
+}
+

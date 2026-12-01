@@ -303,8 +303,11 @@ groups:
   - id: system
     execution: control
     tools:
+      # 起子代理：工具层（AgentBackgroundSpawnMiddleware）已做"默认后台 + 60s 有界等待"；
+      # 这里再给一个 60s 外层预算，保证显式 run_in_background=false 的前台流式路径仍在本回合内可见，
+      # 又不会让任何一次调用无上界阻塞（超预算转托管，子代理继续跑）。
       - id: agent
-        execution: backend
+        execution: bounded
         sync_budget_seconds: 60
       - id: sleep
         execution: bounded
@@ -354,6 +357,13 @@ groups:
       - id: mcp_ai_workflow_workflow_chat
         execution: bounded
         sync_budget_seconds: 300
+      # 句柄面自身必须是控制面：查询后台任务不能再被后台化（ADR 0173 P5b-B3）。
+      - id: tool_task_output
+        execution: control
+      - id: tool_task_cancel
+        execution: control
+      - id: tool_task_list
+        execution: control
 
   # ── tools：技能检索/执行。检索即结果，执行可能长跑 ───────────────────────
   - id: tools

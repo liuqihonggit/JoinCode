@@ -1,0 +1,84 @@
+namespace JoinCode.Abstractions.Tools;
+
+/// <summary>
+/// 托管的工具调用终态（ADR 0173 P5b）。
+/// <para><see cref="Running"/> 是唯一非终态；其余四种都表示不会再有新结果，区别只在"为什么停"：</para>
+/// </summary>
+public enum ToolTaskStatus {
+    /// <summary>仍在执行。</summary>
+    Running,
+
+    /// <summary>正常返回。</summary>
+    Completed,
+
+    /// <summary>抛出异常（错误结果已收进 <see cref="ToolTaskSnapshot.Result"/>）。</summary>
+    Failed,
+
+    /// <summary>被主动取消（tool_task_cancel / 会话收尾）。</summary>
+    Cancelled,
+
+    /// <summary>宿主退出导致无人接收结果 — 与 0172「用户关闭回灌」同口径。</summary>
+    Abandoned
+}
+
+/// <summary>
+/// 启动一次托管调用所需的上下文。
+/// </summary>
+/// <param name="ToolName">工具名，用于回灌文本与列表展示。</param>
+/// <param name="GroupId">工具所属组，用于按执行位统计。</param>
+/// <param name="SessionId">目标会话；null 表示无会话归属（独立宿主/CLI 直调），完成后不回灌。</param>
+public sealed record ToolTaskStartOptions(string ToolName, string GroupId, string? SessionId);
+
+/// <summary>
+/// 托管调用的句柄：<see cref="TaskId"/> 给模型/用户看，<see cref="Completion"/> 给调用方决定"等不等"。
+/// </summary>
+/// <param name="TaskId">形如 <c>tooltask-xxxxxxxx</c> 的句柄。</param>
+/// <param name="Completion">任务的完成信号；不等待也不会丢失结果（宿主已记录终态）。</param>
+public sealed record ToolTaskHandle(string TaskId, Task<ToolResult> Completion);
+
+/// <summary>
+/// 某个托管调用在某一刻的快照 — 列表与详情都用它，避免暴露内部可变状态。
+/// </summary>
+public sealed record ToolTaskSnapshot(
+    string TaskId,
+    string ToolName,
+    string GroupId,
+    string? SessionId,
+    DateTimeOffset StartedAt,
+    ToolTaskStatus Status,
+    TimeSpan Elapsed,
+    ToolResult? Result,
+    string? Error);
+
+/// <summary>
+/// 工具任务宿主 — "执行权在后台，前台只做展示"在工具域的唯一落点（ADR 0173 P5b）。
+/// <para>为什么不是每个工具自己开后台：句柄语义、取消面、会话收尾、回灌时机这四件事必须只有一套实现，
+/// 否则每加一个长跑工具就多一处"忘记回灌/忘记收尾"的缺口。</para>
+/// </summary>
+public interface IToolTaskHost {
+    /// <summary>
+    /// 启动一次托管调用 —— 立即返回句柄，调用方自行决定是否同步等待。
+    /// </summary>
+    /// <param name="options">启动上下文。</param>
+    /// <param name="execute">实际执行体；收到的令牌在取消时会触发。</param>
+    ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute);
+
+    /// <summary>按句柄查询快照；未知句柄返回 null。</summary>
+    ToolTaskSnapshot? TryGet(string taskId);
+
+    /// <summary>
+    /// 取任务完成信号；未知句柄返回 null。
+    /// <para>调用方自行决定等多久 —— 句柄语义要求"查询"与"等待"是两件事。</para>
+    /// </summary>
+    /// <param name="taskId">句柄。</param>
+    Task<ToolResult>? TryGetCompletion(string taskId);
+
+    /// <summary>列出任务；<paramref name="sessionId"/> 非空时只列该会话。</summary>
+    IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null);
+
+    /// <summary>取消一个仍在执行的任务；已终态返回 false。</summary>
+    bool TryCancel(string taskId);
+
+    /// <summary>会话收尾：取消该会话全部在跑任务并清表，返回取消数量。</summary>
+    int CancelSession(string sessionId);
+}

@@ -155,6 +155,36 @@ public sealed class ToolTimeoutNotifierTests {
         prompt.Should().NotContain("回复\"结束\" — 终止工具进程");
     }
 
+    [Fact]
+    public async Task NotifyHardLimit_Should_Offer_Extend_And_Cancel() {
+        var waker = new AgentWaker();
+        var target = new StaticWakeTarget(running: false);
+        waker.Register("s-42", target);
+        var notifier = new ToolTimeoutNotifier(new SteerInputMailbox(), waker: waker);
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42", BackgroundTaskId = "local_bash_abc" };
+
+        await notifier.NotifyHardLimitAsync(info);
+
+        // ADR 0172: 二次确认必须给出"续期"这条活路，否则只是把处决推迟两分钟
+        target.Started.Should().ContainSingle();
+        target.Started[0].Should().Contain("tool-hard-limit")
+            .And.Contain("shell_background_extend")
+            .And.Contain("local_bash_abc");
+    }
+
+    [Fact]
+    public async Task NotifyHardLimit_For_Foreground_Command_Targets_By_Pid() {
+        var waker = new AgentWaker();
+        var target = new StaticWakeTarget(running: false);
+        waker.Register("s-42", target);
+        var notifier = new ToolTimeoutNotifier(new SteerInputMailbox(), waker: waker);
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+
+        await notifier.NotifyHardLimitAsync(info);
+
+        target.Started[0].Should().Contain("pid=4242", "还没转后台的命令没有 task_id，只能按 PID 续期");
+    }
+
     /// <summary>固定历史耗时 — 只回答"典型耗时"，并记录推荐调用次数</summary>
     private sealed class FixedDurationHistory(TimeSpan typical) : JoinCode.Abstractions.Interfaces.IToolDurationHistory {
         /// <summary>建议值调用次数</summary>

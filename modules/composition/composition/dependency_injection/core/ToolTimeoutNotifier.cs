@@ -62,6 +62,19 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
 
         await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolKilled, BuildKilledPrompt(info), ct).ConfigureAwait(false);
     }
+    /// <inheritdoc />
+    public async Task NotifyHardLimitAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
+        // ADR 0172: 兜底终止前的最后一次提醒——不提醒就杀，等于把"硬上限"变成一次静默处决
+        _logger?.LogWarning("[ToolTimeoutNotifier] 工具即将越过硬上限: {ToolName} 已运行 {Elapsed}s PID={Pid}",
+            info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId);
+
+        var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
+        if (string.IsNullOrEmpty(sessionId))
+            return;
+
+        await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolHardLimit, BuildHardLimitPrompt(info), ct).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// 按会话状态投递：空闲开轮 / 运行中进邮箱 / 无目标回退邮箱 / 冷却中丢弃（ADR 0171）
     /// </summary>
@@ -110,9 +123,28 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     }
 
     /// <summary>
-    /// 历史耗时行 — 有样本才给数字，并顺带给出下次应显式传入的 timeout_ms
+    /// 硬上限二次确认提示 — 必须给出"续期"这条活路，否则二次确认只是延迟处决
     /// </summary>
-    /// <param name="signature">命令耗时特征键</param>
+    /// <param name="info">工具超时信息</param>
+    /// <returns>注入文本</returns>
+    private string BuildHardLimitPrompt(ToolTimeoutInfo info) {
+        var elapsed = (int)info.Elapsed.TotalSeconds;
+        var target = info.BackgroundTaskId is { Length: > 0 } taskId
+            ? $"task_id=\"{taskId}\""
+            : $"pid={info.ProcessId}";
+        return $"""
+            <tool-hard-limit>
+            工具 "{info.ToolName}" 已运行 {elapsed} 秒（PID={info.ProcessId}），即将越过硬上限。宽限期过后会被兜底终止，这是终止前最后一次提醒。
+            - 还要跑：shell_background_extend {target} extend_minutes=10
+            - 现在就停：shell_background_cancel {target}
+            - 不再需要：什么都不做，宽限期后自动终止
+            </tool-hard-limit>
+            """;
+    }
+
+    /// <summary>
+    /// 历史耗时行 — 有样本才给数字，并顺带给出下次应显式传入的 timeout_ms
+    /// </summary>    /// <param name="signature">命令耗时特征键</param>
     /// <returns>提示行（无样本时退化为一句原则说明）</returns>
     private string BuildHistoryLine(string? signature) {
         if (string.IsNullOrWhiteSpace(signature) || _durations is null)

@@ -36,6 +36,10 @@ public enum ShellToolName {
     [SecurityClass("sensitive", AutoAllowed = false, PlanDenied = true, AskAllowed = true)]
     ShellBackgroundKillAll,
 
+    [EnumValue("shell_background_extend")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    ShellBackgroundExtend,
+
     [EnumValue("powershell_script")]
     [SecurityClass("sensitive", AutoAllowed = false, PlanDenied = true, AskAllowed = true)]
     PowershellScript,

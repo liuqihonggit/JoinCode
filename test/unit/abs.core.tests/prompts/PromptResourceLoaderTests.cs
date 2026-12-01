@@ -12,16 +12,17 @@ public class PromptResourceLoaderTests {
         var resource = catalog.GetRequired("clarify_intent");
         resource.Kind.Should().Be(PromptResourceKind.DToT);
         resource.Name.Should().Be("clarify_intent");
-        resource.Parameters.Should().BeEquivalentTo("task_description", "history_evidence", "completion_verdict");
-        resource.Content.Should().Contain("{{task_description}}");
+        resource.Parameters.Should().BeEmpty();
+        resource.Blocks.Should().ContainKey("questions");
+        resource.Blocks["questions"].Should().Contain("意图");
         resource.Source.Should().StartWith("embedded:");
     }
 
     [Fact]
     public void Render_ShouldReplaceAllPlaceholders() {
-        var catalog = PromptResourceLoader.Load();
+        var catalog = LoadRenderProbe();
 
-        var rendered = catalog.Render("clarify_intent", new Dictionary<string, string> {
+        var rendered = catalog.Render("render_probe", new Dictionary<string, string> {
             ["task_description"] = "实现 X 功能",
             ["history_evidence"] = "docs/implemented/TASK001 已记录",
             ["completion_verdict"] = "fully",
@@ -34,9 +35,9 @@ public class PromptResourceLoaderTests {
 
     [Fact]
     public void Render_ShouldThrow_WhenParameterMissing() {
-        var catalog = PromptResourceLoader.Load();
+        var catalog = LoadRenderProbe();
 
-        var act = () => catalog.Render("clarify_intent", new Dictionary<string, string> {
+        var act = () => catalog.Render("render_probe", new Dictionary<string, string> {
             ["task_description"] = "只有一条参数",
         });
 
@@ -46,9 +47,9 @@ public class PromptResourceLoaderTests {
 
     [Fact]
     public void Render_ShouldThrow_WhenUndeclaredParameterPassed() {
-        var catalog = PromptResourceLoader.Load();
+        var catalog = LoadRenderProbe();
 
-        var act = () => catalog.Render("clarify_intent", new Dictionary<string, string> {
+        var act = () => catalog.Render("render_probe", new Dictionary<string, string> {
             ["task_description"] = "a",
             ["history_evidence"] = "b",
             ["completion_verdict"] = "c",
@@ -166,6 +167,23 @@ public class PromptResourceLoaderTests {
         act.Should().Throw<InvalidOperationException>()
             .WithMessage("*probe.yml*");
     }
+
+    private static PromptResourceCatalog LoadRenderProbe() =>
+        PromptResourceLoader.Load(externalSources: [
+            new PromptResourceSource("/tmp/render_probe.yml", """
+                name: render_probe
+                kind: section
+                version: 1
+                params:
+                  - task_description
+                  - history_evidence
+                  - completion_verdict
+                content: |
+                  任务: {{task_description}}
+                  历史: {{history_evidence}}
+                  完成度: {{completion_verdict}}
+                """)
+        ]);
 
     private static string BuildYaml(string name, string kind, int version, string content) => $"""
         name: {name}

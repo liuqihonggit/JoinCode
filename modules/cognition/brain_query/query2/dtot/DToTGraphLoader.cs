@@ -1,16 +1,13 @@
 namespace Core.Query.DToT;
 
 /// <summary>
-/// 状态机/策略定义加载器 — 从程序集内嵌资源读取，支持 <c>JCC_DTOT_DIR</c> 同名文件覆盖。
+/// 状态机/策略/词表/文案定义加载器 — 从程序集内嵌资源读取，支持 <c>JCC_DTOT_DIR</c> 同名文件覆盖。
 /// <para>
 /// 与提示词加载器同构：解析、校验全部在加载期完成且 fail-closed；
 /// 纯内存入口 <see cref="ParseGraph"/> 便于无 IO 单测；策略解析复用 <see cref="DToTPolicyLoader"/>。
 /// </para>
 /// </summary>
 internal static class DToTGraphLoader {
-    /// <summary>状态机/策略内嵌资源前缀。</summary>
-    public const string ResourcePrefix = "JoinCode.DToT.";
-
     private const string GraphFileName = "state_machine";
     private const string PolicyFileName = "policy";
 
@@ -18,30 +15,24 @@ internal static class DToTGraphLoader {
     /// 按配置加载（<c>JCC_DTOT_DIR</c> 指向外部目录时同名整体覆盖）。
     /// </summary>
     /// <param name="fileSystem">文件系统抽象（外部目录覆盖时使用）。</param>
-    /// <returns>已校验的图 + 策略。</returns>
+    /// <returns>已校验的图 + 策略 + 词表 + 文案。</returns>
     public static DToTGraphCatalog LoadConfigured(IFileSystem fileSystem) {
         ArgumentNullException.ThrowIfNull(fileSystem);
-        var externalDir = Environment.GetEnvironmentVariable(JccEnvVar.DToTMutableStateDir.ToValue());
-        var assembly = typeof(SimpleYaml).Assembly;
-        if (string.IsNullOrWhiteSpace(externalDir)) {
-            return new DToTGraphCatalog(
-                ParseGraph(ReadEmbedded(assembly, GraphFileName), $"embedded:{ResourcePrefix}{GraphFileName}.yml"),
-                DToTPolicyLoader.LoadEmbedded());
-        }
+        var configured = Environment.GetEnvironmentVariable(JccEnvVar.DToTMutableStateDir.ToValue());
+        var externalDir = string.IsNullOrWhiteSpace(configured) ? null : configured;
 
-        if (!fileSystem.DirectoryExists(externalDir)) {
+        if (externalDir is not null && !fileSystem.DirectoryExists(externalDir)) {
             throw new InvalidOperationException(
                 $"[DTOT-DIR-NOT-FOUND] 外部 D-ToT 目录不存在: {externalDir}。" +
                 $"处置: 修正 {JccEnvVar.DToTMutableStateDir.ToValue()}，或删除该环境变量。");
         }
 
-        var graphPath = fileSystem.CombinePath(externalDir, GraphFileName + ".yml");
-        var policyPath = fileSystem.CombinePath(externalDir, PolicyFileName + ".yml");
+        var graphSource = DToTResources.Resolve(fileSystem, externalDir, GraphFileName, out var graphYaml);
         return new DToTGraphCatalog(
-            ParseGraph(ReadExternal(fileSystem, graphPath, assembly, GraphFileName), DescribeExternal(fileSystem, graphPath, GraphFileName)),
-            fileSystem.FileExists(policyPath)
-                ? DToTPolicyLoader.Parse(ReadText(fileSystem, policyPath), policyPath)
-                : DToTPolicyLoader.LoadEmbedded());
+            ParseGraph(graphYaml, graphSource),
+            LoadPolicy(fileSystem, externalDir),
+            DToTKeywordCatalog.Load(fileSystem, externalDir),
+            DToTTextCatalog.Load(fileSystem, externalDir));
     }
 
     /// <summary>解析状态机图定义。</summary>
@@ -83,6 +74,17 @@ internal static class DToTGraphLoader {
         return graph;
     }
 
+    private static DToTPolicy LoadPolicy(IFileSystem fileSystem, string? externalDir) {
+        if (externalDir is null) {
+            return DToTPolicyLoader.LoadEmbedded();
+        }
+
+        var path = fileSystem.CombinePath(externalDir, PolicyFileName + ".yml");
+        return fileSystem.FileExists(path)
+            ? DToTPolicyLoader.Parse(DToTResources.ReadFile(fileSystem, path), path)
+            : DToTPolicyLoader.LoadEmbedded();
+    }
+
     private static DToTNode ParseNode(YamlMappingNode nodeMap, string source) {
         var id = SimpleYaml.RequireScalar(nodeMap, "id", source);
         var kindRaw = SimpleYaml.RequireScalar(nodeMap, "kind", source);
@@ -92,6 +94,7 @@ internal static class DToTGraphLoader {
             "user_interaction" => DToTNodeKind.UserInteraction,
             _ => throw SimpleYaml.Fail(source, nodeMap, $"节点 '{id}' 的 kind 非法 '{kindRaw}'，合法值: deterministic / llm_bounded / user_interaction"),
         };
+        var handler = SimpleYaml.RequireScalar(nodeMap, "handler", source);
 
         var transitionsSequence = SimpleYaml.TryGetSequence(nodeMap, "transitions", source)
             ?? throw SimpleYaml.Fail(source, nodeMap, $"节点 '{id}' 缺少必填字段 'transitions'");
@@ -118,6 +121,7 @@ internal static class DToTGraphLoader {
         return new DToTNode(
             id,
             kind,
+            handler,
             SimpleYaml.GetScalarList(nodeMap, "tools", source),
             SimpleYaml.TryGetScalar(nodeMap, "tool_mode"),
             SimpleYaml.TryGetInt(nodeMap, "timeout_ms", source),
@@ -156,25 +160,4 @@ internal static class DToTGraphLoader {
         }
         return null;
     }
-
-    private static string ReadEmbedded(Assembly assembly, string fileName) {
-        var resourceName = ResourcePrefix + fileName + ".yml";
-        using var stream = assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException(
-                $"[DTOT-RESOURCE-MISSING] 未找到内嵌资源 '{resourceName}'；检查 Abstractions.Primitives.Utils.csproj 的 EmbeddedResource 声明");
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
-
-    private static string ReadExternal(IFileSystem fileSystem, string path, Assembly assembly, string fileName) =>
-        fileSystem.FileExists(path) ? ReadText(fileSystem, path) : ReadEmbedded(assembly, fileName);
-
-    private static string ReadText(IFileSystem fileSystem, string path) {
-        using var stream = fileSystem.OpenRead(path);
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
-
-    private static string DescribeExternal(IFileSystem fileSystem, string path, string fileName) =>
-        fileSystem.FileExists(path) ? path : $"embedded:{ResourcePrefix}{fileName}.yml";
 }

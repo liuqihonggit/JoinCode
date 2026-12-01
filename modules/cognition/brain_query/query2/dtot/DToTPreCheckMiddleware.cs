@@ -79,8 +79,10 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
                 Diag.WriteLine($"[DTOT-RESUME] 命中快照: {snapshot.CurrentNodeId}, turns={snapshot.S3Turns}");
             }
 
-            var probes = ProbeExecutorOverride ?? new DToTProbeExecutor(Environment.CurrentDirectory, _gitCommandRunner, _fileSystem);
-            var machine = new DToTStateMachine(catalog.Graph, probes, ResolveQuestions());
+            var probes = ProbeExecutorOverride
+                ?? new DToTProbeExecutor(Environment.CurrentDirectory, _gitCommandRunner, _fileSystem, catalog.Keywords);
+            var machine = new DToTStateMachine(
+                catalog.Graph, probes, ResolveQuestions(), catalog.Texts, catalog.Keywords);
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(catalog.Graph.Budget.TotalMs);

@@ -71,6 +71,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
     private readonly IGitCommandRunner? _gitCommandRunner;
     private readonly IFileSystem _fileSystem;
     private readonly string _memoryDirectory;
+    private readonly DToTKeywordCatalog _keywords;
 
     /// <summary>
     /// 构造探针执行器。
@@ -78,17 +79,24 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
     /// <param name="workspaceRoot">工作区根目录（通常为 <see cref="Environment.CurrentDirectory"/>）。</param>
     /// <param name="gitCommandRunner">git 执行器；为空时跳过 git 路。</param>
     /// <param name="fileSystem">文件系统抽象。</param>
+    /// <param name="keywords">确定性词表；为空时用内嵌默认。</param>
     /// <param name="memoryDirectory">记忆目录；为空时用默认值。</param>
-    public DToTProbeExecutor(string workspaceRoot, IGitCommandRunner? gitCommandRunner, IFileSystem fileSystem, string? memoryDirectory = null) {
+    public DToTProbeExecutor(
+        string workspaceRoot,
+        IGitCommandRunner? gitCommandRunner,
+        IFileSystem fileSystem,
+        DToTKeywordCatalog? keywords = null,
+        string? memoryDirectory = null) {
         _workspaceRoot = string.IsNullOrWhiteSpace(workspaceRoot) ? Environment.CurrentDirectory : workspaceRoot;
         _gitCommandRunner = gitCommandRunner;
         _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
+        _keywords = keywords ?? DToTKeywordCatalog.Default;
         _memoryDirectory = string.IsNullOrWhiteSpace(memoryDirectory) ? AppDataConstants.Paths.MemoryDirectory : memoryDirectory;
     }
 
     /// <inheritdoc />
     public async Task<DToTHistoryProbeResult> SearchHistoryAsync(string taskDescription, CancellationToken ct) {
-        var keywords = DToTKeywordExtractor.Extract(taskDescription);
+        var keywords = DToTKeywordExtractor.Extract(taskDescription, _keywords);
         if (keywords.Length == 0) {
             return new DToTHistoryProbeResult([]);
         }
@@ -138,7 +146,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
 
     /// <inheritdoc />
     public async Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, CancellationToken ct) {
-        var keywords = DToTKeywordExtractor.Extract(taskDescription);
+        var keywords = DToTKeywordExtractor.Extract(taskDescription, _keywords);
         if (keywords.Length == 0) {
             return new DToTCompletionProbeResult(CompletionVerdict.Absent, "关键词为空，未做代码检索", []);
         }
@@ -217,7 +225,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
 
     /// <inheritdoc />
     public async Task<DToTCodeProbeResult> SearchCodeAsync(string description, CancellationToken ct) {
-        var keywords = DToTKeywordExtractor.Extract(description);
+        var keywords = DToTKeywordExtractor.Extract(description, _keywords);
         if (keywords.Length == 0) {
             return new DToTCodeProbeResult(0, "缺陷/变更描述无可检索关键词", []);
         }
@@ -429,66 +437,4 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
             return file;
         }
     }
-}
-
-/// <summary>
-/// 关键词提取 — 只保留「有区分度」的检索词：ASCII 标识符 + 中文四字滑窗，过滤通用动词/名词。
-/// <para>
-/// 这不是语义理解，是确定性启发式：漏判的代价只是不走 D-ToT（放行旧链路），
-/// 因此宁可少提取几个词，也不要让「实现」「功能」这类通用词把任意任务都判成"已实现"。
-/// </para>
-/// </summary>
-internal static partial class DToTKeywordExtractor {
-    private const int MaxKeywords = 8;
-    private const int CjkGramLength = 4;
-
-    private static readonly FrozenSet<string> Generic = new[] {
-        "实现", "优化", "编译", "功能", "代码", "测试", "提示词", "设计", "修复", "配置",
-        "系统", "状态", "文档", "工程", "流程", "接口", "数据", "服务", "任务", "方案",
-        "问题", "方法", "支持", "增加", "新增", "删除", "修改", "重构", "迁移", "对齐",
-        "完成", "需求", "目前", "现在", "这个", "那个", "什么", "如何", "可以", "需要",
-    }.ToFrozenSet(StringComparer.Ordinal);
-
-    /// <summary>
-    /// 从任务描述中提取检索关键词（去重、保持出现顺序、上限 8 个）。
-    /// </summary>
-    /// <param name="text">任务描述。</param>
-    /// <returns>关键词数组；无可用词时为空数组。</returns>
-    public static string[] Extract(string text) {
-        if (string.IsNullOrWhiteSpace(text)) {
-            return [];
-        }
-
-        var result = new List<string>(MaxKeywords);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (Match match in AsciiTokenRegex().Matches(text)) {
-            Add(match.Value);
-        }
-
-        foreach (Match match in CjkRunRegex().Matches(text)) {
-            var run = match.Value;
-            for (var start = 0; start + CjkGramLength <= run.Length; start++) {
-                Add(run.Substring(start, CjkGramLength));
-            }
-        }
-
-        return result.ToArray();
-
-        void Add(string candidate) {
-            if (result.Count >= MaxKeywords || candidate.Length < 2 || Generic.Contains(candidate)) {
-                return;
-            }
-
-            if (seen.Add(candidate)) {
-                result.Add(candidate);
-            }
-        }
-    }
-
-    [GeneratedRegex(@"[A-Za-z_][A-Za-z0-9_\.\-]{2,}", RegexOptions.CultureInvariant)]
-    private static partial Regex AsciiTokenRegex();
-
-    [GeneratedRegex(@"[\u4e00-\u9fff]+", RegexOptions.CultureInvariant)]
-    private static partial Regex CjkRunRegex();
 }

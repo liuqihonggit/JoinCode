@@ -13,12 +13,14 @@ public sealed class DToTGraphLoaderTests {
         nodes:
           - id: a
             kind: deterministic
+            handler: receive
             outputs: [x]
             transitions:
               - when: { fact: x, op: eq, value: "1" }
                 to: b
           - id: b
             kind: deterministic
+            handler: receive
             outputs: [y]
             transitions:
               - when: { fact: y, op: eq, value: "1" }
@@ -40,6 +42,45 @@ public sealed class DToTGraphLoaderTests {
         catalog.Graph.Budget.MaxTurnsAtS3.Should().Be(2);
         catalog.Policy.MaxDirectionChanges.Should().Be(3);
         catalog.Policy.RequireRootCause.Should().BeTrue();
+        catalog.Graph.Nodes.Values.Should().OnlyContain(node => DToTNodeHandlers.Names.Contains(node.Handler));
+        catalog.Texts.Get("checklist_history").Should().Contain("{{verdict}}");
+        catalog.Keywords.MaxKeywords.Should().Be(8);
+    }
+
+    [Fact]
+    public void Rule0_UnknownHandler_Throws() {
+        var act = () => DToTGraphLoader.ParseGraph(
+            ValidGraph.Replace("handler: receive", "handler: no_such_handler", StringComparison.Ordinal), "test");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*DTOT-GRAPH-HANDLER*");
+    }
+
+    [Fact]
+    public void Texts_Embedded_RendersClarifyWithoutLiteralConcat() {
+        var texts = DToTTextCatalog.Parse("""
+            id: t
+            version: 1
+            blocks:
+              clarify_retry_prefix: |
+                重试
+              clarify_evidence_footer: "\n证据：{{evidence}}"
+            """, "test");
+
+        var rendered = texts.Clarify(
+            new Dictionary<string, FactValue>(StringComparer.Ordinal) { [DToTFacts.HistoryEvidence] = FactValue.FromString("E") },
+            "问题",
+            retry: true);
+
+        rendered.Should().Be("重试\n\n问题\n证据：E");
+    }
+
+    [Fact]
+    public void Keywords_Embedded_CoversIntentChoices() {
+        var keywords = DToTKeywordCatalog.Default;
+
+        keywords.ChoicePrefixes["purpose"].Should().Be('1');
+        keywords.ChoicePrefixes["defect"].Should().Be('2');
+        keywords.ChoicePrefixes["requirement_change"].Should().Be('3');
+        keywords.IntentPriority.Should().ContainInOrder("requirement_change", "defect", "purpose");
     }
 
     [Fact]
@@ -81,6 +122,7 @@ public sealed class DToTGraphLoaderTests {
             nodes:
               - id: a
                 kind: deterministic
+                handler: receive
                 outputs: [task_signal]
                 transitions:
                   - when: { fact: task_signal, op: eq, value: "task" }
@@ -101,24 +143,28 @@ public sealed class DToTGraphLoaderTests {
             nodes:
               - id: a
                 kind: deterministic
+                handler: receive
                 outputs: [x]
                 transitions:
                   - when: { fact: x, op: exists }
                     to: b
               - id: b
                 kind: deterministic
+                handler: receive
                 outputs: [x]
                 transitions:
                   - when: { fact: x, op: exists }
                     to: a
               - id: c
                 kind: deterministic
+                handler: receive
                 outputs: [x]
                 transitions:
                   - when: { fact: x, op: exists }
                     to: d
               - id: d
                 kind: deterministic
+                handler: receive
                 outputs: [x]
                 transitions:
                   - when: { fact: x, op: exists }

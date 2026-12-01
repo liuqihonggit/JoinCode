@@ -33,6 +33,14 @@ internal static class DToTGraphValidator {
             throw SimpleYaml.Fail(source, null, $"[DTOT-GRAPH-ENTRY] entry 节点不存在: '{graph.Entry}'");
         }
 
+        // 规则 0：每个节点的 handler 必须已注册（新增节点不只是加 yml，还要有行为实现）
+        foreach (var node in graph.Nodes.Values) {
+            if (!DToTNodeHandlers.TryGet(node.Handler, out _)) {
+                throw SimpleYaml.Fail(source, null,
+                    $"[DTOT-GRAPH-HANDLER] 节点 '{node.Id}' 的 handler '{node.Handler}' 未注册；已注册: {string.Join(", ", DToTNodeHandlers.Names)}");
+            }
+        }
+
         foreach (var node in graph.Nodes.Values) {
             foreach (var transition in node.Transitions) {
                 if (!DToTReservedTargets.All.Contains(transition.To) && !graph.Nodes.ContainsKey(transition.To)) {

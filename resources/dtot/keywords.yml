@@ -1,0 +1,106 @@
+id: dtot-keywords
+version: 1
+
+# 确定性文本启发式的词表 — 全部在文本里可见，改词表不需要动 C#。
+max_keywords: 8
+cjk_gram_length: 4
+
+# 任务语义判定：命中任一即视为任务
+task_verbs:
+  - 实现
+  - 添加
+  - 新增
+  - 修复
+  - 重构
+  - 迁移
+  - 对齐
+  - 删除
+  - 优化
+  - 支持
+  - 改造
+  - 补齐
+  - 补充
+  - 升级
+  - 调整
+  - 替换
+  - 接入
+  - 打通
+  - 集成
+  - 编写
+  - 生成
+  - 检查
+  - 排查
+  - 分析
+  - 验证
+  - 部署
+  - 发布
+  - 恢复
+  - 引入
+
+code_markers:
+  - "`"
+  - "/"
+  - .cs
+  - .yml
+  - .yaml
+  - .json
+  - .md
+  - "()"
+  - "=>"
+  - csproj
+
+# 检索关键词过滤：这些通用词区分度低，命中它们会把任意任务判成「已实现」
+generic_words:
+  - 实现
+  - 优化
+  - 编译
+  - 功能
+  - 代码
+  - 测试
+  - 提示词
+  - 设计
+  - 修复
+  - 配置
+  - 系统
+  - 状态
+  - 文档
+  - 工程
+  - 流程
+  - 接口
+  - 数据
+  - 服务
+  - 任务
+  - 方案
+  - 问题
+  - 方法
+  - 支持
+  - 增加
+  - 新增
+  - 删除
+  - 修改
+  - 重构
+  - 迁移
+  - 对齐
+  - 完成
+  - 需求
+  - 目前
+  - 现在
+  - 这个
+  - 那个
+  - 什么
+  - 如何
+  - 可以
+  - 需要
+
+# S3 意图解析：先看序号前缀，再按下面的优先级匹配关键词（靠前优先）
+choice_prefixes:
+  purpose: "1"
+  defect: "2"
+  requirement_change: "3"
+
+intent_priority: [requirement_change, defect, purpose]
+
+intent_keywords:
+  requirement_change: [requirement_change, 需求, 变更, 调整, 扩展, 新增要求]
+  defect: [defect, 缺陷, bug, 不对, 错误, 失败, 异常, 修复]
+  purpose: [purpose, 了解, 现状, 验证, 确认, 看看, 解释]

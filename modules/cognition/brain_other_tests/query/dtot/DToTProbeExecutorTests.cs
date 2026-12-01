@@ -29,7 +29,11 @@ public sealed class DToTProbeExecutorTests {
     }
 
     private static DToTProbeExecutor CreateProbes(IOFileSystem fileSystem, IGitCommandRunner git) =>
-        new(Path.GetTempPath(), git, fileSystem, Path.Combine(Path.GetTempPath(), "dtot-no-memory"));
+        new(
+            Path.GetTempPath(),
+            git,
+            fileSystem,
+            memoryDirectory: Path.Combine(Path.GetTempPath(), "dtot-no-memory"));
 
     [Fact]
     public async Task SearchHistory_DocsUseGitGrep_WhenAvailable() {

@@ -2,7 +2,7 @@ id: dtot-precheck
 version: 1
 entry: dtot.receive
 budget:
-  total_ms: 3000
+  total_ms: 6000
   max_llm_calls: 1
   max_turns_at_s3: 2
 

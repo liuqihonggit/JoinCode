@@ -6,15 +6,19 @@ namespace Core.Tests.Query.DToT;
 [Collection("DToT-Env")]
 public sealed class DToTProbeExecutorTests {
     private sealed class FakeGit : IGitCommandRunner {
-        private readonly GitCommandResult _result;
+        private readonly Func<string, GitCommandResult> _handler;
         public FakeGit(string output, int exitCode = 0) =>
-            _result = new GitCommandResult { Success = exitCode == 0, ExitCode = exitCode, Output = output };
+            _handler = _ => new GitCommandResult { Success = exitCode == 0, ExitCode = exitCode, Output = output };
 
-        public int Calls { get; private set; }
+        public FakeGit(Func<string, GitCommandResult> handler) => _handler = handler;
+
+        public List<string> Arguments { get; } = [];
+
+        public int Calls => Arguments.Count;
 
         public Task<GitCommandResult> ExecuteAsync(string arguments, string? workingDirectory = null, CancellationToken ct = default) {
-            Calls++;
-            return Task.FromResult(_result);
+            Arguments.Add(arguments);
+            return Task.FromResult(_handler(arguments));
         }
 
         public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, string? workingDirectory = null, CancellationToken ct = default) =>
@@ -26,6 +30,26 @@ public sealed class DToTProbeExecutorTests {
 
     private static DToTProbeExecutor CreateProbes(IOFileSystem fileSystem, IGitCommandRunner git) =>
         new(Path.GetTempPath(), git, fileSystem, Path.Combine(Path.GetTempPath(), "dtot-no-memory"));
+
+    [Fact]
+    public async Task SearchHistory_DocsUseGitGrep_WhenAvailable() {
+        await using var fileSystem = new IOFileSystem();
+        var git = new FakeGit(args => args.StartsWith("log", StringComparison.Ordinal)
+            ? new GitCommandResult { Success = true, ExitCode = 0, Output = "abc123 feat: 接入 D-ToT 前置检查\n" }
+            : new GitCommandResult {
+                Success = true,
+                ExitCode = 0,
+                Output = "docs/implemented/task/TASK001-前置检查.md\ndocs/proposed/design/DSG001.md\ndocs/readme.png\nREADME.md\n",
+            });
+        var probes = CreateProbes(fileSystem, git);
+
+        var result = await probes.SearchHistoryAsync("D-ToT 前置检查", CancellationToken.None);
+
+        var docs = result.Hits.Single(hit => hit.Source == "docs");
+        docs.HitCount.Should().Be(2, "只统计 docs/implemented 与 docs/proposed 下的 .md");
+        docs.TopRefs.Should().Contain("docs/implemented/task/TASK001-前置检查.md");
+        git.Arguments.Should().Contain(args => args.StartsWith("grep", StringComparison.Ordinal) && args.Contains("\"docs\""));
+    }
 
     [Fact]
     public async Task VerifyCompletion_UsesGitGrepAndClassifiesTestFiles() {

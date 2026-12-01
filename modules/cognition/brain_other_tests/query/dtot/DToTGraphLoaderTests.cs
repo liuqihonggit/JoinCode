@@ -36,7 +36,7 @@ public sealed class DToTGraphLoaderTests {
             DToTNodes.Receive, DToTNodes.CheckHistory, DToTNodes.VerifyCompletion,
             DToTNodes.ClarifyIntent, DToTNodes.ClarifyFallback, DToTNodes.Echo, DToTNodes.Dispatch,
         });
-        catalog.Graph.Budget.TotalMs.Should().Be(3000);
+        catalog.Graph.Budget.TotalMs.Should().Be(6000);
         catalog.Graph.Budget.MaxTurnsAtS3.Should().Be(2);
         catalog.Policy.MaxDirectionChanges.Should().Be(3);
         catalog.Policy.RequireRootCause.Should().BeTrue();

@@ -141,6 +141,20 @@ public sealed class ToolTimeoutNotifierTests {
         target.Started[0].Should().Contain("4m0s").And.Contain("timeout_ms");
     }
 
+    [Fact]
+    public async Task NotifyWarning_Should_Not_Promise_Auto_Kill() {
+        var mailbox = new SteerInputMailbox();
+        var notifier = new ToolTimeoutNotifier(mailbox);
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+
+        await notifier.NotifyWarningAsync(info);
+
+        // ADR 0172: 执行层不再到点处决，告警文案不能还承诺"回复结束就杀进程"
+        var prompt = mailbox.DrainAll("s-42").Single();
+        prompt.Should().Contain("不会自动终止");
+        prompt.Should().NotContain("回复\"结束\" — 终止工具进程");
+    }
+
     /// <summary>固定历史耗时 — 只回答"典型耗时"，并记录推荐调用次数</summary>
     private sealed class FixedDurationHistory(TimeSpan typical) : JoinCode.Abstractions.Interfaces.IToolDurationHistory {
         /// <summary>建议值调用次数</summary>

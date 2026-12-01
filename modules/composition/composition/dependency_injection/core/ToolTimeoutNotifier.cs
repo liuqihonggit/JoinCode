@@ -137,6 +137,18 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     private static string BuildWarningPrompt(ToolTimeoutInfo info) {
         var elapsed = (int)info.Elapsed.TotalSeconds;
         var killThreshold = (int)info.KillThreshold.TotalSeconds;
-        return $"<tool-timeout-warning>\n工具 \"{info.ToolName}\" 已运行 {elapsed} 秒（PID={info.ProcessId}）。\n请决定:\n- 回复\"继续\" — 工具继续运行，下次警报在 {killThreshold} 秒\n- 回复\"结束\" — 终止工具进程，返回已收集的输出\n</tool-timeout-warning>";
+        // ADR 0172: 到点不再由执行层处决，"回复结束"不再等于杀进程——只能说"仍在运行"和"怎么真停"
+        var stopLine = info.BackgroundTaskId is { Length: > 0 } taskId
+            ? $"- 想提前停：shell_background_cancel task_id=\"{taskId}\""
+            : "- 想提前停：结束该任务（尚未转入后台任务表，暂无 task_id 可兑换）";
+        return $"""
+            <tool-timeout-warning>
+            工具 "{info.ToolName}" 已运行 {elapsed} 秒（PID={info.ProcessId}），越过 {killThreshold} 秒只会再提醒一次，**不会自动终止**。
+            请决定:
+            - 继续等：什么都不用做，进程不会被打断
+            {stopLine}
+            - 判断依据：同类命令的历史耗时（若有）见下一次 <tool-expired>
+            </tool-timeout-warning>
+            """;
     }
 }

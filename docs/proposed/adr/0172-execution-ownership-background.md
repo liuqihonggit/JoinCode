@@ -132,6 +132,7 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 | GUI 通道 | `IJccChatSession.NotifyBackgroundTaskCancelledAsync`（默认成员）+ `JccChatSession` 实现 | 取 `IAgentWaker` + `ISteerInputMailbox`，按 `WakeOutcome` 决定开轮或邮箱兜底 |
 | GUI 接线 | `DshJobService.KillAsync` | **引擎确认停止之后**才回灌；停止被拒则不发事件（不谎报），回灌失败不影响停止受理 |
 | 时长记忆 | `IToolDurationHistory` + `ToolDurationHistory` + `ShellToolHandlers` | 命令耗时落盘（`%LOCALAPPDATA%\JoinCode\tool-durations.json`，特征键=目录末段+工具与前一个子命令）；未显式给 `timeout` 时按 P75×1.25 抬升默认值（上限 25 分钟），**上下文压缩后仍生效**，不再"上次 4 分钟、这次又从 3 分钟被杀" |
+| 到期提示带出历史 | `ToolLifecycleInfo.CommandSignature` → `ToolTimeoutInfo.CommandSignature` → `ToolTimeoutNotifier` | `<tool-expired>` 直接输出"同类命令中位 4m0s；下次请显式给 timeout_ms≥N"，模型不用凭记忆估时长 |
 
 **验收**：`Host.Tests`（`BackgroundTaskEventPump|BridgeServeLoop`）47 全绿（含"空闲会话开轮""轮内邮箱兜底""无会话静默跳过"）；
 `NativeGui.Core.Tests`（`DshJobService`）6 全绿（含"kill 成功后必须回灌""停止被拒不回灌"）；
@@ -140,7 +141,6 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 
 ## 仍然未做
 
-- **到期提示里带出历史耗时**：`ToolDurationHistory` 已经把耗时记下来了，但 `<tool-expired>` 文案只写了"以历史耗时为判断依据"，没有直接把数字给出来 —— 需要在 `ToolTimeoutInfo` 增 `CommandSignature`（由 `SessionToolMap` 注册处回填），`ToolTimeoutNotifier` 再查一次历史。
 - **`background_task_control(action=list)`**：现在 `list` 能力分散在 `shell_background_list`（registry）与 `SessionToolMap.GetAll()`（pid 面），主代理要自己拼；是否合并成一个视图待定。
 - `KillAll` 仍无生产调用（会话收尾缺失）。
 

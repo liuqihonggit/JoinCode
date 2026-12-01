@@ -1,14 +1,16 @@
 namespace Core.DependencyInjection;
 
 /// <summary>
-/// 工具超时通知器实现 — 注入 steer 提示词唤醒宿主 AI 决策（ADR 0153）
+/// 工具超时通知器实现 — 把超时事件投递给宿主 AI 决策（ADR 0153 + ADR 0171）
 /// <para>
-/// WarningThreshold 到达时：构造提示词 → ISteerInputMailbox.Enqueue 注入 → 宿主下一步步首 drain → LLM 决策继续/结束。
-/// KillThreshold 到达时：日志记录（进程杀死由 SessionToolMap.TryKillProcess 处理）。
+/// 投递按会话状态分档：轮次在跑 → steer 邮箱（下一个步首消费）；会话空闲 → 直接开一轮 wakeup turn；
+/// 没有唤醒目标 → 回退到邮箱（历史通道，不丢告警）。同一句提示不会既进邮箱又进新轮，避免双投递。
 /// </para>
 /// </summary>
 public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     private readonly ISteerInputMailbox _mailbox;
+    private readonly JoinCode.Abstractions.Interfaces.IAgentWaker? _waker;
+    private readonly JoinCode.Abstractions.Interfaces.IToolDurationHistory? _durations;
     private readonly ILogger<ToolTimeoutNotifier>? _logger;
 
     /// <summary>
@@ -16,37 +18,137 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     /// </summary>
     /// <param name="mailbox">steer 轮内注入邮箱（ADR 0146）</param>
     /// <param name="logger">日志记录器</param>
-    public ToolTimeoutNotifier(ISteerInputMailbox mailbox, ILogger<ToolTimeoutNotifier>? logger = null) {
+    /// <param name="waker">后台事件唤醒器（ADR 0171）；未装配时始终走邮箱</param>
+    /// <param name="durations">命令历史耗时（ADR 0172）；未装配时提示里不给数字</param>
+    public ToolTimeoutNotifier(
+        ISteerInputMailbox mailbox,
+        ILogger<ToolTimeoutNotifier>? logger = null,
+        JoinCode.Abstractions.Interfaces.IAgentWaker? waker = null,
+        JoinCode.Abstractions.Interfaces.IToolDurationHistory? durations = null) {
         _mailbox = mailbox ?? throw new ArgumentNullException(nameof(mailbox));
         _logger = logger;
+        _waker = waker;
+        _durations = durations;
     }
 
     /// <inheritdoc />
-    public Task NotifyWarningAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
-        var sessionId = SubAgentContext.Current?.SessionId;
-        if (sessionId is null) {
-            _logger?.LogDebug("[ToolTimeoutNotifier] 无 sessionId，跳过 steer 注入: {ToolName} PID={Pid}", info.ToolName, info.ProcessId);
-            return Task.CompletedTask;
+    public async Task NotifyWarningAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
+        // ADR 0171: 会话身份优先取生命周期条目随行带出的 SessionId。
+        // 监控循环跑在 hosted service 的 Task.Run 里，ExecutionContext 中没有子代理作用域，
+        // 只能作兜底（历史上工具在有作用域的调用栈内被通知时才会命中）。
+        var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
+        if (string.IsNullOrEmpty(sessionId)) {
+            _logger?.LogWarning("[ToolTimeoutNotifier] 工具条目无会话归因，无法唤醒宿主（ADR 0171 需补 SessionId）: {ToolName} 实例={Instance} PID={Pid}",
+                info.ToolName, info.InstanceId ?? "-", info.ProcessId);
+            return;
         }
 
         var prompt = BuildWarningPrompt(info);
-        _mailbox.Enqueue(sessionId, prompt);
-        _logger?.LogInformation("[ToolTimeoutNotifier] 工具超时 steer 注入: {ToolName} 已运行 {Elapsed}s PID={Pid} Agent={Agent}",
-            info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, info.AgentId ?? "main");
-
-        return Task.CompletedTask;
+        await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolWarning, prompt, ct).ConfigureAwait(false);
+        _logger?.LogInformation("[ToolTimeoutNotifier] 工具超时已投递: {ToolName} 已运行 {Elapsed}s PID={Pid} Session={Session} Agent={Agent}",
+            info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, sessionId, info.AgentId ?? "main");
     }
 
     /// <inheritdoc />
-    public Task NotifyKillAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
-        _logger?.LogWarning("[ToolTimeoutNotifier] 工具到达 KillThreshold 强制杀死: {ToolName} 已运行 {Elapsed}s PID={Pid} Agent={Agent}",
+    public async Task NotifyKillAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
+        // ADR 0172: 越过 KillThreshold 不再意味着"已死"——执行层不再处决，只是把决定权交回来。
+        // 提示语必须如实说"仍在运行"，否则主代理会以为任务没了而去重跑（编译类任务重跑等于清零）。
+        _logger?.LogWarning("[ToolTimeoutNotifier] 工具到期待决（未终止）: {ToolName} 已运行 {Elapsed}s PID={Pid} Agent={Agent}",
             info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, info.AgentId ?? "main");
-        return Task.CompletedTask;
+
+        var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
+        if (string.IsNullOrEmpty(sessionId))
+            return;
+
+        await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolKilled, BuildKilledPrompt(info), ct).ConfigureAwait(false);
+    }
+    /// <summary>
+    /// 按会话状态投递：空闲开轮 / 运行中进邮箱 / 无目标回退邮箱 / 冷却中丢弃（ADR 0171）
+    /// </summary>
+    private async Task DeliverAsync(string sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason, string prompt, CancellationToken ct) {
+        if (_waker is null) {
+            _mailbox.Enqueue(sessionId, prompt);
+            return;
+        }
+
+        var outcome = await _waker.WakeAsync(sessionId, reason, prompt, ct).ConfigureAwait(false);
+        switch (outcome) {
+            case JoinCode.Abstractions.Interfaces.WakeOutcome.StartedTurn:
+                // 文本已经是新轮的输入，再进邮箱会在下一步重复出现
+                return;
+            case JoinCode.Abstractions.Interfaces.WakeOutcome.Throttled:
+                // 冷却窗口内已有同类投递，丢弃即去重
+                _logger?.LogDebug("[ToolTimeoutNotifier] 冷却中丢弃同类事件 session={Session} reason={Reason}", sessionId, reason);
+                return;
+            default:
+                // RunningNoop / NoTarget / Rejected：邮箱是唯一的保底通道
+                _mailbox.Enqueue(sessionId, prompt);
+                return;
+        }
+    }
+
+    private string BuildKilledPrompt(ToolTimeoutInfo info) {
+        var elapsed = (int)info.Elapsed.TotalSeconds;
+        var instance = info.InstanceId ?? info.ToolName;
+        // ADR 0172 终止面：命令已转后台时句柄随行带出，提示里直接给可复制的调用，别让模型去猜
+        var stopLine = info.BackgroundTaskId is { Length: > 0 } taskId
+            ? $"- 停止：shell_background_cancel task_id=\"{taskId}\""
+            : "- 停止：结束该任务（尚未转入后台任务表，暂无 task_id 可兑换）";
+        // ADR 0172 时长记忆：把"这类命令历史上要多久"直接给出来，模型不需要凭上下文记忆
+        var historyLine = BuildHistoryLine(info.CommandSignature);
+        return $"""
+            <tool-expired>
+            工具 "{info.ToolName}" 已运行 {elapsed} 秒（PID={info.ProcessId}，实例={instance}），越过阈值但**仍在运行**。
+            执行层不再自动终止，决定权在你：
+            - 继续等：什么都不用做，进程不会被打断；
+            {stopLine}
+            - 换方案：缩小范围、拆分步骤或改后台执行。
+            {historyLine}
+            判断依据请以"这个任务历史通常要多久"为准，不要用一次超时就推翻整个方案。
+            </tool-expired>
+            """;
+    }
+
+    /// <summary>
+    /// 历史耗时行 — 有样本才给数字，并顺带给出下次应显式传入的 timeout_ms
+    /// </summary>
+    /// <param name="signature">命令耗时特征键</param>
+    /// <returns>提示行（无样本时退化为一句原则说明）</returns>
+    private string BuildHistoryLine(string? signature) {
+        if (string.IsNullOrWhiteSpace(signature) || _durations is null)
+            return "- 历史耗时：暂无样本，本次耗时结束后会被记住";
+
+        var typical = _durations.TypicalMs(signature);
+        if (typical is null)
+            return "- 历史耗时：暂无样本，本次耗时结束后会被记住";
+
+        var suggested = _durations.SuggestTimeoutMs(signature, (int)TimeSpan.FromMinutes(3).TotalMilliseconds);
+        return $"- 历史耗时：同类命令中位 {FormatDuration(typical.Value)}；下次请显式给 timeout_ms≥{suggested}，不要等它再次到期";
+    }
+
+    /// <summary>毫秒 → 人读时长（4m10s / 42s）</summary>
+    private static string FormatDuration(int ms) {
+        var totalSeconds = ms / 1000;
+        var minutes = totalSeconds / 60;
+        var seconds = totalSeconds % 60;
+        return minutes > 0 ? $"{minutes}m{seconds}s" : $"{seconds}s";
     }
 
     private static string BuildWarningPrompt(ToolTimeoutInfo info) {
         var elapsed = (int)info.Elapsed.TotalSeconds;
         var killThreshold = (int)info.KillThreshold.TotalSeconds;
-        return $"<tool-timeout-warning>\n工具 \"{info.ToolName}\" 已运行 {elapsed} 秒（PID={info.ProcessId}）。\n请决定:\n- 回复\"继续\" — 工具继续运行，下次警报在 {killThreshold} 秒\n- 回复\"结束\" — 终止工具进程，返回已收集的输出\n</tool-timeout-warning>";
+        // ADR 0172: 到点不再由执行层处决，"回复结束"不再等于杀进程——只能说"仍在运行"和"怎么真停"
+        var stopLine = info.BackgroundTaskId is { Length: > 0 } taskId
+            ? $"- 想提前停：shell_background_cancel task_id=\"{taskId}\""
+            : "- 想提前停：结束该任务（尚未转入后台任务表，暂无 task_id 可兑换）";
+        return $"""
+            <tool-timeout-warning>
+            工具 "{info.ToolName}" 已运行 {elapsed} 秒（PID={info.ProcessId}），越过 {killThreshold} 秒只会再提醒一次，**不会自动终止**。
+            请决定:
+            - 继续等：什么都不用做，进程不会被打断
+            {stopLine}
+            - 判断依据：同类命令的历史耗时（若有）见下一次 <tool-expired>
+            </tool-timeout-warning>
+            """;
     }
 }

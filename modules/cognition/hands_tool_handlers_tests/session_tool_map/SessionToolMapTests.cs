@@ -192,4 +192,134 @@ public sealed class SessionToolMapTests {
         map.KillByCommand("test-cmd").Should().Be(0);
         map.Get(SessionToolMap.BuildToolName("test-cmd")).Should().BeNull();
     }
+
+    [Fact]
+    public void ToolLifecycleInfo_Key_Should_Prefer_InstanceId() {
+        var withoutInstance = CreateInfo("bash:ls", 1);
+        var withInstance = CreateInfo("bash:ls", 1) with { InstanceId = "bash:ls#1" };
+
+        withoutInstance.Key.Should().Be("bash:ls");
+        withInstance.Key.Should().Be("bash:ls#1");
+    }
+
+    [Fact]
+    public void Register_Same_Command_Two_Instances_Should_Coexist() {
+        var map = new SessionToolMap();
+        var first = CreateInfo("bash:npm test", 1001) with { InstanceId = "bash:npm test#1001", SessionId = "s-1" };
+        var second = CreateInfo("bash:npm test", 1002) with { InstanceId = "bash:npm test#1002", SessionId = "s-1" };
+
+        map.Register(first);
+        map.Register(second);
+
+        map.GetAll().Should().HaveCount(2, "同一命令的并发实例必须共存");
+        map.Get("bash:npm test#1001").Should().NotBeNull();
+        map.Get("bash:npm test#1002").Should().NotBeNull();
+        map.Get("bash:npm test")!.ProcessId.Should().Be(1001, "按名称查找退化到最早启动的实例");
+        map.GetAll().Select(t => t.Value.SessionId).Should().OnlyContain(s => s == "s-1");
+    }
+
+    [Fact]
+    public void Unregister_By_InstanceId_Should_Keep_Sibling_Instance() {
+        var map = new SessionToolMap();
+        var first = CreateInfo("bash:npm test", 2001) with { InstanceId = "bash:npm test#2001" };
+        var second = CreateInfo("bash:npm test", 2002) with { InstanceId = "bash:npm test#2002" };
+        map.Register(first);
+        map.Register(second);
+
+        map.Unregister("bash:npm test#2001").Should().BeTrue();
+
+        map.Get("bash:npm test#2001").Should().BeNull();
+        map.Get("bash:npm test#2002").Should().NotBeNull("注销实例键不得误删同命令的另一个实例");
+        map.GetAll().Should().ContainSingle();
+    }
+
+    [Fact]
+    public void CheckTimeouts_Should_Warn_Only_Once_After_WarningThreshold() {
+        var map = new SessionToolMap();
+        var startTime = DateTime.UtcNow;
+        map.Register(new ToolLifecycleInfo("bash:ls", 0, startTime,
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(5)) {
+            InstanceId = "bash:ls#0",
+        });
+
+        var (firstWarn, _) = map.CheckTimeouts(startTime.AddSeconds(40));
+        firstWarn.Should().ContainSingle();
+
+        var (secondWarn, _) = map.CheckTimeouts(startTime.AddSeconds(45));
+        secondWarn.Should().BeEmpty("同一实例在越过阈值后只允许投递一次告警");
+
+        map.Get("bash:ls#0")!.WarnedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void KillByCommand_Should_Only_Kill_Entries_In_Requested_Session() {
+        var map = new SessionToolMap();
+        var mine = CreateInfo("bash:npm test", 999997) with { InstanceId = "k-mine", SessionId = "s-1" };
+        var other = CreateInfo("bash:npm test", 999996) with { InstanceId = "k-other", SessionId = "s-2" };
+        map.Register(mine);
+        map.Register(other);
+
+        map.KillByCommand("npm test", sessionId: "s-1");
+
+        map.Get("k-mine").Should().BeNull("本次超时的那个实例必须被摘掉");
+        map.Get("k-other").Should().NotBeNull("另一会话的同名命令不得被误杀");
+    }
+
+    [Fact]
+    public void CheckTimeouts_Should_Still_Report_Kill_After_Warned() {
+        var map = new SessionToolMap();
+        var startTime = DateTime.UtcNow;
+        map.Register(new ToolLifecycleInfo("bash:ls", 0, startTime,
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(5)) {
+            InstanceId = "bash:ls#kill",
+        });
+
+        map.CheckTimeouts(startTime.AddSeconds(40)).ToWarn.Should().ContainSingle();
+        var (warn, kill) = map.CheckTimeouts(startTime.AddMinutes(6));
+
+        warn.Should().BeEmpty();
+        kill.Should().ContainSingle("告警去重不得影响 KillThreshold 兜底");
+    }
+
+    [Fact]
+    public void CheckTimeouts_Should_Report_Expiry_Only_Once() {
+        var map = new SessionToolMap();
+        var startTime = DateTime.UtcNow;
+        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, startTime,
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(3)) {
+            InstanceId = "bash:dotnet#expiry",
+        });
+
+        map.CheckTimeouts(startTime.AddMinutes(4)).ToKill.Should().ContainSingle();
+
+        // ADR 0172: 到期是"待决事件"而不是处决，同一个实例只提示一次，不再每 5s tick 重复推送
+        var (_, again) = map.CheckTimeouts(startTime.AddMinutes(4.1));
+        again.Should().BeEmpty("到期事件只投递一次");
+
+        // 进程仍在 map 里（没被杀），主代理仍可凭 instance 键终止
+        map.Get("bash:dotnet#expiry").Should().NotBeNull();
+    }
+
+    [Fact]
+    public void TrySetBackgroundTaskId_Should_Travel_With_Expiry_Info() {
+        var map = new SessionToolMap();
+        var startTime = DateTime.UtcNow;
+        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, startTime,
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(3)) {
+            InstanceId = "bash:dotnet#handle",
+        });
+
+        map.TrySetBackgroundTaskId("bash:dotnet#handle", "local_bash_abc").Should().BeTrue();
+
+        var info = map.CheckTimeouts(startTime.AddMinutes(4)).ToKill.Should().ContainSingle().Subject;
+        info.BackgroundTaskId.Should().Be("local_bash_abc", "到期事件必须带上可直接兑换的终止句柄（ADR 0172）");
+    }
 }

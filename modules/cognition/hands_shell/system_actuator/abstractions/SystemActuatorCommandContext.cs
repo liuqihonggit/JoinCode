@@ -9,6 +9,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private readonly CwdTracker _cwdTracker;
     private readonly CancellationTokenSource _processCts;
     private readonly TaskCompletionSource<SystemActuatorExecutionResult> _resultTcs = new();
+    private readonly TaskCompletionSource<SystemActuatorExecutionResult> _exitTcs = new();
     private readonly System.Diagnostics.Stopwatch _stopwatch = new();
     private readonly string _command;
     private readonly string _workingDirectory;
@@ -16,6 +17,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private readonly ILogger? _logger;
     private readonly IFileSystem _fs;
     private readonly bool _detached;
+    private readonly SessionToolMap? _toolMap;
+    private readonly string? _instanceKey;
 
     private int _isDisposed;
     private SystemActuatorCommandStatus _status = SystemActuatorCommandStatus.Running;
@@ -31,8 +34,13 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     public string TaskId { get; } = TaskIdGenerator.GenerateTaskId(TaskType.LocalBash);
     /// <summary>命令当前状态</summary>
     public SystemActuatorCommandStatus Status => _status;
-    /// <summary>命令执行结果任务 — 进程退出或被杀死时完成</summary>
+    /// <summary>命令执行结果任务 — 前台等待用：进程退出、被杀死，或转后台时立刻完成</summary>
     public Task<SystemActuatorExecutionResult> ResultTask => _resultTcs.Task;
+    /// <summary>
+    /// 真实退出任务 — 只在进程真正退出或被杀死时完成，转后台不受影响
+    /// 后台化之后前台等待已经结束，跟踪最终结果的观察者（注册表、通知、输出工具）必须等这个
+    /// </summary>
+    public Task<SystemActuatorExecutionResult> ExitTask => _exitTcs.Task;
     /// <summary>原始命令字符串</summary>
     public string Command => _command;
     /// <summary>输出溢出文件路径 — 输出过大时溢出到磁盘的文件路径，未溢出时为 null</summary>
@@ -52,7 +60,9 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         ILogger? logger,
         IFileSystem fs,
         string? cwdFilePath,
-        bool detached) {
+        bool detached,
+        SessionToolMap? toolMap = null,
+        string? instanceKey = null) {
         _process = process;
         _command = command;
         _workingDirectory = workingDirectory;
@@ -60,6 +70,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         _logger = logger;
         _fs = fs;
         _detached = detached;
+        _toolMap = toolMap;
+        _instanceKey = instanceKey;
         _processCts = new CancellationTokenSource();
         _stopwatch.Start();
         ShouldAutoBackground = shouldAutoBackground;
@@ -148,36 +160,54 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         process.Start();
 
         // ADR 0152: 注册工具生命周期信息到 SessionToolMap
-        string? registeredToolName = null;
+        // ADR 0171: 归因用会话 ID 取自当前子代理作用域（此处正处于工具执行 scope 内，AsyncLocal 有效），
+        //           并生成实例键，使同一命令的并发实例在 map 中共存而不互相覆盖。
+        string? registeredInstanceKey = null;
         if (toolMap is not null) {
-            registeredToolName = SessionToolMap.BuildToolName(command);
+            var toolName = SessionToolMap.BuildToolName(command);
+            var attributionSessionId = SubAgentContext.Current?.SessionId;
+            var instanceKey = $"{toolName}#{process.Id}";
             toolMap.Register(new ToolLifecycleInfo(
-                ToolName: registeredToolName,
+                ToolName: toolName,
                 ProcessId: process.Id,
                 StartTime: DateTime.UtcNow,
                 TimeoutDuration: TimeSpan.FromMinutes(10),
                 WarningThreshold: TimeSpan.FromSeconds(30),
                 KillThreshold: TimeSpan.FromMinutes(5),
-                AgentId: agentId));
+                AgentId: agentId) {
+                SessionId = attributionSessionId,
+                InstanceId = instanceKey,
+                CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command, workingDirectory),
+            });
+            registeredInstanceKey = instanceKey;
 
-            // 进程退出时注销
+            // 进程退出时按实例键注销（按名称注销会误删同命令的另一个实例）
             process.EnableRaisingEvents = true;
-            process.Exited += (_, _) => toolMap.Unregister(registeredToolName);
+            process.Exited += (_, _) => toolMap.Unregister(instanceKey);
         }
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
         return new SystemActuatorCommandContext(
             process, command, workingDirectory, timeoutMs,
-            shouldAutoBackground, logger, fs, execResult.CwdFilePath, actuator.Detached);
+            shouldAutoBackground, logger, fs, execResult.CwdFilePath, actuator.Detached,
+            toolMap, registeredInstanceKey);
     }
 
     /// <summary>
     /// 将当前前台命令转后台 — 释放超时/Assistant 定时器，溢出输出到磁盘，清理 CWD 追踪文件
+    /// 转后台即交权：前台等待（<see cref="ResultTask"/>）立刻以"已后台化"结果完成，进程继续跑，
+    /// 真实退出结果走 <see cref="ExitTask"/>。ADR 0172：到期不再执刑，只交权。
+    /// </summary>
+    public bool Background(string taskId) => BackgroundInternal(taskId, byUser: false);
+
+    /// <summary>
+    /// 转后台内部实现 — 区分触发来源（用户手动 / 执行层到期）
     /// </summary>
     /// <param name="taskId">后台任务 ID</param>
+    /// <param name="byUser">是否由用户手动触发</param>
     /// <returns>成功转后台返回 true；命令非 Running 状态返回 false</returns>
-    public bool Background(string taskId) {
+    private bool BackgroundInternal(string taskId, bool byUser) {
         if (_status != SystemActuatorCommandStatus.Running) return false;
 
         _backgroundTaskId = taskId;
@@ -194,9 +224,38 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
 
         _logger?.LogInformation("命令已转后台: {TaskId}, 命令: {Command}", taskId, _command);
 
+        // ADR 0172 终止面：把句柄回填进生命周期条目，"到期待决"事件才能带上可兑换的 task_id
+        if (_toolMap is not null && _instanceKey is not null)
+            _toolMap.TrySetBackgroundTaskId(_instanceKey, taskId);
+
+        // 前台等待立刻结束，交还句柄；进程仍在跑，最终结果由 ExitTask 承载
+        _resultTcs.TrySetResult(new SystemActuatorExecutionResult {
+            Stdout = _outputCollector.GetCurrentStdout(),
+            Stderr = _outputCollector.GetCurrentStderr(),
+            ExitCode = null,
+            Interrupted = false,
+            BackgroundTaskId = taskId,
+            BackgroundedByUser = byUser,
+            AssistantAutoBackgrounded = !byUser,
+            ExecutionTime = _stopwatch.Elapsed,
+        });
+
         Backgrounded?.Invoke(this, taskId);
 
         return true;
+    }
+
+    /// <summary>
+    /// 到期交权 — 生成后台任务 ID 并把命令转后台，不杀死进程
+    /// </summary>
+    /// <param name="byUser">是否由用户手动触发</param>
+    /// <returns>成功转后台返回 true；命令已非 Running 状态返回 false</returns>
+    public bool Detach(bool byUser = false) {
+        if (_status != SystemActuatorCommandStatus.Running) return false;
+
+        // 后台任务 ID 复用命令自身的 TaskId — 注册表按 context.TaskId 建索引，
+        // 另生成一个 ID 会让 agent 拿到的句柄在注册表里查不到
+        return BackgroundInternal(TaskId, byUser);
     }
 
     /// <summary>获取当前累积的标准输出（含已溢出到磁盘的内容）</summary>
@@ -238,8 +297,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     public bool Interrupt() {
         if (_status != SystemActuatorCommandStatus.Running) return false;
 
-        var taskId = TaskIdGenerator.GenerateTaskId(TaskType.LocalBash);
-        if (!Background(taskId)) return false;
+        var taskId = TaskId;
+        if (!BackgroundInternal(taskId, byUser: true)) return false;
 
         _logger?.LogInformation("命令被 interrupt 转后台: {TaskId}, 命令: {Command}", taskId, _command);
         return true;
@@ -256,7 +315,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
                 var ctx = (SystemActuatorCommandContext)(state ?? throw new InvalidOperationException("Timer state is null."));
                 try {
                     if (ctx._status == SystemActuatorCommandStatus.Running && ctx._backgroundTaskId is null) {
-                        var taskId = TaskIdGenerator.GenerateTaskId(TaskType.LocalBash);
+                        var taskId = ctx.TaskId;
                         if (ctx.Background(taskId)) {
                             ctx._logger?.LogInformation("Assistant 自动后台化: {TaskId}, 命令: {Command}", taskId, ctx._command);
                         }
@@ -285,7 +344,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <returns>已完成的任务</returns>
     public Task CompactAsync(CancellationToken cancellationToken = default) {
         if (_status == SystemActuatorCommandStatus.Running) {
-            var taskId = TaskIdGenerator.GenerateTaskId(TaskType.LocalBash);
+            var taskId = TaskId;
             Background(taskId);
         }
 
@@ -315,12 +374,10 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         try {
             if (ctx._status != SystemActuatorCommandStatus.Running) return;
 
-            if (ctx.ShouldAutoBackground) {
-                var taskId = TaskIdGenerator.GenerateTaskId(TaskType.LocalBash);
-                ctx.Background(taskId);
-                ctx._logger?.LogInformation("超时自动后台化: {TaskId}, 命令: {Command}", taskId, ctx._command);
-            } else {
-                ctx.Kill();
+            // ADR 0172: 到期只交权，不执刑 —— 进程继续跑，前台立刻拿到句柄，
+            // 由主代理决定"继续等 / 追加预算 / 停止"，而不是执行层替它杀掉重跑。
+            if (ctx.Detach()) {
+                ctx._logger?.LogInformation("超时转后台（不杀进程）: 命令: {Command}", ctx._command);
             }
         }
         catch (Exception ex) { ctx._logger?.LogWarning(ex, "timeout timer 回调异常"); }
@@ -332,7 +389,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         } catch (OperationCanceledException) { }
 
         if (_status == SystemActuatorCommandStatus.Killed) {
-            _resultTcs.TrySetResult(SystemActuatorExecutionResult.FailureResult(
+            CompleteExit(SystemActuatorExecutionResult.FailureResult(
                 "Process killed",
                 _outputCollector.GetCurrentStdout(),
                 _outputCollector.GetCurrentStderr()) with { ExecutionTime = _stopwatch.Elapsed });
@@ -360,6 +417,15 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             ExecutionTime = _stopwatch.Elapsed,
         };
 
+        CompleteExit(result);
+    }
+
+    /// <summary>
+    /// 真实退出时完成两个任务源 — ExitTask 必然完成；ResultTask 若已被后台化抢先完成则保持不动
+    /// </summary>
+    /// <param name="result">进程退出结果</param>
+    private void CompleteExit(SystemActuatorExecutionResult result) {
+        _exitTcs.TrySetResult(result);
         _resultTcs.TrySetResult(result);
     }
 

@@ -15,7 +15,29 @@ public sealed record ToolTimeoutInfo(
     string? AgentId,
     TimeSpan Elapsed,
     TimeSpan WarningThreshold,
-    TimeSpan KillThreshold);
+    TimeSpan KillThreshold) {
+    /// <summary>
+    /// 工具所属会话 ID — 由生命周期条目带出，供监控循环（不在子代理作用域内）正确寻址（ADR 0171）
+    /// <para>null 表示该条目没有归因信息（历史调用点或单元测试构造），此时消费方回退到作用域兜底。</para>
+    /// </summary>
+    public string? SessionId { get; init; }
+
+    /// <summary>
+    /// 工具实例唯一键 — 同一命令并发多个实例时区分彼此（ADR 0171）
+    /// </summary>
+    public string? InstanceId { get; init; }
+
+    /// <summary>
+    /// 后台任务句柄 — 命令已转后台时携带，宿主据此直接调 shell_background_cancel 终止（ADR 0172 终止面）
+    /// <para>null 表示仍在前台执行或尚未登记到后台任务注册表。</para>
+    /// </summary>
+    public string? BackgroundTaskId { get; init; }
+
+    /// <summary>
+    /// 命令耗时特征键 — 通知器据此查历史耗时，把"这类命令通常要多久"写进到期待决提示（ADR 0172）
+    /// </summary>
+    public string? CommandSignature { get; init; }
+}
 
 /// <summary>
 /// 工具超时通知器 — 工具到达 WarningThreshold 时唤醒宿主 AI 决策，到达 KillThreshold 时强制杀死（ADR 0153）

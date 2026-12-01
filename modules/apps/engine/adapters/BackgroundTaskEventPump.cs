@@ -16,6 +16,9 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     private readonly IForkSubAgentManager? _forkManager;
     private readonly IInProcessTeammateTaskExecutor? _teammateExecutor;
     private readonly ILogger<BackgroundTaskEventPump>? _logger;
+    private readonly IAgentWaker? _waker;
+    private readonly ISteerInputMailbox? _mailbox;
+    private readonly string? _sessionId;
     private volatile IEventConsumer? _consumer;
     private int _subscribed;
 
@@ -23,13 +26,22 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     /// <param name="forkManager">fork 管理器（ForkCompleted 终态事件 + GetActiveForksAsync 快照；null 时 fork 路径静默跳过）</param>
     /// <param name="teammateExecutor">teammate 执行器（TeammateCompleted 终态事件 + GetActiveTeammateSnapshotsAsync 快照；null 时 teammate 路径静默跳过）</param>
     /// <param name="logger">可选日志（快照查询异常降级记录）</param>
+    /// <param name="waker">后台事件唤醒器（ADR 0172：用户手动关闭后回灌主代理，可选）</param>
+    /// <param name="mailbox">轮内注入邮箱（ADR 0146/0172：运行中的轮次走邮箱，可选）</param>
+    /// <param name="sessionId">会话 ID（唤醒按会话寻址；null 时回灌路径整体静默跳过）</param>
     public BackgroundTaskEventPump(
         IForkSubAgentManager? forkManager,
         IInProcessTeammateTaskExecutor? teammateExecutor,
-        ILogger<BackgroundTaskEventPump>? logger = null) {
+        ILogger<BackgroundTaskEventPump>? logger = null,
+        IAgentWaker? waker = null,
+        ISteerInputMailbox? mailbox = null,
+        string? sessionId = null) {
         _forkManager = forkManager;
         _teammateExecutor = teammateExecutor;
         _logger = logger;
+        _waker = waker;
+        _mailbox = mailbox;
+        _sessionId = sessionId;
     }
 
     /// <summary>绑定推送出口（组装层在 consumer 就绪后调用；重绑覆盖 — consumer 全程单实例场景）。</summary>
@@ -117,6 +129,40 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
 
         if (dispatched)
             _consumer?.OnBackgroundTask(kind, taskId, string.Empty, BackgroundTaskStates.Cancelled);
+
+        // ADR 0172 §2：用户关闭 = 一次主代理可感知的取消。面板收到终态之后，主代理也必须知道
+        // 这个任务不会再出结果，否则它会继续等一个已经不存在的任务（悬空等待）。
+        if (dispatched) {
+            BackgroundEventMetrics.RecordUserCancelled();
+            await NotifyUserCancelledAsync(kind, taskId).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// 回灌"用户取消了后台任务"给主代理 — 空闲开会话轮 / 运行中进注入邮箱 / 无唤醒目标回退邮箱
+    /// </summary>
+    /// <param name="kind">任务类别</param>
+    /// <param name="taskId">任务标识</param>
+    private async Task NotifyUserCancelledAsync(string kind, string taskId) {
+        if (_sessionId is not { Length: > 0 } sessionId)
+            return;
+
+        var text = BackgroundEventTexts.UserCancelled(kind, taskId);
+
+        if (_waker is null) {
+            _mailbox?.Enqueue(sessionId, text);
+            return;
+        }
+
+        try {
+            var outcome = await _waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCancelled, text).ConfigureAwait(false);
+            if (outcome is WakeOutcome.StartedTurn or WakeOutcome.Throttled)
+                return;
+            // RunningNoop / NoTarget / Rejected：轮内已由邮箱承担，回退投递是唯一保底
+            _mailbox?.Enqueue(sessionId, text);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "后台任务取消回灌失败: {Kind} {TaskId}", kind, taskId);
+        }
     }
 
     /// <summary>退订两完成事件面（幂等 — 未订阅/重复退订零副作用；无超时无等待，退订即完成）。</summary>

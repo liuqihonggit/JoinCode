@@ -38,11 +38,19 @@ public sealed class SessionToolMapMonitoringHostedService : IHostedService {
     }
 
     /// <summary>
-    /// 应用停止时触发 — 停止后台监控。
+    /// 应用停止时触发 — 停监控循环并清掉仍在跑的工具子进程（ADR 0172 会话收尾）
+    /// <para>
+    /// 只停监控不杀进程会把 `dotnet build` 这类长任务留在系统里：前台已经退出，
+    /// 没人再看得见它，也没人能停它。
+    /// </para>
     /// </summary>
     public Task StopAsync(CancellationToken cancellationToken) {
         _toolMap.StopMonitoring();
-        _logger?.LogInformation("[SessionToolMap] 监控托管服务停止");
+        var killed = _toolMap.KillAll();
+        if (killed > 0)
+            _logger?.LogWarning("[SessionToolMap] 应用退出，收尾终止 {Count} 个仍在运行的工具子进程", killed);
+        else
+            _logger?.LogInformation("[SessionToolMap] 监控托管服务停止");
         return Task.CompletedTask;
     }
 }

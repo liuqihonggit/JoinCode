@@ -329,4 +329,63 @@ public sealed class BackgroundTaskEventPumpTests {
 
         forkManager.VerifyAll();
     }
+
+    /// <summary>
+    /// ADR 0172 §2：用户点关闭 → 回灌主代理（空闲直接开会话轮，文本带 background-cancelled 与 task_id）。
+    /// </summary>
+    [Fact]
+    public async Task StopTask_NotifiesMainAgent_When_SessionIdle() {
+        var forkManager = new Mock<IForkSubAgentManager>();
+        forkManager.Setup(m => m.CancelForkAsync("fork-123", It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var waker = new Mock<IAgentWaker>();
+        waker.Setup(w => w.WakeAsync("sess-1", WakeReason.BackgroundTaskCancelled, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(WakeOutcome.StartedTurn);
+        var mailbox = new SteerInputMailbox();
+        await using var pump = new BackgroundTaskEventPump(
+            forkManager.Object, teammateExecutor: null,
+            waker: waker.Object, mailbox: mailbox, sessionId: "sess-1");
+
+        await pump.StopTaskAsync("fork", "fork-123");
+
+        waker.Verify(w => w.WakeAsync("sess-1", WakeReason.BackgroundTaskCancelled,
+            It.Is<string>(t => t.Contains("background-cancelled") && t.Contains("fork-123")),
+            It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(mailbox.HasPending("sess-1"), "已开轮承载文本，同一句不得再进邮箱");
+    }
+
+    /// <summary>
+    /// 轮次在跑（waker 按设计返回 RunningNoop，不重复投递）→ 回退注入邮箱，保证主代理下一步能看到。
+    /// </summary>
+    [Fact]
+    public async Task StopTask_FallsBackToMailbox_When_TurnRunning() {
+        var teammateExecutor = new Mock<IInProcessTeammateTaskExecutor>();
+        teammateExecutor.Setup(m => m.StopTeammateAsync("teammate-9", It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var waker = new Mock<IAgentWaker>();
+        waker.Setup(w => w.WakeAsync(It.IsAny<string>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(WakeOutcome.RunningNoop);
+        var mailbox = new SteerInputMailbox();
+        await using var pump = new BackgroundTaskEventPump(
+            forkManager: null, teammateExecutor.Object,
+            waker: waker.Object, mailbox: mailbox, sessionId: "sess-1");
+
+        await pump.StopTaskAsync("teammate", "teammate-9");
+
+        Assert.True(mailbox.HasPending("sess-1"), "轮内必须走注入邮箱，否则主代理永远不知道任务被关");
+    }
+
+    /// <summary>无会话归因时静默跳过回灌（不为无法寻址的事件猜会话）。</summary>
+    [Fact]
+    public async Task StopTask_Without_SessionId_SkipsNotify() {
+        var forkManager = new Mock<IForkSubAgentManager>();
+        forkManager.Setup(m => m.CancelForkAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var waker = new Mock<IAgentWaker>();
+        await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null, waker: waker.Object);
+
+        await pump.StopTaskAsync("fork", "fork-9");
+
+        waker.Verify(w => w.WakeAsync(It.IsAny<string>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

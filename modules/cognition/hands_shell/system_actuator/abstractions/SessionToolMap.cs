@@ -19,6 +19,41 @@ public sealed record ToolLifecycleInfo(
     TimeSpan KillThreshold,
     string? AgentId = null
 ) {
+    /// <summary>
+    /// 工具所属会话 ID — 让监控循环（不在子代理作用域内）也能按会话寻址（ADR 0171）
+    /// <para>null 表示未归因：历史调用点、单元测试构造，或工具在无会话作用域内启动。</para>
+    /// </summary>
+    public string? SessionId { get; init; }
+
+    /// <summary>
+    /// 工具实例唯一键 — 同一命令并发多个实例时区分彼此（ADR 0171）
+    /// <para>缺省为 null 时退化用 <see cref="ToolName"/> 作为键，保持历史行为。</para>
+    /// </summary>
+    public string? InstanceId { get; init; }
+
+    /// <summary>
+    /// 已发出告警的时刻 — null 表示尚未告警；写回后 <see cref="SessionToolMap.CheckTimeouts"/> 不再重复投递（ADR 0171）
+    /// </summary>
+    public DateTime? WarnedAt { get; init; }
+
+    /// <summary>
+    /// 已发出"到期待决"事件的时刻 — null 表示尚未投递；写回后不再重复投递（ADR 0172）
+    /// </summary>
+    public DateTime? KillNotifiedAt { get; init; }
+
+    /// <summary>
+    /// 后台任务句柄 — 命令已转后台时回填，到期待决事件随行带出，主代理可直接兑换终止（ADR 0172）
+    /// </summary>
+    public string? BackgroundTaskId { get; init; }
+
+    /// <summary>
+    /// 命令耗时特征键 — 到期待决事件用它去查历史耗时，把"这类命令通常多久"直接写进提示（ADR 0172）
+    /// </summary>
+    public string? CommandSignature { get; init; }
+
+    /// <summary>map 内部索引键 — 有实例键用实例键，否则退化为工具名</summary>
+    public string Key => InstanceId ?? ToolName;
+
     /// <summary>是否到达警报时间</summary>
     public bool ShouldWarn(DateTime now) => now - StartTime >= WarningThreshold;
 
@@ -44,20 +79,42 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
 
     /// <summary>注册工具执行信息</summary>
     public void Register(ToolLifecycleInfo info) {
-        _tools[info.ToolName] = info;
-        _logger?.LogDebug("[SessionToolMap] 注册工具 {Name} PID={Pid} Agent={Agent}", info.ToolName, info.ProcessId, info.AgentId);
+        _tools[info.Key] = info;
+        _logger?.LogDebug("[SessionToolMap] 注册工具 {Name} 实例={Instance} PID={Pid} Agent={Agent} Session={Session}",
+            info.ToolName, info.InstanceId ?? "-", info.ProcessId, info.AgentId, info.SessionId ?? "-");
     }
 
-    /// <summary>注销工具（执行完成时调用）</summary>
-    public bool Unregister(string toolName) {
-        var removed = _tools.TryRemove(toolName, out var info);
-        if (removed && info is not null)
-            _logger?.LogDebug("[SessionToolMap] 注销工具 {Name} PID={Pid}", toolName, info.ProcessId);
-        return removed;
+    /// <summary>注销工具 — 优先按实例键精确注销，其次按工具名注销同名最早启动的实例（ADR 0171）</summary>
+    public bool Unregister(string keyOrToolName) {
+        if (_tools.TryRemove(keyOrToolName, out var exact)) {
+            // 到期后自然退出 = 主代理选择了"继续等"（ADR 0172 观测）
+            if (exact.KillNotifiedAt is not null)
+                BackgroundEventMetrics.RecordDecidedContinue();
+            _logger?.LogDebug("[SessionToolMap] 注销工具 {Name} PID={Pid}", exact.ToolName, exact.ProcessId);
+            return true;
+        }
+
+        var match = FindByToolName(keyOrToolName);
+        if (match is null)
+            return false;
+        if (!_tools.TryRemove(match.Key, out var removed))
+            return false;
+        if (removed.KillNotifiedAt is not null)
+            BackgroundEventMetrics.RecordDecidedContinue();
+        _logger?.LogDebug("[SessionToolMap] 注销工具 {Name} 实例={Instance} PID={Pid}", removed.ToolName, removed.InstanceId ?? "-", removed.ProcessId);
+        return true;
     }
 
-    /// <summary>获取工具信息</summary>
-    public ToolLifecycleInfo? Get(string toolName) => _tools.TryGetValue(toolName, out var info) ? info : null;
+    /// <summary>获取工具信息 — 先按实例键/工具名精确命中，再退化为按工具名扫描（ADR 0171）</summary>
+    public ToolLifecycleInfo? Get(string keyOrToolName) =>
+        _tools.TryGetValue(keyOrToolName, out var info) ? info : FindByToolName(keyOrToolName);
+
+    /// <summary>按工具名扫描同名实例，返回最早启动的一个（注销与查询共用）</summary>
+    private ToolLifecycleInfo? FindByToolName(string toolName) =>
+        _tools.Values
+            .Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal))
+            .OrderBy(t => t.StartTime)
+            .FirstOrDefault();
 
     /// <summary>获取所有工具</summary>
     public IReadOnlyDictionary<string, ToolLifecycleInfo> GetAll() => _tools;
@@ -66,17 +123,75 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     public IReadOnlyList<ToolLifecycleInfo> GetByAgent(string agentId) =>
         [.. _tools.Values.Where(t => t.AgentId == agentId)];
 
-    /// <summary>根据命令杀死对应工具子进程 — 供 AbsoluteTimeoutMiddleware 超时后调用（ADR 0153 统一超时）</summary>
-    public int KillByCommand(string command) {
+    /// <summary>
+    /// 根据命令杀死对应工具子进程 — 供 AbsoluteTimeoutMiddleware 超时后调用（ADR 0153 统一超时）
+    /// <para>
+    /// ADR 0171：按会话/代理范围过滤，避免同名命令在别的会话里被误杀。
+    /// 两个 scope 都为 null 时退化为"杀死全部同名实例"（无作用域的历史路径）。
+    /// </para>
+    /// </summary>
+    /// <param name="command">原始命令</param>
+    /// <param name="sessionId">限定会话；null 表示不限</param>
+    /// <param name="agentId">限定代理；null 表示不限</param>
+    public int KillByCommand(string command, string? sessionId = null, string? agentId = null) {
         var toolName = BuildToolName(command);
-        if (_tools.TryGetValue(toolName, out var info) && TryKillProcess(info))
-            return 1;
-        return 0;
+        var killed = 0;
+        foreach (var info in _tools.Values.Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal)
+                     && (sessionId is null || string.Equals(t.SessionId, sessionId, StringComparison.Ordinal))
+                     && (agentId is null || string.Equals(t.AgentId, agentId, StringComparison.Ordinal))).ToList()) {
+            if (TryKillProcess(info))
+                killed++;
+        }
+        return killed;
+    }
+
+    /// <summary>
+    /// 标记"主代理显式停止" — 由后台任务取消入口调用（ADR 0172 观测）
+    /// <para>
+    /// 先从 map 摘除条目再计数，否则进程随后退出时 <see cref="Unregister"/> 会把它记成
+    /// "选择继续等"，同一件事被数两次且语义相反。
+    /// </para>
+    /// </summary>
+    /// <param name="backgroundTaskId">后台任务 ID（转到后台时回填的那个）</param>
+    /// <returns>命中条目返回 true</returns>
+    public bool MarkExplicitStop(string backgroundTaskId) {
+        if (string.IsNullOrEmpty(backgroundTaskId))
+            return false;
+
+        foreach (var kvp in _tools) {
+            if (!string.Equals(kvp.Value.BackgroundTaskId, backgroundTaskId, StringComparison.Ordinal))
+                continue;
+            if (!_tools.TryRemove(kvp.Key, out _))
+                continue;
+            BackgroundEventMetrics.RecordDecidedStop();
+            return true;
+        }
+        return false;
     }
 
     /// <summary>构造工具注册名 — 统一命名格式，供注册方和查找方共用</summary>
     public static string BuildToolName(string command) =>
         $"bash:{command[..Math.Min(50, command.Length)]}";
+
+    /// <summary>
+    /// 回填后台任务句柄 — 命令转后台后调用，使"到期待决"事件能带上可直接兑换的终止句柄（ADR 0172）
+    /// </summary>
+    /// <param name="keyOrToolName">实例键或工具名</param>
+    /// <param name="backgroundTaskId">后台任务 ID</param>
+    /// <returns>回填成功返回 true；条目不存在返回 false</returns>
+    public bool TrySetBackgroundTaskId(string keyOrToolName, string backgroundTaskId) {
+        for (var attempt = 0; attempt < 3; attempt++) {
+            var info = Get(keyOrToolName);
+            if (info is null) return false;
+
+            var updated = info with { BackgroundTaskId = backgroundTaskId };
+            if (_tools.TryUpdate(info.Key, updated, info)) {
+                _logger?.LogDebug("[SessionToolMap] 回填后台句柄 {Name} -> {TaskId}", updated.ToolName, backgroundTaskId);
+                return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>杀死指定子代理的所有工具子进程 — 子代理崩溃时调用（ADR 0152 双向绑定）</summary>
     public int KillByAgent(string agentId) {
@@ -100,17 +215,35 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         return killed;
     }
 
-    /// <summary>检查超时工具 — 返回需要警报和需要杀死的工具列表（定时器调用）</summary>
+    /// <summary>
+    /// 检查超时工具 — 返回需要警报和需要杀死的工具列表（定时器调用）
+    /// <para>告警只在阈值首次越过时返回一次：命中即原子写回 <see cref="ToolLifecycleInfo.WarnedAt"/>，
+    /// 并发多次调用也只有一个能取到该条（ADR 0171 修重复投递）。</para>
+    /// </summary>
     public SessionToolTimeouts CheckTimeouts(DateTime now) {
         var toWarn = new List<ToolLifecycleInfo>();
         var toKill = new List<ToolLifecycleInfo>();
 
         foreach (var kvp in _tools) {
             var info = kvp.Value;
-            if (info.ShouldKill(now))
-                toKill.Add(info);
-            else if (info.ShouldWarn(now))
-                toWarn.Add(info);
+            if (info.ShouldKill(now)) {
+                // 到期事件只投递一次（ADR 0172）— 否则每个 5s tick 都会重复推同一件事
+                if (info.KillNotifiedAt is not null)
+                    continue;
+
+                var notified = info with { KillNotifiedAt = now };
+                if (_tools.TryUpdate(info.Key, notified, info)) {
+                    toKill.Add(notified);
+                    BackgroundEventMetrics.RecordExpiredPrompted();
+                }
+                continue;
+            }
+            if (!info.ShouldWarn(now) || info.WarnedAt is not null)
+                continue;
+
+            var marked = info with { WarnedAt = now };
+            if (_tools.TryUpdate(info.Key, marked, info))
+                toWarn.Add(marked);
         }
 
         return new SessionToolTimeouts(toWarn, toKill);
@@ -119,8 +252,12 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     private CancellationTokenSource? _monitoringCts;
     private Task? _monitoringTask;
 
-    /// <summary>启动后台监控 — 定期检查超时工具，通过 IToolTimeoutNotifier 唤醒宿主/杀死（ADR 0152 + ADR 0153）</summary>
-    /// <param name="notifier">工具超时通知器（null=不通知，仅杀死）</param>
+    /// <summary>启动后台监控 — 定期检查超时工具，到达告警阈值即投递事件（ADR 0152 + ADR 0153）</summary>
+    /// <remarks>
+    /// ADR 0172: 到期只提示主代理，不执行处决。只有超过 <see cref="HardLimit"/>（默认 30 分钟）仍无人决策时才强制终止，
+    /// 且终止前先投递事件，避免"杀→重跑→再杀"的空转。
+    /// </remarks>
+    /// <param name="notifier">工具超时通知器（null=不通知，仅硬上限兜底）</param>
     /// <param name="checkInterval">检查间隔（默认 5s）</param>
     /// <param name="ct">取消令牌</param>
     public void StartMonitoring(IToolTimeoutNotifier? notifier = null, TimeSpan? checkInterval = null, CancellationToken ct = default) {
@@ -137,7 +274,11 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                         await NotifyWarningAsync(notifier, info, now).ConfigureAwait(false);
                     foreach (var info in toKill) {
                         await NotifyKillAsync(notifier, info, now).ConfigureAwait(false);
-                        TryKillProcess(info);
+                        // 到期不执刑：只有越过硬上限（默认 30 分钟）仍无人决策才兜底终止
+                        if (now - info.StartTime >= HardLimit) {
+                            BackgroundEventMetrics.RecordHardKilled();
+                            TryKillProcess(info);
+                        }
                     }
                 } catch (OperationCanceledException) {
                     break;
@@ -148,21 +289,29 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         }, _monitoringCts.Token);
     }
 
+    /// <summary>
+    /// 硬上限 — 到期后长时间无人决策才执行的兜底终止线（ADR 0172，默认 30 分钟）
+    /// </summary>
+    public TimeSpan HardLimit { get; set; } = TimeSpan.FromMinutes(30);
+
     private static async Task NotifyWarningAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
         if (notifier is null) return;
-        var timeoutInfo = new ToolTimeoutInfo(
-            info.ToolName, info.ProcessId, info.AgentId,
-            now - info.StartTime, info.WarningThreshold, info.KillThreshold);
-        await notifier.NotifyWarningAsync(timeoutInfo).ConfigureAwait(false);
+        await notifier.NotifyWarningAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
     }
 
     private static async Task NotifyKillAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
         if (notifier is null) return;
-        var timeoutInfo = new ToolTimeoutInfo(
-            info.ToolName, info.ProcessId, info.AgentId,
-            now - info.StartTime, info.WarningThreshold, info.KillThreshold);
-        await notifier.NotifyKillAsync(timeoutInfo).ConfigureAwait(false);
+        await notifier.NotifyKillAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
     }
+
+    /// <summary>生命周期条目 → 超时通知信息，随行带出会话与实例身份（ADR 0171 地址）</summary>
+    private static ToolTimeoutInfo ToTimeoutInfo(ToolLifecycleInfo info, DateTime now) =>
+        new(info.ToolName, info.ProcessId, info.AgentId, now - info.StartTime, info.WarningThreshold, info.KillThreshold) {
+            SessionId = info.SessionId,
+            InstanceId = info.InstanceId,
+            BackgroundTaskId = info.BackgroundTaskId,
+            CommandSignature = info.CommandSignature,
+        };
 
     /// <summary>停止后台监控（不等待 — 释放函数禁止超时，ADR 0152）</summary>
     public void StopMonitoring() {
@@ -175,11 +324,12 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         try {
             var process = System.Diagnostics.Process.GetProcessById(info.ProcessId);
             process.Kill(entireProcessTree: true);
-            _tools.TryRemove(info.ToolName, out _);
-            _logger?.LogWarning("[SessionToolMap] 杀死工具 {Name} PID={Pid} Agent={Agent}", info.ToolName, info.ProcessId, info.AgentId);
+            _tools.TryRemove(info.Key, out _);
+            _logger?.LogWarning("[SessionToolMap] 杀死工具 {Name} 实例={Instance} PID={Pid} Agent={Agent}",
+                info.ToolName, info.InstanceId ?? "-", info.ProcessId, info.AgentId);
             return true;
         } catch (ArgumentException) {
-            _tools.TryRemove(info.ToolName, out _);
+            _tools.TryRemove(info.Key, out _);
             return false;
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "[SessionToolMap] 杀死工具 {Name} PID={Pid} 失败", info.ToolName, info.ProcessId);

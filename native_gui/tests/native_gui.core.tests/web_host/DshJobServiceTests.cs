@@ -55,13 +55,18 @@ public sealed class DshJobServiceTests {
         stopped.Should().Be(0);
     }
 
-    /// <summary>运行中任务 kill：受理并委托引擎停止</summary>
+    /// <summary>运行中任务 kill：受理、委托引擎停止，并回灌主代理"用户已关闭"（ADR 0172 §2）</summary>
     [Fact]
     public async Task KillAsync_RunningJob_RequestsStop() {
         string? stoppedId = null;
+        string? notifiedTask = null;
         var service = Fake([Agent("subagent-1", AgentStatus.Running)], id => {
             stoppedId = id;
             return Task.FromResult(true);
+        }, notifyCancelled: (sessionId, taskId, _) => {
+            sessionId.Should().Be("session-1");
+            notifiedTask = taskId;
+            return Task.CompletedTask;
         });
 
         var (outcome, error) = await service.KillAsync("session-1", "subagent-1", CancellationToken.None);
@@ -69,6 +74,21 @@ public sealed class DshJobServiceTests {
         outcome.Should().Be("requested");
         error.Should().BeNull();
         stoppedId.Should().Be("subagent-1");
+        notifiedTask.Should().Be("subagent-1", "用户关掉任务后主代理必须收到取消事件，否则会继续等一个不存在的任务");
+    }
+
+    /// <summary>引擎拒绝停止 → 不发取消事件（任务仍在跑，说"已关闭"就是骗主代理）</summary>
+    [Fact]
+    public async Task KillAsync_RejectedStop_DoesNotNotify() {
+        var notified = 0;
+        var service = Fake([Agent("subagent-1", AgentStatus.Running)], _ => Task.FromResult(false),
+            notifyCancelled: (_, _, _) => { notified++; return Task.CompletedTask; });
+
+        var (outcome, error) = await service.KillAsync("session-1", "subagent-1", CancellationToken.None);
+
+        outcome.Should().BeNull();
+        error.Should().NotBeNull();
+        notified.Should().Be(0);
     }
 
     /// <summary>不存在的任务：返回 job/not-found 引导</summary>
@@ -87,8 +107,9 @@ public sealed class DshJobServiceTests {
     /// <summary>构造只读假数据源（停止委托可缺省）</summary>
     private static DshJobService Fake(
         IReadOnlyList<BackgroundAgentInfo> agents,
-        Func<string, Task<bool>>? stop = null) =>
-        new(_ => Task.FromResult(agents), (id, _) => stop?.Invoke(id) ?? Task.FromResult(false));
+        Func<string, Task<bool>>? stop = null,
+        Func<string, string, CancellationToken, Task>? notifyCancelled = null) =>
+        new(_ => Task.FromResult(agents), (id, _) => stop?.Invoke(id) ?? Task.FromResult(false), notifyCancelled);
 
     /// <summary>构造后台代理快照</summary>
     private static BackgroundAgentInfo Agent(

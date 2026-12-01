@@ -8,6 +8,7 @@ internal sealed class DshJobService {
     private readonly DshHostServices? _services;
     private readonly Func<CancellationToken, Task<IReadOnlyList<BackgroundAgentInfo>>>? _listAgents;
     private readonly Func<string, CancellationToken, Task<bool>>? _stopAgent;
+    private readonly Func<string, string, CancellationToken, Task>? _notifyCancelled;
 
     /// <summary>构造任务投影</summary>
     /// <param name="services">宿主服务容器（取引擎门面）</param>
@@ -16,11 +17,14 @@ internal sealed class DshJobService {
     /// <summary>测试用构造：直接注入后台代理读取与停止委托</summary>
     /// <param name="listAgents">读取后台代理快照</param>
     /// <param name="stopAgent">停止指定代理</param>
+    /// <param name="notifyCancelled">用户关闭后回灌主代理的委托（可选，测试断言用）</param>
     internal DshJobService(
         Func<CancellationToken, Task<IReadOnlyList<BackgroundAgentInfo>>> listAgents,
-        Func<string, CancellationToken, Task<bool>> stopAgent) {
+        Func<string, CancellationToken, Task<bool>> stopAgent,
+        Func<string, string, CancellationToken, Task>? notifyCancelled = null) {
         _listAgents = listAgents;
         _stopAgent = stopAgent;
+        _notifyCancelled = notifyCancelled;
     }
 
     /// <summary>是否已接上后台代理数据源（引擎或测试委托）</summary>
@@ -87,12 +91,38 @@ internal sealed class DshJobService {
             return ("already-finished", null);
         }
         var stopped = await StopAgentAsync(jobId, cancellationToken);
+        if (stopped) {
+            // ADR 0172 §2：用户点了停止 = 一次主代理可感知的取消。只改面板状态不够，
+            // 主代理还在等这个任务，必须显式告诉它"不会再出结果"
+            await NotifyCancelledAsync(sessionId, jobId, cancellationToken).ConfigureAwait(false);
+        }
         return stopped
             ? ("requested", null)
             : (null, new DshRpcError {
                 Code = "job/rejected",
                 Message = $"引擎拒绝停止任务 {jobId}（当前状态 {agent.State}）；该代理可能不可停止，请改用子代理面板操作",
             });
+    }
+
+    /// <summary>
+    /// 用户关闭后台任务后回灌主代理 — 失败不影响停止受理（面板状态优先，回灌是补充通道）
+    /// </summary>
+    /// <param name="sessionId">会话 ID</param>
+    /// <param name="jobId">任务 ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    private async Task NotifyCancelledAsync(string sessionId, string jobId, CancellationToken cancellationToken) {
+        try {
+            if (_notifyCancelled is { } notify) {
+                await notify(sessionId, jobId, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            if (_services?.Engine is { } engine) {
+                await engine.NotifyBackgroundTaskCancelledAsync(sessionId, "subagent", jobId, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            System.Diagnostics.Debug.WriteLine($"[DshJobService] 回灌取消事件失败 {jobId}: {ex.Message}");
+        }
     }
 
     /// <summary>后台代理 → DSH JobView</summary>

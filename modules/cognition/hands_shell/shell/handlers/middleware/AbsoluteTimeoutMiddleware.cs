@@ -4,7 +4,12 @@ namespace Tools.Shell;
 /// 绝对超时中间件 — 读取 ShellPipelineContext.TimeoutPolicy 强制截断超时上限
 /// 替代 FixedTimeoutMiddleware(120s) 硬编码，由类继承体系（OneShotCommandGroup/LongRunningGroup）驱动
 /// 位置：管道最前端，在 Validation 之前
-/// 超时后设置 IsError=true 的 ToolResult，触发 OnErrorToolInjectionMiddleware 注入续期工具
+///
+/// ADR 0172 语义：**到期不执刑，只交权**。到达上限时不取消、不杀进程，而是把命令转后台
+/// （生成后台任务 ID、前台立刻拿到句柄），由主代理决定"继续等 / 追加预算 / 停止"。
+/// 只有无法交权（上下文缺失或已非运行态）时才退回旧的"中断 + 杀进程 + 超时结果"。
+/// 理由：编译这类任务一旦被杀就等于重置全部进度，重跑不仅浪费，上下文压缩后还会忘记历史时长，
+/// 形成"3 分钟杀一次、再 4 分钟重跑"的循环。
 /// 配置: ShellExecutionConfig.AbsoluteTimeoutSeconds 覆盖默认120s，0=禁用
 /// </summary>
 [Register(typeof(IShellMiddleware), ServiceLifetime.Singleton)]
@@ -17,7 +22,7 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
     /// 构造绝对超时中间件
     /// </summary>
     /// <param name="config">Shell 执行配置</param>
-    /// <param name="sessionToolMap">session 级别工具生命周期 map（可选，注入后超时时杀死进程，ADR 0153 统一超时）</param>
+    /// <param name="sessionToolMap">session 级别工具生命周期 map（可选，注入后无法交权时杀进程，ADR 0153 统一超时）</param>
     /// <param name="logger">日志器（可选）</param>
     public AbsoluteTimeoutMiddleware(ShellExecutionConfig config, SessionToolMap? sessionToolMap = null, ILogger<AbsoluteTimeoutMiddleware>? logger = null) {
         _config = config ?? throw new ArgumentNullException(nameof(config));
@@ -47,10 +52,27 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
             : baseSeconds;
 
         var absoluteTimeout = TimeSpan.FromSeconds(effectiveSeconds);
-        using var cts = TimeoutHelper.CreateLinkedTimeout(ct, absoluteTimeout);
+
+        // 只有"交权失败"时才用这个令牌强制中断执行，正常路径下不取消 → 进程不会被杀
+        using var forceCts = new CancellationTokenSource();
+        using var execCts = CancellationTokenSource.CreateLinkedTokenSource(ct, forceCts.Token);
+
+        var exec = next(context, execCts.Token);
 
         try {
-            await next(context, cts.Token).ConfigureAwait(false);
+            var deadline = Task.Delay(absoluteTimeout, ct);
+            var winner = await Task.WhenAny(exec, deadline).ConfigureAwait(false);
+
+            if (winner == deadline) {
+                if (TryDetach(context)) {
+                    _logger?.LogInformation("命令到达上限转后台（不杀进程，交主代理决策）: {Seconds}s, {Command}", effectiveSeconds, context.Command);
+                } else {
+                    _logger?.LogWarning("命令到达上限且无法交权，回退中断: {Seconds}s, {Command}", effectiveSeconds, context.Command);
+                    forceCts.Cancel();
+                }
+            }
+
+            await exec.ConfigureAwait(false);
         } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
             _logger?.LogWarning("Shell 命令绝对超时 ({Seconds}s): {Command}", effectiveSeconds, context.Command);
             KillProcessByCommand(context.Command);
@@ -62,9 +84,21 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
         }
     }
 
+    /// <summary>
+    /// 交权 — 把仍在运行的命令转后台，让前台立刻拿到句柄
+    /// </summary>
+    /// <param name="context">管道上下文（持有正在执行的命令上下文）</param>
+    /// <returns>交权成功返回 true；上下文缺失或命令已非运行态返回 false</returns>
+    private static bool TryDetach(ShellPipelineContext context) {
+        // 目前只有 SystemActuatorCommandContext 具备"进程继续跑 + 前台交句柄"的能力
+        return context.ExecutingContext is SystemActuatorCommandContext commandContext && commandContext.Detach(byUser: false);
+    }
+
     private void KillProcessByCommand(string command) {
         if (_sessionToolMap is null) return;
-        var killed = _sessionToolMap.KillByCommand(command);
+        // ADR 0171: 按当前执行作用域限定，避免把另一个会话里的同名命令一起杀掉
+        var scope = SubAgentContext.Current;
+        var killed = _sessionToolMap.KillByCommand(command, scope?.SessionId, scope?.AgentId);
         if (killed > 0)
             _logger?.LogWarning("超时后通过 SessionToolMap 杀死进程: {Command} (killed={Killed})", command, killed);
     }

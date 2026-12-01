@@ -36,7 +36,9 @@ public sealed partial class ForegroundTaskRegistry : MapRegistry<string, ISystem
         foreach (var kvp in EntriesCore) {
             var context = kvp.Value;
             if (context.Status == SystemActuatorCommandStatus.Running) {
-                var taskId = TaskIdGenerator.GenerateTaskId(TaskType.LocalBash);
+                // ADR 0172: 后台任务 ID 复用命令自身 TaskId —— 否则注册表按 TaskId 建索引会查不到句柄，
+                // 且下面按新 ID 移除前台注册项也永远删不掉旧 key
+                var taskId = context.TaskId;
                 if (context.Background(taskId)) {
                     backgrounded.Add(kvp.Key);
                     _logger?.LogInformation("Ctrl+B 后台化: {OriginalTaskId} -> {NewTaskId}, 命令: {Command}",

@@ -29,6 +29,12 @@ public interface IJccChatSession : IAsyncDisposable {
     /// </summary>
     IAgentNotificationQueue? NotificationQueue => null;
 
+    /// <summary>
+    /// 引擎的唤醒目标注册表（ADR 0171）— 宿主按会话登记 IAgentWakeTarget，
+    /// 后台完成事件在会话空闲时才能开出 wakeup turn。占位会话/测试桩默认 null（不启用唤醒）。
+    /// </summary>
+    IAgentWakeTargetRegistry? WakeTargets => null;
+
     /// <summary>后台待确认票据队列 — 宿主待确认收件箱读取与结算的数据源；占位会话默认 null。</summary>
     IPendingConfirmationQueue? PendingConfirmationQueue => null;
 
@@ -290,6 +296,17 @@ public interface IJccChatSession : IAsyncDisposable {
     /// <summary>中断子代理当前 work（非终止）— teammate 进 idle 等 next prompt，可恢复。默认不支持（返回 false）</summary>
     Task<bool> InterruptSubAgentAsync(string agentId, CancellationToken cancellationToken = default)
         => Task.FromResult(false);
+
+    /// <summary>
+    /// 把"用户在前台关闭了后台任务"回灌给主代理（ADR 0172 §2）— 空闲直接开轮，运行中进注入邮箱。
+    /// 默认空实现：占位/测试桩没有唤醒通道，无需关心。
+    /// </summary>
+    /// <param name="sessionId">会话 ID（唤醒按会话寻址）</param>
+    /// <param name="kind">任务类别（subagent / fork / teammate / shell）</param>
+    /// <param name="taskId">任务标识</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    Task NotifyBackgroundTaskCancelledAsync(string sessionId, string kind, string taskId, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 
     /// <summary>按名称查找运行中子代理 ID（@提及路由）。默认不支持（返回 null）</summary>
     Task<string?> FindSubAgentIdByNameAsync(string name, CancellationToken cancellationToken = default)

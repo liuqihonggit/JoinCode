@@ -12,7 +12,8 @@ public sealed record AgentServiceDependencies(
     JoinCode.Abstractions.Interfaces.IAgentInputForwardQueue? InputForwardQueue = null,
     JoinCode.Abstractions.Interfaces.IAgentOutputChannelManager? OutputChannelManager = null,
     JoinCode.Abstractions.Interfaces.IAgentWorktreeManager? WorktreeManager = null,
-    IAgentNameIndex? AgentNameIndex = null);
+    IAgentNameIndex? AgentNameIndex = null,
+    JoinCode.Abstractions.Interfaces.IAgentWaker? AgentWaker = null);
 
 /// <summary>
 /// Agent 服务实现 — 负责子代理的生成、执行、消息路由、进度跟踪与生命周期管理
@@ -44,6 +45,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     private readonly JoinCode.Abstractions.Interfaces.IAgentMcpServerManager? _mcpServerManager;
     private readonly JoinCode.Abstractions.Interfaces.IAgentWorktreeManager? _worktreeManager;
     private readonly JoinCode.Abstractions.Interfaces.IAgentNotificationQueue? _notificationQueue;
+    private readonly JoinCode.Abstractions.Interfaces.IAgentWaker? _agentWaker;
     private readonly ILogger<AgentServiceImpl>? _logger;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;
     private readonly IClockService _clock;
@@ -83,6 +85,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         _mcpServerManager = deps?.McpServerManager;
         _worktreeManager = deps?.WorktreeManager;
         _notificationQueue = notificationQueue;
+        _agentWaker = deps?.AgentWaker;
         _agentNameIndex = deps?.AgentNameIndex ?? new Coordinator.Core.Messaging.AgentNameIndex();
         _logger = logger;
         _subAgentContextAccessor = subAgentContextAccessor ?? new SubAgentContextAccessor();
@@ -837,6 +840,20 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             };
 
             _notificationQueue?.Enqueue(subAgent.Context?.ParentAgentId, notification.ToXml());
+
+            // ADR 0171: 后台完成事件在会话空闲时开一轮唤醒宿主；轮次在跑时由步首排空消费，
+            // AgentWaker 会返回 RunningNoop 而不重复投递。投递走后台 actor，不阻塞完成路径。
+            var wakeSessionId = subAgent.Context?.SessionId;
+            var waker = _agentWaker;
+            if (waker is not null && !string.IsNullOrEmpty(wakeSessionId)) {
+                var wakeReason = result.Success
+                    ? JoinCode.Abstractions.Interfaces.WakeReason.AgentCompleted
+                    : JoinCode.Abstractions.Interfaces.WakeReason.AgentFailed;
+                var wakeText = notification.ToXml();
+                _backgroundTaskActor.Tell(new BackgroundTaskCommand(
+                    $"WakeHost-{subAgent.ObjectId.UniqueId}",
+                    ct => waker.WakeAsync(wakeSessionId, wakeReason, wakeText, ct)));
+            }
 
             CancellationToken persistToken;
             try {

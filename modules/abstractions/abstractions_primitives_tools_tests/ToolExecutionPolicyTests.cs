@@ -149,4 +149,60 @@ public sealed class ToolExecutionPolicyTests {
         var assembly = typeof(NodeManifestLoader).Assembly;
         Assert.Contains(EmbeddedResourceName, assembly.GetManifestResourceNames(), StringComparer.Ordinal);
     }
+
+    [Fact]
+    public void ParseToolGroupIndex_MapsEveryDeclaredToolId() {
+        const string groups = """
+            version: 1
+            groups:
+              - id: shell
+                tool_ids: ["bash", "shell_background_output"]
+              - id: github
+                tool_ids: ["gh_pr_create", "gh_pr_merge"]
+            """;
+
+        var index = ToolExecutionPolicy.ParseToolGroupIndex(groups, "test.yaml");
+
+        Assert.Equal("shell", index["bash"]);
+        Assert.Equal("github", index["gh_pr_merge"]);
+        Assert.Equal(4, index.Count);
+    }
+
+    [Fact]
+    public void ResolveByToolId_UsesIndexedGroupForBudgetAndOverride() {
+        var policy = NodeManifestLoader.LoadExecutionPolicyFromResources();
+        var index = ToolExecutionPolicy.ParseToolGroupIndex(
+            """
+            version: 1
+            groups:
+              - id: shell
+                tool_ids: ["bash"]
+              - id: github
+                tool_ids: ["gh_pr_create", "gh_pr_wait"]
+            """, "test.yaml").ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        var indexed = policy.WithToolGroupIndex(index);
+
+        // shell 组默认 bounded 60s —— 只给工具名也必须解析出预算，否则登记面在真实链路上是装饰。
+        var bash = indexed.ResolveByToolId("bash");
+        Assert.Equal(ToolExecutionClass.Bounded, bash.Execution);
+        Assert.Equal(TimeSpan.FromSeconds(60), bash.SyncBudget);
+
+        // github 组默认有界 60s；等 PR 的工具级覆盖是 backend —— 工具级优先于组级。
+        Assert.Equal(ToolExecutionClass.Bounded, indexed.ResolveByToolId("gh_pr_create").Execution);
+        Assert.Equal(ToolExecutionClass.Backend, indexed.ResolveByToolId("gh_pr_wait").Execution);
+
+        // 索引外的工具退回全局默认 sync —— 与未接入 P5 前行为一致，不静默变成后台。
+        Assert.Equal(ToolExecutionClass.Sync, indexed.ResolveByToolId("some_mcp_tool").Execution);
+    }
+
+    [Fact]
+    public void LoadExecutionPolicyWithToolIndexFromResources_ResolvesRealToolsByToolIdOnly() {
+        var policy = NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources();
+
+        // 真实资源组合：工具名 → 组 → 组默认/覆盖，一次贯通。
+        Assert.True(policy.TryGetGroup("bash") is "shell", "bash 应归属 shell 组");
+        Assert.Equal(ToolExecutionClass.Bounded, policy.ResolveByToolId("bash").Execution);
+        Assert.True(policy.TryGetGroup("tool_task_output") is "system", "tool_task_* 应归属 system 组");
+        Assert.Equal(ToolExecutionClass.Control, policy.ResolveByToolId("tool_task_output").Execution);
+    }
 }

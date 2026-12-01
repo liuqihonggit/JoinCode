@@ -14,6 +14,9 @@ public static class NodeManifestLoader {
     /// <summary>ADR 0173：执行语义注册表（手维护、内嵌）—— 工具"前台要不要等"的唯一事实源。</summary>
     private const string ExecutionPolicyName = "tool_execution.yaml";
 
+    /// <summary>ADR 0173：工具组索引（生成物、内嵌）—— 工具 id → 组的归属来源。</summary>
+    private const string GroupsIndexName = "cli_groups.yaml";
+
     /// <summary>G2 生产落地（TASK097 §14）：人工维护的差异文件，与生成器全量重写的 node.yaml 同目录共存。</summary>
     private const string OverlayFileName = "node.inherit.yaml";
 
@@ -61,9 +64,31 @@ public static class NodeManifestLoader {
     }
 
     /// <summary>
-    /// 从磁盘加载单个节点描述 —— 同 <see cref="LoadNodeFromText"/>，不解析 inherits。
-    /// 单 exe 读自身内嵌描述走这里；跨节点继承必须走目录扫描。
+    /// 从内嵌资源加载"执行语义注册表 + 工具归属索引" —— 运行时按工具名解析执行位的唯一入口。
+    /// <para><c>tool_execution.yaml</c> 的键是"组/工具"；<c>cli_groups.yaml</c> 的 <c>tool_ids</c>
+    /// 提供工具 → 组的归属，两者组合后 QueryEngine 才能只凭工具名拿到真实执行位。</para>
     /// </summary>
+    /// <param name="assembly">目标程序集；null 时用本程序集。</param>
+    public static ToolExecutionPolicy LoadExecutionPolicyWithToolIndexFromResources(Assembly? assembly = null) {
+        var asm = assembly ?? typeof(NodeManifestLoader).Assembly;
+        var policy = LoadExecutionPolicyFromResources(asm);
+        var groupsYaml = ReadEmbeddedResource(asm, ResourcePrefix + GroupsIndexName);
+        return policy.WithToolGroupIndex(
+            ToolExecutionPolicy.ParseToolGroupIndex(groupsYaml, ResourcePrefix + GroupsIndexName));
+    }
+
+    /// <summary>读取程序集内嵌文本资源；缺失直接抛（AOT 下不能靠磁盘兜底）。</summary>
+    private static string ReadEmbeddedResource(Assembly asm, string resourceName) {
+        using var stream = asm.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"未找到内嵌资源 '{resourceName}'，请检查 csproj 的 EmbeddedResource 声明");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>
+    /// 从磁盘加载单个节点描述 —— 同 <see cref="LoadNodeFromText"/>，不解析 inherits。
+     /// 单 exe 读自身内嵌描述走这里；跨节点继承必须走目录扫描。
+     /// </summary>
     public static CliToolDescriptor LoadNodeFromFile(string path) =>
         LoadNodeFromText(File.ReadAllText(path), path);
 

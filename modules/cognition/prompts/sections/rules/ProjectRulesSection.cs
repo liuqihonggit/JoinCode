@@ -7,7 +7,8 @@ namespace Core.Prompts.Sections;
 [PromptSection(Name = "project_rules")]
 public static class ProjectRulesSection {
     /// <summary>
-    /// 获取 project_rules 部分内容；项目配置文件加载的规则，未配置时返回 null。
+    /// 获取 project_rules 部分内容；项目配置文件加载的规则，未配置时返回 null
+    /// （正文见 resources/prompts/sections/rules/project_rules.yml，路径常量由 C# 注入）。
     /// </summary>
     public static string? GetContent() {
         var projectRules = PromptConfigSnapshot.Current.ProjectRules;
@@ -15,15 +16,11 @@ public static class ProjectRulesSection {
             return null;
         }
 
-        return $"""
-# 项目规则
-
-以下规则来自项目配置文件（如 {AppDataConstants.AppDataFolder}/{AppDataConstants.RulesFolderName}/{AppDataConstants.ProjectRulesFileName}）：
-
-{projectRules}
-
-这些规则定义了该项目的特定约定和要求。在协助用户时，请始终遵循这些规则。
-""";
+        return SectionResources.Render("project_rules",
+            ("app_data_folder", AppDataConstants.AppDataFolder),
+            ("rules_folder", AppDataConstants.RulesFolderName),
+            ("project_rules_file", AppDataConstants.ProjectRulesFileName),
+            ("project_rules", projectRules));
     }
 
     /// <summary>

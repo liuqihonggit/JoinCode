@@ -43,22 +43,22 @@ public static class GlobRulesSection {
         if (matchingRules.Count == 0) return null;
 
         var sb = new StringBuilder();
-        sb.AppendLine("# 文件相关规则");
+        sb.AppendLine(SectionResources.Block("glob_rules", "title"));
         sb.AppendLine();
-        sb.AppendLine("以下规则与当前操作的文件相关（基于 glob 模式匹配）：");
+        sb.AppendLine(SectionResources.Block("glob_rules", "source_note"));
         sb.AppendLine();
 
         foreach (var rule in matchingRules) {
             sb.AppendLine($"## {rule.Name}");
             if (!string.IsNullOrEmpty(rule.Description)) {
-                sb.AppendLine($"（适用场景: {rule.Description}）");
+                sb.AppendLine(SectionResources.RenderBlock("glob_rules", "scenario", ("description", rule.Description)));
             }
             sb.AppendLine();
             sb.AppendLine(rule.Content);
             sb.AppendLine();
         }
 
-        sb.AppendLine("这些规则与当前操作的文件相关，请在处理相关文件时遵循。");
+        sb.AppendLine(SectionResources.Block("glob_rules", "footer"));
 
         return sb.ToString();
     }

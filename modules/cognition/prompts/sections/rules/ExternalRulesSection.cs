@@ -21,9 +21,9 @@ public static class ExternalRulesSection {
         if (alwaysApplyRules.Count == 0) return null;
 
         var sb = new StringBuilder();
-        sb.AppendLine("# 外部规则");
+        sb.AppendLine(SectionResources.Block("external_rules", "title"));
         sb.AppendLine();
-        sb.AppendLine("以下规则来自外部规则目录（.trae/rules/、.claude/rules/、.codex/rules/ 等），标记为始终应用：");
+        sb.AppendLine(SectionResources.Block("external_rules", "source_note"));
         sb.AppendLine();
 
         foreach (var rule in alwaysApplyRules) {
@@ -33,7 +33,7 @@ public static class ExternalRulesSection {
             sb.AppendLine();
         }
 
-        sb.AppendLine("这些规则标记为始终应用，在协助用户时请始终遵循。");
+        sb.AppendLine(SectionResources.Block("external_rules", "footer"));
 
         return sb.ToString();
     }

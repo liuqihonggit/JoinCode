@@ -1,6 +1,6 @@
 # ADR 0173: 工具执行语义统一注册 —— 三类执行位 + YAML 单一事实源
 
-- 状态: **部分实现**（P5a：执行语义注册表 + 严格解析 + 单测 + 全量门禁，**零运行时行为变更**；P5b 通用后台执行宿主、P5c 逐组切默认未做）
+- 状态: **已实现**（P5a：执行语义注册表 + 严格解析 + 单测 + 全量门禁；P5b：托管宿主 + 句柄面三工具 + QueryEngine 分流 + 完成回灌 + 会话收尾，B1–B6 全部落地。剩余：P5c 逐组默认值收敛属调参，不再改语义）
 - 日期: 2026-12-01
 - 决策者: 用户（口径：除基础工具外都要后台化；Agent 类工具不得阻塞，阻塞即 bug；前后台统一用 YAML 描述注册）
 - **上游**: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)、[ADR 0172](0172-execution-ownership-background.md)（阶段 A–F 已实现）
@@ -249,12 +249,12 @@ public sealed record ToolResult {
 
 | 片 | 内容 | 验收 |
 |---|---|---|
-| B1 | `ToolResultState` + 两个字段 + 序列化测试 | JSON 往返保真；`Completed` 不写字段（默认省略） |
-| B2 | `IToolTaskHost` + `ToolTaskHost` + 单测（完成/失败/取消/会话清理） | 任务终态可查，取消立即生效，无泄漏 |
-| B3 | `tool_task_output/cancel/list` 三个工具 + 安全分类 + 参数校验 | 工具树可见，`--list` 能查到在跑任务 |
-| B4 | `QueryEngine` 接线：策略分流 + Backend 起托管 + Bounded 预算转托管 | Backend 工具返回 Pending；完成后收到 wake |
-| B5 | `IAgentWaker` 增 `WakeReason.ToolTaskCompleted` + 文本模板 + 计数 | 事件可观测（`BackgroundEventMetrics` 增计数） |
-| B6 | 会话收尾接线 + 全量回归 | 关会话不残留；测试基线全绿 |
+| B1 ✅ | `ToolResultState` + 两个字段 + 序列化测试 | JSON 往返保真；`Completed` 不写字段（默认省略） |
+| B2 ✅ | `IToolTaskHost` + `ToolTaskHost` + 单测（完成/失败/取消/会话清理） | 任务终态可查，取消立即生效，无泄漏（7 条单测） |
+| B3 ✅ | `tool_task_output/cancel/list` 三个工具 + 安全分类 + 参数校验 | 工具树可见（system 组 75），`--list` 能查到在跑任务（6 条单测） |
+| B4 ✅ | `QueryEngine` 接线：策略分流 + Backend 起托管 + Bounded 预算转托管 | Backend 工具返回 Pending；Bounded 到点转托管不杀（4 条单测） |
+| B5 ✅ | 复用 `WakeReason.BackgroundTaskCompleted`（同类事件不另开冷却档）+ 模板 + 一次性回灌 | 事件文本锚定 task_id，只唤醒一次（1 条单测） |
+| B6 ✅ | 会话收尾接线（GUI `StopSessionBackgroundWorkAsync` → `CancelSession`）+ 全量回归 | 关会话不残留；测试基线全绿 |
 
 ### 8.7 风险（写清楚，避免实现时才发现）
 
@@ -265,3 +265,5 @@ public sealed record ToolResult {
 3. **GUI 展示**：Pending 需要在运行面板出现一行（否则用户看不到"它还在跑"），复用 0172 的后台面板。
 4. **测试基线漂移**：把 255 个工具改成分流后，所有"工具立即返回结果"的既有测试都可能要显式传 sync 覆盖。
 4. P5b 句柄命名：新增 `tool_task_{output,cancel,list}`，还是复用 `shell_background_*`（后者语义是"进程"，前者是"任意工具调用"）。
+
+

@@ -77,7 +77,7 @@ groups:
     tool_ids: ["??", "add-dir", "advisor", "agents", "analyze", "assistant", "branch", "bridge", "bridge-kick", "brief", "btw", "buddy", "chrome", "clear", "code-index", "color", "commit", "compact", "config", "context", "copy", "cost", "debuglog", "desktop", "diag", "diff", "doctor", "effort", "env", "execute", "exit", "export", "extra-usage", "falv", "fast", "feedback", "files", "fork", "generate", "goal", "heapdump", "help", "history", "hooks", "ide", "init", "insights", "install", "install-github-app", "login", "logout", "mcp", "memory", "mobile", "model", "oauth-refresh", "peers", "permissions", "plan", "plugin", "privacy-settings", "proactive", "profile", "quit", "rate-limit-options", "release-notes", "rename", "reset-config", "resume", "review", "rewind", "sampling", "sandbox-toggle", "security-review", "session", "share", "simple", "skills", "stats", "status", "statusline", "stickers", "summary", "switch", "tag", "tasks", "theme", "thinkback", "tools", "trust", "ultraplan", "upgrade", "usage", "vendor", "version", "vim", "voice", "workflows", "worktree"]
   - id: system
     exe: jcc-tool-system
-    tools: 72
+    tools: 75
     local: 22
     delegate: 0
     blurb: "配置读写、代理消息与生命周期、诊断、cron 与遥测"

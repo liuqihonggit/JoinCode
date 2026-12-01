@@ -700,6 +700,11 @@ internal sealed class JccChatSession : IJccChatSession {
     public async Task StopSessionBackgroundWorkAsync(CancellationToken cancellationToken = default) {
         if (cancellationToken.IsCancellationRequested)
             return;
+
+        // ADR 0173 P5b-B6：托管工具任务也按会话收尾 —— 只停子进程是不够的，
+        // 工具调用已经被托管到后台时它不在 SessionToolMap 里，那一层杀不到它。
+        CancelManagedToolTasks();
+
         if (_services.GetService<Services.SystemActuator.SessionToolMap>() is not { } toolMap)
             return;
 
@@ -707,6 +712,20 @@ internal sealed class JccChatSession : IJccChatSession {
         var killed = toolMap.KillAll();
         if (killed > 0) {
             App.LogDiag($"[JccChatSession] 会话关闭，终止 {killed} 个仍在运行的工具子进程");
+        }
+    }
+
+    /// <summary>终止本会话仍在跑的后台工具任务 — 报文按会话号寻址，不牵连其它会话。</summary>
+    private void CancelManagedToolTasks() {
+        var sessionId = _services.GetService<IChatContextManager>()?.SessionId;
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return;
+        if (_services.GetService<IToolTaskHost>() is not { } taskHost)
+            return;
+
+        var cancelled = taskHost.CancelSession(sessionId);
+        if (cancelled > 0) {
+            App.LogDiag($"[JccChatSession] 会话关闭，取消 {cancelled} 个后台工具任务");
         }
     }
 

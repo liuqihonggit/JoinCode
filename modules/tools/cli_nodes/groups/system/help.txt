@@ -1,4 +1,4 @@
-jcc-tool-system — system 工具分组（72 个工具）
+jcc-tool-system — system 工具分组（75 个工具）
 
 用法:
   jcc-tool-system.exe <工具名> [参数...]
@@ -78,6 +78,9 @@ jcc-tool-system — system 工具分组（72 个工具）
   memory_list_team_paths             List team memory paths
   memory_remove_team_path            Remove a team memory path
   memory_scan_team                   Scan team shared memories
+  tool_task_output                   Read the result of a background tool task; waits by default
+  tool_task_cancel                   Cancel a running background tool task
+  tool_task_list                     List background tool tasks and their status
 
 单个工具的参数说明:
 

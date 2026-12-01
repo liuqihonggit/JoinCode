@@ -6,18 +6,13 @@ namespace Core.Prompts.Sections;
 [PromptSection(Name = "away_summary")]
 public static class AwaySummarySection {
     /// <summary>
-    /// 获取 away_summary 部分内容；用户离开期间的活动摘要，无摘要时返回 null。
+    /// 获取 away_summary 部分内容；用户离开期间的活动摘要，无摘要时返回 null
+    /// （正文见 resources/prompts/sections/agent/away_summary.yml）。
     /// </summary>
     public static string? GetContent() {
         var summary = PromptConfigSnapshot.Current.AwaySummary;
         if (string.IsNullOrEmpty(summary)) return null;
-        return $"""
-<away_summary>
-用户之前离开了会话，以下是离开期间的活动摘要：
-{summary}
-请基于此摘要继续对话，无需重复已处理的内容。
-</away_summary>
-""";
+        return SectionResources.Render("away_summary", ("summary", summary));
     }
 
     /// <summary>

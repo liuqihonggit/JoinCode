@@ -1,0 +1,9 @@
+name: summarize_tool_results
+kind: section
+category: tools
+description: 工具结果总结要求
+version: 1
+content: |-
+  # 工具结果总结
+
+  处理工具结果时，在回复中写下您稍后可能需要的任何重要信息，因为原始工具结果可能会在之后被清除。

@@ -1,0 +1,16 @@
+name: mcp_server
+kind: section
+category: tools
+description: 已连接 MCP 服务器说明（服务器清单由 C# 注入）
+version: 1
+params:
+  - server
+blocks:
+  title: |-
+    # MCP服务器说明
+  source_note: |-
+    以下MCP服务器已提供关于如何使用其工具和资源的说明：
+  server_name: |-
+    ## {{server}}
+  server_note: |-
+    [服务器 {{server}} 的说明将在连接时加载]

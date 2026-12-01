@@ -6,16 +6,12 @@ namespace Core.Prompts.Sections;
 [PromptSection(Name = "summarize_tool_results")]
 public static class SummarizeToolResultsSection {
     /// <summary>
-    /// 创建工具结果总结 Section 实例（内容缓存）。
+    /// 创建工具结果总结 Section 实例（内容缓存；
+    /// 正文见 resources/prompts/sections/tools/summarize_tool_results.yml）。
     /// </summary>
     /// <returns>工具结果总结 Section 实例。</returns>
     public static SystemPromptSection Create() {
-        return SystemPromptSection.Cached("summarize_tool_results", () => {
-            return """
-# 工具结果总结
-
-处理工具结果时，在回复中写下您稍后可能需要的任何重要信息，因为原始工具结果可能会在之后被清除。
-""";
-        });
+        return SystemPromptSection.Cached("summarize_tool_results",
+            () => SectionResources.Content("summarize_tool_results"));
     }
 }

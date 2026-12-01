@@ -37,7 +37,10 @@ STRICT_EXEMPT = {
     "template": {
         "mcp_workflow": "正文由本地化 StringKey（L.T）驱动，不是 C# 字面量",
     },
-    "section": {},
+    "section": {
+        "output_style": "正文全部委托给 explanatory/learning 段落或外部 output-styles 文件，无自有字面量",
+        "team_tools": "正文由 TeamCreateToolPrompt/TeamDeleteToolPrompt/SendMessageToolPrompt 拼接，无自有字面量",
+    },
 }
 
 

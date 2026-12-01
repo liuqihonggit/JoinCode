@@ -5,6 +5,9 @@ namespace IO.FileSystem;
 /// </summary>
 [Register(typeof(IFileSystem), ServiceLifetime.Singleton)]
 public sealed partial class PhysicalFileSystem : ServiceEntity, IFileSystem {
+    /// <summary>真实磁盘跨进程可见 — 文件租约需要跨进程互斥。</summary>
+    public bool IsProcessShared => true;
+
     // === File 写操作 ===
     // 统一原则：所有写操作用 FileShare.ReadWrite，允许并发读取者，避免跨进程/同进程读-写冲突。写-写互斥由调用方的原子文件租约保护。
 

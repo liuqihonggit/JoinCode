@@ -12,19 +12,20 @@ namespace Dream.Tests;
 /// 这里用真 <see cref="FileOperationService"/> + 内存文件系统承载内容，靠「必须 5 秒内写完」把自锁钉住。
 /// </para>
 /// <para>
-/// 存储目录必须是**真实可写**路径（<see cref="Path.GetTempPath"/> 下的唯一子目录）：
-/// 跨进程租约是 <c>{目标路径}.jcclease</c>，由 <c>CrossProcessLock</c> 用 <c>FileMode.CreateNew</c>
-/// 在目标文件同目录原子创建，走的是**物理**文件系统而不是这里的注入 fs。
-/// 用 <c>/dream-xxx</c> 这类盘根路径在 Windows 上是能过的（普通用户默认可在盘根建目录），
-/// 在 Linux 上 <c>/</c> 只有 root 可写 —— 租约创建失败后 <c>FileWriter</c> 把异常吞成
-/// <c>FailureResult</c>，断言只看得到「文件没落盘」，看起来像持久化坏了（CI 上真实踩到）。
+/// 租约锚点跟随内容所在的文件系统（<see cref="IFileSystem.IsProcessShared"/>）：内存文件系统不跨进程共享，
+/// 只做进程内占位，因此这条用例检查的正是「同一条 async 链自己等自己」——外层持锁再让内层抢同一 key
+/// 会被 <c>InProcessLeaseRegistry</c> 立即拒绝，而不是等满超时。
+/// </para>
+/// <para>
+/// 路径仍取 <see cref="Path.GetTempPath"/> 下的真实可写目录：真机/物理文件系统下租约文件是
+/// <c>{目标路径}.jcclease</c>，需要目标目录真实存在；无论租约走物理还是进程内，这条用例都成立。
 /// </para>
 /// </summary>
 [Collection(RealFileLockCollection.Name)]
 [SuppressMessage(
     "FileSystemAbstraction",
     "JCC9001",
-    Justification = "跨进程租约必须落真实磁盘（.jcclease 用 CreateNew 与目标同目录），内存 fs 下拿不到真锁；用完删掉唯一临时目录")]
+    Justification = "用真实可写临时目录作为路径锚点（物理文件系统下 .jcclease 需与目标同目录）；内容写入注入的内存 fs，用完删掉该目录")]
 public sealed class DreamTaskPersistenceRealLockTests {
     [Fact]
     public async Task SaveAsync_WithRealFileOperationService_CompletesWithoutSelfDeadlock() {

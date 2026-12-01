@@ -5,10 +5,12 @@ namespace AsyncFileLock;
 /// <para>第1层：<see cref="InProcessLeaseRegistry"/> 原子占位 — 同进程并发获取按退避轮询排队，替代原 SemaphoreSlim(1,1)。</para>
 /// <para>第2层：<see cref="CrossProcessLock"/> 原子文件租约（CreateNew + token + TTL + 心跳）— 跨进程互斥，进程崩溃后 TTL 到期可接管。</para>
 /// <para>获取顺序：先进程内占位再跨进程租约；释放顺序相反。</para>
+/// <para>当调用方显式传入 <c>fs</c> 且该文件系统不跨进程共享（<see cref="IFileSystem.IsProcessShared"/> 为 false，
+/// 内存/虚拟实现）时，只保留第 1 层进程内占位 — 跨进程租约在那里没有意义。</para>
 /// <para>日志：获取/释放记录 token 与租约文件路径，多进程竞争时间线可审计。</para>
 /// </summary>
 public sealed class NamedMutexMailboxLock : IAsyncDisposable {
-    private readonly CrossProcessLock _lease;
+    private readonly CrossProcessLock? _lease;
     private readonly string _registryKey;
     private readonly ILogger? _logger;
     private int _disposed;
@@ -16,7 +18,7 @@ public sealed class NamedMutexMailboxLock : IAsyncDisposable {
     /// <summary>已锁定的文件绝对路径</summary>
     public string FilePath { get; }
 
-    private NamedMutexMailboxLock(CrossProcessLock lease, string registryKey, string filePath, ILogger? logger) {
+    private NamedMutexMailboxLock(CrossProcessLock? lease, string registryKey, string filePath, ILogger? logger) {
         _lease = lease;
         _registryKey = registryKey;
         FilePath = filePath;
@@ -60,8 +62,17 @@ public sealed class NamedMutexMailboxLock : IAsyncDisposable {
         await InProcessLeaseRegistry.ClaimAsync(lockKey, timeout, cancellationToken, flowIds).ConfigureAwait(false);
 
         try {
-            var lease = await CrossProcessLock.AcquireAsync(lockKey, timeout, cancellationToken, logger, fs).ConfigureAwait(false);
-            logger?.LogDebug("NamedMutexMailboxLock acquired: {FilePath} token={Token}", fullPath, lease.Token);
+            // 跨进程租约只在跨进程共享的存储上有意义：内存/虚拟文件系统另一个进程看不到这些字节，
+            // 在那里写租约文件既无互斥作用，又会因为「内存流不可追加 / 目录不存在」把写入整条拖挂
+            // （CI 上真实踩到：注入内存 fs 的路径 /test/xx.txt 在 Linux 上连目录都建不出来）。
+            CrossProcessLock? lease = null;
+            if (fs is null || fs.IsProcessShared) {
+                lease = await CrossProcessLock.AcquireAsync(lockKey, timeout, cancellationToken, logger, fs).ConfigureAwait(false);
+                logger?.LogDebug("NamedMutexMailboxLock acquired: {FilePath} token={Token}", fullPath, lease.Token);
+            } else {
+                logger?.LogDebug("NamedMutexMailboxLock acquired (进程内): {FilePath}", fullPath);
+            }
+
             return new NamedMutexMailboxLock(lease, lockKey, fullPath, logger);
         } catch {
             InProcessLeaseRegistry.Release(lockKey);
@@ -83,7 +94,7 @@ public sealed class NamedMutexMailboxLock : IAsyncDisposable {
     public void Release() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
 
-        _lease.Dispose();
+        _lease?.Dispose();
         InProcessLeaseRegistry.Release(_registryKey);
         _logger?.LogDebug("NamedMutexMailboxLock released: {FilePath}", FilePath);
     }

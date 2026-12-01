@@ -28,15 +28,17 @@ internal sealed class FileLock : System.IAsyncDisposable {
     /// <param name="timeout">获取锁的超时时间</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <param name="logger">可选日志记录器</param>
+    /// <param name="fs">业务文件所在的文件系统（租约文件写在同一处；null 走默认物理文件系统）</param>
     /// <returns>已获取的文件锁实例</returns>
     public static Task<FileLock> AcquireAsync(
         string filePath,
         TimeSpan timeout,
         CancellationToken cancellationToken = default,
-        ILogger? logger = null) {
+        ILogger? logger = null,
+        IFileSystem? fs = null) {
         // 必须在调用方 ExecutionContext 上同步压栈；放进 async 方法里压栈不会回传给调用方。
         var flow = LeaseFlowContext.Enter();
-        return AcquireCoreAsync(filePath, timeout, cancellationToken, logger, flow);
+        return AcquireCoreAsync(filePath, timeout, cancellationToken, logger, fs, flow);
     }
 
     private static async Task<FileLock> AcquireCoreAsync(
@@ -44,10 +46,11 @@ internal sealed class FileLock : System.IAsyncDisposable {
         TimeSpan timeout,
         CancellationToken cancellationToken,
         ILogger? logger,
+        IFileSystem? fs,
         LeaseFlowNode flow) {
         try {
             var inner = await NamedMutexMailboxLock
-                .AcquireAsync(filePath, timeout, cancellationToken, logger, null, flow.ActiveIds())
+                .AcquireAsync(filePath, timeout, cancellationToken, logger, fs, flow.ActiveIds())
                 .ConfigureAwait(false);
             return new FileLock(inner, flow);
         } catch {

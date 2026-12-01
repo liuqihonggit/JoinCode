@@ -6,6 +6,16 @@ namespace JoinCode.Abstractions.Interfaces;
 /// <para>测试环境: InMemoryFileSystem (纯内存, 0磁盘IO)</para>
 /// </summary>
 public interface IFileSystem {
+    /// <summary>
+    /// 该文件系统是否是**跨进程共享**的存储（真实磁盘 / 网络盘 / 映射盘为 true）。
+    /// <para>
+    /// 用途：决定「跨进程文件租约」是否有意义。另一个进程看不到的存储（内存实现）上，
+    /// 租约退化成本进程互斥就够；在那里写租约文件只会自欺欺人，还会因为
+    /// 内存流不可追加 / 目录不存在而把正常写入整条拖挂。
+    /// </para>
+    /// </summary>
+    bool IsProcessShared { get; }
+
     // === File 写操作 ===
 
     /// <summary>异步写入文件全部文本 — 对齐 File.WriteAllTextAsync</summary>

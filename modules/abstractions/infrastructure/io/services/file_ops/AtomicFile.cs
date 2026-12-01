@@ -39,7 +39,7 @@ internal static class AtomicFile {
     internal static async Task<FileSnapshot> ReadSnapshotAsync(IFileSystem fs, string path, CancellationToken ct) {
         if (!fs.FileExists(path)) return FileSnapshot.Empty;
 
-        var lease = await FileLockService.AcquireAsync(path, LeaseTimeout, ct).ConfigureAwait(false);
+        var lease = await FileLockService.AcquireAsync(path, LeaseTimeout, fs, ct).ConfigureAwait(false);
         if (!lease.Success) {
             throw new TimeoutException($"[INF016] 获取锁超时: {path}");
         }
@@ -62,7 +62,7 @@ internal static class AtomicFile {
 
     /// <summary>原子写入：持租约写临时文件，再 rename 覆盖目标。失败清理临时文件。</summary>
     internal static async Task WriteAsync(IFileSystem fs, string path, string content, Encoding encoding, CancellationToken ct) {
-        var lease = await FileLockService.AcquireAsync(path, LeaseTimeout, ct).ConfigureAwait(false);
+        var lease = await FileLockService.AcquireAsync(path, LeaseTimeout, fs, ct).ConfigureAwait(false);
         if (!lease.Success) {
             throw new TimeoutException($"[INF017] 获取锁超时: {path}");
         }
@@ -83,7 +83,7 @@ internal static class AtomicFile {
     internal static async Task<bool> DeleteAsync(IFileSystem fs, string path, CancellationToken ct) {
         if (!fs.FileExists(path)) return false;
 
-        var lease = await FileLockService.AcquireAsync(path, LeaseTimeout, ct).ConfigureAwait(false);
+        var lease = await FileLockService.AcquireAsync(path, LeaseTimeout, fs, ct).ConfigureAwait(false);
         if (!lease.Success) {
             throw new TimeoutException($"[INF018] 获取锁超时: {path}");
         }
@@ -97,7 +97,7 @@ internal static class AtomicFile {
 
     /// <summary>持源/目标双租约复制（覆盖目标）。</summary>
     internal static async Task CopyAsync(IFileSystem fs, string source, string dest, CancellationToken ct) {
-        var lease = await FileLockService.AcquireBatchAsync([source, dest], LeaseTimeout, ct).ConfigureAwait(false);
+        var lease = await FileLockService.AcquireBatchAsync([source, dest], LeaseTimeout, fs, ct).ConfigureAwait(false);
         if (!lease.Success) {
             throw new TimeoutException($"[INF019] 获取锁超时: {source} -> {dest}");
         }
@@ -109,7 +109,7 @@ internal static class AtomicFile {
 
     /// <summary>持源/目标双租约移动（覆盖目标）。</summary>
     internal static async Task MoveAsync(IFileSystem fs, string source, string dest, CancellationToken ct) {
-        var lease = await FileLockService.AcquireBatchAsync([source, dest], LeaseTimeout, ct).ConfigureAwait(false);
+        var lease = await FileLockService.AcquireBatchAsync([source, dest], LeaseTimeout, fs, ct).ConfigureAwait(false);
         if (!lease.Success) {
             throw new TimeoutException($"[INF020] 获取锁超时: {source} -> {dest}");
         }

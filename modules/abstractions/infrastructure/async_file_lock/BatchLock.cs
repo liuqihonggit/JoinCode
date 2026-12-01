@@ -112,12 +112,33 @@ public static class FileLockService {
         IClockService? clock = null) {
         // 在调用方 ExecutionContext 上同步压栈，使「外层持锁 → 内层再取锁」的同链调用可被识别。
         var flow = LeaseFlowContext.Enter();
-        return AcquireBatchCoreAsync(filePaths, timeout, cancellationToken, clock, flow);
+        return AcquireBatchCoreAsync(filePaths, timeout, null, cancellationToken, clock, flow);
+    }
+
+    /// <summary>
+    /// 批量获取文件锁 — 租约文件与业务文件落在同一文件系统。
+    /// </summary>
+    /// <param name="filePaths">要锁定的文件路径列表</param>
+    /// <param name="timeout">超时时间</param>
+    /// <param name="fs">业务文件所在的文件系统；租约文件写到同一处，
+    /// 否则注入的内存/虚拟文件系统会与默认物理文件系统分叉，见 TASK159 §5.3</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="clock">时钟服务</param>
+    /// <returns>批量锁获取结果</returns>
+    public static Task<BatchLockResult> AcquireBatchAsync(
+        IReadOnlyList<string> filePaths,
+        TimeSpan timeout,
+        IFileSystem? fs,
+        CancellationToken cancellationToken = default,
+        IClockService? clock = null) {
+        var flow = LeaseFlowContext.Enter();
+        return AcquireBatchCoreAsync(filePaths, timeout, fs, cancellationToken, clock, flow);
     }
 
     private static async Task<BatchLockResult> AcquireBatchCoreAsync(
         IReadOnlyList<string> filePaths,
         TimeSpan timeout,
+        IFileSystem? fs,
         CancellationToken cancellationToken,
         IClockService? clock,
         LeaseFlowNode flow) {
@@ -146,7 +167,7 @@ public static class FileLockService {
                 }
 
                 try {
-                    var fileLock = await FileLock.AcquireAsync(filePath, remaining, cancellationToken)
+                    var fileLock = await FileLock.AcquireAsync(filePath, remaining, cancellationToken, fs: fs)
                         .ConfigureAwait(false);
                     acquired.Add(fileLock);
                 } catch (TimeoutException) {
@@ -186,6 +207,24 @@ public static class FileLockService {
         CancellationToken cancellationToken = default,
         IClockService? clock = null) {
         return AcquireBatchAsync([filePath], timeout, cancellationToken, clock);
+    }
+
+    /// <summary>
+    /// 获取单个文件的锁 — 租约文件与业务文件落在同一文件系统。
+    /// </summary>
+    /// <param name="filePath">文件路径</param>
+    /// <param name="timeout">超时时间</param>
+    /// <param name="fs">业务文件所在的文件系统</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <param name="clock">时钟服务</param>
+    /// <returns>批量锁获取结果（单元素）</returns>
+    public static Task<BatchLockResult> AcquireAsync(
+        string filePath,
+        TimeSpan timeout,
+        IFileSystem? fs,
+        CancellationToken cancellationToken = default,
+        IClockService? clock = null) {
+        return AcquireBatchAsync([filePath], timeout, fs, cancellationToken, clock);
     }
 
     private static async ValueTask ReleaseAllReverse(List<FileLock> acquired, ILogger? logger = null) {

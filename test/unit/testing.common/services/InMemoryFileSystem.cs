@@ -49,6 +49,9 @@ public sealed class InMemoryFileSystem : IFileSystem {
     private readonly ConcurrentDictionary<string, AsyncGate> _editGates = new();
     private string _currentDirectory = "/test";
 
+    /// <summary>纯内存 — 另一个进程看不到这些字节，跨进程租约无意义。</summary>
+    public bool IsProcessShared => false;
+
     public InMemoryFileSystem() {
         _directories[string.Empty] = _root;
         _directories[NormalizePath(_currentDirectory)] = new InMemoryDirectoryEntry { FullPath = NormalizePath(_currentDirectory) };

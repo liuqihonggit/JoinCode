@@ -119,4 +119,30 @@ public sealed class AtomicFileAcceptanceTests {
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    /// <summary>
+    /// 租约必须跟随注入的文件系统 — 这是 CI 上真实红过的回归点：
+    /// AtomicFile 曾用默认物理文件系统加租约、内容却写进注入的 IFileSystem，
+    /// 内存文件系统测试里路径形如 /test/x.txt，Linux 上 /test 不可写 → 整条写入失败。
+    /// </summary>
+    [Fact]
+    public async Task LeaseFollowsInjectedFileSystem_LeavesNoPhysicalArtifacts() {
+        // 唯一目录名：若租约走默认物理文件系统，磁盘上必然出现该目录
+        var marker = "__jcc_lease_fs_" + Guid.NewGuid().ToString("N");
+        var virtualPath = "/" + marker + "/payload.txt";
+        var physicalDir = Path.GetDirectoryName(Path.GetFullPath(virtualPath))
+            ?? throw new InvalidOperationException("虚拟路径缺少父目录，测试前置条件不成立");
+        await using var fs = new InMemoryFileSystem();
+
+        try {
+            await AtomicFile.WriteAsync(fs, virtualPath, NewPayload(1), AtomicFile.Utf8NoBom, CancellationToken.None)
+                .ConfigureAwait(true);
+
+            (await fs.ReadAllTextAsync(virtualPath).ConfigureAwait(true)).Should().Be(NewPayload(1));
+            fs.FileExists(virtualPath + ".jcclease").Should().BeFalse("租约释放后不得残留");
+            Directory.Exists(physicalDir).Should().BeFalse("租约文件必须写在注入的文件系统里，不得落到物理磁盘");
+        } finally {
+            if (Directory.Exists(physicalDir)) Directory.Delete(physicalDir, recursive: true);
+        }
+    }
 }

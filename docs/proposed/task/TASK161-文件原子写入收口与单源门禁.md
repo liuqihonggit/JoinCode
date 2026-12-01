@@ -57,6 +57,46 @@ TASK160 修掉的 Delete 自锁，根因不是锁本身，而是同一套「取�
   `Verify-NoLockPrimitives.py` 通过（28 文件 64 处，与基线一致）；
   `Verify-StyleGate.py` 总计 1822，与基线一致。
 
+## CI 红修复：租约锚点必须跟随内容所在的文件系统（2026-12-01）
+
+首批 PR 的 `Unit - abstractions` 红了 4 例，全在 `FileOperationServiceMetadataTests`。
+根因不是锁，是 **TASK159 §5.3 那个遗留被我扩散了**：`AtomicFile` 用默认物理文件系统加租约，
+内容却写进注入的 `IFileSystem`。测试用内存文件系统 + `/test/x.txt`，Linux 上 `/test` 不可写
+→ 加租约抛异常 → 被 `FileOperationService` 吞成 `FailureResult` → 断言只看得到「没写成」。
+Windows 本地跑不出来（`/test` 映射到盘根，普通用户可建目录），所以上一批漏掉，因为
+本地只跑了 4 个项目、没跑 `Infra.Services.Tests`。
+
+修法（不是把测试期望改掉）：
+
+1. `IFileSystem` 新增 `IsProcessShared`：真实磁盘/网络盘 `true`，内存实现 `false`。
+   它回答的是「跨进程租约在这里有没有意义」——另一个进程看不到的字节，加跨进程锁是自欺欺人。
+2. `FileLockService` / `FileLock` 新增携带 `IFileSystem` 的重载（保留原签名，避免未重编程序集
+   `MissingMethodException`），`AtomicFile` 把注入的 `fs` 一路传下去。
+3. `NamedMutexMailboxLock`：`fs` 非共享时只保留进程内占位，跳过 `CrossProcessLock`。
+   一处判断，同时解决两个方向的问题——物理盘仍有跨进程互斥，内存 fs 不再去建不存在的目录
+   （两者都实测过：内存 fs 的 `CreateStream` 返回不可追加的 `MemoryStream`，
+   租约心跳 `Memory stream is not expandable`，会把写入整条拖挂）。
+4. 新增反证测试 `AtomicFileAcceptanceTests.LeaseFollowsInjectedFileSystem_LeavesNoPhysicalArtifacts`：
+   唯一的虚拟目录名下写文件，断言磁盘上不出现该目录。**已确认对旧实现变红**
+   （`Expected Directory.Exists(physicalDir) to be False, but found True`），修复后转绿。
+
+回归（`Unit - abstractions` job 的全部 9 个项目）：
+
+| 项目 | 结果 |
+|------|------|
+| `Infra.IO.Tests` | 335（原 334 + 新增 1） |
+| `Infra.Services.Tests` | 437（原先红 4 例） |
+| `Infra.Utils.Tests` | 563 |
+| `Abs.Core / Abs.Ai / Abs.Guard / Abs.Hands` | 467 / 104 / 107 / 65 |
+| `BclBridge.Tests` | 41 |
+| `AsyncLock.Tests` | 546 |
+
+另跑 `Dream.Tests` 221、`Agents.Tests` 646，全绿；三道门禁与基线一致（StyleGate 1822、
+锁原语 28 文件 64 处、原子写入 5 处全在 `AtomicFile`）。
+
+教训（写进门禁口径之外的操作纪律）：**改了 `IFileSystem` / 锁设施，回归要按 CI job 的项目清单跑，
+不能凭「我记得相关的都跑了」**——这次就是漏了 `Infra.Services.Tests` 这一份。
+
 ## 未做（下一步可选）
 
 锁设施本身（`FileLock` / `BatchLock` / `FileLockService` / `NamedMutexMailboxLock`，

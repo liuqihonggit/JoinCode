@@ -75,6 +75,10 @@ public sealed partial class AgentBackgroundSpawnMiddleware : ServiceEntity, IAge
         // 后台模式: 使用原有 SpawnAgentAsync（fire-and-forget）
         var agent = await _agentService.SpawnAgentAsync(spawnOptions, ct).ConfigureAwait(false);
 
+        // 前台只做展示：后台 spawn 也必须即时发射 AgentStarted，
+        // 否则默认后台之后 GUI 运行面板看不到这一行（fork/teammate 路径早已即时发射）
+        EmitAgentStarted(agent, context);
+
         // 有界同步等待：短任务照旧把结果还给主代理，长任务立刻交还句柄（ADR 0172 P4）
         if (await TryAwaitCompletionAsync(agent.Id, ct).ConfigureAwait(false) is { } completed) {
             var completedText = new StringBuilder();
@@ -159,4 +163,18 @@ public sealed partial class AgentBackgroundSpawnMiddleware : ServiceEntity, IAge
         SyncWaitBudget.TotalMinutes >= 1
             ? $"{(int)SyncWaitBudget.TotalMinutes}m{SyncWaitBudget.Seconds}s"
             : $"{SyncWaitBudget.TotalSeconds:0}s";
+
+    /// <summary>
+    /// 向主事件流即时发射 AgentStarted — 无通道作用域（CLI 纯文本等无展示消费方）时自然跳过；
+    /// 子代理内部活动不回流（后台只交终态/通知），但"这一行存在"必须可见
+    /// </summary>
+    private static void EmitAgentStarted(JoinCode.Abstractions.Interfaces.AgentInfo agent, AgentToolContext context) {
+        var name = context.Name ?? agent.Variant?.ToValue() ?? "subagent";
+        JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel.Current?.Emit(
+            JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
+                agent.Id,
+                name: name,
+                description: agent.Description,
+                role: agent.Role.ToValue()));
+    }
 }

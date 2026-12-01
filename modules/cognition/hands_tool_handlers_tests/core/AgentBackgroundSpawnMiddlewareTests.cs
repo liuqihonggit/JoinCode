@@ -95,6 +95,25 @@ public sealed class AgentBackgroundSpawnMiddlewareTests {
             JoinCode.Abstractions.Security.BackgroundExecutionPolicy.AllowedTools);
     }
 
+    /// <summary>
+    /// 默认后台也必须即时发射 AgentStarted — 前台只做展示，面板得先看到这一行；
+    /// 内部活动不回流，只交终态/通知（ADR 0172 P4）
+    /// </summary>
+    [Fact]
+    public async Task Default_Background_Should_Emit_AgentStarted() {
+        var harness = CreateSut(completed: false);
+        harness.Sut.SyncWaitBudget = TimeSpan.FromMilliseconds(50);
+        var channel = new JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel();
+        using var scope = channel.EnterScope();
+
+        await harness.Sut.InvokeAsync(CreateContext(runInBackground: null), (_, _) => Task.CompletedTask, CancellationToken.None);
+
+        var drained = channel.TryDrain();
+        drained.Should().ContainSingle("后台 spawn 只该补一条启动事件，不该夹带内部活动");
+        drained[0].Type.Should().Be(JoinCode.Abstractions.LLM.Chat.ChatStreamEventType.AgentStarted);
+        drained[0].AgentId.Should().Be("ag-1");
+    }
+
     private static Harness CreateSut(bool completed) {
         var spawns = new List<JoinCode.Abstractions.Interfaces.AgentSpawnOptions>();
         var agentService = new Mock<JoinCode.Abstractions.Interfaces.IAgentService>();

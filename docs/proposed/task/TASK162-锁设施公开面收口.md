@@ -68,9 +68,12 @@ TASK161 把「取租约 → 临时文件 → rename」收口到 `AtomicFile`，�
 门禁：`Verify-StyleGate` 总计 1825，与改动前（`git stash push -u` 后实测）逐项一致；
 `Verify-NoLockPrimitives` 28 文件 64 处，与基线一致；`Verify-AtomicFileSingleWriter` 通过（租约点仅 2 处，都在 AtomicFile）。
 
-## 5. 未做
+## 5. 未做与后续裁决
 
-- `NamedMutexMailboxLock` 这个名字已不准确（没有 mailbox），但改名要动 7 个调用点与 4 处文档，
-  与防死锁无关，单独一批做。
+- `NamedMutexMailboxLock` 这个名字已不准确（没有 mailbox），改名要动 7 个调用点与 4 处文档。
+  **本轮裁决：不做**。只在类型 XML 注释里说明历史名，避免为命名债扩大防死锁改动的回归面。
 - `CrossProcessLock` 368 行未简化；若将来要削，需要真实多进程矩阵验收（两 exe 抢同一文件、kill 后立即重抢、跨卷 move）。
-- `MailboxActor.MarkAsReadCoreAsync` 锁外读全量、锁内覆盖重写，中间窗口的追加会丢——数据正确性问题，与本批无关。
+  **本轮裁决：不重写**，只重跑 `--selftest-crossproc` 确认 TASK162 未破坏 B5 验收。
+- `MailboxActor.MarkAsReadCoreAsync` 锁外读全量、锁内覆盖重写、中间窗口的追加会丢：已在后续批次 #136 修复。
+  `crossProcess=true` 时租约提前到 `FileExists` 与读全量之前，读-改-写全程同一把租约；
+  租约同时跟随注入的 `IFileSystem`。红测试 `MailboxActorLostUpdateTests` 先复现丢消息，修后转绿。

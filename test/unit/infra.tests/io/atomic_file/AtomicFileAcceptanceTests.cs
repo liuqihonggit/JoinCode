@@ -121,6 +121,39 @@ public sealed class AtomicFileAcceptanceTests {
     }
 
     /// <summary>
+    /// Linux 上大小写不同的路径是不同文件；MultiLease 不得按 OrdinalIgnoreCase 把目标路径折叠掉。
+    /// 红场在 Linux CI：旧实现只锁源路径，目标路径已被外部租约占用仍会复制成功。
+    /// Windows 上大小写不敏感、去重本就正确，因此跳过。
+    /// </summary>
+    [Fact]
+    public async Task CopyWithCaseDifferingPaths_LocksBothPathsOnCaseSensitiveFileSystem() {
+        if (OperatingSystem.IsWindows()) return;
+
+        var dir = CreateSandboxDir();
+        var source = Path.Combine(dir, "payload.txt");
+        var dest = Path.Combine(dir, "PAYLOAD.TXT");
+        await using var fs = new PhysicalFileSystem();
+
+        try {
+            await fs.WriteAllTextAsync(source, NewPayload(1), AtomicFile.Utf8NoBom, CancellationToken.None)
+                .ConfigureAwait(true);
+
+            using var external = await CrossProcessLock
+                .AcquireAsync(Path.GetFullPath(dest), TimeSpan.Zero, CancellationToken.None, fs: fs)
+                .ConfigureAwait(true);
+
+            Func<Task> act = async () => await AtomicFile
+                .CopyAsync(fs, source, dest, CancellationToken.None)
+                .ConfigureAwait(true);
+
+            await act.Should().ThrowAsync<TimeoutException>("目标路径也必须被租约覆盖")
+                .ConfigureAwait(true);
+        } finally {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    /// <summary>
     /// 租约必须跟随注入的文件系统 — 这是 CI 上真实红过的回归点：
     /// AtomicFile 曾用默认物理文件系统加租约、内容却写进注入的 IFileSystem，
     /// 内存文件系统测试里路径形如 /test/x.txt，Linux 上 /test 不可写 → 整条写入失败。

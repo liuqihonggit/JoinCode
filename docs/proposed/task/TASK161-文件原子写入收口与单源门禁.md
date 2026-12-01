@@ -97,9 +97,12 @@ Windows 本地跑不出来（`/test` 映射到盘根，普通用户可建目录�
 教训（写进门禁口径之外的操作纪律）：**改了 `IFileSystem` / 锁设施，回归要按 CI job 的项目清单跑，
 不能凭「我记得相关的都跑了」**——这次就是漏了 `Infra.Services.Tests` 这一份。
 
-## 未做（下一步可选）
+## 后续进展
 
-锁设施本身（`FileLock` / `BatchLock` / `FileLockService` / `NamedMutexMailboxLock`，
-849 行、5 个公开类型）未删。第二步可把 5 个类型合并为一个 `FileLease`，
-并让 copy/move 只锁目标路径（源码里不再有「同时持两把锁」，锁序死锁结构性消失）。
-它影响 6 个模块与 10 处测试，需单独一批回归，不与本次收口混在一起。
+本节原列「5 个公开类型合并为 `FileLease`」为下一步可选项，已由 TASK162 完成：
+`FileLock` / `BatchLock` / `BatchLockResult` / `FileLockService` 归档，公开类型收敛为
+`NamedMutexMailboxLock` 一个；多路径租约由 internal `MultiLease` 统一排序并共享超时预算。
+TASK162 §5 记录了当时未做的命名重命名与 `CrossProcessLock` 简化，本轮决定不做（命名纯债务、租约重写风险大于收益）。
+后续批次又收紧了三处租约语义：`MultiLease` 按操作系统选路径比较器（Linux 上不再折叠大小写不同的路径）、
+进程内占位与跨进程租约共享单一超时预算（不再 2×timeout）、继承流兄弟任务按保守同链重入处理并补测试。
+`MailboxActor` 的跨进程标记已读也改为从读取开始持租约，消除读-改-写窗口丢追加。

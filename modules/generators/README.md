@@ -24,7 +24,6 @@
 | [McpToolDispatch.Generator](mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj) | 源码生成器 |
 | [ParamMetadata.Generator](param_metadata_generator/ParamMetadata.Generator.csproj) | 源码生成器 |
 | [PromptSection.Generator](prompt_section_generator/PromptSection.Generator.csproj) | 源码生成器 |
-| [PromptTemplate.Generator](prompt_template_generator/PromptTemplate.Generator.csproj) | 源码生成器 |
 | [Scenario.Generator](scenario_generator/Scenario.Generator.csproj) | 源码生成器 |
 | [ToolPrompt.Generator](tool_prompt_generator/ToolPrompt.Generator.csproj) | 源码生成器 |
 <!-- END MODULE PROJECTS -->

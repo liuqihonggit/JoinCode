@@ -30,10 +30,10 @@ public sealed partial class CodeLlmMiddleware : ServiceEntity, ICodeMiddleware {
         var chatHistory = new MessageList();
 
         if (context.Operation == CodeOperation.Generate) {
-            chatHistory.AddSystemMessage(HandsPromptTemplates.GetContent("code_generation") ?? throw new InvalidOperationException("缺少 code_generation 提示词模板"));
+            chatHistory.AddSystemMessage(PromptResourceLoader.Default.GetContent("code_generation"));
             chatHistory.AddUserMessage(L.T(StringKey.CodeServiceGenerateCodePrompt, context.Input));
         } else {
-            chatHistory.AddSystemMessage(HandsPromptTemplates.GetContent("code_analysis") ?? throw new InvalidOperationException("缺少 code_analysis 提示词模板"));
+            chatHistory.AddSystemMessage(PromptResourceLoader.Default.GetContent("code_analysis"));
             chatHistory.AddUserMessage(L.T(StringKey.CodeServiceAnalyzeCodePrompt, context.Input));
         }
 

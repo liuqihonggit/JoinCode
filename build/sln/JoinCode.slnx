@@ -10,7 +10,6 @@
     <Project Path="../../modules/generators/localization_generator/Localization.Generator.csproj" />
     <Project Path="../../modules/generators/mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj" />
     <Project Path="../../modules/generators/prompt_section_generator/PromptSection.Generator.csproj" />
-    <Project Path="../../modules/generators/prompt_template_generator/PromptTemplate.Generator.csproj" />
     <Project Path="../../modules/generators/tool_prompt_generator/ToolPrompt.Generator.csproj" />
     <Project Path="../../modules/generators/scenario_generator/Scenario.Generator.csproj" />
     <Project Path="../../modules/generators/danger_command_generator/DangerCommand.Generator.csproj" />

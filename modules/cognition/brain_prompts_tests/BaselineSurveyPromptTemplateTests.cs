@@ -61,21 +61,18 @@ public class BaselineSurveyPromptTemplateTests {
     }
 
     [Fact]
-    public void GetAllTemplates_ContainsBaselineSurveyRegistration() {
-        var templates = BrainPromptTemplates.GetAllTemplates().ToList();
+    public void Catalog_ExposesBaselineSurveyMetadataFromYml() {
+        var resource = PromptResourceLoader.Default.GetRequired("baseline_survey");
 
-        templates.Should().Contain(t => t.Name == "baseline_survey");
-        var survey = templates.Single(t => t.Name == "baseline_survey");
-        survey.Category.Should().Be("System");
-        survey.HasParameters.Should().BeTrue();
-        survey.Description.Should().NotBeEmpty();
+        resource.Category.Should().Be("system");
+        resource.Parameters.Should().Contain(new[] { "domain", "return_line_limit" });
+        resource.Description.Should().NotBeEmpty();
     }
 
     [Fact]
     public void GetContent_ReturnsRawYmlContentForParameterizedBaselineSurvey() {
-        var content = BrainPromptTemplates.GetContent("baseline_survey");
+        var content = PromptResourceLoader.Default.GetContent("baseline_survey");
 
-        content.Should().NotBeNull();
         content.Should().Contain("{{domain}}");
         content.Should().Contain("四问前置");
     }

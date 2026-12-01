@@ -1,22 +1,23 @@
 // JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Mcp.Tests;
 
+/// <summary>MCP 提示词 — 分析类型分支仍由本地化 StringKey 驱动（多语言），此处只锁行为。</summary>
 public class McpPromptTemplatesTests {
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
-    public void GetAllTemplates_ContainsMcpWorkflow() {
-        var templates = McpPromptTemplates.GetAllTemplates().ToList();
+    public void GetAnalysisPrompt_ReturnsLocalizedTextPerType() {
+        var bugs = PromptTemplates.GetAnalysisPrompt(AnalysisType.Bugs);
+        var security = PromptTemplates.GetAnalysisPrompt(AnalysisType.Security);
 
-        var mcpWorkflow = templates.FirstOrDefault(t => t.Name == "mcp_workflow");
-        mcpWorkflow.Should().NotBeNull();
-        mcpWorkflow!.Category.Should().Be("Mcp");
-        mcpWorkflow.HasParameters.Should().BeTrue();
+        bugs.Should().NotBeNullOrEmpty();
+        security.Should().NotBeNullOrEmpty();
+        bugs.Should().NotBe(security);
     }
 
     [Fact]
-    public void GetContent_ReturnsNullForParameterizedTemplate() {
-        var content = McpPromptTemplates.GetContent("mcp_workflow");
+    public void GetAnalysisPrompt_UnknownTypeFallsBackToGeneral() {
+        var general = PromptTemplates.GetAnalysisPrompt(AnalysisType.General);
+        var unknown = PromptTemplates.GetAnalysisPrompt("no_such_type");
 
-        content.Should().BeNull();
+        unknown.Should().Be(general);
     }
 }

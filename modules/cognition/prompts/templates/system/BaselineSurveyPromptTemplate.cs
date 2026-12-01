@@ -9,7 +9,6 @@ namespace Core.Prompts.Templates.System;
 /// 消费者：主代理派发调研子代理（Task subagent_type=explore）时程序化引用本模板。
 /// 关联：AGENTS.md「基准对比工作流」章节、TASK072 提示词模板文档。
 /// </remarks>
-[PromptTemplate(Name = "baseline_survey", Category = PromptTemplateCategory.System, Description = "基准对比调研提示词模板（四问深度法）— 追溯原始规范 + 独立验证", HasParameters = true)]
 public static class BaselineSurveyPromptTemplate {
     /// <summary>
     /// 获取基准对比调研提示词（四问深度版）。

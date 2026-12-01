@@ -4,7 +4,6 @@ namespace Core.Prompts.Templates.Memory;
 /// <summary>
 /// MagicDocs 提示词模板 - 用于更新 Magic Doc 文档
 /// </summary>
-[PromptTemplate(Name = "magic_docs", Category = PromptTemplateCategory.Memory, Description = "Magic Doc 文档更新提示词模板", HasParameters = true)]
 public static class MagicDocsPromptTemplate {
     /// <summary>
     /// 获取更新提示词模板

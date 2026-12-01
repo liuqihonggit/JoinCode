@@ -4,7 +4,6 @@ namespace Core.Planning;
 /// 计划执行提示词 — 独立 LLM 调用的 system prompt
 /// 消费者：PlanService
 /// </summary>
-[PromptTemplate(Name = "plan_execution", Category = PromptTemplateCategory.Plan, Description = "计划执行系统提示词模板", HasParameters = true)]
 public static class PlanPrompts {
     /// <summary>
     /// 动态构建计划执行系统提示词

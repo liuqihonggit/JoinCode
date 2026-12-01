@@ -1,24 +1,21 @@
 #!/usr/bin/env python3
-"""提示词 yml 一致性门禁（DSG055 P1）。
+"""提示词 yml 一致性门禁（DSG055）。
 
-校验 resources/prompts/ 下的提示词 yml：
-  1. schema：name / kind / version / content 必填，kind ∈ template|section|dtot
+yml 是提示词的唯一来源（[PromptTemplate] 元数据与生成注册表已移除），因此本门禁只校验 yml 自身：
+
+  1. schema：name / kind / version 必填，kind ∈ template|section|dtot
   2. 文件名必须等于 name（内嵌资源按文件名扁平化，二者不一致会导致覆盖失效）
   3. 正文占位符 {{x}} 必须在 params 中声明
-  4. 孤儿 yml：name 找不到对应的 [PromptTemplate]/[PromptSection] 特性（kind=dtot 豁免）
-  5. --strict：每个 [PromptTemplate] 特性都必须有对应 yml（P2 迁移已完成）
-  6. --strict-all：在 --strict 基础上再要求 [PromptSection] 覆盖率（P3 完成后启用）
+  4. 正文为空时必须提供 blocks（压缩器等按块组装）
+  5. 名称全局唯一（内嵌后同名文件会互相覆盖）
 
 用法：
-  python Verify-PromptYamlConsistency.py              # 默认模式（孤儿检查开启，覆盖率检查关闭）
-  python Verify-PromptYamlConsistency.py --strict      # 模板覆盖率
-  python Verify-PromptYamlConsistency.py --strict-all  # 模板 + 分区覆盖率
+  python Verify-PromptYamlConsistency.py
 
-约束：30 秒内必须结束 —— 只扫 resources/prompts 与 *.cs，强制排除 artifacts/obj/bin/.git。
+约束：30 秒内必须结束 —— 只扫 resources/prompts，强制排除 artifacts/obj/bin/.git。
 """
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 from pathlib import Path
@@ -27,25 +24,6 @@ PROMPTS_REL = Path("resources") / "prompts"
 EXCLUDED_DIRS = {"artifacts", "obj", "bin", ".git", ".xxx", "node_modules"}
 VALID_KINDS = {"template", "section", "dtot"}
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
-ATTR_WITH_KIND = {
-    "template": re.compile(r'\[PromptTemplate\(\s*Name\s*=\s*"([^"]+)"'),
-    "section": re.compile(r'\[PromptSection\(\s*Name\s*=\s*"([^"]+)"'),
-}
-
-# 覆盖率豁免：这些特性的正文不在 C# 字面量里，迁 yml 会与既有机制重复
-STRICT_EXEMPT = {
-    "template": {
-        "mcp_workflow": "正文由本地化 StringKey（L.T）驱动，不是 C# 字面量",
-    },
-    "section": {
-        "output_style": "正文全部委托给 explanatory/learning 段落或外部 output-styles 文件，无自有字面量",
-        "team_tools": "正文由 TeamCreateToolPrompt/TeamDeleteToolPrompt/SendMessageToolPrompt 拼接，无自有字面量",
-    },
-}
-
-
-class Problem(Exception):
-    pass
 
 
 def repo_root() -> Path:
@@ -99,35 +77,12 @@ def parse_prompt_yaml(path: Path) -> dict:
     return result
 
 
-def collect_declared_names(root: Path) -> dict[str, set[str]]:
-    """扫描 C# 源码，收集 [PromptTemplate]/[PromptSection] 声明的名称集合。"""
-    declared = {kind: set() for kind in ATTR_WITH_KIND}
-    for cs in root.rglob("*.cs"):
-        if any(part in EXCLUDED_DIRS for part in cs.parts):
-            continue
-        try:
-            text = cs.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        if "[Prompt" not in text:
-            continue
-        for kind, pattern in ATTR_WITH_KIND.items():
-            for match in pattern.finditer(text):
-                declared[kind].add(match.group(1))
-    return declared
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description="提示词 yml 一致性门禁")
-    parser.add_argument("--strict", action="store_true", help="校验 [PromptTemplate] 覆盖率")
-    parser.add_argument("--strict-all", action="store_true", help="校验模板 + 分区覆盖率（P3 完成后启用）")
-    args = parser.parse_args()
-
     root = repo_root()
     prompts_dir = root / PROMPTS_REL
-    declared = collect_declared_names(root)
     problems: list[str] = []
-    yml_names: dict[str, set[str]] = {kind: set() for kind in VALID_KINDS}
+    seen: dict[str, str] = {}
+    total = 0
 
     if not prompts_dir.is_dir():
         print(f"[PROMPT-GATE] 提示词目录不存在，跳过: {prompts_dir}")
@@ -159,41 +114,21 @@ def main() -> int:
             if placeholder not in params:
                 problems.append(f"{rel}: 占位符 '{{{{{placeholder}}}}}' 未在 params 中声明")
 
-        yml_names[kind].add(name)
+        if name in seen:
+            problems.append(f"{rel}: 提示词名 '{name}' 与 {seen[name]} 重复（内嵌后同名会互相覆盖）")
+        else:
+            seen[name] = rel
+        total += 1
 
-        if kind in ATTR_WITH_KIND and name not in declared[kind]:
-            problems.append(
-                f"{rel}: 孤儿 yml —— 没有任何 [Prompt{kind.capitalize()}(Name = \"{name}\")] 特性引用它"
-            )
-
-    strict_kinds = ["template"]
-    if args.strict_all:
-        strict_kinds.append("section")
-
-    if args.strict or args.strict_all:
-        for kind in strict_kinds:
-            exempt = STRICT_EXEMPT[kind]
-            missing = sorted(names for names in (declared[kind] - yml_names[kind]) if names not in exempt)
-            for name in missing:
-                problems.append(
-                    f"[Prompt{kind.capitalize()}(Name = \"{name}\")]: 已声明但缺少 yml（strict 模式）"
-                )
-
-    total = sum(len(names) for names in yml_names.values())
     if problems:
         for problem in problems:
             print(f"[PROMPT-GATE] FAIL {problem}")
         print(f"\n[PROMPT-GATE] 共 {len(problems)} 个问题（扫描 {total} 个 yml）")
         return 1
 
-    strict_note = "strict" if args.strict else "default"
-    print(f"[PROMPT-GATE] OK {total} 个 yml 全部通过（{strict_note}）")
+    print(f"[PROMPT-GATE] OK {total} 个 yml 全部通过（yml 为唯一来源）")
     return 0
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except Problem as exc:  # pragma: no cover - 兜底
-        print(f"[PROMPT-GATE] ERROR {exc}")
-        sys.exit(2)
+    sys.exit(main())

@@ -5,7 +5,6 @@ namespace Core.Prompts.Templates.System;
 /// 提示词建议模板 - 用于生成用户输入建议
 /// </summary>
 /// <remarks>消费者: PromptSuggestionCallback → IForkSubAgentManager.ForkAsync() → ShouldFilterSuggestion()</remarks>
-[PromptTemplate(Name = "prompt_suggestion", Category = PromptTemplateCategory.System, Description = "用户输入建议提示词")]
 public static class PromptSuggestionFilter {
     /// <summary>
     /// 建议提示词 — 正文来自 <c>resources/prompts/templates/system/prompt_suggestion.yml</c>。

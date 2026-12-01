@@ -14,6 +14,7 @@ jobs:
     outputs:
       non-docs: ${{ steps.detect.outputs.non-docs }}
       contract: ${{ steps.detect.outputs.contract }}
+      architecture-docs: ${{ steps.detect.outputs.architecture-docs }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -30,6 +31,15 @@ jobs:
           else
             echo "non-docs=false" >> "$GITHUB_OUTPUT"
             echo "📄 纯文档改动，跳过全量 CI"
+          fi
+          # 模块 README 是 architecture gate（JCC12011）的输入，必须触发 architecture job
+          ARCH_DOCS=$(echo "$FILES" | grep -E '(^|/)modules/([^/]+/)?README\.md$' || true)
+          if [ -n "$ARCH_DOCS" ]; then
+            echo "architecture-docs=true" >> "$GITHUB_OUTPUT"
+            echo "🏛 模块文档改动，需跑 architecture gate:"
+            echo "$ARCH_DOCS" | head -20
+          else
+            echo "architecture-docs=false" >> "$GITHUB_OUTPUT"
           fi
           # 契约面 = 接口/模型层/构建属性。这类改动会让「所有实现方」的签名约束变化，
           # 而按域测试 job 各编各的，一次漂移会同时红 9 个 job（PR #723）。命中则加跑全量编译。
@@ -55,7 +65,7 @@ jobs:
 
   architecture:
     needs: detect
-    if: needs.detect.outputs.non-docs == 'true'
+    if: needs.detect.outputs.non-docs == 'true' || needs.detect.outputs.architecture-docs == 'true'
     uses: ./.github/workflows/ci-architecture.yml
 
   unit-tests:

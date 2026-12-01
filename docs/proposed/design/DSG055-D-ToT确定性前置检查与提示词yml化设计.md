@@ -120,35 +120,25 @@ GoalGraphEngine / WorkflowTask 原样复用。D-ToT 状态机是 DAG 的线性�
 ### 3.1 目标目录树
 
 ```
-resources/prompts/
-├── templates/                      # [PromptTemplate] 11 个迁移
-│   ├── memory/
-│   │   ├── session_memory.yml
-│   │   ├── compact.yml
-│   │   ├── extract_memories.yml
-│   │   └── magic_docs.yml
-│   ├── system/
-│   │   ├── baseline_survey.yml
-│   │   └── prompt_suggestion_filter.yml
-│   ├── goal/
-│   │   └── continuation.yml
-│   ├── dream/
-│   │   └── consolidation.yml
-│   ├── mcp/
-│   │   └── mcp_management.yml      # PromptTemplates.cs 拆出
-│   ├── plan/
-│   │   └── plan_prompts.yml        # PlanPrompts.cs 拆出（含多个则拆多文件）
-│   └── skill/
-│       └── code_prompts.yml        # CodePrompts.cs 拆出
-├── sections/                       # [PromptSection] 40+ 个迁移（一文一件）
+resources/prompts/                     # 全部内嵌到 Abstractions.Primitives.Utils 一个程序集
+├── templates/                         # [PromptTemplate] 已全量迁移（P2 完成）
+│   ├── memory/  session_memory.yml, compact.yml, extract_memories.yml, magic_docs.yml
+│   ├── system/  baseline_survey.yml, prompt_suggestion.yml
+│   ├── goal/    continuation.yml
+│   ├── dream/   consolidation.yml
+│   ├── plan/    plan_execution.yml
+│   └── skill/   code_generation.yml, code_analysis.yml
+├── sections/                          # [PromptSection] 40+ 个（P3 待迁）
 │   ├── system/    # tone.yml, language.yml, environment.yml ...
 │   ├── workflow/  # doing_tasks.yml, coding_philosophy.yml ...
 │   ├── tools/     # tools.yml, mcp_server.yml ...
 │   └── rules/     # verification.yml, glob_rules.yml ...
-└── dtot/                           # D-ToT 新增提示词（直接用新体系）
+└── dtot/                              # D-To-T 新增提示词（直接用新体系）
     ├── clarify_intent.yml
     └── history_classifier.yml
 ```
+
+> 未迁：`mcp_workflow`（`mcp/core/management/PromptTemplates.cs`）。该类正文由本地化 `StringKey`（`L.T`）驱动而非 C# 字面量，迁 yml 会与本地化体系重复，门禁 `STRICT_EXEMPT` 显式豁免。
 
 ### 3.2 yml 文件格式 spec
 
@@ -176,10 +166,27 @@ content: |
 
 规则：
 
-1. **占位符语法 `{{param}}`**——与 C# 内插解耦；未声明的占位符在加载期报错（fail-closed）。
+1. **占位符语法 `{{param}}`**——与 C# 内插解耦；`content` 中未声明的占位符在加载期报错（fail-closed）。
 2. **AOT 约束**：**不引入新依赖** —— 仓库已内置 `YamlDotNet 18.1.0`（`Directory.Build.props`），`Abstractions.Primitives.Utils` 已在用其表示模型（`YamlStream`，无 DTO 反射绑定）解析 `orders.yaml`。共用读取器 `SimpleYaml` 沿用同一方式，AOT 安全；禁止做 DTO/特性绑定式反序列化。
 3. **复杂动态拼装**（如 `ToneSection` 的 items 循环、`SessionMemoryPromptTemplate.BuildSessionMemoryUpdatePrompt` 的分节提醒拼接）：yml 只存**静态正文骨架与条目列表**，C# 侧保留渲染/编排方法，从 yml 读取后填充——代码负责逻辑，yml 负责内容。
 4. **双语渐进**：首版单语（保持现状中文），后续按项目全球化策略加 `content.en` 字段，不在本设计展开。
+5. **`blocks` 多文本块**（P2 实现中新增）：一个模板类常同时拥有主正文之外的多段静态文本（如 compact 的「前置/收尾/三套分析指令」、extract_memories 的「类型说明/保存方法/开场白」）。为此 yml 支持 `blocks:` 映射，一个文件承载该类全部静态文本：
+
+```yaml
+name: compact
+kind: template
+params: [file_read_tool, bash_tool, detailed_analysis, ...]
+content: |            # 主正文（可省略，但 content 与 blocks 至少要有一个）
+  ...
+blocks:
+  no_tools_preamble: |
+    ...
+  base_compact: |
+    ... {{detailed_analysis}} ...
+```
+
+6. **块不参与加载期占位符校验**：块里可能出现示意用的字面量 `{{memory name}}`（`extract_memories` 的 frontmatter 示例）。因此块的占位符校验下沉到渲染时——调用 `RenderBlock` 而缺参即抛 `PROMPT-ARG-MISSING`；只要原文用 `GetBlock` 取出则不校验。
+7. **工具名与数值常量由 C# 注入**（如 `{{file_edit_tool}}`、`{{max_section_length}}`）：yml 不复制 `FileToolNameEnumConstants` 等单一真相源，避免改名后提示词悄悄失联。
 
 ### 3.3 加载器与注册表改造
 
@@ -194,27 +201,34 @@ content: |
 
 **源码生成器 `PromptTemplateGenerator` 改造**：
 
-- 保留 `[PromptTemplate]` 特性作为**调用点强类型标记**（消费方按名称查找的体验不变）；
-- 废弃 `ContentMember` 自动检测——内容一律来自 yml；
-- 生成器的 `GetContent(name)` switch 改为委托 `PromptResourceLoader.GetContent(name)`；
-- 新增**构建期一致性门禁**（脚本，30 秒内）：特性声明的 Name 集合 ≡ yml 文件 name 集合，缺一即红——防"写了特性没写 yml"或反之。
+- 保留 `[PromptTemplate]` 特性作为**调用点强类型标记**（消费方按名称查找的体验不变）；特性只承载 Name/Category/Description/HasParameters 元数据
+- `ContentMember` 已删除（不再自动检测内容成员）——内容一律来自 yml
+- 生成的 `GetContent(name)` 不再直接访问模板类成员，而是对已注册名统一委托 `PromptResourceLoader.Default.TryGet`；未注册名或「只有 blocks 没有 content」的模板返回 `null`
+- 构建期一致性门禁：`Verify-PromptYamlConsistency.py`（30 秒内）
+  - 默认模式：schema / 文件名==name / content 占位符 ⊆ params / 孤儿 yml
+  - `--strict`：每个 `[PromptTemplate]` 必须有 yml（P2 已完成，CI 已启用）
+  - `--strict-all`：再要求 `[PromptSection]` 覆盖率（P3 完成后启用）
 
-**csproj 嵌入声明**（每个含提示词的项目）：
+**csproj 嵌入声明**（统一在 `Abstractions.Primitives.Utils`，不逐项目重复）：
 
 ```xml
-<EmbeddedResource Include="$(RepoRoot)resources/prompts/templates/memory/session_memory.yml"
-                  LogicalName="JoinCode.Prompts.Templates.memory.session_memory.yml" />
+<!-- 三组前缀各一条 glob，LogicalName 扁平化为「前缀 + 文件名」：跨目录重名在构建期即失败 -->
+<EmbeddedResource Include="$(RepoRoot)resources/prompts/templates/**/*.yml" LogicalName="JoinCode.Prompts.Templates.%(Filename)%(Extension)" />
+<EmbeddedResource Include="$(RepoRoot)resources/prompts/sections/**/*.yml"  LogicalName="JoinCode.Prompts.Sections.%(Filename)%(Extension)" />
+<EmbeddedResource Include="$(RepoRoot)resources/prompts/dtot/**/*.yml"      LogicalName="JoinCode.Prompts.DTot.%(Filename)%(Extension)" />
 ```
 
 ### 3.4 全量迁移阶段（渐进式，每阶段编译+测试+commit）
 
 | 阶段 | 内容 | 验证 |
 |------|------|------|
-| P1 基建 | SimpleYamlParser 抽取共用 + PromptResourceLoader + yml 格式门禁 + `JccFeatureFlags.PromptExternalDir` 开关 + JCC_PROMPT_DIR 覆盖 | 单元测试：加载/占位符校验/覆盖/解析失败 fail-closed |
-| P2 templates 迁移 | 11 个 `[PromptTemplate]` 类内容迁 yml；HasParameters 类保留编排方法、正文换 `{{param}}`；删 C# 字符串 | 每迁移一个：现有测试改绿 + 全量编译 |
+| P1 基建 ✅ | SimpleYamlParser 抽取共用 + PromptResourceLoader + yml 格式门禁 + `JccFeatureFlags.PromptExternalDir` 开关 + JCC_PROMPT_DIR 覆盖 | 单元测试：加载/占位符校验/覆盖/解析失败 fail-closed |
+| P2 templates 迁移 ✅ | 10 个 `[PromptTemplate]` 类内容迁 yml（`mcp_workflow` 因本地化驱动豁免）；HasParameters 类保留编排方法、正文换 `{{param}}`；删 C# 字符串与 `ContentMember` | 每迁移一个：现有测试改绿 + 目标项目编译；门禁切 `--strict` |
 | P3 sections 迁移 | 40+ 个 `[PromptSection]` 迁 yml（一文一件）；ToneSection 类 items 拼接改为 yml 条目 + 渲染 | 系统提示词组装快照测试：迁移前后逐字节等价（除声明变更） |
 | P4 D-ToT 接入 | dtot/ 两个新模板 + DToTPreCheckMiddleware 挂 QueryEngine 管道 | E2E：已实现任务重提 → 回显而非重新规划 |
 | P5 L2 换向门 | DirectionChange artifact + 次数上限 + LoopObservationHandler 接线 | 单元 + 手动 exe 验收 |
+
+**P2 落地记录**：新增 `blocks` 多文本块（见 §3.2 规则 5-7）；只有 blocks 没有 `content` 的模板在注册表 `GetContent` 中返回 `null`（保持原有「参数化模板无单正文」语义）；模板类改为按名读 `PromptResourceLoader`，工具名/数值常量继续由 C# 注入。
 
 **跨域纪律**：P2/P3 触及 abstractions/generators（共享契约），每阶段收尾跑 `Build-AllDomains.ps1` 全仓编译；改 `PromptTemplateAttribute` 后先 `grep` 数实现方再信接口项目绿（CI #959 教训）。
 

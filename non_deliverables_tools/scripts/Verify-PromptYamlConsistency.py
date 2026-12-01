@@ -6,11 +6,13 @@
   2. 文件名必须等于 name（内嵌资源按文件名扁平化，二者不一致会导致覆盖失效）
   3. 正文占位符 {{x}} 必须在 params 中声明
   4. 孤儿 yml：name 找不到对应的 [PromptTemplate]/[PromptSection] 特性（kind=dtot 豁免）
-  5. --strict：每个 [PromptTemplate]/[PromptSection] 特性都必须有对应 yml（P2/P3 迁移完成后启用）
+  5. --strict：每个 [PromptTemplate] 特性都必须有对应 yml（P2 迁移已完成）
+  6. --strict-all：在 --strict 基础上再要求 [PromptSection] 覆盖率（P3 完成后启用）
 
 用法：
-  python Verify-PromptYamlConsistency.py            # 默认模式（孤儿检查开启，覆盖率检查关闭）
-  python Verify-PromptYamlConsistency.py --strict   # P2/P3 完成后启用
+  python Verify-PromptYamlConsistency.py              # 默认模式（孤儿检查开启，覆盖率检查关闭）
+  python Verify-PromptYamlConsistency.py --strict      # 模板覆盖率
+  python Verify-PromptYamlConsistency.py --strict-all  # 模板 + 分区覆盖率
 
 约束：30 秒内必须结束 —— 只扫 resources/prompts 与 *.cs，强制排除 artifacts/obj/bin/.git。
 """
@@ -28,6 +30,14 @@ PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 ATTR_WITH_KIND = {
     "template": re.compile(r'\[PromptTemplate\(\s*Name\s*=\s*"([^"]+)"'),
     "section": re.compile(r'\[PromptSection\(\s*Name\s*=\s*"([^"]+)"'),
+}
+
+# 覆盖率豁免：这些特性的正文不在 C# 字面量里，迁 yml 会与既有机制重复
+STRICT_EXEMPT = {
+    "template": {
+        "mcp_workflow": "正文由本地化 StringKey（L.T）驱动，不是 C# 字面量",
+    },
+    "section": {},
 }
 
 
@@ -106,7 +116,8 @@ def collect_declared_names(root: Path) -> dict[str, set[str]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="提示词 yml 一致性门禁")
-    parser.add_argument("--strict", action="store_true", help="同时校验特性覆盖率（P2/P3 完成后启用）")
+    parser.add_argument("--strict", action="store_true", help="校验 [PromptTemplate] 覆盖率")
+    parser.add_argument("--strict-all", action="store_true", help="校验模板 + 分区覆盖率（P3 完成后启用）")
     args = parser.parse_args()
 
     root = repo_root()
@@ -152,9 +163,14 @@ def main() -> int:
                 f"{rel}: 孤儿 yml —— 没有任何 [Prompt{kind.capitalize()}(Name = \"{name}\")] 特性引用它"
             )
 
-    if args.strict:
-        for kind, names in declared.items():
-            missing = sorted(names - yml_names[kind])
+    strict_kinds = ["template"]
+    if args.strict_all:
+        strict_kinds.append("section")
+
+    if args.strict or args.strict_all:
+        for kind in strict_kinds:
+            exempt = STRICT_EXEMPT[kind]
+            missing = sorted(names for names in (declared[kind] - yml_names[kind]) if names not in exempt)
             for name in missing:
                 problems.append(
                     f"[Prompt{kind.capitalize()}(Name = \"{name}\")]: 已声明但缺少 yml（strict 模式）"

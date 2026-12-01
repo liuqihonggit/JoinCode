@@ -54,7 +54,24 @@ public sealed class SystemPromptSectionSnapshotTests {
             $"缺少黄金快照 {snapshotPath}；首次建立请设置 {UpdateEnvVar}=1 重跑本测试");
 
         var expected = BclFileIO.Instance.ReadAllText(snapshotPath);
-        actual.Should().Be(expected, "段落文本必须与迁移前快照逐字节一致（DSG055 P3 验收）");
+        var index = FirstDifference(actual, expected);
+        if (index >= 0) {
+            var from = Math.Max(0, index - 160);
+            var actualExcerpt = actual.Substring(from, Math.Min(320, actual.Length - from));
+            var expectedExcerpt = expected.Substring(from, Math.Min(320, expected.Length - from));
+            Assert.Fail(
+                $"段落文本与迁移前快照不一致（首个差异偏移 {index}）。\n" +
+                $"--- 期望 ---\n{expectedExcerpt}\n--- 实际 ---\n{actualExcerpt}");
+        }
+    }
+
+    /// <summary>返回首个不同字符的偏移；完全相同返回 -1。</summary>
+    private static int FirstDifference(string actual, string expected) {
+        var limit = Math.Min(actual.Length, expected.Length);
+        for (var i = 0; i < limit; i++) {
+            if (actual[i] != expected[i]) return i;
+        }
+        return actual.Length == expected.Length ? -1 : limit;
     }
 
     /// <summary>

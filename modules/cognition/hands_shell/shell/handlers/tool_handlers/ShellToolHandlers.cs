@@ -14,6 +14,7 @@ public partial class ShellToolHandlers : ShellToolBase {
     private readonly IFileSystem _fs;
     private readonly ILogger? _logger;
     private readonly IToolDurationHistory? _durationHistory;
+    private readonly SessionToolMap? _toolMap;
 
     /// <summary>
     /// 工具名称 — Bash
@@ -30,6 +31,7 @@ public partial class ShellToolHandlers : ShellToolBase {
     /// <param name="gateService">Shell 工具门控服务（可选）</param>
     /// <param name="watchdog">进程看护（可选）</param>
     /// <param name="durationHistory">命令历史耗时记忆（可选，ADR 0172：把"这类命令通常要多久"变成系统知识）</param>
+    /// <param name="toolMap">会话工具生命周期表（可选，ADR 0172：list 视图据此带出仍在跑的进程）</param>
     public ShellToolHandlers(
         MiddlewarePipeline<ShellPipelineContext> pipeline,
         ISystemActuatorRegistry registry,
@@ -37,13 +39,15 @@ public partial class ShellToolHandlers : ShellToolBase {
         ILogger? logger = null,
         IShellToolGateService? gateService = null,
         IShellProcessWatchdog? watchdog = null,
-        IToolDurationHistory? durationHistory = null)
+        IToolDurationHistory? durationHistory = null,
+        SessionToolMap? toolMap = null)
         : base(gateService, watchdog) {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));
         _logger = logger;
         _durationHistory = durationHistory;
+        _toolMap = toolMap;
     }
 
     /// <summary>
@@ -223,10 +227,39 @@ public partial class ShellToolHandlers : ShellToolBase {
                 }
             }
 
+            // ADR 0172 list 视图合并：registry 只认"已转后台"的任务，进程面（SessionToolMap）里还躺着
+            // 没转后台、但仍在跑的命令 —— 主代理要一次看全，才能判断"现在到底有什么在占着机器"
+            response.Append(FormatRunningProcessesSection(_toolMap, DateTime.UtcNow));
+
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult("shell_background_list", ex, _logger);
         }
+    }
+
+    /// <summary>
+    /// 进程面小节 — 仍在运行的工具子进程（含未转后台的），供 list 一次看全（ADR 0172）
+    /// </summary>
+    /// <param name="toolMap">会话工具生命周期表（null=未装配，输出为空串）</param>
+    /// <param name="now">当前时刻</param>
+    /// <returns>文本小节（无条目时为空串）</returns>
+    internal static string FormatRunningProcessesSection(SessionToolMap? toolMap, DateTime now) {
+        if (toolMap is null)
+            return string.Empty;
+
+        var running = toolMap.GetAll().Values.OrderBy(info => info.StartTime).ToList();
+        if (running.Count == 0)
+            return string.Empty;
+
+        var builder = new StringBuilder();
+        builder.AppendLine();
+        builder.AppendLine($"Running tool processes ({running.Count})");
+        foreach (var info in running) {
+            var elapsed = (int)Math.Max(0, (now - info.StartTime).TotalSeconds);
+            var handle = info.BackgroundTaskId is { Length: > 0 } taskId ? $" | task_id={taskId}" : string.Empty;
+            builder.AppendLine($"- PID={info.ProcessId} {info.ToolName} 已运行 {elapsed}s{handle}");
+        }
+        return builder.ToString();
     }
 
     /// <summary>

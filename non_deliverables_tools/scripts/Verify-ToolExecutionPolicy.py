@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""执行语义注册表门禁 — 把 node.yaml 的真实工具清单与 tool_execution.yaml 对齐（ADR 0173）。
+
+存在理由：`ToolExecutionPolicy` 永远能解析出一个执行位（未登记即 defaults.execution = sync），
+这个"永远有答案"的默认值正好会掩盖漂移：新增一个会跑几分钟的工具、忘了登记，
+它在运行时看起来和 `read` 一样"秒级完成"。本门禁把这种静默兜底变成可检查的差异。
+
+检查项（任一失败即退出码 1）：
+  1. node.yaml 里出现的每个组都必须在注册表里有显式声明（缺组 → 该组全部工具静默退回 sync）
+  2. 注册表里引用的组 / 工具 id 必须真实存在于对应 node.yaml（死登记 = 描述了一个不存在的工具）
+  3. execution 取值合法；bounded / backend 必须显式声明 sync_budget_seconds（组级或工具级）
+  4. 报告每个组"仅靠组默认解析"的工具数量 —— 不是失败项，但要在评审里看得见
+
+用法: python non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py [--json]
+退出码: 0 全部一致 / 1 有漂移。
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+GROUPS_DIR = REPO / "modules/tools/cli_nodes/groups"
+POLICY_FILE = REPO / "resources/tools/tool_execution.yaml"
+
+# node.yaml 是生成物，格式稳定：`- id: xxx` 紧跟 `mode: yyy`（中间可能夹 aliases）。
+TOOL_ID_RE = re.compile(r"^\s+-\s+id:\s*(.+?)\s*$")
+GROUP_ID_RE = re.compile(r"^id:\s*(.+?)\s*$")
+EXECUTION_VALUES = {"control", "sync", "bounded", "backend"}
+
+
+def fail(message: str) -> None:
+    """打印失败原因并以退出码 1 结束 — 与仓库其它 Verify-*.py 同口径。"""
+    print(f"[FAIL] {message}")
+    sys.exit(1)
+
+
+def strip_quotes(value: str) -> str:
+    """去掉 YAML 标量两侧的引号（node.yaml 的 `??` 这类 id 是被引号包住的）。"""
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+        return value[1:-1]
+    return value
+
+
+def load_node_tools() -> dict[str, list[str]]:
+    """读取 13 个 node.yaml，返回 {组id: [工具id, ...]}。
+
+    只解析 `tools:` 段内的 `- id:`（组自身的 `id:` 在行首，缩进不同，天然排除）。
+    """
+    groups: dict[str, list[str]] = {}
+    if not GROUPS_DIR.exists():
+        fail(f"找不到分组目录: {GROUPS_DIR}")
+
+    for node_file in sorted(GROUPS_DIR.glob("*/node.yaml")):
+        group_id = node_file.parent.name
+        tools: list[str] = []
+        in_tools = False
+        for line in node_file.read_text(encoding="utf-8").splitlines():
+            if re.match(r"^tools:\s*$", line):
+                in_tools = True
+                continue
+            if in_tools and line and not line.startswith(" "):
+                in_tools = False
+            if not in_tools:
+                continue
+            match = TOOL_ID_RE.match(line)
+            if match:
+                tools.append(strip_quotes(match.group(1)))
+        groups[group_id] = tools
+
+    if not groups:
+        fail(f"{GROUPS_DIR} 下没有任何 node.yaml")
+    return groups
+
+
+class PolicyGroup:
+    """注册表里的一个组条目 — 只需要 id / execution / budget / 工具覆盖。"""
+
+    def __init__(self, group_id: str) -> None:
+        self.id = group_id
+        self.execution: str | None = None
+        self.budget: int | None = None
+        self.tools: dict[str, dict[str, object]] = {}
+
+
+def load_policy() -> tuple[dict[str, object], dict[str, PolicyGroup]]:
+    """独立解析注册表 —— 不依赖 .NET 构建，字段少且结构固定，重复实现可接受。
+
+    结构固定为两级缩进：组条目在 indent=2（`- id:`），工具条目在 indent=6（`- id:`）。
+    必须按缩进判定：组级与工具级都是 `- id:`，只看行内容会把每个工具当成一个组。
+    """
+    if not POLICY_FILE.exists():
+        fail(f"找不到执行语义注册表: {POLICY_FILE}")
+
+    defaults: dict[str, object] = {}
+    groups: dict[str, PolicyGroup] = {}
+    current_group: PolicyGroup | None = None
+    current_tool: dict[str, object] | None = None
+
+    for raw in POLICY_FILE.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].rstrip()
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip())
+        key = line.strip()
+
+        if indent == 0:
+            current_group = None
+            current_tool = None
+            if key.startswith("schema_version:"):
+                defaults["schema_version"] = strip_quotes(key.split(":", 1)[1])
+            continue
+
+        # defaults 段（indent=2，非列表）
+        if indent == 2 and not key.startswith("-"):
+            name, _, value = key.partition(":")
+            defaults[name.strip()] = strip_quotes(value)
+            continue
+
+        if indent == 2 and key.startswith("- id:"):
+            current_group = PolicyGroup(strip_quotes(key.split(":", 1)[1]))
+            groups[current_group.id] = current_group
+            current_tool = None
+            continue
+
+        if indent == 4 and current_group is not None and not key.startswith("-"):
+            name, _, value = key.partition(":")
+            name, value = name.strip(), strip_quotes(value)
+            if name == "execution":
+                current_group.execution = value
+            elif name == "sync_budget_seconds":
+                current_group.budget = int(value)
+            continue
+
+        if indent == 6 and current_group is not None and key.startswith("- id:"):
+            tool_id = strip_quotes(key.split(":", 1)[1])
+            current_tool = {"execution": None, "sync_budget_seconds": None}
+            current_group.tools[tool_id] = current_tool
+            continue
+
+        if indent == 8 and current_tool is not None and not key.startswith("-"):
+            name, _, value = key.partition(":")
+            name, value = name.strip(), strip_quotes(value)
+            if name == "execution":
+                current_tool["execution"] = value
+            elif name == "sync_budget_seconds":
+                current_tool["sync_budget_seconds"] = int(value)
+
+    if "schema_version" not in defaults:
+        fail("注册表缺少 schema_version")
+    return defaults, groups
+
+
+def validate(defaults: dict[str, object], groups: dict[str, PolicyGroup], node_tools: dict[str, list[str]]) -> list[str]:
+    """执行四项检查，返回问题列表（空 = 通过）。"""
+    problems: list[str] = []
+    if str(defaults.get("schema_version")) != "1":
+        problems.append(f"schema_version 必须为 1，实际为 {defaults.get('schema_version')!r}")
+
+    default_execution = str(defaults.get("execution") or "sync")
+    if default_execution not in EXECUTION_VALUES:
+        problems.append(f"defaults.execution 非法: {default_execution}")
+
+    for group_id, tools in node_tools.items():
+        if group_id not in groups:
+            problems.append(f"组 '{group_id}'（{len(tools)} 个工具）未在注册表声明 → 全部工具静默退回 sync")
+
+    for group_id, group in groups.items():
+        if group_id not in node_tools:
+            problems.append(f"注册表声明了不存在的组 '{group_id}'")
+            continue
+        effective_group_execution = group.execution or default_execution
+        if effective_group_execution not in EXECUTION_VALUES:
+            problems.append(f"组 '{group_id}' execution 非法: {effective_group_execution}")
+            continue
+        if effective_group_execution in {"bounded", "backend"} and group.budget is None:
+            problems.append(
+                f"组 '{group_id}' 为 {effective_group_execution} 但未显式声明 sync_budget_seconds"
+            )
+        for tool_id, override in group.tools.items():
+            if tool_id not in node_tools[group_id]:
+                problems.append(f"组 '{group_id}' 登记了不存在的工具 '{tool_id}'")
+                continue
+            tool_execution = override.get("execution") or effective_group_execution
+            budget = override.get("sync_budget_seconds")
+            if tool_execution not in EXECUTION_VALUES:
+                problems.append(f"工具 '{group_id}/{tool_id}' execution 非法: {tool_execution}")
+            elif tool_execution in {"bounded", "backend"} and budget is None and group.budget is None:
+                problems.append(f"工具 '{group_id}/{tool_id}' 为 {tool_execution} 但未显式声明 sync_budget_seconds")
+    return problems
+
+
+def report(defaults: dict[str, object], groups: dict[str, PolicyGroup], node_tools: dict[str, list[str]]) -> dict[str, object]:
+    """计算分布：每组的执行位构成、覆盖条数、仅靠默认解析的工具数。"""
+    default_execution = str(defaults.get("execution") or "sync")
+    summary: dict[str, object] = {"groups": {}, "totals": {}, "total_tools": 0}
+
+    totals = {"control": 0, "sync": 0, "bounded": 0, "backend": 0}
+    for group_id, tools in node_tools.items():
+        group = groups.get(group_id)
+        group_execution = (group.execution if group and group.execution else default_execution)
+        counts = {"control": 0, "sync": 0, "bounded": 0, "backend": 0}
+        unregistered = 0
+        for tool_id in tools:
+            override = group.tools.get(tool_id) if group else None
+            execution = (override or {}).get("execution") or group_execution
+            counts[execution] = counts.get(execution, 0) + 1
+            if override is None:
+                unregistered += 1
+        summary["groups"][group_id] = {
+            "tools": len(tools),
+            "group_default": group_execution,
+            "counts": counts,
+            "tool_overrides": len(group.tools) if group else 0,
+            "default_only": unregistered,
+        }
+        summary["total_tools"] += len(tools)
+        for key in totals:
+            totals[key] += counts.get(key, 0)
+    summary["totals"] = totals
+    return summary
+
+
+def main() -> int:
+    as_json = "--json" in sys.argv
+    node_tools = load_node_tools()
+    defaults, groups = load_policy()
+
+    problems = validate(defaults, groups, node_tools)
+    summary = report(defaults, groups, node_tools)
+
+    if as_json:
+        print(json.dumps({"ok": not problems, "problems": problems, "summary": summary}, ensure_ascii=False, indent=2))
+    else:
+        print(f"执行语义注册表: {POLICY_FILE.relative_to(REPO)}")
+        print(f"分组数: {len(node_tools)}  工具总数: {summary['total_tools']}")
+        print()
+        print(f"{'组':<8}{'工具':>6}{'覆盖':>6}{'默认解析':>8}  control/sync/bounded/backend")
+        for group_id, info in summary["groups"].items():
+            counts = info["counts"]
+            print(
+                f"{group_id:<8}{info['tools']:>6}{info['tool_overrides']:>6}{info['default_only']:>8}  "
+                f"{counts['control']}/{counts['sync']}/{counts['bounded']}/{counts['backend']}"
+            )
+        totals = summary["totals"]
+        print()
+        print(
+            f"合计: control={totals['control']} sync={totals['sync']} "
+            f"bounded={totals['bounded']} backend={totals['backend']}"
+        )
+
+    if problems:
+        print()
+        for problem in problems:
+            print(f"[FAIL] {problem}")
+        return 1
+    print()
+    print("[OK] node.yaml 与执行语义注册表一致")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

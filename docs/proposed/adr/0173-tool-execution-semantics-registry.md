@@ -1,0 +1,188 @@
+# ADR 0173: 工具执行语义统一注册 —— 三类执行位 + YAML 单一事实源
+
+- 状态: **部分实现**（P5a：执行语义注册表 + 严格解析 + 单测 + 全量门禁，**零运行时行为变更**；P5b 通用后台执行宿主、P5c 逐组切默认未做）
+- 日期: 2026-12-01
+- 决策者: 用户（口径：除基础工具外都要后台化；Agent 类工具不得阻塞，阻塞即 bug；前后台统一用 YAML 描述注册）
+- **上游**: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)、[ADR 0172](0172-execution-ownership-background.md)（阶段 A–F 已实现）
+- 关联: [ADR 0165](0165-everything-is-background-query-identity.md)（查询域身份）、[ADR 0171](0171-background-event-wakeup-to-host.md)（事件回注）、[ADR 0152](0152-session-tool-lifecycle-map.md)
+- 影响面: `resources/tools/*.yaml`、`CliToolEntry`/`NodeYamlParser`、`LocalToolRegistry.ExecuteToolAsync`、`BackgroundExecutionPolicy`、工具结果契约
+
+## 0. 本 ADR 要回答的四个问题
+
+1. **工具到底有哪些？**（实测清点，不用记忆）
+2. **哪些是 Agent 工具？它们该不该阻塞？现在的实际情况如何？**
+3. **"除基础工具外全部后台化"这个口径能否成立？成本在哪里？**
+4. **前台/后台能不能统一用 YAML 描述注册？现在缺什么？**
+
+前三个是事实与边界，第四个是本 ADR 的净增量。
+
+## 1. 盘点：工具的注册面在哪、有多少（实测）
+
+仓库里工具清单**不是一份**，而是三层，各自描述一件事：
+
+| 注册面 | 内容 | 回答的问题 | 维护方式 |
+|---|---|---|---|
+| `modules/tools/cli_nodes/groups/<g>/node.yaml`（13 个） | `id`/`aliases`/`mode: local\|delegate\|host`、子工具清单 | **这个工具在哪跑**（进程内 / 另一个 exe / 转发宿主） | 生成器全量重写；手维护的差异走 `node.inherit.yaml` |
+| `resources/tools/policies/<g>.yaml`（13 个） | `effect` + 参数白名单 | **它能做什么**（参数硬边界） | 由 `Generate-CliToolPolicies.py` 从 help.txt 生成 |
+| `SecurityClassAttribute`（C# 特性） | `readonly/safe-write/sensitive/destructive` + Auto/Plan/Ask/Unattended 允许位 | **谁可以调** | 代码手维护 |
+
+实测规模（`node.yaml` 逐行统计）：
+
+| 组 | 工具数 | local | delegate | host | 组 | 工具数 | local | delegate | host |
+|---|---|---|---|---|---|---|---|---|---|
+| agent | 54 | 29 | 0 | 25 | shell | 27 | 11 | 0 | 16 |
+| code | 32 | 32 | 0 | 0 | slash | 99 | 5 | 0 | 94 |
+| file | 13 | 13 | 0 | 0 | system | 72 | 22 | 0 | 50 |
+| git | 10 | 10 | 0 | 0 | tools | 18 | 9 | 0 | 9 |
+| github | 173 | 0 | 173 | 0 | web | 5 | 3 | 0 | 2 |
+| mcp | 25 | 7 | 0 | 18 | media | 60 | 60 | 0 | 0 |
+| search | 47 | 14 | 0 | 33 | **合计** | **635** | 215 | 173 | 247 |
+
+**关键结论**：`mode` 回答的是"进程在哪"，与"前台要不要等"是**两个正交维度**。
+`delegate`（github 173 个）发生在另一个 exe 里，但宿主仍在 `await` 它——进程隔离不等于不阻塞。
+所以"万物皆后台"缺的从来不是 `mode`，而是**执行位**这一维度，三层注册面里没有任何一层记录它。
+
+**一处命名陷阱**：真正"起子代理"的 `agent` 工具在 **`system` 组**（和 `agent_status`/`agent_stop`/`agent_send_message` 一起），
+而 `agent` 组装的是计划、团队、worktree、task 的控制面工具（`plan_agent`/`team_*`/`worktree_*`/`task_*`）。
+排查 Agent 域的阻塞时先看 `system` 组，别只看组名。
+
+## 2. 三类（实为四档）执行位 —— 这次要区分的东西
+
+| 执行位 | 语义 | 典型工具 | 前台行为 |
+|---|---|---|---|
+| `control` | 控制面：起停/查询/发消息/列举，毫秒级 | `agent_*`、`subagent_control`、`team_*`、`task_list_running`、`shell_background_list`、`todo_*` | **必须立即返回**，阻塞即 bug |
+| `sync` | 结果必需：模型没有结果就无法决定下一步 | `file` 全部、`glob`/`grep`、`git status/diff`、`web_fetch`、`skill_search` | 前台等，不设预算（后台化只会换来再等一次） |
+| `bounded` | 允许前台等一小段，到点转后台交句柄 | `bash`/`powershell`（编译类）、`build_*`、`task_output` | 前台等 `sync_budget`，超时转后台 + 回灌 |
+| `backend` | 长跑天生可等：有句柄/有进度/有取消 | `github`(173)、`media`(60)、`workflow_execute`、`web_browser`、`skill_execute`、`sandbox_exec` | 起 task 即返回句柄 |
+
+分档依据只有一条：**结果是不是模型立刻要用的输入**。
+"除基础工具外都后台化"在本 ADR 里落成：`sync` = 基础工具（读、查、看），其余一律 `bounded`/`backend`。
+
+补充一条现状：`bash` 已有 `run_in_background` 参数（默认 `false`，`ShellToolHandlers.cs:62`），
+即**今天的后台化靠模型自己判断**；执行位表要做的，是把这件事从"模型的临场判断"变成"注册表的固定语义"。
+
+## 3. Agent 域审计：是不是 bug，逐条给证据
+
+用户判断"Agent 工具不该阻塞，阻塞就是 bug"，审计结论如下（证据为文件:行）：
+
+| 工具 | 现状 | 证据 | 判定 |
+|---|---|---|---|
+| `agent`（起子代理） | `RunInBackground` 默认原为 `false` → **整轮阻塞**；#800 改为默认后台 + 60s 有界等待 | `AgentToolHandlers.cs`、`AgentBackgroundSpawnMiddleware.cs:133` | **是真 bug，已修（PR #800）** |
+| `fork` | `ForkOptions.RunInBackground = true`，`ForkAsync` 立即返回 ForkId | `AgentForkMiddleware.cs:135,145` | 非阻塞 ✅ |
+| `fork`（teammate 路径） | `ContinuousMode = true` → 执行器 `RunTeammateLoopBackground` + `Detach()` 后立刻返回 | `AgentForkMiddleware.cs:78`、`InProcessTeammateTask.cs:333-338` | 非阻塞 ✅ |
+| `subagent_control` | 纯状态操作 | `AgentToolHandlers.*` | 非阻塞 ✅ |
+| `shell_background_output` | **按设计** `block` 默认 true + `timeout` 有界等待 | `ShellToolHandlers.cs:275`、`ShellToolHandlers.BackgroundOutput.cs:56` | 设计如此（属 `bounded`） |
+| `worktree_merge` | 走 git merge，可能长跑 | `worktree_*` 组 | 属 git 域 `bounded`，不是 Agent 域缺陷 |
+
+**结论**：Agent 域当前**不存在**"整轮阻塞"入口；全仓 `system_tools/agent` 下唯一的 `Task.Delay` 就是 #800 新加的有界预算（`AgentBackgroundSpawnMiddleware.cs:133`）。
+其余"看起来像阻塞"的是**有界等待**（`task_output`）或**跨域长跑**（`worktree_merge`），两者都不该按 bug 处理，应按执行位登记。
+
+## 4. 统一 YAML 注册：方案与取舍
+
+### 4.1 为什么不写进 `node.yaml`
+
+`node.yaml` 是生成物（"生成器全量重写"，手改会丢），现有字段由 help.txt 派生。
+加 `execution` 需要同时改生成器、13 个文件、以及参数来源，且**每一次重生成都要保序保留**——收益不抵成本。
+`policies/<g>.yaml` 同理，且它已有明确职责（参数硬边界），混入执行位会污染信任哈希（`policy_trust.yaml` 按内容哈希校验）。
+
+### 4.2 方案：新增手维护执行语义表（推荐）
+
+`resources/tools/tool_execution.yaml`（与 `base.yaml` 同级、内嵌资源 `JoinCode.CliNodes.tool_execution.yaml`），
+用与 `NodeYamlParser` 同款严格解析（未知取值直接抛错，不做静默兜底）：
+
+```yaml
+schema_version: 1
+defaults:
+  execution: sync            # 未登记的工具一律视为基础工具，前台等
+groups:
+  - id: agent
+    execution: control
+    tools:
+      - id: worktree_merge
+        execution: bounded
+        sync_budget_seconds: 180
+  - id: shell
+    execution: bounded
+    sync_budget_seconds: 60
+    tools:
+      - id: shell_background_list
+        execution: control
+```
+
+三条刻意保留的严格规则：
+
+1. **`schema_version` 必填且只支持 1** —— 没有版本号，旧解析器读到新表会静默退化。
+2. **`bounded`/`backend` 必须显式写 `sync_budget_seconds`**（组级或工具级），**不提供全局默认预算**。
+   第一版曾给 `defaults` 一个 60s 兜底，结果"忘了写预算"被无声掩盖 —— 这正是违约测试抓出来的。
+3. **取值非法、工具 id 重复**直接抛；组 id 是否真实存在由门禁脚本校验（解析器看不到磁盘）。
+
+解析与消费：
+- `ToolExecutionPolicy`（`abstractions_primitives_tools/src/cli_nodes/execution/ToolExecutionPolicy.cs`）：`Resolve(group, toolId)` → `(class, budget)`，工具覆盖 > 组默认 > 全局默认。
+- 内嵌资源加载走 `NodeManifestLoader.LoadExecutionPolicyFromResources()`，与 `base.yaml` 同一机制（AOT 下不会因文件缺失静默退化）。
+- 单测（10 条）锁住：真实注册表 13 组可解析、`agent`=control / `file`=sync / `shell`=bounded / `system.agent`=backend、工具级覆盖优先、sync/control 不带预算、非法取值与缺预算必须抛。
+- 门禁脚本 `non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py`：把 13 个 `node.yaml` 的**全部**工具 id 与注册表对齐，缺组/死登记/缺预算/取值非法即退出码 1，并输出每组分布（含"仅靠组默认解析"的工具数）。
+
+### 4.3 单一事实源的边界
+
+YAML 只登记**执行位与预算**，不重复登记 `mode`/`effect`/安全分类——那三层已有归属，重复即漂移。
+
+## 5. 落地顺序（P5 拆三段，每段可独立验收）
+
+| 段 | 内容 | 行为变更 | 验收 |
+|---|---|---|---|
+| **P5a** | YAML 表 + `ToolExecutionPolicy` + 严格解析 + 单测 + 门禁脚本 | 无（只声明） | 见 §7 实测证据 |
+| **P5b** | 通用后台执行宿主：`LocalToolRegistry.ExecuteToolAsync` 对 `backend` 工具起托管 Task，返回 `tool_task_id`，完成经 `IAgentWaker` 回灌 | 有（结果契约新增比分支） | 单个 `github_*`/`media_*` 调用返回句柄 + 完成后宿主收到唤醒 |
+| **P5c** | 按 YAML 逐组切换默认（`bounded` 先上 shell/code），并用 `BackgroundEventMetrics` 度量真实超预算分布 | 逐步 | 每组的超预算率与转后台率 |
+
+**P5b 的代价要说清**：这不是"给工具加个 if"。
+`backend` 之后工具结果多了一个"未完成"状态，提示词、`ToolResult` 契约、GUI 展示、测试基线都要同步改——这是本项真正的成本所在，也是必须先有 P5a 声明面再动的原因。
+
+## 6. 待拍板
+
+1. ~~"基础工具"边界~~ → 已按"读、查、看三类"落地（见 §7 分布：`sync` 93 个）；如需调整只改 YAML，不改代码。
+2. ~~`sync_budget` 默认值~~ → 已落地：shell/code 60s、`task_output` 30s、`worktree_merge` 180s、`gh_*_wait` 1800s。
+3. `backend` 首发范围：当前已登记 56 个（github 等待类 3、media 9、search 11、shell 4、slash 9、system 5、tools 9、web 2、agent 2、git 2）；P5b 接宿主时可分批启用，不必一次全开。
+4. P5b 句柄命名：新增 `tool_task_{output,cancel,list}`，还是复用 `shell_background_*`（后者语义是"进程"，前者是"任意工具调用"）。
+
+## 7. 实现状态（P5a 已落地，未提交）
+
+改动文件：
+
+| 文件 | 作用 |
+|---|---|
+| `resources/tools/tool_execution.yaml`（新增 296 行） | 执行语义唯一事实源：13 组默认 + 工具级覆盖 |
+| `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/execution/ToolExecutionPolicy.cs`（新增） | 严格解析 + `Resolve(group, tool)` 三级合并 |
+| `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/NodeManifestLoader.cs` | `LoadExecutionPolicyFrom{Text,Resources}` |
+| `modules/abstractions/abstractions_primitives_tools/Abstractions.Primitives.Tools.csproj` | 内嵌资源声明 |
+| `modules/abstractions/abstractions_primitives_tools_tests/ToolExecutionPolicyTests.cs`（新增 10 条） | 真实注册表口径 + 严格性 |
+| `non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py`（新增） | 与 13 个 node.yaml 全量对齐的门禁 |
+
+验收证据（本轮实测，日志在 `.xxx/logs/`）：
+
+```
+分组数: 13  工具总数: 635
+组           工具    覆盖    默认解析  control/sync/bounded/backend
+agent       54     4      50  50/0/2/2
+code        32     7      25  0/25/7/0
+file        13     0      13  0/13/0/0
+git         10     6       4  0/4/4/2
+github     173     4     169  0/0/170/3
+mcp         25     3      22  22/2/1/0
+media       60    11      49  0/2/49/9
+search      47    12      35  0/35/1/11
+shell       27    19       8  13/0/10/4
+slash       99    14      85  85/0/5/9
+system      72    19      53  53/6/8/5
+tools       18    14       4  4/4/1/9
+web          5     3       2  0/2/1/2
+合计: control=227 sync=93 bounded=259 backend=56
+[OK] node.yaml 与执行语义注册表一致
+```
+
+- `JoinCode.CliNodes.Tests`：165 通过 / 0 失败（含新增 10 条）。
+- `Abstractions.Primitives.Tools`：0 警告 0 错误。
+- 行为变更：**无**。运行时尚未消费该表（P5b 才接），本段只让"哪些工具会阻塞"变成可审计的声明。
+
+**已知边界**：`control=227` 里有 85 个来自 `slash` 组（宿主转发命令），这类的真实耗时由宿决定，
+目前按"分发即时"登记；如果后续发现某个斜杠命令本体长跑，应改工具级覆盖而不是改组默认。
+4. P5b 句柄命名：新增 `tool_task_{output,cancel,list}`，还是复用 `shell_background_*`（后者语义是"进程"，前者是"任意工具调用"）。

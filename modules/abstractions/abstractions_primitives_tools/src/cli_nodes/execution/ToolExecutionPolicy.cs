@@ -1,0 +1,245 @@
+namespace JoinCode.Abstractions.Tools;
+
+/// <summary>
+/// 工具执行位 —— 前台"要不要等"这一维度的取值（ADR 0173）。
+/// <para>与 <see cref="CliExecutionMode"/>（local/delegate/host，回答"进程在哪跑"）正交：
+/// 在另一个 exe 里跑（delegate）照样会被宿主 await，进程隔离不等于不阻塞。</para>
+/// </summary>
+public enum ToolExecutionClass {
+    /// <summary>控制面：起停/查询/发消息/列举，必须毫秒级返回。阻塞即 bug。</summary>
+    Control,
+
+    /// <summary>结果必需：模型没有结果就无法决定下一步，前台等待且不设预算。</summary>
+    Sync,
+
+    /// <summary>允许前台等一小段，到点转后台并返回句柄。</summary>
+    Bounded,
+
+    /// <summary>长跑天生可等：起 task 即返回句柄，完成后回灌主代理。</summary>
+    Backend
+}
+
+/// <summary>
+/// 单个 (group, tool) 解析出的执行语义。
+/// </summary>
+/// <param name="Execution">执行位。</param>
+/// <param name="SyncBudget">前台同步等待上界；<see cref="ToolExecutionClass.Sync"/> 与
+/// <see cref="ToolExecutionClass.Control"/> 不使用该值（返回 <see cref="TimeSpan.Zero"/>）。</param>
+public sealed record ToolExecutionResolution(ToolExecutionClass Execution, TimeSpan SyncBudget) {
+    /// <summary>是否需要前台等待上界。</summary>
+    public bool UsesBudget => Execution is ToolExecutionClass.Bounded or ToolExecutionClass.Backend;
+}
+
+/// <summary>
+/// 执行语义注册表（<c>resources/tools/tool_execution.yaml</c>）的解析与查询。
+/// <para>存在理由：工具的"在哪跑"（node.yaml 的 mode）、"能做什么"（policies 的 effect）都已登记，
+/// 唯独"前台要不要等"没有任何登记面 —— 结果是每个工具在代码里各写各的同步/后台默认，
+/// 无法审计、无法 Review、无法回答"到底还有多少工具会阻塞主回合"。</para>
+/// <para>解析从严：未知 execution 取值、缺 schema_version、bounded/backend 无预算，全部直接抛错，
+/// 不做静默兜底 —— 静默兜底会让"登记了"和"没登记"看起来一样。</para>
+/// </summary>
+public sealed class ToolExecutionPolicy {
+    private const string ExecutionControl = "control";
+    private const string ExecutionSync = "sync";
+    private const string ExecutionBounded = "bounded";
+    private const string ExecutionBackend = "backend";
+
+    private readonly ToolExecutionClass _defaultExecution;
+    private readonly TimeSpan _defaultBudget;
+    private readonly Dictionary<string, ToolExecutionClass> _groupExecution;
+    private readonly Dictionary<string, TimeSpan> _groupBudget;
+    private readonly Dictionary<string, ToolExecutionClass> _toolExecution;
+    private readonly Dictionary<string, TimeSpan> _toolBudget;
+
+    private ToolExecutionPolicy(
+        ToolExecutionClass defaultExecution,
+        TimeSpan defaultBudget,
+        Dictionary<string, ToolExecutionClass> groupExecution,
+        Dictionary<string, TimeSpan> groupBudget,
+        Dictionary<string, ToolExecutionClass> toolExecution,
+        Dictionary<string, TimeSpan> toolBudget) {
+        _defaultExecution = defaultExecution;
+        _defaultBudget = defaultBudget;
+        _groupExecution = groupExecution;
+        _groupBudget = groupBudget;
+        _toolExecution = toolExecution;
+        _toolBudget = toolBudget;
+    }
+
+    /// <summary>全局默认执行位（未登记组/工具时使用）。</summary>
+    public ToolExecutionClass DefaultExecution => _defaultExecution;
+
+    /// <summary>
+    /// 全局默认预算 —— 恒为 <see cref="TimeSpan.Zero"/>：预算必须由组或工具显式声明，
+    /// 不提供全局兜底值（兜底会把"没想清楚等多久"掩盖成一个看起来合理的数字）。
+    /// </summary>
+    public TimeSpan DefaultSyncBudget => _defaultBudget;
+
+    /// <summary>组级默认执行位（只含显式登记的组）。</summary>
+    public IReadOnlyDictionary<string, ToolExecutionClass> GroupExecution => _groupExecution;
+
+    /// <summary>工具级覆盖条数（组级默认之外的显式登记）。</summary>
+    public int ToolOverrideCount => _toolExecution.Count;
+
+    /// <summary>
+    /// 解析 YAML 文本 —— 缺 schema_version / 取值非法 / 缺预算都直接抛。
+    /// </summary>
+    /// <param name="yaml">YAML 文本。</param>
+    /// <param name="source">来源标识（文件路径或资源名），用于报错定位。</param>
+    public static ToolExecutionPolicy Parse(string yaml, string source) {
+        if (string.IsNullOrWhiteSpace(yaml))
+            throw new InvalidOperationException($"执行语义注册表 '{source}' 为空");
+
+        var stream = new YamlStream();
+        try {
+            stream.Load(new StringReader(yaml));
+        } catch (YamlException ex) {
+            throw new InvalidOperationException($"执行语义注册表 '{source}' YAML 解析失败: {ex.Message}", ex);
+        }
+        if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
+            throw new InvalidOperationException($"执行语义注册表 '{source}' 根节点必须是 mapping");
+
+        // schema_version 必填：没有版本号的注册表一旦被旧版解析器读到，会静默退化成本 ADR 之前的行为。
+        var schemaVersion = ReadScalar(root, "schema_version");
+        if (string.IsNullOrWhiteSpace(schemaVersion))
+            throw new InvalidOperationException($"执行语义注册表 '{source}' 缺少 schema_version");
+        if (!int.TryParse(schemaVersion, out var parsedVersion) || parsedVersion != 1)
+            throw new InvalidOperationException($"执行语义注册表 '{source}' schema_version 只支持 1，实际为 '{schemaVersion}'");
+
+        var defaultExecution = ToolExecutionClass.Sync;
+        var defaultBudget = TimeSpan.Zero;
+        if (ReadMapping(root, "defaults") is { } defaults) {
+            var rawDefaultExecution = ReadScalar(defaults, "execution");
+            if (!string.IsNullOrWhiteSpace(rawDefaultExecution))
+                defaultExecution = ParseClass(rawDefaultExecution, source, "defaults");
+            var rawDefaultBudget = ReadScalar(defaults, "sync_budget_seconds");
+            if (!string.IsNullOrWhiteSpace(rawDefaultBudget))
+                defaultBudget = ParseSeconds(rawDefaultBudget, source, "defaults");
+        }
+
+        var groupExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
+        var groupBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
+        var toolExecution = new Dictionary<string, ToolExecutionClass>(StringComparer.Ordinal);
+        var toolBudget = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
+
+        foreach (var groupNode in ReadSequence(root, "groups").OfType<YamlMappingNode>()) {
+            var groupId = ReadScalar(groupNode, "id");
+            if (string.IsNullOrWhiteSpace(groupId))
+                throw new InvalidOperationException($"执行语义注册表 '{source}' 存在缺少 id 的组");
+
+            var groupClass = defaultExecution;
+            var rawGroupExecution = ReadScalar(groupNode, "execution");
+            if (!string.IsNullOrWhiteSpace(rawGroupExecution))
+                groupClass = ParseClass(rawGroupExecution, source, $"组 '{groupId}'");
+            groupExecution[groupId] = groupClass;
+
+            var groupLevelBudget = defaultBudget;
+            var rawGroupBudget = ReadScalar(groupNode, "sync_budget_seconds");
+            if (!string.IsNullOrWhiteSpace(rawGroupBudget))
+                groupLevelBudget = ParseSeconds(rawGroupBudget, source, $"组 '{groupId}'");
+            groupBudget[groupId] = groupLevelBudget;
+
+            foreach (var toolNode in ReadSequence(groupNode, "tools").OfType<YamlMappingNode>()) {
+                var toolId = ReadScalar(toolNode, "id");
+                if (string.IsNullOrWhiteSpace(toolId))
+                    throw new InvalidOperationException($"执行语义注册表 '{source}' 组 '{groupId}' 存在缺少 id 的工具");
+                var key = BuildKey(groupId, toolId);
+                if (toolExecution.ContainsKey(key))
+                    throw new InvalidOperationException($"执行语义注册表 '{source}' 组 '{groupId}' 工具 '{toolId}' 重复登记");
+
+                var toolClass = groupClass;
+                var rawToolExecution = ReadScalar(toolNode, "execution");
+                if (!string.IsNullOrWhiteSpace(rawToolExecution))
+                    toolClass = ParseClass(rawToolExecution, source, $"工具 '{groupId}/{toolId}'");
+                toolExecution[key] = toolClass;
+
+                // 工具级预算缺省继承组级：只写 execution 覆盖也能拿到合理的等待上界。
+                var toolLevelBudget = groupLevelBudget;
+                var rawToolBudget = ReadScalar(toolNode, "sync_budget_seconds");
+                if (!string.IsNullOrWhiteSpace(rawToolBudget))
+                    toolLevelBudget = ParseSeconds(rawToolBudget, source, $"工具 '{groupId}/{toolId}'");
+                toolBudget[key] = toolLevelBudget;
+            }
+        }
+
+        // 预算存在性校验：bounded/backend 没有上界等于"永远在前台等"，与登记意图相反，必须报错。
+        // 这里刻意不提供全局默认预算 —— 有默认值就永远查不出"忘了写"，而忘了写恰恰是最常见的错。
+        foreach (var pair in groupExecution) {
+            var needsBudget = pair.Value is ToolExecutionClass.Bounded or ToolExecutionClass.Backend;
+            if (needsBudget && groupBudget[pair.Key] == TimeSpan.Zero)
+                throw new InvalidOperationException(
+                    $"执行语义注册表 '{source}' 组 '{pair.Key}' 登记为 {Format(pair.Value)} 但未显式声明 sync_budget_seconds");
+        }
+        foreach (var pair in toolExecution) {
+            var needsBudget = pair.Value is ToolExecutionClass.Bounded or ToolExecutionClass.Backend;
+            if (needsBudget && toolBudget[pair.Key] == TimeSpan.Zero)
+                throw new InvalidOperationException(
+                    $"执行语义注册表 '{source}' 工具 '{pair.Key}' 登记为 {Format(pair.Value)} 但未显式声明 sync_budget_seconds");
+        }
+
+        return new ToolExecutionPolicy(defaultExecution, defaultBudget, groupExecution, groupBudget, toolExecution, toolBudget);
+    }
+
+    /// <summary>
+    /// 解析某个工具的执行语义 —— 工具级覆盖 &gt; 组级默认 &gt; 全局默认。
+    /// </summary>
+    /// <param name="groupId">工具所属组（node.yaml 所在目录名）。</param>
+    /// <param name="toolId">工具 id。</param>
+    public ToolExecutionResolution Resolve(string groupId, string toolId) {
+        var key = BuildKey(groupId, toolId);
+        if (_toolExecution.TryGetValue(key, out var toolClass))
+            return new ToolExecutionResolution(toolClass, BudgetOrZero(toolClass, _toolBudget[key]));
+
+        if (_groupExecution.TryGetValue(groupId, out var groupClass))
+            return new ToolExecutionResolution(groupClass, BudgetOrZero(groupClass, _groupBudget[groupId]));
+
+        return new ToolExecutionResolution(_defaultExecution, BudgetOrZero(_defaultExecution, _defaultBudget));
+    }
+
+    /// <summary>只返回"需要前台等待上界"的工具解析结果，供审计与度量使用。</summary>
+    /// <param name="groupId">工具所属组。</param>
+    /// <param name="toolIds">该组全部工具 id。</param>
+    public IReadOnlyList<(string ToolId, ToolExecutionResolution Resolution)> ResolveGroup(
+        string groupId, IEnumerable<string> toolIds) =>
+        toolIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => (id, Resolve(groupId, id)))
+            .ToArray();
+
+    private static TimeSpan BudgetOrZero(ToolExecutionClass executionClass, TimeSpan budget) =>
+        executionClass is ToolExecutionClass.Bounded or ToolExecutionClass.Backend ? budget : TimeSpan.Zero;
+
+    private static string BuildKey(string groupId, string toolId) => groupId + "/" + toolId;
+
+    private static ToolExecutionClass ParseClass(string raw, string source, string where) => raw.Trim().ToLowerInvariant() switch {
+        ExecutionControl => ToolExecutionClass.Control,
+        ExecutionSync => ToolExecutionClass.Sync,
+        ExecutionBounded => ToolExecutionClass.Bounded,
+        ExecutionBackend => ToolExecutionClass.Backend,
+        _ => throw new InvalidOperationException(
+            $"执行语义注册表 '{source}' {where} 的 execution 只能是 control/sync/bounded/backend，实际为 '{raw}'")
+    };
+
+    private static TimeSpan ParseSeconds(string raw, string source, string where) {
+        if (!int.TryParse(raw, out var seconds) || seconds <= 0)
+            throw new InvalidOperationException(
+                $"执行语义注册表 '{source}' {where} 的 sync_budget_seconds 必须是正整数，实际为 '{raw}'");
+        return TimeSpan.FromSeconds(seconds);
+    }
+
+    private static string Format(ToolExecutionClass executionClass) => executionClass switch {
+        ToolExecutionClass.Control => ExecutionControl,
+        ToolExecutionClass.Sync => ExecutionSync,
+        ToolExecutionClass.Bounded => ExecutionBounded,
+        _ => ExecutionBackend
+    };
+
+    private static YamlMappingNode? ReadMapping(YamlMappingNode map, string key) =>
+        map.Children.TryGetValue(key, out var node) ? node as YamlMappingNode : null;
+
+    private static string? ReadScalar(YamlMappingNode map, string key) =>
+        map.Children.TryGetValue(key, out var node) && node is YamlScalarNode scalar ? scalar.Value : null;
+
+    private static IEnumerable<YamlNode> ReadSequence(YamlMappingNode map, string key) =>
+        map.Children.TryGetValue(key, out var node) && node is YamlSequenceNode seq ? seq.Children : Array.Empty<YamlNode>();
+}

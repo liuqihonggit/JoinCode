@@ -104,6 +104,15 @@ Linux 上路径 `/test/x.txt` 的目录不可创建 → 写入整条失败；反
 `CreateStream` 返回不可追加的 `MemoryStream`，租约心跳直接 `Memory stream is not expandable`。
 业务服务不得再把「内容一套 FS、加锁另一套 FS」写在同一处调用链里。
 
+2026-12-01 口径补记（TASK162）：**防死锁的守卫属于租约类型本身，不属于包装层**。
+`NamedMutexMailboxLock` 是全仓唯一的公开租约类型；async 链身份在它内部压入/失效，
+因此文件服务、Agent 发现、邮箱 Actor、KV 租约拿到的保护完全一致，不存在「谁忘了包一层就失去重入检测」。
+层级收敛结果：`FileLock`（链身份包装）、`FileLockService` + `BatchLock` + `BatchLockResult`
+（排序/回滚/结果对象）已删除，多路径获取只剩内部 `MultiLease`，失败直接抛异常而不返回结果对象
+（没有 `Success` 可忘记检查）。同时修掉链节点无界增长：`Enter()` 跳过已失效祖先，
+链长等于当前嵌套层数，而不是「本 async 流累计取过多少次租约」（后者会让 `ActiveIds` 退化到 O(n²)）。
+不变量：全仓只有 `MultiLease` 会同时持有两把租约，排序在此一处完成。
+
 ### D7 门禁
 
 新增分析器规则 `JCC4008`（编号当前未占用）：禁止显式锁原语，Severity = Error。同时增加 CI 源码扫描作为第二道门禁，防止分析器漏检或新项目未接入。

@@ -16,6 +16,8 @@ internal sealed record FileSnapshot(string Text, Encoding Encoding, bool HasCrlf
 /// <para>
 /// 收口前该模式在 FileWriter / FileEditor / ThrottledFileService 中共 9 处租约获取点，
 /// 每处自带超时与错误处理；漏改一处就会出现 TASK160 那类自锁。
+/// 现在文件服务只有两处取租约入口：单路径（<see cref="LeaseAsync"/>）与 copy/move 的双路径
+/// （<see cref="LeasePairAsync"/>，由 <see cref="MultiLease"/> 排序后获取）。
 /// </para>
 /// <para>
 /// 读路径同样持租约：实测 Windows 上 rename 覆盖一个被打开的文件会返回
@@ -39,43 +41,32 @@ internal static class AtomicFile {
     internal static async Task<FileSnapshot> ReadSnapshotAsync(IFileSystem fs, string path, CancellationToken ct) {
         if (!fs.FileExists(path)) return FileSnapshot.Empty;
 
-        var lease = await FileLockService.AcquireAsync(path, LeaseTimeout, fs, ct).ConfigureAwait(false);
-        if (!lease.Success) {
-            throw new TimeoutException($"[INF016] 获取锁超时: {path}");
-        }
+        await using var lease = await LeaseAsync(fs, path, "INF016", ct).ConfigureAwait(false);
+        if (!fs.FileExists(path)) return FileSnapshot.Empty;
 
-        await using (lease.GetLock()) {
-            if (!fs.FileExists(path)) return FileSnapshot.Empty;
-
-            try {
-                var encoding = await FileEncodingDetector.DetectFromFileAsync(path, fs, ct).ConfigureAwait(false);
-                await using var stream = fs.CreateStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var reader = new StreamReader(stream, encoding);
-                var text = await reader.ReadToEndAsync(ct).ConfigureAwait(false);
-                return new FileSnapshot(text, encoding, text.Contains("\r\n", StringComparison.Ordinal));
-            } catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) {
-                // 持租约期间仍可能被外部进程删除，按空快照处理
-                return FileSnapshot.Empty;
-            }
+        try {
+            var encoding = await FileEncodingDetector.DetectFromFileAsync(path, fs, ct).ConfigureAwait(false);
+            await using var stream = fs.CreateStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, encoding);
+            var text = await reader.ReadToEndAsync(ct).ConfigureAwait(false);
+            return new FileSnapshot(text, encoding, text.Contains("\r\n", StringComparison.Ordinal));
+        } catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) {
+            // 持租约期间仍可能被外部进程删除，按空快照处理
+            return FileSnapshot.Empty;
         }
     }
 
     /// <summary>原子写入：持租约写临时文件，再 rename 覆盖目标。失败清理临时文件。</summary>
     internal static async Task WriteAsync(IFileSystem fs, string path, string content, Encoding encoding, CancellationToken ct) {
-        var lease = await FileLockService.AcquireAsync(path, LeaseTimeout, fs, ct).ConfigureAwait(false);
-        if (!lease.Success) {
-            throw new TimeoutException($"[INF017] 获取锁超时: {path}");
-        }
+        await using var lease = await LeaseAsync(fs, path, "INF017", ct).ConfigureAwait(false);
 
-        await using (lease.GetLock()) {
-            var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try {
-                await fs.WriteAllTextAsync(tempPath, content, encoding, ct).ConfigureAwait(false);
-                fs.MoveFile(tempPath, path, overwrite: true);
-            } catch {
-                if (fs.FileExists(tempPath)) fs.DeleteFile(tempPath);
-                throw;
-            }
+        var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            await fs.WriteAllTextAsync(tempPath, content, encoding, ct).ConfigureAwait(false);
+            fs.MoveFile(tempPath, path, overwrite: true);
+        } catch {
+            if (fs.FileExists(tempPath)) fs.DeleteFile(tempPath);
+            throw;
         }
     }
 
@@ -83,39 +74,51 @@ internal static class AtomicFile {
     internal static async Task<bool> DeleteAsync(IFileSystem fs, string path, CancellationToken ct) {
         if (!fs.FileExists(path)) return false;
 
-        var lease = await FileLockService.AcquireAsync(path, LeaseTimeout, fs, ct).ConfigureAwait(false);
-        if (!lease.Success) {
-            throw new TimeoutException($"[INF018] 获取锁超时: {path}");
-        }
-
-        await using (lease.GetLock()) {
-            if (!fs.FileExists(path)) return false;
-            fs.DeleteFile(path);
-            return true;
-        }
+        await using var lease = await LeaseAsync(fs, path, "INF018", ct).ConfigureAwait(false);
+        if (!fs.FileExists(path)) return false;
+        fs.DeleteFile(path);
+        return true;
     }
 
     /// <summary>持源/目标双租约复制（覆盖目标）。</summary>
     internal static async Task CopyAsync(IFileSystem fs, string source, string dest, CancellationToken ct) {
-        var lease = await FileLockService.AcquireBatchAsync([source, dest], LeaseTimeout, fs, ct).ConfigureAwait(false);
-        if (!lease.Success) {
-            throw new TimeoutException($"[INF019] 获取锁超时: {source} -> {dest}");
-        }
-
-        await using (lease.GetLock()) {
-            fs.CopyFile(source, dest, overwrite: true);
-        }
+        await using var leases = await LeasePairAsync(fs, source, dest, "INF019", ct).ConfigureAwait(false);
+        fs.CopyFile(source, dest, overwrite: true);
     }
 
     /// <summary>持源/目标双租约移动（覆盖目标）。</summary>
     internal static async Task MoveAsync(IFileSystem fs, string source, string dest, CancellationToken ct) {
-        var lease = await FileLockService.AcquireBatchAsync([source, dest], LeaseTimeout, fs, ct).ConfigureAwait(false);
-        if (!lease.Success) {
-            throw new TimeoutException($"[INF020] 获取锁超时: {source} -> {dest}");
-        }
+        await using var leases = await LeasePairAsync(fs, source, dest, "INF020", ct).ConfigureAwait(false);
+        fs.MoveFile(source, dest, overwrite: true);
+    }
 
-        await using (lease.GetLock()) {
-            fs.MoveFile(source, dest, overwrite: true);
+    /// <summary>
+    /// 取单文件租约；超时转成带错误码的 <see cref="TimeoutException"/>（错误码是文件服务对上层契约）。
+    /// <para>同链重入的 <see cref="InvalidOperationException"/> 原样冒泡 —— 那是调用方写错了嵌套，不是超时。</para>
+    /// </summary>
+    private static async Task<NamedMutexMailboxLock> LeaseAsync(
+        IFileSystem fs,
+        string path,
+        string code,
+        CancellationToken ct) {
+        try {
+            return await NamedMutexMailboxLock.AcquireAsync(path, LeaseTimeout, ct, fs: fs).ConfigureAwait(false);
+        } catch (TimeoutException ex) {
+            throw new TimeoutException($"[{code}] 获取锁超时: {path}", ex);
+        }
+    }
+
+    /// <summary>取源/目标双租约；获取顺序由 <see cref="MultiLease"/> 统一排序，调用方顺序无关。</summary>
+    private static async Task<MultiLease> LeasePairAsync(
+        IFileSystem fs,
+        string source,
+        string dest,
+        string code,
+        CancellationToken ct) {
+        try {
+            return await MultiLease.AcquireAsync([source, dest], LeaseTimeout, ct, fs).ConfigureAwait(false);
+        } catch (TimeoutException ex) {
+            throw new TimeoutException($"[{code}] 获取锁超时: {source} -> {dest}", ex);
         }
     }
 }

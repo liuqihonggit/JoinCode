@@ -270,7 +270,7 @@ content: |
 | 谓词求值器（12 个 op）+ DToTGraphValidator（5 条校验） | 状态机 yml 加载期校验、运行期转移 | ✅ | ✅ P4 单测：谓词真值表 + 五条规则各自红测试 |
 | `resources/dtot/state_machine.yml` + `policy.yml`（嵌入 + `JCC_DTOT_DIR` 覆盖） | DToTPreCheckMiddleware | ✅ | ✅ P4 单测：内嵌图 7 节点加载 + 外部覆盖语义 |
 | DToTStateStore（`{sessionDir}/dtot/{stateId}.json` 原子写） | S3 跨轮恢复、L2 换向审计 | ✅ | ✅ P4 单测：四类事实 round-trip（内存文件系统） |
-| JccFeatureFlags 门面迁移（阻塞：NativeTui.Core 零依赖，见 §8.5） | D-ToT 及后续跨层开关 | ⛔ 待决策 | ❌ |
+| JccFeatureFlags 门面分层（ADR 0174：跨层门面下沉 abstractions + TUI 显示开关更名 TuiDisplayFlags） | D-ToT 及后续跨层开关 | ✅ | ✅ `JccFeatureFlagsTests` 18 项 + NativeTui.Tests 3399 项全绿 |
 | L2 换向门（DirectionChange + 上限） | GoalGraphMutator（动态改图）/ ClusterExpand 走计划内 API | ✅ | ✅ P5 单测 9 项（含超限终止 + 计划展开豁免） |
 
 > 已验收列统一走 ADR 0080 手动 exe 验收（真实运行非 mock）：P4 用 `jcc -p "实现XX功能"`（该功能已在 docs/implemented 有记录）验证回显而非重新规划。
@@ -497,9 +497,9 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 | `DToTStateDir` | `JCC_DTOT_STATE_DIR` | 状态快照目录覆盖（默认会话目录下 `dtot/`） |
 | `DToTMutableStateDir` | `JCC_DTOT_DIR` | 外部状态机/策略 yml 目录，同名覆盖内嵌（调阈值不重编译） |
 
-**已知债（P1 已确认阻塞）**：[JccFeatureFlags.cs](file:///d:/project/w1/native_tui/src/NativeTui.Core/JccFeatureFlags.cs) 位于 `native_tui`，但 [NativeTui.Core.csproj](file:///d:/project/w1/native_tui/src/NativeTui.Core/NativeTui.Core.csproj) **零 ProjectReference**（自研终端渲染框架的刻意设定）。把门面迁到 abstractions 会给它强加依赖，属于架构变更，不能顺手做。
+**门面分层（已决策并落地，见 [ADR 0174](../../proposed/adr/0174-feature-flag-facade-layering.md)）**：跨层开关门面与枚举下沉 `JoinCode.Abstractions.Configuration.FeatureFlags`（`JccFeatureFlags` + `JccFeatureFlag`，当前含 `DToT`/`DebugLog`）；原 `NativeTui.Core.JccFeatureFlags` 更名 `TuiDisplayFlags`，只承载鼠标追踪/hover/点击展开三项渲染局部开关，`NativeTui.Core` 零 ProjectReference 保持不变。
 
-决议：P1 只落 `JccEnvVar` 四个枚举值（环境变量名唯一真相源已就位）；`JccFeatureFlags` 门面迁移待单独决策，D-ToT 消费开关时先经 `JccEnvVar.DToTEnabled` + 统一 `TryParseFlag` 助手，不散落 ad-hoc `GetEnvironmentVariable`。
+决议：D-ToT 中间件直接消费 `JccFeatureFlags.DToTEnabled`（原内部 `DToTFeatureSwitch` 已归档），跨层开关不再各自解析环境变量。
 
 ### 8.6 SimpleYaml 能力边界（实现事实）
 
@@ -587,11 +587,12 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 | 跨轮 resume + purpose 真短路 | 同一进程两行 NDJSON：任务 + `1` | 第二轮 `[DTOT-RESUME] 命中 S3 快照`→`[DTOT-S5] intent=purpose`→`[DTOT-SHORT-CIRCUIT]`；`result.duration_api_ms=5`（未调用模型），stdout 为确定性回显 | ✅ |
 | 开关关闭 | `JCC_DTOT=0 jcc -p ...` | 仅 `[DTOT-ENTER] 开关关闭（JCC_DTOT=0）→ 放行`，直接走下游客栈 | ✅ |
 
-真机验收暴露并已修复的 3 个缺陷（均已补红→绿测试）：
+真机验收暴露并已修复的 4 类缺陷（均已补红→绿测试）：
 
-1. **S2 超时导致前置检查失效**：文件系统逐文件读 6000 个 .cs 在真实仓库超过 3000ms 预算 → 改 `git grep -l -i -F` 一次进程列出命中文件（23 代码 + 4 测试，全程 <600ms），git 不可用才退回扫描且早停阈值降为 3/3。
+1. **S1/S2 超时导致前置检查失效**：真实仓库里 S2 逐文件读 6000 个 .cs 超过预算；冷启动时 S1 的 docs 逐文件扫描也会吃掉 2.5s+。改为 `git grep -l -i -F` 单进程检索（S1 docs 与 S2 代码共用同一助手），docs 仅统计 `docs/implemented`、`docs/proposed` 下的 `.md`；git 不可用才退回扫描。实测 `[DTOT-S1-TIME] git=123ms, docs=105ms, memory=0ms`，S2 命中 22 代码 + 5 测试。预算 3000ms → **6000ms**（典型仍 <600ms，留出冷缓存余量）。
 2. **下游异常被 D-ToT 吞掉并重放 next**：原实现把 `await next(...)` 写在 try 内，下游 LLM 401 被 catch 捕获后又调用一次 next → 抽到 try/catch 之外（`passThrough` 标志），新增 `DownstreamException_PropagatesWithoutReplayingNext` 断言 next 恰好调用 1 次。
 3. **注入的 `<system-reminder>` 污染关键词**：上游 ReminderInjection 把提醒追加到用户消息，S2 关键词里出现 `system-reminder` 等噪声 → 中间件入口剥离 reminder 块；`VerifyCompletionAsync` 只从任务描述提取关键词（不再拼历史证据，避免 commit hash/`feat`/`docs` 等词把完成度抬高）。
+4. **自动拉起的 jcchub.exe 继承调用方 stdout/stderr**：`jcc ... > log`、管道捕获与测试夹具会在 jcc 结束后继续等 EOF（hub 常驻握着句柄），表现为「jcc 跑完却挂住」；改为 `RedirectStandardOutput/Error=true` + 后台泵空丢弃，并显式持有 `Process` 句柄。另：一次性提示词 `-p` 与 `--non-interactive` 一律不读 stdin 确认（信任/引导/Provider 配置统一走 `CanPromptForTrust`），避免无人值守场景阻塞。
 
 回归：DToT 单测 51 项绿；`Brain.Other.Tests` 全量 657 项绿。
 
@@ -612,6 +613,24 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 <!-- 原因: 上游 ReminderInjection 把提醒追加到用户消息，真机关键词出现 system-reminder；历史证据含 commit hash/feat/docs，会把完成度虚抬成 Fully -->
 <!-- 替代方案: 关键词黑名单（持续追加噪声词，治标）、跳过 S2（丢失确定性完成度判定） -->
 <!-- 验证: InjectedSystemReminder_IsStrippedFromTaskDescription 绿；真机 S2 关键词仅剩任务词 D-ToT|确定性前|...|查状态机 -->
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: 开关门面分层而非迁移单例 —— 跨层 JccFeatureFlags/JccFeatureFlag 下沉 abstractions，TUI 显示开关更名 TuiDisplayFlags 留在 Core -->
+<!-- 原因: 链接源文件会在两个程序集产生同名类型（Host 同时引用必然 CS0433）；让 Core 引用 abstractions 会破坏零 ProjectReference 的刻意设定 -->
+<!-- 替代方案: 链接 Compile（类型二义）、Core 加 ProjectReference（架构倒挂）、两套门面同名共存（调用方歧义） -->
+<!-- 验证: ADR 0174；JccFeatureFlagsTests 18 项 + NativeTui.Tests 3399 项 + DToT 51 项绿；CLI 与 NativeTui.Host 均零警告编译 -->
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: S1 的 docs 检索也走 git grep，预算 3000→6000ms，并补 [DTOT-S1-TIME] 分段打点 -->
+<!-- 原因: 冷启动 docs 逐文件读 384 个 .md 会吃掉 2.5s+，叠加 S2 直接撑爆 3s 预算 → 前置检查退化为永远 fail-open（功能等于没上线） -->
+<!-- 替代方案: 只调大预算（docs 扫描随仓库增长继续恶化）、缩小 MaxDocFiles（漏检）、预建文档索引（额外状态与失效问题） -->
+<!-- 验证: 真机 [DTOT-S1-TIME] git=123ms, docs=105ms；S1/S2 完整跑完并输出 S3，退出码 0；DToT 52 项单测绿 -->
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: 自动拉起的 jcchub.exe 重定向 stdout/stderr 并后台泵空；Process 句柄由静态字段持有 -->
+<!-- 原因: 子进程继承调用方 stdout 后，`jcc ... > log` / 管道 / 测试夹具永远等不到 EOF，表现为 jcc 跑完仍「挂住」；同时避免重定向管道写满阻塞 hub -->
+<!-- 替代方案: 让 hub 继承输出（就是当前缺陷）、完全不重定向只丢弃（Win32 无对应能力）、hub 输出写日志文件（引入日志轮转职责） -->
+<!-- 验证: 杀 hub 后真机运行 jcc -p，jcc 正常退出（ExitCode=0/10），hub 作为独立进程继续服务后续请求 -->
 
 ## 12. P1 实现记录
 

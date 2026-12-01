@@ -34,11 +34,10 @@ internal interface IDToTProbeExecutor {
     Task<DToTHistoryProbeResult> SearchHistoryAsync(string taskDescription, CancellationToken ct);
 
     /// <summary>实现/测试存在性验证。</summary>
-    /// <param name="taskDescription">任务描述。</param>
-    /// <param name="historyEvidence">S1 证据摘要（用于补齐关键词上下文）。</param>
+    /// <param name="taskDescription">任务描述（关键词唯一来源，避免 commit/路径噪声放大误判）。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>完成度结果。</returns>
-    Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, string historyEvidence, CancellationToken ct);
+    Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, CancellationToken ct);
 }
 
 /// <summary>
@@ -102,17 +101,23 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
     }
 
     /// <inheritdoc />
-    public Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, string historyEvidence, CancellationToken ct) {
-        var keywords = DToTKeywordExtractor.Extract(string.Concat(taskDescription, "\n", historyEvidence));
+    public async Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, CancellationToken ct) {
+        var keywords = DToTKeywordExtractor.Extract(taskDescription);
         if (keywords.Length == 0) {
-            return Task.FromResult(new DToTCompletionProbeResult(CompletionVerdict.Absent, "关键词为空，未做代码检索", []));
+            return new DToTCompletionProbeResult(CompletionVerdict.Absent, "关键词为空，未做代码检索", []);
+        }
+
+        // 优先 git grep（C 实现，毫秒级）；不可用时才退回文件系统扫描，避免把一次查询拖成全仓读盘
+        var gitResult = await TryGitGrepAsync(keywords, ct).ConfigureAwait(false);
+        if (gitResult is not null) {
+            return gitResult;
         }
 
         var roots = new[] { Path.Combine(_workspaceRoot, "modules"), Path.Combine(_workspaceRoot, "test") }
             .Where(_fileSystem.DirectoryExists)
             .ToArray();
         if (roots.Length == 0) {
-            return Task.FromResult(new DToTCompletionProbeResult(CompletionVerdict.Absent, "未找到 modules/test 目录", []));
+            return new DToTCompletionProbeResult(CompletionVerdict.Absent, "未找到 modules/test 目录", []);
         }
 
         var codeHits = 0;
@@ -138,7 +143,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
                     refs.Add(RelativePath(file));
                 }
 
-                if (codeHits >= 5 && testHits >= 5) {
+                if (codeHits >= 3 && testHits >= 3) {
                     completed = true;
                     break;
                 }
@@ -149,12 +154,65 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
             }
         }
 
-        var verdict = codeHits > 0
+        return new DToTCompletionProbeResult(
+            Classify(codeHits, testHits),
+            $"关键词 {string.Join("|", keywords)}：代码命中 {codeHits} 个文件，测试命中 {testHits} 个文件",
+            refs.ToArray());
+    }
+
+    /// <summary>用 <c>git grep -l</c> 一次列出命中的 .cs 文件；不可用或失败返回 <see langword="null"/>。</summary>
+    private async Task<DToTCompletionProbeResult?> TryGitGrepAsync(string[] keywords, CancellationToken ct) {
+        if (_gitCommandRunner is null) {
+            return null;
+        }
+
+        var arguments = new StringBuilder("grep -l -i -F --no-color");
+        foreach (var keyword in keywords) {
+            arguments.Append(" -e \"").Append(keyword).Append('"');
+        }
+        arguments.Append(" -- \"*.cs\"");
+
+        try {
+            var result = await _gitCommandRunner.ExecuteAsync(arguments.ToString(), _workspaceRoot, ct).ConfigureAwait(false);
+            if (result.ExitCode is not (0 or 1)) {
+                Diag.WriteLine($"[DTOT-S2] git grep 不可用（ExitCode={result.ExitCode}），退回文件扫描");
+                return null;
+            }
+
+            var codeHits = 0;
+            var testHits = 0;
+            var refs = new List<string>();
+            foreach (var file in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) {
+                ct.ThrowIfCancellationRequested();
+                if (file.Contains("Binary file", StringComparison.OrdinalIgnoreCase)) {
+                    continue;
+                }
+
+                if (IsTestPath(file)) {
+                    testHits++;
+                } else {
+                    codeHits++;
+                }
+
+                if (refs.Count < MaxRefs) {
+                    refs.Add(file);
+                }
+            }
+
+            return new DToTCompletionProbeResult(
+                Classify(codeHits, testHits),
+                $"git grep 关键词 {string.Join("|", keywords)}：代码命中 {codeHits} 个文件，测试命中 {testHits} 个文件",
+                refs.ToArray());
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            Diag.WriteLine($"[DTOT-S2] git grep 异常，退回文件扫描: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static CompletionVerdict Classify(int codeHits, int testHits) =>
+        codeHits > 0
             ? (testHits > 0 ? CompletionVerdict.Fully : CompletionVerdict.Partial)
             : (testHits > 0 ? CompletionVerdict.Partial : CompletionVerdict.Absent);
-        var evidence = $"关键词 {string.Join("|", keywords)}：代码命中 {codeHits} 个文件，测试命中 {testHits} 个文件";
-        return Task.FromResult(new DToTCompletionProbeResult(verdict, evidence, refs.ToArray()));
-    }
 
     private async Task<DToTProbeHit> SearchGitLogAsync(string[] keywords, CancellationToken ct) {
         const string source = "git";

@@ -266,7 +266,7 @@ content: |
 | `JccEnvVar` 四项（`JCC_PROMPT_DIR`/`JCC_DTOT`/`JCC_DTOT_STATE_DIR`/`JCC_DTOT_DIR`） | PromptResourceLoader、P4 D-ToT | ✅ | ⏳ P1 单测通过 |
 | `[PromptTemplate]` 11 个 yml 化 | llm/cognition/mcp/services/storage 各消费点 | ✅ | ✅ P2 完成，门禁 `--strict` 绿 |
 | `[PromptSection]` 40+ yml 化 | 系统提示词组装（SystemPromptSection） | ✅ | ✅ P3 完成，快照逐字节等价 + 门禁 `--strict-all` 绿 |
-| DToTNodeDefinition 状态机（S0-S5 + 快照） | DToTPreCheckMiddleware（QueryEngine 管道） | ✅ | ✅ P4 单测：7 个状态机用例（非任务放行/新任务放行/S3 追问/三分支恢复/回边限次） |
+| DToTNodeDefinition 状态机（S0-S5 + 快照） | DToTPreCheckMiddleware（QueryEngine 管道） | ✅ | ✅ P4 单测 7 项 + **真机 exe 4 场景**（S3 追问/新任务放行/跨轮 purpose 短路/开关关闭，见 §11） |
 | 谓词求值器（12 个 op）+ DToTGraphValidator（5 条校验） | 状态机 yml 加载期校验、运行期转移 | ✅ | ✅ P4 单测：谓词真值表 + 五条规则各自红测试 |
 | `resources/dtot/state_machine.yml` + `policy.yml`（嵌入 + `JCC_DTOT_DIR` 覆盖） | DToTPreCheckMiddleware | ✅ | ✅ P4 单测：内嵌图 7 节点加载 + 外部覆盖语义 |
 | DToTStateStore（`{sessionDir}/dtot/{stateId}.json` 原子写） | S3 跨轮恢复、L2 换向审计 | ✅ | ✅ P4 单测：四类事实 round-trip（内存文件系统） |
@@ -574,9 +574,48 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 <!-- 替代方案: neg_review/fix_neg 的 route 变化（只有两值，抓不到同一 route 内换思路）、模型输出文本关键词匹配（启发式，易漏判误判） -->
 <!-- 验证: P5 已落地 — DirectionChangeGateTests 9 项（无根因拒绝/空根因拒绝/单 artifact 授权整节点/超限终止/计划展开豁免/策略加载）全绿，Clock.Tests 531 项回归绿 -->
 
-## 10. P1 实现记录
+## 11. 真机验收记录（ADR 0080，2026-12-01）
 
-### 10.1 落位与关键决策
+构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Debug -m:1` → `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`
+环境：`JCC_DEBUGLOG=1`、`JCC_DTOT_STATE_DIR=D:\project\w1\.xxx\dtot-state*`、`SENSENOVA_API_KEY=dummy-not-a-real-key`（假 key 只用于让前置门禁通过，不会真实调用模型）
+
+| 场景 | 命令 | 实测证据 | 结论 |
+|------|------|---------|------|
+| 已有实现任务 → S3 追问 | `jcc -p "实现 D-ToT 确定性前置检查状态机"` | `[DTOT-ENTER]`→`[DTOT-S1] git=1, docs=7, is_new_task=False`→`[DTOT-S2] 完成度=Fully: git grep ... 23/4`→`[DTOT-S3]`；stdout 输出三问+证据；`Total: 596ms`；exe 退出码 0，模型未被调用 | ✅ |
+| 快照落盘 | 同上 | `.xxx\dtot-state\dtot_{sessionId}.json` 存在，含 `facts.task_description/completion_verdict` 与三条 probe evidence，`s3Turns=1` | ✅ |
+| 全新任务 → 放行 | `jcc --input-format stream-json` 输入 `实现量子纠缠缓存模块Zx9` | `[DTOT-S1] 0/0/0, is_new_task=True`→`[DTOT-ECHO] 信息充分=True`→`[DTOT-S5]`→`[DTOT-PASS]`→下游 LLM 401（假 key）；无快照写入 | ✅ |
+| 跨轮 resume + purpose 真短路 | 同一进程两行 NDJSON：任务 + `1` | 第二轮 `[DTOT-RESUME] 命中 S3 快照`→`[DTOT-S5] intent=purpose`→`[DTOT-SHORT-CIRCUIT]`；`result.duration_api_ms=5`（未调用模型），stdout 为确定性回显 | ✅ |
+| 开关关闭 | `JCC_DTOT=0 jcc -p ...` | 仅 `[DTOT-ENTER] 开关关闭（JCC_DTOT=0）→ 放行`，直接走下游客栈 | ✅ |
+
+真机验收暴露并已修复的 3 个缺陷（均已补红→绿测试）：
+
+1. **S2 超时导致前置检查失效**：文件系统逐文件读 6000 个 .cs 在真实仓库超过 3000ms 预算 → 改 `git grep -l -i -F` 一次进程列出命中文件（23 代码 + 4 测试，全程 <600ms），git 不可用才退回扫描且早停阈值降为 3/3。
+2. **下游异常被 D-ToT 吞掉并重放 next**：原实现把 `await next(...)` 写在 try 内，下游 LLM 401 被 catch 捕获后又调用一次 next → 抽到 try/catch 之外（`passThrough` 标志），新增 `DownstreamException_PropagatesWithoutReplayingNext` 断言 next 恰好调用 1 次。
+3. **注入的 `<system-reminder>` 污染关键词**：上游 ReminderInjection 把提醒追加到用户消息，S2 关键词里出现 `system-reminder` 等噪声 → 中间件入口剥离 reminder 块；`VerifyCompletionAsync` 只从任务描述提取关键词（不再拼历史证据，避免 commit hash/`feat`/`docs` 等词把完成度抬高）。
+
+回归：DToT 单测 51 项绿；`Brain.Other.Tests` 全量 657 项绿。
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: S2 完成度验证改用 git grep -l 单次进程，文件系统扫描仅在 git 不可用时兜底 -->
+<!-- 原因: 真机 3000ms 预算下逐文件读 6000 个 .cs 必然超时（实测超时后前置检查整体失效，等于功能没上线）；git grep 是 C 实现，23+4 命中全程 <600ms -->
+<!-- 替代方案: 调大预算（治标，慢机器仍会超）、缩小扫描上限（漏检率上升）、预建代码索引（引入额外状态与失效问题） -->
+<!-- 验证: 真机验收 S2 596ms 内完成；DToTProbeExecutorTests 2 项（一次 git grep 调用 + 退出码 128 时退回扫描）绿 -->
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: next 一律在 D-ToT 的 try/catch 之外调用，passThrough 标志决定是否放行 -->
+<!-- 原因: 原实现 try 内含 await next，下游异常被 catch 兜住后又调一次 next → 下游逻辑重放（真机 LLM 401 触发）；D-ToT 只该保护自己的前置检查 -->
+<!-- 替代方案: catch 里区分异常来源（脆弱）、让异常冒泡但保留日志（丢失 fail-open 语义） -->
+<!-- 验证: DownstreamException_PropagatesWithoutReplayingNext 红→绿（断言 next 恰好 1 次且异常原样抛出）；真机日志中 LLM:RETRY 仅出现一次 -->
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: 中间件入口剥离 <system-reminder> 块，且 S2 关键词只取任务描述，不拼历史证据 -->
+<!-- 原因: 上游 ReminderInjection 把提醒追加到用户消息，真机关键词出现 system-reminder；历史证据含 commit hash/feat/docs，会把完成度虚抬成 Fully -->
+<!-- 替代方案: 关键词黑名单（持续追加噪声词，治标）、跳过 S2（丢失确定性完成度判定） -->
+<!-- 验证: InjectedSystemReminder_IsStrippedFromTaskDescription 绿；真机 S2 关键词仅剩任务词 D-ToT|确定性前|...|查状态机 -->
+
+## 12. P1 实现记录
+
+### 12.1 落位与关键决策
 
 | 项 | 落位 | 决策与理由 |
 |---|---|---|
@@ -587,13 +626,13 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 | 加载分层 | `Load(assembly, externalSources)` 纯内存 / `LoadFromDirectory` 才触盘 | 单测不需要临时目录，也不受文件系统影响 |
 | 门禁 | `non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py` + CI 步骤 | 默认模式查 schema/文件名/占位符/孤儿 yml；`--strict` 留待 P2/P3 完成启用 |
 
-### 10.2 验证证据
+### 12.2 验证证据
 
 - 单测：`PromptResourceLoaderTests` 13 项全绿（嵌入加载/渲染/缺参数/未声明参数/外部覆盖/外部新增/占位符未声明/文件名不一致/kind 非法/外部重名/目录不存在/缺失资源/语法错误）
 - 单测：`JccEnvVarTest` 新增 4 个环境变量断言，19 项全绿
 - 门禁正反用例：正常 1 个 yml → OK；注入探针 yml（未声明占位符 + 孤儿）→ 精准报出 2 条并 exit 1（探针已归档 `.xxx/`）
 
-### 10.3 P1 未覆盖（转 P2）
+### 12.3 P1 未覆盖（转 P2）
 
 - `[PromptTemplate]` / `[PromptSection]` 内容迁移（P2/P3）——迁移完成后：注册表改为委托 `PromptResourceLoader`、CI 门禁切 `--strict`
 - `PromptTemplateGenerator` 的 `ContentMember` 自动检测废弃，随 P2 一并处理

@@ -8,8 +8,10 @@ public sealed class DToTPreCheckMiddlewareTests {
     private sealed class FixedProbes : IDToTProbeExecutor {
         public int Hits { get; init; }
         public bool Throw { get; init; }
+        public string? LastTask { get; private set; }
 
         public Task<DToTHistoryProbeResult> SearchHistoryAsync(string taskDescription, CancellationToken ct) {
+            LastTask = taskDescription;
             if (Throw) {
                 throw new InvalidOperationException("probe boom");
             }
@@ -19,7 +21,8 @@ public sealed class DToTPreCheckMiddlewareTests {
                 : new DToTHistoryProbeResult([new DToTProbeHit("docs", "q", Hits, ["docs/a.md:1"])]));
         }
 
-        public Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, string historyEvidence, CancellationToken ct) {
+        public Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, CancellationToken ct) {
+            LastTask = taskDescription;
             if (Throw) {
                 throw new InvalidOperationException("probe boom");
             }
@@ -46,6 +49,18 @@ public sealed class DToTPreCheckMiddlewareTests {
 
     private static DToTStateStore NewStore(IOFileSystem fileSystem) =>
         new(fileSystem, Path.Combine(Path.GetTempPath(), "dtot-mw", Guid.NewGuid().ToString("N")));
+
+    [Fact]
+    public async Task InjectedSystemReminder_IsStrippedFromTaskDescription() {
+        await using var fileSystem = new IOFileSystem();
+        var probes = new FixedProbes { Hits = 2 };
+        await using var middleware = CreateMiddleware(fileSystem, probes, NewStore(fileSystem));
+        var context = CreateContext("实现增量编译优化\n\n<system-reminder>洞悉用户诉求</system-reminder>");
+
+        await middleware.InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None).ConfigureAwait(true);
+
+        probes.LastTask.Should().Be("实现增量编译优化", "注入的 system-reminder 不得成为检索关键词");
+    }
 
     [Fact]
     public async Task SwitchOff_CallsNext() {
@@ -114,5 +129,21 @@ public sealed class DToTPreCheckMiddlewareTests {
         }, CancellationToken.None).ConfigureAwait(true);
 
         calls.Should().Be(1, "探针异常必须 fail-open");
+    }
+
+    [Fact]
+    public async Task DownstreamException_PropagatesWithoutReplayingNext() {
+        await using var fileSystem = new IOFileSystem();
+        await using var middleware = CreateMiddleware(fileSystem, new FixedProbes { Hits = 0 }, NewStore(fileSystem));
+        var context = CreateContext("实现全新特性Xyz");
+        var calls = 0;
+
+        Func<Task> act = () => middleware.InvokeAsync(context, (_, _) => {
+            calls++;
+            throw new InvalidOperationException("downstream boom");
+        }, CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("downstream boom");
+        calls.Should().Be(1, "下游异常必须原样抛出，不得被 D-ToT 吞掉并重放 next");
     }
 }

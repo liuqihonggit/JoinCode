@@ -188,8 +188,7 @@ internal sealed class DToTStateMachine {
 
             case DToTNodes.VerifyCompletion: {
                 var input = GetString(facts, DToTFacts.TaskDescription);
-                var history = GetString(facts, DToTFacts.HistoryEvidence);
-                var completion = await _probes.VerifyCompletionAsync(input, history, ct).ConfigureAwait(false);
+                var completion = await _probes.VerifyCompletionAsync(input, ct).ConfigureAwait(false);
                 facts[DToTFacts.CompletionVerdict] = FactValue.FromString(completion.Verdict.ToString().ToLowerInvariant());
                 facts[DToTFacts.CompletionEvidence] = FactValue.FromString(completion.EvidenceText);
                 evidence.Add(new EvidenceRecord(node.Id, "code+test", "symbol_grep + test_file_probe", completion.TopRefs.Length, completion.TopRefs));

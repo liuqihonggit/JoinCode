@@ -31,7 +31,7 @@ public sealed class DToTStateMachineTests {
             return Task.FromResult(new DToTHistoryProbeResult([new DToTProbeHit("docs", "q", Hits, refs)]));
         }
 
-        public Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, string historyEvidence, CancellationToken ct) {
+        public Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, CancellationToken ct) {
             if (Throw) {
                 throw new InvalidOperationException("probe boom");
             }

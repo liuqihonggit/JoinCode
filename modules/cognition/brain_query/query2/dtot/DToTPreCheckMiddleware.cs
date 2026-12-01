@@ -66,8 +66,10 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
         }
 
         var sessionId = context.Options?.SessionId ?? SessionIdFactory.DefaultSessionId;
-        Diag.WriteLine($"[DTOT-ENTER] session={sessionId}, input={Truncate(context.UserInput, 80)}");
+        var userInput = StripSystemReminders(context.UserInput);
+        Diag.WriteLine($"[DTOT-ENTER] session={sessionId}, input={Truncate(userInput, 80)}");
 
+        var passThrough = true;
         try {
             var catalog = CatalogOverride ?? _catalog.Value;
             var store = StateStoreOverride ?? _stateStore;
@@ -84,12 +86,14 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(catalog.Graph.Budget.TotalMs);
 
-            DToTRunResult result;
+            DToTRunResult? result = null;
             try {
-                result = await machine.RunAsync(sessionId, stateId, context.UserInput, resuming ? snapshot : null, timeout.Token).ConfigureAwait(false);
+                result = await machine.RunAsync(sessionId, stateId, userInput, resuming ? snapshot : null, timeout.Token).ConfigureAwait(false);
             } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
                 Diag.WriteLine($"[DTOT-TIMEOUT] 预算 {catalog.Graph.Budget.TotalMs}ms 用尽 → 放行");
-                await next(context, ct).ConfigureAwait(false);
+            }
+
+            if (result is null) {
                 return;
             }
 
@@ -98,13 +102,15 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
                     store.Save(result.Snapshot);
                     Diag.WriteLine($"[DTOT-S3] 追问已输出，本轮结束（停在 {result.SuspendNodeId}）");
                     context.PublishOutput(new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = result.OutputText ?? string.Empty });
-                    return;
+                    passThrough = false;
+                    break;
 
                 case DToTTerminal.ShortCircuitEcho:
                     store.Save(result.Snapshot);
                     Diag.WriteLine("[DTOT-SHORT-CIRCUIT] 确定性回显，未调用模型");
                     context.PublishOutput(new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = result.OutputText ?? string.Empty });
-                    return;
+                    passThrough = false;
+                    break;
 
                 case DToTTerminal.Pass:
                     if (resuming) {
@@ -117,11 +123,13 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
                     Diag.WriteLine("[DTOT-FAIL-OPEN] 状态机未得出可判定路径 → 放行");
                     break;
             }
-
-            await next(context, ct).ConfigureAwait(false);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             Diag.WriteLine($"[DTOT-FAIL-OPEN] 前置检查异常 → 放行: {ex.Message}");
             _logger?.LogDebug(ex, "[DToT] 前置检查异常，已放行");
+        }
+
+        // next 必须在 try/catch 之外调用：D-ToT 只保护自己的前置检查，不得吞掉/重放下游异常
+        if (passThrough) {
             await next(context, ct).ConfigureAwait(false);
         }
     }
@@ -142,4 +150,34 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 
     private static string Truncate(string value, int max) =>
         string.IsNullOrEmpty(value) ? string.Empty : value.Length <= max ? value : value[..max] + "...";
+
+    /// <summary>剔除上游注入的 &lt;system-reminder&gt; 块——它是提示词而非任务描述，混入会污染关键词检索。</summary>
+    private static string StripSystemReminders(string? input) {
+        if (string.IsNullOrEmpty(input) || !input.Contains(OpenTag, StringComparison.Ordinal)) {
+            return input ?? string.Empty;
+        }
+
+        var builder = new StringBuilder(input.Length);
+        var index = 0;
+        while (index < input.Length) {
+            var start = input.IndexOf(OpenTag, index, StringComparison.Ordinal);
+            if (start < 0) {
+                builder.Append(input, index, input.Length - index);
+                break;
+            }
+
+            builder.Append(input, index, start - index);
+            var end = input.IndexOf(CloseTag, start, StringComparison.Ordinal);
+            if (end < 0) {
+                break;
+            }
+
+            index = end + CloseTag.Length;
+        }
+
+        return builder.ToString().Trim();
+    }
+
+    private const string OpenTag = "<system-reminder>";
+    private const string CloseTag = "</system-reminder>";
 }

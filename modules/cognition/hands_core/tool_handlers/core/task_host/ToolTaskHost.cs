@@ -62,9 +62,8 @@ public sealed class ToolTaskHost : IToolTaskHost {
     public bool TryCancel(string taskId) {
         if (string.IsNullOrWhiteSpace(taskId)) return false;
         if (!_tasks.TryGetValue(taskId, out var entry)) return false;
-        if (entry.Status != ToolTaskStatus.Running) return false;
 
-        entry.CancelSource.Cancel();
+        if (!entry.TryCancel(_clock.GetUtcNow())) return false;
         _logger?.LogInformation("[ToolTaskHost] 取消 {TaskId} {Tool}", taskId, entry.ToolName);
         return true;
     }
@@ -89,19 +88,22 @@ public sealed class ToolTaskHost : IToolTaskHost {
 
     /// <summary>
     /// 执行体包装 —— 异常不外泄，<see cref="ToolTaskHandle.Completion"/> 的等待方永远拿到结果对象。
+    /// <para>终态以"先写者胜"：取消被接受后，执行体即使随后正常返回，也不会把状态改回 Completed。</para>
     /// </summary>
     private async Task<ToolResult> RunAsync(ToolTaskEntry entry, Func<CancellationToken, Task<ToolResult>> execute) {
         try {
             var result = await execute(entry.CancelSource.Token).ConfigureAwait(false);
-            entry.Complete(result, _clock.GetUtcNow());
-            return result;
+            return entry.Complete(result, _clock.GetUtcNow())
+                ? result
+                : BuildTerminalResult(entry.ToolName, "已取消", isError: true);
         } catch (OperationCanceledException) when (entry.CancelSource.IsCancellationRequested) {
             var cancelled = BuildTerminalResult(entry.ToolName, "已取消", isError: true);
             entry.Cancel(cancelled, _clock.GetUtcNow());
             return cancelled;
         } catch (Exception ex) {
             var failed = BuildTerminalResult(entry.ToolName, $"工具调用失败: {ex.Message}", isError: true);
-            entry.Fail(failed, ex.Message, _clock.GetUtcNow());
+            if (!entry.Fail(failed, ex.Message, _clock.GetUtcNow()))
+                return BuildTerminalResult(entry.ToolName, "已取消", isError: true);
             _logger?.LogWarning(ex, "[ToolTaskHost] {TaskId} {Tool} 失败", entry.TaskId, entry.ToolName);
             return failed;
         }
@@ -156,24 +158,40 @@ internal sealed class ToolTaskEntry {
     /// <summary>当前状态；终态写入后不再变化。</summary>
     public ToolTaskStatus Status => Volatile.Read(ref _terminal) is { } terminal ? terminal.Status : ToolTaskStatus.Running;
 
-    /// <summary>记录正常完成。</summary>
+    /// <summary>记录正常完成；返回 false 表示终态已被取消抢先写入。</summary>
     /// <param name="result">工具结果。</param>
     /// <param name="finishedAt">结束时间。</param>
-    public void Complete(ToolResult result, DateTimeOffset finishedAt) =>
-        Volatile.Write(ref _terminal, new ToolTaskTerminal(ToolTaskStatus.Completed, result, null, finishedAt));
+    public bool Complete(ToolResult result, DateTimeOffset finishedAt) =>
+        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Completed, result, null, finishedAt));
 
-    /// <summary>记录取消。</summary>
+    /// <summary>记录取消；返回 false 表示已是终态。</summary>
     /// <param name="result">取消时返回的结果对象。</param>
     /// <param name="finishedAt">结束时间。</param>
-    public void Cancel(ToolResult result, DateTimeOffset finishedAt) =>
-        Volatile.Write(ref _terminal, new ToolTaskTerminal(ToolTaskStatus.Cancelled, result, null, finishedAt));
+    public bool Cancel(ToolResult? result, DateTimeOffset finishedAt) =>
+        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Cancelled, result, null, finishedAt));
 
-    /// <summary>记录失败。</summary>
+    /// <summary>记录失败；返回 false 表示终态已被取消抢先写入。</summary>
     /// <param name="result">失败结果对象。</param>
     /// <param name="error">异常摘要。</param>
     /// <param name="finishedAt">结束时间。</param>
-    public void Fail(ToolResult result, string error, DateTimeOffset finishedAt) =>
-        Volatile.Write(ref _terminal, new ToolTaskTerminal(ToolTaskStatus.Failed, result, error, finishedAt));
+    public bool Fail(ToolResult result, string error, DateTimeOffset finishedAt) =>
+        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Failed, result, error, finishedAt));
+
+    /// <summary>
+    /// 接受取消：立即把状态写成 Cancelled 并触发执行体令牌。
+    /// <para>取消是"先写者胜"的终态，因此 <c>tool_task_cancel</c> 返回成功之后，
+    /// 任何后续 <c>tool_task_list</c>/<c>tool_task_output</c> 都不会再看到"仍在运行"。</para>
+    /// </summary>
+    /// <param name="finishedAt">取消被接受的时间。</param>
+    public bool TryCancel(DateTimeOffset finishedAt) {
+        if (!TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Cancelled, null, null, finishedAt)))
+            return false;
+        CancelSource.Cancel();
+        return true;
+    }
+
+    private bool TrySetTerminal(ToolTaskTerminal terminal) =>
+        Interlocked.CompareExchange(ref _terminal, terminal, null) is null;
 
     /// <summary>生成只读快照。</summary>
     /// <param name="now">当前时间（判定运行中任务的耗时）。</param>
@@ -193,5 +211,5 @@ internal sealed class ToolTaskEntry {
             terminal?.Error);
     }
 
-    private sealed record ToolTaskTerminal(ToolTaskStatus Status, ToolResult Result, string? Error, DateTimeOffset FinishedAt);
+    private sealed record ToolTaskTerminal(ToolTaskStatus Status, ToolResult? Result, string? Error, DateTimeOffset FinishedAt);
 }

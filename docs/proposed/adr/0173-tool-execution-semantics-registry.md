@@ -119,7 +119,7 @@ groups:
 解析与消费：
 - `ToolExecutionPolicy`（`abstractions_primitives_tools/src/cli_nodes/execution/ToolExecutionPolicy.cs`）：`Resolve(group, toolId)` → `(class, budget)`，工具覆盖 > 组默认 > 全局默认。
 - 内嵌资源加载走 `NodeManifestLoader.LoadExecutionPolicyFromResources()`，与 `base.yaml` 同一机制（AOT 下不会因文件缺失静默退化）。
-- 单测（10 条）锁住：真实注册表 13 组可解析、`agent`=control / `file`=sync / `shell`=bounded / `system.agent`=backend、工具级覆盖优先、sync/control 不带预算、非法取值与缺预算必须抛。
+- 单测（10 条）锁住：真实注册表 13 组可解析、`agent`=control / `file`=sync / `shell`=bounded / `system.agent`=bounded(60s)、工具级覆盖优先、sync/control 不带预算、非法取值与缺预算必须抛。
 - 门禁脚本 `non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py`：把 13 个 `node.yaml` 的**全部**工具 id 与注册表对齐，缺组/死登记/缺预算/取值非法即退出码 1，并输出每组分布（含"仅靠组默认解析"的工具数）。
 
 ### 4.3 单一事实源的边界
@@ -142,6 +142,7 @@ YAML 只登记**执行位与预算**，不重复登记 `mode`/`effect`/安全分
 1. ~~"基础工具"边界~~ → 已按"读、查、看三类"落地（见 §7 分布：`sync` 93 个）；如需调整只改 YAML，不改代码。
 2. ~~`sync_budget` 默认值~~ → 已落地：shell/code 60s、`task_output` 30s、`worktree_merge` 180s、`gh_*_wait` 1800s。
 3. `backend` 首发范围：当前已登记 56 个（github 等待类 3、media 9、search 11、shell 4、slash 9、system 5、tools 9、web 2、agent 2、git 2）；P5b 接宿主时可分批启用，不必一次全开。
+   - P5b 修正：`system.agent` 由 `backend` 收回 `bounded`（60s）。原因：工具层已默认后台，但显式 `run_in_background=false` 的前台流式路径要求子代理事件在本回合主事件流内送达；`backend` 的"立即返回 Pending"会让事件通道随回合结束失效（E2E `SubAgentEventStreamE2ETests` 抓到）。当前分布为 backend=55 / bounded=260。
 4. P5b 句柄命名：新增 `tool_task_{output,cancel,list}`，还是复用 `shell_background_*`（后者语义是"进程"，前者是"任意工具调用"）。
 
 ## 7. 实现状态（P5a 已落地，未提交）
@@ -175,7 +176,7 @@ slash       99    14      85  85/0/5/9
 system      72    19      53  53/6/8/5
 tools       18    14       4  4/4/1/9
 web          5     3       2  0/2/1/2
-合计: control=227 sync=93 bounded=259 backend=56
+合计: control=230 sync=93 bounded=260 backend=55
 [OK] node.yaml 与执行语义注册表一致
 ```
 

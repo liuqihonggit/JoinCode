@@ -29,8 +29,11 @@ public sealed class ToolExecutionPolicyTests {
         Assert.Equal(ToolExecutionClass.Sync, policy.Resolve("file", "read").Execution);
         // shell 组默认有界：命令可能长跑，超预算转后台。
         Assert.Equal(ToolExecutionClass.Bounded, policy.Resolve("shell", "bash").Execution);
-        // system 组的 agent（起子代理）是后台：这是 ADR 0172 阶段 F 的核心结论。
-        Assert.Equal(ToolExecutionClass.Backend, policy.Resolve("system", "agent").Execution);
+        // system 组的 agent（起子代理）：工具层默认后台，但执行层仍给 60s 有界等待 —
+        // 显式 run_in_background=false 的前台流式路径要能在本回合内把子代理事件送到主事件流。
+        var agent = policy.Resolve("system", "agent");
+        Assert.Equal(ToolExecutionClass.Bounded, agent.Execution);
+        Assert.Equal(TimeSpan.FromSeconds(60), agent.SyncBudget);
         // github 全部委托 gh：查询有界，等待类后台。
         Assert.Equal(ToolExecutionClass.Bounded, policy.Resolve("github", "gh_pr_view").Execution);
         Assert.Equal(ToolExecutionClass.Backend, policy.Resolve("github", "gh_pr_wait").Execution);

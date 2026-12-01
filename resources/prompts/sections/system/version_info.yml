@@ -1,0 +1,15 @@
+name: version_info
+kind: section
+category: system
+description: 版本与构建信息（版本号/构建时间由 C# 注入）
+version: 1
+params:
+  - version
+  - build_time
+blocks:
+  title: |-
+    # 版本信息
+  version_line: |-
+    JoinCode 版本: {{version}}
+  build_time_line: |-
+    构建时间: {{build_time}}

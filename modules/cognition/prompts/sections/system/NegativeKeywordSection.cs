@@ -11,14 +11,5 @@ public static class NegativeKeywordSection {
     /// <summary>
     /// 获取负面情绪提示词内容 — 引导 AI 以同理心回应用户的不满
     /// </summary>
-    public static string GetContent() {
-        return """
-            The user seems frustrated or dissatisfied with the previous response.
-            Please:
-            1. Acknowledge their frustration with empathy
-            2. Apologize for any shortcomings
-            3. Offer to help in a different way or clarify your previous response
-            4. Be more careful and thorough in your next response
-            """;
-    }
+    public static string GetContent() => SectionResources.Content("negative");
 }

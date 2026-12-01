@@ -6,16 +6,9 @@ namespace Core.Prompts.Sections;
 [PromptSection(Name = "default_agent_prompt", InjectOn = PromptSectionInject.AgentMode)]
 public static class DefaultAgentPromptSection {
     /// <summary>
-    /// 创建 default_agent_prompt 提示词部分。
+    /// 创建 default_agent_prompt 提示词部分（正文见 resources/prompts/sections/agent/default_agent_prompt.yml）。
     /// </summary>
     public static SystemPromptSection Create() {
-        return SystemPromptSection.Cached("default_agent_prompt", () => {
-            return """
-您是 JoinCode 的 Agent。
-给定用户的消息，您应该使用可用工具完成任务。
-完整完成任务——不要镀金，但也不要半途而废。完成任务后，用简洁的报告回复，涵盖已完成的内容和任何关键发现
-——调用者会将此转发给用户，因此只需要要点。
-""";
-        });
+        return SystemPromptSection.Cached("default_agent_prompt", () => SectionResources.Content("default_agent_prompt"));
     }
 }

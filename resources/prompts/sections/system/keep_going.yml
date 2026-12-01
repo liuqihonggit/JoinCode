@@ -1,0 +1,12 @@
+name: keep_going
+kind: section
+category: system
+description: 继续关键词指导
+version: 1
+content: |-
+  The user wants you to continue from where you left off.
+  Please:
+  1. Review the previous conversation context
+  2. Continue the task or explanation without repeating what was already said
+  3. Pick up exactly where you stopped
+  4. Maintain the same context and goal as before

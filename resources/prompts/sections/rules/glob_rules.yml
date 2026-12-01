@@ -1,0 +1,16 @@
+name: glob_rules
+kind: section
+category: rules
+description: 基于 glob 匹配的文件相关规则（骨架；条目由 C# 组装）
+version: 1
+params:
+  - description
+blocks:
+  title: |-
+    # 文件相关规则
+  source_note: |-
+    以下规则与当前操作的文件相关（基于 glob 模式匹配）：
+  scenario: |-
+    （适用场景: {{description}}）
+  footer: |-
+    这些规则与当前操作的文件相关，请在处理相关文件时遵循。

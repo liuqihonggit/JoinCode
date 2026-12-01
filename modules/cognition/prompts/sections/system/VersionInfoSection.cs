@@ -18,11 +18,11 @@ public static class VersionInfoSection {
         }
 
         var result = new System.Text.StringBuilder();
-        result.AppendLine("# 版本信息");
-        result.AppendLine($"JoinCode 版本: {version}");
+        result.AppendLine(SectionResources.Block("version_info", "title"));
+        result.AppendLine(SectionResources.RenderBlock("version_info", "version_line", ("version", version)));
 
         if (!string.IsNullOrWhiteSpace(buildTime)) {
-            result.AppendLine($"构建时间: {buildTime}");
+            result.AppendLine(SectionResources.RenderBlock("version_info", "build_time_line", ("build_time", buildTime)));
         }
 
         return result.ToString().TrimEnd();

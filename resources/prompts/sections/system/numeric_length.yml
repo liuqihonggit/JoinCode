@@ -1,0 +1,9 @@
+name: numeric_length
+kind: section
+category: system
+description: 数字长度限制
+version: 1
+content: |-
+  # 长度限制
+
+  长度限制：工具调用之间的文本保持在25个词以内。最终回复保持在100个词以内，除非任务需要更多细节。

@@ -1,0 +1,7 @@
+id: dtot-policy
+version: 1
+
+# L2 奇异点（换向）门控阈值 — 由 LoopObservationHandler 侧消费
+direction_change:
+  max_changes: 3            # 单任务允许的换向次数上限，超限转 ask_user
+  require_root_cause: true  # 换向必须携带根因 artifact，无根因不放行

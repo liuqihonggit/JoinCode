@@ -182,7 +182,8 @@ internal sealed class FunctionNodeExecutor : INodeExecutor {
         }
 
         var upstreamOutputs = context.CollectUpstreamOutputs(nodeId);
-        var mutator = new GoalGraphMutator(context, _logger);
+        var policy = DToTPolicyProvider.Resolve(_serviceProvider.GetService<IFileSystem>());
+        var mutator = new GoalGraphMutator(context, _logger, policy, nodeId);
         var nodeContext = new NodeContext {
             NodeId = nodeId,
             CurrentNode = payload,

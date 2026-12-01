@@ -1,0 +1,83 @@
+id: dtot-precheck
+version: 1
+entry: dtot.receive
+budget:
+  total_ms: 3000
+  max_llm_calls: 1
+  max_turns_at_s3: 2
+
+nodes:
+  - id: dtot.receive
+    kind: deterministic
+    outputs: [task_description, task_signal]
+    transitions:
+      - when: { fact: task_signal, op: eq, value: "task" }
+        to: dtot.check.history
+      - when: { fact: task_signal, op: eq, value: "non_task" }
+        to: __pass__
+
+  - id: dtot.check.history
+    kind: deterministic
+    tools: [git_log_search, docs_fulltext_search, memory_search]
+    tool_mode: parallel
+    timeout_ms: 1500
+    inputs: [task_description]
+    outputs: [history_hits, history_evidence, history_sources, is_new_task]
+    transitions:
+      - when: { fact: history_hits, op: gt, value: 0 }
+        to: dtot.verify.completion
+      - when: { fact: history_hits, op: eq, value: 0 }
+        to: dtot.echo
+
+  - id: dtot.verify.completion
+    kind: deterministic
+    tools: [symbol_grep, test_file_probe]
+    timeout_ms: 1000
+    inputs: [task_description, history_evidence]
+    outputs: [completion_verdict, completion_evidence]
+    transitions:
+      - when: { fact: completion_verdict, op: in, value: ["fully", "partial"] }
+        to: dtot.clarify.intent
+      - when: { fact: completion_verdict, op: eq, value: "absent" }
+        to: dtot.echo
+
+  - id: dtot.clarify.intent
+    kind: llm_bounded
+    prompt: clarify_intent
+    max_tokens: 512
+    inputs: [task_description, history_evidence, completion_verdict]
+    outputs: [intent_kind, intent_reason, parse_ok]
+    transitions:
+      - when: { fact: intent_kind, op: in, value: ["purpose", "defect", "requirement_change"] }
+        to: dtot.echo
+      - when: { fact: parse_ok, op: eq, value: false }
+        to: dtot.clarify.fallback
+
+  - id: dtot.clarify.fallback
+    kind: user_interaction
+    inputs: [task_description]
+    outputs: [intent_kind]
+    transitions:
+      - when: { fact: intent_kind, op: not_empty }
+        to: dtot.echo
+
+  - id: dtot.echo
+    kind: deterministic
+    inputs: [history_evidence, completion_verdict, intent_kind]
+    outputs: [echo_checklist, info_sufficient]
+    transitions:
+      - when: { fact: info_sufficient, op: eq, value: true }
+        to: dtot.dispatch
+      - when: { fact: info_sufficient, op: eq, value: false }
+        to: dtot.check.history
+
+  - id: dtot.dispatch
+    kind: deterministic
+    inputs: [is_new_task, intent_kind, echo_checklist]
+    transitions:
+      - when: { fact: is_new_task, op: eq, value: true }
+        to: __pass__
+      - when: { fact: intent_kind, op: eq, value: "purpose" }
+        to: __short_circuit_echo__
+      - when: { fact: intent_kind, op: in, value: ["defect", "requirement_change"] }
+        to: __pass__

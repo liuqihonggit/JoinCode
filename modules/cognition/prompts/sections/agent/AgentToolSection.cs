@@ -7,25 +7,26 @@ namespace Core.Prompts.Sections;
 /// </summary>
 [PromptSection(Name = "agent_tool")]
 public static class AgentToolSection {
-    internal const string SubagentUsageGuidance = "Subagent对于并行化独立查询或保护主上下文窗口免受过多结果的影响很有价值，但在不需要时不应过度使用。重要的是，避免重复Subagent已经在做的工作——如果您将研究委托给Subagent，请不要自己也执行相同的搜索。";
+    /// <summary>
+    /// Subagent 使用指导（正文见 resources/prompts/sections/agent/agent_tool.yml 的同名块）。
+    /// </summary>
+    internal static string SubagentUsageGuidance =>
+        SectionResources.Block("agent_tool", "subagent_usage_guidance");
 
     /// <summary>
-    /// 获取 agent_tool 部分内容；协调者模式返回工作者调度提示，否则返回 Agent 工具使用指南。
+    /// 获取 agent_tool 部分内容；协调者模式返回工作者调度提示，否则返回 Agent 工具使用指南
+    /// （正文见 resources/prompts/sections/agent/agent_tool.yml，工具名由 C# 注入）。
     /// </summary>
     public static string? GetContent() {
         var isCoordinator = PromptConfigSnapshot.Current.IsCoordinatorMode;
         if (isCoordinator) {
-            return $"使用 {AgentToolNameEnumConstants.Agent} 工具生成工作者执行任务。工作者自主完成研究、实现和验证。可用代理类型列在对话中的 <system-reminder> 消息中。";
+            return SectionResources.RenderBlock("agent_tool", "coordinator",
+                ("agent", AgentToolNameEnumConstants.Agent));
         }
 
-        return $"""
-# 使用{AgentToolNameEnumConstants.Agent}工具
-
-使用{AgentToolNameEnumConstants.Agent}工具与专门的{AgentToolNameEnumConstants.Agent}配合，当手边的任务与{AgentToolNameEnumConstants.Agent}的描述匹配时。
-{SubagentUsageGuidance}
-
-可用代理类型列在对话中的 <system-reminder> 消息中。
-""";
+        return SectionResources.Render("agent_tool",
+            ("agent", AgentToolNameEnumConstants.Agent),
+            ("subagent_usage_guidance", SubagentUsageGuidance));
     }
 
     /// <summary>

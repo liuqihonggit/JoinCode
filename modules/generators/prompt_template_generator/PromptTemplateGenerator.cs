@@ -8,44 +8,12 @@ internal sealed class PromptTemplateGenerator : AttributeRegistrationGeneratorBa
         var name = AttributeScanner.GetStringNamedArg(attr, "Name");
         var categoryInt = AttributeScanner.GetIntNamedArg(attr, "Category");
         var description = AttributeScanner.GetStringNamedArg(attr, "Description") ?? "";
-        var contentMember = AttributeScanner.GetStringNamedArg(attr, "ContentMember") ?? "";
         var hasParameters = AttributeScanner.GetBoolNamedArg(attr, "HasParameters");
 
         if (name is not { Length: > 0 })
             return null;
 
         var (categoryName, groupName) = ResolveCategoryInfo(compilation, categoryInt);
-
-        var contentMethod = "";
-        var isFieldAccess = false;
-
-        if (!hasParameters) {
-            if (!string.IsNullOrEmpty(contentMember)) {
-                contentMethod = contentMember;
-                var isMethod = AttributeScanner.HasParameterlessStaticMethod(typeSymbol, contentMember);
-                var isField = AttributeScanner.HasStaticStringField(typeSymbol, contentMember);
-                isFieldAccess = isField && !isMethod;
-
-                if (!isMethod && !isField)
-                    return null;
-            } else {
-                if (AttributeScanner.HasParameterlessStaticMethod(typeSymbol, "GetContent")) {
-                    contentMethod = "GetContent";
-                    isFieldAccess = false;
-                } else if (AttributeScanner.HasParameterlessStaticMethod(typeSymbol, "GetPrompt")) {
-                    contentMethod = "GetPrompt";
-                    isFieldAccess = false;
-                } else if (AttributeScanner.HasStaticStringField(typeSymbol, "Prompt")) {
-                    contentMethod = "Prompt";
-                    isFieldAccess = true;
-                } else if (AttributeScanner.HasStaticStringField(typeSymbol, "SystemPrompt")) {
-                    contentMethod = "SystemPrompt";
-                    isFieldAccess = true;
-                } else {
-                    return null;
-                }
-            }
-        }
 
         return new PromptTemplateInfo(
             typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
@@ -56,8 +24,6 @@ internal sealed class PromptTemplateGenerator : AttributeRegistrationGeneratorBa
             categoryName,
             groupName,
             description,
-            contentMethod,
-            isFieldAccess,
             hasParameters);
     }
 
@@ -108,23 +74,27 @@ internal sealed class PromptTemplateGenerator : AttributeRegistrationGeneratorBa
         sb.AppendLine("    /// <summary>");
         sb.AppendLine("    /// 根据模板名称获取内容，无则返回 null");
         sb.AppendLine("    /// </summary>");
+        sb.AppendLine("    /// <remarks>");
+        sb.AppendLine("    /// 正文统一来自 yml 提示词资源（DSG055）；参数化模板返回带 <c>{{参数}}</c> 占位符的原始正文，");
+        sb.AppendLine("    /// 由调用方自行渲染。名称未注册或尚未提供 yml 时返回 <see langword=\"null\"/>。");
+        sb.AppendLine("    /// </remarks>");
         sb.AppendLine("    public static string? GetContent(string templateName)");
         sb.AppendLine("    {");
         sb.AppendLine("        return templateName switch");
         sb.AppendLine("        {");
 
         foreach (var info in orderedInfos) {
-            if (info.HasParameters) continue;
-
-            var fqn = info.FullyQualifiedName;
-            if (info.IsFieldAccess)
-                sb.AppendLine($"            \"{info.Name}\" => {fqn}.{info.ContentMethod},");
-            else
-                sb.AppendLine($"            \"{info.Name}\" => {fqn}.{info.ContentMethod}(),");
+            sb.AppendLine($"            \"{info.Name}\" => TryGetResourceContent(\"{info.Name}\"),");
         }
 
         sb.AppendLine("            _ => null");
         sb.AppendLine("        };");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("    private static string? TryGetResourceContent(string name) {");
+        sb.AppendLine("        if (!JoinCode.Abstractions.Utils.PromptResourceLoader.Default.TryGet(name, out var resource))");
+        sb.AppendLine("            return null;");
+        sb.AppendLine("        return string.IsNullOrEmpty(resource.Content) ? null : resource.Content;");
         sb.AppendLine("    }");
         sb.AppendLine();
 
@@ -168,14 +138,12 @@ internal sealed class PromptTemplateGenerator : AttributeRegistrationGeneratorBa
         public string CategoryName { get; }
         public string? GroupName { get; }
         public string Description { get; }
-        public string ContentMethod { get; }
-        public bool IsFieldAccess { get; }
         public bool HasParameters { get; }
 
         public PromptTemplateInfo(
             string fullyQualifiedName, string typeName, string ns,
             string name, int category, string categoryName, string? groupName,
-            string description, string contentMethod, bool isFieldAccess, bool hasParameters) {
+            string description, bool hasParameters) {
             FullyQualifiedName = fullyQualifiedName;
             TypeName = typeName;
             Namespace = ns;
@@ -184,8 +152,6 @@ internal sealed class PromptTemplateGenerator : AttributeRegistrationGeneratorBa
             CategoryName = categoryName;
             GroupName = groupName;
             Description = description;
-            ContentMethod = contentMethod;
-            IsFieldAccess = isFieldAccess;
             HasParameters = hasParameters;
         }
     }

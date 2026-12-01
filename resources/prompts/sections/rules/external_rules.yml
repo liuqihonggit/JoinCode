@@ -1,0 +1,12 @@
+name: external_rules
+kind: section
+category: rules
+description: 始终应用的外部规则（骨架；条目由 C# 按 ExternalRules 组装）
+version: 1
+blocks:
+  title: |-
+    # 外部规则
+  source_note: |-
+    以下规则来自外部规则目录（.trae/rules/、.claude/rules/、.codex/rules/ 等），标记为始终应用：
+  footer: |-
+    这些规则标记为始终应用，在协助用户时请始终遵循。

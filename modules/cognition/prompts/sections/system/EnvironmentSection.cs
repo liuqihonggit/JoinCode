@@ -21,20 +21,22 @@ public static class EnvironmentSection {
         var snapshot = EnvironmentSnapshot.CaptureQuick(fs);
 
         var items = new List<string> {
-            $"当前日期: {now:yyyy-MM-dd}",
-            $"工作目录: {snapshot.WorkingDirectory}",
-            $"Git仓库: {(snapshot.IsGitRepo ? "是" : "否")}",
-            $"平台: {snapshot.OsDescription}",
+            SectionResources.RenderBlock("environment", "date_line", ("date", now.ToString("yyyy-MM-dd"))),
+            SectionResources.RenderBlock("environment", "cwd_line", ("cwd", snapshot.WorkingDirectory ?? string.Empty)),
+            SectionResources.RenderBlock("environment", "git_line", ("is_git", snapshot.IsGitRepo ? "是" : "否")),
+            SectionResources.RenderBlock("environment", "platform_line", ("platform", snapshot.OsDescription ?? string.Empty)),
         };
 
         if (snapshot.ConsoleEncoding is not null) {
             var isUtf8 = snapshot.ConsoleEncoding.Equals("utf-8", StringComparison.OrdinalIgnoreCase);
-            items.Add($"控制台编码: {snapshot.ConsoleEncoding}{(isUtf8 ? "" : " (非UTF-8，中文输出可能乱码)")}");
+            items.Add(isUtf8
+                ? SectionResources.RenderBlock("environment", "encoding_line", ("encoding", snapshot.ConsoleEncoding))
+                : SectionResources.RenderBlock("environment", "encoding_warning_line", ("encoding", snapshot.ConsoleEncoding)));
         }
 
         var devTools = DetectDevTools();
         if (devTools.Count > 0) {
-            items.Add($"开发工具: {string.Join(", ", devTools)}");
+            items.Add(SectionResources.RenderBlock("environment", "tools_line", ("tools", string.Join(", ", devTools))));
         }
 
         if (!string.IsNullOrWhiteSpace(additionalInfo)) {
@@ -42,8 +44,8 @@ public static class EnvironmentSection {
         }
 
         var result = new System.Text.StringBuilder();
-        result.AppendLine("# 环境");
-        result.AppendLine("您在以下环境中被调用：");
+        result.AppendLine(SectionResources.Block("environment", "title"));
+        result.AppendLine(SectionResources.Block("environment", "intro"));
         foreach (var item in items) {
             result.AppendLine($" - {item}");
         }

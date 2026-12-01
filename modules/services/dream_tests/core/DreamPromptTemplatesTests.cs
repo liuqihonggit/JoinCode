@@ -7,16 +7,17 @@ public class DreamPromptTemplatesTests {
     public void GetAllTemplates_ContainsConsolidation() {
         var templates = DreamPromptTemplates.GetAllTemplates().ToList();
 
-        var consolidation = templates.FirstOrDefault(t => t.Name == "consolidation");
+        var consolidation = templates.FirstOrDefault(t => t.Name == "dream_consolidation");
         consolidation.Should().NotBeNull();
         consolidation!.Category.Should().Be("Dream");
         consolidation.HasParameters.Should().BeTrue();
     }
 
     [Fact]
-    public void GetContent_ReturnsNullForParameterizedTemplate() {
-        var content = DreamPromptTemplates.GetContent("consolidation");
+    public void GetContent_ReturnsRawYmlContentForParameterizedTemplate() {
+        var content = DreamPromptTemplates.GetContent("dream_consolidation");
 
-        content.Should().BeNull();
+        content.Should().NotBeNull();
+        content.Should().Contain("{{memory_root}}");
     }
 }

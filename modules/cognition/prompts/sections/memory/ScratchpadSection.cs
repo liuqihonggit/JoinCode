@@ -15,18 +15,7 @@ public static class ScratchpadSection {
             return null;
         }
 
-        return $"""
-# Scratchpad目录
-
-您有一个临时工作区用于写入文件：{scratchpadPath}
-
-此目录在会话之间是持久的，但可能在会话之间被清除。它可用于：
-- 写入中间结果
-- 保存大型输出以供后续分析
-- 创建临时脚本或配置文件
-
-使用此目录来组织您的工作，但不要依赖它在会话之间持久存在。
-""";
+        return SectionResources.Render("scratchpad", ("path", scratchpadPath));
     }
 
     /// <summary>

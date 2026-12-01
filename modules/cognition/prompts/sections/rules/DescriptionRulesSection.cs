@@ -42,20 +42,20 @@ public static class DescriptionRulesSection {
         if (matchingRules.Count == 0) return null;
 
         var sb = new StringBuilder();
-        sb.AppendLine("# 场景相关规则");
+        sb.AppendLine(SectionResources.Block("description_rules", "title"));
         sb.AppendLine();
-        sb.AppendLine("以下规则与当前任务场景相关（基于描述关键词匹配）：");
+        sb.AppendLine(SectionResources.Block("description_rules", "source_note"));
         sb.AppendLine();
 
         foreach (var rule in matchingRules) {
             sb.AppendLine($"## {rule.Name}");
-            sb.AppendLine($"（适用场景: {rule.Description}）");
+            sb.AppendLine(SectionResources.RenderBlock("description_rules", "scenario", ("description", rule.Description)));
             sb.AppendLine();
             sb.AppendLine(rule.Content);
             sb.AppendLine();
         }
 
-        sb.AppendLine("这些规则与当前任务场景相关，请在处理相关任务时遵循。");
+        sb.AppendLine(SectionResources.Block("description_rules", "footer"));
 
         return sb.ToString();
     }

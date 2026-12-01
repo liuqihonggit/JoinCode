@@ -7,7 +7,8 @@ namespace Core.Prompts.Sections;
 [PromptSection(Name = "git_worktree")]
 public static class GitWorktreeSection {
     /// <summary>
-    /// 获取 git_worktree 部分内容；工作树隔离说明，非 worktree 时返回 null。
+    /// 获取 git_worktree 部分内容；工作树隔离说明，非 worktree 时返回 null
+    /// （正文见 resources/prompts/sections/domain/git_worktree.yml）。
     /// </summary>
     public static string? GetContent() {
         var isWorktree = PromptConfigSnapshot.Current.IsGitWorktree;
@@ -15,13 +16,7 @@ public static class GitWorktreeSection {
             return null;
         }
 
-        return """
-# Git Worktree
-
-这是一个git工作树（worktree）——仓库的隔离副本。
-从此目录运行所有命令。
-不要`cd`到原始仓库根目录。
-""";
+        return SectionResources.Content("git_worktree");
     }
 
     /// <summary>

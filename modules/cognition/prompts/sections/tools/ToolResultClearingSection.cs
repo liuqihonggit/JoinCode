@@ -6,18 +6,11 @@ namespace Core.Prompts.Sections;
 [PromptSection(Name = "tool_result_clearing")]
 public static class ToolResultClearingSection {
     /// <summary>
-    /// 获取工具结果清除部分的提示词内容。
+    /// 获取工具结果清除部分的提示词内容
+    /// （正文见 resources/prompts/sections/tools/tool_result_clearing.yml）。
     /// </summary>
     /// <returns>工具结果清除说明文本；始终非空。</returns>
-    public static string? GetContent() {
-        return $"""
-# 工具结果清除
-
-旧的工具结果将自动从上下文中清除以释放空间。始终保留最近的5个结果。
-
-使用工具结果时，在回复中写下任何您稍后可能需要的重要信息，因为原始工具结果可能会被稍后清除。
-""";
-    }
+    public static string? GetContent() => SectionResources.Content("tool_result_clearing");
 
     /// <summary>
     /// 创建工具结果清除 Section 实例（内容缓存）。

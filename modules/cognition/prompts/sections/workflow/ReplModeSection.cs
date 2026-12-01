@@ -16,18 +16,14 @@ public static class ReplModeSection {
             return null;
         }
 
-        return $"""
-# REPL模式
-
-您正在REPL（交互式编程环境）中运行。在此模式下：
-
-- 可以直接执行代码片段并查看结果
-- 支持多行代码输入
-- 变量和状态在会话之间保持
-- 可以使用特殊的REPL命令
-
-使用{FileToolNameEnumConstants.FileRead}、{FileToolNameEnumConstants.FileWrite}、{FileToolNameEnumConstants.FileEdit}、{SearchToolNameEnumConstants.Glob}、{SearchToolNameEnumConstants.Grep}、{ShellToolNameEnumConstants.Bash}、{AgentToolNameEnumConstants.Agent}等工具时，请遵循REPL环境的特定用法。
-""";
+        return SectionResources.Render("repl_mode",
+            ("file_read", FileToolNameEnumConstants.FileRead),
+            ("file_write", FileToolNameEnumConstants.FileWrite),
+            ("file_edit", FileToolNameEnumConstants.FileEdit),
+            ("glob", SearchToolNameEnumConstants.Glob),
+            ("grep", SearchToolNameEnumConstants.Grep),
+            ("bash", ShellToolNameEnumConstants.Bash),
+            ("agent", AgentToolNameEnumConstants.Agent));
     }
 
     /// <summary>

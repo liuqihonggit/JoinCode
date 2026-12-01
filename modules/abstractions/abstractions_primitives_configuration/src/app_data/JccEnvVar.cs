@@ -21,6 +21,18 @@ public enum JccEnvVar {
     [EnumValue("JCC_PROFILE_DIR")]
     [SubCommandInfo("外部 profile 目录 — 同名覆盖内嵌 profile，改配置不必重编译 (TASK100 S5)", "运行时配置")]
     NodeProfileDir,
+    [EnumValue("JCC_PROMPT_DIR")]
+    [SubCommandInfo("外部提示词目录 — 同名覆盖内嵌提示词 yml，改提示词不必重编译 (DSG055)", "运行时配置")]
+    PromptExternalDir,
+    [EnumValue("JCC_DTOT")]
+    [SubCommandInfo("D-ToT 前置检查开关 (未设置=启用, 1/true/yes=启用, 0/false/no=禁用)", "运行时配置")]
+    DToTEnabled,
+    [EnumValue("JCC_DTOT_STATE_DIR")]
+    [SubCommandInfo("D-ToT 状态快照目录覆盖 (默认会话目录下 dtot/)", "运行时配置")]
+    DToTStateDir,
+    [EnumValue("JCC_DTOT_DIR")]
+    [SubCommandInfo("D-ToT 外部状态机/策略目录 — 同名覆盖内嵌 yml", "运行时配置")]
+    DToTMutableStateDir,
     [EnumValue("JCC_API_VERSION")] ApiVersion,
     [EnumValue("JCC_ORGANIZATION_ID")] OrganizationId,
     [EnumValue("JCC_ENABLE_OAUTH")]

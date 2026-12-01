@@ -1,0 +1,31 @@
+name: environment
+kind: section
+category: system
+description: 当前开发环境信息（各项取值由 C# 采集注入）
+version: 1
+params:
+  - date
+  - cwd
+  - is_git
+  - platform
+  - encoding
+  - tools
+blocks:
+  title: |-
+    # 环境
+  intro: |-
+    您在以下环境中被调用：
+  date_line: |-
+    当前日期: {{date}}
+  cwd_line: |-
+    工作目录: {{cwd}}
+  git_line: |-
+    Git仓库: {{is_git}}
+  platform_line: |-
+    平台: {{platform}}
+  encoding_line: |-
+    控制台编码: {{encoding}}
+  encoding_warning_line: |-
+    控制台编码: {{encoding}} (非UTF-8，中文输出可能乱码)
+  tools_line: |-
+    开发工具: {{tools}}

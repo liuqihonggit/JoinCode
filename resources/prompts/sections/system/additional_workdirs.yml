@@ -1,0 +1,10 @@
+name: additional_workdirs
+kind: section
+category: system
+description: 额外工作目录说明（目录条目由 C# 组装）
+version: 1
+blocks:
+  title: |-
+    # 额外工作目录
+  source_note: |-
+    以下额外工作目录也可用：

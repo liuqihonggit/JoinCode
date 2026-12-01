@@ -14,9 +14,10 @@ public class ClockPromptTemplatesTests {
     }
 
     [Fact]
-    public void GetContent_ReturnsNullForParameterizedTemplate() {
+    public void GetContent_ReturnsRawYmlContentForParameterizedTemplate() {
         var content = ClockPromptTemplates.GetContent("continuation");
 
-        content.Should().BeNull();
+        content.Should().NotBeNull();
+        content.Should().Contain("{{objective}}");
     }
 }

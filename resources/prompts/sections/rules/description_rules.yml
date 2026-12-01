@@ -1,0 +1,16 @@
+name: description_rules
+kind: section
+category: rules
+description: 基于描述关键词匹配的场景相关规则（骨架；条目由 C# 组装）
+version: 1
+params:
+  - description
+blocks:
+  title: |-
+    # 场景相关规则
+  source_note: |-
+    以下规则与当前任务场景相关（基于描述关键词匹配）：
+  scenario: |-
+    （适用场景: {{description}}）
+  footer: |-
+    这些规则与当前任务场景相关，请在处理相关任务时遵循。

@@ -1,0 +1,27 @@
+name: shell_info
+kind: section
+category: system
+description: 当前 Shell 说明（Shell 条目由 C# 按 SystemActuatorInfos 组装）
+version: 1
+params:
+  - bash
+  - shell_name
+  - display_name
+  - shell_path
+blocks:
+  bash_cmd_fallback: |-
+    {{bash}}: 不可用（未找到 Git Bash，回退到 cmd.exe — 仅支持 CMD 语法）
+  powershell_51_warning: |-
+    注意: Windows PowerShell 5.1 不支持 &&、||、三元运算符 ?:、空合并 ?? — 使用 ; if ($?) { } 替代链式命令
+  shell_line: |-
+    Shell: {{shell_name}}
+  shell_windows_default: |-
+    Shell: {{shell_name}} (Windows 默认)
+  shell_cmd_default: |-
+    Shell: cmd.exe (Windows 默认)
+  shell_unknown: |-
+    Shell: unknown
+  entry: |-
+    {{display_name}}
+  entry_with_path: |-
+    {{display_name}} ({{shell_path}})

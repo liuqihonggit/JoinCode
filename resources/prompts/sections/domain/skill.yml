@@ -1,0 +1,15 @@
+name: skill
+kind: section
+category: domain
+description: 如何使用技能系统
+version: 1
+params:
+  - skill_tool
+content: |-
+  # 使用技能
+
+  /<skill-name>（例如/commit）是用户调用用户可调用技能的简写。
+  执行时，技能会扩展为完整提示词。
+  使用{{skill_tool}}工具来执行它们。
+
+  重要提示：仅对{{skill_tool}}工具的用户可调用技能部分列出的技能使用{{skill_tool}}——不要猜测或使用内置CLI命令。

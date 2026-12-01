@@ -5,5 +5,6 @@ global using JoinCode.Abstractions.Models.Diff;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
 global using Core.Query;
+global using Core.Query.DToT;
 global using Core.Summary;
 global using Structura.Collections;

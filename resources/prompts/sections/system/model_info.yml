@@ -1,0 +1,16 @@
+name: model_info
+kind: section
+category: system
+description: 当前模型说明（模型名/ID/知识截止日期由 C# 注入）
+version: 1
+params:
+  - model_name
+  - model_id
+  - cutoff
+blocks:
+  with_name: |-
+    您由名为 {{model_name}} 的模型提供支持。确切的模型ID是 {{model_id}}。
+  without_name: |-
+    您由模型 {{model_id}} 提供支持。
+  knowledge_cutoff: |-
+    助手知识截止日期是 {{cutoff}}。

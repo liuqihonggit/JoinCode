@@ -309,6 +309,38 @@ public partial class ShellToolHandlers : ShellToolBase {
     }
 
     /// <summary>
+    /// 给仍在运行的工具续期 — 到期提示后的"还要跑"，避免主代理只能选择"重跑"（ADR 0172）
+    /// </summary>
+    [McpTool(ShellToolNameEnumConstants.ShellBackgroundExtend, "Extend the hard-limit deadline of a still-running tool (background task id or pid), so a long build is not killed and restarted", "execution")]
+    public Task<ToolResult> ShellBackgroundExtendAsync(
+        [McpToolParameter("Background task id (from <tool-expired> / shell_background_list)", Required = false)] string? task_id = null,
+        [McpToolParameter("Process id for a foreground command that is still running", Required = false, DefaultValue = "0")] int? pid = null,
+        [McpToolParameter("Minutes to extend, default 10", Required = false, DefaultValue = "10")] int? extend_minutes = null,
+        CancellationToken cancellationToken = default) {
+        try {
+            if (string.IsNullOrWhiteSpace(task_id) && (pid is null || pid <= 0))
+                return Task.FromResult(ToolResultBuilder.Error().WithText("task_id or pid is required").Build());
+
+            if (_toolMap is null)
+                return Task.FromResult(ToolResultBuilder.Error().WithText("Tool lifecycle map is not wired; cannot extend").Build());
+
+            var minutes = extend_minutes is > 0 ? extend_minutes.Value : 10;
+            var extended = _toolMap.TryExtend(task_id, pid, TimeSpan.FromMinutes(minutes));
+            if (!extended) {
+                return Task.FromResult(ToolResultBuilder.Error()
+                    .WithText($"No running tool matched (task_id={task_id ?? "-"}, pid={(pid is > 0 ? pid.Value : 0)}). Use shell_background_list to see what is running.")
+                    .Build());
+            }
+
+            return Task.FromResult(ToolResultBuilder.Success()
+                .WithText($"Extended by {minutes} minutes (task_id={task_id ?? "-"}, pid={(pid is > 0 ? pid.Value : 0)})")
+                .Build());
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            return Task.FromResult(ToolExceptionDiagnosticHelper.BuildErrorResult("shell_background_extend", ex, _logger, "task_id", task_id ?? "(null)"));
+        }
+    }
+
+    /// <summary>
     /// 强制杀死所有运行中的后台任务
     /// </summary>
     [McpTool(ShellToolNameEnumConstants.ShellBackgroundKillAll, "Force kill ALL running background shell tasks and reclaim memory", "execution")]

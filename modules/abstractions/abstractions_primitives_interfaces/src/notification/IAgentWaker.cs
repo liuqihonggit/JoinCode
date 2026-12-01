@@ -16,6 +16,10 @@ public enum WakeReason {
     BackgroundTaskCompleted,
     /// <summary>用户在前台手动关闭了后台任务（面板/按钮），主代理必须知道它不会再出结果</summary>
     BackgroundTaskCancelled,
+    /// <summary>工具即将越过硬上限 — 兜底终止前的二次确认，可用续期动作救回来（ADR 0172）</summary>
+    ToolHardLimit,
+    /// <summary>子代理越过提示阈值仍在运行 — 交权给主代理决策，执行层不自动终止（ADR 0172）</summary>
+    SubAgentExpired,
 }
 
 /// <summary>

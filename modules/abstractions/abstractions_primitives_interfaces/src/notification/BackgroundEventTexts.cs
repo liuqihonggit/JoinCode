@@ -18,4 +18,33 @@ public static class BackgroundEventTexts {
         请更新计划：不要继续等它，也不要假设它已完成；需要结果就重新发起。
         </background-cancelled>
         """;
+
+    /// <summary>
+    /// 子代理越过提示阈值仍无人决策 — 只说"还在跑"，并把继续/暂停/终止三条路交给主代理（ADR 0172）
+    /// <para>
+    /// 措辞里必须写"仍在运行"：说成"已终止"会诱导主代理重跑，
+    /// 而子代理已做的调研/改动重跑等于清零。
+    /// </para>
+    /// </summary>
+    /// <param name="agentId">子代理 ID</param>
+    /// <param name="description">任务描述</param>
+    /// <param name="elapsed">已运行时长</param>
+    /// <returns>注入文本</returns>
+    public static string SubAgentExpired(string agentId, string description, TimeSpan elapsed) =>
+        $"""
+        <subagent-expired agent_id="{agentId}">
+        子代理 "{description}" 已运行 {FormatDuration(elapsed)}，越过提示阈值但**仍在运行**。
+        执行层不会自动终止它，决定权在你：继续等（什么都不用做）/ 暂停（subagent_control action="pause" id="{agentId}"）/ 终止（subagent_control action="stop" id="{agentId}"）。
+        </subagent-expired>
+        """;
+
+    /// <summary>时长格式化 — 与工具到期提示保持同一口径（分秒）</summary>
+    /// <param name="duration">时长</param>
+    /// <returns>如 <c>15m30s</c></returns>
+    private static string FormatDuration(TimeSpan duration) =>
+        duration.TotalHours >= 1
+            ? $"{(int)duration.TotalHours}h{duration.Minutes}m"
+            : duration.TotalMinutes >= 1
+                ? $"{(int)duration.TotalMinutes}m{duration.Seconds}s"
+                : $"{duration.Seconds}s";
 }

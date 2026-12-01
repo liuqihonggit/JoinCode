@@ -18,7 +18,7 @@ bridge 事件带 `queryId`、`ChatService`/`SessionController` 回合状态隔�
 | 域 | 身份 | 后台化 | 到期决策 | 用户取消回灌主代理 |
 |---|---|---|---|---|
 | 查询（用户提交） | `queryId`（`q-*`） | ✅ 0165 阶段 0 | — | — |
-| 子代理 | `agentId` + fork 任务 | ✅ 已等价（`AgentBackgroundSpawnMiddleware` + 面板/详情/停止） | ❌ 无"到期提示" | ❌ 停止只改状态，不回灌主代理 |
+| 子代理 | `agentId` + fork 任务 | ✅ 已等价（`AgentBackgroundSpawnMiddleware` + 面板/详情/停止） | ✅ 到期提示（`SubAgentExpired`，默认 15 分钟，只提示不终止） | ✅ 停止/取消回灌（引擎泵 + GUI） |
 | 工具 | `taskId`（`local_bash_*`）/ `InstanceId`（`bash:<cmd>#<pid>`） | ⚠️ 部分（registry 有后台任务，`SessionToolMap` 另有一套 pid 跟踪） | ❌ 到点**自动杀**，主代理不知情 | ❌ 无 |
 
 所以 0172 的净增量只有三件事：**①工具与子代理的"到期"变成给主代理的决策事件（而不是执行层抢先杀）②用户手动关闭走同一入口并把事件回灌主代理 ③两套工具身份（taskId / instanceId）桥接到一个可执行的终止面。**
@@ -81,7 +81,10 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 ### 4. 兜底：只有"最终硬上限"，没有"到期即杀"
 
 - `DecisionThreshold` 到点：提示（可多次，间隔递增）。
-- `HardLimitThreshold`（建议 30min，可配）：仍无人决策才强制终止，并投递 `<background-hard-killed>`。
+- `HardLimitThreshold`（建议 30min，可配）：**先二次确认，再兜底终止**——
+  越过硬上限只投递一次 `<tool-hard-limit>`（带 `shell_background_extend` 活路 + `shell_background_cancel`），
+  `GracePeriod`（建议 2min）内无人决策才强制终止，并投递 `<background-hard-killed>`。
+  理由：编译类命令超过一次上限是常态，直接杀等于让主代理从头重跑全部工作。
 - 无主代理可投递（`NoTarget`）时：按 `HardLimitThreshold` 处理，不额外提前杀。
 
 ## 分阶段实施
@@ -90,7 +93,7 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 |---|---|---|---|---|
 | P0 | `ToolLifecycleInfo` 增 `BackgroundTaskId`；注册时带上 | 无 | 单测：到期事件同时给出 instance 与 task_id | ✅ |
 | P1 | 把后台句柄送到主代理手里（**复用既有 `shell_background_cancel/list`，不新造工具**） | P0 | `<tool-expired>` 直接输出可粘贴的 `shell_background_cancel task_id="…"` | ✅ |
-| P2 | 到期改为提示，停止自动杀；加硬上限兜底 | P1 | `SessionToolMap` 单测：到期只返回待决、不杀；硬上限仍杀 | ✅（`HardLimit` 30 分钟，可配） |
+| P2 | 到期改为提示，停止自动杀；加硬上限兜底（硬上限同样先问、宽限后才杀，且可续期） | P1 | `SessionToolMap` 单测：到期只返回待决、不杀；硬上限先提醒一次、宽限后才杀；续期可撤回终止 | ✅（`HardLimit` 30 分钟 / `GracePeriod` 2 分钟，均可配） |
 | P3 | 用户手动关闭 → 终止 + 投递 `<background-cancelled>` | P1、P2 | 单测 + GUI 手动验收：点关闭后主代理收到事件并改口 | ✅（引擎泵 + GUI 两通道） |
 | P4 | fork 默认后台（`Detached` 状态，避免 `ForkSubAgentManagerActor.cs:157` 二次启动） | P2 | 单测：detach 只回 Running、不重复执行；完成通知只发一次 | ⬜ |
 | P5 | 工具调用默认后台化（返回句柄） | P1–P4 | 全链路回归 | ⬜ |
@@ -142,10 +145,54 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 `Hands.Shell.Tests` 573 全绿（含新增 7 条时长记忆：特征键 / 抬升 / 钳制 / 噪声过滤 / 落盘往返）；
 `NativeGui.Host` / `NativeGui.Core.Tests` / `JoinCode`（cli）均 0 警告 0 错误。
 
+## 阶段 C 已实现：续期手段 + 硬上限二次确认（2026-12-01）
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| 硬上限二段确认 | `SessionToolMap.ToolLifecycleInfo.HardDeadline/HardWarnedAt` + `CheckHardLimits` | 越过硬上限只记 `HardWarnedAt` 并返回待提醒，不再当场 `TryKillProcess`；`GracePeriod` 过后才返回待终止 |
+| 续期 | `SessionToolMap.TryExtend(taskId / pid, extension)` | 按 `BackgroundTaskId` 或 `pid` 后移截止时刻；同时清 `HardWarnedAt`，使下一轮再问一次而不是沿用旧判定 |
+| 二次确认提示 | `IToolTimeoutNotifier.NotifyHardLimitAsync` + `WakeReason.ToolHardLimit` + `BuildHardLimitPrompt` | 独立唤醒原因，避免与到期事件同 reason 被冷却去重吃掉；文案给出两条活路与"什么都不做则宽限后终止" |
+| 续期工具 | `ShellToolHandlers.ShellBackgroundExtendAsync` + `ShellToolName.ShellBackgroundExtend`（`shell_background_extend`） | 按 `task_id` 或 `pid` 续期，默认 10 分钟；未命中时提示先用 `shell_background_list` 对齐句柄 |
+| 前台命令也可续期 | 同上（`pid` 分支） | 还没转后台的命令没有 `task_id`，只能按 `pid` 续期——否则"到期提示"对这批命令依旧是死结 |
+
+**验收**：`Hands.ToolHandlers.Tests` 644 全绿（含新增 5 条：首次越限只提醒不杀 / 同条只提醒一次 / 宽限后返回终止 /
+续期后移截止且抑制提醒 / 续期清标记后可再确认 / 未知目标返回 false）；
+`Composition.Tests` 1214 全绿（含新增 2 条：硬上限提示必须含 `tool-hard-limit` 与 `shell_background_extend task_id`、
+前台命令按 `pid=` 给出续期）；
+`Hands.Shell.Tests` 576 / `NativeGui.Core.Tests` 426 / `NativeGui.Host.Tests` 50 全绿；
+`JoinCode`（cli）/ `NativeGui.Host` 均 0 警告 0 错误。
+
+## 阶段 D 已实现：GUI 逐会话收尾（2026-12-01）
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| 会话级收尾入口 | `IJccChatSession.StopSessionBackgroundWorkAsync`（默认空实现）+ `JccChatSession` 实现 | 停本会话监控循环并 `KillAll` 本会话仍在跑的工具子进程；未注册 `SessionToolMap` 的占位装配直接返回，不炸 |
+| 关闭即收尾 | `JccChatSession.DisposeAsync` | 先收尾后台工具进程再释放引擎 Host：GUI 关窗口/切会话走的是 DisposeAsync，托管服务不会被停 |
+| 释放路径兜底 | `SessionToolMapMonitoringHostedService` 增 `IDisposable` + `Interlocked` 幂等 | CLI 先 `StopAsync` 再由容器释放时第二次是无操作；即便会话侧没调，容器释放也会收尾 |
+
+**验收**：`NativeGui.Host.Tests` 53 全绿（含新增 3 条：`DisposeAsync` 必须清工具条目 / 收尾入口幂等 / 无 `SessionToolMap` 不抛）；
+`Composition.Tests` 1215 全绿（含新增"`Dispose` 也收尾且幂等"）；`NativeGui.Core.Tests` 426 全绿；`JoinCode`（cli）/ `NativeGui.Host` 均 0 警告 0 错误。
+
+## 阶段 E 已实现：子代理到期交权（2026-12-01）
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| 到期探测 | `AgentServiceImpl.ScheduleSubAgentExpiryProbe`（后台 spawn / resume 两处接线） | 后台子代理启动即挂一次探测；到点后先确认"仍在运行"再提示，已结束的静默跳过（完成事件那条通道负责通知） |
+| 只提示不终止 | `AgentServiceImpl.SubAgentExpiryThreshold`（默认 15 分钟，非正值退回默认） | 越过阈值**不**调用任何停止接口，只把"仍在运行"这个事实交回主代理 |
+| 独立事件原因 | `WakeReason.SubAgentExpired` | 与工具到期/子代理完成分开归因，避免被同类冷却窗口吃掉 |
+| 共用文案 | `BackgroundEventTexts.SubAgentExpired(agentId, description, elapsed)` | 明写"仍在运行"，并给出 `subagent_control action="pause|stop" id="…"` 两条活路 |
+| 去重 | `_expiryNotified`（完成时移除） | 同一子代理只打扰主代理一次 |
+| 观测 | `BackgroundEventMetrics.SubAgentExpired` 计数 | `shell_background_list` 末尾的 `Background events:` 行多一项 `subagent_expired=` |
+
+**验收**：`Agents.Tests` 650 全绿（含新增 4 条：文案必须写"仍在运行"并带 pause/stop 命令 / 投递带 `SubAgentExpired` 原因落到目标会话 /
+无唤醒器返回 false 不抛 / 非正阈值退回默认）；
+`JoinCode`（cli）与 `NativeGui.Host` 均 0 警告 0 错误。
+
 ## 仍然未做
 
 - **`background_task_control` 是否新增**：`list` 已经能在 `shell_background_list` 里看全（registry 任务 + 进程面），但"停止"仍需模型知道两个 id 语义（`task_id` 与 `agentId`）；要不要一个统一工具待定。
-- **GUI 会话收尾**：CLI 退出已通过 `SessionToolMapMonitoringHostedService.StopAsync → KillAll` 收尾；但 GUI 单会话关闭（切会话/关窗口）没有对应的逐会话清理入口。
+- **GUI 会话收尾**：已实现（阶段 D）——`JccChatSession.DisposeAsync → StopSessionBackgroundWorkAsync` 逐会话终止工具子进程，容器释放路径再兜一层。
+- **待拍板的数值**：`HardLimit` 30 分钟、`GracePeriod` 2 分钟、同步 fork 显式等待上界（建议 180s）——目前都是可配默认值，未经用户确认。
 
 ## 后果
 

@@ -60,4 +60,11 @@ public interface IToolTimeoutNotifier {
     /// <param name="info">工具超时信息</param>
     /// <param name="ct">取消令牌</param>
     Task NotifyKillAsync(ToolTimeoutInfo info, CancellationToken ct = default);
+
+    /// <summary>
+    /// 即将越过硬上限的二次确认 — 兜底终止前的最后一次提醒，主代理可续期或停止（ADR 0172）
+    /// </summary>
+    /// <param name="info">工具超时信息</param>
+    /// <param name="ct">取消令牌</param>
+    Task NotifyHardLimitAsync(ToolTimeoutInfo info, CancellationToken ct = default) => Task.CompletedTask;
 }

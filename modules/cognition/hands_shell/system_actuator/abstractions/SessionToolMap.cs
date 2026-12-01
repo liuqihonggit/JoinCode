@@ -51,6 +51,17 @@ public sealed record ToolLifecycleInfo(
     /// </summary>
     public string? CommandSignature { get; init; }
 
+    /// <summary>
+    /// 硬上限截止时刻 — 由主代理显式续期（<c>shell_background_extend</c>）时后移（ADR 0172）
+    /// <para>null 表示用全局 <see cref="SessionToolMap.HardLimit"/> 从 <see cref="StartTime"/> 推算。</para>
+    /// </summary>
+    public DateTime? HardDeadline { get; init; }
+
+    /// <summary>
+    /// 已发出"即将兜底终止"二次确认的时刻 — 硬上限只杀一次，但杀之前必须再问一次（ADR 0172）
+    /// </summary>
+    public DateTime? HardWarnedAt { get; init; }
+
     /// <summary>map 内部索引键 — 有实例键用实例键，否则退化为工具名</summary>
     public string Key => InstanceId ?? ToolName;
 
@@ -272,13 +283,16 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                     var (toWarn, toKill) = CheckTimeouts(now);
                     foreach (var info in toWarn)
                         await NotifyWarningAsync(notifier, info, now).ConfigureAwait(false);
-                    foreach (var info in toKill) {
+                    foreach (var info in toKill)
                         await NotifyKillAsync(notifier, info, now).ConfigureAwait(false);
-                        // 到期不执刑：只有越过硬上限（默认 30 分钟）仍无人决策才兜底终止
-                        if (now - info.StartTime >= HardLimit) {
-                            BackgroundEventMetrics.RecordHardKilled();
-                            TryKillProcess(info);
-                        }
+
+                    // 到期不执刑：越硬上限也先问一次（二段确认），宽限期过后仍无人决策才兜底终止
+                    var (toHardWarn, toHardKill) = CheckHardLimits(now);
+                    foreach (var info in toHardWarn)
+                        await NotifyHardLimitAsync(notifier, info, now).ConfigureAwait(false);
+                    foreach (var info in toHardKill) {
+                        BackgroundEventMetrics.RecordHardKilled();
+                        TryKillProcess(info);
                     }
                 } catch (OperationCanceledException) {
                     break;
@@ -294,6 +308,87 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// </summary>
     public TimeSpan HardLimit { get; set; } = TimeSpan.FromMinutes(30);
 
+    /// <summary>
+    /// 硬上限二次确认宽限期 — 发出"即将兜底终止"后再给主代理这段时间做决定（ADR 0172）
+    /// </summary>
+    public TimeSpan GracePeriod { get; set; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// 实际硬上限截止时刻 — 续期过的条目用自身 <see cref="ToolLifecycleInfo.HardDeadline"/>，否则按全局上限推算
+    /// </summary>
+    /// <param name="info">生命周期条目</param>
+    /// <returns>截止时刻（UTC）</returns>
+    public DateTime EffectiveHardDeadline(ToolLifecycleInfo info) =>
+        info.HardDeadline ?? info.StartTime + HardLimit;
+
+    /// <summary>
+    /// 给正在跑的工具续期 — 主代理看完"到期待决"后显式延长，避免重跑（ADR 0172）
+    /// <para>
+    /// 续期同时清掉二次确认标记，让下一个硬上限周期仍然会先问一次，而不是直接杀。
+    /// </para>
+    /// </summary>
+    /// <param name="backgroundTaskId">后台任务 ID（转后台后回填的句柄）</param>
+    /// <param name="processId">进程 ID（前台未转后台的命令用这个）</param>
+    /// <param name="extension">延长时长</param>
+    /// <returns>命中并续期返回 true</returns>
+    public bool TryExtend(string? backgroundTaskId, int? processId, TimeSpan extension) {
+        if (extension <= TimeSpan.Zero)
+            return false;
+
+        foreach (var kvp in _tools) {
+            var info = kvp.Value;
+            var matches = (backgroundTaskId is { Length: > 0 } id && string.Equals(info.BackgroundTaskId, id, StringComparison.Ordinal))
+                          || (processId is not null && info.ProcessId == processId.Value);
+            if (!matches)
+                continue;
+
+            var updated = info with {
+                HardDeadline = EffectiveHardDeadline(info) + extension,
+                HardWarnedAt = null,
+            };
+            if (!_tools.TryUpdate(info.Key, updated, info))
+                continue;
+
+            _logger?.LogInformation("[SessionToolMap] 工具续期 {Name} +{Minutes}min（新截止 {Deadline:HH:mm:ss}）",
+                info.ToolName, (int)extension.TotalMinutes, updated.HardDeadline);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 硬上限二次确认检查 — 首次返回"该提醒"的条目，宽限期过后返回"该终止"的条目（ADR 0172）
+    /// <para>
+    /// 只有已经发过"到期待决"的条目才进入硬上限流程：没到期的命令不该被硬上限牵扯。
+    /// </para>
+    /// </summary>
+    /// <param name="now">当前时刻（UTC）</param>
+    /// <returns>需提醒与需兜底终止的条目</returns>
+    public SessionToolHardLimits CheckHardLimits(DateTime now) {
+        var toWarn = new List<ToolLifecycleInfo>();
+        var toKill = new List<ToolLifecycleInfo>();
+
+        foreach (var kvp in _tools) {
+            var info = kvp.Value;
+            if (info.KillNotifiedAt is null)
+                continue;
+            if (now < EffectiveHardDeadline(info))
+                continue;
+
+            if (info.HardWarnedAt is null) {
+                var marked = info with { HardWarnedAt = now };
+                if (_tools.TryUpdate(info.Key, marked, info))
+                    toWarn.Add(marked);
+                continue;
+            }
+
+            if (now - info.HardWarnedAt.Value >= GracePeriod)
+                toKill.Add(info);
+        }
+
+        return new SessionToolHardLimits(toWarn, toKill);
+    }
+
     private static async Task NotifyWarningAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
         if (notifier is null) return;
         await notifier.NotifyWarningAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
@@ -302,6 +397,11 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     private static async Task NotifyKillAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
         if (notifier is null) return;
         await notifier.NotifyKillAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
+    }
+
+    private static async Task NotifyHardLimitAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
+        if (notifier is null) return;
+        await notifier.NotifyHardLimitAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
     }
 
     /// <summary>生命周期条目 → 超时通知信息，随行带出会话与实例身份（ADR 0171 地址）</summary>
@@ -344,3 +444,10 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
 /// <param name="ToWarn">超过告警阈值、尚未达到杀死阈值的工具</param>
 /// <param name="ToKill">超过杀死阈值、需要终止的工具</param>
 public sealed record SessionToolTimeouts(List<ToolLifecycleInfo> ToWarn, List<ToolLifecycleInfo> ToKill);
+
+/// <summary>
+/// 硬上限检查结果 — 需二次确认提醒的条目与需兜底终止的条目（ADR 0172）
+/// </summary>
+/// <param name="ToWarn">刚越过硬上限、需要提醒一次的条目</param>
+/// <param name="ToKill">已提醒过且宽限期已过、需要终止的条目</param>
+public sealed record SessionToolHardLimits(List<ToolLifecycleInfo> ToWarn, List<ToolLifecycleInfo> ToKill);

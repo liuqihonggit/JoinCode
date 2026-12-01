@@ -655,7 +655,19 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 
 - `[PromptTemplate]` / `[PromptSection]` 内容迁移（P2/P3）——迁移完成后：注册表改为委托 `PromptResourceLoader`、CI 门禁切 `--strict`
 - `PromptTemplateGenerator` 的 `ContentMember` 自动检测废弃，随 P2 一并处理
-- `JccFeatureFlags` 门面迁移：被 NativeTui.Core 零依赖阻塞（§8.5），待单独立项
+- `JccFeatureFlags` 门面迁移：已按 ADR 0174 分层落地（跨层门面下沉 abstractions，TUI 显示开关更名 TuiDisplayFlags）
+
+## 13. 设计偏差修复记录（2026-12-01 复核）
+
+| # | 原偏差 | 修复 | 验证 |
+|---|--------|------|------|
+| 1 | 清单只构造不展示（PASS 分支仅日志） | `DToTPreCheckMiddleware.PublishChecklistIfAny`：PASS 且存在历史命中/意图时，向用户输出「逐条核对」清单，并 `AddSystemMessage` 注入下游模型上下文 | `DefectResume_PublishesChecklistToUserAndPassesThrough` + 真机 4 号场景 |
+| 2 | 2b/2c 只追问不检索代码 | 新增节点 `dtot.verify.defect`：用用户对缺陷/变更的原话做 `git grep` 代码检索，产出 `defect_hits/defect_evidence` 并写入清单第 4 条 | `ResumeWithDefect_RunsCodeProbeAndEchoesEvidence` |
+| 3 | yml 声明 `llm_bounded` 但运行时确定性解析 | yml 改为 `kind: deterministic`、删除 `prompt/max_tokens`、`max_llm_calls: 0`；`clarify_intent.yml` 删除未消费的 content/params，只保留 `questions` | `EmbeddedGraph_LoadsWithAllNodes`、提示词门禁 78 yml 全通过 |
+| 4 | 中途插入要求无状态位（每轮从 S1 重来） | PASS/S3/短路均持久化快照；30 分钟内的非任务输入承接上一轮 `task_description+证据`，以 `\n补充要求: {input}` 合并后重跑 | `SupplementaryInput_CarriesPreviousTaskAndEvidence`、`StaleSnapshot_...` |
+| 5 | 换向门只有「根因非空 + 次数」 | 硬门槛：obstacle 非空、why 非空、`evidenceRefs` 非空，且必须存在确定性受阻证据（同一 obstacle 重复 / 本节点已重试 / 图中有失败节点） | `DirectionChangeGateTests` 13 项（含 4 项新拒绝用例） |
+| 6 | 回边次数注释与实现不一致 | yml 明确注释「全局只允许 1 次回边，第 2 次进入 S2 强制信息充分」 | `MissingEvidence_RetriesHistoryOnlyOnce` |
+| 7 | 第二句才给任务的承接句被判 non_task | 补充要求路径强制 `task_signal=task`，不再因缺动词丢上下文 | `SupplementaryInput_...`（断言 TaskSignal=task） |
 
 
 

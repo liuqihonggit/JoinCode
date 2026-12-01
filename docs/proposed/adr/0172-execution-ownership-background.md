@@ -134,6 +134,7 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 | 时长记忆 | `IToolDurationHistory` + `ToolDurationHistory` + `ShellToolHandlers` | 命令耗时落盘（`%LOCALAPPDATA%\JoinCode\tool-durations.json`，特征键=目录末段+工具与前一个子命令）；未显式给 `timeout` 时按 P75×1.25 抬升默认值（上限 25 分钟），**上下文压缩后仍生效**，不再"上次 4 分钟、这次又从 3 分钟被杀" |
 | 到期提示带出历史 | `ToolLifecycleInfo.CommandSignature` → `ToolTimeoutInfo.CommandSignature` → `ToolTimeoutNotifier` | `<tool-expired>` 直接输出"同类命令中位 4m0s；下次请显式给 timeout_ms≥N"，模型不用凭记忆估时长 |
 | 退出收尾 | `SessionToolMapMonitoringHostedService.StopAsync → KillAll` | CLI 退出时清掉仍在跑的工具子进程；否则前台已经没了，进程还在系统里没人能停 |
+| list 视图合并 | `ShellToolHandlers.ShellBackgroundListAsync` + `FormatRunningProcessesSection` | `shell_background_list` 追加"仍在运行的进程"小节（PID/命令/已运行/后台句柄）：registry 只认已转后台的任务，未转后台但仍在跑的命令此前在主代理视野里是隐形的 |
 
 **验收**：`Host.Tests`（`BackgroundTaskEventPump|BridgeServeLoop`）47 全绿（含"空闲会话开轮""轮内邮箱兜底""无会话静默跳过"）；
 `NativeGui.Core.Tests`（`DshJobService`）6 全绿（含"kill 成功后必须回灌""停止被拒不回灌"）；
@@ -142,7 +143,7 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 
 ## 仍然未做
 
-- **`background_task_control(action=list)`**：现在 `list` 能力分散在 `shell_background_list`（registry）与 `SessionToolMap.GetAll()`（pid 面），主代理要自己拼；是否合并成一个视图待定。
+- **`background_task_control` 是否新增**：`list` 已经能在 `shell_background_list` 里看全（registry 任务 + 进程面），但"停止"仍需模型知道两个 id 语义（`task_id` 与 `agentId`）；要不要一个统一工具待定。
 - **GUI 会话收尾**：CLI 退出已通过 `SessionToolMapMonitoringHostedService.StopAsync → KillAll` 收尾；但 GUI 单会话关闭（切会话/关窗口）没有对应的逐会话清理入口。
 
 ## 后果

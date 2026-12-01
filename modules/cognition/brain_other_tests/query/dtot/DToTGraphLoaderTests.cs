@@ -137,7 +137,7 @@ public sealed class DToTGraphLoaderTests {
 
     [Fact]
     public void Policy_MissingSection_Throws() {
-        var act = () => DToTGraphLoader.ParsePolicy("id: p\nversion: 1", "test");
+        var act = () => DToTPolicyLoader.Parse("id: p\nversion: 1", "test");
         act.Should().Throw<InvalidOperationException>().WithMessage("*direction_change*");
     }
 }

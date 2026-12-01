@@ -38,6 +38,7 @@ global using JoinCode.Abstractions.Models;
 global using JoinCode.Abstractions.Models.Agent;
 global using JoinCode.Abstractions.Models.Analytics;
 global using JoinCode.Abstractions.Models.Diff;
+global using JoinCode.Abstractions.Models.Goal;
 global using JoinCode.Abstractions.Models.ErrorRecovery;
 global using JoinCode.Abstractions.Models.Features;
 global using JoinCode.Abstractions.Models.Interactive;

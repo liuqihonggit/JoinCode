@@ -226,7 +226,7 @@ blocks:
 | P2 templates 迁移 ✅ | 10 个 `[PromptTemplate]` 类内容迁 yml（`mcp_workflow` 因本地化驱动豁免）；HasParameters 类保留编排方法、正文换 `{{param}}`；删 C# 字符串与 `ContentMember` | 每迁移一个：现有测试改绿 + 目标项目编译；门禁切 `--strict` |
 | P3 sections 迁移 ✅ | 全部 `[PromptSection]` 正文迁 yml（一文一件，docs 目录按 domain/workflow/system/tools/rules/memory/agent 分组）；items 拼接类改「block 条目 + `SectionResources` 渲染」；工具名/数值常量仍由 C# 注入 | 迁移前落系统提示词分段快照基线（易变段落除外），迁移后逐字节等价；门禁切 `--strict-all` |
 | P4 D-ToT 接入 ✅ | dtot/ 两个新模板 + DToTPreCheckMiddleware 挂 QueryEngine 管道（priority=150） | 单测：谓词真值表/图校验 5 规则/状态机 7 场景/快照 round-trip；E2E 已实现任务重提 → 回显而非重新规划 |
-| P5 L2 换向门 | DirectionChange artifact + 次数上限 + LoopObservationHandler 接线 | 单元 + 手动 exe 验收 |
+| P5 L2 换向门 ✅ | `DirectionChange` artifact + 次数上限 + GoalGraphMutator 接线（用户选定判定点） | 单测：无根因拒绝/空根因拒绝/一次 artifact 授权整节点/超限终止/计划展开豁免/策略加载，9 项绿 |
 
 **P2 落地记录**：新增 `blocks` 多文本块（见 §3.2 规则 5-7）；只有 blocks 没有 `content` 的模板在注册表 `GetContent` 中返回 `null`（保持原有「参数化模板无单正文」语义）；模板类改为按名读 `PromptResourceLoader`，工具名/数值常量继续由 C# 注入。
 
@@ -271,7 +271,7 @@ content: |
 | `resources/dtot/state_machine.yml` + `policy.yml`（嵌入 + `JCC_DTOT_DIR` 覆盖） | DToTPreCheckMiddleware | ✅ | ✅ P4 单测：内嵌图 7 节点加载 + 外部覆盖语义 |
 | DToTStateStore（`{sessionDir}/dtot/{stateId}.json` 原子写） | S3 跨轮恢复、L2 换向审计 | ✅ | ✅ P4 单测：四类事实 round-trip（内存文件系统） |
 | JccFeatureFlags 门面迁移（阻塞：NativeTui.Core 零依赖，见 §8.5） | D-ToT 及后续跨层开关 | ⛔ 待决策 | ❌ |
-| L2 换向门（DirectionChange + 上限） | LoopObservationHandler / RetryHandler | ❌ | ❌ |
+| L2 换向门（DirectionChange + 上限） | GoalGraphMutator（动态改图）/ ClusterExpand 走计划内 API | ✅ | ✅ P5 单测 9 项（含超限终止 + 计划展开豁免） |
 
 > 已验收列统一走 ADR 0080 手动 exe 验收（真实运行非 mock）：P4 用 `jcc -p "实现XX功能"`（该功能已在 docs/implemented 有记录）验证回显而非重新规划。
 
@@ -545,24 +545,34 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 <!-- 原因: 无解析器/无动态求值 → AOT 安全；op 可穷举单测；加载期可校验 fact 来源，引用未声明变量直接 fail-closed -->
 <!-- 替代方案: NCalc/Jint 类表达式引擎（AOT 不友好、引入依赖）、手写递归下降解析器（维护成本高、易被滥用成图灵完备） -->
 <!-- 验证: 设计阶段，待 P1 表驱动单测 -->
+<!-- 验证: P1-P2 已落地 — 谓词真值表 12 op 全覆盖，模板 yml 化 + 门禁 --strict 绿 -->
 
 <!-- 🤖 Auto Decision: 2026-12-01 -->
 <!-- 决策: D-ToT 中间件 priority=150，且"已实现"分支真短路（PublishOutput 后不调用 next） -->
 <!-- 原因: 前置检查必须在 usd-budget(200) 之前，否则短路仍先扣预算；真短路才是不依赖提示词说服模型的硬保证 -->
 <!-- 替代方案: 先走完管道再由提示词约束（模型可能照样重新规划，问题 0.1-1 未解决） -->
 <!-- 验证: 设计阶段，待 P4 用 spy 计数验证 next 未被调用 -->
+<!-- 验证: P4 已落地 — DToTPreCheckMiddlewareTests 断言 purpose 分支 next 调用次数为 0 -->
 
 <!-- 🤖 Auto Decision: 2026-12-01 -->
 <!-- 决策: S3 不弹交互，改为"输出三问 + 本轮结束 + 快照停在 S3 + 下轮恢复" -->
 <!-- 原因: middleware 内无法弹 ask_user；把打断点交给状态机声明，才符合"只在确定边界插入" -->
 <!-- 替代方案: 在 middleware 里直接调交互服务（阻塞管道、破坏流式语义） -->
 <!-- 验证: 设计阶段，待 P4 跨轮测试 -->
+<!-- 验证: P4 已落地 — DToTStateMachineTests 覆盖追问/恢复三分支/无法识别两次追问回退 -->
 
 <!-- 🤖 Auto Decision: 2026-12-01 -->
 <!-- 决策: 状态机定义（DAG + 谓词）与提示词分目录：resources/dtot/ vs resources/prompts/ -->
 <!-- 原因: 前者是机器执行逻辑，后者是模型阅读内容；混放会让"改提示词"被误认为"改行为"，也让外部覆盖语义混乱 -->
 <!-- 替代方案: 全部塞进 prompts/（语义混淆）、状态机继续硬编码 C#（违背确定性可审计目标） -->
 <!-- 验证: 设计阶段 -->
+<!-- 验证: P4 已落地 — resources/dtot/{state_machine,policy}.yml 嵌入 + JCC_DTOT_DIR 覆盖 -->
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: L2 换向门的「换向」判定点定在 GoalGraphMutator 的动态改图（用户三选一确认） -->
+<!-- 原因: 改 DAG 是运行期唯一确定性、可审计的「换方向」信号；模板/子图展开走 AddPlanned* 免门控，避免把计划内展开误判为换向 -->
+<!-- 替代方案: neg_review/fix_neg 的 route 变化（只有两值，抓不到同一 route 内换思路）、模型输出文本关键词匹配（启发式，易漏判误判） -->
+<!-- 验证: P5 已落地 — DirectionChangeGateTests 9 项（无根因拒绝/空根因拒绝/单 artifact 授权整节点/超限终止/计划展开豁免/策略加载）全绿，Clock.Tests 531 项回归绿 -->
 
 ## 10. P1 实现记录
 

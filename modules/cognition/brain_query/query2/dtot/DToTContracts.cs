@@ -223,8 +223,10 @@ internal sealed record DToTGraph(
     DToTBudget Budget,
     IReadOnlyDictionary<string, DToTNode> Nodes);
 
-/// <summary>L2 换向门策略（P5 消费；此处仅完成加载与覆盖语义）。</summary>
-internal sealed record DToTPolicy(int Version, int MaxDirectionChanges, bool RequireRootCause);
+/// <summary>图定义 + 换向门策略的加载结果。</summary>
+/// <param name="Graph">状态机图。</param>
+/// <param name="Policy">L2 换向门策略。</param>
+internal sealed record DToTGraphCatalog(DToTGraph Graph, DToTPolicy Policy);
 
 /// <summary>单条证据 — 每次转移必带，禁止「无证据转移」。</summary>
 /// <param name="NodeId">产证节点。</param>
@@ -275,7 +277,7 @@ internal sealed record DToTStateSnapshot(
     string CurrentNodeId,
     Dictionary<string, FactValue> Facts,
     List<EvidenceRecord> Evidence,
-    List<string> DirectionChanges,
+    List<DirectionChange> DirectionChanges,
     int S3Turns,
     DateTimeOffset UpdatedAt);
 

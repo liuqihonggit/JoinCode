@@ -486,28 +486,28 @@ public static class GoalGraphTemplates {
             var workerId = BuildWorkerId(task.Id);
             workerIds.Add(workerId);
 
-            mutator.AddNode(workerId, BuildWorkerNodePayload(task));
+            mutator.AddPlannedNode(workerId, BuildWorkerNodePayload(task));
 
             if (task.DependsOn is { Count: > 0 }) {
                 foreach (var depId in task.DependsOn) {
                     var depWorkerId = BuildWorkerId(depId);
-                    mutator.AddEdge($"e-w-{edgeCounter++}", depWorkerId, workerId, "depends-on");
+                    mutator.AddPlannedEdge($"e-w-{edgeCounter++}", depWorkerId, workerId, "depends-on");
                 }
             } else {
-                mutator.AddEdge($"e-ce-{edgeCounter++}", "cluster_expand", workerId);
+                mutator.AddPlannedEdge($"e-ce-{edgeCounter++}", "cluster_expand", workerId);
             }
         }
 
-        mutator.AddNode("cluster_gather", new GoalNodePayload {
+        mutator.AddPlannedNode("cluster_gather", new GoalNodePayload {
             Kind = GoalNodeKind.Join,
             Name = "cluster-gatherer",
         });
 
         foreach (var workerId in workerIds) {
-            mutator.AddEdge($"e-g-{edgeCounter++}", workerId, "cluster_gather");
+            mutator.AddPlannedEdge($"e-g-{edgeCounter++}", workerId, "cluster_gather");
         }
 
-        mutator.AddNode("cluster_merge", new GoalNodePayload {
+        mutator.AddPlannedNode("cluster_merge", new GoalNodePayload {
             Kind = GoalNodeKind.Agent,
             Name = "cluster-merger",
             Role = AgentRole.Coordinator,
@@ -515,10 +515,10 @@ public static class GoalGraphTemplates {
             Instruction = "Evaluate each worker's output quality, then synthesize all results into a unified output. Output a JSON block with per-worker scores and the merged result.",
         });
 
-        mutator.AddEdge($"e-gm-{edgeCounter++}", "cluster_gather", "cluster_merge");
-        mutator.AddEdge($"e-mr-{edgeCounter++}", "cluster_merge", "cluster_review");
+        mutator.AddPlannedEdge($"e-gm-{edgeCounter++}", "cluster_gather", "cluster_merge");
+        mutator.AddPlannedEdge($"e-mr-{edgeCounter++}", "cluster_merge", "cluster_review");
 
-        mutator.AddEndNode("cluster_review");
+        mutator.AddPlannedEndNode("cluster_review");
 
         foreach (var workerId in workerIds) {
             mutator.EnqueueNode(workerId);

@@ -4,7 +4,7 @@ namespace Core.Query.DToT;
 /// 状态机/策略定义加载器 — 从程序集内嵌资源读取，支持 <c>JCC_DTOT_DIR</c> 同名文件覆盖。
 /// <para>
 /// 与提示词加载器同构：解析、校验全部在加载期完成且 fail-closed；
-/// 纯内存入口 <see cref="ParseGraph"/>/<see cref="ParsePolicy"/> 便于无 IO 单测。
+/// 纯内存入口 <see cref="ParseGraph"/> 便于无 IO 单测；策略解析复用 <see cref="DToTPolicyLoader"/>。
 /// </para>
 /// </summary>
 internal static class DToTGraphLoader {
@@ -26,7 +26,7 @@ internal static class DToTGraphLoader {
         if (string.IsNullOrWhiteSpace(externalDir)) {
             return new DToTGraphCatalog(
                 ParseGraph(ReadEmbedded(assembly, GraphFileName), $"embedded:{ResourcePrefix}{GraphFileName}.yml"),
-                ParsePolicy(ReadEmbedded(assembly, PolicyFileName), $"embedded:{ResourcePrefix}{PolicyFileName}.yml"));
+                DToTPolicyLoader.LoadEmbedded());
         }
 
         if (!fileSystem.DirectoryExists(externalDir)) {
@@ -39,7 +39,9 @@ internal static class DToTGraphLoader {
         var policyPath = fileSystem.CombinePath(externalDir, PolicyFileName + ".yml");
         return new DToTGraphCatalog(
             ParseGraph(ReadExternal(fileSystem, graphPath, assembly, GraphFileName), DescribeExternal(fileSystem, graphPath, GraphFileName)),
-            ParsePolicy(ReadExternal(fileSystem, policyPath, assembly, PolicyFileName), DescribeExternal(fileSystem, policyPath, PolicyFileName)));
+            fileSystem.FileExists(policyPath)
+                ? DToTPolicyLoader.Parse(ReadText(fileSystem, policyPath), policyPath)
+                : DToTPolicyLoader.LoadEmbedded());
     }
 
     /// <summary>解析状态机图定义。</summary>
@@ -79,25 +81,6 @@ internal static class DToTGraphLoader {
         var graph = new DToTGraph(id, version, entry, budget, nodes.ToFrozenDictionary(StringComparer.Ordinal));
         DToTGraphValidator.Validate(graph, source);
         return graph;
-    }
-
-    /// <summary>解析 L2 换向门策略。</summary>
-    /// <param name="yaml">YAML 文本。</param>
-    /// <param name="source">来源标识（错误定位用）。</param>
-    /// <returns>策略。</returns>
-    public static DToTPolicy ParsePolicy(string yaml, string source) {
-        var root = SimpleYaml.ParseRoot(yaml, source);
-        var version = SimpleYaml.TryGetInt(root, "version", source) ?? 1;
-        var directionMap = SimpleYaml.TryGetMapping(root, "direction_change", source)
-            ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'direction_change'");
-
-        var maxChanges = SimpleYaml.TryGetInt(directionMap, "max_changes", source) ?? 3;
-        if (maxChanges < 1) {
-            throw SimpleYaml.Fail(source, directionMap, $"字段 'max_changes' 必须 ≥ 1，实际为 {maxChanges}");
-        }
-
-        var requireRootCause = ParseBool(directionMap, "require_root_cause", source) ?? true;
-        return new DToTPolicy(version, maxChanges, requireRootCause);
     }
 
     private static DToTNode ParseNode(YamlMappingNode nodeMap, string source) {
@@ -165,13 +148,6 @@ internal static class DToTGraphLoader {
         }
     }
 
-    private static bool? ParseBool(YamlMappingNode map, string key, string source) {
-        var raw = SimpleYaml.TryGetScalar(map, key);
-        if (raw is null) return null;
-        if (bool.TryParse(raw, out var value)) return value;
-        throw SimpleYaml.Fail(source, map, $"字段 '{key}' 必须是布尔值，实际为 '{raw}'");
-    }
-
     private static YamlNode? TryGetChild(YamlMappingNode map, string key) {
         foreach (var pair in map.Children) {
             if (pair.Key is YamlScalarNode scalar && string.Equals(scalar.Value, key, StringComparison.Ordinal)) {
@@ -190,11 +166,10 @@ internal static class DToTGraphLoader {
         return reader.ReadToEnd();
     }
 
-    private static string ReadExternal(IFileSystem fileSystem, string path, Assembly assembly, string fileName) {
-        if (!fileSystem.FileExists(path)) {
-            return ReadEmbedded(assembly, fileName);
-        }
+    private static string ReadExternal(IFileSystem fileSystem, string path, Assembly assembly, string fileName) =>
+        fileSystem.FileExists(path) ? ReadText(fileSystem, path) : ReadEmbedded(assembly, fileName);
 
+    private static string ReadText(IFileSystem fileSystem, string path) {
         using var stream = fileSystem.OpenRead(path);
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
@@ -203,8 +178,3 @@ internal static class DToTGraphLoader {
     private static string DescribeExternal(IFileSystem fileSystem, string path, string fileName) =>
         fileSystem.FileExists(path) ? path : $"embedded:{ResourcePrefix}{fileName}.yml";
 }
-
-/// <summary>已加载的 D-ToT 配置（图 + 策略）。</summary>
-/// <param name="Graph">状态机图。</param>
-/// <param name="Policy">L2 换向门策略。</param>
-internal sealed record DToTGraphCatalog(DToTGraph Graph, DToTPolicy Policy);

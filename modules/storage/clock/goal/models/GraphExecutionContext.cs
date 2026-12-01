@@ -146,6 +146,16 @@ public sealed class GraphExecutionContext : IAsyncDisposable {
     public bool CoordinatorTerminated { get; set; }
 
     /// <summary>
+    /// 本任务的换向审计序列 — 每次动态改图都要先产出根因 artifact（DSG055 L2 换向门）。
+    /// </summary>
+    public List<DirectionChange> DirectionChanges { get; } = [];
+
+    /// <summary>
+    /// 换向次数是否已超限（超限时已置 <see cref="CoordinatorTerminated"/>，转用户确认）。
+    /// </summary>
+    public bool DirectionChangeLimitExceeded { get; set; }
+
+    /// <summary>
     /// 累计 token 消耗（不受节点重置影响，用于循环终止判定）
     /// </summary>
     public int TotalTokensConsumed { get; set; }

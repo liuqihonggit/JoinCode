@@ -24,32 +24,12 @@ public static class ContinuationPromptBuilder {
         var constraintsText = BuildConstraintsText(constraints);
         var budgetLines = BuildBudgetLines(tokensUsed, tokenBudget);
 
-        return $"""
-            Continue working toward the active thread goal.
-
-            <untrusted_objective>
-            {objective}
-            </untrusted_objective>
-
-            Constraints:
-            {constraintsText}
-
-            Budget:
-            {budgetLines}
-
-            Evaluator feedback: {evaluatorReason}
-
-            Avoid repeating work that is already done. Choose the next concrete action toward the objective.
-
-            Before deciding that the goal is achieved, perform a completion audit:
-            - Restate the objective as concrete deliverables or success criteria.
-            - Build a checklist that maps every requirement to concrete evidence.
-            - Inspect the relevant files, command output, test results for each item.
-            - Do not accept proxy signals as completion by themselves.
-            - Treat uncertainty as not achieved; do more verification or continue the work.
-
-            Do not rely on intent, partial progress, elapsed effort, or a plausible final answer as proof of completion.
-            """;
+        return PromptResourceLoader.Default.Render("continuation", new Dictionary<string, string> {
+            ["objective"] = objective,
+            ["constraints"] = constraintsText,
+            ["budget_lines"] = budgetLines,
+            ["evaluator_reason"] = evaluatorReason,
+        });
     }
 
     /// <summary>
@@ -89,20 +69,12 @@ public static class ContinuationPromptBuilder {
         int tokensUsed,
         int tokenBudget,
         int elapsedSeconds) {
-        return $"""
-            The active thread goal has reached its token budget.
-
-            <untrusted_objective>
-            {objective}
-            </untrusted_objective>
-
-            Budget:
-            - Time spent: {elapsedSeconds} seconds
-            - Tokens used: {tokensUsed} of {tokenBudget}
-
-            The system has marked the goal as budget_limited. Wrap up this turn soon:
-            summarize useful progress, identify remaining work or blockers, and leave the user with a clear next step.
-            """;
+        return PromptResourceLoader.Default.RenderBlock("continuation", "budget_limit", new Dictionary<string, string> {
+            ["objective"] = objective,
+            ["tokens_used"] = tokensUsed.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["token_budget"] = tokenBudget.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["elapsed_seconds"] = elapsedSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
     }
 
     /// <summary>
@@ -119,22 +91,12 @@ public static class ContinuationPromptBuilder {
         var formattedDuration = FormatDuration(elapsedSeconds);
         var avgSecondsPerTurn = turnsCompleted > 0 ? (double)elapsedSeconds / turnsCompleted : elapsedSeconds;
 
-        return $"""
-            ⚠️ STAGNATION ALERT: This goal has been running for {formattedDuration} with only {turnsCompleted} turn(s) completed (avg {avgSecondsPerTurn:F0}s/turn).
-            The previous agent may have been idle or unproductive — significant time elapsed with minimal progress.
-
-            <untrusted_objective>
-            {objective}
-            </untrusted_objective>
-
-            You MUST take autonomous action NOW:
-            - Do NOT wait for instructions or user confirmation
-            - Do NOT summarize status or explain what you plan to do
-            - Pick the most impactful concrete action and EXECUTE it immediately
-            - Prioritize writing code, running tests, making changes over investigation
-            - If the task has multiple sub-items, skip completed ones and push forward on unfinished ones
-            - Prove progress through action, not words
-            """;
+        return PromptResourceLoader.Default.RenderBlock("continuation", "stagnation_alert", new Dictionary<string, string> {
+            ["objective"] = objective,
+            ["formatted_duration"] = formattedDuration,
+            ["turns_completed"] = turnsCompleted.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["avg_seconds_per_turn"] = avgSecondsPerTurn.ToString("F0", System.Globalization.CultureInfo.InvariantCulture),
+        });
     }
 
     private static string FormatDuration(int seconds) {
@@ -167,11 +129,11 @@ public static class ContinuationPromptBuilder {
     /// <returns>提示词文本，级别无效返回空串</returns>
     public static string BuildStopConfirmationPrompt(StopConfirmationLevel level) => level switch {
         StopConfirmationLevel.AuditMissingTasks =>
-            "您是否有任务遗漏？派出子代理审核一下。请检查所有待办事项是否已完成，未完成的请继续推进。",
+            PromptResourceLoader.Default.GetBlock("continuation", "stop_audit_missing"),
         StopConfirmationLevel.ReviewSubAgentWork =>
-            "子代理完成的工作，你需要核查一次，逐项检查并修正。：单一职责化、补充守卫、补充单元测试、补充压测、相同函数抽取工具类。避免符合项目风格和遗留 bug。请逐项检查子代理产出的代码、测试、文档是否符合项目规范。",
+            PromptResourceLoader.Default.GetBlock("continuation", "stop_review_subagent"),
         StopConfirmationLevel.FinalConfirmAndTests =>
-            "你确认真的要结束任务了吗？是否补充一些单元测试？请确认所有功能已实现、测试已通过、文档已更新，然后才能停止。",
+            PromptResourceLoader.Default.GetBlock("continuation", "stop_final_confirm"),
         _ => string.Empty,
     };
 }

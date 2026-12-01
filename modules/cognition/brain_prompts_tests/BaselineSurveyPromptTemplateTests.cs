@@ -72,9 +72,11 @@ public class BaselineSurveyPromptTemplateTests {
     }
 
     [Fact]
-    public void GetContent_ReturnsNullForParameterizedBaselineSurvey() {
+    public void GetContent_ReturnsRawYmlContentForParameterizedBaselineSurvey() {
         var content = BrainPromptTemplates.GetContent("baseline_survey");
 
-        content.Should().BeNull();
+        content.Should().NotBeNull();
+        content.Should().Contain("{{domain}}");
+        content.Should().Contain("四问前置");
     }
 }

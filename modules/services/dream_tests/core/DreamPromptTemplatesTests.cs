@@ -14,9 +14,10 @@ public class DreamPromptTemplatesTests {
     }
 
     [Fact]
-    public void GetContent_ReturnsNullForParameterizedTemplate() {
+    public void GetContent_ReturnsRawYmlContentForParameterizedTemplate() {
         var content = DreamPromptTemplates.GetContent("consolidation");
 
-        content.Should().BeNull();
+        content.Should().NotBeNull();
+        content.Should().Contain("{{memory_root}}");
     }
 }

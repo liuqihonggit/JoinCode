@@ -162,10 +162,21 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 `Hands.Shell.Tests` 576 / `NativeGui.Core.Tests` 426 / `NativeGui.Host.Tests` 50 全绿；
 `JoinCode`（cli）/ `NativeGui.Host` 均 0 警告 0 错误。
 
+## 阶段 D 已实现：GUI 逐会话收尾（2026-12-01）
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| 会话级收尾入口 | `IJccChatSession.StopSessionBackgroundWorkAsync`（默认空实现）+ `JccChatSession` 实现 | 停本会话监控循环并 `KillAll` 本会话仍在跑的工具子进程；未注册 `SessionToolMap` 的占位装配直接返回，不炸 |
+| 关闭即收尾 | `JccChatSession.DisposeAsync` | 先收尾后台工具进程再释放引擎 Host：GUI 关窗口/切会话走的是 DisposeAsync，托管服务不会被停 |
+| 释放路径兜底 | `SessionToolMapMonitoringHostedService` 增 `IDisposable` + `Interlocked` 幂等 | CLI 先 `StopAsync` 再由容器释放时第二次是无操作；即便会话侧没调，容器释放也会收尾 |
+
+**验收**：`NativeGui.Host.Tests` 53 全绿（含新增 3 条：`DisposeAsync` 必须清工具条目 / 收尾入口幂等 / 无 `SessionToolMap` 不抛）；
+`Composition.Tests` 1215 全绿（含新增"`Dispose` 也收尾且幂等"）；`NativeGui.Core.Tests` 426 全绿；`JoinCode`（cli）/ `NativeGui.Host` 均 0 警告 0 错误。
+
 ## 仍然未做
 
 - **`background_task_control` 是否新增**：`list` 已经能在 `shell_background_list` 里看全（registry 任务 + 进程面），但"停止"仍需模型知道两个 id 语义（`task_id` 与 `agentId`）；要不要一个统一工具待定。
-- **GUI 会话收尾**：CLI 退出已通过 `SessionToolMapMonitoringHostedService.StopAsync → KillAll` 收尾；但 GUI 单会话关闭（切会话/关窗口）没有对应的逐会话清理入口。
+- **GUI 会话收尾**：已实现（阶段 D）——`JccChatSession.DisposeAsync → StopSessionBackgroundWorkAsync` 逐会话终止工具子进程，容器释放路径再兜一层。
 - **待拍板的数值**：`HardLimit` 30 分钟、`GracePeriod` 2 分钟、同步 fork 显式等待上界（建议 180s）——目前都是可配默认值，未经用户确认。
 
 ## 后果

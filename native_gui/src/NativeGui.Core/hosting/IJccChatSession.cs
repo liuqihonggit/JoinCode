@@ -283,6 +283,14 @@ public interface IJccChatSession : IAsyncDisposable {
     event EventHandler<ThemeKind>? ThemeChanged;
 
     /// <summary>
+    /// 会话关闭前的逐会话收尾（ADR 0172）— 停监控 + 终止本会话仍在跑的工具子进程。
+    /// 默认空实现：占位/测试桩没有工具进程可收尾。
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌</param>
+    Task StopSessionBackgroundWorkAsync(CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    /// <summary>
     /// 获取后台子代理快照 — 权威数据源（IAgentService 运行列表 + 活跃 fork 归并），
     /// 驱动 GUI 后台代理管理面板。默认空实现：占位/测试桩无需关心。
     /// </summary>

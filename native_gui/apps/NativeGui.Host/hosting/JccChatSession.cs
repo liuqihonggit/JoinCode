@@ -688,8 +688,31 @@ internal sealed class JccChatSession : IJccChatSession {
         return list;
     }
 
-    /// <summary>异步释放会话资源 — 释放底层引擎 Host</summary>
+    /// <summary>
+    /// 会话关闭前的逐会话收尾（ADR 0172）— 停监控 + 终止本会话仍在跑的工具子进程。
+    /// <para>
+    /// CLI 退出走托管服务 StopAsync 已经会 KillAll；但 GUI 关窗口/切会话时 Host 是
+    /// DisposeAsync 而非 StopAsync，托管服务不会被停 —— 没有这一层，`dotnet build`
+    /// 这类长命令会留在系统里，会话已经没了却没人看得见它、也没人能停它。
+    /// </para>
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌（仅用于提前放弃，不影响已开始的清理）</param>
+    public async Task StopSessionBackgroundWorkAsync(CancellationToken cancellationToken = default) {
+        if (cancellationToken.IsCancellationRequested)
+            return;
+        if (_services.GetService<Services.SystemActuator.SessionToolMap>() is not { } toolMap)
+            return;
+
+        toolMap.StopMonitoring();
+        var killed = toolMap.KillAll();
+        if (killed > 0) {
+            App.LogDiag($"[JccChatSession] 会话关闭，终止 {killed} 个仍在运行的工具子进程");
+        }
+    }
+
+    /// <summary>异步释放会话资源 — 先收尾本会话后台工具进程，再释放底层引擎 Host</summary>
     public async ValueTask DisposeAsync() {
+        await StopSessionBackgroundWorkAsync();
         if (_disposeAsync is not null) {
             await _disposeAsync();
         }

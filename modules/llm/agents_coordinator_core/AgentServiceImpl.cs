@@ -57,6 +57,23 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     private readonly BackgroundTaskActor _backgroundTaskActor;
     private int _disposed;
 
+    /// <summary>子代理到期提示的默认阈值 — 越过只提示主代理决策，执行层不自动终止（ADR 0172）</summary>
+    private static readonly TimeSpan DefaultSubAgentExpiryThreshold = TimeSpan.FromMinutes(15);
+
+    /// <summary>已提示过到期的子代理 — 同一子代理只打扰主代理一次</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _expiryNotified = new(StringComparer.Ordinal);
+
+    private TimeSpan _subAgentExpiryThreshold = DefaultSubAgentExpiryThreshold;
+
+    /// <summary>
+    /// 子代理到期提示阈值 — 运行时长越过它时向主代理投递一次 <c>&lt;subagent-expired&gt;</c>，
+    /// 把"继续等 / 暂停 / 终止"的选择权交给主代理；执行层**不会**因此终止子代理（ADR 0172）
+    /// </summary>
+    public TimeSpan SubAgentExpiryThreshold {
+        get => _subAgentExpiryThreshold;
+        set => _subAgentExpiryThreshold = value > TimeSpan.Zero ? value : DefaultSubAgentExpiryThreshold;
+    }
+
     /// <summary>子代理完成时触发的事件，携带执行结果与统计信息</summary>
     public event EventHandler<JoinCode.Abstractions.Interfaces.AgentCompletedEventArgs>? AgentCompleted;
 
@@ -167,6 +184,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             UpdateRuntimeState(init.SubAgent.ObjectId.UniqueId, s => s with { BackgroundCts = backgroundCts });
 
             _backgroundTaskActor.Tell(new BackgroundTaskCommand($"RunBackgroundAgent-{init.SubAgent.ObjectId.UniqueId}", ct => RunBackgroundAgentAsync(init.SubAgent, tcs, ct)));
+            ScheduleSubAgentExpiryProbe(init.SubAgent);
 
             _logger?.LogInformation("[AgentServiceImpl] 后台代理 {AgentId} 已启动 (fire-and-forget)", init.SubAgent.ObjectId.UniqueId);
 
@@ -534,6 +552,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with { BackgroundCts = backgroundCts });
 
             _backgroundTaskActor.Tell(new BackgroundTaskCommand($"ResumeBackgroundAgent-{subAgent.ObjectId.UniqueId}", ct => RunBackgroundAgentAsync(subAgent, tcs, ct)));
+            ScheduleSubAgentExpiryProbe(subAgent);
 
             _logger?.LogInformation("[AgentServiceImpl] 恢复的代理 {NewAgentId} 已启动 (从 {OriginalAgentId} 恢复)", subAgent.ObjectId.UniqueId, options.AgentId);
 
@@ -750,6 +769,74 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         }
     }
 
+    /// <summary>
+    /// 安排一次"子代理到期"探测 — 越过 <see cref="SubAgentExpiryThreshold"/> 时若仍在运行，
+    /// 向主代理投递一次 <c>&lt;subagent-expired&gt;</c>（只在没有在途轮次时开轮）。
+    /// <para>
+    /// 这里**不终止**子代理：执行层的职责是把"还在跑、要不要继续"这个事实交回主代理，
+    /// 由它决定继续等 / 暂停 / 终止（ADR 0172）。
+    /// </para>
+    /// </summary>
+    private void ScheduleSubAgentExpiryProbe(IAgent subAgent) {
+        if (_agentWaker is null) return;
+        var sessionId = subAgent.Context?.SessionId;
+        if (string.IsNullOrEmpty(sessionId)) return;
+
+        var agentId = subAgent.ObjectId.UniqueId;
+        var description = subAgent.Task;
+        var threshold = SubAgentExpiryThreshold;
+        _backgroundTaskActor.Tell(new BackgroundTaskCommand(
+            $"SubAgentExpiry-{agentId}",
+            ct => ProbeSubAgentExpiryAsync(agentId, description, sessionId, threshold, ct)));
+    }
+
+    /// <summary>到期探测主体 — 到点后先确认"仍在运行"，再投递一次；已结束/已提示过则静默返回</summary>
+    private async Task ProbeSubAgentExpiryAsync(string agentId, string description, string sessionId, TimeSpan threshold, CancellationToken cancellationToken) {
+        try {
+            await Task.Delay(threshold, cancellationToken).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            return;
+        }
+
+        if (!_expiryNotified.TryAdd(agentId, 0))
+            return;
+
+        try {
+            // 已经结束就别打扰主代理 —— 完成事件那条通道会负责通知
+            if (await GetRunningAgentByIdAsync(agentId, cancellationToken).ConfigureAwait(false) is null)
+                return;
+
+            await NotifySubAgentExpiredAsync(agentId, description, sessionId, threshold, cancellationToken).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            // 服务释放中，无需提示
+        } catch (Exception ex) {
+            _logger?.LogDebug(ex, "[AgentServiceImpl] 子代理到期提示投递失败 {AgentId}", agentId);
+        }
+    }
+
+    /// <summary>
+    /// 向主代理投递一次"子代理仍在运行"的到期事件 — 去重由探测点负责（<see cref="_expiryNotified"/>），
+    /// 本方法只负责一次投递
+    /// </summary>
+    /// <param name="agentId">子代理 ID</param>
+    /// <param name="description">任务描述</param>
+    /// <param name="sessionId">所属会话</param>
+    /// <param name="elapsed">已运行时长</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>投递成功（含已被冷却丢弃）返回 true；无唤醒器返回 false</returns>
+    internal async Task<bool> NotifySubAgentExpiredAsync(string agentId, string description, string sessionId, TimeSpan elapsed, CancellationToken cancellationToken = default) {
+        var waker = _agentWaker;
+        if (waker is null)
+            return false;
+
+        JoinCode.Abstractions.Interfaces.BackgroundEventMetrics.RecordSubAgentExpired();
+        var text = JoinCode.Abstractions.Interfaces.BackgroundEventTexts.SubAgentExpired(agentId, description, elapsed);
+        var outcome = await waker.WakeAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.SubAgentExpired, text, cancellationToken).ConfigureAwait(false);
+        _logger?.LogInformation("[AgentServiceImpl] 子代理 {AgentId} 越过 {Threshold} 仍在运行，已提示主代理决策（{Outcome}）",
+            agentId, elapsed, outcome);
+        return true;
+    }
+
     private async Task RunBackgroundAgentAsync(IAgent subAgent, TaskCompletionSource<JoinCode.Abstractions.Interfaces.AgentResult> tcs, CancellationToken cancellationToken) {
         using var scope = subAgent.Context?.EnterScopeWithCwd(subAgent.Options.WorktreePath);
         try {
@@ -787,6 +874,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
     private void FireAgentCompleted(IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result) {
         try {
+            _expiryNotified.TryRemove(subAgent.ObjectId.UniqueId, out _);
             _inputForwardQueue?.Unregister(subAgent.ObjectId.UniqueId);
             UnregisterAgentNameIndex(subAgent);
             var status = result.Success ? AgentStatus.Completed : AgentStatus.Failed;

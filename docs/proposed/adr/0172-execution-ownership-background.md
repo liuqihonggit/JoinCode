@@ -18,7 +18,7 @@ bridge 事件带 `queryId`、`ChatService`/`SessionController` 回合状态隔�
 | 域 | 身份 | 后台化 | 到期决策 | 用户取消回灌主代理 |
 |---|---|---|---|---|
 | 查询（用户提交） | `queryId`（`q-*`） | ✅ 0165 阶段 0 | — | — |
-| 子代理 | `agentId` + fork 任务 | ✅ 已等价（`AgentBackgroundSpawnMiddleware` + 面板/详情/停止） | ❌ 无"到期提示" | ❌ 停止只改状态，不回灌主代理 |
+| 子代理 | `agentId` + fork 任务 | ✅ 已等价（`AgentBackgroundSpawnMiddleware` + 面板/详情/停止） | ✅ 到期提示（`SubAgentExpired`，默认 15 分钟，只提示不终止） | ✅ 停止/取消回灌（引擎泵 + GUI） |
 | 工具 | `taskId`（`local_bash_*`）/ `InstanceId`（`bash:<cmd>#<pid>`） | ⚠️ 部分（registry 有后台任务，`SessionToolMap` 另有一套 pid 跟踪） | ❌ 到点**自动杀**，主代理不知情 | ❌ 无 |
 
 所以 0172 的净增量只有三件事：**①工具与子代理的"到期"变成给主代理的决策事件（而不是执行层抢先杀）②用户手动关闭走同一入口并把事件回灌主代理 ③两套工具身份（taskId / instanceId）桥接到一个可执行的终止面。**
@@ -172,6 +172,21 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 
 **验收**：`NativeGui.Host.Tests` 53 全绿（含新增 3 条：`DisposeAsync` 必须清工具条目 / 收尾入口幂等 / 无 `SessionToolMap` 不抛）；
 `Composition.Tests` 1215 全绿（含新增"`Dispose` 也收尾且幂等"）；`NativeGui.Core.Tests` 426 全绿；`JoinCode`（cli）/ `NativeGui.Host` 均 0 警告 0 错误。
+
+## 阶段 E 已实现：子代理到期交权（2026-12-01）
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| 到期探测 | `AgentServiceImpl.ScheduleSubAgentExpiryProbe`（后台 spawn / resume 两处接线） | 后台子代理启动即挂一次探测；到点后先确认"仍在运行"再提示，已结束的静默跳过（完成事件那条通道负责通知） |
+| 只提示不终止 | `AgentServiceImpl.SubAgentExpiryThreshold`（默认 15 分钟，非正值退回默认） | 越过阈值**不**调用任何停止接口，只把"仍在运行"这个事实交回主代理 |
+| 独立事件原因 | `WakeReason.SubAgentExpired` | 与工具到期/子代理完成分开归因，避免被同类冷却窗口吃掉 |
+| 共用文案 | `BackgroundEventTexts.SubAgentExpired(agentId, description, elapsed)` | 明写"仍在运行"，并给出 `subagent_control action="pause|stop" id="…"` 两条活路 |
+| 去重 | `_expiryNotified`（完成时移除） | 同一子代理只打扰主代理一次 |
+| 观测 | `BackgroundEventMetrics.SubAgentExpired` 计数 | `shell_background_list` 末尾的 `Background events:` 行多一项 `subagent_expired=` |
+
+**验收**：`Agents.Tests` 650 全绿（含新增 4 条：文案必须写"仍在运行"并带 pause/stop 命令 / 投递带 `SubAgentExpired` 原因落到目标会话 /
+无唤醒器返回 false 不抛 / 非正阈值退回默认）；
+`JoinCode`（cli）与 `NativeGui.Host` 均 0 警告 0 错误。
 
 ## 仍然未做
 

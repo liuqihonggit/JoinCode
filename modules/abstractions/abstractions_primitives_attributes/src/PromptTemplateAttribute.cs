@@ -32,6 +32,7 @@ public enum PromptTemplateCategory {
 
 /// <summary>
 /// 提示词模板特性 — 标记在 static class 上，声明该类提供独立 LLM 调用的 system prompt 模板
+/// 正文来自 <c>resources/prompts/templates/**/*.yml</c>（DSG055），本特性只负责名称与元数据注册
 /// 源码生成器扫描此特性，自动生成 PromptTemplateRegistration 注册代码
 /// 与 [PromptSection] 的区别：PromptSection 是系统提示词的分区组件，PromptTemplate 是独立 LLM 调用的完整提示词
 /// </summary>
@@ -53,14 +54,8 @@ public sealed class PromptTemplateAttribute : Attribute {
     public string Description { get; init; } = "";
 
     /// <summary>
-    /// 内容成员名称 — 指定 static class 中返回提示词内容的字段或方法名
-    /// 留空则自动检测：优先 GetContent() → GetPrompt() → Prompt 字段 → SystemPrompt 字段
-    /// </summary>
-    public string ContentMember { get; init; } = "";
-
-    /// <summary>
-    /// 是否需要运行时参数 — 为 true 时，生成器只注册元数据，不生成 GetContent 查找
-    /// 消费者通过 GetAllTemplates() 查找模板名称，然后直接调用模板类的构建方法
+    /// 是否需要运行时参数 — 仅作为注册元数据供 <c>GetAllTemplates()</c> 消费；
+    /// 正文一律来自 yml 提示词资源（DSG055），参数化模板的内容由调用方自行渲染。
     /// </summary>
     public bool HasParameters { get; init; }
 }

@@ -3,7 +3,7 @@ namespace JoinCode.Dream;
 /// <summary>
 /// 提示词构建器 - 构建记忆整合的4阶段提示词
 /// </summary>
-[PromptTemplate(Name = "consolidation", Category = PromptTemplateCategory.Dream, Description = "记忆整合4阶段提示词", HasParameters = true)]
+[PromptTemplate(Name = "dream_consolidation", Category = PromptTemplateCategory.Dream, Description = "记忆整合4阶段提示词", HasParameters = true)]
 public static class ConsolidationPrompt {
     /// <summary>记忆入口文件名</summary>
     public const string EntrypointName = "MEMORY.md";
@@ -23,7 +23,7 @@ public static class ConsolidationPrompt {
         string memoryRoot,
         string transcriptDir,
         string? extra = null) {
-        var prompt = PromptResourceLoader.Default.Render("consolidation", new Dictionary<string, string> {
+        var prompt = PromptResourceLoader.Default.Render("dream_consolidation", new Dictionary<string, string> {
             ["memory_root"] = memoryRoot,
             ["dir_exists_guidance"] = DirExistsGuidance,
             ["transcript_dir"] = transcriptDir,
@@ -32,7 +32,7 @@ public static class ConsolidationPrompt {
         });
 
         if (!string.IsNullOrEmpty(extra)) {
-            prompt += PromptResourceLoader.Default.RenderBlock("consolidation", "additional_context", new Dictionary<string, string> {
+            prompt += PromptResourceLoader.Default.RenderBlock("dream_consolidation", "additional_context", new Dictionary<string, string> {
                 ["extra"] = extra,
             });
         }
@@ -56,8 +56,8 @@ public static class ConsolidationPrompt {
     }
 
     /// <summary>
-    /// 工具约束说明 — 正文来自 <c>resources/prompts/templates/dream/consolidation.yml</c>。
+    /// 工具约束说明 — 正文来自 <c>resources/prompts/templates/dream/dream_consolidation.yml</c>。
     /// </summary>
     public static string ToolConstraints =>
-        PromptResourceLoader.Default.GetBlock("consolidation", "tool_constraints");
+        PromptResourceLoader.Default.GetBlock("dream_consolidation", "tool_constraints");
 }

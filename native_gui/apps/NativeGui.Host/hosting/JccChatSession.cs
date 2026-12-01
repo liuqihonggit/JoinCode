@@ -167,6 +167,7 @@ internal sealed class JccChatSession : IJccChatSession {
             return;
 
         var text = JoinCode.Abstractions.Interfaces.BackgroundEventTexts.UserCancelled(kind, taskId);
+        JoinCode.Abstractions.Interfaces.BackgroundEventMetrics.RecordUserCancelled();
         var mailbox = _services.GetService<ISteerInputMailbox>();
         var waker = _services.GetService<IAgentWaker>();
         if (waker is null) {

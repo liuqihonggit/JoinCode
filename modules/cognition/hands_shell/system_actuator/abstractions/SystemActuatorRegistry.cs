@@ -203,6 +203,9 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
 
         if (entry.Context is not null && BackgroundTaskStateTransitions.CanCancel(entry.Status)) {
             try { entry.Context.Kill(); } catch (Exception ex) { _logger?.LogDebug(ex, "杀死后台任务进程失败: {TaskId}", taskId); }
+            // ADR 0172 观测：显式停止先摘除生命周期条目，避免进程随后退出被误记成"继续等"
+            _toolMap?.MarkExplicitStop(taskId);
+            BackgroundEventMetrics.RecordDecidedStop();
         }
 
         entry.Status = TaskExecutionStatus.Cancelled;

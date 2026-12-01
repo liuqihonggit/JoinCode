@@ -87,6 +87,9 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <summary>注销工具 — 优先按实例键精确注销，其次按工具名注销同名最早启动的实例（ADR 0171）</summary>
     public bool Unregister(string keyOrToolName) {
         if (_tools.TryRemove(keyOrToolName, out var exact)) {
+            // 到期后自然退出 = 主代理选择了"继续等"（ADR 0172 观测）
+            if (exact.KillNotifiedAt is not null)
+                BackgroundEventMetrics.RecordDecidedContinue();
             _logger?.LogDebug("[SessionToolMap] 注销工具 {Name} PID={Pid}", exact.ToolName, exact.ProcessId);
             return true;
         }
@@ -96,6 +99,8 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
             return false;
         if (!_tools.TryRemove(match.Key, out var removed))
             return false;
+        if (removed.KillNotifiedAt is not null)
+            BackgroundEventMetrics.RecordDecidedContinue();
         _logger?.LogDebug("[SessionToolMap] 注销工具 {Name} 实例={Instance} PID={Pid}", removed.ToolName, removed.InstanceId ?? "-", removed.ProcessId);
         return true;
     }
@@ -138,6 +143,30 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                 killed++;
         }
         return killed;
+    }
+
+    /// <summary>
+    /// 标记"主代理显式停止" — 由后台任务取消入口调用（ADR 0172 观测）
+    /// <para>
+    /// 先从 map 摘除条目再计数，否则进程随后退出时 <see cref="Unregister"/> 会把它记成
+    /// "选择继续等"，同一件事被数两次且语义相反。
+    /// </para>
+    /// </summary>
+    /// <param name="backgroundTaskId">后台任务 ID（转到后台时回填的那个）</param>
+    /// <returns>命中条目返回 true</returns>
+    public bool MarkExplicitStop(string backgroundTaskId) {
+        if (string.IsNullOrEmpty(backgroundTaskId))
+            return false;
+
+        foreach (var kvp in _tools) {
+            if (!string.Equals(kvp.Value.BackgroundTaskId, backgroundTaskId, StringComparison.Ordinal))
+                continue;
+            if (!_tools.TryRemove(kvp.Key, out _))
+                continue;
+            BackgroundEventMetrics.RecordDecidedStop();
+            return true;
+        }
+        return false;
     }
 
     /// <summary>构造工具注册名 — 统一命名格式，供注册方和查找方共用</summary>
@@ -203,8 +232,10 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                     continue;
 
                 var notified = info with { KillNotifiedAt = now };
-                if (_tools.TryUpdate(info.Key, notified, info))
+                if (_tools.TryUpdate(info.Key, notified, info)) {
                     toKill.Add(notified);
+                    BackgroundEventMetrics.RecordExpiredPrompted();
+                }
                 continue;
             }
             if (!info.ShouldWarn(now) || info.WarnedAt is not null)
@@ -244,8 +275,10 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                     foreach (var info in toKill) {
                         await NotifyKillAsync(notifier, info, now).ConfigureAwait(false);
                         // 到期不执刑：只有越过硬上限（默认 30 分钟）仍无人决策才兜底终止
-                        if (now - info.StartTime >= HardLimit)
+                        if (now - info.StartTime >= HardLimit) {
+                            BackgroundEventMetrics.RecordHardKilled();
                             TryKillProcess(info);
+                        }
                     }
                 } catch (OperationCanceledException) {
                     break;

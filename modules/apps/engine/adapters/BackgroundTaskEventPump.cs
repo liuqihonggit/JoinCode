@@ -132,8 +132,10 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
 
         // ADR 0172 §2：用户关闭 = 一次主代理可感知的取消。面板收到终态之后，主代理也必须知道
         // 这个任务不会再出结果，否则它会继续等一个已经不存在的任务（悬空等待）。
-        if (dispatched)
+        if (dispatched) {
+            BackgroundEventMetrics.RecordUserCancelled();
             await NotifyUserCancelledAsync(kind, taskId).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

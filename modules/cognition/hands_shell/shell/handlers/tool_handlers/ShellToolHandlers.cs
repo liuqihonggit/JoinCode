@@ -231,6 +231,10 @@ public partial class ShellToolHandlers : ShellToolBase {
             // 没转后台、但仍在跑的命令 —— 主代理要一次看全，才能判断"现在到底有什么在占着机器"
             response.Append(FormatRunningProcessesSection(_toolMap, DateTime.UtcNow));
 
+            // ADR 0172 观测：五个计数是"决策权是否真的交回"的唯一客观证据
+            response.AppendLine();
+            response.Append($"Background events: {BackgroundEventMetrics.FormatLine()}");
+
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult("shell_background_list", ex, _logger);

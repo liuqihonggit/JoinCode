@@ -90,6 +90,20 @@
 同链重入立即失败（不等待、不重试）；②业务侧能靠原子写入/单写者表达所有权的，不得再叠加外层锁。
 「等满超时后失败」不算无锁化，只是把自锁伪装成慢调用。
 
+2026-12-01 口径补记（TASK161）：文件写入的「取租约 → 临时文件 → rename」收口到
+`io/services/file_ops/AtomicFile.cs`，业务服务不得再各自实现；`Verify-AtomicFileSingleWriter.py`
+作为 CI 门禁拦截新增副本（含 `FileLockService.Acquire*` 与 `.tmp + MoveFile(` 两种特征）。
+读路径同样持租约——实测 Windows 上 `MoveFile` 覆盖被打开的读句柄会返回 `UnauthorizedAccessException`
+（即使读句柄声明 `FileShare.Delete`），因此「读者不加锁、只靠原子替换」不成立，不得据此删除读租约。
+
+2026-12-01 口径补记（TASK161 CI 红）：**租约锚点必须跟随内容所在的文件系统**。
+`IFileSystem.IsProcessShared` 回答「跨进程租约在这里有没有意义」：真实磁盘/网络盘为 `true`，
+内存实现为 `false`。跨进程租约只在共享存储上获取；非共享存储只做进程内互斥。
+反例（真实踩到）：`AtomicFile` 用默认物理文件系统加租约、内容写进注入的内存 fs，
+Linux 上路径 `/test/x.txt` 的目录不可创建 → 写入整条失败；反向也不行，内存 fs 的
+`CreateStream` 返回不可追加的 `MemoryStream`，租约心跳直接 `Memory stream is not expandable`。
+业务服务不得再把「内容一套 FS、加锁另一套 FS」写在同一处调用链里。
+
 ### D7 门禁
 
 新增分析器规则 `JCC4008`（编号当前未占用）：禁止显式锁原语，Severity = Error。同时增加 CI 源码扫描作为第二道门禁，防止分析器漏检或新项目未接入。

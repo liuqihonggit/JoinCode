@@ -10,6 +10,9 @@ public sealed class InMemoryFileSystem : IFileSystem, IAsyncDisposable {
     private readonly EditFileActor _editActor;
     private string _currentDirectory = System.IO.Directory.GetCurrentDirectory();
 
+    /// <summary>纯内存 — 另一个进程看不到这些字节，跨进程租约无意义。</summary>
+    public bool IsProcessShared => false;
+
     /// <summary>
     /// 构造内存文件系统，初始化根目录和默认当前目录
     /// </summary>

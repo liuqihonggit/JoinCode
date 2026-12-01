@@ -300,14 +300,7 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
                 _fs.CreateDirectory(directory);
 
             // 原子写入（临时文件 + 重命名）
-            var tempPath = normalizedPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try {
-                await _fs.WriteAllTextAsync(tempPath, contentToWrite, effectiveEncoding, cancellationToken).ConfigureAwait(false);
-                _fs.MoveFile(tempPath, normalizedPath, overwrite: true);
-            } catch {
-                if (_fs.FileExists(tempPath)) _fs.DeleteFile(tempPath);
-                throw;
-            }
+            await AtomicFile.WriteAsync(_fs, normalizedPath, contentToWrite, effectiveEncoding, cancellationToken).ConfigureAwait(false);
 
             var operation = "update";
             return FileWriteResult.SuccessResult(normalizedPath, contentToWrite, operation);

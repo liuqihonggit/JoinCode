@@ -99,30 +99,19 @@ public sealed partial class ThrottledFileService : IFileOperationService, IDispo
             DirectoryHelper.EnsureDirectoryExists(_fs, directory);
 
             string? originalContent = null;
-            var operation = _fs.FileExists(normalizedPath) ? "update" : "create";
+            var exists = _fs.FileExists(normalizedPath);
+            var operation = exists ? "update" : "create";
 
-            if (_fs.FileExists(normalizedPath)) {
-                originalContent = await _fs.ReadAllTextAsync(normalizedPath, cancellationToken)
+            var encoding = AtomicFile.Utf8NoBom;
+            if (exists) {
+                var snapshot = await AtomicFile.ReadSnapshotAsync(_fs, normalizedPath, cancellationToken)
                     .ConfigureAwait(false);
+                originalContent = snapshot.Text;
+                encoding = snapshot.Encoding;
             }
 
-            var timeout = TimeSpan.FromSeconds(30);
-            var lockResult = await FileLockService.AcquireAsync(normalizedPath, timeout, cancellationToken)
+            await AtomicFile.WriteAsync(_fs, normalizedPath, content, encoding, cancellationToken)
                 .ConfigureAwait(false);
-            if (!lockResult.Success)
-                throw new TimeoutException($"[INF021] 获取锁超时: {normalizedPath}");
-
-            await using (lockResult.GetLock()) {
-                var tempPath = normalizedPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try {
-                    await _fs.WriteAllTextAsync(tempPath, content, cancellationToken)
-                        .ConfigureAwait(false);
-                    _fs.MoveFile(tempPath, normalizedPath, overwrite: true);
-                } catch {
-                    if (_fs.FileExists(tempPath)) _fs.DeleteFile(tempPath);
-                    throw;
-                }
-            }
 
             RecordFileMetrics(FileOperationType.Write, FileOperationResult.Ok, operation);
             return FileWriteResult.SuccessResult(normalizedPath, content, operation, originalContent);
@@ -511,14 +500,7 @@ public sealed partial class ThrottledFileService : IFileOperationService, IDispo
             var directory = Path.GetDirectoryName(normalizedPath);
             DirectoryHelper.EnsureDirectoryExists(_fs, directory);
 
-            var tempPath = normalizedPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try {
-                await _fs.WriteAllTextAsync(tempPath, contentToWrite, effectiveEncoding, cancellationToken).ConfigureAwait(false);
-                _fs.MoveFile(tempPath, normalizedPath, overwrite: true);
-            } catch {
-                if (_fs.FileExists(tempPath)) _fs.DeleteFile(tempPath);
-                throw;
-            }
+            await AtomicFile.WriteAsync(_fs, normalizedPath, contentToWrite, effectiveEncoding, cancellationToken).ConfigureAwait(false);
 
             RecordFileMetrics(FileOperationType.Write, FileOperationResult.Ok, "update");
             return FileWriteResult.SuccessResult(normalizedPath, contentToWrite, "update");

@@ -161,6 +161,9 @@ jobs:
       - name: Verify lock primitive baseline against source
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NoLockPrimitives.py
+      - name: Verify atomic file writer is single-sourced
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-AtomicFileSingleWriter.py
 
   # 显式模块顺序 — 真机核对 CLI 与 GUI 两套装配：
   #   ① CLI：启动 jcc，比对实际模块启动顺序 == resources/app/modules.yaml 的 cli profile；

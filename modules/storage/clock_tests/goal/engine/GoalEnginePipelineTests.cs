@@ -5,15 +5,6 @@ namespace Core.Goal.Tests;
 public sealed class GoalEnginePipelineTests {
     private static readonly TimeSpan DisposeTimeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>
-    /// 断言两个 DateTime 近似相等（容差 1 秒），用于避免 mock 时钟与实际调用之间的微小差异
-    /// </summary>
-    private static void AssertDateTimeApproximate(DateTime expected, DateTime? actual, TimeSpan tolerance) {
-        Assert.NotNull(actual);
-        Assert.True(Math.Abs((expected - actual.Value).TotalMilliseconds) <= tolerance.TotalMilliseconds,
-            $"Expected ~{expected:O} but got {actual.Value:O} (tolerance: {tolerance})");
-    }
-
     private static (Mock<IChatClient> kernel, Mock<IGoalEvaluator> evaluator) CreateMocks() {
         var kernel = new Mock<IChatClient>();
         var evaluator = new Mock<IGoalEvaluator>();
@@ -42,8 +33,9 @@ public sealed class GoalEnginePipelineTests {
     private static GoalEngine CreateEngineWithPipeline(
         Mock<IChatClient> kernel,
         Mock<IGoalEvaluator> evaluator,
-        IEnumerable<IGoalLifecycleMiddleware> middlewares) {
-        return new GoalEngine(kernel.Object, evaluator.Object, heartbeat: CreateHeartbeatMock().Object, lifecycleMiddlewares: middlewares, serviceProvider: EmptyServiceProvider.Instance);
+        IEnumerable<IGoalLifecycleMiddleware> middlewares,
+        IClockService? clock = null) {
+        return new GoalEngine(kernel.Object, evaluator.Object, heartbeat: CreateHeartbeatMock().Object, lifecycleMiddlewares: middlewares, clock: clock, serviceProvider: EmptyServiceProvider.Instance);
     }
 
     private sealed class EmptyServiceProvider : IServiceProvider {
@@ -112,14 +104,14 @@ public sealed class GoalEnginePipelineTests {
             new GoalStateValidationMiddleware(),
             new GoalStateTransitionMiddleware(clock.Object),
             new GoalHeartbeatControlMiddleware()
-        ]);
+        ], clock.Object);
 
         try {
             await engine.StartAsync("测试目标").ConfigureAwait(true);
             await engine.PauseAsync().ConfigureAwait(true);
 
             Assert.Equal(GoalStatus.Paused, engine.CurrentState?.Status);
-            AssertDateTimeApproximate(now, engine.CurrentState?.PausedAt, TimeSpan.FromSeconds(1));
+            Assert.Equal(now, engine.CurrentState?.PausedAt);
         } finally {
             try { gate.Release(); } catch (SemaphoreFullException ex) { System.Diagnostics.Trace.WriteLine($"[GoalEnginePipelineTests] Gate already released: {ex.Message}"); }
             await SafeDisposeAsync(engine).ConfigureAwait(true);
@@ -182,14 +174,14 @@ public sealed class GoalEnginePipelineTests {
             new GoalStateTransitionMiddleware(clock.Object),
             new GoalEngineControlMiddleware(),
             new GoalHeartbeatControlMiddleware()
-        ]);
+        ], clock.Object);
 
         try {
             await engine.StartAsync("测试目标").ConfigureAwait(true);
             await engine.ClearAsync().ConfigureAwait(true);
 
             Assert.Equal(GoalStatus.Unmet, engine.CurrentState?.Status);
-            AssertDateTimeApproximate(now, engine.CurrentState?.AchievedAt, TimeSpan.FromSeconds(1));
+            Assert.Equal(now, engine.CurrentState?.AchievedAt);
         } finally {
             try { gate.Release(); } catch (SemaphoreFullException ex) { System.Diagnostics.Trace.WriteLine($"[GoalEnginePipelineTests] Gate already released: {ex.Message}"); }
             await SafeDisposeAsync(engine).ConfigureAwait(true);
@@ -224,14 +216,14 @@ public sealed class GoalEnginePipelineTests {
             new GoalEngineControlMiddleware(),
             new GoalHeartbeatControlMiddleware(),
             new GoalCompletionSignalMiddleware()
-        ]);
+        ], clock.Object);
 
         try {
             await engine.StartAsync("测试目标").ConfigureAwait(true);
             await engine.MarkCompletedAsync("完成").ConfigureAwait(true);
 
             Assert.Equal(GoalStatus.Achieved, engine.CurrentState?.Status);
-            AssertDateTimeApproximate(now, engine.CurrentState?.AchievedAt, TimeSpan.FromSeconds(1));
+            Assert.Equal(now, engine.CurrentState?.AchievedAt);
             Assert.True(engine.CurrentState?.LastEvaluation?.IsCompleted);
         } finally {
             try { gate.Release(); } catch (SemaphoreFullException ex) { System.Diagnostics.Trace.WriteLine($"[GoalEnginePipelineTests] Gate already released: {ex.Message}"); }
@@ -266,14 +258,14 @@ public sealed class GoalEnginePipelineTests {
             new GoalStateTransitionMiddleware(clock.Object),
             new GoalEngineControlMiddleware(),
             new GoalHeartbeatControlMiddleware()
-        ]);
+        ], clock.Object);
 
         try {
             await engine.StartAsync("测试目标").ConfigureAwait(true);
             await engine.MarkUnmetAsync("测试原因").ConfigureAwait(true);
 
             Assert.Equal(GoalStatus.Unmet, engine.CurrentState?.Status);
-            AssertDateTimeApproximate(now, engine.CurrentState?.AchievedAt, TimeSpan.FromSeconds(1));
+            Assert.Equal(now, engine.CurrentState?.AchievedAt);
         } finally {
             try { gate.Release(); } catch (SemaphoreFullException ex) { System.Diagnostics.Trace.WriteLine($"[GoalEnginePipelineTests] Gate already released: {ex.Message}"); }
             await SafeDisposeAsync(engine).ConfigureAwait(true);

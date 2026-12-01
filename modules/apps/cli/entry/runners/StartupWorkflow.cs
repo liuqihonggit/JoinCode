@@ -27,7 +27,7 @@ internal static class StartupWorkflow {
             var state = onboardingService.CurrentState;
 
             if (state.CurrentStep == OnboardingStep.ApiKey) {
-                var (success, errorMessage, newConfig) = await PromptAndSaveProviderConfigAsync(config, fs, registry).ConfigureAwait(false);
+                var (success, errorMessage, newConfig) = await PromptAndSaveProviderConfigAsync(config, fs, registry, options).ConfigureAwait(false);
                 config = newConfig;
                 if (!success && !string.IsNullOrEmpty(errorMessage)) {
                     Cli.TerminalHelper.WriteLine();
@@ -48,7 +48,7 @@ internal static class StartupWorkflow {
             Cli.TerminalHelper.WriteLine($"[{state.CurrentStepIndex + 1}/{state.TotalSteps}] {state.CurrentStep}");
             Cli.TerminalHelper.WriteLine("按 Enter 继续，Esc 跳过");
 
-            if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+            if (!CanPromptForTrust(options)) {
                 await onboardingService.CompleteAsync().ConfigureAwait(false);
                 break;
             } else {
@@ -73,7 +73,11 @@ internal static class StartupWorkflow {
     /// <summary>
     /// 统一的 Provider 配置提示和保存逻辑
     /// </summary>
-    internal static async Task<(bool Success, string? ErrorMessage, WorkflowConfig? NewConfig)> PromptAndSaveProviderConfigAsync(WorkflowConfig? config, IFileSystem fs, IProviderDefinitionRegistry registry) {
+    /// <param name="config">当前工作流配置。</param>
+    /// <param name="fs">文件系统抽象。</param>
+    /// <param name="registry">供应商定义注册表。</param>
+    /// <param name="options">启动选项（判定是否允许交互读取 stdin）。</param>
+    internal static async Task<(bool Success, string? ErrorMessage, WorkflowConfig? NewConfig)> PromptAndSaveProviderConfigAsync(WorkflowConfig? config, IFileSystem fs, IProviderDefinitionRegistry registry, CommandLineOptions options) {
         var hint = $"首次使用需要配置 API Key，输入后将保存到 ~/{AppDataConstants.AppDataFolder}/{AppDataConstants.AuthFileName}";
         var provider = ProviderPicker.Show(VendorKind.OpenAi.ToValue(), "未检测到 API Key。", hint, registry); // P1-⑤ 委托枚举
         if (string.IsNullOrEmpty(provider)) {
@@ -89,7 +93,7 @@ internal static class StartupWorkflow {
         Cli.TerminalHelper.WriteLine();
         Cli.TerminalHelper.WriteLine($"请粘贴 {displayName} 的 API Key{envVarHint}（直接回车退出）: ");
 
-        if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+        if (!CanPromptForTrust(options)) {
             return (false, null, config);
         }
 
@@ -183,12 +187,13 @@ internal static class StartupWorkflow {
 
         // 纯 CLI 模式的信任确认 — 循环直到用户输入有效值（y/N），防止无效输入后卡死
         Cli.TerminalHelper.WriteLine($"工作目录 {workspacePath} 尚未被信任。");
-        Cli.TerminalHelper.WriteRaw("是否信任此目录? (y/N): ");
 
-        if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-            Cli.TerminalHelper.WriteLine("非交互环境，拒绝信任。");
+        if (!CanPromptForTrust(options)) {
+            Cli.TerminalHelper.WriteLine("非交互模式（-p/--non-interactive/CI）不读取 stdin 确认信任；请用 --trust 或把目录加入信任列表后重试。");
             return false;
         }
+
+        Cli.TerminalHelper.WriteRaw("是否信任此目录? (y/N): ");
 
         while (true) {
             var response = Cli.TerminalHelper.ReadLine();
@@ -207,6 +212,15 @@ internal static class StartupWorkflow {
             Cli.TerminalHelper.WriteRaw("是否信任此目录? (y/N): ");
         }
     }
+
+    /// <summary>
+    /// 是否允许从 stdin 读取交互确认 — 一次性提示词（-p）、--non-interactive、stream-json 与测试环境都不允许，
+    /// 否则会阻塞在 ReadLine 上（脚本/Agent 驱动场景表现为静默挂起）。
+    /// </summary>
+    /// <param name="options">启动选项。</param>
+    /// <returns>允许交互确认时返回 <see langword="true"/>。</returns>
+    internal static bool CanPromptForTrust(CommandLineOptions options) =>
+        !options.IsNonInteractiveMode && !Core.Utils.TestEnvironmentDetector.IsNonInteractive;
 
     private static void WaitForKeyPress() {
         if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive)

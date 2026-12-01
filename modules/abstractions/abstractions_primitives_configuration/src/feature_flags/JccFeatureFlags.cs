@@ -1,0 +1,50 @@
+namespace JoinCode.Abstractions.Configuration.FeatureFlags;
+
+/// <summary>
+/// 跨层功能开关标识 — 每项的默认值与正/反环境变量集中由 <see cref="JccFeatureFlags"/> 维护。
+/// <para>
+/// 只登记「跨层」开关；TUI 显示层局部开关（鼠标追踪 / hover / 点击展开）属渲染宿主配置，
+/// 由 NativeTui.Core 的 <c>TuiDisplayFlags</c> 自持，不进本枚举。
+/// </para>
+/// </summary>
+public enum JccFeatureFlag {
+    /// <summary>D-ToT 确定性前置检查（<c>JCC_DTOT</c>，未设置=启用）。</summary>
+    DToT,
+
+    /// <summary>调试日志（<c>JCC_DEBUGLOG</c>，未设置=关闭）。</summary>
+    DebugLog,
+}
+
+/// <summary>
+/// JCC 功能开关门面 — 统一消费布尔型环境变量，禁止散落 ad-hoc <c>GetEnvironmentVariable</c> 判定。
+/// <para>
+/// 真值集合：<c>1/true/yes/on</c>；假值集合：<c>0/false/no/off</c>。
+/// 未设置时取开关默认值；无法识别的值按默认值处理（fail-open，避免因拼错开关名而禁用功能）。
+/// </para>
+/// </summary>
+public static class JccFeatureFlags {
+    /// <summary>D-ToT 前置检查启用。</summary>
+    public static bool DToTEnabled => IsEnabled(JccFeatureFlag.DToT);
+
+    /// <summary>调试日志启用。</summary>
+    public static bool DebugLogEnabled => IsEnabled(JccFeatureFlag.DebugLog);
+
+    /// <summary>判定指定开关是否启用。</summary>
+    /// <param name="flag">开关标识。</param>
+    /// <returns>启用时返回 <see langword="true"/>。</returns>
+    public static bool IsEnabled(JccFeatureFlag flag) => flag switch {
+        // D-ToT：默认启用，显式假值才关闭（fail-open）
+        JccFeatureFlag.DToT => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable("JCC_DTOT")),
+        // 调试日志：默认关闭，显式真值才开启
+        JccFeatureFlag.DebugLog => IsExplicitlyEnabled(Environment.GetEnvironmentVariable("JCC_DEBUGLOG")),
+        _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "未登记的功能开关"),
+    };
+
+    /// <summary>真值判定（1/true/yes/on）。</summary>
+    private static bool IsExplicitlyEnabled(string? raw) =>
+        !string.IsNullOrWhiteSpace(raw) && raw.Trim().ToLowerInvariant() is "1" or "true" or "yes" or "on";
+
+    /// <summary>假值判定（0/false/no/off）；未设置或无法识别返回 <see langword="false"/>。</summary>
+    private static bool IsExplicitlyDisabled(string? raw) =>
+        !string.IsNullOrWhiteSpace(raw) && raw.Trim().ToLowerInvariant() is "0" or "false" or "no" or "off";
+}

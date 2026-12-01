@@ -1008,7 +1008,7 @@ public sealed partial class ReplShell
         // TASK079 — 鼠标上报（Win32InputPump ReadConsoleInput 可见 MOUSE_EVENT 记录）
         // TASK077 — MouseAnyEventTracking(DEC 1003) 启用 hover 追踪（Move 事件驱动高亮）
         // 开关 JCC_NO_MOUSE_TRACKING — 设置时禁用所有鼠标追踪模式，恢复终端原生选区
-        if (JccFeatureFlags.MouseTrackingEnabled)
+        if (TuiDisplayFlags.MouseTrackingEnabled)
         {
             _output.Write(
                 DecPrivateMode.Enable(DecPrivateModeKind.MouseClickTracking)

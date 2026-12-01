@@ -37,7 +37,7 @@ internal static class TerminalInputProbe {
         using var pump = new RawStdinPump();
         var pollSize = new ConsoleTerminalSizeSource();
         var size = pollSize.Current;
-        var mouseTracking = JccFeatureFlags.MouseTrackingEnabled;
+        var mouseTracking = TuiDisplayFlags.MouseTrackingEnabled;
         var enables = mouseTracking ? string.Concat(MouseModes.Select(DecPrivateMode.Enable)) : string.Empty;
         var disables = mouseTracking ? string.Concat(MouseModes.Reverse().Select(DecPrivateMode.Disable)) : string.Empty;
         var deadline = Environment.TickCount64 + SampleWindowMilliseconds;

@@ -57,7 +57,7 @@ internal static class DToTGraphLoader {
         var budgetMap = SimpleYaml.TryGetMapping(root, "budget", source)
             ?? throw SimpleYaml.Fail(source, root, "缺少必填字段 'budget'");
         var budget = new DToTBudget(
-            SimpleYaml.TryGetInt(budgetMap, "total_ms", source) ?? 3000,
+            SimpleYaml.TryGetInt(budgetMap, "total_ms", source) ?? 6000,
             SimpleYaml.TryGetInt(budgetMap, "max_llm_calls", source) ?? 1,
             SimpleYaml.TryGetInt(budgetMap, "max_turns_at_s3", source) ?? 2);
 

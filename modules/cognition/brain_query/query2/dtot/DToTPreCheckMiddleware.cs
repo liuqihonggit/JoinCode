@@ -59,7 +59,7 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     public async Task InvokeAsync(QueryMiddlewareContext context, MiddlewareDelegate<QueryMiddlewareContext> next, CancellationToken ct) {
-        if (!DToTFeatureSwitch.IsEnabled()) {
+        if (!JccFeatureFlags.DToTEnabled) {
             Diag.WriteLine("[DTOT-ENTER] 开关关闭（JCC_DTOT=0）→ 放行");
             await next(context, ct).ConfigureAwait(false);
             return;

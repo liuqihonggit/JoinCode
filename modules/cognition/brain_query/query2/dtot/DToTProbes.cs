@@ -82,14 +82,13 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
         }
 
         var hits = new List<DToTProbeHit>(3);
+        var elapsed = Stopwatch.StartNew();
         hits.Add(await SearchGitLogAsync(keywords, ct).ConfigureAwait(false));
-        hits.Add(SearchDirectory(
-            "docs",
-            [Path.Combine(_workspaceRoot, "docs", "implemented"), Path.Combine(_workspaceRoot, "docs", "proposed")],
-            ["*.md"],
-            MaxDocFiles,
-            keywords,
-            ct));
+        var gitMs = elapsed.ElapsedMilliseconds;
+        elapsed.Restart();
+        hits.Add(await SearchDocsAsync(keywords, ct).ConfigureAwait(false));
+        var docsMs = elapsed.ElapsedMilliseconds;
+        elapsed.Restart();
         hits.Add(SearchDirectory(
             "memory",
             [_memoryDirectory],
@@ -97,7 +96,32 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
             MaxMemoryFiles,
             keywords,
             ct));
+        var memoryMs = elapsed.ElapsedMilliseconds;
+        Diag.WriteLine($"[DTOT-S1-TIME] git={gitMs}ms, docs={docsMs}ms, memory={memoryMs}ms");
         return new DToTHistoryProbeResult(hits);
+    }
+
+    /// <summary>docs 检索 — 优先 git grep（已跟踪文档，毫秒级），不可用才逐文件扫描。</summary>
+    private async Task<DToTProbeHit> SearchDocsAsync(string[] keywords, CancellationToken ct) {
+        const string source = "docs";
+        var query = $"{source}: implemented,proposed (keywords: {string.Join("|", keywords)})";
+        var files = await TryGitGrepFilesAsync(keywords, "docs", ct).ConfigureAwait(false);
+        if (files is not null) {
+            var matched = files
+                .Where(file => file.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
+                    && (file.StartsWith("docs/implemented/", StringComparison.OrdinalIgnoreCase)
+                        || file.StartsWith("docs/proposed/", StringComparison.OrdinalIgnoreCase)))
+                .ToArray();
+            return new DToTProbeHit(source, query, matched.Length, matched.Take(MaxRefs).ToArray());
+        }
+
+        return SearchDirectory(
+            source,
+            [Path.Combine(_workspaceRoot, "docs", "implemented"), Path.Combine(_workspaceRoot, "docs", "proposed")],
+            ["*.md"],
+            MaxDocFiles,
+            keywords,
+            ct);
     }
 
     /// <inheritdoc />
@@ -108,9 +132,28 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
         }
 
         // 优先 git grep（C 实现，毫秒级）；不可用时才退回文件系统扫描，避免把一次查询拖成全仓读盘
-        var gitResult = await TryGitGrepAsync(keywords, ct).ConfigureAwait(false);
-        if (gitResult is not null) {
-            return gitResult;
+        var gitFiles = await TryGitGrepFilesAsync(keywords, "*.cs", ct).ConfigureAwait(false);
+        if (gitFiles is not null) {
+            var gitCodeHits = 0;
+            var gitTestHits = 0;
+            var gitRefs = new List<string>();
+            foreach (var file in gitFiles) {
+                ct.ThrowIfCancellationRequested();
+                if (IsTestPath(file)) {
+                    gitTestHits++;
+                } else {
+                    gitCodeHits++;
+                }
+
+                if (gitRefs.Count < MaxRefs) {
+                    gitRefs.Add(file);
+                }
+            }
+
+            return new DToTCompletionProbeResult(
+                Classify(gitCodeHits, gitTestHits),
+                $"git grep 关键词 {string.Join("|", keywords)}：代码命中 {gitCodeHits} 个文件，测试命中 {gitTestHits} 个文件",
+                gitRefs.ToArray());
         }
 
         var roots = new[] { Path.Combine(_workspaceRoot, "modules"), Path.Combine(_workspaceRoot, "test") }
@@ -160,8 +203,11 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
             refs.ToArray());
     }
 
-    /// <summary>用 <c>git grep -l</c> 一次列出命中的 .cs 文件；不可用或失败返回 <see langword="null"/>。</summary>
-    private async Task<DToTCompletionProbeResult?> TryGitGrepAsync(string[] keywords, CancellationToken ct) {
+    /// <summary>用 <c>git grep -l</c> 一次列出命中文件；不可用或失败返回 <see langword="null"/>。</summary>
+    /// <param name="keywords">检索关键词。</param>
+    /// <param name="pathspec">git 路径过滤（如 <c>*.cs</c> / <c>docs</c>）。</param>
+    /// <param name="ct">取消令牌。</param>
+    private async Task<string[]?> TryGitGrepFilesAsync(string[] keywords, string pathspec, CancellationToken ct) {
         if (_gitCommandRunner is null) {
             return null;
         }
@@ -170,41 +216,21 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
         foreach (var keyword in keywords) {
             arguments.Append(" -e \"").Append(keyword).Append('"');
         }
-        arguments.Append(" -- \"*.cs\"");
+        arguments.Append(" -- \"").Append(pathspec).Append('"');
 
         try {
             var result = await _gitCommandRunner.ExecuteAsync(arguments.ToString(), _workspaceRoot, ct).ConfigureAwait(false);
             if (result.ExitCode is not (0 or 1)) {
-                Diag.WriteLine($"[DTOT-S2] git grep 不可用（ExitCode={result.ExitCode}），退回文件扫描");
+                Diag.WriteLine($"[DTOT-GREP] git grep 不可用（ExitCode={result.ExitCode}, pathspec={pathspec}），退回文件扫描");
                 return null;
             }
 
-            var codeHits = 0;
-            var testHits = 0;
-            var refs = new List<string>();
-            foreach (var file in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) {
-                ct.ThrowIfCancellationRequested();
-                if (file.Contains("Binary file", StringComparison.OrdinalIgnoreCase)) {
-                    continue;
-                }
-
-                if (IsTestPath(file)) {
-                    testHits++;
-                } else {
-                    codeHits++;
-                }
-
-                if (refs.Count < MaxRefs) {
-                    refs.Add(file);
-                }
-            }
-
-            return new DToTCompletionProbeResult(
-                Classify(codeHits, testHits),
-                $"git grep 关键词 {string.Join("|", keywords)}：代码命中 {codeHits} 个文件，测试命中 {testHits} 个文件",
-                refs.ToArray());
+            return result.Output
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(file => !file.Contains("Binary file", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
-            Diag.WriteLine($"[DTOT-S2] git grep 异常，退回文件扫描: {ex.Message}");
+            Diag.WriteLine($"[DTOT-GREP] git grep 异常（pathspec={pathspec}），退回文件扫描: {ex.Message}");
             return null;
         }
     }

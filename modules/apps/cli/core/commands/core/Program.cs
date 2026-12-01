@@ -4,6 +4,9 @@ namespace JoinCode;
 /// 程序入口点 — 显式声明应用启动流程
 /// </summary>
 class Program {
+    /// <summary>自动拉起的 jcchub.exe 进程句柄 — 有意常驻，由操作系统在进程退出时回收。</summary>
+    private static Process? _hubProcess;
+
     static async Task<int> Main(string[] args) {
         var swTotal = PerfTimer.Start("Program.Main 总耗时");
         args = RestoreMsysPathExpansion(args);
@@ -1044,13 +1047,24 @@ class Program {
                 WorkingDirectory = Path.GetDirectoryName(hubExePath) ?? AppContext.BaseDirectory,
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                // 子进程不得继承调用方的 stdout/stderr：否则 `jcc ... > log`、管道捕获与测试夹具
+                // 永远等不到 EOF（hub 常驻一直握着句柄），表现为 jcc 跑完却「挂住」。
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
             };
 
-            using var process = Process.Start(psi);
+            // 所有权转移到静态字段：进程本身要常驻，句柄与重定向流不能随方法返回释放
+            // （JCC9305 要求可释放对象有明确归宿，这里是有意持有到进程退出）。
+            _hubProcess = Process.Start(psi);
+            var process = _hubProcess;
             if (process is null) {
                 Console.Error.WriteLine("[HUB] 无法启动 jcchub.exe");
                 return;
             }
+
+            // 后台泵空子进程输出（只丢弃）——同时避免重定向管道写满后阻塞 hub。
+            _ = DiscardOutputAsync(process.StandardOutput);
+            _ = DiscardOutputAsync(process.StandardError);
 
             for (var i = 0; i < 30; i++) {
                 await Task.Delay(200).ConfigureAwait(false);
@@ -1063,6 +1077,16 @@ class Program {
             Console.Error.WriteLine("[HUB] jcchub.exe 启动超时（6s），继续执行");
         } catch (Exception ex) {
             Console.Error.WriteLine($"[HUB] 启动 jcchub.exe 失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>后台泵空子进程输出并丢弃 — 断开句柄继承，避免调用方等不到 EOF。</summary>
+    /// <param name="reader">子进程输出流。</param>
+    private static async Task DiscardOutputAsync(StreamReader reader) {
+        try {
+            await reader.ReadToEndAsync().ConfigureAwait(false);
+        } catch (Exception ex) {
+            Diag.WriteLine($"[HUB] 丢弃子进程输出失败: {ex.Message}");
         }
     }
 

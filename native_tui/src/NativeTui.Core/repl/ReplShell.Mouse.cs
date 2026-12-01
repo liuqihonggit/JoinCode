@@ -74,7 +74,7 @@ public sealed partial class ReplShell
         // TASK077 — hover 高亮：Move 事件经 HitTest 查询，命中注入提示词项时切换 hover 样式。
         // DEC 1003 启用无按钮移动上报（Move 事件量经终端节流可控；状态变化由每拍渲染消费）
         // 开关 JCC_NO_HOVER — 设置时禁用 hover 高亮；JCC_NO_MOUSE_TRACKING 隐式禁用（无 Move 事件）
-        if (JccFeatureFlags.HoverHighlightEnabled
+        if (TuiDisplayFlags.HoverHighlightEnabled
             && evt.Kind == MouseKind.Move
             && _view.Messages.Items.OfType<PromptContextItem>().Any())
         {
@@ -186,7 +186,7 @@ public sealed partial class ReplShell
 
         // 注入提示词折叠项点击 — 打开该轮注入详情页（/prompt 打开最近一轮，同效）
         // 开关 JCC_NO_CLICK_EXPAND — 设置时禁用点击展开（仅保留 /prompt / ctrl+o 键盘入口）
-        if (JccFeatureFlags.ClickExpandEnabled && PromptContextItem.IsPromptHit(hitId))
+        if (TuiDisplayFlags.ClickExpandEnabled && PromptContextItem.IsPromptHit(hitId))
         {
             TogglePromptContext(_view.Messages.Items.OfType<PromptContextItem>()
                 .FirstOrDefault(i => i.HitTestId == hitId));

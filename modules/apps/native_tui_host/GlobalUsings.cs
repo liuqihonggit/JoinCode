@@ -14,6 +14,7 @@ global using JoinCode.Abstractions.Prompts;
 global using JoinCode.Abstractions.Mcp.Registry;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Configuration.Execution;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Configuration.Providers;
 global using JoinCode.Abstractions.Configuration.Llm;
 global using JoinCode.Abstractions.Interfaces;

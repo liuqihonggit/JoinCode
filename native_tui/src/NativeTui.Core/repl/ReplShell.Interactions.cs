@@ -79,7 +79,7 @@ public sealed partial class ReplShell
             _alternateScreen.Exit();
             // TASK077 — 备用屏退出禁用了所有鼠标模式，主屏需重新启用（否则点击/hover 失效）
             // 开关 JCC_NO_MOUSE_TRACKING — 设置时跳过（用户选择原生选区）
-            if (JccFeatureFlags.MouseTrackingEnabled)
+            if (TuiDisplayFlags.MouseTrackingEnabled)
             {
                 _output.Write(
                     DecPrivateMode.Enable(DecPrivateModeKind.MouseClickTracking)

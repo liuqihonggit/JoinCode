@@ -299,7 +299,7 @@ public sealed partial class ReplShell
         // TASK077 — 主屏鼠标武装对称解除（Run 启用 ?1000h/?1002h/?1006h，退出必须 Disable
         // 否则终端残留鼠标应用模式影响 shell 正常使用）
         // 开关 JCC_NO_MOUSE_TRACKING — 未启用则无需 Disable（避免发送冗余序列）
-        var mouseDisable = JccFeatureFlags.MouseTrackingEnabled
+        var mouseDisable = TuiDisplayFlags.MouseTrackingEnabled
             ? DecPrivateMode.Disable(DecPrivateModeKind.MouseSgrEncoding)
               + DecPrivateMode.Disable(DecPrivateModeKind.MouseAnyEventTracking)
               + DecPrivateMode.Disable(DecPrivateModeKind.MouseEventTracking)

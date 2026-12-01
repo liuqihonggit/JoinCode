@@ -40,7 +40,7 @@ public sealed class Win32InputPump : IInputPump, IDisposable
     {
         _handle = GetStdHandle(StdInputHandle);
         GetConsoleMode(_handle, out _originalMode);
-        SetConsoleMode(_handle, ComputeInputMode(_originalMode, JccFeatureFlags.MouseTrackingEnabled));
+        SetConsoleMode(_handle, ComputeInputMode(_originalMode, TuiDisplayFlags.MouseTrackingEnabled));
     }
 
     /// <summary>目标 console mode（纯函数 — 可单测）：

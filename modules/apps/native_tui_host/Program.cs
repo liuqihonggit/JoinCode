@@ -292,7 +292,7 @@ public static class Program {
         {
             WriteStartupLine(HyperlinkEmitter.FormatDiagnostic(), StartupLineKind.Diagnostic);
             WriteStartupLine($"[diag] 字形: Unicode={!Figures.AsciiFallback} 提示符={Figures.Pointer}", StartupLineKind.Diagnostic);
-            WriteStartupLine($"[diag] 开关: MouseTracking={JccFeatureFlags.MouseTrackingEnabled} Hover={JccFeatureFlags.HoverHighlightEnabled} ClickExpand={JccFeatureFlags.ClickExpandEnabled} (JCC_NO_MOUSE_TRACKING={Environment.GetEnvironmentVariable("JCC_NO_MOUSE_TRACKING") ?? "(未设置)"})", StartupLineKind.Diagnostic);
+            WriteStartupLine($"[diag] 开关: MouseTracking={TuiDisplayFlags.MouseTrackingEnabled} Hover={TuiDisplayFlags.HoverHighlightEnabled} ClickExpand={TuiDisplayFlags.ClickExpandEnabled} (JCC_NO_MOUSE_TRACKING={Environment.GetEnvironmentVariable("JCC_NO_MOUSE_TRACKING") ?? "(未设置)"})", StartupLineKind.Diagnostic);
         }
         using var logLevelScope = EnvVarScope.Set("JCC_LOG_LEVEL", "Error");
         TestEnvironmentDetector.ForceNonInteractive = true;

@@ -177,6 +177,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
                 AgentId: agentId) {
                 SessionId = attributionSessionId,
                 InstanceId = instanceKey,
+                CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command, workingDirectory),
             });
             registeredInstanceKey = instanceKey;
 

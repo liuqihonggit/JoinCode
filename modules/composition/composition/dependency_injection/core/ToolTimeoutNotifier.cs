@@ -10,6 +10,7 @@ namespace Core.DependencyInjection;
 public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     private readonly ISteerInputMailbox _mailbox;
     private readonly JoinCode.Abstractions.Interfaces.IAgentWaker? _waker;
+    private readonly JoinCode.Abstractions.Interfaces.IToolDurationHistory? _durations;
     private readonly ILogger<ToolTimeoutNotifier>? _logger;
 
     /// <summary>
@@ -18,13 +19,16 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     /// <param name="mailbox">steer 轮内注入邮箱（ADR 0146）</param>
     /// <param name="logger">日志记录器</param>
     /// <param name="waker">后台事件唤醒器（ADR 0171）；未装配时始终走邮箱</param>
+    /// <param name="durations">命令历史耗时（ADR 0172）；未装配时提示里不给数字</param>
     public ToolTimeoutNotifier(
         ISteerInputMailbox mailbox,
         ILogger<ToolTimeoutNotifier>? logger = null,
-        JoinCode.Abstractions.Interfaces.IAgentWaker? waker = null) {
+        JoinCode.Abstractions.Interfaces.IAgentWaker? waker = null,
+        JoinCode.Abstractions.Interfaces.IToolDurationHistory? durations = null) {
         _mailbox = mailbox ?? throw new ArgumentNullException(nameof(mailbox));
         _logger = logger;
         _waker = waker;
+        _durations = durations;
     }
 
     /// <inheritdoc />
@@ -58,7 +62,6 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
 
         await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolKilled, BuildKilledPrompt(info), ct).ConfigureAwait(false);
     }
-
     /// <summary>
     /// 按会话状态投递：空闲开轮 / 运行中进邮箱 / 无目标回退邮箱 / 冷却中丢弃（ADR 0171）
     /// </summary>
@@ -84,13 +87,15 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         }
     }
 
-    private static string BuildKilledPrompt(ToolTimeoutInfo info) {
+    private string BuildKilledPrompt(ToolTimeoutInfo info) {
         var elapsed = (int)info.Elapsed.TotalSeconds;
         var instance = info.InstanceId ?? info.ToolName;
         // ADR 0172 终止面：命令已转后台时句柄随行带出，提示里直接给可复制的调用，别让模型去猜
         var stopLine = info.BackgroundTaskId is { Length: > 0 } taskId
             ? $"- 停止：shell_background_cancel task_id=\"{taskId}\""
             : "- 停止：结束该任务（尚未转入后台任务表，暂无 task_id 可兑换）";
+        // ADR 0172 时长记忆：把"这类命令历史上要多久"直接给出来，模型不需要凭上下文记忆
+        var historyLine = BuildHistoryLine(info.CommandSignature);
         return $"""
             <tool-expired>
             工具 "{info.ToolName}" 已运行 {elapsed} 秒（PID={info.ProcessId}，实例={instance}），越过阈值但**仍在运行**。
@@ -98,9 +103,35 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
             - 继续等：什么都不用做，进程不会被打断；
             {stopLine}
             - 换方案：缩小范围、拆分步骤或改后台执行。
+            {historyLine}
             判断依据请以"这个任务历史通常要多久"为准，不要用一次超时就推翻整个方案。
             </tool-expired>
             """;
+    }
+
+    /// <summary>
+    /// 历史耗时行 — 有样本才给数字，并顺带给出下次应显式传入的 timeout_ms
+    /// </summary>
+    /// <param name="signature">命令耗时特征键</param>
+    /// <returns>提示行（无样本时退化为一句原则说明）</returns>
+    private string BuildHistoryLine(string? signature) {
+        if (string.IsNullOrWhiteSpace(signature) || _durations is null)
+            return "- 历史耗时：暂无样本，本次耗时结束后会被记住";
+
+        var typical = _durations.TypicalMs(signature);
+        if (typical is null)
+            return "- 历史耗时：暂无样本，本次耗时结束后会被记住";
+
+        var suggested = _durations.SuggestTimeoutMs(signature, (int)TimeSpan.FromMinutes(3).TotalMilliseconds);
+        return $"- 历史耗时：同类命令中位 {FormatDuration(typical.Value)}；下次请显式给 timeout_ms≥{suggested}，不要等它再次到期";
+    }
+
+    /// <summary>毫秒 → 人读时长（4m10s / 42s）</summary>
+    private static string FormatDuration(int ms) {
+        var totalSeconds = ms / 1000;
+        var minutes = totalSeconds / 60;
+        var seconds = totalSeconds % 60;
+        return minutes > 0 ? $"{minutes}m{seconds}s" : $"{seconds}s";
     }
 
     private static string BuildWarningPrompt(ToolTimeoutInfo info) {

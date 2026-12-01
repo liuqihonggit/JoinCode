@@ -46,6 +46,11 @@ public sealed record ToolLifecycleInfo(
     /// </summary>
     public string? BackgroundTaskId { get; init; }
 
+    /// <summary>
+    /// 命令耗时特征键 — 到期待决事件用它去查历史耗时，把"这类命令通常多久"直接写进提示（ADR 0172）
+    /// </summary>
+    public string? CommandSignature { get; init; }
+
     /// <summary>map 内部索引键 — 有实例键用实例键，否则退化为工具名</summary>
     public string Key => InstanceId ?? ToolName;
 
@@ -272,6 +277,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
             SessionId = info.SessionId,
             InstanceId = info.InstanceId,
             BackgroundTaskId = info.BackgroundTaskId,
+            CommandSignature = info.CommandSignature,
         };
 
     /// <summary>停止后台监控（不等待 — 释放函数禁止超时，ADR 0152）</summary>

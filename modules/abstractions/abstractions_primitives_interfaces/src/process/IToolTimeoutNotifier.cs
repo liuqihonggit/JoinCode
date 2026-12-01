@@ -32,6 +32,11 @@ public sealed record ToolTimeoutInfo(
     /// <para>null 表示仍在前台执行或尚未登记到后台任务注册表。</para>
     /// </summary>
     public string? BackgroundTaskId { get; init; }
+
+    /// <summary>
+    /// 命令耗时特征键 — 通知器据此查历史耗时，把"这类命令通常要多久"写进到期待决提示（ADR 0172）
+    /// </summary>
+    public string? CommandSignature { get; init; }
 }
 
 /// <summary>

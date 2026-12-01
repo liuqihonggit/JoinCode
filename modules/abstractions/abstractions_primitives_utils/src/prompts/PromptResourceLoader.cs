@@ -158,16 +158,48 @@ public static partial class PromptResourceLoader {
         }
 
         var parameters = SimpleYaml.GetScalarList(root, "params", source);
-        var content = SimpleYaml.RequireScalar(root, "content", source);
+        var content = SimpleYaml.TryGetScalar(root, "content") ?? string.Empty;
 
-        foreach (var placeholder in PromptResourceCatalog.ExtractPlaceholders(content)) {
-            if (!parameters.Contains(placeholder, StringComparer.Ordinal)) {
-                throw SimpleYaml.Fail(source, root,
-                    $"正文占位符 '{{{{{placeholder}}}}}' 未在 'params' 中声明。已声明: {FormatParameters(parameters)}");
+        var blocksMap = SimpleYaml.TryGetMapping(root, "blocks", source);
+        var blocks = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (blocksMap is not null) {
+            foreach (var pair in SimpleYaml.GetScalarEntries(blocksMap, "blocks", source)) {
+                blocks[pair.Key] = pair.Value;
             }
         }
 
-        return new PromptResource(name, kind, category, description, version, parameters, content, source);
+        if (string.IsNullOrWhiteSpace(content) && blocks.Count == 0) {
+            throw SimpleYaml.Fail(source, root,
+                "缺少必填字段 'content'（或至少要提供一个 'blocks' 文本块）");
+        }
+
+        ValidatePlaceholders(content, parameters, source, root, "content");
+
+        return new PromptResource(
+            name,
+            kind,
+            category,
+            description,
+            version,
+            parameters,
+            content,
+            blocks.ToFrozenDictionary(StringComparer.Ordinal),
+            source);
+    }
+
+    /// <summary>校验正文占位符必须全部在 <c>params</c> 中声明（fail-closed）。</summary>
+    private static void ValidatePlaceholders(
+        string text,
+        IReadOnlyList<string> parameters,
+        string source,
+        YamlNode? node,
+        string field) {
+        foreach (var placeholder in PromptResourceCatalog.ExtractPlaceholders(text)) {
+            if (!parameters.Contains(placeholder, StringComparer.Ordinal)) {
+                throw SimpleYaml.Fail(source, node,
+                    $"字段 '{field}' 的占位符 '{{{{{placeholder}}}}}' 未在 'params' 中声明。已声明: {FormatParameters(parameters)}");
+            }
+        }
     }
 
     private static PromptResourceKind ParseKind(string raw, string source, YamlNode node) => raw switch {

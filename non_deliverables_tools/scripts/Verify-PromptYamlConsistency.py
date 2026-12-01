@@ -82,6 +82,7 @@ def parse_prompt_yaml(path: Path) -> dict:
             result[key] = value.strip('"').strip("'")
 
     result["content"] = "\n".join(content_lines)
+    result["has_blocks"] = re.search(r"^blocks:\s*$", text, re.MULTILINE) is not None
     return result
 
 
@@ -136,8 +137,8 @@ def main() -> int:
         version = data.get("version", "")
         if not version.isdigit() or int(version) < 1:
             problems.append(f"{rel}: version 必须是 ≥1 的整数，实际 '{version}'")
-        if not data.get("content", "").strip():
-            problems.append(f"{rel}: content 为空")
+        if not data.get("content", "").strip() and not data.get("has_blocks"):
+            problems.append(f"{rel}: content 为空且没有 blocks")
 
         params = set(data.get("params", []))
         for placeholder in PLACEHOLDER.findall(data.get("content", "")):

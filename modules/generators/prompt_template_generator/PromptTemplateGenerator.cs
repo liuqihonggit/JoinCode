@@ -91,10 +91,11 @@ internal sealed class PromptTemplateGenerator : AttributeRegistrationGeneratorBa
         sb.AppendLine("        };");
         sb.AppendLine("    }");
         sb.AppendLine();
-        sb.AppendLine("    private static string? TryGetResourceContent(string name) =>");
-        sb.AppendLine("        JoinCode.Abstractions.Utils.PromptResourceLoader.Default.TryGet(name, out var resource)");
-        sb.AppendLine("            ? resource.Content");
-        sb.AppendLine("            : null;");
+        sb.AppendLine("    private static string? TryGetResourceContent(string name) {");
+        sb.AppendLine("        if (!JoinCode.Abstractions.Utils.PromptResourceLoader.Default.TryGet(name, out var resource))");
+        sb.AppendLine("            return null;");
+        sb.AppendLine("        return string.IsNullOrEmpty(resource.Content) ? null : resource.Content;");
+        sb.AppendLine("    }");
         sb.AppendLine();
 
         sb.AppendLine("    /// <summary>");

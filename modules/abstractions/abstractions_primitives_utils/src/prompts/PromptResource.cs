@@ -24,7 +24,12 @@ public enum PromptResourceKind {
 /// <param name="Description">模板用途描述。</param>
 /// <param name="Version">内容版本号，改内容必须递增。</param>
 /// <param name="Parameters">正文允许出现的 <c>{{参数}}</c> 白名单。</param>
-/// <param name="Content">正文（块字面量，保留换行）。</param>
+/// <param name="Content">主正文（块字面量，保留换行）。</param>
+/// <param name="Blocks">
+/// 附加静态文本块（如分节骨架、前置/收尾说明），键为块名。
+/// 块不做加载期占位符校验——它可能包含示例用的字面量 <c>{{...}}</c>；
+/// 由调用方决定用 <c>GetBlock</c> 原样取用还是用 <c>RenderBlock</c> 渲染（渲染时缺参即抛错）。
+/// </param>
 /// <param name="Source">来源标识（<c>embedded:资源名</c> 或外部文件绝对路径）。</param>
 public sealed record PromptResource(
     string Name,
@@ -34,4 +39,5 @@ public sealed record PromptResource(
     int Version,
     IReadOnlyList<string> Parameters,
     string Content,
+    IReadOnlyDictionary<string, string> Blocks,
     string Source);

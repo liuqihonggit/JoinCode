@@ -57,13 +57,49 @@ public sealed partial class PromptResourceCatalog {
     public string GetContent(string name) => GetRequired(name).Content;
 
     /// <summary>
-    /// 按名渲染正文 — 替换全部 <c>{{参数}}</c> 占位符。
+    /// 按名渲染主正文 — 替换全部 <c>{{参数}}</c> 占位符。
     /// </summary>
     /// <param name="name">资源名。</param>
-    /// <param name="arguments">参数表；资源声明了参数时不得缺失，也不得传入未声明参数。</param>
+    /// <param name="arguments">参数表；正文里出现的占位符必须全部提供，且不得传入未声明参数。</param>
     /// <returns>渲染后的正文。</returns>
     public string Render(string name, IReadOnlyDictionary<string, string>? arguments = null) {
         var resource = GetRequired(name);
+        return RenderText(name, resource, resource.Content, arguments);
+    }
+
+    /// <summary>按名取附加文本块（<c>blocks</c>）原文。</summary>
+    /// <param name="name">资源名。</param>
+    /// <param name="block">块名。</param>
+    /// <returns>块正文。</returns>
+    public string GetBlock(string name, string block) => RequireBlock(GetRequired(name), block);
+
+    /// <summary>按名渲染附加文本块（<c>blocks</c>）。</summary>
+    /// <param name="name">资源名。</param>
+    /// <param name="block">块名。</param>
+    /// <param name="arguments">参数表；块正文里出现的占位符必须全部提供，且不得传入未声明参数。</param>
+    /// <returns>渲染后的块正文。</returns>
+    public string RenderBlock(string name, string block, IReadOnlyDictionary<string, string>? arguments = null) {
+        var resource = GetRequired(name);
+        return RenderText(name, resource, RequireBlock(resource, block), arguments);
+    }
+
+    private static string RequireBlock(PromptResource resource, string block) {
+        if (resource.Blocks.TryGetValue(block, out var text)) {
+            return text;
+        }
+
+        var known = resource.Blocks.Count == 0
+            ? "（无）"
+            : string.Join(", ", resource.Blocks.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        throw new InvalidOperationException(
+            $"[PROMPT-BLOCK-MISSING] 提示词 '{resource.Name}' 没有块 '{block}'。已声明: {known}");
+    }
+
+    private static string RenderText(
+        string name,
+        PromptResource resource,
+        string text,
+        IReadOnlyDictionary<string, string>? arguments) {
         var args = arguments ?? FrozenDictionary<string, string>.Empty;
 
         foreach (var key in args.Keys) {
@@ -73,14 +109,14 @@ public sealed partial class PromptResourceCatalog {
             }
         }
 
-        foreach (var parameter in resource.Parameters) {
-            if (!args.ContainsKey(parameter)) {
+        foreach (var placeholder in ExtractPlaceholders(text)) {
+            if (!args.ContainsKey(placeholder)) {
                 throw new InvalidOperationException(
-                    $"[PROMPT-ARG-MISSING] 提示词 '{name}' 缺少参数 '{parameter}'。已声明: {FormatParameters(resource.Parameters)}");
+                    $"[PROMPT-ARG-MISSING] 提示词 '{name}' 缺少参数 '{placeholder}'。已声明: {FormatParameters(resource.Parameters)}");
             }
         }
 
-        return PlaceholderRegex().Replace(resource.Content, match => args[match.Groups[1].Value]);
+        return PlaceholderRegex().Replace(text, match => args[match.Groups[1].Value]);
     }
 
     /// <summary>提取正文中的全部占位符名（去重、保持出现顺序）。</summary>

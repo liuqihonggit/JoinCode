@@ -98,6 +98,47 @@ public static class SimpleYaml {
         return result;
     }
 
+    /// <summary>按 key 取子映射；缺失返回 <see langword="null"/>，非映射抛错。</summary>
+    /// <param name="map">父映射。</param>
+    /// <param name="key">键名。</param>
+    /// <param name="source">来源标识。</param>
+    /// <returns>子映射，缺失时返回 <see langword="null"/>。</returns>
+    public static YamlMappingNode? TryGetMapping(YamlMappingNode map, string key, string source) {
+        ArgumentNullException.ThrowIfNull(map);
+        if (TryGetChild(map, key) is not { } node) {
+            return null;
+        }
+
+        if (node is not YamlMappingNode mapping) {
+            throw Fail(source, node, $"字段 '{key}' 必须是映射，实际是 {node.GetType().Name}");
+        }
+
+        return mapping;
+    }
+
+    /// <summary>枚举映射的标量键值对（保持声明顺序）。</summary>
+    /// <param name="map">父映射。</param>
+    /// <param name="key">字段名，仅用于错误信息。</param>
+    /// <param name="source">来源标识。</param>
+    /// <returns>键值对列表。</returns>
+    public static IReadOnlyList<KeyValuePair<string, string>> GetScalarEntries(
+        YamlMappingNode map, string key, string source) {
+        ArgumentNullException.ThrowIfNull(map);
+        var result = new List<KeyValuePair<string, string>>(map.Children.Count);
+        foreach (var pair in map.Children) {
+            if (pair.Key is not YamlScalarNode keyScalar || string.IsNullOrWhiteSpace(keyScalar.Value)) {
+                throw Fail(source, pair.Key, $"字段 '{key}' 的键必须是非空标量");
+            }
+
+            if (pair.Value is not YamlScalarNode) {
+                throw Fail(source, pair.Value, $"字段 '{key}.{keyScalar.Value}' 必须是标量");
+            }
+
+            result.Add(new KeyValuePair<string, string>(keyScalar.Value, ScalarValue(pair.Value) ?? string.Empty));
+        }
+        return result;
+    }
+
     /// <summary>构造统一的解析错误（带 <c>来源:行:列</c>）。</summary>
     /// <param name="source">来源标识。</param>
     /// <param name="node">出错节点，可为 <see langword="null"/>。</param>

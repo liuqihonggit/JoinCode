@@ -2,6 +2,28 @@
 namespace JoinCode.Entry.Tests;
 
 public class StartupWorkflowTests {
+    [Fact]
+    public void PromptMode_DoesNotAllowStdinTrustPrompt() {
+        var options = new CommandLineOptions { Prompt = "hello" };
+
+        JoinCode.Entry.StartupWorkflow.CanPromptForTrust(options).Should().BeFalse(
+            "-p 一次性提示词模式不得阻塞在 stdin 确认信任（脚本/Agent 驱动场景会静默挂起）");
+    }
+
+    [Fact]
+    public void NonInteractiveMode_DoesNotAllowStdinTrustPrompt() {
+        var options = new CommandLineOptions { NonInteractive = true };
+
+        JoinCode.Entry.StartupWorkflow.CanPromptForTrust(options).Should().BeFalse();
+    }
+
+    [Fact]
+    public void StreamJsonInputMode_DoesNotAllowStdinTrustPrompt() {
+        var options = new CommandLineOptions { InputFormat = "stream-json" };
+
+        JoinCode.Entry.StartupWorkflow.CanPromptForTrust(options).Should().BeFalse();
+    }
+
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Azure_CompoundAuthFormat_Should_Parse_Correctly() {

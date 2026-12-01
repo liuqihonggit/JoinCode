@@ -160,5 +160,19 @@ public sealed class SystemPromptSectionSnapshotTests {
         CompanionName = "同伴",
         CompanionSpecies = "猫",
         CustomIntro = null,
+        FileSystem = new global::Testing.Common.Services.InMemoryFileSystem(),
+        Clock = new FakeClock(new DateTime(2026, 1, 15)),
     };
+
+    /// <summary>固定时钟 — 让 simple_mode 等段落里的日期固定。</summary>
+    private sealed class FakeClock(DateTime localNow) : IClockService {
+        /// <inheritdoc />
+        public TimeProvider TimeProvider => TimeProvider.System;
+        /// <inheritdoc />
+        public DateTime GetUtcNow() => localNow;
+        /// <inheritdoc />
+        public DateTime GetLocalNow() => localNow;
+        /// <inheritdoc />
+        public DateTimeOffset GetUtcNowOffset() => new(localNow);
+    }
 }

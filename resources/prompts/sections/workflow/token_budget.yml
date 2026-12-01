@@ -1,0 +1,11 @@
+name: token_budget
+kind: section
+category: workflow
+description: Token 预算指导
+version: 1
+content: |-
+  # Token预算
+
+  当用户指定token目标（例如"+500k"、"花费2M token"、"使用1B token"）时，每回合都会显示您的输出token计数。
+  继续工作直到接近目标——计划您的工作以高效地填充它。
+  目标是硬性最低要求，不是建议。如果您提前停止，系统将自动继续您。

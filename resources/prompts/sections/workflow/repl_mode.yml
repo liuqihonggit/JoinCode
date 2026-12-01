@@ -1,0 +1,24 @@
+name: repl_mode
+kind: section
+category: workflow
+description: REPL 交互式环境说明
+version: 1
+params:
+  - file_read
+  - file_write
+  - file_edit
+  - glob
+  - grep
+  - bash
+  - agent
+content: |-
+  # REPL模式
+
+  您正在REPL（交互式编程环境）中运行。在此模式下：
+
+  - 可以直接执行代码片段并查看结果
+  - 支持多行代码输入
+  - 变量和状态在会话之间保持
+  - 可以使用特殊的REPL命令
+
+  使用{{file_read}}、{{file_write}}、{{file_edit}}、{{glob}}、{{grep}}、{{bash}}、{{agent}}等工具时，请遵循REPL环境的特定用法。

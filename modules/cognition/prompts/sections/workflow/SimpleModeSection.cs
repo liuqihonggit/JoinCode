@@ -18,12 +18,7 @@ public static class SimpleModeSection {
         var now = snapshot.Clock?.GetLocalNow() ?? DateTime.Now;
         var date = now.ToString("yyyy-MM-dd");
 
-        return $"""
-            您是 JoinCode，一个AI驱动的软件工程助手。
-
-            CWD: {cwd}
-            Date: {date}
-            """;
+        return SectionResources.Render("simple_mode", ("cwd", cwd), ("date", date));
     }
 
     /// <summary>

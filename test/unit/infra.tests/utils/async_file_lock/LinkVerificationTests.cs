@@ -17,13 +17,15 @@ internal static class LinkVerificationJsonOptions
 /// 多链路验证测试 — 每条链路验证一个关键的并发文件操作场景
 /// 链路ID格式: LINK-{NNN}
 ///
-/// LINK-001: FileLockService 并发互斥 — 多任务并发写同一文件
+/// LINK-001: 文件租约并发互斥 — 多任务并发写同一文件
 /// LINK-002: HighWaterMarkManager 原子递增 — 多任务并发递增无跳号
 /// LINK-003: 并发 JSONL 追加 — 多任务追加 JSONL 无损坏
-/// LINK-004: FileLockService 批量锁死锁预防 — 多文件锁按序获取
+/// LINK-004: MultiLease 多路径锁死锁预防 — 不同顺序请求同一组文件按序获取
 /// LINK-005: FileShare.ReadWrite 并发读写 — 读取时不阻塞写入
-/// LINK-006: FileLockService 锁超时 — 持有锁时请求应超时
+/// LINK-006: 文件租约超时 — 另一个 async 流持锁时请求应超时
 /// LINK-007: HighWaterMarkManager 读-改-写原子性 — Update 不丢失
+/// LINK-008: 同链重入同一把租约 — 立即失败，绝不等待
+/// LINK-009: async 链只保留活动节点 — 长循环取放租约不把链拉长
 /// </summary>
 [CollectionDefinition(nameof(LinkVerificationCollection), DisableParallelization = true)]
 public sealed class LinkVerificationCollection;
@@ -99,22 +101,20 @@ public sealed class LinkVerificationTests : IAsyncLifetime
     {
         for (var i = 0; i < writeCount; i++)
         {
-            var result = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-            result.Success.Should().BeTrue($"lock acquisition should succeed for task {taskId} write {i}");
+            await using var lease = await NamedMutexMailboxLock
+                .AcquireAsync(filePath, TimeSpan.FromSeconds(30))
+                .ConfigureAwait(true);
 
-            await using (result.Lock!)
-            {
-                var existing = _fs.FileExists(filePath)
-                    ? await _fs.ReadAllTextAsync(filePath).ConfigureAwait(true)
-                    : string.Empty;
+            var existing = _fs.FileExists(filePath)
+                ? await _fs.ReadAllTextAsync(filePath).ConfigureAwait(true)
+                : string.Empty;
 
-                var newLine = $"task-{taskId}-write-{i}";
-                var content = string.IsNullOrEmpty(existing)
-                    ? newLine + "\n"
-                    : existing + newLine + "\n";
+            var newLine = $"task-{taskId}-write-{i}";
+            var content = string.IsNullOrEmpty(existing)
+                ? newLine + "\n"
+                : existing + newLine + "\n";
 
-                await _fs.WriteAllTextAsync(filePath, content).ConfigureAwait(true);
-            }
+            await _fs.WriteAllTextAsync(filePath, content).ConfigureAwait(true);
         }
     }
 
@@ -226,31 +226,29 @@ public sealed class LinkVerificationTests : IAsyncLifetime
     {
         for (var i = 0; i < count; i++)
         {
-            var result = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-            result.Success.Should().BeTrue();
+            await using var lease = await NamedMutexMailboxLock
+                .AcquireAsync(filePath, TimeSpan.FromSeconds(30))
+                .ConfigureAwait(true);
 
-            await using (result.Lock!)
+            var entry = new TranscriptEntry
             {
-                var entry = new TranscriptEntry
-                {
-                    Role = "user",
-                    Content = $"task-{taskId}-entry-{i}",
-                    Timestamp = DateTime.UtcNow
-                };
-                var line = JsonSerializer.Serialize(entry, LinkVerificationJsonOptions.Compact);
-                await _fs.AppendAllTextAsync(filePath, line + "\n").ConfigureAwait(true);
-            }
+                Role = "user",
+                Content = $"task-{taskId}-entry-{i}",
+                Timestamp = DateTime.UtcNow
+            };
+            var line = JsonSerializer.Serialize(entry, LinkVerificationJsonOptions.Compact);
+            await _fs.AppendAllTextAsync(filePath, line + "\n").ConfigureAwait(true);
         }
     }
 
     // ─────────────────────────────────────────────────────────────
-    // LINK-004: FileLockService 批量锁死锁预防
+    // LINK-004: MultiLease 多路径锁死锁预防
     // 场景: 两个任务以不同顺序请求相同文件锁，验证不死锁
     // ─────────────────────────────────────────────────────────────
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
-    public async Task LINK_004_FileLockService_BatchLock_DifferentOrder_ShouldNotDeadlock()
+    public async Task LINK_004_MultiLease_DifferentOrder_ShouldNotDeadlock()
     {
         const string linkId = "LINK-004";
         var fileA = Path.Combine(_testRoot, "file-a.txt");
@@ -263,28 +261,20 @@ public sealed class LinkVerificationTests : IAsyncLifetime
 
         var task1 = Task.Run(async () =>
         {
-            var result = await FileLockService.AcquireBatchAsync(
+            await using var leases = await MultiLease.AcquireAsync(
                 [fileA, fileB], TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-            result.Success.Should().BeTrue("task1 should acquire both locks");
-            await using (result.Lock!)
-            {
-                await _fs.WriteAllTextAsync(fileA, "task1-A").ConfigureAwait(true);
-                await _fs.WriteAllTextAsync(fileB, "task1-B").ConfigureAwait(true);
-                await Task.Delay(100).ConfigureAwait(true);
-            }
+            await _fs.WriteAllTextAsync(fileA, "task1-A").ConfigureAwait(true);
+            await _fs.WriteAllTextAsync(fileB, "task1-B").ConfigureAwait(true);
+            await Task.Delay(100).ConfigureAwait(true);
             return "task1-done";
         });
 
         var task2 = Task.Run(async () =>
         {
-            var result = await FileLockService.AcquireBatchAsync(
+            await using var leases = await MultiLease.AcquireAsync(
                 [fileB, fileA], TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-            result.Success.Should().BeTrue("task2 should acquire both locks");
-            await using (result.Lock!)
-            {
-                await _fs.WriteAllTextAsync(fileA, "task2-A").ConfigureAwait(true);
-                await _fs.WriteAllTextAsync(fileB, "task2-B").ConfigureAwait(true);
-            }
+            await _fs.WriteAllTextAsync(fileA, "task2-A").ConfigureAwait(true);
+            await _fs.WriteAllTextAsync(fileB, "task2-B").ConfigureAwait(true);
             return "task2-done";
         });
 
@@ -368,77 +358,125 @@ public sealed class LinkVerificationTests : IAsyncLifetime
     }
 
     // ─────────────────────────────────────────────────────────────
-    // LINK-006: FileLockService 锁超时
-    // 场景: 一个任务持有锁，另一个任务请求锁应超时
+    // LINK-006: 文件租约超时
+    // 场景: 一个 async 流持有锁，另一个 async 流请求锁应超时
     // ─────────────────────────────────────────────────────────────
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
-    public async Task LINK_006_FileLockService_LockTimeout_ShouldFail()
+    public async Task LINK_006_FileLease_LockTimeout_ShouldFail()
     {
         const string linkId = "LINK-006";
         var filePath = Path.Combine(_testRoot, "lock-timeout.txt");
 
         _output.WriteLine($"[{linkId}] Starting: lock timeout test");
 
-        var result1 = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-        result1.Success.Should().BeTrue("first lock should be acquired");
+        var lease1 = await NamedMutexMailboxLock
+            .AcquireAsync(filePath, TimeSpan.FromSeconds(5))
+            .ConfigureAwait(true);
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         // 必须是「另一个 async 流」的争用：同流再拿同一把锁会被重入守卫立即拒绝（见 LINK-008），
         // 那种自锁没有等待价值，等满超时只会把死锁伪装成慢调用。SuppressFlow 让子任务不带入当前租约链。
         // AsyncFlowControl 必须在创建它的线程上 Undo —— 只在同步块里创建任务，await 放到块外。
-        Task<BatchLockResult> result2Task;
+        Task<Exception?> contenderTask;
         using (var flow = System.Threading.ExecutionContext.SuppressFlow()) {
-            result2Task = Task.Run(() => FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(2)));
+            contenderTask = Task.Run(async () => {
+                try {
+                    await using var other = await NamedMutexMailboxLock
+                        .AcquireAsync(filePath, TimeSpan.FromSeconds(2))
+                        .ConfigureAwait(true);
+                    return (Exception?)null;
+                } catch (Exception ex) {
+                    return ex;
+                }
+            });
         }
-        var result2 = await result2Task.ConfigureAwait(true);
+        var failure = await contenderTask.ConfigureAwait(true);
         sw.Stop();
 
-        result2.Success.Should().BeFalse("second lock should fail due to timeout");
+        failure.Should().BeOfType<TimeoutException>("another async flow must wait and then time out");
         sw.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(1),
             "genuine cross-flow contention should wait close to the timeout duration");
 
-        await result1.Lock!.DisposeAsync().ConfigureAwait(true);
+        lease1.Release();
 
-        var result3 = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-        result3.Success.Should().BeTrue("lock should be available after release");
-        await result3.Lock!.DisposeAsync().ConfigureAwait(true);
+        await using var lease3 = await NamedMutexMailboxLock
+            .AcquireAsync(filePath, TimeSpan.FromSeconds(5))
+            .ConfigureAwait(true);
 
         _output.WriteLine($"[{linkId}] PASSED: Lock timeout works correctly, waited {sw.ElapsedMilliseconds}ms");
     }
 
     // ─────────────────────────────────────────────────────────────
-    // LINK-008: 同一 async 流重入同一把文件锁 → 立即失败，绝不等待
-    // 场景: 外层持锁后调用会再次加锁的文件服务（TASK159 Save / TASK160 Delete 的真实形态）
+    // LINK-008: 同一 async 流重入同一把文件租约 → 立即失败，绝不等待
+    // 场景: 外层持锁后调用会再次加锁的文件服务（TASK159 Save / TASK160 Delete 的真实形态）。
+    // 这里直接打 NamedMutexMailboxLock（不经文件服务），等价于 Agent 发现 / 邮箱 Actor / KV 租约
+    // 那些直连调用方 —— 重入守卫必须在租约类型内部，而不是靠某个包装层替它们兜住。
     // ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task LINK_008_FileLockService_SameFlowReentrancy_FailsFast()
+    public async Task LINK_008_FileLease_SameFlowReentrancy_FailsFast()
     {
         const string linkId = "LINK-008";
         var filePath = Path.Combine(_testRoot, "same-flow-reentrancy.txt");
 
-        var outer = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-        outer.Success.Should().BeTrue("first lock should be acquired");
+        var outer = await NamedMutexMailboxLock
+            .AcquireAsync(filePath, TimeSpan.FromSeconds(5))
+            .ConfigureAwait(true);
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var inner = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        var act = async () => {
+            await using var inner = await NamedMutexMailboxLock
+                .AcquireAsync(filePath, TimeSpan.FromSeconds(10))
+                .ConfigureAwait(true);
+        };
+        var ex = await act.Should().ThrowAsync<InvalidOperationException>().ConfigureAwait(true);
         sw.Stop();
 
-        inner.Success.Should().BeFalse("same async flow must not wait on its own lease");
-        inner.ErrorMessage.Should().Contain("重入", "失败原因必须可归因，不能只报 timeout");
+        ex.Which.Message.Should().Contain("重入", "失败原因必须可归因，不能只报 timeout");
         sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1),
             "self-deadlock must be rejected immediately, not after the 10s timeout");
 
-        if (outer.Lock is null) throw new InvalidOperationException("first lock should carry a BatchLock");
-        await outer.Lock.DisposeAsync().ConfigureAwait(true);
-        var afterRelease = await FileLockService.AcquireAsync(filePath, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-        afterRelease.Success.Should().BeTrue("守卫不能把锁永久占住");
-        if (afterRelease.Lock is null) throw new InvalidOperationException("lock after release should carry a BatchLock");
-        await afterRelease.Lock.DisposeAsync().ConfigureAwait(true);
+        outer.Release();
+
+        await using var afterRelease = await NamedMutexMailboxLock
+            .AcquireAsync(filePath, TimeSpan.FromSeconds(5))
+            .ConfigureAwait(true);
 
         _output.WriteLine($"[{linkId}] PASSED: same-flow reentrancy rejected in {sw.ElapsedMilliseconds}ms");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // LINK-009: async 链只保留活动节点
+    // 场景: 一次任务里顺序取放上千次租约（写日志、批量改文件）——链长必须等于嵌套层数，
+    // 不能等于「本流累计取过多少次租约」，否则每次获取都要遍历整条链，退化成 O(n²)。
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void LINK_009_LeaseFlowChain_DoesNotGrowWithSequentialAcquisitions()
+    {
+        const string linkId = "LINK-009";
+        const int rounds = 20000;
+
+        var outer = LeaseFlowContext.Enter();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+
+        for (var i = 0; i < rounds; i++) {
+            var inner = LeaseFlowContext.Enter();
+            inner.ActiveIds().Count.Should().Be(2, "占位记录只需要包含真实嵌套的活动节点");
+            inner.Deactivate();
+        }
+
+        sw.Stop();
+        outer.Deactivate();
+
+        // 未剪枝时链长随 rounds 线性增长，每次 ActiveIds 都要走完整条链 → 4 亿次节点遍历。
+        // 实测未剪枝 20000 轮 ≈ 1.5s，剪枝后 ≈ 5ms；取 400ms 作为上限（两端各留数十倍余量）。
+        sw.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(400),
+            $"链必须只保留活动节点，否则 {rounds} 次取放会退化成 O(n²)");
+
+        _output.WriteLine($"[{linkId}] PASSED: {rounds} rounds in {sw.ElapsedMilliseconds}ms");
     }
 
     // ─────────────────────────────────────────────────────────────

@@ -6,8 +6,11 @@
 造成的：外层持锁后又调用同样加锁的文件服务。把实现收口到单一类型后，
 新增副本必须被 CI 拦下，否则自锁会以同样的方式长回来。
 
+TASK162 起租约入口只有 NamedMutexMailboxLock / MultiLease（FileLockService、
+BatchLock 已删除），门禁同时认这两个名字，防止换个类型名就绕过。
+
 检查规则：
-  1. io/services/file_ops 下除 AtomicFile.cs 外，不得出现 FileLockService.Acquire*；
+  1. io/services/file_ops 下除 AtomicFile.cs 外，不得出现租约获取调用；
   2. 同一目录下除 AtomicFile.cs 外，不得同时出现 ".tmp" 与 MoveFile(（复制粘贴的原子写）；
   3. AtomicFile.cs 自身必须仍包含上述两段逻辑（防止有人把实现整体删空后门禁变绿）。
 
@@ -23,7 +26,9 @@ from pathlib import Path
 TARGET_DIR = "modules/abstractions/infrastructure/io/services/file_ops"
 OWNER = "AtomicFile.cs"
 
-ACQUIRE_RE = re.compile(r"\bFileLockService\.Acquire(?:Batch)?Async\s*\(")
+ACQUIRE_RE = re.compile(
+    r"\b(?:NamedMutexMailboxLock|MultiLease|FileLockService)\.Acquire(?:Batch)?Async\s*\("
+)
 MOVE_RE = re.compile(r"\bMoveFile\s*\(")
 TEMP_SUFFIX_RE = re.compile(r'"\.tmp"|\.tmp"')
 

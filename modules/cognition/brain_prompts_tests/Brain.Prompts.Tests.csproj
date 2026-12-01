@@ -16,4 +16,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="$(MicrosoftExtensionsVersion)" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- 系统提示词段落黄金快照（DSG055 P3 迁移等价性守护） -->
+    <None Include="snapshots/**/*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

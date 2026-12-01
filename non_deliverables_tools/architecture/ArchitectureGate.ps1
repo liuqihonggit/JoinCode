@@ -443,6 +443,9 @@ foreach ($file in $projectFiles) {
     foreach ($node in $xml.SelectNodes('//*[local-name()="ProjectReference"]')) {
         $include = $node.GetAttribute("Include")
         if ([string]::IsNullOrWhiteSpace($include)) { continue }
+        # JCC12002/12003 约束的是编译依赖；ReferenceOutputAssembly=false 只是构建顺序声明
+        # （例如 CLI 需要先产出 hub/gh 可执行文件），不产生程序集引用，不计入跨域边
+        if ($node.GetAttribute("ReferenceOutputAssembly") -eq "false") { continue }
         $target = Resolve-ReferencePath -Raw $include -FromDirectory $file.DirectoryName
         if (-not (Test-Path -LiteralPath $target)) { continue }
 

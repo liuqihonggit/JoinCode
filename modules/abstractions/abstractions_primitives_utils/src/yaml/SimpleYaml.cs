@@ -116,6 +116,24 @@ public static class SimpleYaml {
         return mapping;
     }
 
+    /// <summary>按 key 取子序列；缺失返回 <see langword="null"/>，非序列抛错。</summary>
+    /// <param name="map">父映射。</param>
+    /// <param name="key">键名。</param>
+    /// <param name="source">来源标识。</param>
+    /// <returns>子序列，缺失时返回 <see langword="null"/>。</returns>
+    public static YamlSequenceNode? TryGetSequence(YamlMappingNode map, string key, string source) {
+        ArgumentNullException.ThrowIfNull(map);
+        if (TryGetChild(map, key) is not { } node) {
+            return null;
+        }
+
+        if (node is not YamlSequenceNode sequence) {
+            throw Fail(source, node, $"字段 '{key}' 必须是序列，实际是 {node.GetType().Name}");
+        }
+
+        return sequence;
+    }
+
     /// <summary>枚举映射的标量键值对（保持声明顺序）。</summary>
     /// <param name="map">父映射。</param>
     /// <param name="key">字段名，仅用于错误信息。</param>

@@ -24,6 +24,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/templates/**/*.yml" LogicalName="JoinCode.Prompts.Templates.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/sections/**/*.yml" LogicalName="JoinCode.Prompts.Sections.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/dtot/**/*.yml" LogicalName="JoinCode.Prompts.DTot.%(Filename)%(Extension)" />
+    <!-- D-ToT 状态机/策略定义（机器执行逻辑，与提示词目录分离）— DSG055 §8.1 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/dtot/**/*.yml" LogicalName="JoinCode.DToT.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

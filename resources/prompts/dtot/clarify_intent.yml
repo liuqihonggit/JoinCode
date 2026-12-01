@@ -32,3 +32,9 @@ content: |
   - requirement_change：用户对已有实现提出了新的技术要求或范围扩展
 
   不确定时输出 purpose，并在理由里说明缺少哪条证据。
+blocks:
+  questions: |
+    该任务在历史记录中已有实现痕迹。为避免重复规划，请先确认本次意图（回复序号或关键词）：
+    1. purpose — 我只是想了解现状 / 验证实现
+    2. defect — 我发现了缺陷，需要修复
+    3. requirement_change — 技术要求发生变化

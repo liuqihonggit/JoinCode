@@ -105,6 +105,8 @@ public static partial class DataDrivenPipelineComposition {
             yield return factory;
         }
         yield return F("query-pipeline:usd-budget-mw", sp => sp.GetRequiredService<UsdBudgetMiddleware>());
+        // DSG055 P4 — D-ToT 确定性前置检查：priority 150，位于预算记账与 LLM 调用之前
+        yield return F("query-pipeline:dtot-precheck-mw", sp => sp.GetRequiredService<DToTPreCheckMiddleware>());
         yield return F("query-pipeline:query-token-budget-mw", sp => sp.GetRequiredService<QueryTokenBudgetMiddleware>());
         yield return F("query-pipeline:cost-tracking-mw", sp => sp.GetRequiredService<CostTrackingMiddleware>());
         yield return F("query-pipeline:diminishing-returns-mw", sp => sp.GetRequiredService<DiminishingReturnsMiddleware>());

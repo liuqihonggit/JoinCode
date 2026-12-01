@@ -133,6 +133,8 @@ consumers:
         config:
           max-requests: 60
           window-seconds: 60
+      - id: dtot-precheck-mw
+        priority: 150
       - id: usd-budget-mw
         priority: 200
       - id: query-token-budget-mw

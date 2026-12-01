@@ -225,7 +225,7 @@ blocks:
 | P1 基建 ✅ | SimpleYamlParser 抽取共用 + PromptResourceLoader + yml 格式门禁 + `JccFeatureFlags.PromptExternalDir` 开关 + JCC_PROMPT_DIR 覆盖 | 单元测试：加载/占位符校验/覆盖/解析失败 fail-closed |
 | P2 templates 迁移 ✅ | 10 个 `[PromptTemplate]` 类内容迁 yml（`mcp_workflow` 因本地化驱动豁免）；HasParameters 类保留编排方法、正文换 `{{param}}`；删 C# 字符串与 `ContentMember` | 每迁移一个：现有测试改绿 + 目标项目编译；门禁切 `--strict` |
 | P3 sections 迁移 ✅ | 全部 `[PromptSection]` 正文迁 yml（一文一件，docs 目录按 domain/workflow/system/tools/rules/memory/agent 分组）；items 拼接类改「block 条目 + `SectionResources` 渲染」；工具名/数值常量仍由 C# 注入 | 迁移前落系统提示词分段快照基线（易变段落除外），迁移后逐字节等价；门禁切 `--strict-all` |
-| P4 D-ToT 接入 | dtot/ 两个新模板 + DToTPreCheckMiddleware 挂 QueryEngine 管道 | E2E：已实现任务重提 → 回显而非重新规划 |
+| P4 D-ToT 接入 ✅ | dtot/ 两个新模板 + DToTPreCheckMiddleware 挂 QueryEngine 管道（priority=150） | 单测：谓词真值表/图校验 5 规则/状态机 7 场景/快照 round-trip；E2E 已实现任务重提 → 回显而非重新规划 |
 | P5 L2 换向门 | DirectionChange artifact + 次数上限 + LoopObservationHandler 接线 | 单元 + 手动 exe 验收 |
 
 **P2 落地记录**：新增 `blocks` 多文本块（见 §3.2 规则 5-7）；只有 blocks 没有 `content` 的模板在注册表 `GetContent` 中返回 `null`（保持原有「参数化模板无单正文」语义）；模板类改为按名读 `PromptResourceLoader`，工具名/数值常量继续由 C# 注入。
@@ -264,12 +264,12 @@ content: |
 | PromptResourceLoader + PromptResourceCatalog（嵌入 + `JCC_PROMPT_DIR` 覆盖 + 占位符/重名/文件名校验） | 所有提示词消费方（P2 起接线） | ✅ | ⏳ P1 13 项单测通过 |
 | yml 一致性门禁 `Verify-PromptYamlConsistency.py`（孤儿 + schema + `--strict` 覆盖率） | non_deliverables_tools/scripts 门禁链 | ✅ | ⏳ 正反用例已验证（探针 yml 被正确拦下） |
 | `JccEnvVar` 四项（`JCC_PROMPT_DIR`/`JCC_DTOT`/`JCC_DTOT_STATE_DIR`/`JCC_DTOT_DIR`） | PromptResourceLoader、P4 D-ToT | ✅ | ⏳ P1 单测通过 |
-| `[PromptTemplate]` 11 个 yml 化 | llm/cognition/mcp/services/storage 各消费点 | ❌ | ❌ |
-| `[PromptSection]` 40+ yml 化 | 系统提示词组装（SystemPromptSection） | ❌ | ❌ |
-| DToTNodeDefinition 状态机（S0-S5 + 快照） | DToTPreCheckMiddleware（QueryEngine 管道） | ❌ | ❌ |
-| 谓词求值器（12 个 op）+ DToTGraphValidator（5 条校验） | 状态机 yml 加载期校验、运行期转移 | ❌ | ❌ |
-| `resources/dtot/state_machine.yml` + `policy.yml`（嵌入 + `JCC_DTOT_DIR` 覆盖） | DToTPreCheckMiddleware | ❌ | ❌ |
-| DToTStateStore（`{sessionDir}/dtot/{stateId}.json` 原子写） | S3 跨轮恢复、L2 换向审计 | ❌ | ❌ |
+| `[PromptTemplate]` 11 个 yml 化 | llm/cognition/mcp/services/storage 各消费点 | ✅ | ✅ P2 完成，门禁 `--strict` 绿 |
+| `[PromptSection]` 40+ yml 化 | 系统提示词组装（SystemPromptSection） | ✅ | ✅ P3 完成，快照逐字节等价 + 门禁 `--strict-all` 绿 |
+| DToTNodeDefinition 状态机（S0-S5 + 快照） | DToTPreCheckMiddleware（QueryEngine 管道） | ✅ | ✅ P4 单测：7 个状态机用例（非任务放行/新任务放行/S3 追问/三分支恢复/回边限次） |
+| 谓词求值器（12 个 op）+ DToTGraphValidator（5 条校验） | 状态机 yml 加载期校验、运行期转移 | ✅ | ✅ P4 单测：谓词真值表 + 五条规则各自红测试 |
+| `resources/dtot/state_machine.yml` + `policy.yml`（嵌入 + `JCC_DTOT_DIR` 覆盖） | DToTPreCheckMiddleware | ✅ | ✅ P4 单测：内嵌图 7 节点加载 + 外部覆盖语义 |
+| DToTStateStore（`{sessionDir}/dtot/{stateId}.json` 原子写） | S3 跨轮恢复、L2 换向审计 | ✅ | ✅ P4 单测：四类事实 round-trip（内存文件系统） |
 | JccFeatureFlags 门面迁移（阻塞：NativeTui.Core 零依赖，见 §8.5） | D-ToT 及后续跨层开关 | ⛔ 待决策 | ❌ |
 | L2 换向门（DirectionChange + 上限） | LoopObservationHandler / RetryHandler | ❌ | ❌ |
 
@@ -287,7 +287,7 @@ content: |
 <!-- 决策: L0 状态机挂 QueryEngine middleware 管道而非 NonInteractiveModeRunner step -->
 <!-- 原因: -p 链路实际走 QueryEngine（2026-11-17 打点考古已证实 LLMInvocationHandler 不是入口），挂管道对交互/非交互两种形态都生效 -->
 <!-- 替代方案: NonInteractive Step 链（只覆盖非交互）、独立 CLI 命令（需用户手动触发，违背确定性目标） -->
-<!-- 验证: 设计阶段，待 P4 落地打点验证 -->
+<!-- 验证: P4 已落地 — 47 项 DToT 单测全绿；中间件经 node factory `query-pipeline:dtot-precheck-mw` 接线，Pipelines.Tests 查询链路 5 项绿 -->
 
 ## 8. 详细契约设计（深化）
 

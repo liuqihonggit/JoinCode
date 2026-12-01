@@ -1,0 +1,118 @@
+namespace Core.Tests.Query.DToT;
+
+/// <summary>
+/// D-ToT 中间件契约 — 开关关闭放行、短路不调用 next、异常 fail-open（DSG055 §8.4）。
+/// </summary>
+[Collection("DToT-Env")]
+public sealed class DToTPreCheckMiddlewareTests {
+    private sealed class FixedProbes : IDToTProbeExecutor {
+        public int Hits { get; init; }
+        public bool Throw { get; init; }
+
+        public Task<DToTHistoryProbeResult> SearchHistoryAsync(string taskDescription, CancellationToken ct) {
+            if (Throw) {
+                throw new InvalidOperationException("probe boom");
+            }
+
+            return Task.FromResult(Hits == 0
+                ? new DToTHistoryProbeResult([])
+                : new DToTHistoryProbeResult([new DToTProbeHit("docs", "q", Hits, ["docs/a.md:1"])]));
+        }
+
+        public Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, string historyEvidence, CancellationToken ct) {
+            if (Throw) {
+                throw new InvalidOperationException("probe boom");
+            }
+
+            return Task.FromResult(new DToTCompletionProbeResult(CompletionVerdict.Fully, "fully", ["modules/x.cs:1"]));
+        }
+    }
+
+    private static QueryMiddlewareContext CreateContext(string input) => new() {
+        UserInput = input,
+        ChatHistory = new MessageList(),
+        Options = new QueryOptions { SessionId = "dtot-mw-session" },
+        Config = new QueryEngineConfig(),
+        Kernel = new Mock<IChatClient>().Object,
+        ToolRegistry = new Mock<IToolRegistry>().Object,
+    };
+
+    private static DToTPreCheckMiddleware CreateMiddleware(IOFileSystem fileSystem, IDToTProbeExecutor probes, DToTStateStore store) =>
+        new(fileSystem) {
+            CatalogOverride = DToTGraphLoader.LoadConfigured(fileSystem),
+            ProbeExecutorOverride = probes,
+            StateStoreOverride = store,
+        };
+
+    private static DToTStateStore NewStore(IOFileSystem fileSystem) =>
+        new(fileSystem, Path.Combine(Path.GetTempPath(), "dtot-mw", Guid.NewGuid().ToString("N")));
+
+    [Fact]
+    public async Task SwitchOff_CallsNext() {
+        await using var fileSystem = new IOFileSystem();
+        var envName = JccEnvVar.DToTEnabled.ToValue();
+        var previous = Environment.GetEnvironmentVariable(envName);
+        var calls = 0;
+        try {
+            Environment.SetEnvironmentVariable(envName, "0");
+            await using var middleware = CreateMiddleware(fileSystem, new FixedProbes { Hits = 2 }, NewStore(fileSystem));
+            var context = CreateContext("实现增量编译优化");
+
+            await middleware.InvokeAsync(context, (_, _) => {
+                calls++;
+                return Task.CompletedTask;
+            }, CancellationToken.None).ConfigureAwait(true);
+        } finally {
+            Environment.SetEnvironmentVariable(envName, previous);
+        }
+
+        calls.Should().Be(1, "开关关闭时必须放行旧链路");
+    }
+
+    [Fact]
+    public async Task ExistingTaskPurpose_ShortCircuitsWithoutCallingNext() {
+        await using var fileSystem = new IOFileSystem();
+        var probes = new FixedProbes { Hits = 2 };
+        var store = NewStore(fileSystem);
+        var calls = 0;
+
+        await using var first = CreateMiddleware(fileSystem, probes, store);
+        var context = CreateContext("实现增量编译优化");
+        await first.InvokeAsync(context, (_, _) => {
+            calls++;
+            return Task.CompletedTask;
+        }, CancellationToken.None).ConfigureAwait(true);
+        // 第一轮：S3 追问，本轮结束
+        calls.Should().Be(0, "S3 追问需要用户回答，本轮不进入模型");
+        context.OutputReader.TryRead(out var clarifyChunk).Should().BeTrue();
+        clarifyChunk.Should().NotBeNull();
+        (clarifyChunk?.Content ?? string.Empty).Should().Contain("purpose");
+
+        await using var second = CreateMiddleware(fileSystem, probes, store);
+        var resumeContext = CreateContext("1");
+        await second.InvokeAsync(resumeContext, (_, _) => {
+            calls++;
+            return Task.CompletedTask;
+        }, CancellationToken.None).ConfigureAwait(true);
+
+        calls.Should().Be(0, "purpose 分支真短路，不调用 next");
+        resumeContext.OutputReader.TryRead(out var echoChunk).Should().BeTrue();
+        echoChunk.Should().NotBeNull();
+        (echoChunk?.Content ?? string.Empty).Should().Contain("[D-ToT 前置检查]");
+    }
+
+    [Fact]
+    public async Task ProbeFailure_FailsOpenAndCallsNext() {
+        await using var fileSystem = new IOFileSystem();
+        await using var middleware = CreateMiddleware(fileSystem, new FixedProbes { Throw = true }, NewStore(fileSystem));
+        var context = CreateContext("实现增量编译优化");
+        var calls = 0;
+
+        await middleware.InvokeAsync(context, (_, _) => {
+            calls++;
+            return Task.CompletedTask;
+        }, CancellationToken.None).ConfigureAwait(true);
+
+        calls.Should().Be(1, "探针异常必须 fail-open");
+    }
+}

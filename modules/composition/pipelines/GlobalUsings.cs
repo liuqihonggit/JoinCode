@@ -8,6 +8,7 @@ global using Core.Context.Modality;
 global using Core.DependencyInjection;
 global using Core.Permission;
 global using Core.Query;
+global using Core.Query.DToT;
 global using Core.Skills;
 global using Infrastructure.Pipeline;
 global using Infrastructure.Pipeline.Middlewares;

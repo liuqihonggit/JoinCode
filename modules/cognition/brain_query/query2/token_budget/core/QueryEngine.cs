@@ -992,19 +992,54 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             new ToolTaskStartOptions(request.ToolName, policy.TryGetGroup(request.ToolName) ?? string.Empty, options?.SessionId),
             innerToken => InvokeToolAsync(request, innerToken));
 
-        if (resolution.Execution is ToolExecutionClass.Backend)
+        if (resolution.Execution is ToolExecutionClass.Backend) {
+            ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName, "该工具登记为长跑工具");
+        }
 
         try {
             return await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
         } catch (TimeoutException) {
             // 到期不是失败：任务仍在后台跑，结果稍后由 tool_task_output 取或由宿主回灌。
+            ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName,
                 $"前台已等待 {resolution.SyncBudget.TotalSeconds:F0} 秒");
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             // 回合被取消时才取消托管任务 —— 这是"用户不再需要这个结果"，与预算到期性质不同。
             host.TryCancel(handle.TaskId);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// 完成回灌（ADR 0173 P5b-B5）—— 只在返回 Pending 的分支登记，前台已拿到结果就不该再叫醒会话。
+    /// <para>用 <see cref="CancellationToken.None"/> 而不是回合令牌：托管任务的生命周期独立于回合（ADR 0160/0172），
+    /// 回合结束不该让"结果没人送"。</para>
+    /// </summary>
+    private void ScheduleCompletionWake(
+        ToolTaskHandle handle, IToolTaskHost host, string toolName, string? sessionId) {
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return;
+        var waker = _serviceProvider?.GetService<IAgentWaker>();
+        if (waker is null)
+            return;
+        _ = WakeWhenToolTaskCompletesAsync(handle, host, toolName, sessionId, waker);
+    }
+
+    private async Task WakeWhenToolTaskCompletesAsync(
+        ToolTaskHandle handle, IToolTaskHost host, string toolName, string sessionId, IAgentWaker waker) {
+        try {
+            var result = await handle.Completion.ConfigureAwait(false);
+            var snapshot = host.TryGet(handle.TaskId);
+            // 会话收尾取消的任务没有"结果"可回灌：那个会话已经结束，叫醒它只会得到 NoTarget。
+            if (snapshot?.Status is ToolTaskStatus.Cancelled or ToolTaskStatus.Abandoned)
+                return;
+            var text = BackgroundEventTexts.ToolTaskCompleted(
+                toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError);
+            await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text, CancellationToken.None).ConfigureAwait(false);
+        } catch (Exception ex) {
+            // 回灌失败不能让工具执行的后台线程崩掉 —— 任务终态已记录，模型仍可用 tool_task_output 取回。
+            _logger?.LogWarning(ex, "[QueryEngine] 工具任务完成回灌失败: {ToolName}/{TaskId}", toolName, handle.TaskId);
         }
     }
 

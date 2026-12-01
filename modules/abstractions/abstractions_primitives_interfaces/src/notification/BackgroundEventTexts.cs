@@ -38,6 +38,26 @@ public static class BackgroundEventTexts {
         </subagent-expired>
         """;
 
+    /// <summary>
+    /// 后台工具任务完成 — 必须显式标注"这是此前那次调用的最终结果"，否则模型会当成新事件重复发起（ADR 0173 P5b）。
+    /// <para>措辞里的 task_id 是唯一锚点：模型手里那条 Pending 结果与这条回灌靠它对齐。</para>
+    /// </summary>
+    /// <param name="toolName">工具名。</param>
+    /// <param name="taskId">托管句柄。</param>
+    /// <param name="elapsed">从启动到结束的时长。</param>
+    /// <param name="resultText">最终结果文本（可为空）。</param>
+    /// <param name="isError">是否失败。</param>
+    /// <returns>注入文本。</returns>
+    public static string ToolTaskCompleted(string toolName, string taskId, TimeSpan elapsed, string? resultText, bool isError) =>
+        $"""
+        <tool-task-completed task_id="{taskId}" tool="{toolName}" is_error="{isError.ToString().ToLowerInvariant()}">
+        这是此前 task_id={taskId} 的那次调用的最终结果（用时 {FormatDuration(elapsed)}），**不是新一次调用**，不要重复发起。
+        <result>
+        {(string.IsNullOrWhiteSpace(resultText) ? "(无文本输出)" : resultText)}
+        </result>
+        </tool-task-completed>
+        """;
+
     /// <summary>时长格式化 — 与工具到期提示保持同一口径（分秒）</summary>
     /// <param name="duration">时长</param>
     /// <returns>如 <c>15m30s</c></returns>

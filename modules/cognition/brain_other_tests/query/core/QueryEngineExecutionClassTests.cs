@@ -38,11 +38,29 @@ public sealed class QueryEngineExecutionClassTests {
         """;
 
     /// <summary>只提供执行语义与托管容器的服务提供者 —— 不解析任何真实中间件。</summary>
-    private sealed class PolicyProvider(ToolExecutionPolicy policy, IToolTaskHost? host) : IServiceProvider {
+    private sealed class PolicyProvider(ToolExecutionPolicy policy, IToolTaskHost? host, IAgentWaker? waker = null) : IServiceProvider {
         public object? GetService(Type serviceType) =>
             serviceType == typeof(ToolExecutionPolicy) ? policy
             : serviceType == typeof(IToolTaskHost) ? host
+            : serviceType == typeof(IAgentWaker) ? waker
             : null;
+    }
+
+    private sealed class RecordingWaker : IAgentWaker {
+        private readonly ConcurrentQueue<(string SessionId, WakeReason Reason, string Text)> _calls = new();
+        private int _count;
+
+        public IReadOnlyCollection<(string SessionId, WakeReason Reason, string Text)> Calls => _calls;
+
+        public Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default) {
+            _calls.Enqueue((sessionId, reason, text));
+            Interlocked.Increment(ref _count);
+            return Task.FromResult(WakeOutcome.StartedTurn);
+        }
+
+        public int Count => Volatile.Read(ref _count);
+
+        public AgentWakeStats GetStats() => new(Count, 0, 0, 0, 0);
     }
 
     private static ToolExecutionPolicy CustomPolicy() =>
@@ -96,9 +114,9 @@ public sealed class QueryEngineExecutionClassTests {
             logger: NullLogger<QueryEngine>.Instance);
     }
 
-    private static async Task<ToolResult> RunSingleToolAsync(QueryEngine engine, string toolName) {
+    private static async Task<ToolResult> RunSingleToolAsync(QueryEngine engine, string toolName, QueryOptions? options = null) {
         ToolResult? captured = null;
-        await foreach (var chunk in engine.QueryAsync("执行工具", new MessageList(), new QueryOptions()).ConfigureAwait(true)) {
+        await foreach (var chunk in engine.QueryAsync("执行工具", new MessageList(), options ?? new QueryOptions()).ConfigureAwait(true)) {
             if (chunk.Type == AgentStreamChunkType.ToolCallEnd && chunk.ToolName == toolName && chunk.ToolResult is { } result)
                 captured = result;
         }
@@ -191,6 +209,38 @@ public sealed class QueryEngineExecutionClassTests {
         // 没有托管容器时不能假装后台化：登记面存在但无人接管，前台等待是唯一可执行解释。
         Assert.Equal("legacy", result.GetFirstText());
         Assert.Equal(ToolResultState.Completed, result.State);
+    }
+
+    [Fact]
+    public async Task BackendTool_WhenCompletionArrives_WakesSessionOnceWithFinalResult() {
+        var waker = new RecordingWaker();
+        using var fakeHost = new FakeToolTaskHost();
+        var gate = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost, waker));
+        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-b5" });
+        var taskId = Assert.IsType<string>(result.BackgroundTaskId);
+
+        gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "final answer" }] });
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (waker.Count == 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(20);
+
+        var call = Assert.Single(waker.Calls.ToArray());
+        Assert.Equal("session-b5", call.SessionId);
+        Assert.Equal(WakeReason.BackgroundTaskCompleted, call.Reason);
+        Assert.Contains(taskId, call.Text, StringComparison.Ordinal);
+        Assert.Contains("不是新一次调用", call.Text, StringComparison.Ordinal);
+        Assert.Contains("final answer", call.Text, StringComparison.Ordinal);
+
+        // 一次 Pending 只回灌一次：重复叫醒会让主代理把同一结果当成两件事。
+        await Task.Delay(150);
+        Assert.Equal(1, waker.Count);
     }
 
     /// <summary>最小托管容器 — 只为分流语义提供句柄与完成信号，真宿主行为由 ToolTaskHostTests 覆盖。</summary>

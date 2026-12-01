@@ -1,4 +1,5 @@
 global using System.Diagnostics.CodeAnalysis;
+global using AsyncFileLock;
 global using Api.LLM;
 global using Api.LLM.QueryServices;
 global using Api.LLM.QueryServices.Anthropic;

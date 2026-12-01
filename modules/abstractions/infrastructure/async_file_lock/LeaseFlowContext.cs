@@ -6,8 +6,10 @@ namespace AsyncFileLock;
 /// 用于识别「外层持锁 → 内层又对同一路径加锁」这种自锁：每次
 /// <see cref="NamedMutexMailboxLock.AcquireAsync"/> 都在调用方同步创建一个节点，子调用继承整条链；
 /// 节点释放时置为非活动。
-/// 比较的是节点身份链，不是线程 ID —— async 续体换线程后仍能识别同一调用链，
-/// 而 <c>Task.Run</c> Sibling 在创建时复制的是父链，不会被误判为自锁。
+/// 比较的是节点身份链，不是线程 ID —— async 续体换线程后仍能识别同一调用链。
+/// <c>Task.Run</c> 等派生任务会复制父链：只要父节点仍活动，它也当作同一条链并快速失败。
+/// 这是有意的保守取舍 —— 父任务若等待子任务，子任务再等锁就会成环；
+/// 真正的跨流争用必须显式 <c>ExecutionContext.SuppressFlow</c>（见 LINK-006）。
 /// </para>
 /// </summary>
 internal sealed class LeaseFlowNode {

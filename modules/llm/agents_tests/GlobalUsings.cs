@@ -1,5 +1,8 @@
 global using System.Diagnostics.CodeAnalysis;
+global using System.Reflection;
+global using System.Text.Json;
 global using Api;
+global using AsyncFileLock;
 global using Core.Agents;
 global using Core.Agents.Coordinator;
 global using Core.Agents.Coordinator.Liveness;
@@ -70,6 +73,7 @@ global using Moq;
 global using System.Runtime.CompilerServices;
 global using Testing.Common;
 global using Testing.Common.Services;
+global using Xunit;
 global using Xunit.Abstractions;
 global using AgentInfo = Core.Agents.Coordinator.AgentInfo;
 global using AgentMsg = JoinCode.Abstractions.Models.Agent.CoordinatorMessage;

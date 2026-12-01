@@ -31,8 +31,9 @@ TASK159 修掉了 `JsonFileDreamTaskPersistence.SaveAsync` 的外层锁，但同
 
 - 新增 `LeaseFlowNode` / `LeaseFlowContext`：每次 `FileLock.AcquireAsync` /
   `FileLockService.AcquireBatchAsync` 在**调用方 ExecutionContext 上同步**压入一个链节点，
-  子调用继承整条链；`AsyncFlowControl` 式跨线程续体仍能识别同一调用链，
-  而 `Task.Run` 创建的兄弟任务只复制父链，不会被误判。
+  子调用继承整条链；`AsyncFlowControl` 式跨线程续体仍能识别同一调用链。
+  `Task.Run` 等派生任务复制父链，只要父节点仍活动就按同一条链快速失败（保守防环）；
+  真正的跨流争用需显式 `ExecutionContext.SuppressFlow`（见 LINK-006 / LINK-012）。
 - `InProcessLeaseRegistry` 的占位记录获取时的活动节点 ID：
   - 再次抢同一 key 且 ID 集合有交集 → 立即抛 `InvalidOperationException`（错误信息含「重入」），
     不做任何等待；

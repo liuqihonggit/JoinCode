@@ -26,6 +26,9 @@ internal static class LinkVerificationJsonOptions
 /// LINK-007: HighWaterMarkManager 读-改-写原子性 — Update 不丢失
 /// LINK-008: 同链重入同一把租约 — 立即失败，绝不等待
 /// LINK-009: async 链只保留活动节点 — 长循环取放租约不把链拉长
+/// LINK-010: 租约路径比较器跟随平台大小写敏感性 — Linux 不得折叠 /A 与 /a
+/// LINK-011: 租约获取共享超时预算 — 进程内 + 跨进程两阶段合计不超过配置上限
+/// LINK-012: 继承活动链的 Task.Run 后继 — 保守判为同链重入，立即失败
 /// </summary>
 [CollectionDefinition(nameof(LinkVerificationCollection), DisableParallelization = true)]
 public sealed class LinkVerificationCollection;
@@ -477,6 +480,110 @@ public sealed class LinkVerificationTests : IAsyncLifetime
             $"链必须只保留活动节点，否则 {rounds} 次取放会退化成 O(n²)");
 
         _output.WriteLine($"[{linkId}] PASSED: {rounds} rounds in {sw.ElapsedMilliseconds}ms");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // LINK-010: 租约路径比较器跟随平台
+    // 场景: Windows 路径大小写不敏感可以去重；Linux 上 /A 与 /a 是不同文件，
+    // 若固定用 OrdinalIgnoreCase 去重，copy/move 会漏锁其中一边。
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void LINK_010_LeasePathComparer_FollowsPlatformCaseSensitivity() {
+        const string linkId = "LINK-010";
+        var expected = OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+
+        MultiLease.PathComparer.Should().BeSameAs(expected,
+            "租约路径去重/排序必须使用与底层文件系统一致的大小写规则");
+
+        _output.WriteLine($"[{linkId}] PASSED: comparer={MultiLease.PathComparer.GetType().Name}");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // LINK-011: 租约获取共享超时预算
+    // 场景: 进程内占位先等一段时间，跨进程租约仍被外部持有。旧实现把完整 timeout
+    // 再传给第二阶段，总耗时约 2×timeout；修复后两阶段合计不超过配置上限。
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task LINK_011_LeaseAcquire_SharesTimeoutBudgetAcrossStages() {
+        const string linkId = "LINK-011";
+        const int holdMs = 600;
+        const int timeoutMs = 1500;
+        var filePath = Path.Combine(_testRoot, "timeout-budget.txt");
+        var fullPath = Path.GetFullPath(filePath);
+        var lockKey = OperatingSystem.IsWindows() ? fullPath.ToLowerInvariant() : fullPath;
+
+        // 外部进程视角：只持有跨进程租约，不占进程内占位。
+        using var externalLease = await CrossProcessLock
+            .AcquireAsync(lockKey, TimeSpan.Zero, CancellationToken.None)
+            .ConfigureAwait(true);
+
+        var claimed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holder = Task.Run(async () => {
+            await InProcessLeaseRegistry
+                .ClaimAsync(lockKey, Timeout.InfiniteTimeSpan, CancellationToken.None)
+                .ConfigureAwait(true);
+            claimed.SetResult();
+            await Task.Delay(holdMs).ConfigureAwait(true);
+            InProcessLeaseRegistry.Release(lockKey);
+        });
+        await claimed.Task.ConfigureAwait(true);
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Func<Task> act = async () => {
+            await using var lease = await NamedMutexMailboxLock
+                .AcquireAsync(filePath, TimeSpan.FromMilliseconds(timeoutMs))
+                .ConfigureAwait(true);
+        };
+        await act.Should().ThrowAsync<TimeoutException>().ConfigureAwait(true);
+        sw.Stop();
+        await holder.ConfigureAwait(true);
+
+        sw.Elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(timeoutMs - 300),
+            "两阶段都要真实等待，不能靠提前失败蒙混过关");
+        sw.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(timeoutMs + 400),
+            "进程内等待已经消耗的时间必须从跨进程阶段的预算里扣掉");
+
+        _output.WriteLine($"[{linkId}] PASSED: {sw.ElapsedMilliseconds}ms <= {timeoutMs}ms budget");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // LINK-012: 继承活动链的后继任务按同链处理
+    // 场景: 外层持锁时 Task.Run 派生的子任务继承活动节点。若父任务等待子任务，
+    // 子任务再等锁就会形成环；因此保守地立即判重入，而不是等满超时。
+    // LINK-006 用 SuppressFlow 构造的才是「另一个 async 流」的正常争用。
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task LINK_012_InheritedFlowChild_RejectedAsSameChain() {
+        const string linkId = "LINK-012";
+        var filePath = Path.Combine(_testRoot, "inherited-flow.txt");
+
+        var outer = await NamedMutexMailboxLock
+            .AcquireAsync(filePath, TimeSpan.FromSeconds(5))
+            .ConfigureAwait(true);
+
+        var failure = await Task.Run(async () => {
+            try {
+                await using var inner = await NamedMutexMailboxLock
+                    .AcquireAsync(filePath, TimeSpan.FromSeconds(10))
+                    .ConfigureAwait(true);
+                return (Exception?)null;
+            } catch (Exception ex) {
+                return ex;
+            }
+        }).ConfigureAwait(true);
+
+        failure.Should().BeOfType<InvalidOperationException>(
+            "继承活动链的后继任务必须快速失败，不能把潜在环等待成 10s 超时");
+        if (failure is null) throw new InvalidOperationException("测试前置失败：未捕获任何异常");
+        failure.Message.Should().Contain("重入");
+        outer.Release();
+
+        _output.WriteLine($"[{linkId}] PASSED: inherited child rejected as same flow");
     }
 
     // ─────────────────────────────────────────────────────────────

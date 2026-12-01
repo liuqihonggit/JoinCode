@@ -14,6 +14,8 @@ namespace AsyncFileLock;
 /// （文件服务、Agent 发现、邮箱 Actor、KV 租约）都得到同一份保护，没有「谁忘了包一层」的缺口。
 /// </para>
 /// <para>日志：获取/释放记录 token 与租约文件路径，多进程竞争时间线可审计。</para>
+/// <para>类型名保留历史命名（内部已无 Mutex、也无 Mailbox）；重命名需动 7 个调用点与多处文档，
+/// 与防死锁收益不相称，故本轮只在此说明，不做机械改名。</para>
 /// </summary>
 public sealed class NamedMutexMailboxLock : IAsyncDisposable {
     private readonly CrossProcessLock? _lease;
@@ -41,9 +43,10 @@ public sealed class NamedMutexMailboxLock : IAsyncDisposable {
     /// <summary>
     /// 异步获取指定文件路径的锁，超时未获取则抛出 <see cref="TimeoutException"/>；
     /// 同一条 async 调用链重入同一路径抛 <see cref="InvalidOperationException"/>（不等待）。
+    /// <para>进程内占位与跨进程租约共享同一个 timeout 预算，不会因为分两阶段而翻倍。</para>
     /// </summary>
     /// <param name="filePath">要锁定的文件路径</param>
-    /// <param name="timeout">获取锁的超时时间</param>
+    /// <param name="timeout">两阶段合计的获取超时上限</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <param name="logger">可选日志记录器</param>
     /// <param name="fs">可选文件系统（默认 PhysicalFileSystem，经 FileSystemFactory）；租约文件写在同一处</param>
@@ -68,9 +71,12 @@ public sealed class NamedMutexMailboxLock : IAsyncDisposable {
         LeaseFlowNode flow) {
         var fullPath = Path.GetFullPath(filePath);
         var lockKey = OperatingSystem.IsWindows() ? fullPath.ToLowerInvariant() : fullPath;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
 
         try {
-            await InProcessLeaseRegistry.ClaimAsync(lockKey, timeout, cancellationToken, flow.ActiveIds()).ConfigureAwait(false);
+            await InProcessLeaseRegistry
+                .ClaimAsync(lockKey, Remaining(timeout, watch), cancellationToken, flow.ActiveIds())
+                .ConfigureAwait(false);
         } catch {
             // 占位没抢到（他人持有或同链重入）：那不是我们的占位，绝不能释放
             flow.Deactivate();
@@ -83,7 +89,9 @@ public sealed class NamedMutexMailboxLock : IAsyncDisposable {
             // （CI 上真实踩到：注入内存 fs 的路径 /test/xx.txt 在 Linux 上连目录都建不出来）。
             CrossProcessLock? lease = null;
             if (fs is null || fs.IsProcessShared) {
-                lease = await CrossProcessLock.AcquireAsync(lockKey, timeout, cancellationToken, logger, fs).ConfigureAwait(false);
+                lease = await CrossProcessLock
+                    .AcquireAsync(lockKey, Remaining(timeout, watch), cancellationToken, logger, fs)
+                    .ConfigureAwait(false);
                 logger?.LogDebug("NamedMutexMailboxLock acquired: {FilePath} token={Token}", fullPath, lease.Token);
             } else {
                 logger?.LogDebug("NamedMutexMailboxLock acquired (进程内): {FilePath}", fullPath);
@@ -95,6 +103,13 @@ public sealed class NamedMutexMailboxLock : IAsyncDisposable {
             flow.Deactivate();
             throw;
         }
+    }
+
+    /// <summary>从统一截止时间里扣除已消耗时间，得到下一阶段还能等待多久。</summary>
+    private static TimeSpan Remaining(TimeSpan timeout, System.Diagnostics.Stopwatch watch) {
+        if (timeout == Timeout.InfiniteTimeSpan) return Timeout.InfiniteTimeSpan;
+        var left = timeout - watch.Elapsed;
+        return left <= TimeSpan.Zero ? TimeSpan.Zero : left;
     }
 
     /// <summary>

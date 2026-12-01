@@ -13,6 +13,13 @@ namespace AsyncFileLock;
 /// </para>
 /// </summary>
 internal sealed class MultiLease : IAsyncDisposable {
+    /// <summary>
+    /// 租约路径去重/排序的比较器 — 必须与底层文件系统一致：
+    /// Windows 大小写不敏感可去重，Linux 上 /A 与 /a 是不同文件，必须各自持锁。
+    /// </summary>
+    internal static StringComparer PathComparer { get; } =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     private readonly IReadOnlyList<NamedMutexMailboxLock> _leases;
     private readonly ILogger? _logger;
     private int _disposed;
@@ -36,8 +43,8 @@ internal sealed class MultiLease : IAsyncDisposable {
         ILogger? logger = null) {
         var ordered = filePaths
             .Select(Path.GetFullPath)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+            .Distinct(PathComparer)
+            .OrderBy(p => p, PathComparer)
             .ToList();
 
         var acquired = new List<NamedMutexMailboxLock>(ordered.Count);

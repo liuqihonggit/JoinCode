@@ -16,7 +16,6 @@
   <Project Path="mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj" />
   <Project Path="param_metadata_generator/ParamMetadata.Generator.csproj" />
   <Project Path="prompt_section_generator/PromptSection.Generator.csproj" />
-  <Project Path="prompt_template_generator/PromptTemplate.Generator.csproj" />
   <Project Path="scenario_generator/Scenario.Generator.csproj" />
   <!-- REMOVED: shared/shared.csproj (no .csproj found) -->
   <Project Path="tool_prompt_generator/ToolPrompt.Generator.csproj" />

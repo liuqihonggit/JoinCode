@@ -9,7 +9,6 @@ namespace Core.Prompts.Templates.Memory;
 /// 正文与全部静态分区来自 <c>resources/prompts/templates/memory/extract_memories.yml</c>，
 /// C# 只负责选择分区、注入工具名与拼装顺序。
 /// </remarks>
-[PromptTemplate(Name = "extract_memories", Category = PromptTemplateCategory.Memory, Description = "记忆提取子代理提示词模板", HasParameters = true)]
 public static class ExtractMemoriesSection {
     private const string ResourceName = "extract_memories";
 

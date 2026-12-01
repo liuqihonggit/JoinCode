@@ -341,7 +341,6 @@ See [docs/README.md](docs/README.md) for the full ADR index.
 | `EnumMetadata.Generator` | `[EnumValue]` → `XxxEnumConstants` + `XxxExtensions` |
 | `McpToolDispatch.Generator` | MCP tool handler registration + `[Register]` DI |
 | `PromptSection.Generator` | Prompt section generation |
-| `PromptTemplate.Generator` | Prompt template generation |
 | `ToolPrompt.Generator` | Tool prompt generation |
 | `CliOption.Generator` | CLI option binding |
 | `AppModule.Generator` | App module registration |

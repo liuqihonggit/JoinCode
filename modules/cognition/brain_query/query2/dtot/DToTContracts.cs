@@ -199,10 +199,22 @@ internal enum DToTNodeKind {
     UserInteraction,
 }
 
-/// <summary>状态机节点定义。</summary>
+/// <summary>状态机节点定义 — 本体里的一个节点：id + 类别 + 行为 + 事实契约 + 转移。</summary>
+/// <param name="Id">节点 id（图内唯一，也是快照里的当前节点）。</param>
+/// <param name="Kind">节点类别（确定性 / 有界 LLM / 唯一允许打断用户）。</param>
+/// <param name="Handler">行为实现名，对应 <see cref="DToTNodeHandlers"/> 注册表；状态机只按它派发。</param>
+/// <param name="Tools">声明使用的工具（供预算/审计读，不参与派发）。</param>
+/// <param name="ToolMode">工具并行模式，可为空。</param>
+/// <param name="TimeoutMs">节点级超时（毫秒），可为空。</param>
+/// <param name="Prompt">有界 LLM 节点的提示词名，可为空。</param>
+/// <param name="MaxTokens">有界 LLM 节点的 token 上限，可为空。</param>
+/// <param name="Inputs">读取的事实。</param>
+/// <param name="Outputs">写出的事实。</param>
+/// <param name="Transitions">按序求值的转移。</param>
 internal sealed record DToTNode(
     string Id,
     DToTNodeKind Kind,
+    string Handler,
     IReadOnlyList<string> Tools,
     string? ToolMode,
     int? TimeoutMs,
@@ -223,10 +235,16 @@ internal sealed record DToTGraph(
     DToTBudget Budget,
     IReadOnlyDictionary<string, DToTNode> Nodes);
 
-/// <summary>图定义 + 换向门策略的加载结果。</summary>
+/// <summary>图定义 + 换向门策略 + 词表 + 文案的加载结果。</summary>
 /// <param name="Graph">状态机图。</param>
 /// <param name="Policy">L2 换向门策略。</param>
-internal sealed record DToTGraphCatalog(DToTGraph Graph, DToTPolicy Policy);
+/// <param name="Keywords">确定性词表（任务语义/检索/意图解析）。</param>
+/// <param name="Texts">用户可见文案。</param>
+internal sealed record DToTGraphCatalog(
+    DToTGraph Graph,
+    DToTPolicy Policy,
+    DToTKeywordCatalog Keywords,
+    DToTTextCatalog Texts);
 
 /// <summary>单条证据 — 每次转移必带，禁止「无证据转移」。</summary>
 /// <param name="NodeId">产证节点。</param>
@@ -325,6 +343,8 @@ internal static class DToTNodes {
     public const string CheckHistory = "dtot.check.history";
     /// <summary>完成度验证。</summary>
     public const string VerifyCompletion = "dtot.verify.completion";
+    /// <summary>缺陷/变更级代码检索（2b/2c）。</summary>
+    public const string VerifyDefect = "dtot.verify.defect";
     /// <summary>意图追问（唯一打断点）。</summary>
     public const string ClarifyIntent = "dtot.clarify.intent";
     /// <summary>意图解析失败后的纯问句兜底。</summary>
@@ -333,4 +353,20 @@ internal static class DToTNodes {
     public const string Echo = "dtot.echo";
     /// <summary>路由决策。</summary>
     public const string Dispatch = "dtot.dispatch";
+}
+
+/// <summary>事实表读取助手 — 类型不符/缺失时返回调用方给的兜底值，不做隐式转换。</summary>
+internal static class DToTFactValues {
+    /// <summary>读取字符串事实。</summary>
+    /// <param name="facts">事实表。</param>
+    /// <param name="key">事实名。</param>
+    /// <param name="fallback">缺失或类型不符时的兜底值。</param>
+    public static string GetString(IReadOnlyDictionary<string, FactValue> facts, string key, string fallback = "") =>
+        facts.TryGetValue(key, out var value) && value.Kind == FactKind.String ? value.StringValue : fallback;
+
+    /// <summary>读取布尔事实。</summary>
+    /// <param name="facts">事实表。</param>
+    /// <param name="key">事实名。</param>
+    public static bool GetBool(IReadOnlyDictionary<string, FactValue> facts, string key) =>
+        facts.TryGetValue(key, out var value) && value.Kind == FactKind.Bool && value.BoolValue;
 }

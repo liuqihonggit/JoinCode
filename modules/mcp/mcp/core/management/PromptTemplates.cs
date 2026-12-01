@@ -5,7 +5,6 @@ namespace McpToolDispatch;
 /// <summary>
 /// MCP 工作流提示词模板集合 — 工作流操作的本地化提示词构建
 /// </summary>
-[PromptTemplate(Name = "mcp_workflow", Category = PromptTemplateCategory.Mcp, Description = "MCP工作流提示词模板集合（执行/计划/代码生成/代码分析/对话）", HasParameters = true)]
 public static class PromptTemplates {
     /// <summary>
     /// 分析类型提示词字典 — 以 AnalysisType 枚举为键，提供只读高效访问

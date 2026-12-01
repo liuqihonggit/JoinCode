@@ -4,7 +4,6 @@ namespace Core.Goal;
 /// <summary>
 /// 续行提示词构建器 — 目标引擎的续行/预算超限提示词
 /// </summary>
-[PromptTemplate(Name = "continuation", Category = PromptTemplateCategory.Goal, Description = "目标续行和预算超限提示词", HasParameters = true)]
 public static class ContinuationPromptBuilder {
     /// <summary>
     /// 构建续行提示词 — 引导 LLM 在预算内继续推进目标，并执行完成审计

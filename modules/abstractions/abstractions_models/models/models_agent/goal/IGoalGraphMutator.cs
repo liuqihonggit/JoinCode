@@ -20,10 +20,12 @@ public interface IGoalGraphMutator {
     /// <summary>
     /// 声明本次换向的根因 artifact；同一节点执行内一次声明即可，后续 AddNode/AddEdge/AddEndNode 均被授权。
     /// </summary>
-    /// <param name="obstacle">受阻事实。</param>
-    /// <param name="rootCause">根因；为空则门拒绝放行。</param>
-    /// <param name="whyNewDirectionAvoidsIt">为什么新方向能绕开该根因。</param>
-    void BeginDirectionChange(string obstacle, string rootCause, string whyNewDirectionAvoidsIt);
+    /// <summary>声明换向 artifact（换向门管控：根因/理由/证据引用齐全，且必须有受阻证据才放行）。</summary>
+    /// <param name="obstacle">受阻事实（同一 obstacle 需重复出现或本节点已失败重试）。</param>
+    /// <param name="rootCause">根因。</param>
+    /// <param name="whyNewDirectionAvoidsIt">新方向为何能绕开根因。</param>
+    /// <param name="evidenceRefs">受阻证据引用（文件:行 / 失败节点 / 重试记录），不得为空。</param>
+    void BeginDirectionChange(string obstacle, string rootCause, string whyNewDirectionAvoidsIt, IReadOnlyList<string> evidenceRefs);
 
     /// <summary>已记录的换向审计序列（本任务累计）。</summary>
     IReadOnlyList<DirectionChange> DirectionChanges { get; }

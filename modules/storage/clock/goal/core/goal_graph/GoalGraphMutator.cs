@@ -49,8 +49,8 @@ internal sealed class GoalGraphMutator : IGoalGraphMutator {
     }
 
     /// <inheritdoc/>
-    public void BeginDirectionChange(string obstacle, string rootCause, string whyNewDirectionAvoidsIt) =>
-        _directionChangeGate.Begin(obstacle, rootCause, whyNewDirectionAvoidsIt);
+    public void BeginDirectionChange(string obstacle, string rootCause, string whyNewDirectionAvoidsIt, IReadOnlyList<string> evidenceRefs) =>
+        _directionChangeGate.Begin(obstacle, rootCause, whyNewDirectionAvoidsIt, evidenceRefs);
 
     /// <inheritdoc/>
     public void AddPlannedNode(string nodeId, GoalNodePayload payload) {

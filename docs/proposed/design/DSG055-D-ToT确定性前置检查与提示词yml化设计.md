@@ -643,7 +643,7 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 | 嵌入声明 | `Abstractions.Primitives.Utils.csproj` 三组 `EmbeddedResource` | `LogicalName` 扁平化为「前缀 + 文件名」→ 跨目录同名即构建失败 |
 | 试点提示词 | `resources/prompts/dtot/clarify_intent.yml` | 按"先单文件验证再推广"纪律，用 D-ToT 真实需要的模板做首个样本 |
 | 加载分层 | `Load(assembly, externalSources)` 纯内存 / `LoadFromDirectory` 才触盘 | 单测不需要临时目录，也不受文件系统影响 |
-| 门禁 | `non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py` + CI 步骤 | 默认模式查 schema/文件名/占位符/孤儿 yml；`--strict` 留待 P2/P3 完成启用 |
+| 门禁 | `non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py` + CI 步骤 | 当前形态：yml 自身校验（schema/文件名/占位符/content-or-blocks）+ 名称全局唯一；特性覆盖率检查已随 ADR 0175 移除 |
 
 ### 12.2 验证证据
 
@@ -651,11 +651,38 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 - 单测：`JccEnvVarTest` 新增 4 个环境变量断言，19 项全绿
 - 门禁正反用例：正常 1 个 yml → OK；注入探针 yml（未声明占位符 + 孤儿）→ 精准报出 2 条并 exit 1（探针已归档 `.xxx/`）
 
-### 12.3 P1 未覆盖（转 P2）
+### 12.3 P1 未覆盖（均已在 §13/§14 处理）
 
-- `[PromptTemplate]` / `[PromptSection]` 内容迁移（P2/P3）——迁移完成后：注册表改为委托 `PromptResourceLoader`、CI 门禁切 `--strict`
-- `PromptTemplateGenerator` 的 `ContentMember` 自动检测废弃，随 P2 一并处理
-- `JccFeatureFlags` 门面迁移：被 NativeTui.Core 零依赖阻塞（§8.5），待单独立项
+- `[PromptTemplate]` / `[PromptSection]` 内容迁移（P2/P3）——已在 §14 收尾：`[PromptTemplate]` 与生成注册表整体移除，yml 成为唯一来源
+- `PromptTemplateGenerator` 的 `ContentMember` 自动检测废弃——已在 §14 随生成器项目一并移除
+- `JccFeatureFlags` 门面迁移：已按 ADR 0174 分层落地（跨层门面下沉 abstractions，TUI 显示开关更名 TuiDisplayFlags）
+
+## 13. 设计偏差修复记录（2026-12-01 复核）
+
+| # | 原偏差 | 修复 | 验证 |
+|---|--------|------|------|
+| 1 | 清单只构造不展示（PASS 分支仅日志） | `DToTPreCheckMiddleware.PublishChecklistIfAny`：PASS 且存在历史命中/意图时，向用户输出「逐条核对」清单，并 `AddSystemMessage` 注入下游模型上下文 | `DefectResume_PublishesChecklistToUserAndPassesThrough` + 真机 4 号场景 |
+| 2 | 2b/2c 只追问不检索代码 | 新增节点 `dtot.verify.defect`：用用户对缺陷/变更的原话做 `git grep` 代码检索，产出 `defect_hits/defect_evidence` 并写入清单第 4 条 | `ResumeWithDefect_RunsCodeProbeAndEchoesEvidence` |
+| 3 | yml 声明 `llm_bounded` 但运行时确定性解析 | yml 改为 `kind: deterministic`、删除 `prompt/max_tokens`、`max_llm_calls: 0`；`clarify_intent.yml` 删除未消费的 content/params，只保留 `questions` | `EmbeddedGraph_LoadsWithAllNodes`、提示词门禁 78 yml 全通过 |
+| 4 | 中途插入要求无状态位（每轮从 S1 重来） | PASS/S3/短路均持久化快照；30 分钟内的非任务输入承接上一轮 `task_description+证据`，以 `\n补充要求: {input}` 合并后重跑 | `SupplementaryInput_CarriesPreviousTaskAndEvidence`、`StaleSnapshot_...` |
+| 5 | 换向门只有「根因非空 + 次数」 | 硬门槛：obstacle 非空、why 非空、`evidenceRefs` 非空，且必须存在确定性受阻证据（同一 obstacle 重复 / 本节点已重试 / 图中有失败节点） | `DirectionChangeGateTests` 13 项（含 4 项新拒绝用例） |
+| 6 | 回边次数注释与实现不一致 | yml 明确注释「全局只允许 1 次回边，第 2 次进入 S2 强制信息充分」 | `MissingEvidence_RetriesHistoryOnlyOnce` |
+| 7 | 第二句才给任务的承接句被判 non_task | 补充要求路径强制 `task_signal=task`，不再因缺动词丢上下文 | `SupplementaryInput_...`（断言 TaskSignal=task） |
+
+## 14. 本体化收尾（2026-12-01，ADR 0175）
+
+§12.3 留下的两条（`[PromptTemplate]` 内容迁移、`PromptTemplateGenerator` 废弃）与「规则在 yml、代码只做解释器」的剩余项一并处理：
+
+| 项 | 改动 | 可检索的文本来源 |
+|---|---|---|
+| 节点执行 | yml 节点新增必填 `handler`；`DToTNodeHandlers` 注册表按名派发，`DToTStateMachine` 删除 `switch (node.Id)`；加载期新增规则 0（handler 未注册即 fail-closed） | `resources/dtot/state_machine.yml`（8 个节点的 handler 一览） |
+| 用户可见文案 | 清单/回显/追问前缀与证据尾注全部移入 blocks，运行时只替换 `{{参数}}`（`DToTTextCatalog`） | `resources/dtot/texts.yml` |
+| 确定性词表 | 任务动词/代码标记/通用词/意图序号与关键词/匹配优先级移入 yml（`DToTKeywordCatalog` 注入 detector/parser/extractor） | `resources/dtot/keywords.yml` |
+| 提示词元数据 | 删除 `PromptTemplate.Generator`、`PromptTemplateAttribute`/`PromptTemplateCategory`/`PromptTemplateGroupAttribute`、12 处标注、5 个 slnx 与 5 个 csproj 引用；生产调用改 `PromptResourceLoader.Default.GetContent(name)` | `resources/prompts/**/*.yml` 的 front matter 即元数据 |
+| 门禁 | `Verify-PromptYamlConsistency.py` 去掉 `--strict/--strict-all` 与特性豁免，改为 yml 自身校验 + 名称全局唯一；CI 同步 | `non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py` |
+
+有意保留：MCP 的 `mcp_workflow` 5 条提示词仍走 `L.T(StringKey)`，因为 `LocalizerInitializer.Core.cs` 里是中英双份内容，迁 yml 会丢英文版本（详见 ADR 0175「替代方案」）。
+
 
 
 

@@ -6,18 +6,26 @@ namespace Core.Tests.Goal.Graph;
 public sealed class DirectionChangeGateTests {
     private static readonly DToTPolicy Policy = new(1, 3, RequireRootCause: true);
 
-    private static GraphExecutionContext CreateContext() => new() {
-        Graph = new GoalGraph {
-            Name = "dtot-gate-test",
-            Dag = new Dag<GoalNodePayload>(),
-            StartNodeId = "node-a",
-            EndNodeIds = FrozenSet.Create("end"),
-        },
-        State = new GoalState { GoalId = "g1", Objective = "test" },
-        ChatHistory = new MessageList(),
-        StateGate = new AsyncGate(),
-        Clock = Mock.Of<IClockService>(),
-    };
+    private static readonly string[] Evidence = ["tests/A.Tests.cs:42 断言失败（2 次重试）"];
+
+    private static GraphExecutionContext CreateContext(bool withFailure = true) {
+        var context = new GraphExecutionContext {
+            Graph = new GoalGraph {
+                Name = "dtot-gate-test",
+                Dag = new Dag<GoalNodePayload>(),
+                StartNodeId = "node-a",
+                EndNodeIds = FrozenSet.Create("end"),
+            },
+            State = new GoalState { GoalId = "g1", Objective = "test" },
+            ChatHistory = new MessageList(),
+            StateGate = new AsyncGate(),
+            Clock = Mock.Of<IClockService>(),
+        };
+        if (withFailure) {
+            context.SetRetryCount("node-a", 1);
+        }
+        return context;
+    }
 
     private static GoalGraphMutator CreateMutator(GraphExecutionContext context, DToTPolicy? policy = null) =>
         new(context, null, policy ?? Policy, "node-a");
@@ -50,10 +58,59 @@ public sealed class DirectionChangeGateTests {
         await using var context = CreateContext();
         var mutator = CreateMutator(context);
 
-        var act = () => mutator.BeginDirectionChange("卡在 X", "   ", "换 Y");
+        var act = () => mutator.BeginDirectionChange("卡在 X", "   ", "换 Y", Evidence);
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*缺少根因*");
         mutator.DirectionChanges.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BeginWithoutEvidenceRefs_IsRejected() {
+        await using var context = CreateContext();
+        var mutator = CreateMutator(context);
+
+        var act = () => mutator.BeginDirectionChange("卡在 X", "根因是 Y", "新方向绕开 Y", []);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*缺少受阻证据引用*");
+    }
+
+    [Fact]
+    public async Task BeginWithoutObstacleOrWhy_IsRejected() {
+        await using var context = CreateContext();
+        var mutator = CreateMutator(context);
+
+        var noObstacle = () => mutator.BeginDirectionChange("  ", "根因", "新方向", Evidence);
+        noObstacle.Should().Throw<InvalidOperationException>().WithMessage("*缺少受阻事实*");
+
+        var noWhy = () => mutator.BeginDirectionChange("卡在 X", "根因", " ", Evidence);
+        noWhy.Should().Throw<InvalidOperationException>().WithMessage("*未说明新方向*");
+    }
+
+    [Fact]
+    public async Task BeginWithoutDeterministicFailureEvidence_IsRejected() {
+        await using var context = CreateContext(withFailure: false);
+        var mutator = CreateMutator(context);
+
+        var act = () => mutator.BeginDirectionChange("卡在 X", "根因是 Y", "新方向绕开 Y", Evidence);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*缺少确定性受阻证据*");
+        mutator.DirectionChanges.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BeginWithRepeatedObstacle_IsAllowedWithoutNodeFailure() {
+        await using var context = CreateContext(withFailure: false);
+        var mutator = CreateMutator(context);
+
+        // 第一次受阻必须已有失败证据；补齐后记录一次，第二次同 obstacle 即算「确定奇异点」
+        context.SetRetryCount("node-a", 1);
+        mutator.BeginDirectionChange("卡在 X", "根因是 Y", "新方向绕开 Y", Evidence);
+        context.SetRetryCount("node-a", 0);
+
+        var second = CreateMutator(context);
+        second.BeginDirectionChange("卡在 X", "根因是 Y", "新方向绕开 Y", Evidence);
+
+        context.DirectionChanges.Should().HaveCount(2);
     }
 
     [Fact]
@@ -61,7 +118,7 @@ public sealed class DirectionChangeGateTests {
         await using var context = CreateContext();
         var mutator = CreateMutator(context);
 
-        mutator.BeginDirectionChange("卡在 X", "根因是 Y", "新方向绕开 Y");
+        mutator.BeginDirectionChange("卡在 X", "根因是 Y", "新方向绕开 Y", Evidence);
         mutator.AddNode("n1", Payload());
         mutator.AddEdge("e1", "n1", "n2");
         mutator.AddEndNode("n2");
@@ -70,6 +127,7 @@ public sealed class DirectionChangeGateTests {
         mutator.DirectionChanges[0].RootCause.Should().Be("根因是 Y");
         mutator.DirectionChanges[0].ChangeIndex.Should().Be(1);
         mutator.DirectionChanges[0].NodeId.Should().Be("node-a");
+        mutator.DirectionChanges[0].EvidenceRefs.Should().ContainSingle();
     }
 
     [Fact]
@@ -79,12 +137,12 @@ public sealed class DirectionChangeGateTests {
 
         for (var index = 1; index <= 2; index++) {
             var mutator = CreateMutator(context, policy);
-            mutator.BeginDirectionChange($"受阻{index}", $"根因{index}", "新方向");
+            mutator.BeginDirectionChange($"受阻{index}", $"根因{index}", "新方向", Evidence);
             mutator.AddNode($"n{index}", Payload());
         }
 
         var rejected = CreateMutator(context, policy);
-        var act = () => rejected.BeginDirectionChange("受阻3", "根因3", "新方向");
+        var act = () => rejected.BeginDirectionChange("受阻3", "根因3", "新方向", Evidence);
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*换向次数超限*");
         context.CoordinatorTerminated.Should().BeTrue("超限即终止循环，转用户确认");
@@ -109,7 +167,7 @@ public sealed class DirectionChangeGateTests {
         await using var context = CreateContext();
         var mutator = CreateMutator(context, new DToTPolicy(1, 3, RequireRootCause: false));
 
-        mutator.BeginDirectionChange("受阻", "", "新方向");
+        mutator.BeginDirectionChange("受阻", "", "新方向", Evidence);
 
         mutator.DirectionChanges.Should().ContainSingle();
     }

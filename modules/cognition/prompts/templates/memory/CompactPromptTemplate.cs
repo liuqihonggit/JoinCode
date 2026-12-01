@@ -8,7 +8,6 @@ namespace Core.Prompts.Templates.Memory;
 /// 正文与各分区来自 <c>resources/prompts/templates/memory/compact.yml</c>；
 /// C# 保留编排职责：前置/正文/收尾顺序、按方向选择模板、清理模型输出。
 /// </remarks>
-[PromptTemplate(Name = "compact", Category = PromptTemplateCategory.Memory, Description = "上下文压缩提示词模板，生成对话摘要", HasParameters = true)]
 public static class CompactPromptTemplate {
     private const string ResourceName = "compact";
 

@@ -4,7 +4,6 @@ namespace Core.Prompts.Templates.Memory;
 /// <summary>
 /// 会话记忆提示词模板 - 用于更新会话笔记
 /// </summary>
-[PromptTemplate(Name = "session_memory", Category = PromptTemplateCategory.Memory, Description = "会话记忆更新提示词模板", HasParameters = true)]
 public static class SessionMemoryPromptTemplate {
     private const int MaxSectionLength = 2000;
     private const int MaxTotalSessionMemoryTokens = 12000;

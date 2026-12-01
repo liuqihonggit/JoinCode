@@ -1,23 +1,13 @@
 // JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Dream.Tests;
 
+/// <summary>记忆整合提示词 — 正文与元数据都来自 yml 提示词目录。</summary>
 public class DreamPromptTemplatesTests {
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
-    [Fact]
-    public void GetAllTemplates_ContainsConsolidation() {
-        var templates = DreamPromptTemplates.GetAllTemplates().ToList();
-
-        var consolidation = templates.FirstOrDefault(t => t.Name == "dream_consolidation");
-        consolidation.Should().NotBeNull();
-        consolidation!.Category.Should().Be("Dream");
-        consolidation.HasParameters.Should().BeTrue();
-    }
-
     [Fact]
     public void GetContent_ReturnsRawYmlContentForParameterizedTemplate() {
-        var content = DreamPromptTemplates.GetContent("dream_consolidation");
+        var resource = JoinCode.Abstractions.Utils.PromptResourceLoader.Default.GetRequired("dream_consolidation");
 
-        content.Should().NotBeNull();
-        content.Should().Contain("{{memory_root}}");
+        resource.Category.Should().Be("dream");
+        resource.Content.Should().Contain("{{memory_root}}");
     }
 }

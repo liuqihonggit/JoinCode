@@ -3,7 +3,6 @@ namespace JoinCode.Dream;
 /// <summary>
 /// 提示词构建器 - 构建记忆整合的4阶段提示词
 /// </summary>
-[PromptTemplate(Name = "dream_consolidation", Category = PromptTemplateCategory.Dream, Description = "记忆整合4阶段提示词", HasParameters = true)]
 public static class ConsolidationPrompt {
     /// <summary>记忆入口文件名</summary>
     public const string EntrypointName = "MEMORY.md";

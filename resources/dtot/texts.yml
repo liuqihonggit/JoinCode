@@ -1,0 +1,31 @@
+id: dtot-texts
+version: 1
+
+# D-ToT 用户可见文案 — 运行时只做 {{参数}} 替换，改文案不需要动 C#。
+# 清单/回显的「逐条可见」由这些块渲染，保证 AI 与用户看到的是同一份文本。
+blocks:
+  supplement_prefix: "补充要求: "
+
+  history_evidence_empty: "关键词为空，未做历史检索"
+  history_evidence_line: "- {{source}}: {{hits}} 条命中"
+  history_evidence_refs: "（{{refs}}）"
+
+  clarify_retry_prefix: |
+    未能识别上一条回复。请直接回复 1 / 2 / 3，或使用 purpose / defect / requirement_change。
+  clarify_evidence_footer: "\n\n当前证据：\n{{evidence}}"
+  clarify_unknown_answer: "回答无法识别，按 purpose 处理"
+  clarify_turns_exhausted: "追问次数已用尽，按 purpose 处理"
+
+  checklist_history: "1. 任务是否已实现过：{{verdict}}"
+  checklist_history_hit: "✅ 有历史痕迹"
+  checklist_history_miss: "❌ 未命中"
+  checklist_evidence: "   证据：{{refs}}"
+  checklist_completion: "2. 完成度：{{verdict}}"
+  checklist_intent: "3. 用户意图：{{intent}}"
+  checklist_defect: "4. 缺陷/变更相关代码：{{evidence}}"
+
+  echo_header: >-
+    [D-ToT 前置检查] 该任务已有实现痕迹，本轮未调用模型重新规划。
+  echo_reason: "\n依据：{{reason}}"
+  echo_footer: >-
+    如需继续，请直接说明具体缺陷（defect）或技术要求变更（requirement_change）。

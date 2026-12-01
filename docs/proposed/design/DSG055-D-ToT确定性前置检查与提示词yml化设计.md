@@ -1,0 +1,579 @@
+# DSG055 — D-ToT 确定性前置检查状态机 + 提示词 yml 化全量改造
+
+> 状态：proposed
+> 日期：2026-12-01
+> 关联：ADR 0097（Workflow 检查点续跑）、ADR 0137（16 域就近隔离）、ADR 0086（核心技术选型）
+
+## 0. 背景与问题
+
+### 0.1 用户观察到的两个问题
+
+1. **已实现任务被重新规划**：多轮对话中第二句才给出任务时，模型缺乏"该任务已实现过"的感知，热心写规划却不去检索 git 历史 / 文档历史 / 代码现状。这是模型能力曲线上的**确定性需求拐点**——需要一个确定性结构弥补，而不是靠模型自觉。
+2. **ToT 有害性**：模型遇阻力就换搜索空间（"让我换个方向"），不解析背后原因。换向（奇异点）必须被门控：只有确定性边界处才允许出现。
+
+### 0.2 设计定义
+
+**D-ToT = 把思维树 ToT 实现为确定性状态机（DAG 形态）**：
+
+- ToT 本质是 TODO 任务表，按 DAG 处理；
+- 状态机本身是 DAG，节点转移全部是**可判定谓词**（非 LLM 自由发挥）；
+- 任务未确定前先走**前置检查链**（是否已实现过 → 是否已完成 → 用户重提目的 → 快速回显），逐条暴露、逐条打勾、全程不允许用户插入干预；
+- 追问只发生在**状态机显式声明的确定边界**（呼应"在该插入的时候打断"），不是任意时刻。
+
+## 1. 现状盘点（代码探索结果）
+
+### 1.1 提示词体系现状
+
+| 机制 | 规模 | 形态 | 位置 |
+|------|------|------|------|
+| `[PromptTemplate]` | 11 个静态类 | C# 字符串字面量 + `$""` 内插，源码生成器 `PromptTemplateGenerator` 扫描特性生成注册表（`GetContent(name)` switch） | `modules/cognition/prompts/templates/`、`modules/storage/clock/goal/infrastructure/`、`modules/mcp/mcp/core/management/`、`modules/services/dream/models/` 等 |
+| `[PromptSection]` | 40+ 个静态类 | C# 代码动态拼装（StringBuilder / items 循环），`SystemPromptSection.Cached` | `modules/cognition/prompts/sections/{system,workflow,tools,rules}/` |
+| yml 提示词文件 | **0 个** | — | — |
+
+属性定义：`modules/abstractions/abstractions_primitives_attributes/src/PromptTemplateAttribute.cs`（Name / Category / Description / ContentMember / HasParameters）。
+
+### 1.2 可复用基建（已确认存在）
+
+| 需求 | 现有实现 | 位置 |
+|------|---------|------|
+| DAG 图执行 | GoalGraphEngine（事件驱动、Agent/函数/Join 节点、`RegisterFunction`） | `modules/storage/clock/goal/core/goal_graph/GoalGraphEngine.cs` |
+| DAG + 断点续跑 | WorkflowTask（Dag 模式 + WorkflowStateStore 原子快照） | `modules/storage/scheduling/tasks/core/WorkflowTask.cs` |
+| L0 挂载点 | QueryEngine middleware 管道（`-p` 链路必经） | `modules/cognition/brain_query/query2/token_budget/core/QueryEngine.cs` L114-L156 |
+| 循环观察 | LoopObservationHandler + RetryHandler | GoalGraphEngine.cs L79-L84 |
+| 完成审计提示词 | ContinuationPromptBuilder（已含 "Avoid repeating work already done" + 完成审计协议） | `modules/storage/clock/goal/infrastructure/ContinuationPromptBuilder.cs` L27-L52 |
+| **yml 嵌入资源模式** | EmbeddedResource + LogicalName（policies / profiles / node.yaml） | `modules/apps/cli/JoinCode.csproj` L57-L58、`modules/composition/composition/Composition.csproj` L49-L51 |
+| **手写 YAML 解析 + 外部覆盖** | NodeProfileLoader（`JCC_PROFILE_DIR` 同名整体覆盖，fail-closed） | `modules/composition/composition/node_registry/profile/NodeProfileLoader.cs` |
+| 三路检索工具 | 内置 grep、git 检索（MCP009）、vault_memdir 记忆 | — |
+| 功能开关 | JccFeatureFlags 门面 + JccFeatureFlag 枚举 | 项目规则"开关优先" |
+
+### 1.3 确认缺口
+
+- **L0 前置检查完全不存在**：QueryEngine 管道现只有 ApiKeyCheck 类门禁，无"任务是否已实现过"检查——问题 0.1-1 的根因。
+- **L2 只有观察没有门控**：LoopObservationHandler 能检测循环，但"换向需根因证据 + 次数上限"的强制门不存在。
+- **提示词全部硬编码在 C#**：改一个字要重编译；无法像 profiles 一样外部覆盖调优。
+
+## 2. D-ToT 状态机节点与属性设计
+
+### 2.1 节点通用属性 schema
+
+每个节点必须声明以下属性（构成 `DToTNodeDefinition`，序列化为 yml）：
+
+| 属性 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `NodeId` | string | ✅ | 全局唯一，前缀 `dtot.`（如 `dtot.check.history`） |
+| `Kind` | enum | ✅ | `Deterministic`（纯工具，无 LLM）/ `LlmBounded`（有界 LLM 调用）/ `UserInteraction`（ask_user） |
+| `Inputs` | list | ✅ | 消费的证据/上下文类型（引用上游节点 Output 名） |
+| `Tools` | list | ❌ | 绑定的确定性工具（Deterministic 节点必填） |
+| `Outputs` | list | ✅ | 产出的证据类型名 |
+| `Transitions` | dict | ✅ | `可判定谓词描述 → 目标 NodeId`；禁止"模型自行判断" |
+| `PromptTemplate` | string | ❌ | 绑定的 yml 提示词模板名（仅 LlmBounded 节点） |
+| `EvidenceRequired` | bool | ✅ | 转移是否必须携带证据 artifact（所有 Deterministic 节点为 true） |
+| `Timeout` | duration | ✅ | 节点级超时，超时即走 fallback 转移 |
+| `MaxTokens` | int | ❌ | LlmBounded 节点的 LLM 调用预算上限 |
+
+### 2.2 六节点状态机（L0 前置检查）
+
+```
+S0 receive ──► S1 check_history ──► S2 verify_completion ──► S3 clarify_intent ──► S4 echo ──► S5 dispatch
+                    │                                                │
+                    └────── 无命中: 直跳 S4（标记"新任务"） ──────────┘
+```
+
+| 节点 | Kind | 输入 | 工具 | 输出 | 转移（全部可判定） |
+|------|------|------|------|------|------|
+| **S0** `dtot.receive` | Deterministic | 用户消息 | — | `TaskDescription` | 消息含任务语义 → S1（语义判定用轻量规则：动词+宾语+路径/功能词，不调 LLM） |
+| **S1** `dtot.check.history` | Deterministic | TaskDescription | ① git log 关键词检索 ② `docs/implemented`+`docs/proposed` 全文检索 ③ vault_memdir 记忆检索（三路并行） | `HistoryEvidence[]`（每条含 source/query/hits/confidence） | 任一路 hits ≥ 1 → S2；三路全空 → S4（标记 `isNewTask`） |
+| **S2** `dtot.verify.completion` | Deterministic | HistoryEvidence + TaskDescription | grep 定位实现代码 + 测试文件存在性检查 | `CompletionVerdict`（`fully / partial / absent`） | verdict ≠ absent → S3；absent → S4 |
+| **S3** `dtot.clarify.intent` | LlmBounded + UserInteraction | HistoryEvidence + CompletionVerdict | 提示词模板 `dtot.clarify_intent`（见 §4）做三分支判定 → **一次性批量 ask_user** | `IntentClarification`（`purpose` / `defect` / `requirement_change` + 用户补充信息） | 用户答复完整 → S4；答复矛盾 → 重新追问（上限 2 次） |
+| **S4** `dtot.echo` | Deterministic | 全部上游证据 | — | `EchoChecklist`（逐条打勾清单：每项 = 检查项 + 证据引用 + ✅/❌） | 信息足够 → S5；信息不足（证据引用为空 ≥ 1 项）→ 回 S1 补检索（上限 1 次） |
+| **S5** `dtot.dispatch` | Deterministic | EchoChecklist | — | 路由决策 | isNewTask=true → 放行 L1 DAG 执行；否则 → 生成"现状回显 + 差异确认"答复（不重新规划） |
+
+**关键设计约束**：
+
+1. **LLM 只出现在 S3**，且是有界调用（提示词模板固定 + MaxTokens 上限 + 输出必须是三选一枚举 + 理由，解析失败即降级为 ask_user 全量追问）。
+2. **S3 是唯一允许打断用户的节点**——多轮对话中的"插入"收拢到确定边界，保证其余链路的连续性可验证、可作为新语料。
+3. **证据绑定**：每次转移携带 `EvidenceRecord { nodeId, source, query, hits, timestamp }`，落盘到状态快照。
+4. **状态快照**：`dtot_{taskId}.state.json`，复用 ADR 0097 WorkflowStateStore 的原子快照模式；断点可续跑，全程可审计。
+
+### 2.3 L1（复用，不改）
+
+GoalGraphEngine / WorkflowTask 原样复用。D-ToT 状态机是 DAG 的线性特例，S5 放行后由现有目标图/工作流接管。
+
+### 2.4 L2 奇异点门控（换向规则）
+
+在 LoopObservationHandler / RetryHandler 之上新增**换向门**，三条硬规则：
+
+1. **换向只允许发生在 DAG 节点边界**——节点执行中途不得放弃；
+2. **换向前必须产出根因分析 artifact**（`DirectionChange { reason, evidence, whyNewDirection }`），无 artifact 门不放行——直接对应"遇阻力解析背后原因，而不是换搜索空间"；
+3. **换向次数上限**（默认 3 次/任务，走 JccFeatureFlags 可配），超限即停，转 ask_user。
+
+每次换向记入状态快照，构成审计语料（后续可统计模型的换向倾向）。
+
+### 2.5 形态：API 层 vs Agent 层
+
+- **状态机本体（S0-S5 转移逻辑）放模型服务 API 层**：确定性、可缓存、无 LLM 依赖（S3 除外），可被多 Agent 复用；
+- **Agent 层只做两件事**：渲染 EchoChecklist（逐条打勾的 UI）、执行 S3 的 ask_user 交互包装；
+- 项目内落地形态：`DToTPreCheckMiddleware`（实现 `IQueryMiddleware`，挂 QueryEngine 管道，ApiKeyCheck 之后）+ `DToTStateStore`。
+
+## 3. 提示词 yml 化全量改造
+
+### 3.1 目标目录树
+
+```
+resources/prompts/
+├── templates/                      # [PromptTemplate] 11 个迁移
+│   ├── memory/
+│   │   ├── session_memory.yml
+│   │   ├── compact.yml
+│   │   ├── extract_memories.yml
+│   │   └── magic_docs.yml
+│   ├── system/
+│   │   ├── baseline_survey.yml
+│   │   └── prompt_suggestion_filter.yml
+│   ├── goal/
+│   │   └── continuation.yml
+│   ├── dream/
+│   │   └── consolidation.yml
+│   ├── mcp/
+│   │   └── mcp_management.yml      # PromptTemplates.cs 拆出
+│   ├── plan/
+│   │   └── plan_prompts.yml        # PlanPrompts.cs 拆出（含多个则拆多文件）
+│   └── skill/
+│       └── code_prompts.yml        # CodePrompts.cs 拆出
+├── sections/                       # [PromptSection] 40+ 个迁移（一文一件）
+│   ├── system/    # tone.yml, language.yml, environment.yml ...
+│   ├── workflow/  # doing_tasks.yml, coding_philosophy.yml ...
+│   ├── tools/     # tools.yml, mcp_server.yml ...
+│   └── rules/     # verification.yml, glob_rules.yml ...
+└── dtot/                           # D-ToT 新增提示词（直接用新体系）
+    ├── clarify_intent.yml
+    └── history_classifier.yml
+```
+
+### 3.2 yml 文件格式 spec
+
+**命名硬约束**：`name` 必须等于文件名（不含扩展名），且全局唯一、只允许小写字母/数字/下划线。
+原因：内嵌资源 `LogicalName` 统一扁平化为「前缀 + 文件名」，文件名与 `name` 不一致会让外部覆盖与注册表查找错位；跨目录重名会在构建期直接失败。
+
+```yaml
+# resources/prompts/templates/memory/session_memory.yml
+name: session_memory            # 唯一标识，必须等于文件名
+kind: template                  # 必填：template / section / dtot
+category: memory                # 可选：业务分类
+description: 会话记忆更新提示词模板
+version: 1                      # 内容版本号，改内容必递增
+params:                         # 声明参数（无参模板省略本节）
+  - notes_path
+  - current_notes
+content: |
+  重要：此消息和这些说明不是实际用户对话的一部分……
+  文件 {{notes_path}} 已为你读取。以下是其当前内容：
+  <current_notes_content>
+  {{current_notes}}
+  </current_notes_content>
+  ……（正文整体从 C# 迁移）
+```
+
+规则：
+
+1. **占位符语法 `{{param}}`**——与 C# 内插解耦；未声明的占位符在加载期报错（fail-closed）。
+2. **AOT 约束**：**不引入新依赖** —— 仓库已内置 `YamlDotNet 18.1.0`（`Directory.Build.props`），`Abstractions.Primitives.Utils` 已在用其表示模型（`YamlStream`，无 DTO 反射绑定）解析 `orders.yaml`。共用读取器 `SimpleYaml` 沿用同一方式，AOT 安全；禁止做 DTO/特性绑定式反序列化。
+3. **复杂动态拼装**（如 `ToneSection` 的 items 循环、`SessionMemoryPromptTemplate.BuildSessionMemoryUpdatePrompt` 的分节提醒拼接）：yml 只存**静态正文骨架与条目列表**，C# 侧保留渲染/编排方法，从 yml 读取后填充——代码负责逻辑，yml 负责内容。
+4. **双语渐进**：首版单语（保持现状中文），后续按项目全球化策略加 `content.en` 字段，不在本设计展开。
+
+### 3.3 加载器与注册表改造
+
+**新增 `SimpleYaml` + `PromptResourceLoader`**（落位 `modules/abstractions/abstractions_primitives_utils/src/`，不放新项目）：
+
+- 为什么在 Utils：`Abstractions.Primitives` 聚合 Utils，而 `Abstractions` → `Primitives`，clock / cognition / mcp / services 全部经此可达；Utils 已依赖 YamlDotNet（`orders.yaml`）且 `IsAotCompatible`，无需新增包
+- 嵌入前缀：`JoinCode.Prompts.Templates.` / `JoinCode.Prompts.Sections.` / `JoinCode.Prompts.DTot.`（`LogicalName` 扁平化为前缀 + 文件名）
+- 启动时扫描 → 解析校验 → `FrozenDictionary<string, PromptResource>`
+- **外部覆盖**：`JCC_PROMPT_DIR` 环境变量，同名整体覆盖（调提示词不用重编译，fail-closed 解析失败即抛错）
+- **不触盘分层**：`Load(assembly, externalSources)` 接收已读好的内容（纯内存，便于单测）；`LoadFromDirectory` 才做 IO
+- 缓存：`Lazy<PromptResourceCatalog>`，首次使用时加载一次
+
+**源码生成器 `PromptTemplateGenerator` 改造**：
+
+- 保留 `[PromptTemplate]` 特性作为**调用点强类型标记**（消费方按名称查找的体验不变）；
+- 废弃 `ContentMember` 自动检测——内容一律来自 yml；
+- 生成器的 `GetContent(name)` switch 改为委托 `PromptResourceLoader.GetContent(name)`；
+- 新增**构建期一致性门禁**（脚本，30 秒内）：特性声明的 Name 集合 ≡ yml 文件 name 集合，缺一即红——防"写了特性没写 yml"或反之。
+
+**csproj 嵌入声明**（每个含提示词的项目）：
+
+```xml
+<EmbeddedResource Include="$(RepoRoot)resources/prompts/templates/memory/session_memory.yml"
+                  LogicalName="JoinCode.Prompts.Templates.memory.session_memory.yml" />
+```
+
+### 3.4 全量迁移阶段（渐进式，每阶段编译+测试+commit）
+
+| 阶段 | 内容 | 验证 |
+|------|------|------|
+| P1 基建 | SimpleYamlParser 抽取共用 + PromptResourceLoader + yml 格式门禁 + `JccFeatureFlags.PromptExternalDir` 开关 + JCC_PROMPT_DIR 覆盖 | 单元测试：加载/占位符校验/覆盖/解析失败 fail-closed |
+| P2 templates 迁移 | 11 个 `[PromptTemplate]` 类内容迁 yml；HasParameters 类保留编排方法、正文换 `{{param}}`；删 C# 字符串 | 每迁移一个：现有测试改绿 + 全量编译 |
+| P3 sections 迁移 | 40+ 个 `[PromptSection]` 迁 yml（一文一件）；ToneSection 类 items 拼接改为 yml 条目 + 渲染 | 系统提示词组装快照测试：迁移前后逐字节等价（除声明变更） |
+| P4 D-ToT 接入 | dtot/ 两个新模板 + DToTPreCheckMiddleware 挂 QueryEngine 管道 | E2E：已实现任务重提 → 回显而非重新规划 |
+| P5 L2 换向门 | DirectionChange artifact + 次数上限 + LoopObservationHandler 接线 | 单元 + 手动 exe 验收 |
+
+**跨域纪律**：P2/P3 触及 abstractions/generators（共享契约），每阶段收尾跑 `Build-AllDomains.ps1` 全仓编译；改 `PromptTemplateAttribute` 后先 `grep` 数实现方再信接口项目绿（CI #959 教训）。
+
+**不做后向兼容**：迁移完成即删 C# 侧旧字符串与 `ContentMember` 检测逻辑，不留双读。
+
+## 4. D-ToT × yml 化交叉点
+
+D-ToT 节点属性 `PromptTemplate` 直接引用 yml 模板名（`clarify_intent` → `resources/prompts/dtot/clarify_intent.yml`，名字必须等于文件名）。S3 三分支判定提示词：
+
+```yaml
+name: clarify_intent
+kind: dtot
+category: plan
+description: D-ToT S3 意图追问三分支判定（有界调用，输出必须是三选一枚举+理由）
+version: 1
+params:
+  - task_description
+  - history_evidence
+  - completion_verdict
+content: |
+  用户重新提出了一个已存在实现的任务。基于以下证据判定用户意图，输出必须是以下三项之一：
+  - purpose: 用户想了解现状/验证实现
+  - defect: 用户发现了缺陷需要修复
+  - requirement_change: 技术要求发生变化
+  ……
+```
+
+## 5. 验收表（四列强制钩子）
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| SimpleYaml（`src/yaml/SimpleYaml.cs`） | PromptResourceLoader / 后续 DToT 图加载 | ✅ | ⏳ P1 单测通过 |
+| PromptResourceLoader + PromptResourceCatalog（嵌入 + `JCC_PROMPT_DIR` 覆盖 + 占位符/重名/文件名校验） | 所有提示词消费方（P2 起接线） | ✅ | ⏳ P1 13 项单测通过 |
+| yml 一致性门禁 `Verify-PromptYamlConsistency.py`（孤儿 + schema + `--strict` 覆盖率） | non_deliverables_tools/scripts 门禁链 | ✅ | ⏳ 正反用例已验证（探针 yml 被正确拦下） |
+| `JccEnvVar` 四项（`JCC_PROMPT_DIR`/`JCC_DTOT`/`JCC_DTOT_STATE_DIR`/`JCC_DTOT_DIR`） | PromptResourceLoader、P4 D-ToT | ✅ | ⏳ P1 单测通过 |
+| `[PromptTemplate]` 11 个 yml 化 | llm/cognition/mcp/services/storage 各消费点 | ❌ | ❌ |
+| `[PromptSection]` 40+ yml 化 | 系统提示词组装（SystemPromptSection） | ❌ | ❌ |
+| DToTNodeDefinition 状态机（S0-S5 + 快照） | DToTPreCheckMiddleware（QueryEngine 管道） | ❌ | ❌ |
+| 谓词求值器（12 个 op）+ DToTGraphValidator（5 条校验） | 状态机 yml 加载期校验、运行期转移 | ❌ | ❌ |
+| `resources/dtot/state_machine.yml` + `policy.yml`（嵌入 + `JCC_DTOT_DIR` 覆盖） | DToTPreCheckMiddleware | ❌ | ❌ |
+| DToTStateStore（`{sessionDir}/dtot/{stateId}.json` 原子写） | S3 跨轮恢复、L2 换向审计 | ❌ | ❌ |
+| JccFeatureFlags 门面迁移（阻塞：NativeTui.Core 零依赖，见 §8.5） | D-ToT 及后续跨层开关 | ⛔ 待决策 | ❌ |
+| L2 换向门（DirectionChange + 上限） | LoopObservationHandler / RetryHandler | ❌ | ❌ |
+
+> 已验收列统一走 ADR 0080 手动 exe 验收（真实运行非 mock）：P4 用 `jcc -p "实现XX功能"`（该功能已在 docs/implemented 有记录）验证回显而非重新规划。
+
+## 6. 开放问题（待用户逐项决策；推荐决议见 §8.9）
+
+1. **S0 任务语义判定**：纯规则判定（动词+路径词）会有漏判，是否允许 S0 也用一次有界 LLM 调用兜底？（建议：首版纯规则 + 未命中直接放行旧链路，漏判代价只是不走 D-ToT，无破坏性）
+2. **P3 系统提示词快照等价测试**：40+ section 迁移的回归基线怎么取——迁移前先落一份快照测试，还是逐 section 比对？（建议：先落快照）
+3. **`dtot_{taskId}.state.json` 落盘位置**：会话目录隔离（同 GoalEngine 的 `{baseDir}/{sessionId}/`）还是独立目录？
+
+## 7. 决策记录
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: L0 状态机挂 QueryEngine middleware 管道而非 NonInteractiveModeRunner step -->
+<!-- 原因: -p 链路实际走 QueryEngine（2026-11-17 打点考古已证实 LLMInvocationHandler 不是入口），挂管道对交互/非交互两种形态都生效 -->
+<!-- 替代方案: NonInteractive Step 链（只覆盖非交互）、独立 CLI 命令（需用户手动触发，违背确定性目标） -->
+<!-- 验证: 设计阶段，待 P4 落地打点验证 -->
+
+## 8. 详细契约设计（深化）
+
+### 8.1 状态机定义文件 —— 与提示词同为 yml、但不放 prompts 目录
+
+提示词 yml 管"模型看到什么文字"，状态机 yml 管"机器怎么转移"，两者职责不同，目录分离：
+
+```
+resources/
+├── prompts/          # 模型内容（§3）
+└── dtot/
+    ├── state_machine.yml   # D-ToT 图定义（节点 + 结构化谓词）
+    └── policy.yml          # L2 换向门阈值（次数上限/证据必填/超时）
+```
+
+`resources/dtot/state_machine.yml`（完整版）：
+
+```yaml
+id: dtot-precheck
+version: 1
+entry: dtot.receive
+budget:
+  total_ms: 3000            # 整机确定性预算，超时直接放行 L1
+  max_llm_calls: 1          # 只有 S3 允许一次有界调用
+  max_turns_at_s3: 2        # S3 追问最多跨 2 轮，超限降级为直接回显
+
+nodes:
+  - id: dtot.receive
+    kind: deterministic
+    outputs: [task_description, task_signal]
+    transitions:
+      - when: { fact: task_signal, op: eq, value: "task" }
+        to: dtot.check.history
+      - when: { fact: task_signal, op: eq, value: "non_task" }
+        to: __pass__            # 非任务消息（闲聊/追问细节）直接放行旧链路
+
+  - id: dtot.check.history
+    kind: deterministic
+    tools: [git_log_search, docs_fulltext_search, memory_search]
+    tool_mode: parallel
+    timeout_ms: 1500
+    outputs: [history_hits, history_evidence, history_sources]
+    transitions:
+      - when: { fact: history_hits, op: gt, value: 0 }
+        to: dtot.verify.completion
+      - when: { fact: history_hits, op: eq, value: 0 }
+        to: dtot.echo            # 标记 is_new_task=true
+
+  - id: dtot.verify.completion
+    kind: deterministic
+    tools: [symbol_grep, test_file_probe]
+    timeout_ms: 1000
+    inputs: [task_description, history_evidence]
+    outputs: [completion_verdict, completion_evidence]
+    transitions:
+      - when: { fact: completion_verdict, op: in, value: ["fully", "partial"] }
+        to: dtot.clarify.intent
+      - when: { fact: completion_verdict, op: eq, value: "absent" }
+        to: dtot.echo            # 历史文档提到但代码已不存在：按新任务处理
+
+  - id: dtot.clarify.intent
+    kind: llm_bounded
+    prompt: dtot.clarify_intent
+    max_tokens: 512
+    inputs: [task_description, history_evidence, completion_verdict]
+    outputs: [intent_kind, intent_reason]
+    transitions:
+      - when: { fact: intent_kind, op: in, value: ["purpose", "defect", "requirement_change"] }
+        to: dtot.echo
+      - when: { fact: parse_ok, op: eq, value: false }
+        to: dtot.clarify.fallback   # 输出不合枚举：转纯问句
+
+  - id: dtot.clarify.fallback
+    kind: user_interaction
+    outputs: [intent_kind]
+    transitions:
+      - when: { fact: intent_kind, op: not_empty }
+        to: dtot.echo
+
+  - id: dtot.echo
+    kind: deterministic
+    inputs: [history_evidence, completion_verdict, intent_kind]
+    outputs: [echo_checklist, info_sufficient]
+    transitions:
+      - when: { fact: info_sufficient, op: eq, value: true }
+        to: dtot.dispatch
+      - when: { fact: info_sufficient, op: eq, value: false }
+        to: dtot.check.history    # 补检索，全局仅允许 1 次回边
+
+  - id: dtot.dispatch
+    kind: deterministic
+    inputs: [is_new_task, intent_kind, echo_checklist]
+    transitions:
+      - when: { fact: is_new_task, op: eq, value: true }
+        to: __pass__              # 新任务：正常进入 L1 DAG / 旧链路
+      - when: { fact: intent_kind, op: eq, value: "purpose" }
+        to: __short_circuit_echo__  # 现状回显，不调用 LLM 规划
+      - when: { fact: intent_kind, op: in, value: ["defect", "requirement_change"] }
+        to: __pass__              # 带确认意见进入 L1
+```
+
+保留字：`__pass__`（放行旧链路）、`__short_circuit_echo__`（确定性短路回显）、`__fail_open__`（任何异常超时统一落此）。
+
+### 8.2 谓词 DSL —— 结构化三字段，禁止字符串表达式
+
+**决策**：转移条件用 `{ fact, op, value }` 结构化三元组，**不实现表达式解析器**。理由：AOT 安全（无 `dynamic`/反射/脚本引擎）、可穷举单测、加载期即可校验 `fact` 是否由上游 `outputs` 声明（fail-closed，防"引用了没人产出的变量"）。
+
+```
+op 枚举（全量，不扩展）：
+eq | ne | gt | gte | lt | lte | in | not_in | is_empty | not_empty | exists | not_exists
+```
+
+求值器签名：`bool Evaluate(Predicate p, IReadOnlyDictionary<string, FactValue> facts)`，`FactValue` 为 `string | int | bool | string[]` 的轻量联合（用 struct + Kind 枚举，不用 `object`，AOT 友善）。
+
+加载期校验（`DToTGraphValidator`）：
+1. `entry` 节点存在、所有 `to:` 目标存在（或为保留字）；
+2. 每条 `when.fact` 必须在该节点或其祖先的 `outputs` 中声明；
+3. 同一节点内谓词不得重叠到不可判定（对枚举型 fact 做穷尽性检查：必须覆盖全部取值或有 fallback）；
+4. 回边计数 ≤ 1（`dtot.echo → dtot.check.history` 唯一一条）；
+5. 图中不存在环（除声明的回边）。
+
+### 8.3 DTO 契约（AOT：JsonContext + RelaxedJsonSerializer，ADR 0133）
+
+```csharp
+// 单条证据 —— 每次转移必带，禁止"无证据转移"
+internal sealed record EvidenceRecord(
+    string NodeId,        // 产证节点
+    string Source,        // git | docs | memory | code | test
+    string Query,         // 实际执行的检索式/命令（可复现）
+    int HitCount,         // 命中条数
+    string[] TopRefs);    // 前 N 条 文件:行号 / commit hash
+
+internal enum CompletionVerdict { Absent, Partial, Fully }
+internal enum IntentKind { Unknown, Purpose, Defect, RequirementChange }
+
+internal sealed record EchoChecklistItem(
+    string CheckName,     // "任务是否已实现过"
+    string Verdict,       // 一行结论
+    EvidenceRecord[] Evidence,
+    bool Passed);
+
+internal sealed record DirectionChange(      // L2 换向 artifact
+    string NodeId,
+    string Obstacle,                          // 受阻事实
+    string RootCause,                         // 必须解析出的原因（空 = 门不放行）
+    string WhyNewDirectionAvoidsIt,
+    int ChangeIndex);                         // 第几次换向
+
+internal sealed record DToTStateSnapshot(
+    string SessionId,
+    string StateId,
+    string CurrentNodeId,
+    Dictionary<string, FactValue> Facts,
+    List<EvidenceRecord> Evidence,
+    List<DirectionChange> DirectionChanges,
+    int S3Turns,
+    DateTimeOffset UpdatedAt);
+```
+
+落盘：`RelaxedJsonSerializer.Serialize(snapshot, DToTJsonContext.Default.DToTStateSnapshot)`，原子写（temp + move），模式与 [WorkflowStateStore.cs](file:///d:/project/w1/modules/storage/scheduling/storage/WorkflowStateStore.cs#L38-L58) 一致。
+
+### 8.4 中间件集成契约
+
+管道是 profile 数据驱动的，**接线零代码改动**：
+
+`resources/profiles/base.yaml` 的 `query-pipeline.nodes` 插入：
+
+```yaml
+      - id: dtot-precheck-mw
+        priority: 150        # 在 crash-snapshot(50)/rate-limit(100) 之后，在 usd-budget(200) 之前
+```
+
+选 150 的理由：前置检查必须在**任何预算记账与 LLM 调用之前**，否则"已实现过"的短路仍会先扣预算；同时必须在限流之后，避免检索工具被刷。
+
+实现类（放 `modules/cognition/brain_query/query2/dtot/`）：
+
+```csharp
+[Register(typeof(IQueryMiddleware), ServiceLifetime.Singleton)]
+public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddleware {
+    // 失败必须放行：D-ToT 是增强，不是关卡（对应"开心路径"哲学）
+    public ErrorBehavior OnError => ErrorBehavior.Continue;
+
+    public async Task InvokeAsync(QueryMiddlewareContext context, MiddlewareDelegate<QueryMiddlewareContext> next, CancellationToken ct) {
+        // 1. 开关关闭 → 直接 next
+        // 2. 会话快照存在且 CurrentNodeId == dtot.clarify.intent → 恢复 S3 继续
+        // 3. 否则从 entry 跑图
+        // 4. 结局为 __short_circuit_echo__ → PublishOutput(回显文本) + 不调用 next（真短路）
+        // 5. 结局为 __pass__ / __fail_open__ / 任何异常 → await next(context, ct)
+    }
+}
+```
+
+**短路语义**：`short_circuit` 分支通过 `context.PublishOutput(...)` 输出确定性回显并**不调用 `next`**——本轮零 LLM 调用。这是"已实现过的任务不重新规划"的硬保证，不依赖提示词说服模型。
+
+**S3 跨轮恢复**：S3 需要用户回答，而 middleware 内不能弹交互。做法是 **S3 直接短路输出三个问题并结束本轮**，快照停在 `dtot.clarify.intent`；用户下一条消息到达时，快照命中该节点，把新输入作为 `intent_answer` 消费后继续走图。这正好实现"在该插入的时候打断并插入要求"，且打断点由状态机声明、不是模型自由决定。
+
+**预算**：`budget.total_ms=3000` 覆盖 S0-S2 的确定性检索；超时记录 `[DTOT-TIMEOUT]` 并走 `__pass__`。
+
+### 8.5 环境变量与开关
+
+`JccEnvVar`（[JccEnvVar.cs](file:///d:/project/w1/modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs)）新增三项，均带 `SubCommandInfo`：
+
+| 枚举成员 | 环境变量 | 语义 |
+|---|---|---|
+| `PromptExternalDir` | `JCC_PROMPT_DIR` | 外部提示词目录，同名覆盖内嵌 yml（对齐 `JCC_PROFILE_DIR`） |
+| `DToTEnabled` | `JCC_DTOT` | 三态：未设置=默认启用，`1/true/yes`=启用，`0/false/no`=禁用 |
+| `DToTStateDir` | `JCC_DTOT_STATE_DIR` | 状态快照目录覆盖（默认会话目录下 `dtot/`） |
+| `DToTMutableStateDir` | `JCC_DTOT_DIR` | 外部状态机/策略 yml 目录，同名覆盖内嵌（调阈值不重编译） |
+
+**已知债（P1 已确认阻塞）**：[JccFeatureFlags.cs](file:///d:/project/w1/native_tui/src/NativeTui.Core/JccFeatureFlags.cs) 位于 `native_tui`，但 [NativeTui.Core.csproj](file:///d:/project/w1/native_tui/src/NativeTui.Core/NativeTui.Core.csproj) **零 ProjectReference**（自研终端渲染框架的刻意设定）。把门面迁到 abstractions 会给它强加依赖，属于架构变更，不能顺手做。
+
+决议：P1 只落 `JccEnvVar` 四个枚举值（环境变量名唯一真相源已就位）；`JccFeatureFlags` 门面迁移待单独决策，D-ToT 消费开关时先经 `JccEnvVar.DToTEnabled` + 统一 `TryParseFlag` 助手，不散落 ad-hoc `GetEnvironmentVariable`。
+
+### 8.6 SimpleYaml 能力边界（实现事实）
+
+落位 `Abstractions.Primitives.Utils/src/yaml/SimpleYaml.cs`，基于 **YamlDotNet 表示模型**（仓库既有依赖），不做 DTO 绑定/反射：
+
+| 提供 | 说明 |
+|---|---|
+| `ParseRoot(yaml, source)` | 解析并要求根为映射；语法错误带 `来源:行:列` |
+| `TryGetScalar` / `RequireScalar` | 按 key 取标量（块字面量 `\|` 的换行保留在标量值里） |
+| `TryGetInt` | 取整数，非法值抛错 |
+| `GetScalarList` | 取 `- item` 序列，元素非标量即抛错 |
+| `Fail` / `FailAt` | 统一错误格式 `[YAML-PARSE] {source}:{line}:{col} {msg}` |
+
+失败一律 fail-closed：空文档、根非映射、必填缺失、类型不符都抛错并带位置；禁止静默降级为空（提示词变空极难察觉）。
+
+### 8.7 测试策略（确定性 / 时序分离，按 AGENTS.md）
+
+| 层 | 内容 | 方式 |
+|---|---|---|
+| 确定性 | 谓词求值器全部 op 的真值表；图校验器 5 条规则各一红测试；yml 解析器支持/不支持语法矩阵；占位符未声明报错；快照 round-trip | 表驱动单测，无 IO、无时钟 |
+| 确定性 | 提示词 yml 迁移等价：对每个模板/分区，渲染结果与迁移前 C# 输出**逐字节比对** | 快照测试，基线在迁移前先落（§8.9-2） |
+| 时序 | 短路不调用 `next`（用计数 spy）；S3 跨轮恢复；3000ms 超时放行；回边仅 1 次 | 注入 `IClockService` 假时钟 + 16 次重试抗 flaky |
+| E2E | `jcc -p "<已实现功能的描述>"` 走 D-ToT 是否回显而非重新规划 | 真机 exe（ADR 0080） |
+
+### 8.8 观测打点（`Diag.WriteLine`，受 `JCC_DEBUGLOG` 控制）
+
+`[DTOT-ENTER]` `[DTOT-S0]` `[DTOT-S1]`（打出三路检索各自命中数）`[DTOT-S2]` `[DTOT-S3]` `[DTOT-ECHO]` `[DTOT-SHORT-CIRCUIT]` `[DTOT-RESUME]` `[DTOT-TIMEOUT]` `[DTOT-DIRECTION-CHANGE]` `[DTOT-FAIL-OPEN]`
+
+调用链定位纪律：P4 落地时先用 `[DTOT-ENTER]` 验证 middleware 真的被执行（历史教训：猜入口猜错，见 AGENTS.md「调用链定位纪律」）。
+
+### 8.9 三项开放问题的推荐决议
+
+| # | 问题 | 推荐决议 | 理由 |
+|---|---|---|---|
+| 1 | S0 是否允许 LLM 兜底 | **纯规则，漏判放行** | 漏判只损失增强能力、无破坏性；LLM 兜底会给每条消息加开销并引入非确定性，违背"确定性状态机"初衷 |
+| 2 | P3 快照基线取法 | **迁移前先落快照** | 40+ 分区逐个人工比对不可行；先落基线才能证明"只换载体不改内容" |
+| 3 | 状态快照落盘位置 | **会话目录隔离** `{sessionDir}/dtot/{stateId}.json` | 与 GoalEngine 的会话隔离一致；跨会话不串味，语料天然按会话归档 |
+
+## 9. 决策记录（补充）
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: 转移条件用结构化三元组 {fact, op, value}，不实现字符串表达式解析 -->
+<!-- 原因: 无解析器/无动态求值 → AOT 安全；op 可穷举单测；加载期可校验 fact 来源，引用未声明变量直接 fail-closed -->
+<!-- 替代方案: NCalc/Jint 类表达式引擎（AOT 不友好、引入依赖）、手写递归下降解析器（维护成本高、易被滥用成图灵完备） -->
+<!-- 验证: 设计阶段，待 P1 表驱动单测 -->
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: D-ToT 中间件 priority=150，且"已实现"分支真短路（PublishOutput 后不调用 next） -->
+<!-- 原因: 前置检查必须在 usd-budget(200) 之前，否则短路仍先扣预算；真短路才是不依赖提示词说服模型的硬保证 -->
+<!-- 替代方案: 先走完管道再由提示词约束（模型可能照样重新规划，问题 0.1-1 未解决） -->
+<!-- 验证: 设计阶段，待 P4 用 spy 计数验证 next 未被调用 -->
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: S3 不弹交互，改为"输出三问 + 本轮结束 + 快照停在 S3 + 下轮恢复" -->
+<!-- 原因: middleware 内无法弹 ask_user；把打断点交给状态机声明，才符合"只在确定边界插入" -->
+<!-- 替代方案: 在 middleware 里直接调交互服务（阻塞管道、破坏流式语义） -->
+<!-- 验证: 设计阶段，待 P4 跨轮测试 -->
+
+<!-- 🤖 Auto Decision: 2026-12-01 -->
+<!-- 决策: 状态机定义（DAG + 谓词）与提示词分目录：resources/dtot/ vs resources/prompts/ -->
+<!-- 原因: 前者是机器执行逻辑，后者是模型阅读内容；混放会让"改提示词"被误认为"改行为"，也让外部覆盖语义混乱 -->
+<!-- 替代方案: 全部塞进 prompts/（语义混淆）、状态机继续硬编码 C#（违背确定性可审计目标） -->
+<!-- 验证: 设计阶段 -->
+
+## 10. P1 实现记录
+
+### 10.1 落位与关键决策
+
+| 项 | 落位 | 决策与理由 |
+|---|---|---|
+| `SimpleYaml` | `modules/abstractions/abstractions_primitives_utils/src/yaml/SimpleYaml.cs` | 复用仓库既有 YamlDotNet 表示模型（`orders.yaml` 已在用），不新建包、不做 DTO 绑定 |
+| `PromptResource` / `PromptResourceKind` / `PromptResourceCatalog` / `PromptResourceLoader` | 同项目 `src/prompts/` | 该程序集经 `Abstractions.Primitives` 被全部域传递引用，且 `IsAotCompatible` |
+| 嵌入声明 | `Abstractions.Primitives.Utils.csproj` 三组 `EmbeddedResource` | `LogicalName` 扁平化为「前缀 + 文件名」→ 跨目录同名即构建失败 |
+| 试点提示词 | `resources/prompts/dtot/clarify_intent.yml` | 按"先单文件验证再推广"纪律，用 D-ToT 真实需要的模板做首个样本 |
+| 加载分层 | `Load(assembly, externalSources)` 纯内存 / `LoadFromDirectory` 才触盘 | 单测不需要临时目录，也不受文件系统影响 |
+| 门禁 | `non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py` + CI 步骤 | 默认模式查 schema/文件名/占位符/孤儿 yml；`--strict` 留待 P2/P3 完成启用 |
+
+### 10.2 验证证据
+
+- 单测：`PromptResourceLoaderTests` 13 项全绿（嵌入加载/渲染/缺参数/未声明参数/外部覆盖/外部新增/占位符未声明/文件名不一致/kind 非法/外部重名/目录不存在/缺失资源/语法错误）
+- 单测：`JccEnvVarTest` 新增 4 个环境变量断言，19 项全绿
+- 门禁正反用例：正常 1 个 yml → OK；注入探针 yml（未声明占位符 + 孤儿）→ 精准报出 2 条并 exit 1（探针已归档 `.xxx/`）
+
+### 10.3 P1 未覆盖（转 P2）
+
+- `[PromptTemplate]` / `[PromptSection]` 内容迁移（P2/P3）——迁移完成后：注册表改为委托 `PromptResourceLoader`、CI 门禁切 `--strict`
+- `PromptTemplateGenerator` 的 `ContentMember` 自动检测废弃，随 P2 一并处理
+- `JccFeatureFlags` 门面迁移：被 NativeTui.Core 零依赖阻塞（§8.5），待单独立项
+
+
+

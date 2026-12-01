@@ -52,6 +52,25 @@ public class JccEnvVarTest {
         var.ToValue().Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData(JccEnvVar.PromptExternalDir, "JCC_PROMPT_DIR")]
+    [InlineData(JccEnvVar.DToTEnabled, "JCC_DTOT")]
+    [InlineData(JccEnvVar.DToTStateDir, "JCC_DTOT_STATE_DIR")]
+    [InlineData(JccEnvVar.DToTMutableStateDir, "JCC_DTOT_DIR")]
+    public void PromptAndDToTEnvVars_ShouldMatchExpectedStrings(JccEnvVar variable, string expected) {
+        variable.ToValue().Should().Be(expected);
+    }
+
+    [Fact]
+    public void PromptAndDToTEnvVars_ShouldBeDistinctFromExisting() {
+        var values = new[] {
+            JccEnvVar.PromptExternalDir, JccEnvVar.DToTEnabled,
+            JccEnvVar.DToTStateDir, JccEnvVar.DToTMutableStateDir
+        }.Select(v => v.ToValue()).ToArray();
+
+        values.Should().OnlyHaveUniqueItems();
+    }
+
     [Fact]
     public void NewEnvVars_ShouldBeDistinctFromExisting() {
         var newVars = new[] {

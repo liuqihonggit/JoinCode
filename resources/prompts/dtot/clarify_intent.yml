@@ -1,0 +1,34 @@
+name: clarify_intent
+kind: dtot
+category: plan
+description: D-ToT S3 意图追问三分支判定 — 有界调用，输出必须是三选一枚举加一句理由
+version: 1
+params:
+  - task_description
+  - history_evidence
+  - completion_verdict
+content: |
+  用户重新提出了一个「已存在实现」的任务。你的唯一职责是判定用户这次重提的意图，不要重新规划、不要写代码。
+
+  <task_description>
+  {{task_description}}
+  </task_description>
+
+  <history_evidence>
+  {{history_evidence}}
+  </history_evidence>
+
+  <completion_verdict>
+  {{completion_verdict}}
+  </completion_verdict>
+
+  输出格式（必须严格遵守，只输出两行）：
+  第一行：purpose 或 defect 或 requirement_change（三选一，不要输出其他任何词）
+  第二行：不超过 40 字的中文理由，说明你依据哪条证据做出该判定
+
+  判定标准：
+  - purpose：用户想了解现状、验证实现是否符合预期、或请你解释已有实现
+  - defect：用户指出了实际操作中的错误、缺失或不符预期，需要修复
+  - requirement_change：用户对已有实现提出了新的技术要求或范围扩展
+
+  不确定时输出 purpose，并在理由里说明缺少哪条证据。

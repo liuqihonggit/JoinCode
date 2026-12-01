@@ -19,6 +19,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 提示词资源（DSG055）— 内嵌到本程序集，所有域经 Abstractions.Primitives 传递可见；
+         LogicalName 统一扁平化为「前缀 + 文件名」，同名文件跨目录即构建立即失败 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/prompts/templates/**/*.yml" LogicalName="JoinCode.Prompts.Templates.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(RepoRoot)resources/prompts/sections/**/*.yml" LogicalName="JoinCode.Prompts.Sections.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(RepoRoot)resources/prompts/dtot/**/*.yml" LogicalName="JoinCode.Prompts.DTot.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions_primitives_shared/Abstractions.Primitives.Shared.csproj" />
     <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions.Primitives.Shared" Version="$(JccComponentPackageVersion)" />
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions_primitives_configuration/Abstractions.Primitives.Configuration.csproj" />

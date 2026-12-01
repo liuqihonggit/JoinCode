@@ -224,7 +224,6 @@ DependencyInjection/ DI注册
 | Fsm.Generator | `generators/Fsm.Generator/` | 有限状态机生成（[StateMachine]+[Transition]+[Guard] → partial class，ADR 0041） | Vault, Agents 等状态机组件 |
 | McpToolDispatch.Generator | `generators/McpToolDispatch.Generator/` | MCP 工具处理器注册 + [Register] DI 注册 + Command 注册 | McpToolDispatch, Agents, Composition, Dream, JoinCode 及所有用 [Register] 的组件 |
 | PromptSection.Generator | `generators/PromptSection.Generator/` | 提示词段落生成 | Brain |
-| PromptTemplate.Generator | `generators/PromptTemplate.Generator/` | 提示词模板生成 | Brain |
 | ToolPrompt.Generator | `generators/ToolPrompt.Generator/` | 工具提示生成 | Hands |
 | CliOption.Generator | `generators/CliOption.Generator/` | CLI 选项绑定 | Bridge, Dream, JoinCode |
 | AppModule.Generator | `generators/AppModule.Generator/` | 应用模块注册 | JoinCode |

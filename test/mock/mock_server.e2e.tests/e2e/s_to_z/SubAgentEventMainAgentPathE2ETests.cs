@@ -21,7 +21,7 @@ public sealed class SubAgentEventMainAgentPathE2ETests {
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task MainAgentPath_AgentSpawn_ShouldDispatchSubagentCallbacks() {
-        const string args = "{\"name\":\"e2e-main\",\"subagent_type\":\"executor:search\",\"description\":\"检查README文件\",\"prompt\":\"读取当前目录README并总结\"}";
+        const string args = "{\"name\":\"e2e-main\",\"subagent_type\":\"executor:search\",\"description\":\"检查README文件\",\"prompt\":\"读取当前目录README并总结\",\"run_in_background\":false}";
 
         var consumer = await RunMainAgentScenarioAsync(args).ConfigureAwait(true);
 
@@ -58,7 +58,7 @@ public sealed class SubAgentEventMainAgentPathE2ETests {
             $"{localJcc} tool tree > \"{relativeOutput}\" 2>&1; " +
             $"{localJcc} tool call agent subagent_control >> \"{relativeOutput}\" 2>&1; " +
             $"echo \"EXIT=$?\" >> \"{relativeOutput}\"; echo \"PIPE=${{JCC_CLI_AUTH_PIPE:-none}}\" >> \"{relativeOutput}\"";
-        var toolCallArguments = $"{{\"name\":\"e2e-cli-auth\",\"subagent_type\":\"{subagentType}\",\"description\":\"检查CLI授权\",\"prompt\":\"只读探索，不修改文件\"}}";
+        var toolCallArguments = $"{{\"name\":\"e2e-cli-auth\",\"subagent_type\":\"{subagentType}\",\"description\":\"检查CLI授权\",\"prompt\":\"只读探索，不修改文件\",\"run_in_background\":false}}";
 
         await RunScenarioAsync(toolCallArguments, BuildBashMockConfig(toolCallArguments, bashCommand)).ConfigureAwait(true);
 
@@ -86,7 +86,7 @@ public sealed class SubAgentEventMainAgentPathE2ETests {
         var bashCommand =
             $"{localJcc} tool tree > \"{relativeOutput}\" 2>&1; " +
             $"echo \"PIPE=${{JCC_CLI_AUTH_PIPE:-none}}\" >> \"{relativeOutput}\"";
-        var toolCallArguments = "{\"name\":\"e2e-cli-write\",\"subagent_type\":\"executor:code\",\"description\":\"检查CLI授权\",\"prompt\":\"读取并写入探针文件\"}";
+        var toolCallArguments = "{\"name\":\"e2e-cli-write\",\"subagent_type\":\"executor:code\",\"description\":\"检查CLI授权\",\"prompt\":\"读取并写入探针文件\",\"run_in_background\":false}";
 
         await RunScenarioAsync(toolCallArguments, BuildBashMockConfig(toolCallArguments, bashCommand)).ConfigureAwait(true);
 
@@ -119,7 +119,7 @@ public sealed class SubAgentEventMainAgentPathE2ETests {
             $"{localJcc} tool tree > \"{relativeOutput}\" 2>&1; " +
             $"{localJcc} tool call file read --exe ./jcc.exe --file_path README.md >> \"{relativeOutput}\" 2>&1; " +
             $"echo \"EXIT=$?\" >> \"{relativeOutput}\"; echo \"PIPE=${{JCC_CLI_AUTH_PIPE:-none}}\" >> \"{relativeOutput}\"";
-        var toolCallArguments = "{\"name\":\"e2e-cli-base\",\"subagent_type\":\"executor:explore\",\"description\":\"检查启动器策略\",\"prompt\":\"只读探索，不修改文件\"}";
+        var toolCallArguments = "{\"name\":\"e2e-cli-base\",\"subagent_type\":\"executor:explore\",\"description\":\"检查启动器策略\",\"prompt\":\"只读探索，不修改文件\",\"run_in_background\":false}";
 
         await RunScenarioAsync(toolCallArguments, BuildBashMockConfig(toolCallArguments, bashCommand)).ConfigureAwait(true);
 

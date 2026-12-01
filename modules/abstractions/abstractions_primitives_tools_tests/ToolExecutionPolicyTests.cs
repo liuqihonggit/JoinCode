@@ -1,0 +1,152 @@
+namespace CliNodes.Tests;
+
+/// <summary>
+/// 执行语义注册表契约 —— 锁住「前台要不要等」这一维度真的被登记、且口径正确（ADR 0173）。
+/// <para>存在理由：node.yaml 的 mode 只回答「进程在哪跑」，delegate 到另一个 exe 照样会被宿主 await。
+/// 没有登记面时，"哪些工具会阻塞主回合"只能靠逐个读代码回答 —— 本测试把这件事变成可回归的断言。</para>
+/// </summary>
+public sealed class ToolExecutionPolicyTests {
+    private const string EmbeddedResourceName = "JoinCode.CliNodes.tool_execution.yaml";
+
+    [Fact]
+    public void LoadFromEmbeddedResource_ParsesRealRegistry() {
+        var policy = NodeManifestLoader.LoadExecutionPolicyFromResources();
+
+        // 13 组是当前装配口径：组数掉了说明注册表漏了一组，那个组的工具会静默退回默认 sync。
+        Assert.Equal(13, policy.GroupExecution.Count);
+        Assert.True(policy.ToolOverrideCount > 40, $"工具级覆盖只有 {policy.ToolOverrideCount} 条，疑似注册表被截断");
+        Assert.Equal(ToolExecutionClass.Sync, policy.DefaultExecution);
+    }
+
+    [Fact]
+    public void Resolve_FollowsGroupDefaultsForRealRegistry() {
+        var policy = NodeManifestLoader.LoadExecutionPolicyFromResources();
+
+        // agent 组是计划/团队/worktree 的控制面：起停查询不许阻塞。
+        Assert.Equal(ToolExecutionClass.Control, policy.Resolve("agent", "team_list").Execution);
+        Assert.Equal(ToolExecutionClass.Control, policy.Resolve("agent", "subagent_control").Execution);
+        // file 组是基础工具：读即结果，前台等。
+        Assert.Equal(ToolExecutionClass.Sync, policy.Resolve("file", "read").Execution);
+        // shell 组默认有界：命令可能长跑，超预算转后台。
+        Assert.Equal(ToolExecutionClass.Bounded, policy.Resolve("shell", "bash").Execution);
+        // system 组的 agent（起子代理）是后台：这是 ADR 0172 阶段 F 的核心结论。
+        Assert.Equal(ToolExecutionClass.Backend, policy.Resolve("system", "agent").Execution);
+        // github 全部委托 gh：查询有界，等待类后台。
+        Assert.Equal(ToolExecutionClass.Bounded, policy.Resolve("github", "gh_pr_view").Execution);
+        Assert.Equal(ToolExecutionClass.Backend, policy.Resolve("github", "gh_pr_wait").Execution);
+    }
+
+    [Fact]
+    public void Resolve_ToolOverrideBeatsGroupDefault() {
+        var policy = NodeManifestLoader.LoadExecutionPolicyFromResources();
+
+        // shell_background_list 在 bounded 组里被单独标成 control：列举后台任务不能等。
+        Assert.Equal(ToolExecutionClass.Control, policy.Resolve("shell", "shell_background_list").Execution);
+        // 同一组的执行类工具仍走组默认。
+        Assert.Equal(ToolExecutionClass.Bounded, policy.Resolve("shell", "powershell").Execution);
+    }
+
+    [Fact]
+    public void Resolve_SyncAndControlCarryNoBudget() {
+        var policy = NodeManifestLoader.LoadExecutionPolicyFromResources();
+
+        var sync = policy.Resolve("file", "read");
+        Assert.Equal(TimeSpan.Zero, sync.SyncBudget);
+        Assert.False(sync.UsesBudget);
+
+        var control = policy.Resolve("agent", "team_list");
+        Assert.False(control.UsesBudget);
+    }
+
+    [Fact]
+    public void Resolve_BoundedAndBackendCarryBudget() {
+        var policy = NodeManifestLoader.LoadExecutionPolicyFromResources();
+
+        var bounded = policy.Resolve("shell", "bash");
+        Assert.True(bounded.UsesBudget);
+        Assert.Equal(TimeSpan.FromSeconds(60), bounded.SyncBudget);
+
+        var backend = policy.Resolve("system", "agent");
+        Assert.True(backend.UsesBudget);
+        Assert.Equal(TimeSpan.FromSeconds(60), backend.SyncBudget);
+
+        // 工具级预算覆盖组级：task_output 30s 而不是 agent 组默认。
+        var toolOutput = policy.Resolve("agent", "task_output");
+        Assert.Equal(TimeSpan.FromSeconds(30), toolOutput.SyncBudget);
+    }
+
+    [Fact]
+    public void Parse_RejectsUnknownExecutionValue() {
+        var yaml = """
+            schema_version: 1
+            groups:
+              - id: file
+                execution: fire-and-forget
+            """;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ToolExecutionPolicy.Parse(yaml, "test.yaml"));
+        Assert.Contains("control/sync/bounded/backend", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_RejectsMissingSchemaVersion() {
+        var yaml = """
+            defaults:
+              execution: sync
+            groups:
+              - id: file
+                execution: sync
+            """;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ToolExecutionPolicy.Parse(yaml, "test.yaml"));
+        Assert.Contains("schema_version", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_RejectsBoundedGroupWithoutBudget() {
+        // 组与工具都没写预算、defaults 也没写 —— 有界却没有上界，等价于"永远在前台等"，必须报错。
+        var yaml = """
+            schema_version: 1
+            defaults:
+              execution: sync
+            groups:
+              - id: shell
+                execution: bounded
+            """;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ToolExecutionPolicy.Parse(yaml, "test.yaml"));
+        Assert.Contains("sync_budget_seconds", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_AcceptsToolLevelBudgetInheritingGroup() {
+        var yaml = """
+            schema_version: 1
+            defaults:
+              execution: sync
+            groups:
+              - id: shell
+                execution: bounded
+                sync_budget_seconds: 60
+                tools:
+                  - id: build_output
+                    sync_budget_seconds: 15
+            """;
+
+        var policy = ToolExecutionPolicy.Parse(yaml, "test.yaml");
+
+        Assert.Equal(ToolExecutionClass.Bounded, policy.Resolve("shell", "bash").Execution);
+        Assert.Equal(TimeSpan.FromSeconds(60), policy.Resolve("shell", "bash").SyncBudget);
+        // 工具只覆盖预算、不覆盖执行位：执行类继承组默认，预算取自己的。
+        Assert.Equal(ToolExecutionClass.Bounded, policy.Resolve("shell", "build_output").Execution);
+        Assert.Equal(TimeSpan.FromSeconds(15), policy.Resolve("shell", "build_output").SyncBudget);
+    }
+
+    [Fact]
+    public void EmbeddedResource_IsDeclaredInAssembly() {
+        // 资源名写错时 GetManifestResourceStream 返回 null，加载才会报错；
+        // 这里提前锁住"声明真的进了程序集"，失败信息比运行时更直白。
+        var assembly = typeof(NodeManifestLoader).Assembly;
+        Assert.Contains(EmbeddedResourceName, assembly.GetManifestResourceNames(), StringComparer.Ordinal);
+    }
+}

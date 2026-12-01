@@ -7,8 +7,13 @@ namespace MockServer.E2E.Tests.E2E;
 /// 子代理事件流实弹 E2E — 真实 OpenAI.MockServer 进程 + 进程内 GUI 同源引擎
 /// （EngineSessionFactory.CreateGuiSessionAsync，与 JoinCodeGui.JccChatSession 完全同链路），
 /// 验证 Agent 工具的两条 spawn 路径都能把子代理事件送入主事件流：
-/// ① 显式 subagent_type → 前台流式路径（AgentStarted/带身份活动/AgentFinished 全量）
+/// ① 显式 subagent_type + run_in_background=false → 前台流式路径（AgentStarted/带身份活动/AgentFinished 全量）
 /// ② 省略 subagent_type → fork 后台路径（AgentStarted 即时可见，终态经通道/通知回填）
+/// <para>
+/// 注：ADR 0172 P4 起 agent 工具默认后台（执行权在后台，前台只做展示），
+/// 本类①号用例断言的是前台流式链路本身，故必须显式 run_in_background=false；
+/// 默认后台语义由 AgentBackgroundSpawnMiddlewareTests 与后台事件链路覆盖。
+/// </para>
 /// </summary>
 [Collection("SubAgentEventSerial")]
 [Trait("Category", "Integration")]
@@ -20,7 +25,7 @@ public sealed class SubAgentEventStreamE2ETests {
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task AgentToolSpawn_ShouldEmitAgentEventsThroughMainStream() {
-        const string args = "{\"name\":\"e2e-sub\",\"subagent_type\":\"executor:search\",\"description\":\"检查README文件\",\"prompt\":\"读取当前目录README并总结\"}";
+        const string args = "{\"name\":\"e2e-sub\",\"subagent_type\":\"executor:search\",\"description\":\"检查README文件\",\"prompt\":\"读取当前目录README并总结\",\"run_in_background\":false}";
 
         var events = await RunAgentScenarioAsync(args).ConfigureAwait(true);
 

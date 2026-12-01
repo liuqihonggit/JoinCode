@@ -24,9 +24,9 @@ public sealed record AgentCreateOptions {
     [McpToolParameter("Agent name for SendMessage addressing (optional)", Required = false)]
     public string? Name { get; init; }
 
-    /// <summary>是否在后台运行（可选，默认 false）</summary>
-    [McpToolParameter("Run in background", Required = false)]
-    public bool? RunInBackground { get; init; } = false;
+    /// <summary>是否在后台运行（可选；null=默认后台，false=前台同步拿结果）</summary>
+    [McpToolParameter("Run in background (optional, default true; set false only when you need the result before the next step)", Required = false)]
+    public bool? RunInBackground { get; init; } = null;
 
     /// <summary>隔离模式: none/worktree（可选，默认 none）</summary>
     [McpToolParameter("Isolation mode: none/worktree (optional)", Required = false)]

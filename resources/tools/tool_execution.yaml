@@ -1,0 +1,413 @@
+# 执行语义注册表 —— 手维护，非生成（ADR 0173）
+#
+# 这是 node.yaml（"在哪跑"：local/delegate/host）与 policies/*.yaml（"能做什么"：参数硬边界）
+# 之外的第三个正交维度："前台要不要等"。
+#
+#   control  控制面：起停/查询/发消息/列举。必须毫秒级返回，阻塞即 bug。
+#   sync     结果必需：模型没有结果就无法决定下一步（读、查、看）。前台等待，不设预算。
+#   bounded  允许前台等一小段，到点转后台并返回句柄（工具须具备句柄/进度/取消能力）。
+#   backend  长跑天生可等：起 task 即返回句柄，完成后回灌主代理。
+#
+# 解析规则（ToolExecutionPolicy.Parse，严格、不做静默兜底）：
+#   1. schema_version 必须为 1
+#   2. execution 只接受 control / sync / bounded / backend，其它值直接抛
+#   3. bounded / backend 必须**显式**声明 sync_budget_seconds（组级或工具级）——
+#      不提供全局默认值：默认值会把"没想清楚等多久"掩盖成一个看起来合理的数字
+#   4. 解析顺序：defaults.execution → 组默认 → 工具覆盖（工具级预算缺省继承组级）
+#
+# 改动本文件后必须跑：python non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py
+# 它会把 13 个组的全部工具 id 与这里对齐，出现未登记/取值非法的工具即失败。
+
+schema_version: 1
+
+defaults:
+  execution: sync              # 未登记的工具一律视为基础工具：前台等
+
+groups:
+  # ── agent：计划/团队/worktree/task 的控制面。起停查询必须立即返回 ──────────
+  - id: agent
+    execution: control
+    tools:
+      - id: task_output
+        execution: bounded
+        sync_budget_seconds: 30
+      - id: worktree_merge
+        execution: bounded
+        sync_budget_seconds: 180
+      - id: execute_plan_steps
+        execution: backend
+        sync_budget_seconds: 600
+      - id: verify_plan_execution
+        execution: backend
+        sync_budget_seconds: 600
+
+  # ── code：代码理解/局部编辑，除生成类外都是秒级 ─────────────────────────
+  - id: code
+    execution: sync
+    tools:
+      - id: analyze_csharp_code
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: find_bugs
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: optimize_code
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: security_audit
+        execution: bounded
+        sync_budget_seconds: 180
+      - id: generate_csharp_code
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: generate_unit_test
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: generate_api_controller
+        execution: bounded
+        sync_budget_seconds: 120
+
+  # ── file：读写即结果，全部前台等 ─────────────────────────────────────────
+  - id: file
+    execution: sync
+
+  # ── git：查看类前台等；写操作可能走网络/大仓库 ───────────────────────────
+  - id: git
+    execution: sync
+    tools:
+      - id: git_add
+        execution: bounded
+        sync_budget_seconds: 60
+      - id: git_commit
+        execution: bounded
+        sync_budget_seconds: 60
+      - id: git_push
+        execution: bounded
+        sync_budget_seconds: 180
+      - id: git_pull
+        execution: bounded
+        sync_budget_seconds: 180
+      - id: git_clone
+        execution: backend
+        sync_budget_seconds: 600
+      - id: git_submodule_update
+        execution: backend
+        sync_budget_seconds: 600
+
+  # ── github：173 个委托 gh 调用。查询快、等待类天生后台 ───────────────────
+  - id: github
+    execution: bounded
+    sync_budget_seconds: 60
+    tools:
+      - id: gh_pr_wait
+        execution: backend
+        sync_budget_seconds: 1800
+      - id: gh_run_wait
+        execution: backend
+        sync_budget_seconds: 1800
+      - id: gh_run_watch
+        execution: backend
+        sync_budget_seconds: 1800
+      - id: gh_pr_checks
+        execution: bounded
+        sync_budget_seconds: 120
+
+  # ── mcp：连接/鉴权/列举是控制面；真正调外部工具可能长跑 ──────────────────
+  - id: mcp
+    execution: control
+    tools:
+      - id: mcp_call_tool
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: read_mcp_resource
+        execution: sync
+      - id: mcp_remote_read_resource
+        execution: sync
+
+  # ── media：桌面操作秒级；转写/理解/宏回放/四叉树构建是长跑 ───────────────
+  - id: media
+    execution: bounded
+    sync_budget_seconds: 60
+    tools:
+      - id: voice_transcribe
+        execution: backend
+        sync_budget_seconds: 600
+      - id: image_describe
+        execution: backend
+        sync_budget_seconds: 300
+      - id: image_drill_down
+        execution: backend
+        sync_budget_seconds: 300
+      - id: play_macro
+        execution: backend
+        sync_budget_seconds: 600
+      - id: learn_from_observation
+        execution: backend
+        sync_budget_seconds: 600
+      - id: reproduce_from_logic
+        execution: backend
+        sync_budget_seconds: 600
+      - id: quadtree_build
+        execution: backend
+        sync_budget_seconds: 300
+      - id: temporal_aggregate
+        execution: backend
+        sync_budget_seconds: 300
+      - id: temporal_stable_contour
+        execution: backend
+        sync_budget_seconds: 300
+      - id: screenshot
+        execution: sync
+      - id: desktop_look
+        execution: sync
+
+  # ── search：检索即结果（前台等）；建索引/图分析是后台 ────────────────────
+  - id: search
+    execution: sync
+    tools:
+      - id: create_index
+        execution: backend
+        sync_budget_seconds: 900
+      - id: update_index
+        execution: backend
+        sync_budget_seconds: 900
+      - id: search_semantic
+        execution: backend
+        sync_budget_seconds: 300
+      - id: graph_detect_communities
+        execution: backend
+        sync_budget_seconds: 600
+      - id: graph_detect_dead_code
+        execution: backend
+        sync_budget_seconds: 600
+      - id: graph_analyze_change_impact
+        execution: backend
+        sync_budget_seconds: 600
+      - id: graph_save
+        execution: backend
+        sync_budget_seconds: 300
+      - id: graph_load
+        execution: backend
+        sync_budget_seconds: 300
+      - id: graph_export_dot
+        execution: backend
+        sync_budget_seconds: 300
+      - id: graph_export_html
+        execution: backend
+        sync_budget_seconds: 300
+      - id: graph_export_wiki
+        execution: backend
+        sync_budget_seconds: 300
+      - id: search_subgraph
+        execution: bounded
+        sync_budget_seconds: 300
+
+  # ── shell：命令执行是本项主角。查询/取消类是控制面，执行类有界，守护类后台 ──
+  - id: shell
+    execution: bounded
+    sync_budget_seconds: 60
+    tools:
+      - id: shell_background_get
+        execution: control
+      - id: shell_background_list
+        execution: control
+      - id: shell_background_cancel
+        execution: control
+      - id: shell_background_kill_all
+        execution: control
+      - id: shell_background_output
+        execution: bounded
+        sync_budget_seconds: 30
+      - id: build_queue_status
+        execution: control
+      - id: build_cancel
+        execution: control
+      - id: build_output
+        execution: bounded
+        sync_budget_seconds: 60
+      - id: sandbox_status
+        execution: control
+      - id: sandbox_enter
+        execution: control
+      - id: sandbox_exit
+        execution: control
+      - id: sandbox_switch
+        execution: control
+      - id: powershell_version
+        execution: control
+      - id: powershell_execution_policy
+        execution: control
+      - id: powershell_set_execution_policy
+        execution: control
+      - id: sandbox_exec
+        execution: backend
+        sync_budget_seconds: 900
+      - id: sandbox_exec_continue
+        execution: backend
+        sync_budget_seconds: 900
+      - id: mcp_ai_workflow_workflow_execute
+        execution: backend
+        sync_budget_seconds: 900
+      - id: mcp_ai_workflow_plan_create_and_execute
+        execution: backend
+        sync_budget_seconds: 900
+
+  # ── slash：宿主转发的斜杠命令。分发本身即时，真正执行由宿主决定 ──────────
+  - id: slash
+    execution: control
+    tools:
+      - id: execute
+        execution: bounded
+        sync_budget_seconds: 300
+      - id: review
+        execution: backend
+        sync_budget_seconds: 900
+      - id: ultraplan
+        execution: backend
+        sync_budget_seconds: 900
+      - id: generate
+        execution: backend
+        sync_budget_seconds: 900
+      - id: init
+        execution: backend
+        sync_budget_seconds: 600
+      - id: install
+        execution: bounded
+        sync_budget_seconds: 300
+      - id: commit
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: compact
+        execution: backend
+        sync_budget_seconds: 300
+      - id: summary
+        execution: backend
+        sync_budget_seconds: 300
+      - id: analyze
+        execution: backend
+        sync_budget_seconds: 600
+      - id: advisor
+        execution: backend
+        sync_budget_seconds: 600
+      - id: doctor
+        execution: bounded
+        sync_budget_seconds: 300
+      - id: upgrade
+        execution: bounded
+        sync_budget_seconds: 300
+      - id: security-review
+        execution: backend
+        sync_budget_seconds: 900
+
+  # ── system：起子代理/状态/权限/记忆。默认控制面；agent 启动走后台 ─────────
+  - id: system
+    execution: control
+    tools:
+      - id: agent
+        execution: backend
+        sync_budget_seconds: 60
+      - id: sleep
+        execution: bounded
+        sync_budget_seconds: 60
+      - id: sleep_until
+        execution: bounded
+        sync_budget_seconds: 60
+      - id: tool_search
+        execution: sync
+      - id: ctx_inspect
+        execution: sync
+      - id: snip
+        execution: sync
+      - id: model_search
+        execution: sync
+      - id: policy_check
+        execution: sync
+      - id: diagnose_error
+        execution: sync
+      - id: fix_shell_error
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: fix_file_error
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: fix_merge_conflict
+        execution: bounded
+        sync_budget_seconds: 180
+      - id: analytics_report
+        execution: backend
+        sync_budget_seconds: 300
+      - id: analytics_export
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: memory_scan
+        execution: backend
+        sync_budget_seconds: 600
+      - id: memory_scan_team
+        execution: backend
+        sync_budget_seconds: 600
+      - id: memory_team_sync
+        execution: backend
+        sync_budget_seconds: 600
+      - id: memory_cleanup
+        execution: bounded
+        sync_budget_seconds: 120
+      - id: mcp_ai_workflow_workflow_chat
+        execution: bounded
+        sync_budget_seconds: 300
+
+  # ── tools：技能检索/执行。检索即结果，执行可能长跑 ───────────────────────
+  - id: tools
+    execution: control
+    tools:
+      - id: skill
+        execution: backend
+        sync_budget_seconds: 900
+      - id: skill_execute
+        execution: backend
+        sync_budget_seconds: 900
+      - id: skill_search
+        execution: sync
+      - id: skill_recommend
+        execution: sync
+      - id: discover_skills
+        execution: sync
+      - id: skill_list
+        execution: sync
+      - id: skill_simplify
+        execution: backend
+        sync_budget_seconds: 600
+      - id: skill_verify
+        execution: backend
+        sync_budget_seconds: 600
+      - id: skill_debug
+        execution: backend
+        sync_budget_seconds: 600
+      - id: skill_batch
+        execution: backend
+        sync_budget_seconds: 900
+      - id: skill_stuck
+        execution: backend
+        sync_budget_seconds: 600
+      - id: tool_create
+        execution: backend
+        sync_budget_seconds: 600
+      - id: tool_hypergraph
+        execution: backend
+        sync_budget_seconds: 300
+      - id: tool_score
+        execution: bounded
+        sync_budget_seconds: 120
+
+  # ── web：取正文即结果；浏览器自动化与批量下载是长跑 ──────────────────────
+  - id: web
+    execution: sync
+    tools:
+      - id: web_browser
+        execution: backend
+        sync_budget_seconds: 900
+      - id: web_search
+        execution: bounded
+        sync_budget_seconds: 90
+      - id: download_file
+        execution: backend
+        sync_budget_seconds: 600

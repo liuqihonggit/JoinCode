@@ -154,14 +154,23 @@ public sealed class CodeIndexerTests : IDisposable {
         await _fs.WriteAllText(Path.Combine(root, "B.cs"), "public class B { }");
         var options = new CodeIndexOptions { WorkspaceRoot = root };
 
-        var progressReports = new List<IndexProgress>();
-        var progress = new Progress<IndexProgress>(p => progressReports.Add(p));
+        // Progress<T> 会把回调投递到线程池：构建只要 1ms 结束，断言就可能在回调落地前跑（CI 已现空集合）。
+        // 用同步收集器把"有没有进度"变成确定性事实，而不是靠调度巧合。
+        var progressReports = new System.Collections.Concurrent.ConcurrentQueue<IndexProgress>();
+        var progress = new SynchronousProgress<IndexProgress>(progressReports.Enqueue);
 
         await _indexer.BuildIndexAsync(options, CancellationToken.None, progress).ConfigureAwait(true);
 
-        Assert.NotEmpty(progressReports);
-        var last = progressReports[^1];
+        Assert.False(progressReports.IsEmpty, "索引构建必须上报进度");
+        var last = progressReports.Last();
         Assert.Equal(2, last.Total);
+    }
+
+    /// <summary>同步进度收集器 — 回调当场执行，替代 <see cref="Progress{T}"/> 的线程池投递</summary>
+    private sealed class SynchronousProgress<T>(Action<T> sink) : IProgress<T> {
+        private readonly Action<T> _sink = sink;
+
+        public void Report(T value) => _sink(value);
     }
 
     [Fact]

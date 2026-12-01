@@ -125,10 +125,10 @@ resources/prompts/                     # 全部内嵌到 Abstractions.Primitives
 │   ├── memory/  session_memory.yml, compact.yml, extract_memories.yml, magic_docs.yml
 │   ├── system/  baseline_survey.yml, prompt_suggestion.yml
 │   ├── goal/    continuation.yml
-│   ├── dream/   consolidation.yml
+│   ├── dream/   dream_consolidation.yml
 │   ├── plan/    plan_execution.yml
 │   └── skill/   code_generation.yml, code_analysis.yml
-├── sections/                          # [PromptSection] 40+ 个（P3 待迁）
+├── sections/                          # [PromptSection] 已全量迁移（P3 完成）
 │   ├── system/    # tone.yml, language.yml, environment.yml ...
 │   ├── workflow/  # doing_tasks.yml, coding_philosophy.yml ...
 │   ├── tools/     # tools.yml, mcp_server.yml ...
@@ -207,7 +207,7 @@ blocks:
 - 构建期一致性门禁：`Verify-PromptYamlConsistency.py`（30 秒内）
   - 默认模式：schema / 文件名==name / content 占位符 ⊆ params / 孤儿 yml
   - `--strict`：每个 `[PromptTemplate]` 必须有 yml（P2 已完成，CI 已启用）
-  - `--strict-all`：再要求 `[PromptSection]` 覆盖率（P3 完成后启用）
+  - `--strict-all`：再要求 `[PromptSection]` 覆盖率（P3 已完成，CI 已启用；`output_style`/`team_tools` 因无自有字面量显式豁免）
 
 **csproj 嵌入声明**（统一在 `Abstractions.Primitives.Utils`，不逐项目重复）：
 
@@ -224,7 +224,7 @@ blocks:
 |------|------|------|
 | P1 基建 ✅ | SimpleYamlParser 抽取共用 + PromptResourceLoader + yml 格式门禁 + `JccFeatureFlags.PromptExternalDir` 开关 + JCC_PROMPT_DIR 覆盖 | 单元测试：加载/占位符校验/覆盖/解析失败 fail-closed |
 | P2 templates 迁移 ✅ | 10 个 `[PromptTemplate]` 类内容迁 yml（`mcp_workflow` 因本地化驱动豁免）；HasParameters 类保留编排方法、正文换 `{{param}}`；删 C# 字符串与 `ContentMember` | 每迁移一个：现有测试改绿 + 目标项目编译；门禁切 `--strict` |
-| P3 sections 迁移 | 40+ 个 `[PromptSection]` 迁 yml（一文一件）；ToneSection 类 items 拼接改为 yml 条目 + 渲染 | 系统提示词组装快照测试：迁移前后逐字节等价（除声明变更） |
+| P3 sections 迁移 ✅ | 全部 `[PromptSection]` 正文迁 yml（一文一件，docs 目录按 domain/workflow/system/tools/rules/memory/agent 分组）；items 拼接类改「block 条目 + `SectionResources` 渲染」；工具名/数值常量仍由 C# 注入 | 迁移前落系统提示词分段快照基线（易变段落除外），迁移后逐字节等价；门禁切 `--strict-all` |
 | P4 D-ToT 接入 | dtot/ 两个新模板 + DToTPreCheckMiddleware 挂 QueryEngine 管道 | E2E：已实现任务重提 → 回显而非重新规划 |
 | P5 L2 换向门 | DirectionChange artifact + 次数上限 + LoopObservationHandler 接线 | 单元 + 手动 exe 验收 |
 

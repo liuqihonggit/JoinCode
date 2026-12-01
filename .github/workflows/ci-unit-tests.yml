@@ -209,12 +209,11 @@ jobs:
       # 提示词 yml 一致性（DSG055）：schema 必填项、文件名必须等于 name、
       # 占位符必须在 params 中声明、禁止孤儿 yml。缺这一步的后果是
       # 「改了 yml 但注册表找不到」——症状是提示词静默变空或覆盖不生效。
-      # 模板已全量迁移，故启用 --strict（每个 [PromptTemplate] 必须有 yml；
-      # mcp_workflow 因正文由本地化 StringKey 驱动而在脚本中显式豁免）。
-      # P3 分区迁移完成后再升级为 --strict-all。
+      # 模板与分区均已全量迁移，故启用 --strict-all（每个 [PromptTemplate]/[PromptSection]
+      # 必须有 yml；无自有字面量的 mcp_workflow/output_style/team_tools 在脚本中显式豁免）。
       - name: Verify prompt yml consistency
         shell: pwsh
-        run: python non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py --strict
+        run: python non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py --strict-all
       # G1 可逆注册 + metadata 能力路由（TASK097 §15）：插件装卸必须走 INodeRegistry.Register/
       # Dispose，能力过滤必须在两个解析入口与声明数校验处同源。缺这一步的机制会重新空转：
       # 桥接自建平行表、或「能力关闭」被误判成「节点装配失败」。

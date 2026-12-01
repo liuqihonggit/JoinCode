@@ -1,0 +1,197 @@
+namespace Tools.Handlers;
+
+/// <summary>
+/// 工具任务宿主的进程内实现（ADR 0173 P5b）。
+/// <para>只做四件事：登记任务、记录终态、接受取消、按会话收尾。
+/// 本类不发唤醒：回灌时机由调用方（QueryEngine）决定 —— 前台已经等到结果的调用不该再回灌一次。</para>
+/// <para>条目在终态后保留（<c>tool_task_output</c> 要能取历史结果），由 <see cref="CancelSession"/> 统一清理，
+/// 因此不会随回合无限增长。</para>
+/// </summary>
+[Register(typeof(IToolTaskHost), ServiceLifetime.Singleton)]
+public sealed class ToolTaskHost : IToolTaskHost {
+    private readonly ConcurrentDictionary<string, ToolTaskEntry> _tasks = new(StringComparer.Ordinal);
+    private readonly IClockService _clock;
+    private readonly ILogger<ToolTaskHost>? _logger;
+
+    /// <summary>构造函数。</summary>
+    /// <param name="clock">时钟服务 — 测试可控。</param>
+    /// <param name="logger">日志；可空（独立宿主）。</param>
+    public ToolTaskHost(IClockService clock, ILogger<ToolTaskHost>? logger = null) {
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute) {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(execute);
+
+        var taskId = "tooltask-" + Guid.NewGuid().ToString("N")[..12];
+        var entry = new ToolTaskEntry(taskId, options, _clock.GetUtcNow());
+        _tasks[taskId] = entry;
+
+        // 任务引用存进条目：既保证异常可观察，又不需要丢弃赋值（JCC 禁止 fire-and-forget 的裸调用）。
+        entry.Completion = RunAsync(entry, execute);
+        _logger?.LogDebug("[ToolTaskHost] 委托执行 {TaskId} {Tool}", taskId, options.ToolName);
+        return new ToolTaskHandle(taskId, entry.Completion);
+    }
+
+    /// <inheritdoc />
+    public ToolTaskSnapshot? TryGet(string taskId) {
+        if (string.IsNullOrWhiteSpace(taskId)) return null;
+        return _tasks.TryGetValue(taskId, out var entry) ? entry.ToSnapshot(_clock.GetUtcNow()) : null;
+    }
+
+    /// <inheritdoc />
+    public Task<ToolResult>? TryGetCompletion(string taskId) {
+        if (string.IsNullOrWhiteSpace(taskId)) return null;
+        return _tasks.TryGetValue(taskId, out var entry) ? entry.Completion : null;
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) {
+        var now = _clock.GetUtcNow();
+        return _tasks.Values
+            .Where(entry => sessionId is null || string.Equals(entry.SessionId, sessionId, StringComparison.Ordinal))
+            .OrderByDescending(entry => entry.StartedAt)
+            .Select(entry => entry.ToSnapshot(now))
+            .ToArray();
+    }
+
+    /// <inheritdoc />
+    public bool TryCancel(string taskId) {
+        if (string.IsNullOrWhiteSpace(taskId)) return false;
+        if (!_tasks.TryGetValue(taskId, out var entry)) return false;
+        if (entry.Status != ToolTaskStatus.Running) return false;
+
+        entry.CancelSource.Cancel();
+        _logger?.LogInformation("[ToolTaskHost] 取消 {TaskId} {Tool}", taskId, entry.ToolName);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public int CancelSession(string sessionId) {
+        if (string.IsNullOrWhiteSpace(sessionId)) return 0;
+
+        var cancelled = 0;
+        foreach (var pair in _tasks) {
+            if (!string.Equals(pair.Value.SessionId, sessionId, StringComparison.Ordinal)) continue;
+            if (pair.Value.Status == ToolTaskStatus.Running && pair.Value.CancelSource.IsCancellationRequested is false) {
+                pair.Value.CancelSource.Cancel();
+                cancelled++;
+            }
+            _tasks.TryRemove(pair.Key, out _);
+        }
+        if (cancelled > 0)
+            _logger?.LogInformation("[ToolTaskHost] 会话收尾取消 {Count} 个工具任务", cancelled);
+        return cancelled;
+    }
+
+    /// <summary>
+    /// 执行体包装 —— 异常不外泄，<see cref="ToolTaskHandle.Completion"/> 的等待方永远拿到结果对象。
+    /// </summary>
+    private async Task<ToolResult> RunAsync(ToolTaskEntry entry, Func<CancellationToken, Task<ToolResult>> execute) {
+        try {
+            var result = await execute(entry.CancelSource.Token).ConfigureAwait(false);
+            entry.Complete(result, _clock.GetUtcNow());
+            return result;
+        } catch (OperationCanceledException) when (entry.CancelSource.IsCancellationRequested) {
+            var cancelled = BuildTerminalResult(entry.ToolName, "已取消", isError: true);
+            entry.Cancel(cancelled, _clock.GetUtcNow());
+            return cancelled;
+        } catch (Exception ex) {
+            var failed = BuildTerminalResult(entry.ToolName, $"工具调用失败: {ex.Message}", isError: true);
+            entry.Fail(failed, ex.Message, _clock.GetUtcNow());
+            _logger?.LogWarning(ex, "[ToolTaskHost] {TaskId} {Tool} 失败", entry.TaskId, entry.ToolName);
+            return failed;
+        }
+    }
+
+    private static ToolResult BuildTerminalResult(string toolName, string text, bool isError) =>
+        new() {
+            IsError = isError,
+            Content = [new() { Type = ToolContentType.Text, Text = $"工具 '{toolName}' {text}" }]
+        };
+}
+
+/// <summary>
+/// 单个任务的内部状态 — 终态字段用引用整体替换（不加锁，读方看到旧终态也不会误判"仍在跑"）。
+/// </summary>
+internal sealed class ToolTaskEntry {
+    private ToolTaskTerminal? _terminal;
+
+    /// <summary>创建一个任务条目。</summary>
+    /// <param name="taskId">句柄。</param>
+    /// <param name="options">启动上下文。</param>
+    /// <param name="startedAt">开始时间。</param>
+    public ToolTaskEntry(string taskId, ToolTaskStartOptions options, DateTimeOffset startedAt) {
+        TaskId = taskId;
+        ToolName = options.ToolName;
+        GroupId = options.GroupId;
+        SessionId = options.SessionId;
+        StartedAt = startedAt;
+    }
+
+    /// <summary>句柄。</summary>
+    public string TaskId { get; }
+
+    /// <summary>工具名。</summary>
+    public string ToolName { get; }
+
+    /// <summary>所属工具组。</summary>
+    public string GroupId { get; }
+
+    /// <summary>目标会话；null 表示无会话归属。</summary>
+    public string? SessionId { get; }
+
+    /// <summary>开始时间。</summary>
+    public DateTimeOffset StartedAt { get; }
+
+    /// <summary>取消源 — 取消即触发执行体收到的令牌。</summary>
+    public CancellationTokenSource CancelSource { get; } = new();
+
+    /// <summary>完成信号；<see cref="ToolTaskHost.Start"/> 之后被赋值。</summary>
+    public Task<ToolResult> Completion { get; set; } = Task.FromResult(new ToolResult());
+
+    /// <summary>当前状态；终态写入后不再变化。</summary>
+    public ToolTaskStatus Status => Volatile.Read(ref _terminal) is { } terminal ? terminal.Status : ToolTaskStatus.Running;
+
+    /// <summary>记录正常完成。</summary>
+    /// <param name="result">工具结果。</param>
+    /// <param name="finishedAt">结束时间。</param>
+    public void Complete(ToolResult result, DateTimeOffset finishedAt) =>
+        Volatile.Write(ref _terminal, new ToolTaskTerminal(ToolTaskStatus.Completed, result, null, finishedAt));
+
+    /// <summary>记录取消。</summary>
+    /// <param name="result">取消时返回的结果对象。</param>
+    /// <param name="finishedAt">结束时间。</param>
+    public void Cancel(ToolResult result, DateTimeOffset finishedAt) =>
+        Volatile.Write(ref _terminal, new ToolTaskTerminal(ToolTaskStatus.Cancelled, result, null, finishedAt));
+
+    /// <summary>记录失败。</summary>
+    /// <param name="result">失败结果对象。</param>
+    /// <param name="error">异常摘要。</param>
+    /// <param name="finishedAt">结束时间。</param>
+    public void Fail(ToolResult result, string error, DateTimeOffset finishedAt) =>
+        Volatile.Write(ref _terminal, new ToolTaskTerminal(ToolTaskStatus.Failed, result, error, finishedAt));
+
+    /// <summary>生成只读快照。</summary>
+    /// <param name="now">当前时间（判定运行中任务的耗时）。</param>
+    public ToolTaskSnapshot ToSnapshot(DateTimeOffset now) {
+        var terminal = Volatile.Read(ref _terminal);
+        var finishedAt = terminal?.FinishedAt ?? now;
+        var elapsed = finishedAt - StartedAt;
+        return new ToolTaskSnapshot(
+            TaskId,
+            ToolName,
+            GroupId,
+            SessionId,
+            StartedAt,
+            terminal?.Status ?? ToolTaskStatus.Running,
+            elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed,
+            terminal?.Result,
+            terminal?.Error);
+    }
+
+    private sealed record ToolTaskTerminal(ToolTaskStatus Status, ToolResult Result, string? Error, DateTimeOffset FinishedAt);
+}

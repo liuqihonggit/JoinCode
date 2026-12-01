@@ -16,13 +16,7 @@ public static class LanguageSection {
             return null;
         }
 
-        return $"""
-# 语言
-
-始终使用{languagePreference}回复。
-对所有解释、注释和与用户的交流使用{languagePreference}。
-技术术语和代码标识符应保持其原始形式。
-""";
+        return SectionResources.Render("language", ("language", languagePreference));
     }
 
     /// <summary>

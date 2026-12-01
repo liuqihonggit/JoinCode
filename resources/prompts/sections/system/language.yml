@@ -1,0 +1,13 @@
+name: language
+kind: section
+category: system
+description: 回复语言偏好（语言名由 C# 注入）
+version: 1
+params:
+  - language
+content: |-
+  # 语言
+
+  始终使用{{language}}回复。
+  对所有解释、注释和与用户的交流使用{{language}}。
+  技术术语和代码标识符应保持其原始形式。

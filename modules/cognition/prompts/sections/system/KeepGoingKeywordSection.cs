@@ -12,14 +12,5 @@ public static class KeepGoingKeywordSection {
     /// <summary>
     /// 获取继续指令提示词内容 — 引导 AI 从上次中断处继续
     /// </summary>
-    public static string GetContent() {
-        return """
-            The user wants you to continue from where you left off.
-            Please:
-            1. Review the previous conversation context
-            2. Continue the task or explanation without repeating what was already said
-            3. Pick up exactly where you stopped
-            4. Maintain the same context and goal as before
-            """;
-    }
+    public static string GetContent() => SectionResources.Content("keep_going");
 }

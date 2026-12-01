@@ -29,12 +29,13 @@ public sealed class ModelInfoSection {
         }
 
         var modelDescription = !string.IsNullOrWhiteSpace(modelName)
-            ? $"您由名为 {modelName} 的模型提供支持。确切的模型ID是 {modelId}。"
-            : $"您由模型 {modelId} 提供支持。";
+            ? SectionResources.RenderBlock("model_info", "with_name",
+                ("model_name", modelName), ("model_id", modelId))
+            : SectionResources.RenderBlock("model_info", "without_name", ("model_id", modelId));
 
         var knowledgeCutoff = GetKnowledgeCutoff(modelId);
         var knowledgeCutoffMessage = !string.IsNullOrWhiteSpace(knowledgeCutoff)
-            ? $"\n\n助手知识截止日期是 {knowledgeCutoff}。"
+            ? "\n\n" + SectionResources.RenderBlock("model_info", "knowledge_cutoff", ("cutoff", knowledgeCutoff))
             : "";
 
         content = $"""

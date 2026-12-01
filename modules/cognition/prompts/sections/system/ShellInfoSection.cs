@@ -21,7 +21,8 @@ public static class ShellInfoSection {
                 foreach (var kvp in shellInfos) {
                     var info = kvp.Value;
                     var line = info.Kind == SystemActuatorKind.Bash && info.Version == "cmd-fallback"
-                        ? $"{ShellToolNameEnumConstants.Bash}: 不可用（未找到 Git Bash，回退到 cmd.exe — 仅支持 CMD 语法）"
+                        ? SectionResources.RenderBlock("shell_info", "bash_cmd_fallback",
+                            ("bash", ShellToolNameEnumConstants.Bash))
                         : info.Kind == SystemActuatorKind.PowerShell
                             ? FormatPowerShellEntry(info)
                             : FormatEntry(info);
@@ -29,7 +30,7 @@ public static class ShellInfoSection {
                 }
 
                 if (shellInfos.TryGetValue(SystemActuatorKind.PowerShell, out var psInfo) && !psInfo.DisplayName.Contains("Core")) {
-                    lines.Add("注意: Windows PowerShell 5.1 不支持 &&、||、三元运算符 ?:、空合并 ?? — 使用 ; if ($?) { } 替代链式命令");
+                    lines.Add(SectionResources.Block("shell_info", "powershell_51_warning"));
                 }
             } else {
                 var shell = Environment.GetEnvironmentVariable("SHELL");
@@ -38,14 +39,15 @@ public static class ShellInfoSection {
                                     shell.Contains("bash") ? "bash" :
                                     shell.Contains("powershell") ? "powershell" :
                                     shell.Contains("cmd") ? "cmd" : shell;
-                    lines.Add($"Shell: {shellName}");
+                    lines.Add(SectionResources.RenderBlock("shell_info", "shell_line", ("shell_name", shellName)));
                 } else if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) {
                     var comspec = Environment.GetEnvironmentVariable("COMSPEC");
                     lines.Add(string.IsNullOrEmpty(comspec)
-                        ? "Shell: cmd.exe (Windows 默认)"
-                        : $"Shell: {Path.GetFileName(comspec)} (Windows 默认)");
+                        ? SectionResources.Block("shell_info", "shell_cmd_default")
+                        : SectionResources.RenderBlock("shell_info", "shell_windows_default",
+                            ("shell_name", Path.GetFileName(comspec))));
                 } else {
-                    lines.Add("Shell: unknown");
+                    lines.Add(SectionResources.Block("shell_info", "shell_unknown"));
                 }
             }
 
@@ -55,11 +57,13 @@ public static class ShellInfoSection {
 
     private static string FormatEntry(SystemActuatorInfo info)
         => string.IsNullOrEmpty(info.ShellPath)
-            ? $"{info.DisplayName}"
-            : $"{info.DisplayName} ({info.ShellPath})";
+            ? SectionResources.RenderBlock("shell_info", "entry", ("display_name", info.DisplayName))
+            : SectionResources.RenderBlock("shell_info", "entry_with_path",
+                ("display_name", info.DisplayName), ("shell_path", info.ShellPath));
 
     private static string FormatPowerShellEntry(SystemActuatorInfo info)
         => string.IsNullOrEmpty(info.ShellPath)
-            ? $"{info.DisplayName}"
-            : $"{info.DisplayName} ({info.ShellPath})";
+            ? SectionResources.RenderBlock("shell_info", "entry", ("display_name", info.DisplayName))
+            : SectionResources.RenderBlock("shell_info", "entry_with_path",
+                ("display_name", info.DisplayName), ("shell_path", info.ShellPath));
 }

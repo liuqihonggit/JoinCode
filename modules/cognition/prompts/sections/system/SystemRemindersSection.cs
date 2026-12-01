@@ -6,17 +6,10 @@ namespace Core.Prompts.Sections;
 [PromptSection(Name = "system_reminders")]
 public static class SystemRemindersSection {
     /// <summary>
-    /// 创建系统提醒提示词部分。
+    /// 创建系统提醒提示词部分（正文见 resources/prompts/sections/system/system_reminders.yml）。
     /// </summary>
     /// <returns>缓存系统提示词部分。</returns>
     public static SystemPromptSection Create() {
-        return SystemPromptSection.Cached("system_reminders", () => {
-            return """
-# 系统提醒
-
-- 工具结果和用户消息可能包含<system-reminder>标签。<system-reminder>标签包含有用的信息和提醒。它们由系统自动添加，与其中出现的特定工具结果或用户消息没有直接关系。
-- 对话通过自动摘要拥有无限上下文。
-""";
-        });
+        return SystemPromptSection.Cached("system_reminders", () => SectionResources.Content("system_reminders"));
     }
 }

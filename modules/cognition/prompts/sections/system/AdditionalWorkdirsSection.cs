@@ -17,8 +17,8 @@ public static class AdditionalWorkdirsSection {
         }
 
         var result = new System.Text.StringBuilder();
-        result.AppendLine("# 额外工作目录");
-        result.AppendLine("以下额外工作目录也可用：");
+        result.AppendLine(SectionResources.Block("additional_workdirs", "title"));
+        result.AppendLine(SectionResources.Block("additional_workdirs", "source_note"));
         foreach (var dir in dirs) {
             result.AppendLine($" - {dir}");
         }

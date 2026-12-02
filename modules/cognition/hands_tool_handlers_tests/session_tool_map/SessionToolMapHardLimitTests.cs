@@ -118,6 +118,90 @@ public sealed class SessionToolMapHardLimitTests {
         map.TryExtend("local_bash_missing", 999_999, TimeSpan.FromMinutes(10)).Should().BeFalse();
     }
 
+    [Fact]
+    public void Undelivered_Beyond_Fallback_Window_Kills_And_Is_Counted_Separately() {
+        // "绝不静默处决"若没有上界，会话已关/无唤醒目标时进程会一直跑到机器重启 —— 防卡死反而成了卡死源
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock) {
+            UndeliveredFallback = TimeSpan.FromMinutes(10),
+        };
+        map.Register(Entry());
+        clock.AdvanceBy(TimeSpan.FromMinutes(31));
+        map.CheckTimeouts();
+
+        var warn = map.CheckHardLimits();
+        map.MarkHardLimitDelivery(warn.ToWarn[0], ToolNoticeReceipt.Undeliverable);
+
+        var beforeCount = JoinCode.Abstractions.Interfaces.BackgroundEventMetrics.Snapshot().HardKilledUndelivered;
+        clock.AdvanceBy(TimeSpan.FromMinutes(11));
+        var result = map.CheckHardLimits();
+
+        result.ToKillUndelivered.Should().ContainSingle("通道坏掉超过兜底窗口，必须留资源上界");
+        result.ToKillUndelivered[0].DecisionDelivered.Should().BeFalse("兜底条目必须是\"没送达过\"的，送达的走 ToKill");
+        result.ToWarn.Should().BeEmpty("已经进入兜底判定，不该再重复投递");
+        result.ToKill.Should().BeEmpty("没送达过，不能走\"决策后到期\"那条路径");
+        // 独立计数 hard_killed_undelivered 由监控循环在真正处决时记（CheckHardLimits 只判定，不执行）
+        JoinCode.Abstractions.Interfaces.BackgroundEventMetrics.Snapshot().HardKilledUndelivered
+            .Should().Be(beforeCount, "纯判定不该产生处决计数 —— 否则每个 tick 都会重复记一次");
+    }
+
+    [Fact]
+    public void Delivered_Warning_Never_Takes_Undelivered_Fallback_Path() {
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock) {
+            UndeliveredFallback = TimeSpan.FromMinutes(10),
+        };
+        map.Register(Entry());
+        clock.AdvanceBy(TimeSpan.FromMinutes(31));
+        map.CheckTimeouts();
+
+        var warn = map.CheckHardLimits();
+        map.MarkHardLimitDelivery(warn.ToWarn[0], ToolNoticeReceipt.Delivered);
+
+        clock.AdvanceBy(TimeSpan.FromMinutes(30));
+        var result = map.CheckHardLimits();
+
+        result.ToKillUndelivered.Should().BeEmpty("送达过的提醒不该被当成通道故障");
+        result.ToKill.Should().ContainSingle("送达后按正常宽限处决");
+    }
+
+    [Fact]
+    public void Undelivered_Fallback_Is_Not_Consumed_By_Sleep() {
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock) {
+            UndeliveredFallback = TimeSpan.FromMinutes(10),
+        };
+        map.Register(Entry());
+        clock.AdvanceBy(TimeSpan.FromMinutes(31));
+        map.CheckTimeouts();
+        var warn = map.CheckHardLimits();
+        map.MarkHardLimitDelivery(warn.ToWarn[0], ToolNoticeReceipt.Undeliverable);
+
+        clock.SimulateSuspend(TimeSpan.FromHours(5));
+        map.CheckHardLimits().ToKillUndelivered.Should().BeEmpty("睡 5 小时不等于通道坏了 5 小时");
+
+        clock.AdvanceBy(TimeSpan.FromMinutes(11));
+        map.CheckHardLimits().ToKillUndelivered.Should().ContainSingle("窗口按活跃时长累计");
+    }
+
+    [Fact]
+    public void TryExtend_Resets_Undelivered_Window() {
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock) {
+            UndeliveredFallback = TimeSpan.FromMinutes(10),
+        };
+        map.Register(Entry());
+        clock.AdvanceBy(TimeSpan.FromMinutes(31));
+        map.CheckTimeouts();
+        var warn = map.CheckHardLimits();
+        map.MarkHardLimitDelivery(warn.ToWarn[0], ToolNoticeReceipt.Undeliverable);
+
+        map.TryExtend(null, 4321, TimeSpan.FromMinutes(60)).Should().BeTrue();
+        clock.AdvanceBy(TimeSpan.FromMinutes(11));
+
+        map.CheckHardLimits().ToKillUndelivered.Should().BeEmpty("续期是显式决定，要重新开始未送达计时");
+    }
+
     /// <summary>构造一个已越过硬上限、且已发出到期事件的条目</summary>
     private static ToolLifecycleInfo Entry() => new(
         "bash:dotnet build",

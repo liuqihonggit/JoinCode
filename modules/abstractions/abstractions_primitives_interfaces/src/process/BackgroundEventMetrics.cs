@@ -13,6 +13,9 @@ namespace JoinCode.Abstractions.Interfaces;
 /// <param name="ToolTaskCompleted">托管工具完成后成功回灌主代理的次数</param>
 /// <param name="SuspendGaps">检测到睡眠/挂起/时钟跳变缺口的次数（ADR 0177）</param>
 /// <param name="ExpiredSuppressedBySuspend">按旧墙钟口径本会误报到期、但因睡眠被正确压住的次数（ADR 0177）</param>
+/// <param name="HardKilledUndelivered">硬上限提醒在本窗口内始终送不出去、最终按资源兜底终止的次数（ADR 0177）
+/// <para>它必须与 <paramref name="HardKilled"/> 分开读：后者是"决策后到期"，前者是"通道坏了"，
+/// 两者都该为 0，但为 0 的原因和修法完全不同。</para></param>
 public readonly record struct BackgroundEventSnapshot(
     long ExpiredPrompted,
     long DecidedContinue,
@@ -23,10 +26,11 @@ public readonly record struct BackgroundEventSnapshot(
     long ToolTaskOffloaded,
     long ToolTaskCompleted,
     long SuspendGaps,
-    long ExpiredSuppressedBySuspend) {
+    long ExpiredSuppressedBySuspend,
+    long HardKilledUndelivered) {
     /// <inheritdoc />
     public override string ToString() =>
-        $"expired={ExpiredPrompted} waited={DecidedContinue} stopped={DecidedStop} cancelled={UserCancelled} hard_killed={HardKilled} subagent_expired={SubAgentExpired} tool_offloaded={ToolTaskOffloaded} tool_completed={ToolTaskCompleted} suspend_gaps={SuspendGaps} expired_suppressed_by_suspend={ExpiredSuppressedBySuspend}";
+        $"expired={ExpiredPrompted} waited={DecidedContinue} stopped={DecidedStop} cancelled={UserCancelled} hard_killed={HardKilled} hard_killed_undelivered={HardKilledUndelivered} subagent_expired={SubAgentExpired} tool_offloaded={ToolTaskOffloaded} tool_completed={ToolTaskCompleted} suspend_gaps={SuspendGaps} expired_suppressed_by_suspend={ExpiredSuppressedBySuspend}";
 }
 
 /// <summary>
@@ -67,6 +71,7 @@ public static class BackgroundEventMetrics {
     private static long _toolTaskCompleted;
     private static long _suspendGaps;
     private static long _expiredSuppressedBySuspend;
+    private static long _hardKilledUndelivered;
 
     private static readonly ConcurrentDictionary<string, ToolGroupCounter> _byGroup = new(StringComparer.Ordinal);
 
@@ -84,6 +89,13 @@ public static class BackgroundEventMetrics {
 
     /// <summary>记录一次"越过硬上限兜底终止"</summary>
     public static void RecordHardKilled() => Interlocked.Increment(ref _hardKilled);
+
+    /// <summary>
+    /// 记录一次"提醒始终送不出去、按资源兜底终止"（ADR 0177）
+    /// <para>与 <see cref="RecordHardKilled"/> 分开计：两者都该为 0，但它非 0 说明通道坏了
+    /// （会话已关、无唤醒目标、通知器缺失），而不是主代理看过提醒后仍选择继续等。</para>
+    /// </summary>
+    public static void RecordHardKilledUndelivered() => Interlocked.Increment(ref _hardKilledUndelivered);
 
     /// <summary>记录一次"子代理越过提示阈值仍无人决策"</summary>
     public static void RecordSubAgentExpired() => Interlocked.Increment(ref _subAgentExpired);
@@ -154,7 +166,8 @@ public static class BackgroundEventMetrics {
         Interlocked.Read(ref _toolTaskOffloaded),
         Interlocked.Read(ref _toolTaskCompleted),
         Interlocked.Read(ref _suspendGaps),
-        Interlocked.Read(ref _expiredSuppressedBySuspend));
+        Interlocked.Read(ref _expiredSuppressedBySuspend),
+        Interlocked.Read(ref _hardKilledUndelivered));
 
     /// <summary>取按组用量 — 只含进过预算等待的组，按组名排序（输出稳定，便于前后对比）</summary>
     /// <returns>组用量列表；没有任何 bounded 调用时为空</returns>

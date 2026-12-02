@@ -77,6 +77,12 @@ public sealed record ToolLifecycleInfo(
     /// </summary>
     public DateTime? DecisionDeliveredAt { get; init; }
 
+    /// <summary>
+    /// 首次进入"已提醒但未送达"状态的活跃时刻（毫秒）— 未送达兜底窗口从这里起算（ADR 0177）
+    /// <para>送达后清空：窗口只用来衡量"这条消息到底有没有人可能收到"，而不是"提醒发了多久"。</para>
+    /// </summary>
+    public long? UndeliveredSinceActiveMs { get; init; }
+
     /// <summary>map 内部索引键 — 有实例键用实例键，否则退化为工具名</summary>
     public string Key => InstanceId ?? ToolName;
 
@@ -335,7 +341,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                         await NotifyKillAsync(notifier, info).ConfigureAwait(false);
 
                     // 到期不执刑：越硬上限也先问一次（二段确认），宽限期过后仍无人决策才兜底终止
-                    var (toHardWarn, toHardKill) = CheckHardLimits();
+                    var (toHardWarn, toHardKill, toHardKillUndelivered) = CheckHardLimits();
                     foreach (var info in toHardWarn) {
                         var receipt = await NotifyHardLimitAsync(notifier, info).ConfigureAwait(false);
                         // ADR 0177: 只有确认送达主代理，宽限期结束才允许兜底处决
@@ -343,6 +349,15 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                     }
                     foreach (var info in toHardKill) {
                         BackgroundEventMetrics.RecordHardKilled();
+                        TryKillProcess(info);
+                    }
+                    foreach (var info in toHardKillUndelivered) {
+                        // 这条路径是"决策权交不出去"的兜底：计数独立，便于在诊断里把它与正常的宽限后处决分开
+                        BackgroundEventMetrics.RecordHardKilled();
+                        BackgroundEventMetrics.RecordHardKilledUndelivered();
+                        _logger?.LogWarning(
+                            "[SessionToolMap] 硬上限提醒在 {Window} 活跃时长内未能送达任何决策方，按资源兜底终止 {Name} 实例={Instance} PID={Pid} 会话={Session}（ADR 0177）",
+                            (int)UndeliveredFallback.TotalMinutes, info.ToolName, info.InstanceId ?? "-", info.ProcessId, info.SessionId ?? "-");
                         TryKillProcess(info);
                     }
                 } catch (OperationCanceledException) {
@@ -410,6 +425,19 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     public TimeSpan GracePeriod { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>
+    /// 未送达兜底窗口 — 硬上限提醒连续这么久（活跃时长）都送不出去，就按资源兜底终止（ADR 0177）
+    /// <para>
+    /// 这一条存在的原因：`DecisionDelivered=false` 时"绝不静默处决"若没有上界，会话已关闭、
+    /// 唤醒目标不存在、通知器缺失这三种情况下，进程会一直跑到机器重启 —— 防卡死的设计反过来成了卡死来源。
+    /// </para>
+    /// <para>
+    /// 它不是"静默处决"：进入这条路径前已经按宽限期重投过 N 次，终止那一刻还会写 warning 日志并单独计数
+    /// （<c>hard_killed_undelivered</c>），让"通道坏了"与"主代理选择继续等"在事后能分开。
+    /// </para>
+    /// </summary>
+    public TimeSpan UndeliveredFallback { get; set; } = TimeSpan.FromMinutes(60);
+
+    /// <summary>
     /// 实际硬上限（活跃时长）— 全局上限 + 条目自身的续期增量（ADR 0172/0177）
     /// </summary>
     /// <param name="info">生命周期条目</param>
@@ -443,6 +471,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                 HardWarnedActiveMs = null,
                 DecisionDelivered = false,
                 DecisionDeliveredAt = null,
+                UndeliveredSinceActiveMs = null,
             };
             if (!_tools.TryUpdate(info.Key, updated, info))
                 continue;
@@ -461,12 +490,14 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// </para>
     /// <para>ADR 0177：跨越判定与宽限期都按活跃时长，睡眠不产生"刚醒就该杀"。</para>
     /// <para>ADR 0177：只有 <see cref="ToolLifecycleInfo.DecisionDelivered"/> 为 true 的条目才进入终止分支；
-    /// 未送达时按宽限期重试投递，绝不静默处决。</para>
+    /// 未送达时按宽限期重试投递，但重试总量受 <see cref="UndeliveredFallback"/> 约束 —— 通道彻底坏掉时
+    /// 仍然要有资源上界，否则"绝不静默处决"会变成"永不处决"。</para>
     /// </summary>
-    /// <returns>需提醒与需兜底终止的条目</returns>
+    /// <returns>需提醒、需兜底终止（已送达）、需兜底终止（未送达）的条目</returns>
     public SessionToolHardLimits CheckHardLimits() {
         var toWarn = new List<ToolLifecycleInfo>();
         var toKill = new List<ToolLifecycleInfo>();
+        var toKillUndelivered = new List<ToolLifecycleInfo>();
         var active = _clock.Active;
 
         foreach (var kvp in _tools) {
@@ -477,7 +508,11 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                 continue;
 
             if (info.HardWarnedActiveMs is null) {
-                var marked = info with { HardWarnedActiveMs = (long)active.TotalMilliseconds, DecisionDelivered = false };
+                var marked = info with {
+                    HardWarnedActiveMs = (long)active.TotalMilliseconds,
+                    DecisionDelivered = false,
+                    UndeliveredSinceActiveMs = (long)active.TotalMilliseconds,
+                };
                 if (_tools.TryUpdate(info.Key, marked, info))
                     toWarn.Add(marked);
                 continue;
@@ -485,8 +520,12 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
 
             var sinceWarn = active - TimeSpan.FromMilliseconds(info.HardWarnedActiveMs.Value);
 
-            // 未确认送达：不处决，按宽限期重试投递（唤醒目标恢复后主代理仍能收到这次决策请求）
+            // 未确认送达：先按宽限期重投；累计超过兜底窗口则交资源兜底（不是静默处决，见 UndeliveredFallback）
             if (!info.DecisionDelivered) {
+                if (UndeliveredElapsed(info, active) >= UndeliveredFallback) {
+                    toKillUndelivered.Add(info);
+                    continue;
+                }
                 RetryHardWarn(info, sinceWarn, active, toWarn);
                 continue;
             }
@@ -495,7 +534,20 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                 toKill.Add(info);
         }
 
-        return new SessionToolHardLimits(toWarn, toKill);
+        return new SessionToolHardLimits(toWarn, toKill, toKillUndelivered);
+    }
+
+    /// <summary>
+    /// 未送达已持续的活跃时长 — 没有起点时（旧条目/首次调用）视为刚开始，返回零（ADR 0177）
+    /// </summary>
+    /// <param name="info">硬上限到期的条目</param>
+    /// <param name="active">当前活跃读数</param>
+    /// <returns>未送达持续时长</returns>
+    private static TimeSpan UndeliveredElapsed(ToolLifecycleInfo info, TimeSpan active) {
+        if (info.UndeliveredSinceActiveMs is not { } since)
+            return TimeSpan.Zero;
+        var elapsed = active - TimeSpan.FromMilliseconds(since);
+        return elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed;
     }
 
     /// <summary>
@@ -524,6 +576,8 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         var updated = info with {
             DecisionDelivered = delivered,
             DecisionDeliveredAt = delivered ? DateTime.UtcNow : info.DecisionDeliveredAt,
+            // 送达即停止累计未送达窗口：之后不会再有"通道坏了"的判断
+            UndeliveredSinceActiveMs = delivered ? null : info.UndeliveredSinceActiveMs,
         };
         if (_tools.TryUpdate(info.Key, updated, info)) {
             _logger?.LogInformation("[SessionToolMap] 硬上限提醒送达回执 {Receipt}: {Name} 实例={Instance} PID={Pid}",
@@ -595,6 +649,16 @@ public sealed record SessionToolTimeouts(List<ToolLifecycleInfo> ToWarn, List<To
 /// <summary>
 /// 硬上限检查结果 — 需二次确认提醒的条目与需兜底终止的条目（ADR 0172）
 /// </summary>
-/// <param name="ToWarn">刚越过硬上限、需要提醒一次的条目</param>
-/// <param name="ToKill">已提醒过且宽限期已过、需要终止的条目</param>
-public sealed record SessionToolHardLimits(List<ToolLifecycleInfo> ToWarn, List<ToolLifecycleInfo> ToKill);
+/// <param name="ToWarn">刚越过硬上限、需要提醒一次的条目（含宽限期后的重投）</param>
+/// <param name="ToKill">已提醒、已确认送达且宽限期已过、需要终止的条目</param>
+/// <param name="ToKillUndelivered">提醒始终送不出去、已超过未送达兜底窗口、需要按资源终止的条目（ADR 0177）</param>
+public sealed record SessionToolHardLimits(
+    List<ToolLifecycleInfo> ToWarn,
+    List<ToolLifecycleInfo> ToKill,
+    List<ToolLifecycleInfo> ToKillUndelivered) {
+    /// <summary>兼容两段式构造 — 不需要区分未送达兜底时使用</summary>
+    /// <param name="toWarn">需提醒条目</param>
+    /// <param name="toKill">需终止条目</param>
+    public SessionToolHardLimits(List<ToolLifecycleInfo> toWarn, List<ToolLifecycleInfo> toKill)
+        : this(toWarn, toKill, []) { }
+}

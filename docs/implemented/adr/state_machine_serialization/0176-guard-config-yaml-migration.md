@@ -182,3 +182,17 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 1. `jcc mcp_call bash {"command":"cat AGENTS.md | head -2"}` → exit 0（只读命令放行，数据来自 yml）。
 2. `jcc mcp_call bash {"command":"printf \"yml-dedup-ok\" | xargs echo"}` → exit 0（xargs 安全目标放行，数据来自 yml）。
 3. 回归：Guard.Config.Tests 1405 通过；Guard.Security.Tests 1355 通过。
+
+### Bash 语义安全检查词表 yml 化（2026-12-02）
+
+`BashSecurityConstants` 的 13 组词表（eval 类内建、Zsh 危险内建、Shell 关键字、下标求值标志、算术比较符、裸下标内建、read 数据标志、安全环境变量、特殊变量名、结构/分隔节点类型、声明命令、安全包装命令）迁到 `resources/guard/bash_security.yml`，加载器 `BashSecurityData`（Abstractions.Guard，`JoinCode.Guard.bash_security.yml`）。`BashSecurityConstants` 只留属性委托与两个标志扫描函数。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/bash_security.yml`（13 张词表；`separator_types` 允许 `"\n"` 空白标量）+ `BashSecurityData`（fail-closed：缺表、空表、重复元素、`subscript_eval_flags` 非映射/空序列均抛 `[YAML-PARSE]` 带行列） | `BashSecurityConstants.*`，经 `BashSemanticChecker`（eval 类内建 / Zsh 内建 / 关键字 / 下标求值）、`BashRegexCheckRegistry`（Zsh 危险内建）、`BashAstRiskEscalator` 等消费 | ✅ | ✅ 见下 |
+
+真机验收（真实 `jcc.exe` + 真实构建产物）：
+
+1. `[Reflection.Assembly]::LoadFrom(artifacts/bin/JoinCode/Debug/net10.0/Abstractions.Guard.dll).GetManifestResourceNames()` → 含 `JoinCode.Guard.bash_security.yml`（资源名与加载器一致）。
+2. `jcc mcp_call bash {"command":"zmodload foo"}` / `{"command":"eval echo hi"}` → 均到达 shell 执行（exit 127 / 输出 `hi`），确认 MCP `bash` 路径本就不经过 Bash 语义安全层（既有行为，与本次数据迁移无关，行为未变化）。
+3. 语义消费由测试宿主加载真实 `Abstractions.Guard.dll` 验证：Guard.Config.Tests 1411 通过（含新增 6 个 `BashSecurityData` 契约/委托用例）；Guard.Security.Tests 1355 通过；JoinCode 真机可执行文件编译 0 警告 0 错误。

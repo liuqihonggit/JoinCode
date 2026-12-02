@@ -1,0 +1,169 @@
+# Bash 语义安全检查词表 — guard 运行时只读；改这里不需要改代码。
+# 由 Abstractions.Guard.csproj 内嵌，加载器：BashSecurityData
+version: 1
+
+# 会执行/间接执行代码的内建命令
+eval_like_builtins:
+  - "eval"
+  - "source"
+  - "."
+  - "exec"
+  - "command"
+  - "builtin"
+  - "fc"
+  - "coproc"
+  - "noglob"
+  - "nocorrect"
+  - "trap"
+  - "enable"
+  - "mapfile"
+  - "readarray"
+  - "hash"
+  - "bind"
+  - "complete"
+  - "compgen"
+  - "alias"
+  - "let"
+
+# Zsh 特有危险内建命令
+zsh_dangerous_builtins:
+  - "zmodload"
+  - "emulate"
+  - "sysopen"
+  - "sysread"
+  - "syswrite"
+  - "sysseek"
+  - "zpty"
+  - "ztcp"
+  - "zsocket"
+  - "zf_rm"
+  - "zf_mv"
+  - "zf_ln"
+  - "zf_chmod"
+  - "zf_chown"
+  - "zf_mkdir"
+  - "zf_rmdir"
+  - "zf_chgrp"
+
+# Shell 关键字（非命令名）
+shell_keywords:
+  - "if"
+  - "then"
+  - "else"
+  - "elif"
+  - "fi"
+  - "while"
+  - "until"
+  - "for"
+  - "do"
+  - "done"
+  - "case"
+  - "esac"
+  - "in"
+  - "function"
+  - "select"
+  - "time"
+
+# 下标求值相关标志（按内建命令分组）
+subscript_eval_flags:
+  test:
+    - "-v"
+  printf:
+    - "-v"
+  wait:
+    - "-n"
+
+# 算术比较运算符
+test_arith_cmp_ops:
+  - "-eq"
+  - "-ne"
+  - "-lt"
+  - "-le"
+  - "-gt"
+  - "-ge"
+
+# 裸下标名称内建命令
+bare_subscript_name_builtins:
+  - "read"
+  - "unset"
+
+# read 数据标志
+read_data_flags:
+  - "-p"
+  - "-d"
+  - "-t"
+  - "-n"
+  - "-N"
+  - "-u"
+
+# 允许读取的环境变量
+safe_env_vars:
+  - "HOME"
+  - "PWD"
+  - "OLDPWD"
+  - "USER"
+  - "LOGNAME"
+  - "SHELL"
+  - "PATH"
+  - "HOSTNAME"
+  - "UID"
+  - "EUID"
+  - "PPID"
+  - "RANDOM"
+  - "SECONDS"
+  - "LINENO"
+  - "TMPDIR"
+  - "BASH_VERSION"
+  - "BASHPID"
+  - "SHLVL"
+  - "HISTFILE"
+  - "IFS"
+
+# 特殊变量名
+special_var_names:
+  - "?"
+  - "!"
+  - "#"
+  - "$"
+  - "0"
+  - "-"
+  - "@"
+  - "*"
+
+# 结构节点类型
+structural_types:
+  - "program"
+  - "list"
+  - "pipeline"
+  - "redirected_statement"
+
+# 分隔符节点类型
+separator_types:
+  - "&&"
+  - "||"
+  - "|"
+  - "|&"
+  - "&"
+  - ";;"
+  - ";"
+  - ";;&"
+  - ";&"
+  - "\n"
+
+# 声明类命令
+declaration_commands:
+  - "export"
+  - "local"
+  - "readonly"
+  - "declare"
+  - "typeset"
+  - "nameref"
+
+# 安全包装命令（仅修饰后续命令，不改变语义）
+safe_wrapper_commands:
+  - "timeout"
+  - "time"
+  - "nice"
+  - "nohup"
+  - "stdbuf"
+  - "env"

@@ -1,6 +1,6 @@
 # ADR 0173: 工具执行语义统一注册 —— 三类执行位 + YAML 单一事实源
 
-- 状态: **已实现**（P5a：执行语义注册表 + 严格解析 + 单测 + 全量门禁；P5b：托管宿主 + 句柄面三工具 + QueryEngine 分流 + 完成回灌 + 会话收尾，B1–B6 全部落地；P5c：`tool_offloaded` / `tool_completed` 观测计数 + GUI job 面板 `tool` 行；P5d：按组「超预算率」（`shell_background_list` 的 `Tool groups (over-budget/bounded)` 行，分母只数 bounded 调用）+ 托管任务进同一 list 视图。剩余：预算数值按真实分布逐项调参，不改语义）
+- 状态: **已实现**（P5a：执行语义注册表 + 严格解析 + 单测 + 全量门禁；P5b：托管宿主 + 句柄面三工具 + QueryEngine 分流 + 完成回灌 + 会话收尾，B1–B6 全部落地；P5c：`tool_offloaded` / `tool_completed` 观测计数 + GUI job 面板 `tool` 行；P5d：按组「超预算率」（`shell_background_list` 的 `Tool groups (over-budget/bounded)` 行，分母只数 bounded 调用）+ 托管任务进同一 list 视图；P5e：完成回灌补上「入队」通道（会话忙时不再丢结果）+ 每组的平均前台等待（`avg=`）+ 状态词单一来源。剩余：预算数值按真实分布逐项调参，不改语义）
 - 日期: 2026-12-01
 - 决策者: 用户（口径：除基础工具外都要后台化；Agent 类工具不得阻塞，阻塞即 bug；前后台统一用 YAML 描述注册）
 - **上游**: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)、[ADR 0172](0172-execution-ownership-background.md)（阶段 A–F 已实现）
@@ -268,3 +268,29 @@ public sealed record ToolResult {
 4. P5b 句柄命名：新增 `tool_task_{output,cancel,list}`，还是复用 `shell_background_*`（后者语义是"进程"，前者是"任意工具调用"）。
 
 
+
+### 8.8 P5e：把"看起来在工作"的三处补成"实际在工作"（2026-12-02）
+
+P5d 落地后按"每条承诺各走一遍"复查，撞到三处都不报错、但都没真正做到的地方：
+
+1. **会话忙时完成结果被丢弃**（最严重）
+   `QueryEngine.WakeWhenToolTaskCompletesAsync` 只调 `IAgentWaker.WakeAsync`：会话有在途轮次时按设计返回
+   `RunningNoop`，文本不进任何通道。而"预算到期转托管"恰恰发生在回合**运行中** —— 任务完成时回合多半还在跑，
+   于是模型手里只有那条 Pending，它不知道该来取，结果只能靠重发把同一件事跑第二遍。
+   现在：`WakeAsync` 未开出新一轮时，把同一份文本 `Enqueue` 进 `IAgentNotificationQueue`（目标 = 发起方 agent），
+   由轮内步首排空注入历史 —— 与 `SystemActuatorRegistry` 的后台命令通知同一条通道。
+   `tool_completed` 的口径同步改成"确实送到模型手里"（开轮 or 入队），不再把 `NoTarget` 也算成功。
+
+2. **子代理的结果没有归属标记**
+   文本新增可选 `agent_id`：子代理的托管任务入队后由父会话排空消费，父会话从没见过那条 Pending，
+   没有这一项它无从判断"这是谁的调用"。
+
+3. **状态词三份实现、耗时两份实现**
+   同一条任务在面板上是 `killed`、在 `tool_task_list` 里是枚举名 `Abandoned`，模型无法判断该不该继续等。
+   现在 `ToolTaskStatusWords`（`modules/abstractions/hands/tools/interfaces/`）是唯一来源：
+   `Panel()` 出 `running/completed/failed/killed`，`Elapsed()` 出 `850ms/3s/1m30s`。
+   顺带修掉 `tool_task_output` 把 `Abandoned` 当"仍在运行"回报的分支 —— 那会让模型无限轮询一个永不出结果的句柄。
+
+4. **超预算率读不出的那一半**：`Tool groups` 行补 `avg=`（该组 bounded 调用的平均前台等待）。
+   `0/200` 既可能是预算宽松（该下调），也可能是每次贴着预算线等到 59 秒（该上调）；只有平均等待能分开这两件事。
+   **预算数值仍未改动** —— 依然等真实分布，不凭感觉动数字。

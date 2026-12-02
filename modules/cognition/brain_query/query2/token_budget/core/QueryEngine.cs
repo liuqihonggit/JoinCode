@@ -1005,16 +1005,22 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             return BuildPendingResult(handle.TaskId, request.ToolName, "该工具登记为长跑工具");
         }
 
+        var waitStarted = Stopwatch.GetTimestamp();
         try {
-            return await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
+            var completed = await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
+            // 预算内返回：这段等待就是"预算够不够"的直接证据，光有超预算率读不出这条信息。
+            BackgroundEventMetrics.RecordBudgetWait(groupId, Stopwatch.GetElapsedTime(waitStarted));
+            return completed;
         } catch (TimeoutException) {
             // 到期不是失败：任务仍在后台跑，结果稍后由 tool_task_output 取或由宿主回灌。
             BackgroundEventMetrics.RecordBudgetExceeded(groupId);
+            BackgroundEventMetrics.RecordBudgetWait(groupId, Stopwatch.GetElapsedTime(waitStarted));
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName,
                 $"前台已等待 {resolution.SyncBudget.TotalSeconds:F0} 秒");
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             // 回合被取消时才取消托管任务 —— 这是"用户不再需要这个结果"，与预算到期性质不同。
+            // 取消的等待不计入预算样本：那是用户放弃，不是"这个预算合不合适"。
             host.TryCancel(handle.TaskId);
             throw;
         }
@@ -1032,11 +1038,13 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         var waker = _serviceProvider?.GetService<IAgentWaker>();
         if (waker is null)
             return;
-        _ = WakeWhenToolTaskCompletesAsync(handle, host, toolName, sessionId, waker);
+        // 发起方身份必须在这里取：等任务跑完时，回调线程上的 AsyncLocal 已不一定是当初那个子代理。
+        var agentId = SubAgentContext.Current?.AgentId;
+        _ = WakeWhenToolTaskCompletesAsync(handle, host, toolName, sessionId, waker, agentId);
     }
 
     private async Task WakeWhenToolTaskCompletesAsync(
-        ToolTaskHandle handle, IToolTaskHost host, string toolName, string sessionId, IAgentWaker waker) {
+        ToolTaskHandle handle, IToolTaskHost host, string toolName, string sessionId, IAgentWaker waker, string? agentId) {
         try {
             var result = await handle.Completion.ConfigureAwait(false);
             var snapshot = host.TryGet(handle.TaskId);
@@ -1044,13 +1052,41 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             if (snapshot?.Status is ToolTaskStatus.Cancelled or ToolTaskStatus.Abandoned)
                 return;
             var text = BackgroundEventTexts.ToolTaskCompleted(
-                toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError);
-            await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text, CancellationToken.None).ConfigureAwait(false);
-            BackgroundEventMetrics.RecordToolTaskCompleted();
+                toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError, agentId);
+            var outcome = await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text, CancellationToken.None).ConfigureAwait(false);
+            if (outcome is WakeOutcome.StartedTurn) {
+                BackgroundEventMetrics.RecordToolTaskCompleted();
+                return;
+            }
+            // 没开出新一轮就必须入队 —— 否则这条最终结果没有第二个去处。最常见的恰恰就是这里：
+            // 预算到期转托管后本回合还在继续，完成时 WakeAsync 按设计返回 RunningNoop 且文本不入任何通道，
+            // 模型手里只有那条 Pending，它并不知道该来取，于是同一件事要么被重发、要么永远悬着。
+            if (EnqueueCompletion(text, agentId))
+                BackgroundEventMetrics.RecordToolTaskCompleted();
+            else
+                _logger?.LogWarning("[QueryEngine] 工具任务结果无人接收: {Tool} {TaskId} session={Session} outcome={Outcome}",
+                    toolName, handle.TaskId, sessionId, outcome);
         } catch (Exception ex) {
             // 回灌失败不能让工具执行的后台线程崩掉 —— 任务终态已记录，模型仍可用 tool_task_output 取回。
             _logger?.LogWarning(ex, "[QueryEngine] 工具任务完成回灌失败: {ToolName}/{TaskId}", toolName, handle.TaskId);
         }
+    }
+
+    /// <summary>
+    /// 把完成结果放进通知队列 —— 与唤醒是两条互补通道：唤醒负责"会话空闲时立刻开一轮"，
+    /// 入队负责"有在途轮次时由步首排空注入历史"。只做前者会让忙时完成的结果彻底消失。
+    /// <para>目标代理取发起方（子代理自己 / 主代理 null）。主代理排空时是全桶消费，
+    /// 因此子代理的结果即使子代理回合已结束，也会在父会话下一次迭代时被看到。</para>
+    /// </summary>
+    /// <param name="text">完成文本</param>
+    /// <param name="agentId">发起这次调用的子代理 ID（主代理为 null）</param>
+    /// <returns>队列可用并入队成功返回 true</returns>
+    private bool EnqueueCompletion(string text, string? agentId) {
+        var queue = _serviceProvider?.GetService<IAgentNotificationQueue>();
+        if (queue is null)
+            return false;
+        queue.Enqueue(agentId, text);
+        return true;
     }
 
     /// <summary>真正的工具调用 —— 网关优先（权限管道在网关里），否则退回注册表。</summary>

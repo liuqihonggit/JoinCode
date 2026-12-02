@@ -198,23 +198,14 @@ internal sealed class DshJobService {
         };
     }
 
-    /// <summary>工具任务状态 → DSH 任务状态词表</summary>
-    private static string MapStatus(ToolTaskStatus state) => state switch {
-        ToolTaskStatus.Running => "running",
-        ToolTaskStatus.Completed => "completed",
-        ToolTaskStatus.Failed => "failed",
-        ToolTaskStatus.Cancelled or ToolTaskStatus.Abandoned => "killed",
-        _ => "completed",
-    };
+    /// <summary>工具任务状态 → DSH 任务状态词表（与 shell list / tool_task_list 共用同一份映射）</summary>
+    private static string MapStatus(ToolTaskStatus state) => ToolTaskStatusWords.Panel(state);
 
     /// <summary>是否为终态（工具任务）</summary>
     private static bool IsTerminal(ToolTaskStatus state) => state is not ToolTaskStatus.Running;
 
-    /// <summary>耗时短格式 — 面板 Detail 用</summary>
-    private static string FormatElapsed(TimeSpan elapsed) =>
-        elapsed.TotalSeconds < 1 ? $"{elapsed.Milliseconds}ms"
-            : elapsed.TotalSeconds < 60 ? $"{elapsed.TotalSeconds:F0}s"
-            : $"{(int)elapsed.TotalMinutes}m{elapsed.Seconds}s";
+    /// <summary>耗时短格式 — 面板 Detail 用（与 shell list 同一实现）</summary>
+    private static string FormatElapsed(TimeSpan elapsed) => ToolTaskStatusWords.Elapsed(elapsed);
 
     /// <summary>后台代理 → DSH JobView</summary>
     private static DshJobView Project(BackgroundAgentInfo agent, string sessionId) {

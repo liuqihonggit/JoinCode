@@ -60,7 +60,7 @@ public static class ToolTaskScripts {
                         Expected = "按组超预算率不含 backend",
                         // graph_load 是 backend（起即后台、不等预算）：它不该让 search 组出现在超预算率里。
                         // 一旦出现（旧口径是 search=1/1），就会把"从不等预算"误读成"预算偏紧"。
-                        CustomPredicate = raw => Regex.IsMatch(raw, @"Tool groups \(over-budget/bounded\): none"),
+                        CustomPredicate = raw => Regex.IsMatch(raw, @"Tool groups \(over-budget/bounded, avg-wait\): none"),
                         Description = "分母只数 bounded 调用，backend 不该凭空造出组行",
                     },
                 ],

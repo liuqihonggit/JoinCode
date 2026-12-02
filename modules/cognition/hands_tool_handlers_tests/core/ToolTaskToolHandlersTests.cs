@@ -108,4 +108,65 @@ public sealed class ToolTaskToolHandlersTests {
 
         host.TryCancel(b.TaskId);
     }
+
+    /// <summary>
+    /// 列表里的状态词必须与 <c>shell_background_list</c> / GUI 面板同一套（小写 running/completed/failed/killed）。
+    /// <para>原实现直接输出枚举名（<c>Completed</c> / <c>Abandoned</c>），同一条任务在两个视图里叫两个名字，
+    /// 模型对不上号时最自然的反应就是再发起一次。</para>
+    /// </summary>
+    [Fact]
+    public async Task List_UsesSameStatusWordsAsPanel() {
+        var handlers = NewHandlers(out var host);
+        var done = host.Start(
+            new ToolTaskStartOptions("github_pr_view", "github", "session-words"),
+            _ => Task.FromResult(Text("ok")));
+        await done.Completion;
+        var running = host.Start(
+            new ToolTaskStartOptions("code_build", "code", "session-words"),
+            Never);
+
+        var text = (await handlers.ToolTaskListAsync("session-words")).GetFirstText();
+
+        Assert.Contains("completed", text, StringComparison.Ordinal);
+        Assert.Contains("running", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Completed", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Running", text, StringComparison.Ordinal);
+        host.TryCancel(running.TaskId);
+    }
+
+    /// <summary>
+    /// Abandoned（宿主退出、结果无人接收）不能被说成"仍在运行"。
+    /// <para>那样模型会一直 <c>tool_task_output</c> 轮询一个永远不会有结果的句柄 —— 等多久都不会有输出，
+    /// 但也不会报错，是最难自查的一种卡住。</para>
+    /// </summary>
+    [Fact]
+    public async Task Output_AbandonedTask_SaysNoResultWillCome() {
+        var snapshot = new ToolTaskSnapshot(
+            "tooltask-dead", "code_build", "code", "session-a",
+            DateTimeOffset.UnixEpoch, ToolTaskStatus.Abandoned, TimeSpan.FromSeconds(3), null, null);
+        var handlers = new ToolTaskToolHandlers(new StubHost(snapshot));
+
+        var result = await handlers.ToolTaskOutputAsync(snapshot.TaskId);
+
+        Assert.True(result.IsError);
+        Assert.Contains("已放弃", result.GetFirstText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("仍在运行", result.GetFirstText(), StringComparison.Ordinal);
+    }
+
+    /// <summary>只回放一份固定快照的宿主替身 — 用于构造真实宿主不会产生的终态（如 Abandoned）。</summary>
+    private sealed class StubHost(ToolTaskSnapshot snapshot) : IToolTaskHost {
+        public ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute) =>
+            throw new NotSupportedException("替身不执行任务");
+
+        public ToolTaskSnapshot? TryGet(string taskId) =>
+            string.Equals(taskId, snapshot.TaskId, StringComparison.Ordinal) ? snapshot : null;
+
+        public Task<ToolResult>? TryGetCompletion(string taskId) => null;
+
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null) => [snapshot];
+
+        public bool TryCancel(string taskId) => false;
+
+        public int CancelSession(string sessionId) => 0;
+    }
 }

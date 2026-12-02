@@ -34,7 +34,9 @@ public readonly record struct BackgroundEventSnapshot(
 /// <param name="GroupId">工具组 id（<c>cli_groups.yaml</c> 的组名；未登记的工具归 <c>ungrouped</c>）</param>
 /// <param name="BudgetedCalls">该组 bounded 工具进过前台预算等待的次数（分母）</param>
 /// <param name="OverBudget">其中预算用尽、转托管到后台的次数（分子）</param>
-public readonly record struct ToolGroupUsage(string GroupId, long BudgetedCalls, long OverBudget);
+/// <param name="WaitedMs">该组在前台预算等待里累计花掉的毫秒数 —— 与 <paramref name="BudgetedCalls"/> 相除即平均等待。
+/// 没有这个数，"0/200" 既可能是"预算很宽松"，也可能是"每次都贴着预算线等了 59 秒"，而两者该做的事完全相反。</param>
+public readonly record struct ToolGroupUsage(string GroupId, long BudgetedCalls, long OverBudget, long WaitedMs = 0);
 
 /// <summary>
 /// 后台事件计数 — 进程内无锁累加（Interlocked），供诊断输出引用
@@ -87,6 +89,20 @@ public static class BackgroundEventMetrics {
     /// <param name="groupId">工具所属组；null/空归 <see cref="UngroupedGroupId"/></param>
     public static void RecordBudgetedCall(string? groupId) => CounterFor(groupId).IncrementBudgetedCalls();
 
+    /// <summary>
+    /// 记录一次<b>预算等待实际花的时长</b> —— 与 <see cref="RecordBudgetedCall"/> 一一配对，读侧相除得平均等待。
+    /// <para>为什么光有超预算率不够：比率只回答"有没有跨过线"，回答不了"离这条线有多远"。
+    /// 每次都在预算线前 1 秒返回的组，比率是 0/200，看起来预算充足，实际每次都在白等，
+    /// 而上调它的预算才是对的 —— 只有平均等待能把这个区别读出来。</para>
+    /// </summary>
+    /// <param name="groupId">工具所属组；null/空归 <see cref="UngroupedGroupId"/></param>
+    /// <param name="waited">这次前台等待的时长（超预算的调用按满预算计）。</param>
+    public static void RecordBudgetWait(string? groupId, TimeSpan waited) {
+        if (waited <= TimeSpan.Zero)
+            return;
+        CounterFor(groupId).AddWaitedMilliseconds((long)waited.TotalMilliseconds);
+    }
+
     /// <summary>记录一次"工具调用被托管到后台"（backend 直返或 bounded 超预算）— 全局计数，不区分组</summary>
     public static void RecordToolTaskOffloaded() => Interlocked.Increment(ref _toolTaskOffloaded);
 
@@ -122,7 +138,7 @@ public static class BackgroundEventMetrics {
         _byGroup
             .Where(pair => pair.Value.BudgetedCalls > 0)
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => new ToolGroupUsage(pair.Key, pair.Value.BudgetedCalls, pair.Value.OverBudget))
+            .Select(pair => new ToolGroupUsage(pair.Key, pair.Value.BudgetedCalls, pair.Value.OverBudget, pair.Value.WaitedMs))
             .ToArray();
 
     /// <summary>格式化单行诊断 — 供后台任务列表直接展示</summary>
@@ -137,21 +153,39 @@ public static class BackgroundEventMetrics {
     /// 格式化给定的组用量 —— 与全局计数解耦的纯函数，调用方（诊断输出/测试）不必依赖进程内状态。
     /// </summary>
     /// <param name="groups">组用量列表。</param>
-    /// <returns>如 <c>shell=3/57 github=12/40</c>；空列表为 <c>none</c></returns>
-    public static string FormatGroups(IReadOnlyList<ToolGroupUsage> groups) =>
-        groups is null || groups.Count == 0
-            ? "none"
-            : string.Join(" ", groups.Select(group => $"{group.GroupId}={group.OverBudget}/{group.BudgetedCalls}"));
+    /// <returns>如 <c>shell=3/57 avg=7.2s github=12/40 avg=28.5s</c>；空列表为 <c>none</c></returns>
+    public static string FormatGroups(IReadOnlyList<ToolGroupUsage> groups) {
+        if (groups is null || groups.Count == 0)
+            return "none";
+        return string.Join(" ", groups.Select(group => {
+            var head = $"{group.GroupId}={group.OverBudget}/{group.BudgetedCalls}";
+            var average = FormatAverageWait(group);
+            return average.Length == 0 ? head : $"{head} avg={average}";
+        }));
+    }
+
+    /// <summary>平均前台等待 — 让"贴着预算线"与"预算很宽松"在数据上分得开</summary>
+    private static string FormatAverageWait(ToolGroupUsage group) {
+        if (group.WaitedMs <= 0 || group.BudgetedCalls <= 0)
+            return string.Empty;
+        var average = TimeSpan.FromMilliseconds((double)group.WaitedMs / group.BudgetedCalls);
+        return average.TotalSeconds < 1
+            ? $"{average.TotalMilliseconds:F0}ms"
+            : average.TotalSeconds < 60
+                ? $"{average.TotalSeconds:F1}s"
+                : $"{(int)average.TotalMinutes}m{average.Seconds}s";
+    }
 
     private static ToolGroupCounter CounterFor(string? groupId) {
         var key = string.IsNullOrWhiteSpace(groupId) ? UngroupedGroupId : groupId;
         return _byGroup.TryGetValue(key, out var counter) ? counter : _byGroup.GetOrAdd(key, static _ => new ToolGroupCounter());
     }
 
-    /// <summary>单组计数器 — 两个 long 分开累加，读侧允许与写侧竞争</summary>
+    /// <summary>单组计数器 — 三个 long 分开累加，读侧允许与写侧竞争</summary>
     private sealed class ToolGroupCounter {
         private long _budgetedCalls;
         private long _overBudget;
+        private long _waitedMs;
 
         /// <summary>进过前台预算等待的调用次数</summary>
         public long BudgetedCalls => Interlocked.Read(ref _budgetedCalls);
@@ -159,10 +193,17 @@ public static class BackgroundEventMetrics {
         /// <summary>预算用尽、转托管的次数</summary>
         public long OverBudget => Interlocked.Read(ref _overBudget);
 
+        /// <summary>累计前台等待毫秒数</summary>
+        public long WaitedMs => Interlocked.Read(ref _waitedMs);
+
         /// <summary>累加一次预算内调用</summary>
         public void IncrementBudgetedCalls() => Interlocked.Increment(ref _budgetedCalls);
 
         /// <summary>累加一次预算用尽</summary>
         public void IncrementOverBudget() => Interlocked.Increment(ref _overBudget);
+
+        /// <summary>累加一次等待时长</summary>
+        /// <param name="milliseconds">等待毫秒数</param>
+        public void AddWaitedMilliseconds(long milliseconds) => Interlocked.Add(ref _waitedMs, milliseconds);
     }
 }

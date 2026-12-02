@@ -247,7 +247,7 @@ public partial class ShellToolHandlers : ShellToolBase {
             response.AppendLine($"Background events: {BackgroundEventMetrics.FormatLine()}");
             // 按组比率是"预算该调哪一行"的唯一依据；形式为 超预算数/预算内调用数。
             // 分母只含 bounded 调用 —— control/sync/backend 不花预算，混进来会把比率稀释成假宽松
-            response.Append($"Tool groups (over-budget/bounded): {BackgroundEventMetrics.FormatGroupsLine()}");
+            response.Append($"Tool groups (over-budget/bounded, avg-wait): {BackgroundEventMetrics.FormatGroupsLine()}");
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
@@ -324,21 +324,11 @@ public partial class ShellToolHandlers : ShellToolBase {
     private IReadOnlyList<ToolTaskSnapshot> ManagedToolTasks() =>
         _taskHost?.List() ?? Array.Empty<ToolTaskSnapshot>();
 
-    /// <summary>托管任务状态 → 面板同一套状态词</summary>
-    private static string FormatTaskStatus(ToolTaskStatus status) => status switch {
-        ToolTaskStatus.Running => "running",
-        ToolTaskStatus.Completed => "completed",
-        ToolTaskStatus.Failed => "failed",
-        _ => "killed"
-    };
+    /// <summary>托管任务状态 → 面板同一套状态词（词表见 <see cref="ToolTaskStatusWords"/>）</summary>
+    private static string FormatTaskStatus(ToolTaskStatus status) => ToolTaskStatusWords.Panel(status);
 
-    /// <summary>托管任务耗时短格式（与 GUI Detail 一致）</summary>
-    private static string FormatTaskElapsed(TimeSpan elapsed) =>
-        elapsed.TotalSeconds < 1
-            ? $"{elapsed.Milliseconds}ms"
-            : elapsed.TotalSeconds < 60
-                ? $"{elapsed.TotalSeconds:F0}s"
-                : $"{(int)elapsed.TotalMinutes}m{elapsed.Seconds}s";
+    /// <summary>托管任务耗时短格式（与 GUI Detail 同一实现）</summary>
+    private static string FormatTaskElapsed(TimeSpan elapsed) => ToolTaskStatusWords.Elapsed(elapsed);
 
     /// <summary>
     /// 获取后台任务输出

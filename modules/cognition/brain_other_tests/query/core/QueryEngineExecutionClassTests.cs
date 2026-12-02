@@ -48,15 +48,31 @@ public sealed class QueryEngineExecutionClassTests {
         """;
 
     /// <summary>只提供执行语义与托管容器的服务提供者 —— 不解析任何真实中间件。</summary>
-    private sealed class PolicyProvider(ToolExecutionPolicy policy, IToolTaskHost? host, IAgentWaker? waker = null) : IServiceProvider {
+    private sealed class PolicyProvider(
+        ToolExecutionPolicy policy, IToolTaskHost? host, IAgentWaker? waker = null,
+        IAgentNotificationQueue? notifications = null) : IServiceProvider {
         public object? GetService(Type serviceType) =>
             serviceType == typeof(ToolExecutionPolicy) ? policy
             : serviceType == typeof(IToolTaskHost) ? host
             : serviceType == typeof(IAgentWaker) ? waker
+            : serviceType == typeof(IAgentNotificationQueue) ? notifications
             : null;
     }
 
-    private sealed class RecordingWaker : IAgentWaker {
+    /// <summary>记录入队目标与文本的通知队列替身</summary>
+    private sealed class RecordingNotificationQueue : IAgentNotificationQueue {
+        private readonly ConcurrentQueue<(string? AgentId, string Xml)> _items = new();
+
+        public IReadOnlyCollection<(string? AgentId, string Xml)> Items => _items;
+
+        public bool HasPendingNotifications => !_items.IsEmpty;
+
+        public void Enqueue(string? parentAgentId, string notificationXml) => _items.Enqueue((parentAgentId, notificationXml));
+
+        public IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null) => [];
+    }
+
+    private sealed class RecordingWaker(WakeOutcome outcome = WakeOutcome.StartedTurn) : IAgentWaker {
         private readonly ConcurrentQueue<(string SessionId, WakeReason Reason, string Text)> _calls = new();
         private int _count;
 
@@ -65,7 +81,7 @@ public sealed class QueryEngineExecutionClassTests {
         public Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default) {
             _calls.Enqueue((sessionId, reason, text));
             Interlocked.Increment(ref _count);
-            return Task.FromResult(WakeOutcome.StartedTurn);
+            return Task.FromResult(outcome);
         }
 
         public int Count => Volatile.Read(ref _count);
@@ -242,6 +258,8 @@ public sealed class QueryEngineExecutionClassTests {
         var after = UsageOf("shell");
         after.BudgetedCalls.Should().Be(before.BudgetedCalls + 1);
         after.OverBudget.Should().Be(before.OverBudget + 1);
+        // 超预算那一次的前台等待就是满预算（1s）：平均值若不含它，会把"每次白等一分钟"读成"几乎没等"
+        (after.WaitedMs - before.WaitedMs).Should().BeGreaterThanOrEqualTo(900);
         BackgroundEventMetrics.FormatGroupsLine().Should().Contain($"shell={after.OverBudget}/{after.BudgetedCalls}");
         fakeHost.CancelAll();
     }
@@ -308,6 +326,82 @@ public sealed class QueryEngineExecutionClassTests {
         // 一次 Pending 只回灌一次：重复叫醒会让主代理把同一结果当成两件事。
         await Task.Delay(150);
         Assert.Equal(1, waker.Count);
+    }
+
+    /// <summary>
+    /// 会话有在途轮次时，完成结果必须入队而不是丢掉。
+    /// <para>这是最常见的一条路径：bounded 到预算转托管时本回合还在继续，完成时 WakeAsync 返回
+    /// <c>RunningNoop</c> 且文本不进任何通道 —— 模型手里只有那条 Pending，它不知道要主动来取，
+    /// 结果就是"看起来回灌了，实际没人看到"，只能靠重发把同一件事跑第二遍。</para>
+    /// </summary>
+    [Fact]
+    public async Task CompletionWhileTurnRunning_IsQueuedInsteadOfDropped() {
+        var waker = new RecordingWaker(WakeOutcome.RunningNoop);
+        var queue = new RecordingNotificationQueue();
+        using var fakeHost = new FakeToolTaskHost();
+        var gate = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
+
+        var completedBefore = BackgroundEventMetrics.Snapshot().ToolTaskCompleted;
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost, waker, queue));
+        var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-busy" });
+        var taskId = Assert.IsType<string>(result.BackgroundTaskId);
+
+        gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "final answer" }] });
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (queue.Items.Count == 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(20);
+
+        var item = Assert.Single(queue.Items.ToArray());
+        Assert.Null(item.AgentId);
+        Assert.Contains(taskId, item.Xml, StringComparison.Ordinal);
+        Assert.Contains("final answer", item.Xml, StringComparison.Ordinal);
+        // 送达的是"入队"这条通道，计数要承认它，否则工具面板显示完成 0 次而模型其实已经看到。
+        BackgroundEventMetrics.Snapshot().ToolTaskCompleted.Should().Be(completedBefore + 1);
+    }
+
+    /// <summary>
+    /// 子代理发起的托管任务：结果挂在子代理名下入队，且文本带 agent_id。
+    /// <para>子代理回合结束后没有唤醒目标（宿主只为会话登记），只靠唤醒会掉进 NoTarget；
+    /// 入队后主代理排空全桶即可看到 —— 但它必须能分辨"这是子代理那次调用"，否则这条结果对它就是天书。</para>
+    /// </summary>
+    [Fact]
+    public async Task SubAgentCompletion_IsQueuedUnderInitiatorWithAgentId() {
+        var waker = new RecordingWaker(WakeOutcome.NoTarget);
+        var queue = new RecordingNotificationQueue();
+        using var fakeHost = new FakeToolTaskHost();
+        var gate = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost, waker, queue));
+
+        var subAgent = new SubAgentContext {
+            AgentId = "sub-7", Role = AgentRole.Executor, Task = "跑一个长任务", SessionId = "session-parent",
+        };
+        ToolResult? pending = null;
+        using (subAgent.EnterScope()) {
+            pending = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = "session-parent" });
+        }
+        Assert.Equal(ToolResultState.Pending, pending.State);
+
+        gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "sub result" }] });
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (queue.Items.Count == 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(20);
+
+        var item = Assert.Single(queue.Items.ToArray());
+        Assert.Equal("sub-7", item.AgentId);
+        Assert.Contains("agent_id=\"sub-7\"", item.Xml, StringComparison.Ordinal);
+        Assert.Contains("sub result", item.Xml, StringComparison.Ordinal);
     }
 
     /// <summary>

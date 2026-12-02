@@ -67,6 +67,18 @@ DSG055 已把 D-ToT 的图定义、追问提示词迁到 yml，但「规则在 y
 - 删除的 API：`XxxPromptTemplates.GetContent/GetAllTemplates`（唯一生产调用点 `CodeLlmMiddleware` 已切换到目录）。
 - 门禁：CI 步骤改为 `Verify-PromptYamlConsistency.py`（无 `--strict-all`）。
 
+## 本体化边界（明确不做什么）
+
+避免为了「万物皆节点」而过度工程，以下保持现状并记录理由：
+
+| 对象 | 结论 | 理由 |
+|------|------|------|
+| `DirectionChangeGate` | 保留为策略校验器，不做节点 | 它约束的是「改图」这一动作而非图内一步；规则以异常形式落地（需要栈帧与处置建议），阈值已由 `resources/dtot/policy.yml` 提供 |
+| guard hooks（命令重写/拦截链） | 保留为代码管线 | 属于安全行为实现，不存在「规则可枚举成数据」的部分，节点化只会增加间接层 |
+| `DToTNodes` 常量 | 保留（仅测试引用） | 生产执行已不按 id 分支；常量只用于测试断言与快照语义 |
+| `[PromptSection]` | 保留特性 | 其 `Name/IsDynamic/InjectOn/Keywords` 参与段落编排（生成器要用），不是纯文档元数据 |
+| MCP `mcp_workflow` 提示词 | 保留 `L.T(StringKey)` | 中英双语，迁 yml 会丢英文版本 |
+
 ## 验证
 
 | 项 | 结果 |
@@ -75,4 +87,9 @@ DSG055 已把 D-ToT 的图定义、追问提示词迁到 yml，但「规则在 y
 | D-ToT 测试（状态机 / 图加载 / 探针 / 中间件） | 59 通过 |
 | 提示词目录相关测试（Prompts/Hands.Skills/Dream/Clock/Mcp） | 16 通过 |
 | 提示词门禁 | 78 个 yml 全部通过 |
+| 目录清单门禁 | `Sync-CatalogDocs.py --check` 通过（清单与 yml 一致） |
+| 架构门禁 | `-Mode Validate` PASS（JCC12002=479、JCC12003=0、JCC12011=0） |
+| 真机：S3 追问挂起 | `[DTOT-S1] git=0, docs=9` → `[DTOT-S2] Partial` → `[DTOT-S3] 追问已输出` |
+| 真机：PASS 清单逐条可见 | `[DTOT-ECHO] 清单已生成，信息充分=True` + 「1. 任务是否已实现过 / 2. 完成度 / 3. 用户意图」三行，`[DTOT-PASS] 放行旧链路` |
+| 真机：中途插入要求 | 无法跨进程（`-r` 需要会话 transcript，而无 API Key 时首轮不进模型、不落 transcript）；由 `SupplementaryInput_*` 单测覆盖 |
 | 全仓编译 | 交给 CI 16 域有序编译 |

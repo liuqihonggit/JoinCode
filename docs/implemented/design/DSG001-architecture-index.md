@@ -219,7 +219,6 @@ DependencyInjection/ DI注册
 |--------|------|------|---------|
 | AotSafety.Generator | `generators/AotSafety.Generator/` | AOT 安全分析器 + 代码组织规则（JCC9006 强制 `FileShare.ReadWrite`、JCC5002 禁止循环内 `+=` 拼字符串、层依赖审计、抽象层绕过检测） | 全局（根 Directory.Build.props） |
 | CodeFixes | `generators/CodeFixes/` | JCC 代码修复 | 全局（根 Directory.Build.props） |
-| DangerCommand.Generator | `generators/DangerCommand.Generator/` | 扫描 `[DangerCommand]` 特性生成危险命令目录 | Guard, Hands |
 | EnumMetadata.Generator | `generators/EnumMetadata.Generator/` | 枚举元数据（[EnumValue] → XxxConstants + XxxExtensions）+ SettingsMerge | 几乎所有组件 |
 | Fsm.Generator | `generators/Fsm.Generator/` | 有限状态机生成（[StateMachine]+[Transition]+[Guard] → partial class，ADR 0041） | Vault, Agents 等状态机组件 |
 | McpToolDispatch.Generator | `generators/McpToolDispatch.Generator/` | MCP 工具处理器注册 + [Register] DI 注册 + Command 注册 | McpToolDispatch, Agents, Composition, Dream, JoinCode 及所有用 [Register] 的组件 |

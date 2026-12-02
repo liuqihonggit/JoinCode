@@ -90,3 +90,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 首次启动合并子文件时即完成迁移，旧 json 保留。`ConfigSubFileMigrationTests` 用真实文件系统覆盖了五类子文件，
 断言 yml 生成、旧 json 保留、合并结果（`Current.Theme`/`Vendor`/`Models`/`SearchProviders`）不变。
 因此没有引入第二套迁移逻辑，也没有额外启动阶段。
+
+### 危险命令目录 yml 化（2026-12-02）
+
+危险命令表（原 170 个 `[DangerCommand]` 常量）从代码迁到内嵌 yml，代码只做解析/冻结；`DangerCommandDefinitions`、`DangerCommandAttribute`、`danger_command_generator` 源码生成器一并退出（归档到仓库根 `.xxx/`）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/danger_commands.yml`（name/risk/level/description，snake_case 枚举）+ `DangerCommandData`（Guard.DangerClassification，EmbeddedResource `JoinCode.Guard.danger_commands.yml`；fail-closed：重复命令名、未知 risk/level、缺必填字段、空表均抛 `[YAML-PARSE]` 带行列） | `DangerousCommandCatalog.Commands`（唯一入口，Flags/Combinations/派生集合全部由它派生）；`PsModeValidation`/`PsDangerousCmdlets`/`PsSecurityChecker`/`PsAliases`/`PathCaseSensitiveGuard`/`RobocopyMirrorGuard` 的常量引用改为字符串字面量 | ✅ | ✅ 见下 |
+
+真机验收（真实 `jcc.exe`，非 mock）：
+
+1. `jcc mcp_call bash {"command":"echo guard-yml-safe-ok"}` → `guard-yml-safe-ok`，exit 0（Safe 自动通过）。
+2. `jcc mcp_call bash {"command":"wipe .xxx/no-such-guard-yml-file"}` → 拒绝：`命令被分类为 Dangerous 级（直接拒绝）— 命令 'wipe': 安全擦除 — 数据不可恢复`（描述文本来自 yml）。
+3. `jcc mcp_call bash {"command":"rm -rf .xxx/no-such-guard-yml-dir"}` → 拦截：`命令 'rm': 文件删除 — 不可撤回，建议移动到 .xxx/ 目录; 危险组合: 递归强制删除 — 不可撤回`（描述文本来自 yml）。
+4. 回归：Guard.Security.Tests 1346 通过（含新增 8 个 `DangerCommandData` 解析契约用例）；Guard.Hooks.Tests 643 通过；guard 域 `module.slnx` 编译 0 警告 0 错误。

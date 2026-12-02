@@ -239,6 +239,27 @@ public sealed class QueryEngineExecutionClassTests {
     }
 
     /// <summary>bounded 超预算才是分母该配上的分子：一组 1 次预算内调用 1 次超预算，读作 <c>1/1</c></summary>
+    /// <summary>
+    /// 没有托管容器时 bounded 退回同步执行 —— 它一次预算等待都没经历，分母不能加。
+    /// <para>加了就会让 avg 被零等待样本拉低：一个"每次都贴着预算线白等"的组会读成"预算很宽松"，
+    /// 调参于是把预算往下改，越改越糟。</para>
+    /// </summary>
+    [Fact]
+    public async Task BoundedWithoutHost_DoesNotEnterGroupDenominator() {
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .ReturnsAsync(new ToolResult());
+        var before = UsageOf("shell");
+
+        await using (var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("slow_bounded")), registry,
+                         new PolicyProvider(CustomPolicy(), host: null))) {
+            await RunSingleToolAsync(engine, "slow_bounded");
+        }
+
+        UsageOf("shell").Should().Be(before, "没有托管容器就没有预算等待，这个样本不该进分母");
+    }
+
     [Fact]
     public async Task BoundedTimeout_CountsAsOverBudgetUnderItsGroup() {
         using var fakeHost = new FakeToolTaskHost();

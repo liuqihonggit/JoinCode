@@ -176,6 +176,7 @@ modules/cognition/hands_tool_handlers_tests/session_tool_map/    [修改] 假时
 | P3 | `dotnet build Hands.Core.csproj` / `Composition.csproj` / `Slash.csproj` / `NativeTui.Host.csproj` / `JoinCode.csproj` | 均 0 警告 0 错误 |
 | P3 | `dotnet test Hands.ToolHandlers.Tests --filter "ToolTaskHostTests\|SessionToolMap\|ActiveRuntimeClock\|BackgroundEventMetrics\|ToolTaskToolHandlers"` | **67 passed / 0 failed** |
 | P3 | `dotnet test Host.Tests --filter "BackgroundTaskEventPump\|TasksCommand"` | **53 passed / 0 failed** |
+| P3 | `dotnet build NativeGui.Host.csproj` | 0 警告 0 错误（验证 `ToolTaskSnapshot` 新属性未破坏 GUI 消费方） |
 | P3 | `dotnet test Hands.Shell.Tests --filter "AbsoluteTimeoutMiddleware\|RunningProcess"` | **10 passed / 0 failed** |
 | P3 | `dotnet test Composition.Tests --filter "SessionToolMapMonitoringHostedService\|ToolTimeout"` | **12 passed / 0 failed** |
 

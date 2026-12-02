@@ -61,6 +61,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_mode_validation.yml" LogicalName="JoinCode.Guard.ps_mode_validation.yml" />
     <!-- 危险 PowerShell cmdlet 分组 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_dangerous_cmdlets.yml" LogicalName="JoinCode.Guard.ps_dangerous_cmdlets.yml" />
+    <!-- PowerShell 只读命令白名单 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_readonly_validation.yml" LogicalName="JoinCode.Guard.ps_readonly_validation.yml" />
   </ItemGroup>
 
   <ItemGroup>

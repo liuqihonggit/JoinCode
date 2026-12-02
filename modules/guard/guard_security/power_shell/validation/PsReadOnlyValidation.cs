@@ -246,172 +246,28 @@ public static partial class PsReadOnlyValidation {
     #region 常量
 
     /// <summary>
-    /// 安全输出 cmdlet（仅 Out-Null）
+    /// 安全输出 cmdlet（仅 Out-Null）— 委托 <c>resources/guard/ps_readonly_validation.yml</c>
     /// </summary>
-    private static readonly FrozenSet<string> SafeOutputCmdlets = FrozenSet.ToFrozenSet(
-        ["out-null"],
-        StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> SafeOutputCmdlets = PsReadOnlyValidationData.Default.SafeOutputCmdlets;
 
     /// <summary>
-    /// 改变工作目录的 cmdlet
+    /// 改变工作目录的 cmdlet — 委托 <c>resources/guard/ps_readonly_validation.yml</c>
     /// </summary>
-    private static readonly FrozenSet<string> CwdChangingCmdlets = FrozenSet.ToFrozenSet(
-        ["set-location", "push-location", "pop-location", "new-psdrive"],
-        StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> CwdChangingCmdlets = PsReadOnlyValidationData.Default.CwdChangingCmdlets;
 
     /// <summary>
-    /// PS 通用参数 — 所有 cmdlet 共有，标志验证时自动豁免
+    /// PS 通用参数 — 所有 cmdlet 共有，标志验证时自动豁免 — 委托 <c>resources/guard/ps_readonly_validation.yml</c>
     /// </summary>
-    private static readonly FrozenSet<string> CommonParameters = FrozenSet.ToFrozenSet(
-        [
-            "-erroraction", "-ea", "-warningaction", "-wa",
-            "-informationaction", "-infa", "-verbose", "-vb",
-            "-debug", "-db", "-errorvariable", "-ev",
-            "-warningvariable", "-wv", "-informationvariable", "-iv",
-            "-outvariable", "-ov", "-outbuffer", "-ob",
-            "-pipelinevariable", "-pv",
-        ],
-        StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> CommonParameters = PsReadOnlyValidationData.Default.CommonParameters;
 
     /// <summary>
-    /// 只读 cmdlet 白名单 — 与 TS CMDLET_ALLOWLIST 对齐
+    /// 只读 cmdlet 白名单 — 委托 <c>resources/guard/ps_readonly_validation.yml</c> 的 <c>cmdlets</c>
     /// </summary>
-    private static readonly FrozenDictionary<string, PsAllowlistConfig> CmdletAllowlist = BuildAllowlist();
+    private static readonly FrozenDictionary<string, PsAllowlistConfig> CmdletAllowlist =
+        PsReadOnlyValidationData.Default.Cmdlets;
 
     #endregion
 
-    #region 白名单构建
-
-    private static FrozenDictionary<string, PsAllowlistConfig> BuildAllowlist() {
-        var dict = new Dictionary<string, PsAllowlistConfig>(StringComparer.OrdinalIgnoreCase);
-
-        // ─── 文件系统只读 ──────────────────────────────────────
-        dict["get-childitem"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath", "-filter", "-include", "-exclude", "-recurse", "-depth", "-name", "-force", "-attributes"],
-        };
-        dict["get-content"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath", "-readcount", "-totalcount", "-tail", "-force", "-delimiter", "-wait", "-raw", "-encoding", "-stream", "-nonewline", "-asbytestream"],
-        };
-        dict["get-item"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath", "-force", "-filter", "-include", "-exclude"],
-        };
-        dict["test-path"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath", "-isvalid", "-pathtype", "-filter", "-include", "-exclude"],
-        };
-        dict["resolve-path"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath", "-relative"],
-        };
-        dict["convert-path"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath"],
-        };
-        dict["join-path"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-childpath", "-resolve"],
-        };
-        dict["split-path"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath", "-parent", "-leaf", "-qualifier", "-noqualifier", "-extension", "-isabsolute"],
-        };
-
-        // ─── 导航 ──────────────────────────────────────────────
-        dict["set-location"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath", "-passthru"],
-        };
-        dict["push-location"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath", "-passthru"],
-        };
-        dict["pop-location"] = new PsAllowlistConfig {
-            SafeFlags = ["-passthru"],
-        };
-
-        // ─── 文本搜索 ──────────────────────────────────────────
-        dict["select-string"] = new PsAllowlistConfig {
-            SafeFlags = ["-path", "-literalpath", "-pattern", "-simplematch", "-casesensitive", "-quiet", "-list", "-include", "-exclude", "-encoding", "-context"],
-        };
-
-        // ─── 数据转换 ──────────────────────────────────────────
-        dict["convertto-json"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["convertfrom-json"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["convertto-csv"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["convertfrom-csv"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["convertto-html"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["convertto-xml"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-
-        // ─── 对象检查 ──────────────────────────────────────────
-        dict["get-member"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["compare-object"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["measure-object"] = new PsAllowlistConfig { AllowAllFlags = true };
-
-        // ─── 系统信息 ──────────────────────────────────────────
-        dict["get-process"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-service"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-date"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-random"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-host"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-culture"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-uiculture"] = new PsAllowlistConfig { AllowAllFlags = true };
-
-        // ─── 输出/格式化 ───────────────────────────────────────
-        dict["write-output"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["write-host"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["write-verbose"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["write-debug"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["write-warning"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["out-string"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["out-host"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["out-null"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["format-list"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["format-table"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["format-wide"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["format-custom"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-
-        // ─── 对象操作 ──────────────────────────────────────────
-        dict["select-object"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["sort-object"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["where-object"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["foreach-object"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["group-object"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["get-unique"] = new PsAllowlistConfig { CheckArgLeaks = true, AllowAllFlags = true };
-        dict["tee-object"] = new PsAllowlistConfig { CheckArgLeaks = true, SafeFlags = ["-variable"] };
-
-        // ─── 变量/命令信息 ─────────────────────────────────────
-        dict["get-variable"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-command"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-help"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-alias"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-history"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-location"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-psdrive"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-psprovider"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-module"] = new PsAllowlistConfig { AllowAllFlags = true };
-
-        // ─── 网络信息 ──────────────────────────────────────────
-        dict["get-netadapter"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-netipaddress"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-netroute"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["test-connection"] = new PsAllowlistConfig { AllowAllFlags = true };
-
-        // ─── 事件日志 ──────────────────────────────────────────
-        dict["get-eventlog"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["get-winevent"] = new PsAllowlistConfig { AllowAllFlags = true };
-
-        // ─── 外部命令 ──────────────────────────────────────────
-        dict["git"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["gh"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["docker"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["dotnet"] = new PsAllowlistConfig {
-            SafeFlags = ["--version", "--info", "--list-runtimes", "--list-sdks"],
-        };
-
-        // ─── Windows 命令 ─────────────────────────────────────
-        dict["hostname"] = new PsAllowlistConfig { SafeFlags = [] }; // 拒绝所有标志
-        dict["whoami"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["ipconfig"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["netstat"] = new PsAllowlistConfig { AllowAllFlags = true };
-        dict["systeminfo"] = new PsAllowlistConfig { AllowAllFlags = true };
-
-        return dict.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
-    }
-
-    #endregion
 }
 
 /// <summary>

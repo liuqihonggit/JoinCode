@@ -297,3 +297,17 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 1. 等价性脚本比对「原 C# 11 组集合」与「yml 解析结果」→ `PROBLEMS: 0`。
 2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：11 组规模与迁移前一致（4/10/7/2/8/3/8/6/4/16/8）；内嵌资源含 `JoinCode.Guard.ps_dangerous_cmdlets.yml`。
 3. 回归：Guard.Config.Tests 1437 通过（含新增 5 个 `PsDangerousCmdletData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### PowerShell 只读命令白名单 yml 化（2026-12-02）
+
+`PsReadOnlyValidation` 的只读 cmdlet 白名单（71 条，含 SafeFlags / AllowAllFlags / CheckArgLeaks）与 4 组通用词表（安全输出 cmdlet、改变目录 cmdlet、PS 通用参数）从代码迁到 `resources/guard/ps_readonly_validation.yml`，加载器 `PsReadOnlyValidationData`（Guard.Security，`JoinCode.Guard.ps_readonly_validation.yml`）。`IsReadOnlyCommand` / 标志验证 / 参数泄露检查等判定逻辑保留为代码。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/ps_readonly_validation.yml`（3 张词表 + 71 条 `cmdlets`）+ `PsReadOnlyValidationData`（fail-closed：缺/空 `cmdlets`、未知字段、`allow_all_flags`/`check_arg_leaks` 非布尔、`safe_flags` 非序列/重复均抛 `[YAML-PARSE]` 带行列） | `PsReadOnlyValidation.CmdletAllowlist` / `SafeOutputCmdlets` / `CwdChangingCmdlets` / `CommonParameters` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 71 条白名单（SafeFlags/AllowAllFlags/CheckArgLeaks）」与「yml 解析结果」→ `PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`IsReadOnlyCommand("Get-ChildItem -Path .")` → True；`IsReadOnlyCommand("Get-Content -Path AGENTS.md")` → True；`IsReadOnlyCommand("Remove-Item x")` → False；内嵌资源含 `JoinCode.Guard.ps_readonly_validation.yml`。
+3. 回归：Guard.Config.Tests 1442 通过（含新增 5 个 `PsReadOnlyValidationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。

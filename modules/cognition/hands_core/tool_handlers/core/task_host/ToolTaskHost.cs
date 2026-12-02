@@ -11,14 +11,17 @@ namespace Tools.Handlers;
 public sealed class ToolTaskHost : IToolTaskHost {
     private readonly ConcurrentDictionary<string, ToolTaskEntry> _tasks = new(StringComparer.Ordinal);
     private readonly IClockService _clock;
+    private readonly IActiveRuntimeClock? _runtimeClock;
     private readonly ILogger<ToolTaskHost>? _logger;
 
     /// <summary>构造函数。</summary>
     /// <param name="clock">时钟服务 — 测试可控。</param>
     /// <param name="logger">日志；可空（独立宿主）。</param>
-    public ToolTaskHost(IClockService clock, ILogger<ToolTaskHost>? logger = null) {
+    /// <param name="runtimeClock">活跃运行时时钟（ADR 0175 — 展示活跃耗时并单列睡眠/挂起；可空则退回墙钟口径）。</param>
+    public ToolTaskHost(IClockService clock, ILogger<ToolTaskHost>? logger = null, IActiveRuntimeClock? runtimeClock = null) {
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _logger = logger;
+        _runtimeClock = runtimeClock;
     }
 
     /// <inheritdoc />
@@ -27,7 +30,7 @@ public sealed class ToolTaskHost : IToolTaskHost {
         ArgumentNullException.ThrowIfNull(execute);
 
         var taskId = "tooltask-" + Guid.NewGuid().ToString("N")[..12];
-        var entry = new ToolTaskEntry(taskId, options, _clock.GetUtcNow());
+        var entry = new ToolTaskEntry(taskId, options, _clock.GetUtcNow(), _runtimeClock);
         _tasks[taskId] = entry;
 
         // 任务引用存进条目：既保证异常可观察，又不需要丢弃赋值（JCC 禁止 fire-and-forget 的裸调用）。
@@ -39,7 +42,7 @@ public sealed class ToolTaskHost : IToolTaskHost {
     /// <inheritdoc />
     public ToolTaskSnapshot? TryGet(string taskId) {
         if (string.IsNullOrWhiteSpace(taskId)) return null;
-        return _tasks.TryGetValue(taskId, out var entry) ? entry.ToSnapshot(_clock.GetUtcNow()) : null;
+        return _tasks.TryGetValue(taskId, out var entry) ? entry.ToSnapshot(_clock.GetUtcNow(), _runtimeClock) : null;
     }
 
     /// <inheritdoc />
@@ -54,7 +57,7 @@ public sealed class ToolTaskHost : IToolTaskHost {
         return _tasks.Values
             .Where(entry => sessionId is null || string.Equals(entry.SessionId, sessionId, StringComparison.Ordinal))
             .OrderByDescending(entry => entry.StartedAt)
-            .Select(entry => entry.ToSnapshot(now))
+            .Select(entry => entry.ToSnapshot(now, _runtimeClock))
             .ToArray();
     }
 
@@ -120,18 +123,25 @@ public sealed class ToolTaskHost : IToolTaskHost {
 /// 单个任务的内部状态 — 终态字段用引用整体替换（不加锁，读方看到旧终态也不会误判"仍在跑"）。
 /// </summary>
 internal sealed class ToolTaskEntry {
+    private readonly IActiveRuntimeClock? _runtimeClock;
+    private readonly long _activeAnchorMs;
+    private readonly long _suspendedAnchorMs;
     private ToolTaskTerminal? _terminal;
 
     /// <summary>创建一个任务条目。</summary>
     /// <param name="taskId">句柄。</param>
     /// <param name="options">启动上下文。</param>
     /// <param name="startedAt">开始时间。</param>
-    public ToolTaskEntry(string taskId, ToolTaskStartOptions options, DateTimeOffset startedAt) {
+    /// <param name="runtimeClock">活跃时钟（可空 — 空时退回墙钟口径）。</param>
+    public ToolTaskEntry(string taskId, ToolTaskStartOptions options, DateTimeOffset startedAt, IActiveRuntimeClock? runtimeClock = null) {
         TaskId = taskId;
         ToolName = options.ToolName;
         GroupId = options.GroupId;
         SessionId = options.SessionId;
         StartedAt = startedAt;
+        _runtimeClock = runtimeClock;
+        _activeAnchorMs = runtimeClock is null ? 0 : (long)runtimeClock.Active.TotalMilliseconds;
+        _suspendedAnchorMs = runtimeClock is null ? 0 : (long)runtimeClock.Suspended.TotalMilliseconds;
     }
 
     /// <summary>句柄。</summary>
@@ -162,20 +172,20 @@ internal sealed class ToolTaskEntry {
     /// <param name="result">工具结果。</param>
     /// <param name="finishedAt">结束时间。</param>
     public bool Complete(ToolResult result, DateTimeOffset finishedAt) =>
-        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Completed, result, null, finishedAt));
+        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Completed, result, null, finishedAt, ActiveNowMs, SuspendedNowMs));
 
     /// <summary>记录取消；返回 false 表示已是终态。</summary>
     /// <param name="result">取消时返回的结果对象。</param>
     /// <param name="finishedAt">结束时间。</param>
     public bool Cancel(ToolResult? result, DateTimeOffset finishedAt) =>
-        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Cancelled, result, null, finishedAt));
+        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Cancelled, result, null, finishedAt, ActiveNowMs, SuspendedNowMs));
 
     /// <summary>记录失败；返回 false 表示终态已被取消抢先写入。</summary>
     /// <param name="result">失败结果对象。</param>
     /// <param name="error">异常摘要。</param>
     /// <param name="finishedAt">结束时间。</param>
     public bool Fail(ToolResult result, string error, DateTimeOffset finishedAt) =>
-        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Failed, result, error, finishedAt));
+        TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Failed, result, error, finishedAt, ActiveNowMs, SuspendedNowMs));
 
     /// <summary>
     /// 接受取消：立即把状态写成 Cancelled 并触发执行体令牌。
@@ -184,7 +194,7 @@ internal sealed class ToolTaskEntry {
     /// </summary>
     /// <param name="finishedAt">取消被接受的时间。</param>
     public bool TryCancel(DateTimeOffset finishedAt) {
-        if (!TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Cancelled, null, null, finishedAt)))
+        if (!TrySetTerminal(new ToolTaskTerminal(ToolTaskStatus.Cancelled, null, null, finishedAt, ActiveNowMs, SuspendedNowMs)))
             return false;
         CancelSource.Cancel();
         return true;
@@ -193,12 +203,37 @@ internal sealed class ToolTaskEntry {
     private bool TrySetTerminal(ToolTaskTerminal terminal) =>
         Interlocked.CompareExchange(ref _terminal, terminal, null) is null;
 
+    /// <summary>当前活跃累计（毫秒）— 未接入活跃时钟时为零。</summary>
+    private long ActiveNowMs => _runtimeClock is null ? 0 : (long)_runtimeClock.Active.TotalMilliseconds;
+
+    /// <summary>当前挂起累计（毫秒）— 未接入活跃时钟时为零。</summary>
+    private long SuspendedNowMs => _runtimeClock is null ? 0 : (long)_runtimeClock.Suspended.TotalMilliseconds;
+
     /// <summary>生成只读快照。</summary>
-    /// <param name="now">当前时间（判定运行中任务的耗时）。</param>
-    public ToolTaskSnapshot ToSnapshot(DateTimeOffset now) {
+    /// <param name="now">当前时间（墙钟口径的兜底基准）。</param>
+    /// <param name="runtimeClock">活跃时钟（可空 — 空时退回墙钟口径）。</param>
+    public ToolTaskSnapshot ToSnapshot(DateTimeOffset now, IActiveRuntimeClock? runtimeClock = null) {
         var terminal = Volatile.Read(ref _terminal);
-        var finishedAt = terminal?.FinishedAt ?? now;
-        var elapsed = finishedAt - StartedAt;
+        var clock = runtimeClock ?? _runtimeClock;
+        TimeSpan elapsed;
+        TimeSpan suspended;
+
+        if (clock is null) {
+            var finishedAt = terminal?.FinishedAt ?? now;
+            elapsed = finishedAt - StartedAt;
+            suspended = TimeSpan.Zero;
+        } else {
+            var activeMs = terminal?.ActiveAtFinishMs ?? (long)clock.Active.TotalMilliseconds;
+            var suspendedMs = terminal?.SuspendedAtFinishMs ?? (long)clock.Suspended.TotalMilliseconds;
+            elapsed = TimeSpan.FromMilliseconds(activeMs - _activeAnchorMs);
+            suspended = TimeSpan.FromMilliseconds(suspendedMs - _suspendedAnchorMs);
+        }
+
+        if (elapsed < TimeSpan.Zero)
+            elapsed = TimeSpan.Zero;
+        if (suspended < TimeSpan.Zero)
+            suspended = TimeSpan.Zero;
+
         return new ToolTaskSnapshot(
             TaskId,
             ToolName,
@@ -206,10 +241,18 @@ internal sealed class ToolTaskEntry {
             SessionId,
             StartedAt,
             terminal?.Status ?? ToolTaskStatus.Running,
-            elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed,
+            elapsed,
             terminal?.Result,
-            terminal?.Error);
+            terminal?.Error) {
+            Suspended = suspended,
+        };
     }
 
-    private sealed record ToolTaskTerminal(ToolTaskStatus Status, ToolResult? Result, string? Error, DateTimeOffset FinishedAt);
+    private sealed record ToolTaskTerminal(
+        ToolTaskStatus Status,
+        ToolResult? Result,
+        string? Error,
+        DateTimeOffset FinishedAt,
+        long ActiveAtFinishMs = 0,
+        long SuspendedAtFinishMs = 0);
 }

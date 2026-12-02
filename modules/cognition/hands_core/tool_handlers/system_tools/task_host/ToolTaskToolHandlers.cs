@@ -75,7 +75,7 @@ public sealed class ToolTaskToolHandlers {
             return Task.FromResult(Success($"任务 {task_id} 已是终态（{ToolTaskStatusWords.Panel(snapshot.Status)}），无需取消"));
 
         return Task.FromResult(_host.TryCancel(task_id)
-            ? Success($"已取消 {task_id}（{snapshot.ToolName}，已运行 {FormatDuration(snapshot.Elapsed)}）")
+            ? Success($"已取消 {task_id}（{snapshot.ToolName}，已运行 {FormatElapsed(snapshot)}）")
             : Error($"取消 {task_id} 失败：任务可能在取消瞬间已结束，请用 tool_task_output 确认"));
     }
 
@@ -108,17 +108,17 @@ public sealed class ToolTaskToolHandlers {
 
     private ToolResult Describe(ToolTaskSnapshot snapshot) => snapshot.Status switch {
         ToolTaskStatus.Completed => Success(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已完成，用时 {FormatDuration(snapshot.Elapsed)}：\n" +
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已完成，用时 {FormatElapsed(snapshot)}：\n" +
             (snapshot.Result?.GetTextContent() ?? "(无文本输出)")),
         ToolTaskStatus.Failed => Error(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）失败（{FormatDuration(snapshot.Elapsed)}）：{snapshot.Error}\n" +
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）失败（{FormatElapsed(snapshot)}）：{snapshot.Error}\n" +
             (snapshot.Result?.GetTextContent() ?? string.Empty)),
         ToolTaskStatus.Cancelled => Error(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已取消（{FormatDuration(snapshot.Elapsed)}）"),
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已取消（{FormatElapsed(snapshot)}）"),
         // Abandoned 必须单独说清"不会再有结果"：落进下面的 Running 分支会让模型以为还能等，
         // 于是一直 tool_task_output 轮询一个永远不会完成的句柄。
         ToolTaskStatus.Abandoned => Error(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已放弃（{FormatDuration(snapshot.Elapsed)}）：" +
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已放弃（{FormatElapsed(snapshot)}）：" +
             "接收结果的宿主已退出，不会再产生结果。需要这个结果请重新发起调用。"),
         _ => Running(snapshot, 0)
     };
@@ -128,9 +128,17 @@ public sealed class ToolTaskToolHandlers {
             ? $"，已等待 {FormatDuration(TimeSpan.FromMilliseconds(waitedMilliseconds))}"
             : string.Empty;
         return Success(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）仍在运行（已运行 {FormatDuration(snapshot.Elapsed)}{waited}）。\n" +
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）仍在运行（已运行 {FormatElapsed(snapshot)}{waited}）。\n" +
             $"稍后用 tool_task_output task_id=\"{snapshot.TaskId}\" 取结果，或 tool_task_cancel 取消。");
     }
+
+    /// <summary>
+    /// 展示用时 — 有睡眠/挂起时写成双口径（ADR 0175），避免用户看到"已运行 3 小时"误以为任务真的跑了这么久
+    /// </summary>
+    private static string FormatElapsed(ToolTaskSnapshot snapshot) =>
+        snapshot.Suspended.TotalSeconds < 1
+            ? FormatDuration(snapshot.Elapsed)
+            : $"{FormatDuration(snapshot.Elapsed)}（其中系统睡眠/挂起 {FormatDuration(snapshot.Suspended)} 未计入）";
 
     private static string FormatDuration(TimeSpan elapsed) =>
         elapsed.TotalSeconds < 1

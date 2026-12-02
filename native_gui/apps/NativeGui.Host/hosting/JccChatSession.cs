@@ -149,10 +149,29 @@ internal sealed class JccChatSession : IJccChatSession {
         return Task.FromResult<IReadOnlyList<BackgroundToolTaskInfo>>(tasks);
     }
 
-    /// <summary>取消一个后台工具任务 — 面板停止按钮入口，委托 IToolTaskHost.TryCancel。</summary>
+    /// <summary>
+    /// 取消一个后台工具任务 — 面板停止按钮入口。
+    /// <para>只停本会话的任务：面板本来看不到别的会话的任务，若停止能打穿全进程，
+    /// 一个传错的 id 就能停掉另一个会话正在跑的活 —— "列表按会话过滤、取消不按会话过滤"是不自洽的。</para>
+    /// <para>无会话上下文（CLI/精简装配）或任务本身无归属时放行：这两种情况下不存在"别人的会话"。</para>
+    /// </summary>
     public Task<bool> StopBackgroundToolTaskAsync(string taskId, CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(taskId) || _services.GetService<IToolTaskHost>() is not { } taskHost)
             return Task.FromResult(false);
+
+        // 已终态的任务没有可停止的东西 —— 先查一次让"停不掉"与"本来就结束了"都返回 false，不再依赖 TryCancel 的副作用。
+        var snapshot = taskHost.TryGet(taskId);
+        if (snapshot is null || snapshot.Status != ToolTaskStatus.Running)
+            return Task.FromResult(false);
+
+        var sessionId = _services.GetService<IChatContextManager>()?.SessionId;
+        if (!string.IsNullOrWhiteSpace(sessionId)
+            && !string.IsNullOrWhiteSpace(snapshot.SessionId)
+            && !string.Equals(snapshot.SessionId, sessionId, StringComparison.Ordinal)) {
+            App.LogDiag($"[JccChatSession] 拒绝停止其它会话的任务 {taskId}（归属 {snapshot.SessionId}，当前 {sessionId}）");
+            return Task.FromResult(false);
+        }
+
         return Task.FromResult(taskHost.TryCancel(taskId));
     }
 

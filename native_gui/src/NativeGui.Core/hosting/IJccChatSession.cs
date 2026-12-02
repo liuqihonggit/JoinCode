@@ -325,6 +325,23 @@ public interface IJccChatSession : IAsyncDisposable {
     Task<bool> StopBackgroundToolTaskAsync(string taskId, CancellationToken cancellationToken = default)
         => Task.FromResult(false);
 
+    /// <summary>
+    /// 获取本会话仍在跑的 shell 后台进程（ADR 0177 需求⑥）— 与托管工具任务是两类东西：
+    /// 前者是真实子进程，后者是引擎调度的托管单元，面板必须都能看到、都能停。
+    /// 默认空实现：占位/测试桩没有工具生命周期表。
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌</param>
+    Task<IReadOnlyList<BackgroundShellTaskInfo>> GetBackgroundShellTasksAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<BackgroundShellTaskInfo>>([]);
+
+    /// <summary>
+    /// 掐死一个 shell 后台进程（面板停止按钮）— 与列表同口径按会话校验，默认不支持（返回 false）。
+    /// </summary>
+    /// <param name="taskId">面板行句柄（实例键）</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    Task<bool> StopBackgroundShellTaskAsync(string taskId, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
+
     /// <summary>中断子代理当前 work（非终止）— teammate 进 idle 等 next prompt，可恢复。默认不支持（返回 false）</summary>
     Task<bool> InterruptSubAgentAsync(string agentId, CancellationToken cancellationToken = default)
         => Task.FromResult(false);

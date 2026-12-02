@@ -218,6 +218,31 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         return false;
     }
 
+    /// <summary>
+    /// 用户在前台直接掐死一个 shell 任务（面板停止按钮）— 按实例键定位并杀进程树（ADR 0177 需求⑥）
+    /// <para>
+    /// 与 <see cref="MarkExplicitStop"/> 分工：那个按后台任务 ID（模型转后台的句柄）记账，
+    /// 这个按面板行句柄动手。计数走 <c>user_cancelled</c> 而不是 <c>decided_stop</c> ——
+    /// 是用户点的，不是主代理决定的，混在一起会让"决策权是否交回主代理"这个指标失真。
+    /// </para>
+    /// </summary>
+    /// <param name="keyOrToolName">实例键或工具名（面板行的 <c>TaskId</c>）</param>
+    /// <returns>真的杀掉了返回 true；条目不存在或进程已自行退出返回 false</returns>
+    public bool TryStop(string keyOrToolName) {
+        if (string.IsNullOrWhiteSpace(keyOrToolName))
+            return false;
+
+        var info = Get(keyOrToolName);
+        if (info is null)
+            return false;
+
+        if (!TryKillProcess(info))
+            return false;
+
+        BackgroundEventMetrics.RecordUserCancelled();
+        return true;
+    }
+
     /// <summary>构造工具注册名 — 统一命名格式，供注册方和查找方共用</summary>
     public static string BuildToolName(string command) =>
         $"bash:{command[..Math.Min(50, command.Length)]}";

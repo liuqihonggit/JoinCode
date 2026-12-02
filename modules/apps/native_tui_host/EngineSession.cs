@@ -96,9 +96,13 @@ public sealed class EngineSession : IAsyncDisposable {
             var teammateExecutor = engine.Services.GetService<IInProcessTeammateTaskExecutor>();
             // ADR 0177: Shell 后台任务也进同一面板 —— 用户能在前台看见并掐死，不必等主代理决定
             var shellRegistry = engine.Services.GetService<ISystemActuatorRegistry>();
+            // ADR 0173/0177：托管工具任务是"模型调了个长跑工具、结果还没回来"的那一类，
+            // 不进同一面板的话用户在 TUI 里既看不见也停不掉
+            var toolTaskHost = engine.Services.GetService<IToolTaskHost>();
             BackgroundTaskEventPump? backgroundPump = null;
-            if (forkManager is not null || teammateExecutor is not null || shellRegistry is not null) {
-                backgroundPump = new BackgroundTaskEventPump(forkManager, teammateExecutor, shellRegistry: shellRegistry);
+            if (forkManager is not null || teammateExecutor is not null || shellRegistry is not null || toolTaskHost is not null) {
+                backgroundPump = new BackgroundTaskEventPump(
+                    forkManager, teammateExecutor, shellRegistry: shellRegistry, toolTaskHost: toolTaskHost);
             }
 
             // TUI 需要完整聊天服务 — ChatService 为 null 时无法运行

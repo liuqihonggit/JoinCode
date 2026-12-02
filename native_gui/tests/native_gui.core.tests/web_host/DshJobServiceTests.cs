@@ -153,15 +153,77 @@ public sealed class DshJobServiceTests {
     }
 
     /// <summary>构造只读假数据源（停止委托可缺省）</summary>
+    /// <summary>
+    /// shell 后台进程要出现在同一张任务表里（ADR 0177 需求⑥）—— 面板原先只看得到代理与托管任务，
+    /// "模型跑出去的命令还在机器上"这一类恰恰最占资源，却看不见也停不了。
+    /// </summary>
+    [Fact]
+    public async Task ListAsync_IncludesShellProcessesWithSleepBreakdown() {
+        var service = Fake([], shellTasks: [
+            Shell("bash:dotnet run", active: TimeSpan.FromMinutes(10), suspended: TimeSpan.FromHours(3)),
+        ]);
+
+        var jobs = await service.ListAsync("session-1", CancellationToken.None);
+
+        var job = jobs.Should().ContainSingle().Subject;
+        job.Kind.Should().Be("bash", "前端已知取值；自造 kind 会被前端过滤，等于面板又看不见了");
+        job.Status.Should().Be("running");
+        job.Detail.Should().Contain("已运行 10m0s").And.Contain("睡眠/挂起 3h0m 未计入",
+            "用户看到\"跑了 3 小时\"会以为要超时，必须说清哪段时间没算进预算");
+        job.FinishedAt.Should().BeNull();
+    }
+
+    /// <summary>停止 shell 任务：受理、掐死进程、并回灌主代理"用户已关闭"（kind=shell）</summary>
+    [Fact]
+    public async Task KillAsync_ShellTask_StopsAndNotifiesMainAgent() {
+        var stopped = new List<string>();
+        var notified = new List<(string Session, string Kind, string Id)>();
+        var service = Fake([], notifyCancelled: (session, id, _) => {
+            notified.Add((session, "shell", id));
+            return Task.CompletedTask;
+        }, shellTasks: [Shell("bash:dotnet run")], stopShellTask: id => {
+            stopped.Add(id);
+            return Task.FromResult(true);
+        });
+
+        var (outcome, error) = await service.KillAsync("session-1", "bash:dotnet run", CancellationToken.None);
+
+        outcome.Should().Be("requested");
+        error.Should().BeNull();
+        stopped.Should().ContainSingle().Which.Should().Be("bash:dotnet run");
+        notified.Should().ContainSingle("主代理必须知道这个任务不会再出结果");
+    }
+
+    /// <summary>进程刚自行退出时停止失败：不能谎报 requested，要让用户刷新后看到真相</summary>
+    [Fact]
+    public async Task KillAsync_ShellTask_StopFails_ReturnsRejected() {
+        var service = Fake([], shellTasks: [Shell("bash:dotnet run")], stopShellTask: _ => Task.FromResult(false));
+
+        var (outcome, error) = await service.KillAsync("session-1", "bash:dotnet run", CancellationToken.None);
+
+        outcome.Should().BeNull();
+        error.Should().BeOfType<DshRpcError>().Which.Code.Should().Be("job/rejected");
+    }
+
+    /// <summary>构造 shell 后台进程快照</summary>
+    private static BackgroundShellTaskInfo Shell(
+        string id, TimeSpan? active = null, TimeSpan? suspended = null) =>
+        new(id, id, ProcessId: 4321, State: "running", DateTime.UtcNow.AddMinutes(-10),
+            active ?? TimeSpan.FromMinutes(10), suspended ?? TimeSpan.Zero);
+
     private static DshJobService Fake(
         IReadOnlyList<BackgroundAgentInfo> agents,
         Func<string, Task<bool>>? stop = null,
         Func<string, string, CancellationToken, Task>? notifyCancelled = null,
         IReadOnlyList<BackgroundToolTaskInfo>? toolTasks = null,
-        Func<string, Task<bool>>? stopToolTask = null) =>
+        Func<string, Task<bool>>? stopToolTask = null,
+        IReadOnlyList<BackgroundShellTaskInfo>? shellTasks = null,
+        Func<string, Task<bool>>? stopShellTask = null) =>
         new(_ => Task.FromResult(agents), (id, _) => stop?.Invoke(id) ?? Task.FromResult(false), notifyCancelled,
             _ => Task.FromResult<IReadOnlyList<BackgroundToolTaskInfo>>(toolTasks ?? []),
-            async (id, _) => stopToolTask is { } stopTask && await stopTask(id));
+            async (id, _) => stopToolTask is { } stopTask && await stopTask(id),
+            _ => Task.FromResult<IReadOnlyList<BackgroundShellTaskInfo>>(shellTasks ?? []),
+            async (id, _) => stopShellTask is { } stopTask && await stopTask(id));
 
     /// <summary>构造后台工具任务快照</summary>
     private static BackgroundToolTaskInfo ToolTask(string id, ToolTaskStatus state) =>

@@ -353,4 +353,34 @@ public sealed class SessionToolMapTests {
         var info = map.CheckTimeouts().ToKill.Should().ContainSingle().Subject;
         info.BackgroundTaskId.Should().Be("local_bash_abc", "到期事件必须带上可直接兑换的终止句柄（ADR 0172）");
     }
+
+    /// <summary>面板停止入口：未知句柄返回 false，不抛也不误删别人的条目</summary>
+    [Fact]
+    public void TryStop_Unknown_Handle_Returns_False() {
+        var map = CreateMap(out _);
+        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, DateTime.UtcNow,
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(3)) {
+            InstanceId = "bash:dotnet#keep",
+        });
+
+        map.TryStop("bash:missing#gone").Should().BeFalse();
+        map.Get("bash:dotnet#keep").Should().NotBeNull("停不到的东西不能顺手把别的条目清掉");
+    }
+
+    /// <summary>进程已自行退出时 TryStop 返回 false 并摘除条目 —— 面板据此显示"已经结束了"</summary>
+    [Fact]
+    public void TryStop_Dead_Process_Reports_False_And_Removes_Entry() {
+        var map = CreateMap(out _);
+        map.Register(new ToolLifecycleInfo("bash:dotnet", ProcessId: int.MaxValue, DateTime.UtcNow,
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(3)) {
+            InstanceId = "bash:dotnet#dead",
+        });
+
+        map.TryStop("bash:dotnet#dead").Should().BeFalse("没杀掉就没有可报告的取消");
+        map.Get("bash:dotnet#dead").Should().BeNull("已退出的进程不该继续挂在任务表里");
+    }
 }

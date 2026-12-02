@@ -21,7 +21,7 @@ public static class ToolTaskStatusWords {
         _ => "killed",
     };
 
-    /// <summary>耗时短格式（<c>850ms</c> / <c>3s</c> / <c>1m30s</c>）— 列表与面板 Detail 共用。</summary>
+    /// <summary>耗时短格式（<c>850ms</c> / <c>3s</c> / <c>1m30s</c> / <c>3h0m</c>）— 列表与面板 Detail 共用。</summary>
     /// <param name="elapsed">已运行时长。</param>
     /// <returns>短格式文本。</returns>
     public static string Elapsed(TimeSpan elapsed) =>
@@ -29,5 +29,9 @@ public static class ToolTaskStatusWords {
             ? $"{elapsed.Milliseconds}ms"
             : elapsed.TotalSeconds < 60
                 ? $"{elapsed.TotalSeconds:F0}s"
-                : $"{(int)elapsed.TotalMinutes}m{elapsed.Seconds}s";
+                : elapsed.TotalMinutes < 60
+                    ? $"{(int)elapsed.TotalMinutes}m{elapsed.Seconds}s"
+                    // 小时级必须折成小时：睡眠常以小时计，"180m0s" 让用户自己换算，正好违背了
+                    // 这行文字存在的目的（让人一眼看懂"这段时间没算进预算"）
+                    : $"{(int)elapsed.TotalHours}h{elapsed.Minutes}m";
 }

@@ -92,7 +92,9 @@ internal static class BridgeServeCommand {
         var forkManager = services.GetService<IForkSubAgentManager>();
         var teammateExecutor = services.GetService<IInProcessTeammateTaskExecutor>();
         var shellRegistry = services.GetService<ISystemActuatorRegistry>();
-        if (forkManager is null && teammateExecutor is null && shellRegistry is null)
+        // ADR 0173/0177：托管工具任务同样要出现在面板里，否则"转后台"对它等于"消失"
+        var toolTaskHost = services.GetService<IToolTaskHost>();
+        if (forkManager is null && teammateExecutor is null && shellRegistry is null && toolTaskHost is null)
             return null;
 
         return new BackgroundTaskEventPump(
@@ -101,7 +103,8 @@ internal static class BridgeServeCommand {
             waker: services.GetService<IAgentWaker>(),
             mailbox: services.GetService<ISteerInputMailbox>(),
             sessionId: sessionId,
-            shellRegistry: shellRegistry);
+            shellRegistry: shellRegistry,
+            toolTaskHost: toolTaskHost);
     }
 
     /// <summary>

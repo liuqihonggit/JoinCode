@@ -11,4 +11,11 @@ public sealed record BackgroundToolTaskInfo(
     ToolTaskStatus State,
     DateTime StartedAt,
     TimeSpan Elapsed,
-    string? Error);
+    string? Error) {
+    /// <summary>
+    /// 其中系统睡眠/挂起时长（ADR 0177）— 不参与 <see cref="Elapsed"/>，只用于面板解释
+    /// <para>用户睡醒看到"已运行 3 小时"会以为要超时了，实际活跃可能只走了几分钟；
+    /// 面板必须把这段时间单独说出来，而不是让他自己猜。</para>
+    /// </summary>
+    public TimeSpan Suspended { get; init; }
+}

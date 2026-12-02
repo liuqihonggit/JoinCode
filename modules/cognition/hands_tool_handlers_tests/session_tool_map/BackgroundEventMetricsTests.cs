@@ -123,6 +123,38 @@ public sealed class BackgroundEventMetricsTests {
         ]).Should().Be("shell=3/57 github=12/40");
     }
 
+    /// <summary>
+    /// 平均前台等待必须能读出来：<c>0/200</c> 既可能是预算宽松，也可能是每次贴着预算线等到 59 秒 ——
+    /// 前者该下调、后者该上调，光看比率会把两件事做成同一个动作。
+    /// </summary>
+    [Fact]
+    public void FormatGroups_ShowsAverageWaitPerBudgetedCall() {
+        BackgroundEventMetrics.FormatGroups([
+            new ToolGroupUsage("shell", 4, 0, WaitedMs: 40_000),
+            new ToolGroupUsage("github", 2, 1, WaitedMs: 60_000),
+        ]).Should().Be("shell=0/4 avg=10.0s github=1/2 avg=30.0s");
+
+        // 没记过等待（旧数据 / 只数次数）时不硬编 avg=0，否则会被读成"零等待，预算可以砍到 0"
+        BackgroundEventMetrics.FormatGroups([new ToolGroupUsage("legacy", 5, 1)])
+            .Should().Be("legacy=1/5");
+    }
+
+    /// <summary>等待与次数成对累加 — 分子分母错位时平均值会滑到别的量纲上</summary>
+    [Fact]
+    public void BudgetWait_AccumulatesAgainstItsOwnCallCount() {
+        var group = "wait_" + Guid.NewGuid().ToString("N")[..8];
+
+        BackgroundEventMetrics.RecordBudgetedCall(group);
+        BackgroundEventMetrics.RecordBudgetWait(group, TimeSpan.FromSeconds(2));
+        BackgroundEventMetrics.RecordBudgetedCall(group);
+        BackgroundEventMetrics.RecordBudgetWait(group, TimeSpan.FromSeconds(4));
+
+        var usage = UsageOf(group);
+        usage.BudgetedCalls.Should().Be(2);
+        usage.WaitedMs.Should().Be(6_000);
+        BackgroundEventMetrics.FormatGroupsLine().Should().Contain($"{group}=0/2 avg=3.0s");
+    }
+
 
     private static ToolGroupUsage UsageOf(string groupId) =>
         BackgroundEventMetrics.GroupsSnapshot().FirstOrDefault(g => g.GroupId == groupId);

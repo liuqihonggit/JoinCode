@@ -47,10 +47,12 @@ public static class BackgroundEventTexts {
     /// <param name="elapsed">从启动到结束的时长。</param>
     /// <param name="resultText">最终结果文本（可为空）。</param>
     /// <param name="isError">是否失败。</param>
+    /// <param name="agentId">发起这次调用的子代理 ID（主代理发起时为 null）—— 结果入队后由父会话消费时，
+    /// 没有这一项父会话就无从判断"这是谁的调用"。</param>
     /// <returns>注入文本。</returns>
-    public static string ToolTaskCompleted(string toolName, string taskId, TimeSpan elapsed, string? resultText, bool isError) =>
+    public static string ToolTaskCompleted(string toolName, string taskId, TimeSpan elapsed, string? resultText, bool isError, string? agentId = null) =>
         $"""
-        <tool-task-completed task_id="{taskId}" tool="{toolName}" is_error="{isError.ToString().ToLowerInvariant()}">
+        <tool-task-completed task_id="{taskId}" tool="{toolName}" is_error="{isError.ToString().ToLowerInvariant()}"{(string.IsNullOrWhiteSpace(agentId) ? string.Empty : $" agent_id=\"{agentId}\"")}>
         这是此前 task_id={taskId} 的那次调用的最终结果（用时 {FormatDuration(elapsed)}），**不是新一次调用**，不要重复发起。
         <result>
         {(string.IsNullOrWhiteSpace(resultText) ? "(无文本输出)" : resultText)}

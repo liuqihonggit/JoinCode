@@ -72,7 +72,7 @@ public sealed class ToolTaskToolHandlers {
         if (snapshot is null)
             return Task.FromResult(Error($"未知 task_id: {task_id}（可能已被会话收尾清理）"));
         if (snapshot.Status != ToolTaskStatus.Running)
-            return Task.FromResult(Success($"任务 {task_id} 已是终态（{snapshot.Status}），无需取消"));
+            return Task.FromResult(Success($"任务 {task_id} 已是终态（{ToolTaskStatusWords.Panel(snapshot.Status)}），无需取消"));
 
         return Task.FromResult(_host.TryCancel(task_id)
             ? Success($"已取消 {task_id}（{snapshot.ToolName}，已运行 {FormatDuration(snapshot.Elapsed)}）")
@@ -98,8 +98,8 @@ public sealed class ToolTaskToolHandlers {
             text.AppendLine()
                 .Append("- ").Append(task.TaskId)
                 .Append("  ").Append(task.ToolName)
-                .Append("  ").Append(task.Status)
-                .Append("  ").Append(FormatDuration(task.Elapsed));
+                .Append("  ").Append(ToolTaskStatusWords.Panel(task.Status))
+                .Append("  ").Append(ToolTaskStatusWords.Elapsed(task.Elapsed));
             if (task.Status == ToolTaskStatus.Failed && task.Error is not null)
                 text.Append("  ").Append(task.Error);
         }
@@ -115,6 +115,11 @@ public sealed class ToolTaskToolHandlers {
             (snapshot.Result?.GetTextContent() ?? string.Empty)),
         ToolTaskStatus.Cancelled => Error(
             $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已取消（{FormatDuration(snapshot.Elapsed)}）"),
+        // Abandoned 必须单独说清"不会再有结果"：落进下面的 Running 分支会让模型以为还能等，
+        // 于是一直 tool_task_output 轮询一个永远不会完成的句柄。
+        ToolTaskStatus.Abandoned => Error(
+            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已放弃（{FormatDuration(snapshot.Elapsed)}）：" +
+            "接收结果的宿主已退出，不会再产生结果。需要这个结果请重新发起调用。"),
         _ => Running(snapshot, 0)
     };
 

@@ -359,7 +359,19 @@ public sealed class DshTurnRunnerTests {
         public DshSessionStreamHub Hub { get; }
         public StubChatSession Engine { get; }
         public State.TranscriptService Transcripts { get; }
-        public List<DshSessionRecord> Events { get; } = [];
+
+        /// <summary>推送线程写入、测试线程读取 — 用并发队列承载，读取时取快照</summary>
+        private readonly System.Collections.Concurrent.ConcurrentQueue<DshSessionRecord> _events = new();
+        /// <summary>
+        /// 事件快照 —— 写入发生在推送线程、读取发生在测试线程。
+        /// <para>直接暴露 <c>List</c> 时，读侧可能在扩容瞬间读到还没写进去的槽位（拿到 null → 谓词里 NRE），
+        /// 表现为"偶发失败、单跑必过"，最容易被当成代码回归排查半天。队列 + 取快照从根上消掉这种撕裂。</para>
+        /// </summary>
+        public IReadOnlyList<DshSessionRecord> Events => _events.ToArray();
+
+        /// <summary>追加一条事件（推送线程调用）</summary>
+        /// <param name="record">事件记录。</param>
+        internal void Append(DshSessionRecord record) => _events.Enqueue(record);
 
         public static async Task<Harness> CreateAsync(string reply, bool gate = false, bool createSession = true, bool throwOnStream = false, bool emitToolCalls = false, bool toolFails = false, bool emitSystemNotice = false, PermissionMode permissionMode = PermissionMode.Auto, (string Before, string After)? mutation = null) {
             var fs = new InMemoryFileSystem();
@@ -376,7 +388,7 @@ public sealed class DshTurnRunnerTests {
             services.AttachEngine(engine);
             var harness = new Harness(new DshTurnRunner(services), services, engine, transcripts);
             services.Streams.Subscribe(SessionId, "stream-1", sessionEvent => {
-                harness.Events.Add(new DshSessionRecord { Event = sessionEvent });
+                harness.Append(new DshSessionRecord { Event = sessionEvent });
                 harness._signal.Writer.TryWrite(true);
                 return Task.CompletedTask;
             });

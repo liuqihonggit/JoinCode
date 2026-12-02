@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Clock;
 
 /// <summary>
-/// 活跃运行时时钟 — 只累计进程真正被调度执行的时长（ADR 0175）
+/// 活跃运行时时钟 — 只累计进程真正被调度执行的时长（ADR 0177）
 /// <para>睡眠/休眠/挂起与墙钟跳变不计入预算：判定不再被"机器睡着了多久"影响。</para>
 /// <para>
 /// 挂起判据采用双判据，不依赖 QueryPerformanceCounter 在睡眠期间是否走字：
@@ -22,7 +22,7 @@ public interface IActiveRuntimeClock {
     TimeSpan LastGap { get; }
 
     /// <summary>
-    /// 检测到睡眠/挂起时间缺口时触发 — 参数为本次缺口时长（ADR 0175 唤醒告知用户）
+    /// 检测到睡眠/挂起时间缺口时触发 — 参数为本次缺口时长（ADR 0177 唤醒告知用户）
     /// <para>由宿主订阅并上屏"已感知睡眠、任务不会被判超时"，避免用户误以为后台任务已经跑了几个小时。</para>
     /// </summary>
     event Action<TimeSpan>? SuspendedDetected;
@@ -34,7 +34,7 @@ public interface IActiveRuntimeClock {
 }
 
 /// <summary>
-/// 活跃运行时时钟实现 — 以单调钟为活跃增量，以墙钟相对单调钟的额外增量识别挂起（ADR 0175）
+/// 活跃运行时时钟实现 — 以单调钟为活跃增量，以墙钟相对单调钟的额外增量识别挂起（ADR 0177）
 /// <para>
 /// 线程模型：<see cref="Advance"/> 只允许单个监控循环调用（<c>SessionToolMap</c> 的定时器），
 /// 因此推进侧的锚点字段无需加锁；读取侧全部走 <see cref="Interlocked"/>，不会看到撕裂的 64 位计数。

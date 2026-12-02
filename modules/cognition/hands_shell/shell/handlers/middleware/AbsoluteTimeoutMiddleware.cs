@@ -60,7 +60,7 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
         var exec = next(context, execCts.Token);
 
         try {
-            // ADR 0175: 绝对预算按"活跃时长"消耗 —— 分片等待，睡眠/挂起期间不推进预算。
+            // ADR 0177: 绝对预算按"活跃时长"消耗 —— 分片等待，睡眠/挂起期间不推进预算。
             // 否则合盖 3h 唤醒会让 Task.Delay 立刻到期，把一条还在正常跑的命令当成超时。
             var completed = await WaitForActiveBudgetAsync(exec, absoluteTimeout, ct).ConfigureAwait(false);
 
@@ -86,7 +86,7 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
     }
 
     /// <summary>
-    /// 按活跃时长等待执行完成 — 睡眠/休眠/挂起期间不消耗绝对预算（ADR 0175）
+    /// 按活跃时长等待执行完成 — 睡眠/休眠/挂起期间不消耗绝对预算（ADR 0177）
     /// <para>每片最长 30s；片间用 <see cref="ActiveRuntimeClock"/> 只累计真正被调度的时长。</para>
     /// </summary>
     /// <param name="exec">命令执行任务</param>

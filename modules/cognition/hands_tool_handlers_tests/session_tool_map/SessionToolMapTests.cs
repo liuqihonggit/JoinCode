@@ -14,7 +14,7 @@ public sealed class SessionToolMapTests {
             KillThreshold: kill ?? TimeSpan.FromMinutes(5),
             AgentId: agentId);
 
-    /// <summary>构造带假活跃时钟的 map — 阈值判定只看显式推进的活跃时长（ADR 0175）</summary>
+    /// <summary>构造带假活跃时钟的 map — 阈值判定只看显式推进的活跃时长（ADR 0177）</summary>
     private static SessionToolMap CreateMap(out ManualActiveRuntimeClock clock) {
         clock = new ManualActiveRuntimeClock();
         return new SessionToolMap(null, clock);
@@ -114,7 +114,7 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void Wall_Clock_Jump_Of_Three_Hours_Does_Not_Produce_Expiry() {
-        // 用户合盖睡 3h 后唤醒：墙钟过了 3h，但活跃时钟没有推进（ADR 0175 的核心场景）
+        // 用户合盖睡 3h 后唤醒：墙钟过了 3h，但活跃时钟没有推进（ADR 0177 的核心场景）
         var map = CreateMap(out var clock);
         var info = new ToolLifecycleInfo("bash:dotnet build", 0, DateTime.UtcNow.AddHours(-3),
             TimeoutDuration: TimeSpan.FromMinutes(10),

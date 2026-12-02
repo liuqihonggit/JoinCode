@@ -5,7 +5,7 @@ namespace Services.SystemActuator;
 /// </summary>
 /// <param name="ToolName">工具唯一描述名（如 "bash:ls" / "bash:dotnet build"）</param>
 /// <param name="ProcessId">子进程 ID</param>
-/// <param name="StartTime">开始时间（UTC）— 仅用于排序与展示，不参与预算判定（ADR 0175）</param>
+/// <param name="StartTime">开始时间（UTC）— 仅用于排序与展示，不参与预算判定（ADR 0177）</param>
 /// <param name="TimeoutDuration">超时时间（总超时上限）</param>
 /// <param name="WarningThreshold">警报时间（到此时异步提示宿主代理"工具执行时间较长"）</param>
 /// <param name="KillThreshold">真实杀死时间（到此时强制杀死子进程）</param>
@@ -52,28 +52,28 @@ public sealed record ToolLifecycleInfo(
     public string? CommandSignature { get; init; }
 
     /// <summary>
-    /// 注册时的活跃时长锚点（毫秒）— 条目 elapsed 一律按 <c>clock.Active - 锚点</c> 计算（ADR 0175）
+    /// 注册时的活跃时长锚点（毫秒）— 条目 elapsed 一律按 <c>clock.Active - 锚点</c> 计算（ADR 0177）
     /// <para>睡眠/休眠期间活跃时钟不推进，因此唤醒后不会凭空产生"已运行 3 小时"。</para>
     /// </summary>
     public long ActiveAnchorMs { get; init; }
 
     /// <summary>
-    /// 硬上限续期增量（活跃时长）— 由主代理显式续期（<c>shell_background_extend</c>）时累加（ADR 0172/0175）
+    /// 硬上限续期增量（活跃时长）— 由主代理显式续期（<c>shell_background_extend</c>）时累加（ADR 0172/0177）
     /// </summary>
     public TimeSpan HardLimitExtension { get; init; }
 
     /// <summary>
-    /// 已发出"即将兜底终止"二次确认时的活跃时刻（毫秒）— 宽限期按活跃时长计，不被睡眠吃掉（ADR 0172/0175）
+    /// 已发出"即将兜底终止"二次确认时的活跃时刻（毫秒）— 宽限期按活跃时长计，不被睡眠吃掉（ADR 0172/0177）
     /// </summary>
     public long? HardWarnedActiveMs { get; init; }
 
     /// <summary>
-    /// 硬上限提醒是否已确认送达主代理 — 未送达时执行层不得处决，只能重试投递（ADR 0175）
+    /// 硬上限提醒是否已确认送达主代理 — 未送达时执行层不得处决，只能重试投递（ADR 0177）
     /// </summary>
     public bool DecisionDelivered { get; init; }
 
     /// <summary>
-    /// 送达回执落库时刻（UTC）— 仅用于展示与排障，不参与预算判定（ADR 0175）
+    /// 送达回执落库时刻（UTC）— 仅用于展示与排障，不参与预算判定（ADR 0177）
     /// </summary>
     public DateTime? DecisionDeliveredAt { get; init; }
 
@@ -98,7 +98,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     private readonly ILogger? _logger;
     private readonly IActiveRuntimeClock _clock;
 
-    /// <summary>该 map 使用的活跃时钟 — 供命令上下文按活跃时长重排自身超时预算（ADR 0175）</summary>
+    /// <summary>该 map 使用的活跃时钟 — 供命令上下文按活跃时长重排自身超时预算（ADR 0177）</summary>
     public IActiveRuntimeClock Clock => _clock;
 
     /// <summary>构造函数 — 注入可选日志记录器与活跃时钟。</summary>
@@ -109,7 +109,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         _clock = clock ?? new ActiveRuntimeClock();
     }
 
-    /// <summary>注册工具执行信息 — 同时把当前活跃读数写成条目锚点（ADR 0175）</summary>
+    /// <summary>注册工具执行信息 — 同时把当前活跃读数写成条目锚点（ADR 0177）</summary>
     public void Register(ToolLifecycleInfo info) {
         var anchored = info with { ActiveAnchorMs = (long)_clock.Active.TotalMilliseconds };
         _tools[anchored.Key] = anchored;
@@ -118,7 +118,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>
-    /// 条目活跃时长 — 所有阈值判定的唯一口径（ADR 0175）
+    /// 条目活跃时长 — 所有阈值判定的唯一口径（ADR 0177）
     /// </summary>
     /// <param name="info">生命周期条目</param>
     /// <returns>注册至今的活跃时长；时钟未推进时为零</returns>
@@ -318,7 +318,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                         _logger?.LogInformation(
                             "[SessionToolMap] 检测到时间缺口 {Gap}s（睡眠/休眠/时钟跳变），本次不计入活跃预算",
                             (int)gap.TotalSeconds);
-                        // ADR 0175: 把"旧墙钟口径本会误报到期的任务数"记下来 —— 这是保护生效的客观证据
+                        // ADR 0177: 把"旧墙钟口径本会误报到期的任务数"记下来 —— 这是保护生效的客观证据
                         BackgroundEventMetrics.RecordSuspendGap();
                         var reaped = ReapDeadProcesses();
                         if (reaped > 0)
@@ -338,7 +338,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                     var (toHardWarn, toHardKill) = CheckHardLimits();
                     foreach (var info in toHardWarn) {
                         var receipt = await NotifyHardLimitAsync(notifier, info).ConfigureAwait(false);
-                        // ADR 0175: 只有确认送达主代理，宽限期结束才允许兜底处决
+                        // ADR 0177: 只有确认送达主代理，宽限期结束才允许兜底处决
                         MarkHardLimitDelivery(info, receipt);
                     }
                     foreach (var info in toHardKill) {
@@ -355,7 +355,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>
-    /// 睡眠恢复对账 — 注销睡眠期间被系统回收的进程（ADR 0175）
+    /// 睡眠恢复对账 — 注销睡眠期间被系统回收的进程（ADR 0177）
     /// <para>否则唤醒后条目仍在，硬上限提醒会针对一个早已不存在的进程反复投递。</para>
     /// </summary>
     /// <returns>注销的条目数</returns>
@@ -383,7 +383,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>
-    /// 统计"墙钟已越过杀死阈值、但活跃时长还没到"的任务数 — 只用于指标，不参与判定（ADR 0175）
+    /// 统计"墙钟已越过杀死阈值、但活跃时长还没到"的任务数 — 只用于指标，不参与判定（ADR 0177）
     /// <para>这些任务在旧实现里会在唤醒首 tick 被误判到期；计数用于证明活跃口径确实挡下了它们。</para>
     /// </summary>
     /// <returns>被睡眠保护的任务数</returns>
@@ -399,18 +399,18 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
 
     /// <summary>
     /// 硬上限 — 到期后长时间无人决策才执行的兜底终止线（ADR 0172，默认 30 分钟）
-    /// <para>ADR 0175：单位是"活跃时长"，睡眠/休眠不消耗这条线。</para>
+    /// <para>ADR 0177：单位是"活跃时长"，睡眠/休眠不消耗这条线。</para>
     /// </summary>
     public TimeSpan HardLimit { get; set; } = TimeSpan.FromMinutes(30);
 
     /// <summary>
     /// 硬上限二次确认宽限期 — 发出"即将兜底终止"后再给主代理这段时间做决定（ADR 0172）
-    /// <para>ADR 0175：单位是"活跃时长"，睡眠不替主代理消耗决策窗口。</para>
+    /// <para>ADR 0177：单位是"活跃时长"，睡眠不替主代理消耗决策窗口。</para>
     /// </summary>
     public TimeSpan GracePeriod { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>
-    /// 实际硬上限（活跃时长）— 全局上限 + 条目自身的续期增量（ADR 0172/0175）
+    /// 实际硬上限（活跃时长）— 全局上限 + 条目自身的续期增量（ADR 0172/0177）
     /// </summary>
     /// <param name="info">生命周期条目</param>
     /// <returns>活跃时长上限</returns>
@@ -459,8 +459,8 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <para>
     /// 只有已经发过"到期待决"的条目才进入硬上限流程：没到期的命令不该被硬上限牵扯。
     /// </para>
-    /// <para>ADR 0175：跨越判定与宽限期都按活跃时长，睡眠不产生"刚醒就该杀"。</para>
-    /// <para>ADR 0175：只有 <see cref="ToolLifecycleInfo.DecisionDelivered"/> 为 true 的条目才进入终止分支；
+    /// <para>ADR 0177：跨越判定与宽限期都按活跃时长，睡眠不产生"刚醒就该杀"。</para>
+    /// <para>ADR 0177：只有 <see cref="ToolLifecycleInfo.DecisionDelivered"/> 为 true 的条目才进入终止分支；
     /// 未送达时按宽限期重试投递，绝不静默处决。</para>
     /// </summary>
     /// <returns>需提醒与需兜底终止的条目</returns>
@@ -499,7 +499,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>
-    /// 未送达时按宽限期重排一次投递 — 每过一个活跃宽限期重试一次，避免每 5s tick 刷屏（ADR 0175）
+    /// 未送达时按宽限期重排一次投递 — 每过一个活跃宽限期重试一次，避免每 5s tick 刷屏（ADR 0177）
     /// </summary>
     /// <param name="info">硬上限到期的条目</param>
     /// <param name="sinceWarn">距上次提醒的活跃时长</param>
@@ -515,7 +515,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>
-    /// 回填硬上限提醒的送达回执 — 未送达的条目不会被处决（ADR 0175）
+    /// 回填硬上限提醒的送达回执 — 未送达的条目不会被处决（ADR 0177）
     /// </summary>
     /// <param name="info">刚进入 toWarn 的条目</param>
     /// <param name="receipt">通知器返回的送达回执</param>
@@ -546,7 +546,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         return await notifier.NotifyHardLimitAsync(ToTimeoutInfo(info)).ConfigureAwait(false);
     }
 
-    /// <summary>生命周期条目 → 超时通知信息，随行带出会话、实例身份与挂起时长（ADR 0171/0175）</summary>
+    /// <summary>生命周期条目 → 超时通知信息，随行带出会话、实例身份与挂起时长（ADR 0171/0177）</summary>
     private ToolTimeoutInfo ToTimeoutInfo(ToolLifecycleInfo info) {
         var active = ActiveElapsed(info);
         var wall = DateTime.UtcNow - info.StartTime;

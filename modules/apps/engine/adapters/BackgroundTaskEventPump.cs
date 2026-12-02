@@ -30,7 +30,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     /// <param name="waker">后台事件唤醒器（ADR 0172：用户手动关闭后回灌主代理，可选）</param>
     /// <param name="mailbox">轮内注入邮箱（ADR 0146/0172：运行中的轮次走邮箱，可选）</param>
     /// <param name="sessionId">会话 ID（唤醒按会话寻址；null 时回灌路径整体静默跳过）</param>
-    /// <param name="shellRegistry">Shell 后台任务注册表（ADR 0175：前台面板直接列出并掐死后台 shell 任务，可选）</param>
+    /// <param name="shellRegistry">Shell 后台任务注册表（ADR 0177：前台面板直接列出并掐死后台 shell 任务，可选）</param>
     public BackgroundTaskEventPump(
         IForkSubAgentManager? forkManager,
         IInProcessTeammateTaskExecutor? teammateExecutor,
@@ -56,7 +56,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     }
 
     /// <summary>
-    /// 向用户上屏一条系统旁白（ADR 0175 — 睡眠恢复时告知"已感知睡眠，任务不会被判超时"）
+    /// 向用户上屏一条系统旁白（ADR 0177 — 睡眠恢复时告知"已感知睡眠，任务不会被判超时"）
     /// <para>这是给用户看的状态说明，不进入模型上下文；consumer 未绑定时静默丢弃。</para>
     /// </summary>
     /// <param name="message">旁白文本</param>
@@ -114,7 +114,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
             }
         }
 
-        // ADR 0175: Shell 后台任务也必须出现在同一面板 —— 否则用户在前台根本看不见、也掐不死
+        // ADR 0177: Shell 后台任务也必须出现在同一面板 —— 否则用户在前台根本看不见、也掐不死
         if (_shellRegistry is not null) {
             try {
                 var shells = await _shellRegistry.ListTasksAsync(ct).ConfigureAwait(false);
@@ -133,7 +133,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     /// <see cref="IInProcessTeammateTaskExecutor.StopTeammateAsync"/>、shell →
     /// <see cref="ISystemActuatorRegistry.CancelTaskAsync"/>（Stop 档：取消生命周期并清理资源；
     /// Interrupt 只断当前 work 不杀生命周期、Terminate 走消息收尾 — 两档语义不同不适用）。
-    /// <para>ADR 0175：只有引擎真的接受停止才发 cancelled 终态并回灌主代理。调用失败一律当"没停成"，
+    /// <para>ADR 0177：只有引擎真的接受停止才发 cancelled 终态并回灌主代理。调用失败一律当"没停成"，
     /// 面板保留 running、主代理不会收到"用户已取消"的假消息（旧实现在 catch 里把 dispatched 置 true，
     /// 停止失败也宣告成功）。</para>
     /// kind 对应查询面未注册（引擎无该能力）或未知 kind → 零分派零推送（面板不可能存在对应条目）。</summary>
@@ -251,7 +251,7 @@ public static class BackgroundTaskKinds {
     /// <summary>后台 teammate 子代理（AgentForkMiddleware 优先路径 — ContinuousMode 消息驱动）。</summary>
     public const string Teammate = "teammate";
 
-    /// <summary>后台 shell 命令（ShellBackgroundMiddleware 转后台的进程 — 面板可直接掐死，ADR 0175）。</summary>
+    /// <summary>后台 shell 命令（ShellBackgroundMiddleware 转后台的进程 — 面板可直接掐死，ADR 0177）。</summary>
     public const string Shell = "shell";
 }
 

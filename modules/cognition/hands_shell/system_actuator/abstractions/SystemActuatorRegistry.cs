@@ -204,7 +204,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
         if (entry.Context is not null && BackgroundTaskStateTransitions.CanCancel(entry.Status)) {
             try { entry.Context.Kill(); } catch (Exception ex) { _logger?.LogDebug(ex, "杀死后台任务进程失败: {TaskId}", taskId); }
             // ADR 0172 观测：显式停止先摘除生命周期条目，避免进程随后退出被误记成"继续等"
-            // ADR 0175：停止计数由 MarkExplicitStop 内部记一次，这里不再重复记（旧实现记两次）
+            // ADR 0177：停止计数由 MarkExplicitStop 内部记一次，这里不再重复记（旧实现记两次）
             _toolMap?.MarkExplicitStop(taskId);
         }
 

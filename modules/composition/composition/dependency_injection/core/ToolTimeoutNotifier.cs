@@ -79,7 +79,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
 
     /// <summary>
     /// 按会话状态投递：空闲开轮 / 运行中进邮箱 / 无目标回退邮箱 / 冷却中丢弃（ADR 0171）
-    /// <para>ADR 0175：只有主代理一定会看到的两条路径返回 Delivered，其余一律 Undeliverable —— 未送达不处决。</para>
+    /// <para>ADR 0177：只有主代理一定会看到的两条路径返回 Delivered，其余一律 Undeliverable —— 未送达不处决。</para>
     /// </summary>
     private async Task<ToolNoticeReceipt> DeliverAsync(string sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason, string prompt, CancellationToken ct) {
         if (_waker is null) {
@@ -153,7 +153,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     }
 
     /// <summary>
-    /// 挂起时长行 — 睡眠超过阈值时如实标注，避免把"睡着的 3 小时"读成"跑了 3 小时"（ADR 0175）
+    /// 挂起时长行 — 睡眠超过阈值时如实标注，避免把"睡着的 3 小时"读成"跑了 3 小时"（ADR 0177）
     /// </summary>
     /// <param name="info">工具超时信息</param>
     /// <returns>提示行；挂起不足 1 分钟时为空串（不污染正常提示）</returns>

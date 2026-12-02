@@ -1,7 +1,7 @@
 namespace Hands.ToolHandlers.Tests;
 
 /// <summary>
-/// 测试用活跃时钟 — 只接受显式推进，便于构造"墙钟跳 3h、活跃仍是 0"的睡眠场景（ADR 0175）
+/// 测试用活跃时钟 — 只接受显式推进，便于构造"墙钟跳 3h、活跃仍是 0"的睡眠场景（ADR 0177）
 /// </summary>
 internal sealed class ManualActiveRuntimeClock : IActiveRuntimeClock {
     /// <inheritdoc />

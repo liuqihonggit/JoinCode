@@ -2,7 +2,7 @@ namespace Tools.Handlers.Tests.SessionToolMap;
 
 /// <summary>
 /// 硬上限二次确认与续期（ADR 0172）：越过硬上限先问一次，宽限期后才兜底终止；续期能救回来
-/// <para>ADR 0175：硬上限与宽限期都按活跃时长，睡眠不产生"刚醒就该杀"。</para>
+/// <para>ADR 0177：硬上限与宽限期都按活跃时长，睡眠不产生"刚醒就该杀"。</para>
 /// </summary>
 public sealed class SessionToolMapHardLimitTests {
     [Fact]
@@ -52,7 +52,7 @@ public sealed class SessionToolMapHardLimitTests {
 
         clock.AdvanceBy(map.GracePeriod + TimeSpan.FromSeconds(1));
         var retry = map.CheckHardLimits();
-        retry.ToKill.Should().BeEmpty("未送达主代理时执行层不得静默处决（ADR 0175）");
+        retry.ToKill.Should().BeEmpty("未送达主代理时执行层不得静默处决（ADR 0177）");
         retry.ToWarn.Should().ContainSingle("宽限期后应重试投递");
 
         map.MarkHardLimitDelivery(retry.ToWarn[0], ToolNoticeReceipt.Delivered);
@@ -62,7 +62,7 @@ public sealed class SessionToolMapHardLimitTests {
 
     [Fact]
     public void Sleep_After_Hard_Limit_Warning_Does_Not_Kill_On_Wake() {
-        // 睡前已经发过硬上限提醒，睡 3h 唤醒——旧口径会在唤醒首 tick 直接杀（ADR 0175 要防的就是这个）
+        // 睡前已经发过硬上限提醒，睡 3h 唤醒——旧口径会在唤醒首 tick 直接杀（ADR 0177 要防的就是这个）
         var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
         var map = new Services.SystemActuator.SessionToolMap(null, clock);
         map.Register(Entry());

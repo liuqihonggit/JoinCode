@@ -11,8 +11,8 @@ namespace JoinCode.Abstractions.Interfaces;
 /// <param name="SubAgentExpired">子代理越过提示阈值、向主代理发出"仍在运行"的次数</param>
 /// <param name="ToolTaskOffloaded">工具调用被托管到后台的次数（backend 直返 + bounded 超预算）</param>
 /// <param name="ToolTaskCompleted">托管工具完成后成功回灌主代理的次数</param>
-/// <param name="SuspendGaps">检测到睡眠/挂起/时钟跳变缺口的次数（ADR 0175）</param>
-/// <param name="ExpiredSuppressedBySuspend">按旧墙钟口径本会误报到期、但因睡眠被正确压住的次数（ADR 0175）</param>
+/// <param name="SuspendGaps">检测到睡眠/挂起/时钟跳变缺口的次数（ADR 0177）</param>
+/// <param name="ExpiredSuppressedBySuspend">按旧墙钟口径本会误报到期、但因睡眠被正确压住的次数（ADR 0177）</param>
 public readonly record struct BackgroundEventSnapshot(
     long ExpiredPrompted,
     long DecidedContinue,
@@ -128,11 +128,11 @@ public static class BackgroundEventMetrics {
     /// <summary>记录一次"托管工具完成后成功回灌主代理"</summary>
     public static void RecordToolTaskCompleted() => Interlocked.Increment(ref _toolTaskCompleted);
 
-    /// <summary>记录一次检测到的睡眠/挂起/时钟跳变缺口（ADR 0175）</summary>
+    /// <summary>记录一次检测到的睡眠/挂起/时钟跳变缺口（ADR 0177）</summary>
     public static void RecordSuspendGap() => Interlocked.Increment(ref _suspendGaps);
 
     /// <summary>
-    /// 记录"按旧墙钟口径本会误报到期、但被活跃口径压住"的任务数（ADR 0175）
+    /// 记录"按旧墙钟口径本会误报到期、但被活跃口径压住"的任务数（ADR 0177）
     /// <para>这是"运行时长的保护"确实生效的唯一客观证据：<c>hard_killed</c> 为 0 还不够，
     /// 必须能看到多少次到期是被睡眠挡下来的。</para>
     /// </summary>

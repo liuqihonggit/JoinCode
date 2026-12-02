@@ -283,3 +283,17 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 1. 等价性脚本比对「原 C# 主机集合/前缀表」与「yml 解析结果」→ `PROBLEMS: 0`（89 主机 / 2 前缀）。
 2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/Abstractions.Guard.dll`：`Hosts.Count = 89`；`IsPreapprovedHost("docs.python.org")` → True；`IsPreapprovedUrl("https://github.com/anthropics/x")` → True；`IsPreapprovedUrl("https://github.com/other/x")` → False；内嵌资源含 `JoinCode.Guard.preapproved_domains.yml`。
 3. 回归：Abs.Guard.Tests 109 通过（含新增 5 个 `PreapprovedDomainData` 契约用例；原 `CreateHostSet` 构造用例随工厂方法一并移除，`Hosts` 内容断言保留）；JoinCode 编译 0 警告 0 错误。
+
+### 危险 PowerShell cmdlet 分组 yml 化（2026-12-02）
+
+`PsDangerousCmdlets` 的 11 组 cmdlet 集合（FilePath 执行、脚本块执行、模块加载、网络、别名劫持、WMI/CIM、安全脚本块消费、下载器、计划任务、环境变量写入、运行时状态）从代码迁到 `resources/guard/ps_dangerous_cmdlets.yml`，加载器 `PsDangerousCmdletData`（Guard.Security，`JoinCode.Guard.ps_dangerous_cmdlets.yml`）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/ps_dangerous_cmdlets.yml`（11 张词表）+ `PsDangerousCmdletData`（fail-closed：缺表/空表、元素重复均抛 `[YAML-PARSE]` 带行列） | `PsDangerousCmdlets.*` → `PsSecurityChecker`、`PsReadOnlyValidation`、`PsDestructiveCommandWarning` 等 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 11 组集合」与「yml 解析结果」→ `PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：11 组规模与迁移前一致（4/10/7/2/8/3/8/6/4/16/8）；内嵌资源含 `JoinCode.Guard.ps_dangerous_cmdlets.yml`。
+3. 回归：Guard.Config.Tests 1437 通过（含新增 5 个 `PsDangerousCmdletData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。

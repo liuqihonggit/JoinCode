@@ -59,6 +59,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_aliases.yml" LogicalName="JoinCode.Guard.ps_aliases.yml" />
     <!-- PowerShell 权限模式验证规则 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_mode_validation.yml" LogicalName="JoinCode.Guard.ps_mode_validation.yml" />
+    <!-- 危险 PowerShell cmdlet 分组 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_dangerous_cmdlets.yml" LogicalName="JoinCode.Guard.ps_dangerous_cmdlets.yml" />
   </ItemGroup>
 
   <ItemGroup>

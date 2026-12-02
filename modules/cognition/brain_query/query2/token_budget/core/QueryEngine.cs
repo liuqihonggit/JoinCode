@@ -1116,8 +1116,9 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                 Text = $"""
                     [{toolName}] 已转入后台执行（task_id: {taskId}，{reason}）。
                     这次调用尚未产生结果，**不是失败**，不要重复发起同一调用。
-                    取结果：tool_task_output task_id="{taskId}"；不需要了就 tool_task_cancel task_id="{taskId}"。
-                    到期不会自动终止它 —— 后台会继续跑并在完成时把最终结果送回来。
+                    它会继续跑，完成后最终结果会自动送回给你 —— 不必主动轮询，可以先去处理别的事。
+                    确实要现在就等它：tool_task_output task_id="{taskId}"（默认阻塞等待）。
+                    不想等了：tool_task_cancel task_id="{taskId}"。到期不会自动终止它。
                     """
             }
         },

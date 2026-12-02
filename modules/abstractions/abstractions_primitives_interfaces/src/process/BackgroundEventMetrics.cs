@@ -11,6 +11,8 @@ namespace JoinCode.Abstractions.Interfaces;
 /// <param name="SubAgentExpired">子代理越过提示阈值、向主代理发出"仍在运行"的次数</param>
 /// <param name="ToolTaskOffloaded">工具调用被托管到后台的次数（backend 直返 + bounded 超预算）</param>
 /// <param name="ToolTaskCompleted">托管工具完成后成功回灌主代理的次数</param>
+/// <param name="SuspendGaps">检测到睡眠/挂起/时钟跳变缺口的次数（ADR 0175）</param>
+/// <param name="ExpiredSuppressedBySuspend">按旧墙钟口径本会误报到期、但因睡眠被正确压住的次数（ADR 0175）</param>
 public readonly record struct BackgroundEventSnapshot(
     long ExpiredPrompted,
     long DecidedContinue,
@@ -19,10 +21,12 @@ public readonly record struct BackgroundEventSnapshot(
     long HardKilled,
     long SubAgentExpired,
     long ToolTaskOffloaded,
-    long ToolTaskCompleted) {
+    long ToolTaskCompleted,
+    long SuspendGaps,
+    long ExpiredSuppressedBySuspend) {
     /// <inheritdoc />
     public override string ToString() =>
-        $"expired={ExpiredPrompted} waited={DecidedContinue} stopped={DecidedStop} cancelled={UserCancelled} hard_killed={HardKilled} subagent_expired={SubAgentExpired} tool_offloaded={ToolTaskOffloaded} tool_completed={ToolTaskCompleted}";
+        $"expired={ExpiredPrompted} waited={DecidedContinue} stopped={DecidedStop} cancelled={UserCancelled} hard_killed={HardKilled} subagent_expired={SubAgentExpired} tool_offloaded={ToolTaskOffloaded} tool_completed={ToolTaskCompleted} suspend_gaps={SuspendGaps} expired_suppressed_by_suspend={ExpiredSuppressedBySuspend}";
 }
 
 /// <summary>
@@ -61,6 +65,8 @@ public static class BackgroundEventMetrics {
     private static long _subAgentExpired;
     private static long _toolTaskOffloaded;
     private static long _toolTaskCompleted;
+    private static long _suspendGaps;
+    private static long _expiredSuppressedBySuspend;
 
     private static readonly ConcurrentDictionary<string, ToolGroupCounter> _byGroup = new(StringComparer.Ordinal);
 
@@ -122,6 +128,20 @@ public static class BackgroundEventMetrics {
     /// <summary>记录一次"托管工具完成后成功回灌主代理"</summary>
     public static void RecordToolTaskCompleted() => Interlocked.Increment(ref _toolTaskCompleted);
 
+    /// <summary>记录一次检测到的睡眠/挂起/时钟跳变缺口（ADR 0175）</summary>
+    public static void RecordSuspendGap() => Interlocked.Increment(ref _suspendGaps);
+
+    /// <summary>
+    /// 记录"按旧墙钟口径本会误报到期、但被活跃口径压住"的任务数（ADR 0175）
+    /// <para>这是"运行时长的保护"确实生效的唯一客观证据：<c>hard_killed</c> 为 0 还不够，
+    /// 必须能看到多少次到期是被睡眠挡下来的。</para>
+    /// </summary>
+    /// <param name="count">本次缺口覆盖的任务数</param>
+    public static void RecordExpiredSuppressedBySuspend(int count = 1) {
+        if (count > 0)
+            Interlocked.Add(ref _expiredSuppressedBySuspend, count);
+    }
+
     /// <summary>取当前快照 — 读侧不加锁，允许与写入竞争（诊断用途）</summary>
     /// <returns>八项计数的瞬时值</returns>
     public static BackgroundEventSnapshot Snapshot() => new(
@@ -132,7 +152,9 @@ public static class BackgroundEventMetrics {
         Interlocked.Read(ref _hardKilled),
         Interlocked.Read(ref _subAgentExpired),
         Interlocked.Read(ref _toolTaskOffloaded),
-        Interlocked.Read(ref _toolTaskCompleted));
+        Interlocked.Read(ref _toolTaskCompleted),
+        Interlocked.Read(ref _suspendGaps),
+        Interlocked.Read(ref _expiredSuppressedBySuspend));
 
     /// <summary>取按组用量 — 只含进过预算等待的组，按组名排序（输出稳定，便于前后对比）</summary>
     /// <returns>组用量列表；没有任何 bounded 调用时为空</returns>

@@ -48,7 +48,13 @@ public sealed record ToolTaskSnapshot(
     ToolTaskStatus Status,
     TimeSpan Elapsed,
     ToolResult? Result,
-    string? Error);
+    string? Error) {
+    /// <summary>
+    /// 其中系统睡眠/挂起时长（ADR 0175 — 仅展示用，不计入 <see cref="Elapsed"/> 的活跃耗时）
+    /// <para>空值（零）表示宿主未接入活跃时钟或本次没有检测到睡眠。</para>
+    /// </summary>
+    public TimeSpan Suspended { get; init; }
+}
 
 /// <summary>
 /// 工具任务宿主 — "执行权在后台，前台只做展示"在工具域的唯一落点（ADR 0173 P5b）。

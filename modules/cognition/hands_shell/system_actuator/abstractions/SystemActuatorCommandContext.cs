@@ -19,6 +19,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private readonly bool _detached;
     private readonly SessionToolMap? _toolMap;
     private readonly string? _instanceKey;
+    private readonly IActiveRuntimeClock? _clock;
+    private readonly long _timeoutStartActiveMs;
 
     private int _isDisposed;
     private SystemActuatorCommandStatus _status = SystemActuatorCommandStatus.Running;
@@ -62,7 +64,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         string? cwdFilePath,
         bool detached,
         SessionToolMap? toolMap = null,
-        string? instanceKey = null) {
+        string? instanceKey = null,
+        IActiveRuntimeClock? clock = null) {
         _process = process;
         _command = command;
         _workingDirectory = workingDirectory;
@@ -72,6 +75,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         _detached = detached;
         _toolMap = toolMap;
         _instanceKey = instanceKey;
+        _clock = clock;
+        _timeoutStartActiveMs = (long)(clock?.Active.TotalMilliseconds ?? 0d);
         _processCts = new CancellationTokenSource();
         _stopwatch.Start();
         ShouldAutoBackground = shouldAutoBackground;
@@ -109,6 +114,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <param name="logger">日志记录器</param>
     /// <param name="toolMap">session 级别工具生命周期 map（ADR 0152，null 不注册）</param>
     /// <param name="agentId">启动此工具的子代理 ID（ADR 0152）</param>
+    /// <param name="clock">活跃时钟 — 超时预算按活跃时长消耗，睡眠/挂起不计（ADR 0175）</param>
     /// <returns>已启动的命令上下文</returns>
     public static async Task<SystemActuatorCommandContext> StartAsync(
         string command,
@@ -121,7 +127,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         string? sandboxTmpDir = null,
         ILogger? logger = null,
         SessionToolMap? toolMap = null,
-        string? agentId = null) {
+        string? agentId = null,
+        IActiveRuntimeClock? clock = null) {
         var sessionId = global::Core.Utils.SessionIdFactory.DefaultSessionId;
         var options = new SystemActuatorExecOptions {
             SessionId = sessionId,
@@ -191,7 +198,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         return new SystemActuatorCommandContext(
             process, command, workingDirectory, timeoutMs,
             shouldAutoBackground, logger, fs, execResult.CwdFilePath, actuator.Detached,
-            toolMap, registeredInstanceKey);
+            toolMap, registeredInstanceKey, clock);
     }
 
     /// <summary>
@@ -374,6 +381,14 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         try {
             if (ctx._status != SystemActuatorCommandStatus.Running) return;
 
+            // ADR 0175: 睡眠/挂起不消耗命令超时预算 —— 唤醒后定时器会立刻回调，
+            // 此时先按"活跃时长"重排剩余预算，避免把一条还在正常跑的命令瞬间转后台。
+            var remaining = ctx.RemainingTimeoutBudget();
+            if (remaining > TimeSpan.Zero) {
+                ctx._timeoutTimer?.Change(remaining, Timeout.InfiniteTimeSpan);
+                return;
+            }
+
             // ADR 0172: 到期只交权，不执刑 —— 进程继续跑，前台立刻拿到句柄，
             // 由主代理决定"继续等 / 追加预算 / 停止"，而不是执行层替它杀掉重跑。
             if (ctx.Detach()) {
@@ -381,6 +396,18 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             }
         }
         catch (Exception ex) { ctx._logger?.LogWarning(ex, "timeout timer 回调异常"); }
+    }
+
+    /// <summary>
+    /// 剩余超时预算（活跃口径）— 睡眠/挂起期间不推进（ADR 0175）
+    /// <para>未注入活跃时钟时返回 <see cref="TimeSpan.Zero"/>，保持"到点即交权"的旧行为。</para>
+    /// </summary>
+    private TimeSpan RemainingTimeoutBudget() {
+        if (_timeoutMs is not { } ms || ms <= 0 || _clock is null)
+            return TimeSpan.Zero;
+
+        var active = _clock.Active - TimeSpan.FromMilliseconds(_timeoutStartActiveMs);
+        return TimeSpan.FromMilliseconds(ms) - active;
     }
 
     private async Task MonitorProcessExitAsync() {

@@ -106,6 +106,7 @@ public sealed class TasksCommand : ChatCommandBase {
             var cancelled = await shellService.CancelTaskAsync(taskId, context.CancellationToken).ConfigureAwait(false);
             if (cancelled) {
                 TerminalHelper.WriteLine($"{TerminalColors.Success}已停止 Shell 任务: {taskId}{AnsiStyleEnumConstants.Reset}");
+                await NotifyUserCancelledAsync(context, "shell", taskId).ConfigureAwait(false);
                 return;
             }
         }
@@ -129,6 +130,38 @@ public sealed class TasksCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine($"{TerminalColors.Error}未找到任务: {taskId}{AnsiStyleEnumConstants.Reset}");
+    }
+
+    /// <summary>
+    /// 回灌"用户在前台取消了后台任务"给主代理（ADR 0172 / ADR 0175）
+    /// <para>停止成功只说明进程被杀掉；主代理若不知道，仍会继续等一个不会出结果的任务。
+    /// 空闲时唤醒开轮，运行中进注入邮箱；没有唤醒目标时用邮箱保底。</para>
+    /// </summary>
+    /// <param name="context">命令上下文（提供会话 ID 与服务容器）。</param>
+    /// <param name="kind">任务类别（shell / fork / teammate）。</param>
+    /// <param name="taskId">任务标识。</param>
+    private static async Task NotifyUserCancelledAsync(ChatCommandContext context, string kind, string taskId) {
+        if (context.SessionId is not { Length: > 0 } sessionId)
+            return;
+
+        var text = BackgroundEventTexts.UserCancelled(kind, taskId);
+        var waker = ChatCommandBase.GetService<IAgentWaker>(context, typeof(IAgentWaker));
+        var mailbox = ChatCommandBase.GetService<ISteerInputMailbox>(context, typeof(ISteerInputMailbox));
+
+        if (waker is null) {
+            mailbox?.Enqueue(sessionId, text);
+            return;
+        }
+
+        try {
+            var outcome = await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCancelled, text).ConfigureAwait(false);
+            if (outcome is WakeOutcome.StartedTurn or WakeOutcome.Throttled)
+                return;
+            mailbox?.Enqueue(sessionId, text);
+        } catch {
+            // 唤醒失败不能吞掉取消事实 — 邮箱是最后保底
+            mailbox?.Enqueue(sessionId, text);
+        }
     }
 
     private static async Task ShowTaskDetailAsync(ChatCommandContext context, string[] args) {

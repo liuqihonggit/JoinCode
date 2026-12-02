@@ -9,6 +9,39 @@ public sealed class ToolTaskHostTests {
         new() { Content = [new() { Type = ToolContentType.Text, Text = value }] };
 
     [Fact]
+    public async Task Snapshot_ActiveClock_SeparatesSleepFromElapsed() {
+        var clock = new ManualActiveRuntimeClock();
+        var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService(), runtimeClock: clock);
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var handle = host.Start(
+            new ToolTaskStartOptions("shell_bash", "shell", "session-a"),
+            async _ => {
+                started.TrySetResult(true);
+                await finish.Task;
+                return Text("done");
+            });
+        await started.Task;
+
+        clock.AdvanceBy(TimeSpan.FromSeconds(5));
+        clock.SimulateSuspend(TimeSpan.FromHours(3));
+        clock.AdvanceBy(TimeSpan.FromSeconds(6));
+
+        var running = Assert.IsType<ToolTaskSnapshot>(host.TryGet(handle.TaskId));
+        Assert.Equal(TimeSpan.FromSeconds(11), running.Elapsed);
+        Assert.Equal(TimeSpan.FromHours(3), running.Suspended);
+
+        finish.TrySetResult(true);
+        await handle.Completion;
+        clock.AdvanceBy(TimeSpan.FromMinutes(10));
+
+        var completed = Assert.IsType<ToolTaskSnapshot>(host.TryGet(handle.TaskId));
+        Assert.Equal(TimeSpan.FromSeconds(11), completed.Elapsed);
+        Assert.Equal(TimeSpan.FromHours(3), completed.Suspended);
+    }
+
+    [Fact]
     public async Task Start_CompletedTask_ReturnsResultAndCompletedSnapshot() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
 

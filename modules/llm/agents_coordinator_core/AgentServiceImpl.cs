@@ -793,7 +793,10 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// <summary>到期探测主体 — 到点后先确认"仍在运行"，再投递一次；已结束/已提示过则静默返回</summary>
     private async Task ProbeSubAgentExpiryAsync(string agentId, string description, string sessionId, TimeSpan threshold, CancellationToken cancellationToken) {
         try {
-            await Task.Delay(threshold, cancellationToken).ConfigureAwait(false);
+            // ADR 0175: 阈值按活跃时长累计 — 睡眠/挂起期间不推进，
+            // 否则合盖几小时后唤醒会立刻投一条"已运行 15m"的假到期。
+            if (!await WaitActiveAsync(threshold, cancellationToken).ConfigureAwait(false))
+                return;
         } catch (OperationCanceledException) {
             return;
         }
@@ -812,6 +815,34 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         } catch (Exception ex) {
             _logger?.LogDebug(ex, "[AgentServiceImpl] 子代理到期提示投递失败 {AgentId}", agentId);
         }
+    }
+
+    /// <summary>
+    /// 按活跃时长等待指定预算 — 睡眠/挂起期间不消耗（ADR 0175）
+    /// <para>每片最长 30s，片间用 <see cref="ActiveRuntimeClock"/> 只累计真正被调度的时长。</para>
+    /// </summary>
+    /// <param name="budget">需要的活跃时长</param>
+    /// <param name="ct">取消令牌</param>
+    /// <returns>预算耗尽返回 true；被取消返回 false</returns>
+    private static async Task<bool> WaitActiveAsync(TimeSpan budget, CancellationToken ct) {
+        var clock = new ActiveRuntimeClock();
+        var remaining = budget;
+        var maxSlice = TimeSpan.FromSeconds(30);
+
+        while (remaining > TimeSpan.Zero) {
+            var slice = remaining < maxSlice ? remaining : maxSlice;
+            try {
+                await Task.Delay(slice, ct).ConfigureAwait(false);
+            } catch (OperationCanceledException) {
+                return false;
+            }
+
+            var before = clock.Active;
+            clock.Advance(slice);
+            remaining -= clock.Active - before;
+        }
+
+        return true;
     }
 
     /// <summary>

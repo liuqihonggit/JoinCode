@@ -84,14 +84,15 @@ internal static class BridgeServeCommand {
         }
     }
 
-    /// <summary>构造后台任务事件泵（M8-8）— 解析 fork/teammate 查询面（均引擎单例注册，可选），
-    /// 任一可用即建泵；两者皆缺返回 null（协议无 background_task 事件流，TUI 面板空置）。</summary>
+    /// <summary>构造后台任务事件泵（M8-8）— 解析 fork/teammate 查询面与 Shell 后台任务注册表（均引擎单例注册，可选），
+    /// 任一可用即建泵；全部缺失返回 null（协议无 background_task 事件流，TUI 面板空置）。</summary>
     /// <param name="services">引擎服务容器</param>
     /// <param name="sessionId">会话 ID（ADR 0172：用户关闭后台任务后按会话回灌主代理）</param>
     private static BackgroundTaskEventPump? CreateBackgroundTaskPump(IServiceProvider services, string? sessionId) {
         var forkManager = services.GetService<IForkSubAgentManager>();
         var teammateExecutor = services.GetService<IInProcessTeammateTaskExecutor>();
-        if (forkManager is null && teammateExecutor is null)
+        var shellRegistry = services.GetService<ISystemActuatorRegistry>();
+        if (forkManager is null && teammateExecutor is null && shellRegistry is null)
             return null;
 
         return new BackgroundTaskEventPump(
@@ -99,7 +100,8 @@ internal static class BridgeServeCommand {
             teammateExecutor,
             waker: services.GetService<IAgentWaker>(),
             mailbox: services.GetService<ISteerInputMailbox>(),
-            sessionId: sessionId);
+            sessionId: sessionId,
+            shellRegistry: shellRegistry);
     }
 
     /// <summary>

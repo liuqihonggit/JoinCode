@@ -6,12 +6,14 @@ namespace Tools.Handlers.Tests.SessionToolMap;
 public sealed class BackgroundEventMetricsTests {
     [Fact]
     public void Expired_Then_Natural_Exit_Counts_As_Continue() {
-        var map = new Services.SystemActuator.SessionToolMap();
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock);
         var start = DateTime.UtcNow;
         map.Register(Info("bash:dotnet build", start));
         var before = BackgroundEventMetrics.Snapshot();
 
-        map.CheckTimeouts(start.AddMinutes(6));
+        clock.AdvanceBy(TimeSpan.FromMinutes(6));
+        map.CheckTimeouts();
         map.Unregister("bash:dotnet build");
 
         var after = BackgroundEventMetrics.Snapshot();
@@ -22,12 +24,14 @@ public sealed class BackgroundEventMetricsTests {
 
     [Fact]
     public void Expired_Then_Explicit_Stop_Counts_Once_As_Stop() {
-        var map = new Services.SystemActuator.SessionToolMap();
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock);
         var start = DateTime.UtcNow;
         map.Register(Info("bash:dotnet build", start) with { BackgroundTaskId = "local_bash_1" });
         var before = BackgroundEventMetrics.Snapshot();
 
-        map.CheckTimeouts(start.AddMinutes(6));
+        clock.AdvanceBy(TimeSpan.FromMinutes(6));
+        map.CheckTimeouts();
         map.MarkExplicitStop("local_bash_1");
         // 进程随后退出 — 条目已被摘除，不能再记一次"继续等"
         map.Unregister("bash:dotnet build");
@@ -50,8 +54,8 @@ public sealed class BackgroundEventMetricsTests {
     }
 
     [Fact]
-    public void FormatLine_Contains_All_Eight_Counters() {
-        foreach (var key in new[] { "expired=", "waited=", "stopped=", "cancelled=", "hard_killed=", "subagent_expired=", "tool_offloaded=", "tool_completed=" })
+    public void FormatLine_Contains_All_Ten_Counters() {
+        foreach (var key in new[] { "expired=", "waited=", "stopped=", "cancelled=", "hard_killed=", "subagent_expired=", "tool_offloaded=", "tool_completed=", "suspend_gaps=", "expired_suppressed_by_suspend=" })
             BackgroundEventMetrics.FormatLine().Should().Contain(key);
     }
 

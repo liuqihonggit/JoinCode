@@ -5,7 +5,7 @@ namespace Services.SystemActuator;
 /// </summary>
 /// <param name="ToolName">工具唯一描述名（如 "bash:ls" / "bash:dotnet build"）</param>
 /// <param name="ProcessId">子进程 ID</param>
-/// <param name="StartTime">开始时间（UTC）</param>
+/// <param name="StartTime">开始时间（UTC）— 仅用于排序与展示，不参与预算判定（ADR 0175）</param>
 /// <param name="TimeoutDuration">超时时间（总超时上限）</param>
 /// <param name="WarningThreshold">警报时间（到此时异步提示宿主代理"工具执行时间较长"）</param>
 /// <param name="KillThreshold">真实杀死时间（到此时强制杀死子进程）</param>
@@ -52,27 +52,42 @@ public sealed record ToolLifecycleInfo(
     public string? CommandSignature { get; init; }
 
     /// <summary>
-    /// 硬上限截止时刻 — 由主代理显式续期（<c>shell_background_extend</c>）时后移（ADR 0172）
-    /// <para>null 表示用全局 <see cref="SessionToolMap.HardLimit"/> 从 <see cref="StartTime"/> 推算。</para>
+    /// 注册时的活跃时长锚点（毫秒）— 条目 elapsed 一律按 <c>clock.Active - 锚点</c> 计算（ADR 0175）
+    /// <para>睡眠/休眠期间活跃时钟不推进，因此唤醒后不会凭空产生"已运行 3 小时"。</para>
     /// </summary>
-    public DateTime? HardDeadline { get; init; }
+    public long ActiveAnchorMs { get; init; }
 
     /// <summary>
-    /// 已发出"即将兜底终止"二次确认的时刻 — 硬上限只杀一次，但杀之前必须再问一次（ADR 0172）
+    /// 硬上限续期增量（活跃时长）— 由主代理显式续期（<c>shell_background_extend</c>）时累加（ADR 0172/0175）
     /// </summary>
-    public DateTime? HardWarnedAt { get; init; }
+    public TimeSpan HardLimitExtension { get; init; }
+
+    /// <summary>
+    /// 已发出"即将兜底终止"二次确认时的活跃时刻（毫秒）— 宽限期按活跃时长计，不被睡眠吃掉（ADR 0172/0175）
+    /// </summary>
+    public long? HardWarnedActiveMs { get; init; }
+
+    /// <summary>
+    /// 硬上限提醒是否已确认送达主代理 — 未送达时执行层不得处决，只能重试投递（ADR 0175）
+    /// </summary>
+    public bool DecisionDelivered { get; init; }
+
+    /// <summary>
+    /// 送达回执落库时刻（UTC）— 仅用于展示与排障，不参与预算判定（ADR 0175）
+    /// </summary>
+    public DateTime? DecisionDeliveredAt { get; init; }
 
     /// <summary>map 内部索引键 — 有实例键用实例键，否则退化为工具名</summary>
     public string Key => InstanceId ?? ToolName;
 
-    /// <summary>是否到达警报时间</summary>
-    public bool ShouldWarn(DateTime now) => now - StartTime >= WarningThreshold;
+    /// <summary>是否到达警报时间（按活跃时长判定，睡眠不计入）</summary>
+    public bool ShouldWarn(TimeSpan active) => active >= WarningThreshold;
 
-    /// <summary>是否到达杀死时间</summary>
-    public bool ShouldKill(DateTime now) => now - StartTime >= KillThreshold;
+    /// <summary>是否到达杀死阈值（按活跃时长判定，睡眠不计入）</summary>
+    public bool ShouldKill(TimeSpan active) => active >= KillThreshold;
 
-    /// <summary>是否已超时</summary>
-    public bool IsTimedOut(DateTime now) => now - StartTime >= TimeoutDuration;
+    /// <summary>是否已超时（按活跃时长判定，睡眠不计入）</summary>
+    public bool IsTimedOut(TimeSpan active) => active >= TimeoutDuration;
 }
 
 /// <summary>
@@ -81,18 +96,35 @@ public sealed record ToolLifecycleInfo(
 public sealed class SessionToolMap : IToolLifecycleKiller {
     private readonly ConcurrentDictionary<string, ToolLifecycleInfo> _tools = new(StringComparer.Ordinal);
     private readonly ILogger? _logger;
+    private readonly IActiveRuntimeClock _clock;
 
-    /// <summary>构造函数 — 注入可选日志记录器。</summary>
+    /// <summary>该 map 使用的活跃时钟 — 供命令上下文按活跃时长重排自身超时预算（ADR 0175）</summary>
+    public IActiveRuntimeClock Clock => _clock;
+
+    /// <summary>构造函数 — 注入可选日志记录器与活跃时钟。</summary>
     /// <param name="logger">日志记录器（可选）。</param>
-    public SessionToolMap(ILogger? logger = null) {
+    /// <param name="clock">活跃时钟（可选；null=进程内新建，测试可注入假时钟）。</param>
+    public SessionToolMap(ILogger? logger = null, IActiveRuntimeClock? clock = null) {
         _logger = logger;
+        _clock = clock ?? new ActiveRuntimeClock();
     }
 
-    /// <summary>注册工具执行信息</summary>
+    /// <summary>注册工具执行信息 — 同时把当前活跃读数写成条目锚点（ADR 0175）</summary>
     public void Register(ToolLifecycleInfo info) {
-        _tools[info.Key] = info;
+        var anchored = info with { ActiveAnchorMs = (long)_clock.Active.TotalMilliseconds };
+        _tools[anchored.Key] = anchored;
         _logger?.LogDebug("[SessionToolMap] 注册工具 {Name} 实例={Instance} PID={Pid} Agent={Agent} Session={Session}",
-            info.ToolName, info.InstanceId ?? "-", info.ProcessId, info.AgentId, info.SessionId ?? "-");
+            anchored.ToolName, anchored.InstanceId ?? "-", anchored.ProcessId, anchored.AgentId, anchored.SessionId ?? "-");
+    }
+
+    /// <summary>
+    /// 条目活跃时长 — 所有阈值判定的唯一口径（ADR 0175）
+    /// </summary>
+    /// <param name="info">生命周期条目</param>
+    /// <returns>注册至今的活跃时长；时钟未推进时为零</returns>
+    public TimeSpan ActiveElapsed(ToolLifecycleInfo info) {
+        var elapsed = _clock.Active - TimeSpan.FromMilliseconds(info.ActiveAnchorMs);
+        return elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed;
     }
 
     /// <summary>注销工具 — 优先按实例键精确注销，其次按工具名注销同名最早启动的实例（ADR 0171）</summary>
@@ -231,28 +263,30 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <para>告警只在阈值首次越过时返回一次：命中即原子写回 <see cref="ToolLifecycleInfo.WarnedAt"/>，
     /// 并发多次调用也只有一个能取到该条（ADR 0171 修重复投递）。</para>
     /// </summary>
-    public SessionToolTimeouts CheckTimeouts(DateTime now) {
+    public SessionToolTimeouts CheckTimeouts() {
         var toWarn = new List<ToolLifecycleInfo>();
         var toKill = new List<ToolLifecycleInfo>();
+        var nowWall = DateTime.UtcNow;
 
         foreach (var kvp in _tools) {
             var info = kvp.Value;
-            if (info.ShouldKill(now)) {
+            var elapsed = ActiveElapsed(info);
+            if (info.ShouldKill(elapsed)) {
                 // 到期事件只投递一次（ADR 0172）— 否则每个 5s tick 都会重复推同一件事
                 if (info.KillNotifiedAt is not null)
                     continue;
 
-                var notified = info with { KillNotifiedAt = now };
+                var notified = info with { KillNotifiedAt = nowWall };
                 if (_tools.TryUpdate(info.Key, notified, info)) {
                     toKill.Add(notified);
                     BackgroundEventMetrics.RecordExpiredPrompted();
                 }
                 continue;
             }
-            if (!info.ShouldWarn(now) || info.WarnedAt is not null)
+            if (!info.ShouldWarn(elapsed) || info.WarnedAt is not null)
                 continue;
 
-            var marked = info with { WarnedAt = now };
+            var marked = info with { WarnedAt = nowWall };
             if (_tools.TryUpdate(info.Key, marked, info))
                 toWarn.Add(marked);
         }
@@ -279,17 +313,34 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
             while (!_monitoringCts.Token.IsCancellationRequested) {
                 try {
                     await Task.Delay(interval, _monitoringCts.Token).ConfigureAwait(false);
-                    var now = DateTime.UtcNow;
-                    var (toWarn, toKill) = CheckTimeouts(now);
+                    var gap = _clock.Advance(interval);
+                    if (gap > TimeSpan.Zero) {
+                        _logger?.LogInformation(
+                            "[SessionToolMap] 检测到时间缺口 {Gap}s（睡眠/休眠/时钟跳变），本次不计入活跃预算",
+                            (int)gap.TotalSeconds);
+                        // ADR 0175: 把"旧墙钟口径本会误报到期的任务数"记下来 —— 这是保护生效的客观证据
+                        BackgroundEventMetrics.RecordSuspendGap();
+                        var reaped = ReapDeadProcesses();
+                        if (reaped > 0)
+                            _logger?.LogInformation("[SessionToolMap] 睡眠恢复对账：注销 {Count} 个睡眠期间已退出的进程", reaped);
+                        var suppressed = CountWallOnlyExpiries();
+                        if (suppressed > 0)
+                            BackgroundEventMetrics.RecordExpiredSuppressedBySuspend(suppressed);
+                    }
+
+                    var (toWarn, toKill) = CheckTimeouts();
                     foreach (var info in toWarn)
-                        await NotifyWarningAsync(notifier, info, now).ConfigureAwait(false);
+                        await NotifyWarningAsync(notifier, info).ConfigureAwait(false);
                     foreach (var info in toKill)
-                        await NotifyKillAsync(notifier, info, now).ConfigureAwait(false);
+                        await NotifyKillAsync(notifier, info).ConfigureAwait(false);
 
                     // 到期不执刑：越硬上限也先问一次（二段确认），宽限期过后仍无人决策才兜底终止
-                    var (toHardWarn, toHardKill) = CheckHardLimits(now);
-                    foreach (var info in toHardWarn)
-                        await NotifyHardLimitAsync(notifier, info, now).ConfigureAwait(false);
+                    var (toHardWarn, toHardKill) = CheckHardLimits();
+                    foreach (var info in toHardWarn) {
+                        var receipt = await NotifyHardLimitAsync(notifier, info).ConfigureAwait(false);
+                        // ADR 0175: 只有确认送达主代理，宽限期结束才允许兜底处决
+                        MarkHardLimitDelivery(info, receipt);
+                    }
                     foreach (var info in toHardKill) {
                         BackgroundEventMetrics.RecordHardKilled();
                         TryKillProcess(info);
@@ -304,22 +355,67 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>
+    /// 睡眠恢复对账 — 注销睡眠期间被系统回收的进程（ADR 0175）
+    /// <para>否则唤醒后条目仍在，硬上限提醒会针对一个早已不存在的进程反复投递。</para>
+    /// </summary>
+    /// <returns>注销的条目数</returns>
+    private int ReapDeadProcesses() {
+        var removed = 0;
+        foreach (var kvp in _tools) {
+            var info = kvp.Value;
+            if (info.ProcessId <= 0)
+                continue;
+
+            var dead = false;
+            try {
+                using var process = System.Diagnostics.Process.GetProcessById(info.ProcessId);
+                dead = process.HasExited;
+            } catch (ArgumentException) {
+                dead = true;
+            } catch (InvalidOperationException) {
+                dead = true;
+            }
+
+            if (dead && _tools.TryRemove(kvp.Key, out _))
+                removed++;
+        }
+        return removed;
+    }
+
+    /// <summary>
+    /// 统计"墙钟已越过杀死阈值、但活跃时长还没到"的任务数 — 只用于指标，不参与判定（ADR 0175）
+    /// <para>这些任务在旧实现里会在唤醒首 tick 被误判到期；计数用于证明活跃口径确实挡下了它们。</para>
+    /// </summary>
+    /// <returns>被睡眠保护的任务数</returns>
+    private int CountWallOnlyExpiries() {
+        var now = DateTime.UtcNow;
+        var count = 0;
+        foreach (var info in _tools.Values) {
+            if (now - info.StartTime >= info.KillThreshold && ActiveElapsed(info) < info.KillThreshold)
+                count++;
+        }
+        return count;
+    }
+
+    /// <summary>
     /// 硬上限 — 到期后长时间无人决策才执行的兜底终止线（ADR 0172，默认 30 分钟）
+    /// <para>ADR 0175：单位是"活跃时长"，睡眠/休眠不消耗这条线。</para>
     /// </summary>
     public TimeSpan HardLimit { get; set; } = TimeSpan.FromMinutes(30);
 
     /// <summary>
     /// 硬上限二次确认宽限期 — 发出"即将兜底终止"后再给主代理这段时间做决定（ADR 0172）
+    /// <para>ADR 0175：单位是"活跃时长"，睡眠不替主代理消耗决策窗口。</para>
     /// </summary>
     public TimeSpan GracePeriod { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>
-    /// 实际硬上限截止时刻 — 续期过的条目用自身 <see cref="ToolLifecycleInfo.HardDeadline"/>，否则按全局上限推算
+    /// 实际硬上限（活跃时长）— 全局上限 + 条目自身的续期增量（ADR 0172/0175）
     /// </summary>
     /// <param name="info">生命周期条目</param>
-    /// <returns>截止时刻（UTC）</returns>
-    public DateTime EffectiveHardDeadline(ToolLifecycleInfo info) =>
-        info.HardDeadline ?? info.StartTime + HardLimit;
+    /// <returns>活跃时长上限</returns>
+    public TimeSpan EffectiveHardLimit(ToolLifecycleInfo info) =>
+        HardLimit + info.HardLimitExtension;
 
     /// <summary>
     /// 给正在跑的工具续期 — 主代理看完"到期待决"后显式延长，避免重跑（ADR 0172）
@@ -343,14 +439,16 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
                 continue;
 
             var updated = info with {
-                HardDeadline = EffectiveHardDeadline(info) + extension,
-                HardWarnedAt = null,
+                HardLimitExtension = info.HardLimitExtension + extension,
+                HardWarnedActiveMs = null,
+                DecisionDelivered = false,
+                DecisionDeliveredAt = null,
             };
             if (!_tools.TryUpdate(info.Key, updated, info))
                 continue;
 
-            _logger?.LogInformation("[SessionToolMap] 工具续期 {Name} +{Minutes}min（新截止 {Deadline:HH:mm:ss}）",
-                info.ToolName, (int)extension.TotalMinutes, updated.HardDeadline);
+            _logger?.LogInformation("[SessionToolMap] 工具续期 {Name} +{Minutes}min（新活跃上限 {Limit}min）",
+                info.ToolName, (int)extension.TotalMinutes, (int)EffectiveHardLimit(updated).TotalMinutes);
             return true;
         }
         return false;
@@ -361,57 +459,106 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <para>
     /// 只有已经发过"到期待决"的条目才进入硬上限流程：没到期的命令不该被硬上限牵扯。
     /// </para>
+    /// <para>ADR 0175：跨越判定与宽限期都按活跃时长，睡眠不产生"刚醒就该杀"。</para>
+    /// <para>ADR 0175：只有 <see cref="ToolLifecycleInfo.DecisionDelivered"/> 为 true 的条目才进入终止分支；
+    /// 未送达时按宽限期重试投递，绝不静默处决。</para>
     /// </summary>
-    /// <param name="now">当前时刻（UTC）</param>
     /// <returns>需提醒与需兜底终止的条目</returns>
-    public SessionToolHardLimits CheckHardLimits(DateTime now) {
+    public SessionToolHardLimits CheckHardLimits() {
         var toWarn = new List<ToolLifecycleInfo>();
         var toKill = new List<ToolLifecycleInfo>();
+        var active = _clock.Active;
 
         foreach (var kvp in _tools) {
             var info = kvp.Value;
             if (info.KillNotifiedAt is null)
                 continue;
-            if (now < EffectiveHardDeadline(info))
+            if (ActiveElapsed(info) < EffectiveHardLimit(info))
                 continue;
 
-            if (info.HardWarnedAt is null) {
-                var marked = info with { HardWarnedAt = now };
+            if (info.HardWarnedActiveMs is null) {
+                var marked = info with { HardWarnedActiveMs = (long)active.TotalMilliseconds, DecisionDelivered = false };
                 if (_tools.TryUpdate(info.Key, marked, info))
                     toWarn.Add(marked);
                 continue;
             }
 
-            if (now - info.HardWarnedAt.Value >= GracePeriod)
+            var sinceWarn = active - TimeSpan.FromMilliseconds(info.HardWarnedActiveMs.Value);
+
+            // 未确认送达：不处决，按宽限期重试投递（唤醒目标恢复后主代理仍能收到这次决策请求）
+            if (!info.DecisionDelivered) {
+                RetryHardWarn(info, sinceWarn, active, toWarn);
+                continue;
+            }
+
+            if (sinceWarn >= GracePeriod)
                 toKill.Add(info);
         }
 
         return new SessionToolHardLimits(toWarn, toKill);
     }
 
-    private static async Task NotifyWarningAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
-        if (notifier is null) return;
-        await notifier.NotifyWarningAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
+    /// <summary>
+    /// 未送达时按宽限期重排一次投递 — 每过一个活跃宽限期重试一次，避免每 5s tick 刷屏（ADR 0175）
+    /// </summary>
+    /// <param name="info">硬上限到期的条目</param>
+    /// <param name="sinceWarn">距上次提醒的活跃时长</param>
+    /// <param name="active">当前活跃读数</param>
+    /// <param name="toWarn">待投递列表</param>
+    private void RetryHardWarn(ToolLifecycleInfo info, TimeSpan sinceWarn, TimeSpan active, List<ToolLifecycleInfo> toWarn) {
+        if (sinceWarn < GracePeriod)
+            return;
+
+        var retry = info with { HardWarnedActiveMs = (long)active.TotalMilliseconds };
+        if (_tools.TryUpdate(info.Key, retry, info))
+            toWarn.Add(retry);
     }
 
-    private static async Task NotifyKillAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
-        if (notifier is null) return;
-        await notifier.NotifyKillAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
+    /// <summary>
+    /// 回填硬上限提醒的送达回执 — 未送达的条目不会被处决（ADR 0175）
+    /// </summary>
+    /// <param name="info">刚进入 toWarn 的条目</param>
+    /// <param name="receipt">通知器返回的送达回执</param>
+    public void MarkHardLimitDelivery(ToolLifecycleInfo info, ToolNoticeReceipt receipt) {
+        var delivered = receipt == ToolNoticeReceipt.Delivered;
+        var updated = info with {
+            DecisionDelivered = delivered,
+            DecisionDeliveredAt = delivered ? DateTime.UtcNow : info.DecisionDeliveredAt,
+        };
+        if (_tools.TryUpdate(info.Key, updated, info)) {
+            _logger?.LogInformation("[SessionToolMap] 硬上限提醒送达回执 {Receipt}: {Name} 实例={Instance} PID={Pid}",
+                receipt, info.ToolName, info.InstanceId ?? "-", info.ProcessId);
+        }
     }
 
-    private static async Task NotifyHardLimitAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info, DateTime now) {
+    private async Task NotifyWarningAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info) {
         if (notifier is null) return;
-        await notifier.NotifyHardLimitAsync(ToTimeoutInfo(info, now)).ConfigureAwait(false);
+        await notifier.NotifyWarningAsync(ToTimeoutInfo(info)).ConfigureAwait(false);
     }
 
-    /// <summary>生命周期条目 → 超时通知信息，随行带出会话与实例身份（ADR 0171 地址）</summary>
-    private static ToolTimeoutInfo ToTimeoutInfo(ToolLifecycleInfo info, DateTime now) =>
-        new(info.ToolName, info.ProcessId, info.AgentId, now - info.StartTime, info.WarningThreshold, info.KillThreshold) {
+    private async Task NotifyKillAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info) {
+        if (notifier is null) return;
+        await notifier.NotifyKillAsync(ToTimeoutInfo(info)).ConfigureAwait(false);
+    }
+
+    private async Task<ToolNoticeReceipt> NotifyHardLimitAsync(IToolTimeoutNotifier? notifier, ToolLifecycleInfo info) {
+        if (notifier is null) return ToolNoticeReceipt.Undeliverable;
+        return await notifier.NotifyHardLimitAsync(ToTimeoutInfo(info)).ConfigureAwait(false);
+    }
+
+    /// <summary>生命周期条目 → 超时通知信息，随行带出会话、实例身份与挂起时长（ADR 0171/0175）</summary>
+    private ToolTimeoutInfo ToTimeoutInfo(ToolLifecycleInfo info) {
+        var active = ActiveElapsed(info);
+        var wall = DateTime.UtcNow - info.StartTime;
+        var suspended = wall > active ? wall - active : TimeSpan.Zero;
+        return new(info.ToolName, info.ProcessId, info.AgentId, active, info.WarningThreshold, info.KillThreshold) {
             SessionId = info.SessionId,
             InstanceId = info.InstanceId,
             BackgroundTaskId = info.BackgroundTaskId,
             CommandSignature = info.CommandSignature,
+            Suspended = suspended,
         };
+    }
 
     /// <summary>停止后台监控（不等待 — 释放函数禁止超时，ADR 0152）</summary>
     public void StopMonitoring() {

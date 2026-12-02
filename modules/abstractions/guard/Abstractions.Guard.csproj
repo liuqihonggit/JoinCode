@@ -22,6 +22,8 @@
   <ItemGroup>
     <!-- Bash 语义安全检查词表 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_security.yml" LogicalName="JoinCode.Guard.bash_security.yml" />
+    <!-- 预批准域名白名单 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/preapproved_domains.yml" LogicalName="JoinCode.Guard.preapproved_domains.yml" />
   </ItemGroup>
 
   <PropertyGroup>

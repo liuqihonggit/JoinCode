@@ -269,3 +269,17 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 
 1. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`ResolveToCanonical("sc")` → `set-content`；`IsAcceptEditsAllowedCmdlet("set-content")` → True；`IsCwdChangingCmdlet("cd")` → True；`IsSymlinkCreatingCommand("ni", ["-it","SymbolicLink"])` → True；内嵌资源含 `JoinCode.Guard.ps_mode_validation.yml`。
 2. 回归：Guard.Config.Tests 1432 通过（含新增 4 个 `PsModeValidationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### 预批准域名白名单 yml 化（2026-12-02）
+
+`PreapprovedDomains` 的 89 个主机名与 2 条路径前缀规则从代码迁到 `resources/guard/preapproved_domains.yml`（`hosts` + `path_prefixes`），加载器 `PreapprovedDomainData`（Abstractions.Guard，`JoinCode.Guard.preapproved_domains.yml`）。`IsPreapprovedHost` / `IsPreapprovedUrl` 的 www 前缀剥离与路径段边界判定保留为代码逻辑。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/preapproved_domains.yml`（89 主机 + 2 前缀表）+ `PreapprovedDomainData`（fail-closed：空 `hosts`、缺/空 `path_prefixes`、主机或前缀重复、元素为空均抛 `[YAML-PARSE]` 带行列） | `PreapprovedDomains.Hosts` / `PathPrefixes` → `IsPreapprovedHost` / `IsPreapprovedUrl` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 主机集合/前缀表」与「yml 解析结果」→ `PROBLEMS: 0`（89 主机 / 2 前缀）。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/Abstractions.Guard.dll`：`Hosts.Count = 89`；`IsPreapprovedHost("docs.python.org")` → True；`IsPreapprovedUrl("https://github.com/anthropics/x")` → True；`IsPreapprovedUrl("https://github.com/other/x")` → False；内嵌资源含 `JoinCode.Guard.preapproved_domains.yml`。
+3. 回归：Abs.Guard.Tests 109 通过（含新增 5 个 `PreapprovedDomainData` 契约用例；原 `CreateHostSet` 构造用例随工厂方法一并移除，`Hosts` 内容断言保留）；JoinCode 编译 0 警告 0 错误。

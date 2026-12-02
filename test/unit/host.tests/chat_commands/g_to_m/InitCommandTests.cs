@@ -59,7 +59,7 @@ public sealed class InitCommandTests {
 
         var expectedJccDir = Path.Combine(cwd, AppDataConstants.AppDataFolder);
         var expectedRulesFile = Path.Combine(expectedJccDir, "project_rules.md");
-        var expectedSettingsFile = Path.Combine(expectedJccDir, "settings.json");
+        var expectedSettingsFile = Path.Combine(expectedJccDir, AppDataConstants.SettingsFileName);
 
         var cmd = new InitCommand();
         var context = BuildContext("quick", fs);
@@ -71,22 +71,22 @@ public sealed class InitCommandTests {
         fs.FileExists(expectedRulesFile).Should().BeTrue(
             "project_rules.md 应写入 AppDataConstants.AppDataFolder 路径");
         fs.FileExists(expectedSettingsFile).Should().BeTrue(
-            "settings.json 应写入 AppDataConstants.AppDataFolder 路径");
+            "settings.yml 应写入 AppDataConstants.AppDataFolder 路径");
 
         // 验证文件内容非空
         var rulesContent = await fs.ReadAllText(expectedRulesFile);
         rulesContent.Should().Contain("项目规则");
 
-        // P8: settings.json 极简（不含 vendor 内联），供应商配置由 Hub 服务端管理
+        // P8: settings.yml 极简（不含 vendor 内联），供应商配置由 Hub 服务端管理
         var settingsContent = await fs.ReadAllText(expectedSettingsFile);
         settingsContent.Should().Contain("autoFetchModels", "骨架应启用 autoFetchModels");
-        settingsContent.Should().Contain("profile", "极简 settings.json 应含 current.profile 指针");
+        settingsContent.Should().Contain("profile", "极简 settings.yml 应含 current.profile 指针");
 
         // P8: current/ 子文件
         var currentDir = Path.Combine(expectedJccDir, "current");
         fs.DirectoryExists(currentDir).Should().BeTrue("current/ 目录应存在");
-        fs.FileExists(Path.Combine(currentDir, "ui.json")).Should().BeTrue("current/ui.json 应存在");
-        fs.FileExists(Path.Combine(currentDir, "subagent.json")).Should().BeTrue("current/subagent.json 应存在");
+        fs.FileExists(Path.Combine(currentDir, "ui.yml")).Should().BeTrue("current/ui.yml 应存在");
+        fs.FileExists(Path.Combine(currentDir, "subagent.yml")).Should().BeTrue("current/subagent.yml 应存在");
     }
 
     [Fact]

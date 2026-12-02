@@ -7,9 +7,9 @@ namespace JoinCode.Gui.Tests.WebHost;
 /// </summary>
 public sealed class DshProviderSettingsTests {
     private const string BaseDir = "/test/home";
-    private const string SettingsPath = BaseDir + "/settings.json";
-    private const string ConfigPath = BaseDir + "/providers_llm/deepseek/config.json";
-    private const string ModelsPath = BaseDir + "/providers_llm/deepseek/models.json";
+    private const string SettingsPath = BaseDir + "/settings.yml";
+    private const string ConfigPath = BaseDir + "/providers_llm/deepseek/config.yml";
+    private const string ModelsPath = BaseDir + "/providers_llm/deepseek/models.yml";
 
     /// <summary>种子 settings.json（行内 vendor 形状，与引擎拆分前的主文件同构）</summary>
     private const string SeedSettings = """
@@ -130,15 +130,19 @@ public sealed class DshProviderSettingsTests {
             .Should().Equal("m1", "m2");
 
         var config = NonNull(
-            JsonSerializer.Deserialize(await fs.ReadAllTextAsync(ConfigPath), ConfigJsonContext.Default.VendorConfigFile),
-            "providers_llm/deepseek/config.json");
+            JsonSerializer.Deserialize(
+                ConfigTextFormat.ToJson(ConfigPath, await fs.ReadAllTextAsync(ConfigPath)),
+                ConfigJsonContext.Default.VendorConfigFile),
+            "providers_llm/deepseek/config.yml");
         config.Endpoint.Should().Be("http://localhost:9999/v1");
         config.ApiKeyEnvVar.Should().Be("DEEPSEEK_API_KEY", "未编辑的字段必须原样保留");
         config.Protocol.Should().Be("openai-compatible");
         config.Model.Should().Be("deepseek-chat");
         var models = NonNull(
-            JsonSerializer.Deserialize(await fs.ReadAllTextAsync(ModelsPath), ConfigJsonContext.Default.VendorModelsFile),
-            "providers_llm/deepseek/models.json");
+            JsonSerializer.Deserialize(
+                ConfigTextFormat.ToJson(ModelsPath, await fs.ReadAllTextAsync(ModelsPath)),
+                ConfigJsonContext.Default.VendorModelsFile),
+            "providers_llm/deepseek/models.yml");
         models.Models.Select(model => model.Id).Should().Equal("m1", "m2");
     }
 

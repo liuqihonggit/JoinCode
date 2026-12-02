@@ -227,3 +227,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 2. `jcc mcp_call bash {"command":"rm .xxx/probecasedir"}`（真实目录 `.xxx/ProbeCaseDir`，仅大小写不同）→ 上游危险分类先拦截：`命令 'rm': 文件删除 — 不可撤回`。记录：MCP `bash` 链路在 `DangerousCommandProtectionMiddleware` 前即被拒，`PathCaseSensitiveGuard` 在该链路不可达（既有行为）；其命令集合由 `Guard.Security.Tests` 的 `PathCaseSensitiveGuardTests` 覆盖。
 3. `PsGitSafety` 在本仓库当前无任何调用方（`IsGitInternalPathPS`/`IsDotGitPathPS` 仅自身定义），故无真机路径可触发；数据迁移由 `GuardCommandData` 加载期校验 + 编译期 0 警告保证。
 4. 回归：Guard.Security.Tests 1355 通过；Guard.Security 编译 0 警告 0 错误；JoinCode 真机可执行文件编译 0 警告 0 错误。
+
+### Git 只读命令安全标志 yml 化（2026-12-02）
+
+`GitFlagBuilders.cs`（860 行）里 30 个 Git 命令的安全标志与 9 个共享标志组迁到 `resources/guard/git_flags.yml`（`groups` 定义可复用组，`commands` 用 `include` 引用组再叠加自身 `flags`），加载器 `GitFlagData`（Guard.Security，`JoinCode.Guard.git_flags.yml`）。`GitFlagBuilders` 只保留一行的 `Get("git …")` 委托与 4 个危险回调（回调是判定逻辑，不是词表）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/git_flags.yml`（9 组 + 30 命令）+ `GitFlagData`（include 按序合并、自身 flags 覆盖组；fail-closed：缺 `groups`/`commands`、空组/空命令、未知组、非法枚举、重复标志均抛 `[YAML-PARSE]` 带行列） | `GitFlagBuilders.BuildGit*SafeFlags` → `CommandCatalog` → `ReadOnlyCommandDetector` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物 + 等价性校验）：
+
+1. 等价性脚本逐命令比对「原 C# 字典合并结果（OrdinalIgnoreCase、后者覆盖）」与「yml include+flags 合并结果」→ `PROBLEMS: 0`（30 命令 / 9 组）。大小写同键折叠保留首次拼写与最后值，与原 `Dictionary(OrdinalIgnoreCase)` 的 indexer 语义一致（如 git diff 的 `-s`/`-S` 折叠为 `-s=Required`）。
+2. 反射验收真实构建产物 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`BuildGitDiffSafeFlags()` → 55 个标志，`--stat=None`（来自 stat 组）、`--dirstat=None`（命令自身）、`--color=Optional`（来自 color 组）、`-s=Required`（大小写折叠）；`BuildGitAnnotateSafeFlags().Count == BuildGitBlameSafeFlags().Count`（annotate 复用 blame 组）；内嵌资源含 `JoinCode.Guard.git_flags.yml`。
+3. `jcc mcp_call bash {"command":"git --no-pager log --oneline -1"}` → exit 0，输出 HEAD 提交（真机可执行文件运行正常）。
+4. 回归：Guard.Config.Tests 1423 通过（含新增 6 个 `GitFlagData` 契约用例）；Guard.Security.Tests 1355 通过（覆盖各 Git 命令标志白名单的正反用例）；JoinCode 编译 0 警告 0 错误。

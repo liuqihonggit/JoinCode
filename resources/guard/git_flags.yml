@@ -1,0 +1,541 @@
+# Git 只读命令安全标志 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/git_flags.yml 提供，加载器：GitFlagData
+version: 1
+groups:
+  author_filter:
+    "--author": required
+    "--committer": required
+    "--grep": required
+  blame:
+    "--color": optional
+    "--no-color": none
+    "-l": none
+    "--porcelain": none
+    "-p": none
+    "--line-porcelain": none
+    "--incremental": none
+    "--root": none
+    "--show-stats": none
+    "--show-name": none
+    "--show-number": none
+    "-n": none
+    "--show-email": none
+    "-e": none
+    "-f": none
+    "--date": required
+    "-w": none
+    "--ignore-rev": required
+    "--ignore-revs-file": required
+    "-m": none
+    "-c": none
+    "--score-debug": none
+    "--abbrev": optional
+    "-s": none
+    "-t": none
+  color:
+    "--color": optional
+    "--no-color": none
+  count:
+    "--max-count": required
+    "-n": required
+  date_filter:
+    "--since": required
+    "--after": required
+    "--until": required
+    "--before": required
+  log_display:
+    "--oneline": none
+    "--graph": none
+    "--decorate": none
+    "--no-decorate": none
+    "--date": required
+    "--relative-date": none
+  patch:
+    "--patch": none
+    "-p": none
+    "--no-patch": none
+    "--no-ext-diff": none
+    "-s": none
+  ref_selection:
+    "--all": none
+    "--branches": none
+    "--tags": none
+    "--remotes": none
+  stat:
+    "--stat": none
+    "--numstat": none
+    "--shortstat": none
+    "--name-only": none
+    "--name-status": none
+commands:
+  "git diff":
+    include: [stat, color]
+    flags:
+      "--dirstat": none
+      "--summary": none
+      "--patch-with-stat": none
+      "--word-diff": none
+      "--word-diff-regex": required
+      "--color-words": none
+      "--no-renames": none
+      "--no-ext-diff": none
+      "--check": none
+      "--ws-error-highlight": none
+      "--full-index": none
+      "--binary": none
+      "--abbrev": optional
+      "--break-rewrites": none
+      "--find-renames": none
+      "--find-copies": none
+      "--find-copies-harder": none
+      "--irreversible-delete": none
+      "--diff-algorithm": required
+      "--histogram": none
+      "--patience": none
+      "--minimal": none
+      "--ignore-space-at-eol": none
+      "--ignore-space-change": none
+      "--ignore-all-space": none
+      "--ignore-blank-lines": none
+      "--inter-hunk-context": required
+      "--function-context": none
+      "--exit-code": none
+      "--quiet": none
+      "--cached": none
+      "--staged": none
+      "--pickaxe-regex": none
+      "--pickaxe-all": none
+      "--no-index": none
+      "--relative": required
+      "--diff-filter": required
+      "-p": none
+      "-u": none
+      "-s": required
+      "-M": none
+      "-C": none
+      "-B": none
+      "-D": none
+      "-l": required
+      "-G": required
+      "-O": required
+      "-R": none
+  "git log":
+    include: [log_display, ref_selection, date_filter, count, stat, color, patch, author_filter]
+    flags:
+      "--abbrev-commit": none
+      "--full-history": none
+      "--dense": none
+      "--sparse": none
+      "--simplify-merges": none
+      "--ancestry-path": none
+      "--source": none
+      "--first-parent": none
+      "--merges": none
+      "--no-merges": none
+      "--reverse": none
+      "--walk-reflogs": none
+      "--skip": required
+      "--max-age": required
+      "--min-age": required
+      "--no-min-parents": none
+      "--no-max-parents": none
+      "--follow": none
+      "--no-walk": none
+      "--left-right": none
+      "--cherry-mark": none
+      "--cherry-pick": none
+      "--boundary": none
+      "--topo-order": none
+      "--date-order": none
+      "--author-date-order": none
+      "--pretty": required
+      "--format": required
+      "--diff-filter": required
+      "-S": required
+      "-G": required
+      "--pickaxe-regex": none
+      "--pickaxe-all": none
+  "git show":
+    include: [log_display, stat, color, patch]
+    flags:
+      "--abbrev-commit": none
+      "--word-diff": none
+      "--word-diff-regex": required
+      "--color-words": none
+      "--pretty": required
+      "--format": required
+      "--first-parent": none
+      "--raw": none
+      "--diff-filter": required
+      "-m": none
+      "--quiet": none
+  "git shortlog":
+    include: [ref_selection, date_filter]
+    flags:
+      "-s": none
+      "--summary": none
+      "-n": none
+      "--numbered": none
+      "-e": none
+      "--email": none
+      "-c": none
+      "--committer": none
+      "--group": required
+      "--format": required
+      "--no-merges": none
+      "--author": required
+  "git reflog":
+    include: [log_display, ref_selection, date_filter, count, author_filter]
+  "git stash list":
+    include: [log_display, ref_selection, count]
+  "git ls-remote":
+    flags:
+      "--branches": none
+      "-b": none
+      "--tags": none
+      "-t": none
+      "--heads": none
+      "-h": none
+      "--refs": none
+      "--quiet": none
+      "-q": none
+      "--exit-code": none
+      "--get-url": none
+      "--symref": none
+      "--sort": required
+  "git status":
+    flags:
+      "--short": none
+      "-s": none
+      "--branch": none
+      "-b": none
+      "--porcelain": none
+      "--long": none
+      "--verbose": none
+      "-v": none
+      "--untracked-files": required
+      "-u": required
+      "--ignored": none
+      "--ignore-submodules": required
+      "--column": none
+      "--no-column": none
+      "--ahead-behind": none
+      "--no-ahead-behind": none
+      "--renames": none
+      "--no-renames": none
+      "--find-renames": required
+      "-M": required
+  "git blame":
+    include: [color]
+    flags:
+      "-L": none
+      "--porcelain": none
+      "-p": none
+      "--line-porcelain": none
+      "--incremental": none
+      "--root": none
+      "--show-stats": none
+      "--show-name": none
+      "--show-number": none
+      "-n": none
+      "--show-email": none
+      "-e": none
+      "-f": none
+      "--date": required
+      "-w": none
+      "--ignore-rev": required
+      "--ignore-revs-file": required
+      "-M": none
+      "-C": none
+      "--score-debug": none
+      "--abbrev": optional
+      "-s": none
+      "-t": none
+  "git ls-files":
+    flags:
+      "--cached": none
+      "-c": none
+      "--deleted": none
+      "-d": none
+      "--modified": none
+      "-m": none
+      "--others": none
+      "-o": none
+      "--ignored": none
+      "-i": none
+      "--stage": none
+      "-s": none
+      "--killed": none
+      "-k": none
+      "--unmerged": none
+      "-u": none
+      "--directory": none
+      "--no-empty-directory": none
+      "--eol": none
+      "--full-name": none
+      "--abbrev": optional
+      "--debug": none
+      "-z": none
+      "-t": none
+      "-v": none
+      "-f": none
+      "--exclude": required
+      "-x": required
+      "--exclude-from": required
+      "--exclude-per-directory": required
+      "--exclude-standard": none
+      "--error-unmatch": none
+      "--recurse-submodules": none
+  "git config --get":
+    flags:
+      "--local": none
+      "--global": none
+      "--system": none
+      "--worktree": none
+      "--default": required
+      "--type": required
+      "--bool": none
+      "--int": none
+      "--bool-or-int": none
+      "--path": none
+      "--expiry-date": none
+      "-z": none
+      "--null": none
+      "--name-only": none
+      "--show-origin": none
+      "--show-scope": none
+  "git remote show":
+    flags:
+      "-n": none
+  "git remote":
+    flags:
+      "-v": none
+      "--verbose": none
+  "git merge-base":
+    flags:
+      "--is-ancestor": none
+      "--fork-point": none
+      "--octopus": none
+      "--independent": none
+      "--all": none
+  "git rev-parse":
+    flags:
+      "--verify": none
+      "--short": required
+      "--abbrev-ref": none
+      "--symbolic": none
+      "--symbolic-full-name": none
+      "--show-toplevel": none
+      "--show-cdup": none
+      "--show-prefix": none
+      "--git-dir": none
+      "--git-common-dir": none
+      "--absolute-git-dir": none
+      "--show-superproject-working-tree": none
+      "--is-inside-work-tree": none
+      "--is-inside-git-dir": none
+      "--is-bare-repository": none
+      "--is-shallow-repository": none
+      "--is-shallow-update": none
+      "--path-prefix": none
+  "git rev-list":
+    include: [ref_selection, date_filter, count, author_filter]
+    flags:
+      "--count": none
+      "--reverse": none
+      "--first-parent": none
+      "--ancestry-path": none
+      "--merges": none
+      "--no-merges": none
+      "--min-parents": required
+      "--max-parents": required
+      "--no-min-parents": none
+      "--no-max-parents": none
+      "--skip": required
+      "--max-age": required
+      "--min-age": required
+      "--walk-reflogs": none
+      "--oneline": none
+      "--abbrev-commit": none
+      "--pretty": required
+      "--format": required
+      "--abbrev": optional
+      "--full-history": none
+      "--dense": none
+      "--sparse": none
+      "--source": none
+      "--graph": none
+  "git describe":
+    flags:
+      "--tags": none
+      "--match": required
+      "--exclude": required
+      "--long": none
+      "--abbrev": optional
+      "--always": none
+      "--contains": none
+      "--first-match": none
+      "--exact-match": none
+      "--candidates": required
+      "--dirty": none
+      "--broken": none
+  "git cat-file":
+    flags:
+      "-t": none
+      "-s": none
+      "-p": none
+      "-e": none
+      "--batch-check": none
+      "--allow-undetermined-type": none
+  "git for-each-ref":
+    flags:
+      "--format": required
+      "--sort": required
+      "--count": required
+      "--contains": required
+      "--no-contains": required
+      "--merged": required
+      "--no-merged": required
+      "--points-at": required
+  "git grep":
+    flags:
+      "-e": none
+      "--extended-regexp": none
+      "-G": none
+      "--basic-regexp": none
+      "-F": none
+      "--fixed-strings": none
+      "-P": none
+      "--perl-regexp": none
+      "-i": none
+      "--ignore-case": none
+      "-v": none
+      "--invert-match": none
+      "-w": none
+      "--word-regexp": none
+      "-n": none
+      "--line-number": none
+      "-c": required
+      "--count": none
+      "-l": none
+      "--files-with-matches": none
+      "--files-without-match": none
+      "-h": none
+      "--heading": none
+      "--break": none
+      "--full-name": none
+      "--color": none
+      "--no-color": none
+      "-o": none
+      "--only-matching": none
+      "-A": required
+      "--after-context": required
+      "-B": required
+      "--before-context": required
+      "--context": required
+      "--and": none
+      "--or": none
+      "--not": none
+      "--max-depth": required
+      "--untracked": none
+      "--no-index": none
+      "--recurse-submodules": none
+      "--cached": none
+      "--threads": required
+      "-q": none
+      "--quiet": none
+  "git stash show":
+    include: [stat, color, patch]
+    flags:
+      "--word-diff": none
+      "--word-diff-regex": required
+      "--diff-filter": required
+      "--abbrev": optional
+  "git worktree list":
+    flags:
+      "--porcelain": none
+      "-v": none
+      "--verbose": none
+      "--expire": required
+  "git tag":
+    flags:
+      "-l": none
+      "--list": none
+      "-n": required
+      "--contains": required
+      "--no-contains": required
+      "--merged": required
+      "--no-merged": required
+      "--sort": required
+      "--format": required
+      "--points-at": required
+      "--column": none
+      "--no-column": none
+      "-i": none
+      "--ignore-case": none
+  "git branch":
+    flags:
+      "-l": none
+      "--list": none
+      "-a": none
+      "--all": none
+      "-r": none
+      "--remotes": none
+      "-v": none
+      "-vv": none
+      "--verbose": none
+      "--color": none
+      "--no-color": none
+      "--column": none
+      "--no-column": none
+      "--abbrev": optional
+      "--no-abbrev": none
+      "--contains": required
+      "--no-contains": required
+      "--merged": required
+      "--no-merged": required
+      "--points-at": required
+      "--sort": required
+      "--show-current": none
+      "-i": none
+      "--ignore-case": none
+  "git cherry-pick":
+    flags:
+      "--no-commit": none
+      "-n": none
+      "--continue": none
+      "--abort": none
+      "--quit": none
+  "git whatchanged":
+    include: [log_display, ref_selection, date_filter, count, stat]
+  "git show-branch":
+    flags:
+      "--all": none
+      "--remotes": none
+      "--more": required
+      "--less": required
+      "--sha1-name": none
+      "--no-name": none
+      "--list": none
+      "--topo-order": none
+      "--date-order": none
+      "--sparse": none
+  "git verify-pack":
+    flags:
+      "-v": none
+      "--verbose": none
+      "-s": none
+      "--stat-only": none
+      "-o": required
+      "--object-format": required
+  "git annotate":
+    include: [blame]
+  "git name-rev":
+    flags:
+      "--name-only": none
+      "--tags": none
+      "--refs": required
+      "--no-undefined": none
+      "--undefined": none
+      "--always": none
+      "--exclude": required

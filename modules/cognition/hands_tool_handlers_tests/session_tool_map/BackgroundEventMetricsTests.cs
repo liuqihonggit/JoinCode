@@ -60,7 +60,7 @@ public sealed class BackgroundEventMetricsTests {
     public void ToolTaskCounters_RecordOffloadAndCompletionSeparately() {
         var before = BackgroundEventMetrics.Snapshot();
 
-        BackgroundEventMetrics.RecordToolTaskOffloaded("shell");
+        BackgroundEventMetrics.RecordToolTaskOffloaded();
         BackgroundEventMetrics.RecordToolTaskCompleted();
 
         var after = BackgroundEventMetrics.Snapshot();
@@ -69,37 +69,53 @@ public sealed class BackgroundEventMetricsTests {
     }
 
     /// <summary>
-    /// 按组要有分母：只有托管数时，"3 次托管"到底是"180 次调用里 3 次超预算"还是"3 次调用全超"分不出来，
+    /// 按组要有分母：只有超预算数时，"3 次超预算"到底是"180 次预算内调用里 3 次"还是"3 次全超"分不出来，
     /// 而这两种情况对应完全相反的调参动作（不动 / 把预算抬上去）
     /// </summary>
     [Fact]
-    public void GroupCounters_SeparateInvocationsFromOffloads() {
+    public void GroupCounters_SeparateBudgetedCallsFromOverBudget() {
         var group = "unit_" + Guid.NewGuid().ToString("N")[..8];
 
-        BackgroundEventMetrics.RecordToolInvocation(group);
-        BackgroundEventMetrics.RecordToolInvocation(group);
-        BackgroundEventMetrics.RecordToolInvocation(group);
-        BackgroundEventMetrics.RecordToolTaskOffloaded(group);
+        BackgroundEventMetrics.RecordBudgetedCall(group);
+        BackgroundEventMetrics.RecordBudgetedCall(group);
+        BackgroundEventMetrics.RecordBudgetedCall(group);
+        BackgroundEventMetrics.RecordBudgetExceeded(group);
 
         var usage = BackgroundEventMetrics.GroupsSnapshot().Should().ContainSingle(g => g.GroupId == group).Subject;
-        usage.Invocations.Should().Be(3);
-        usage.Offloaded.Should().Be(1);
+        usage.BudgetedCalls.Should().Be(3);
+        usage.OverBudget.Should().Be(1);
         BackgroundEventMetrics.FormatGroupsLine().Should().Contain($"{group}=1/3");
+    }
+
+    /// <summary>
+    /// backend 的托管不能进按组分子 —— 它起即后台、与预算无关。
+    /// 一旦算进来，该组会以 1/0 出现（或把 backend 的固定 100% 伪装成"预算偏紧"），
+    /// 而调参者会据此把一个从不等预算的组当成预算不够。
+    /// </summary>
+    [Fact]
+    public void BackendOffload_DoesNotCreateGroupRow() {
+        var group = "be_" + Guid.NewGuid().ToString("N")[..8];
+
+        BackgroundEventMetrics.RecordToolTaskOffloaded();
+
+        BackgroundEventMetrics.GroupsSnapshot().Should().NotContain(g => g.GroupId == group,
+            "全局托管计数不该凭空造出一个组行");
+        BackgroundEventMetrics.FormatGroupsLine().Should().NotContain($"{group}=");
     }
 
     /// <summary>未登记工具（MCP 外部工具）不能因为"没有组"就从比率里消失</summary>
     [Fact]
-    public void Invocation_WithoutGroup_FallsUnderUngrouped() {
-        var before = UsageOf(BackgroundEventMetrics.UngroupedGroupId).Invocations;
+    public void BudgetedCall_WithoutGroup_FallsUnderUngrouped() {
+        var before = UsageOf(BackgroundEventMetrics.UngroupedGroupId).BudgetedCalls;
 
-        BackgroundEventMetrics.RecordToolInvocation(null);
+        BackgroundEventMetrics.RecordBudgetedCall(null);
 
-        UsageOf(BackgroundEventMetrics.UngroupedGroupId).Invocations.Should().Be(before + 1);
+        UsageOf(BackgroundEventMetrics.UngroupedGroupId).BudgetedCalls.Should().Be(before + 1);
     }
 
     /// <summary>纯格式化：空数据给 <c>none</c>，多条按传入顺序拼 — 输出形状稳定，主代理不必区分"没有这行"和"这行是空的"</summary>
     [Fact]
-    public void FormatGroups_RendersOffloadedOverInvocations() {
+    public void FormatGroups_RendersOverBudgetOverBudgetedCalls() {
         BackgroundEventMetrics.FormatGroups([]).Should().Be("none");
         BackgroundEventMetrics.FormatGroups([
             new ToolGroupUsage("shell", 57, 3),

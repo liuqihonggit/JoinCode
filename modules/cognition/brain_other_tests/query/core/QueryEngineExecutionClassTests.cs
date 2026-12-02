@@ -134,6 +134,10 @@ public sealed class QueryEngineExecutionClassTests {
         return captured;
     }
 
+    /// <summary>取某组的用量快照；该组没有进过预算等待时返回默认值（组名 null、两项为 0）</summary>
+    private static ToolGroupUsage UsageOf(string groupId) =>
+        BackgroundEventMetrics.GroupsSnapshot().FirstOrDefault(g => g.GroupId == groupId);
+
     [Fact]
     public async Task BackendTool_ReturnsPendingImmediatelyWithoutCancellingExecution() {
         using var fakeHost = new FakeToolTaskHost();
@@ -188,9 +192,62 @@ public sealed class QueryEngineExecutionClassTests {
         Assert.Equal("built", final.GetFirstText());
     }
 
+    /// <summary>
+    /// 超预算率的分母只数 bounded 调用：backend 起即后台、sync 无预算 —— 把它们算进分母，
+    /// 比率会被无关调用稀释成"预算很宽松"，调参就会改到反方向（比没有数据更糟）。
+    /// </summary>
     [Fact]
-    public async Task SyncTool_ReturnsCompletedInForeground() {
+    public async Task NonBoundedCalls_DoNotEnterGroupRate() {
         using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "ok" }] });
+
+        var systemBefore = UsageOf("system");
+        var ledgerBefore = UsageOf("ledger");
+
+        await using (var backendEngine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+                         new PolicyProvider(CustomPolicy(), fakeHost))) {
+            await RunSingleToolAsync(backendEngine, "long_backend");
+        }
+
+        await using (var syncEngine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("ledger_sync")), registry,
+                         new PolicyProvider(CustomPolicy(), fakeHost))) {
+            await RunSingleToolAsync(syncEngine, "ledger_sync");
+        }
+
+        UsageOf("system").Should().Be(systemBefore, "backend 不等预算，不该凭空造出一个组行");
+        UsageOf("ledger").BudgetedCalls.Should().Be(ledgerBefore.BudgetedCalls, "sync 无预算，不该进分母");
+        fakeHost.CancelAll();
+    }
+
+    /// <summary>bounded 超预算才是分母该配上的分子：一组 1 次预算内调用 1 次超预算，读作 <c>1/1</c></summary>
+    [Fact]
+    public async Task BoundedTimeout_CountsAsOverBudgetUnderItsGroup() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                FakeToolTaskHost.BlockingExecution(ct));
+
+        var before = UsageOf("shell");
+
+        await using (var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("slow_bounded")), registry,
+                         new PolicyProvider(CustomPolicy(), fakeHost))) {
+            await RunSingleToolAsync(engine, "slow_bounded");
+        }
+
+        var after = UsageOf("shell");
+        after.BudgetedCalls.Should().Be(before.BudgetedCalls + 1);
+        after.OverBudget.Should().Be(before.OverBudget + 1);
+        BackgroundEventMetrics.FormatGroupsLine().Should().Contain($"shell={after.OverBudget}/{after.BudgetedCalls}");
+        fakeHost.CancelAll();
+    }
+
+    [Fact]
+    public async Task SyncTool_ReturnsCompletedInForeground() {        using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
                 It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
@@ -254,11 +311,12 @@ public sealed class QueryEngineExecutionClassTests {
     }
 
     /// <summary>
-    /// 分组计数的分子分母必须来自同一次调用 —— 只记托管不记调用，转后台率会算成 &gt;100%，
-    /// 那比没有数据更糟：会让人把预算调错方向。
+    /// backend 的托管只进全局计数、不进按组超预算率 —— 它起即后台，与预算无关。
+    /// 若把 backend 算进按组分子，那组会以 <c>1/0</c> 出现（或 100% 被读成"预算偏紧"），
+    /// 调参者就会去抬一个从不等预算的组的预算。
     /// </summary>
     [Fact]
-    public async Task GroupCounters_PairEveryInvocationWithItsOffload() {
+    public async Task BackendOffload_CountsGloballyButNotPerGroup() {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
@@ -268,19 +326,16 @@ public sealed class QueryEngineExecutionClassTests {
                     ? FakeToolTaskHost.BlockingExecution(ct)
                     : Task.FromResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "ok" }] }));
 
+        var offloadedBefore = BackgroundEventMetrics.Snapshot().ToolTaskOffloaded;
+
         await using (var backendEngine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("ledger_backend")), registry,
                          new PolicyProvider(CustomPolicy(), fakeHost))) {
             await RunSingleToolAsync(backendEngine, "ledger_backend");
         }
 
-        await using (var syncEngine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("ledger_sync")), registry,
-                         new PolicyProvider(CustomPolicy(), fakeHost))) {
-            await RunSingleToolAsync(syncEngine, "ledger_sync");
-        }
-
-        var usage = BackgroundEventMetrics.GroupsSnapshot().Should().ContainSingle(g => g.GroupId == "ledger").Subject;
-        Assert.Equal(2, usage.Invocations);
-        Assert.Equal(1, usage.Offloaded);
+        BackgroundEventMetrics.Snapshot().ToolTaskOffloaded.Should().Be(offloadedBefore + 1);
+        BackgroundEventMetrics.GroupsSnapshot().Should().NotContain(g => g.GroupId == "ledger",
+            "backend 不等预算，按组超预算率里不该有它");
         fakeHost.CancelAll();
     }
 

@@ -607,7 +607,9 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
                 AdditionalInstructions = _definition.AdditionalInstructions,
                 MaxIterations = _definition.MaxIterations,
                 ContentReplacementState = _owner._subAgentContextAccessor.Current?.ContentReplacementState?.Clone(),
-                SessionId = _owner._subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
+                // 会话归属：definition 里已有父会话（agent 工具派发时写入），优先用它 ——
+                // 只兜到进程默认会话会让子代理的托管工具任务记到错的会话上（面板看不到、完成不唤醒）
+                SessionId = _definition.ParentSessionId ?? _owner._subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
             };
 
             _agent = await _owner._agentLifecycleManager.SpawnSubAgentAsync(_definition.Task, options, _externalCt).ConfigureAwait(false);

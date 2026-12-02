@@ -16,19 +16,22 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
     /// <param name="teammateExecutor">可选进程内 teammate 执行器，优先于 fork 路径</param>
     /// <param name="worktreeDecisionPolicy">可选 worktree 决策策略，未显式传 isolation 时决定 Teammate 隔离模式</param>
     /// <param name="worktreeManager">可选 worktree 管理器，提供全局隔离开关状态</param>
+    /// <param name="contextManager">可选会话上下文，提供"当前会话"（切换会话后仍准确）</param>
     public AgentForkMiddleware(
         ISubAgentContextAccessor subAgentContextAccessor,
         IForkSubAgentManager? forkManager = null,
         ITelemetryService? telemetryService = null,
         IInProcessTeammateTaskExecutor? teammateExecutor = null,
         IWorktreeDecisionPolicy? worktreeDecisionPolicy = null,
-        IAgentWorktreeManager? worktreeManager = null) {
+        IAgentWorktreeManager? worktreeManager = null,
+        IChatContextManager? contextManager = null) {
         _subAgentContextAccessor = subAgentContextAccessor;
         _forkManager = forkManager;
         _telemetryService = telemetryService;
         _teammateExecutor = teammateExecutor;
         _worktreeDecisionPolicy = worktreeDecisionPolicy;
         _worktreeManager = worktreeManager;
+        _contextManager = contextManager;
     }
     private readonly IForkSubAgentManager? _forkManager;
     private readonly ITelemetryService? _telemetryService;
@@ -36,6 +39,20 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
     private readonly IInProcessTeammateTaskExecutor? _teammateExecutor;
     private readonly IWorktreeDecisionPolicy? _worktreeDecisionPolicy;
     private readonly IAgentWorktreeManager? _worktreeManager;
+    private readonly IChatContextManager? _contextManager;
+
+    /// <summary>
+    /// 解析子代理应归属的会话 — 优先级：当前子代理上下文（最精确，子代理里再派子代理时是父会话）
+    /// &gt; 聊天会话（切换会话后仍准确） &gt; 进程默认会话。
+    /// <para>
+    /// 主代理回合内没有子代理上下文，若只兜到进程默认会话，用户切换会话后派出的子代理
+    /// 会记在旧会话上：GUI 面板按当前会话过滤看不到，托管任务完成也唤不醒正确会话（ADR 0173）。
+    /// </para>
+    /// </summary>
+    private string ResolveSessionId() =>
+        _subAgentContextAccessor.Current?.SessionId
+        ?? _contextManager?.SessionId
+        ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
 
 
     /// <inheritdoc />
@@ -68,7 +85,7 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
         if (_teammateExecutor is null) return;
 
         var teammateId = $"teammate-{Guid.NewGuid():N}";
-        var sessionId = _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var sessionId = ResolveSessionId();
 
         var definition = new InProcessTeammateDefinition {
             TaskId = teammateId,
@@ -122,7 +139,7 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
     private async Task ExecuteForkPathAsync(AgentToolContext context, CancellationToken ct) {
         var forkManager = _forkManager ?? throw new InvalidOperationException("ForkManager not available.");
 
-        var sessionId = _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var sessionId = ResolveSessionId();
         var parentCacheSafeParams = _subAgentContextAccessor.Current?.CacheSafeParams;
 
         var forkOptions = new ForkOptions {

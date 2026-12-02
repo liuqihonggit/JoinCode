@@ -74,4 +74,40 @@ public class AgentForkMiddlewareTests {
         nextCalled.Should().BeTrue("显式类型应走后续流式中间件");
         channel.TryDrain().Should().BeEmpty();
     }
+
+    /// <summary>
+    /// 主代理回合内没有子代理上下文，会话身份只能来自聊天会话 —— 若兜到进程默认会话，
+    /// 用户切换会话后派出的子代理会记在旧会话上：GUI 面板按当前会话过滤看不到，
+    /// 子代理里的托管任务完成也唤不醒正确会话（ADR 0173：结果必须回到发起它的会话）。
+    /// </summary>
+    [Fact]
+    public async Task ForkPath_PrefersChatSession_WhenNoAmbientSubAgentContext() {
+        JoinCode.Abstractions.Interfaces.ForkOptions? capturedOptions = null;
+        var forkManager = new Mock<IForkSubAgentManager>();
+        forkManager.Setup(f => f.ForkAsync(It.IsAny<JoinCode.Abstractions.Interfaces.ForkOptions>(), It.IsAny<CancellationToken>()))
+            .Callback<JoinCode.Abstractions.Interfaces.ForkOptions, CancellationToken>((o, _) => capturedOptions = o)
+            .ReturnsAsync(new ForkResult { ForkId = "fork-2", State = ForkState.Running });
+
+        var contextManager = new Mock<JoinCode.Abstractions.Interfaces.IChatContextManager>();
+        contextManager.SetupGet(c => c.SessionId).Returns("chat-session-9");
+
+        await using var sut = new AgentForkMiddleware(
+            new SubAgentContextAccessor(),
+            forkManager.Object,
+            contextManager: contextManager.Object);
+
+        var context = new AgentToolContext {
+            Description = "并发跑两个长任务",
+            Prompt = "fork 任务提示词"
+        };
+
+        await sut.InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+
+        if (capturedOptions is null) {
+            Assert.Fail("fork 选项未被捕获");
+            return;
+        }
+
+        capturedOptions.ParentSessionId.Should().Be("chat-session-9");
+    }
 }

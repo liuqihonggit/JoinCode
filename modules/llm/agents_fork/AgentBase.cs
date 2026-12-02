@@ -676,8 +676,11 @@ public class AgentBase : Entity, IAgent {
         var hasIterationHooks = IterationStartInjector is not null || HasPendingIterationInput is not null;
         // 会话身份不是可选调参：托管工具任务按它归属会话，回来时按它叫醒会话。
         // 不带进去的后果是静默的 —— 任务记到空会话、GUI 面板按会话过滤看不到、完成也不回灌，
-        // 主代理于是以为"没东西在跑"而重复发起同一个长跑调用（ADR 0173 §8.7 风险 3）
-        var hasSessionId = !string.IsNullOrEmpty(Options.SessionId);
+        // 主代理于是以为"没东西在跑"而重复发起同一个长跑调用（ADR 0173 §8.7 风险 3）。
+        // 向 Context 兜底：spawn 链路（ContextSetupMiddleware）只把会话写进 Context，
+        // SubAgentOptions.SessionId 往往为空 —— 只读 Options 会让子代理的托管任务全部落在空会话上。
+        var sessionId = !string.IsNullOrEmpty(Options.SessionId) ? Options.SessionId : Context?.SessionId;
+        var hasSessionId = !string.IsNullOrEmpty(sessionId);
         // 轮次闸门只作用于主代理（Coordinator）；子代理任务有独立生命周期，过闸门只会浪费轮次
         var requireRoundGate = Role == AgentRole.Coordinator && RoundGatePolicy.IsEnabledForMainAgent();
 
@@ -690,7 +693,7 @@ public class AgentBase : Entity, IAgent {
             CacheSafeParams = Options.CacheSafeParams,
             ProgressTracker = Options.ProgressTracker,
             ContentReplacementState = Options.ContentReplacementState,
-            SessionId = Options.SessionId,
+            SessionId = sessionId,
             EffortLevel = effortLevel,
             ModelId = Options.ModelName,
             OnRetry = RetryNotifier,

@@ -3,6 +3,12 @@ kind: section
 category: system
 description: 继续关键词指导
 version: 1
+triggers:
+  keywords:
+    - "continue"
+  regex: |-
+    \b(keep going|go on|please continue|continue please)\b
+
 content: |-
   The user wants you to continue from where you left off.
   Please:

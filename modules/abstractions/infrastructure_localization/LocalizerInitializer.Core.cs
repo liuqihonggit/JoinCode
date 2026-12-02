@@ -225,29 +225,6 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.DisposeAuthProviderErrorLog] = "McpAuthToolHandlers 释放认证提供者时出错";
         zhEntries[StringKey.DisposeTimeoutOrFailedLog] = "McpAuthToolHandlers.Dispose 超时或失败";
 
-        // === PromptTemplates ===
-        defaultEntries[StringKey.AnalyzeBugsPrompt] = "Analyze potential bugs and issues in the code";
-        defaultEntries[StringKey.AnalyzeOptimizePrompt] = "Analyze code and provide optimization suggestions";
-        defaultEntries[StringKey.AnalyzeSecurityPrompt] = "Perform security audit on the code";
-        defaultEntries[StringKey.AnalyzeGeneralPrompt] = "Analyze code and provide improvement suggestions";
-        defaultEntries[StringKey.WorkflowExecutePrompt] = "[Prompt Mode] Workflow execution request\n\nTask description: {0}\n\nThis is a prompt mode where the MCP server does not actually call AI services, but returns structured prompt information for the LLM to process.\n\nSuggested approach:\n1. Analyze task requirements\n2. Create an execution plan\n3. Call appropriate tools to complete subtasks\n4. Integrate results and return to user";
-        defaultEntries[StringKey.PlanCreateAndExecutePrompt] = "[Prompt Mode] Plan creation and execution request\n\nTask description: {0}\n\nIn this mode, please follow these steps:\n1. Analyze task complexity\n2. Break down the task into executable substeps\n3. Execute each substep sequentially\n4. Summarize execution results\n\nSuggested return format:\n- Plan overview\n- Execution step list\n- Expected results";
-        defaultEntries[StringKey.GenerateCodePrompt] = "[Prompt Mode] Code generation request\n\nRequirement description: {0}\n\nPlease generate high-quality code based on the requirements, ensuring:\n1. Clear code structure following best practices\n2. Add necessary comments\n3. Consider exception handling\n4. Follow naming conventions\n\nReturn format:\n- Code description\n- Complete code implementation\n- Usage example";
-        defaultEntries[StringKey.AnalyzeCodePrompt] = "[Prompt Mode] Code analysis request\n\nAnalysis type: {0} ({1})\n\nCode to analyze:\n```\n{2}\n```\n\nPlease perform a comprehensive code analysis, including:\n1. Code quality assessment\n2. Potential issue identification\n3. Improvement suggestions\n4. Best practice references";
-        defaultEntries[StringKey.ChatPrompt] = "[Prompt Mode] Chat request\n\nUser message: {0}\n\nPlease provide a helpful response based on the message content. In chat mode, you can:\n1. Answer technical questions\n2. Provide suggestions and best practices\n3. Explain concepts and principles\n4. Assist with problem solving";
-        defaultEntries[StringKey.ClearHistoryPromptMode] = "[Prompt Mode] Chat history cleared (no actual operation)";
-        defaultEntries[StringKey.GetHistoryPromptModeUnavailable] = "[Prompt Mode] Chat history feature is not available in this mode";
 
-        zhEntries[StringKey.AnalyzeBugsPrompt] = "分析代码中的潜在bug和问题";
-        zhEntries[StringKey.AnalyzeOptimizePrompt] = "分析代码并提供优化建议";
-        zhEntries[StringKey.AnalyzeSecurityPrompt] = "对代码进行安全审计";
-        zhEntries[StringKey.AnalyzeGeneralPrompt] = "分析代码并提供改进建议";
-        zhEntries[StringKey.WorkflowExecutePrompt] = "[提示词模式] 工作流执行请求\n\n任务描述: {0}\n\n这是一个LLM调用MCP工具的提示词模式。在此模式下，MCP服务器不会实际调用AI服务，而是返回结构化的提示词信息供LLM处理。\n\n建议处理方式:\n1. 分析任务需求\n2. 制定执行计划\n3. 调用相应工具完成子任务\n4. 整合结果返回给用户";
-        zhEntries[StringKey.PlanCreateAndExecutePrompt] = "[提示词模式] 计划创建与执行请求\n\n任务描述: {0}\n\n在此模式下，请按以下步骤处理:\n1. 分析任务复杂度\n2. 将任务分解为可执行的子步骤\n3. 依次执行每个子步骤\n4. 汇总执行结果\n\n返回格式建议:\n- 计划概述\n- 执行步骤列表\n- 预期结果";
-        zhEntries[StringKey.GenerateCodePrompt] = "[提示词模式] 代码生成请求\n\n需求描述: {0}\n\n请根据需求生成高质量的代码，确保:\n1. 代码结构清晰，遵循最佳实践\n2. 添加必要的注释说明\n3. 考虑异常处理\n4. 遵循命名规范\n\n返回格式:\n- 代码说明\n- 完整代码实现\n- 使用示例";
-        zhEntries[StringKey.AnalyzeCodePrompt] = "[提示词模式] 代码分析请求\n\n分析类型: {0} ({1})\n\n待分析代码:\n```\n{2}\n```\n\n请进行全面的代码分析，包括:\n1. 代码质量评估\n2. 潜在问题识别\n3. 改进建议\n4. 最佳实践参考";
-        zhEntries[StringKey.ChatPrompt] = "[提示词模式] 对话请求\n\n用户消息: {0}\n\n请根据消息内容提供有帮助的回复。在对话模式下，你可以:\n1. 回答技术问题\n2. 提供建议和最佳实践\n3. 解释概念和原理\n4. 协助解决问题";
-        zhEntries[StringKey.ClearHistoryPromptMode] = "[提示词模式] 聊天历史已清空（无实际操作）";
-        zhEntries[StringKey.GetHistoryPromptModeUnavailable] = "[提示词模式] 聊天历史功能在此模式下不可用";
     }
 }

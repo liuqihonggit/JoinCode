@@ -3,6 +3,27 @@ kind: section
 category: system
 description: 用户委派指导
 version: 1
+triggers:
+  keywords:
+    - "睡觉"
+    - "离开"
+    - "走了"
+    - "看着办"
+    - "不要问"
+    - "别问"
+    - "直接做"
+    - "全权"
+    - "不用等"
+    - "自己处理"
+    - "回来再"
+    - "先忙"
+    - "忙去了"
+    - "sleep"
+    - "away"
+    - "you decide"
+    - "交给你"
+    - "你决定"
+
 content: |-
   # 用户委托自主决策模式
 

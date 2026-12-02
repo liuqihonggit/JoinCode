@@ -4,7 +4,6 @@ namespace Core.Prompts.Sections;
 /// 性能审计规则的提示词部分；关键词触发注入。
 /// </summary>
 [PromptSection(Name = "performance_audit",
-    Keywords = new[] { "GC压力", "字符串GC", "性能优化", "性能问题", "零分配", "技术债", "LINQ链式", "字符串拼接", "AsParallel", "Task.WhenAll", "GC", "Span", "性能瓶颈", "内存泄漏", "基准测试", "performance", "benchmark", "memory leak", "optimize" },
     InjectOn = PromptSectionInject.Keyword)]
 public static class PerformanceAuditSection {
     /// <summary>

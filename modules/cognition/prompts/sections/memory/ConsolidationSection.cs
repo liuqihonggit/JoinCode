@@ -4,7 +4,6 @@ namespace Core.Prompts.Sections;
 /// 归纳整合指导的提示词部分；关键词触发注入。
 /// </summary>
 [PromptSection(Name = "consolidation",
-    Keywords = new[] { "归纳", "合并", "整理", "整合", "统一", "合并到", "归类", "收拢", "consolidate", "merge", "unify", "integrate" },
     InjectOn = PromptSectionInject.Keyword)]
 public static class ConsolidationSection {
     /// <summary>

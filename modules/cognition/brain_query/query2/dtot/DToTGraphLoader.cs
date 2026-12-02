@@ -10,6 +10,7 @@ namespace Core.Query.DToT;
 internal static class DToTGraphLoader {
     private const string GraphFileName = "state_machine";
     private const string PolicyFileName = "policy";
+    private const string TextFileName = "texts";
 
     /// <summary>
     /// 按配置加载（<c>JCC_DTOT_DIR</c> 指向外部目录时同名整体覆盖）。
@@ -28,11 +29,12 @@ internal static class DToTGraphLoader {
         }
 
         var graphSource = DToTResources.Resolve(fileSystem, externalDir, GraphFileName, out var graphYaml);
+        var textSource = DToTResources.Resolve(fileSystem, externalDir, TextFileName, out var textYaml);
         return new DToTGraphCatalog(
             ParseGraph(graphYaml, graphSource),
             LoadPolicy(fileSystem, externalDir),
             DToTKeywordCatalog.Load(fileSystem, externalDir),
-            DToTTextCatalog.Load(fileSystem, externalDir));
+            DToTTextCatalog.Parse(textYaml, textSource));
     }
 
     /// <summary>解析状态机图定义。</summary>

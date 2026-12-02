@@ -1,0 +1,38 @@
+name: mcp_generate_code
+kind: template
+category: mcp
+description: MCP 代码生成提示词
+version: 1
+params:
+  - requirement
+blocks:
+  en: |-
+    [Prompt Mode] Code generation request
+
+    Requirement description: {{requirement}}
+
+    Please generate high-quality code based on the requirements, ensuring:
+    1. Clear code structure following best practices
+    2. Add necessary comments
+    3. Consider exception handling
+    4. Follow naming conventions
+
+    Return format:
+    - Code description
+    - Complete code implementation
+    - Usage example
+  zh: |-
+    [提示词模式] 代码生成请求
+
+    需求描述: {{requirement}}
+
+    请根据需求生成高质量的代码，确保:
+    1. 代码结构清晰，遵循最佳实践
+    2. 添加必要的注释说明
+    3. 考虑异常处理
+    4. 遵循命名规范
+
+    返回格式:
+    - 代码说明
+    - 完整代码实现
+    - 使用示例

@@ -56,10 +56,12 @@ def strip_inline_comment(value: str) -> str:
 
 def parse_prompt(path: Path) -> dict:
     """只解析本仓库约定写法的 front matter。"""
-    result = {"params": []}
+    result = {"params": [], "keywords": 0, "has_regex": False}
     lines = path.read_text(encoding="utf-8").splitlines()
     in_content = False
     in_params = False
+    in_triggers = False
+    trigger_mode = ""
     for raw in lines:
         stripped = raw.strip()
         if in_content:
@@ -70,6 +72,15 @@ def parse_prompt(path: Path) -> dict:
         if not stripped or stripped.startswith("#"):
             continue
         if raw.startswith((" ", "\t")):
+            if in_triggers:
+                if stripped.startswith("keywords:"):
+                    trigger_mode = "kw"
+                elif stripped.startswith("regex:"):
+                    result["has_regex"] = True
+                    trigger_mode = "regex"
+                elif trigger_mode == "kw" and stripped.startswith("- "):
+                    result["keywords"] += 1
+                continue
             if in_params and stripped.startswith("- "):
                 value = parse_scalar(stripped[2:])
                 if value:
@@ -79,6 +90,7 @@ def parse_prompt(path: Path) -> dict:
         key = key.strip()
         value = value.strip()
         in_params = False
+        in_triggers = key == "triggers"
         if key == "content" and value in ("|", "|-", ">", ">-"):
             in_content = True
         elif key == "params":
@@ -92,11 +104,17 @@ def collect_prompts(root: Path) -> list[dict]:
     rows = []
     for yml in sorted((root / "resources" / "prompts").rglob("*.yml")):
         data = parse_prompt(yml)
+        trigger_parts = []
+        if data.get("keywords"):
+            trigger_parts.append(f"{data['keywords']} kw")
+        if data.get("has_regex"):
+            trigger_parts.append("regex")
         rows.append({
             "name": data.get("name", yml.stem),
             "kind": data.get("kind", ""),
             "category": data.get("category", ""),
             "params": ", ".join(data.get("params", [])) or "-",
+            "triggers": " + ".join(trigger_parts) or "-",
             "file": yml.relative_to(root).as_posix(),
         })
     rows.sort(key=lambda row: (row["kind"], row["name"]))
@@ -105,10 +123,10 @@ def collect_prompts(root: Path) -> list[dict]:
 
 def render_prompts(root: Path) -> str:
     rows = collect_prompts(root)
-    body = [f"共 {len(rows)} 个提示词。", "", "| name | kind | category | params | 文件 |", "|---|---|---|---|---|"]
+    body = [f"共 {len(rows)} 个提示词。", "", "| name | kind | category | params | triggers | 文件 |", "|---|---|---|---|---|---|"]
     for row in rows:
         rel = row["file"].replace("resources/prompts/", "")
-        body.append(f"| `{row['name']}` | {row['kind']} | {row['category'] or '-'} | {row['params']} | [{rel}]({rel}) |")
+        body.append(f"| `{row['name']}` | {row['kind']} | {row['category'] or '-'} | {row['params']} | {row['triggers']} | [{rel}]({rel}) |")
     return "\n".join(body)
 
 

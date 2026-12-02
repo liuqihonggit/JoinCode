@@ -1,0 +1,40 @@
+name: mcp_analyze_code
+kind: template
+category: mcp
+description: MCP 代码分析提示词
+version: 1
+params:
+  - analysis_type
+  - analysis_prompt
+  - code
+blocks:
+  en: |-
+    [Prompt Mode] Code analysis request
+
+    Analysis type: {{analysis_type}} ({{analysis_prompt}})
+
+    Code to analyze:
+    ```
+    {{code}}
+    ```
+
+    Please perform a comprehensive code analysis, including:
+    1. Code quality assessment
+    2. Potential issue identification
+    3. Improvement suggestions
+    4. Best practice references
+  zh: |-
+    [提示词模式] 代码分析请求
+
+    分析类型: {{analysis_type}} ({{analysis_prompt}})
+
+    待分析代码:
+    ```
+    {{code}}
+    ```
+
+    请进行全面的代码分析，包括:
+    1. 代码质量评估
+    2. 潜在问题识别
+    3. 改进建议
+    4. 最佳实践参考

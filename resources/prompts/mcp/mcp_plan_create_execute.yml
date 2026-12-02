@@ -1,0 +1,38 @@
+name: mcp_plan_create_execute
+kind: template
+category: mcp
+description: MCP 计划创建与执行提示词
+version: 1
+params:
+  - task
+blocks:
+  en: |-
+    [Prompt Mode] Plan creation and execution request
+
+    Task description: {{task}}
+
+    In this mode, please follow these steps:
+    1. Analyze task complexity
+    2. Break down the task into executable substeps
+    3. Execute each substep sequentially
+    4. Summarize execution results
+
+    Suggested return format:
+    - Plan overview
+    - Execution step list
+    - Expected results
+  zh: |-
+    [提示词模式] 计划创建与执行请求
+
+    任务描述: {{task}}
+
+    在此模式下，请按以下步骤处理:
+    1. 分析任务复杂度
+    2. 将任务分解为可执行的子步骤
+    3. 依次执行每个子步骤
+    4. 汇总执行结果
+
+    返回格式建议:
+    - 计划概述
+    - 执行步骤列表
+    - 预期结果

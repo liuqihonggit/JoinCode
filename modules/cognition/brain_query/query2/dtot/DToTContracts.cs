@@ -335,26 +335,6 @@ internal static class DToTReservedTargets {
     public static readonly FrozenSet<string> All = new[] { Pass, ShortCircuitEcho, FailOpen }.ToFrozenSet(StringComparer.Ordinal);
 }
 
-/// <summary>状态机固定节点 id — 与 resources/dtot/state_machine.yml 一一对应。</summary>
-internal static class DToTNodes {
-    /// <summary>接收用户消息并判定是否任务语义。</summary>
-    public const string Receive = "dtot.receive";
-    /// <summary>三路历史检索。</summary>
-    public const string CheckHistory = "dtot.check.history";
-    /// <summary>完成度验证。</summary>
-    public const string VerifyCompletion = "dtot.verify.completion";
-    /// <summary>缺陷/变更级代码检索（2b/2c）。</summary>
-    public const string VerifyDefect = "dtot.verify.defect";
-    /// <summary>意图追问（唯一打断点）。</summary>
-    public const string ClarifyIntent = "dtot.clarify.intent";
-    /// <summary>意图解析失败后的纯问句兜底。</summary>
-    public const string ClarifyFallback = "dtot.clarify.fallback";
-    /// <summary>逐条打勾回显。</summary>
-    public const string Echo = "dtot.echo";
-    /// <summary>路由决策。</summary>
-    public const string Dispatch = "dtot.dispatch";
-}
-
 /// <summary>事实表读取助手 — 类型不符/缺失时返回调用方给的兜底值，不做隐式转换。</summary>
 internal static class DToTFactValues {
     /// <summary>读取字符串事实。</summary>

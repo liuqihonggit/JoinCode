@@ -1,0 +1,10 @@
+name: mcp_analyze_security
+kind: template
+category: mcp
+description: MCP 分析提示词：安全审计
+version: 1
+blocks:
+  en: |-
+    Perform security audit on the code
+  zh: |-
+    对代码进行安全审计

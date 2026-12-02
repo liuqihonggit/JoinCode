@@ -1,0 +1,10 @@
+name: mcp_analyze_optimize
+kind: template
+category: mcp
+description: MCP 分析提示词：性能优化
+version: 1
+blocks:
+  en: |-
+    Analyze code and provide optimization suggestions
+  zh: |-
+    分析代码并提供优化建议

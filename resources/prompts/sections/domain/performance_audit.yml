@@ -3,6 +3,28 @@ kind: section
 category: domain
 description: 性能审计规则（关键词触发）
 version: 1
+triggers:
+  keywords:
+    - "GC压力"
+    - "字符串GC"
+    - "性能优化"
+    - "性能问题"
+    - "零分配"
+    - "技术债"
+    - "LINQ链式"
+    - "字符串拼接"
+    - "AsParallel"
+    - "Task.WhenAll"
+    - "GC"
+    - "Span"
+    - "性能瓶颈"
+    - "内存泄漏"
+    - "基准测试"
+    - "performance"
+    - "benchmark"
+    - "memory leak"
+    - "optimize"
+
 content: |-
   # 性能审计规则
 

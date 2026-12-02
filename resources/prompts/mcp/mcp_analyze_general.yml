@@ -1,0 +1,10 @@
+name: mcp_analyze_general
+kind: template
+category: mcp
+description: MCP 分析提示词：通用改进
+version: 1
+blocks:
+  en: |-
+    Analyze code and provide improvement suggestions
+  zh: |-
+    分析代码并提供改进建议

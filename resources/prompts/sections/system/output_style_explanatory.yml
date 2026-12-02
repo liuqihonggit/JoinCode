@@ -3,6 +3,21 @@ kind: section
 category: system
 description: 解释型输出风格
 version: 1
+triggers:
+  keywords:
+    - "解释"
+    - "explanatory"
+    - "教学"
+    - "educational"
+    - "说明"
+    - "详解"
+    - "讲解"
+    - "explain"
+    - "tutorial"
+    - "大白话"
+    - "Q&A"
+    - "ASD-STE100"
+
 content: |-
   # 输出样式：解释性（三风格并行 + 见解块）
 

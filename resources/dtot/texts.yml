@@ -29,3 +29,29 @@ blocks:
   echo_reason: "\n依据：{{reason}}"
   echo_footer: >-
     如需继续，请直接说明具体缺陷（defect）或技术要求变更（requirement_change）。
+
+  # ---- 探针证据摘要（DToTProbeExecutor）----
+  probe_completion_no_keywords: "关键词为空，未做代码检索"
+  probe_completion_git: "git grep 关键词 {{keywords}}：代码命中 {{code}} 个文件，测试命中 {{test}} 个文件"
+  probe_completion_no_dirs: "未找到 modules/test 目录"
+  probe_completion_scan: "关键词 {{keywords}}：代码命中 {{code}} 个文件，测试命中 {{test}} 个文件"
+  probe_defect_no_keywords: "缺陷/变更描述无可检索关键词"
+  probe_defect_git: "git grep 关键词 {{keywords}}：相关代码文件 {{files}} 个"
+  probe_defect_scan: "关键词 {{keywords}}：相关代码文件 {{hits}} 个"
+
+  # ---- L2 换向门（DirectionChangeGate）----
+  direction_change_missing_root_cause: >-
+    换向被拒绝：缺少根因（rootCause 为空）。处置：先用证据解析当前方向为何受阻，再声明新方向；禁止遇到阻力直接换搜索空间。
+  direction_change_missing_obstacle: >-
+    换向被拒绝：缺少受阻事实（obstacle 为空）。处置：写明具体卡在哪一步、哪个断言/测试/文件。
+  direction_change_missing_new_direction: >-
+    换向被拒绝：未说明新方向为何能绕开根因（whyNewDirectionAvoidsIt 为空）。
+  direction_change_missing_evidence_refs: >-
+    换向被拒绝：缺少受阻证据引用（evidenceRefs 为空）。处置：至少给出一条可核验证据（失败节点 id、重试次数、出错文件:行）。
+  direction_change_missing_blocking_evidence: >-
+    换向被拒绝：缺少确定性受阻证据（obstacle 未重复、本节点未失败重试、图中无失败节点）。处置：先在原方向完成一次可判定尝试并保留失败证据，再考虑换向。
+  direction_change_limit_exceeded: >-
+    换向次数超限（{{used}}/{{max}}）：已终止本轮循环，请在下一轮向用户说明受阻根因并请求确认新方向。
+  direction_change_limit_log: "换向次数超限 {{used}}/{{max}}，终止循环转用户确认"
+  direction_change_not_authorized: >-
+    动态{{action}}被拒绝：换向必须先调用 BeginDirectionChange 产出根因 artifact。处置：在节点输出中给出 Obstacle/RootCause/WhyNewDirection，再改图。

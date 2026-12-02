@@ -72,6 +72,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
     private readonly IFileSystem _fileSystem;
     private readonly string _memoryDirectory;
     private readonly DToTKeywordCatalog _keywords;
+    private readonly DToTTextCatalog _texts;
 
     /// <summary>
     /// 构造探针执行器。
@@ -80,17 +81,20 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
     /// <param name="gitCommandRunner">git 执行器；为空时跳过 git 路。</param>
     /// <param name="fileSystem">文件系统抽象。</param>
     /// <param name="keywords">确定性词表；为空时用内嵌默认。</param>
+    /// <param name="texts">证据文案目录；为空时用内嵌默认。</param>
     /// <param name="memoryDirectory">记忆目录；为空时用默认值。</param>
     public DToTProbeExecutor(
         string workspaceRoot,
         IGitCommandRunner? gitCommandRunner,
         IFileSystem fileSystem,
         DToTKeywordCatalog? keywords = null,
+        DToTTextCatalog? texts = null,
         string? memoryDirectory = null) {
         _workspaceRoot = string.IsNullOrWhiteSpace(workspaceRoot) ? Environment.CurrentDirectory : workspaceRoot;
         _gitCommandRunner = gitCommandRunner;
         _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
         _keywords = keywords ?? DToTKeywordCatalog.Default;
+        _texts = texts ?? DToTTextCatalog.Default;
         _memoryDirectory = string.IsNullOrWhiteSpace(memoryDirectory) ? AppDataConstants.Paths.MemoryDirectory : memoryDirectory;
     }
 
@@ -148,7 +152,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
     public async Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, CancellationToken ct) {
         var keywords = DToTKeywordExtractor.Extract(taskDescription, _keywords);
         if (keywords.Length == 0) {
-            return new DToTCompletionProbeResult(CompletionVerdict.Absent, "关键词为空，未做代码检索", []);
+            return new DToTCompletionProbeResult(CompletionVerdict.Absent, _texts.Get("probe_completion_no_keywords"), []);
         }
 
         // 优先 git grep（C 实现，毫秒级）；不可用时才退回文件系统扫描，避免把一次查询拖成全仓读盘
@@ -172,7 +176,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
 
             return new DToTCompletionProbeResult(
                 Classify(gitCodeHits, gitTestHits),
-                $"git grep 关键词 {string.Join("|", keywords)}：代码命中 {gitCodeHits} 个文件，测试命中 {gitTestHits} 个文件",
+                _texts.Render("probe_completion_git", ("keywords", string.Join("|", keywords)), ("code", gitCodeHits.ToString(CultureInfo.InvariantCulture)), ("test", gitTestHits.ToString(CultureInfo.InvariantCulture))),
                 gitRefs.ToArray());
         }
 
@@ -180,7 +184,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
             .Where(_fileSystem.DirectoryExists)
             .ToArray();
         if (roots.Length == 0) {
-            return new DToTCompletionProbeResult(CompletionVerdict.Absent, "未找到 modules/test 目录", []);
+            return new DToTCompletionProbeResult(CompletionVerdict.Absent, _texts.Get("probe_completion_no_dirs"), []);
         }
 
         var codeHits = 0;
@@ -219,7 +223,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
 
         return new DToTCompletionProbeResult(
             Classify(codeHits, testHits),
-            $"关键词 {string.Join("|", keywords)}：代码命中 {codeHits} 个文件，测试命中 {testHits} 个文件",
+            _texts.Render("probe_completion_scan", ("keywords", string.Join("|", keywords)), ("code", codeHits.ToString(CultureInfo.InvariantCulture)), ("test", testHits.ToString(CultureInfo.InvariantCulture))),
             refs.ToArray());
     }
 
@@ -227,14 +231,14 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
     public async Task<DToTCodeProbeResult> SearchCodeAsync(string description, CancellationToken ct) {
         var keywords = DToTKeywordExtractor.Extract(description, _keywords);
         if (keywords.Length == 0) {
-            return new DToTCodeProbeResult(0, "缺陷/变更描述无可检索关键词", []);
+            return new DToTCodeProbeResult(0, _texts.Get("probe_defect_no_keywords"), []);
         }
 
         var files = await TryGitGrepFilesAsync(keywords, "*.cs", ct).ConfigureAwait(false);
         if (files is not null) {
             return new DToTCodeProbeResult(
                 files.Length,
-                $"git grep 关键词 {string.Join("|", keywords)}：相关代码文件 {files.Length} 个",
+                _texts.Render("probe_defect_git", ("keywords", string.Join("|", keywords)), ("files", files.Length.ToString(CultureInfo.InvariantCulture))),
                 files.Take(MaxRefs).ToArray());
         }
 
@@ -254,7 +258,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
             }
         }
 
-        return new DToTCodeProbeResult(hits, $"关键词 {string.Join("|", keywords)}：相关代码文件 {hits} 个", refs.ToArray());
+        return new DToTCodeProbeResult(hits, _texts.Render("probe_defect_scan", ("keywords", string.Join("|", keywords)), ("hits", hits.ToString(CultureInfo.InvariantCulture))), refs.ToArray());
     }
 
     /// <summary>用 <c>git grep -l</c> 一次列出命中文件；不可用或失败返回 <see langword="null"/>。</summary>

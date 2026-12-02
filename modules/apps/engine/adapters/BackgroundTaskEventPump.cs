@@ -15,6 +15,7 @@ namespace JoinCode.Adapters;
 public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     private readonly IForkSubAgentManager? _forkManager;
     private readonly IInProcessTeammateTaskExecutor? _teammateExecutor;
+    private readonly ISystemActuatorRegistry? _shellRegistry;
     private readonly ILogger<BackgroundTaskEventPump>? _logger;
     private readonly IAgentWaker? _waker;
     private readonly ISteerInputMailbox? _mailbox;
@@ -29,19 +30,22 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     /// <param name="waker">后台事件唤醒器（ADR 0172：用户手动关闭后回灌主代理，可选）</param>
     /// <param name="mailbox">轮内注入邮箱（ADR 0146/0172：运行中的轮次走邮箱，可选）</param>
     /// <param name="sessionId">会话 ID（唤醒按会话寻址；null 时回灌路径整体静默跳过）</param>
+    /// <param name="shellRegistry">Shell 后台任务注册表（ADR 0175：前台面板直接列出并掐死后台 shell 任务，可选）</param>
     public BackgroundTaskEventPump(
         IForkSubAgentManager? forkManager,
         IInProcessTeammateTaskExecutor? teammateExecutor,
         ILogger<BackgroundTaskEventPump>? logger = null,
         IAgentWaker? waker = null,
         ISteerInputMailbox? mailbox = null,
-        string? sessionId = null) {
+        string? sessionId = null,
+        ISystemActuatorRegistry? shellRegistry = null) {
         _forkManager = forkManager;
         _teammateExecutor = teammateExecutor;
         _logger = logger;
         _waker = waker;
         _mailbox = mailbox;
         _sessionId = sessionId;
+        _shellRegistry = shellRegistry;
     }
 
     /// <summary>绑定推送出口（组装层在 consumer 就绪后调用；重绑覆盖 — consumer 全程单实例场景）。</summary>
@@ -49,6 +53,17 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     public void Bind(IEventConsumer consumer) {
         ArgumentNullException.ThrowIfNull(consumer);
         _consumer = consumer;
+    }
+
+    /// <summary>
+    /// 向用户上屏一条系统旁白（ADR 0175 — 睡眠恢复时告知"已感知睡眠，任务不会被判超时"）
+    /// <para>这是给用户看的状态说明，不进入模型上下文；consumer 未绑定时静默丢弃。</para>
+    /// </summary>
+    /// <param name="message">旁白文本</param>
+    public void PublishSystemNotice(string message) {
+        if (string.IsNullOrWhiteSpace(message))
+            return;
+        _consumer?.OnSystemNotice(message);
     }
 
     /// <summary>订阅两完成事件面（幂等 — 重复调用零副作用；无异步等待，订阅即生效）。</summary>
@@ -98,18 +113,32 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
                 _logger?.LogWarning(ex, "后台任务泵 teammate 快照查询失败，跳过本批");
             }
         }
+
+        // ADR 0175: Shell 后台任务也必须出现在同一面板 —— 否则用户在前台根本看不见、也掐不死
+        if (_shellRegistry is not null) {
+            try {
+                var shells = await _shellRegistry.ListTasksAsync(ct).ConfigureAwait(false);
+                foreach (var shell in shells.Where(s => s.Status == TaskExecutionStatus.Running)) {
+                    consumer.OnBackgroundTask(BackgroundTaskKinds.Shell, shell.TaskId, shell.Command, BackgroundTaskStates.Running);
+                    consumer.OnTaskStarted(shell.TaskId, shell.Command, taskType: "shell");
+                }
+            } catch (Exception ex) {
+                _logger?.LogWarning(ex, "后台任务泵 shell 快照查询失败，跳过本批");
+            }
+        }
     }
 
     /// <summary>停止后台任务（M8-8 后续 — 基准 BackgroundTasksDialog.tsx:268-289 x 停止）：
     /// kind 分派 — fork → <see cref="IForkSubAgentManager.CancelForkAsync"/>、teammate →
-    /// <see cref="IInProcessTeammateTaskExecutor.StopTeammateAsync"/>（Stop 档：取消生命周期并清理资源；
+    /// <see cref="IInProcessTeammateTaskExecutor.StopTeammateAsync"/>、shell →
+    /// <see cref="ISystemActuatorRegistry.CancelTaskAsync"/>（Stop 档：取消生命周期并清理资源；
     /// Interrupt 只断当前 work 不杀生命周期、Terminate 走消息收尾 — 两档语义不同不适用）。
-    /// 分派后无条件发终态 upsert（state=cancelled，description 空串 — 面板 Upsert 空描述保留旧值）：
-    /// 引擎调用失败也发（TUI 面板立即反馈；引擎后续真实终态事件到达再覆盖 — upsert 幂等）。
-    /// kind 对应查询面未注册（引擎无该能力）或未知 kind → 零分派零推送（面板不可能存在对应条目）。
-    /// 引擎调用异常降级日志不中断（对齐 PublishSnapshotAsync 防御形态）。</summary>
-    /// <param name="kind">任务类别（BackgroundTaskKinds.Fork / Teammate）</param>
-    /// <param name="taskId">任务标识（forkId / teammateId）</param>
+    /// <para>ADR 0175：只有引擎真的接受停止才发 cancelled 终态并回灌主代理。调用失败一律当"没停成"，
+    /// 面板保留 running、主代理不会收到"用户已取消"的假消息（旧实现在 catch 里把 dispatched 置 true，
+    /// 停止失败也宣告成功）。</para>
+    /// kind 对应查询面未注册（引擎无该能力）或未知 kind → 零分派零推送（面板不可能存在对应条目）。</summary>
+    /// <param name="kind">任务类别（BackgroundTaskKinds.Fork / Teammate / Shell）</param>
+    /// <param name="taskId">任务标识（forkId / teammateId / shell 后台任务 ID）</param>
     /// <param name="ct">取消令牌</param>
     public async Task StopTaskAsync(string kind, string taskId, CancellationToken ct = default) {
         var dispatched = false;
@@ -120,22 +149,23 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
             } else if (kind == BackgroundTaskKinds.Teammate && _teammateExecutor is { } teammateExecutor) {
                 await teammateExecutor.StopTeammateAsync(taskId, ct).ConfigureAwait(false);
                 dispatched = true;
+            } else if (kind == BackgroundTaskKinds.Shell && _shellRegistry is { } shellRegistry) {
+                dispatched = await shellRegistry.CancelTaskAsync(taskId, ct).ConfigureAwait(false);
             }
         } catch (Exception ex) {
-            // 引擎停止调用失败仍发终态 — TUI 反馈优先，真实终态事件随后覆盖
-            dispatched = true;
-            _logger?.LogWarning(ex, "后台任务泵停止 {Kind} {TaskId} 引擎调用失败，仍下发 cancelled 终态", kind, taskId);
+            // 引擎停止调用失败 = 没停成：不发终态、不谎报"用户已取消"
+            _logger?.LogWarning(ex, "后台任务泵停止 {Kind} {TaskId} 引擎调用失败，保留 running 状态", kind, taskId);
         }
 
-        if (dispatched)
-            _consumer?.OnBackgroundTask(kind, taskId, string.Empty, BackgroundTaskStates.Cancelled);
+        if (!dispatched)
+            return;
+
+        _consumer?.OnBackgroundTask(kind, taskId, string.Empty, BackgroundTaskStates.Cancelled);
 
         // ADR 0172 §2：用户关闭 = 一次主代理可感知的取消。面板收到终态之后，主代理也必须知道
         // 这个任务不会再出结果，否则它会继续等一个已经不存在的任务（悬空等待）。
-        if (dispatched) {
-            BackgroundEventMetrics.RecordUserCancelled();
-            await NotifyUserCancelledAsync(kind, taskId).ConfigureAwait(false);
-        }
+        BackgroundEventMetrics.RecordUserCancelled();
+        await NotifyUserCancelledAsync(kind, taskId).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -220,6 +250,9 @@ public static class BackgroundTaskKinds {
 
     /// <summary>后台 teammate 子代理（AgentForkMiddleware 优先路径 — ContinuousMode 消息驱动）。</summary>
     public const string Teammate = "teammate";
+
+    /// <summary>后台 shell 命令（ShellBackgroundMiddleware 转后台的进程 — 面板可直接掐死，ADR 0175）。</summary>
+    public const string Shell = "shell";
 }
 
 /// <summary>后台任务状态（M8-8 — 协议 state 字段值；与 native_tui 侧约定四值）。</summary>

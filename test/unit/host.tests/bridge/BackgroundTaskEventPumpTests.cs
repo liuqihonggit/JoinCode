@@ -281,10 +281,10 @@ public sealed class BackgroundTaskEventPumpTests {
         Assert.Equal([("teammate", "teammate-9", "", "cancelled")], consumer.Calls);
     }
 
-    /// <summary>引擎停止调用抛异常 — 仍发 cancelled 终态 upsert（TUI 反馈优先，真实终态事件随后覆盖）
-    /// + 未交叉分派另一面（fork 失败不触发 teammate 停止）。</summary>
+    /// <summary>引擎停止调用抛异常 — 不发 cancelled 终态（ADR 0175：停止失败也必须如实反馈，
+    /// 面板保留 running，不能让用户以为已经掐死）+ 未交叉分派另一面（fork 失败不触发 teammate 停止）。</summary>
     [Fact]
-    public async Task StopTask_EngineCallThrows_StillPushesCancelledUpsert() {
+    public async Task StopTask_EngineCallThrows_DoesNotPushCancelledUpsert() {
         var forkManager = new Mock<IForkSubAgentManager>();
         forkManager.Setup(m => m.CancelForkAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("actor disposed"));
@@ -295,7 +295,7 @@ public sealed class BackgroundTaskEventPumpTests {
 
         await pump.StopTaskAsync("fork", "fork-404");
 
-        Assert.Equal([("fork", "fork-404", "", "cancelled")], consumer.Calls);
+        Assert.Empty(consumer.Calls);
         teammateExecutor.Verify(m => m.StopTeammateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -328,6 +328,39 @@ public sealed class BackgroundTaskEventPumpTests {
         await pump.StopTaskAsync("fork", "fork-7");
 
         forkManager.VerifyAll();
+    }
+
+    /// <summary>Shell 后台任务 — 面板停止直接落 <see cref="ISystemActuatorRegistry.CancelTaskAsync"/>，
+    /// 命中后推 cancelled 终态（ADR 0175 需求⑥：不经过主代理也能掐死）。</summary>
+    [Fact]
+    public async Task StopTask_ShellKind_CancelsRegistryAndPushesCancelled() {
+        var registry = new Mock<ISystemActuatorRegistry>();
+        registry.Setup(r => r.CancelTaskAsync("local_bash_1", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var consumer = new RecordingConsumer();
+        await using var pump = new BackgroundTaskEventPump(null, null, shellRegistry: registry.Object);
+        pump.Bind(consumer);
+
+        await pump.StopTaskAsync(BackgroundTaskKinds.Shell, "local_bash_1");
+
+        Assert.Equal([("shell", "local_bash_1", "", "cancelled")], consumer.Calls);
+    }
+
+    /// <summary>Shell 快照 — 运行中的后台 shell 任务进入同一面板（否则用户看不见也停不了）。</summary>
+    [Fact]
+    public async Task PublishSnapshot_ShellRunningTasksPublished() {
+        var registry = new Mock<ISystemActuatorRegistry>();
+        registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                new SystemActuatorBackgroundTaskInfo { TaskId = "local_bash_1", Command = "dotnet build", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running },
+                new SystemActuatorBackgroundTaskInfo { TaskId = "local_bash_2", Command = "dotnet test", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Completed },
+            ]);
+        var consumer = new RecordingConsumer();
+        await using var pump = new BackgroundTaskEventPump(null, null, shellRegistry: registry.Object);
+        pump.Bind(consumer);
+
+        await pump.PublishSnapshotAsync();
+
+        Assert.Equal([("shell", "local_bash_1", "dotnet build", "running")], consumer.Calls);
     }
 
     /// <summary>

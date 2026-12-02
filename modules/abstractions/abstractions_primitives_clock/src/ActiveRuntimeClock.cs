@@ -35,15 +35,17 @@ public interface IActiveRuntimeClock {
 
 /// <summary>
 /// 活跃运行时时钟实现 — 以单调钟为活跃增量，以墙钟相对单调钟的额外增量识别挂起（ADR 0175）
-/// <para>线程安全：推进与读取共用一把锁；推进按 5s 级别调用，锁开销可忽略。</para>
+/// <para>
+/// 线程模型：<see cref="Advance"/> 只允许单个监控循环调用（<c>SessionToolMap</c> 的定时器），
+/// 因此推进侧的锚点字段无需加锁；读取侧全部走 <see cref="Interlocked"/>，不会看到撕裂的 64 位计数。
+/// </para>
 /// </summary>
 public sealed class ActiveRuntimeClock : IActiveRuntimeClock {
     private readonly TimeProvider _time;
     private readonly TimeSpan _suspendThreshold;
-    private readonly object _gate = new();
 
     private long _lastTimestamp;
-    private DateTimeOffset _lastWall;
+    private long _lastWallTicks;
     private long _activeMs;
     private long _suspendedMs;
     private int _wallRollbacks;
@@ -56,73 +58,54 @@ public sealed class ActiveRuntimeClock : IActiveRuntimeClock {
         _time = timeProvider ?? TimeProvider.System;
         _suspendThreshold = suspendThreshold ?? TimeSpan.FromSeconds(60);
         _lastTimestamp = _time.GetTimestamp();
-        _lastWall = _time.GetUtcNow();
+        _lastWallTicks = _time.GetUtcNow().Ticks;
     }
 
     /// <inheritdoc />
-    public TimeSpan Active {
-        get {
-            lock (_gate) return TimeSpan.FromMilliseconds(_activeMs);
-        }
-    }
+    public TimeSpan Active => TimeSpan.FromMilliseconds(Interlocked.Read(ref _activeMs));
 
     /// <inheritdoc />
-    public TimeSpan Suspended {
-        get {
-            lock (_gate) return TimeSpan.FromMilliseconds(_suspendedMs);
-        }
-    }
+    public TimeSpan Suspended => TimeSpan.FromMilliseconds(Interlocked.Read(ref _suspendedMs));
 
     /// <inheritdoc />
-    public int WallRollbacks {
-        get {
-            lock (_gate) return _wallRollbacks;
-        }
-    }
+    public int WallRollbacks => Volatile.Read(ref _wallRollbacks);
 
     /// <inheritdoc />
-    public TimeSpan LastGap {
-        get {
-            lock (_gate) return TimeSpan.FromMilliseconds(_lastGapMs);
-        }
-    }
+    public TimeSpan LastGap => TimeSpan.FromMilliseconds(Interlocked.Read(ref _lastGapMs));
 
     /// <inheritdoc />
     public event Action<TimeSpan>? SuspendedDetected;
 
     /// <inheritdoc />
     public TimeSpan Advance(TimeSpan expectedInterval) {
-        TimeSpan gap;
-        lock (_gate) {
-            gap = AdvanceLocked(expectedInterval);
-        }
+        var gap = AdvanceCore(expectedInterval);
 
-        // 事件在锁外触发 — 订阅方可能上屏/唤醒，不能把外部调用塞进时钟锁
+        // 事件在推进之后触发 — 订阅方可能上屏/唤醒，不能把外部调用塞进时钟状态更新路径
         if (gap > TimeSpan.Zero)
             SuspendedDetected?.Invoke(gap);
         return gap;
     }
 
     /// <summary>
-    /// 推进实现（持锁）— 识别时间缺口并把本次增量归入挂起而非活跃
+    /// 推进实现（单写者）— 识别时间缺口并把本次增量归入挂起而非活跃
     /// </summary>
     /// <param name="expectedInterval">预期推进间隔</param>
     /// <returns>本次缺口；正常返回零</returns>
-    private TimeSpan AdvanceLocked(TimeSpan expectedInterval) {
+    private TimeSpan AdvanceCore(TimeSpan expectedInterval) {
         var nowTimestamp = _time.GetTimestamp();
-        var nowWall = _time.GetUtcNow();
+        var nowWallTicks = _time.GetUtcNow().Ticks;
 
         var monoDelta = _time.GetElapsedTime(_lastTimestamp, nowTimestamp);
-        var wallDelta = nowWall - _lastWall;
+        var wallDelta = TimeSpan.FromTicks(nowWallTicks - _lastWallTicks);
         _lastTimestamp = nowTimestamp;
-        _lastWall = nowWall;
+        _lastWallTicks = nowWallTicks;
 
         if (monoDelta < TimeSpan.Zero)
             monoDelta = TimeSpan.Zero;
 
         // 墙钟回拨（手动改表/NTP 校时）：只计数，不让它缩短或延长预算
         if (wallDelta < TimeSpan.Zero) {
-            _wallRollbacks++;
+            Interlocked.Increment(ref _wallRollbacks);
             wallDelta = TimeSpan.Zero;
         }
 
@@ -133,13 +116,14 @@ public sealed class ActiveRuntimeClock : IActiveRuntimeClock {
             gap = wallDelta;
 
         if (gap > TimeSpan.Zero) {
-            _suspendedMs += (long)gap.TotalMilliseconds;
-            _lastGapMs = (long)gap.TotalMilliseconds;
+            var gapMs = (long)gap.TotalMilliseconds;
+            Interlocked.Add(ref _suspendedMs, gapMs);
+            Interlocked.Exchange(ref _lastGapMs, gapMs);
             return gap;
         }
 
-        _activeMs += (long)monoDelta.TotalMilliseconds;
-        _lastGapMs = 0;
+        Interlocked.Add(ref _activeMs, (long)monoDelta.TotalMilliseconds);
+        Interlocked.Exchange(ref _lastGapMs, 0);
         return TimeSpan.Zero;
     }
 }

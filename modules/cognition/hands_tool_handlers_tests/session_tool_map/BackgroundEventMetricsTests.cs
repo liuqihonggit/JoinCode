@@ -1,7 +1,7 @@
 namespace Tools.Handlers.Tests.SessionToolMap;
 
 /// <summary>
-/// 后台事件观测（ADR 0172）：五个计数必须能区分"选择继续等 / 显式停止 / 硬上限兜底"
+/// 后台事件观测（ADR 0172 / 0173）：计数必须能区分"选择继续等 / 显式停止 / 硬上限兜底 / 工具托管"
 /// </summary>
 public sealed class BackgroundEventMetricsTests {
     [Fact]
@@ -50,9 +50,22 @@ public sealed class BackgroundEventMetricsTests {
     }
 
     [Fact]
-    public void FormatLine_Contains_All_Five_Counters() {
-        foreach (var key in new[] { "expired=", "waited=", "stopped=", "cancelled=", "hard_killed=" })
+    public void FormatLine_Contains_All_Eight_Counters() {
+        foreach (var key in new[] { "expired=", "waited=", "stopped=", "cancelled=", "hard_killed=", "subagent_expired=", "tool_offloaded=", "tool_completed=" })
             BackgroundEventMetrics.FormatLine().Should().Contain(key);
+    }
+
+    /// <summary>托管与回灌各记一笔 — P5c 的"转后台率/回灌率"就以这两个数为分子</summary>
+    [Fact]
+    public void ToolTaskCounters_RecordOffloadAndCompletionSeparately() {
+        var before = BackgroundEventMetrics.Snapshot();
+
+        BackgroundEventMetrics.RecordToolTaskOffloaded();
+        BackgroundEventMetrics.RecordToolTaskCompleted();
+
+        var after = BackgroundEventMetrics.Snapshot();
+        after.ToolTaskOffloaded.Should().Be(before.ToolTaskOffloaded + 1);
+        after.ToolTaskCompleted.Should().Be(before.ToolTaskCompleted + 1);
     }
 
     /// <summary>构造一个尚未到期、kill 阈值 5 分钟的生命周期条目</summary>

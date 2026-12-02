@@ -301,6 +301,17 @@ public interface IJccChatSession : IAsyncDisposable {
     Task<bool> StopBackgroundAgentAsync(string agentId, CancellationToken cancellationToken = default)
         => Task.FromResult(false);
 
+    /// <summary>
+    /// 获取本会话仍在跑/已结束的后台工具任务快照 — 托管工具调用（Pending）的运行面板数据源。
+    /// 默认空实现：占位/测试桩没有工具任务宿主。
+    /// </summary>
+    Task<IReadOnlyList<BackgroundToolTaskInfo>> GetBackgroundToolTasksAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<BackgroundToolTaskInfo>>([]);
+
+    /// <summary>取消一个后台工具任务（tool_task_cancel 的面板入口）。默认不支持（返回 false）</summary>
+    Task<bool> StopBackgroundToolTaskAsync(string taskId, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
+
     /// <summary>中断子代理当前 work（非终止）— teammate 进 idle 等 next prompt，可恢复。默认不支持（返回 false）</summary>
     Task<bool> InterruptSubAgentAsync(string agentId, CancellationToken cancellationToken = default)
         => Task.FromResult(false);
@@ -310,7 +321,7 @@ public interface IJccChatSession : IAsyncDisposable {
     /// 默认空实现：占位/测试桩没有唤醒通道，无需关心。
     /// </summary>
     /// <param name="sessionId">会话 ID（唤醒按会话寻址）</param>
-    /// <param name="kind">任务类别（subagent / fork / teammate / shell）</param>
+    /// <param name="kind">任务类别（subagent / fork / teammate / shell / tool）</param>
     /// <param name="taskId">任务标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     Task NotifyBackgroundTaskCancelledAsync(string sessionId, string kind, string taskId, CancellationToken cancellationToken = default)

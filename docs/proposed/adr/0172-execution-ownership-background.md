@@ -138,7 +138,7 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 | 到期提示带出历史 | `ToolLifecycleInfo.CommandSignature` → `ToolTimeoutInfo.CommandSignature` → `ToolTimeoutNotifier` | `<tool-expired>` 直接输出"同类命令中位 4m0s；下次请显式给 timeout_ms≥N"，模型不用凭记忆估时长 |
 | 退出收尾 | `SessionToolMapMonitoringHostedService.StopAsync → KillAll` | CLI 退出时清掉仍在跑的工具子进程；否则前台已经没了，进程还在系统里没人能停 |
 | list 视图合并 | `ShellToolHandlers.ShellBackgroundListAsync` + `FormatRunningProcessesSection` | `shell_background_list` 追加"仍在运行的进程"小节（PID/命令/已运行/后台句柄）：registry 只认已转后台的任务，未转后台但仍在跑的命令此前在主代理视野里是隐形的 |
-| 观测计数 | `BackgroundEventMetrics`（Interlocked）+ 5 个打点 | `expired_prompted / decided_continue / decided_stop / user_cancelled / hard_killed` 五项计数；`shell_background_list` 末尾直接输出快照，用于验收"决策权是否真的交回" |
+| 观测计数 | `BackgroundEventMetrics`（Interlocked）+ 5 个打点 | `expired_prompted / decided_continue / decided_stop / user_cancelled / hard_killed` 五项计数；`shell_background_list` 末尾直接输出快照，用于验收"决策权是否真的交回"；0173 P5c 追加 `tool_offloaded / tool_completed` 两项 |
 
 **验收**：`Host.Tests`（`BackgroundTaskEventPump|BridgeServeLoop`）47 全绿（含"空闲会话开轮""轮内邮箱兜底""无会话静默跳过"）；
 `NativeGui.Core.Tests`（`DshJobService`）6 全绿（含"kill 成功后必须回灌""停止被拒不回灌"）；
@@ -216,8 +216,8 @@ TUI 后台面板的 `x` 停止、GUI 的停止按钮都接这一个入口。
 
 - 正面：到期决策回到主代理；用户操作与主代理认知对齐；工具与子代理的等待都有上界且可被显式收尾。
 - 负面：多一层待决状态（需要"下个决策点"计时器）；必须引入硬上限兜底，否则进程泄漏。
-- 观测：五个计数已实现（`BackgroundEventMetrics`），通过 `shell_background_list` 末尾的
-  `Background events: expired=… waited=… stopped=… cancelled=… hard_killed=…` 读取；
+- 观测：计数已实现（`BackgroundEventMetrics`，0173 P5c 起共八项），通过 `shell_background_list` 末尾的
+  `Background events: expired=… waited=… stopped=… cancelled=… hard_killed=… subagent_expired=… tool_offloaded=… tool_completed=…` 读取；
   若 `hard_killed` 长期为 0 且 `waited/stopped` 有增长，说明"决策权交回"真的生效。
 - 未解决：`KillAll` 仍无生产调用（会话收尾缺失）；TUI 跨进程唤醒（ADR 0171 §2 已标注）。
 

@@ -1,6 +1,6 @@
 # ADR 0173: 工具执行语义统一注册 —— 三类执行位 + YAML 单一事实源
 
-- 状态: **已实现**（P5a：执行语义注册表 + 严格解析 + 单测 + 全量门禁；P5b：托管宿主 + 句柄面三工具 + QueryEngine 分流 + 完成回灌 + 会话收尾，B1–B6 全部落地。剩余：P5c 逐组默认值收敛属调参，不再改语义）
+- 状态: **已实现**（P5a：执行语义注册表 + 严格解析 + 单测 + 全量门禁；P5b：托管宿主 + 句柄面三工具 + QueryEngine 分流 + 完成回灌 + 会话收尾，B1–B6 全部落地；P5c：`tool_offloaded` / `tool_completed` 观测计数 + GUI job 面板 `tool` 行。剩余：预算数值按真实分布逐项调参，不改语义）
 - 日期: 2026-12-01
 - 决策者: 用户（口径：除基础工具外都要后台化；Agent 类工具不得阻塞，阻塞即 bug；前后台统一用 YAML 描述注册）
 - **上游**: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)、[ADR 0172](0172-execution-ownership-background.md)（阶段 A–F 已实现）
@@ -132,7 +132,7 @@ YAML 只登记**执行位与预算**，不重复登记 `mode`/`effect`/安全分
 |---|---|---|---|
 | **P5a** | YAML 表 + `ToolExecutionPolicy` + 严格解析 + 单测 + 门禁脚本 | 无（只声明） | 见 §7 实测证据 |
 | **P5b** | 通用后台执行宿主：`LocalToolRegistry.ExecuteToolAsync` 对 `backend` 工具起托管 Task，返回 `tool_task_id`，完成经 `IAgentWaker` 回灌 | 有（结果契约新增比分支） | 单个 `github_*`/`media_*` 调用返回句柄 + 完成后宿主收到唤醒 |
-| **P5c** | 按 YAML 逐组切换默认（`bounded` 先上 shell/code），并用 `BackgroundEventMetrics` 度量真实超预算分布 | 逐步 | 每组的超预算率与转后台率 |
+| **P5c** | 观测与展示收尾：`BackgroundEventMetrics` 新增 `tool_offloaded` / `tool_completed`；GUI job 面板把 Pending 工具任务显示为 `tool` 行 | 无（只加观测/面板） | ✅ 快照 8 项计数；面板可见、可停止；预算逐项调参留待真实分布 |
 
 **P5b 的代价要说清**：这不是"给工具加个 if"。
 `backend` 之后工具结果多了一个"未完成"状态，提示词、`ToolResult` 契约、GUI 展示、测试基线都要同步改——这是本项真正的成本所在，也是必须先有 P5a 声明面再动的原因。
@@ -263,7 +263,7 @@ public sealed record ToolResult {
    否则回合结束会连带取消后台任务。
 2. **结果重复注入**：Pending 之后又回灌完整结果，模型会看到同一调用两次。回灌文本必须显式标注
    "这是此前 task_id=X 的最终结果"，而不是伪装成新的 tool_result。
-3. **GUI 展示**：Pending 需要在运行面板出现一行（否则用户看不到"它还在跑"），复用 0172 的后台面板。
+3. **GUI 展示**：✅ 已落地 —— `IJccChatSession.GetBackgroundToolTasksAsync` 把本会话托管任务投影为 DSH `Kind=tool` 行（工具名 + 状态 + 耗时），停止按钮走 `StopBackgroundToolTaskAsync` → `IToolTaskHost.TryCancel`；复用 0172 的 job 面板，不新建视图。
 4. **测试基线漂移**：把 255 个工具改成分流后，所有"工具立即返回结果"的既有测试都可能要显式传 sync 覆盖。
 4. P5b 句柄命名：新增 `tool_task_{output,cancel,list}`，还是复用 `shell_background_*`（后者语义是"进程"，前者是"任意工具调用"）。
 

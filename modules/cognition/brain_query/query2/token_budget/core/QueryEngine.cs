@@ -993,6 +993,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             innerToken => InvokeToolAsync(request, innerToken));
 
         if (resolution.Execution is ToolExecutionClass.Backend) {
+            BackgroundEventMetrics.RecordToolTaskOffloaded();
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName, "该工具登记为长跑工具");
         }
@@ -1001,6 +1002,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             return await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
         } catch (TimeoutException) {
             // 到期不是失败：任务仍在后台跑，结果稍后由 tool_task_output 取或由宿主回灌。
+            BackgroundEventMetrics.RecordToolTaskOffloaded();
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName,
                 $"前台已等待 {resolution.SyncBudget.TotalSeconds:F0} 秒");
@@ -1037,6 +1039,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             var text = BackgroundEventTexts.ToolTaskCompleted(
                 toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError);
             await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text, CancellationToken.None).ConfigureAwait(false);
+            BackgroundEventMetrics.RecordToolTaskCompleted();
         } catch (Exception ex) {
             // 回灌失败不能让工具执行的后台线程崩掉 —— 任务终态已记录，模型仍可用 tool_task_output 取回。
             _logger?.LogWarning(ex, "[QueryEngine] 工具任务完成回灌失败: {ToolName}/{TaskId}", toolName, handle.TaskId);

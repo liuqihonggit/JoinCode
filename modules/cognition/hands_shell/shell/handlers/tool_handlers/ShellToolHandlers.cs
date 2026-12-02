@@ -231,7 +231,7 @@ public partial class ShellToolHandlers : ShellToolBase {
             // 没转后台、但仍在跑的命令 —— 主代理要一次看全，才能判断"现在到底有什么在占着机器"
             response.Append(FormatRunningProcessesSection(_toolMap, DateTime.UtcNow));
 
-            // ADR 0172 观测：五个计数是"决策权是否真的交回"的唯一客观证据
+            // ADR 0172/0173 观测：计数是"决策权是否真的交回、工具有没有被托管"的客观证据
             response.AppendLine();
             response.Append($"Background events: {BackgroundEventMetrics.FormatLine()}");
 

@@ -10,7 +10,7 @@ internal sealed class DshJobListArgs {
 internal sealed class DshJobFollowArgs {
     /// <summary>会话 ID（可空 = 无主任务）</summary>
     public string? SessionId { get; set; }
-    /// <summary>任务 ID（即引擎后台代理 ID）</summary>
+    /// <summary>任务 ID（引擎后台代理 ID 或托管工具任务 ID <c>tooltask-*</c>）</summary>
     public string JobId { get; set; } = "";
     /// <summary>续读字节偏移（缺省 = 最早保留位置）</summary>
     public long? From { get; set; }
@@ -44,7 +44,7 @@ internal sealed class DshJobOutputInfo {
 internal sealed class DshJobView {
     /// <summary>任务 ID</summary>
     public string Id { get; set; } = "";
-    /// <summary>任务种类（subagent / bash）</summary>
+    /// <summary>任务种类（subagent / tool / bash）</summary>
     public string Kind { get; set; } = "subagent";
     /// <summary>一行标签</summary>
     public string Label { get; set; } = "";

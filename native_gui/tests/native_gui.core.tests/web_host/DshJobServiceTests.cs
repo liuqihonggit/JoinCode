@@ -104,12 +104,68 @@ public sealed class DshJobServiceTests {
         failure.Message.Should().Contain("missing");
     }
 
+    /// <summary>后台工具任务与子代理同列：Kind=tool、运行中状态映射、无输出流</summary>
+    [Fact]
+    public async Task ListAsync_IncludesRunningToolTask() {
+        var service = Fake([], toolTasks: [ToolTask("tooltask-abc", ToolTaskStatus.Running)]);
+
+        var jobs = await service.ListAsync("session-1", CancellationToken.None);
+
+        var job = jobs.Should().ContainSingle().Subject;
+        job.Id.Should().Be("tooltask-abc");
+        job.Kind.Should().Be("tool");
+        job.Status.Should().Be("running");
+        job.Label.Should().Contain("code_build");
+        job.FinishedAt.Should().BeNull();
+    }
+
+    /// <summary>面板停止后台工具任务：受理并委托宿主取消，不发子代理式回灌（工具回灌由引擎完成）</summary>
+    [Fact]
+    public async Task KillAsync_RunningToolTask_RequestsStop() {
+        string? stoppedId = null;
+        var service = Fake([], toolTasks: [ToolTask("tooltask-abc", ToolTaskStatus.Running)],
+            stopToolTask: id => {
+                stoppedId = id;
+                return Task.FromResult(true);
+            });
+
+        var (outcome, error) = await service.KillAsync("session-1", "tooltask-abc", CancellationToken.None);
+
+        outcome.Should().Be("requested");
+        error.Should().BeNull();
+        stoppedId.Should().Be("tooltask-abc");
+    }
+
+    /// <summary>已结束的工具任务再 kill：already-finished，不再调宿主</summary>
+    [Fact]
+    public async Task KillAsync_CompletedToolTask_DoesNotCallHost() {
+        var stopped = 0;
+        var service = Fake([], toolTasks: [ToolTask("tooltask-abc", ToolTaskStatus.Completed)],
+            stopToolTask: _ => {
+                stopped++;
+                return Task.FromResult(true);
+            });
+
+        var (outcome, _) = await service.KillAsync("session-1", "tooltask-abc", CancellationToken.None);
+
+        outcome.Should().Be("already-finished");
+        stopped.Should().Be(0);
+    }
+
     /// <summary>构造只读假数据源（停止委托可缺省）</summary>
     private static DshJobService Fake(
         IReadOnlyList<BackgroundAgentInfo> agents,
         Func<string, Task<bool>>? stop = null,
-        Func<string, string, CancellationToken, Task>? notifyCancelled = null) =>
-        new(_ => Task.FromResult(agents), (id, _) => stop?.Invoke(id) ?? Task.FromResult(false), notifyCancelled);
+        Func<string, string, CancellationToken, Task>? notifyCancelled = null,
+        IReadOnlyList<BackgroundToolTaskInfo>? toolTasks = null,
+        Func<string, Task<bool>>? stopToolTask = null) =>
+        new(_ => Task.FromResult(agents), (id, _) => stop?.Invoke(id) ?? Task.FromResult(false), notifyCancelled,
+            _ => Task.FromResult<IReadOnlyList<BackgroundToolTaskInfo>>(toolTasks ?? []),
+            async (id, _) => stopToolTask is { } stopTask && await stopTask(id));
+
+    /// <summary>构造后台工具任务快照</summary>
+    private static BackgroundToolTaskInfo ToolTask(string id, ToolTaskStatus state) =>
+        new(id, "code_build", "code", state, DateTime.UtcNow.AddMinutes(-2), TimeSpan.FromSeconds(30), null);
 
     /// <summary>构造后台代理快照</summary>
     private static BackgroundAgentInfo Agent(

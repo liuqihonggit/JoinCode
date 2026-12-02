@@ -127,6 +127,35 @@ internal sealed class JccChatSession : IJccChatSession {
         return result;
     }
 
+    /// <summary>
+    /// 获取后台工具任务快照 — 托管工具的 Pending 行（ADR 0173 §8.7 风险 3）。
+    /// <para>只取本会话：宿主按 sessionId 过滤，避免把别的会话的任务显示到当前面板。</para>
+    /// </summary>
+    public Task<IReadOnlyList<BackgroundToolTaskInfo>> GetBackgroundToolTasksAsync(CancellationToken cancellationToken = default) {
+        var sessionId = _services.GetService<IChatContextManager>()?.SessionId;
+        if (string.IsNullOrWhiteSpace(sessionId) || _services.GetService<IToolTaskHost>() is not { } taskHost)
+            return Task.FromResult<IReadOnlyList<BackgroundToolTaskInfo>>([]);
+
+        var tasks = taskHost.List(sessionId)
+            .Select(snapshot => new BackgroundToolTaskInfo(
+                snapshot.TaskId,
+                snapshot.ToolName,
+                snapshot.GroupId,
+                snapshot.Status,
+                snapshot.StartedAt.LocalDateTime,
+                snapshot.Elapsed,
+                snapshot.Error))
+            .ToArray();
+        return Task.FromResult<IReadOnlyList<BackgroundToolTaskInfo>>(tasks);
+    }
+
+    /// <summary>取消一个后台工具任务 — 面板停止按钮入口，委托 IToolTaskHost.TryCancel。</summary>
+    public Task<bool> StopBackgroundToolTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+        if (string.IsNullOrWhiteSpace(taskId) || _services.GetService<IToolTaskHost>() is not { } taskHost)
+            return Task.FromResult(false);
+        return Task.FromResult(taskHost.TryCancel(taskId));
+    }
+
     /// <summary>终止后台代理 — 先按 agentId 停止；未命中且是活跃 teammate 时停止之；再未命中且是活跃 fork 时取消之</summary>
     public async Task<bool> StopBackgroundAgentAsync(string agentId, CancellationToken cancellationToken = default) {
         var agentService = _services.GetService<IAgentService>();

@@ -45,6 +45,8 @@
   <!-- PromptSection.Generator 的显式顺序表：段落先后由注册名在这里声明，不再从特性数字收集 -->
   <ItemGroup>
     <AdditionalFiles Include="$(RepoRoot)resources/prompts/sections.yaml" />
+    <!-- 触发关键词/正则的唯一来源：sections yml 的 triggers 块（生成器读取，特性不再重复声明） -->
+    <AdditionalFiles Include="$(RepoRoot)resources/prompts/sections/**/*.yml" />
   </ItemGroup>
 
   <ItemGroup>

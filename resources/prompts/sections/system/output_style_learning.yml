@@ -3,6 +3,15 @@ kind: section
 category: system
 description: 学习型输出风格
 version: 1
+triggers:
+  keywords:
+    - "学习"
+    - "learning"
+    - "边做边学"
+    - "教程"
+    - "tutorial"
+    - "guide"
+
 content: |-
   # 输出样式：学习（三风格 + 动手实践 + 见解块）
 

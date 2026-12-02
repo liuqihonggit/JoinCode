@@ -12,28 +12,16 @@ public enum PromptSectionInject {
 }
 
 /// <summary>
-/// 提示词 Section 特性 — 标记在 static class 上，声明 Section 的元数据
-/// 源码生成器扫描此特性，自动生成：关键词枚举、正则检测、映射、注册代码
+/// 提示词 Section 特性 — 标记在 static class 上，声明 Section 的注入行为。
+/// 触发关键词与正则只存在于 <c>resources/prompts/sections/**/*.yml</c> 的 <c>triggers</c> 块，
+/// 由源码生成器读取后生成枚举/正则；此处不再重复声明。
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
 public sealed class PromptSectionAttribute : Attribute {
     /// <summary>
-    /// Section 名称（用于 SystemPromptSection.Create 的 name 参数）
+    /// Section 名称（用于 SystemPromptSection.Create 的 name 参数）；必须与对应 yml 的 name 一致。
     /// </summary>
     public required string Name { get; init; }
-
-    /// <summary>
-    /// 触发关键词列表（中文/英文均可），生成器自动生成正则和枚举
-    /// 留空表示无关键词触发（仅通过 InjectOn 条件注入）
-    /// </summary>
-    public string[] Keywords { get; init; } = Array.Empty<string>();
-
-    /// <summary>
-    /// 正则匹配模式 — 提供比 Keywords 更复杂的匹配能力（如多词短语、变体拼写）
-    /// 生成器自动生成 Regex 字段，在 AnalyzeInput 中优先于 Keywords 匹配
-    /// 留空表示仅用 Keywords 做简单匹配
-    /// </summary>
-    public string RegexPattern { get; init; } = "";
 
     /// <summary>
     /// 注入条件：Keyword=关键词触发, AgentMode=Agent模式自动注入, CoordinatorMode=协调器模式自动注入

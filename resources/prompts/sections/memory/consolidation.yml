@@ -3,6 +3,21 @@ kind: section
 category: memory
 description: 修改代码前的归纳整合指导（关键词触发）
 version: 1
+triggers:
+  keywords:
+    - "归纳"
+    - "合并"
+    - "整理"
+    - "整合"
+    - "统一"
+    - "合并到"
+    - "归类"
+    - "收拢"
+    - "consolidate"
+    - "merge"
+    - "unify"
+    - "integrate"
+
 content: |-
   # 修改代码前必做
 

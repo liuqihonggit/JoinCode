@@ -48,16 +48,73 @@ public sealed class PromptSectionGenerator : IIncrementalGenerator {
             .Where(static file => string.Equals(Path.GetFileName(file.Path), "sections.yaml", StringComparison.OrdinalIgnoreCase))
             .Collect();
 
-        context.RegisterSourceOutput(sectionInfos.Combine(orderFiles), static (ctx, pair) => {
-            var orderSource = pair.Right.Length > 0 ? pair.Right[0].GetText() : null;
-            var orderText = orderSource is null ? "" : orderSource.ToString();
-            var ordered = ApplyExplicitOrder(ctx, pair.Left, OrderYaml.ParseNames(orderText));
+        // 触发规则（keywords / regex）的唯一来源是 resources/prompts/sections/**/*.yml 的 triggers 块
+        var triggerFiles = context.AdditionalTextsProvider
+            .Where(static file => file.Path.Replace('\\', '/').Contains("/resources/prompts/sections/", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(Path.GetExtension(file.Path), ".yml", StringComparison.OrdinalIgnoreCase))
+            .Collect();
+
+        context.RegisterSourceOutput(sectionInfos.Combine(orderFiles).Combine(triggerFiles), static (ctx, pair) => {
+            var orderText = pair.Left.Right.Length > 0 ? pair.Left.Right[0].GetText()?.ToString() ?? "" : "";
+            var triggers = ParseTriggers(pair.Right);
+            var withTriggers = pair.Left.Left.Select(info => info.WithTriggers(triggers)).ToImmutableArray();
+            var ordered = ApplyExplicitOrder(ctx, withTriggers, OrderYaml.ParseNames(orderText));
             GenerateKeywordEnum(ctx, ordered);
             GenerateKeywordResult(ctx);
             GenerateKeywordAnalyzer(ctx, ordered);
             GenerateSectionMapper(ctx, ordered);
             GenerateProviderRegistration(ctx, ordered);
         });
+    }
+
+    /// <summary>解析 sections yml 的 triggers 块（name → keywords + regex）。</summary>
+    private static Dictionary<string, (ImmutableArray<string> Keywords, string Regex)> ParseTriggers(
+        ImmutableArray<Microsoft.CodeAnalysis.AdditionalText> files) {
+        var result = new Dictionary<string, (ImmutableArray<string>, string)>(StringComparer.Ordinal);
+        foreach (var file in files) {
+            var text = file.GetText()?.ToString();
+            if (text is null || text.Trim().Length == 0) continue;
+
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            var name = "";
+            var keywords = ImmutableArray.CreateBuilder<string>();
+            var regexLines = new List<string>();
+            var mode = 0; // 0=无 1=keywords 2=regex
+
+            foreach (var raw in lines) {
+                if (raw.Length == 0) continue;
+                var trimmed = raw.TrimStart();
+                if (trimmed.StartsWith("#", StringComparison.Ordinal)) continue;
+                var indent = raw.Length - trimmed.Length;
+                if (indent == 0) {
+                    mode = 0;
+                    if (trimmed.StartsWith("name:", StringComparison.Ordinal)) {
+                        name = trimmed.Substring("name:".Length).Trim().Trim('"', '\'');
+                    }
+                    continue;
+                }
+
+                var value = trimmed.TrimEnd();
+                if (value.StartsWith("triggers:", StringComparison.Ordinal)) { mode = 0; continue; }
+                if (value.StartsWith("keywords:", StringComparison.Ordinal)) { mode = 1; continue; }
+                if (value.StartsWith("regex:", StringComparison.Ordinal)) { mode = 2; continue; }
+
+                if (mode == 1 && value.StartsWith("- ", StringComparison.Ordinal)) {
+                    var keyword = value.Substring(2).Trim().Trim('"', '\'');
+                    if (keyword.Length > 0) keywords.Add(keyword);
+                } else if (mode == 2 && indent >= 4) {
+                    regexLines.Add(raw.Substring(4));
+                } else if (mode != 0 && value.EndsWith(":", StringComparison.Ordinal)) {
+                    mode = 0;
+                }
+            }
+
+            if (name.Length == 0) continue;
+            if (keywords.Count > 0 || regexLines.Count > 0) {
+                result[name] = (keywords.ToImmutable(), string.Join("\n", regexLines));
+            }
+        }
+        return result;
     }
 
     /// <summary>按 YAML 里注册名的先后排序；没登记的段落直接报生成期错误。</summary>
@@ -77,8 +134,6 @@ public sealed class PromptSectionGenerator : IIncrementalGenerator {
 
     private static PromptSectionInfo? ExtractSectionInfo(INamedTypeSymbol typeSymbol, AttributeData attr) {
         var name = AttributeScanner.GetStringNamedArg(attr, "Name");
-        var keywords = AttributeScanner.GetStringArrayNamedArg(attr, "Keywords");
-        var regexPattern = AttributeScanner.GetStringNamedArg(attr, "RegexPattern") ?? "";
         var injectOn = AttributeScanner.GetIntNamedArg(attr, "InjectOn");
         var isDynamic = AttributeScanner.GetBoolNamedArg(attr, "IsDynamic");
 
@@ -96,8 +151,8 @@ public sealed class PromptSectionGenerator : IIncrementalGenerator {
             typeSymbol.Name,
             typeSymbol.ContainingNamespace.ToDisplayString(),
             name,
-            keywords.ToImmutableArray(),
-            regexPattern,
+            ImmutableArray<string>.Empty,
+            "",
             injectOn,
             isDynamic,
             hasGetContent);
@@ -514,5 +569,13 @@ public sealed class PromptSectionGenerator : IIncrementalGenerator {
             IsDynamic = isDynamic;
             HasGetContent = hasGetContent;
         }
+
+        /// <summary>用 yml triggers 覆盖触发规则；未声明的段落保持无触发。</summary>
+        public PromptSectionInfo WithTriggers(
+            IReadOnlyDictionary<string, (ImmutableArray<string> Keywords, string Regex)> triggers) =>
+            triggers.TryGetValue(SectionName, out var trigger)
+                ? new PromptSectionInfo(FullyQualifiedName, TypeName, Namespace, SectionName,
+                    trigger.Keywords, trigger.Regex, InjectOn, IsDynamic, HasGetContent)
+                : this;
     }
 }

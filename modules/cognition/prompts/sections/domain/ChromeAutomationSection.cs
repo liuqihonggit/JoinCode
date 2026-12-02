@@ -5,7 +5,7 @@ namespace Core.Prompts.Sections;
 /// <para>全部正文见 <c>resources/prompts/sections/domain/chrome_automation.yml</c>；
 /// 本类只保留编排：按名取正文/块，并把工具名作为参数注入。</para>
 /// </summary>
-[PromptSection(Name = "chrome_automation", Keywords = new[] { "chrome", "浏览器", "browser", "自动化", "网页", "UI自动化", "puppeteer", "playwright", "selenium" }, InjectOn = PromptSectionInject.Keyword)]
+[PromptSection(Name = "chrome_automation", InjectOn = PromptSectionInject.Keyword)]
 public static class ChromeAutomationSection {
     /// <summary>
     /// 基础 Chrome 提示词（正文来自 yml 的 <c>content</c>）。

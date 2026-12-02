@@ -3,6 +3,10 @@ kind: section
 category: system
 description: 否定关键词指导
 version: 1
+triggers:
+  regex: |-
+    \b(wtf|wth|ffs|omfg|shit(ty|tiest)?|dumbass|horrible|awful|piss(ed|ing)? off|piece of (shit|crap|junk)|what the (fuck|hell)|fucking? (broken|useless|terrible|awful|horrible)|fuck you|screw (this|you)|so frustrating|this sucks|damn it)\b
+
 content: |-
   The user seems frustrated or dissatisfied with the previous response.
   Please:

@@ -3,6 +3,25 @@ kind: section
 category: workflow
 description: 结构化任务工作流（关键词触发）
 version: 1
+triggers:
+  keywords:
+    - "修改"
+    - "实现"
+    - "重构"
+    - "修复"
+    - "添加"
+    - "更改"
+    - "变更"
+    - "改造"
+    - "改动"
+    - "调整"
+    - "modify"
+    - "implement"
+    - "refactor"
+    - "fix"
+    - "add"
+    - "change"
+
 content: |-
   # 结构化任务工作流
 

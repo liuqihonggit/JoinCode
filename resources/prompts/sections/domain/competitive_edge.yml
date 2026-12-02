@@ -3,6 +3,31 @@ kind: section
 category: domain
 description: 竞争性驱动协议（监控式+精英式+竞技场排名式）
 version: 1
+triggers:
+  keywords:
+    - "冲"
+    - "认真点"
+    - "别敷衍"
+    - "全力以赴"
+    - "拿出真本事"
+    - "认真做"
+    - "别偷懒"
+    - "严格"
+    - "高标准"
+    - "竞争"
+    - "竞技"
+    - "codex"
+    - "swe-bench"
+    - "outperform"
+    - "elite"
+    - "go hard"
+    - "no mercy"
+    - "严肃"
+    - "认真"
+    - "拼了"
+    - "serious"
+    - "rigorous"
+
 content: |-
   # 竞争性驱动协议
 

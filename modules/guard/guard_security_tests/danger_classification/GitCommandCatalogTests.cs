@@ -170,11 +170,11 @@ public class GitCommandCatalogTests {
     [Trait("Category", "Deterministic")]
     public void ReadOnlyCommandDetector_SafeGitSubcommands_Should_Delegate_To_SafeSubcommands() {
         // 验证 CommandCatalog.SafeGitSubcommands 委托 GitCommandCatalog.SafeSubcommands
-        // 通过反射获取 private static 字段,验证引用一致(单数据源委托)
-        var field = typeof(CommandCatalog).GetField("SafeGitSubcommands",
+        // 通过反射获取 private static 属性,验证引用一致(单数据源委托)
+        var property = typeof(CommandCatalog).GetProperty("SafeGitSubcommands",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        field.Should().NotBeNull("SafeGitSubcommands 字段应存在");
-        var value = field!.GetValue(null);
+        property.Should().NotBeNull("SafeGitSubcommands 属性应存在");
+        var value = property!.GetValue(null);
         value.Should().BeSameAs(GitCommandCatalog.SafeSubcommands,
             "SafeGitSubcommands 应委托 GitCommandCatalog.SafeSubcommands(同一引用)");
     }
@@ -184,11 +184,11 @@ public class GitCommandCatalogTests {
     [Trait("Category", "Deterministic")]
     public void ReadOnlyCommandDetector_DangerousGitSubcommands_Should_Delegate_To_DangerousSubcommands() {
         // 验证 CommandCatalog.DangerousGitSubcommands 委托 GitCommandCatalog.DangerousSubcommands
-        // 通过反射获取 private static 字段,验证引用一致(单数据源委托)
-        var field = typeof(CommandCatalog).GetField("DangerousGitSubcommands",
+        // 通过反射获取 private static 属性,验证引用一致(单数据源委托)
+        var property = typeof(CommandCatalog).GetProperty("DangerousGitSubcommands",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        field.Should().NotBeNull("DangerousGitSubcommands 字段应存在");
-        var value = field!.GetValue(null);
+        property.Should().NotBeNull("DangerousGitSubcommands 属性应存在");
+        var value = property!.GetValue(null);
         value.Should().BeSameAs(GitCommandCatalog.DangerousSubcommands,
             "DangerousGitSubcommands 应委托 GitCommandCatalog.DangerousSubcommands(同一引用)");
     }

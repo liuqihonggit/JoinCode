@@ -20,17 +20,7 @@ public static class GitCommandCatalog {
     /// branch/stash/config/fetch 有条件只读(参数决定),由消费方额外判断,本集合仅列出子命令名。
     /// </para>
     /// </summary>
-    public static readonly FrozenSet<string> ReadOnlySubcommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "status", "log", "diff", "show", "blame", "reflog", "describe", "shortlog",
-        "ls-files", "ls-tree", "cat-file", "rev-parse", "rev-list", "name-rev",
-        "cherry", "cherry-pick",
-        "branch",
-        "remote", "stash",
-        "config",
-        "fetch",
-        "grep", "count-objects", "fsck", "gc",
-        "help", "version", "var");
+    public static FrozenSet<string> ReadOnlySubcommands => JoinCode.Abstractions.Utils.GuardCommandData.Default.GitReadOnlySubcommands;
 
     /// <summary>
     /// 安全 Git 子命令集合 — 宽放模式:日常工作命令无条件放行(52个,含 ReadOnlySubcommands 全部只读命令)
@@ -40,19 +30,7 @@ public static class GitCommandCatalog {
     /// 已补全 ReadOnlySubcommands 中的纯只读命令(count-objects/fsck/gc/var),确保安全 ⊃ 只读。
     /// </para>
     /// </summary>
-    public static readonly FrozenSet<string> SafeSubcommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "status", "log", "show", "diff", "branch", "tag", "remote", "config",
-        "help", "version", "stash", "blame", "annotate", "describe",
-        "shortlog", "reflog", "ls-files", "ls-tree", "ls-remote",
-        "name-rev", "rev-parse", "rev-list", "merge-base",
-        "cherry", "cherry-pick",
-        "grep", "whatchanged", "show-branch", "verify-pack",
-        "cat-file", "for-each-ref", "worktree",
-        "count-objects", "fsck", "gc", "var",
-        "add", "commit", "mv", "restore", "switch", "checkout",
-        "fetch", "pull", "merge", "rebase",
-        "init", "clone", "submodule", "am", "apply", "notes");
+    public static FrozenSet<string> SafeSubcommands => JoinCode.Abstractions.Utils.GuardCommandData.Default.GitSafeSubcommands;
 
     /// <summary>
     /// 危险 Git 子命令集合 — 仅真正破坏性操作需确认(9个)
@@ -61,8 +39,5 @@ public static class GitCommandCatalog {
     /// push 推送到远程不可撤回,reset/clean 可能丢失提交,filter-branch 重写历史等。
     /// </para>
     /// </summary>
-    public static readonly FrozenSet<string> DangerousSubcommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "push", "reset", "rm", "clean",
-        "format-patch", "send-email", "filter-branch", "replace", "update-ref");
+    public static FrozenSet<string> DangerousSubcommands => JoinCode.Abstractions.Utils.GuardCommandData.Default.GitDangerousSubcommands;
 }

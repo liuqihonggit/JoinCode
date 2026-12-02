@@ -43,12 +43,12 @@ internal sealed class CommandCatalog : ICommandCatalog {
     /// <summary>
     /// 安全的 Git 子命令 — 委托 GitCommandCatalog.SafeSubcommands 唯一数据源
     /// </summary>
-    private static readonly FrozenSet<string> SafeGitSubcommands = GitCommandCatalog.SafeSubcommands;
+    private static FrozenSet<string> SafeGitSubcommands => JoinCode.Abstractions.Utils.GuardCommandData.Default.GitSafeSubcommands;
 
     /// <summary>
     /// 危险的 Git 子命令 — 委托 GitCommandCatalog.DangerousSubcommands 唯一数据源
     /// </summary>
-    private static readonly FrozenSet<string> DangerousGitSubcommands = GitCommandCatalog.DangerousSubcommands;
+    private static FrozenSet<string> DangerousGitSubcommands => JoinCode.Abstractions.Utils.GuardCommandData.Default.GitDangerousSubcommands;
 
     /// <summary>
     /// xargs 自动批准的安全目标命令 — 对齐 TS SAFE_TARGET_COMMANDS_FOR_XARGS
@@ -65,14 +65,7 @@ internal sealed class CommandCatalog : ICommandCatalog {
     /// <summary>
     /// Git 内部路径模式 — 对齐 TS GIT_INTERNAL_PATTERNS
     /// </summary>
-    private static readonly Regex[] GitInternalPatternsField =
-    [
-        new(@"^HEAD$", RegexOptions.Compiled),
-        new(@"^objects(?:\/|$)", RegexOptions.Compiled),
-        new(@"^refs(?:\/|$)", RegexOptions.Compiled),
-        new(@"^hooks(?:\/|$)", RegexOptions.Compiled),
-    ];
-
+    
     /// <summary>
     /// 非创建型写入命令 — 对齐 TS NON_CREATING_WRITE_COMMANDS
     /// </summary>
@@ -105,7 +98,7 @@ internal sealed class CommandCatalog : ICommandCatalog {
     public bool IsDangerousGitSubcommand(string subcommand) => DangerousGitSubcommands.Contains(subcommand);
 
     /// <inheritdoc />
-    public IReadOnlyList<Regex> GitInternalPatterns => GitInternalPatternsField;
+    public IReadOnlyList<Regex> GitInternalPatterns => JoinCode.Abstractions.Utils.GuardCommandData.Default.GitInternalPatterns;
 
     /// <summary>
     /// 构造 2-token 查找键 — 用 string.Concat 直拼避免 Take().ToArray() 数组分配

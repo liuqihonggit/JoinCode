@@ -184,7 +184,7 @@ public sealed class EngineSession : IAsyncDisposable {
             var toolMap = engine.Services.GetService<Services.SystemActuator.SessionToolMap>();
             if (toolMap is not null && backgroundPump is not null) {
                 toolMap.Clock.SuspendedDetected += gap => backgroundPump.PublishSystemNotice(
-                    $"检测到系统睡眠/挂起 {FormatSleepGap(gap)}：这段时间已从后台任务活跃计时中剔除，正在运行的任务不会因睡眠被判超时。");
+                    BackgroundEventTexts.SuspendedNotice(gap));
             }
 
             var session = new EngineSession(engine, client, permissionBridge, askBridge, checker, fastMode, commandCallbacks, backgroundPump);
@@ -315,20 +315,6 @@ public sealed class EngineSession : IAsyncDisposable {
             return new InvalidOperationException(
                 $"API 请求超时（{result.TimeoutMs}ms 无响应）。可按 Esc 打断后重试，或检查网络连接与 API 服务状态。");
         return new InvalidOperationException(result.ErrorMessage ?? "回合执行失败（未知错误）");
-    }
-
-    /// <summary>睡眠缺口 → 人读时长（3小时12分钟 / 42分钟 / 30秒）— 供恢复旁白使用（ADR 0177）</summary>
-    /// <param name="gap">检测到的时间缺口</param>
-    /// <returns>中文时长文本</returns>
-    private static string FormatSleepGap(TimeSpan gap) {
-        var totalMinutes = (int)gap.TotalMinutes;
-        var hours = totalMinutes / 60;
-        var minutes = totalMinutes % 60;
-        if (hours > 0)
-            return $"{hours}小时{minutes}分钟";
-        if (minutes > 0)
-            return $"{minutes}分钟";
-        return $"{(int)gap.TotalSeconds}秒";
     }
 
     /// <summary>释放 — 后台任务泵退订（先于引擎 Host — Actor 释放后事件源消失）+ 取消在途回合（client.Dispose 快速返回）+ 异步释放引擎 Host。</summary>

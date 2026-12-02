@@ -283,6 +283,19 @@ public interface IJccChatSession : IAsyncDisposable {
     event EventHandler<ThemeKind>? ThemeChanged;
 
     /// <summary>
+    /// 检测到系统睡眠/挂起（ADR 0177 需求⑤）— 参数是被剔除的时间缺口。
+    /// <para>
+    /// 宿主订阅后必须**主动告诉用户**：用户睡醒看到"任务已运行 3 小时"会以为要超时了，
+    /// 而活跃预算其实只走了几分钟。这条事件就是让界面把"AI 已感知"说出来的唯一入口。
+    /// </para>
+    /// <para>占位会话/测试桩默认永不触发。</para>
+    /// </summary>
+    event Action<TimeSpan>? SuspendedDetected {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
     /// 会话关闭前的逐会话收尾（ADR 0172）— 停监控 + 终止本会话仍在跑的工具子进程。
     /// 默认空实现：占位/测试桩没有工具进程可收尾。
     /// </summary>

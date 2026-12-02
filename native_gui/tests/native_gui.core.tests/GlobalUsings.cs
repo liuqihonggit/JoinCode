@@ -23,6 +23,7 @@ global using JoinCode.Abstractions.Security.Permission;
 global using JoinCode.Abstractions.Security.Shell;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Tools;
+global using JoinCode.Abstractions.UI;
 global using JoinCode.Gui.Hosting;
 global using JoinCode.Gui.Persistence;
 global using JoinCode.Gui.WebHost;

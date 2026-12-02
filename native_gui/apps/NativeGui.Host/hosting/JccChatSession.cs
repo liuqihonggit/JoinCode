@@ -70,8 +70,26 @@ internal sealed class JccChatSession : IJccChatSession {
         if (configService is not null)
             configService.SettingChanged += OnSettingChanged;
 
+        // ADR 0177 需求⑤：引擎的活跃时钟在睡眠恢复时会报缺口，宿主据此主动告知用户"AI 已感知"。
+        // 时钟是进程级单例，订阅一次即可；DisposeAsync 里必须退订（门禁 JCC9308：事件源比订阅方活得久）。
+        var toolMap = services.GetService<Services.SystemActuator.SessionToolMap>();
+        if (toolMap is not null) {
+            _toolClock = toolMap.Clock;
+            _toolClock.SuspendedDetected += OnSuspended;
+        }
+
         VendorModelMap = BuildVendorModelMap();
     }
+
+    /// <inheritdoc />
+    public event Action<TimeSpan>? SuspendedDetected;
+
+    /// <summary>订阅的活跃时钟 — DisposeAsync 时退订，避免进程级时钟一直握住本会话</summary>
+    private JoinCode.Abstractions.Clock.IActiveRuntimeClock? _toolClock;
+
+    /// <summary>活跃时钟报告睡眠缺口 — 原样转发（订阅方负责呈现，本类不猜 UI）</summary>
+    /// <param name="gap">被剔除的时间缺口</param>
+    private void OnSuspended(TimeSpan gap) => SuspendedDetected?.Invoke(gap);
 
     /// <inheritdoc />
     public event EventHandler<ThemeKind>? ThemeChanged;
@@ -779,6 +797,10 @@ internal sealed class JccChatSession : IJccChatSession {
 
     /// <summary>异步释放会话资源 — 先收尾本会话后台工具进程，再释放底层引擎 Host</summary>
     public async ValueTask DisposeAsync() {
+        if (_toolClock is not null) {
+            _toolClock.SuspendedDetected -= OnSuspended;
+            _toolClock = null;
+        }
         await StopSessionBackgroundWorkAsync();
         if (_disposeAsync is not null) {
             await _disposeAsync();

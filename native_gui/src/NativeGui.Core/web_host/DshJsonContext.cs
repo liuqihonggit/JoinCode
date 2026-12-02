@@ -205,6 +205,7 @@
 [JsonSerializable(typeof(DshSubagentPromptReceipt))]
 [JsonSerializable(typeof(DshSubagentInterruptReceipt))]
 [JsonSerializable(typeof(DshPlanModeData))]
+[JsonSerializable(typeof(DshSessionNoticeData))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(DshDirectoryListArgs))]
 [JsonSerializable(typeof(DshDirectoryCreateArgs))]

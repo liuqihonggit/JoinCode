@@ -28,9 +28,6 @@ public sealed record RedirectWhitelistResult(
 /// </summary>
 [Register(typeof(RedirectWhitelistNode), ServiceLifetime.Singleton)]
 public sealed partial class RedirectWhitelistNode {
-    private static readonly FrozenSet<string> SafeDeviceTargets = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "/dev/null", "/dev/stderr", "/dev/stdout");
 
     /// <summary>
     /// 匹配文件重定向目标（跳过 fd 重定向如 2&gt;&amp;1）。
@@ -83,7 +80,7 @@ public sealed partial class RedirectWhitelistNode {
     /// 是否为标准设备目标（/dev/null 等）。
     /// </summary>
     internal static bool IsSafeDeviceTarget(string target)
-        => SafeDeviceTargets.Contains(target);
+        => HookGuardData.Default.SafeRedirectTargets.Contains(target);
 
     /// <summary>
     /// 规范化重定向目标 — 波浪号展开 + Path.GetFullPath（约束第8条）。

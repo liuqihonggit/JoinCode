@@ -105,3 +105,17 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 2. `jcc mcp_call bash {"command":"wipe .xxx/no-such-guard-yml-file"}` → 拒绝：`命令被分类为 Dangerous 级（直接拒绝）— 命令 'wipe': 安全擦除 — 数据不可恢复`（描述文本来自 yml）。
 3. `jcc mcp_call bash {"command":"rm -rf .xxx/no-such-guard-yml-dir"}` → 拦截：`命令 'rm': 文件删除 — 不可撤回，建议移动到 .xxx/ 目录; 危险组合: 递归强制删除 — 不可撤回`（描述文本来自 yml）。
 4. 回归：Guard.Security.Tests 1346 通过（含新增 8 个 `DangerCommandData` 解析契约用例）；Guard.Hooks.Tests 643 通过；guard 域 `module.slnx` 编译 0 警告 0 错误。
+
+### guard hooks 微词表 yml 化（2026-12-02）
+
+`VpnRouteGuard` 的 VPN 进程名与 `RedirectWhitelistNode` 的标准设备目标从代码迁到 `resources/guard/hook_guards.yml`，加载器 `HookGuardData`（Guard.Hooks，`JoinCode.Guard.hook_guards.yml`，清单为空即失败）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/hook_guards.yml` + `HookGuardData`（`vpn_process_names` / `safe_redirect_targets`） | `VpnRouteGuard.DetectVpn`、`RedirectWhitelistNode.IsSafeDeviceTarget` | ✅ | ✅ 见下 |
+
+真机验收（真实 `jcc.exe`）：
+
+1. `jcc mcp_call bash {"command":"echo hook-yml-ok > /dev/null"}` → exit 0（`/dev/null` 命中 yml 白名单）。
+2. `jcc mcp_call bash {"command":"echo hook-yml-blocked > ../no-such-dir-guard/out.txt"}` → 拦截：`重定向目标 '../no-such-dir-guard/out.txt' 不在白名单内 — 只允许工作区路径或 /dev/null`。
+3. 回归：Guard.Hooks.Tests 646 通过（含新增 3 个 `HookGuardData` 数据完整性用例）。

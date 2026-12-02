@@ -46,6 +46,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- guard hooks 规则数据（VPN 进程名/重定向设备白名单）— 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/hook_guards.yml" LogicalName="JoinCode.Guard.hook_guards.yml" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="JoinCode.Guard" />
     <InternalsVisibleTo Include="JoinCode.Guard.Config.Tests" />
     <InternalsVisibleTo Include="JoinCode.Guard.Security.Tests" />

@@ -102,3 +102,4 @@ global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using Timer = System.Threading.Timer;
 global using ValidationResult = Structura.Primitives.ValidationResult;
 global using Structura.Collections;
+global using YamlDotNet.RepresentationModel;

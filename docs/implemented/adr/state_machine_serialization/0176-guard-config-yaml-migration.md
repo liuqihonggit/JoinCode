@@ -82,3 +82,11 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 2. `jcc.exe tool call system model_search --query test` 读取迁移后的 `settings.yml` 成功，不再出现 YAML 语法错误。
 3. `ConfigFileFormatMigrationTests` 三个真实文件系统用例：旧 json 迁移并保留、写入读回同值、坏 yml 不改写。
 4. 回归：guard_config_tests 1398 通过；guard_security_tests、guard_hooks_tests、composition_tests、NativeTui.Host.Tests 全绿；engine/hub/composition/cli_nodes 均编译通过。
+
+### 子文件迁移（后续补齐）
+
+`current/*.json`、`providers_llm/*/config.json`+`models.json`、`providers_search/*/config.json` 无需单独迁移器：
+这些子文件都经由 `ConfigFileFormat.ReadAsync(…yml 路径…)` 读取，格式层天然执行「yml 缺失 → 读旧 json → 校验后原子写 yml」，
+首次启动合并子文件时即完成迁移，旧 json 保留。`ConfigSubFileMigrationTests` 用真实文件系统覆盖了五类子文件，
+断言 yml 生成、旧 json 保留、合并结果（`Current.Theme`/`Vendor`/`Models`/`SearchProviders`）不变。
+因此没有引入第二套迁移逻辑，也没有额外启动阶段。

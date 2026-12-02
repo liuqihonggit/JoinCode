@@ -784,8 +784,8 @@ public sealed class SearchProviderProfileSettings {
 }
 
 /// <summary>
-/// 供应商模型列表文件 — providers_llm/{name}/models.json 的 DTO（TASK054 P6 物理拆分）。
-/// <para>格式：{ "models": [{ "id": "...", "displayName": "...", ... }] }</para>
+/// 供应商模型列表文件 — providers_llm/{name}/models.yml 的 DTO（TASK054 P6 物理拆分；ADR 0176 用户格式 YAML）。
+/// <para>YAML 结构：models: [{ id: "...", displayName: "...", ... }]</para>
 /// </summary>
 public sealed class VendorModelsFile {
     /// <summary>模型列表</summary>
@@ -794,7 +794,7 @@ public sealed class VendorModelsFile {
 }
 
 /// <summary>
-/// 极简 settings.json DTO — P8 树状骨架的主入口，只含 current.profile 指针 + 全局开关。
+/// 极简 settings.yml DTO — P8 树状骨架的主入口，只含 current.profile 指针 + 全局开关。
 /// <para>vendor 和 searchProviders 节点不内联 — 按约定从 providers_llm/ 和 providers_search/ 子文件夹加载。</para>
 /// </summary>
 public sealed class MinimalSettingsJson {
@@ -824,8 +824,8 @@ public sealed class MinimalCurrentSettings {
 }
 
 /// <summary>
-/// 供应商配置文件 — providers_llm/{name}/config.json 的 DTO（TASK054 P8 物理拆分）。
-/// <para>不含 models 字段 — 模型列表拆到 providers_llm/{name}/models.json（VendorModelsFile）。</para>
+/// 供应商配置文件 — providers_llm/{name}/config.yml 的 DTO（TASK054 P8 物理拆分；ADR 0176 用户格式 YAML）。
+/// <para>不含 models 字段 — 模型列表拆到 providers_llm/{name}/models.yml（VendorModelsFile）。</para>
 /// </summary>
 public sealed class VendorConfigFile {
     /// <summary>供应商名称（如 test-provider）</summary>

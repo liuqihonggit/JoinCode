@@ -168,3 +168,17 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 2. `jcc mcp_call bash {"command":"grep search_scope C:\\"}` → 拒绝：`危险参数 'C:\\': 系统盘目标 — 直接拒绝`（根路径规则来自 yml）。
 3. `jcc mcp_call bash {"command":"grep -r search_scope modules/guard/AGENTS.md"}` → 未被搜索范围层拦截（该层在 MCP 非交互路径为提示级不阻断；数据与改造前一致，行为无变化）。
 4. 回归：Guard.Config.Tests 1405 通过（含新增 6 个 `SearchScopeData` 契约用例，既有 `SearchScopeValidatorTests` 全绿）；Guard.Security.Tests 1355 通过。
+
+### 命令目录数据去重（2026-12-02）
+
+`CommandCatalog`（只读命令检测）里硬编码的 `SimpleReadOnlyCommands` / `SafeXargsTargets` / `NonCreatingWriteCommands` 与 `resources/guard/commands.yml` 的 `simple_read_only` / `safe_xargs_targets` / `non_creating_write_commands` 完全同源。本次改为委托 `GuardCommandData.Default`，消除「同一份规则两处维护」。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/commands.yml` 三张表 + `GuardCommandData`（Abstractions.Primitives.Utils 内嵌资源 `JoinCode.Guard.commands.yml`） | `CommandCatalog.IsSimpleReadOnly` / `IsSafeXargsTarget` / `IsNonCreatingWrite`，供 `ReadOnlyCommandDetector` 消费 | ✅ | ✅ 见下 |
+
+真机验收（真实 `jcc.exe`）：
+
+1. `jcc mcp_call bash {"command":"cat AGENTS.md | head -2"}` → exit 0（只读命令放行，数据来自 yml）。
+2. `jcc mcp_call bash {"command":"printf \"yml-dedup-ok\" | xargs echo"}` → exit 0（xargs 安全目标放行，数据来自 yml）。
+3. 回归：Guard.Config.Tests 1405 通过；Guard.Security.Tests 1355 通过。

@@ -118,10 +118,21 @@ jobs:
           }
           Write-Host "  [OK] probe: TASK098 行为门禁在 AOT 下产出真实限流指纹"
 
-          # 4. 635 工具零回归
+          # 4. 工具面与仓库清单一致：期望值从 cli_groups.yaml 现算，工具增删不再改 CI
           $tree = & $exe tool tree 2>&1 | Out-String
-          if ($tree -notmatch '635') { Write-Error "tool tree 未报告 635 工具: $tree"; exit 1 }
-          Write-Host "  [OK] tool tree: 635 工具零回归"
+          $groupsYaml = Get-Content "resources/tools/cli_groups.yaml" -Raw
+          $expectedGroups = ([regex]::Matches($groupsYaml, '(?m)^  - id:\s*\S+')).Count
+          $expectedTools = 0
+          foreach ($match in [regex]::Matches($groupsYaml, '(?m)^    tools:\s*(\d+)')) {
+            $expectedTools += [int]$match.Groups[1].Value
+          }
+          if ($expectedGroups -eq 0 -or $expectedTools -eq 0) {
+            Write-Error "cli_groups.yaml 解析失败（组数=$expectedGroups 工具数=$expectedTools）"; exit 1
+          }
+          if ($tree -notmatch "共\s*$($expectedGroups)\s*组\s*/\s*$($expectedTools)\s*个工具") {
+            Write-Error "tool tree 未与 cli_groups.yaml 对齐（期望 $($expectedGroups) 组 / $($expectedTools) 工具）: $tree"; exit 1
+          }
+          Write-Host "  [OK] tool tree: $expectedGroups 组 / $expectedTools 工具，与 cli_groups.yaml 一致"
 
           # 5. jcc-gh 独立运行时：RTR 发布目录含 jcc-gh.exe 时必须能启动并初始化分组
           $ghExe = Join-Path $dir "jcc-gh.exe"

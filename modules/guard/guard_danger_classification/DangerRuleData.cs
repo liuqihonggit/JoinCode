@@ -19,6 +19,11 @@ public sealed class DangerRuleData {
     private const string PatternsKey = "dangerous_patterns";
     private const string PathsKey = "dangerous_paths";
     private const string RiskToLevelKey = "risk_to_level";
+    private const string InterpreterCommandsKey = "interpreter_commands";
+    private const string CommandExecutorCommandsKey = "command_executor_commands";
+    private const string CommandWrapperCommandsKey = "command_wrapper_commands";
+    private const string InlineExecFlagsKey = "inline_exec_flags";
+    private const string RiskPriorityKey = "risk_priority";
 
     private static readonly Lazy<DangerRuleData> SharedLazy =
         new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -28,12 +33,22 @@ public sealed class DangerRuleData {
         IReadOnlyList<DangerousCommandCatalog.CombinationEntry> combinations,
         DangerousCommandCatalog.DangerousPatternEntry[] dangerousPatterns,
         FrozenDictionary<string, CommandDangerLevel> dangerousPaths,
-        FrozenDictionary<CommandRisk, CommandDangerLevel> riskToLevel) {
+        FrozenDictionary<CommandRisk, CommandDangerLevel> riskToLevel,
+        FrozenSet<string> interpreterCommands,
+        FrozenSet<string> commandExecutorCommands,
+        FrozenSet<string> commandWrapperCommands,
+        FrozenSet<string> inlineExecFlags,
+        CommandRisk[] riskPriority) {
         Flags = flags;
         Combinations = combinations;
         DangerousPatterns = dangerousPatterns;
         DangerousPaths = dangerousPaths;
         RiskToLevel = riskToLevel;
+        InterpreterCommands = interpreterCommands;
+        CommandExecutorCommands = commandExecutorCommands;
+        CommandWrapperCommands = commandWrapperCommands;
+        InlineExecFlags = inlineExecFlags;
+        RiskPriority = riskPriority;
     }
 
     /// <summary>内嵌默认数据。</summary>
@@ -53,6 +68,21 @@ public sealed class DangerRuleData {
 
     /// <summary>风险类型 → 默认危险等级。</summary>
     public FrozenDictionary<CommandRisk, CommandDangerLevel> RiskToLevel { get; }
+
+    /// <summary>解释器命令（大小写不敏感）。</summary>
+    public FrozenSet<string> InterpreterCommands { get; }
+
+    /// <summary>转发器命令（参数本身是一条命令）。</summary>
+    public FrozenSet<string> CommandExecutorCommands { get; }
+
+    /// <summary>命令包装器（不改语义，只加权限 / 环境 / 计时）。</summary>
+    public FrozenSet<string> CommandWrapperCommands { get; }
+
+    /// <summary>参数中内嵌命令的标志。</summary>
+    public FrozenSet<string> InlineExecFlags { get; }
+
+    /// <summary>风险类型优先级（从高到低），用于多风险取主风险。</summary>
+    public CommandRisk[] RiskPriority { get; }
 
     /// <summary>
     /// 危险参数规格 — <see cref="AppliesToDestructive"/> 为 <see langword="true"/> 时，
@@ -81,7 +111,12 @@ public sealed class DangerRuleData {
             ParseCombinations(root, source),
             ParseDangerousPatterns(root, source),
             ParseDangerousPaths(root, source),
-            ParseRiskToLevel(root, source));
+            ParseRiskToLevel(root, source),
+            ParseCommandSet(root, InterpreterCommandsKey, source),
+            ParseCommandSet(root, CommandExecutorCommandsKey, source),
+            ParseCommandSet(root, CommandWrapperCommandsKey, source),
+            ParseCommandSet(root, InlineExecFlagsKey, source),
+            ParseRiskPriority(root, source));
     }
 
     private static FlagSpec[] ParseFlags(YamlMappingNode root, string source) {
@@ -225,6 +260,49 @@ public sealed class DangerRuleData {
             throw SimpleYaml.Fail(source, map, $"'{RiskToLevelKey}' 不能为空");
         }
         return entries.ToFrozenDictionary();
+    }
+
+    private static FrozenSet<string> ParseCommandSet(YamlMappingNode root, string key, string source) {
+        var sequence = RequireSequence(root, key, source);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var child in sequence.Children) {
+            if (child is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value)) {
+                throw SimpleYaml.Fail(source, child, $"'{key}' 的元素必须是非空标量");
+            }
+            if (!seen.Add(scalar.Value)) {
+                throw SimpleYaml.Fail(source, child, $"'{key}' 元素 '{scalar.Value}' 重复");
+            }
+        }
+
+        if (seen.Count == 0) {
+            throw SimpleYaml.Fail(source, sequence, $"'{key}' 不能为空");
+        }
+        return seen.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static CommandRisk[] ParseRiskPriority(YamlMappingNode root, string source) {
+        var sequence = RequireSequence(root, RiskPriorityKey, source);
+        var result = new List<CommandRisk>(sequence.Children.Count);
+        var seen = new HashSet<CommandRisk>();
+        foreach (var child in sequence.Children) {
+            if (child is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value)) {
+                throw SimpleYaml.Fail(source, child, $"'{RiskPriorityKey}' 的元素必须是非空标量");
+            }
+
+            var risk = DangerYaml.ParseEnum<CommandRisk>(scalar.Value, RiskPriorityKey, source, child);
+            if (risk == CommandRisk.None) {
+                throw SimpleYaml.Fail(source, child, $"'{RiskPriorityKey}' 不能包含 'none'（无风险不参与优先级比较）");
+            }
+            if (!seen.Add(risk)) {
+                throw SimpleYaml.Fail(source, child, $"'{RiskPriorityKey}' 元素 '{scalar.Value}' 重复");
+            }
+            result.Add(risk);
+        }
+
+        if (result.Count == 0) {
+            throw SimpleYaml.Fail(source, sequence, $"'{RiskPriorityKey}' 不能为空");
+        }
+        return [.. result];
     }
 
     private static YamlSequenceNode RequireSequence(YamlMappingNode root, string key, string source) =>

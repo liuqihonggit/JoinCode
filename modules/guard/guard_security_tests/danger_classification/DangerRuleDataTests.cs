@@ -23,6 +23,17 @@ public class DangerRuleDataTests {
           "/": dangerous
         risk_to_level:
           file_deletion: execution
+        interpreter_commands:
+          - "bash"
+        command_executor_commands:
+          - "xargs"
+        command_wrapper_commands:
+          - "sudo"
+        inline_exec_flags:
+          - "-exec"
+        risk_priority:
+          - path_escape
+          - file_deletion
         """;
 
     [Fact]
@@ -33,6 +44,11 @@ public class DangerRuleDataTests {
         DangerRuleData.Default.DangerousPatterns.Should().Contain(p => p.Pattern == "rm -rf /");
         DangerRuleData.Default.DangerousPaths["/"].Should().Be(CommandDangerLevel.Dangerous);
         DangerRuleData.Default.RiskToLevel[CommandRisk.FileDeletion].Should().Be(CommandDangerLevel.Execution);
+        DangerRuleData.Default.InterpreterCommands.Should().Contain("bash");
+        DangerRuleData.Default.CommandExecutorCommands.Should().Contain("xargs");
+        DangerRuleData.Default.CommandWrapperCommands.Should().Contain("sudo");
+        DangerRuleData.Default.InlineExecFlags.Should().Contain("-exec");
+        DangerRuleData.Default.RiskPriority[0].Should().Be(CommandRisk.PathEscape);
     }
 
     [Fact]
@@ -91,8 +107,30 @@ public class DangerRuleDataTests {
     }
 
     [Fact]
+    public void Parse_Should_Reject_Duplicate_Interpreter_Command_Ignoring_Case() {
+        var yaml = MinimalYaml.ReplaceLineEndings("\n").Replace(
+            "interpreter_commands:\n  - \"bash\"",
+            "interpreter_commands:\n  - \"bash\"\n  - \"BASH\"");
+
+        var act = () => DangerRuleData.Parse(yaml, "dup-interpreter.yml");
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*'interpreter_commands' 元素 'BASH' 重复*");
+    }
+
+    [Fact]
+    public void Parse_Should_Reject_RiskPriority_None() {
+        var yaml = MinimalYaml.ReplaceLineEndings("\n")
+            .Replace("risk_priority:\n  - path_escape", "risk_priority:\n  - none");
+
+        var act = () => DangerRuleData.Parse(yaml, "priority-none.yml");
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*'risk_priority' 不能包含 'none'*");
+    }
+
+    [Fact]
     public void Parse_Should_Reject_Empty_DangerousPaths() {
-        var yaml = MinimalYaml.Replace("dangerous_paths:\n  \"/\": dangerous", "dangerous_paths: {}");
+        var yaml = MinimalYaml.ReplaceLineEndings("\n")
+            .Replace("dangerous_paths:\n  \"/\": dangerous", "dangerous_paths: {}");
 
         var act = () => DangerRuleData.Parse(yaml, "empty-paths.yml");
 

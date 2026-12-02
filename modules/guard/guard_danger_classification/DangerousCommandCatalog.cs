@@ -9,12 +9,7 @@ public static partial class DangerousCommandCatalog {
     /// 解释器命令集合 — 管道传入这些命令可执行任意代码
     /// <para>唯一数据源,供 CommandDangerClassifier.IsInterpreter 与间接执行判定共用</para>
     /// </summary>
-    public static readonly FrozenSet<string> InterpreterCommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "bash", "sh", "zsh", "ksh", "dash",
-        "python", "python3", "python2",
-        "perl", "ruby", "node", "nodejs", "deno",
-        "powershell", "pwsh", "cmd");
+    public static readonly FrozenSet<string> InterpreterCommands = DangerRuleData.Default.InterpreterCommands;
 
     /// <summary>
     /// 转发器命令集合 — 其**参数本身是一条命令**，真正执行的是参数里的那条
@@ -23,9 +18,7 @@ public static partial class DangerousCommandCatalog {
     /// 而它实际执行的是 <c>rm -rf</c>（红灯）。只看命令名会把等级判轻。
     /// </para>
     /// </summary>
-    public static readonly FrozenSet<string> CommandExecutorCommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "xargs");
+    public static readonly FrozenSet<string> CommandExecutorCommands = DangerRuleData.Default.CommandExecutorCommands;
 
     /// <summary>
     /// 命令包装器集合 — 它们不改语义，只在真正的命令前面加权限/环境/计时
@@ -34,17 +27,13 @@ public static partial class DangerousCommandCatalog {
     /// 不跳过包装器就会漏掉「管道到解释器」。
     /// </para>
     /// </summary>
-    public static readonly FrozenSet<string> CommandWrapperCommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "sudo", "doas", "env", "nohup", "time", "command", "builtin", "exec");
+    public static readonly FrozenSet<string> CommandWrapperCommands = DangerRuleData.Default.CommandWrapperCommands;
 
     /// <summary>
     /// 在参数中内嵌命令的标志 — <c>find ... -exec rm -rf {} +</c> 这类
     /// <para>取标志后的词直到终止符（<c>;</c> / <c>+</c>）作为一条命令</para>
     /// </summary>
-    public static readonly FrozenSet<string> InlineExecFlags = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "-exec", "-execdir", "-ok", "-okdir");
+    public static readonly FrozenSet<string> InlineExecFlags = DangerRuleData.Default.InlineExecFlags;
 
     /// <summary>
     /// 命令条目 — 描述单个命令的风险类型和危险等级
@@ -141,17 +130,7 @@ public static partial class DangerousCommandCatalog {
     /// 禁止双向维护硬编码数组。
     /// </para>
     /// </summary>
-    public static readonly CommandRisk[] RiskPriority = [
-        CommandRisk.PathEscape,
-        CommandRisk.FileDeletion,
-        CommandRisk.DirectoryDeletion,
-        CommandRisk.PrivilegeEscalation,
-        CommandRisk.RemoteExecution,
-        CommandRisk.ForceOperation,
-        CommandRisk.RecursiveOperation,
-        CommandRisk.DataModification,
-        CommandRisk.SystemModification,
-    ];
+    public static readonly CommandRisk[] RiskPriority = DangerRuleData.Default.RiskPriority;
 
     /// <summary>
     /// 文件删除命令集合 — RiskType == FileDeletion 的命令名派生集合(rm/del/erase/Remove-Item)

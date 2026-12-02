@@ -2,6 +2,8 @@
 
 > 快速导航：目标与原则 · 行为铁律 · 开发闭环 · 验证与测试 · 工具与环境 · 项目资料与附录
 
+> **环境事实占位**：`{分支名}` = `git branch --show-current`；`{主干分支}` = `git symbolic-ref --short refs/remotes/origin/HEAD | sed 's|^origin/||'`（输出如 `main`，注意去掉 `origin/` 前缀）；`{RepoRoot}` = 仓库根；`{基准仓库}` = 对比基准仓库根。分支名/目录名/绝对路径都是仓库事实，各仓库随意命名，**禁止写死**。
+
 ## 目标与原则
 
 ### 洞悉用户诉求
@@ -23,7 +25,7 @@
 
 先充分理解当前项目和用户需求，防止架构疲劳，推荐使用开心路径处理项目：
 
-1. **主路径清晰暴露实现路径**：例如 main 仅做配置工作，每个命令是一个主路径
+1. **主路径清晰暴露实现路径**：例如入口 `main` 函数仅做配置工作，每个命令是一个主路径
 2. **主路径上面先实现开心路径**，对于边缘场景一律采用断言屏蔽。任务结束后推荐用户用新窗口做之后的任务，需要根据路径进行创立新的 spec 或者 plan
 
 **开心路径设计理由**：
@@ -102,7 +104,7 @@
      - 丢失审计追踪，无法追溯历史
      - 违反渐进式安全原则
     - **✅ 唯一正确做法：移动到项目根目录 `.xxx/` 目录**
-      - **目标位置**：统一移到 `{RepoRoot}\.xxx\`（如 `D:\project\w3\.xxx\`），**禁止**移到子目录下的 `.xxx/`
+      - **目标位置**：统一移到 `{RepoRoot}\.xxx\`，**禁止**移到子目录下的 `.xxx/`
       - **命令**：用 `Move-Item`，**禁止**用 `git mv`（git mv 会 staged 移动记录，且子目录 .xxx 不在 gitignore 中会污染编译）
       - **格式**：`.xxx/{原文件名}.{原后缀}.{时间戳}.del`（如 `ICommandRewriter.cs.20260824.del`）
       - **.xxx 在 .gitignore 中**：归档文件不被 git 跟踪，原文件显示为 `D`(deleted)，commit 记录删除
@@ -112,8 +114,8 @@
         3. 旧测试文件也一并移走（引用旧类的测试同样归档）
       - **完整示例**：
         ```powershell
-        New-Item -ItemType Directory -Force -Path "D:\project\w3\.xxx" | Out-Null
-        Move-Item "lib/guard/hooks/execution/ICommandRewriter.cs" "D:\project\w3\.xxx\ICommandRewriter.cs.20260824.del"
+        New-Item -ItemType Directory -Force -Path "{RepoRoot}\.xxx" | Out-Null
+        Move-Item "lib/guard/hooks/execution/ICommandRewriter.cs" "{RepoRoot}\.xxx\ICommandRewriter.cs.20260824.del"
         ```
    
 2. **✅ 批量替换源码文件 — 推荐用 Python 脚本**
@@ -139,20 +141,20 @@
 
 4.1 **⛔ 禁止 AI 自动执行 `git pull` / `git pull --rebase`**
    - **🚫 禁止**: AI 自行执行 `git pull`、`git pull --rebase`、`git fetch + git merge/rebase` 等拉取合并操作
-   - **根因**: 用户可能已自行 rebase main 或重组历史，远程与本地差异是用户有意为之。AI 自动 pull 会产生不伦不类的历史记录，破坏用户的工作
+   - **根因**: 用户可能已自行 rebase `{主干分支}` 或重组历史，远程与本地差异是用户有意为之。AI 自动 pull 会产生不伦不类的历史记录，破坏用户的工作
    - **✅ 正确做法**: 遇到 `git push` 被拒绝(non-fast-forward)时，**停止操作**，用 `ask_user` 工具告知用户"push 被拒绝，远程有新提交，请用户手动处理 pull/rebase"，让用户接管
    - **例外**: 用户明确要求 AI 执行 pull 时才允许执行
 
 4.2 **✅ PR 合并后的分支收尾（用户指令 2026-11-29，强制）**
    - **触发**: 每个 PR 合并后（包括用户在任务途中合并其他已成功 PR）
-   - **合并判定**: `jcc gh pr view <n> --json state,mergeCommit` 确认已关闭，且 `git log origin/main --oneline -1` 顶部提交带 `(#n)`（squash 合并）；不凭页面/口头判断
-   - **先取工作分支名**: `git branch --show-current` 读出当前分支并记为 `{分支名}`。**禁止硬编码 w1/w2/w3/w4 等分支名**——分支名由用户按仓库实际情况定义，各仓库不同
+   - **合并判定**: `jcc gh pr view <n> --json state,mergeCommit` 确认已关闭，且 `git log origin/{主干分支} --oneline -1` 顶部提交带 `(#n)`（squash 合并）；不凭页面/口头判断
+   - **先取分支名与主干名**: `git branch --show-current` 得 `{分支名}`；`git symbolic-ref --short refs/remotes/origin/HEAD | sed 's|^origin/||'` 得 `{主干分支}`（**必须去掉 `origin/` 前缀**，否则会拼出 `origin/origin/main`）。**禁止硬编码任何分支名**（含 w1/w2/w3/w4、main、master）——分支名是仓库事实、无固定语义，各仓库随意命名
    - **回到工作分支**: `git switch {分支名}`
-   - **同步最新 main**: 先 `git fetch origin main`；本地 `main` 可能落后于远端，**禁止直接信任本地 main**
-   - **重置**: `git reset --hard origin/main`（不要 rebase）
-   - **强推**: `git push -f origin {分支名}`（仅 `{分支名}` 允许；`main`/`master` 永远禁止 force push）
+   - **同步最新主干**: 先 `git fetch origin {主干分支}`；本地 `{主干分支}` 可能落后于远端，**禁止直接信任本地 `{主干分支}`**
+   - **重置**: `git reset --hard origin/{主干分支}`（不要 rebase）
+   - **强推**: `git push -f origin {分支名}`（仅 `{分支名}` 允许；`{主干分支}` 永远禁止 force push）
    - **清理临时分支**: `git branch -D <branch>` + `git push origin --delete <branch>`；只删自己创建的分支，不动用户长期分支与他人分支
-   - **目的**: `{分支名}` 始终与 main 同点，下一任务从干净基线开始；用户途中合并其他 PR 时不会带着旧历史继续开发
+   - **目的**: `{分支名}` 始终与 `{主干分支}` 同点，下一任务从干净基线开始；用户途中合并其他 PR 时不会带着旧历史继续开发
    - **授权边界**: 本流程覆盖 4.1 的默认禁令，仅限 `{分支名}` 与自建临时分支
 
 5. **❌ 禁止猜测用户意图/背景/业务场景**（规划任务期间）
@@ -230,15 +232,15 @@
 | 提交前验证 | 改动的 csproj 在 Debug 模式下编译通过即可提交，Release 全量编译由 CI 执行 |
 | 禁止跳过 | 即使只改了一个注释，也必须走完整个流水线 |
 | 禁止验收未通过 | 真机功能验收未通过 = 不允许提交；已经写的测试必须通过 |
-| 允许 push（非 main/master） | LLM 可 `git commit` + `git push` 到功能分支；禁止 force push 到 main/master；`{分支名}` 按 4.2 的用户授权可 force push |
+| 允许 push（非主干分支） | LLM 可 `git commit` + `git push` 到功能分支；禁止 force push 到 `{主干分支}`；`{分支名}` 按 4.2 的用户授权可 force push |
 | **PR 后守 CI：等绿即修即 push（合格行为，用户指令 2026-11-20）** | 创建 PR 后**主动**用 `jcc gh pr checks <n> --refresh` / `jcc gh run wait <run_id>`（有进度行，不像卡死）守候 CI。发现红：拉 `--log_failed --filter error` 定根因 → 修复 + 本地验证 → `git commit` → **直接 `git push`** 到同一功能分支（触发 CI 重跑是预期行为，不算浪费配额）。只有在 CI 全绿或遇 push 被拒（远程分叉）时才停手；push 被拒按老规则停下问用户。**不再适用"PR 后只 commit 不 push"的旧限制** |
 | HEREDOC 禁令 | PowerShell 不支持 HEREDOC。`git commit` 用多个 `-m` 参数；`gh pr create --body` 用双引号多行字符串 `--body "line1\nline2"`；Shell命令中HEREDOC由 `HeredocRewriter` 自动检测并转换为双引号字符串（优先级200，无需手动处理） |
 | 特殊字符禁令 | commit 消息禁止 `$`、反引号、三引号 |
 | ⚠️ 源码生成器 + 增量编译 | `dotnet build` 默认增量编译，会缓存生成器输出。**新增/修改 `[Register]` 类后必须用 `--no-incremental` 全量重建**，否则生成器不会重新扫描新类型 |
-| PR 两段式验证 | PR 通过 CI 后自动合并到 main → main 自动触发自身 CI 实现二次验证。创建 PR 时必须启用 auto-merge（squash 方式）。PR 目标分支统一为 main，无 dev 中间层 |
+| PR 两段式验证 | PR 通过 CI 后自动合并到 `{主干分支}` → `{主干分支}` 自动触发自身 CI 实现二次验证。创建 PR 时必须启用 auto-merge（squash 方式）。PR 目标分支统一为 `{主干分支}`，无 dev 中间层 |
 | gh 工具 | 操作 PR/Issue/Release/CI 等 GitHub 资源时，优先用 `jcc gh` / `jcc mcp_call gh_*`；jcc 不可用时直接用系统 `gh` CLI > ADR: [0073](docs/implemented/adr/interaction/0073-gh-rest-api-direct-call.md)、[0089](docs/implemented/adr/interaction/0089-jcc-builtin-tools-only-no-system-gh-rg.md) |
 | rg 工具 | 日常代码/文本搜索优先用 Agent 内置 `grep` 工具（`Grep` tool）；内置工具不可用时直接用系统 `rg` > ADR: [0070](docs/implemented/adr/cli_jcc/0070-rg-engine-mmap-plinq.md) |
-| **分支名占位** | 规则文档与命令一律写 `{分支名}`，执行前先用 `git branch --show-current` 读出当前分支；**禁止在 AGENTS.md 里硬编码 w1/w2/w3/w4 等分支名**——分支名是仓库事实，各仓库不同，写死会导致换仓库后指令失效 |
+| **环境事实占位** | 分支名、目录名、绝对路径一律用占位符（定义见文档开头「环境事实占位」），禁止写死在规则文档里 |
 
 **Git commit 消息格式**：
 - 标准：`类型: 描述`
@@ -275,7 +277,7 @@
 代码风格以现有代码为准：动手前先读同域相邻实现，遵循其中的命名、组织与写法；基础格式见 `.editorconfig`，架构与组件约定见 `docs/implemented/adr/`（资源释放/异常控制见 ADR [0093](docs/implemented/adr/data_core_selection/0093-resource-management-exception-style.md)，JSON 处理见 ADR [0133](docs/implemented/adr/state_machine_serialization/0133-json-dto-typed-conversion-ban-concat.md)）。新增组件前先搜索并复用现有实现，不重复造轮子。项目不做后向兼容，旧写法直接替换。
 ### 基准对比工作流（C# vs ClaudeCode）— 深度优先于广度
 
-> 对比范围：C# 侧 `native_tui/`（TUI 层 + 输入/渲染底层），基准侧 `D:\project\claude-code-rust\claude-code-rev-main\src\`
+> 对比范围：C# 侧 `native_tui/`（TUI 层 + 输入/渲染底层），基准侧 `{基准仓库}/src/`
 > **深度优先于广度**：每项差异追溯到原始规范源头 + 独立验证，而非扩大调研域数
 > 提示词模板：[TASK072](docs/implemented/task/TASK072-基准对比调研代理提示词模板-四问深度版.md)
 
@@ -351,7 +353,7 @@
 
 #### Claude Code 复刻任务
 
-- 源码参考：`D:\project\claude-code-rust\claude-code-rev-main\src\ `
+- 源码参考：`{基准仓库}/src/`
 
 #### 修复计划
 
@@ -487,7 +489,7 @@
 - **🚫 禁止**：在 bash 命令中使用 `2>nul`、`>nul`、`2>&1>nul` 等任何含 `nul` 的重定向
 - **根因**：`nul` 在 Windows cmd/PowerShell 中是空设备，但在 git bash 中是**普通文件名**，会创建名为 `nul` 的垃圾文件
 - **✅ 正确做法**：bash 中用 `2>/dev/null`（`/dev/null` 在 git bash 中是真正的空设备）
-- **自动拦截**：主仓库 `D:/project/JoinCode/.git/hooks/pre-commit` 已配置，检测到 `nul` 文件拒绝提交并提示
+- **自动拦截**：主仓库 `{RepoRoot}/.git/hooks/pre-commit` 已配置，检测到 `nul` 文件拒绝提交并提示
 - **误创建后**：立即 `rm -f nul` 删除（不适用 AGENTS.md 禁删规则，这是 AI 自己造成的垃圾）
 
 #### 🔧 gh / rg 工具使用（优先 jcc/内置，回退系统）
@@ -590,7 +592,7 @@ chcp 65001
 
 ### CI 流水线
 
-CI 拆分为可复用 workflow（PR → main 触发）：
+CI 拆分为可复用 workflow（PR → `{主干分支}` 触发）：
 
 | Workflow | 说明 |
 |----------|------|

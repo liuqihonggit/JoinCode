@@ -556,7 +556,8 @@ foreach ($edge in $prodEdges) {
     if (-not $inDegree.ContainsKey($key)) { $inDegree[$key] = 0 }
     $inDegree[$key] = $inDegree[$key] + 1
 }
-$hubTop = @($inDegree.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 20 |
+# 入度相同的项目按路径次序排列，保证基线可重现（哈希枚举顺序不稳定会制造假 diff）
+$hubTop = @($inDegree.GetEnumerator() | Sort-Object @{ Expression = "Value"; Descending = $true }, @{ Expression = "Key"; Descending = $false } | Select-Object -First 20 |
     ForEach-Object { [pscustomobject]@{ Project = ConvertTo-PortablePath (Get-RelativePath $_.Key); InDegree = $_.Value } })
 
 $ruleCounts = [ordered]@{
@@ -656,7 +657,7 @@ $snapshot = [ordered]@{
     slnxMissing     = @($slnxMissing | ForEach-Object { ConvertTo-PortablePath $_.Project })
     slnxExternal    = @($slnxExternal | ForEach-Object { "$($_.Domain):$(ConvertTo-PortablePath $_.Project)" })
     directoryViolations = @($directoryViolations | ForEach-Object { ConvertTo-PortablePath (Get-RelativePath $_.FullName) })
-    ivtProjects     = @($ivtProjects | ForEach-Object { ConvertTo-PortablePath $_.Project })
+    ivtProjects     = @($ivtProjects | ForEach-Object { ConvertTo-PortablePath $_.Project } | Sort-Object)
     allow           = @($allowEntries | ForEach-Object {
         [ordered]@{
             From      = $_.From

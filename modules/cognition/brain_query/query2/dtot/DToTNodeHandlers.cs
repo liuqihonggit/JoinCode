@@ -303,7 +303,7 @@ internal static class DToTNodeHandlers {
             var sufficient = isNewTask || hasEvidence || state.BackEdgeCount >= 1;
             state.Facts[DToTFacts.EchoChecklist] = FactValue.FromString(checklist);
             state.Facts[DToTFacts.InfoSufficient] = FactValue.FromBool(sufficient);
-            Diag.WriteLine($"[DTOT-ECHO] 清单已生成，信息充分={sufficient}（回边={state.BackEdgeCount}）");
+            Diag.WriteLine($"[DTOT-ECHO] 清单已生成，信息充分={sufficient}（回边={state.BackEdgeCount}）\n{checklist}");
             return Task.FromResult(DToTNodeOutcome.Continue);
         }
     }

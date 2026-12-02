@@ -174,9 +174,14 @@ public sealed partial class ConfigChangeNotifier : FileWatcherActorBase, IConfig
             return false;
         }
 
-        if (string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase)) {
+        // 配置用户格式为 yml；旧 json 在迁移窗口内仍需要触发变更（ADR 0176）。
+        // 按「去扩展名同名」比较，settings.yml / settings.json / auth.yml / auth.json 都能命中
+        if (string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ext, ".yml", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ext, ".yaml", StringComparison.OrdinalIgnoreCase)) {
+            var baseName = Path.GetFileNameWithoutExtension(fileName);
             foreach (var configFile in AppDataConfigFiles) {
-                if (string.Equals(fileName, configFile, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(baseName, Path.GetFileNameWithoutExtension(configFile), StringComparison.OrdinalIgnoreCase))
                     return true;
             }
         }

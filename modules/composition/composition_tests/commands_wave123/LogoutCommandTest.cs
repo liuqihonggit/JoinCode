@@ -123,8 +123,8 @@ public sealed class LogoutCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("已登出 openai");
-        var authContent = await fs.ReadAllTextAsync(AuthPath);
-        authContent.Should().NotContain("\"openai\"", "目标 provider 的 API Key 应从 auth.json 移除");
+        var authContent = ConfigTextFormat.ToJson(AuthPath, await fs.ReadAllTextAsync(AuthPath));
+        authContent.Should().NotContain("\"openai\"", "目标 provider 的 API Key 应从 auth.yml 移除");
         authContent.Should().Contain("\"anthropic\"", "其余 provider 凭证应保留");
     }
 

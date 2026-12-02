@@ -5,13 +5,13 @@ namespace Core.Hooks.Configuration;
 /// 钩子配置来源
 /// </summary>
 public enum HookSource {
-    /// <summary>用户设置 (~/.jcc/settings.json)</summary>
+    /// <summary>用户设置 (~/.jcc/settings.yml)</summary>
     [EnumValue("userSettings")] UserSettings,
 
-    /// <summary>项目设置 (.jcc/settings.json)</summary>
+    /// <summary>项目设置 (.jcc/settings.yml)</summary>
     [EnumValue("projectSettings")] ProjectSettings,
 
-    /// <summary>本地设置 (.jcc/settings.local.json)</summary>
+    /// <summary>本地设置 (.jcc/settings.local.yml)</summary>
     [EnumValue("localSettings")] LocalSettings,
 
     /// <summary>策略设置（托管策略）</summary>
@@ -37,9 +37,9 @@ public static class HookSourceDisplayExtensions {
     public static string GetDescription(this HookSource source) {
         var folder = AppDataConstants.AppDataFolder;
         return source switch {
-            HookSource.UserSettings => $"User settings (~/{folder}/settings.json)",
-            HookSource.ProjectSettings => $"Project settings ({folder}/settings.json)",
-            HookSource.LocalSettings => $"Local settings ({folder}/settings.local.json)",
+            HookSource.UserSettings => $"User settings (~/{folder}/settings.yml)",
+            HookSource.ProjectSettings => $"Project settings ({folder}/settings.yml)",
+            HookSource.LocalSettings => $"Local settings ({folder}/settings.local.yml)",
             HookSource.PolicySettings => "Policy settings (managed policy)",
             HookSource.PluginHook => $"Plugin hooks (~/{folder}/plugins/*/hooks/hooks.json)",
             HookSource.SessionHook => "Session hooks (in-memory, temporary)",

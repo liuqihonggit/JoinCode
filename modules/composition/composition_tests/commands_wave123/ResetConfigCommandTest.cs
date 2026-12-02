@@ -31,7 +31,7 @@ public sealed class ResetConfigCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("重置所有配置文件...");
         output.Should().Contain("✓ 所有配置已重置");
-        output.Should().Contain("✓ auth.json 已清空");
+        output.Should().Contain("✓ auth.yml 已清空");
         output.Should().Contain("✓ trusted_folders.json 已清空");
         output.Should().Contain("✓ onboarding_complete.json 已删除");
         (await fs.ReadAllTextAsync(AuthFile)).Should().Be("{}");
@@ -48,7 +48,7 @@ public sealed class ResetConfigCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("重置所有配置文件...", "空参应默认 all 范围");
-        output.Should().Contain("· auth.json 不存在", "auth 文件缺失时应提示而非报错");
+        output.Should().Contain("· auth.yml 不存在", "auth 文件缺失时应提示而非报错");
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class ResetConfigCommandTest {
             () => new ResetConfigCommand().ExecuteAsync(CreateContext(fs, "auth")));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("✓ auth.json 已清空");
+        output.Should().Contain("✓ auth.yml 已清空");
         (await fs.ReadAllTextAsync(AuthFile)).Should().Be("{}", "auth 重置应写入空对象");
     }
 
@@ -72,7 +72,7 @@ public sealed class ResetConfigCommandTest {
             () => new ResetConfigCommand().ExecuteAsync(CreateContext(fs, "auth")));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("· auth.json 不存在");
+        output.Should().Contain("· auth.yml 不存在");
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class ResetConfigCommandTest {
             () => new ResetConfigCommand().ExecuteAsync(CreateContext(fs, "AUTH")));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("auth.json", "scope 参数应 ToLowerInvariant 归一匹配");
+        output.Should().Contain("auth.yml", "scope 参数应 ToLowerInvariant 归一匹配");
     }
 
     [Fact]

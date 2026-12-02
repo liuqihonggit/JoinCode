@@ -46,7 +46,7 @@ public static class ConfigToolPrompt {
 ### 全局设置（存储在 ~/{globalFile}）
 {string.Join("\n", globalLines)}
 
-### 项目设置（存储在项目 settings.json）
+### 项目设置（存储在项目 {AppDataConstants.SettingsFileName}）
 {string.Join("\n", projectLines)}
 
 ## 说明

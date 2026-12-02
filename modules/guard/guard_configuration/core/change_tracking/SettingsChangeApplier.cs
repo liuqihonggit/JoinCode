@@ -69,8 +69,11 @@ public sealed partial class SettingsChangeApplier : ActorBase<SettingsChangeAppl
 
     private void OnConfigChanged(object? sender, ConfigChangeEventArgs e) {
         var fileName = Path.GetFileName(e.FilePath);
-        if (!string.Equals(fileName, AppDataConstants.SettingsFileName, StringComparison.OrdinalIgnoreCase) &&
-            !fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) {
+        // 用户格式为 yml；旧 json 在迁移窗口内仍需应用变更（ADR 0176）
+        if (!string.Equals(fileName, AppDataConstants.SettingsFileName, StringComparison.OrdinalIgnoreCase)
+            && !fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+            && !fileName.EndsWith(".yml", StringComparison.OrdinalIgnoreCase)
+            && !fileName.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)) {
             return;
         }
         _logger?.LogInformation("检测到配置文件变更: {Path} ({ChangeType})", e.FilePath, e.ChangeType);

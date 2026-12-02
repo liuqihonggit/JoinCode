@@ -1,21 +1,27 @@
 namespace JoinCode.Abstractions.Configuration.Settings;
 
 /// <summary>
-/// settings.json 文件编辑校验器。
+/// settings 文件编辑校验器（用户格式 YAML，ADR 0176）。
 /// 对齐 TS: validateInputForSettingsFileEdit — 只阻止"从合法变非法"的降级编辑，不阻止修复。
 /// </summary>
 public static class SettingsEditValidator {
     /// <summary>
     /// 判断文件路径是否为 JCC settings 文件。
-    /// 对齐 TS: isClaudeSettingsPath — 识别 .jcc/settings.json 和 .jcc/settings.local.json
+    /// 对齐 TS: isClaudeSettingsPath — 识别 .jcc/settings.yml(.yaml) 与 settings.local.yml(.yaml)，
+    /// 迁移窗口内旧 .json 也继续识别。
     /// </summary>
     public static bool IsJccSettingsPath(string filePath) {
         if (string.IsNullOrWhiteSpace(filePath))
             return false;
 
         var normalized = filePath.Replace('/', '\\');
-        return normalized.EndsWith("\\.jcc\\settings.json", StringComparison.OrdinalIgnoreCase)
-            || normalized.EndsWith("\\.jcc\\settings.local.json", StringComparison.OrdinalIgnoreCase);
+        foreach (var extension in (string[])[".yml", ".yaml", ".json"]) {
+            if (normalized.EndsWith($"\\.jcc\\settings{extension}", StringComparison.OrdinalIgnoreCase)
+                || normalized.EndsWith($"\\.jcc\\settings.local{extension}", StringComparison.OrdinalIgnoreCase)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -32,17 +38,29 @@ public static class SettingsEditValidator {
             return null;
 
         // 编辑前内容无效 → 允许编辑（鼓励修复已损坏的 settings）
-        var beforeResult = ValidateSettingsContent(originalContent);
-        if (!beforeResult.IsValid)
+        var originalJson = TryConvertToJson(filePath, originalContent);
+        if (originalJson is null || !ValidateSettingsContent(originalJson).IsValid)
             return null;
 
         // 编辑前有效 + 编辑后无效 → 拒绝
-        var afterResult = ValidateSettingsContent(updatedContent);
+        var updatedJson = TryConvertToJson(filePath, updatedContent);
+        var afterResult = updatedJson is null
+            ? SettingsValidationResult.Invalid("无效的 YAML")
+            : ValidateSettingsContent(updatedJson);
         if (!afterResult.IsValid) {
-            return $"JCC settings.json 验证失败:\n{afterResult.Error}\n\n注意: 除非明确指示，否则不要更新 env 字段。";
+            return $"JCC settings 验证失败:\n{afterResult.Error}\n\n注意: 除非明确指示，否则不要更新 env 字段。";
         }
 
         return null;
+    }
+
+    /// <summary>按扩展名把磁盘文本转成 JSON；YAML 语法错误返回 null（由调用方按「无法校验」处理）。</summary>
+    private static string? TryConvertToJson(string filePath, string content) {
+        try {
+            return ConfigTextFormat.ToJson(filePath, content);
+        } catch (InvalidOperationException) {
+            return null;
+        }
     }
 
     /// <summary>

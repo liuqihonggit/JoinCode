@@ -23,7 +23,7 @@ public static class EnterWorktreeToolPrompt {
 
         ## 要求
 
-        - 必须在 git 仓库中，或者在 settings.json 中配置了 WorktreeCreate/WorktreeRemove 钩子
+        - 必须在 git 仓库中，或者在 settings.yml 中配置了 WorktreeCreate/WorktreeRemove 钩子
         - 必须尚未在工作区中
 
         ## 行为

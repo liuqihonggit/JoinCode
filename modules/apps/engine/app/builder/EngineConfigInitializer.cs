@@ -20,51 +20,49 @@ public static class EngineConfigInitializer {
             DirectoryHelper.EnsureDirectoryExists(fs, appDataPath);
         }
 
-        if (!fs.FileExists(settingsPath)) {
+        // 旧 json 存在时不能新建空 yml —— 否则空 yml 会遮蔽旧配置（ADR 0176 迁移窗口）
+        if (!fs.FileExists(settingsPath) && !fs.FileExists(Path.ChangeExtension(settingsPath, ".json"))) {
             await fs.WriteAllTextAsync(settingsPath, BuildDefaultSettingsTemplate(modelConfigLoader)).ConfigureAwait(false);
         }
 
-        if (!fs.FileExists(authPath)) {
+        if (!fs.FileExists(authPath) && !fs.FileExists(Path.ChangeExtension(authPath, ".json"))) {
             await fs.WriteAllTextAsync(authPath, BuildDefaultAuthTemplate()).ConfigureAwait(false);
         }
     }
 
     private static string BuildDefaultSettingsTemplate(IModelConfigLoader? modelConfigLoader) {
         return """
-            {
-              // 当前供应商 — 由 Hub 服务端管理，客户端不需手动配置
-              // "provider": "test-provider",
+            # 配置文件用户格式为 YAML（ADR 0176）；以下为可选项示例，取消注释后生效
+            # 当前供应商 — 由 Hub 服务端管理，客户端不需手动配置
+            # provider: test-provider
 
-              // 模型 ID，可用 /model 命令切换
-              // "model": "test-model",
+            # 模型 ID，可用 /model 命令切换
+            # model: test-model
 
-              // 推理努力级别: low | medium | high
-              //%20"effortLevel": "high",
+            # 推理努力级别: low | medium | high
+            # effortLevel: high
 
-              // 快速模式：使用轻量模型处理简单任务
-              // "fastMode": false,
+            # 快速模式：使用轻量模型处理简单任务
+            # fastMode: false
 
-              // 默认 Shell: powershell | bash | cmd
-              // "defaultShell": "powershell",
+            # 默认 Shell: powershell | bash | cmd
+            # defaultShell: powershell
 
-              // 语言: zh-CN | en-US
-              // "language": "zh-CN",
+            # 语言: zh-CN | en-US
+            # language: zh-CN
 
-              // 自动记忆：自动将重要信息保存到记忆文件
-              // "autoMemoryEnabled": true
-            }
+            # 自动记忆：自动将重要信息保存到记忆文件
+            # autoMemoryEnabled: true
             """;
     }
 
     private static string BuildDefaultAuthTemplate() {
         return """
-            {
-              // API Key 存储 — 由 Hub 服务端管理，客户端不需手动配置
-              // 键名为 Provider 名称，值为对应的 API Key
-              //
-              // 示例:
-              // "test-provider": "your-api-key"
-            }
+            # API Key 存储 — 由 Hub 服务端管理，客户端不需手动配置
+            # 键名为 Provider 名称，值为对应的 API Key
+            #
+            # 示例:
+            # test-provider: your-api-key
             """;
     }
 }

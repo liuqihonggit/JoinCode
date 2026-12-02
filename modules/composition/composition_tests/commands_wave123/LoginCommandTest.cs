@@ -118,7 +118,7 @@ public sealed class LoginCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(
             () => new LoginCommand().ExecuteAsync(context));
 
-        output.Should().Contain("settings.json");
+        output.Should().Contain("settings.yml");
         output.Should().NotContain("支持的提供商: ");
     }
 
@@ -218,10 +218,10 @@ public sealed class LoginCommandTest {
         output.Should().Contain("OpenAI 登录成功！");
         output.Should().Contain("已重置成本和速率限制数据", "登录成功后应刷新成本与速率限制");
         rateLimitTracker.Verify(t => t.Clear(), Times.Once, "登录后刷新应清除速率限制缓存");
-        fs.FileExists(AuthPath).Should().BeTrue("成功登录应写入 auth.json");
-        var authContent = await fs.ReadAllTextAsync(AuthPath);
-        authContent.Should().Contain("\"openai\"", "auth.json 的键应为 provider 小写标识");
-        authContent.Should().Contain("sk-test-123", "auth.json 应存储 SerializeAuthCredentials 序列化的凭证");
+        fs.FileExists(AuthPath).Should().BeTrue("成功登录应写入 auth.yml");
+        var authContent = ConfigTextFormat.ToJson(AuthPath, await fs.ReadAllTextAsync(AuthPath));
+        authContent.Should().Contain("\"openai\"", "auth.yml 的键应为 provider 小写标识");
+        authContent.Should().Contain("sk-test-123", "auth.yml 应存储 SerializeAuthCredentials 序列化的凭证");
     }
 
     [Fact]

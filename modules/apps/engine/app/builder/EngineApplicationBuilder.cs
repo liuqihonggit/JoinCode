@@ -443,11 +443,11 @@ public sealed class EngineApplicationBuilder {
             return;
         }
 
-        // 将 Hub 返回的配置转换为 SettingsJson 格式并写入本地
+        // 将 Hub 返回的配置转换为 SettingsJson 格式并写入本地（yml 用户格式，ADR 0176）
         var settingsToWrite = ConvertHubConfigToSettingsJson(configDefault, existingSettings);
         var settingsPath = System.IO.Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.SettingsFileName);
         var settingsJson = RelaxedJsonSerializer.Serialize(settingsToWrite, ConfigIndentedJsonContext.Default);
-        await fs.WriteAllTextAsync(settingsPath, settingsJson).ConfigureAwait(false);
+        await Core.Configuration.ConfigFileFormat.WriteAsync(fs, settingsPath, settingsJson).ConfigureAwait(false);
         Diag.WriteLine($"[HUB] 已将供应商配置写入 {settingsPath}");
     }
 

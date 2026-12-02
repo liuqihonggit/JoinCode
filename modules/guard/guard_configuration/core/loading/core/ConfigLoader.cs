@@ -154,36 +154,30 @@ public class ConfigLoader {
     }
 
     /// <summary>
-    /// 从 ~/.jcc/settings.json 加载强类型配置
+    /// 从 ~/.jcc/settings.yml 加载强类型配置（缺失时回退旧 settings.json）
     /// </summary>
     public static async Task<SettingsJson?> LoadSettingsJsonAsync(IFileSystem fs, CancellationToken cancellationToken = default) {
         var settingsPath = Path.Combine(
             AppDataConstants.Paths.JccDirectory,
             AppDataConstants.SettingsFileName);
 
-        if (!fs.FileExists(settingsPath))
-            return null;
-
-        return await DirtyReadRetry.ReadWithRetryAsync(
-            () => fs.ReadAllTextAsync(settingsPath, cancellationToken),
-            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
+        return await ConfigFileFormat.ReadAsync(
+            fs,
             settingsPath,
+            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// 保存 SettingsJson 到 ~/.jcc/settings.json
+    /// 保存 SettingsJson 到 ~/.jcc/settings.yml
     /// </summary>
     public static async Task SaveSettingsJsonAsync(SettingsJson settings, IFileSystem fs, CancellationToken cancellationToken = default) {
         var settingsPath = Path.Combine(
             AppDataConstants.Paths.JccDirectory,
             AppDataConstants.SettingsFileName);
 
-        var directory = Path.GetDirectoryName(settingsPath);
-        DirectoryHelper.EnsureDirectoryExists(fs, directory);
-
         var json = RelaxedJsonSerializer.SerializeIndented(settings, ConfigIndentedJsonContext.Default);
-        await fs.WriteAllTextAsync(settingsPath, json, cancellationToken).ConfigureAwait(false);
+        await ConfigFileFormat.WriteAsync(fs, settingsPath, json, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -275,15 +269,14 @@ public class ConfigLoader {
     }
 
     /// <summary>
-    /// 读取 auth.json 文件内容 — 供并行预加载使用，与 settings/rules 并行避免串行 I/O
+    /// 读取 auth.yml 文件内容（缺失时回退旧 auth.json）— 供并行预加载使用，与 settings/rules 并行避免串行 I/O
     /// </summary>
     private static async Task<Dictionary<string, string>?> LoadAuthFileAsync(IFileSystem fs, CancellationToken cancellationToken, AppDataPaths? paths = null) {
         var authPath = (paths ?? AppDataConstants.Paths).AuthFilePath;
-        if (!fs.FileExists(authPath)) return null;
-        return await DirtyReadRetry.ReadWithRetryAsync(
-            () => fs.ReadAllTextAsync(authPath, cancellationToken),
-            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.DictionaryStringString),
+        return await ConfigFileFormat.ReadAsync(
+            fs,
             authPath,
+            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.DictionaryStringString),
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
@@ -350,35 +343,35 @@ public class ConfigLoader {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
                 var authData = new Dictionary<string, string>();
                 try {
-                    authData = RelaxedJsonSerializer.Deserialize(content, ConfigJsonContext.Default.DictionaryStringString) ?? new Dictionary<string, string>();
+                    authData = RelaxedJsonSerializer.Deserialize(ConfigFileFormat.ToJson(authPath, content), ConfigJsonContext.Default.DictionaryStringString) ?? new Dictionary<string, string>();
                 } catch (Exception ex) {
                     logger?.LogWarning(ex, "Failed to read auth file '{AuthPath}'", authPath);
                 }
                 authData[provider] = storedValue;
                 var outputJson = RelaxedJsonSerializer.SerializeCompact(authData, ConfigJsonContext.Default);
-                var newBytes = FileEncodingDetector.EncodeString(outputJson, encoding);
+                var newBytes = FileEncodingDetector.EncodeString(ConfigFileFormat.FromJson(authPath, outputJson), encoding);
                 return new EditFileTransformResult<bool>(newBytes, true);
             }, cancellationToken).ConfigureAwait(false);
         } catch (FileNotFoundException) {
             var authData = new Dictionary<string, string> { [provider] = storedValue };
             var outputJson = RelaxedJsonSerializer.SerializeCompact(authData, ConfigJsonContext.Default);
-            await fs.WriteAllTextAsync(authPath, outputJson, cancellationToken).ConfigureAwait(false);
+            await ConfigFileFormat.WriteAsync(fs, authPath, outputJson, cancellationToken).ConfigureAwait(false);
         }
     }
 
     /// <summary>
-    /// 从 ~/.jcc/auth.json 移除指定 provider 的 API Key。
+    /// 从 ~/.jcc/auth.yml 移除指定 provider 的 API Key（缺失时回退旧 auth.json）。
     /// 文件或键不存在返回 false；文件内容损坏时抛 <see cref="InvalidDataException"/> 而不是覆盖写回，
     /// 避免误删其他供应商的密钥。
     /// </summary>
-    /// <param name="provider">供应商键（与 auth.json 的键一致）</param>
+    /// <param name="provider">供应商键（与 auth.yml 的键一致）</param>
     /// <param name="fs">文件系统抽象</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <param name="paths">应用数据路径（默认全局配置）</param>
     /// <returns>是否真正移除了一个存在的键</returns>
     public static async Task<bool> RemoveApiKeyFromJccAsync(string provider, IFileSystem fs, CancellationToken cancellationToken = default, AppDataPaths? paths = null) {
         var authPath = (paths ?? AppDataConstants.Paths).AuthFilePath;
-        if (!fs.FileExists(authPath))
+        if (!fs.FileExists(authPath) && !(ConfigFileFormat.IsYaml(authPath) && fs.FileExists(ConfigFileFormat.LegacyJsonPath(authPath))))
             return false;
 
         var removed = false;
@@ -386,40 +379,37 @@ public class ConfigLoader {
             var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
             Dictionary<string, string>? authData;
             try {
-                authData = RelaxedJsonSerializer.Deserialize(content, ConfigJsonContext.Default.DictionaryStringString);
-            } catch (JsonException ex) {
-                throw new InvalidDataException($"{authPath} 不是合法的 auth.json，已中止移除以免覆盖其他供应商密钥", ex);
+                authData = RelaxedJsonSerializer.Deserialize(ConfigFileFormat.ToJson(authPath, content), ConfigJsonContext.Default.DictionaryStringString);
+            } catch (Exception ex) when (ex is JsonException or InvalidOperationException) {
+                throw new InvalidDataException($"{authPath} 不是合法的 auth 配置，已中止移除以免覆盖其他供应商密钥", ex);
             }
             authData ??= new Dictionary<string, string>();
             removed = authData.Remove(provider);
             var outputJson = RelaxedJsonSerializer.SerializeCompact(authData, ConfigJsonContext.Default);
-            var newBytes = FileEncodingDetector.EncodeString(outputJson, encoding);
+            var newBytes = FileEncodingDetector.EncodeString(ConfigFileFormat.FromJson(authPath, outputJson), encoding);
             return Task.FromResult(new EditFileTransformResult<bool>(newBytes, true));
         }, cancellationToken).ConfigureAwait(false);
         return removed;
     }
 
     /// <summary>
-    /// 从 ~/.jcc/settings.json 读取指定键的值（兼容旧版扁平 KV 格式）
+    /// 从 ~/.jcc/settings.yml 读取指定键的值（缺失时回退旧 settings.json；兼容旧版扁平 KV 格式）
     /// </summary>
     public static async Task<string?> LoadSettingFromSettingsJsonAsync(string key, IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
         var settingsPath = Path.Combine(
             AppDataConstants.Paths.JccDirectory,
             AppDataConstants.SettingsFileName);
 
-        if (!fs.FileExists(settingsPath))
-            return null;
-
-        return await DirtyReadRetry.ReadWithRetryAsync(
-            () => fs.ReadAllTextAsync(settingsPath, cancellationToken),
-            json => TryGetSettingFromJson(json, key),
+        return await ConfigFileFormat.ReadAsync(
+            fs,
             settingsPath,
+            json => TryGetSettingFromJson(json, key),
             logger,
             cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// 从 ~/.jcc/settings.json 读取指定键的值（兼容旧版扁平 KV 格式）
+    /// 从 ~/.jcc/settings.yml 读取指定键的值（缺失时回退旧 settings.json；兼容旧版扁平 KV 格式）
     /// <para>P1-3: 原 Lazy&lt;T&gt; 同步入口；IFileSystem 异步化后改为 async，PhysicalFileSystem UTF-8 走 mmap 同步完成，实际不阻塞。</para>
     /// </summary>
     public static async Task<string?> LoadSettingFromSettingsJson(string key, IFileSystem fs, ILogger? logger = null) {
@@ -427,13 +417,10 @@ public class ConfigLoader {
             AppDataConstants.Paths.JccDirectory,
             AppDataConstants.SettingsFileName);
 
-        if (!fs.FileExists(settingsPath))
-            return null;
-
-        return await DirtyReadRetry.ReadWithRetryAsync(
-            () => fs.ReadAllText(settingsPath).AsTask(),
-            json => TryGetSettingFromJson(json, key),
+        return await ConfigFileFormat.ReadAsync(
+            fs,
             settingsPath,
+            json => TryGetSettingFromJson(json, key),
             logger).ConfigureAwait(false);
     }
 
@@ -562,9 +549,10 @@ public class ConfigLoader {
         try {
             await fs.EditFileAsync<bool>(settingsPath, async (bytes, ct) => {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
+                var originalJson = ConfigFileFormat.ToJson(settingsPath, content);
                 SettingsJson? existingSettings = null;
                 try {
-                    existingSettings = RelaxedJsonSerializer.Deserialize(content, ConfigJsonContext.Default.SettingsJson);
+                    existingSettings = RelaxedJsonSerializer.Deserialize(originalJson, ConfigJsonContext.Default.SettingsJson);
                 } catch (Exception ex) {
                     logger?.LogWarning(ex, "Failed to read settings file '{SettingsPath}'", settingsPath);
                 }
@@ -573,15 +561,15 @@ public class ConfigLoader {
                 var outputJson = RelaxedJsonSerializer.SerializeIndented(updatedSettings, ConfigIndentedJsonContext.Default);
                 // 强类型只用来决定「这个值该是什么类型」，落盘只取回 current.<key> 这一个字段 ——
                 // 整份强类型往返会把 autoFetchModels 之类的原有字段改成默认值，还会塞进一堆空字典
-                outputJson = MergeCurrentScalar(content, outputJson, key) ?? outputJson;
-                var newBytes = FileEncodingDetector.EncodeString(outputJson, encoding);
+                outputJson = MergeCurrentScalar(originalJson, outputJson, key) ?? outputJson;
+                var newBytes = FileEncodingDetector.EncodeString(ConfigFileFormat.FromJson(settingsPath, outputJson), encoding);
                 return new EditFileTransformResult<bool>(newBytes, true);
             }, cancellationToken).ConfigureAwait(false);
         } catch (FileNotFoundException) {
             var existingSettings = new SettingsJson();
             var updatedSettings = UpdateSettingByKey(existingSettings, key, value);
             var outputJson = RelaxedJsonSerializer.SerializeIndented(updatedSettings, ConfigIndentedJsonContext.Default);
-            await fs.WriteAllTextAsync(settingsPath, outputJson, cancellationToken).ConfigureAwait(false);
+            await ConfigFileFormat.WriteAsync(fs, settingsPath, outputJson, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -628,16 +616,17 @@ public class ConfigLoader {
         try {
             await fs.EditFileAsync<bool>(settingsPath, (bytes, _) => {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-                var updated = ApplyNestedSetting(content, path, value);
+                var updated = ApplyNestedSetting(ConfigFileFormat.ToJson(settingsPath, content), path, value);
                 if (updated is null)
                     throw UnresolvableNestedPath(path);
 
                 return Task.FromResult(
-                    new EditFileTransformResult<bool>(FileEncodingDetector.EncodeString(updated, encoding), true));
+                    new EditFileTransformResult<bool>(
+                        FileEncodingDetector.EncodeString(ConfigFileFormat.FromJson(settingsPath, updated), encoding), true));
             }, cancellationToken).ConfigureAwait(false);
         } catch (FileNotFoundException) {
             var created = ApplyNestedSetting("{}", path, value) ?? throw UnresolvableNestedPath(path);
-            await fs.WriteAllTextAsync(settingsPath, created, cancellationToken).ConfigureAwait(false);
+            await ConfigFileFormat.WriteAsync(fs, settingsPath, created, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -652,18 +641,16 @@ public class ConfigLoader {
     #region 内部辅助方法
 
     /// <summary>
-    /// 从 ~/.jcc/global.json 读取全局配置值 — 对齐 TS getGlobalConfig
+    /// 从 ~/.jcc/global.yml 读取全局配置值（缺失时回退旧 global.json）— 对齐 TS getGlobalConfig
     /// </summary>
     public static async Task<string?> LoadSettingFromGlobalConfigAsync(string key, IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
         var globalPath = Path.Combine(
             AppDataConstants.Paths.JccDirectory,
             AppDataConstants.GlobalConfigFileName);
 
-        if (!fs.FileExists(globalPath))
-            return null;
-
-        return await DirtyReadRetry.ReadWithRetryAsync(
-            () => fs.ReadAllTextAsync(globalPath, cancellationToken),
+        return await ConfigFileFormat.ReadAsync(
+            fs,
+            globalPath,
             json => {
                 var data = RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.DictionaryStringJsonElement);
                 if (data is not null && data.TryGetValue(key, out var element)) {
@@ -678,28 +665,24 @@ public class ConfigLoader {
                 }
                 return null;
             },
-            globalPath,
-            logger: logger,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            logger,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// 将键值对写入 ~/.jcc/global.json — 对齐 TS saveGlobalConfig
+    /// 将键值对写入 ~/.jcc/global.yml — 对齐 TS saveGlobalConfig
     /// </summary>
     public static async Task SaveSettingToGlobalConfigAsync(string key, string? value, IFileSystem fs, CancellationToken cancellationToken = default, ILogger? logger = null) {
         var globalPath = Path.Combine(
             AppDataConstants.Paths.JccDirectory,
             AppDataConstants.GlobalConfigFileName);
 
-        var directory = Path.GetDirectoryName(globalPath);
-        DirectoryHelper.EnsureDirectoryExists(fs, directory);
-
         try {
             await fs.EditFileAsync<bool>(globalPath, async (bytes, ct) => {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
                 Dictionary<string, JsonElement> data = new(StringComparer.Ordinal);
                 try {
-                    data = RelaxedJsonSerializer.Deserialize(content, ConfigJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                    data = RelaxedJsonSerializer.Deserialize(ConfigFileFormat.ToJson(globalPath, content), ConfigJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
                 } catch (Exception ex) {
                     logger?.LogWarning(ex, "Failed to read global config file '{GlobalPath}'", globalPath);
                 }
@@ -711,7 +694,7 @@ public class ConfigLoader {
                 }
 
                 var outputJson = RelaxedJsonSerializer.SerializeIndented(data, ConfigIndentedJsonContext.Default);
-                var newBytes = FileEncodingDetector.EncodeString(outputJson, encoding);
+                var newBytes = FileEncodingDetector.EncodeString(ConfigFileFormat.FromJson(globalPath, outputJson), encoding);
                 return new EditFileTransformResult<bool>(newBytes, true);
             }, cancellationToken).ConfigureAwait(false);
         } catch (FileNotFoundException) {
@@ -720,7 +703,7 @@ public class ConfigLoader {
                 data[key] = ParseJsonValueElement(value);
             }
             var outputJson = RelaxedJsonSerializer.SerializeIndented(data, ConfigIndentedJsonContext.Default);
-            await fs.WriteAllTextAsync(globalPath, outputJson, cancellationToken).ConfigureAwait(false);
+            await ConfigFileFormat.WriteAsync(fs, globalPath, outputJson, cancellationToken).ConfigureAwait(false);
         }
     }
 

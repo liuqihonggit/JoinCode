@@ -253,8 +253,14 @@ public sealed partial class PermissionChecker : ServiceEntity, IPermissionChecke
 
     private DateTime? ReadRulesFileWriteTimeUtc() {
         try {
+            // 主文件为 settings.yml；迁移窗口内旧 settings.json 也参与热加载判定（ADR 0176）
             var path = SettingsLoader.GetUserSettingsPath();
-            return _fs.FileExists(path) ? _fs.GetLastWriteTimeUtc(path) : null;
+            var actual = _fs.FileExists(path)
+                ? path
+                : ConfigTextFormat.LegacyJsonPath(path) is var legacy && _fs.FileExists(legacy)
+                    ? legacy
+                    : null;
+            return actual is null ? null : _fs.GetLastWriteTimeUtc(actual);
         } catch {
             return _rulesLastWriteUtc; // IO 异常保持旧快照（不触发无谓重载）
         }

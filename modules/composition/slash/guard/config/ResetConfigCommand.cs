@@ -61,19 +61,25 @@ public sealed class ResetConfigCommand : ChatCommandBase {
 
     private static async Task ResetAuthAsync(string jccDir, IFileSystem fs, CancellationToken ct) {
         var authFile = Path.Combine(jccDir, AppDataConstants.AuthFileName);
+        var legacyAuthFile = ConfigTextFormat.LegacyJsonPath(authFile);
+        var reset = false;
         if (fs.FileExists(authFile)) {
             await fs.WriteAllTextAsync(authFile, "{}", ct).ConfigureAwait(false);
-            TerminalHelper.WriteLine("  ✓ auth.json 已清空");
-        } else {
-            TerminalHelper.WriteLine("  · auth.json 不存在");
+            reset = true;
         }
+        if (fs.FileExists(legacyAuthFile)) {
+            await fs.WriteAllTextAsync(legacyAuthFile, "{}", ct).ConfigureAwait(false);
+            reset = true;
+        }
+
+        TerminalHelper.WriteLine(reset ? "  ✓ auth.yml 已清空" : "  · auth.yml 不存在");
     }
 
     private static async Task ResetSettingsAsync(string jccDir, IFileSystem fs, CancellationToken ct) {
         try {
             var hubConfig = await FetchHubConfigDefaultAsync(ct).ConfigureAwait(false);
             await Core.Configuration.SettingsLoader.BuildHubDrivenConfigTreeAsync(fs, jccDir, hubConfig, ct).ConfigureAwait(false);
-            TerminalHelper.WriteLine("  ✓ 配置已从 Hub 重置 (settings.json + current/)");
+            TerminalHelper.WriteLine("  ✓ 配置已从 Hub 重置 (settings.yml + current/)");
         } catch (Exception ex) {
             TerminalHelper.WriteLine($"  ✗ 配置重置失败: {ex.Message}");
             TerminalHelper.WriteLine("    请确认 jcchub.exe 已启动后重试");

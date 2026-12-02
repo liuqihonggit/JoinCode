@@ -71,17 +71,21 @@ internal sealed class ImageUrl {
 internal static class CodeLlm {
     private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromMinutes(3) };
 
-    /// <summary>从 settings.json + 环境变量解析 LLM 配置。profile 支持 "vendor/profile" 形式取第一段。</summary>
+    /// <summary>从 settings.yml（缺失时回退旧 settings.json）+ 环境变量解析 LLM 配置。profile 支持 "vendor/profile" 形式取第一段。</summary>
     public static LlmConfig ResolveConfig() {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var settingsPath = Path.Combine(home, ".jcc", "settings.json");
-        if (!File.Exists(settingsPath))
+        var settingsPath = Path.Combine(home, ".jcc", "settings.yml");
+        var legacyPath = ConfigTextFormat.LegacyJsonPath(settingsPath);
+        var actualPath = File.Exists(settingsPath) ? settingsPath : File.Exists(legacyPath) ? legacyPath : null;
+        if (actualPath is null)
             throw new ArgumentException($"未找到 LLM 配置 {settingsPath}。请先运行 jcc 完成模型配置");
 
         SettingsDoc? doc;
         try {
-            // settings.json 可能带 UTF-8 BOM，读文本时去掉。
-            doc = JsonSerializer.Deserialize(File.ReadAllText(settingsPath).TrimStart('\uFEFF'), CodeLlmJsonContext.Default.SettingsDoc);
+            // 配置文件可能带 UTF-8 BOM，读文本时去掉。
+            doc = JsonSerializer.Deserialize(
+                ConfigTextFormat.ToJson(actualPath, File.ReadAllText(actualPath).TrimStart('\uFEFF')),
+                CodeLlmJsonContext.Default.SettingsDoc);
         } catch (JsonException ex) {
             throw new ArgumentException($"LLM 配置解析失败: {ex.Message}");
         }

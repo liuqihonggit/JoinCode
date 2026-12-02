@@ -1,7 +1,7 @@
 namespace JoinCode.Guard.Tests.Configuration.Yaml;
 
 /// <summary>
-/// <see cref="JoinCode.Abstractions.Utils.YamlJsonBridge"/> 对照测试 — 语法树级等价，
+/// <see cref="JoinCode.Abstractions.Tools.YamlJsonBridge"/> 对照测试 — 语法树级等价，
 /// 保证「用户写 yml、内部走 JSON DTO 绑定」不会产生结构或标量类型差异。
 /// </summary>
 public sealed class YamlJsonBridgeTests {
@@ -23,7 +23,7 @@ public sealed class YamlJsonBridgeTests {
     [Fact]
     [Trait("Category", "Deterministic")]
     public void YamlToJson_Should_Produce_Equivalent_Json() {
-        var json = JoinCode.Abstractions.Utils.YamlJsonBridge.YamlToJson(Yaml, "test.yml");
+        var json = JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson(Yaml, "test.yml");
 
         System.Text.Json.Nodes.JsonNode.DeepEquals(
             System.Text.Json.Nodes.JsonNode.Parse(json),
@@ -33,8 +33,8 @@ public sealed class YamlJsonBridgeTests {
     [Fact]
     [Trait("Category", "Deterministic")]
     public void JsonToYaml_Then_YamlToJson_Should_RoundTrip() {
-        var yaml = JoinCode.Abstractions.Utils.YamlJsonBridge.JsonToYaml(Json);
-        var roundTrip = JoinCode.Abstractions.Utils.YamlJsonBridge.YamlToJson(yaml, "roundtrip.yml");
+        var yaml = JoinCode.Abstractions.Tools.YamlJsonBridge.JsonToYaml(Json);
+        var roundTrip = JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson(yaml, "roundtrip.yml");
 
         System.Text.Json.Nodes.JsonNode.DeepEquals(
             System.Text.Json.Nodes.JsonNode.Parse(roundTrip),
@@ -44,7 +44,7 @@ public sealed class YamlJsonBridgeTests {
     [Fact]
     [Trait("Category", "Deterministic")]
     public void YamlToJson_Should_Keep_Quoted_Scalars_As_Strings() {
-        var json = JoinCode.Abstractions.Utils.YamlJsonBridge.YamlToJson(
+        var json = JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson(
             """
             a: "001"
             b: 001
@@ -65,7 +65,7 @@ public sealed class YamlJsonBridgeTests {
     [Fact]
     [Trait("Category", "Deterministic")]
     public void YamlToJson_Should_Fail_On_Duplicate_Key() {
-        var action = () => JoinCode.Abstractions.Utils.YamlJsonBridge.YamlToJson(
+        var action = () => JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson(
             "a: 1\na: 2\n", "dup.yml");
 
         action.Should().Throw<InvalidOperationException>().WithMessage("*dup.yml:2*");
@@ -74,7 +74,7 @@ public sealed class YamlJsonBridgeTests {
     [Fact]
     [Trait("Category", "Deterministic")]
     public void YamlToJson_Should_Fail_On_Multiple_Documents() {
-        var action = () => JoinCode.Abstractions.Utils.YamlJsonBridge.YamlToJson(
+        var action = () => JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson(
             "a: 1\n---\nb: 2\n", "multi.yml");
 
         action.Should().Throw<InvalidOperationException>().WithMessage("*一个 YAML 文档*");
@@ -83,7 +83,7 @@ public sealed class YamlJsonBridgeTests {
     [Fact]
     [Trait("Category", "Deterministic")]
     public void YamlToJson_Should_Report_Source_And_Line_On_Syntax_Error() {
-        var action = () => JoinCode.Abstractions.Utils.YamlJsonBridge.YamlToJson(
+        var action = () => JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson(
             "a: [1, 2\n", "broken.yml");
 
         action.Should().Throw<InvalidOperationException>().WithMessage("*broken.yml:*");

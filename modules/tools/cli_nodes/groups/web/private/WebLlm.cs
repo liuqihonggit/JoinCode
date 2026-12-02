@@ -56,7 +56,7 @@ internal static class WebLlm {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(3) };
 
     /// <summary>
-    /// 应用数据目录下的 settings.json —— 与宿主 <c>AppDataPaths</c> 同一套解析：
+    /// 应用数据目录下的 settings.yml —— 与宿主 <c>AppDataPaths</c> 同一套解析：
     /// 目录名读环境变量 <c>JCC_APP_DATA_FOLDER</c>（默认 <c>.jcc</c>），相对路径挂在用户主目录下。
     /// 少了这一步，<c>JCC_APP_DATA_FOLDER</c> 指向别处的多配置环境就会读到错的那份。
     /// </summary>
@@ -67,19 +67,23 @@ internal static class WebLlm {
             ? folder
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder);
         var fileName = Environment.GetEnvironmentVariable("JCC_SETTINGS_FILE_NAME");
-        if (string.IsNullOrWhiteSpace(fileName)) fileName = "settings.json";
+        if (string.IsNullOrWhiteSpace(fileName)) fileName = "settings.yml";
         return Path.Combine(directory, fileName);
     }
 
-    /// <summary>解析 settings.json 的 current profile 与对应 vendor；缺配置时抛可执行引导。</summary>
+    /// <summary>解析 settings.yml（缺失时回退旧 settings.json）的 current profile 与对应 vendor；缺配置时抛可执行引导。</summary>
     public static WebLlmConfig ResolveConfig() {
         var settingsPath = SettingsPath();
-        if (!File.Exists(settingsPath))
+        var legacyPath = ConfigTextFormat.LegacyJsonPath(settingsPath);
+        var actualPath = File.Exists(settingsPath) ? settingsPath : File.Exists(legacyPath) ? legacyPath : null;
+        if (actualPath is null)
             throw new ArgumentException($"未找到 LLM 配置 {settingsPath}。请先运行 jcc 完成模型配置");
 
         WebSettingsDoc? doc;
         try {
-            doc = JsonSerializer.Deserialize(File.ReadAllText(settingsPath).TrimStart('\uFEFF'), WebLlmJsonContext.Default.WebSettingsDoc);
+            doc = JsonSerializer.Deserialize(
+                ConfigTextFormat.ToJson(actualPath, File.ReadAllText(actualPath).TrimStart('\uFEFF')),
+                WebLlmJsonContext.Default.WebSettingsDoc);
         } catch (JsonException ex) {
             throw new ArgumentException($"LLM 配置解析失败: {ex.Message}");
         }

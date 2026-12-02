@@ -40,7 +40,7 @@ public sealed class ConfigMigrationRunnerTests : IDisposable {
             throw new InvalidOperationException($"迁移没有写出版本标记: {MarkerPath}");
 
         var text = await _fs.ReadAllTextAsync(MarkerPath, CancellationToken.None);
-        return JsonSerializer.Deserialize(text, ConfigIndentedJsonContext.Default.ConfigMigrationState)
+        return JsonSerializer.Deserialize(ConfigTextFormat.ToJson(MarkerPath, text), ConfigIndentedJsonContext.Default.ConfigMigrationState)
             ?? throw new InvalidOperationException("版本标记无法反序列化");
     }
 

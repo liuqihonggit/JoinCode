@@ -200,19 +200,19 @@ public sealed class LoginCommand : ChatCommandBase {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
                 Dictionary<string, string> authData;
                 try {
-                    authData = RelaxedJsonSerializer.Deserialize(content, CliJsonContext.Default.DictionaryStringString) ?? new Dictionary<string, string>();
+                    authData = RelaxedJsonSerializer.Deserialize(ConfigTextFormat.ToJson(AuthPath, content), CliJsonContext.Default.DictionaryStringString) ?? new Dictionary<string, string>();
                 } catch {
                     authData = new Dictionary<string, string>();
                 }
                 authData[provider] = credentials;
                 var json = JsonSerializer.Serialize(authData, CliIndentedJsonContext.Default.DictionaryStringString);
-                var newBytes = FileEncodingDetector.EncodeString(json, encoding);
+                var newBytes = FileEncodingDetector.EncodeString(ConfigTextFormat.FromJson(AuthPath, json), encoding);
                 return new EditFileTransformResult<bool>(newBytes, true);
             }, CancellationToken.None).ConfigureAwait(false);
         } catch (FileNotFoundException) {
             var authData = new Dictionary<string, string> { [provider] = credentials };
             var json = JsonSerializer.Serialize(authData, CliIndentedJsonContext.Default.DictionaryStringString);
-            await fs.WriteAllTextAsync(AuthPath, json).ConfigureAwait(false);
+            await fs.WriteAllTextAsync(AuthPath, ConfigTextFormat.FromJson(AuthPath, json)).ConfigureAwait(false);
         }
     }
 }

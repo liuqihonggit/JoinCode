@@ -1,4 +1,4 @@
-namespace JoinCode.Abstractions.Utils;
+namespace JoinCode.Abstractions.Tools;
 
 /// <summary>
 /// YAML 与 JSON 的语法树桥接 — 配置文件用户格式为 YAML，内部仍由 source-gen DTO 绑定 JSON。
@@ -6,6 +6,7 @@ namespace JoinCode.Abstractions.Utils;
 /// 只做语法树转换，不做对象反序列化（避免反射，满足 AOT 与 ADR 0133）；
 /// 任何语法错误、重复键、多文档、锚点别名都 fail-closed 并带行号。
 /// </para>
+/// <para>放在 Tools 契约层是因为 CLI 节点 exe 也直接读取用户配置，且该层已依赖 YamlDotNet（ADR 0157 依赖墙）。</para>
 /// </summary>
 public static class YamlJsonBridge {
     /// <summary>把 YAML 文本转换为等价 JSON 文本（单文档，键序保持）。</summary>
@@ -183,12 +184,16 @@ public static class YamlJsonBridge {
             }
             first = false;
             builder.Append(QuoteString(property.Name)).Append(':');
-            if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array) {
-                WriteElement(builder, property.Value, indent + 2, inline: false);
-            } else {
+
+            // 值以换行开头说明是块状子结构（key:\n  child），否则必须补一个空格
+            // （`key:[]` / `key: value` 在 YAML 块上下文中缺空格会解析失败）
+            var valueBuilder = new StringBuilder();
+            WriteElement(valueBuilder, property.Value, indent + 2, inline: false);
+            var valueText = valueBuilder.ToString();
+            if (!valueText.StartsWith('\n')) {
                 builder.Append(' ');
-                WriteElement(builder, property.Value, indent + 2, inline: true);
             }
+            builder.Append(valueText);
         }
     }
 
@@ -206,11 +211,7 @@ public static class YamlJsonBridge {
             }
             first = false;
             builder.Append("- ");
-            if (item.ValueKind is JsonValueKind.Object or JsonValueKind.Array) {
-                WriteElement(builder, item, indent + 2, inline: true);
-            } else {
-                WriteElement(builder, item, indent + 2, inline: true);
-            }
+            WriteElement(builder, item, indent + 2, inline: true);
         }
     }
 

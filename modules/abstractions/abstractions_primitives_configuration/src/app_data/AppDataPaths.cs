@@ -39,9 +39,9 @@ public sealed record AppDataPaths(
     public static AppDataPaths FromEnvironment() {
         return new AppDataPaths(
             AppDataFolder: ResolveEnv(JccEnvVar.AppDataFolder, ".jcc"),
-            AuthFileName: ResolveEnv(JccEnvVar.AuthFileName, "auth.json"),
-            SettingsFileName: ResolveEnv(JccEnvVar.SettingsFileName, "settings.json"),
-            GlobalConfigFileName: ResolveEnv(JccEnvVar.GlobalConfigFileName, "global.json"),
+            AuthFileName: ResolveEnv(JccEnvVar.AuthFileName, "auth.yml"),
+            SettingsFileName: ResolveEnv(JccEnvVar.SettingsFileName, "settings.yml"),
+            GlobalConfigFileName: ResolveEnv(JccEnvVar.GlobalConfigFileName, "global.yml"),
             RulesFolderName: ResolveEnv(JccEnvVar.RulesFolderName, "rules"),
             ProjectRulesFileName: ResolveEnv(JccEnvVar.ProjectRulesFileName, "project_rules.md"),
             ScheduledTasksFileName: ResolveEnv(JccEnvVar.ScheduledTasksFileName, "scheduled_tasks.json"),
@@ -109,10 +109,10 @@ public sealed record AppDataPaths(
     public string TrustedFoldersFilePath => Path.Combine(JccDirectory, TrustedFoldersFileName);
 
     /// <summary>
-    /// 用户级配置迁移版本标记: <c>~/.jcc/config-migrations.json</c>
+    /// 用户级配置迁移版本标记: <c>~/.jcc/config-migrations.yml</c>
     /// — 记录已应用到第几版，迁移只在版本落后时跑一次（见 <c>ConfigMigrationRunner</c>）。
     /// </summary>
-    public string ConfigMigrationsFilePath => Path.Combine(JccDirectory, "config-migrations.json");
+    public string ConfigMigrationsFilePath => Path.Combine(JccDirectory, "config-migrations.yml");
 
     /// <summary>
     /// 获取 tokens 目录的完整路径
@@ -125,10 +125,11 @@ public sealed record AppDataPaths(
     public string ProjectConfigFolderName => AppDataFolder;
 
     /// <summary>
-    /// 项目级本地设置文件名 — 由 SettingsFileName 派生（settings.json → settings.local.json），
-    /// JCC_SETTINGS_FILE_NAME 覆盖时三层路径（用户/项目/本地）文件名保持一致派生
+    /// 项目级本地设置文件名 — 由 SettingsFileName 派生（settings.yml → settings.local.yml），
+    /// JCC_SETTINGS_FILE_NAME 覆盖时三层路径（用户/项目/本地）文件名与扩展名保持一致派生
     /// </summary>
-    public string LocalSettingsFileName => $"{Path.GetFileNameWithoutExtension(SettingsFileName)}.local.json";
+    public string LocalSettingsFileName
+        => $"{Path.GetFileNameWithoutExtension(SettingsFileName)}.local{Path.GetExtension(SettingsFileName)}";
 
     /// <summary>
     /// 项目级本地设置文件相对路径

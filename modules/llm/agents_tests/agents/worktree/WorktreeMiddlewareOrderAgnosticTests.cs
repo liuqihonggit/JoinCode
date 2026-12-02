@@ -6,7 +6,7 @@
 /// <para>第一层防线:Order 属性 + 管道构建处 OrderBy 保证业务期望执行顺序</para>
 /// <para>第二层防线:WorktreeContextEnricher 让每个中间件自给自足,即使顺序被打乱也能正确填充依赖字段</para>
 /// <para>根因:源码生成器按类名字母排序注册 DI,导致 ConfigMiddleware(字母 C)在 CreateMiddleware 之前执行,</para>
-/// <para>此时 context.GitRoot 和 context.WorktreePath 均为空,settings.local.json 复制因 sourcePath==destPath 跳过</para>
+/// <para>此时 context.GitRoot 和 context.WorktreePath 均为空,settings.local.yml 复制因 sourcePath==destPath 跳过</para>
 /// </summary>
 public class WorktreeMiddlewareOrderAgnosticTests {
     // === 第一层防线:Order 属性值验证 ===
@@ -85,7 +85,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         fs.CreateDirectory(gitRoot);
         var settingsDir = fs.CombinePath(gitRoot, ".jcc");
         fs.CreateDirectory(settingsDir);
-        var settingsFile = fs.CombinePath(settingsDir, "settings.local.json");
+        var settingsFile = fs.CombinePath(settingsDir, "settings.local.yml");
         await fs.WriteFileAsync(settingsFile, "{}");
 
         var opsMock = new Mock<IWorktreePipelineOperations>();
@@ -108,7 +108,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         context.GitRoot.Should().Be(gitRoot);
         context.WorktreePath.Should().Be(AgentWorktreeSession.GenerateWorktreePath(gitRoot, "test-agent"));
 
-        var destSettingsFile = fs.CombinePath(context.WorktreePath, ".jcc", "settings.local.json");
+        var destSettingsFile = fs.CombinePath(context.WorktreePath, ".jcc", "settings.local.yml");
         fs.FileExists(destSettingsFile).Should().BeTrue("配置文件应已复制到 worktree 中");
     }
 

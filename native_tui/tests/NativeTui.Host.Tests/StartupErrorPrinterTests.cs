@@ -39,7 +39,7 @@ public sealed class StartupErrorPrinterTests
         Assert.Contains("用户级", text);
     }
 
-    /// <summary>修复建议 — 三条路径（改指针/补 key/环境变量）+ auth.json 路径。</summary>
+    /// <summary>修复建议 — 三条路径（改指针/补 key/环境变量）+ auth.yml 路径。</summary>
     [Fact]
     public void Format_ContainsFixGuidanceAndAuthPath()
     {
@@ -47,7 +47,7 @@ public sealed class StartupErrorPrinterTests
 
         var text = StartupErrorPrinter.Format(ex, FakeProbe());
 
-        Assert.Contains("auth.json", text);
+        Assert.Contains("auth.yml", text);
         Assert.Contains("OPENAI_API_KEY", text);
         Assert.Contains("current.profile", text);
     }
@@ -60,7 +60,7 @@ public sealed class StartupErrorPrinterTests
 
         var text = StartupErrorPrinter.Format(ex, FakeProbe(authLength: 51));
 
-        Assert.Contains("auth.json", text);
+        Assert.Contains("auth.yml", text);
     }
 
     /// <summary>探测兜底 — 文件缺失/解析失败不抛异常（probe 自身容错，探测失败返回 null 字段）。</summary>
@@ -74,7 +74,7 @@ public sealed class StartupErrorPrinterTests
         Assert.Equal(0, probe.AuthKeyLength);
     }
 
-    /// <summary>探测解析 — 用户级/项目级 settings.json + auth.json 键长度 + 环境变量名。</summary>
+    /// <summary>探测解析 — 用户级/项目级 settings.yml + auth.yml 键长度 + 环境变量名。</summary>
     [Fact]
     public void Probe_ParsesSettingsAndAuth()
     {

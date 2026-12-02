@@ -1,6 +1,6 @@
 # ADR 0176: guard 配置统一 YAML（阶段化迁移）
 
-- 状态：proposed
+- 状态：accepted
 - 日期：2026-12-02
 - 关联：ADR 0133（JSON DTO 转换禁令）、DSG055（提示词/规则 yml 化）、ADR 0175（D-ToT 本体化）
 
@@ -58,3 +58,27 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 2. P2：`SettingsLoader` 切换到 yml 优先 + 自动迁移 + 迁移测试。
 3. P3：收敛 JSON 路径（配置 API 只暴露 yml）+ 迁移器 yml 化。
 4. P4：CLI 与文档 + 清单生成。
+
+## 实施记录（2026-12-02）
+
+四阶段一次性落地，核心取舍：格式判定与文本转换放在 `Abstractions.Primitives.Tools`（`ConfigTextFormat` + `YamlJsonBridge`），
+读写与一次性迁移放在 `Guard.Configuration`（`ConfigFileFormat`）。独立 CLI 节点 exe 与宿主共用同一份格式判定，避免两套解析。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `ConfigTextFormat`（Tools）：`IsYaml`/`ToJson`/`FromJson`/`LegacyJsonPath` | `ConfigFileFormat`、`LoginCommand`/`LogoutCommand`/`ResetConfigCommand`、`SettingsEditValidator`、`PermissionChecker`、`StartupErrorPrinter`、cli_nodes（web/code/system） | ✅ | ✅ 见下「真机验收」 |
+| `ConfigFileFormat`（Guard.Configuration）：yml 优先读写、旧 json 回退、原子写、一次性迁移 | `SettingsLoader`（5 源 + `current/*.yml` + `providers_llm/*/config.yml`/`models.yml` + `providers_search/*/config.yml`）、`ConfigLoader`、`SettingsMapper`、`ProviderDefinitionRegistry`、`ModelListFetcher`、`ConfigMigrationRunner`、`SettingsSourceMigration`、`SettingsJsonModelWriter` | ✅ | ✅ guard_config_tests 1398 通过（含 3 个迁移用例） |
+| 路径唯一真相源 `AppDataPaths`：`settings.yml`/`settings.local.yml`/`auth.yml`/`global.yml`/`managed-settings.yml`/`config-migrations.yml` | Engine 初始化模板、Hub watcher、变更通知（`ConfigChangeNotifier` 按去扩展名同名识别 yml/json） | ✅ | ✅ 189 个 NativeTui.Host 测试通过（修复指引展示 yml 路径） |
+
+### 偏差说明
+
+- **P4 的 `jcc config` 命令**：仓库中 `config` 是会话内斜杠命令（`/config`），不存在同名 CLI 子命令；本次按斜杠命令链路完成 yml 化，不新增 CLI 命令。
+- **fail-closed 与既有契约**：yml 语法错误在 `YamlJsonBridge` 单测层面 fail-closed 并带 `source:line`；而 `SettingsLoader` 的 5 源合并沿用既有「单个损坏源跳过、其它源可用」契约（`SettingsLoaderTests` 已固化），避免一个损坏源阻断全部启动。迁移写出前会先做 JSON 语法校验，坏文件不会被固化成 yml。
+- **`AuthFileName` 旧常量名保留**：仅文件名默认值改为 `auth.yml`，常量名不改以缩小爆炸半径。
+
+### 真机验收
+
+1. `dotnet build modules/apps/cli/JoinCode.csproj -c Debug` 成功；用真实 `~/.jcc/settings.json` 启动 `jcc.exe -p "hi"`，首次读取自动生成 `~/.jcc/settings.yml`（旧 json 保留），内容为合法 YAML（`models: []` 等空容器缩进正确）。
+2. `jcc.exe tool call system model_search --query test` 读取迁移后的 `settings.yml` 成功，不再出现 YAML 语法错误。
+3. `ConfigFileFormatMigrationTests` 三个真实文件系统用例：旧 json 迁移并保留、写入读回同值、坏 yml 不改写。
+4. 回归：guard_config_tests 1398 通过；guard_security_tests、guard_hooks_tests、composition_tests、NativeTui.Host.Tests 全绿；engine/hub/composition/cli_nodes 均编译通过。

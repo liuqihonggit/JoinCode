@@ -2,14 +2,14 @@ namespace JoinCode.Gui.Tests.WebHost;
 
 /// <summary>
 /// TASK066 C8 <c>sessionReferenceResolver/candidates</c> + <c>credentials/*</c> + <c>llm/discoverModels</c> 测试：
-/// @ 菜单列出同工作区会话（mention/label/时间），模型页密钥写入/移除走共享 auth.json，
+/// @ 菜单列出同工作区会话（mention/label/时间），模型页密钥写入/移除走共享 auth.yml，
 /// 模型发现按协议推导端点与鉴权头。
 /// </summary>
 public sealed class DshReferenceAndCredentialsTests {
     private const string SessionsDir = "/test/sessions";
     private const string JournalDir = "/test/dsh_journal";
     private static readonly string AppDataFolder = Path.Combine(Path.GetTempPath(), "jcc_ref_cred_test", ".jcc");
-    private static readonly string AuthPath = Path.Combine(AppDataFolder, "auth.json");
+    private static readonly string AuthPath = Path.Combine(AppDataFolder, "auth.yml");
     private static readonly string WorkA = Path.Combine(Path.GetTempPath(), "jcc_ref_test", "work_a");
     private static readonly string WorkB = Path.Combine(Path.GetTempPath(), "jcc_ref_test", "work_b");
 
@@ -119,8 +119,8 @@ public sealed class DshReferenceAndCredentialsTests {
             Args(new DshCredentialsSetArgs { Ref = "DEEPSEEK_API_KEY", Value = "sk-gui-secret" }, DshJsonContext.Default.DshCredentialsSetArgs));
         set.Ok.Should().BeTrue(set.Error?.Message);
 
-        var authJson = await fs.ReadAllTextAsync(AuthPath);
-        authJson.Should().Contain("\"deepseek\"", "密钥按引擎供应商键写入共享 auth.json");
+        var authJson = ConfigTextFormat.ToJson(AuthPath, await fs.ReadAllTextAsync(AuthPath));
+        authJson.Should().Contain("\"deepseek\"", "密钥按引擎供应商键写入共享 auth.yml");
         if (OperatingSystem.IsWindows()) {
             authJson.Should().NotContain("sk-gui-secret", "Windows 落盘必须 DPAPI 加密");
         } else {
@@ -181,7 +181,7 @@ public sealed class DshReferenceAndCredentialsTests {
         unset.Ok.Should().BeFalse("环境变量遮蔽已存密钥，删除已存密钥也不会改变生效密钥");
         unset.Error?.Code.Should().Be("credentials/rejected");
         unset.Error?.Message.Should().Contain("DEEPSEEK_API_KEY");
-        var authJson = await fs.ReadAllTextAsync(AuthPath);
+        var authJson = ConfigTextFormat.ToJson(AuthPath, await fs.ReadAllTextAsync(AuthPath));
         authJson.Should().Contain("\"deepseek\"", "拒绝移除时不得改动已存密钥");
     }
 

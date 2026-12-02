@@ -26,6 +26,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/dtot/**/*.yml" LogicalName="JoinCode.Prompts.DTot.%(Filename)%(Extension)" />
     <!-- MCP 工具返回的提示词（PromptTemplates）同样属于模板类，复用 Templates 前缀 -->
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/mcp/**/*.yml" LogicalName="JoinCode.Prompts.Templates.%(Filename)%(Extension)" />
+    <!-- guard 命令目录规则数据（只读命令/Git 子命令/内部路径模式） -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/commands.yml" LogicalName="JoinCode.Guard.commands.yml" />
     <!-- D-ToT 状态机/策略定义（机器执行逻辑，与提示词目录分离）— DSG055 §8.1 -->
     <EmbeddedResource Include="$(RepoRoot)resources/dtot/**/*.yml" LogicalName="JoinCode.DToT.%(Filename)%(Extension)" />
   </ItemGroup>

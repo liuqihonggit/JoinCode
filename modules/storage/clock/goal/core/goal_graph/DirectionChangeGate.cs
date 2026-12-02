@@ -13,6 +13,7 @@ internal sealed class DirectionChangeGate {
     private readonly DToTPolicy _policy;
     private readonly string _nodeId;
     private readonly ILogger? _logger;
+    private readonly DToTTextCatalog _texts;
     private bool _authorized;
 
     /// <summary>初始化换向门。</summary>
@@ -20,11 +21,13 @@ internal sealed class DirectionChangeGate {
     /// <param name="policy">换向门策略。</param>
     /// <param name="nodeId">发起换向的节点 id。</param>
     /// <param name="logger">可选日志记录器。</param>
-    public DirectionChangeGate(GraphExecutionContext context, DToTPolicy policy, string nodeId, ILogger? logger) {
+    /// <param name="texts">用户可见文案；为空时用内嵌默认。</param>
+    public DirectionChangeGate(GraphExecutionContext context, DToTPolicy policy, string nodeId, ILogger? logger, DToTTextCatalog? texts = null) {
         _context = context;
         _policy = policy;
         _nodeId = nodeId;
         _logger = logger;
+        _texts = texts ?? DToTTextCatalog.Default;
     }
 
     /// <summary>本节点执行内是否已声明根因 artifact。</summary>
@@ -45,25 +48,22 @@ internal sealed class DirectionChangeGate {
 
         if (_policy.RequireRootCause && string.IsNullOrWhiteSpace(rootCause)) {
             throw new InvalidOperationException(
-                "[DTOT-DIRECTION-CHANGE] 换向被拒绝：缺少根因（rootCause 为空）。" +
-                "处置：先用证据解析当前方向为何受阻，再声明新方向；禁止遇到阻力直接换搜索空间。");
+                $"[DTOT-DIRECTION-CHANGE] {_texts.Get("direction_change_missing_root_cause")}");
         }
 
         if (string.IsNullOrWhiteSpace(obstacle)) {
             throw new InvalidOperationException(
-                "[DTOT-DIRECTION-CHANGE] 换向被拒绝：缺少受阻事实（obstacle 为空）。" +
-                "处置：写明具体卡在哪一步、哪个断言/测试/文件。");
+                $"[DTOT-DIRECTION-CHANGE] {_texts.Get("direction_change_missing_obstacle")}");
         }
 
         if (string.IsNullOrWhiteSpace(whyNewDirectionAvoidsIt)) {
             throw new InvalidOperationException(
-                "[DTOT-DIRECTION-CHANGE] 换向被拒绝：未说明新方向为何能绕开根因（whyNewDirectionAvoidsIt 为空）。");
+                $"[DTOT-DIRECTION-CHANGE] {_texts.Get("direction_change_missing_new_direction")}");
         }
 
         if (evidenceRefs is null || evidenceRefs.Count == 0 || evidenceRefs.All(string.IsNullOrWhiteSpace)) {
             throw new InvalidOperationException(
-                "[DTOT-DIRECTION-CHANGE] 换向被拒绝：缺少受阻证据引用（evidenceRefs 为空）。" +
-                "处置：至少给出一条可核验证据（失败节点 id、重试次数、出错文件:行）。");
+                $"[DTOT-DIRECTION-CHANGE] {_texts.Get("direction_change_missing_evidence_refs")}");
         }
 
         // 确定性受阻门槛：换向只允许发生在「确定奇异点」——同一 obstacle 已出现过一次，
@@ -73,17 +73,21 @@ internal sealed class DirectionChangeGate {
         var anyNodeFailed = _context.FailedCount > 0;
         if (!repeatedObstacle && !nodeRetried && !anyNodeFailed) {
             throw new InvalidOperationException(
-                "[DTOT-DIRECTION-CHANGE] 换向被拒绝：缺少确定性受阻证据（obstacle 未重复、本节点未失败重试、图中无失败节点）。" +
-                "处置：先在原方向完成一次可判定尝试并保留失败证据，再考虑换向。");
+                $"[DTOT-DIRECTION-CHANGE] {_texts.Get("direction_change_missing_blocking_evidence")}");
         }
 
         if (_context.DirectionChanges.Count >= _policy.MaxDirectionChanges) {
             _context.DirectionChangeLimitExceeded = true;
             _context.CoordinatorTerminated = true;
-            _logger?.LogWarning("[DTOT-DIRECTION-CHANGE] 换向次数超限 {Used}/{Max}，终止循环转用户确认", _context.DirectionChanges.Count, _policy.MaxDirectionChanges);
+            _logger?.LogWarning(
+                "[DTOT-DIRECTION-CHANGE] {Message}",
+                _texts.Render("direction_change_limit_log",
+                    ("used", _context.DirectionChanges.Count.ToString()),
+                    ("max", _policy.MaxDirectionChanges.ToString())));
             throw new InvalidOperationException(
-                $"[DTOT-DIRECTION-CHANGE] 换向次数超限（{_context.DirectionChanges.Count}/{_policy.MaxDirectionChanges}）：" +
-                "已终止本轮循环，请在下一轮向用户说明受阻根因并请求确认新方向。");
+                "[DTOT-DIRECTION-CHANGE] " + _texts.Render("direction_change_limit_exceeded",
+                    ("used", _context.DirectionChanges.Count.ToString()),
+                    ("max", _policy.MaxDirectionChanges.ToString())));
         }
 
         var change = new DirectionChange(_nodeId, obstacle, rootCause, whyNewDirectionAvoidsIt, _context.DirectionChanges.Count + 1, [.. evidenceRefs]);
@@ -103,7 +107,6 @@ internal sealed class DirectionChangeGate {
         }
 
         throw new InvalidOperationException(
-            $"[DTOT-DIRECTION-CHANGE] 动态{action}被拒绝：换向必须先调用 BeginDirectionChange 产出根因 artifact。" +
-            "处置：在节点输出中给出 Obstacle/RootCause/WhyNewDirection，再改图。");
+            "[DTOT-DIRECTION-CHANGE] " + _texts.Render("direction_change_not_authorized", ("action", action)));
     }
 }

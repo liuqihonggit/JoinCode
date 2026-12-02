@@ -113,17 +113,4 @@ public static partial class StringKey {
     public const string RemovePersistedAuthConfigFailedLog = "RemovePersistedAuthConfigFailedLog";
     public const string DisposeAuthProviderErrorLog = "DisposeAuthProviderErrorLog";
     public const string DisposeTimeoutOrFailedLog = "DisposeTimeoutOrFailedLog";
-
-    // === PromptTemplates ===
-    public const string AnalyzeBugsPrompt = "AnalyzeBugsPrompt";
-    public const string AnalyzeOptimizePrompt = "AnalyzeOptimizePrompt";
-    public const string AnalyzeSecurityPrompt = "AnalyzeSecurityPrompt";
-    public const string AnalyzeGeneralPrompt = "AnalyzeGeneralPrompt";
-    public const string WorkflowExecutePrompt = "WorkflowExecutePrompt";
-    public const string PlanCreateAndExecutePrompt = "PlanCreateAndExecutePrompt";
-    public const string GenerateCodePrompt = "GenerateCodePrompt";
-    public const string AnalyzeCodePrompt = "AnalyzeCodePrompt";
-    public const string ChatPrompt = "ChatPrompt";
-    public const string ClearHistoryPromptMode = "ClearHistoryPromptMode";
-    public const string GetHistoryPromptModeUnavailable = "GetHistoryPromptModeUnavailable";
 }

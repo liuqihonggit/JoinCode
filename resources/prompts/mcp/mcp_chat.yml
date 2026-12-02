@@ -1,0 +1,28 @@
+name: mcp_chat
+kind: template
+category: mcp
+description: MCP 对话提示词
+version: 1
+params:
+  - message
+blocks:
+  en: |-
+    [Prompt Mode] Chat request
+
+    User message: {{message}}
+
+    Please provide a helpful response based on the message content. In chat mode, you can:
+    1. Answer technical questions
+    2. Provide suggestions and best practices
+    3. Explain concepts and principles
+    4. Assist with problem solving
+  zh: |-
+    [提示词模式] 对话请求
+
+    用户消息: {{message}}
+
+    请根据消息内容提供有帮助的回复。在对话模式下，你可以:
+    1. 回答技术问题
+    2. 提供建议和最佳实践
+    3. 解释概念和原理
+    4. 协助解决问题

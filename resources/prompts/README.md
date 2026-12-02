@@ -5,7 +5,7 @@
 > 本文件由 `non_deliverables_tools/scripts/Sync-CatalogDocs.py` 生成，CI 会校验是否过期。
 
 <!-- BEGIN GENERATED: prompts -->
-共 78 个提示词。
+共 87 个提示词。
 
 | name | kind | category | params | 文件 |
 |---|---|---|---|---|
@@ -84,6 +84,15 @@
 | `dream_consolidation` | template | dream | memory_root, dir_exists_guidance, transcript_dir, entrypoint_name, max_entrypoint_lines, extra | [templates/dream/dream_consolidation.yml](templates/dream/dream_consolidation.yml) |
 | `extract_memories` | template | memory | opener, auto_only_intro, combined_intro, types_section, what_not_to_save, combined_extra_rule, how_to_save, new_message_count, existing_memories, existing_manifest, file_read_tool, file_edit_tool, file_write_tool, grep_tool, glob_tool, bash_tool, agent_tool, frontmatter_example | [templates/memory/extract_memories.yml](templates/memory/extract_memories.yml) |
 | `magic_docs` | template | memory | doc_path, doc_contents, doc_title, file_edit_tool, custom_instructions_section, custom_instructions | [templates/memory/magic_docs.yml](templates/memory/magic_docs.yml) |
+| `mcp_analyze_bugs` | template | mcp | - | [mcp/mcp_analyze_bugs.yml](mcp/mcp_analyze_bugs.yml) |
+| `mcp_analyze_code` | template | mcp | analysis_type, analysis_prompt, code | [mcp/mcp_analyze_code.yml](mcp/mcp_analyze_code.yml) |
+| `mcp_analyze_general` | template | mcp | - | [mcp/mcp_analyze_general.yml](mcp/mcp_analyze_general.yml) |
+| `mcp_analyze_optimize` | template | mcp | - | [mcp/mcp_analyze_optimize.yml](mcp/mcp_analyze_optimize.yml) |
+| `mcp_analyze_security` | template | mcp | - | [mcp/mcp_analyze_security.yml](mcp/mcp_analyze_security.yml) |
+| `mcp_chat` | template | mcp | message | [mcp/mcp_chat.yml](mcp/mcp_chat.yml) |
+| `mcp_generate_code` | template | mcp | requirement | [mcp/mcp_generate_code.yml](mcp/mcp_generate_code.yml) |
+| `mcp_plan_create_execute` | template | mcp | task | [mcp/mcp_plan_create_execute.yml](mcp/mcp_plan_create_execute.yml) |
+| `mcp_workflow_execute` | template | mcp | task | [mcp/mcp_workflow_execute.yml](mcp/mcp_workflow_execute.yml) |
 | `plan_execution` | template | plan | tool_categories | [templates/plan/plan_execution.yml](templates/plan/plan_execution.yml) |
 | `prompt_suggestion` | template | system | - | [templates/system/prompt_suggestion.yml](templates/system/prompt_suggestion.yml) |
 | `session_memory` | template | memory | notes_path, current_notes, file_edit_tool, max_section_length | [templates/memory/session_memory.yml](templates/memory/session_memory.yml) |

@@ -19,7 +19,7 @@
 
 ## 文案块（texts.yml）
 
-共 18 块：
+共 33 块：
 
 - `supplement_prefix`
 - `history_evidence_empty`
@@ -39,6 +39,21 @@
 - `echo_header`
 - `echo_reason`
 - `echo_footer`
+- `probe_completion_no_keywords`
+- `probe_completion_git`
+- `probe_completion_no_dirs`
+- `probe_completion_scan`
+- `probe_defect_no_keywords`
+- `probe_defect_git`
+- `probe_defect_scan`
+- `direction_change_missing_root_cause`
+- `direction_change_missing_obstacle`
+- `direction_change_missing_new_direction`
+- `direction_change_missing_evidence_refs`
+- `direction_change_missing_blocking_evidence`
+- `direction_change_limit_exceeded`
+- `direction_change_limit_log`
+- `direction_change_not_authorized`
 
 ## 词表（keywords.yml）
 

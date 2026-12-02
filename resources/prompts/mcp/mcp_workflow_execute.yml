@@ -1,0 +1,32 @@
+name: mcp_workflow_execute
+kind: template
+category: mcp
+description: MCP 工作流执行提示词
+version: 1
+params:
+  - task
+blocks:
+  en: |-
+    [Prompt Mode] Workflow execution request
+
+    Task description: {{task}}
+
+    This is a prompt mode where the MCP server does not actually call AI services, but returns structured prompt information for the LLM to process.
+
+    Suggested approach:
+    1. Analyze task requirements
+    2. Create an execution plan
+    3. Call appropriate tools to complete subtasks
+    4. Integrate results and return to user
+  zh: |-
+    [提示词模式] 工作流执行请求
+
+    任务描述: {{task}}
+
+    这是一个LLM调用MCP工具的提示词模式。在此模式下，MCP服务器不会实际调用AI服务，而是返回结构化的提示词信息供LLM处理。
+
+    建议处理方式:
+    1. 分析任务需求
+    2. 制定执行计划
+    3. 调用相应工具完成子任务
+    4. 整合结果返回给用户

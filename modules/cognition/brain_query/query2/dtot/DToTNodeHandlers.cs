@@ -176,7 +176,7 @@ internal static class DToTNodeHandlers {
             var history = await context.Probes.SearchHistoryAsync(input, ct).ConfigureAwait(false);
             state.Facts[DToTFacts.HistoryHits] = FactValue.FromInt(history.TotalHits);
             state.Facts[DToTFacts.HistorySources] = FactValue.FromString(history.Sources);
-            state.Facts[DToTFacts.HistoryEvidence] = FactValue.FromString(context.Texts.HistoryEvidence(history));
+            state.Facts[DToTFacts.HistoryEvidence] = FactValue.FromString(DToTTextComposer.HistoryEvidence(context.Texts, history));
             state.Facts[DToTFacts.IsNewTask] = FactValue.FromBool(history.TotalHits == 0);
             foreach (var hit in history.Hits) {
                 state.Evidence.Add(new EvidenceRecord(context.Node.Id, hit.Source, hit.Query, hit.HitCount, hit.TopRefs));
@@ -263,7 +263,7 @@ internal static class DToTNodeHandlers {
 
             state.S3Turns++;
             return Task.FromResult(DToTNodeOutcome.Suspend(
-                context.Texts.Clarify(state.Facts, context.ClarifyQuestions, retry: true)));
+                DToTTextComposer.Clarify(context.Texts, state.Facts, context.ClarifyQuestions, retry: true)));
         }
 
         private DToTNodeOutcome AskOrDefault(DToTNodeExecutionContext context, DToTRunState state) {
@@ -273,7 +273,7 @@ internal static class DToTNodeHandlers {
             }
 
             state.S3Turns++;
-            return DToTNodeOutcome.Suspend(context.Texts.Clarify(state.Facts, context.ClarifyQuestions, retry));
+            return DToTNodeOutcome.Suspend(DToTTextComposer.Clarify(context.Texts, state.Facts, context.ClarifyQuestions, retry));
         }
 
         private static void Apply(DToTNodeExecutionContext context, IntentKind intent, string reason, bool parseOk) {
@@ -298,7 +298,7 @@ internal static class DToTNodeHandlers {
             var state = context.State;
             var isNewTask = DToTFactValues.GetBool(state.Facts, DToTFacts.IsNewTask);
             var hasEvidence = state.Evidence.Any(item => item.TopRefs.Length > 0);
-            var checklist = context.Texts.Checklist(state.Facts, state.Evidence);
+            var checklist = DToTTextComposer.Checklist(context.Texts, state.Facts, state.Evidence);
             // 回边全局只允许 1 次：补检索后仍无证据时强制判定信息充分，避免原地打转
             var sufficient = isNewTask || hasEvidence || state.BackEdgeCount >= 1;
             state.Facts[DToTFacts.EchoChecklist] = FactValue.FromString(checklist);

@@ -197,7 +197,8 @@ internal sealed class DToTStateMachine {
     }
 
     private string BuildEchoText(IReadOnlyDictionary<string, FactValue> facts) =>
-        _texts.Echo(
+        DToTTextComposer.Echo(
+            _texts,
             DToTFactValues.GetString(facts, DToTFacts.EchoChecklist),
             DToTFactValues.GetString(facts, DToTFacts.IntentReason));
 

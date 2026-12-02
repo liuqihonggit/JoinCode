@@ -32,11 +32,11 @@ public sealed class DToTGraphLoaderTests {
         await using var fileSystem = new IOFileSystem();
         var catalog = DToTGraphLoader.LoadConfigured(fileSystem);
 
-        catalog.Graph.Entry.Should().Be(DToTNodes.Receive);
+        catalog.Graph.Entry.Should().Be("dtot.receive");
         catalog.Graph.Nodes.Should().HaveCount(8);
         catalog.Graph.Nodes.Keys.Should().BeEquivalentTo(new[] {
-            DToTNodes.Receive, DToTNodes.CheckHistory, DToTNodes.VerifyCompletion,
-            DToTNodes.ClarifyIntent, DToTNodes.VerifyDefect, DToTNodes.ClarifyFallback, DToTNodes.Echo, DToTNodes.Dispatch,
+            "dtot.receive", "dtot.check.history", "dtot.verify.completion",
+            "dtot.clarify.intent", "dtot.verify.defect", "dtot.clarify.fallback", "dtot.echo", "dtot.dispatch",
         });
         catalog.Graph.Budget.TotalMs.Should().Be(6000);
         catalog.Graph.Budget.MaxTurnsAtS3.Should().Be(2);
@@ -65,7 +65,8 @@ public sealed class DToTGraphLoaderTests {
               clarify_evidence_footer: "\n证据：{{evidence}}"
             """, "test");
 
-        var rendered = texts.Clarify(
+        var rendered = DToTTextComposer.Clarify(
+            texts,
             new Dictionary<string, FactValue>(StringComparer.Ordinal) { [DToTFacts.HistoryEvidence] = FactValue.FromString("E") },
             "问题",
             retry: true);

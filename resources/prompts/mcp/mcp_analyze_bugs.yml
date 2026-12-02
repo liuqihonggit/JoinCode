@@ -1,0 +1,10 @@
+name: mcp_analyze_bugs
+kind: template
+category: mcp
+description: MCP 分析提示词：bug 排查
+version: 1
+blocks:
+  en: |-
+    Analyze potential bugs and issues in the code
+  zh: |-
+    分析代码中的潜在bug和问题

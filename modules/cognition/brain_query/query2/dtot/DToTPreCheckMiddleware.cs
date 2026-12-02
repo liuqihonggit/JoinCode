@@ -80,7 +80,7 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
             }
 
             var probes = ProbeExecutorOverride
-                ?? new DToTProbeExecutor(Environment.CurrentDirectory, _gitCommandRunner, _fileSystem, catalog.Keywords);
+                ?? new DToTProbeExecutor(Environment.CurrentDirectory, _gitCommandRunner, _fileSystem, catalog.Keywords, catalog.Texts);
             var machine = new DToTStateMachine(
                 catalog.Graph, probes, ResolveQuestions(), catalog.Texts, catalog.Keywords);
 

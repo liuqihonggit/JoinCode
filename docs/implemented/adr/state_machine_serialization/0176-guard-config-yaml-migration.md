@@ -211,3 +211,19 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 2. `[Reflection.Assembly]::LoadFrom(artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll).GetManifestResourceNames()` → 含 `JoinCode.Guard.command_flags.yml`。
 3. `jcc mcp_call bash {"command":"file --brief AGENTS.md"}` → exit 0；`{"command":"find . -maxdepth 0 -name AGENTS.md -exec echo {} +"}` → exit 0；`{"command":"find . -maxdepth 0 -delete"}` → exit 0（MCP `bash` 非交互路径不经过只读检测层，为既有行为；行为与迁移前一致，等价性由第 1 项保证）。
 4. 回归：Guard.Security.Tests 1355 通过（覆盖各命令标志白名单的正反用例）；Guard.Config.Tests 1417 通过（含新增 6 个 `CommandFlagData` 契约用例）；JoinCode 编译 0 警告 0 错误。
+
+### Git 内部路径前缀与删除命令集合 yml 化（2026-12-02）
+
+`PsGitSafety.GitInternalPrefixes`（head/objects/refs/hooks，bare-repo 攻击向量）与 `PathCaseSensitiveGuard.DeleteCommands`（rm/del/erase/Remove-Item/rmdir/rd）从代码迁到 `resources/guard/commands.yml`，由 `GuardCommandData` 解析（Abstractions.Primitives.Utils）。两个新字段走 `ToRequiredSet`：缺键或空表直接抛 `[YAML-PARSE]`，避免安全集合静默变空。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `commands.yml` 新增 `git_internal_prefixes` / `destructive_delete_commands`；`GuardCommandData` 增加对应属性 + `ToRequiredSet`（缺键/空表 fail-closed） | `PsGitSafety.MatchesGitInternalPrefix`、`PathCaseSensitiveGuard.Check` | ✅ | ✅ 见下 |
+
+真机验收（真实 `jcc.exe`）：
+
+1. 真实构建产物反射验收：`LoadFrom(artifacts/bin/JoinCode/Debug/net10.0/Abstractions.Primitives.Utils.dll).GuardCommandData.Default` → `GitInternalPrefixes = head,hooks,objects,refs`、`DestructiveDeleteCommands = del,erase,rd,Remove-Item,rm,rmdir`，资源 `JoinCode.Guard.commands.yml` 内嵌存在。
+2. `jcc mcp_call bash {"command":"echo guard-prefix-yml-ok"}` → exit 0，`guard-prefix-yml-ok`（真机可执行文件正常运行）。
+2. `jcc mcp_call bash {"command":"rm .xxx/probecasedir"}`（真实目录 `.xxx/ProbeCaseDir`，仅大小写不同）→ 上游危险分类先拦截：`命令 'rm': 文件删除 — 不可撤回`。记录：MCP `bash` 链路在 `DangerousCommandProtectionMiddleware` 前即被拒，`PathCaseSensitiveGuard` 在该链路不可达（既有行为）；其命令集合由 `Guard.Security.Tests` 的 `PathCaseSensitiveGuardTests` 覆盖。
+3. `PsGitSafety` 在本仓库当前无任何调用方（`IsGitInternalPathPS`/`IsDotGitPathPS` 仅自身定义），故无真机路径可触发；数据迁移由 `GuardCommandData` 加载期校验 + 编译期 0 警告保证。
+4. 回归：Guard.Security.Tests 1355 通过；Guard.Security 编译 0 警告 0 错误；JoinCode 真机可执行文件编译 0 警告 0 错误。

@@ -15,14 +15,11 @@ public sealed record PathCaseGuardResult(bool Blocked, string? SuggestedPath, st
 /// 防御 Windows 大小写不敏感文件系统导致的误删(如 rm src/ 误删 SRC/)
 /// </summary>
 public sealed class PathCaseSensitiveGuard {
-    private static readonly FrozenSet<string> DeleteCommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "rm",
-        "del",
-        "erase",
-        "Remove-Item",
-        "rmdir",
-        "rd");
+    /// <summary>
+    /// 删除类命令 — 委托 <c>resources/guard/commands.yml</c> 的 <c>destructive_delete_commands</c>
+    /// </summary>
+    private static readonly FrozenSet<string> DeleteCommands =
+        JoinCode.Abstractions.Utils.GuardCommandData.Default.DestructiveDeleteCommands;
 
     /// <summary>
     /// 检查命令的路径大小写是否与文件系统一致

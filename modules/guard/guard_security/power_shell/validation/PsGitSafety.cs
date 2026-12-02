@@ -12,10 +12,11 @@ namespace JoinCode.Guard.Security.PowerShell;
 /// </summary>
 public static partial class PsGitSafety {
     /// <summary>
-    /// Git 内部路径前缀（bare-repo 攻击向量）— FrozenSet 精确匹配 O(1) + 前缀匹配 O(n)
+    /// Git 内部路径前缀（bare-repo 攻击向量）— 委托 <c>resources/guard/commands.yml</c> 的 <c>git_internal_prefixes</c>
+    /// <para>FrozenSet 精确匹配 O(1) + 前缀匹配 O(n)</para>
     /// </summary>
-    private static readonly FrozenSet<string> GitInternalPrefixes = FrozenSet.Create(
-        "head", "objects", "refs", "hooks");
+    private static readonly FrozenSet<string> GitInternalPrefixes =
+        JoinCode.Abstractions.Utils.GuardCommandData.Default.GitInternalPrefixes;
 
     /// <summary>
     /// 判断参数（原始 PS 参数文本）是否解析为 cwd 中的 git-internal 路径。

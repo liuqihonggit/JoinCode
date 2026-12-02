@@ -1,7 +1,7 @@
 # TASK163 睡眠唤醒：活跃时长预算、决策送达与前台可停
 
-> 状态：**已完成**（P0–P3 主路径已落地；真机睡眠验收与 TUI/GUI 真机交互作为后续观测项，见 §9）
-> 决策依据: [ADR 0175](../adr/0175-sleep-resume-active-runtime.md)
+> 状态：**已完成**（P0–P3 主路径已落地；2026-12-03 补齐六条需求复查的三处缺口：未送达兜底 / GUI 睡眠旁白 / 面板三类任务覆盖；真机睡眠验收与 TUI 面板耗时作为后续项，见 §9）
+> 决策依据: [ADR 0177](../adr/0177-sleep-resume-active-runtime.md)
 > 上游: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)
 > 关联: [ADR 0171](../adr/0171-background-event-wakeup-to-host.md)、[ADR 0172](../adr/0172-execution-ownership-background.md)、[ADR 0173](../adr/0173-tool-execution-semantics-registry.md)
 
@@ -66,7 +66,9 @@
 - TUI `EngineSession` / CLI `BridgeServeCommand` 把 `ISystemActuatorRegistry` 注入泵，Shell 任务进入同一后台任务面板，`x` 可直接掐死。
 - TUI 注册 `IAgentWakeTarget`：新增 `TuiAgentWakeTarget`，`EngineSession` 在构造 client 后注册、每轮开始按当前会话 ID 重新登记（应对 `/clear` 换代）；空闲时后台事件可直接开一轮叫醒主代理。
 - `/tasks kill` 停止 Shell 任务成功后，经 `IAgentWakeTarget` / `ISteerInputMailbox` 回灌"用户已取消"，主代理不再继续等一个已被杀掉的进程。
-- 未做：GUI `DshJobService` 接 Shell。
+- GUI `DshJobService` 接 Shell（2026-12-03 补齐）：门面增加 `GetBackgroundShellTasksAsync` / `StopBackgroundShellTaskAsync`
+  接 `SessionToolMap`，三类任务进同一张表；`shell` 用 `kind=bash`（前端已知取值），
+  停止按会话归属校验，跨会话拒绝。`SessionToolMap.TryStop` 负责按实例键杀进程树并记 `user_cancelled`。
 
 ### P3 用户感知与观测（主路径完成）
 
@@ -79,7 +81,7 @@
 
 ```
 docs/proposed/
-├── adr/0175-sleep-resume-active-runtime.md                    [新增] 决策
+├── adr/0177-sleep-resume-active-runtime.md                    [新增] 决策
 └── task/TASK163-sleep-resume-active-runtime.md                [新增] 本文件
 
 modules/abstractions/abstractions_primitives_clock/src/
@@ -187,7 +189,10 @@ modules/cognition/hands_tool_handlers_tests/session_tool_map/    [修改] 假时
 
 1. **真机睡眠验收（唯一必须由用户配合的项）**：合盖 ≥30 分钟，确认唤醒无 `<tool-expired>`、无进程被杀、TUI 出现"检测到系统睡眠"旁白。
 2. **TUI 唤醒真机验证**：`TuiAgentWakeTarget` 已注册并编译通过，但尚未在真机观察后台事件能开一轮；需要实际跑长任务并等事件。
-3. **GUI `DshJobService` 接 Shell**：GUI 面板目前只覆盖 agent + `tooltask-*`，Shell 后台任务尚未进入 GUI 面板。
-4. **TUI 面板耗时字段**：面板当前只显示"运行中"状态，不显示活跃/挂起时长；如需要，得先扩展后台任务协议（当前 `BackgroundTaskEntry` 无 elapsed 字段）。
+3. ~~GUI `DshJobService` 接 Shell~~ —— 已补齐（2026-12-03，见 P2 末条与 ADR 0177 §9.3）。
+4. **TUI 面板耗时字段**：面板当前只显示"运行中"状态，不显示活跃/挂起时长。
+   需要扩展后台任务桥协议（`BackgroundTaskEntry` 无 elapsed 字段）。**本轮未做**：
+   面板不显示数字就不会让人读错时长（需求⑤的"会误会"指的是读到错误的 3 小时），
+   而改 IPC 协议的成本与这个收益不匹配。GUI 面板已显示"活跃 X（其中睡眠 Y 未计入）"。
 5. **`killed_without_decision` 指标**：送达门控落地后不存在"未决策即杀"路径，因此未单列；若未来加入超时强制终止，再补该计数。
 

@@ -271,7 +271,16 @@ internal sealed class DshTurnRunner {
                 } else if (evt.Type == ChatStreamEventType.AgentStarted || evt.Type == ChatStreamEventType.AgentFinished) {
                     await PublishAgentEventsAsync(sessionId, agents, evt);
                 } else if (evt.Type == ChatStreamEventType.SystemNotice) {
+                    // 引擎的轮内系统提示（睡眠旁白、工具运行时告警等）原先只写日志 = 用户看不到。
+                    // 投影成 session/notice 投给前端；不进模型上下文，也不占轮次（ADR 0177 需求⑤）。
                     GuiDiag.Log($"[DSH-WEB] turn system notice session={sessionId}: {evt.Content}");
+                    if (!string.IsNullOrWhiteSpace(evt.Content)) {
+                        await _services.Streams.PublishAsync(sessionId, "session/notice", new DshSessionNoticeData {
+                            Level = "info",
+                            Source = "engine",
+                            Text = evt.Content,
+                        });
+                    }
                 } else if (evt.Type == ChatStreamEventType.ToolCallEnd || evt.Type == ChatStreamEventType.ToolCallStart) {
                     if (evt.Type == ChatStreamEventType.ToolCallStart) {
                         await ObserveChangeAsync(changes, evt, cancellationToken);

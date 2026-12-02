@@ -6,6 +6,34 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public static class BackgroundEventTexts {
     /// <summary>
+    /// 睡眠/挂起缺口的人读时长（<c>3小时12分钟</c> / <c>42分钟</c> / <c>30秒</c>）— 旁白与摘要共用（ADR 0177）
+    /// </summary>
+    /// <param name="gap">检测到的时间缺口</param>
+    /// <returns>中文时长文本</returns>
+    public static string SleepGap(TimeSpan gap) {
+        var totalMinutes = (int)gap.TotalMinutes;
+        var hours = totalMinutes / 60;
+        var minutes = totalMinutes % 60;
+        if (hours > 0)
+            return $"{hours}小时{minutes}分钟";
+        if (minutes > 0)
+            return $"{minutes}分钟";
+        return $"{(int)gap.TotalSeconds}秒";
+    }
+
+    /// <summary>
+    /// 检测到睡眠/挂起后对用户的旁白（ADR 0177 需求⑤）
+    /// <para>
+    /// 必须由 TUI 与 GUI 共用同一份措辞：用户看到"任务已运行 3 小时"时的疑问是同一个，
+    /// 两个界面给两套说法只会让人更不敢信。
+    /// </para>
+    /// </summary>
+    /// <param name="gap">被剔除的时间缺口</param>
+    /// <returns>旁白文本</returns>
+    public static string SuspendedNotice(TimeSpan gap) =>
+        $"检测到系统睡眠/挂起 {SleepGap(gap)}：这段时间已从后台任务活跃计时中剔除，正在运行的任务不会因睡眠被判超时。";
+
+    /// <summary>
     /// 用户在前台手动关闭了后台任务 — 主代理必须据此更新计划，而不是继续等一个不会出结果的任务
     /// </summary>
     /// <param name="kind">任务类别（fork / teammate / subagent / shell）</param>

@@ -1,6 +1,6 @@
-# ADR 0175: 睡眠/唤醒下的活跃时长口径与处决权约束
+# ADR 0177: 睡眠/唤醒下的活跃时长口径与处决权约束
 
-- 状态: **accepted**（P0/P0.5/P1/P2/P3 主路径已落地；真机睡眠验收作为后续观测项，见 TASK163 §9）
+- 状态: **accepted**（P0/P0.5/P1/P2/P3 主路径已落地；2026-12-03 补齐六条需求复查发现的三处缺口：未送达兜底、GUI 睡眠旁白、面板三类任务覆盖，见 §9；真机睡眠验收仍为后续观测项）
 - 日期: 2026-12-02
 - 决策者: 用户（口径：睡眠不消费运行预算；唤醒后由发起任务的 AI 决策是否终止；用户必须看得见"AI 已知情"；用户必须能在前台掐死后台任务）
 - 上游: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)
@@ -115,3 +115,67 @@ TUI 面板与 CLI bridge 通过 `ISystemActuatorRegistry` 注入泵；`/tasks ki
 ## 8. 未决数值
 
 `HardLimit` 30min（活跃）、`GracePeriod` 2min（活跃）、`SuspendThreshold` 60s —— 均为可配默认，需真机睡眠验证后拍板。
+
+## 9. 六条需求的落地对账（2026-12-03）
+
+按"每条承诺各走一遍实现"复查，发现三处**不报错但没真正做到**的地方，已逐条补上。
+
+| # | 需求 | 落地状态 | 证据 |
+|---|---|---|---|
+| 1 | 运行时长的保护；没有历史记录时怎么办 | ✅ | `ActiveRuntimeClock` 双判据识别缺口，活跃不增；`ToolDurationHistory` 落盘跨会话存活，无样本回退 3min 并写明"本次结束后会被记住" |
+| 2 | 时间倒退屏蔽 | ✅ | `AdvanceCore` 中 `wallDelta < 0` 只累加 `WallRollbacks`，活跃与预算都不动 |
+| 3 | 让发起任务的 AI 决策是否终止 | ✅ | 硬上限先投递归底提醒，带送达回执；只有 `Delivered` 才在宽限后处决 |
+| 4 | 为避免卡死有哪些工作 | ✅（本轮补齐） | 睡眠恢复对账 `ReapDeadProcesses`；停止失败不谎报；**未送达兜底**（见 9.1） |
+| 5 | 主动告知用户"AI 已感知" | ✅（本轮补齐 GUI） | TUI 与 GUI 共用 `BackgroundEventTexts.SuspendedNotice`；GUI 经 `session/notice` 广播（见 9.2） |
+| 6 | 用户可从前台掐死后台任务 | ✅（本轮补齐覆盖面） | TUI/CLI 泵 + GUI 面板都覆盖 fork/teammate/shell/托管工具四类（见 9.3） |
+
+### 9.1 未送达兜底：结束"永不处决"（缺口 A）
+
+`DecisionDelivered=false` 时"绝不静默处决"没有上界：会话已关闭、唤醒目标不存在、通知器缺失这三种情况，
+条目只会每 2 分钟活跃重投一次提醒，进程一直跑到机器重启 —— **防卡死的设计反过来成了卡死来源**。
+
+- 新增 `UndeliveredFallback`（默认 **60 分钟活跃**）：首次发提醒时记下未送达起点，送达即清空；
+- 未送达且超窗 → 进 `SessionToolHardLimits.ToKillUndelivered`（与"决策后到期"的 `ToKill` 分开）；
+- 处决前写 warning 日志（窗口 / 工具 / 实例 / PID / 会话），并单独记 `hard_killed_undelivered`，
+  让"通道坏了"与"主代理看过提醒后仍选择继续等"在事后能分开读；
+- 睡眠不消耗这个窗口（按活跃时长），`shell_background_extend` 续期会重置它。
+
+为什么不算"静默处决"：这条路径只有在线路确实断了（重投 N 次都送不出去）时才走到，
+而且它留下的痕迹（warning + 独立计数）比"机器被一个孤儿进程占着"更容易被运维发现。
+
+### 9.2 GUI 睡眠旁白（缺口 B）
+
+TUI 在 `EngineSession` 订阅 `Clock.SuspendedDetected` 并上屏；GUI 里此前一条订阅都没有，
+用户在 GUI 里睡醒后什么提示都收不到，只能看着"任务已运行 3 小时"猜是不是要超时了。
+
+- 措辞收敛到 `BackgroundEventTexts.SuspendedNotice/SleepGap`：同一个疑问不该在两个界面得到两套说法；
+- `IJccChatSession.SuspendedDetected`（默认空实现）→ `JccChatSession` 订阅时钟并转发，`DisposeAsync` 退订；
+- `DshHostServices` 广播 `session/notice` 到所有打开的会话（用户可能已经切走了）；
+  重复 `AttachEngine` 先解绑旧引擎，避免同一件事播两遍；
+- `DshTurnRunner` 的 `SystemNotice` 分支不再只写日志 —— 轮内睡眠/运行时告警终于能被前端看到；
+- 面板同时把睡眠写进每一行：`已运行 10m0s（其中睡眠/挂起 3h0m 未计入）`。
+  低于一个 tick（5s）的差值只是"墙钟比活跃多走了一点"的噪声，不展示。
+
+### 9.3 前台面板覆盖三类任务（缺口 C）
+
+面板原先各覆盖一半：TUI 只列 fork/teammate/shell（看不到 0173 的托管工具任务），
+GUI 只列后台代理 + 托管工具任务（看不到 shell 进程）。**没有一个界面能停全部。**
+
+- TUI/CLI 任务泵：新增 `BackgroundTaskKinds.Tool` 与 `IToolTaskHost` 注入；快照列 running 的托管任务，
+  停止走 `TryCancel`；已终态的不受理（不能把"本来就结束了"说成"已停止"）；
+- GUI 门面：`GetBackgroundShellTasksAsync` / `StopBackgroundShellTaskAsync` 接 `SessionToolMap`；
+  归因不明的条目也列（宁可多看到一条，也不要"机器上确实在跑但面板永远没有"）；
+  停止与列表同口径按会话校验，跨会话一律拒绝；
+- `SessionToolMap.TryStop`：按实例键杀进程树，计数走 `user_cancelled` 而不是 `decided_stop` ——
+  后者是主代理的决定，混在一起会让"决策权是否交回主代理"这个指标失真；
+- `DshJobService` 三类任务同一张表；shell 用 `kind=bash`（前端已知取值，
+  自造 kind 会被前端过滤，等于又看不见）；`KillAsync` 拆成 agent/tool/shell 三个卫语句分支；
+- `ToolTaskStatusWords.Elapsed` 补小时档：睡眠常以小时计，`180m0s` 会让用户自己换算，
+  正好违背这行文字存在的目的。
+
+### 9.4 仍然剩余
+
+- **真机睡眠验收**：需要一次真实的合盖/唤醒（或 `powercfg` 触发的 S3），当前只有单测与假时钟覆盖；
+- **`HardLimit` / `GracePeriod` / `UndeliveredFallback` 三个数值**：仍为可配默认，等真机观测后拍板；
+- **GUI 侧 `session/notice` 的渲染**：前端是打包的 DSH 客户端，本地无法确认它对自定义事件的表现；
+  面板里的睡眠标注不依赖前端配合，是这一条的兜底可见面。

@@ -1,7 +1,7 @@
 namespace Hands.ToolHandlers.Tests;
 
 /// <summary>
-/// 活跃运行时时钟 — 睡眠/唤醒口径的确定性验证（ADR 0175）
+/// 活跃运行时时钟 — 睡眠/唤醒口径的确定性验证（ADR 0177）
 /// <para>四个场景覆盖两种 QPC 语义（睡眠停走 / 睡眠仍走）与墙钟回拨。</para>
 /// </summary>
 public sealed class ActiveRuntimeClockTests {

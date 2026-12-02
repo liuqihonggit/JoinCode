@@ -11,6 +11,7 @@ global using JoinCode.Abstractions.Configuration;
 global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Exceptions;
 global using JoinCode.Abstractions.Prompts;
+global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Mcp.Registry;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Configuration.Execution;

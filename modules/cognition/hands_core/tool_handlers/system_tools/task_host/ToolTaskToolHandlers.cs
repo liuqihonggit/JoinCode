@@ -133,7 +133,7 @@ public sealed class ToolTaskToolHandlers {
     }
 
     /// <summary>
-    /// 展示用时 — 有睡眠/挂起时写成双口径（ADR 0175），避免用户看到"已运行 3 小时"误以为任务真的跑了这么久
+    /// 展示用时 — 有睡眠/挂起时写成双口径（ADR 0177），避免用户看到"已运行 3 小时"误以为任务真的跑了这么久
     /// </summary>
     private static string FormatElapsed(ToolTaskSnapshot snapshot) =>
         snapshot.Suspended.TotalSeconds < 1

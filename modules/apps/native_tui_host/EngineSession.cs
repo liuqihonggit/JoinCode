@@ -94,11 +94,15 @@ public sealed class EngineSession : IAsyncDisposable {
             // （绕开回合作用域 SubAgentEventChannel 的 idle 丢弃 gap）；两面任一可解析即建泵
             var forkManager = engine.Services.GetService<IForkSubAgentManager>();
             var teammateExecutor = engine.Services.GetService<IInProcessTeammateTaskExecutor>();
-            // ADR 0175: Shell 后台任务也进同一面板 —— 用户能在前台看见并掐死，不必等主代理决定
+            // ADR 0177: Shell 后台任务也进同一面板 —— 用户能在前台看见并掐死，不必等主代理决定
             var shellRegistry = engine.Services.GetService<ISystemActuatorRegistry>();
+            // ADR 0173/0177：托管工具任务是"模型调了个长跑工具、结果还没回来"的那一类，
+            // 不进同一面板的话用户在 TUI 里既看不见也停不掉
+            var toolTaskHost = engine.Services.GetService<IToolTaskHost>();
             BackgroundTaskEventPump? backgroundPump = null;
-            if (forkManager is not null || teammateExecutor is not null || shellRegistry is not null) {
-                backgroundPump = new BackgroundTaskEventPump(forkManager, teammateExecutor, shellRegistry: shellRegistry);
+            if (forkManager is not null || teammateExecutor is not null || shellRegistry is not null || toolTaskHost is not null) {
+                backgroundPump = new BackgroundTaskEventPump(
+                    forkManager, teammateExecutor, shellRegistry: shellRegistry, toolTaskHost: toolTaskHost);
             }
 
             // TUI 需要完整聊天服务 — ChatService 为 null 时无法运行
@@ -136,7 +140,7 @@ public sealed class EngineSession : IAsyncDisposable {
                     cancellationToken: CancellationToken.None).ConfigureAwait(false);
             }
 
-            // ADR 0171 / 0175：TUI 必须登记唤醒目标，否则后台事件恒 NoTarget，主代理永远不会被叫醒决策。
+            // ADR 0171 / 0177：TUI 必须登记唤醒目标，否则后台事件恒 NoTarget，主代理永远不会被叫醒决策。
             // 会话 ID 在 /clear 后会换代，所以在每轮开始前按当前 ChatContextManager.SessionId 重新登记一次。
             var wakeRegistry = engine.Services.GetService<IAgentWakeTargetRegistry>();
             EngineTurnClient? turnClientRef = null;
@@ -179,12 +183,12 @@ public sealed class EngineSession : IAsyncDisposable {
                 await backgroundPump.StartAsync().ConfigureAwait(false);
             }
 
-            // ADR 0175 需求⑤：睡眠恢复要主动告知用户"AI 已感知"——
+            // ADR 0177 需求⑤：睡眠恢复要主动告知用户"AI 已感知"——
             // 否则用户看到"任务已运行 3 小时"会误以为卡死/超时，实际活跃预算只走了几分钟。
             var toolMap = engine.Services.GetService<Services.SystemActuator.SessionToolMap>();
             if (toolMap is not null && backgroundPump is not null) {
                 toolMap.Clock.SuspendedDetected += gap => backgroundPump.PublishSystemNotice(
-                    $"检测到系统睡眠/挂起 {FormatSleepGap(gap)}：这段时间已从后台任务活跃计时中剔除，正在运行的任务不会因睡眠被判超时。");
+                    BackgroundEventTexts.SuspendedNotice(gap));
             }
 
             var session = new EngineSession(engine, client, permissionBridge, askBridge, checker, fastMode, commandCallbacks, backgroundPump);
@@ -315,20 +319,6 @@ public sealed class EngineSession : IAsyncDisposable {
             return new InvalidOperationException(
                 $"API 请求超时（{result.TimeoutMs}ms 无响应）。可按 Esc 打断后重试，或检查网络连接与 API 服务状态。");
         return new InvalidOperationException(result.ErrorMessage ?? "回合执行失败（未知错误）");
-    }
-
-    /// <summary>睡眠缺口 → 人读时长（3小时12分钟 / 42分钟 / 30秒）— 供恢复旁白使用（ADR 0175）</summary>
-    /// <param name="gap">检测到的时间缺口</param>
-    /// <returns>中文时长文本</returns>
-    private static string FormatSleepGap(TimeSpan gap) {
-        var totalMinutes = (int)gap.TotalMinutes;
-        var hours = totalMinutes / 60;
-        var minutes = totalMinutes % 60;
-        if (hours > 0)
-            return $"{hours}小时{minutes}分钟";
-        if (minutes > 0)
-            return $"{minutes}分钟";
-        return $"{(int)gap.TotalSeconds}秒";
     }
 
     /// <summary>释放 — 后台任务泵退订（先于引擎 Host — Actor 释放后事件源消失）+ 取消在途回合（client.Dispose 快速返回）+ 异步释放引擎 Host。</summary>

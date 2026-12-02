@@ -2,7 +2,7 @@ namespace Tools.Handlers.Tests.SessionToolMap;
 
 /// <summary>
 /// 硬上限二次确认与续期（ADR 0172）：越过硬上限先问一次，宽限期后才兜底终止；续期能救回来
-/// <para>ADR 0175：硬上限与宽限期都按活跃时长，睡眠不产生"刚醒就该杀"。</para>
+/// <para>ADR 0177：硬上限与宽限期都按活跃时长，睡眠不产生"刚醒就该杀"。</para>
 /// </summary>
 public sealed class SessionToolMapHardLimitTests {
     [Fact]
@@ -52,7 +52,7 @@ public sealed class SessionToolMapHardLimitTests {
 
         clock.AdvanceBy(map.GracePeriod + TimeSpan.FromSeconds(1));
         var retry = map.CheckHardLimits();
-        retry.ToKill.Should().BeEmpty("未送达主代理时执行层不得静默处决（ADR 0175）");
+        retry.ToKill.Should().BeEmpty("未送达主代理时执行层不得静默处决（ADR 0177）");
         retry.ToWarn.Should().ContainSingle("宽限期后应重试投递");
 
         map.MarkHardLimitDelivery(retry.ToWarn[0], ToolNoticeReceipt.Delivered);
@@ -62,7 +62,7 @@ public sealed class SessionToolMapHardLimitTests {
 
     [Fact]
     public void Sleep_After_Hard_Limit_Warning_Does_Not_Kill_On_Wake() {
-        // 睡前已经发过硬上限提醒，睡 3h 唤醒——旧口径会在唤醒首 tick 直接杀（ADR 0175 要防的就是这个）
+        // 睡前已经发过硬上限提醒，睡 3h 唤醒——旧口径会在唤醒首 tick 直接杀（ADR 0177 要防的就是这个）
         var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
         var map = new Services.SystemActuator.SessionToolMap(null, clock);
         map.Register(Entry());
@@ -116,6 +116,90 @@ public sealed class SessionToolMapHardLimitTests {
         var map = new Services.SystemActuator.SessionToolMap();
 
         map.TryExtend("local_bash_missing", 999_999, TimeSpan.FromMinutes(10)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Undelivered_Beyond_Fallback_Window_Kills_And_Is_Counted_Separately() {
+        // "绝不静默处决"若没有上界，会话已关/无唤醒目标时进程会一直跑到机器重启 —— 防卡死反而成了卡死源
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock) {
+            UndeliveredFallback = TimeSpan.FromMinutes(10),
+        };
+        map.Register(Entry());
+        clock.AdvanceBy(TimeSpan.FromMinutes(31));
+        map.CheckTimeouts();
+
+        var warn = map.CheckHardLimits();
+        map.MarkHardLimitDelivery(warn.ToWarn[0], ToolNoticeReceipt.Undeliverable);
+
+        var beforeCount = JoinCode.Abstractions.Interfaces.BackgroundEventMetrics.Snapshot().HardKilledUndelivered;
+        clock.AdvanceBy(TimeSpan.FromMinutes(11));
+        var result = map.CheckHardLimits();
+
+        result.ToKillUndelivered.Should().ContainSingle("通道坏掉超过兜底窗口，必须留资源上界");
+        result.ToKillUndelivered[0].DecisionDelivered.Should().BeFalse("兜底条目必须是\"没送达过\"的，送达的走 ToKill");
+        result.ToWarn.Should().BeEmpty("已经进入兜底判定，不该再重复投递");
+        result.ToKill.Should().BeEmpty("没送达过，不能走\"决策后到期\"那条路径");
+        // 独立计数 hard_killed_undelivered 由监控循环在真正处决时记（CheckHardLimits 只判定，不执行）
+        JoinCode.Abstractions.Interfaces.BackgroundEventMetrics.Snapshot().HardKilledUndelivered
+            .Should().Be(beforeCount, "纯判定不该产生处决计数 —— 否则每个 tick 都会重复记一次");
+    }
+
+    [Fact]
+    public void Delivered_Warning_Never_Takes_Undelivered_Fallback_Path() {
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock) {
+            UndeliveredFallback = TimeSpan.FromMinutes(10),
+        };
+        map.Register(Entry());
+        clock.AdvanceBy(TimeSpan.FromMinutes(31));
+        map.CheckTimeouts();
+
+        var warn = map.CheckHardLimits();
+        map.MarkHardLimitDelivery(warn.ToWarn[0], ToolNoticeReceipt.Delivered);
+
+        clock.AdvanceBy(TimeSpan.FromMinutes(30));
+        var result = map.CheckHardLimits();
+
+        result.ToKillUndelivered.Should().BeEmpty("送达过的提醒不该被当成通道故障");
+        result.ToKill.Should().ContainSingle("送达后按正常宽限处决");
+    }
+
+    [Fact]
+    public void Undelivered_Fallback_Is_Not_Consumed_By_Sleep() {
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock) {
+            UndeliveredFallback = TimeSpan.FromMinutes(10),
+        };
+        map.Register(Entry());
+        clock.AdvanceBy(TimeSpan.FromMinutes(31));
+        map.CheckTimeouts();
+        var warn = map.CheckHardLimits();
+        map.MarkHardLimitDelivery(warn.ToWarn[0], ToolNoticeReceipt.Undeliverable);
+
+        clock.SimulateSuspend(TimeSpan.FromHours(5));
+        map.CheckHardLimits().ToKillUndelivered.Should().BeEmpty("睡 5 小时不等于通道坏了 5 小时");
+
+        clock.AdvanceBy(TimeSpan.FromMinutes(11));
+        map.CheckHardLimits().ToKillUndelivered.Should().ContainSingle("窗口按活跃时长累计");
+    }
+
+    [Fact]
+    public void TryExtend_Resets_Undelivered_Window() {
+        var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
+        var map = new Services.SystemActuator.SessionToolMap(null, clock) {
+            UndeliveredFallback = TimeSpan.FromMinutes(10),
+        };
+        map.Register(Entry());
+        clock.AdvanceBy(TimeSpan.FromMinutes(31));
+        map.CheckTimeouts();
+        var warn = map.CheckHardLimits();
+        map.MarkHardLimitDelivery(warn.ToWarn[0], ToolNoticeReceipt.Undeliverable);
+
+        map.TryExtend(null, 4321, TimeSpan.FromMinutes(60)).Should().BeTrue();
+        clock.AdvanceBy(TimeSpan.FromMinutes(11));
+
+        map.CheckHardLimits().ToKillUndelivered.Should().BeEmpty("续期是显式决定，要重新开始未送达计时");
     }
 
     /// <summary>构造一个已越过硬上限、且已发出到期事件的条目</summary>

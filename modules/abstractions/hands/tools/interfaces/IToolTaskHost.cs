@@ -50,7 +50,7 @@ public sealed record ToolTaskSnapshot(
     ToolResult? Result,
     string? Error) {
     /// <summary>
-    /// 其中系统睡眠/挂起时长（ADR 0175 — 仅展示用，不计入 <see cref="Elapsed"/> 的活跃耗时）
+    /// 其中系统睡眠/挂起时长（ADR 0177 — 仅展示用，不计入 <see cref="Elapsed"/> 的活跃耗时）
     /// <para>空值（零）表示宿主未接入活跃时钟或本次没有检测到睡眠。</para>
     /// </summary>
     public TimeSpan Suspended { get; init; }

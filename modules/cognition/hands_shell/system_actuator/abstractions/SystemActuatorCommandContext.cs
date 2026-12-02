@@ -114,7 +114,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <param name="logger">日志记录器</param>
     /// <param name="toolMap">session 级别工具生命周期 map（ADR 0152，null 不注册）</param>
     /// <param name="agentId">启动此工具的子代理 ID（ADR 0152）</param>
-    /// <param name="clock">活跃时钟 — 超时预算按活跃时长消耗，睡眠/挂起不计（ADR 0175）</param>
+    /// <param name="clock">活跃时钟 — 超时预算按活跃时长消耗，睡眠/挂起不计（ADR 0177）</param>
     /// <returns>已启动的命令上下文</returns>
     public static async Task<SystemActuatorCommandContext> StartAsync(
         string command,
@@ -381,7 +381,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         try {
             if (ctx._status != SystemActuatorCommandStatus.Running) return;
 
-            // ADR 0175: 睡眠/挂起不消耗命令超时预算 —— 唤醒后定时器会立刻回调，
+            // ADR 0177: 睡眠/挂起不消耗命令超时预算 —— 唤醒后定时器会立刻回调，
             // 此时先按"活跃时长"重排剩余预算，避免把一条还在正常跑的命令瞬间转后台。
             var remaining = ctx.RemainingTimeoutBudget();
             if (remaining > TimeSpan.Zero) {
@@ -399,7 +399,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     }
 
     /// <summary>
-    /// 剩余超时预算（活跃口径）— 睡眠/挂起期间不推进（ADR 0175）
+    /// 剩余超时预算（活跃口径）— 睡眠/挂起期间不推进（ADR 0177）
     /// <para>未注入活跃时钟时返回 <see cref="TimeSpan.Zero"/>，保持"到点即交权"的旧行为。</para>
     /// </summary>
     private TimeSpan RemainingTimeoutBudget() {

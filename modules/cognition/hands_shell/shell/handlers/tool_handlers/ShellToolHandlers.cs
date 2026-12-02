@@ -273,7 +273,7 @@ public partial class ShellToolHandlers : ShellToolBase {
         builder.AppendLine();
         builder.AppendLine($"Running tool processes ({running.Count})");
         foreach (var info in running) {
-            // ADR 0175：主口径是活跃时长；墙钟多出来的一截如实标成"挂起"，别把睡着的 3 小时读成跑了 3 小时
+            // ADR 0177：主口径是活跃时长；墙钟多出来的一截如实标成"挂起"，别把睡着的 3 小时读成跑了 3 小时
             var active = toolMap.ActiveElapsed(info);
             var wall = now - info.StartTime;
             var suspended = wall > active ? wall - active : TimeSpan.Zero;

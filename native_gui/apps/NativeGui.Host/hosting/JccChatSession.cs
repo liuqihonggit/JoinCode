@@ -70,8 +70,26 @@ internal sealed class JccChatSession : IJccChatSession {
         if (configService is not null)
             configService.SettingChanged += OnSettingChanged;
 
+        // ADR 0177 需求⑤：引擎的活跃时钟在睡眠恢复时会报缺口，宿主据此主动告知用户"AI 已感知"。
+        // 时钟是进程级单例，订阅一次即可；DisposeAsync 里必须退订（门禁 JCC9308：事件源比订阅方活得久）。
+        var toolMap = services.GetService<Services.SystemActuator.SessionToolMap>();
+        if (toolMap is not null) {
+            _toolClock = toolMap.Clock;
+            _toolClock.SuspendedDetected += OnSuspended;
+        }
+
         VendorModelMap = BuildVendorModelMap();
     }
+
+    /// <inheritdoc />
+    public event Action<TimeSpan>? SuspendedDetected;
+
+    /// <summary>订阅的活跃时钟 — DisposeAsync 时退订，避免进程级时钟一直握住本会话</summary>
+    private JoinCode.Abstractions.Clock.IActiveRuntimeClock? _toolClock;
+
+    /// <summary>活跃时钟报告睡眠缺口 — 原样转发（订阅方负责呈现，本类不猜 UI）</summary>
+    /// <param name="gap">被剔除的时间缺口</param>
+    private void OnSuspended(TimeSpan gap) => SuspendedDetected?.Invoke(gap);
 
     /// <inheritdoc />
     public event EventHandler<ThemeKind>? ThemeChanged;
@@ -144,7 +162,9 @@ internal sealed class JccChatSession : IJccChatSession {
                 snapshot.Status,
                 snapshot.StartedAt.LocalDateTime,
                 snapshot.Elapsed,
-                snapshot.Error))
+                snapshot.Error) {
+                Suspended = snapshot.Suspended,
+            })
             .ToArray();
         return Task.FromResult<IReadOnlyList<BackgroundToolTaskInfo>>(tasks);
     }
@@ -174,6 +194,71 @@ internal sealed class JccChatSession : IJccChatSession {
 
         return Task.FromResult(taskHost.TryCancel(taskId));
     }
+
+    /// <summary>
+    /// 获取本会话仍在跑的 shell 后台进程（ADR 0177 需求⑥）。
+    /// <para>
+    /// 面板原先只有后台代理 + 托管工具任务，看不到「模型跑出去的命令还在机器上」——
+    /// 这类任务恰恰是最占资源、最该被用户掐死的。归因不明的条目（无 SessionId）也列出来：
+    /// 宁可多看到一条，也不要出现"面板永远看不到、但机器上确实在跑"的任务。
+    /// </para>
+    /// </summary>
+    public Task<IReadOnlyList<BackgroundShellTaskInfo>> GetBackgroundShellTasksAsync(CancellationToken cancellationToken = default) {
+        if (_services.GetService<global::Services.SystemActuator.SessionToolMap>() is not { } toolMap)
+            return Task.FromResult<IReadOnlyList<BackgroundShellTaskInfo>>([]);
+
+        var sessionId = _services.GetService<IChatContextManager>()?.SessionId;
+        var tasks = new List<BackgroundShellTaskInfo>();
+        foreach (var info in toolMap.GetAll().Values) {
+            if (!BelongsToCurrentSession(info.SessionId, sessionId))
+                continue;
+
+            var active = toolMap.ActiveElapsed(info);
+            var wall = DateTime.UtcNow - info.StartTime;
+            var suspended = wall > active ? wall - active : TimeSpan.Zero;
+            tasks.Add(new BackgroundShellTaskInfo(
+                info.Key,
+                info.ToolName,
+                info.ProcessId,
+                ToolTaskStatusWords.Panel(ToolTaskStatus.Running),
+                info.StartTime.ToLocalTime(),
+                active,
+                suspended) {
+                SessionId = info.SessionId,
+            });
+        }
+
+        tasks.Sort((left, right) => left.StartedAt.CompareTo(right.StartedAt));
+        return Task.FromResult<IReadOnlyList<BackgroundShellTaskInfo>>(tasks);
+    }
+
+    /// <summary>
+    /// 掐死一个 shell 后台进程 — 与列表同口径：别的会话的任务即使 id 传对了也拒绝。
+    /// </summary>
+    public Task<bool> StopBackgroundShellTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+        if (string.IsNullOrWhiteSpace(taskId)
+            || _services.GetService<global::Services.SystemActuator.SessionToolMap>() is not { } toolMap
+            || toolMap.Get(taskId) is not { } info)
+            return Task.FromResult(false);
+
+        var sessionId = _services.GetService<IChatContextManager>()?.SessionId;
+        if (!BelongsToCurrentSession(info.SessionId, sessionId)) {
+            App.LogDiag($"[JccChatSession] 拒绝停止其它会话的 shell 任务 {taskId}（归属 {info.SessionId}，当前 {sessionId}）");
+            return Task.FromResult(false);
+        }
+
+        return Task.FromResult(toolMap.TryStop(info.Key));
+    }
+
+    /// <summary>
+    /// 条目是否属于当前会话 — 无会话上下文或条目未归因时视为属于（这两种情况不存在"别人的会话"）
+    /// </summary>
+    /// <param name="ownerSessionId">条目归属会话</param>
+    /// <param name="currentSessionId">当前会话</param>
+    private static bool BelongsToCurrentSession(string? ownerSessionId, string? currentSessionId) =>
+        string.IsNullOrWhiteSpace(ownerSessionId)
+        || string.IsNullOrWhiteSpace(currentSessionId)
+        || string.Equals(ownerSessionId, currentSessionId, StringComparison.Ordinal);
 
     /// <summary>终止后台代理 — 先按 agentId 停止；未命中且是活跃 teammate 时停止之；再未命中且是活跃 fork 时取消之</summary>
     public async Task<bool> StopBackgroundAgentAsync(string agentId, CancellationToken cancellationToken = default) {
@@ -779,6 +864,10 @@ internal sealed class JccChatSession : IJccChatSession {
 
     /// <summary>异步释放会话资源 — 先收尾本会话后台工具进程，再释放底层引擎 Host</summary>
     public async ValueTask DisposeAsync() {
+        if (_toolClock is not null) {
+            _toolClock.SuspendedDetected -= OnSuspended;
+            _toolClock = null;
+        }
         await StopSessionBackgroundWorkAsync();
         if (_disposeAsync is not null) {
             await _disposeAsync();

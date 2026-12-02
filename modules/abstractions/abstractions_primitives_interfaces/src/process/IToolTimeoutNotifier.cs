@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// <param name="ToolName">工具唯一描述名（如 "bash:dotnet build"）</param>
 /// <param name="ProcessId">子进程 ID</param>
 /// <param name="AgentId">启动此工具的子代理 ID（null=主代理）</param>
-/// <param name="Elapsed">已运行时长（活跃口径 — 不含睡眠/挂起，ADR 0175）</param>
+/// <param name="Elapsed">已运行时长（活跃口径 — 不含睡眠/挂起，ADR 0177）</param>
 /// <param name="WarningThreshold">警报阈值</param>
 /// <param name="KillThreshold">强制杀死阈值</param>
 public sealed record ToolTimeoutInfo(
@@ -39,14 +39,14 @@ public sealed record ToolTimeoutInfo(
     public string? CommandSignature { get; init; }
 
     /// <summary>
-    /// 挂起时长 — 墙钟已过但进程未被调度的时间（睡眠/休眠/时钟跳变），不计入 <see cref="Elapsed"/>（ADR 0175）
+    /// 挂起时长 — 墙钟已过但进程未被调度的时间（睡眠/休眠/时钟跳变），不计入 <see cref="Elapsed"/>（ADR 0177）
     /// <para>大于阈值时提示语必须如实标注，否则主代理与用户会把"睡着的 3 小时"读成"跑了 3 小时"。</para>
     /// </summary>
     public TimeSpan Suspended { get; init; }
 }
 
 /// <summary>
-/// 工具提示送达回执（ADR 0175）— 执行层据此判断"能不能替主代理处决"
+/// 工具提示送达回执（ADR 0177）— 执行层据此判断"能不能替主代理处决"
 /// </summary>
 public enum ToolNoticeReceipt {
     /// <summary>已作为新一轮输入，或已进入运行中轮次的 step 邮箱 — 主代理会看到</summary>
@@ -62,7 +62,7 @@ public enum ToolNoticeReceipt {
 /// 由 ToolTimeoutNotifier 实现（Composition），注入 ISteerInputMailbox 轮内注入提示词 + 中断当前步。
 /// SessionToolMap.StartMonitoring 调用此接口，替代旧的 Func 委托回调。
 /// </para>
-/// <para>ADR 0175：每个方法返回送达回执，未送达（<see cref="ToolNoticeReceipt.Undeliverable"/>）时执行层不得处决。</para>
+/// <para>ADR 0177：每个方法返回送达回执，未送达（<see cref="ToolNoticeReceipt.Undeliverable"/>）时执行层不得处决。</para>
 /// </summary>
 public interface IToolTimeoutNotifier {
     /// <summary>

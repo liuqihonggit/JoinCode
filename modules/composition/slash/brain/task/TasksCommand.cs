@@ -133,7 +133,7 @@ public sealed class TasksCommand : ChatCommandBase {
     }
 
     /// <summary>
-    /// 回灌"用户在前台取消了后台任务"给主代理（ADR 0172 / ADR 0175）
+    /// 回灌"用户在前台取消了后台任务"给主代理（ADR 0172 / ADR 0177）
     /// <para>停止成功只说明进程被杀掉；主代理若不知道，仍会继续等一个不会出结果的任务。
     /// 空闲时唤醒开轮，运行中进注入邮箱；没有唤醒目标时用邮箱保底。</para>
     /// </summary>

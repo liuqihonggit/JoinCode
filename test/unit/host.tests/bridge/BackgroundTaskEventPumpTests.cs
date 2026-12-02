@@ -421,4 +421,51 @@ public sealed class BackgroundTaskEventPumpTests {
 
         waker.Verify(w => w.WakeAsync(It.IsAny<string>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    /// <summary>
+    /// 托管工具任务进同一张面板（ADR 0173/0177）—— 这类任务在旧面板里完全不存在：
+    /// 模型把工具转后台后，用户在 TUI 里既看不到也停不掉，只能等模型自己想起来了去取。
+    /// </summary>
+    [Fact]
+    public async Task PublishSnapshot_IncludesRunningManagedToolTasks() {
+        var toolHost = new Mock<IToolTaskHost>();
+        toolHost.Setup(h => h.List(It.IsAny<string?>()))
+            .Returns([ToolSnapshot("tooltask-1", ToolTaskStatus.Running), ToolSnapshot("tooltask-2", ToolTaskStatus.Completed)]);
+        var consumer = new RecordingConsumer();
+        await using var pump = new BackgroundTaskEventPump(
+            forkManager: null, teammateExecutor: null, sessionId: "sess-1", toolTaskHost: toolHost.Object);
+        pump.Bind(consumer);
+
+        await pump.PublishSnapshotAsync();
+
+        var call = Assert.Single(consumer.Calls, c => c.Kind == "tool");
+        Assert.Equal(("tool", "tooltask-1", "code_build（托管）", "running"), call);
+    }
+
+    /// <summary>停止托管任务：仍在跑才受理并推 cancelled 终态；已结束不能被说成"已停止"</summary>
+    [Fact]
+    public async Task StopTask_ManagedTool_CancelsOnlyRunningTask() {
+        var toolHost = new Mock<IToolTaskHost>();
+        toolHost.Setup(h => h.TryGet("tooltask-1")).Returns(ToolSnapshot("tooltask-1", ToolTaskStatus.Running));
+        toolHost.Setup(h => h.TryCancel("tooltask-1")).Returns(true);
+        toolHost.Setup(h => h.TryGet("tooltask-2")).Returns(ToolSnapshot("tooltask-2", ToolTaskStatus.Completed));
+        var consumer = new RecordingConsumer();
+        await using var pump = new BackgroundTaskEventPump(
+            forkManager: null, teammateExecutor: null, toolTaskHost: toolHost.Object);
+        pump.Bind(consumer);
+
+        await pump.StopTaskAsync("tool", "tooltask-1");
+        await pump.StopTaskAsync("tool", "tooltask-2");
+
+        toolHost.Verify(h => h.TryCancel("tooltask-1"), Times.Once);
+        toolHost.Verify(h => h.TryCancel("tooltask-2"), Times.Never, "已终态的任务没有可取消的东西");
+        var call = Assert.Single(consumer.Calls);
+        Assert.Equal(("tool", "tooltask-1", "", "cancelled"), call);
+    }
+
+    /// <summary>构造托管任务快照</summary>
+    private static ToolTaskSnapshot ToolSnapshot(string taskId, ToolTaskStatus status) =>
+        new(taskId, "code_build", "code", "sess-1", DateTimeOffset.UtcNow.AddMinutes(-1),
+            status, TimeSpan.FromSeconds(30), Result: null, Error: null);
+
 }

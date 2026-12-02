@@ -17,7 +17,7 @@ public sealed class ToolTaskHost : IToolTaskHost {
     /// <summary>构造函数。</summary>
     /// <param name="clock">时钟服务 — 测试可控。</param>
     /// <param name="logger">日志；可空（独立宿主）。</param>
-    /// <param name="runtimeClock">活跃运行时时钟（ADR 0175 — 展示活跃耗时并单列睡眠/挂起；可空则退回墙钟口径）。</param>
+    /// <param name="runtimeClock">活跃运行时时钟（ADR 0177 — 展示活跃耗时并单列睡眠/挂起；可空则退回墙钟口径）。</param>
     public ToolTaskHost(IClockService clock, ILogger<ToolTaskHost>? logger = null, IActiveRuntimeClock? runtimeClock = null) {
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _logger = logger;

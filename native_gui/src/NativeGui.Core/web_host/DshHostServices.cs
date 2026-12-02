@@ -73,6 +73,53 @@ internal sealed class DshHostServices {
         Engine = engine;
         Questions.AttachNotificationQueue(engine.NotificationQueue);
         PendingConfirmations.Attach(engine.PendingConfirmationQueue, engine.PendingConfirmationResolver);
+        // ADR 0177 需求⑤：睡眠恢复要主动告知用户"AI 已感知" —— 否则用户看到"任务已运行 3 小时"
+        // 会以为要超时，而活跃预算其实只走了几分钟。引擎只报事件，措辞与呈现由宿主决定。
+        if (!ReferenceEquals(_attachedEngine, engine)) {
+            if (_attachedEngine is not null)
+                _attachedEngine.SuspendedDetected -= OnSuspendedDetected;
+            _attachedEngine = engine;
+            engine.SuspendedDetected += OnSuspendedDetected;
+        }
+    }
+
+    /// <summary>已订阅睡眠事件的引擎（重复 Attach 时先解绑，避免同一事件被广播多次）</summary>
+    private Hosting.IJccChatSession? _attachedEngine;
+
+    /// <summary>活跃时钟报告睡眠缺口 → 广播到所有打开的会话（用户可能已经切到别的会话了）</summary>
+    /// <param name="gap">被剔除的时间缺口</param>
+    private void OnSuspendedDetected(TimeSpan gap) =>
+        Interlocked.Exchange(ref _suspendedNotice, PublishSuspendedNoticeAsync(gap));
+
+    /// <summary>最近一次睡眠旁白的发布任务 — 测试用它等广播落盘（时钟回调不能 await，只能后置等）</summary>
+    private Task _suspendedNotice = Task.CompletedTask;
+
+    /// <summary>等待最近一次睡眠旁白投递完成（测试接缝；生产路径不读）</summary>
+    internal Task SuspendedNoticeTask => Volatile.Read(ref _suspendedNotice);
+
+    /// <summary>最近一次睡眠旁白发布异常 — 排障用（发布是 fire-and-forget，异常不能抛回时钟线程）</summary>
+    internal Exception? LastNoticeError { get; private set; }
+
+    /// <summary>发布睡眠旁白 — 失败只记诊断，绝不让时钟回调线程因 UI 通道异常而崩</summary>
+    /// <param name="gap">被剔除的时间缺口</param>
+    private async Task PublishSuspendedNoticeAsync(TimeSpan gap) {
+        LastNoticeError = null;
+        try {
+            var open = Streams.OpenSessionIds();
+            if (open.Length == 0) {
+                GuiDiag.Log($"[DSH-WEB] 睡眠恢复（{BackgroundEventTexts.SleepGap(gap)}）但当前没有打开的会话，旁白未投递");
+                return;
+            }
+            await Streams.PublishToOpenSessionsAsync("session/notice", new DshSessionNoticeData {
+                Level = "info",
+                Source = "runtime-clock",
+                Text = BackgroundEventTexts.SuspendedNotice(gap),
+                GapSeconds = (int)gap.TotalSeconds,
+            }).ConfigureAwait(false);
+        } catch (Exception ex) {
+            LastNoticeError = ex;
+            GuiDiag.Log($"[DSH-WEB] 睡眠旁白发布失败: {ex.Message}");
+        }
     }
 
     /// <summary>控制帧序号（会话 → 最后分配值；前端按 seq 单调丢弃过期帧）</summary>

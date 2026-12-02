@@ -12,6 +12,8 @@ internal sealed class DshJobService {
     private readonly Func<string, string, CancellationToken, Task>? _notifyCancelled;
     private readonly Func<CancellationToken, Task<IReadOnlyList<BackgroundToolTaskInfo>>>? _listToolTasks;
     private readonly Func<string, CancellationToken, Task<bool>>? _stopToolTask;
+    private readonly Func<CancellationToken, Task<IReadOnlyList<BackgroundShellTaskInfo>>>? _listShellTasks;
+    private readonly Func<string, CancellationToken, Task<bool>>? _stopShellTask;
 
     /// <summary>构造任务投影</summary>
     /// <param name="services">宿主服务容器（取引擎门面）</param>
@@ -28,12 +30,16 @@ internal sealed class DshJobService {
         Func<string, CancellationToken, Task<bool>> stopAgent,
         Func<string, string, CancellationToken, Task>? notifyCancelled = null,
         Func<CancellationToken, Task<IReadOnlyList<BackgroundToolTaskInfo>>>? listToolTasks = null,
-        Func<string, CancellationToken, Task<bool>>? stopToolTask = null) {
+        Func<string, CancellationToken, Task<bool>>? stopToolTask = null,
+        Func<CancellationToken, Task<IReadOnlyList<BackgroundShellTaskInfo>>>? listShellTasks = null,
+        Func<string, CancellationToken, Task<bool>>? stopShellTask = null) {
         _listAgents = listAgents;
         _stopAgent = stopAgent;
         _notifyCancelled = notifyCancelled;
         _listToolTasks = listToolTasks;
         _stopToolTask = stopToolTask;
+        _listShellTasks = listShellTasks;
+        _stopShellTask = stopShellTask;
     }
 
     /// <summary>是否已接上后台代理数据源（引擎或测试委托）</summary>
@@ -74,14 +80,34 @@ internal sealed class DshJobService {
         }
         return _services?.Engine is { } engine && await engine.StopBackgroundToolTaskAsync(taskId, cancellationToken);
     }
+
+    /// <summary>读取 shell 后台进程快照（引擎未就绪时为空）</summary>
+    private async Task<IReadOnlyList<BackgroundShellTaskInfo>> ShellTasksAsync(CancellationToken cancellationToken) {
+        if (_listShellTasks is { } list) {
+            return await list(cancellationToken);
+        }
+        return _services?.Engine is { } engine
+            ? await engine.GetBackgroundShellTasksAsync(cancellationToken)
+            : [];
+    }
+
+    /// <summary>停止指定 shell 后台进程</summary>
+    private async Task<bool> StopShellTaskAsync(string taskId, CancellationToken cancellationToken) {
+        if (_stopShellTask is { } stop) {
+            return await stop(taskId, cancellationToken);
+        }
+        return _services?.Engine is { } engine && await engine.StopBackgroundShellTaskAsync(taskId, cancellationToken);
+    }
     /// <summary>该会话可见的任务花名册（后台代理 + 后台工具任务；引擎未就绪时为空，前端显示空态）</summary>
     /// <param name="sessionId">会话 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     internal async Task<IReadOnlyList<DshJobView>> ListAsync(string sessionId, CancellationToken cancellationToken) {
         var agents = await AgentsAsync(cancellationToken);
         var toolTasks = await ToolTasksAsync(cancellationToken);
+        var shellTasks = await ShellTasksAsync(cancellationToken);
         return agents.Select(agent => Project(agent, sessionId))
             .Concat(toolTasks.Select(task => Project(task, sessionId)))
+            .Concat(shellTasks.Select(task => Project(task, sessionId)))
             .ToArray();
     }
 
@@ -98,9 +124,15 @@ internal sealed class DshJobService {
 
         var toolTasks = await ToolTasksAsync(cancellationToken);
         var toolTask = toolTasks.FirstOrDefault(item => string.Equals(item.TaskId, jobId, StringComparison.Ordinal));
-        return toolTask is null
+        if (toolTask is not null) {
+            return new DshJobSnapshot(Project(toolTask, sessionId), string.Empty, IsTerminal(toolTask.State));
+        }
+
+        var shellTasks = await ShellTasksAsync(cancellationToken);
+        var shellTask = shellTasks.FirstOrDefault(item => string.Equals(item.TaskId, jobId, StringComparison.Ordinal));
+        return shellTask is null
             ? null
-            : new DshJobSnapshot(Project(toolTask, sessionId), string.Empty, IsTerminal(toolTask.State));
+            : new DshJobSnapshot(Project(shellTask, sessionId), string.Empty, Terminal: false);
     }
 
     /// <summary>受理停止请求（对齐 DSH：已结束返回 already-finished，否则 requested）</summary>
@@ -115,46 +147,94 @@ internal sealed class DshJobService {
                 Message = "引擎尚未就绪，无法停止后台任务；请等待会话初始化完成后重试",
             });
         }
+
         var agents = await AgentsAsync(cancellationToken);
         var agent = agents.FirstOrDefault(item => string.Equals(item.AgentId, jobId, StringComparison.Ordinal));
-        if (agent is null) {
-            var toolTasks = await ToolTasksAsync(cancellationToken);
-            var toolTask = toolTasks.FirstOrDefault(item => string.Equals(item.TaskId, jobId, StringComparison.Ordinal));
-            if (toolTask is null) {
-                return (null, new DshRpcError {
-                    Code = "job/not-found",
-                    Message = $"找不到后台任务 {jobId}（会话 {sessionId}）；请先刷新任务列表再选择要停止的任务",
-                });
-            }
-            if (IsTerminal(toolTask.State)) {
-                return ("already-finished", null);
-            }
-            var stoppedTask = await StopToolTaskAsync(jobId, cancellationToken);
-            if (stoppedTask) {
-                await NotifyCancelledAsync(sessionId, jobId, cancellationToken, kind: "tool").ConfigureAwait(false);
-            }
-            return stoppedTask
-                ? ("requested", null)
-                : (null, new DshRpcError {
-                    Code = "job/rejected",
-                    Message = $"引擎拒绝停止任务 {jobId}（当前状态 {toolTask.State}）；任务可能刚在此刻结束，请刷新面板确认",
-                });
-        }
-        if (IsTerminal(agent.State)) {
+        if (agent is not null)
+            return await StopAgentJobAsync(sessionId, jobId, agent, cancellationToken);
+
+        var toolTasks = await ToolTasksAsync(cancellationToken);
+        var toolTask = toolTasks.FirstOrDefault(item => string.Equals(item.TaskId, jobId, StringComparison.Ordinal));
+        if (toolTask is not null)
+            return await StopToolJobAsync(sessionId, jobId, toolTask, cancellationToken);
+
+        return await StopShellJobAsync(sessionId, jobId, cancellationToken);
+    }
+
+    /// <summary>停止后台代理任务（子代理 / fork / teammate 的统一入口）</summary>
+    /// <param name="sessionId">会话 ID</param>
+    /// <param name="jobId">任务 ID</param>
+    /// <param name="agent">任务快照</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    private async Task<(string? Outcome, DshRpcError? Error)> StopAgentJobAsync(
+        string sessionId, string jobId, BackgroundAgentInfo agent, CancellationToken cancellationToken) {
+        if (IsTerminal(agent.State))
             return ("already-finished", null);
-        }
+
         var stopped = await StopAgentAsync(jobId, cancellationToken);
-        if (stopped) {
-            // ADR 0172 §2：用户点了停止 = 一次主代理可感知的取消。只改面板状态不够，
-            // 主代理还在等这个任务，必须显式告诉它"不会再出结果"
-            await NotifyCancelledAsync(sessionId, jobId, cancellationToken).ConfigureAwait(false);
-        }
-        return stopped
-            ? ("requested", null)
-            : (null, new DshRpcError {
+        if (!stopped) {
+            return (null, new DshRpcError {
                 Code = "job/rejected",
                 Message = $"引擎拒绝停止任务 {jobId}（当前状态 {agent.State}）；该代理可能不可停止，请改用子代理面板操作",
             });
+        }
+
+        // ADR 0172 §2：用户点了停止 = 一次主代理可感知的取消。只改面板状态不够，
+        // 主代理还在等这个任务，必须显式告诉它"不会再出结果"
+        await NotifyCancelledAsync(sessionId, jobId, cancellationToken).ConfigureAwait(false);
+        return ("requested", null);
+    }
+
+    /// <summary>停止托管工具任务</summary>
+    /// <param name="sessionId">会话 ID</param>
+    /// <param name="jobId">任务 ID</param>
+    /// <param name="toolTask">任务快照</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    private async Task<(string? Outcome, DshRpcError? Error)> StopToolJobAsync(
+        string sessionId, string jobId, BackgroundToolTaskInfo toolTask, CancellationToken cancellationToken) {
+        if (IsTerminal(toolTask.State))
+            return ("already-finished", null);
+
+        var stopped = await StopToolTaskAsync(jobId, cancellationToken);
+        if (!stopped) {
+            return (null, new DshRpcError {
+                Code = "job/rejected",
+                Message = $"引擎拒绝停止任务 {jobId}（当前状态 {toolTask.State}）；任务可能刚在此刻结束，请刷新面板确认",
+            });
+        }
+
+        await NotifyCancelledAsync(sessionId, jobId, cancellationToken, kind: "tool").ConfigureAwait(false);
+        return ("requested", null);
+    }
+
+    /// <summary>
+    /// 停止 shell 后台进程（第三类，ADR 0177 需求⑥）。
+    /// <para>面板上看得到就一定要停得掉 —— "能看见却停不下来"比看不见更糟，用户会以为已经处理了。</para>
+    /// </summary>
+    /// <param name="sessionId">会话 ID</param>
+    /// <param name="jobId">任务 ID（shell 实例键）</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    private async Task<(string? Outcome, DshRpcError? Error)> StopShellJobAsync(
+        string sessionId, string jobId, CancellationToken cancellationToken) {
+        var shellTasks = await ShellTasksAsync(cancellationToken);
+        var shellTask = shellTasks.FirstOrDefault(item => string.Equals(item.TaskId, jobId, StringComparison.Ordinal));
+        if (shellTask is null) {
+            return (null, new DshRpcError {
+                Code = "job/not-found",
+                Message = $"找不到后台任务 {jobId}（会话 {sessionId}）；请先刷新任务列表再选择要停止的任务",
+            });
+        }
+
+        var stopped = await StopShellTaskAsync(jobId, cancellationToken);
+        if (!stopped) {
+            return (null, new DshRpcError {
+                Code = "job/rejected",
+                Message = $"未能终止 shell 任务 {jobId}；它可能刚在此刻自行退出，请刷新面板确认",
+            });
+        }
+
+        await NotifyCancelledAsync(sessionId, jobId, cancellationToken, kind: "shell").ConfigureAwait(false);
+        return ("requested", null);
     }
 
     /// <summary>
@@ -191,12 +271,45 @@ internal sealed class DshJobService {
             Progress = null,
             Detail = IsTerminal(task.State)
                 ? (task.Error ?? (task.State == ToolTaskStatus.Cancelled ? "cancelled by the user" : null))
-                : $"已运行 {FormatElapsed(task.Elapsed)}",
+                : FormatRunningDetail(task.Elapsed, task.Suspended),
             StartedAt = started,
             FinishedAt = IsTerminal(task.State) ? started + Math.Max(0, (long)task.Elapsed.TotalMilliseconds) : null,
             Output = new DshJobOutputInfo { Total = 0, Earliest = 0 },
         };
     }
+
+    /// <summary>shell 后台进程 → DSH JobView（kind=bash：前端已知取值，不会因未知 kind 被过滤掉）</summary>
+    private static DshJobView Project(BackgroundShellTaskInfo task, string sessionId) =>
+        new() {
+            Id = task.TaskId,
+            Kind = "bash",
+            Label = $"{task.Command}（后台进程）",
+            Owner = task.SessionId ?? sessionId,
+            Status = task.State,
+            Progress = null,
+            Detail = FormatRunningDetail(task.ActiveElapsed, task.Suspended),
+            StartedAt = ToUnixMs(task.StartedAt),
+            FinishedAt = null,
+            Output = new DshJobOutputInfo { Total = 0, Earliest = 0 },
+        };
+
+    /// <summary>
+    /// 运行中的耗时说明 — 有睡眠时把它单独说出来（ADR 0177 需求⑤）
+    /// <para>"已运行 3 小时"和"活跃 10 分钟，睡眠 2h50m 未计入"是同一件事的两种说法，
+    /// 但只有后者能解释"为什么它没被超时杀掉"。用户看到的必须是后者。</para>
+    /// </summary>
+    /// <param name="elapsed">活跃运行时长</param>
+    /// <param name="suspended">其中睡眠/挂起时长</param>
+    private static string FormatRunningDetail(TimeSpan elapsed, TimeSpan suspended) =>
+        suspended >= SleepDisplayThreshold
+            ? $"已运行 {FormatElapsed(elapsed)}（其中睡眠/挂起 {FormatElapsed(suspended)} 未计入）"
+            : $"已运行 {FormatElapsed(elapsed)}";
+
+    /// <summary>
+    /// 睡眠时长的显示门槛 — 一个监控 tick（5s）以内的差值只是"墙钟比活跃多走了一点点"的噪声，
+    /// 不是睡眠。低于它就不提，否则每条任务都会挂着"睡眠 2 秒"，反而让人不信这行字。
+    /// </summary>
+    private static readonly TimeSpan SleepDisplayThreshold = TimeSpan.FromSeconds(5);
 
     /// <summary>工具任务状态 → DSH 任务状态词表（与 shell list / tool_task_list 共用同一份映射）</summary>
     private static string MapStatus(ToolTaskStatus state) => ToolTaskStatusWords.Panel(state);

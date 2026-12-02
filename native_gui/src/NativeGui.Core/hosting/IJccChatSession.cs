@@ -283,6 +283,19 @@ public interface IJccChatSession : IAsyncDisposable {
     event EventHandler<ThemeKind>? ThemeChanged;
 
     /// <summary>
+    /// 检测到系统睡眠/挂起（ADR 0177 需求⑤）— 参数是被剔除的时间缺口。
+    /// <para>
+    /// 宿主订阅后必须**主动告诉用户**：用户睡醒看到"任务已运行 3 小时"会以为要超时了，
+    /// 而活跃预算其实只走了几分钟。这条事件就是让界面把"AI 已感知"说出来的唯一入口。
+    /// </para>
+    /// <para>占位会话/测试桩默认永不触发。</para>
+    /// </summary>
+    event Action<TimeSpan>? SuspendedDetected {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
     /// 会话关闭前的逐会话收尾（ADR 0172）— 停监控 + 终止本会话仍在跑的工具子进程。
     /// 默认空实现：占位/测试桩没有工具进程可收尾。
     /// </summary>
@@ -310,6 +323,23 @@ public interface IJccChatSession : IAsyncDisposable {
 
     /// <summary>取消一个后台工具任务（tool_task_cancel 的面板入口）。默认不支持（返回 false）</summary>
     Task<bool> StopBackgroundToolTaskAsync(string taskId, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
+
+    /// <summary>
+    /// 获取本会话仍在跑的 shell 后台进程（ADR 0177 需求⑥）— 与托管工具任务是两类东西：
+    /// 前者是真实子进程，后者是引擎调度的托管单元，面板必须都能看到、都能停。
+    /// 默认空实现：占位/测试桩没有工具生命周期表。
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌</param>
+    Task<IReadOnlyList<BackgroundShellTaskInfo>> GetBackgroundShellTasksAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<BackgroundShellTaskInfo>>([]);
+
+    /// <summary>
+    /// 掐死一个 shell 后台进程（面板停止按钮）— 与列表同口径按会话校验，默认不支持（返回 false）。
+    /// </summary>
+    /// <param name="taskId">面板行句柄（实例键）</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    Task<bool> StopBackgroundShellTaskAsync(string taskId, CancellationToken cancellationToken = default)
         => Task.FromResult(false);
 
     /// <summary>中断子代理当前 work（非终止）— teammate 进 idle 等 next prompt，可恢复。默认不支持（返回 false）</summary>

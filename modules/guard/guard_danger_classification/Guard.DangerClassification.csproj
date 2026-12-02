@@ -25,6 +25,8 @@
   <ItemGroup>
     <!-- 危险命令目录规则数据 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/danger_commands.yml" LogicalName="JoinCode.Guard.danger_commands.yml" />
+    <!-- 危险参数 / 组合 / 字符串模式 / 危险路径 / 风险等级映射 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/danger_rules.yml" LogicalName="JoinCode.Guard.danger_rules.yml" />
   </ItemGroup>
 
   <ItemGroup>

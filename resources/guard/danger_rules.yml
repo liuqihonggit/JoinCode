@@ -1,0 +1,307 @@
+# 危险规则数据（参数 / 组合 / 字符串模式 / 危险路径 / 风险等级映射）— guard 运行时只读；改这里不需要改代码。
+# 加载器：DangerRuleData（modules/guard/guard_danger_classification）
+# risk 取值同 danger_commands.yml：none / file_deletion / directory_deletion / data_modification /
+#   system_modification / privilege_escalation / remote_execution / force_operation /
+#   recursive_operation / path_escape / excessive_search_scope
+# level 取值：safe / unknown / light_validation / execution / dangerous
+# 所有表都不允许为空（fail-closed：少一张表就等于关掉一层防护）。
+version: 1
+
+# === 危险参数 ===
+# 参数含义依赖命令：tail -f 是跟随文件、sort -r 是逆序、ls -R 是递归列目录，全是只读；
+# 只有 rm -f / rm -r 才是强制/递归删除。applies_to: destructive 表示只对
+# 「删除 / 写类命令」生效（命令集合由 danger_commands.yml 的风险类型派生，新增删除命令自动纳入）；
+# 省略 applies_to = 对所有命令生效（如根目录 / 系统盘路径）。匹配大小写不敏感，每种写法登记一次即可。
+flags:
+  # 递归操作 — Execution（不可撤回）
+  - flag: "-r"
+    risk: recursive_operation
+    level: execution
+    description: "递归操作 — 不可撤回"
+    applies_to: destructive
+  - flag: "/s"
+    risk: recursive_operation
+    level: execution
+    description: "递归操作 — 不可撤回"
+    applies_to: destructive
+  - flag: "-recurse"
+    risk: recursive_operation
+    level: execution
+    description: "递归操作 — 不可撤回"
+    applies_to: destructive
+
+  # 强制操作 — Execution（不可撤回）
+  - flag: "-f"
+    risk: force_operation
+    level: execution
+    description: "强制操作 — 不可撤回"
+    applies_to: destructive
+  - flag: "-force"
+    risk: force_operation
+    level: execution
+    description: "强制操作 — 不可撤回"
+    applies_to: destructive
+  - flag: "/f"
+    risk: force_operation
+    level: execution
+    description: "强制操作 — 不可撤回"
+    applies_to: destructive
+  - flag: "/q"
+    risk: force_operation
+    level: execution
+    description: "静默模式 — 不可撤回"
+    applies_to: destructive
+
+  # 根目录 / 系统盘 — Dangerous（直接拒绝）
+  - flag: "/"
+    risk: path_escape
+    level: dangerous
+    description: "根目录目标 — 直接拒绝"
+  - flag: 'C:\'
+    risk: path_escape
+    level: dangerous
+    description: "系统盘目标 — 直接拒绝"
+  - flag: 'C:/'
+    risk: path_escape
+    level: dangerous
+    description: "系统盘目标 — 直接拒绝"
+
+  # 通配符删除 — Execution（不可撤回）
+  - flag: "*"
+    risk: file_deletion
+    level: execution
+    description: "通配符删除 — 不可撤回"
+    applies_to: destructive
+  - flag: "*."
+    risk: file_deletion
+    level: execution
+    description: "通配符删除 — 不可撤回"
+    applies_to: destructive
+  - flag: "*.*"
+    risk: file_deletion
+    level: execution
+    description: "通配符删除 — 不可撤回"
+    applies_to: destructive
+
+  # robocopy 镜像 / 清除参数 — Dangerous（直接拒绝）— ADR 0012
+  # /MIR = /E + /PURGE 镜像覆盖，/PURGE 删除目标中多余文件，等价批量 rm -rf，不可逆
+  - flag: "/MIR"
+    risk: directory_deletion
+    level: dangerous
+    description: "镜像同步会清空目标目录中所有不存在于源的文件 — 直接拒绝"
+  - flag: "/PURGE"
+    risk: directory_deletion
+    level: dangerous
+    description: "删除目标目录中所有不存在于源的文件/子目录 — 直接拒绝"
+
+# === 危险组合 ===
+# 匹配口径：patterns[0] 匹配命令名，其余模式逐个出现在参数中即命中（分位置，非整串子串）。
+# patterns 必须小写。
+# 管道到解释器**不在这里登记**：组合是「参数里出现某子串」的口径，而管道要看「右侧命令位上是哪个词」，
+# 子串口径既会误报（cat notes.sh | head、ls | grep shared）又会漏报（| xargs rm -rf、| sudo bash）。
+# 该判定在 CommandDangerClassifier.ClassifyIndirectExecution 用命令位解析做，解释器集合见代码。
+combinations:
+  # === Dangerous（直接拒绝）— 格式化系统盘 / 直接写入块设备 / 清盘 ===
+  # rm -rf / 的检测由 CheckRecurseForceCombination 处理（检查参数是否为根目录）
+  - patterns: ["format", "c:"]
+    risk: system_modification
+    level: dangerous
+    description: "格式化系统盘 — 直接拒绝"
+  - patterns: ["dd", "of=", "/dev/"]
+    risk: data_modification
+    level: dangerous
+    description: "直接写入块设备 — 直接拒绝"
+  - patterns: ["diskpart", "clean"]
+    risk: system_modification
+    level: dangerous
+    description: "清盘操作 — 直接拒绝"
+
+  # === Execution（红灯 ask / 不可撤回）— 破坏性操作 ===
+  - patterns: ["del", "/s", "/q"]
+    risk: recursive_operation
+    level: execution
+    description: "静默递归删除 — 不可撤回"
+  - patterns: ["erase", "/s", "/q"]
+    risk: recursive_operation
+    level: execution
+    description: "静默递归删除 — 不可撤回"
+  - patterns: ["dd", "of="]
+    risk: data_modification
+    level: execution
+    description: "直接磁盘写 — 不可撤回"
+  - patterns: ["dd", "if="]
+    risk: data_modification
+    level: execution
+    description: "直接磁盘读写 — 不可撤回"
+  - patterns: ["powershell", "-enc"]
+    risk: remote_execution
+    level: execution
+    description: "编码命令执行 — 不可撤回"
+  - patterns: ["powershell", "-encodedcommand"]
+    risk: remote_execution
+    level: execution
+    description: "编码命令执行 — 不可撤回"
+  - patterns: ["pwsh", "-enc"]
+    risk: remote_execution
+    level: execution
+    description: "编码命令执行 — 不可撤回"
+  - patterns: ["git", "reset", "--hard"]
+    risk: data_modification
+    level: execution
+    description: "破坏性 git reset — 丢失未提交更改，不可撤回"
+  - patterns: ["git", "clean", "-f"]
+    risk: data_modification
+    level: execution
+    description: "强制 git clean — 删除未跟踪文件，不可撤回"
+  - patterns: ["chmod", "777"]
+    risk: system_modification
+    level: execution
+    description: "世界可写权限 — 不可撤回"
+  - patterns: ["shutdown", "/s"]
+    risk: system_modification
+    level: execution
+    description: "系统关机 — 不可撤回"
+  - patterns: ["rm", "-rf"]
+    risk: recursive_operation
+    level: execution
+    description: "递归强制删除 — 不可撤回"
+  - patterns: ["taskkill", "/f"]
+    risk: data_modification
+    level: execution
+    description: "强制终止进程 — 不可撤回"
+  - patterns: ["kill", "-9"]
+    risk: data_modification
+    level: execution
+    description: "强制终止进程 — 不可撤回"
+
+  # === Dangerous（直接拒绝）— robocopy 镜像覆盖 — ADR 0012 ===
+  - patterns: ["robocopy", "/mir"]
+    risk: directory_deletion
+    level: dangerous
+    description: "镜像同步会清空目标目录中所有不存在于源的文件，等价批量 rm -rf"
+  - patterns: ["robocopy", "/purge"]
+    risk: directory_deletion
+    level: dangerous
+    description: "删除目标目录中所有不存在于源的文件/子目录，不可逆"
+
+  # === Dangerous（直接拒绝）— 长路径前缀绕过 Win32 解析 — ADR 0012 ===
+  - patterns: ["del", '\\?\']
+    risk: file_deletion
+    level: dangerous
+    description: "长路径前缀+del，绕过 Win32 路径解析删除保留名文件"
+  - patterns: ["remove-item", '\\?\']
+    risk: file_deletion
+    level: dangerous
+    description: "长路径前缀+Remove-Item，绕过 Win32 路径解析删除保留名文件"
+
+  # === 数据处理工具的可执行 / 可写形式 ===
+  # 这几个命令本身按「开发工具」登记为 Safe（与 node/python 同口径），
+  # 但它们的这些参数会执行命令或原地写文件，必须单独升级 —— 否则「登记 Safe」等于开一个洞。
+  - patterns: ["find", "-delete"]
+    risk: file_deletion
+    level: execution
+    description: "find -delete 批量删除文件 — 不可撤回"
+  - patterns: ["awk", "system("]
+    risk: remote_execution
+    level: execution
+    description: "awk system() 执行任意命令"
+  - patterns: ["jq", "system("]
+    risk: remote_execution
+    level: execution
+    description: "jq system() 执行任意命令"
+  - patterns: ["sed", "-i"]
+    risk: data_modification
+    level: light_validation
+    description: "sed -i 原地修改文件 — 可撤回"
+
+  # === Dangerous（直接拒绝）— git 全局参数注入 — MTP 扰动防御 ===
+  # git -c / --exec-path / --config-env 可改变 git 执行语义，注入任意命令
+  # 典型攻击：git -c core.sshCommand="rm -rf ~" fetch / git --exec-path=/tmp/malicious log
+  - patterns: ["git", "-c"]
+    risk: system_modification
+    level: dangerous
+    description: "git -c 全局参数注入 — 可改变 git 执行语义，直接拒绝"
+  - patterns: ["git", "--exec-path"]
+    risk: system_modification
+    level: dangerous
+    description: "git --exec-path 替换 git 子程序 — 可执行任意代码，直接拒绝"
+  - patterns: ["git", "--config-env"]
+    risk: system_modification
+    level: dangerous
+    description: "git --config-env 环境变量注入配置 — 可改变 git 行为，直接拒绝"
+
+# === 危险命令字符串模式 ===
+# 供 AutoModeClassifier / PermissionConfig 做正则模糊匹配。大小写不敏感匹配，登记一次即可。
+dangerous_patterns:
+  - pattern: "rm -rf /"
+    description: "删除根目录"
+  - pattern: "rm -rf ~"
+    description: "删除用户主目录"
+  - pattern: "del /f /s /q c:"
+    description: "删除 C 盘"
+  - pattern: "format"
+    description: "格式化"
+  - pattern: "fdisk"
+    description: "分区操作"
+  - pattern: "mkfs"
+    description: "创建文件系统"
+  - pattern: "dd if="
+    description: "磁盘复制"
+  - pattern: ':(){ :|:& };:'
+    description: "Fork 炸弹"
+  - pattern: "shutdown"
+    description: "关机"
+  - pattern: "restart"
+    description: "重启"
+  - pattern: "wmic"
+    description: "WMI 命令"
+  - pattern: "reg delete"
+    description: "删除注册表"
+  - pattern: "net user"
+    description: "用户管理"
+  - pattern: "net localgroup"
+    description: "用户组管理"
+
+# === 危险路径 ===
+# 作为参数出现时触发对应等级；键为路径原文（Windows 路径用单引号保持反斜杠字面量）。
+dangerous_paths:
+  # Dangerous — 根目录 / 系统盘 / 通配符根（直接拒绝）
+  "/": dangerous
+  'C:\': dangerous
+  'C:/': dangerous
+  "/*": dangerous
+  'C:\*': dangerous
+  "C:/*": dangerous
+  "/root": dangerous
+
+  # Execution — 系统目录（不可撤回）
+  "/home": execution
+  "/etc": execution
+  "/usr": execution
+  "/var": execution
+
+  # LightValidation — 用户目录 / 路径逃逸（可撤回 / 绿灯 ask）
+  "~": light_validation
+  "~/": light_validation
+  "..": light_validation
+  "../": light_validation
+  '..\': light_validation
+
+  # Execution — Win32 长路径前缀（绕过 Win32 路径解析直接走 NT API）— ADR 0012
+  '\\?\': execution
+  '\\.\': execution
+
+# === 风险类型 → 默认危险等级 ===
+# 用于没有显式等级时的降级推断；未登记的 risk 由代码兜底为 Execution（更保守的方向）。
+risk_to_level:
+  none: safe
+  file_deletion: execution
+  directory_deletion: execution
+  data_modification: execution
+  system_modification: execution
+  path_escape: dangerous
+  recursive_operation: execution
+  force_operation: execution
+  remote_execution: execution
+  privilege_escalation: execution
+  excessive_search_scope: light_validation

@@ -24,6 +24,7 @@ global using JoinCode.Abstractions.Services;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
+global using System.Collections.Concurrent;
 global using System.Collections.Frozen;
 global using System.Collections.Immutable;
 global using System.ComponentModel.DataAnnotations;

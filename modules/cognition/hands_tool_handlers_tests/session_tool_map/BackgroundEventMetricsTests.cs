@@ -60,13 +60,56 @@ public sealed class BackgroundEventMetricsTests {
     public void ToolTaskCounters_RecordOffloadAndCompletionSeparately() {
         var before = BackgroundEventMetrics.Snapshot();
 
-        BackgroundEventMetrics.RecordToolTaskOffloaded();
+        BackgroundEventMetrics.RecordToolTaskOffloaded("shell");
         BackgroundEventMetrics.RecordToolTaskCompleted();
 
         var after = BackgroundEventMetrics.Snapshot();
         after.ToolTaskOffloaded.Should().Be(before.ToolTaskOffloaded + 1);
         after.ToolTaskCompleted.Should().Be(before.ToolTaskCompleted + 1);
     }
+
+    /// <summary>
+    /// 按组要有分母：只有托管数时，"3 次托管"到底是"180 次调用里 3 次超预算"还是"3 次调用全超"分不出来，
+    /// 而这两种情况对应完全相反的调参动作（不动 / 把预算抬上去）
+    /// </summary>
+    [Fact]
+    public void GroupCounters_SeparateInvocationsFromOffloads() {
+        var group = "unit_" + Guid.NewGuid().ToString("N")[..8];
+
+        BackgroundEventMetrics.RecordToolInvocation(group);
+        BackgroundEventMetrics.RecordToolInvocation(group);
+        BackgroundEventMetrics.RecordToolInvocation(group);
+        BackgroundEventMetrics.RecordToolTaskOffloaded(group);
+
+        var usage = BackgroundEventMetrics.GroupsSnapshot().Should().ContainSingle(g => g.GroupId == group).Subject;
+        usage.Invocations.Should().Be(3);
+        usage.Offloaded.Should().Be(1);
+        BackgroundEventMetrics.FormatGroupsLine().Should().Contain($"{group}=1/3");
+    }
+
+    /// <summary>未登记工具（MCP 外部工具）不能因为"没有组"就从比率里消失</summary>
+    [Fact]
+    public void Invocation_WithoutGroup_FallsUnderUngrouped() {
+        var before = UsageOf(BackgroundEventMetrics.UngroupedGroupId).Invocations;
+
+        BackgroundEventMetrics.RecordToolInvocation(null);
+
+        UsageOf(BackgroundEventMetrics.UngroupedGroupId).Invocations.Should().Be(before + 1);
+    }
+
+    /// <summary>纯格式化：空数据给 <c>none</c>，多条按传入顺序拼 — 输出形状稳定，主代理不必区分"没有这行"和"这行是空的"</summary>
+    [Fact]
+    public void FormatGroups_RendersOffloadedOverInvocations() {
+        BackgroundEventMetrics.FormatGroups([]).Should().Be("none");
+        BackgroundEventMetrics.FormatGroups([
+            new ToolGroupUsage("shell", 57, 3),
+            new ToolGroupUsage("github", 40, 12),
+        ]).Should().Be("shell=3/57 github=12/40");
+    }
+
+
+    private static ToolGroupUsage UsageOf(string groupId) =>
+        BackgroundEventMetrics.GroupsSnapshot().FirstOrDefault(g => g.GroupId == groupId);
 
     /// <summary>构造一个尚未到期、kill 阈值 5 分钟的生命周期条目</summary>
     private static ToolLifecycleInfo Info(string toolName, DateTime start) => new(

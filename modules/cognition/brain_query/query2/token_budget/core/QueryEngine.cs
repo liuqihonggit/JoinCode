@@ -981,6 +981,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         ToolCallRequest request, QueryOptions? options, CancellationToken cancellationToken) {
         var policy = _serviceProvider?.GetService<ToolExecutionPolicy>() ?? _executionPolicy.Value;
         var resolution = policy.ResolveByToolId(request.ToolName);
+        // 分组转后台率的分母：这条路径是主代理唯一的工具调用入口，在此记一次才能和托管次数配对
+        var groupId = policy.TryGetGroup(request.ToolName);
+        BackgroundEventMetrics.RecordToolInvocation(groupId);
+
         if (resolution.Execution is ToolExecutionClass.Control or ToolExecutionClass.Sync)
             return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
 
@@ -989,11 +993,11 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
 
         var handle = host.Start(
-            new ToolTaskStartOptions(request.ToolName, policy.TryGetGroup(request.ToolName) ?? string.Empty, options?.SessionId),
+            new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId),
             innerToken => InvokeToolAsync(request, innerToken));
 
         if (resolution.Execution is ToolExecutionClass.Backend) {
-            BackgroundEventMetrics.RecordToolTaskOffloaded();
+            BackgroundEventMetrics.RecordToolTaskOffloaded(groupId);
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName, "该工具登记为长跑工具");
         }
@@ -1002,7 +1006,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             return await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
         } catch (TimeoutException) {
             // 到期不是失败：任务仍在后台跑，结果稍后由 tool_task_output 取或由宿主回灌。
-            BackgroundEventMetrics.RecordToolTaskOffloaded();
+            BackgroundEventMetrics.RecordToolTaskOffloaded(groupId);
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName,
                 $"前台已等待 {resolution.SyncBudget.TotalSeconds:F0} 秒");

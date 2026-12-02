@@ -242,3 +242,17 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 2. 反射验收真实构建产物 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`BuildGitDiffSafeFlags()` → 55 个标志，`--stat=None`（来自 stat 组）、`--dirstat=None`（命令自身）、`--color=Optional`（来自 color 组）、`-s=Required`（大小写折叠）；`BuildGitAnnotateSafeFlags().Count == BuildGitBlameSafeFlags().Count`（annotate 复用 blame 组）；内嵌资源含 `JoinCode.Guard.git_flags.yml`。
 3. `jcc mcp_call bash {"command":"git --no-pager log --oneline -1"}` → exit 0，输出 HEAD 提交（真机可执行文件运行正常）。
 4. 回归：Guard.Config.Tests 1423 通过（含新增 6 个 `GitFlagData` 契约用例）；Guard.Security.Tests 1355 通过（覆盖各 Git 命令标志白名单的正反用例）；JoinCode 编译 0 警告 0 错误。
+
+### PowerShell 别名映射 yml 化（2026-12-02）
+
+`PsAliases` 的 85 条别名 → 规范 cmdlet 名映射从代码迁到 `resources/guard/ps_aliases.yml`，加载器 `PsAliasData`（Guard.Security，`JoinCode.Guard.ps_aliases.yml`）。`PsAliases` 只保留 `TryResolve`/`ResolveToCanonical` 与单项委托。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/ps_aliases.yml`（85 条）+ `PsAliasData`（fail-closed：缺 `aliases`、空表、别名/值为空、大小写不敏感重复均抛 `[YAML-PARSE]` 带行列） | `PsAliases.TryResolve` / `ResolveToCanonical` → `PsCmdletPathRegistry.TryGetConfig`、`PsModeValidation` 等 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 字典（OrdinalIgnoreCase）」与「yml 解析结果」→ `PROBLEMS: 0`（85 条）。
+2. 反射验收真实构建产物 `JoinCode.Guard.Security.dll`：`PsAliases.ResolveToCanonical("LS")` → `Get-ChildItem`；`ResolveToCanonical("unknown-alias")` → `unknown-alias`（未命中回落小写）；内嵌资源含 `JoinCode.Guard.ps_aliases.yml`。
+3. 回归：Guard.Config.Tests 1428 通过（含新增 5 个 `PsAliasData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。

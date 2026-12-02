@@ -207,9 +207,16 @@ if (Test-Path "$toolsDir/file/jcc-tool-file.exe") {
 }
 
 # jcc 侧零配置发现：不带 JCC_CLI_TOOLS_DIR 也要能列出工具树
+# 期望组数/工具数从 cli_groups.yaml 现算，工具增删不再需要改部署脚本
+$groupsYaml = Get-Content "$repoRoot/resources/tools/cli_groups.yaml" -Raw
+$expectedGroups = ([regex]::Matches($groupsYaml, '(?m)^  - id:\s*\S+')).Count
+$expectedTools = 0
+foreach ($match in [regex]::Matches($groupsYaml, '(?m)^    tools:\s*(\d+)')) {
+    $expectedTools += [int]$match.Groups[1].Value
+}
 $jccProbe = Invoke-Capture -Exe $jccExe -Arguments @("tool", "tree")
-if ($jccProbe.Code -eq 0 -and $jccProbe.Output -match '635') {
-    Write-Host "  jcc tool tree: 零环境变量发现 13 组 / 635 工具" -ForegroundColor Green
+if ($jccProbe.Code -eq 0 -and $jccProbe.Output -match "共\s*$expectedGroups\s*组\s*/\s*$expectedTools\s*个工具") {
+    Write-Host "  jcc tool tree: 零环境变量发现 $expectedGroups 组 / $expectedTools 工具" -ForegroundColor Green
 } else {
     Write-Host "  jcc tool tree 未按预期发现工具节点（退出码 $($jccProbe.Code)）" -ForegroundColor Red
     ($jccProbe.Output -split "`r?`n" | Select-Object -First 6) | ForEach-Object { Write-Host "    $_" -ForegroundColor Yellow }

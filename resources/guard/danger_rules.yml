@@ -291,6 +291,62 @@ dangerous_paths:
   '\\?\': execution
   '\\.\': execution
 
+# === 命令角色集合 ===
+# 解释器命令 — 管道传入这些命令可执行任意代码（IsInterpreter / 间接执行判定共用）
+interpreter_commands:
+  - "bash"
+  - "sh"
+  - "zsh"
+  - "ksh"
+  - "dash"
+  - "python"
+  - "python3"
+  - "python2"
+  - "perl"
+  - "ruby"
+  - "node"
+  - "nodejs"
+  - "deno"
+  - "powershell"
+  - "pwsh"
+  - "cmd"
+
+# 转发器命令 — 其参数本身就是一条命令，真正执行的是参数里那条（xargs rm -rf 实际执行 rm -rf）
+command_executor_commands:
+  - "xargs"
+
+# 命令包装器 — 不改语义，只在真正命令前加权限 / 环境 / 计时（| sudo -E bash 的真实命令是 bash）
+command_wrapper_commands:
+  - "sudo"
+  - "doas"
+  - "env"
+  - "nohup"
+  - "time"
+  - "command"
+  - "builtin"
+  - "exec"
+
+# 参数中内嵌命令的标志 — find ... -exec rm -rf {} + 这类，取标志后的词直到终止符作为一条命令
+inline_exec_flags:
+  - "-exec"
+  - "-execdir"
+  - "-ok"
+  - "-okdir"
+
+# === 风险类型优先级（从高到低）===
+# 多风险取主风险的唯一依据；PathEscape 对应 Dangerous（黑灯直接拒绝），必须排第一。
+# 不能包含 none；不在表内的风险（如 excessive_search_scope）按调用方列表顺序兜底。
+risk_priority:
+  - path_escape
+  - file_deletion
+  - directory_deletion
+  - privilege_escalation
+  - remote_execution
+  - force_operation
+  - recursive_operation
+  - data_modification
+  - system_modification
+
 # === 风险类型 → 默认危险等级 ===
 # 用于没有显式等级时的降级推断；未登记的 risk 由代码兜底为 Execution（更保守的方向）。
 risk_to_level:

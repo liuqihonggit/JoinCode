@@ -137,3 +137,19 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 5. `jcc mcp_call bash {"command":"git -c core.pager=cat status --short"}` → 拒绝：`危险组合: git -c 全局参数注入 — 可改变 git 执行语义，直接拒绝`。
 6. `jcc mcp_call bash {"command":"ls C:\\"}` → 拒绝：`危险参数 'C:\\': 系统盘目标 — 直接拒绝`（yml 单引号里的反斜杠路径键解析正确）。
 7. 回归：Guard.Security.Tests 1353 通过（含新增 7 个 `DangerRuleData` 解析契约用例）；Guard.DangerClassification 与 JoinCode 编译 0 警告 0 错误。
+
+### 命令角色集合与风险优先级 yml 化（2026-12-02）
+
+`DangerousCommandCatalog` 里剩余的四组命令角色集合（解释器 / 转发器 / 包装器 / 内嵌执行标志）与 `RiskPriority` 数组迁入同一份 `danger_rules.yml`；代码侧只保留静态字段委托，语义由 `CommandDangerClassifier` 继续消费。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `danger_rules.yml` 新增 `interpreter_commands` / `command_executor_commands` / `command_wrapper_commands` / `inline_exec_flags` / `risk_priority`；`DangerRuleData` 校验非空、大小写不敏感去重、`risk_priority` 不含 `none`、未知枚举/非法元素带行列报错 | `DangerousCommandCatalog.InterpreterCommands` / `CommandExecutorCommands` / `CommandWrapperCommands` / `InlineExecFlags` / `RiskPriority`；`CommandDangerClassifier.IsInterpreter` / `ResolveExecutedCommand` / `InlineExecCommandParts` / `SelectPrimaryRisk`，`DangerousCommandProtectionMiddleware.SelectPrimaryRisk` | ✅ | ✅ 见下 |
+
+真机验收（真实 `jcc.exe`）：
+
+1. `jcc mcp_call bash {"command":"printf \"guard\\n\" | xargs echo"}` → exit 0（转发器展开到 `echo`，Safe 放行）。
+2. `jcc mcp_call bash {"command":"printf \"x\\n\" | xargs rm -rf .xxx/no-such-xargs-dir"}` → 拦截：`命令 'rm': 文件删除 — 不可撤回…; 危险组合: 递归强制删除 — 不可撤回`（转发器展开生效）。
+3. `jcc mcp_call bash {"command":"find . -maxdepth 0 -name AGENTS.md -exec echo {} +"}` → exit 0（内嵌执行标志展开到 `echo`）。
+4. `jcc mcp_call bash {"command":"env echo wrapper-yml-ok"}` → exit 0（包装器剥掉后按 `echo` 判定）。
+5. 回归：Guard.Security.Tests 1355 通过（新增 2 个集合/优先级 fail-closed 用例）；`BashIndirectExecutionTests` 覆盖 `find ... -exec rm -rf {} +` → Execution。

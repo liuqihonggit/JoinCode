@@ -2,43 +2,15 @@ namespace JoinCode.Abstractions.Security.Shell;
 
 /// <summary>
 /// 命令目录实现 — 管理所有命令配置数据
-/// <para>单一数据源: CommandAllowlist + 5个FrozenSet + GitInternalPatterns</para>
+/// <para>单一数据源: <c>resources/guard/commands.yml</c>（只读命令 / xargs 安全目标 / 非创建写入 / Git 子命令 / 内部路径模式）+ CommandAllowlist（各命令安全标志）</para>
 /// <para>含所有 Build*SafeFlags 工厂方法和 Check*Dangerous 回调方法</para>
 /// </summary>
 internal sealed class CommandCatalog : ICommandCatalog {
     /// <summary>
-    /// 简单只读命令列表 — 对齐 TS READONLY_COMMANDS
+    /// 简单只读命令列表 — 委托 <c>resources/guard/commands.yml</c> 的 <c>simple_read_only</c> 唯一数据源
+    /// <para>搜索（find/grep/rg）走白名单标志验证，不在此列表</para>
     /// </summary>
-    private static readonly FrozenSet<string> SimpleReadOnlyCommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        // 时间日期
-        "cal", "uptime",
-        // 文件内容查看
-        "cat", "head", "tail", "wc", "stat", "strings", "hexdump", "od", "nl",
-        // 系统信息
-        "id", "uname", "free", "df", "du", "locale", "groups", "nproc",
-        // 路径信息
-        "basename", "dirname", "realpath",
-        // 文本处理
-        "cut", "paste", "tr", "column", "tac", "rev", "fold", "expand", "unexpand",
-        "fmt", "comm", "cmp", "numfmt",
-        // 路径信息（附加）
-        "readlink",
-        // 文件比较
-        "diff",
-        // 布尔值
-        "true", "false",
-        // 杂项安全命令
-        "sleep", "which", "type", "expr", "test", "getconf", "seq", "tsort", "pr",
-        // 目录列表
-        "ls", "dir", "ll", "la",
-        // 搜索（find/grep/rg 走白名单标志验证，不在此列表）
-        // 进程
-        "ps", "top", "htop",
-        // 网络
-        "ping", "netstat", "ifconfig", "nslookup", "traceroute",
-        // 版本
-        "whoami", "pwd", "echo", "printf", "printenv", "env");
+    private static readonly FrozenSet<string> SimpleReadOnlyCommands = GuardCommandData.Default.SimpleReadOnly;
 
     /// <summary>
     /// 安全的 Git 子命令 — 委托 GitCommandCatalog.SafeSubcommands 唯一数据源
@@ -51,11 +23,9 @@ internal sealed class CommandCatalog : ICommandCatalog {
     private static FrozenSet<string> DangerousGitSubcommands => JoinCode.Abstractions.Utils.GuardCommandData.Default.GitDangerousSubcommands;
 
     /// <summary>
-    /// xargs 自动批准的安全目标命令 — 对齐 TS SAFE_TARGET_COMMANDS_FOR_XARGS
+    /// xargs 自动批准的安全目标命令 — 委托 <c>resources/guard/commands.yml</c> 的 <c>safe_xargs_targets</c>
     /// </summary>
-    private static readonly FrozenSet<string> SafeXargsTargets = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "echo", "printf", "wc", "grep", "head", "tail");
+    private static readonly FrozenSet<string> SafeXargsTargets = GuardCommandData.Default.SafeXargsTargets;
 
     /// <summary>
     /// 命令白名单配置 — 对齐 TS COMMAND_ALLOWLIST
@@ -67,11 +37,9 @@ internal sealed class CommandCatalog : ICommandCatalog {
     /// </summary>
     
     /// <summary>
-    /// 非创建型写入命令 — 对齐 TS NON_CREATING_WRITE_COMMANDS
+    /// 非创建型写入命令 — 委托 <c>resources/guard/commands.yml</c> 的 <c>non_creating_write_commands</c>
     /// </summary>
-    private static readonly FrozenSet<string> NonCreatingWriteCommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "rm", "rmdir", "sed");
+    private static readonly FrozenSet<string> NonCreatingWriteCommands = GuardCommandData.Default.NonCreatingWriteCommands;
 
     /// <inheritdoc />
     public bool TryGetConfig(List<string> tokens, [MaybeNullWhen(false)] out CommandConfig config) {

@@ -1,32 +1,10 @@
 namespace Abs.Tests.Security;
 
 /// <summary>
-/// PreapprovedDomains 确定性单元测试 — 覆盖 CreateHostSet(internal) + Hosts(public) + IsPreapprovedHost/Url(public)。
+/// PreapprovedDomains 确定性单元测试 — 覆盖 Hosts(public) + IsPreapprovedHost/Url(public)。
 /// 纯集合/字符串匹配,不依赖时序/IO。
 /// </summary>
 public sealed class PreapprovedDomainsTests {
-
-    // ── CreateHostSet: 集合构造 ──
-
-    [Fact]
-    public void CreateHostSet_ReturnsNonEmptySet() {
-        var set = PreapprovedDomains.CreateHostSet();
-        set.Should().NotBeEmpty();
-    }
-
-    [Fact]
-    public void CreateHostSet_MatchesPublicHostsField() {
-        // CreateHostSet 应与公开 Hosts 字段内容一致
-        var set = PreapprovedDomains.CreateHostSet();
-        set.Should().Equal(PreapprovedDomains.Hosts);
-    }
-
-    [Fact]
-    public void CreateHostSet_CaseInsensitive() {
-        var set = PreapprovedDomains.CreateHostSet();
-        set.Contains("DOCS.PYTHON.ORG").Should().BeTrue();
-        set.Contains("docs.PYTHON.org").Should().BeTrue();
-    }
 
     // ── Hosts: 公开集合 ──
 

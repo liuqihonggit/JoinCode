@@ -1,0 +1,201 @@
+# PowerShell 只读命令白名单与通用参数 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/ps_readonly_validation.yml 提供，加载器：PsReadOnlyValidationData
+version: 1
+safe_output_cmdlets:
+  - "out-null"
+cwd_changing_cmdlets:
+  - "set-location"
+  - "push-location"
+  - "pop-location"
+  - "new-psdrive"
+common_parameters:
+  - "-erroraction"
+  - "-ea"
+  - "-warningaction"
+  - "-wa"
+  - "-informationaction"
+  - "-infa"
+  - "-verbose"
+  - "-vb"
+  - "-debug"
+  - "-db"
+  - "-errorvariable"
+  - "-ev"
+  - "-warningvariable"
+  - "-wv"
+  - "-informationvariable"
+  - "-iv"
+  - "-outvariable"
+  - "-ov"
+  - "-outbuffer"
+  - "-ob"
+  - "-pipelinevariable"
+  - "-pv"
+cmdlets:
+  "get-childitem":
+    safe_flags: ["-path", "-literalpath", "-filter", "-include", "-exclude", "-recurse", "-depth", "-name", "-force", "-attributes"]
+  "get-content":
+    safe_flags: ["-path", "-literalpath", "-readcount", "-totalcount", "-tail", "-force", "-delimiter", "-wait", "-raw", "-encoding", "-stream", "-nonewline", "-asbytestream"]
+  "get-item":
+    safe_flags: ["-path", "-literalpath", "-force", "-filter", "-include", "-exclude"]
+  "test-path":
+    safe_flags: ["-path", "-literalpath", "-isvalid", "-pathtype", "-filter", "-include", "-exclude"]
+  "resolve-path":
+    safe_flags: ["-path", "-literalpath", "-relative"]
+  "convert-path":
+    safe_flags: ["-path", "-literalpath"]
+  "join-path":
+    safe_flags: ["-path", "-childpath", "-resolve"]
+  "split-path":
+    safe_flags: ["-path", "-literalpath", "-parent", "-leaf", "-qualifier", "-noqualifier", "-extension", "-isabsolute"]
+  "set-location":
+    safe_flags: ["-path", "-literalpath", "-passthru"]
+  "push-location":
+    safe_flags: ["-path", "-literalpath", "-passthru"]
+  "pop-location":
+    safe_flags: ["-passthru"]
+  "select-string":
+    safe_flags: ["-path", "-literalpath", "-pattern", "-simplematch", "-casesensitive", "-quiet", "-list", "-include", "-exclude", "-encoding", "-context"]
+  "convertto-json":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "convertfrom-json":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "convertto-csv":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "convertfrom-csv":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "convertto-html":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "convertto-xml":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "get-member":
+    allow_all_flags: true
+  "compare-object":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "measure-object":
+    allow_all_flags: true
+  "get-process":
+    allow_all_flags: true
+  "get-service":
+    allow_all_flags: true
+  "get-date":
+    allow_all_flags: true
+  "get-random":
+    allow_all_flags: true
+  "get-host":
+    allow_all_flags: true
+  "get-culture":
+    allow_all_flags: true
+  "get-uiculture":
+    allow_all_flags: true
+  "write-output":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "write-host":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "write-verbose":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "write-debug":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "write-warning":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "out-string":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "out-host":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "out-null":
+    allow_all_flags: true
+  "format-list":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "format-table":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "format-wide":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "format-custom":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "select-object":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "sort-object":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "where-object":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "foreach-object":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "group-object":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "get-unique":
+    allow_all_flags: true
+    check_arg_leaks: true
+  "tee-object":
+    safe_flags: ["-variable"]
+    check_arg_leaks: true
+  "get-variable":
+    allow_all_flags: true
+  "get-command":
+    allow_all_flags: true
+  "get-help":
+    allow_all_flags: true
+  "get-alias":
+    allow_all_flags: true
+  "get-history":
+    allow_all_flags: true
+  "get-location":
+    allow_all_flags: true
+  "get-psdrive":
+    allow_all_flags: true
+  "get-psprovider":
+    allow_all_flags: true
+  "get-module":
+    allow_all_flags: true
+  "get-netadapter":
+    allow_all_flags: true
+  "get-netipaddress":
+    allow_all_flags: true
+  "get-netroute":
+    allow_all_flags: true
+  "test-connection":
+    allow_all_flags: true
+  "get-eventlog":
+    allow_all_flags: true
+  "get-winevent":
+    allow_all_flags: true
+  "git":
+    allow_all_flags: true
+  "gh":
+    allow_all_flags: true
+  "docker":
+    allow_all_flags: true
+  "dotnet":
+    safe_flags: ["--version", "--info", "--list-runtimes", "--list-sdks"]
+  "hostname":
+    safe_flags: []
+  "whoami":
+    allow_all_flags: true
+  "ipconfig":
+    allow_all_flags: true
+  "netstat":
+    allow_all_flags: true
+  "systeminfo":
+    allow_all_flags: true

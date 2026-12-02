@@ -2,103 +2,61 @@ namespace JoinCode.Guard.Security.PowerShell;
 
 /// <summary>
 /// 危险 PS cmdlet 常量集 — 与 TS dangerousCmdlets.ts 1:1 对齐
+/// <para>分组数据来自 <c>resources/guard/ps_dangerous_cmdlets.yml</c>（加载器 <see cref="PsDangerousCmdletData"/>），增删 cmdlet 只改 yml。</para>
 /// </summary>
 public static partial class PsDangerousCmdlets {
     /// <summary>
     /// 接受 -FilePath 并执行脚本文件的 cmdlet
     /// </summary>
-    public static readonly FrozenSet<string> FilePathExecution = FrozenSet.ToFrozenSet(
-    [
-        "invoke-command", "start-job", "start-threadjob", "register-scheduledjob",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> FilePathExecution = PsDangerousCmdletData.Default.FilePathExecution;
 
     /// <summary>
     /// 脚本块参数可执行任意代码的 cmdlet
     /// </summary>
-    public static readonly FrozenSet<string> DangerousScriptBlock = FrozenSet.ToFrozenSet(
-    [
-        "invoke-command", "invoke-expression", "start-job", "start-threadjob",
-        "register-scheduledjob", "register-engineevent", "register-objectevent",
-        "register-wmievent", "new-pssession", "enter-pssession",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> DangerousScriptBlock = PsDangerousCmdletData.Default.DangerousScriptBlock;
 
     /// <summary>
     /// 加载/执行模块代码的 cmdlet
     /// </summary>
-    public static readonly FrozenSet<string> ModuleLoading = FrozenSet.ToFrozenSet(
-    [
-        "import-module", "ipmo", "install-module", "save-module",
-        "update-module", "install-script", "save-script",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> ModuleLoading = PsDangerousCmdletData.Default.ModuleLoading;
 
     /// <summary>
     /// 网络 cmdlet — 通配符规则可导致数据泄露/下载
     /// </summary>
-    public static readonly FrozenSet<string> Network = FrozenSet.ToFrozenSet(
-    [
-        "invoke-webrequest", "invoke-restmethod",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> Network = PsDangerousCmdletData.Default.Network;
 
     /// <summary>
     /// 别名/变量劫持 cmdlet
     /// </summary>
-    public static readonly FrozenSet<string> AliasHijack = FrozenSet.ToFrozenSet(
-    [
-        "set-alias", "sal", "new-alias", "nal",
-        "set-variable", "sv", "new-variable", "nv",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> AliasHijack = PsDangerousCmdletData.Default.AliasHijack;
 
     /// <summary>
     /// WMI/CIM 进程生成 cmdlet
     /// </summary>
-    public static readonly FrozenSet<string> WmiCim = FrozenSet.ToFrozenSet(
-    [
-        "invoke-wmimethod", "iwmi", "invoke-cimmethod",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> WmiCim = PsDangerousCmdletData.Default.WmiCim;
 
     /// <summary>
     /// 安全的脚本块消费 cmdlet（过滤/输出，非执行）
     /// </summary>
-    public static readonly FrozenSet<string> SafeScriptBlock = FrozenSet.ToFrozenSet(
-    [
-        "where-object", "sort-object", "select-object", "group-object",
-        "format-table", "format-list", "format-wide", "format-custom",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> SafeScriptBlock = PsDangerousCmdletData.Default.SafeScriptBlock;
 
     /// <summary>
     /// 下载器命令名
     /// </summary>
-    public static readonly FrozenSet<string> DownloaderNames = FrozenSet.ToFrozenSet(
-    [
-        "invoke-webrequest", "iwr", "invoke-restmethod", "irm",
-        "new-object", "start-bitstransfer",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> DownloaderNames = PsDangerousCmdletData.Default.DownloaderNames;
 
     /// <summary>
     /// 计划任务 cmdlet
     /// </summary>
-    public static readonly FrozenSet<string> ScheduledTask = FrozenSet.ToFrozenSet(
-    [
-        "register-scheduledtask", "new-scheduledtask",
-        "new-scheduledtaskaction", "set-scheduledtask",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> ScheduledTask = PsDangerousCmdletData.Default.ScheduledTask;
 
     /// <summary>
     /// 环境变量写入 cmdlet
     /// </summary>
-    public static readonly FrozenSet<string> EnvWrite = FrozenSet.ToFrozenSet(
-    [
-        "Set-Item", "si", "New-Item", "ni", "Remove-Item", "ri",
-        "del", "rm", "rd", "rmdir", "erase", "Clear-Item", "cli",
-        "Set-Content", "Add-Content", "ac",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> EnvWrite = PsDangerousCmdletData.Default.EnvWrite;
 
     /// <summary>
     /// 运行时状态操纵 cmdlet
     /// </summary>
-    public static readonly FrozenSet<string> RuntimeState = FrozenSet.ToFrozenSet(
-    [
-        "set-alias", "sal", "new-alias", "nal",
-        "set-variable", "sv", "new-variable", "nv",
-    ], StringComparer.OrdinalIgnoreCase);
+    public static readonly FrozenSet<string> RuntimeState = PsDangerousCmdletData.Default.RuntimeState;
 }

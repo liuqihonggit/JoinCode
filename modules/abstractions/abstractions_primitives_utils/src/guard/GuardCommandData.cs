@@ -18,7 +18,9 @@ public sealed class GuardCommandData {
         FrozenSet<string> gitReadOnlySubcommands,
         FrozenSet<string> gitSafeSubcommands,
         FrozenSet<string> gitDangerousSubcommands,
-        IReadOnlyList<Regex> gitInternalPatterns) {
+        IReadOnlyList<Regex> gitInternalPatterns,
+        FrozenSet<string> gitInternalPrefixes,
+        FrozenSet<string> destructiveDeleteCommands) {
         SimpleReadOnly = simpleReadOnly;
         SafeXargsTargets = safeXargsTargets;
         NonCreatingWriteCommands = nonCreatingWriteCommands;
@@ -26,6 +28,8 @@ public sealed class GuardCommandData {
         GitSafeSubcommands = gitSafeSubcommands;
         GitDangerousSubcommands = gitDangerousSubcommands;
         GitInternalPatterns = gitInternalPatterns;
+        GitInternalPrefixes = gitInternalPrefixes;
+        DestructiveDeleteCommands = destructiveDeleteCommands;
     }
 
     /// <summary>内嵌默认数据。</summary>
@@ -52,6 +56,12 @@ public sealed class GuardCommandData {
     /// <summary>Git 内部路径模式（编译为正则）。</summary>
     public IReadOnlyList<Regex> GitInternalPatterns { get; }
 
+    /// <summary>Git 内部路径前缀（bare-repo 攻击向量，路径已小写归一化）。</summary>
+    public FrozenSet<string> GitInternalPrefixes { get; }
+
+    /// <summary>删除类命令（路径大小写守卫的作用域）。</summary>
+    public FrozenSet<string> DestructiveDeleteCommands { get; }
+
     /// <summary>解析 yml（纯内存，便于单测）。</summary>
     /// <param name="yaml">YAML 文本。</param>
     /// <param name="source">来源标识。</param>
@@ -66,11 +76,21 @@ public sealed class GuardCommandData {
             ToSet(SimpleYaml.GetScalarList(root, "git_dangerous_subcommands", source)),
             SimpleYaml.GetScalarList(root, "git_internal_patterns", source)
                 .Select(pattern => new Regex(pattern, RegexOptions.Compiled))
-                .ToArray());
+                .ToArray(),
+            ToRequiredSet(root, "git_internal_prefixes", source),
+            ToRequiredSet(root, "destructive_delete_commands", source));
     }
 
     private static FrozenSet<string> ToSet(IReadOnlyList<string> values) =>
         values.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    private static FrozenSet<string> ToRequiredSet(YamlMappingNode root, string key, string source) {
+        var values = SimpleYaml.GetScalarList(root, key, source);
+        if (values.Count == 0) {
+            throw SimpleYaml.Fail(source, root, $"缺少必填字段 '{key}'（不允许为空）");
+        }
+        return ToSet(values);
+    }
 
     private static GuardCommandData Load() {
         var assembly = typeof(GuardCommandData).Assembly;

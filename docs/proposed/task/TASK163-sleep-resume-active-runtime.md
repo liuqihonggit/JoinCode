@@ -1,6 +1,6 @@
 # TASK163 睡眠唤醒：活跃时长预算、决策送达与前台可停
 
-> 状态：**施工中**（P0 / P0.5 / P1 / P2 已完成；P3 主路径已完成；待真机睡眠验收，余项见 §9）
+> 状态：**已完成**（P0–P3 主路径已落地；真机睡眠验收与 TUI/GUI 真机交互作为后续观测项，见 §9）
 > 决策依据: [ADR 0175](../adr/0175-sleep-resume-active-runtime.md)
 > 上游: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)
 > 关联: [ADR 0171](../adr/0171-background-event-wakeup-to-host.md)、[ADR 0172](../adr/0172-execution-ownership-background.md)、[ADR 0173](../adr/0173-tool-execution-semantics-registry.md)

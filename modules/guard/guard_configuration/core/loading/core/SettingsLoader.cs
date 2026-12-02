@@ -81,8 +81,8 @@ public static class SettingsLoader {
     /// 从 Hub /config/default 配置生成配置树 — 方案 B：Hub 管供应商配置，客户端管自己的 UI/行为配置。
     /// <para>生成结构:</para>
     /// <list type="bullet">
-    /// <item>settings.json — 含供应商配置（来自 Hub）+ current.profile 指针 + autoFetchModels</item>
-    /// <item>current/ — 子文件（subagent.json 等 UI 偏好配置）</item>
+    /// <item>settings.yml — 含供应商配置（来自 Hub）+ current.profile 指针 + autoFetchModels</item>
+    /// <item>current/ — 子文件（subagent.yml 等 UI 偏好配置）</item>
     /// </list>
     /// </summary>
     /// <param name="fs">文件系统</param>
@@ -95,7 +95,7 @@ public static class SettingsLoader {
 
         var settings = ConvertHubConfigToSettingsJson(hubConfig);
         var settingsJson = RelaxedJsonSerializer.SerializeIndented(settings, ConfigIndentedJsonContext.Default);
-        await fs.WriteAllTextAsync(Path.Combine(baseDir, "settings.json"), settingsJson, cancellationToken).ConfigureAwait(false);
+        await ConfigFileFormat.WriteAsync(fs, Path.Combine(baseDir, AppDataConstants.SettingsFileName), settingsJson, cancellationToken).ConfigureAwait(false);
         await WriteCurrentSubFilesAsync(fs, baseDir, settings, cancellationToken).ConfigureAwait(false);
     }
 
@@ -132,15 +132,17 @@ public static class SettingsLoader {
     }
 
     /// <summary>
-    /// 从指定目录加载 settings.json + 合并 providers_llm/current 子文件 — P8 roundtrip 测试用。
-    /// <para>读取 {baseDir}/settings.json，然后合并 {baseDir}/providers_llm/ 和 {baseDir}/current/ 子文件。</para>
+    /// 从指定目录加载 settings.yml + 合并 providers_llm/current 子文件 — P8 roundtrip 测试用。
+    /// <para>读取 {baseDir}/settings.yml（缺失时回退旧 settings.json），然后合并 {baseDir}/providers_llm/ 和 {baseDir}/current/ 子文件。</para>
     /// </summary>
     public static async Task<SettingsJson?> LoadUserSettingsFromDirAsync(
         IFileSystem fs, string baseDir, CancellationToken cancellationToken = default) {
-        var settingsPath = Path.Combine(baseDir, "settings.json");
-        if (!fs.FileExists(settingsPath)) return null;
-        var json = await fs.ReadAllTextAsync(settingsPath, cancellationToken).ConfigureAwait(false);
-        var settings = RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson);
+        var settingsPath = Path.Combine(baseDir, AppDataConstants.SettingsFileName);
+        var settings = await ConfigFileFormat.ReadAsync(
+            fs,
+            settingsPath,
+            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (settings is null) return null;
         return await MergeAllSubConfigsAsync(fs, settings, baseDir, cancellationToken, null).ConfigureAwait(false);
     }
@@ -149,8 +151,8 @@ public static class SettingsLoader {
     /// 生成默认配置树骨架到指定目录 — Hub 模式下极简骨架。
     /// <para>生成结构:</para>
     /// <list type="bullet">
-    /// <item>settings.json — 极简主入口（current.profile 指针 + autoFetchModels）</item>
-    /// <item>current/ — 子文件（subagent.json 等 UI 偏好配置）</item>
+    /// <item>settings.yml — 极简主入口（current.profile 指针 + autoFetchModels）</item>
+    /// <item>current/ — 子文件（subagent.yml 等 UI 偏好配置）</item>
     /// </list>
     /// <para>供应商配置由 Hub 服务端管理，不在本地生成 providers_llm/ 和 providers_search/ 目录。</para>
     /// </summary>
@@ -177,7 +179,7 @@ public static class SettingsLoader {
             Update = fullSettings.Update,
         };
         var json = RelaxedJsonSerializer.SerializeIndented(minimal, ConfigIndentedJsonContext.Default);
-        await fs.WriteAllTextAsync(Path.Combine(baseDir, "settings.json"), json, ct).ConfigureAwait(false);
+        await ConfigFileFormat.WriteAsync(fs, Path.Combine(baseDir, AppDataConstants.SettingsFileName), json, ct).ConfigureAwait(false);
     }
 
     private static async Task WriteCurrentSubFilesAsync(
@@ -188,14 +190,14 @@ public static class SettingsLoader {
         foreach (var fileName in CurrentSubFiles) {
             var partial = ExtractCurrentPartial(fileName, fullSettings);
             var json = RelaxedJsonSerializer.SerializeIndented(partial, ConfigIndentedJsonContext.Default);
-            await fs.WriteAllTextAsync(Path.Combine(currentDir, fileName), json, ct).ConfigureAwait(false);
+            await ConfigFileFormat.WriteAsync(fs, Path.Combine(currentDir, fileName), json, ct).ConfigureAwait(false);
         }
     }
 
     private static CurrentSettings ExtractCurrentPartial(string fileName, SettingsJson fullSettings) {
         var current = fullSettings.Current;
         return fileName switch {
-            "subagent.json" => new CurrentSettings {
+            "subagent.yml" => new CurrentSettings {
                 SubAgentLiveness = current?.SubAgentLiveness,
                 SubAgentConcurrency = current?.SubAgentConcurrency,
             },
@@ -296,7 +298,7 @@ public static class SettingsLoader {
 
     /// <summary>
     /// 从 {baseDir}/providers_llm/ 子文件夹加载供应商配置 — TASK054 P6 物理拆分。
-    /// <para>每个供应商 {name}/config.json 含 ProfileSettings（除 models），{name}/models.json 含模型列表。</para>
+    /// <para>每个供应商 {name}/config.yml 含 ProfileSettings（除 models），{name}/models.yml 含模型列表。</para>
     /// <para>子文件不存在时跳过（约定大于配置，渐进式迁移）。</para>
     /// </summary>
     /// <param name="fs">文件系统</param>
@@ -313,18 +315,15 @@ public static class SettingsLoader {
 
         foreach (var vendorDir in fs.EnumerateDirectories(vendorsDir, "*", SearchOption.TopDirectoryOnly)) {
             var vendorName = Path.GetFileName(vendorDir);
-            var configPath = Path.Combine(vendorDir, "config.json");
-            var modelsPath = Path.Combine(vendorDir, "models.json");
+            var configPath = Path.Combine(vendorDir, "config.yml");
+            var modelsPath = Path.Combine(vendorDir, "models.yml");
 
-            ProfileSettings? profile = null;
-            if (fs.FileExists(configPath)) {
-                try {
-                    var configJson = await fs.ReadAllTextAsync(configPath, cancellationToken).ConfigureAwait(false);
-                    profile = RelaxedJsonSerializer.Deserialize(configJson, ConfigJsonContext.Default.ProfileSettings);
-                } catch (Exception ex) {
-                    logger?.LogWarning(ex, "Failed to load vendor config: {Path}", configPath);
-                }
-            }
+            var profile = await ConfigFileFormat.ReadAsync(
+                fs,
+                configPath,
+                json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.ProfileSettings),
+                logger,
+                cancellationToken).ConfigureAwait(false);
 
             if (profile is null)
                 continue;
@@ -332,16 +331,14 @@ public static class SettingsLoader {
             if (profile.Models is null)
                 profile = WithModels(profile, []);
 
-            if (fs.FileExists(modelsPath)) {
-                try {
-                    var modelsJson = await fs.ReadAllTextAsync(modelsPath, cancellationToken).ConfigureAwait(false);
-                    var modelsFile = RelaxedJsonSerializer.Deserialize(modelsJson, ConfigJsonContext.Default.VendorModelsFile);
-                    if (modelsFile is not null)
-                        profile = WithModels(profile, modelsFile.Models);
-                } catch (Exception ex) {
-                    logger?.LogWarning(ex, "Failed to load vendor models: {Path}", modelsPath);
-                }
-            }
+            var modelsFile = await ConfigFileFormat.ReadAsync(
+                fs,
+                modelsPath,
+                json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.VendorModelsFile),
+                logger,
+                cancellationToken).ConfigureAwait(false);
+            if (modelsFile is not null)
+                profile = WithModels(profile, modelsFile.Models);
 
             result[vendorName] = profile;
         }
@@ -375,13 +372,13 @@ public static class SettingsLoader {
     /// current/ 子文件名清单 — CurrentSettings ~45 字段按职责拆成 10 个子文件（TASK054 P7 物理拆分）。
     /// </summary>
     private static readonly string[] CurrentSubFiles = [
-        "ui.json", "inference.json", "behavior.json", "security.json",
-        "mcp.json", "plugins.json", "subagent.json", "tools.json",
-        "worktree.json", "runtime.json"
+        "ui.yml", "inference.yml", "behavior.yml", "security.yml",
+        "mcp.yml", "plugins.yml", "subagent.yml", "tools.yml",
+        "worktree.yml", "runtime.yml"
     ];
 
     /// <summary>
-    /// 从 {baseDir}/current/*.json 加载 CurrentSettings 子文件 — TASK054 P7 物理拆分。
+    /// 从 {baseDir}/current/*.yml 加载 CurrentSettings 子文件 — TASK054 P7 物理拆分。
     /// <para>每个子文件含 CurrentSettings 的部分字段，用 CurrentSettings.Merge 逐个合并成完整 DTO。</para>
     /// <para>子文件不存在时跳过（约定大于配置，渐进式迁移）。</para>
     /// </summary>
@@ -399,15 +396,14 @@ public static class SettingsLoader {
         CurrentSettings? merged = null;
         foreach (var fileName in CurrentSubFiles) {
             var path = Path.Combine(currentDir, fileName);
-            if (!fs.FileExists(path)) continue;
-            try {
-                var json = await fs.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
-                var partial = RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.CurrentSettings);
-                if (partial is not null)
-                    merged = CurrentSettings.Merge(merged, partial);
-            } catch (Exception ex) {
-                logger?.LogWarning(ex, "Failed to load current sub-config: {Path}", path);
-            }
+            var partial = await ConfigFileFormat.ReadAsync(
+                fs,
+                path,
+                json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.CurrentSettings),
+                logger,
+                cancellationToken).ConfigureAwait(false);
+            if (partial is not null)
+                merged = CurrentSettings.Merge(merged, partial);
         }
         return merged;
     }
@@ -445,7 +441,7 @@ public static class SettingsLoader {
 
     /// <summary>
     /// 从 {baseDir}/providers_search/ 子文件夹加载搜索供应商配置 — TASK054 P8 物理拆分。
-    /// <para>每个供应商 {name}/config.json 含 SearchProviderProfileSettings。</para>
+    /// <para>每个供应商 {name}/config.yml 含 SearchProviderProfileSettings。</para>
     /// <para>子文件不存在时跳过（约定大于配置，渐进式迁移）。</para>
     /// </summary>
     public static async Task<Dictionary<string, SearchProviderProfileSettings>> LoadSearchProviderSubConfigsAsync(
@@ -457,16 +453,15 @@ public static class SettingsLoader {
 
         foreach (var providerDir in fs.EnumerateDirectories(searchDir, "*", SearchOption.TopDirectoryOnly)) {
             var providerName = Path.GetFileName(providerDir);
-            var configPath = Path.Combine(providerDir, "config.json");
-            if (!fs.FileExists(configPath)) continue;
-            try {
-                var configJson = await fs.ReadAllTextAsync(configPath, cancellationToken).ConfigureAwait(false);
-                var sp = RelaxedJsonSerializer.Deserialize(configJson, ConfigJsonContext.Default.SearchProviderProfileSettings);
-                if (sp is not null)
-                    result[providerName] = sp;
-            } catch (Exception ex) {
-                logger?.LogWarning(ex, "Failed to load search provider config: {Path}", configPath);
-            }
+            var configPath = Path.Combine(providerDir, "config.yml");
+            var sp = await ConfigFileFormat.ReadAsync(
+                fs,
+                configPath,
+                json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SearchProviderProfileSettings),
+                logger,
+                cancellationToken).ConfigureAwait(false);
+            if (sp is not null)
+                result[providerName] = sp;
         }
         return result;
     }
@@ -499,21 +494,18 @@ public static class SettingsLoader {
             _ => throw new ArgumentException($"[GRD007] 不支持保存到来源: {source}"),
         };
 
-        var directory = Path.GetDirectoryName(path);
-        DirectoryHelper.EnsureDirectoryExists(fs, directory);
-
         var json = RelaxedJsonSerializer.SerializeIndented(settings, ConfigIndentedJsonContext.Default);
-        await fs.WriteAllTextAsync(path, json, cancellationToken).ConfigureAwait(false);
+        await ConfigFileFormat.WriteAsync(fs, path, json, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// 写回单个供应商的 <c>providers_llm/{vendor}/config.json</c> — 树状布局下单点落盘入口
-    /// （模型列表由 SettingsJsonModelWriter 单独写 models.json）。
+    /// 写回单个供应商的 <c>providers_llm/{vendor}/config.yml</c> — 树状布局下单点落盘入口
+    /// （模型列表由 SettingsJsonModelWriter 单独写 models.yml）。
     /// </summary>
     /// <param name="fs">文件系统抽象</param>
     /// <param name="baseDir">jcc 基础目录（<c>~/.jcc/</c>）</param>
     /// <param name="vendor">供应商键（providers_llm 子目录名）</param>
-    /// <param name="config">供应商连接配置（models 由 models.json 承载）</param>
+    /// <param name="config">供应商连接配置（models 由 models.yml 承载）</param>
     /// <param name="cancellationToken">取消令牌</param>
     public static async Task SaveVendorConfigAsync(
         IFileSystem fs,
@@ -523,13 +515,12 @@ public static class SettingsLoader {
         CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(vendor);
         var vendorDir = Path.Combine(baseDir, "providers_llm", vendor);
-        DirectoryHelper.EnsureDirectoryExists(fs, vendorDir);
         var json = RelaxedJsonSerializer.SerializeIndented(config, ConfigIndentedJsonContext.Default);
-        await fs.WriteAllTextAsync(Path.Combine(vendorDir, "config.json"), json, cancellationToken).ConfigureAwait(false);
+        await ConfigFileFormat.WriteAsync(fs, Path.Combine(vendorDir, "config.yml"), json, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// 写回单个供应商的 <c>providers_llm/{vendor}/models.json</c> — 与 <see cref="SaveVendorConfigAsync"/>
+    /// 写回单个供应商的 <c>providers_llm/{vendor}/models.yml</c> — 与 <see cref="SaveVendorConfigAsync"/>
     /// 配对使用（配置文件只含连接字段，模型列表单独落盘）。
     /// </summary>
     /// <param name="fs">文件系统抽象</param>
@@ -545,11 +536,10 @@ public static class SettingsLoader {
         CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(vendor);
         var vendorDir = Path.Combine(baseDir, "providers_llm", vendor);
-        DirectoryHelper.EnsureDirectoryExists(fs, vendorDir);
         var json = RelaxedJsonSerializer.SerializeIndented(
             new VendorModelsFile { Models = [.. models] },
             ConfigIndentedJsonContext.Default);
-        await fs.WriteAllTextAsync(Path.Combine(vendorDir, "models.json"), json, cancellationToken).ConfigureAwait(false);
+        await ConfigFileFormat.WriteAsync(fs, Path.Combine(vendorDir, "models.yml"), json, cancellationToken).ConfigureAwait(false);
     }
 
     #region 路径解析
@@ -588,17 +578,18 @@ public static class SettingsLoader {
     /// Windows C:\Program Files\jcc\（写需管理员，防普通用户进程伪造策略）、
     /// macOS /Library/Application Support/jcc/、Linux /etc/jcc/。
     /// AppDataFolder 为绝对路径时透传（测试隔离约定，与三层 settings 解析一致）。
+    /// <para>用户格式为 yml；旧 <c>managed-settings.json</c> 由格式层在读取时自动回退。</para>
     /// </summary>
     public static string GetManagedSettingsPath() {
         if (Path.IsPathRooted(AppDataConstants.AppDataFolder))
-            return Path.Combine(AppDataConstants.AppDataFolder, "managed-settings.json");
+            return Path.Combine(AppDataConstants.AppDataFolder, "managed-settings.yml");
 
         var managedDir = OperatingSystem.IsWindows()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), BrandConstants.CliCommandName)
             : OperatingSystem.IsMacOS()
                 ? $"/Library/Application Support/{BrandConstants.CliCommandName}"
                 : $"/etc/{BrandConstants.CliCommandName}";
-        return Path.Combine(managedDir, "managed-settings.json");
+        return Path.Combine(managedDir, "managed-settings.yml");
     }
 
     #endregion
@@ -606,15 +597,10 @@ public static class SettingsLoader {
     #region 内部方法
 
     private static async Task<SettingsJson?> LoadSettingsFileAsync(IFileSystem fs, string path, CancellationToken cancellationToken, ILogger? logger = null) {
-        if (!fs.FileExists(path)) {
-            logger?.LogDebug("SL FileExists=False: {Path}", path);
-            return null;
-        }
-
-        var result = await DirtyReadRetry.ReadWithRetryAsync(
-            () => fs.ReadAllTextAsync(path, cancellationToken),
-            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
+        var result = await ConfigFileFormat.ReadAsync(
+            fs,
             path,
+            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
             logger,
             cancellationToken).ConfigureAwait(false);
         logger?.LogDebug("SL OK: {Path} profile={Profile}", path, result?.Current?.Profile);
@@ -625,13 +611,10 @@ public static class SettingsLoader {
     /// 异步加载设置文件 — IFileSystem 异步化后原同步入口改为 async
     /// </summary>
     private static async Task<SettingsJson?> LoadSettingsFileSync(IFileSystem fs, string path, ILogger? logger = null) {
-        if (!fs.FileExists(path))
-            return null;
-
-        return await DirtyReadRetry.ReadWithRetryAsync(
-            () => fs.ReadAllText(path).AsTask(),
-            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
+        return await ConfigFileFormat.ReadAsync(
+            fs,
             path,
+            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
             logger).ConfigureAwait(false);
     }
 

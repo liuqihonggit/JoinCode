@@ -297,8 +297,12 @@ internal static partial class SystemCommands {
     private static Task<int> ModelSearchAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
         var query = Get(o, "query", "");
         var maxResults = Math.Clamp(GetInt(o, "max_results", 20), 1, 200);
-        if (!File.Exists(Path.Combine(Jcc, "settings.json"))) { Console.Out.WriteLine("无模型配置"); return Task.FromResult(0); }
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Jcc, "settings.json")).TrimStart('\uFEFF'));
+        var settingsPath = Path.Combine(Jcc, "settings.yml");
+        var legacyPath = ConfigTextFormat.LegacyJsonPath(settingsPath);
+        var actualPath = File.Exists(settingsPath) ? settingsPath : File.Exists(legacyPath) ? legacyPath : null;
+        if (actualPath is null) { Console.Out.WriteLine("无模型配置"); return Task.FromResult(0); }
+        using var doc = JsonDocument.Parse(
+            ConfigTextFormat.ToJson(actualPath, File.ReadAllText(actualPath).TrimStart('\uFEFF')));
         var sb = new StringBuilder();
         sb.AppendLine("可用模型:");
         if (doc.RootElement.TryGetProperty("vendor", out var vendors) && vendors.ValueKind == JsonValueKind.Object) {

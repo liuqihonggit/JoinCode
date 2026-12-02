@@ -1,9 +1,9 @@
 namespace Core.Configuration.ModelFetch;
 
 /// <summary>
-/// 供应商模型列表写回器 — 持久化到 providers_llm/{vendor}/models.json（VendorModelsFile 包裹，
-/// TASK054 P6 拆分布局），settings.json 零触碰（模型更新不涉及 current 指针 — 用户布局约定
-/// "settings.json 只留当前配置"，模型列表内联会膨胀到 29KB+）。
+/// 供应商模型列表写回器 — 持久化到 providers_llm/{vendor}/models.yml（VendorModelsFile 包裹，
+/// TASK054 P6 拆分布局；ADR 0176 用户格式统一 YAML），settings.yml 零触碰（模型更新不涉及 current 指针 —
+/// 用户布局约定 "settings.yml 只留当前配置"，模型列表内联会膨胀到 29KB+）。
 /// 写入用 FileShare.ReadWrite 避免与 jcc 内部并发的文件读取冲突；
 /// 写前调用 IConfigChangeNotifier.MarkInternalWrite 防抖，避免自身写入触发循环刷新。
 /// </summary>
@@ -32,8 +32,8 @@ public sealed class SettingsJsonModelWriter {
     }
 
     /// <summary>
-    /// 将合并后的模型列表写回 providers_llm/{vendor}/models.json — 每供应商一个子文件，
-    /// settings.json 不动（current 指针与模型列表解耦）
+    /// 将合并后的模型列表写回 providers_llm/{vendor}/models.yml — 每供应商一个子文件，
+    /// settings.yml 不动（current 指针与模型列表解耦）
     /// </summary>
     /// <param name="updates">供应商名 → 合并后的模型列表</param>
     /// <param name="cancellationToken">取消令牌</param>
@@ -46,11 +46,11 @@ public sealed class SettingsJsonModelWriter {
         DirectoryHelper.EnsureDirectoryExists(_fs, vendorsDir);
 
         foreach (var (profile, models) in updates) {
-            var modelsPath = Path.Combine(vendorsDir, profile, "models.json");
+            var modelsPath = Path.Combine(vendorsDir, profile, "models.yml");
             DirectoryHelper.EnsureDirectoryExists(_fs, Path.GetDirectoryName(modelsPath));
             var modelsJson = RelaxedJsonSerializer.SerializeIndented(new VendorModelsFile { Models = models }, ConfigIndentedJsonContext.Default);
             _changeNotifier?.MarkInternalWrite(modelsPath);
-            await WriteWithSharedAccessAsync(modelsPath, modelsJson, cancellationToken).ConfigureAwait(false);
+            await WriteWithSharedAccessAsync(modelsPath, ConfigFileFormat.FromJson(modelsPath, modelsJson), cancellationToken).ConfigureAwait(false);
         }
 
         _logger?.LogInformation("[SettingsJsonModelWriter] 已更新 {Count} 个供应商的模型列表（providers_llm 子文件）", updates.Count);

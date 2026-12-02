@@ -131,30 +131,25 @@ public static class ConfigMigrationRunner {
     /// <summary>读版本标记；文件不存在或损坏一律按「从未迁移」处理（迁移幂等，重跑无害）。</summary>
     private static async Task<ConfigMigrationState> ReadStateAsync(
         string markerPath, IFileSystem fs, ILogger? logger, CancellationToken cancellationToken) {
-        if (!fs.FileExists(markerPath))
-            return new ConfigMigrationState();
-
-        try {
-            var text = await fs.ReadAllTextAsync(markerPath, cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(text))
-                return new ConfigMigrationState();
-            return JsonSerializer.Deserialize(text, ConfigIndentedJsonContext.Default.ConfigMigrationState)
-                ?? new ConfigMigrationState();
-        } catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) {
-            // 标记坏了不是灾难：迁移本身幂等，当作 v0 重跑一遍即可。
-            logger?.LogWarning(ex, "配置迁移版本标记不可读（{Path}），按从未迁移处理", markerPath);
-            return new ConfigMigrationState();
-        }
+        // 标记坏掉不是灾难：迁移本身幂等，当作 v0 重跑一遍即可
+        var state = await ConfigFileFormat.ReadAsync(
+            fs,
+            markerPath,
+            text => string.IsNullOrWhiteSpace(text)
+                ? null
+                : JsonSerializer.Deserialize(text, ConfigIndentedJsonContext.Default.ConfigMigrationState),
+            logger,
+            cancellationToken).ConfigureAwait(false);
+        return state ?? new ConfigMigrationState();
     }
 
     /// <summary>写版本标记 —— 写失败只记日志：本次迁移已经生效，下次启动重跑一遍而已。</summary>
     private static async Task WriteStateAsync(
         string markerPath, ConfigMigrationState state, IFileSystem fs, ILogger? logger, CancellationToken cancellationToken) {
         try {
-            DirectoryHelper.EnsureDirectoryExists(fs, Path.GetDirectoryName(markerPath));
             // 走宽松序列化：默认编码器会把 detail 里的中文转成 \uXXXX，用户打开这个文件看不懂发生了什么
             var text = RelaxedJsonSerializer.Serialize(state, ConfigIndentedJsonContext.Default);
-            await fs.WriteAllTextAsync(markerPath, text, cancellationToken).ConfigureAwait(false);
+            await ConfigFileFormat.WriteAsync(fs, markerPath, text, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             logger?.LogWarning(ex, "配置迁移版本标记写入失败（{Path}），下次启动会重跑已完成的迁移", markerPath);
         }

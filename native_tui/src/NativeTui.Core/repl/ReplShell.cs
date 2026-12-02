@@ -2090,7 +2090,7 @@ public sealed partial class ReplShell
         {
             AddMessage(new UserMessageItem(text));
             AddAttachmentItems(attachments);
-            AddMessage(new ToolResultItem("未登录 · 请在 auth.json 配置有效 API key 或运行 /login 后重试"));
+            AddMessage(new ToolResultItem("未登录 · 请在 auth.yml 配置有效 API key 或运行 /login 后重试"));
             return;
         }
 

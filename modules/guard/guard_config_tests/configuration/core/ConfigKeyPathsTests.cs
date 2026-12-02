@@ -34,7 +34,13 @@ public class ConfigKeyPathsTests : IDisposable {
     private void WriteSettings(string json) =>
         _fs.WriteAllText(AppDataConstants.Paths.SettingsFilePath, json);
 
-    private string ReadSettings() => _fs.ReadAllText(AppDataConstants.Paths.SettingsFilePath).AsTask().GetAwaiter().GetResult();
+    /// <summary>读回 settings.yml 并归一化成缩进 JSON —— 断言按 JSON 结构取字段，不绑 YAML 排版。</summary>
+    private string ReadSettings() {
+        var path = AppDataConstants.Paths.SettingsFilePath;
+        var text = _fs.ReadAllText(path).AsTask().GetAwaiter().GetResult();
+        var json = ConfigTextFormat.ToJson(path, text);
+        return System.Text.Json.Nodes.JsonNode.Parse(json)?.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) ?? json;
+    }
 
     private const string BaseSettings = """
         {"current":{"profile":"p1","language":"zh"},

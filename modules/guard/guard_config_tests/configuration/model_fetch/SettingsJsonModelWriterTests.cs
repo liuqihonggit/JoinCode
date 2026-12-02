@@ -20,9 +20,9 @@ public class SettingsJsonModelWriterTests {
         await writer.WriteAsync(updates);
 
         captured.Should().Equal(
-            $"{TestBaseDir}/providers_llm/openai/models.json",
-            $"{TestBaseDir}/providers_llm/zhipu/models.json");
-        captured.Should().NotContain(path => path.EndsWith("settings.json", StringComparison.Ordinal));
+            $"{TestBaseDir}/providers_llm/openai/models.yml",
+            $"{TestBaseDir}/providers_llm/zhipu/models.yml");
+        captured.Should().NotContain(path => path.EndsWith("settings.yml", StringComparison.Ordinal));
     }
 
     /// <summary>写入内容 — VendorModelsFile 包裹（{"models":[...]}）而非裸数组。</summary>
@@ -37,7 +37,7 @@ public class SettingsJsonModelWriterTests {
         await writer.WriteAsync(updates);
 
         captured.Should().HaveCount(1);
-        captured[0].Content.Should().Contain("\"models\"");
+        captured[0].Content.Should().Contain("models:");
         captured[0].Content.Should().Contain("test-model");
     }
 

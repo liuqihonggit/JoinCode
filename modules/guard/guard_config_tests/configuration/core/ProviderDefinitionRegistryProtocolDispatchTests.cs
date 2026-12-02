@@ -15,6 +15,8 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
         var mock = new Mock<IFileSystem>();
         mock.Setup(x => x.FileExists(It.IsAny<string>())).Returns(true);
         mock.Setup(x => x.ReadAllText(It.IsAny<string>())).Returns(ValueTask.FromResult(json));
+        mock.Setup(x => x.ReadAllTextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(json);
         return mock.Object;
     }
 
@@ -209,6 +211,8 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
         mock.Setup(x => x.FileExists(It.IsAny<string>())).Returns(true);
         mock.Setup(x => x.ReadAllText(It.IsAny<string>()))
             .Returns(() => new ValueTask<string>(Task.Delay(delayMs).ContinueWith(_ => json, TaskScheduler.Default)));
+        mock.Setup(x => x.ReadAllTextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(() => Task.Delay(delayMs).ContinueWith(_ => json, TaskScheduler.Default));
         return mock.Object;
     }
 

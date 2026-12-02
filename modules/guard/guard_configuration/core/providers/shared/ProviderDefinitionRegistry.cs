@@ -75,18 +75,16 @@ public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
         logger?.LogDebug("PDR settingsPath={Path} JccDirectory={Dir} UserProfile={Profile}", settingsPath, AppDataConstants.Paths.JccDirectory, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
         var fileSystem = fs ?? new IO.FileSystem.PhysicalFileSystem();
-        if (!fileSystem.FileExists(settingsPath)) {
+        var node = await ConfigFileFormat.ReadAsync(
+            fileSystem,
+            settingsPath,
+            json => System.Text.Json.Nodes.JsonNode.Parse(json),
+            logger).ConfigureAwait(false);
+
+        if (node is null) {
             logger?.LogDebug("PDR FileExists=False → empty registry");
             return;
         }
-
-        var node = await DirtyReadRetry.ReadWithRetryAsync(
-            () => fileSystem.ReadAllText(settingsPath).AsTask(),
-            json => System.Text.Json.Nodes.JsonNode.Parse(json),
-            settingsPath,
-            logger: logger).ConfigureAwait(false);
-
-        if (node is null) return;
 
         var vendorNode = node["vendor"];
         if (vendorNode is null) {

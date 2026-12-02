@@ -48,13 +48,13 @@ public sealed class ConfigToolPromptTests {
     public void DetailedDescription_SplitsGlobalAndProjectSettings() {
         var detailed = DetailedDescription();
 
-        detailed.Should().Contain("global.json");
-        detailed.Should().Contain("settings.json");
+        detailed.Should().Contain("global.yml");
+        detailed.Should().Contain("settings.yml");
 
         // 分组必须与该键真实的存储源一致 —— 说错了模型就会去错地方找
         var globalSection = detailed[..detailed.IndexOf("### 项目设置", StringComparison.Ordinal)];
         globalSection.Should().Contain("- theme");
-        globalSection.Should().NotContain("- model", "model 存在 settings.json 的 vendor.{profile}.model 里");
+        globalSection.Should().NotContain("- model", "model 存在 settings.yml 的 vendor.{profile}.model 里");
     }
 
     [Fact]

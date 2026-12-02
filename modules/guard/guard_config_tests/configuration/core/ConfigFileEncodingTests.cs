@@ -58,8 +58,10 @@ public class ConfigFileEncodingTests : IDisposable {
         await ConfigLoader.SaveSettingToSettingsJsonAsync("theme", "dark", _fs);
 
         var written = ReadRawSettings();
-        StartsWithBom(written).Should().BeFalse("无 BOM 的 settings.json 改写后不得凭空多出签名");
-        System.Text.Encoding.UTF8.GetString(written).Should().Contain("\"theme\": \"dark\"");
+        StartsWithBom(written).Should().BeFalse("无 BOM 的 settings.yml 改写后不得凭空多出签名");
+        var json = ConfigTextFormat.ToJson(
+            AppDataConstants.Paths.SettingsFilePath, System.Text.Encoding.UTF8.GetString(written));
+        json.Should().Contain("\"theme\":\"dark\"");
     }
 
     [Fact]

@@ -72,7 +72,7 @@ public sealed class ConfigCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  {key}: {setting.Description}");
         } else {
             // 不在清单里的键：不拦（插件/历史键仍可能被别的代码读取），但必须说清楚，
-            // 否则打字错误会静默写进 settings.json —— 用户以为改了，运行时读的是另一个键
+            // 否则打字错误会静默写进 settings.yml —— 用户以为改了，运行时读的是另一个键
             // 建议来自唯一清单 —— 与 config_get 的 UnknownSetting 诊断同一份算法
             var hint = string.Join(", ", ConfigKeyRegistry.Suggest(key));
             TerminalHelper.WriteLine(

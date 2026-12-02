@@ -59,7 +59,7 @@ public sealed class SettingsChangeApplierTests {
 
         var applier = CreateApplier();
         var eventArgs = new ConfigChangeEventArgs {
-            FilePath = "settings.json",
+            FilePath = "settings.yml",
             ChangeType = "Changed",
             Timestamp = DateTimeOffset.UtcNow
         };
@@ -86,7 +86,7 @@ public sealed class SettingsChangeApplierTests {
         await applier.DisposeAsync().ConfigureAwait(true);
 
         var eventArgs = new ConfigChangeEventArgs {
-            FilePath = "settings.json",
+            FilePath = "settings.yml",
             ChangeType = "Changed",
             Timestamp = DateTimeOffset.UtcNow
         };

@@ -36,9 +36,9 @@ public sealed class LogoutCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            // 清除指定 Provider 的 API Key
+            // 清除指定 Provider 的 API Key（auth.yml；迁移窗口内旧 auth.json 也可能存在）
             var removed = false;
-            if (services.FileSystem.FileExists(AuthPath)) {
+            if (services.FileSystem.FileExists(AuthPath) || services.FileSystem.FileExists(ConfigTextFormat.LegacyJsonPath(AuthPath))) {
                 try {
                     removed = await services.FileSystem.EditFileAsync<bool>(AuthPath, (bytes, ct) => Task.FromResult(RemoveProviderFromAuthData(bytes, provider)), context.CancellationToken).ConfigureAwait(false);
                 } catch (FileNotFoundException) {
@@ -82,13 +82,13 @@ public sealed class LogoutCommand : ChatCommandBase {
         var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
         Dictionary<string, string> authData;
         try {
-            authData = RelaxedJsonSerializer.Deserialize(content, CliJsonContext.Default.DictionaryStringString) ?? new Dictionary<string, string>();
+            authData = RelaxedJsonSerializer.Deserialize(ConfigTextFormat.ToJson(AuthPath, content), CliJsonContext.Default.DictionaryStringString) ?? new Dictionary<string, string>();
         } catch {
             authData = new Dictionary<string, string>();
         }
         if (!authData.Remove(provider)) return new EditFileTransformResult<bool>(null, false);
         var json = JsonSerializer.Serialize(authData, CliIndentedJsonContext.Default.DictionaryStringString);
-        var newBytes = FileEncodingDetector.EncodeString(json, encoding);
+        var newBytes = FileEncodingDetector.EncodeString(ConfigTextFormat.FromJson(AuthPath, json), encoding);
         return new EditFileTransformResult<bool>(newBytes, true);
     }
 
@@ -98,9 +98,12 @@ public sealed class LogoutCommand : ChatCommandBase {
     private static async Task<ChatCommandResult> PerformLogoutAllAsync(ChatCommandContext context) {
         var services = context.GetCommandServices();
 
-        // 删除 API Key 文件 — 对齐 TS removeApiKey
+        // 删除 API Key 文件 — 对齐 TS removeApiKey（yml 主文件 + 迁移窗口旧 json）
         if (services.FileSystem.FileExists(AuthPath))
             services.FileSystem.DeleteFile(AuthPath);
+        var legacyAuthPath = ConfigTextFormat.LegacyJsonPath(AuthPath);
+        if (services.FileSystem.FileExists(legacyAuthPath))
+            services.FileSystem.DeleteFile(legacyAuthPath);
 
         // 清除 OAuth Token 存储 — 对齐 TS secureStorage.delete
         if (services.TokenStorage is not null) {

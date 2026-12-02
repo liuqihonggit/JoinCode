@@ -308,15 +308,7 @@ public sealed partial class SettingsMapper : ServiceEntity {
     /// --vendor 自动匹配 vendor 字典中的同名预设
     /// </summary>
     private static async Task<WorkflowConfig> ApplyProfileFromVendorAsync(string vendor, WorkflowConfig config, SettingsJson? settings) {
-        if (settings is null) {
-            var settingsPath = Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.SettingsFileName);
-            if (BclFileIO.Instance.FileExists(settingsPath)) {
-                settings = await DirtyReadRetry.ReadWithRetryAsync(
-                    () => Task.FromResult(BclFileIO.Instance.ReadAllText(settingsPath)),
-                    json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
-                    settingsPath).ConfigureAwait(false);
-            }
-        }
+        settings ??= await ReadSettingsFromDiskAsync().ConfigureAwait(false);
 
         if (settings?.Vendor is null || !settings.Vendor.TryGetValue(vendor, out var profile))
             return config;
@@ -332,21 +324,22 @@ public sealed partial class SettingsMapper : ServiceEntity {
         return config with { Provider = provider, CurrentProfile = vendor };
     }
 
-    /// <summary>从 settings.json 的 vendor 节点读取指定供应商的 protocol 配置</summary>
+    /// <summary>从 settings.yml 的 vendor 节点读取指定供应商的 protocol 配置（缺失时回退旧 settings.json）</summary>
     private static async Task<string?> GetProfileProtocolAsync(string vendor, SettingsJson? settings) {
-        if (settings is null) {
-            var settingsPath = Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.SettingsFileName);
-            if (BclFileIO.Instance.FileExists(settingsPath)) {
-                settings = await DirtyReadRetry.ReadWithRetryAsync(
-                    () => Task.FromResult(BclFileIO.Instance.ReadAllText(settingsPath)),
-                    json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
-                    settingsPath).ConfigureAwait(false);
-            }
-        }
+        settings ??= await ReadSettingsFromDiskAsync().ConfigureAwait(false);
 
         if (settings?.Vendor is null || !settings.Vendor.TryGetValue(vendor, out var profile))
             return null;
         return profile.Protocol;
+    }
+
+    /// <summary>直接读盘加载 settings（yml 优先，缺失时回退旧 json）。</summary>
+    private static Task<SettingsJson?> ReadSettingsFromDiskAsync() {
+        var settingsPath = Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.SettingsFileName);
+        return ConfigFileFormat.ReadAsync(
+            new IO.FileSystem.PhysicalFileSystem(),
+            settingsPath,
+            json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson));
     }
 
     private static WorkflowConfig ApplyToolScoreSettings(WorkflowConfig config, SettingsJson? settings) {

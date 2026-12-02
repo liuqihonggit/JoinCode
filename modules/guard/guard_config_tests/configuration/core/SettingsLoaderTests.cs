@@ -511,9 +511,9 @@ public class SettingsLoaderTests : IDisposable {
         var currentDir = Path.Combine(baseDir, "current");
         _fs.DirectoryExists(currentDir).Should().BeTrue("应生成 current/ 目录");
         var expectedFiles = new[] {
-            "ui.json", "inference.json", "behavior.json", "security.json",
-            "mcp.json", "plugins.json", "subagent.json", "tools.json",
-            "worktree.json", "runtime.json"
+            "ui.yml", "inference.yml", "behavior.yml", "security.yml",
+            "mcp.yml", "plugins.yml", "subagent.yml", "tools.yml",
+            "worktree.yml", "runtime.yml"
         };
         foreach (var fileName in expectedFiles) {
             _fs.FileExists(Path.Combine(currentDir, fileName)).Should().BeTrue(

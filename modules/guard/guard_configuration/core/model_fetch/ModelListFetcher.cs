@@ -104,7 +104,7 @@ public sealed class ModelListFetcher : IModelListFetcher {
     }
 
     /// <summary>
-    /// 加载 auth.json — 供应商名 → API Key 映射（一次性读取，所有供应商共享）
+    /// 加载 auth.yml — 供应商名 → API Key 映射（一次性读取，所有供应商共享；缺失时回退旧 auth.json）
     /// </summary>
 
     private async Task<Dictionary<string, string>> LoadAuthKeysAsync(CancellationToken cancellationToken) {
@@ -112,11 +112,10 @@ public sealed class ModelListFetcher : IModelListFetcher {
         var settingsDir = Path.GetDirectoryName(settingsPath)
             ?? throw new InvalidOperationException($"设置路径缺少目录: {settingsPath}");
         var authPath = Path.Combine(settingsDir, AppDataConstants.AuthFileName);
-        if (!_fs.FileExists(authPath))
-            return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        var result = await DirtyReadRetry.ReadWithRetryAsync(
-            () => _fs.ReadAllTextAsync(authPath, cancellationToken),
+        var result = await ConfigFileFormat.ReadAsync(
+            _fs,
+            authPath,
             json => {
                 using var doc = JsonDocument.Parse(json);
                 var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -129,7 +128,6 @@ public sealed class ModelListFetcher : IModelListFetcher {
                 }
                 return dict;
             },
-            authPath,
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return result ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

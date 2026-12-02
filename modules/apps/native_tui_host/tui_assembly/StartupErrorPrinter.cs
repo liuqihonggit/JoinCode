@@ -27,13 +27,13 @@ internal static class StartupErrorPrinter
     /// <summary>错误标题（框线首行）。</summary>
     private const string Title = "jcc 启动失败 — 配置错误";
 
-    /// <summary>auth.json 绝对路径（修复指引展示 — 委托 AppDataPaths 唯一数据源，跟随环境变量覆盖）。</summary>
+    /// <summary>auth.yml 绝对路径（修复指引展示 — 委托 AppDataPaths 唯一数据源，跟随环境变量覆盖）。</summary>
     private static string AuthPath => AppDataConstants.Paths.AuthFilePath;
 
-    /// <summary>用户级 settings.json 绝对路径（委托 AppDataPaths，与 SettingsLoader 主链路同源）。</summary>
+    /// <summary>用户级 settings.yml 绝对路径（委托 AppDataPaths，与 SettingsLoader 主链路同源）。</summary>
     private static string UserSettingsPath => AppDataConstants.Paths.SettingsFilePath;
 
-    /// <summary>项目级 settings.json 路径（cwd 下 — 委托 SettingsLoader 主链路解析，含 rooted 回退语义）。</summary>
+    /// <summary>项目级 settings.yml 路径（cwd 下 — 委托 SettingsLoader 主链路解析，含 rooted 回退语义）。</summary>
     private static string ProjectSettingsPath => SettingsLoader.GetProjectSettingsPath(Environment.CurrentDirectory);
 
     /// <summary>组装友好文本 — 框线面板：标题 / 原因 / 检查点（覆盖链 + key 状态）/ 修复建议。</summary>
@@ -64,8 +64,8 @@ internal static class StartupErrorPrinter
             }
         }
 
-        builder.AppendLine("│   C. 切换到已有 key 的供应商: 编辑 settings.json 的 current.profile");
-        builder.AppendLine("│      （指向 auth.json 中已有非空键的供应商，或用 /vendor 切换后重启）");
+        builder.AppendLine("│   C. 切换到已有 key 的供应商: 编辑 settings.yml 的 current.profile");
+        builder.AppendLine("│      （指向 auth.yml 中已有非空键的供应商，或用 /vendor 切换后重启）");
         builder.Append("╰─");
         return builder.ToString();
     }
@@ -78,7 +78,7 @@ internal static class StartupErrorPrinter
     internal static string? ExtractVendor(string message) =>
         System.Text.RegularExpressions.Regex.Match(message, "Provider '([^']+)'") is { Success: true } m ? m.Groups[1].Value : null;
 
-    /// <summary>探测（纯函数 — 注入两级 settings JSON / auth JSON / env 值，测试友好；不碰文件系统）。</summary>
+    /// <summary>探测（纯函数 — 注入两级 settings / auth 的 JSON 文本 / env 值，测试友好；不碰文件系统）。</summary>
     /// <param name="vendor">目标供应商（auth 键与 env 变量名探测对象）。</param>
     /// <param name="userSettingsJson">用户级 settings.json 文本（null = 缺失）。</param>
     /// <param name="projectSettingsJson">项目级 settings.json 文本（null = 缺失）。</param>
@@ -97,9 +97,9 @@ internal static class StartupErrorPrinter
     internal static ProbeResult ProbeLive(string vendor) =>
         Probe(
             vendor,
-            TryReadFile(UserSettingsPath),
-            TryReadFile(ProjectSettingsPath),
-            TryReadFile(AuthPath),
+            TryReadJsonFile(UserSettingsPath),
+            TryReadJsonFile(ProjectSettingsPath),
+            TryReadJsonFile(AuthPath),
             ProbeLiveEnv(vendor));
 
     /// <summary>读环境变量（供应商专属名）。</summary>
@@ -172,6 +172,32 @@ internal static class StartupErrorPrinter
             return File.Exists(path) ? File.ReadAllText(path) : null;
         }
         catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>读配置文件并转成 JSON 文本（用户格式 YAML；缺失时回退旧 .json — ADR 0176）。</summary>
+    private static string? TryReadJsonFile(string path)
+    {
+        var legacyPath = JoinCode.Abstractions.Tools.ConfigTextFormat.LegacyJsonPath(path);
+        var actualPath = File.Exists(path) ? path : File.Exists(legacyPath) ? legacyPath : null;
+        if (actualPath is null)
+        {
+            return null;
+        }
+
+        var text = TryReadFile(actualPath);
+        if (text is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JoinCode.Abstractions.Tools.ConfigTextFormat.ToJson(actualPath, text);
+        }
+        catch (InvalidOperationException)
         {
             return null;
         }

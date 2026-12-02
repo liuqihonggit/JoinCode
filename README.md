@@ -136,7 +136,7 @@ jcc --debuglog -p "hello"
 | `--version` / `-v` | Show version |
 | `--prompt <text>` / `-p` | Non-interactive single prompt |
 | `--model <id>` / `-m` | Model ID or alias |
-| `--vendor <name>` | Switch LLM provider (auto-match settings.json vendor preset) |
+| `--vendor <name>` | Switch LLM provider (auto-match settings.yml vendor preset) |
 | `--pipe <name>` | Named pipe communication |
 | `jcctui` | Launch standalone TUI full-screen interface (Terminal.Gui v2) |
 
@@ -399,7 +399,9 @@ CI is split into reusable workflows under `.github/workflows/` (PR → `main`):
 
 ### Provider Configuration
 
-Provider settings are stored in `~/.jcc/settings.json`. The file ships with
+Provider settings are stored in `~/.jcc/settings.yml` (YAML is the user-facing
+config format; a legacy `settings.json` is migrated on first read and kept).
+The file ships with
 51 model entries across 6 providers (50 unique models after cross-provider
 deduplication).
 
@@ -431,7 +433,7 @@ Create `.env/api.json` in the project root for team-shared defaults:
 
 From low to high:
 
-1. `~/.jcc/auth.json` `"deepseek"` field
+1. `~/.jcc/auth.yml` `deepseek` field
 2. `DEEPSEEK_API_KEY` environment variable (highest priority)
 3. Fallback: `OPENAI_API_KEY` environment variable
 

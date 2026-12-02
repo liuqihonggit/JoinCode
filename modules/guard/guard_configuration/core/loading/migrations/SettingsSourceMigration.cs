@@ -110,15 +110,15 @@ public sealed class SettingsSourceMigration : IConfigMigration {
         return result;
     }
 
-    /// <summary>从 settings.json 的 current 分支删除指定键（保留文件其它内容与原编码）。</summary>
+    /// <summary>从 settings 配置的 current 分支删除指定键（保留文件其它内容与原编码）。</summary>
     private static async Task RemoveKeysAsync(
         string settingsPath, List<string> keys, IFileSystem fs, CancellationToken cancellationToken) {
         await fs.EditFileAsync<bool>(settingsPath, async (bytes, ct) => {
             var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
             JsonObject root;
             try {
-                root = JsonNode.Parse(content) as JsonObject ?? new JsonObject();
-            } catch (JsonException) {
+                root = JsonNode.Parse(ConfigFileFormat.ToJson(settingsPath, content)) as JsonObject ?? new JsonObject();
+            } catch (Exception ex) when (ex is JsonException or InvalidOperationException) {
                 return new EditFileTransformResult<bool>(null, false);
             }
 
@@ -133,39 +133,41 @@ public sealed class SettingsSourceMigration : IConfigMigration {
             if (!removed)
                 return new EditFileTransformResult<bool>(null, false);
 
-            var output = root.ToJsonString(WriteOptions);
+            var output = ConfigFileFormat.FromJson(settingsPath, root.ToJsonString(WriteOptions));
             return new EditFileTransformResult<bool>(FileEncodingDetector.EncodeString(output, encoding), true);
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>读 JSON 对象；文件不存在或内容损坏返回 null（调用方按「空对象」处理）。</summary>
+    /// <summary>读配置对象；文件不存在或内容损坏返回 null（调用方按「空对象」处理）。</summary>
     private static async Task<JsonObject?> ReadJsonObjectAsync(
         string path, IFileSystem fs, CancellationToken cancellationToken) {
-        if (!fs.FileExists(path))
-            return null;
-
-        var bytes = await fs.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-        var (content, _) = FileEncodingDetector.DecodeBytes(bytes);
-        try {
-            return JsonNode.Parse(content) as JsonObject;
-        } catch (JsonException) {
-            return null;
-        }
+        return await ConfigFileFormat.ReadAsync(
+            fs,
+            path,
+            text => {
+                try {
+                    return JsonNode.Parse(text) as JsonObject;
+                } catch (JsonException) {
+                    return null;
+                }
+            },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>写 JSON 对象（保留原文件编码；文件不存在时写 UTF-8）。</summary>
+    /// <summary>写配置对象（保留原文件编码；文件不存在时写 UTF-8）。</summary>
     private static async Task WriteJsonObjectAsync(
         string path, JsonObject root, IFileSystem fs, CancellationToken cancellationToken) {
-        DirectoryHelper.EnsureDirectoryExists(fs, Path.GetDirectoryName(path));
+        var json = root.ToJsonString(WriteOptions);
 
         if (fs.FileExists(path)) {
             await fs.EditFileAsync<bool>(path, async (bytes, ct) => {
                 var (_, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-                return new EditFileTransformResult<bool>(FileEncodingDetector.EncodeString(root.ToJsonString(WriteOptions), encoding), true);
+                return new EditFileTransformResult<bool>(
+                    FileEncodingDetector.EncodeString(ConfigFileFormat.FromJson(path, json), encoding), true);
             }, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        await fs.WriteAllTextAsync(path, root.ToJsonString(WriteOptions), cancellationToken).ConfigureAwait(false);
+        await ConfigFileFormat.WriteAsync(fs, path, json, cancellationToken).ConfigureAwait(false);
     }
 }

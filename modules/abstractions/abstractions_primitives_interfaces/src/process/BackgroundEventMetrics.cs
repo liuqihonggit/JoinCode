@@ -26,13 +26,15 @@ public readonly record struct BackgroundEventSnapshot(
 }
 
 /// <summary>
-/// 单个工具组的用量 — 「转后台率」需要分子分母同时在场：只有 <see cref="Offloaded"/> 时
-/// 无法区分"这组从不托管"与"这组根本没被调用过"（ADR 0173 P5c 遗留：每组的超预算率/转后台率）。
+/// 单个工具组的「超预算率」用量 — 分子分母必须回答同一个问题：**这组的预算定得对不对**。
+/// <para>分母只数<b>真正进过预算等待</b>的调用（<see cref="ToolExecutionClass.Bounded"/>）。control 不等、
+/// sync 无预算、backend 不等预算 —— 把它们算进分母，比率会被无关调用稀释成"预算很宽松"，
+/// 于是调参把预算改到反方向，比没有数据更糟。</para>
 /// </summary>
 /// <param name="GroupId">工具组 id（<c>cli_groups.yaml</c> 的组名；未登记的工具归 <c>ungrouped</c>）</param>
-/// <param name="Invocations">该组工具被调用的次数（分母）</param>
-/// <param name="Offloaded">其中被托管到后台的次数（分子）</param>
-public readonly record struct ToolGroupUsage(string GroupId, long Invocations, long Offloaded);
+/// <param name="BudgetedCalls">该组 bounded 工具进过前台预算等待的次数（分母）</param>
+/// <param name="OverBudget">其中预算用尽、转托管到后台的次数（分子）</param>
+public readonly record struct ToolGroupUsage(string GroupId, long BudgetedCalls, long OverBudget);
 
 /// <summary>
 /// 后台事件计数 — 进程内无锁累加（Interlocked），供诊断输出引用
@@ -42,7 +44,7 @@ public readonly record struct ToolGroupUsage(string GroupId, long Invocations, l
 /// </para>
 /// <para>
 /// 分组计数只回答一个问题：**哪个组的预算定错了**。全局 <c>tool_offloaded</c> 涨了也不知道该改哪一行，
-/// 按组算出「转后台率」才能从"感觉有点多"变成"shell 组 57 次调用里 3 次超预算，预算是够的"。
+/// 按组算出「超预算率」才能从"感觉有点多"变成"shell 组 57 次预算内调用里 3 次超预算，预算是够的"。
 /// </para>
 /// </summary>
 public static class BackgroundEventMetrics {
@@ -79,17 +81,24 @@ public static class BackgroundEventMetrics {
     public static void RecordSubAgentExpired() => Interlocked.Increment(ref _subAgentExpired);
 
     /// <summary>
-    /// 记录一次工具调用 —— 分组转后台率的分母，必须与 <see cref="RecordToolTaskOffloaded"/> 成对记录，
-    /// 否则比率会算成 &gt;100%。
+    /// 记录一次<b>预算内调用</b> —— 只统计真正会进前台预算等待的 <see cref="ToolExecutionClass.Bounded"/> 调用。
+    /// <para>control/sync/backend 不算：它们不花预算，算进来只会稀释比率。分母错了，调参方向就会反。</para>
     /// </summary>
     /// <param name="groupId">工具所属组；null/空归 <see cref="UngroupedGroupId"/></param>
-    public static void RecordToolInvocation(string? groupId) => CounterFor(groupId).IncrementInvocations();
+    public static void RecordBudgetedCall(string? groupId) => CounterFor(groupId).IncrementBudgetedCalls();
 
-    /// <summary>记录一次"工具调用被托管到后台"（backend 直返或 bounded 超预算）</summary>
+    /// <summary>记录一次"工具调用被托管到后台"（backend 直返或 bounded 超预算）— 全局计数，不区分组</summary>
+    public static void RecordToolTaskOffloaded() => Interlocked.Increment(ref _toolTaskOffloaded);
+
+    /// <summary>
+    /// 记录一次<b>预算用尽</b>（bounded 前台等满预算 → 转托管）—— 同时进全局与按组分子。
+    /// <para>只有 bounded 超预算才进按组分子：backend 是"起即后台"、与预算无关，把它算进分子会让
+    /// <c>超预算/预算内调用</c> 出现分母为 0 的组，或把 backend 的固定 100% 伪装成"预算偏紧"。</para>
+    /// </summary>
     /// <param name="groupId">工具所属组；null/空归 <see cref="UngroupedGroupId"/></param>
-    public static void RecordToolTaskOffloaded(string? groupId) {
+    public static void RecordBudgetExceeded(string? groupId) {
         Interlocked.Increment(ref _toolTaskOffloaded);
-        CounterFor(groupId).IncrementOffloaded();
+        CounterFor(groupId).IncrementOverBudget();
     }
 
     /// <summary>记录一次"托管工具完成后成功回灌主代理"</summary>
@@ -107,20 +116,21 @@ public static class BackgroundEventMetrics {
         Interlocked.Read(ref _toolTaskOffloaded),
         Interlocked.Read(ref _toolTaskCompleted));
 
-    /// <summary>取按组用量 — 只含被调用过的组，按组名排序（输出稳定，便于前后对比）</summary>
-    /// <returns>组用量列表；无任何工具调用时为空</returns>
+    /// <summary>取按组用量 — 只含进过预算等待的组，按组名排序（输出稳定，便于前后对比）</summary>
+    /// <returns>组用量列表；没有任何 bounded 调用时为空</returns>
     public static IReadOnlyList<ToolGroupUsage> GroupsSnapshot() =>
         _byGroup
+            .Where(pair => pair.Value.BudgetedCalls > 0)
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => new ToolGroupUsage(pair.Key, pair.Value.Invocations, pair.Value.Offloaded))
+            .Select(pair => new ToolGroupUsage(pair.Key, pair.Value.BudgetedCalls, pair.Value.OverBudget))
             .ToArray();
 
     /// <summary>格式化单行诊断 — 供后台任务列表直接展示</summary>
     /// <returns>如 <c>expired=3 waited=2 stopped=1 cancelled=0 hard_killed=0 subagent_expired=0 tool_offloaded=4 tool_completed=3</c></returns>
     public static string FormatLine() => Snapshot().ToString();
 
-    /// <summary>格式化按组诊断 — 形式为 <c>组=托管数/调用数</c>，可直接算转后台率</summary>
-    /// <returns>如 <c>shell=3/57 github=12/40</c>；无数据时为 <c>none</c></returns>
+    /// <summary>格式化按组诊断 — 形式为 <c>组=超预算数/预算内调用数</c>，比值就是该组的超预算率</summary>
+    /// <returns>如 <c>shell=3/57 github=12/40</c>；没有 bounded 调用时为 <c>none</c></returns>
     public static string FormatGroupsLine() => FormatGroups(GroupsSnapshot());
 
     /// <summary>
@@ -131,7 +141,7 @@ public static class BackgroundEventMetrics {
     public static string FormatGroups(IReadOnlyList<ToolGroupUsage> groups) =>
         groups is null || groups.Count == 0
             ? "none"
-            : string.Join(" ", groups.Select(group => $"{group.GroupId}={group.Offloaded}/{group.Invocations}"));
+            : string.Join(" ", groups.Select(group => $"{group.GroupId}={group.OverBudget}/{group.BudgetedCalls}"));
 
     private static ToolGroupCounter CounterFor(string? groupId) {
         var key = string.IsNullOrWhiteSpace(groupId) ? UngroupedGroupId : groupId;
@@ -140,19 +150,19 @@ public static class BackgroundEventMetrics {
 
     /// <summary>单组计数器 — 两个 long 分开累加，读侧允许与写侧竞争</summary>
     private sealed class ToolGroupCounter {
-        private long _invocations;
-        private long _offloaded;
+        private long _budgetedCalls;
+        private long _overBudget;
 
-        /// <summary>调用次数</summary>
-        public long Invocations => Interlocked.Read(ref _invocations);
+        /// <summary>进过前台预算等待的调用次数</summary>
+        public long BudgetedCalls => Interlocked.Read(ref _budgetedCalls);
 
-        /// <summary>托管次数</summary>
-        public long Offloaded => Interlocked.Read(ref _offloaded);
+        /// <summary>预算用尽、转托管的次数</summary>
+        public long OverBudget => Interlocked.Read(ref _overBudget);
 
-        /// <summary>累加一次调用</summary>
-        public void IncrementInvocations() => Interlocked.Increment(ref _invocations);
+        /// <summary>累加一次预算内调用</summary>
+        public void IncrementBudgetedCalls() => Interlocked.Increment(ref _budgetedCalls);
 
-        /// <summary>累加一次托管</summary>
-        public void IncrementOffloaded() => Interlocked.Increment(ref _offloaded);
+        /// <summary>累加一次预算用尽</summary>
+        public void IncrementOverBudget() => Interlocked.Increment(ref _overBudget);
     }
 }

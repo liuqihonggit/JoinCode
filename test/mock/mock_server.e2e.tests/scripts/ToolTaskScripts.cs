@@ -49,9 +49,19 @@ public static class ToolTaskScripts {
                     },
                     new() {
                         Type = AssertType.Custom,
-                        Expected = "按组计数 search=1/1",
-                        CustomPredicate = raw => Regex.IsMatch(raw, @"Tool groups \(offloaded/invocations\):[^\r\n]*search=1/1"),
-                        Description = "按组计数必须是 托管数/调用数，且这次 backend 调用被计入 search 组",
+                        Expected = "托管计入全局计数",
+                        // 正样本：backend 直返必须记进全局 tool_offloaded —— 与下面的负样本合起来才说明
+                        // "记了该记的、没记不该记的"，单看任何一个都能被常量输出蒙过去
+                        CustomPredicate = raw => Regex.IsMatch(raw, @"Background events:[^\r\n]*tool_offloaded=[1-9]\d*"),
+                        Description = "backend 直返必须记一次全局托管",
+                    },
+                    new() {
+                        Type = AssertType.Custom,
+                        Expected = "按组超预算率不含 backend",
+                        // graph_load 是 backend（起即后台、不等预算）：它不该让 search 组出现在超预算率里。
+                        // 一旦出现（旧口径是 search=1/1），就会把"从不等预算"误读成"预算偏紧"。
+                        CustomPredicate = raw => Regex.IsMatch(raw, @"Tool groups \(over-budget/bounded\): none"),
+                        Description = "分母只数 bounded 调用，backend 不该凭空造出组行",
                     },
                 ],
             },

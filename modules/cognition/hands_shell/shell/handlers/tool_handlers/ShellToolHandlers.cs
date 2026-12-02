@@ -245,8 +245,9 @@ public partial class ShellToolHandlers : ShellToolBase {
             // ADR 0172/0173 观测：计数是"决策权是否真的交回、工具有没有被托管"的客观证据
             response.AppendLine();
             response.AppendLine($"Background events: {BackgroundEventMetrics.FormatLine()}");
-            // 按组比率是"预算该调哪一行"的唯一依据；形式为 托管数/调用数
-            response.Append($"Tool groups (offloaded/invocations): {BackgroundEventMetrics.FormatGroupsLine()}");
+            // 按组比率是"预算该调哪一行"的唯一依据；形式为 超预算数/预算内调用数。
+            // 分母只含 bounded 调用 —— control/sync/backend 不花预算，混进来会把比率稀释成假宽松
+            response.Append($"Tool groups (over-budget/bounded): {BackgroundEventMetrics.FormatGroupsLine()}");
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {

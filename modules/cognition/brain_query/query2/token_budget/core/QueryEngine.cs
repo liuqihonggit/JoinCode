@@ -981,9 +981,11 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         ToolCallRequest request, QueryOptions? options, CancellationToken cancellationToken) {
         var policy = _serviceProvider?.GetService<ToolExecutionPolicy>() ?? _executionPolicy.Value;
         var resolution = policy.ResolveByToolId(request.ToolName);
-        // 分组转后台率的分母：这条路径是主代理唯一的工具调用入口，在此记一次才能和托管次数配对
+        // 超预算率的分母：只数真的会进前台预算等待的 bounded 调用。control 不等待、sync 无预算、
+        // backend 不等预算 —— 混进来只会把比率稀释成"预算很宽松"，调参就会改到反方向。
         var groupId = policy.TryGetGroup(request.ToolName);
-        BackgroundEventMetrics.RecordToolInvocation(groupId);
+        if (resolution.Execution is ToolExecutionClass.Bounded)
+            BackgroundEventMetrics.RecordBudgetedCall(groupId);
 
         if (resolution.Execution is ToolExecutionClass.Control or ToolExecutionClass.Sync)
             return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
@@ -997,7 +999,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             innerToken => InvokeToolAsync(request, innerToken));
 
         if (resolution.Execution is ToolExecutionClass.Backend) {
-            BackgroundEventMetrics.RecordToolTaskOffloaded(groupId);
+            // backend 是"起即后台"，与预算无关：只记全局托管数，不进按组超预算率（否则那组会是 1/0）
+            BackgroundEventMetrics.RecordToolTaskOffloaded();
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName, "该工具登记为长跑工具");
         }
@@ -1006,7 +1009,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             return await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
         } catch (TimeoutException) {
             // 到期不是失败：任务仍在后台跑，结果稍后由 tool_task_output 取或由宿主回灌。
-            BackgroundEventMetrics.RecordToolTaskOffloaded(groupId);
+            BackgroundEventMetrics.RecordBudgetExceeded(groupId);
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName,
                 $"前台已等待 {resolution.SyncBudget.TotalSeconds:F0} 秒");

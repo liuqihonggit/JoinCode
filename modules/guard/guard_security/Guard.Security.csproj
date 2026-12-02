@@ -49,6 +49,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 搜索范围规则数据 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/search_scope.yml" LogicalName="JoinCode.Guard.search_scope.yml" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="JoinCode.Guard" />
     <InternalsVisibleTo Include="JoinCode.Guard.Hooks" />
     <InternalsVisibleTo Include="JoinCode.Guard.Config.Tests" />

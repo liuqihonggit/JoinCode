@@ -1,0 +1,63 @@
+# 搜索范围规则 — guard 运行时只读；改这里不需要改代码。
+# 加载器：SearchScopeData（modules/guard/guard_security/services/path_validation）
+# 用于检测「搜索范围过大」：会忽略 .gitignore 的标志、以及系统根目录/盘符根这类目标。
+version: 1
+
+# 需要做搜索范围检查的命令（其余命令不进入本检查）
+search_commands:
+  - "rg"
+  - "grep"
+  - "egrep"
+  - "fgrep"
+  - "ag"
+  - "ack"
+  - "find"
+  - "fd"
+  - "fdfind"
+  - "locate"
+  - "mlocate"
+
+# 命令 → 危险标志（会让搜索忽略忽略规则 / 无限递归）
+# 值为空序列表示该命令当前没有需要升级的标志（保留条目便于后续补充）
+dangerous_flags:
+  rg:
+    - "--no-ignore"
+    - "--no-ignore-parent"
+    - "--no-ignore-vcs"
+    - "--no-ignore-dot"
+    - "--no-ignore-global"
+    - "--no-ignore-exclude"
+    - "-u"
+    - "--unrestricted"
+  # -R 与 -r 在大小写不敏感集合中等价，登记一次即可
+  grep:
+    - "-r"
+    - "--recursive"
+    - "--dereference-recursive"
+  find: []
+  ag:
+    - "-u"
+    - "--unrestricted"
+    - "--ignore-case"
+  ack:
+    - "--ignore-case"
+    - "-i"
+
+# 过大搜索路径前缀 — 命中即视为搜索系统根目录（Windows 路径用单引号保持反斜杠字面量）
+excessive_path_prefixes:
+  - "/"
+  - "/home"
+  - "/etc"
+  - "/var"
+  - "/usr"
+  - "/opt"
+  - "/srv"
+  - "/tmp"
+  - 'C:\'
+  - 'D:\'
+  - 'E:\'
+  - 'F:\'
+  - 'C:\Users'
+  - 'C:\Windows'
+  - 'C:\Program Files'
+  - 'C:\ProgramData'

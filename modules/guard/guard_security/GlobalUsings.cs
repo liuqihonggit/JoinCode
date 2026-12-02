@@ -85,6 +85,7 @@ global using System.Text.RegularExpressions;
 global using System.Threading;
 global using System.Threading.Channels;
 global using TreeSitter;
+global using YamlDotNet.RepresentationModel;
 global using AbstractionsSandboxExecutionResult = JoinCode.Abstractions.Security.Sandbox.SandboxExecutionResult;
 global using AgentPermissionCheckResult = JoinCode.Abstractions.Security.Permission.PermissionCheckResult;
 global using IPsDestructiveCommandChecker = JoinCode.Abstractions.Security.Shell.PowerShell.IPsDestructiveCommandChecker;

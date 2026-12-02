@@ -8,36 +8,13 @@ namespace JoinCode.Abstractions.Security.Shell;
 [Register(typeof(ISearchScopeValidator), ServiceLifetime.Singleton)]
 [Register(typeof(ISearchScopeReloadable), ServiceLifetime.Singleton)]
 public sealed partial class SearchScopeValidator : ServiceEntity, ISearchScopeValidator, ISearchScopeReloadable {
-    private static readonly FrozenSet<string> SearchCommands = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "rg", "grep", "egrep", "fgrep", "ag", "ack",
-        "find", "fd", "fdfind", "locate", "mlocate");
+    private static readonly FrozenSet<string> SearchCommands = SearchScopeData.Default.SearchCommands;
 
     private static readonly FrozenDictionary<string, FrozenSet<string>> BuiltInDangerousFlags =
-        new Dictionary<string, FrozenSet<string>>(StringComparer.OrdinalIgnoreCase) {
-            ["rg"] = FrozenSet.Create(
-                StringComparer.OrdinalIgnoreCase,
-                "--no-ignore", "--no-ignore-parent", "--no-ignore-vcs",
-                "--no-ignore-dot", "--no-ignore-global", "--no-ignore-exclude",
-                "-u", "--unrestricted"),
-            ["grep"] = FrozenSet.Create(
-                StringComparer.OrdinalIgnoreCase,
-                "-r", "-R", "--recursive", "--dereference-recursive"),
-            ["find"] = FrozenSet.Create<string>(
-                StringComparer.OrdinalIgnoreCase),
-            ["ag"] = FrozenSet.Create(
-                StringComparer.OrdinalIgnoreCase,
-                "-u", "--unrestricted", "--ignore-case"),
-            ["ack"] = FrozenSet.Create(
-                StringComparer.OrdinalIgnoreCase,
-                "--ignore-case", "-i"),
-        }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+        SearchScopeData.Default.DangerousFlags;
 
-    private static readonly FrozenSet<string> BuiltInExcessivePathPrefixes = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "/", "/home", "/etc", "/var", "/usr", "/opt", "/srv", "/tmp",
-        @"C:\", @"D:\", @"E:\", @"F:\",
-        @"C:\Users", @"C:\Windows", @"C:\Program Files", @"C:\ProgramData");
+    private static readonly FrozenSet<string> BuiltInExcessivePathPrefixes =
+        SearchScopeData.Default.ExcessivePathPrefixes;
 
     private static readonly Regex DriveRootPattern = new(
         @"^[A-Za-z]:\\?$", RegexOptions.Compiled);

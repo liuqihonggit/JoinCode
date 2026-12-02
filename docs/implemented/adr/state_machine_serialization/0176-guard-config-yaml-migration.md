@@ -153,3 +153,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. `jcc mcp_call bash {"command":"find . -maxdepth 0 -name AGENTS.md -exec echo {} +"}` → exit 0（内嵌执行标志展开到 `echo`）。
 4. `jcc mcp_call bash {"command":"env echo wrapper-yml-ok"}` → exit 0（包装器剥掉后按 `echo` 判定）。
 5. 回归：Guard.Security.Tests 1355 通过（新增 2 个集合/优先级 fail-closed 用例）；`BashIndirectExecutionTests` 覆盖 `find ... -exec rm -rf {} +` → Execution。
+
+### 搜索范围规则 yml 化（2026-12-02）
+
+`SearchScopeValidator` 的搜索命令集合、每个命令的危险标志、过大搜索路径前缀迁到 `resources/guard/search_scope.yml`，加载器 `SearchScopeData`（Guard.Security，`JoinCode.Guard.search_scope.yml`）。`ReloadSearchScope` 的配置合并逻辑不变，yml 只提供 BuiltIn 基线。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/search_scope.yml`（`search_commands` / `dangerous_flags` / `excessive_path_prefixes`）+ `SearchScopeData`（fail-closed：空表、重复命令/标志、标志列表非序列、缺少表均抛 `[YAML-PARSE]` 带行列） | `SearchScopeValidator` 的 `SearchCommands` / `BuiltInDangerousFlags` / `BuiltInExcessivePathPrefixes`，经 `TryValidate` 供 Shell 搜索范围检查消费 | ✅ | ✅ 见下 |
+
+真机验收（真实 `jcc.exe`）：
+
+1. `jcc mcp_call bash {"command":"grep search_scope AGENTS.md"}` → exit 1（无匹配，普通搜索正常执行，不升级）。
+2. `jcc mcp_call bash {"command":"grep search_scope C:\\"}` → 拒绝：`危险参数 'C:\\': 系统盘目标 — 直接拒绝`（根路径规则来自 yml）。
+3. `jcc mcp_call bash {"command":"grep -r search_scope modules/guard/AGENTS.md"}` → 未被搜索范围层拦截（该层在 MCP 非交互路径为提示级不阻断；数据与改造前一致，行为无变化）。
+4. 回归：Guard.Config.Tests 1405 通过（含新增 6 个 `SearchScopeData` 契约用例，既有 `SearchScopeValidatorTests` 全绿）；Guard.Security.Tests 1355 通过。

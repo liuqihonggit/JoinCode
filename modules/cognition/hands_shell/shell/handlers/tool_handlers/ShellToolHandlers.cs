@@ -9,12 +9,16 @@ public partial class ShellToolHandlers : ShellToolBase {
     /// <summary>命令默认超时（毫秒）— 与 `timeout` 参数默认值一致；时长记忆以此为下限</summary>
     internal const int DefaultTimeoutMs = 180_000;
 
+    /// <summary>list 视图里托管任务最多列出的条数 — 宿主持有终态条目，长会话不做上限会淹没"正在跑"的那几条</summary>
+    internal const int MaxManagedTasksListed = 10;
+
     private readonly MiddlewarePipeline<ShellPipelineContext> _pipeline;
     private readonly ISystemActuatorRegistry _registry;
     private readonly IFileSystem _fs;
     private readonly ILogger? _logger;
     private readonly IToolDurationHistory? _durationHistory;
     private readonly SessionToolMap? _toolMap;
+    private readonly IToolTaskHost? _taskHost;
 
     /// <summary>
     /// 工具名称 — Bash
@@ -32,6 +36,7 @@ public partial class ShellToolHandlers : ShellToolBase {
     /// <param name="watchdog">进程看护（可选）</param>
     /// <param name="durationHistory">命令历史耗时记忆（可选，ADR 0172：把"这类命令通常要多久"变成系统知识）</param>
     /// <param name="toolMap">会话工具生命周期表（可选，ADR 0172：list 视图据此带出仍在跑的进程）</param>
+    /// <param name="taskHost">托管工具任务宿主（可选，ADR 0173：list 视图据此带出 <c>tooltask-*</c>，与 GUI 面板同一套状态词）</param>
     public ShellToolHandlers(
         MiddlewarePipeline<ShellPipelineContext> pipeline,
         ISystemActuatorRegistry registry,
@@ -40,7 +45,8 @@ public partial class ShellToolHandlers : ShellToolBase {
         IShellToolGateService? gateService = null,
         IShellProcessWatchdog? watchdog = null,
         IToolDurationHistory? durationHistory = null,
-        SessionToolMap? toolMap = null)
+        SessionToolMap? toolMap = null,
+        IToolTaskHost? taskHost = null)
         : base(gateService, watchdog) {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -48,6 +54,7 @@ public partial class ShellToolHandlers : ShellToolBase {
         _logger = logger;
         _durationHistory = durationHistory;
         _toolMap = toolMap;
+        _taskHost = taskHost;
     }
 
     /// <summary>
@@ -231,9 +238,15 @@ public partial class ShellToolHandlers : ShellToolBase {
             // 没转后台、但仍在跑的命令 —— 主代理要一次看全，才能判断"现在到底有什么在占着机器"
             response.Append(FormatRunningProcessesSection(_toolMap, DateTime.UtcNow));
 
+            // ADR 0173 统一 list 视图：托管工具任务既不在 registry 也不在进程面（它们跑在进程内的 Task 上，
+            // 只有宿主知道），不列出来主代理会以为"已经没东西在跑"而重复发起同一个长跑调用
+            response.Append(FormatManagedToolTasksSection(ManagedToolTasks()));
+
             // ADR 0172/0173 观测：计数是"决策权是否真的交回、工具有没有被托管"的客观证据
             response.AppendLine();
-            response.Append($"Background events: {BackgroundEventMetrics.FormatLine()}");
+            response.AppendLine($"Background events: {BackgroundEventMetrics.FormatLine()}");
+            // 按组比率是"预算该调哪一行"的唯一依据；形式为 托管数/调用数
+            response.Append($"Tool groups (offloaded/invocations): {BackgroundEventMetrics.FormatGroupsLine()}");
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
@@ -265,6 +278,66 @@ public partial class ShellToolHandlers : ShellToolBase {
         }
         return builder.ToString();
     }
+
+    /// <summary>
+    /// 托管任务小节 — 与 GUI 运行面板同一套状态词（running/completed/failed/killed），
+    /// 让"模型在 CLI 里看到的"和"用户在面板里看到的"指向同一件事（ADR 0173）
+    /// <para>宿主会保留终态条目供 <c>tool_task_output</c> 取历史结果，长会话里可能越攒越多：
+    /// 因此只列前 <see cref="MaxManagedTasksListed"/> 条，且运行中的排在前面 —— 这一节的用途是
+    /// "现在有什么在占着机器"，不是完整审计。</para>
+    /// </summary>
+    /// <param name="tasks">宿主快照（null 或空视为无托管任务）</param>
+    /// <returns>文本小节（无条目时为空串）</returns>
+    internal static string FormatManagedToolTasksSection(IReadOnlyList<ToolTaskSnapshot>? tasks) {
+        if (tasks is null || tasks.Count == 0)
+            return string.Empty;
+
+        var ordered = tasks
+            .OrderBy(task => task.Status == ToolTaskStatus.Running ? 0 : 1)
+            .ThenByDescending(task => task.StartedAt)
+            .ToList();
+
+        var builder = new StringBuilder();
+        builder.AppendLine();
+        builder.AppendLine($"Managed tool tasks ({tasks.Count})");
+        foreach (var task in ordered.Take(MaxManagedTasksListed)) {
+            builder.Append("- [").Append(task.TaskId).Append("] ").Append(task.ToolName)
+                .Append("  ").Append(FormatTaskStatus(task.Status))
+                .Append("  ").Append(FormatTaskElapsed(task.Elapsed));
+            if (task.Status == ToolTaskStatus.Failed && task.Error is { Length: > 0 } error)
+                builder.Append("  | ").Append(error.Length > 80 ? error[..80] + "…" : error);
+            builder.AppendLine();
+        }
+
+        if (tasks.Count > MaxManagedTasksListed)
+            builder.AppendLine($"- ... 其余 {tasks.Count - MaxManagedTasksListed} 个为更早的已结束任务");
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// 托管任务取数 — 列进程内全部，与 <c>tool_task_list</c> 默认口径一致。
+    /// <para>不在这里按会话过滤：宿主登记用的会话 id 来自 Agent 选项，而工具执行侧能拿到的
+    /// 环境会话 id（<c>SubAgentContext</c>）在独立宿主/直调路径下可能为空或不一致 —— 一旦不一致，
+    /// 过滤就是"永远看不到"，比多看到几条更糟。多会话隔离由 GUI 面板（按 <c>SessionId</c> 取）负责。</para>
+    /// </summary>
+    private IReadOnlyList<ToolTaskSnapshot> ManagedToolTasks() =>
+        _taskHost?.List() ?? Array.Empty<ToolTaskSnapshot>();
+
+    /// <summary>托管任务状态 → 面板同一套状态词</summary>
+    private static string FormatTaskStatus(ToolTaskStatus status) => status switch {
+        ToolTaskStatus.Running => "running",
+        ToolTaskStatus.Completed => "completed",
+        ToolTaskStatus.Failed => "failed",
+        _ => "killed"
+    };
+
+    /// <summary>托管任务耗时短格式（与 GUI Detail 一致）</summary>
+    private static string FormatTaskElapsed(TimeSpan elapsed) =>
+        elapsed.TotalSeconds < 1
+            ? $"{elapsed.Milliseconds}ms"
+            : elapsed.TotalSeconds < 60
+                ? $"{elapsed.TotalSeconds:F0}s"
+                : $"{(int)elapsed.TotalMinutes}m{elapsed.Seconds}s";
 
     /// <summary>
     /// 获取后台任务输出

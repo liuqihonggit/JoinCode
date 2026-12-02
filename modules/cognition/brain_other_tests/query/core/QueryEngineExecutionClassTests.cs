@@ -26,6 +26,14 @@ public sealed class QueryEngineExecutionClassTests {
               - id: long_backend
                 execution: backend
                 sync_budget_seconds: 1
+          - id: ledger
+            execution: sync
+            tools:
+              - id: ledger_sync
+                execution: sync
+              - id: ledger_backend
+                execution: backend
+                sync_budget_seconds: 1
         """;
 
     private const string IndexYaml = """
@@ -35,6 +43,8 @@ public sealed class QueryEngineExecutionClassTests {
             tool_ids: ["slow_bounded", "quick_sync"]
           - id: system
             tool_ids: ["long_backend"]
+          - id: ledger
+            tool_ids: ["ledger_sync", "ledger_backend"]
         """;
 
     /// <summary>只提供执行语义与托管容器的服务提供者 —— 不解析任何真实中间件。</summary>
@@ -241,6 +251,37 @@ public sealed class QueryEngineExecutionClassTests {
         // 一次 Pending 只回灌一次：重复叫醒会让主代理把同一结果当成两件事。
         await Task.Delay(150);
         Assert.Equal(1, waker.Count);
+    }
+
+    /// <summary>
+    /// 分组计数的分子分母必须来自同一次调用 —— 只记托管不记调用，转后台率会算成 &gt;100%，
+    /// 那比没有数据更糟：会让人把预算调错方向。
+    /// </summary>
+    [Fact]
+    public async Task GroupCounters_PairEveryInvocationWithItsOffload() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string name, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                name == "ledger_backend"
+                    ? FakeToolTaskHost.BlockingExecution(ct)
+                    : Task.FromResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "ok" }] }));
+
+        await using (var backendEngine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("ledger_backend")), registry,
+                         new PolicyProvider(CustomPolicy(), fakeHost))) {
+            await RunSingleToolAsync(backendEngine, "ledger_backend");
+        }
+
+        await using (var syncEngine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("ledger_sync")), registry,
+                         new PolicyProvider(CustomPolicy(), fakeHost))) {
+            await RunSingleToolAsync(syncEngine, "ledger_sync");
+        }
+
+        var usage = BackgroundEventMetrics.GroupsSnapshot().Should().ContainSingle(g => g.GroupId == "ledger").Subject;
+        Assert.Equal(2, usage.Invocations);
+        Assert.Equal(1, usage.Offloaded);
+        fakeHost.CancelAll();
     }
 
     /// <summary>最小托管容器 — 只为分流语义提供句柄与完成信号，真宿主行为由 ToolTaskHostTests 覆盖。</summary>

@@ -981,11 +981,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         ToolCallRequest request, QueryOptions? options, CancellationToken cancellationToken) {
         var policy = _serviceProvider?.GetService<ToolExecutionPolicy>() ?? _executionPolicy.Value;
         var resolution = policy.ResolveByToolId(request.ToolName);
-        // 超预算率的分母：只数真的会进前台预算等待的 bounded 调用。control 不等待、sync 无预算、
-        // backend 不等预算 —— 混进来只会把比率稀释成"预算很宽松"，调参就会改到反方向。
+        // 超预算率的分母只在"这次真的等完了"时才加（见下方两条返回路径）。原来在解析之后无条件加，
+        // 会把没托管容器的调用、被用户取消的调用也算进分母 —— 它们没有等待时长，avg 于是被系统性拉低，
+        // 而 avg 正是判断"预算偏紧还是偏松"的唯一依据。
         var groupId = policy.TryGetGroup(request.ToolName);
-        if (resolution.Execution is ToolExecutionClass.Bounded)
-            BackgroundEventMetrics.RecordBudgetedCall(groupId);
 
         if (resolution.Execution is ToolExecutionClass.Control or ToolExecutionClass.Sync)
             return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
@@ -1009,12 +1008,20 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         try {
             var completed = await handle.Completion.WaitAsync(resolution.SyncBudget, cancellationToken).ConfigureAwait(false);
             // 预算内返回：这段等待就是"预算够不够"的直接证据，光有超预算率读不出这条信息。
+            BackgroundEventMetrics.RecordBudgetedCall(groupId);
             BackgroundEventMetrics.RecordBudgetWait(groupId, Stopwatch.GetElapsedTime(waitStarted));
             return completed;
         } catch (TimeoutException) {
             // 到期不是失败：任务仍在后台跑，结果稍后由 tool_task_output 取或由宿主回灌。
+            var waited = Stopwatch.GetElapsedTime(waitStarted);
+            BackgroundEventMetrics.RecordBudgetedCall(groupId);
             BackgroundEventMetrics.RecordBudgetExceeded(groupId);
-            BackgroundEventMetrics.RecordBudgetWait(groupId, Stopwatch.GetElapsedTime(waitStarted));
+            BackgroundEventMetrics.RecordBudgetWait(groupId, waited);
+            // 预算调参唯一的真实证据：超线那一刻把组/预算/实等记下来。只统计不落日志的话，
+            // 分布只能靠人主动去 shell_background_list 查，而真实会话里几乎没人查 —— 数据等于不存在。
+            _logger?.LogInformation(
+                "[QueryEngine] 工具超预算转托管: {ToolName} 组={GroupId} 预算={BudgetSeconds:F0}s 实等={WaitedSeconds:F1}s 句柄={TaskId}",
+                request.ToolName, groupId ?? "ungrouped", resolution.SyncBudget.TotalSeconds, waited.TotalSeconds, handle.TaskId);
             ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
             return BuildPendingResult(handle.TaskId, request.ToolName,
                 $"前台已等待 {resolution.SyncBudget.TotalSeconds:F0} 秒");

@@ -32,7 +32,7 @@ public readonly record struct BackgroundEventSnapshot(
 /// 于是调参把预算改到反方向，比没有数据更糟。</para>
 /// </summary>
 /// <param name="GroupId">工具组 id（<c>cli_groups.yaml</c> 的组名；未登记的工具归 <c>ungrouped</c>）</param>
-/// <param name="BudgetedCalls">该组 bounded 工具进过前台预算等待的次数（分母）</param>
+/// <param name="BudgetedCalls">该组 bounded 工具等出了结果的次数（分母）—— 被取消的调用不计：没等完就没有预算信息</param>
 /// <param name="OverBudget">其中预算用尽、转托管到后台的次数（分子）</param>
 /// <param name="WaitedMs">该组在前台预算等待里累计花掉的毫秒数 —— 与 <paramref name="BudgetedCalls"/> 相除即平均等待。
 /// 没有这个数，"0/200" 既可能是"预算很宽松"，也可能是"每次都贴着预算线等了 59 秒"，而两者该做的事完全相反。</param>
@@ -83,8 +83,10 @@ public static class BackgroundEventMetrics {
     public static void RecordSubAgentExpired() => Interlocked.Increment(ref _subAgentExpired);
 
     /// <summary>
-    /// 记录一次<b>预算内调用</b> —— 只统计真正会进前台预算等待的 <see cref="ToolExecutionClass.Bounded"/> 调用。
+    /// 记录一次<b>已了结的预算内调用</b> —— 只统计真正进过前台预算等待、且等出了结果的 <see cref="ToolExecutionClass.Bounded"/> 调用。
     /// <para>control/sync/backend 不算：它们不花预算，算进来只会稀释比率。分母错了，调参方向就会反。</para>
+    /// <para>被用户取消的调用也不算：它没等完，既没有"预算是紧是松"的信息，也没有等待时长 ——
+    /// 记进分母只会把平均等待拉低，让"贴着预算线白等"的组看起来像是预算充裕。</para>
     /// </summary>
     /// <param name="groupId">工具所属组；null/空归 <see cref="UngroupedGroupId"/></param>
     public static void RecordBudgetedCall(string? groupId) => CounterFor(groupId).IncrementBudgetedCalls();

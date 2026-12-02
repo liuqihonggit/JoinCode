@@ -256,3 +256,16 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 1. 等价性脚本比对「原 C# 字典（OrdinalIgnoreCase）」与「yml 解析结果」→ `PROBLEMS: 0`（85 条）。
 2. 反射验收真实构建产物 `JoinCode.Guard.Security.dll`：`PsAliases.ResolveToCanonical("LS")` → `Get-ChildItem`；`ResolveToCanonical("unknown-alias")` → `unknown-alias`（未命中回落小写）；内嵌资源含 `JoinCode.Guard.ps_aliases.yml`。
 3. 回归：Guard.Config.Tests 1428 通过（含新增 5 个 `PsAliasData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### PowerShell 权限模式验证规则 yml 化（2026-12-02）
+
+`PsModeValidation` 的 5 组规则表（acceptEdits 允许 cmdlet、链接 ItemType、改变目录 cmdlet、安全输出 cmdlet、常见别名映射）从代码迁到 `resources/guard/ps_mode_validation.yml`，加载器 `PsModeValidationData`（Guard.Security，`JoinCode.Guard.ps_mode_validation.yml`）。`PsModeValidation` 保留组合判定逻辑（复合命令 cd+写、symlink 创建、段级放行判定）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/ps_mode_validation.yml`（4 张词表 + `common_aliases`）+ `PsModeValidationData`（fail-closed：缺表/空表、别名重复或空值均抛 `[YAML-PARSE]` 带行列） | `PsModeValidation.AcceptEditsAllowedCmdlets` / `LinkItemTypes` / `CwdChangingCmdlets` / `SafeOutputCmdlets` / `CommonAliases` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`ResolveToCanonical("sc")` → `set-content`；`IsAcceptEditsAllowedCmdlet("set-content")` → True；`IsCwdChangingCmdlet("cd")` → True；`IsSymlinkCreatingCommand("ni", ["-it","SymbolicLink"])` → True；内嵌资源含 `JoinCode.Guard.ps_mode_validation.yml`。
+2. 回归：Guard.Config.Tests 1432 通过（含新增 4 个 `PsModeValidationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。

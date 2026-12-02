@@ -9,70 +9,33 @@ namespace JoinCode.Guard.Security.PowerShell;
 /// </summary>
 public static class PsModeValidation {
     /// <summary>
-    /// acceptEdits 模式下自动允许的文件系统修改 cmdlet（小写，规范名）
-    /// 仅包含简单写入 cmdlet（第一个位置参数 = -Path），复杂 cmdlet 需要询问
+    /// acceptEdits 模式下自动允许的文件系统修改 cmdlet（小写，规范名）— 委托 <c>resources/guard/ps_mode_validation.yml</c>
+    /// <para>仅包含简单写入 cmdlet（第一个位置参数 = -Path），复杂 cmdlet 需要询问</para>
     /// </summary>
-    private static readonly FrozenSet<string> AcceptEditsAllowedCmdlets = FrozenSet.ToFrozenSet(
-    [
-        "set-content", "add-content", "remove-item", "clear-content"
-    ], StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> AcceptEditsAllowedCmdlets =
+        PsModeValidationData.Default.AcceptEditsAllowedCmdlets;
 
     /// <summary>
-    /// New-Item -ItemType 值中创建文件系统链接的类型
-    /// 符号链接、junction 和硬链接都重定向路径解析
+    /// New-Item -ItemType 值中创建文件系统链接的类型 — 委托 <c>resources/guard/ps_mode_validation.yml</c>
+    /// <para>符号链接、junction 和硬链接都重定向路径解析</para>
     /// </summary>
-    private static readonly FrozenSet<string> LinkItemTypes = FrozenSet.ToFrozenSet(
-    [
-        "symboliclink", "junction", "hardlink"
-    ], StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> LinkItemTypes = PsModeValidationData.Default.LinkItemTypes;
 
     /// <summary>
-    /// 改变当前目录的 cmdlet（小写，规范名）
+    /// 改变当前目录的 cmdlet（小写，规范名）— 委托 <c>resources/guard/ps_mode_validation.yml</c>
     /// </summary>
-    private static readonly FrozenSet<string> CwdChangingCmdlets = FrozenSet.ToFrozenSet(
-    [
-        "set-location", "push-location", "pop-location",
-        "cd", "sl", "chdir", "pushd", "popd"
-    ], StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> CwdChangingCmdlets = PsModeValidationData.Default.CwdChangingCmdlets;
 
     /// <summary>
-    /// PS cmdlet 常见别名 → 规范名映射
+    /// PS cmdlet 常见别名 → 规范名映射 — 委托 <c>resources/guard/ps_mode_validation.yml</c>
     /// </summary>
     private static readonly FrozenDictionary<string, string> CommonAliases =
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
-            ["rm"] = "remove-item",
-            ["del"] = "remove-item",
-            ["rd"] = "remove-item",
-            ["rmdir"] = "remove-item",
-            ["ri"] = "remove-item",
-            ["erase"] = "remove-item",
-            ["sc"] = "set-content",
-            ["ac"] = "add-content",
-            ["clc"] = "clear-content",
-            ["ni"] = "new-item",
-            ["cp"] = "copy-item",
-            ["copy"] = "copy-item",
-            ["mv"] = "move-item",
-            ["move"] = "move-item",
-            ["mkdir"] = "new-item",
-            ["md"] = "new-item",
-            ["cd"] = "set-location",
-            ["sl"] = "set-location",
-            ["chdir"] = "set-location",
-            ["pushd"] = "push-location",
-            ["popd"] = "pop-location",
-        }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+        PsModeValidationData.Default.CommonAliases;
 
     /// <summary>
-    /// 安全输出 cmdlet（不影响语义，可跳过检查）
+    /// 安全输出 cmdlet（不影响语义，可跳过检查）— 委托 <c>resources/guard/ps_mode_validation.yml</c>
     /// </summary>
-    private static readonly FrozenSet<string> SafeOutputCmdlets = FrozenSet.ToFrozenSet(
-    [
-        "out-null", "out-default", "out-host",
-        "format-table", "format-list", "format-wide", "format-custom",
-        "measure-object", "select-object", "sort-object", "group-object",
-        "where-object", "foreach-object", "tee-object"
-    ], StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> SafeOutputCmdlets = PsModeValidationData.Default.SafeOutputCmdlets;
 
     /// <summary>
     /// 解析 cmdlet 别名为规范名

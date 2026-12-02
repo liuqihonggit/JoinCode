@@ -57,6 +57,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/git_flags.yml" LogicalName="JoinCode.Guard.git_flags.yml" />
     <!-- PowerShell 别名映射数据 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_aliases.yml" LogicalName="JoinCode.Guard.ps_aliases.yml" />
+    <!-- PowerShell 权限模式验证规则 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_mode_validation.yml" LogicalName="JoinCode.Guard.ps_mode_validation.yml" />
   </ItemGroup>
 
   <ItemGroup>

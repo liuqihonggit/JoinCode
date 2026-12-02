@@ -14,6 +14,12 @@ public sealed class SessionToolMapTests {
             KillThreshold: kill ?? TimeSpan.FromMinutes(5),
             AgentId: agentId);
 
+    /// <summary>构造带假活跃时钟的 map — 阈值判定只看显式推进的活跃时长（ADR 0175）</summary>
+    private static SessionToolMap CreateMap(out ManualActiveRuntimeClock clock) {
+        clock = new ManualActiveRuntimeClock();
+        return new SessionToolMap(null, clock);
+    }
+
     [Fact]
     public void Register_And_Get_Should_Work() {
         var map = new SessionToolMap();
@@ -60,15 +66,15 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void CheckTimeouts_Should_Return_Empty_When_No_Timeout() {
-        var map = new SessionToolMap();
-        var startTime = DateTime.UtcNow;
-        var info = new ToolLifecycleInfo("bash:ls", 0, startTime,
+        var map = CreateMap(out var clock);
+        var info = new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
         map.Register(info);
 
-        var (toWarn, toKill) = map.CheckTimeouts(startTime.AddSeconds(5));
+        clock.AdvanceBy(TimeSpan.FromSeconds(5));
+        var (toWarn, toKill) = map.CheckTimeouts();
 
         toWarn.Should().BeEmpty();
         toKill.Should().BeEmpty();
@@ -76,15 +82,15 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void CheckTimeouts_Should_Return_Warn_When_Past_WarningThreshold() {
-        var map = new SessionToolMap();
-        var startTime = DateTime.UtcNow;
-        var info = new ToolLifecycleInfo("bash:ls", 0, startTime,
+        var map = CreateMap(out var clock);
+        var info = new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
         map.Register(info);
 
-        var (toWarn, toKill) = map.CheckTimeouts(startTime.AddSeconds(40));
+        clock.AdvanceBy(TimeSpan.FromSeconds(40));
+        var (toWarn, toKill) = map.CheckTimeouts();
 
         toWarn.Should().ContainSingle();
         toKill.Should().BeEmpty();
@@ -92,18 +98,39 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void CheckTimeouts_Should_Return_Kill_When_Past_KillThreshold() {
-        var map = new SessionToolMap();
-        var startTime = DateTime.UtcNow;
-        var info = new ToolLifecycleInfo("bash:ls", 0, startTime,
+        var map = CreateMap(out var clock);
+        var info = new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
         map.Register(info);
 
-        var (toWarn, toKill) = map.CheckTimeouts(startTime.AddMinutes(6));
+        clock.AdvanceBy(TimeSpan.FromMinutes(6));
+        var (toWarn, toKill) = map.CheckTimeouts();
 
         toKill.Should().ContainSingle();
         toWarn.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Wall_Clock_Jump_Of_Three_Hours_Does_Not_Produce_Expiry() {
+        // 用户合盖睡 3h 后唤醒：墙钟过了 3h，但活跃时钟没有推进（ADR 0175 的核心场景）
+        var map = CreateMap(out var clock);
+        var info = new ToolLifecycleInfo("bash:dotnet build", 0, DateTime.UtcNow.AddHours(-3),
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(5));
+        map.Register(info);
+
+        clock.SimulateSuspend(TimeSpan.FromHours(3));
+
+        map.CheckTimeouts().ToKill.Should().BeEmpty("睡眠不消费运行预算");
+        map.CheckHardLimits().ToKill.Should().BeEmpty();
+        map.CheckHardLimits().ToWarn.Should().BeEmpty();
+
+        // 唤醒后真正又跑了 6 分钟，才允许出现一次到期待决
+        clock.AdvanceBy(TimeSpan.FromMinutes(6));
+        map.CheckTimeouts().ToKill.Should().ContainSingle("活跃时长越过阈值才提示");
     }
 
     [Fact]
@@ -114,9 +141,9 @@ public sealed class SessionToolMapTests {
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
 
-        info.ShouldWarn(startTime.AddSeconds(29)).Should().BeFalse();
-        info.ShouldWarn(startTime.AddSeconds(30)).Should().BeTrue();
-        info.ShouldWarn(startTime.AddSeconds(31)).Should().BeTrue();
+        info.ShouldWarn(TimeSpan.FromSeconds(29)).Should().BeFalse();
+        info.ShouldWarn(TimeSpan.FromSeconds(30)).Should().BeTrue();
+        info.ShouldWarn(TimeSpan.FromSeconds(31)).Should().BeTrue();
     }
 
     [Fact]
@@ -127,8 +154,8 @@ public sealed class SessionToolMapTests {
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
 
-        info.ShouldKill(startTime.AddMinutes(4)).Should().BeFalse();
-        info.ShouldKill(startTime.AddMinutes(5)).Should().BeTrue();
+        info.ShouldKill(TimeSpan.FromMinutes(4)).Should().BeFalse();
+        info.ShouldKill(TimeSpan.FromMinutes(5)).Should().BeTrue();
     }
 
     [Fact]
@@ -139,8 +166,8 @@ public sealed class SessionToolMapTests {
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
 
-        info.IsTimedOut(startTime.AddMinutes(9)).Should().BeFalse();
-        info.IsTimedOut(startTime.AddMinutes(10)).Should().BeTrue();
+        info.IsTimedOut(TimeSpan.FromMinutes(9)).Should().BeFalse();
+        info.IsTimedOut(TimeSpan.FromMinutes(10)).Should().BeTrue();
     }
 
     [Fact]
@@ -235,19 +262,20 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void CheckTimeouts_Should_Warn_Only_Once_After_WarningThreshold() {
-        var map = new SessionToolMap();
-        var startTime = DateTime.UtcNow;
-        map.Register(new ToolLifecycleInfo("bash:ls", 0, startTime,
+        var map = CreateMap(out var clock);
+        map.Register(new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5)) {
             InstanceId = "bash:ls#0",
         });
 
-        var (firstWarn, _) = map.CheckTimeouts(startTime.AddSeconds(40));
+        clock.AdvanceBy(TimeSpan.FromSeconds(40));
+        var (firstWarn, _) = map.CheckTimeouts();
         firstWarn.Should().ContainSingle();
 
-        var (secondWarn, _) = map.CheckTimeouts(startTime.AddSeconds(45));
+        clock.AdvanceBy(TimeSpan.FromSeconds(5));
+        var (secondWarn, _) = map.CheckTimeouts();
         secondWarn.Should().BeEmpty("同一实例在越过阈值后只允许投递一次告警");
 
         map.Get("bash:ls#0")!.WarnedAt.Should().NotBeNull();
@@ -269,17 +297,19 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void CheckTimeouts_Should_Still_Report_Kill_After_Warned() {
-        var map = new SessionToolMap();
-        var startTime = DateTime.UtcNow;
-        map.Register(new ToolLifecycleInfo("bash:ls", 0, startTime,
+        var map = CreateMap(out var clock);
+        map.Register(new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5)) {
             InstanceId = "bash:ls#kill",
         });
 
-        map.CheckTimeouts(startTime.AddSeconds(40)).ToWarn.Should().ContainSingle();
-        var (warn, kill) = map.CheckTimeouts(startTime.AddMinutes(6));
+        clock.AdvanceBy(TimeSpan.FromSeconds(40));
+        map.CheckTimeouts().ToWarn.Should().ContainSingle();
+
+        clock.AdvanceBy(TimeSpan.FromMinutes(5).Add(TimeSpan.FromSeconds(20)));
+        var (warn, kill) = map.CheckTimeouts();
 
         warn.Should().BeEmpty();
         kill.Should().ContainSingle("告警去重不得影响 KillThreshold 兜底");
@@ -287,19 +317,20 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void CheckTimeouts_Should_Report_Expiry_Only_Once() {
-        var map = new SessionToolMap();
-        var startTime = DateTime.UtcNow;
-        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, startTime,
+        var map = CreateMap(out var clock);
+        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(3)) {
             InstanceId = "bash:dotnet#expiry",
         });
 
-        map.CheckTimeouts(startTime.AddMinutes(4)).ToKill.Should().ContainSingle();
+        clock.AdvanceBy(TimeSpan.FromMinutes(4));
+        map.CheckTimeouts().ToKill.Should().ContainSingle();
 
         // ADR 0172: 到期是"待决事件"而不是处决，同一个实例只提示一次，不再每 5s tick 重复推送
-        var (_, again) = map.CheckTimeouts(startTime.AddMinutes(4.1));
+        clock.AdvanceBy(TimeSpan.FromSeconds(6));
+        var (_, again) = map.CheckTimeouts();
         again.Should().BeEmpty("到期事件只投递一次");
 
         // 进程仍在 map 里（没被杀），主代理仍可凭 instance 键终止
@@ -308,9 +339,8 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void TrySetBackgroundTaskId_Should_Travel_With_Expiry_Info() {
-        var map = new SessionToolMap();
-        var startTime = DateTime.UtcNow;
-        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, startTime,
+        var map = CreateMap(out var clock);
+        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(3)) {
@@ -319,7 +349,8 @@ public sealed class SessionToolMapTests {
 
         map.TrySetBackgroundTaskId("bash:dotnet#handle", "local_bash_abc").Should().BeTrue();
 
-        var info = map.CheckTimeouts(startTime.AddMinutes(4)).ToKill.Should().ContainSingle().Subject;
+        clock.AdvanceBy(TimeSpan.FromMinutes(4));
+        var info = map.CheckTimeouts().ToKill.Should().ContainSingle().Subject;
         info.BackgroundTaskId.Should().Be("local_bash_abc", "到期事件必须带上可直接兑换的终止句柄（ADR 0172）");
     }
 }

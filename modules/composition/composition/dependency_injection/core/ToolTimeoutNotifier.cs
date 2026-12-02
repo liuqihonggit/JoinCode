@@ -32,7 +32,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     }
 
     /// <inheritdoc />
-    public async Task NotifyWarningAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
+    public async Task<ToolNoticeReceipt> NotifyWarningAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
         // ADR 0171: 会话身份优先取生命周期条目随行带出的 SessionId。
         // 监控循环跑在 hosted service 的 Task.Run 里，ExecutionContext 中没有子代理作用域，
         // 只能作兜底（历史上工具在有作用域的调用栈内被通知时才会命中）。
@@ -40,17 +40,18 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         if (string.IsNullOrEmpty(sessionId)) {
             _logger?.LogWarning("[ToolTimeoutNotifier] 工具条目无会话归因，无法唤醒宿主（ADR 0171 需补 SessionId）: {ToolName} 实例={Instance} PID={Pid}",
                 info.ToolName, info.InstanceId ?? "-", info.ProcessId);
-            return;
+            return ToolNoticeReceipt.Undeliverable;
         }
 
         var prompt = BuildWarningPrompt(info);
-        await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolWarning, prompt, ct).ConfigureAwait(false);
-        _logger?.LogInformation("[ToolTimeoutNotifier] 工具超时已投递: {ToolName} 已运行 {Elapsed}s PID={Pid} Session={Session} Agent={Agent}",
-            info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, sessionId, info.AgentId ?? "main");
+        var receipt = await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolWarning, prompt, ct).ConfigureAwait(false);
+        _logger?.LogInformation("[ToolTimeoutNotifier] 工具超时已投递（{Receipt}）: {ToolName} 已运行 {Elapsed}s PID={Pid} Session={Session} Agent={Agent}",
+            receipt, info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, sessionId, info.AgentId ?? "main");
+        return receipt;
     }
 
     /// <inheritdoc />
-    public async Task NotifyKillAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
+    public async Task<ToolNoticeReceipt> NotifyKillAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
         // ADR 0172: 越过 KillThreshold 不再意味着"已死"——执行层不再处决，只是把决定权交回来。
         // 提示语必须如实说"仍在运行"，否则主代理会以为任务没了而去重跑（编译类任务重跑等于清零）。
         _logger?.LogWarning("[ToolTimeoutNotifier] 工具到期待决（未终止）: {ToolName} 已运行 {Elapsed}s PID={Pid} Agent={Agent}",
@@ -58,45 +59,51 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
 
         var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
         if (string.IsNullOrEmpty(sessionId))
-            return;
+            return ToolNoticeReceipt.Undeliverable;
 
-        await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolKilled, BuildKilledPrompt(info), ct).ConfigureAwait(false);
+        return await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolKilled, BuildKilledPrompt(info), ct).ConfigureAwait(false);
     }
+
     /// <inheritdoc />
-    public async Task NotifyHardLimitAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
+    public async Task<ToolNoticeReceipt> NotifyHardLimitAsync(ToolTimeoutInfo info, CancellationToken ct = default) {
         // ADR 0172: 兜底终止前的最后一次提醒——不提醒就杀，等于把"硬上限"变成一次静默处决
         _logger?.LogWarning("[ToolTimeoutNotifier] 工具即将越过硬上限: {ToolName} 已运行 {Elapsed}s PID={Pid}",
             info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId);
 
         var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
         if (string.IsNullOrEmpty(sessionId))
-            return;
+            return ToolNoticeReceipt.Undeliverable;
 
-        await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolHardLimit, BuildHardLimitPrompt(info), ct).ConfigureAwait(false);
+        return await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolHardLimit, BuildHardLimitPrompt(info), ct).ConfigureAwait(false);
     }
 
     /// <summary>
     /// 按会话状态投递：空闲开轮 / 运行中进邮箱 / 无目标回退邮箱 / 冷却中丢弃（ADR 0171）
+    /// <para>ADR 0175：只有主代理一定会看到的两条路径返回 Delivered，其余一律 Undeliverable —— 未送达不处决。</para>
     /// </summary>
-    private async Task DeliverAsync(string sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason, string prompt, CancellationToken ct) {
+    private async Task<ToolNoticeReceipt> DeliverAsync(string sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason, string prompt, CancellationToken ct) {
         if (_waker is null) {
             _mailbox.Enqueue(sessionId, prompt);
-            return;
+            return ToolNoticeReceipt.Undeliverable;
         }
 
         var outcome = await _waker.WakeAsync(sessionId, reason, prompt, ct).ConfigureAwait(false);
         switch (outcome) {
             case JoinCode.Abstractions.Interfaces.WakeOutcome.StartedTurn:
                 // 文本已经是新轮的输入，再进邮箱会在下一步重复出现
-                return;
-            case JoinCode.Abstractions.Interfaces.WakeOutcome.Throttled:
-                // 冷却窗口内已有同类投递，丢弃即去重
-                _logger?.LogDebug("[ToolTimeoutNotifier] 冷却中丢弃同类事件 session={Session} reason={Reason}", sessionId, reason);
-                return;
-            default:
-                // RunningNoop / NoTarget / Rejected：邮箱是唯一的保底通道
+                return ToolNoticeReceipt.Delivered;
+            case JoinCode.Abstractions.Interfaces.WakeOutcome.RunningNoop:
+                // 会话正在跑：文本进了邮箱，会在当前轮的下一个 step 被消费
                 _mailbox.Enqueue(sessionId, prompt);
-                return;
+                return ToolNoticeReceipt.Delivered;
+            case JoinCode.Abstractions.Interfaces.WakeOutcome.Throttled:
+                // 冷却窗口内已有同类投递，丢弃即去重；但不把它当作"本轮决策已送达"
+                _logger?.LogDebug("[ToolTimeoutNotifier] 冷却中丢弃同类事件 session={Session} reason={Reason}", sessionId, reason);
+                return ToolNoticeReceipt.Undeliverable;
+            default:
+                // NoTarget / Rejected：邮箱是唯一的保底通道，但没人消费 → 不能据此终止任务
+                _mailbox.Enqueue(sessionId, prompt);
+                return ToolNoticeReceipt.Undeliverable;
         }
     }
 
@@ -109,9 +116,11 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
             : "- 停止：结束该任务（尚未转入后台任务表，暂无 task_id 可兑换）";
         // ADR 0172 时长记忆：把"这类命令历史上要多久"直接给出来，模型不需要凭上下文记忆
         var historyLine = BuildHistoryLine(info.CommandSignature);
+        var suspendedLine = BuildSuspendedLine(info);
         return $"""
             <tool-expired>
             工具 "{info.ToolName}" 已运行 {elapsed} 秒（PID={info.ProcessId}，实例={instance}），越过阈值但**仍在运行**。
+            {suspendedLine}
             执行层不再自动终止，决定权在你：
             - 继续等：什么都不用做，进程不会被打断；
             {stopLine}
@@ -135,12 +144,23 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         return $"""
             <tool-hard-limit>
             工具 "{info.ToolName}" 已运行 {elapsed} 秒（PID={info.ProcessId}），即将越过硬上限。宽限期过后会被兜底终止，这是终止前最后一次提醒。
+            {BuildSuspendedLine(info)}
             - 还要跑：shell_background_extend {target} extend_minutes=10
             - 现在就停：shell_background_cancel {target}
             - 不再需要：什么都不做，宽限期后自动终止
             </tool-hard-limit>
             """;
     }
+
+    /// <summary>
+    /// 挂起时长行 — 睡眠超过阈值时如实标注，避免把"睡着的 3 小时"读成"跑了 3 小时"（ADR 0175）
+    /// </summary>
+    /// <param name="info">工具超时信息</param>
+    /// <returns>提示行；挂起不足 1 分钟时为空串（不污染正常提示）</returns>
+    private static string BuildSuspendedLine(ToolTimeoutInfo info) =>
+        info.Suspended >= TimeSpan.FromMinutes(1)
+            ? $"- 其中系统睡眠/挂起 {FormatDuration((int)info.Suspended.TotalMilliseconds)} 未计入活跃时长（预算未被睡眠消费）"
+            : string.Empty;
 
     /// <summary>
     /// 历史耗时行 — 有样本才给数字，并顺带给出下次应显式传入的 timeout_ms

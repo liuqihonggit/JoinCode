@@ -60,10 +60,11 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
         var exec = next(context, execCts.Token);
 
         try {
-            var deadline = Task.Delay(absoluteTimeout, ct);
-            var winner = await Task.WhenAny(exec, deadline).ConfigureAwait(false);
+            // ADR 0175: 绝对预算按"活跃时长"消耗 —— 分片等待，睡眠/挂起期间不推进预算。
+            // 否则合盖 3h 唤醒会让 Task.Delay 立刻到期，把一条还在正常跑的命令当成超时。
+            var completed = await WaitForActiveBudgetAsync(exec, absoluteTimeout, ct).ConfigureAwait(false);
 
-            if (winner == deadline) {
+            if (!completed) {
                 if (TryDetach(context)) {
                     _logger?.LogInformation("命令到达上限转后台（不杀进程，交主代理决策）: {Seconds}s, {Command}", effectiveSeconds, context.Command);
                 } else {
@@ -82,6 +83,37 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
             KillProcessByCommand(context.Command);
             SetTimeoutResult(context, effectiveSeconds);
         }
+    }
+
+    /// <summary>
+    /// 按活跃时长等待执行完成 — 睡眠/休眠/挂起期间不消耗绝对预算（ADR 0175）
+    /// <para>每片最长 30s；片间用 <see cref="ActiveRuntimeClock"/> 只累计真正被调度的时长。</para>
+    /// </summary>
+    /// <param name="exec">命令执行任务</param>
+    /// <param name="budget">绝对预算</param>
+    /// <param name="ct">外部取消令牌</param>
+    /// <returns>预算耗尽前完成返回 true；预算耗尽仍未完成返回 false</returns>
+    private static async Task<bool> WaitForActiveBudgetAsync(Task exec, TimeSpan budget, CancellationToken ct) {
+        var clock = new ActiveRuntimeClock();
+        var remaining = budget;
+        var maxSlice = TimeSpan.FromSeconds(30);
+
+        while (remaining > TimeSpan.Zero) {
+            if (ct.IsCancellationRequested)
+                return true; // 交给 await exec 抛取消，不在这里抢先交权
+
+            var slice = remaining < maxSlice ? remaining : maxSlice;
+            var delay = Task.Delay(slice, ct);
+            var winner = await Task.WhenAny(exec, delay).ConfigureAwait(false);
+            if (winner == exec)
+                return true;
+
+            var before = clock.Active;
+            clock.Advance(slice);
+            remaining -= clock.Active - before;
+        }
+
+        return exec.IsCompleted;
     }
 
     /// <summary>

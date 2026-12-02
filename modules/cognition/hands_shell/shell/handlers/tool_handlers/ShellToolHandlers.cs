@@ -273,9 +273,16 @@ public partial class ShellToolHandlers : ShellToolBase {
         builder.AppendLine();
         builder.AppendLine($"Running tool processes ({running.Count})");
         foreach (var info in running) {
-            var elapsed = (int)Math.Max(0, (now - info.StartTime).TotalSeconds);
+            // ADR 0175：主口径是活跃时长；墙钟多出来的一截如实标成"挂起"，别把睡着的 3 小时读成跑了 3 小时
+            var active = toolMap.ActiveElapsed(info);
+            var wall = now - info.StartTime;
+            var suspended = wall > active ? wall - active : TimeSpan.Zero;
+            var elapsed = (int)Math.Max(0, active.TotalSeconds);
+            var suspendedNote = suspended >= TimeSpan.FromMinutes(1)
+                ? $"（挂起 {(int)suspended.TotalSeconds}s）"
+                : string.Empty;
             var handle = info.BackgroundTaskId is { Length: > 0 } taskId ? $" | task_id={taskId}" : string.Empty;
-            builder.AppendLine($"- PID={info.ProcessId} {info.ToolName} 已运行 {elapsed}s{handle}");
+            builder.AppendLine($"- PID={info.ProcessId} {info.ToolName} 活跃 {elapsed}s{suspendedNote}{handle}");
         }
         return builder.ToString();
     }

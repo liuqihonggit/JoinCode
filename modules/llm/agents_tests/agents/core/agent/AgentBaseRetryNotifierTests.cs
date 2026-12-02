@@ -80,5 +80,44 @@ public sealed class AgentBaseRetryNotifierTests {
         Assert.NotNull(options);
         Assert.Equal("session-only-1", options.SessionId);
     }
+
+    /// <summary>
+    /// spawn 链路（ContextSetupMiddleware）只把会话写进 Context，SubAgentOptions.SessionId 恒为空 ——
+    /// 只读 Options 会让子代理的托管任务全部落在空会话上：面板看不见、完成不回灌、收尾也不取消。
+    /// </summary>
+    [Fact]
+    public async Task BuildChatOptions_WithoutOptionsSessionId_FallsBackToContextSessionId() {
+        var queryEngine = new Mock<IQueryEngine>();
+        await using var agent = new ExposedAgent(queryEngine);
+        var agentContext = agent.Context;
+        if (agentContext is null) {
+            Assert.Fail("Context 未初始化");
+            return;
+        }
+        agentContext.SessionId = "parent-session-7";
+
+        var options = agent.ExposeBuildChatOptions();
+
+        Assert.NotNull(options);
+        Assert.Equal("parent-session-7", options.SessionId);
+    }
+
+    /// <summary>显式选项优先于上下文 —— spawn 链路可能给子代理分配自己的会话，不能被父会话覆盖</summary>
+    [Fact]
+    public async Task BuildChatOptions_ExplicitSessionId_WinsOverContext() {
+        var queryEngine = new Mock<IQueryEngine>();
+        await using var agent = new ExposedAgent(queryEngine, new SubAgentOptions { SessionId = "own-session" });
+        var agentContext = agent.Context;
+        if (agentContext is null) {
+            Assert.Fail("Context 未初始化");
+            return;
+        }
+        agentContext.SessionId = "parent-session-7";
+
+        var options = agent.ExposeBuildChatOptions();
+
+        Assert.NotNull(options);
+        Assert.Equal("own-session", options.SessionId);
+    }
 }
 

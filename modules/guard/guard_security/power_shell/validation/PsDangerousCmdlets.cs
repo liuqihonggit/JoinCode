@@ -88,9 +88,9 @@ public static partial class PsDangerousCmdlets {
     /// </summary>
     public static readonly FrozenSet<string> EnvWrite = FrozenSet.ToFrozenSet(
     [
-        DangerCommandDefinitions.SetItem, DangerCommandDefinitions.Si, DangerCommandDefinitions.NewItem, DangerCommandDefinitions.Ni, DangerCommandDefinitions.RemoveItem, "ri",
-        DangerCommandDefinitions.Del, DangerCommandDefinitions.Rm, DangerCommandDefinitions.Rd, DangerCommandDefinitions.Rmdir, DangerCommandDefinitions.Erase, DangerCommandDefinitions.ClearItem, DangerCommandDefinitions.Cli,
-        DangerCommandDefinitions.SetContent, DangerCommandDefinitions.AddContent, DangerCommandDefinitions.Ac,
+        "Set-Item", "si", "New-Item", "ni", "Remove-Item", "ri",
+        "del", "rm", "rd", "rmdir", "erase", "Clear-Item", "cli",
+        "Set-Content", "Add-Content", "ac",
     ], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

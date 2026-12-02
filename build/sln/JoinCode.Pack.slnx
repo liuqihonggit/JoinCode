@@ -10,7 +10,6 @@
     <Project Path="../../modules/generators/prompt_section_generator/PromptSection.Generator.csproj" />
     <Project Path="../../modules/generators/tool_prompt_generator/ToolPrompt.Generator.csproj" />
     <Project Path="../../modules/generators/scenario_generator/Scenario.Generator.csproj" />
-    <Project Path="../../modules/generators/danger_command_generator/DangerCommand.Generator.csproj" />
     <Project Path="../../modules/generators/fsm_generator/Fsm.Generator.csproj" />
   </Folder>
   <Folder Name="/lib/">

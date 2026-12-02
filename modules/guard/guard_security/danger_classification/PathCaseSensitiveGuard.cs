@@ -17,12 +17,12 @@ public sealed record PathCaseGuardResult(bool Blocked, string? SuggestedPath, st
 public sealed class PathCaseSensitiveGuard {
     private static readonly FrozenSet<string> DeleteCommands = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase,
-        DangerCommandDefinitions.Rm,
-        DangerCommandDefinitions.Del,
-        DangerCommandDefinitions.Erase,
-        DangerCommandDefinitions.RemoveItem,
-        DangerCommandDefinitions.Rmdir,
-        DangerCommandDefinitions.Rd);
+        "rm",
+        "del",
+        "erase",
+        "Remove-Item",
+        "rmdir",
+        "rd");
 
     /// <summary>
     /// 检查命令的路径大小写是否与文件系统一致

@@ -1,0 +1,707 @@
+# 危险命令目录 — guard 运行时只读；改这里不需要改代码。
+# 加载器：DangerCommandData（modules/guard/guard_danger_classification）
+# 字段：name 命令名 / risk 风险类型 / level 危险等级 / description 说明
+# risk 取值：none / file_deletion / directory_deletion / data_modification /
+#            system_modification / privilege_escalation / remote_execution /
+#            force_operation / recursive_operation / path_escape
+# level 取值：safe / unknown / light_validation / execution / dangerous
+version: 1
+commands:
+  # === Safe（白灯 / 自动通过）— 常见只读命令 ===
+  - name: ls
+    risk: none
+    level: safe
+    description: "列目录 — 只读"
+  - name: dir
+    risk: none
+    level: safe
+    description: "列目录 — 只读"
+  - name: cat
+    risk: none
+    level: safe
+    description: "读文件 — 只读"
+  - name: type
+    risk: none
+    level: safe
+    description: "读文件 — 只读"
+  - name: head
+    risk: none
+    level: safe
+    description: "读文件头 — 只读"
+  - name: tail
+    risk: none
+    level: safe
+    description: "读文件尾 — 只读"
+  - name: grep
+    risk: none
+    level: safe
+    description: "文本搜索 — 只读"
+  - name: findstr
+    risk: none
+    level: safe
+    description: "文本搜索 — 只读"
+  - name: wc
+    risk: none
+    level: safe
+    description: "统计 — 只读"
+  - name: echo
+    risk: none
+    level: safe
+    description: "打印 — 只读（重定向写入由文件权限检查处理）"
+  - name: printf
+    risk: none
+    level: safe
+    description: "打印 — 只读"
+  - name: pwd
+    risk: none
+    level: safe
+    description: "当前目录 — 只读"
+  - name: whoami
+    risk: none
+    level: safe
+    description: "当前用户 — 只读"
+  - name: hostname
+    risk: none
+    level: safe
+    description: "主机名 — 只读"
+  - name: date
+    risk: none
+    level: safe
+    description: "日期 — 只读"
+  - name: uname
+    risk: none
+    level: safe
+    description: "系统信息 — 只读"
+  - name: which
+    risk: none
+    level: safe
+    description: "查找命令 — 只读"
+  - name: where
+    risk: none
+    level: safe
+    description: "查找命令 — 只读"
+  - name: df
+    risk: none
+    level: safe
+    description: "磁盘空间 — 只读"
+  - name: du
+    risk: none
+    level: safe
+    description: "目录大小 — 只读"
+  - name: free
+    risk: none
+    level: safe
+    description: "内存 — 只读"
+  - name: ps
+    risk: none
+    level: safe
+    description: "进程列表 — 只读"
+  - name: ping
+    risk: none
+    level: safe
+    description: "网络测试 — 只读"
+  - name: Get-Content
+    risk: none
+    level: safe
+    description: "读文件 — 只读"
+  - name: Get-ChildItem
+    risk: none
+    level: safe
+    description: "列目录 — 只读"
+  - name: Get-Item
+    risk: none
+    level: safe
+    description: "获取项 — 只读"
+  - name: Get-Location
+    risk: none
+    level: safe
+    description: "当前目录 — 只读"
+  - name: Get-Process
+    risk: none
+    level: safe
+    description: "进程列表 — 只读"
+  - name: Get-Service
+    risk: none
+    level: safe
+    description: "服务列表 — 只读"
+  - name: Write-Output
+    risk: none
+    level: safe
+    description: "打印 — 只读"
+  - name: Select-String
+    risk: none
+    level: safe
+    description: "文本搜索 — 只读"
+  # === Safe（白灯 / 自动通过）— 常见开发工具命令 ==="
+  - name: dotnet
+    risk: none
+    level: safe
+    description: ".NET CLI — 开发工具（build/run/test 等）"
+  - name: node
+    risk: none
+    level: safe
+    description: "Node.js — 开发工具"
+  - name: npm
+    risk: none
+    level: safe
+    description: "npm 包管理器 — 开发工具"
+  - name: npx
+    risk: none
+    level: safe
+    description: "npx 包执行器 — 开发工具"
+  - name: python
+    risk: none
+    level: safe
+    description: "Python — 开发工具"
+  - name: python3
+    risk: none
+    level: safe
+    description: "Python3 — 开发工具"
+  - name: pip
+    risk: none
+    level: safe
+    description: "pip 包管理器 — 开发工具"
+  - name: java
+    risk: none
+    level: safe
+    description: "Java — 开发工具"
+  - name: mvn
+    risk: none
+    level: safe
+    description: "Maven — 开发工具"
+  - name: gradle
+    risk: none
+    level: safe
+    description: "Gradle — 开发工具"
+  # === Safe（白灯 / 自动通过）— 文本与数据处理工具 ===
+  # 这几个都能间接执行命令（sed 的 e 命令、awk/jq 的 system()），
+  # 但 catalog 里 node/python 早就是 Safe 了，口径必须一致 —— 否则「python 一键执行任意代码放行、
+  # jq 同样能力却判未登记」才是真正的不一致。可执行的形式用组合检测单独升级（见 BuildCombinations）。
+  - name: find
+    risk: none
+    level: safe
+    description: "文件查找 — 只读（-exec / -delete 在组合检测中升级）"
+  - name: rg
+    risk: none
+    level: safe
+    description: "ripgrep — 只读"
+  - name: sort
+    risk: none
+    level: safe
+    description: "排序 — 只读"
+  - name: uniq
+    risk: none
+    level: safe
+    description: "去重 — 只读"
+  - name: cut
+    risk: none
+    level: safe
+    description: "按列截取 — 只读"
+  - name: tr
+    risk: none
+    level: safe
+    description: "字符替换 — 只读"
+  - name: column
+    risk: none
+    level: safe
+    description: "列对齐 — 只读"
+  - name: tree
+    risk: none
+    level: safe
+    description: "目录树 — 只读"
+  - name: diff
+    risk: none
+    level: safe
+    description: "文件比较 — 只读"
+  - name: file
+    risk: none
+    level: safe
+    description: "文件类型 — 只读"
+  - name: stat
+    risk: none
+    level: safe
+    description: "文件元信息 — 只读"
+  - name: basename
+    risk: none
+    level: safe
+    description: "取文件名 — 只读"
+  - name: dirname
+    risk: none
+    level: safe
+    description: "取目录名 — 只读"
+  - name: realpath
+    risk: none
+    level: safe
+    description: "解析真实路径 — 只读"
+  - name: readlink
+    risk: none
+    level: safe
+    description: "解析符号链接 — 只读"
+  - name: seq
+    risk: none
+    level: safe
+    description: "序列 — 只读"
+  - name: xxd
+    risk: none
+    level: safe
+    description: "十六进制转储 — 只读"
+  - name: base64
+    risk: none
+    level: safe
+    description: "Base64 编解码 — 只读"
+  - name: md5sum
+    risk: none
+    level: safe
+    description: "MD5 校验 — 只读"
+  - name: sha1sum
+    risk: none
+    level: safe
+    description: "SHA1 校验 — 只读"
+  - name: sha256sum
+    risk: none
+    level: safe
+    description: "SHA256 校验 — 只读"
+  - name: true
+    risk: none
+    level: safe
+    description: "空操作 — 无副作用"
+  - name: false
+    risk: none
+    level: safe
+    description: "空操作 — 无副作用"
+  - name: test
+    risk: none
+    level: safe
+    description: "条件判断 — 只读"
+  - name: sleep
+    risk: none
+    level: safe
+    description: "等待 — 无副作用"
+  - name: env
+    risk: none
+    level: safe
+    description: "环境变量 — 包装器（真实命令由命令位解析取出）"
+  - name: jq
+    risk: none
+    level: safe
+    description: "JSON 处理 — 数据处理工具（system() 在组合检测中升级）"
+  - name: awk
+    risk: none
+    level: safe
+    description: "awk 文本处理 — 数据处理工具（system() 在组合检测中升级）"
+  - name: sed
+    risk: none
+    level: safe
+    description: "sed 文本处理 — 数据处理工具（-i 原地写在组合检测中升级）"
+  # === LightValidation（绿灯ask / 可撤回）— 新增文件类操作 ===
+  - name: mkdir
+    risk: data_modification
+    level: light_validation
+    description: "创建目录 — 可撤回"
+  - name: touch
+    risk: data_modification
+    level: light_validation
+    description: "创建/更新时间戳 — 可撤回"
+  # === Dangerous（直接拒绝不提示）— 整盘/系统级不可逆操作 ===
+  - name: mkfs
+    risk: system_modification
+    level: dangerous
+    description: "格式化文件系统 — 不可逆整盘操作"
+  - name: fdisk
+    risk: system_modification
+    level: dangerous
+    description: "磁盘分区操作 — 不可逆整盘操作"
+  - name: shred
+    risk: data_modification
+    level: dangerous
+    description: "安全擦除文件 — 数据不可恢复"
+  - name: wipe
+    risk: data_modification
+    level: dangerous
+    description: "安全擦除 — 数据不可恢复"
+  # === LightValidation（绿灯ask / 可撤回）— git 操作 ===
+  - name: git
+    risk: data_modification
+    level: light_validation
+    description: "git 操作 — 可撤回（git reset --hard 等破坏性操作在组合检测中升级）"
+  # === Execution（红灯ask / 不可撤回）— 磁盘/系统操作 ===
+  - name: format
+    risk: system_modification
+    level: execution
+    description: "格式化磁盘 — 不可逆操作"
+  - name: diskpart
+    risk: system_modification
+    level: execution
+    description: "磁盘分区管理 — 可能清盘"
+  - name: dd
+    risk: data_modification
+    level: execution
+    description: "直接磁盘读写 — 可能覆盖整盘"
+  - name: shutdown
+    risk: system_modification
+    level: execution
+    description: "系统关机 — 不可逆操作"
+  - name: reboot
+    risk: system_modification
+    level: execution
+    description: "系统重启 — 不可逆操作"
+  - name: halt
+    risk: system_modification
+    level: execution
+    description: "系统停机 — 不可逆操作"
+  - name: reg
+    risk: system_modification
+    level: execution
+    description: "注册表操作 — 影响系统配置"
+  - name: regedit
+    risk: system_modification
+    level: execution
+    description: "注册表编辑器 — 影响系统配置"
+  - name: systemctl
+    risk: system_modification
+    level: execution
+    description: "系统服务管理 — 影响系统运行"
+  - name: iptables
+    risk: system_modification
+    level: execution
+    description: "防火墙规则 — 影响网络安全"
+  - name: netsh
+    risk: system_modification
+    level: execution
+    description: "网络配置 — 影响系统网络"
+  - name: schtasks
+    risk: system_modification
+    level: execution
+    description: "计划任务 — 影响系统调度"
+  - name: crontab
+    risk: system_modification
+    level: execution
+    description: "定时任务 — 影响系统调度"
+  - name: sc
+    risk: system_modification
+    level: execution
+    description: "服务控制 — 影响系统服务"
+  # === Execution（红灯ask / 不可撤回）— 文件删除操作 ===
+  - name: rm
+    risk: file_deletion
+    level: execution
+    description: "文件删除 — 不可撤回，建议移动到 .xxx/ 目录"
+  - name: del
+    risk: file_deletion
+    level: execution
+    description: "文件删除 — 不可撤回，建议移动到 .xxx/ 目录"
+  - name: erase
+    risk: file_deletion
+    level: execution
+    description: "文件删除 — 不可撤回，建议移动到 .xxx/ 目录"
+  - name: Remove-Item
+    risk: file_deletion
+    level: execution
+    description: "文件删除 — 不可撤回，建议移动到 .xxx/ 目录"
+  - name: rmdir
+    risk: directory_deletion
+    level: execution
+    description: "目录删除 — 不可撤回，建议移动到 .xxx/ 目录"
+  - name: rd
+    risk: directory_deletion
+    level: execution
+    description: "目录删除 — 不可撤回，建议移动到 .xxx/ 目录"
+  # === Execution（红灯ask / 不可撤回）— 数据移动/复制 ===
+  - name: mv
+    risk: data_modification
+    level: execution
+    description: "文件移动 — 不可撤回"
+  - name: move
+    risk: data_modification
+    level: execution
+    description: "文件移动 — 不可撤回"
+  - name: Rename-Item
+    risk: data_modification
+    level: execution
+    description: "文件重命名 — 不可撤回"
+  - name: cp
+    risk: data_modification
+    level: execution
+    description: "文件复制 — 不可撤回"
+  - name: copy
+    risk: data_modification
+    level: execution
+    description: "文件复制 — 不可撤回"
+  - name: xcopy
+    risk: data_modification
+    level: execution
+    description: "文件复制 — 不可撤回"
+  - name: robocopy
+    risk: data_modification
+    level: execution
+    description: "文件复制 — 不可撤回"
+  - name: Copy-Item
+    risk: data_modification
+    level: execution
+    description: "文件复制 — 不可撤回"
+  # === Execution（红灯ask / 不可撤回）— 权限修改 ===
+  - name: chmod
+    risk: system_modification
+    level: execution
+    description: "权限修改 — 不可撤回"
+  - name: chown
+    risk: system_modification
+    level: execution
+    description: "属主修改 — 不可撤回"
+  - name: chgrp
+    risk: system_modification
+    level: execution
+    description: "属组修改 — 不可撤回"
+  - name: attrib
+    risk: system_modification
+    level: execution
+    description: "属性修改 — 不可撤回"
+  - name: cacls
+    risk: system_modification
+    level: execution
+    description: "ACL 修改 — 不可撤回"
+  - name: icacls
+    risk: system_modification
+    level: execution
+    description: "ACL 修改 — 不可撤回"
+  # === Execution（红灯ask / 不可撤回）— 进程终止 ===
+  - name: kill
+    risk: data_modification
+    level: execution
+    description: "进程终止 — 不可撤回"
+  - name: killall
+    risk: data_modification
+    level: execution
+    description: "批量进程终止 — 不可撤回"
+  - name: taskkill
+    risk: data_modification
+    level: execution
+    description: "进程终止 — 不可撤回"
+  # === Execution（红灯ask / 不可撤回）— 权限提升 ===
+  - name: sudo
+    risk: privilege_escalation
+    level: execution
+    description: "权限提升 — 以 root 执行命令"
+  - name: runas
+    risk: privilege_escalation
+    level: execution
+    description: "权限提升 — 以其他用户执行"
+  - name: Start-Process
+    risk: privilege_escalation
+    level: execution
+    description: "启动进程 — 可能提权执行"
+  # === Execution（红灯ask / 不可撤回）— 远程执行/联网 ===
+  - name: curl
+    risk: remote_execution
+    level: execution
+    description: "远程请求 — 不可撤回"
+  - name: wget
+    risk: remote_execution
+    level: execution
+    description: "远程下载 — 不可撤回"
+  - name: Invoke-WebRequest
+    risk: remote_execution
+    level: execution
+    description: "远程请求 — 不可撤回"
+  - name: Invoke-RestMethod
+    risk: remote_execution
+    level: execution
+    description: "远程请求 — 不可撤回"
+  # === Execution（红灯ask / 不可撤回）— PowerShell 危险 cmdlet（集成自 PsDangerousCmdlets）===
+  - name: Invoke-Command
+    risk: remote_execution
+    level: execution
+    description: "远程命令执行 — 可执行任意代码"
+  - name: Invoke-Expression
+    risk: remote_execution
+    level: execution
+    description: "表达式执行 — 可执行任意代码"
+  - name: Start-Job
+    risk: remote_execution
+    level: execution
+    description: "后台作业 — 可执行任意代码"
+  - name: Start-ThreadJob
+    risk: remote_execution
+    level: execution
+    description: "线程作业 — 可执行任意代码"
+  - name: New-PSSession
+    risk: remote_execution
+    level: execution
+    description: "远程会话 — 可跨机器执行"
+  - name: Enter-PSSession
+    risk: remote_execution
+    level: execution
+    description: "进入远程会话 — 可跨机器执行"
+  - name: Register-EngineEvent
+    risk: remote_execution
+    level: execution
+    description: "引擎事件注册 — 回调可执行任意代码"
+  - name: Register-ObjectEvent
+    risk: remote_execution
+    level: execution
+    description: "对象事件注册 — 回调可执行任意代码"
+  - name: Register-WmiEvent
+    risk: remote_execution
+    level: execution
+    description: "WMI 事件注册 — 回调可执行任意代码"
+  - name: Import-Module
+    risk: remote_execution
+    level: execution
+    description: "模块加载 — 模块可执行任意代码"
+  - name: ipmo
+    risk: remote_execution
+    level: execution
+    description: "Import-Module 别名 — 模块加载"
+  - name: Install-Module
+    risk: remote_execution
+    level: execution
+    description: "模块安装 — 从远程仓库下载执行"
+  - name: Save-Module
+    risk: remote_execution
+    level: execution
+    description: "模块保存 — 从远程仓库下载"
+  - name: Update-Module
+    risk: remote_execution
+    level: execution
+    description: "模块更新 — 从远程仓库下载执行"
+  - name: Install-Script
+    risk: remote_execution
+    level: execution
+    description: "脚本安装 — 从远程仓库下载执行"
+  - name: Save-Script
+    risk: remote_execution
+    level: execution
+    description: "脚本保存 — 从远程仓库下载"
+  - name: Invoke-WmiMethod
+    risk: remote_execution
+    level: execution
+    description: "WMI 方法调用 — 可生成进程"
+  - name: iwmi
+    risk: remote_execution
+    level: execution
+    description: "Invoke-WmiMethod 别名 — WMI 方法调用"
+  - name: Invoke-CimMethod
+    risk: remote_execution
+    level: execution
+    description: "CIM 方法调用 — 可生成进程"
+  - name: Register-ScheduledTask
+    risk: system_modification
+    level: execution
+    description: "计划任务注册 — 持久化执行"
+  - name: New-ScheduledTask
+    risk: system_modification
+    level: execution
+    description: "计划任务创建 — 持久化执行"
+  - name: New-ScheduledTaskAction
+    risk: system_modification
+    level: execution
+    description: "计划任务动作 — 持久化执行"
+  - name: Set-ScheduledTask
+    risk: system_modification
+    level: execution
+    description: "计划任务设置 — 持久化执行"
+  - name: Register-ScheduledJob
+    risk: system_modification
+    level: execution
+    description: "计划作业注册 — 持久化执行"
+  - name: Set-Alias
+    risk: system_modification
+    level: execution
+    description: "别名设置 — 可劫持命令解析"
+  - name: sal
+    risk: system_modification
+    level: execution
+    description: "Set-Alias 别名 — 可劫持命令解析"
+  - name: New-Alias
+    risk: system_modification
+    level: execution
+    description: "别名创建 — 可劫持命令解析"
+  - name: nal
+    risk: system_modification
+    level: execution
+    description: "New-Alias 别名 — 可劫持命令解析"
+  - name: Set-Variable
+    risk: system_modification
+    level: execution
+    description: "变量设置 — 可劫持命令解析"
+  - name: sv
+    risk: system_modification
+    level: execution
+    description: "Set-Variable 别名 — 可劫持命令解析"
+  - name: New-Variable
+    risk: system_modification
+    level: execution
+    description: "变量创建 — 可劫持命令解析"
+  - name: nv
+    risk: system_modification
+    level: execution
+    description: "New-Variable 别名 — 可劫持命令解析"
+  - name: Set-Item
+    risk: data_modification
+    level: execution
+    description: "项设置 — 数据修改"
+  - name: si
+    risk: data_modification
+    level: execution
+    description: "Set-Item 别名 — 数据修改"
+  - name: New-Item
+    risk: data_modification
+    level: execution
+    description: "项创建 — 数据修改"
+  - name: ni
+    risk: data_modification
+    level: execution
+    description: "New-Item 别名 — 数据修改"
+  - name: Clear-Item
+    risk: data_modification
+    level: execution
+    description: "项清除 — 数据修改"
+  - name: cli
+    risk: data_modification
+    level: execution
+    description: "Clear-Item 别名 — 数据修改"
+  - name: Set-Content
+    risk: data_modification
+    level: execution
+    description: "内容写入 — 数据修改"
+  - name: Add-Content
+    risk: data_modification
+    level: execution
+    description: "内容追加 — 数据修改"
+  - name: ac
+    risk: data_modification
+    level: execution
+    description: "Add-Content 别名 — 数据修改"
+  - name: iwr
+    risk: remote_execution
+    level: execution
+    description: "Invoke-WebRequest 别名 — 远程请求"
+  - name: irm
+    risk: remote_execution
+    level: execution
+    description: "Invoke-RestMethod 别名 — 远程请求"
+  - name: New-Object
+    risk: remote_execution
+    level: execution
+    description: "对象创建 — 可实例化 COM/ActiveX"
+  - name: Start-BitsTransfer
+    risk: remote_execution
+    level: execution
+    description: "BITS 传输 — 后台远程下载"
+  # === Execution（红灯ask / 不可撤回）— 权限提升(补充) ===
+  - name: doas
+    risk: privilege_escalation
+    level: execution
+    description: "权限提升 — OpenBSD doas"
+  - name: pkexec
+    risk: privilege_escalation
+    level: execution
+    description: "权限提升 — PolicyKit pkexec"
+  - name: saps
+    risk: privilege_escalation
+    level: execution
+    description: "Start-Process 别名 — 启动进程可能提权"
+  - name: start
+    risk: privilege_escalation
+    level: execution
+    description: "Start-Process 别名 — 启动进程可能提权"

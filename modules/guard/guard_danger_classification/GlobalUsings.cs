@@ -10,3 +10,4 @@ global using System.Runtime.CompilerServices;
 global using System.Text.RegularExpressions;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using Structura.Collections;
+global using YamlDotNet.RepresentationModel;

@@ -1,0 +1,15 @@
+# guard hooks 规则数据 — 运行时只读；改这里不需要改代码。
+# 加载器：HookGuardData（modules/guard/guard_hooks）
+version: 1
+# VPN 检测进程名（Process.GetProcessesByName 逐个查询）
+vpn_process_names:
+  - "vpn"
+  - "openvpn"
+  - "wireguard"
+  - "clash"
+  - "v2ray"
+# 重定向白名单中的标准设备目标（其余目标必须落在工作区内）
+safe_redirect_targets:
+  - "/dev/null"
+  - "/dev/stderr"
+  - "/dev/stdout"

@@ -75,8 +75,7 @@ public sealed partial class VpnRouteGuard : ICommandGuard {
     /// </summary>
     private static bool DetectVpn() {
         try {
-            var vpnProcesses = new[] { "vpn", "openvpn", "wireguard", "clash", "v2ray" };
-            foreach (var proc in vpnProcesses) {
+            foreach (var proc in HookGuardData.Default.VpnProcessNames) {
                 if (System.Diagnostics.Process.GetProcessesByName(proc).Length > 0) {
                     return true;
                 }

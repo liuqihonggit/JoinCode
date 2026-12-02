@@ -22,7 +22,7 @@ MTP（Multi-Token Prediction）推理加速会产生偶发的单字符级扰动�
 | 五色灯分级 | `CommandDangerLevel` 枚举 (Safe/Unknown/LightValidation/Execution/Dangerous) + `ICommandDangerClassifier` | ✅ 完整 |
 | AhoCorasick 前缀树 | `lib/infrastructure/utils/text/AhoCorasick.cs` + `DualBufferAhoCorasick`（热重载） | ✅ 完整 |
 | 结构化解析 | `ShellCommand.Parse`（引号处理）+ `BashAstParser`（TreeSitter AST）+ `BashAstSecurityWalker`（argv 构建） | ✅ 存在，**需验证严格模式** |
-| 危险命令目录 | `DangerousCommandCatalog`（源码生成器扫描 `[DangerCommand]`）+ `DangerCommandDefinitions` + `Flags.cs` | ✅ 完整，唯一数据源 |
+| 危险命令目录 | `DangerousCommandCatalog`（内嵌 `resources/guard/danger_commands.yml`，加载器 `DangerCommandData`）+ `Flags.cs` | ✅ 完整，唯一数据源 |
 | Windows 保留设备名 | `RetainedDeviceNames`（22 个设备名 + 正则） | ✅ 完整，唯一数据源 |
 | 重定向守卫（黑名单） | `NullRedirectTwoPhaseGuard`（P=700，拦截 >nul 等） | ✅ 存在，**拒绝消息未封死替代路径** |
 | git 守卫 | `GitCommitGuard`（P=1000）+ `CommandDangerClassifier.ClassifyGitEarlyReturn`（只读/不可撤回分级） | ✅ 完整 |

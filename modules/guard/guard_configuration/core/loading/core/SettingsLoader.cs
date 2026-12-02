@@ -357,7 +357,7 @@ public static class SettingsLoader {
         };
 
     /// <summary>
-    /// 合并 providers_llm/ 子文件夹配置到 settings.json 内联配置 — 子文件覆盖内联（更高优先级）。
+    /// 合并 providers_llm/ 子文件夹配置到 settings.yml 内联配置 — 子文件覆盖内联（更高优先级）。
     /// </summary>
     private static async Task<SettingsJson?> MergeVendorSubConfigsAsync(
         IFileSystem fs, SettingsJson? settings, string baseDir,
@@ -409,7 +409,7 @@ public static class SettingsLoader {
     }
 
     /// <summary>
-    /// 合并 current/ 子文件配置到 settings.json 内联配置 — 子文件覆盖内联（更高优先级）。
+    /// 合并 current/ 子文件配置到 settings.yml 内联配置 — 子文件覆盖内联（更高优先级）。
     /// </summary>
     private static async Task<SettingsJson?> MergeCurrentSubConfigsAsync(
         IFileSystem fs, SettingsJson? settings, string baseDir,
@@ -428,7 +428,7 @@ public static class SettingsLoader {
     }
 
     /// <summary>
-    /// 合并 providers_llm/ + current/ + providers_search/ 子文件配置到 settings.json 内联 — 统一入口。
+    /// 合并 providers_llm/ + current/ + providers_search/ 子文件配置到 settings.yml 内联 — 统一入口。
     /// </summary>
     private static async Task<SettingsJson?> MergeAllSubConfigsAsync(
         IFileSystem fs, SettingsJson? settings, string baseDir,
@@ -467,7 +467,7 @@ public static class SettingsLoader {
     }
 
     /// <summary>
-    /// 合并 providers_search/ 子文件夹配置到 settings.json 内联配置 — 子文件覆盖内联（更高优先级）。
+    /// 合并 providers_search/ 子文件夹配置到 settings.yml 内联配置 — 子文件覆盖内联（更高优先级）。
     /// </summary>
     private static async Task<SettingsJson?> MergeSearchProviderSubConfigsAsync(
         IFileSystem fs, SettingsJson? settings, string baseDir,

@@ -1,0 +1,60 @@
+# ADR 0176: guard 配置统一 YAML（阶段化迁移）
+
+- 状态：proposed
+- 日期：2026-12-02
+- 关联：ADR 0133（JSON DTO 转换禁令）、DSG055（提示词/规则 yml 化）、ADR 0175（D-ToT 本体化）
+
+## 背景
+
+用户要求「规则在 yml、代码只做解释器」，且不接受「代码与 yml 处理同一件事」。当前已把提示词、D-ToT 节点/文案/词表、section 触发词、guard 命令目录迁到 yml，但 guard 的**配置数据**仍是 JSON：
+
+| 现状 | 位置 |
+|------|------|
+| 三层配置合并（User/Pro/Local） | `guard_configuration/core/config_root/ConfigRoot.cs`（格式无关） |
+| settings.json 强类型加载/保存 | `ConfigLoader.cs:157-185`（`ConfigJsonContext` + `RelaxedJsonSerializer`） |
+| auth.json（DPAPI 加密）读写 | `ConfigLoader.cs:278-370` |
+| 配置迁移器 | `configuration/core/loading/migrations/ConfigMigrationRunner.cs`（162 行） |
+| 配置写入/变更通知 | `guard/configuration/services/ConfigurationService.cs`（271 行） |
+
+`ConfigRoot` 已按点分路径查询、与格式无关，解析集中在 `ConfigLoader` 与各 `IConfigLayer` 实现，因此**格式替换的爆炸半径可控**，但涉及用户已有配置文件，不能一次性删除 JSON 路径。
+
+## 决策
+
+把 guard 配置的**用户可见格式**统一为 YAML，分四阶段落地，每阶段独立可回滚。
+`SettingsJson`（`core/mapping/SettingsJson.cs`，854 行、40+ 顶层字段、大量动态字典）**不重写**：
+YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO 反序列化——JSON 从此只是内部中间表示，用户不再接触。
+
+1. **P1 YAML→JSON 转换器**：新增 `YamlToJson`（基于 YamlDotNet 的 `YamlStream` 语法树 + `Utf8JsonWriter`，不使用反射反序列化）。标量类型推断（bool/int/decimal/null/字符串），重复键、Tab 缩进、未知语法一律报错并给出行号。
+2. **P2 yml 优先 + 一次性迁移**：读取顺序改为 `settings.yml` → 不存在时读旧 `settings.json`，经现有 DTO 校验后**自动转换写出** `settings.yml`，随后只在 yml 上读；旧 json 保留不删。写配置时 DTO→JSON→YAML（`JsonToYaml` 手写缩进输出，禁用反射序列化）。`auth.yml` 同理（DPAPI 密文作为字符串值）。
+3. **P3 收敛入口**：所有 `settings.json`/`settings.local.json` 读写点（`ConfigLoader.cs:157-185`、`ConfigurationService.cs`、`ConfigMigrationRunner.cs`）只接受 yml 路径；JSON 解析入口退化为 `YamlToJson` 的内部实现细节，不再出现在配置 API 上。`ConfigJsonContext` 保留为内部 DTO 绑定。
+4. **P4 文档与命令**：`jcc config` 系列命令输入/输出改 yml；`docs/` 配置示例更新；`config.yml` 的键/默认值进入 `Sync-CatalogDocs.py` 清单。
+
+## 约束与风险
+
+- **AOT**：不使用 YamlDotNet 的对象反序列化（反射），只用其 `YamlStream` 语法树；JSON 侧继续走 source-gen `ConfigJsonContext`（符合 ADR 0133）。
+- **fail-closed**：yml 语法错误、类型不符、未知键必须报错并给出文件:行号，禁止静默回落默认值（避免权限类配置静默失效）。
+- **敏感文件**：`auth.yml` 仍先 DPAPI 加密再写入字符串字段；非 Windows 拒绝明文（沿用 `ConfigLoader.cs:332` 的现有约束）。
+- **用户数据迁移**：P2 的自动迁移只在目标 yml 不存在时执行；迁移失败保留旧 json 并提示，不删除。
+- **并发**：`ConfigurationService` 的原子写（临时文件 + rename）保持，不因格式变化改语义。
+
+## 替代方案
+
+- 保留 `config.json` 不动：不满足「全部 yml 化」诉求。
+- JSON/YAML 长期双读：违反项目「不做后向兼容」原则，且两套解析长期漂移。
+- 用 YamlDotNet 反射反序列化 DTO：违反 ADR 0133 与 AOT 约束。
+
+## 验收
+
+| 阶段 | 验收项 |
+|------|--------|
+| P1 | 同一份配置经 `YamlToJson` 后由 `ConfigJsonContext` 反序列化，与直接 json 反序列化的 DTO 深度相等（对照测试）；坏语法/重复键给出文件:行号 |
+| P2 | 旧 `settings.json` 存在时可自动迁移并读出同值；迁移失败不写坏文件（临时文件原子替换 + 原文件保留）；DTO→YAML 往返一致 |
+| P3 | 配置 API 上不再出现 `.json` 路径；`ConfigLoaderTests`/`ConfigMigrationRunnerTests`/`ConfigRootTests` 全绿 |
+| P4 | `jcc config get/set` 在 yml 上往返一致；`Sync-CatalogDocs.py --check` 覆盖 `config.yml` 键清单 |
+
+## 实施顺序（每阶段独立 PR）
+
+1. P1：`YamlToJson` + `JsonToYaml` + 对照/往返测试。
+2. P2：`SettingsLoader` 切换到 yml 优先 + 自动迁移 + 迁移测试。
+3. P3：收敛 JSON 路径（配置 API 只暴露 yml）+ 迁移器 yml 化。
+4. P4：CLI 与文档 + 清单生成。

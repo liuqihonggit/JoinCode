@@ -196,3 +196,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 1. `[Reflection.Assembly]::LoadFrom(artifacts/bin/JoinCode/Debug/net10.0/Abstractions.Guard.dll).GetManifestResourceNames()` → 含 `JoinCode.Guard.bash_security.yml`（资源名与加载器一致）。
 2. `jcc mcp_call bash {"command":"zmodload foo"}` / `{"command":"eval echo hi"}` → 均到达 shell 执行（exit 127 / 输出 `hi`），确认 MCP `bash` 路径本就不经过 Bash 语义安全层（既有行为，与本次数据迁移无关，行为未变化）。
 3. 语义消费由测试宿主加载真实 `Abstractions.Guard.dll` 验证：Guard.Config.Tests 1411 通过（含新增 6 个 `BashSecurityData` 契约/委托用例）；Guard.Security.Tests 1355 通过；JoinCode 真机可执行文件编译 0 警告 0 错误。
+
+### 非 Git 命令安全标志 yml 化（2026-12-02）
+
+`NonGitFlagBuilders` 里 25 个命令的安全标志白名单（file/sort/man/netstat/ps/base64/grep/rg/jq/find/checksum/tree/date/hostname/lsof/pgrep/ss/fd/xargs/sed/docker×4/pyright）与 5 组危险词表（find 危险操作、tput 危险标志/能力名、lsof 危险前缀、pyright 危险标志）迁到 `resources/guard/command_flags.yml`，加载器 `CommandFlagData`（Guard.Security，`JoinCode.Guard.command_flags.yml`）。`NonGitFlagBuilders` 只留查表与回调解释逻辑（ps 的 BSD `e`、jq 的 `$env`、date 的 `+` 格式、sed 双层防御仍为代码行为，不是词表）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/command_flags.yml`（`non_git.<命令>: {标志: none/required/optional}` + 5 组危险词表）+ `CommandFlagData`（fail-closed：缺 `non_git`、命令/标志重复、标志值非 none/required/optional、空表均抛 `[YAML-PARSE]` 带行列） | `NonGitFlagBuilders.Build*SafeFlags` / `Check*Dangerous` → `CommandCatalog.BuildCommandAllowlist` → `ReadOnlyCommandDetector` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物 + 等价性校验）：
+
+1. 等价性脚本逐命令比对「原 C# 字典（OrdinalIgnoreCase、后者覆盖）+ yml 解析结果」→ `PROBLEMS: 0`（25 个命令、全部标志值一致；原代码里 `--decode`/`--noreport` 等重复键与 `-N/-n` 等大小写同键按原语义折叠）。
+2. `[Reflection.Assembly]::LoadFrom(artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll).GetManifestResourceNames()` → 含 `JoinCode.Guard.command_flags.yml`。
+3. `jcc mcp_call bash {"command":"file --brief AGENTS.md"}` → exit 0；`{"command":"find . -maxdepth 0 -name AGENTS.md -exec echo {} +"}` → exit 0；`{"command":"find . -maxdepth 0 -delete"}` → exit 0（MCP `bash` 非交互路径不经过只读检测层，为既有行为；行为与迁移前一致，等价性由第 1 项保证）。
+4. 回归：Guard.Security.Tests 1355 通过（覆盖各命令标志白名单的正反用例）；Guard.Config.Tests 1417 通过（含新增 6 个 `CommandFlagData` 契约用例）；JoinCode 编译 0 警告 0 错误。

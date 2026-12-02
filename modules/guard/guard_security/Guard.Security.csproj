@@ -51,6 +51,8 @@
   <ItemGroup>
     <!-- 搜索范围规则数据 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/search_scope.yml" LogicalName="JoinCode.Guard.search_scope.yml" />
+    <!-- 只读命令安全标志数据 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/command_flags.yml" LogicalName="JoinCode.Guard.command_flags.yml" />
   </ItemGroup>
 
   <ItemGroup>

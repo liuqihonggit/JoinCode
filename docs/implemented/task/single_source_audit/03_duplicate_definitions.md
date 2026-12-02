@@ -46,7 +46,7 @@
 - **修复**: 8处改造,新增Doas/Pkexec/Saps/Start常量,PsSecurityChecker `is not`模式匹配重构
 
 #### 2. 危险命令组合模式 — 在 4 处定义 — ✅ P0-② 完成(2处架构层级限制保留)
-- **唯一数据源**: DangerousCommandCatalog.Flags.cs
+- **唯一数据源**: `DangerousCommandCatalog.Flags.cs`（数据在 `resources/guard/danger_rules.yml`，加载器 `DangerRuleData`）
 - **重复硬编码**:
   1. lib\guard\security\services\classifiers\AutoModeClassifier.cs:76-84 — 13 个模式(rm -rf /、format、dd if=、fork 炸弹等)
   2. lib\guard\permission\configuration\PermissionConfig.cs:123-138 — 同上 13 个模式

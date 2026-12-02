@@ -119,3 +119,21 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 1. `jcc mcp_call bash {"command":"echo hook-yml-ok > /dev/null"}` → exit 0（`/dev/null` 命中 yml 白名单）。
 2. `jcc mcp_call bash {"command":"echo hook-yml-blocked > ../no-such-dir-guard/out.txt"}` → 拦截：`重定向目标 '../no-such-dir-guard/out.txt' 不在白名单内 — 只允许工作区路径或 /dev/null`。
 3. 回归：Guard.Hooks.Tests 646 通过（含新增 3 个 `HookGuardData` 数据完整性用例）。
+
+### 危险规则表 yml 化（2026-12-02）
+
+`DangerousCommandCatalog.Flags.cs` 里的参数 / 组合 / 字符串模式 / 危险路径 / 风险等级映射从硬编码迁到 `resources/guard/danger_rules.yml`，加载器 `DangerRuleData`（Guard.DangerClassification，`JoinCode.Guard.danger_rules.yml`）。`Flags.cs` 只保留「从 yml 冻结 + 把 `applies_to: destructive` 展开成删除/写类命令作用域」的解释逻辑。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/danger_rules.yml`（`flags` / `combinations` / `dangerous_patterns` / `dangerous_paths` / `risk_to_level`）+ `DangerRuleData`（fail-closed：表为空、重复键、未知枚举、`applies_to` 非 `destructive`、组合模式非小写均抛 `[YAML-PARSE]` 带行列） | `DangerousCommandCatalog.Flags` / `Combinations` / `DangerousCommandPatterns` / `DangerousPatternEntries` / `DangerousPaths` / `RiskToLevelMap`，以及经它们消费的 `CommandDangerClassifier`、`AutoModeClassifier`、`PermissionConfig`、`DangerousCommandProtectionMiddleware` | ✅ | ✅ 见下 |
+
+真机验收（真实 `jcc.exe`，非 mock）：
+
+1. `jcc mcp_call bash {"command":"echo danger-rules-yml-ok"}` → exit 0（Safe 放行）。
+2. `jcc mcp_call bash {"command":"rm -rf .xxx/no-such-danger-rules-dir"}` → 拦截：`命令 'rm': 文件删除 — 不可撤回…; 危险组合: 递归强制删除 — 不可撤回`（描述来自 yml）。
+3. `jcc mcp_call bash {"command":"printf \"a\nb\n\" | sort -r"}` → exit 0（`-r` 的 `applies_to: destructive` 作用域生效，只读命令不被误伤）。
+4. `jcc mcp_call bash {"command":"echo danger-rules-devnull > /dev/null"}` → exit 0（hook 白名单不受影响）。
+5. `jcc mcp_call bash {"command":"git -c core.pager=cat status --short"}` → 拒绝：`危险组合: git -c 全局参数注入 — 可改变 git 执行语义，直接拒绝`。
+6. `jcc mcp_call bash {"command":"ls C:\\"}` → 拒绝：`危险参数 'C:\\': 系统盘目标 — 直接拒绝`（yml 单引号里的反斜杠路径键解析正确）。
+7. 回归：Guard.Security.Tests 1353 通过（含新增 7 个 `DangerRuleData` 解析契约用例）；Guard.DangerClassification 与 JoinCode 编译 0 警告 0 错误。

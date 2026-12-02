@@ -43,8 +43,8 @@ public sealed class DangerCommandData {
 
             var name = SimpleYaml.RequireScalar(map, "name", source);
             var description = SimpleYaml.RequireScalar(map, "description", source);
-            var risk = ParseEnum<CommandRisk>(SimpleYaml.RequireScalar(map, "risk", source), "risk", source, map);
-            var level = ParseEnum<CommandDangerLevel>(SimpleYaml.RequireScalar(map, "level", source), "level", source, map);
+            var risk = DangerYaml.ParseEnum<CommandRisk>(SimpleYaml.RequireScalar(map, "risk", source), "risk", source, map);
+            var level = DangerYaml.ParseEnum<CommandDangerLevel>(SimpleYaml.RequireScalar(map, "level", source), "level", source, map);
 
             if (!entries.TryAdd(name, new DangerousCommandCatalog.CommandEntry(name, risk, level, description))) {
                 throw SimpleYaml.Fail(source, map, $"命令名 '{name}' 重复");
@@ -56,17 +56,6 @@ public sealed class DangerCommandData {
         }
 
         return new DangerCommandData(entries.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
-    }
-
-    /// <summary>把 yml 的 snake_case 枚举名解析为强类型枚举，未知值直接失败。</summary>
-    private static TEnum ParseEnum<TEnum>(string value, string field, string source, YamlNode node)
-        where TEnum : struct, Enum {
-        var token = value.Replace("_", string.Empty);
-        if (token.Length == 0 || char.IsDigit(token[0]) ||
-            !Enum.TryParse<TEnum>(token, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed)) {
-            throw SimpleYaml.Fail(source, node, $"字段 '{field}' 取值非法：'{value}'");
-        }
-        return parsed;
     }
 
     private static DangerCommandData Load() {

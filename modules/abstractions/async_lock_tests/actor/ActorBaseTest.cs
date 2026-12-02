@@ -380,7 +380,7 @@ public class ActorBaseTest {
         });
         AsyncFlowIdentity.ClearActorId();
         handler(new BackpressureSignal(0, "src", "tgt", WatermarkLevel.High, TimeSpan.FromMilliseconds(10), 0));
-        var seenActorId = await tcs.Task.WaitAsync(TimeSpan.FromMilliseconds(500));
+        var seenActorId = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
         seenActorId.Should().Be("test-actor");
         AsyncFlowIdentity.Clear();
     }

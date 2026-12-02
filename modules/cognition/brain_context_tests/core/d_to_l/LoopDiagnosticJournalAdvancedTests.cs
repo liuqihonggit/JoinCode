@@ -108,8 +108,17 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
         Assert.Equal("Read", entry.Data["tool_name"]);
         Assert.Equal("/test.cs", entry.Data["file_path"]);
 
-        await Task.Delay(100);
+        await WaitUntilAsync(() => journal.WindowCount >= 1, TimeSpan.FromSeconds(5));
         Assert.Equal(1, journal.WindowCount);
+    }
+
+    /// <summary>
+    /// 等待异步 Actor 的后台消费推进到目标状态 — 固定 Delay 在 CI 负载下会偶发不足
+    /// </summary>
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout) {
+        var deadline = DateTime.UtcNow + timeout;
+        while (!condition() && DateTime.UtcNow < deadline)
+            await Task.Delay(20);
     }
 
     [Fact]

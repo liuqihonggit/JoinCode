@@ -506,3 +506,16 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call bash {"command":"echo tail-lists-yml-ok"}` → exit 0，输出 `tail-lists-yml-ok`。
 4. 回归：Guard.Config.Tests 1497、Guard.Security.Tests 1359、Guard.Hooks.Tests 654 全部通过（各含新增/更新契约用例）；JoinCode 编译 0 警告 0 错误。
 
+### 零消费安全组件归档（2026-12-03）
+
+`PsGitSafety`（PowerShell Git 内部路径守卫）经全仓 `*.cs` 检索确认零调用方，按 ADR [0008](../architecture/0008-archive-to-xxx-not-delete.md) 归档到 `.xxx/PsGitSafety.cs.20261203.del`；其唯一数据消费 `GuardCommandData.GitInternalPrefixes` 与 `commands.yml` 的 `git_internal_prefixes` 一并删除（`git_internal_patterns` 仍被 `CommandCatalog` 消费，保留）。
+
+**更正**：上一节「BackgroundExecutionPolicy 属死代码」的表述有误——实测 `AsyncAgentAllowedTools`、`AgentForkMiddleware`、`AgentBackgroundSpawnMiddleware`、`ForkSpawnMiddleware` 及其测试均在消费；`ExpansionDetector`（`ReadOnlyCommandDetector`）、`GitPushCiGuardNode`（`BashDefenseService`）、`DefaultStepOrder`（`ExecuteChain` 回退）同样均有调用，均保留。
+
+真机验收（真实构建产物）：
+
+1. 全仓 `*.cs` 检索 `PsGitSafety` / `GitInternalPrefixes` → 0 处引用。
+2. `JoinCode`、`Abstractions.Primitives.Utils`、`Guard.Security` 编译 0 警告 0 错误。
+3. Guard.Security.Tests 1359、Guard.Config.Tests 1497、Guard.Hooks.Tests 654 全绿。
+4. 真机 `jcc.exe mcp_call bash {"command":"echo dead-code-archived"}` → exit 0（归档后真实产物加载正常）。
+

@@ -62,8 +62,9 @@ internal static class GhCommandResolver {
         GhGroupEnumConstants.Collaborator,
     ];
 
-    /// <summary>单级命令 — 工具名就是 <c>gh_{group}</c>，不需要 action（如 gh_api/gh_browse/gh_status/gh_licenses）。</summary>
-    internal static readonly string[] SingleLevelGroups = ["api", "browse", "status", "licenses"];
+    /// <summary>单级命令 — 工具名就是 <c>gh_{group}</c>，不需要 action；数据来自 resources/tools/gh_cli.yml。</summary>
+    internal static bool IsSingleLevelGroup(string group)
+        => GhAliasData.Default.SingleLevelGroups.Contains(group);
 
     /// <summary>
     /// 解析 <c>jcc gh ...</c> 命令行（<paramref name="args"/>[0] 为子命令名 <c>gh</c>）。
@@ -87,7 +88,7 @@ internal static class GhCommandResolver {
         var toolGroup = group.Replace('-', '_');
 
         // 单级命令: jcc gh api <path> / gh browse / gh status / gh licenses → gh_{group}
-        if (SingleLevelGroups.Contains(group, StringComparer.OrdinalIgnoreCase))
+        if (IsSingleLevelGroup(group))
             return new GhResolvedCommand($"gh_{toolGroup}", group, null, CollectTail(args, 2), json);
 
         var action = NextPositional(args, 2);
@@ -99,7 +100,7 @@ internal static class GhCommandResolver {
         // 三级命令支持: gh repo deploy-key list / gh repo autolink view 1 → 合并 subgroup + action
         // 当 action 是已知三级子命令前缀且下一个位置参数存在时,合并为 "subgroup-action"
         var actionMerged = false;
-        if (ThreeLevelSubGroups.TryGetValue(group, out var subGroups) && subGroups.Contains(action, StringComparer.OrdinalIgnoreCase)) {
+        if (GhAliasData.Default.ThreeLevelSubGroups.TryGetValue(group, out var subGroups) && subGroups.Contains(action)) {
             var subAction = NextPositional(args, 3);
             if (subAction is not null) {
                 action = $"{action}-{subAction}";
@@ -112,21 +113,9 @@ internal static class GhCommandResolver {
         return new GhResolvedCommand(toolName, group, action, CollectTail(args, actionMerged ? 4 : 3), json);
     }
 
-    /// <summary>三级命令子分组 — group → 该 group 下含空格分隔的子分组(如 repo → deploy-key/autolink/gitignore/license)</summary>
-    private static readonly FrozenDictionary<string, string[]> ThreeLevelSubGroups = new Dictionary<string, string[]> {
-        ["repo"] = ["deploy-key", "autolink", "gitignore", "license"],
-    }.ToFrozenDictionary();
-
-    /// <summary>
-    /// 命令名别名映射 — 某些命令名语义不直观，提供更清晰的别名。
-    /// </summary>
-    private static readonly FrozenDictionary<string, string> CommandAliasMap = new Dictionary<string, string> {
-        ["gh_repo_gitignore"] = "gh_repo_gitignore_list",
-    }.ToFrozenDictionary();
-
-    /// <summary>查命令名别名表，返回规范工具名。</summary>
+    /// <summary>查命令名别名表，返回规范工具名（表来自 resources/tools/gh_cli.yml）。</summary>
     private static string ResolveCommandAlias(string toolName)
-        => CommandAliasMap.TryGetValue(toolName, out var canonical) ? canonical : toolName;
+        => GhAliasData.Default.CommandAliases.TryGetValue(toolName, out var canonical) ? canonical : toolName;
 
     /// <summary>
     /// 从指定下标开始取下一个位置参数（跳过 <c>--option</c> 及其值）。
@@ -395,117 +384,12 @@ internal static class GhArgsBinder {
         return true;
     }
 
-    /// <summary>
-    /// 系统 gh CLI 缩写别名 — 三种映射模式：
-    /// <list type="bullet">
-    /// <item><see cref="AliasKind.FixedValue"/>: 固定值（--auto → auto_merge=true）</item>
-    /// <item><see cref="AliasKind.TakeNextToken"/>: 取下一 token 作值（--job 456 → job_id=456）</item>
-    /// <item><see cref="AliasKind.RenameOnly"/>: 仅重命名，值按 inlineValue 或 bool flag 逻辑（--enable-issues → has_issues=true）</item>
-    /// </list>
-    /// </summary>
-    private enum AliasKind { FixedValue, TakeNextToken, RenameOnly }
-
-    /// <summary>系统 gh CLI 缩写别名描述。</summary>
-    /// <param name="TargetKey">jcc 工具参数名。</param>
-    /// <param name="FixedValue">固定值（仅 <see cref="AliasKind.FixedValue"/> 模式非 null）。</param>
-    /// <param name="Kind">映射模式。</param>
-    private sealed record GhCliAlias(string TargetKey, string? FixedValue, AliasKind Kind);
-
-    /// <summary>某 gh 工具的长选项别名组 — 按 gh CLI 选项名查 <see cref="GhCliAlias"/>。</summary>
-    private sealed record GhCliAliasGroup(params (string Key, GhCliAlias Alias)[] Pairs) {
-        private readonly FrozenDictionary<string, GhCliAlias> _map = Pairs.ToFrozenDictionary(p => p.Key, p => p.Alias);
-        internal GhCliAlias? Resolve(string key) => _map.TryGetValue(key, out var a) ? a : null;
-    }
-
-    /// <summary>某 gh 工具的短选项映射组 — 按短选项字符查 jcc 工具参数名。</summary>
-    private sealed record GhShortOptionGroup(params (char Key, string LongName)[] Pairs) {
-        private readonly FrozenDictionary<char, string> _map = Pairs.ToFrozenDictionary(p => p.Key, p => p.LongName);
-        internal string? Resolve(char key) => _map.TryGetValue(key, out var n) ? n : null;
-    }
-
-    /// <summary>某 gh 工具的短选项固定值别名组 — 按短选项字符查 <see cref="GhCliAlias"/>。</summary>
-    private sealed record GhShortAliasGroup(params (char Key, GhCliAlias Alias)[] Pairs) {
-        private readonly FrozenDictionary<char, GhCliAlias> _map = Pairs.ToFrozenDictionary(p => p.Key, p => p.Alias);
-        internal GhCliAlias? Resolve(char key) => _map.TryGetValue(key, out var a) ? a : null;
-    }
-
-    /// <summary>
-    /// 系统 gh CLI 长选项别名表 — key 为工具名，value 为该工具的别名组。
-    /// AI 习惯用真实 gh CLI 的 --auto/--squash/--failed/--job 等，映射到 jcc 工具参数。
-    /// </summary>
-    private static readonly FrozenDictionary<string, GhCliAliasGroup> LongAliasMap = new Dictionary<string, GhCliAliasGroup> {
-        ["gh_pr_merge"] = new(
-            ("auto",              new GhCliAlias("auto_merge", "true", AliasKind.FixedValue)),
-            ("enable-auto-merge", new GhCliAlias("auto_merge", "true", AliasKind.FixedValue)),
-            ("enable-merge",      new GhCliAlias("auto_merge", "true", AliasKind.FixedValue)),
-            ("squash",            new GhCliAlias("merge_method", "squash", AliasKind.FixedValue)),
-            ("merge",             new GhCliAlias("merge_method", "merge", AliasKind.FixedValue)),
-            ("rebase",            new GhCliAlias("merge_method", "rebase", AliasKind.FixedValue)),
-            ("auto-merge-method", new GhCliAlias("merge_method", null, AliasKind.TakeNextToken)),
-            ("delete-branch",     new GhCliAlias("delete_branch", null, AliasKind.RenameOnly))
-        ),
-        ["gh_pr_close"] = new(
-            ("delete-branch", new GhCliAlias("delete_branch", "true", AliasKind.FixedValue))
-        ),
-        ["gh_pr_review"] = new(
-            ("approve",        new GhCliAlias("action", "approve", AliasKind.FixedValue)),
-            ("request-changes",new GhCliAlias("action", "request_changes", AliasKind.FixedValue)),
-            ("comment",        new GhCliAlias("action", "comment", AliasKind.FixedValue))
-        ),
-        ["gh_pr_create"] = new(
-            ("fill",              new GhCliAlias("fill", "true", AliasKind.FixedValue)),
-            ("fill-first",        new GhCliAlias("fill_first", "true", AliasKind.FixedValue)),
-            ("fill-verbose",      new GhCliAlias("fill_verbose", "true", AliasKind.FixedValue)),
-            ("enable-auto-merge", new GhCliAlias("auto_merge", "true", AliasKind.FixedValue)),
-            ("enable-merge",      new GhCliAlias("auto_merge", "true", AliasKind.FixedValue)),
-            ("auto",              new GhCliAlias("auto_merge", "true", AliasKind.FixedValue)),
-            ("auto-merge-method", new GhCliAlias("merge_method", null, AliasKind.TakeNextToken)),
-            ("squash",            new GhCliAlias("merge_method", "squash", AliasKind.FixedValue)),
-            ("merge",             new GhCliAlias("merge_method", "merge", AliasKind.FixedValue)),
-            ("rebase",            new GhCliAlias("merge_method", "rebase", AliasKind.FixedValue))
-        ),
-        ["gh_run_rerun"] = new(("failed", new GhCliAlias("failed_only", "true", AliasKind.FixedValue))),
-        ["gh_run_wait"]  = new(
-            ("timeout",  new GhCliAlias("timeout_seconds", null, AliasKind.TakeNextToken)),
-            ("timeout-seconds", new GhCliAlias("timeout_seconds", null, AliasKind.TakeNextToken)),
-            ("interval", new GhCliAlias("poll_interval_seconds", null, AliasKind.TakeNextToken)),
-            ("fail-fast", new GhCliAlias("fail_fast", "true", AliasKind.FixedValue))),
-        ["gh_run_view"]  = new(("job", new GhCliAlias("job_id", null, AliasKind.TakeNextToken)), ("pr", new GhCliAlias("pr", null, AliasKind.TakeNextToken))),
-        ["gh_run_list"]  = new(("event", new GhCliAlias("event_type", null, AliasKind.TakeNextToken))),
-        ["gh_repo_create"] = new(
-            ("private",  new GhCliAlias("visibility", "private", AliasKind.FixedValue)),
-            ("public",   new GhCliAlias("visibility", "public", AliasKind.FixedValue)),
-            ("internal", new GhCliAlias("visibility", "internal", AliasKind.FixedValue)),
-            ("source",   new GhCliAlias("source", null, AliasKind.TakeNextToken)),
-            ("clone",    new GhCliAlias("clone", "true", AliasKind.FixedValue)),
-            ("push",     new GhCliAlias("push", "true", AliasKind.FixedValue)),
-            ("template", new GhCliAlias("template", null, AliasKind.TakeNextToken))
-        ),
-        ["gh_repo_edit"] = new(
-            ("enable-issues",   new GhCliAlias("has_issues", null, AliasKind.RenameOnly)),
-            ("enable-wiki",     new GhCliAlias("has_wiki", null, AliasKind.RenameOnly)),
-            ("enable-projects", new GhCliAlias("has_projects", null, AliasKind.RenameOnly))
-        ),
-        ["gh_repo_deploy_key_add"] = new(("allow-write", new GhCliAlias("allow_write", null, AliasKind.RenameOnly))),
-        ["gh_issue_close"] = new(
-            ("duplicate",   new GhCliAlias("duplicate_of", null, AliasKind.TakeNextToken)),
-            ("completed",   new GhCliAlias("reason", "completed", AliasKind.FixedValue)),
-            ("not-planned", new GhCliAlias("reason", "not_planned", AliasKind.FixedValue))
-        ),
-        ["gh_release_create"] = new(("latest", new GhCliAlias("make_latest", null, AliasKind.RenameOnly))),
-        ["gh_release_edit"]   = new(("latest", new GhCliAlias("make_latest", null, AliasKind.RenameOnly))),
-        ["gh_gist_create"] = new(("desc", new GhCliAlias("description", null, AliasKind.TakeNextToken))),
-        ["gh_gist_edit"]   = new(("desc", new GhCliAlias("description", null, AliasKind.TakeNextToken))),
-        ["gh_repo_fork"]   = new(("remote-name", new GhCliAlias("remote", null, AliasKind.TakeNextToken))),
-        ["gh_api"] = new(
-            ("raw-field", new GhCliAlias("fields", null, AliasKind.TakeNextToken)),
-            ("field",     new GhCliAlias("fields", null, AliasKind.TakeNextToken))
-        ),
-    }.ToFrozenDictionary();
+    // 别名映射模式（FixedValue/TakeNextToken/RenameOnly）与描述类型见 GhAliasData.cs，
+    // 具体表来自 resources/tools/gh_cli.yml。
 
     /// <summary>查长选项别名表。</summary>
-    private static GhCliAlias? ResolveGhCliAlias(string key, string toolName)
-        => LongAliasMap.TryGetValue(toolName, out var group) ? group.Resolve(key) : null;
+    private static GhAliasSpec? ResolveGhCliAlias(string key, string toolName)
+        => GhAliasData.Default.LongAliases.TryGetValue(toolName, out var group) && group.TryGetValue(key, out var alias) ? alias : null;
 
     /// <summary>
     /// 获取工具的可选位置参数 — 某些 gh CLI 命令的 optional 参数可作位置参数传递（如 gh repo clone owner/repo target-dir）。
@@ -538,10 +422,10 @@ internal static class GhArgsBinder {
         if (ResolveGhCliAlias(key, toolName) is not { } alias)
             return false;
         switch (alias.Kind) {
-            case AliasKind.FixedValue:
+            case GhAliasKind.FixedValue:
                 result[alias.TargetKey] = alias.FixedValue ?? throw new InvalidOperationException("[gh] FixedValue 别名缺少固定值");
                 return true;
-            case AliasKind.RenameOnly:
+            case GhAliasKind.RenameOnly:
                 result[alias.TargetKey] = inlineValue ?? "true";
                 return true;
             default: // TakeNextToken
@@ -559,112 +443,9 @@ internal static class GhArgsBinder {
         }
     }
 
-    /// <summary>
-    /// 短选项固定值别名表 — key 为工具名，value 为该工具的短选项别名组。
-    /// 如 <c>-m</c>→<c>merge_method=merge</c>, <c>-a</c>→<c>action=approve</c>。
-    /// </summary>
-    private static readonly FrozenDictionary<string, GhShortAliasGroup> ShortAliasMap = new Dictionary<string, GhShortAliasGroup> {
-        ["gh_pr_merge"] = new(
-            ('m', new GhCliAlias("merge_method", "merge", AliasKind.FixedValue)),
-            ('r', new GhCliAlias("merge_method", "rebase", AliasKind.FixedValue)),
-            ('s', new GhCliAlias("merge_method", "squash", AliasKind.FixedValue))
-        ),
-        ["gh_pr_review"] = new(
-            ('a', new GhCliAlias("action", "approve", AliasKind.FixedValue)),
-            ('c', new GhCliAlias("action", "comment", AliasKind.FixedValue)),
-            ('r', new GhCliAlias("action", "request_changes", AliasKind.FixedValue))
-        ),
-    }.ToFrozenDictionary();
-
     /// <summary>查短选项固定值别名表。</summary>
-    private static GhCliAlias? ResolveGhShortOptionAlias(char shortKey, string toolName)
-        => ShortAliasMap.TryGetValue(toolName, out var group) ? group.Resolve(shortKey) : null;
-
-    /// <summary>
-    /// 歧义短选项映射表 — 仅放计算规则无法消解的歧义项。
-    /// key 为工具名，value 为该工具的短选项组。
-    /// </summary>
-    private static readonly FrozenDictionary<string, GhShortOptionGroup> ShortOptionMap = new Dictionary<string, GhShortOptionGroup> {
-        ["gh_pr_list"]        = new(('d', "draft")),
-        ["gh_pr_view"]        = new(('c', "comments")),
-        ["gh_pr_create"]      = new(('d', "draft"), ('e', "editor"), ('f', "fill"), ('p', "project"), ('r', "reviewer")),
-        ["gh_pr_merge"]       = new(('A', "author_email"), ('b', "body"), ('F', "body_file"), ('d', "delete_branch"), ('t', "subject")),
-        ["gh_pr_review"]      = new(('b', "body"), ('F', "body_file")),
-        ["gh_pr_checkout"]    = new(('b', "branch"), ('f', "force")),
-        ["gh_pr_checks"]      = new(('i', "interval")),
-        ["gh_pr_close"]       = new(('c', "comment"), ('d', "delete_branch")),
-        ["gh_pr_diff"]        = new(('e', "exclude")),
-        ["gh_pr_lock"]        = new(('r', "reason")),
-        ["gh_pr_reopen"]      = new(('c', "comment")),
-        ["gh_issue_list"]     = new(('m', "milestone")),
-        ["gh_issue_view"]     = new(('c', "comments")),
-        ["gh_issue_create"]   = new(('e', "editor"), ('p', "project")),
-        ["gh_issue_close"]    = new(('c', "comment"), ('r', "reason")),
-        ["gh_issue_reopen"]   = new(('c', "comment")),
-        ["gh_issue_lock"]     = new(('r', "reason")),
-        ["gh_repo_list"]      = new(('l', "language")),
-        ["gh_repo_view"]      = new(('b', "branch")),
-        ["gh_repo_create"]    = new(('c', "clone"), ('d', "description"), ('g', "gitignore"), ('h', "homepage"), ('l', "license"), ('n', "name"), ('p', "template"), ('r', "remote"), ('s', "source"), ('t', "team")),
-        ["gh_repo_edit"]      = new(('d', "description"), ('h', "homepage")),
-        ["gh_repo_clone"]     = new(('u', "upstream_remote_name")),
-        ["gh_repo_rename"]    = new(('y', "yes")),
-        ["gh_repo_archive"]   = new(('y', "yes")),
-        ["gh_repo_unarchive"] = new(('y', "yes")),
-        ["gh_repo_set_default"] = new(('u', "unset"), ('v', "view")),
-        ["gh_repo_sync"]      = new(('b', "branch"), ('s', "source")),
-        ["gh_repo_deploy_key_add"] = new(('w', "allow_write"), ('t', "title")),
-        ["gh_run_list"]       = new(('a', "all"), ('b', "branch"), ('c', "commit"), ('e', "event"), ('u', "user"), ('w', "workflow")),
-        ["gh_run_view"]       = new(('a', "attempt"), ('j', "job"), ('l', "log"), ('v', "verbose")),
-        ["gh_run_rerun"]      = new(('d', "debug"), ('j', "job")),
-        ["gh_run_download"]   = new(('n', "name"), ('p', "pattern")),
-        ["gh_run_watch"]      = new(('i', "interval")),
-        ["gh_workflow_list"]  = new(('a', "all")),
-        ["gh_workflow_view"]  = new(('r', "ref"), ('y', "yaml")),
-        ["gh_workflow_run"]   = new(('f', "raw_field"), ('r', "ref")),
-        ["gh_release_list"]   = new(('O', "order")),
-        ["gh_release_create"] = new(('d', "draft"), ('n', "notes"), ('p', "prerelease")),
-        ["gh_release_edit"]   = new(('n', "notes")),
-        ["gh_release_delete"] = new(('y', "yes")),
-        ["gh_release_download"] = new(('A', "archive"), ('O', "output"), ('p', "pattern")),
-        ["gh_release_delete_asset"] = new(('y', "yes")),
-        ["gh_label_create"]   = new(('c', "color"), ('d', "description"), ('f', "force")),
-        ["gh_label_edit"]     = new(('c', "color"), ('d', "description"), ('n', "name")),
-        ["gh_label_clone"]    = new(('f', "force")),
-        ["gh_gist_view"]      = new(('f', "filename"), ('r', "raw")),
-        ["gh_gist_create"]    = new(('d', "description"), ('f', "filename"), ('p', "public")),
-        ["gh_gist_edit"]      = new(('a', "add"), ('d', "description"), ('f', "filename"), ('r', "remove")),
-        ["gh_secret_list"]    = new(('a', "app"), ('e', "env"), ('u', "user")),
-        ["gh_secret_set"]     = new(('a', "app"), ('b', "body"), ('e', "env"), ('f', "env_file"), ('r', "repos"), ('u', "user"), ('v', "visibility")),
-        ["gh_secret_delete"]  = new(('a', "app"), ('e', "env"), ('u', "user")),
-        ["gh_variable_list"]  = new(('e', "env")),
-        ["gh_variable_set"]   = new(('b', "body"), ('e', "env"), ('f', "env_file"), ('r', "repos"), ('v', "visibility")),
-        ["gh_variable_delete"] = new(('e', "env")),
-        ["gh_ssh_key_add"]    = new(('t', "title")),
-        ["gh_ssh_key_delete"] = new(('y', "yes")),
-        ["gh_gpg_key_add"]    = new(('t', "title")),
-        ["gh_gpg_key_delete"] = new(('y', "yes")),
-        ["gh_api"]            = new(('H', "header"), ('i', "include"), ('X', "method"), ('p', "preview"), ('f', "fields")),
-        ["gh_auth_status"]    = new(('a', "active"), ('h', "hostname"), ('t', "show_token")),
-        ["gh_auth_token"]     = new(('h', "hostname"), ('u', "user")),
-        ["gh_config_list"]    = new(('h', "host")),
-        ["gh_config_get"]     = new(('h', "host")),
-        ["gh_config_set"]     = new(('h', "host")),
-        ["gh_alias_set"]      = new(('s', "shell")),
-        ["gh_ruleset_list"]   = new(('p', "parents")),
-        ["gh_ruleset_view"]   = new(('p', "parents")),
-        ["gh_cache_list"]     = new(('k', "key"), ('O', "order"), ('r', "ref"), ('S', "sort")),
-        ["gh_cache_delete"]   = new(('a', "all"), ('r', "ref")),
-        ["gh_codespace_list"] = new(('u', "user")),
-        ["gh_codespace_view"] = new(('c', "codespace")),
-        ["gh_codespace_create"] = new(('b', "branch"), ('d', "display_name"), ('l', "location"), ('m', "machine"), ('s', "status")),
-        ["gh_codespace_delete"] = new(('c', "codespace"), ('f', "force"), ('u', "user")),
-        ["gh_codespace_stop"] = new(('c', "codespace"), ('u', "user")),
-        ["gh_codespace_ssh"]  = new(('c', "codespace"), ('d', "debug")),
-        ["gh_codespace_cp"]   = new(('c', "codespace"), ('e', "expand"), ('p', "profile"), ('r', "recursive")),
-        ["gh_codespace_logs"] = new(('c', "codespace"), ('f', "follow")),
-        ["gh_codespace_code"] = new(('c', "codespace")),
-        ["gh_codespace_rebuild"] = new(('c', "codespace")),
-    }.ToFrozenDictionary();
+    private static GhAliasSpec? ResolveGhShortOptionAlias(char shortKey, string toolName)
+        => GhAliasData.Default.ShortAliases.TryGetValue(toolName, out var group) && group.TryGetValue(shortKey, out var alias) ? alias : null;
 
     /// <summary>
     /// 短选项规则 — 数据驱动的 (shortKey, toolPredicate) → longName 映射，按优先级排列。
@@ -719,11 +500,11 @@ internal static class GhArgsBinder {
     private static bool IsSecretOrVar(string t) => t.StartsWith("gh_secret_") || t.StartsWith("gh_variable_");
 
     /// <summary>
-    /// 系统 gh CLI 短选项映射 — 数据驱动规则表匹配，未命中查 <see cref="ShortOptionMap"/> 歧义字典。
+    /// 系统 gh CLI 短选项映射 — 数据驱动规则表匹配，未命中查 <see cref="GhAliasData.ShortOptions"/> 歧义字典。
     /// </summary>
     private static string? ResolveGhShortOption(char shortKey, string toolName)
         => s_shortOptionRules.FirstOrDefault(r => r.Key == shortKey && r.ToolPredicate(toolName))?.LongName
-           ?? (ShortOptionMap.TryGetValue(toolName, out var group) ? group.Resolve(shortKey) : null);
+           ?? (GhAliasData.Default.ShortOptions.TryGetValue(toolName, out var group) && group.TryGetValue(shortKey, out var longName) ? longName : null);
 
     /// <summary>尝试绑定系统 gh CLI 短选项 — 成功返回 true 并更新 result/i，失败返回 false（不设 error，fall through 到位置参数）</summary>
 
@@ -734,10 +515,10 @@ internal static class GhArgsBinder {
         var shortInline = token.Length > 2 ? token[2..] : null;
         if (ResolveGhShortOptionAlias(shortKey, toolName) is { } shortAlias) {
             switch (shortAlias.Kind) {
-                case AliasKind.FixedValue:
+                case GhAliasKind.FixedValue:
                     result[shortAlias.TargetKey] = shortAlias.FixedValue ?? throw new InvalidOperationException("[gh] 短选项 FixedValue 别名缺少固定值");
                     return true;
-                case AliasKind.RenameOnly:
+                case GhAliasKind.RenameOnly:
                     result[shortAlias.TargetKey] = shortInline ?? "true";
                     return true;
                 default: // TakeNextToken

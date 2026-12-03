@@ -563,3 +563,25 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 4. 契约测试：Mcp.Tests 3、McpToolDispatch.Tests 3、Agents.Tests 2、Composition.Tests 2、CodeIndex.Tests 2 全绿（含重复/空表/交叉重叠 fail-closed 断言）。
 5. 真机 `jcc.exe mcp_call bash {"command":"echo non-guard-yml-ok"}` → exit 0，输出 `non-guard-yml-ok`。
 
+### gh CLI 别名表 yml 化（2026-12-03）
+
+- `GhCommandResolver` 的 `SingleLevelGroups`（4）、`ThreeLevelSubGroups`（repo → 4 个子分组）、`CommandAliasMap`（1）、`LongAliasMap`（51 条）、`ShortAliasMap`（6 条）、`ShortOptionMap`（168 条）以及 `GitHubToolHandlers.Api` 的 `GitHubApiTopSegments`（21）→ `resources/tools/gh_cli.yml` + `GhAliasData`（gh，`JoinCode.Gh.gh_cli.yml`）。
+- yml 由 `.xxx/tools/gen_gh_cli_yml.py` 从 `git show HEAD:` 原始 C# 表生成，避免手抄偏差；加载器校验别名 kind 合法、FixedValue 必须带 value、短选项必须是单字符、键重复/空表一律 fail-closed。
+- `GhCommandResolver` 内的私有 `AliasKind` / `GhCliAlias` / 三个别名组记录迁移为 `GhAliasKind` / `GhAliasSpec`（GhAliasData.cs），消费方仅改为查表。
+- **保留不迁**：`KnownGroups`（32 个 `GhGroupEnumConstants` 编译期常量，与 `GhGroup` 枚举同源，迁 yml 会丢失类型一致性；同 `ToolHypergraphPresets` 的判定）。`s_shortOptionRules`（含 `Func` 谓词，属匹配逻辑）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `gh_cli.yml`（4/4/1/51/6/168/21）+ `GhAliasData` | `GhCommandResolver.Resolve`、`GhArgsBinder` 长/短选项绑定、`GhSubCommand` 单级命令判定、`GitHubToolHandlers.Api.UndoMsysPathConversion` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. yml 由 HEAD 源自动生成：`three=4 command_aliases=1 long=51 short=6 short_options=168 api=21`。
+2. `gh` 编译 0 警告 0 错误；Gh.Tests 全量 **812** 通过（覆盖长短选项别名、短选项歧义、三级子命令、单级命令行为），证明数据迁移未改变行为。
+3. 新增 `GhAliasDataTests` 3 条（规模断言 + FixedValue 缺 value + 未知 kind fail-closed）全绿。
+4. 真机 `jcc.exe gh --help` 输出完整 32 个分组与用法（单级命令判定走 yml 表）。
+
+### A10（native_tui 主参数映射）评估结论：不迁移（2026-12-03）
+
+`PrimaryInputMap` 的 12 条映射位于 `NativeTui.Core`，该程序集**零 ProjectReference**（独立渲染框架，只被 apps 域单向消费）。引入 YAML 需要新增 `Abstractions.Primitives.Utils`/YamlDotNet 依赖，破坏框架自包含性与 AOT 依赖面，收益仅为 12 条静态映射。按“架构优先”保留 C# 表，未做迁移。
+

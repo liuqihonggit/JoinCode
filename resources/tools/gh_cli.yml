@@ -1,0 +1,521 @@
+# jcc gh 子命令数据表 — gh 运行时只读；改这里不需要改代码。
+# 由 resources/tools/gh_cli.yml 提供，加载器：GhAliasData
+# long_aliases / short_aliases 的 kind: FixedValue(固定值) | TakeNextToken(取下个 token) | RenameOnly(仅改名)
+version: 1
+
+single_level_groups:
+  - "api"
+  - "browse"
+  - "status"
+  - "licenses"
+
+three_level_sub_groups:
+  repo:
+    - "deploy-key"
+    - "autolink"
+    - "gitignore"
+    - "license"
+
+command_aliases:
+  gh_repo_gitignore: "gh_repo_gitignore_list"
+
+long_aliases:
+  gh_pr_merge:
+    - key: "auto"
+      target: "auto_merge"
+      kind: FixedValue
+      value: "true"
+    - key: "enable-auto-merge"
+      target: "auto_merge"
+      kind: FixedValue
+      value: "true"
+    - key: "enable-merge"
+      target: "auto_merge"
+      kind: FixedValue
+      value: "true"
+    - key: "squash"
+      target: "merge_method"
+      kind: FixedValue
+      value: "squash"
+    - key: "merge"
+      target: "merge_method"
+      kind: FixedValue
+      value: "merge"
+    - key: "rebase"
+      target: "merge_method"
+      kind: FixedValue
+      value: "rebase"
+    - key: "auto-merge-method"
+      target: "merge_method"
+      kind: TakeNextToken
+    - key: "delete-branch"
+      target: "delete_branch"
+      kind: RenameOnly
+  gh_pr_close:
+    - key: "delete-branch"
+      target: "delete_branch"
+      kind: FixedValue
+      value: "true"
+  gh_pr_review:
+    - key: "approve"
+      target: "action"
+      kind: FixedValue
+      value: "approve"
+    - key: "request-changes"
+      target: "action"
+      kind: FixedValue
+      value: "request_changes"
+    - key: "comment"
+      target: "action"
+      kind: FixedValue
+      value: "comment"
+  gh_pr_create:
+    - key: "fill"
+      target: "fill"
+      kind: FixedValue
+      value: "true"
+    - key: "fill-first"
+      target: "fill_first"
+      kind: FixedValue
+      value: "true"
+    - key: "fill-verbose"
+      target: "fill_verbose"
+      kind: FixedValue
+      value: "true"
+    - key: "enable-auto-merge"
+      target: "auto_merge"
+      kind: FixedValue
+      value: "true"
+    - key: "enable-merge"
+      target: "auto_merge"
+      kind: FixedValue
+      value: "true"
+    - key: "auto"
+      target: "auto_merge"
+      kind: FixedValue
+      value: "true"
+    - key: "auto-merge-method"
+      target: "merge_method"
+      kind: TakeNextToken
+    - key: "squash"
+      target: "merge_method"
+      kind: FixedValue
+      value: "squash"
+    - key: "merge"
+      target: "merge_method"
+      kind: FixedValue
+      value: "merge"
+    - key: "rebase"
+      target: "merge_method"
+      kind: FixedValue
+      value: "rebase"
+  gh_run_rerun:
+    - key: "failed"
+      target: "failed_only"
+      kind: FixedValue
+      value: "true"
+  gh_run_wait:
+    - key: "timeout"
+      target: "timeout_seconds"
+      kind: TakeNextToken
+    - key: "timeout-seconds"
+      target: "timeout_seconds"
+      kind: TakeNextToken
+    - key: "interval"
+      target: "poll_interval_seconds"
+      kind: TakeNextToken
+    - key: "fail-fast"
+      target: "fail_fast"
+      kind: FixedValue
+      value: "true"
+  gh_run_view:
+    - key: "job"
+      target: "job_id"
+      kind: TakeNextToken
+    - key: "pr"
+      target: "pr"
+      kind: TakeNextToken
+  gh_run_list:
+    - key: "event"
+      target: "event_type"
+      kind: TakeNextToken
+  gh_repo_create:
+    - key: "private"
+      target: "visibility"
+      kind: FixedValue
+      value: "private"
+    - key: "public"
+      target: "visibility"
+      kind: FixedValue
+      value: "public"
+    - key: "internal"
+      target: "visibility"
+      kind: FixedValue
+      value: "internal"
+    - key: "source"
+      target: "source"
+      kind: TakeNextToken
+    - key: "clone"
+      target: "clone"
+      kind: FixedValue
+      value: "true"
+    - key: "push"
+      target: "push"
+      kind: FixedValue
+      value: "true"
+    - key: "template"
+      target: "template"
+      kind: TakeNextToken
+  gh_repo_edit:
+    - key: "enable-issues"
+      target: "has_issues"
+      kind: RenameOnly
+    - key: "enable-wiki"
+      target: "has_wiki"
+      kind: RenameOnly
+    - key: "enable-projects"
+      target: "has_projects"
+      kind: RenameOnly
+  gh_repo_deploy_key_add:
+    - key: "allow-write"
+      target: "allow_write"
+      kind: RenameOnly
+  gh_issue_close:
+    - key: "duplicate"
+      target: "duplicate_of"
+      kind: TakeNextToken
+    - key: "completed"
+      target: "reason"
+      kind: FixedValue
+      value: "completed"
+    - key: "not-planned"
+      target: "reason"
+      kind: FixedValue
+      value: "not_planned"
+  gh_release_create:
+    - key: "latest"
+      target: "make_latest"
+      kind: RenameOnly
+  gh_release_edit:
+    - key: "latest"
+      target: "make_latest"
+      kind: RenameOnly
+  gh_gist_create:
+    - key: "desc"
+      target: "description"
+      kind: TakeNextToken
+  gh_gist_edit:
+    - key: "desc"
+      target: "description"
+      kind: TakeNextToken
+  gh_repo_fork:
+    - key: "remote-name"
+      target: "remote"
+      kind: TakeNextToken
+  gh_api:
+    - key: "raw-field"
+      target: "fields"
+      kind: TakeNextToken
+    - key: "field"
+      target: "fields"
+      kind: TakeNextToken
+
+short_aliases:
+  gh_pr_merge:
+    - key: "m"
+      target: "merge_method"
+      kind: FixedValue
+      value: "merge"
+    - key: "r"
+      target: "merge_method"
+      kind: FixedValue
+      value: "rebase"
+    - key: "s"
+      target: "merge_method"
+      kind: FixedValue
+      value: "squash"
+  gh_pr_review:
+    - key: "a"
+      target: "action"
+      kind: FixedValue
+      value: "approve"
+    - key: "c"
+      target: "action"
+      kind: FixedValue
+      value: "comment"
+    - key: "r"
+      target: "action"
+      kind: FixedValue
+      value: "request_changes"
+
+short_options:
+  gh_pr_list:
+    "d": "draft"
+  gh_pr_view:
+    "c": "comments"
+  gh_pr_create:
+    "d": "draft"
+    "e": "editor"
+    "f": "fill"
+    "p": "project"
+    "r": "reviewer"
+  gh_pr_merge:
+    "A": "author_email"
+    "b": "body"
+    "F": "body_file"
+    "d": "delete_branch"
+    "t": "subject"
+  gh_pr_review:
+    "b": "body"
+    "F": "body_file"
+  gh_pr_checkout:
+    "b": "branch"
+    "f": "force"
+  gh_pr_checks:
+    "i": "interval"
+  gh_pr_close:
+    "c": "comment"
+    "d": "delete_branch"
+  gh_pr_diff:
+    "e": "exclude"
+  gh_pr_lock:
+    "r": "reason"
+  gh_pr_reopen:
+    "c": "comment"
+  gh_issue_list:
+    "m": "milestone"
+  gh_issue_view:
+    "c": "comments"
+  gh_issue_create:
+    "e": "editor"
+    "p": "project"
+  gh_issue_close:
+    "c": "comment"
+    "r": "reason"
+  gh_issue_reopen:
+    "c": "comment"
+  gh_issue_lock:
+    "r": "reason"
+  gh_repo_list:
+    "l": "language"
+  gh_repo_view:
+    "b": "branch"
+  gh_repo_create:
+    "c": "clone"
+    "d": "description"
+    "g": "gitignore"
+    "h": "homepage"
+    "l": "license"
+    "n": "name"
+    "p": "template"
+    "r": "remote"
+    "s": "source"
+    "t": "team"
+  gh_repo_edit:
+    "d": "description"
+    "h": "homepage"
+  gh_repo_clone:
+    "u": "upstream_remote_name"
+  gh_repo_rename:
+    "y": "yes"
+  gh_repo_archive:
+    "y": "yes"
+  gh_repo_unarchive:
+    "y": "yes"
+  gh_repo_set_default:
+    "u": "unset"
+    "v": "view"
+  gh_repo_sync:
+    "b": "branch"
+    "s": "source"
+  gh_repo_deploy_key_add:
+    "w": "allow_write"
+    "t": "title"
+  gh_run_list:
+    "a": "all"
+    "b": "branch"
+    "c": "commit"
+    "e": "event"
+    "u": "user"
+    "w": "workflow"
+  gh_run_view:
+    "a": "attempt"
+    "j": "job"
+    "l": "log"
+    "v": "verbose"
+  gh_run_rerun:
+    "d": "debug"
+    "j": "job"
+  gh_run_download:
+    "n": "name"
+    "p": "pattern"
+  gh_run_watch:
+    "i": "interval"
+  gh_workflow_list:
+    "a": "all"
+  gh_workflow_view:
+    "r": "ref"
+    "y": "yaml"
+  gh_workflow_run:
+    "f": "raw_field"
+    "r": "ref"
+  gh_release_list:
+    "O": "order"
+  gh_release_create:
+    "d": "draft"
+    "n": "notes"
+    "p": "prerelease"
+  gh_release_edit:
+    "n": "notes"
+  gh_release_delete:
+    "y": "yes"
+  gh_release_download:
+    "A": "archive"
+    "O": "output"
+    "p": "pattern"
+  gh_release_delete_asset:
+    "y": "yes"
+  gh_label_create:
+    "c": "color"
+    "d": "description"
+    "f": "force"
+  gh_label_edit:
+    "c": "color"
+    "d": "description"
+    "n": "name"
+  gh_label_clone:
+    "f": "force"
+  gh_gist_view:
+    "f": "filename"
+    "r": "raw"
+  gh_gist_create:
+    "d": "description"
+    "f": "filename"
+    "p": "public"
+  gh_gist_edit:
+    "a": "add"
+    "d": "description"
+    "f": "filename"
+    "r": "remove"
+  gh_secret_list:
+    "a": "app"
+    "e": "env"
+    "u": "user"
+  gh_secret_set:
+    "a": "app"
+    "b": "body"
+    "e": "env"
+    "f": "env_file"
+    "r": "repos"
+    "u": "user"
+    "v": "visibility"
+  gh_secret_delete:
+    "a": "app"
+    "e": "env"
+    "u": "user"
+  gh_variable_list:
+    "e": "env"
+  gh_variable_set:
+    "b": "body"
+    "e": "env"
+    "f": "env_file"
+    "r": "repos"
+    "v": "visibility"
+  gh_variable_delete:
+    "e": "env"
+  gh_ssh_key_add:
+    "t": "title"
+  gh_ssh_key_delete:
+    "y": "yes"
+  gh_gpg_key_add:
+    "t": "title"
+  gh_gpg_key_delete:
+    "y": "yes"
+  gh_api:
+    "H": "header"
+    "i": "include"
+    "X": "method"
+    "p": "preview"
+    "f": "fields"
+  gh_auth_status:
+    "a": "active"
+    "h": "hostname"
+    "t": "show_token"
+  gh_auth_token:
+    "h": "hostname"
+    "u": "user"
+  gh_config_list:
+    "h": "host"
+  gh_config_get:
+    "h": "host"
+  gh_config_set:
+    "h": "host"
+  gh_alias_set:
+    "s": "shell"
+  gh_ruleset_list:
+    "p": "parents"
+  gh_ruleset_view:
+    "p": "parents"
+  gh_cache_list:
+    "k": "key"
+    "O": "order"
+    "r": "ref"
+    "S": "sort"
+  gh_cache_delete:
+    "a": "all"
+    "r": "ref"
+  gh_codespace_list:
+    "u": "user"
+  gh_codespace_view:
+    "c": "codespace"
+  gh_codespace_create:
+    "b": "branch"
+    "d": "display_name"
+    "l": "location"
+    "m": "machine"
+    "s": "status"
+  gh_codespace_delete:
+    "c": "codespace"
+    "f": "force"
+    "u": "user"
+  gh_codespace_stop:
+    "c": "codespace"
+    "u": "user"
+  gh_codespace_ssh:
+    "c": "codespace"
+    "d": "debug"
+  gh_codespace_cp:
+    "c": "codespace"
+    "e": "expand"
+    "p": "profile"
+    "r": "recursive"
+  gh_codespace_logs:
+    "c": "codespace"
+    "f": "follow"
+  gh_codespace_code:
+    "c": "codespace"
+  gh_codespace_rebuild:
+    "c": "codespace"
+
+api_top_segments:
+  - "users"
+  - "repos"
+  - "orgs"
+  - "search"
+  - "teams"
+  - "gists"
+  - "markdown"
+  - "rate_limit"
+  - "emojis"
+  - "meta"
+  - "octocat"
+  - "user"
+  - "organizations"
+  - "app"
+  - "codes_of_conduct"
+  - "licenses"
+  - "gitignore"
+  - "hooks"
+  - "marketplace"
+  - "scim"
+  - "graphql"

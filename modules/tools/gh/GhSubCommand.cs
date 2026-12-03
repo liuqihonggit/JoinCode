@@ -27,7 +27,7 @@ internal static class GhSubCommand {
                 return RenderToolHelp(group, action);
             if (string.Equals(group, "api", StringComparison.OrdinalIgnoreCase))
                 return RenderToolHelp("api", "");
-            if (group is not null && GhCommandResolver.SingleLevelGroups.Contains(group, StringComparer.OrdinalIgnoreCase))
+            if (group is not null && GhCommandResolver.IsSingleLevelGroup(group))
                 return RenderToolHelp(group, "");
             if (group is not null)
                 return RenderGroupHelp(group);

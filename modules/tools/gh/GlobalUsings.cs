@@ -63,3 +63,4 @@ global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using ToolContent = JoinCode.Abstractions.Tools.ToolContent;
 global using ValidationResult = Structura.Primitives.ValidationResult;
 global using Structura.Collections;
+global using YamlDotNet.RepresentationModel;

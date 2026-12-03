@@ -12,10 +12,10 @@
 | 2 | 服务 partId 单一真相（ADR 0179） | `w1` | #845 | ✅ 2026-12-04 |
 | 2.5 | 合并后对齐：#843 bridge/mcp 的 `/Impl` 改写 + 基线抬到 98 | `w1-partid-align` | — | 🔄 本 PR |
 | 3 | 服务分类覆盖率门禁 `Verify-ServiceClassification.py` + CI | — | #844 | ✅（基线 41 → 98 随 2.5） |
-| 4 | P2d 服务分类第四批（2~3 个域） | `w1-services-batch4` | — | ⬜ |
+| 4 | P2d 服务分类第四批（guard_security/code_index/vision） | `w1-services-batch4` | #847 | ✅ 2026-12-04 |
 | 5 | P2d 服务分类第五批（2~3 个域） | `w1-services-batch5` | — | ⬜ |
 | 6 | P2d 服务分类第六批（余量扫尾） | `w1-services-batch6` | — | ⬜ |
-| 7 | 启动期未知 `service/*` partId 候选提示 | `w1-partid-hint` | — | ⬜ |
+| 7 | 启动期未知 `service/*` partId 候选提示 | `w1-partid-hint` | 本 PR | 🔄 已实现待合并（基线同步抬到 123） |
 | 8 | A-6 P4 残留评审：background `required` 失败回传 / dump `capabilities[]` | `w1-p4-residual` | — | ⬜ |
 | 9 | 收尾：台账回填、全量验收、主干同步 | `w1` | — | ⬜ |
 
@@ -46,14 +46,15 @@
 - [ ] 真机：`[COMPOSE] services loaded` 增加、`disabled=0`；`serviceCount` 仍 830；`jcc -p hi` exit=10
 - [ ] `Verify-PartCatalog.py` 绿；`Verify-ServiceClassification.py` 绿（只增不减）；全量验收 FAIL=0
 
-### 7. 启动期未知 partId 候选（独立 PR）
+### 7. 启动期未知 partId 候选（已实现，待合并）
 
-- [ ] 方案二选一（动代码前在任务文档写明理由）：
-  - (a) 生成期：注册方法登记本程序集已知 partId，装配收尾比对「配置了但未知」；
-  - (b) 运行期查询对账：`ServicePartPolicy` 记录被查询 ID，装配收尾报「配置了但从未查询」。
-- [ ] 负向：YAML 写 `service/INotARealInterface` → 启动 exit=1，消息含 ID 与最近似候选
-- [ ] 正向：现有 98 条配置启动零告警、耗时无显著变化
-- [ ] 不新增第二套 ID 规则（ADR 0179 不变）
+- [x] 方案：**目录成员校验**（比 a/b 更简单且无跨宿主误报）—— `ServicePartsLoader.ValidateAgainstCatalog`
+      用 `PartCatalogContribution.Parts`（与 dump 同一份编译期目录、同一 ADR 0179 口径）在加载后、建容器前校验
+- [x] 负向 1：`service/ISandboxProvidr` → exit=1，消息含「最相似候选: service/ISandboxProvider」
+- [x] 负向 2：旧两层形态 `service/ISandboxProvider/BubblewrapSandboxProvider` → exit=1，候选 3 个
+- [x] 正向：123 条配置启动零告警，`[COMPOSE] services loaded=123 files=11 disabled=0`
+- [x] 候选算法：Levenshtein（接口段与实现段取最小距离，阈值 `max(2, len/3)`，最多 3 个）
+- [x] 不新增第二套 ID 规则（ADR 0179 不变）
 
 ### 8. A-6 P4 残留（独立 PR，先评审）
 

@@ -217,7 +217,7 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c De
 |---|---|
 | 965 处 `[Register]` 逐域分类（P2d） | 需要逐域真机冒烟，本波次只做机制 + 单点实验（禁用一个后台服务、覆盖一个 scoped 服务） |
 | `JCC_SERVICES_DIR` 未进入 `JccEnvVar` 枚举 | **已修（A-4，commit `1e04edd27`）**：`JccEnvVar.ServicesDir` + `ToValue()`，`ServicePartsLoader` 不再保留字面量；外部目录禁用零件与目录缺失两条真机路径均验证 |
-| 启动期「未知 partId 列最近似 ID」 | **口径已统一**（ADR 0179：目录 ID 与运行期 ID 同规则），但启动期校验仍未做 —— 需要生成期已知 ID 集合或运行期查询对账，另立项。当前由 `Verify-PartCatalog` 在 CI 做**精确匹配**拦截（负向实验：写 `service/ISandboxProvider/BubblewrapSandboxProvider` → `[FAIL] 引用不存在的服务零件`）；`JCC_FAULT_AT` 的幽灵目标提示已由 B-3 完成 |
+| 启动期「未知 partId 列最近似 ID」 | **已实现**：`ServicePartsLoader.ValidateAgainstCatalog` 用编译期目录（同一 ADR 0179 口径）校验 `services/*.yaml` 的每个 `service/*`，未知即 fail-closed，消息带来源文件与 Levenshtein 最近似候选。真机：`service/ISandboxProvidr` → exit=1「最相似候选: service/ISandboxProvider」；旧两层形态 → 候选 `service/ISandboxProvider, service/SandboxProviderBase, service/ISandboxManager`；正向 123 条零告警。`JCC_FAULT_AT` 的幽灵目标提示由 B-3 完成；CI 侧 `Verify-PartCatalog` 仍做精确匹配兜底 |
 | 「禁用后功能消失」的直接观测 | `-p` 单轮不启动后台服务，宿主服务的功能无从观察；证据取「该注册被跳过」（`[SERVICE-PART] disabled=…` + 容器内无该 `IHostedService`） |
 | `manual-services.yaml` 逐条登记 | 187 处逐条写 reason 价值低、噪音高；改为按 owner 分桶 + 总数为界，明细由 `--json` 提供 |
 | GIF 证据 | 录制器归 P5；本波次证据为日志（`.xxx/logs/p2/*.err`）与 dump JSON |

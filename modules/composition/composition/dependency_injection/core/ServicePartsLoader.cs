@@ -43,8 +43,13 @@ internal static class ServicePartsLoader {
             externalUsed = overridden;
         }
 
-        foreach (var (relative, text) in sources.OrderBy(static kv => kv.Key, StringComparer.Ordinal)) {
-            JoinCode.Abstractions.Parts.ServicePartPolicy.Load(Parse(relative, text));
+        var documents = sources
+            .OrderBy(static kv => kv.Key, StringComparer.Ordinal)
+            .Select(static kv => Parse(kv.Key, kv.Value))
+            .ToArray();
+        ValidateAgainstCatalog(documents);
+        foreach (var document in documents) {
+            JoinCode.Abstractions.Parts.ServicePartPolicy.Load(document);
         }
 
         foreach (var essential in EssentialPartIds) {
@@ -65,6 +70,101 @@ internal static class ServicePartsLoader {
             $"source={(string.IsNullOrWhiteSpace(directory) ? "embedded" : $"external({externalUsed} overridden)")}");
 
         return JoinCode.Abstractions.Parts.ServicePartPolicy.LoadedCount;
+    }
+
+    /// <summary>
+    /// 校验清单里的每个 <c>service/*</c> ID 都真实存在于编译期零件目录（ADR 0179 / TASK167 §7.5）。
+    /// <para>
+    /// 为什么必须在启动期查：运行期策略只认生成代码里出现的 ID，写错的 ID 永远不会被查询，
+    /// 表现为「配置了但功能照旧」—— 一次禁用变成一次无从排查的静默失效。
+    /// 目录（<see cref="PartCatalogContribution"/>）与运行期已统一为同一 ID 规则，可直接作为真相来源。
+    /// </para>
+    /// </summary>
+    /// <param name="documents">已解析的全部清单。</param>
+    /// <exception cref="InvalidOperationException">存在目录里没有的 ID（消息带来源文件与最相似候选）。</exception>
+    private static void ValidateAgainstCatalog(IReadOnlyList<JoinCode.Abstractions.Parts.ServicePartDocument> documents) {
+        var known = PartCatalogContribution.Parts
+            .Where(static p => p.Kind == JoinCode.Abstractions.Parts.PartKind.Service)
+            .Select(static p => p.Id)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var unknown = new List<(string Id, string Source)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var document in documents) {
+            foreach (var part in document.Parts) {
+                if (!part.Id.StartsWith("service/", StringComparison.Ordinal)) continue;
+                if (known.Contains(part.Id)) continue;
+                if (seen.Add(part.Id)) unknown.Add((part.Id, document.Source));
+            }
+        }
+        if (unknown.Count == 0) return;
+
+        var detail = string.Join("；", unknown.Take(5).Select(u => {
+            var candidates = Suggest(u.Id, known);
+            var hint = candidates.Count == 0 ? "无可推荐候选" : $"最相似候选: {string.Join(", ", candidates)}";
+            return $"'{u.Id}'（{u.Source}；{hint}）";
+        }));
+        var more = unknown.Count > 5 ? $"（另有 {unknown.Count - 5} 条同类问题）" : string.Empty;
+        throw new InvalidOperationException(
+            $"{JoinCode.Abstractions.Parts.PartDiagTags.Compose} 服务零件清单引用了不存在的 ID: {detail}{more}。" +
+            " 处置: 改成候选 ID，或删掉这条配置 —— 运行期永远不会查询不存在的 ID（ADR 0179）。");
+    }
+
+    /// <summary>
+    /// 为写错的 ID 找候选：按编辑距离在接口段（<c>service/</c> 后的第一段）与实现段（末段）上取最相近的 3 个。
+    /// <para>
+    /// 用编辑距离而不是「包含」：单字符拼错（<c>ISandboxProvidr</c>）与旧的两层形态
+    /// （<c>service/ISandboxProvider/BubblewrapSandboxProvider</c>）都能给出可操作候选。
+    /// </para>
+    /// </summary>
+    /// <param name="id">写错的 ID。</param>
+    /// <param name="known">目录里的全部服务 ID。</param>
+    /// <returns>候选 ID 列表（按距离升序，最多 3 个；无足够相近项时为空）。</returns>
+    private static List<string> Suggest(string id, IReadOnlyCollection<string> known) {
+        const int MaxSuggestions = 3;
+        const string Prefix = "service/";
+        var rest = id.StartsWith(Prefix, StringComparison.Ordinal) ? id[Prefix.Length..] : id;
+        var segments = rest.Split('/');
+        var contract = segments[0];
+        var leaf = segments[^1];
+        var limit = Math.Max(2, Math.Max(contract.Length, leaf.Length) / 3);
+
+        return known
+            .Select(candidate => {
+                var candidateRest = candidate.StartsWith(Prefix, StringComparison.Ordinal)
+                    ? candidate[Prefix.Length..]
+                    : candidate;
+                var candidateContract = candidateRest.Split('/')[0];
+                var distance = Math.Min(EditDistance(contract, candidateContract), EditDistance(leaf, candidateRest));
+                return (Id: candidate, Distance: distance);
+            })
+            .Where(s => s.Distance <= limit)
+            .OrderBy(static s => s.Distance)
+            .ThenBy(static s => s.Id, StringComparer.Ordinal)
+            .Take(MaxSuggestions)
+            .Select(static s => s.Id)
+            .ToList();
+    }
+
+    /// <summary>经典 Levenshtein 编辑距离（两行滚动数组，大小写敏感）。</summary>
+    /// <param name="left">字符串一。</param>
+    /// <param name="right">字符串二。</param>
+    /// <returns>最小编辑次数。</returns>
+    private static int EditDistance(string left, string right) {
+        if (left.Length == 0) return right.Length;
+        if (right.Length == 0) return left.Length;
+        var previous = new int[right.Length + 1];
+        var current = new int[right.Length + 1];
+        for (var j = 0; j <= right.Length; j++) previous[j] = j;
+        for (var i = 1; i <= left.Length; i++) {
+            current[0] = i;
+            for (var j = 1; j <= right.Length; j++) {
+                var cost = left[i - 1] == right[j - 1] ? 0 : 1;
+                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+            }
+            (previous, current) = (current, previous);
+        }
+        return previous[right.Length];
     }
 
     private static Dictionary<string, string> IndexEmbedded(System.Reflection.Assembly asm) {

@@ -35,7 +35,7 @@ public sealed class ServicePartDocument {
 /// 一条服务零件配置：<c>id</c> + 可选 <c>enabled</c> / <c>lifetime</c> / <c>reason</c>。
 /// </summary>
 public sealed class ServicePartEntry {
-    /// <summary>零件 ID，形如 <c>service/IFileSystem</c>（也可写 <c>service/IFoo/Impl</c> 指定某个实现）。</summary>
+    /// <summary>零件 ID，形如 <c>service/IFileSystem</c>（ADR 0179：多实现共享接口 ID；<c>IHostedService</c> 用实现短名）。</summary>
     public string Id { get; }
 
     /// <summary>开关；<see langword="null"/> 表示沿用默认。</summary>

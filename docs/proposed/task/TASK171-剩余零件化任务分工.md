@@ -100,6 +100,21 @@ w2 上所有提交已 push；最后输出一份 ≤200 字交接摘要（提交�
 2. A 流复核：`dotnet build`、全部 `Verify-*.py`、`Run-Acceptance.ps1` 全量跑一遍。
 3. 全绿后由 A 流统一开 PR（auto-merge squash）并守 CI；红则 A 流修。
 
+### 5.1 复核结果（A 流实跑，2026-12-03）
+
+w2 的 `d8ce09c5b`、`3724e71ca`、`fbc4d3db2`、`5610e3421`、`06a644892`、`eb2811428` 已 rebase 到 w1，A 流逐项复核：
+
+| 环节 | 命令 | 真实结果 |
+|---|---|---|
+| 编译 | `dotnet build modules/apps/cli/JoinCode.csproj -c Debug` | 已成功生成，**0 警告 0 错误**（84s） |
+| 门禁 | 10 个脚本各带 30s 上限顺序执行（日志 `.xxx/logs/gates/*`） | 全部 exit=0：`nodes=258 services=830 consumers=120`、`手写工厂 0`、`停放 entries=0`、`profile=4 分片=10`、`capabilities=7 plugins=6 gated=2`、`工具与命令表面四表一致`、`手写注册 188/188` |
+| 全量验收 | `pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1` | **PASS=41 FAIL=0 SKIP=1**（`.xxx/logs/acceptance/20261203-234035/summary.md`） |
+
+- C1–C3 由 SKIP 转 PASS：C1 `wall-rollback count=1 activeMs=46`；C2 `suspended totalMs=21600056（≥3h）`；C3 `倒退=False 未处理异常=False`。
+- D3a–D3e 全 PASS：D3a/D3b exit=1 且 stderr 含 `[FAULT]` 与目标 ID；D3c exit=0 不误伤；D3e exit=10 且候选命中 `chat-pipeline:chat-timing-mw`；D3d 中位数 296ms/289ms。
+- 剩余唯一 SKIP：**D2c**（客户端超时阈值由供应商配置决定且不可注入，硬超时会与真挂死混淆）。
+- 复核结论：接缝在未设置环境变量时零开销（D3d/D4 基线耗时无变化，C 组未设置时 `[CLOCK]` 打点 0 条），无未处理异常；B 流改动未越界 A 独占地盘。
+
 ## 6. A 流自主决策记录
 
 <!-- 🤖 Auto Decision: 2026-12-03 -->

@@ -29,6 +29,7 @@ public sealed class BackgroundTaskDetailDialog(BackgroundTaskEntry entry, long n
     private const string KindLabel = "任务类别";
     private const string TaskIdLabel = "任务标识";
     private const string DescriptionLabel = "任务描述";
+    private const string RuntimeLabel = "运行时长";
     private const string StateLabel = "任务状态";
     private const string FinalizedLabel = "终态时间";
 
@@ -41,9 +42,9 @@ public sealed class BackgroundTaskDetailDialog(BackgroundTaskEntry entry, long n
     /// <summary>构造时刻墙钟（终态相对秒数基准 — 测试参数化注入防不确定断言）。</summary>
     public long NowMs { get; } = nowMs;
 
-    /// <summary>内容高度 = margin 1 + 边框 1 + 标题 1 + 空行 1 + 固定字段 4（类别/标识/状态/终态时间）
+    /// <summary>内容高度 = margin 1 + 边框 1 + 标题 1 + 空行 1 + 固定字段 5（类别/标识/运行时长/状态/终态时间）
     /// + 描述行 max(1, N)（空描述折叠 1 行 "—" 占位 — 对齐权限对话框空描述折叠先例）+ 空行 1 + 提示 1。</summary>
-    public int MeasureHeight(int width) => 10 + DescriptionLines(width);
+    public int MeasureHeight(int width) => 11 + DescriptionLines(width);
 
     /// <summary>渲染：按固定行序绘制（快照数据 — 无状态流转，与 MeasureHeight 同参数防行数漂移）。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
@@ -56,11 +57,16 @@ public sealed class BackgroundTaskDetailDialog(BackgroundTaskEntry entry, long n
         row = RenderField(screen, frame, row, TaskIdLabel, Entry.TaskId);
         row = RenderDescription(screen, frame, row);
         row = RenderField(screen, frame, row, StateLabel, BackgroundTaskPanel.StatusText(Entry.State));
+        row = RenderField(screen, frame, row, RuntimeLabel, RuntimeText);
         row = RenderField(screen, frame, row, FinalizedLabel, FinalizedAtText);
         row++;
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         screen.WriteText(row, frame.X, $" {HintText}", dim, frame.Right);
     }
+
+    /// <summary>运行时长文案 — 引擎给了活跃口径就直出（含睡眠标注），否则 "—"：
+    /// 详情页同样不做时间换算，也不拿墙钟差值补一个不存在的数字（ADR 0177）。</summary>
+    private string RuntimeText => Entry.Detail.Length > 0 ? Entry.Detail : "—";
 
     /// <summary>终态时间文案 — FinalizedAtMs&gt;0 时相对秒数 "N 秒前"（TickCount64 差值，
     /// 负差防御钳 0）；未终态 "—"。</summary>

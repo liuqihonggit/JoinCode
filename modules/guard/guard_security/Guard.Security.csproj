@@ -65,6 +65,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_readonly_validation.yml" LogicalName="JoinCode.Guard.ps_readonly_validation.yml" />
     <!-- PowerShell cmdlet 路径参数配置 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_cmdlet_paths.yml" LogicalName="JoinCode.Guard.ps_cmdlet_paths.yml" />
+    <!-- bash AST 风险升级检查项 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_ast_escalation.yml" LogicalName="JoinCode.Guard.bash_ast_escalation.yml" />
   </ItemGroup>
 
   <ItemGroup>

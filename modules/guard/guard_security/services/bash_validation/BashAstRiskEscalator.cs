@@ -60,18 +60,10 @@ public sealed partial class BashAstRiskEscalator : ServiceEntity, IBashAstRiskEs
     }
 
     /// <summary>
-    /// 需要升级的检查项 — 全是「被构造/混淆」的信号：正常写法不会命中，命中即说明
-    /// 命令的真实内容与字面不同，静态判定不可信。
+    /// 需要升级的检查项 — 数据来自 <c>resources/guard/bash_ast_escalation.yml</c>（<see cref="BashAstEscalationData"/>）。
+    /// 全是「被构造/混淆」的信号：正常写法不会命中，命中即说明命令的真实内容与字面不同，静态判定不可信。
     /// </summary>
-    internal static readonly FrozenSet<BashSecurityCheckId> EscalatingChecks = FrozenSet.Create(
-        BashSecurityCheckId.JqSystemFunction,
-        BashSecurityCheckId.IfsInjection,
-        BashSecurityCheckId.ControlCharacters,
-        BashSecurityCheckId.UnicodeWhitespace,
-        BashSecurityCheckId.MidWordHash,
-        BashSecurityCheckId.BackslashEscapedOperators,
-        BashSecurityCheckId.ProcEnvironAccess,
-        BashSecurityCheckId.CommentQuoteDesync);
+    internal static FrozenSet<BashSecurityCheckId> EscalatingChecks => BashAstEscalationData.Default.EscalatingChecks;
 
     /// <inheritdoc />
     public bool TryEscalate(string command, out DangerClassificationResult? result) {

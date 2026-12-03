@@ -327,3 +327,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call powershell {"command":"Get-Content -Path AGENTS.md -TotalCount 1"}`（`JCC_USE_POWERSHELL_TOOL=1`）→ exit 0，输出 `# AGENTS.md`，路径提取链路正常。
 4. 回归：Guard.Config.Tests 1448 通过（含新增 6 个 `PsCmdletPathData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
 
+### bash AST 风险升级检查项 yml 化（2026-12-03）
+
+`BashAstRiskEscalator.EscalatingChecks` 的 8 个 `BashSecurityCheckId` 常量从代码迁到 `resources/guard/bash_ast_escalation.yml`（取值为 `[EnumValue]` 的 camelCase 字符串），加载器 `BashAstEscalationData`（Guard.Security，`JoinCode.Guard.bash_ast_escalation.yml`）。升级判定逻辑（`TryEscalate`）与「误报项不得加入」的取舍依据保留在代码注释与 yml 头注释。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/bash_ast_escalation.yml`（8 项）+ `BashAstEscalationData`（fail-closed：缺/空 `escalating_checks`、非法枚举值、大小写不敏感重复均抛 `[YAML-PARSE]` 带行列） | `BashAstRiskEscalator.EscalatingChecks` → `TryEscalate` → 权限决策 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性由 `BashAstEscalationDataTests.Default_Should_Load_Embedded_Yml` 锁定：断言 yml 解析结果与原 8 项集合逐一相等。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`EscalatingChecks.Count=8`（JqSystemFunction/IfsInjection/ProcEnvironAccess/ControlCharacters/UnicodeWhitespace/MidWordHash/BackslashEscapedOperators/CommentQuoteDesync），`BashAstRiskEscalator.EscalatingChecks` 与数据层同集合；内嵌资源含 `JoinCode.Guard.bash_ast_escalation.yml`。
+3. 端到端行为由真实 walker/validator 覆盖：`BashAstEscalationTests` 断言构造写法（`jq -n 'system("id")'`）升级为需确认，7 类良性写法（heredoc、`2>&1`、`if`、`source`、转义空格、`IFS`、花括号展开）不被升级。记录：MCP `bash` 链路不经过 AST 升级器（既有行为），真机 `jcc mcp_call bash` 含 NBSP 的 `echo` 直接执行 exit 0，与迁移前一致。
+4. 回归：Guard.Config.Tests 1454 通过（含新增 6 个 `BashAstEscalationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+

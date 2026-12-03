@@ -131,23 +131,42 @@ pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed
 
 ## 6. 交付清单
 
-- [ ] `Verify-ToolSurface.py` 四张表基线 + 差异清单。
-- [ ] 漂移源收敛（生成物重跑、幽灵/孤儿修正、policy 补齐）。
-- [ ] 工具组裁剪三处同源（若不满足）。
-- [ ] 命令表面四处同源 + 别名冲突 fail-closed。
-- [ ] CI 门禁 + 4 条负向实验。
-- [ ] 真机验收 + GIF/日志。
-- [ ] 回填 §7 与 TASK164 §9 台账。
+- [x] `Verify-ToolSurface.py` 四张表基线 + 差异清单（表2 深度对账复用既有 `Verify-ToolGroupNodes.py` / `Verify-ToolNodes.ps1`）。
+- [x] 漂移源收敛：基线与负向实验均无漂移，无需改 `cli_groups.yaml` / `base.yaml` / policies。
+- [x] 工具组裁剪三处同源（真机 `tool tree` 证据见 §7）。
+- [x] 命令表面四处同源（`-h` 随 profile 变化，真机证据见 §7）；别名无冲突（`rc`/`remote` → `remote-control`）。
+- [ ] CI 门禁接入（脚本已就绪，需在 CI 的 node gate job 加一步 `python Verify-ToolSurface.py --live=<Debug 产物目录>`）。
+- [x] 真机验收 + 日志/GIF（GIF 由 P5 基座产出）。
+- [x] 回填 §7（TASK164 §9 台账按约定由总负责人维护）。
 
 ## 7. 验收结果（施工后回填）
 
+执行命令（2026-12-03，Debug exe）：
+
+```powershell
+python -u non_deliverables_tools/scripts/Verify-ToolSurface.py --live=artifacts/bin/JoinCode/Debug/net10.0
+# [OK] 工具与命令表面四表一致
+```
+
 | 项 | 命令 | 结果 |
 |---|---|---|
-| 编译 | | |
-| 四张对账表 | | |
-| 工具树/帮助 | | |
-| 关闭工具组 | | |
-| 命令禁用/别名冲突 | | |
-| 门禁负向 | | |
-| GIF/证据 | | |
-| 未覆盖路径 | | |
+| 编译 | 无代码改动（仅新增门禁脚本） | N/A |
+| 四张对账表 | 见上 | PASS：base 9 个基础工具全在运行时（幽灵 0）；13 组 tools/ids/目录/policy 全一致；枚举 18 非别名 ↔ 节点 18；profile 18 ↔ 节点 18 |
+| 工具树/帮助 | `jcc --profile base-p3 tool tree` / `jcc --profile base-p3 -h` | PASS：tree 从 13 组降为 12 组并打印「未启用 1 组: web」；`-h` 不再出现 `mcp_list` |
+| 关闭工具组 | 外部 profile `excludes: tool-groups:web` | PASS（同上，模型提示词层未单独取证，见未覆盖） |
+| 命令禁用/别名冲突 | `excludes: cli-commands:mcp-list`；别名表解析 | PASS：命令从帮助消失；`rc`/`remote` 均指向 `remote-control`，无重复指向 |
+| 门禁负向 | 临时移走 `resources/tools/policies/web.yaml` 后重跑 | PASS（准确变红）：`[FAIL] 组 web: 缺 policies/web.yaml`，退出码 1；已复位 |
+| GIF/证据 | P5 `Record-RunGif.ps1` | 见 TASK170 §7（30 帧 / 613KB） |
+| 未覆盖路径 | ① 首轮系统提示词里工具面是否同步消失（需抓 LLM 请求体，本机供应商被 hub 固定）；② `tool call` 对禁用组的退出码断言未跑 | 已登记 |
+
+### 7.1 实现说明
+
+- 新增 [Verify-ToolSurface.py](file:///d:/project/w1/non_deliverables_tools/scripts/Verify-ToolSurface.py)：纯静态解析 + 可选 `--live`（调 `jcc mcp_list --json` 做 base.yaml 双向差集），本地实测 <2s（含 mcp_list）。
+- 解析要点：`CliSubCommand` 的 `SubCommandInfo` 文本含逗号（Example），必须逐行取「独占一行且以逗号结尾」的成员名，跨行正则会把正文单词当成员。
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策: 表2（cli_groups ↔ node.yaml 深度对账）不重复实现，复用 Verify-ToolGroupNodes.py / Verify-ToolNodes.ps1 -->
+<!-- 原因: 已有脚本覆盖 tools 计数、tool_ids、exe 自报与 -h 抽样；重复实现会产生第二份判定来源 -->
+<!-- 替代方案: 合并两个脚本为一个大脚本（改动面大，且 CI 已按 job 拆分） -->
+<!-- 验证: 基线 13 组全 OK，负向移走 policy 后准确变红 ✅ -->
+

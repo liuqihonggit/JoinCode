@@ -232,7 +232,7 @@ pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1
 | # | 现象 | 证据 | 建议 | 状态 |
 |---|---|---|---|---|
 | 1 | 环境变量/`--settings` 无法把供应商指向本地端点，`-p` 始终走 hub `localhost:3457` | `.xxx/logs/acceptance/20261203-212037/Test-MockStreams.log` + `D1-ok.marker`（0 请求） | 查供应商解析优先级（`current.profile` 是否被 hub 强制）；修好后 D1/D2 可自动去 SKIP | **已修**（A-1，commit `b80236185`）：显式端点跳过 Hub；D1/D2a/D2b/D2d 转 PASS |
-| 2 | 互斥重复 provider 的报错只给节点 id（`Key: anthropic`），不含消费点名 | `.xxx/logs/acceptance/20261203-212106-B5-verify/stderr.txt` | resolve 阶段 ToDictionary 前加显式校验，错误带 `consumer:node` | 待修（B-3） |
+| 2 | 互斥重复 provider 的报错只给节点 id（`Key: anthropic`），不含消费点名 | `.xxx/logs/acceptance/20261203-212106-B5-verify/stderr.txt` | resolve 阶段 ToDictionary 前加显式校验，错误带 `consumer:node` | **已修**（B-3，commit `fbc4d3db2`）：`[COMPOSE] 消费点 'llm-providers' 内节点 'anthropic' 重复声明（llm-providers:anthropic）`；B5 PASS |
 | 3 | MockServer 端口占用时以未处理异常栈退出（exit `-532462766`），虽有 `FATAL:` 文案 | `.xxx/logs/acceptance/20261203-212110-D4-4-port-busy/stderr.txt` | `Program.Main` 包 try/catch，改可读文案 + exit 1 | **已修**（A-2，commit `476c56e8f`）：exit=1 + `[FATAL]` 两行；D4-4 PASS |
 
 ## 附录 A：测试接缝位置（B-1 / B-2 已落地，2026-12-03 回填）
@@ -240,7 +240,7 @@ pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1
 | 接缝 | 文件 | 位置 | 条件 |
 |---|---|---|---|
 | `TimeProvider` 唯一解析点 | `modules/abstractions/infrastructure/time/ClockSeam.cs` | `Current`（静态只读）+ `SelfCheckAsync()` | 由 `TestTimeProvider.FromEnvironment()` 读 `JCC_TEST_CLOCK_OFFSET_MS / ROLLBACK_MS / JUMP_MS / TRIGGER_AT`；未设置时回落 `TimeProvider.System`，`SelfCheckAsync` 首行判空直接返回 |
-| 时钟接缝的行使点 | `modules/apps/cli/app/builder/ApplicationBuilder.cs` | `RunSubCommandAsync` 首行 `await ClockSeam.SelfCheckAsync()`；`BuildBridgeGuardServices` 里 `services.AddSingleton(ClockSeam.Current)` | 子命令路径（含 `tool tree`）都会经过；`-p` 走引擎容器，本轮未接（见 TASK171 §3 未覆盖） |
+| 时钟接缝的行使点 | `ApplicationBuilder.cs` + `EngineSessionFactory.cs` + `EngineApplicationBuilder.cs` | 子命令：`RunSubCommandAsync` 首行 `await ClockSeam.SelfCheckAsync()`、`BuildBridgeGuardServices` 注册 `ClockSeam.Current`；会话主路径：`EngineSessionFactory.CreateSessionAsync` 首行同样自检、`EngineApplicationBuilder.BuildHost` 注册 `ClockSeam.Current` | 子命令与 `-p`/GUI/TUI 两条路径都会经过；C4 真机验证 `-p` 命中 `[CLOCK] wall-rollback` |
 | `TestTimeProvider` | `modules/abstractions/infrastructure/time/TestTimeProvider.cs` | `GetUtcNow` / `GetTimestamp` | 第 `TRIGGER_AT` 次取时起同时作用于墙钟与单调钟；回拨只减墙钟，前跳两者都加 |
 | 节点工厂统一入口 | `modules/composition/composition/node_registry/core/NodeServiceResolver.cs` | `TryResolve`（`FaultInjection.ThrowIfTargeted(key)`）；`Build` / `BuildWithFallback`（`ReportFaultTargetIfMissing`） | `JCC_FAULT_AT` 未设置时只做静态布尔判断；建表时校验目标是否在工厂表，不在则打候选（同目标只报一次） |
 | 重复声明校验 | `modules/composition/composition/node_registry/profile/NodeProfileResolver.cs` | `IndexNodes` / `ValidateNoDuplicates` | 同一消费点内重复节点 ID → `[COMPOSE] 消费点 'X' 内节点 'Y' 重复声明（X:Y）` |

@@ -224,7 +224,7 @@ resources/
 | 手写 `F()` 工厂 | 0 | **0** | P1 已交付 | `jcc --dump-nodes --json` → `parts.factorySources = {handwritten:0, catalog:258, both:0}` |
 | `[NodeFactory]` 覆盖节点 | 258/258 | **258** | P1 已交付 | 同上 `catalog=258`、`nodeCount=258` |
 | `[Register]` 服务被目录覆盖 | 100% | 830/830（`default: enabled` 全开，YAML 只写例外） | P2 已交付 | `jcc --dump-nodes --json` → `parts.serviceCount=830` |
-| 服务例外清单已分类 | 100% | **212 / 569 个 ID（覆盖 330 / 830 个实现）**（只登记 id，不带行为改动；ADR 0179 多实现共享接口开关） | P2d 第六批完成 | `services/*.yaml` 十七份清单；`Verify-PartCatalog.py` / `Verify-ServiceClassification.py`（基线 212）绿；`[COMPOSE] services loaded=212 files=17 disabled=0` |
+| 服务例外清单已分类 | 100% | **569 / 569 个 ID（覆盖 830 / 830 个实现）**（只登记 id，不带行为改动；ADR 0179 多实现共享接口开关） | P2d 完成（含长尾扫尾） | `services/*.yaml` 四十一份清单；`Verify-PartCatalog.py` / `Verify-ServiceClassification.py`（基线 569）绿；`[COMPOSE] services loaded=569 files=41 disabled=0` |
 | `tool-dispatch` 死声明 | 0 | 0（已删） | P3 复核 | |
 | 硬编码插件清单 | 0 | 0（`plugins.yaml` + `CapabilityPluginCatalog`） | P4 已交付 | TASK169 §8；`Verify-Capabilities.py` `[OK]`；`Test-CapabilityComposition.ps1` 10/10 PASS |
 | 验收脚本覆盖 A1–D4 | 100% | **43 PASS / 0 FAIL / 0 SKIP**（D2c 由 #840 转 PASS；C0–C4、D1–D4、A1–A5、P4、GIF 全 PASS） | P5 + A/B 流 | `.xxx/logs/acceptance/20261204-012132/summary.md` |

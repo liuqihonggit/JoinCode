@@ -1,0 +1,20 @@
+# 服务零件分类 — Core.* 长尾（15 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+schema: 1
+default: enabled
+parts:
+  - id: service/IAgentPermissionManager
+  - id: service/IAgentToolRestrictions
+  - id: service/IAwaySummaryService
+  - id: service/IExceptionService
+  - id: service/IInteractiveService
+  - id: service/IPlanModeManager
+  - id: service/IPlanService
+  - id: service/IPluginCommandRegistry
+  - id: service/IPluginHotReloader
+  - id: service/IPluginManager
+  - id: service/IRemotePolicyService
+  - id: service/IResourceReferenceGraph
+  - id: service/ISshSessionManager
+  - id: service/IToolFilterPolicy
+  - id: service/PollConfigManager

@@ -1,0 +1,23 @@
+# 服务零件分类 — Services.* 长尾（18 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+schema: 1
+default: enabled
+parts:
+  - id: service/CodeIndexService
+  - id: service/IBuildQueueService
+  - id: service/ICacheService
+  - id: service/IForegroundTaskRegistry
+  - id: service/INotebookService
+  - id: service/INotificationService
+  - id: service/IOAuthClient
+  - id: service/IPkceGenerator
+  - id: service/IPreventSleepService
+  - id: service/IProgressiveDisclosure
+  - id: service/ISystemActuatorRegistry
+  - id: service/ITodoService
+  - id: service/ITokenRefreshScheduler
+  - id: service/ITokenStorage
+  - id: service/IUserInteractionService
+  - id: service/IVoiceService
+  - id: service/LspIntegration
+  - id: service/VoiceOptions

@@ -1,0 +1,23 @@
+# 服务零件分类 — Infrastructure.* 长尾（18 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+schema: 1
+default: enabled
+parts:
+  - id: service/IAgentNotificationQueue
+  - id: service/IBatchDownloader
+  - id: service/IClockService
+  - id: service/ICrashSnapshotStore
+  - id: service/IDebugLogBuffer
+  - id: service/IDownloader
+  - id: service/IEntityReaper
+  - id: service/IGitStatusCache
+  - id: service/IHttpClientProvider
+  - id: service/IImageStore
+  - id: service/INetworkConnectivityService
+  - id: service/IPasteStore
+  - id: service/IPendingConfirmationQueue
+  - id: service/IRepositoryCache
+  - id: service/ISessionEnvVars
+  - id: service/IShellProcessWatchdog
+  - id: service/IShellToolGateService
+  - id: service/ReaperScheduler

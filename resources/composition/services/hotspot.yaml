@@ -1,0 +1,29 @@
+# 服务零件清单 — hotspot 域（P2d 第三批 / TASK167 §7.4）
+#
+# 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
+# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+#
+# 归属: P2d 服务分类第三批  契约: service
+# 范围判定: implementation 命名空间全部是 Infrastructure.HotSpot.*，源码全部位于
+#           modules/abstractions/infrastructure_hot_spot。注意不能按 Infrastructure.* 前缀切片 ——
+#           那个前缀下还有 IO / Cache / Shell / Housekeeping 等别的域。
+# 纪律: 同一 service id 不得跨文件重复（同一零件只能有一条配置，否则生效值取决于加载顺序）
+schema: 1
+default: enabled
+parts:
+  - id: service/IAutoRebaseService
+  - id: service/ICallSiteFinder
+  - id: service/ICaptainDispatchGuard
+  - id: service/IContractChangeBroadcaster
+  - id: service/IContractChangeNotificationRouter
+  - id: service/IDeferredMailService
+  - id: service/IHotFileDetector
+  - id: service/IHotFileWatchdog
+  - id: service/IHotSpotResolutionPolicy
+  - id: service/IHotSpotSpawnIntegration
+  - id: service/IHotSpotTracker
+  - id: service/IIntentCollector
+  - id: service/IIntentReporter
+  - id: service/IMergeQueueService
+  - id: service/ITaskTableGenerator
+  - id: service/IWorktreeDecisionPolicy

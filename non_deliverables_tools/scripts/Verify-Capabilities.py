@@ -7,15 +7,17 @@
   2. capabilities.yaml 的 context 字段必须是 EngineServiceContext 的真实属性
   3. capabilities.yaml 的 plugin 字段必须指向 plugins.yaml 已登记的插件
   4. plugins.yaml 的插件 id/type ↔ CapabilityPluginCatalog.cs 的静态工厂（双向）
-  5. capabilities.yaml 的 services 绑定：P2 服务目录未启用时打 [SKIP]，不静默放过
+  5. capabilities.yaml 的 services 绑定：必须出现在 `--dump-nodes --json` 的 parts.services（编译期零件目录）
 
 用法: python non_deliverables_tools/scripts/Verify-Capabilities.py
 退出码: 0 全通过 / 1 有漂移。
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import re
+import subprocess
 import sys
 
 import yaml
@@ -27,7 +29,7 @@ CAPABILITY_NODES = REPO / "modules/composition/composition/node_registry/capabil
 CONTEXT_CS = REPO / "modules/apps/engine/session/EngineServiceContext.cs"
 CATALOG_CS = REPO / "modules/apps/engine/app/modules/CapabilityPluginCatalog.cs"
 BASE_PROFILE = REPO / "resources/profiles/base.yaml"
-SERVICE_DIR = REPO / "resources/composition/services"
+JCC = REPO / "artifacts/bin/JoinCode/Debug/net10.0/jcc.exe"
 
 
 def fail(message: str) -> None:
@@ -65,6 +67,53 @@ def parse_catalog() -> dict[str, str]:
     return {match.group(1): match.group(3) for match in matches}
 
 
+def load_profile_capability_nodes() -> set[str]:
+    """跨 base.yaml 与其 includes-files 分片收集 capabilities 消费点节点。
+
+    P0 起 profile 按域分片（ADR 0178 D2），capabilities 消费点落在 base/tools.yaml；
+    只读 base.yaml 会把整份能力清单误判成「profile 没有声明」。
+    """
+    base = load_yaml(BASE_PROFILE)
+    files = [BASE_PROFILE]
+    for relative in base.get("includes-files") or []:
+        fragment = REPO / "resources/profiles" / relative
+        if not fragment.exists():
+            fail(f"base.yaml 的 includes-files 指向不存在的分片: {relative}")
+        files.append(fragment)
+
+    ids: set[str] = set()
+    for path in files:
+        consumers = load_yaml(path).get("consumers") or {}
+        config = consumers.get("capabilities") or {}
+        nodes = config.get("nodes") if isinstance(config, dict) else config
+        for node in nodes or []:
+            if isinstance(node, dict) and node.get("id"):
+                ids.add(node["id"])
+    return ids
+
+
+def load_service_ids_from_dump() -> set[str] | None:
+    """用 `--dump-nodes --json` 的 parts.services 校验服务零件是否真实存在。
+
+    P2 的服务清单 `default: enabled + parts: []` 只写例外，无法从 YAML 反推全集；
+    编译期零件目录（P0 生成）才是「YAML 里写的 service/IXxx 有没有实现」的判据。
+    jcc.exe 不存在时返回 None（由调用方打 SKIP）。
+    """
+    if not JCC.exists():
+        return None
+    proc = subprocess.run(
+        [str(JCC), "--dump-nodes", "--json"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+    )
+    if proc.returncode != 0:
+        fail(f"jcc --dump-nodes --json 退出码 {proc.returncode}: {proc.stderr[-500:]}")
+    try:
+        report = json.loads(proc.stdout)
+    except json.JSONDecodeError as ex:
+        fail(f"dump 输出不是合法 JSON: {ex}")
+    return {service["id"] for service in (report.get("parts") or {}).get("services") or []}
+
+
 def main() -> int:
     for path in (CAPABILITY_YAML, PLUGIN_YAML, CAPABILITY_NODES, CONTEXT_CS, CATALOG_CS, BASE_PROFILE):
         if not path.exists():
@@ -72,7 +121,6 @@ def main() -> int:
 
     capabilities = load_yaml(CAPABILITY_YAML).get("capabilities") or []
     plugins = load_yaml(PLUGIN_YAML).get("plugins") or []
-    profile = load_yaml(BASE_PROFILE)
     node_ids = parse_capability_nodes()
     context_fields = parse_context_properties()
     catalog = parse_catalog()
@@ -92,12 +140,9 @@ def main() -> int:
         fail(f"CapabilityNodes 有节点但 capabilities.yaml 未登记: {', '.join(node_without_yaml)}；"
              "处置: 补进 capabilities.yaml（否则插件/上下文门控无法从 YAML 看出）。")
 
-    profile_caps = set(
-        node.get("id")
-        for node in ((profile.get("consumers") or {}).get("capabilities") or {}).get("nodes") or []
-    )
+    profile_caps = load_profile_capability_nodes()
     if profile_caps != capability_set:
-        fail("profile base.yaml 的 capabilities 消费点与 capabilities.yaml 不一致: "
+        fail("profile capabilities 消费点（含分片）与 capabilities.yaml 不一致: "
              f"profile-only={sorted(profile_caps - capability_set)} "
              f"yaml-only={sorted(capability_set - profile_caps)}")
 
@@ -138,19 +183,17 @@ def main() -> int:
         if referenced and referenced not in plugin_set:
             fail(f"能力 '{capability.get('id')}' 声明的插件 '{referenced}' 未在 plugins.yaml 登记")
 
-    # 5. services 绑定（P2 目录未启用时显式 SKIP，不静默）
+    # 5. services 绑定对照编译期零件目录（P0/P2 已交付：dump 的 parts.services 是唯一判据）
     bound = sorted({s for c in capabilities for s in (c.get("services") or [])})
     if bound:
-        if not SERVICE_DIR.exists():
-            print(f"[SKIP] P2 服务目录未启用（{SERVICE_DIR.relative_to(REPO)} 不存在）— "
-                  f"{len(bound)} 条 service 绑定仅作声明，待 P2 合并后校验")
+        service_ids = load_service_ids_from_dump()
+        if service_ids is None:
+            print("[SKIP] 找不到 jcc.exe（先构建 modules/apps/cli），services 绑定未校验")
         else:
-            service_ids: set[str] = set()
-            for path in SERVICE_DIR.glob("*.yaml"):
-                service_ids.update(re.findall(r'^\s*-\s*id:\s*(\S+)\s*$', path.read_text(encoding="utf-8"), re.M))
             missing_services = sorted(set(bound) - service_ids)
             if missing_services:
-                fail(f"services 绑定在 P2 服务目录中不存在: {', '.join(missing_services)}")
+                fail(f"services 绑定在编译期零件目录中不存在: {', '.join(missing_services)}；"
+                     "处置: 修正 capabilities.yaml 的 service partId，或补齐对应 [Register]。")
 
     gated = sum(1 for p in plugins if p.get("capability"))
     print(f"[OK] 能力/插件清单一致: capabilities={len(capabilities)} "

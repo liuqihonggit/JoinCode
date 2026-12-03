@@ -12,7 +12,8 @@ schema: 1
 capabilities:
   - id: goal
     summary: "目标分解与执行调度"
-    services: ["service/IGoalEngine", "service/IGoalRegistry"]
+    # IGoalEngine/IGoalRegistry 属手写 DI 注册（见 manual-services.yaml 台账），没有 [Register] 零件 ID 可绑。
+    services: []
     context: [GoalEngine, GoalRegistry]
   - id: todo
     summary: "待办事项增删改查与进度跟踪"
@@ -32,7 +33,8 @@ capabilities:
     context: [MemoryManagementService]
   - id: dream
     summary: "Dream 后台整理任务"
-    services: ["service/IDreamTaskRegistry"]
+    # IDreamTaskRegistry 由 DreamPlugin 运行期注册（手写注册台账内），无静态零件 ID。
+    services: []
     context: [DreamTaskRegistry]
     plugin: dream
   - id: code-index

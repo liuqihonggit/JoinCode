@@ -780,48 +780,67 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
         sb.AppendLine("        if (cancellationToken.IsCancellationRequested)");
         sb.AppendLine("            return;");
         sb.AppendLine();
-        sb.AppendLine($"        {handler.FullyQualifiedName}? handler;");
-        sb.AppendLine("        try");
-        sb.AppendLine("        {");
-        sb.AppendLine($"            handler = serviceProvider.GetService<{handler.FullyQualifiedName}>();");
-        sb.AppendLine("        }");
-        sb.AppendLine("        catch (InvalidOperationException __ex)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            // ObjectDisposedException : InvalidOperationException —— 退出竞态，不是缺依赖。");
-        sb.AppendLine("            // 把两者混在一起报「依赖服务未注册」，用户会拿着一堆假故障去查配置（真机实测 45 组噪音）。");
-        sb.AppendLine("            if (__ex is ObjectDisposedException || cancellationToken.IsCancellationRequested)");
-        sb.AppendLine("            {");
-        sb.AppendLine($"                logger?.LogDebug(\"  ⊙ {handler.DisplayName}: 宿主已开始关闭，跳过注册\");");
-        sb.AppendLine("                return;");
-        sb.AppendLine("            }");
-        sb.AppendLine();
-        sb.AppendLine("            if (optional)");
-        sb.AppendLine($"                logger?.LogDebug(\"  ⊙ {handler.DisplayName}: 依赖服务未注册，已跳过\");");
-        sb.AppendLine("            else");
-        sb.Append("                logger?.LogWarning($\"  ✗ ").Append(handler.DisplayName).Append(": 依赖服务未注册 — {__ex.Message}\");").AppendLine();
-        sb.AppendLine("            return;");
-        sb.AppendLine("        }");
-        sb.AppendLine();
-        sb.AppendLine("        if (handler == null)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            if (optional)");
-        sb.AppendLine($"                logger?.LogDebug(\"  \u25CB {handler.DisplayName}: 服务未注册，已跳过\");");
-        sb.AppendLine("            else");
-        sb.AppendLine($"                logger?.LogWarning(\"  \u2717 {handler.DisplayName}: 服务未注册\");");
-        sb.AppendLine("            return;");
-        sb.AppendLine("        }");
-        sb.AppendLine();
-        sb.AppendLine();
 
-        foreach (var tool in handler.Tools) {
-            GenerateToolRegistration(sb, handler, tool);
+        // handler 实例的解析策略：
+        //   optional → 仍急切解析：注册期必须知道「服务在不在」才能决定是否对外宣告该工具。
+        //   其余      → 懒解析：启动路径只登记描述符，handler 及其依赖链推迟到工具真正被调用。
+        //
+        // 为什么必须用 object + 局部函数，而不是直接写 `T? handler;`：
+        //   JIT 编译一个方法时，会解析其方法体里出现的全部类型令牌。只要该方法体内出现 handler 类型
+        //   （局部变量声明、泛型实参、强转都算），该类型所在程序集就会在**注册期**被加载，紧接着
+        //   CLR 还要解析它的整条构造函数依赖链 —— 373 个 handler 全量实例化实测占启动 568ms，
+        //   冷态下还要叠加每个程序集的首次读盘与 JIT。
+        //   把类型引用关进局部函数（首次调用才 JIT）后，注册方法体里只剩 object/IServiceProvider，
+        //   启动时不再触发这 373 次加载。
+        if (handler.Optional) {
+            sb.AppendLine($"        {handler.FullyQualifiedName}? handler;");
+            sb.AppendLine("        try");
+            sb.AppendLine("        {");
+            sb.AppendLine($"            handler = serviceProvider.GetService<{handler.FullyQualifiedName}>();");
+            sb.AppendLine("        }");
+            sb.AppendLine("        catch (InvalidOperationException __ex)");
+            sb.AppendLine("        {");
+            sb.AppendLine("            // ObjectDisposedException : InvalidOperationException —— 退出竞态，不是缺依赖。");
+            sb.AppendLine("            // 把两者混在一起报「依赖服务未注册」，用户会拿着一堆假故障去查配置（真机实测 45 组噪音）。");
+            sb.AppendLine("            if (__ex is ObjectDisposedException || cancellationToken.IsCancellationRequested)");
+            sb.AppendLine("            {");
+            sb.AppendLine($"                logger?.LogDebug(\"  ⊙ {handler.DisplayName}: 宿主已开始关闭，跳过注册\");");
+            sb.AppendLine("                return;");
+            sb.AppendLine("            }");
+            sb.AppendLine();
+            sb.AppendLine("            logger?.LogDebug(\"  ⊙ " + EscapeString(handler.DisplayName) + ": 依赖服务未注册，已跳过\");");
+            sb.AppendLine("            return;");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("        if (handler == null)");
+            sb.AppendLine("        {");
+            sb.AppendLine($"            logger?.LogDebug(\"  \u25CB {handler.DisplayName}: 服务未注册，已跳过\");");
+            sb.AppendLine("            return;");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine();
+
+            foreach (var tool in handler.Tools) {
+                GenerateToolRegistration(sb, handler, tool, "handler");
+            }
+        } else {
+            sb.AppendLine("        // 懒解析：注册期只登记描述符；handler 类型引用被关在 Lazy 工厂里，首次调用才 JIT。");
+            sb.AppendLine("        // Lazy（ExecutionAndPublication）保证并发工具调用只解析一次，不会因竞态造出两个实例。");
+            sb.AppendLine($"        var __handler = new Lazy<object>(() => serviceProvider.GetService<{handler.FullyQualifiedName}>()");
+            sb.AppendLine($"            ?? throw new InvalidOperationException(\"{EscapeString(handler.DisplayName)} 的 handler 未在 DI 中注册\"));");
+            sb.AppendLine();
+
+            foreach (var tool in handler.Tools) {
+                GenerateToolRegistration(sb, handler, tool, $"(({handler.FullyQualifiedName})__handler.Value)");
+            }
         }
 
         sb.AppendLine($"        logger?.LogInformation(\"  \u2713 {handler.DisplayName}: {handler.Tools.Count} 个\");");
         sb.AppendLine("    }");
     }
 
-    private static void GenerateToolRegistration(StringBuilder sb, HandlerInfo handler, ToolMethodInfo tool) {
+    /// <param name="handlerExpr">调用 handler 方法的表达式 — 急切路径为 <c>handler</c>，懒解析路径为解析调用。</param>
+    private static void GenerateToolRegistration(StringBuilder sb, HandlerInfo handler, ToolMethodInfo tool, string handlerExpr) {
         sb.AppendLine("        {");
         sb.AppendLine($"            var __schema = new ToolSchema");
         sb.AppendLine("            {");
@@ -911,7 +930,7 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
         }
 
         sb.AppendLine($"            handlers.Add(new DelegateToolHandler(\"{tool.Name}\", \"{EscapeString(tool.Description)}\", __schema,");
-        sb.AppendLine($"                async (__name, args, ct, onProgress) => await handler.{tool.MethodName}({argsList}),");
+        sb.AppendLine($"                async (__name, args, ct, onProgress) => await {handlerExpr}.{tool.MethodName}({argsList}),");
         var effectiveKind = tool.Kind ?? handler.Kind;
         var effectiveGroupName = tool.GroupName ?? handler.GroupName;
         var groupNameArg = effectiveGroupName is not null ? $"\"{EscapeString(effectiveGroupName)}\"" : "null";

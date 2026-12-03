@@ -1085,6 +1085,148 @@ class Program {
         return null;
     }
 
+    /// <summary>hub 的启动路径，以及它是否是「离开构建输出」的稳定副本。</summary>
+    private readonly record struct HubLaunch(string Path, bool IsStableCopy);
+
+    /// <summary>
+    /// 解析 jcchub 的实际启动路径 — 开发布局下先固化到不随构建重建的稳定目录。
+    /// <para>
+    /// 为什么不能直连构建输出跑常驻 hub：
+    /// ① 常驻 hub 加载并锁定 178 个 DLL，`dotnet build` 复制同名文件直接失败
+    ///    （真机：MSB3027「文件被 jcchub(28904) 锁定」，重试 10 次后构建中断，整个仓库编不出来）；
+    /// ② 每次重建后常驻 hub 都是旧版本，只能杀掉重启，于是「Hub 冷启动 1.7s」被反复支付 ——
+    ///    这是 `jcc -p` 在开发机上忽快忽慢的主因。
+    /// 固化到 %LOCALAPPDATA%\jcc\hub\{指纹}\ 后，指纹不变就一直复用同一个常驻 hub。
+    /// </para>
+    /// </summary>
+    private static HubLaunch ResolveHubLaunchPath(string hubExePath) {
+        var hubDir = Path.GetDirectoryName(hubExePath);
+        if (hubDir is null)
+            return new HubLaunch(hubExePath, false);
+
+        // 发布布局（安装目录）：不会被重建，也没有文件锁问题 —— 直接跑
+        if (!IsBuildOutputLayout(hubDir))
+            return new HubLaunch(hubExePath, false);
+
+        try {
+            var target = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "jcc", "hub", ComputeHubFingerprint(hubDir));
+            var targetExe = Path.Combine(target, "jcchub.exe");
+
+            if (!File.Exists(targetExe))
+                MaterializeHubCopy(hubDir, target);
+
+            return new HubLaunch(targetExe, true);
+        } catch (Exception ex) {
+            // 复制失败退回构建输出 —— 慢一点、可能锁文件，但绝不因此让 jcc 起不来
+            Diag.WriteLine($"[HUB] 稳定目录准备失败，退回构建输出: {ex.Message}");
+            return new HubLaunch(hubExePath, false);
+        }
+    }
+
+    /// <summary>
+    /// 把构建输出里的 hub 复制进稳定目录，并清理旧指纹副本。
+    /// <para>
+    /// 拆成独立方法是为了把 <see cref="ResolveHubLaunchPath"/> 的 if 嵌套压回 2 层（JCC1009）。
+    /// </para>
+    /// </summary>
+    private static void MaterializeHubCopy(string sourceDir, string targetDir) {
+        Directory.CreateDirectory(targetDir);
+        foreach (var file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.TopDirectoryOnly)) {
+            var dest = Path.Combine(targetDir, Path.GetFileName(file));
+            if (!File.Exists(dest))
+                File.Copy(file, dest, overwrite: false);
+        }
+
+        Diag.WriteLine($"[HUB] 已固化 hub 副本: {targetDir}");
+
+        // 清掉旧指纹的副本（每个 18MB，不清理会越堆越多）。
+        // 仍被旧 hub 占用的目录删不掉，记录后忽略 —— 下次运行还会再试。
+        var root = Path.GetDirectoryName(targetDir);
+        if (root is null)
+            return;
+
+        foreach (var stale in Directory.EnumerateDirectories(root)) {
+            if (string.Equals(stale, targetDir, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            try {
+                Directory.Delete(stale, recursive: true);
+            } catch (IOException ex) {
+                Diag.WriteLine($"[HUB] 旧副本仍被占用，跳过删除 {stale}: {ex.Message}");
+            } catch (UnauthorizedAccessException ex) {
+                Diag.WriteLine($"[HUB] 旧副本无权限删除，跳过 {stale}: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 判断目录是否为构建输出（会被 `dotnet build` 覆盖）。
+    /// <para>
+    /// 不能用「hub 与 jcc 是否同目录」来判：开发布局里 jcchub.exe 也会被复制进 JoinCode 的输出目录，
+    /// 同目录反而正是最需要固化的情况（否则常驻 hub 锁住 DLL，构建直接失败）。
+    /// </para>
+    /// </summary>
+    private static bool IsBuildOutputLayout(string dir) {
+        var normalized = dir.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        var sep = Path.DirectorySeparatorChar;
+
+        // 本仓库构建输出：<repo>\artifacts\bin\<Project>\<Config>\<TFM>\
+        if (normalized.Contains($"{sep}artifacts{sep}bin{sep}", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // 默认布局：<repo>\<Project>\bin\<Config>\<TFM>\
+        return normalized.Contains($"{sep}bin{sep}Debug{sep}", StringComparison.OrdinalIgnoreCase)
+            || normalized.Contains($"{sep}bin{sep}Release{sep}", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// hub 目录指纹 — DLL 数量 + 最大写入时间。构建产物一换指纹就变，旧副本自动失效。
+    /// </summary>
+    private static string ComputeHubFingerprint(string hubDir) {
+        var maxTicks = 0L;
+        var count = 0;
+        foreach (var file in new DirectoryInfo(hubDir).EnumerateFiles("*.dll")) {
+            count++;
+            var ticks = file.LastWriteTimeUtc.Ticks;
+            if (ticks > maxTicks)
+                maxTicks = ticks;
+        }
+
+        return $"{count:x}-{maxTicks:x}";
+    }
+
+    /// <summary>
+    /// 退掉与当前构建不一致的常驻 hub — 否则 3457 被旧进程占着，调试时拿到的是上一次构建的行为。
+    /// </summary>
+    private static void RetireStaleHub(string? expectedDir) {
+        if (expectedDir is null)
+            return;
+
+        var expected = Path.GetFullPath(expectedDir).TrimEnd(Path.DirectorySeparatorChar);
+        foreach (var process in Process.GetProcessesByName("jcchub")) {
+            using (process) {
+                try {
+                    var path = process.MainModule?.FileName;
+                    if (path is null)
+                        continue;
+
+                    var dir = Path.GetDirectoryName(path);
+                    if (dir is not null
+                        && string.Equals(Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar), expected, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    Diag.WriteLine($"[HUB] 退掉旧构建的常驻 hub: {path}");
+                    process.Kill(entireProcessTree: true);
+                    process.WaitForExit(3000);
+                } catch (Exception ex) {
+                    Diag.WriteLine($"[HUB] 退掉旧 hub 失败: {ex.Message}");
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// ADR 0155: 确保 jcchub.exe 已启动 — 检测端口 3457，没有服务则拉起独立进程。
     /// 固定端口 3457，不需要环境变量控制。一切默认。
@@ -1096,9 +1238,6 @@ class Program {
 
         const string hubEndpoint = "http://localhost:3457";
 
-        if (await IsHubServerRunningAsync(hubEndpoint).ConfigureAwait(false))
-            return;
-
         var hubExePath = FindHubExecutable();
         if (hubExePath is null) {
             // 同上：没有 jcchub.exe 不是错误，只有「需要 Hub 又连不上」时才由上层报错并给指引
@@ -1106,33 +1245,43 @@ class Program {
             return;
         }
 
+        var launch = ResolveHubLaunchPath(hubExePath);
+
+        // 旧构建的常驻 hub 必须先退场：它占着 3457，本进程的探测就会认为「Hub 可用」，
+        // 于是你以为在调新代码，实际跑的是上一次构建的进程。开发布局下才做，发布布局不存在这个问题。
+        if (launch.IsStableCopy)
+            RetireStaleHub(Path.GetDirectoryName(launch.Path));
+
+        if (await IsHubServerRunningAsync(hubEndpoint).ConfigureAwait(false))
+            return;
+
         try {
+            // 为什么用 ShellExecute 语义（UseShellExecute=true）而不是 CreateProcess + 重定向：
+            // RedirectStandardOutput 只替换子进程自己的 stdout/stderr 槽位，CreateProcess(bInheritHandles=TRUE)
+            // 仍会把调用方的标准句柄复制一份进子进程句柄表。hub 是常驻进程，那份副本直到 hub 退出才释放，
+            // 于是任何「等管道 EOF」的调用方都会一直阻塞：PowerShell 管道、Node SDK spawn 收输出、CI 日志采集。
+            // 真机复现：hub 不在时首跑（需要现拉 hub）挂住 10 分钟以上，hub 已在时同一条命令 558ms。
+            // ShellExecuteEx 不传 bInheritHandles，子进程不持有调用方任何句柄，根因消除。
             var psi = new ProcessStartInfo {
-                FileName = hubExePath,
-                WorkingDirectory = Path.GetDirectoryName(hubExePath) ?? AppContext.BaseDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                // 子进程不得继承调用方的 stdout/stderr：否则 `jcc ... > log`、管道捕获与测试夹具
-                // 永远等不到 EOF（hub 常驻一直握着句柄），表现为 jcc 跑完却「挂住」。
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
+                FileName = launch.Path,
+                WorkingDirectory = Path.GetDirectoryName(launch.Path) ?? AppContext.BaseDirectory,
+                UseShellExecute = true,
+                // ShellExecute 语义下 CreateNoWindow 被忽略，隐藏窗口靠 WindowStyle。
+                WindowStyle = ProcessWindowStyle.Hidden,
             };
 
-            // 所有权转移到静态字段：进程本身要常驻，句柄与重定向流不能随方法返回释放
+            // 所有权转移到静态字段：进程本身要常驻，句柄不能随方法返回释放
             // （JCC9305 要求可释放对象有明确归宿，这里是有意持有到进程退出）。
             _hubProcess = Process.Start(psi);
-            var process = _hubProcess;
-            if (process is null) {
+            if (_hubProcess is null) {
                 Console.Error.WriteLine("[HUB] 无法启动 jcchub.exe");
                 return;
             }
 
-            // 后台泵空子进程输出（只丢弃）——同时避免重定向管道写满后阻塞 hub。
-            _ = DiscardOutputAsync(process.StandardOutput);
-            _ = DiscardOutputAsync(process.StandardError);
-
-            for (var i = 0; i < 30; i++) {
-                await Task.Delay(200).ConfigureAwait(false);
+            // 轮询节奏：前 1s 每 25ms 一次（hub 通常在 200ms~2s 内就绪，200ms 的旧节奏光采样就白扔最多 200ms），
+            // 之后退到 100ms。总预算仍是 6s，行为和以前一致。
+            for (var i = 0; i < 90; i++) {
+                await Task.Delay(i < 40 ? 25 : 100).ConfigureAwait(false);
                 if (await IsHubServerRunningAsync(hubEndpoint).ConfigureAwait(false)) {
                     Console.Error.WriteLine($"[HUB] AgentHubServer 已启动 — {hubEndpoint}");
                     return;
@@ -1142,16 +1291,6 @@ class Program {
             Console.Error.WriteLine("[HUB] jcchub.exe 启动超时（6s），继续执行");
         } catch (Exception ex) {
             Console.Error.WriteLine($"[HUB] 启动 jcchub.exe 失败: {ex.Message}");
-        }
-    }
-
-    /// <summary>后台泵空子进程输出并丢弃 — 断开句柄继承，避免调用方等不到 EOF。</summary>
-    /// <param name="reader">子进程输出流。</param>
-    private static async Task DiscardOutputAsync(StreamReader reader) {
-        try {
-            await reader.ReadToEndAsync().ConfigureAwait(false);
-        } catch (Exception ex) {
-            Diag.WriteLine($"[HUB] 丢弃子进程输出失败: {ex.Message}");
         }
     }
 

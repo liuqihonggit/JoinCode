@@ -10,8 +10,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 $rootDir = Split-Path $PSScriptRoot -Parent
-$mainProject = "$rootDir\src\JoinCode\JoinCode.csproj"
-$dreamProject = "$rootDir\plugins\Dream\Dream.csproj"
+# 路径随 ADR-0149 的目录重组搬过：src/JoinCode → modules/apps/cli。
+# Dream 已改为 JoinCode 的 ProjectReference（进程内插件），不再有独立 exe 需要单独发布。
+$mainProject = "$rootDir\modules\apps\cli\JoinCode.csproj"
+$hubProject = "$rootDir\modules\services\hub\Hub.csproj"
+
+if (-not (Test-Path $mainProject)) {
+    Write-Host "找不到主项目: $mainProject" -ForegroundColor Red
+    exit 1
+}
 
 if (-not $OutputDir) {
     $OutputDir = "$rootDir\publish\$Runtime"
@@ -51,20 +58,23 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-Write-Host "=== Step 2: Publish dream (NativeAOT) ===" -ForegroundColor Cyan
-$dreamOutputDir = Join-Path $OutputDir "plugins"
-$dreamArgs = @(
-    $dreamProject,
+Write-Host "=== Step 2: Publish jcchub (NativeAOT, 与 jcc 同目录) ===" -ForegroundColor Cyan
+# 为什么必须一起发：JoinCode.csproj 对 Hub 是 ReferenceOutputAssembly=false，
+# 只会把它编出来但不会带进 jcc 的发布目录。而 Program.FindHubExecutable 只查
+# 「jcc.exe 同目录」和「开发 artifacts/bin/Hub 布局」两处 —— 少了这一步，干净机器上
+# 首次 `jcc -p` 会直接报「Hub 服务不可达」并 exit=1（真机复现：exit=1 / 3116ms）。
+$hubArgs = @(
+    $hubProject,
     "-c", "Release",
     "-r", $Runtime,
-    "-o", $dreamOutputDir,
+    "-o", $OutputDir,
     "--nologo"
 ) + $commonPublishProps
-if ($cpuArg) { $dreamArgs += $cpuArg }
-& dotnet publish @dreamArgs
+if ($cpuArg) { $hubArgs += $cpuArg }
+& dotnet publish @hubArgs
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "FAILED: publish dream" -ForegroundColor Red
+    Write-Host "FAILED: publish jcchub" -ForegroundColor Red
     exit 1
 }
 
@@ -79,9 +89,9 @@ if ($removedCount -gt 0) {
 }
 
 $exeName = if ($Runtime.StartsWith("win-")) { "jcc.exe" } else { "jcc" }
-$dreamExeName = if ($Runtime.StartsWith("win-")) { "dream.exe" } else { "dream" }
 $exePath = Join-Path $OutputDir $exeName
-$dreamExePath = Join-Path $dreamOutputDir $dreamExeName
+$hubExeName = if ($Runtime.StartsWith("win-")) { "jcchub.exe" } else { "jcchub" }
+$hubExePath = Join-Path $OutputDir $hubExeName
 
 $allOk = $true
 
@@ -90,16 +100,17 @@ if (Test-Path $exePath) {
     $sizeMB = [math]::Round($fileInfo.Length / 1MB, 2)
     Write-Host "  jcc    : $exePath ($sizeMB MB)" -ForegroundColor Green
 } else {
-    Write-Host "  WARNING: jcc not found at $exePath" -ForegroundColor Yellow
+    Write-Host "  ERROR: jcc not found at $exePath" -ForegroundColor Red
     $allOk = $false
 }
 
-if (Test-Path $dreamExePath) {
-    $fileInfo = Get-Item $dreamExePath
-    $sizeMB = [math]::Round($fileInfo.Length / 1MB, 2)
-    Write-Host "  dream   : $dreamExePath ($sizeMB MB)" -ForegroundColor Green
+# Hub 缺失是可运行性缺陷，不是「警告」：少了它，-p 在干净机器上必然 exit=1。
+if (Test-Path $hubExePath) {
+    $hubInfo = Get-Item $hubExePath
+    $hubSizeMB = [math]::Round($hubInfo.Length / 1MB, 2)
+    Write-Host "  jcchub : $hubExePath ($hubSizeMB MB)" -ForegroundColor Green
 } else {
-    Write-Host "  WARNING: dream not found at $dreamExePath" -ForegroundColor Yellow
+    Write-Host "  ERROR: jcchub not found at $hubExePath — 该包在干净机器上无法启动会话" -ForegroundColor Red
     $allOk = $false
 }
 
@@ -110,9 +121,14 @@ Write-Host ""
 if ($allOk) {
     Write-Host "=== Publish completed successfully ===" -ForegroundColor Green
 } else {
-    Write-Host "=== Publish completed with warnings ===" -ForegroundColor Yellow
+    Write-Host "=== Publish FAILED: 产物不完整 ===" -ForegroundColor Red
 }
 Write-Host "  Total   : $totalSizeMB MB ($fileCount files)" -ForegroundColor Gray
+Write-Host ""
+if (-not $allOk) {
+    exit 1
+}
+Write-Host "  启动耗时门禁: .\scripts\bench-startup.ps1 -Exe `"$exePath`"" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "  To use globally, add to PATH:" -ForegroundColor Yellow
 Write-Host "    `$env:PATH += `";$OutputDir`"" -ForegroundColor White

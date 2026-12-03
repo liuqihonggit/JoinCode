@@ -1,0 +1,23 @@
+# 服务零件清单 — llm 域协议适配层（P2d 第五批 / TASK167 §7.4）
+#
+# 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
+# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+#
+# 归属: P2d 服务分类第五批  契约: service
+# 范围判定: implementation 命名空间全部落在 Api.LLM.*，源码位于
+#           modules/llm/core/adapters/llm（判据见 `jcc --dump-nodes --json` 的 parts.services）。
+#           同模块的 Core.Agents.*（Agent 协调层）不在本文件范围，另行分批登记；
+#           JoinCode.Llm.Plugins.LlmProvidersPlugin 的 service/IWorkflowPlugin 已归 telemetry.yaml。
+# 纪律: 同一 service id 不得跨文件重复（同一零件只能有一条配置，否则生效值取决于加载顺序）
+schema: 1
+default: enabled
+parts:
+  - id: service/AgnesProviderNode
+  - id: service/AnthropicProviderNode
+  - id: service/AzureProviderNode
+  - id: service/HubProviderNode
+  - id: service/IChatClient
+  - id: service/IProtocolQueryServiceNode
+  - id: service/JevProviderNode
+  - id: service/OpenAiCompatibleProviderNode
+  - id: service/ResponsesProviderNode

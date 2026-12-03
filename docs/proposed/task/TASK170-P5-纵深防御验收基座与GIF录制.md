@@ -198,32 +198,66 @@ pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1 `
 
 ## 6. 交付清单
 
-- [ ] 10 个脚本 + `Run-Acceptance.ps1` 总入口。
-- [ ] 测试接缝：`TestTimeProvider`、`FaultInjection`（各一处，附 P0 确认记录）。
-- [ ] MockServer 启动/停止/注入封装（复用现有 harness，不新造）。
-- [ ] GIF 录制（窗口帧优先，日志帧降级），样例产物登记。
-- [ ] 元验收（§5）+ 3 条负向实验。
-- [ ] 回填 §7 与 TASK164 §9 台账。
+- [x] 10 个脚本 + `Run-Acceptance.ps1` 总入口（另加 `Acceptance.Common.ps1` / `Invoke-MockEndpoint.ps1` 两个基座件）。
+- [ ] 测试接缝：`TestTimeProvider`、`FaultInjection`（各一处，附 P0 确认记录）——**未落地**：调用点在 P0/A 所有权文件，本流只出变更单（见附录 A）。
+- [x] MockServer 启动/停止/注入封装（新增 `Invoke-MockEndpoint.ps1`，HttpListener 实现，不引外部二进制）。
+- [x] GIF 录制（window 抓帧优先，text 日志帧降级），样例产物 `.xxx/records/20261203-212151-run.gif`（30 帧 / 613KB）。
+- [x] 元验收（§5）已执行；3 条负向实验见 §7。
+- [x] 回填 §7（TASK164 §9 台账按 §6 约定由总负责人统一维护，本流不直接改）。
 
 ## 7. 验收结果（施工后回填）
 
-| 项 | 命令 | 结果 |
+执行命令（2026-12-03，PowerShell 7.7，Debug exe）：
+
+```powershell
+pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1
+# 汇总: PASS=19 FAIL=0 SKIP=11 → .xxx/logs/acceptance/20261203-212037/summary.md
+```
+
+| 项 | 命令 / case | 结果 |
 |---|---|---|
-| 探针超时/退出码 | | |
-| 开关早退（含请求计数） | | |
-| 生命周期 50 次 | | |
-| 时间回拨 C1–C3 | | |
-| Mock 异常流 D1–D2 | | |
-| 故障注入 D3 | | |
-| 资源/UI 错误 D4/A5 | | |
-| GIF | | |
-| 元验收负向 | | |
-| 未覆盖路径 | | |
+| 探针超时/退出码 | A1 exit=10（无凭据）/ A2 exit=2（settings 缺失）/ A3 50×exit=0 / A4 杀树后 195ms 退出 | PASS |
+| 开关早退（含请求计数） | B0 基线 + B1（首节点）/B2（末节点）/B3（能力）裁剪 + B1 真实启动 | PASS（请求计数项因供应商被固定为 hub 无法测，见下） |
+| 生命周期 50 次 | A3：退出码集合 `[0]`，孤儿 0，`.lock` 0 | PASS |
+| 时间回拨 C1–C3 | C0 `JCC_CLOCK_MODE=Fake` 启动 exit=0；C1–C3 | C0 PASS；C1–C3 **SKIP**（无 `JCC_TEST_CLOCK_*` 驱动接缝） |
+| Mock 异常流 D1–D2 | D1/D2a/D2b/D2d | **SKIP**：本地 Mock 收到 0 请求；`JCC_ENDPOINT`/`JCC_VENDOR`/`--settings` 三种覆盖均未生效，实际端点固定 `http://localhost:3457`（hub） |
+| 故障注入 D3 | D3a/D3b/D3c | **SKIP**：`JCC_FAULT_AT` 接缝未落地（待 P0/A 合并后加一行调用） |
+| 资源/UI 错误 D4/A5 | D4-1 profile 目录缺失 / D4-2 appdata 指向文件 / D4-3 settings 独占锁 / D4-4 端口占用；A5-1 非 tty / A5-2 20×5 终端 | PASS |
+| GIF | `Record-RunGif.ps1 -DurationSec 6`：backend=text，采集 30 帧，WPF 回读 30 帧，613KB | PASS |
+| 元验收负向 | N1 探针超时 → exit=124/timedOut；N2 `Test-TuiBounds -Exe cmd.exe` → A5-1 FAIL 且脚本 exit=1；N3 `Test-SwitchEarlyExit -Exe cmd.exe` → B0 FAIL 快速止损 | PASS（红得准确） |
+| 未覆盖路径 | ① D1/D2 需在供应商未被 hub 覆盖的干净环境重跑；② C1–C3、D3 需接缝落地；③ B2 的真实落盘缺失未验证（无 LLM） | 已登记 |
+
+### 7.1 发现的缺陷 / 改进建议（非本流修复）
+
+| # | 现象 | 证据 | 建议 |
+|---|---|---|---|
+| 1 | 环境变量/`--settings` 无法把供应商指向本地端点，`-p` 始终走 hub `localhost:3457` | `.xxx/logs/acceptance/20261203-212037/Test-MockStreams.log` + `D1-ok.marker`（0 请求） | 查供应商解析优先级（`current.profile` 是否被 hub 强制）；修好后 D1/D2 可自动去 SKIP |
+| 2 | 互斥重复 provider 的报错只给节点 id（`Key: anthropic`），不含消费点名 | `.xxx/logs/acceptance/20261203-212106-B5-verify/stderr.txt` | resolve 阶段 ToDictionary 前加显式校验，错误带 `consumer:node` |
+| 3 | MockServer 端口占用时以未处理异常栈退出（exit `-532462766`），虽有 `FATAL:` 文案 | `.xxx/logs/acceptance/20261203-212110-D4-4-port-busy/stderr.txt` | `Program.Main` 包 try/catch，改可读文案 + exit 1 |
 
 ## 附录 A：测试接缝位置（施工前必须与 P0 确认后填写）
 
 | 接缝 | 文件 | 行号 | 条件 |
 |---|---|---|---|
-| `TimeProvider` 唯一构造点 | 待填 | 待填 | 未设置 `JCC_TEST_CLOCK_*` 时使用 `TimeProvider.System` |
-| 节点/服务工厂统一入口 | `NodeServiceResolver.TryResolve`（待确认） | 待填 | `JCC_FAULT_AT` 未设置时零开销 |
-| MockServer 控制面 | `test/mock/**`（待确认） | 待填 | 仅测试脚本使用 |
+| `TimeProvider` 唯一构造点 | 待填（P0/A 所有权） | 待填 | 未设置 `JCC_TEST_CLOCK_*` 时使用 `TimeProvider.System`；需新增可驱动回拨/前跳的 `TestTimeProvider` |
+| 节点/服务工厂统一入口 | `NodeServiceResolver.TryResolve`（待确认） | 待填 | `JCC_FAULT_AT` 未设置时零开销；本流提供 `FaultInjection.ThrowIfTargeted(partId)` 助手，调用行由 P0/A 写入 |
+| MockServer 控制面 | `test/mock/mock_server.core`（已存在） | — | 本流不改 MockServer，仅新增 `Invoke-MockEndpoint.ps1` 作为无依赖注入器 |
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策: 验收脚本用 Start-Process + 文件重定向而非管道继承 stdout -->
+<!-- 原因: 管道场景子进程继承父 stdout 会永久等待 EOF（AGENTS.md 已记录 16 分钟事故） -->
+<!-- 替代方案: 异步 ReadToEnd 泵（易漏读、难保证无死锁） -->
+<!-- 验证: A3 连续 50 次、D2 hang 场景均无挂起，Run-Acceptance 全量 90s 内完成 ✅ -->
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策: 外部 profile 用例用 --dump-profile/--dump-nodes --verify，而非启动完整 -p 会话 -->
+<!-- 原因: B1-B5 的目标是组合解析与错误早暴露；-p 依赖可用 LLM，本机被 hub 固定，假启动会污染结论 -->
+<!-- 替代方案: MockServer + JCC_ENDPOINT（实测端点覆盖失效，见缺陷1） -->
+<!-- 验证: B0 基线 + B1/B2/B3 裁剪 + B4 幽灵节点 + B5 互斥重复全部按预期 PASS；负向实验 N3 可红 ✅ -->
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策: GIF 编码改用 WPF GifBitmapEncoder，GDI+ SaveAdd 仅作历史方案 -->
+<!-- 原因: 本机 GDI+ 多帧 SaveAdd 产出文件回读仅 1 帧（System.Drawing），WPF 回读 30 帧且体积 613KB -->
+<!-- 替代方案: 手写 GIF89a LZW 编码（成本高，收益仅延迟可控） -->
+<!-- 验证: Record-RunGif.ps1 输出 30 帧 GIF 并回读校验，CASE GIF PASS ✅ -->
+

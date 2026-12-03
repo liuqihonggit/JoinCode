@@ -106,17 +106,17 @@ $result = [pscustomobject]@{
     stderrPath = $errPath
 }
 
+if ($PassThru) {
+    # 供其他脚本点源调用：只返回对象，避免污染管道。
+    return $result
+}
+
 "PROBE_RESULT " + ($result | ConvertTo-Json -Compress)
 
 if (-not $passed) {
     $stderr = if (Test-Path $errPath) { Get-Content $errPath -Raw -Encoding utf8 } else { "" }
     $tail = ($stderr -split "`n" | Select-Object -Last 30) -join "`n"
     if ($tail) { Write-Host "--- stderr tail ---`n$tail" }
-}
-
-if ($PassThru) {
-    $result
-    return
 }
 
 if ($timedOut) { exit 124 }

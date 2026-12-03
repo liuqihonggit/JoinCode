@@ -12,6 +12,9 @@ public sealed class JccEnvBuilder {
     /// <summary>
     /// 创建带默认值的 JccEnvBuilder
     /// 默认值: JCC_ENDPOINT/JCC_VENDOR/JCC_MODEL_ID/OPENAI_API_KEY/JCC_PERMISSION_MODE=bypass/JCC_API_TIMEOUT_MS=30000/JCC_LANGUAGE=zh
+    /// <para>JCC_ALLOW_DIRECT_FALLBACK=1：E2E 必须绕过 Hub 探测直连 MockServer，否则本机装了 jcchub 时
+    /// jcc 会优先走 Hub（localhost:3457）而忽略 JCC_VENDOR/JCC_ENDPOINT，断言全失败。CI 在 workflow 顶层
+    /// 设了它，本机没有 — 放到 builder 默认值里让两边行为一致，不再依赖外部环境。</para>
     /// </summary>
     /// <param name="vendor">LLM 供应商</param>
     /// <param name="mockServerPort">MockServer 监听端口</param>
@@ -36,6 +39,7 @@ public sealed class JccEnvBuilder {
         _env["JCC_APP_DATA_FOLDER"] = appDataFolder;
         _env["JCC_API_TIMEOUT_MS"] = "30000";
         _env["JCC_LANGUAGE"] = "zh";
+        _env["JCC_ALLOW_DIRECT_FALLBACK"] = "1";
     }
 
     private static (string ProviderValue, string ModelId, string ApiKeyEnvVar) ResolveVendor(VendorKind vendor) {

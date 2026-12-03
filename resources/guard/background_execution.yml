@@ -1,0 +1,24 @@
+# 后台执行策略 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/background_execution.yml 提供，加载器：BackgroundExecutionPolicyData
+# allowed_tools: 后台任务（async agent / fork / resume / Goal）允许的工具
+# denied_tools: 后台显式拒绝的工具（交互类工具在后台没有宿主可回答，必须拒绝而不是挂起）
+version: 1
+allowed_tools:
+  - "read"
+  - "write"
+  - "edit"
+  - "glob"
+  - "grep"
+  - "search_codebase"
+  - "bash"
+  - "notebook_edit"
+  - "web_fetch"
+  - "web_search"
+  - "todo_write"
+  - "skill"
+  - "tool_search"
+  - "enter_worktree"
+  - "exit_worktree"
+denied_tools:
+  - "ask_user_question"
+  - "confirm_action"

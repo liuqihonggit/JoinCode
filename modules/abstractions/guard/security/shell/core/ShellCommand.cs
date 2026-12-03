@@ -240,23 +240,14 @@ public sealed record ShellCommand {
     }
 
     private static bool DetectPowerShell(string command) {
-        var powerShellIndicators = new[]
-        {
-            ShellToolName.Powershell.ToValue(), "pwsh", "Invoke-", "Get-", "Set-", "New-", "Remove-",
-            "Write-", "Read-Host", "Select-Object", "Where-Object", "ForEach-Object"
-        };
-
-        return powerShellIndicators.Any(indicator =>
+        // 词表数据见 resources/guard/shell_detection.yml
+        return ShellDetectionData.Default.PowerShellIndicators.Any(indicator =>
             command.Contains(indicator, StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool DetectBash(string command) {
-        var bashIndicators = new[]
-        {
-            ShellToolName.Bash.ToValue(), "sh ", "#!/bin/bash", "#!/bin/sh", "echo ", "grep ", "awk ", "sed "
-        };
-
-        return bashIndicators.Any(indicator =>
+        // 词表数据见 resources/guard/shell_detection.yml
+        return ShellDetectionData.Default.BashIndicators.Any(indicator =>
             command.Contains(indicator, StringComparison.OrdinalIgnoreCase));
     }
 

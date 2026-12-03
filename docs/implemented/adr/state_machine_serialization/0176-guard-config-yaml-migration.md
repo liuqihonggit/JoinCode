@@ -519,3 +519,21 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. Guard.Security.Tests 1359、Guard.Config.Tests 1497、Guard.Hooks.Tests 654 全绿。
 4. 真机 `jcc.exe mcp_call bash {"command":"echo dead-code-archived"}` → exit 0（归档后真实产物加载正常）。
 
+### 后台执行策略与 Shell 检测词表 yml 化（2026-12-03）
+
+- `BackgroundExecutionPolicy.AllowedTools`（15 条）与 `DeniedTools`（2 条）→ `resources/guard/background_execution.yml` + `BackgroundExecutionPolicyData`（Abstractions.Guard，`JoinCode.Guard.background_execution.yml`）。
+- `ShellCommand.DetectPowerShell`（12 条）与 `DetectBash`（8 条）检测标记 → `resources/guard/shell_detection.yml` + `ShellDetectionData`（Abstractions.Guard，`JoinCode.Guard.shell_detection.yml`）。
+
+说明：工具名原为 `XxxToolNameEnumConstants` 编译期常量，迁移后使用 yml 中的枚举值字符串（`read`/`bash`/`ask_user_question` 等），加载器 fail-closed 校验缺表/空表/重复。评估后**不迁移**：`VcsDirectoryExclusions`（最低层 `abstractions_primitives_interfaces`，引入 YAML 解析会破坏分层，且为目录派生算法）、`BashPreCheckRegistry`（`Func` + `GeneratedRegex` 属逻辑，仅提示文案非规则数据）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `background_execution.yml`（15 + 2）+ `shell_detection.yml`（12 + 8）+ 两个加载器 | `BackgroundExecutionPolicy`（后台 agent/fork/resume 白名单与拒绝集合）；`ShellCommand.Parse`（命令类型判定） | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对原 C# 字面量（枚举常量按 `[EnumValue]` 折叠）与 yml → `allowed=15 denied=['ask_user_question', 'confirm_action'] powershell=12 bash=8 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/Abstractions.Guard.dll`：`AllowedTools.Count=15`、`DeniedTools.Count=2`、`PowerShellIndicators.Count=12`、`BashIndicators.Count=8`；两份内嵌资源均存在。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo final-tables-yml-ok"}` → exit 0，输出 `final-tables-yml-ok`。
+4. 回归：Abs.Guard.Tests 125、Guard.Security.Tests 1359、Guard.Config.Tests 1497、Guard.Hooks.Tests 654 全绿；JoinCode 编译 0 警告 0 错误。
+

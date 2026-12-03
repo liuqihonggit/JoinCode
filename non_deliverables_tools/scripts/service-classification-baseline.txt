@@ -1,4 +1,4 @@
 # 服务分类覆盖率基线（TASK167 P2d）——只增不减，由 Verify-ServiceClassification.py 读写。
 # 口径：services/*.yaml 里声明、且 `jcc --dump-nodes --json` 的 parts.services 里真实存在的 id 数。
 # 抬基线：python non_deliverables_tools/scripts/Verify-ServiceClassification.py --write
-classified=123
+classified=152

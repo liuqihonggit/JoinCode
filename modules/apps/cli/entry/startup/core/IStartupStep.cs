@@ -15,6 +15,14 @@ public sealed class StartupContext {
     public required CommandLineOptions Options { get; init; }
 
     /// <summary>
+    /// 是否非交互（<c>-p</c> / SDK / JSON 等一次性执行）— 由 NonInteractiveModeRunner 置位。
+    /// <para>
+    /// 用于跳过只对交互会话有意义的预热（如 CodeIndex 后台加载），避免为一次问答付 3s 启动成本。
+    /// </para>
+    /// </summary>
+    public bool IsNonInteractive { get; init; }
+
+    /// <summary>
     /// 主机实例 — 提供 DI 容器与服务解析
     /// </summary>
     public required IHost Host { get; init; }

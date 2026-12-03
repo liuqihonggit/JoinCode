@@ -49,7 +49,8 @@ internal static class NonInteractiveModeRunner {
             Config = config,
             Options = options,
             Host = host,
-            FileSystem = IO.FileSystem.FileSystemFactory.Create()
+            FileSystem = IO.FileSystem.FileSystemFactory.Create(),
+            IsNonInteractive = true
         };
 
         // 结构化输出模式: JSON/NDJSON 非交互模式下抑制 stdout 信息输出

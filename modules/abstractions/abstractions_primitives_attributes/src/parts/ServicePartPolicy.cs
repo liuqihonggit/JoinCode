@@ -12,26 +12,39 @@ namespace JoinCode.Abstractions.Parts;
 /// 逐个透传一个策略实例会把签名污染到每一处 <c>Add*AutoRegisteredServices</c>。
 /// 静态单例 + 「未加载=全开」的默认值把风险收在最小面。
 /// </para>
+/// <para>
+/// 并发模型：四张映射打包成一个不可变快照，加载时用 CAS 整体替换（JCC4008 零锁红线）。
+/// 读方只会看到某一代完整的快照，不会出现「Entries 已更新、Disabled 还是旧的」撕裂状态。
+/// </para>
 /// </summary>
 public static class ServicePartPolicy {
-    private static readonly object Gate = new();
-    private static readonly Dictionary<string, ServicePartEntry> Entries = new(StringComparer.Ordinal);
-    private static readonly HashSet<string> Disabled = new(StringComparer.Ordinal);
-    private static readonly Dictionary<string, global::JoinCode.Abstractions.Attributes.ServiceLifetime> Lifetimes = new(StringComparer.Ordinal);
-    private static bool _defaultEnabled = true;
-    private static int _overrideCount;
+    private sealed record Snapshot(
+        FrozenDictionary<string, ServicePartEntry> Entries,
+        FrozenSet<string> Disabled,
+        FrozenDictionary<string, global::JoinCode.Abstractions.Attributes.ServiceLifetime> Lifetimes,
+        bool DefaultEnabled,
+        bool Loaded) {
+        internal static readonly Snapshot Empty = new(
+            FrozenDictionary<string, ServicePartEntry>.Empty,
+            FrozenSet<string>.Empty,
+            FrozenDictionary<string, global::JoinCode.Abstractions.Attributes.ServiceLifetime>.Empty,
+            DefaultEnabled: true,
+            Loaded: false);
+    }
+
+    private static Snapshot _snapshot = Snapshot.Empty;
 
     /// <summary>是否已加载清单（未加载时 <see cref="IsEnabled"/> 恒 <see langword="true"/>）。</summary>
-    public static bool IsLoaded { get; private set; }
+    public static bool IsLoaded => Volatile.Read(ref _snapshot).Loaded;
 
     /// <summary>已加载条目的数量（含 enabled=true 的显式声明）。</summary>
-    public static int LoadedCount { get; private set; }
+    public static int LoadedCount => Volatile.Read(ref _snapshot).Entries.Count;
 
     /// <summary>被禁用条目的数量。</summary>
-    public static int DisabledCount => Disabled.Count;
+    public static int DisabledCount => Volatile.Read(ref _snapshot).Disabled.Count;
 
     /// <summary>生命周期覆盖数量。</summary>
-    public static int LifetimeOverrideCount => _overrideCount;
+    public static int LifetimeOverrideCount => Volatile.Read(ref _snapshot).Lifetimes.Count;
 
     /// <summary>加载一份服务零件清单（可多次调用；后加载者覆盖同 ID 条目）。</summary>
     /// <param name="document">清单文档。</param>
@@ -71,23 +84,11 @@ public static class ServicePartPolicy {
             parsed.Add((entry, ParseLifetime(entry.Id, entry.Lifetime, document.Source)));
         }
 
-        lock (Gate) {
-            if (document.DefaultEnabled is { } flag) _defaultEnabled = flag;
-            foreach (var (entry, lifetime) in parsed) {
-                Entries[entry.Id] = entry;
-                if (entry.Enabled == false) Disabled.Add(entry.Id);
-                else Disabled.Remove(entry.Id);
-
-                if (lifetime is { } value) {
-                    if (!Lifetimes.ContainsKey(entry.Id)) _overrideCount++;
-                    Lifetimes[entry.Id] = value;
-                } else if (Lifetimes.Remove(entry.Id)) {
-                    _overrideCount--;
-                }
-            }
-
-            LoadedCount = Entries.Count;
-            IsLoaded = true;
+        // CAS 更新：每次把四张映射整体换成新一代不可变快照，读方永远拿到自洽组合。
+        while (true) {
+            var current = Volatile.Read(ref _snapshot);
+            var next = Merge(current, parsed, document.DefaultEnabled);
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _snapshot, next, current), current)) return;
         }
     }
 
@@ -95,35 +96,38 @@ public static class ServicePartPolicy {
     /// <param name="partId">零件 ID，形如 <c>service/IFileSystem</c>。</param>
     /// <returns>启用返回 <see langword="true"/>。</returns>
     public static bool IsEnabled(string partId) {
-        if (!IsLoaded || string.IsNullOrEmpty(partId)) return true;
-        lock (Gate) {
-            if (Entries.TryGetValue(partId, out var entry) && entry.Enabled is { } flag) return flag;
-            return _defaultEnabled;
-        }
+        if (string.IsNullOrEmpty(partId)) return true;
+        var snapshot = Volatile.Read(ref _snapshot);
+        if (!snapshot.Loaded) return true;
+        if (snapshot.Entries.TryGetValue(partId, out var entry) && entry.Enabled is { } flag) return flag;
+        return snapshot.DefaultEnabled;
     }
 
     /// <summary>是否被显式禁用（与 <see cref="IsEnabled"/> 分开，便于给出「为什么没有它」的错误）。</summary>
     /// <param name="partId">零件 ID。</param>
     /// <returns>显式禁用返回 <see langword="true"/>。</returns>
     public static bool IsExplicitlyDisabled(string partId) {
-        if (!IsLoaded || string.IsNullOrEmpty(partId)) return false;
-        lock (Gate) return Disabled.Contains(partId);
+        if (string.IsNullOrEmpty(partId)) return false;
+        var snapshot = Volatile.Read(ref _snapshot);
+        return snapshot.Loaded && snapshot.Disabled.Contains(partId);
     }
 
     /// <summary>生命周期覆盖（<see langword="null"/> 表示沿用 <c>[Register]</c> 声明）。</summary>
     /// <param name="partId">零件 ID。</param>
     /// <returns>覆盖值或 <see langword="null"/>。</returns>
     public static global::JoinCode.Abstractions.Attributes.ServiceLifetime? LifetimeOverride(string partId) {
-        if (!IsLoaded || string.IsNullOrEmpty(partId)) return null;
-        lock (Gate) return Lifetimes.TryGetValue(partId, out var lifetime) ? lifetime : null;
+        if (string.IsNullOrEmpty(partId)) return null;
+        var snapshot = Volatile.Read(ref _snapshot);
+        return snapshot.Loaded && snapshot.Lifetimes.TryGetValue(partId, out var lifetime) ? lifetime : null;
     }
 
     /// <summary>取出某条配置的禁用原因（供启动失败消息与诊断使用）。</summary>
     /// <param name="partId">零件 ID。</param>
     /// <returns>原因或 <see langword="null"/>。</returns>
     public static string? ReasonOf(string partId) {
-        if (!IsLoaded || string.IsNullOrEmpty(partId)) return null;
-        lock (Gate) return Entries.TryGetValue(partId, out var entry) ? entry.Reason : null;
+        if (string.IsNullOrEmpty(partId)) return null;
+        var snapshot = Volatile.Read(ref _snapshot);
+        return snapshot.Loaded && snapshot.Entries.TryGetValue(partId, out var entry) ? entry.Reason : null;
     }
 
     /// <summary>列出「被实际注册过但没有任何 YAML 分类」的零件 —— 未分类数只减不增的度量口径。</summary>
@@ -131,27 +135,41 @@ public static class ServicePartPolicy {
     /// <returns>未分类的 ID 列表（排序后）。</returns>
     public static IReadOnlyList<string> Unclassified(IEnumerable<string> allPartIds) {
         ArgumentNullException.ThrowIfNull(allPartIds);
+        var entries = Volatile.Read(ref _snapshot).Entries;
         var result = new List<string>();
-        lock (Gate) {
-            foreach (var id in allPartIds) {
-                if (!Entries.ContainsKey(id)) result.Add(id);
-            }
+        foreach (var id in allPartIds) {
+            if (!entries.ContainsKey(id)) result.Add(id);
         }
         result.Sort(StringComparer.Ordinal);
         return result;
     }
 
     /// <summary>重置策略（仅测试与大版本切换使用；生产启动路径不调用）。</summary>
-    public static void Reset() {
-        lock (Gate) {
-            Entries.Clear();
-            Disabled.Clear();
-            Lifetimes.Clear();
-            _defaultEnabled = true;
-            _overrideCount = 0;
-            LoadedCount = 0;
-            IsLoaded = false;
+    public static void Reset() => Volatile.Write(ref _snapshot, Snapshot.Empty);
+
+    private static Snapshot Merge(
+        Snapshot current,
+        List<(ServicePartEntry Entry, global::JoinCode.Abstractions.Attributes.ServiceLifetime? Lifetime)> parsed,
+        bool? defaultEnabled) {
+        var entries = new Dictionary<string, ServicePartEntry>(current.Entries, StringComparer.Ordinal);
+        var disabled = new HashSet<string>(current.Disabled, StringComparer.Ordinal);
+        var lifetimes = new Dictionary<string, global::JoinCode.Abstractions.Attributes.ServiceLifetime>(current.Lifetimes, StringComparer.Ordinal);
+
+        foreach (var (entry, lifetime) in parsed) {
+            entries[entry.Id] = entry;
+            if (entry.Enabled == false) disabled.Add(entry.Id);
+            else disabled.Remove(entry.Id);
+
+            if (lifetime is { } value) lifetimes[entry.Id] = value;
+            else lifetimes.Remove(entry.Id);
         }
+
+        return new Snapshot(
+            entries.ToFrozenDictionary(StringComparer.Ordinal),
+            disabled.ToFrozenSet(StringComparer.Ordinal),
+            lifetimes.ToFrozenDictionary(StringComparer.Ordinal),
+            defaultEnabled ?? current.DefaultEnabled,
+            Loaded: true);
     }
 
     private static bool IsKnownPartIdShape(string id) {

@@ -185,8 +185,12 @@ pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed
 | 门禁读 profile 分片 | `Verify-Capabilities.py` 不再只读 `base.yaml`，改为跟随 `includes-files` 汇总 `capabilities` 消费点（P0 把消费点搬到 `base/tools.yaml`） | 修复前门禁报「profile-only=7 yaml-only=[]」；修复后 `[OK]` |
 | 工具表面门禁 | `Verify-ToolSurface.py` 的 `cli-commands` 读取同样跨分片 | 修复前「profile 声明 0」，修复后 4 表一致 |
 | services 绑定强校验 | 改读 `jcc --dump-nodes --json` 的 `parts.services`（830 个服务零件）；`IGoalEngine`/`IGoalRegistry`/`IDreamTaskRegistry` 属手写注册（`manual-services.yaml`），改为 `services: []` 并在 YAML 注释说明 | 门禁 `[OK]`；P0/P1 门禁（PartCatalog/ProfileFragments/ParkedParts/NodeConsistency/NoHandwrittenNodeFactory）全绿 |
+| CI 红 1：锁原语 | `ServicePartPolicy`（P2 新增）用 7 处 `lock`，撞 JCC4008「存量锁只减不增」 | 改为「不可变快照 + CAS」：四张映射打包成 `Snapshot`，`Load` 用 `Interlocked.CompareExchange` 整体替换，读方只做 `Volatile.Read`；`Verify-NoLockPrimitives` 恢复 `64 处存量`通过 |
+| CI 红 2：工具组门禁 | `Verify-ToolGroupNodes.py` 只读 `base.yaml`，P0 已把 `tool-groups` 消费点搬进 `base/tools.yaml` | 改为合并 `includes-files` 分片的 consumers；本地 `[OK] 三处清单一致（13 组）` |
+| CI 红 3：显式顺序门禁 | `Verify-ExplicitOrder.py` 首条 `jcc prompt` 在刚构建的产物上冷启动 >12s，超时后输出为空被误判成「段落漂移」 | 首条命令宽限 60s（`WARMUP_TIMEOUT_SECONDS`），后续命令仍 12s；本地复跑 `段落 49/68，模块 9/9` 通过 |
 | 编译 | A 流合并后 CLI 重新编译 | `0 个警告 0 个错误` |
-| 真机 | P4 suite 10/10 PASS；全量 PASS=29 FAIL=0 SKIP=11 | `.xxx/logs/acceptance/20261203-220354/summary.md`；GIF `.xxx/records/20261203-220529-run.gif` |
+| 服务零件策略真机 | 外部 `JCC_SERVICES_DIR` 禁用 `service/KvStoreTtlCleanupService`（零锁快照改造后） | `[COMPOSE] services loaded=1 files=2 disabled=1 source=external(1 overridden)` + `[SERVICE-PART] disabled=...`，启动 `exit=10` |
+| 真机 | P4 suite 10/10 PASS；全量 PASS=29 FAIL=0 SKIP=11 | `.xxx/logs/acceptance/20261203-223107/summary.md`；GIF `.xxx/records/20261203-223244-run.gif` |
 
 <!-- 🤖 Auto Decision: 2026-12-03 -->
 <!-- 决策: 插件清单加载改用运行时 YAML（内嵌 + JCC_PLUGINS_FILE 外部覆盖），工厂用 CapabilityPluginCatalog 静态表 -->

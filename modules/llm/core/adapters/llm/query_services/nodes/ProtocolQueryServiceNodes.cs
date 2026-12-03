@@ -75,8 +75,6 @@ public static class LlmProviderNodes {
 /// 因此必须是显式节点：漏掉它会让「任何 openai 兼容供应商」在 profile 校验阶段被整体拒绝。
 /// </para>
 /// </summary>
-[Register(typeof(OpenAiCompatibleProviderNode), ServiceLifetime.Singleton)]
-[Register(typeof(IProtocolQueryServiceNode), ServiceLifetime.Singleton)]
 [NodeFactory(LlmProviderNodes.ConsumerId, "openai-compatible")]
 public sealed class OpenAiCompatibleProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
@@ -91,8 +89,6 @@ public sealed class OpenAiCompatibleProviderNode : IProtocolQueryServiceNode {
 }
 
 /// <summary>Anthropic v1/messages 协议实现节点。</summary>
-[Register(typeof(AnthropicProviderNode), ServiceLifetime.Singleton)]
-[Register(typeof(IProtocolQueryServiceNode), ServiceLifetime.Singleton)]
 [NodeFactory(LlmProviderNodes.ConsumerId, "anthropic")]
 public sealed class AnthropicProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
@@ -107,8 +103,6 @@ public sealed class AnthropicProviderNode : IProtocolQueryServiceNode {
 }
 
 /// <summary>Azure OpenAI 协议实现节点。</summary>
-[Register(typeof(AzureProviderNode), ServiceLifetime.Singleton)]
-[Register(typeof(IProtocolQueryServiceNode), ServiceLifetime.Singleton)]
 [NodeFactory(LlmProviderNodes.ConsumerId, "azure")]
 public sealed class AzureProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
@@ -123,8 +117,6 @@ public sealed class AzureProviderNode : IProtocolQueryServiceNode {
 }
 
 /// <summary>Agnes 协议实现节点。</summary>
-[Register(typeof(AgnesProviderNode), ServiceLifetime.Singleton)]
-[Register(typeof(IProtocolQueryServiceNode), ServiceLifetime.Singleton)]
 [NodeFactory(LlmProviderNodes.ConsumerId, "agnes")]
 public sealed class AgnesProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
@@ -139,8 +131,6 @@ public sealed class AgnesProviderNode : IProtocolQueryServiceNode {
 }
 
 /// <summary>OpenAI Responses API 协议实现节点。</summary>
-[Register(typeof(ResponsesProviderNode), ServiceLifetime.Singleton)]
-[Register(typeof(IProtocolQueryServiceNode), ServiceLifetime.Singleton)]
 [NodeFactory(LlmProviderNodes.ConsumerId, "openai-responses")]
 public sealed class ResponsesProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
@@ -155,8 +145,6 @@ public sealed class ResponsesProviderNode : IProtocolQueryServiceNode {
 }
 
 /// <summary>Jev 协议实现节点。</summary>
-[Register(typeof(JevProviderNode), ServiceLifetime.Singleton)]
-[Register(typeof(IProtocolQueryServiceNode), ServiceLifetime.Singleton)]
 [NodeFactory(LlmProviderNodes.ConsumerId, "jev")]
 public sealed class JevProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
@@ -171,8 +159,6 @@ public sealed class JevProviderNode : IProtocolQueryServiceNode {
 }
 
 /// <summary>Hub（本地 Pipe 服务）协议实现节点 — 构造参数与其它协议不同，差异封装在节点内。</summary>
-[Register(typeof(HubProviderNode), ServiceLifetime.Singleton)]
-[Register(typeof(IProtocolQueryServiceNode), ServiceLifetime.Singleton)]
 [NodeFactory(LlmProviderNodes.ConsumerId, "hub")]
 public sealed class HubProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />

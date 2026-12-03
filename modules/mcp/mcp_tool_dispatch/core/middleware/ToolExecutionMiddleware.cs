@@ -4,7 +4,6 @@ namespace McpToolRegistry;
 /// <summary>
 /// 工具执行终端中间件 — Order=900 — 实际调用工具处理器执行
 /// </summary>
-[Register(typeof(IToolExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ToolExecutionMiddleware : ServiceEntity, IToolExecutionMiddleware {
 
     private readonly ILogger<ToolExecutionMiddleware> _logger;

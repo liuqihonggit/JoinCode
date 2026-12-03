@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 关闭子进程中间件 — 关闭所有活跃会话的子进程后传递给下一中间件
 /// </summary>
-[Register(typeof(IShutdownMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ShutdownSubprocessesMiddleware : ServiceEntity, IShutdownMiddleware {
     /// <summary>
     /// 构造关闭子进程中间件

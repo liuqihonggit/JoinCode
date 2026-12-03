@@ -14,7 +14,7 @@ public static partial class ServiceRegistration {
         WorkflowConfig config) {
         JoinCode.Llm.DependencyInjection.ServiceRegistration.AddKernelWithPlugins(services, config.Provider, config.PipeEndpoint);
 
-        // PluginManager — auto-registered via [Register] (both IPluginManager and self-type)
+        // PluginManager — auto-registered via service manifest (both IPluginManager and self-type)
 
         return services;
     }
@@ -31,7 +31,7 @@ public static partial class ServiceRegistration {
         WorkflowConfig config) {
         JoinCode.Llm.DependencyInjection.ServiceRegistration.AddKernelWithDynamicPlugins(services, config.Provider);
 
-        // PluginManager — auto-registered via [Register] (both IPluginManager and self-type)
+        // PluginManager — auto-registered via service manifest (both IPluginManager and self-type)
 
         return services;
     }

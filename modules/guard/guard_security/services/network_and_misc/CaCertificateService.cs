@@ -42,7 +42,6 @@ public sealed partial class CaCertificateOptions {
 /// <summary>
 /// CA 证书服务实现 — 基于系统存储、CA Bundle 与额外证书文件加载并验证证书链
 /// </summary>
-[Register(typeof(ICaCertificateService), ServiceLifetime.Singleton)]
 public sealed partial class CaCertificateService : ServiceEntity, ICaCertificateService {
     private readonly IFileSystem _fs;
     private readonly ILogger<CaCertificateService>? _logger;

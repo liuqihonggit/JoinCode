@@ -4,7 +4,6 @@ namespace JoinCode.Dream.Persistence;
 /// <summary>
 /// 持久化的做梦任务注册表
 /// </summary>
-[Register(typeof(IDreamTaskRegistry), ServiceLifetime.Singleton)]
 public sealed partial class PersistentDreamTaskRegistry : IDreamTaskRegistry, IAsyncDisposable {
     private readonly IDreamTaskPersistence _persistence;
     private readonly ILogger<PersistentDreamTaskRegistry>? _logger;

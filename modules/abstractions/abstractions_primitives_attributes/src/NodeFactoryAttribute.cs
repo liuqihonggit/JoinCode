@@ -13,7 +13,7 @@ namespace JoinCode.Abstractions.Attributes;
 /// 装配层只做汇总。清单由最宽闭包的程序集（<c>Composition</c>）持有并对外暴露。
 /// </para>
 /// <para>
-/// 约束：被标注的类必须能被 DI 解析（自身或接口已标 <c>[Register]</c>），
+/// 约束：被标注的类必须能被 DI 解析（自身或接口已在清单声明），
 /// 否则运行期取工厂实例时会报「未注册」。
 /// </para>
 /// </summary>

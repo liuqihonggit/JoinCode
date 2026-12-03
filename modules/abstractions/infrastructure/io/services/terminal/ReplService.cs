@@ -3,7 +3,6 @@ namespace IO.Services;
 /// <summary>
 /// REPL 服务实现 — 支持 C#/PowerShell/Python 代码执行，管理 REPL 模式开关和可用语言探测
 /// </summary>
-[Register(typeof(IReplService), ServiceLifetime.Singleton)]
 public sealed partial class ReplService : ServiceEntity, IReplService {
     private volatile bool _replModeEnabled;
     private readonly IFileSystem _fs;

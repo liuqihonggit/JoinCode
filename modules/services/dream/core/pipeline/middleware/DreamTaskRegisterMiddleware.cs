@@ -4,7 +4,6 @@ namespace JoinCode.Dream.Pipeline;
 /// <summary>
 /// Dream 任务注册中间件 — 向任务注册表登记本次 Dream 会话,设置任务标识与时间窗口
 /// </summary>
-[Register(typeof(IDreamMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DreamTaskRegisterMiddleware : ServiceEntity, IDreamMiddleware {
     private readonly IDreamTaskRegistry _taskRegistry;
     private readonly AutoDreamConfig _config;

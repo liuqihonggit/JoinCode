@@ -4,7 +4,6 @@ namespace Core.Configuration;
 /// 子代理并发热重载中间件 — settings.json 变更时更新 spawn/execute/fork 三阶段上限（ADR 0048）
 /// 通过 DI 注入 IEnumerable&lt;ISubAgentConcurrencyUpdater&gt; 调用各组件 UpdateConcurrencyOptions
 /// </summary>
-[Register(typeof(ISettingsMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class SubAgentConcurrencyMiddleware : ServiceEntity, ISettingsMiddleware {
     private readonly ISubAgentConcurrencyUpdater[] _updaters;
     private readonly ILogger<SubAgentConcurrencyMiddleware>? _logger;

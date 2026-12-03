@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// 桌面输入模拟服务 — Win32 SendInput/SetCursorPos 封装
 /// </summary>
-[Register(typeof(IDesktopInputService), ServiceLifetime.Singleton)]
 public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopInputService {
     private readonly IDesktopSafetyChecker _safetyChecker;
     private readonly ILogger<Win32DesktopInputService>? _logger;

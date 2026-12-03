@@ -4,7 +4,6 @@ namespace IO.Services;
 /// MCP 认证持久化服务 — 负责将 MCP 认证条目（名称、类型、序列化数据）持久化到配置存储，
 /// 并通过 Actor 邮箱管道保证并发读写安全。
 /// </summary>
-[Register(typeof(IMcpAuthPersistenceService), ServiceLifetime.Singleton)]
 public sealed partial class McpAuthPersistenceService : ServiceEntity, IMcpAuthPersistenceService {
     private readonly IConfigurationService? _configService;
     private readonly ILogger<McpAuthPersistenceService>? _logger;

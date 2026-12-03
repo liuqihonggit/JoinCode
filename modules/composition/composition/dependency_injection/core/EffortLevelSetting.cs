@@ -6,7 +6,6 @@ namespace Core.DependencyInjection;
 /// <para>不自己存值是硬要求：<c>/effort</c>、<c>/model</c>、<c>set_model</c> 与这里写的是同一份会话设置，
 /// 各自缓存一份会立刻出现「界面显示 high、请求发 max」。</para>
 /// </summary>
-[Register(typeof(IEffortLevelSetting), ServiceLifetime.Singleton)]
 public sealed class EffortLevelSetting : ServiceEntity, IEffortLevelSetting {
     private readonly IExecutionSettingsProvider? _settings;
 

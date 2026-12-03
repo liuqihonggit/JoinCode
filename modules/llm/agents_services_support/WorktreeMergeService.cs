@@ -3,7 +3,6 @@ namespace Core.Agents;
 /// <summary>
 /// Worktree 合并服务 — 将源 worktree 的变更合并到目标 worktree，支持 patch 与分支合并策略
 /// </summary>
-[Register(typeof(IWorktreeMergeService), ServiceLifetime.Singleton)]
 public sealed partial class WorktreeMergeService : ServiceEntity, IWorktreeMergeService {
 
     /// <summary>

@@ -4,7 +4,6 @@ namespace JoinCode.Dream;
 /// <summary>
 /// 做梦功能实现 - 记忆整合功能
 /// </summary>
-[Register(typeof(IDreamFeature), ServiceLifetime.Singleton)]
 public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
     private readonly IChatCompletionClient _chatCompletionClient;
     private readonly ISessionScanner _sessionScanner;

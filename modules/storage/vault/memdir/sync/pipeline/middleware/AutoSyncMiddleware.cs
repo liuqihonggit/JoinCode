@@ -4,7 +4,6 @@ namespace Memdir.Sync;
 /// <summary>
 /// 自动同步中间件 — 启动定时同步
 /// </summary>
-[Register(typeof(ISyncStartMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class AutoSyncMiddleware : ServiceEntity, ISyncStartMiddleware {
 
     /// <inheritdoc/>

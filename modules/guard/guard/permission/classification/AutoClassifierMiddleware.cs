@@ -5,7 +5,6 @@ namespace Core.Permission;
 /// 分类器中间件 — Auto/Unattended 模式下使用工具过滤器和分类器判断权限
 /// Unattended（含 autonomous 别名）只需硬规则拒绝，其余自动批准；Auto 保留灰区 ask
 /// </summary>
-[Register(typeof(IPermissionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class AutoClassifierMiddleware : ServiceEntity, IPermissionMiddleware {
     private readonly IToolPermissionFilter? _toolPermissionFilter;
     private readonly IAutoModeClassifier? _autoModeClassifier;

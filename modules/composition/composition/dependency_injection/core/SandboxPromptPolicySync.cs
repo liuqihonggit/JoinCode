@@ -5,7 +5,6 @@ namespace Core.DependencyInjection;
 /// 让 <c>sandbox.enabled</c> / <c>sandbox.allowUnsandboxedCommands</c> 经 config 工具或 /sandbox 改动后，
 /// 下一轮请求的 <see cref="BashToolPrompt"/> 三段式措辞立即生效（不再依赖重启）。
 /// </summary>
-[Register(typeof(SandboxPromptPolicySync), ServiceLifetime.Singleton)]
 public sealed partial class SandboxPromptPolicySync : ServiceEntity, IDisposable {
     private readonly IConfigurationService _configurationService;
     private readonly ILogger<SandboxPromptPolicySync>? _logger;

@@ -4,8 +4,6 @@ namespace Core.Agents;
 /// <summary>
 /// Agent Worktree 服务实现 — 管理子代理的 git worktree 创建、清理、会话持久化与稀疏检出
 /// </summary>
-[Register(typeof(IAgentWorktreeService), ServiceLifetime.Singleton)]
-[Register(typeof(IWorktreePipelineOperations), ServiceLifetime.Singleton)]
 public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorktreePipelineOperations, IAsyncDisposable {
     private readonly ILogger<AgentWorktreeService>? _logger;
     private readonly IClockService _clock;

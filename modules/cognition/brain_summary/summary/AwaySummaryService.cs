@@ -46,7 +46,6 @@ public sealed record AutoSaveTickCmd : IAwaySummaryCommand;
 /// <summary>
 /// 离开摘要服务 — 基于 Actor 模型管理用户离开期间的摘要生成与事件跟踪
 /// </summary>
-[Register(typeof(IAwaySummaryService), ServiceLifetime.Singleton)]
 public sealed partial class AwaySummaryService : ActorBase<IAwaySummaryCommand, Unit>, IAwaySummaryService {
     private readonly AwaySummaryOptions _options;
     private readonly ILogger<AwaySummaryService>? _logger;

@@ -4,7 +4,6 @@ namespace Core.Security.Scanners;
 /// <summary>
 /// Git 密钥扫描器 — 检测暂存文件名与差异内容中的敏感信息与密钥泄露
 /// </summary>
-[Register(typeof(IGitSecretScanner), ServiceLifetime.Singleton)]
 public sealed partial class GitSecretScanner : ServiceEntity, IGitSecretScanner {
 
     /// <summary>

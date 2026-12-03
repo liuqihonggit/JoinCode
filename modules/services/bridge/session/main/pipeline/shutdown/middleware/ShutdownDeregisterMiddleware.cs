@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 关闭注销中间件 — 在桥关闭时注销已注册的环境
 /// </summary>
-[Register(typeof(IShutdownMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ShutdownDeregisterMiddleware : ServiceEntity, IShutdownMiddleware {
 
     /// <summary>

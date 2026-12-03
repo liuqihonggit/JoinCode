@@ -6,7 +6,6 @@ public interface ISubagentStopCheckpointInternal : ISubagentStopCheckpoint;
 /// <summary>
 /// 子代理停止检查点实现 — 在子代理停止前扫描密钥泄露并验证编译通过
 /// </summary>
-[Register(typeof(ISubagentStopCheckpointInternal), ServiceLifetime.Singleton)]
 public sealed partial class SubagentStopCheckpoint : ServiceEntity, ISubagentStopCheckpointInternal {
     private readonly IGitSecretScanner _secretScanner;
     private readonly IGitDiffProvider _diffProvider;

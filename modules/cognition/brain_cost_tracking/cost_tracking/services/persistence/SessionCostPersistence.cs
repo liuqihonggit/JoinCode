@@ -59,7 +59,6 @@ public sealed partial class SessionCostData {
 /// <summary>
 /// 会话成本持久化服务 — 将会话成本数据以 JSON 文件形式存储到本地成本目录
 /// </summary>
-[Register(typeof(ISessionCostPersistence), ServiceLifetime.Singleton)]
 public sealed partial class SessionCostPersistence : ServiceEntity, ISessionCostPersistence {
     private readonly IFileOperationService _fileOperationService;
     private readonly string _storageDirectory;

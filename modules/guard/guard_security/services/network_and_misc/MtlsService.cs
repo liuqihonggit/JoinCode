@@ -3,7 +3,6 @@ namespace Core.Security.Services;
 /// <summary>
 /// 双向 TLS (mTLS) 服务 — 管理客户端证书并提供 mTLS 配置
 /// </summary>
-[Register(typeof(IMtlsService), ServiceLifetime.Singleton)]
 public sealed partial class MtlsService : ServiceEntity, IMtlsService {
     private readonly IFileSystem _fs;
     private readonly ILogger<MtlsService>? _logger;

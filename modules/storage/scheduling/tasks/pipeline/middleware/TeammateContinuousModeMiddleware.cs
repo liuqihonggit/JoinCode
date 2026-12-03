@@ -4,7 +4,6 @@ namespace Core.Scheduling.Tasks;
 /// <summary>
 /// Teammate 连续模式中间件 — 当定义启用连续模式时，启动运行循环并标记已处理
 /// </summary>
-[Register(typeof(ITeammateExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class TeammateContinuousModeMiddleware : ServiceEntity, ITeammateExecutionMiddleware {
 
     /// <summary>

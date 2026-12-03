@@ -6,7 +6,6 @@ namespace Infrastructure.Network.Downloader.Coordinator;
 /// <para>通过 IHttpClientProvider 获取 HttpClient(Handler 池化,代理/超时由调用方配置)</para>
 /// <para>代理支持:DownloadOptions.ProxyUrl > HTTPS_PROXY/HTTP_PROXY 环境变量 > VPN/代理路由识别</para>
 /// </summary>
-[Register(typeof(IDownloader), ServiceLifetime.Singleton)]
 public sealed partial class RangeDownloader : ServiceEntity, IDownloader {
     private readonly IHttpClientProvider _httpClientProvider;
     private readonly IFileSystem _fs;

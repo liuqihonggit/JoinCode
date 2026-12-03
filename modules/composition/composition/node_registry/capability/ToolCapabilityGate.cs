@@ -85,7 +85,6 @@ public static class CapabilityToolCategories {
 /// <item>分类被多个能力共享 → 任一能力开启即放行。</item>
 /// </list>
 /// </summary>
-[Register(typeof(ToolCapabilityGate), ServiceLifetime.Singleton)]
 public sealed class ToolCapabilityGate {
     private readonly CapabilitySet _capabilities;
     private readonly FrozenDictionary<string, string> _categoryByTool;

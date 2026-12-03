@@ -1,7 +1,7 @@
 # 服务零件清单 — mcp 域（P2d 第三批 / TASK167 §7.4）
 #
 # 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
-# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+# 未写 lifetime 时按 singleton 注册，默认全开；要禁用或改生命周期时再在本条上补字段。
 #
 # 归属: P2d 服务分类第三批  契约: service
 # 范围判定: 源码全部位于 modules/mcp/**（mcp 与 mcp_tool_dispatch 两个项目目录），命名空间是
@@ -15,27 +15,106 @@ schema: 1
 default: enabled
 parts:
   - id: service/IAestheticAnalyzer
+    type: McpToolRegistry.BugKeywordAnalyzer
+  - id: service/IAestheticAnalyzer
+    type: McpToolRegistry.DeadCodeHintAnalyzer
+  - id: service/IAestheticAnalyzer
+    type: McpToolRegistry.LateNightAnalyzer
+  - id: service/IAestheticAnalyzer
+    type: McpToolRegistry.MultiFieldAnalyzer
+  - id: service/IAestheticAnalyzer
+    type: McpToolRegistry.SympathyAnalyzer
+  - id: service/IAestheticAnalyzer
+    type: McpToolRegistry.UrgencyAnalyzer
   - id: service/IChannelStateService
+    type: Sync.McpToolDispatch.Services.ChannelStateService
   - id: service/IElicitationHandler
+    type: McpClient.InteractiveElicitationHandler
   - id: service/ToolPatrolService
+    type: McpToolDispatch.ToolPatrolService
   - id: service/IHyperedgeReloadable
+    type: McpToolDispatch.ToolHypergraphScorer
   - id: service/IMcpClientFactory
+    type: McpClient.McpClientFactory
   - id: service/IMcpService
+    type: Core.Services.McpService
   - id: service/IMcpToolRegistry
+    type: McpToolRegistry.ToolRegistryAdapter
   - id: service/IMcpbMiddleware
+    type: McpClient.Mcpb.McpbCacheCheckMiddleware
+  - id: service/IMcpbMiddleware
+    type: McpClient.Mcpb.McpbExtractionMiddleware
+  - id: service/IMcpbMiddleware
+    type: McpClient.Mcpb.McpbHashMiddleware
+  - id: service/IMcpbMiddleware
+    type: McpClient.Mcpb.McpbManifestMiddleware
+  - id: service/IMcpbMiddleware
+    type: McpClient.Mcpb.McpbValidationMiddleware
   - id: service/IPendingConfirmationResolver
+    type: McpToolRegistry.PendingConfirmationResolver
   - id: service/IRemoteClientManager
+    type: McpToolRegistry.RemoteClientManager
   - id: service/IRemoteSyncMiddleware
+    type: McpToolRegistry.RemoteClientLookupMiddleware
+  - id: service/IRemoteSyncMiddleware
+    type: McpToolRegistry.RemoteDriftDetectionMiddleware
+  - id: service/IRemoteSyncMiddleware
+    type: McpToolRegistry.RemoteListMiddleware
+  - id: service/IRemoteSyncMiddleware
+    type: McpToolRegistry.RemoteToolRegistrationMiddleware
   - id: service/IToolCategoryProvider
+    type: McpToolDispatch.GeneratedToolCategoryProvider
   - id: service/IToolExecutionGateway
+    type: McpToolRegistry.PermissionAwareToolExecutor
   - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.AgentRestrictionMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.ArgumentRepairMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.FeatureFlagMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.GitCommitConstraintHidingMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.OnErrorToolInjectionMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.PermissionCheckMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.PostToolUseHookMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.PreToolUseHookMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.RemotePolicyMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.RequiredParamsMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.SchemaValidationMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.ToolAestheticMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.ToolExecutionLoggingMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.ToolExecutionMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.ToolFixHookMiddleware
+  - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.ToolHealthScoringMiddleware
   - id: service/IToolHealthMonitor
+    type: McpToolDispatch.ToolHealthMonitor
   - id: service/IToolPatrolEngine
+    type: McpToolDispatch.ToolPatrolEngine
   - id: service/IToolPatrolService
+    type: McpToolDispatch.ToolPatrolService
   - id: service/IToolTemplateService
+    type: McpToolDispatch.ToolTemplateService
   - id: service/McpClientToolDeps
+    type: McpToolDispatch.McpClientToolDeps
   - id: service/McpOAuthService
+    type: McpClient.McpOAuthService
   - id: service/McpOfficialRegistry
+    type: McpClient.McpOfficialRegistry
   - id: service/McpbLoader
+    type: McpClient.McpbLoader
   - id: service/ToolCacheManager
+    type: McpToolRegistry.ToolCacheManager
   - id: service/ToolInterventionManager
+    type: McpToolDispatch.ToolInterventionManager

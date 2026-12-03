@@ -8,7 +8,6 @@ namespace McpToolDispatch;
 /// 非GitHub仓库或未配置 API 客户端时返回 IsRunning=false(不拦截)。
 /// </para>
 /// </summary>
-[Register(typeof(ICiRunStatusChecker), ServiceLifetime.Singleton)]
 public sealed class GitHubCiRunStatusChecker : ICiRunStatusChecker {
     private readonly IGitCommandRunner? _git;
     private readonly IGitHubApiClient? _apiClient;

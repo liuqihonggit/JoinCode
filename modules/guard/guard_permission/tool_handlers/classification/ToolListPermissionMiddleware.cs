@@ -8,7 +8,6 @@ namespace Core.Permission;
 /// 未命中或无法判定继续判定链（落确认/域名中间件），禁止退化为整工具放行。
 /// Default/Auto/Plan 模式下均生效。
 /// </summary>
-[Register(typeof(IPermissionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ToolListPermissionMiddleware : ServiceEntity, IPermissionMiddleware {
     /// <inheritdoc />
 

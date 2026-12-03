@@ -5,7 +5,6 @@ namespace Core.Scheduling;
 /// Workflow 状态存储实现 — 每 workflow 独立文件 workflow_{id}.state.json，原子写 + 损坏隔离
 /// Actor 化：组合 WorkflowStateActor 序列化文件 I/O，消除 AsyncLock。
 /// </summary>
-[Register(typeof(IWorkflowStateStore), ServiceLifetime.Singleton)]
 public sealed partial class WorkflowStateStore : ServiceEntity, IWorkflowStateStore {
     private readonly IFileOperationService _fileOperationService;
     private readonly string _persistenceDirectory;

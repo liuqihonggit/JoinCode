@@ -3,7 +3,6 @@ namespace Core.Prompts;
 /// <summary>
 /// 文件上下文追踪器 — 维护当前对话涉及的文件路径与用户消息，供提示词构建消费。
 /// </summary>
-[Register(typeof(FileContextTracker), ServiceLifetime.Singleton)]
 public sealed partial class FileContextTracker : ServiceEntity {
     private volatile FrozenSet<string> _currentFilePaths = FrozenSet<string>.Empty;
     private volatile string _currentUserMessage = string.Empty;

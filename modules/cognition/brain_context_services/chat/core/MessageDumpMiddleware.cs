@@ -8,7 +8,6 @@ namespace Core.Query;
 /// <para>用 BeforeIterationHooks 而不是直接 await：转储只在开关打开时做一次小文件写入，
 /// 且顺序上必然早于本轮 LLM 请求，进程即使随后失败也能看到当时发给模型的提示词。</para>
 /// </summary>
-[Register(typeof(IQueryMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class MessageDumpMiddleware : ServiceEntity, IQueryMiddleware {
     private readonly IChatFileContextService _dumper;
 

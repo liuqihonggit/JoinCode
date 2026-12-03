@@ -4,7 +4,6 @@ namespace McpToolRegistry;
 /// 死代码提示分析器 — 检测工具结果文本中暗示死代码的关键词
 /// 触发情绪：Confusion（疑惑）— "函数关系图谱好像连接不起来，疑似死代码"
 /// </summary>
-[Register(typeof(IAestheticAnalyzer), ServiceLifetime.Singleton)]
 public sealed class DeadCodeHintAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "dead-code-hint";
     private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(10);

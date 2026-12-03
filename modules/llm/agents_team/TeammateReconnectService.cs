@@ -1,7 +1,6 @@
 namespace Core.Agents.Coordinator;
 
 /// <summary>队友重连服务 — 监控断连队友并按指数退避策略自动重连，最大重试次数与退避上限可配置</summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.ITeammateReconnectService), ServiceLifetime.Singleton)]
 public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.Abstractions.Interfaces.ITeammateReconnectService {
     private const int MaxReconnectAttempts = 5;
     private const int InitialBackoffMs = 2000;

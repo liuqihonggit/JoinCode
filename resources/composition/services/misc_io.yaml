@@ -4,9 +4,16 @@ schema: 1
 default: enabled
 parts:
   - id: service/IFileHistoryService
+    type: IO.FileHistoryService
   - id: service/IFileOperationService
+    type: IO.FileOperationService
   - id: service/IFileStateCache
+    type: IO.FileStateCache
   - id: service/IFileSystem
+    type: IO.FileSystem.PhysicalFileSystem
   - id: service/IGitCommandRunner
+    type: IO.ProcessService.GitCommandRunner
   - id: service/IGitHubCommandRunner
+    type: IO.ProcessService.GitHubCommandRunner
   - id: service/PrBodyGenerator
+    type: IO.ProcessService.PrBodyGenerator

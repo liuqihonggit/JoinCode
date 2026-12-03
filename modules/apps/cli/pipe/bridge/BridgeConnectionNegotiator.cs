@@ -13,7 +13,6 @@ public sealed class BridgeNegotiationResult {
 }
 
 /// <summary>Bridge 连接协商器 — 校验协议版本并计算双方共同支持的能力集，单例服务</summary>
-[Register(typeof(BridgeConnectionNegotiator), ServiceLifetime.Singleton)]
 public sealed partial class BridgeConnectionNegotiator : ServiceEntity {
     private static readonly FrozenSet<string> SupportedVersions = new HashSet<string>(StringComparer.Ordinal)
     {

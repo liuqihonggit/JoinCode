@@ -4,7 +4,6 @@ namespace Services.Web;
 /// 域名黑名单预检服务
 /// 对齐TS版 checkDomainBlocklist — 调用 api.anthropic.com 检查域名安全性
 /// </summary>
-[Register(typeof(IDomainBlocklistChecker), ServiceLifetime.Singleton)]
 public sealed partial class DomainBlocklistChecker : ServiceEntity, IDomainBlocklistChecker {
     private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(10);
 

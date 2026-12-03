@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// 桌面场景缩放服务实现 — 四叉树象限缩小 + 状态更新 + 清晰度判断
 /// </summary>
-[Register(typeof(IDesktopSceneZoomService), ServiceLifetime.Singleton)]
 public sealed class DesktopSceneZoomService : ServiceEntity, IDesktopSceneZoomService {
     private const int ClearThreshold = 64;
 

@@ -5,7 +5,6 @@ namespace Core.Skills.Discovery;
 /// <para>对齐 ADR 0101: 消除 _watcher/_isDisposed 手动管理,Actor Consumer 串行化文件变更处理。</para>
 /// <para>死循环防护: MarkInternalWrite 继承基类,通过 Actor 邮箱串行化,无窗口竞态。</para>
 /// </summary>
-[Register(typeof(ISkillDiscoveryService), ServiceLifetime.Singleton)]
 public sealed partial class SkillDiscoveryService : FileWatcherActorBase, ISkillDiscoveryService {
     private readonly SkillDiscoveryOptions _options;
     private readonly IFileOperationService _files;

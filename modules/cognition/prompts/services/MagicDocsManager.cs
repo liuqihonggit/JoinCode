@@ -7,8 +7,6 @@ namespace Core.Prompts.Services;
 /// 核心消费点：MagicDocsPromptTemplate.BuildMagicDocsUpdatePrompt()
 /// 使用 Actor 邮箱管道串行化 _trackedDocs 访问，消除显式锁 — TASK001
 /// </summary>
-[Register(typeof(IFileReadListener), ServiceLifetime.Singleton)]
-[Register(typeof(IPostSamplingCallback), ServiceLifetime.Singleton)]
 public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener, IPostSamplingCallback {
     private readonly IFileSystem _fileSystem;
     private readonly IForkSubAgentManager? _forkManager;

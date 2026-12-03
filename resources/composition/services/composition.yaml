@@ -6,30 +6,94 @@ schema: 1
 default: enabled
 parts:
   - id: service/AgentToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.AgentToolGroupNode
   - id: service/CapabilitySet
+    type: JoinCode.Composition.NodeRegistry.CapabilitySet
   - id: service/CodeIndexCapabilityNode
+    type: JoinCode.Composition.NodeRegistry.CodeIndexCapabilityNode
   - id: service/CodeToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.CodeToolGroupNode
   - id: service/CronCapabilityNode
+    type: JoinCode.Composition.NodeRegistry.CronCapabilityNode
   - id: service/DreamCapabilityNode
+    type: JoinCode.Composition.NodeRegistry.DreamCapabilityNode
   - id: service/FileToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.FileToolGroupNode
   - id: service/GitToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.GitToolGroupNode
   - id: service/GithubToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.GithubToolGroupNode
   - id: service/GoalCapabilityNode
+    type: JoinCode.Composition.NodeRegistry.GoalCapabilityNode
   - id: service/ICapabilityNode
+    type: JoinCode.Composition.NodeRegistry.CodeIndexCapabilityNode
+  - id: service/ICapabilityNode
+    type: JoinCode.Composition.NodeRegistry.CronCapabilityNode
+  - id: service/ICapabilityNode
+    type: JoinCode.Composition.NodeRegistry.DreamCapabilityNode
+  - id: service/ICapabilityNode
+    type: JoinCode.Composition.NodeRegistry.GoalCapabilityNode
+  - id: service/ICapabilityNode
+    type: JoinCode.Composition.NodeRegistry.MemdirCapabilityNode
+  - id: service/ICapabilityNode
+    type: JoinCode.Composition.NodeRegistry.TaskCapabilityNode
+  - id: service/ICapabilityNode
+    type: JoinCode.Composition.NodeRegistry.TodoCapabilityNode
   - id: service/IFoldSummarizer
+    type: JoinCode.Composition.ContextFold.FoldSummarizer
   - id: service/IPermissionJudgeClient
+    type: JoinCode.Composition.Permission.PermissionJudgeClient
   - id: service/ISubAgentSummaryClient
+    type: JoinCode.Composition.SubAgent.SubAgentSummaryClient
   - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.AgentToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.CodeToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.FileToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.GitToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.GithubToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.McpToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.MediaToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.SearchToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.ShellToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.SlashToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.SystemToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.ToolsToolGroupNode
+  - id: service/IToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.WebToolGroupNode
   - id: service/McpToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.McpToolGroupNode
   - id: service/MediaToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.MediaToolGroupNode
   - id: service/MemdirCapabilityNode
+    type: JoinCode.Composition.NodeRegistry.MemdirCapabilityNode
   - id: service/PluginNodeBridge
+    type: JoinCode.Composition.NodeRegistry.PluginNodeBridge
   - id: service/SearchToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.SearchToolGroupNode
   - id: service/ShellToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.ShellToolGroupNode
   - id: service/SlashToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.SlashToolGroupNode
   - id: service/SystemToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.SystemToolGroupNode
   - id: service/TaskCapabilityNode
+    type: JoinCode.Composition.NodeRegistry.TaskCapabilityNode
   - id: service/TodoCapabilityNode
+    type: JoinCode.Composition.NodeRegistry.TodoCapabilityNode
   - id: service/ToolCapabilityGate
+    type: JoinCode.Composition.NodeRegistry.ToolCapabilityGate
   - id: service/ToolsToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.ToolsToolGroupNode
   - id: service/WebToolGroupNode
+    type: JoinCode.Composition.NodeRegistry.WebToolGroupNode

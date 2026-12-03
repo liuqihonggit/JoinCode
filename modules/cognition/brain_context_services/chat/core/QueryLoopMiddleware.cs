@@ -5,7 +5,6 @@ namespace Core.Context;
 /// 把整轮 ReAct 循环委托给 <see cref="IQueryEngine"/>，输出经适配器转为聊天事件，
 /// 期间合流子代理事件与轮内 steer 注入，回合结束后回写历史增量并执行后处理。
 /// </summary>
-[Register(typeof(IChatMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware {
     private readonly IBackgroundNotificationHandler _notificationHandler;
     private readonly ITelemetryRecorder _telemetryRecorder;

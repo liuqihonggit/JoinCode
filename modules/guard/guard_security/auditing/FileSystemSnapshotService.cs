@@ -7,7 +7,6 @@ namespace Core.Security.Auditing;
 /// 对比两个快照时按相对路径匹配,检测 Created/Modified/Deleted
 /// </para>
 /// </summary>
-[Register(typeof(IFileSystemSnapshotService), ServiceLifetime.Singleton)]
 public sealed class FileSystemSnapshotService : IFileSystemSnapshotService {
     private readonly IFileSystem _fs;
     private readonly ILogger<FileSystemSnapshotService>? _logger;

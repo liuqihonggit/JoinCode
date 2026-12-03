@@ -8,7 +8,6 @@ namespace Core.Permission;
 /// <para><b>超时</b>：基准注释说请求「够快所以不设 abort」；本仓库的对话框是 50ms 一帧的常驻渲染，
 /// 无限等待会让「Loading」永远转下去，因此给自己一个上限（默认 20s）后落回不可用。</para>
 /// </summary>
-[Register(typeof(IPermissionExplainer), ServiceLifetime.Singleton)]
 public sealed class PermissionExplainerService : IPermissionExplainer {
     /// <summary>解释请求的等待上限 — 超时即视为不可用（不阻塞对话框）。</summary>
     internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(20);

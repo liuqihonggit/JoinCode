@@ -43,7 +43,6 @@ public sealed class DiminishingReturnsResult {
 /// 无状态：IQueryEngine/中间件均为 Singleton，fork 子代理可并发查询；若把连续计数放在检测器字段上，
 /// 一条查询的 Reset 会清掉另一条的计数，造成跨查询污染。计数改由每次调用显式传入/返回。
 /// </summary>
-[Register(typeof(IDiminishingReturnsDetector), ServiceLifetime.Singleton)]
 public sealed partial class DiminishingReturnsDetector : ServiceEntity, IDiminishingReturnsDetector {
     private const double LowValueThreshold = 0.1;
     private const int ConsecutiveThreshold = 3;

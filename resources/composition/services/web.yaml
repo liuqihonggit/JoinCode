@@ -1,7 +1,7 @@
 # 服务零件清单 — web 域（P2d 第五批 / TASK167 §7.4）
 #
 # 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
-# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+# 未写 lifetime 时按 singleton 注册，默认全开；要禁用或改生命周期时再在本条上补字段。
 #
 # 归属: P2d 服务分类第五批  契约: service
 # 范围判定: implementation 命名空间全部落在 Services.Web.*（含 .ProviderCatalog 子命名空间），
@@ -14,13 +14,48 @@ schema: 1
 default: enabled
 parts:
   - id: service/IBinaryContentStorage
+    type: Services.Web.BinaryContentStorage
   - id: service/IBrowserAutomationService
+    type: Services.Web.NoOpBrowserAutomationService
   - id: service/IDomainBlocklistChecker
+    type: Services.Web.DomainBlocklistChecker
   - id: service/IHtmlToMarkdownConverter
+    type: Services.Web.HtmlToMarkdownConverter
   - id: service/IProviderCatalog
+    type: Services.Web.ProviderCatalog.ProviderCatalog
   - id: service/ISearchProvider
+    type: Services.Web.AnthropicSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.BraveSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.DeepSeekSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.SearXngSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.SerperSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.SubAgentSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.TavilySearchProvider
   - id: service/ISearchProviderCoordinator
+    type: Services.Web.SearchProviderCoordinator
   - id: service/IWebFetchCache
+    type: Services.Web.WebFetchCache
   - id: service/IWebFetchProvider
+    type: Services.Web.DeepSeekFetchProvider
   - id: service/IWebMiddleware
+    type: Services.Web.WebCacheCheckMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebCacheWriteMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebContentProcessingMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebDomainCheckMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebFetchMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebSsrfGuardMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebValidationMiddleware
   - id: service/IWebService
+    type: Services.Web.WebService

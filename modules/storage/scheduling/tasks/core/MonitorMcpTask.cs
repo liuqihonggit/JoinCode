@@ -130,7 +130,6 @@ public sealed partial class McpMonitorEventArgs : EventArgs {
 /// MCP 监控任务执行器 — 轮询 MCP 服务器的 tools/resources 变更,通过状态机管理会话生命周期(Starting→Running→Stopped/Error),
 /// 支持自动重连、事件过滤与遥测上报。
 /// </summary>
-[Register(typeof(IMonitorMcpTaskExecutor), ServiceLifetime.Singleton)]
 public sealed partial class MonitorMcpTaskExecutor : IMonitorMcpTaskExecutor, IAsyncDisposable {
     private readonly IMcpToolRegistry _mcpToolRegistry;
     private readonly ILogger<MonitorMcpTaskExecutor>? _logger;

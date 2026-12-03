@@ -4,7 +4,6 @@ namespace Core.Agents.ToolHandlers;
 /// 内置 Agent 工具处理器 — 提供 Plan/Explore/Verification/General/Guide/ListAgents 等 MCP 工具
 /// </summary>
 [McpToolDispatch(ToolCategory.Agent, Optional = true)]
-[Register(typeof(BuiltInAgentToolHandlers), ServiceLifetime.Singleton)]
 public partial class BuiltInAgentToolHandlers : ServiceEntity {
 
     /// <summary>

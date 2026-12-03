@@ -42,7 +42,6 @@ public sealed partial class PeerSession {
 /// <summary>
 /// 对等会话管理器 - 管理 Bridge 节点间的 P2P 会话
 /// </summary>
-[Register(typeof(PeerSessionManager), ServiceLifetime.Singleton)]
 public sealed partial class PeerSessionManager : ServiceEntity {
     private readonly ILogger<PeerSessionManager>? _logger;
     private readonly ConcurrentDictionary<string, PeerSession> _sessions;

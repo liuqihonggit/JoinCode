@@ -67,7 +67,6 @@ public sealed record StreamChunkResult {
 /// 聊天流式块处理器 — 解析 LLM 流式响应块并生成事件
 /// 负责元数据解析、思考/内容分离、循环检测、用量提取
 /// </summary>
-[Register(typeof(IChatStreamChunkProcessor), ServiceLifetime.Singleton)]
 public sealed partial class ChatStreamChunkProcessor : ServiceEntity, IChatStreamChunkProcessor {
     private readonly IOutputLoopDetector _loopDetector;
     private readonly IChatUsageProcessor _usageProcessor;

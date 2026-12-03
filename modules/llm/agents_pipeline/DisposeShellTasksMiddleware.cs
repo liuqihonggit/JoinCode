@@ -3,7 +3,6 @@ namespace Core.Agents.Coordinator;
 /// <summary>
 /// Shell 任务释放中间件 — 在 Agent 释放管道中取消该 Agent 启动的所有后台 Shell 任务
 /// </summary>
-[Register(typeof(IAgentDisposeMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DisposeShellTasksMiddleware : ServiceEntity, IAgentDisposeMiddleware {
 
     /// <summary>

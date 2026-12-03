@@ -6,19 +6,72 @@ schema: 1
 default: enabled
 parts:
   - id: service/ApplyPatchLogic
+    type: Tools.Handlers.ApplyPatchLogic
   - id: service/FileBackupNode
+    type: Tools.Handlers.FileBackupNode
   - id: service/FileEditLogic
+    type: Tools.Handlers.FileEditLogic
   - id: service/FileStateGuardNode
+    type: Tools.Handlers.FileStateGuardNode
   - id: service/FileToolHandlersContext
+    type: Tools.Handlers.FileToolHandlersContext
   - id: service/FormatValidatorNode
+    type: Tools.Handlers.FormatValidatorNode
   - id: service/IAgentToolMiddleware
+    type: Tools.Handlers.AgentBackgroundSpawnMiddleware
+  - id: service/IAgentToolMiddleware
+    type: Tools.Handlers.AgentForkMiddleware
+  - id: service/IAgentToolMiddleware
+    type: Tools.Handlers.AgentHandoffMiddleware
+  - id: service/IAgentToolMiddleware
+    type: Tools.Handlers.AgentStreamExecutionMiddleware
+  - id: service/IAgentToolMiddleware
+    type: Tools.Handlers.AgentValidationMiddleware
   - id: service/IBriefService
+    type: Tools.Handlers.BriefLogic
   - id: service/IShellMiddleware
+    type: Tools.Shell.AbsoluteTimeoutMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellBackgroundMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellBackupHintMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellBuildInterceptMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellClassificationMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellCommandInterceptionMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellDownloadHintMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellExecutionMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellOutputMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellPathGateMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellPerturbationAuditMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellSearchTimeoutMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellSedInterceptMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellTimeoutKeywordMiddleware
+  - id: service/IShellMiddleware
+    type: Tools.Shell.ShellValidationMiddleware
   - id: service/IToolDurationHistory
+    type: Tools.Shell.ToolDurationHistory
   - id: service/IToolTaskHost
+    type: Tools.Handlers.ToolTaskHost
   - id: service/PathGuardNode
+    type: Tools.Handlers.PathGuardNode
   - id: service/SandboxGuardNode
+    type: Tools.Handlers.SandboxGuardNode
   - id: service/SecretGuardNode
+    type: Tools.Handlers.SecretGuardNode
   - id: service/SnipLogic
+    type: Tools.Handlers.SnipLogic
   - id: service/WriteDefenseService
+    type: Tools.Handlers.WriteDefenseService
   - id: service/WriteNotifyNode
+    type: Tools.Handlers.WriteNotifyNode

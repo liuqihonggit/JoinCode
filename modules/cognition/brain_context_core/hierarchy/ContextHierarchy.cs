@@ -6,7 +6,6 @@ namespace Core.Context;
 /// 管理多层上下文结构（Detailed -> Summary -> Index）
 /// Actor 模式 — 内部组合 HierarchyActor(继承 ActorBase)串行化所有操作,获得监督/背压/生命周期/错误恢复
 /// </summary>
-[Register(typeof(IContextHierarchy), JoinCode.Abstractions.Attributes.ServiceLifetime.Scoped)]
 public sealed partial class ContextHierarchy : ServiceEntity, IContextHierarchy, IDisposable {
     private readonly List<IContextLayer> _layers = new();
     private readonly Dictionary<ContextLayerType, IContextLayer> _layerDict = new();

@@ -52,7 +52,7 @@ internal sealed record NodeDumpPartsDto(
 
 /// <summary>服务零件明细条目。</summary>
 /// <param name="Id">零件 ID（<c>service/{接口短名}</c>，多实现时为 <c>service/{接口}/{实现}</c>）。</param>
-/// <param name="Lifetime">[Register] 声明的生命周期。</param>
+/// <param name="Lifetime">清单声明的生命周期。</param>
 /// <param name="Implementation">实现类型全名。</param>
 /// <param name="File">实现所在源文件名。</param>
 internal sealed record NodeDumpServiceDto(string Id, string Lifetime, string Implementation, string File);

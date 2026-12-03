@@ -1,7 +1,7 @@
 # 服务零件清单 — guard_security 域（P2d 第四批 / TASK167 §7.4）
 #
 # 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
-# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+# 未写 lifetime 时按 singleton 注册，默认全开；要禁用或改生命周期时再在本条上补字段。
 #
 # 归属: P2d 服务分类第四批  契约: service
 # 范围判定: implementation 命名空间为 Core.Security.*，且排除 Core.Security.Sandbox.*（沙箱已归
@@ -13,16 +13,30 @@ schema: 1
 default: enabled
 parts:
   - id: service/IAutoModeClassifier
+    type: Core.Security.Services.AutoModeClassifier
   - id: service/ICaCertificateService
+    type: Core.Security.Services.CaCertificateService
   - id: service/ICommandDangerClassifier
+    type: Core.Security.DangerClassification.CommandDangerClassifier
   - id: service/ICommandExecutionAuditor
+    type: Core.Security.Auditing.CommandExecutionAuditor
   - id: service/IFileSystemSnapshotService
+    type: Core.Security.Auditing.FileSystemSnapshotService
   - id: service/IGitDiffProvider
+    type: Core.Security.Services.GitDiffProvider
   - id: service/IGitSecretScanner
+    type: Core.Security.Scanners.GitSecretScanner
   - id: service/IGitSecurityInterceptor
+    type: Core.Security.Interceptors.GitSecurityInterceptor
   - id: service/IHandoffClassifier
+    type: Core.Security.Services.HandoffClassifier
   - id: service/IHttpProxyService
+    type: Core.Security.Services.HttpProxyService
   - id: service/ILlmAutoModeClassifier
+    type: Core.Security.Services.LlmAutoModeClassifier
   - id: service/IMtlsService
+    type: Core.Security.Services.MtlsService
   - id: service/IRealPathResolver
+    type: Core.Security.Services.FileSystemRealPathResolver
   - id: service/ITeamMemSecretGuard
+    type: Core.Security.Services.TeamMemSecretGuard

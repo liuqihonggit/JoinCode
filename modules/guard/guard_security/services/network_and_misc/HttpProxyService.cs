@@ -3,7 +3,6 @@ namespace Core.Security.Services;
 /// <summary>
 /// HTTP 代理服务 — 管理代理配置并提供代理客户端
 /// </summary>
-[Register(typeof(IHttpProxyService), ServiceLifetime.Singleton)]
 public sealed partial class HttpProxyService : ServiceEntity, IHttpProxyService {
     private readonly ILogger<HttpProxyService>? _logger;
     private readonly ITelemetryService? _telemetryService;

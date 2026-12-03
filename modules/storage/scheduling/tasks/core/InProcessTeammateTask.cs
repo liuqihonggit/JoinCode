@@ -207,7 +207,6 @@ internal sealed record InterruptTeammateCmd(
 /// 读操作（GetActiveTeammates、GetSnapshots、IsIdle）直接读 ConcurrentDictionary，无锁无命令开销。
 /// 循环逻辑委托 TeammateLoopRunner，清理逻辑委托 TeammateCleanupHelper。
 /// </summary>
-[Register(typeof(IInProcessTeammateTaskExecutor), ServiceLifetime.Singleton)]
 public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateCommand, Unit>, IInProcessTeammateTaskExecutor, ITeammateRuntime {
     private readonly IAgentLifecycleManager _agentLifecycleManager;
     private readonly IMailbox _messageBroker;

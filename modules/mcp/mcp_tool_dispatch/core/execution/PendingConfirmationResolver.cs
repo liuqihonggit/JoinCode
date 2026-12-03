@@ -5,7 +5,6 @@ namespace McpToolRegistry;
 /// <para>批准不会自动重试原调用：后台调用已按 Defer 结束并返回“待确认”，单向恢复会让代理跳过
 /// 自己的回合边界。通知只告诉代理用户已复核，由代理在前台回合决定是否重试。</para>
 /// </summary>
-[Register(typeof(IPendingConfirmationResolver), ServiceLifetime.Singleton)]
 public sealed partial class PendingConfirmationResolver : ServiceEntity, IPendingConfirmationResolver {
     private readonly IPendingConfirmationQueue _queue;
     private readonly IAgentNotificationQueue _notifications;

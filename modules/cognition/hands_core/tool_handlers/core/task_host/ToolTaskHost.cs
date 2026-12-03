@@ -7,7 +7,6 @@ namespace Tools.Handlers;
 /// <para>条目在终态后保留（<c>tool_task_output</c> 要能取历史结果），由 <see cref="CancelSession"/> 统一清理，
 /// 因此不会随回合无限增长。</para>
 /// </summary>
-[Register(typeof(IToolTaskHost), ServiceLifetime.Singleton)]
 public sealed class ToolTaskHost : IToolTaskHost {
     private readonly ConcurrentDictionary<string, ToolTaskEntry> _tasks = new(StringComparer.Ordinal);
     private readonly IClockService _clock;

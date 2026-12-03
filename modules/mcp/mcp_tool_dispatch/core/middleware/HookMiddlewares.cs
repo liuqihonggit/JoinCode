@@ -8,7 +8,6 @@ internal sealed partial class HookMiddlewareJsonContext : JsonSerializerContext;
 /// PreToolUse Hook 中间件 — 工具执行前触发 HookEvent.PreToolUse
 /// 对齐旧聊天工具编排的 PreHook 语义
 /// </summary>
-[Register(typeof(IToolExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class PreToolUseHookMiddleware : ServiceEntity, IToolExecutionMiddleware {
 
     private readonly IHookOrchestrator? _hookOrchestrator;
@@ -62,7 +61,6 @@ public sealed partial class PreToolUseHookMiddleware : ServiceEntity, IToolExecu
 /// 对齐旧聊天工具编排的 PostHook 语义
 /// 放在 ToolExecutionMiddleware 之前，用 await next 后置模式读取 context.Result
 /// </summary>
-[Register(typeof(IToolExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class PostToolUseHookMiddleware : ServiceEntity, IToolExecutionMiddleware {
     private readonly IHookOrchestrator? _hookOrchestrator;
     private readonly ILogger<PostToolUseHookMiddleware>? _logger;

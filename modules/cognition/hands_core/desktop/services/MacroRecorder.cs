@@ -12,7 +12,6 @@ internal sealed partial class MacroJsonContext : JsonSerializerContext;
 /// 宏录制器 — 录制/回放/保存/加载桌面操作序列（PRD S-02/S-03）
 /// API 级录制：在 IDesktopInputService 执行操作时自动记录，无需全局钩子
 /// </summary>
-[Register(typeof(IMacroRecorder), ServiceLifetime.Singleton)]
 public sealed partial class MacroRecorder : ServiceEntity, IMacroRecorder {
     private readonly IDesktopInputService _input;
     private readonly IFileSystem _fileSystem;

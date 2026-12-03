@@ -5,7 +5,6 @@ namespace IO.Services;
 /// 当注入 IUpdateSource 时走更新源路径；否则回退到 GitHub API 仅做版本检查
 /// > ADR: 0064
 /// </summary>
-[Register(typeof(IUpgradeService), ServiceLifetime.Singleton)]
 public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
     private readonly HttpClient _httpClient;
     private readonly string _repoOwner;

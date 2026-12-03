@@ -5,7 +5,6 @@ namespace Tools;
 /// 支持的Schema关键字: type, required, properties, additionalProperties,
 /// minLength, maxLength, minimum, maximum, minItems, maxItems, items, enum
 /// </summary>
-[Register(typeof(IJsonSchemaValidator), ServiceLifetime.Singleton)]
 public sealed partial class SimpleJsonSchemaValidator : ServiceEntity, IJsonSchemaValidator {
     /// <summary>
     /// 验证JSON Schema本身是否合法 — 对齐 TS ajv.validateSchema()

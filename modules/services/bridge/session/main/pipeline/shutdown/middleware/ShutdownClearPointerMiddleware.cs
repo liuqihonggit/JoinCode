@@ -5,7 +5,6 @@ namespace Core.Bridge;
 /// 关闭管道中间件 — 清理 Bridge 指针文件和刷新定时器
 /// 在非恢复模式且单会话模式下清理指针，best-effort 不阻塞主流程
 /// </summary>
-[Register(typeof(IShutdownMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ShutdownClearPointerMiddleware : ServiceEntity, IShutdownMiddleware {
     /// <summary>
     /// 构造 ShutdownClearPointerMiddleware

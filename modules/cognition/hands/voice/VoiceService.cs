@@ -16,8 +16,6 @@ internal sealed record WriteAudioCmd(byte[] Buffer, TaskCompletionSource Tcs) : 
 /// 不再阻塞 RecordLoop 的音频写入命令。
 /// 状态用 Volatile.Read 保持同步属性读取，写入由 Consumer 独占。
 /// </summary>
-[Register(typeof(IVoiceService), ServiceLifetime.Singleton)]
-[Register(typeof(JoinCode.Abstractions.Interfaces.IVoiceService), ServiceLifetime.Singleton)]
 public sealed partial class VoiceService : ActorBase<IVoiceCommand, Unit>, IVoiceService, JoinCode.Abstractions.Interfaces.IVoiceService, IDisposable {
     private readonly VoiceOptions _options;
     private readonly IResilientHttpClientProvider _resilientProvider;

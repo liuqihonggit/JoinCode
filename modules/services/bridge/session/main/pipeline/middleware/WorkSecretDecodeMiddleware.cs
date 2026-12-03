@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 工作密钥解码中间件 — 解码 Work.Secret 填充到上下文
 /// </summary>
-[Register(typeof(IHandleWorkMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorkSecretDecodeMiddleware : ServiceEntity, IHandleWorkMiddleware {
 
     /// <summary>

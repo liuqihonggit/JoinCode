@@ -3,7 +3,7 @@ namespace JoinCode.Abstractions.Parts;
 /// <summary>
 /// 服务零件策略 — YAML 服务清单的**唯一**消费点。
 /// <para>
-/// ADR 0178 D5：服务零件（965 处 <c>[Register]</c>）默认全开，YAML 只写例外。
+/// ADR 0178 D5：服务零件由 services/*.yaml 清单声明（ADR 0180），默认全开，YAML 只写例外。
 /// 生成器把每条注册包成 <c>if (ServicePartPolicy.IsEnabled(partId))</c> + 生命周期分支，
 /// 于是「禁用、覆盖生命周期」不需要改一行 C#；未加载时全部为 true —— 测试宿主与旧入口零改动。
 /// </para>
@@ -49,13 +49,13 @@ public static class ServicePartPolicy {
     /// <summary>加载一份服务零件清单（可多次调用；后加载者覆盖同 ID 条目）。</summary>
     /// <param name="document">清单文档。</param>
     /// <exception cref="InvalidOperationException">
-    /// schema 非法、同文档内 ID 重复、生命周期取值非法、显式禁用却没有 <c>reason</c>。
+    /// schema 非法、同文档内同一 ID 出现且配置不一致、生命周期取值非法、显式禁用却没有 <c>reason</c>。
     /// 消息带 <see cref="PartDiagTags.Compose"/> 前缀与来源文件名 —— 启动期 fail-closed，绝不静默吞掉。
     /// </exception>
     public static void Load(ServicePartDocument document) {
         if (document is null) throw new ArgumentNullException(nameof(document));
 
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var seen = new Dictionary<string, ServicePartEntry>(StringComparer.Ordinal);
         var parsed = new List<(ServicePartEntry Entry, global::JoinCode.Abstractions.Attributes.ServiceLifetime? Lifetime)>(document.Parts.Count);
         foreach (var entry in document.Parts) {
             if (string.IsNullOrWhiteSpace(entry.Id)) {
@@ -63,11 +63,17 @@ public static class ServicePartPolicy {
                     $"{PartDiagTags.Compose} 服务零件配置缺少 id（{document.Source}）。形如 `- id: service/IFileSystem`。");
             }
 
-            if (!seen.Add(entry.Id)) {
-                throw new InvalidOperationException(
-                    $"{PartDiagTags.Compose} 服务零件 '{entry.Id}' 在同一份配置里出现两次（{document.Source}）。" +
-                    "同一零件只能有一条配置，否则生效值取决于行序。");
+            // 同 id 多实现是合法声明（ADR 0180 §2.2）：一个零件 ID 对应多个实现条目。
+            // 只有配置不一致才报错 —— 那时生效值取决于行序，属于真冲突。
+            if (seen.TryGetValue(entry.Id, out var previous)) {
+                if (!SameConfig(previous, entry)) {
+                    throw new InvalidOperationException(
+                        $"{PartDiagTags.Compose} 服务零件 '{entry.Id}' 在同一份配置里出现多次且配置不同（{document.Source}）。" +
+                        "同 id 多实现允许重复条目，但 enabled / lifetime / reason 必须一致，否则生效值取决于行序。");
+                }
+                continue;
             }
+            seen[entry.Id] = entry;
 
             if (!IsKnownPartIdShape(entry.Id)) {
                 throw new InvalidOperationException(
@@ -92,6 +98,16 @@ public static class ServicePartPolicy {
         }
     }
 
+    /// <summary>同 id 的多条声明是否配置一致（两侧都为 <see langword="null"/> 视为一致）。</summary>
+    private static bool SameConfig(ServicePartEntry left, ServicePartEntry right) =>
+        left.Enabled == right.Enabled
+        && string.Equals(NormalizeLifetime(left.Lifetime), NormalizeLifetime(right.Lifetime), StringComparison.Ordinal)
+        && string.Equals(left.Reason, right.Reason, StringComparison.Ordinal);
+
+    /// <summary>生命周期文本归一：空白视为未写，其余按小写比较。</summary>
+    private static string? NormalizeLifetime(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
+
     /// <summary>某个服务零件是否启用（未加载 / 未列出 → <see langword="true"/>）。</summary>
     /// <param name="partId">零件 ID，形如 <c>service/IFileSystem</c>。</param>
     /// <returns>启用返回 <see langword="true"/>。</returns>
@@ -112,7 +128,7 @@ public static class ServicePartPolicy {
         return snapshot.Loaded && snapshot.Disabled.Contains(partId);
     }
 
-    /// <summary>生命周期覆盖（<see langword="null"/> 表示沿用 <c>[Register]</c> 声明）。</summary>
+    /// <summary>生命周期覆盖（<see langword="null"/> 表示沿用 <c>清单声明</c> 声明）。</summary>
     /// <param name="partId">零件 ID。</param>
     /// <returns>覆盖值或 <see langword="null"/>。</returns>
     public static global::JoinCode.Abstractions.Attributes.ServiceLifetime? LifetimeOverride(string partId) {

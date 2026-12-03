@@ -942,7 +942,6 @@ public sealed class SessionTurnResult {
 /// 会话级 SessionStart hook 标记（ADR 0165 / TASK135 B2）— 每查询独立 SessionController 时共享同一实例，
 /// 保证 hook **每代**只跑一次；会话翻页（/clear、新会话、工具清空）换代后自动允许新代再跑一次。
 /// </summary>
-[Register(typeof(ISessionStartHookState), ServiceLifetime.Singleton)]
 public sealed class SessionStartHookState : ISessionStartHookState {
     private string? _sessionId;
     private int _ran;

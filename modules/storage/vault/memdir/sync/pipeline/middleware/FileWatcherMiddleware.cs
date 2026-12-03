@@ -4,7 +4,6 @@ namespace Memdir.Sync;
 /// <summary>
 /// 文件监控中间件 — 初始化 IFileSystemWatcher
 /// </summary>
-[Register(typeof(ISyncStartMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class FileWatcherMiddleware : ServiceEntity, ISyncStartMiddleware {
 
     /// <inheritdoc />

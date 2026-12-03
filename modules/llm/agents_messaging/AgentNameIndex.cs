@@ -5,7 +5,6 @@ namespace Core.Agents.Coordinator.Core.Messaging;
 /// 注册键: agentId、Name、Task(description)、DisplayName（均大小写不敏感）
 /// 注销时仅移除属于该 agentId 的键（同名子代理不误删）
 /// </summary>
-[Register(typeof(IAgentNameIndex), ServiceLifetime.Singleton)]
 public sealed class AgentNameIndex : IAgentNameIndex {
     private volatile ImmutableHamT<string, string> _index = ImmutableHamT<string, string>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
 

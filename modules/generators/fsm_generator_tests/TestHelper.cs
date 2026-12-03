@@ -1,6 +1,3 @@
-
-using JoinCode.Abstractions.Attributes;
-
 namespace Fsm.Generator.Tests;
 /// <summary>
 /// 源码生成器运行结果

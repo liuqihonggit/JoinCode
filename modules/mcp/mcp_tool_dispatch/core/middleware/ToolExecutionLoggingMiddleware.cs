@@ -3,7 +3,6 @@ namespace McpToolRegistry;
 /// <summary>
 /// 工具执行日志中间件 — 捕获工具执行管道中的异常并记录日志，异常继续向外层传播
 /// </summary>
-[Register(typeof(IToolExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ToolExecutionLoggingMiddleware : ServiceEntity, IToolExecutionMiddleware {
     private readonly ILogger<ToolExecutionLoggingMiddleware> _logger;
 

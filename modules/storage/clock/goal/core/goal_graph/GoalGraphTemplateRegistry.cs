@@ -3,7 +3,6 @@ namespace Core.Goal;
 /// <summary>
 /// Goal Graph 模板注册表默认实现 — 内部 ConcurrentDictionary，对外暴露遍历器 + 字典视图
 /// </summary>
-[Register(typeof(IGoalGraphTemplateRegistry), ServiceLifetime.Singleton)]
 public sealed class GoalGraphTemplateRegistry : ServiceEntity, IGoalGraphTemplateRegistry {
     private ImmutableHamT<string, GoalGraphTemplate> _templates = ImmutableHamT<string, GoalGraphTemplate>.Empty.WithComparers(StringComparer.Ordinal);
 

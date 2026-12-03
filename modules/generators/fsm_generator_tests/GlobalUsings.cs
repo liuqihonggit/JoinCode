@@ -1,5 +1,6 @@
 global using FluentAssertions;
 global using Fsm.Generator;
+global using JoinCode.Abstractions.Attributes;
 global using Microsoft.CodeAnalysis;
 global using Microsoft.CodeAnalysis.CSharp;
 global using Microsoft.CodeAnalysis.Text;

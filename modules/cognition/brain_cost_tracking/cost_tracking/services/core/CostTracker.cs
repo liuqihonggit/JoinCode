@@ -3,7 +3,6 @@ namespace Core.CostTracking;
 /// <summary>
 /// 成本跟踪器 — 记录 Token 用量、计算成本、管理预算告警与历史持久化
 /// </summary>
-[Register(typeof(ICostTracker), ServiceLifetime.Singleton)]
 public sealed partial class CostTracker : IAsyncDisposable, ICostTracker {
     private readonly ILogger<CostTracker>? _logger;
     private readonly ITelemetryService? _telemetryService;

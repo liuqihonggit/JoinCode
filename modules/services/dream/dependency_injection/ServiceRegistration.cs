@@ -71,7 +71,7 @@ public static partial class ServiceRegistration {
             return config;
         });
 
-        // TASK136 C1 真机探针：插件容器是**独立** ServiceProvider，主容器的 [Register] 服务看不见。
+        // TASK136 C1 真机探针：插件容器是**独立** ServiceProvider，主容器的 清单声明 服务看不见。
         // 此前这里只注册 AutoDreamConfig，IDreamFeature / ISessionScanner 全缺 → 自动整合钩子永久等待。
         // 直接调用生成的 AddJoinCodeDreamAutoRegisteredServices 会拖入引用程序集（ChatClient 依赖主容器
         // IQueryService），因此只注册 Dream 自身运行时需要的服务。

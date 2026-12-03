@@ -3,7 +3,6 @@ namespace Core.Agents.Coordinator;
 /// <summary>
 /// Worktree 清理中间件 — 在 Agent 释放管道中清理该 Agent 关联的 Git Worktree
 /// </summary>
-[Register(typeof(IAgentDisposeMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DisposeWorktreeCleanupMiddleware : ServiceEntity, IAgentDisposeMiddleware {
 
     /// <summary>

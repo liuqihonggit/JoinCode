@@ -5,7 +5,6 @@ namespace Core.Agents.Coordinator;
 /// <para>crossProcess=false 时（默认），纯 Actor 串行化，零锁零跨进程开销。</para>
 /// <para>写操作通过 Actor 邮箱消息传递串行化，读操作直接读文件（幂等）。</para>
 /// </summary>
-[Register(typeof(ITeammateMailboxService), ServiceLifetime.Singleton)]
 public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMailboxService, IDisposable {
     private readonly IFileSystem _fs;
     private readonly string _mailboxRoot;

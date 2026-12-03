@@ -8,7 +8,6 @@ namespace Core.Bridge;
 /// <param name="PollConfigManager">轮询配置管理器（可选）</param>
 /// <param name="SessionRunner">会话运行器（可选）</param>
 /// <param name="ApiClient">Bridge API 客户端（可选）</param>
-[Register(typeof(BridgeClientSession), ServiceLifetime.Singleton)]
 public sealed record BridgeClientSession(
     BridgeJwtService? JwtService = null,
     PollConfigManager? PollConfigManager = null,

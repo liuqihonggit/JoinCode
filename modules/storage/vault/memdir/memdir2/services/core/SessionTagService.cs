@@ -4,7 +4,6 @@ namespace Core.Memdir;
 /// <summary>
 /// 会话标签服务 — 管理会话的标签集合,支持增删查与持久化
 /// </summary>
-[Register(typeof(ISessionTagService), ServiceLifetime.Singleton)]
 public sealed partial class SessionTagService : ServiceEntity, ISessionTagService, IDisposable {
     private ImmutableHamT<string, ImmutableHamTSet<string>> _tags = ImmutableHamT.Create<string, ImmutableHamTSet<string>>(StringComparer.OrdinalIgnoreCase);
     private readonly string _storagePath;

@@ -3,7 +3,6 @@ namespace JoinCode.Abstractions.Security.Shell;
 /// <summary>
 /// Bash 安全验证器实现 — 基于 AST 解析与正则检查双重路径检测命令注入、混淆、绕过等安全威胁
 /// </summary>
-[Register(typeof(IBashSecurityValidator), ServiceLifetime.Singleton)]
 public sealed partial class BashSecurityValidator : ServiceEntity, IBashSecurityValidator {
 
     /// <summary>

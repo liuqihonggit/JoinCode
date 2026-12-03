@@ -116,7 +116,6 @@ public sealed record RecordCostCmd(decimal CostUsd, string Reason, TaskCompletio
 /// <summary>
 /// USD 预算管理器实现 — Actor 化：Consumer 线程独占 _totalUsed/_alertTriggered，消除 AsyncLock
 /// </summary>
-[Register(typeof(IUsdBudgetManager), ServiceLifetime.Singleton)]
 public sealed partial class UsdBudgetManager : ActorBase<IUsdBudgetCommand, Unit>, IUsdBudgetManager, IAsyncDisposable {
     private readonly ICostTracker _costTracker;
     private readonly QueryEngineConfig _config;

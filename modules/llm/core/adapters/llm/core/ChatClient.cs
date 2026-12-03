@@ -1,7 +1,6 @@
 
 namespace Api.LLM;
 
-[Register(typeof(IChatClient), ServiceLifetime.Singleton)]
 public sealed partial class ChatClient : ServiceEntity, IChatClient {
     private readonly IQueryService _chatCompletionService;
     private readonly ToolCollection _plugins;

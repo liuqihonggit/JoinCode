@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 撤回到指定消息索引操作处理器
 /// </summary>
-[Register(typeof(IChatAdminOperationHandler), ServiceLifetime.Singleton)]
 public sealed partial class RewindToMessageIndexHandler : ServiceEntity, IChatAdminOperationHandler {
     /// <summary>
     /// 获取该处理器负责的管理操作类型

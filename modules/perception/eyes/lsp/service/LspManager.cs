@@ -101,7 +101,6 @@ public interface ILspManager : IAsyncDisposable {
 /// <summary>
 /// LSP 管理器实现 — 管理多个 LSP 服务器实例的注册、启动、文件追踪和消息分发
 /// </summary>
-[Register(typeof(ILspManager), ServiceLifetime.Singleton)]
 public sealed partial class LspManager : ServiceEntity, ILspManager {
 
     /// <summary>

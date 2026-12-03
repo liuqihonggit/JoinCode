@@ -3,7 +3,6 @@ namespace Core.Agents.Worktree;
 /// <summary>
 /// Worktree Git 根查找中间件 — 查找当前 git 工作区目录(不解析到主仓库)
 /// </summary>
-[Register(typeof(IWorktreeCreateMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorktreeGitRootMiddleware : ServiceEntity, IWorktreeCreateMiddleware {
 
     /// <summary>

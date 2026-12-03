@@ -3,7 +3,6 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// MCP 服务器配置存储实现 — 管理用户级和项目级 MCP 服务器配置的增删查
 /// </summary>
-[Register(typeof(IMcpServerConfigStore), ServiceLifetime.Singleton)]
 public sealed partial class McpServerConfigStore : ServiceEntity, IMcpServerConfigStore {
     private readonly string _userConfigDir = AppDataConstants.Paths.JccDirectory;
     private readonly IFileSystem _fs;

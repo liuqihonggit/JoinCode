@@ -3,7 +3,6 @@ namespace IO.Services;
 /// <summary>
 /// 剪贴板服务 — 跨平台读写系统剪贴板（Windows/MacOS/Linux），通过外部进程调用原生剪贴板命令
 /// </summary>
-[Register(typeof(IClipboardService), ServiceLifetime.Singleton)]
 public sealed partial class ClipboardService : ServiceEntity, IClipboardService {
     private readonly ILogger<ClipboardService>? _logger;
     private readonly IProcessService _processService;

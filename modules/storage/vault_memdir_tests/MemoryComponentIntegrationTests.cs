@@ -17,7 +17,7 @@ public sealed class MemoryComponentIntegrationTests : IDisposable {
         services.AddSingleton<IFileOperationService, InMemoryFileOperationService>();
         services.AddMemdirServices(_ => "/test/memdir/storage");
 
-        // [Register] 特性的自动注册在 AddAutoRegisteredServices() 中（Sync 项目），
+        // 清单声明驱动的自动注册在 AddAutoRegisteredServices() 中（Sync 项目），
         // 此测试仅调用 AddMemdirServices，需手动注册这些类型
         services.AddSingleton<IMemoryPaths, MemoryPaths>();
         services.AddSingleton<IMemoryScanner, MemoryScanner>();

@@ -4,7 +4,6 @@ namespace Core.Planning;
 /// <summary>
 /// 计划服务 — 通过 LLM 创建并执行任务计划
 /// </summary>
-[Register(typeof(IPlanService), ServiceLifetime.Singleton)]
 public partial class PlanService : ServiceEntity, IPlanService {
     private readonly IChatClient _kernel;
     private readonly IExceptionService _exceptionService;

@@ -113,8 +113,6 @@ public sealed partial class SessionHookStore {
 /// <summary>
 /// 会话钩子管理器实现
 /// </summary>
-[Register(typeof(ISessionHookManagerInternal), ServiceLifetime.Singleton)]
-[Register(typeof(ISessionHookManager), ServiceLifetime.Singleton)]
 public sealed partial class SessionHookManager : ServiceEntity, ISessionHookManagerInternal {
     /// <summary>
     /// 函数钩子默认超时（秒）— 与 TS 端 FunctionHook 默认值对齐

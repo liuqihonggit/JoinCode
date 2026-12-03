@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// CCR v2 工作注册中间件 — 当密钥启用 CodeSessions 或强制启用 CCR v2 时,注册 worker 并构建 SDK URL
 /// </summary>
-[Register(typeof(IHandleWorkMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorkCcrV2RegisterMiddleware : ServiceEntity, IHandleWorkMiddleware {
 
     /// <summary>

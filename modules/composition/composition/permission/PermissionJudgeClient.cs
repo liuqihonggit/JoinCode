@@ -4,7 +4,6 @@ namespace JoinCode.Composition.Permission;
 /// 权限判定轻量客户端实现 — 单次 LLM 调用，不进入 QueryEngine，不执行工具。
 /// <para>超时 3 秒；失败/空响应返回 null，由 <c>LlmAutoModeClassifier</c> 回退到规则结果。</para>
 /// </summary>
-[Register(typeof(IPermissionJudgeClient), ServiceLifetime.Singleton)]
 public sealed partial class PermissionJudgeClient : ServiceEntity, IPermissionJudgeClient {
     private readonly IChatClient _kernel;
     private readonly ILogger<PermissionJudgeClient>? _logger;

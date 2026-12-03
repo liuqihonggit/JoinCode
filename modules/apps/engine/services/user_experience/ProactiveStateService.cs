@@ -3,7 +3,6 @@ namespace IO.Services;
 /// <summary>
 /// 主动状态服务 — 管理主动模式激活/暂停/上下文阻塞等运行时状态，并通过事件通知订阅者
 /// </summary>
-[Register(typeof(IProactiveStateService), ServiceLifetime.Singleton)]
 public sealed partial class ProactiveStateService : ServiceEntity, IProactiveStateService {
     private bool _active;
     private bool _paused;

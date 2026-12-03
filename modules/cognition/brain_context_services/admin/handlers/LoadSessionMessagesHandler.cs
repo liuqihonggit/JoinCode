@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 加载历史消息操作处理器
 /// </summary>
-[Register(typeof(IChatAdminOperationHandler), ServiceLifetime.Singleton)]
 public sealed partial class LoadSessionMessagesHandler : ServiceEntity, IChatAdminOperationHandler {
 
     /// <summary>

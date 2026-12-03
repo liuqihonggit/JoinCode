@@ -5,7 +5,6 @@ namespace JoinCode.Entry;
 /// 在 SessionResumeStep 之后执行，确保会话恢复后再应用提示词覆盖
 /// 对齐 TS: claude --system-prompt / claude --append-system-prompt
 /// </summary>
-[Register(typeof(IMiddleware<StartupContext>), ServiceLifetime.Singleton)]
 internal sealed partial class SystemPromptApplyStep : ServiceEntity, IMiddleware<StartupContext> {
 
     /// <summary>执行系统提示词应用中间件 — 根据 --system-prompt/--append-system-prompt 参数覆盖或追加系统提示词后传递给下一个中间件</summary>

@@ -4,7 +4,6 @@ namespace McpClient;
 /// <summary>
 /// MCP 客户端工厂 — 根据连接配置创建对应传输类型的 MCP 客户端实例,支持回退链构建。
 /// </summary>
-[Register(typeof(IMcpClientFactory), ServiceLifetime.Singleton)]
 public sealed partial class McpClientFactory : ServiceEntity, IMcpClientFactory {
     /// <summary>
     /// 根据连接配置创建 MCP 客户端实例 — 按 TransportType 选择 Stdio/Http/WebSocket 客户端。

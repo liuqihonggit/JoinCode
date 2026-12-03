@@ -1,7 +1,7 @@
 # 服务零件清单 — code_index 域（P2d 第四批 / TASK167 §7.4）
 #
 # 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
-# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+# 未写 lifetime 时按 singleton 注册，默认全开；要禁用或改生命周期时再在本条上补字段。
 #
 # 归属: P2d 服务分类第四批  契约: service
 # 范围判定: implementation 命名空间全部落在 JoinCode.CodeIndex.*，源码全部位于
@@ -13,10 +13,18 @@ schema: 1
 default: enabled
 parts:
   - id: service/FileWatcherIntegration
+    type: JoinCode.CodeIndex.FileWatcherIntegration
   - id: service/FileWatcherIntegrationRegistry
+    type: JoinCode.CodeIndex.FileWatcherIntegrationRegistry
   - id: service/IBinaryPersistence
+    type: JoinCode.CodeIndex.Analytics.GraphPersistence
   - id: service/ICodeIndexer
+    type: JoinCode.CodeIndex.CodeIndexer
   - id: service/ICodeIndexerRegistry
+    type: JoinCode.CodeIndex.CodeIndexerRegistry
   - id: service/IGraphAnalytics
+    type: JoinCode.CodeIndex.Analytics.GraphAnalytics
   - id: service/IGraphVisualization
+    type: JoinCode.CodeIndex.Analytics.GraphVisualization
   - id: service/InMemoryIndexStore
+    type: JoinCode.CodeIndex.Persistence.InMemoryIndexStore

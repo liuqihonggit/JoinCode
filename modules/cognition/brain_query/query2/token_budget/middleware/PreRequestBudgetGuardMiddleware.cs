@@ -5,7 +5,6 @@ namespace Core.Query;
 /// <para>每轮 LLM 请求前估算实时历史占比：≥0.7 预防性裁剪到 65% 窗口，≥1.0 紧急裁剪到 50%。</para>
 /// <para>HistorySnipMiddleware 只在工具调用后触发，单轮内工具输出突增仍可能越界；本中间件补请求前检查。</para>
 /// </summary>
-[Register(typeof(IQueryMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class PreRequestBudgetGuardMiddleware : ServiceEntity, IQueryMiddleware {
     private const double PreventiveThreshold = 0.7;
     private const double EmergencyThreshold = 1.0;

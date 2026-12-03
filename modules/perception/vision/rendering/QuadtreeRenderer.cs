@@ -4,7 +4,6 @@ namespace JoinCode.Vision.Rendering;
 /// 四叉树渲染器 — SkiaSharp 实现，画虚线网格叠加到原图
 /// 渲染规格：虚线 + 线性比例宽度(线宽=baseWidth/2^depth) + 透明度(alpha→SKColor alpha)
 /// </summary>
-[Register(typeof(IQuadtreeRenderer), ServiceLifetime.Singleton)]
 public sealed partial class QuadtreeRenderer : IQuadtreeRenderer {
     private readonly IQuadtreeAnnotator _annotator;
     private const float BaseStrokeWidth = 2.0f;

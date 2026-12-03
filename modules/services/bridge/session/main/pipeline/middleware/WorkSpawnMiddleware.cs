@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 工作生成中间件 — 负责生成子进程处理工作项，失败时清理 worktree 并终止工作
 /// </summary>
-[Register(typeof(IHandleWorkMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorkSpawnMiddleware : ServiceEntity, IHandleWorkMiddleware {
 
     /// <summary>

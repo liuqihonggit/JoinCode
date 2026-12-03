@@ -1,6 +1,3 @@
-using System.Text.Json;
-using JoinCode.Abstractions.Models.Agent;
-
 namespace JoinCode.Abstractions.Hooks;
 
 /// <summary>

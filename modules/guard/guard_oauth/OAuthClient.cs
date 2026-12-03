@@ -46,7 +46,6 @@ public interface IOAuthClient {
 /// <summary>
 /// OAuth 客户端实现
 /// </summary>
-[Register(typeof(IOAuthClient), ServiceLifetime.Singleton)]
 public sealed partial class OAuthClient : ServiceEntity, IOAuthClient {
     private readonly HttpClientRef _httpClient;
     private readonly ILogger<OAuthClient>? _logger;

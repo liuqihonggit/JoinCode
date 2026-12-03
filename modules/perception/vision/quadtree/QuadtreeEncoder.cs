@@ -4,7 +4,6 @@ namespace JoinCode.Vision.Quadtree;
 /// 四叉树编码器 — 纯网格计算，无图像依赖
 /// 编码：数字点分路径 L0.2.1，象限序 SW=0/SE=1/NW=2/NE=3（左下起算）
 /// </summary>
-[Register(typeof(IQuadtreeAnnotator), ServiceLifetime.Singleton)]
 public sealed partial class QuadtreeEncoder : IQuadtreeAnnotator {
     /// <summary>构建指定层数的空网格（所有格子 alpha=-1 隐藏）</summary>
     public QuadtreeGrid BuildGrid(int imageWidth, int imageHeight, int depth) {

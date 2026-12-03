@@ -6,11 +6,20 @@ schema: 1
 default: enabled
 parts:
   - id: service/FileContextTracker
+    type: Core.Prompts.FileContextTracker
   - id: service/IDynamicKeywordConfigService
+    type: Core.Prompts.Utils.DynamicKeywordConfigService
   - id: service/IFileReadListener
+    type: Core.Prompts.Services.MagicDocsManager
   - id: service/ISynonymMap
+    type: Core.Prompts.Utils.SynonymMap
   - id: service/ISystemPromptProvider
+    type: Core.Prompts.DefaultSystemPromptProvider
   - id: service/ISystemReminderManager
+    type: Core.Prompts.SystemReminderManager
   - id: service/IToolIdleReminderService
+    type: Core.Prompts.ToolIdleReminderService
   - id: service/SystemPromptBuilder
+    type: Core.Prompts.SystemPromptBuilder
   - id: service/ToolListingService
+    type: Core.Prompts.Services.ToolListingService

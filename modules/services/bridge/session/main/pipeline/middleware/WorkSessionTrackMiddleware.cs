@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 工作会话跟踪中间件 — 将新会话注册到跟踪集合，记录启动时间、工作 ID、ingress token、V2 标记与兼容 ID
 /// </summary>
-[Register(typeof(IHandleWorkMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorkSessionTrackMiddleware : ServiceEntity, IHandleWorkMiddleware {
 
     /// <summary>

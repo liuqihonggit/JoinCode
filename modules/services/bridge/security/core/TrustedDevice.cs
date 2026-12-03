@@ -76,7 +76,6 @@ public interface ITrustedDeviceStore : JoinCode.Abstractions.State.IStore {
 /// <summary>
 /// 受信任设备存储 - 基于 ConcurrentDictionary 的线程安全内存实现
 /// </summary>
-[Register(typeof(ITrustedDeviceStore), ServiceLifetime.Singleton)]
 public sealed partial class TrustedDeviceStore : ServiceEntity, ITrustedDeviceStore {
     private ImmutableHamT<string, TrustedDeviceEntry> _devices = ImmutableHamT<string, TrustedDeviceEntry>.Empty.WithComparers(StringComparer.Ordinal);
     private readonly ILogger<TrustedDeviceStore>? _logger;

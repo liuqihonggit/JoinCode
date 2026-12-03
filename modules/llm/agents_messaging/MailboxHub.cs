@@ -7,8 +7,6 @@ namespace Core.Agents.Coordinator;
 /// <para>自动路由：<see cref="SendAsync(string, CoordinatorMessage, CancellationToken)"/> 按 agent 注册的通道路由。</para>
 /// <para>跨通道广播：<see cref="BroadcastAsync(CoordinatorMessage, CancellationToken)"/> 向所有已注册通道广播。</para>
 /// </summary>
-[Register(typeof(MailboxHub), ServiceLifetime.Singleton)]
-[Register(typeof(IMailboxHub), ServiceLifetime.Singleton)]
 public sealed partial class MailboxHub : IMailboxHub {
     private readonly IMailbox _inProcess;
     private readonly ITeammateMailboxService? _fileMailbox;

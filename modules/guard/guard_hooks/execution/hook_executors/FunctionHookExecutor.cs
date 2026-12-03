@@ -4,7 +4,6 @@ namespace Core.Hooks.Execution;
 /// <summary>
 /// 函数回调钩子执行器
 /// </summary>
-[Register(typeof(IHookExecutor), ServiceLifetime.Singleton)]
 public sealed partial class FunctionHookExecutor : HookExecutorBase<FunctionHook> {
     /// <summary>
     /// 初始化函数回调钩子执行器
@@ -59,7 +58,6 @@ public sealed partial class FunctionHookExecutor : HookExecutorBase<FunctionHook
 /// <summary>
 /// 回调钩子执行器（内部使用）
 /// </summary>
-[Register(typeof(IHookExecutor), ServiceLifetime.Singleton)]
 public sealed partial class CallbackHookExecutor : HookExecutorBase<CallbackHook> {
     /// <summary>
     /// 初始化回调钩子执行器

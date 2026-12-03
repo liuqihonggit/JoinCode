@@ -4,7 +4,6 @@ namespace Core.Security.Services;
 /// <summary>
 /// Git Diff 提供者 — 通过 git 命令获取暂存区文件名与差异内容
 /// </summary>
-[Register(typeof(IGitDiffProvider), ServiceLifetime.Singleton)]
 public sealed partial class GitDiffProvider : ServiceEntity, IGitDiffProvider {
 
     /// <summary>

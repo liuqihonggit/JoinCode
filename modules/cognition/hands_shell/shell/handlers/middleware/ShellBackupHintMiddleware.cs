@@ -6,7 +6,6 @@ namespace Tools.Shell;
 /// <para>冷却去重：CooldownService 5 分钟内不重复注入，避免频繁打扰</para>
 /// <para>检测委托给 DestructiveCommandAnalyzer（统一数据源），额外覆盖 Move-Item -Force 和 &gt; 重定向覆盖</para>
 /// </summary>
-[Register(typeof(IShellMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ShellBackupHintMiddleware : ServiceEntity, IShellMiddleware {
     internal const string CooldownKeyConst = "bash-destructive-backup-hint";
     internal const string ReminderIdConst = "destructive-backup-hint";

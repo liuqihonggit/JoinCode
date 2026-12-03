@@ -35,7 +35,6 @@ public interface IMemoryPaths {
 /// <summary>
 /// 记忆路径管理实现
 /// </summary>
-[Register(typeof(IMemoryPaths), ServiceLifetime.Singleton)]
 public sealed partial class MemoryPaths : ServiceEntity, IMemoryPaths {
     private static readonly FrozenDictionary<MemoryType, string> TypeDirectoryNames =
         Enum.GetValues<MemoryType>().ToFrozenDictionary(t => t, t => t.ToString().ToLowerInvariant());
@@ -124,7 +123,6 @@ public interface ITeamMemoryPaths {
 /// <summary>
 /// 团队记忆路径管理实现
 /// </summary>
-[Register(typeof(ITeamMemoryPaths), ServiceLifetime.Singleton)]
 public sealed partial class TeamMemoryPaths : ServiceEntity, ITeamMemoryPaths {
     private readonly string _baseDirectory;
 

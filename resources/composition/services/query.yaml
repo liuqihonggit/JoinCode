@@ -6,11 +6,42 @@ schema: 1
 default: enabled
 parts:
   - id: service/IDiminishingReturnsDetector
+    type: Core.Query.BudgetAnalysis.DiminishingReturnsDetector
   - id: service/IHistorySnipService
+    type: Core.Query.Snip.HistorySnipService
   - id: service/IQueryEngine
+    type: Core.Query.QueryEngine
   - id: service/IQueryMiddleware
+    type: Core.Query.ContentReplacementMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.CostTrackingMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.DToT.DToTPreCheckMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.DiminishingReturnsMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.HistorySnipMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.IdleReminderMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.MessageDumpMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.PreRequestBudgetGuardMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.StateTransitionMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.StopHookMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.TokenBudgetMiddleware
+  - id: service/IQueryMiddleware
+    type: Core.Query.UsdBudgetMiddleware
   - id: service/IQueryStateTransitions
+    type: Core.Query.Transitions.QueryStateTransitions
   - id: service/IQueryStopHookManager
+    type: Core.Query.StopHooks.QueryStopHookManager
   - id: service/ITokenBudgetManager
+    type: Core.Query.TokenBudgetManager
   - id: service/IToolConcurrencyClassifier
+    type: Core.Query.ToolConcurrencyClassifier
   - id: service/IUsdBudgetManager
+    type: Core.Query.UsdBudget.UsdBudgetManager

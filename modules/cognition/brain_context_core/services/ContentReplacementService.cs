@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 内容替换服务实现，对齐 TS 工具结果预算与持久化机制
 /// </summary>
-[Register(typeof(IContentReplacementService), ServiceLifetime.Singleton)]
 public sealed partial class ContentReplacementService : ServiceEntity, IContentReplacementService {
     private readonly IToolResultFileService _fileService;
     private readonly ILogger<ContentReplacementService>? _logger;

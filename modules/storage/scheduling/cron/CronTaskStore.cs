@@ -17,7 +17,6 @@ internal sealed record GetTasksByAgentIdCmd(string AgentId, CancellationToken Ct
 /// 文件存储的 Cron 任务存储实现 — Actor 化：继承 ActorBase，Consumer 线程独占 _sessionTasks 和文件 I/O，
 /// 消除 AsyncLock。文件读写由 Consumer 串行执行，不再阻塞其他 Cron 任务操作。
 /// </summary>
-[Register(typeof(ICronTaskStore), ServiceLifetime.Singleton)]
 public sealed partial class FileCronTaskStore : ActorBase<ICronStoreCommand, Unit>, ICronTaskStore {
     private string _filePath;
     private readonly string _baseDir;

@@ -14,7 +14,6 @@ namespace Core.Hooks.Execution.Interception.Defense;
 /// </list>
 /// </para>
 /// </summary>
-[Register(typeof(ArgvHashNode), ServiceLifetime.Singleton)]
 public sealed class ArgvHashNode {
     private const int HashLength = 6;
 

@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
-"""服务分类覆盖率门禁 — 「已分类的服务零件数」只增不减。
+"""服务装配清单门禁 — `services/*.yaml` 必须覆盖零件目录里的每个服务，且条目只增不减。
 
-背景（TASK167 §7.4 / §7.5）：P2d 把 830 个服务零件逐域往
-`resources/composition/services/*.yaml` 里登记。分类本身没有功能效果（清单只写 `id`，
-不写 `enabled` / `lifetime`，行为与 `[Register]` 声明一致），所以**没有任何运行期信号
-能反映「分类推进了多少」**。缺了这道门禁，唯一的度量就是人去数文件行数 ——
-一次「整理格式时顺手删掉几条」会让覆盖率悄悄回退，而且回退后一切照常启动。
+背景（ADR 0180）：服务装配的唯一真相是 `resources/composition/services/*.yaml`，
+条目携带 `type:`（实现类型）与可选 `lifetime:`，源码生成器据此产出 DI 注册（类上不再有 `[Register]`）。
 
-口径与 `ServicePartPolicy.Unclassified` 一致：已声明 **且** 真实存在。
-- 已声明 = `services/*.yaml` 里出现的 `service/...` id；
-- 真实存在 = `jcc --dump-nodes --json` 的 `parts.services` 里有这个 id。
-  声明了但目录里没有的 id 不计入（那是 `Verify-PartCatalog.py` 负责判红的问题，
-  在这里双报只会让「覆盖率下降」和「写错 id」两件事混成同一条红）。
+两条判据：
+1. **覆盖**：`jcc --dump-nodes --json` 里每个服务 id（零件目录 = Composition 最宽闭包）都必须在清单里声明；
+   Engine / CLI 这类宿主程序集自注册的服务不在目录里，允许只出现在清单（由编译期生成器校验）。
+2. **不丢声明**：带 `type:` 的条目数不低于基线（只增不减）；缺 `type:` 等于没注册，直接判红。
 
 比较 `service-classification-baseline.txt`：
-- 低于基线 → `[FAIL]`（只增不减）
+- 条目数低于基线 → `[FAIL]`（只增不减）
 - 等于基线 → `[OK]`
 - 高于基线 → `[OK]` 并提示用 `--write` 抬基线
 
@@ -22,7 +18,7 @@
   python non_deliverables_tools/scripts/Verify-ServiceClassification.py
   python non_deliverables_tools/scripts/Verify-ServiceClassification.py --dump <json>
   python non_deliverables_tools/scripts/Verify-ServiceClassification.py --write   # 抬基线到当前值
-退出码: 0 通过（含 jcc 不存在时的 SKIP）/ 1 覆盖率回退或基线缺失。
+退出码: 0 通过（含 jcc 不存在时的 SKIP）/ 1 覆盖缺失、缺 type 或基线缺失。
 """
 from __future__ import annotations
 
@@ -60,20 +56,41 @@ def load_report(argv: list[str]) -> dict | None:
     return json.loads(proc.stdout)
 
 
-def read_declared_ids() -> dict[str, str]:
-    """读 services/*.yaml 里声明的服务零件 ID（id → 首个声明它的文件名）。"""
+def read_declarations() -> tuple[dict[str, str], int, list[str], int]:
+    """读 services/*.yaml 的声明。
+
+    返回 (id → 首个文件名, 带 type 的条目数, 缺 type 的条目列表, 服务 id 条目总数)。
+    """
     declared: dict[str, str] = {}
+    typed = 0
+    untyped: list[str] = []
+    total_entries = 0
     if not SERVICES_DIR.exists():
-        return declared
+        return declared, typed, untyped, total_entries
+
     for path in sorted(SERVICES_DIR.glob("*.yaml")):
+        current: str | None = None
+        current_typed = False
         for line in path.read_text(encoding="utf-8").splitlines():
             stripped = line.strip()
-            if stripped.startswith("#") or not stripped.startswith("- id:"):
+            if not stripped or stripped.startswith("#"):
                 continue
-            value = stripped[len("- id:"):].strip().strip('"')
-            if value.startswith(SERVICE_PREFIX):
-                declared.setdefault(value, path.name)
-    return declared
+            if stripped.startswith("- id:"):
+                if current is not None and not current_typed:
+                    untyped.append(f"{path.name}:{current}")
+                value = stripped[len("- id:"):].strip().strip('"')
+                current = value if value.startswith(SERVICE_PREFIX) else None
+                current_typed = False
+                if current is not None:
+                    total_entries += 1
+                    declared.setdefault(current, path.name)
+                continue
+            if current is not None and stripped.startswith("type:"):
+                current_typed = True
+                typed += 1
+        if current is not None and not current_typed:
+            untyped.append(f"{path.name}:{current}")
+    return declared, typed, untyped, total_entries
 
 
 def read_baseline() -> int | None:
@@ -91,8 +108,8 @@ def read_baseline() -> int | None:
 
 def write_baseline(classified: int) -> None:
     BASELINE.write_text(
-        "# 服务分类覆盖率基线（TASK167 P2d）——只增不减，由 Verify-ServiceClassification.py 读写。\n"
-        "# 口径：services/*.yaml 里声明、且 `jcc --dump-nodes --json` 的 parts.services 里真实存在的 id 数。\n"
+        "# 服务装配清单基线（ADR 0180）——只增不减，由 Verify-ServiceClassification.py 读写。\n"
+        "# 口径：services/*.yaml 里带 type: 的服务条目数 = `jcc --dump-nodes --json` 的 parts.serviceCount。\n"
         "# 抬基线：python non_deliverables_tools/scripts/Verify-ServiceClassification.py --write\n"
         f"classified={classified}\n",
         encoding="utf-8",
@@ -110,21 +127,38 @@ def main() -> int:
         print(f"[SKIP] 找不到 jcc 可执行文件: {jcc}（先构建 modules/apps/cli/JoinCode.csproj）")
         return 0
 
-    services = (report.get("parts") or {}).get("services")
+    parts = report.get("parts") or {}
+    services = parts.get("services")
     if not isinstance(services, list):
         print("[FAIL] dump 里没有 parts.services 明细（jcc 版本过旧，TASK167 引入）")
         return 1
 
-    known = {item.get("id") for item in services}
+    known_ids = {item.get("id") for item in services if item.get("id")}
     total = len(services)
-    declared = read_declared_ids()
-    missing = sorted(part_id for part_id in declared if part_id not in known)
-    classified = len(declared) - len(missing)
+    service_count = parts.get("serviceCount", total)
+    declared, typed, untyped, total_entries = read_declarations()
 
     if write:
-        write_baseline(classified)
-        print(f"[OK] classified={classified} total={total} baseline={classified}（已写入基线）")
+        write_baseline(typed)
+        print(f"[OK] typed={typed} entries={total_entries} serviceCount={service_count} baseline={typed}（已写入基线）")
         return 0
+
+    if untyped:
+        print(
+            f"[FAIL] {len(untyped)} 个服务条目缺 type:（清单是装配唯一真相，缺 type 等于没注册）: "
+            + ", ".join(untyped[:5])
+        )
+        return 1
+
+    uncovered = sorted(known_ids - set(declared))
+    if uncovered:
+        print(
+            f"[FAIL] 零件目录里有 {len(uncovered)} 个服务 id 未在清单声明: {', '.join(uncovered[:8])}\n"
+            "处置: 每个目录服务都要有一条带 type: 的声明；新增服务要同步补清单。"
+        )
+        return 1
+
+    host_only = sorted(set(declared) - known_ids)
 
     baseline = read_baseline()
     if baseline is None:
@@ -134,28 +168,23 @@ def main() -> int:
         )
         return 1
 
-    # 声明了但目录里没有的 id 不计入覆盖率（判红归 Verify-PartCatalog），这里只提示，
-    # 免得「覆盖率下降」与「写错 id」两件事混成同一条报错。
-    if missing:
-        print(f"[WARN] {len(missing)} 个声明 id 在 parts.services 里不存在，未计入覆盖率: {', '.join(missing[:5])}")
-
-    if classified < baseline:
+    if typed < baseline:
         print(
-            f"[FAIL] 服务分类覆盖率回退: classified={classified} total={total} baseline={baseline}"
-            f"（少了 {baseline - classified} 条）。\n"
-            "处置: 把被删掉的登记补回来 —— services/*.yaml 只增不减；"
-            "确实要下调基线，必须在 PR 里说明为什么一类服务不再需要分类。"
+            f"[FAIL] 服务装配声明回退: typed={typed} baseline={baseline}"
+            f"（少了 {baseline - typed} 条）。\n"
+            "处置: 把被删掉的声明补回来 —— services/*.yaml 只增不减。"
         )
         return 1
 
-    if classified > baseline:
+    suffix = f" hostOnly={len(host_only)}" if host_only else ""
+    if typed > baseline:
         print(
-            f"[OK] classified={classified} total={total} baseline={baseline}\n"
-            f"[OK] 覆盖率高于基线 {baseline}，请用 --write 把基线抬到 {classified}（否则下次回退不会被发现）"
+            f"[OK] typed={typed} serviceIds={len(known_ids)} baseline={baseline}{suffix}\n"
+            f"[OK] 声明数高于基线，请用 --write 把基线抬到 {typed}（否则下次回退不会被发现）"
         )
         return 0
 
-    print(f"[OK] classified={classified} total={total} baseline={baseline}")
+    print(f"[OK] typed={typed} serviceIds={len(known_ids)} baseline={baseline}{suffix}")
     return 0
 
 

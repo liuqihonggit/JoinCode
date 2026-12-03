@@ -3,8 +3,6 @@ namespace Core.Memdir;
 /// <summary>
 /// 编辑器模式服务 — 管理当前编辑器模式（Normal/Vim），持久化到配置文件
 /// </summary>
-[Register(typeof(ConfigPersistentServiceBase<EditorMode>), ServiceLifetime.Singleton)]
-[Register(typeof(IEditorModeService), ServiceLifetime.Singleton)]
 public sealed partial class EditorModeService : ConfigPersistentServiceBase<EditorMode>, IEditorModeService {
     /// <summary>
     /// 构造编辑器模式服务

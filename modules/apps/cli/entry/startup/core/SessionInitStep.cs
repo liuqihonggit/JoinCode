@@ -3,7 +3,6 @@
 /// <summary>
 /// 会话初始化中间件 — 创建 CliSession 并初始化
 /// </summary>
-[Register(typeof(IMiddleware<StartupContext>), ServiceLifetime.Singleton)]
 internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<StartupContext> {
 
     /// <summary>

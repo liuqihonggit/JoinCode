@@ -3,7 +3,6 @@ namespace JoinCode.Dream.Pipeline;
 /// <summary>
 /// Dream 会话扫描中间件 — 扫描需要处理的会话列表，按配置过滤后传递给后续中间件
 /// </summary>
-[Register(typeof(IDreamMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DreamSessionScanMiddleware : ServiceEntity, IDreamMiddleware {
     private readonly ISessionScanner _sessionScanner;
     private readonly AutoDreamConfig _config;

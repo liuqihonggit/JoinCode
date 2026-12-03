@@ -1,7 +1,7 @@
 # 服务零件清单 — telemetry 域（P2d 第一批 / TASK167 §7.4）
 #
 # 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
-# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+# 未写 lifetime 时按 singleton 注册，默认全开；要禁用或改生命周期时再在本条上补字段。
 #
 # 归属: B-4（P2d 服务分类）  契约: service
 # 范围说明: 只收 telemetry 域自身实现；CompactTelemetryMiddleware / SkillTelemetryMiddleware
@@ -10,8 +10,21 @@ schema: 1
 default: enabled
 parts:
   - id: service/ITelemetryService
+    type: Core.Telemetry.TelemetryService
   - id: service/ITelemetryRecorder
+    type: Core.Context.TelemetryRecorder
   - id: service/IAnalyticsFileSink
+    type: Core.Telemetry.AnalyticsFileSink
   - id: service/TelemetryConfig
+    type: JoinCode.Abstractions.Models.Telemetry.TelemetryConfig
   # ADR 0179：接口是开关单元，多实现共享同一 ID（关掉 = 关掉该能力全部实现）
   - id: service/IWorkflowPlugin
+    type: Core.Agents.AgentRolesPlugin
+  - id: service/IWorkflowPlugin
+    type: Core.Telemetry.TelemetryPlugin
+  - id: service/IWorkflowPlugin
+    type: JoinCode.CodeIndex.CSharpLanguagePlugin
+  - id: service/IWorkflowPlugin
+    type: JoinCode.Llm.Plugins.LlmProvidersPlugin
+  - id: service/IWorkflowPlugin
+    type: JoinCode.Mcp.Plugins.McpInitPlugin

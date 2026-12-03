@@ -25,7 +25,6 @@ public sealed class CodeSessionRecord {
 }
 
 /// <summary>代码会话仓储 — 基于内存并发字典存储会话记录，单例服务</summary>
-[Register(typeof(CodeSessionRepo), ServiceLifetime.Singleton)]
 public sealed partial class CodeSessionRepo : ServiceEntity {
     private ImmutableHamT<string, CodeSessionRecord> _store = ImmutableHamT<string, CodeSessionRecord>.Empty.WithComparers(StringComparer.Ordinal);
 

@@ -10,7 +10,6 @@ namespace Core.Context;
 /// <see cref="SessionStartContextMiddleware"/>（每回合重写，避免被 system-prompt-mw 清掉）。
 /// 执行逻辑委托 <see cref="SessionStartHookRunner"/> —— 主代理链另有调用点，不能各写一份。
 /// </remarks>
-[Register(typeof(IChatInitMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class SessionStartHookMiddleware : ServiceEntity, IChatInitMiddleware {
 
     /// <summary>

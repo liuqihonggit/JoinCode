@@ -6,7 +6,6 @@ namespace JoinCode.CodeIndex;
 /// 通过 RepoRegistered/RepoUnregistered 事件通知订阅方（如 FileWatcherIntegrationRegistry）
 /// 基于 MapRegistry 不可变字典 + 无锁 CAS，消除 ReaderWriterLockSlim 死锁风险
 /// </summary>
-[Register(typeof(ICodeIndexerRegistry), ServiceLifetime.Singleton)]
 public sealed class CodeIndexerRegistry : ServiceEntity, ICodeIndexerRegistry, IDisposable {
     private readonly IFileSystem _fs;
     private readonly ICodeIndexer _defaultIndexer;

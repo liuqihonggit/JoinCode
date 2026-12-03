@@ -7,7 +7,6 @@ namespace Tools.Shell;
 /// 同一条命令保留最近 <see cref="MaxSamples"/> 次，推荐值取 P75 × 1.25，且不低于工具默认值。
 /// </para>
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.IToolDurationHistory), ServiceLifetime.Singleton)]
 public sealed class ToolDurationHistory : JoinCode.Abstractions.Interfaces.IToolDurationHistory {
     /// <summary>每条命令保留的样本数 — 足够平滑抖动，又不会让很久以前的历史永远压着</summary>
     internal const int MaxSamples = 8;

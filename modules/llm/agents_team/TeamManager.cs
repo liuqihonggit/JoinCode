@@ -5,7 +5,6 @@ namespace Core.Agents.Coordinator;
 /// 团队管理器实现
 /// 使用 Actor 邮箱管道串行化写操作，消除显式锁 — TASK001
 /// </summary>
-[Register(typeof(ITeamManager), ServiceLifetime.Singleton)]
 public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposable {
     private readonly TeamRegistry _registry = new();
     private readonly TeamActor _actor;

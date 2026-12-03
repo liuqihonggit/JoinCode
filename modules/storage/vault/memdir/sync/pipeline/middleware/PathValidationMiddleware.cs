@@ -4,7 +4,6 @@ namespace Memdir.Sync;
 /// <summary>
 /// 路径验证中间件 — 验证 WatchPath 非空并确保目录存在
 /// </summary>
-[Register(typeof(ISyncStartMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class PathValidationMiddleware : ServiceEntity, ISyncStartMiddleware {
 
     /// <inheritdoc />

@@ -12,7 +12,6 @@ internal sealed record CleanupSessionsCmd(TaskCompletionSource Tcs) : ISshComman
 /// <summary>
 /// SSH 会话管理器 — Actor 化串行处理会话创建、销毁与清理命令，线程独占 _sessions 字典
 /// </summary>
-[Register(typeof(ISshSessionManager), ServiceLifetime.Singleton)]
 public sealed partial class SshSessionManager : ActorBase<ISshCommand, Unit>, ISshSessionManager {
 
     /// <summary>

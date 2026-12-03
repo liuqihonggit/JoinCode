@@ -53,7 +53,6 @@ public sealed record CompactGuardResult {
 /// <summary>
 /// 压缩输出守卫 — 对 LLM 生成的摘要进行质量校验，检测乱码、重复、塌缩、格式错误和干预污染
 /// </summary>
-[Register(typeof(CompactOutputGuard), ServiceLifetime.Singleton)]
 public sealed class CompactOutputGuard : ServiceEntity {
     private readonly ILogger<CompactOutputGuard>? _logger;
 

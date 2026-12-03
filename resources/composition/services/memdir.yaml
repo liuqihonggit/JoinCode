@@ -6,23 +6,58 @@ schema: 1
 default: enabled
 parts:
   - id: service/ConfigPersistentServiceBase
+    type: Core.Memdir.AdvisorService
+  - id: service/ConfigPersistentServiceBase
+    type: Core.Memdir.EditorModeService
   - id: service/IAdvisorService
+    type: Core.Memdir.AdvisorService
   - id: service/IAssistantDailyLogService
+    type: Core.Memdir.AssistantDailyLogService
   - id: service/IEditorModeService
+    type: Core.Memdir.EditorModeService
   - id: service/IFileOperationTracker
+    type: Core.Memdir.FileOperationTracker
   - id: service/IMemoryAgeCalculator
+    type: Core.Memdir.MemoryAgeCalculator
   - id: service/IMemoryManagementService
+    type: Core.Memdir.MemoryManagementService
   - id: service/IMemoryPaths
+    type: Core.Memdir.MemoryPaths
   - id: service/IMemoryRelevanceSelector
+    type: Core.Memdir.MemoryRelevanceSelector
   - id: service/IMemoryScanner
+    type: Core.Memdir.MemoryScanner
   - id: service/IMemorySearchHistoryService
+    type: Core.Memdir.MemorySearchHistoryService
   - id: service/IMemoryTruncator
+    type: Core.Memdir.MemoryTruncator
   - id: service/ISessionTagService
+    type: Core.Memdir.SessionTagService
   - id: service/ISyncStartMiddleware
+    type: Memdir.Sync.AutoSyncMiddleware
+  - id: service/ISyncStartMiddleware
+    type: Memdir.Sync.DisposedCheckMiddleware
+  - id: service/ISyncStartMiddleware
+    type: Memdir.Sync.FileWatcherMiddleware
+  - id: service/ISyncStartMiddleware
+    type: Memdir.Sync.LocalScanMiddleware
+  - id: service/ISyncStartMiddleware
+    type: Memdir.Sync.PathValidationMiddleware
+  - id: service/ISyncStartMiddleware
+    type: Memdir.Sync.RemoteScanMiddleware
+  - id: service/ISyncStartMiddleware
+    type: Memdir.Sync.StartCompletionMiddleware
   - id: service/ITeamMemoryPaths
+    type: Core.Memdir.TeamMemoryPaths
   - id: service/ITeamMemorySyncService
+    type: Memdir.Sync.TeamMemorySyncService
   - id: service/IThinkingStore
+    type: Core.Memdir.ThinkingStore
   - id: service/IWorkspaceService
+    type: Core.Memdir.WorkspaceService
   - id: service/MemdirOptions
+    type: Core.Memdir.MemdirOptions
   - id: service/MemoryOptionalServices
+    type: Core.Memdir.MemoryOptionalServices
   - id: service/MemoryStore
+    type: Core.Memdir.MemoryStore

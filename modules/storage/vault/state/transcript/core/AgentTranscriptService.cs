@@ -3,7 +3,6 @@ namespace State;
 /// <summary>
 /// Agent 转录服务 — 管理子 Agent 的转录条目与元数据的追加式读写
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.IAgentTranscriptService), ServiceLifetime.Singleton)]
 public sealed partial class AgentTranscriptService : ServiceEntity, JoinCode.Abstractions.Interfaces.IAgentTranscriptService, IDisposable {
     private readonly string _sessionsDirectory;
     private readonly ILogger<AgentTranscriptService>? _logger;

@@ -6,7 +6,12 @@ schema: 1
 default: enabled
 parts:
   - id: service/IAnalyticsService
+    type: Core.CostTracking.AnalyticsService
   - id: service/ICostSummaryHook
+    type: Core.CostTracking.CostSummaryHook
   - id: service/ICostTracker
+    type: Core.CostTracking.CostTracker
   - id: service/IFeatureFlagService
+    type: Core.CostTracking.FeatureFlags.FeatureFlagService
   - id: service/ISessionCostPersistence
+    type: Core.CostTracking.SessionCostPersistence

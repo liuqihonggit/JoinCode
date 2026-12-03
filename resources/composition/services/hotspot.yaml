@@ -1,7 +1,7 @@
 # 服务零件清单 — hotspot 域（P2d 第三批 / TASK167 §7.4）
 #
 # 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
-# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+# 未写 lifetime 时按 singleton 注册，默认全开；要禁用或改生命周期时再在本条上补字段。
 #
 # 归属: P2d 服务分类第三批  契约: service
 # 范围判定: implementation 命名空间全部是 Infrastructure.HotSpot.*，源码全部位于
@@ -12,18 +12,34 @@ schema: 1
 default: enabled
 parts:
   - id: service/IAutoRebaseService
+    type: Infrastructure.HotSpot.AutoRebaseService
   - id: service/ICallSiteFinder
+    type: Infrastructure.HotSpot.CallSiteFinder
   - id: service/ICaptainDispatchGuard
+    type: Infrastructure.HotSpot.CaptainDispatchGuard
   - id: service/IContractChangeBroadcaster
+    type: Infrastructure.HotSpot.ContractChangeBroadcaster
   - id: service/IContractChangeNotificationRouter
+    type: Infrastructure.HotSpot.ContractChangeNotificationRouter
   - id: service/IDeferredMailService
+    type: Infrastructure.HotSpot.DeferredMailService
   - id: service/IHotFileDetector
+    type: Infrastructure.HotSpot.HotFileDetector
   - id: service/IHotFileWatchdog
+    type: Infrastructure.HotSpot.HotFileWatchdog
   - id: service/IHotSpotResolutionPolicy
+    type: Infrastructure.HotSpot.HotSpotResolutionPolicy
   - id: service/IHotSpotSpawnIntegration
+    type: Infrastructure.HotSpot.HotSpotSpawnIntegration
   - id: service/IHotSpotTracker
+    type: Infrastructure.HotSpot.HotSpotTracker
   - id: service/IIntentCollector
+    type: Infrastructure.HotSpot.IntentCollector
   - id: service/IIntentReporter
+    type: Infrastructure.HotSpot.IntentReporter
   - id: service/IMergeQueueService
+    type: Infrastructure.HotSpot.MergeQueueService
   - id: service/ITaskTableGenerator
+    type: Infrastructure.HotSpot.TaskTableGenerator
   - id: service/IWorktreeDecisionPolicy
+    type: Infrastructure.HotSpot.WorktreeDecisionPolicy

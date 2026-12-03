@@ -4,7 +4,6 @@ namespace Core.Scheduling.Tasks;
 /// <summary>
 /// Teammate 校验中间件 — 在执行前校验 Teammate 定义并记录启动日志
 /// </summary>
-[Register(typeof(ITeammateExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class TeammateValidationMiddleware : ServiceEntity, ITeammateExecutionMiddleware {
 
     /// <summary>

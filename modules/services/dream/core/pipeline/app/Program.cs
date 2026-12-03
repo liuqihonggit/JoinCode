@@ -43,7 +43,7 @@ internal static class DreamEntryPoint {
                 return new IO.FileOperationService(fs, new FileOperationConfig(), logger);
             });
 
-            // 注册配置（AutoDreamConfig 无 [Register]，需手动注册）
+            // 注册配置（AutoDreamConfig 无 清单声明，需手动注册）
             services.AddSingleton<AutoDreamConfig>(sp => {
                 return AutoDreamConfigBuilder.Create()
                     .WithProjectDir(projectDir)
@@ -51,7 +51,7 @@ internal static class DreamEntryPoint {
                     .Build();
             });
 
-            // 以下服务已通过 [Register] 特性自动注册（在 Sync 项目编译时），
+            // 以下服务已通过 清单声明自动注册（在 Sync 项目编译时），
             // 但此独立 exe 不引用源码生成器，需手动注册：
             services.AddSingleton<IChatCompletionClient>(sp => {
                 var kernel = sp.GetRequiredService<IChatClient>();

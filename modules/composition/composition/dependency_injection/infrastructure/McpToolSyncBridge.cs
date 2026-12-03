@@ -6,7 +6,6 @@ namespace Core.DependencyInjection;
 /// <para>当远程 MCP 服务器工具列表变更时，更新 ChatContextManager 的工具规格；</para>
 /// <para>当资源/提示列表变更时，向上下文注入动态系统消息通知 LLM。</para>
 /// </summary>
-[Register(typeof(McpToolSyncBridge), ServiceLifetime.Singleton)]
 public sealed partial class McpToolSyncBridge : ServiceEntity {
     private readonly IToolRegistry _toolRegistry;
     private readonly IChatContextManager _contextManager;

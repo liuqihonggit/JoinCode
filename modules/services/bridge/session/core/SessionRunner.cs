@@ -71,7 +71,6 @@ public sealed class BridgeSession {
 /// <summary>
 /// Bridge 会话配置
 /// </summary>
-[Register(typeof(BridgeSessionConfiguration), ServiceLifetime.Singleton)]
 public sealed partial class BridgeSessionConfiguration {
     /// <summary>会话超时时间（默认 30 分钟）</summary>
     public TimeSpan SessionTimeout { get; init; } = TimeSpan.FromMinutes(30);
@@ -98,7 +97,6 @@ public sealed partial class BridgeSessionConfiguration {
 /// <summary>
 /// Bridge 会话工厂 - 创建新的会话实例
 /// </summary>
-[Register(typeof(BridgeSessionFactory), ServiceLifetime.Singleton)]
 public sealed partial class BridgeSessionFactory {
     private readonly TimeProvider _timeProvider;
 
@@ -135,7 +133,6 @@ public sealed partial class BridgeSessionFactory {
 /// Bridge 会话运行器 - 管理会话生命周期
 /// 对标 TS 原版的 sessionRunner.ts 和 createSession.ts
 /// </summary>
-[Register(typeof(BridgeSessionRunner), ServiceLifetime.Singleton)]
 public sealed partial class BridgeSessionRunner : ServiceEntity {
     private readonly SessionRegistry _registry = new();
     private readonly BridgeSessionFactory _sessionFactory;

@@ -81,8 +81,6 @@ public sealed record LspPendingFiles(string ServerName, List<LspDiagnosticFile> 
 /// <summary>
 /// LSP 诊断注册表实现 — 维护待处理诊断、已投递去重与 LRU 容量限制
 /// </summary>
-[Register(typeof(ILspDiagnosticRegistry), ServiceLifetime.Singleton)]
-[Register(typeof(JoinCode.Abstractions.Interfaces.Lsp.ILspDiagnosticProvider), ServiceLifetime.Singleton)]
 public sealed partial class LspDiagnosticRegistry : ServiceEntity, ILspDiagnosticRegistry, JoinCode.Abstractions.Interfaces.Lsp.ILspDiagnosticProvider {
 
     /// <summary>

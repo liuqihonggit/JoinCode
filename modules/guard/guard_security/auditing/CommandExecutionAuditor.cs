@@ -29,7 +29,6 @@ internal sealed partial class CommandAuditJsonContext : JsonSerializerContext;
 /// 统一 ActorBase 基础设施: 有界2048 Channel + 背压 + 死锁检测 + 异常容错
 /// </para>
 /// </summary>
-[Register(typeof(ICommandExecutionAuditor), ServiceLifetime.Singleton)]
 public sealed class CommandExecutionAuditor : ActorBase<CommandAuditCommand, Unit>, ICommandExecutionAuditor {
     private readonly IFileSystem _fs;
     private readonly string _auditDirectory;

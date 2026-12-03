@@ -4,7 +4,6 @@ namespace Core.Memdir;
 /// <summary>
 /// 文件操作跟踪器 — 记录所有文件操作历史,用于审计和冲突检测
 /// </summary>
-[Register(typeof(IFileOperationTracker), ServiceLifetime.Singleton)]
 public sealed partial class FileOperationTracker : ServiceEntity, IFileOperationTracker {
     private readonly List<FileOperationEntry> _entries = [];
     private readonly ILogger<FileOperationTracker>? _logger;

@@ -4,7 +4,6 @@ namespace Core.Utils;
 /// Agent权限管理器实现
 /// <para>使用 Actor 邮箱管道串行化所有操作，消除显式锁 — TASK001</para>
 /// </summary>
-[Register(typeof(IAgentPermissionManager), ServiceLifetime.Singleton)]
 public sealed partial class AgentPermissionManager : IAgentPermissionManager, IAsyncDisposable {
     private readonly Dictionary<string, AgentPermissionRule> _rules = new(StringComparer.Ordinal);
     private readonly PermissionActor _actor;

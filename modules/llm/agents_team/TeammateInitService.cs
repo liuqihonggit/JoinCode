@@ -2,7 +2,6 @@
 namespace Core.Agents.Coordinator;
 
 /// <summary>队友初始化服务 — 负责新队友的创建、会话挂钩注册与初始消息分发</summary>
-[Register(typeof(ITeammateInitService), ServiceLifetime.Singleton)]
 public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitService {
     private readonly ITeamManager _teamManager;
     private readonly ISessionHookManager? _sessionHookManager;

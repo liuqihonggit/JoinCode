@@ -13,6 +13,10 @@
     jcc.exe 路径。
 .PARAMETER Cases
     只汇总这些 case id（suite 仍会完整执行，避免同一进程内裁剪逻辑分叉）。
+.PARAMETER Suites
+    只跑这些 suite（按文件名去扩展名，如 Test-Lifecycle）。默认全跑，改动域明确时用它把验收压到十几秒。
+.PARAMETER NoGif
+    跳过 Record-RunGif（约 8 秒的演示录制，改代码路径时不产生价值）。
 .PARAMETER SuiteTimeoutSec
     单个 suite 的硬超时。
 #>
@@ -21,6 +25,8 @@ param(
     [string]$Exe = "artifacts/bin/JoinCode/Debug/net10.0/jcc.exe",
     [int]$TimeoutSec = 60,
     [string[]]$Cases = @(),
+    [string[]]$Suites = @(),
+    [switch]$NoGif,
     [int]$SuiteTimeoutSec = 900
 )
 $ErrorActionPreference = "Stop"
@@ -42,6 +48,15 @@ $suites = @(
 )
 
 $allCases = [System.Collections.Generic.List[object]]::new()
+if ($NoGif) { $suites = @($suites | Where-Object { $_ -ne "Record-RunGif.ps1" }) }
+if ($Suites.Count -gt 0) {
+    $requested = @($Suites | ForEach-Object { if ($_.EndsWith(".ps1")) { $_ } else { "$_.ps1" } })
+    $unknown = @($requested | Where-Object { $suites -notcontains $_ })
+    if ($unknown.Count -gt 0) {
+        throw "未知 suite: $($unknown -join ', ')（可选: $($suites -join ', ')）"
+    }
+    $suites = $requested
+}
 foreach ($suite in $suites) {
     $suitePath = Join-Path $PSScriptRoot $suite
     if (-not (Test-Path $suitePath)) {

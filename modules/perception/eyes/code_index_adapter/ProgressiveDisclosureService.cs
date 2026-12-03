@@ -3,7 +3,6 @@ namespace Services.CodeIndex;
 /// <summary>
 /// 渐进式信息披露服务 — 根据披露级别（索引/关系/源码）逐步返回符号信息
 /// </summary>
-[Register(typeof(IProgressiveDisclosure), ServiceLifetime.Singleton)]
 public sealed partial class ProgressiveDisclosureService : ServiceEntity, IProgressiveDisclosure {
     private readonly ICodeIndexer _indexer;
     private readonly ILogger<ProgressiveDisclosureService>? _logger;

@@ -3,7 +3,6 @@ namespace Tools.Handlers;
 /// <summary>
 /// 消息简报逻辑,负责附件校验与消息格式化。
 /// </summary>
-[Register(typeof(IBriefService), ServiceLifetime.Singleton)]
 public sealed partial class BriefLogic : ServiceEntity, IBriefService {
 
     /// <summary>

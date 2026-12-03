@@ -15,7 +15,6 @@ public interface ISwarmPermissionRequestProcessor {
 }
 
 /// <summary>Swarm 权限请求处理器 — 处理权限请求的核心逻辑，与权限管理器和回调服务协作完成权限审批</summary>
-[Register(typeof(ISwarmPermissionRequestProcessor), ServiceLifetime.Singleton)]
 public sealed partial class SwarmPermissionRequestProcessor : ServiceEntity, ISwarmPermissionRequestProcessor {
     private readonly IMailbox _messageBroker;
     private readonly IAgentPermissionManager _permissionManager;

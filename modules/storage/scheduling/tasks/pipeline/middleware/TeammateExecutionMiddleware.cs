@@ -4,7 +4,6 @@ namespace Core.Scheduling.Tasks;
 /// <summary>
 /// Teammate 执行中间件 — 调用智能体生命周期管理器执行 Teammate 任务，记录遥测指标并处理清理逻辑
 /// </summary>
-[Register(typeof(ITeammateExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class TeammateExecutionMiddleware : ServiceEntity, ITeammateExecutionMiddleware {
 
     /// <summary>

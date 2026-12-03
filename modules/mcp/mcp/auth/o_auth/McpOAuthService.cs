@@ -3,7 +3,6 @@ namespace McpClient;
 /// <summary>
 /// MCP OAuth 认证服务 — 编排 PKCE 授权完整流程：生成授权 URL → 监听回调 → 交换授权码
 /// </summary>
-[Register(typeof(McpOAuthService), ServiceLifetime.Singleton)]
 public sealed partial class McpOAuthService : ServiceEntity {
     private readonly McpOAuthOptions _options;
     private readonly McpPkceAuthProvider _authProvider;

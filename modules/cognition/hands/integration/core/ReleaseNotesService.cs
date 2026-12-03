@@ -3,7 +3,6 @@ namespace IO.Services;
 /// <summary>
 /// Release Notes 服务 — 拉取 GitHub Releases 并提供本地缓存
 /// </summary>
-[Register(typeof(IReleaseNotesService), ServiceLifetime.Singleton)]
 public sealed partial class ReleaseNotesService : ServiceEntity, IReleaseNotesService, IDisposable {
     private readonly HttpClient _httpClient;
     private readonly string _repoOwner;

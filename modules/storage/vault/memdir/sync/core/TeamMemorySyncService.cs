@@ -37,7 +37,6 @@ public sealed partial class SyncFileEntry {
 /// <summary>
 /// 团队记忆同步服务实现 — 基于 Actor 邮箱模型串行处理同步命令,支持文件监控、自动同步、冲突解决与团队级状态查询。
 /// </summary>
-[Register(typeof(ITeamMemorySyncService), ServiceLifetime.Singleton)]
 public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCommand, Unit>, ITeamMemorySyncService {
     private readonly ILogger<TeamMemorySyncService>? _logger;
     private readonly IClockService _clock;

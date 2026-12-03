@@ -79,7 +79,6 @@ public sealed record DreamTaskRegistrationRequest(
 /// <summary>
 /// 内存中的做梦任务注册表实现
 /// </summary>
-[Register(typeof(IDreamTaskRegistry), ServiceLifetime.Singleton)]
 public sealed partial class InMemoryDreamTaskRegistry : IDreamTaskRegistry, IAsyncDisposable {
     private readonly ConcurrentDictionary<string, DreamTaskState> _tasks = new();
     private int _disposed;

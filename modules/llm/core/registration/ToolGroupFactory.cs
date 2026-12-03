@@ -1,6 +1,5 @@
 namespace Api;
 
-[Register(typeof(IToolGroupFactory), ServiceLifetime.Singleton)]
 public sealed partial class ToolGroupFactory : ServiceEntity, IToolGroupFactory {
     /// <summary>
     /// 从对象创建工具组（已弃用反射扫描）。

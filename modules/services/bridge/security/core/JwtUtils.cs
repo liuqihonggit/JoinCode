@@ -3,7 +3,6 @@ namespace Core.Bridge;
 /// <summary>
 /// Bridge JWT 认证服务 - HMAC-SHA256 签名，NativeAOT 兼容
 /// </summary>
-[Register(typeof(BridgeJwtService), ServiceLifetime.Singleton)]
 public sealed partial class BridgeJwtService : ServiceEntity {
     private readonly byte[] _secretKey;
     private readonly ILogger? _logger;

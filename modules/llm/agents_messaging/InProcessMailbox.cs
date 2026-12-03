@@ -7,7 +7,6 @@ namespace Core.Agents.Coordinator;
 /// <para>背压：命令通道用 <see cref="ActorBackpressure.CodingAgentTask"/>，Agent 通道用 <see cref="MailboxBase{TMessage}.DefaultAgentBackpressure"/>。</para>
 /// <para>水位线：Agent Channel 达到高水位线时触发 <see cref="WatermarkReachedEvt{TMessage}"/>，生产方应限速。</para>
 /// </summary>
-[Register(typeof(IMailbox), ServiceLifetime.Singleton)]
 public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, IMailbox {
     private readonly ILogger? _logger;
     private readonly ITeammateMailboxService? _mailboxService;

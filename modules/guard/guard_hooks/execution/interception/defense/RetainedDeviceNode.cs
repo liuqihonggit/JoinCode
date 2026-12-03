@@ -7,7 +7,6 @@ namespace Core.Hooks.Execution.Interception.Defense;
 /// 设备名数据源委托 <see cref="RetainedDeviceNames"/>（唯一数据源）。
 /// </para>
 /// </summary>
-[Register(typeof(RetainedDeviceNode), ServiceLifetime.Singleton)]
 public sealed class RetainedDeviceNode {
     /// <summary>
     /// 检测命令中是否包含重定向到 Windows 保留设备名的操作。

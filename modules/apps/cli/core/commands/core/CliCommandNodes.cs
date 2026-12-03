@@ -131,8 +131,6 @@ public static class CliCommandNodes {
 }
 
 /// <summary>schema — 输出 CLI 参数定义 JSON（自省）。</summary>
-[Register(typeof(SchemaCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class SchemaCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -150,8 +148,6 @@ public sealed class SchemaCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>config-print — 打印合并后的完整配置树。</summary>
-[Register(typeof(ConfigPrintCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class ConfigPrintCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -169,8 +165,6 @@ public sealed class ConfigPrintCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>remote-control — 启动远程控制服务（别名 rc / remote）。</summary>
-[Register(typeof(RemoteControlCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class RemoteControlCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -191,8 +185,6 @@ public sealed class RemoteControlCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>mcp-call — MCP 工具直调。</summary>
-[Register(typeof(McpCallCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class McpCallCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -210,8 +202,6 @@ public sealed class McpCallCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>mcp-list — MCP 工具列表。</summary>
-[Register(typeof(McpListCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class McpListCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -229,8 +219,6 @@ public sealed class McpListCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>mcp-schema — MCP 工具参数 schema。</summary>
-[Register(typeof(McpSchemaCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class McpSchemaCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -248,8 +236,6 @@ public sealed class McpSchemaCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>mcp-search — MCP 工具搜索。</summary>
-[Register(typeof(McpSearchCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class McpSearchCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -267,8 +253,6 @@ public sealed class McpSearchCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>mcp-serve — 以 HTTP 服务暴露工具。</summary>
-[Register(typeof(McpServeCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class McpServeCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -286,8 +270,6 @@ public sealed class McpServeCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>slash-call — 斜杠命令直调。</summary>
-[Register(typeof(SlashCallCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class SlashCallCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -305,8 +287,6 @@ public sealed class SlashCallCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>slash-list — 斜杠命令列表。</summary>
-[Register(typeof(SlashListCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class SlashListCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -324,8 +304,6 @@ public sealed class SlashListCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>slash-schema — 斜杠命令参数 schema。</summary>
-[Register(typeof(SlashSchemaCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class SlashSchemaCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -343,8 +321,6 @@ public sealed class SlashSchemaCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>rg — 内置 ripgrep 兼容搜索。</summary>
-[Register(typeof(RgCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class RgCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -362,8 +338,6 @@ public sealed class RgCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>gh — GitHub 扁平元动词。</summary>
-[Register(typeof(GhCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class GhCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -381,8 +355,6 @@ public sealed class GhCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>bridge-serve — bridge 引擎服务端（stdio NDJSON）。</summary>
-[Register(typeof(BridgeServeCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class BridgeServeCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -400,8 +372,6 @@ public sealed class BridgeServeCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>tool — CLI 工具节点目录树与搜索。</summary>
-[Register(typeof(ToolCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class ToolCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -419,8 +389,6 @@ public sealed class ToolCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>prompt — 系统提示词分节自省。</summary>
-[Register(typeof(PromptCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class PromptCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -438,8 +406,6 @@ public sealed class PromptCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>experience — 经验库 reflect/propose/round。</summary>
-[Register(typeof(ExperienceCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class ExperienceCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>
@@ -457,8 +423,6 @@ public sealed class ExperienceCliCommandNode : CliCommandNodeBase {
 }
 
 /// <summary>probe — 行为对比门禁（TASK098）。</summary>
-[Register(typeof(ProbeCliCommandNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICliCommandNode), ServiceLifetime.Singleton)]
 [NodeFactory(CliCommandNodes.ConsumerId, Id)]
 public sealed class ProbeCliCommandNode : CliCommandNodeBase {
     /// <summary>节点 ID。</summary>

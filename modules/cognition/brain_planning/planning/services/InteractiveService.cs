@@ -4,7 +4,6 @@ namespace Core.Planning;
 /// <summary>
 /// 交互式问答服务 — 向用户提问获取决策输入
 /// </summary>
-[Register(typeof(IInteractiveService), ServiceLifetime.Singleton)]
 public sealed partial class InteractiveService : ServiceEntity, IInteractiveService {
 
     /// <summary>

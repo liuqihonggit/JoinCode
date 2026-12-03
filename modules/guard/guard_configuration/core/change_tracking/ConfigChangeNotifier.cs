@@ -5,7 +5,6 @@ namespace Core.Configuration;
 /// <para>向上遍历找到最顶层有配置文件的目录,一个 watcher + IncludeSubdirectories=true 覆盖所有配置文件。</para>
 /// <para>死循环防护: MarkInternalWrite 继承基类,通过 Actor 邮箱串行化,无窗口竞态。</para>
 /// </summary>
-[Register(typeof(IConfigChangeNotifier), ServiceLifetime.Singleton)]
 public sealed partial class ConfigChangeNotifier : FileWatcherActorBase, IConfigChangeNotifier {
     private readonly ILogger<ConfigChangeNotifier>? _logger;
     private readonly ITelemetryService? _telemetryService;

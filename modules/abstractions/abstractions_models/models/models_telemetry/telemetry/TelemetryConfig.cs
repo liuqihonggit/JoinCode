@@ -1,7 +1,6 @@
 namespace JoinCode.Abstractions.Models.Telemetry;
 
 
-[Register(typeof(TelemetryConfig), ServiceLifetime.Singleton)]
 public sealed class TelemetryConfig {
     /// <summary>从环境变量创建配置。</summary>
     public static TelemetryConfig FromEnvironment() {

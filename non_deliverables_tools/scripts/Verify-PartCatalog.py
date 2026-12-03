@@ -79,20 +79,33 @@ def parse_root_contracts() -> dict[str, str]:
     return contracts
 
 
-def read_service_part_ids() -> dict[str, str]:
-    """读 services/*.yaml 里声明的服务零件 ID（文件名 → 首个 ID），用于「引用无实现」校验。"""
-    declared: dict[str, str] = {}
+def read_service_part_ids() -> dict[str, tuple[str, bool]]:
+    """读 services/*.yaml 里声明的服务零件 ID → (文件名, 是否带 type)。
+
+    带 type 的条目由编译期生成器校验（JCC4030/4031/4032）；Engine / CLI 这类宿主程序集
+    自注册的服务不在 Composition 闭包里，因此允许只出现在清单、不出现在目录（ADR 0180 §2.7）。
+    """
+    declared: dict[str, tuple[str, bool]] = {}
     if not SERVICES_DIR.exists():
         return declared
     for path in sorted(SERVICES_DIR.glob("*.yaml")):
+        current: str | None = None
+        current_typed = False
         for line in path.read_text(encoding="utf-8").splitlines():
             stripped = line.strip()
             if stripped.startswith("#"):
                 continue
             if stripped.startswith("- id:"):
+                if current is not None:
+                    declared[current] = (path.name, current_typed)
                 value = stripped[len("- id:"):].strip().strip('"')
-                if value:
-                    declared.setdefault(value, path.name)
+                current = value or None
+                current_typed = False
+                continue
+            if current is not None and stripped.startswith("type:"):
+                current_typed = True
+        if current is not None:
+            declared[current] = (path.name, current_typed)
     return declared
 
 
@@ -162,8 +175,11 @@ def main() -> int:
 
         known = {s.get("id") for s in services}
         # 精确匹配：多实现不再拉长 ID（ADR 0179），前缀放行会让两套 ID 规则重新分叉。
-        for part_id, file in read_service_part_ids().items():
+        for part_id, (file, typed) in read_service_part_ids().items():
             if part_id in known:
+                continue
+            # 宿主程序集（Engine / CLI）的服务在目录闭包外，ID 由编译期生成器校验（ADR 0180）。
+            if typed:
                 continue
             problems.append(f"services/{file} 引用了不存在的服务零件 '{part_id}'（dump 里没有这个 ID）")
 

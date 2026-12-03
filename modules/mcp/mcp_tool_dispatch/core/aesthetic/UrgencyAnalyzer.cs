@@ -5,7 +5,6 @@ namespace McpToolRegistry;
 /// 触发情绪：Urgency（迫切）— 用户迫切想要处理手法，AI 必须主动提出应对方案
 /// 关键词覆盖：不满（没有弄好/没有弄对/不对/还有其他方法吗）+ 求助（救命/求求你/快点）
 /// </summary>
-[Register(typeof(IAestheticAnalyzer), ServiceLifetime.Singleton)]
 public sealed class UrgencyAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "urgency";
     private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(5);

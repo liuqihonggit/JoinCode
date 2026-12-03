@@ -3,7 +3,6 @@ namespace Services.CodeIndex;
 /// <summary>
 /// 代码索引托管服务 — 启动时构建索引，集成文件监视器与 LSP，停止时优雅关闭
 /// </summary>
-[Register(typeof(IHostedService), ServiceLifetime.Singleton)]
 public sealed partial class CodeIndexService : IHostedService, IAsyncDisposable {
     private readonly ICodeIndexer _indexer;
     private readonly FileWatcherIntegration? _watcher;

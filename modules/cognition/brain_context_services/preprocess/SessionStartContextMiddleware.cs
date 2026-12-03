@@ -11,7 +11,6 @@
 /// <para><b>为什么不进 transcript</b>：动态系统消息独立于会话日志，只随前缀组装（同
 /// <c>MemoryRecallMiddleware</c>）；文本每回合恒定，前缀缓存仍命中。</para>
 /// </summary>
-[Register(typeof(IPreparePreprocessMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class SessionStartContextMiddleware : ServiceEntity, IPreparePreprocessMiddleware {
     private readonly IChatContextManager? _contextManager;
     private readonly ISessionStartContextStore? _store;

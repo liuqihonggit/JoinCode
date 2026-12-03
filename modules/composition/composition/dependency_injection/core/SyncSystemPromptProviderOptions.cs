@@ -1,10 +1,9 @@
 namespace Core.DependencyInjection;
 
 /// <summary>
-/// Sync 层的 SystemPromptProviderOptions 子类 — 桥接 [Register] 自动注册
+/// Sync 层的 SystemPromptProviderOptions 子类 — 桥接 由清单声明驱动注册
 /// <para>从 WorkflowConfig + 可选 DI 服务推导所有提示词配置属性</para>
 /// </summary>
-[Register(typeof(Core.Prompts.SystemPromptProviderOptions), ServiceLifetime.Singleton)]
 public sealed partial class SyncSystemPromptProviderOptions : Core.Prompts.SystemPromptProviderOptions {
     /// <summary>
     /// DI 构造函数 — 从 WorkflowConfig 和可选服务推导所有属性

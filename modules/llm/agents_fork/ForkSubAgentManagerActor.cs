@@ -3,7 +3,6 @@ namespace Core.Agents.Coordinator;
 /// <summary>
 /// Fork 管理器依赖项 — 聚合非管道服务，减少构造函数参数
 /// </summary>
-[Register(typeof(ForkManagerDependencies), ServiceLifetime.Singleton)]
 public sealed record ForkManagerDependencies(
     IAgentLifecycleManager LifecycleManager,
     IMailbox MessageBroker,
@@ -18,7 +17,6 @@ public sealed record ForkManagerDependencies(
 /// <para>_forkPermits 保留:许可池并发限流器,不是状态锁。</para>
 /// <para>已接管 IForkSubAgentManager 注册(原 ForkSubAgentManager 已归档至 .xxx/)。</para>
 /// </summary>
-[Register(typeof(IForkSubAgentManager), ServiceLifetime.Singleton)]
 public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentManagerActor.IForkCommand, Unit>, IForkSubAgentManager, IAsyncDisposable, ISubAgentConcurrencyUpdater {
     /// <summary>
     /// Fork 条目 — 持有不可变身份(<see cref="ForkIdentity"/>)与可变运行时状态(<see cref="ForkRuntime"/>)。

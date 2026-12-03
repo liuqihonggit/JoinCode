@@ -5,7 +5,6 @@ namespace Core.DependencyInjection;
 /// 团队记忆同步托管服务 — 作为 <see cref="IHostedService"/> 在应用启动时启动团队记忆同步，
 /// 在应用停止时停止同步。
 /// </summary>
-[Register(typeof(IHostedService), ServiceLifetime.Singleton)]
 public sealed partial class TeamMemorySyncHostedService : ServiceEntity, IHostedService {
     private readonly global::Memdir.Sync.ITeamMemorySyncService _syncService;
     private readonly ILogger<TeamMemorySyncHostedService>? _logger;

@@ -1,7 +1,7 @@
 # 服务零件清单 — llm 域协议适配层（P2d 第五批 / TASK167 §7.4）
 #
 # 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
-# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+# 未写 lifetime 时按 singleton 注册，默认全开；要禁用或改生命周期时再在本条上补字段。
 #
 # 归属: P2d 服务分类第五批  契约: service
 # 范围判定: implementation 命名空间全部落在 Api.LLM.*，源码位于
@@ -13,11 +13,32 @@ schema: 1
 default: enabled
 parts:
   - id: service/AgnesProviderNode
+    type: Api.LLM.QueryServices.Nodes.AgnesProviderNode
   - id: service/AnthropicProviderNode
+    type: Api.LLM.QueryServices.Nodes.AnthropicProviderNode
   - id: service/AzureProviderNode
+    type: Api.LLM.QueryServices.Nodes.AzureProviderNode
   - id: service/HubProviderNode
+    type: Api.LLM.QueryServices.Nodes.HubProviderNode
   - id: service/IChatClient
+    type: Api.LLM.ChatClient
   - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.AgnesProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.AnthropicProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.AzureProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.HubProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.JevProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.OpenAiCompatibleProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.ResponsesProviderNode
   - id: service/JevProviderNode
+    type: Api.LLM.QueryServices.Nodes.JevProviderNode
   - id: service/OpenAiCompatibleProviderNode
+    type: Api.LLM.QueryServices.Nodes.OpenAiCompatibleProviderNode
   - id: service/ResponsesProviderNode
+    type: Api.LLM.QueryServices.Nodes.ResponsesProviderNode

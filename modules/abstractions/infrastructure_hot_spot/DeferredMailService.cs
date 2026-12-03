@@ -4,7 +4,6 @@ namespace Infrastructure.HotSpot;
 /// 延迟邮件服务实现 — 不可变快照 + CAS 线程安全
 /// 轮次计数到期或任务结束注入时投递
 /// </summary>
-[Register(typeof(IDeferredMailService), ServiceLifetime.Singleton)]
 public sealed class DeferredMailService : IDeferredMailService {
     private ImmutableHamT<string, ImmutableList<DeferredMailEntry>> _pending = ImmutableHamT<string, ImmutableList<DeferredMailEntry>>.Empty;
 

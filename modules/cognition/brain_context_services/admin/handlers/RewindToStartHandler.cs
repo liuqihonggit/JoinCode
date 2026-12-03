@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 撤回到初始状态操作处理器
 /// </summary>
-[Register(typeof(IChatAdminOperationHandler), ServiceLifetime.Singleton)]
 public sealed partial class RewindToStartHandler : ServiceEntity, IChatAdminOperationHandler {
     private readonly ISessionStats _sessionStats;
 

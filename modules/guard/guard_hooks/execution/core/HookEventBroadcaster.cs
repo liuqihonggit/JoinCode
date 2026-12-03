@@ -49,7 +49,6 @@ public interface IHookEventBroadcaster {
 /// <summary>
 /// 钩子事件广播器实现
 /// </summary>
-[Register(typeof(IHookEventBroadcaster), ServiceLifetime.Singleton)]
 public sealed partial class HookEventBroadcaster : ServiceEntity, IHookEventBroadcaster {
     private volatile ImmutableList<Action<HookExecutionEvent>> _handlers = ImmutableList<Action<HookExecutionEvent>>.Empty;
     private volatile ImmutableList<HookExecutionEvent> _pendingEvents = ImmutableList<HookExecutionEvent>.Empty;

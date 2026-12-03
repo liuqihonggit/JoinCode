@@ -3,7 +3,6 @@ namespace Core.Hooks.Lifecycle;
 /// <summary>
 /// 会话启动钩子管理器 — 在会话启动时编排 SessionStart 钩子,聚合阻断决策与附加配置
 /// </summary>
-[Register(typeof(ISessionStartHookManager), ServiceLifetime.Singleton)]
 public sealed partial class SessionStartHookManager : ServiceEntity, ISessionStartHookManager {
     private readonly IHookOrchestrator _orchestrator;
     private readonly ILogger<SessionStartHookManager>? _logger;

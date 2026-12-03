@@ -5,7 +5,6 @@ namespace Core.Query;
 /// <para>不依赖外部 TokenBudgetManager 注入，内部直接估算 token 占用。</para>
 /// <para>剩余预算 &lt; 15% 时触发裁剪，裁剪目标 65%。</para>
 /// </summary>
-[Register(typeof(IQueryMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class HistorySnipMiddleware : ServiceEntity, IQueryMiddleware {
     /// <summary>
     /// 构造函数 — 注入历史裁剪服务（可选）

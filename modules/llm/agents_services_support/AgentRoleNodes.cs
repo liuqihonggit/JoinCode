@@ -94,8 +94,6 @@ public static class AgentRoleNodes {
 }
 
 /// <summary>协调者角色节点。</summary>
-[Register(typeof(CoordinatorRoleNode), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRoleNode), ServiceLifetime.Singleton)]
 [NodeFactory(AgentRoleNodes.ConsumerId, Id)]
 public sealed class CoordinatorRoleNode : IAgentRoleNode {
     /// <summary>节点 ID 常量 — 同时供特性与属性使用，避免两处字面量漂移。</summary>
@@ -109,8 +107,6 @@ public sealed class CoordinatorRoleNode : IAgentRoleNode {
 }
 
 /// <summary>代码执行者角色节点。</summary>
-[Register(typeof(ExecutorCodeRoleNode), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRoleNode), ServiceLifetime.Singleton)]
 [NodeFactory(AgentRoleNodes.ConsumerId, Id)]
 public sealed class ExecutorCodeRoleNode : IAgentRoleNode {
     /// <summary>节点 ID 常量。</summary>
@@ -124,8 +120,6 @@ public sealed class ExecutorCodeRoleNode : IAgentRoleNode {
 }
 
 /// <summary>搜索执行者角色节点。</summary>
-[Register(typeof(ExecutorSearchRoleNode), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRoleNode), ServiceLifetime.Singleton)]
 [NodeFactory(AgentRoleNodes.ConsumerId, Id)]
 public sealed class ExecutorSearchRoleNode : IAgentRoleNode {
     /// <summary>节点 ID 常量。</summary>
@@ -139,8 +133,6 @@ public sealed class ExecutorSearchRoleNode : IAgentRoleNode {
 }
 
 /// <summary>探索执行者角色节点。</summary>
-[Register(typeof(ExecutorExploreRoleNode), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRoleNode), ServiceLifetime.Singleton)]
 [NodeFactory(AgentRoleNodes.ConsumerId, Id)]
 public sealed class ExecutorExploreRoleNode : IAgentRoleNode {
     /// <summary>节点 ID 常量。</summary>
@@ -154,8 +146,6 @@ public sealed class ExecutorExploreRoleNode : IAgentRoleNode {
 }
 
 /// <summary>计划执行者角色节点。</summary>
-[Register(typeof(ExecutorPlanRoleNode), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRoleNode), ServiceLifetime.Singleton)]
 [NodeFactory(AgentRoleNodes.ConsumerId, Id)]
 public sealed class ExecutorPlanRoleNode : IAgentRoleNode {
     /// <summary>节点 ID 常量。</summary>
@@ -169,8 +159,6 @@ public sealed class ExecutorPlanRoleNode : IAgentRoleNode {
 }
 
 /// <summary>医生执行者角色节点。</summary>
-[Register(typeof(ExecutorDoctorRoleNode), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRoleNode), ServiceLifetime.Singleton)]
 [NodeFactory(AgentRoleNodes.ConsumerId, Id)]
 public sealed class ExecutorDoctorRoleNode : IAgentRoleNode {
     /// <summary>节点 ID 常量。</summary>
@@ -184,8 +172,6 @@ public sealed class ExecutorDoctorRoleNode : IAgentRoleNode {
 }
 
 /// <summary>验证执行者角色节点。</summary>
-[Register(typeof(ExecutorVerificationRoleNode), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRoleNode), ServiceLifetime.Singleton)]
 [NodeFactory(AgentRoleNodes.ConsumerId, Id)]
 public sealed class ExecutorVerificationRoleNode : IAgentRoleNode {
     /// <summary>节点 ID 常量。</summary>
@@ -199,8 +185,6 @@ public sealed class ExecutorVerificationRoleNode : IAgentRoleNode {
 }
 
 /// <summary>JoinCode 引导执行者角色节点。</summary>
-[Register(typeof(ExecutorJoinCodeGuideRoleNode), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRoleNode), ServiceLifetime.Singleton)]
 [NodeFactory(AgentRoleNodes.ConsumerId, Id)]
 public sealed class ExecutorJoinCodeGuideRoleNode : IAgentRoleNode {
     /// <summary>节点 ID 常量。</summary>
@@ -214,8 +198,6 @@ public sealed class ExecutorJoinCodeGuideRoleNode : IAgentRoleNode {
 }
 
 /// <summary>上下文压缩执行者角色节点。</summary>
-[Register(typeof(ExecutorContextCompressionRoleNode), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRoleNode), ServiceLifetime.Singleton)]
 [NodeFactory(AgentRoleNodes.ConsumerId, Id)]
 public sealed class ExecutorContextCompressionRoleNode : IAgentRoleNode {
     /// <summary>节点 ID 常量。</summary>

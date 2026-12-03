@@ -7,7 +7,6 @@ namespace Core.Security.Services;
 /// 团队目录来自 <see cref="TeamMemoryLayout"/>（与路径服务同一真相源），
 /// 不再依赖外部注入单个团队目录字符串（历史实现恒为 null，导致守卫永不触发）。
 /// </summary>
-[Register(typeof(ITeamMemSecretGuard), ServiceLifetime.Singleton)]
 public sealed partial class TeamMemSecretGuard : ServiceEntity, ITeamMemSecretGuard {
     private readonly string _teamMemoriesRoot;
 

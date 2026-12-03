@@ -4,7 +4,6 @@ namespace Core.Services;
 /// <summary>
 /// MCP 服务实现 — 负责工具注册表的初始化与所有工具处理器的注册
 /// </summary>
-[Register(typeof(IMcpService), ServiceLifetime.Singleton)]
 public sealed partial class McpService : ServiceEntity, IMcpService {
 
     /// <summary>

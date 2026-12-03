@@ -3,7 +3,6 @@ namespace JoinCode.Abstractions.Security.Shell;
 /// <summary>
 /// 命令分类器实现 — 综合只读检测、破坏性检测、路径校验与搜索范围校验对 Shell 命令进行分类
 /// </summary>
-[Register(typeof(ICommandClassifier), ServiceLifetime.Singleton)]
 public sealed partial class CommandClassifier : ServiceEntity, ICommandClassifier {
     private readonly IPathValidator _pathValidator;
     private readonly IDestructiveCommandDetector _destructiveDetector;

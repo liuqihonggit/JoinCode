@@ -4,7 +4,6 @@ namespace Core.Context;
 /// 轮内注入邮箱实现 — 按会话隔离的 FIFO 队列（Actor 邮箱模型：投递方只入队，引擎步首 drain）。
 /// 取件与投递都是 O(1) 均摊；无锁并发安全（ConcurrentDictionary + ConcurrentQueue）。
 /// </summary>
-[Register(typeof(ISteerInputMailbox), ServiceLifetime.Singleton)]
 public sealed class SteerInputMailbox : ISteerInputMailbox {
     private readonly ConcurrentDictionary<string, ConcurrentQueue<string>> _queues = new(StringComparer.Ordinal);
 

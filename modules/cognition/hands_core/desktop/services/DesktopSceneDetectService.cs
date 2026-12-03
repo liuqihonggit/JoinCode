@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// 桌面场景 UI 元素检测服务实现 — 多模态识别当前区域的 UI 元素
 /// </summary>
-[Register(typeof(IDesktopSceneDetectService), ServiceLifetime.Singleton)]
 public sealed class DesktopSceneDetectService : ServiceEntity, IDesktopSceneDetectService {
     private readonly IUiElementDetector _detector;
     private readonly IDesktopSceneStateStore _stateStore;

@@ -6,7 +6,6 @@ namespace Services.Cache;
 /// <para>单例服务,支持容量限制、自动压缩与过期扫描</para>
 /// <para>默认条目过期时间由 WorkflowConstants.Cache.ToolInfoCacheExpirationMinutes 决定</para>
 /// </summary>
-[Register(typeof(ICacheService), ServiceLifetime.Singleton)]
 public partial class MemoryCacheService : ServiceEntity, ICacheService, IDisposable {
     private readonly MemoryCache _cache;
     private readonly ILogger<MemoryCacheService>? _logger;

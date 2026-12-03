@@ -5,7 +5,6 @@ namespace Services.Web.ProviderCatalog;
 /// <para>LLM 供应商从 registry 适配为 LlmProviderDescriptor，Search 供应商适配为 SearchProviderDescriptor，Fetch 供应商适配为 FetchProviderDescriptor。</para>
 /// <para>线程安全：构建后只读，FrozenDictionary/FrozenList 自身线程安全。</para>
 /// </summary>
-[Register(typeof(IProviderCatalog), ServiceLifetime.Singleton)]
 public sealed class ProviderCatalog : IProviderCatalog {
     private readonly FrozenDictionary<string, IProviderDescriptor> _byName;
     private readonly IReadOnlyList<IProviderDescriptor> _all;
@@ -14,8 +13,8 @@ public sealed class ProviderCatalog : IProviderCatalog {
     /// 构造供应商目录。
     /// </summary>
     /// <param name="llmRegistry">LLM 供应商注册表（运行时从 settings.json 构建）</param>
-    /// <param name="searchProviders">Search 供应商集合（DI 收集所有 [Register(typeof(ISearchProvider))] 标记的类）</param>
-    /// <param name="fetchProviders">Fetch 供应商集合（DI 收集所有 [Register(typeof(IWebFetchProvider))] 标记的类）</param>
+    /// <param name="searchProviders">Search 供应商集合（DI 收集 services/*.yaml 里 service/ISearchProvider 的各实现）</param>
+    /// <param name="fetchProviders">Fetch 供应商集合（DI 收集 services/*.yaml 里 service/IWebFetchProvider 的各实现）</param>
     public ProviderCatalog(
         IProviderDefinitionRegistry llmRegistry,
         IEnumerable<ISearchProvider> searchProviders,

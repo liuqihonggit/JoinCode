@@ -5,7 +5,6 @@ namespace Core.Permission;
 /// 路径权限中间件 — Auto/Unattended 模式下进行完整路径级权限检查
 /// 对齐 TS checkReadPermissionForTool / checkWritePermissionForTool
 /// </summary>
-[Register(typeof(IPermissionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class PathPermissionMiddleware : ServiceEntity, IPermissionMiddleware {
     private readonly IPathPermissionChecker? _pathPermissionChecker;
 

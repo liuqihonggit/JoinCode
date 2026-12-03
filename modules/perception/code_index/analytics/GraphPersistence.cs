@@ -3,7 +3,6 @@ namespace JoinCode.CodeIndex.Analytics;
 /// <summary>
 /// 图持久化实现 — 将 InMemoryIndexStore 序列化到 IKvStore（LSM-Tree）
 /// </summary>
-[Register(typeof(IBinaryPersistence), ServiceLifetime.Singleton)]
 public sealed class GraphPersistence : ServiceEntity, IIndexStore {
     private readonly InMemoryIndexStore _store;
     private readonly IKvStoreLeaseFactory _factory;

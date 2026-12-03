@@ -4,7 +4,6 @@ namespace Core.Security.Interceptors;
 /// <summary>
 /// Git 安全拦截器 — 在 git_commit / git_add 工具执行前扫描暂存区,拦截敏感文件与密钥泄露
 /// </summary>
-[Register(typeof(IGitSecurityInterceptor), ServiceLifetime.Singleton)]
 public sealed partial class GitSecurityInterceptor : ServiceEntity, IGitSecurityInterceptor {
     private readonly IGitDiffProvider _diffProvider;
     private readonly IGitSecretScanner _scanner;

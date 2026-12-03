@@ -1,28 +1,49 @@
 # 服务零件分类 — io
 # 范围: IO.Services.*, Infrastructure.IO.*（21 条）
-# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+# 纪律: 条目携带实现类型（type）与生命周期（lifetime，缺省 singleton）；ID 规则见 ADR 0179 / 0180
 # 判定: --dump-nodes 的 serviceCount 不变、dump id 精确命中、Verify-PartCatalog 绿
 schema: 1
 default: enabled
 parts:
   - id: service/IChromeIntegrationService
+    type: IO.Services.ChromeIntegrationService
   - id: service/IConsoleOutput
+    type: Infrastructure.IO.PhysicalConsoleOutput
   - id: service/IContextArchiveService
+    type: Infrastructure.IO.ContextArchiveService
   - id: service/IDesktopHandoffService
+    type: IO.Services.DesktopHandoffService
   - id: service/IFileTransferService
+    type: IO.Services.FileTransferService
   - id: service/IFileWriteListenerRegistry
+    type: Infrastructure.IO.Services.FileOps.FileWriteListenerRegistry
   - id: service/IGitHubService
+    type: IO.Services.GitHubService
   - id: service/IIdeIntegrationService
+    type: IO.Services.IdeIntegrationService
   - id: service/IImageResizeService
+    type: Infrastructure.IO.ImageResizeService
   - id: service/IMcpAuthPersistenceService
+    type: IO.Services.McpAuthPersistenceService
   - id: service/IMcpOutputStorage
+    type: Infrastructure.IO.McpOutputStorage
   - id: service/IMobileConnectService
+    type: IO.Services.MobileConnectService
   - id: service/IPeerDiscoveryService
+    type: IO.Services.PeerDiscoveryService
   - id: service/IPersistencePipeline
+    type: Infrastructure.IO.PersistencePipeline
   - id: service/IReleaseNotesService
+    type: IO.Services.ReleaseNotesService
   - id: service/IRemoteTriggerService
+    type: IO.Services.RemoteTriggerService
   - id: service/IReplService
+    type: IO.Services.ReplService
   - id: service/ISearchService
+    type: Infrastructure.IO.Services.FileOps.SearchService
   - id: service/ITerminalCaptureService
+    type: IO.Services.TerminalCaptureService
   - id: service/IToolResultFileService
+    type: Infrastructure.IO.ToolResultFileService
   - id: service/IUpgradeService
+    type: IO.Services.UpgradeService

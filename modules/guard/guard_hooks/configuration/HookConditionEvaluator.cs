@@ -30,7 +30,6 @@ public interface IHookConditionEvaluator {
 /// <summary>
 /// 钩子条件求值器 — 解析并求值 if 条件表达式,支持逻辑组合、事件/匹配器/输入字段匹配与正则模式
 /// </summary>
-[Register(typeof(IHookConditionEvaluator), ServiceLifetime.Singleton)]
 public sealed partial class HookConditionEvaluator : ServiceEntity, IHookConditionEvaluator {
     private readonly ILogger<HookConditionEvaluator>? _logger;
 

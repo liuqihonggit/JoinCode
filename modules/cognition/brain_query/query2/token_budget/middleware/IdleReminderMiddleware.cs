@@ -3,7 +3,6 @@ namespace Core.Query;
 /// <summary>
 /// 空闲提醒中间件 — 每次迭代后记录助手轮次
 /// </summary>
-[Register(typeof(IQueryMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class IdleReminderMiddleware : ServiceEntity, IQueryMiddleware {
     /// <summary>
     /// 构造函数 — 注入工具空闲提醒服务（可选）

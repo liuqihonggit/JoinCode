@@ -1,0 +1,126 @@
+# 服务零件分类 — cli
+# 范围: cli 程序集自注册的服务（不在 Composition 闭包内，零件目录不收录，仅驱动 DI 注册）
+# 纪律: 条目携带实现类型；ID 规则见 ADR 0179 / 0180
+schema: 1
+default: enabled
+parts:
+  - id: service/BridgeConnectionNegotiator
+    type: JoinCode.Pipe.BridgeConnectionNegotiator
+  - id: service/BridgeHeartbeatService
+    type: JoinCode.Pipe.BridgeHeartbeatService
+  - id: service/BridgeServeCliCommandNode
+    type: JoinCode.CliCommands.BridgeServeCliCommandNode
+  - id: service/CodeSessionApiHandler
+    type: JoinCode.Pipe.CodeSessionApiHandler
+  - id: service/CodeSessionManager
+    type: JoinCode.Pipe.CodeSessionManager
+  - id: service/CodeSessionRepo
+    type: JoinCode.Pipe.CodeSessionRepo
+  - id: service/ConfigPrintCliCommandNode
+    type: JoinCode.CliCommands.ConfigPrintCliCommandNode
+  - id: service/ExperienceCliCommandNode
+    type: JoinCode.CliCommands.ExperienceCliCommandNode
+  - id: service/GhCliCommandNode
+    type: JoinCode.CliCommands.GhCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.BridgeServeCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.ConfigPrintCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.ExperienceCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.GhCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.McpCallCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.McpListCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.McpSchemaCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.McpSearchCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.McpServeCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.ProbeCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.PromptCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.RemoteControlCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.RgCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.SchemaCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.SlashCallCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.SlashListCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.SlashSchemaCliCommandNode
+  - id: service/ICliCommandNode
+    type: JoinCode.CliCommands.ToolCliCommandNode
+  - id: service/IConfirmationGate
+    type: JoinCode.ConfirmationGate
+  - id: service/IConsoleOutput
+    type: JoinCode.Services.ConsoleOutput
+  - id: service/IMiddleware
+    type: JoinCode.Entry.DebugDumpPromptStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.ExitCleanupStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.InitDebugDumpStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.NonInteractiveApiKeyCheckStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.NonInteractiveExecuteStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.NonInteractiveExitCleanupStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.NonInteractivePromptStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.SessionInitStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.SessionResumeStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.StartupLoggingMiddleware
+  - id: service/IMiddleware
+    type: JoinCode.Entry.SystemPromptApplyStep
+  - id: service/IMiddleware
+    type: JoinCode.Entry.WorkspaceTrustStep
+  - id: service/IOnboardingService
+    type: JoinCode.Cli.OnboardingFlowController
+  - id: service/IPermissionConfirmationHandler
+    type: JoinCode.Adapters.CliPermissionConfirmationHandler
+  - id: service/IPipeRouteRegistrar
+    type: JoinCode.Pipe.PipeRouteRegistrar
+  - id: service/IVimEngine
+    type: JoinCode.Cli.VimEngine
+  - id: service/McpCallCliCommandNode
+    type: JoinCode.CliCommands.McpCallCliCommandNode
+  - id: service/McpListCliCommandNode
+    type: JoinCode.CliCommands.McpListCliCommandNode
+  - id: service/McpSchemaCliCommandNode
+    type: JoinCode.CliCommands.McpSchemaCliCommandNode
+  - id: service/McpSearchCliCommandNode
+    type: JoinCode.CliCommands.McpSearchCliCommandNode
+  - id: service/McpServeCliCommandNode
+    type: JoinCode.CliCommands.McpServeCliCommandNode
+  - id: service/OnboardingStatePersistence
+    type: JoinCode.Cli.OnboardingStatePersistence
+  - id: service/ProbeCliCommandNode
+    type: JoinCode.CliCommands.ProbeCliCommandNode
+  - id: service/PromptCliCommandNode
+    type: JoinCode.CliCommands.PromptCliCommandNode
+  - id: service/RemoteControlCliCommandNode
+    type: JoinCode.CliCommands.RemoteControlCliCommandNode
+  - id: service/RgCliCommandNode
+    type: JoinCode.CliCommands.RgCliCommandNode
+  - id: service/SchemaCliCommandNode
+    type: JoinCode.CliCommands.SchemaCliCommandNode
+  - id: service/SlashCallCliCommandNode
+    type: JoinCode.CliCommands.SlashCallCliCommandNode
+  - id: service/SlashListCliCommandNode
+    type: JoinCode.CliCommands.SlashListCliCommandNode
+  - id: service/SlashSchemaCliCommandNode
+    type: JoinCode.CliCommands.SlashSchemaCliCommandNode
+  - id: service/ToolCliCommandNode
+    type: JoinCode.CliCommands.ToolCliCommandNode

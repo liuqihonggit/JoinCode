@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 撤回最后一轮对话操作处理器
 /// </summary>
-[Register(typeof(IChatAdminOperationHandler), ServiceLifetime.Singleton)]
 public sealed partial class RewindLastTurnHandler : ServiceEntity, IChatAdminOperationHandler {
     /// <summary>
     /// 获取该处理器负责的管理操作类型

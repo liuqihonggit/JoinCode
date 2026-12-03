@@ -100,8 +100,6 @@ public sealed record CronSchedulerOptions {
 /// Cron 调度器实现 — Actor 化：Consumer 线程独占 _nextFireAt/_inFlight，消除 ConcurrentDictionary。
 /// <para>Timer 周期检查改为 TrySend(CronCheckTickCmd) 自消息，Consumer 串行处理。</para>
 /// </summary>
-[Register(typeof(ICronScheduler), ServiceLifetime.Singleton)]
-[Register(typeof(ICronSchedulerRef), ServiceLifetime.Singleton)]
 public sealed partial class CronScheduler : ActorBase<ICronSchedulerCommand, Unit>, ICronScheduler, ICronSchedulerRef {
     private readonly CronSchedulerOptions _options;
     private readonly ICronTaskStore _taskStore;

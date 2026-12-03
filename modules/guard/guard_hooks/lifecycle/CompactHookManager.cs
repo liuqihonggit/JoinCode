@@ -3,7 +3,6 @@ namespace Core.Hooks.Lifecycle;
 /// <summary>
 /// 紧凑模式钩子管理器实现 — 在上下文压缩前后触发已注册的 PreCompact/PostCompact 钩子,支持阻塞、延迟与自定义动作
 /// </summary>
-[Register(typeof(ICompactHookManager), ServiceLifetime.Singleton)]
 public sealed partial class CompactHookManager : ServiceEntity, ICompactHookManager {
     private readonly IHookOrchestrator _orchestrator;
     private readonly ILogger<CompactHookManager>? _logger;

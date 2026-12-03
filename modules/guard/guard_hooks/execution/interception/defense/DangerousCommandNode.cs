@@ -9,7 +9,6 @@ namespace Core.Hooks.Execution.Interception.Defense;
 /// 本 node 在 BashDefense 链首位拦截所有 Dangerous 级直接命令。
 /// </para>
 /// </summary>
-[Register(typeof(DangerousCommandNode), ServiceLifetime.Singleton)]
 public sealed class DangerousCommandNode {
     private readonly ICommandDangerClassifier _classifier;
 

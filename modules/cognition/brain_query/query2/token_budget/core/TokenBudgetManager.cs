@@ -44,7 +44,6 @@ public sealed record ResetBudgetCmd(TaskCompletionSource Tcs) : ITokenBudgetComm
 /// <summary>
 /// Token预算管理器实现 — Actor 化：Consumer 线程独占 _budget/_alertThreshold，消除 AsyncLock。
 /// </summary>
-[Register(typeof(ITokenBudgetManager), ServiceLifetime.Singleton)]
 public partial class TokenBudgetManager : ActorBase<ITokenBudgetCommand, Unit>, ITokenBudgetManager, IAsyncDisposable {
     private readonly ITelemetryService? _telemetryService;
     private readonly TokenBudget _budget = new();

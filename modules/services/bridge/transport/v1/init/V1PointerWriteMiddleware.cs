@@ -5,7 +5,6 @@ namespace Core.Bridge.Init.V1;
 /// V1 写入崩溃恢复指针 — 对齐 TS 端: writeBridgePointer
 /// best-effort: 写入失败不阻塞主流程
 /// </summary>
-[Register(typeof(IMiddleware<V1BridgeInitContext>), ServiceLifetime.Singleton)]
 internal sealed partial class V1PointerWriteMiddleware : ServiceEntity, IMiddleware<V1BridgeInitContext> {
     /// <summary>错误行为 — 继续执行后续中间件</summary>
     public ErrorBehavior OnError => ErrorBehavior.Continue;

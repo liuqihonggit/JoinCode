@@ -6,7 +6,6 @@ namespace Core.Configuration;
 /// <para>文件路径: {workspaceRoot}/.jcc/mode/brief.json</para>
 /// <para>文件格式: {"isEnabled":true,"enabledAt":"2026-09-09T03:00:00"}</para>
 /// </summary>
-[Register(typeof(IBriefModeService), ServiceLifetime.Singleton)]
 public partial class BriefModeService : ServiceEntity, IBriefModeService {
 
     /// <summary>

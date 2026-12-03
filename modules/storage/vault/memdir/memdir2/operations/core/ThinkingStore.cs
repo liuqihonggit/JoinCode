@@ -3,7 +3,6 @@ namespace Core.Memdir;
 /// <summary>
 /// 思考记录存储实现 — 按会话 ID 维护思考条目列表,支持加载、保存、查询最近/最新条目与清空操作。
 /// </summary>
-[Register(typeof(IThinkingStore), ServiceLifetime.Singleton)]
 public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisposable {
     private ImmutableHamT<string, ImmutableList<ThinkingEntry>> _entries = ImmutableHamT<string, ImmutableList<ThinkingEntry>>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
     private readonly string _storagePath;

@@ -4,7 +4,6 @@ namespace Core.Skills.Plugin;
 /// <summary>
 /// 插件技能桥接 — 将插件提供的技能注册到技能服务，管理生命周期
 /// </summary>
-[Register(typeof(IPluginSkillBridge), ServiceLifetime.Singleton)]
 public sealed partial class PluginSkillBridge : ServiceEntity, IPluginSkillBridge {
     private readonly IPluginManager _pluginManager;
     private readonly ISkillService _skillService;

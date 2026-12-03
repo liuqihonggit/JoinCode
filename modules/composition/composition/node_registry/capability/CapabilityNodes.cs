@@ -81,7 +81,6 @@ public static class CapabilityNodes {
 /// （如若干诊断命令）走 <see cref="AllEnabled"/>，保持历史行为不变。
 /// </para>
 /// </summary>
-[Register(typeof(CapabilitySet), ServiceLifetime.Singleton)]
 public sealed class CapabilitySet {
     private readonly IProfileManager? _profiles;
 
@@ -109,8 +108,6 @@ public sealed class CapabilitySet {
 }
 
 /// <summary>待办能力节点。</summary>
-[Register(typeof(TodoCapabilityNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICapabilityNode), ServiceLifetime.Singleton)]
 [NodeFactory(CapabilityNodes.ConsumerId, Id)]
 public sealed class TodoCapabilityNode : ICapabilityNode {
     /// <summary>节点 ID。</summary>
@@ -130,8 +127,6 @@ public sealed class TodoCapabilityNode : ICapabilityNode {
 }
 
 /// <summary>任务能力节点。</summary>
-[Register(typeof(TaskCapabilityNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICapabilityNode), ServiceLifetime.Singleton)]
 [NodeFactory(CapabilityNodes.ConsumerId, Id)]
 public sealed class TaskCapabilityNode : ICapabilityNode {
     /// <summary>节点 ID。</summary>
@@ -151,8 +146,6 @@ public sealed class TaskCapabilityNode : ICapabilityNode {
 }
 
 /// <summary>定时任务能力节点。</summary>
-[Register(typeof(CronCapabilityNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICapabilityNode), ServiceLifetime.Singleton)]
 [NodeFactory(CapabilityNodes.ConsumerId, Id)]
 public sealed class CronCapabilityNode : ICapabilityNode {
     /// <summary>节点 ID。</summary>
@@ -172,8 +165,6 @@ public sealed class CronCapabilityNode : ICapabilityNode {
 }
 
 /// <summary>目标引擎能力节点。</summary>
-[Register(typeof(GoalCapabilityNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICapabilityNode), ServiceLifetime.Singleton)]
 [NodeFactory(CapabilityNodes.ConsumerId, Id)]
 public sealed class GoalCapabilityNode : ICapabilityNode {
     /// <summary>节点 ID。</summary>
@@ -193,8 +184,6 @@ public sealed class GoalCapabilityNode : ICapabilityNode {
 }
 
 /// <summary>记忆目录能力节点。</summary>
-[Register(typeof(MemdirCapabilityNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICapabilityNode), ServiceLifetime.Singleton)]
 [NodeFactory(CapabilityNodes.ConsumerId, Id)]
 public sealed class MemdirCapabilityNode : ICapabilityNode {
     /// <summary>节点 ID。</summary>
@@ -214,8 +203,6 @@ public sealed class MemdirCapabilityNode : ICapabilityNode {
 }
 
 /// <summary>Dream 后台整理能力节点。</summary>
-[Register(typeof(DreamCapabilityNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICapabilityNode), ServiceLifetime.Singleton)]
 [NodeFactory(CapabilityNodes.ConsumerId, Id)]
 public sealed class DreamCapabilityNode : ICapabilityNode {
     /// <summary>节点 ID。</summary>
@@ -235,8 +222,6 @@ public sealed class DreamCapabilityNode : ICapabilityNode {
 }
 
 /// <summary>代码索引能力节点。</summary>
-[Register(typeof(CodeIndexCapabilityNode), ServiceLifetime.Singleton)]
-[Register(typeof(ICapabilityNode), ServiceLifetime.Singleton)]
 [NodeFactory(CapabilityNodes.ConsumerId, Id)]
 public sealed class CodeIndexCapabilityNode : ICapabilityNode {
     /// <summary>节点 ID。</summary>

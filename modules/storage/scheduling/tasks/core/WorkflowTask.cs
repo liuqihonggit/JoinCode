@@ -194,7 +194,6 @@ public sealed partial class StepStatus {
 /// 工作流任务执行器 — 支持顺序、并行、DAG 三种执行模式,提供断点续跑、失败重试与进度上报能力。
 /// 通过 Actor 化的 ConcurrentDictionary 管理活跃工作流,AsyncLock 保护取消操作。
 /// </summary>
-[Register(typeof(IWorkflowTaskExecutor), ServiceLifetime.Singleton)]
 public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskExecutor {
     private readonly IToolExecutionGateway _toolExecutionGateway;
     private readonly IAgentLifecycleManager _agentLifecycleManager;

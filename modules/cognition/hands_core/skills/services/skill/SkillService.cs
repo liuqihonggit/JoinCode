@@ -3,7 +3,6 @@ namespace Core.Skills;
 /// <summary>
 /// 技能服务配置选项
 /// </summary>
-[Register(typeof(SkillOptions), ServiceLifetime.Singleton)]
 public sealed record SkillOptions {
     /// <summary>
     /// 技能目录路径
@@ -40,7 +39,6 @@ public sealed record SkillOptions {
 /// <summary>
 /// 技能服务 — 管理技能注册、查找、执行和重载，集成 MCP 远程技能
 /// </summary>
-[Register(typeof(ISkillService), ServiceLifetime.Singleton)]
 public sealed partial class SkillService : ServiceEntity, ISkillService, IDisposable {
     private readonly SkillOptions _options;
     private readonly IFileOperationService _files;

@@ -71,7 +71,6 @@ public sealed record FlushSentinelCmd(TaskCompletionSource Tcs) : IToolHealthCom
 /// <para>_blacklistSnapshot/_penalties 保留 volatile 双变量切换。</para>
 /// 设计原则：永远不禁用工具，连续失败只注入提示词提醒LLM换策略
 /// </summary>
-[Register(typeof(IToolHealthMonitor), ServiceLifetime.Singleton)]
 public sealed class ToolHealthMonitor : ActorBase<IToolHealthCommand, Unit>, IToolHealthMonitor, IDisposable {
     private readonly ILogger<ToolHealthMonitor>? _logger;
     private readonly IFileSystem _fs;

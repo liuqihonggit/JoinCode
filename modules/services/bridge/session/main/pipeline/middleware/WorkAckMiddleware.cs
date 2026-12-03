@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 工作 ACK 中间件 — 向 API 客户端确认工作项已接收，支持 ingress token 与无 token 两种模式
 /// </summary>
-[Register(typeof(IHandleWorkMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorkAckMiddleware : ServiceEntity, IHandleWorkMiddleware {
 
     /// <summary>

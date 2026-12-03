@@ -52,7 +52,6 @@ public sealed partial class RemoteAgentTaskDefinition {
 /// <summary>
 /// 远程智能体任务执行器 — 通过 HTTP 调用远程端点执行任务,支持重试与遥测
 /// </summary>
-[Register(typeof(IRemoteAgentTaskExecutor), ServiceLifetime.Singleton)]
 public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgentTaskExecutor {
     private readonly HttpClient _httpClient;
     private readonly ILogger<RemoteAgentTaskExecutor>? _logger;

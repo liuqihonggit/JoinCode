@@ -12,7 +12,6 @@ namespace Tools.Shell;
 /// 形成"3 分钟杀一次、再 4 分钟重跑"的循环。
 /// 配置: ShellExecutionConfig.AbsoluteTimeoutSeconds 覆盖默认120s，0=禁用
 /// </summary>
-[Register(typeof(IShellMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMiddleware {
     private readonly ShellExecutionConfig _config;
     private readonly SessionToolMap? _sessionToolMap;

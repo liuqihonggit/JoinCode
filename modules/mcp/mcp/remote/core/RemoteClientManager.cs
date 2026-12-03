@@ -3,7 +3,6 @@ namespace McpToolRegistry;
 /// <summary>
 /// 远程 MCP 客户端管理器 — 管理远程客户端的注册、注销、同步、重连等生命周期，并通过中间件管道编排同步流程
 /// </summary>
-[Register(typeof(IRemoteClientManager), ServiceLifetime.Singleton)]
 public sealed partial class RemoteClientManager : IRemoteClientManager {
     private const int MaxReconnectAttempts = 5;
     private const int InitialBackoffMs = 2000;

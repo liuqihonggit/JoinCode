@@ -27,7 +27,6 @@ public interface IToolConcurrencyClassifier {
 /// <summary>
 /// 分类器默认实现 — SafeToolNames + 只读命令探测；交互工具即使误标并发安全也强制独占。
 /// </summary>
-[Register(typeof(IToolConcurrencyClassifier), ServiceLifetime.Singleton)]
 public sealed partial class ToolConcurrencyClassifier : ServiceEntity, IToolConcurrencyClassifier {
     private static readonly FrozenSet<string> InteractionToolNames = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase,

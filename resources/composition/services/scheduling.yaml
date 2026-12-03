@@ -1,7 +1,7 @@
 # 服务零件清单 — scheduling 域（P2d 第二批 / TASK167 §7.4）
 #
 # 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
-# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+# 未写 lifetime 时按 singleton 注册，默认全开；要禁用或改生命周期时再在本条上补字段。
 #
 # 归属: P2d 服务分类第二批  契约: service
 # 范围判定: implementation 命名空间全部落在 Core.Scheduling.*，且源码全部位于
@@ -12,23 +12,53 @@ schema: 1
 default: enabled
 parts:
   - id: service/ICronScheduler
+    type: Core.Scheduling.Cron.CronScheduler
   - id: service/ICronSchedulerRef
+    type: Core.Scheduling.Cron.CronScheduler
   - id: service/ICronTaskHandler
+    type: Core.Scheduling.Cron.LoggingCronTaskHandler
   - id: service/ICronTaskStore
+    type: Core.Scheduling.Cron.FileCronTaskStore
   - id: service/IInProcessTeammateTaskExecutor
+    type: Core.Scheduling.Tasks.InProcessTeammateTaskExecutor
   - id: service/ILocalShellTaskExecutor
+    type: Core.Scheduling.Tasks.LocalShellTaskExecutor
   - id: service/IMonitorMcpTaskExecutor
+    type: Core.Scheduling.Tasks.MonitorMcpTaskExecutor
   - id: service/IRemoteAgentTaskExecutor
+    type: Core.Scheduling.Tasks.RemoteAgentTaskExecutor
   - id: service/ITaskFileReader
+    type: Core.Scheduling.TaskFileReader
   - id: service/ITaskFileWriter
+    type: Core.Scheduling.TaskFileWriter
   - id: service/ITaskRuntime
+    type: Core.Scheduling.Runtime.TaskRuntime
   - id: service/ITaskService
+    type: Core.Scheduling.FileBasedTaskService
   # ADR 0179：六段 teammate 中间件共享一个接口开关（运行期本来就是同一 ID）
   - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateContinuousModeMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateExecutionMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammatePlanModeMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateRegistrationMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateSpawnMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateValidationMiddleware
   - id: service/IWorkflowStateStore
+    type: Core.Scheduling.WorkflowStateStore
   - id: service/IWorkflowTaskExecutor
+    type: Core.Scheduling.Tasks.WorkflowTaskExecutor
   - id: service/ParallelExecutionEngine
+    type: Core.Scheduling.ParallelExecutionEngine
   - id: service/TaskFileOperations
+    type: Core.Scheduling.TaskFileOperations
   - id: service/TaskRuntimeDeps
+    type: Core.Scheduling.Runtime.TaskRuntimeDeps
   - id: service/TaskService
+    type: Core.Scheduling.TaskService
   - id: service/ToolPortingPlanRunner
+    type: Core.Scheduling.ToolPortingPlanRunner

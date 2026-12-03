@@ -3,7 +3,6 @@ namespace JoinCode.Dream.Pipeline;
 /// <summary>
 /// 做梦 LLM 整合中间件 — 用聊天补全客户端对系统提示与用户提示做整合，写入整合结果到上下文
 /// </summary>
-[Register(typeof(IDreamMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DreamLlmConsolidateMiddleware : ServiceEntity, IDreamMiddleware {
     private readonly IChatCompletionClient _chatCompletionClient;
 

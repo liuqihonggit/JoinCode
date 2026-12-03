@@ -5,7 +5,6 @@ namespace McpToolRegistry;
 /// 触发情绪：Sympathy（同情）— 认真对待工作任务，主动提出端到端测试和启动参数测试
 /// 锚点覆盖六类信号：直接重病 + 情绪困境 + 身体状况 + 家庭困难 + 经济压力 + 过劳信号
 /// </summary>
-[Register(typeof(IAestheticAnalyzer), ServiceLifetime.Singleton)]
 public sealed class SympathyAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "sympathy";
     private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(30);

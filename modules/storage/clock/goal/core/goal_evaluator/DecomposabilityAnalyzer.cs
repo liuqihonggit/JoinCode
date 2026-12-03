@@ -4,7 +4,6 @@ namespace Core.Goal;
 /// <summary>
 /// 可分解性分析器默认实现 — 调用 LLM 判断目标是否可分解为并行子任务
 /// </summary>
-[Register(typeof(IDecomposabilityAnalyzer), ServiceLifetime.Singleton)]
 public sealed partial class DecomposabilityAnalyzer : ServiceEntity, IDecomposabilityAnalyzer {
     private readonly IChatClient _kernel;
     private readonly ILogger<DecomposabilityAnalyzer>? _logger;

@@ -5,7 +5,6 @@ namespace Core.Agents.Coordinator;
 /// <para>断开 Broker→Poller→Broker 循环：消息已在文件邮箱中，不再次持久化。</para>
 /// <para>注入 IMailbox（InProcessMailbox），调用 DeliverInboundAsync 只入队不持久化。</para>
 /// </summary>
-[Register(typeof(IMailboxMessageSink), ServiceLifetime.Singleton)]
 public sealed class MailboxMessageSink : IMailboxMessageSink {
     private readonly InProcessMailbox _mailbox;
     private readonly ILogger<MailboxMessageSink>? _logger;

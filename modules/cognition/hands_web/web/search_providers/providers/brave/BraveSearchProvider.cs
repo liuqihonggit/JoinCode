@@ -5,7 +5,6 @@ namespace Services.Web;
 /// 隐私优先，独立索引。API key 通过环境变量 BRAVE_API_KEY 配置，请求头 X-Subscription-Token 传递。
 /// 优先级 300，需 BRAVE_API_KEY 就绪。
 /// </summary>
-[Register(typeof(ISearchProvider), ServiceLifetime.Singleton)]
 public sealed partial class BraveSearchProvider : SearchProviderBase {
     private const string Endpoint = "https://api.search.brave.com/res/v1/web/search";
     private const int DefaultPriority = 300;

@@ -7,7 +7,6 @@ namespace JoinCode.Entry;
 /// 决策: --json 模式下自动关闭（DebugDumpPromptStep 已处理，此处双重保险）
 /// 复用 DebugLogRenderer，按 DebugDumpChoice 位标志组合渲染对应部分
 /// </summary>
-[Register(typeof(IMiddleware<StartupContext>), ServiceLifetime.Singleton)]
 internal sealed partial class InitDebugDumpStep : ServiceEntity, IMiddleware<StartupContext> {
     /// <summary>
     /// 中间件入口 — 根据 DebugDumpChoice 输出对应类别的诊断信息到 stderr 后调用下一环节

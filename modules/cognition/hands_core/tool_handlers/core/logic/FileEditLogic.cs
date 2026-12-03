@@ -10,7 +10,6 @@ public record BatchEditResult(string FilePath, FileEditResult Result);
 /// <summary>
 /// 文件编辑逻辑,提供正则替换、行插入、行删除与批量编辑能力。
 /// </summary>
-[Register(typeof(FileEditLogic), ServiceLifetime.Singleton)]
 public sealed partial class FileEditLogic : ServiceEntity {
 
     private readonly IFileSystem _fs;

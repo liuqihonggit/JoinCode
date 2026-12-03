@@ -8,7 +8,6 @@ namespace JoinCode.Composition.NodeRegistry;
 /// <para>注册节点本身不预设消费点 —— 架构正确性优先：注册表是节点的唯一真相，
 /// 消费点将来读哪类节点由 profile 决定，桥接不与任何具体消费点耦合。</para>
 /// </summary>
-[Register(typeof(PluginNodeBridge), ServiceLifetime.Singleton)]
 public sealed class PluginNodeBridge {
     private readonly INodeRegistry _registry;
     private readonly ILogger<PluginNodeBridge>? _logger;

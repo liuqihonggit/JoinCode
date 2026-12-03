@@ -3,7 +3,6 @@ namespace Core.Agents;
 /// <summary>
 /// 代理定义提供者 — 加载内置、用户、项目及插件代理定义，支持缓存与变更刷新
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.IAgentDefinitionProvider), ServiceLifetime.Singleton)]
 public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Abstractions.Interfaces.IAgentDefinitionProvider {
 
     /// <summary>

@@ -4,7 +4,6 @@ namespace Core.Utils;
 /// <summary>
 /// 异常服务 — 统一处理异常日志、遥测指标和错误码转换
 /// </summary>
-[Register(typeof(IExceptionService), ServiceLifetime.Singleton)]
 public sealed partial class ExceptionService : ServiceEntity, IExceptionService {
 
     /// <summary>

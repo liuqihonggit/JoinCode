@@ -4,8 +4,6 @@ namespace Core.Skills.Search;
 /// <summary>
 /// 技能搜索服务 — 基于关键词、标签、类别和上下文进行技能检索和推荐
 /// </summary>
-[Register(typeof(ISkillSearchService), ServiceLifetime.Singleton)]
-[Register(typeof(JoinCode.Abstractions.Interfaces.ISkillSearchService), ServiceLifetime.Singleton)]
 public sealed partial class SkillSearchService : ServiceEntity, ISkillSearchService, JoinCode.Abstractions.Interfaces.ISkillSearchService {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<SkillSearchService>? _logger;

@@ -3,7 +3,6 @@ namespace IO.Services;
 /// <summary>
 /// IDE 集成服务 — 检测已安装的 IDE、管理连接状态、在 IDE 中打开文件与设置选区
 /// </summary>
-[Register(typeof(IIdeIntegrationService), ServiceLifetime.Singleton)]
 public sealed partial class IdeIntegrationService : ServiceEntity, IIdeIntegrationService {
     private IdeInfo? _currentConnection;
     private string? _currentFilePath;

@@ -15,7 +15,6 @@ namespace Core.Hooks.Execution.Interception.Defense;
 /// </code>
 /// </para>
 /// </summary>
-[Register(typeof(BashDefenseService), ServiceLifetime.Singleton)]
 public sealed class BashDefenseService {
     private readonly DangerousCommandNode _dangerousCommandNode;
     private readonly RetainedDeviceNode _retainedDeviceNode;

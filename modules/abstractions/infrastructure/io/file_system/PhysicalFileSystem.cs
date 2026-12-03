@@ -3,7 +3,6 @@ namespace IO.FileSystem;
 /// <summary>
 /// 物理文件系统实现 — 直接委托给 System.IO.File / System.IO.Directory
 /// </summary>
-[Register(typeof(IFileSystem), ServiceLifetime.Singleton)]
 public sealed partial class PhysicalFileSystem : ServiceEntity, IFileSystem {
     /// <summary>真实磁盘跨进程可见 — 文件租约需要跨进程互斥。</summary>
     public bool IsProcessShared => true;

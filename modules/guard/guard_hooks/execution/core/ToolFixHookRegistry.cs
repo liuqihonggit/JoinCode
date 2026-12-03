@@ -10,7 +10,6 @@ namespace Core.Hooks.Execution;
 /// 4. 记录修正日志
 /// </para>
 /// </summary>
-[Register(typeof(ToolFixHookRegistry), ServiceLifetime.Singleton)]
 public sealed partial class ToolFixHookRegistry : ServiceEntity {
     /// <summary>修正器链在 profile 中的消费点 ID（contract: guard）。</summary>
     public const string ConsumerId = "tool-fix-chain";
@@ -23,7 +22,7 @@ public sealed partial class ToolFixHookRegistry : ServiceEntity {
 
     /// <summary>
     /// 构造工具修正 Hook 注册表
-    /// <para>TASK100：修正器由 DI 收集（各实现标 <c>[Register(typeof(IToolFixHook))]</c>），
+    /// <para>TASK100：修正器由 DI 收集（services/*.yaml 里 service/IToolFixHook 的各实现），
     /// 执行顺序由 profile 消费点 <c>tool-fix-chain</c> 决定；不再硬编码 <c>new</c> 三个。</para>
     /// </summary>
     /// <param name="healthMonitor">工具健康监控器,提供错误计数与自动修正判定</param>

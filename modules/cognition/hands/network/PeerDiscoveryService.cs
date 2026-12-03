@@ -1,7 +1,6 @@
 namespace IO.Services;
 
 /// <summary>对等端发现服务 — 维护已连接对等端列表，提供添加、移除与查询能力，并在变更时触发事件通知。</summary>
-[Register(typeof(IPeerDiscoveryService), ServiceLifetime.Singleton)]
 public sealed partial class PeerDiscoveryService : ServiceEntity, IPeerDiscoveryService {
     private ImmutableHamT<string, PeerInfo> _peers = ImmutableHamT<string, PeerInfo>.Empty.WithComparers(StringComparer.Ordinal);
     private readonly ILogger<PeerDiscoveryService>? _logger;

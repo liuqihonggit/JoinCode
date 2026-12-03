@@ -3,7 +3,6 @@ namespace Tools.Handlers;
 /// <summary>
 /// 文件工具处理器依赖上下文 — 聚合文件操作所需的各种可选服务和逻辑组件
 /// </summary>
-[Register(typeof(FileToolHandlersContext), ServiceLifetime.Singleton)]
 public sealed record FileToolHandlersContext(
     ISandboxManager? SandboxManager = null,
     ITelemetryService? TelemetryService = null,

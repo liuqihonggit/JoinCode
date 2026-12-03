@@ -1,6 +1,5 @@
 namespace JoinCode.Abstractions.LLM.Chat;
 
-[Register(typeof(ISessionStats), ServiceLifetime.Singleton)]
 public sealed partial class SessionStats : ServiceEntity, ISessionStats {
     /// <summary>获取结转缓存命中 Token 数。</summary>
     public long CarryoverCacheHitTokens { get; private set; }

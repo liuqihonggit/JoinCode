@@ -3,7 +3,6 @@ namespace Core.Skills.Discovery;
 /// <summary>
 /// 技能发现服务配置选项
 /// </summary>
-[Register(typeof(SkillDiscoveryOptions), ServiceLifetime.Singleton)]
 public sealed partial class SkillDiscoveryOptions : ServiceEntity {
     /// <summary>
     /// 技能目录路径

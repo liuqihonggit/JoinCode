@@ -6,7 +6,6 @@ namespace Core.Security.Services;
 /// Stage 2: LLM 深度分类（仅对复杂命令或低置信度结果）
 /// 对齐 TS yoloClassifier.ts 的两阶段架构
 /// </summary>
-[Register(typeof(ILlmAutoModeClassifier), ServiceLifetime.Singleton)]
 public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeClassifier {
     private readonly IAutoModeClassifier _ruleClassifier;
     private readonly IPermissionJudgeClient? _judgeClient;

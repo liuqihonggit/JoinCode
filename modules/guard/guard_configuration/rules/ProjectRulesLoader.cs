@@ -4,7 +4,6 @@ namespace Core.Configuration;
 /// <summary>
 /// 项目规则加载器 — 从工作目录向上递归扫描 AGENTS.md 等规则文件，并合并用户级规则
 /// </summary>
-[Register(typeof(ProjectRulesLoader), ServiceLifetime.Singleton)]
 public sealed partial class ProjectRulesLoader : ServiceEntity {
     private readonly IFileSystem _fs;
     private readonly ILogger<ProjectRulesLoader>? _logger;

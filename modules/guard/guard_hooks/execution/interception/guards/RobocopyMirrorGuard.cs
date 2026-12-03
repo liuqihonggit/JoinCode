@@ -13,7 +13,6 @@ namespace Core.Hooks.Execution.Interception.Guards;
 /// </para>
 /// <para>设备名数据源委托 <see cref="RetainedDeviceNames"/>（唯一数据源）</para>
 /// </summary>
-[Register(typeof(ICommandGuard), ServiceLifetime.Singleton)]
 public sealed class RobocopyMirrorGuard : ICommandGuard {
     /// <inheritdoc/>
     public string Name => "RobocopyMirrorGuard";

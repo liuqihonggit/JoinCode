@@ -6,8 +6,6 @@ namespace Core.Goal;
 /// <summary>
 /// 目标引擎 — 驱动目标循环（评估→续行→完成），支持生命周期中间件管道与 Graph 模式
 /// </summary>
-[Register(typeof(IGoalEngine), ServiceLifetime.Singleton)]
-[Register(typeof(IAgentRunner), ServiceLifetime.Singleton)]
 public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDisposable {
     private readonly IChatClient _kernel;
     private readonly IGoalEvaluator _evaluator;

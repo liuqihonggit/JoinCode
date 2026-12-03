@@ -45,7 +45,6 @@ internal struct BridgeClientStats {
 /// 实现消息轮询循环、消息去重、Echo 过滤和重连逻辑
 /// Actor 化：继承 ActorBase，Start/Stop/GetState 发命令串行执行，消除 AsyncLock 锁内长 await（StopAsync >5s）。
 /// </summary>
-[Register(typeof(BridgeClient), ServiceLifetime.Singleton)]
 public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsyncDisposable {
     private readonly ITransportManager _transportManager;
     private readonly MessageHandlerCoordinator _messageHandler;
@@ -598,7 +597,6 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
 /// <summary>
 /// Bridge 客户端选项
 /// </summary>
-[Register(typeof(BridgeClientOptions), ServiceLifetime.Singleton)]
 public partial class BridgeClientOptions {
     // 默认配置常量
     /// <summary>默认轮询间隔（毫秒）</summary>

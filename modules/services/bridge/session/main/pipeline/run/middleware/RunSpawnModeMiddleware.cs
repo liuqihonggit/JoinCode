@@ -3,7 +3,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 运行派生模式中间件 — 决定单会话/多会话派生模式
 /// </summary>
-[Register(typeof(IBridgeRunMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class RunSpawnModeMiddleware : ServiceEntity, IBridgeRunMiddleware {
 
     /// <summary>

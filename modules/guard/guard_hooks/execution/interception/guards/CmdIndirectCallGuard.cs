@@ -13,7 +13,6 @@ namespace Core.Hooks.Execution.Interception.Guards;
 /// </list>
 /// </para>
 /// </summary>
-[Register(typeof(ICommandGuard), ServiceLifetime.Singleton)]
 public sealed partial class CmdIndirectCallGuard : ICommandGuard {
     private readonly ICommandDangerClassifier _classifier;
 

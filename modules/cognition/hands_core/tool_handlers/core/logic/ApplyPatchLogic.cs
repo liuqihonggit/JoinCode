@@ -3,7 +3,6 @@ namespace Tools.Handlers;
 /// <summary>
 /// ApplyPatch 应用逻辑,解析 unified diff 补丁并按 hunk 上下文逐文件应用修改。
 /// </summary>
-[Register(typeof(ApplyPatchLogic), ServiceLifetime.Singleton)]
 public sealed partial class ApplyPatchLogic : ServiceEntity {
 
     /// <summary>

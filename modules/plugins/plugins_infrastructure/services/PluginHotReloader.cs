@@ -62,7 +62,6 @@ internal sealed record StopWatchingCmd(CancellationToken Ct, TaskCompletionSourc
 /// 消除 AsyncLock。插件加载/卸载（可能 >5s）由 Consumer 串行执行，不再阻塞文件 watcher 事件。
 /// 文件 watcher 事件通过 TrySend fire-and-forget 投递，不阻塞 watcher 线程。
 /// </summary>
-[Register(typeof(IPluginHotReloader), ServiceLifetime.Singleton)]
 public sealed partial class PluginHotReloader : ActorBase<IPluginReloadCommand, Unit>, IPluginHotReloader {
     private readonly IPluginManager _pluginManager;
     private readonly ILogger<PluginHotReloader>? _logger;

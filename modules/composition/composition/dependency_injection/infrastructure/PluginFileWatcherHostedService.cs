@@ -3,7 +3,6 @@ namespace Core.DependencyInjection;
 /// <summary>
 /// 插件文件监控托管服务 — 在应用启动时启动 PluginFileWatcher，在停止时停止监控
 /// </summary>
-[Register(typeof(IHostedService), ServiceLifetime.Singleton)]
 public sealed class PluginFileWatcherHostedService : IHostedService {
     private readonly PluginFileWatcher _watcher;
     private readonly ILogger<PluginFileWatcherHostedService>? _logger;

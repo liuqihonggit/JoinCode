@@ -38,7 +38,6 @@ public sealed record ChatContextOptions {
 /// <para>按 SessionId 隔离对话历史，支持多会话切换；使用 Actor 邮箱管道串行化所有操作，消除显式锁 — TASK001</para>
 /// <para>TASK031-D1: 拆分为 7 个单一数据源服务: SessionStore + PromptStore + ToolSpecStore + CacheBreakStore + ContextFoldService + RewindService + ContextPersistenceService</para>
 /// </summary>
-[Register(typeof(IChatContextManager), ServiceLifetime.Singleton)]
 public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     private readonly ILogger<ChatContextManager> _logger;
     private readonly ChatContextActor _actor;

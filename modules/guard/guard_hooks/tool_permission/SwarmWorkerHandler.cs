@@ -24,7 +24,6 @@ public sealed record SwarmWorkerPermissionParams {
 /// Swarm Worker 权限处理器 — 当子代理为 Swarm Worker 时,优先用分类器自动决策,否则转发到 Leader 审批
 /// 带 30 秒 Leader 响应超时,超时后取消并中止
 /// </summary>
-[Register(typeof(SwarmWorkerHandler), ServiceLifetime.Singleton)]
 public sealed partial class SwarmWorkerHandler : ServiceEntity {
     private readonly ILogger<SwarmWorkerHandler>? _logger;
     private readonly ISwarmPermissionCallbacks? _injectedCallbacks;

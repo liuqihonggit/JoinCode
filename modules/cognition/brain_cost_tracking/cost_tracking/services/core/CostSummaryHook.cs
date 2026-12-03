@@ -22,7 +22,6 @@ public interface ICostSummaryHook {
 /// <summary>
 /// 成本摘要钩子 — 汇总会话总成本与今日成本，按模型分类输出摘要
 /// </summary>
-[Register(typeof(ICostSummaryHook), ServiceLifetime.Singleton)]
 public sealed partial class CostSummaryHook : ServiceEntity, ICostSummaryHook {
 
     /// <summary>

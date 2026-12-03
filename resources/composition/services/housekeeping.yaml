@@ -1,7 +1,7 @@
 # 服务零件清单 — housekeeping 域（P2d 第一批 / TASK167 §7.4）
 #
 # 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
-# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+# 未写 lifetime 时按 singleton 注册，默认全开；要禁用或改生命周期时再在本条上补字段。
 #
 # 归属: B-4（P2d 服务分类）  契约: service
 # 纪律: 同一 service id 不得跨文件重复（loader 会 fail-closed：同一零件只能有一条配置）
@@ -9,5 +9,7 @@ schema: 1
 default: enabled
 parts:
   - id: service/IHousekeepingService
+    type: Infrastructure.Housekeeping.HousekeepingService
   # ADR 0179：IHostedService 没有消费契约，零件 ID 用实现短名（运行期同一规则）
   - id: service/KvStoreTtlCleanupService
+    type: Infrastructure.Housekeeping.KvStoreTtlCleanupService

@@ -3,7 +3,6 @@ namespace Core.Hooks.ToolPermission;
 /// <summary>
 /// 权限 Hook 执行器 — 编排权限请求 Hook 的执行，转换 Hook 结果为权限决策
 /// </summary>
-[Register(typeof(IPermissionHookExecutor), ServiceLifetime.Singleton)]
 public sealed partial class PermissionHookExecutor : ServiceEntity, IPermissionHookExecutor {
 
     /// <summary>

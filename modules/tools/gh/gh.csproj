@@ -48,4 +48,9 @@
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions_configuration/Abstractions.Configuration.csproj" />
     <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions.Configuration" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
+
+  <!-- jcc gh 子命令别名/子分组数据 — 运行时只读，改 yml 不需要改代码 -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/tools/gh_cli.yml" LogicalName="JoinCode.Gh.gh_cli.yml" />
+  </ItemGroup>
 </Project>

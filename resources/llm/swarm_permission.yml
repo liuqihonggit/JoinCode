@@ -1,0 +1,29 @@
+# Swarm 权限请求工具名单 — LLM 运行时只读；改这里不需要改代码。
+# 由 resources/llm/swarm_permission.yml 提供，加载器：SwarmPermissionData
+# 注意：这里是「工具名」语义，与 guard 的 DangerousCommandCatalog（shell 命令名）不同。
+version: 1
+
+# 自动批准的工具 — 只读/查询类，无需权限确认
+auto_approved_tools:
+  - "read_file"
+  - "list_files"
+  - "search_files"
+  - "get_file_info"
+  - "code_search"
+  - "symbol_search"
+  - "grep"
+  - "glob"
+  - "agent_list"
+  - "agent_status"
+  - "agent_get_messages"
+
+# 危险工具 — 产生写入/删除/推送等不可逆副作用
+dangerous_tools:
+  - "file_delete"
+  - "rm"
+  - "delete"
+  - "git_reset"
+  - "git_clean"
+  - "git_push"
+  - "format_disk"
+  - "shutdown"

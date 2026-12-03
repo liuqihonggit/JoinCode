@@ -14,22 +14,8 @@ namespace NativeTui.Core.Repl;
 /// </summary>
 public static class PrimaryInputMap
 {
-    /// <summary>12 工具主参数表（归一工具名 → 标签 + 字段名集合；ArrayField = 数组拼接特例 Tmux）。</summary>
-    private static readonly FrozenDictionary<string, ToolPrimaryInput> Map = new Dictionary<string, ToolPrimaryInput>
-    {
-        ["Read"] = new("path", ["file_path"]),
-        ["Edit"] = new("path", ["file_path"]),
-        ["Write"] = new("path", ["file_path"]),
-        ["NotebookEdit"] = new("path", ["notebook_path"]),
-        ["Bash"] = new("command", ["command"]),
-        ["Grep"] = new("pattern", ["pattern"]),
-        ["Glob"] = new("pattern", ["pattern"]),
-        ["WebFetch"] = new("url", ["url"]),
-        ["WebSearch"] = new("query", ["query"]),
-        ["Task"] = new("prompt", ["prompt"]),
-        ["Agent"] = new("prompt", ["prompt", "description"]),
-        ["Tmux"] = new("command", [], ArrayField: "args"),
-    }.ToFrozenDictionary(static pair => Normalize(pair.Key), static pair => pair.Value, StringComparer.Ordinal);
+    /// <summary>12 工具主参数表来自 resources/native_tui/primary_input.yml，由 PrimaryInputData 解析并冻结。</summary>
+    private static readonly FrozenDictionary<string, ToolPrimaryInput> Map = PrimaryInputData.Default.PrimaryInputs;
 
     /// <summary>工具名归一 — 小写 + 去下划线/连字符（槽位 id 与运行时名同表；未知工具原样参与判定）。</summary>
     private static string Normalize(string toolName) =>
@@ -123,10 +109,5 @@ public static class PrimaryInputMap
         return close < 0 ? null : span.Slice(open + 1, close).ToString();
     }
 
-    /// <summary>工具主参数描述（映射值形态）— Label 为操作条文案（"复制 {label}"）；StringFields 依序首个命中；
-    /// ArrayField 为数组拼接特例（Tmux args）。</summary>
-    /// <param name="Label">主参数标签（path/command/pattern/url/query/prompt）。</param>
-    /// <param name="StringFields">字符串字段名集合（依序查找首个命中）。</param>
-    /// <param name="ArrayField">数组字段名（null = 无数组特例）。</param>
-    private sealed record ToolPrimaryInput(string Label, string[] StringFields, string? ArrayField = null);
+    /// <summary>工具主参数描述（映射值形态，定义见 PrimaryInputData.cs）。</summary>
 }

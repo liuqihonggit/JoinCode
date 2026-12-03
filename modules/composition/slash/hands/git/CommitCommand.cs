@@ -6,9 +6,8 @@ namespace JoinCode.ChatCommands;
 [ChatCommand(Name = ChatCommandNameEnumConstants.Commit, Description = "创建 Git 提交", Usage = "/commit [message]", Category = ChatCommandCategory.Code, ArgumentHint = "[message]")]
 [ChatCommandArg("message", Type = "string", Description = "提交消息")]
 public sealed class CommitCommand : ChatCommandBase {
-    // 对齐 TS: Git Safety Protocol — 禁止提交的文件模式（FrozenSet 类型规范，子串匹配仍需遍历）
-    private static readonly FrozenSet<string> SecretFilePatterns = FrozenSet.Create(
-        ".env", "credentials", "secret", "password", "apikey", "token");
+    // 禁止提交的文件名子串来自 resources/composition/commit_guard.yml，
+    // 由 CommitGuardData 解析并冻结（子串匹配不区分大小写）。
 
     /// <summary>
     /// 渐进式披露 — 已读说明的会话状态(key: sessionId, value: 确认时间)
@@ -60,7 +59,7 @@ public sealed class CommitCommand : ChatCommandBase {
             .ToList();
 
         var secretFiles = files.Where(f =>
-            SecretFilePatterns.Any(p => f.Contains(p, StringComparison.OrdinalIgnoreCase))).ToList();
+            CommitGuardData.Default.SecretFilePatterns.Any(p => f.Contains(p, StringComparison.OrdinalIgnoreCase))).ToList();
 
         if (secretFiles.Count > 0) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}警告: 以下文件可能包含敏感信息:{AnsiStyleEnumConstants.Reset}");

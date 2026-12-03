@@ -62,3 +62,4 @@ global using CronJitterHelper = JoinCode.Abstractions.Interfaces.Scheduling.Cron
 global using IMcpClient = JoinCode.Abstractions.Mcp.Client.IMcpClient;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using Structura.Collections;
+global using YamlDotNet.RepresentationModel;

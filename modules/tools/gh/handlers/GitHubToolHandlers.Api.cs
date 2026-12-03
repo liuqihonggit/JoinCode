@@ -202,13 +202,7 @@ public partial class GitHubToolHandlers {
         return hint;
     }
 
-    private static readonly FrozenSet<string> GitHubApiTopSegments = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "users", "repos", "orgs", "search", "teams", "gists", "markdown",
-        "rate_limit", "emojis", "meta", "octocat", "user", "organizations",
-        "app", "codes_of_conduct", "licenses", "gitignore", "hooks",
-        "marketplace", "scim", "graphql"
-    );
+    // API 顶层路径段来自 resources/tools/gh_cli.yml，由 GhAliasData 解析并冻结。
 
     private static string UndoMsysPathConversion(string path) {
         if (path.Length < 3 || !char.IsLetter(path[0]) || path[1] != ':')
@@ -216,7 +210,7 @@ public partial class GitHubToolHandlers {
 
         var segments = path.Replace('\\', '/').Split('/');
         for (var i = 0; i < segments.Length; i++) {
-            if (GitHubApiTopSegments.Contains(segments[i])) {
+            if (GhAliasData.Default.ApiTopSegments.Contains(segments[i])) {
                 return string.Join('/', segments.AsSpan(i));
             }
         }

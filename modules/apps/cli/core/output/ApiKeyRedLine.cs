@@ -38,24 +38,7 @@ public static class ApiKeyRedLine {
         "--key", "--token", "--secret", "--auth", "--credential-value",
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    /// <summary>
-    /// 密钥形态的值前缀 —— 命中即拒绝，与参数名无关。
-    /// <para>覆盖各供应商的公开 key 形态；自建服务的不透明 token 走「通用词 + 值形态」那条规则。</para>
-    /// </summary>
-    private static readonly string[] SecretValuePrefixes = {
-        "sk-", "sk_live_", "sk_test_",
-        "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_",
-        "glpat-", "glptt-",
-        "xoxb-", "xoxp-", "xoxa-", "xoxr-", "xapp-",
-        "AKIA", "ASIA",
-        "eyJ",
-        "AIza", "ya29.",
-        "hf_", "npm_", "dop_v1_", "dop_v2_",
-        "shpat_", "shpca_", "shppa_", "shpss_",
-        "sq0atp-", "sq0csp-", "sq0idp-",
-        "dckr_pat_", "dckr_oauth_",
-        "key-", "SG.",
-    };
+    // 密钥形态的值前缀表来自 resources/apps/api_key_redline.yml，由 ApiKeyRedLineData 解析并冻结。
 
     /// <summary>不透明密钥形态的最小长度 —— 短于此的基本不是密钥。</summary>
     private const int OpaqueSecretMinLength = 24;
@@ -110,7 +93,7 @@ public static class ApiKeyRedLine {
 
     /// <summary>值是否命中已知的密钥前缀。</summary>
     private static bool HasSecretValueShape(string value) {
-        foreach (var prefix in SecretValuePrefixes) {
+        foreach (var prefix in ApiKeyRedLineData.Default.SecretValuePrefixes) {
             if (value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return true;
         }
         return value.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);

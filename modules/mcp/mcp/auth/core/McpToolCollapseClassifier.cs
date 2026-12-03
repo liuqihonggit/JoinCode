@@ -24,9 +24,10 @@ public static partial class McpToolCollapseClassifier {
     public static CollapseClassification Classify(string toolName) {
         ArgumentException.ThrowIfNullOrEmpty(toolName);
         var normalized = Normalize(toolName);
+        var data = McpToolCollapseData.Default;
         return new CollapseClassification {
-            IsSearch = SearchTools.Contains(normalized),
-            IsRead = ReadTools.Contains(normalized)
+            IsSearch = data.SearchTools.Contains(normalized),
+            IsRead = data.ReadTools.Contains(normalized)
         };
     }
 
@@ -40,41 +41,8 @@ public static partial class McpToolCollapseClassifier {
             .ToLowerInvariant();
     }
 
-    /// <summary>
-    /// 搜索类工具白名单 — 对齐 TS SEARCH_TOOLS
-    /// </summary>
-    private static readonly FrozenSet<string> SearchTools = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "search_code", "search_repositories", "search_issues", "search_users",
-        "search_public", "search_channels", "search_messages", "search_files",
-        "search_emails", "search_events", "search_tasks", "search_notes",
-        "search_documents", "search_records", "search_items", "search_works",
-        "search_incidents", "search_logs", "search_metrics", "search_traces",
-        "search_alerts", "search_dashboards", "search_organizations",
-        "web_search", "search", "query", "find", "lookup"
-    );
-
-    /// <summary>
-    /// 读取类工具白名单 — 对齐 TS READ_TOOLS
-    /// </summary>
-    private static readonly FrozenSet<string> ReadTools = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "get", "get_file", "get_issue", "get_pull_request", "get_user",
-        "get_channel", "get_message", "get_event", "get_task", "get_note",
-        "get_document", "get_record", "get_item", "get_work", "get_incident",
-        "get_log", "get_metric", "get_trace", "get_alert", "get_dashboard",
-        "read", "read_file", "read_resource", "read_content",
-        "list", "list_files", "list_issues", "list_repos", "list_users",
-        "list_channels", "list_messages", "list_events", "list_tasks", "list_notes",
-        "list_documents", "list_records", "list_items", "list_works",
-        "list_incidents", "list_logs", "list_metrics", "list_traces",
-        "list_alerts", "list_dashboards", "list_organizations",
-        "fetch", "fetch_file", "fetch_issue", "fetch_resource",
-        "describe", "describe_cluster", "describe_instance",
-        "query", "query_database", "query_log", "query_metric",
-        "aggregate", "aggregate_log", "aggregate_metric",
-        "show", "view", "display", "inspect", "info"
-    );
+    // 搜索类/读取类工具白名单（对齐 TS SEARCH_TOOLS/READ_TOOLS）来自
+    // resources/mcp/tool_collapse.yml，由 McpToolCollapseData 解析并冻结。
 
     [GeneratedRegex(@"([a-z])([A-Z])", RegexOptions.Compiled)]
     private static partial Regex CamelCaseRegex();

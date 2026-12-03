@@ -537,3 +537,63 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call bash {"command":"echo final-tables-yml-ok"}` → exit 0，输出 `final-tables-yml-ok`。
 4. 回归：Abs.Guard.Tests 125、Guard.Security.Tests 1359、Guard.Config.Tests 1497、Guard.Hooks.Tests 654 全绿；JoinCode 编译 0 警告 0 错误。
 
+### guard 之外首批词表 yml 化（2026-12-03）
+
+按“域内就近”原则，把 7 张非 guard 的硬编码词表迁到各自域资源目录，加载器均 fail-closed：
+
+- MCP 工具折叠分类（`SearchTools` 28 / `ReadTools` 64）→ `resources/mcp/tool_collapse.yml` + `McpToolCollapseData`（Mcp，`JoinCode.Mcp.tool_collapse.yml`）。
+- MCP 巡检副作用（git 6 / 网络 1）→ `resources/mcp/tool_patrol.yml` + `ToolPatrolData`（McpToolDispatch，`JoinCode.McpToolDispatch.tool_patrol.yml`）。
+- 语义检索停用词 54 → `resources/mcp/semantic_stopwords.yml` + `SemanticSearchRerankerData`（McpToolDispatch）。
+- Swarm 权限工具名单（自动批准 11 / 危险 8，含交叉重叠校验）→ `resources/llm/swarm_permission.yml` + `SwarmPermissionData`（Agents.Swarm，`JoinCode.Agents.Swarm.swarm_permission.yml`）。
+- CLI 密钥红线值前缀 36 → `resources/apps/api_key_redline.yml` + `ApiKeyRedLineData`（jcc，`JoinCode.ApiKeyRedLine.yml`）。
+- /commit 敏感文件子串 6 → `resources/composition/commit_guard.yml` + `CommitGuardData`（Slash，`JoinCode.Slash.commit_guard.yml`）。
+- 代码索引查询分类关键词（符号 11 / 语义 11）→ `resources/perception/query_keywords.yml` + `QueryClassifierData`（CodeIndex，`JoinCode.CodeIndex.query_keywords.yml`）。
+
+评估后**本轮不迁**：`GhCommandResolver` 别名/分组表（嵌套映射量大，留待第二批）、`ToolHypergraphPresets`（枚举 `ToValue()` 驱动，迁 yml 反而丢失类型安全）、状态机转移表（属逻辑）、展示常量（Spinner/颜色/随机名）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| 7 份 yml + 7 个加载器 + 6 个 csproj 内嵌声明 | `McpToolCollapseClassifier`、`ToolPatrolEngine.HasRealSideEffects`、`SemanticSearchReranker`、`SwarmPermissionRequestProcessor`、`ApiKeyRedLine`、`CommitCommand`、`QueryClassifier` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本 `.xxx/tools/check_non_guard_tables.py` 对照 `git show HEAD:` 原 C# 字面量与 yml → 11 组表全部 `OK`、`PROBLEMS: 0`（`ReadTools=64`、`StopWords=54`、前缀 36）。
+2. 反射验收 6 个真实 DLL：7 个加载器 `Parse` 均成功，`SearchTools=28`、`ReadTools=64`、`GitSideEffectTools=6`、`NetworkSideEffectTools=1`、`StopWords=54`、`AutoApprovedTools=11`、`DangerousTools=8`、`SecretValuePrefixes=36`、`SecretFilePatterns=6`、`SymbolKeywords=11`、`SemanticKeywords=11`；7 份内嵌资源均存在。
+3. 编译：`Mcp`、`McpToolDispatch`、`Agents.Swarm`、`CodeIndex`、`Slash`、`jcc` 全部 0 警告 0 错误。
+4. 契约测试：Mcp.Tests 3、McpToolDispatch.Tests 3、Agents.Tests 2、Composition.Tests 2、CodeIndex.Tests 2 全绿（含重复/空表/交叉重叠 fail-closed 断言）。
+5. 真机 `jcc.exe mcp_call bash {"command":"echo non-guard-yml-ok"}` → exit 0，输出 `non-guard-yml-ok`。
+
+### gh CLI 别名表 yml 化（2026-12-03）
+
+- `GhCommandResolver` 的 `SingleLevelGroups`（4）、`ThreeLevelSubGroups`（repo → 4 个子分组）、`CommandAliasMap`（1）、`LongAliasMap`（51 条）、`ShortAliasMap`（6 条）、`ShortOptionMap`（168 条）以及 `GitHubToolHandlers.Api` 的 `GitHubApiTopSegments`（21）→ `resources/tools/gh_cli.yml` + `GhAliasData`（gh，`JoinCode.Gh.gh_cli.yml`）。
+- yml 由 `.xxx/tools/gen_gh_cli_yml.py` 从 `git show HEAD:` 原始 C# 表生成，避免手抄偏差；加载器校验别名 kind 合法、FixedValue 必须带 value、短选项必须是单字符、键重复/空表一律 fail-closed。
+- `GhCommandResolver` 内的私有 `AliasKind` / `GhCliAlias` / 三个别名组记录迁移为 `GhAliasKind` / `GhAliasSpec`（GhAliasData.cs），消费方仅改为查表。
+- **保留不迁**：`KnownGroups`（32 个 `GhGroupEnumConstants` 编译期常量，与 `GhGroup` 枚举同源，迁 yml 会丢失类型一致性；同 `ToolHypergraphPresets` 的判定）。`s_shortOptionRules`（含 `Func` 谓词，属匹配逻辑）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `gh_cli.yml`（4/4/1/51/6/168/21）+ `GhAliasData` | `GhCommandResolver.Resolve`、`GhArgsBinder` 长/短选项绑定、`GhSubCommand` 单级命令判定、`GitHubToolHandlers.Api.UndoMsysPathConversion` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. yml 由 HEAD 源自动生成：`three=4 command_aliases=1 long=51 short=6 short_options=168 api=21`。
+2. `gh` 编译 0 警告 0 错误；Gh.Tests 全量 **812** 通过（覆盖长短选项别名、短选项歧义、三级子命令、单级命令行为），证明数据迁移未改变行为。
+3. 新增 `GhAliasDataTests` 3 条（规模断言 + FixedValue 缺 value + 未知 kind fail-closed）全绿。
+4. 真机 `jcc.exe gh --help` 输出完整 32 个分组与用法（单级命令判定走 yml 表）。
+
+### A10 native_tui 主参数映射 yml 化（2026-12-03）
+
+- `PrimaryInputMap` 的 12 条工具映射 → `native_tui/resources/primary_input.yml` + `PrimaryInputData`（NativeTui.Core，`NativeTui.Core.primary_input.yml`）。
+- 关键约束：`native_tui` 是**可整体搬离仓库独立编译**的独立构建域（`native_tui/Directory.Build.props` 完全遮蔽根 props，`RepoRoot` 指向自身），因此 yml 放在 `native_tui/resources/`，加载器用 YamlDotNet NuGet（版本在本地 csproj 声明 18.1.0）直接解析 RepresentationModel，**不新增任何 ProjectReference**，渲染框架的项目级零依赖保持不变。
+- 工具名按“小写 + 去下划线/连字符”归一后建表；归一后重复、缺 `primary_inputs`、非法序列一律 fail-closed。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `primary_input.yml`（12 条）+ `PrimaryInputData` + NuGet/EmbeddedResource | `PrimaryInputMap.Supports/LabelOf/ExtractFromArgs` | ✅ | ✅ 见下 |
+
+真机验收：
+
+1. `NativeTui.Core`、`NativeTui.Host`、`jcc` 编译 0 警告 0 错误。
+2. NativeTui.Tests 全量 **3407** 通过（含原有 13 条主参数行为测试 + 新增 3 条 yml 契约测试）。
+3. 真机 `jcc.exe --version` → `JoinCode v1.0.0.0 / .NET 10.0.9`。
+

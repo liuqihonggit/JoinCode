@@ -9,15 +9,7 @@ namespace McpToolDispatch;
 /// </summary>
 public static class SemanticSearchReranker {
 
-    private static readonly FrozenSet<string> StopWords = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "public", "private", "protected", "internal", "static", "readonly", "sealed",
-        "void", "var", "return", "if", "else", "for", "foreach", "while", "switch",
-        "new", "class", "struct", "record", "enum", "interface", "namespace", "using",
-        "get", "set", "this", "base", "null", "true", "false", "async", "await",
-        "task", "string", "int", "float", "double", "bool", "char", "byte", "long",
-        "the", "a", "an", "is", "in", "out", "ref", "of", "to", "and", "or", "not"
-    );
+    // 停用词表来自 resources/mcp/semantic_stopwords.yml，由 SemanticSearchRerankerData 解析并冻结。
 
     /// <summary>
     /// 重排序 + 图谱加权 → 取 topK。
@@ -204,7 +196,7 @@ public static class SemanticSearchReranker {
             }
         }
         if (current.Count > 0) AddSplitTerms(terms, current);
-        return terms.Where(t => !StopWords.Contains(t) && t.Length > 1).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+        return terms.Where(t => !SemanticSearchRerankerData.Default.StopWords.Contains(t) && t.Length > 1).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>PascalCase 拆分 — "CosineSimilarity" → "cosine", "similarity"。</summary>

@@ -56,6 +56,8 @@
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)resources/tools/policies/slash.yaml" LogicalName="JoinCode.CliNodes.Groups.slash.policy.yaml" />
     <EmbeddedResource Include="$(RepoRoot)resources/tools/base_policy.yaml" LogicalName="JoinCode.CliNodes.Groups.base.policy.yaml" />
+    <!-- 密钥红线前缀表 — 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/apps/api_key_redline.yml" LogicalName="JoinCode.ApiKeyRedLine.yml" />
   </ItemGroup>
 
   <!-- NativeAOT 无法静态链接 C/C++ 原生库，嵌入为 EmbeddedResource，运行时由 NativeDllBootstrapper 释放 -->

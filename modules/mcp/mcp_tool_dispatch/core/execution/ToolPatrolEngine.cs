@@ -16,17 +16,8 @@ public sealed class ToolPatrolEngine : IToolPatrolEngine {
     /// <summary>每工具调用超时（30s）— 超过记 [TMO]。</summary>
     private const int PerToolTimeoutMs = 30_000;
 
-    /// <summary>有真实 git 副作用的工具 — 巡检跳过（worktree 操作非 git_ 前缀，单独列出）。</summary>
-    private static readonly FrozenSet<string> ToolsWithGitSideEffects = FrozenSet.Create(
-        StringComparer.Ordinal,
-        [
-            "worktree_create", "worktree_remove", "worktree_cleanup", "worktree_merge",
-            "enter_worktree", "exit_worktree",
-        ]);
-
-    /// <summary>有真实网络副作用的工具 — 巡检跳过（mcp_connect 连真实 MCP 服务器）。</summary>
-    private static readonly FrozenSet<string> ToolsWithNetworkSideEffects = FrozenSet.Create(
-        StringComparer.Ordinal, ["mcp_connect"]);
+    // 有真实 git/网络副作用的工具词表来自 resources/mcp/tool_patrol.yml，
+    // 由 ToolPatrolData 解析并冻结；新增工具只改 yml。
 
     /// <summary>
     /// 构造工具巡检引擎 — 注入执行网关、工具注册表、健康监控、日志。
@@ -106,8 +97,8 @@ public sealed class ToolPatrolEngine : IToolPatrolEngine {
     /// </summary>
     public static bool HasRealSideEffects(ToolInfo tool) =>
         string.Equals(tool.Category, "desktop", StringComparison.OrdinalIgnoreCase)
-        || ToolsWithGitSideEffects.Contains(tool.Name)
-        || ToolsWithNetworkSideEffects.Contains(tool.Name)
+        || ToolPatrolData.Default.GitSideEffectTools.Contains(tool.Name)
+        || ToolPatrolData.Default.NetworkSideEffectTools.Contains(tool.Name)
         || tool.Name.StartsWith("gh_", StringComparison.Ordinal)
         || tool.Name.StartsWith("git_", StringComparison.Ordinal)
         || tool.Name.StartsWith("agent_", StringComparison.Ordinal)

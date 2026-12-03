@@ -53,4 +53,10 @@
     <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
+  <!-- 工具巡检副作用 / 语义检索停用词 — 运行时只读，改 yml 不需要改代码 -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/mcp/tool_patrol.yml" LogicalName="JoinCode.McpToolDispatch.tool_patrol.yml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/mcp/semantic_stopwords.yml" LogicalName="JoinCode.McpToolDispatch.semantic_stopwords.yml" />
+  </ItemGroup>
+
 </Project>

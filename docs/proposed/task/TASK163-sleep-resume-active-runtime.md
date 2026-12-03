@@ -1,6 +1,6 @@
 # TASK163 睡眠唤醒：活跃时长预算、决策送达与前台可停
 
-> 状态：**已完成**（P0–P3 主路径已落地；2026-12-03 补齐六条需求复查的三处缺口：未送达兜底 / GUI 睡眠旁白 / 面板三类任务覆盖；真机睡眠验收与 TUI 面板耗时作为后续项，见 §9）
+> 状态：**已完成**（P0–P3 主路径已落地；2026-12-03 补齐六条需求复查的三处缺口：未送达兜底 / GUI 睡眠旁白 / 面板三类任务覆盖；同日补齐 TUI 面板耗时；仅剩真机睡眠验收与三个数值待观测，见 ADR 0177 §9.5）
 > 决策依据: [ADR 0177](../adr/0177-sleep-resume-active-runtime.md)
 > 上游: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)
 > 关联: [ADR 0171](../adr/0171-background-event-wakeup-to-host.md)、[ADR 0172](../adr/0172-execution-ownership-background.md)、[ADR 0173](../adr/0173-tool-execution-semantics-registry.md)
@@ -75,7 +75,13 @@
 - `IActiveRuntimeClock.SuspendedDetected` 事件：监控 tick 检测到缺口时触发；TUI `EngineSession` 订阅后经泵 `PublishSystemNotice` 上屏"检测到系统睡眠/挂起 X：已从后台任务活跃计时中剔除，正在运行的任务不会因睡眠被判超时"。
 - `BackgroundEventMetrics` 增 `suspend_gaps` / `expired_suppressed_by_suspend`：缺口次数 + 旧墙钟口径本会误报、被活跃口径挡下的任务数。
 - `ToolTaskHost.ToSnapshot` 改活跃口径：快照 `Elapsed` 只算活跃，新增 `Suspended`；`tool_task_list` / `tool_task_output` / `tool_task_cancel` 展示"活跃 X（其中系统睡眠/挂起 Y 未计入）"。
-- 未做：`killed_without_decision`（当前送达门控下恒为 0，暂不单列）；TUI 面板未显示耗时字段（面板只显示"运行中"状态，睡眠旁白负责解释）；GUI 无恢复旁白。
+- 面板耗时（2026-12-03 补齐）：`IEventConsumer.OnBackgroundTask` 增 `detail`，shell 走 `SessionToolMap` 活跃口径、
+  托管工具走快照 `Elapsed/Suspended`，fork/teammate 无来源就不写；TUI 面板行尾追加
+  `· 已运行 3m12s（其中睡眠/挂起 2h0m 未计入）`（只对运行中条目）；措辞与 5s 门槛收在
+  `BackgroundEventTexts.TaskRuntime`，GUI 面板 Detail 委托同一实现。
+- 未做：`killed_without_decision`（当前送达门控下恒为 0，暂不单列）。
+- 前端不渲染 `session/notice`：DSH 0.2.0-rc.2 的事件 `type` 是开放字符串且带 `ignorable`，未知类型不打断流、
+  只是没有渲染器 —— 不是缺陷，前端升级后宿主侧无需改动（ADR 0177 §9.4）。
 
 ## 4. 文件树
 
@@ -190,9 +196,9 @@ modules/cognition/hands_tool_handlers_tests/session_tool_map/    [修改] 假时
 1. **真机睡眠验收（唯一必须由用户配合的项）**：合盖 ≥30 分钟，确认唤醒无 `<tool-expired>`、无进程被杀、TUI 出现"检测到系统睡眠"旁白。
 2. **TUI 唤醒真机验证**：`TuiAgentWakeTarget` 已注册并编译通过，但尚未在真机观察后台事件能开一轮；需要实际跑长任务并等事件。
 3. ~~GUI `DshJobService` 接 Shell~~ —— 已补齐（2026-12-03，见 P2 末条与 ADR 0177 §9.3）。
-4. **TUI 面板耗时字段**：面板当前只显示"运行中"状态，不显示活跃/挂起时长。
-   需要扩展后台任务桥协议（`BackgroundTaskEntry` 无 elapsed 字段）。**本轮未做**：
-   面板不显示数字就不会让人读错时长（需求⑤的"会误会"指的是读到错误的 3 小时），
-   而改 IPC 协议的成本与这个收益不匹配。GUI 面板已显示"活跃 X（其中睡眠 Y 未计入）"。
+4. ~~TUI 面板耗时字段~~ —— 已补齐（2026-12-03）：`background_task` 桥协议加 `detail`（null 不输出，旧 TUI 逐字节兼容），
+   shell 走 `SessionToolMap` 活跃口径、托管工具走快照 `Elapsed/Suspended`，fork/teammate 无来源就不写；
+   面板只对运行中条目追加 `· 已运行 3m12s（其中睡眠/挂起 2h0m 未计入）`，措辞与 5s 门槛收在
+   `BackgroundEventTexts.TaskRuntime`（ADR 0177 §9.6）。
 5. **`killed_without_decision` 指标**：送达门控落地后不存在"未决策即杀"路径，因此未单列；若未来加入超时强制终止，再补该计数。
 

@@ -107,7 +107,7 @@ TUI 面板与 CLI bridge 通过 `ISystemActuatorRegistry` 注入泵；`/tasks ki
 
 - 睡眠 3h 后唤醒：`<tool-expired>` 不再产生；活跃预算继续从上一次推进处累计。
 - 无历史样本：默认预算不收紧；提示明确"无样本"。
-- 用户可见：TUI 经 `IActiveRuntimeClock.SuspendedDetected` → `SystemNotice` 上屏"检测到系统睡眠/挂起 X：已从活跃计时中剔除，任务不会因睡眠被判超时"；GUI 恢复旁白仍待补。
+- 用户可见：TUI 经 `IActiveRuntimeClock.SuspendedDetected` → `SystemNotice` 上屏"检测到系统睡眠/挂起 X：已从活跃计时中剔除，任务不会因睡眠被判超时"；GUI 经 `session/notice` 广播同一句话（见 §9.2）。
 - 前台停止：TUI 面板 `x` / `/tasks kill` / CLI bridge 共用 `ISystemActuatorRegistry.CancelTaskAsync`；只有真正停止成功才发 `cancelled` 并回灌"用户已取消"。
 - 观测：`suspend_gaps`、`expired_suppressed_by_suspend`（已加）；`killed_without_decision` 在当前门控下应恒为 0，暂不单列。
 - 单测：单调钟停走、双钟同跳、墙钟回拨、正常推进四种场景；`SessionToolMap` 墙钟跳 3h 不产生到期；硬上限提醒未送达不杀、送达后宽限过完才杀。
@@ -115,6 +115,31 @@ TUI 面板与 CLI bridge 通过 `ISystemActuatorRegistry` 注入泵；`/tasks ki
 ## 8. 未决数值
 
 `HardLimit` 30min（活跃）、`GracePeriod` 2min（活跃）、`SuspendThreshold` 60s —— 均为可配默认，需真机睡眠验证后拍板。
+
+### 8.1 真机验收与拍板的做法（唯一必须人工配合的一步）
+
+代码侧能自证的部分（单测、假时钟、面板/桥协议）已全部覆盖，剩下的是"真合盖睡一次"。
+按下面顺序做一次，就知道三个数值该不该动：
+
+1. **造场景**：跑一个长命令转后台（`shell_background_extend` 之外的东西也行），
+   确认 `/tasks`（TUI）或任务面板里能看到它，且耗时显示为 `已运行 Xs` 而不是墙钟差。
+2. **睡**：合盖 ≥30 分钟（必须超过 `SuspendThreshold=60s`，否则不算缺口）。唤醒后立刻看两处：
+   - TUI/GUI 是否有"检测到系统睡眠/挂起 X 小时 Y 分钟…"旁白；
+   - 面板那一行是否变成 `已运行 Xs（其中睡眠/挂起 1h30m 未计入）`，且 `X` **没有**跟着涨。
+3. **取证**：让主代理调一次 `shell_background_list`，返回里有一行
+   `Background events: … suspend_gaps=N expired_suppressed_by_suspend=M hard_killed_undelivered=K …`。
+   - `suspend_gaps>0`：缺口识别生效（判据没漏）；
+   - `expired_suppressed_by_suspend>0`：这条任务在旧墙钟口径下**本会被误杀**，现在被挡住了；
+   - `hard_killed_undelivered` 必须为 0：非 0 说明真有"提醒送不出去"的会话（线路坏了），
+     这时先查会话/唤醒目标，而不是调大 60min。
+4. **拍板**：
+   - `HardLimit=30min` 偏紧（长构建/长时间测试经常过 30 分钟且主代理已明确要继续）→ 调大；
+     30 分钟内就要求决策则说明提醒太吵，调大而不是关掉。
+   - `GracePeriod=2min` 的判断标准是"主代理收到提醒后有没有机会回一句"：
+     持续出现"刚提醒就被杀"（面板上 `hard_killed` 涨但 `decided_continue` 不涨）→ 调大。
+   - `UndeliveredFallback=60min` 的正常状态是**永不触发**；它存在只是为了不让孤儿进程跑到重启。
+
+这三个值都是可配默认，改数值不需要改代码路径 —— 所以验收结论写成"数值 + 一次场景记录"即可。
 
 ## 9. 六条需求的落地对账（2026-12-03）
 
@@ -173,9 +198,34 @@ GUI 只列后台代理 + 托管工具任务（看不到 shell 进程）。**没�
 - `ToolTaskStatusWords.Elapsed` 补小时档：睡眠常以小时计，`180m0s` 会让用户自己换算，
   正好违背这行文字存在的目的。
 
-### 9.4 仍然剩余
+### 9.4 前端不渲染 `session/notice`（取证结论，非待办）
+
+`session/notice` 走的是会话事件流（`{type:"event", event:{type:"session/notice", …}}`），
+不是 JSON-RPC 通知。核对打包的 DSH 前端 0.2.0-rc.2 后结论如下：
+
+- 事件信封 schema 的 `event.type` 是 `z.string()`（开放值），且有 `ignorable?: true` 字段 ——
+  **未知事件类型不会打断流、不会让前端解码失败**，只是没有渲染器（`dsh-client-ui-*` 里没有任何
+  `notice`/`toast` 订阅点）。所以这一条不是"有 bug 要修"，而是"前端版本还没有这个面"。
+- 取证位置：`{JccDirectory}/dsh_web/0.2.0-rc.2/plugins/@deepseek-ai/dsh-api-session-controller/typert.remote-client.js`
+  （`session/follow` 流信封与 `event` 记录 schema）。
+- 因此可见面兜底放在面板（每行 `已运行 X（其中睡眠 Y 未计入）`），不依赖前端配合；
+  前端升级后若能渲染该事件，宿主侧无需改动。
+
+### 9.5 仍然剩余
 
 - **真机睡眠验收**：需要一次真实的合盖/唤醒（或 `powercfg` 触发的 S3），当前只有单测与假时钟覆盖；
-- **`HardLimit` / `GracePeriod` / `UndeliveredFallback` 三个数值**：仍为可配默认，等真机观测后拍板；
-- **GUI 侧 `session/notice` 的渲染**：前端是打包的 DSH 客户端，本地无法确认它对自定义事件的表现；
-  面板里的睡眠标注不依赖前端配合，是这一条的兜底可见面。
+- **`HardLimit` / `GracePeriod` / `UndeliveredFallback` 三个数值**：仍为可配默认，等真机观测后拍板。
+
+### 9.6 面板耗时（本轮补齐，原先记在"不做"）
+
+TUI 面板此前只显示状态，用户看不到"这个任务跑了多久"，而 GUI 面板有。补齐方式：
+
+- 事件面：`IEventConsumer.OnBackgroundTask` 增 `detail`（已格式化的耗时说明），
+  `background_task` 桥协议与 TUI 镜像同名字段，null 不输出（旧前端/旧 TUI 逐字节兼容）；
+- 数据面：shell 从 `SessionToolMap` 取活跃口径（`SystemActuatorBackgroundTaskInfo.ActiveElapsed/Suspended`），
+  托管工具用快照自身的 `Elapsed/Suspended`；fork/teammate **没有活跃口径来源，就不写** ——
+  宁可不说，也不拿墙钟差值伪装成"已运行 3 小时"（这正是需求⑤要消灭的那句话）；
+- 措辞面：`BackgroundEventTexts.TaskRuntime` 单一实现（5s 睡眠门槛也在那里），
+  `ToolTaskStatusWords.Elapsed` 与 GUI 面板 Detail 全部委托它，三个界面说同一句话；
+- 渲染面：面板行尾追加 `· 已运行 3m12s（其中睡眠/挂起 2h0m 未计入）`，**只对运行中条目**显示
+  （终态条目的"已运行 X"会被读成"还在跑"）。

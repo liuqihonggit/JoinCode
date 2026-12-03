@@ -69,6 +69,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_ast_escalation.yml" LogicalName="JoinCode.Guard.bash_ast_escalation.yml" />
     <!-- PowerShell CLM 允许类型白名单 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/clm_allowed_types.yml" LogicalName="JoinCode.Guard.clm_allowed_types.yml" />
+    <!-- 路径验证规则（逃逸片段/危险前缀） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/path_validation.yml" LogicalName="JoinCode.Guard.path_validation.yml" />
   </ItemGroup>
 
   <ItemGroup>

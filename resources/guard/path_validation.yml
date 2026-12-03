@@ -1,0 +1,40 @@
+# 路径验证规则 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/path_validation.yml 提供，加载器：PathValidationData
+# escape_patterns: 路径中包含即视为逃逸的片段 → 拒绝说明
+# dangerous_prefixes: 命中即视为危险系统位置的前缀（盘符根与 Unix 根不在此列）
+version: 1
+escape_patterns:
+  '..': "Parent directory traversal"
+  '~': "Home directory reference"
+  '/etc/': "System configuration directory"
+  '/usr/': "System user directory"
+  '/bin/': "System binary directory"
+  '/sbin/': "System superuser binary directory"
+  '/var/': "System variable directory"
+  '/root/': "Root user directory"
+  'C:\Windows': "Windows system directory"
+  'C:\Program Files': "Windows program directory"
+  'C:\System32': "Windows system32 directory"
+  '\\': "UNC network path"
+  '//': "Network path"
+dangerous_prefixes:
+  # Windows 系统目录
+  - 'C:\Windows'
+  - 'C:\Program Files'
+  - 'C:\Program Files (x86)'
+  - 'C:\System32'
+  - 'C:\ProgramData'
+  # Unix 系统目录
+  - '/home/'
+  - '/root/'
+  - '/tmp/'
+  - '/var/'
+  - '/etc/'
+  - '/usr/'
+  - '/bin/'
+  - '/sbin/'
+  - '/lib/'
+  - '/opt/'
+  - '/sys/'
+  - '/proc/'
+  - '/dev/'

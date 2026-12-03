@@ -371,3 +371,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 2. 真机 `jcc.exe mcp_call bash {"command":"echo settings-env-yml-ok"}` → exit 0（真实可执行文件加载配置/拦截层无回归）。
 3. 回归：Guard.Config.Tests 1464 通过（含新增 5 个 `SettingsEnvGuardData` 契约用例）；JoinCode 编译 0 警告 0 错误。
 
+### 路径验证规则表 yml 化（2026-12-03）
+
+`PathValidator` 的 13 条路径逃逸模式（片段 → 拒绝说明）与 18 条危险系统目录前缀从代码迁到 `resources/guard/path_validation.yml`，加载器 `PathValidationData`（Guard.Security，`JoinCode.Guard.path_validation.yml`）。判定逻辑（`Contains` / `StartsWith` / 工作区包含检查 / 路径归一化）保留为代码；「盘符根与 Unix 根不入危险前缀」的取舍依据保留在代码注释与 yml 头注释。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/path_validation.yml`（13 条 `escape_patterns` + 18 条 `dangerous_prefixes`）+ `PathValidationData`（fail-closed：缺/空 `escape_patterns`、说明为空、大小写不敏感重复、缺/空 `dangerous_prefixes` 均抛 `[YAML-PARSE]` 带行列） | `PathValidator.ValidatePaths` / `IsDangerousAbsolutePath` → `CommandClassifier.Classify` → 权限决策 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 13 条模式 + 18 条前缀」与「yml 解析结果」→ `patterns old=13 new=13 prefixes old=18 new=18 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`EscapePatterns.Count=13`、`DangerousPrefixes.Count=18`（含 `..` 与 `C:\Windows`）；内嵌资源含 `JoinCode.Guard.path_validation.yml`。
+3. 真机 `jcc.exe mcp_call bash {"command":"cat AGENTS.md | head -1"}` → exit 0，输出 `# AGENTS.md`；`{"command":"echo path-yml-ok"}` → exit 0（真实可执行文件路径验证链路无回归）。
+4. 回归：Guard.Config.Tests 1471 通过（含新增 7 个 `PathValidationData` 契约用例）；Guard.Security.Tests 1355 通过（含既有 `PathValidatorTests` 26 个）；JoinCode 编译 0 警告 0 错误。
+

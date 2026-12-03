@@ -5,48 +5,13 @@ namespace JoinCode.Abstractions.Security.Shell;
 /// </summary>
 [Register(typeof(IPathValidator), ServiceLifetime.Singleton)]
 public sealed partial class PathValidator : ServiceEntity, IPathValidator {
-    // 路径逃逸模式字典
-    private static readonly FrozenDictionary<string, string> PathEscapePatterns = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
-        [".."] = "Parent directory traversal",
-        ["~"] = "Home directory reference",
-        ["/etc/"] = "System configuration directory",
-        ["/usr/"] = "System user directory",
-        ["/bin/"] = "System binary directory",
-        ["/sbin/"] = "System superuser binary directory",
-        ["/var/"] = "System variable directory",
-        ["/root/"] = "Root user directory",
-        [@"C:\Windows"] = "Windows system directory",
-        [@"C:\Program Files"] = "Windows program directory",
-        [@"C:\System32"] = "Windows system32 directory",
-        [@"\\"] = "UNC network path",
-        ["//"] = "Network path"
-    }.ToFrozenDictionary();
+    // 路径逃逸模式字典（规则数据见 resources/guard/path_validation.yml）
+    private static FrozenDictionary<string, string> PathEscapePatterns => PathValidationData.Default.EscapePatterns;
 
-    // 危险系统目录前缀（仅具体系统目录，盘符根 C:\ D:\ E:\ 和 Unix 根 / 不在此列，
-    // 否则会拦截工作区内合法绝对路径；工作区外路径由 IsPathWithinWorkspace 把关）
-    private static readonly FrozenSet<string> DangerousPathPrefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        // Windows 系统目录
-        @"C:\Windows",
-        @"C:\Program Files",
-        @"C:\Program Files (x86)",
-        @"C:\System32",
-        @"C:\ProgramData",
-        // Unix 系统目录
-        "/home/",
-        "/root/",
-        "/tmp/",
-        "/var/",
-        "/etc/",
-        "/usr/",
-        "/bin/",
-        "/sbin/",
-        "/lib/",
-        "/opt/",
-        "/sys/",
-        "/proc/",
-        "/dev/"
-    }.ToFrozenSet();
+    // 危险系统目录前缀（规则数据见 resources/guard/path_validation.yml）
+    // 仅具体系统目录，盘符根 C:\ D:\ E:\ 和 Unix 根 / 不在此列，
+    // 否则会拦截工作区内合法绝对路径；工作区外路径由 IsPathWithinWorkspace 把关
+    private static FrozenSet<string> DangerousPathPrefixes => PathValidationData.Default.DangerousPrefixes;
 
     /// <inheritdoc />
     public ValidationResult ValidatePaths(ShellCommand command, string workingDirectory) {

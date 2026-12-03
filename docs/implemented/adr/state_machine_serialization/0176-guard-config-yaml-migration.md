@@ -416,3 +416,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call bash {"command":"echo llm-auto-mode-yml-ok"}` → exit 0，输出 `llm-auto-mode-yml-ok`（真实可执行文件加载分类器规则无回归）。
 4. 回归：Guard.Config.Tests 1481 通过（含新增 5 个 `LlmAutoModeData` 契约用例）；Guard.Security.Tests 1355 通过（含既有 `LlmAutoModeClassifierTests`）；JoinCode 编译 0 警告 0 错误。
 
+### Bash 正则检查命令前缀跳过表 yml 化（2026-12-03）
+
+`BashRegexCheckRegistry` 的 4 个命令前缀跳过 token（`command` / `builtin` / `noglob` / `nocorrect`，作用于 Zsh 危险命令检测与基础命令提取）从代码迁到 `resources/guard/bash_regex_checks.yml`，加载器 `BashRegexChecksData`（Guard.Security，`JoinCode.Guard.bash_regex_checks.yml`）。正则检查项数组与 `ExtractBaseCommand` 逻辑保留为代码。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/bash_regex_checks.yml`（4 个 `command_prefix_skips`）+ `BashRegexChecksData`（fail-closed：缺/空、区分大小写重复均抛 `[YAML-PARSE]`） | `BashRegexCheckRegistry` 的 Zsh 危险命令检测 / `ExtractBaseCommand` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 4 个跳过 token」与「yml 解析结果」→ `skips old=['command', 'builtin', 'noglob', 'nocorrect'] new=[...] PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`CommandPrefixSkips.Count=4`；内嵌资源含 `JoinCode.Guard.bash_regex_checks.yml`。
+3. 真机 `jcc.exe mcp_call bash {"command":"command echo bash-regex-yml-ok"}` → exit 0，输出 `bash-regex-yml-ok`（前缀跳过链路可执行）。
+4. 回归：Guard.Config.Tests 1485 通过（含新增 4 个 `BashRegexChecksData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+

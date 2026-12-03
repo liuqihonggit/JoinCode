@@ -1,0 +1,66 @@
+# 节点零件绑定 — spawn 域（P1）。
+# 绑定 = 「consumer:node → 实现」，删除一个节点只需删 profile 分片一条 + 本文件一条；
+# 不再需要改 C#（ADR 0178 D2/D4）。type 走 DI 解析，factory 走 INodeFactory 类。
+namespace: JoinCode.Pipelines
+assembly: JoinCode.Pipelines
+parts:
+  - key: unified-spawn-pipeline:crash-snapshot-mw
+    factory: UnifiedSpawnCrashSnapshotNodeFactory
+  - key: unified-spawn-pipeline:definition-resolution-mw
+    type: DefinitionResolutionMiddleware
+  - key: unified-spawn-pipeline:prompt-building-mw
+    type: PromptBuildingMiddleware
+  - key: unified-spawn-pipeline:context-setup-mw
+    type: ContextSetupMiddleware
+  - key: unified-spawn-pipeline:lifecycle-spawn-mw
+    type: LifecycleSpawnMiddleware
+  - key: unified-spawn-pipeline:worktree-spawn-mw
+    type: WorktreeSpawnMiddleware
+  - key: unified-spawn-pipeline:record-context-mw
+    type: RecordContextMiddleware
+  - key: unified-spawn-pipeline:register-message-mw
+    type: RegisterMessageMiddleware
+  - key: unified-spawn-pipeline:hook-setup-mw
+    type: HookSetupMiddleware
+  - key: unified-spawn-pipeline:mcp-setup-mw
+    type: McpSetupMiddleware
+  - key: unified-spawn-pipeline:permission-routing-mw
+    type: PermissionRoutingMiddleware
+  - key: unified-spawn-pipeline:teammate-pane-mw
+    type: TeammatePaneMiddleware
+  - key: unified-spawn-pipeline:metadata-mw
+    type: MetadataMiddleware
+  - key: unified-spawn-pipeline:transcript-mw
+    type: TranscriptMiddleware
+  - key: agent-dispose-pipeline:crash-snapshot-mw
+    factory: AgentDisposeCrashSnapshotNodeFactory
+  - key: agent-dispose-pipeline:dispose-unregister-message-mw
+    type: DisposeUnregisterMessageMiddleware
+  - key: agent-dispose-pipeline:dispose-worktree-cleanup-mw
+    type: DisposeWorktreeCleanupMiddleware
+  - key: agent-dispose-pipeline:dispose-shell-tasks-mw
+    type: DisposeShellTasksMiddleware
+  - key: agent-dispose-pipeline:dispose-pane-mw
+    type: DisposePaneMiddleware
+  - key: agent-dispose-pipeline:dispose-lifecycle-mw
+    type: DisposeLifecycleMiddleware
+  - key: fork-pipeline:crash-snapshot-mw
+    factory: ForkCrashSnapshotNodeFactory
+  - key: fork-pipeline:fork-validation-mw
+    type: ForkValidationMiddleware
+  - key: fork-pipeline:fork-spawn-mw
+    type: ForkSpawnMiddleware
+  - key: fork-pipeline:fork-permission-mw
+    type: ForkPermissionMiddleware
+  - key: fork-pipeline:fork-execution-mw
+    type: ForkExecutionMiddleware
+  - key: agent-tool-pipeline:agent-validation-mw
+    type: AgentValidationMiddleware
+  - key: agent-tool-pipeline:agent-fork-mw
+    type: AgentForkMiddleware
+  - key: agent-tool-pipeline:agent-background-spawn-mw
+    type: AgentBackgroundSpawnMiddleware
+  - key: agent-tool-pipeline:agent-stream-execution-mw
+    type: AgentStreamExecutionMiddleware
+  - key: agent-tool-pipeline:agent-handoff-mw
+    type: AgentHandoffMiddleware

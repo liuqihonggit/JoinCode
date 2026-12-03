@@ -79,47 +79,20 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
             .Select(static (file, ct) => file.GetText(ct)?.ToString() ?? string.Empty)
             .Collect();
 
-        var source = context.CompilationProvider.Combine(manifests);
+        // 属性扫描开关：只有「最宽闭包」宿主（Composition）值得产出全量目录 ——
+        // 别的程序集产出会因跨程序集 internal 类型而 CS0122，且内容是重复的。
+        // 用 CompilerVisibleProperty 而不是另建一个分析器程序集：一个 DLL 两个生成器，接线仍在 csproj。
+        var source = context.CompilationProvider.Combine(manifests).Combine(context.AnalyzerConfigOptionsProvider);
 
-        context.RegisterSourceOutput(source, static (ctx, pair) => {
-            var (compilation, texts) = pair;
-            var contracts = ParseConsumerContracts(texts);
+        context.RegisterSourceOutput(source, static (ctx, payload) => {
+            var ((compilation, texts), options) = payload;
+            if (!options.GlobalOptions.TryGetValue("build_property.JccPartCatalogScan", out var flag)
+                || !string.Equals(flag, "true", StringComparison.OrdinalIgnoreCase)) {
+                return;
+            }
+            var contracts = PartManifestReader.ParseConsumerContracts(texts);
             Emit(ctx, compilation, contracts);
         });
-    }
-
-    /// <summary>
-    /// 解析 root.yaml 的 <c>consumers:</c> 段 — consumerId → 契约字符串。
-    /// <para>
-    /// 刻意不用完整 YAML 解析器：本生成器运行在 netstandard2.0 分析器环境下，
-    /// 引 YAML 库会把整套依赖塞进每个编译单元。此处只认「<c>consumers:</c> 顶格 + 两空格缩进的 key: value」，
-    /// 与 <c>root.yaml</c> 的书写约定一一对应；写错缩进会解析成 0 条，从而被 JCC4020 当场发现。
-    /// </para>
-    /// </summary>
-    private static Dictionary<string, string> ParseConsumerContracts(ImmutableArray<string> manifests) {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var text in manifests) {
-            var inConsumers = false;
-            foreach (var rawLine in text.Split('\n')) {
-                var line = rawLine.TrimEnd('\r');
-                if (line.Length == 0 || line.TrimStart().StartsWith("#", StringComparison.Ordinal)) continue;
-
-                var isTopLevel = line.Length > 0 && line[0] != ' ' && line[0] != '\t' && line[0] != '-';
-                if (isTopLevel) {
-                    inConsumers = line.StartsWith("consumers:", StringComparison.Ordinal);
-                    continue;
-                }
-                if (!inConsumers) continue;
-
-                var separator = line.IndexOf(':');
-                if (separator <= 0) continue;
-                var key = line.Substring(0, separator).Trim();
-                var value = line.Substring(separator + 1).Trim();
-                if (key.Length == 0 || value.Length == 0) continue;
-                result[key] = value;
-            }
-        }
-        return result;
     }
 
     private static void Emit(SourceProductionContext context, Compilation compilation, Dictionary<string, string> contracts) {

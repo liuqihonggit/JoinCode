@@ -129,21 +129,87 @@ python non_deliverables_tools/scripts/Verify-NoHandwrittenNodeFactory.py
 
 ## 5. 交付清单
 
-- [ ] `NodeFactoryAttribute.Factory` + `INodeFactory` + 生成器支持 + `JCC4023` 诊断。
-- [ ] 158 直接型、22 参数化型、5 结构型全部迁移；`handwritten=0`。
-- [ ] `BuildLocalNodeFactories()` 为空或归档（按 AGENTS.md 归档，不删除）。
-- [ ] 新门禁 `Verify-NoHandwrittenNodeFactory.py` + 既有门禁收紧 + 负向实验。
-- [ ] 真机顺序对账、开关生效、故障注入、GIF/日志证据。
-- [ ] 回填 §6。
+- [x] `NodeFactoryAttribute.Factory` + `INodeFactory` + 生成器支持 + `JCC4023` 诊断（P0 已冻结，P1 消费）。
+- [x] 158 直接型、22 参数化型、5 结构型全部迁移；`handwritten=0`（口径见 §6.1：绑定落 YAML + 生成器）。
+- [x] `BuildLocalNodeFactories()` 恒返回空序列（保留签名作「手写来源」锚点；文件按 AGENTS.md 归档旧版）。
+- [x] 新门禁 `Verify-NoHandwrittenNodeFactory.py` + 既有门禁收紧 + 负向实验。
+- [x] 真机顺序对账、开关生效、参数化覆盖、故障注入、日志证据（GIF 归 P5，见 §6.5）。
+- [x] 回填 §6。
 
 ## 6. 验收结果（施工后回填）
 
+### 6.1 实现口径（与原计划的差异）
+
+原计划 S2/S3 是「185 处 `F()` → 实现类上打 `[NodeFactory]`」。实际实现改成了
+**「绑定写进 `resources/composition/nodes/<域>.yaml`，由 `NodeBindingGenerator` 编成静态工厂目录」**：
+
+- 每个域一个 YAML：`namespace` / `assembly` / `parts[{key, type|factory}]`；
+  `type:` → `sp.GetRequiredService<T>()`，`factory:` → `new XxxNodeFactory().Create(sp)`。
+- 生成器只为本程序集编译闭包能解析的条目产出代码（`assembly:` 与当前程序集一致才 emit），
+  类型拼错是**编译错误**而不是运行期空指针。
+- 22 参数化 + 3 prompt + 15 command-dispatch + 2 query + 2 基类共 50 个 `INodeFactory` 实现
+  落在 `modules/composition/pipelines/registration/ParameterizedNodeFactories.cs`（域内工厂类，
+  不回到装配层 lambda）。
+
+为什么改口径：`[NodeFactory]` 标注要打在 `modules/tools` / 各实现域的类型上，而 A 波次的文件边界
+只到 `modules/composition` + `resources/composition`。绑定表放 YAML 同时兑现了 ADR 0178 D2
+（YAML 是唯一组合声明）—— 增删节点从此只动 YAML 一处，不再有「代码 + profile 双写」。
+原 S2 的「标注分布到各域」留给后续波次，届时可作为 YAML 之外的**元数据**补充，不改变运行期来源。
+
+顺带清理：`DataDrivenPipelineComposition.BuildQueryParameterFactories()` 与 `F()` 辅助方法
+在绑定迁移后已无调用点（query 两条参数化节点由 `nodes/query.yaml` 的 `factory:` 提供），
+按「一个节点只在一处声明」删除；`QueryParameterFactories` 字典保留，仍服务 profile 切换时的
+`ResolveChain(resolveConfiguredNode)` 专用路径（那里的参数与绑定一致，行为等价）。
+
+### 6.2 逐项结果
+
 | 项 | 命令 | 结果 |
 |---|---|---|
-| 编译 | | |
-| dump 对账（258/120，handwritten=0） | | |
-| 顺序 diff（P0 基线 vs P1） | | |
-| 开关/参数化/故障注入 | | |
-| 门禁负向实验 | | |
-| GIF/证据 | | |
-| 未覆盖路径 | | |
+| 编译 | `dotnet build modules/composition/pipelines/Pipelines.csproj -c Debug --no-restore` + CLI 单编 | 均 **0 警告 0 错误** |
+| 测试（守契约） | `dotnet test modules/composition/composition_tests`（1217）、`pipelines_tests`（84） | 全绿（串行跑，避免产物竞争） |
+| dump 对账 | `jcc --dump-nodes --json` → `Verify-NodeConsistency` / `Verify-PartCatalog` / `Verify-NodeFactoryCoverage` | `nodeCount=258`、`consumerCount=120`、`schema=1`、`factorySources={handwritten:0, catalog:258, both:0}`、`verification` 三数组空；契约分布 `middleware=84, guard=12, provider=8, capability=8, role=4, command-group=4` 与 P0 基线一致 |
+| 旧字段零变更 | 同 dump 与 `.xxx/logs/p0/p0-nodes.json` 归一化比对 | **逐字节一致**（nodeCount / consumerCount / consumers / verification / contractCounts / registeredNodes）；`priority` / `config` / `enabledWhenFeatureFlag` 无一处漂移 |
+| 顺序对账 | `JCC_DEBUGLOG=1 jcc -p hi` → grep `[ORDER]` | 22 行，与 P0 基线的**有序集逐行一致**；`exit=10`（无 key 基线口径）、`3486ms` |
+| 开关生效 | 外部 profile `p1-accept`（`inherits: base` + `excludes: chat-pipeline:chat-timing-mw`）+ `JCC_PROFILE_DIR` + `--profile p1-accept` | chat 链少 `ChatTimingMiddleware`（13 节点），全日志 `ChatTimingMiddleware` **0 命中**，启动不 fail-fast，`exit=10`，其余 21 行 `[ORDER]` 逐行一致 |
+| 参数化覆盖 | 同一外部 profile `includes` 覆盖 `stream-rate-limit-mw.max-requests: 1` | dump 中 `p1-accept` 的该节点 `config.max-requests='1'`（`meta.*` 保留）；同一次运行里该节点由 `ChatStreamRateLimitNodeFactory` 经 `GetConfigInt("max-requests")` 读取，说明覆盖值真实进入参数化工厂 |
+| 故障注入 | `JCC_FAULT_AT=part:query-pipeline:usd-budget-mw jcc -p hi` | `exit=1`，错误含 `[FAULT] 故障注入命中零件 'query-pipeline:usd-budget-mw'`，进程直接终止（无半装配继续） |
+
+### 6.3 门禁负向实验（全部红→恢复绿）
+
+| # | 构造 | 结果 |
+|---|---|---|
+| 1 | 绑定键消费点拼错（`chat-pipelinX:chat-timing-mw`） | 编译期 `error JCC4028`：消费点未在 `root.yaml` 的 `consumers:` 登记 —— 比运行期更早拦住 |
+| 2 | 绑定键节点 ID 拼错（`chat-pipeline:chat-timing-mwx`） | 真机 `exit=1`，`[COMPOSE] 中间件装配失败: consumer='chat-pipeline', node='chat-timing-mw'`（fail-fast，不是静默跳过）；`Verify-NodeConsistency` 红「死声明 chat-timing-mw」；`Verify-PartCatalog` 红「声明无工厂 1 + 工厂无声明 1」 |
+| 3 | 手写清单加回一条 `yield return F("chat-pipeline:chat-timing-mw", …)` | `Verify-NoHandwrittenNodeFactory` 红（`文件:48`）；`Verify-NodeConsistency` 红「仍有 1 个节点工厂来自手写清单」；`Verify-NodeFactoryCoverage` 红「实例型节点来自手写清单」；`Verify-PartCatalog` 红 `factorySources.both=1`；dump 中该键来源变 `both` |
+| 4 | 参数化工厂 `Create` 返回 `null` | 真机 `exit=1`，fail-fast 消息含 `consumer='chat-pipeline', node='stream-rate-limit-mw'`（工厂返回类型不符走同一条判定） |
+
+恢复后六道门禁全绿：`Verify-NodeConsistency` / `Verify-ProfileFragments` / `Verify-PartCatalog` /
+`Verify-ParkedParts` / `Verify-NodeFactoryCoverage` / `Verify-NoHandwrittenNodeFactory`，`exit=0`。
+
+### 6.4 门禁改动
+
+- `Verify-NodeConsistency.py`：新增检查 4.1 —— `factorySources` 里不得出现 `handwritten`/`both`，
+  命中即列出前 10 个键并给出「改 YAML 绑定 + 删 lambda」的处置。
+- `Verify-NodeFactoryCoverage.py`：判据从「实例型→手写 / 声明型→catalog」改为
+  「**无缺失来源 + 手写清单必须为空**」；实例型节点不再单列「仅靠 catalog 兜底」（P1 后两者同源），
+  改为打印实例型节点总数与来源说明。
+- `Verify-NoHandwrittenNodeFactory.py`（新）：静态扫描 `modules/**` 的 `yield return F("`，
+  白名单为空，跳过注释行（文档里描述这一形态是合法的）。
+- CI：`ci-unit-tests.yml` 在 `Verify-NodeFactoryCoverage` 之后新增 `Verify-NoHandwrittenNodeFactory`
+  一步，并改写该段注释（原文还在描述「实例型必须显式登记」的旧口径）。
+
+### 6.5 未覆盖路径（如实登记）
+
+| 项 | 原因 |
+|---|---|
+| 连续启动/退出 50 次 | P5 的生命周期脚本+录制器尚未就绪；本波次只做了单次真机与负向实验 |
+| GIF 证据 | 录制器归 P5；本波次证据是日志（`.xxx/logs/p1/*.err`）与 dump JSON |
+| 「第二次请求真的被限流拒绝」 | `-p` 单轮 + 限流器无「实际值」打点，构造第二次请求需 mock server 多轮；已用「dump 显示 `max-requests=1` + 该节点在同一次运行里由参数化工厂读取」作为等价证据 |
+| 原 S2「`[NodeFactory]` 标注分布到实现域」 | 文件边界（不改 `modules/tools` 等实现域）；见 §6.1 |
+
+### 6.6 `[ORDER]` 行间顺序的一次偏移（记录，非缺陷）
+
+对比 P0 基线时发现：`chat-pipeline` 从第 11 行移到第 9 行、`code-pipeline` 从第 14 行移到第 18 行，
+**行内容一字不差**。用 P0 代码（`git stash` 后重建二进制）在今天的机器上复现，得到与 P1 **相同**的偏移，
+且 P1 连续三次运行行序完全稳定 —— 说明这是启动期管线构建顺序受环境态影响，与 P1 无关。
+据此把判据固定为「**逐消费者节点序列**一致」（`sort` 后逐行 diff），而不是「行号位置」。

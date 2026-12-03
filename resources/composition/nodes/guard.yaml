@@ -1,0 +1,40 @@
+# 节点零件绑定 — guard 域（P1）。
+# 绑定 = 「consumer:node → 实现」，删除一个节点只需删 profile 分片一条 + 本文件一条；
+# 不再需要改 C#（ADR 0178 D2/D4）。type 走 DI 解析，factory 走 INodeFactory 类。
+namespace: JoinCode.Pipelines
+assembly: JoinCode.Pipelines
+parts:
+  - key: command-guard-chain:git-commit-guard
+    type: Core.Hooks.Execution.Interception.Guards.GitCommitGuard
+  - key: command-guard-chain:drive-protection-guard
+    type: Core.Hooks.Execution.Interception.Guards.DriveProtectionGuard
+  - key: command-guard-chain:cmd-indirect-call-guard
+    type: Core.Hooks.Execution.Interception.Guards.CmdIndirectCallGuard
+  - key: command-guard-chain:robocopy-mirror-guard
+    type: Core.Hooks.Execution.Interception.Guards.RobocopyMirrorGuard
+  - key: command-guard-chain:heredoc-guard
+    type: Core.Hooks.Execution.Interception.Guards.HeredocGuard
+  - key: command-guard-chain:gh-pr-body-guard
+    type: Core.Hooks.Execution.Interception.Guards.GhPrBodyGuard
+  - key: command-guard-chain:gh-timeout-guard
+    type: Core.Hooks.Execution.Interception.Guards.GhTimeoutGuard
+  - key: command-guard-chain:vpn-route-guard
+    type: Core.Hooks.Execution.Interception.Guards.VpnRouteGuard
+  - key: tool-fix-chain:gh-pr-body-fix-hook
+    type: Core.Hooks.Execution.FixHooks.GhPrBodyFixHook
+  - key: tool-fix-chain:json-fix-hook
+    type: Core.Hooks.Execution.FixHooks.JsonFixHook
+  - key: tool-fix-chain:gh-timeout-fix-hook
+    type: Core.Hooks.Execution.FixHooks.GhTimeoutFixHook
+  - key: bash-defense-chain:dangerous-command
+    factory: BashDangerousCommandStepNodeFactory
+  - key: bash-defense-chain:strict-parse
+    factory: BashStrictParseStepNodeFactory
+  - key: bash-defense-chain:retained-device
+    factory: BashRetainedDeviceStepNodeFactory
+  - key: bash-defense-chain:redirect-whitelist
+    factory: BashRedirectWhitelistStepNodeFactory
+  - key: bash-defense-chain:git-push-ci-guard
+    factory: BashGitPushCiGuardStepNodeFactory
+  - key: bash-defense-chain:argv-hash
+    factory: BashArgvHashStepNodeFactory

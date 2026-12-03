@@ -1,0 +1,93 @@
+# 节点零件绑定 — query 域（P1）。
+# 绑定 = 「consumer:node → 实现」，删除一个节点只需删 profile 分片一条 + 本文件一条；
+# 不再需要改 C#（ADR 0178 D2/D4）。type 走 DI 解析，factory 走 INodeFactory 类。
+namespace: JoinCode.Pipelines
+assembly: JoinCode.Pipelines
+parts:
+  - key: query-pipeline:usd-budget-mw
+    type: UsdBudgetMiddleware
+  - key: query-pipeline:dtot-precheck-mw
+    type: DToTPreCheckMiddleware
+  - key: query-pipeline:query-token-budget-mw
+    type: QueryTokenBudgetMiddleware
+  - key: query-pipeline:cost-tracking-mw
+    type: CostTrackingMiddleware
+  - key: query-pipeline:diminishing-returns-mw
+    type: DiminishingReturnsMiddleware
+  - key: query-pipeline:history-snip-mw
+    type: HistorySnipMiddleware
+  - key: query-pipeline:idle-reminder-mw
+    type: IdleReminderMiddleware
+  - key: query-pipeline:stop-hook-mw
+    type: StopHookMiddleware
+  - key: query-pipeline:state-transition-mw
+    type: StateTransitionMiddleware
+  - key: query-pipeline:content-replacement-mw
+    type: ContentReplacementMiddleware
+  - key: query-pipeline:pre-request-budget-guard-mw
+    type: PreRequestBudgetGuardMiddleware
+  - key: query-pipeline:message-dump-mw
+    type: MessageDumpMiddleware
+  - key: permission-pipeline:crash-snapshot-mw
+    factory: PermissionCrashSnapshotNodeFactory
+  - key: permission-pipeline:bypass-permission-mw
+    type: BypassPermissionMiddleware
+  - key: permission-pipeline:agent-restriction-mw
+    type: AgentRestrictionMiddleware
+  - key: permission-pipeline:dangerous-command-mw
+    type: DangerousCommandProtectionMiddleware
+  - key: permission-pipeline:sandbox-auto-allow-mw
+    type: SandboxAutoAllowMiddleware
+  - key: permission-pipeline:auto-class-permission-mw
+    type: AutoClassifierMiddleware
+  - key: permission-pipeline:config-permission-mw
+    type: ConfigGetOperationMiddleware
+  - key: permission-pipeline:web-fetch-permission-mw
+    type: WebFetchPermissionMiddleware
+  - key: permission-pipeline:path-deny-permission-mw
+    type: EarlyPathDenyMiddleware
+  - key: permission-pipeline:tool-list-permission-mw
+    type: ToolListPermissionMiddleware
+  - key: permission-pipeline:path-permission-mw
+    type: PathPermissionMiddleware
+  - key: permission-pipeline:dangerous-op-permission-mw
+    type: DangerousOperationMiddleware
+  - key: permission-pipeline:plan-mode-permission-mw
+    type: PlanModeMiddleware
+  - key: permission-pipeline:default-permission-mw
+    type: DefaultResultMiddleware
+  - key: settings-pipeline:crash-snapshot-mw
+    factory: SettingsCrashSnapshotNodeFactory
+  - key: settings-pipeline:settings-reload-mw
+    type: SettingsReloadMiddleware
+  - key: settings-pipeline:effort-level-mw
+    type: EffortLevelMiddleware
+  - key: settings-pipeline:hook-refresh-mw
+    type: HookRefreshMiddleware
+  - key: settings-pipeline:permission-cache-mw
+    type: PermissionCacheMiddleware
+  - key: settings-pipeline:tool-score-settings-mw
+    type: ToolScoreSettingsMiddleware
+  - key: settings-pipeline:subagent-concurrency-mw
+    type: SubAgentConcurrencyMiddleware
+  - key: dream-pipeline:crash-snapshot-mw
+    factory: DreamCrashSnapshotNodeFactory
+  - key: dream-pipeline:dream-gate-check-mw
+    type: JoinCode.Dream.Pipeline.DreamGateCheckMiddleware
+  - key: dream-pipeline:dream-session-scan-mw
+    type: JoinCode.Dream.Pipeline.DreamSessionScanMiddleware
+  - key: dream-pipeline:dream-task-register-mw
+    type: JoinCode.Dream.Pipeline.DreamTaskRegisterMiddleware
+  - key: dream-pipeline:dream-prompt-build-mw
+    type: JoinCode.Dream.Pipeline.DreamPromptBuildMiddleware
+  - key: dream-pipeline:dream-llm-consolidate-mw
+    type: JoinCode.Dream.Pipeline.DreamLlmConsolidateMiddleware
+  - key: dream-pipeline:dream-record-turn-mw
+    type: JoinCode.Dream.Pipeline.DreamRecordTurnMiddleware
+
+# 查询链的参数化节点：默认解析按「当前 profile」取参数（profile 切换期由 ResolveChain 走专用路径，
+# 那里直接调泛型工厂，参数一致，故行为等价）。
+  - key: query-pipeline:crash-snapshot-mw
+    factory: QueryCrashSnapshotNodeFactory
+  - key: query-pipeline:query-rate-limit-mw
+    factory: QueryRateLimitNodeFactory

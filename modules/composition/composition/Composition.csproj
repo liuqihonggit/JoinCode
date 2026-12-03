@@ -61,6 +61,8 @@
          契约映射来自 root.yaml（AdditionalFiles，编译期读取）。 -->
     <ProjectReference Include="$(RepoRoot)modules/generators/part_catalog_generator/PartCatalog.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <AdditionalFiles Include="$(RepoRoot)resources/composition/root.yaml" />
+    <!-- 零件目录（属性扫描）只在本程序集产出：它是唯一拥有最宽编译闭包的宿主。 -->
+    <CompilerVisibleProperty Include="JccPartCatalogScan" />
   </ItemGroup>
 
   <ItemGroup>
@@ -101,6 +103,7 @@
   </ItemGroup>
   <PropertyGroup>
     <JccApiVisibility>public</JccApiVisibility>
+    <JccPartCatalogScan>true</JccPartCatalogScan>
   </PropertyGroup>
 
 </Project>

@@ -1,0 +1,64 @@
+# 节点零件绑定 — chat 域（P1）。
+# 绑定 = 「consumer:node → 实现」，删除一个节点只需删 profile 分片一条 + 本文件一条；
+# 不再需要改 C#（ADR 0178 D2/D4）。type 走 DI 解析，factory 走 INodeFactory 类。
+namespace: JoinCode.Pipelines
+assembly: JoinCode.Pipelines
+parts:
+  - key: chat-pipeline:stream-crash-snapshot-mw
+    type: StreamCrashSnapshotMiddleware
+  - key: chat-pipeline:stream-rate-limit-mw
+    factory: ChatStreamRateLimitNodeFactory
+  - key: chat-pipeline:chat-error-handling-mw
+    type: ChatErrorHandlingMiddleware
+  - key: chat-pipeline:chat-timing-mw
+    type: ChatTimingMiddleware
+  - key: chat-pipeline:token-budget-mw
+    type: TokenBudgetMiddleware
+  - key: chat-pipeline:modality-validation-mw
+    type: ModalityValidationMiddleware
+  - key: chat-pipeline:audit-log-mw
+    type: AuditLogMiddleware
+  - key: chat-pipeline:transcript-persist-mw
+    type: TranscriptPersistMiddleware
+  - key: chat-pipeline:pre-chat-mw
+    type: PreChatMiddleware
+  - key: chat-pipeline:query-loop-mw
+    type: QueryLoopMiddleware
+  - key: chat-pipeline:loop-intervention-mw
+    type: LoopInterventionMiddleware
+  - key: chat-pipeline:process-usage-mw
+    type: ProcessUsageMiddleware
+  - key: chat-pipeline:cleanup-injections-mw
+    type: CleanupInjectionsMiddleware
+  - key: chat-pipeline:save-context-mw
+    type: SaveContextMiddleware
+  - key: chatinit-pipeline:crash-snapshot-mw
+    factory: ChatinitCrashSnapshotNodeFactory
+  - key: chatinit-pipeline:context-load-mw
+    type: ContextLoadMiddleware
+  - key: chatinit-pipeline:cost-restore-mw
+    type: CostRestoreMiddleware
+  - key: chatinit-pipeline:config-change-start-mw
+    type: ConfigChangeStartMiddleware
+  - key: chatinit-pipeline:session-start-hook-mw
+    type: SessionStartHookMiddleware
+  - key: chatadmin-pipeline:crash-snapshot-mw
+    factory: ChatadminCrashSnapshotNodeFactory
+  - key: chatadmin-pipeline:session-admin-mw
+    type: SessionAdminMiddleware
+  - key: chatadmin-pipeline:session-save-mw
+    type: SessionSaveMiddleware
+  - key: compact-pipeline:crash-snapshot-mw
+    factory: CompactCrashSnapshotNodeFactory
+  - key: compact-pipeline:compact-hook-mw
+    type: CompactHookMiddleware
+  - key: compact-pipeline:compact-telemetry-mw
+    type: CompactTelemetryMiddleware
+  - key: compact-pipeline:context-collapse-mw
+    type: ContextCollapseMiddleware
+  - key: compact-pipeline:microcompact-mw
+    type: MicrocompactMiddleware
+  - key: compact-pipeline:session-memory-compact-mw
+    type: SessionMemoryCompactMiddleware
+  - key: compact-pipeline:reactive-compact-mw
+    type: ReactiveCompactMiddleware

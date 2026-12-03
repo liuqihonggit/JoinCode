@@ -204,13 +204,18 @@ jobs:
       - name: Verify parked ledger discipline
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ParkedParts.py
-      # 节点工厂来源分类：实例型（middleware/guard）必须显式登记，声明型
-      # （provider/role/capability/command-group）必须来自 [NodeFactory] catalog。
+      # 节点工厂来源分类（P1 收紧）：绑定表已迁到 resources/composition/nodes/*.yaml，
+      # 手写清单 BuildLocalNodeFactories() 恒空 —— 任一节点来源变成 handwritten/both 即双写复发。
       # 缺这一步的后果是「新增节点两处都漏登记 → 运行期静默跳过」——
       # 尤其在安全域，症状是少一道守卫而不是报错。
-      - name: Verify node factory source classification (instance vs declared)
+      - name: Verify node factory source classification (no handwritten, no missing source)
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NodeFactoryCoverage.py
+      # P1（ADR 0178 D2）：静态扫描禁止新增 yield return F("consumer:node") —— 双写的最后一道闸。
+      # 允许后人往装配层再写一条 lambda 的话，删 YAML 不删代码会静默少装中间件，而其余门禁全绿。
+      - name: Verify no handwritten node factory
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-NoHandwrittenNodeFactory.py
       # 实例型消费点（preprocess 两条链 / command-dispatch / prompt-assembly）必须显式
       # 开启 failFastOnMissing。缺这一步的后果是「profile 声明了节点但工厂漏登记 →
       # 运行期只记 Warning 就丢掉」，症状是整批命令消失或提示词悄悄变短。

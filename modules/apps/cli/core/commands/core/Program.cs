@@ -291,6 +291,9 @@ class Program {
             .ToDictionary(static g => g.Key, static g => g.First().Value, StringComparer.Ordinal);
         var catalogFactories = Core.DependencyInjection.NodeFactoryContribution.Create()
             .Concat(Core.DependencyInjection.NodeFactoryCatalog_Jcc.Create())
+            // P1（ADR 0178）：YAML 绑定（resources/composition/nodes/*.yaml）编译出的静态目录。
+            // 与运行期装配共用同一份来源，避免「诊断看到的」和「运行时装的」又成两份真相。
+            .Concat(Pipelines.NodeFactoryBindings.Create())
             .GroupBy(static kv => kv.Key, StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First().Value, StringComparer.Ordinal);
         var factories = Composition.NodeRegistry.NodeServiceResolver

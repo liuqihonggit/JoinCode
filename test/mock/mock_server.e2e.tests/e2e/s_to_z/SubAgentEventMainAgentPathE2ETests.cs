@@ -180,7 +180,8 @@ public sealed class SubAgentEventMainAgentPathE2ETests {
                 .Add("OPENAI_API_KEY", "sk-test-subagent-mainpath-e2e")
                 .Add("JCC_VENDOR", "openai")
                 .Add("JCC_MODEL_ID", "gpt-4o")
-                .Add("JCC_PERMISSION_MODE", "bypass");
+                .Add("JCC_PERMISSION_MODE", "bypass")
+                .Add(E2eEnvironment.AllowDirectFallbackKey, E2eEnvironment.AllowDirectFallbackValue);
 
             var session = await JoinCode.App.Builder.EngineSessionFactory.CreateGuiSessionAsync()
                 .ConfigureAwait(true);

@@ -1,0 +1,23 @@
+# vendor 推断配置 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/vendor_inferences.yml 提供，加载器：VendorInferencesData
+# vendor_inferences: vendor（VendorKind 枚举值）→ 协议（ProtocolKind 枚举值）+ API Key 环境变量名
+version: 1
+vendor_inferences:
+  openai:
+    protocol: "openai-compatible"
+    api_key_env_var: "OPENAI_API_KEY"
+  anthropic:
+    protocol: "anthropic"
+    api_key_env_var: "ANTHROPIC_API_KEY"
+  azure:
+    protocol: "azure"
+    api_key_env_var: "AZURE_OPENAI_API_KEY"
+  deepseek:
+    protocol: "openai-compatible"
+    api_key_env_var: "DEEPSEEK_API_KEY"
+  agnes:
+    protocol: "openai-compatible"
+    api_key_env_var: "AGNES_API_KEY"
+  sensenova:
+    protocol: "openai-compatible"
+    api_key_env_var: "SENSENOVA_API_KEY"

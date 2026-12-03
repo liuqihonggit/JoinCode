@@ -26,6 +26,10 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/preapproved_domains.yml" LogicalName="JoinCode.Guard.preapproved_domains.yml" />
     <!-- 密钥/敏感文件扫描规则（gitleaks 正则/前缀/分类/标签） — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/security_patterns.yml" LogicalName="JoinCode.Guard.security_patterns.yml" />
+    <!-- 后台执行策略（工具白/黑名单） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/background_execution.yml" LogicalName="JoinCode.Guard.background_execution.yml" />
+    <!-- Shell 类型检测词表（PowerShell/Bash 标记） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/shell_detection.yml" LogicalName="JoinCode.Guard.shell_detection.yml" />
   </ItemGroup>
 
   <PropertyGroup>

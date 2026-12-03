@@ -19,7 +19,6 @@ public sealed class GuardCommandData {
         FrozenSet<string> gitSafeSubcommands,
         FrozenSet<string> gitDangerousSubcommands,
         IReadOnlyList<Regex> gitInternalPatterns,
-        FrozenSet<string> gitInternalPrefixes,
         FrozenSet<string> destructiveDeleteCommands) {
         SimpleReadOnly = simpleReadOnly;
         SafeXargsTargets = safeXargsTargets;
@@ -28,7 +27,6 @@ public sealed class GuardCommandData {
         GitSafeSubcommands = gitSafeSubcommands;
         GitDangerousSubcommands = gitDangerousSubcommands;
         GitInternalPatterns = gitInternalPatterns;
-        GitInternalPrefixes = gitInternalPrefixes;
         DestructiveDeleteCommands = destructiveDeleteCommands;
     }
 
@@ -56,9 +54,6 @@ public sealed class GuardCommandData {
     /// <summary>Git 内部路径模式（编译为正则）。</summary>
     public IReadOnlyList<Regex> GitInternalPatterns { get; }
 
-    /// <summary>Git 内部路径前缀（bare-repo 攻击向量，路径已小写归一化）。</summary>
-    public FrozenSet<string> GitInternalPrefixes { get; }
-
     /// <summary>删除类命令（路径大小写守卫的作用域）。</summary>
     public FrozenSet<string> DestructiveDeleteCommands { get; }
 
@@ -77,7 +72,6 @@ public sealed class GuardCommandData {
             SimpleYaml.GetScalarList(root, "git_internal_patterns", source)
                 .Select(pattern => new Regex(pattern, RegexOptions.Compiled))
                 .ToArray(),
-            ToRequiredSet(root, "git_internal_prefixes", source),
             ToRequiredSet(root, "destructive_delete_commands", source));
     }
 

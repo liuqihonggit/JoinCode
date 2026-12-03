@@ -176,11 +176,6 @@ git_internal_patterns:
   - "^objects(?:\/|$)"
   - "^refs(?:\/|$)"
   - "^hooks(?:\/|$)"
-git_internal_prefixes:
-  - "head"
-  - "objects"
-  - "refs"
-  - "hooks"
 destructive_delete_commands:
   - "rm"
   - "del"

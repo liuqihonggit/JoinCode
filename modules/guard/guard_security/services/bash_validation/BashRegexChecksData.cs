@@ -10,8 +10,9 @@ internal sealed class BashRegexChecksData {
 
     private static readonly Lazy<BashRegexChecksData> SharedLazy = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private BashRegexChecksData(FrozenSet<string> commandPrefixSkips) {
+    private BashRegexChecksData(FrozenSet<string> commandPrefixSkips, FrozenSet<char> shellOperators) {
         CommandPrefixSkips = commandPrefixSkips;
+        ShellOperators = shellOperators;
     }
 
     /// <summary>内嵌默认数据。</summary>
@@ -19,6 +20,9 @@ internal sealed class BashRegexChecksData {
 
     /// <summary>命令前缀跳过 token（区分大小写）。</summary>
     internal FrozenSet<string> CommandPrefixSkips { get; }
+
+    /// <summary>Shell 控制/重定向运算符字符。</summary>
+    internal FrozenSet<char> ShellOperators { get; }
 
     /// <summary>解析 yml（纯内存，便于单测）。</summary>
     /// <param name="yaml">YAML 文本。</param>
@@ -37,7 +41,25 @@ internal sealed class BashRegexChecksData {
                 throw SimpleYaml.Fail(source, root, $"'command_prefix_skips' 元素 '{value}' 重复");
             }
         }
-        return new BashRegexChecksData(skips.ToFrozenSet(StringComparer.Ordinal));
+
+        var operatorValues = SimpleYaml.GetScalarList(root, "shell_operators", source);
+        if (operatorValues.Count == 0) {
+            throw SimpleYaml.Fail(source, root, "缺少必填字段 'shell_operators'（不允许为空）");
+        }
+
+        var operators = new HashSet<char>();
+        foreach (var value in operatorValues) {
+            if (value.Length != 1) {
+                throw SimpleYaml.Fail(source, root, $"'shell_operators' 元素 '{value}' 必须是单个字符");
+            }
+            if (!operators.Add(value[0])) {
+                throw SimpleYaml.Fail(source, root, $"'shell_operators' 元素 '{value}' 重复");
+            }
+        }
+
+        return new BashRegexChecksData(
+            skips.ToFrozenSet(StringComparer.Ordinal),
+            operators.ToFrozenSet());
     }
 
     private static BashRegexChecksData Load() {

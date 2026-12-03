@@ -485,3 +485,55 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call bash {"command":"echo micro-lists-yml-ok"}` → exit 0，输出 `micro-lists-yml-ok`。
 4. 回归：Guard.Config.Tests 1493、Guard.Security.Tests 1359、Guard.Hooks.Tests 650 全部通过（各含新增 4 个契约用例）；JoinCode 编译 0 警告 0 错误。
 
+### guard 收尾三表 yml 化（2026-12-03）
+
+补齐剩余三处硬编码集合：
+
+- bash 正则检查新增 `shell_operators`（`;` / `|` / `&` / `<` / `>` 5 个字符）到 `resources/guard/bash_regex_checks.yml`。
+- 钩子广播的 `always_emitted_events`（`sessionStart` / `setup`，HookEvent 枚举值）→ `resources/guard/hook_events.yml` + `HookEventBroadcasterData`（Guard.Hooks，`JoinCode.Guard.hook_events.yml`）。
+- vendor 推断表（6 条 vendor → 协议 + API Key 环境变量）→ `resources/guard/vendor_inferences.yml` + `VendorInferencesData`（Guard.Configuration，`JoinCode.Guard.vendor_inferences.yml`），vendor / protocol / api_key_env_var 三列均校验对应枚举值。
+
+`BackgroundExecutionPolicy` 的 AllowedTools/DeniedTools 属无调用方死代码，按要求不迁移。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| 三份 yml（`shell_operators` 5 / `always_emitted_events` 2 / `vendor_inferences` 6）+ 三个加载器（fail-closed：缺/空表、重复项、未知枚举值均抛 `[YAML-PARSE]`） | `BashRegexCheckRegistry` 子命令切分；`HookEventBroadcaster.ShouldEmit`；`EnvOverrideApplier.InferProtocol` / `InferApiKeyEnvVar` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对三处原 C# 字面量与 yml（枚举常量按 `[EnumValue]` 折叠）→ `shell_operators=[';', '|', '&', '<', '>'] hook_events=['sessionStart', 'setup'] vendors=6 PROBLEMS: 0`。
+2. 反射验收 `JoinCode.Guard.Security.dll` / `JoinCode.Guard.Hooks.dll` / `JoinCode.Guard.Configuration.dll`：`ShellOperators.Count=5`、`AlwaysEmittedEvents.Count=2`、`VendorInferences.Count=6`（`openai` → `OPENAI_API_KEY`）。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo tail-lists-yml-ok"}` → exit 0，输出 `tail-lists-yml-ok`。
+4. 回归：Guard.Config.Tests 1497、Guard.Security.Tests 1359、Guard.Hooks.Tests 654 全部通过（各含新增/更新契约用例）；JoinCode 编译 0 警告 0 错误。
+
+### 零消费安全组件归档（2026-12-03）
+
+`PsGitSafety`（PowerShell Git 内部路径守卫）经全仓 `*.cs` 检索确认零调用方，按 ADR [0008](../architecture/0008-archive-to-xxx-not-delete.md) 归档到 `.xxx/PsGitSafety.cs.20261203.del`；其唯一数据消费 `GuardCommandData.GitInternalPrefixes` 与 `commands.yml` 的 `git_internal_prefixes` 一并删除（`git_internal_patterns` 仍被 `CommandCatalog` 消费，保留）。
+
+**更正**：上一节「BackgroundExecutionPolicy 属死代码」的表述有误——实测 `AsyncAgentAllowedTools`、`AgentForkMiddleware`、`AgentBackgroundSpawnMiddleware`、`ForkSpawnMiddleware` 及其测试均在消费；`ExpansionDetector`（`ReadOnlyCommandDetector`）、`GitPushCiGuardNode`（`BashDefenseService`）、`DefaultStepOrder`（`ExecuteChain` 回退）同样均有调用，均保留。
+
+真机验收（真实构建产物）：
+
+1. 全仓 `*.cs` 检索 `PsGitSafety` / `GitInternalPrefixes` → 0 处引用。
+2. `JoinCode`、`Abstractions.Primitives.Utils`、`Guard.Security` 编译 0 警告 0 错误。
+3. Guard.Security.Tests 1359、Guard.Config.Tests 1497、Guard.Hooks.Tests 654 全绿。
+4. 真机 `jcc.exe mcp_call bash {"command":"echo dead-code-archived"}` → exit 0（归档后真实产物加载正常）。
+
+### 后台执行策略与 Shell 检测词表 yml 化（2026-12-03）
+
+- `BackgroundExecutionPolicy.AllowedTools`（15 条）与 `DeniedTools`（2 条）→ `resources/guard/background_execution.yml` + `BackgroundExecutionPolicyData`（Abstractions.Guard，`JoinCode.Guard.background_execution.yml`）。
+- `ShellCommand.DetectPowerShell`（12 条）与 `DetectBash`（8 条）检测标记 → `resources/guard/shell_detection.yml` + `ShellDetectionData`（Abstractions.Guard，`JoinCode.Guard.shell_detection.yml`）。
+
+说明：工具名原为 `XxxToolNameEnumConstants` 编译期常量，迁移后使用 yml 中的枚举值字符串（`read`/`bash`/`ask_user_question` 等），加载器 fail-closed 校验缺表/空表/重复。评估后**不迁移**：`VcsDirectoryExclusions`（最低层 `abstractions_primitives_interfaces`，引入 YAML 解析会破坏分层，且为目录派生算法）、`BashPreCheckRegistry`（`Func` + `GeneratedRegex` 属逻辑，仅提示文案非规则数据）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `background_execution.yml`（15 + 2）+ `shell_detection.yml`（12 + 8）+ 两个加载器 | `BackgroundExecutionPolicy`（后台 agent/fork/resume 白名单与拒绝集合）；`ShellCommand.Parse`（命令类型判定） | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对原 C# 字面量（枚举常量按 `[EnumValue]` 折叠）与 yml → `allowed=15 denied=['ask_user_question', 'confirm_action'] powershell=12 bash=8 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/Abstractions.Guard.dll`：`AllowedTools.Count=15`、`DeniedTools.Count=2`、`PowerShellIndicators.Count=12`、`BashIndicators.Count=8`；两份内嵌资源均存在。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo final-tables-yml-ok"}` → exit 0，输出 `final-tables-yml-ok`。
+4. 回归：Abs.Guard.Tests 125、Guard.Security.Tests 1359、Guard.Config.Tests 1497、Guard.Hooks.Tests 654 全绿；JoinCode 编译 0 警告 0 错误。
+

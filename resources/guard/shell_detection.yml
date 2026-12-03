@@ -1,0 +1,26 @@
+# Shell 类型检测词表 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/shell_detection.yml 提供，加载器：ShellDetectionData
+# powershell_indicators / bash_indicators: ShellCommand.Parse 判定命令类型的包含式标记
+version: 1
+powershell_indicators:
+  - "powershell"
+  - "pwsh"
+  - "Invoke-"
+  - "Get-"
+  - "Set-"
+  - "New-"
+  - "Remove-"
+  - "Write-"
+  - "Read-Host"
+  - "Select-Object"
+  - "Where-Object"
+  - "ForEach-Object"
+bash_indicators:
+  - "bash"
+  - "sh "
+  - "#!/bin/bash"
+  - "#!/bin/sh"
+  - "echo "
+  - "grep "
+  - "awk "
+  - "sed "

@@ -7,22 +7,10 @@ namespace Core.Configuration;
 /// </summary>
 public static class EnvOverrideApplier {
     /// <summary>
-    /// vendor → 推断信息表 — 聚合协议和 API Key 环境变量名,按 vendor 名索引
-    /// 合并原 ProtocolByVendor + ApiKeyEnvVarByVendor 两个字典(key 同为 vendor 名)
-    /// 查表替代 if-else 链: O(1) 查找, AOT 零分配, key 用编译期常量 VendorKindEnumConstants
-    /// 用 FrozenDictionary.Create 显式传 OrdinalIgnoreCase 比较器(ToFrozenDictionary 无参版会丢失比较器)
+    /// vendor → 推断信息表 — 数据见 resources/guard/vendor_inferences.yml。
+    /// 聚合协议和 API Key 环境变量名，按 vendor 名索引（大小写不敏感）。
     /// </summary>
-    private static readonly FrozenDictionary<string, VendorInference> VendorInferences = FrozenDictionary.Create(
-        StringComparer.OrdinalIgnoreCase,
-        new KeyValuePair<string, VendorInference>[]
-        {
-            new(VendorKindEnumConstants.OpenAi, new(ProtocolKind.OpenAiCompatible, ProviderEnvVarEnumConstants.OpenAiApiKey)),
-            new(VendorKindEnumConstants.Anthropic, new(ProtocolKind.Anthropic, ProviderEnvVarEnumConstants.AnthropicApiKey)),
-            new(VendorKindEnumConstants.Azure, new(ProtocolKind.Azure, ProviderEnvVarEnumConstants.AzureOpenAiApiKey)),
-            new(VendorKindEnumConstants.DeepSeek, new(ProtocolKind.OpenAiCompatible, ProviderEnvVarEnumConstants.DeepSeekApiKey)),
-            new(VendorKindEnumConstants.Agnes, new(ProtocolKind.OpenAiCompatible, ProviderEnvVarEnumConstants.AgnesApiKey)),
-            new(VendorKindEnumConstants.Sensenova, new(ProtocolKind.OpenAiCompatible, ProviderEnvVarEnumConstants.SenseNovaApiKey)),
-        });
+    private static FrozenDictionary<string, VendorInference> VendorInferences => VendorInferencesData.Default.VendorInferences;
 
     /// <summary>
     /// 用 JCC_* 环境变量覆盖 SettingsJson 字段,返回新 SettingsJson(不可变,用 Merge 生成)。

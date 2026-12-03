@@ -1,0 +1,7 @@
+# 钩子事件广播配置 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/hook_events.yml 提供，加载器：HookEventBroadcasterData
+# always_emitted_events: 无论订阅过滤如何都始终广播的低噪音生命周期事件（HookEvent 枚举值）
+version: 1
+always_emitted_events:
+  - "sessionStart"
+  - "setup"

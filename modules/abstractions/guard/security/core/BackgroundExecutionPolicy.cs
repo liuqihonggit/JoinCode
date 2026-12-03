@@ -7,30 +7,11 @@ namespace JoinCode.Abstractions.Security;
 /// <para>本类是所有后台入口的唯一数据源，禁止在 spawn/fork/resume 各自维护白名单。</para>
 /// </summary>
 public static class BackgroundExecutionPolicy {
-    /// <summary>后台 Agent 允许的工具集合 — 排除交互提问、递归 Agent、停止其他任务等工具。</summary>
-    public static readonly FrozenSet<string> AllowedTools = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        FileToolNameEnumConstants.FileRead,
-        FileToolNameEnumConstants.FileWrite,
-        FileToolNameEnumConstants.FileEdit,
-        SearchToolNameEnumConstants.Glob,
-        SearchToolNameEnumConstants.Grep,
-        SearchToolNameEnumConstants.SearchCodebase,
-        ShellToolNameEnumConstants.Bash,
-        NotebookToolNameEnumConstants.NotebookEdit,
-        WebToolNameEnumConstants.WebFetch,
-        WebToolNameEnumConstants.WebSearch,
-        TodoToolNameEnumConstants.TodoWrite,
-        SkillToolNameEnumConstants.Skill,
-        SystemToolNameEnumConstants.ToolSearch,
-        WorktreeToolNameEnumConstants.EnterWorktree,
-        WorktreeToolNameEnumConstants.ExitWorktree);
+    /// <summary>后台 Agent 允许的工具集合 — 排除交互提问、递归 Agent、停止其他任务等工具。数据见 resources/guard/background_execution.yml</summary>
+    public static FrozenSet<string> AllowedTools => BackgroundExecutionPolicyData.Default.AllowedTools;
 
-    /// <summary>后台 Agent 显式拒绝的工具集合 — 交互类工具在后台没有宿主可回答，必须拒绝而不是挂起。</summary>
-    public static readonly FrozenSet<string> DeniedTools = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        UserInteractionToolNameEnumConstants.AskUserQuestion,
-        UserInteractionToolNameEnumConstants.ConfirmAction);
+    /// <summary>后台 Agent 显式拒绝的工具集合 — 交互类工具在后台没有宿主可回答，必须拒绝而不是挂起。数据见 resources/guard/background_execution.yml</summary>
+    public static FrozenSet<string> DeniedTools => BackgroundExecutionPolicyData.Default.DeniedTools;
 
     /// <summary>后台任务统一权限模式 — 无人值守，不弹 ask。</summary>
     public static PermissionMode Mode => PermissionMode.Unattended;

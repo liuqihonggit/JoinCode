@@ -58,10 +58,8 @@ public sealed partial class HookEventBroadcaster : ServiceEntity, IHookEventBroa
     private const int MaxPendingEvents = 100;
     private bool _allEventsEnabled = false;
 
-    // 始终广播的事件（低噪音的生命周期事件）
-    private static readonly FrozenSet<HookEvent> AlwaysEmittedEvents = FrozenSet.Create(
-        HookEvent.SessionStart,
-        HookEvent.Setup);
+    // 始终广播的事件（低噪音的生命周期事件）— 数据见 resources/guard/hook_events.yml
+    private static FrozenSet<HookEvent> AlwaysEmittedEvents => HookEventBroadcasterData.Default.AlwaysEmittedEvents;
 
     /// <summary>
     /// 构造函数 — 注入可选的日志记录器

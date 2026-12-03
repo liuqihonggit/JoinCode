@@ -176,7 +176,8 @@ public static class BashRegexCheckRegistry {
             cmd => CheckMalformedTokenInjection(cmd)),
     ];
 
-    private static readonly FrozenSet<char> ShellOperators = FrozenSet.Create(';', '|', '&', '<', '>');
+    /// <summary>Shell 控制/重定向运算符 — 规则数据见 resources/guard/bash_regex_checks.yml</summary>
+    private static FrozenSet<char> ShellOperators => BashRegexChecksData.Default.ShellOperators;
 
     private static BashSecurityResult Fail(BashSecurityCheckId checkId, string message, bool isMisparsing = false)
         => new(false, checkId, message, isMisparsing);

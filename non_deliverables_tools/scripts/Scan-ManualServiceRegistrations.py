@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""统计绕过 `[Register]` 的手写 DI 注册 — manual 台账的度量与门禁。
+"""统计绕过服务装配清单的手写 DI 注册 — manual 台账的度量与门禁。
 
-背景（ADR 0178 D5 / TASK167 §2.5）：服务零件清单只覆盖 `[Register]` 那条路。
+背景（ADR 0178 D5 / TASK167 §2.5 / ADR 0180）：服务装配已统一由 `services/*.yaml` 声明。
 `AddCoreServices` / `AddToolServices` / 各插件 `RegisterServices` 里的 `services.Add*` 是**手写装配**，
 本波不重写，但必须可见 —— 否则「服务零件已全覆盖」就是假的，且手写注册会慢慢重新长成第二套真相。
 
@@ -85,7 +85,7 @@ def main() -> int:
 
     ledger_total = read_ledger_total()
     top = sorted(hits.items(), key=lambda kv: -kv[1])[:8]
-    print("═══ 手写 DI 注册（绕过 [Register]）═══")
+    print("═══ 手写 DI 注册（绕过 services/*.yaml 清单）═══")
     for path, count in top:
         print(f"  {count:4d}  {path}")
     if len(hits) > len(top):
@@ -95,7 +95,7 @@ def main() -> int:
     if total > ledger_total:
         print()
         print(f"[FAIL] 有 {total - ledger_total} 处手写注册未登记到 {LEDGER.relative_to(REPO).as_posix()}。")
-        print("  处置: ① 迁到 [Register]（首选）；② 确属基础设施手动装配，则把 total 抬到实际值并在台账写清原因。")
+        print("  处置: ① 迁到 services/*.yaml 清单（首选）；② 确属基础设施手动装配，则把 total 抬到实际值并在台账写清原因。")
         return 1
 
     print("  [OK] 手写注册未超出台账基线（只减不增）")

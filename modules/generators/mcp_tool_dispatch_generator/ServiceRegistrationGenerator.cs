@@ -169,7 +169,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                         implementationName,
                         typeSymbol.ContainingAssembly?.Name ?? assemblyName,
                         new List<ServiceRegistration> {
-                            new(IHostedServiceFullName, ParseLifetime(part.Lifetime))
+                            new(IHostedServiceFullName, ParseLifetime(part.Lifetime), part.Id)
                         },
                         ExtractConstructorDependencies(typeSymbol),
                         location,
@@ -202,7 +202,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                 results.Add(new ServiceRegistrationInfo(
                     implementationName,
                     typeSymbol.ContainingAssembly?.Name ?? assemblyName,
-                    new List<ServiceRegistration> { new(serviceTypeName, ParseLifetime(part.Lifetime)) },
+                    new List<ServiceRegistration> { new(serviceTypeName, ParseLifetime(part.Lifetime), part.Id) },
                     ExtractConstructorDependencies(typeSymbol),
                     location,
                     hasAllowCycle));
@@ -390,7 +390,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         sb.AppendLine("public static partial class ServiceRegistration");
         sb.AppendLine("{");
         sb.AppendLine("    /// <summary>");
-        sb.AppendLine($"    /// 自动注册 {sanitizedAssemblyName} 程序集中扫描到的服务（由源码生成器 McpToolDispatchGenerator.ServiceRegistrationGenerator 生成）。");
+        sb.AppendLine($"    /// 自动注册 {sanitizedAssemblyName} 程序集在 services/*.yaml 清单里声明的服务（由源码生成器 McpToolDispatchGenerator.ServiceRegistrationGenerator 生成）。");
         sb.AppendLine("    /// </summary>");
         sb.AppendLine("    /// <param name=\"services\">DI 容器。</param>");
         sb.AppendLine("    /// <returns>已注册服务的 <see cref=\"IServiceCollection\"/> 实例。</returns>");
@@ -424,7 +424,9 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         foreach (var group in groupedByImpl) {
             var hasHosted = group.Registrations.Any(r => r.InterfaceName == IHostedServiceFullName);
             if (hasHosted) {
-                var hostedPartId = "service/" + GetShortTypeName(group.ImplementationName);
+                var hostedPartId = group.Registrations
+                    .First(r => r.InterfaceName == IHostedServiceFullName).PartId
+                    ?? "service/" + GetShortTypeName(group.ImplementationName);
                 sb.AppendLine($"        if (global::JoinCode.Abstractions.Parts.ServicePartPolicy.IsEnabled(\"{hostedPartId}\"))");
                 sb.AppendLine($"            services.AddHostedService<{group.ImplementationName}>();");
                 sb.AppendLine($"        else");
@@ -453,7 +455,8 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     _ => "Singleton"
                 };
 
-                var primaryPartId = PartIdOf(primaryInterface.InterfaceName ?? implementationName);
+                var primaryPartId = primaryInterface.PartId
+                    ?? PartIdOf(primaryInterface.InterfaceName ?? implementationName);
                 sb.AppendLine($"            (\"{primaryPartId}\", ServiceDescriptor.{sdMethodName}<{implementationName}, {implementationName}>()),");
 
                 var registeredInterfaces = new HashSet<string>();
@@ -471,7 +474,8 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     };
 
                     var shortName = GetShortTypeName(reg.InterfaceName);
-                    sb.AppendLine($"            (\"{PartIdOf(reg.InterfaceName)}\",");
+                    var regPartId = reg.PartId ?? PartIdOf(reg.InterfaceName);
+                    sb.AppendLine($"            (\"{regPartId}\",");
                     sb.AppendLine("#if DEBUG");
                     sb.AppendLine($"            ServiceDescriptor.{regSdMethodName}<{reg.InterfaceName}>(static sp =>");
                     sb.AppendLine("            {");
@@ -748,9 +752,13 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         public string? InterfaceName { get; }
         public int Lifetime { get; }
 
-        public ServiceRegistration(string? interfaceName, int lifetime) {
+        /// <summary>清单里声明的零件 ID（ADR 0180）；为 null 时按接口短名推导。</summary>
+        public string? PartId { get; }
+
+        public ServiceRegistration(string? interfaceName, int lifetime, string? partId = null) {
             InterfaceName = interfaceName;
             Lifetime = lifetime;
+            PartId = partId;
         }
     }
 

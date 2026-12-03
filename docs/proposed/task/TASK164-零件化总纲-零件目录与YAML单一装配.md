@@ -224,10 +224,10 @@ resources/
 | 手写 `F()` 工厂 | 0 | **0** | P1 已交付 | `jcc --dump-nodes --json` → `parts.factorySources = {handwritten:0, catalog:258, both:0}` |
 | `[NodeFactory]` 覆盖节点 | 258/258 | **258** | P1 已交付 | 同上 `catalog=258`、`nodeCount=258` |
 | `[Register]` 服务被目录覆盖 | 100% | 830/830（`default: enabled` 全开，YAML 只写例外） | P2 已交付 | `jcc --dump-nodes --json` → `parts.serviceCount=830` |
-| 服务例外清单已分类 | 100% | **7 / 830**（housekeeping 2 + telemetry 5；只登记 id，不带行为改动） | P2d 进行中（第二批交 w2） | `services/{housekeeping,telemetry}.yaml`；`[COMPOSE] services loaded=7 files=3 disabled=0` |
+| 服务例外清单已分类 | 100% | **41 / 830**（housekeeping 2 + telemetry 5 + sandbox 9 + scheduling 25；只登记 id，不带行为改动） | P2d 进行中（第三批交 w2） | `services/*.yaml` 五份清单；`Verify-PartCatalog.py` 绿 |
 | `tool-dispatch` 死声明 | 0 | 0（已删） | P3 复核 | |
 | 硬编码插件清单 | 0 | 0（`plugins.yaml` + `CapabilityPluginCatalog`） | P4 已交付 | TASK169 §8；`Verify-Capabilities.py` `[OK]`；`Test-CapabilityComposition.ps1` 10/10 PASS |
-| 验收脚本覆盖 A1–D4 | 100% | **42 PASS / 1 SKIP**（D2c 客户端超时不可注入；C0–C4、D1–D4、A1–A5、P4、GIF 全 PASS） | P5 + A/B 流 + w1 收尾 | `.xxx/logs/acceptance/20261204-003405/summary.md` |
+| 验收脚本覆盖 A1–D4 | 100% | **43 PASS / 0 FAIL / 0 SKIP**（D2c 由 #840 转 PASS；C0–C4、D1–D4、A1–A5、P4、GIF 全 PASS） | P5 + A/B 流 | `.xxx/logs/acceptance/20261204-012132/summary.md` |
 | GIF 录制 | 每次交付 1 条 | 2 条（P5、P4） | P5 已交付 | `.xxx/records/20261203-220529-run.gif` |
 
 ## 10. 给外部 AI 的开工模板（每个工作流复制一段）

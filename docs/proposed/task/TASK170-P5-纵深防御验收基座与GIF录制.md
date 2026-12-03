@@ -110,7 +110,7 @@ param(
 | D1 | 正常响应 | 端到端出话；请求计数 = 1 |
 | D2a | HTTP 500 | 错误文案可读；退出码符合约定；进程退出 |
 | D2b | 畸形 JSON | JSON 修复/报错路径命中，不崩溃 |
-| D2c | 超时（挂起 30s） | 客户端超时后被取消；进程退出，无孤儿连接 |
+| D2c | 超时（hang 模式 + `JCC_STREAM_IDLE_TIMEOUT_MS=3000` / `JCC_NON_STREAMING_TIMEOUT_MS=3000`） | 客户端超时后被取消；进程退出，无孤儿连接；stderr 含 `Stream idle timeout`；<40s |
 | D2d | 断连（服务端关闭） | 可重试或明确失败；退出码符合约定 |
 
 要求：所有 case 结束后 `finally` 停止 MockServer 并断言端口释放。
@@ -220,7 +220,7 @@ pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1
 | 开关早退（含请求计数） | B0 基线 + B1（首节点）/B2（末节点）/B3（能力）裁剪 + B1 真实启动 | PASS（请求计数项因供应商被固定为 hub 无法测，见下） |
 | 生命周期 50 次 | A3：退出码集合 `[0]`，孤儿 0，`.lock` 0 | PASS |
 | 时间回拨 C1–C3 | C0 `JCC_CLOCK_MODE=Fake` 启动 exit=0；C1 `ROLLBACK_MS=3600000`；C2 `JUMP_MS=10800000`；C3 两者同时 | **PASS**（B-1 接缝落地后复跑）：C1 `[CLOCK] wall-rollback count=1 activeMs=53`；C2 `[CLOCK] suspended totalMs=21600058`；C3 无倒退/无未处理异常，均 exit=0 |
-| Mock 异常流 D1–D2 | D1/D2a/D2b/D2d | **PASS**（A-1 修复端点覆盖后重跑）：`requests=1/4/2/4`，D1 出话 `pong`、exit=0；D2a/D2d exit=10、D2b exit=1，均无未处理栈。证据 `.xxx/logs/acceptance/20261203-231035/D1-ok.marker` 等。D2c 仍 SKIP（客户端超时不可注入） |
+| Mock 异常流 D1–D2 | D1/D2a/D2b/D2c/D2d | **PASS**（A-1 修复端点覆盖 + #840 补 D2c）：`requests=1/4/2/4`，D1 出话 `pong`、exit=0；D2a/D2d exit=10、D2b exit=1，均无未处理栈；D2c hang 模式 + `JCC_STREAM_IDLE_TIMEOUT_MS/JCC_NON_STREAMING_TIMEOUT_MS=3000`，`requests=1 exit=1 含 Stream idle timeout 两路均失败 耗时 9.4s<40s`。证据 `.xxx/logs/acceptance/20261204-012312-D2c-hang/stderr.txt` |
 | 故障注入 D3 | D3a `part:query-pipeline:usd-budget-mw`；D3b `part:chatinit-pipeline:crash-snapshot-mw`；D3c `part:does-not-exist`；D3d 零开销对照；D3e 幽灵目标候选 | **PASS**（B-2/B-3）：D3a/D3b exit=1 且含 `[FAULT]` 与目标 ID；D3c exit=0 不误伤；D3d 中位数 296ms vs 299ms；D3e exit=10 且给出精确候选 `chat-pipeline:chat-timing-mw` |
 | 资源/UI 错误 D4/A5 | D4-1 profile 目录缺失 / D4-2 appdata 指向文件 / D4-3 settings 独占锁 / D4-4 端口占用；A5-1 非 tty / A5-2 20×5 终端 | PASS |
 | GIF | `Record-RunGif.ps1 -DurationSec 6`：backend=text，采集 30 帧，WPF 回读 30 帧，613KB | PASS |

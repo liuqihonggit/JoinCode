@@ -190,6 +190,10 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c De
 > 2026-12-03 更新（B-4 第一批）：新增 `services/housekeeping.yaml`（2 条）与 `services/telemetry.yaml`（5 条），
 > 真机 `[COMPOSE] services loaded=7 files=3 disabled=0 lifetimeOverrides=0`、`serviceCount` 仍 830、`Verify-PartCatalog` 绿。
 > 余 823 条未分类，按域分批推进（分类只登记 `id`，不带行为改动）。
+>
+> 2026-12-04 更新（第二批，PR #839）：新增 `services/sandbox.yaml`（9 条）与 `services/scheduling.yaml`（25 条），
+> **累计 41 / 830 已分类**（housekeeping 2 + telemetry 5 + sandbox 9 + scheduling 25）；余 789 条，
+> 第三批及覆盖率门禁（消费 `ServicePartPolicy.Unclassified`）交 w2。
 
 ### 7.5 未覆盖路径（如实登记）
 

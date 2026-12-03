@@ -8,13 +8,13 @@
 
 | # | 问题 | 出处 | 现状 |
 |---|---|---|---|
-| 1 | 11 条 SKIP：C1–C3（时间回拨）、D3（故障注入）缺接缝；D1/D2（Mock 流）端点覆盖失效 | TASK170 §7 / 全量 summary | 已消除（仅剩 D2c，客户端超时不可注入） |
+| 1 | 11 条 SKIP：C1–C3（时间回拨）、D3（故障注入）缺接缝；D1/D2（Mock 流）端点覆盖失效 | TASK170 §7 / 全量 summary | 已清零（D2c 于 #840 转 PASS，全量 43 PASS / 0 SKIP） |
 | 2 | 供应商解析固定走 hub `localhost:3457`，`JCC_ENDPOINT`/`--settings` 覆盖无效 | TASK170 §7.1-1 | 已修（A-1） |
 | 3 | 互斥重复 provider 的报错只给节点 id，不含消费点 | TASK170 §7.1-2 | 已修（B-3） |
 | 4 | MockServer 端口占用以未处理异常退出（`-532462766`） | TASK170 §7.1-3 | 已修（A-2） |
 | 5 | `Verify-Capabilities.py` / `Verify-ToolSurface.py` 未接入 CI | 本波次交付门禁只在本地跑 | 已接（A-3） |
 | 6 | `JCC_SERVICES_DIR` 未进入 `JccEnvVar` 枚举 | TASK167 §7.5 | 已做（A-4） |
-| 7 | 965 处 `[Register]` 服务尚未逐域分类 | TASK167 §7.4（P2d） | 进行中（首批 7 条已登记，第二批交 w2） |
+| 7 | 965 处 `[Register]` 服务尚未逐域分类 | TASK167 §7.4（P2d） | 进行中（**41 / 830**：housekeeping 2 + telemetry 5 + sandbox 9 + scheduling 25；第三批交 w2） |
 | 8 | TASK164 §9 中 P1/P2 台账仍是旧值（185 / 58 / 0%） | 复核 dump：`handwritten=0、catalog=258、serviceCount=830` | 已回填（A-5） |
 
 ## 2. 分工
@@ -129,6 +129,14 @@ B-1 的时钟接缝原先只挂在子命令入口（`RunSubCommandAsync`），`-
 | 台账 | `Scan-ManualServiceRegistrations.py` | 189 处 / 台账 189 处（引擎容器新增 1 处 TimeProvider 注册，`manual-services.yaml` 已同步抬基线） |
 
 > 环境说明：w2 并行施工期间两次全量出现 D1/D2 SKIP（w2 的 Mock 占着 18099）与 A3 孤儿=1（w2 新起的 jcc 被计入）；w2 空闲窗口复跑得 42/0/1，且 `Test-MockStreams.ps1 -Port 18199` 单独复跑 D1/D2a/D2b/D2d 全 PASS。均为并行工作树的环境争用，不是本改动回归。
+
+### 5.3 主干复跑（2026-12-04，含 #839/#840/#841）
+
+| 环节 | 命令 | 结果 |
+|---|---|---|
+| 全量 | `Run-Acceptance.ps1` | **PASS=43 FAIL=0 SKIP=0**（`.xxx/logs/acceptance/20261204-012132/summary.md`） |
+| D2c | hang + 两个超时环境变量 | `requests=1 exit=1 含 Stream idle timeout 两路均失败 无未处理栈 耗时 9410ms`；证据 `.xxx/logs/acceptance/20261204-012312-D2c-hang/stderr.txt` |
+| 服务分类 | 五份 `services/*.yaml` | **41 / 830**（2+5+9+25）；`Verify-PartCatalog.py` 绿 |
 
 ## 6. A 流自主决策记录
 

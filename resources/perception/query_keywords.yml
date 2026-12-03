@@ -1,0 +1,30 @@
+# 代码索引查询分类关键词 — 感知域运行时只读；改这里不需要改代码。
+# 由 resources/perception/query_keywords.yml 提供，加载器：QueryClassifierData
+# 查询文本（小写包含匹配）命中对应词表即归类为符号型/语义型；两者都命中为混合型。
+version: 1
+
+symbol_keywords:
+  - "who calls"
+  - "who uses"
+  - "find references"
+  - "find usages"
+  - "callers of"
+  - "callees of"
+  - "definition of"
+  - "goto definition"
+  - "find symbol"
+  - "where is"
+  - "implementations of"
+
+semantic_keywords:
+  - "find similar"
+  - "code that"
+  - "function that"
+  - "method that"
+  - "how to"
+  - "where do we"
+  - "pattern like"
+  - "analogous to"
+  - "refactor"
+  - "optimize"
+  - "explain"

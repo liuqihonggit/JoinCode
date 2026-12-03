@@ -67,4 +67,9 @@
     <ProjectReference Include="$(RepoRoot)modules/storage/downloader/Downloader.csproj" />
   </ItemGroup>
 
+  <!-- MCP 工具折叠分类词表 — 运行时只读，改 yml 不需要改代码 -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/mcp/tool_collapse.yml" LogicalName="JoinCode.Mcp.tool_collapse.yml" />
+  </ItemGroup>
+
 </Project>

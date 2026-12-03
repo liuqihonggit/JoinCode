@@ -1,0 +1,17 @@
+# MCP 工具巡检副作用词表 — MCP 运行时只读；改这里不需要改代码。
+# 由 resources/mcp/tool_patrol.yml 提供，加载器：ToolPatrolData
+# 巡检会真实调用工具，以下两类工具跳过，避免产生真实 git/网络副作用。
+version: 1
+
+# 有真实 git 副作用的工具（worktree 操作非 git_ 前缀，单独列出）
+git_side_effect_tools:
+  - "worktree_create"
+  - "worktree_remove"
+  - "worktree_cleanup"
+  - "worktree_merge"
+  - "enter_worktree"
+  - "exit_worktree"
+
+# 有真实网络副作用的工具（mcp_connect 会连接真实 MCP 服务器）
+network_side_effect_tools:
+  - "mcp_connect"

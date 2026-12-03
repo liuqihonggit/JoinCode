@@ -8,17 +8,7 @@ namespace JoinCode.CodeIndex.Query;
 /// </summary>
 public sealed class QueryClassifier {
 
-    private static readonly FrozenSet<string> SymbolKeywords = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "who calls", "who uses", "find references", "find usages",
-        "callers of", "callees of", "definition of", "goto definition",
-        "find symbol", "where is", "implementations of");
-
-    private static readonly FrozenSet<string> SemanticKeywords = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "find similar", "code that", "function that", "method that",
-        "how to", "where do we", "pattern like", "analogous to",
-        "refactor", "optimize", "explain");
+    // 符号型/语义型关键词来自 resources/perception/query_keywords.yml，由 QueryClassifierData 解析并冻结。
 
     /// <summary>
     /// 分类查询类型。
@@ -29,8 +19,9 @@ public sealed class QueryClassifier {
         ArgumentNullException.ThrowIfNull(query);
         if (string.IsNullOrWhiteSpace(query)) return QueryKind.Semantic;
 
-        var hasSymbolKeyword = ContainsAnyKeyword(query, SymbolKeywords);
-        var hasSemanticKeyword = ContainsAnyKeyword(query, SemanticKeywords);
+        var data = QueryClassifierData.Default;
+        var hasSymbolKeyword = ContainsAnyKeyword(query, data.SymbolKeywords);
+        var hasSemanticKeyword = ContainsAnyKeyword(query, data.SemanticKeywords);
 
         if (hasSymbolKeyword && hasSemanticKeyword) return QueryKind.Hybrid;
         if (hasSymbolKeyword) return QueryKind.Symbol;

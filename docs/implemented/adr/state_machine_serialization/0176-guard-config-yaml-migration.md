@@ -537,3 +537,29 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call bash {"command":"echo final-tables-yml-ok"}` → exit 0，输出 `final-tables-yml-ok`。
 4. 回归：Abs.Guard.Tests 125、Guard.Security.Tests 1359、Guard.Config.Tests 1497、Guard.Hooks.Tests 654 全绿；JoinCode 编译 0 警告 0 错误。
 
+### guard 之外首批词表 yml 化（2026-12-03）
+
+按“域内就近”原则，把 7 张非 guard 的硬编码词表迁到各自域资源目录，加载器均 fail-closed：
+
+- MCP 工具折叠分类（`SearchTools` 28 / `ReadTools` 64）→ `resources/mcp/tool_collapse.yml` + `McpToolCollapseData`（Mcp，`JoinCode.Mcp.tool_collapse.yml`）。
+- MCP 巡检副作用（git 6 / 网络 1）→ `resources/mcp/tool_patrol.yml` + `ToolPatrolData`（McpToolDispatch，`JoinCode.McpToolDispatch.tool_patrol.yml`）。
+- 语义检索停用词 54 → `resources/mcp/semantic_stopwords.yml` + `SemanticSearchRerankerData`（McpToolDispatch）。
+- Swarm 权限工具名单（自动批准 11 / 危险 8，含交叉重叠校验）→ `resources/llm/swarm_permission.yml` + `SwarmPermissionData`（Agents.Swarm，`JoinCode.Agents.Swarm.swarm_permission.yml`）。
+- CLI 密钥红线值前缀 36 → `resources/apps/api_key_redline.yml` + `ApiKeyRedLineData`（jcc，`JoinCode.ApiKeyRedLine.yml`）。
+- /commit 敏感文件子串 6 → `resources/composition/commit_guard.yml` + `CommitGuardData`（Slash，`JoinCode.Slash.commit_guard.yml`）。
+- 代码索引查询分类关键词（符号 11 / 语义 11）→ `resources/perception/query_keywords.yml` + `QueryClassifierData`（CodeIndex，`JoinCode.CodeIndex.query_keywords.yml`）。
+
+评估后**本轮不迁**：`GhCommandResolver` 别名/分组表（嵌套映射量大，留待第二批）、`ToolHypergraphPresets`（枚举 `ToValue()` 驱动，迁 yml 反而丢失类型安全）、状态机转移表（属逻辑）、展示常量（Spinner/颜色/随机名）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| 7 份 yml + 7 个加载器 + 6 个 csproj 内嵌声明 | `McpToolCollapseClassifier`、`ToolPatrolEngine.HasRealSideEffects`、`SemanticSearchReranker`、`SwarmPermissionRequestProcessor`、`ApiKeyRedLine`、`CommitCommand`、`QueryClassifier` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本 `.xxx/tools/check_non_guard_tables.py` 对照 `git show HEAD:` 原 C# 字面量与 yml → 11 组表全部 `OK`、`PROBLEMS: 0`（`ReadTools=64`、`StopWords=54`、前缀 36）。
+2. 反射验收 6 个真实 DLL：7 个加载器 `Parse` 均成功，`SearchTools=28`、`ReadTools=64`、`GitSideEffectTools=6`、`NetworkSideEffectTools=1`、`StopWords=54`、`AutoApprovedTools=11`、`DangerousTools=8`、`SecretValuePrefixes=36`、`SecretFilePatterns=6`、`SymbolKeywords=11`、`SemanticKeywords=11`；7 份内嵌资源均存在。
+3. 编译：`Mcp`、`McpToolDispatch`、`Agents.Swarm`、`CodeIndex`、`Slash`、`jcc` 全部 0 警告 0 错误。
+4. 契约测试：Mcp.Tests 3、McpToolDispatch.Tests 3、Agents.Tests 2、Composition.Tests 2、CodeIndex.Tests 2 全绿（含重复/空表/交叉重叠 fail-closed 断言）。
+5. 真机 `jcc.exe mcp_call bash {"command":"echo non-guard-yml-ok"}` → exit 0，输出 `non-guard-yml-ok`。
+

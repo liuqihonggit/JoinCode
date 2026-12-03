@@ -37,4 +37,9 @@
     <InternalsVisibleTo Include="JoinCode.Agents.Tests" />
   </ItemGroup>
 
+  <!-- Swarm 权限工具名单 — 运行时只读，改 yml 不需要改代码 -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/llm/swarm_permission.yml" LogicalName="JoinCode.Agents.Swarm.swarm_permission.yml" />
+  </ItemGroup>
+
 </Project>

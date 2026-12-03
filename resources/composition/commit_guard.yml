@@ -1,0 +1,12 @@
+# /commit 敏感文件拦截表 — composition 运行时只读；改这里不需要改代码。
+# 由 resources/composition/commit_guard.yml 提供，加载器：CommitGuardData
+# 暂存文件名包含任一子串即拒绝提交（子串匹配，不区分大小写）。
+version: 1
+
+secret_file_patterns:
+  - ".env"
+  - "credentials"
+  - "secret"
+  - "password"
+  - "apikey"
+  - "token"

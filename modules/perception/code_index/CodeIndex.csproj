@@ -54,4 +54,9 @@
     <ProjectReference Include="$(RepoRoot)modules/storage/downloader/Downloader.csproj" />
   </ItemGroup>
 
+  <!-- 查询分类关键词 — 运行时只读，改 yml 不需要改代码 -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/perception/query_keywords.yml" LogicalName="JoinCode.CodeIndex.query_keywords.yml" />
+  </ItemGroup>
+
 </Project>

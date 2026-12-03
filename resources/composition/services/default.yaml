@@ -1,12 +1,12 @@
-# 服务零件清单 — 默认全开（ADR 0178 D5 / TASK167）。
+# 服务零件清单 — 默认全开（ADR 0178 D5 / TASK167 / ADR 0180）。
 #
-# 这里只写「例外」：禁用某个服务、或覆盖某个服务的生命周期。
+# 本文件只写「全局默认」与「例外」：禁用某个服务、或覆盖某个服务的生命周期。
 #   - 禁用必须写 reason（否则启动 fail-closed：禁用一个服务等于删掉一块功能）
 #   - 启动必需项（service/IFileSystem、service/ILoggerFactory）不能禁用
-#   - lifetime 只能是 singleton | scoped | transient，不写则沿用 [Register] 声明
+#   - lifetime 只能是 singleton | scoped | transient，不写则按 singleton
 #
-# 现状：965 处 [Register] 尚未逐域分类，故本文件保持空 parts —— 未列出的服务一律按 [Register] 原样注册。
-# 分域分类（P2d）按批次补到这里，每批都要真机启动 + 相关功能冒烟。
+# 各域服务在 services/*.yaml 分类登记（每条的 type: 就是实现类型）；本文件保持空 parts，
+# default: enabled 表示未单独声明的零件按启用处理。新增服务只需在对应域文件加一条。
 schema: 1
 default: enabled
 parts: []

@@ -13,7 +13,7 @@ parts:
     type: Services.Api.UsageTracker
   - id: service/IVcrService
     type: Services.Api.Vcr.VcrService
-  # 同一实现同时注册抽象层接口（原 [Register] 两条）：service: 显式指定，避免按短名消歧丢注册
+  # 同一实现同时注册抽象层接口（同一实现两个服务类型）：service: 显式指定，避免按短名消歧丢注册
   - id: service/IVcrService
     type: Services.Api.Vcr.VcrService
     service: JoinCode.Abstractions.Interfaces.IVcrService

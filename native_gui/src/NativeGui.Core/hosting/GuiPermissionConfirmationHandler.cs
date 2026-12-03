@@ -6,7 +6,6 @@ namespace JoinCode.Gui.Hosting;
 /// 未注入委托 / 取消 / 非法决策一律拒绝（fail-closed）。
 /// 只返回用户选择；批准副作用由 <c>PermissionAwareToolExecutor</c> 独占（TASK161）。
 /// </summary>
-[Register(typeof(IPermissionConfirmationHandler), JoinCode.Abstractions.Attributes.ServiceLifetime.Singleton)]
 public sealed class GuiPermissionConfirmationHandler : IPermissionConfirmationHandler {
     /// <summary>宿主注入的确认委托 — 由 <see cref="IJccChatSession.PermissionConfirmationHandler"/> 转发赋值</summary>
     public Func<PermissionConfirmationRequest, Task<PermissionConfirmationDecision>>? Handler { get; set; }

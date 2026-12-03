@@ -1,11 +1,8 @@
-using System;
-using System.Collections.Generic;
-
 /// <summary>
 /// 生成器共享的「服务装配清单」解析器 — 从 <c>resources/composition/services/*.yaml</c> 读 <c>parts[]</c>。
 /// <para>
 /// ADR 0180：装配关系以 YAML 为唯一真相，条目携带 <c>type:</c>（实现类型全限定名）与可选 <c>lifetime:</c>。
-/// 源码生成器据此产出 DI 注册与零件目录，类上不再需要 <c>清单声明</c>。
+/// 源码生成器据此产出 DI 注册与零件目录，代码里不再需要任何装配特性。
 /// </para>
 /// <para>
 /// 刻意不引 YamlDotNet：生成器是 netstandard2.0，额外依赖会被塞进每个消费工程的编译。
@@ -19,7 +16,7 @@ public static class ServiceManifestYaml {
         /// <summary>零件 ID，形如 <c>service/{接口短名}</c> 或 <c>service/{实现短名}</c>（后台服务）。</summary>
         public string Id { get; set; } = string.Empty;
 
-        /// <summary>实现类型全限定名；未声明时为 <see langword="null"/>（该条仍由特性驱动）。</summary>
+        /// <summary>实现类型全限定名；未声明时该条不产生注册（只留在 YAML 里供人阅读）。</summary>
         public string? Type { get; set; }
 
         /// <summary>生命周期（<c>singleton</c> / <c>scoped</c> / <c>transient</c>）；未声明时为 <see langword="null"/>。</summary>

@@ -14,13 +14,6 @@ namespace Core.DependencyInjection;
 /// </para>
 /// </summary>
 internal static class ServicePartsLoader {
-    /// <summary>外部服务清单目录的环境变量名。</summary>
-    /// <remarks>
-    /// 有意写成字面量而不是扩 <c>JccEnvVar</c>：该枚举在 <c>abstractions_primitives_configuration</c>，
-    /// 不在本轮施工边界内。登记为后续跟进项（TASK167 §7 未覆盖路径），届时一并迁入枚举。
-    /// </remarks>
-    private const string ServicesDirEnvVar = "JCC_SERVICES_DIR";
-
     /// <summary>内嵌资源逻辑名前缀（见 <c>Composition.csproj</c> 的 <c>LogicalName</c>）。</summary>
     private const string ResourcePrefix = "JoinCode.Composition.Services.";
 
@@ -44,7 +37,7 @@ internal static class ServicePartsLoader {
         var sources = IndexEmbedded(asm);
         var externalUsed = 0;
 
-        var directory = externalDirectory ?? Environment.GetEnvironmentVariable(ServicesDirEnvVar);
+        var directory = externalDirectory ?? Environment.GetEnvironmentVariable(JccEnvVar.ServicesDir.ToValue());
         if (!string.IsNullOrWhiteSpace(directory)) {
             var overridden = ApplyExternal(directory, fileSystem ?? new IO.FileSystem.PhysicalFileSystem(), sources);
             externalUsed = overridden;
@@ -90,7 +83,7 @@ internal static class ServicePartsLoader {
     private static int ApplyExternal(string directory, IFileSystem fileSystem, Dictionary<string, string> sources) {
         if (!fileSystem.DirectoryExists(directory)) {
             throw new InvalidOperationException(
-                $"{JoinCode.Abstractions.Parts.PartDiagTags.Compose} 环境变量 {ServicesDirEnvVar} 指向的目录不存在: {directory}。" +
+                $"{JoinCode.Abstractions.Parts.PartDiagTags.Compose} 环境变量 {JccEnvVar.ServicesDir.ToValue()} 指向的目录不存在: {directory}。" +
                 "处置: 建目录并放入服务零件 YAML，或删掉该环境变量回到内嵌清单。");
         }
 

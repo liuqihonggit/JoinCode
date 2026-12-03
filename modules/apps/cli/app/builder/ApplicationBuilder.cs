@@ -21,6 +21,10 @@ public static class ApplicationBuilder {
     /// </para>
     /// </summary>
     public static async Task<int> RunSubCommandAsync(string[] args) {
+        // 时钟测试接缝（TASK164 §5.3）：仅当 JCC_TEST_CLOCK_* 设置时驱动一次回拨/前跳自检，
+        // 未设置时是一次静态字段判空，零分配、零对象构造。
+        await Infrastructure.Time.ClockSeam.SelfCheckAsync().ConfigureAwait(false);
+
         var subCommand = CliSubCommandExtensions.FromValue(args[0]);
         var node = subCommand is null ? null : CliCommandNodes.For(subCommand.Value);
         if (node is null)
@@ -120,6 +124,10 @@ public static class ApplicationBuilder {
         // 原因: 与 BuildBridgeGuardServices 中其他环境变量读取模式一致（TelemetryConfig/RemotePolicyOptions）
         // 替代方案已否决: services.AddSingleton<IClockService, PhysicalClockService>()（不支持环境变量切换）
         services.AddSingleton(ClockServiceFactory.Create());
+
+        // 时钟测试接缝（TASK164 §5.3）：全仓 TimeProvider 的唯一 DI 注册点。
+        // 未设置 JCC_TEST_CLOCK_* 时注册的是 TimeProvider.System，与显式注入系统时钟等价。
+        services.AddSingleton(Infrastructure.Time.ClockSeam.Current);
 
         // HttpClient — 通过 IHttpClientFactory 管理（P1-3 已通过卫星项目 aot-httpclientfactory-test 验证 NativeAOT 兼容）
         // 决策: 使用 AddHttpClient<TClient, TImplementation>() 模式，DI 自动注入 HttpClient 到 RemotePolicyService

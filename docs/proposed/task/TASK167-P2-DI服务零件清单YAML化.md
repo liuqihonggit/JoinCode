@@ -187,13 +187,17 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c De
 未列出的服务一律按 `[Register]` 原样注册（默认全开）。分域分类（P2d）按批次往这里补，
 每批都要真机启动 + 相关功能冒烟；本波只交付机制与验收，不虚构「已分类」。
 
+> 2026-12-03 更新（B-4 第一批）：新增 `services/housekeeping.yaml`（2 条）与 `services/telemetry.yaml`（5 条），
+> 真机 `[COMPOSE] services loaded=7 files=3 disabled=0 lifetimeOverrides=0`、`serviceCount` 仍 830、`Verify-PartCatalog` 绿。
+> 余 823 条未分类，按域分批推进（分类只登记 `id`，不带行为改动）。
+
 ### 7.5 未覆盖路径（如实登记）
 
 | 项 | 原因 |
 |---|---|
 | 965 处 `[Register]` 逐域分类（P2d） | 需要逐域真机冒烟，本波次只做机制 + 单点实验（禁用一个后台服务、覆盖一个 scoped 服务） |
 | `JCC_SERVICES_DIR` 未进入 `JccEnvVar` 枚举 | 枚举所在项目不在文件边界内；字面量常量已集中在 `ServicePartsLoader` 一处，跟进项 |
-| 启动期「未知 partId 列最近似 ID」 | 生成器 ID（接口短名）与目录 ID（多实现追加实现名）口径未统一，先做会误报；当前由 `Verify-PartCatalog` 在 CI 拦截 |
+| 启动期「未知 partId 列最近似 ID」 | **部分已做**（B-3）：`JCC_FAULT_AT` 的幽灵目标现在由 `NodeServiceResolver` 建表时校验，打 `[FAULT] 目标不在当前工厂表 + 最相似候选`；**服务清单 YAML** 里的未知 `service/*` 仍未做 —— 生成器 ID（接口短名）与目录 ID（多实现追加实现名）口径未统一，先做会误报，当前由 `Verify-PartCatalog` 在 CI 拦截 |
 | 「禁用后功能消失」的直接观测 | `-p` 单轮不启动后台服务，宿主服务的功能无从观察；证据取「该注册被跳过」（`[SERVICE-PART] disabled=…` + 容器内无该 `IHostedService`） |
 | `manual-services.yaml` 逐条登记 | 187 处逐条写 reason 价值低、噪音高；改为按 owner 分桶 + 总数为界，明细由 `--json` 提供 |
 | GIF 证据 | 录制器归 P5；本波次证据为日志（`.xxx/logs/p2/*.err`）与 dump JSON |

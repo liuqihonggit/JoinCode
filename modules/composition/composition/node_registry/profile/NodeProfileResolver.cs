@@ -21,7 +21,45 @@ public sealed class NodeProfileResolver {
 
     /// <summary>解析指定 Profile 的完整继承链，返回合并后的 ResolvedProfile</summary>
     public ResolvedProfile Resolve(string profileName) {
-        return Resolve(profileName, [], 0);
+        var resolved = Resolve(profileName, [], 0);
+        ValidateNoDuplicates(resolved);
+        return resolved;
+    }
+
+    /// <summary>
+    /// 把节点列表建成 id 索引，并在建索引时点名重复项。
+    /// <para>
+    /// 原先直接 <c>ToDictionary(n =&gt; n.Id)</c>：重复 id 会抛 <see cref="ArgumentException"/>，
+    /// 消息只有 <c>Key: anthropic</c> —— 5 个消费点里哪个重复、该怎么改，全靠猜。
+    /// 这里改成显式校验，错误里带完整 <c>consumer:node</c> 与处置提示。
+    /// </para>
+    /// </summary>
+    /// <param name="consumerId">消费点名。</param>
+    /// <param name="nodes">节点列表。</param>
+    /// <returns>id → 节点 的索引。</returns>
+    /// <exception cref="InvalidOperationException">同一消费点内出现重复节点 ID。</exception>
+    private static Dictionary<string, ResolvedNodeEntry> IndexNodes(string consumerId, IReadOnlyList<ResolvedNodeEntry> nodes) {
+        var index = new Dictionary<string, ResolvedNodeEntry>(nodes.Count, StringComparer.Ordinal);
+        foreach (var node in nodes) {
+            if (!index.TryAdd(node.Id, node)) {
+                throw new InvalidOperationException(
+                    $"[COMPOSE] 消费点 '{consumerId}' 内节点 '{node.Id}' 重复声明（{consumerId}:{node.Id}）。" +
+                    "互斥消费点内同一节点只能出现一次；要调整优先级或配置请用 overrides，不要重复列出。");
+            }
+        }
+        return index;
+    }
+
+    /// <summary>
+    /// 校验解析结果里每个消费点都没有重复节点（根 profile 与继承链共用）。
+    /// </summary>
+    /// <param name="profile">解析结果。</param>
+    /// <exception cref="InvalidOperationException">任一共消费点内出现重复节点 ID。</exception>
+    private static void ValidateNoDuplicates(ResolvedProfile profile) {
+        foreach (var (consumerId, consumer) in profile.Consumers) {
+            if (consumer.Nodes.Count <= 1) continue;
+            _ = IndexNodes(consumerId, consumer.Nodes);
+        }
     }
 
     private ResolvedProfile Resolve(string profileName, HashSet<string> visited, int depth) {
@@ -54,7 +92,9 @@ public sealed class NodeProfileResolver {
         // 根 profile（无 inherits）同样要应用 excludes：否则 base.yaml 里写的排除项会被静默丢掉
         // —— 没有警告、没有报错，节点照旧在，排查时只能怀疑人生。
         ApplyExcludes(profile, consumers);
-        return new ResolvedProfile(profile.Name, consumers.ToFrozenDictionary(StringComparer.Ordinal));
+        var resolved = new ResolvedProfile(profile.Name, consumers.ToFrozenDictionary(StringComparer.Ordinal));
+        ValidateNoDuplicates(resolved);
+        return resolved;
     }
 
     /// <summary>
@@ -126,7 +166,7 @@ public sealed class NodeProfileResolver {
         // 2. 添加子 Profile 明确新增的消费点或节点
         foreach (var (consumerId, config) in child.Includes) {
             if (consumers.TryGetValue(consumerId, out var existing)) {
-                var existingNodes = existing.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
+                var existingNodes = IndexNodes(consumerId, existing.Nodes);
                 foreach (var newNode in config.Nodes) {
                     var resolved = new ResolvedNodeEntry(newNode.Id, newNode.Priority, newNode.EnabledWhenFeatureFlag, newNode.Config ?? FrozenDictionary<string, string>.Empty);
                     if (existingNodes.TryGetValue(newNode.Id, out var existingNode)) {

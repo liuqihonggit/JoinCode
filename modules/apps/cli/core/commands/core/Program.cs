@@ -136,10 +136,10 @@ class Program {
 
             // ADR 0155: AgentHubServer — 多 Agent 中央服务器，随首个 jcc 自动拉起独立进程
             // 检测端口 3457 是否有服务在运行，没有则 Process.Start 拉起 jcchub.exe
-            await EnsureHubServerAsync().ConfigureAwait(false);
+            await EnsureHubServerAsync(options, fs).ConfigureAwait(false);
 
             // ADR 0155: 注册当前 jcc 实例到 Hub 服务端，启动心跳+消息接收
-            await using var hubAgent = await RegisterHubAgentAsync().ConfigureAwait(false);
+            await using var hubAgent = await RegisterHubAgentAsync(options, fs).ConfigureAwait(false);
 
             // ADR 0149: 默认(非非交互)→ TUI, 非交互(-p)→ NonInteractiveModeRunner
             // TUI 分支: NativeTui.Host 自己组装引擎(EngineSession.CreateAsync),跳过 CreateCliSessionAsync 避免重复组装
@@ -1034,9 +1034,10 @@ class Program {
     /// <summary>
     /// ADR 0155: 注册当前 jcc 实例到 Hub 服务端 — 自动注册+心跳+SSE消息接收。
     /// 退出时通过 DisposeAsync 自动注销。
+    /// <para>显式指定端点（JCC_ENDPOINT / --settings 声明 endpoint）时不接触 Hub。</para>
     /// </summary>
-    private static async Task<Api.Chat.HubAgentClient?> RegisterHubAgentAsync() {
-        if (App.Builder.EngineApplicationBuilder.ShouldUseDirectEndpoint())
+    private static async Task<Api.Chat.HubAgentClient?> RegisterHubAgentAsync(CommandLineOptions options, IFileSystem fs) {
+        if (await App.Builder.EngineApplicationBuilder.HasExplicitEndpointAsync(options, fs).ConfigureAwait(false))
             return null;
 
         try {
@@ -1087,9 +1088,10 @@ class Program {
     /// <summary>
     /// ADR 0155: 确保 jcchub.exe 已启动 — 检测端口 3457，没有服务则拉起独立进程。
     /// 固定端口 3457，不需要环境变量控制。一切默认。
+    /// <para>显式指定端点（JCC_ENDPOINT / --settings 声明 endpoint）时不拉起 Hub。</para>
     /// </summary>
-    private static async Task EnsureHubServerAsync() {
-        if (App.Builder.EngineApplicationBuilder.ShouldUseDirectEndpoint())
+    private static async Task EnsureHubServerAsync(CommandLineOptions options, IFileSystem fs) {
+        if (await App.Builder.EngineApplicationBuilder.HasExplicitEndpointAsync(options, fs).ConfigureAwait(false))
             return;
 
         const string hubEndpoint = "http://localhost:3457";

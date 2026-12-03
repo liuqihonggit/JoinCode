@@ -199,7 +199,7 @@ pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1 `
 ## 6. 交付清单
 
 - [x] 10 个脚本 + `Run-Acceptance.ps1` 总入口（另加 `Acceptance.Common.ps1` / `Invoke-MockEndpoint.ps1` 两个基座件）。
-- [ ] 测试接缝：`TestTimeProvider`、`FaultInjection`（各一处，附 P0 确认记录）——**未落地**：调用点在 P0/A 所有权文件，本流只出变更单（见附录 A）。
+- [x] 测试接缝：`TestTimeProvider` + `ClockSeam`（B-1）与 `FaultInjection` 调用点（B-2）已落地，位置见附录 A；C1–C3 与 D3 已转 PASS（TASK171 §3）。
 - [x] MockServer 启动/停止/注入封装（新增 `Invoke-MockEndpoint.ps1`，HttpListener 实现，不引外部二进制）。
 - [x] GIF 录制（window 抓帧优先，text 日志帧降级），样例产物 `.xxx/records/20261203-212151-run.gif`（30 帧 / 613KB）。
 - [x] 元验收（§5）已执行；3 条负向实验见 §7。
@@ -219,29 +219,34 @@ pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1
 | 探针超时/退出码 | A1 exit=10（无凭据）/ A2 exit=2（settings 缺失）/ A3 50×exit=0 / A4 杀树后 195ms 退出 | PASS |
 | 开关早退（含请求计数） | B0 基线 + B1（首节点）/B2（末节点）/B3（能力）裁剪 + B1 真实启动 | PASS（请求计数项因供应商被固定为 hub 无法测，见下） |
 | 生命周期 50 次 | A3：退出码集合 `[0]`，孤儿 0，`.lock` 0 | PASS |
-| 时间回拨 C1–C3 | C0 `JCC_CLOCK_MODE=Fake` 启动 exit=0；C1–C3 | C0 PASS；C1–C3 **SKIP**（无 `JCC_TEST_CLOCK_*` 驱动接缝） |
-| Mock 异常流 D1–D2 | D1/D2a/D2b/D2d | **SKIP**：本地 Mock 收到 0 请求；`JCC_ENDPOINT`/`JCC_VENDOR`/`--settings` 三种覆盖均未生效，实际端点固定 `http://localhost:3457`（hub） |
-| 故障注入 D3 | D3a/D3b/D3c | **SKIP**：`JCC_FAULT_AT` 接缝未落地（待 P0/A 合并后加一行调用） |
+| 时间回拨 C1–C3 | C0 `JCC_CLOCK_MODE=Fake` 启动 exit=0；C1 `ROLLBACK_MS=3600000`；C2 `JUMP_MS=10800000`；C3 两者同时 | **PASS**（B-1 接缝落地后复跑）：C1 `[CLOCK] wall-rollback count=1 activeMs=53`；C2 `[CLOCK] suspended totalMs=21600058`；C3 无倒退/无未处理异常，均 exit=0 |
+| Mock 异常流 D1–D2 | D1/D2a/D2b/D2d | **PASS**（A-1 修复端点覆盖后重跑）：`requests=1/4/2/4`，D1 出话 `pong`、exit=0；D2a/D2d exit=10、D2b exit=1，均无未处理栈。证据 `.xxx/logs/acceptance/20261203-231035/D1-ok.marker` 等。D2c 仍 SKIP（客户端超时不可注入） |
+| 故障注入 D3 | D3a `part:query-pipeline:usd-budget-mw`；D3b `part:chatinit-pipeline:crash-snapshot-mw`；D3c `part:does-not-exist`；D3d 零开销对照；D3e 幽灵目标候选 | **PASS**（B-2/B-3）：D3a/D3b exit=1 且含 `[FAULT]` 与目标 ID；D3c exit=0 不误伤；D3d 中位数 296ms vs 299ms；D3e exit=10 且给出精确候选 `chat-pipeline:chat-timing-mw` |
 | 资源/UI 错误 D4/A5 | D4-1 profile 目录缺失 / D4-2 appdata 指向文件 / D4-3 settings 独占锁 / D4-4 端口占用；A5-1 非 tty / A5-2 20×5 终端 | PASS |
 | GIF | `Record-RunGif.ps1 -DurationSec 6`：backend=text，采集 30 帧，WPF 回读 30 帧，613KB | PASS |
 | 元验收负向 | N1 探针超时 → exit=124/timedOut；N2 `Test-TuiBounds -Exe cmd.exe` → A5-1 FAIL 且脚本 exit=1；N3 `Test-SwitchEarlyExit -Exe cmd.exe` → B0 FAIL 快速止损 | PASS（红得准确） |
-| 未覆盖路径 | ① D1/D2 需在供应商未被 hub 覆盖的干净环境重跑；② C1–C3、D3 需接缝落地；③ B2 的真实落盘缺失未验证（无 LLM） | 已登记 |
+| 未覆盖路径 | ① D1/D2 需在供应商未被 hub 覆盖的干净环境重跑；② B2 的真实落盘缺失未验证（无 LLM）；③ C1 的「超时/计费不误判」需真实长任务 | 已登记 |
 
 ### 7.1 发现的缺陷 / 改进建议（非本流修复）
 
-| # | 现象 | 证据 | 建议 |
-|---|---|---|---|
-| 1 | 环境变量/`--settings` 无法把供应商指向本地端点，`-p` 始终走 hub `localhost:3457` | `.xxx/logs/acceptance/20261203-212037/Test-MockStreams.log` + `D1-ok.marker`（0 请求） | 查供应商解析优先级（`current.profile` 是否被 hub 强制）；修好后 D1/D2 可自动去 SKIP |
-| 2 | 互斥重复 provider 的报错只给节点 id（`Key: anthropic`），不含消费点名 | `.xxx/logs/acceptance/20261203-212106-B5-verify/stderr.txt` | resolve 阶段 ToDictionary 前加显式校验，错误带 `consumer:node` |
-| 3 | MockServer 端口占用时以未处理异常栈退出（exit `-532462766`），虽有 `FATAL:` 文案 | `.xxx/logs/acceptance/20261203-212110-D4-4-port-busy/stderr.txt` | `Program.Main` 包 try/catch，改可读文案 + exit 1 |
+| # | 现象 | 证据 | 建议 | 状态 |
+|---|---|---|---|---|
+| 1 | 环境变量/`--settings` 无法把供应商指向本地端点，`-p` 始终走 hub `localhost:3457` | `.xxx/logs/acceptance/20261203-212037/Test-MockStreams.log` + `D1-ok.marker`（0 请求） | 查供应商解析优先级（`current.profile` 是否被 hub 强制）；修好后 D1/D2 可自动去 SKIP | **已修**（A-1，commit `b80236185`）：显式端点跳过 Hub；D1/D2a/D2b/D2d 转 PASS |
+| 2 | 互斥重复 provider 的报错只给节点 id（`Key: anthropic`），不含消费点名 | `.xxx/logs/acceptance/20261203-212106-B5-verify/stderr.txt` | resolve 阶段 ToDictionary 前加显式校验，错误带 `consumer:node` | 待修（B-3） |
+| 3 | MockServer 端口占用时以未处理异常栈退出（exit `-532462766`），虽有 `FATAL:` 文案 | `.xxx/logs/acceptance/20261203-212110-D4-4-port-busy/stderr.txt` | `Program.Main` 包 try/catch，改可读文案 + exit 1 | **已修**（A-2，commit `476c56e8f`）：exit=1 + `[FATAL]` 两行；D4-4 PASS |
 
-## 附录 A：测试接缝位置（施工前必须与 P0 确认后填写）
+## 附录 A：测试接缝位置（B-1 / B-2 已落地，2026-12-03 回填）
 
-| 接缝 | 文件 | 行号 | 条件 |
+| 接缝 | 文件 | 位置 | 条件 |
 |---|---|---|---|
-| `TimeProvider` 唯一构造点 | 待填（P0/A 所有权） | 待填 | 未设置 `JCC_TEST_CLOCK_*` 时使用 `TimeProvider.System`；需新增可驱动回拨/前跳的 `TestTimeProvider` |
-| 节点/服务工厂统一入口 | `NodeServiceResolver.TryResolve`（待确认） | 待填 | `JCC_FAULT_AT` 未设置时零开销；本流提供 `FaultInjection.ThrowIfTargeted(partId)` 助手，调用行由 P0/A 写入 |
+| `TimeProvider` 唯一解析点 | `modules/abstractions/infrastructure/time/ClockSeam.cs` | `Current`（静态只读）+ `SelfCheckAsync()` | 由 `TestTimeProvider.FromEnvironment()` 读 `JCC_TEST_CLOCK_OFFSET_MS / ROLLBACK_MS / JUMP_MS / TRIGGER_AT`；未设置时回落 `TimeProvider.System`，`SelfCheckAsync` 首行判空直接返回 |
+| 时钟接缝的行使点 | `modules/apps/cli/app/builder/ApplicationBuilder.cs` | `RunSubCommandAsync` 首行 `await ClockSeam.SelfCheckAsync()`；`BuildBridgeGuardServices` 里 `services.AddSingleton(ClockSeam.Current)` | 子命令路径（含 `tool tree`）都会经过；`-p` 走引擎容器，本轮未接（见 TASK171 §3 未覆盖） |
+| `TestTimeProvider` | `modules/abstractions/infrastructure/time/TestTimeProvider.cs` | `GetUtcNow` / `GetTimestamp` | 第 `TRIGGER_AT` 次取时起同时作用于墙钟与单调钟；回拨只减墙钟，前跳两者都加 |
+| 节点工厂统一入口 | `modules/composition/composition/node_registry/core/NodeServiceResolver.cs` | `TryResolve`（`FaultInjection.ThrowIfTargeted(key)`）；`Build` / `BuildWithFallback`（`ReportFaultTargetIfMissing`） | `JCC_FAULT_AT` 未设置时只做静态布尔判断；建表时校验目标是否在工厂表，不在则打候选（同目标只报一次） |
+| 重复声明校验 | `modules/composition/composition/node_registry/profile/NodeProfileResolver.cs` | `IndexNodes` / `ValidateNoDuplicates` | 同一消费点内重复节点 ID → `[COMPOSE] 消费点 'X' 内节点 'Y' 重复声明（X:Y）` |
 | MockServer 控制面 | `test/mock/mock_server.core`（已存在） | — | 本流不改 MockServer，仅新增 `Invoke-MockEndpoint.ps1` 作为无依赖注入器 |
+
+> 归属：B 流（w2）落地上表前四行；A 流保留 `test/mock/**` 与 `Run-Acceptance.ps1`/`Verify-*.py`/`.github/**`。
 
 <!-- 🤖 Auto Decision: 2026-12-03 -->
 <!-- 决策: 验收脚本用 Start-Process + 文件重定向而非管道继承 stdout -->

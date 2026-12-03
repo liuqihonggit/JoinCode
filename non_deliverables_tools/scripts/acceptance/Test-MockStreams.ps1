@@ -5,8 +5,8 @@
 
 .DESCRIPTION
     先用本地 HttpListener 充当 OpenAI 兼容端点，再以 --settings 指向该端点启动 jcc。
-    关键前置断言：本地端点必须收到请求。本机实测 jcc 供应商被固定为 hub（127.0.0.1:3457），
-    JCC_ENDPOINT / JCC_VENDOR / --settings 三种覆盖均不生效，请求数为 0 时全部 SKIP 并记录实测端点，
+    关键前置断言：本地端点必须收到请求。--settings 声明的 vendor endpoint 属显式端点，
+    会跳过 Hub 代理直接连本地 Mock（TASK171 A-1）；请求数为 0 时全部 SKIP 并记录实测端点，
     绝不把「请求没到」误报成 PASS。
 
 .PARAMETER Exe
@@ -37,7 +37,9 @@ $settingsJson = @"
       "model": "deepseek-chat",
       "endpoint": "http://127.0.0.1:$Port",
       "apiKeyEnvVar": "DEEPSEEK_API_KEY",
-      "models": [],
+      "models": [
+        { "id": "deepseek-chat", "displayName": "deepseek-chat", "contextWindow": 65536, "capabilities": { "modalities": ["text"] } }
+      ],
       "modelsEndpoint": "models"
     }
   }
@@ -109,9 +111,10 @@ foreach ($case in @(
         -Detail ("requests={0}，exit={1}，无未处理栈={2}，含关键字={3}" -f $r.Requests, $r.Probe.exitCode, $noCrashStack, $needleOk)
 }
 
-# ── D2c：挂起（客户端超时）——需要客户端超时策略可配，本机端点覆盖未生效，直接登记原因 ──
+# ── D2c：挂起（客户端超时）——客户端超时阈值未暴露为可配置项，挂起 40s 只能靠探针硬超时判定，
+#    无法区分「客户端超时后重试/退出」与「真的挂死」，因此登记原因而不误报 ──
 Write-CaseResult -CaseId "D2c" -Status "SKIP" -DurationMs 0 -Evidence "N/A" `
-    -Detail "客户端超时阈值由供应商配置决定；端点覆盖未生效时不具备验证条件（挂起 40s 会被探针硬超时误判）"
+    -Detail "客户端超时阈值由供应商配置决定且不可注入；挂起场景只能用探针硬超时判定，会与真的挂死混淆"
 
 if ((Get-AcceptanceFailures) -gt 0) { exit 1 }
 exit 0

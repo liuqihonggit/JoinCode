@@ -65,9 +65,9 @@ public interface IPartCatalog {
 |---|---|---|
 | 唯一节点 / 消费点 | **258 / 120** | `jcc --dump-nodes --json` |
 | 契约分布 | middleware=84, guard=12, provider=8, capability=8, role=4, command-group=4 | 同上 |
-| 手写节点工厂 | **185** 处 `yield return F(` | `grep -c 'yield return F(' modules/composition/pipelines/registration/DataDrivenPipelineComposition.NodeFactories.cs` |
-| 域内 `[NodeFactory]` | **58** 处 | `grep -c '\[NodeFactory(' -r modules` |
-| `[Register]` 服务 | 约 **965** 处 | `grep -c '\[Register(' -r modules` |
+| 手写节点工厂 | **0**（已清零） | `jcc --dump-nodes --json` → `parts.factorySources.handwritten` |
+| 域内 `[NodeFactory]` | **258**（catalog 覆盖 258/258） | 同上 `parts.factorySources.catalog` 与 `parts.nodeCount` |
+| `[Register]` 服务 | 约 **965** 处（dump `serviceCount=830`） | `grep -c '\[Register(' -r modules`；`jcc --dump-nodes --json` → `parts.serviceCount` |
 | 节点一致性门禁 | 通过：258 节点 / 120 消费点 | `python non_deliverables_tools/scripts/Verify-NodeConsistency.py` |
 | profile 文件 | base/ci/headless/sdk 共 4 个 | `resources/profiles/` |
 
@@ -221,13 +221,13 @@ resources/
 
 | 项 | 目标值 | 当前 | 负责人流 | 证据 |
 |---|---|---|---|---|
-| 手写 `F()` 工厂 | 0 | 185 | P1 | |
-| `[NodeFactory]` 覆盖节点 | 258/258 | 58 | P1 | |
-| `[Register]` 服务被目录覆盖 | 100% | 0% | P2 | |
-| 服务例外清单已分类 | 100% | 0% | P2 | |
+| 手写 `F()` 工厂 | 0 | **0** | P1 已交付 | `jcc --dump-nodes --json` → `parts.factorySources = {handwritten:0, catalog:258, both:0}` |
+| `[NodeFactory]` 覆盖节点 | 258/258 | **258** | P1 已交付 | 同上 `catalog=258`、`nodeCount=258` |
+| `[Register]` 服务被目录覆盖 | 100% | 830/830（`default: enabled` 全开，YAML 只写例外） | P2 已交付 | `jcc --dump-nodes --json` → `parts.serviceCount=830` |
+| 服务例外清单已分类 | 100% | 0%（P2d 分批进行，B-4 先做首批 2 域） | P2d 进行中 | `resources/composition/services/default.yaml` 仍为空 parts |
 | `tool-dispatch` 死声明 | 0 | 0（已删） | P3 复核 | |
 | 硬编码插件清单 | 0 | 0（`plugins.yaml` + `CapabilityPluginCatalog`） | P4 已交付 | TASK169 §8；`Verify-Capabilities.py` `[OK]`；`Test-CapabilityComposition.ps1` 10/10 PASS |
-| 验收脚本覆盖 A1–D4 | 100% | 29 PASS / 11 SKIP（C1–C3 缺时间接缝、D3 缺故障注入接缝、D1/D2 端点覆盖失效） | P5 已交付 | `.xxx/logs/acceptance/20261203-220354/summary.md` |
+| 验收脚本覆盖 A1–D4 | 100% | 33 PASS / 7 SKIP（C1–C3、D3a–D3c 缺接缝属 B 流；D2c 客户端超时不可注入；D1/D2a/D2b/D2d 已由 A-1 转 PASS） | P5 已交付 + A-1/A-2 | `.xxx/logs/acceptance/20261203-232148/summary.md` |
 | GIF 录制 | 每次交付 1 条 | 2 条（P5、P4） | P5 已交付 | `.xxx/records/20261203-220529-run.gif` |
 
 ## 10. 给外部 AI 的开工模板（每个工作流复制一段）

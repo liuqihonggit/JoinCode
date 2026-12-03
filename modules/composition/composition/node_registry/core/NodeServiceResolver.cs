@@ -8,13 +8,18 @@ namespace JoinCode.Composition.NodeRegistry;
 public sealed class NodeServiceResolver {
     private readonly FrozenDictionary<string, Func<IServiceProvider, object>> _factories;
 
+    /// <summary>已在建表时报告过的注入目标 — 多个管线共用同一目标时只报一行，不刷屏。</summary>
+    private static readonly ConcurrentDictionary<string, byte> ReportedFaultTargets = new(StringComparer.Ordinal);
+
     private NodeServiceResolver(FrozenDictionary<string, Func<IServiceProvider, object>> factories) {
         _factories = factories;
     }
 
     /// <summary>从工厂映射表构建解析器</summary>
     public static NodeServiceResolver Build(IEnumerable<KeyValuePair<string, Func<IServiceProvider, object>>> factories) {
-        return new NodeServiceResolver(factories.ToFrozenDictionary(StringComparer.Ordinal));
+        var map = factories.ToFrozenDictionary(StringComparer.Ordinal);
+        ReportFaultTargetIfMissing(map.Keys);
+        return new NodeServiceResolver(map);
     }
 
     /// <summary>
@@ -41,7 +46,9 @@ public sealed class NodeServiceResolver {
         foreach (var kv in fallback) {
             if (!merged.ContainsKey(kv.Key)) merged[kv.Key] = kv.Value;
         }
-        return new NodeServiceResolver(merged.ToFrozenDictionary(StringComparer.Ordinal));
+        var map = merged.ToFrozenDictionary(StringComparer.Ordinal);
+        ReportFaultTargetIfMissing(map.Keys);
+        return new NodeServiceResolver(map);
     }
 
     /// <summary>
@@ -63,6 +70,69 @@ public sealed class NodeServiceResolver {
         }
         service = null;
         return false;
+    }
+
+    /// <summary>
+    /// 建表时校验故障注入目标是否存在于工厂表；不存在就列出最相似的候选。
+    /// <para>
+    /// 为什么不在 <see cref="TryResolve"/> 里判断：拼错的幽灵目标从不参与真实解析，
+    /// 解析入口永远只会看到合法 key，那条路径上永远不可能发现「目标写错了」。
+    /// 只有建表时手上有全集，才谈得上给候选。
+    /// </para>
+    /// </summary>
+    /// <param name="keys">当前工厂表的全部组合键。</param>
+    private static void ReportFaultTargetIfMissing(ICollection<string> keys) {
+        if (!JoinCode.Abstractions.Parts.FaultInjection.TryGetTarget(out var target)) return;
+        foreach (var key in keys) {
+            if (string.Equals(key, target, StringComparison.Ordinal)) return;
+        }
+        if (!ReportedFaultTargets.TryAdd(target, 0)) return;
+
+        var candidates = SuggestKeys(target, keys);
+        var hint = candidates.Count == 0 ? "（无可推荐候选）" : string.Join(", ", candidates);
+        Diag.WriteLine($"[FAULT] 故障注入目标 '{target}' 不在当前工厂表（{keys.Count} 个键）；最相似候选: {hint}");
+    }
+
+    /// <summary>
+    /// 为拼错的组合键找候选：先在同一消费点内找节点名互相包含的，再退化为找最相似的消费点前缀。
+    /// </summary>
+    /// <param name="key">拼错的组合键。</param>
+    /// <param name="keys">当前工厂表的全部组合键。</param>
+    /// <returns>最多 3 个候选键。</returns>
+    private static List<string> SuggestKeys(string key, IEnumerable<string> keys) {
+        const int MaxSuggestions = 3;
+        var suggestions = new List<string>(MaxSuggestions);
+        var separator = key.IndexOf(':', StringComparison.Ordinal);
+        if (separator <= 0) return suggestions;
+
+        var consumer = key[..separator];
+        var node = key[(separator + 1)..];
+        var consumerPrefix = consumer + ":";
+
+        foreach (var candidate in keys) {
+            if (!candidate.StartsWith(consumerPrefix, StringComparison.Ordinal)) continue;
+            var candidateNode = candidate[consumerPrefix.Length..];
+            if (candidateNode.Contains(node, StringComparison.OrdinalIgnoreCase)
+                || node.Contains(candidateNode, StringComparison.OrdinalIgnoreCase)) {
+                suggestions.Add(candidate);
+                if (suggestions.Count >= MaxSuggestions) return suggestions;
+            }
+        }
+
+        if (suggestions.Count > 0) return suggestions;
+
+        // 消费点名本身也可能拼错：按前缀包含关系找最像的消费点，取它的首个节点做示例。
+        foreach (var candidate in keys) {
+            var candidateSeparator = candidate.IndexOf(':', StringComparison.Ordinal);
+            if (candidateSeparator <= 0) continue;
+            var candidateConsumer = candidate[..candidateSeparator];
+            if (candidateConsumer.Contains(consumer, StringComparison.OrdinalIgnoreCase)
+                || consumer.Contains(candidateConsumer, StringComparison.OrdinalIgnoreCase)) {
+                suggestions.Add(candidate);
+                if (suggestions.Count >= MaxSuggestions) return suggestions;
+            }
+        }
+        return suggestions;
     }
 
     /// <summary>按 consumerId + nodeId 尝试解析服务实例（类型安全版本）</summary>

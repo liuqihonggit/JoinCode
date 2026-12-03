@@ -9,23 +9,10 @@ namespace Core.Configuration;
 /// 为什么拒绝/什么键/哪层拦截/正确做法（用户级环境变量或供应商专属变量）。</para>
 /// </summary>
 public static class SettingsEnvGuard {
-    private static readonly FrozenSet<string> DangerousKeys = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        [
-            // 进程基础设施 — 改变进程行为根基
-            "PATH", "PATHEXT", "COMSPEC", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR",
-            "PSModulePath", "OS", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS",
-            "COMPUTERNAME", "USERNAME", "USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA",
-            "TEMP", "TMP", "SHELL",
-            // 动态库/运行时注入 — 加载任意代码
-            "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH",
-            "NODE_OPTIONS",
-            // TLS 信任劫持 — 关闭校验或覆盖 CA 信任锚
-            "NODE_TLS_REJECT_UNAUTHORIZED", "SSL_CERT_FILE", "SSL_CERT_DIR",
-            "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "CURL_SSL_BACKEND",
-            // 流量劫持 — 重定向全部出网流量
-            "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
-        ]);
+    /// <summary>
+    /// 危险键集合 — 数据来自 <c>resources/guard/settings_env_guard.yml</c>（<see cref="SettingsEnvGuardData"/>）。
+    /// </summary>
+    private static FrozenSet<string> DangerousKeys => SettingsEnvGuardData.Default.DangerousKeys;
 
     /// <summary>
     /// 判定 env 键是否危险（黑名单命中）。

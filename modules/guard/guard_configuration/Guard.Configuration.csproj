@@ -46,6 +46,11 @@
     <InternalsVisibleTo Include="JoinCode.Guard.Config.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- settings env 危险键黑名单 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/settings_env_guard.yml" LogicalName="JoinCode.Guard.settings_env_guard.yml" />
+  </ItemGroup>
+
   <PropertyGroup>
     <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>

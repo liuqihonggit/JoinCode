@@ -357,3 +357,17 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call powershell {"command":"$w = [System.Net.WebClient]::new()"}`（`JCC_USE_POWERSHELL_TOOL=1`）→ `permission_denied`，`Command invokes .NET methods`、`Behavior=Ask`（非白名单类型进入询问路径）。
 4. 回归：Guard.Config.Tests 1459 通过（含新增 5 个 `ClmAllowedTypeData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
 
+### settings env 危险键黑名单 yml 化（2026-12-03）
+
+`SettingsEnvGuard` 的 34 个危险环境变量键从代码迁到 `resources/guard/settings_env_guard.yml`，加载器 `SettingsEnvGuardData`（Guard.Configuration，`JoinCode.Guard.settings_env_guard.yml`）。四类攻击面（进程基础设施 / 动态库注入 / TLS 信任 / 流量劫持）的说明随数据写入 yml 头注释；`IsDangerous` 只做查表。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/settings_env_guard.yml`（34 键）+ `SettingsEnvGuardData`（fail-closed：缺/空 `dangerous_keys`、大小写不敏感重复均抛 `[YAML-PARSE]` 带行列） | `SettingsEnvGuard.IsDangerous` → `SettingsMapper.InjectEnvFromSettings` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Configuration.dll`：`DangerousKeys.Count=34`；大小写不敏感含 `path`、`NODE_OPTIONS`；`IsDangerous("path")=True`、`IsDangerous("MY_VENDOR_KEY")=False`；内嵌资源含 `JoinCode.Guard.settings_env_guard.yml`。
+2. 真机 `jcc.exe mcp_call bash {"command":"echo settings-env-yml-ok"}` → exit 0（真实可执行文件加载配置/拦截层无回归）。
+3. 回归：Guard.Config.Tests 1464 通过（含新增 5 个 `SettingsEnvGuardData` 契约用例）；JoinCode 编译 0 警告 0 错误。
+

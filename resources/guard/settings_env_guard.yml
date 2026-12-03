@@ -1,0 +1,43 @@
+# settings env 危险键黑名单 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/settings_env_guard.yml 提供，加载器：SettingsEnvGuardData
+# 大小写不敏感（Windows 环境变量不区分大小写）。四类攻击面：
+#   ① 进程基础设施劫持（PATH 改命令解析 / USERPROFILE 改路径根基）
+#   ② 动态库注入（LD_PRELOAD / DYLD_* 加载任意代码）
+#   ③ TLS 校验关闭（NODE_TLS_REJECT_UNAUTHORIZED / CA 证书覆盖 → 中间人）
+#   ④ 流量劫持（HTTP(S)_PROXY 改全部出网路径）
+version: 1
+dangerous_keys:
+  - "PATH"
+  - "PATHEXT"
+  - "COMSPEC"
+  - "SYSTEMROOT"
+  - "SYSTEMDRIVE"
+  - "WINDIR"
+  - "PSModulePath"
+  - "OS"
+  - "PROCESSOR_ARCHITECTURE"
+  - "NUMBER_OF_PROCESSORS"
+  - "COMPUTERNAME"
+  - "USERNAME"
+  - "USERPROFILE"
+  - "HOME"
+  - "APPDATA"
+  - "LOCALAPPDATA"
+  - "TEMP"
+  - "TMP"
+  - "SHELL"
+  - "LD_PRELOAD"
+  - "LD_LIBRARY_PATH"
+  - "DYLD_INSERT_LIBRARIES"
+  - "DYLD_LIBRARY_PATH"
+  - "NODE_OPTIONS"
+  - "NODE_TLS_REJECT_UNAUTHORIZED"
+  - "SSL_CERT_FILE"
+  - "SSL_CERT_DIR"
+  - "REQUESTS_CA_BUNDLE"
+  - "CURL_CA_BUNDLE"
+  - "CURL_SSL_BACKEND"
+  - "HTTP_PROXY"
+  - "HTTPS_PROXY"
+  - "ALL_PROXY"
+  - "NO_PROXY"

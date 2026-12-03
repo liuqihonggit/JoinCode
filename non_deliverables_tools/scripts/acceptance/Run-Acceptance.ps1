@@ -37,6 +37,7 @@ $suites = @(
     "Test-TimeRollback.ps1",
     "Test-FaultInjection.ps1",
     "Test-MockStreams.ps1",
+    "Test-CapabilityComposition.ps1",
     "Record-RunGif.ps1"
 )
 

@@ -63,8 +63,9 @@ public sealed record EngineServiceContext {
     /// <para>
     /// TASK100 S4：可选能力（goal/todo/task/cron/memdir/dream）不再无条件解析 ——
     /// 由 profile 消费点 <c>capabilities</c>（contract: capability）决定。
-    /// 未声明的能力解析为 <see langword="null"/>，消费方因此天然走「能力不可用」分支，
-    /// 而不是拿到一个能用的服务却假装它不存在。
+    /// TASK169 P4：哪个字段受哪个能力门控改由 <c>resources/composition/capabilities.yaml</c> 的
+    /// <c>context</c> 声明决定，这里不再逐个写布尔量；未启用能力对应字段解析为 <see langword="null"/>，
+    /// 消费方因此天然走「能力不可用」分支，而不是拿到一个能用的服务却假装它不存在。
     /// </para>
     /// </summary>
     public static EngineServiceContext FromServiceProvider(
@@ -79,18 +80,13 @@ public sealed record EngineServiceContext {
         // 真机可见：配置到底生效了没，不该靠读 yaml 猜。
         Diag.WriteLine($"[CAPS] {capabilities.Describe()}");
 
-        var goalOn = capabilities.IsEnabled(Composition.NodeRegistry.CapabilityNodes.Goal);
-        var cronOn = capabilities.IsEnabled(Composition.NodeRegistry.CapabilityNodes.Cron);
-        var dreamOn = capabilities.IsEnabled(Composition.NodeRegistry.CapabilityNodes.Dream);
-        var todoOn = capabilities.IsEnabled(Composition.NodeRegistry.CapabilityNodes.Todo);
-        var taskOn = capabilities.IsEnabled(Composition.NodeRegistry.CapabilityNodes.Task);
-        var memdirOn = capabilities.IsEnabled(Composition.NodeRegistry.CapabilityNodes.Memdir);
+        var enabledFields = CapabilityManifest.Current.EnabledContextFields(capabilities);
 
-        return new() {
-            GoalEngine = goalOn ? goalEngine : null,
-            GoalRegistry = goalOn ? goalRegistry ?? sp?.GetService<IGoalRegistry>() : null,
-            CronTaskStore = cronOn ? cronTaskStore : null,
-            DreamTaskRegistry = dreamOn ? sp?.GetService<JoinCode.Dream.Persistence.IDreamTaskRegistry>() : null,
+        var context = new EngineServiceContext {
+            GoalEngine = enabledFields.Contains(nameof(GoalEngine)) ? goalEngine : null,
+            GoalRegistry = enabledFields.Contains(nameof(GoalRegistry)) ? goalRegistry ?? sp?.GetService<IGoalRegistry>() : null,
+            CronTaskStore = enabledFields.Contains(nameof(CronTaskStore)) ? cronTaskStore : null,
+            DreamTaskRegistry = enabledFields.Contains(nameof(DreamTaskRegistry)) ? sp?.GetService<JoinCode.Dream.Persistence.IDreamTaskRegistry>() : null,
             BridgeClient = bridgeClient,
             WorkflowConfig = workflowConfig,
             SimpleModeService = sp?.GetService<ISimpleModeService>(),
@@ -100,9 +96,9 @@ public sealed record EngineServiceContext {
             HookConfigurationManager = sp?.GetService<IHookConfigurationManager>(),
             PluginManager = sp?.GetService<IPluginManager>(),
             ExecutionSettingsProvider = sp?.GetService<IExecutionSettingsProvider>(),
-            MemoryManagementService = memdirOn ? sp?.GetService<IMemoryManagementService>() : null,
-            TaskService = taskOn ? sp?.GetService<ITaskService>() : null,
-            TodoService = todoOn ? sp?.GetService<ITodoService>() : null,
+            MemoryManagementService = enabledFields.Contains(nameof(MemoryManagementService)) ? sp?.GetService<IMemoryManagementService>() : null,
+            TaskService = enabledFields.Contains(nameof(TaskService)) ? sp?.GetService<ITaskService>() : null,
+            TodoService = enabledFields.Contains(nameof(TodoService)) ? sp?.GetService<ITodoService>() : null,
             UsageTracker = sp?.GetService<IUsageTracker>(),
             PermissionManager = sp?.GetService<IAgentPermissionManager>(),
             ServiceProvider = sp,
@@ -114,5 +110,9 @@ public sealed record EngineServiceContext {
             FileOperationTracker = sp?.GetService<IFileOperationTracker>(),
             SessionTagService = sp?.GetService<ISessionTagService>(),
         };
+
+        // 真机取证：能力关掉后字段确实为 null（不是「YAML 写了但没人读」）。
+        Diag.WriteLine($"[CAPS-CTX] goal={(context.GoalEngine is null ? "null" : "on")} todo={(context.TodoService is null ? "null" : "on")} task={(context.TaskService is null ? "null" : "on")} cron={(context.CronTaskStore is null ? "null" : "on")} memdir={(context.MemoryManagementService is null ? "null" : "on")} dream={(context.DreamTaskRegistry is null ? "null" : "on")}");
+        return context;
     }
 }

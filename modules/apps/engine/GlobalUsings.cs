@@ -2,6 +2,7 @@
 // （Cli.Display/Interaction/Output、CliCommands、Queue、Pipe、Services、App.Builder、TerminalHelper）
 // 命名空间约定（ADR 0143）：搬移文件保持原命名空间不变，跨程序集同命名空间合法
 global using System.Globalization;
+global using System.Reflection;
 global using System.Runtime.InteropServices;
 global using System.Threading;
 global using Core.Agents;
@@ -159,3 +160,4 @@ global using SkillContext = Core.Skills.SkillContext;
 global using ToolCacheManager = McpToolRegistry.ToolCacheManager;
 global using TranscriptEntry = JoinCode.Abstractions.LLM.Chat.TranscriptEntry;
 global using Structura.Collections;
+global using YamlDotNet.RepresentationModel;

@@ -135,22 +135,57 @@ pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed
 
 ## 7. 交付清单
 
-- [ ] `CapabilityPluginAttribute` + 插件目录生成 + `McpInitModule` 目录驱动。
-- [ ] `resources/composition/capabilities.yaml` + 外部覆盖 + fail-closed 加载。
-- [ ] `EngineServiceContext` 能力分支生成（非能力字段不动）。
-- [ ] `Verify-Capabilities.py` + 负向实验。
-- [ ] 关 dream/code-index/todo 真机验收 + 必需/可选插件失败路径 + GIF/日志。
-- [ ] 回填 §8 与 TASK164 §9 台账。
+- [x] `CapabilityPluginCatalog`（静态工厂表，替代原 `[CapabilityPlugin]` 生成器方案 — 见 §8 决策记录）+ `McpInitModule` 目录驱动。
+- [x] `resources/composition/capabilities.yaml`、`resources/composition/plugins.yaml` + 外部覆盖（`JCC_CAPABILITIES_DIR` / `JCC_PLUGINS_FILE`）+ fail-closed 加载。
+- [x] `EngineServiceContext` 由 capabilities.yaml 的 `context` 字段决定解析哪些服务（非能力字段不动）。
+- [x] `Verify-Capabilities.py` + 负向实验。
+- [x] 关 dream/code-index/todo 真机验收 + 必需/可选插件失败路径 + 证据日志。
+- [x] 回填 §8 与 TASK164 §9 台账。
 
 ## 8. 验收结果（施工后回填）
 
 | 项 | 命令 | 结果 |
 |---|---|---|
-| 编译 | | |
-| 默认 profile 打点对账 | | |
-| 关 dream / code-index / todo | | |
-| 必需/可选插件失败 | | |
-| YAML 幽灵/资源错误 | | |
-| 门禁负向 | | |
-| GIF/证据 | | |
-| 未覆盖路径 | | |
+| 编译 | `dotnet build modules/apps/engine/JoinCode.Engine.csproj -c Debug`；`dotnet build modules/apps/cli/JoinCode.csproj -c Debug`；`Build-AllDomains.ps1 -Changed -IncludeUntracked` | 前两者 `0 个警告 0 个错误`；全仓按需编译 `按需编译全部通过 (1 个项目)` |
+| 默认 profile 打点对账 | `Test-CapabilityComposition.ps1` → `P4-CAPS-DEFAULT` | PASS（5.3s，exit=10）：`[CAPS-MANIFEST] capabilities=7 plugins=6`；6 插件全 `loaded`；`[CAPS]` 全 on |
+| 关 dream | `P4-CAPS-NO-DREAM`（外部 profile `inherits: base` + `excludes: [capabilities:dream]`） | PASS：`[CAPS-PLUGIN] dream=skip gate=dream`，无 `dream=loaded`，exit=10 |
+| 关 code-index | `P4-CAPS-NO-CODEINDEX` | PASS：`[CAPS-PLUGIN] code-index=skip gate=code-index`，无 `code-index=loaded` |
+| 关 todo | `P4-CAPS-NO-TODO` | PASS：`[CAPS] todo=off` + `[CAPS-CTX] ... todo=null`（服务确实没解析，不是配置写了没人读） |
+| 必需插件缺失 | `P4-GHOST-REQUIRED`（外部 plugins 文件加 `required: true` 幽灵） | PASS：exit=1，`[COMPOSE] required 插件 'ghost' 没有实现工厂（type: Not.Exists.GhostPlugin）` |
+| 可选插件缺失 | `P4-GHOST-OPTIONAL` | PASS：exit=10 正常结束，`[COMPOSE] 插件 'ghost' 未实现` + `[CAPS-PLUGIN] ghost=missing` |
+| 插件 ondemand | `P4-PLUGIN-ONDEMAND`（外部 plugins 文件 dream `load: ondemand`） | PASS：`[CAPS-PLUGIN] dream=ondemand`，无 `dream=loaded` |
+| YAML 非法 | `P4-CAPS-DUP-ID`（外部 capabilities 重复 id） | PASS：exit=1，`[YAML-PARSE] ...:7:5 能力 id 'todo' 重复声明` |
+| 资源错误 | `P4-RES-CAPS-MISSING` / `P4-RES-PLUGINS-MISSING` | PASS：exit=1，`[COMPOSE-RESOURCE]` 带缺失路径与处置 |
+| 门禁 | `python non_deliverables_tools/scripts/Verify-Capabilities.py` | `[SKIP] P2 服务目录未启用 — 7 条 service 绑定仅作声明` + `[OK] 能力/插件清单一致: capabilities=7 plugins=6 gated=2 catalog=6` |
+| 门禁负向 | `.xxx/negative_caps_gate.py`（ghost-plugin / context-typo） | 两条均 `[FAIL]` 准确变红（yaml-only=ghost-gate / context 字段不是属性），`finally` 恢复后 `[OK]` |
+| 全量验收 | `pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1` | PASS=29 FAIL=0 SKIP=11 → `.xxx/logs/acceptance/20261203-213855/summary.md`（P4 suite 10/10 PASS 已接入总入口） |
+| GIF/证据 | `Record-RunGif.ps1`（随全量验收执行） | `.xxx/records/20261203-214049-run.gif`（30 帧 / 613KB / `-p hi`） |
+| 证据目录 | `.xxx/logs/acceptance/<stamp>-p4-*` | 每个 case 一个目录（stdout/stderr 原样保留）；`[CAPS]`/`[CAPS-PLUGIN]`/`[CAPS-CTX]`/`[COMPOSE]` 打点行见 `stderr.txt` |
+
+### 8.1 未覆盖路径与原因
+
+1. **services → P2 服务零件绑定未做存在性校验**：`resources/composition/services/` 尚未由 P2 交付，门禁显式打 `[SKIP]`（非静默），P2 合并后自动转为强校验。
+2. **background 插件的「运行期加载异常」仍是记日志降级**：`required` 目前保证的是「清单声明/工厂缺失 → 启动 fail-closed」；`load: background` 的加载期异常沿用 TASK037 后台化语义（不阻塞启动），未改成 fail-closed —— 否则 4 个基础插件回到启动关键路径，等于撤销启动开销优化。若后续要「后台加载失败也退出」，需在 `McpPluginBootstrap` 加失败回传通道，单独立项。
+3. **关能力后的交互路径（如 `/todo` 提示文案）未逐条点选**：以 `[CAPS-CTX] todo=null` 作为「消费方会走空分支」的运行时证据；交互层文案属 UI 验收，不在本流所有权内。
+4. **默认基线中 `dream=null`**：`IDreamTaskRegistry` 在 `EngineServiceContext` 解析时点尚未注册（改动前同一条件表达式同样为 null），非 P4 引入；`[CAPS] dream=on` 表示能力开关注入正确。
+5. **`--dump-parts --json` 的 capabilities[] 尚未存在**（P0 交付项）：当前以 `[CAPS-MANIFEST]` 打点 + `Verify-Capabilities.py` 三方对账替代；P0 合并后可在 dump 中补 capabilities 段并按本 YAML 逐字段比对。
+6. **before/after 对比口径**：改动前 `StartPluginLoads` 固定加载 4 个基础插件 + `dream`/`code-index`（门控开时），共 6 个；改动后 `[CAPS-PLUGIN]` 逐条 `loaded` 同样 6 个，未增删插件、未改并行/后台语义（`McpPluginBootstrap` 调用形态不变）。
+
+### 8.2 与 §3.2 的偏差（架构决策）
+
+- **放弃 `[CapabilityPlugin]` 特性 + 源码生成器，改用 `CapabilityPluginCatalog` 静态表**：
+  - 原因：P0 的 `part_catalog_generator` 尚未交付，且 `modules/generators/`、`modules/composition/` 属其他流独占路径，本流不得修改。
+  - 等价性：工厂仍是编译期引用（AOT 安全、无字符串反射），YAML 的 `type` 只做静态对账；`Verify-Capabilities.py` 双向校验 YAML ↔ 目录。
+  - 代价：新增插件除 YAML 外仍需在目录加一行工厂；待 P0 生成器就绪后可平滑替换为生成目录，YAML 与消费方代码不变。
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策: 插件清单加载改用运行时 YAML（内嵌 + JCC_PLUGINS_FILE 外部覆盖），工厂用 CapabilityPluginCatalog 静态表 -->
+<!-- 原因: A 流 P0 生成器未交付，且 modules/generators|composition 非本流所有权；静态表保持 AOT 安全且可被门禁双向校验 -->
+<!-- 替代方案: [CapabilityPlugin] 特性 + 源码生成器（依赖 P0，暂不采用）；字符串反射加载（AOT 下不可靠，否决）-->
+<!-- 验证: Engine/CLI 编译 0 警告；P4 10/10 PASS；门禁负向两条均红 ✅ -->
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策: EngineServiceContext 的门控字段集合由 capabilities.yaml 的 context 声明驱动，删除六个硬编码布尔量 -->
+<!-- 原因: 「哪个能力关掉会失去哪个服务」应能从 YAML 读出，否则新增能力仍要改引擎代码 -->
+<!-- 替代方案: 保持代码内布尔量 + 仅插件 YAML 化（改动小但只完成一半，否决）-->
+<!-- 验证: 关 todo 后 [CAPS-CTX] todo=null；默认 profile 全 on 与改动前语义一致 ✅ -->

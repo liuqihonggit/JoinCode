@@ -39,6 +39,12 @@
     <AdditionalFiles Include="$(RepoRoot)resources/app/modules.yaml" />
   </ItemGroup>
 
+  <!-- 能力/插件清单（TASK169 P4）— 装配数据进 YAML，McpInitModule/EngineServiceContext 只按清单执行 -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(RepoRoot)resources/composition/capabilities.yaml" LogicalName="JoinCode.Engine.composition.capabilities.yaml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/composition/plugins.yaml" LogicalName="JoinCode.Engine.composition.plugins.yaml" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="JoinCode.Host.Tests" />
     <InternalsVisibleTo Include="JoinCode.Integration.Tests" />

@@ -111,6 +111,11 @@ public sealed class EngineSessionFactory {
         ILoggerProvider? loggerProvider = null,
         CancellationToken cancellationToken = default,
         bool clearPipeEndpoint = false) {
+        // 时钟测试接缝（TASK164 §5.3）：-p / GUI / TUI 主路径不经过 RunSubCommandAsync，
+        // 若只挂在子命令入口，JCC_TEST_CLOCK_* 在真正跑会话的路径上就是死配置。
+        // 未设置时是一次静态字段判空，零分配、零对象构造。
+        await Infrastructure.Time.ClockSeam.SelfCheckAsync().ConfigureAwait(false);
+
         var sw0 = PerfTimer.Start("EnsureConfigFiles");
         await EngineConfigInitializer.EnsureConfigFilesExistAsync(fs).ConfigureAwait(false);
         sw0?.Stop();

@@ -8,14 +8,14 @@
 
 | # | 问题 | 出处 | 现状 |
 |---|---|---|---|
-| 1 | 11 条 SKIP：C1–C3（时间回拨）、D3（故障注入）缺接缝；D1/D2（Mock 流）端点覆盖失效 | TASK170 §7 / 全量 summary | 未消除 |
-| 2 | 供应商解析固定走 hub `localhost:3457`，`JCC_ENDPOINT`/`--settings` 覆盖无效 | TASK170 §7.1-1 | 未修 |
-| 3 | 互斥重复 provider 的报错只给节点 id，不含消费点 | TASK170 §7.1-2 | 未修 |
-| 4 | MockServer 端口占用以未处理异常退出（`-532462766`） | TASK170 §7.1-3 | 未修 |
-| 5 | `Verify-Capabilities.py` / `Verify-ToolSurface.py` 未接入 CI | 本波次交付门禁只在本地跑 | 未接 |
-| 6 | `JCC_SERVICES_DIR` 未进入 `JccEnvVar` 枚举 | TASK167 §7.5 | 未做 |
-| 7 | 965 处 `[Register]` 服务尚未逐域分类 | TASK167 §7.4（P2d） | 未做 |
-| 8 | TASK164 §9 中 P1/P2 台账仍是旧值（185 / 58 / 0%） | 复核 dump：`handwritten=0、catalog=258、serviceCount=830` | 未回填 |
+| 1 | 11 条 SKIP：C1–C3（时间回拨）、D3（故障注入）缺接缝；D1/D2（Mock 流）端点覆盖失效 | TASK170 §7 / 全量 summary | 已消除（仅剩 D2c，客户端超时不可注入） |
+| 2 | 供应商解析固定走 hub `localhost:3457`，`JCC_ENDPOINT`/`--settings` 覆盖无效 | TASK170 §7.1-1 | 已修（A-1） |
+| 3 | 互斥重复 provider 的报错只给节点 id，不含消费点 | TASK170 §7.1-2 | 已修（B-3） |
+| 4 | MockServer 端口占用以未处理异常退出（`-532462766`） | TASK170 §7.1-3 | 已修（A-2） |
+| 5 | `Verify-Capabilities.py` / `Verify-ToolSurface.py` 未接入 CI | 本波次交付门禁只在本地跑 | 已接（A-3） |
+| 6 | `JCC_SERVICES_DIR` 未进入 `JccEnvVar` 枚举 | TASK167 §7.5 | 已做（A-4） |
+| 7 | 965 处 `[Register]` 服务尚未逐域分类 | TASK167 §7.4（P2d） | 进行中（首批 7 条已登记，第二批交 w2） |
+| 8 | TASK164 §9 中 P1/P2 台账仍是旧值（185 / 58 / 0%） | 复核 dump：`handwritten=0、catalog=258、serviceCount=830` | 已回填（A-5） |
 
 ## 2. 分工
 
@@ -111,9 +111,24 @@ w2 的 `d8ce09c5b`、`3724e71ca`、`fbc4d3db2`、`5610e3421`、`06a644892`、`eb
 | 全量验收 | `pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1` | **PASS=41 FAIL=0 SKIP=1**（`.xxx/logs/acceptance/20261203-234035/summary.md`） |
 
 - C1–C3 由 SKIP 转 PASS：C1 `wall-rollback count=1 activeMs=46`；C2 `suspended totalMs=21600056（≥3h）`；C3 `倒退=False 未处理异常=False`。
+- 补 C4（w1 收尾）：`-p` 主路径经 `EngineSessionFactory` 也命中接缝 —— `EngineApplicationBuilder.BuildHost` 注册 `ClockSeam.Current`，`CreateSessionAsync` 首行驱动自检；真机 `JCC_TEST_CLOCK_ROLLBACK_MS=3600000 jcc -p hi` → stderr `[CLOCK] wall-rollback count=1 rollbackMs=3600000 activeMs=50`，exit=10（无凭据基线）。C4 PASS（`.xxx/logs/acceptance/20261204-002538-C4-p-path/stderr.txt`）。
 - D3a–D3e 全 PASS：D3a/D3b exit=1 且 stderr 含 `[FAULT]` 与目标 ID；D3c exit=0 不误伤；D3e exit=10 且候选命中 `chat-pipeline:chat-timing-mw`；D3d 中位数 296ms/289ms。
 - 剩余唯一 SKIP：**D2c**（客户端超时阈值由供应商配置决定且不可注入，硬超时会与真挂死混淆）。
 - 复核结论：接缝在未设置环境变量时零开销（D3d/D4 基线耗时无变化，C 组未设置时 `[CLOCK]` 打点 0 条），无未处理异常；B 流改动未越界 A 独占地盘。
+
+### 5.2 w1 收尾：`-p` 主路径接时钟接缝（2026-12-04）
+
+B-1 的时钟接缝原先只挂在子命令入口（`RunSubCommandAsync`），`-p`/GUI/TUI 的会话主路径不经此处。收尾补齐：
+
+| 环节 | 命令 | 真机结果 |
+|---|---|---|
+| 编译 | `dotnet build modules/apps/cli/JoinCode.csproj -c Debug` | 已成功生成，**0 警告 0 错误** |
+| 接缝落点 | `EngineApplicationBuilder.BuildHost` 注册 `ClockSeam.Current`；`EngineSessionFactory.CreateSessionAsync` 首行驱动自检 | 未设置 `JCC_TEST_CLOCK_*` 时仍是 `TimeProvider.System`，自检一次静态判空返回 |
+| C0–C4 | `pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Test-TimeRollback.ps1` | 全 PASS；C4 `-p hi` + `ROLLBACK_MS=3600000` → `[CLOCK] wall-rollback count=1 rollbackMs=3600000 activeMs=50`，exit=10 |
+| 全量 | `Run-Acceptance.ps1` | **PASS=42 FAIL=0 SKIP=1**（`.xxx/logs/acceptance/20261204-003405/summary.md`） |
+| 台账 | `Scan-ManualServiceRegistrations.py` | 189 处 / 台账 189 处（引擎容器新增 1 处 TimeProvider 注册，`manual-services.yaml` 已同步抬基线） |
+
+> 环境说明：w2 并行施工期间两次全量出现 D1/D2 SKIP（w2 的 Mock 占着 18099）与 A3 孤儿=1（w2 新起的 jcc 被计入）；w2 空闲窗口复跑得 42/0/1，且 `Test-MockStreams.ps1 -Port 18199` 单独复跑 D1/D2a/D2b/D2d 全 PASS。均为并行工作树的环境争用，不是本改动回归。
 
 ## 6. A 流自主决策记录
 
@@ -140,4 +155,10 @@ w2 的 `d8ce09c5b`、`3724e71ca`、`fbc4d3db2`、`5610e3421`、`06a644892`、`eb
 <!-- 原因: 环境变量名单一真相源；错误文案与读取点同源，改枚举即同步 -->
 <!-- 替代方案: 常量指回枚举（留两处引用）；已否决 -->
 <!-- 验证: 外部目录禁用零件 exit=10 且 [COMPOSE]/[SERVICE-PART] 命中；目录缺失 exit=1 文案含变量名 ✅ -->
+
+<!-- 🤖 Auto Decision: 2026-12-04 -->
+<!-- 决策: 时钟接缝在引擎侧用「BuildHost 注册 + CreateSessionAsync 自检」两处补齐，而不是让服务各自 new TestTimeProvider -->
+<!-- 原因: TimeProvider 必须单源；引擎容器是 -p/GUI/TUI 的唯一组装点，挂在这里才能覆盖会话主路径，且未设置环境变量时等价于 System -->
+<!-- 替代方案: 只改 CLI 子命令入口（-p 路径永远拿不到测试时钟）；已否决 -->
+<!-- 验证: C0–C4 全 PASS，C4 证明 -p 命中 [CLOCK]；全量 PASS=42 FAIL=0 SKIP=1（D2c 不可注入）✅ -->
 

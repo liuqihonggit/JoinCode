@@ -9,8 +9,8 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 188
-updated: "2026-12-03"
+total: 189
+updated: "2026-12-04"
 
 reason: |
   188 处分为四类，都属「知道的债」而不是「没想到」：
@@ -20,9 +20,10 @@ reason: |
      需要 Options/委托/工厂、生命周期由宿主决定；
   3. 子系统自有 DI 入口（llm/reasoning、services/dream、mcp 等）——
      各自有依赖顺序要求，迁 [Register] 需要先解决顺序声明，留给后续批次；
-  4. 测试接缝（ApplicationBuilder 的 TimeProvider 注册，B-1）——
+  4. 测试接缝（TimeProvider 注册，B-1 + w1 收尾）——
      必须与 IClockService 同处一个组合根，且要能被 JCC_TEST_CLOCK_* 替换，不适合走 [Register]。
-     由 187 抬到 188 即这一条。
+     由 187 抬到 188 是 CLI 桥接容器（ApplicationBuilder）；再由 188 抬到 189 是引擎会话容器
+     （EngineApplicationBuilder），否则 `-p`/GUI/TUI 主路径拿不到测试时钟。
 
 buckets:
   - owner: modules/composition/pipelines/registration
@@ -38,5 +39,5 @@ buckets:
     count: 17
     reason: 子系统自有 DI 入口
   - owner: 其余文件
-    count: 71
+    count: 72
     reason: 见 Scan-ManualServiceRegistrations.py --json 的逐文件明细

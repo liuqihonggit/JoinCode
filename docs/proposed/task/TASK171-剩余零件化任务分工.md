@@ -47,11 +47,11 @@
 
 | 任务 | 提交 | 真机证据（命令 + 输出摘要） | 未覆盖路径 |
 |---|---|---|---|
-| B-1 | | | |
-| B-2 | | | |
-| B-3 | | | |
-| B-4 | | | |
-| B-5 | | | |
+| B-1 | `3724e71ca` | `JCC_DEBUGLOG=1 JCC_TEST_CLOCK_ROLLBACK_MS=3600000 jcc tool tree` → `[CLOCK] wall-rollback count=1 rollbackMs=3600000 activeMs=53`，exit=0；`JUMP_MS=10800000` → `[CLOCK] suspended gapMs=10800000 totalMs=21600058`，exit=0；两者同时 → 无 `active-regressed`、无未处理异常，exit=0；未设置时 `[CLOCK]` 打点 0 条、`-p hi` 仍 exit=10。脚本 `Test-TimeRollback.ps1` 2s 内完成，C0–C3 全 PASS | ① C1「不触发超时/不重复计费」需要真实长任务与计费链路，`tool tree` 不产生计费；② `-p` 主路径不经过 `RunSubCommandAsync` 的自检点，时钟接缝目前只挂在子命令入口；③ `ClockSeam.Current` 的 DI 注册只在 `BuildBridgeGuardServices`，`-p` 用的引擎容器未接入 |
+| B-2 | `d8ce09c5b` | `Test-FaultInjection.ps1`（14s）：D3a `part:query-pipeline:usd-budget-mw` → exit=1 且 stderr 含 `[FAULT] … 'query-pipeline:usd-budget-mw'`；D3b `part:chatinit-pipeline:crash-snapshot-mw` → exit=1，启动期 fail-closed；D3c `part:does-not-exist` → exit=0 不误伤；D3d 未设置 296ms / 已启用未命中 299ms（中位数，容差 300ms） | ① D3b 用的是**启动期管线节点**而非 `service/IFileSystem`：服务侧注入要在生成的服务注册表加一行，生成器不在 B-2 文件边界内；② D3d 是耗时对照而非指令级零开销证明，`FaultInjection.IsEnabled` 的静态布尔判断未做反汇编取证 |
+| B-3 | `fbc4d3db2` | 重复声明：外部 `base.yaml` 的 `llm-providers` 写两条 `anthropic` → `--dump-nodes --verify` exit=1，消息 `[COMPOSE] 消费点 'llm-providers' 内节点 'anthropic' 重复声明（llm-providers:anthropic）`；`Test-SwitchEarlyExit.ps1` 的 B5 由 FAIL 转 PASS。幽灵 partId：`JCC_FAULT_AT=part:chat-pipeline:chat-timing-mwx` → exit=10（不误伤），日志 `[FAULT] 故障注入目标 'chat-pipeline:chat-timing-mwx' 不在当前工厂表（240 个键）；最相似候选: chat-pipeline:chat-timing-mw`；拼错消费点名时退化为 3 个消费点候选 | ① 候选匹配用的是「前缀包含」，不是编辑距离，短名/完全无关的拼写只能给到消费点级候选；② 服务清单 YAML 里的未知 `service/*` 仍靠 `Verify-PartCatalog.py` 静态拦截，启动期候选提示未做（生成器 ID 与目录 ID 口径未统一，同 TASK167 §7.5） |
+| B-4 | `5610e3421` | `resources/composition/services/{housekeeping,telemetry}.yaml` 登记 7 条服务零件；`JCC_DEBUGLOG=1 jcc -p hi` → `[COMPOSE] services loaded=7 files=3 disabled=0 lifetimeOverrides=0 source=embedded`，exit=10；`--dump-nodes --json` → `serviceCount=830`、明细 830 条（与分类前一致）；`Verify-PartCatalog.py` 绿 | ① 只登记 `id`，未逐条写归属/owner（价值低、噪音高）；② 965 处 `[Register]` 仍余 823 条未分类，按域分批推进；③ 未做「分类覆盖率只增不减」门禁（`ServicePartPolicy.Unclassified` 已提供度量口径，尚无脚本消费） |
+| B-5 | （本次文档提交） | `Run-Acceptance.ps1` 全量：`PASS=36 FAIL=0 SKIP=6 → .xxx/logs/acceptance/20261203-233310/summary.md`（122s）；C1–C3、D3a–D3e 全 PASS；B5 PASS | 剩余 6 条 SKIP 均属 A 流：D1/D2a/D2b/D2c/D2d 依赖 A-1 的端点覆盖修复；D4-4 依赖 A-2 的 MockServer 构建与端口占用处置 |
 
 ### 3.1 A 流交付登记（w1 施工后回填）
 

@@ -1,0 +1,12 @@
+# 节点零件绑定 — prompt 域（P1）。
+# 绑定 = 「consumer:node → 实现」，删除一个节点只需删 profile 分片一条 + 本文件一条；
+# 不再需要改 C#（ADR 0178 D2/D4）。type 走 DI 解析，factory 走 INodeFactory 类。
+namespace: JoinCode.Pipelines
+assembly: JoinCode.Pipelines
+parts:
+  - key: prompt-assembly:always-prompt
+    factory: AlwaysPromptNodeFactory
+  - key: prompt-assembly:agent-mode-prompt
+    factory: AgentModePromptNodeFactory
+  - key: prompt-assembly:coordinator-mode-prompt
+    factory: CoordinatorModePromptNodeFactory

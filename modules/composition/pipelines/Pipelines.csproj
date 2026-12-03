@@ -27,6 +27,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- P1（ADR 0178 D2/D4）：节点绑定表在 resources/composition/nodes/*.yaml，
+         由 PartCatalog.Generator 编成本程序集的静态工厂目录（NodeBindingCatalog_JoinCode_Pipelines）。 -->
+    <ProjectReference Include="$(RepoRoot)modules/generators/part_catalog_generator/PartCatalog.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/root.yaml" />
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/nodes/*.yaml" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="JoinCode.Pipelines.Tests" />
     <InternalsVisibleTo Include="JoinCode.Host.Tests" />
     <InternalsVisibleTo Include="JoinCode.Gui.Tests" />

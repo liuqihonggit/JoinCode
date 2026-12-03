@@ -3,22 +3,22 @@
 
 背景（TASK100 S8 / §24）：节点工厂有两份来源，二者边界此前没有机器可判的标记：
 
-  · **显式登记**（`DataDrivenPipelineComposition.BuildLocalNodeFactories()`）——
-    恰好覆盖**实例型**节点（middleware / guard），它们要由运行期解析器造出实例。
-  · **编译期 catalog**（`[NodeFactory]` 标注 → 生成物）——
-    恰好覆盖**声明型**节点（provider / role / capability / command-group），
-    它们由消费点自己读表判定，本来就不该有 DI 实例。
+  · **手写清单**（`DataDrivenPipelineComposition.BuildLocalNodeFactories()`）——
+    P1 之前恰好覆盖**实例型**节点（middleware / guard），它们要由运行期解析器造出实例。
+  · **catalog**（`[NodeFactory]` 标注 + `resources/composition/nodes/*.yaml` 绑定 → 生成物）——
+    P1 之前只覆盖**声明型**节点（provider / role / capability / command-group）。
 
 断裂点 F1：新节点若两处都漏登记，运行期 `ResolveMiddlewares` 过去只记一条 Warning 就
 **静默跳过**该中间件 —— 在安全域等于「少一道守卫」。本门禁把这类漂移变成 CI 红。
 
-本门禁只做结构校验，不做语义判断：
-  1. 每个被 profile 声明的节点都必须有工厂来源（既无显式登记也无 catalog → FAIL）
-  2. 实例型节点（middleware / guard）的来源必须是「显式登记」或「两处都有」
-     —— 只有 catalog 兜底的实例型节点可运行，但必须被列出（提示其工厂是
-     `GetRequiredService<T>()`，DI 未注册时会在运行期 fail-fast）
+P1（ADR 0178 D2 / TASK166 S6）之后格局变了：绑定表迁到 YAML，手写清单恒空，
+**实例型节点也由 catalog 提供工厂**（`type:` → `GetRequiredService<T>()`，
+`factory:` → `INodeFactory`）。于是本门禁的三条判据变成：
+
+  1. 每个被 profile 声明的节点都必须有工厂来源（既无绑定也无 catalog → FAIL）
+  2. 手写清单必须为空 —— 任一节点来源为 `handwritten`/`both` 即 FAIL（双写复发）
   3. 声明型节点（provider / role / capability / command-group）必须在 catalog，
-     且**不得**出现在显式登记里 —— 出现即两份真相（FAIL）
+     且**不得**来自手写清单 —— 出现即两份真相（FAIL）
 
 用法: python non_deliverables_tools/scripts/Verify-NodeFactoryCoverage.py [jcc.exe 路径]
 退出码: 0 全通过 / 1 有漂移。
@@ -77,24 +77,30 @@ def main() -> int:
             contract_of.setdefault((cid, node.get("id", "")), contract)
 
     problems: list[str] = []
-    catalog_only_instances: list[str] = []
+    handwritten: list[str] = []
     stats: dict[str, dict[str, int]] = {}
 
     for key, contract in sorted(contract_of.items()):
         label = f"{key[0]}:{key[1]}"
         source = sources.get(label)
         if source is None:
-            problems.append(f"{label} —— 被 profile 声明，但既无显式登记也无 catalog 工厂（运行期会静默跳过）")
+            problems.append(f"{label} —— 被 profile 声明，但既无 YAML 绑定也无 catalog 工厂（运行期会静默跳过）")
             continue
 
         bucket = stats.setdefault(contract, {})
         bucket[source] = bucket.get(source, 0) + 1
 
+        if source in ("handwritten", "both"):
+            handwritten.append(f"{label}（{source}）")
+
         if contract in INSTANCE_CONTRACTS:
-            if source == "catalog":
-                # 运行期能解析（catalog 兜底），但工厂是 GetRequiredService<T>() 语义，
-                # 与显式登记的参数化工厂不等价 —— 列出而不是放过。
-                catalog_only_instances.append(label)
+            # P1 之后实例型节点与声明型节点同源（YAML 绑定 → catalog），
+            # 唯一要守的线是「不许再回手写清单」。
+            if source != "catalog":
+                problems.append(
+                    f"{label} —— 实例型节点（contract={contract}）来自手写清单；"
+                    "P1 后手写清单必须恒空，双写复发会让「删 YAML 不删代码」静默少装中间件"
+                )
         elif contract in DECLARED_CONTRACTS:
             if source != "catalog":
                 problems.append(
@@ -111,10 +117,17 @@ def main() -> int:
         print(f"  {contract:14s}（{kind}）: {detail}")
     print(f"  合计: {len(contract_of)} 个节点 / {len(sources)} 个工厂键")
 
-    if catalog_only_instances:
-        print("── 仅靠 catalog 兜底的实例型节点（运行期可解析，但工厂语义为 GetRequiredService）──")
-        for label in catalog_only_instances:
-            print(f"  · {label}")
+    instance_total = sum(
+        sum(bucket.values()) for contract, bucket in stats.items() if contract in INSTANCE_CONTRACTS
+    )
+    print(
+        f"  实例型节点 {instance_total} 个，工厂全部来自 YAML 绑定"
+        "（type: → GetRequiredService / factory: → INodeFactory）"
+    )
+
+    if handwritten:
+        print(f"  手写清单残留 {len(handwritten)} 个: {', '.join(handwritten[:10])}"
+              f"{' …' if len(handwritten) > 10 else ''}")
 
     if problems:
         print()
@@ -122,7 +135,7 @@ def main() -> int:
             print(f"[FAIL] {problem}")
         return 1
 
-    print("  [OK] 每个声明节点都有工厂来源，且实例型 / 声明型与来源一一对应")
+    print("  [OK] 每个声明节点都有工厂来源，且手写清单为空（全部来自 YAML 绑定 + catalog）")
     return 0
 
 

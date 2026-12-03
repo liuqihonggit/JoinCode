@@ -1,0 +1,26 @@
+# 节点零件绑定 — preprocess 域（P1）。
+# 绑定 = 「consumer:node → 实现」，删除一个节点只需删 profile 分片一条 + 本文件一条；
+# 不再需要改 C#（ADR 0178 D2/D4）。type 走 DI 解析，factory 走 INodeFactory 类。
+namespace: JoinCode.Pipelines
+assembly: JoinCode.Pipelines
+parts:
+  - key: preprocess-analyze-pipeline:crash-snapshot-mw
+    factory: PreprocessAnalyzeCrashSnapshotNodeFactory
+  - key: preprocess-analyze-pipeline:keyword-injection-mw
+    type: KeywordInjectionMiddleware
+  - key: preprocess-analyze-pipeline:synonym-injection-mw
+    type: SynonymInjectionMiddleware
+  - key: preprocess-prepare-pipeline:crash-snapshot-mw
+    factory: PreprocessPrepareCrashSnapshotNodeFactory
+  - key: preprocess-prepare-pipeline:system-prompt-mw
+    type: SystemPromptMiddleware
+  - key: preprocess-prepare-pipeline:session-start-context-mw
+    type: SessionStartContextMiddleware
+  - key: preprocess-prepare-pipeline:memory-recall-mw
+    type: MemoryRecallMiddleware
+  - key: preprocess-prepare-pipeline:reminder-injection-mw
+    type: ReminderInjectionMiddleware
+  - key: preprocess-prepare-pipeline:tool-listing-injection-mw
+    type: ToolListingInjectionMiddleware
+  - key: preprocess-prepare-pipeline:lsp-diagnostic-mw
+    type: LspDiagnosticMiddleware

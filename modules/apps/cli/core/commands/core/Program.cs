@@ -291,6 +291,9 @@ class Program {
             .ToDictionary(static g => g.Key, static g => g.First().Value, StringComparer.Ordinal);
         var catalogFactories = Core.DependencyInjection.NodeFactoryContribution.Create()
             .Concat(Core.DependencyInjection.NodeFactoryCatalog_Jcc.Create())
+            // P1（ADR 0178）：YAML 绑定（resources/composition/nodes/*.yaml）编译出的静态目录。
+            // 与运行期装配共用同一份来源，避免「诊断看到的」和「运行时装的」又成两份真相。
+            .Concat(Pipelines.NodeFactoryBindings.Create())
             .GroupBy(static kv => kv.Key, StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First().Value, StringComparer.Ordinal);
         var factories = Composition.NodeRegistry.NodeServiceResolver
@@ -401,14 +404,55 @@ class Program {
             FactoryWithoutDeclaration: factoryKeys.Except(declaredKeys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
             DuplicateInExclusiveConsumer: exclusiveDuplicates.Order(StringComparer.Ordinal).ToArray());
 
+        // P0（ADR 0178 D1）：零件目录视图 —— 文本模式与 JSON 模式共用同一份计算，避免两套口径。
+        var serviceParts = Core.DependencyInjection.PartCatalogContribution.Parts
+            .Where(static p => p.Kind == Abstractions.Parts.PartKind.Service)
+            .ToArray();
+        var parkedParts = Core.DependencyInjection.PartsManifest.LoadParked();
+        var fragments = Composition.NodeRegistry.NodeProfileLoader.DescribeFragments(
+            fileSystem: new IO.FileSystem.PhysicalFileSystem());
+
+        // 启动打点（TASK165 S4）：JCC_DEBUGLOG=1 时可见，真机取证按此行核对目录规模。
+        Diag.WriteLine(
+            $"{Abstractions.Parts.PartDiagTags.PartCatalog} nodes={factoryKeys.Count} services={serviceParts.Length} " +
+            $"parked={parkedParts.Count} fragments={fragments.Count}");
+
         if (json) {
-            var report = new NodeDumpReportDto(
-                registry.NodeCount,
-                consumerReports.Count,
-                consumerReports.ToArray(),
-                verification,
-                factorySources);
-            Cli.TerminalHelper.WriteLine(System.Text.Json.JsonSerializer.Serialize(report, NodeDumpJsonContext.Default.NodeDumpReportDto));
+            var handwrittenCount = manualFactories.Keys.Count();
+            var catalogCount = catalogFactories.Keys.Count();
+            var bothCount = manualFactories.Keys.Intersect(catalogFactories.Keys, StringComparer.Ordinal).Count();
+
+            // 契约分布与文本模式共用同一份 contractCounts，避免「文本说的」与「JSON 说的」两套口径。
+            var byKind = contractCounts
+                .GroupBy(static kv => PartKindName(kv.Key), StringComparer.Ordinal)
+                .ToDictionary(static g => g.Key, static g => g.Sum(static kv => kv.Value), StringComparer.Ordinal);
+
+            var report = new NodeDumpExtendedDto(
+                Schema: 1,
+                NodeCount: registry.NodeCount,
+                ConsumerCount: consumerReports.Count,
+                Consumers: consumerReports.ToArray(),
+                Verification: verification,
+                FactorySources: factorySources,
+                Parts: new NodeDumpPartsDto(
+                    NodeCount: factoryKeys.Count,
+                    ServiceCount: serviceParts.Length,
+                    ByKind: byKind,
+                    FactorySources: new NodeDumpFactorySourcesDto(handwrittenCount, catalogCount, bothCount),
+                    Services: serviceParts
+                        .Select(static p => new NodeDumpServiceDto(
+                            p.Id,
+                            p.Lifetime.ToString(),
+                            p.ImplementationType.FullName ?? p.ImplementationType.Name,
+                            p.SourceFile))
+                        .ToArray()),
+                Parked: parkedParts
+                    .Select(static p => new NodeDumpParkedDto(p.Id, p.Reason, p.Adr, p.Owner, p.Expires))
+                    .ToArray(),
+                Fragments: fragments
+                    .Select(static f => new NodeDumpFragmentDto(f.Profile, f.File, f.Consumers))
+                    .ToArray());
+            Cli.TerminalHelper.WriteLine(System.Text.Json.JsonSerializer.Serialize(report, NodeDumpExtendedJsonContext.Default.NodeDumpExtendedDto));
             return verify && !verification.IsConsistent ? 1 : 0;
         }
 
@@ -432,6 +476,25 @@ class Program {
     /// <summary>一致性违规列表格式化 — 空列表输出 [OK]。</summary>
     private static string FormatViolations(string[] items) =>
         items.Length == 0 ? "[OK] none" : $"[FAIL] {string.Join(", ", items)}";
+
+    /// <summary>
+    /// 契约字符串 → 零件种类名（<c>byKind</c> 段的键）。
+    /// <para>
+    /// 用 <see cref="Abstractions.Parts.PartKind"/> 的名字而不是自己另起一套短名：
+    /// 门禁与源码共用同一份词表，避免 <c>command-group</c>/<c>commandgroup</c> 这类拼写分叉。
+    /// </para>
+    /// </summary>
+    /// <param name="contract">消费点契约（middleware/guard/provider/role/capability/command-group）。</param>
+    /// <returns>零件种类名。</returns>
+    private static string PartKindName(string contract) => contract switch {
+        Abstractions.Composition.Profile.NodeContract.Middleware => nameof(Abstractions.Parts.PartKind.Middleware),
+        Abstractions.Composition.Profile.NodeContract.Guard => nameof(Abstractions.Parts.PartKind.Guard),
+        Abstractions.Composition.Profile.NodeContract.Provider => nameof(Abstractions.Parts.PartKind.Provider),
+        Abstractions.Composition.Profile.NodeContract.Role => nameof(Abstractions.Parts.PartKind.Role),
+        Abstractions.Composition.Profile.NodeContract.Capability => nameof(Abstractions.Parts.PartKind.Capability),
+        Abstractions.Composition.Profile.NodeContract.CommandGroup => nameof(Abstractions.Parts.PartKind.CommandGroup),
+        _ => contract
+    };
 
     /// <summary>TASK098 融合自检辅助：从 profile 读限流阈值，读不到给占位符。</summary>
     private static void FusionMax(Abstractions.Composition.Profile.ResolvedProfile profile, out string value) {

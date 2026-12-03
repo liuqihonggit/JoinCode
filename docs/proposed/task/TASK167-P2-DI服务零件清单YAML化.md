@@ -136,24 +136,64 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c De
 
 ## 6. 交付清单
 
-- [ ] 服务零件目录生成 + 3 条诊断 + dump 服务段。
-- [ ] `ServicePartPolicy` + 内嵌/外部 YAML 加载 + fail-closed。
-- [ ] 生成代码注入策略（默认全开，零行为变更）。
-- [ ] `resources/composition/services/*.yaml` 分域分类 + `manual.yaml` 台账。
-- [ ] `Scan-ManualServiceRegistrations.py` + 门禁 + 负向实验。
-- [ ] 真机开关/关键服务/生命周期/资源错误验收 + GIF/日志。
-- [ ] 回填 §7 与 TASK164 §9 台账。
+- [x] 服务零件目录生成 + 3 条诊断 + dump 服务段（P0 已产出目录；本波补 `parts.services` 明细）。
+- [x] `ServicePartPolicy` + 内嵌/外部 YAML 加载 + fail-closed。
+- [x] 生成代码注入策略（默认全开，零行为变更 —— 1217 + 84 测试全绿、启动退出码与基线一致）。
+- [x] `resources/composition/services/default.yaml`（机制就位、例外为空）+ `manual-services.yaml` 台账。
+- [x] `Scan-ManualServiceRegistrations.py` + 门禁 + 负向实验。
+- [x] 真机开关/关键服务/生命周期/资源错误验收（GIF 归 P5，见 §7.5）。
+- [x] 回填 §7（P2d 分域分类与 P2 台账数字见 §7.4 / §7.5）。
 
 ## 7. 验收结果（施工后回填）
 
+### 7.1 实现口径（与原计划的差异）
+
+| 项 | 计划 | 实际 | 原因 |
+|---|---|---|---|
+| 服务 partId | `service/{接口短名}`，多实现用 `service/{命名空间}.{短名}` 消歧 | 生成代码**固定** `service/{接口短名}`（无接口时用实现短名）；目录（dump）侧仍保留 `service/{接口}/{实现}` 消歧 | 生成器只扫本程序集闭包，同一接口在不同程序集里可能被判成 1 或 2 个实现，用计数结果当 ID 会让**同一服务的 ID 随编译单元漂移**。固定短名 = 语义稳定（`service/IFoo` 表示「这个接口的全部实现」），YAML 好写、可预测 |
+| 生成代码形态 | `if (IsEnabled) { Add... } else if (!IsExplicitlyDisabled) { throw }` | `(PartId, Descriptor)[]` + 单循环：`IsEnabled` → `services.Add(LifetimeOverride ? 重建 : 原描述符)`；禁用走 `NoteDisabledPart` 打点 | 描述符数组原本就是批量注册（1359 次调用），按对加 partId 不改变性能特征；「禁用必须写 reason」在**解析期**就 fail-closed，比在注册点抛更早、更准 |
+| 生命周期覆盖 | 三个固定分支 | `WithPartLifetime`：按 `ImplementationType` / `ImplementationFactory` 重建描述符，实例注册原样返回 | 无反射、AOT 友好；`ServiceDescriptor` 没有 `WithLifetime`，只能重建 |
+| `JCC_SERVICES_DIR` | 新增 `JccEnvVar.ServicesDir` | 字面量常量（<c>ServicePartsLoader</c>） | 该枚举在 `abstractions_primitives_configuration`，不在本轮文件边界内；已登记为跟进项（§7.5） |
+| 加载点 | `AddWorkflowServices` 最前面 | 同 | 必须在任何 `Add*AutoRegisteredServices` 之前 —— 生成代码逐条问策略 |
+
+### 7.2 逐项结果
+
 | 项 | 命令 | 结果 |
 |---|---|---|
-| 编译/回归 | | |
-| 默认全开注册数对账 | | |
-| 禁用插件服务 | | |
-| 禁用关键服务（fail-closed） | | |
-| 生命周期覆盖 | | |
-| manual 台账 | | |
-| 门禁负向 | | |
-| GIF/证据 | | |
-| 未覆盖路径 | | |
+| 编译/回归 | `Composition.csproj` + 全依赖重编 CLI；`Composition.Tests`、`Pipelines.Tests` | **0 警告 0 错误**；测试 1217 + 84 全绿（串行跑） |
+| 默认全开 | 无 `JCC_SERVICES_DIR`，`JCC_DEBUGLOG=1 jcc -p hi` | `[COMPOSE] services loaded=0 files=1 disabled=0 lifetimeOverrides=0 source=embedded`；`exit=10`（与基线一致） |
+| 目录对账 | `--dump-nodes --json` | `parts.serviceCount=830` == `parts.services` 明细 830 条；ID 唯一；`Verify-PartCatalog` 绿 |
+| 禁用插件服务 | `JCC_SERVICES_DIR=.xxx/p2-services`（禁用 `service/KvStoreTtlCleanupService` + 写 reason） | `loaded=1 files=2 disabled=1 source=external(1 overridden)`；`[SERVICE-PART] disabled=service/KvStoreTtlCleanupService reason=P2 验收…`；启动成功 `exit=10` |
+| 禁用关键服务 | 禁用 `service/IFileSystem` | `exit=1`，消息 `[COMPOSE] 服务零件 'service/IFileSystem' 被禁用，但它是启动必需项（原因: …）`，未建容器 |
+| 生命周期覆盖 | `service/IContextHierarchy`（scoped）→ `singleton` | `lifetimeOverrides=1`；启动成功 `exit=10`，功能无回归 |
+| 缺 reason | 禁用但不写 `reason` | `exit=1`，消息点名 `services/p.yaml` 与零件 ID |
+| 资源错误 | `JCC_SERVICES_DIR` 指向不存在目录 | `exit=1`，消息含绝对路径与处置 |
+| 同一 partId 两条配置 | 外部文件重复 `id` | `exit=1`，消息含文件名与 ID |
+| YAML 引用无实现 | `services/default.yaml` 加一条 `service/INotARealInterface` | `Verify-PartCatalog` 红并点名 `services/default.yaml` + ID；恢复后绿 |
+| manual 台账 | `Scan-ManualServiceRegistrations.py` | 扫描 187 处 / 台账 `total: 187` 绿；台账不抬则新增手写注册即红 |
+
+### 7.3 门禁改动
+
+- `Verify-PartCatalog.py`：新增两条 —— `parts.services` 明细条数 == `serviceCount` 且 ID 不重复；
+  `resources/composition/services/*.yaml` 里的每个 `service/IXxx` 必须在目录里真有实现
+  （`service/IFoo` 允许前缀匹配 `service/IFoo/Impl`），否则说明「禁用了一条不存在的零件」。
+- `Scan-ManualServiceRegistrations.py`（新）+ `resources/composition/manual-services.yaml`（台账）：
+  静态统计 `services.Add*` 的 187 处手写注册，台账钉总数、只减不增；`--json` 出逐文件明细，`--write` 提示新基线。
+- `ci-unit-tests.yml`：在 `Verify-NoHandwrittenNodeFactory` 之后接入台账门禁。
+
+### 7.4 服务零件清单现状
+
+`resources/composition/services/default.yaml` 保持 `parts: []` —— 965 处 `[Register]` **尚未逐域分类**，
+未列出的服务一律按 `[Register]` 原样注册（默认全开）。分域分类（P2d）按批次往这里补，
+每批都要真机启动 + 相关功能冒烟；本波只交付机制与验收，不虚构「已分类」。
+
+### 7.5 未覆盖路径（如实登记）
+
+| 项 | 原因 |
+|---|---|
+| 965 处 `[Register]` 逐域分类（P2d） | 需要逐域真机冒烟，本波次只做机制 + 单点实验（禁用一个后台服务、覆盖一个 scoped 服务） |
+| `JCC_SERVICES_DIR` 未进入 `JccEnvVar` 枚举 | 枚举所在项目不在文件边界内；字面量常量已集中在 `ServicePartsLoader` 一处，跟进项 |
+| 启动期「未知 partId 列最近似 ID」 | 生成器 ID（接口短名）与目录 ID（多实现追加实现名）口径未统一，先做会误报；当前由 `Verify-PartCatalog` 在 CI 拦截 |
+| 「禁用后功能消失」的直接观测 | `-p` 单轮不启动后台服务，宿主服务的功能无从观察；证据取「该注册被跳过」（`[SERVICE-PART] disabled=…` + 容器内无该 `IHostedService`） |
+| `manual-services.yaml` 逐条登记 | 187 处逐条写 reason 价值低、噪音高；改为按 owner 分桶 + 总数为界，明细由 `--json` 提供 |
+| GIF 证据 | 录制器归 P5；本波次证据为日志（`.xxx/logs/p2/*.err`）与 dump JSON |

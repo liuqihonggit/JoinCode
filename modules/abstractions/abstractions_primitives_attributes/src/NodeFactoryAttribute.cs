@@ -25,6 +25,17 @@ public sealed class NodeFactoryAttribute : Attribute {
     /// <summary>节点 ID（kebab-case，如 soft-sandbox-provider）。</summary>
     public string NodeId { get; }
 
+    /// <summary>
+    /// 参数化工厂类型 — 设置后生成器改为 <c>sp =&gt; new {Factory}().Create(sp)</c>，
+    /// 未设置（默认）仍按 <c>sp.GetRequiredService&lt;{被标注类型}&gt;()</c> 解析。
+    /// <para>
+    /// ADR 0178 D4：泛型实现（<c>CrashSnapshotMiddleware&lt;TContext&gt;</c>、限流/重试/超时）
+    /// 与「同一类型在不同消费点参数不同」的节点无法靠 DI 直接解析，必须由小工厂类承载参数。
+    /// 工厂类实现 <see cref="Parts.INodeFactory"/>、可无参构造，标注写在**工厂类**上。
+    /// </para>
+    /// </summary>
+    public Type? Factory { get; set; }
+
     /// <summary>构造节点工厂标注。</summary>
     /// <param name="consumer">消费点 ID。</param>
     /// <param name="nodeId">节点 ID（kebab-case）。</param>

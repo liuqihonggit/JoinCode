@@ -46,10 +46,27 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="$(RepoRoot)resources/profiles/base.yaml" LogicalName="JoinCode.Composition.Profiles.base.yaml" />
-    <EmbeddedResource Include="$(RepoRoot)resources/profiles/headless.yaml" LogicalName="JoinCode.Composition.Profiles.headless.yaml" />
-    <EmbeddedResource Include="$(RepoRoot)resources/profiles/sdk.yaml" LogicalName="JoinCode.Composition.Profiles.sdk.yaml" />
-    <EmbeddedResource Include="$(RepoRoot)resources/profiles/ci.yaml" LogicalName="JoinCode.Composition.Profiles.ci.yaml" />
+    <!-- P0（ADR 0178 D2）：profile 通配内嵌 —— 顶层 profile + 按域分片同一条规则。
+         %(RecursiveDir) 在 Windows 上带反斜杠，NodeProfileLoader.IndexProfileResources 负责归一化成正斜杠相对路径。
+         旧写法是 4 条显式 EmbeddedResource，新增分片必须记得来改；改成通配后「加文件即加分片」。 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/profiles/**/*.yaml"
+                      LogicalName="JoinCode.Composition.Profiles.%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- 装配根清单与停放台账：运行时只读展示（dump-nodes 的 parked/fragments 段），不参与装配决策。 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/composition/root.yaml" LogicalName="JoinCode.Composition.Manifests.root.yaml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/composition/parked.yaml" LogicalName="JoinCode.Composition.Manifests.parked.yaml" />
+    <!-- 服务零件清单（ADR 0178 D5）：默认全开，YAML 只写例外。通配登记，加文件即生效；
+         外部覆盖走 JCC_SERVICES_DIR（同名整体替换、新名新增）。 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/composition/services/**/*.yaml"
+                      LogicalName="JoinCode.Composition.Services.%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 零件目录生成器：把 [NodeFactory]/[Register] 聚合为静态 PartDescriptor 清单（ADR 0178 D1）。
+         契约映射来自 root.yaml（AdditionalFiles，编译期读取）。 -->
+    <ProjectReference Include="$(RepoRoot)modules/generators/part_catalog_generator/PartCatalog.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/root.yaml" />
+    <!-- 零件目录（属性扫描）只在本程序集产出：它是唯一拥有最宽编译闭包的宿主。 -->
+    <CompilerVisibleProperty Include="JccPartCatalogScan" />
   </ItemGroup>
 
   <ItemGroup>
@@ -90,6 +107,7 @@
   </ItemGroup>
   <PropertyGroup>
     <JccApiVisibility>public</JccApiVisibility>
+    <JccPartCatalogScan>true</JccPartCatalogScan>
   </PropertyGroup>
 
 </Project>

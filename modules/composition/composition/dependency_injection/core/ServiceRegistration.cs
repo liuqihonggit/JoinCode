@@ -9,6 +9,11 @@ public static partial class ServiceRegistration {
     /// <param name="config">工作流配置根对象。</param>
     /// <returns>已注册服务的 <see cref="IServiceCollection"/> 实例。</returns>
     public static IServiceCollection AddWorkflowServices(this IServiceCollection services, WorkflowConfig config) {
+        // ADR 0178 D5（TASK167）：服务零件清单必须在任何 Add*AutoRegisteredServices 之前加载 ——
+        // 生成代码逐条问 ServicePartPolicy.IsEnabled，未加载时恒 true（默认全开）。
+        // 放在最前面而不是各 Add* 里：一份清单只读一次，且「禁用启动必需服务」要在建容器前 fail-closed。
+        ServicePartsLoader.LoadAndApply();
+
         services.AddSingleton(config);
         services.AddSingleton(Options.Create(config));
         services.AddSingleton(config.Provider);

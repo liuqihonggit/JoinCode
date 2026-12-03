@@ -1,0 +1,88 @@
+# 归属: P1    契约: middleware
+# 来源: P0 从 resources/profiles/base.yaml 按域拆出；内容零改动，只移动。
+# 并行纪律: 只改自己归属的分片；同一 consumer:node 不得跨分片重复（loader fail-closed）。
+consumers:
+  chat-pipeline:
+    nodes:
+      - id: stream-crash-snapshot-mw
+        priority: 50
+      - id: stream-rate-limit-mw
+        priority: 100
+        config:
+          max-requests: 30
+          window-seconds: 60
+          # G4 metadata 保留命名空间（业务 config 不得占用 meta. 前缀）：
+          # 随 Profile 的 excludes/includes/overrides 一起继承合并，--dump-nodes 真机可见。
+          meta.version: "2.1.0"
+          meta.dependencies: config-key-registry
+          meta.capabilities: rate-limit,audit
+          meta.required-capabilities: config-key-registry
+      - id: chat-error-handling-mw
+        priority: 150
+      - id: chat-timing-mw
+        priority: 200
+      - id: token-budget-mw
+        priority: 250
+      - id: modality-validation-mw
+        priority: 300
+      - id: audit-log-mw
+        priority: 350
+      - id: transcript-persist-mw
+        priority: 400
+      - id: pre-chat-mw
+        priority: 450
+      - id: query-loop-mw
+        priority: 500
+      - id: loop-intervention-mw
+        priority: 550
+      - id: process-usage-mw
+        priority: 600
+      - id: cleanup-injections-mw
+        priority: 650
+      - id: save-context-mw
+        priority: 700
+
+  chatinit-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: ChatInit
+      - id: context-load-mw
+        priority: 100
+      - id: cost-restore-mw
+        priority: 200
+      - id: config-change-start-mw
+        priority: 300
+      - id: session-start-hook-mw
+        priority: 400
+
+  chatadmin-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: ChatAdmin
+      - id: session-admin-mw
+        priority: 100
+      - id: session-save-mw
+        priority: 200
+
+  compact-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Compact
+      - id: compact-hook-mw
+        priority: 100
+      - id: compact-telemetry-mw
+        priority: 200
+      - id: context-collapse-mw
+        priority: 300
+      - id: microcompact-mw
+        priority: 400
+      - id: session-memory-compact-mw
+        priority: 500
+      - id: reactive-compact-mw
+        priority: 600

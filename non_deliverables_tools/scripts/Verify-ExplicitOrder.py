@@ -22,6 +22,10 @@ import tempfile
 REPO = pathlib.Path(__file__).resolve().parents[2]
 JCC = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "artifacts/bin/JoinCode/Debug/net10.0/jcc.exe"
 COMMAND_TIMEOUT_SECONDS = 12
+# 首次执行刚构建出的 jcc 时，Windows Defender 扫描 + JIT 冷启动会让 `prompt` 超过 12s，
+# 超时后输出为空，会被误判成「段落顺序漂移」（CI 上已复现）。首条命令单独给宽限，
+# 后续命令走常规 12s —— 真正的挂起仍会被第二条命令的时限暴露。
+WARMUP_TIMEOUT_SECONDS = 60
 
 
 def yaml_names(path: pathlib.Path) -> list[str]:
@@ -87,8 +91,8 @@ def is_subsequence(actual: list[str], expected: list[str]) -> bool:
     return all(any(name == candidate for candidate in it) for name in actual)
 
 
-def run(args: list[str]) -> str:
-    """跑 jcc 子命令，最多 12 秒；超时尽力连同子进程树一起终止。
+def run(args: list[str], timeout_seconds: int = COMMAND_TIMEOUT_SECONDS) -> str:
+    """跑 jcc 子命令，默认最多 12 秒；超时尽力连同子进程树一起终止。
 
     `-p hi` 的真实耗时取决于 LLM 是否可达，但 `[MODULE] ... start` 在启动阶段打完，
     超时后仍用已产出输出比对顺序。Windows 上 jcc 会拉起 Hub，若用管道捕获输出，
@@ -104,7 +108,7 @@ def run(args: list[str]) -> str:
             env=env,
             start_new_session=os.name != "nt")
         try:
-            proc.wait(timeout=COMMAND_TIMEOUT_SECONDS)
+            proc.wait(timeout=timeout_seconds)
         except subprocess.TimeoutExpired:
             if os.name == "nt":
                 subprocess.run(
@@ -116,7 +120,7 @@ def run(args: list[str]) -> str:
             else:
                 os.killpg(proc.pid, signal.SIGKILL)
             proc.wait()
-            print(f"  ! 子命令超时（jcc {' '.join(args)}，{COMMAND_TIMEOUT_SECONDS}s）—— 通常是 LLM 不可达仍在重试，不是顺序漂移", file=sys.stderr)
+            print(f"  ! 子命令超时（jcc {' '.join(args)}，{timeout_seconds}s）—— 通常是 LLM 不可达仍在重试，不是顺序漂移", file=sys.stderr)
         capture.seek(0)
         return capture.read().decode("utf-8", "replace")
 
@@ -131,7 +135,7 @@ def main() -> int:
     cli_assembly, expected_modules = profiles.get("cli", ("", []))
     gui_assembly, gui_modules = profiles.get("gui", ("", []))
 
-    prompt_out = run(["prompt"])
+    prompt_out = run(["prompt"], WARMUP_TIMEOUT_SECONDS)
     actual_sections = re.findall(r"^\s+([A-Za-z_][\w]*)\s+(?:缓存|动态)\s+\d+", prompt_out, re.M)
 
     debug_out = run(["--debuglog", "-p", "hi"])

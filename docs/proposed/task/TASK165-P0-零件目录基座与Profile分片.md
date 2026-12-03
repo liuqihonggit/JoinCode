@@ -224,12 +224,66 @@ python non_deliverables_tools/scripts/Verify-ParkedParts.py
 
 ## 6. 验收结果（施工后回填）
 
+> 施工分支：`part/a-20261203`（工作树 `../w1-a-20261203`，起点 `d142601eb`）。
+> 全部证据在 `.xxx/logs/p0/`（该目录在 .gitignore 内，不随提交分发）。
+
 | 项 | 命令 | 结果 |
 |---|---|---|
-| 编译 | | |
-| 节点对账 | | |
-| 分片解析 | | |
-| 门禁（含负向） | | |
-| 真机 | | |
-| GIF/证据 | | |
-| 未覆盖路径 | | |
+| 编译 | `dotnet build modules/generators/part_catalog_generator/PartCatalog.Generator.csproj -c Debug`<br>`dotnet build modules/composition/composition/Composition.csproj -c Debug`<br>`dotnet build modules/apps/cli/JoinCode.csproj -c Debug` | 三处均 `已成功生成`，0 警告 0 错误 |
+| 节点对账 | `jcc.exe --dump-nodes --json > .xxx/logs/p0/p0-nodes.json` | `nodeCount=258`、`consumerCount=120`；与改动前基线 `.xxx/logs/p0/baseline-nodes.json` 的**旧五个字段逐字节一致**（脚本 `json.dumps(sort_keys=True)` 对比：`旧字段完全一致: True`，新增字段仅 `schema/parts/parked/fragments`） |
+| 契约分布 | 同上 `parts.byKind` | `Middleware=84, Guard=12, Provider=8, Capability=8, Role=4, CommandGroup=4`，与 TASK164 §3 基线完全一致 |
+| 工厂来源 | 同上 `parts.factorySources` | `{handwritten: 200, catalog: 58, both: 0}`（P0 只观测不改动；P1 目标 handwritten=0） |
+| 零件目录规模 | 同上 `parts.serviceCount` | `830`（Composition 闭包内 `[Register]` 服务数；闭包外的域由各自程序集持有，P2 再收口） |
+| 分片解析 | `jcc.exe --profile ci\|headless\|sdk --dump-nodes --json` | 4 个 profile 全部解析成功，均 `nodeCount=258 / consumerCount=120`；打点 `[PROFILE-FRAGMENT] profile=base fragments=10 nodes=258` |
+| 门禁（正向） | `Verify-ProfileFragments.py` / `Verify-PartCatalog.py` / `Verify-ParkedParts.py` / 既有 `Verify-NodeConsistency.py` | 四道全绿：`profile=4 分片=10 consumer=30`；`nodes=258 services=830 consumers=120`；`entries=0 baseline=0`；既有门禁 `258 节点 / 120 消费点` |
+| 门禁（负向） | 见下方「负向实验」 | 4 项全部按预期变红并指名文件/键，恢复后回绿 |
+| 真机 A1/A2 | `JCC_DEBUGLOG=1 jcc.exe -p "hi"`（60s 看门狗） | `exit=10`（与改动前基线一致，无 key 的既有退出码），耗时 `5184ms`，未触发超时 |
+| 真机顺序零变化 | `[ORDER] middleware` 逐行 diff | 16 行 `[ORDER]` 与改动前基线 `.xxx/logs/p0/baseline-order.txt` **完全一致**（`diff` 无输出） |
+| 埋点 | `JCC_DEBUGLOG=1` | `[PROFILE-FRAGMENT] profile=base fragments=10 nodes=258`；`[PART-CATALOG] nodes=258 services=830 parked=0 fragments=10`；`[PARKED] parked=0` |
+| 故障注入接缝 | `JCC_FAULT_AT=part:chat-pipeline:chat-timing-mw jcc.exe -p hi` | `exit=1`，日志含 `[FAULT] 故障注入命中零件 'chat-pipeline:chat-timing-mw'`，无半装配（进程直接失败退出） |
+| GIF/证据 | — | **未录制**：录制器属 P5（`Record-RunGif.ps1` 尚未交付）。等价证据：`.xxx/logs/p0/a1-run.err`（完整启动日志）+ `.xxx/logs/p0/baseline-order.txt` / `.xxx/logs/p0/p0-order.txt`（逐行顺序对账） |
+| 未覆盖路径 | 详见下表 | 6 项，均写明原因 |
+
+### 6.1 负向实验（故意破坏 → 红 → 恢复 → 绿）
+
+| # | 破坏方式 | 期望 | 实测 |
+|---|---|---|---|
+| 1 | 删掉 `base/query.yaml` 里 `query-token-budget-mw` 一条声明，重编译后 dump | 门禁报「工厂无声明」 | `[FAIL] 工厂无声明: 1 项 —— query-pipeline:query-token-budget-mw`，退出码 1；恢复后 `[OK]` |
+| 2 | 在 `base/web.yaml` 追加一个 `chat-pipeline: chat-timing-mw` 块（跨分片重复） | 分片门禁红 | `[FAIL] 节点重复声明: 'chat-pipeline:chat-timing-mw' 同时出现在 'base/chat.yaml' 与 'base/web.yaml'`；恢复后 `[OK]` |
+| 3 | 外部 profile（`JCC_PROFILE_DIR`）让 `includes-files` 指向不存在的分片 | 启动 fail-closed 且指出路径 | `exit=1`，`[PROFILE-FRAGMENT] 分片不存在: 'base/no-such-fragment.yaml'` |
+| 4 | 外部 profile 在自己的 `consumers` 里重复声明 `chat-pipeline:chat-timing-mw`（与内嵌分片撞车） | 启动 fail-closed 且指出两处来源 | `exit=1`，`[PROFILE-FRAGMENT] 节点重复声明: 'chat-pipeline:chat-timing-mw' 同时出现在 '...profiles-neg2\base.yaml' 与 'base/chat.yaml'` |
+| 5 | 停放台账加一条缺 `adr` 的条目 / 加一条合规条目（超基线） | 两次都红 | 缺字段：`[FAIL] 停放零件 'service/IFoo' 缺少 adr`；补全后：`[FAIL] 停放数量 1 超过基线 0`；恢复后 `[OK]` |
+
+### 6.2 未覆盖路径与原因
+
+| 项 | 原因 |
+|---|---|
+| B5（同一互斥消费点声明两个 provider → 启动失败） | **判据当前不可构造**：`NodeProfileResolver` 合并 `inherits`/`includes`/`consumers` 时一律按 `id` 建字典去重，同一 `consumer:node` 无法在解析结果里出现两次；而 `provider` 契约本就允许多个**不同 id**（`sandbox-providers` 自己就声明 4 个）。引入启动期互斥 fail-fast 属行为变更，不在 P0 范围（P0 = 零行为变更）。建议在 P3/P5 单独立项。 |
+| C1/C2/C3（时间回拨） | 归 P5（`TestTimeProvider` 与 `[CLOCK]` 打点未交付），本波无开关可拉。 |
+| A3（连续启动/退出 50 次）、A4（启动即中断）、A5（极小终端） | 归 P5 的循环 harness；P0 只做 A1/A2 单次取证。 |
+| D2（mock 500/畸形 JSON/超时） | 需 MockServer harness（P5），P0 未改网络路径。 |
+| GIF 录制 | 录制器 `Record-RunGif.ps1` 属 P5 交付；本波用完整日志 + 逐行顺序 diff 作等价证据（路径见上表）。 |
+
+### 6.3 与 TASK164 §2 冻结签名的差异（需 B/P1–P5 知悉）
+
+1. `IPartCatalog.TryGet` 的输出参数实现为 `[NotNullWhen(true)] out PartDescriptor?`，其余签名与 TASK164 §2 逐字一致。
+   原因：仓库启用可空引用类型 + `JCC11003` 禁止 `!` 抑制，`out PartDescriptor`（非可空）在「未命中返回 null」的语义下只能用抑制运算符实现。
+   调用写法不变（`if (catalog.TryGet(id, out var part))`）。
+2. `PartDescriptor` 字段与顺序完全按 TASK164 §2 冻结，无增减。
+3. `INodeFactory` 与 `NodeFactoryAttribute.Factory` 按 §S1 冻结：`Factory` 为可选属性（`Type?`），未设置时生成器行为与现有 58 处完全一致（`sp.GetRequiredService<T>()`）。
+
+### 6.4 实现口径说明（供后续流对账）
+
+- **服务零件 ID**：`service/{接口短名}`；同一接口在同一编译单元内有多个实现时，自动拉长为 `service/{接口短名}/{实现短名}`（实测 `IAgentRoleNode` 8 个实现、`IAgentToolMiddleware` 5 个实现等）。这是 TASK167 §2.1「短名撞车要消歧」的具体落地。
+- **节点零件 ID**：`{consumer}:{nodeId}`（与 profile 声明键一致，迁移期不引入第二套 ID）。
+- **dump 字段位置**：顶层 `factorySources` 已被 TASK100 的「逐键来源表」占用，若改成聚合计数会直接破坏 `Verify-NodeConsistency.py`。故聚合计数放在 `parts.factorySources = {handwritten, catalog, both}`，顶层 `factorySources` 原样保留（`只增不改` 的唯一自洽解）。
+- **profile 分片嵌入**：`Composition.csproj` 改为 `resources/profiles/**/*.yaml` 通配 + `%(RecursiveDir)` 逻辑名；`NodeProfileLoader.IndexProfileResources` 把逻辑名归一化成正斜杠相对路径（Windows 的 `%(RecursiveDir)` 带反斜杠）。
+- **外部覆盖语义**：外部 `JCC_PROFILE_DIR` 仍按文件名整体覆盖顶层 profile；其 `includes-files` 先按相对路径在外部目录找（同名分片整体覆盖），找不到回落内嵌。**新增能力**：外部目录可以只放一个分片文件来覆盖内嵌分片，不必整份 profile 重写。
+- **故障注入接缝**：`FaultInjection.ThrowIfTargeted(partId)` 由 P0 提供最小可用实现（`abstractions_primitives_attributes/src/parts/FaultInjection.cs`，签名冻结），调用点在 `NodeServiceResolver.TryResolve`（唯一解析入口）。P5/B 接管语义增强时保持签名不变即可。
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策: P1 的「185 处 F() → [NodeFactory]」采用「YAML 节点绑定 + 生成器」而非逐个实现类打标注 -->
+<!-- 原因: 用户给定的文件边界只允许改 modules/composition|generators|abstractions_primitives_attributes，185 处实现类分布在 modules/apps、modules/cognition、modules/guard 等被禁止修改的目录；此外 ADR 0178 D2 的终局是「YAML 是唯一组合声明」，绑定表放数据里比逐个类标注更接近终局 -->
+<!-- 替代方案: 在每个实现类上加 [NodeFactory]（TASK166 S2 原文）—— 违反文件边界，且与「删一个节点只改 YAML」目标不一致，故不采用；待所有权开放后再收敛为标注 -->
+<!-- 验证: P1 阶段实施（P0 仅冻结 INodeFactory/Fatory 支持） -->
+

@@ -83,14 +83,6 @@ public static partial class DataDrivenPipelineComposition {
             [QueryRateLimitNodeId] = (sp, profile) => CreateRateLimit<QueryMiddlewareContext>(sp, QueryConsumerId, QueryRateLimitNodeId, 60, 60, profile),
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
-    /// <summary>登记可由节点目录解析的默认工厂；实际查询装配显式传入目标 profile。</summary>
-    private static IEnumerable<KeyValuePair<string, Func<IServiceProvider, object>>> BuildQueryParameterFactories() {
-        foreach (var (nodeId, create) in QueryParameterFactories) {
-            yield return F(NodeServiceResolver.CombineKey(QueryConsumerId, nodeId),
-                sp => create(sp, sp.GetRequiredService<IProfileManager>().Current));
-        }
-    }
-
     /// <summary>组装查询链，并在 profile 切换时原子重建中间件委托，不替换引擎。</summary>
     private static MiddlewarePipeline<QueryMiddlewareContext> BuildQueryPipeline(IServiceProvider sp) {
         var manager = sp.GetRequiredService<IProfileManager>();
@@ -219,7 +211,7 @@ public static partial class DataDrivenPipelineComposition {
                 // 在安全域等于「少一道守卫」，现象是放行而非报错，最难查。
                 // 现在升级为 fail-fast：消息里给出 consumer:nodeId 与期望类型，直接指向 profile 声明。
                 var message =
-                    $"中间件装配失败: consumer='{consumerId}', node='{nodeEntry.Id}', " +
+                    $"{JoinCode.Abstractions.Parts.PartDiagTags.Compose} 中间件装配失败: consumer='{consumerId}', node='{nodeEntry.Id}', " +
                     $"期望类型='{typeof(TMiddleware).Name}' — NodeServiceResolver 找不到匹配工厂。" +
                     "该节点已被 profile 声明但无法实例化（多半是新增 [NodeFactory] 后漏了运行期工厂，" +
                     "或工厂返回的类型与消费点期望不符）。";
@@ -232,10 +224,6 @@ public static partial class DataDrivenPipelineComposition {
             $"[ORDER] middleware {consumerId}: {string.Join(" > ", result.Select(static m => m.GetType().Name))}");
         return result;
     }
-
-    /// <summary>工厂映射辅助方法</summary>
-    private static KeyValuePair<string, Func<IServiceProvider, object>> F(string key, Func<IServiceProvider, object> factory)
-        => new(key, factory);
 
     /// <summary>从 ResolvedProfile 中获取指定消费点中某个节点的 config 字段</summary>
     private static IReadOnlyDictionary<string, string> GetNodeConfig(
@@ -258,7 +246,7 @@ public static partial class DataDrivenPipelineComposition {
     }
 
     /// <summary>创建 CrashSnapshotMiddleware 实例，pipelineName 从 YAML config 读取</summary>
-    private static CrashSnapshotMiddleware<TContext> CreateCrashSnapshot<TContext>(
+    internal static CrashSnapshotMiddleware<TContext> CreateCrashSnapshot<TContext>(
         IServiceProvider sp, string consumerId, ResolvedProfile? profile = null) {
         profile ??= sp.GetRequiredService<IProfileManager>().Current;
         var pipelineName = GetPipelineName(profile, consumerId);
@@ -267,7 +255,7 @@ public static partial class DataDrivenPipelineComposition {
     }
 
     /// <summary>创建 CrashSnapshotMiddleware 实例用于 ToolExecution 管道 — 含 isErrorSelector 和 errorMsgSelector</summary>
-    private static CrashSnapshotMiddleware<ToolExecutionContext> CreateCrashSnapshotForToolExecution(
+    internal static CrashSnapshotMiddleware<ToolExecutionContext> CreateCrashSnapshotForToolExecution(
         IServiceProvider sp, string consumerId) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
         var pipelineName = GetPipelineName(profile, consumerId);
@@ -295,7 +283,7 @@ public static partial class DataDrivenPipelineComposition {
     }
 
     /// <summary>创建 FixedTimeoutMiddleware 实例，timeout 从 YAML config 读取</summary>
-    private static FixedTimeoutMiddleware<TContext> CreateTimeout<TContext>(
+    internal static FixedTimeoutMiddleware<TContext> CreateTimeout<TContext>(
         IServiceProvider sp, string consumerId, string nodeId, int defaultSeconds) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
         var timeout = GetConfigSeconds(profile, consumerId, nodeId, "timeout-seconds", defaultSeconds);
@@ -303,7 +291,7 @@ public static partial class DataDrivenPipelineComposition {
     }
 
     /// <summary>创建 FixedRateLimitMiddleware 实例，参数从 YAML config 读取</summary>
-    private static FixedRateLimitMiddleware<TContext> CreateRateLimit<TContext>(
+    internal static FixedRateLimitMiddleware<TContext> CreateRateLimit<TContext>(
         IServiceProvider sp, string consumerId, string nodeId, int defaultMaxRequests, int defaultWindowSeconds,
         ResolvedProfile? profile = null) {
         profile ??= sp.GetRequiredService<IProfileManager>().Current;
@@ -313,7 +301,7 @@ public static partial class DataDrivenPipelineComposition {
     }
 
     /// <summary>创建 FixedStreamRateLimitMiddleware 实例，参数从 YAML config 读取</summary>
-    private static FixedStreamRateLimitMiddleware<TContext, TEvent> CreateStreamRateLimit<TContext, TEvent>(
+    internal static FixedStreamRateLimitMiddleware<TContext, TEvent> CreateStreamRateLimit<TContext, TEvent>(
         IServiceProvider sp, string consumerId, string nodeId, int defaultMaxRequests, int defaultWindowSeconds) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
         var maxRequests = GetConfigInt(profile, consumerId, nodeId, "max-requests", defaultMaxRequests);
@@ -322,7 +310,7 @@ public static partial class DataDrivenPipelineComposition {
     }
 
     /// <summary>创建 FixedRetryMiddleware 实例，maxRetries 从 YAML config 读取</summary>
-    private static FixedRetryMiddleware<TContext> CreateRetry<TContext>(
+    internal static FixedRetryMiddleware<TContext> CreateRetry<TContext>(
         IServiceProvider sp, string consumerId, string nodeId, int defaultMaxRetries,
         Func<Exception, bool> shouldRetry) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
@@ -331,7 +319,7 @@ public static partial class DataDrivenPipelineComposition {
     }
 
     /// <summary>创建 FixedCircuitBreakerMiddleware 实例，参数从 YAML config 读取</summary>
-    private static FixedCircuitBreakerMiddleware<TContext> CreateCircuitBreaker<TContext>(
+    internal static FixedCircuitBreakerMiddleware<TContext> CreateCircuitBreaker<TContext>(
         IServiceProvider sp, string consumerId, string nodeId,
         int defaultFailureThreshold, int defaultOpenDurationSeconds) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;

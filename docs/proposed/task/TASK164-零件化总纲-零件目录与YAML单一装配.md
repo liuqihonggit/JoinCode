@@ -227,8 +227,8 @@ resources/
 | 服务例外清单已分类 | 100% | 0% | P2 | |
 | `tool-dispatch` 死声明 | 0 | 0（已删） | P3 复核 | |
 | 硬编码插件清单 | 0 | 0（`plugins.yaml` + `CapabilityPluginCatalog`） | P4 已交付 | TASK169 §8；`Verify-Capabilities.py` `[OK]`；`Test-CapabilityComposition.ps1` 10/10 PASS |
-| 验收脚本覆盖 A1–D4 | 100% | 0 | P5 | |
-| GIF 录制 | 每次交付 1 条 | 0 | P5 | |
+| 验收脚本覆盖 A1–D4 | 100% | 29 PASS / 11 SKIP（C1–C3 缺时间接缝、D3 缺故障注入接缝、D1/D2 端点覆盖失效） | P5 已交付 | `.xxx/logs/acceptance/20261203-220354/summary.md` |
+| GIF 录制 | 每次交付 1 条 | 2 条（P5、P4） | P5 已交付 | `.xxx/records/20261203-220529-run.gif` |
 
 ## 10. 给外部 AI 的开工模板（每个工作流复制一段）
 

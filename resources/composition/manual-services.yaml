@@ -1,0 +1,39 @@
+# 手写 DI 注册台账（TASK167 P2e / ADR 0178 D5）。
+#
+# 为什么需要它：服务零件清单只覆盖 `[Register]` 那条路。`Add*Services` 里直接 `services.Add*`
+# 的注册绕过了零件目录 —— 不记账就会得出「服务零件已全覆盖」的假结论，且手写注册会慢慢长回第二套真相。
+#
+# 纪律：只减不增。新增手写注册会让 `Scan-ManualServiceRegistrations.py` 变红，处置见脚本输出。
+# 本波不重写这些注册（文件边界 + 风险），只把它们变成可见、可度量、可追责。
+#
+# 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
+# 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
+schema: 1
+total: 187
+updated: "2026-12-03"
+
+reason: |
+  187 处分为三类，都属「知道的债」而不是「没想到」：
+  1. 装配层按 profile 动态装配（DataDrivenPipelineComposition.Registration / TestPipelineRegistration）——
+     注册内容随 profile 变化，天然不适合静态 [Register]；
+  2. 基础设施手动装配（ServiceRegistration.Bridge / CoreServices / infrastructure/*）——
+     需要 Options/委托/工厂、生命周期由宿主决定；
+  3. 子系统自有 DI 入口（llm/reasoning、services/dream、mcp 等）——
+     各自有依赖顺序要求，迁 [Register] 需要先解决顺序声明，留给后续批次。
+
+buckets:
+  - owner: modules/composition/pipelines/registration
+    count: 55
+    reason: 按 profile 动态装配（含测试专用注册），注册集合依赖运行期 profile
+  - owner: modules/composition/composition/dependency_injection
+    count: 30
+    reason: 基础设施手动装配（Bridge / CoreServices / 委托与 Options）
+  - owner: modules/llm/reasoning
+    count: 14
+    reason: 子系统自有 DI 入口，需先声明依赖顺序
+  - owner: modules/services/dream
+    count: 17
+    reason: 子系统自有 DI 入口
+  - owner: 其余文件
+    count: 71
+    reason: 见 Scan-ManualServiceRegistrations.py --json 的逐文件明细

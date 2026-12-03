@@ -156,19 +156,19 @@ pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed
 | 插件 ondemand | `P4-PLUGIN-ONDEMAND`（外部 plugins 文件 dream `load: ondemand`） | PASS：`[CAPS-PLUGIN] dream=ondemand`，无 `dream=loaded` |
 | YAML 非法 | `P4-CAPS-DUP-ID`（外部 capabilities 重复 id） | PASS：exit=1，`[YAML-PARSE] ...:7:5 能力 id 'todo' 重复声明` |
 | 资源错误 | `P4-RES-CAPS-MISSING` / `P4-RES-PLUGINS-MISSING` | PASS：exit=1，`[COMPOSE-RESOURCE]` 带缺失路径与处置 |
-| 门禁 | `python non_deliverables_tools/scripts/Verify-Capabilities.py` | `[SKIP] P2 服务目录未启用 — 7 条 service 绑定仅作声明` + `[OK] 能力/插件清单一致: capabilities=7 plugins=6 gated=2 catalog=6` |
+| 门禁 | `python non_deliverables_tools/scripts/Verify-Capabilities.py` | `[OK] 能力/插件清单一致: capabilities=7 plugins=6 gated=2 catalog=6`；services 绑定已对照 `--dump-nodes --json` 的 `parts.services`（830 个服务零件） |
 | 门禁负向 | `.xxx/negative_caps_gate.py`（ghost-plugin / context-typo） | 两条均 `[FAIL]` 准确变红（yaml-only=ghost-gate / context 字段不是属性），`finally` 恢复后 `[OK]` |
-| 全量验收 | `pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1` | PASS=29 FAIL=0 SKIP=11 → `.xxx/logs/acceptance/20261203-213855/summary.md`（P4 suite 10/10 PASS 已接入总入口） |
-| GIF/证据 | `Record-RunGif.ps1`（随全量验收执行） | `.xxx/records/20261203-214049-run.gif`（30 帧 / 613KB / `-p hi`） |
+| 全量验收 | `pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1` | rebase 后 PASS=29 FAIL=0 SKIP=11 → `.xxx/logs/acceptance/20261203-220354/summary.md`（P4 suite 10/10 PASS） |
+| GIF/证据 | `Record-RunGif.ps1`（随全量验收执行） | `.xxx/records/20261203-220529-run.gif`（30 帧 / 613KB / `-p hi`） |
 | 证据目录 | `.xxx/logs/acceptance/<stamp>-p4-*` | 每个 case 一个目录（stdout/stderr 原样保留）；`[CAPS]`/`[CAPS-PLUGIN]`/`[CAPS-CTX]`/`[COMPOSE]` 打点行见 `stderr.txt` |
 
 ### 8.1 未覆盖路径与原因
 
-1. **services → P2 服务零件绑定未做存在性校验**：`resources/composition/services/` 尚未由 P2 交付，门禁显式打 `[SKIP]`（非静默），P2 合并后自动转为强校验。
+1. **services → 服务零件绑定（2026-12-03 rebase 后已解决）**：P2/P0 交付后门禁改为读 `--dump-nodes --json` 的 `parts.services`（830 个），强校验 `service/*` 是否存在；`IGoalEngine`/`IGoalRegistry`/`IDreamTaskRegistry` 属手写注册（`manual-services.yaml` 台账），没有零件 ID，故对应能力改为 `services: []` 并在 YAML 注释说明。
 2. **background 插件的「运行期加载异常」仍是记日志降级**：`required` 目前保证的是「清单声明/工厂缺失 → 启动 fail-closed」；`load: background` 的加载期异常沿用 TASK037 后台化语义（不阻塞启动），未改成 fail-closed —— 否则 4 个基础插件回到启动关键路径，等于撤销启动开销优化。若后续要「后台加载失败也退出」，需在 `McpPluginBootstrap` 加失败回传通道，单独立项。
 3. **关能力后的交互路径（如 `/todo` 提示文案）未逐条点选**：以 `[CAPS-CTX] todo=null` 作为「消费方会走空分支」的运行时证据；交互层文案属 UI 验收，不在本流所有权内。
 4. **默认基线中 `dream=null`**：`IDreamTaskRegistry` 在 `EngineServiceContext` 解析时点尚未注册（改动前同一条件表达式同样为 null），非 P4 引入；`[CAPS] dream=on` 表示能力开关注入正确。
-5. **`--dump-parts --json` 的 capabilities[] 尚未存在**（P0 交付项）：当前以 `[CAPS-MANIFEST]` 打点 + `Verify-Capabilities.py` 三方对账替代；P0 合并后可在 dump 中补 capabilities 段并按本 YAML 逐字段比对。
+5. **dump 的 capabilities[] 仍未存在**：P0 的 `--dump-nodes --json` 已提供 `parts`（nodeCount/serviceCount/byKind/factorySources/services），但没有 capabilities 段；当前以 `[CAPS-MANIFEST]` 打点 + `Verify-Capabilities.py` 三方对账替代。补 capabilities 段属 CLI dump 所有权（A 流），需要时另开变更单。
 6. **before/after 对比口径**：改动前 `StartPluginLoads` 固定加载 4 个基础插件 + `dream`/`code-index`（门控开时），共 6 个；改动后 `[CAPS-PLUGIN]` 逐条 `loaded` 同样 6 个，未增删插件、未改并行/后台语义（`McpPluginBootstrap` 调用形态不变）。
 
 ### 8.2 与 §3.2 的偏差（架构决策）
@@ -177,6 +177,20 @@ pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed
   - 原因：P0 的 `part_catalog_generator` 尚未交付，且 `modules/generators/`、`modules/composition/` 属其他流独占路径，本流不得修改。
   - 等价性：工厂仍是编译期引用（AOT 安全、无字符串反射），YAML 的 `type` 只做静态对账；`Verify-Capabilities.py` 双向校验 YAML ↔ 目录。
   - 代价：新增插件除 YAML 外仍需在目录加一行工厂；待 P0 生成器就绪后可平滑替换为生成目录，YAML 与消费方代码不变。
+
+### 8.3 A 流 P0/P1/P2 rebase 后的整合（2026-12-03）
+
+| 项 | 变更 | 证据 |
+|---|---|---|
+| 门禁读 profile 分片 | `Verify-Capabilities.py` 不再只读 `base.yaml`，改为跟随 `includes-files` 汇总 `capabilities` 消费点（P0 把消费点搬到 `base/tools.yaml`） | 修复前门禁报「profile-only=7 yaml-only=[]」；修复后 `[OK]` |
+| 工具表面门禁 | `Verify-ToolSurface.py` 的 `cli-commands` 读取同样跨分片 | 修复前「profile 声明 0」，修复后 4 表一致 |
+| services 绑定强校验 | 改读 `jcc --dump-nodes --json` 的 `parts.services`（830 个服务零件）；`IGoalEngine`/`IGoalRegistry`/`IDreamTaskRegistry` 属手写注册（`manual-services.yaml`），改为 `services: []` 并在 YAML 注释说明 | 门禁 `[OK]`；P0/P1 门禁（PartCatalog/ProfileFragments/ParkedParts/NodeConsistency/NoHandwrittenNodeFactory）全绿 |
+| CI 红 1：锁原语 | `ServicePartPolicy`（P2 新增）用 7 处 `lock`，撞 JCC4008「存量锁只减不增」 | 改为「不可变快照 + CAS」：四张映射打包成 `Snapshot`，`Load` 用 `Interlocked.CompareExchange` 整体替换，读方只做 `Volatile.Read`；`Verify-NoLockPrimitives` 恢复 `64 处存量`通过 |
+| CI 红 2：工具组门禁 | `Verify-ToolGroupNodes.py` 只读 `base.yaml`，P0 已把 `tool-groups` 消费点搬进 `base/tools.yaml` | 改为合并 `includes-files` 分片的 consumers；本地 `[OK] 三处清单一致（13 组）` |
+| CI 红 3：显式顺序门禁 | `Verify-ExplicitOrder.py` 首条 `jcc prompt` 在刚构建的产物上冷启动 >12s，超时后输出为空被误判成「段落漂移」 | 首条命令宽限 60s（`WARMUP_TIMEOUT_SECONDS`），后续命令仍 12s；本地复跑 `段落 49/68，模块 9/9` 通过 |
+| 编译 | A 流合并后 CLI 重新编译 | `0 个警告 0 个错误` |
+| 服务零件策略真机 | 外部 `JCC_SERVICES_DIR` 禁用 `service/KvStoreTtlCleanupService`（零锁快照改造后） | `[COMPOSE] services loaded=1 files=2 disabled=1 source=external(1 overridden)` + `[SERVICE-PART] disabled=...`，启动 `exit=10` |
+| 真机 | P4 suite 10/10 PASS；全量 PASS=29 FAIL=0 SKIP=11 | `.xxx/logs/acceptance/20261203-223107/summary.md`；GIF `.xxx/records/20261203-223244-run.gif` |
 
 <!-- 🤖 Auto Decision: 2026-12-03 -->
 <!-- 决策: 插件清单加载改用运行时 YAML（内嵌 + JCC_PLUGINS_FILE 外部覆盖），工厂用 CapabilityPluginCatalog 静态表 -->

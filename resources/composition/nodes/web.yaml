@@ -1,0 +1,114 @@
+# 节点零件绑定 — web 域（P1）。
+# 绑定 = 「consumer:node → 实现」，删除一个节点只需删 profile 分片一条 + 本文件一条；
+# 不再需要改 C#（ADR 0178 D2/D4）。type 走 DI 解析，factory 走 INodeFactory 类。
+namespace: JoinCode.Pipelines
+assembly: JoinCode.Pipelines
+parts:
+  - key: web-pipeline:crash-snapshot-mw
+    factory: WebCrashSnapshotNodeFactory
+  - key: web-pipeline:web-timeout-mw
+    factory: WebTimeoutNodeFactory
+  - key: web-pipeline:web-retry-mw
+    factory: WebRetryNodeFactory
+  - key: web-pipeline:web-circuit-breaker-mw
+    factory: WebCircuitBreakerNodeFactory
+  - key: web-pipeline:web-metrics-mw
+    type: MetricsMiddleware<WebContext>
+  - key: web-pipeline:web-validation-mw
+    type: WebValidationMiddleware
+  - key: web-pipeline:web-ssrf-guard-mw
+    type: WebSsrfGuardMiddleware
+  - key: web-pipeline:web-cache-check-mw
+    type: WebCacheCheckMiddleware
+  - key: web-pipeline:web-domain-check-mw
+    type: WebDomainCheckMiddleware
+  - key: web-pipeline:web-fetch-mw
+    type: WebFetchMiddleware
+  - key: web-pipeline:web-content-processing-mw
+    type: WebContentProcessingMiddleware
+  - key: web-pipeline:web-cache-write-mw
+    type: WebCacheWriteMiddleware
+  - key: shell-pipeline:crash-snapshot-mw
+    factory: ShellCrashSnapshotNodeFactory
+  - key: shell-pipeline:shell-timeout-keyword-mw
+    type: ShellTimeoutKeywordMiddleware
+  - key: shell-pipeline:absolute-timeout-mw
+    type: AbsoluteTimeoutMiddleware
+  - key: shell-pipeline:shell-validate-mw
+    type: ShellValidationMiddleware
+  - key: shell-pipeline:shell-intercept-mw
+    type: ShellCommandInterceptionMiddleware
+  - key: shell-pipeline:shell-path-gate-mw
+    type: ShellPathGateMiddleware
+  - key: shell-pipeline:shell-classify-mw
+    type: ShellClassificationMiddleware
+  - key: shell-pipeline:shell-sed-intercept-mw
+    type: ShellSedInterceptMiddleware
+  - key: shell-pipeline:shell-background-mw
+    type: ShellBackgroundMiddleware
+  - key: shell-pipeline:shell-build-intercept-mw
+    type: ShellBuildInterceptMiddleware
+  - key: shell-pipeline:shell-download-hint-mw
+    type: ShellDownloadHintMiddleware
+  - key: shell-pipeline:shell-execute-mw
+    type: ShellExecutionMiddleware
+  - key: shell-pipeline:shell-output-mw
+    type: ShellOutputMiddleware
+  - key: shell-pipeline:shell-perturbation-audit-mw
+    type: ShellPerturbationAuditMiddleware
+  - key: skill-pipeline:crash-snapshot-mw
+    factory: SkillCrashSnapshotNodeFactory
+  - key: skill-pipeline:skill-timeout-mw
+    factory: SkillTimeoutNodeFactory
+  - key: skill-pipeline:skill-metrics-mw
+    type: MetricsMiddleware<SkillContext>
+  - key: skill-pipeline:skill-validation-mw
+    type: SkillValidationMiddleware
+  - key: skill-pipeline:skill-telemetry-mw
+    type: SkillTelemetryMiddleware
+  - key: skill-pipeline:skill-execution-mw
+    type: SkillExecutionMiddleware
+  - key: code-pipeline:crash-snapshot-mw
+    factory: CodeCrashSnapshotNodeFactory
+  - key: code-pipeline:code-timeout-mw
+    factory: CodeTimeoutNodeFactory
+  - key: code-pipeline:code-cache-mw
+    type: CodeCacheMiddleware
+  - key: code-pipeline:code-security-mw
+    type: CodeSecurityMiddleware
+  - key: code-pipeline:code-llm-mw
+    type: CodeLlmMiddleware
+  - key: code-pipeline:code-sandbox-mw
+    type: CodeSandboxMiddleware
+  - key: code-pipeline:code-metrics-mw
+    type: MetricsMiddleware<CodeContext>
+  - key: tool-execution-pipeline:crash-snapshot-mw
+    factory: ToolExecutionCrashSnapshotNodeFactory
+  - key: tool-execution-pipeline:argument-repair-mw
+    type: McpToolRegistry.ArgumentRepairMiddleware
+  - key: tool-execution-pipeline:required-params-mw
+    type: McpToolRegistry.RequiredParamsMiddleware
+  - key: tool-execution-pipeline:schema-validation-mw
+    type: McpToolRegistry.SchemaValidationMiddleware
+  - key: tool-execution-pipeline:agent-restriction-mw
+    type: McpToolRegistry.AgentRestrictionMiddleware
+  - key: tool-execution-pipeline:permission-check-mw
+    type: McpToolRegistry.PermissionCheckMiddleware
+  - key: tool-execution-pipeline:pre-tool-use-hook-mw
+    type: McpToolRegistry.PreToolUseHookMiddleware
+  - key: tool-execution-pipeline:remote-policy-mw
+    type: McpToolRegistry.RemotePolicyMiddleware
+  - key: tool-execution-pipeline:feature-flag-mw
+    type: McpToolRegistry.FeatureFlagMiddleware
+  - key: tool-execution-pipeline:on-error-tool-injection-mw
+    type: McpToolRegistry.OnErrorToolInjectionMiddleware
+  - key: tool-execution-pipeline:tool-health-scoring-mw
+    type: McpToolRegistry.ToolHealthScoringMiddleware
+  - key: tool-execution-pipeline:tool-fix-hook-mw
+    type: McpToolRegistry.ToolFixHookMiddleware
+  - key: tool-execution-pipeline:tool-aesthetic-mw
+    type: McpToolRegistry.ToolAestheticMiddleware
+  - key: tool-execution-pipeline:post-tool-use-hook-mw
+    type: McpToolRegistry.PostToolUseHookMiddleware
+  - key: tool-execution-pipeline:tool-execution-mw
+    type: McpToolRegistry.ToolExecutionMiddleware

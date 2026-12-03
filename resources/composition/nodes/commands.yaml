@@ -1,0 +1,41 @@
+# 节点零件绑定 — commands 域（P1）。
+# 绑定 = 「consumer:node → 实现」，删除一个节点只需删 profile 分片一条 + 本文件一条；
+# 不再需要改 C#（ADR 0178 D2/D4）。type 走 DI 解析，factory 走 INodeFactory 类。
+#
+# 注意 cli-commands 的节点不在这里：它们的实现是本程序集之外的 CLI 命令执行器，
+# 由 exe 自身的 [NodeFactory] 目录贡献（NodeFactoryCatalog_Jcc），已有 58 处域内标注覆盖。
+namespace: JoinCode.Pipelines
+assembly: JoinCode.Pipelines
+parts:
+  # command-dispatch 的 15 个分类节点：id 由 ChatCommandCategory 的显示值派生（{分类}-command）。
+  # 结构固定（分类枚举 × 命令集合 × 节点 id 三者同源），故用显式工厂类而不是 YAML 参数化。
+  - key: command-dispatch:会话-command
+    factory: SessionCommandDispatchNodeFactory
+  - key: command-dispatch:模型-command
+    factory: ModelCommandDispatchNodeFactory
+  - key: command-dispatch:代码-command
+    factory: CodeCommandDispatchNodeFactory
+  - key: command-dispatch:工具-command
+    factory: ToolsCommandDispatchNodeFactory
+  - key: command-dispatch:配置-command
+    factory: ConfigCommandDispatchNodeFactory
+  - key: command-dispatch:信息-command
+    factory: InfoCommandDispatchNodeFactory
+  - key: command-dispatch:系统-command
+    factory: SystemCommandDispatchNodeFactory
+  - key: command-dispatch:认证-command
+    factory: AuthCommandDispatchNodeFactory
+  - key: command-dispatch:智能体-command
+    factory: AgentCommandDispatchNodeFactory
+  - key: command-dispatch:任务-command
+    factory: TaskCommandDispatchNodeFactory
+  - key: command-dispatch:连接-command
+    factory: BridgeCommandDispatchNodeFactory
+  - key: command-dispatch:平台-command
+    factory: PlatformCommandDispatchNodeFactory
+  - key: command-dispatch:社交-command
+    factory: SocialCommandDispatchNodeFactory
+  - key: command-dispatch:法律-command
+    factory: LawCommandDispatchNodeFactory
+  - key: command-dispatch:其他-command
+    factory: OtherCommandDispatchNodeFactory

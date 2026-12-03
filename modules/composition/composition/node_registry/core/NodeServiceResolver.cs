@@ -53,6 +53,10 @@ public sealed class NodeServiceResolver {
     /// <summary>按 consumerId + nodeId 尝试解析服务实例</summary>
     public bool TryResolve(string consumerId, string nodeId, IServiceProvider sp, [NotNullWhen(true)] out object? service) {
         var key = CombineKey(consumerId, nodeId);
+        // TASK164 §5.4 D3 测试接缝：零件级故障注入的唯一调用点。
+        // 放在解析入口而不是各中间件内部 —— 一处断言即可证明「装配失败不会带病继续」。
+        // JCC_FAULT_AT 未设置时 FaultInjection 只做一次静态布尔判断，零开销、零分配。
+        JoinCode.Abstractions.Parts.FaultInjection.ThrowIfTargeted(key);
         if (_factories.TryGetValue(key, out var factory)) {
             service = factory(sp);
             return true;

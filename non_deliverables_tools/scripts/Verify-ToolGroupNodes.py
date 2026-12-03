@@ -90,11 +90,31 @@ def load_declaration_ids() -> list[str]:
 
 
 def load_consumer_nodes() -> dict[str, list[str]]:
-    """base.yaml 的 consumers: → {消费者 ID: [节点 ID]}。
+    """base.yaml 与其 includes-files 分片的 consumers 合并为 {消费者 ID: [节点 ID]}。
+
+    P0 起 profile 分片（ADR 0178 D2），tool-groups 消费点落在 base/tools.yaml；
+    只读 base.yaml 会把分片里的消费点判成缺失。
+    """
+    base_text = BASE_YAML.read_text(encoding="utf-8")
+    consumers = _parse_consumers(base_text)
+    for relative in re.findall(r"^\s*-\s+(base/[\w.\-]+\.yaml)\s*$", base_text, re.MULTILINE):
+        fragment = PROFILES_DIR / relative
+        if not fragment.exists():
+            fail(f"base.yaml 的 includes-files 指向不存在的分片: {relative}")
+        for consumer_id, nodes in _parse_consumers(fragment.read_text(encoding="utf-8")).items():
+            merged = consumers.setdefault(consumer_id, [])
+            for node in nodes:
+                if node not in merged:
+                    merged.append(node)
+    return consumers
+
+
+def _parse_consumers(text: str) -> dict[str, list[str]]:
+    """解析单个 profile 文件的 consumers: → {消费者 ID: [节点 ID]}。
 
     只解析 `consumers:` 下的 2 空格键；节点行是 `      - id: xxx`（6 空格）。
     """
-    lines = BASE_YAML.read_text(encoding="utf-8").splitlines()
+    lines = text.splitlines()
     consumers: dict[str, list[str]] = {}
     in_consumers = False
     current: str | None = None

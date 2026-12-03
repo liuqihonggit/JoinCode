@@ -300,15 +300,21 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         }
 
         // HostedService 单独处理（需要 AddHostedService 扩展方法）
+        // ADR 0178 D5（TASK167）：后台服务是「禁用即功能消失」的典型对象，同样过策略判定。
         foreach (var group in groupedByImpl) {
             var hasHosted = group.Registrations.Any(r => r.InterfaceName == IHostedServiceFullName);
             if (hasHosted) {
-                sb.AppendLine($"        services.AddHostedService<{group.ImplementationName}>();");
+                var hostedPartId = "service/" + GetShortTypeName(group.ImplementationName);
+                sb.AppendLine($"        if (global::JoinCode.Abstractions.Parts.ServicePartPolicy.IsEnabled(\"{hostedPartId}\"))");
+                sb.AppendLine($"            services.AddHostedService<{group.ImplementationName}>();");
+                sb.AppendLine($"        else");
+                sb.AppendLine($"            {DisabledTrace}(services, \"{hostedPartId}\");");
             }
         }
 
-        // 批量注册：ServiceDescriptor 数组 + foreach Add，减少 1359 次 services.Add*() 多层方法调用开销
-        sb.AppendLine("        var descriptors = new ServiceDescriptor[]");
+        // 批量注册：ServiceDescriptor 数组 + foreach Add，减少 1359 次 services.Add*() 多层方法调用开销。
+        // 每条带 partId（ADR 0178 D5）：禁用与生命周期覆盖都在这里生效，装配层不再出现第二个开关点。
+        sb.AppendLine("        var descriptors = new (string PartId, ServiceDescriptor Descriptor)[]");
         sb.AppendLine("        {");
 
         foreach (var group in groupedByImpl) {
@@ -327,7 +333,8 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     _ => "Singleton"
                 };
 
-                sb.AppendLine($"            ServiceDescriptor.{sdMethodName}<{implementationName}, {implementationName}>(),");
+                var primaryPartId = PartIdOf(primaryInterface.InterfaceName ?? implementationName);
+                sb.AppendLine($"            (\"{primaryPartId}\", ServiceDescriptor.{sdMethodName}<{implementationName}, {implementationName}>()),");
 
                 var registeredInterfaces = new HashSet<string>();
                 foreach (var reg in nonHostedRegs) {
@@ -344,6 +351,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     };
 
                     var shortName = GetShortTypeName(reg.InterfaceName);
+                    sb.AppendLine($"            (\"{PartIdOf(reg.InterfaceName)}\",");
                     sb.AppendLine("#if DEBUG");
                     sb.AppendLine($"            ServiceDescriptor.{regSdMethodName}<{reg.InterfaceName}>(static sp =>");
                     sb.AppendLine("            {");
@@ -353,9 +361,9 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     sb.AppendLine($"                if (System.Environment.GetEnvironmentVariable(\"JCC_DI_TRACE\") == \"1\")");
                     sb.AppendLine($"                    System.Console.Error.WriteLine(\"[DI] - {shortName}\");");
                     sb.AppendLine("                return svc;");
-                    sb.AppendLine("            }),");
+                    sb.AppendLine($"            }})),");
                     sb.AppendLine("#else");
-                    sb.AppendLine($"            ServiceDescriptor.{regSdMethodName}<{reg.InterfaceName}>(static sp => sp.GetRequiredService<{implementationName}>()),");
+                    sb.AppendLine($"            ServiceDescriptor.{regSdMethodName}<{reg.InterfaceName}>(static sp => sp.GetRequiredService<{implementationName}>())),");
                     sb.AppendLine("#endif");
                 }
             } else {
@@ -365,18 +373,74 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     LifetimeScoped => "Scoped",
                     _ => "Singleton"
                 };
-                sb.AppendLine($"            ServiceDescriptor.{sdMethodName}<{implementationName}, {implementationName}>(),");
+                sb.AppendLine($"            (\"{PartIdOf(implementationName)}\", ServiceDescriptor.{sdMethodName}<{implementationName}, {implementationName}>()),");
             }
         }
 
         sb.AppendLine("        };");
-        sb.AppendLine("        foreach (var d in descriptors) services.Add(d);");
+        sb.AppendLine("        foreach (var (partId, descriptor) in descriptors)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            if (!global::JoinCode.Abstractions.Parts.ServicePartPolicy.IsEnabled(partId))");
+        sb.AppendLine("            {");
+        sb.AppendLine($"                {DisabledTrace}(services, partId);");
+        sb.AppendLine("                continue;");
+        sb.AppendLine("            }");
+        sb.AppendLine();
+        sb.AppendLine("            var lifetime = global::JoinCode.Abstractions.Parts.ServicePartPolicy.LifetimeOverride(partId);");
+        sb.AppendLine("            services.Add(lifetime is null ? descriptor : WithPartLifetime(descriptor, lifetime.Value));");
+        sb.AppendLine("        }");
         sb.AppendLine("        return services;");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("    /// <summary>禁用打点 —— 只在 JCC_DEBUGLOG=1 下输出，避免污染正常启动日志。</summary>");
+        sb.AppendLine("    /// <param name=\"services\">DI 容器（占位，保持调用点一致）。</param>");
+        sb.AppendLine("    /// <param name=\"partId\">被禁用的服务零件 ID。</param>");
+        sb.AppendLine("    private static void " + DisabledTrace + "(IServiceCollection services, string partId)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        _ = services;");
+        sb.AppendLine("        if (System.Environment.GetEnvironmentVariable(\"JCC_DEBUGLOG\") != \"1\") return;");
+        sb.AppendLine("        System.Console.Error.WriteLine(\"[SERVICE-PART] disabled=\" + partId + \" reason=\" +");
+        sb.AppendLine("            (global::JoinCode.Abstractions.Parts.ServicePartPolicy.ReasonOf(partId) ?? \"(未写)\"));");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("    /// <summary>按 YAML 覆盖重建描述符（只换生命周期，注册表达式不变）。</summary>");
+        sb.AppendLine("    /// <param name=\"descriptor\">原描述符。</param>");
+        sb.AppendLine("    /// <param name=\"lifetime\">覆盖后的生命周期。</param>");
+        sb.AppendLine("    /// <returns>新的描述符；实例注册无法改生命周期，原样返回。</returns>");
+        sb.AppendLine("    private static ServiceDescriptor WithPartLifetime(ServiceDescriptor descriptor,");
+        sb.AppendLine("        global::JoinCode.Abstractions.Attributes.ServiceLifetime lifetime)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        var mapped = lifetime switch");
+        sb.AppendLine("        {");
+        sb.AppendLine("            global::JoinCode.Abstractions.Attributes.ServiceLifetime.Scoped => ServiceLifetime.Scoped,");
+        sb.AppendLine("            global::JoinCode.Abstractions.Attributes.ServiceLifetime.Transient => ServiceLifetime.Transient,");
+        sb.AppendLine("            _ => ServiceLifetime.Singleton");
+        sb.AppendLine("        };");
+        sb.AppendLine("        if (descriptor.ImplementationType is not null)");
+        sb.AppendLine("            return new ServiceDescriptor(descriptor.ServiceType, descriptor.ImplementationType, mapped);");
+        sb.AppendLine("        if (descriptor.ImplementationFactory is not null)");
+        sb.AppendLine("            return new ServiceDescriptor(descriptor.ServiceType, descriptor.ImplementationFactory, mapped);");
+        sb.AppendLine("        return descriptor;");
         sb.AppendLine("    }");
         sb.AppendLine("}");
 
         context.AddSource("GeneratedServiceRegistration.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
     }
+
+    /// <summary>
+    /// 服务零件 ID：<c>service/{接口短名}</c>（无接口时用实现短名）。
+    /// <para>
+    /// ADR 0178 D5：YAML 里的 ID 必须与之一致。注意与零件目录（<c>PartCatalogGenerator</c>）的两趟消歧
+    /// 有意不同 —— 目录在「最宽闭包」里能判出「同接口多实现」并追加 <c>/{实现}</c>，
+    /// 而生成器只扫本程序集闭包，同一接口在不同程序集里可能被判成 1 个或 2 个实现，
+    /// 用计数结果当 ID 会让同一服务的 ID 随编译单元漂移。因此这里固定用接口短名：
+    /// YAML 写 <c>service/IFoo</c> 表示「这个接口的全部实现」，语义稳定且可预测。
+    /// </para>
+    /// </summary>
+    private static string PartIdOf(string typeName) => "service/" + GetShortTypeName(typeName);
+
+    /// <summary>生成代码里「禁用打点」辅助方法名（各程序集同名，互不冲突：都在各自的 ServiceRegistration 里）。</summary>
+    private const string DisabledTrace = "NoteDisabledPart";
 
     /// <summary>
     /// 从完整限定类型名中提取短名称（用于 DI 日志输出）

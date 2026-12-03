@@ -11,6 +11,7 @@
   3. resources/profiles/*.yaml 每个文件都必须出现在 dump 里
      （漏加 EmbeddedResource 会导致 profile 静默不生效 — 这是最容易犯的错）
   4. nodeCount / consumerCount 非零
+  5. factorySources.handwritten == 0（P1/ADR 0178 D2：手写工厂清单必须恒空）
 
 用法: python non_deliverables_tools/scripts/Verify-NodeConsistency.py [jcc.exe 路径]
 退出码: 0 全通过 / 1 有漂移。
@@ -85,6 +86,22 @@ def main() -> int:
     # 4. 规模非零（防止 dump 路径被改坏后「空报告也算通过」）
     if int(report.get("nodeCount") or 0) <= 0 or not consumers:
         fail(f"dump 规模异常: nodeCount={report.get('nodeCount')}, consumerCount={report.get('consumerCount')}")
+
+    # 4.1 手写工厂清零（TASK166 S6 / ADR 0178 D2）
+    # 节点绑定已全部迁到 resources/composition/nodes/*.yaml，由生成器产出静态工厂表。
+    # 手写清单 BuildLocalNodeFactories() 只剩签名锚点，一旦又不为空，就是「双写」复发：
+    # 声明与绑定各写一份，删 YAML 不删代码会静默少装中间件，而其余门禁全绿。
+    sources = report.get("factorySources")
+    if not isinstance(sources, dict):
+        fail("dump 输出里没有 factorySources 字段（jcc 版本过旧，该字段由 TASK100 S8 引入）")
+    handwritten = sorted(k for k, v in sources.items() if v in ("handwritten", "both"))
+    if handwritten:
+        fail(
+            f"仍有 {len(handwritten)} 个节点工厂来自手写清单: {', '.join(handwritten[:10])}"
+            f"{' …' if len(handwritten) > 10 else ''}\n"
+            "  处置: 在 resources/composition/nodes/<域>.yaml 增加 `- key: consumer:node` + `type:`/`factory:`，"
+            "然后删掉装配层的 yield return F(...) 那一行。"
+        )
 
     # 5. profile 源码里的 contract 字面量必须是合法值（解析器会抛错，这里做静态兜底）
     for path in sorted(PROFILE_DIR.glob("*.yaml")):

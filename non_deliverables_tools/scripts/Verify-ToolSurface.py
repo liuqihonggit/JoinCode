@@ -69,6 +69,17 @@ def base_tool_ids() -> list[str]:
     return ids_in_block(read(BASE_TOOLS), "tools", 2)
 
 
+def profile_cli_command_ids() -> list[str]:
+    """跨 base 分片收集 cli-commands 节点（P0 起消费点在 base/*.yaml，不在 base.yaml 本体）。"""
+    files = [BASE_PROFILE]
+    for relative in re.findall(r"^\s*-\s+(base/[\w.\-]+\.yaml)\s*$", read(BASE_PROFILE), re.M):
+        files.append(ROOT / "resources/profiles" / relative)
+    result: list[str] = []
+    for path in files:
+        result.extend(ids_in_block(read(path), "cli-commands", 6))
+    return result
+
+
 def cli_group_rows() -> list[dict]:
     rows: list[dict] = []
     for line in read(CLI_GROUPS).splitlines():
@@ -151,7 +162,7 @@ def main() -> int:
     groups = cli_group_rows()
     enum_ids, aliases = enum_members()
     node_ids = command_node_ids()
-    profile_ids = ids_in_block(read(BASE_PROFILE), "cli-commands", 6)
+    profile_ids = profile_cli_command_ids()
 
     # 表1：base.yaml ↔ 运行时工具
     print("\n=== 表1 base.yaml ↔ 运行时注册工具 ===")

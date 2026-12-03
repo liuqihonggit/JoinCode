@@ -90,15 +90,15 @@ if (-not (Test-Path $mockExe)) {
         -NoNewWindow -PassThru
     Start-Sleep -Seconds 2
     $p4 = Invoke-AcceptanceProbe -Exe $mockExe -Arguments @("--port", "$port") -TimeoutSec 20 `
-        -ExpectedExitCodes @(1, 139, 134) -Name "D4-4-port-busy"
+        -ExpectedExitCodes @(1) -Name "D4-4-port-busy"
     Stop-Process -Id $holder.Id -Force -ErrorAction SilentlyContinue
     $sw.Stop()
     $msg4 = (Get-ProbeStdErr $p4) + (Get-ProbeStdOut $p4)
-    $d44 = ($p4.exitCode -ne 0) -and (-not $p4.timedOut) -and
+    $d44 = ($p4.exitCode -eq 1) -and (-not $p4.timedOut) -and (Test-TextContains $msg4 "[FATAL]") -and
            ((Test-TextContains $msg4 "in use") -or (Test-TextContains $msg4 "address") -or (Test-TextContains $msg4 "端口"))
     Write-CaseResult -CaseId "D4-4" -Status $(if ($d44) { "PASS" } else { "FAIL" }) `
         -DurationMs $sw.ElapsedMilliseconds -Evidence $p4.stderrPath `
-        -Detail ("exit={0}；端口占用须明确失败" -f $p4.exitCode)
+        -Detail ("exit={0}；端口占用须 exit=1 且含 [FATAL] 文案" -f $p4.exitCode)
 }
 
 if ((Get-AcceptanceFailures) -gt 0) { exit 1 }

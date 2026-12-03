@@ -129,6 +129,7 @@ public sealed class EngineApplicationBuilder {
     /// <summary>
     /// 加载配置 — Hub 优先，Hub 不可达时默认报错退出。
     /// 设置 JCC_ALLOW_DIRECT_FALLBACK=1 可允许回退到直接连接模式（E2E 测试用）。
+    /// 显式端点（JCC_ENDPOINT 或 --settings 声明 endpoint）跳过 Hub，直接走直接连接模式。
     /// </summary>
     public static async Task<WorkflowConfig> LoadConfigAsync(CommandLineOptions options, IFileSystem fs, IModelConfigLoader? modelConfigLoader = null) {
         var configLogLevel = JoinCode.Abstractions.Utils.Diagnostics.Diag.IsDebugLog ? LogLevel.Debug : LogLevel.Warning;
@@ -141,7 +142,11 @@ public sealed class EngineApplicationBuilder {
             return await BuildToolCommandConfigAsync(fs).ConfigureAwait(false);
         }
 
-        if (!ShouldUseDirectEndpoint() && await IsHubServerAvailableAsync().ConfigureAwait(false)) {
+        // 显式端点（JCC_ENDPOINT 或 --settings 声明了带 endpoint 的 profile）优先于 Hub：
+        // 调用方已自行选定供应商，不得被 Hub 代理覆盖（TASK171 A-1）。
+        var explicitEndpoint = await HasExplicitEndpointAsync(options, fs).ConfigureAwait(false);
+
+        if (!explicitEndpoint && await IsHubServerAvailableAsync().ConfigureAwait(false)) {
             Diag.WriteLine("[HUB] Hub 服务可用，使用 Hub 协议 — 跳过 Provider 配置加载");
             var hubConfig = await LoadHubConfigAsync(fs, options, modelConfigLoader).ConfigureAwait(false);
 
@@ -151,23 +156,49 @@ public sealed class EngineApplicationBuilder {
             return hubConfig;
         }
 
-        if (!IsDirectFallbackAllowed()) {
+        if (!explicitEndpoint && !IsDirectFallbackAllowed()) {
             throw new InvalidOperationException(
                 "Hub 服务不可达（jcc 启动时应自动拉起 jcchub.exe 并监听 http://localhost:3457，自动拉起失败时请手动运行）。" +
                 "如需在无 Hub 环境下运行（如 E2E 测试），设置环境变量 JCC_ALLOW_DIRECT_FALLBACK=1。");
         }
 
-        Diag.WriteLine(ShouldUseDirectEndpoint()
-            ? "[HUB] 显式 JCC_ENDPOINT + 直接回退 — 跳过 Hub 探测"
+        Diag.WriteLine(explicitEndpoint
+            ? "[HUB] 显式端点（JCC_ENDPOINT/--settings）— 跳过 Hub 探测，使用直接连接"
             : "[HUB] Hub 服务不可达 — 回退到直接连接模式（JCC_ALLOW_DIRECT_FALLBACK=1）");
         return await LoadDirectConfigAsync(options, fs, modelConfigLoader, configLoggerFactory).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// 是否显式走直接连接 — JCC_ENDPOINT 已指定且允许直接回退时（E2E/MockServer），跳过 Hub 探测与自动拉起。
+    /// 是否显式指定了供应商端点 — <c>JCC_ENDPOINT</c> 非空，或 <c>--settings</c> 来源声明了带 endpoint 的 profile。
+    /// <para>显式端点表示调用方自行选定供应商，必须跳过 Hub 代理与自动拉起（否则端点/API Key 会被 Hub 覆盖）。</para>
     /// </summary>
-    public static bool ShouldUseDirectEndpoint() =>
-        IsDirectFallbackAllowed() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JCC_ENDPOINT"));
+    public static async Task<bool> HasExplicitEndpointAsync(CommandLineOptions options, IFileSystem fs) {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("JCC_ENDPOINT"))) return true;
+        if (string.IsNullOrWhiteSpace(options.Settings)) return false;
+
+        SettingsJson? flagSettings;
+        try {
+            flagSettings = await SettingsLoader.LoadFlagSettingsAsync(fs, options.Settings).ConfigureAwait(false);
+        } catch (ConfigurationException ex) {
+            // --settings 本身非法时由后续配置加载 fail-fast 给出可行动错误，这里按「未声明端点」继续 Hub 路径
+            Diag.WriteLine($"[HUB] --settings 读取失败，按默认 Hub 路径继续: {ex.Message}");
+            return false;
+        }
+
+        return DeclaresEndpoint(flagSettings);
+    }
+
+    /// <summary>
+    /// flag settings 是否声明了端点 — 优先取 <c>current.profile</c> 指向的 profile，其次任意声明 endpoint 的 vendor。
+    /// </summary>
+    private static bool DeclaresEndpoint(SettingsJson? settings) {
+        if (settings?.Vendor is not { Count: > 0 } vendor) return false;
+        if (settings.TryGetActiveProfile(out var activeProfile) && !string.IsNullOrWhiteSpace(activeProfile.Endpoint)) return true;
+        foreach (var profile in vendor.Values) {
+            if (!string.IsNullOrWhiteSpace(profile.Endpoint)) return true;
+        }
+        return false;
+    }
 
     /// <summary>
     /// 检查是否允许 Hub 不可达时回退到直接连接模式 — 默认禁止，JCC_ALLOW_DIRECT_FALLBACK=1 启用

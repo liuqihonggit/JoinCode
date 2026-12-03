@@ -24,6 +24,9 @@ public enum JccEnvVar {
     [EnumValue("JCC_PROMPT_DIR")]
     [SubCommandInfo("外部提示词目录 — 同名覆盖内嵌提示词 yml，改提示词不必重编译 (DSG055)", "运行时配置")]
     PromptExternalDir,
+    [EnumValue("JCC_SERVICES_DIR")]
+    [SubCommandInfo("外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本，新名字新增 (TASK167)", "运行时配置")]
+    ServicesDir,
     [EnumValue("JCC_DTOT")]
     [SubCommandInfo("D-ToT 前置检查开关 (未设置=启用, 1/true/yes=启用, 0/false/no=禁用)", "运行时配置")]
     DToTEnabled,

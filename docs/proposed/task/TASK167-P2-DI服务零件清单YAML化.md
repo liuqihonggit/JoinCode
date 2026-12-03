@@ -204,6 +204,12 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c De
 > **30 条配置覆盖 41 个类型 / 830**（sandbox 8→2、scheduling 6→1、telemetry 1→1、housekeeping 1→1）；
 > 真机 `[COMPOSE] services loaded=30 files=5 disabled=0`，`serviceCount` 仍 830，
 > `distinctIds=569`（一个开关覆盖多个实现），`Verify-PartCatalog` 绿。
+>
+> 2026-12-04 更新（第三批 + 合并对齐）：#843 新增 `bridge` / `mcp` / `hotspot` 三域；
+> #845 合并后 `bridge` 49→27、`mcp` 52→26，跨文件重复的 `service/IWorkflowPlugin` 只保留
+> `telemetry.yaml` 一处。**累计 98 条配置覆盖 158 个类型 / 830**；真机
+> `[COMPOSE] services loaded=98 files=8 disabled=0`，`serviceCount` 仍 830、YAML 98 条精确命中；
+> `Verify-ServiceClassification.py` 基线由 41 抬到 98（只增不减）。
 
 ### 7.5 未覆盖路径（如实登记）
 

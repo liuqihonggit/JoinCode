@@ -1,0 +1,56 @@
+# 服务零件分类 — context
+# 范围: Core.Context.*（49 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+# 判定: --dump-nodes 的 serviceCount 不变、dump id 精确命中、Verify-PartCatalog 绿
+schema: 1
+default: enabled
+parts:
+  - id: service/CompactOutputGuard
+  - id: service/IAnalyzePreprocessMiddleware
+  - id: service/IApiContextManagementService
+  - id: service/IBackgroundNotificationHandler
+  - id: service/IChatAdminMiddleware
+  - id: service/IChatAdminOperationHandler
+  - id: service/IChatContentReplacer
+  - id: service/IChatContextManager
+  - id: service/IChatFileContextService
+  - id: service/IChatIdleDetector
+  - id: service/IChatInitMiddleware
+  - id: service/IChatInitializer
+  - id: service/IChatMiddleware
+  - id: service/IChatOptionsFactory
+  - id: service/IChatPromptManager
+  - id: service/IChatService
+  - id: service/IChatStreamChunkProcessor
+  - id: service/IChatUsageProcessor
+  - id: service/ICompactMiddleware
+  - id: service/ICompactService
+  - id: service/ICompressionStrategy
+  - id: service/ICompressionStrategyFactory
+  - id: service/IContentReplacementService
+  - id: service/IContextCollapseService
+  - id: service/IContextCompressor
+  - id: service/IContextHierarchy
+  - id: service/IContextHierarchyFactory
+  - id: service/IEmptyResponseTracker
+  - id: service/ILoopDetectionStrategy
+  - id: service/IMessageGroupingService
+  - id: service/IMicrocompactService
+  - id: service/IOutputLoopDetector
+  - id: service/IPostSamplingCallback
+  - id: service/IPreparePreprocessMiddleware
+  - id: service/IReactiveCompactService
+  - id: service/IReferenceResolver
+  - id: service/ISessionMemoryCompactService
+  - id: service/ISessionMemoryExtractionService
+  - id: service/ISessionMetaStore
+  - id: service/ISessionStartContextStore
+  - id: service/ISteerInputMailbox
+  - id: service/ITaskProgressTracker
+  - id: service/ITextToolCallFallbackParser
+  - id: service/ITextToolCallParser
+  - id: service/IdleToolDetector
+  - id: service/QueryLoopServices
+  - id: service/ReasoningRoundRecorder
+  - id: service/SessionHookHelper
+  - id: service/TextToolCallParserChain

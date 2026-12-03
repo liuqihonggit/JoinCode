@@ -1,0 +1,17 @@
+# 服务零件分类 — permission
+# 范围: Core.Permission.*（10 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+# 判定: --dump-nodes 的 serviceCount 不变、dump id 精确命中、Verify-PartCatalog 绿
+schema: 1
+default: enabled
+parts:
+  - id: service/ICodeSecurityValidator
+  - id: service/ICommandRiskHandler
+  - id: service/IDeleteOperationDetector
+  - id: service/IPathPermissionChecker
+  - id: service/IPermissionChecker
+  - id: service/IPermissionCheckingInterceptor
+  - id: service/IPermissionExplainer
+  - id: service/IPermissionMiddleware
+  - id: service/IToolPermissionFilter
+  - id: service/IToolPermissionManager

@@ -26,9 +26,6 @@ public sealed class ServicePartDocument {
         DefaultEnabled = defaultEnabled;
         Parts = parts;
     }
-
-    /// <summary>空文档（未提供 YAML 时的等价物：全部默认）。</summary>
-    public static ServicePartDocument Empty { get; } = new("none", null, []);
 }
 
 /// <summary>

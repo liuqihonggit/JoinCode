@@ -1,0 +1,21 @@
+# 服务零件分类 — configuration
+# 范围: Core.Configuration.*（14 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+# 判定: --dump-nodes 的 serviceCount 不变、dump id 精确命中、Verify-PartCatalog 绿
+schema: 1
+default: enabled
+parts:
+  - id: service/IBriefModeService
+  - id: service/IConfigChangeNotifier
+  - id: service/IConfigurationService
+  - id: service/IContextWindowResolver
+  - id: service/IEntitlementService
+  - id: service/IFastModeService
+  - id: service/IProviderSwitchService
+  - id: service/IRemoteSettingsService
+  - id: service/ISettingsChangeApplier
+  - id: service/ISettingsMiddleware
+  - id: service/ISimpleModeService
+  - id: service/ProjectRulesLoader
+  - id: service/RemoteCacheRefreshServiceBase
+  - id: service/SettingsMapper

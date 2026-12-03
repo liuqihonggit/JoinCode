@@ -1,0 +1,6 @@
+# 服务零件分类 — Vault.* 长尾（1 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+schema: 1
+default: enabled
+parts:
+  - id: service/IMemoryFilesCache

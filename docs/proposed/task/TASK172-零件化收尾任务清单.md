@@ -10,14 +10,16 @@
 |---|---|---|---|---|
 | 1 | 清理 w1~w4 以外分支 | — | — | ✅ 2026-12-04 |
 | 2 | 服务 partId 单一真相（ADR 0179） | `w1` | #845 | ✅ 2026-12-04 |
-| 2.5 | 合并后对齐：#843 bridge/mcp 的 `/Impl` 改写 + 基线抬到 98 | `w1-partid-align` | — | 🔄 本 PR |
+| 2.5 | 合并后对齐：#843 bridge/mcp 的 `/Impl` 改写 + 基线抬到 98 | — | #846 | ✅ |
 | 3 | 服务分类覆盖率门禁 `Verify-ServiceClassification.py` + CI | — | #844 | ✅（基线 41 → 98 随 2.5） |
-| 4 | P2d 服务分类第四批（guard_security/code_index/vision） | `w1-services-batch4` | #847 | ✅ 2026-12-04 |
-| 5 | P2d 服务分类第五批（2~3 个域） | `w1-services-batch5` | — | ⬜ |
-| 6 | P2d 服务分类第六批（余量扫尾） | `w1-services-batch6` | — | ⬜ |
-| 7 | 启动期未知 `service/*` partId 候选提示 | `w1-partid-hint` | 本 PR | 🔄 已实现待合并（基线同步抬到 123） |
-| 8 | A-6 P4 残留评审：background `required` 失败回传 / dump `capabilities[]` | `w1-p4-residual` | — | ⬜ |
-| 9 | 收尾：台账回填、全量验收、主干同步 | `w1` | — | ⬜ |
+| 4 | P2d 服务分类第四批（guard_security/code_index/vision） | — | #847 | ✅ 2026-12-04 |
+| 5 | P2d 服务分类第五批（llm/lsp/web） | — | #849 | ✅ 2026-12-04（152/830） |
+| 6 | P2d 服务分类第六批（permission/hooks/hands） | w1 直接提交 | — | ✅ 2026-12-04（212/830） |
+| 7 | 启动期未知 `service/*` partId 候选提示 | — | #848 | ✅ 2026-12-04 |
+| 8 | A-6 P4 残留评审：background `required` 失败回传 / dump `capabilities[]` | w1 直接提交 | — | ✅ 2026-12-04（required 强制前台；dump 字段不做） |
+| 9 | 收尾：台账回填、全量验收、主干同步 | `w1` | — | 🔄 台账与验收已完成，主干合并待用户执行 |
+| 10 | 额外：`-p` 启动耗时治理（CodeIndex 非交互跳过预热） | w1 直接提交 | — | ✅ 2026-12-04（5.0s → 2.1s） |
+| 11 | P2d 余量扫尾至 100% | w1 直接提交 | — | ✅ 2026-12-04（569/569 ID，830/830 实现） |
 
 ## 各任务判据
 
@@ -40,13 +42,15 @@
 
 ### 4~6. P2d 服务分类（每批独立 PR）
 
-- [ ] 每批 2~3 个域，只新增 `resources/composition/services/<domain>.yaml`
-- [ ] id 直接取 `--dump-nodes --json`，**不得出现 `/Impl` 形态**；跨文件不得重复
-- [ ] 只写 `id`，不写 `enabled` / `lifetime`
-- [ ] 真机：`[COMPOSE] services loaded` 增加、`disabled=0`；`serviceCount` 仍 830；`jcc -p hi` exit=10
-- [ ] `Verify-PartCatalog.py` 绿；`Verify-ServiceClassification.py` 绿（只增不减）；全量验收 FAIL=0
+- [x] 第五批（llm 9 / lsp 9 / web 11）：`loaded=152 files=14`，#849
+- [x] 第六批（permission 10 / hooks 35 / hands 15）：`loaded=212 files=17`，w1 直接提交
+- [x] 每批 2~3 个域，只新增 `resources/composition/services/<domain>.yaml`
+- [x] id 直接取 `--dump-nodes --json`，无 `/Impl` 形态；跨文件重复 = 0
+- [x] 只写 `id`，不写 `enabled` / `lifetime`
+- [x] 真机：`[COMPOSE] services loaded=212 files=17 disabled=0`；`serviceCount` 仍 830；`jcc -p hi` exit=10
+- [x] `Verify-PartCatalog.py` 绿；`Verify-ServiceClassification.py --write` → 基线 212；全量 PASS=43 FAIL=0 SKIP=0
 
-### 7. 启动期未知 partId 候选（已实现，待合并）
+### 7. 启动期未知 partId 候选（已完成，#848）
 
 - [x] 方案：**目录成员校验**（比 a/b 更简单且无跨宿主误报）—— `ServicePartsLoader.ValidateAgainstCatalog`
       用 `PartCatalogContribution.Parts`（与 dump 同一份编译期目录、同一 ADR 0179 口径）在加载后、建容器前校验
@@ -56,11 +60,14 @@
 - [x] 候选算法：Levenshtein（接口段与实现段取最小距离，阈值 `max(2, len/3)`，最多 3 个）
 - [x] 不新增第二套 ID 规则（ADR 0179 不变）
 
-### 8. A-6 P4 残留（独立 PR，先评审）
+### 8. A-6 P4 残留（已评审并落地）
 
-- [ ] 评审 background `required` 失败的返回值/错误回传语义，给出结论再动代码
-- [ ] `--dump-nodes --json` 增 `capabilities[]`（若评审通过）
-- [ ] 全量验收 FAIL=0；文档回填
+- [x] 评审结论：`required=true` 声明在 `background` 链上失败会被 Bootstrap 兜底吞掉 → 退化成「静默缺失」，与声明语义相反
+- [x] 修复：`PlanPluginLoads` 把 `required` 一律强制前台（`[CAPS-PLUGIN] xxx=required-forced-foreground`），失败即启动失败；
+      日志 `mode=` 改为实际入队（`foreground`/`background`），不再照抄 YAML
+- [x] `--dump-nodes --json` 增 `capabilities[]`：**不做** —— `Verify-Capabilities.py` 已把 capabilities.yaml ↔ CapabilityNodes ↔ profile ↔ plugins ↔ catalog 五向闭合，无消费方时新增字段属过度设计
+- [x] 真机：4 个 required 插件全部前台加载，`jcc -p hi` exit=10，预热后 2.35–2.44s（比后台版 +~300ms，换取 fail-closed 语义）
+- [x] 门禁 `Verify-Capabilities.py` 绿；全量验收 FAIL=0
 
 ### 9. 收尾
 

@@ -130,20 +130,6 @@ public static class ServicePartPolicy {
         return snapshot.Loaded && snapshot.Entries.TryGetValue(partId, out var entry) ? entry.Reason : null;
     }
 
-    /// <summary>列出「被实际注册过但没有任何 YAML 分类」的零件 —— 未分类数只减不增的度量口径。</summary>
-    /// <param name="allPartIds">待比对的全部零件 ID。</param>
-    /// <returns>未分类的 ID 列表（排序后）。</returns>
-    public static IReadOnlyList<string> Unclassified(IEnumerable<string> allPartIds) {
-        ArgumentNullException.ThrowIfNull(allPartIds);
-        var entries = Volatile.Read(ref _snapshot).Entries;
-        var result = new List<string>();
-        foreach (var id in allPartIds) {
-            if (!entries.ContainsKey(id)) result.Add(id);
-        }
-        result.Sort(StringComparer.Ordinal);
-        return result;
-    }
-
     /// <summary>重置策略（仅测试与大版本切换使用；生产启动路径不调用）。</summary>
     public static void Reset() => Volatile.Write(ref _snapshot, Snapshot.Empty);
 

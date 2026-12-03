@@ -65,9 +65,9 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
 
         await StartCronGoalBridgeAsync(host.Services, goalEngine, cronTaskStore, ct).ConfigureAwait(false);
 
-        // CodeIndex 后台异步启动 — 不阻塞主流程（省 ~2.9s 嵌入模型加载+FileWatcher）
-        // 工具调用时通过 CodeIndexService.WaitForStartAsync() 等待就绪
-        StartCodeIndexServiceBackground(host.Services, ct);
+        // CodeIndex 后台异步启动 — 只对交互会话预热（索引快照 1.24s + ONNX 模型 1.21s + KV 租约争用）
+        // 非交互（-p / SDK）跳过：工具已在首次使用时 EnsureIndexLoadedAsync，预热纯属白付 3s
+        StartCodeIndexServiceBackground(host.Services, ct, context.IsNonInteractive);
 
         // 显式激活子代理卡死防护纵深防御体系（ADR 0106）— 协调器注册为 Singleton 但无消费方注入，DI 懒创建导致 Start() 永不调用
         try {
@@ -100,11 +100,19 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
     /// <summary>
     /// 后台启动 CodeIndexService — fire-and-forget，不阻塞主启动流程
     /// 工具调用方通过 CodeIndexService.WaitForStartAsync() 等待就绪
-    /// 跳过条件: JCC_SKIP_CODE_INDEX=1 或工作目录在 bin/obj/.git/.x 下
+    /// 跳过条件: 非交互模式、JCC_SKIP_CODE_INDEX=1、或工作目录在 bin/obj/.git/.x 下
     /// </summary>
-    private static void StartCodeIndexServiceBackground(IServiceProvider services, CancellationToken ct) {
+    /// <param name="services">根容器。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <param name="isNonInteractive">是否非交互（<c>-p</c> / SDK）。<see langword="true"/> 时不预热。</param>
+    private static void StartCodeIndexServiceBackground(IServiceProvider services, CancellationToken ct, bool isNonInteractive) {
         var codeIndexService = services.GetService<global::Services.CodeIndex.CodeIndexService>();
         if (codeIndexService is null) {
+            return;
+        }
+
+        if (isNonInteractive) {
+            Diag.WriteLine("[STEP] CodeIndex 跳过（非交互模式，首次工具调用时按需加载）");
             return;
         }
 

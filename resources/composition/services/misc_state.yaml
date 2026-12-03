@@ -1,0 +1,11 @@
+# 服务零件分类 — State.* 长尾（6 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+schema: 1
+default: enabled
+parts:
+  - id: service/AppStateSelectors
+  - id: service/AppStateSettingSyncService
+  - id: service/IAgentTranscriptService
+  - id: service/IStateService
+  - id: service/ITranscriptService
+  - id: service/StateService

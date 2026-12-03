@@ -18,11 +18,8 @@ public sealed partial class PermissionLogger : ServiceEntity, IPermissionLogger 
     private readonly ILogger<PermissionLogger>? _logger;
     private readonly ITelemetryService? _telemetryService;
 
-    private static readonly FrozenSet<string> CodeEditingTools = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        FileToolNameEnumConstants.FileEdit,
-        FileToolNameEnumConstants.FileWrite,
-        NotebookToolNameEnumConstants.NotebookEdit);
+    // 配置数据见 resources/guard/permission_logger.yml
+    private static FrozenSet<string> CodeEditingTools => PermissionLoggerData.Default.CodeEditingTools;
 
     /// <inheritdoc />
     public void LogPermissionDecision(PermissionLogContext context, PermissionDecisionArgs args) {

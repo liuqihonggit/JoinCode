@@ -1,0 +1,25 @@
+# PS AST 解析器词表 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/ps_ast_parser.yml 提供，加载器：PsAstParserData
+# transient_error_ids: 这些 ErrorId 视为解析器的临时性失败（可重试），不算命令无效
+# ps_executable_names: 识别 PowerShell 可执行文件（含带 .exe 后缀）
+# alt_param_prefixes: 除 '-' 外兼容的参数前缀（/、–、—、―）
+version: 1
+transient_error_ids:
+  - "PwshSpawnError"
+  - "PwshError"
+  - "PwshTimeout"
+  - "EmptyOutput"
+  - "InvalidJson"
+  - "ProcessStartFailed"
+  - "ProcessTimeout"
+  - "ParseException"
+ps_executable_names:
+  - "pwsh"
+  - "pwsh.exe"
+  - "powershell"
+  - "powershell.exe"
+alt_param_prefixes:
+  - "/"
+  - "–"
+  - "—"
+  - "―"

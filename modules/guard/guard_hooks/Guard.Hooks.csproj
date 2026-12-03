@@ -48,6 +48,8 @@
   <ItemGroup>
     <!-- guard hooks 规则数据（VPN 进程名/重定向设备白名单）— 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/hook_guards.yml" LogicalName="JoinCode.Guard.hook_guards.yml" />
+    <!-- 权限日志代码编辑工具词表 — 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/permission_logger.yml" LogicalName="JoinCode.Guard.permission_logger.yml" />
   </ItemGroup>
 
   <ItemGroup>

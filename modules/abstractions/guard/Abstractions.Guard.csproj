@@ -24,6 +24,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_security.yml" LogicalName="JoinCode.Guard.bash_security.yml" />
     <!-- 预批准域名白名单 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/preapproved_domains.yml" LogicalName="JoinCode.Guard.preapproved_domains.yml" />
+    <!-- 密钥/敏感文件扫描规则（gitleaks 正则/前缀/分类/标签） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/security_patterns.yml" LogicalName="JoinCode.Guard.security_patterns.yml" />
   </ItemGroup>
 
   <PropertyGroup>

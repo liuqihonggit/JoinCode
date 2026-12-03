@@ -31,6 +31,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Bubblewrap 沙箱基础系统路径 — 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/bwrap.yml" LogicalName="JoinCode.Guard.bwrap.yml" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="JoinCode.Guard" />
     <InternalsVisibleTo Include="JoinCode.Guard.Security.Tests" />
   </ItemGroup>

@@ -1,0 +1,11 @@
+# Bubblewrap 沙箱配置 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/bwrap.yml 提供，加载器：BwrapCommandBuilderData
+# base_system_paths: 沙箱内命令需要的最小只读系统路径
+version: 1
+base_system_paths:
+  - "/usr"
+  - "/bin"
+  - "/lib"
+  - "/lib64"
+  - "/sbin"
+  - "/etc"

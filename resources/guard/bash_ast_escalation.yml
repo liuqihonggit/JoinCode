@@ -1,0 +1,16 @@
+# bash AST 风险升级检查项 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/bash_ast_escalation.yml 提供，加载器：BashAstEscalationData
+# 取值是 BashSecurityCheckId 的 [EnumValue] 字符串（camelCase）。
+# 只放「被构造/混淆」信号：正常写法不会命中，命中即说明实际执行内容与字面不同。
+# 实测会误报的项（newlines / malformedTokenInjection / outputRedirection / dangerousVariables /
+# backslashEscapedWhitespace / obfuscatedFlags / braceExpansion）禁止加入。
+version: 1
+escalating_checks:
+  - "jqSystemFunction"
+  - "ifsInjection"
+  - "controlCharacters"
+  - "unicodeWhitespace"
+  - "midWordHash"
+  - "backslashEscapedOperators"
+  - "procEnvironAccess"
+  - "commentQuoteDesync"

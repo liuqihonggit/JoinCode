@@ -14,9 +14,9 @@ public sealed record BashRegexCheckItem(
 public static class BashRegexCheckRegistry {
     /// <summary>
     /// Bash/Zsh 命令前缀跳过 token — 这些 token 不作为实际命令,仅修饰后续命令
+    /// 规则数据见 resources/guard/bash_regex_checks.yml
     /// </summary>
-    private static readonly FrozenSet<string> CommandPrefixSkips =
-        FrozenSet.Create(StringComparer.Ordinal, "command", "builtin", "noglob", "nocorrect");
+    private static FrozenSet<string> CommandPrefixSkips => BashRegexChecksData.Default.CommandPrefixSkips;
 
     /// <summary>
     /// 全部已注册的 Bash 正则检查项数组

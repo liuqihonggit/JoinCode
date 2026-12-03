@@ -63,6 +63,22 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_dangerous_cmdlets.yml" LogicalName="JoinCode.Guard.ps_dangerous_cmdlets.yml" />
     <!-- PowerShell 只读命令白名单 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_readonly_validation.yml" LogicalName="JoinCode.Guard.ps_readonly_validation.yml" />
+    <!-- PowerShell cmdlet 路径参数配置 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_cmdlet_paths.yml" LogicalName="JoinCode.Guard.ps_cmdlet_paths.yml" />
+    <!-- bash AST 风险升级检查项 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_ast_escalation.yml" LogicalName="JoinCode.Guard.bash_ast_escalation.yml" />
+    <!-- PowerShell CLM 允许类型白名单 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/clm_allowed_types.yml" LogicalName="JoinCode.Guard.clm_allowed_types.yml" />
+    <!-- 路径验证规则（逃逸片段/危险前缀） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/path_validation.yml" LogicalName="JoinCode.Guard.path_validation.yml" />
+    <!-- LLM 自动模式分类规则（命令分隔符/摘要字段） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/llm_auto_mode.yml" LogicalName="JoinCode.Guard.llm_auto_mode.yml" />
+    <!-- Bash 正则检查规则（命令前缀跳过 token） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_regex_checks.yml" LogicalName="JoinCode.Guard.bash_regex_checks.yml" />
+    <!-- PS AST 解析器词表（临时错误/可执行名/参数前缀） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_ast_parser.yml" LogicalName="JoinCode.Guard.ps_ast_parser.yml" />
+    <!-- Git 安全拦截扫描工具词表 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/git_security.yml" LogicalName="JoinCode.Guard.git_security.yml" />
   </ItemGroup>
 
   <ItemGroup>

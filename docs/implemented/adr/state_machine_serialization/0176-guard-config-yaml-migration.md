@@ -311,3 +311,177 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 1. 等价性脚本比对「原 C# 71 条白名单（SafeFlags/AllowAllFlags/CheckArgLeaks）」与「yml 解析结果」→ `PROBLEMS: 0`。
 2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`IsReadOnlyCommand("Get-ChildItem -Path .")` → True；`IsReadOnlyCommand("Get-Content -Path AGENTS.md")` → True；`IsReadOnlyCommand("Remove-Item x")` → False；内嵌资源含 `JoinCode.Guard.ps_readonly_validation.yml`。
 3. 回归：Guard.Config.Tests 1442 通过（含新增 5 个 `PsReadOnlyValidationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### PowerShell cmdlet 路径参数配置 yml 化（2026-12-03）
+
+`PsCmdletPathConfig.cs` 里 39 个 cmdlet 的路径参数配置（operation / path_params / known_switches / known_value_params / leaf_only_path_params / positional_skip / optional_write）从代码迁到 `resources/guard/ps_cmdlet_paths.yml`，加载器 `PsCmdletPathData`（Guard.Security，`JoinCode.Guard.ps_cmdlet_paths.yml`）。`PsCmdletPathConfig` 保留为公开数据载体，`PsCmdletPathRegistry` 只做别名解析与查表。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/ps_cmdlet_paths.yml`（39 个 cmdlet）+ `PsCmdletPathData`（fail-closed：缺/空 `cmdlets`、cmdlet 名重复、`operation` 非 read/write、参数元素大小写不敏感重复、`positional_skip` 为负、`optional_write` 非布尔均抛 `[YAML-PARSE]` 带行列） | `PsCmdletPathRegistry.TryGetConfig` → `PsPathExtractor.ExtractPaths`（路径提取、可选写判定、位置参数跳过） | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 39 条配置（含 WriteConfig/ReadConfig 两种工厂与 3 处对象初始化器）」与「yml 解析结果」→ `entries=39 yml_entries=39 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`Cmdlets.Count=39`；`new-item` → Write / 4 个路径参数 / 1 个 leaf-only（`-name`）；`invoke-webrequest` → Write / `optional_write=True` / `positional_skip=1`；`get-content` → Read / 12 个开关；内嵌资源含 `JoinCode.Guard.ps_cmdlet_paths.yml`。
+3. 真机 `jcc.exe mcp_call powershell {"command":"Get-Content -Path AGENTS.md -TotalCount 1"}`（`JCC_USE_POWERSHELL_TOOL=1`）→ exit 0，输出 `# AGENTS.md`，路径提取链路正常。
+4. 回归：Guard.Config.Tests 1448 通过（含新增 6 个 `PsCmdletPathData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### bash AST 风险升级检查项 yml 化（2026-12-03）
+
+`BashAstRiskEscalator.EscalatingChecks` 的 8 个 `BashSecurityCheckId` 常量从代码迁到 `resources/guard/bash_ast_escalation.yml`（取值为 `[EnumValue]` 的 camelCase 字符串），加载器 `BashAstEscalationData`（Guard.Security，`JoinCode.Guard.bash_ast_escalation.yml`）。升级判定逻辑（`TryEscalate`）与「误报项不得加入」的取舍依据保留在代码注释与 yml 头注释。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/bash_ast_escalation.yml`（8 项）+ `BashAstEscalationData`（fail-closed：缺/空 `escalating_checks`、非法枚举值、大小写不敏感重复均抛 `[YAML-PARSE]` 带行列） | `BashAstRiskEscalator.EscalatingChecks` → `TryEscalate` → 权限决策 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性由 `BashAstEscalationDataTests.Default_Should_Load_Embedded_Yml` 锁定：断言 yml 解析结果与原 8 项集合逐一相等。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`EscalatingChecks.Count=8`（JqSystemFunction/IfsInjection/ProcEnvironAccess/ControlCharacters/UnicodeWhitespace/MidWordHash/BackslashEscapedOperators/CommentQuoteDesync），`BashAstRiskEscalator.EscalatingChecks` 与数据层同集合；内嵌资源含 `JoinCode.Guard.bash_ast_escalation.yml`。
+3. 端到端行为由真实 walker/validator 覆盖：`BashAstEscalationTests` 断言构造写法（`jq -n 'system("id")'`）升级为需确认，7 类良性写法（heredoc、`2>&1`、`if`、`source`、转义空格、`IFS`、花括号展开）不被升级。记录：MCP `bash` 链路不经过 AST 升级器（既有行为），真机 `jcc mcp_call bash` 含 NBSP 的 `echo` 直接执行 exit 0，与迁移前一致。
+4. 回归：Guard.Config.Tests 1454 通过（含新增 6 个 `BashAstEscalationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### PowerShell CLM 允许类型白名单 yml 化（2026-12-03）
+
+`ClmAllowedTypes` 的 139 个 CLM 允许类型（短名 + 全限定名）从代码迁到 `resources/guard/clm_allowed_types.yml`，加载器 `ClmAllowedTypeData`（Guard.Security，`JoinCode.Guard.clm_allowed_types.yml`）。`NormalizeTypeName`（数组后缀/泛型参数归一化）与 `IsClmAllowedType` 判定保留为代码；「禁止加回 adsi/wmi/cimsession 等远程类型」的安全说明写入 yml 头注释。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/clm_allowed_types.yml`（139 条）+ `ClmAllowedTypeData`（fail-closed：缺/空 `allowed_types`、大小写不敏感重复均抛 `[YAML-PARSE]` 带行列） | `ClmAllowedTypes.IsClmAllowedType`（`NormalizeTypeName` 后查表） | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 139 条字面量（OrdinalIgnoreCase 折叠）」与「yml 解析结果」→ `items=139 yml_items=139 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`AllowedTypes.Count=139`；含 `system.object`；不含 `cimsession`；内嵌资源含 `JoinCode.Guard.clm_allowed_types.yml`。
+3. 真机 `jcc.exe mcp_call powershell {"command":"$w = [System.Net.WebClient]::new()"}`（`JCC_USE_POWERSHELL_TOOL=1`）→ `permission_denied`，`Command invokes .NET methods`、`Behavior=Ask`（非白名单类型进入询问路径）。
+4. 回归：Guard.Config.Tests 1459 通过（含新增 5 个 `ClmAllowedTypeData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### settings env 危险键黑名单 yml 化（2026-12-03）
+
+`SettingsEnvGuard` 的 34 个危险环境变量键从代码迁到 `resources/guard/settings_env_guard.yml`，加载器 `SettingsEnvGuardData`（Guard.Configuration，`JoinCode.Guard.settings_env_guard.yml`）。四类攻击面（进程基础设施 / 动态库注入 / TLS 信任 / 流量劫持）的说明随数据写入 yml 头注释；`IsDangerous` 只做查表。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/settings_env_guard.yml`（34 键）+ `SettingsEnvGuardData`（fail-closed：缺/空 `dangerous_keys`、大小写不敏感重复均抛 `[YAML-PARSE]` 带行列） | `SettingsEnvGuard.IsDangerous` → `SettingsMapper.InjectEnvFromSettings` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Configuration.dll`：`DangerousKeys.Count=34`；大小写不敏感含 `path`、`NODE_OPTIONS`；`IsDangerous("path")=True`、`IsDangerous("MY_VENDOR_KEY")=False`；内嵌资源含 `JoinCode.Guard.settings_env_guard.yml`。
+2. 真机 `jcc.exe mcp_call bash {"command":"echo settings-env-yml-ok"}` → exit 0（真实可执行文件加载配置/拦截层无回归）。
+3. 回归：Guard.Config.Tests 1464 通过（含新增 5 个 `SettingsEnvGuardData` 契约用例）；JoinCode 编译 0 警告 0 错误。
+
+### 路径验证规则表 yml 化（2026-12-03）
+
+`PathValidator` 的 13 条路径逃逸模式（片段 → 拒绝说明）与 18 条危险系统目录前缀从代码迁到 `resources/guard/path_validation.yml`，加载器 `PathValidationData`（Guard.Security，`JoinCode.Guard.path_validation.yml`）。判定逻辑（`Contains` / `StartsWith` / 工作区包含检查 / 路径归一化）保留为代码；「盘符根与 Unix 根不入危险前缀」的取舍依据保留在代码注释与 yml 头注释。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/path_validation.yml`（13 条 `escape_patterns` + 18 条 `dangerous_prefixes`）+ `PathValidationData`（fail-closed：缺/空 `escape_patterns`、说明为空、大小写不敏感重复、缺/空 `dangerous_prefixes` 均抛 `[YAML-PARSE]` 带行列） | `PathValidator.ValidatePaths` / `IsDangerousAbsolutePath` → `CommandClassifier.Classify` → 权限决策 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 13 条模式 + 18 条前缀」与「yml 解析结果」→ `patterns old=13 new=13 prefixes old=18 new=18 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`EscapePatterns.Count=13`、`DangerousPrefixes.Count=18`（含 `..` 与 `C:\Windows`）；内嵌资源含 `JoinCode.Guard.path_validation.yml`。
+3. 真机 `jcc.exe mcp_call bash {"command":"cat AGENTS.md | head -1"}` → exit 0，输出 `# AGENTS.md`；`{"command":"echo path-yml-ok"}` → exit 0（真实可执行文件路径验证链路无回归）。
+4. 回归：Guard.Config.Tests 1471 通过（含新增 7 个 `PathValidationData` 契约用例）；Guard.Security.Tests 1355 通过（含既有 `PathValidatorTests` 26 个）；JoinCode 编译 0 警告 0 错误。
+
+### 代码安全验证规则表 yml 化（2026-12-03）
+
+`CodeSecurityValidator` 的 27 条危险模式、11 条允许命名空间前缀、28 条 Shell 命令起始标记与 11 条 C# 代码起始标记从代码迁到 `resources/guard/code_security_validation.yml`，加载器 `CodeSecurityValidationData`（Guard，`JoinCode.Guard.code_security_validation.yml`）。AC 自动机与 `IsShellCommand` 判定逻辑保留为代码；危险模式首项保留原 `nameof(System.Diagnostics.Process.Start)` 的编译期折叠值 `Start`，确保迁移前后判定完全等价（见 yml 头注释）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/code_security_validation.yml`（27 条 `dangerous_patterns` + 11 条 `allowed_external_libs` + 28 条 `shell_indicators` + 11 条 `csharp_patterns`）+ `CodeSecurityValidationData`（fail-closed：四张表缺/空、大小写不敏感重复均抛 `[YAML-PARSE]`） | `CodeSecurityValidator.ValidateCodeContent` / `IsShellCommand` → `CodeExecutionToolHandlers.ExecuteCSharpCodeAsync` / `CodeSecurityMiddleware` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对 4 张表与原 C# 字面量（含 `nameof` 折叠：`System.Diagnostics.Process.Start` → `Start`、`System.Console` → `Console`）→ `PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.dll`：`DangerousPatterns.Count=27`、`AllowedExternalLibs.Count=11`、`ShellIndicators.Count=28`、`CsharpPatterns.Count=11`；含 `Start` / `Socket.`；内嵌资源含 `JoinCode.Guard.code_security_validation.yml`。
+3. 真机 `jcc.exe mcp_call execute_csharp_code {"code":"using System.Diagnostics; var p = Process.Start(\"cmd\");","timeout_ms":5000}` → `execution_failed`，`Security warning: 代码包含危险操作: Start`（yml 数据驱动的危险模式命中）。
+4. 回归：Guard.Config.Tests 1476 通过（含新增 5 个 `CodeSecurityValidationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### LLM 自动模式分类规则表 yml 化（2026-12-03）
+
+`LlmAutoModeClassifier` 的 3 个命令分隔符（`&` / `|` / `;`，复杂命令判定）与 9 个非 Shell 工具摘要字段（按声明顺序拼接判定输入）从代码迁到 `resources/guard/llm_auto_mode.yml`，加载器 `LlmAutoModeData`（Guard.Security，`JoinCode.Guard.llm_auto_mode.yml`）。`IsComplexCommand` / `GetOperationText` 判定逻辑保留为代码。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/llm_auto_mode.yml`（3 个 `command_separators` + 9 个 `operation_summary_keys`）+ `LlmAutoModeData`（fail-closed：两张表缺/空、分隔符非单字符、重复键均抛 `[YAML-PARSE]`） | `LlmAutoModeClassifier.IsComplexCommand` / `GetOperationText` → 两阶段分类与判定提示词组装 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 3 个分隔符 + 9 个摘要字段（含顺序）」与「yml 解析结果」→ `separators old=['&', '|', ';'] new=['&', '|', ';'] keys old=9 new=9 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`CommandSeparators.Count=3`（`&`/`|`/`;`）、`OperationSummaryKeys.Count=9`（首 `file_path`、末 `action`）；内嵌资源含 `JoinCode.Guard.llm_auto_mode.yml`。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo llm-auto-mode-yml-ok"}` → exit 0，输出 `llm-auto-mode-yml-ok`（真实可执行文件加载分类器规则无回归）。
+4. 回归：Guard.Config.Tests 1481 通过（含新增 5 个 `LlmAutoModeData` 契约用例）；Guard.Security.Tests 1355 通过（含既有 `LlmAutoModeClassifierTests`）；JoinCode 编译 0 警告 0 错误。
+
+### Bash 正则检查命令前缀跳过表 yml 化（2026-12-03）
+
+`BashRegexCheckRegistry` 的 4 个命令前缀跳过 token（`command` / `builtin` / `noglob` / `nocorrect`，作用于 Zsh 危险命令检测与基础命令提取）从代码迁到 `resources/guard/bash_regex_checks.yml`，加载器 `BashRegexChecksData`（Guard.Security，`JoinCode.Guard.bash_regex_checks.yml`）。正则检查项数组与 `ExtractBaseCommand` 逻辑保留为代码。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/bash_regex_checks.yml`（4 个 `command_prefix_skips`）+ `BashRegexChecksData`（fail-closed：缺/空、区分大小写重复均抛 `[YAML-PARSE]`） | `BashRegexCheckRegistry` 的 Zsh 危险命令检测 / `ExtractBaseCommand` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 4 个跳过 token」与「yml 解析结果」→ `skips old=['command', 'builtin', 'noglob', 'nocorrect'] new=[...] PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`CommandPrefixSkips.Count=4`；内嵌资源含 `JoinCode.Guard.bash_regex_checks.yml`。
+3. 真机 `jcc.exe mcp_call bash {"command":"command echo bash-regex-yml-ok"}` → exit 0，输出 `bash-regex-yml-ok`（前缀跳过链路可执行）。
+4. 回归：Guard.Config.Tests 1485 通过（含新增 4 个 `BashRegexChecksData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### 密钥/敏感文件扫描规则 yml 化（2026-12-03）
+
+`SecurityPatterns` 的敏感文件分类（6 类 24 条 Glob）、10 条敏感路径段、35 条 gitleaks 正则、39 条密钥前缀、27 条规则 ID 标签、9 条旧版密钥正则从代码迁到 `resources/guard/security_patterns.yml`，加载器 `SecurityPatternsData`（Abstractions.Guard，`JoinCode.Guard.security_patterns.yml`）。`VcsInternal` 分类继续委托 `VcsDirectoryExclusions.GlobPatterns`（唯一数据源）；`SensitiveFileNames` / `SensitiveFileExtensions` / `PrivateKeyFileNames` / `CredentialFileNames` 改为从分类派生，消除同一份文件名在 yml 与代码中各写一遍；扫描、涂抹与正则编译缓存逻辑保留为代码。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/security_patterns.yml`（6 类 `sensitive_file_patterns` + 10 条 `sensitive_path_segments` + 35 条 `gitleaks_rules` + 39 条 `secret_prefixes` + 27 条 `rule_id_labels` + 9 条 `legacy_secret_regexes`）+ `SecurityPatternsData`（fail-closed：缺/空表、未知枚举值、重复项、非法 flags、非法正则均抛 `[YAML-PARSE]` 带行列） | `SecurityPatterns.ScanForSecretMatches` / `RedactSecrets` / `IsSensitiveFileName` / `IsPrivateKeyFile` / `IsCredentialFile` / `RuleIdToLabel` / `GetCompiledGitleaksRules` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 生成脚本从 git HEAD 原始硬编码表生成 yml 并做往返与派生集合比对（`SensitiveFileNames` / `SensitiveFileExtensions` / `SensitivePathSegments` / `PrivateKeyFileNames` / `CredentialFileNames`）→ `categories=6 patterns=24 segments=10 gitleaks=35 prefixes=39 labels=27 legacy=9 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/Abstractions.Guard.dll`：分类 6、gitleaks 35、前缀 39、标签 27、旧版正则 9；`ScanForSecretMatches("token=ghp_...")` → `github-pat` / `GitHub PAT`；内嵌资源含 `JoinCode.Guard.security_patterns.yml`。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo security-patterns-yml-ok"}` → exit 0，输出 `security-patterns-yml-ok`（真实可执行文件加载扫描规则无回归）。
+4. 回归：Abs.Guard.Tests 116 通过（含新增 7 个 `SecurityPatternsData` 契约用例）；Guard.Config.Tests 1485 通过；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### PS AST 解析器词表 yml 化（2026-12-03）
+
+`PsAstParser` 的 8 个临时性错误 ID、4 个 PowerShell 可执行文件名与 4 个替代参数前缀（`/`、`–`、`—`、`―`）从代码迁到 `resources/guard/ps_ast_parser.yml`，加载器 `PsAstParserData`（Guard.Security，`JoinCode.Guard.ps_ast_parser.yml`）。解析脚本、解析缓存与参数缩写判定逻辑保留为代码。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/ps_ast_parser.yml`（8 条 `transient_error_ids` + 4 条 `ps_executable_names` + 4 个 `alt_param_prefixes`）+ `PsAstParserData`（fail-closed：缺/空表、非单字符前缀、大小写不敏感重复均抛 `[YAML-PARSE]`） | `PsAstParser` 的临时错误判定 / PowerShell 可执行识别 / `PsHasParamAbbreviation` 前缀归一化 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 8 + 4 + 4」与「yml 解析结果」→ `errors=8 executables=4 prefixes=['/', '–', '—', '―'] PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`TransientErrorIds=8`、`PsExecutableNames=4`、`AltParamPrefixes=4`；内嵌资源含 `JoinCode.Guard.ps_ast_parser.yml`。
+3. 真机 `jcc.exe mcp_call powershell {"command":"Write-Output ps-ast-yml-ok"}`（`JCC_USE_POWERSHELL_TOOL=1`）→ exit 0，输出 `ps-ast-yml-ok`。
+4. 回归：Guard.Config.Tests 1489 通过（含新增 4 个 `PsAstParserData` 契约用例）；Guard.Security.Tests 1355 通过；Abs.Guard.Tests 116 通过；JoinCode 编译 0 警告 0 错误。
+
+### guard 运行时微词表 yml 化（2026-12-03）
+
+三处运行时词表迁入 yml：
+
+- bwrap 6 条基础系统路径 → `resources/guard/bwrap.yml` + `BwrapCommandBuilderData`（Guard.Sandbox，`JoinCode.Guard.bwrap.yml`）。
+- Git 敏感扫描工具 2 条 → `resources/guard/git_security.yml` + `GitSecurityInterceptorData`（Guard.Security，`JoinCode.Guard.git_security.yml`）。
+- 代码编辑工具 3 条（`write` / `edit` / `notebook_edit`）→ `resources/guard/permission_logger.yml` + `PermissionLoggerData`（Guard.Hooks，`JoinCode.Guard.permission_logger.yml`）。
+
+**刻意不迁移（附理由）**：
+
+- `RetainedDeviceNames.Names`：设备名集合与 `GeneratedRegex` 编译期 `Pattern` 常量同源，拆到 yml 会让正则与集合产生两份数据、存在漂移风险。
+- `ExternalRulesLoader` / `CustomCommandLoader` / `ProjectRulesLoader` 的规则目录（`.trae` / `.claude` / `.codex`）：属于规则发现路径约定而非安全策略数据；yml 化会让规则发现路径可被配置静默改写。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| 三份 yml（`base_system_paths` 6 / `scanned_tools` 2 / `code_editing_tools` 3）+ 三个加载器（fail-closed：缺/空表、重复项均抛 `[YAML-PARSE]`） | `BwrapCommandBuilder.Build` 只读挂载；`GitSecurityInterceptor.ShouldScan`；`PermissionLogger.IsCodeEditingTool` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对三处原 C# 字面量（枚举常量按 `[EnumValue]` 折叠）与 yml → `bwrap paths=6 git tools=['git_commit', 'git_add'] editing=['edit', 'notebook_edit', 'write'] PROBLEMS: 0`。
+2. 反射验收 `JoinCode.Guard.Sandbox.dll` / `JoinCode.Guard.Security.dll` / `JoinCode.Guard.Hooks.dll`：`BaseSystemPaths.Count=6`、`ScannedTools.Count=2`、`CodeEditingTools.Count=3`；三个内嵌资源均存在。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo micro-lists-yml-ok"}` → exit 0，输出 `micro-lists-yml-ok`。
+4. 回归：Guard.Config.Tests 1493、Guard.Security.Tests 1359、Guard.Hooks.Tests 650 全部通过（各含新增 4 个契约用例）；JoinCode 编译 0 警告 0 错误。
+

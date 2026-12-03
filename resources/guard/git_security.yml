@@ -1,0 +1,7 @@
+# Git 安全拦截配置 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/git_security.yml 提供，加载器：GitSecurityInterceptorData
+# scanned_tools: 提交/暂存前需要做密钥扫描的工具名
+version: 1
+scanned_tools:
+  - "git_commit"
+  - "git_add"

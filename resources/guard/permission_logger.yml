@@ -1,0 +1,8 @@
+# 权限日志配置 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/permission_logger.yml 提供，加载器：PermissionLoggerData
+# code_editing_tools: 视为「代码编辑」的工具名（影响权限日志的分类统计）
+version: 1
+code_editing_tools:
+  - "write"
+  - "edit"
+  - "notebook_edit"

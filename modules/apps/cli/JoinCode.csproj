@@ -36,6 +36,8 @@
   <!-- AppModule.Generator 的显式顺序表：模块启动顺序按注册类名在这里声明 -->
   <ItemGroup>
     <AdditionalFiles Include="$(RepoRoot)resources/app/modules.yaml" />
+    <!-- 服务装配清单（ADR 0180）：本程序集的服务注册由 services/*.yaml 的 id+type+lifetime 生成。 -->
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/services/**/*.yaml" />
   </ItemGroup>
 
   <ItemGroup>

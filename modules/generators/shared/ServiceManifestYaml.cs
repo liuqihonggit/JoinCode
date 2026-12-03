@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+
+/// <summary>
+/// 生成器共享的「服务装配清单」解析器 — 从 <c>resources/composition/services/*.yaml</c> 读 <c>parts[]</c>。
+/// <para>
+/// ADR 0180：装配关系以 YAML 为唯一真相，条目携带 <c>type:</c>（实现类型全限定名）与可选 <c>lifetime:</c>。
+/// 源码生成器据此产出 DI 注册与零件目录，类上不再需要 <c>[Register]</c>。
+/// </para>
+/// <para>
+/// 刻意不引 YamlDotNet：生成器是 netstandard2.0，额外依赖会被塞进每个消费工程的编译。
+/// 只认本项目约定的形状（顶格 <c>parts:</c> + <c>- id:</c> 后跟缩进字段）；
+/// 未知字段静默忽略，严格校验由运行期 <c>ServicePartsLoader</c> 负责（它对未知字段 fail-closed）。
+/// </para>
+/// </summary>
+public static class ServiceManifestYaml {
+    /// <summary>一条服务装配条目。</summary>
+    public sealed class Part {
+        /// <summary>零件 ID，形如 <c>service/{接口短名}</c> 或 <c>service/{实现短名}</c>（后台服务）。</summary>
+        public string Id { get; set; } = string.Empty;
+
+        /// <summary>实现类型全限定名；未声明时为 <see langword="null"/>（该条仍由特性驱动）。</summary>
+        public string? Type { get; set; }
+
+        /// <summary>生命周期（<c>singleton</c> / <c>scoped</c> / <c>transient</c>）；未声明时为 <see langword="null"/>。</summary>
+        public string? Lifetime { get; set; }
+
+        /// <summary>来源文件名（诊断与目录展示用）。</summary>
+        public string FileName { get; set; } = string.Empty;
+    }
+
+    /// <summary>解析一份服务清单文本。</summary>
+    /// <param name="text">YAML 文本。</param>
+    /// <param name="fileName">来源文件名（写入 <see cref="Part.FileName"/>）。</param>
+    /// <returns>条目列表（含未写 <c>type:</c> 的条目，由调用方决定是否使用）。</returns>
+    public static List<Part> Parse(string text, string fileName) {
+        var parts = new List<Part>();
+        if (string.IsNullOrEmpty(text)) return parts;
+
+        Part? current = null;
+        var inParts = false;
+
+        foreach (var rawLine in text.Split('\n')) {
+            var line = rawLine.TrimEnd('\r');
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal)) continue;
+
+            if (!line.StartsWith(" ", StringComparison.Ordinal)) {
+                inParts = line.StartsWith("parts:", StringComparison.Ordinal);
+                current = null;
+                continue;
+            }
+
+            if (!inParts) continue;
+
+            if (trimmed.StartsWith("- ", StringComparison.Ordinal)) {
+                current = new Part { FileName = fileName };
+                parts.Add(current);
+                Assign(current, trimmed.Substring(2));
+                continue;
+            }
+
+            if (current is not null) Assign(current, trimmed);
+        }
+
+        return parts;
+
+        static void Assign(Part part, string text) {
+            var colon = text.IndexOf(':');
+            if (colon <= 0) return;
+            var key = text.Substring(0, colon).Trim();
+            var value = text.Substring(colon + 1).Trim().Trim('"');
+            if (value.Length == 0) return;
+            switch (key) {
+                case "id": part.Id = value; break;
+                case "type": part.Type = value; break;
+                case "lifetime": part.Lifetime = value; break;
+            }
+        }
+    }
+}

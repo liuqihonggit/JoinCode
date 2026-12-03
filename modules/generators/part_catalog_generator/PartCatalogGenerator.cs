@@ -34,6 +34,12 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
     private const string RegisterAttributeFullName = "JoinCode.Abstractions.Attributes.RegisterAttribute";
     private const string RootManifestFileName = "root.yaml";
 
+    /// <summary>服务装配清单的路径标记（ADR 0180：<c>resources/composition/services/*.yaml</c> 是服务零件的唯一声明）。</summary>
+    private const string ServiceManifestMarker = "/resources/composition/services/";
+
+    /// <summary>服务零件 ID 前缀。</summary>
+    private const string ServicePartPrefix = "service/";
+
     /// <summary>后台服务接口短名 — 它没有消费契约，零件 ID 用实现短名（ADR 0179）。</summary>
     private const string HostedServiceShortName = "IHostedService";
 
@@ -82,23 +88,41 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
             .Select(static (file, ct) => file.GetText(ct)?.ToString() ?? string.Empty)
             .Collect();
 
+        // 服务装配清单（ADR 0180）：条目携带 type/lifetime，服务零件目录与 DI 注册共用这一份声明。
+        var serviceManifests = context.AdditionalTextsProvider
+            .Where(static file => file.Path.Replace('\\', '/').Contains(ServiceManifestMarker, StringComparison.OrdinalIgnoreCase)
+                                  && file.Path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
+            .Select(static (file, ct) => (FileName: FileNameOf(file.Path), Parts: ServiceManifestYaml.Parse(file.GetText(ct)?.ToString() ?? string.Empty, FileNameOf(file.Path))))
+            .Collect();
+
         // 属性扫描开关：只有「最宽闭包」宿主（Composition）值得产出全量目录 ——
         // 别的程序集产出会因跨程序集 internal 类型而 CS0122，且内容是重复的。
         // 用 CompilerVisibleProperty 而不是另建一个分析器程序集：一个 DLL 两个生成器，接线仍在 csproj。
-        var source = context.CompilationProvider.Combine(manifests).Combine(context.AnalyzerConfigOptionsProvider);
+        var source = context.CompilationProvider.Combine(manifests).Combine(serviceManifests).Combine(context.AnalyzerConfigOptionsProvider);
 
         context.RegisterSourceOutput(source, static (ctx, payload) => {
-            var ((compilation, texts), options) = payload;
+            var (((compilation, texts), serviceFiles), options) = payload;
             if (!options.GlobalOptions.TryGetValue("build_property.JccPartCatalogScan", out var flag)
                 || !string.Equals(flag, "true", StringComparison.OrdinalIgnoreCase)) {
                 return;
             }
             var contracts = PartManifestReader.ParseConsumerContracts(texts);
-            Emit(ctx, compilation, contracts);
+            Emit(ctx, compilation, contracts, serviceFiles);
         });
     }
 
-    private static void Emit(SourceProductionContext context, Compilation compilation, Dictionary<string, string> contracts) {
+    /// <summary>从清单路径取文件名（诊断与目录来源展示用）。</summary>
+    private static string FileNameOf(string path) {
+        var normalized = path.Replace('\\', '/');
+        var lastSlash = normalized.LastIndexOf('/');
+        return lastSlash >= 0 && lastSlash < normalized.Length - 1 ? normalized.Substring(lastSlash + 1) : normalized;
+    }
+
+    private static void Emit(
+        SourceProductionContext context,
+        Compilation compilation,
+        Dictionary<string, string> contracts,
+        ImmutableArray<(string FileName, List<ServiceManifestYaml.Part> Parts)> serviceFiles) {
         // 未提供清单（其他程序集没接本生成器）→ 不产出目录，也不报错，避免污染无关编译单元。
         if (contracts.Count == 0) return;
 
@@ -112,6 +136,10 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
 
         var entries = new List<PartEntry>();
         VisitNamespaces(compilation.GlobalNamespace, nodeFactoryAttr, registerAttr, entries, assemblyName, scanCurrentOnly);
+
+        // 清单里的服务条目（ADR 0180）：同 (Id, TypeName) 与特性路径重复时由后面的去重吸收，
+        // 因此阶段 A 只升级部分 YAML 不会改变目录内容。
+        AppendServiceManifestEntries(compilation, entries, serviceFiles, scanCurrentOnly);
 
         // 服务零件 ID 只表达「一个可开关的能力单元」（ADR 0179），与实现数量、所在程序集无关：
         //  · 普通接口 → service/{接口短名}：多实现共享同一个开关，关掉接口 = 关掉该能力的全部实现；
@@ -178,6 +206,53 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
             $"PartCatalog_{SanitizeAssemblyName(assemblyName)}.g.cs",
             SourceText.From(RenderCatalog(SanitizeAssemblyName(assemblyName), emitted), Encoding.UTF8));
     }
+
+    /// <summary>
+    /// 把服务装配清单条目并入目录条目（ADR 0180）。
+    /// <para>
+    /// 只接受 <c>service/</c> 开头的 ID 与可解析的 <c>type:</c>：解析不到说明该类型在别的程序集，
+    /// 由能看见它的编译单元负责产出；本程序集的目录只登记自己闭包里的实现。
+    /// </para>
+    /// </summary>
+    private static void AppendServiceManifestEntries(
+        Compilation compilation,
+        List<PartEntry> entries,
+        ImmutableArray<(string FileName, List<ServiceManifestYaml.Part> Parts)> serviceFiles,
+        bool filterByCurrentAssembly) {
+        if (serviceFiles.IsDefaultOrEmpty) return;
+
+        var currentAssemblyName = compilation.AssemblyName ?? "CurrentAssembly";
+        foreach (var file in serviceFiles.OrderBy(static f => f.FileName, StringComparer.Ordinal)) {
+            foreach (var part in file.Parts) {
+                if (part.Type is null) continue;
+                if (!part.Id.StartsWith(ServicePartPrefix, StringComparison.Ordinal)) continue;
+
+                var typeSymbol = compilation.GetTypeByMetadataName(part.Type.Trim());
+                if (typeSymbol is null) continue;
+                if (filterByCurrentAssembly
+                    && !string.Equals(typeSymbol.ContainingAssembly?.Name, currentAssemblyName, StringComparison.Ordinal)) continue;
+
+                entries.Add(new PartEntry(
+                    id: part.Id,
+                    typeName: typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                    typeSymbol: typeSymbol,
+                    factoryTypeName: null,
+                    lifetime: ManifestLifetime(part.Lifetime),
+                    sourceAssembly: typeSymbol.ContainingAssembly?.Name ?? currentAssemblyName,
+                    sourceFile: file.FileName,
+                    consumer: null,
+                    nodeId: null,
+                    location: typeSymbol.Locations.FirstOrDefault() ?? Location.None));
+            }
+        }
+    }
+
+    /// <summary>清单 <c>lifetime:</c> → 目录里的枚举名；未写按 singleton。</summary>
+    private static string ManifestLifetime(string? lifetime) => lifetime?.Trim().ToLowerInvariant() switch {
+        "scoped" => "Scoped",
+        "transient" => "Transient",
+        _ => "Singleton"
+    };
 
     /// <summary>
     /// 校验参数化工厂是否满足 <c>INodeFactory</c> 契约（诊断 <c>JCC4023</c>）。

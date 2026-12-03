@@ -205,8 +205,9 @@ internal static class ServicePartsLoader {
     }
 
     /// <summary>
-    /// 解析一份服务零件清单（严格子集：<c>schema</c> / <c>default</c> / <c>parts[{id, enabled, lifetime, reason}]</c>）。
+    /// 解析一份服务零件清单（严格子集：<c>schema</c> / <c>default</c> / <c>parts[{id, type, enabled, lifetime, reason}]</c>）。
     /// 未知顶层字段与未知条目字段直接报错 —— 拼错 <c>enable</c> 静默生效是最难查的一类故障。
+    /// <c>type</c> 只由编译期生成器消费（ADR 0180），运行期只做字段白名单校验。
     /// </summary>
     private static JoinCode.Abstractions.Parts.ServicePartDocument Parse(string relative, string text) {
         var source = $"services/{relative}";
@@ -293,10 +294,12 @@ internal static class ServicePartsLoader {
             var value = text.Substring(colon + 1).Trim().Trim('"');
             switch (key) {
                 case "id": id = value; break;
+                // 实现类型只给编译期生成器用（ADR 0180），运行期装配由生成好的代码完成，这里只需识别并放过。
+                case "type": break;
                 case "enabled": enabled = ParseBool(value, file, number); break;
                 case "lifetime": lifetime = value; break;
                 case "reason": reason = value; break;
-                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / enabled / lifetime / reason）");
+                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / enabled / lifetime / reason）");
             }
         }
     }

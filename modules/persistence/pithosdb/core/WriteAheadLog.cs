@@ -185,7 +185,9 @@ public sealed class WriteAheadLog : IDisposable
                 // CRC covers payload bytes only (excludes type byte and length field).
                 if (stream.Length - stream.Position < 4) yield break;
                 int payloadLen = reader.ReadInt32();
-                if (stream.Length - stream.Position < payloadLen + 4) yield break;
+                // 负数长度必须单独挡：`剩余 < 负数` 恒为 false，会让 ReadBytes 抛
+                // ArgumentOutOfRangeException，把「尾记录写坏」升级成「进程起不来」。
+                if (payloadLen < 0 || stream.Length - stream.Position < payloadLen + 4L) yield break;
 
                 var payload = reader.ReadBytes(payloadLen);
                 uint storedCrc = reader.ReadUInt32();
@@ -195,12 +197,17 @@ public sealed class WriteAheadLog : IDisposable
                 using var batchReader = new BinaryReader(ms);
                 while (ms.Position < ms.Length)
                 {
+                    // 批量段内部同样要挡负长度与越界：段内字节来自磁盘，不能当作可信输入。
+                    if (ms.Length - ms.Position < 5) yield break;
                     var opType = (WalEntryType)batchReader.ReadByte();
                     int bKeyLen = batchReader.ReadInt32();
+                    if (bKeyLen < 0 || ms.Length - ms.Position < bKeyLen) yield break;
                     var bKey = batchReader.ReadBytes(bKeyLen);
                     if (opType == WalEntryType.Put)
                     {
+                        if (ms.Length - ms.Position < 4) yield break;
                         int bValLen = batchReader.ReadInt32();
+                        if (bValLen < 0 || ms.Length - ms.Position < bValLen) yield break;
                         yield return (opType, bKey, batchReader.ReadBytes(bValLen));
                     }
                     else
@@ -222,7 +229,7 @@ public sealed class WriteAheadLog : IDisposable
                 int keyLen = BinaryPrimitives.ReadInt32LittleEndian(keyLenBytes);
                 crc.Append(keyLenBytes);
 
-                if (stream.Length - stream.Position < keyLen) yield break;
+                if (keyLen < 0 || stream.Length - stream.Position < keyLen) yield break;
                 var key = reader.ReadBytes(keyLen);
                 crc.Append(key);
 
@@ -234,7 +241,7 @@ public sealed class WriteAheadLog : IDisposable
                     int valLen = BinaryPrimitives.ReadInt32LittleEndian(valLenBytes);
                     crc.Append(valLenBytes);
 
-                    if (stream.Length - stream.Position < valLen) yield break;
+                    if (valLen < 0 || stream.Length - stream.Position < valLen) yield break;
                     value = reader.ReadBytes(valLen);
                     crc.Append(value);
                 }

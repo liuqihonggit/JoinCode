@@ -1114,37 +1114,50 @@ class Program {
                 "jcc", "hub", ComputeHubFingerprint(hubDir));
             var targetExe = Path.Combine(target, "jcchub.exe");
 
-            if (!File.Exists(targetExe)) {
-                Directory.CreateDirectory(target);
-                foreach (var file in Directory.EnumerateFiles(hubDir, "*", SearchOption.TopDirectoryOnly)) {
-                    var dest = Path.Combine(target, Path.GetFileName(file));
-                    if (!File.Exists(dest))
-                        File.Copy(file, dest, overwrite: false);
-                }
-
-                Diag.WriteLine($"[HUB] 已固化 hub 副本: {target}");
-
-                // 清掉旧指纹的副本（每个 18MB，不清理会越堆越多）。
-                // 仍被旧 hub 占用的目录删不掉，忽略即可 —— 下次运行还会再试。
-                var root = Path.GetDirectoryName(target);
-                if (root is not null) {
-                    foreach (var stale in Directory.EnumerateDirectories(root)) {
-                        if (string.Equals(stale, target, StringComparison.OrdinalIgnoreCase))
-                            continue;
-                        try {
-                            Directory.Delete(stale, recursive: true);
-                        } catch (IOException) {
-                        } catch (UnauthorizedAccessException) {
-                        }
-                    }
-                }
-            }
+            if (!File.Exists(targetExe))
+                MaterializeHubCopy(hubDir, target);
 
             return new HubLaunch(targetExe, true);
         } catch (Exception ex) {
             // 复制失败退回构建输出 —— 慢一点、可能锁文件，但绝不因此让 jcc 起不来
             Diag.WriteLine($"[HUB] 稳定目录准备失败，退回构建输出: {ex.Message}");
             return new HubLaunch(hubExePath, false);
+        }
+    }
+
+    /// <summary>
+    /// 把构建输出里的 hub 复制进稳定目录，并清理旧指纹副本。
+    /// <para>
+    /// 拆成独立方法是为了把 <see cref="ResolveHubLaunchPath"/> 的 if 嵌套压回 2 层（JCC1009）。
+    /// </para>
+    /// </summary>
+    private static void MaterializeHubCopy(string sourceDir, string targetDir) {
+        Directory.CreateDirectory(targetDir);
+        foreach (var file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.TopDirectoryOnly)) {
+            var dest = Path.Combine(targetDir, Path.GetFileName(file));
+            if (!File.Exists(dest))
+                File.Copy(file, dest, overwrite: false);
+        }
+
+        Diag.WriteLine($"[HUB] 已固化 hub 副本: {targetDir}");
+
+        // 清掉旧指纹的副本（每个 18MB，不清理会越堆越多）。
+        // 仍被旧 hub 占用的目录删不掉，记录后忽略 —— 下次运行还会再试。
+        var root = Path.GetDirectoryName(targetDir);
+        if (root is null)
+            return;
+
+        foreach (var stale in Directory.EnumerateDirectories(root)) {
+            if (string.Equals(stale, targetDir, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            try {
+                Directory.Delete(stale, recursive: true);
+            } catch (IOException ex) {
+                Diag.WriteLine($"[HUB] 旧副本仍被占用，跳过删除 {stale}: {ex.Message}");
+            } catch (UnauthorizedAccessException ex) {
+                Diag.WriteLine($"[HUB] 旧副本无权限删除，跳过 {stale}: {ex.Message}");
+            }
         }
     }
 

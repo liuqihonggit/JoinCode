@@ -126,6 +126,7 @@ B-1 的时钟接缝原先只挂在子命令入口（`RunSubCommandAsync`），`-
 | 接缝落点 | `EngineApplicationBuilder.BuildHost` 注册 `ClockSeam.Current`；`EngineSessionFactory.CreateSessionAsync` 首行驱动自检 | 未设置 `JCC_TEST_CLOCK_*` 时仍是 `TimeProvider.System`，自检一次静态判空返回 |
 | C0–C4 | `pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Test-TimeRollback.ps1` | 全 PASS；C4 `-p hi` + `ROLLBACK_MS=3600000` → `[CLOCK] wall-rollback count=1 rollbackMs=3600000 activeMs=50`，exit=10 |
 | 全量 | `Run-Acceptance.ps1` | **PASS=42 FAIL=0 SKIP=1**（`.xxx/logs/acceptance/20261204-003405/summary.md`） |
+| 台账 | `Scan-ManualServiceRegistrations.py` | 189 处 / 台账 189 处（引擎容器新增 1 处 TimeProvider 注册，`manual-services.yaml` 已同步抬基线） |
 
 > 环境说明：w2 并行施工期间两次全量出现 D1/D2 SKIP（w2 的 Mock 占着 18099）与 A3 孤儿=1（w2 新起的 jcc 被计入）；w2 空闲窗口复跑得 42/0/1，且 `Test-MockStreams.ps1 -Port 18199` 单独复跑 D1/D2a/D2b/D2d 全 PASS。均为并行工作树的环境争用，不是本改动回归。
 

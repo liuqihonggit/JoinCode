@@ -1,0 +1,22 @@
+# 服务零件清单 — sandbox 域（P2d 第二批 / TASK167 §7.4）
+#
+# 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
+# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+#
+# 归属: P2d 服务分类第二批  契约: service
+# 范围判定: implementation 命名空间全部落在 Core.Security.Sandbox.*，且源码全部位于
+#           modules/guard/guard_sandbox（判据见 `jcc --dump-nodes --json` 的 parts.services）。
+#           因此本域边界唯一、无跨模块歧义：沙箱管理器 1 条 + 四个 provider ×（接口别名 / 基类别名）。
+# 纪律: 同一 service id 不得跨文件重复（同一零件只能有一条配置，否则生效值取决于加载顺序）
+schema: 1
+default: enabled
+parts:
+  - id: service/ISandboxManager
+  - id: service/ISandboxProvider/BubblewrapSandboxProvider
+  - id: service/ISandboxProvider/DockerSandboxProvider
+  - id: service/ISandboxProvider/ProcessSandboxProvider
+  - id: service/ISandboxProvider/SoftSandboxProvider
+  - id: service/SandboxProviderBase/BubblewrapSandboxProvider
+  - id: service/SandboxProviderBase/DockerSandboxProvider
+  - id: service/SandboxProviderBase/ProcessSandboxProvider
+  - id: service/SandboxProviderBase/SoftSandboxProvider

@@ -1,0 +1,91 @@
+# TASK171 — 剩余零件化任务分工（w1 / w2 并行）
+
+> 基线：`3b7a7b02b`（P0/P1/P2/P4 已合并；P3/P5 验收基座已合并）
+> 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · 验收基座：[TASK170](TASK170-P5-纵深防御验收基座与GIF录制.md)
+> 原则：两条流**文件边界不重叠**；各自真机验收后提交，w2 交付后由用户 rebase 回 w1 复核。
+
+## 1. 剩余问题盘点
+
+| # | 问题 | 出处 | 现状 |
+|---|---|---|---|
+| 1 | 11 条 SKIP：C1–C3（时间回拨）、D3（故障注入）缺接缝；D1/D2（Mock 流）端点覆盖失效 | TASK170 §7 / 全量 summary | 未消除 |
+| 2 | 供应商解析固定走 hub `localhost:3457`，`JCC_ENDPOINT`/`--settings` 覆盖无效 | TASK170 §7.1-1 | 未修 |
+| 3 | 互斥重复 provider 的报错只给节点 id，不含消费点 | TASK170 §7.1-2 | 未修 |
+| 4 | MockServer 端口占用以未处理异常退出（`-532462766`） | TASK170 §7.1-3 | 未修 |
+| 5 | `Verify-Capabilities.py` / `Verify-ToolSurface.py` 未接入 CI | 本波次交付门禁只在本地跑 | 未接 |
+| 6 | `JCC_SERVICES_DIR` 未进入 `JccEnvVar` 枚举 | TASK167 §7.5 | 未做 |
+| 7 | 965 处 `[Register]` 服务尚未逐域分类 | TASK167 §7.4（P2d） | 未做 |
+| 8 | TASK164 §9 中 P1/P2 台账仍是旧值（185 / 58 / 0%） | 复核 dump：`handwritten=0、catalog=258、serviceCount=830` | 未回填 |
+
+## 2. 分工
+
+### 2.1 A 流 — w1（本会话）
+
+| 任务 | 内容 | 文件边界 | 判据 |
+|---|---|---|---|
+| A-1 | 修复端点覆盖：显式 `JCC_ENDPOINT` / `--settings` 时不再强制 hub 代理 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs`、供应商解析相邻实现 | D1/D2 从 SKIP 转 PASS（本地 Mock 收到请求）；默认无覆盖时仍走 hub，行为不变 |
+| A-2 | MockServer 端口占用：可读文案 + `exit 1`，不抛未处理异常 | `test/mock/**` | `D4-4` 断言改为 `exit=1` 且含 `[FATAL]` 文案；真机复跑 |
+| A-3 | CI 接入两个门禁 | `.github/workflows/ci-unit-tests.yml`（或 architecture gate） | PR CI 输出可见 `Verify-Capabilities` / `Verify-ToolSurface` 且绿 |
+| A-4 | `JCC_SERVICES_DIR` 入 `JccEnvVar` 枚举，替换字面量 | `modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs`、`ServicePartsLoader.cs` | 编译 0 警告；禁用零件真机探针仍 PASS |
+| A-5 | 台账回填与缺陷关闭 | `TASK164 §9`、`TASK170 §7.1` | 行值以 dump/验收输出为准；缺陷标注「已修 + 证据」 |
+| A-6 | （可选，最后做）P4 残留：background `required` 失败回传、dump `capabilities[]` | `McpPluginBootstrap` / CLI dump | 单独立项评审后再动 |
+
+### 2.2 B 流 — w2（另一个 AI，提示词见 §4）
+
+| 任务 | 内容 | 文件边界 | 判据 |
+|---|---|---|---|
+| B-1 | `JCC_TEST_CLOCK_*` 时间接缝：让 exe 级可驱动回拨/前跳 | `modules/abstractions/infrastructure/time/**`、`modules/apps/cli/app/builder/ApplicationBuilder.cs`、`non_deliverables_tools/scripts/acceptance/Test-TimeRollback.ps1`（本轮归 B） | C1–C3 由 SKIP 转 PASS，记录真实回拨/前跳输出 |
+| B-2 | `JCC_FAULT_AT` 故障注入接缝：`FaultInjection.ThrowIfTargeted(partId)` + `NodeServiceResolver.TryResolve` 一行调用（未设置时零开销） | `modules/composition/composition/node_registry/core/NodeServiceResolver.cs`、新增助手文件、`Test-FaultInjection.ps1`（本轮归 B） | D3a–D3c 转 PASS；未设置环境变量时启动耗时无变化 |
+| B-3 | 解析期报错质量：重复 provider 报错带 `consumer:node`；未知 partId 给最相似候选 | 同 `NodeServiceResolver` 区域 | 真机负向：重复声明 exit=1 且错误含消费点名；幽灵 partId 提示候选 |
+| B-4 | P2d 服务分类第一批（建议 2 个域） | 仅 `resources/composition/services/<domain>.yaml` | 每批 `jcc -p hi` 正常、`Verify-PartCatalog.py` 绿、dump `serviceCount` 不变 |
+| B-5 | 文档回填 | `TASK170 附录 A`、`TASK167 §7.5`、本文件 §3 | 真实命令 + 原始输出 + 未覆盖路径 |
+
+> 归属声明：`Test-TimeRollback.ps1` / `Test-FaultInjection.ps1` 本轮由 B 修改；A 不得改这两个文件。
+> A 保留：`Test-MockStreams.ps1`、`Test-ResourceErrors.ps1`、`Run-Acceptance.ps1`、`Verify-*.py`、`.github/**`。
+
+## 3. B 流交付登记（w2 施工后回填）
+
+| 任务 | 提交 | 真机证据（命令 + 输出摘要） | 未覆盖路径 |
+|---|---|---|---|
+| B-1 | | | |
+| B-2 | | | |
+| B-3 | | | |
+| B-4 | | | |
+| B-5 | | | |
+
+## 4. w2 提示词（交给另一个 AI）
+
+```text
+你在仓库 d:\project\w1 的 w2 工作树上工作（分支 w2）。这是一个 .NET 10 / NativeAOT 项目，
+先读 AGENTS.md，再读 docs/proposed/task/TASK171-剩余零件化任务分工.md、TASK164、TASK167、TASK170。
+
+目标：只完成 TASK171 §2.2 的 B 流任务（B-1 时间接缝、B-2 故障注入接缝、B-3 解析报错质量、
+B-4 服务分类第一批 2 个域、B-5 文档回填）。不要做 A 流任务，不要碰 w1 分支。
+
+开工前：
+1) git fetch origin main && git switch w2 && git reset --hard origin/main（w2 是临时工作分支，可重置）
+2) 若仓库里没有 TASK171 文档：git fetch origin w1 && git checkout origin/w1 -- "docs/proposed/task/TASK171-剩余零件化任务分工.md"，先单独 commit 该文档
+3) 读 TASK170 附录 A、TASK167 §7.5，确认接缝落点；拿不准先写变更说明再动代码
+
+硬约束：
+- 禁止修改：resources/profiles/**、resources/composition/capabilities.yaml、plugins.yaml、root.yaml、parked.yaml、
+  Verify-Capabilities.py、Verify-ToolSurface.py、.github/**、ServicePartPolicy.cs、test/mock/**、
+  Test-MockStreams.ps1、Test-ResourceErrors.ps1、Run-Acceptance.ps1（这些属 A 流）
+- 本轮你独占：Test-TimeRollback.ps1、Test-FaultInjection.ps1
+- 禁止 git pull/rebase/merge；禁止创建或合并 PR；只 commit + push 到 w2
+- 每个任务独立闭环：实现 → dotnet build modules/apps/cli/JoinCode.csproj -c Debug（0 警告）→ 真机验收 → commit
+- 真机验收必须启动 artifacts/bin/JoinCode/Debug/net10.0/jcc.exe，带超时监控（单条 60s 上限），断言退出码；
+  不得用单元测试替代；异常/挂起/死锁要贴真实 stderr
+- 验收脚本统一用 pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/<脚本>；脚本必须 30s 内结束
+- 回拨/前跳用例要记录：设置的环境变量、命令、退出码、关键打点行、时间相关业务表现
+- 完成后把真实命令与输出摘要填进 TASK171 §3，未覆盖路径必须写原因；commit 消息用「类型: 描述」中文
+
+完成标准：TASK171 §2.2 五项的判据全部满足；C1–C3、D3 在 Run-Acceptance 里由 SKIP 变 PASS；
+w2 上所有提交已 push；最后输出一份 ≤200 字交接摘要（提交列表 + 证据路径 + 未覆盖项）。
+```
+
+## 5. 合并与复核（用户操作 → A 流执行）
+
+1. 用户将 `origin/w2` rebase 到 `w1`（或提供 commit 列表）。
+2. A 流复核：`dotnet build`、全部 `Verify-*.py`、`Run-Acceptance.ps1` 全量跑一遍。
+3. 全绿后由 A 流统一开 PR（auto-merge squash）并守 CI；红则 A 流修。

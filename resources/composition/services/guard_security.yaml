@@ -1,0 +1,28 @@
+# 服务零件清单 — guard_security 域（P2d 第四批 / TASK167 §7.4）
+#
+# 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
+# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+#
+# 归属: P2d 服务分类第四批  契约: service
+# 范围判定: implementation 命名空间为 Core.Security.*，且排除 Core.Security.Sandbox.*（沙箱已归
+#           sandbox.yaml）；源码位于 modules/guard/guard_security 与 modules/guard/guard_danger_classification
+#           （判据见 `jcc --dump-nodes --json` 的 parts.services）。
+#           不能按 Core.Security.* 整体切片 —— 该前缀还包含 Sandbox（已在 sandbox.yaml 登记）。
+# 纪律: 同一 service id 不得跨文件重复（同一零件只能有一条配置，否则生效值取决于加载顺序）
+schema: 1
+default: enabled
+parts:
+  - id: service/IAutoModeClassifier
+  - id: service/ICaCertificateService
+  - id: service/ICommandDangerClassifier
+  - id: service/ICommandExecutionAuditor
+  - id: service/IFileSystemSnapshotService
+  - id: service/IGitDiffProvider
+  - id: service/IGitSecretScanner
+  - id: service/IGitSecurityInterceptor
+  - id: service/IHandoffClassifier
+  - id: service/IHttpProxyService
+  - id: service/ILlmAutoModeClassifier
+  - id: service/IMtlsService
+  - id: service/IRealPathResolver
+  - id: service/ITeamMemSecretGuard

@@ -14,6 +14,8 @@
           activeMs>0（回拨后已累计活跃时长仍在，不倒退）。
       C2  JCC_TEST_CLOCK_JUMP_MS=10800000 → 打点 [CLOCK] suspended，totalMs≥3h（判为挂起缺口）。
       C3  两者同时 → 进程 60s 内退出、exit=0、无 active-regressed / 未处理异常。
+      C4  `-p` 主路径（走 EngineSessionFactory，不经过 RunSubCommandAsync）同样命中
+          [CLOCK] wall-rollback，证明接缝接在真正跑会话的入口上。
 
     未覆盖：C1「不触发超时/不重复计费」需要真实长任务与计费链路，`tool tree` 不产生计费，
     该路径登记在 TASK171 §3。
@@ -111,6 +113,25 @@ $c3 = (-not $p3.timedOut) -and ($p3.exitCode -eq 0) -and (-not $regressed) -and 
 Write-CaseResult -CaseId "C3" -Status $(if ($c3) { "PASS" } else { "FAIL" }) `
     -DurationMs $sw.ElapsedMilliseconds -Evidence $p3.stderrPath `
     -Detail ("exit={0} 倒退={1} 未处理异常={2}" -f $p3.exitCode, $regressed, $unhandled)
+
+# ── C4：`-p` 主路径（EngineSessionFactory）也要命中接缝 ──
+# 本机无 LLM 凭据时 -p 以 exit=10 结束；关键判据是 [CLOCK] 打点，而不是业务是否出话。
+$sw.Restart()
+$p4 = Invoke-AcceptanceProbe -Exe $Exe -Arguments @("-p", "hi") `
+    -Environment @{ JCC_DEBUGLOG = "1"; JCC_TEST_CLOCK_ROLLBACK_MS = "3600000" } `
+    -TimeoutSec $TimeoutSec -ExpectedExitCodes @(0, 10) -Name "C4-p-path"
+$sw.Stop()
+$msg4 = (Get-ProbeStdOut $p4) + (Get-ProbeStdErr $p4)
+$m4 = [regex]::Match($msg4, '\[CLOCK\] wall-rollback count=(\d+)')
+$c4 = (-not $p4.timedOut) -and (@(0, 10) -contains $p4.exitCode) -and $m4.Success `
+    -and (-not (Test-TextContains $msg4 "active-regressed"))
+Write-CaseResult -CaseId "C4" -Status $(if ($c4) { "PASS" } else { "FAIL" }) `
+    -DurationMs $sw.ElapsedMilliseconds -Evidence $p4.stderrPath `
+    -Detail $(if ($m4.Success) {
+        "exit={0} -p 路径回拨计数={1}" -f $p4.exitCode, $m4.Groups[1].Value
+    } else {
+        "exit={0} 未命中 [CLOCK] wall-rollback 打点（-p 路径未接缝）" -f $p4.exitCode
+    })
 
 if ((Get-AcceptanceFailures) -gt 0) { exit 1 }
 exit 0

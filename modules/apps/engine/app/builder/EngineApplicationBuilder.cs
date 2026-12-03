@@ -43,6 +43,11 @@ public sealed class EngineApplicationBuilder {
                 // 视角1 #3: 注册 CommandLineOptions 为单例，供 PermissionConfig 后配置读取
                 services.AddSingleton(options);
 
+                // 时钟测试接缝（TASK164 §5.3）：引擎容器与 CLI 桥接容器共用 ClockSeam 这一个解析点。
+                // 未设置 JCC_TEST_CLOCK_* 时注册的是 TimeProvider.System，与不注册等价；设置后
+                // 引擎侧任何构造参数为 TimeProvider 的服务都会拿到测试时钟，而不是各自回退系统时钟。
+                services.AddSingleton(Infrastructure.Time.ClockSeam.Current);
+
                 // SkipChatServices=true 且未 SkipToolFilter 时默认只注册 gh_* 工具 — jcc gh 等元命令不需要 file/shell/search 等工具；
                 // 但 mcp_call 要执行「任意一个」工具，由调用方经 ToolNameFilter 指定放行的工具名（只构造那一个 handler）。
                 // mcp serve 需要暴露所有工具给外部客户端，设 SkipToolFilter=true 跳过过滤

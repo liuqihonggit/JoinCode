@@ -1107,29 +1107,27 @@ class Program {
         }
 
         try {
+            // 为什么用 ShellExecute 语义（UseShellExecute=true）而不是 CreateProcess + 重定向：
+            // RedirectStandardOutput 只替换子进程自己的 stdout/stderr 槽位，CreateProcess(bInheritHandles=TRUE)
+            // 仍会把调用方的标准句柄复制一份进子进程句柄表。hub 是常驻进程，那份副本直到 hub 退出才释放，
+            // 于是任何「等管道 EOF」的调用方都会一直阻塞：PowerShell 管道、Node SDK spawn 收输出、CI 日志采集。
+            // 真机复现：hub 不在时首跑（需要现拉 hub）挂住 10 分钟以上，hub 已在时同一条命令 558ms。
+            // ShellExecuteEx 不传 bInheritHandles，子进程不持有调用方任何句柄，根因消除。
             var psi = new ProcessStartInfo {
                 FileName = hubExePath,
                 WorkingDirectory = Path.GetDirectoryName(hubExePath) ?? AppContext.BaseDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                // 子进程不得继承调用方的 stdout/stderr：否则 `jcc ... > log`、管道捕获与测试夹具
-                // 永远等不到 EOF（hub 常驻一直握着句柄），表现为 jcc 跑完却「挂住」。
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
+                UseShellExecute = true,
+                // ShellExecute 语义下 CreateNoWindow 被忽略，隐藏窗口靠 WindowStyle。
+                WindowStyle = ProcessWindowStyle.Hidden,
             };
 
-            // 所有权转移到静态字段：进程本身要常驻，句柄与重定向流不能随方法返回释放
+            // 所有权转移到静态字段：进程本身要常驻，句柄不能随方法返回释放
             // （JCC9305 要求可释放对象有明确归宿，这里是有意持有到进程退出）。
             _hubProcess = Process.Start(psi);
-            var process = _hubProcess;
-            if (process is null) {
+            if (_hubProcess is null) {
                 Console.Error.WriteLine("[HUB] 无法启动 jcchub.exe");
                 return;
             }
-
-            // 后台泵空子进程输出（只丢弃）——同时避免重定向管道写满后阻塞 hub。
-            _ = DiscardOutputAsync(process.StandardOutput);
-            _ = DiscardOutputAsync(process.StandardError);
 
             for (var i = 0; i < 30; i++) {
                 await Task.Delay(200).ConfigureAwait(false);
@@ -1142,16 +1140,6 @@ class Program {
             Console.Error.WriteLine("[HUB] jcchub.exe 启动超时（6s），继续执行");
         } catch (Exception ex) {
             Console.Error.WriteLine($"[HUB] 启动 jcchub.exe 失败: {ex.Message}");
-        }
-    }
-
-    /// <summary>后台泵空子进程输出并丢弃 — 断开句柄继承，避免调用方等不到 EOF。</summary>
-    /// <param name="reader">子进程输出流。</param>
-    private static async Task DiscardOutputAsync(StreamReader reader) {
-        try {
-            await reader.ReadToEndAsync().ConfigureAwait(false);
-        } catch (Exception ex) {
-            Diag.WriteLine($"[HUB] 丢弃子进程输出失败: {ex.Message}");
         }
     }
 

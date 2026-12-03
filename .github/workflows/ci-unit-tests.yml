@@ -181,6 +181,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
+      # Verify-Capabilities.py 用 PyYAML 解析 capabilities.yaml / plugins.yaml；
+      # runner 默认环境不带该包，必须显式安装，否则门禁在 import 阶段就红。
+      - name: Install PyYAML for capability catalog gate
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check --quiet pyyaml
       - name: Build jcc and the GUI session probe
         shell: pwsh
         run: |

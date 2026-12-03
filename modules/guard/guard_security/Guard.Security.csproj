@@ -63,6 +63,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_dangerous_cmdlets.yml" LogicalName="JoinCode.Guard.ps_dangerous_cmdlets.yml" />
     <!-- PowerShell 只读命令白名单 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_readonly_validation.yml" LogicalName="JoinCode.Guard.ps_readonly_validation.yml" />
+    <!-- PowerShell cmdlet 路径参数配置 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_cmdlet_paths.yml" LogicalName="JoinCode.Guard.ps_cmdlet_paths.yml" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,205 @@
+# PowerShell cmdlet 路径参数配置 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/ps_cmdlet_paths.yml 提供，加载器：PsCmdletPathData
+# operation: read | write；optional_write / positional_skip 仅写操作使用。
+version: 1
+cmdlets:
+  "set-content":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-passthru", "-force", "-whatif", "-confirm", "-usetransaction", "-nonewline", "-asbytestream"]
+    known_value_params: ["-value", "-filter", "-include", "-exclude", "-credential", "-encoding", "-stream"]
+  "add-content":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-passthru", "-force", "-whatif", "-confirm", "-usetransaction", "-nonewline", "-asbytestream"]
+    known_value_params: ["-value", "-filter", "-include", "-exclude", "-credential", "-encoding", "-stream"]
+  "remove-item":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-recurse", "-force", "-whatif", "-confirm", "-usetransaction"]
+    known_value_params: ["-filter", "-include", "-exclude", "-credential", "-stream"]
+  "clear-content":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-whatif", "-confirm", "-usetransaction"]
+    known_value_params: ["-filter", "-include", "-exclude", "-credential", "-stream"]
+  "out-file":
+    operation: "write"
+    path_params: ["-filepath", "-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-append", "-force", "-noclobber", "-nonewline", "-whatif", "-confirm"]
+    known_value_params: ["-inputobject", "-encoding", "-width"]
+  "tee-object":
+    operation: "write"
+    path_params: ["-filepath", "-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-append"]
+    known_value_params: ["-inputobject", "-variable", "-encoding"]
+  "export-csv":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-append", "-force", "-noclobber", "-notypeinformation", "-includetypeinformation", "-useculture", "-noheader", "-whatif", "-confirm"]
+    known_value_params: ["-inputobject", "-delimiter", "-encoding", "-quotefields", "-usequotes"]
+  "export-clixml":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-noclobber", "-whatif", "-confirm"]
+    known_value_params: ["-inputobject", "-depth", "-encoding"]
+  "new-item":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-whatif", "-confirm", "-usetransaction"]
+    known_value_params: ["-itemtype", "-value", "-credential", "-type"]
+    leaf_only_path_params: ["-name"]
+  "copy-item":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp", "-destination"]
+    known_switches: ["-container", "-force", "-passthru", "-recurse", "-whatif", "-confirm", "-usetransaction"]
+    known_value_params: ["-filter", "-include", "-exclude", "-credential", "-fromsession", "-tosession"]
+  "move-item":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp", "-destination"]
+    known_switches: ["-force", "-passthru", "-whatif", "-confirm", "-usetransaction"]
+    known_value_params: ["-filter", "-include", "-exclude", "-credential", "-fromsession", "-tosession"]
+  "rename-item":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-passthru", "-whatif", "-confirm", "-usetransaction"]
+    known_value_params: ["-newname", "-credential"]
+  "set-item":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-passthru", "-whatif", "-confirm", "-usetransaction"]
+    known_value_params: ["-value", "-filter", "-include", "-exclude", "-credential", "-encoding"]
+  "expand-archive":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp", "-destinationpath"]
+    known_switches: ["-force", "-whatif", "-confirm"]
+    known_value_params: ["-credential"]
+  "compress-archive":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp", "-destinationpath"]
+    known_switches: ["-force", "-passthru", "-whatif", "-confirm", "-update"]
+    known_value_params: ["-compressionlevel"]
+  "set-itemproperty":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-whatif", "-confirm", "-passthru"]
+    known_value_params: ["-name", "-value", "-filter", "-include", "-exclude", "-credential", "-type"]
+  "new-itemproperty":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-whatif", "-confirm", "-passthru"]
+    known_value_params: ["-name", "-value", "-filter", "-include", "-exclude", "-credential", "-type"]
+  "remove-itemproperty":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-whatif", "-confirm"]
+    known_value_params: ["-name", "-filter", "-include", "-exclude", "-credential"]
+  "clear-item":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-whatif", "-confirm"]
+    known_value_params: ["-filter", "-include", "-exclude", "-credential"]
+  "export-alias":
+    operation: "write"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-append", "-force", "-passthru", "-whatif", "-confirm", "-noclobber"]
+    known_value_params: ["-name", "-scope", "-description", "-as", "-encoding"]
+  "get-content":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-readcount", "-totalcount", "-tail", "-force", "-whatif", "-confirm", "-usetransaction", "-nonewline", "-asbytestream", "-delimiter", "-wait", "-raw"]
+    known_value_params: ["-filter", "-include", "-exclude", "-credential", "-encoding", "-stream"]
+  "get-childitem":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-recurse", "-force", "-name", "-whatif", "-confirm", "-usetransaction"]
+    known_value_params: ["-filter", "-include", "-exclude", "-credential", "-depth", "-attributes"]
+  "get-item":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-whatif", "-confirm", "-usetransaction"]
+    known_value_params: ["-filter", "-include", "-exclude", "-credential"]
+  "get-itemproperty":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-whatif", "-confirm"]
+    known_value_params: ["-name", "-filter", "-include", "-exclude", "-credential"]
+  "get-itempropertyvalue":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-force", "-whatif", "-confirm"]
+    known_value_params: ["-name", "-filter", "-include", "-exclude", "-credential"]
+  "get-filehash":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: []
+    known_value_params: ["-algorithm", "-stream"]
+  "get-acl":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: []
+    known_value_params: ["-filter", "-include", "-exclude", "-audit", "-inputobject"]
+  "format-hex":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: []
+    known_value_params: ["-inputobject", "-encoding", "-count", "-offset"]
+  "test-path":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-isValid", "-pathtype", "-include", "-exclude"]
+    known_value_params: ["-filter", "-credential"]
+  "resolve-path":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-relative"]
+    known_value_params: ["-credential"]
+  "convert-path":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: []
+    known_value_params: ["-credential"]
+  "select-string":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-simplematch", "-casesensitive"]
+    known_value_params: ["-pattern", "-inputobject", "-include", "-exclude", "-encoding", "-context", "-culture"]
+  "set-location":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-passthru"]
+    known_value_params: ["-credential"]
+  "push-location":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: ["-passthru"]
+    known_value_params: ["-stackname"]
+  "pop-location":
+    operation: "read"
+    path_params: []
+    known_switches: ["-passthru"]
+    known_value_params: ["-stackname"]
+  "select-xml":
+    operation: "read"
+    path_params: ["-path", "-literalpath", "-pspath", "-lp"]
+    known_switches: []
+    known_value_params: ["-xpath", "-xml", "-namespace"]
+  "invoke-webrequest":
+    operation: "write"
+    path_params: ["-outfile", "-infile"]
+    known_switches: ["-usebasicparsing", "-preserveduthorizationonredirect"]
+    known_value_params: ["-uri", "-method", "-headers", "-body", "-contenttype", "-credential", "-proxy", "-proxycredential", "-proxyusedefaultcredentials", "-sessionvariable", "-websession", "-timeoutsec", "-maximumredirection", "-useragent", "-outstring", "-skipheadervalidation", "-nosproxy"]
+    positional_skip: 1
+    optional_write: true
+  "invoke-restmethod":
+    operation: "write"
+    path_params: ["-outfile", "-infile"]
+    known_switches: ["-usebasicparsing", "-preserveduthorizationonredirect"]
+    known_value_params: ["-uri", "-method", "-headers", "-body", "-contenttype", "-credential", "-proxy", "-proxycredential", "-proxyusedefaultcredentials", "-sessionvariable", "-websession", "-timeoutsec", "-maximumredirection", "-useragent", "-outstring", "-skipheadervalidation", "-nosproxy"]
+    positional_skip: 1
+    optional_write: true
+  "get-winevent":
+    operation: "read"
+    path_params: ["-path"]
+    known_switches: []
+    known_value_params: ["-logname", "-computername", "-credential", "-filterxpath", "-filterhashtable", "-maxevents", "-oldest"]

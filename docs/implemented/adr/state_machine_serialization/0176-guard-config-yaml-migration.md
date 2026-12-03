@@ -311,3 +311,19 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 1. 等价性脚本比对「原 C# 71 条白名单（SafeFlags/AllowAllFlags/CheckArgLeaks）」与「yml 解析结果」→ `PROBLEMS: 0`。
 2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`IsReadOnlyCommand("Get-ChildItem -Path .")` → True；`IsReadOnlyCommand("Get-Content -Path AGENTS.md")` → True；`IsReadOnlyCommand("Remove-Item x")` → False；内嵌资源含 `JoinCode.Guard.ps_readonly_validation.yml`。
 3. 回归：Guard.Config.Tests 1442 通过（含新增 5 个 `PsReadOnlyValidationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+
+### PowerShell cmdlet 路径参数配置 yml 化（2026-12-03）
+
+`PsCmdletPathConfig.cs` 里 39 个 cmdlet 的路径参数配置（operation / path_params / known_switches / known_value_params / leaf_only_path_params / positional_skip / optional_write）从代码迁到 `resources/guard/ps_cmdlet_paths.yml`，加载器 `PsCmdletPathData`（Guard.Security，`JoinCode.Guard.ps_cmdlet_paths.yml`）。`PsCmdletPathConfig` 保留为公开数据载体，`PsCmdletPathRegistry` 只做别名解析与查表。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/ps_cmdlet_paths.yml`（39 个 cmdlet）+ `PsCmdletPathData`（fail-closed：缺/空 `cmdlets`、cmdlet 名重复、`operation` 非 read/write、参数元素大小写不敏感重复、`positional_skip` 为负、`optional_write` 非布尔均抛 `[YAML-PARSE]` 带行列） | `PsCmdletPathRegistry.TryGetConfig` → `PsPathExtractor.ExtractPaths`（路径提取、可选写判定、位置参数跳过） | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 39 条配置（含 WriteConfig/ReadConfig 两种工厂与 3 处对象初始化器）」与「yml 解析结果」→ `entries=39 yml_entries=39 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`Cmdlets.Count=39`；`new-item` → Write / 4 个路径参数 / 1 个 leaf-only（`-name`）；`invoke-webrequest` → Write / `optional_write=True` / `positional_skip=1`；`get-content` → Read / 12 个开关；内嵌资源含 `JoinCode.Guard.ps_cmdlet_paths.yml`。
+3. 真机 `jcc.exe mcp_call powershell {"command":"Get-Content -Path AGENTS.md -TotalCount 1"}`（`JCC_USE_POWERSHELL_TOOL=1`）→ exit 0，输出 `# AGENTS.md`，路径提取链路正常。
+4. 回归：Guard.Config.Tests 1448 通过（含新增 6 个 `PsCmdletPathData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+

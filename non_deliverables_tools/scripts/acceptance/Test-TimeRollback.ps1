@@ -1,15 +1,27 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-    时间回拨验收（TASK164 §5.3 C1–C3）— 先探测接缝，无接缝则如实 SKIP。
+    时间回拨/前跳验收（TASK164 §5.3 C1–C3）— 真机驱动 JCC_TEST_CLOCK_*。
 
 .DESCRIPTION
-    C0：JCC_CLOCK_MODE=Fake 下跑 tool tree，证明替换时钟不破坏启动（可执行的真实检查）。
-    C1–C3：墙钟回拨/前跳需要「可驱动的 TimeProvider」。当前仓库只有固定初值的 FakeClockService
-    与只读 ActiveRuntimeClock，没有 JCC_TEST_CLOCK_* 之类的驱动接缝；探测不到时 SKIP 并写明缺失位置，
-    避免用单元测试伪造 exe 级结论。
+    接缝：`Infrastructure.Time.TestTimeProvider`（环境变量驱动）+ `ClockSeam.SelfCheckAsync`
+    （组合根唯一解析点；启用时用生产同一份 ActiveRuntimeClock 判定逻辑走两次推进）。
+    承载命令用 `tool tree`：它走 RunSubCommandAsync，且不需要 LLM。
+
+    case：
+      C0  JCC_CLOCK_MODE=Fake 启动不破坏命令（既有行为，保留作对照）。
+      C1  JCC_TEST_CLOCK_ROLLBACK_MS=3600000 → 打点 [CLOCK] wall-rollback count≥1，
+          activeMs>0（回拨后已累计活跃时长仍在，不倒退）。
+      C2  JCC_TEST_CLOCK_JUMP_MS=10800000 → 打点 [CLOCK] suspended，totalMs≥3h（判为挂起缺口）。
+      C3  两者同时 → 进程 60s 内退出、exit=0、无 active-regressed / 未处理异常。
+
+    未覆盖：C1「不触发超时/不重复计费」需要真实长任务与计费链路，`tool tree` 不产生计费，
+    该路径登记在 TASK171 §3。
+
 .PARAMETER Exe
     jcc.exe 路径。
+.PARAMETER TimeoutSec
+    单条用例硬超时（默认 30s）。
 #>
 [CmdletBinding()]
 param(
@@ -23,7 +35,7 @@ $repoRoot = Get-AcceptanceRepoRoot
 if (-not [System.IO.Path]::IsPathRooted($Exe)) { $Exe = Join-Path $repoRoot $Exe }
 New-AcceptanceRunDir | Out-Null
 
-# ── C0：Fake 时钟不破坏启动 ──
+# ── C0：Fake 时钟不破坏启动（既有行为对照） ──
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $p0 = Invoke-AcceptanceProbe -Exe $Exe -Arguments @("tool", "tree") `
     -Environment @{ JCC_CLOCK_MODE = "Fake" } -TimeoutSec $TimeoutSec `
@@ -34,29 +46,71 @@ Write-CaseResult -CaseId "C0" -Status $(if ($c0) { "PASS" } else { "FAIL" }) `
     -DurationMs $sw.ElapsedMilliseconds -Evidence $p0.stdoutPath `
     -Detail ("JCC_CLOCK_MODE=Fake 启动 exit={0}" -f $p0.exitCode)
 
-# ── 接缝探测：是否存在可驱动回拨/前跳的环境变量 ──
-$sw.Restart()
-$clockDirs = @(
-    (Join-Path $repoRoot "modules/abstractions/abstractions_primitives_clock"),
-    (Join-Path $repoRoot "modules/abstractions/infrastructure/time")
-) | Where-Object { Test-Path $_ }
-$hits = @()
-foreach ($dir in $clockDirs) {
-    $files = Get-ChildItem -Path $dir -Recurse -Filter *.cs -File -ErrorAction SilentlyContinue |
-        Select-Object -ExpandProperty FullName
-    if ($files) { $hits += ($files | Select-String -Pattern "JCC_TEST_CLOCK" -ErrorAction SilentlyContinue) }
-}
-$sw.Stop()
-if ($hits.Count -eq 0) {
-    $reason = "无 JCC_TEST_CLOCK_* 驱动接缝：FakeClockService 只有固定初值 + Advance/SetUtcNow（进程内 API），" +
-              "ActiveRuntimeClock 只读；exe 级回拨/前跳无法驱动。待 P0 合并后按 TASK170 §3.4 增加 TestTimeProvider。"
+# ── 接缝探测：ClockSeam 必须存在，否则 C1–C3 只能是 SKIP ──
+$seamFile = Join-Path $repoRoot "modules/abstractions/infrastructure/time/ClockSeam.cs"
+$providerFile = Join-Path $repoRoot "modules/abstractions/infrastructure/time/TestTimeProvider.cs"
+if (-not (Test-Path $seamFile) -or -not (Test-Path $providerFile)) {
+    $reason = "未找到 TestTimeProvider/ClockSeam 接缝（modules/abstractions/infrastructure/time/），C1–C3 无法驱动。"
     foreach ($id in @("C1", "C2", "C3")) {
-        Write-CaseResult -CaseId $id -Status "SKIP" -DurationMs $sw.ElapsedMilliseconds -Evidence "N/A" -Detail $reason
+        Write-CaseResult -CaseId $id -Status "SKIP" -DurationMs 0 -Evidence "N/A" -Detail $reason
     }
-} else {
-    Write-CaseResult -CaseId "C1" -Status "FAIL" -DurationMs $sw.ElapsedMilliseconds -Evidence "N/A" `
-        -Detail "检测到接缝但脚本尚未接入（需按 TASK170 §3.4 补齐断言）"
+    if ((Get-AcceptanceFailures) -gt 0) { exit 1 }
+    exit 0
 }
+
+# ── C1：墙钟回拨 1 小时 ──
+$sw.Restart()
+$p1 = Invoke-AcceptanceProbe -Exe $Exe -Arguments @("tool", "tree") `
+    -Environment @{ JCC_DEBUGLOG = "1"; JCC_TEST_CLOCK_ROLLBACK_MS = "3600000" } `
+    -TimeoutSec $TimeoutSec -ExpectedExitCodes @(0) -Name "C1-wall-rollback"
+$sw.Stop()
+$msg1 = (Get-ProbeStdOut $p1) + (Get-ProbeStdErr $p1)
+$m1 = [regex]::Match($msg1, '\[CLOCK\] wall-rollback count=(\d+) rollbackMs=(\d+) activeMs=(\d+)')
+$c1 = (-not $p1.timedOut) -and ($p1.exitCode -eq 0) -and $m1.Success `
+    -and ([int]$m1.Groups[1].Value -ge 1) -and ([int]$m1.Groups[3].Value -gt 0)
+Write-CaseResult -CaseId "C1" -Status $(if ($c1) { "PASS" } else { "FAIL" }) `
+    -DurationMs $sw.ElapsedMilliseconds -Evidence $p1.stderrPath `
+    -Detail $(if ($m1.Success) {
+        "exit={0} 回拨计数={1} 活跃={2}ms" -f $p1.exitCode, $m1.Groups[1].Value, $m1.Groups[3].Value
+    } else {
+        "exit={0} 未命中 [CLOCK] wall-rollback 打点" -f $p1.exitCode
+    })
+
+# ── C2：墙钟与单调钟前跳 3 小时 ──
+$sw.Restart()
+$p2 = Invoke-AcceptanceProbe -Exe $Exe -Arguments @("tool", "tree") `
+    -Environment @{ JCC_DEBUGLOG = "1"; JCC_TEST_CLOCK_JUMP_MS = "10800000" } `
+    -TimeoutSec $TimeoutSec -ExpectedExitCodes @(0) -Name "C2-wall-jump"
+$sw.Stop()
+$msg2 = (Get-ProbeStdOut $p2) + (Get-ProbeStdErr $p2)
+$m2 = [regex]::Match($msg2, '\[CLOCK\] suspended gapMs=(\d+) totalMs=(\d+)')
+$c2 = (-not $p2.timedOut) -and ($p2.exitCode -eq 0) -and $m2.Success `
+    -and ([long]$m2.Groups[2].Value -ge 10800000)
+Write-CaseResult -CaseId "C2" -Status $(if ($c2) { "PASS" } else { "FAIL" }) `
+    -DurationMs $sw.ElapsedMilliseconds -Evidence $p2.stderrPath `
+    -Detail $(if ($m2.Success) {
+        "exit={0} 挂起累计={1}ms（≥3h）" -f $p2.exitCode, $m2.Groups[2].Value
+    } else {
+        "exit={0} 未命中 [CLOCK] suspended 打点" -f $p2.exitCode
+    })
+
+# ── C3：回拨 + 前跳同时发生 ──
+$sw.Restart()
+$p3 = Invoke-AcceptanceProbe -Exe $Exe -Arguments @("tool", "tree") `
+    -Environment @{
+        JCC_DEBUGLOG               = "1"
+        JCC_TEST_CLOCK_ROLLBACK_MS = "3600000"
+        JCC_TEST_CLOCK_JUMP_MS     = "10800000"
+    } `
+    -TimeoutSec $TimeoutSec -ExpectedExitCodes @(0) -Name "C3-both"
+$sw.Stop()
+$msg3 = (Get-ProbeStdOut $p3) + (Get-ProbeStdErr $p3)
+$regressed = Test-TextContains $msg3 "active-regressed"
+$unhandled = (Test-TextContains $msg3 "Unhandled exception") -or (Test-TextContains $msg3 "未处理的异常")
+$c3 = (-not $p3.timedOut) -and ($p3.exitCode -eq 0) -and (-not $regressed) -and (-not $unhandled)
+Write-CaseResult -CaseId "C3" -Status $(if ($c3) { "PASS" } else { "FAIL" }) `
+    -DurationMs $sw.ElapsedMilliseconds -Evidence $p3.stderrPath `
+    -Detail ("exit={0} 倒退={1} 未处理异常={2}" -f $p3.exitCode, $regressed, $unhandled)
 
 if ((Get-AcceptanceFailures) -gt 0) { exit 1 }
 exit 0

@@ -386,3 +386,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call bash {"command":"cat AGENTS.md | head -1"}` → exit 0，输出 `# AGENTS.md`；`{"command":"echo path-yml-ok"}` → exit 0（真实可执行文件路径验证链路无回归）。
 4. 回归：Guard.Config.Tests 1471 通过（含新增 7 个 `PathValidationData` 契约用例）；Guard.Security.Tests 1355 通过（含既有 `PathValidatorTests` 26 个）；JoinCode 编译 0 警告 0 错误。
 
+### 代码安全验证规则表 yml 化（2026-12-03）
+
+`CodeSecurityValidator` 的 27 条危险模式、11 条允许命名空间前缀、28 条 Shell 命令起始标记与 11 条 C# 代码起始标记从代码迁到 `resources/guard/code_security_validation.yml`，加载器 `CodeSecurityValidationData`（Guard，`JoinCode.Guard.code_security_validation.yml`）。AC 自动机与 `IsShellCommand` 判定逻辑保留为代码；危险模式首项保留原 `nameof(System.Diagnostics.Process.Start)` 的编译期折叠值 `Start`，确保迁移前后判定完全等价（见 yml 头注释）。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/code_security_validation.yml`（27 条 `dangerous_patterns` + 11 条 `allowed_external_libs` + 28 条 `shell_indicators` + 11 条 `csharp_patterns`）+ `CodeSecurityValidationData`（fail-closed：四张表缺/空、大小写不敏感重复均抛 `[YAML-PARSE]`） | `CodeSecurityValidator.ValidateCodeContent` / `IsShellCommand` → `CodeExecutionToolHandlers.ExecuteCSharpCodeAsync` / `CodeSecurityMiddleware` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对 4 张表与原 C# 字面量（含 `nameof` 折叠：`System.Diagnostics.Process.Start` → `Start`、`System.Console` → `Console`）→ `PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.dll`：`DangerousPatterns.Count=27`、`AllowedExternalLibs.Count=11`、`ShellIndicators.Count=28`、`CsharpPatterns.Count=11`；含 `Start` / `Socket.`；内嵌资源含 `JoinCode.Guard.code_security_validation.yml`。
+3. 真机 `jcc.exe mcp_call execute_csharp_code {"code":"using System.Diagnostics; var p = Process.Start(\"cmd\");","timeout_ms":5000}` → `execution_failed`，`Security warning: 代码包含危险操作: Start`（yml 数据驱动的危险模式命中）。
+4. 回归：Guard.Config.Tests 1476 通过（含新增 5 个 `CodeSecurityValidationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+

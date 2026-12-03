@@ -12,53 +12,15 @@ public sealed partial class CodeSecurityValidator : ServiceEntity, ICodeSecurity
 
     private static readonly Regex UsingNamespaceRegex = new(@"using\s+([\w.]+)");
 
-    private static readonly FrozenSet<string> DangerousPatterns = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        nameof(System.Diagnostics.Process.Start),
-        "System.Diagnostics.Process",
-        "File.Delete",
-        "Directory.Delete",
-        "Registry.",
-        "Environment.Exit",
-        "AppDomain.CurrentDomain",
-        "Assembly.Load",
-        "Reflection.Emit",
-        "DllImport",
-        "unsafe",
-        "fixed",
-        "stackalloc",
-        "Marshal.",
-        "P/Invoke",
-        "[DllImport",
-        "RuntimeHelpers",
-        "GCHandle",
-        "Thread.Abort",
-        "Thread.Suspend",
-        "Thread.Resume",
-        "Activator.CreateInstance",
-        "MethodInfo.Invoke",
-        "Type.InvokeMember",
-        "DynamicMethod",
-        "NativeLibrary.Load",
-        "Socket.");
+    // 规则数据见 resources/guard/code_security_validation.yml
+    private static FrozenSet<string> DangerousPatterns => CodeSecurityValidationData.Default.DangerousPatterns;
 
     /// <summary>危险模式 AC 自动机 — 一次扫描检测所有危险代码模式。</summary>
     private static readonly AhoCorasick<string> DangerousPatternAc = AhoCorasick.Create(
         DangerousPatterns, ignoreCase: true);
 
-    private static readonly FrozenSet<string> AllowedExternalLibs = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        nameof(System),
-        "System.Core",
-        "System.Linq",
-        "System.Collections",
-        "System.Text",
-        "System.Text.Json",
-        "System.Math",
-        "System.DateTime",
-        "System.TimeSpan",
-        "System.Convert",
-        nameof(System.Console));
+    // 规则数据见 resources/guard/code_security_validation.yml
+    private static FrozenSet<string> AllowedExternalLibs => CodeSecurityValidationData.Default.AllowedExternalLibs;
 
     /// <summary>
     /// 构造代码安全验证器
@@ -89,19 +51,9 @@ public sealed partial class CodeSecurityValidator : ServiceEntity, ICodeSecurity
     }
 
     private static bool IsShellCommand(string code) {
-        var shellIndicators = new[]
-        {
-            "rm ", "del ", "erase ", "format ", "dd ", "mv ", "cp ", "copy ",
-            "git ", "ls ", "dir ", "cat ", "grep ", "find ", "echo ", "pwd ",
-            "powershell", "pwsh", "bash", "sh ", "cmd ", "curl ", "wget ",
-            "Invoke-", "Get-", "Set-", "Remove-", "New-"
-        };
-
-        var csharpPatterns = new[]
-        {
-            "unsafe", "fixed", "stackalloc", "checked", "unchecked",
-            "nameof", "typeof", "sizeof", "default", "var ", "new "
-        };
+        // 规则数据见 resources/guard/code_security_validation.yml
+        var shellIndicators = CodeSecurityValidationData.Default.ShellIndicators;
+        var csharpPatterns = CodeSecurityValidationData.Default.CsharpPatterns;
 
         var trimmed = code.Trim();
 

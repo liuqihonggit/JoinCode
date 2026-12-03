@@ -4,20 +4,42 @@ schema: 1
 default: enabled
 parts:
   - id: service/CodeIndexService
+    type: Services.CodeIndex.CodeIndexService
   - id: service/IBuildQueueService
+    type: Services.Build.BuildQueueService
   - id: service/ICacheService
+    type: Services.Cache.MemoryCacheService
   - id: service/IForegroundTaskRegistry
+    type: Services.Shell.ForegroundTaskRegistry
   - id: service/INotebookService
+    type: Services.Notebook.NotebookService
   - id: service/INotificationService
+    type: Services.Notification.NotificationService
   - id: service/IOAuthClient
+    type: Services.OAuth.OAuthClient
   - id: service/IPkceGenerator
+    type: Services.OAuth.PkceGenerator
   - id: service/IPreventSleepService
+    type: Services.SystemPower.PreventSleepService
   - id: service/IProgressiveDisclosure
+    type: Services.CodeIndex.ProgressiveDisclosureService
   - id: service/ISystemActuatorRegistry
+    type: Services.SystemActuator.SystemActuatorRegistry
   - id: service/ITodoService
+    type: Services.Todo.TodoService
   - id: service/ITokenRefreshScheduler
+    type: Services.OAuth.TokenRefreshScheduler
   - id: service/ITokenStorage
+    type: Services.OAuth.TokenStorage
   - id: service/IUserInteractionService
+    type: Services.UserInteraction.UserInteractionService
   - id: service/IVoiceService
+    type: Services.Voice.VoiceService
+  # 同一实现同时注册抽象层接口（原 [Register] 两条）：service: 显式指定，避免按短名消歧丢注册
+  - id: service/IVoiceService
+    type: Services.Voice.VoiceService
+    service: JoinCode.Abstractions.Interfaces.IVoiceService
   - id: service/LspIntegration
+    type: Services.CodeIndex.LspIntegration
   - id: service/VoiceOptions
+    type: Services.Voice.VoiceOptions

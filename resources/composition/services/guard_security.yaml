@@ -13,16 +13,30 @@ schema: 1
 default: enabled
 parts:
   - id: service/IAutoModeClassifier
+    type: Core.Security.Services.AutoModeClassifier
   - id: service/ICaCertificateService
+    type: Core.Security.Services.CaCertificateService
   - id: service/ICommandDangerClassifier
+    type: Core.Security.DangerClassification.CommandDangerClassifier
   - id: service/ICommandExecutionAuditor
+    type: Core.Security.Auditing.CommandExecutionAuditor
   - id: service/IFileSystemSnapshotService
+    type: Core.Security.Auditing.FileSystemSnapshotService
   - id: service/IGitDiffProvider
+    type: Core.Security.Services.GitDiffProvider
   - id: service/IGitSecretScanner
+    type: Core.Security.Scanners.GitSecretScanner
   - id: service/IGitSecurityInterceptor
+    type: Core.Security.Interceptors.GitSecurityInterceptor
   - id: service/IHandoffClassifier
+    type: Core.Security.Services.HandoffClassifier
   - id: service/IHttpProxyService
+    type: Core.Security.Services.HttpProxyService
   - id: service/ILlmAutoModeClassifier
+    type: Core.Security.Services.LlmAutoModeClassifier
   - id: service/IMtlsService
+    type: Core.Security.Services.MtlsService
   - id: service/IRealPathResolver
+    type: Core.Security.Services.FileSystemRealPathResolver
   - id: service/ITeamMemSecretGuard
+    type: Core.Security.Services.TeamMemSecretGuard

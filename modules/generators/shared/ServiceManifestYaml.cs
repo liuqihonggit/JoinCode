@@ -25,6 +25,12 @@ public static class ServiceManifestYaml {
         /// <summary>生命周期（<c>singleton</c> / <c>scoped</c> / <c>transient</c>）；未声明时为 <see langword="null"/>。</summary>
         public string? Lifetime { get; set; }
 
+        /// <summary>
+        /// 显式服务类型全限定名（<c>service:</c>）；未声明时按 <see cref="Id"/> 的短名从实现类型推导。
+        /// <para>仅用于「同一实现向多个同名接口注册」等无法从 ID 唯一判定的场合。</para>
+        /// </summary>
+        public string? Service { get; set; }
+
         /// <summary>来源文件名（诊断与目录展示用）。</summary>
         public string FileName { get; set; } = string.Empty;
     }
@@ -75,6 +81,7 @@ public static class ServiceManifestYaml {
                 case "id": part.Id = value; break;
                 case "type": part.Type = value; break;
                 case "lifetime": part.Lifetime = value; break;
+                case "service": part.Service = value; break;
             }
         }
     }

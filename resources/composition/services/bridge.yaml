@@ -12,29 +12,100 @@ schema: 1
 default: enabled
 parts:
   - id: service/BridgeApiClient
+    type: Core.Bridge.BridgeApiClient
   - id: service/BridgeApiOptions
+    type: Core.Bridge.BridgeApiOptions
   - id: service/BridgeClient
+    type: Core.Bridge.BridgeClient
   - id: service/BridgeClientOptions
+    type: Core.Bridge.BridgeClientOptions
   - id: service/BridgeClientSession
+    type: Core.Bridge.BridgeClientSession
   - id: service/BridgeJwtService
+    type: Core.Bridge.BridgeJwtService
   - id: service/BridgeServer
+    type: Core.Bridge.BridgeServer
   - id: service/BridgeServerSecurity
+    type: Core.Bridge.BridgeServerSecurity
   - id: service/BridgeServerSession
+    type: Core.Bridge.BridgeServerSession
   - id: service/BridgeSessionConfiguration
+    type: Core.Bridge.BridgeSessionConfiguration
   - id: service/BridgeSessionFactory
+    type: Core.Bridge.BridgeSessionFactory
   - id: service/BridgeSessionRunner
+    type: Core.Bridge.BridgeSessionRunner
   - id: service/BridgeUIService
+    type: Core.Bridge.BridgeUIService
   - id: service/CapacityWakeOptions
+    type: Core.Bridge.CapacityWakeOptions
   - id: service/CapacityWakeService
+    type: Core.Bridge.CapacityWakeService
   - id: service/IBridgeRunMiddleware
+    type: Core.Bridge.RunResumeMiddleware
+  - id: service/IBridgeRunMiddleware
+    type: Core.Bridge.RunSpawnModeMiddleware
+  - id: service/IBridgeRunMiddleware
+    type: Core.Bridge.RunValidationMiddleware
   - id: service/IHandleWorkMiddleware
+    type: Core.Bridge.WorkAckMiddleware
+  - id: service/IHandleWorkMiddleware
+    type: Core.Bridge.WorkCapacityCheckMiddleware
+  - id: service/IHandleWorkMiddleware
+    type: Core.Bridge.WorkCcrV2RegisterMiddleware
+  - id: service/IHandleWorkMiddleware
+    type: Core.Bridge.WorkHealthcheckMiddleware
+  - id: service/IHandleWorkMiddleware
+    type: Core.Bridge.WorkSecretDecodeMiddleware
+  - id: service/IHandleWorkMiddleware
+    type: Core.Bridge.WorkSessionTrackMiddleware
+  - id: service/IHandleWorkMiddleware
+    type: Core.Bridge.WorkSpawnMiddleware
+  - id: service/IHandleWorkMiddleware
+    type: Core.Bridge.WorkWorktreeMiddleware
   - id: service/BridgeClientHostedService
+    type: Core.Bridge.BridgeClientHostedService
   - id: service/BridgeServerHostedService
+    type: Core.Bridge.BridgeServerHostedService
   - id: service/IMiddleware
+    type: Core.Bridge.Init.V1.V1EnvRegistrationMiddleware
+  - id: service/IMiddleware
+    type: Core.Bridge.Init.V1.V1PerpetualPointerMiddleware
+  - id: service/IMiddleware
+    type: Core.Bridge.Init.V1.V1PerpetualSessionValidationMiddleware
+  - id: service/IMiddleware
+    type: Core.Bridge.Init.V1.V1PointerWriteMiddleware
+  - id: service/IMiddleware
+    type: Core.Bridge.Init.V1.V1SessionCreationMiddleware
+  - id: service/IMiddleware
+    type: Core.Bridge.Init.V1.V1WorkPollSetupMiddleware
+  - id: service/IMiddleware
+    type: Core.Bridge.Init.V2.V2CodeSessionMiddleware
+  - id: service/IMiddleware
+    type: Core.Bridge.Init.V2.V2CredentialsMiddleware
+  - id: service/IMiddleware
+    type: Core.Bridge.Init.V2.V2TokenRefreshAndCallbacksMiddleware
+  - id: service/IMiddleware
+    type: Core.Bridge.Init.V2.V2TransportSetupMiddleware
   - id: service/IShutdownMiddleware
+    type: Core.Bridge.ShutdownArchiveMiddleware
+  - id: service/IShutdownMiddleware
+    type: Core.Bridge.ShutdownCancelLoopMiddleware
+  - id: service/IShutdownMiddleware
+    type: Core.Bridge.ShutdownClearPointerMiddleware
+  - id: service/IShutdownMiddleware
+    type: Core.Bridge.ShutdownDeregisterMiddleware
+  - id: service/IShutdownMiddleware
+    type: Core.Bridge.ShutdownSubprocessesMiddleware
   - id: service/ITransportManager
+    type: Core.Bridge.TransportManager
   - id: service/ITrustedDeviceStore
+    type: Core.Bridge.TrustedDeviceStore
   - id: service/IWorkSecretStore
+    type: Core.Bridge.WorkSecretStore
   - id: service/MessageHandlerContext
+    type: Core.Bridge.MessageHandlerContext
   - id: service/MessageHandlerCoordinator
+    type: Core.Bridge.MessageHandlerCoordinator
   - id: service/PeerSessionManager
+    type: Core.Bridge.PeerSessionManager

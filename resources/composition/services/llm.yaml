@@ -13,11 +13,32 @@ schema: 1
 default: enabled
 parts:
   - id: service/AgnesProviderNode
+    type: Api.LLM.QueryServices.Nodes.AgnesProviderNode
   - id: service/AnthropicProviderNode
+    type: Api.LLM.QueryServices.Nodes.AnthropicProviderNode
   - id: service/AzureProviderNode
+    type: Api.LLM.QueryServices.Nodes.AzureProviderNode
   - id: service/HubProviderNode
+    type: Api.LLM.QueryServices.Nodes.HubProviderNode
   - id: service/IChatClient
+    type: Api.LLM.ChatClient
   - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.AgnesProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.AnthropicProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.AzureProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.HubProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.JevProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.OpenAiCompatibleProviderNode
+  - id: service/IProtocolQueryServiceNode
+    type: Api.LLM.QueryServices.Nodes.ResponsesProviderNode
   - id: service/JevProviderNode
+    type: Api.LLM.QueryServices.Nodes.JevProviderNode
   - id: service/OpenAiCompatibleProviderNode
+    type: Api.LLM.QueryServices.Nodes.OpenAiCompatibleProviderNode
   - id: service/ResponsesProviderNode
+    type: Api.LLM.QueryServices.Nodes.ResponsesProviderNode

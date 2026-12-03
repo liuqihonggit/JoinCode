@@ -10,8 +10,21 @@ schema: 1
 default: enabled
 parts:
   - id: service/ITelemetryService
+    type: Core.Telemetry.TelemetryService
   - id: service/ITelemetryRecorder
+    type: Core.Context.TelemetryRecorder
   - id: service/IAnalyticsFileSink
+    type: Core.Telemetry.AnalyticsFileSink
   - id: service/TelemetryConfig
+    type: JoinCode.Abstractions.Models.Telemetry.TelemetryConfig
   # ADR 0179：接口是开关单元，多实现共享同一 ID（关掉 = 关掉该能力全部实现）
   - id: service/IWorkflowPlugin
+    type: Core.Agents.AgentRolesPlugin
+  - id: service/IWorkflowPlugin
+    type: Core.Telemetry.TelemetryPlugin
+  - id: service/IWorkflowPlugin
+    type: JoinCode.CodeIndex.CSharpLanguagePlugin
+  - id: service/IWorkflowPlugin
+    type: JoinCode.Llm.Plugins.LlmProvidersPlugin
+  - id: service/IWorkflowPlugin
+    type: JoinCode.Mcp.Plugins.McpInitPlugin

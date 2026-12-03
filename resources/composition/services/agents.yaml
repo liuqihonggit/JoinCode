@@ -6,67 +6,204 @@ schema: 1
 default: enabled
 parts:
   - id: service/AgentCoreDependencies
+    type: Core.Agents.Coordinator.AgentCoreDependencies
   - id: service/AgentPermissionDependencies
+    type: Core.Agents.Coordinator.AgentPermissionDependencies
   - id: service/AgentServiceDependencies
+    type: Core.Agents.AgentServiceDependencies
   - id: service/AgentStateMachine
+    type: Core.Agents.Coordinator.AgentStateMachine
   - id: service/AgentTeamDependencies
+    type: Core.Agents.Coordinator.AgentTeamDependencies
   - id: service/BuiltInAgentToolHandlers
+    type: Core.Agents.ToolHandlers.BuiltInAgentToolHandlers
   - id: service/CoordinatorRoleNode
+    type: Core.Agents.CoordinatorRoleNode
   - id: service/ExecutorCodeRoleNode
+    type: Core.Agents.ExecutorCodeRoleNode
   - id: service/ExecutorContextCompressionRoleNode
+    type: Core.Agents.ExecutorContextCompressionRoleNode
   - id: service/ExecutorDoctorRoleNode
+    type: Core.Agents.ExecutorDoctorRoleNode
   - id: service/ExecutorExploreRoleNode
+    type: Core.Agents.ExecutorExploreRoleNode
   - id: service/ExecutorJoinCodeGuideRoleNode
+    type: Core.Agents.ExecutorJoinCodeGuideRoleNode
   - id: service/ExecutorPlanRoleNode
+    type: Core.Agents.ExecutorPlanRoleNode
   - id: service/ExecutorSearchRoleNode
+    type: Core.Agents.ExecutorSearchRoleNode
   - id: service/ExecutorVerificationRoleNode
+    type: Core.Agents.ExecutorVerificationRoleNode
   - id: service/FileMailbox
+    type: Core.Agents.Coordinator.FileMailbox
   - id: service/ForkManagerDependencies
+    type: Core.Agents.Coordinator.ForkManagerDependencies
   - id: service/IAgentDefinitionProvider
+    type: Core.Agents.AgentDefinitionProvider
   - id: service/IAgentDiscovery
+    type: Core.Agents.Coordinator.AgentDiscoveryService
   - id: service/IAgentDisposeMiddleware
+    type: Core.Agents.Coordinator.DisposeLifecycleMiddleware
+  - id: service/IAgentDisposeMiddleware
+    type: Core.Agents.Coordinator.DisposePaneMiddleware
+  - id: service/IAgentDisposeMiddleware
+    type: Core.Agents.Coordinator.DisposeShellTasksMiddleware
+  - id: service/IAgentDisposeMiddleware
+    type: Core.Agents.Coordinator.DisposeUnregisterMessageMiddleware
+  - id: service/IAgentDisposeMiddleware
+    type: Core.Agents.Coordinator.DisposeWorktreeCleanupMiddleware
   - id: service/IAgentExecutionEngine
+    type: Core.Agents.Coordinator.AgentExecutionEngine
   - id: service/IAgentFactory
+    type: Core.Agents.Coordinator.AgentFactory
   - id: service/IAgentInputForwardQueue
+    type: Core.Agents.Coordinator.AgentInputForwardQueue
   - id: service/IAgentLifecycleManager
+    type: Core.Agents.Coordinator.AgentLifecycleManager
   - id: service/IAgentMcpServerManager
+    type: Core.Agents.Coordinator.AgentMcpServerManager
   - id: service/IAgentMemoryService
+    type: Core.Agents.AgentMemoryService
   - id: service/IAgentNameIndex
+    type: Core.Agents.Coordinator.Core.Messaging.AgentNameIndex
   - id: service/IAgentOutputChannelManager
+    type: Core.Agents.Coordinator.Core.Messaging.AgentOutputChannelManager
   - id: service/IAgentPromptBuilder
+    type: Core.Agents.AgentPromptBuilder
   - id: service/IAgentRoleNode
+    type: Core.Agents.CoordinatorRoleNode
+  - id: service/IAgentRoleNode
+    type: Core.Agents.ExecutorCodeRoleNode
+  - id: service/IAgentRoleNode
+    type: Core.Agents.ExecutorContextCompressionRoleNode
+  - id: service/IAgentRoleNode
+    type: Core.Agents.ExecutorDoctorRoleNode
+  - id: service/IAgentRoleNode
+    type: Core.Agents.ExecutorExploreRoleNode
+  - id: service/IAgentRoleNode
+    type: Core.Agents.ExecutorJoinCodeGuideRoleNode
+  - id: service/IAgentRoleNode
+    type: Core.Agents.ExecutorPlanRoleNode
+  - id: service/IAgentRoleNode
+    type: Core.Agents.ExecutorSearchRoleNode
+  - id: service/IAgentRoleNode
+    type: Core.Agents.ExecutorVerificationRoleNode
   - id: service/IAgentRoleRegistry
+    type: Core.Agents.AgentRoleProfileRegistry
   - id: service/IAgentService
+    type: Core.Agents.AgentServiceImpl
   - id: service/IAgentSummaryService
+    type: Core.Agents.AgentSummaryService
   - id: service/IAgentWorktreeManager
+    type: Core.Agents.Coordinator.AgentWorktreeManager
   - id: service/IAgentWorktreeService
+    type: Core.Agents.AgentWorktreeService
   - id: service/IChatRoomStore
+    type: Core.Agents.Coordinator.FileChatRoomStore
   - id: service/IForkMiddleware
+    type: Core.Agents.Coordinator.ForkExecutionMiddleware
+  - id: service/IForkMiddleware
+    type: Core.Agents.Coordinator.ForkPermissionMiddleware
+  - id: service/IForkMiddleware
+    type: Core.Agents.Coordinator.ForkSpawnMiddleware
+  - id: service/IForkMiddleware
+    type: Core.Agents.Coordinator.ForkValidationMiddleware
   - id: service/IForkSubAgentManager
+    type: Core.Agents.Coordinator.ForkSubAgentManagerActor
   - id: service/IMailbox
+    type: Core.Agents.Coordinator.InProcessMailbox
   - id: service/IMailboxHub
+    type: Core.Agents.Coordinator.MailboxHub
   - id: service/IMailboxMessageSink
+    type: Core.Agents.Coordinator.MailboxMessageSink
   - id: service/IMailboxPoller
+    type: Core.Agents.Coordinator.MailboxPoller
   - id: service/IPaneBackend
+    type: Core.Agents.Coordinator.ITerm2PaneBackend
+  - id: service/IPaneBackend
+    type: Core.Agents.Coordinator.InProcessPaneBackend
+  - id: service/IPaneBackend
+    type: Core.Agents.Coordinator.PaneBackendSelector
+  - id: service/IPaneBackend
+    type: Core.Agents.Coordinator.TmuxPaneBackend
   - id: service/IPluginAgentLoader
+    type: Core.Agents.PluginAgentLoader
   - id: service/ISubAgentCoordinator
+    type: Core.Agents.Coordinator.AgentCoordinator
   - id: service/ISwarmPermissionBridge
+    type: Core.Agents.Coordinator.SwarmPermissionBridge
   - id: service/ISwarmPermissionCallbackHandler
+    type: Core.Agents.Coordinator.SwarmPermissionCallbackService
   - id: service/ISwarmPermissionCallbacks
+    type: Core.Agents.Coordinator.SwarmPermissionCallbackService
   - id: service/ISwarmPermissionRequestProcessor
+    type: Core.Agents.Coordinator.SwarmPermissionRequestProcessor
   - id: service/ITeamManager
+    type: Core.Agents.Coordinator.TeamManager
   - id: service/ITeammateInitService
+    type: Core.Agents.Coordinator.TeammateInitService
   - id: service/ITeammateLayoutManager
+    type: Core.Agents.Coordinator.TeammateLayoutManager
   - id: service/ITeammateMailboxService
+    type: Core.Agents.Coordinator.TeammateMailboxService
   - id: service/ITeammateObserver
+    type: Core.Agents.Coordinator.AgentCoordinator
   - id: service/ITeammateReconnectService
+    type: Core.Agents.Coordinator.TeammateReconnectService
   - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.ContextSetupMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.DefinitionResolutionMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.HookSetupMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.LifecycleSpawnMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.McpSetupMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.MetadataMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.PermissionRoutingMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.PromptBuildingMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.RecordContextMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.RegisterMessageMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.TeammatePaneMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.TranscriptMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.WorktreeSpawnMiddleware
   - id: service/IWorktreeCreateMiddleware
+    type: Core.Agents.Worktree.WorktreeConfigMiddleware
+  - id: service/IWorktreeCreateMiddleware
+    type: Core.Agents.Worktree.WorktreeCreateMiddleware
+  - id: service/IWorktreeCreateMiddleware
+    type: Core.Agents.Worktree.WorktreeGitInfoMiddleware
+  - id: service/IWorktreeCreateMiddleware
+    type: Core.Agents.Worktree.WorktreeGitRootMiddleware
+  - id: service/IWorktreeCreateMiddleware
+    type: Core.Agents.Worktree.WorktreeRecoveryMiddleware
+  - id: service/IWorktreeCreateMiddleware
+    type: Core.Agents.Worktree.WorktreeSessionSaveMiddleware
+  - id: service/IWorktreeCreateMiddleware
+    type: Core.Agents.Worktree.WorktreeValidationMiddleware
   - id: service/IWorktreeMergeService
+    type: Core.Agents.WorktreeMergeService
   - id: service/IWorktreePipelineOperations
+    type: Core.Agents.AgentWorktreeService
   - id: service/MailboxHub
+    type: Core.Agents.Coordinator.MailboxHub
   - id: service/NamedPipeMailbox
+    type: Core.Agents.Coordinator.NamedPipeMailbox
   - id: service/PlanApprovalMessageRouter
+    type: Core.Agents.Coordinator.PlanApprovalMessageRouter
   - id: service/SubAgentOutputTruncator
+    type: Core.Agents.SubAgentOutputTruncator
   - id: service/SubAgentSummaryGenerator
+    type: Core.Agents.SubAgentSummaryGenerator
   - id: service/SwarmPermissionMessageRouter
+    type: Core.Agents.Coordinator.SwarmPermissionMessageRouter

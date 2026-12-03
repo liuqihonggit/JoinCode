@@ -6,37 +6,104 @@ schema: 1
 default: enabled
 parts:
   - id: service/ArgvHashNode
+    type: Core.Hooks.Execution.Interception.Defense.ArgvHashNode
   - id: service/BashDefenseService
+    type: Core.Hooks.Execution.Interception.Defense.BashDefenseService
   - id: service/CommandInterceptionDispatcher
+    type: Core.Hooks.Execution.Interception.CommandInterceptionDispatcher
   - id: service/CoordinatorHandler
+    type: Core.Hooks.ToolPermission.Handlers.CoordinatorHandler
   - id: service/DangerousCommandNode
+    type: Core.Hooks.Execution.Interception.Defense.DangerousCommandNode
   - id: service/GitPushCiGuardNode
+    type: Core.Hooks.Execution.Interception.Defense.GitPushCiGuardNode
   - id: service/IAsyncHookRegistry
+    type: Core.Hooks.AsyncHookRegistry
   - id: service/IClusterPlanApprovalHookManager
+    type: Core.Hooks.Lifecycle.ClusterPlanApprovalHookManager
   - id: service/ICommandGuard
+    type: Core.Hooks.Execution.Interception.Guards.CmdIndirectCallGuard
+  - id: service/ICommandGuard
+    type: Core.Hooks.Execution.Interception.Guards.DriveProtectionGuard
+  - id: service/ICommandGuard
+    type: Core.Hooks.Execution.Interception.Guards.GhPrBodyGuard
+  - id: service/ICommandGuard
+    type: Core.Hooks.Execution.Interception.Guards.GhTimeoutGuard
+  - id: service/ICommandGuard
+    type: Core.Hooks.Execution.Interception.Guards.GitCommitGuard
+  - id: service/ICommandGuard
+    type: Core.Hooks.Execution.Interception.Guards.HeredocGuard
+  - id: service/ICommandGuard
+    type: Core.Hooks.Execution.Interception.Guards.RobocopyMirrorGuard
+  - id: service/ICommandGuard
+    type: Core.Hooks.Execution.Interception.Guards.VpnRouteGuard
   - id: service/ICompactHookManager
+    type: Core.Hooks.Lifecycle.CompactHookManager
   - id: service/IHookConditionEvaluator
+    type: Core.Hooks.Configuration.HookConditionEvaluator
   - id: service/IHookEventBroadcaster
+    type: Core.Hooks.HookEventBroadcaster
   - id: service/IHookExecutor
+    type: Core.Hooks.Execution.AgentHookExecutor
+  - id: service/IHookExecutor
+    type: Core.Hooks.Execution.BashCommandHookExecutor
+  - id: service/IHookExecutor
+    type: Core.Hooks.Execution.CallbackHookExecutor
+  - id: service/IHookExecutor
+    type: Core.Hooks.Execution.FunctionHookExecutor
+  - id: service/IHookExecutor
+    type: Core.Hooks.Execution.HttpHookExecutor
+  - id: service/IHookExecutor
+    type: Core.Hooks.Execution.PromptHookExecutor
   - id: service/IHookOrchestrator
+    type: Core.Hooks.HookOrchestrator
   - id: service/IHookOrchestratorInternal
+    type: Core.Hooks.HookOrchestrator
   - id: service/INotificationHookManager
+    type: Core.Hooks.Lifecycle.NotificationHookManager
   - id: service/IPermissionHookExecutor
+    type: Core.Hooks.ToolPermission.PermissionHookExecutor
   - id: service/IPermissionLogger
+    type: Core.Hooks.ToolPermission.PermissionLogger
   - id: service/IPostSamplingCallbackManager
+    type: Core.Hooks.Lifecycle.PostSamplingCallbackManager
   - id: service/IProtectedDriveStore
+    type: Core.Hooks.Execution.Interception.ProtectedDriveStore
   - id: service/ISessionHookManager
+    type: Core.Hooks.Session.SessionHookManager
   - id: service/ISessionHookManagerInternal
+    type: Core.Hooks.Session.SessionHookManager
   - id: service/ISessionStartHookManager
+    type: Core.Hooks.Lifecycle.SessionStartHookManager
   - id: service/IStopHookManager
+    type: Core.Hooks.Lifecycle.StopHookManager
   - id: service/ISubagentStopCheckpointInternal
+    type: Core.Hooks.Lifecycle.SubagentStopCheckpoint
   - id: service/ISubagentStopHookManager
+    type: Core.Hooks.Lifecycle.SubagentStopHookManager
   - id: service/IToolFixHook
+    type: Core.Hooks.Execution.FixHooks.GhPrBodyFixHook
+  - id: service/IToolFixHook
+    type: Core.Hooks.Execution.FixHooks.GhTimeoutFixHook
+  - id: service/IToolFixHook
+    type: Core.Hooks.Execution.FixHooks.JsonFixHook
   - id: service/InteractiveHandler
+    type: Core.Hooks.ToolPermission.Handlers.InteractiveHandler
   - id: service/MapRegistry
+    type: Core.Hooks.AsyncHookRegistry
+  - id: service/MapRegistry
+    type: Core.Plugins.PluginCommandRegistry
+  - id: service/MapRegistry
+    type: Services.Shell.ForegroundTaskRegistry
   - id: service/MtpPerturbationNode
+    type: Core.Hooks.Execution.Interception.Defense.MtpPerturbationNode
   - id: service/RedirectWhitelistNode
+    type: Core.Hooks.Execution.Interception.Defense.RedirectWhitelistNode
   - id: service/RetainedDeviceNode
+    type: Core.Hooks.Execution.Interception.Defense.RetainedDeviceNode
   - id: service/StrictParseNode
+    type: Core.Hooks.Execution.Interception.Defense.StrictParseNode
   - id: service/SwarmWorkerHandler
+    type: Core.Hooks.ToolPermission.Handlers.SwarmWorkerHandler
   - id: service/ToolFixHookRegistry
+    type: Core.Hooks.Execution.ToolFixHookRegistry

@@ -4,5 +4,8 @@ schema: 1
 default: enabled
 parts:
   - id: service/IEnvironmentProbeService
+    type: Tools.EnvironmentProbeService
   - id: service/IJsonSchemaValidator
+    type: Tools.SimpleJsonSchemaValidator
   - id: service/IToolRegistry
+    type: Tools.LocalToolRegistry

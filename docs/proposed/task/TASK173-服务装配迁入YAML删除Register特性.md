@@ -6,23 +6,26 @@
 
 ## 阶段与判据
 
-### A. 机制（不动现有注册行为）
+### A. 机制（不动现有注册行为）✅
 
-- [ ] `ServiceManifestReader`：解析 `resources/composition/services/*.yaml` 的 `parts[].{id,type,lifetime}`
-- [ ] `ServiceManifestGenerator`（`part_catalog_generator` 工程）：
-  - [ ] `type` → `compilation.GetTypeByMetadataName`，解析不到直接跳过
-  - [ ] 接口按 `id` 短名在 `AllInterfaces` 里匹配：1 个 → 映射注册；0 个且 id=实现短名 → 自注册；>1 个 → `JCC4030`
-  - [ ] `IHostedService` → `AddHostedService<T>()`
-  - [ ] 同一实现对多接口：自身注册一次，其余接口工厂转发
-  - [ ] 沿用 `ServicePartPolicy.IsEnabled` / `LifetimeOverride` 与禁用打点
-- [ ] `PartCatalogGenerator` 的服务条目改由同一清单产出（与节点条目合并排序）
-- [ ] 特性路径去重：`[Register]` 类型若已在清单声明则跳过（本阶段两者并存不重复注册）
-- [ ] 试点：`services/io.yaml` 补 21 条 `type:` → 编译 → `--dump-nodes` 服务数仍 830
+- [x] `ServiceManifestYaml`（`modules/generators/shared/`）：两个生成器共用同一份解析，避免规则漂移
+- [x] 服务注册改由 `ServiceRegistrationGenerator` 消费清单（不再单开生成器，避免同一 partial 方法两个产出方）：
+  - [x] `type` → `compilation.GetTypeByMetadataName`，解析不到直接跳过
+  - [x] 服务类型按 `id` 短名在「接口 + 基类链（含闭合泛型）」匹配；多个候选按同命名空间→非泛型→同程序集消歧，仍不唯一报 `JCC4030`
+  - [x] 命中 0 个且 `id = 实现短名` → 自注册；`service:` 显式指定无法推导的服务类型（解析失败 `JCC4032`）
+  - [x] `IHostedService` → `AddHostedService<T>()`
+  - [x] 同一实现对多接口：自身注册一次，其余接口工厂转发
+  - [x] 沿用 `ServicePartPolicy.IsEnabled` / `LifetimeOverride` 与禁用打点
+- [x] `PartCatalogGenerator` 的服务条目改由同一清单产出（与节点条目合并排序，按 `(Id, TypeName)` 去重）
+- [x] 特性路径去重：同一 (实现, 零件 ID) 由清单产出后特性路径跳过
+- [x] 同 id 多实现在同一文件内重复条目：`ServicePartPolicy.Load` 放宽为「配置一致即合法」，不一致仍 fail-closed
+- [x] 试点：`services/io.yaml` 21 条 `type:` → 编译 → `--dump-nodes` 服务数仍 830（并用错误类型做变异测试确认清单路径真的驱动注册）
 
-### B. 数据
+### B. 数据 ✅
 
-- [ ] 脚本从 `obj/**/PartCatalog_JoinCodeComposition.g.cs` 提取 (id, type, lifetime)，按现有 41 份文件的 id 归位，生成 830 条带 `type:`
-- [ ] 校验：`services = 830`、`distinctIds = 569`、`Verify-PartCatalog.py` 绿
+- [x] 脚本从 `obj/**/PartCatalog_JoinCodeComposition.g.cs` 提取 (id, type, lifetime)，按现有 41 份文件的 id 归位，生成 830 条带 `type:`
+- [x] 校验：`services = 830`、`distinctIds = 569`、`Verify-PartCatalog.py` / `Verify-ServiceClassification.py` / `Verify-Capabilities.py` 绿
+- [x] 3 处「同一实现向两个同名接口注册」用 `service:` 补显式条目（Voice/Vcr/SkillSearch）
 
 ### C. 删特性
 

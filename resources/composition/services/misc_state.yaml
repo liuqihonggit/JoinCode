@@ -4,8 +4,14 @@ schema: 1
 default: enabled
 parts:
   - id: service/AppStateSelectors
+    type: State.AppStateSelectors
   - id: service/AppStateSettingSyncService
+    type: State.AppStateSettingSyncService
   - id: service/IAgentTranscriptService
+    type: State.AgentTranscriptService
   - id: service/IStateService
+    type: State.StateService
   - id: service/ITranscriptService
+    type: State.TranscriptService
   - id: service/StateService
+    type: State.StateService

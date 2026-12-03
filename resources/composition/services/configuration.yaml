@@ -6,16 +6,46 @@ schema: 1
 default: enabled
 parts:
   - id: service/IBriefModeService
+    type: Core.Configuration.BriefModeService
   - id: service/IConfigChangeNotifier
+    type: Core.Configuration.ConfigChangeNotifier
   - id: service/IConfigurationService
+    type: Core.Configuration.ConfigurationService
   - id: service/IContextWindowResolver
+    type: Core.Configuration.Providers.ContextWindowResolver
   - id: service/IEntitlementService
+    type: Core.Configuration.EntitlementService
   - id: service/IFastModeService
+    type: Core.Configuration.FastModeService
   - id: service/IProviderSwitchService
+    type: Core.Configuration.ProviderSwitchService
   - id: service/IRemoteSettingsService
+    type: Core.Configuration.Remote.RemoteManagedSettingsService
   - id: service/ISettingsChangeApplier
+    type: Core.Configuration.SettingsChangeApplier
   - id: service/ISettingsMiddleware
+    type: Core.Configuration.EffortLevelMiddleware
+  - id: service/ISettingsMiddleware
+    type: Core.Configuration.HookRefreshMiddleware
+  - id: service/ISettingsMiddleware
+    type: Core.Configuration.ModelConfigRefreshMiddleware
+  - id: service/ISettingsMiddleware
+    type: Core.Configuration.PermissionCacheMiddleware
+  - id: service/ISettingsMiddleware
+    type: Core.Configuration.SettingsReloadMiddleware
+  - id: service/ISettingsMiddleware
+    type: Core.Configuration.SubAgentConcurrencyMiddleware
+  - id: service/ISettingsMiddleware
+    type: Core.Configuration.ToolScoreSettingsMiddleware
   - id: service/ISimpleModeService
+    type: Core.Configuration.SimpleModeService
   - id: service/ProjectRulesLoader
+    type: Core.Configuration.ProjectRulesLoader
   - id: service/RemoteCacheRefreshServiceBase
+    type: Core.Configuration.Remote.RemoteManagedSettingsService
+  - id: service/RemoteCacheRefreshServiceBase
+    type: Core.CostTracking.FeatureFlags.FeatureFlagService
+  - id: service/RemoteCacheRefreshServiceBase
+    type: Core.Policy.RemotePolicyService
   - id: service/SettingsMapper
+    type: Core.Configuration.SettingsMapper

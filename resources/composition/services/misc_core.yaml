@@ -4,17 +4,32 @@ schema: 1
 default: enabled
 parts:
   - id: service/IAgentPermissionManager
+    type: Core.Utils.AgentPermissionManager
   - id: service/IAgentToolRestrictions
+    type: Core.Utils.AgentToolRestrictions
   - id: service/IAwaySummaryService
+    type: Core.Summary.AwaySummaryService
   - id: service/IExceptionService
+    type: Core.Utils.ExceptionService
   - id: service/IInteractiveService
+    type: Core.Planning.InteractiveService
   - id: service/IPlanModeManager
+    type: Core.Planning.PlanModeManager
   - id: service/IPlanService
+    type: Core.Planning.PlanService
   - id: service/IPluginCommandRegistry
+    type: Core.Plugins.PluginCommandRegistry
   - id: service/IPluginHotReloader
+    type: Core.Plugins.PluginHotReloader
   - id: service/IPluginManager
+    type: Core.Plugins.PluginManager
   - id: service/IRemotePolicyService
+    type: Core.Policy.RemotePolicyService
   - id: service/IResourceReferenceGraph
+    type: Core.Plugins.ResourceReferenceGraph
   - id: service/ISshSessionManager
+    type: Core.Ssh.SshSessionManager
   - id: service/IToolFilterPolicy
+    type: Core.Utils.ToolFilterPolicy
   - id: service/PollConfigManager
+    type: Core.Bridge.PollConfigManager

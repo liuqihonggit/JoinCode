@@ -4,4 +4,6 @@ schema: 1
 default: enabled
 parts:
   - id: service/IFacetCacheService
+    type: Memdir.Services.FacetCacheService
   - id: service/IInsightSessionScanner
+    type: Memdir.Services.SessionScanner

@@ -46,12 +46,22 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
 
     private static readonly DiagnosticDescriptor ManifestInterfaceNotFoundRule = new(
         "JCC4031",
-        "服务清单条目匹配不到接口",
-        "清单条目 '{0}'（{1}）在实现类型 '{2}' 及其接口里找不到同名类型。id 必须与接口短名（或实现短名）一致。",
+        "服务清单条目匹配不到服务类型",
+        "清单条目 '{0}'（{1}）在实现类型 '{2}' 的接口与基类里找不到同名类型。id 必须与接口/基类短名（或实现短名）一致；" +
+        "无法用短名判定时请用 service: 显式写服务类型全名。",
         "DIServiceRegistration",
         DiagnosticSeverity.Error,
         true,
         "清单是装配的唯一真相, 写错的 id 会让服务静默不注册; 编译期当场指出比运行期缺服务好查.");
+
+    private static readonly DiagnosticDescriptor ManifestServiceNotFoundRule = new(
+        "JCC4032",
+        "服务清单条目的 service 无法解析",
+        "清单条目 '{0}'（{1}）的 service='{2}' 无法解析为类型。必须是完整命名空间的全限定名。",
+        "DIServiceRegistration",
+        DiagnosticSeverity.Error,
+        true,
+        "显式写死的服务类型拼错会让注册静默丢失, 编译期必须拦下.");
 
     public void Initialize(IncrementalGeneratorInitializationContext context) {
         // === Services ===
@@ -187,23 +197,26 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     continue;
                 }
 
-                var matches = typeSymbol.AllInterfaces
-                    .Where(i => string.Equals(i.Name, shortName, StringComparison.Ordinal))
-                    .ToList();
-                if (matches.Count > 1) {
-                    diagnostics.Add(Diagnostic.Create(ManifestAmbiguousInterfaceRule, location ?? Location.None, part.Id, file.FileName, typeSymbol.Name));
-                    continue;
-                }
-
-                string interfaceName;
-                if (matches.Count == 1) {
-                    interfaceName = matches[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                } else if (string.Equals(typeSymbol.Name, shortName, StringComparison.Ordinal)) {
-                    // 命中 0 个且 id = 实现短名 → 自注册（生成器随后发 Add<T, T>）。
-                    interfaceName = implementationName;
+                string serviceTypeName;
+                if (part.Service is not null) {
+                    var explicitType = compilation.GetTypeByMetadataName(part.Service.Trim());
+                    if (explicitType is null) {
+                        diagnostics.Add(Diagnostic.Create(ManifestServiceNotFoundRule, location ?? Location.None, part.Id, file.FileName, part.Service));
+                        continue;
+                    }
+                    serviceTypeName = explicitType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 } else {
-                    diagnostics.Add(Diagnostic.Create(ManifestInterfaceNotFoundRule, location ?? Location.None, part.Id, file.FileName, typeSymbol.Name));
-                    continue;
+                    var matches = FindServiceTypeCandidates(typeSymbol, shortName);
+                    if (matches.Count == 0) {
+                        diagnostics.Add(Diagnostic.Create(ManifestInterfaceNotFoundRule, location ?? Location.None, part.Id, file.FileName, typeSymbol.Name));
+                        continue;
+                    }
+                    var picked = PickUniqueServiceType(typeSymbol, matches);
+                    if (picked is null) {
+                        diagnostics.Add(Diagnostic.Create(ManifestAmbiguousInterfaceRule, location ?? Location.None, part.Id, file.FileName, typeSymbol.Name));
+                        continue;
+                    }
+                    serviceTypeName = picked.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 }
 
                 declaredPairs.Add(implementationName + "|" + part.Id);
@@ -211,7 +224,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     implementationName,
                     typeSymbol.ContainingAssembly?.Name ?? assemblyName,
                     new List<ServiceRegistration> {
-                        new(interfaceName, ResolveLifetime(part, implementationName, interfaceName, attributeLifetimes))
+                        new(serviceTypeName, ResolveLifetime(part, implementationName, serviceTypeName, attributeLifetimes))
                     },
                     ExtractConstructorDependencies(typeSymbol),
                     location,
@@ -240,6 +253,52 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
 
         merged.AddRange(manifestResults);
         return merged.ToImmutableArray();
+    }
+
+    /// <summary>
+    /// 按 id 短名在实现类型的「接口 + 基类链」里找候选服务类型。
+    /// <para>基类也要算：<c>[Register(typeof(MapRegistry&lt;string, PluginCommandDefinition&gt;))]</c>
+    /// 这类注册的服务类型是闭合泛型基类，只扫接口会漏掉它。</para>
+    /// </summary>
+    private static List<ITypeSymbol> FindServiceTypeCandidates(INamedTypeSymbol implementation, string shortName) {
+        var matches = new List<ITypeSymbol>();
+        foreach (var iface in implementation.AllInterfaces) {
+            if (string.Equals(iface.Name, shortName, StringComparison.Ordinal)) matches.Add(iface);
+        }
+
+        for (var baseType = implementation.BaseType;
+             baseType is not null && baseType.SpecialType != SpecialType.System_Object;
+             baseType = baseType.BaseType) {
+            if (string.Equals(baseType.Name, shortName, StringComparison.Ordinal)) matches.Add(baseType);
+        }
+
+        // 兜底：id 就是实现短名 → 自注册（生成器随后发 Add<T, T>）。
+        if (matches.Count == 0 && string.Equals(implementation.Name, shortName, StringComparison.Ordinal))
+            matches.Add(implementation);
+        return matches;
+    }
+
+    /// <summary>
+    /// 同名候选消歧：优先实现自身命名空间里的类型，其次非泛型接口，最后同程序集；
+    /// 仍不唯一时返回 <see langword="null"/>，由 JCC4030 让作者用 <c>service:</c> 显式指定。
+    /// </summary>
+    private static ITypeSymbol? PickUniqueServiceType(INamedTypeSymbol implementation, List<ITypeSymbol> matches) {
+        if (matches.Count == 1) return matches[0];
+
+        var sameNamespace = matches
+            .Where(m => SymbolEqualityComparer.Default.Equals(m.ContainingNamespace, implementation.ContainingNamespace))
+            .ToList();
+        if (sameNamespace.Count == 1) return sameNamespace[0];
+        var candidates = sameNamespace.Count > 1 ? sameNamespace : matches;
+
+        var nonGeneric = candidates.Where(m => m is INamedTypeSymbol { Arity: 0 }).ToList();
+        if (nonGeneric.Count == 1) return nonGeneric[0];
+        var remaining = nonGeneric.Count > 1 ? nonGeneric : candidates;
+
+        var sameAssembly = remaining
+            .Where(m => SymbolEqualityComparer.Default.Equals(m.ContainingAssembly, implementation.ContainingAssembly))
+            .ToList();
+        return sameAssembly.Count == 1 ? sameAssembly[0] : null;
     }
 
     /// <summary>清单生命周期解析：未写时沿用特性声明值，最终回落 singleton。</summary>

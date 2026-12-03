@@ -6,14 +6,40 @@ schema: 1
 default: enabled
 parts:
   - id: service/ICodeMiddleware
+    type: Core.Skills.CodeCacheMiddleware
+  - id: service/ICodeMiddleware
+    type: Core.Skills.CodeLlmMiddleware
+  - id: service/ICodeMiddleware
+    type: Core.Skills.CodeSandboxMiddleware
+  - id: service/ICodeMiddleware
+    type: Core.Skills.CodeSecurityMiddleware
   - id: service/ICodeSandboxService
+    type: Core.Skills.CodeSandboxService
   - id: service/ICodeService
+    type: Core.Skills.CodeService
   - id: service/IMcpSkillProvider
+    type: Core.Skills.Mcp.McpSkillProvider
   - id: service/IPluginSkillBridge
+    type: Core.Skills.Plugin.PluginSkillBridge
   - id: service/ISkillDiscoveryService
+    type: Core.Skills.Discovery.SkillDiscoveryService
   - id: service/ISkillMiddleware
+    type: Core.Skills.SkillExecutionMiddleware
+  - id: service/ISkillMiddleware
+    type: Core.Skills.SkillTelemetryMiddleware
+  - id: service/ISkillMiddleware
+    type: Core.Skills.SkillValidationMiddleware
   - id: service/ISkillSearchService
+    type: Core.Skills.Search.SkillSearchService
+  # 同一实现同时注册抽象层接口（原 [Register] 两条）：service: 显式指定，避免按短名消歧丢注册
+  - id: service/ISkillSearchService
+    type: Core.Skills.Search.SkillSearchService
+    service: JoinCode.Abstractions.Interfaces.ISkillSearchService
   - id: service/ISkillService
+    type: Core.Skills.SkillService
   - id: service/IVariableResolver
+    type: Core.Skills.VariableResolver
   - id: service/SkillDiscoveryOptions
+    type: Core.Skills.Discovery.SkillDiscoveryOptions
   - id: service/SkillOptions
+    type: Core.Skills.SkillOptions

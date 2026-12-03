@@ -4,3 +4,4 @@ schema: 1
 default: enabled
 parts:
   - id: service/IToolGroupFactory
+    type: Api.ToolGroupFactory

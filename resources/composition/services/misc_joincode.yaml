@@ -4,8 +4,14 @@ schema: 1
 default: enabled
 parts:
   - id: service/IConnectionManager
+    type: JoinCode.Transport.Bridge.ConnectionManager
   - id: service/IMcpServerConfigStore
+    type: JoinCode.ChatCommands.McpServerConfigStore
   - id: service/IMessageRouter
+    type: JoinCode.Transport.Bridge.StringMessageRouter
   - id: service/IPsDestructiveCommandChecker
+    type: JoinCode.Guard.Security.PowerShell.PsDestructiveCommandChecker
   - id: service/IPsPermissionChecker
+    type: JoinCode.Guard.Security.PowerShell.PsPermissionChecker
   - id: service/IReplBridgeTransportFactory
+    type: JoinCode.Transport.Bridge.DefaultReplBridgeTransportFactory

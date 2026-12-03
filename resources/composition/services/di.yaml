@@ -6,13 +6,24 @@ schema: 1
 default: enabled
 parts:
   - id: service/HttpClient
+    type: Core.DependencyInjection.SharedHttpClient
   - id: service/IEffortLevelSetting
+    type: Core.DependencyInjection.EffortLevelSetting
   - id: service/IExecutionSettingsProvider
+    type: Core.DependencyInjection.ExecutionSettingsProvider
   - id: service/IProtocolEnablement
+    type: Core.DependencyInjection.ProfileProtocolEnablement
   - id: service/IStore
+    type: Core.DependencyInjection.AppStateStore
   - id: service/McpToolSyncBridge
+    type: Core.DependencyInjection.McpToolSyncBridge
   - id: service/PluginFileWatcherHostedService
+    type: Core.DependencyInjection.PluginFileWatcherHostedService
   - id: service/SandboxPromptPolicySync
+    type: Core.DependencyInjection.SandboxPromptPolicySync
   - id: service/ShakeMessagePollerHostedService
+    type: Core.DependencyInjection.ShakeMessagePollerHostedService
   - id: service/SystemPromptProviderOptions
+    type: Core.DependencyInjection.SyncSystemPromptProviderOptions
   - id: service/TeamMemorySyncHostedService
+    type: Core.DependencyInjection.TeamMemorySyncHostedService

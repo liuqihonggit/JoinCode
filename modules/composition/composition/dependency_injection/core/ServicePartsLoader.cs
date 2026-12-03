@@ -294,12 +294,13 @@ internal static class ServicePartsLoader {
             var value = text.Substring(colon + 1).Trim().Trim('"');
             switch (key) {
                 case "id": id = value; break;
-                // 实现类型只给编译期生成器用（ADR 0180），运行期装配由生成好的代码完成，这里只需识别并放过。
+                // type / service 只给编译期生成器用（ADR 0180），运行期装配由生成好的代码完成，这里只需识别并放过。
                 case "type": break;
+                case "service": break;
                 case "enabled": enabled = ParseBool(value, file, number); break;
                 case "lifetime": lifetime = value; break;
                 case "reason": reason = value; break;
-                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / enabled / lifetime / reason）");
+                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / service / enabled / lifetime / reason）");
             }
         }
     }

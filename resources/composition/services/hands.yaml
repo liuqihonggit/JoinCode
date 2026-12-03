@@ -6,17 +6,32 @@ schema: 1
 default: enabled
 parts:
   - id: service/IDesktopInputService
+    type: JoinCode.Hands.Desktop.Win32DesktopInputService
   - id: service/IDesktopSafetyChecker
+    type: JoinCode.Hands.Desktop.DesktopSafetyChecker
   - id: service/IDesktopSceneCaptureService
+    type: JoinCode.Hands.Desktop.DesktopSceneCaptureService
   - id: service/IDesktopSceneDetectService
+    type: JoinCode.Hands.Desktop.DesktopSceneDetectService
   - id: service/IDesktopSceneStateStore
+    type: JoinCode.Hands.Desktop.DesktopSceneStateStore
   - id: service/IDesktopSceneZoomService
+    type: JoinCode.Hands.Desktop.DesktopSceneZoomService
   - id: service/IEnvironmentAwarenessService
+    type: JoinCode.Hands.Desktop.Win32EnvironmentAwarenessService
   - id: service/IMacroRecorder
+    type: JoinCode.Hands.Desktop.MacroRecorder
   - id: service/IObservationLearner
+    type: JoinCode.Hands.Desktop.ObservationLearner
   - id: service/IScreenCaptureService
+    type: JoinCode.Hands.Desktop.GdiScreenCaptureService
   - id: service/IUiElementDetector
+    type: JoinCode.Hands.Desktop.MultimodalUiElementDetector
   - id: service/IUndoStack
+    type: JoinCode.Hands.Desktop.UndoStack
   - id: service/IWindowManagementService
+    type: JoinCode.Hands.Desktop.Win32WindowManagementService
   - id: service/IWindowShakeCoordinator
+    type: JoinCode.Hands.Desktop.WindowShakeCoordinator
   - id: service/IWindowShakeService
+    type: JoinCode.Hands.Desktop.Win32WindowShakeService

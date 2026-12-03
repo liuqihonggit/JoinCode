@@ -27,19 +27,27 @@ parts:
   - id: service/IFileSystem
     type: JoinCode.IO.FileSystem      # 实现类型全限定名（必填）
     lifetime: singleton               # 可选，默认 singleton
+    service: JoinCode.IO.IFileSystem  # 可选，显式服务类型（默认按 id 推导）
 ```
 
 规则：
 
-1. **接口由 id 推导，不重复书写**：`id = service/{接口短名}` 时，生成器在 `type` 的全部接口里按短名匹配。
-   - 恰好命中 1 个 → `Add{Lifetime}<接口, 实现>()`；
+1. **服务类型默认由 id 推导，不重复书写**：`id = service/{短名}` 时，生成器在 `type` 的接口与基类链里按短名匹配
+   （基类要算：`[Register(typeof(MapRegistry<string, T>))]` 这类注册的是闭合泛型基类）。
+   - 恰好命中 1 个 → `Add{Lifetime}<服务类型, 实现>()`；
+   - 命中多个 → 依次按「与实现同命名空间」「非泛型」「与实现同程序集」消歧，仍不唯一报编译错误 `JCC4030`；
    - 命中 0 个且 `id = service/{实现短名}` → 自注册 `Add{Lifetime}<实现, 实现>()`；
-   - 命中 >1 个 → 编译错误 `JCC4030`（歧义需拆接口或改名，禁止猜）。
-2. **同 id 多实现是合法设计**（ADR 0179）：多个条目共享同一 partId，开关一起生效；同一实现对多接口注册时，实现自身只注册一次，其余接口用工厂转发到该实例。
-3. `IHostedService` 由类型符号判定 → 生成 `AddHostedService<T>()`，partId 取 `service/{实现短名}`。
-4. 零件目录（`PartCatalogContribution`）与注册代码由**同一份清单、同一次解析**产出，不再分别扫特性。
-5. 生成器只发出「当前编译单元能解析到的类型」，各聚合程序集（Composition / Engine / CLI）各自产出自己的注册方法，重叠注册与今日行为一致。
-6. 类型解析失败不报错（该类型由能看见它的程序集负责），由 `--dump-nodes` 的服务数量（830）与门禁兜底。
+   - 命中 0 个且短名不等于实现名 → 编译错误 `JCC4031`。
+2. **`service:` 只用于无法推导的场合**：同一实现向多个同名接口注册（如 `Services.Voice.IVoiceService`
+   与 `JoinCode.Abstractions.Interfaces.IVoiceService`）时，额外补一条条目并用 `service:` 显式指定，
+   避免按短名消歧丢掉注册。`service:` 解析失败报 `JCC4032`。
+3. **同 id 多实现是合法设计**（ADR 0179）：多个条目共享同一 partId，开关一起生效；同一实现对多接口注册时，
+   实现自身只注册一次，其余接口用工厂转发到该实例。同一份 YAML 内允许同 id 重复条目，
+   但 `enabled` / `lifetime` / `reason` 必须一致，否则启动期报错（生效值不得取决于行序）。
+4. `IHostedService` 由类型符号判定 → 生成 `AddHostedService<T>()`，partId 取 `service/{实现短名}`。
+5. 零件目录（`PartCatalogContribution`）与注册代码由**同一份清单、同一次解析**产出，不再分别扫特性。
+6. 生成器只发出「当前编译单元能解析到的类型」，各聚合程序集（Composition / Engine / CLI）各自产出自己的注册方法，重叠注册与今日行为一致。
+7. 类型解析失败不报错（该类型由能看见它的程序集负责），由 `--dump-nodes` 的服务数量（830）与门禁兜底。
 
 ## 3. 删除项
 

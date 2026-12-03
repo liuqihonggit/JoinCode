@@ -12,11 +12,20 @@ schema: 1
 default: enabled
 parts:
   - id: service/ILspConfigLoader
+    type: Services.Lsp.Internal.LspConfigLoader
   - id: service/ILspDiagnosticProvider
+    type: Services.Lsp.Internal.LspDiagnosticRegistry
   - id: service/ILspDiagnosticRegistry
+    type: Services.Lsp.Internal.LspDiagnosticRegistry
   - id: service/ILspFileSync
+    type: Services.Lsp.Internal.LspFileSync
   - id: service/ILspManager
+    type: Services.Lsp.Internal.LspManager
   - id: service/ILspPassiveFeedback
+    type: Services.Lsp.Internal.LspPassiveFeedback
   - id: service/ILspService
+    type: Services.Lsp.LspService
   - id: service/LspEngineContext
+    type: Services.Lsp.LspEngineContext
   - id: service/LspServiceDeps
+    type: Services.Lsp.LspServiceDeps

@@ -14,13 +14,48 @@ schema: 1
 default: enabled
 parts:
   - id: service/IBinaryContentStorage
+    type: Services.Web.BinaryContentStorage
   - id: service/IBrowserAutomationService
+    type: Services.Web.NoOpBrowserAutomationService
   - id: service/IDomainBlocklistChecker
+    type: Services.Web.DomainBlocklistChecker
   - id: service/IHtmlToMarkdownConverter
+    type: Services.Web.HtmlToMarkdownConverter
   - id: service/IProviderCatalog
+    type: Services.Web.ProviderCatalog.ProviderCatalog
   - id: service/ISearchProvider
+    type: Services.Web.AnthropicSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.BraveSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.DeepSeekSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.SearXngSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.SerperSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.SubAgentSearchProvider
+  - id: service/ISearchProvider
+    type: Services.Web.TavilySearchProvider
   - id: service/ISearchProviderCoordinator
+    type: Services.Web.SearchProviderCoordinator
   - id: service/IWebFetchCache
+    type: Services.Web.WebFetchCache
   - id: service/IWebFetchProvider
+    type: Services.Web.DeepSeekFetchProvider
   - id: service/IWebMiddleware
+    type: Services.Web.WebCacheCheckMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebCacheWriteMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebContentProcessingMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebDomainCheckMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebFetchMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebSsrfGuardMiddleware
+  - id: service/IWebMiddleware
+    type: Services.Web.WebValidationMiddleware
   - id: service/IWebService
+    type: Services.Web.WebService

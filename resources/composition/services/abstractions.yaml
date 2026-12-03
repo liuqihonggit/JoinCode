@@ -6,15 +6,28 @@ schema: 1
 default: enabled
 parts:
   - id: service/CodeIndexOptions
+    type: JoinCode.Abstractions.CodeIndex.CodeIndexOptions
   - id: service/IBashAstRiskEscalator
+    type: JoinCode.Abstractions.Security.Shell.BashAstRiskEscalator
   - id: service/IBashAstSecurityWalker
+    type: JoinCode.Abstractions.Security.Shell.BashAstSecurityWalker
   - id: service/IBashSecurityValidator
+    type: JoinCode.Abstractions.Security.Shell.BashSecurityValidator
   - id: service/ICommandClassifier
+    type: JoinCode.Abstractions.Security.Shell.CommandClassifier
   - id: service/IDestructiveCommandDetector
+    type: JoinCode.Abstractions.Security.Shell.DestructiveCommandDetector
   - id: service/IModelCatalog
+    type: JoinCode.Abstractions.Configuration.Llm.ModelCatalog
   - id: service/IPathValidator
+    type: JoinCode.Abstractions.Security.Shell.PathValidator
   - id: service/IReadOnlyCommandDetector
+    type: JoinCode.Abstractions.Security.Shell.ReadOnlyCommandDetector
   - id: service/ISearchScopeReloadable
+    type: JoinCode.Abstractions.Security.Shell.SearchScopeValidator
   - id: service/ISearchScopeValidator
+    type: JoinCode.Abstractions.Security.Shell.SearchScopeValidator
   - id: service/ISessionStats
+    type: JoinCode.Abstractions.LLM.Chat.SessionStats
   - id: service/ISubAgentContextAccessor
+    type: JoinCode.Abstractions.Interfaces.SubAgentContextAccessor

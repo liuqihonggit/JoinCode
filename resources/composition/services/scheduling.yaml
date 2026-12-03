@@ -12,23 +12,53 @@ schema: 1
 default: enabled
 parts:
   - id: service/ICronScheduler
+    type: Core.Scheduling.Cron.CronScheduler
   - id: service/ICronSchedulerRef
+    type: Core.Scheduling.Cron.CronScheduler
   - id: service/ICronTaskHandler
+    type: Core.Scheduling.Cron.LoggingCronTaskHandler
   - id: service/ICronTaskStore
+    type: Core.Scheduling.Cron.FileCronTaskStore
   - id: service/IInProcessTeammateTaskExecutor
+    type: Core.Scheduling.Tasks.InProcessTeammateTaskExecutor
   - id: service/ILocalShellTaskExecutor
+    type: Core.Scheduling.Tasks.LocalShellTaskExecutor
   - id: service/IMonitorMcpTaskExecutor
+    type: Core.Scheduling.Tasks.MonitorMcpTaskExecutor
   - id: service/IRemoteAgentTaskExecutor
+    type: Core.Scheduling.Tasks.RemoteAgentTaskExecutor
   - id: service/ITaskFileReader
+    type: Core.Scheduling.TaskFileReader
   - id: service/ITaskFileWriter
+    type: Core.Scheduling.TaskFileWriter
   - id: service/ITaskRuntime
+    type: Core.Scheduling.Runtime.TaskRuntime
   - id: service/ITaskService
+    type: Core.Scheduling.FileBasedTaskService
   # ADR 0179：六段 teammate 中间件共享一个接口开关（运行期本来就是同一 ID）
   - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateContinuousModeMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateExecutionMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammatePlanModeMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateRegistrationMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateSpawnMiddleware
+  - id: service/ITeammateExecutionMiddleware
+    type: Core.Scheduling.Tasks.TeammateValidationMiddleware
   - id: service/IWorkflowStateStore
+    type: Core.Scheduling.WorkflowStateStore
   - id: service/IWorkflowTaskExecutor
+    type: Core.Scheduling.Tasks.WorkflowTaskExecutor
   - id: service/ParallelExecutionEngine
+    type: Core.Scheduling.ParallelExecutionEngine
   - id: service/TaskFileOperations
+    type: Core.Scheduling.TaskFileOperations
   - id: service/TaskRuntimeDeps
+    type: Core.Scheduling.Runtime.TaskRuntimeDeps
   - id: service/TaskService
+    type: Core.Scheduling.TaskService
   - id: service/ToolPortingPlanRunner
+    type: Core.Scheduling.ToolPortingPlanRunner

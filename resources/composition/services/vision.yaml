@@ -12,5 +12,8 @@ schema: 1
 default: enabled
 parts:
   - id: service/IQuadtreeAnnotator
+    type: JoinCode.Vision.Quadtree.QuadtreeEncoder
   - id: service/IQuadtreeDesktopOverlayMapper
+    type: JoinCode.Vision.Quadtree.QuadtreeDesktopOverlayMapper
   - id: service/IQuadtreeRenderer
+    type: JoinCode.Vision.Rendering.QuadtreeRenderer

@@ -6,51 +6,186 @@ schema: 1
 default: enabled
 parts:
   - id: service/CompactOutputGuard
+    type: Core.Context.Compact.Guard.CompactOutputGuard
   - id: service/IAnalyzePreprocessMiddleware
+    type: Core.Context.KeywordInjectionMiddleware
+  - id: service/IAnalyzePreprocessMiddleware
+    type: Core.Context.SynonymInjectionMiddleware
   - id: service/IApiContextManagementService
+    type: Core.Context.Compact.ApiContextManagementService
   - id: service/IBackgroundNotificationHandler
+    type: Core.Context.BackgroundNotificationHandler
   - id: service/IChatAdminMiddleware
+    type: Core.Context.SessionAdminMiddleware
+  - id: service/IChatAdminMiddleware
+    type: Core.Context.SessionSaveMiddleware
   - id: service/IChatAdminOperationHandler
+    type: Core.Context.AddSystemReminderHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.ClearHistoryHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.CompactHistoryHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.GetMessageListHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.InitializeHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.LoadSessionMessagesHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.RemoveSystemReminderHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.RewindLastTurnHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.RewindToMessageIndexHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.RewindToStartHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.SetSystemPromptHandler
   - id: service/IChatContentReplacer
+    type: Core.Context.ChatContentReplacer
   - id: service/IChatContextManager
+    type: Core.Context.ChatContextManager
   - id: service/IChatFileContextService
+    type: Core.Context.ChatFileContextService
   - id: service/IChatIdleDetector
+    type: Core.Context.ChatIdleDetector
   - id: service/IChatInitMiddleware
+    type: Core.Context.ConfigChangeStartMiddleware
+  - id: service/IChatInitMiddleware
+    type: Core.Context.ContextLoadMiddleware
+  - id: service/IChatInitMiddleware
+    type: Core.Context.CostRestoreMiddleware
+  - id: service/IChatInitMiddleware
+    type: Core.Context.SessionStartHookMiddleware
   - id: service/IChatInitializer
+    type: Core.Context.ChatInitializer
   - id: service/IChatMiddleware
+    type: Core.Context.CleanupInjectionsMiddleware
+  - id: service/IChatMiddleware
+    type: Core.Context.DiagnosticLogRecorder
+  - id: service/IChatMiddleware
+    type: Core.Context.LoopInterventionMiddleware
+  - id: service/IChatMiddleware
+    type: Core.Context.Modality.ModalityValidationMiddleware
+  - id: service/IChatMiddleware
+    type: Core.Context.PreChatMiddleware
+  - id: service/IChatMiddleware
+    type: Core.Context.ProcessUsageMiddleware
+  - id: service/IChatMiddleware
+    type: Core.Context.QueryLoopMiddleware
+  - id: service/IChatMiddleware
+    type: Core.Context.SaveContextMiddleware
+  - id: service/IChatMiddleware
+    type: Core.Context.StreamCrashSnapshotMiddleware
+  - id: service/IChatMiddleware
+    type: Core.Context.TranscriptPersistMiddleware
   - id: service/IChatOptionsFactory
+    type: Core.Context.ChatOptionsFactory
   - id: service/IChatPromptManager
+    type: Core.Context.ChatPromptManager
   - id: service/IChatService
+    type: Core.Context.ChatService
   - id: service/IChatStreamChunkProcessor
+    type: Core.Context.ChatStreamChunkProcessor
   - id: service/IChatUsageProcessor
+    type: Core.Context.ChatUsageProcessor
   - id: service/ICompactMiddleware
+    type: Core.Context.Compact.CompactHookMiddleware
+  - id: service/ICompactMiddleware
+    type: Core.Context.Compact.CompactTelemetryMiddleware
+  - id: service/ICompactMiddleware
+    type: Core.Context.Compact.ContextCollapseMiddleware
+  - id: service/ICompactMiddleware
+    type: Core.Context.Compact.MicrocompactMiddleware
+  - id: service/ICompactMiddleware
+    type: Core.Context.Compact.ReactiveCompactMiddleware
+  - id: service/ICompactMiddleware
+    type: Core.Context.Compact.SessionMemoryCompactMiddleware
   - id: service/ICompactService
+    type: Core.Context.Compact.AutoCompactService
   - id: service/ICompressionStrategy
+    type: Core.Context.Compression.CodeContentCompressor
+    lifetime: transient
+  - id: service/ICompressionStrategy
+    type: Core.Context.Compression.DialogueCompressor
+    lifetime: transient
+  - id: service/ICompressionStrategy
+    type: Core.Context.Compression.ReferenceIndexCompressor
+    lifetime: transient
   - id: service/ICompressionStrategyFactory
+    type: Core.Context.Compression.CompressionStrategyFactory
   - id: service/IContentReplacementService
+    type: Core.Context.ContentReplacementService
   - id: service/IContextCollapseService
+    type: Core.Context.Collapse.ContextCollapseService
   - id: service/IContextCompressor
+    type: Core.Context.Compression.ContextCompressor
+    lifetime: transient
   - id: service/IContextHierarchy
+    type: Core.Context.ContextHierarchy
+    lifetime: scoped
   - id: service/IContextHierarchyFactory
+    type: Core.Context.ContextHierarchyFactory
   - id: service/IEmptyResponseTracker
+    type: Core.Context.EmptyResponseTracker
   - id: service/ILoopDetectionStrategy
+    type: Core.Context.InformationEntropyGuardian
   - id: service/IMessageGroupingService
+    type: Core.Context.Compact.MessageGroupingService
   - id: service/IMicrocompactService
+    type: Core.Context.Compact.MicrocompactService
   - id: service/IOutputLoopDetector
+    type: Core.Context.InformationEntropyGuardian
   - id: service/IPostSamplingCallback
+    type: Core.Context.Compact.ExtractMemoriesCallback
+  - id: service/IPostSamplingCallback
+    type: Core.Context.Compact.SessionMemoryExtractionCallback
+  - id: service/IPostSamplingCallback
+    type: Core.Prompts.Services.MagicDocsManager
+  - id: service/IPostSamplingCallback
+    type: Core.Prompts.Templates.System.PromptSuggestionCallback
   - id: service/IPreparePreprocessMiddleware
+    type: Core.Context.LspDiagnosticMiddleware
+  - id: service/IPreparePreprocessMiddleware
+    type: Core.Context.MemoryRecallMiddleware
+  - id: service/IPreparePreprocessMiddleware
+    type: Core.Context.ReminderInjectionMiddleware
+  - id: service/IPreparePreprocessMiddleware
+    type: Core.Context.SessionStartContextMiddleware
+  - id: service/IPreparePreprocessMiddleware
+    type: Core.Context.SystemPromptMiddleware
+  - id: service/IPreparePreprocessMiddleware
+    type: Core.Context.ToolListingInjectionMiddleware
   - id: service/IReactiveCompactService
+    type: Core.Context.Compact.ReactiveCompactService
   - id: service/IReferenceResolver
+    type: Core.Context.Resolution.ReferenceResolver
+    lifetime: scoped
   - id: service/ISessionMemoryCompactService
+    type: Core.Context.Compact.SessionMemoryCompactService
   - id: service/ISessionMemoryExtractionService
+    type: Core.Context.Compact.SessionMemoryExtractionService
   - id: service/ISessionMetaStore
+    type: Core.Context.FileSessionMetaStore
   - id: service/ISessionStartContextStore
+    type: Core.Context.SessionStartContextStore
   - id: service/ISteerInputMailbox
+    type: Core.Context.SteerInputMailbox
   - id: service/ITaskProgressTracker
+    type: Core.Context.TaskProgressTracker
   - id: service/ITextToolCallFallbackParser
+    type: Core.Context.TextToolCallParserChain
   - id: service/ITextToolCallParser
+    type: Core.Context.AntmlToolCallParser
+  - id: service/ITextToolCallParser
+    type: Core.Context.DsmlToolCallParser
   - id: service/IdleToolDetector
+    type: Core.Context.IdleToolDetector
   - id: service/QueryLoopServices
+    type: Core.Context.QueryLoopServices
   - id: service/ReasoningRoundRecorder
+    type: Core.Context.ReasoningRoundRecorder
   - id: service/SessionHookHelper
+    type: Core.Context.SessionHookHelper
   - id: service/TextToolCallParserChain
+    type: Core.Context.TextToolCallParserChain

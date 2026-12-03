@@ -6,12 +6,62 @@ schema: 1
 default: enabled
 parts:
   - id: service/ICodeSecurityValidator
+    type: Core.Permission.CodeSecurityValidator
   - id: service/ICommandRiskHandler
+    type: Core.Permission.DataModificationRiskHandler
+  - id: service/ICommandRiskHandler
+    type: Core.Permission.DirectoryDeletionRiskHandler
+  - id: service/ICommandRiskHandler
+    type: Core.Permission.FileDeletionRiskHandler
+  - id: service/ICommandRiskHandler
+    type: Core.Permission.ForceOperationRiskHandler
+  - id: service/ICommandRiskHandler
+    type: Core.Permission.PrivilegeEscalationRiskHandler
+  - id: service/ICommandRiskHandler
+    type: Core.Permission.RecursiveOperationRiskHandler
+  - id: service/ICommandRiskHandler
+    type: Core.Permission.RemoteExecutionRiskHandler
+  - id: service/ICommandRiskHandler
+    type: Core.Permission.SystemModificationRiskHandler
   - id: service/IDeleteOperationDetector
+    type: Core.Permission.FileDeleteDetector
+  - id: service/IDeleteOperationDetector
+    type: Core.Permission.ShellDeleteDetector
   - id: service/IPathPermissionChecker
+    type: Core.Permission.PathPermissionChecker
   - id: service/IPermissionChecker
+    type: Core.Permission.PermissionChecker
   - id: service/IPermissionCheckingInterceptor
+    type: Core.Permission.PermissionCheckingInterceptor
   - id: service/IPermissionExplainer
+    type: Core.Permission.PermissionExplainerService
   - id: service/IPermissionMiddleware
+    type: Core.Permission.AgentRestrictionMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.AutoClassifierMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.BypassPermissionMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.ConfigGetOperationMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.DangerousCommandProtectionMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.DangerousOperationMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.DefaultResultMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.EarlyPathDenyMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.PathPermissionMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.PlanModeMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.SandboxAutoAllowMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.ToolListPermissionMiddleware
+  - id: service/IPermissionMiddleware
+    type: Core.Permission.WebFetchPermissionMiddleware
   - id: service/IToolPermissionFilter
+    type: Core.Permission.ToolPermissionFilter
   - id: service/IToolPermissionManager
+    type: Core.Permission.PermissionManager

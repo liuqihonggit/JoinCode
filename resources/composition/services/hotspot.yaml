@@ -12,18 +12,34 @@ schema: 1
 default: enabled
 parts:
   - id: service/IAutoRebaseService
+    type: Infrastructure.HotSpot.AutoRebaseService
   - id: service/ICallSiteFinder
+    type: Infrastructure.HotSpot.CallSiteFinder
   - id: service/ICaptainDispatchGuard
+    type: Infrastructure.HotSpot.CaptainDispatchGuard
   - id: service/IContractChangeBroadcaster
+    type: Infrastructure.HotSpot.ContractChangeBroadcaster
   - id: service/IContractChangeNotificationRouter
+    type: Infrastructure.HotSpot.ContractChangeNotificationRouter
   - id: service/IDeferredMailService
+    type: Infrastructure.HotSpot.DeferredMailService
   - id: service/IHotFileDetector
+    type: Infrastructure.HotSpot.HotFileDetector
   - id: service/IHotFileWatchdog
+    type: Infrastructure.HotSpot.HotFileWatchdog
   - id: service/IHotSpotResolutionPolicy
+    type: Infrastructure.HotSpot.HotSpotResolutionPolicy
   - id: service/IHotSpotSpawnIntegration
+    type: Infrastructure.HotSpot.HotSpotSpawnIntegration
   - id: service/IHotSpotTracker
+    type: Infrastructure.HotSpot.HotSpotTracker
   - id: service/IIntentCollector
+    type: Infrastructure.HotSpot.IntentCollector
   - id: service/IIntentReporter
+    type: Infrastructure.HotSpot.IntentReporter
   - id: service/IMergeQueueService
+    type: Infrastructure.HotSpot.MergeQueueService
   - id: service/ITaskTableGenerator
+    type: Infrastructure.HotSpot.TaskTableGenerator
   - id: service/IWorktreeDecisionPolicy
+    type: Infrastructure.HotSpot.WorktreeDecisionPolicy

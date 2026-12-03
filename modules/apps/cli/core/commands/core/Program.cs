@@ -438,7 +438,14 @@ class Program {
                     NodeCount: factoryKeys.Count,
                     ServiceCount: serviceParts.Length,
                     ByKind: byKind,
-                    FactorySources: new NodeDumpFactorySourcesDto(handwrittenCount, catalogCount, bothCount)),
+                    FactorySources: new NodeDumpFactorySourcesDto(handwrittenCount, catalogCount, bothCount),
+                    Services: serviceParts
+                        .Select(static p => new NodeDumpServiceDto(
+                            p.Id,
+                            p.Lifetime.ToString(),
+                            p.ImplementationType.FullName ?? p.ImplementationType.Name,
+                            p.SourceFile))
+                        .ToArray()),
                 Parked: parkedParts
                     .Select(static p => new NodeDumpParkedDto(p.Id, p.Reason, p.Adr, p.Owner, p.Expires))
                     .ToArray(),

@@ -216,6 +216,11 @@ jobs:
       - name: Verify no handwritten node factory
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NoHandwrittenNodeFactory.py
+      # P2（ADR 0178 D5）：手写 DI 注册台账 —— 服务零件清单只覆盖 [Register] 那条路，
+      # 绕过它的 services.Add* 必须登记且只减不增，否则「服务零件已全覆盖」就是假的。
+      - name: Verify manual DI registrations against ledger
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py
       # 实例型消费点（preprocess 两条链 / command-dispatch / prompt-assembly）必须显式
       # 开启 failFastOnMissing。缺这一步的后果是「profile 声明了节点但工厂漏登记 →
       # 运行期只记 Warning 就丢掉」，症状是整批命令消失或提示词悄悄变短。

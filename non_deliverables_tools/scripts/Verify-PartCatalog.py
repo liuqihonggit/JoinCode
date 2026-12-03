@@ -12,6 +12,9 @@ Verify-NodeConsistency.py 只比对「声明 ↔ 工厂」；本门禁把 P0 新
   4. 每个消费点的 contract 与 root.yaml 的 consumers 映射一致
   5. parts.factorySources.both == 0（同一节点不得既有手写工厂又有目录来源）
   6. schema == 1
+  7. services 明细条数 == serviceCount，且 ID 不重复（TASK167）
+  8. resources/composition/services/*.yaml 里写的 service/IXxx 必须真有实现
+     —— 否则「禁用一条不存在的零件」会静默成功，看起来什么都没坏
 
 用法: python non_deliverables_tools/scripts/Verify-PartCatalog.py [jcc.exe 路径 | --dump <json 路径>]
 退出码: 0 全通过 / 1 有漂移。
@@ -27,6 +30,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 ROOT_MANIFEST = REPO / "resources/composition/root.yaml"
 DEFAULT_JCC = REPO / "artifacts/bin/JoinCode/Debug/net10.0/jcc.exe"
 VALID_CONTRACTS = {"middleware", "guard", "provider", "role", "capability", "command-group"}
+SERVICES_DIR = REPO / "resources/composition/services"
 
 
 def load_report(argv: list[str]) -> dict:
@@ -71,6 +75,23 @@ def parse_root_contracts() -> dict[str, str]:
         if key and value.strip():
             contracts[key.strip()] = value.strip()
     return contracts
+
+
+def read_service_part_ids() -> dict[str, str]:
+    """读 services/*.yaml 里声明的服务零件 ID（文件名 → 首个 ID），用于「引用无实现」校验。"""
+    declared: dict[str, str] = {}
+    if not SERVICES_DIR.exists():
+        return declared
+    for path in sorted(SERVICES_DIR.glob("*.yaml")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            if stripped.startswith("- id:"):
+                value = stripped[len("- id:"):].strip().strip('"')
+                if value:
+                    declared.setdefault(value, path.name)
+    return declared
 
 
 def main() -> int:
@@ -120,6 +141,28 @@ def main() -> int:
     both = factory_sources.get("both")
     if both:
         problems.append(f"factorySources.both={both}（同一节点同时有手写工厂与目录来源，装配结果取决于优先级）")
+
+    services = parts.get("services")
+    if not isinstance(services, list):
+        problems.append("dump 里没有 parts.services 明细（jcc 版本过旧，TASK167 引入）")
+    else:
+        if len(services) != parts.get("serviceCount"):
+            problems.append(
+                f"parts.services 明细 {len(services)} 条与 serviceCount={parts.get('serviceCount')} 不一致"
+            )
+        ids = [s.get("id") for s in services]
+        duplicated = {i for i in ids if ids.count(i) > 1}
+        if duplicated:
+            problems.append(f"服务零件 ID 重复: {', '.join(sorted(duplicated)[:5])}")
+
+        known = set(ids)
+        # `service/IFoo` 可覆盖 `service/IFoo/Impl`（多实现时目录会追加实现名），故做前缀匹配。
+        for part_id, file in read_service_part_ids().items():
+            if part_id in known:
+                continue
+            if any(item.startswith(part_id + "/") for item in known):
+                continue
+            problems.append(f"services/{file} 引用了不存在的服务零件 '{part_id}'（dump 里没有这个接口实现）")
 
     if problems:
         for item in problems:

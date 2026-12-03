@@ -38,12 +38,24 @@ internal sealed record NodeDumpExtendedDto(
 /// <param name="ServiceCount">服务零件数（生成器目录里 Kind=Service 的条目数）。</param>
 /// <param name="ByKind">按契约统计的消费点数（与 TASK164 §3 的契约分布同口径）。</param>
 /// <param name="FactorySources">工厂来源聚合计数：手写 / 目录 / 两处都有。</param>
+/// <param name="Services">
+/// 服务零件明细（TASK167 P2）。YAML 服务清单的 ID 以此为准 —— 门禁据此判断
+/// 「YAML 里写的 service/IXxx 到底有没有实现」，避免禁用一条不存在的零件却静默成功。
+/// </param>
 internal sealed record NodeDumpPartsDto(
     int NodeCount,
     int ServiceCount,
     IReadOnlyDictionary<string, int> ByKind,
-    NodeDumpFactorySourcesDto FactorySources
+    NodeDumpFactorySourcesDto FactorySources,
+    NodeDumpServiceDto[] Services
 );
+
+/// <summary>服务零件明细条目。</summary>
+/// <param name="Id">零件 ID（<c>service/{接口短名}</c>，多实现时为 <c>service/{接口}/{实现}</c>）。</param>
+/// <param name="Lifetime">[Register] 声明的生命周期。</param>
+/// <param name="Implementation">实现类型全名。</param>
+/// <param name="File">实现所在源文件名。</param>
+internal sealed record NodeDumpServiceDto(string Id, string Lifetime, string Implementation, string File);
 
 /// <summary>工厂来源聚合计数 —— P1 完成后 <c>handwritten</c> 必须为 0。</summary>
 /// <param name="Handwritten">只在装配层手写清单里的节点数。</param>

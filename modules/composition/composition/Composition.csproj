@@ -54,6 +54,10 @@
     <!-- 装配根清单与停放台账：运行时只读展示（dump-nodes 的 parked/fragments 段），不参与装配决策。 -->
     <EmbeddedResource Include="$(RepoRoot)resources/composition/root.yaml" LogicalName="JoinCode.Composition.Manifests.root.yaml" />
     <EmbeddedResource Include="$(RepoRoot)resources/composition/parked.yaml" LogicalName="JoinCode.Composition.Manifests.parked.yaml" />
+    <!-- 服务零件清单（ADR 0178 D5）：默认全开，YAML 只写例外。通配登记，加文件即生效；
+         外部覆盖走 JCC_SERVICES_DIR（同名整体替换、新名新增）。 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/composition/services/**/*.yaml"
+                      LogicalName="JoinCode.Composition.Services.%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

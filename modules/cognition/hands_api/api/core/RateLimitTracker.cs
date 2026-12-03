@@ -3,7 +3,6 @@ namespace Services.Api;
 /// <summary>
 /// API 速率限制追踪器，维护最新的速率限制快照
 /// </summary>
-[Register(typeof(IRateLimitTracker), ServiceLifetime.Singleton)]
 public sealed partial class RateLimitTracker : ServiceEntity, IRateLimitTracker {
     private volatile RateLimitSnapshot? _snapshot;
     private Action<RateLimitSnapshot>? _updateHandler;

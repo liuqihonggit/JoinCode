@@ -37,7 +37,7 @@ public enum PartKind {
     /// <summary>CLI 子命令 — <c>cli-commands</c> 契约节点。</summary>
     CliCommand = 8,
 
-    /// <summary>服务 — DI 容器注册（<c>[Register]</c>），可由 YAML 禁用/覆盖生命周期。</summary>
+    /// <summary>服务 — DI 容器注册（<c>清单声明</c>），可由 YAML 禁用/覆盖生命周期。</summary>
     Service = 9,
 
     /// <summary>叶子 — 只登记、不参与组合（渲染原语、纯算法库、DTO）。</summary>

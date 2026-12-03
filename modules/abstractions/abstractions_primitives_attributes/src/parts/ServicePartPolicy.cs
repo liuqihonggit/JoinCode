@@ -3,7 +3,7 @@ namespace JoinCode.Abstractions.Parts;
 /// <summary>
 /// 服务零件策略 — YAML 服务清单的**唯一**消费点。
 /// <para>
-/// ADR 0178 D5：服务零件（965 处 <c>[Register]</c>）默认全开，YAML 只写例外。
+/// ADR 0178 D5：服务零件由 services/*.yaml 清单声明（ADR 0180），默认全开，YAML 只写例外。
 /// 生成器把每条注册包成 <c>if (ServicePartPolicy.IsEnabled(partId))</c> + 生命周期分支，
 /// 于是「禁用、覆盖生命周期」不需要改一行 C#；未加载时全部为 true —— 测试宿主与旧入口零改动。
 /// </para>
@@ -128,7 +128,7 @@ public static class ServicePartPolicy {
         return snapshot.Loaded && snapshot.Disabled.Contains(partId);
     }
 
-    /// <summary>生命周期覆盖（<see langword="null"/> 表示沿用 <c>[Register]</c> 声明）。</summary>
+    /// <summary>生命周期覆盖（<see langword="null"/> 表示沿用 <c>清单声明</c> 声明）。</summary>
     /// <param name="partId">零件 ID。</param>
     /// <returns>覆盖值或 <see langword="null"/>。</returns>
     public static global::JoinCode.Abstractions.Attributes.ServiceLifetime? LifetimeOverride(string partId) {

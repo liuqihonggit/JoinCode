@@ -5,7 +5,6 @@ namespace Services.Web;
 /// 返回 Google 搜索结果（title/link/snippet）。API key 通过环境变量 SERPER_API_KEY 配置，请求头 X-API-KEY 传递。
 /// 优先级 200，需 SERPER_API_KEY 就绪。
 /// </summary>
-[Register(typeof(ISearchProvider), ServiceLifetime.Singleton)]
 public sealed partial class SerperSearchProvider : SearchProviderBase {
     private const string Endpoint = "https://google.serper.dev/search";
     private const int DefaultPriority = 200;

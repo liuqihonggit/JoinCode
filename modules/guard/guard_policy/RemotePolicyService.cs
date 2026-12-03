@@ -4,8 +4,6 @@ namespace Core.Policy;
 /// <summary>
 /// 远程策略服务 — 从远程端点拉取策略规则并缓存,提供策略评估能力
 /// </summary>
-[Register(typeof(RemoteCacheRefreshServiceBase<PolicyRule>), ServiceLifetime.Singleton)]
-[Register(typeof(JoinCode.Abstractions.Interfaces.IRemotePolicyService), ServiceLifetime.Singleton)]
 public sealed partial class RemotePolicyService : RemoteCacheRefreshServiceBase<PolicyRule>, JoinCode.Abstractions.Interfaces.IRemotePolicyService {
     private static readonly PolicyJsonContext JsonContext = PolicyJsonContext.Default;
 

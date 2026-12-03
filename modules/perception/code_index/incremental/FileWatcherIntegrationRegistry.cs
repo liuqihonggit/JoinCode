@@ -7,7 +7,6 @@ namespace JoinCode.CodeIndex;
 /// <para>查询用 SendAsync + AskAwait(Ask 模式)，内置死锁检测+超时守卫。</para>
 /// <para>Dispose: 解除订阅 → base.DisposeAsync() 停 Consumer 并清空 in-flight → PostStopAsync 遍历 _watchers 释放(无并发写者)。</para>
 /// </summary>
-[Register(typeof(FileWatcherIntegrationRegistry), ServiceLifetime.Singleton)]
 public sealed class FileWatcherIntegrationRegistry : ActorBase<FileWatcherRegistryCommand, Unit> {
     private readonly ICodeIndexerRegistry _registry;
     private readonly IFileSystem _fs;

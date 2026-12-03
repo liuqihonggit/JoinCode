@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 工作健康检查中间件 — 拦截 healthcheck 工作类型并短路返回，同时更新已存在会话的访问令牌
 /// </summary>
-[Register(typeof(IHandleWorkMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorkHealthcheckMiddleware : ServiceEntity, IHandleWorkMiddleware {
 
     /// <summary>

@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// Bridge 运行验证中间件 — 对齐 TS 端 RunAsync 早期参数验证
 /// 检查帮助标志、参数错误、权限模式、访问令牌、远程控制确认、HTTPS URL
 /// </summary>
-[Register(typeof(IBridgeRunMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class RunValidationMiddleware : ServiceEntity, IBridgeRunMiddleware {
     private static readonly FrozenSet<string> ValidPermissionModes = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase, "default", "plan", "auto-accept", "bubble");

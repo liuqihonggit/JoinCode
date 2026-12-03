@@ -4,7 +4,6 @@ namespace JoinCode.Hands.Desktop;
 /// 桌面操作安全检查器 — 撤销元意识（PRD U-01/U-02/U-04）的生产实现
 /// 维护危险坐标区域集合 + 窗口未保存数据启发式检测
 /// </summary>
-[Register(typeof(IDesktopSafetyChecker), ServiceLifetime.Singleton)]
 public sealed partial class DesktopSafetyChecker : ServiceEntity, IDesktopSafetyChecker {
     private ImmutableList<DangerousZone> _zones = ImmutableList<DangerousZone>.Empty;
 

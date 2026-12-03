@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// 桌面场景截图编排服务实现 — 截图 + 四叉树网格构建 + 网格叠加渲染 + 状态持久化
 /// </summary>
-[Register(typeof(IDesktopSceneCaptureService), ServiceLifetime.Singleton)]
 public sealed class DesktopSceneCaptureService : ServiceEntity, IDesktopSceneCaptureService {
     private readonly IScreenCaptureService _screenCapture;
     private readonly IQuadtreeAnnotator _annotator;

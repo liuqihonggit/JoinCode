@@ -8,7 +8,6 @@ namespace Core.DependencyInjection;
 /// <para>为什么拒绝文案取自 <c>AssertEnabled</c> 抛出的异常：那是这段规则的**唯一**措辞来源，
 /// 另写一份文案迟早与请求期分叉（一个说「去 base.yaml 补节点」，一个说「检查配置」）。</para>
 /// </summary>
-[Register(typeof(IProtocolEnablement), ServiceLifetime.Singleton)]
 public sealed class ProfileProtocolEnablement : ServiceEntity, IProtocolEnablement {
     private readonly IProfileManager? _profiles;
 

@@ -14,7 +14,6 @@ public sealed record StaleWriteDetection(long LastWriteMs, long ReadTimestampMs,
 /// 文件写入/编辑工具注入此 node 确保先读后写、检测外部修改。
 /// 对齐 TS: FileWriteTool.ts L198/L212 / FileEditTool.ts L275/L290。
 /// </summary>
-[Register(typeof(FileStateGuardNode), ServiceLifetime.Singleton)]
 public sealed class FileStateGuardNode {
     private readonly IFileStateCache? _fileStateCache;
     private readonly IFileSystem _fs;

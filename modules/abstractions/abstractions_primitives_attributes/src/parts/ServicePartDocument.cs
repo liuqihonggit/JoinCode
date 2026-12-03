@@ -29,16 +29,22 @@ public sealed class ServicePartDocument {
 }
 
 /// <summary>
-/// 一条服务零件配置：<c>id</c> + 可选 <c>enabled</c> / <c>lifetime</c> / <c>reason</c>。
+/// 一条服务零件配置：<c>id</c> + 可选 <c>type</c> / <c>service</c> / <c>enabled</c> / <c>lifetime</c> / <c>reason</c>。
 /// </summary>
 public sealed class ServicePartEntry {
     /// <summary>零件 ID，形如 <c>service/IFileSystem</c>（ADR 0179：多实现共享接口 ID；<c>IHostedService</c> 用实现短名）。</summary>
     public string Id { get; }
 
+    /// <summary>
+    /// 实现类型全限定名（ADR 0180）；外部覆盖文件通常不写，只有内嵌清单会写。
+    /// <para>非空表示这条声明已由编译期生成器校验过 ID 与类型，运行期不必再查零件目录。</para>
+    /// </summary>
+    public string? Type { get; }
+
     /// <summary>开关；<see langword="null"/> 表示沿用默认。</summary>
     public bool? Enabled { get; }
 
-    /// <summary>生命周期覆盖（<c>singleton|scoped|transient</c>）；<see langword="null"/> 表示沿用 <c>[Register]</c> 声明。</summary>
+    /// <summary>生命周期覆盖（<c>singleton|scoped|transient</c>）；<see langword="null"/> 表示沿用清单声明。</summary>
     public string? Lifetime { get; }
 
     /// <summary>禁用原因 —— 显式禁用必须写，否则启动 fail-closed。</summary>
@@ -49,8 +55,10 @@ public sealed class ServicePartEntry {
     /// <param name="enabled">开关。</param>
     /// <param name="lifetime">生命周期覆盖。</param>
     /// <param name="reason">禁用原因。</param>
-    public ServicePartEntry(string id, bool? enabled, string? lifetime, string? reason) {
+    /// <param name="type">实现类型全限定名；外部覆盖文件可为 <see langword="null"/>。</param>
+    public ServicePartEntry(string id, bool? enabled, string? lifetime, string? reason, string? type = null) {
         Id = id;
+        Type = type;
         Enabled = enabled;
         Lifetime = lifetime;
         Reason = reason;

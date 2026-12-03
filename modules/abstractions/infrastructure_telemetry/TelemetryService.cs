@@ -4,7 +4,6 @@ namespace Core.Telemetry;
 /// 遥测服务 — 提供 Span 追踪与 Counter/Histogram/Gauge 指标采集能力
 /// <para>基于 System.Diagnostics.ActivitySource 与 Meter 实现,支持控制台导出器插件化加载</para>
 /// </summary>
-[Register(typeof(ITelemetryService), ServiceLifetime.Singleton)]
 public sealed partial class TelemetryService : ITelemetryService {
     private readonly TelemetryConfig _config;
     private readonly ActivitySource _activitySource;

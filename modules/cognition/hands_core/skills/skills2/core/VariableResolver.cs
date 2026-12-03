@@ -4,7 +4,6 @@ namespace Core.Skills;
 /// <summary>
 /// 变量解析器 - 支持嵌套变量、默认值和表达式
 /// </summary>
-[Register(typeof(IVariableResolver), ServiceLifetime.Singleton)]
 public sealed partial class VariableResolver : ServiceEntity, IVariableResolver {
     private ImmutableHamT<string, ParsedVariable> _parseCache = ImmutableHamT<string, ParsedVariable>.Empty;
     private readonly ExpressionEvaluator _expressionEvaluator;

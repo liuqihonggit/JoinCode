@@ -6,7 +6,6 @@ namespace JoinCode.Entry;
 /// 对齐 TS: claude --continue / claude --resume
 /// 统一入口: 通过 ITranscriptService 读取 {sessionId}/transcript.json,不再直读 .json
 /// </summary>
-[Register(typeof(IMiddleware<StartupContext>), ServiceLifetime.Singleton)]
 internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<StartupContext> {
 
     /// <summary>执行会话恢复中间件 — 根据 --continue/--resume 参数加载历史会话消息后传递给下一个中间件</summary>

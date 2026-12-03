@@ -6,7 +6,6 @@ namespace Services.Web;
 /// API key 通过环境变量 DEEPSEEK_API_KEY 配置，请求头 Authorization: Bearer 传递。
 /// 优先级 90（高于 Tavily=100），需 DEEPSEEK_API_KEY 就绪。
 /// </summary>
-[Register(typeof(ISearchProvider), ServiceLifetime.Singleton)]
 public sealed partial class DeepSeekSearchProvider : SearchProviderBase {
     private const string Endpoint = "https://api.deepseek.com/v1/tools/search";
     private const int DefaultPriority = 90;

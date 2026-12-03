@@ -4,7 +4,6 @@ namespace Core.Permission;
 /// <summary>
 /// 代码安全验证器实现 — 综合 Shell 命令分类与代码内容危险模式检测,阻止破坏性命令与危险 API 调用
 /// </summary>
-[Register(typeof(ICodeSecurityValidator), ServiceLifetime.Singleton)]
 public sealed partial class CodeSecurityValidator : ServiceEntity, ICodeSecurityValidator {
     private readonly ICommandClassifier _commandClassifier;
     private readonly IFileSystem _fs;

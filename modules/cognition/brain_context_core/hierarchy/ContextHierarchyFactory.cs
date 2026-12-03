@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 上下文层级工厂，按抽象层配置创建 ContextHierarchy 实例
 /// </summary>
-[Register(typeof(IContextHierarchyFactory), ServiceLifetime.Singleton)]
 public sealed partial class ContextHierarchyFactory : ServiceEntity, IContextHierarchyFactory {
 
     /// <summary>

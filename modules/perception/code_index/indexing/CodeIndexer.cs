@@ -3,7 +3,6 @@ namespace JoinCode.CodeIndex;
 /// <summary>
 /// 代码索引器 — 统一管理符号索引、调用图、依赖图、项目索引和增量更新
 /// </summary>
-[Register(typeof(ICodeIndexer), ServiceLifetime.Singleton)]
 public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposable {
     private readonly InMemoryIndexStore _store;
     private readonly IFileSystem _fs;

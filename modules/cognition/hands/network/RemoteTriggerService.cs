@@ -1,7 +1,6 @@
 namespace IO.Services;
 
 /// <summary>远程触发器服务 — 通过 HTTP 调用 JCC API 端点，执行触发器的列表、获取、创建、更新与运行操作。</summary>
-[Register(typeof(IRemoteTriggerService), ServiceLifetime.Singleton)]
 public sealed partial class RemoteTriggerService : ServiceEntity, IRemoteTriggerService {
     private readonly HttpClient _httpClient;
     private readonly IConfigurationService? _configService;

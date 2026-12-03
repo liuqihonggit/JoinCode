@@ -3,7 +3,6 @@ namespace Core.Agents;
 /// <summary>
 /// AgentServiceImpl 可选依赖聚合 — 4 个可选服务封装为单个参数
 /// </summary>
-[Register(typeof(AgentServiceDependencies), ServiceLifetime.Singleton)]
 public sealed record AgentServiceDependencies(
     JoinCode.Abstractions.Interfaces.IAgentTranscriptService? TranscriptService = null,
     IMailbox? MessageBroker = null,
@@ -18,7 +17,6 @@ public sealed record AgentServiceDependencies(
 /// <summary>
 /// Agent 服务实现 — 负责子代理的生成、执行、消息路由、进度跟踪与生命周期管理
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.IAgentService), ServiceLifetime.Singleton)]
 public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstractions.Interfaces.IAgentService, IDisposable {
 
     /// <summary>

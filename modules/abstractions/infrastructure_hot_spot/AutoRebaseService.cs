@@ -7,7 +7,6 @@ namespace Infrastructure.HotSpot;
 /// 守卫：fetch 失败即 Failed（涵盖 worktree 不存在）；stash 失败即 Failed；rebase 冲突 abort + 邮箱通知
 /// </para>
 /// </summary>
-[Register(typeof(IAutoRebaseService), ServiceLifetime.Singleton)]
 public sealed class AutoRebaseService : IAutoRebaseService {
     private readonly IGitCommandRunner _gitRunner;
     private readonly IMailbox _mailbox;

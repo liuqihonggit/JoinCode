@@ -4,7 +4,6 @@ namespace JoinCode.Hands.Desktop;
 /// 多模态 UI 元素检测器 — 截图 → 多模态 LLM → 结构化 UI 元素列表（PRD V-02/V-03/V-04）
 /// 通过 IQueryService 调用支持 vision 的 LLM，解析 JSON 响应返回 UiElement
 /// </summary>
-[Register(typeof(IUiElementDetector), ServiceLifetime.Singleton)]
 public sealed partial class MultimodalUiElementDetector : ServiceEntity, IUiElementDetector {
     private readonly IQueryService _queryService;
     private readonly ILogger<MultimodalUiElementDetector>? _logger;

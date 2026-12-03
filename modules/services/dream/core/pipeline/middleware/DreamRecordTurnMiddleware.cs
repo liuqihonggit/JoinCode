@@ -4,7 +4,6 @@ namespace JoinCode.Dream.Pipeline;
 /// <summary>
 /// 做梦回合记录中间件 — 将合并结果记录为回合、完成任务并设置成功结果
 /// </summary>
-[Register(typeof(IDreamMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DreamRecordTurnMiddleware : ServiceEntity, IDreamMiddleware {
     private readonly IDreamTaskRegistry _taskRegistry;
 

@@ -5,7 +5,6 @@ namespace Tools.Handlers;
 /// 任意写入文件的工具可注入此 node 在写入完成后通知。
 /// 对齐 TS: FileWriteTool.ts L307-332 / FileEditTool.ts L493-520。
 /// </summary>
-[Register(typeof(WriteNotifyNode), ServiceLifetime.Singleton)]
 public sealed class WriteNotifyNode : IDisposable {
     private readonly ILspFileSync? _lspFileSync;
     private readonly ILspDiagnosticProvider? _lspDiagnosticProvider;

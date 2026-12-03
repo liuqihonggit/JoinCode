@@ -5,7 +5,6 @@ namespace IO.Services;
 /// <para>Windows 通过 ReadConsoleOutput P/Invoke 读取控制台缓冲区</para>
 /// <para>Unix 优先尝试 tmux/screen,失败则回退到 /dev/tty ANSI 查询</para>
 /// </summary>
-[Register(typeof(ITerminalCaptureService), ServiceLifetime.Singleton)]
 public sealed partial class TerminalCaptureService : ServiceEntity, ITerminalCaptureService {
     private readonly IFileSystem _fs;
     private readonly ILogger<TerminalCaptureService>? _logger;

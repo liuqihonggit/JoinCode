@@ -3,7 +3,6 @@ namespace Core.Utils;
 /// <summary>
 /// 代理工具限制器 — 按权限模式(Auto/Plan/Ask)提供允许/拒绝工具集合,支持配置覆盖
 /// </summary>
-[Register(typeof(IAgentToolRestrictions), ServiceLifetime.Singleton)]
 public sealed partial class AgentToolRestrictions : ServiceEntity, IAgentToolRestrictions {
     private readonly FrozenSet<string> _autoAllowed;
     private readonly FrozenSet<string> _planAllowed;

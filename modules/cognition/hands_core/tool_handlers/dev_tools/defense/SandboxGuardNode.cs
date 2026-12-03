@@ -4,7 +4,6 @@ namespace Tools.Handlers;
 /// 沙箱路径解析 node — 独立公共对象，包装 <see cref="ISandboxManager"/>，提供沙箱内路径解析与越界检测。
 /// 任意解析路径的工具可注入此 node 确保路径在沙箱范围内。
 /// </summary>
-[Register(typeof(SandboxGuardNode), ServiceLifetime.Singleton)]
 public sealed class SandboxGuardNode {
     private readonly ISandboxManager? _sandboxManager;
     private readonly ILogger<SandboxGuardNode>? _logger;

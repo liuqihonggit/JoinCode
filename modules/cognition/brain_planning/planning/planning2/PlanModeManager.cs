@@ -19,7 +19,6 @@ public sealed record GetPlanHistoryCmd(
 /// <summary>
 /// 计划模式管理器实现
 /// </summary>
-[Register(typeof(IPlanModeManager), ServiceLifetime.Singleton)]
 public sealed partial class PlanModeManager : IPlanModeManager, IAsyncDisposable {
     private ImmutableHamT<string, PlanState> _plans = ImmutableHamT<string, PlanState>.Empty;
     private readonly List<PlanState> _planHistory = new();

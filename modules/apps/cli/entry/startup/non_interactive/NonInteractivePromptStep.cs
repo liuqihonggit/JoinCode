@@ -1,6 +1,5 @@
 namespace JoinCode.Entry;
 
-[Register(typeof(IMiddleware<StartupContext>), ServiceLifetime.Singleton)]
 internal sealed partial class NonInteractivePromptStep : ServiceEntity, IMiddleware<StartupContext> {
     /// <summary>执行非交互模式提示词读取中间件 — 从 CLI 选项或 stdin 读取提示词并写入上下文，空提示词时短路终止管道</summary>
     /// <param name="context">启动上下文，用于存储读取到的提示词</param>

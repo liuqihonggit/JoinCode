@@ -4,7 +4,6 @@ namespace McpClient;
 /// <summary>
 /// MCP 官方注册表客户端 — 搜索和查询 MCP 官方注册表中的服务器信息
 /// </summary>
-[Register(typeof(McpOfficialRegistry), ServiceLifetime.Singleton)]
 public sealed partial class McpOfficialRegistry : ServiceEntity {
     private readonly IResilientHttpClientProvider _resilientProvider;
     private readonly ILogger<McpOfficialRegistry>? _logger;

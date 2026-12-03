@@ -5,7 +5,6 @@ namespace Services.Web;
 /// 自托管元搜索引擎，聚合 Google/Bing/DuckDuckGo 等多引擎结果。无 API key，需配置 SEARXNG_URL 环境变量指向实例地址。
 /// 优先级 400，需 SEARXNG_URL 就绪。
 /// </summary>
-[Register(typeof(ISearchProvider), ServiceLifetime.Singleton)]
 public sealed partial class SearXngSearchProvider : SearchProviderBase {
     private const int DefaultPriority = 400;
     private const string DefaultEndpointEnvVar = "SEARXNG_URL";

@@ -6,7 +6,6 @@ namespace Infrastructure.IO;
 /// 生产者入队不可变快照(已序列化 JSON),Actor 线程只做 I/O,不访问共享可变状态。
 /// 详见 ADR 0068。
 /// </summary>
-[Register(typeof(IPersistencePipeline), ServiceLifetime.Singleton)]
 public sealed class PersistencePipeline : ActorBase<PersistRequest, Unit>, IPersistencePipeline {
     private readonly IFileSystem _fs;
     private readonly ILogger<PersistencePipeline>? _logger;

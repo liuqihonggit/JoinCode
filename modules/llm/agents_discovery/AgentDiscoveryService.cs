@@ -6,7 +6,6 @@ namespace Core.Agents.Coordinator;
 /// <para>写入用 NamedMutexMailboxLock 跨进程互斥 + MailboxActor 串行化</para>
 /// <para>心跳超时（默认30秒）的 agent 自动过滤</para>
 /// </summary>
-[Register(typeof(IAgentDiscovery), ServiceLifetime.Singleton)]
 public sealed partial class AgentDiscoveryService : ServiceEntity, IAgentDiscovery {
     private readonly IFileSystem _fs;
     private readonly string _registryPath;

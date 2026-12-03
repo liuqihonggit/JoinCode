@@ -41,7 +41,6 @@ public interface IBashAstRiskEscalator {
 /// 需要临时关闭时设环境变量 <c>JCC_BASH_AST_ESCALATE=0</c>。
 /// </para>
 /// </summary>
-[Register(typeof(IBashAstRiskEscalator), ServiceLifetime.Singleton)]
 public sealed partial class BashAstRiskEscalator : ServiceEntity, IBashAstRiskEscalator {
     /// <summary>
     /// 升级开关的环境变量名 — 设 <c>0</c> 关闭（排障用，不必改代码）

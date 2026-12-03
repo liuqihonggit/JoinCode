@@ -3,7 +3,6 @@ namespace JoinCode.Abstractions.Security.Shell;
 /// <summary>
 /// Bash AST 安全步行器实现 — 基于 TreeSitter 解析 Bash 命令并提取简单命令列表,FAIL-CLOSED 设计
 /// </summary>
-[Register(typeof(IBashAstSecurityWalker), ServiceLifetime.Singleton)]
 public sealed partial class BashAstSecurityWalker : ServiceEntity, IBashAstSecurityWalker, IDisposable {
     private const string CmdsubPlaceholder = "__CMDSUB_OUTPUT__";
     private const string VarPlaceholder = "__TRACKED_VAR__";

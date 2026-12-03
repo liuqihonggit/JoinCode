@@ -4,7 +4,6 @@ namespace Infrastructure.HotSpot;
 /// 意图上报器实现 — 收集到 IntentCollector + 热文件契约改发 IMailbox 通知队长 + 中低优先级标记延迟邮件投递
 /// 分流: HotFileConflict(热文件契约改)实时 IMailbox, TestFileConflict/ResourceRefChange 延迟 DeferredMail
 /// </summary>
-[Register(typeof(IIntentReporter), ServiceLifetime.Singleton)]
 public sealed class IntentReporter : IIntentReporter {
     private readonly IIntentCollector _intentCollector;
     private readonly IHotFileDetector _hotFileDetector;

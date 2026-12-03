@@ -4,7 +4,6 @@ namespace Core.Scheduling.Runtime;
 /// <summary>
 /// 任务运行时 — 管理运行时任务的创建、依赖、调度、持久化与恢复,基于 DAG 检测循环依赖
 /// </summary>
-[Register(typeof(ITaskRuntime), ServiceLifetime.Singleton)]
 public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposable {
     private readonly ConcurrentDictionary<string, RuntimeTask> _tasks = new();
     private readonly ConcurrentDag<string> _dag = new();

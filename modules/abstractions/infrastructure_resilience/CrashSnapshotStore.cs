@@ -3,7 +3,6 @@ namespace Infrastructure.Utils.Resilience;
 /// <summary>
 /// 崩溃快照存储 — 线程安全的有界队列，捕获 CrashSnapshot 并提供查询/确认/报告能力
 /// </summary>
-[Register(typeof(ICrashSnapshotStore), ServiceLifetime.Singleton)]
 public sealed partial class CrashSnapshotStore : ICrashSnapshotStore {
     private readonly ConcurrentQueue<CrashSnapshot> _snapshots = new();
     private ImmutableHamT<Guid, CrashSnapshot> _byId = ImmutableHamT<Guid, CrashSnapshot>.Empty;

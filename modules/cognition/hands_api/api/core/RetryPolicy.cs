@@ -3,7 +3,6 @@ namespace Services.Api;
 /// <summary>
 /// 重试策略配置
 /// </summary>
-[Register(typeof(RetryPolicyOptions), ServiceLifetime.Singleton)]
 public sealed record RetryPolicyOptions {
     /// <summary>
     /// 最大重试次数
@@ -107,7 +106,6 @@ public sealed record RetryPolicyOptions {
 /// <summary>
 /// 重试策略执行器
 /// </summary>
-[Register(typeof(RetryPolicy), ServiceLifetime.Singleton)]
 public sealed partial class RetryPolicy : ServiceEntity {
     private readonly RetryPolicyOptions _options;
     private readonly Random _random;

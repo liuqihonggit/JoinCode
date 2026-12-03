@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 获取消息列表操作处理器
 /// </summary>
-[Register(typeof(IChatAdminOperationHandler), ServiceLifetime.Singleton)]
 public sealed partial class GetMessageListHandler : ServiceEntity, IChatAdminOperationHandler {
     /// <summary>
     /// 获取该处理器负责的管理操作类型

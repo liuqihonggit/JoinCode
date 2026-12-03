@@ -21,7 +21,6 @@ public interface ISessionScanner {
 /// <summary>
 /// 默认会话扫描器实现
 /// </summary>
-[Register(typeof(ISessionScanner), ServiceLifetime.Singleton)]
 public sealed partial class DefaultSessionScanner : ServiceEntity, ISessionScanner {
     private readonly string _projectDir;
     private readonly IFileSystem _fs;

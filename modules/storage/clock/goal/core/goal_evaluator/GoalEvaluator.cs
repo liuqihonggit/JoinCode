@@ -4,7 +4,6 @@ namespace Core.Goal;
 /// <summary>
 /// 目标评估器默认实现 — 调用 LLM 判断目标是否已完成
 /// </summary>
-[Register(typeof(IGoalEvaluator), ServiceLifetime.Singleton)]
 public sealed partial class GoalEvaluator : ServiceEntity, IGoalEvaluator {
     private readonly IChatClient _kernel;
     private readonly ILogger<GoalEvaluator>? _logger;

@@ -3,7 +3,6 @@ namespace Core.Agents.Coordinator;
 /// <summary>
 /// 生命周期释放中间件 — 在 Agent 释放管道中调用生命周期管理器释放 Agent 资源
 /// </summary>
-[Register(typeof(IAgentDisposeMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DisposeLifecycleMiddleware : ServiceEntity, IAgentDisposeMiddleware {
 
     /// <summary>

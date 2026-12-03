@@ -7,7 +7,6 @@ namespace JoinCode.Llm.Plugins;
 /// 本插件不再自带一份重复表（此前它与 <c>ServiceRegistration.EnsureDefaultProvidersRegistered</c> 各写一遍）。</para>
 /// <para>卸载时撤销注册,实现可逆效应</para>
 /// </summary>
-[Register(typeof(IWorkflowPlugin), ServiceLifetime.Singleton)]
 public sealed partial class LlmProvidersPlugin : WorkflowPluginBase {
     public LlmProvidersPlugin() : base("LlmProviders") { }
 

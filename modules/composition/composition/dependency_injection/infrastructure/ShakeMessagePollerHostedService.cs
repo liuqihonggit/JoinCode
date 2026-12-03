@@ -8,7 +8,6 @@ namespace Core.DependencyInjection;
 /// <para>调用 <see cref="IWindowShakeService.ShakeWindowAsync"/> 震动窗口，然后标记已读。</para>
 /// <para>后台循环用 <c>volatile bool _stopping</c> + <see cref="PeriodicTimer"/> 模式，避免 CTS 竞态。</para>
 /// </summary>
-[Register(typeof(IHostedService), ServiceLifetime.Singleton)]
 public sealed partial class ShakeMessagePollerHostedService : ServiceEntity, IHostedService {
     private const string MailboxAgentId = "all-agents";
     private const string MailboxSessionId = "shake-broadcast";

@@ -3,7 +3,6 @@ namespace Infrastructure.IO;
 /// <summary>
 /// 物理控制台输出 — 直接使用 System.Console
 /// </summary>
-[Register(typeof(IConsoleOutput), ServiceLifetime.Singleton)]
 public sealed partial class PhysicalConsoleOutput : ServiceEntity, IConsoleOutput {
     /// <inheritdoc/>
     public void WriteLine(string message) => System.Console.WriteLine(message);

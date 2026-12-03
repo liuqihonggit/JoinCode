@@ -5,7 +5,6 @@ namespace Core.Context.Compact;
 /// 响应式压缩服务实现 — 对齐 TS reactiveCompact.ts
 /// 处理 prompt-too-long 等错误触发的压缩，按 API 轮次分组丢弃最旧的若干组
 /// </summary>
-[Register(typeof(IReactiveCompactService), ServiceLifetime.Singleton)]
 public sealed partial class ReactiveCompactService : ServiceEntity, IReactiveCompactService {
     private const string PromptTooLongPrefix = "prompt_too_long";
     private const string PromptTooLongErrorPrefix = "API Error: prompt_too_long";

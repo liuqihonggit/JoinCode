@@ -4,7 +4,6 @@ namespace Infrastructure.HotSpot;
 /// 意图收集器实现 — ImmutableHamT + ImmutableInterlocked.Update CAS 无锁线程安全
 /// 按 filePath 索引意图，支持多 Worker 并发上报和清理
 /// </summary>
-[Register(typeof(IIntentCollector), ServiceLifetime.Singleton)]
 public sealed class IntentCollector : IIntentCollector {
     private ImmutableHamT<string, ImmutableList<FileModifyIntent>> _intentsByFile = ImmutableHamT<string, ImmutableList<FileModifyIntent>>.Empty;
     private readonly IClockService _clock;

@@ -4,7 +4,6 @@ namespace Services.Notification;
 /// <summary>
 /// 通知服务 — 在 Windows 上弹出系统通知,其他平台输出日志
 /// </summary>
-[Register(typeof(INotificationService), ServiceLifetime.Singleton)]
 public partial class NotificationService : ServiceEntity, INotificationService {
     private readonly ILogger<NotificationService>? _logger;
     private readonly ITelemetryService? _telemetryService;

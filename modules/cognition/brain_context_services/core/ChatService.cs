@@ -4,7 +4,6 @@ namespace Core.Context;
 /// <summary>
 /// 聊天服务 — 通过中间件管道执行聊天和管理操作，支持流式/事件/同步三种发送模式
 /// </summary>
-[Register(typeof(IChatService), ServiceLifetime.Singleton)]
 public partial class ChatService : IChatService {
     private readonly IChatContextManager _contextManager;
     private readonly ITranscriptService? _transcriptService;

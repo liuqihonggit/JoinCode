@@ -306,7 +306,6 @@ public sealed record MemoryHealthReport {
 /// <summary>
 /// 内存管理服务实现
 /// </summary>
-[Register(typeof(IMemoryManagementService), ServiceLifetime.Singleton)]
 public sealed partial class MemoryManagementService : ServiceEntity, IMemoryManagementService {
     private readonly MemoryStore _memoryStore;
     private readonly TeamMemoryPathStore _teamPathStore;

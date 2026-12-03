@@ -4,7 +4,6 @@ namespace Core.Skills;
 /// <summary>
 /// 代码沙箱服务 — 在临时目录中编译并执行 C# 代码，捕获输出和错误
 /// </summary>
-[Register(typeof(ICodeSandboxService), ServiceLifetime.Singleton)]
 public sealed partial class CodeSandboxService : ServiceEntity, ICodeSandboxService {
     private readonly IFileOperationService _fileOperationService;
     private readonly IFileSystem _fs;

@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Composition;
 
 /// <summary>
 /// 节点注册表接口 — 运行期统一管理所有已注册节点
-/// 从 DI 容器收集所有 [Register] 注册的服务，统一包装为 INode
+/// 从 DI 容器收集所有 清单声明的服务，统一包装为 INode
 /// 消费点通过 Profile 配置从此注册表获取所需节点
 /// </summary>
 public interface INodeRegistry {

@@ -3,8 +3,6 @@ namespace Services.Shell;
 /// <summary>
 /// 前台任务注册表实现 — 基于 MapRegistry，对齐 TS registerForeground/backgroundAll
 /// </summary>
-[Register(typeof(MapRegistry<string, ISystemActuatorCommandContext>), ServiceLifetime.Singleton)]
-[Register(typeof(IForegroundTaskRegistry), ServiceLifetime.Singleton)]
 public sealed partial class ForegroundTaskRegistry : MapRegistry<string, ISystemActuatorCommandContext>, IForegroundTaskRegistry {
 
     /// <summary>

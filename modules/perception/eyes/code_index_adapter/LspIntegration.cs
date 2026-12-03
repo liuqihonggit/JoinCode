@@ -3,7 +3,6 @@ namespace Services.CodeIndex;
 /// <summary>
 /// LSP 集成服务 — 将 LSP 文件同步事件桥接到代码索引增量更新，并提供定义/引用查询
 /// </summary>
-[Register(typeof(LspIntegration), ServiceLifetime.Singleton)]
 public sealed partial class LspIntegration : ServiceEntity, IDisposable {
     private readonly ICodeIndexer _indexer;
     private readonly ILspService? _lspService;

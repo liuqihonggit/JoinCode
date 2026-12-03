@@ -6,7 +6,6 @@ namespace Services.SystemPower;
 /// <para>单例服务,线程安全(Interlocked.CompareExchange 无锁),支持连续防睡眠与一次性防睡眠两种模式</para>
 /// <para>Dispose 时自动恢复系统默认执行状态</para>
 /// </summary>
-[Register(typeof(IPreventSleepService), ServiceLifetime.Singleton)]
 public sealed partial class PreventSleepService : ServiceEntity, IPreventSleepService {
 
     /// <summary>

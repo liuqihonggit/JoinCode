@@ -4,7 +4,6 @@ namespace McpClient;
 /// 交互式 Elicitation 处理器 — 通过用户交互服务（IUserInteractionService）将服务器的 elicitation 请求转发给终端用户,
 /// 支持 Form 与 Url 两种模式,串行处理请求队列。
 /// </summary>
-[Register(typeof(IElicitationHandler), ServiceLifetime.Singleton)]
 public sealed partial class InteractiveElicitationHandler : ServiceEntity, IElicitationHandler {
     private readonly IUserInteractionService _userInteraction;
     private readonly ILogger<InteractiveElicitationHandler>? _logger;

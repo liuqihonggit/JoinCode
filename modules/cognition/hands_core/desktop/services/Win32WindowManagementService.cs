@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// 窗口管理服务 — Win32 EnumWindows/SetForegroundWindow/MoveWindow/PostMessage 封装
 /// </summary>
-[Register(typeof(IWindowManagementService), ServiceLifetime.Singleton)]
 public sealed partial class Win32WindowManagementService : ServiceEntity, IWindowManagementService {
     private readonly ILogger<Win32WindowManagementService>? _logger;
 

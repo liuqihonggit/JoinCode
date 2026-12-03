@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// 桌面场景状态存储实现 — JSON 文件持久化，跨 mcp_call 进程通过文件中转
 /// </summary>
-[Register(typeof(IDesktopSceneStateStore), ServiceLifetime.Singleton)]
 public sealed class DesktopSceneStateStore : ServiceEntity, IDesktopSceneStateStore {
     private readonly string _storeDirectory;
     private readonly IFileSystem _fileSystem;

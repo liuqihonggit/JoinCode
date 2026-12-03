@@ -5,7 +5,6 @@ namespace JoinCode.Abstractions.Security.Shell;
 /// <para>保留 IDestructiveCommandDetector 接口供 CommandClassifier/ShellDeleteDetector 消费,</para>
 /// <para>内部全部委托 CommandDangerClassifier 统一分级,唯一数据源 DangerousCommandCatalog</para>
 /// </summary>
-[Register(typeof(IDestructiveCommandDetector), ServiceLifetime.Singleton)]
 public sealed partial class DestructiveCommandDetector : ServiceEntity, IDestructiveCommandDetector {
     private readonly ICommandDangerClassifier _classifier;
 

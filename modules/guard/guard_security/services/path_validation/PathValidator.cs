@@ -3,7 +3,6 @@ namespace JoinCode.Abstractions.Security.Shell;
 /// <summary>
 /// 路径验证器实现
 /// </summary>
-[Register(typeof(IPathValidator), ServiceLifetime.Singleton)]
 public sealed partial class PathValidator : ServiceEntity, IPathValidator {
     // 路径逃逸模式字典（规则数据见 resources/guard/path_validation.yml）
     private static FrozenDictionary<string, string> PathEscapePatterns => PathValidationData.Default.EscapePatterns;

@@ -5,7 +5,6 @@ namespace Core.Agents.Coordinator;
 /// Agent状态机 - 管理Agent的生命周期和状态转换
 /// <para>内部复用 StateMachine&lt;TState&gt; 基础设施,消除手写 switch 转换表/锁/事件重复逻辑</para>
 /// </summary>
-[Register(typeof(AgentStateMachine), ServiceLifetime.Singleton)]
 public sealed partial class AgentStateMachine {
     private static readonly FrozenDictionary<TaskExecutionStatus, FrozenSet<TaskExecutionStatus>> Transitions = CreateTransitionTable();
 

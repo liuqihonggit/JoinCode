@@ -27,7 +27,6 @@ public sealed record DispatchOutcome(string FinalCommand, ToolResult? ShortCircu
 /// </list>
 /// </para>
 /// </summary>
-[Register(typeof(CommandInterceptionDispatcher), ServiceLifetime.Singleton)]
 public sealed partial class CommandInterceptionDispatcher : ServiceEntity {
     /// <summary>守卫链在 profile 中的消费点 ID（contract: guard）。</summary>
     public const string GuardConsumerId = "command-guard-chain";

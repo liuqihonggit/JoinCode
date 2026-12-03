@@ -4,7 +4,6 @@ namespace Core.Permission;
 /// <summary>
 /// 危险操作中间件 — Auto/Unattended 模式下检查危险操作
 /// </summary>
-[Register(typeof(IPermissionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DangerousOperationMiddleware : ServiceEntity, IPermissionMiddleware {
     /// <inheritdoc />
     public Task InvokeAsync(PermissionCheckContext context, MiddlewareDelegate<PermissionCheckContext> next, CancellationToken ct) {

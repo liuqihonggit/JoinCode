@@ -73,11 +73,14 @@ internal static class ServicePartsLoader {
     }
 
     /// <summary>
-    /// 校验清单里的每个 <c>service/*</c> ID 都真实存在于编译期零件目录（ADR 0179 / TASK167 §7.5）。
+    /// 校验「没有 type: 的条目」的 <c>service/*</c> ID 是否真实存在，防止外部覆盖文件写错 ID 变成静默失效。
     /// <para>
-    /// 为什么必须在启动期查：运行期策略只认生成代码里出现的 ID，写错的 ID 永远不会被查询，
-    /// 表现为「配置了但功能照旧」—— 一次禁用变成一次无从排查的静默失效。
-    /// 目录（<see cref="PartCatalogContribution"/>）与运行期已统一为同一 ID 规则，可直接作为真相来源。
+    /// 带 <c>type:</c> 的条目由编译期生成器校验（JCC4030/4031/4032）：ID 必须能对上实现的接口/基类短名，
+    /// 写错直接编译失败，比运行期查询更早更准，因此这里跳过。
+    /// </para>
+    /// <para>
+    /// 零件目录只覆盖 Composition 的最宽闭包（ADR 0178 D1），Engine / CLI 这类宿主程序集自注册的服务
+    /// 不在目录里（ADR 0180 §2.7）—— 它们必然带 <c>type:</c>，不会走到这里。
     /// </para>
     /// </summary>
     /// <param name="documents">已解析的全部清单。</param>
@@ -92,6 +95,7 @@ internal static class ServicePartsLoader {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var document in documents) {
             foreach (var part in document.Parts) {
+                if (part.Type is not null) continue;
                 if (!part.Id.StartsWith("service/", StringComparison.Ordinal)) continue;
                 if (known.Contains(part.Id)) continue;
                 if (seen.Add(part.Id)) unknown.Add((part.Id, document.Source));
@@ -207,7 +211,8 @@ internal static class ServicePartsLoader {
     /// <summary>
     /// 解析一份服务零件清单（严格子集：<c>schema</c> / <c>default</c> / <c>parts[{id, type, enabled, lifetime, reason}]</c>）。
     /// 未知顶层字段与未知条目字段直接报错 —— 拼错 <c>enable</c> 静默生效是最难查的一类故障。
-    /// <c>type</c> 只由编译期生成器消费（ADR 0180），运行期只做字段白名单校验。
+    /// <c>type</c> 由编译期生成器消费（ADR 0180），运行期只记录它：带 type 的条目 ID 已由编译器校验，
+    /// 无需再查零件目录。未知字段仍然 fail-closed。
     /// </summary>
     private static JoinCode.Abstractions.Parts.ServicePartDocument Parse(string relative, string text) {
         var source = $"services/{relative}";
@@ -215,6 +220,7 @@ internal static class ServicePartsLoader {
         bool? defaultEnabled = null;
         var parts = new List<JoinCode.Abstractions.Parts.ServicePartEntry>();
         string? id = null;
+        string? type = null;
         bool? enabled = null;
         string? lifetime = null;
         string? reason = null;
@@ -222,8 +228,9 @@ internal static class ServicePartsLoader {
 
         void Flush() {
             if (id is null) return;
-            parts.Add(new JoinCode.Abstractions.Parts.ServicePartEntry(id, enabled, lifetime, reason));
+            parts.Add(new JoinCode.Abstractions.Parts.ServicePartEntry(id, enabled, lifetime, reason, type));
             id = null;
+            type = null;
             enabled = null;
             lifetime = null;
             reason = null;
@@ -294,8 +301,9 @@ internal static class ServicePartsLoader {
             var value = text.Substring(colon + 1).Trim().Trim('"');
             switch (key) {
                 case "id": id = value; break;
-                // type / service 只给编译期生成器用（ADR 0180），运行期装配由生成好的代码完成，这里只需识别并放过。
-                case "type": break;
+                // type 是编译期生成器的输入（ADR 0180）；运行期只记录它，用于跳过「已由编译器校验」的 ID 复查。
+                case "type": type = value; break;
+                // service 只是生成器的显式服务类型覆盖，运行期无意义。
                 case "service": break;
                 case "enabled": enabled = ParseBool(value, file, number); break;
                 case "lifetime": lifetime = value; break;

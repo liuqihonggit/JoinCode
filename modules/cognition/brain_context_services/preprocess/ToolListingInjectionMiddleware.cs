@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 工具列表注入中间件 — 注入 Agent/Skill 列表附件
 /// </summary>
-[Register(typeof(IPreparePreprocessMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ToolListingInjectionMiddleware : ServiceEntity, IPreparePreprocessMiddleware {
 
     /// <summary>

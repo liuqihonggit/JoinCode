@@ -4,7 +4,6 @@ namespace McpToolRegistry;
 /// <summary>
 /// 工具注册中间件 — 仅 Tools 操作：注册工具到 ToolRegistry 并更新缓存
 /// </summary>
-[Register(typeof(IRemoteSyncMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class RemoteToolRegistrationMiddleware : ServiceEntity, IRemoteSyncMiddleware {
 
     /// <summary>

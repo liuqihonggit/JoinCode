@@ -4,7 +4,6 @@ namespace Tools.Handlers;
 /// 文件备份 node — 独立公共对象，包装 <see cref="IFileHistoryService"/>，提供写前备份能力。
 /// 任意修改文件的工具（文件写入、文件删除、notebook 编辑等）可注入此 node 在修改前备份历史版本。
 /// </summary>
-[Register(typeof(FileBackupNode), ServiceLifetime.Singleton)]
 public sealed class FileBackupNode {
     private readonly IFileHistoryService? _historyService;
     private readonly IFileSystem _fs;

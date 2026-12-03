@@ -4,7 +4,6 @@ namespace Core.Goal;
 /// <summary>
 /// 心跳控制中间件 — Pause/Clear/MarkCompleted/MarkUnmet 时重置心跳
 /// </summary>
-[Register(typeof(IGoalLifecycleMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class GoalHeartbeatControlMiddleware : ServiceEntity, IGoalLifecycleMiddleware {
 
     /// <inheritdoc />

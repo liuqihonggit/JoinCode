@@ -3,7 +3,6 @@ namespace Core.Configuration;
 /// <summary>
 /// 快速模式服务 — Actor 邮箱模型,状态由 Consumer 线程独占(无锁),冷却计时器由 ActorTimers 驱动(回投消息)。
 /// </summary>
-[Register(typeof(IFastModeService), ServiceLifetime.Singleton)]
 public sealed partial class FastModeService : ActorBase<FastModeCommand, FastModeChangedEvt>, IFastModeService {
     private bool _isActive;
     private string _fastModelId;

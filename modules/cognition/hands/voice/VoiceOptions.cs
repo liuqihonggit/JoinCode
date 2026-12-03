@@ -4,7 +4,6 @@ namespace Services.Voice;
 /// <summary>
 /// 语音服务配置选项 — 描述 Whisper API 端点、模型、采样率、静音检测等参数。
 /// </summary>
-[Register(typeof(VoiceOptions), ServiceLifetime.Singleton)]
 public sealed partial class VoiceOptions : ServiceEntity {
     /// <summary>
     /// 语音转文本后端类型，默认 WhisperApi。

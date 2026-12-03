@@ -6,7 +6,6 @@ namespace Core.Query;
 /// 参考 TS 原版的QueryEngine实现
 /// 可选依赖通过 IQueryMiddleware 中间件管道注入，构造函数仅保留核心依赖
 /// </summary>
-[Register(typeof(IQueryEngine), ServiceLifetime.Singleton)]
 public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private readonly IChatClient _kernel;
     private readonly IToolRegistry _toolRegistry;

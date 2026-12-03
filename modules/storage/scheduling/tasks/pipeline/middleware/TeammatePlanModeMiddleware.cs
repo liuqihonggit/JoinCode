@@ -4,7 +4,6 @@ namespace Core.Scheduling.Tasks;
 /// <summary>
 /// 计划模式中间件 — 当 Teammate 定义要求计划模式且当前未处于计划模式时，自动进入计划模式
 /// </summary>
-[Register(typeof(ITeammateExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class TeammatePlanModeMiddleware : ServiceEntity, ITeammateExecutionMiddleware {
 
     /// <summary>

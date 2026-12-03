@@ -10,7 +10,7 @@ public static class PipeServiceRegistration {
     /// <param name="services">服务集合</param>
     /// <returns>追加注册后的服务集合</returns>
     public static IServiceCollection RegisterPipeServices(this IServiceCollection services) {
-        // HostedService 不适合 [Register]，保留手动注册
+        // HostedService 不适合清单声明，保留手动注册
         services.AddHostedService<BridgePipeHostedService>(sp => {
             var heartbeatService = sp.GetRequiredService<BridgeHeartbeatService>();
             var routeRegistrar = sp.GetService<IPipeRouteRegistrar>();

@@ -4,7 +4,6 @@ namespace Services.Web;
 /// 缓存写入中间件 — 将处理后的内容写入缓存
 /// Order=600 在内容处理之后执行
 /// </summary>
-[Register(typeof(IWebMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WebCacheWriteMiddleware : ServiceEntity, IWebMiddleware {
 
     /// <summary>

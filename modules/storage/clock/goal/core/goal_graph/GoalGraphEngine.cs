@@ -4,7 +4,6 @@ namespace Core.Goal;
 /// <summary>
 /// Goal Graph 执行引擎 — 事件驱动队列 + 条件路由 + 回退重激活
 /// </summary>
-[Register(typeof(GoalGraphEngine), ServiceLifetime.Singleton)]
 public sealed partial class GoalGraphEngine : ServiceEntity, ISubAgentConcurrencyUpdater {
     private readonly IChatClient _kernel;
     private readonly IGoalEvaluator _evaluator;

@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// Win32 环境感知服务 — 弹窗检测/光标状态/异步等待（PRD E-01/E-03）
 /// </summary>
-[Register(typeof(IEnvironmentAwarenessService), ServiceLifetime.Singleton)]
 public sealed partial class Win32EnvironmentAwarenessService : ServiceEntity, IEnvironmentAwarenessService {
     private static readonly IntPtr ArrowCursor = OperatingSystem.IsWindows() ? CursorNativeMethods.LoadCursor(IntPtr.Zero, CursorNativeMethods.IdcArrow) : IntPtr.Zero;
     private static readonly IntPtr WaitCursor = OperatingSystem.IsWindows() ? CursorNativeMethods.LoadCursor(IntPtr.Zero, CursorNativeMethods.IdcWait) : IntPtr.Zero;

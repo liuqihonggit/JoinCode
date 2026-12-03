@@ -19,8 +19,6 @@ public sealed partial class FeatureFlagResponse {
 /// <summary>
 /// 特性标志服务 — 提供远程特性标志的缓存、刷新、定向规则匹配与灰度发布能力
 /// </summary>
-[Register(typeof(RemoteCacheRefreshServiceBase<FeatureFlag>), ServiceLifetime.Singleton)]
-[Register(typeof(IFeatureFlagService), ServiceLifetime.Singleton)]
 public sealed partial class FeatureFlagService : RemoteCacheRefreshServiceBase<FeatureFlag>, IFeatureFlagService {
     private static readonly FeatureFlagJsonContext JsonContext = FeatureFlagJsonContext.Default;
 

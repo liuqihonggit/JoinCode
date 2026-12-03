@@ -4,7 +4,6 @@ namespace Memdir.Services;
 /// Facet 缓存服务 — 对齐 TS insights.ts loadCachedFacets + saveFacets
 /// 缓存路径: ~/.jcc/sessions/{sessionId}/usage-facet.json
 /// </summary>
-[Register(typeof(IFacetCacheService), ServiceLifetime.Singleton)]
 public sealed partial class FacetCacheService : ServiceEntity, IFacetCacheService {
     private readonly string _facetsDirectory;
     private readonly ILogger<FacetCacheService>? _logger;

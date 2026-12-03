@@ -3,7 +3,6 @@ namespace IO.Services;
 /// <summary>
 /// 桌面交接服务 — 检测 jcc-desktop 应用并将 CLI 会话交接给桌面应用
 /// </summary>
-[Register(typeof(IDesktopHandoffService), ServiceLifetime.Singleton)]
 public sealed partial class DesktopHandoffService : ServiceEntity, IDesktopHandoffService {
     private readonly IProcessService _processService;
     private readonly ILogger<DesktopHandoffService>? _logger;

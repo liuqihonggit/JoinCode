@@ -8,7 +8,6 @@ namespace Core.Hooks.Execution.Interception.Defense;
 /// 拦截后提示 AI 请求用户确认，而非自动放行。
 /// </para>
 /// </summary>
-[Register(typeof(GitPushCiGuardNode), ServiceLifetime.Singleton)]
 public sealed class GitPushCiGuardNode {
     private readonly ICiRunStatusChecker? _ciStatusChecker;
 

@@ -5,7 +5,6 @@ namespace Core.Permission;
 /// 默认结果中间件 — 管道末端的兜底决策
 /// Auto / Unattended 返回批准，其余模式返回待确认
 /// </summary>
-[Register(typeof(IPermissionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DefaultResultMiddleware : ServiceEntity, IPermissionMiddleware {
     /// <inheritdoc />
     public Task InvokeAsync(PermissionCheckContext context, MiddlewareDelegate<PermissionCheckContext> next, CancellationToken ct) {

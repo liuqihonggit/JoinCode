@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// 屏幕截图服务 — GDI BitBlt + GetDIBits + SkiaSharp PNG 编码，返回 base64
 /// </summary>
-[Register(typeof(IScreenCaptureService), ServiceLifetime.Singleton)]
 public sealed partial class GdiScreenCaptureService : ServiceEntity, IScreenCaptureService {
     private readonly ILogger<GdiScreenCaptureService>? _logger;
 

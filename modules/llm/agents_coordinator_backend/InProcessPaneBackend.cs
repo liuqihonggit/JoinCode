@@ -3,7 +3,6 @@ namespace Core.Agents.Coordinator;
 /// <summary>
 /// 进程内面板后端 — 不创建真实终端面板，所有操作为空实现，用于无终端环境下的占位
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.IPaneBackend), ServiceLifetime.Singleton)]
 public sealed partial class InProcessPaneBackend : ServiceEntity, JoinCode.Abstractions.Interfaces.IPaneBackend {
     /// <summary>后端类型标识，固定为 InProcess</summary>
     public JoinCode.Abstractions.Interfaces.BackendType BackendType => JoinCode.Abstractions.Interfaces.BackendType.InProcess;

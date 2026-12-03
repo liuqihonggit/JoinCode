@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// Win32 窗口震动服务 — 通过 <c>MoveWindow</c> 震动控制台窗口，<c>FlashWindowEx</c> 闪烁任务栏。
 /// </summary>
-[Register(typeof(IWindowShakeService), ServiceLifetime.Singleton)]
 public sealed class Win32WindowShakeService : ServiceEntity, IWindowShakeService {
     private static readonly int[] s_offsets = { -20, 20, -16, 16, -12, 12, -8, 8, -4, 4, 0 };
     private const int StepMs = 80;

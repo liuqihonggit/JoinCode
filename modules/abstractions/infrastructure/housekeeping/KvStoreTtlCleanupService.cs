@@ -5,9 +5,8 @@ namespace Infrastructure.Housekeeping;
 /// <para>默认每 24 小时执行一次,首次延迟 30 秒。扫描前缀由 KeyPrefixes 指定(如 ["gh:"])。</para>
 /// <para>过期判定: KvStoreTtlExtensions.IsExpired(value) — 前 8 字节 UTC Ticks vs 当前时间。</para>
     /// <para>清理方式: DeleteAsync(key) — 写入墓碑标记,LSM 压实(compaction)时物理回收。</para>
-/// <para>注册: [Register(typeof(IHostedService), ServiceLifetime.Singleton)] — 由源码生成器自动扫描</para>
+/// <para>注册: resources/composition/services/*.yaml 的 service/KvStoreTtlCleanupService 条目（ADR 0180）</para>
 /// </summary>
-[Register(typeof(IHostedService), ServiceLifetime.Singleton)]
 public sealed class KvStoreTtlCleanupService : PeriodicBackgroundServiceBase {
     private readonly IKvStoreLeaseFactory _factory;
     private readonly IClockService _clock;

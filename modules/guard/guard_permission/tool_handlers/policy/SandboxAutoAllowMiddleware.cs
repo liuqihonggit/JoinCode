@@ -11,7 +11,6 @@ namespace Core.Permission;
 /// 否则免确认会变成权限绕过（基准在 Windows 上根本不启用沙箱）；</para>
 /// <para>4. 本次命令经 <see cref="SandboxGate"/> 判定仍会进沙箱（排除清单 / 逃生阀命令照常 ask）。</para>
 /// </summary>
-[Register(typeof(IPermissionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class SandboxAutoAllowMiddleware : ServiceEntity, IPermissionMiddleware {
     private readonly JoinCode.Abstractions.Configuration.SandboxConfig _sandbox;
     private readonly ISandboxManager? _sandboxManager;

@@ -5,7 +5,6 @@ namespace McpToolRegistry;
 /// 若违规则拒绝执行并提示 AI 重新写。防御 AI 把约束暴露在 commit 消息里。
 /// 检查逻辑委托给 CommitConstraintEchoChecker，/commit 斜杠命令也调用同一检查器。
 /// </summary>
-[Register(typeof(IToolExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class GitCommitConstraintHidingMiddleware : ServiceEntity, IToolExecutionMiddleware {
     private const string GitCommitToolName = "git_commit";
     private const string MessageParam = "message";

@@ -87,7 +87,6 @@ public interface IWorkSecretStore : JoinCode.Abstractions.State.IStore {
 /// 工作密钥存储 - 基于 ConcurrentDictionary 的线程安全内存实现
 /// 使用 AES-GCM 加密密钥值，兼容 NativeAOT
 /// </summary>
-[Register(typeof(IWorkSecretStore), ServiceLifetime.Singleton)]
 public sealed partial class WorkSecretStore : ServiceEntity, IWorkSecretStore, IDisposable {
     private ImmutableHamT<string, WorkSecretEntry> _secrets = ImmutableHamT<string, WorkSecretEntry>.Empty.WithComparers(StringComparer.Ordinal);
     private readonly ILogger<WorkSecretStore>? _logger;

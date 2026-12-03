@@ -4,7 +4,6 @@ namespace Core.Agents.Coordinator;
 /// 文件系统聊天室存储 — 按需加载/保存单个聊天室到 ~/.jcc/teams/rooms/{teamId}.json — ADR 0109 决策13。
 /// <para>对标 QQ 云端存档：本地只缓存活跃房间，历史房间按需从存储加载。</para>
 /// </summary>
-[Register(typeof(IChatRoomStore), ServiceLifetime.Singleton)]
 public sealed class FileChatRoomStore : IChatRoomStore {
     private readonly IFileSystem _fs;
     private readonly string _roomsDir;

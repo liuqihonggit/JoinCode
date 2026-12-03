@@ -12,7 +12,6 @@ public record SnipPreview(string FilePath, long FileSize, int TotalLines, string
 /// <summary>
 /// 文件片段截取逻辑,按行号或偏移读取文件内容并生成预览。
 /// </summary>
-[Register(typeof(SnipLogic), ServiceLifetime.Singleton)]
 public sealed partial class SnipLogic : ServiceEntity {
 
     private readonly IFileSystem _fs;

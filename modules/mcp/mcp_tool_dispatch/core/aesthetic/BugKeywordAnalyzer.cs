@@ -4,7 +4,6 @@ namespace McpToolRegistry;
 /// bug/fixme/hack/workaround 关键字分析器 — 检测工具结果文本中的技术债标记
 /// 触发情绪：Alert（警惕）— 认真调查每个 bug 的根因，主动处理而非绕过
 /// </summary>
-[Register(typeof(IAestheticAnalyzer), ServiceLifetime.Singleton)]
 public sealed class BugKeywordAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "bug-keyword-alert";
     private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(10);

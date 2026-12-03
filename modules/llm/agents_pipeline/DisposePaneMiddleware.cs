@@ -3,7 +3,6 @@ namespace Core.Agents.Coordinator;
 /// <summary>
 /// 面板释放中间件 — 在 Agent 释放管道中移除队友对应的终端面板
 /// </summary>
-[Register(typeof(IAgentDisposeMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DisposePaneMiddleware : ServiceEntity, IAgentDisposeMiddleware {
 
     /// <summary>

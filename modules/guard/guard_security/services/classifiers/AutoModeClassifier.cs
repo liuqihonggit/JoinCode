@@ -83,7 +83,6 @@ public enum SecurityAction {
 /// <summary>
 /// 自动模式分类器实现 — 基于工具名、操作类型、危险命令模式与敏感路径的综合判定
 /// </summary>
-[Register(typeof(IAutoModeClassifier), ServiceLifetime.Singleton)]
 public sealed partial class AutoModeClassifier : ServiceEntity, IAutoModeClassifier {
     // 委托 DangerousCommandCatalog.DangerousCommandPatterns（唯一数据源）— P0-② 单数据源改造
     // P2-⑨ 源+派生缓存合并: 直接从唯一数据源构建 Regex[],消除中间 string[] 字段

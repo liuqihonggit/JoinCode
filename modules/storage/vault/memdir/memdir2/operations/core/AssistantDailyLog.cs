@@ -149,7 +149,6 @@ public interface IAssistantDailyLogService : IAsyncDisposable {
 /// 存储在用户记忆目录下的 daily-logs 子目录中。
 /// 使用 Actor 邮箱管道串行化写操作，消除显式锁 — TASK001
 /// </summary>
-[Register(typeof(IAssistantDailyLogService), ServiceLifetime.Singleton)]
 public sealed partial class AssistantDailyLogService : ServiceEntity, IAssistantDailyLogService, IDisposable {
     private const string DailyLogsDirectoryName = "daily-logs";
     private const string DateFormat = "yyyy-MM-dd";

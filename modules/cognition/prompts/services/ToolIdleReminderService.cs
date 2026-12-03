@@ -54,7 +54,6 @@ public sealed partial class ToolIdleReminderConfig {
 /// <summary>
 /// 工具空闲提醒服务 — 监控工具调用间隔，超时触发提醒。
 /// </summary>
-[Register(typeof(IToolIdleReminderService), ServiceLifetime.Singleton)]
 public sealed partial class ToolIdleReminderService : ServiceEntity, IToolIdleReminderService {
     private readonly Dictionary<string, int> _turnsSinceLastUse = [];
     private readonly Dictionary<string, int> _turnsSinceLastReminder = [];

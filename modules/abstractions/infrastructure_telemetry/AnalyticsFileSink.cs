@@ -90,7 +90,6 @@ internal sealed record FlushCmd(TaskCompletionSource? Tcs) : IAnalyticsCommand;
 /// <para>Actor 模型：事件通过 Tell 投递，Actor 内部缓冲，ActorTimers 定时 flush。</para>
 /// <para>写文件 fire-and-forget（每次新文件，并发安全），不阻塞 Actor Consumer。</para>
 /// </summary>
-[Register(typeof(IAnalyticsFileSink), ServiceLifetime.Singleton)]
 public sealed partial class AnalyticsFileSink : ActorBase<IAnalyticsCommand, Unit>, IAnalyticsFileSink {
     private readonly IFileSystem? _fileSystem;
     private readonly ILogger<AnalyticsFileSink>? _logger;

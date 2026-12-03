@@ -26,7 +26,6 @@ public interface ISessionStartContextStore {
 /// 单写（会话初始化）多读（每回合预处理）场景，用不可变槽位 + <see cref="Volatile"/> 换引用，
 /// 不引入锁原语（JCC4008 基线只减不增）。
 /// </remarks>
-[Register(typeof(ISessionStartContextStore), ServiceLifetime.Singleton)]
 public sealed partial class SessionStartContextStore : ServiceEntity, ISessionStartContextStore {
     private sealed record Slot(string SessionId, string Text);
 

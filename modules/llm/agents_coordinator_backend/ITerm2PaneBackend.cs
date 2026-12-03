@@ -3,7 +3,6 @@ namespace Core.Agents.Coordinator;
 /// <summary>
 /// iTerm2 终端面板后端 — 通过 it2 CLI 在 iTerm2 中创建并管理队友面板
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.IPaneBackend), ServiceLifetime.Singleton)]
 public sealed partial class ITerm2PaneBackend : ServiceEntity, JoinCode.Abstractions.Interfaces.IPaneBackend {
     private readonly ILogger<ITerm2PaneBackend>? _logger;
     private readonly IProcessService _processService;

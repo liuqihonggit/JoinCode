@@ -3,7 +3,6 @@ namespace Core.Agents.Coordinator;
 /// <summary>
 /// 消息注销中间件 — 在 Agent 释放管道中从消息邮箱注销该 Agent 的消息通道
 /// </summary>
-[Register(typeof(IAgentDisposeMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DisposeUnregisterMessageMiddleware : ServiceEntity, IAgentDisposeMiddleware {
 
     /// <summary>

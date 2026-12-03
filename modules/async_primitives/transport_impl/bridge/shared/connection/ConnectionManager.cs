@@ -5,7 +5,6 @@ namespace JoinCode.Transport.Bridge;
 /// <summary>
 /// 连接管理器 - 管理传输连接生命周期和重连逻辑
 /// </summary>
-[Register(typeof(IConnectionManager), ServiceLifetime.Singleton)]
 public sealed partial class ConnectionManager : ServiceEntity, IConnectionManager {
     private readonly ILogger? _logger;
     private readonly TransportConfiguration _config;

@@ -26,7 +26,6 @@ public sealed record RedirectWhitelistResult(
 /// </list>
 /// </para>
 /// </summary>
-[Register(typeof(RedirectWhitelistNode), ServiceLifetime.Singleton)]
 public sealed partial class RedirectWhitelistNode {
 
     /// <summary>

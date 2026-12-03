@@ -1,7 +1,6 @@
 namespace IO.Services;
 
 /// <summary>文件传输服务 — 校验本地文件存在性后生成发送摘要与本地下载链接，供移动端或对等端消费。</summary>
-[Register(typeof(IFileTransferService), ServiceLifetime.Singleton)]
 public sealed partial class FileTransferService : ServiceEntity, IFileTransferService {
     private readonly ILogger<FileTransferService>? _logger;
     private readonly IFileSystem _fs;

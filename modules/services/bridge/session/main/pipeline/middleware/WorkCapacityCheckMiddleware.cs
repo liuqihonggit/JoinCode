@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 工作容量检查中间件 — 检查活跃会话数是否达上限，达上限则短路跳过；重复工作 ID 同样短路
 /// </summary>
-[Register(typeof(IHandleWorkMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorkCapacityCheckMiddleware : ServiceEntity, IHandleWorkMiddleware {
     /// <summary>
     /// 构造工作容量检查中间件

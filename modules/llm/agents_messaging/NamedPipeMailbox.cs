@@ -8,7 +8,6 @@ namespace Core.Agents.Coordinator;
 /// <para>路由表：AgentId → ProcessId 映射，主机维护全局路由，从机注册时通知主机。</para>
 /// <para>序列化：<see cref="MailboxJsonContext"/> AOT 兼容，写入用 JsonSerializer，读取用 RelaxedJsonSerializer 容错。</para>
 /// </summary>
-[Register(typeof(NamedPipeMailbox), ServiceLifetime.Singleton)]
 public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMessage, TransportFrame> {
     private readonly NamedPipeTransport _transport;
     private volatile ImmutableHamT<string, string> _agentToProcess = ImmutableHamT<string, string>.Empty;

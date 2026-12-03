@@ -3,7 +3,6 @@ namespace JoinCode.Dream.Pipeline;
 /// <summary>
 /// 做梦门控检查中间件 — 校验是否满足自动做梦的触发条件
 /// </summary>
-[Register(typeof(IDreamMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DreamGateCheckMiddleware : ServiceEntity, IDreamMiddleware {
     private readonly ISessionScanner _sessionScanner;
     private readonly AutoDreamConfig _config;

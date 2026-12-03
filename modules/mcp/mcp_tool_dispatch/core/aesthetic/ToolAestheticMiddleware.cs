@@ -6,7 +6,6 @@ namespace McpToolRegistry;
 /// 挂载位置：ToolFixHookMiddleware(860) 之后、PostToolUseHookMiddleware 之前、ToolExecutionMiddleware(900) 之前
 /// 执行模式：先调 next 让工具执行，再分析 context.Result 注入情绪反馈到 InjectedMessages
 /// </summary>
-[Register(typeof(IToolExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ToolAestheticMiddleware : ServiceEntity, IToolExecutionMiddleware {
     private readonly IAestheticAnalyzer[] _analyzers;
     private readonly ILogger<ToolAestheticMiddleware> _logger;

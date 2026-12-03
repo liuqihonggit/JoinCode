@@ -6,8 +6,6 @@ namespace Core.Context;
 /// 顺序按格式特异性从高到低排列，最特殊的先试，避免误匹配。
 /// 解析成功后统一执行 ToolCallRepairHelper.RepairAll，确保与协议层修复逻辑一致。
 /// </summary>
-[Register(typeof(TextToolCallParserChain), ServiceLifetime.Singleton)]
-[Register(typeof(ITextToolCallFallbackParser), ServiceLifetime.Singleton)]
 public sealed class TextToolCallParserChain : ITextToolCallFallbackParser {
     private readonly IReadOnlyList<ITextToolCallParser> _parsers;
     private readonly ILogger? _logger;

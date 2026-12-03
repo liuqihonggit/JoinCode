@@ -3,7 +3,6 @@ namespace Core.CostTracking;
 /// <summary>
 /// 分析服务 — 跟踪工具调用、代理执行等分析事件，支持持久化、查询与导出
 /// </summary>
-[Register(typeof(IAnalyticsService), ServiceLifetime.Singleton)]
 public sealed partial class AnalyticsService : ServiceEntity, IAnalyticsService, IDisposable {
     private volatile ImmutableList<AnalyticsEvent> _events = ImmutableList<AnalyticsEvent>.Empty;
     private volatile ImmutableHamT<AnalyticsEventType, ImmutableList<AnalyticsEvent>> _byType = ImmutableHamT<AnalyticsEventType, ImmutableList<AnalyticsEvent>>.Empty;

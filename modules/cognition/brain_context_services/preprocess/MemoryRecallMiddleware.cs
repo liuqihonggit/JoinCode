@@ -11,7 +11,6 @@ namespace Core.Context;
 /// <para><b>fail-soft 是硬要求</b>：扫描失败、取消、格式化异常一律只打点后放行 ——
 /// 召回是锦上添花，任何情况下都不许拖累回合。</para>
 /// </summary>
-[Register(typeof(IPreparePreprocessMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePreprocessMiddleware {
     /// <summary>单轮最多注入的记忆条数（基准 ≤5）。</summary>
     internal const int MaxMemories = 5;

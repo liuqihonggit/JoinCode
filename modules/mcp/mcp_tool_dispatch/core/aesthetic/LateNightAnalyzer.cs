@@ -7,7 +7,6 @@ namespace McpToolRegistry;
 /// 用 CooldownService 去重（默认5分钟冷却），避免每次工具调用都刷屏
 /// 用 TimeProvider 注入时间，方便测试用 FakeTimeProvider 控制
 /// </summary>
-[Register(typeof(IAestheticAnalyzer), ServiceLifetime.Singleton)]
 public sealed class LateNightAnalyzer : IAestheticAnalyzer {
     private readonly TimeProvider _timeProvider;
     private readonly CooldownService _cooldown;

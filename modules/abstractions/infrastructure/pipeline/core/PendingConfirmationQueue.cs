@@ -7,7 +7,6 @@ namespace Infrastructure.Pipeline;
 /// 过期条目在下次访问时惰性清理（先完成等待再移除），不引入后台定时器线程。</para>
 /// <para>登记时对参数做脱敏与截断，票据会直接投影到 Web/TUI 界面，不能携带密钥或超长正文。</para>
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.IPendingConfirmationQueue), ServiceLifetime.Singleton)]
 public sealed partial class PendingConfirmationQueue : ServiceEntity, JoinCode.Abstractions.Interfaces.IPendingConfirmationQueue {
     /// <summary>默认票据有效期 — 覆盖一轮无人值守任务后在下次前台交互内可被看到。</summary>
     private static readonly TimeSpan DefaultTtl = TimeSpan.FromMinutes(30);

@@ -3,7 +3,6 @@ namespace Core.Bridge;
 /// <summary>
 /// Bridge 客户端托管服务 — 作为 IHostedService 管理 BridgeClient 生命周期，随宿主启动/停止
 /// </summary>
-[Register(typeof(IHostedService), ServiceLifetime.Singleton)]
 public sealed partial class BridgeClientHostedService : IHostedService, IAsyncDisposable {
     private readonly BridgeClient _bridgeClient;
     private readonly BridgeConfig _config;

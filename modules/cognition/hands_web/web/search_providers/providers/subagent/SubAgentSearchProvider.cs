@@ -6,7 +6,6 @@ namespace Services.Web;
 /// LLM 不可用时回退到正则提取链接。无 API key 依赖，仅依赖网络 + 可选 LLM。
 /// 优先级 999（最低，仅当所有其他供应商都失败时触发）。
 /// </summary>
-[Register(typeof(ISearchProvider), ServiceLifetime.Singleton)]
 public sealed partial class SubAgentSearchProvider : SearchProviderBase {
     private const string DuckDuckGoEndpoint = "https://html.duckduckgo.com/html/";
     private const int DefaultPriority = 999;

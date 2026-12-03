@@ -39,7 +39,6 @@ public sealed record InteractivePermissionParams {
 /// <summary>
 /// 交互式权限处理器 — 将权限询问推入队列并编排钩子、分类器、桥接回调的并行执行
 /// </summary>
-[Register(typeof(InteractiveHandler), ServiceLifetime.Singleton)]
 public sealed partial class InteractiveHandler : ServiceEntity {
     private readonly ILogger<InteractiveHandler>? _logger;
     private readonly IClockService _clock;

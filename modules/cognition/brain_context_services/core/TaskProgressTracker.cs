@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 任务进度追踪器 — 基于 ITodoService 追踪 TODO 表完成数，供循环检测判断任务是否真正推进
 /// </summary>
-[Register(typeof(ITaskProgressTracker), ServiceLifetime.Singleton)]
 public sealed partial class TaskProgressTracker : ServiceEntity, ITaskProgressTracker {
 
     /// <summary>

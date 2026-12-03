@@ -5,7 +5,6 @@ namespace Core.Context.Compact;
 /// 会话记忆压缩服务实现 — 对齐 TS sessionMemory.ts
 /// 基于持久化的会话记忆文件生成压缩摘要，避免丢失长期上下文
 /// </summary>
-[Register(typeof(ISessionMemoryCompactService), ServiceLifetime.Singleton)]
 public sealed partial class SessionMemoryCompactService : ServiceEntity, ISessionMemoryCompactService {
     private static readonly string SessionMemorySubdir = AppDataConstants.AppDataFolder;
     private const string SessionMemoryFileName = "session-memory.md";

@@ -10,11 +10,12 @@ using Microsoft.CodeAnalysis.Text;
 namespace PartCatalog.Generator;
 
 /// <summary>
-/// 零件目录生成器 — 把 <c>[NodeFactory]</c> 与 <c>[Register]</c> 聚合为静态零件目录
+/// 零件目录生成器 — 把 <c>[NodeFactory]</c> 节点与服务装配清单（<c>services/*.yaml</c>）聚合为静态零件目录
 /// （<c>IPartCatalog</c> 的编译期实现）。
 /// <para>
 /// ADR 0178 D1：装配此前有三份真相（DI 真装配 / 节点工厂 / 域内声明）。
 /// 本生成器把「实现侧」收敛成一份可枚举、可门禁比对的数据，YAML 继续做「组合侧」的唯一声明。
+/// ADR 0180：服务条目也来自 YAML（<c>id</c> + <c>type</c> + <c>lifetime</c>），类上不再有 <c>清单声明</c>。
 /// 静态清单：无反射、无运行期扫描，NativeAOT 友好。
 /// </para>
 /// <para>
@@ -31,7 +32,6 @@ namespace PartCatalog.Generator;
 [Generator]
 public sealed class PartCatalogGenerator : IIncrementalGenerator {
     private const string NodeFactoryAttributeFullName = "JoinCode.Abstractions.Attributes.NodeFactoryAttribute";
-    private const string RegisterAttributeFullName = "JoinCode.Abstractions.Attributes.RegisterAttribute";
     private const string RootManifestFileName = "root.yaml";
 
     /// <summary>服务装配清单的路径标记（ADR 0180：<c>resources/composition/services/*.yaml</c> 是服务零件的唯一声明）。</summary>
@@ -39,9 +39,6 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
 
     /// <summary>服务零件 ID 前缀。</summary>
     private const string ServicePartPrefix = "service/";
-
-    /// <summary>后台服务接口短名 — 它没有消费契约，零件 ID 用实现短名（ADR 0179）。</summary>
-    private const string HostedServiceShortName = "IHostedService";
 
     private static readonly DiagnosticDescriptor UnknownConsumerRule = new(
         "JCC4020",
@@ -127,30 +124,17 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
         if (contracts.Count == 0) return;
 
         var nodeFactoryAttr = compilation.GetTypeByMetadataName(NodeFactoryAttributeFullName);
-        var registerAttr = compilation.GetTypeByMetadataName(RegisterAttributeFullName);
-        if (nodeFactoryAttr is null && registerAttr is null) return;
+        if (nodeFactoryAttr is null && serviceFiles.IsDefaultOrEmpty) return;
 
         var assemblyName = compilation.AssemblyName ?? "CurrentAssembly";
         var scanCurrentOnly = compilation.Options.OutputKind == OutputKind.ConsoleApplication
             || IsCurrentAssemblyScope(compilation);
 
         var entries = new List<PartEntry>();
-        VisitNamespaces(compilation.GlobalNamespace, nodeFactoryAttr, registerAttr, entries, assemblyName, scanCurrentOnly);
+        VisitNamespaces(compilation.GlobalNamespace, nodeFactoryAttr, entries, assemblyName, scanCurrentOnly);
 
-        // 清单里的服务条目（ADR 0180）：同 (Id, TypeName) 与特性路径重复时由后面的去重吸收，
-        // 因此阶段 A 只升级部分 YAML 不会改变目录内容。
+        // 服务条目只来自清单（ADR 0180）：id/type/lifetime 都在 YAML 里，类上不再有 DI 声明。
         AppendServiceManifestEntries(compilation, entries, serviceFiles, scanCurrentOnly);
-
-        // 服务零件 ID 只表达「一个可开关的能力单元」（ADR 0179），与实现数量、所在程序集无关：
-        //  · 普通接口 → service/{接口短名}：多实现共享同一个开关，关掉接口 = 关掉该能力的全部实现；
-        //  · IHostedService 没有消费契约 → service/{实现短名}，与运行期 ServiceRegistrationGenerator 一致。
-        // 不做「多实现追加实现名」：那需要跨程序集的实现计数，运行期拿不到同一答案（历史分叉的根因）。
-        foreach (var entry in entries) {
-            if (entry.ServiceInterface is null) continue;
-            entry.Id = string.Equals(entry.ServiceInterface, HostedServiceShortName, StringComparison.Ordinal)
-                ? "service/" + entry.ServiceImplementation
-                : "service/" + entry.ServiceInterface;
-        }
 
         var ordered = entries
             .OrderBy(static e => e.Id, StringComparer.Ordinal)
@@ -180,7 +164,7 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
 
             if (!seen.Add(entry.Id) && entry.Consumer is not null) {
                 // 节点零件：同一 consumer:node 只能有一个实现，不同实现撞同一 ID 才是真冲突。
-                // 同一个实现类对同一接口重复 [Register]（容错写法）不算冲突，直接跳过重复条目。
+                // 同一个实现类对同一接口重复声明（容错写法）不算冲突，直接跳过重复条目。
                 if (!registeredTypes.TryGetValue(entry.Id, out var previous)) {
                     registeredTypes[entry.Id] = entry.TypeName;
                 } else if (!string.Equals(previous, entry.TypeName, StringComparison.Ordinal)) {
@@ -190,7 +174,7 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
             }
 
             // 服务零件：同一接口的多个实现共享一个开关 ID（ADR 0179），重复是设计而非冲突；
-            // 逐条产出明细，但同一实现重复 [Register] 只留一条，保证 (id, implementation) 唯一。
+            // 逐条产出明细，但同一实现重复声明只留一条，保证 (id, implementation) 唯一。
             if (entry.Consumer is null && !emittedServicePairs.Add((entry.Id, entry.TypeName))) continue;
 
             registeredTypes[entry.Id] = entry.TypeName;
@@ -309,13 +293,12 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
     private static void VisitNamespaces(
         INamespaceSymbol namespaceSymbol,
         INamedTypeSymbol? nodeFactoryAttr,
-        INamedTypeSymbol? registerAttr,
         List<PartEntry> results,
         string currentAssemblyName,
         bool filterByCurrentAssembly) {
         foreach (var member in namespaceSymbol.GetMembers()) {
             if (member is INamespaceSymbol childNamespace) {
-                VisitNamespaces(childNamespace, nodeFactoryAttr, registerAttr, results, currentAssemblyName, filterByCurrentAssembly);
+                VisitNamespaces(childNamespace, nodeFactoryAttr, results, currentAssemblyName, filterByCurrentAssembly);
                 continue;
             }
 
@@ -355,32 +338,6 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
                         nodeId: nodeId,
                         location: location));
                 }
-            }
-
-            if (registerAttr is null) continue;
-            foreach (var attr in typeSymbol.GetAttributes()) {
-                if (!SymbolEqualityComparer.Default.Equals(attr.AttributeClass, registerAttr)) continue;
-                if (attr.ConstructorArguments.Length < 2) continue;
-                if (attr.ConstructorArguments[0].Value is not INamedTypeSymbol iface) continue;
-
-                var lifetime = attr.ConstructorArguments[1].Value is int raw
-                    ? raw switch { 0 => "Singleton", 1 => "Scoped", 2 => "Transient", _ => "Singleton" }
-                    : "Singleton";
-
-                results.Add(new PartEntry(
-                    id: "", 
-                    typeName: typeName,
-                    typeSymbol: typeSymbol,
-                    factoryTypeName: null,
-                    lifetime: lifetime,
-                    sourceAssembly: assembly,
-                    sourceFile: Path.GetFileName(file),
-                    consumer: null,
-                    nodeId: null,
-                    location: location) {
-                    ServiceInterface = iface.Name,
-                    ServiceImplementation = typeSymbol.Name
-                });
             }
         }
     }
@@ -454,8 +411,6 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
         public string? NodeId { get; }
         public Location Location { get; }
         public string? Contract { get; set; }
-        public string? ServiceInterface { get; set; }
-        public string? ServiceImplementation { get; set; }
 
         public PartEntry(
             string id, string typeName, INamedTypeSymbol? typeSymbol, string? factoryTypeName,

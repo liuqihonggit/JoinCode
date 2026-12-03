@@ -4,7 +4,6 @@ namespace Tools.Handlers;
 /// 路径守卫 node — 独立公共对象，纯函数无依赖，提供路径格式检查。
 /// 任意工具可注入此 node 检查 UNC 路径、Notebook 路径、keyword-sections 路径、doctor 允许路径等。
 /// </summary>
-[Register(typeof(PathGuardNode), ServiceLifetime.Singleton)]
 public sealed class PathGuardNode {
     /// <summary>是否为 UNC 路径（以 \\ 或 // 开头）— 可能导致 NTLM 凭据泄露。</summary>
     /// <param name="filePath">文件路径</param>

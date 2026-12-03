@@ -5,7 +5,6 @@ namespace Infrastructure.IO;
 /// <para>对齐 TS 实现: 使用 FileMode.CreateNew 排他创建消除 TOCTOU 竞态</para>
 /// <para>预览在换行符处截断,保留可读结构</para>
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.LLM.Chat.IToolResultFileService), ServiceLifetime.Singleton)]
 public sealed partial class ToolResultFileService : ServiceEntity, JoinCode.Abstractions.LLM.Chat.IToolResultFileService {
     private readonly ILogger<ToolResultFileService>? _logger;
     private readonly IFileSystem _fs;

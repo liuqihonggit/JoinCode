@@ -4,7 +4,6 @@ namespace Core.Prompts.Utils;
 /// <summary>
 /// 同义词映射表 — 将用户输入的同义词归一化到标准键，支持大小写不敏感查找。
 /// </summary>
-[Register(typeof(ISynonymMap), ServiceLifetime.Singleton)]
 public sealed partial class SynonymMap : ServiceEntity, ISynonymMap {
     private readonly FrozenDictionary<string, string> _map;
 

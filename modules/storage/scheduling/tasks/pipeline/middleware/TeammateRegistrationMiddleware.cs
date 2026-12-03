@@ -4,7 +4,6 @@ namespace Core.Scheduling.Tasks;
 /// <summary>
 /// Teammate 注册中间件 — 向消息邮箱注册 Teammate、启动邮箱轮询并建立 Teammate 运行时状态
 /// </summary>
-[Register(typeof(ITeammateExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class TeammateRegistrationMiddleware : ServiceEntity, ITeammateExecutionMiddleware {
 
     /// <summary>

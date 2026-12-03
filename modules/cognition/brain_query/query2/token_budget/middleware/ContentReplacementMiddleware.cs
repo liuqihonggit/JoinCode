@@ -3,7 +3,6 @@ namespace Core.Query;
 /// <summary>
 /// 内容替换中间件 — 工具调用结果处理时执行内容替换和预算检查
 /// </summary>
-[Register(typeof(IQueryMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ContentReplacementMiddleware : ServiceEntity, IQueryMiddleware {
     /// <summary>
     /// 构造函数 — 注入内容替换服务（可选）

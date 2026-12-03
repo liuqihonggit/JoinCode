@@ -92,7 +92,6 @@ public interface IQueryStateTransitions {
 /// <summary>
 /// 查询状态转换器实现 — 基于状态机 + 转换表管理状态流转
 /// </summary>
-[Register(typeof(IQueryStateTransitions), ServiceLifetime.Singleton)]
 public sealed partial class QueryStateTransitions : ServiceEntity, IQueryStateTransitions {
     private static readonly FrozenDictionary<QueryState, FrozenSet<QueryState>> TransitionTable = CreateTransitionTable();
 

@@ -6,7 +6,6 @@ namespace Core.Context;
 /// 此格式为某些模型不支持 function calling 协议时在 content 里的 fallback 输出，
 /// 或模型异常输出时（如 CodeArts AI 输出 &lt;parameter name="newString"&gt;0）的防御性解析。
 /// </summary>
-[Register(typeof(ITextToolCallParser), ServiceLifetime.Singleton)]
 public sealed class AntmlToolCallParser : ITextToolCallParser {
     private static readonly Regex AntmlInvokeRegex = new(
         @"<antml:invoke\s+name=""([^""]+)"">\s*(.*?)\s*</antml:invoke>",

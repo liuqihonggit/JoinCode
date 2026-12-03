@@ -3,7 +3,6 @@ namespace Infrastructure.Pipeline;
 /// <summary>
 /// 代理通知队列实现 — 子代理完成后入队通知，主代理或父代理出队消费
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.IAgentNotificationQueue), ServiceLifetime.Singleton)]
 public sealed partial class AgentNotificationQueue : ServiceEntity, JoinCode.Abstractions.Interfaces.IAgentNotificationQueue {
     private const string MainBucketKey = "\0main";
 

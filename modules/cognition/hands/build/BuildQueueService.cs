@@ -18,7 +18,6 @@ internal sealed record BuildCompletedCmd(BuildQueueEntry Entry, BuildQueueResult
 /// <para>Actor 模型：内部组合 BuildQueueActor（ActorBase），命令串行化，构建执行 fire-and-forget + 回投。</para>
 /// <para>竞态消除：CancelAsync 通过 Tell 投递，不再直接修改 entry.Status。GetStatus 用 Volatile.Read 快照。</para>
 /// </summary>
-[Register(typeof(IBuildQueueService), ServiceLifetime.Singleton)]
 public sealed partial class BuildQueueService : BuildQueueBase {
     private readonly ISystemActuatorRegistry _actuatorRegistry;
     private readonly IFileSystem _fs;

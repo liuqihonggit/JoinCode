@@ -4,7 +4,6 @@ namespace Tools;
 /// <summary>
 /// 本地工具注册表，提供工具的注册、注销、查询与执行能力，并维护按工具种类和分组的多级索引。
 /// </summary>
-[Register(typeof(IToolRegistry), ServiceLifetime.Singleton)]
 public sealed partial class LocalToolRegistry : IToolRegistry {
     private readonly ConcurrentDictionary<string, IToolHandler> _tools = new();
     private readonly ConcurrentDictionary<ToolKind, ConcurrentDictionary<string, IToolHandler>> _kindIndex = new();

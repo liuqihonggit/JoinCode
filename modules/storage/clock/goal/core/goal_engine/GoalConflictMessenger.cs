@@ -4,7 +4,6 @@ namespace Core.Goal;
 /// <summary>
 /// 节点间冲突消息队列 — 每节点独立 Channel，非阻塞入队/拉取。
 /// </summary>
-[Register(typeof(IGoalConflictMessenger), ServiceLifetime.Singleton)]
 public sealed partial class GoalConflictMessenger : ServiceEntity, IGoalConflictMessenger {
     private ImmutableHamT<string, Channel<ConflictMessage>> _channels = ImmutableHamT<string, Channel<ConflictMessage>>.Empty.WithComparers(StringComparer.Ordinal);
 

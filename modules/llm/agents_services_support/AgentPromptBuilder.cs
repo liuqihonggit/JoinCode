@@ -3,7 +3,6 @@ namespace Core.Agents;
 /// <summary>
 /// 代理系统提示词构建器 — 根据代理定义、上下文、团队信息组装系统提示词
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.Interfaces.IAgentPromptBuilder), ServiceLifetime.Singleton)]
 public sealed partial class AgentPromptBuilder : ServiceEntity, JoinCode.Abstractions.Interfaces.IAgentPromptBuilder {
 
     private const string SubAgentSystemMessageTemplate = "你是一个专业的助手，正在执行以下任务: {0}";

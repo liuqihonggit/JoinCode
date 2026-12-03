@@ -5,7 +5,6 @@ namespace Core.Configuration;
 /// <para>对齐 ADR 0101: 消除并发应用设置变更的竞态,MiddlewarePipeline 由 Consumer 线程独占执行。</para>
 /// <para>死循环防护: ConfigChangeNotifier.MarkInternalWrite 抑制自身写入的文件变更事件,不触发 OnConfigChanged。</para>
 /// </summary>
-[Register(typeof(ISettingsChangeApplier), ServiceLifetime.Singleton)]
 public sealed partial class SettingsChangeApplier : ActorBase<SettingsChangeApplier.SettingsChangeCommand, Unit>, ISettingsChangeApplier {
     private readonly IConfigChangeNotifier _configChangeNotifier;
     private readonly MiddlewarePipeline<SettingsContext> _pipeline;

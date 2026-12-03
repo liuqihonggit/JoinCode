@@ -35,8 +35,6 @@ public sealed partial class PluginCommandDefinition {
 /// <summary>
 /// 插件命令注册表 — 基于 MapRegistry 实现，支持命令注册、注销、别名和遥测
 /// </summary>
-[Register(typeof(MapRegistry<string, PluginCommandDefinition>), ServiceLifetime.Singleton)]
-[Register(typeof(IPluginCommandRegistry), ServiceLifetime.Singleton)]
 public sealed partial class PluginCommandRegistry : MapRegistry<string, PluginCommandDefinition>, IPluginCommandRegistry {
     private readonly ILogger<PluginCommandRegistry>? _logger;
     private readonly ITelemetryService? _telemetryService;

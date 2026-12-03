@@ -3,7 +3,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 会话恢复中间件 — 处理 --continue 与 --session-id 参数,从指针或 API 恢复会话上下文
 /// </summary>
-[Register(typeof(IBridgeRunMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class RunResumeMiddleware : ServiceEntity, IBridgeRunMiddleware {
 
     /// <summary>

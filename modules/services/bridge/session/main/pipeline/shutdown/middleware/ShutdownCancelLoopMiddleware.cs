@@ -5,7 +5,6 @@ namespace Core.Bridge;
 /// 关闭管道中间件 — 取消 Bridge 主循环并注销键盘监听
 /// 取消 LoopCts → 等待 LoopTask 退出 → 调用下一中间件
 /// </summary>
-[Register(typeof(IShutdownMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ShutdownCancelLoopMiddleware : ServiceEntity, IShutdownMiddleware {
     /// <summary>
     /// 构造 ShutdownCancelLoopMiddleware

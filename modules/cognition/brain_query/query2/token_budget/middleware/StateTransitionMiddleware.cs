@@ -3,7 +3,6 @@ namespace Core.Query;
 /// <summary>
 /// 状态转换中间件 — 查询开始前和完成后转换查询状态
 /// </summary>
-[Register(typeof(IQueryMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class StateTransitionMiddleware : ServiceEntity, IQueryMiddleware {
     /// <summary>
     /// 构造函数 — 注入查询状态转换器（可选）

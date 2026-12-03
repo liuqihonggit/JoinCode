@@ -5,7 +5,6 @@ namespace JoinCode.Adapters;
 /// 输入通过 ReplLoopStep 的 readTask 单通道路由，避免 stdin 竞争。
 /// 只返回用户选择；批准副作用由 <c>PermissionAwareToolExecutor</c> 独占（TASK161）。
 /// </summary>
-[Register(typeof(IPermissionConfirmationHandler), ServiceLifetime.Singleton)]
 public sealed class CliPermissionConfirmationHandler : IPermissionConfirmationHandler {
     private readonly IConfirmationGate? _confirmationGate;
 

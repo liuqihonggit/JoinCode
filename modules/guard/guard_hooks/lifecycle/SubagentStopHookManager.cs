@@ -4,7 +4,6 @@ namespace Core.Hooks.Lifecycle;
 /// 子代理停止 Hook 管理器实现 — 在子代理停止前执行 SubagentStop Hook,支持阻止释放
 /// 带 60 秒超时保护,超时后自动放行避免阻塞释放
 /// </summary>
-[Register(typeof(ISubagentStopHookManager), ServiceLifetime.Singleton)]
 public sealed partial class SubagentStopHookManager : ServiceEntity, ISubagentStopHookManager {
     private readonly IHookOrchestrator _orchestrator;
     private readonly ILogger<SubagentStopHookManager>? _logger;

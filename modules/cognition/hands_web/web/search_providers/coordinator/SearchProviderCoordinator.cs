@@ -5,7 +5,6 @@ namespace Services.Web;
 /// 第一个 <see cref="SearchProviderResult.Success"/> 即返回；全失败时聚合错误消息。
 /// 纵深防御：兜底供应商（<see cref="SubAgentSearchProvider"/>，Priority=999，IsAvailable 永真）保证最后防线。
 /// </summary>
-[Register(typeof(ISearchProviderCoordinator), ServiceLifetime.Singleton)]
 public sealed partial class SearchProviderCoordinator : ServiceEntity, ISearchProviderCoordinator {
     private readonly ImmutableArray<ISearchProvider> _orderedProviders;
     private readonly ITelemetryService? _telemetryService;

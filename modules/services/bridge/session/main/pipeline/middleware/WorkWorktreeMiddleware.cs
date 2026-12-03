@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 工作项 worktree 中间件 — 在 Worktree 模式下为会话创建独立工作树
 /// </summary>
-[Register(typeof(IHandleWorkMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorkWorktreeMiddleware : ServiceEntity, IHandleWorkMiddleware {
 
     /// <summary>

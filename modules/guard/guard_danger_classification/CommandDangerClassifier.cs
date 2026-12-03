@@ -4,7 +4,6 @@ namespace Core.Security.DangerClassification;
 /// 命令危险分类器实现 — 统一的命令危险分级入口，使用 DangerousCommandCatalog 作为唯一数据源
 /// 替代原 DestructiveCommandDetector 的检测逻辑，以 CommandDangerLevel 作为权限决策的唯一依据
 /// </summary>
-[Register(typeof(ICommandDangerClassifier), ServiceLifetime.Singleton)]
 public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDangerClassifier {
     /// <summary>
     /// 分类信号 — 单个检查层产出的危险等级+风险类型+详情

@@ -14,7 +14,7 @@ public static partial class ServiceRegistration {
 
         // LocalToolRegistry, RemoteClientManager, ToolCacheManager, McpToolSyncBridge,
         // PermissionAwareToolExecutor, IMcpToolRegistry (ToolRegistryAdapter),
-        // IElicitationHandler (InteractiveElicitationHandler) — [Register] 自动注册
+        // IElicitationHandler (InteractiveElicitationHandler) — 由清单声明驱动注册
         // 直接调用本程序集生成的 AddMcpToolDispatchSingletons()（包含所有组件的 ToolHandler），
         // 而非 McpToolDispatch 程序集的 AddMcpToolDispatch()（仅含 McpToolDispatch 项目的 7 个 Handler）。
         GeneratedToolHandlerRegistration_JoinCode_Composition.AddMcpToolDispatchSingletons(services);
@@ -59,9 +59,9 @@ public static partial class ServiceRegistration {
         // MiddlewarePipeline<AgentToolContext> — 数据驱动组装（AddDataDrivenPipelines 注册）
         // MiddlewarePipeline<ToolExecutionContext> — 数据驱动组装（AddDataDrivenPipelines 注册）
 
-        // IToolExecutionGateway — [Register(typeof(IToolExecutionGateway), ServiceLifetime.Singleton)] 自动注册（PermissionAwareToolExecutor）
-        // IToolCategoryProvider — [Register] 自动注册（GeneratedToolCategoryProvider）
-        // PromptConfig — [Register] 自动注册（DI 构造函数接收 IToolCategoryProvider）
+        // IToolExecutionGateway — 由清单声明驱动注册（PermissionAwareToolExecutor）
+        // IToolCategoryProvider — 由清单声明驱动注册（GeneratedToolCategoryProvider）
+        // PromptConfig — 由清单声明驱动注册（DI 构造函数接收 IToolCategoryProvider）
 
         return services;
     }

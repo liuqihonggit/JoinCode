@@ -4,8 +4,6 @@ namespace Core.Configuration.Remote;
 /// <summary>
 /// 远程托管设置服务 — 从远程端点拉取托管设置，提供本地与远程设置合并、变更通知能力
 /// </summary>
-[Register(typeof(RemoteCacheRefreshServiceBase<ManagedSetting>), ServiceLifetime.Singleton)]
-[Register(typeof(IRemoteSettingsService), ServiceLifetime.Singleton)]
 public sealed partial class RemoteManagedSettingsService : RemoteCacheRefreshServiceBase<ManagedSetting>, IRemoteSettingsService {
     private static readonly RemoteSettingsJsonContext JsonContext = RemoteSettingsJsonContext.Default;
 

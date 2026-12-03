@@ -14,7 +14,6 @@ public interface ILspPassiveFeedback {
 /// <summary>
 /// LSP 被动反馈实现 — 处理 textDocument/publishDiagnostics 通知和 workspace/configuration 请求
 /// </summary>
-[Register(typeof(ILspPassiveFeedback), ServiceLifetime.Singleton)]
 public sealed partial class LspPassiveFeedback : ServiceEntity, ILspPassiveFeedback {
 
     /// <summary>

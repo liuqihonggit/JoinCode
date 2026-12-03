@@ -5,7 +5,6 @@ namespace Core.Bridge.Init.V1;
 /// V1 Perpetual 模式: 验证已有会话是否存活 — 对齐 TS 端: getBridgeSession
 /// best-effort: 验证失败不阻塞主流程
 /// </summary>
-[Register(typeof(IMiddleware<V1BridgeInitContext>), ServiceLifetime.Singleton)]
 internal sealed partial class V1PerpetualSessionValidationMiddleware : ServiceEntity, IMiddleware<V1BridgeInitContext> {
     /// <summary>错误行为策略 — 验证失败不阻塞主流程，继续执行后续中间件</summary>
     public ErrorBehavior OnError => ErrorBehavior.Continue;

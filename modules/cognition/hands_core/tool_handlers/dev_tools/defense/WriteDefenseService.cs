@@ -5,7 +5,6 @@ namespace Tools.Handlers;
 /// 一切皆为 node/插件（ADR 0104）：每个 node 是独立公共对象，可被任意工具注入使用。
 /// 本服务职责：① 注入 node ② 将 node 的 string? error 包装为 ToolResult + 诊断 ③ 提供 Begin() 入口。
 /// </summary>
-[Register(typeof(WriteDefenseService), ServiceLifetime.Singleton)]
 public sealed class WriteDefenseService {
     private readonly SecretGuardNode _secretGuard;
     private readonly FileBackupNode _backupNode;

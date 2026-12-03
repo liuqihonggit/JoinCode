@@ -3,7 +3,6 @@ namespace JoinCode.Dream.Pipeline;
 /// <summary>
 /// Dream 提示构建中间件 — 构建系统提示与用户提示,用于 Dream 整合阶段
 /// </summary>
-[Register(typeof(IDreamMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DreamPromptBuildMiddleware : ServiceEntity, IDreamMiddleware {
     /// <summary>
     /// 执行中间件 — 构建系统/用户提示并填充上下文,然后调用后续中间件

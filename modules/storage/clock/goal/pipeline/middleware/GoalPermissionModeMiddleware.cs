@@ -4,7 +4,6 @@ namespace Core.Goal;
 /// <summary>
 /// 权限模式中间件 — Start 时切换 Unattended（后台 Goal 不弹 ask），Clear/MarkCompleted/MarkUnmet 时恢复
 /// </summary>
-[Register(typeof(IGoalLifecycleMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class GoalPermissionModeMiddleware : ServiceEntity, IGoalLifecycleMiddleware {
 
     /// <summary>

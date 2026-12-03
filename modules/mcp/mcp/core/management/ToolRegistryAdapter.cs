@@ -3,7 +3,6 @@ namespace McpToolRegistry;
 /// <summary>
 /// MCP 工具注册表适配器 — 桥接 IToolRegistry 与 RemoteClientManager，实现 IMcpToolRegistry
 /// </summary>
-[Register(typeof(IMcpToolRegistry), ServiceLifetime.Singleton)]
 public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     private readonly IToolRegistry _toolRegistry;
     private readonly RemoteClientManager _remoteClientManager;

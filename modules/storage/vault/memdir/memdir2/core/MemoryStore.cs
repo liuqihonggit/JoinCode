@@ -4,7 +4,6 @@ namespace Core.Memdir;
 /// <summary>
 /// 内存存储 - 持久化记忆管理
 /// </summary>
-[Register(typeof(MemoryStore), ServiceLifetime.Singleton)]
 public sealed partial class MemoryStore : ServiceEntity, IDisposable {
     private ImmutableHamT<string, MemoryEntry> _memories = ImmutableHamT<string, MemoryEntry>.Empty;
     private readonly string _storagePath;

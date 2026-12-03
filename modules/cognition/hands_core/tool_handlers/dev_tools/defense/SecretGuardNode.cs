@@ -5,7 +5,6 @@ namespace Tools.Handlers;
 /// 任意工具（文件写入、命令执行等）可注入此 node 检测内容是否包含团队密钥。
 /// 返回 null 表示安全，返回错误消息表示检测到密钥。
 /// </summary>
-[Register(typeof(SecretGuardNode), ServiceLifetime.Singleton)]
 public sealed class SecretGuardNode {
     private readonly ITeamMemSecretGuard? _guard;
     private readonly ILogger<SecretGuardNode>? _logger;

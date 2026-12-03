@@ -3,7 +3,6 @@ namespace JoinCode.Cli;
 /// <summary>
 /// Vim 引擎 — CLI 简化版存根，提供基本模式切换但无完整 Vim 键绑定
 /// </summary>
-[Register(typeof(IVimEngine), ServiceLifetime.Singleton)]
 public sealed partial class VimEngine : ServiceEntity, IVimEngine {
     /// <summary>当前 Vim 模式</summary>
     public VimMode CurrentMode { get; private set; }

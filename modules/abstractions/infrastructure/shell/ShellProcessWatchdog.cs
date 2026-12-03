@@ -24,7 +24,6 @@ public sealed record ShellSystemResumedCmd : IShellWatchdogCommand;
 /// <para>Timer 周期检查改为 TrySend(ShellCheckAllTickCmd) 自消息，Consumer 串行处理。</para>
 /// <para>系统唤醒通知改为 TrySend(ShellSystemResumedCmd)，Consumer 内部延迟 2s 后检查。</para>
 /// </summary>
-[Register(typeof(IShellProcessWatchdog), ServiceLifetime.Singleton)]
 public sealed class ShellProcessWatchdog : ActorBase<IShellWatchdogCommand, Unit>, IShellProcessWatchdog {
     private readonly ActorTimers<IShellWatchdogCommand> _timers;
     private readonly ILogger? _logger;

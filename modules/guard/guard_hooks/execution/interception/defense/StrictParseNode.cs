@@ -7,7 +7,6 @@ namespace Core.Hooks.Execution.Interception.Defense;
 /// MTP 扰动可能丢字符导致引号不配对，如 <c>echo "hello >nul</c>（丢了一个引号）。
 /// </para>
 /// </summary>
-[Register(typeof(StrictParseNode), ServiceLifetime.Singleton)]
 public sealed class StrictParseNode {
     /// <summary>
     /// 检测命令中是否有未闭合的引号。

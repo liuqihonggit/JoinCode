@@ -6,7 +6,6 @@ namespace Tools.Shell;
 /// 冲突处理: 用户显式传入 timeout 不足时，直接返回 Error 给 AI（不抛异常给软件）
 /// 位置: ShellSearchTimeoutMiddleware 之后、AbsoluteTimeoutMiddleware 之前
 /// </summary>
-[Register(typeof(IShellMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ShellTimeoutKeywordMiddleware : ServiceEntity, IShellMiddleware {
     private readonly ShellExecutionConfig _config;
     private readonly ILogger<ShellTimeoutKeywordMiddleware>? _logger;

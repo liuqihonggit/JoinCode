@@ -63,8 +63,6 @@ public abstract class ToolGroupNodeBase : IToolGroupNode {
 }
 
 /// <summary>子代理与 worktree 管理组节点。</summary>
-[Register(typeof(AgentToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class AgentToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -75,8 +73,6 @@ public sealed class AgentToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>notebook 与代码工作流组节点。</summary>
-[Register(typeof(CodeToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class CodeToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -87,8 +83,6 @@ public sealed class CodeToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>文件读写与编辑组节点。</summary>
-[Register(typeof(FileToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class FileToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -99,8 +93,6 @@ public sealed class FileToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>git 操作组节点。</summary>
-[Register(typeof(GitToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class GitToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -111,8 +103,6 @@ public sealed class GitToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>GitHub 全量操作组节点。</summary>
-[Register(typeof(GithubToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class GithubToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -123,8 +113,6 @@ public sealed class GithubToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>MCP 连接与配置组节点。</summary>
-[Register(typeof(McpToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class McpToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -135,8 +123,6 @@ public sealed class McpToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>桌面自动化与图像处理组节点。</summary>
-[Register(typeof(MediaToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class MediaToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -147,8 +133,6 @@ public sealed class MediaToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>文件与符号搜索组节点。</summary>
-[Register(typeof(SearchToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class SearchToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -159,8 +143,6 @@ public sealed class SearchToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>shell 命令组节点。</summary>
-[Register(typeof(ShellToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class ShellToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -171,8 +153,6 @@ public sealed class ShellToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>斜杠命令组节点。</summary>
-[Register(typeof(SlashToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class SlashToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -183,8 +163,6 @@ public sealed class SlashToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>系统与进程组节点。</summary>
-[Register(typeof(SystemToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class SystemToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -195,8 +173,6 @@ public sealed class SystemToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>工具自省与基础工具组节点。</summary>
-[Register(typeof(ToolsToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class ToolsToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>
@@ -207,8 +183,6 @@ public sealed class ToolsToolGroupNode : ToolGroupNodeBase {
 }
 
 /// <summary>web 抓取与检索组节点。</summary>
-[Register(typeof(WebToolGroupNode), ServiceLifetime.Singleton)]
-[Register(typeof(IToolGroupNode), ServiceLifetime.Singleton)]
 [NodeFactory(ToolGroupNodes.ConsumerId, Id)]
 public sealed class WebToolGroupNode : ToolGroupNodeBase {
     /// <summary>节点 ID。</summary>

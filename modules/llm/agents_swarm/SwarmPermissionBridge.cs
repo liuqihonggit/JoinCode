@@ -119,7 +119,6 @@ public sealed partial class PermissionSyncEventArgs : EventArgs {
 }
 
 /// <summary>Swarm 权限桥 — 在 Swarm 协调层与权限管理器之间同步权限状态，处理权限变更事件与跨代理权限传播</summary>
-[Register(typeof(ISwarmPermissionBridge), ServiceLifetime.Singleton)]
 public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermissionBridge, IDisposable {
     private readonly IMailbox _messageBroker;
     private readonly IAgentPermissionManager _permissionManager;

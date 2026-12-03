@@ -27,13 +27,15 @@
 - [x] 校验：`services = 830`、`distinctIds = 569`、`Verify-PartCatalog.py` / `Verify-ServiceClassification.py` / `Verify-Capabilities.py` 绿
 - [x] 3 处「同一实现向两个同名接口注册」用 `service:` 补显式条目（Voice/Vcr/SkillSearch）
 
-### C. 删特性
+### C. 删特性 ✅
 
-- [ ] 脚本删除 799 个文件里的 953 处 `[Register(...)]`
-- [ ] 删 `ServiceRegistrationGenerator` 服务扫描分支（保留 `[RegisterOptions]`）
-- [ ] 删 `PartCatalogGenerator` 的 `[Register]` 扫描分支
-- [ ] `RegisterAttribute` 移到 `.xxx/`（禁止直接删除文件）
-- [ ] `Verify-ServiceClassification.py` 口径改为「清单条目 = 目录服务数」，基线 830
+- [x] 脚本删除 799 个文件里的 953 处 `[Register(...)]`
+- [x] 删 `ServiceRegistrationGenerator` 服务扫描分支（保留 `[RegisterOptions]`）
+- [x] 删 `PartCatalogGenerator` 的 `[Register]` 扫描分支
+- [x] `RegisterAttribute` 移到 `.xxx/`（`ServiceLifetime` 拆到独立文件保留）
+- [x] `Verify-ServiceClassification.py` 口径改为「目录服务全覆盖 + 声明条目只增不减」，基线 917
+- [x] 发现并补齐 Composition 闭包外的宿主服务：`services/cli.yaml`（60 条）、`services/engine.yaml`（24 条）
+- [x] `Verify-PartCatalog.py` / 运行期 `ValidateAgainstCatalog` 对「带 type 的条目」放行（编译期已校验）
 
 ### D. 总验收
 

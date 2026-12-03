@@ -3,7 +3,6 @@ namespace IO.Services;
 /// <summary>
 /// 伙伴精灵服务 — 基于用户 ID 确定性生成专属伙伴（物种/稀有度/外观），结果按用户缓存
 /// </summary>
-[Register(typeof(IBuddyService), ServiceLifetime.Singleton)]
 public sealed partial class BuddyService : ServiceEntity, IBuddyService {
     private static readonly string[] Species = new[] { "duck", "goose", "blob", "cat", "dragon", "octopus", "owl", "penguin", "turtle", "snail", "ghost", "axolotl", "capybara", "cactus", "robot", "rabbit", "mushroom", "chonk" };
     private static readonly string[] Eyes = new[] { "·", "✦", "×", "◉", "@", "°" };

@@ -34,7 +34,6 @@ public sealed partial class StopHookResult {
 /// <summary>
 /// Stop Hook 管理器实现 — 通过 IHookOrchestrator 执行 Stop Hook,支持阻止停止
 /// </summary>
-[Register(typeof(IStopHookManager), ServiceLifetime.Singleton)]
 public sealed partial class StopHookManager : ServiceEntity, IStopHookManager {
     private readonly IHookOrchestrator _orchestrator;
     private readonly ILogger<StopHookManager>? _logger;

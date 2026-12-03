@@ -61,9 +61,9 @@ public static partial class ServiceRegistration {
         sw?.Stop();
         // IMcpSkillProvider, ISkillDiscoveryService, SkillDiscoveryOptions, SkillOptions,
         // ISkillService, ISkillMiddleware, ICodeService, IPermissionHookExecutor,
-        // IPermissionLogger, IPluginSkillBridge — [Register] 自动注册
+        // IPermissionLogger, IPluginSkillBridge — 由清单声明驱动注册
         // Code 中间件管道 — [RegisterMiddleware] + 生成器自动注册
-        // WebFetchCache, BinaryContentStorage, DomainBlocklistChecker, Web 中间件 — [Register] + [RegisterMiddleware] 自动注册
+        // WebFetchCache, BinaryContentStorage, DomainBlocklistChecker, Web 中间件 — 清单声明 + [RegisterMiddleware] 自动注册
         sw = PerfTimer.Start("    AddBridgeServices");
         services.AddBridgeServices();
         sw?.Stop();
@@ -79,8 +79,8 @@ public static partial class ServiceRegistration {
         sw = PerfTimer.Start("    AddBrainPipelines");
         services.AddBrainPipelines();
         sw?.Stop();
-        // IInteractiveService, IPlanModeManager, IPlanService — [Register] 自动注册
-        // ICacheService, IUserInteractionService — [Register] 自动注册
+        // IInteractiveService, IPlanModeManager, IPlanService — 由清单声明驱动注册
+        // ICacheService, IUserInteractionService — 由清单声明驱动注册
         sw = PerfTimer.Start("    AddVaultServices");
         services.AddVaultServices();
         sw?.Stop();
@@ -169,7 +169,7 @@ public static partial class ServiceRegistration {
         services.AddKernelWithPlugins(config);
         sw?.Stop();
 
-        // IQueryEngine — [Register] 自动注册（QueryEngine），无需手动 RegisterAiServices
+        // IQueryEngine — 由清单声明驱动注册（QueryEngine），无需手动 RegisterAiServices
         sw = PerfTimer.Start("    AddReleaseModeAgentServices");
         services.AddReleaseModeAgentServices();
         sw?.Stop();

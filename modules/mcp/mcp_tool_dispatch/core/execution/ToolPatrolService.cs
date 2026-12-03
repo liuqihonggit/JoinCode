@@ -6,8 +6,6 @@ namespace McpToolDispatch;
 /// <para>对齐 AGENTS.md PeriodicTimer 模式：volatile bool _stopping + _timer.Dispose()，
 /// 避免 CTS Dispose 竞态。释放函数禁止超时（StopAsync 直接 await loop，无超时）。</para>
 /// </summary>
-[Register(typeof(IToolPatrolService), ServiceLifetime.Singleton)]
-[Register(typeof(IHostedService), ServiceLifetime.Singleton)]
 public sealed class ToolPatrolService : IToolPatrolService, IHostedService, IAsyncDisposable {
     private readonly IToolPatrolEngine _engine;
     private readonly TimeSpan _interval;

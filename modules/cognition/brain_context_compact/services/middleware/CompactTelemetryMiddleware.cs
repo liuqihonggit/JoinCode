@@ -3,7 +3,6 @@ namespace Core.Context.Compact;
 /// <summary>
 /// 压缩遥测中间件 — 在管道执行完毕后记录压缩操作计数
 /// </summary>
-[Register(typeof(ICompactMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class CompactTelemetryMiddleware : ServiceEntity, ICompactMiddleware {
     private readonly ITelemetryService? _telemetryService;
 

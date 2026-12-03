@@ -4,7 +4,6 @@ namespace Core.Bridge.Init.V2;
 /// <summary>
 /// V2 获取 bridge 凭证 — 对齐 TS 端: fetchRemoteCredentials
 /// </summary>
-[Register(typeof(IMiddleware<V2BridgeInitContext>), ServiceLifetime.Singleton)]
 internal sealed partial class V2CredentialsMiddleware : ServiceEntity, IMiddleware<V2BridgeInitContext> {
 
     /// <summary>

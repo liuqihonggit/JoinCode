@@ -6,7 +6,6 @@ namespace JoinCode.Hands.Desktop;
 /// <para>配置联动：注入 <see cref="IConfigurationService"/> 读取 <c>windowShakeEnabled</c> 配置项，</para>
 /// <para>启动时后台读取初始值，监听 <see cref="IConfigurationService.SettingChanged"/> 事件热更新。</para>
 /// </summary>
-[Register(typeof(IWindowShakeCoordinator), ServiceLifetime.Singleton)]
 public sealed class WindowShakeCoordinator : ServiceEntity, IWindowShakeCoordinator {
     /// <summary>
     /// 上次震动的 <see cref="Environment.TickCount64"/> — Interlocked 保证原子读写。

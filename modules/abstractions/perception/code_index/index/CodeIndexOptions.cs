@@ -1,6 +1,5 @@
 namespace JoinCode.Abstractions.CodeIndex;
 
-[Register(typeof(CodeIndexOptions), ServiceLifetime.Singleton)]
 public sealed record CodeIndexOptions {
     /// <summary>获取工作区根路径。</summary>
     public string WorkspaceRoot { get; init; } = Environment.CurrentDirectory;

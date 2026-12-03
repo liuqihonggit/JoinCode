@@ -6,7 +6,6 @@ namespace Services.Web;
 /// FetchAsync 优先尝试 IWebFetchProvider 供应商（如 DeepSeek Fetch），全失败回退到中间件管道
 /// SearchAsync 直接实现
 /// </summary>
-[Register(typeof(IWebService), ServiceLifetime.Singleton)]
 public sealed partial class WebService : ServiceEntity, IWebService {
     private readonly MiddlewarePipeline<WebContext> _pipeline;
     private readonly IWebFetchCache _cache;

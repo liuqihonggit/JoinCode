@@ -4,7 +4,6 @@ namespace JoinCode.Pipe;
 /// <summary>
 /// 桥接心跳服务 — 定期发送 ping，监控 pong 响应，超时触发事件并支持恢复通知
 /// </summary>
-[Register(typeof(BridgeHeartbeatService), ServiceLifetime.Singleton)]
 public sealed partial class BridgeHeartbeatService : ServiceEntity {
     private readonly TimeSpan _interval;
     private readonly TimeSpan _timeout;

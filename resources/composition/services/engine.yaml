@@ -1,0 +1,54 @@
+# 服务零件分类 — engine
+# 范围: engine 程序集自注册的服务（不在 Composition 闭包内，零件目录不收录，仅驱动 DI 注册）
+# 纪律: 条目携带实现类型；ID 规则见 ADR 0179 / 0180
+schema: 1
+default: enabled
+parts:
+  - id: service/IAssistantModeService
+    type: IO.Services.AssistantModeService
+  - id: service/IBuddyService
+    type: IO.Services.BuddyService
+  - id: service/IClipboardService
+    type: IO.Services.ClipboardService
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.AgentDisposeTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.ChatAdminTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.ChatInitTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.ChatTelemetryPostHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.CodeTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.CompactTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.DreamTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.ForkTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.PermissionCheckTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.PreprocessTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.QueryTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.SettingsTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.ShellTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.SkillTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.UnifiedSpawnTelemetryHook
+  - id: service/IPipelinePostHook
+    type: JoinCode.App.Middlewares.WebTelemetryHook
+  - id: service/IPipelinePreHook
+    type: JoinCode.App.Middlewares.ChatTelemetryPreHook
+  - id: service/IProactiveStateService
+    type: IO.Services.ProactiveStateService
+  - id: service/ISessionStartHookState
+    type: JoinCode.Adapters.SessionStartHookState
+  - id: service/IStickerService
+    type: IO.Services.StickerService
+  - id: service/ITrustFolderManager
+    type: JoinCode.Cli.TrustFolderManager

@@ -42,7 +42,6 @@ public sealed record PerturbationReport(
 /// 连续 N 次偏差 → 触发自适应开关（自动启用 AntiCharLossConfirm 模式）。
 /// </para>
 /// </summary>
-[Register(typeof(MtpPerturbationNode), ServiceLifetime.Singleton)]
 public sealed class MtpPerturbationNode {
     private const int MaxRecords = 100;
     private const int AnomalyThreshold = 3;

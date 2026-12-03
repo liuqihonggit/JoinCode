@@ -5,7 +5,6 @@ namespace JoinCode.CodeIndex;
 /// <para>万物皆插件(ADR 0098): 从 CodeIndexer 构造时硬编码迁移为插件加载</para>
 /// <para>卸载时重置为默认工厂,实现可逆效应</para>
 /// </summary>
-[Register(typeof(IWorkflowPlugin), ServiceLifetime.Singleton)]
 public sealed partial class CSharpLanguagePlugin : WorkflowPluginBase {
     private CodeIndexer? _indexer;
 

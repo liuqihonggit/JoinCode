@@ -13,7 +13,6 @@ namespace Services.Web;
 /// <see cref="WebFetchMiddleware"/>（Order=400）在每次请求(含重定向跟随)前复检同一入口。
 /// </para>
 /// </summary>
-[Register(typeof(IWebMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WebSsrfGuardMiddleware : ServiceEntity, IWebMiddleware {
 
     /// <summary>

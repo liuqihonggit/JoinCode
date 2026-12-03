@@ -16,7 +16,6 @@ public interface IRealPathResolver {
 /// <summary>
 /// 文件系统真实路径解析器 — 枚举父目录获取条目真实大小写
 /// </summary>
-[Register(typeof(IRealPathResolver), ServiceLifetime.Singleton)]
 public sealed class FileSystemRealPathResolver : IRealPathResolver {
     private readonly IFileSystem _fs;
 

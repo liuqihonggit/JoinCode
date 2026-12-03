@@ -13,7 +13,6 @@ namespace Core.Hooks.Execution.Interception.Guards;
 /// 本守卫是用户可控加层（可取消勾选放行特定盘），双层保护。
 /// </para>
 /// </summary>
-[Register(typeof(ICommandGuard), ServiceLifetime.Singleton)]
 public sealed class DriveProtectionGuard : ICommandGuard {
     private readonly IProtectedDriveStore _store;
 

@@ -4,7 +4,6 @@ namespace Core.Bridge;
 /// <summary>
 /// 关闭归档中间件 — 非恢复模式下归档所有兼容会话 ID；恢复模式下跳过归档以允许后续恢复
 /// </summary>
-[Register(typeof(IShutdownMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ShutdownArchiveMiddleware : ServiceEntity, IShutdownMiddleware {
 
     /// <summary>

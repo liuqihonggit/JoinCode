@@ -4,7 +4,6 @@ namespace Core.Configuration;
 /// 权限缓存清除中间件 — 对齐 TS: IToolPermissionManager.ClearCache
 /// settings.json 中的 permissions 规则变更后需要热同步
 /// </summary>
-[Register(typeof(ISettingsMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class PermissionCacheMiddleware : ServiceEntity, ISettingsMiddleware {
 
     /// <summary>

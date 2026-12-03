@@ -44,7 +44,6 @@ public sealed record ApiClientOptions {
 /// <summary>
 /// API 客户端实现，封装 HttpClient 提供重试、备用端点、VCR、mTLS、代理等能力
 /// </summary>
-[Register(typeof(IApiClient), ServiceLifetime.Singleton)]
 public sealed partial class ApiClient : ServiceEntity, IApiClient, IDisposable {
     private HttpClient _httpClient;
     private readonly RetryPolicy _retryPolicy;

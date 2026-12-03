@@ -4,8 +4,6 @@ namespace JoinCode.Dream;
 /// <summary>
 /// Dream 插件入口 - 记忆整合功能插件
 /// </summary>
-[Register(typeof(IWorkflowPlugin), ServiceLifetime.Singleton)]
-[Register(typeof(ICommandRegistrationHook), ServiceLifetime.Singleton)]
 public sealed partial class DreamPlugin : WorkflowPluginBase, ICommandRegistrationHook {
     /// <summary>插件名 — 跨容器解析（<c>IPluginManager.GetWorkflowPlugin</c>）的唯一来源。</summary>
     public const string PluginName = "Dream";

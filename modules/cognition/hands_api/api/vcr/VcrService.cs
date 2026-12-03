@@ -4,8 +4,6 @@ namespace Services.Api.Vcr;
 /// <summary>
 /// VCR（录像/回放）服务实现，负责 cassette 加载、保存、交互录制与回放匹配
 /// </summary>
-[Register(typeof(IVcrService), ServiceLifetime.Singleton)]
-[Register(typeof(JoinCode.Abstractions.Interfaces.IVcrService), ServiceLifetime.Singleton)]
 public sealed partial class VcrService : ServiceEntity, IVcrService, JoinCode.Abstractions.Interfaces.IVcrService, IDisposable {
     private readonly VcrOptions _options;
     private readonly ILogger<VcrService>? _logger;

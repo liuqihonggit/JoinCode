@@ -7,7 +7,6 @@ namespace JoinCode.Abstractions.Security.Shell;
 /// <para>ICommandCatalog: 命令配置数据 | IShellMetacharacterDetector: 元字符检测</para>
 /// <para>IFlagValidator: 标志验证 | IRegexValidator: 正则验证 | IExpansionDetector: 扩展检测</para>
 /// </summary>
-[Register(typeof(IReadOnlyCommandDetector), ServiceLifetime.Singleton)]
 public sealed class ReadOnlyCommandDetector : ServiceEntity, IReadOnlyCommandDetector {
     private readonly ICommandCatalog _catalog;
     private readonly IShellMetacharacterDetector _metacharDetector;

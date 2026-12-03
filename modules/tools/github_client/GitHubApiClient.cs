@@ -9,7 +9,6 @@ namespace IO.ProcessService;
 /// <para>SendAsync 取消: 调用方取消继续抛出；HttpClient 自身超时映射为 StatusCode=0 的网络失败</para>
 /// <para>分页: Link header rel=next，paginate=true 时自动跟随合并 JSON 数组</para>
 /// </summary>
-[Register(typeof(IGitHubApiClient), ServiceLifetime.Singleton)]
 public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
     private readonly HttpClient _httpClient;
     private readonly IFileSystem _fs;

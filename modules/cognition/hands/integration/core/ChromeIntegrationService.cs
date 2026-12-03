@@ -3,7 +3,6 @@ namespace IO.Services;
 /// <summary>
 /// Chrome 集成服务 — 检测 Chrome 扩展、管理连接状态与默认启用开关
 /// </summary>
-[Register(typeof(IChromeIntegrationService), ServiceLifetime.Singleton)]
 public sealed partial class ChromeIntegrationService : ServiceEntity, IChromeIntegrationService, IDisposable {
     private volatile bool _isConnected;
     private volatile bool _isDefaultEnabled;

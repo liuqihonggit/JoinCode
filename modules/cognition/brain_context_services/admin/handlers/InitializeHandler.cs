@@ -3,7 +3,6 @@ namespace Core.Context;
 /// <summary>
 /// 初始化操作处理器
 /// </summary>
-[Register(typeof(IChatAdminOperationHandler), ServiceLifetime.Singleton)]
 public sealed partial class InitializeHandler : ServiceEntity, IChatAdminOperationHandler {
 
     /// <summary>

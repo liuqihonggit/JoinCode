@@ -4,7 +4,6 @@ namespace Core.Context.Compression;
 /// <summary>
 /// 对话历史压缩策略
 /// </summary>
-[Register(typeof(ICompressionStrategy), ServiceLifetime.Transient)]
 public sealed partial class DialogueCompressor : CompressionStrategyBase {
     /// <summary>
     /// 策略名称

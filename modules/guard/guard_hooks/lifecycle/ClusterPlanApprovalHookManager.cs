@@ -3,7 +3,6 @@ namespace Core.Hooks.Lifecycle;
 /// <summary>
 /// 集群计划审批钩子管理器实现 — 触发审批钩子并按阻塞结果决定计划是否继续,超时自动放行,异常安全阻塞
 /// </summary>
-[Register(typeof(IClusterPlanApprovalHookManager), ServiceLifetime.Singleton)]
 public sealed partial class ClusterPlanApprovalHookManager : ServiceEntity, IClusterPlanApprovalHookManager {
     private readonly IHookOrchestrator _orchestrator;
     private readonly ILogger<ClusterPlanApprovalHookManager>? _logger;

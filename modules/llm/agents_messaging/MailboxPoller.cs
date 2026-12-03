@@ -3,7 +3,6 @@ namespace Core.Agents.Coordinator;
 /// <summary>
 /// 邮箱轮询器 — 周期性从文件邮箱拉取未读消息并投递到进程内邮箱或消息接收器
 /// </summary>
-[Register(typeof(IMailboxPoller), ServiceLifetime.Singleton)]
 public sealed partial class MailboxPoller : IMailboxPoller, IAsyncDisposable {
     private readonly ITeammateMailboxService _mailboxService;
     private readonly IMailbox _messageBroker;

@@ -4,7 +4,6 @@ namespace Core.Context.Collapse;
 /// <summary>
 /// 上下文折叠服务实现：识别并折叠内容中的可折叠段，生成摘要以降低 token 用量
 /// </summary>
-[Register(typeof(IContextCollapseService), ServiceLifetime.Singleton)]
 public sealed partial class ContextCollapseService : ServiceEntity, IContextCollapseService {
     private readonly ILogger<ContextCollapseService>? _logger;
 

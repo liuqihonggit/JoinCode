@@ -4,7 +4,6 @@ namespace McpToolRegistry;
 /// <summary>
 /// 远程列表中间件 — 调用 ListTools/ListResources/ListPrompts
 /// </summary>
-[Register(typeof(IRemoteSyncMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class RemoteListMiddleware : ServiceEntity, IRemoteSyncMiddleware {
 
     /// <summary>

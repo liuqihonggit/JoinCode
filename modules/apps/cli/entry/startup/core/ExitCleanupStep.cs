@@ -3,7 +3,6 @@ namespace JoinCode.Entry;
 /// <summary>
 /// 退出清理中间件 — 打印成本摘要、触发停止 Hook
 /// </summary>
-[Register(typeof(IMiddleware<StartupContext>), ServiceLifetime.Singleton)]
 internal sealed partial class ExitCleanupStep : ServiceEntity, IMiddleware<StartupContext> {
     /// <summary>
     /// 中间件入口 — 打印成本摘要、触发停止 Hook 后调用下一环节

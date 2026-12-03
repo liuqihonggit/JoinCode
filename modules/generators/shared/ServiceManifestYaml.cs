@@ -5,7 +5,7 @@ using System.Collections.Generic;
 /// 生成器共享的「服务装配清单」解析器 — 从 <c>resources/composition/services/*.yaml</c> 读 <c>parts[]</c>。
 /// <para>
 /// ADR 0180：装配关系以 YAML 为唯一真相，条目携带 <c>type:</c>（实现类型全限定名）与可选 <c>lifetime:</c>。
-/// 源码生成器据此产出 DI 注册与零件目录，类上不再需要 <c>[Register]</c>。
+/// 源码生成器据此产出 DI 注册与零件目录，类上不再需要 <c>清单声明</c>。
 /// </para>
 /// <para>
 /// 刻意不引 YamlDotNet：生成器是 netstandard2.0，额外依赖会被塞进每个消费工程的编译。

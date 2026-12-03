@@ -4,7 +4,6 @@ namespace Core.Skills.Mcp;
 /// <summary>
 /// MCP 技能提供者 — 管理多个 MCP 客户端，聚合远程技能并按命名空间隔离
 /// </summary>
-[Register(typeof(IMcpSkillProvider), ServiceLifetime.Singleton)]
 public sealed partial class McpSkillProvider : IMcpSkillProvider {
     private ImmutableHamT<string, IMcpClient> _clients = ImmutableHamT<string, IMcpClient>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
     private ImmutableHamT<string, SkillDefinition> _mcpSkills = ImmutableHamT<string, SkillDefinition>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);

@@ -62,7 +62,6 @@ public sealed partial class ToolDenyRule {
 /// <summary>
 /// 工具权限过滤器实现 — 基于拒绝规则过滤可用工具
 /// </summary>
-[Register(typeof(IToolPermissionFilter), ServiceLifetime.Singleton)]
 public sealed partial class ToolPermissionFilter : ServiceEntity, IToolPermissionFilter {
     private volatile ImmutableHamT<string, ToolDenyRule> _denyRules = ImmutableHamT<string, ToolDenyRule>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
     private readonly ILogger<ToolPermissionFilter>? _logger;

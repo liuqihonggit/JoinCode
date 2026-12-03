@@ -7,7 +7,6 @@ namespace Tools.Shell;
 /// 集成位置：ShellExecutionMiddleware 之后，使用 post-next 模式（先让管道完成，再审计）。
 /// </para>
 /// </summary>
-[Register(typeof(IShellMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ShellPerturbationAuditMiddleware : ServiceEntity, IShellMiddleware {
     private readonly MtpPerturbationNode _perturbationNode;
     private readonly ILogger<ShellPerturbationAuditMiddleware>? _logger;

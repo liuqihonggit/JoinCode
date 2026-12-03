@@ -3,7 +3,6 @@ namespace Core.Configuration;
 /// <summary>
 /// Hook 配置刷新中间件 — 对齐 TS 版 updateHooksConfigSnapshot()
 /// </summary>
-[Register(typeof(ISettingsMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class HookRefreshMiddleware : ServiceEntity, ISettingsMiddleware {
 
     /// <summary>

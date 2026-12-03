@@ -4,7 +4,6 @@ namespace Tools.Handlers;
 /// 格式校验 node — 独立公共对象，提供 settings.json 编辑校验、keyword-sections.json 权限校验、doctor Agent 路径校验。
 /// 文件编辑工具注入此 node 在编辑前校验内容合法性与权限。
 /// </summary>
-[Register(typeof(FormatValidatorNode), ServiceLifetime.Singleton)]
 public sealed class FormatValidatorNode {
     private readonly IFileSystem _fs;
     private readonly ISubAgentContextAccessor? _subAgentContextAccessor;

@@ -3,8 +3,6 @@ namespace Core.Memdir;
 /// <summary>
 /// 顾问模型服务 — 管理当前选定的顾问模型 ID，持久化到配置文件
 /// </summary>
-[Register(typeof(ConfigPersistentServiceBase<string>), ServiceLifetime.Singleton)]
-[Register(typeof(IAdvisorService), ServiceLifetime.Singleton)]
 public sealed partial class AdvisorService : ConfigPersistentServiceBase<string>, IAdvisorService {
     private const string NoneValue = "";
 

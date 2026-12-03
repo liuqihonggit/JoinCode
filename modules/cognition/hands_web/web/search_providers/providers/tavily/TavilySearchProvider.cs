@@ -5,7 +5,6 @@ namespace Services.Web;
 /// AI 搜索优化，返回结构化结果（title/url/content/score）。API key 通过环境变量 TAVILY_API_KEY 配置。
 /// 优先级 100（最高优先），需 TAVILY_API_KEY 就绪。
 /// </summary>
-[Register(typeof(ISearchProvider), ServiceLifetime.Singleton)]
 public sealed partial class TavilySearchProvider : SearchProviderBase {
     private const string Endpoint = "https://api.tavily.com/search";
     private const int DefaultPriority = 100;

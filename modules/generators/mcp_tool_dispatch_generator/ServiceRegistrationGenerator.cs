@@ -3,7 +3,6 @@ namespace McpToolDispatch.Generator;
 
 [Generator]
 public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
-    private const string RegisterAttributeFullName = "JoinCode.Abstractions.Attributes.RegisterAttribute";
     private const string RegisterOptionsAttributeFullName = "JoinCode.Abstractions.Attributes.RegisterOptionsAttribute";
     private const string AllowCycleAttributeFullName = "JoinCode.Abstractions.Attributes.AllowCycleAttribute";
     private const string IHostedServiceFullName = "global::Microsoft.Extensions.Hosting.IHostedService";
@@ -29,11 +28,11 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     private static readonly DiagnosticDescriptor DiDuplicateRegisterRule = new(
         "JCC4012",
         "DI 重复注册",
-        "类 '{0}' 对接口 '{1}' 重复注册了 [Register]。同一接口在同一类上只能注册一次，重复注册会导致 DI 容器行为不确定。请删除多余的 [Register] 行。",
+        "类 '{0}' 对服务类型 '{1}' 重复注册。同一服务类型在同一实现上只能出现一次，重复条目会导致 DI 容器行为不确定。请删除服务清单里的多余条目。",
         "DIServiceRegistration",
         DiagnosticSeverity.Error,
         true,
-        "同一接口在同一类上重复 [Register] 注册会导致 DI 容器注册冲突. 编译期检测可在开发阶段立即发现问题. 对齐 ADR 0046.");
+        "同一服务类型在同一实现上重复注册会导致 DI 容器注册冲突. 编译期检测可在开发阶段立即发现问题. 对齐 ADR 0046.");
 
     private static readonly DiagnosticDescriptor ManifestAmbiguousInterfaceRule = new(
         "JCC4030",
@@ -66,8 +65,8 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     public void Initialize(IncrementalGeneratorInitializationContext context) {
         // === Services ===
         // 注意: Select 返回 IncrementalValueProvider<T>（单值），直接 RegisterSourceOutput 即可，无需 Collect()
-        // ADR 0180：服务清单（resources/composition/services/*.yaml）与 [Register] 同时进入；
-        // 清单已声明 (实现, 零件 ID) 的条目跳过特性路径，两者并存期间不重复注册。
+        // ADR 0180：服务装配的唯一真相是 resources/composition/services/*.yaml（id + type + lifetime），
+        // 类上不再需要注册声明。
         var serviceManifests = context.AdditionalTextsProvider
             .Where(static file => file.Path.Replace('\\', '/').Contains(ServiceManifestMarker, StringComparison.OrdinalIgnoreCase)
                                   && file.Path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
@@ -77,23 +76,17 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         var serviceTypes = context.CompilationProvider.Combine(serviceManifests)
             .Select(static (payload, _) => {
                 var (compilation, manifestFiles) = payload;
-                var registerAttr = compilation.GetTypeByMetadataName(RegisterAttributeFullName);
                 var allowCycleAttr = compilation.GetTypeByMetadataName(AllowCycleAttributeFullName);
                 var assemblyName = compilation.AssemblyName ?? "CurrentAssembly";
                 var sanitized = SanitizeAssemblyName(assemblyName);
                 var isExe = compilation.Options.OutputKind == OutputKind.ConsoleApplication;
                 var scanCurrentOnly = isExe || IsCurrentAssemblyScope(compilation);
 
-                var attributeResults = new List<ServiceRegistrationInfo>();
-                if (registerAttr is not null)
-                    VisitNamespaces(compilation.GlobalNamespace, registerAttr, allowCycleAttr, attributeResults, assemblyName, scanCurrentOnly);
-
                 var diagnostics = new List<Diagnostic>();
-                var merged = MergeManifestRegistrations(
-                    compilation, attributeResults, manifestFiles, allowCycleAttr,
-                    assemblyName, scanCurrentOnly, diagnostics);
+                var services = BuildManifestRegistrations(
+                    compilation, manifestFiles, allowCycleAttr, assemblyName, scanCurrentOnly, diagnostics);
 
-                return new ServiceGenerationContext(sanitized, merged, diagnostics.ToImmutableArray());
+                return new ServiceGenerationContext(sanitized, services, diagnostics.ToImmutableArray());
             });
 
         context.RegisterSourceOutput(serviceTypes, static (ctx, c) => {
@@ -131,36 +124,22 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     }
 
     /// <summary>
-    /// 把服务清单条目并入特性扫描结果（ADR 0180）。
+    /// 由服务装配清单产出 DI 注册信息（ADR 0180 的唯一路径）。
     /// <para>
-    /// 并存期语义：清单声明了 <c>type:</c> 的 (实现, 零件 ID) 从清单产出注册，特性路径跳过同一对，
-    /// 其余特性注册原样保留 —— 这样只升级部分 YAML 文件时，未升级的条目行为完全不变。
-    /// </para>
-    /// <para>
-    /// 清单未写 <c>lifetime:</c> 时沿用特性声明值（没有特性条目才回落 singleton），
-    /// 避免阶段 A 试点把非单例服务悄悄改成单例。
+    /// 类型解析不到时静默跳过（该类型在别的程序集，由能看见它的编译单元负责）；
+    /// 生命周期取清单 <c>lifetime:</c>，缺省 singleton —— 清单是唯一真相，不再回退特性。
     /// </para>
     /// </summary>
-    private static ImmutableArray<ServiceRegistrationInfo> MergeManifestRegistrations(
+    private static ImmutableArray<ServiceRegistrationInfo> BuildManifestRegistrations(
         Compilation compilation,
-        List<ServiceRegistrationInfo> attributeResults,
         ImmutableArray<(string FileName, List<ServiceManifestYaml.Part> Parts)> manifestFiles,
         INamedTypeSymbol? allowCycleAttr,
         string assemblyName,
         bool filterByCurrentAssembly,
         List<Diagnostic> diagnostics) {
-        if (manifestFiles.IsDefaultOrEmpty) return attributeResults.ToImmutableArray();
+        if (manifestFiles.IsDefaultOrEmpty) return ImmutableArray<ServiceRegistrationInfo>.Empty;
 
-        var attributeLifetimes = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var info in attributeResults) {
-            foreach (var registration in info.Registrations) {
-                if (registration.InterfaceName is null) continue;
-                attributeLifetimes[info.ImplementationName + "|" + registration.InterfaceName] = registration.Lifetime;
-            }
-        }
-
-        var declaredPairs = new HashSet<string>(StringComparer.Ordinal);
-        var manifestResults = new List<ServiceRegistrationInfo>();
+        var results = new List<ServiceRegistrationInfo>();
 
         foreach (var file in manifestFiles.OrderBy(static f => f.FileName, StringComparer.Ordinal)) {
             foreach (var part in file.Parts) {
@@ -170,7 +149,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                 if (shortName.Length == 0) continue;
 
                 var typeSymbol = compilation.GetTypeByMetadataName(part.Type.Trim());
-                // 解析不到 = 该类型在别的程序集，由能看见它的编译单元负责（ADR 0180 §2.5）。
+                // 解析不到 = 该类型在别的程序集，由能看见它的编译单元负责（ADR 0180 §2.6）。
                 if (typeSymbol is null) continue;
                 if (filterByCurrentAssembly && !IsFromCurrentAssembly(typeSymbol, assemblyName)) continue;
 
@@ -179,17 +158,18 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                 var hasAllowCycle = allowCycleAttr is not null
                     && typeSymbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, allowCycleAttr));
 
-                // 后台服务：零件 ID 用实现短名（ADR 0179），注册走 AddHostedService。
-                var isHosted = typeSymbol.AllInterfaces.Any(i =>
-                    string.Equals(i.ToDisplayString(), HostedServiceMetadataName, StringComparison.Ordinal));
-                if (isHosted) {
-                    var hostedPartId = ServicePartPrefix + typeSymbol.Name;
-                    declaredPairs.Add(implementationName + "|" + hostedPartId);
-                    manifestResults.Add(new ServiceRegistrationInfo(
+                // 后台服务：只有「id 就是实现短名」的条目代表后台服务本体（ADR 0179），
+                // 走 AddHostedService；同一实现若有其它接口条目（如 service/IToolPatrolService），
+                // 仍按普通接口映射注册，不能被 hosted 判定吞掉。
+                var isHostedPart = string.Equals(part.Id, ServicePartPrefix + typeSymbol.Name, StringComparison.Ordinal)
+                    && typeSymbol.AllInterfaces.Any(i =>
+                        string.Equals(i.ToDisplayString(), HostedServiceMetadataName, StringComparison.Ordinal));
+                if (isHostedPart) {
+                    results.Add(new ServiceRegistrationInfo(
                         implementationName,
                         typeSymbol.ContainingAssembly?.Name ?? assemblyName,
                         new List<ServiceRegistration> {
-                            new(IHostedServiceFullName, ResolveLifetime(part, implementationName, IHostedServiceFullName, attributeLifetimes))
+                            new(IHostedServiceFullName, ParseLifetime(part.Lifetime))
                         },
                         ExtractConstructorDependencies(typeSymbol),
                         location,
@@ -219,46 +199,23 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     serviceTypeName = picked.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 }
 
-                declaredPairs.Add(implementationName + "|" + part.Id);
-                manifestResults.Add(new ServiceRegistrationInfo(
+                results.Add(new ServiceRegistrationInfo(
                     implementationName,
                     typeSymbol.ContainingAssembly?.Name ?? assemblyName,
-                    new List<ServiceRegistration> {
-                        new(serviceTypeName, ResolveLifetime(part, implementationName, serviceTypeName, attributeLifetimes))
-                    },
+                    new List<ServiceRegistration> { new(serviceTypeName, ParseLifetime(part.Lifetime)) },
                     ExtractConstructorDependencies(typeSymbol),
                     location,
                     hasAllowCycle));
             }
         }
 
-        if (declaredPairs.Count == 0) return attributeResults.ToImmutableArray();
-
-        // 特性路径去重：清单已声明的那一对不再由特性注册；同实现剩下来的接口继续保留。
-        var merged = new List<ServiceRegistrationInfo>(attributeResults.Count + manifestResults.Count);
-        foreach (var info in attributeResults) {
-            var kept = new List<ServiceRegistration>();
-            foreach (var registration in info.Registrations) {
-                var partId = registration.InterfaceName == IHostedServiceFullName
-                    ? ServicePartPrefix + GetShortTypeName(info.ImplementationName)
-                    : ServicePartPrefix + GetShortTypeName(registration.InterfaceName ?? info.ImplementationName);
-                if (declaredPairs.Contains(info.ImplementationName + "|" + partId)) continue;
-                kept.Add(registration);
-            }
-            if (kept.Count == 0) continue;
-            merged.Add(kept.Count == info.Registrations.Count
-                ? info
-                : new ServiceRegistrationInfo(info.ImplementationName, info.AssemblyName, kept, info.ConstructorDependencies, info.Location, info.HasAllowCycle));
-        }
-
-        merged.AddRange(manifestResults);
-        return merged.ToImmutableArray();
+        return results.ToImmutableArray();
     }
 
     /// <summary>
     /// 按 id 短名在实现类型的「接口 + 基类链」里找候选服务类型。
-    /// <para>基类也要算：<c>[Register(typeof(MapRegistry&lt;string, PluginCommandDefinition&gt;))]</c>
-    /// 这类注册的服务类型是闭合泛型基类，只扫接口会漏掉它。</para>
+    /// <para>基类也要算：清单里 <c>id: service/MapRegistry</c> + <c>type: Core.Hooks.AsyncHookRegistry</c>
+    /// 这种注册的服务类型是闭合泛型基类，只扫接口会漏掉它。</para>
     /// </summary>
     private static List<ITypeSymbol> FindServiceTypeCandidates(INamedTypeSymbol implementation, string shortName) {
         var matches = new List<ITypeSymbol>();
@@ -301,23 +258,12 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         return sameAssembly.Count == 1 ? sameAssembly[0] : null;
     }
 
-    /// <summary>清单生命周期解析：未写时沿用特性声明值，最终回落 singleton。</summary>
-    private static int ResolveLifetime(
-        ServiceManifestYaml.Part part,
-        string implementationName,
-        string interfaceName,
-        Dictionary<string, int> attributeLifetimes) {
-        if (!string.IsNullOrWhiteSpace(part.Lifetime)) {
-            switch (part.Lifetime!.Trim().ToLowerInvariant()) {
-                case "scoped": return LifetimeScoped;
-                case "transient": return LifetimeTransient;
-                default: return LifetimeSingleton;
-            }
-        }
-        return attributeLifetimes.TryGetValue(implementationName + "|" + interfaceName, out var lifetime)
-            ? lifetime
-            : LifetimeSingleton;
-    }
+    /// <summary>清单生命周期解析：未写按 singleton（清单是唯一真相，不再回退特性）。</summary>
+    private static int ParseLifetime(string? lifetime) => lifetime?.Trim().ToLowerInvariant() switch {
+        "scoped" => LifetimeScoped,
+        "transient" => LifetimeTransient,
+        _ => LifetimeSingleton
+    };
 
     /// <summary>
     /// 将程序集名称清理为合法的 C# 标识符片段（用于拼接方法名）。
@@ -383,42 +329,6 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         return false;
     }
 
-    private static void VisitNamespaces(
-        INamespaceSymbol namespaceSymbol,
-        INamedTypeSymbol? registerAttr,
-        INamedTypeSymbol? allowCycleAttr,
-        List<ServiceRegistrationInfo> results,
-        string currentAssemblyName,
-        bool filterByCurrentAssembly) {
-        foreach (var member in namespaceSymbol.GetMembers()) {
-            if (member is INamespaceSymbol childNamespace)
-                VisitNamespaces(childNamespace, registerAttr, allowCycleAttr, results, currentAssemblyName, filterByCurrentAssembly);
-            else if (member is INamedTypeSymbol typeSymbol) {
-                // Exe 项目与声明 AutoRegisterScope=CurrentAssembly 的聚合库仅扫描自身程序集：
-                // - Exe 避免与被引用库项目生成的同名方法产生 CS0121 歧义
-                // - 聚合库（如 JoinCode.Engine）避免与各聚合方重复注册 + 跨程序集 internal 可见性错误
-                // 其余库项目扫描全部类型（含引用程序集），因为依赖的子系统库未启用生成器
-                if (filterByCurrentAssembly && !IsFromCurrentAssembly(typeSymbol, currentAssemblyName))
-                    continue;
-
-                var registrations = ExtractRegistrations(typeSymbol, registerAttr);
-                if (registrations.Count > 0) {
-                    var constructorDeps = ExtractConstructorDependencies(typeSymbol);
-                    var location = typeSymbol.Locations.FirstOrDefault();
-                    var hasAllowCycle = typeSymbol.GetAttributes()
-                        .Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, allowCycleAttr));
-                    results.Add(new ServiceRegistrationInfo(
-                        typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                        typeSymbol.ContainingAssembly?.Name ?? "",
-                        registrations,
-                        constructorDeps,
-                        location,
-                        hasAllowCycle));
-                }
-            }
-        }
-    }
-
     /// <summary>
     /// 提取类型的构造函数依赖（用于编译期 DI 循环依赖检测）。
     /// 仅扫描 public/internal 构造函数的参数，跳过 Error 类型。
@@ -441,45 +351,6 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             }
         }
         return deps;
-    }
-
-    private static List<ServiceRegistration> ExtractRegistrations(
-        INamedTypeSymbol typeSymbol,
-        INamedTypeSymbol? registerAttr) {
-        var results = new List<ServiceRegistration>();
-
-        if (registerAttr is null)
-            return results;
-
-        // 防御性检查：只保留直接标注在当前类型声明语法节点上的 [Register] 特性
-        // 避免同文件多类场景下 Roslyn GetAttributes() 返回其他类的特性
-        var typeDeclSpans = typeSymbol.DeclaringSyntaxReferences
-            .Select(r => (tree: r.SyntaxTree, span: r.Span))
-            .ToList();
-
-        foreach (var attr in typeSymbol.GetAttributes().Where(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, registerAttr))) {
-            // 验证 [Register] 的语法位置在当前类型声明的范围内
-            if (attr.ApplicationSyntaxReference is { } attrRef) {
-                var attrSpan = attrRef.Span;
-                var attrTree = attrRef.SyntaxTree;
-                var belongsToType = typeDeclSpans.Any(t =>
-                    t.tree == attrTree && t.span.Contains(attrSpan));
-                if (!belongsToType)
-                    continue;
-            }
-
-            // [Register(typeof(IFoo), ServiceLifetime.Xxx)] — 双参数构造函数
-            // 第一个参数: 接口类型 (Type), 第二个参数: 生命周期 (ServiceLifetime enum → int)
-            var interfaceType = attr.ConstructorArguments.ElementAtOrDefault(0);
-            var lifetimeArg = attr.ConstructorArguments.ElementAtOrDefault(1);
-
-            if (interfaceType.Value is INamedTypeSymbol typeSym && lifetimeArg.Value is int lifetime) {
-                var typeName = typeSym.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                results.Add(new ServiceRegistration(typeName, lifetime));
-            }
-        }
-
-        return results;
     }
 
     private static void GenerateRegistrationCode(SourceProductionContext context, string sanitizedAssemblyName, ImmutableArray<ServiceRegistrationInfo> services) {
@@ -713,7 +584,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     }
 
     /// <summary>
-    /// 编译期 DI 重复注册检测：同一类对同一接口多次 [Register] 注册时报错。
+    /// 编译期 DI 重复注册检测：同一类对同一接口多次重复注册时报错。
     /// </summary>
     private static void DetectDuplicateRegistrationsAndReport(SourceProductionContext context, ImmutableArray<ServiceRegistrationInfo> services) {
         foreach (var info in services) {

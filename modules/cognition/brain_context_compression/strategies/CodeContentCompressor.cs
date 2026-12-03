@@ -28,7 +28,6 @@ internal enum CodeLineKind {
 /// <summary>
 /// 代码内容压缩策略
 /// </summary>
-[Register(typeof(ICompressionStrategy), ServiceLifetime.Transient)]
 public sealed partial class CodeContentCompressor : CompressionStrategyBase {
     /// <summary>
     /// 策略名称

@@ -11,7 +11,6 @@ namespace Core.Configuration;
 /// (Vendor, Protocol, Endpoint, ApiKey, Definition) 算指纹，变了才用新配置重建真实现；
 /// 调用方持有的 <c>IQueryService</c> 引用不变，17 处构造注入零改动。</para>
 /// </summary>
-[Register(typeof(IProviderSwitchService), ServiceLifetime.Singleton)]
 public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchService {
     private readonly WorkflowConfig? _config;
     private readonly IProviderDefinitionRegistry? _registry;

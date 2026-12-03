@@ -44,7 +44,6 @@ public sealed class CodeSessionCreateRequestDto {
 }
 
 /// <summary>代码会话 API 处理器 — 提供创建/查询/删除/列表等 HTTP 接口，可选 JWT 鉴权</summary>
-[Register(typeof(CodeSessionApiHandler), ServiceLifetime.Singleton)]
 public sealed partial class CodeSessionApiHandler : ServiceEntity {
     private readonly CodeSessionManager _manager;
     private readonly Core.Bridge.BridgeJwtService? _jwtService;

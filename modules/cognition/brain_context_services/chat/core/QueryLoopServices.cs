@@ -6,7 +6,6 @@ namespace Core.Context;
 /// <param name="IdleDetector">聊天空闲检测器（可选）</param>
 /// <param name="TelemetryService">遥测服务（可选）</param>
 /// <param name="PostSamplingCallbacks">采样后回调管理器（可选）</param>
-[Register(typeof(QueryLoopServices), ServiceLifetime.Singleton)]
 public sealed record QueryLoopServices(
     IChatIdleDetector? IdleDetector = null,
     ITelemetryService? TelemetryService = null,

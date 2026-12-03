@@ -27,7 +27,6 @@ internal sealed record ProbeEnvCmd(
 /// 消除 AsyncLock。进程探测由 Consumer 串行执行，不再阻塞其他调用方 5s 超时。
 /// 5分钟缓存，IFileSystem抽象，路径归一化。双 Tell 模型 + 幂等去重。
 /// </summary>
-[Register(typeof(IEnvironmentProbeService), ServiceLifetime.Singleton)]
 public sealed class EnvironmentProbeService : ActorBase<IEnvProbeCommand, Unit>, IEnvironmentProbeService {
     private readonly ILogger<EnvironmentProbeService>? _logger;
     private readonly IToolHealthMonitor _healthMonitor;

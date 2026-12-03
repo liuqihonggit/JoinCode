@@ -11,7 +11,6 @@ namespace Core.Query.DToT;
 /// 不依赖提示词说服模型"不要重新规划"。
 /// </para>
 /// </summary>
-[Register(typeof(IQueryMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddleware {
     private static readonly string FallbackQuestions =
         "该任务在历史记录中已有实现痕迹。为避免重复规划，请先确认本次意图（回复序号或关键词）：\n" +

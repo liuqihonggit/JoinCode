@@ -3,7 +3,6 @@ namespace Core.Agents.Worktree;
 /// <summary>
 /// Worktree 配置复制中间件 — 复制配置文件 + .worktreeinclude + hooks 路径 + 符号链接（全部 best-effort）
 /// </summary>
-[Register(typeof(IWorktreeCreateMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class WorktreeConfigMiddleware : ServiceEntity, IWorktreeCreateMiddleware {
 
     /// <summary>

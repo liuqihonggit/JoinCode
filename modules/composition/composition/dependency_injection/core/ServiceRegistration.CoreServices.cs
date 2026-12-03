@@ -8,30 +8,30 @@ namespace Core.DependencyInjection;
 public static partial class ServiceRegistration {
     /// <summary>
     /// 注册核心服务：API 客户端、代码安全、提示服务、系统提示提供者等。
-    /// <para>大部分服务通过 [Register] 特性自动注册，本方法仅补充未被自动注册覆盖的部分。</para>
+    /// <para>大部分服务通过 清单声明自动注册，本方法仅补充未被自动注册覆盖的部分。</para>
     /// </summary>
     /// <param name="services">DI 容器。</param>
     /// <returns>已注册服务的 <see cref="IServiceCollection"/> 实例。</returns>
     public static IServiceCollection AddCoreServices(this IServiceCollection services) {
-        // HttpClient — [Register] 自动注册（SharedHttpClient）
+        // HttpClient — 由清单声明驱动注册（SharedHttpClient）
 
-        // LspServiceDeps — [Register] 自动注册（构造函数参数均为可选 DI 接口）
+        // LspServiceDeps — 由清单声明驱动注册（构造函数参数均为可选 DI 接口）
 
-        // QueryLoopServices — [Register] 自动注册（构造函数参数均为可选 DI 接口）
+        // QueryLoopServices — 由清单声明驱动注册（构造函数参数均为可选 DI 接口）
 
-        // Chat/ChatAdmin/ChatInit 管道 — 由 [RegisterMiddleware] + [Register(IPipelineHook)] + 生成器自动注册
+        // Chat/ChatAdmin/ChatInit 管道 — 由 [RegisterMiddleware] + 清单条目 + 生成器自动注册
 
-        // IStore<AppState> — [Register(typeof(IStore<AppState>), ServiceLifetime.Singleton)] 自动注册（AppStateStore）
+        // IStore<AppState> — 由清单声明驱动注册（AppStateStore）
 
         services.AddApiClientServices();
 
-        // ICommandClassifier, IShellMiddleware, Shell 中间件管道 — [Register] + [RegisterMiddleware] 自动注册
+        // ICommandClassifier, IShellMiddleware, Shell 中间件管道 — 清单声明 + [RegisterMiddleware] 自动注册
         services.AddCodeSecurityServices();
 
         services.AddPromptServices();
 
-        // ISystemPromptProvider — [Register] 自动注册（DefaultSystemPromptProvider）
-        // SystemPromptProviderOptions — [Register] 自动注册（SyncSystemPromptProviderOptions）
+        // ISystemPromptProvider — 由清单声明驱动注册（DefaultSystemPromptProvider）
+        // SystemPromptProviderOptions — 由清单声明驱动注册（SyncSystemPromptProviderOptions）
 
 
         // MemdirOptions — 已移至 AddVaultServices 统一注册
@@ -48,7 +48,7 @@ public static partial class ServiceRegistration {
     public static IServiceCollection AddFileOperationServices(this IServiceCollection services) {
         // IFileSystem — 根据 JCC_FILE_SYSTEM_MODE 环境变量决定后端
         // 默认 Physical（真实磁盘），InMemory=纯内存0磁盘IO（调试/E2E测试用）
-        // 注意: [Register] 自动注册的 IFileSystem 转发已在此处被覆盖（后注册 wins）
+        // 注意: 由清单声明驱动注册的 IFileSystem 转发已在此处被覆盖（后注册 wins）
         services.AddEnvSwitch<IFileSystem>(
             JccEnvVar.FileSystemMode, "InMemory",
             _ => new InMemoryFileSystem(),

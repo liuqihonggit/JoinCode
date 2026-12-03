@@ -4,7 +4,6 @@ namespace JoinCode.Pipe;
 /// <summary>
 /// 管道路由注册器 — 将 Code Session API 路由注册到 BridgeServer
 /// </summary>
-[Register(typeof(IPipeRouteRegistrar), ServiceLifetime.Singleton)]
 public sealed partial class PipeRouteRegistrar : ServiceEntity, IPipeRouteRegistrar {
     private readonly CodeSessionApiHandler _codeSessionHandler;
     private readonly ILogger<PipeRouteRegistrar>? _logger;

@@ -47,7 +47,11 @@ parts:
 4. `IHostedService` 由类型符号判定 → 生成 `AddHostedService<T>()`，partId 取 `service/{实现短名}`。
 5. 零件目录（`PartCatalogContribution`）与注册代码由**同一份清单、同一次解析**产出，不再分别扫特性。
 6. 生成器只发出「当前编译单元能解析到的类型」，各聚合程序集（Composition / Engine / CLI）各自产出自己的注册方法，重叠注册与今日行为一致。
-7. 类型解析失败不报错（该类型由能看见它的程序集负责），由 `--dump-nodes` 的服务数量（830）与门禁兜底。
+7. 类型解析失败不报错（该类型由能看见它的程序集负责），由 `--dump-nodes` 的服务数量（目录口径 830）与门禁兜底。
+8. **宿主程序集的服务也写进清单**：Engine / CLI 不在 Composition 的最宽闭包里，它们的自注册服务放在
+   `services/engine.yaml` / `services/cli.yaml`，由各自程序集的生成器产出注册；这部分不进零件目录
+   （目录仍按 Composition 闭包产出 830 条），运行期 ID 校验也只针对**没有 `type:` 的外部覆盖条目**——
+   带 `type:` 的条目已在编译期由 `JCC4030/4031/4032` 校验过，不需要再查目录。
 
 ## 3. 删除项
 
@@ -75,7 +79,9 @@ parts:
 
 ## 6. 验收判据
 
-- `--dump-nodes --json`：`services = 830`、`distinctIds = 569`，与迁移前逐条一致；
+- `--dump-nodes --json`：`services = 830`、`distinctIds = 569`，与迁移前逐条一致（目录口径 = Composition 闭包）；
+- `services/*.yaml` 带 `type:` 的条目 = 917（830 目录服务 + 60 CLI + 24 Engine + 3 个 `service:` 显式补充），
+  `Verify-ServiceClassification.py` 基线 917；
 - `Verify-PartCatalog.py` / `Verify-Capabilities.py` 绿；
 - `jcc -p hi` exit=10，启动耗时不高于迁移前（非交互 2.3–2.6s）；
 - 全仓 `Build-AllDomains.ps1` 0 错误 0 警告。

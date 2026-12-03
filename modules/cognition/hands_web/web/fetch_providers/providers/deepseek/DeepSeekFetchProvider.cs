@@ -5,7 +5,6 @@ namespace Services.Web;
 /// DeepSeek 自研抓取引擎，返回页面内容为 Markdown。API key 通过环境变量 DEEPSEEK_API_KEY 配置，请求头 Authorization: Bearer 传递。
 /// 与 <see cref="DeepSeekSearchProvider"/> 共享同一 API Key。
 /// </summary>
-[Register(typeof(IWebFetchProvider), ServiceLifetime.Singleton)]
 public sealed partial class DeepSeekFetchProvider : WebFetchProviderBase {
     private const string Endpoint = "https://api.deepseek.com/v1/tools/fetch";
 

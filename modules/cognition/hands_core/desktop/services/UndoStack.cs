@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// 桌面操作撤销栈 — 线程安全地维护操作历史，支持回退最近 N 步（PRD U-03）
 /// </summary>
-[Register(typeof(IUndoStack), ServiceLifetime.Singleton)]
 public sealed partial class UndoStack : ServiceEntity, IUndoStack {
     private ImmutableList<DesktopOperation> _stack = ImmutableList<DesktopOperation>.Empty;
 

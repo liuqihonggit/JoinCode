@@ -144,7 +144,6 @@ public sealed partial class StopHookResult {
 /// <summary>
 /// 查询停止 Hook 管理器实现 — 按优先级排序执行，首个要求停止的 Hook 决定结果
 /// </summary>
-[Register(typeof(IQueryStopHookManager), ServiceLifetime.Singleton)]
 public sealed partial class QueryStopHookManager : ServiceEntity, IQueryStopHookManager {
     private ImmutableHamT<string, IQueryStopHook> _hooks = ImmutableHamT<string, IQueryStopHook>.Empty;
     private readonly ILogger<QueryStopHookManager>? _logger;

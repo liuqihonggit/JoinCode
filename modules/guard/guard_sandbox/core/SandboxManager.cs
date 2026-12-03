@@ -4,7 +4,6 @@ namespace Core.Security.Sandbox;
 /// <summary>
 /// 沙箱管理器 — 管理多个沙箱提供器,提供沙箱进入/退出/切换/降级/执行等生命周期能力
 /// </summary>
-[Register(typeof(ISandboxManager), ServiceLifetime.Singleton)]
 public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDisposable {
     private volatile ImmutableHamT<SandboxType, ISandboxProvider> _providers = ImmutableHamT<SandboxType, ISandboxProvider>.Empty;
     private readonly SandboxLifecycleActor _lifecycleActor;

@@ -4,7 +4,6 @@ namespace Core.Context.Compression;
 /// <summary>
 /// 引用索引压缩策略
 /// </summary>
-[Register(typeof(ICompressionStrategy), ServiceLifetime.Transient)]
 public sealed partial class ReferenceIndexCompressor : CompressionStrategyBase {
     /// <summary>
     /// 策略名称

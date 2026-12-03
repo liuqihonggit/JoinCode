@@ -11,7 +11,6 @@ namespace Core.Hooks.Execution.Interception.Guards;
 /// 不拦截 git 其他子命令(status/add/push 等),仅 commit。
 /// </para>
 /// </summary>
-[Register(typeof(ICommandGuard), ServiceLifetime.Singleton)]
 public sealed partial class GitCommitGuard : ICommandGuard {
     /// <summary>
     /// 引导提示文本 — 说明禁止原因和正确做法

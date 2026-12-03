@@ -6,7 +6,6 @@ namespace McpToolDispatch;
 /// <para>跳过清单覆盖所有 gh_*/git_* 前缀 + desktop 类别 + 网络连接工具，避免真实写入副作用。</para>
 /// <para>每调用 30s 超时守卫，检测 ActorAskDeadlockException/TimeoutException 单独记 [LOCK]/[TMO]。</para>
 /// </summary>
-[Register(typeof(IToolPatrolEngine), ServiceLifetime.Singleton)]
 public sealed class ToolPatrolEngine : IToolPatrolEngine {
     private readonly IToolExecutionGateway _gateway;
     private readonly IMcpToolRegistry _registry;

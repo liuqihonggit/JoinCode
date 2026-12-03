@@ -3,7 +3,6 @@ namespace Core.Query;
 /// <summary>
 /// 停止 Hook 中间件 — 查询完成后执行停止 Hook
 /// </summary>
-[Register(typeof(IQueryMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class StopHookMiddleware : ServiceEntity, IQueryMiddleware {
     /// <summary>
     /// 构造函数 — 注入停止 Hook 管理器（可选）

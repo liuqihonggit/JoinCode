@@ -4,7 +4,7 @@ public static partial class ServiceRegistration {
     /// <summary>
     /// 注册 Bridge 服务：BridgeConfig、TransportConfiguration、BridgeApiClient 工厂、
     /// V1/V2 初始化管道、HandleWork 管道、Shutdown 管道、Run 管道等。
-    /// <para>大部分 Bridge 服务通过 [Register] 自动注册，本方法补充需从 WorkflowConfig 提取的配置和中间件管道组装。</para>
+    /// <para>大部分 Bridge 服务由清单声明驱动自动注册，本方法补充需从 WorkflowConfig 提取的配置和中间件管道组装。</para>
     /// <para>本方法为编排入口，具体注册逻辑拆分到 internal 子方法，便于确定性单元测试覆盖。</para>
     /// </summary>
     /// <param name="services">DI 容器。</param>
@@ -23,7 +23,7 @@ public static partial class ServiceRegistration {
     }
 
     /// <summary>
-    /// 注册 BridgeConfig/SubAgentConcurrencyOptions/SubAgentLivenessOptions 配置提取 — 从 WorkflowConfig 提取，不能 [Register]。
+    /// 注册 BridgeConfig/SubAgentConcurrencyOptions/SubAgentLivenessOptions 配置提取 — 从 WorkflowConfig 提取，不能靠清单声明。
     /// </summary>
     /// <param name="services">DI 容器。</param>
     internal static void RegisterBridgeConfigExtraction(IServiceCollection services) {
@@ -65,7 +65,7 @@ public static partial class ServiceRegistration {
     }
 
     /// <summary>
-    /// 注册 BridgeApiClient 手动工厂 — 覆盖 [Register] 自动注册。
+    /// 注册 BridgeApiClient 手动工厂 — 覆盖 由清单声明驱动注册。
     /// <para>原因: BridgeApiClient 有两个 public 构造函数（HttpClient 版和 BridgeConfig 版），DI 容器无法选择导致歧义；工厂方法明确使用 BridgeConfig 版构造函数。</para>
     /// </summary>
     /// <param name="services">DI 容器。</param>
@@ -79,7 +79,7 @@ public static partial class ServiceRegistration {
     }
 
     /// <summary>
-    /// 注册 TransportConfiguration — 从 BridgeConfig 初始化（跨组件依赖，不能 [Register]）。
+    /// 注册 TransportConfiguration — 从 BridgeConfig 初始化（跨组件依赖，不能靠清单声明）。
     /// </summary>
     /// <param name="services">DI 容器。</param>
     internal static void RegisterTransportConfiguration(IServiceCollection services) {

@@ -8,7 +8,6 @@ namespace Core.Agents.Coordinator;
 /// <para>去重：用 MessageId 去重，同一 Agent 的重复消息只投递一次。</para>
 /// <para>与 <see cref="InProcessMailbox"/> 的区别：FileMailbox 强制持久化（mailboxService 必须注入），InProcessMailbox 可选持久化。</para>
 /// </summary>
-[Register(typeof(FileMailbox), ServiceLifetime.Singleton)]
 public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMailbox {
     private readonly ITeammateMailboxService _mailboxService;
     private readonly ILogger<FileMailbox>? _logger;

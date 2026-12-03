@@ -60,7 +60,6 @@ public sealed partial class LocalShellTaskDefinition {
 /// <summary>
 /// 本地 Shell 任务执行器 — 通过系统执行器注册表执行 Bash 或 PowerShell 命令,并记录遥测指标
 /// </summary>
-[Register(typeof(ILocalShellTaskExecutor), ServiceLifetime.Singleton)]
 public sealed partial class LocalShellTaskExecutor : ServiceEntity, ILocalShellTaskExecutor {
     private readonly ISystemActuatorRegistry _actuatorRegistry;
     private readonly ILogger<LocalShellTaskExecutor>? _logger;

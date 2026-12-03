@@ -8,7 +8,6 @@ namespace JoinCode.CodeIndex.Persistence;
 /// <para>排序索引：FileTrackingKeysSorted/SymbolsSortedByFqn/SymbolsSortedByName 用于 O(log n) 前缀查询</para>
 /// <para>反向索引：ProjectRefsByTarget/NuGetRefsByPackage 用于 O(1) 反向查找</para>
 /// </summary>
-[Register(typeof(InMemoryIndexStore), ServiceLifetime.Singleton)]
 public sealed partial class InMemoryIndexStore : ServiceEntity {
     private IndexSnapshot _snapshot = IndexSnapshot.Empty;
     private int _disposed;

@@ -5,7 +5,6 @@ namespace Tools.Shell;
 /// <para>不屏蔽原功能:检测到 curl/wget 下载 → 短路返回提示(建议用 download_file 工具)</para>
 /// <para>LLM 无视提示:添加 --no-intercept 参数确认,中间件去掉该参数后放行到真实执行</para>
 /// </summary>
-[Register(typeof(IShellMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class ShellDownloadHintMiddleware : ServiceEntity, IShellMiddleware {
     private const string NoInterceptFlag = "--no-intercept";
 

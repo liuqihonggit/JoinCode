@@ -3,7 +3,6 @@ namespace JoinCode.Hands.Desktop;
 /// <summary>
 /// 观察学习器 — 用多模态 LLM 从用户演示中学习操作模式并优化（PRD L-02/L-04）
 /// </summary>
-[Register(typeof(IObservationLearner), ServiceLifetime.Singleton)]
 public sealed partial class ObservationLearner : ServiceEntity, IObservationLearner {
     private readonly IQueryService _queryService;
     private readonly ILogger<ObservationLearner>? _logger;

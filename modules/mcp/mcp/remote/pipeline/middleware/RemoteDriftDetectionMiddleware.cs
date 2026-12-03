@@ -4,7 +4,6 @@ namespace McpToolRegistry;
 /// <summary>
 /// 漂移检测中间件 — 仅 Tools 操作：检测工具漂移并决策重连策略
 /// </summary>
-[Register(typeof(IRemoteSyncMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class RemoteDriftDetectionMiddleware : ServiceEntity, IRemoteSyncMiddleware {
 
     /// <summary>

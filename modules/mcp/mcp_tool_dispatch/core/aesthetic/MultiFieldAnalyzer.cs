@@ -4,7 +4,6 @@ namespace McpToolRegistry;
 /// 多字段分析器 — 检测工具结果文本中字段/属性过多的类、结构体、record
 /// 触发情绪：Sadness（难过）— "此处令人难过，字段过多，疑似承担多个职责了，要不建议拆分？"
 /// </summary>
-[Register(typeof(IAestheticAnalyzer), ServiceLifetime.Singleton)]
 public sealed class MultiFieldAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "multi-field-sadness";
     private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(10);

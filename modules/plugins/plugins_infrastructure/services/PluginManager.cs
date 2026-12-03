@@ -4,7 +4,6 @@ namespace Core.Plugins;
 /// <summary>
 /// 插件管理器 — 基于 Actor 模型串行处理插件加载/卸载，管理工作流插件、外部进程插件和 native DLL 插件的生命周期
 /// </summary>
-[Register(typeof(IPluginManager), ServiceLifetime.Singleton)]
 public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManagerOutput>, IPluginManager {
     private readonly PluginRegistry _plugins = new();
     private readonly IChatClient? _kernel;

@@ -37,7 +37,6 @@ public interface IDreamTaskPersistence {
 /// <summary>
 /// JSON文件持久化实现
 /// </summary>
-[Register(typeof(IDreamTaskPersistence), ServiceLifetime.Singleton)]
 public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence, IAsyncDisposable {
     private string _storageDir;
     private readonly string _baseStorageDir;

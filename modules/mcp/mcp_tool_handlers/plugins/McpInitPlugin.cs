@@ -4,7 +4,6 @@ namespace JoinCode.Mcp.Plugins;
 /// MCP 服务初始化插件 — 初始化 MCP 服务(工具注册/远程客户端连接)
 /// <para>万物皆插件(ADR 0098): 从 McpInitModule 硬编码迁移为插件加载</para>
 /// </summary>
-[Register(typeof(IWorkflowPlugin), ServiceLifetime.Singleton)]
 public sealed partial class McpInitPlugin : WorkflowPluginBase {
     /// <summary>构造 McpInitPlugin 实例 — 基类命名为 "McpInit"。</summary>
     public McpInitPlugin() : base("McpInit") { }

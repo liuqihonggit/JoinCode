@@ -4,7 +4,6 @@ namespace Core.Scheduling.Tasks;
 /// <summary>
 /// Teammate 派生中间件 — 根据定义创建子智能体并注入初始上下文
 /// </summary>
-[Register(typeof(ITeammateExecutionMiddleware), ServiceLifetime.Singleton)]
 public sealed partial class TeammateSpawnMiddleware : ServiceEntity, ITeammateExecutionMiddleware {
 
     /// <summary>

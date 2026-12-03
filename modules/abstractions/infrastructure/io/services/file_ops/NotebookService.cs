@@ -5,7 +5,6 @@ namespace Infrastructure.IO;
 /// <para>存储路径：{AppDataFolder}/notebook/{sessionId}/{foldId}.json</para>
 /// <para>JSON 格式包含：foldId、timestamp、messageRange、messages、summary</para>
 /// </summary>
-[Register(typeof(JoinCode.Abstractions.LLM.Chat.IContextArchiveService), ServiceLifetime.Singleton)]
 public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abstractions.LLM.Chat.IContextArchiveService {
     private readonly IFileSystem _fs;
     private readonly ILogger<ContextArchiveService>? _logger;

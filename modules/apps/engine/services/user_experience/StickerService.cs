@@ -3,7 +3,6 @@ namespace IO.Services;
 /// <summary>
 /// 贴纸服务 — 提供贴纸页面 URL 查询与浏览器打开能力
 /// </summary>
-[Register(typeof(IStickerService), ServiceLifetime.Singleton)]
 public sealed partial class StickerService : ServiceEntity, IStickerService {
     private const string StickerPageUrl = "https://jcc.dev/stickers";
     private readonly IProcessService _processService;

@@ -6,7 +6,6 @@ namespace Infrastructure.Network.Downloader.Coordinator;
 /// <para>限流:工作池按并发数领取下标,无信号量</para>
 /// <para>链式:items → DownloadAllAsync → results(顺序与输入一致)</para>
 /// </summary>
-[Register(typeof(IBatchDownloader), ServiceLifetime.Singleton)]
 public sealed partial class BatchDownloader : ServiceEntity, IBatchDownloader {
     private readonly IDownloader _downloader;
     private readonly ILogger<BatchDownloader>? _logger;

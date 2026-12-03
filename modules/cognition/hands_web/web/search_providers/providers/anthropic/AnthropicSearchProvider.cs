@@ -5,7 +5,6 @@ namespace Services.Web;
 /// 仅当 ProviderConfig.Definition.SupportsWebSearch 为 true 时可用。
 /// 优先级 500，由 <see cref="AnthropicWebSearchCore"/> 提供共享逻辑。
 /// </summary>
-[Register(typeof(ISearchProvider), ServiceLifetime.Singleton)]
 public sealed partial class AnthropicSearchProvider : SearchProviderBase {
     private const int DefaultPriority = 500;
 

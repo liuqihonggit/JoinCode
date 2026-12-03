@@ -29,7 +29,6 @@ public sealed partial class NotificationHookContext {
 /// <summary>
 /// 通知钩子管理器 — 通过 IHookOrchestrator 执行 Notification 事件钩子并记录遥测
 /// </summary>
-[Register(typeof(INotificationHookManager), ServiceLifetime.Singleton)]
 public sealed partial class NotificationHookManager : ServiceEntity, INotificationHookManager {
     private readonly IHookOrchestrator _orchestrator;
     private readonly ILogger<NotificationHookManager>? _logger;

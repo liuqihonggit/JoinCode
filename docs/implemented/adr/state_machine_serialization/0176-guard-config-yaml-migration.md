@@ -446,3 +446,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call bash {"command":"echo security-patterns-yml-ok"}` → exit 0，输出 `security-patterns-yml-ok`（真实可执行文件加载扫描规则无回归）。
 4. 回归：Abs.Guard.Tests 116 通过（含新增 7 个 `SecurityPatternsData` 契约用例）；Guard.Config.Tests 1485 通过；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
 
+### PS AST 解析器词表 yml 化（2026-12-03）
+
+`PsAstParser` 的 8 个临时性错误 ID、4 个 PowerShell 可执行文件名与 4 个替代参数前缀（`/`、`–`、`—`、`―`）从代码迁到 `resources/guard/ps_ast_parser.yml`，加载器 `PsAstParserData`（Guard.Security，`JoinCode.Guard.ps_ast_parser.yml`）。解析脚本、解析缓存与参数缩写判定逻辑保留为代码。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/ps_ast_parser.yml`（8 条 `transient_error_ids` + 4 条 `ps_executable_names` + 4 个 `alt_param_prefixes`）+ `PsAstParserData`（fail-closed：缺/空表、非单字符前缀、大小写不敏感重复均抛 `[YAML-PARSE]`） | `PsAstParser` 的临时错误判定 / PowerShell 可执行识别 / `PsHasParamAbbreviation` 前缀归一化 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 8 + 4 + 4」与「yml 解析结果」→ `errors=8 executables=4 prefixes=['/', '–', '—', '―'] PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`TransientErrorIds=8`、`PsExecutableNames=4`、`AltParamPrefixes=4`；内嵌资源含 `JoinCode.Guard.ps_ast_parser.yml`。
+3. 真机 `jcc.exe mcp_call powershell {"command":"Write-Output ps-ast-yml-ok"}`（`JCC_USE_POWERSHELL_TOOL=1`）→ exit 0，输出 `ps-ast-yml-ok`。
+4. 回归：Guard.Config.Tests 1489 通过（含新增 4 个 `PsAstParserData` 契约用例）；Guard.Security.Tests 1355 通过；Abs.Guard.Tests 116 通过；JoinCode 编译 0 警告 0 错误。
+

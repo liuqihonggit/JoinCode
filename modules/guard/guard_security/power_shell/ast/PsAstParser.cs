@@ -11,9 +11,8 @@ public static partial class PsAstParser {
     private const int MaxCacheSize = 256;
     private static ImmutableHamT<string, PsParsedCommand> ParseCache = ImmutableHamT<string, PsParsedCommand>.Empty;
 
-    private static readonly FrozenSet<string> TransientErrorIds = FrozenSet.ToFrozenSet(
-        ["PwshSpawnError", "PwshError", "PwshTimeout", "EmptyOutput", "InvalidJson", "ProcessStartFailed", "ProcessTimeout", "ParseException"],
-        StringComparer.Ordinal);
+    // 词表数据见 resources/guard/ps_ast_parser.yml
+    private static FrozenSet<string> TransientErrorIds => PsAstParserData.Default.TransientErrorIds;
 
     /// <summary>
     /// 解析 PS 命令为结构化结果
@@ -281,8 +280,8 @@ public static partial class PsAstParser {
         return false;
     }
 
-    private static readonly FrozenSet<char> AltParamPrefixes = FrozenSet.ToFrozenSet(
-        ['/', '\u2013', '\u2014', '\u2015']);
+    // 词表数据见 resources/guard/ps_ast_parser.yml
+    private static FrozenSet<char> AltParamPrefixes => PsAstParserData.Default.AltParamPrefixes;
 
     /// <summary>
     /// 检查参数是否匹配指定参数名（支持缩写与替代前缀 /、–、—、―）
@@ -320,9 +319,8 @@ public static partial class PsAstParser {
         return false;
     }
 
-    private static readonly FrozenSet<string> PsExecutableNames = FrozenSet.ToFrozenSet(
-        ["pwsh", "pwsh.exe", "powershell", "powershell.exe"],
-        StringComparer.OrdinalIgnoreCase);
+    // 词表数据见 resources/guard/ps_ast_parser.yml
+    private static FrozenSet<string> PsExecutableNames => PsAstParserData.Default.PsExecutableNames;
 
     private static string? FindPwshPath() {
         var cached = Volatile.Read(ref _cachedPwshPath);

@@ -75,6 +75,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/llm_auto_mode.yml" LogicalName="JoinCode.Guard.llm_auto_mode.yml" />
     <!-- Bash 正则检查规则（命令前缀跳过 token） — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_regex_checks.yml" LogicalName="JoinCode.Guard.bash_regex_checks.yml" />
+    <!-- PS AST 解析器词表（临时错误/可执行名/参数前缀） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_ast_parser.yml" LogicalName="JoinCode.Guard.ps_ast_parser.yml" />
   </ItemGroup>
 
   <ItemGroup>

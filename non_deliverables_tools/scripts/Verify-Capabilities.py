@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""能力/插件清单一致性门禁（TASK169 P4）。
+
+校验四份事实必须互相闭合，任何一处单边修改都要红：
+  1. resources/composition/capabilities.yaml 的能力 id
+     ↔ CapabilityNodes.cs 常量 ↔ profile base.yaml 的 capabilities 消费点
+  2. capabilities.yaml 的 context 字段必须是 EngineServiceContext 的真实属性
+  3. capabilities.yaml 的 plugin 字段必须指向 plugins.yaml 已登记的插件
+  4. plugins.yaml 的插件 id/type ↔ CapabilityPluginCatalog.cs 的静态工厂（双向）
+  5. capabilities.yaml 的 services 绑定：P2 服务目录未启用时打 [SKIP]，不静默放过
+
+用法: python non_deliverables_tools/scripts/Verify-Capabilities.py
+退出码: 0 全通过 / 1 有漂移。
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+import yaml
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+CAPABILITY_YAML = REPO / "resources/composition/capabilities.yaml"
+PLUGIN_YAML = REPO / "resources/composition/plugins.yaml"
+CAPABILITY_NODES = REPO / "modules/composition/composition/node_registry/capability/CapabilityNodes.cs"
+CONTEXT_CS = REPO / "modules/apps/engine/session/EngineServiceContext.cs"
+CATALOG_CS = REPO / "modules/apps/engine/app/modules/CapabilityPluginCatalog.cs"
+BASE_PROFILE = REPO / "resources/profiles/base.yaml"
+SERVICE_DIR = REPO / "resources/composition/services"
+
+
+def fail(message: str) -> None:
+    """打印失败原因并以退出码 1 结束 — 与既有门禁脚本保持同一口径。"""
+    print(f"[FAIL] {message}")
+    sys.exit(1)
+
+
+def load_yaml(path: pathlib.Path) -> dict:
+    """读取 YAML，解析失败直接判红（不允许门禁在坏数据上继续）。"""
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as ex:
+        fail(f"{path.relative_to(REPO)} 解析失败: {ex}")
+
+
+def parse_capability_nodes() -> set[str]:
+    """从 CapabilityNodes.cs 提取能力节点常量值（排除消费点 ID 'capabilities'）。"""
+    text = CAPABILITY_NODES.read_text(encoding="utf-8")
+    values = set(re.findall(r'public const string \w+ = "([^"]+)";', text))
+    values.discard("capabilities")
+    return values
+
+
+def parse_context_properties() -> set[str]:
+    """从 EngineServiceContext.cs 提取属性名（受能力门控的字段必须真实存在）。"""
+    text = CONTEXT_CS.read_text(encoding="utf-8")
+    return set(re.findall(r"public\s+[\w\.<>?,\s]+?\s(\w+)\s*\{\s*get;\s*init;\s*\}", text))
+
+
+def parse_catalog() -> dict[str, str]:
+    """从 CapabilityPluginCatalog.cs 提取 id → type（静态工厂，禁止反射加载）。"""
+    text = CATALOG_CS.read_text(encoding="utf-8")
+    matches = re.finditer(r'\["([^"]+)"\] = new\("([^"]+)", "([^"]+)"', text)
+    return {match.group(1): match.group(3) for match in matches}
+
+
+def main() -> int:
+    for path in (CAPABILITY_YAML, PLUGIN_YAML, CAPABILITY_NODES, CONTEXT_CS, CATALOG_CS, BASE_PROFILE):
+        if not path.exists():
+            fail(f"缺少文件: {path.relative_to(REPO)}")
+
+    capabilities = load_yaml(CAPABILITY_YAML).get("capabilities") or []
+    plugins = load_yaml(PLUGIN_YAML).get("plugins") or []
+    profile = load_yaml(BASE_PROFILE)
+    node_ids = parse_capability_nodes()
+    context_fields = parse_context_properties()
+    catalog = parse_catalog()
+
+    capability_ids = [c.get("id") for c in capabilities]
+    if len(capability_ids) != len(set(capability_ids)):
+        fail("capabilities.yaml 存在重复能力 id")
+    capability_set = set(capability_ids)
+
+    # 1. capabilities.yaml ↔ CapabilityNodes ↔ profile capabilities
+    missing_nodes = sorted(capability_set - node_ids)
+    if missing_nodes:
+        fail(f"capabilities.yaml 声明了没有节点的能力: {', '.join(missing_nodes)}；"
+             "处置: 在 CapabilityNodes 注册节点，或从清单删除。")
+    node_without_yaml = sorted(node_ids - capability_set)
+    if node_without_yaml:
+        fail(f"CapabilityNodes 有节点但 capabilities.yaml 未登记: {', '.join(node_without_yaml)}；"
+             "处置: 补进 capabilities.yaml（否则插件/上下文门控无法从 YAML 看出）。")
+
+    profile_caps = set(
+        node.get("id")
+        for node in ((profile.get("consumers") or {}).get("capabilities") or {}).get("nodes") or []
+    )
+    if profile_caps != capability_set:
+        fail("profile base.yaml 的 capabilities 消费点与 capabilities.yaml 不一致: "
+             f"profile-only={sorted(profile_caps - capability_set)} "
+             f"yaml-only={sorted(capability_set - profile_caps)}")
+
+    # 2. context 字段必须真实存在
+    for capability in capabilities:
+        for field in capability.get("context") or []:
+            if field not in context_fields:
+                fail(f"能力 '{capability.get('id')}' 的 context 字段 '{field}' 不是 "
+                     "EngineServiceContext 的公开属性")
+
+    # 3/4. 能力 ↔ 插件 ↔ 工厂 双向一致
+    plugin_ids = [p.get("id") for p in plugins]
+    if len(plugin_ids) != len(set(plugin_ids)):
+        fail("plugins.yaml 存在重复插件 id")
+    plugin_set = set(plugin_ids)
+    yaml_types = {p.get("id"): p.get("type") for p in plugins}
+
+    if plugin_set != set(catalog):
+        fail("plugins.yaml ↔ CapabilityPluginCatalog 不一致: "
+             f"yaml-only={sorted(plugin_set - set(catalog))} "
+             f"catalog-only={sorted(set(catalog) - plugin_set)}；"
+             "处置: 两边双向补齐（YAML 声明必须有工厂，工厂必须有声明）。")
+    for plugin_id, type_name in sorted(yaml_types.items()):
+        if catalog[plugin_id] != type_name:
+            fail(f"插件 '{plugin_id}' 的 type 对不上: yaml={type_name} catalog={catalog[plugin_id]}")
+
+    for plugin in plugins:
+        gate = plugin.get("capability")
+        if gate and gate not in capability_set:
+            fail(f"插件 '{plugin.get('id')}' 的门控能力 '{gate}' 不在 capabilities.yaml")
+        if plugin.get("required") and plugin.get("id") not in catalog:
+            fail(f"required 插件 '{plugin.get('id')}' 没有实现工厂")
+        if plugin.get("load") not in (None, "background", "foreground", "ondemand"):
+            fail(f"插件 '{plugin.get('id')}' 的 load 值非法: {plugin.get('load')}")
+
+    for capability in capabilities:
+        referenced = capability.get("plugin")
+        if referenced and referenced not in plugin_set:
+            fail(f"能力 '{capability.get('id')}' 声明的插件 '{referenced}' 未在 plugins.yaml 登记")
+
+    # 5. services 绑定（P2 目录未启用时显式 SKIP，不静默）
+    bound = sorted({s for c in capabilities for s in (c.get("services") or [])})
+    if bound:
+        if not SERVICE_DIR.exists():
+            print(f"[SKIP] P2 服务目录未启用（{SERVICE_DIR.relative_to(REPO)} 不存在）— "
+                  f"{len(bound)} 条 service 绑定仅作声明，待 P2 合并后校验")
+        else:
+            service_ids: set[str] = set()
+            for path in SERVICE_DIR.glob("*.yaml"):
+                service_ids.update(re.findall(r'^\s*-\s*id:\s*(\S+)\s*$', path.read_text(encoding="utf-8"), re.M))
+            missing_services = sorted(set(bound) - service_ids)
+            if missing_services:
+                fail(f"services 绑定在 P2 服务目录中不存在: {', '.join(missing_services)}")
+
+    gated = sum(1 for p in plugins if p.get("capability"))
+    print(f"[OK] 能力/插件清单一致: capabilities={len(capabilities)} "
+          f"plugins={len(plugins)} gated={gated} catalog={len(catalog)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

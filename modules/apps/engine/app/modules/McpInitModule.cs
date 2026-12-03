@@ -2,7 +2,8 @@ namespace JoinCode.App.Modules;
 
 /// <summary>
 /// MCP 初始化模块 — 启动后初始化 MCP 服务和桥接：挂工具/资源/提示词变更事件（增量刷新）+
-/// 接线技能桥；八插件加载经 <see cref="McpPluginBootstrap"/> 后台化（启动开销优化 — TASK037 后续：
+/// 接线技能桥；插件加载清单由 <c>resources/composition/plugins.yaml</c> 决定（TASK169 P4），
+/// 经 <see cref="McpPluginBootstrap"/> 后台化（启动开销优化 — TASK037 后续：
 /// 不阻塞启动等加载墙钟，工具就绪后自动补齐 kernel.Plugins）。
 /// </summary>
 [AppModule]
@@ -12,11 +13,29 @@ public sealed class McpInitModule : IAppModule {
     /// </summary>
 
     /// <summary>
-    /// 注册模块所需的服务到 DI 容器 — 后台加载生命周期句柄（Host DisposeAsync 释放时等待链收尾）
+    /// 注册模块所需的服务到 DI 容器 — 先按能力/插件清单做装配前校验（fail-closed），
+    /// 再注册后台加载生命周期句柄（Host DisposeAsync 释放时等待链收尾）。
     /// </summary>
     /// <param name="services">服务集合</param>
     /// <param name="context">模块配置上下文</param>
     public void ConfigureServices(IServiceCollection services, AppModuleContext context) {
+        var capabilities = CapabilityManifest.Current;
+        var plugins = PluginManifest.Current;
+        plugins.Validate(capabilities);
+
+        // capabilities.yaml 是 profile 能力开关注的另一份声明 — 没有节点的能力无法被 --dump-nodes 看见，
+        // 也无法按 profile 裁剪，属于「声明了但不生效」的假零件，必须启动即拒。
+        var knownNodes = Composition.NodeRegistry.CapabilityNodes.AllNodeIds;
+        var unknown = capabilities.Capabilities
+            .Select(static capability => capability.Id)
+            .Where(id => !knownNodes.Contains(id, StringComparer.Ordinal))
+            .ToList();
+        if (unknown.Count > 0) {
+            throw new InvalidOperationException(
+                $"[COMPOSE] capabilities.yaml 声明了没有对应节点的能力: {string.Join(", ", unknown)}。" +
+                "处置: 在 CapabilityNodes 注册节点，或从 capabilities.yaml 删除该能力。");
+        }
+
         services.AddSingleton<McpPluginBootstrapHandle>();
     }
 
@@ -63,65 +82,97 @@ public sealed class McpInitModule : IAppModule {
             }, "mcp-init");
         }
 
-        // 启动开销优化（TASK037 后续）— 八插件加载后台化：启动不阻塞等待加载墙钟（实测 ~1.6s，
-        // mcpInit 插件 MCP 客户端握手为关键路径）；工具就绪后就绪钩子自动补齐
+        // 启动开销优化（TASK037 后续）— 插件加载清单由 plugins.yaml 决定（TASK169 P4）：
+        // background 走后台并行（启动不阻塞等待加载墙钟），foreground 在启动关键路径等待（required 失败即启动失败），
+        // ondemand/能力关闭则不加载；工具就绪后就绪钩子自动补齐
         // （toolsBridge 同步 + kernel.Plugins 刷新 — 与 ToolsListChanged 事件增量刷新双保险）；
         // 生命周期经 Handle 单例绑定宿主 Dispose（退出竞态防护 — 先取消加速断链再无超时等待收尾）
+        var (foreground, background) = PlanPluginLoads(services, logger);
+        await Task.WhenAll(foreground.Select(load => LoadPluginSafeAsync(load, services, logger, ct))).ConfigureAwait(false);
+
         services.GetRequiredService<McpPluginBootstrapHandle>()
-            .Run(ct => McpPluginBootstrap.StartAsync(
-                ct => StartPluginLoads(services, logger, ct),
-                ct => OnPluginsReadyAsync(services, logger, ct, skipChat),
-                ct));
+            .Run(handleCt => McpPluginBootstrap.StartAsync(
+                _ => [.. background.Select(load => LoadPluginSafeAsync(load, services, logger, handleCt))],
+                handleCt => OnPluginsReadyAsync(services, logger, handleCt, skipChat),
+                handleCt));
     }
 
     /// <summary>
-    /// 插件并行加载清单（逻辑独立，IToolRegistry 线程安全 — WhenAll 墙钟语义）。
-    /// TASK100：FixHooksPlugin / SandboxProvidersPlugin 均已删除 —— 三个修正器改由 DI 收集（[Register(typeof(IToolFixHook))]）
-    /// + profile 的 tool-fix-chain 决定顺序，不再需要一个只做 new 的插件。
-    /// TASK100 S4：Dream / CSharpLanguage 两个插件改由 profile 消费点 <c>capabilities</c> 决定是否加载 ——
-    /// 此前「关掉 dream」只能改代码；现在删一条 profile 声明即可（headless 环境尤其需要）。
+    /// 按 plugins.yaml 规划加载清单：能力门控 → 加载时机分流。
+    /// <para>
+    /// 未在 <see cref="CapabilityPluginCatalog"/> 登记的插件：required 直接抛错（fail-closed），
+    /// 可选则记日志降级（保持既有「单插件失败不阻断启动」语义）。
+    /// </para>
     /// </summary>
-    private static Task[] StartPluginLoads(IServiceProvider services, ILogger? logger, CancellationToken ct) {
+    /// <param name="services">已构建的服务提供者（取 <see cref="Composition.NodeRegistry.CapabilitySet"/>）。</param>
+    /// <param name="logger">日志记录器。</param>
+    /// <returns>前台（启动等待）与后台（并行加载）两组计划。</returns>
+    private static (List<PluginLoad> Foreground, List<PluginLoad> Background) PlanPluginLoads(
+        IServiceProvider services, ILogger? logger) {
         var capabilities = services.GetService<Composition.NodeRegistry.CapabilitySet>()
             ?? Composition.NodeRegistry.CapabilitySet.AllEnabled;
+        var manifest = PluginManifest.Current;
+        Diag.WriteLine($"[CAPS-MANIFEST] plugins={manifest.Plugins.Count} source={manifest.Source}");
 
-        var dreamOn = capabilities.IsEnabled(Composition.NodeRegistry.CapabilityNodes.Dream);
-        var codeIndexOn = capabilities.IsEnabled(Composition.NodeRegistry.CapabilityNodes.CodeIndex);
-        Diag.WriteLine($"[CAPS-PLUGIN] dream={(dreamOn ? "load" : "skip")} code-index={(codeIndexOn ? "load" : "skip")}");
+        var foreground = new List<PluginLoad>();
+        var background = new List<PluginLoad>(manifest.Plugins.Count);
+        foreach (var entry in manifest.Plugins) {
+            if (entry.Capability is { } gate && !capabilities.IsEnabled(gate)) {
+                Diag.WriteLine($"[CAPS-PLUGIN] {entry.Id}=skip gate={gate}");
+                continue;
+            }
 
-        var loads = new List<Task>(6) {
-            LoadPluginSafeAsync<Core.Telemetry.TelemetryPlugin>("TelemetryPlugin", services, logger, ct),
-            LoadPluginSafeAsync<Core.Agents.AgentRolesPlugin>("AgentRolesPlugin", services, logger, ct),
-            LoadPluginSafeAsync<JoinCode.Llm.Plugins.LlmProvidersPlugin>("LlmProvidersPlugin", services, logger, ct),
-            LoadPluginSafeAsync<JoinCode.Mcp.Plugins.McpInitPlugin>("McpInitPlugin", services, logger, ct)
-        };
+            if (entry.Load == PluginLoadMode.OnDemand) {
+                Diag.WriteLine($"[CAPS-PLUGIN] {entry.Id}=ondemand");
+                continue;
+            }
 
-        if (dreamOn)
-            loads.Add(LoadPluginSafeAsync<JoinCode.Dream.DreamPlugin>("DreamPlugin", services, logger, ct));
-        if (codeIndexOn)
-            loads.Add(LoadPluginSafeAsync<JoinCode.CodeIndex.CSharpLanguagePlugin>("CSharpLanguagePlugin", services, logger, ct));
+            if (!CapabilityPluginCatalog.TryGet(entry.Id, out var factory)) {
+                var message = $"[COMPOSE] 插件 '{entry.Id}' 未实现（plugins.yaml type: {entry.Type}，CapabilityPluginCatalog 无工厂）";
+                if (entry.Required) {
+                    throw new InvalidOperationException(message + "；required=true → fail-closed。处置: 登记工厂或删除该条。");
+                }
 
-        return [.. loads];
+                logger?.LogWarning("{Message}", message);
+                Diag.WriteLine($"[CAPS-PLUGIN] {entry.Id}=missing");
+                continue;
+            }
+
+            var load = new PluginLoad(entry, factory);
+            if (entry.Load == PluginLoadMode.Foreground) {
+                foreground.Add(load);
+            } else {
+                background.Add(load);
+            }
+        }
+
+        return (foreground, background);
     }
 
     /// <summary>
-    /// 安全加载工作流插件（八插件公共路径 — 原八个 SafeAsync 方法收敛）：
-    /// 失败仅记日志不阻断启动；宿主关闭取消静默（Handle Dispose 触发的取消非失败 —
-    /// 否则取消噪音淹没真实加载错误日志）。
+    /// 安全加载工作流插件（插件公共路径）：
+    /// 失败仅记日志不阻断启动（required 且非取消时抛出 — 仅 foreground 路径能 fail-closed）；
+    /// 宿主关闭取消静默（Handle Dispose 触发的取消非失败 — 否则取消噪音淹没真实加载错误日志）。
     /// </summary>
-    private static async Task LoadPluginSafeAsync<TPlugin>(string name, IServiceProvider services, ILogger? logger, CancellationToken ct)
-        where TPlugin : class, IWorkflowPlugin, new() {
-        var sw = PerfTimer.Start($"  插件 {name}");
+    private static async Task LoadPluginSafeAsync(PluginLoad load, IServiceProvider services, ILogger? logger, CancellationToken ct) {
+        var sw = PerfTimer.Start($"  插件 {load.Entry.Id}");
         try {
-            var pluginManager = services.GetRequiredService<Core.Plugins.IPluginManager>();
-            await pluginManager.LoadWorkflowPluginAsync<TPlugin>(ct).ConfigureAwait(false);
+            await load.Factory.Load(services, ct).ConfigureAwait(false);
             sw?.Stop();
+            Diag.WriteLine($"[CAPS-PLUGIN] {load.Entry.Id}=loaded mode={load.Entry.Load}");
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             // 宿主关闭取消 — 静默收尾（非失败）
         } catch (Exception ex) {
-            logger?.LogError(ex, "[MCP] Load{name} failed", name);
+            logger?.LogError(ex, "[MCP] Load{PluginId} failed", load.Entry.Id);
+            Diag.WriteLine($"[CAPS-PLUGIN] {load.Entry.Id}=failed {ex.GetType().Name}: {ex.Message}");
+            if (load.Entry.Required && !ct.IsCancellationRequested) {
+                throw new InvalidOperationException($"[COMPOSE] required 插件 '{load.Entry.Id}' 加载失败: {ex.Message}", ex);
+            }
         }
     }
+
+    /// <summary>一条待加载计划 — YAML 条目与静态工厂的配对。</summary>
+    private readonly record struct PluginLoad(PluginEntry Entry, PluginFactory Factory);
 
     /// <summary>
     /// 插件就绪钩子 — 全部加载成功后同步工具列表 + 刷新 kernel.Plugins

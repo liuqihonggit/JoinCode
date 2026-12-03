@@ -1,0 +1,42 @@
+# 能力清单 — 能力 ID / 摘要 / 服务绑定 / 引擎上下文字段的单一来源（TASK169 P4）。
+# 消费方：
+#   1. modules/apps/engine/session/EngineServiceContext.cs —— 按 context 字段决定解析哪些可选服务（能力关 = null）
+#   2. modules/apps/engine/app/modules/McpInitModule.cs —— 按 plugins.yaml 的 capability 门控插件加载
+#   3. non_deliverables_tools/scripts/Verify-Capabilities.py —— 与 profile capabilities 消费点对账
+#
+# 约束：
+#   - id 必须与 CapabilityNodes 常量、profile base.yaml 的 capabilities 节点一致，否则启动 fail-closed + 门禁红。
+#   - context 里的字段名必须是 EngineServiceContext 的真实属性名（门禁校验），能力关时该字段解析为 null。
+#   - services 绑定 P2 服务零件 partId；P2 目录未启用时门禁只打 [SKIP]，不得当成已校验（不静默）。
+schema: 1
+capabilities:
+  - id: goal
+    summary: "目标分解与执行调度"
+    services: ["service/IGoalEngine", "service/IGoalRegistry"]
+    context: [GoalEngine, GoalRegistry]
+  - id: todo
+    summary: "待办事项增删改查与进度跟踪"
+    services: ["service/ITodoService"]
+    context: [TodoService]
+  - id: task
+    summary: "任务创建、查询与状态流转"
+    services: ["service/ITaskService"]
+    context: [TaskService]
+  - id: cron
+    summary: "cron 定时任务存储与 CronGoalBridge"
+    services: ["service/ICronTaskStore"]
+    context: [CronTaskStore]
+  - id: memdir
+    summary: "记忆目录与上下文压缩"
+    services: ["service/IMemoryManagementService"]
+    context: [MemoryManagementService]
+  - id: dream
+    summary: "Dream 后台整理任务"
+    services: ["service/IDreamTaskRegistry"]
+    context: [DreamTaskRegistry]
+    plugin: dream
+  - id: code-index
+    summary: "C# 代码索引（无引擎上下文服务，仅插件）"
+    services: []
+    context: []
+    plugin: code-index

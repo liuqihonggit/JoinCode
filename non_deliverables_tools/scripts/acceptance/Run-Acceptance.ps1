@@ -1,0 +1,115 @@
+#requires -Version 7.0
+<#
+.SYNOPSIS
+    纵深防御验收总入口 — 串行跑全部 suite，汇总 CASE 结果，输出 summary.json / summary.md。
+
+.DESCRIPTION
+    TASK170 §3.10。禁止并行起 jcc（CPU/文件缓存争用会把正常耗时拖成超时）。
+    每个 suite 的原始输出落 .xxx/logs/acceptance/<run>/<suite>.log，汇总结果与退出码：
+      全 PASS/SKIP → 0；任一 FAIL → 1。
+    SKIP 必须带原因（suite 内已打印），汇总表原样保留，便于回填任务文档。
+
+.PARAMETER Exe
+    jcc.exe 路径。
+.PARAMETER Cases
+    只汇总这些 case id（suite 仍会完整执行，避免同一进程内裁剪逻辑分叉）。
+.PARAMETER SuiteTimeoutSec
+    单个 suite 的硬超时。
+#>
+[CmdletBinding()]
+param(
+    [string]$Exe = "artifacts/bin/JoinCode/Debug/net10.0/jcc.exe",
+    [int]$TimeoutSec = 60,
+    [string[]]$Cases = @(),
+    [int]$SuiteTimeoutSec = 900
+)
+$ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "Acceptance.Common.ps1")
+
+$repoRoot = Get-AcceptanceRepoRoot
+if (-not [System.IO.Path]::IsPathRooted($Exe)) { $Exe = Join-Path $repoRoot $Exe }
+$runDir = New-AcceptanceRunDir
+$suites = @(
+    "Test-Lifecycle.ps1",
+    "Test-SwitchEarlyExit.ps1",
+    "Test-ResourceErrors.ps1",
+    "Test-TuiBounds.ps1",
+    "Test-TimeRollback.ps1",
+    "Test-FaultInjection.ps1",
+    "Test-MockStreams.ps1",
+    "Test-CapabilityComposition.ps1",
+    "Record-RunGif.ps1"
+)
+
+$allCases = [System.Collections.Generic.List[object]]::new()
+foreach ($suite in $suites) {
+    $suitePath = Join-Path $PSScriptRoot $suite
+    if (-not (Test-Path $suitePath)) {
+        Write-Host "SKIP suite $suite（文件不存在）"
+        continue
+    }
+    $logPath = Join-Path $runDir ("{0}.log" -f [System.IO.Path]::GetFileNameWithoutExtension($suite))
+    Write-Host "── suite: $suite ──"
+    $suiteArgs = @("-NoProfile", "-File", $suitePath, "-Exe", $Exe)
+    if ($suite -ne "Record-RunGif.ps1") { $suiteArgs += @("-TimeoutSec", "$TimeoutSec") }
+    $proc = Start-Process pwsh -ArgumentList $suiteArgs `
+        -NoNewWindow -PassThru `
+        -RedirectStandardOutput $logPath `
+        -RedirectStandardError (Join-Path $runDir ("{0}.err.log" -f [System.IO.Path]::GetFileNameWithoutExtension($suite)))
+    if (-not $proc.WaitForExit($SuiteTimeoutSec * 1000)) {
+        try { & taskkill.exe /PID $proc.Id /T /F *> $null } catch { }
+        Add-Content -Path $logPath -Value ("CASE {0} FAIL {1} N/A | suite 超时（{2}s）" -f $suite, ($SuiteTimeoutSec * 1000), $SuiteTimeoutSec)
+    }
+    $lines = if (Test-Path $logPath) { Get-Content $logPath -Encoding utf8 } else { @() }
+    foreach ($line in $lines) {
+        $line | Write-Host
+        $m = [regex]::Match($line, '^CASE\s+(\S+)\s+(PASS|FAIL|SKIP)\s+(\d+)\s+(\S*)(?:\s+\|\s+(.*))?$')
+        if (-not $m.Success) { continue }
+        $caseId = $m.Groups[1].Value
+        if ($Cases.Count -gt 0 -and $Cases -notcontains $caseId) { continue }
+        $allCases.Add([pscustomobject]@{
+                suite      = [System.IO.Path]::GetFileNameWithoutExtension($suite)
+                case       = $caseId
+                status     = $m.Groups[2].Value
+                durationMs = [long]$m.Groups[3].Value
+                evidence   = $m.Groups[4].Value
+                detail     = $m.Groups[5].Value
+            })
+    }
+}
+
+$passCount = @($allCases | Where-Object status -eq "PASS").Count
+$failCount = @($allCases | Where-Object status -eq "FAIL").Count
+$skipCount = @($allCases | Where-Object status -eq "SKIP").Count
+
+$summary = [pscustomobject]@{
+    generatedAt = (Get-Date).ToString("s")
+    exe         = $Exe
+    runDir      = $runDir
+    total       = $allCases.Count
+    pass        = $passCount
+    fail        = $failCount
+    skip        = $skipCount
+    cases       = $allCases.ToArray()
+}
+$jsonPath = Join-Path $runDir "summary.json"
+$summary | ConvertTo-Json -Depth 5 | Set-Content -Path $jsonPath -Encoding utf8
+
+$md = [System.Text.StringBuilder]::new()
+[void]$md.AppendLine("# 验收汇总 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
+[void]$md.AppendLine()
+[void]$md.AppendLine("- exe: ``$Exe``")
+[void]$md.AppendLine("- 结果: PASS=$passCount FAIL=$failCount SKIP=$skipCount")
+[void]$md.AppendLine()
+[void]$md.AppendLine("| suite | case | 结果 | 耗时ms | 证据 | 说明 |")
+[void]$md.AppendLine("|---|---|---|---|---|---|")
+foreach ($c in $allCases) {
+    [void]$md.AppendLine(("| {0} | {1} | {2} | {3} | {4} | {5} |" -f $c.suite, $c.case, $c.status, $c.durationMs, $c.evidence, ($c.detail -replace '\|', '/')))
+}
+$mdPath = Join-Path $runDir "summary.md"
+[System.IO.File]::WriteAllText($mdPath, $md.ToString(), [System.Text.UTF8Encoding]::new($false))
+
+Write-Host ""
+Write-Host ("汇总: PASS={0} FAIL={1} SKIP={2} → {3}" -f $passCount, $failCount, $skipCount, $mdPath)
+if ($failCount -gt 0) { exit 1 }
+exit 0

@@ -1,0 +1,34 @@
+# 插件加载清单 — McpInitModule 消费（TASK169 P4）。
+# 新增插件 = 本文件加一条 + CapabilityPluginCatalog 登记工厂（AOT 安全：type 只做静态对账，禁止字符串反射加载）。
+#
+# capability: 有值 = 该能力关闭时不加载（profile 的 capabilities 消费点决定）；无值 = 无条件加载。
+# required:   true = 声明缺失/工厂未实现时启动 fail-closed；false = 记日志降级。
+# load:       background（后台并行，启动不等）| foreground（启动路径等待）| ondemand（不主动加载）。
+schema: 1
+plugins:
+  - id: telemetry
+    type: Core.Telemetry.TelemetryPlugin
+    required: true
+    load: background
+  - id: agent-roles
+    type: Core.Agents.AgentRolesPlugin
+    required: true
+    load: background
+  - id: llm-providers
+    type: JoinCode.Llm.Plugins.LlmProvidersPlugin
+    required: true
+    load: background
+  - id: mcp-init
+    type: JoinCode.Mcp.Plugins.McpInitPlugin
+    required: true
+    load: background
+  - id: dream
+    type: JoinCode.Dream.DreamPlugin
+    capability: dream
+    required: false
+    load: background
+  - id: code-index
+    type: JoinCode.CodeIndex.CSharpLanguagePlugin
+    capability: code-index
+    required: false
+    load: background

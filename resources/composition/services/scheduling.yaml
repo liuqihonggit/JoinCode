@@ -1,0 +1,38 @@
+# 服务零件清单 — scheduling 域（P2d 第二批 / TASK167 §7.4）
+#
+# 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
+# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+#
+# 归属: P2d 服务分类第二批  契约: service
+# 范围判定: implementation 命名空间全部落在 Core.Scheduling.*，且源码全部位于
+#           modules/storage/scheduling（判据见 `jcc --dump-nodes --json` 的 parts.services）。
+#           Cron / Tasks / Runtime 三个子命名空间同属一个模块目录，边界唯一、无跨模块歧义。
+# 纪律: 同一 service id 不得跨文件重复（同一零件只能有一条配置，否则生效值取决于加载顺序）
+schema: 1
+default: enabled
+parts:
+  - id: service/ICronScheduler
+  - id: service/ICronSchedulerRef
+  - id: service/ICronTaskHandler
+  - id: service/ICronTaskStore
+  - id: service/IInProcessTeammateTaskExecutor
+  - id: service/ILocalShellTaskExecutor
+  - id: service/IMonitorMcpTaskExecutor
+  - id: service/IRemoteAgentTaskExecutor
+  - id: service/ITaskFileReader
+  - id: service/ITaskFileWriter
+  - id: service/ITaskRuntime
+  - id: service/ITaskService
+  - id: service/ITeammateExecutionMiddleware/TeammateContinuousModeMiddleware
+  - id: service/ITeammateExecutionMiddleware/TeammateExecutionMiddleware
+  - id: service/ITeammateExecutionMiddleware/TeammatePlanModeMiddleware
+  - id: service/ITeammateExecutionMiddleware/TeammateRegistrationMiddleware
+  - id: service/ITeammateExecutionMiddleware/TeammateSpawnMiddleware
+  - id: service/ITeammateExecutionMiddleware/TeammateValidationMiddleware
+  - id: service/IWorkflowStateStore
+  - id: service/IWorkflowTaskExecutor
+  - id: service/ParallelExecutionEngine
+  - id: service/TaskFileOperations
+  - id: service/TaskRuntimeDeps
+  - id: service/TaskService
+  - id: service/ToolPortingPlanRunner

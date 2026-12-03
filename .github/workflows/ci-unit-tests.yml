@@ -206,6 +206,12 @@ jobs:
       - name: Verify part catalog (declaration ↔ catalog ↔ implementation)
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-PartCatalog.py
+      # P2d（TASK167 §7.4）：服务分类覆盖率只增不减。清单只写 id、不带行为改动，
+      # 所以运行期没有任何信号能反映「分类推进了多少」—— 少了这道闸，
+      # 一次「顺手整理格式」删掉几条登记会让覆盖率悄悄回退，而启动一切正常。
+      - name: Verify service classification coverage does not regress
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-ServiceClassification.py
       - name: Verify parked ledger discipline
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ParkedParts.py

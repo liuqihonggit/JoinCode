@@ -14,6 +14,7 @@
            错误含 [FAULT] 与 partId；证明「装配失败不会带病继续」。
       D3c  不存在的零件 → 启动成功（exit 0），不误伤。
       D3d  零开销：未设置 JCC_FAULT_AT 与「设置了但永不命中」各 3 次启动，中位数耗时可比。
+      D3e  幽灵 partId（拼错一个字符）→ 不误伤（exit=10 基线），但日志点名「不在工厂表」并给出候选。
 
 .PARAMETER Exe
     jcc.exe 路径。
@@ -93,6 +94,20 @@ $d3c = (-not $pC.timedOut) -and ($pC.exitCode -eq 0)
 Write-CaseResult -CaseId "D3c" -Status $(if ($d3c) { "PASS" } else { "FAIL" }) `
     -DurationMs $sw.ElapsedMilliseconds -Evidence $pC.stdoutPath `
     -Detail ("未命中不得误伤；exit={0}" -f $pC.exitCode)
+
+# ── D3e：幽灵 partId 要给出最相似候选（B-3 报错质量） ──
+# 目标拼错一个字，进程仍按正常基线退出（不能误伤），但日志必须点名「不在工厂表」并给出候选。
+$sw.Restart()
+$pE = Invoke-AcceptanceProbe -Exe $Exe -Arguments @("-p", "hi") `
+    -Environment @{ JCC_DEBUGLOG = "1"; JCC_FAULT_AT = "part:chat-pipeline:chat-timing-mwx" } `
+    -TimeoutSec $TimeoutSec -ExpectedExitCodes @(10) -Name "D3e-ghost-candidate"
+$sw.Stop()
+$msgE = (Get-ProbeStdOut $pE) + (Get-ProbeStdErr $pE)
+$d3e = (-not $pE.timedOut) -and ($pE.exitCode -eq 10) `
+    -and (Test-TextContains $msgE "不在当前工厂表") -and (Test-TextContains $msgE "chat-pipeline:chat-timing-mw")
+Write-CaseResult -CaseId "D3e" -Status $(if ($d3e) { "PASS" } else { "FAIL" }) `
+    -DurationMs $sw.ElapsedMilliseconds -Evidence $pE.stderrPath `
+    -Detail ("exit={0}（基线不误伤）候选命中={1}" -f $pE.exitCode, (Test-TextContains $msgE "chat-pipeline:chat-timing-mw"))
 
 # ── D3d：零开销（未设置 vs 设置但永不命中） ──
 $sw.Restart()

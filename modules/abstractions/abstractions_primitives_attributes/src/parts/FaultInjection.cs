@@ -35,6 +35,22 @@ public static class FaultInjection {
     }
 
     /// <summary>
+    /// 取注入目标零件 ID（已去掉 <c>part:</c> 前缀）。
+    /// <para>供装配层在建表时校验「目标是否真的存在」——拼错的幽灵目标不该静默通过。</para>
+    /// </summary>
+    /// <param name="partId">零件 ID。</param>
+    /// <returns>取得合法目标返回 <see langword="true"/>。</returns>
+    public static bool TryGetTarget([NotNullWhen(true)] out string? partId) {
+        partId = null;
+        if (Target is not { Length: > 5 } raw) return false;
+        if (!raw.StartsWith("part:", StringComparison.OrdinalIgnoreCase)) return false;
+        var value = raw[5..];
+        if (value.Length == 0) return false;
+        partId = value;
+        return true;
+    }
+
+    /// <summary>
     /// 若 <paramref name="partId"/> 是注入目标则抛错（fail-closed：绝不返回半成品实例）。
     /// </summary>
     /// <param name="partId">零件 ID。</param>

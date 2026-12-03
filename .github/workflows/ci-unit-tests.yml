@@ -244,6 +244,12 @@ jobs:
       - name: Verify plugin node bridge and capability routing
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NodeBridgeCapability.py
+      # 能力/插件清单（TASK169 P4）：capabilities.yaml ↔ CapabilityNodes 常量 ↔ profile 消费点 ↔
+      # plugins.yaml ↔ 静态工厂 ↔ --dump-nodes 的 services 绑定。缺这一步的后果是「YAML 改了一边、
+      # 代码没跟上」，运行期只表现为某个能力悄悄不注册或插件工厂找不到 —— 其余门禁全绿。
+      - name: Verify capability and plugin catalogs are mutually closed
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-Capabilities.py
       # G2 节点继承的生产落地（TASK097 §14）：node.inherit.yaml 叠加文件必须真的影响
       # jcc tool help/find 的下钻输出。缺这一步的后果是「生成器承诺的叠加文件没人读」，
       # 机制有单测、生产却零继承 —— 文件存在但没生效。
@@ -264,6 +270,12 @@ jobs:
       - name: Verify slash command args against embedded policy
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-SlashCommandPolicies.py
+      # 工具/命令表面四表（TASK168）：base.yaml ↔ 运行时注册工具（--live 调 jcc mcp_list）、
+      # cli_groups ↔ groups/ ↔ policies/、CliSubCommand ↔ CliCommandNodes、profile cli-commands ↔ 节点。
+      # 缺这一步的后果是「声明了拿不到的工具」或「加了子命令没进节点表」，--live 与静态两侧都会漏。
+      - name: Verify tool and command surface tables
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-ToolSurface.py --live=artifacts/bin/JoinCode/Debug/net10.0
       - name: Verify GUI session boots with the declared order
         shell: pwsh
         run: |

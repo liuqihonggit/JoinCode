@@ -220,7 +220,7 @@ pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1
 | 开关早退（含请求计数） | B0 基线 + B1（首节点）/B2（末节点）/B3（能力）裁剪 + B1 真实启动 | PASS（请求计数项因供应商被固定为 hub 无法测，见下） |
 | 生命周期 50 次 | A3：退出码集合 `[0]`，孤儿 0，`.lock` 0 | PASS |
 | 时间回拨 C1–C3 | C0 `JCC_CLOCK_MODE=Fake` 启动 exit=0；C1–C3 | C0 PASS；C1–C3 **SKIP**（无 `JCC_TEST_CLOCK_*` 驱动接缝） |
-| Mock 异常流 D1–D2 | D1/D2a/D2b/D2d | **SKIP**：本地 Mock 收到 0 请求；`JCC_ENDPOINT`/`JCC_VENDOR`/`--settings` 三种覆盖均未生效，实际端点固定 `http://localhost:3457`（hub） |
+| Mock 异常流 D1–D2 | D1/D2a/D2b/D2d | **PASS**（A-1 修复端点覆盖后重跑）：`requests=1/4/2/4`，D1 出话 `pong`、exit=0；D2a/D2d exit=10、D2b exit=1，均无未处理栈。证据 `.xxx/logs/acceptance/20261203-231035/D1-ok.marker` 等。D2c 仍 SKIP（客户端超时不可注入） |
 | 故障注入 D3 | D3a/D3b/D3c | **SKIP**：`JCC_FAULT_AT` 接缝未落地（待 P0/A 合并后加一行调用） |
 | 资源/UI 错误 D4/A5 | D4-1 profile 目录缺失 / D4-2 appdata 指向文件 / D4-3 settings 独占锁 / D4-4 端口占用；A5-1 非 tty / A5-2 20×5 终端 | PASS |
 | GIF | `Record-RunGif.ps1 -DurationSec 6`：backend=text，采集 30 帧，WPF 回读 30 帧，613KB | PASS |
@@ -229,11 +229,11 @@ pwsh non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1
 
 ### 7.1 发现的缺陷 / 改进建议（非本流修复）
 
-| # | 现象 | 证据 | 建议 |
-|---|---|---|---|
-| 1 | 环境变量/`--settings` 无法把供应商指向本地端点，`-p` 始终走 hub `localhost:3457` | `.xxx/logs/acceptance/20261203-212037/Test-MockStreams.log` + `D1-ok.marker`（0 请求） | 查供应商解析优先级（`current.profile` 是否被 hub 强制）；修好后 D1/D2 可自动去 SKIP |
-| 2 | 互斥重复 provider 的报错只给节点 id（`Key: anthropic`），不含消费点名 | `.xxx/logs/acceptance/20261203-212106-B5-verify/stderr.txt` | resolve 阶段 ToDictionary 前加显式校验，错误带 `consumer:node` |
-| 3 | MockServer 端口占用时以未处理异常栈退出（exit `-532462766`），虽有 `FATAL:` 文案 | `.xxx/logs/acceptance/20261203-212110-D4-4-port-busy/stderr.txt` | `Program.Main` 包 try/catch，改可读文案 + exit 1 |
+| # | 现象 | 证据 | 建议 | 状态 |
+|---|---|---|---|---|
+| 1 | 环境变量/`--settings` 无法把供应商指向本地端点，`-p` 始终走 hub `localhost:3457` | `.xxx/logs/acceptance/20261203-212037/Test-MockStreams.log` + `D1-ok.marker`（0 请求） | 查供应商解析优先级（`current.profile` 是否被 hub 强制）；修好后 D1/D2 可自动去 SKIP | **已修**（A-1，commit `b80236185`）：显式端点跳过 Hub；D1/D2a/D2b/D2d 转 PASS |
+| 2 | 互斥重复 provider 的报错只给节点 id（`Key: anthropic`），不含消费点名 | `.xxx/logs/acceptance/20261203-212106-B5-verify/stderr.txt` | resolve 阶段 ToDictionary 前加显式校验，错误带 `consumer:node` | 待修（B-3） |
+| 3 | MockServer 端口占用时以未处理异常栈退出（exit `-532462766`），虽有 `FATAL:` 文案 | `.xxx/logs/acceptance/20261203-212110-D4-4-port-busy/stderr.txt` | `Program.Main` 包 try/catch，改可读文案 + exit 1 | **已修**（A-2，commit `476c56e8f`）：exit=1 + `[FATAL]` 两行；D4-4 PASS |
 
 ## 附录 A：测试接缝位置（施工前必须与 P0 确认后填写）
 

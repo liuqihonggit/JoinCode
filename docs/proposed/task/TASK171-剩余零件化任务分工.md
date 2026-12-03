@@ -53,6 +53,16 @@
 | B-4 | | | |
 | B-5 | | | |
 
+### 3.1 A 流交付登记（w1 施工后回填）
+
+| 任务 | 提交 | 真机证据（命令 + 输出摘要） | 未覆盖路径 |
+|---|---|---|---|
+| A-1 端点覆盖 | `b80236185` | `Test-MockStreams.ps1`：D1 `requests=1 exit=0 出话=True`；D2a/D2d `requests=4 exit=10`、D2b `requests=2 exit=1`，均无未处理栈。默认路径 `JCC_DEBUGLOG=1 jcc -p hi` 仍输出 `[HUB] Hub 服务可用…`；`JCC_ENDPOINT` 显式路径输出 `[HUB] 显式端点…跳过 Hub 探测` | D2c（客户端超时不可注入）仍 SKIP |
+| A-2 端口占用 | `476c56e8f` | `Test-ResourceErrors.ps1` D4-1..D4-4 全 PASS；占用 18086 时 stderr=`[FATAL] DeepSeek.MockServer 启动失败: IOException: Failed to bind to address http://localhost:18086.`，exit=1 | 其他 MockServer（openai/anthropic/responses/mcp）未逐个复跑，同代码模式未改 |
+| A-3 CI 接门禁 | `fd36ef9ad` | 本地 `Verify-Capabilities.py` → `[OK] capabilities=7 plugins=6 gated=2 catalog=6`；`Verify-ToolSurface.py --live` → `[OK] 工具与命令表面四表一致`（幽灵 0）；workflow YAML 解析通过 | CI 实际跑绿需 PR；本轮按计划暂不开 PR |
+| A-4 枚举迁移 | `1e04edd27` | `JCC_SERVICES_DIR` 禁用 `service/KvStoreTtlCleanupService`：exit=10，`[COMPOSE] services loaded=1 files=2 disabled=1 source=external(1 overridden)` + `[SERVICE-PART] disabled=…`；目录缺失 exit=1 且文案含变量名与处置。Debug 编译 0 警告 | 无 |
+| A-5 台账 | 本文档提交 | `jcc --dump-nodes --json`：`nodeCount=258 serviceCount=830 factorySources={handwritten:0,catalog:258,both:0}`；全量 `Run-Acceptance.ps1` → **PASS=33 FAIL=0 SKIP=7**（`.xxx/logs/acceptance/20261203-232148/summary.md`） | SKIP 7 = C1–C3、D3a–D3c（B 流接缝）、D2c（超时不可注入） |
+
 ## 4. w2 提示词（交给另一个 AI）
 
 ```text
@@ -89,3 +99,30 @@ w2 上所有提交已 push；最后输出一份 ≤200 字交接摘要（提交�
 1. 用户将 `origin/w2` rebase 到 `w1`（或提供 commit 列表）。
 2. A 流复核：`dotnet build`、全部 `Verify-*.py`、`Run-Acceptance.ps1` 全量跑一遍。
 3. 全绿后由 A 流统一开 PR（auto-merge squash）并守 CI；红则 A 流修。
+
+## 6. A 流自主决策记录
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策(A-1): 用「显式端点」而非「传了 --settings」作为跳过 Hub 的判据 -->
+<!-- 原因: --settings 也常用于只带沙箱/UI 偏好；只有确实声明了 vendor endpoint 时才代表调用方自行选定供应商 -->
+<!-- 替代方案: 一律按 --settings 非空跳过 Hub（会误伤仅用 settings 调策略的用户）；已否决 -->
+<!-- 验证: Test-MockStreams D1/D2a/D2b/D2d PASS；默认无显式端点仍走 Hub；JCC_ENDPOINT 路径同样跳过 Hub ✅ -->
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策(A-2): 只在 DeepSeek.MockServer 入口包 try/catch，不改 KestrelMockServer 公共启动语义 -->
+<!-- 原因: 端口占用需要进程级可读结局；公共类仍应把异常抛给宿主，避免测试框架失去失败栈 -->
+<!-- 替代方案: 在 KestrelMockServer.StartAsync 内吞异常（会让所有调用方失去诊断信息）；已否决 -->
+<!-- 验证: Test-ResourceErrors D4-1..D4-4 PASS；占用端口 exit=1 且 stderr 含两行 [FATAL] ✅ -->
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策(A-3): 两个门禁挂到 module-order job（该 job 已构建 jcc），不新建 job -->
+<!-- 原因: Verify-Capabilities 需要 --dump-nodes、Verify-ToolSurface --live 需要 mcp_list，复用已有构建产物避免重复编译 -->
+<!-- 替代方案: 新建独立 job 并再构建一次 CLI（CI 时长与配额翻倍）；已否决 -->
+<!-- 验证: 本地两门禁 exit=0；workflow YAML 解析通过 ✅ -->
+
+<!-- 🤖 Auto Decision: 2026-12-03 -->
+<!-- 决策(A-4): JccEnvVar.ServicesDir 走源码生成器的 ToValue()，不保留字面量常量 -->
+<!-- 原因: 环境变量名单一真相源；错误文案与读取点同源，改枚举即同步 -->
+<!-- 替代方案: 常量指回枚举（留两处引用）；已否决 -->
+<!-- 验证: 外部目录禁用零件 exit=10 且 [COMPOSE]/[SERVICE-PART] 命中；目录缺失 exit=1 文案含变量名 ✅ -->
+

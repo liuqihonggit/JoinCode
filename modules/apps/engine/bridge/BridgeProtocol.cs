@@ -211,8 +211,10 @@ public abstract record BridgeEvent
     /// </summary>
     public sealed record ContextUsage(int PromptTokens, int ContextWindowTokens, int PercentLeft) : BridgeEvent;
 
-    /// <summary>后台任务状态更新（M8-8 — upsert 语义：TUI 按 (kind,taskId) 更新/插入面板条目；终态由 state 自含）。</summary>
-    public sealed record BackgroundTask(string Kind, string TaskId, string Description, string State) : BridgeEvent;
+    /// <summary>后台任务状态更新（M8-8 — upsert 语义：TUI 按 (kind,taskId) 更新/插入面板条目；终态由 state 自含）。
+    /// Detail 为已格式化的耗时说明（ADR 0177 — 只有拿到活跃口径的任务类别才带，null 不输出字段）。</summary>
+    public sealed record BackgroundTask(string Kind, string TaskId, string Description, string State,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail = null) : BridgeEvent;
 
     /// <summary>完整助手消息（追加滚动区）。</summary>
     public sealed record AssistantMessage(string Text) : BridgeEvent;

@@ -283,9 +283,53 @@ public sealed class BackgroundTaskPanelTests
         Assert.Equal(dim, screen[0, 18].StyleId);
     }
 
+    /// <summary>ADR 0177：运行中的条目带引擎格式化好的耗时详情时，行尾追加第三段（面板不做任何时间换算）。</summary>
     [Fact]
-    public void Render_CompletedTask_DotUsesSuccessColor()
+    public void Render_RunningTaskWithDetail_AppendsDetailSegment()
     {
+        using var screen = new Screen(cols: 90, rows: 1);
+        var panel = new BackgroundTaskPanel();
+
+        panel.Upsert("shell", "local_bash_1", "dotnet build", "running", "已运行 3m0s（其中睡眠/挂起 2h0m 未计入）");
+        panel.Render(screen, new Rect(0, 0, 90, 1), Theme.Dark);
+
+        Assert.Equal(
+            "● shell: dotnet build · 运行中 · 已运行 3m0s（其中睡眠/挂起 2h0m 未计入）",
+            RowText.Of(screen, 0, 0, 90).TrimEnd());
+    }
+
+    /// <summary>终态不显示耗时：定格瞬间的"已运行 X"摆在"已完成"后面会被读成"它还在跑"。</summary>
+    [Fact]
+    public void Render_CompletedTaskWithDetail_DoesNotAppendDetail()
+    {
+        using var screen = new Screen(cols: 60, rows: 1);
+        var panel = new BackgroundTaskPanel();
+
+        panel.Upsert("shell", "local_bash_1", "dotnet build", "running", "已运行 3m0s");
+        panel.Upsert("shell", "local_bash_1", "", "completed");
+        panel.Render(screen, new Rect(0, 0, 60, 1), Theme.Dark);
+
+        Assert.Equal("● shell: dotnet build · 已完成", RowText.Of(screen, 0, 0, 60).TrimEnd());
+        // 详情本身仍留在条目上（终态事件不带耗时，不能把刚显示出来的值抹掉）
+        Assert.Equal("已运行 3m0s", panel.Tasks[0].Detail);
+    }
+
+    /// <summary>upsert 的空详情不能覆盖已有详情 —— 停止/终态事件历来是四参推送。</summary>
+    [Fact]
+    public void Upsert_NullDetail_KeepsPreviousDetail()
+    {
+        var panel = new BackgroundTaskPanel();
+        panel.Upsert("tool", "tooltask-1", "code_build（托管）", "running", "已运行 30s");
+
+        panel.Upsert("tool", "tooltask-1", "", "running");
+
+        var task = Assert.Single(panel.Tasks);
+        Assert.Equal("已运行 30s", task.Detail);
+        Assert.Equal("code_build（托管）", task.Description);
+    }
+
+    [Fact]
+    public void Render_CompletedTask_DotUsesSuccessColor() {
         using var screen = new Screen(cols: 40, rows: 1);
         var panel = new BackgroundTaskPanel();
 

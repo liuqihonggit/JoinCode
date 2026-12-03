@@ -11,12 +11,14 @@ namespace NativeTui.Core.Repl;
 /// <param name="State">任务状态（协议原串 — 渲染层映射，未知值宽容）。</param>
 /// <param name="FinalizedAtMs">终态定格时间戳（Environment.TickCount64；0 = 非终态 —
 /// M8-8 后续 evictAfter 驱逐依据：终态条目超时移除，对齐基准 CoordinatorAgentStatus.tsx:51-63）。</param>
-public sealed record BackgroundTaskEntry(string Kind, string TaskId, string Description, string State, long FinalizedAtMs = 0);
+/// <param name="Detail">耗时详情（ADR 0177 — 引擎已格式化的"已运行 3m12s（其中睡眠/挂起 2h0m 未计入）"；
+/// 空串 = 该任务类别没有活跃口径来源，行内不显示耗时）。</param>
+public sealed record BackgroundTaskEntry(string Kind, string TaskId, string Description, string State, long FinalizedAtMs = 0, string Detail = "");
 
 /// <summary>
 /// 后台任务常驻面板（M8-8 TASK064 末项首版 + M8-8 后续停止交互/驱逐）— 对齐基准
 /// CoordinatorAgentStatus.tsx:34-76 首版简化汉化 + :51-63 evictAfter 驱逐：
-/// 输入区上方排队面板同位的常驻面板（每任务一行 "● kind: 描述 · 状态"），
+/// 输入区上方排队面板同位的常驻面板（每任务一行 "● kind: 描述 · 状态 [· 耗时]"），
 /// upsert 语义（按 (kind,taskId) 更新/插入 — SubagentGroupCoordinator 先例的独立协调器形态，
 /// 区别：不落滚动区、终态驻留 5s 后过期驱逐）、上限窗口 min(10, n) + "+N more" 溢出行
 /// （基准全量渲染靠 React 虚拟化扛 300 规模，本项目无虚拟化 — 窗口+提示为对等机制，
@@ -91,25 +93,32 @@ public sealed class BackgroundTaskPanel
     /// <summary>upsert — 按 (kind,taskId) 复合键查找：存在替换更新，不存在插入（终态 upsert 允许直插 —
     /// 快速完成 fork 的完成事件先于任何 running upsert 到达时留痕）。
     /// 空描述保留旧值（快照/停止路径 description 恒空串 — 防清屏；首插无旧值可保直存空串）。
+    /// 空详情同样保留旧值（停止/终态事件不带耗时 — 不能把刚显示出来的"已运行 3m12s"抹掉）。
     /// 终态定格时间戳：非终态→终态首翻写入墙钟；终态幂等重发保留首个（防快照重发无限续期驻留）。</summary>
-    public void Upsert(string kind, string taskId, string description, string state)
+    /// <param name="kind">任务类别</param>
+    /// <param name="taskId">任务标识</param>
+    /// <param name="description">任务描述</param>
+    /// <param name="state">状态（协议原串）</param>
+    /// <param name="detail">耗时详情（null/空 = 本次事件没有带，保留已有值）</param>
+    public void Upsert(string kind, string taskId, string description, string state, string? detail = null)
     {
         var index = _tasks.FindIndex(task => task.Kind == kind && task.TaskId == taskId);
         var finalizedAtMs = IsFinal(state) ? Environment.TickCount64 : 0;
         if (index < 0)
         {
-            _tasks.Add(new BackgroundTaskEntry(kind, taskId, description, state, finalizedAtMs));
+            _tasks.Add(new BackgroundTaskEntry(kind, taskId, description, state, finalizedAtMs, detail ?? string.Empty));
             return;
         }
 
         var existing = _tasks[index];
         var mergedDescription = description.Length > 0 ? description : existing.Description;
+        var mergedDetail = string.IsNullOrEmpty(detail) ? existing.Detail : detail;
         if (IsFinal(state) && IsFinal(existing.State))
         {
             finalizedAtMs = existing.FinalizedAtMs;
         }
 
-        _tasks[index] = new BackgroundTaskEntry(kind, taskId, mergedDescription, state, finalizedAtMs);
+        _tasks[index] = new BackgroundTaskEntry(kind, taskId, mergedDescription, state, finalizedAtMs, mergedDetail);
     }
 
     /// <summary>移动选中（M8-8 后续 — delta ±1 沿方向找最近 running 条目，跳过终态条目；
@@ -254,8 +263,10 @@ public sealed class BackgroundTaskPanel
         }
     }
 
-    /// <summary>渲染 — 每任务一行 "● kind: 描述 · 状态"：● 状态色（running text / completed success /
+    /// <summary>渲染 — 每任务一行 "● kind: 描述 · 状态 [· 耗时]"：● 状态色（running text / completed success /
     /// failed、cancelled error）、kind+描述 normal、状态 dim；超窗末行 "+N more" dim；空面板零输出。
+    /// 耗时段（ADR 0177）只对运行中且引擎给了活跃口径的条目追加 —— 睡眠唤醒后"已运行 3 小时"正是
+    /// 用户误判的源头，所以这一句由引擎算好、由这里原样贴出，面板不做任何时间换算。
     /// 选中行（M8-8 登记遗留）— 对齐 ModelPicker.RenderModelListRow 焦点形态：❯ 前缀（suggestion 色）
     /// 替换 ● 状态点 + 正文段 suggestion 色（状态文字信息由行尾状态段保留）；渲染循环按 WindowStart
     /// 偏移取条目（选中导航窗口跟随）。</summary>
@@ -273,7 +284,13 @@ public sealed class BackgroundTaskPanel
                 ? screen.WriteText(row, frame.X, $"{Figures.Pointer} ", selection, frame.Right)
                 : screen.WriteText(row, frame.X, $"{Figures.BlackCircle} ", screen.Styles.GetOrAdd(new TextStyle { Foreground = DotColor(task.State, theme) }), frame.Right);
             col = screen.WriteText(row, col, $"{task.Kind}: {task.Description}", styleId: selected ? selection : 0, rightBound: frame.Right);
-            screen.WriteText(row, col, $"{Figures.MiddotSeparator}{StatusText(task.State)}", dim, frame.Right);
+            col = screen.WriteText(row, col, $"{Figures.MiddotSeparator}{StatusText(task.State)}", dim, frame.Right);
+            // 耗时只在运行中显示：终态条目的"已运行 X"是定格瞬间的值，摆在"已完成"后面只会被读成
+            // "它还在跑"（ADR 0177 — 这行字是为了解释"为什么它没被超时杀掉"，不是为了记流水账）
+            if (task.State == RunningState && task.Detail.Length > 0)
+            {
+                screen.WriteText(row, col, $"{Figures.MiddotSeparator}{task.Detail}", dim, frame.Right);
+            }
         }
 
         if (HiddenCount > 0)

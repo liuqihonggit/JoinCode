@@ -191,9 +191,9 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
 
     /// <summary>后台任务状态更新 → BackgroundTask（M8-8 — 四参直传内存事件；(kind,taskId) upsert 常驻面板条目，
     /// 终态驻留。接口同步由引擎侧 IEventConsumer DIM 完成 — 签名一致自动成为实现，未就位时孤立方法编译即过）。</summary>
-    public void OnBackgroundTask(string kind, string taskId, string description, string state) {
+    public void OnBackgroundTask(string kind, string taskId, string description, string state, string? detail = null) {
         // 会话级 upsert 事件以自身 TaskId 归因，不打查询 queryId（ADR 0165）
-        _events.Enqueue(new BridgeEvent.BackgroundTask(kind, taskId, description, state));
+        _events.Enqueue(new BridgeEvent.BackgroundTask(kind, taskId, description, state, detail));
     }
 
     /// <summary>上下文压缩完成 → CompactCompleted（TASK070 C6/DSG046 — 四参直传内存事件；

@@ -127,8 +127,8 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
 
     /// <summary>后台任务状态更新 → background_task（M8-8 — 事件泵直推；显式实现：DIM 默认实现经类类型调用不可见，
     /// 缺显式实现时泵经 IEventConsumer 调用会静默落入接口空实现 — DSG041 批3 先例）。</summary>
-    public void OnBackgroundTask(string kind, string taskId, string description, string state) {
-        WriteEvent(new Cli.Bridge.BridgeEvent.BackgroundTask(kind, taskId, description, state));
+    public void OnBackgroundTask(string kind, string taskId, string description, string state, string? detail = null) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.BackgroundTask(kind, taskId, description, state, detail));
     }
 
     /// <summary>上下文压缩完成 → compact_completed（TASK070 C6/DSG046 — 手动 /compact 与回合末自动压缩共用出口；

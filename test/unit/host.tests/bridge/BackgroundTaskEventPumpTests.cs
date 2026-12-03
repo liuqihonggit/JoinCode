@@ -6,9 +6,14 @@
 /// fake 形态：Moq 模拟两查询面（Raise 触发完成事件 + 快照返回值），fake consumer 记录四参调用序列。
 /// </summary>
 public sealed class BackgroundTaskEventPumpTests {
-    /// <summary>记录 OnBackgroundTask 四参调用序列的 fake consumer（其余回调空实现）。</summary>
+    /// <summary>记录 OnBackgroundTask 四参调用序列的 fake consumer（其余回调空实现）。
+    /// <para>补齐五参签名是必须的：<c>IEventConsumer.OnBackgroundTask</c> 有默认实现，
+    /// 只写四参方法不会报错，只会让泵的调用静默落进接口空实现 —— 测试随之变成"永远没有事件"。</para></summary>
     private sealed class RecordingConsumer : IEventConsumer {
         public List<(string Kind, string TaskId, string Description, string State)> Calls { get; } = [];
+
+        /// <summary>与 <see cref="Calls"/> 一一对应的耗时详情（null = 事件没带）</summary>
+        public List<string?> Details { get; } = [];
 
         public void OnText(string content) { }
         public void OnThinking(string thinking) { }
@@ -19,8 +24,10 @@ public sealed class BackgroundTaskEventPumpTests {
         public void OnTimingSummary(string summary) { }
         public void OnDone(TokenUsage? usage, string? modelId, string? stopReason = null) { }
 
-        public void OnBackgroundTask(string kind, string taskId, string description, string state) =>
+        public void OnBackgroundTask(string kind, string taskId, string description, string state, string? detail = null) {
             Calls.Add((kind, taskId, description, state));
+            Details.Add(detail);
+        }
     }
 
     private static ForkCompletedEventArgs ForkCompleted(ForkState state, string taskDescription = "检查README") =>
@@ -142,6 +149,8 @@ public sealed class BackgroundTaskEventPumpTests {
                 ("fork", "fork-2", "已完成的分叉任务", "completed"),
             ],
             consumer.Calls);
+        // fork/teammate 没有活跃口径来源：只写空详情，不拿墙钟差值伪装成"已运行 3 小时"（ADR 0177）
+        Assert.All(consumer.Details, detail => Assert.Null(detail));
     }
 
     /// <summary>M8-8 快照描述回退 — null/空白描述归一化空串（TUI 侧空 description 显示 taskId, 对齐既有 fallback 形态）。</summary>
@@ -345,13 +354,20 @@ public sealed class BackgroundTaskEventPumpTests {
         Assert.Equal([("shell", "local_bash_1", "", "cancelled")], consumer.Calls);
     }
 
-    /// <summary>Shell 快照 — 运行中的后台 shell 任务进入同一面板（否则用户看不见也停不了）。</summary>
+    /// <summary>Shell 快照 — 运行中的后台 shell 任务进入同一面板（否则用户看不见也停不了）。
+    /// 带上活跃耗时详情；没有活跃口径（未登记生命周期表）时宁可不写，也不拿墙钟差值糊弄。</summary>
     [Fact]
     public async Task PublishSnapshot_ShellRunningTasksPublished() {
         var registry = new Mock<ISystemActuatorRegistry>();
         registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([
-                new SystemActuatorBackgroundTaskInfo { TaskId = "local_bash_1", Command = "dotnet build", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running },
+                new SystemActuatorBackgroundTaskInfo {
+                    TaskId = "local_bash_1", Command = "dotnet build", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running,
+                    ActiveElapsed = TimeSpan.FromMinutes(3), Suspended = TimeSpan.FromHours(2),
+                },
+                new SystemActuatorBackgroundTaskInfo {
+                    TaskId = "local_bash_3", Command = "npm run dev", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running,
+                },
                 new SystemActuatorBackgroundTaskInfo { TaskId = "local_bash_2", Command = "dotnet test", Status = JoinCode.Abstractions.State.TaskExecutionStatus.Completed },
             ]);
         var consumer = new RecordingConsumer();
@@ -360,7 +376,11 @@ public sealed class BackgroundTaskEventPumpTests {
 
         await pump.PublishSnapshotAsync();
 
-        Assert.Equal([("shell", "local_bash_1", "dotnet build", "running")], consumer.Calls);
+        Assert.Equal(
+            [("shell", "local_bash_1", "dotnet build", "running"), ("shell", "local_bash_3", "npm run dev", "running")],
+            consumer.Calls);
+        Assert.Equal("已运行 3m0s（其中睡眠/挂起 2h0m 未计入）", consumer.Details[0]);
+        Assert.Null(consumer.Details[1]);
     }
 
     /// <summary>
@@ -440,6 +460,7 @@ public sealed class BackgroundTaskEventPumpTests {
 
         var call = Assert.Single(consumer.Calls, c => c.Kind == "tool");
         Assert.Equal(("tool", "tooltask-1", "code_build（托管）", "running"), call);
+        Assert.Equal("已运行 30s", Assert.Single(consumer.Details));
     }
 
     /// <summary>停止托管任务：仍在跑才受理并推 cancelled 终态；已结束不能被说成"已停止"</summary>

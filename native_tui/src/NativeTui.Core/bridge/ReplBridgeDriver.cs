@@ -256,9 +256,10 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.ContextUsage(_, _, var percentLeft):
                 ApplyContextUsage(percentLeft);
                 break;
-            case BridgeEvent.BackgroundTask(var kind, var taskId, var description, var state):
+            case BridgeEvent.BackgroundTask(var kind, var taskId, var description, var state, var detail):
                 // M8-8 常驻面板 upsert — (kind,taskId) 更新/插入条目，终态驻留不随回合清理
-                _view.BackgroundTasks.Upsert(kind, taskId, description, state);
+                // ADR 0177：detail 是引擎格式化好的耗时说明（含睡眠标注），面板只负责拼到行尾
+                _view.BackgroundTasks.Upsert(kind, taskId, description, state, detail);
                 break;
             case BridgeEvent.SystemNotice(var notice):
                 // TASK130-A5 — 系统旁白（hook systemMessage）：独立 dim 行，不结束回合、不进对话正文

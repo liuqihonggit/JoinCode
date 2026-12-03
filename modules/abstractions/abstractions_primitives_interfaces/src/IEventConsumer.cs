@@ -107,8 +107,14 @@ public interface IEventConsumer {
     void OnContextUsage(int promptTokens, int contextWindowTokens, int percentLeft) { }
 
     /// <summary>后台任务状态更新（M8-8 — 后台 fork/teammate 代理生命周期，TUI 常驻任务面板显示）。
-    /// kind: fork|teammate；state: running|completed|failed|cancelled；upsert 语义按 (kind,taskId)。</summary>
-    void OnBackgroundTask(string kind, string taskId, string description, string state) { }
+    /// kind: fork|teammate|shell|tool；state: running|completed|failed|cancelled；upsert 语义按 (kind,taskId)。</summary>
+    /// <param name="kind">任务类别（fork / teammate / shell / tool）</param>
+    /// <param name="taskId">任务标识</param>
+    /// <param name="description">任务描述（面板行正文）</param>
+    /// <param name="state">任务状态（协议原串）</param>
+    /// <param name="detail">耗时详情（已格式化，如 <c>已运行 3m12s（其中睡眠/挂起 2h0m 未计入）</c>）；
+    /// null = 该任务类别没有活跃口径来源（ADR 0177：宁可不说，也不拿墙钟差值糊弄成"已运行 3 小时"）</param>
+    void OnBackgroundTask(string kind, string taskId, string description, string state, string? detail = null) { }
 
     /// <summary>
     /// 上下文压缩完成（TASK070 C6/DSG046 — 手动 /compact 与回合末自动压缩共用出口；

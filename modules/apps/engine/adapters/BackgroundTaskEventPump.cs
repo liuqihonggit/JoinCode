@@ -123,7 +123,8 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
             try {
                 var shells = await _shellRegistry.ListTasksAsync(ct).ConfigureAwait(false);
                 foreach (var shell in shells.Where(s => s.Status == TaskExecutionStatus.Running)) {
-                    consumer.OnBackgroundTask(BackgroundTaskKinds.Shell, shell.TaskId, shell.Command, BackgroundTaskStates.Running);
+                    consumer.OnBackgroundTask(BackgroundTaskKinds.Shell, shell.TaskId, shell.Command, BackgroundTaskStates.Running,
+                        ShellDetail(shell));
                     consumer.OnTaskStarted(shell.TaskId, shell.Command, taskType: "shell");
                 }
             } catch (Exception ex) {
@@ -139,7 +140,8 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
                     .Where(task => task.Status == ToolTaskStatus.Running);
                 foreach (var task in tasks) {
                     var label = $"{task.ToolName}（托管）";
-                    consumer.OnBackgroundTask(BackgroundTaskKinds.Tool, task.TaskId, label, BackgroundTaskStates.Running);
+                    consumer.OnBackgroundTask(BackgroundTaskKinds.Tool, task.TaskId, label, BackgroundTaskStates.Running,
+                        BackgroundEventTexts.TaskRuntime(task.Elapsed, task.Suspended));
                     consumer.OnTaskStarted(task.TaskId, label, taskType: BackgroundTaskKinds.Tool);
                 }
             } catch (Exception ex) {
@@ -147,6 +149,18 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
             }
         }
     }
+
+    /// <summary>
+    /// shell 后台任务的耗时说明 — 只有注册表拿到活跃口径时才说（ADR 0177）
+    /// <para>零值 = 该任务没登记进 <c>SessionToolMap</c>（例如注册表未接活跃时钟）。这时候宁可不说，
+    /// 也不要用墙钟差值算一个"已运行 3 小时"——那正是睡眠唤醒后最误导人的数字。</para>
+    /// </summary>
+    /// <param name="shell">shell 后台任务信息</param>
+    /// <returns>格式化详情；无活跃口径时为 null</returns>
+    private static string? ShellDetail(SystemActuatorBackgroundTaskInfo shell) =>
+        shell.ActiveElapsed > TimeSpan.Zero
+            ? BackgroundEventTexts.TaskRuntime(shell.ActiveElapsed, shell.Suspended)
+            : null;
 
     /// <summary>停止后台任务（M8-8 后续 — 基准 BackgroundTasksDialog.tsx:268-289 x 停止）：
     /// kind 分派 — fork → <see cref="IForkSubAgentManager.CancelForkAsync"/>、teammate →

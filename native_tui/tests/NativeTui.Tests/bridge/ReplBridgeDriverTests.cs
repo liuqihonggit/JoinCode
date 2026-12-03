@@ -605,9 +605,18 @@ public sealed class ReplBridgeDriverTests
         Assert.Equal("running", task.State);
     }
 
+    /// <summary>ADR 0177：BackgroundTask 事件带的耗时详情原样落到面板条目（面板不换算时间）。</summary>
     [Fact]
-    public void Apply_BackgroundTask_SameKeyUpsertsStateAndDescription()
-    {
+    public void Apply_BackgroundTask_CarriesDetailToPanel() {
+        _driver.Apply(new BridgeEvent.BackgroundTask("shell", "local_bash_1", "dotnet build", "running",
+            "已运行 3m0s（其中睡眠/挂起 2h0m 未计入）"));
+
+        var task = Assert.Single(_view.BackgroundTasks.Tasks);
+        Assert.Equal("已运行 3m0s（其中睡眠/挂起 2h0m 未计入）", task.Detail);
+    }
+
+    [Fact]
+    public void Apply_BackgroundTask_SameKeyUpsertsStateAndDescription() {
         _driver.Apply(new BridgeEvent.BackgroundTask("fork", "fork-123", "检查README", "running"));
 
         _driver.Apply(new BridgeEvent.BackgroundTask("fork", "fork-123", "检查README与文档", "completed"));

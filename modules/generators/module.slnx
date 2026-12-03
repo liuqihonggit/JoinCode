@@ -14,6 +14,7 @@
   <Project Path="fsm_generator_tests/Fsm.Generator.Tests.csproj" />
   <Project Path="mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj" />
   <Project Path="param_metadata_generator/ParamMetadata.Generator.csproj" />
+  <Project Path="part_catalog_generator/PartCatalog.Generator.csproj" />
   <Project Path="prompt_section_generator/PromptSection.Generator.csproj" />
   <Project Path="scenario_generator/Scenario.Generator.csproj" />
   <!-- REMOVED: shared/shared.csproj (no .csproj found) -->

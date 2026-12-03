@@ -1,0 +1,111 @@
+# 归属: P1    契约: middleware
+# 来源: P0 从 resources/profiles/base.yaml 按域拆出；内容零改动，只移动。
+# 并行纪律: 只改自己归属的分片；同一 consumer:node 不得跨分片重复（loader fail-closed）。
+consumers:
+
+  query-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Query
+      - id: query-rate-limit-mw
+        priority: 100
+        config:
+          max-requests: 60
+          window-seconds: 60
+      - id: dtot-precheck-mw
+        priority: 150
+      - id: usd-budget-mw
+        priority: 200
+      - id: query-token-budget-mw
+        priority: 300
+      - id: cost-tracking-mw
+        priority: 400
+      - id: diminishing-returns-mw
+        priority: 500
+      - id: history-snip-mw
+        priority: 600
+      - id: idle-reminder-mw
+        priority: 700
+      - id: stop-hook-mw
+        priority: 800
+      - id: state-transition-mw
+        priority: 900
+      - id: content-replacement-mw
+        priority: 1000
+      - id: pre-request-budget-guard-mw
+        priority: 1100
+      - id: message-dump-mw
+        priority: 1200
+
+  permission-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Permission
+      - id: bypass-permission-mw
+        priority: 100
+      - id: agent-restriction-mw
+        priority: 200
+      - id: dangerous-command-mw
+        priority: 300
+      - id: sandbox-auto-allow-mw
+        priority: 350
+      - id: config-permission-mw
+        priority: 500
+      - id: web-fetch-permission-mw
+        priority: 600
+      - id: path-deny-permission-mw
+        priority: 700
+      - id: tool-list-permission-mw
+        priority: 800
+      - id: path-permission-mw
+        priority: 900
+      - id: dangerous-op-permission-mw
+        priority: 1000
+      - id: plan-mode-permission-mw
+        priority: 1100
+      - id: auto-class-permission-mw
+        priority: 1150
+      - id: default-permission-mw
+        priority: 1200
+
+  settings-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Settings
+      - id: settings-reload-mw
+        priority: 100
+      - id: effort-level-mw
+        priority: 200
+      - id: hook-refresh-mw
+        priority: 300
+      - id: permission-cache-mw
+        priority: 400
+      - id: tool-score-settings-mw
+        priority: 500
+      - id: subagent-concurrency-mw
+        priority: 600
+
+  dream-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Dream
+      - id: dream-gate-check-mw
+        priority: 100
+      - id: dream-session-scan-mw
+        priority: 200
+      - id: dream-task-register-mw
+        priority: 300
+      - id: dream-prompt-build-mw
+        priority: 400
+      - id: dream-llm-consolidate-mw
+        priority: 500
+      - id: dream-record-turn-mw
+        priority: 600

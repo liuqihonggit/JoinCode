@@ -219,7 +219,7 @@ public static partial class DataDrivenPipelineComposition {
                 // 在安全域等于「少一道守卫」，现象是放行而非报错，最难查。
                 // 现在升级为 fail-fast：消息里给出 consumer:nodeId 与期望类型，直接指向 profile 声明。
                 var message =
-                    $"中间件装配失败: consumer='{consumerId}', node='{nodeEntry.Id}', " +
+                    $"{JoinCode.Abstractions.Parts.PartDiagTags.Compose} 中间件装配失败: consumer='{consumerId}', node='{nodeEntry.Id}', " +
                     $"期望类型='{typeof(TMiddleware).Name}' — NodeServiceResolver 找不到匹配工厂。" +
                     "该节点已被 profile 声明但无法实例化（多半是新增 [NodeFactory] 后漏了运行期工厂，" +
                     "或工厂返回的类型与消费点期望不符）。";

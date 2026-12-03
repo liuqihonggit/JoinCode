@@ -1,0 +1,13 @@
+# 停放台账（ADR 0178 D3）—— 已登记但明确不参与组合的零件必须在这里交代原因。
+#
+# 规则（Verify-ParkedParts.py 强制）：
+#   1. 每项必须有 id / reason / adr / owner / expires 五个字段，缺一个即红。
+#   2. 同一 id 只能出现一次。
+#   3. 数量只减不增：基线写在脚本常量 PARKED_BASELINE，抬高基线必须在 PR 里说明并附 ADR 编号。
+#
+# 为什么现在为空：P0 的零件目录只覆盖 [NodeFactory] 与 [Register]，二者在基线里
+# 「声明 ↔ 目录」已经一一对应（Verify-NodeConsistency.py 的 declaredWithoutFactory /
+# factoryWithoutDeclaration 均为空）。真正需要停放的是「登记了但故意不装配」的零件，
+# 该场景从 P2（服务清单）开始出现，届时按本条格式补登。
+schema: 1
+parked: []

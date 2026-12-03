@@ -1,0 +1,148 @@
+# 归属: P1    契约: middleware
+# 来源: P0 从 resources/profiles/base.yaml 按域拆出；内容零改动，只移动。
+# 并行纪律: 只改自己归属的分片；同一 consumer:node 不得跨分片重复（loader fail-closed）。
+consumers:
+
+  web-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Web
+      - id: web-timeout-mw
+        priority: 100
+        config:
+          timeout-seconds: 30
+      - id: web-retry-mw
+        priority: 200
+        config:
+          max-retries: 2
+      - id: web-circuit-breaker-mw
+        priority: 300
+        config:
+          failure-threshold: 5
+          open-duration-seconds: 30
+      - id: web-metrics-mw
+        priority: 400
+      - id: web-validation-mw
+        priority: 500
+      - id: web-ssrf-guard-mw
+        priority: 600
+      - id: web-cache-check-mw
+        priority: 700
+      - id: web-domain-check-mw
+        priority: 800
+      - id: web-fetch-mw
+        priority: 900
+      - id: web-content-processing-mw
+        priority: 1000
+      - id: web-cache-write-mw
+        priority: 1100
+
+  shell-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Shell
+      - id: shell-timeout-keyword-mw
+        priority: 100
+      - id: absolute-timeout-mw
+        priority: 200
+      - id: shell-validate-mw
+        priority: 300
+      - id: shell-intercept-mw
+        priority: 400
+      - id: shell-path-gate-mw
+        priority: 500
+      - id: shell-classify-mw
+        priority: 600
+      - id: shell-sed-intercept-mw
+        priority: 700
+      - id: shell-background-mw
+        priority: 800
+      - id: shell-build-intercept-mw
+        priority: 900
+      - id: shell-download-hint-mw
+        priority: 1000
+      - id: shell-execute-mw
+        priority: 1100
+      - id: shell-output-mw
+        priority: 1200
+      - id: shell-perturbation-audit-mw
+        priority: 1300
+
+  skill-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Skill
+      - id: skill-timeout-mw
+        priority: 100
+        config:
+          timeout-seconds: 60
+      - id: skill-metrics-mw
+        priority: 200
+      - id: skill-validation-mw
+        priority: 300
+      - id: skill-telemetry-mw
+        priority: 400
+      - id: skill-execution-mw
+        priority: 500
+
+  code-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Code
+      - id: code-timeout-mw
+        priority: 100
+        config:
+          timeout-seconds: 120
+      - id: code-cache-mw
+        priority: 200
+      - id: code-security-mw
+        priority: 300
+      - id: code-llm-mw
+        priority: 400
+      - id: code-sandbox-mw
+        priority: 500
+      - id: code-metrics-mw
+        priority: 600
+
+  tool-execution-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 0
+        config:
+          pipeline-name: ToolExecution
+      - id: argument-repair-mw
+        priority: 100
+      - id: required-params-mw
+        priority: 200
+      - id: schema-validation-mw
+        priority: 300
+      - id: agent-restriction-mw
+        priority: 400
+      - id: permission-check-mw
+        priority: 500
+      - id: pre-tool-use-hook-mw
+        priority: 600
+      - id: remote-policy-mw
+        priority: 700
+      - id: feature-flag-mw
+        priority: 800
+      - id: on-error-tool-injection-mw
+        priority: 850
+      - id: tool-health-scoring-mw
+        priority: 860
+      - id: tool-fix-hook-mw
+        priority: 870
+      - id: tool-aesthetic-mw
+        priority: 880
+      - id: post-tool-use-hook-mw
+        priority: 890
+      - id: tool-execution-mw
+        priority: 900

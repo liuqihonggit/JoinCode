@@ -1,0 +1,13 @@
+# 归属: P1    契约: middleware
+# 来源: P0 从 resources/profiles/base.yaml 按域拆出；内容零改动，只移动。
+# 并行纪律: 只改自己归属的分片；同一 consumer:node 不得跨分片重复（loader fail-closed）。
+consumers:
+
+  prompt-assembly:
+    nodes:
+      - id: always-prompt
+        priority: 100
+      - id: agent-mode-prompt
+        priority: 200
+      - id: coordinator-mode-prompt
+        priority: 300

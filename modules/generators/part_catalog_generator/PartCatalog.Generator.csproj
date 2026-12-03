@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ProjectType>generator</ProjectType>
+    <!-- RS2007：AnalyzerReleases 元数据滞后不影响功能；本仓既有生成器同样放行。 -->
+    <NoWarn>$(NoWarn);RS2007</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(MicrosoftCodeAnalysisVersion)" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

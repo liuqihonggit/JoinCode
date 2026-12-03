@@ -1,0 +1,82 @@
+# 归属: P1    契约: middleware
+# 来源: P0 从 resources/profiles/base.yaml 按域拆出；内容零改动，只移动。
+# 并行纪律: 只改自己归属的分片；同一 consumer:node 不得跨分片重复（loader fail-closed）。
+consumers:
+
+  unified-spawn-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: UnifiedSpawn
+      - id: definition-resolution-mw
+        priority: 100
+      - id: prompt-building-mw
+        priority: 200
+      - id: context-setup-mw
+        priority: 300
+      - id: lifecycle-spawn-mw
+        priority: 400
+      - id: worktree-spawn-mw
+        priority: 500
+      - id: record-context-mw
+        priority: 600
+      - id: register-message-mw
+        priority: 700
+      - id: hook-setup-mw
+        priority: 800
+      - id: mcp-setup-mw
+        priority: 900
+      - id: permission-routing-mw
+        priority: 1000
+      - id: teammate-pane-mw
+        priority: 1100
+      - id: metadata-mw
+        priority: 1200
+      - id: transcript-mw
+        priority: 1300
+
+  agent-dispose-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: AgentDispose
+      - id: dispose-unregister-message-mw
+        priority: 100
+      - id: dispose-worktree-cleanup-mw
+        priority: 200
+      - id: dispose-shell-tasks-mw
+        priority: 300
+      - id: dispose-pane-mw
+        priority: 400
+      - id: dispose-lifecycle-mw
+        priority: 500
+
+  fork-pipeline:
+    nodes:
+      - id: crash-snapshot-mw
+        priority: 50
+        config:
+          pipeline-name: Fork
+      - id: fork-validation-mw
+        priority: 100
+      - id: fork-spawn-mw
+        priority: 200
+      - id: fork-permission-mw
+        priority: 300
+      - id: fork-execution-mw
+        priority: 400
+
+  agent-tool-pipeline:
+    nodes:
+      - id: agent-validation-mw
+        priority: 100
+      - id: agent-fork-mw
+        priority: 200
+      - id: agent-background-spawn-mw
+        priority: 300
+      - id: agent-stream-execution-mw
+        priority: 400
+      - id: agent-handoff-mw
+        priority: 500

@@ -1,0 +1,46 @@
+# 零件化装配根清单（ADR 0178 D2）—— 装配侧的唯一入口。
+# 谁读它：resources 的 profile 分片入口、零件目录生成器（consumer → 契约映射）、三道门禁脚本。
+#
+# 纪律：
+#   1. 新增消费点必须在此登记契约，否则编译期报 JCC4020（不允许「猜一个 kind」）。
+#   2. 本文件只放「拓扑与索引」，节点清单在 resources/profiles/<profile>/*.yaml 分片里。
+#   3. 契约取值与 NodeContract 对齐：middleware|guard|provider|role|capability|command-group。
+schema: 1
+
+# 可用 profile —— 与 resources/profiles/*.yaml 顶层文件一一对应（分片不算）。
+profiles: [base, ci, headless, sdk]
+
+# 消费点 → 装配契约。生成器据此把 [NodeFactory] 的 consumer 映射成 PartKind；
+# 门禁据此核对「profile 声明的 contract」与「目录里的 kind」是否一致。
+consumers:
+  chat-pipeline: middleware
+  chatinit-pipeline: middleware
+  chatadmin-pipeline: middleware
+  compact-pipeline: middleware
+  preprocess-analyze-pipeline: middleware
+  preprocess-prepare-pipeline: middleware
+  query-pipeline: middleware
+  permission-pipeline: middleware
+  settings-pipeline: middleware
+  dream-pipeline: middleware
+  unified-spawn-pipeline: middleware
+  agent-dispose-pipeline: middleware
+  fork-pipeline: middleware
+  agent-tool-pipeline: middleware
+  web-pipeline: middleware
+  shell-pipeline: middleware
+  skill-pipeline: middleware
+  code-pipeline: middleware
+  tool-execution-pipeline: middleware
+  command-guard-chain: guard
+  tool-fix-chain: guard
+  bash-defense-chain: guard
+  sandbox-providers: provider
+  llm-providers: provider
+  agent-roles: role
+  capabilities: capability
+  tool-groups: capability
+  cli-commands: command-group
+  # command-dispatch 的 15 个分类节点由装配层按枚举动态生成，契约沿用默认 middleware（零行为变更）。
+  command-dispatch: middleware
+  prompt-assembly: middleware

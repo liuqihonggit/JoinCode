@@ -1,0 +1,71 @@
+# 归属: P1    契约: guard
+# 来源: P0 从 resources/profiles/base.yaml 按域拆出；内容零改动，只移动。
+# 并行纪律: 只改自己归属的分片；同一 consumer:node 不得跨分片重复（loader fail-closed）。
+consumers:
+
+  # TASK100 S2：命令守卫链 — 顺序唯一来源就是这里（priority 降序 = 先评估）。
+  # orders.yaml 的 command_guards 退化为生成期校验表，运行期不再读它。
+  command-guard-chain:
+    contract: guard
+    nodes:
+      - id: git-commit-guard
+        priority: 800
+      - id: drive-protection-guard
+        priority: 700
+      - id: cmd-indirect-call-guard
+        priority: 600
+      - id: robocopy-mirror-guard
+        priority: 500
+      - id: heredoc-guard
+        priority: 400
+      - id: gh-pr-body-guard
+        priority: 300
+      - id: gh-timeout-guard
+        priority: 200
+      - id: vpn-route-guard
+        priority: 100
+
+  # TASK100 S2b：工具修正器链 — 顺序唯一来源同守卫链（priority 降序 = 先尝试）。
+  tool-fix-chain:
+    contract: guard
+    nodes:
+      - id: gh-pr-body-fix-hook
+        priority: 300
+      - id: json-fix-hook
+        priority: 200
+      - id: gh-timeout-fix-hook
+        priority: 100
+
+  # TASK100 S2c：Bash 防御链 — MTP 扰动纵深防御（priority 降序 = 先执行，首个非 null 即短路）。
+  # 此前这 6 步硬编码在 ShellCommandInterceptionMiddleware 的 .Then(...) 里，改顺序要重编译。
+  bash-defense-chain:
+    contract: guard
+    nodes:
+      - id: dangerous-command
+        priority: 600
+      - id: strict-parse
+        priority: 500
+      - id: retained-device
+        priority: 400
+      - id: redirect-whitelist
+        priority: 300
+      - id: git-push-ci-guard
+        priority: 200
+      - id: argv-hash
+        priority: 100
+
+  # TASK100 S2c：沙箱提供器（contract: provider — 同协议内互斥，按 priority 降序 = 降级时先试）。
+  # 这里只是「偏好顺序」；本平台不可用的实现会被 SandboxManager 按 IsAvailable 过滤掉，
+  # 所以一份清单可以跨平台通用（Windows 上 bubblewrap 不可用 → 实际顺序 process > soft）。
+  # docker 排最后是保持既有行为：历史上它从不进入自动降级链，只供显式指定。
+  sandbox-providers:
+    contract: provider
+    nodes:
+      - id: bubblewrap-sandbox-provider
+        priority: 400
+      - id: process-sandbox-provider
+        priority: 300
+      - id: soft-sandbox-provider
+        priority: 200
+      - id: docker-sandbox-provider
+        priority: 100

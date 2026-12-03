@@ -342,3 +342,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 端到端行为由真实 walker/validator 覆盖：`BashAstEscalationTests` 断言构造写法（`jq -n 'system("id")'`）升级为需确认，7 类良性写法（heredoc、`2>&1`、`if`、`source`、转义空格、`IFS`、花括号展开）不被升级。记录：MCP `bash` 链路不经过 AST 升级器（既有行为），真机 `jcc mcp_call bash` 含 NBSP 的 `echo` 直接执行 exit 0，与迁移前一致。
 4. 回归：Guard.Config.Tests 1454 通过（含新增 6 个 `BashAstEscalationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
 
+### PowerShell CLM 允许类型白名单 yml 化（2026-12-03）
+
+`ClmAllowedTypes` 的 139 个 CLM 允许类型（短名 + 全限定名）从代码迁到 `resources/guard/clm_allowed_types.yml`，加载器 `ClmAllowedTypeData`（Guard.Security，`JoinCode.Guard.clm_allowed_types.yml`）。`NormalizeTypeName`（数组后缀/泛型参数归一化）与 `IsClmAllowedType` 判定保留为代码；「禁止加回 adsi/wmi/cimsession 等远程类型」的安全说明写入 yml 头注释。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/clm_allowed_types.yml`（139 条）+ `ClmAllowedTypeData`（fail-closed：缺/空 `allowed_types`、大小写不敏感重复均抛 `[YAML-PARSE]` 带行列） | `ClmAllowedTypes.IsClmAllowedType`（`NormalizeTypeName` 后查表） | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 139 条字面量（OrdinalIgnoreCase 折叠）」与「yml 解析结果」→ `items=139 yml_items=139 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`AllowedTypes.Count=139`；含 `system.object`；不含 `cimsession`；内嵌资源含 `JoinCode.Guard.clm_allowed_types.yml`。
+3. 真机 `jcc.exe mcp_call powershell {"command":"$w = [System.Net.WebClient]::new()"}`（`JCC_USE_POWERSHELL_TOOL=1`）→ `permission_denied`，`Command invokes .NET methods`、`Behavior=Ask`（非白名单类型进入询问路径）。
+4. 回归：Guard.Config.Tests 1459 通过（含新增 5 个 `ClmAllowedTypeData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+

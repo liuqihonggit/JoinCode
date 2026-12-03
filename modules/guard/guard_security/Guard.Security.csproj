@@ -67,6 +67,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/ps_cmdlet_paths.yml" LogicalName="JoinCode.Guard.ps_cmdlet_paths.yml" />
     <!-- bash AST 风险升级检查项 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_ast_escalation.yml" LogicalName="JoinCode.Guard.bash_ast_escalation.yml" />
+    <!-- PowerShell CLM 允许类型白名单 — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/clm_allowed_types.yml" LogicalName="JoinCode.Guard.clm_allowed_types.yml" />
   </ItemGroup>
 
   <ItemGroup>

@@ -36,22 +36,28 @@
 - [x] `Verify-ServiceClassification.py` 口径改为「目录服务全覆盖 + 声明条目只增不减」，基线 917
 - [x] 发现并补齐 Composition 闭包外的宿主服务：`services/cli.yaml`（60 条）、`services/engine.yaml`（24 条）
 - [x] `Verify-PartCatalog.py` / 运行期 `ValidateAgainstCatalog` 对「带 type 的条目」放行（编译期已校验）
+- [x] 生成注册的零件 ID 直接取 YAML 的 `id`（此前按服务类型短名反推，闭合泛型服务会得到带尖括号的 ID，清单禁用永远匹配不到）
+- [x] 全仓编译补漏两个特性消费点：`native_gui` 的 `GuiPermissionConfirmationHandler`（该特性从未生效，实际注册在 `GuiInteractionModule` 手写）与 `test/unit/infra.tests/.../DiRegistrationCorrectnessTests.cs`（只校验特性写法，已归档到 `.xxx/`）
 
-### D. 总验收
+### D. 总验收 ✅
 
-- [ ] `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` 0 错误 0 警告
-- [ ] `Run-Acceptance.ps1` FAIL=0
-- [ ] `jcc -p hi` exit=10，非交互耗时 ≤ 2.6s
-- [ ] `--dump-nodes --json` 与迁移前逐条比对一致
+- [x] `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` 全通过（solution / native_tui / native_gui×2 均 True，0 错误 0 警告）
+- [x] `Run-Acceptance.ps1` PASS=43 FAIL=0 SKIP=0
+- [x] `jcc -p hi` exit=10，验收用例 C4 实测 2485ms（≤ 2.6s）
+- [x] `--dump-nodes --json`：`serviceCount=830`、`nodeCount=258`、`distinctIds=569`，与迁移前一致
+- [x] 门禁：`Verify-PartCatalog` / `Verify-ServiceClassification`（typed=917） / `Verify-Capabilities` / `Verify-NodeConsistency` / `Verify-NodeFactoryCoverage` / `Verify-NoHandwrittenNodeFactory` / `Verify-RegistrationOrder` / `Verify-ExplicitOrder` / `Scan-ManualServiceRegistrations`（189/189）全绿
+- [x] `Verify-StyleGate.py` 仍为全仓报告式（1852 处存量：S1=125 / S2=30 / S3=1668 / S5=3 / S6=26），本次改动文件零新增命中（余下命中均为改动前既有行）
 
 ## 关键文件
 
 | 作用 | 路径 |
 |---|---|
 | 现有注册生成器 | `modules/generators/mcp_tool_dispatch_generator/ServiceRegistrationGenerator.cs` |
+| 清单解析器（两个生成器共用） | `modules/generators/shared/ServiceManifestYaml.cs` |
 | 现有目录生成器 | `modules/generators/part_catalog_generator/PartCatalogGenerator.cs` |
 | 节点绑定生成器（可复用解析写法） | `modules/generators/part_catalog_generator/NodeBindingGenerator.cs` |
 | 清单 YAML | `resources/composition/services/*.yaml` |
 | 目录汇聚点 | `modules/composition/composition/dependency_injection/core/PartCatalogContribution.cs` |
 | 装配入口 | `modules/composition/composition/dependency_injection/core/ServiceRegistration.cs` |
 | AdditionalFiles 注入点 | `modules/composition/composition/Composition.csproj`、`modules/apps/engine/JoinCode.Engine.csproj`、`modules/apps/cli/JoinCode.csproj` |
+| 宿主专用清单 | `resources/composition/services/cli.yaml`、`resources/composition/services/engine.yaml`（不在 Composition 闭包，只驱动 DI 注册） |

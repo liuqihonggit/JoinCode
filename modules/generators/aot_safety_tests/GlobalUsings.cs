@@ -1,5 +1,6 @@
 global using AotSafety.Generator;
 global using AotSafety.Generator.Infrastructure;
+global using CodeFixes;
 global using Microsoft.CodeAnalysis;
 global using System.Collections.Immutable;
 global using Microsoft.CodeAnalysis.CSharp.Testing;

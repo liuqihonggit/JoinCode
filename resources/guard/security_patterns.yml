@@ -1,0 +1,199 @@
+# 密钥/敏感文件扫描规则 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/security_patterns.yml 提供，加载器：SecurityPatternsData
+# sensitive_file_patterns: 按 SensitiveFilePattern 枚举值分类的 Glob 列表（vcs-internal 由 VcsDirectoryExclusions 提供，不在此处）
+# gitleaks_rules: 高置信度密钥正则；可选 flags: i 表示忽略大小写，缺省表示默认
+# secret_prefixes: 正则前的快速预筛子串（任一命中才跑正则）
+# legacy_secret_regexes: GitSecretScanner 使用的旧版正则
+sensitive_file_patterns:
+  env-files:
+  - .env
+  - .env.local
+  - .env.production
+  - .env.staging
+  - .env.development
+  crypto-keys:
+  - '*.pem'
+  - '*.key'
+  - '*.p12'
+  - '*.pfx'
+  - '*.jks'
+  ssh-keys:
+  - id_rsa
+  - id_ed25519
+  - id_ecdsa
+  - id_dsa
+  credentials:
+  - credentials.json
+  - auth.json
+  - service-account.json
+  package-registries:
+  - .npmrc
+  - .pypirc
+  - .netrc
+  - .htpasswd
+  secrets-config:
+  - secrets.yml
+  - secrets.yaml
+  - secrets.json
+sensitive_path_segments:
+- .env
+- .ssh
+- .git
+- .gnupg
+- credentials
+- secrets
+- auth
+- id_rsa
+- id_ed25519
+- id_ecdsa
+gitleaks_rules:
+- id: aws-access-token
+  pattern: \b((?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16})\b
+- id: gcp-api-key
+  pattern: \b(AIza[\w-]{35})(?:[`'"\s;]|\\[nr]|$)
+- id: azure-ad-client-secret
+  pattern: (?:^|[\\"'`\s>=:(,)]) ([a-zA-Z0-9_~.]{3}\dQ~[a-zA-Z0-9_~.-]{31,34})(?:$|[\\"'`\s<),])
+- id: digitalocean-pat
+  pattern: \b(dop_v1_[a-f0-9]{64})(?:[`'"\s;]|\\[nr]|$)
+- id: digitalocean-access-token
+  pattern: \b(doo_v1_[a-f0-9]{64})(?:[`'"\s;]|\\[nr]|$)
+- id: anthropic-api-key
+  pattern: \b(sk-ant-api03-[a-zA-Z0-9_\-]{93}AA)(?:[`'"\s;]|\\[nr]|$)
+- id: anthropic-admin-api-key
+  pattern: \b(sk-ant-admin01-[a-zA-Z0-9_\-]{93}AA)(?:[`'"\s;]|\\[nr]|$)
+- id: openai-api-key
+  pattern: \b(sk-(?:proj|svcacct|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})\b|sk-[a-zA-Z0-9]{20}T3BlbkFJ[a-zA-Z0-9]{20})(?:[`'"\s;]|\\[nr]|$)
+- id: huggingface-access-token
+  pattern: \b(hf_[a-zA-Z]{34})(?:[`'"\s;]|\\[nr]|$)
+- id: github-pat
+  pattern: ghp_[0-9a-zA-Z]{36}
+- id: github-fine-grained-pat
+  pattern: github_pat_\w{82}
+- id: github-app-token
+  pattern: (?:ghu|ghs)_[0-9a-zA-Z]{36}
+- id: github-oauth
+  pattern: gho_[0-9a-zA-Z]{36}
+- id: github-refresh-token
+  pattern: ghr_[0-9a-zA-Z]{36}
+- id: gitlab-pat
+  pattern: glpat-[\w-]{20}
+- id: gitlab-deploy-token
+  pattern: gldt-[0-9a-zA-Z_\-]{20}
+- id: slack-bot-token
+  pattern: xoxb-[0-9]{10,13}-[0-9]{10,13}[a-zA-Z0-9-]*
+- id: slack-user-token
+  pattern: xox[pe](?:-[0-9]{10,13}){3}-[a-zA-Z0-9-]{28,34}
+- id: slack-app-token
+  pattern: xapp-\d-[A-Z0-9]+-\d+-[a-z0-9]+
+  flags: i
+- id: twilio-api-key
+  pattern: SK[0-9a-fA-F]{32}
+- id: sendgrid-api-token
+  pattern: \b(SG\.[a-zA-Z0-9=_\-.]{66})(?:[`'"\s;]|\\[nr]|$)
+- id: npm-access-token
+  pattern: \b(npm_[a-zA-Z0-9]{36})(?:[`'"\s;]|\\[nr]|$)
+- id: pypi-upload-token
+  pattern: pypi-AgEIcHlwaS5vcmc[\w-]{50,1000}
+- id: databricks-api-token
+  pattern: \b(dapi[a-f0-9]{32}(?:-\d)?)(?:[`'"\s;]|\\[nr]|$)
+- id: hashicorp-tf-api-token
+  pattern: '[a-zA-Z0-9]{14}\.atlasv1\.[a-zA-Z0-9\-_=]{60,70}'
+- id: pulumi-api-token
+  pattern: \b(pul-[a-f0-9]{40})(?:[`'"\s;]|\\[nr]|$)
+- id: postman-api-token
+  pattern: \b(PMAK-[a-fA-F0-9]{24}-[a-fA-F0-9]{34})(?:[`'"\s;]|\\[nr]|$)
+- id: grafana-api-key
+  pattern: \b(eyJrIjoi[A-Za-z0-9+/]{70,400}={0,3})(?:[`'"\s;]|\\[nr]|$)
+- id: grafana-cloud-api-token
+  pattern: \b(glc_[A-Za-z0-9+/]{32,400}={0,3})(?:[`'"\s;]|\\[nr]|$)
+- id: grafana-service-account-token
+  pattern: \b(glsa_[A-Za-z0-9]{32}_[A-Fa-f0-9]{8})(?:[`'"\s;]|\\[nr]|$)
+- id: sentry-user-token
+  pattern: \b(sntryu_[a-f0-9]{64})(?:[`'"\s;]|\\[nr]|$)
+- id: stripe-access-token
+  pattern: \b((?:sk|rk)_(?:test|live|prod)_[a-zA-Z0-9]{10,99})(?:[`'"\s;]|\\[nr]|$)
+- id: shopify-access-token
+  pattern: shpat_[a-fA-F0-9]{32}
+- id: shopify-shared-secret
+  pattern: shpss_[a-fA-F0-9]{32}
+- id: private-key
+  pattern: '-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----[\s\S-]{64,}?-----END[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----'
+  flags: i
+secret_prefixes:
+- AKIA
+- ASIA
+- ABIA
+- ACCA
+- A3T
+- AIza
+- dop_v1_
+- doo_v1_
+- sk-ant-api03-
+- sk-ant-admin01-
+- sk-
+- hf_
+- ghp_
+- github_pat_
+- ghu_
+- ghs_
+- gho_
+- ghr_
+- glpat-
+- gldt-
+- xoxb-
+- xoxp-
+- xoxe-
+- xapp-
+- SG.
+- npm_
+- pypi-AgEIcHlwaS5vcmc
+- dapi
+- pul-
+- PMAK-
+- eyJrIjoi
+- glc_
+- glsa_
+- sntryu_
+- sk_
+- rk_
+- shpat_
+- shpss_
+- '-----BEGIN'
+rule_id_labels:
+  aws: AWS
+  gcp: GCP
+  api: API
+  pat: PAT
+  ad: AD
+  tf: TF
+  oauth: OAuth
+  npm: NPM
+  pypi: PyPI
+  jwt: JWT
+  github: GitHub
+  gitlab: GitLab
+  openai: OpenAI
+  digitalocean: DigitalOcean
+  huggingface: HuggingFace
+  hashicorp: HashiCorp
+  sendgrid: SendGrid
+  anthropic: Anthropic
+  stripe: Stripe
+  shopify: Shopify
+  grafana: Grafana
+  sentry: Sentry
+  slack: Slack
+  twilio: Twilio
+  pulumi: Pulumi
+  postman: Postman
+  databricks: Databricks
+legacy_secret_regexes:
+- sk-[a-zA-Z0-9]{20,}
+- sk-ant-[a-zA-Z0-9\-]{20,}
+- AKIA[0-9A-Z]{16}
+- ghp_[a-zA-Z0-9]{36}
+- gho_[a-zA-Z0-9]{36}
+- glpat-[a-zA-Z0-9\-]{20,}
+- xox[bpas]-[a-zA-Z0-9\-]{10,}
+- hooks\.slack\.com/services/T
+- eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}

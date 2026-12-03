@@ -19,41 +19,20 @@ public sealed record SecretMatch {
 
 public static partial class SecurityPatterns {
     /// <summary>
-    /// 敏感文件模式按枚举分类存储 — 单一数据源来自 SensitiveFilePattern 枚举
+    /// 敏感文件模式按枚举分类存储 — 数据来自 resources/guard/security_patterns.yml；
+    /// VcsInternal 委托 <see cref="VcsDirectoryExclusions.GlobPatterns"/>（唯一数据源）。
     /// 消费方通过 ToValue() 或 IsDefined() 获取分类标识,通过本字典获取具体 Glob 模式列表
     /// </summary>
     private static readonly FrozenDictionary<SensitiveFilePattern, string[]> SensitiveFilePatternsByCategory =
-        new Dictionary<SensitiveFilePattern, string[]> {
-            [SensitiveFilePattern.EnvFiles] =
-            [
-                ".env", ".env.local", ".env.production", ".env.staging", ".env.development",
-            ],
-            [SensitiveFilePattern.CryptoKeys] =
-            [
-                "*.pem", "*.key", "*.p12", "*.pfx", "*.jks",
-            ],
-            [SensitiveFilePattern.SshKeys] =
-            [
-                "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
-            ],
-            [SensitiveFilePattern.Credentials] =
-            [
-                "credentials.json", "auth.json", "service-account.json",
-            ],
-            [SensitiveFilePattern.PackageRegistries] =
-            [
-                ".npmrc", ".pypirc", ".netrc", ".htpasswd",
-            ],
-            [SensitiveFilePattern.SecretsConfig] =
-            [
-                "secrets.yml", "secrets.yaml", "secrets.json",
-            ],
-            [SensitiveFilePattern.VcsInternal] =
-                // 委托 VcsDirectoryExclusions.GlobPatterns — 唯一数据源(消除跨模块重复定义)
-                // 含 12 个模式: 6 VCS 目录(.git/.svn/.hg/.bzr/.jj/.sl) + 6 glob(目录/**)
-                // 扩展: 原 3 个(.git/.svn/.hg) → 6 个(补全 .bzr/.jj/.sl)
-                VcsDirectoryExclusions.GlobPatterns.ToArray(),
-        }.ToFrozenDictionary();
+        BuildSensitiveFilePatternsByCategory();
+
+    private static FrozenDictionary<SensitiveFilePattern, string[]> BuildSensitiveFilePatternsByCategory() {
+        var categories = new Dictionary<SensitiveFilePattern, string[]>(
+            SecurityPatternsData.Default.SensitiveFilePatternsByCategory);
+        // VcsDirectoryExclusions 是 VCS 内部路径的唯一数据源，避免跨模块重复定义
+        categories[SensitiveFilePattern.VcsInternal] = VcsDirectoryExclusions.GlobPatterns.ToArray();
+        return categories.ToFrozenDictionary();
+    }
 
     /// <summary>
     /// 扁平化的全部敏感文件模式 — 由分类字典聚合派生
@@ -101,81 +80,17 @@ public static partial class SecurityPatterns {
     }
 
     /// <summary>
-    /// 高置信度 gitleaks 密钥扫描规则
+    /// 高置信度 gitleaks 密钥扫描规则 — 数据来自 resources/guard/security_patterns.yml
     /// 对齐 TS: secretScanner.ts SECRET_RULES（30+ 条规则）
     /// 仅包含具有独特前缀、误报率近零的规则
     /// </summary>
-    public static readonly GitleaksRule[] GitleaksRules =
-    [
-        // — 云服务商 —
-        new("aws-access-token", @"\b((?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16})\b", null),
-        new("gcp-api-key", @"\b(AIza[\w-]{35})(?:[`'""\s;]|\\[nr]|$)", null),
-        new("azure-ad-client-secret", @"(?:^|[\\""'`\s>=:(,)]) ([a-zA-Z0-9_~.]{3}\dQ~[a-zA-Z0-9_~.-]{31,34})(?:$|[\\""'`\s<),])", null),
-        new("digitalocean-pat", @"\b(dop_v1_[a-f0-9]{64})(?:[`'""\s;]|\\[nr]|$)", null),
-        new("digitalocean-access-token", @"\b(doo_v1_[a-f0-9]{64})(?:[`'""\s;]|\\[nr]|$)", null),
-
-        // — AI API —
-        new("anthropic-api-key", @"\b(sk-ant-api03-[a-zA-Z0-9_\-]{93}AA)(?:[`'""\s;]|\\[nr]|$)", null),
-        new("anthropic-admin-api-key", @"\b(sk-ant-admin01-[a-zA-Z0-9_\-]{93}AA)(?:[`'""\s;]|\\[nr]|$)", null),
-        new("openai-api-key", @"\b(sk-(?:proj|svcacct|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})\b|sk-[a-zA-Z0-9]{20}T3BlbkFJ[a-zA-Z0-9]{20})(?:[`'""\s;]|\\[nr]|$)", null),
-        new("huggingface-access-token", @"\b(hf_[a-zA-Z]{34})(?:[`'""\s;]|\\[nr]|$)", null),
-
-        // — 版本控制 —
-        new("github-pat", @"ghp_[0-9a-zA-Z]{36}", null),
-        new("github-fine-grained-pat", @"github_pat_\w{82}", null),
-        new("github-app-token", @"(?:ghu|ghs)_[0-9a-zA-Z]{36}", null),
-        new("github-oauth", @"gho_[0-9a-zA-Z]{36}", null),
-        new("github-refresh-token", @"ghr_[0-9a-zA-Z]{36}", null),
-        new("gitlab-pat", @"glpat-[\w-]{20}", null),
-        new("gitlab-deploy-token", @"gldt-[0-9a-zA-Z_\-]{20}", null),
-
-        // — 通讯 —
-        new("slack-bot-token", @"xoxb-[0-9]{10,13}-[0-9]{10,13}[a-zA-Z0-9-]*", null),
-        new("slack-user-token", @"xox[pe](?:-[0-9]{10,13}){3}-[a-zA-Z0-9-]{28,34}", null),
-        new("slack-app-token", @"xapp-\d-[A-Z0-9]+-\d+-[a-z0-9]+", "i"),
-        new("twilio-api-key", @"SK[0-9a-fA-F]{32}", null),
-        new("sendgrid-api-token", @"\b(SG\.[a-zA-Z0-9=_\-.]{66})(?:[`'""\s;]|\\[nr]|$)", null),
-
-        // — 开发工具 —
-        new("npm-access-token", @"\b(npm_[a-zA-Z0-9]{36})(?:[`'""\s;]|\\[nr]|$)", null),
-        new("pypi-upload-token", @"pypi-AgEIcHlwaS5vcmc[\w-]{50,1000}", null),
-        new("databricks-api-token", @"\b(dapi[a-f0-9]{32}(?:-\d)?)(?:[`'""\s;]|\\[nr]|$)", null),
-        new("hashicorp-tf-api-token", @"[a-zA-Z0-9]{14}\.atlasv1\.[a-zA-Z0-9\-_=]{60,70}", null),
-        new("pulumi-api-token", @"\b(pul-[a-f0-9]{40})(?:[`'""\s;]|\\[nr]|$)", null),
-        new("postman-api-token", @"\b(PMAK-[a-fA-F0-9]{24}-[a-fA-F0-9]{34})(?:[`'""\s;]|\\[nr]|$)", null),
-
-        // — 可观测性 —
-        new("grafana-api-key", @"\b(eyJrIjoi[A-Za-z0-9+/]{70,400}={0,3})(?:[`'""\s;]|\\[nr]|$)", null),
-        new("grafana-cloud-api-token", @"\b(glc_[A-Za-z0-9+/]{32,400}={0,3})(?:[`'""\s;]|\\[nr]|$)", null),
-        new("grafana-service-account-token", @"\b(glsa_[A-Za-z0-9]{32}_[A-Fa-f0-9]{8})(?:[`'""\s;]|\\[nr]|$)", null),
-        new("sentry-user-token", @"\b(sntryu_[a-f0-9]{64})(?:[`'""\s;]|\\[nr]|$)", null),
-
-        // — 支付/电商 —
-        new("stripe-access-token", @"\b((?:sk|rk)_(?:test|live|prod)_[a-zA-Z0-9]{10,99})(?:[`'""\s;]|\\[nr]|$)", null),
-        new("shopify-access-token", @"shpat_[a-fA-F0-9]{32}", null),
-        new("shopify-shared-secret", @"shpss_[a-fA-F0-9]{32}", null),
-
-        // — 加密 —
-        new("private-key", @"-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----[\s\S-]{64,}?-----END[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----", "i"),
-    ];
+    public static GitleaksRule[] GitleaksRules => SecurityPatternsData.Default.GitleaksRules;
 
     /// <summary>
-    /// 密钥前缀快速预筛集合 — 从 gitleaks 规则中提取的必须包含子串。
+    /// 密钥前缀快速预筛集合 — 数据来自 resources/guard/security_patterns.yml。
     /// 如果文本不包含任何前缀,可直接跳过全部正则检查(O(前缀数 × 文本长度) Contains 远快于 O(正则数 × 文本长度) Regex.IsMatch)。
     /// </summary>
-    private static readonly string[] SecretPrefixes =
-    [
-        "AKIA", "ASIA", "ABIA", "ACCA", "A3T",
-        "AIza", "dop_v1_", "doo_v1_",
-        "sk-ant-api03-", "sk-ant-admin01-", "sk-",
-        "hf_", "ghp_", "github_pat_", "ghu_", "ghs_", "gho_", "ghr_",
-        "glpat-", "gldt-",
-        "xoxb-", "xoxp-", "xoxe-", "xapp-",
-        "SG.", "npm_", "pypi-AgEIcHlwaS5vcmc", "dapi",
-        "pul-", "PMAK-", "eyJrIjoi", "glc_", "glsa_", "sntryu_",
-        "sk_", "rk_", "shpat_", "shpss_",
-        "-----BEGIN",
-    ];
+    private static string[] SecretPrefixes => SecurityPatternsData.Default.SecretPrefixes;
 
     /// <summary>
     /// 快速预筛 — 检查文本是否包含任何密钥前缀。
@@ -190,38 +105,10 @@ public static partial class SecurityPatterns {
     }
 
     /// <summary>
-    /// 规则 ID 到人类可读标签的映射
+    /// 规则 ID 到人类可读标签的映射 — 数据来自 resources/guard/security_patterns.yml
     /// 对齐 TS: secretScanner.ts ruleIdToLabel
     /// </summary>
-    private static readonly FrozenDictionary<string, string> RuleIdLabels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
-        ["aws"] = "AWS",
-        ["gcp"] = "GCP",
-        ["api"] = "API",
-        ["pat"] = "PAT",
-        ["ad"] = "AD",
-        ["tf"] = "TF",
-        ["oauth"] = "OAuth",
-        ["npm"] = "NPM",
-        ["pypi"] = "PyPI",
-        ["jwt"] = "JWT",
-        ["github"] = "GitHub",
-        ["gitlab"] = "GitLab",
-        [VendorKindEnumConstants.OpenAi] = "OpenAI",
-        ["digitalocean"] = "DigitalOcean",
-        ["huggingface"] = "HuggingFace",
-        ["hashicorp"] = "HashiCorp",
-        ["sendgrid"] = "SendGrid",
-        [VendorKindEnumConstants.Anthropic] = "Anthropic",
-        ["stripe"] = "Stripe",
-        ["shopify"] = "Shopify",
-        ["grafana"] = "Grafana",
-        ["sentry"] = "Sentry",
-        ["slack"] = "Slack",
-        ["twilio"] = "Twilio",
-        ["pulumi"] = "Pulumi",
-        ["postman"] = "Postman",
-        ["databricks"] = "Databricks",
-    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    private static FrozenDictionary<string, string> RuleIdLabels => SecurityPatternsData.Default.RuleIdLabels;
 
     /// <summary>
     /// 将 gitleaks 规则 ID（kebab-case）转换为人类可读标签
@@ -306,50 +193,43 @@ public static partial class SecurityPatterns {
     #region 旧版兼容（GitSecretScanner 使用）
 
     // P2-⑨ 源+派生缓存合并: 直接从正则源构建编译缓存,消除中间 string[] 字段
-    private static readonly Regex[] _compiledSecretRegexes =
-    [
-        new(@"sk-[a-zA-Z0-9]{20,}", RegexOptions.None, TimeSpan.FromSeconds(5)),
-        new(@"sk-ant-[a-zA-Z0-9\-]{20,}", RegexOptions.None, TimeSpan.FromSeconds(5)),
-        new(@"AKIA[0-9A-Z]{16}", RegexOptions.None, TimeSpan.FromSeconds(5)),
-        new(@"ghp_[a-zA-Z0-9]{36}", RegexOptions.None, TimeSpan.FromSeconds(5)),
-        new(@"gho_[a-zA-Z0-9]{36}", RegexOptions.None, TimeSpan.FromSeconds(5)),
-        new(@"glpat-[a-zA-Z0-9\-]{20,}", RegexOptions.None, TimeSpan.FromSeconds(5)),
-        new(@"xox[bpas]-[a-zA-Z0-9\-]{10,}", RegexOptions.None, TimeSpan.FromSeconds(5)),
-        new(@"hooks\.slack\.com/services/T", RegexOptions.None, TimeSpan.FromSeconds(5)),
-        new(@"eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}", RegexOptions.None, TimeSpan.FromSeconds(5)),
-    ];
+    // 正则模式来自 resources/guard/security_patterns.yml
+    private static readonly Regex[] _compiledSecretRegexes = SecurityPatternsData.Default.LegacySecretRegexPatterns
+        .Select(pattern => new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(5)))
+        .ToArray();
 
     /// <summary>获取已编译的密钥检测正则表达式列表。</summary>
     public static IReadOnlyList<Regex> CompiledSecretRegexes => _compiledSecretRegexes;
 
     #endregion
 
-    private static readonly FrozenSet<string> SensitiveFileNames = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        ".env", ".env.local", ".env.production", ".env.staging", ".env.development",
-        "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
-        "credentials.json", "auth.json", "service-account.json",
-        ".npmrc", ".pypirc", ".netrc", ".htpasswd",
-        "secrets.yml", "secrets.yaml", "secrets.json");
+    // 以下派生集合均来自 SecurityPatternsData 分类，避免同一份敏感文件名在 yml 与代码中各写一遍
+    private static readonly FrozenSet<string> SensitiveFileNames = new[]
+    {
+        SensitiveFilePattern.EnvFiles,
+        SensitiveFilePattern.SshKeys,
+        SensitiveFilePattern.Credentials,
+        SensitiveFilePattern.PackageRegistries,
+        SensitiveFilePattern.SecretsConfig,
+    }.SelectMany(category => SensitiveFilePatternsByCategory[category])
+     .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly FrozenSet<string> SensitiveFileExtensions = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        ".pem", ".key", ".p12", ".pfx", ".jks");
+    private static readonly FrozenSet<string> SensitiveFileExtensions = SensitiveFilePatternsByCategory[
+            SensitiveFilePattern.CryptoKeys]
+        .Select(pattern => pattern.TrimStart('*'))
+        .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly FrozenSet<string> SensitivePathSegments = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        ".env", ".ssh", ".git", ".gnupg",
-        "credentials", "secrets", "auth",
-        "id_rsa", "id_ed25519", "id_ecdsa");
+    private static FrozenSet<string> SensitivePathSegments => SecurityPatternsData.Default.SensitivePathSegments;
 
-    private static readonly FrozenSet<string> PrivateKeyFileNames = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa");
+    private static readonly FrozenSet<string> PrivateKeyFileNames =
+        SensitiveFilePatternsByCategory[SensitiveFilePattern.SshKeys].ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly FrozenSet<string> CredentialFileNames = FrozenSet.Create(
-        StringComparer.OrdinalIgnoreCase,
-        "credentials.json", "auth.json", "service-account.json",
-        ".npmrc", ".pypirc", ".netrc", ".htpasswd");
+    private static readonly FrozenSet<string> CredentialFileNames = new[]
+    {
+        SensitiveFilePattern.Credentials,
+        SensitiveFilePattern.PackageRegistries,
+    }.SelectMany(category => SensitiveFilePatternsByCategory[category])
+     .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// 判断文件名是否为敏感文件（含 .env 变体、密钥文件、凭据文件等）

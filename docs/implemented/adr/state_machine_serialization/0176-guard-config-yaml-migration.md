@@ -431,3 +431,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call bash {"command":"command echo bash-regex-yml-ok"}` → exit 0，输出 `bash-regex-yml-ok`（前缀跳过链路可执行）。
 4. 回归：Guard.Config.Tests 1485 通过（含新增 4 个 `BashRegexChecksData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
 
+### 密钥/敏感文件扫描规则 yml 化（2026-12-03）
+
+`SecurityPatterns` 的敏感文件分类（6 类 24 条 Glob）、10 条敏感路径段、35 条 gitleaks 正则、39 条密钥前缀、27 条规则 ID 标签、9 条旧版密钥正则从代码迁到 `resources/guard/security_patterns.yml`，加载器 `SecurityPatternsData`（Abstractions.Guard，`JoinCode.Guard.security_patterns.yml`）。`VcsInternal` 分类继续委托 `VcsDirectoryExclusions.GlobPatterns`（唯一数据源）；`SensitiveFileNames` / `SensitiveFileExtensions` / `PrivateKeyFileNames` / `CredentialFileNames` 改为从分类派生，消除同一份文件名在 yml 与代码中各写一遍；扫描、涂抹与正则编译缓存逻辑保留为代码。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/security_patterns.yml`（6 类 `sensitive_file_patterns` + 10 条 `sensitive_path_segments` + 35 条 `gitleaks_rules` + 39 条 `secret_prefixes` + 27 条 `rule_id_labels` + 9 条 `legacy_secret_regexes`）+ `SecurityPatternsData`（fail-closed：缺/空表、未知枚举值、重复项、非法 flags、非法正则均抛 `[YAML-PARSE]` 带行列） | `SecurityPatterns.ScanForSecretMatches` / `RedactSecrets` / `IsSensitiveFileName` / `IsPrivateKeyFile` / `IsCredentialFile` / `RuleIdToLabel` / `GetCompiledGitleaksRules` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 生成脚本从 git HEAD 原始硬编码表生成 yml 并做往返与派生集合比对（`SensitiveFileNames` / `SensitiveFileExtensions` / `SensitivePathSegments` / `PrivateKeyFileNames` / `CredentialFileNames`）→ `categories=6 patterns=24 segments=10 gitleaks=35 prefixes=39 labels=27 legacy=9 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/Abstractions.Guard.dll`：分类 6、gitleaks 35、前缀 39、标签 27、旧版正则 9；`ScanForSecretMatches("token=ghp_...")` → `github-pat` / `GitHub PAT`；内嵌资源含 `JoinCode.Guard.security_patterns.yml`。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo security-patterns-yml-ok"}` → exit 0，输出 `security-patterns-yml-ok`（真实可执行文件加载扫描规则无回归）。
+4. 回归：Abs.Guard.Tests 116 通过（含新增 7 个 `SecurityPatternsData` 契约用例）；Guard.Config.Tests 1485 通过；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
+

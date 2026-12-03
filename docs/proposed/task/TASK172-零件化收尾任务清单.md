@@ -58,11 +58,14 @@
 - [x] 候选算法：Levenshtein（接口段与实现段取最小距离，阈值 `max(2, len/3)`，最多 3 个）
 - [x] 不新增第二套 ID 规则（ADR 0179 不变）
 
-### 8. A-6 P4 残留（独立 PR，先评审）
+### 8. A-6 P4 残留（已评审并落地）
 
-- [ ] 评审 background `required` 失败的返回值/错误回传语义，给出结论再动代码
-- [ ] `--dump-nodes --json` 增 `capabilities[]`（若评审通过）
-- [ ] 全量验收 FAIL=0；文档回填
+- [x] 评审结论：`required=true` 声明在 `background` 链上失败会被 Bootstrap 兜底吞掉 → 退化成「静默缺失」，与声明语义相反
+- [x] 修复：`PlanPluginLoads` 把 `required` 一律强制前台（`[CAPS-PLUGIN] xxx=required-forced-foreground`），失败即启动失败；
+      日志 `mode=` 改为实际入队（`foreground`/`background`），不再照抄 YAML
+- [x] `--dump-nodes --json` 增 `capabilities[]`：**不做** —— `Verify-Capabilities.py` 已把 capabilities.yaml ↔ CapabilityNodes ↔ profile ↔ plugins ↔ catalog 五向闭合，无消费方时新增字段属过度设计
+- [x] 真机：4 个 required 插件全部前台加载，`jcc -p hi` exit=10，预热后 2.35–2.44s（比后台版 +~300ms，换取 fail-closed 语义）
+- [x] 门禁 `Verify-Capabilities.py` 绿；全量验收 FAIL=0
 
 ### 9. 收尾
 

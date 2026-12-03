@@ -83,7 +83,8 @@ public sealed class McpInitModule : IAppModule {
         }
 
         // 启动开销优化（TASK037 后续）— 插件加载清单由 plugins.yaml 决定（TASK169 P4）：
-        // background 走后台并行（启动不阻塞等待加载墙钟），foreground 在启动关键路径等待（required 失败即启动失败），
+        // background 走后台并行（启动不阻塞等待加载墙钟），foreground 在启动关键路径等待（required 失败即启动失败）；
+        // required=true 无论声明哪种 load 都强制前台 — 后台链异常只记日志，required 会被静默降级，
         // ondemand/能力关闭则不加载；工具就绪后就绪钩子自动补齐
         // （toolsBridge 同步 + kernel.Plugins 刷新 — 与 ToolsListChanged 事件增量刷新双保险）；
         // 生命周期经 Handle 单例绑定宿主 Dispose（退出竞态防护 — 先取消加速断链再无超时等待收尾）
@@ -138,8 +139,14 @@ public sealed class McpInitModule : IAppModule {
                 continue;
             }
 
-            var load = new PluginLoad(entry, factory);
-            if (entry.Load == PluginLoadMode.Foreground) {
+            // required 一律前台：后台链的异常由 Bootstrap 兜底吞掉，required 会退化成「静默缺失」，
+            // 与声明语义相反（TASK172 §8 评审结论 — 宁可启动多等百余毫秒，也不要少一个必需插件还照常启动）。
+            var inForeground = entry.Load == PluginLoadMode.Foreground || entry.Required;
+            var load = new PluginLoad(entry, factory, inForeground);
+            if (inForeground) {
+                if (entry.Required && entry.Load == PluginLoadMode.Background) {
+                    Diag.WriteLine($"[CAPS-PLUGIN] {entry.Id}=required-forced-foreground");
+                }
                 foreground.Add(load);
             } else {
                 background.Add(load);
@@ -159,7 +166,7 @@ public sealed class McpInitModule : IAppModule {
         try {
             await load.Factory.Load(services, ct).ConfigureAwait(false);
             sw?.Stop();
-            Diag.WriteLine($"[CAPS-PLUGIN] {load.Entry.Id}=loaded mode={load.Entry.Load}");
+            Diag.WriteLine($"[CAPS-PLUGIN] {load.Entry.Id}=loaded mode={(load.Foreground ? "foreground" : "background")}");
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             // 宿主关闭取消 — 静默收尾（非失败）
         } catch (Exception ex) {
@@ -171,8 +178,8 @@ public sealed class McpInitModule : IAppModule {
         }
     }
 
-    /// <summary>一条待加载计划 — YAML 条目与静态工厂的配对。</summary>
-    private readonly record struct PluginLoad(PluginEntry Entry, PluginFactory Factory);
+    /// <summary>一条待加载计划 — YAML 条目、静态工厂与实际入队（前台/后台，required 可能覆盖声明的 load）。</summary>
+    private readonly record struct PluginLoad(PluginEntry Entry, PluginFactory Factory, bool Foreground);
 
     /// <summary>
     /// 插件就绪钩子 — 全部加载成功后同步工具列表 + 刷新 kernel.Plugins

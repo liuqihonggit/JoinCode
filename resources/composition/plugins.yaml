@@ -2,7 +2,7 @@
 # 新增插件 = 本文件加一条 + CapabilityPluginCatalog 登记工厂（AOT 安全：type 只做静态对账，禁止字符串反射加载）。
 #
 # capability: 有值 = 该能力关闭时不加载（profile 的 capabilities 消费点决定）；无值 = 无条件加载。
-# required:   true = 声明缺失/工厂未实现时启动 fail-closed；false = 记日志降级。
+# required:   true = 声明缺失/工厂未实现/加载失败都 fail-closed（一律前台等待，忽略 load: background）；false = 记日志降级。
 # load:       background（后台并行，启动不等）| foreground（启动路径等待）| ondemand（不主动加载）。
 schema: 1
 plugins:

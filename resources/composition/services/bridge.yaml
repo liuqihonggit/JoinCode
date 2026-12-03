@@ -26,34 +26,12 @@ parts:
   - id: service/BridgeUIService
   - id: service/CapacityWakeOptions
   - id: service/CapacityWakeService
-  - id: service/IBridgeRunMiddleware/RunResumeMiddleware
-  - id: service/IBridgeRunMiddleware/RunSpawnModeMiddleware
-  - id: service/IBridgeRunMiddleware/RunValidationMiddleware
-  - id: service/IHandleWorkMiddleware/WorkAckMiddleware
-  - id: service/IHandleWorkMiddleware/WorkCapacityCheckMiddleware
-  - id: service/IHandleWorkMiddleware/WorkCcrV2RegisterMiddleware
-  - id: service/IHandleWorkMiddleware/WorkHealthcheckMiddleware
-  - id: service/IHandleWorkMiddleware/WorkSecretDecodeMiddleware
-  - id: service/IHandleWorkMiddleware/WorkSessionTrackMiddleware
-  - id: service/IHandleWorkMiddleware/WorkSpawnMiddleware
-  - id: service/IHandleWorkMiddleware/WorkWorktreeMiddleware
-  - id: service/IHostedService/BridgeClientHostedService
-  - id: service/IHostedService/BridgeServerHostedService
-  - id: service/IMiddleware/V1EnvRegistrationMiddleware
-  - id: service/IMiddleware/V1PerpetualPointerMiddleware
-  - id: service/IMiddleware/V1PerpetualSessionValidationMiddleware
-  - id: service/IMiddleware/V1PointerWriteMiddleware
-  - id: service/IMiddleware/V1SessionCreationMiddleware
-  - id: service/IMiddleware/V1WorkPollSetupMiddleware
-  - id: service/IMiddleware/V2CodeSessionMiddleware
-  - id: service/IMiddleware/V2CredentialsMiddleware
-  - id: service/IMiddleware/V2TokenRefreshAndCallbacksMiddleware
-  - id: service/IMiddleware/V2TransportSetupMiddleware
-  - id: service/IShutdownMiddleware/ShutdownArchiveMiddleware
-  - id: service/IShutdownMiddleware/ShutdownCancelLoopMiddleware
-  - id: service/IShutdownMiddleware/ShutdownClearPointerMiddleware
-  - id: service/IShutdownMiddleware/ShutdownDeregisterMiddleware
-  - id: service/IShutdownMiddleware/ShutdownSubprocessesMiddleware
+  - id: service/IBridgeRunMiddleware
+  - id: service/IHandleWorkMiddleware
+  - id: service/BridgeClientHostedService
+  - id: service/BridgeServerHostedService
+  - id: service/IMiddleware
+  - id: service/IShutdownMiddleware
   - id: service/ITransportManager
   - id: service/ITrustedDeviceStore
   - id: service/IWorkSecretStore

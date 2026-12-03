@@ -1,0 +1,68 @@
+# TASK172 — 零件化收尾任务清单（顺序执行 / 逐个打勾）
+
+> 起点：main 含 #842（台账 43 PASS / 0 SKIP）、#843（第三批分类）、#844（覆盖率门禁）、#845（partId 统一，ADR 0179）
+> 规则：不再向外部工作树分派任务；按顺序执行，每个任务独立分支/PR；编译或 CI 期间可继续下一项（不同分支互不阻塞）。
+> 关联：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · [TASK167](TASK167-P2-DI服务零件清单YAML化.md) · [TASK171](TASK171-剩余零件化任务分工.md) · [ADR 0179](../adr/0179-service-partid-single-source.md)
+
+## 进度总览
+
+| # | 任务 | 分支 | PR | 状态 |
+|---|---|---|---|---|
+| 1 | 清理 w1~w4 以外分支 | — | — | ✅ 2026-12-04 |
+| 2 | 服务 partId 单一真相（ADR 0179） | `w1` | #845 | ✅ 2026-12-04 |
+| 2.5 | 合并后对齐：#843 bridge/mcp 的 `/Impl` 改写 + 基线抬到 98 | `w1-partid-align` | — | 🔄 本 PR |
+| 3 | 服务分类覆盖率门禁 `Verify-ServiceClassification.py` + CI | — | #844 | ✅（基线 41 → 98 随 2.5） |
+| 4 | P2d 服务分类第四批（2~3 个域） | `w1-services-batch4` | — | ⬜ |
+| 5 | P2d 服务分类第五批（2~3 个域） | `w1-services-batch5` | — | ⬜ |
+| 6 | P2d 服务分类第六批（余量扫尾） | `w1-services-batch6` | — | ⬜ |
+| 7 | 启动期未知 `service/*` partId 候选提示 | `w1-partid-hint` | — | ⬜ |
+| 8 | A-6 P4 残留评审：background `required` 失败回传 / dump `capabilities[]` | `w1-p4-residual` | — | ⬜ |
+| 9 | 收尾：台账回填、全量验收、主干同步 | `w1` | — | ⬜ |
+
+## 各任务判据
+
+### 2.5 合并后对齐（本 PR）
+
+- [x] `bridge.yaml` 49 → 27 条、`mcp.yaml` 52 → 26 条（多实现共享接口开关；hosted 用实现名）
+- [x] 跨文件重复 `service/IWorkflowPlugin` 只保留 `telemetry.yaml` 一处，mcp 头注释说明
+- [x] `--dump-nodes`：`serviceCount=830`、`distinctIds=569`、YAML 98 条全部精确命中
+- [x] `Verify-PartCatalog.py` 绿；`Verify-ServiceClassification.py --write` → 基线 98
+- [x] 全量 `Run-Acceptance.ps1`：PASS=43 FAIL=0 SKIP=0（`.xxx/logs/acceptance/20261204-021703/summary.md`）
+- [x] ⚠️ 已知偶发：`Record-RunGif.ps1` window 后端帧数取决于进程存活时间，首跑 5 帧 FAIL、复跑 PASS；
+      后续把采样间隔 200ms 降到 50ms（或在 window 帧不足时补 text 帧），单独立项，不影响本 PR 判据
+
+### 3. 服务分类覆盖率门禁（已完成，#844）
+
+- [x] `non_deliverables_tools/scripts/Verify-ServiceClassification.py`（口径：YAML ∩ dump，只增不减）
+- [x] 基线文件 + `--write`
+- [x] 接入 `ci-unit-tests.yml` 的 `module-order` job
+- [x] 负向实验：删一条 → `[FAIL]`；恢复 → `[OK]`
+
+### 4~6. P2d 服务分类（每批独立 PR）
+
+- [ ] 每批 2~3 个域，只新增 `resources/composition/services/<domain>.yaml`
+- [ ] id 直接取 `--dump-nodes --json`，**不得出现 `/Impl` 形态**；跨文件不得重复
+- [ ] 只写 `id`，不写 `enabled` / `lifetime`
+- [ ] 真机：`[COMPOSE] services loaded` 增加、`disabled=0`；`serviceCount` 仍 830；`jcc -p hi` exit=10
+- [ ] `Verify-PartCatalog.py` 绿；`Verify-ServiceClassification.py` 绿（只增不减）；全量验收 FAIL=0
+
+### 7. 启动期未知 partId 候选（独立 PR）
+
+- [ ] 方案二选一（动代码前在任务文档写明理由）：
+  - (a) 生成期：注册方法登记本程序集已知 partId，装配收尾比对「配置了但未知」；
+  - (b) 运行期查询对账：`ServicePartPolicy` 记录被查询 ID，装配收尾报「配置了但从未查询」。
+- [ ] 负向：YAML 写 `service/INotARealInterface` → 启动 exit=1，消息含 ID 与最近似候选
+- [ ] 正向：现有 98 条配置启动零告警、耗时无显著变化
+- [ ] 不新增第二套 ID 规则（ADR 0179 不变）
+
+### 8. A-6 P4 残留（独立 PR，先评审）
+
+- [ ] 评审 background `required` 失败的返回值/错误回传语义，给出结论再动代码
+- [ ] `--dump-nodes --json` 增 `capabilities[]`（若评审通过）
+- [ ] 全量验收 FAIL=0；文档回填
+
+### 9. 收尾
+
+- [ ] TASK164 §9 / TASK167 §7.4 / TASK171 数字回填（158 类型 / 98 条配置 / 830）
+- [ ] 全量 `Run-Acceptance.ps1`：FAIL=0
+- [ ] `git fetch origin main` → `w1` 重置并强推，与其他工作树同点

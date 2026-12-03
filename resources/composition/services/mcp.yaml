@@ -9,57 +9,30 @@
 #           三个不在这三个前缀下的 id 也一并登记并说明来源，避免「看着不像 MCP 就漏掉」：
 #             service/IMcpService                → Core.Services.McpService（在 mcp_tool_dispatch）
 #             service/IToolExecutionGateway      → Sync.McpToolDispatch.Services（同上）
-#             service/IWorkflowPlugin/McpInitPlugin → JoinCode.Mcp.*（MCP 初始化插件）
+#             service/IWorkflowPlugin → JoinCode.Mcp.*（MCP 初始化插件；该开关与 telemetry 共用，已在 telemetry.yaml 登记，不重复）
 # 纪律: 同一 service id 不得跨文件重复（同一零件只能有一条配置，否则生效值取决于加载顺序）
 schema: 1
 default: enabled
 parts:
-  - id: service/IAestheticAnalyzer/BugKeywordAnalyzer
-  - id: service/IAestheticAnalyzer/DeadCodeHintAnalyzer
-  - id: service/IAestheticAnalyzer/LateNightAnalyzer
-  - id: service/IAestheticAnalyzer/MultiFieldAnalyzer
-  - id: service/IAestheticAnalyzer/SympathyAnalyzer
-  - id: service/IAestheticAnalyzer/UrgencyAnalyzer
+  - id: service/IAestheticAnalyzer
   - id: service/IChannelStateService
   - id: service/IElicitationHandler
-  - id: service/IHostedService/ToolPatrolService
+  - id: service/ToolPatrolService
   - id: service/IHyperedgeReloadable
   - id: service/IMcpClientFactory
   - id: service/IMcpService
   - id: service/IMcpToolRegistry
-  - id: service/IMcpbMiddleware/McpbCacheCheckMiddleware
-  - id: service/IMcpbMiddleware/McpbExtractionMiddleware
-  - id: service/IMcpbMiddleware/McpbHashMiddleware
-  - id: service/IMcpbMiddleware/McpbManifestMiddleware
-  - id: service/IMcpbMiddleware/McpbValidationMiddleware
+  - id: service/IMcpbMiddleware
   - id: service/IPendingConfirmationResolver
   - id: service/IRemoteClientManager
-  - id: service/IRemoteSyncMiddleware/RemoteClientLookupMiddleware
-  - id: service/IRemoteSyncMiddleware/RemoteDriftDetectionMiddleware
-  - id: service/IRemoteSyncMiddleware/RemoteListMiddleware
-  - id: service/IRemoteSyncMiddleware/RemoteToolRegistrationMiddleware
+  - id: service/IRemoteSyncMiddleware
   - id: service/IToolCategoryProvider
   - id: service/IToolExecutionGateway
-  - id: service/IToolExecutionMiddleware/ArgumentRepairMiddleware
-  - id: service/IToolExecutionMiddleware/FeatureFlagMiddleware
-  - id: service/IToolExecutionMiddleware/GitCommitConstraintHidingMiddleware
-  - id: service/IToolExecutionMiddleware/OnErrorToolInjectionMiddleware
-  - id: service/IToolExecutionMiddleware/PermissionCheckMiddleware
-  - id: service/IToolExecutionMiddleware/PostToolUseHookMiddleware
-  - id: service/IToolExecutionMiddleware/PreToolUseHookMiddleware
-  - id: service/IToolExecutionMiddleware/RemotePolicyMiddleware
-  - id: service/IToolExecutionMiddleware/RequiredParamsMiddleware
-  - id: service/IToolExecutionMiddleware/SchemaValidationMiddleware
-  - id: service/IToolExecutionMiddleware/ToolAestheticMiddleware
-  - id: service/IToolExecutionMiddleware/ToolExecutionLoggingMiddleware
-  - id: service/IToolExecutionMiddleware/ToolExecutionMiddleware
-  - id: service/IToolExecutionMiddleware/ToolFixHookMiddleware
-  - id: service/IToolExecutionMiddleware/ToolHealthScoringMiddleware
+  - id: service/IToolExecutionMiddleware
   - id: service/IToolHealthMonitor
   - id: service/IToolPatrolEngine
   - id: service/IToolPatrolService
   - id: service/IToolTemplateService
-  - id: service/IWorkflowPlugin/McpInitPlugin
   - id: service/McpClientToolDeps
   - id: service/McpOAuthService
   - id: service/McpOfficialRegistry

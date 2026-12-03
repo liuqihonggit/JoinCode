@@ -79,3 +79,4 @@
 | 配置 | 4 份 `services/*.yaml` | 41 条去重为 30 条；`[COMPOSE] services loaded=30 files=5 disabled=0` |
 | 运行期命中 | 外部 `JCC_SERVICES_DIR` 禁用 `service/KvStoreTtlCleanupService` | `[SERVICE-PART] disabled=...`、`disabled=1`、exit=10 |
 | 全量 | `Run-Acceptance.ps1` | `PASS=43 FAIL=0 SKIP=0`（`.xxx/logs/acceptance/20261204-014053/summary.md`） |
+| 合并对齐（#843/#845） | `bridge.yaml` 49→27、`mcp.yaml` 52→26；跨文件重复 `service/IWorkflowPlugin` 只留 `telemetry.yaml` | 98 条配置全部精确命中；`Verify-ServiceClassification.py --write` → 基线 98 |

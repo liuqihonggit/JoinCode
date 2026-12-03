@@ -1,0 +1,35 @@
+# 服务零件分类 — composition
+# 范围: JoinCode.Composition.*（28 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+# 判定: --dump-nodes 的 serviceCount 不变、dump id 精确命中、Verify-PartCatalog 绿
+schema: 1
+default: enabled
+parts:
+  - id: service/AgentToolGroupNode
+  - id: service/CapabilitySet
+  - id: service/CodeIndexCapabilityNode
+  - id: service/CodeToolGroupNode
+  - id: service/CronCapabilityNode
+  - id: service/DreamCapabilityNode
+  - id: service/FileToolGroupNode
+  - id: service/GitToolGroupNode
+  - id: service/GithubToolGroupNode
+  - id: service/GoalCapabilityNode
+  - id: service/ICapabilityNode
+  - id: service/IFoldSummarizer
+  - id: service/IPermissionJudgeClient
+  - id: service/ISubAgentSummaryClient
+  - id: service/IToolGroupNode
+  - id: service/McpToolGroupNode
+  - id: service/MediaToolGroupNode
+  - id: service/MemdirCapabilityNode
+  - id: service/PluginNodeBridge
+  - id: service/SearchToolGroupNode
+  - id: service/ShellToolGroupNode
+  - id: service/SlashToolGroupNode
+  - id: service/SystemToolGroupNode
+  - id: service/TaskCapabilityNode
+  - id: service/TodoCapabilityNode
+  - id: service/ToolCapabilityGate
+  - id: service/ToolsToolGroupNode
+  - id: service/WebToolGroupNode

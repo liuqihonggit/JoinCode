@@ -1,0 +1,18 @@
+# 服务零件分类 — di
+# 范围: Core.DependencyInjection.*（11 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+# 判定: --dump-nodes 的 serviceCount 不变、dump id 精确命中、Verify-PartCatalog 绿
+schema: 1
+default: enabled
+parts:
+  - id: service/HttpClient
+  - id: service/IEffortLevelSetting
+  - id: service/IExecutionSettingsProvider
+  - id: service/IProtocolEnablement
+  - id: service/IStore
+  - id: service/McpToolSyncBridge
+  - id: service/PluginFileWatcherHostedService
+  - id: service/SandboxPromptPolicySync
+  - id: service/ShakeMessagePollerHostedService
+  - id: service/SystemPromptProviderOptions
+  - id: service/TeamMemorySyncHostedService

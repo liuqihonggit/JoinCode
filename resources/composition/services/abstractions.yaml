@@ -1,0 +1,20 @@
+# 服务零件分类 — abstractions
+# 范围: JoinCode.Abstractions.*（13 条）
+# 纪律: 只登记 id，不改启用状态与生命周期；ID 规则见 ADR 0179（多实现共享接口 ID，不写 /Impl）
+# 判定: --dump-nodes 的 serviceCount 不变、dump id 精确命中、Verify-PartCatalog 绿
+schema: 1
+default: enabled
+parts:
+  - id: service/CodeIndexOptions
+  - id: service/IBashAstRiskEscalator
+  - id: service/IBashAstSecurityWalker
+  - id: service/IBashSecurityValidator
+  - id: service/ICommandClassifier
+  - id: service/IDestructiveCommandDetector
+  - id: service/IModelCatalog
+  - id: service/IPathValidator
+  - id: service/IReadOnlyCommandDetector
+  - id: service/ISearchScopeReloadable
+  - id: service/ISearchScopeValidator
+  - id: service/ISessionStats
+  - id: service/ISubAgentContextAccessor

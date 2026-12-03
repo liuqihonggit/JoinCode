@@ -26,8 +26,7 @@ public static class WqQueryRateLimitScripts {
         AdditionalArgs = "--profile c2",
         ExtraEnvVars = new Dictionary<string, string> {
             ["JCC_PROFILE_DIR"] = profileDir,
-            // 与 ci-e2e.yml 顶层环境对齐：E2E 无 Hub 环境，bridge_serve 走直连回退
-            ["JCC_ALLOW_DIRECT_FALLBACK"] = "1",
+            // JCC_ALLOW_DIRECT_FALLBACK 已由 JccEnvBuilder 默认设置，此处不再重复。
         },
         Turns =
         [

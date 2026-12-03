@@ -12,6 +12,7 @@ public sealed class JccEnvBuilder {
     /// <summary>
     /// 创建带默认值的 JccEnvBuilder
     /// 默认值: JCC_ENDPOINT/JCC_VENDOR/JCC_MODEL_ID/OPENAI_API_KEY/JCC_PERMISSION_MODE=bypass/JCC_API_TIMEOUT_MS=30000/JCC_LANGUAGE=zh
+    /// + <see cref="E2eEnvironment.AllowDirectFallbackKey"/>（绕过 Hub 探测，理由见 <see cref="E2eEnvironment"/>）。
     /// </summary>
     /// <param name="vendor">LLM 供应商</param>
     /// <param name="mockServerPort">MockServer 监听端口</param>
@@ -36,6 +37,7 @@ public sealed class JccEnvBuilder {
         _env["JCC_APP_DATA_FOLDER"] = appDataFolder;
         _env["JCC_API_TIMEOUT_MS"] = "30000";
         _env["JCC_LANGUAGE"] = "zh";
+        _env[E2eEnvironment.AllowDirectFallbackKey] = E2eEnvironment.AllowDirectFallbackValue;
     }
 
     private static (string ProviderValue, string ModelId, string ApiKeyEnvVar) ResolveVendor(VendorKind vendor) {

@@ -103,7 +103,8 @@ public sealed class SubAgentEventStreamE2ETests {
                 .Add("OPENAI_API_KEY", "sk-test-subagent-e2e")
                 .Add("JCC_VENDOR", "openai")
                 .Add("JCC_MODEL_ID", "gpt-4o")
-                .Add("JCC_PERMISSION_MODE", "bypass");
+                .Add("JCC_PERMISSION_MODE", "bypass")
+                .Add(E2eEnvironment.AllowDirectFallbackKey, E2eEnvironment.AllowDirectFallbackValue);
 
             // 与 GUI 完全同源的引擎会话。工厂级令牌传 None：Host 内部服务会注册该令牌，
             // 外部短命 CTS 先于 Host 处置会导致 Dispose 时 ObjectDisposedException

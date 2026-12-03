@@ -461,3 +461,27 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call powershell {"command":"Write-Output ps-ast-yml-ok"}`（`JCC_USE_POWERSHELL_TOOL=1`）→ exit 0，输出 `ps-ast-yml-ok`。
 4. 回归：Guard.Config.Tests 1489 通过（含新增 4 个 `PsAstParserData` 契约用例）；Guard.Security.Tests 1355 通过；Abs.Guard.Tests 116 通过；JoinCode 编译 0 警告 0 错误。
 
+### guard 运行时微词表 yml 化（2026-12-03）
+
+三处运行时词表迁入 yml：
+
+- bwrap 6 条基础系统路径 → `resources/guard/bwrap.yml` + `BwrapCommandBuilderData`（Guard.Sandbox，`JoinCode.Guard.bwrap.yml`）。
+- Git 敏感扫描工具 2 条 → `resources/guard/git_security.yml` + `GitSecurityInterceptorData`（Guard.Security，`JoinCode.Guard.git_security.yml`）。
+- 代码编辑工具 3 条（`write` / `edit` / `notebook_edit`）→ `resources/guard/permission_logger.yml` + `PermissionLoggerData`（Guard.Hooks，`JoinCode.Guard.permission_logger.yml`）。
+
+**刻意不迁移（附理由）**：
+
+- `RetainedDeviceNames.Names`：设备名集合与 `GeneratedRegex` 编译期 `Pattern` 常量同源，拆到 yml 会让正则与集合产生两份数据、存在漂移风险。
+- `ExternalRulesLoader` / `CustomCommandLoader` / `ProjectRulesLoader` 的规则目录（`.trae` / `.claude` / `.codex`）：属于规则发现路径约定而非安全策略数据；yml 化会让规则发现路径可被配置静默改写。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| 三份 yml（`base_system_paths` 6 / `scanned_tools` 2 / `code_editing_tools` 3）+ 三个加载器（fail-closed：缺/空表、重复项均抛 `[YAML-PARSE]`） | `BwrapCommandBuilder.Build` 只读挂载；`GitSecurityInterceptor.ShouldScan`；`PermissionLogger.IsCodeEditingTool` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对三处原 C# 字面量（枚举常量按 `[EnumValue]` 折叠）与 yml → `bwrap paths=6 git tools=['git_commit', 'git_add'] editing=['edit', 'notebook_edit', 'write'] PROBLEMS: 0`。
+2. 反射验收 `JoinCode.Guard.Sandbox.dll` / `JoinCode.Guard.Security.dll` / `JoinCode.Guard.Hooks.dll`：`BaseSystemPaths.Count=6`、`ScannedTools.Count=2`、`CodeEditingTools.Count=3`；三个内嵌资源均存在。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo micro-lists-yml-ok"}` → exit 0，输出 `micro-lists-yml-ok`。
+4. 回归：Guard.Config.Tests 1493、Guard.Security.Tests 1359、Guard.Hooks.Tests 650 全部通过（各含新增 4 个契约用例）；JoinCode 编译 0 警告 0 错误。
+

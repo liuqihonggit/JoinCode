@@ -9,8 +9,8 @@ namespace Core.Security.Sandbox.Providers;
 internal static class BwrapCommandBuilder {
     private const string BwrapExecutable = "bwrap";
 
-    /// <summary>基础只读系统路径 — 沙箱内命令需要的最小运行时。</summary>
-    private static readonly string[] BaseSystemPaths = ["/usr", "/bin", "/lib", "/lib64", "/sbin", "/etc"];
+    /// <summary>基础只读系统路径 — 沙箱内命令需要的最小运行时（数据见 resources/guard/bwrap.yml）。</summary>
+    private static string[] BaseSystemPaths => BwrapCommandBuilderData.Default.BaseSystemPaths;
 
     /// <summary>
     /// 构建包装命令。

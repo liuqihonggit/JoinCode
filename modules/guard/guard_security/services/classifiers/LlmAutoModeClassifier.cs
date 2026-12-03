@@ -80,12 +80,12 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
         internal int Remaining(int limit) => Math.Max(0, limit - Volatile.Read(ref _used));
     }
 
-    private static readonly FrozenSet<char> CommandSeparators = FrozenSet.Create('&', '|', ';');
+    // 规则数据见 resources/guard/llm_auto_mode.yml
+    private static FrozenSet<char> CommandSeparators => LlmAutoModeData.Default.CommandSeparators;
 
     /// <summary>非 Shell 工具的可判定摘要字段 — 只取路径/URL/查询等定位信息，禁止把文件正文/密钥送进判定模型。</summary>
-    private static readonly string[] OperationSummaryKeys = [
-        "file_path", "path", "url", "query", "pattern", "description", "name", "target", "action"
-    ];
+    // 规则数据见 resources/guard/llm_auto_mode.yml
+    private static string[] OperationSummaryKeys => LlmAutoModeData.Default.OperationSummaryKeys;
 
     /// <summary>单个摘要字段的最大长度 — 防止超长路径/描述把判定通道提示词撑爆。</summary>
     private const int MaxOperationFieldLength = 256;

@@ -1,0 +1,19 @@
+# LLM 自动模式分类规则 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/llm_auto_mode.yml 提供，加载器：LlmAutoModeData
+# command_separators: 命中任一字符即视为复杂命令（&&、||、;）
+# operation_summary_keys: 非 Shell 工具送入判定模型的摘要字段（按顺序拼接，只取定位信息）
+version: 1
+command_separators:
+  - '&'
+  - '|'
+  - ';'
+operation_summary_keys:
+  - "file_path"
+  - "path"
+  - "url"
+  - "query"
+  - "pattern"
+  - "description"
+  - "name"
+  - "target"
+  - "action"

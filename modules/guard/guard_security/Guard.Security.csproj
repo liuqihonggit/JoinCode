@@ -71,6 +71,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/clm_allowed_types.yml" LogicalName="JoinCode.Guard.clm_allowed_types.yml" />
     <!-- 路径验证规则（逃逸片段/危险前缀） — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/path_validation.yml" LogicalName="JoinCode.Guard.path_validation.yml" />
+    <!-- LLM 自动模式分类规则（命令分隔符/摘要字段） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/llm_auto_mode.yml" LogicalName="JoinCode.Guard.llm_auto_mode.yml" />
   </ItemGroup>
 
   <ItemGroup>

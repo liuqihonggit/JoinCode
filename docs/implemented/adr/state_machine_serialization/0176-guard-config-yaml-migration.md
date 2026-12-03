@@ -401,3 +401,18 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call execute_csharp_code {"code":"using System.Diagnostics; var p = Process.Start(\"cmd\");","timeout_ms":5000}` → `execution_failed`，`Security warning: 代码包含危险操作: Start`（yml 数据驱动的危险模式命中）。
 4. 回归：Guard.Config.Tests 1476 通过（含新增 5 个 `CodeSecurityValidationData` 契约用例）；Guard.Security.Tests 1355 通过；JoinCode 编译 0 警告 0 错误。
 
+### LLM 自动模式分类规则表 yml 化（2026-12-03）
+
+`LlmAutoModeClassifier` 的 3 个命令分隔符（`&` / `|` / `;`，复杂命令判定）与 9 个非 Shell 工具摘要字段（按声明顺序拼接判定输入）从代码迁到 `resources/guard/llm_auto_mode.yml`，加载器 `LlmAutoModeData`（Guard.Security，`JoinCode.Guard.llm_auto_mode.yml`）。`IsComplexCommand` / `GetOperationText` 判定逻辑保留为代码。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `resources/guard/llm_auto_mode.yml`（3 个 `command_separators` + 9 个 `operation_summary_keys`）+ `LlmAutoModeData`（fail-closed：两张表缺/空、分隔符非单字符、重复键均抛 `[YAML-PARSE]`） | `LlmAutoModeClassifier.IsComplexCommand` / `GetOperationText` → 两阶段分类与判定提示词组装 | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对「原 C# 3 个分隔符 + 9 个摘要字段（含顺序）」与「yml 解析结果」→ `separators old=['&', '|', ';'] new=['&', '|', ';'] keys old=9 new=9 PROBLEMS: 0`。
+2. 反射验收 `artifacts/bin/JoinCode/Debug/net10.0/JoinCode.Guard.Security.dll`：`CommandSeparators.Count=3`（`&`/`|`/`;`）、`OperationSummaryKeys.Count=9`（首 `file_path`、末 `action`）；内嵌资源含 `JoinCode.Guard.llm_auto_mode.yml`。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo llm-auto-mode-yml-ok"}` → exit 0，输出 `llm-auto-mode-yml-ok`（真实可执行文件加载分类器规则无回归）。
+4. 回归：Guard.Config.Tests 1481 通过（含新增 5 个 `LlmAutoModeData` 契约用例）；Guard.Security.Tests 1355 通过（含既有 `LlmAutoModeClassifierTests`）；JoinCode 编译 0 警告 0 错误。
+

@@ -1,9 +1,16 @@
 # Bash 正则检查规则 — guard 运行时只读；改这里不需要改代码。
 # 由 resources/guard/bash_regex_checks.yml 提供，加载器：BashRegexChecksData
 # command_prefix_skips: Bash/Zsh 命令前缀跳过 token（仅修饰后续命令，不当作实际命令）
+# shell_operators: Shell 控制/重定向运算符字符（子命令切分不可跨越）
 version: 1
 command_prefix_skips:
   - "command"
   - "builtin"
   - "noglob"
   - "nocorrect"
+shell_operators:
+  - ";"
+  - "|"
+  - "&"
+  - "<"
+  - ">"

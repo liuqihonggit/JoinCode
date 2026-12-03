@@ -485,3 +485,24 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 真机 `jcc.exe mcp_call bash {"command":"echo micro-lists-yml-ok"}` → exit 0，输出 `micro-lists-yml-ok`。
 4. 回归：Guard.Config.Tests 1493、Guard.Security.Tests 1359、Guard.Hooks.Tests 650 全部通过（各含新增 4 个契约用例）；JoinCode 编译 0 警告 0 错误。
 
+### guard 收尾三表 yml 化（2026-12-03）
+
+补齐剩余三处硬编码集合：
+
+- bash 正则检查新增 `shell_operators`（`;` / `|` / `&` / `<` / `>` 5 个字符）到 `resources/guard/bash_regex_checks.yml`。
+- 钩子广播的 `always_emitted_events`（`sessionStart` / `setup`，HookEvent 枚举值）→ `resources/guard/hook_events.yml` + `HookEventBroadcasterData`（Guard.Hooks，`JoinCode.Guard.hook_events.yml`）。
+- vendor 推断表（6 条 vendor → 协议 + API Key 环境变量）→ `resources/guard/vendor_inferences.yml` + `VendorInferencesData`（Guard.Configuration，`JoinCode.Guard.vendor_inferences.yml`），vendor / protocol / api_key_env_var 三列均校验对应枚举值。
+
+`BackgroundExecutionPolicy` 的 AllowedTools/DeniedTools 属无调用方死代码，按要求不迁移。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| 三份 yml（`shell_operators` 5 / `always_emitted_events` 2 / `vendor_inferences` 6）+ 三个加载器（fail-closed：缺/空表、重复项、未知枚举值均抛 `[YAML-PARSE]`） | `BashRegexCheckRegistry` 子命令切分；`HookEventBroadcaster.ShouldEmit`；`EnvOverrideApplier.InferProtocol` / `InferApiKeyEnvVar` | ✅ | ✅ 见下 |
+
+真机验收（真实构建产物）：
+
+1. 等价性脚本比对三处原 C# 字面量与 yml（枚举常量按 `[EnumValue]` 折叠）→ `shell_operators=[';', '|', '&', '<', '>'] hook_events=['sessionStart', 'setup'] vendors=6 PROBLEMS: 0`。
+2. 反射验收 `JoinCode.Guard.Security.dll` / `JoinCode.Guard.Hooks.dll` / `JoinCode.Guard.Configuration.dll`：`ShellOperators.Count=5`、`AlwaysEmittedEvents.Count=2`、`VendorInferences.Count=6`（`openai` → `OPENAI_API_KEY`）。
+3. 真机 `jcc.exe mcp_call bash {"command":"echo tail-lists-yml-ok"}` → exit 0，输出 `tail-lists-yml-ok`。
+4. 回归：Guard.Config.Tests 1497、Guard.Security.Tests 1359、Guard.Hooks.Tests 654 全部通过（各含新增/更新契约用例）；JoinCode 编译 0 警告 0 错误。
+

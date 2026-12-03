@@ -49,6 +49,8 @@
   <ItemGroup>
     <!-- settings env 危险键黑名单 — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/settings_env_guard.yml" LogicalName="JoinCode.Guard.settings_env_guard.yml" />
+    <!-- vendor 推断表（协议/API Key 环境变量） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/vendor_inferences.yml" LogicalName="JoinCode.Guard.vendor_inferences.yml" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -9,12 +9,13 @@ public class BashRegexChecksDataTests {
         var data = JoinCode.Abstractions.Security.Shell.BashRegexChecksData.Default;
         data.CommandPrefixSkips.Should().HaveCount(4);
         data.CommandPrefixSkips.Should().BeEquivalentTo(["command", "builtin", "noglob", "nocorrect"]);
+        data.ShellOperators.Should().BeEquivalentTo([';', '|', '&', '<', '>']);
     }
 
     [Fact]
     public void Parse_Should_Load_Custom_Table() {
         var data = JoinCode.Abstractions.Security.Shell.BashRegexChecksData.Parse(
-            "command_prefix_skips: [\"command\", \"time\"]", "test");
+            "command_prefix_skips: [\"command\", \"time\"]\nshell_operators: [\";\"]", "test");
         data.CommandPrefixSkips.Should().BeEquivalentTo(["command", "time"]);
     }
 
@@ -27,7 +28,7 @@ public class BashRegexChecksDataTests {
     [Fact]
     public void Parse_Should_Fail_On_Duplicate_Entry() {
         var act = () => JoinCode.Abstractions.Security.Shell.BashRegexChecksData.Parse(
-            "command_prefix_skips: [\"command\", \"command\"]", "test");
+            "command_prefix_skips: [\"command\", \"command\"]\nshell_operators: [\";\"]", "test");
         act.Should().Throw<InvalidOperationException>().WithMessage("*YAML-PARSE*重复*");
     }
 }

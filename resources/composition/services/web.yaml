@@ -1,0 +1,26 @@
+# 服务零件清单 — web 域（P2d 第五批 / TASK167 §7.4）
+#
+# 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
+# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+#
+# 归属: P2d 服务分类第五批  契约: service
+# 范围判定: implementation 命名空间全部落在 Services.Web.*（含 .ProviderCatalog 子命名空间），
+#           源码位于 modules/cognition/hands_web/web
+#           （判据见 `jcc --dump-nodes --json` 的 parts.services）。
+#           注意：service/ISearchProvider（7 个搜索提供方）与 service/IWebMiddleware（7 个中间件）
+#           是多实现共享一个开关（ADR 0179），只登记一次，不按实现拉长 ID。
+# 纪律: 同一 service id 不得跨文件重复（同一零件只能有一条配置，否则生效值取决于加载顺序）
+schema: 1
+default: enabled
+parts:
+  - id: service/IBinaryContentStorage
+  - id: service/IBrowserAutomationService
+  - id: service/IDomainBlocklistChecker
+  - id: service/IHtmlToMarkdownConverter
+  - id: service/IProviderCatalog
+  - id: service/ISearchProvider
+  - id: service/ISearchProviderCoordinator
+  - id: service/IWebFetchCache
+  - id: service/IWebFetchProvider
+  - id: service/IWebMiddleware
+  - id: service/IWebService

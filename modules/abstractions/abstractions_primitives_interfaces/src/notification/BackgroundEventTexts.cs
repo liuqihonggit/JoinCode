@@ -61,7 +61,7 @@ public static class BackgroundEventTexts {
     public static string SubAgentExpired(string agentId, string description, TimeSpan elapsed) =>
         $"""
         <subagent-expired agent_id="{agentId}">
-        子代理 "{description}" 已运行 {FormatDuration(elapsed)}，越过提示阈值但**仍在运行**。
+        子代理 "{description}" 已运行 {Duration(elapsed)}，越过提示阈值但**仍在运行**。
         执行层不会自动终止它，决定权在你：继续等（什么都不用做）/ 暂停（subagent_control action="pause" id="{agentId}"）/ 终止（subagent_control action="stop" id="{agentId}"）。
         </subagent-expired>
         """;
@@ -81,20 +81,42 @@ public static class BackgroundEventTexts {
     public static string ToolTaskCompleted(string toolName, string taskId, TimeSpan elapsed, string? resultText, bool isError, string? agentId = null) =>
         $"""
         <tool-task-completed task_id="{taskId}" tool="{toolName}" is_error="{isError.ToString().ToLowerInvariant()}"{(string.IsNullOrWhiteSpace(agentId) ? string.Empty : $" agent_id=\"{agentId}\"")}>
-        这是此前 task_id={taskId} 的那次调用的最终结果（用时 {FormatDuration(elapsed)}），**不是新一次调用**，不要重复发起。
+        这是此前 task_id={taskId} 的那次调用的最终结果（用时 {Duration(elapsed)}），**不是新一次调用**，不要重复发起。
         <result>
         {(string.IsNullOrWhiteSpace(resultText) ? "(无文本输出)" : resultText)}
         </result>
         </tool-task-completed>
         """;
 
-    /// <summary>时长格式化 — 与工具到期提示保持同一口径（分秒）</summary>
+    /// <summary>
+    /// 面板里"睡眠"只有到这个量级才值得单独说（ADR 0177）
+    /// <para>一个监控 tick（5s）以内的差值只是"墙钟比活跃多走了一点点"的噪声，不是睡眠。
+    /// 低于它就不提，否则每条任务都挂着"睡眠 2 秒"，反而让人不信这行字。</para>
+    /// </summary>
+    public static readonly TimeSpan SleepDisplayThreshold = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// 后台任务耗时说明 — 面板/列表/工具输出共用同一句话（ADR 0177）
+    /// <para>"已运行 3 小时"和"已运行 10m0s（其中睡眠/挂起 2h50m 未计入）"说的是同一件事，
+    /// 但只有后者能解释"为什么它没被超时杀掉"。用户看到的必须是后者。</para>
+    /// </summary>
+    /// <param name="active">活跃运行时长（不含睡眠）</param>
+    /// <param name="suspended">其中睡眠/挂起时长（低于 <see cref="SleepDisplayThreshold"/> 不展示）</param>
+    /// <returns>如 <c>已运行 10m0s（其中睡眠/挂起 3h0m 未计入）</c></returns>
+    public static string TaskRuntime(TimeSpan active, TimeSpan suspended) =>
+        suspended >= SleepDisplayThreshold
+            ? $"已运行 {Duration(active)}（其中睡眠/挂起 {Duration(suspended)} 未计入）"
+            : $"已运行 {Duration(active)}";
+
+    /// <summary>时长格式化 — 提示文本、工具状态词表与面板 Detail 共用同一口径（秒/分秒/时分）</summary>
     /// <param name="duration">时长</param>
-    /// <returns>如 <c>15m30s</c></returns>
-    private static string FormatDuration(TimeSpan duration) =>
-        duration.TotalHours >= 1
-            ? $"{(int)duration.TotalHours}h{duration.Minutes}m"
-            : duration.TotalMinutes >= 1
-                ? $"{(int)duration.TotalMinutes}m{duration.Seconds}s"
-                : $"{duration.Seconds}s";
+    /// <returns>如 <c>850ms</c> / <c>3s</c> / <c>15m30s</c> / <c>3h0m</c></returns>
+    public static string Duration(TimeSpan duration) =>
+        duration.TotalSeconds < 1
+            ? $"{duration.Milliseconds}ms"
+            : duration.TotalHours >= 1
+                ? $"{(int)duration.TotalHours}h{duration.Minutes}m"
+                : duration.TotalMinutes >= 1
+                    ? $"{(int)duration.TotalMinutes}m{duration.Seconds}s"
+                    : $"{duration.Seconds}s";
 }

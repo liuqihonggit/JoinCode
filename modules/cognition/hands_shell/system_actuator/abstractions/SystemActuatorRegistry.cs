@@ -340,7 +340,21 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
         }
     }
 
-    private static SystemActuatorBackgroundTaskInfo ToInfo(SystemActuatorBackgroundTaskEntry entry) {
+    /// <summary>
+    /// 后台任务条目 → 对外信息 — 顺带补活跃口径（ADR 0177）
+    /// <para>墙钟耗时在睡眠后会把 10 分钟说成 3 小时，面板不该拿它当"已运行"；
+    /// 活跃时长只有 <see cref="SessionToolMap"/> 知道（它持有每条任务的活跃锚点），
+    /// 没有登记（未接入活跃时钟）时保持零值，由展示层决定"不知道就不说"。</para>
+    /// </summary>
+    private SystemActuatorBackgroundTaskInfo ToInfo(SystemActuatorBackgroundTaskEntry entry) {
+        var active = TimeSpan.Zero;
+        var suspended = TimeSpan.Zero;
+        if (_toolMap?.Get(entry.TaskId) is { } lifecycle) {
+            active = _toolMap.ActiveElapsed(lifecycle);
+            var wall = DateTime.UtcNow - lifecycle.StartTime;
+            suspended = wall > active ? wall - active : TimeSpan.Zero;
+        }
+
         return new SystemActuatorBackgroundTaskInfo {
             TaskId = entry.TaskId,
             Command = entry.Command,
@@ -353,7 +367,9 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             ExitCode = entry.ExitCode,
             ErrorMessage = entry.ErrorMessage,
             WorkingDirectory = entry.WorkingDirectory,
-            AgentId = entry.AgentId
+            AgentId = entry.AgentId,
+            ActiveElapsed = active,
+            Suspended = suspended
         };
     }
 

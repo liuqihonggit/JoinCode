@@ -295,30 +295,23 @@ internal sealed class DshJobService {
 
     /// <summary>
     /// 运行中的耗时说明 — 有睡眠时把它单独说出来（ADR 0177 需求⑤）
-    /// <para>"已运行 3 小时"和"活跃 10 分钟，睡眠 2h50m 未计入"是同一件事的两种说法，
-    /// 但只有后者能解释"为什么它没被超时杀掉"。用户看到的必须是后者。</para>
+    /// <para>"已运行 3 小时"和"已运行 10m0s（其中睡眠/挂起 2h50m 未计入）"是同一件事的两种说法，
+    /// 但只有后者能解释"为什么它没被超时杀掉"。用户看到的必须是后者 —— 措辞归
+    /// <see cref="BackgroundEventTexts.TaskRuntime"/> 统一维护，TUI 面板与这里说的是同一句话。</para>
     /// </summary>
     /// <param name="elapsed">活跃运行时长</param>
     /// <param name="suspended">其中睡眠/挂起时长</param>
     private static string FormatRunningDetail(TimeSpan elapsed, TimeSpan suspended) =>
-        suspended >= SleepDisplayThreshold
-            ? $"已运行 {FormatElapsed(elapsed)}（其中睡眠/挂起 {FormatElapsed(suspended)} 未计入）"
-            : $"已运行 {FormatElapsed(elapsed)}";
+        BackgroundEventTexts.TaskRuntime(elapsed, suspended);
 
-    /// <summary>
-    /// 睡眠时长的显示门槛 — 一个监控 tick（5s）以内的差值只是"墙钟比活跃多走了一点点"的噪声，
-    /// 不是睡眠。低于它就不提，否则每条任务都会挂着"睡眠 2 秒"，反而让人不信这行字。
-    /// </summary>
-    private static readonly TimeSpan SleepDisplayThreshold = TimeSpan.FromSeconds(5);
+    /// <summary>耗时短格式 — 面板 Detail 用（与 shell list 同一实现）</summary>
+    private static string FormatElapsed(TimeSpan elapsed) => ToolTaskStatusWords.Elapsed(elapsed);
 
     /// <summary>工具任务状态 → DSH 任务状态词表（与 shell list / tool_task_list 共用同一份映射）</summary>
     private static string MapStatus(ToolTaskStatus state) => ToolTaskStatusWords.Panel(state);
 
     /// <summary>是否为终态（工具任务）</summary>
     private static bool IsTerminal(ToolTaskStatus state) => state is not ToolTaskStatus.Running;
-
-    /// <summary>耗时短格式 — 面板 Detail 用（与 shell list 同一实现）</summary>
-    private static string FormatElapsed(TimeSpan elapsed) => ToolTaskStatusWords.Elapsed(elapsed);
 
     /// <summary>后台代理 → DSH JobView</summary>
     private static DshJobView Project(BackgroundAgentInfo agent, string sessionId) {

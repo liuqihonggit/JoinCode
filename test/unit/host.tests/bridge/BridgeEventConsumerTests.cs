@@ -57,6 +57,19 @@ public sealed class BridgeEventConsumerTests {
             @out.ToString());
     }
 
+    /// <summary>耗时详情（ADR 0177）— 带了就输出 detail 字段，没带整键省略（旧 TUI 逐字节兼容）。</summary>
+    [Fact]
+    public void OnBackgroundTask_WithDetail_EmitsDetailField() {
+        var (consumer, @out) = Create();
+
+        consumer.OnBackgroundTask("shell", "local_bash_1", "dotnet build", "running", "已运行 3m0s（其中睡眠/挂起 2h0m 未计入）");
+
+        Assert.Equal(
+            "{\"type\":\"background_task\",\"kind\":\"shell\",\"taskId\":\"local_bash_1\",\"description\":\"dotnet build\"," +
+            "\"state\":\"running\",\"detail\":\"已运行 3m0s（其中睡眠/挂起 2h0m 未计入）\"}\n",
+            @out.ToString());
+    }
+
     /// <summary>压缩完成映射（TASK070 C6/DSG046）— OnCompactCompleted → compact_completed 事件行
     /// （四参 camelCase 直投影，IsAuto 区分手动/自动；与 native_tui 侧字段逐一对齐）。</summary>
     [Fact]

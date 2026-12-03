@@ -335,6 +335,14 @@ public sealed record SystemActuatorBackgroundTaskInfo {
     public string? WorkingDirectory { get; init; }
     /// <summary>获取代理 ID。</summary>
     public string? AgentId { get; init; }
+    /// <summary>
+    /// 活跃运行时长（ADR 0177 — 不含睡眠/挂起；零值表示该任务没有接入活跃时钟）
+    /// <para>面板显示"跑了多久"必须用这个值：睡眠 3 小时之后的墙钟差会把 10 分钟的任务说成 3 小时，
+    /// 而用户看到"3 小时"只会以为它快被超时杀掉了。</para>
+    /// </summary>
+    public TimeSpan ActiveElapsed { get; init; }
+    /// <summary>其中睡眠/挂起时长（ADR 0177 — 仅展示用；零值表示未检测到睡眠）</summary>
+    public TimeSpan Suspended { get; init; }
 }
 
 /// <summary>

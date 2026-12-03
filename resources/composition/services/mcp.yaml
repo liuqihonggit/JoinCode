@@ -1,0 +1,68 @@
+# 服务零件清单 — mcp 域（P2d 第三批 / TASK167 §7.4）
+#
+# 本文件只做「分类登记」：列出该域的服务零件，不写 enabled / lifetime，
+# 因此行为与 [Register] 声明完全一致（默认全开）。要禁用或改生命周期时再在本条上补字段。
+#
+# 归属: P2d 服务分类第三批  契约: service
+# 范围判定: 源码全部位于 modules/mcp/**（mcp 与 mcp_tool_dispatch 两个项目目录），命名空间是
+#           McpClient.* / McpToolRegistry.* / McpToolDispatch.* 三个 MCP 家族。
+#           三个不在这三个前缀下的 id 也一并登记并说明来源，避免「看着不像 MCP 就漏掉」：
+#             service/IMcpService                → Core.Services.McpService（在 mcp_tool_dispatch）
+#             service/IToolExecutionGateway      → Sync.McpToolDispatch.Services（同上）
+#             service/IWorkflowPlugin/McpInitPlugin → JoinCode.Mcp.*（MCP 初始化插件）
+# 纪律: 同一 service id 不得跨文件重复（同一零件只能有一条配置，否则生效值取决于加载顺序）
+schema: 1
+default: enabled
+parts:
+  - id: service/IAestheticAnalyzer/BugKeywordAnalyzer
+  - id: service/IAestheticAnalyzer/DeadCodeHintAnalyzer
+  - id: service/IAestheticAnalyzer/LateNightAnalyzer
+  - id: service/IAestheticAnalyzer/MultiFieldAnalyzer
+  - id: service/IAestheticAnalyzer/SympathyAnalyzer
+  - id: service/IAestheticAnalyzer/UrgencyAnalyzer
+  - id: service/IChannelStateService
+  - id: service/IElicitationHandler
+  - id: service/IHostedService/ToolPatrolService
+  - id: service/IHyperedgeReloadable
+  - id: service/IMcpClientFactory
+  - id: service/IMcpService
+  - id: service/IMcpToolRegistry
+  - id: service/IMcpbMiddleware/McpbCacheCheckMiddleware
+  - id: service/IMcpbMiddleware/McpbExtractionMiddleware
+  - id: service/IMcpbMiddleware/McpbHashMiddleware
+  - id: service/IMcpbMiddleware/McpbManifestMiddleware
+  - id: service/IMcpbMiddleware/McpbValidationMiddleware
+  - id: service/IPendingConfirmationResolver
+  - id: service/IRemoteClientManager
+  - id: service/IRemoteSyncMiddleware/RemoteClientLookupMiddleware
+  - id: service/IRemoteSyncMiddleware/RemoteDriftDetectionMiddleware
+  - id: service/IRemoteSyncMiddleware/RemoteListMiddleware
+  - id: service/IRemoteSyncMiddleware/RemoteToolRegistrationMiddleware
+  - id: service/IToolCategoryProvider
+  - id: service/IToolExecutionGateway
+  - id: service/IToolExecutionMiddleware/ArgumentRepairMiddleware
+  - id: service/IToolExecutionMiddleware/FeatureFlagMiddleware
+  - id: service/IToolExecutionMiddleware/GitCommitConstraintHidingMiddleware
+  - id: service/IToolExecutionMiddleware/OnErrorToolInjectionMiddleware
+  - id: service/IToolExecutionMiddleware/PermissionCheckMiddleware
+  - id: service/IToolExecutionMiddleware/PostToolUseHookMiddleware
+  - id: service/IToolExecutionMiddleware/PreToolUseHookMiddleware
+  - id: service/IToolExecutionMiddleware/RemotePolicyMiddleware
+  - id: service/IToolExecutionMiddleware/RequiredParamsMiddleware
+  - id: service/IToolExecutionMiddleware/SchemaValidationMiddleware
+  - id: service/IToolExecutionMiddleware/ToolAestheticMiddleware
+  - id: service/IToolExecutionMiddleware/ToolExecutionLoggingMiddleware
+  - id: service/IToolExecutionMiddleware/ToolExecutionMiddleware
+  - id: service/IToolExecutionMiddleware/ToolFixHookMiddleware
+  - id: service/IToolExecutionMiddleware/ToolHealthScoringMiddleware
+  - id: service/IToolHealthMonitor
+  - id: service/IToolPatrolEngine
+  - id: service/IToolPatrolService
+  - id: service/IToolTemplateService
+  - id: service/IWorkflowPlugin/McpInitPlugin
+  - id: service/McpClientToolDeps
+  - id: service/McpOAuthService
+  - id: service/McpOfficialRegistry
+  - id: service/McpbLoader
+  - id: service/ToolCacheManager
+  - id: service/ToolInterventionManager

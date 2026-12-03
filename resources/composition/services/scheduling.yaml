@@ -23,12 +23,8 @@ parts:
   - id: service/ITaskFileWriter
   - id: service/ITaskRuntime
   - id: service/ITaskService
-  - id: service/ITeammateExecutionMiddleware/TeammateContinuousModeMiddleware
-  - id: service/ITeammateExecutionMiddleware/TeammateExecutionMiddleware
-  - id: service/ITeammateExecutionMiddleware/TeammatePlanModeMiddleware
-  - id: service/ITeammateExecutionMiddleware/TeammateRegistrationMiddleware
-  - id: service/ITeammateExecutionMiddleware/TeammateSpawnMiddleware
-  - id: service/ITeammateExecutionMiddleware/TeammateValidationMiddleware
+  # ADR 0179：六段 teammate 中间件共享一个接口开关（运行期本来就是同一 ID）
+  - id: service/ITeammateExecutionMiddleware
   - id: service/IWorkflowStateStore
   - id: service/IWorkflowTaskExecutor
   - id: service/ParallelExecutionEngine

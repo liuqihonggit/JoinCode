@@ -12,9 +12,11 @@ Verify-NodeConsistency.py 只比对「声明 ↔ 工厂」；本门禁把 P0 新
   4. 每个消费点的 contract 与 root.yaml 的 consumers 映射一致
   5. parts.factorySources.both == 0（同一节点不得既有手写工厂又有目录来源）
   6. schema == 1
-  7. services 明细条数 == serviceCount，且 ID 不重复（TASK167）
-  8. resources/composition/services/*.yaml 里写的 service/IXxx 必须真有实现
-     —— 否则「禁用一条不存在的零件」会静默成功，看起来什么都没坏
+  7. services 明细条数 == serviceCount，且 (id, implementation) 不重复（TASK167 / ADR 0179）
+     —— 同一 id 允许多实现共享一个开关（ADR 0179），但同一实现的同一 id 只能有一条
+  8. resources/composition/services/*.yaml 里写的 service/IXxx 必须精确命中目录 ID
+     —— 否则「禁用一条不存在的零件」会静默成功，看起来什么都没坏；不再做前缀匹配，
+        因为多实现不再拉长 ID，前缀放行会让两层 ID 规则重新分叉
 
 用法: python non_deliverables_tools/scripts/Verify-PartCatalog.py [jcc.exe 路径 | --dump <json 路径>]
 退出码: 0 全通过 / 1 有漂移。
@@ -150,19 +152,20 @@ def main() -> int:
             problems.append(
                 f"parts.services 明细 {len(services)} 条与 serviceCount={parts.get('serviceCount')} 不一致"
             )
-        ids = [s.get("id") for s in services]
-        duplicated = {i for i in ids if ids.count(i) > 1}
+        # ADR 0179：同一 id 被多个实现共享是设计（一个开关关掉整个能力），
+        # 但同一实现的同一 id 重复出现说明生成器重复产出，必须红。
+        pairs = [(s.get("id"), s.get("implementation")) for s in services]
+        duplicated = {p for p in pairs if pairs.count(p) > 1}
         if duplicated:
-            problems.append(f"服务零件 ID 重复: {', '.join(sorted(duplicated)[:5])}")
+            preview = ", ".join(f"{i}({impl})" for i, impl in sorted(duplicated)[:5])
+            problems.append(f"服务零件 (id, implementation) 重复: {preview}")
 
-        known = set(ids)
-        # `service/IFoo` 可覆盖 `service/IFoo/Impl`（多实现时目录会追加实现名），故做前缀匹配。
+        known = {s.get("id") for s in services}
+        # 精确匹配：多实现不再拉长 ID（ADR 0179），前缀放行会让两套 ID 规则重新分叉。
         for part_id, file in read_service_part_ids().items():
             if part_id in known:
                 continue
-            if any(item.startswith(part_id + "/") for item in known):
-                continue
-            problems.append(f"services/{file} 引用了不存在的服务零件 '{part_id}'（dump 里没有这个接口实现）")
+            problems.append(f"services/{file} 引用了不存在的服务零件 '{part_id}'（dump 里没有这个 ID）")
 
     if problems:
         for item in problems:

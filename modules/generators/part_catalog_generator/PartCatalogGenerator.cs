@@ -34,6 +34,9 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
     private const string RegisterAttributeFullName = "JoinCode.Abstractions.Attributes.RegisterAttribute";
     private const string RootManifestFileName = "root.yaml";
 
+    /// <summary>后台服务接口短名 — 它没有消费契约，零件 ID 用实现短名（ADR 0179）。</summary>
+    private const string HostedServiceShortName = "IHostedService";
+
     private static readonly DiagnosticDescriptor UnknownConsumerRule = new(
         "JCC4020",
         "节点零件所属消费点未在 root.yaml 登记",
@@ -110,18 +113,14 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
         var entries = new List<PartEntry>();
         VisitNamespaces(compilation.GlobalNamespace, nodeFactoryAttr, registerAttr, entries, assemblyName, scanCurrentOnly);
 
-        // 服务零件两趟消歧：同一接口多实现是常态（例如 IAgentRoleNode 有 8 个角色节点，
-        // IAgentToolMiddleware 有 5 段中间件），单一「service/{接口短名}」会撞 ID。
-        // 规则：接口在本编译单元内只有一个实现 → service/{接口短名}；否则 → service/{接口短名}/{实现短名}。
-        // 这样绝大多数服务（965 处里的大多数）仍是 YAML 里好写的一级 ID，多实现者才拉长。
-        var serviceCounts = entries
-            .Where(static e => e.ServiceInterface is not null)
-            .GroupBy(static e => e.ServiceInterface!, StringComparer.Ordinal)
-            .ToDictionary(static g => g.Key, static g => g.Count(), StringComparer.Ordinal);
+        // 服务零件 ID 只表达「一个可开关的能力单元」（ADR 0179），与实现数量、所在程序集无关：
+        //  · 普通接口 → service/{接口短名}：多实现共享同一个开关，关掉接口 = 关掉该能力的全部实现；
+        //  · IHostedService 没有消费契约 → service/{实现短名}，与运行期 ServiceRegistrationGenerator 一致。
+        // 不做「多实现追加实现名」：那需要跨程序集的实现计数，运行期拿不到同一答案（历史分叉的根因）。
         foreach (var entry in entries) {
             if (entry.ServiceInterface is null) continue;
-            entry.Id = serviceCounts[entry.ServiceInterface] > 1
-                ? "service/" + entry.ServiceInterface + "/" + entry.ServiceImplementation
+            entry.Id = string.Equals(entry.ServiceInterface, HostedServiceShortName, StringComparison.Ordinal)
+                ? "service/" + entry.ServiceImplementation
                 : "service/" + entry.ServiceInterface;
         }
 
@@ -131,6 +130,7 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
             .ToList();
 
         var emitted = new List<PartEntry>(ordered.Count);
+        var emittedServicePairs = new HashSet<(string Id, string TypeName)>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var registeredTypes = new Dictionary<string, string>(StringComparer.Ordinal);
         var reportedUnknown = new HashSet<string>(StringComparer.Ordinal);
@@ -150,9 +150,9 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
                 entry.Contract = contract;
             }
 
-            if (!seen.Add(entry.Id)) {
-                // 同一个实现类对同一接口重复 [Register]（容错写法）不算零件冲突：
-                // 容器里只会多一次同样的注册，零件身份不变。只有「不同实现撞同一 ID」才是真冲突。
+            if (!seen.Add(entry.Id) && entry.Consumer is not null) {
+                // 节点零件：同一 consumer:node 只能有一个实现，不同实现撞同一 ID 才是真冲突。
+                // 同一个实现类对同一接口重复 [Register]（容错写法）不算冲突，直接跳过重复条目。
                 if (!registeredTypes.TryGetValue(entry.Id, out var previous)) {
                     registeredTypes[entry.Id] = entry.TypeName;
                 } else if (!string.Equals(previous, entry.TypeName, StringComparison.Ordinal)) {
@@ -160,6 +160,11 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
                 }
                 continue;
             }
+
+            // 服务零件：同一接口的多个实现共享一个开关 ID（ADR 0179），重复是设计而非冲突；
+            // 逐条产出明细，但同一实现重复 [Register] 只留一条，保证 (id, implementation) 唯一。
+            if (entry.Consumer is null && !emittedServicePairs.Add((entry.Id, entry.TypeName))) continue;
+
             registeredTypes[entry.Id] = entry.TypeName;
 
             if (entry.FactoryTypeName is not null && !ValidateFactory(context, compilation, entry)) {

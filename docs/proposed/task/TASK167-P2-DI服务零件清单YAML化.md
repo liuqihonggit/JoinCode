@@ -18,8 +18,12 @@
 
 ### 2.1 服务零件 ID
 
-- `partId = "service/" + 接口短名`（无接口时用实现短名）。
-- 生成器检测重复短名：若两个不同命名空间的接口同名 → 用 `service/{Namespace}.{ShortName}` 消歧，并在 dump 中提示。重复仍无法消歧时诊断 `JCC4021`（Error）。
+- **ADR 0179 统一口径**（2026-12-04 落地）：`partId` 只表达「一个可开关的能力单元」。
+  - 普通接口：`partId = "service/" + 接口短名`，与实现数量、所在程序集无关；多实现共享一个开关。
+  - `IHostedService`：`partId = "service/" + 实现短名`（它没有消费契约）。
+  - 目录（`PartCatalogGenerator`）与运行期（`ServiceRegistrationGenerator`）使用同一规则；
+    不再做「多实现追加实现名」，也不再做 `service/{Namespace}.{ShortName}` 消歧 ——
+    不同命名空间的接口同名会撞 ID，由诊断 `JCC4021`（Error）在编译期拦截，改实现命名或拆接口。
 - 生命周期取 `[Register]` 参数；YAML 可覆盖为 `singleton|scoped|transient`。
 
 ### 2.2 策略对象（AOT 安全）
@@ -174,9 +178,10 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c De
 
 ### 7.3 门禁改动
 
-- `Verify-PartCatalog.py`：新增两条 —— `parts.services` 明细条数 == `serviceCount` 且 ID 不重复；
-  `resources/composition/services/*.yaml` 里的每个 `service/IXxx` 必须在目录里真有实现
-  （`service/IFoo` 允许前缀匹配 `service/IFoo/Impl`），否则说明「禁用了一条不存在的零件」。
+- `Verify-PartCatalog.py`：新增两条 —— `parts.services` 明细条数 == `serviceCount` 且
+  `(id, implementation)` 不重复（同一 id 允许多实现共享一个开关，ADR 0179）；
+  `resources/composition/services/*.yaml` 里的每个 `service/IXxx` 必须**精确命中**目录 ID
+  （不再前缀匹配），否则说明「禁用了一条不存在的零件」。
 - `Scan-ManualServiceRegistrations.py`（新）+ `resources/composition/manual-services.yaml`（台账）：
   静态统计 `services.Add*` 的 187 处手写注册，台账钉总数、只减不增；`--json` 出逐文件明细，`--write` 提示新基线。
 - `ci-unit-tests.yml`：在 `Verify-NoHandwrittenNodeFactory` 之后接入台账门禁。
@@ -194,6 +199,11 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c De
 > 2026-12-04 更新（第二批，PR #839）：新增 `services/sandbox.yaml`（9 条）与 `services/scheduling.yaml`（25 条），
 > **累计 41 / 830 已分类**（housekeeping 2 + telemetry 5 + sandbox 9 + scheduling 25）；余 789 条，
 > 第三批及覆盖率门禁（消费 `ServicePartPolicy.Unclassified`）交 w2。
+>
+> 2026-12-04 更新（ADR 0179 口径统一）：多实现不再按实现拉长 ID，四份清单去重为
+> **30 条配置覆盖 41 个类型 / 830**（sandbox 8→2、scheduling 6→1、telemetry 1→1、housekeeping 1→1）；
+> 真机 `[COMPOSE] services loaded=30 files=5 disabled=0`，`serviceCount` 仍 830，
+> `distinctIds=569`（一个开关覆盖多个实现），`Verify-PartCatalog` 绿。
 
 ### 7.5 未覆盖路径（如实登记）
 
@@ -201,7 +211,32 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c De
 |---|---|
 | 965 处 `[Register]` 逐域分类（P2d） | 需要逐域真机冒烟，本波次只做机制 + 单点实验（禁用一个后台服务、覆盖一个 scoped 服务） |
 | `JCC_SERVICES_DIR` 未进入 `JccEnvVar` 枚举 | **已修（A-4，commit `1e04edd27`）**：`JccEnvVar.ServicesDir` + `ToValue()`，`ServicePartsLoader` 不再保留字面量；外部目录禁用零件与目录缺失两条真机路径均验证 |
-| 启动期「未知 partId 列最近似 ID」 | **部分已做**（B-3）：`JCC_FAULT_AT` 的幽灵目标现在由 `NodeServiceResolver` 建表时校验，打 `[FAULT] 目标不在当前工厂表 + 最相似候选`；**服务清单 YAML** 里的未知 `service/*` 仍未做 —— 生成器 ID（接口短名）与目录 ID（多实现追加实现名）口径未统一，先做会误报，当前由 `Verify-PartCatalog` 在 CI 拦截 |
+| 启动期「未知 partId 列最近似 ID」 | **口径已统一**（ADR 0179：目录 ID 与运行期 ID 同规则），但启动期校验仍未做 —— 需要生成期已知 ID 集合或运行期查询对账，另立项。当前由 `Verify-PartCatalog` 在 CI 做**精确匹配**拦截（负向实验：写 `service/ISandboxProvider/BubblewrapSandboxProvider` → `[FAIL] 引用不存在的服务零件`）；`JCC_FAULT_AT` 的幽灵目标提示已由 B-3 完成 |
 | 「禁用后功能消失」的直接观测 | `-p` 单轮不启动后台服务，宿主服务的功能无从观察；证据取「该注册被跳过」（`[SERVICE-PART] disabled=…` + 容器内无该 `IHostedService`） |
 | `manual-services.yaml` 逐条登记 | 187 处逐条写 reason 价值低、噪音高；改为按 owner 分桶 + 总数为界，明细由 `--json` 提供 |
 | GIF 证据 | 录制器归 P5；本波次证据为日志（`.xxx/logs/p2/*.err`）与 dump JSON |
+
+### 7.6 partId 单一真相（ADR 0179，2026-12-04 已落地）
+
+**原分叉（已修）**：运行期用接口短名（hosted 用实现短名），目录则按「多实现追加实现名」拉长；
+`Verify-PartCatalog` 用前缀匹配，两种写法都能过门禁，分叉因此长期隐藏。
+实测 41 条已登记配置里 **16 条是死配置**（housekeeping 1、sandbox 8、scheduling 6、telemetry 1）——
+只写 `default: enabled` 时行为无害，但一旦补 `enabled: false` / `lifetime` 会静默不生效。
+
+**决策**（详见 [ADR 0179](../adr/0179-service-partid-single-source.md)）：
+`partId` 只表达「一个可开关的能力单元」——普通接口 `service/{接口短名}`（多实现共享一个开关），
+`IHostedService` 用实现短名 `service/{实现短名}`。目录生成器删除拉长逻辑，门禁改精确匹配，
+YAML 去重改写；`--dump-nodes` 仍是一个 `[Register]` 一条明细，允许多条共享同一 `id`。
+
+**实装与证据**：
+
+| 项 | 结果 |
+|---|---|
+| 目录生成器 | `PartCatalogGenerator` 删除 `serviceCounts` 拉长；服务重复 ID 不再报 `JCC4021`，改按 `(id, implementation)` 去重 |
+| 门禁 | `Verify-PartCatalog.py`：`(id, implementation)` 唯一 + YAML 精确匹配；负向实验写 `service/ISandboxProvider/BubblewrapSandboxProvider` → `[FAIL] 引用不存在的服务零件`，恢复后 `[OK]` |
+| 数据 | 四份清单 41 条 → 30 条（sandbox 8→2、scheduling 6→1）；`serviceCount` 仍 830、`distinctIds=569` |
+| 真机 | `[COMPOSE] services loaded=30 files=5 disabled=0`，`jcc -p hi` exit=10；外部目录禁用 `service/KvStoreTtlCleanupService` → `[SERVICE-PART] disabled=...` + `disabled=1`，证明 hosted 实现名 ID 精确命中运行期策略 |
+| 门禁/验收 | 10 个 `Verify-*.py` + `Scan-ManualServiceRegistrations` 全绿；全量验收 `PASS=43 FAIL=0 SKIP=0`（`.xxx/logs/acceptance/20261204-014053/summary.md`） |
+
+**仍未做**：启动期「未知 partId 列最近似 ID」——口径已统一，但需要生成期已知 ID 集合或运行期查询对账，另立项；
+当前由 CI 门禁精确拦截。**明确不做**：单独禁用一个实现（那属于提供方策略配置，不应给 partId 加层级）。

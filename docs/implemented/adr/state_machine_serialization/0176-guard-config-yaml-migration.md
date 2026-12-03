@@ -581,7 +581,19 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 3. 新增 `GhAliasDataTests` 3 条（规模断言 + FixedValue 缺 value + 未知 kind fail-closed）全绿。
 4. 真机 `jcc.exe gh --help` 输出完整 32 个分组与用法（单级命令判定走 yml 表）。
 
-### A10（native_tui 主参数映射）评估结论：不迁移（2026-12-03）
+### A10 native_tui 主参数映射 yml 化（2026-12-03）
 
-`PrimaryInputMap` 的 12 条映射位于 `NativeTui.Core`，该程序集**零 ProjectReference**（独立渲染框架，只被 apps 域单向消费）。引入 YAML 需要新增 `Abstractions.Primitives.Utils`/YamlDotNet 依赖，破坏框架自包含性与 AOT 依赖面，收益仅为 12 条静态映射。按“架构优先”保留 C# 表，未做迁移。
+- `PrimaryInputMap` 的 12 条工具映射 → `native_tui/resources/primary_input.yml` + `PrimaryInputData`（NativeTui.Core，`NativeTui.Core.primary_input.yml`）。
+- 关键约束：`native_tui` 是**可整体搬离仓库独立编译**的独立构建域（`native_tui/Directory.Build.props` 完全遮蔽根 props，`RepoRoot` 指向自身），因此 yml 放在 `native_tui/resources/`，加载器用 YamlDotNet NuGet（版本在本地 csproj 声明 18.1.0）直接解析 RepresentationModel，**不新增任何 ProjectReference**，渲染框架的项目级零依赖保持不变。
+- 工具名按“小写 + 去下划线/连字符”归一后建表；归一后重复、缺 `primary_inputs`、非法序列一律 fail-closed。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---------|--------|--------|--------|
+| `primary_input.yml`（12 条）+ `PrimaryInputData` + NuGet/EmbeddedResource | `PrimaryInputMap.Supports/LabelOf/ExtractFromArgs` | ✅ | ✅ 见下 |
+
+真机验收：
+
+1. `NativeTui.Core`、`NativeTui.Host`、`jcc` 编译 0 警告 0 错误。
+2. NativeTui.Tests 全量 **3407** 通过（含原有 13 条主参数行为测试 + 新增 3 条 yml 契约测试）。
+3. 真机 `jcc.exe --version` → `JoinCode v1.0.0.0 / .NET 10.0.9`。
 

@@ -17,3 +17,5 @@ global using NativeTui.Core.Markdown;
 global using NativeTui.Core.Repl;
 global using NativeTui.Core.Repl.Dialogs;
 global using NativeTui.Core.Terminal;
+global using YamlDotNet.Core;
+global using YamlDotNet.RepresentationModel;

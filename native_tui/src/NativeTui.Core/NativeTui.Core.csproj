@@ -20,4 +20,11 @@
     <InternalsVisibleTo Include="NativeTui.Demo" />
   </ItemGroup>
 
+  <!-- 主参数映射表 — 运行时只读，改 yml 不需要改代码；用 NuGet 而非项目引用，保持渲染框架零项目依赖。
+       yml 放在 native_tui/resources（本目录可整体搬离仓库独立编译，不依赖仓库根资源）。 -->
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../resources/primary_input.yml" LogicalName="NativeTui.Core.primary_input.yml" />
+  </ItemGroup>
+
 </Project>

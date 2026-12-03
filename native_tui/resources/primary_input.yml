@@ -1,0 +1,56 @@
+# NativeTui 工具主参数映射（消息操作域）— TUI 运行时只读；改这里不需要改代码。
+# 由 native_tui/resources/primary_input.yml 提供，加载器：PrimaryInputData
+# key 为工具名（加载时归一：小写 + 去下划线/连字符）；string_fields 依序取首个命中，
+# array_field 为数组拼接特例（Tmux args → "tmux a b"），无则省略。
+version: 1
+
+primary_inputs:
+  read:
+    label: path
+    string_fields:
+      - "file_path"
+  edit:
+    label: path
+    string_fields:
+      - "file_path"
+  write:
+    label: path
+    string_fields:
+      - "file_path"
+  notebookedit:
+    label: path
+    string_fields:
+      - "notebook_path"
+  bash:
+    label: command
+    string_fields:
+      - "command"
+  grep:
+    label: pattern
+    string_fields:
+      - "pattern"
+  glob:
+    label: pattern
+    string_fields:
+      - "pattern"
+  webfetch:
+    label: url
+    string_fields:
+      - "url"
+  websearch:
+    label: query
+    string_fields:
+      - "query"
+  task:
+    label: prompt
+    string_fields:
+      - "prompt"
+  agent:
+    label: prompt
+    string_fields:
+      - "prompt"
+      - "description"
+  tmux:
+    label: command
+    string_fields: []
+    array_field: "args"

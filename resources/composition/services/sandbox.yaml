@@ -12,11 +12,6 @@ schema: 1
 default: enabled
 parts:
   - id: service/ISandboxManager
-  - id: service/ISandboxProvider/BubblewrapSandboxProvider
-  - id: service/ISandboxProvider/DockerSandboxProvider
-  - id: service/ISandboxProvider/ProcessSandboxProvider
-  - id: service/ISandboxProvider/SoftSandboxProvider
-  - id: service/SandboxProviderBase/BubblewrapSandboxProvider
-  - id: service/SandboxProviderBase/DockerSandboxProvider
-  - id: service/SandboxProviderBase/ProcessSandboxProvider
-  - id: service/SandboxProviderBase/SoftSandboxProvider
+  # ADR 0179：ID 是能力开关，不是实现名；四个 provider 共享接口/基类两个开关
+  - id: service/ISandboxProvider
+  - id: service/SandboxProviderBase

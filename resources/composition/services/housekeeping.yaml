@@ -9,4 +9,5 @@ schema: 1
 default: enabled
 parts:
   - id: service/IHousekeepingService
-  - id: service/IHostedService/KvStoreTtlCleanupService
+  # ADR 0179：IHostedService 没有消费契约，零件 ID 用实现短名（运行期同一规则）
+  - id: service/KvStoreTtlCleanupService

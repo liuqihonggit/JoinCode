@@ -14,7 +14,7 @@
 | 4 | MockServer 端口占用以未处理异常退出（`-532462766`） | TASK170 §7.1-3 | 已修（A-2） |
 | 5 | `Verify-Capabilities.py` / `Verify-ToolSurface.py` 未接入 CI | 本波次交付门禁只在本地跑 | 已接（A-3） |
 | 6 | `JCC_SERVICES_DIR` 未进入 `JccEnvVar` 枚举 | TASK167 §7.5 | 已做（A-4） |
-| 7 | 965 处 `[Register]` 服务尚未逐域分类 | TASK167 §7.4（P2d） | 进行中（**41 / 830**：housekeeping 2 + telemetry 5 + sandbox 9 + scheduling 25；第三批交 w2） |
+| 7 | 965 处 `[Register]` 服务尚未逐域分类 | TASK167 §7.4（P2d） | 进行中（**41 / 830 类型**；ADR 0179 去重后为 30 条配置；第三批交 w2） |
 | 8 | TASK164 §9 中 P1/P2 台账仍是旧值（185 / 58 / 0%） | 复核 dump：`handwritten=0、catalog=258、serviceCount=830` | 已回填（A-5） |
 
 ## 2. 分工
@@ -136,7 +136,7 @@ B-1 的时钟接缝原先只挂在子命令入口（`RunSubCommandAsync`），`-
 |---|---|---|
 | 全量 | `Run-Acceptance.ps1` | **PASS=43 FAIL=0 SKIP=0**（`.xxx/logs/acceptance/20261204-012132/summary.md`） |
 | D2c | hang + 两个超时环境变量 | `requests=1 exit=1 含 Stream idle timeout 两路均失败 无未处理栈 耗时 9410ms`；证据 `.xxx/logs/acceptance/20261204-012312-D2c-hang/stderr.txt` |
-| 服务分类 | 五份 `services/*.yaml` | **41 / 830**（2+5+9+25）；`Verify-PartCatalog.py` 绿 |
+| 服务分类 | 五份 `services/*.yaml` | **30 条配置 / 41 个类型 / 830**（ADR 0179 去重）；`Verify-PartCatalog.py` 绿 |
 
 ## 6. A 流自主决策记录
 

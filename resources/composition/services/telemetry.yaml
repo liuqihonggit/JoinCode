@@ -13,4 +13,5 @@ parts:
   - id: service/ITelemetryRecorder
   - id: service/IAnalyticsFileSink
   - id: service/TelemetryConfig
-  - id: service/IWorkflowPlugin/TelemetryPlugin
+  # ADR 0179：接口是开关单元，多实现共享同一 ID（关掉 = 关掉该能力全部实现）
+  - id: service/IWorkflowPlugin

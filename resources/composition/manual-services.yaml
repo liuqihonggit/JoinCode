@@ -33,6 +33,12 @@ reason: |
     清单 schema 只支持「实现类型 → 服务类型」。后续要收口这些，需要先扩展清单表达力，
     而不是继续挪 Add* 调用。
 
+  剩余构成（2026-12-04 复核，162 处）:
+  - 144 处工厂委托/实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）；
+  - 2 处运行期条件分支（transport_impl 按 TransportMode 选实现）；
+  - 24 处测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）；
+  - 7 处可由 scenarios 收编但需连带改单测断言（clock 5、dream 2），列为独立专项。
+
 buckets:
   - owner: modules/composition/pipelines/registration
     count: 55

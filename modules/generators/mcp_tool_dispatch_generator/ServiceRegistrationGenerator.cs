@@ -322,7 +322,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                 return null;
             }
             memberType = explicitType;
-        } else if (!string.Equals(GetShortTypeName(memberType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), shortName, StringComparison.Ordinal)) {
+        } else if (!MatchesServiceTypeShortName(memberType, shortName)) {
             diagnostics.Add(Diagnostic.Create(
                 ManifestIdMismatchRule, location ?? Location.None, part.Id, fileName,
                 GetShortTypeName(memberType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), shortName));
@@ -342,6 +342,29 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     /// <summary>判断类型是否为 <see cref="IServiceProvider"/>（生成器 netstandard2.0 下按全名比较）。</summary>
     private static bool IsServiceProvider(ITypeSymbol type) =>
         string.Equals(type.ToDisplayString(), "System.IServiceProvider", StringComparison.Ordinal);
+
+    /// <summary>
+    /// 判断清单 <c>id</c> 短名与表达式返回的服务类型是否一致（<c>JCC4035</c>）。
+    /// <para>
+    /// 构造泛型（如 <c>MiddlewarePipeline&lt;ChatInitContext&gt;</c>）的短名带类型实参，且实参的命名空间
+    /// 让「短名」无法稳定表达；约定 <c>id</c> 写成 <c>service/MiddlewarePipeline&lt;ChatInitContext&gt;</c>，
+    /// 只比对 <c>&lt;</c> 之前的元数据名（ADR 0182 D7）。同一泛型的不同构造仍是不同 ID，开关与目录不会混。
+    /// </para>
+    /// </summary>
+    /// <param name="memberType">工厂返回类型 / 实例成员类型。</param>
+    /// <param name="shortName">清单 <c>id</c> 去掉 <c>service/</c> 前缀后的部分。</param>
+    /// <returns>一致返回 <see langword="true"/>。</returns>
+    private static bool MatchesServiceTypeShortName(ITypeSymbol memberType, string shortName) {
+        if (string.Equals(
+                GetShortTypeName(memberType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+                shortName,
+                StringComparison.Ordinal)) {
+            return true;
+        }
+
+        return memberType is INamedTypeSymbol { Arity: > 0 } named
+            && shortName.StartsWith(named.Name + "<", StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// 按 id 短名在实现类型的「接口 + 基类链」里找候选服务类型。

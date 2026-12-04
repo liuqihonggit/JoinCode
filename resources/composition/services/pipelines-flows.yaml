@@ -1,0 +1,60 @@
+# 服务零件分类 — pipelines-flows
+# 范围: 数据驱动管道的组装（ADR 0182 从 DataDrivenPipelineComposition.AddDataDrivenPipelines 迁入）
+# 场景: pipelines-flows —— 只由 AddDataDrivenPipelines 取用；RegisterBaseMiddlewareServices 的
+#       "pipelines" 场景只装中间件本体，两者不重叠（重复注册会让 profile 切换订阅两次）。
+# 说明: 服务类型是构造泛型，id 允许写成 service/MiddlewarePipeline<ChatInitContext>；
+#       生成器只比对 '<' 之前的元数据名（ADR 0182 D7），同一泛型的不同构造仍是不同零件。
+schema: 1
+default: enabled
+parts:
+  - id: service/StreamMiddlewarePipeline<ChatMiddlewareContext, ChatStreamEvent>
+    factory: JoinCode.Pipelines.PipelineParts.CreateChatPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<ChatInitContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateChatInitPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<ChatAdminContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateChatAdminPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<CompactContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateCompactPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<QueryMiddlewareContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateQueryPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<PermissionCheckContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreatePermissionPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<SettingsContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateSettingsPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<UnifiedSpawnContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateUnifiedSpawnPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<AgentDisposeContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateAgentDisposePipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<ForkContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateForkPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<WebContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateWebPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<ShellPipelineContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateShellPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<SkillContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateSkillPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<CodeContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateCodePipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<DreamContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateDreamPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<ToolExecutionContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateToolExecutionPipeline
+    scenarios: [pipelines-flows]
+  - id: service/MiddlewarePipeline<AgentToolContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateAgentToolPipeline
+    scenarios: [pipelines-flows]

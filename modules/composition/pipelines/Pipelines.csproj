@@ -35,9 +35,11 @@
     <AdditionalFiles Include="$(RepoRoot)resources/composition/root.yaml" />
     <AdditionalFiles Include="$(RepoRoot)resources/composition/nodes/*.yaml" />
     <!-- ADR 0182：本程序集的聊天中间件由 services/pipelines.yaml 声明（场景入口 pipelines）。
-         只收这一份文件，避免把引用闭包的全量装配复制进本程序集。 -->
+         只收这两份文件，避免把引用闭包的全量装配复制进本程序集：
+         pipelines-flows.yaml 声明管道组装（服务类型是构造泛型，场景入口 pipelines-flows）。 -->
     <ProjectReference Include="$(RepoRoot)modules/generators/mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <AdditionalFiles Include="$(RepoRoot)resources/composition/services/pipelines.yaml" />
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/services/pipelines-flows.yaml" />
   </ItemGroup>
 
   <ItemGroup>

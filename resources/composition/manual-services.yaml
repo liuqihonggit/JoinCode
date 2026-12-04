@@ -9,10 +9,12 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 125
+total: 108
 updated: "2026-12-04"
 
 reason: |
+  108 处（125 减 ADR 0182 批次④：17 条数据驱动管道组装改由 pipelines-flows.yaml 的工厂零件声明，
+  服务类型是构造泛型，id 写成 service/MiddlewarePipeline<ChatInitContext>）。
   125 处（131 减 ADR 0182 批次③：Bridge 派生配置 4 处、BridgeApiClient 工厂 1 处、IToolLifecycleKiller 别名 1 处
   改由 di.yaml / bridge.yaml 的工厂零件与类型别名声明）。
   131 处（134 减 ADR 0182 批次②：子代理卡死防护 3 个组件改由 llm.yaml 工厂零件声明）。
@@ -23,8 +25,9 @@ reason: |
 
   保留边界见 ADR 0181：清单只声明「实现类型 → 服务类型（+ 生命周期 + 场景）」。
   下列语义无法由清单表达，保留手写并在台账可见：
-  1. 装配层按 profile 动态装配（DataDrivenPipelineComposition.Registration / TestPipelineRegistration）——
-     注册内容随 profile 变化，天然不适合静态声明；
+  1. 装配层按 profile 动态装配（DataDrivenPipelineComposition.Registration 的 profile 管理与中间件 hooks /
+     TestPipelineRegistration）——注册内容随 profile 变化，天然不适合静态声明；
+     管道本体已由 pipelines-flows.yaml 声明（批次④），Assembly 入口只取场景子集；
   2. 基础设施手动装配（ServiceRegistration.Bridge / CoreServices / infrastructure/*）——
      需要 Options/委托/工厂、生命周期由宿主决定；
   3. 子系统自有 DI 入口（llm/reasoning、services/dream、mcp 等）——
@@ -34,19 +37,19 @@ reason: |
   迁入边界（实测结论）:
   - 清单在 Composition 编译单元解析 type，只覆盖 Composition 引用闭包内的类型；
   - pipelines / clock / dream 等项目反向依赖 Composition，其类型对 Composition 不可见，
-    只能由能看见它的宿主程序集用 `scenarios:` + 场景入口注册（clock 5 / dream 6 / TUI 2 已按此收编）；
+    只能由能看见它的宿主程序集用 `scenarios:` + 场景入口注册（clock 5 / dream 6 / TUI 2 / 管道 17 已按此收编）；
   - 工厂委托、派生配置、管道组装、别名装饰器、实例注册（Options.Create / 现成实例）不扩展 schema，
     按 ADR 0181 D2 的充分条件判定后保留手写。
 
-  剩余构成（2026-12-04 复核，125 处）:
+  剩余构成（2026-12-04 复核，108 处）:
   - 工厂委托 / 实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）：命令式语义，保留；
   - transport_impl 运行期条件分支（按 TransportMode 选实现）：场景标签粒度是「容器」不是「运行模式」；
   - 测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）：自建容器。
 
 buckets:
   - owner: modules/composition/pipelines/registration
-    count: 49
-    reason: 按 profile 动态装配（含测试专用注册），注册集合依赖运行期 profile
+    count: 32
+    reason: 按 profile 动态装配的 profile 管理与 hooks（含测试专用注册），管道本体已改由 pipelines-flows.yaml 声明
   - owner: modules/composition/composition/dependency_injection
     count: 27
     reason: 基础设施手动装配（Bridge / CoreServices / 委托与 Options）

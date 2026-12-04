@@ -1,6 +1,6 @@
 # ADR 0182 — YAML 声明组装：扩展 `factory:` / `instance:`，C# 只保留零件
 
-- 状态：accepted（2026-12-04 落地：机制 + 三批迁移，台账 142 → 125，验收见 §8）
+- 状态：accepted（2026-12-04 落地：机制 + 四批迁移，台账 142 → 108，验收见 §8）
 - 日期：2026-12-04
 - 关联：[0180](0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）· [0181](0181-handwritten-di-boundary.md)（本文取代其 D1）· [0179](0179-service-partid-single-source.md)（partId 规则）
 - 前置：`docs/proposed/task/交接-服务装配迁移剩余任务.md` 第六节（144 处工厂注册）
@@ -63,6 +63,17 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 
 编译 → 真机 `jcc -p hi`（exit=10）→ `--dump-nodes` / 三个门禁 → 台账只减不增 → 本地 commit（不 push）。
 
+**D7：构造泛型的服务类型用「元数据名 + 类型实参」写 id。**
+
+管道这类服务的服务类型是构造泛型（`MiddlewarePipeline<ChatInitContext>`），短名无法稳定表达，
+因此约定 `id` 写成 `service/MiddlewarePipeline<ChatInitContext>`；生成器（`JCC4035`）只比对 `<` 之前的
+元数据名，类型实参部分不参与校验。同一泛型的不同构造是不同零件 ID，开关与生命周期覆盖互不影响。
+
+非泛型条目仍严格比对完整短名，避免出现「随便加个尖括号就通过」的松弛。
+这类条目所在程序集（Pipelines）反向依赖 Composition，不在目录闭包里：运行期 `ServicePartsLoader`
+与 `Verify-PartCatalog.py` 因此把 `factory:` / `instance:` 与 `type:` 同等对待 —— 都由编译期生成器校验，
+不再跑目录 ID 复查。
+
 ## 3. 对 ADR 0181 的影响
 
 - 0181 **D1**（不扩展 `factory:` / `instance:`）被本文取代，0181 状态标注 `superseded by 0182 (D1)`。
@@ -91,6 +102,7 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 | ① | 纯类型注册漏网：`DataDrivenPipelineComposition` 5 个聊天中间件、`AgentWaker` 三身份 | `type:` + 场景/清单 |
 | ② | `modules/llm/core/dependency_injection/ServiceRegistration.cs` 11 处 | 静态工厂零件 + `factory:` |
 | ③ | `composition` 派生配置 / 管道组装 / 别名装饰器 / 实例注册 | 逐类抽静态工厂零件 + `factory:` / `instance:` |
+| ④ | `DataDrivenPipelineComposition.AddDataDrivenPipelines` 的 17 条管道组装（1 条 Stream + 16 条 Task） | 工厂零件 `PipelineParts` + `pipelines-flows.yaml`（场景 `pipelines-flows`，D7 的构造泛型 id） |
 
 每批完成后下调 `resources/composition/manual-services.yaml` 的 `total`，并保留仍不可声明的条目及理由。
 
@@ -110,6 +122,7 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 | ① | `pipelines.yaml` 5 个聊天中间件（场景 `pipelines`）+ `di.yaml` 的 AgentWaker 三身份 | 142 → 134 |
 | ② | `llm.yaml` 的 `SubAgentLivenessScanner` / `SubAgentActivator` / `ProgressiveCompactor`（工厂零件 `SubAgentStallDefenseParts`） | 134 → 131 |
 | ③ | `di.yaml` 的 `BridgeConfig` / `SubAgentConcurrencyOptions` / `SubAgentLivenessOptions` / `TransportConfiguration` / `IToolLifecycleKiller`；`bridge.yaml` 的 `BridgeApiClient`（工厂零件 `BridgeParts`） | 131 → 125 |
+| ④ | `pipelines-flows.yaml` 的 17 条管道组装（工厂零件 `PipelineParts`，D7 构造泛型 id）；机制同步补 D7：生成器泛型 id 匹配、`ServicePartEntry.HasExpression`、运行期与 `Verify-PartCatalog` 承认 `factory:`/`instance:` 为编译期已校验 | 125 → 108 |
 
 验收证据：
 
@@ -119,12 +132,13 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 | 真机 `jcc -p hi` | `exit=10`（dummy key，401 属预期），无 `No service for type` |
 | 真机 `jcc bridge_serve` | 输出 `session_info` 握手，`exit=0` |
 | 打点 | `JCC_DEBUGLOG=1` 下 `[STEP] SubAgentStallDefenseCoordinator 激活成功`（证明 3 个工厂零件被真实解析） |
-| `--dump-nodes --json` | `services=867` |
+| `--dump-nodes --json` | `services=867`（管道条目所在程序集不在目录闭包，按 D7 不进目录） |
 | `Verify-PartCatalog.py` | `[OK] nodes=258 services=867 consumers=120` |
-| `Verify-ServiceClassification.py` | `[OK] typed=976 serviceIds=604 baseline=976` |
-| `Scan-ManualServiceRegistrations.py` | `合计: 125 处 / 台账登记 125 处` |
+| `Verify-ServiceClassification.py` | `[OK] typed=993 serviceIds=604 baseline=993 hostOnly=72` |
+| `Scan-ManualServiceRegistrations.py` | `合计: 108 处 / 台账登记 108 处` |
 | `Run-Acceptance.ps1 -NoGif` | `PASS=42 FAIL=0 SKIP=0` |
-| 单测 | `Composition.Tests` 1211 通过；`Pipelines.Tests` 相关 18 通过 |
+| 全仓编译（D7 改动 `ServicePartEntry`） | `Build-AllDomains.ps1` 全部 `True`，末行「全部通过」 |
+| 单测 | `Composition.Tests` 1206 通过；`Pipelines.Tests` 84 通过 |
 
 未验证路径：Bridge 配置链只在 `bridge_serve` 握手阶段被构造，未触发实际传输（需要 bridge 对端）；
 其注册表达式由生成器编译期展开并随 `Composition.Tests` 全量通过，但「解析后行为」留待 bridge 场景验收。

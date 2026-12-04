@@ -80,10 +80,11 @@ def parse_root_contracts() -> dict[str, str]:
 
 
 def read_service_part_ids() -> dict[str, tuple[str, bool]]:
-    """读 services/*.yaml 里声明的服务零件 ID → (文件名, 是否带 type)。
+    """读 services/*.yaml 里声明的服务零件 ID → (文件名, 是否带编译期已校验的注册声明)。
 
-    带 type 的条目由编译期生成器校验（JCC4030/4031/4032）；Engine / CLI 这类宿主程序集
-    自注册的服务不在 Composition 闭包里，因此允许只出现在清单、不出现在目录（ADR 0180 §2.7）。
+    带 type: / factory: / instance: 的条目由编译期生成器校验（type: → JCC4030/4031/4032，
+    factory/instance → JCC4033/4034/4035）；声明所在程序集可能不在 Composition 的目录闭包里
+    （如 Pipelines，ADR 0182 D7），因此允许只出现在清单、不出现在目录（ADR 0180 §2.7）。
     """
     declared: dict[str, tuple[str, bool]] = {}
     if not SERVICES_DIR.exists():
@@ -102,7 +103,7 @@ def read_service_part_ids() -> dict[str, tuple[str, bool]]:
                 current = value or None
                 current_typed = False
                 continue
-            if current is not None and stripped.startswith("type:"):
+            if current is not None and stripped.startswith(("type:", "factory:", "instance:")):
                 current_typed = True
         if current is not None:
             declared[current] = (path.name, current_typed)

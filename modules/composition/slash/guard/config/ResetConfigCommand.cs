@@ -17,8 +17,9 @@ public sealed class ResetConfigCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
         var fs = context.GetCommandServices().FileSystem;
-        var appDataRoot = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var jccDir = Path.Combine(appDataRoot, AppDataConstants.AppDataFolder);
+        // 路径走 AppDataPaths 唯一数据源 — 尊重 JCC_APP_DATA_FOLDER 覆盖（E2E 隔离目录），
+        // 不再硬编码 UserProfile/.jcc（否则测试会重置真实用户配置）。
+        var jccDir = AppDataConstants.Paths.JccDirectory;
 
         if (args == "all" || string.IsNullOrEmpty(args)) {
             await ResetAllAsync(jccDir, fs, context.CancellationToken).ConfigureAwait(false);

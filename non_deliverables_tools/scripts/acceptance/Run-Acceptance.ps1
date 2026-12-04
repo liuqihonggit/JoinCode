@@ -5,6 +5,8 @@
 
 .DESCRIPTION
     TASK170 §3.10。禁止并行起 jcc（CPU/文件缓存争用会把正常耗时拖成超时）。
+    suite 可为 .ps1 或 .py（attack_cli.py 攻击探针），两者都输出一行一个 CASE，统一汇总。
+    GIF 录制依赖带 gdigrab 的 FFmpeg（查找顺序见 Record-RunGif.ps1 头部）。
     每个 suite 的原始输出落 .xxx/logs/acceptance/<run>/<suite>.log，汇总结果与退出码：
       全 PASS/SKIP → 0；任一 FAIL → 1。
     SKIP 必须带原因（suite 内已打印），汇总表原样保留，便于回填任务文档。
@@ -43,6 +45,7 @@ $suiteList = @(
     "Test-TimeRollback.ps1",
     "Test-FaultInjection.ps1",
     "Test-MockStreams.ps1",
+    "attack_cli.py",
     "Test-CapabilityComposition.ps1",
     "Record-RunGif.ps1"
 )
@@ -65,12 +68,19 @@ foreach ($suite in $suiteList) {
     }
     $logPath = Join-Path $runDir ("{0}.log" -f [System.IO.Path]::GetFileNameWithoutExtension($suite))
     Write-Host "── suite: $suite ──"
+    if ($suite.EndsWith(".py")) {
+        # Python 攻击探针：输出同样是一行一个 CASE，由下方同一段正则汇总
+        $proc = Start-Process python -ArgumentList @("-u", $suitePath, "--exe", $Exe) `
+            -NoNewWindow -PassThru -RedirectStandardOutput $logPath `
+            -RedirectStandardError (Join-Path $runDir ("{0}.err.log" -f [System.IO.Path]::GetFileNameWithoutExtension($suite)))
+    } else {
     $suiteArgs = @("-NoProfile", "-File", $suitePath, "-Exe", $Exe)
     if ($suite -ne "Record-RunGif.ps1") { $suiteArgs += @("-TimeoutSec", "$TimeoutSec") }
     $proc = Start-Process pwsh -ArgumentList $suiteArgs `
         -NoNewWindow -PassThru `
         -RedirectStandardOutput $logPath `
         -RedirectStandardError (Join-Path $runDir ("{0}.err.log" -f [System.IO.Path]::GetFileNameWithoutExtension($suite)))
+    }
     if (-not $proc.WaitForExit($SuiteTimeoutSec * 1000)) {
         try { & taskkill.exe /PID $proc.Id /T /F *> $null } catch { }
         Add-Content -Path $logPath -Value ("CASE {0} FAIL {1} N/A | suite 超时（{2}s）" -f $suite, ($SuiteTimeoutSec * 1000), $SuiteTimeoutSec)

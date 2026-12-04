@@ -67,10 +67,16 @@ internal static class NonInteractiveModeRunner {
 
         var sp = host.Services;
 
+        // 控制台 Ctrl+C / Ctrl+Break 必须接到回合令牌上：此前 -p 路径没有任何 CancelKeyPress 处理器，
+        // 信号只能等运行时默认处理 —— 真机实测流式回合中途按 Ctrl+Break，进程拖 24 秒才以
+        // STATUS_CONTROL_C_EXIT 终止，回合一律被硬杀。接上之后取消走正常收尾路径，以 130 退出。
+        using var cancelScope = new ConsoleCancelScope(CancellationToken.None);
+        var consoleCt = cancelScope.Token;
+
         // TASK138 — SDK 流式输入：stdin 每行一条 user 消息 = 一次查询，初始化只跑一次，回合循环复用会话
         if (options.IsStreamJsonInputMode) {
             Diag.WriteLine("[RUN] stream-json input mode enabled (--input-format stream-json)");
-            var streamExit = await RunStreamJsonInputAsync(context, sp, CancellationToken.None).ConfigureAwait(false);
+            var streamExit = await RunStreamJsonInputAsync(context, sp, consoleCt).ConfigureAwait(false);
             Cli.TerminalHelper.SuppressStdout = false; // 恢复 stdout（测试可重入）
             return streamExit;
         }
@@ -90,7 +96,11 @@ internal static class NonInteractiveModeRunner {
             .Build();
 
         Diag.WriteLine("[RUN] pipeline built, executing...");
-        await pipeline.ExecuteAsync(context, CancellationToken.None).ConfigureAwait(false);
+        await pipeline.ExecuteAsync(context, consoleCt).ConfigureAwait(false);
+        // 引擎可能把取消吞成「正常结束」（见 RunStreamJsonInputAsync 的同款说明）：
+        // 只要控制台取消已触发，就不能让截断的结果以 0 退出。
+        if (consoleCt.IsCancellationRequested && context.ExitCode == 0)
+            MarkInterrupted(context, "控制台 Ctrl+C");
         Diag.WriteLine($"[RUN] pipeline done, exitCode={context.ExitCode}");
 
         // JSON 模式: 输出统一结果信封 — 同时包含 data 和 error（Bug 16: 统一 JSON 信封返回格式）
@@ -243,6 +253,8 @@ internal static class NonInteractiveModeRunner {
         await readerTask.ConfigureAwait(false);
         await cleanupPipeline.ExecuteAsync(context, ct).ConfigureAwait(false);
         Diag.WriteLine($"[RUN] stream-json loop done, sawSuccess={sawSuccess}, lastExit={lastExit}");
+        // 控制台取消打断的是整个进程：此时不再适用「至少一回合成功则 0」，以被打断回合的结果退出。
+        if (ct.IsCancellationRequested && !sawSuccess && lastExit == 0) return (int)ExitCode.Interrupted;
         return sawSuccess ? 0 : lastExit;
     }
 
@@ -325,9 +337,10 @@ internal static class NonInteractiveModeRunner {
     /// 中断不是失败，客户端/脚本可据此区分「被打断」与「跑错了」。</para>
     /// </summary>
     /// <param name="context">启动上下文</param>
-    private static void MarkInterrupted(StartupContext context) {
+    /// <param name="cause">中断来源文案（SDK interrupt 或控制台 Ctrl+C）</param>
+    private static void MarkInterrupted(StartupContext context, string cause = "SDK control_request/interrupt") {
         context.StructuredError = new Cli.Output.CliStructuredError(
-            "INTERRUPTED", "查询已被 SDK control_request/interrupt 取消",
+            "INTERRUPTED", $"查询已被 {cause} 取消",
             hint: "确认取消后可用 type=user 提交下一回合", retryable: true);
         context.ExitCode = (int)ExitCode.Interrupted;
     }

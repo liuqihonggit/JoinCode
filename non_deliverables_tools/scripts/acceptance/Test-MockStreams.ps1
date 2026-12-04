@@ -108,7 +108,9 @@ if ($d1.Requests -eq 0) {
 
 foreach ($case in @(
         @{ Id = "D2a"; Mode = "status500"; ExpectNonZero = $true; Needle = "500" },
-        @{ Id = "D2b"; Mode = "malformed"; ExpectNonZero = $false; Needle = "JSON" },
+        # 关键字必须来自「畸形响应」本身的失败路径。原先写 JSON，实际命中的是记忆扫描器刷出来的
+        # daily-logs JsonException 噪音栈 —— 与本场景无关的假绿，噪音修掉后立刻现形。
+        @{ Id = "D2b"; Mode = "malformed"; ExpectNonZero = $false; Needle = "Failed to deserialize chat completion response" },
         @{ Id = "D2d"; Mode = "close"; ExpectNonZero = $true; Needle = "" }
     )) {
     $sw.Restart()

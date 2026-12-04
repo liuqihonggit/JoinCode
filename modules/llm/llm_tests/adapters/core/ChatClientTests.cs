@@ -25,6 +25,29 @@ public sealed class ChatClientTests {
         client.Plugins.GetPluginNames().Should().BeEmpty();
     }
 
+    /// <summary>
+    /// 回归：插件名必须按序数排序返回。底层是 ImmutableDictionary，原实现直接返回 Keys（哈希桶顺序），
+    /// 字符串哈希逐进程随机化，导致发给模型的 tools 数组每次启动顺序不同。
+    /// </summary>
+    [Fact]
+    public void GetPluginNames_IsDeterministicOrdinalOrder_RegardlessOfAddOrder() {
+        var collection = new ToolCollection();
+        string[] names = ["zeta", "Alpha", "edit", "bash", "read", "goal_get", "write", "mcp__x__y", "Tool_Search", "a"];
+        foreach (var n in names) {
+            collection.Add(new ToolGroup(n, []));
+        }
+
+        collection.GetPluginNames().Should().Equal(names.OrderBy(n => n, StringComparer.Ordinal));
+
+        var again = new ToolCollection();
+        var reversed = names.ToList();
+        reversed.Reverse();
+        foreach (var n in reversed) {
+            again.Add(new ToolGroup(n, []));
+        }
+        again.GetPluginNames().Should().Equal(collection.GetPluginNames(), "注册顺序不得影响结果");
+    }
+
     [Fact]
     public void ToolCollection_Add_Get_Remove() {
         var collection = new ToolCollection();

@@ -265,7 +265,8 @@ public static class SettingsLoader {
         if (string.IsNullOrWhiteSpace(flagSettingsSource)) return null;
 
         var source = flagSettingsSource.Trim();
-        if (source.StartsWith('{')) {
+        // [ 开头也是内联 JSON（只是根类型不对）：必须报「Invalid JSON」而不是掉到文件分支误报「文件不存在」
+        if (source.StartsWith('{') || source.StartsWith('[')) {
             try {
                 var parsed = RelaxedJsonSerializer.Deserialize(source, ConfigJsonContext.Default.SettingsJson);
                 return parsed ?? throw new ConfigurationException("Invalid JSON provided to --settings");

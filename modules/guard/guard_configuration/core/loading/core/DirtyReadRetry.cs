@@ -20,10 +20,21 @@ internal static class DirtyReadRetry {
         string path,
         ILogger? logger = null,
         CancellationToken cancellationToken = default) {
+        // 上一次解析失败时读到的内容：脏读的特征是「下次读到的内容变了」，一字不差说明写入早已结束
+        string? lastTorn = null;
         for (var attempt = 0; attempt < 16; attempt++) {
+            var text = (string?)null;
             try {
-                return parse(await readAsync().ConfigureAwait(false));
+                text = await readAsync().ConfigureAwait(false);
+                return parse(text);
             } catch (Exception ex) when (ex is JsonException or IOException) {
+                // 永久损坏的文件不是脏读：内容稳定却解析失败，继续退避只会白等 7 秒（每次加载都重复）。
+                // IOException 不适用 —— 读都读不到内容，文件锁竞争仍按完整退避等待写入方释放。
+                if (ex is JsonException && string.Equals(text, lastTorn, StringComparison.Ordinal)) {
+                    logger?.LogWarning("配置文件内容稳定但无法解析（非脏读，不再重试），使用默认值: {Path}", path);
+                    return default;
+                }
+                lastTorn = text;
                 await Task.Delay(Math.Min(1 << attempt, 1024), cancellationToken).ConfigureAwait(false);
             } catch (Exception ex) {
                 logger?.LogWarning(ex, "配置文件读取失败: {Path}", path);

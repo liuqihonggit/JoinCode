@@ -47,8 +47,15 @@ internal sealed class ToolCollection : IToolCollection {
         }
     }
 
-    /// <summary>获取插件名称的快照拷贝。</summary>
-    public string[] GetPluginNames() => _plugins.Keys.ToArray();
+    /// <summary>
+    /// 获取插件名称的快照拷贝，按序数排序。
+    /// <para>
+    /// 底层是 ImmutableDictionary，Keys 是哈希桶顺序，而字符串哈希每个进程随机化 —— 直接返回会让
+    /// 发给模型的 tools 数组每次启动顺序都不同（真机录制回放实测：同样的 9 个工具、其余字段逐字节一致，
+    /// 仅 tools 顺序不同），请求前缀不稳定、提示缓存失效、请求不可复现。调用方不应依赖注册顺序。
+    /// </para>
+    /// </summary>
+    public string[] GetPluginNames() => _plugins.Keys.ToArray().OrderBy(static n => n, StringComparer.Ordinal).ToArray();
 }
 
 public sealed class ToolGroup : IToolGroup {

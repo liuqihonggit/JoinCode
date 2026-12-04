@@ -86,12 +86,16 @@ $p2 = Invoke-AcceptanceProbe -Exe $Exe -Arguments @("tool", "tree") `
 $sw.Stop()
 $msg2 = (Get-ProbeStdOut $p2) + (Get-ProbeStdErr $p2)
 $m2 = [regex]::Match($msg2, '\[CLOCK\] suspended gapMs=(\d+) totalMs=(\d+)')
+# 一次前跳只能记一次缺口：totalMs 必须落在 [jump, jump + 宽限] 内。原先只断言 ≥3h，
+# 接缝把 3h 报成 6h（21600050ms）也照样通过 —— 分不清「单次累计」和「重复累计」。
+$jumpMs = 10800000
+$toleranceMs = 5000
 $c2 = (-not $p2.timedOut) -and ($p2.exitCode -eq 0) -and $m2.Success `
-    -and ([long]$m2.Groups[2].Value -ge 10800000)
+    -and ([long]$m2.Groups[2].Value -ge $jumpMs) -and ([long]$m2.Groups[2].Value -le ($jumpMs + $toleranceMs))
 Write-CaseResult -CaseId "C2" -Status $(if ($c2) { "PASS" } else { "FAIL" }) `
     -DurationMs $sw.ElapsedMilliseconds -Evidence $p2.stderrPath `
     -Detail $(if ($m2.Success) {
-        "exit={0} 挂起累计={1}ms（≥3h）" -f $p2.exitCode, $m2.Groups[2].Value
+        "exit={0} 挂起累计={1}ms（注入 {2}ms，只许记一次，上限 {3}ms）" -f $p2.exitCode, $m2.Groups[2].Value, $jumpMs, ($jumpMs + $toleranceMs)
     } else {
         "exit={0} 未命中 [CLOCK] suspended 打点" -f $p2.exitCode
     })

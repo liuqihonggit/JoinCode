@@ -11,19 +11,7 @@ public static class ReasoningServiceExtensions {
     public static IServiceCollection AddReasoning(this IServiceCollection services, ReasoningOptions? options = null) {
         var opts = options ?? ReasoningOptions.Panda;
         services.AddSingleton(opts);
-        services.AddSingleton<IReasoningEngine, ReasoningEngine>();
-        services.AddSingleton<ReasoningAgent, ProsecutorAgent>();
-        services.AddSingleton<ReasoningAgent, DefenderAgent>();
-        services.AddSingleton<ReasoningAgent, JudgeAgent>();
-        services.AddSingleton<EvidenceWeightCalculator>();
-        services.AddSingleton<ChainWeightPropagator>();
-        services.AddSingleton<BayesianEvidenceUpdater>();
-        services.AddSingleton<EvidenceGraph>();
-        services.AddSingleton<TopologicalEvidenceAnalyzer>();
-        services.AddSingleton<WeightedDecisionSystem>();
-        services.AddSingleton<ConeOrchestrator>();
-        services.AddSingleton<EvidenceUrlVerifier>();
-        services.AddSingleton<DagNodeSummarizer>();
+        // 引擎/取证/权重服务由 services/llm.yaml 清单注册（含三种 ReasoningAgent 的注册优先级顺序）
 
         return services;
     }

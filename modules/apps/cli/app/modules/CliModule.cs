@@ -9,7 +9,7 @@ public sealed class CliModule : IAppModule {
     /// <param name="services">服务集合</param>
     /// <param name="context">模块上下文（含命令行选项和配置）</param>
     public void ConfigureServices(IServiceCollection services, AppModuleContext context) {
-        services.AddSingleton<IInteractiveService, TerminalInteractiveService>();
+        // IInteractiveService → TerminalInteractiveService 由 services/cli.yaml 清单注册
 
         // 注册 ChatCommandRegistry — 工厂内完成命令注册
         services.AddSingleton<ChatCommandRegistry>(sp => {

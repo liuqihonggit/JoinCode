@@ -96,7 +96,7 @@ public static class ApplicationBuilder {
         services.AddSingleton(fs);
 
         // ConfigurationService — 依赖 IFileSystem（已注册）
-        // 用于读取/写入 remoteDialogSeen 配置
+        // 注意: 此方法构建独立容器（不经过服务清单生成入口），必须在此显式注册
         services.AddSingleton<IConfigurationService, Core.Configuration.ConfigurationService>();
 
         // TokenStorage — 依赖 IFileSystem（已注册）
@@ -114,9 +114,8 @@ public static class ApplicationBuilder {
         };
         services.AddSingleton(Options.Create(policyOptions));
 
-        // TelemetryConfig — 无参构造函数自动从环境变量初始化（JCC_TELEMETRY_EXPORT/JCC_TELEMETRY_ENABLED 等）
+        // TelemetryConfig / TelemetryService — 同属独立容器路径，必须显式注册
         services.AddSingleton<JoinCode.Abstractions.Models.Telemetry.TelemetryConfig>();
-        // TelemetryService — 依赖 TelemetryConfig（必填）、ILogger（可选）
         services.AddSingleton<ITelemetryService, Core.Telemetry.TelemetryService>();
 
         // IClockService — 支持环境变量 JCC_CLOCK_MODE=Fake 切换到 FakeClockService（调试/E2E测试）

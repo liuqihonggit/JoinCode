@@ -36,7 +36,7 @@ public sealed class McpInitModule : IAppModule {
                 "处置: 在 CapabilityNodes 注册节点，或从 capabilities.yaml 删除该能力。");
         }
 
-        services.AddSingleton<McpPluginBootstrapHandle>();
+        // McpPluginBootstrapHandle 由 services/engine.yaml 清单注册
     }
 
     /// <summary>

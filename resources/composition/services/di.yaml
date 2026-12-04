@@ -27,3 +27,11 @@ parts:
     type: Core.DependencyInjection.SyncSystemPromptProviderOptions
   - id: service/TeamMemorySyncHostedService
     type: Core.DependencyInjection.TeamMemorySyncHostedService
+  - id: service/IRegistryHub
+    type: Core.DependencyInjection.RegistryHub
+  - id: service/IToolTimeoutNotifier
+    type: Core.DependencyInjection.ToolTimeoutNotifier
+  - id: service/SubAgentStallDefenseHostedService
+    type: Core.DependencyInjection.SubAgentStallDefenseHostedService
+  - id: service/SessionToolMapMonitoringHostedService
+    type: Core.DependencyInjection.SessionToolMapMonitoringHostedService

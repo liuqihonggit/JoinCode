@@ -1,0 +1,12 @@
+# 服务零件清单 — 插件基础设施（ADR 0180 装配收口）。
+#
+# 归属: modules/plugins（plugins_contracts 的 PluginApprovalRegistry、plugins_infrastructure 的 PluginFileWatcher）。
+# 来源: 原 PluginServiceRegistration.AddDynamicPluginServices 里的手写 AddSingleton。
+#       DynamicPluginRegistry 依赖 IAotHandlerRegistry 工厂 + 构造取舍，保留手写。
+schema: 1
+default: enabled
+parts:
+  - id: service/PluginApprovalRegistry
+    type: JoinCode.Abstractions.Entity.PluginApprovalRegistry
+  - id: service/PluginFileWatcher
+    type: JoinCode.Plugins.Infrastructure.Services.PluginFileWatcher

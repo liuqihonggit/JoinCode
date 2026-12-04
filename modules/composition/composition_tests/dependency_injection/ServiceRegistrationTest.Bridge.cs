@@ -36,12 +36,15 @@ public sealed partial class ServiceRegistrationTest {
         services.Any(d => d.ServiceType == typeof(TransportConfiguration)).Should().BeFalse("不应注册 TransportConfiguration");
     }
 
+    /// <summary>
+    /// 两个维护后台服务已迁入 resources/composition/services/di.yaml（ADR 0180），
+    /// RegisterSubAgentStallDefense 不再手写 AddHostedService。这里守它们仍实现 IHostedService
+    /// （清单 hosted 判定与 AddHostedService 发码的前提），清单声明本身由 Verify-PartCatalog 与运行期验收覆盖。
+    /// </summary>
     [Fact]
-    public void RegisterSubAgentStallDefense_RegistersHostedService() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterSubAgentStallDefense(services);
-        services.Any(d => d.ServiceType == typeof(IHostedService)
-            && d.ImplementationType == typeof(SubAgentStallDefenseHostedService)).Should().BeTrue("应注册 SubAgentStallDefenseHostedService");
+    public void StallDefenseServices_ImplementHostedService() {
+        typeof(SubAgentStallDefenseHostedService).Should().BeAssignableTo<IHostedService>("应由清单按 hosted 发码");
+        typeof(SessionToolMapMonitoringHostedService).Should().BeAssignableTo<IHostedService>("应由清单按 hosted 发码");
     }
 
     [Fact]

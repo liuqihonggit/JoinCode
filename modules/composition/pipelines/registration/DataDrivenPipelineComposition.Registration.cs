@@ -10,7 +10,6 @@ public static partial class DataDrivenPipelineComposition {
         services.AddSingleton<ChatErrorHandlingMiddleware>();
         services.AddSingleton<AuditLogMiddleware>();
         services.AddSingleton<TokenBudgetMiddleware>();
-        services.AddSingleton<MediaIntentDetector>();
         services.AddSingleton<ModalityValidationMiddleware>();
 
         services.AddSingleton(sp => new MetricsMiddleware<WebContext>(sp.GetService<ITelemetryService>()));

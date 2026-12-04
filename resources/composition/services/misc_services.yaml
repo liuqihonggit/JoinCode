@@ -43,3 +43,5 @@ parts:
     type: Services.CodeIndex.LspIntegration
   - id: service/VoiceOptions
     type: Services.Voice.VoiceOptions
+  - id: service/SessionToolMap
+    type: Services.SystemActuator.SessionToolMap

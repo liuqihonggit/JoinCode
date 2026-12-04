@@ -124,3 +124,5 @@ parts:
     type: JoinCode.CliCommands.SlashSchemaCliCommandNode
   - id: service/ToolCliCommandNode
     type: JoinCode.CliCommands.ToolCliCommandNode
+  - id: service/IInteractiveService
+    type: JoinCode.Cli.Interaction.TerminalInteractiveService

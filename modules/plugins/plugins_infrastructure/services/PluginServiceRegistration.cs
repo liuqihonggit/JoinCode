@@ -9,15 +9,13 @@ public static class PluginServiceRegistration {
     /// 外部插件通过 YAML 配置 + 文件监控加载，handler 由 IAotHandlerRegistry（源码生成器）提供
     /// </summary>
     public static IServiceCollection AddDynamicPluginServices(this IServiceCollection services) {
-        services.AddSingleton<PluginApprovalRegistry>();
+        // PluginApprovalRegistry / PluginFileWatcher 由 services/plugins.yaml 清单注册
 
         services.AddSingleton<DynamicPluginRegistry>(sp => {
             var approval = sp.GetRequiredService<PluginApprovalRegistry>();
             var aotRegistry = sp.GetService<IAotHandlerRegistry>();
             return new DynamicPluginRegistry(approval, aotRegistry: aotRegistry);
         });
-
-        services.AddSingleton<PluginFileWatcher>();
 
         return services;
     }

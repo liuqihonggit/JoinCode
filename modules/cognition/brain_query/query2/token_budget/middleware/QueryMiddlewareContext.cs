@@ -44,6 +44,7 @@ public sealed class QueryMiddlewareContext {
     /// <summary>本次查询的核心执行委托，仅在引擎创建查询上下文时绑定。</summary>
     internal MiddlewareDelegate<QueryMiddlewareContext>? ExecuteCoreAsync { get; init; }
 
+    // style-allow: unbounded — 输出块由单读者即时排空，单块大小随工具结果浮动，容量无法预估；改有界会让 TryWrite 的“已结束”判据误伤背压
     private readonly Channel<QueryStreamChunk> _output = Channel.CreateUnbounded<QueryStreamChunk>(new UnboundedChannelOptions {
         SingleReader = true,
     });

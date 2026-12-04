@@ -34,7 +34,11 @@ SKIP_ROOTS = ('non_deliverables_tools/', 'docs/', 'artifacts/', '.xxx/')
 
 def is_test_path(path):
     low = path.lower().replace(BS, '/')
-    return '/.tests/' in low or '.tests/' in low or low.startswith('test/') or low.startswith('tests/')
+    if '/.tests/' in low or '.tests/' in low or low.startswith('test/') or low.startswith('tests/'):
+        return True
+    # 各域的测试工程目录以 _tests 结尾（如 modules/abstractions/async_lock_tests/），
+    # 与 *.tests 同等对待，否则测试代码会被当成生产代码报 S1/S3/S5/S6。
+    return any(seg.endswith('_tests') for seg in low.split('/')[:-1])
 
 
 def is_prod_path(path):

@@ -145,7 +145,7 @@ public sealed class NodeBindingGenerator : IIncrementalGenerator {
         sb.AppendLine("            return new global::JoinCode.Abstractions.Parts.PartDescriptor[] {");
 
         foreach (var entry in entries) {
-            var type = entry.Type ?? entry.Factory!;
+            var type = entry.Type ?? entry.Factory ?? throw new InvalidOperationException($"节点 {entry.Key} 既无 Type 也无 Factory");
             var contract = contracts.TryGetValue(entry.Consumer, out var value) ? value : "middleware";
             var kind = KindOf(contract);
             var nodeId = entry.Key.Contains(":") ? entry.Key.Substring(entry.Key.IndexOf(':') + 1) : entry.Key;

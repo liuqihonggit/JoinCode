@@ -37,7 +37,9 @@ public sealed class LocalizationGenerator : IIncrementalGenerator {
             builder.AppendLine("    private static void RegisterGeneratedEntries(System.Collections.Generic.Dictionary<string, string> defaultEntries, System.Collections.Generic.Dictionary<string, string> zhEntries) {");
 
             foreach (var file in ordered) {
-                var text = file.GetText(ctx.CancellationToken)!;
+                var text = file.GetText(ctx.CancellationToken);
+                if (text is null)
+                    continue;
                 foreach (var rawLine in text.ToString().Split('\n')) {
                     var match = AssignmentRegex.Match(rawLine.TrimEnd('\r'));
                     if (!match.Success)

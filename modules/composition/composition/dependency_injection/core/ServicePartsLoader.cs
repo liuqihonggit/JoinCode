@@ -201,7 +201,7 @@ internal static class ServicePartsLoader {
         var overridden = 0;
         foreach (var path in files.OrderBy(static p => p, StringComparer.Ordinal)) {
             var name = Path.GetFileName(path);
-            // IFileSystem 只提供异步读；此处是启动期一次性读小文件，阻塞等待比把整条装配链改成异步更划算。
+            // style-allow: sync-block — 启动期一次性读小 YAML，IFileSystem 只给异步 API，改异步要把整条 DI 装配链 async 化
             sources[name] = fileSystem.ReadAllTextAsync(path).GetAwaiter().GetResult();
             overridden++;
         }

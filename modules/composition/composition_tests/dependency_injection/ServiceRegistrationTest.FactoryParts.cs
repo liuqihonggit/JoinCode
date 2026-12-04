@@ -25,4 +25,27 @@ public sealed partial class ServiceRegistrationTest {
         provider.GetRequiredService<FileOperationConfig>().Should().NotBeNull();
         provider.GetRequiredService<ShellExecutionConfig>().Should().NotBeNull();
     }
+
+    /// <summary>
+    /// ADR 0183 批次⑧：装配层 lambda 迁入工厂零件后，可独立解析的服务仍能解析；
+    /// 依赖重的服务（节点注册表 / 上下文折叠）只断言描述符存在，解析覆盖留在真机验收。
+    /// </summary>
+    [Fact]
+    public async Task FactoryParts_ResolveAssemblyLevelServices() {
+        var services = CreateServices();
+        CompositionServiceRegistration.AddJoinCodeCompositionAutoRegisteredServices(services);
+
+        // ReadOnlyCommandDetector 只实现 IAsyncDisposable，容器必须异步释放。
+        await using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IOptions<QueryEngineConfig>>().Should().NotBeNull();
+        provider.GetRequiredService<ReadOnlyCommandProbe>().Should().NotBeNull();
+        provider.GetRequiredService<Api.LLM.QueryServices.Nodes.LlmProviderDeclaration>().Should().NotBeNull();
+        provider.GetRequiredService<AgentRoleDeclaration>().Should().NotBeNull();
+        provider.GetRequiredService<IChatPreprocessor>().Should().NotBeNull();
+
+        services.Should().Contain(d => d.ServiceType.Name == "NodeProfileResolver");
+        services.Should().Contain(d => d.ServiceType.Name == "INodeRegistry");
+        services.Should().Contain(d => d.ServiceType.Name == "ChatContextOptions");
+    }
 }

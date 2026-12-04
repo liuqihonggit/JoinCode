@@ -64,3 +64,21 @@ parts:
     factory: Core.DependencyInjection.CoreParts.CreateFileOperationConfig
   - id: service/ShellExecutionConfig
     factory: Core.DependencyInjection.CoreParts.CreateShellExecutionConfig
+  # 装配层工厂零件（ADR 0183 批次⑧）— 只依赖容器，行为与原先手写 lambda 等价。
+  - id: service/IOptions<QueryEngineConfig>
+    factory: Core.DependencyInjection.CoreParts.CreateQueryEngineOptions
+  - id: service/ReadOnlyCommandProbe
+    factory: Core.DependencyInjection.CoreParts.CreateReadOnlyCommandProbe
+  - id: service/NodeProfileResolver
+    factory: Core.DependencyInjection.CoreParts.CreateNodeProfileResolver
+  - id: service/INodeRegistry
+    factory: Core.DependencyInjection.CoreParts.CreateNodeRegistry
+  - id: service/LlmProviderDeclaration
+    factory: Core.DependencyInjection.CoreParts.CreateLlmProviderDeclaration
+  - id: service/AgentRoleDeclaration
+    factory: Core.DependencyInjection.CoreParts.CreateAgentRoleDeclaration
+  # Brain 管道（ADR 0183 批次⑧）
+  - id: service/ChatContextOptions
+    factory: Core.DependencyInjection.BrainParts.CreateChatContextOptions
+  - id: service/IChatPreprocessor
+    factory: Core.DependencyInjection.BrainParts.CreateDeferredChatPreprocessor

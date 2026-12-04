@@ -81,6 +81,27 @@ public sealed class MemoryScannerTests {
         result.Should().Contain(m => m.Type == MemoryType.Reference);
     }
 
+    /// <summary>
+    /// 回归：用户记忆目录下有 AssistantDailyLog 写的 daily-logs/{date}.json（{date,entries}），
+    /// 每次启动都被当 MemoryEntry 解析并以 Warning + 异常栈刷屏。外来 schema 必须静默跳过。
+    /// </summary>
+    [Fact]
+    public async Task ScanDirectoryAsync_ForeignSchemaFile_IsSkippedWithoutWarning() {
+        var logger = new Mock<ILogger<MemoryScanner>>();
+        await using var sut = new MemoryScanner(_fs, _pathsMock.Object, logger.Object);
+        var entry = MemoryEntry.Create(MemoryType.User, "real memory", now: DateTime.UtcNow) with { Id = "u1" };
+        await _fs.WriteAllText("/mem/user/u1.json", MemoryJson(entry));
+        await _fs.WriteAllText("/mem/user/daily-logs/2026-12-05.json",
+            """{"date":"2026-12-05","entries":[{"timestamp":"2026-12-05T00:00:00Z","content":"x","category":3}]}""");
+
+        var result = await sut.ScanDirectoryAsync("/mem/user").ConfigureAwait(true);
+
+        result.Should().ContainSingle(m => m.Id == "u1");
+        logger.Verify(l => l.Log(
+            LogLevel.Warning, It.IsAny<EventId>(), It.Is<It.IsAnyType>((_, _) => true), It.IsAny<Exception?>(),
+            It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Never);
+    }
+
     [Fact]
     public async Task BuildIndex_GroupsByTypeTagAndSource() {
         await using var sut = CreateSut();

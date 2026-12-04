@@ -95,6 +95,10 @@ public sealed partial class MemoryScanner : ServiceEntity, IMemoryScanner {
                 if (memory != null) {
                     memories.Add(memory);
                 }
+            } catch (JsonException) {
+                // 记忆目录树里还有别的写入方（AssistantDailyLog 的 daily-logs 是 {date,entries}），
+                // schema 不是 MemoryEntry 的文件属于「不是记忆」而非损坏，降级为 Debug，不向用户刷异常栈。
+                _logger?.LogDebug("Skipped non-memory JSON file: {File}", file);
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, "Failed to load memory from {File}", file);
             }

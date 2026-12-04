@@ -124,6 +124,17 @@ function Invoke-BuildTarget {
     $log = Join-Path $env:TEMP ("jcc_build_" + [guid]::NewGuid().ToString("N") + ".log")
     & $script:dotnetExe @buildArgs 2>&1 | Tee-Object -FilePath $log | Out-Null
     $code = $LASTEXITCODE
+
+    # NETSDK1004「缺少 project.assets.json」= 只是没 restore 过(--no-restore / 新加项目),
+    # 不是编译错误。旧行为: 整仓 20+ 项目一起红、刷 30 行报错、Deploy 中途退出把 dev/ 留成半残。
+    # 现在: 检测到就自动 restore 一次再重试,不让「没还原」冒充「代码坏了」。
+    if ($code -ne 0 -and (Select-String -Path $log -Pattern "NETSDK1004" -Quiet)) {
+        Write-Host "    检测到 NETSDK1004(缺 project.assets.json),自动 restore 后重试一次..." -ForegroundColor Yellow
+        & $script:dotnetExe restore $Target --nologo -v q 2>&1 | Out-Null
+        & $script:dotnetExe @buildArgs 2>&1 | Tee-Object -FilePath $log | Out-Null
+        $code = $LASTEXITCODE
+    }
+
     if ($code -ne 0) {
         $errors = @(Select-String -Path $log -Pattern "error" | Select-Object -First 30)
         if ($errors.Count -eq 0) {
@@ -174,6 +185,9 @@ if ($Changed) {
 # 遗漏会放过跨域契约漂移：TASK099 B7 实测 GoalEngine/INodeRegistry 成员变更只被 UI 域编译暴露）
 if ($Domains -eq "") {
     $fullTargets = @(
+        # 工具节点(13 组 exe)以 Analyzer 形式引用 CliPermission.Analyzer,但它不在 JoinCode.slnx 里,
+        # 干净树上先编一遍,否则装配工具节点时 CS0006「找不到 CliPermission.Analyzer.dll」整组失败。
+        @{ Domain = "generators"; Target = "modules/generators/cli_permission_analyzer/CliPermission.Analyzer.csproj"; Extra = @() },
         @{ Domain = "solution";   Target = "build/sln/JoinCode.slnx"; Extra = @("--no-restore") },
         @{ Domain = "native_tui"; Target = "native_tui/native_tui.slnx"; Extra = @() },
         @{ Domain = "native_gui"; Target = "native_gui/tests/native_gui.core.tests/NativeGui.Core.Tests.csproj"; Extra = @() },

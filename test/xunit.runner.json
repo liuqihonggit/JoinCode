@@ -1,7 +1,7 @@
 {
   "parallelizeAssembly": true,
   "parallelizeTestCollections": true,
-  "maxParallelThreads": 2,
+  "maxParallelThreads": 8,
   "longRunningTestSeconds": 10,
   "stopOnFail": false,
   "diagnosticMessages": false,

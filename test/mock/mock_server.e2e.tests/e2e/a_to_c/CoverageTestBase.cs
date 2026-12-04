@@ -61,7 +61,23 @@ public abstract class CoverageTestBase : IAsyncLifetime {
     }
 
     private async Task RunScriptWithRetryAsync(ConversationScript script, VendorKind provider, int maxAttempts) {
+        // 重试预算是硬约束: 16 次 × 每次 60s 超时 = 单测最坏 16 分钟。
+        // 管线挂死那个故障(EF003 "Pipeline did not produce result")恰好走超时分支,
+        // 于是每个测试都吃满 16 次重试,整套 E2E 从分钟级变成小时级 —— 16 核只有 1 核在跑。
+        // 这里保留"重试 16 次"的规范语义,但加两道闸:
+        //   闸1: 总墙钟预算(默认 180s,可用 JCC_E2E_RETRY_BUDGET_SECONDS 调)
+        //   闸2: 连续 DeterministicFailureStreak 次失败签名完全相同 → 判定确定性故障,立即失败
+        var budget = ResolveRetryBudget();
+        var startedAt = Stopwatch.StartNew();
+        var lastSignature = string.Empty;
+        var streak = 0;
+
         for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+            if (attempt > 1 && startedAt.Elapsed >= budget) {
+                throw new TimeoutException(
+                    $"[GEN035] 重试预算耗尽({budget.TotalSeconds:F0}s/{attempt - 1}次尝试): {script.Name} (provider={provider})，最后一次失败: {lastSignature}");
+            }
+
             var sw = Stopwatch.StartNew();
             var runner = new DualRoleConversationRunner(
                 LoggerFactory.CreateLogger<DualRoleConversationRunner>(), sharedFixture: SharedFixture);
@@ -77,7 +93,15 @@ public abstract class CoverageTestBase : IAsyncLifetime {
                 if (result.AllPassed)
                     return;
 
+                var signature = BuildFailureSignature(result);
+                streak = signature == lastSignature ? streak + 1 : 1;
+                lastSignature = signature;
+
                 if (attempt < maxAttempts) {
+                    if (streak >= DeterministicFailureStreak) {
+                        throw new InvalidOperationException(
+                            $"[GEN045] 连续 {streak} 次失败完全一致,判定为确定性故障,不再重试: {script.Name} (provider={provider})。失败: {FormatFailures(result)}");
+                    }
                     Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试失败，自动重试: {script.Name} (provider={provider})");
                     await Task.Delay(RetryInterval).ConfigureAwait(true);
                     continue;
@@ -88,6 +112,12 @@ public abstract class CoverageTestBase : IAsyncLifetime {
             } catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested) {
                 sw.Stop();
                 if (attempt < maxAttempts) {
+                    streak = lastSignature == "timeout>60s" ? streak + 1 : 1;
+                    lastSignature = "timeout>60s";
+                    if (streak >= DeterministicFailureStreak) {
+                        throw new TimeoutException(
+                            $"[GEN035] 连续 {streak} 次超时(>60s),判定为确定性挂起,不再重试: {script.Name} (provider={provider})");
+                    }
                     Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试超时(>60s)，自动重试: {script.Name} (provider={provider})");
                     await Task.Delay(RetryInterval).ConfigureAwait(true);
                     continue;
@@ -100,6 +130,12 @@ public abstract class CoverageTestBase : IAsyncLifetime {
                 continue;
             } catch (TimeoutException ex) when (attempt < maxAttempts) {
                 sw.Stop();
+                streak = lastSignature == "timeout" ? streak + 1 : 1;
+                lastSignature = "timeout";
+                if (streak >= DeterministicFailureStreak) {
+                    throw new TimeoutException(
+                        $"[GEN035] 连续 {streak} 次超时,判定为确定性故障,不再重试: {script.Name} (provider={provider})，原因: {ex.Message}");
+                }
                 Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试超时，自动重试: {script.Name} (provider={provider})，原因: {ex.Message}");
                 await Task.Delay(RetryInterval).ConfigureAwait(true);
                 continue;
@@ -112,6 +148,26 @@ public abstract class CoverageTestBase : IAsyncLifetime {
                 await runner.DisposeAsync().ConfigureAwait(true);
             }
         }
+    }
+
+    /// <summary>连续多少次"失败签名完全相同"就判定确定性故障 — 3 次足够区分抖动与必现</summary>
+    private const int DeterministicFailureStreak = 3;
+
+    /// <summary>重试总预算 — 默认 180s,CI 可用 JCC_E2E_RETRY_BUDGET_SECONDS 覆盖</summary>
+    private static TimeSpan ResolveRetryBudget() {
+        var env = Environment.GetEnvironmentVariable("JCC_E2E_RETRY_BUDGET_SECONDS");
+        return int.TryParse(env, out var seconds) && seconds > 0
+            ? TimeSpan.FromSeconds(seconds)
+            : TimeSpan.FromSeconds(180);
+    }
+
+    /// <summary>失败签名 — 断言失败取(类型|期望|描述),用于识别"每次挂得一模一样"的确定性故障</summary>
+    private static string BuildFailureSignature(ConversationResult result) {
+        var failed = result.AssertResults.Where(a => !a.IsPassed)
+            .Select(a => $"{a.Type}|{a.Expected}|{a.Description}")
+            .OrderBy(s => s, StringComparer.Ordinal);
+        var signature = string.Join(";", failed);
+        return signature.Length == 0 ? "empty-failure" : signature;
     }
 
     /// <summary>仅重试已知的进程无输出或就绪超时，配置与脚本错误保持立即失败。</summary>

@@ -219,8 +219,15 @@ public static class MissingCoverageScripts {
     // ============================================================
     // Agent spawn with worktree isolation
     // ============================================================
+    /// <summary>
+    /// worktree 隔离测试的工作目录 — 测试类指向临时 git 仓库，
+    /// 避免 agent worktree 在主仓库创建 worktree-agent-* 分支。
+    /// </summary>
+    internal static string? WorktreeIsolationDirectory { get; set; }
+
     public static ConversationScript AgentWorktreeIsolation => new() {
         Name = "Agent工具调用（worktree隔离）",
+        WorkingDirectory = WorktreeIsolationDirectory,
         Turns =
         [
             new ConversationTurn

@@ -12,16 +12,17 @@ env:
   JCC_ALLOW_DIRECT_FALLBACK: 1
 
 jobs:
-  # 全部 mock-server E2E 收进一个 job，内部「一个测试类一个进程」4 路并发。
-  # 为什么不按主题拆成 8 个 job：每个 job 都要 checkout + setup + 下载 86MB e2e-exes +
-  # 编译测试程序集，固定开销 ≈77s —— 8 份就是 10 分钟机时，还占满并发槽让别的 job 排队；
-  # 而 dotnet test 单进程只用一个核，8 个 job 里其实同时只有 8 个核在等 IO。
-  # 收成一个 job 后墙钟从「6 个 job × ~250s」降到「1 个 job ~200s」。
-  # 用例集合与拆分前完全一致（26 个测试类，全部原先就在 CI 里跑），不悄悄扩面。
-  e2e:
-    name: E2E - Mock Server (sharded)
+  # Mock-server E2E 按实测 wall-clock 拆 3 个 job。单 job 实测：setup 31s + build 115s +
+  # tests 273s（26 个 filter 在 4 路上平均排满）；拆成 3 个 job 后每个 job 的 filter 组合
+  # 经 TRX 实测耗时贪心分桶（每桶 4 路模拟 makespan 95~104s），预期墙钟 ≈146+104 ≈ 250s。
+  # 为什么不拆更多：单 filter 最长的 MultiProviderE2ETests 实测 100s，3 个 job 已贴近该下限；
+  # 再拆只是重复 setup+build 机时，不降低最长桶。
+  # 注：每个 job 各编译一次测试程序集是有意为之 — 复用 artifact 需要串行 build job，
+  # 反而把 115s 加到关键路径；并行重复构建换取墙钟。
+  e2e-mock-a:
+    name: E2E - Mock Server A (Conversations/Providers)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -38,19 +39,94 @@ jobs:
         run: >
           bash non_deliverables_tools/scripts/ci-test-shards.sh class 4
           test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          DualRoleConversationTestsA DualRoleConversationTestsB ChatCommandBasicCoverageTests ChatCommandExtendedCoverageTests
-          MultiProviderE2ETests AnthropicDeepCoverageE2ETests ConcurrentRequestE2ETests ClusterE2ETests
-          FileToolCoverageTests SearchToolCoverageTests ShellGitToolCoverageTests ExtendedToolCoverageTests AstIntegrationTests
-          AgentToolCoverageTests BatchToolCoverageTests TaskToolCoverageTests SubAgentEventStreamE2ETests SubAgentEventMainAgentPathE2ETests ToolTaskVisibilityE2ETests
-          ChatCommandCodeCoverageTests ChatCommandAuthExportCoverageTests ApiErrorRecoveryE2ETests StreamInterruptionE2ETests PermissionDenialE2ETests StreamingIncrementalE2ETests
-          McpIntegrationTests McpProtocolE2ETests
+          ChatCommandCodeCoverageTests ChatCommandExtendedCoverageTests DualRoleConversationTestsB MultiProviderE2ETests
       - name: Upload Test Results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results
+          name: e2e-results-mock-a
           path: '**/*.trx'
           retention-days: 7
+
+  e2e-mock-b:
+    name: E2E - Mock Server B (ChatCmd/SubAgent/Protocol)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-test-env
+        with:
+          build-e2e-exes: true
+      - name: Build E2E test assembly
+        run: >
+          dotnet build test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
+          -c Debug --nologo -m
+          -p:UsePackedComponents=true
+          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+      - name: E2E Tests (sharded)
+        run: >
+          bash non_deliverables_tools/scripts/ci-test-shards.sh class 4
+          test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
+          McpProtocolE2ETests SubAgentEventMainAgentPathE2ETests ChatCommandBasicCoverageTests DualRoleConversationTestsA ChatCommandAuthExportCoverageTests
+          PermissionDenialE2ETests SearchToolCoverageTests AstIntegrationTests McpIntegrationTests ShellGitToolCoverageTests
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results-mock-b
+          path: '**/*.trx'
+          retention-days: 7
+
+  e2e-mock-c:
+    name: E2E - Mock Server C (Tools/Errors)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-test-env
+        with:
+          build-e2e-exes: true
+      - name: Build E2E test assembly
+        run: >
+          dotnet build test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
+          -c Debug --nologo -m
+          -p:UsePackedComponents=true
+          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+      - name: E2E Tests (sharded)
+        run: >
+          bash non_deliverables_tools/scripts/ci-test-shards.sh class 4
+          test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
+          ApiErrorRecoveryE2ETests ToolTaskVisibilityE2ETests TaskToolCoverageTests AnthropicDeepCoverageE2ETests StreamInterruptionE2ETests
+          AgentToolCoverageTests BatchToolCoverageTests FileToolCoverageTests ExtendedToolCoverageTests StreamingIncrementalE2ETests
+          ClusterE2ETests SubAgentEventStreamE2ETests ConcurrentRequestE2ETests
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results-mock-c
+          path: '**/*.trx'
+          retention-days: 7
+
+  # 聚合闸门 — 保留原 job 名，兼容 main 分支保护里按名称匹配的必需状态检查。
+  # 三个分片任一失败则本 job 失败；全绿时向分支保护报告 success。
+  e2e-mock-gate:
+    name: E2E - Mock Server (sharded)
+    needs: [e2e-mock-a, e2e-mock-b, e2e-mock-c]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify all shards passed
+        run: |
+          echo "A=${{ needs.e2e-mock-a.result }} B=${{ needs.e2e-mock-b.result }} C=${{ needs.e2e-mock-c.result }}"
+          if [ "${{ needs.e2e-mock-a.result }}" != "success" ] || \
+             [ "${{ needs.e2e-mock-b.result }}" != "success" ] || \
+             [ "${{ needs.e2e-mock-c.result }}" != "success" ]; then
+            echo "::error::One or more Mock Server E2E shards failed"
+            exit 1
+          fi
+          echo "All Mock Server E2E shards passed"
 
   e2e-sync:
     name: E2E - Sync Integration

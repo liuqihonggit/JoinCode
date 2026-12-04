@@ -1,6 +1,6 @@
 # ADR 0181 — 手写 DI 的保留边界：清单只声明类型装配
 
-- 状态：proposed
+- 状态：accepted（2026-12-04 落地：6 处迁移 + 5 处口径修正，台账 153 → 142，`Run-Acceptance` PASS=42 FAIL=0）
 - 日期：2026-12-04
 - 关联：[0180](0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）· [0179](0179-service-partid-single-source.md)（服务 partId 单一规则）
 - 前置：`docs/proposed/task/交接-服务装配迁移剩余任务.md` 第六节（144 处工厂委托待决策）
@@ -88,3 +88,16 @@ ADR 0180 把「实现类型 → 服务类型 + 生命周期 + 场景」收进 `r
 - `Verify-PartCatalog.py` / `Verify-ServiceClassification.py` / `Scan-ManualServiceRegistrations.py` 全绿；
 - 台账 `total` 153 → 142（§2 第 1、2 类合计 11 处）；
 - `Run-Acceptance.ps1` PASS 数与迁移前一致（不允许回退）。
+
+## 7. 落地记录（2026-12-04）
+
+| 判据 | 实测 |
+|---|---|
+| CLI 编译 | `0 个警告 0 个错误` |
+| Dream 全量重建 | `0 个警告 0 个错误`（生成器重扫 dream.yaml） |
+| 真机 `jcc -p hi` | `exit=10`（dummy key，401 属预期） |
+| `--dump-nodes --json` | `services=855`（IKvStore / VcrOptions 进入零件目录） |
+| `Verify-PartCatalog.py` | `[OK] 零件目录一致: nodes=258 services=855 consumers=120` |
+| `Verify-ServiceClassification.py` | `typed=960 serviceIds=592 baseline=960` |
+| `Scan-ManualServiceRegistrations.py` | `合计: 142 处 / 台账登记 142 处` |
+| `Run-Acceptance.ps1 -NoGif` | `PASS=42 FAIL=0 SKIP=0`（与迁移前一致） |

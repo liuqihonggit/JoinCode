@@ -3,7 +3,7 @@ namespace MockServer.E2E.Tests;
 /// <summary>
 /// /falv 结构化推理 E2E 覆盖测试 — 假定/裁决/预算/续费/证据链
 /// </summary>
-[Collection("MockServerShared")]
+[Collection("MockServerShared6")]
 public sealed class FalvCoverageTests : CoverageTestBase {
     public FalvCoverageTests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 

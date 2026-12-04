@@ -1,0 +1,36 @@
+# E2E 专用插件清单 — 通过 JCC_PLUGINS_FILE 覆盖内嵌版本。
+# 与 resources/composition/plugins.yaml 的唯一差异：
+#   dream / code-index 改为 load: ondemand。
+# 原因：这两个可选插件在并行 E2E 的 Windows 慢机器上会触发 PluginManager Actor Ask
+# 10s 超时，导致 McpPluginBootstrap 的工具列表就绪被拖到 20s 后；bridge_serve 多轮用例
+# 在前几轮撞上「工具描述两阶段加载」空窗，产生「模型返回空回复」并把 MockServer 脚本轮次错位。
+# 大部分 E2E 用例并不消费这两个插件（AST 用例验证的是内置 CodeIndexService，不是该插件），
+# 因此按需加载即可，既保持清单校验闭合，又消除启动期噪声。
+schema: 1
+plugins:
+  - id: telemetry
+    type: Core.Telemetry.TelemetryPlugin
+    required: true
+    load: background
+  - id: agent-roles
+    type: Core.Agents.AgentRolesPlugin
+    required: true
+    load: background
+  - id: llm-providers
+    type: JoinCode.Llm.Plugins.LlmProvidersPlugin
+    required: true
+    load: background
+  - id: mcp-init
+    type: JoinCode.Mcp.Plugins.McpInitPlugin
+    required: true
+    load: background
+  - id: dream
+    type: JoinCode.Dream.DreamPlugin
+    capability: dream
+    required: false
+    load: ondemand
+  - id: code-index
+    type: JoinCode.CodeIndex.CSharpLanguagePlugin
+    capability: code-index
+    required: false
+    load: ondemand

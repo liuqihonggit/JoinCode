@@ -1,7 +1,7 @@
 namespace MockServer.E2E.Tests;
 
 [Trait("Category", "Integration")]
-[Collection("MockServerShared")]
+[Collection("MockServerShared6")]
 public sealed class ApiErrorRecoveryE2ETests : CoverageTestBase {
     public ApiErrorRecoveryE2ETests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 
@@ -32,7 +32,7 @@ public sealed class ApiErrorRecoveryE2ETests : CoverageTestBase {
 }
 
 [Trait("Category", "Integration")]
-[Collection("MockServerShared")]
+[Collection("MockServerShared6")]
 public sealed class StreamInterruptionE2ETests : CoverageTestBase {
     public StreamInterruptionE2ETests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 
@@ -53,7 +53,7 @@ public sealed class StreamInterruptionE2ETests : CoverageTestBase {
 }
 
 [Trait("Category", "Integration")]
-[Collection("MockServerShared")]
+[Collection("MockServerShared6")]
 public sealed class PermissionDenialE2ETests : CoverageTestBase {
     public PermissionDenialE2ETests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 
@@ -183,7 +183,7 @@ public sealed class AnthropicDeepCoverageE2ETests : IAsyncLifetime {
 }
 
 [Trait("Category", "Integration")]
-[Collection("MockServerShared")]
+[Collection("MockServerShared6")]
 public sealed class McpProtocolE2ETests : CoverageTestBase {
     public McpProtocolE2ETests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 
@@ -204,7 +204,7 @@ public sealed class McpProtocolE2ETests : CoverageTestBase {
 }
 
 [Trait("Category", "Integration")]
-[Collection("MockServerShared")]
+[Collection("MockServerShared6")]
 public sealed class ConcurrentRequestE2ETests : CoverageTestBase {
     public ConcurrentRequestE2ETests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 

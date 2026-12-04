@@ -13,7 +13,7 @@ namespace MockServer.E2E.Tests;
 /// </para>
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection("MockServerShared")]
+[Collection("MockServerShared8")]
 [SuppressMessage("FileSystemAbstraction", "JCC9001", Justification = "E2E 限流测试需写入临时 profile 目录（JCC_PROFILE_DIR 外部覆盖）并清理")]
 public sealed class Wq01Tests : CoverageTestBase {
     /// <summary>单次尝试上限 — 与 CoverageTestBase 的 flaky 重试口径一致，但按次采样请求计数。</summary>

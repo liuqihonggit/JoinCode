@@ -4,7 +4,7 @@
 namespace MockServer.E2E.Tests;
 
 [Trait("Category", "Integration")]
-[Collection("MockServerShared")]
+[Collection("MockServerShared4")]
 public sealed class StreamingConcurrentToolE2ETests : CoverageTestBase {
     public StreamingConcurrentToolE2ETests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 

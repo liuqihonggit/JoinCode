@@ -94,10 +94,10 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
             }
 
             if (result is null) {
-                return;
-            }
-
-            switch (result.Terminal) {
+                // 超预算/无结果必须放行旧链路：此前直接 return 会让本回合零事件产出，
+                // SessionController 判定「模型返回空回复」，多轮 bridge 还会导致后续轮次错位。
+                Diag.WriteLine("[DTOT-TIMEOUT] 前置检查未产出结果 → 放行旧链路");
+            } else switch (result.Terminal) {
                 case DToTTerminal.Suspended:
                     store.Save(result.Snapshot);
                     Diag.WriteLine($"[DTOT-S3] 追问已输出，本轮结束（停在 {result.SuspendNodeId}）");

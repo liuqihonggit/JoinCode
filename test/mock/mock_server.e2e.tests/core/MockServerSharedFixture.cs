@@ -48,6 +48,10 @@ public sealed class MockServerSharedFixture : IAsyncLifetime {
 
         _onOutput = (_, e) => {
             if (string.IsNullOrEmpty(e.Data)) return;
+            // 诊断开关：JCC_E2E_MOCK_LOG=1 时把 MockServer 的请求/脚本替换日志转发到测试输出，
+            // 用于定位「MockServer 脚本轮次与 jcc 请求错位」类问题。默认关闭避免日志膨胀。
+            if (Environment.GetEnvironmentVariable("JCC_E2E_MOCK_LOG") == "1")
+                Console.WriteLine($"[MockServer:OUT] {e.Data}");
             var idx = e.Data.IndexOf(readyMarker, StringComparison.OrdinalIgnoreCase);
             if (idx >= 0) {
                 var urlPart = e.Data[(idx + readyMarker.Length)..].Trim();
@@ -161,8 +165,53 @@ public sealed class MockServerSharedFixture : IAsyncLifetime {
 }
 
 /// <summary>
-/// xUnit 集合定义 — 关联 "MockServerShared" 集合与 MockServerSharedFixture。
-/// 所有标记 [Collection("MockServerShared")] 的测试类共享同一个 MockServer 进程。
+/// xUnit 集合定义 — 每个 Collection 拥有独立的 MockServerSharedFixture 实例（独立进程/端口）。
+/// <para>
+/// xUnit 的并行单位是 Collection：同一 Collection 内的测试类严格串行。
+/// 全量 E2E 曾有 300+ 用例挤在单个 Collection 里串行执行，单次全量需要数十分钟。
+/// 按用例量拆成多个 Collection 后，xUnit 可在 maxParallelThreads 范围内并行调度，
+/// 每个 Collection 各自启动一个 MockServer 进程（端口 0 自动分配），脚本状态互不干扰。
+/// </para>
 /// </summary>
 [CollectionDefinition("MockServerShared")]
 public sealed class MockServerSharedCollection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 2 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared2")]
+public sealed class MockServerShared2Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 3 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared3")]
+public sealed class MockServerShared3Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 4 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared4")]
+public sealed class MockServerShared4Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 5 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared5")]
+public sealed class MockServerShared5Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 6 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared6")]
+public sealed class MockServerShared6Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 7 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared7")]
+public sealed class MockServerShared7Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 8 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared8")]
+public sealed class MockServerShared8Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>
+/// 子代理事件集合 — 组内串行、与其他 Collection 并行。
+/// <para>
+/// 该集合的测试在进程内创建 GUI 引擎会话并修改进程级环境变量，组内必须串行；
+/// 但每个用例的 EnvVarScope 已补齐 JCC_SKIP_* / JCC_APP_DATA_FOLDER / JCC_PLUGINS_FILE，
+/// 子进程 E2E 的 JccEnvBuilder 又逐项显式覆盖同名变量，因此与其他 Collection 并行不再相互污染。
+/// 原 DisableParallelization=true 让 46s 的子代理用例成为全量套件的独占尾巴，现放开。
+/// </para>
+/// </summary>
+[CollectionDefinition("SubAgentEventSerial")]
+public sealed class SubAgentEventSerialCollection { }

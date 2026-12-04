@@ -251,7 +251,7 @@ internal sealed class DownloadSession : IDownloadSession {
             return false;
 
         var length = probe.ContentLength.Value;
-        _chunks = [.. ChunkPlanner.Plan(length, _options.MaxThreads, _options.ChunkSize)];
+        _chunks = [.. ChunkPlanner.Plan(length, _options.MaxThreads, _options.ChunkSize, _options.MinChunkSize)];
         return true;
     }
 

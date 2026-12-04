@@ -87,6 +87,71 @@ internal static class GhSubCommand {
 
     private static async Task<int> InvokeAndOutputAsync(
         string toolName, Dictionary<string, string> bound, bool json, bool noCache, CancellationToken ct) {
+        // 慢操作心跳:日志下载实测 8~40s,期间 stdout/stderr 全静默,人容易以为挂死。
+        using var heartbeat = StartHeartbeat();
+        try {
+            return await InvokeAndOutputCoreAsync(toolName, bound, json, noCache, ct).ConfigureAwait(false);
+        } finally {
+            // LSM 缓存的写只有在关闭时才落盘;不关就等于没有缓存 ——
+            // 每跑一次 gh run view 都重新下载整份 job 日志(实测 18~30s,缓存 100% miss)。
+            GhHost.Shutdown();
+        }
+    }
+
+    /// <summary>
+    /// 慢操作心跳 — 每 2 秒在 stderr 报一次"执行中",只写错误流,不污染 stdout 数据。
+    /// <para>交互终端用 \r 原地覆盖成一行;重定向场景(agent/管道/CI)默认静默,
+    /// 需要时用 <c>JCC_GH_PROGRESS=1</c> 打开逐行输出。</para>
+    /// <para>短命令(缓存命中约 94ms)在第一个 2 秒周期前就结束,不会输出任何内容。</para>
+    /// </summary>
+    private static IDisposable? StartHeartbeat() {
+        var interactive = !Console.IsErrorRedirected;
+        var forced = string.Equals(Environment.GetEnvironmentVariable("JCC_GH_PROGRESS"), "1", StringComparison.Ordinal);
+        if (!interactive && !forced) return null;
+
+        var cts = new CancellationTokenSource();
+        var started = Stopwatch.GetTimestamp();
+        var inline = interactive;
+
+        _ = Task.Run(async () => {
+            var printed = false;
+            try {
+                while (true) {
+                    await Task.Delay(TimeSpan.FromSeconds(2), cts.Token).ConfigureAwait(false);
+                    var seconds = (Stopwatch.GetTimestamp() - started) / (double)Stopwatch.Frequency;
+                    var message = $"[gh] 执行中... {seconds:F0}s";
+                    if (inline) Console.Error.Write($"\r{message}   ");
+                    else Console.Error.WriteLine(message);
+                    printed = true;
+                }
+            } catch (OperationCanceledException) {
+                // 正常结束
+            } finally {
+                // 清掉原地刷新的那行,让后续输出从行首开始
+                if (inline && printed) Console.Error.Write('\r' + new string(' ', 40) + '\r');
+            }
+        }, CancellationToken.None);
+
+        return new HeartbeatScope(cts);
+    }
+
+    /// <summary>心跳作用域 — 释放即停止计时,幂等</summary>
+    private sealed class HeartbeatScope(CancellationTokenSource cts) : IDisposable {
+        private int _disposed;
+
+        public void Dispose() {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            try {
+                cts.Cancel();
+            } catch (ObjectDisposedException) {
+                // 已释放
+            }
+            cts.Dispose();
+        }
+    }
+
+    private static async Task<int> InvokeAndOutputCoreAsync(
+        string toolName, Dictionary<string, string> bound, bool json, bool noCache, CancellationToken ct) {
         // delegate exe 可被 agent shell 直接执行，绕过 jcc-tool-github 的组策略；
         // 镜像已内嵌 github 策略，缺会话即 fail-closed（人工调度请走 jcc gh，由父进程签发会话）。
         var authorization = await CliGroupToolAuthorization
@@ -101,7 +166,14 @@ internal static class GhSubCommand {
             return 126;
         }
 
-        var tracker = new GhTimingTracker { CacheDisabled = noCache };
+        var tracker = new GhTimingTracker {
+            CacheDisabled = noCache,
+            // 只有真的传了 --refresh 才在 <gh-meta> 里标注；没传时保持 null。
+            // 此前 Format() 把 "refresh=true" 写死，缓存已命中的读也标"强制刷新"，会误导排查。
+            ForcedRefresh = bound.TryGetValue("refresh", out var refreshRaw)
+                ? string.Equals(refreshRaw, "true", StringComparison.OrdinalIgnoreCase)
+                : null,
+        };
         var prevTimer = GhTimingTracker.CurrentTimer.Value;
         GhTimingTracker.CurrentTimer.Value = tracker;
         ToolResult? result;

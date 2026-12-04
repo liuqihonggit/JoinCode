@@ -13,6 +13,11 @@ public sealed class GhTimingTracker {
     /// <summary>禁用缓存 — --no-cache 时设为 true,CacheGitHubApiClient 检查此标志跳过缓存</summary>
     public bool CacheDisabled { get; set; }
 
+    /// <summary>本次调用是否真的传了 --refresh — null 表示未传(不显示该标记)</summary>
+    /// <para>此前 Format() 把 "refresh=true 强制刷新" 写死,导致没传 refresh 的调用也这么显示,
+    /// 让人误判缓存行为(实测缓存已命中的读仍标注"强制刷新")。</para>
+    public bool? ForcedRefresh { get; set; }
+
     private long _networkTicks;
     private long _lsmReadTicks;
     private long _lsmWriteTicks;
@@ -46,6 +51,7 @@ public sealed class GhTimingTracker {
         var writeMs = TicksToMs(_lsmWriteTicks);
         var parseMs = TicksToMs(_parseTicks);
         var cacheStatus = CacheDisabled ? "已禁用" : $"命中{_cacheHits} 未命中{_cacheMisses}";
-        return $"<gh-meta>⏱ {totalMs:F0}ms | 网络 {netMs:F0}ms | LSM读 {readMs:F0}ms | LSM写 {writeMs:F0}ms | 解析 {parseMs:F0}ms | 缓存 {cacheStatus} | refresh=true 强制刷新</gh-meta>";
+        var refreshNote = ForcedRefresh == true ? " | refresh=true 强制刷新" : string.Empty;
+        return $"<gh-meta>⏱ {totalMs:F0}ms | 网络 {netMs:F0}ms | LSM读 {readMs:F0}ms | LSM写 {writeMs:F0}ms | 解析 {parseMs:F0}ms | 缓存 {cacheStatus}{refreshNote}</gh-meta>";
     }
 }

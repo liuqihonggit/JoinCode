@@ -131,11 +131,39 @@ public sealed class ChunkPlannerTests {
             .WithMessage("*[DOWN004]*");
     }
 
-    // === 小文件:多线程也只产生少量分片 ===
+    // === 小文件:分片下限决定能否并发 ===
 
     [Fact]
-    public void Plan_SmallFile_MultiThread_FewChunks() {
+    public void Plan_SmallFile_DefaultMinChunkSize_OneChunk() {
         var chunks = ChunkPlanner.Plan(500 * 1024, maxThreads: 8);
-        chunks.Should().HaveCount(1, "500KB 小文件按 1MB 最小分片应只有 1 个分片");
+        chunks.Should().HaveCount(1, "默认 1MB 下限下,500KB 文件不足一片");
+    }
+
+    [Fact]
+    public void Plan_SmallFile_WithLowerMinChunkSize_ReallySplits() {
+        // 回归:CI job 日志常见几百 KB,曾因下限固定 1MB 导致"调大分片数"完全不并发。
+        var chunks = ChunkPlanner.Plan(500 * 1024, maxThreads: 8, minChunkSize: 32 * 1024);
+        chunks.Should().HaveCount(8, "下限降到 32KB 后 500KB 应该真正切成 8 片");
+        // autoSize = 500KB/8 = 64KB,高于 32KB 下限,故每片 64KB(最后一片含余数)
+        chunks.Should().OnlyContain(c => c.Length <= 64 * 1024);
+        // 覆盖完整且无重叠
+        chunks[0].Start.Should().Be(0);
+        chunks[^1].End.Should().Be(500 * 1024 - 1);
+        for (var i = 1; i < chunks.Count; i++)
+            chunks[i].Start.Should().Be(chunks[i - 1].End + 1);
+    }
+
+    [Fact]
+    public void Plan_TinyFile_WithLowMinChunkSize_StaysOneChunk() {
+        // 30KB 文件:32KB 下限 → 仍是一片,避免为一堆几十毫秒的小请求付固定开销
+        var chunks = ChunkPlanner.Plan(30 * 1024, maxThreads: 8, minChunkSize: 32 * 1024);
+        chunks.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public void Plan_MinChunkSizeLargerThanMax_DoesNotThrow() {
+        // 下限大于 16MB 上限时按上限处理,不应抛 ArgumentException
+        var chunks = ChunkPlanner.Plan(64 * OneMb, maxThreads: 4, minChunkSize: 32 * OneMb);
+        chunks.Should().HaveCount(4);
     }
 }

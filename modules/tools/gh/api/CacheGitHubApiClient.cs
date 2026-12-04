@@ -230,12 +230,16 @@ internal sealed class GhCacheService : IGhCacheService {
 
     /// <inheritdoc/>
     public async Task WriteApiAsync(string path, IReadOnlyDictionary<string, string>? query, string body, CancellationToken ct) {
-        if (_kvStore is null) return;
+        if (_kvStore is null) {
+            _logger?.LogWarning("gh 缓存未生效: IKvStore 为 null(path={Path}) — 本次结果不会落盘,下次仍要重新请求", path);
+            return;
+        }
         var ttl = GetApiTtl(path);
         var keyBytes = BuildApiCacheKey(path, query);
         try {
             var bytes = Encoding.UTF8.GetBytes(body);
             await _kvStore.PutWithTtlAsync(keyBytes, bytes, ttl, ct).ConfigureAwait(false);
+            _logger?.LogWarning("gh 缓存已写入 path={Path} bytes={Bytes}", path, bytes.Length);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "gh API 缓存写入失败 path={Path}", path);
         }

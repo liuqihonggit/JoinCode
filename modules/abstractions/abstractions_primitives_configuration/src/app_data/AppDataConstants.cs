@@ -287,7 +287,7 @@ public static class AppDataConstants {
     /// <summary>项目级转储目录: {cwd}/.jcc/dumps/</summary>
     public static string DumpsDirectory => _paths.DumpsDirectory;
 
-    /// <summary>项目级 GitHub API 缓存目录: {cwd}/.jcc/gh_cache/</summary>
+    /// <summary>用户级 GitHub API 缓存目录: ~/.jcc/gh_cache/（跨项目共享，缓存的是远端数据）</summary>
     public static string GhCacheDirectory => _paths.GhCacheDirectory;
 
     /// <summary>项目级反思记忆目录: {cwd}/.jcc/reflexion/</summary>

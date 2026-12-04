@@ -19,23 +19,6 @@ public sealed partial class ServiceRegistrationTest {
         descriptor!.Lifetime.Should().Be(Microsoft.Extensions.DependencyInjection.ServiceLifetime.Singleton, $"{typeof(TService).Name} 应为 Singleton");
     }
 
-    [Fact]
-    public void RegisterBridgeConfigExtraction_RegistersAllThreeConfigs() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterBridgeConfigExtraction(services);
-        ShouldHaveSingleton<BridgeConfig>(services);
-        ShouldHaveSingleton<SubAgentConcurrencyOptions>(services);
-        ShouldHaveSingleton<SubAgentLivenessOptions>(services);
-    }
-
-    [Fact]
-    public void RegisterBridgeConfigExtraction_DoesNotRegisterOtherBridgeServices() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterBridgeConfigExtraction(services);
-        services.Any(d => d.ServiceType == typeof(BridgeApiClient)).Should().BeFalse("不应注册 BridgeApiClient");
-        services.Any(d => d.ServiceType == typeof(TransportConfiguration)).Should().BeFalse("不应注册 TransportConfiguration");
-    }
-
     /// <summary>
     /// 两个维护后台服务已迁入 resources/composition/services/di.yaml（ADR 0180），
     /// RegisterSubAgentStallDefense 不再手写 AddHostedService。这里守它们仍实现 IHostedService
@@ -45,37 +28,6 @@ public sealed partial class ServiceRegistrationTest {
     public void StallDefenseServices_ImplementHostedService() {
         typeof(SubAgentStallDefenseHostedService).Should().BeAssignableTo<IHostedService>("应由清单按 hosted 发码");
         typeof(SessionToolMapMonitoringHostedService).Should().BeAssignableTo<IHostedService>("应由清单按 hosted 发码");
-    }
-
-    [Fact]
-    public void RegisterBridgeApiClientFactory_RegistersBridgeApiClientSingleton() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterBridgeApiClientFactory(services);
-        ShouldHaveSingleton<BridgeApiClient>(services);
-    }
-
-    [Fact]
-    public void RegisterBridgeApiClientFactory_UsesFactoryNotImplementationType() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterBridgeApiClientFactory(services);
-        var descriptor = services.First(d => d.ServiceType == typeof(BridgeApiClient));
-        descriptor.ImplementationFactory.Should().NotBeNull("应使用工厂注册（避免构造函数歧义）");
-        descriptor.ImplementationType.Should().BeNull("不应使用 ImplementationType 注册");
-    }
-
-    [Fact]
-    public void RegisterTransportConfiguration_RegistersTransportConfigurationSingleton() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterTransportConfiguration(services);
-        ShouldHaveSingleton<TransportConfiguration>(services);
-    }
-
-    [Fact]
-    public void RegisterTransportConfiguration_UsesFactory() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterTransportConfiguration(services);
-        var descriptor = services.First(d => d.ServiceType == typeof(TransportConfiguration));
-        descriptor.ImplementationFactory.Should().NotBeNull("应使用工厂注册（从 BridgeConfig 提取）");
     }
 
     [Fact]
@@ -113,15 +65,14 @@ public sealed partial class ServiceRegistrationTest {
         ShouldHaveSingleton<MiddlewarePipeline<BridgeRunContext>>(services);
     }
 
+    /// <summary>
+    /// BridgeConfig / SubAgent*Options / BridgeApiClient / TransportConfiguration 已迁入
+    /// services/*.yaml 的工厂零件声明（ADR 0182），由清单生成入口与运行期验收覆盖；这里只守管道组装。
+    /// </summary>
     [Fact]
-    public void AddBridgeServices_OrchestratesAllNineSubMethods() {
+    public void AddBridgeServices_OrchestratesPipelineRegistrations() {
         var services = CreateServices();
         CompositionServiceRegistration.AddBridgeServices(services);
-        ShouldHaveSingleton<BridgeConfig>(services);
-        ShouldHaveSingleton<SubAgentConcurrencyOptions>(services);
-        ShouldHaveSingleton<SubAgentLivenessOptions>(services);
-        ShouldHaveSingleton<BridgeApiClient>(services);
-        ShouldHaveSingleton<TransportConfiguration>(services);
         ShouldHaveSingleton<MiddlewarePipeline<V1BridgeInitContext>>(services);
         ShouldHaveSingleton<MiddlewarePipeline<V2BridgeInitContext>>(services);
         ShouldHaveSingleton<MiddlewarePipeline<HandleWorkContext>>(services);

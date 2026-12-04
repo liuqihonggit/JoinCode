@@ -102,6 +102,29 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 - `Verify-PartCatalog` / `Verify-ServiceClassification` / `Scan-ManualServiceRegistrations` 全绿；
 - `Run-Acceptance.ps1 -NoGif` PASS 数不回退。
 
-## 8. 落地记录
+## 8. 落地记录（2026-12-04）
 
-（实现完成后回填）
+| 批次 | 实际迁入 | 台账 |
+|---|---|---|
+| 机制 | `ServiceManifestYaml` 新增 `factory` / `instance`；生成器新增 `JCC4033–4035` 与表达式发码；`ServicePartsLoader` 白名单；`PartCatalogGenerator` 登记服务类型；`Verify-ServiceClassification.py` 把两者视为有效注册声明 | — |
+| ① | `pipelines.yaml` 5 个聊天中间件（场景 `pipelines`）+ `di.yaml` 的 AgentWaker 三身份 | 142 → 134 |
+| ② | `llm.yaml` 的 `SubAgentLivenessScanner` / `SubAgentActivator` / `ProgressiveCompactor`（工厂零件 `SubAgentStallDefenseParts`） | 134 → 131 |
+| ③ | `di.yaml` 的 `BridgeConfig` / `SubAgentConcurrencyOptions` / `SubAgentLivenessOptions` / `TransportConfiguration` / `IToolLifecycleKiller`；`bridge.yaml` 的 `BridgeApiClient`（工厂零件 `BridgeParts`） | 131 → 125 |
+
+验收证据：
+
+| 判据 | 实测 |
+|---|---|
+| 全仓编译 | `Build-AllDomains.ps1`：generators / solution / native_tui / native_gui 全部 `True`，末行「全部通过」 |
+| 真机 `jcc -p hi` | `exit=10`（dummy key，401 属预期），无 `No service for type` |
+| 真机 `jcc bridge_serve` | 输出 `session_info` 握手，`exit=0` |
+| 打点 | `JCC_DEBUGLOG=1` 下 `[STEP] SubAgentStallDefenseCoordinator 激活成功`（证明 3 个工厂零件被真实解析） |
+| `--dump-nodes --json` | `services=867` |
+| `Verify-PartCatalog.py` | `[OK] nodes=258 services=867 consumers=120` |
+| `Verify-ServiceClassification.py` | `[OK] typed=976 serviceIds=604 baseline=976` |
+| `Scan-ManualServiceRegistrations.py` | `合计: 125 处 / 台账登记 125 处` |
+| `Run-Acceptance.ps1 -NoGif` | `PASS=42 FAIL=0 SKIP=0` |
+| 单测 | `Composition.Tests` 1211 通过；`Pipelines.Tests` 相关 18 通过 |
+
+未验证路径：Bridge 配置链只在 `bridge_serve` 握手阶段被构造，未触发实际传输（需要 bridge 对端）；
+其注册表达式由生成器编译期展开并随 `Composition.Tests` 全量通过，但「解析后行为」留待 bridge 场景验收。

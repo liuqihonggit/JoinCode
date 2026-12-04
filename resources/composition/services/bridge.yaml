@@ -11,8 +11,9 @@
 schema: 1
 default: enabled
 parts:
+  # 两个公开构造函数 → 由工厂零件显式选 BridgeConfig 版（ADR 0182）
   - id: service/BridgeApiClient
-    type: Core.Bridge.BridgeApiClient
+    factory: Core.DependencyInjection.BridgeParts.CreateBridgeApiClient
   - id: service/BridgeApiOptions
     type: Core.Bridge.BridgeApiOptions
   - id: service/BridgeClient

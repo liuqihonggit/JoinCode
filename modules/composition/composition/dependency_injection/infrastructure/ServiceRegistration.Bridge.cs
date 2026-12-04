@@ -2,18 +2,17 @@ namespace Core.DependencyInjection;
 
 public static partial class ServiceRegistration {
     /// <summary>
-    /// 注册 Bridge 服务：BridgeConfig、TransportConfiguration、BridgeApiClient 工厂、
-    /// V1/V2 初始化管道、HandleWork 管道、Shutdown 管道、Run 管道等。
-    /// <para>大部分 Bridge 服务由清单声明驱动自动注册，本方法补充需从 WorkflowConfig 提取的配置和中间件管道组装。</para>
+    /// 注册 Bridge 的管道组装：V1/V2 初始化管道、HandleWork 管道、Shutdown 管道、Run 管道。
+    /// <para>
+    /// BridgeConfig / SubAgentConcurrencyOptions / SubAgentLivenessOptions / BridgeApiClient /
+    /// TransportConfiguration 已由 services/*.yaml 的工厂零件声明（ADR 0182）。
+    /// </para>
     /// <para>本方法为编排入口，具体注册逻辑拆分到 internal 子方法，便于确定性单元测试覆盖。</para>
     /// </summary>
     /// <param name="services">DI 容器。</param>
     /// <returns>已注册服务的 <see cref="IServiceCollection"/> 实例。</returns>
     public static IServiceCollection AddBridgeServices(this IServiceCollection services) {
-        RegisterBridgeConfigExtraction(services);
         RegisterSubAgentStallDefense(services);
-        RegisterBridgeApiClientFactory(services);
-        RegisterTransportConfiguration(services);
         RegisterV1BridgeInitPipeline(services);
         RegisterV2BridgeInitPipeline(services);
         RegisterHandleWorkPipeline(services);
@@ -23,70 +22,16 @@ public static partial class ServiceRegistration {
     }
 
     /// <summary>
-    /// 注册 BridgeConfig/SubAgentConcurrencyOptions/SubAgentLivenessOptions 配置提取 — 从 WorkflowConfig 提取，不能靠清单声明。
-    /// </summary>
-    /// <param name="services">DI 容器。</param>
-    internal static void RegisterBridgeConfigExtraction(IServiceCollection services) {
-        services.AddSingleton<BridgeConfig>(sp => {
-            var config = sp.GetRequiredService<WorkflowConfig>();
-            return config.Bridge;
-        });
-
-        services.AddSingleton<SubAgentConcurrencyOptions>(sp => {
-            var config = sp.GetRequiredService<WorkflowConfig>();
-            return config.SubAgentConcurrency;
-        });
-
-        services.AddSingleton<SubAgentLivenessOptions>(sp => {
-            var config = sp.GetRequiredService<WorkflowConfig>();
-            return config.SubAgentLiveness;
-        });
-    }
-
-    /// <summary>
     /// 注册子代理卡死防护纵深防御体系 L1-L4（ADR 0106）及其 HostedService。
     /// </summary>
     /// <param name="services">DI 容器。</param>
     internal static void RegisterSubAgentStallDefense(IServiceCollection services) {
         // 注册活跃运行时时钟（ADR 0177）— SessionToolMap 监控 tick 推进它，ToolTaskHost 复用同一实例展示活跃/挂起
         services.AddSingleton<IActiveRuntimeClock>(_ => new ActiveRuntimeClock());
-        // SessionToolMap 由 services/misc_services.yaml 注册；这里只补 IToolLifecycleKiller 别名
-        services.AddSingleton<IToolLifecycleKiller>(sp => sp.GetRequiredService<SessionToolMap>());
-        // IToolTimeoutNotifier 由 services/di.yaml 注册
+        // SessionToolMap / IToolLifecycleKiller 别名 / IToolTimeoutNotifier 均由 services/*.yaml 声明。
         // 唤醒器与唤醒目标注册表（ADR 0171）由 services/di.yaml 声明（同一实例三个身份）。
         services.AddSubAgentStallDefense();
         // 两个维护后台服务由 services/di.yaml 注册（id 短名 = 实现短名 → AddHostedService）
-    }
-
-    /// <summary>
-    /// 注册 BridgeApiClient 手动工厂 — 覆盖 由清单声明驱动注册。
-    /// <para>原因: BridgeApiClient 有两个 public 构造函数（HttpClient 版和 BridgeConfig 版），DI 容器无法选择导致歧义；工厂方法明确使用 BridgeConfig 版构造函数。</para>
-    /// </summary>
-    /// <param name="services">DI 容器。</param>
-    internal static void RegisterBridgeApiClientFactory(IServiceCollection services) {
-        services.AddSingleton<BridgeApiClient>(sp => {
-            var config = sp.GetService<BridgeConfig>();
-            var options = sp.GetService<BridgeApiOptions>();
-            var logger = sp.GetService<ILogger<BridgeApiClient>>();
-            return new BridgeApiClient(config, options, logger);
-        });
-    }
-
-    /// <summary>
-    /// 注册 TransportConfiguration — 从 BridgeConfig 初始化（跨组件依赖，不能靠清单声明）。
-    /// </summary>
-    /// <param name="services">DI 容器。</param>
-    internal static void RegisterTransportConfiguration(IServiceCollection services) {
-        services.AddSingleton<TransportConfiguration>(sp => {
-            var config = sp.GetRequiredService<BridgeConfig>();
-            return new TransportConfiguration {
-                PreferredProtocol = config.Protocol,
-                WebSocketEndpoint = config.WebSocketEndpoint,
-                SseEndpoint = config.SseEndpoint,
-                AutoReconnect = config.AutoReconnect,
-                MaxReconnectAttempts = config.MaxReconnectAttempts
-            };
-        });
     }
 
     /// <summary>

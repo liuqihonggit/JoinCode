@@ -42,3 +42,15 @@ parts:
     type: Core.DependencyInjection.AgentWaker
   - id: service/IAgentWakeTargetRegistry
     type: Core.DependencyInjection.AgentWaker
+  # SessionToolMap 的别名身份（ADR 0171 / 0182）
+  - id: service/IToolLifecycleKiller
+    type: Services.SystemActuator.SessionToolMap
+  # Bridge 派生配置与显式构造选择 — 工厂零件见 Core.DependencyInjection.BridgeParts（ADR 0182）
+  - id: service/BridgeConfig
+    factory: Core.DependencyInjection.BridgeParts.CreateBridgeConfig
+  - id: service/SubAgentConcurrencyOptions
+    factory: Core.DependencyInjection.BridgeParts.CreateSubAgentConcurrencyOptions
+  - id: service/SubAgentLivenessOptions
+    factory: Core.DependencyInjection.BridgeParts.CreateSubAgentLivenessOptions
+  - id: service/TransportConfiguration
+    factory: Core.DependencyInjection.BridgeParts.CreateTransportConfiguration

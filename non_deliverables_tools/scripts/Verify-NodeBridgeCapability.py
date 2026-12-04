@@ -26,7 +26,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 BRIDGE = "modules/composition/composition/node_registry/core/PluginNodeBridge.cs"
 REGISTRY = "modules/composition/composition/node_registry/core/NodeRegistry.cs"
 WIRE = "modules/composition/composition/dependency_injection/infrastructure/ServiceRegistration.Skills.cs"
-BRAIN = "modules/composition/composition/dependency_injection/infrastructure/ServiceRegistration.Brain.cs"
+BRAIN = "modules/composition/composition/dependency_injection/infrastructure/BrainParts.cs"
 TEST = "modules/composition/composition_tests/node_registry/NodeBridgeAndCapabilityTest.cs"
 
 

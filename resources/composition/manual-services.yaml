@@ -9,10 +9,14 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 92
+total: 84
 updated: "2026-12-05"
 
 reason: |
+  84 处（92 减 ADR 0183 批次⑧：装配层只依赖容器的 lambda 8 处迁入 di.yaml ——
+  IOptions<QueryEngineConfig> / ReadOnlyCommandProbe / NodeProfileResolver / INodeRegistry /
+  LlmProviderDeclaration / AgentRoleDeclaration / ChatContextOptions / IChatPreprocessor，
+  工厂零件 CoreParts / BrainParts；Dream 的 AutoDreamConfig 1 处迁入 dream.yaml 的 dream-core 场景）。
   92 处（98 减 ADR 0183 批次⑦：MCP 评分派生配置 4 处 —— ToolScoreConfig / 工具黑名单 / 罚分表 /
   自定义超边，工厂参数由 DI 解析 WorkflowConfig；CoreServices 2 处 —— FileOperationConfig /
   ShellExecutionConfig，工厂参数由 DI 解析 IOptions<T>。全部改由 mcp.yaml / di.yaml 的工厂零件声明）。
@@ -50,7 +54,7 @@ reason: |
   - 运行期按环境变量选实现（AddEnvSwitch）、捕获宿主参数、构造后还需 Start/订阅副作用的工厂，
     仍保留手写。
 
-  剩余构成（2026-12-05 复核，92 处）:
+  剩余构成（2026-12-05 复核，84 处）:
   - 工厂委托 / 实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）：命令式语义，保留；
   - transport_impl 运行期条件分支（按 TransportMode 选实现）：场景标签粒度是「容器」不是「运行模式」；
   - 测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）：自建容器。
@@ -60,14 +64,14 @@ buckets:
     count: 32
     reason: 按 profile 动态装配的 profile 管理与 hooks（含测试专用注册），管道本体已改由 pipelines-flows.yaml 声明
   - owner: modules/composition/composition/dependency_injection
-    count: 15
-    reason: 基础设施环境切换（AddEnvSwitch）与捕获运行期参数的注册；Bridge 配置、MCP 评分派生配置、CoreServices 配置派生已由工厂零件声明（ADR 0182 / 0183）
+    count: 8
+    reason: 基础设施环境切换（AddEnvSwitch）与捕获运行期参数的实例注册；Bridge 配置、MCP 评分派生配置、CoreServices 配置派生、装配层工厂 lambda 已由工厂零件声明（ADR 0182 / 0183）
   - owner: modules/llm
     count: 7
     reason: 子系统自有 DI 入口；剩余为捕获运行期参数的工厂与实例注册，见 ADR 0182 §6
   - owner: modules/services/dream
-    count: 11
-    reason: 子系统自有 DI 入口（含独立 pipeline app 自建容器）
+    count: 10
+    reason: 子系统自有 DI 入口（含独立 pipeline app 自建容器）；AutoDreamConfig 已由 dream.yaml 的 dream-core 场景工厂零件声明（ADR 0183）
   - owner: 其余文件
     count: 27
     reason: 见 Scan-ManualServiceRegistrations.py --json 的逐文件明细

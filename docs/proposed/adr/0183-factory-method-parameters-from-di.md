@@ -1,6 +1,6 @@
 # ADR 0183 — 工厂零件放宽为「参数由 DI 解析」
 
-- 状态：accepted（2026-12-05 落地：机制 + 批次⑦ 6 处迁移，台账 98 → 92，验收见 §6）
+- 状态：accepted（2026-12-05 落地：机制 + 批次⑦/⑧ 共 15 处迁移，台账 98 → 84，验收见 §6）
 - 日期：2026-12-05
 - 关联：[0182](0182-yaml-assembly-factory-instance.md)（本文放宽其 D2 的签名约束）· [0180](0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）
 - 前置：`resources/composition/manual-services.yaml`（台账 98 处）
@@ -119,7 +119,31 @@ ServiceDescriptor.Singleton<ToolScoreConfig>(
 | 台账 | `resources/composition/manual-services.yaml` total 98 → 92，composition DI 桶 21 → 15 |
 | 回归测试 | `Composition.Tests` 新增 `FactoryParts_ResolveDerivedConfigFromDi`：真实容器解析 6 个服务，覆盖工厂表达式本身 |
 
-验收证据：
+批次⑧（同日，把「只依赖容器的装配 lambda」也收进清单）：
+
+| 项 | 内容 |
+|---|---|
+| 迁移 | `di.yaml` 8 条：`IOptions<QueryEngineConfig>`、`ReadOnlyCommandProbe`、`NodeProfileResolver`、`INodeRegistry`、`LlmProviderDeclaration`、`AgentRoleDeclaration`（`CoreParts`），`ChatContextOptions`、`IChatPreprocessor`（`BrainParts`）；`dream.yaml` 1 条：`AutoDreamConfig`（`DreamParts`，`dream-core` 场景） |
+| 代码搬移 | `ServiceRegistration.Brain.cs` 的 `ChatContextOptions` / `DeferredChatPreprocessor` 两条 lambda 及 `ResolveChatPreprocessorAsync` / `ResolvePreprocessChainAsync` 一并移入 `BrainParts`，入口只留注释 |
+| 手工保留（原因） | 捕获宿主参数（`config` / `Options.Create(config)` / `config.Provider` / llm core 5 处）、生成器产出类型（`SafeToolNames` 跨生成器不可解析）、`AddEnvSwitch` 运行期分支、Dream 的 `IFileSystem`（与 `misc_io.yaml` 同 id，不重复声明） |
+| 台账 | total 92 → 84，composition DI 桶 15 → 8，dream 桶 11 → 10 |
+| 回归测试 | `FactoryParts_ResolveAssemblyLevelServices`：真实容器解析 5 个轻量服务（异步释放），其余 3 个断言描述符 |
+
+验收证据（批次⑧复跑，2026-12-05）：
+
+| 判据 | 实测 |
+|---|---|
+| 全仓编译 | `Build-AllDomains.ps1` 全部 `True`，末行「全部通过」 |
+| CLI / Engine / Dream 编译 | 均 `0 个警告 0 个错误` |
+| 真机 `jcc -p hi` | `exit=10`（dummy key 401 预期），无 `No service for type`、无 `ActorAskDeadlockException` |
+| `--dump-nodes --json` | `services=889`（批次⑧新增 8 个零件；Dream 条目不进 Composition 目录闭包） |
+| `Verify-PartCatalog.py` | `[OK] nodes=258 services=889 consumers=120` |
+| `Verify-ServiceClassification.py` | `[OK] typed=1017 entries=1017 serviceCount=889 baseline=1017` |
+| `Scan-ManualServiceRegistrations.py` | `合计: 84 处 / 台账登记 84 处` |
+| 单测 | `Composition.Tests` 1208 通过；`Pipelines.Tests` 84 通过 |
+| `Run-Acceptance.ps1 -NoGif` | `PASS=42 FAIL=0 SKIP=0`（`-TimeoutSec 120`；默认 60s 首轮出现 3 例启动超时，A/B 验证批次⑦基线同样存在 30s drain 抖动，非本次回归） |
+
+批次⑦验收证据（保留）：
 
 | 判据 | 实测 |
 |---|---|

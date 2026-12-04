@@ -5,6 +5,10 @@
 schema: 1
 default: enabled
 parts:
+  # 插件容器的派生配置（ADR 0183 批次⑧）— 工厂参数由 DI 解析 WorkflowConfig。
+  - id: service/AutoDreamConfig
+    factory: JoinCode.Dream.DependencyInjection.DreamParts.CreateAutoDreamConfig
+    scenarios: [dream-core]
   - id: service/IDreamTaskRegistry
     type: JoinCode.Dream.Persistence.PersistentDreamTaskRegistry
     scenarios: [dream-core]

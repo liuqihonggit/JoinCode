@@ -24,15 +24,10 @@ public static partial class ServiceRegistration {
         // 静态快照在启动期注入一次；配置热更新后需由 SettingsReload 链路重新调用。
         BashToolPrompt.SetSandboxPolicy(config.Sandbox.Enabled, config.Sandbox.AllowUnsandboxedCommands);
 
-        services.AddSingleton(Options.Create(new Configuration.QueryEngineConfig()));
+        // IOptions<QueryEngineConfig> — 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
 
         services.AddSingleton(McpToolDispatch.GeneratedToolHandlerRegistration_JoinCode_Composition.SafeToolNames);
-        // ADR 0160 — 只读命令探测委托：委托 guard 的 IReadOnlyCommandDetector，供 QueryEngine 分类器判定 Bash/PowerShell 并行安全
-        services.TryAddSingleton<ReadOnlyCommandProbe>(sp => {
-            var detector = sp.GetService<IReadOnlyCommandDetector>();
-            return command => detector is not null
-                && detector.CheckReadOnlyConstraints(command).Behavior == PermissionBehavior.Allow;
-        });
+        // ADR 0160 — 只读命令探测委托：由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
 
         var sw = PerfTimer.Start("    AddJoinCodeCompositionAutoRegisteredServices");
         var countBefore = services.Count;
@@ -94,49 +89,15 @@ public static partial class ServiceRegistration {
         services.AddReasoning();
         sw?.Stop();
 
-        // Node Plugin Architecture (DSG048): 注册 NodeRegistry + NodeProfileResolver
-        sw = PerfTimer.Start("    AddNodeRegistry");
-        services.AddSingleton<NodeProfileResolver>(sp => {
-            var profiles = NodeProfileLoader.LoadFromResources(fileSystem: sp.GetService<IFileSystem>());
-            return new NodeProfileResolver(profiles);
-        });
-        services.AddSingleton<INodeRegistry>(sp => NodeRegistry.Build(sp));
-        sw?.Stop();
+        // Node Plugin Architecture (DSG048): NodeRegistry + NodeProfileResolver
+        // 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
 
         // TASK100 S3：把 profile 的 llm-providers 声明注入 LLM 层（启用集合）。
         // 装配层负责读 profile；LLM 层只认「启用集合」这一个纯数据契约，不需要认识 IProfileManager。
-        sw = PerfTimer.Start("    AddLlmProviderDeclaration");
-        services.AddSingleton(sp => {
-            var profiles = sp.GetService<JoinCode.Abstractions.Composition.IProfileManager>();
-            if (profiles is null)
-                return Api.LLM.QueryServices.Nodes.LlmProviderDeclaration.AllEnabled;
-
-            var consumerId = Api.LLM.QueryServices.Nodes.LlmProviderNodes.ConsumerId;
-            if (!profiles.Current.Consumers.TryGetValue(consumerId, out var consumer) || consumer.Nodes.Count == 0)
-                return Api.LLM.QueryServices.Nodes.LlmProviderDeclaration.AllEnabled;
-
-            var declaredIds = consumer.Nodes.Select(static node => node.Id).ToArray();
-            Diag.WriteLine($"[LLM] provider declaration from profile '{consumerId}': {string.Join(", ", declaredIds)}");
-            return Api.LLM.QueryServices.Nodes.LlmProviderDeclaration.FromDeclaredIds(declaredIds);
-        });
-        sw?.Stop();
+        // 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
 
         // TASK100 S3：角色启用集合同样由装配层读 profile 后注入（role 契约，同 role+variant 互斥）。
-        sw = PerfTimer.Start("    AddAgentRoleDeclaration");
-        services.AddSingleton(sp => {
-            var profiles = sp.GetService<JoinCode.Abstractions.Composition.IProfileManager>();
-            if (profiles is null)
-                return JoinCode.Abstractions.Models.Agent.AgentRoleDeclaration.AllEnabled;
-
-            var consumerId = JoinCode.Abstractions.Models.Agent.AgentRoleDeclaration.ConsumerId;
-            if (!profiles.Current.Consumers.TryGetValue(consumerId, out var consumer) || consumer.Nodes.Count == 0)
-                return JoinCode.Abstractions.Models.Agent.AgentRoleDeclaration.AllEnabled;
-
-            var declaredIds = consumer.Nodes.Select(static node => node.Id).ToArray();
-            Diag.WriteLine($"[ROLES] declaration from profile '{consumerId}': {string.Join(", ", declaredIds)}");
-            return JoinCode.Abstractions.Models.Agent.AgentRoleDeclaration.FromDeclaredIds(declaredIds);
-        });
-        sw?.Stop();
+        // 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
 
         sw = PerfTimer.Start("    AddAotHandlerRegistry");
         AotHandlerRegistrations_JoinCode_Composition.AddAotHandlerRegistry(services);

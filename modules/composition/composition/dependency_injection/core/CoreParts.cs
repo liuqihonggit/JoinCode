@@ -25,4 +25,79 @@ public static class CoreParts {
             options.Value,
             Environment.GetEnvironmentVariable(JccEnvVar.AbsoluteTimeoutSeconds.ToValue()),
             Environment.GetEnvironmentVariable(JccEnvVar.ResumeTimeoutSeconds.ToValue()));
+
+    /// <summary>
+    /// 查询引擎默认配置 — 原先以 <c>Options.Create(new QueryEngineConfig())</c> 直接注册（ADR 0183 批次⑧）。
+    /// </summary>
+    /// <returns>包住默认配置的 <see cref="IOptions{TOptions}"/>。</returns>
+    public static IOptions<Configuration.QueryEngineConfig> CreateQueryEngineOptions() =>
+        Options.Create(new Configuration.QueryEngineConfig());
+
+    /// <summary>
+    /// 只读命令探测委托 — 供 QueryEngine 分类器判定 Bash/PowerShell 并行安全（ADR 0160）。
+    /// </summary>
+    /// <param name="services">容器；探测器缺失时返回恒 false 的委托。</param>
+    /// <returns>只读命中判定委托。</returns>
+    public static ReadOnlyCommandProbe CreateReadOnlyCommandProbe(IServiceProvider services) {
+        var detector = services.GetService<IReadOnlyCommandDetector>();
+        return command => detector is not null
+            && detector.CheckReadOnlyConstraints(command).Behavior == PermissionBehavior.Allow;
+    }
+
+    /// <summary>
+    /// 节点 profile 解析器 — 从资源加载 profile 声明（DSG048）。
+    /// </summary>
+    /// <param name="services">容器；文件系统缺失时按默认资源加载。</param>
+    /// <returns>节点 profile 解析器。</returns>
+    public static NodeProfileResolver CreateNodeProfileResolver(IServiceProvider services) {
+        var profiles = NodeProfileLoader.LoadFromResources(fileSystem: services.GetService<IFileSystem>());
+        return new NodeProfileResolver(profiles);
+    }
+
+    /// <summary>
+    /// 节点注册表 — 按 profile 与节点工厂构建（DSG048）。
+    /// </summary>
+    /// <param name="services">容器。</param>
+    /// <returns>节点注册表。</returns>
+    public static INodeRegistry CreateNodeRegistry(IServiceProvider services) =>
+        NodeRegistry.Build(services);
+
+    /// <summary>
+    /// LLM 供应商启用集合 — 装配层读 profile 后注入（TASK100 S3）。
+    /// <para>LLM 层只认「启用集合」这一纯数据契约，不需要认识 IProfileManager。</para>
+    /// </summary>
+    /// <param name="services">容器；无 profile 时全开。</param>
+    /// <returns>供应商启用声明。</returns>
+    public static Api.LLM.QueryServices.Nodes.LlmProviderDeclaration CreateLlmProviderDeclaration(IServiceProvider services) {
+        var profiles = services.GetService<JoinCode.Abstractions.Composition.IProfileManager>();
+        if (profiles is null)
+            return Api.LLM.QueryServices.Nodes.LlmProviderDeclaration.AllEnabled;
+
+        var consumerId = Api.LLM.QueryServices.Nodes.LlmProviderNodes.ConsumerId;
+        if (!profiles.Current.Consumers.TryGetValue(consumerId, out var consumer) || consumer.Nodes.Count == 0)
+            return Api.LLM.QueryServices.Nodes.LlmProviderDeclaration.AllEnabled;
+
+        var declaredIds = consumer.Nodes.Select(static node => node.Id).ToArray();
+        Diag.WriteLine($"[LLM] provider declaration from profile '{consumerId}': {string.Join(", ", declaredIds)}");
+        return Api.LLM.QueryServices.Nodes.LlmProviderDeclaration.FromDeclaredIds(declaredIds);
+    }
+
+    /// <summary>
+    /// 角色启用集合 — 装配层读 profile 后注入（TASK100 S3，role 契约，同 role+variant 互斥）。
+    /// </summary>
+    /// <param name="services">容器；无 profile 时全开。</param>
+    /// <returns>角色启用声明。</returns>
+    public static JoinCode.Abstractions.Models.Agent.AgentRoleDeclaration CreateAgentRoleDeclaration(IServiceProvider services) {
+        var profiles = services.GetService<JoinCode.Abstractions.Composition.IProfileManager>();
+        if (profiles is null)
+            return JoinCode.Abstractions.Models.Agent.AgentRoleDeclaration.AllEnabled;
+
+        var consumerId = JoinCode.Abstractions.Models.Agent.AgentRoleDeclaration.ConsumerId;
+        if (!profiles.Current.Consumers.TryGetValue(consumerId, out var consumer) || consumer.Nodes.Count == 0)
+            return JoinCode.Abstractions.Models.Agent.AgentRoleDeclaration.AllEnabled;
+
+        var declaredIds = consumer.Nodes.Select(static node => node.Id).ToArray();
+        Diag.WriteLine($"[ROLES] declaration from profile '{consumerId}': {string.Join(", ", declaredIds)}");
+        return JoinCode.Abstractions.Models.Agent.AgentRoleDeclaration.FromDeclaredIds(declaredIds);
+    }
 }

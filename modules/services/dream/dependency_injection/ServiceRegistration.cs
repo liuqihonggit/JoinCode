@@ -55,21 +55,7 @@ public static partial class ServiceRegistration {
     /// 默认 true 对齐 TS）流入 AutoDreamConfig；未注册 WorkflowConfig 时保持插件档默认。</para>
     /// </summary>
     public static IServiceCollection AddDreamPluginServices(this IServiceCollection services) {
-        services.AddSingleton<AutoDreamConfig>(sp => {
-            var config = AutoDreamConfigBuilder.Create()
-                .WithMinSessions(2)
-                .Build();
-
-            var workflow = sp.GetService<WorkflowConfig>();
-            if (workflow is not null) {
-                config = config with {
-                    AutoMemoryEnabled = workflow.AutoMemoryEnabled,
-                    Enabled = workflow.AutoDreamEnabled,
-                };
-            }
-
-            return config;
-        });
+        // AutoDreamConfig — 由 services/dream.yaml 的 dream-core 场景声明的工厂零件 DreamParts 提供（ADR 0183）。
 
         // TASK136 C1 真机探针：插件容器是**独立** ServiceProvider，主容器的 清单声明 服务看不见。
         // 此前这里只注册 AutoDreamConfig，IDreamFeature / ISessionScanner 全缺 → 自动整合钩子永久等待。

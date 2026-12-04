@@ -88,4 +88,25 @@ public sealed class YamlJsonBridgeTests {
 
         action.Should().Throw<InvalidOperationException>().WithMessage("*broken.yml:*");
     }
+
+    /// <summary>
+    /// 回归：首次运行生成的默认 settings.yml 是纯注释模板，曾被当成「实际 0 个文档」的语法错误，
+    /// 导致全新环境一启动就对自己写的文件报两次带异常栈的警告。纯注释/空白必须等价于空配置。
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Deterministic")]
+    public void YamlToJson_CommentOnlyTemplate_Should_Be_EmptyObject() {
+        const string template = """
+            # 配置文件用户格式为 YAML；以下为可选项示例，取消注释后生效
+            # provider: test-provider
+
+            # 推理努力级别: low | medium | high
+            # effortLevel: high
+            """;
+
+        JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson(template, "settings.yml")
+            .Should().Be("{}", "纯注释模板 = 无用户覆盖");
+        JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson("   \n\n\t\n", "settings.yml")
+            .Should().Be("{}", "空白文件同样等价于空配置");
+    }
 }

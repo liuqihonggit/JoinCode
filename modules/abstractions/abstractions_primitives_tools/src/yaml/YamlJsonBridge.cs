@@ -29,7 +29,10 @@ public static class YamlJsonBridge {
                 $"[CONFIG-YAML] {source} 语法错误（常见原因：重复键）: {ex.Message}", ex);
         }
 
-        if (stream.Documents.Count != 1) {
+        // 0 个文档 = 全注释/空白文件（首次运行生成的默认模板就是这种）：等价于「无用户覆盖」，不是语法错误。
+        if (stream.Documents.Count == 0) return "{}";
+
+        if (stream.Documents.Count > 1) {
             throw new InvalidOperationException(
                 $"[CONFIG-YAML] {source} 必须且只能包含一个 YAML 文档，实际 {stream.Documents.Count} 个");
         }

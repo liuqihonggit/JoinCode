@@ -136,10 +136,14 @@ class Program {
 
             // ADR 0155: AgentHubServer — 多 Agent 中央服务器，随首个 jcc 自动拉起独立进程
             // 检测端口 3457 是否有服务在运行，没有则 Process.Start 拉起 jcchub.exe
+            var swHub = PerfTimer.Start("EnsureHubServerAsync");
             await EnsureHubServerAsync(options, fs).ConfigureAwait(false);
+            swHub?.Stop();
 
             // ADR 0155: 注册当前 jcc 实例到 Hub 服务端，启动心跳+消息接收
+            var swHubReg = PerfTimer.Start("RegisterHubAgentAsync");
             await using var hubAgent = await RegisterHubAgentAsync(options, fs).ConfigureAwait(false);
+            swHubReg?.Stop();
 
             // ADR 0149: 默认(非非交互)→ TUI, 非交互(-p)→ NonInteractiveModeRunner
             // TUI 分支: NativeTui.Host 自己组装引擎(EngineSession.CreateAsync),跳过 CreateCliSessionAsync 避免重复组装
@@ -164,7 +168,9 @@ class Program {
 
             // TASK159 — 退出前排空回合钩子投递的后台工作（dream 自动整合）。
             // 放在 RunAsync 之外而不是里面：内部有 stream-json 的早退分支，只包一处才不会漏。
+            var swDrain = PerfTimer.Start("DrainBackgroundWorkAsync");
             await Entry.NonInteractiveModeRunner.DrainBackgroundWorkAsync(host.Services).ConfigureAwait(false);
+            swDrain?.Stop();
 
             swTotal?.Stop();
             return exitCode;
@@ -1247,9 +1253,20 @@ class Program {
 
         var launch = ResolveHubLaunchPath(hubExePath);
 
-        // 旧构建的常驻 hub 必须先退场：它占着 3457，本进程的探测就会认为「Hub 可用」，
-        // 于是你以为在调新代码，实际跑的是上一次构建的进程。开发布局下才做，发布布局不存在这个问题。
-        if (launch.IsStableCopy)
+        // 顺序很重要：**先探再判，绝不先杀后探**。
+        // 旧实现无条件先 RetireStaleHub 再探测，等于每跑一次 jcc 就把别的构建（其他 worktree /
+        // 另一个终端里正跑着的 jcc）的 hub 杀掉。多 worktree 并行开发时它们互相行刺：
+        // 被杀的一方下一次调用要么重拉 hub（+1.7s），要么撞上 6s 超时直接 exit=1。
+        // 真机复现：4 个 worktree 并行时 `-p hi` 正常 2.3s，偶发 38s / 49s / 105s，并出现 exit=1。
+        // 判据用 /health 里的 agents：还有 jcc 挂着就说明这是活 hub，动它就是踩别人的脚。
+        var liveAgents = await ReadHubAgentsAsync(hubEndpoint).ConfigureAwait(false);
+        if (liveAgents is > 0) {
+            Diag.WriteLine($"[HUB] 复用正在服务的 hub（agents={liveAgents}），不抢占也不重启");
+            return;
+        }
+
+        // 空闲的 hub 才允许退场：开发布局下换成当前构建，避免你调新代码却跑旧进程。
+        if (liveAgents == 0 && launch.IsStableCopy)
             RetireStaleHub(Path.GetDirectoryName(launch.Path));
 
         if (await IsHubServerRunningAsync(hubEndpoint).ConfigureAwait(false))
@@ -1279,8 +1296,12 @@ class Program {
             }
 
             // 轮询节奏：前 1s 每 25ms 一次（hub 通常在 200ms~2s 内就绪，200ms 的旧节奏光采样就白扔最多 200ms），
-            // 之后退到 100ms。总预算仍是 6s，行为和以前一致。
-            for (var i = 0; i < 90; i++) {
+            // 之后退到 100ms。
+            // 总预算 6s → 12s：超时这条分支后面紧跟的不是「降级运行」而是 LoadConfig 的硬前置失败
+            // （真机：`[HUB] jcchub.exe 启动超时（6s），继续执行` 之后立刻 `✖ 致命错误 Hub 服务不可达`，
+            // exit=1）。既然等不到就等于失败，那就别在负载高的机器上 6s 就放弃 —— 冷 hub 实测 1.7~3.3s，
+            // 叠加 Defender 扫描与并行构建会轻松越过 6s。
+            for (var i = 0; i < 150; i++) {
                 await Task.Delay(i < 40 ? 25 : 100).ConfigureAwait(false);
                 if (await IsHubServerRunningAsync(hubEndpoint).ConfigureAwait(false)) {
                     Console.Error.WriteLine($"[HUB] AgentHubServer 已启动 — {hubEndpoint}");
@@ -1288,7 +1309,7 @@ class Program {
                 }
             }
 
-            Console.Error.WriteLine("[HUB] jcchub.exe 启动超时（6s），继续执行");
+            Console.Error.WriteLine("[HUB] jcchub.exe 启动超时（12s）");
         } catch (Exception ex) {
             Console.Error.WriteLine($"[HUB] 启动 jcchub.exe 失败: {ex.Message}");
         }
@@ -1301,6 +1322,29 @@ class Program {
             return response.IsSuccessStatusCode;
         } catch {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// 读取 hub 当前挂载的 agent 数 — 用来判断「这是别人正在用的活 hub」还是「空闲的旧 hub」。
+    /// <para>
+    /// 返回 <see langword="null"/> 表示 hub 不可达；返回 0 表示可达但无 agent 挂载（可以安全退场）。
+    /// 解析失败按不可达处理：拿不准就当没 hub，宁可多拉一次也不误杀别人的会话。
+    /// </para>
+    /// </summary>
+    /// <param name="endpoint">Hub 基地址。</param>
+    /// <returns>挂载的 agent 数；不可达时为 <see langword="null"/>。</returns>
+    private static async Task<int?> ReadHubAgentsAsync(string endpoint) {
+        try {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
+            var json = await client.GetStringAsync($"{endpoint}/health").ConfigureAwait(false);
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty("agents", out var agents)
+                && agents.TryGetInt32(out var count)
+                    ? count
+                    : 0;
+        } catch {
+            return null;
         }
     }
 }

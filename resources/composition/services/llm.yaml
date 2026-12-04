@@ -42,3 +42,30 @@ parts:
     type: Api.LLM.QueryServices.Nodes.OpenAiCompatibleProviderNode
   - id: service/ResponsesProviderNode
     type: Api.LLM.QueryServices.Nodes.ResponsesProviderNode
+  - id: service/IReasoningEngine
+    type: JoinCode.Reasoning.Engine.ReasoningEngine
+  # ReasoningAgent 三个实现同服务类型，注册顺序即解析优先级（最后注册的 JudgeAgent 生效）
+  - id: service/ReasoningAgent
+    type: JoinCode.Reasoning.Agents.ProsecutorAgent
+  - id: service/ReasoningAgent
+    type: JoinCode.Reasoning.Agents.DefenderAgent
+  - id: service/ReasoningAgent
+    type: JoinCode.Reasoning.Agents.JudgeAgent
+  - id: service/EvidenceWeightCalculator
+    type: JoinCode.Reasoning.Weight.Calculator.EvidenceWeightCalculator
+  - id: service/ChainWeightPropagator
+    type: JoinCode.Reasoning.Weight.Chain.ChainWeightPropagator
+  - id: service/BayesianEvidenceUpdater
+    type: JoinCode.Reasoning.Weight.Bayesian.BayesianEvidenceUpdater
+  - id: service/EvidenceGraph
+    type: JoinCode.Reasoning.Weight.Graph.EvidenceGraph
+  - id: service/TopologicalEvidenceAnalyzer
+    type: JoinCode.Reasoning.Weight.Topology.TopologicalEvidenceAnalyzer
+  - id: service/WeightedDecisionSystem
+    type: JoinCode.Reasoning.Weight.WeightedDecisionSystem
+  - id: service/ConeOrchestrator
+    type: JoinCode.Reasoning.Cone.ConeOrchestrator
+  - id: service/EvidenceUrlVerifier
+    type: JoinCode.Reasoning.Verification.EvidenceUrlVerifier
+  - id: service/DagNodeSummarizer
+    type: JoinCode.Reasoning.Compression.DagNodeSummarizer

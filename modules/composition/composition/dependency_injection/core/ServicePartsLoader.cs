@@ -209,7 +209,7 @@ internal static class ServicePartsLoader {
     }
 
     /// <summary>
-    /// 解析一份服务零件清单（严格子集：<c>schema</c> / <c>default</c> / <c>parts[{id, type, enabled, lifetime, reason}]</c>）。
+    /// 解析一份服务零件清单（严格子集：<c>schema</c> / <c>default</c> / <c>parts[{id, type, service, scenarios, enabled, lifetime, reason}]</c>）。
     /// 未知顶层字段与未知条目字段直接报错 —— 拼错 <c>enable</c> 静默生效是最难查的一类故障。
     /// <c>type</c> 由编译期生成器消费（ADR 0180），运行期只记录它：带 type 的条目 ID 已由编译器校验，
     /// 无需再查零件目录。未知字段仍然 fail-closed。
@@ -305,10 +305,12 @@ internal static class ServicePartsLoader {
                 case "type": type = value; break;
                 // service 只是生成器的显式服务类型覆盖，运行期无意义。
                 case "service": break;
+                // 场景标签只由编译期生成器消费（最小容器按场景取子集），运行期仅承认字段存在。
+                case "scenarios": break;
                 case "enabled": enabled = ParseBool(value, file, number); break;
                 case "lifetime": lifetime = value; break;
                 case "reason": reason = value; break;
-                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / service / enabled / lifetime / reason）");
+                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / service / scenarios / enabled / lifetime / reason）");
             }
         }
     }

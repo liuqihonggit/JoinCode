@@ -95,9 +95,8 @@ public static class ApplicationBuilder {
         services.AddLogging(b => b.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace));
         services.AddSingleton(fs);
 
-        // ConfigurationService — 依赖 IFileSystem（已注册）
-        // 注意: 此方法构建独立容器（不经过服务清单生成入口），必须在此显式注册
-        services.AddSingleton<IConfigurationService, Core.Configuration.ConfigurationService>();
+        // 最小容器依赖从清单按场景取（ADR 0180）：IConfigurationService / TelemetryConfig / ITelemetryService
+        services.AddJccScenarioServices("bridge-minimal");
 
         // TokenStorage — 依赖 IFileSystem（已注册）
         // 用于加载 OAuth Token（未过期）
@@ -114,9 +113,7 @@ public static class ApplicationBuilder {
         };
         services.AddSingleton(Options.Create(policyOptions));
 
-        // TelemetryConfig / TelemetryService — 同属独立容器路径，必须显式注册
-        services.AddSingleton<JoinCode.Abstractions.Models.Telemetry.TelemetryConfig>();
-        services.AddSingleton<ITelemetryService, Core.Telemetry.TelemetryService>();
+        // TelemetryConfig / ITelemetryService 已由上面的 bridge-minimal 场景注册
 
         // IClockService — 支持环境变量 JCC_CLOCK_MODE=Fake 切换到 FakeClockService（调试/E2E测试）
         // 决策: 使用 ClockServiceFactory.Create() 而非直接注册 PhysicalClockService

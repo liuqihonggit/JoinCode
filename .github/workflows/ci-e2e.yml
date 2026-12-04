@@ -109,6 +109,25 @@ jobs:
           path: '**/*.trx'
           retention-days: 7
 
+  # 聚合闸门 — 保留原 job 名，兼容 main 分支保护里按名称匹配的必需状态检查。
+  # 三个分片任一失败则本 job 失败；全绿时向分支保护报告 success。
+  e2e-mock-gate:
+    name: E2E - Mock Server (sharded)
+    needs: [e2e-mock-a, e2e-mock-b, e2e-mock-c]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify all shards passed
+        run: |
+          echo "A=${{ needs.e2e-mock-a.result }} B=${{ needs.e2e-mock-b.result }} C=${{ needs.e2e-mock-c.result }}"
+          if [ "${{ needs.e2e-mock-a.result }}" != "success" ] || \
+             [ "${{ needs.e2e-mock-b.result }}" != "success" ] || \
+             [ "${{ needs.e2e-mock-c.result }}" != "success" ]; then
+            echo "::error::One or more Mock Server E2E shards failed"
+            exit 1
+          fi
+          echo "All Mock Server E2E shards passed"
+
   e2e-sync:
     name: E2E - Sync Integration
     runs-on: ubuntu-24.04

@@ -54,3 +54,8 @@ parts:
     factory: Core.DependencyInjection.BridgeParts.CreateSubAgentLivenessOptions
   - id: service/TransportConfiguration
     factory: Core.DependencyInjection.BridgeParts.CreateTransportConfiguration
+  # 斜杠命令查询接口别名（ADR 0182 批次⑥）— CLI 的 CliModule 与 GUI/TUI 的 SlashCommandModule
+  # 各自构造 ChatCommandRegistry，这里只声明「查询接口 → 注册表」的转发，避免宿主各写一行等价 lambda。
+  - id: service/ISlashCommandRegistry
+    factory: Core.DependencyInjection.SlashCommandParts.CreateSlashCommandRegistry
+    scenarios: [slash-commands]

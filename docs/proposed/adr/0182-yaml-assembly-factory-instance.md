@@ -104,6 +104,7 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 | ③ | `composition` 派生配置 / 管道组装 / 别名装饰器 / 实例注册 | 逐类抽静态工厂零件 + `factory:` / `instance:` |
 | ④ | `DataDrivenPipelineComposition.AddDataDrivenPipelines` 的 17 条管道组装（1 条 Stream + 16 条 Task） | 工厂零件 `PipelineParts` + `pipelines-flows.yaml`（场景 `pipelines-flows`，D7 的构造泛型 id） |
 | ⑤ | `ServiceRegistration.Bridge.AddBridgeServices` 的 5 条管道（V1/V2 初始化、HandleWork、Shutdown、Run） | 工厂零件 `BridgePipelineParts` + `bridge.yaml`（场景 `bridge-pipelines`） |
+| ⑥ | 别名 / 泛型别名 5 处：`IAgentRunner`→`IGoalEngine`、`Lazy<IWorktreePipelineOperations>`、MCP 工具注册委托 `Func<...>`、两个宿主的 `ISlashCommandRegistry`→`ChatCommandRegistry` | 工厂零件 `ClockParts` / `AgentParts` / `McpParts` / `SlashCommandParts` + 对应 yaml（前两者分别用 `goal` 场景与 Composition 全量入口，后者合并为 `di.yaml` 的 `slash-commands` 场景） |
 
 每批完成后下调 `resources/composition/manual-services.yaml` 的 `total`，并保留仍不可声明的条目及理由。
 
@@ -125,22 +126,29 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 | ③ | `di.yaml` 的 `BridgeConfig` / `SubAgentConcurrencyOptions` / `SubAgentLivenessOptions` / `TransportConfiguration` / `IToolLifecycleKiller`；`bridge.yaml` 的 `BridgeApiClient`（工厂零件 `BridgeParts`） | 131 → 125 |
 | ④ | `pipelines-flows.yaml` 的 17 条管道组装（工厂零件 `PipelineParts`，D7 构造泛型 id）；机制同步补 D7：生成器泛型 id 匹配、`ServicePartEntry.HasExpression`、运行期与 `Verify-PartCatalog` 承认 `factory:`/`instance:` 为编译期已校验 | 125 → 108 |
 | ⑤ | `bridge.yaml` 的 5 条 Bridge 管道（工厂零件 `BridgePipelineParts`，场景 `bridge-pipelines`）；`AddBridgeServices` 只取场景子集，5 个 per-pipeline 测试合并为编排测试 | 108 → 103 |
+| ⑥ | 5 处别名：`engine.yaml` 的 `IAgentRunner`（`ClockParts`，工厂方法在 Clock）、`agents.yaml` 的 `Lazy<IWorktreePipelineOperations>`（`AgentParts`）、`mcp.yaml` 的 MCP 注册委托 `Func<...>`（`McpParts`）、`di.yaml` 的 `ISlashCommandRegistry`（`SlashCommandParts`，场景 `slash-commands`，CLI 与 GUI/TUI 两个宿主共用）。删除 `AddClockServices` / `AddGoalServices` / `AddAgentServices` 三个空壳入口；机制修正：带 `scenarios:` 的表达式条目此前仍会进完整宿主装配（Engine 的 CoreModule + ClockModule 会重复注册），现与类型条目同口径「只进场景入口」 | 103 → 98 |
 
-验收证据：
+验收证据（批次⑥复跑，2026-12-04）：
 
 | 判据 | 实测 |
 |---|---|
 | 全仓编译 | `Build-AllDomains.ps1`：generators / solution / native_tui / native_gui 全部 `True`，末行「全部通过」 |
-| 真机 `jcc -p hi` | `exit=10`（dummy key，401 属预期），无 `No service for type` |
+| CLI / Engine 编译 | `JoinCode.csproj`、`JoinCode.Engine.csproj` 均 `0 个警告 0 个错误` |
+| 真机 `jcc -p hi` | `exit=10`（dummy key，401 属预期），无 `No service for type`、无 `ActorAskDeadlockException` |
 | 真机 `jcc bridge_serve` | 输出 `session_info` 握手，`exit=0` |
 | 打点 | `JCC_DEBUGLOG=1` 下 `[STEP] SubAgentStallDefenseCoordinator 激活成功`（证明 3 个工厂零件被真实解析） |
-| `--dump-nodes --json` | `services=872`（Pipelines 的 17 条按 D7 不进目录闭包；Bridge 5 条在 Composition 闭包内） |
-| `Verify-PartCatalog.py` | `[OK] nodes=258 services=872 consumers=120` |
-| `Verify-ServiceClassification.py` | `[OK] typed=998 serviceIds=609 baseline=998 hostOnly=72` |
-| `Scan-ManualServiceRegistrations.py` | `合计: 103 处 / 台账登记 103 处` |
+| `--dump-nodes --json` | `services=875`（批次⑥新增 Lazy / Func / ISlashCommandRegistry 三个零件；Pipelines 的 17 条按 D7 不进目录闭包） |
+| `Verify-PartCatalog.py` | `[OK] nodes=258 services=875 consumers=120` |
+| `Verify-ServiceClassification.py` | `[OK] typed=1002 serviceIds=612 baseline=1002 hostOnly=73`（基线已抬到 1002） |
+| `Scan-ManualServiceRegistrations.py` | `合计: 98 处 / 台账登记 98 处` |
 | `Run-Acceptance.ps1 -NoGif` | `PASS=42 FAIL=0 SKIP=0` |
-| 全仓编译（D7 改动 `ServicePartEntry`） | `Build-AllDomains.ps1` 全部 `True`，末行「全部通过」 |
-| 单测 | `Composition.Tests` 1201 通过；`Pipelines.Tests` 84 通过 |
+| 单测 | `Composition.Tests` 1206 通过；`Pipelines.Tests` 84 通过；`Host.Tests` 的 `SlashCommandModuleTests` 2 通过 |
+
+批次⑥曾暴露一个真实缺陷并已修复：`AgentParts` 最初沿用「值重载」`new Lazy<T>(GetRequiredService<T>())`，
+解析 Lazy 时立刻构造 `AgentWorktreeService`，而它的 `IEnumerable<IWorktreeCreateMiddleware>` 里
+`WorktreeConfigMiddleware` 等又依赖同一个 Lazy → 栈展开为无限递归，插件 Actor 消费线程被卡住、
+`Loaddream` / `Loadcode-index` 报 `ActorAskDeadlockException(10000ms)`，`jcc -p hi` 不再退出。
+改用委托重载 `new Lazy<T>(() => GetRequiredService<T>())` 后恢复，真机 `exit=10`。
 
 未验证路径：Bridge 配置链只在 `bridge_serve` 握手阶段被构造，未触发实际传输（需要 bridge 对端）；
 其注册表达式由生成器编译期展开并随 `Composition.Tests` 全量通过，但「解析后行为」留待 bridge 场景验收。

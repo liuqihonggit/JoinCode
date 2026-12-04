@@ -686,7 +686,9 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         }
 
         // 表达式条目（factory: / instance:）— 直接生成调用/取成员，无反射（ADR 0182）。
-        foreach (var factory in factories) {
+        // 与类型条目同口径：带 scenarios 的条目「只进场景入口」，不进完整宿主装配（ADR 0182 D1），
+        // 否则同一条目会被完整入口与场景入口各注册一次（Engine 的 CoreModule + ClockModule 就是这种组合）。
+        foreach (var factory in factories.Where(static f => f.Scenarios.Count == 0)) {
             sb.AppendLine($"            (\"{factory.PartId}\", ServiceDescriptor.{LifetimeMethod(factory.Lifetime)}<{factory.ServiceTypeName}>({factory.Expression})),");
         }
 

@@ -69,9 +69,7 @@ public static partial class ServiceRegistration {
         sw = PerfTimer.Start("    AddBridgeServices");
         services.AddBridgeServices();
         sw?.Stop();
-        sw = PerfTimer.Start("    AddAgentServices");
-        services.AddAgentServices();
-        sw?.Stop();
+        // Lazy<IWorktreePipelineOperations> 别名 — 由 services/agents.yaml 声明（ADR 0182）
         sw = PerfTimer.Start("    AddSchedulingServices");
         services.AddSchedulingServices();
         sw?.Stop();

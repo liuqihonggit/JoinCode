@@ -6,16 +6,6 @@ namespace JoinCode.Agents.DependencyInjection;
 /// </summary>
 public static partial class ServiceRegistration {
     /// <summary>
-    /// 注册 Agents 子系统核心服务 — 反思记忆等基础依赖
-    /// </summary>
-    /// <param name="services">服务集合</param>
-    /// <returns>服务集合（链式调用）</returns>
-    public static IServiceCollection AddAgentServices(this IServiceCollection services) {
-        services.AddSingleton<Lazy<IWorktreePipelineOperations>>(sp => new Lazy<IWorktreePipelineOperations>(sp.GetRequiredService<IWorktreePipelineOperations>));
-        return services;
-    }
-
-    /// <summary>
     /// 注册 Release 模式下的 Agent 服务 — 包含协调器全部依赖
     /// </summary>
     /// <param name="services">服务集合</param>

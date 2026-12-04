@@ -118,3 +118,7 @@ parts:
     type: McpToolRegistry.ToolCacheManager
   - id: service/ToolInterventionManager
     type: McpToolDispatch.ToolInterventionManager
+  # MCP 工具注册委托（ADR 0182 批次⑥）— 工厂零件在 Composition 程序集，由 Composition 编译单元生成。
+  # 服务类型是构造泛型 Func<...>，id 只比对 '<' 之前的元数据名（ADR 0182 D7）。
+  - id: service/Func<IMcpToolRegistry, IServiceProvider, CancellationToken, Task<IMcpToolRegistry>>
+    factory: Core.DependencyInjection.McpParts.CreateToolRegistrationFactory

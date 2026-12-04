@@ -17,7 +17,8 @@ public sealed class CliModule : IAppModule {
             GeneratedCommandRegistration.RegisterAllChatCommands(registry);
             return registry;
         });
-        services.AddSingleton<ISlashCommandRegistry>(sp => sp.GetRequiredService<ChatCommandRegistry>());
+        // ISlashCommandRegistry 别名 → ChatCommandRegistry 由 services/di.yaml 的 slash-commands 场景声明（ADR 0182）
+        services.AddJoinCodeCompositionScenarioServices("slash-commands");
 
         // 注册 ICmdMap 门面 — 解析 ISlashCommandRegistry + IToolRegistry
         services.AddSingleton<ICmdMap>(sp => {

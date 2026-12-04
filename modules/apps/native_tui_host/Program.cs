@@ -403,6 +403,12 @@ public static class Program {
         }
 
         // TASK078 — 后台预热引擎（fire-and-forget — 不阻塞首帧主循环）
+        // 失败必须经 TUI 自己的事件通道上屏（LazyEngine 错误事件 → DrainEngine → 错误消息项）：
+        // 会话期 Console.Error 被抑制闸门收进环形缓冲，只写 stderr 等于对用户完全不可见。
+        static void ReportEngineStartupFailure(LazyEngine engine, string failure) {
+            engine.EnqueueError(failure);
+            Console.Error.WriteLine($"{failure}。请检查 jcc 引擎配置（settings.json / providers）后重试。");
+        }
         EngineSession? loadedSession = null;
         var engineLoadTask = Task.Run(async () => {
             try {
@@ -472,11 +478,13 @@ public static class Program {
                         request.Entries.Select(e => new SessionPickerItem(e.SessionId, e.Preview, e.Metadata)).ToList(),
                         request.Title));
                 await HistorySeeder.SeedAsync(shell, session.Services, session.SessionId).ConfigureAwait(false);
-            } catch (ConfigurationException) {
-                throw; // 冒泡 Main 统一友好呈现
+            } catch (ConfigurationException ex) {
+                // 配置异常冒泡给 Main 之前必须先上屏：主循环不退出就没人 await 这个任务，
+                // 原先直接重抛等于异常彻底蒸发 —— 真机实测界面永远停在「引擎启动中…」。
+                ReportEngineStartupFailure(lazyEngine, $"引擎启动失败: {ex.Message}");
+                throw;
             } catch (Exception ex) {
-                Console.Error.WriteLine($"引擎启动失败: {ex.Message}。请检查 jcc 引擎配置（settings.json / providers）后重试。");
-                lazyEngine.EnqueueError($"引擎启动失败: {ex.Message}。请检查配置后重试。");
+                ReportEngineStartupFailure(lazyEngine, $"引擎启动失败: {ex.Message}");
             }
         });
 

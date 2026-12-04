@@ -65,11 +65,12 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     private static readonly DiagnosticDescriptor ManifestFactorySignatureRule = new(
         "JCC4034",
         "服务清单工厂零件签名不合法",
-        "清单条目 '{0}'（{1}）的工厂方法 '{2}' 签名不合法：必须静态、非 void、参数为 () 或 (IServiceProvider)。",
+        "清单条目 '{0}'（{1}）的工厂方法 '{2}' 签名不合法：必须静态、非 void，参数可由 DI 解析" +
+        "（禁止 ref/out/in、指针、ref struct），或为单个 (IServiceProvider)；同名重载无法唯一判定时也报此错。",
         "DIServiceRegistration",
         DiagnosticSeverity.Error,
         true,
-        "生成器要直接生成调用表达式, 签名不符会生成无法编译或语义错误的代码.");
+        "生成器要直接生成调用表达式并逐个 GetRequiredService, 签名不符会生成无法编译或语义错误的代码 (ADR 0183).");
 
     private static readonly DiagnosticDescriptor ManifestIdMismatchRule = new(
         "JCC4035",
@@ -291,14 +292,17 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                 .ToList();
             var method = methods.FirstOrDefault(static m => m.Parameters.Length == 0)
                 ?? methods.FirstOrDefault(static m => m.Parameters.Length == 1 && IsServiceProvider(m.Parameters[0].Type));
+            if (method is null) {
+                // ADR 0183：其余签名只要参数全部能由 DI 解析就接受；多个候选则报错而不是猜。
+                var resolvable = methods.Where(static m => IsDiResolvableFactorySignature(m)).ToList();
+                if (resolvable.Count == 1) method = resolvable[0];
+            }
             if (method is null || method.ReturnsVoid) {
                 diagnostics.Add(Diagnostic.Create(ManifestFactorySignatureRule, location ?? Location.None, part.Id, fileName, memberName));
                 return null;
             }
             memberType = method.ReturnType;
-            expression = method.Parameters.Length == 0
-                ? $"_ => {declaringNameFq}.{memberName}()"
-                : $"static sp => {declaringNameFq}.{memberName}(sp)";
+            expression = BuildFactoryExpression(declaringNameFq, memberName, method);
         } else {
             var member = declaring.GetMembers(memberName).FirstOrDefault(static m =>
                 m is IFieldSymbol { IsStatic: true } || m is IPropertySymbol { IsStatic: true });
@@ -342,6 +346,44 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     /// <summary>判断类型是否为 <see cref="IServiceProvider"/>（生成器 netstandard2.0 下按全名比较）。</summary>
     private static bool IsServiceProvider(ITypeSymbol type) =>
         string.Equals(type.ToDisplayString(), "System.IServiceProvider", StringComparison.Ordinal);
+
+    /// <summary>
+    /// 判断工厂方法的参数能否全部由 DI 提供（ADR 0183）。
+    /// <para>
+    /// 拒绝 <c>ref</c>/<c>out</c>/<c>in</c>、指针与 ref struct：前两者无法作为泛型实参，
+    /// 后者无法装箱进 <c>GetRequiredService&lt;T&gt;()</c>。可选参数按必填处理（必须已注册）。
+    /// </para>
+    /// </summary>
+    private static bool IsDiResolvableFactorySignature(IMethodSymbol method) {
+        if (method.ReturnsVoid) return false;
+        foreach (var parameter in method.Parameters) {
+            if (parameter.RefKind != RefKind.None) return false;
+            if (parameter.Type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer) return false;
+            if (parameter.Type.IsRefLikeType) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// 生成工厂零件的注册 lambda（ADR 0182 / 0183）。
+    /// <para>
+    /// 无参 → <c>_ =&gt; Type.M()</c>；单 <see cref="IServiceProvider"/> → <c>static sp =&gt; Type.M(sp)</c>；
+    /// 其余参数逐个 <c>sp.GetRequiredService&lt;T&gt;()</c>。零反射，服务解析失败在运行期由容器直接报错。
+    /// </para>
+    /// </summary>
+    private static string BuildFactoryExpression(string declaringNameFq, string memberName, IMethodSymbol method) {
+        if (method.Parameters.Length == 0)
+            return $"_ => {declaringNameFq}.{memberName}()";
+
+        var arguments = new List<string>(method.Parameters.Length);
+        foreach (var parameter in method.Parameters) {
+            arguments.Add(IsServiceProvider(parameter.Type)
+                ? "sp"
+                : $"sp.GetRequiredService<{parameter.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>()");
+        }
+
+        return $"static sp => {declaringNameFq}.{memberName}({string.Join(", ", arguments)})";
+    }
 
     /// <summary>
     /// 判断清单 <c>id</c> 短名与表达式返回的服务类型是否一致（<c>JCC4035</c>）。

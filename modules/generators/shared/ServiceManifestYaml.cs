@@ -20,7 +20,8 @@ public static class ServiceManifestYaml {
         public string? Type { get; set; }
 
         /// <summary>
-        /// 静态工厂零件全名（<c>Type.Method</c>），签名 <c>()</c> 或 <c>(IServiceProvider)</c>，返回服务类型。
+        /// 静态工厂零件全名（<c>Type.Method</c>），返回服务类型；参数可为 <see cref="IServiceProvider"/>，
+        /// 也可为任意可由 DI 解析的类型（生成器逐个发 <c>GetRequiredService&lt;T&gt;()</c>，ADR 0183）。
         /// <para>ADR 0182：YAML 声明组装，C# 只提供工厂零件；与 <see cref="Type"/> / <see cref="Instance"/> 互斥。</para>
         /// </summary>
         public string? Factory { get; set; }

@@ -54,6 +54,38 @@ public static class McpParts {
     }
 
     /// <summary>
+    /// 工具评分配置 — 从 <see cref="WorkflowConfig"/> 的 <c>ToolExecution.ToolScore</c> 派生（ADR 0183）。
+    /// </summary>
+    /// <param name="config">工作流配置。</param>
+    /// <returns>评分配置。</returns>
+    public static ToolScoreConfig CreateToolScoreConfig(WorkflowConfig config) =>
+        config.ToolExecution.ToolScore.ToToolScoreConfig();
+
+    /// <summary>
+    /// 工具黑名单 — 从 <see cref="WorkflowConfig"/> 的 <c>ToolExecution.BlacklistedTools</c> 派生（忽略大小写）。
+    /// </summary>
+    /// <param name="config">工作流配置。</param>
+    /// <returns>黑名单集合。</returns>
+    public static HashSet<string> CreateBlacklistedTools(WorkflowConfig config) =>
+        new(config.ToolExecution.BlacklistedTools, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 工具罚分表 — 从 <see cref="WorkflowConfig"/> 的 <c>ToolExecution.ToolPenalties</c> 派生（忽略大小写）。
+    /// </summary>
+    /// <param name="config">工作流配置。</param>
+    /// <returns>罚分表。</returns>
+    public static Dictionary<string, int> CreateToolPenalties(WorkflowConfig config) =>
+        new(config.ToolExecution.ToolPenalties, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 超图自定义超边 — 启动时从 <see cref="WorkflowConfig"/> 的 <c>ToolExecution.CustomHyperedges</c> 加载。
+    /// </summary>
+    /// <param name="config">工作流配置。</param>
+    /// <returns>自定义超边列表。</returns>
+    public static List<HyperedgeSettings> CreateCustomHyperedges(WorkflowConfig config) =>
+        config.ToolExecution.CustomHyperedges;
+
+    /// <summary>
     /// 组合两个工具过滤条件（CLI 层与能力层）—— 二者是「与」关系，任一层不放行即不注册。
     /// <para>
     /// 都全开时返回 <see langword="null"/>：生成代码据此走「不过滤」快路径，

@@ -43,6 +43,9 @@ ADR 0180 把「实现类型 → 服务类型 + 生命周期 + 场景」收进 `r
 拒绝捕获宿主参数的闭包（那些参数要么改成服务，要么本来就该是服务）；
 拒绝构造带副作用的工厂（如构造后 `Start()`），这类保留手写并在台账登记。
 
+> 后续：签名白名单已由 [ADR 0183](0183-factory-method-parameters-from-di.md) 放宽为「参数可由 DI 解析」，
+> 「拒绝捕获宿主参数 / 拒绝带副作用工厂」两条继续有效。
+
 **D3：生成器在编译期解析符号，运行期零反射。**
 
 `ServiceRegistrationGenerator` 用 `Compilation.GetTypeByMetadataName` 解析声明类型与方法/成员，
@@ -92,7 +95,7 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 | 编号 | 场景 | 级别 |
 |---|---|---|
 | `JCC4033` | `factory:` / `instance:` 的成员在声明类型上找不到 | Error |
-| `JCC4034` | 工厂方法非静态、返回 void、或参数不是 `()`/`(IServiceProvider)` | Error |
+| `JCC4034` | 工厂方法非静态、返回 void、或参数不是 `()`/`(IServiceProvider)`（签名白名单已由 [ADR 0183](0183-factory-method-parameters-from-di.md) 放宽） | Error |
 | `JCC4035` | 未写 `service:` 且 `id` 短名与服务类型短名不一致 | Error |
 
 ## 6. 迁移批次
@@ -105,6 +108,7 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 | ④ | `DataDrivenPipelineComposition.AddDataDrivenPipelines` 的 17 条管道组装（1 条 Stream + 16 条 Task） | 工厂零件 `PipelineParts` + `pipelines-flows.yaml`（场景 `pipelines-flows`，D7 的构造泛型 id） |
 | ⑤ | `ServiceRegistration.Bridge.AddBridgeServices` 的 5 条管道（V1/V2 初始化、HandleWork、Shutdown、Run） | 工厂零件 `BridgePipelineParts` + `bridge.yaml`（场景 `bridge-pipelines`） |
 | ⑥ | 别名 / 泛型别名 5 处：`IAgentRunner`→`IGoalEngine`、`Lazy<IWorktreePipelineOperations>`、MCP 工具注册委托 `Func<...>`、两个宿主的 `ISlashCommandRegistry`→`ChatCommandRegistry` | 工厂零件 `ClockParts` / `AgentParts` / `McpParts` / `SlashCommandParts` + 对应 yaml（前两者分别用 `goal` 场景与 Composition 全量入口，后者合并为 `di.yaml` 的 `slash-commands` 场景） |
+| ⑦ | MCP 评分派生配置 4 处（评分 / 黑名单 / 罚分 / 自定义超边）+ CoreServices 配置派生 2 处（`FileOperationConfig` / `ShellExecutionConfig`） | 工厂参数由 DI 解析（ADR 0183）：`McpParts` 取 `WorkflowConfig`，`CoreParts` 取 `IOptions<T>`，登记于 `mcp.yaml` / `di.yaml` |
 
 每批完成后下调 `resources/composition/manual-services.yaml` 的 `total`，并保留仍不可声明的条目及理由。
 
@@ -127,6 +131,7 @@ NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默�
 | ④ | `pipelines-flows.yaml` 的 17 条管道组装（工厂零件 `PipelineParts`，D7 构造泛型 id）；机制同步补 D7：生成器泛型 id 匹配、`ServicePartEntry.HasExpression`、运行期与 `Verify-PartCatalog` 承认 `factory:`/`instance:` 为编译期已校验 | 125 → 108 |
 | ⑤ | `bridge.yaml` 的 5 条 Bridge 管道（工厂零件 `BridgePipelineParts`，场景 `bridge-pipelines`）；`AddBridgeServices` 只取场景子集，5 个 per-pipeline 测试合并为编排测试 | 108 → 103 |
 | ⑥ | 5 处别名：`engine.yaml` 的 `IAgentRunner`（`ClockParts`，工厂方法在 Clock）、`agents.yaml` 的 `Lazy<IWorktreePipelineOperations>`（`AgentParts`）、`mcp.yaml` 的 MCP 注册委托 `Func<...>`（`McpParts`）、`di.yaml` 的 `ISlashCommandRegistry`（`SlashCommandParts`，场景 `slash-commands`，CLI 与 GUI/TUI 两个宿主共用）。删除 `AddClockServices` / `AddGoalServices` / `AddAgentServices` 三个空壳入口；机制修正：带 `scenarios:` 的表达式条目此前仍会进完整宿主装配（Engine 的 CoreModule + ClockModule 会重复注册），现与类型条目同口径「只进场景入口」 | 103 → 98 |
+| ⑦ | `mcp.yaml` 的 `ToolScoreConfig` / `HashSet<string>` / `Dictionary<string, int>` / `List<HyperedgeSettings>`（工厂零件 `McpParts`，参数 `WorkflowConfig`）；`di.yaml` 的 `FileOperationConfig` / `ShellExecutionConfig`（`CoreParts`，参数 `IOptions<T>`）。生成器签名放宽为「参数可由 DI 解析」（ADR 0183） | 98 → 92 |
 
 验收证据（批次⑥复跑，2026-12-04）：
 

@@ -640,7 +640,7 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
                 ["User-Agent"] = UserAgent,
             };
             try {
-                var options = new DownloadOptions { MaxThreads = 4, Resume = true, Headers = headers };
+                var options = new DownloadOptions { Resume = true, Headers = headers };
                 await using var session = _downloader.StartDownload(fullUrl, filePath, options, null, ct);
                 var result = await session.WaitForCompletionAsync(ct).ConfigureAwait(false);
                 return new GitHubApiResponse {

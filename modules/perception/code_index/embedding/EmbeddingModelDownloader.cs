@@ -125,7 +125,8 @@ public sealed class EmbeddingModelDownloader {
         var dir = Path.GetDirectoryName(targetPath);
         if (!string.IsNullOrEmpty(dir)) fs.CreateDirectory(dir);
 
-        var options = new DownloadOptions { MaxThreads = 4, Resume = true };
+        // MaxThreads 省略 = 自动分片(模型文件通常几十 MB,自动会打满)
+        var options = new DownloadOptions { Resume = true };
         await using var session = downloader.StartDownload(url, targetPath, options, null, ct);
         var result = await session.WaitForCompletionAsync(ct).ConfigureAwait(false);
         if (!result.Success)

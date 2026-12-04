@@ -17,43 +17,33 @@ jobs:
     timeout-minutes: 10
     strategy:
       fail-fast: false
+      # 分域原则（2026-12 重构）：PR CI 的并发槽只有 20 个，而原来 19 个单元测试 job
+      # 每个都要 checkout + setup + restore（≈35s 固定开销）—— 光固定开销就吃掉 11 分钟
+      # 的机时，还把槽位占满导致后面的 job 排队 2~3 分钟。
+      # 现在每个 job 内部按 4 路并发跑（ci-test-shards.sh），所以「一个 job 放多个域」
+      # 的墙钟代价只是「最慢那个项目」，不是「所有项目之和」。按域聚类后 job 数从 19 降到 11。
       matrix:
         include:
-          - domain: generators
-            csprojs: modules/generators/aot_safety_tests/AotSafety.Tests.csproj modules/generators/fsm_generator_tests/Fsm.Generator.Tests.csproj modules/generators/cli_permission_analyzer_tests/CliPermission.Analyzer.Tests.csproj
-          - domain: collections
-            csprojs: modules/collections/structura_tests/Structura.Tests.csproj
-          - domain: async_primitives
-            csprojs: modules/async_primitives/transport_impl_tests/Transport.Impl.Tests.csproj
-          - domain: abstractions
-            csprojs: test/unit/infra.tests/io/Infra.IO.Tests.csproj test/unit/infra.tests/services/Infra.Services.Tests.csproj test/unit/infra.tests/utils/Infra.Utils.Tests.csproj test/unit/abs.core.tests/Abs.Core.Tests.csproj test/unit/abs.ai.tests/Abs.Ai.Tests.csproj test/unit/abs.guard.tests/Abs.Guard.Tests.csproj test/unit/abs.hands.tests/Abs.Hands.Tests.csproj modules/abstractions/bcl_bridge_tests/JoinCode.BclBridge.Tests.csproj modules/abstractions/async_lock_tests/AsyncLock.Tests.csproj
-          # ADR 0157 工具节点的契约层：node.yaml 解析、-h 索引/检索、名称规范化、覆盖率统计。
-          # 此前这些测试没进 CI，等于「本地全绿、CI 看不见」。
-          - domain: cli_nodes
-            csprojs: modules/abstractions/abstractions_primitives_tools_tests/Abstractions.Primitives.Tools.Tests.csproj
-          - domain: guard
-            csprojs: modules/guard/guard_config_tests/Guard.Config.Tests.csproj modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj modules/guard/guard_security_tests/Guard.Security.Tests.csproj
+          - domain: libs
+            csprojs: modules/collections/structura_tests/Structura.Tests.csproj modules/async_primitives/transport_impl_tests/Transport.Impl.Tests.csproj modules/generators/aot_safety_tests/AotSafety.Tests.csproj modules/generators/fsm_generator_tests/Fsm.Generator.Tests.csproj modules/generators/cli_permission_analyzer_tests/CliPermission.Analyzer.Tests.csproj
+          - domain: abstractions-infra
+            csprojs: test/unit/infra.tests/io/Infra.IO.Tests.csproj test/unit/infra.tests/services/Infra.Services.Tests.csproj test/unit/infra.tests/utils/Infra.Utils.Tests.csproj
+          - domain: abstractions-core
+            csprojs: test/unit/abs.core.tests/Abs.Core.Tests.csproj test/unit/abs.ai.tests/Abs.Ai.Tests.csproj test/unit/abs.guard.tests/Abs.Guard.Tests.csproj test/unit/abs.hands.tests/Abs.Hands.Tests.csproj modules/abstractions/bcl_bridge_tests/JoinCode.BclBridge.Tests.csproj modules/abstractions/async_lock_tests/AsyncLock.Tests.csproj
+          # 工具节点契约层（ADR 0157）+ 感知域：都只依赖契约层，编得快、测得快。
+          - domain: runtime
+            csprojs: modules/abstractions/abstractions_primitives_tools_tests/Abstractions.Primitives.Tools.Tests.csproj modules/perception/code_index_tests/CodeIndex.Tests.csproj modules/perception/eyes_tests/Eyes.Tests.csproj modules/perception/vision_tests/Vision.Tests.csproj modules/services/bridge_tests/Bridge.Tests.csproj modules/services/browser_tests/Browser.Tests.csproj modules/services/dream_tests/Dream.Tests.csproj test/mock/mock_server.core.tests/MockServer.Core.Tests.csproj
           - domain: storage
             csprojs: modules/storage/clock_tests/Clock.Tests.csproj modules/storage/downloader_tests/Downloader.Tests.csproj modules/storage/scheduling_tests/Scheduling.Tests.csproj modules/storage/vault_memdir_tests/Vault.Memdir.Tests.csproj modules/storage/vault_other_tests/Vault.Other.Tests.csproj
-          - domain: plugins
-            csprojs: modules/plugins/plugins_tests/Plugins.Tests.csproj
-          - domain: mcp
-            csprojs: modules/mcp/mcp_tests/Mcp.Tests.csproj modules/mcp/mcp_tool_dispatch_tests/McpToolDispatch.Tests.csproj test/unit/mcp.tests/Mcp.UniqueTests.csproj test/unit/mcp_tool_dispatch.tests/McpToolDispatch.UniqueTests.csproj
-          - domain: llm
-            csprojs: modules/llm/llm_tests/Llm.Tests.csproj modules/llm/agents_tests/Agents.Tests.csproj modules/llm/reasoning_tests/Reasoning.Tests.csproj
+          - domain: llm-mcp
+            csprojs: modules/llm/llm_tests/Llm.Tests.csproj modules/llm/agents_tests/Agents.Tests.csproj modules/llm/reasoning_tests/Reasoning.Tests.csproj modules/mcp/mcp_tests/Mcp.Tests.csproj modules/mcp/mcp_tool_dispatch_tests/McpToolDispatch.Tests.csproj test/unit/mcp.tests/Mcp.UniqueTests.csproj test/unit/mcp_tool_dispatch.tests/McpToolDispatch.UniqueTests.csproj
           - domain: cognition
             csprojs: modules/cognition/brain_context_tests/Brain.Context.Tests.csproj modules/cognition/brain_other_tests/Brain.Other.Tests.csproj modules/cognition/brain_prompts_tests/Brain.Prompts.Tests.csproj modules/cognition/hands_api_tests/Hands.Api.Tests.csproj modules/cognition/hands_shell_tests/Hands.Shell.Tests.csproj modules/cognition/hands_skills_tests/Hands.Skills.Tests.csproj modules/cognition/hands_tool_handlers_tests/Hands.ToolHandlers.Tests.csproj test/unit/hands.tests/Hands.Tests.csproj
-          - domain: perception
-            csprojs: modules/perception/code_index_tests/CodeIndex.Tests.csproj modules/perception/eyes_tests/Eyes.Tests.csproj modules/perception/vision_tests/Vision.Tests.csproj
-          - domain: services
-            csprojs: modules/services/bridge_tests/Bridge.Tests.csproj modules/services/browser_tests/Browser.Tests.csproj modules/services/dream_tests/Dream.Tests.csproj test/mock/mock_server.core.tests/MockServer.Core.Tests.csproj
-          - domain: composition
-            csprojs: modules/composition/composition_tests/Composition.Tests.csproj modules/composition/pipelines_tests/Pipelines.Tests.csproj
-          - domain: apps
-            # Host.Tests（CLI 侧）跨平台，ubuntu 跑
-            csprojs: test/unit/host.tests/Host.Tests.csproj
-          - domain: tools
-            csprojs: modules/tools/rg_tests/Rg.Tests.csproj modules/tools/gh_tests/Gh.Tests.csproj
+          # Host.Tests（CLI 侧）跨平台，ubuntu 跑
+          - domain: apps-tools
+            csprojs: test/unit/host.tests/Host.Tests.csproj modules/tools/rg_tests/Rg.Tests.csproj modules/tools/gh_tests/Gh.Tests.csproj modules/composition/composition_tests/Composition.Tests.csproj modules/composition/pipelines_tests/Pipelines.Tests.csproj modules/plugins/plugins_tests/Plugins.Tests.csproj
+          - domain: guard
+            csprojs: modules/guard/guard_config_tests/Guard.Config.Tests.csproj modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj modules/guard/guard_security_tests/Guard.Security.Tests.csproj
           - domain: gui-core
             # GUI 协议核心（ADR 0145 B3）：纯 net10.0 零 Avalonia/WebView2 — ubuntu 可跑，windows job 收窄
             os: ubuntu-24.04
@@ -71,24 +61,31 @@ jobs:
         shell: bash
         run: |
           set -e
-          # 先编译所有项目（-m 并行编译，共享依赖只编译一次，增量编译跳过已编译项目）
-          for proj in ${{ matrix.csprojs }}; do
-            echo "=== Building: $proj ==="
-            dotnet build "$proj" -c Debug --nologo -m \
-              -p:UsePackedComponents=true \
-              -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-          done
-          # 用 --no-build 运行测试（复用编译产物）
-          for proj in ${{ matrix.csprojs }}; do
-            name=$(basename "$proj" .csproj)
-            echo "=== Testing: $proj ==="
-            dotnet test "$proj" -c Debug --nologo --no-build \
-              -p:UsePackedComponents=true \
-              -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none \
-              --filter "Category!=Integration&Category!=Benchmark&Category!=Flaky" \
-              --logger "console;verbosity=normal" \
-              --logger "trx;LogFileName=$name.trx"
-          done
+          PROJECTS="${{ matrix.csprojs }}"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            # 4 核 runner 上把「N 个项目串行」改成 4 路并发：编译阶段并发编，
+            # 测试阶段一个项目一个进程并发跑（每个 dotnet test 只用一个测试宿主）。
+            bash non_deliverables_tools/scripts/ci-test-shards.sh build 4 $PROJECTS
+            bash non_deliverables_tools/scripts/ci-test-shards.sh proj 4 $PROJECTS
+          else
+            # Windows runner 上并发 dotnet 进程会争 MSBuild 节点与文件锁，保持串行
+            for proj in $PROJECTS; do
+              echo "=== Building: $proj ==="
+              dotnet build "$proj" -c Debug --nologo -m \
+                -p:UsePackedComponents=true \
+                -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+            done
+            for proj in $PROJECTS; do
+              name=$(basename "$proj" .csproj)
+              echo "=== Testing: $proj ==="
+              dotnet test "$proj" -c Debug --nologo --no-build \
+                -p:UsePackedComponents=true \
+                -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none \
+                --filter "Category!=Integration&Category!=Benchmark&Category!=Flaky" \
+                --logger "console;verbosity=normal" \
+                --logger "trx;LogFileName=$name.trx"
+            done
+          fi
       - name: Upload Test Results
         if: always()
         uses: actions/upload-artifact@v7
@@ -97,67 +94,37 @@ jobs:
           path: '**/*.trx'
           retention-days: 7
 
-  # ADR 0157 工具节点的声明侧对账：13 份 node.yaml 各自自洽 + 与 group_map.yaml 双向一致。
-  # 不需要编译、不跑 exe，几秒结束，所以够格进 PR 门禁 —— 此前这类漂移只有人工会看。
-  # 与下面的 tool-node-reality 分成两个 job：声明侧秒级失败，定位比等 13 个 exe 编完快得多。
-  tool-node-declarations:
-    name: Tool Nodes - declarations
+  # 四个纯静态门禁合成一个 job：它们都只读 yaml / 读源码，不编译、不跑 exe，四条加起来不到 30s。
+  # 拆成四个 job 时每个都要付 checkout(~10s) + 排队，还占掉 4 个并发槽 —— 而 PR CI 的并发槽
+  # 一共只有 20 个，把槽让给真正吃时间的测试 job 才划算。
+  static-gates:
+    name: Static gates (nodes/order/honesty/locks)
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
+    env:
+      PYTHONIOENCODING: utf-8
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      # ADR 0157：13 份 node.yaml 各自自洽 + 与 group_map.yaml 双向一致。
+      # 声明侧秒级失败，定位比等 13 个 exe 编完快得多（tool-node-reality 才管 exe）。
       - name: Verify node.yaml and group_map.yaml consistency
         shell: pwsh
         run: pwsh -ExecutionPolicy Bypass -File non_deliverables_tools/scripts/Verify-ToolNodes.ps1 -DeclarationsOnly
-
-  # 「谁先执行」只能由 resources/orders.yaml 说了算 —— 门禁守住这条纪律。
-  # 以前每个实现类里写一个 Priority 数字（守卫链有 30/50/100/200/500/800/900/1000 八个离散值），
-  # 想知道谁先评估必须横向比对全部数字；数字与注册名还是两套标识，改类名要同步改数字。
-  # 这个 job 三件事：
-  #   ① 每个接口的实现类都必须在 orders.yaml 对应列表里登记（漏登记 → 启动期直接抛异常）；
-  #   ② 登记的每个名字都必须有真实实现（登记了不存在的名字 → 顺序表在骗人）；
-  #   ③ 实现类里不许再出现字面量位次数字，且列表顺序必须与迁移前基线一致（迁移只改表达方式）。
-  registration-order:
-    name: Registration order table
-    runs-on: windows-latest
-    timeout-minutes: 5
-    env:
-      PYTHONIOENCODING: utf-8
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      # 「谁先执行」只能由 resources/orders.yaml 说了算 —— 门禁守住这条纪律：
+      #   ① 每个接口的实现类都必须在 orders.yaml 对应列表里登记（漏登记 → 启动期直接抛异常）；
+      #   ② 登记的每个名字都必须有真实实现（登记了不存在的名字 → 顺序表在骗人）；
+      #   ③ 实现类里不许再出现字面量位次数字，且列表顺序必须与迁移前基线一致（迁移只改表达方式）。
       - name: Verify orders.yaml against source implementations
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-RegistrationOrder.py
-
-  # 诚实清单是「切换模型时对用户说的话」的事实来源，它和给人看的 TASK083 文档必须同源。
-  # 分开维护一定会漂移：清单加了项、文档忘打勾 → 用户看到「全部完成」，文档里还留着未完成项。
-  # 那正是「诚实模块」自己变得不诚实的方式，所以让它在 CI 里红一次，而不是在用户面前错一次。
-  honesty-checklist:
-    name: Honesty checklist matches doc
-    runs-on: windows-latest
-    timeout-minutes: 5
-    env:
-      PYTHONIOENCODING: utf-8
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      # 诚实清单是「切换模型时对用户说的话」的事实来源，必须和 TASK083 文档同源。
+      # 分开维护一定会漂移：清单加了项、文档忘打勾 → 用户看到「全部完成」，文档里还留着未完成项。
       - name: Verify checklist.yaml against TASK083 doc
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-HonestyChecklist.py
-
-  # 零锁并发红线 — JCC4008 分析器负责语义判定，本门禁负责文本基线只减不增：
-  # 存量锁按文件登记次数，新增文件/次数增加/基线未收紧都会红；B6 归档锁生态后基线清零。
-  lock-primitive-gate:
-    name: Lock primitives - baseline only decreases
-    runs-on: windows-latest
-    timeout-minutes: 5
-    env:
-      PYTHONIOENCODING: utf-8
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      # 零锁并发红线 — JCC4008 分析器负责语义判定，本门禁负责文本基线只减不增：
+      # 存量锁按文件登记次数，新增文件/次数增加/基线未收紧都会红；B6 归档锁生态后基线清零。
       - name: Verify lock primitive baseline against source
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NoLockPrimitives.py
@@ -189,8 +156,15 @@ jobs:
       - name: Build jcc and the GUI session probe
         shell: pwsh
         run: |
-          dotnet build modules/apps/cli/JoinCode.csproj -c Debug --nologo
-          dotnet build non_deliverables_tools/gui_session_probe/GuiSessionProbe.csproj -c Debug --nologo
+          # 必须走打包组件（UsePackedComponents=true）：
+          # 不加这个开关会把 147 个项目从源码全量编一遍（实测 302s，整个 CI 的关键路径），
+          # 而 build job 已经把 129 个组件包传到本地 feed 了，编 CLI + 探针只需要 40~70s。
+          dotnet build modules/apps/cli/JoinCode.csproj -c Debug --nologo -m `
+            -p:UsePackedComponents=true `
+            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+          dotnet build non_deliverables_tools/gui_session_probe/GuiSessionProbe.csproj -c Debug --nologo -m `
+            -p:UsePackedComponents=true `
+            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
       - name: Verify CLI module order against modules.yaml
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ExplicitOrder.py

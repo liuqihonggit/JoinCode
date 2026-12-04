@@ -40,7 +40,13 @@ public sealed partial class SubAgentSearchProvider : SearchProviderBase {
     public override int Priority => DefaultPriority;
 
     /// <inheritdoc />
-    public override bool IsAvailable => true;
+    /// <remarks>
+    /// 这是唯一「不需要任何 API key、直接打公网」的供应商（DuckDuckGo HTML）。
+    /// 自动化测试/离线环境用 JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK=0 关掉它：
+    /// 否则每个 web_search 用例都要等公网往返（实测单条 31s），既慢又把 CI 绑在第三方可用性上。
+    /// </remarks>
+    public override bool IsAvailable =>
+        !string.Equals(Environment.GetEnvironmentVariable("JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK"), "0", StringComparison.Ordinal);
 
     /// <inheritdoc />
     protected override async Task<SearchProviderResult> SearchCoreAsync(SearchRequest request, CancellationToken cancellationToken) {

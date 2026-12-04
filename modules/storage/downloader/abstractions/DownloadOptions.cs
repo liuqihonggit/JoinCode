@@ -5,8 +5,11 @@ namespace Infrastructure.Network.Downloader;
 /// <para>MaxThreads=1 时单线程顺序下载;>1 时用 PLINQ 并发分片</para>
 /// </summary>
 public sealed class DownloadOptions {
-    /// <summary>并发线程数:1=单线程顺序,>1=多线程 PLINQ 并发分片。默认 1</summary>
-    public int MaxThreads { get; init; } = 1;
+    /// <summary>
+    /// 并发分片数:0=自动(按文件大小自适应,见 ChunkPlanner.ResolveThreads),1=单线程顺序,>1=指定并发。
+    /// <para>默认 0 —— 默认就走分片并行。协议不支持 Range 时由 DownloadSession 自动降级为单流。</para>
+    /// </summary>
+    public int MaxThreads { get; init; }
 
     /// <summary>是否启用断点续传:true=检查 .meta.json 并恢复,false=总是重头下载。默认 true</summary>
     public bool Resume { get; init; } = true;
@@ -15,11 +18,11 @@ public sealed class DownloadOptions {
     public long? ChunkSize { get; init; }
 
     /// <summary>
-    /// 自动分片的下限 — 默认 1MB。
+    /// 自动分片的下限 — 默认 64KB。
     /// <para>小文件必须调小此值才能真正并发:1MB 下限会让 415KB 的 CI 日志无论 MaxThreads 多大
     /// 都只规划出 1 个分片,并发完全失效(实测表现为"分片数越大越慢",因为只多付了探测/合并开销)。</para>
     /// </summary>
-    public long MinChunkSize { get; init; } = 1024 * 1024;
+    public long MinChunkSize { get; init; } = 64 * 1024;
 
     /// <summary>单分片 HTTP 请求超时。默认 100s</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(100);
@@ -44,10 +47,10 @@ public sealed class DownloadOptions {
     /// </summary>
     public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>校验 MaxThreads 合法性(>=1)</summary>
+    /// <summary>校验 MaxThreads 合法性(0=自动,>=1 为显式并发)</summary>
     public void Validate() {
-        if (MaxThreads < 1)
-            throw new ArgumentOutOfRangeException(nameof(MaxThreads), MaxThreads, "[DOWN003] MaxThreads 必须 >= 1");
+        if (MaxThreads < 0)
+            throw new ArgumentOutOfRangeException(nameof(MaxThreads), MaxThreads, "[DOWN003] MaxThreads 必须 >= 0(0=自动)");
         if (ChunkSize is { } cs && cs <= 0)
             throw new ArgumentOutOfRangeException(nameof(ChunkSize), cs, "[DOWN004] ChunkSize 必须 > 0");
         if (MinChunkSize <= 0)

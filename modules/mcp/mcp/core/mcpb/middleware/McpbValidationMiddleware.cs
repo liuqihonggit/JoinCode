@@ -46,7 +46,8 @@ public sealed partial class McpbValidationMiddleware : ServiceEntity, IMcpbMiddl
             context.TempFilePath = tempPath;
 
             try {
-                var options = new DownloadOptions { MaxThreads = 4, Resume = true };
+                // MaxThreads 省略 = 自动分片;协议不支持 Range 由 DownloadSession 自动降级
+                var options = new DownloadOptions { Resume = true };
                 await using var session = _downloader.StartDownload(context.Source, tempPath, options, null, ct);
                 var result = await session.WaitForCompletionAsync(ct).ConfigureAwait(false);
                 if (!result.Success)

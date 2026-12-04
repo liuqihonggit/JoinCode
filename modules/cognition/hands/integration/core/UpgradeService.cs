@@ -210,7 +210,8 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
         IProgress<UpdateDownloadProgress>? progress, CancellationToken ct) {
         var downloader = _downloader ?? throw new InvalidOperationException("更新下载器未配置");
         var dlProgress = AdaptProgress(progress, entry.SizeBytes);
-        var options = new DownloadOptions { MaxThreads = 4, Resume = true };
+        // MaxThreads 省略 = 自动(按文件大小自适应分片);不支持 Range 的源由 DownloadSession 自动降级单流
+        var options = new DownloadOptions { Resume = true };
         await using var session = downloader.StartDownload(url, downloadedPath, options, dlProgress, ct);
         var result = await session.WaitForCompletionAsync(ct).ConfigureAwait(false);
         if (!result.Success)

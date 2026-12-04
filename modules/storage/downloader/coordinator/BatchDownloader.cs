@@ -47,6 +47,9 @@ public sealed partial class BatchDownloader : ServiceEntity, IBatchDownloader {
 
     private async Task<BatchDownloadResult> DownloadOneAsync(
         BatchDownloadItem item, CancellationToken ct) {
+        // 批量场景下每项已经有 maxConcurrency 路并行（默认 4），若每项再走自动分片（最多 16）
+        // 就会变成 64 条并发连接 —— 对同一 host 只会更快触发限速。这里显式封 4 片：
+        // 总并发 ≤ 16，仍是「分片 + 并行」，只是不把两条并行轴同时拉满。
         var options = item.Options ?? new DownloadOptions { MaxThreads = 4, Resume = true };
         try {
             await using var session = _downloader.StartDownload(item.Url, item.FilePath, options, null, ct);

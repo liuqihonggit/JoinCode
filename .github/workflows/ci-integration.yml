@@ -12,8 +12,11 @@ env:
   JCC_ALLOW_DIRECT_FALLBACK: 1
 
 jobs:
-  integration-core:
-    name: Integration - Core
+  # Core 与 App 曾是两个 job，但 App 的过滤器（Category=Integration&Hands|Host|McpTools）
+  # 是 Core 的（Category!=Benchmark，全程序集）的子集 —— 同一批用例被跑了两遍，
+  # 多付一份 checkout + setup + restore（≈60s）还占一个并发槽。合并为一个 job。
+  integration:
+    name: Integration - Core + App
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -73,31 +76,4 @@ jobs:
         with:
           name: integration-results-safety
           path: '**/*.trx'
-          retention-days: 7
-
-  integration-app:
-    name: Integration - App
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-test-env
-      - name: Integration Tests - Hand + Host + McpTools
-        shell: bash
-        run: |
-          set -e
-          dotnet test test/integration/integration.tests/Integration.Tests.csproj \
-            -c Debug --nologo \
-            -p:UsePackedComponents=true \
-            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none \
-            --filter "Category=Integration&(FullyQualifiedName~Hands|FullyQualifiedName~Host|FullyQualifiedName~McpTools)" \
-            --logger "console;verbosity=detailed" \
-            --logger "trx;LogFileName=integration-hands-host-mcp.trx"
-      - name: Upload Test Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: integration-results-app
-          path: '**/integration-hands-host-mcp.trx'
           retention-days: 7

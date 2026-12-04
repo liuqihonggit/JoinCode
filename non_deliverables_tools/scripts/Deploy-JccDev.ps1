@@ -64,6 +64,14 @@ function Copy-ProjectArtifacts {
         $copied++
     }
     Write-Host "  ${Label}: $copied 个文件" -ForegroundColor Green
+    # 目录存在但一个产物都没有 = 该工程从未成功编译/产物被清空。
+    # 静默复制 0 个文件会把 dev/ 里上一次的旧 exe 留在原地,跑起来才炸(见上方 jcc rg 事故)。
+    if ($copied -eq 0 -and $RequiredProject) {
+        Write-Host ("  {0} 输出目录为空: {1}" -f $Label, $SrcDir) -ForegroundColor Red
+        Write-Host "  部署目录里可能还留着旧 exe，跑起来会类型不匹配。先编译：" -ForegroundColor Yellow
+        Write-Host ("    dotnet build {0} -c {1}" -f $RequiredProject, $Configuration) -ForegroundColor Yellow
+        exit 1
+    }
     return $copied
 }
 
@@ -95,6 +103,20 @@ $null = Copy-ProjectArtifacts -SrcDir $ghOutDir -DstDir $deployDir -Label "gh �
 
 Write-Host "==> 拷贝 rg 插件产物 ($rgOutDir -> $deployDir)..." -ForegroundColor Cyan
 $null = Copy-ProjectArtifacts -SrcDir $rgOutDir -DstDir $deployDir -Label "rg 插件" -RequiredProject "modules/tools/rg/rg.csproj"
+
+# 前置守卫：主项目输出目录里有 JoinCode 编译时顺带拷进去的 jcc-gh.*（CopyJccGhRuntimeFiles 目标）。
+# 只重编 gh、没重编 JoinCode 时，下面「主项目最后覆盖」会把刚铺的新插件换成那份旧的 ——
+# 症状是「改了 gh 代码、编译成功、部署成功、行为没变」。实测踩过：dev/jcc-gh.dll 20:52 盖掉 21:09。
+$ghPluginDll = Join-Path $ghOutDir "jcc-gh.dll"
+$mainCopyDll = Join-Path $mainOutDir "jcc-gh.dll"
+if ((Test-Path $ghPluginDll) -and (Test-Path $mainCopyDll)) {
+    if ((Get-Item $ghPluginDll).LastWriteTime -gt (Get-Item $mainCopyDll).LastWriteTime.AddSeconds(2)) {
+        Write-Host "  插件产物比主项目里的副本更新，主项目覆盖会回退插件行为。" -ForegroundColor Red
+        Write-Host "  先重编主项目（或去掉 -SkipBuild 走全量）：" -ForegroundColor Yellow
+        Write-Host "    dotnet build modules/apps/cli/JoinCode.csproj -c $Configuration" -ForegroundColor Yellow
+        exit 1
+    }
+}
 
 Write-Host "==> 拷贝主项目产物 ($mainOutDir -> $deployDir)..." -ForegroundColor Cyan
 $null = Copy-ProjectArtifacts -SrcDir $mainOutDir -DstDir $deployDir -Label "主项目"
@@ -196,11 +218,13 @@ if (Test-Path $githubExe) {
 
 $probeFile = "$repoRoot/AGENTS.md"
 if (Test-Path "$toolsDir/file/jcc-tool-file.exe") {
-    $readProbe = Invoke-Capture -Exe "$toolsDir/file/jcc-tool-file.exe" -Arguments @("read", "--file_path", $probeFile)
-    if ($readProbe.Code -eq 0) {
-        Write-Host "  本地工具实跑: read -> 0" -ForegroundColor Green
+    # 必须走 `jcc tool call`：工具组 exe 已嵌入 CLI-AUTH 策略，直接执行会被
+    # Auth.Missing 拒绝（退出 126），旧写法 `jcc-tool-file.exe read` 于是永远假失败。
+    $readProbe = Invoke-Capture -Exe $jccExe -Arguments @("tool", "call", "file", "read", "--file_path", $probeFile)
+    if ($readProbe.Code -eq 0 -and $readProbe.Output -match "AGENTS\.md") {
+        Write-Host "  本地工具实跑: file/read -> 0" -ForegroundColor Green
     } else {
-        Write-Host "  本地工具实跑失败: read -> $($readProbe.Code)" -ForegroundColor Red
+        Write-Host "  本地工具实跑失败: file/read -> $($readProbe.Code)" -ForegroundColor Red
         ($readProbe.Output -split "`r?`n" | Select-Object -First 3) | ForEach-Object { Write-Host "    $_" -ForegroundColor Yellow }
         exit 1
     }

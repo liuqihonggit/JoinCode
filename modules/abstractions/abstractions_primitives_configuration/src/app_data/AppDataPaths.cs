@@ -259,8 +259,14 @@ public sealed record AppDataPaths(
     /// <summary>项目级转储目录: {cwd}/.jcc/dumps/</summary>
     public string DumpsDirectory => Path.Combine(ProjectJccDirectory, "dumps");
 
-    /// <summary>项目级 GitHub API 缓存目录: {cwd}/.jcc/gh_cache/</summary>
-    public string GhCacheDirectory => Path.Combine(ProjectJccDirectory, "gh_cache");
+    /// <summary>
+    /// GitHub API/日志缓存目录: ~/.jcc/gh_cache/ — 用户级共享，不随 cwd 变化。
+    /// <para>缓存的内容全是 GitHub 远端数据（CI 日志、API 响应），与本地项目无关：
+    /// 同一份 job 日志在 w1/w2 两个 worktree 里查，项目级目录会各存一份几十 MB 的副本，
+    /// 而且换目录就是 100% 未命中（实测同一 job 从 94ms 退化到 18s 重下）。
+    /// 键里已含 owner/repo，跨项目共享不会串。</para>
+    /// </summary>
+    public string GhCacheDirectory => Path.Combine(JccDirectory, "gh_cache");
 
     /// <summary>项目级反思记忆目录: {cwd}/.jcc/reflexion/</summary>
     public string ReflexionDirectory => Path.Combine(ProjectJccDirectory, "reflexion");

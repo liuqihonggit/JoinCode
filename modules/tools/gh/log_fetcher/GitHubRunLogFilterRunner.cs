@@ -345,7 +345,9 @@ internal sealed class GitHubRunLogFilterRunner {
 
         // 多 job: Channel 并行合并(Actor 邮箱模型),每个 job 走缓存
         // 并发限制参数化,避免 GitHub API 二级限速(对齐旧系统 TryDownloadJobsAsync)
-        var channel = Channel.CreateBounded<string>(new BoundedChannelOptions(1024) {
+        // 批量写入: 每 256 行一批,把「每行一次 SemaphoreSlim 等待 + 续体调度」压成 1/256
+        const int LineBatchSize = 256;
+        var channel = Channel.CreateBounded<List<string>>(new BoundedChannelOptions(64) {
             FullMode = BoundedChannelFullMode.Wait,
             SingleReader = true,
             SingleWriter = false,
@@ -358,15 +360,28 @@ internal sealed class GitHubRunLogFilterRunner {
                 var index = Interlocked.Increment(ref nextJobIndex);
                 if (index >= jobIds.Count) return;
                 var jobId = jobIds[index];
+                // 每 job 独立攒批: job 结束就 flush,不把短 job 的行压在最后才发(保持逐 job 的流式时延)
+                var batch = new List<string>(LineBatchSize);
+                var canceled = false;
                 try {
                     await foreach (var line in GetOrFetchJobLogsAsync(owner, repo, runId, jobId, wantRefresh, ct).ConfigureAwait(false)) {
-                        await writer.WriteAsync(line, ct).ConfigureAwait(false);
+                        batch.Add(line);
+                        if (batch.Count >= LineBatchSize) {
+                            await writer.WriteAsync(batch, ct).ConfigureAwait(false);
+                            batch = new List<string>(LineBatchSize);
+                        }
                     }
                 } catch (OperationCanceledException) {
-                    // 取消: 静默退出,channel 由外部完成
+                    canceled = true;   // 取消: 静默退出,channel 由外部完成
                 } catch (Exception ex) {
-                    await writer.WriteAsync($"[ERROR] job {jobId}: {ex.Message}", CancellationToken.None).ConfigureAwait(false);
+                    batch.Add($"[ERROR] job {jobId}: {ex.Message}");
                 }
+
+                if (batch.Count > 0) {
+                    if (canceled) writer.TryWrite(batch);          // 读端可能已走,TryWrite 不阻塞不抛
+                    else await writer.WriteAsync(batch, ct).ConfigureAwait(false);
+                }
+                if (canceled) return;
             }
         }
 
@@ -382,8 +397,8 @@ internal sealed class GitHubRunLogFilterRunner {
             }
         }, "gh-log-channel-close");
 
-        await foreach (var line in channel.Reader.ReadAllAsync(ct).ConfigureAwait(false)) {
-            yield return line;
+        await foreach (var batch in channel.Reader.ReadAllAsync(ct).ConfigureAwait(false)) {
+            for (var i = 0; i < batch.Count; i++) yield return batch[i];
         }
     }
 
@@ -416,26 +431,29 @@ internal sealed class GitHubRunLogFilterRunner {
         }
         timer?.RecordMiss();
 
-        // 2. 缓存未命中: 下载所有行到 List
-        var lines = new List<string>(256);
+        // 缓存未命中: 边下边发(不等整个 job 下完),同时把 UTF-8 字节累进单块缓冲供落缓存
+        // 旧实现: List<string> 全量攒 + string.Join 拼大串 + GetBytes 再拷一份 → 单 job 峰值 3 份日志
+        var buffer = new ArrayBufferWriter<byte>(64 * 1024);
+        var completed = false;
         var tNet = Stopwatch.GetTimestamp();
-        await foreach (var line in _apiClient.GetJobLogsAsync(owner, repo, jobId, ct).ConfigureAwait(false)) {
-            lines.Add(line);
+        try {
+            await foreach (var line in _apiClient.GetJobLogsAsync(owner, repo, jobId, ct).ConfigureAwait(false)) {
+                var dst = buffer.GetSpan(Encoding.UTF8.GetMaxByteCount(line.Length) + 1);
+                var written = Encoding.UTF8.GetBytes(line, dst);
+                dst[written] = (byte)'\n';
+                buffer.Advance(written + 1);
+                yield return line;
+            }
+            completed = true;
+        } finally {
+            timer?.AddNetwork(Stopwatch.GetTimestamp() - tNet);
         }
-        timer?.AddNetwork(Stopwatch.GetTimestamp() - tNet);
 
-        // 3. 写入 LSM 缓存(value=[runId(8)][expiry(8)][日志内容],CI job 日志只读不可变)
-        if (_cacheService is not null && lines.Count > 0) {
-            var text = string.Join('\n', lines);
-            var logBytes = Encoding.UTF8.GetBytes(text);
+        // 3. 写入 LSM 缓存(仅完整枚举时写,消费方中途 break 不落截断日志)
+        if (completed && _cacheService is not null && buffer.WrittenCount > 0) {
             var tWrite = Stopwatch.GetTimestamp();
-            await _cacheService.WriteJobLogAsync(jobId, long.Parse(runId), logBytes, ct).ConfigureAwait(false);
+            await _cacheService.WriteJobLogAsync(jobId, cacheEntry.RunId, buffer.WrittenSpan.ToArray(), ct).ConfigureAwait(false);
             timer?.AddLsmWrite(Stopwatch.GetTimestamp() - tWrite);
-        }
-
-        // 4. 逐行 yield
-        foreach (var line in lines) {
-            yield return line;
         }
     }
 
@@ -525,18 +543,19 @@ internal sealed class GitHubRunLogFilterRunner {
     }
 
     /// <summary>解析缓存字节为逐行字符串(跳过空行);offset 跳过 value 头部字段(如 runId 8 字节)</summary>
-    /// <para>索引遍历替代 Split,省掉 string[] 数组分配(极少 GC);IndexOf SIMD 加速</para>
+    /// <para>直接在 byte 上找换行再逐行解码 — 旧实现先 GetString 出整份 40MB 大串(LOH),再切片复制,
+    /// 单次日志读取额外产生 2 倍于日志大小的托管分配。现在只有每行字符串本身</para>
     private static IEnumerable<string> ParseCachedLines(byte[] cached, int offset = 0) {
-        var text = Encoding.UTF8.GetString(cached, offset, cached.Length - offset);
+        var memory = cached.AsMemory(offset);
         var start = 0;
-        while (start < text.Length) {
-            var newlineIdx = text.IndexOf('\n', start);
-            if (newlineIdx < 0) {
-                if (start < text.Length) yield return text[start..];
+        while (start < memory.Length) {
+            var idx = memory.Span[start..].IndexOf((byte)'\n');
+            if (idx < 0) {
+                yield return Encoding.UTF8.GetString(memory.Span[start..]);
                 yield break;
             }
-            if (newlineIdx > start) yield return text[start..newlineIdx];
-            start = newlineIdx + 1;
+            if (idx > 0) yield return Encoding.UTF8.GetString(memory.Span.Slice(start, idx));
+            start += idx + 1;
         }
     }
 

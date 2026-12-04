@@ -546,6 +546,25 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
     private sealed record ShardDownloadedFile(TempDirScope Scope, string FilePath);
 
     /// <summary>
+    /// 日志分片并发度 — 单个日志文件切几片并发拉
+    /// <para>注意: 只有配合 <see cref="LogShardMinChunkSize"/> 才有效。此前 MinChunkSize 固定 1MB,
+    /// 而 CI job 日志常见只有几百 KB(实测 415KB),自动分片被抬回 1MB → 恒定 1 片,
+    /// 于是"调大分片数"只是多付探测/合并开销却完全不并发(实测 8 片 18~25s 反而慢于 2 片 15s)。</para>
+    /// <para>用 JCC_GH_LOG_SHARDS 覆盖。</para>
+    /// </summary>
+    private static int ResolveLogShardThreads() {
+        var env = Environment.GetEnvironmentVariable("JCC_GH_LOG_SHARDS");
+        if (int.TryParse(env, out var n) && n > 0) return n;
+        return 8;
+    }
+
+    /// <summary>
+    /// 自动分片下限 — 32KB。日志普遍只有几百 KB,1MB 下限会让并发失效;
+    /// 下限过小则小日志被切成一堆几十毫秒的请求,固定开销反而占主导。
+    /// </summary>
+    private const long LogShardMinChunkSize = 32 * 1024;
+
+    /// <summary>
     /// 尝试分片下载日志到临时文件 — 复用 IDownloader 探测→PLINQ 分片→合并,对 302 签名 blob 提速
     /// <para>失败返回 null,调用方回退单线程流式路径;临时目录异常路径幂等清理</para>
     /// <para>GitHub 日志端点 302 到 Azure blob(实测 Accept-Ranges: bytes),HttpClient 自动跟随,Authorization 跨域自动 strip</para>
@@ -562,7 +581,12 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
                 ["Accept"] = AcceptHeader,
                 ["User-Agent"] = UserAgent,
             };
-            var options = new DownloadOptions { MaxThreads = 4, Resume = false, Headers = headers };
+            var options = new DownloadOptions {
+                MaxThreads = ResolveLogShardThreads(),
+                Resume = false,
+                Headers = headers,
+                MinChunkSize = LogShardMinChunkSize,
+            };
             await using var session = downloader.StartDownload(fullUrl, filePath, options, null, ct);
             var result = await session.WaitForCompletionAsync(ct).ConfigureAwait(false);
             if (!result.Success) {

@@ -14,8 +14,26 @@ public static class PartCatalogContribution {
     /// <summary>本程序集编译闭包内的全部零件描述符（按 Id 序数排序，只读）。</summary>
     public static IReadOnlyList<JoinCode.Abstractions.Parts.PartDescriptor> Parts => PartCatalog_JoinCodeComposition.Create();
 
-    /// <summary>以 <see cref="JoinCode.Abstractions.Parts.IPartCatalog"/> 形态暴露同一份目录（按 Id 索引查询）。</summary>
-    public static JoinCode.Abstractions.Parts.IPartCatalog Catalog { get; } = new Snapshot(Parts);
+    /// <summary>
+    /// Service 零件的 Id 清单 — 纯字符串字面量，不构造 <see cref="JoinCode.Abstractions.Parts.PartDescriptor"/>。
+    /// <para>
+    /// 装配期校验服务清单只关心「Id 在不在目录里」。走 <see cref="Parts"/> 会 materialize 2000+ 个
+    /// 描述符（每个都带 <c>typeof</c>，首用会触发大批程序集加载），实测占启动 63ms；
+    /// 这份清单取用不足 1ms。放在这里是为了让调用方不必硬编码生成器类名。
+    /// </para>
+    /// </summary>
+    public static IReadOnlyList<string> ServicePartIds => PartCatalog_JoinCodeComposition.ServiceIds();
+
+    private static JoinCode.Abstractions.Parts.IPartCatalog? s_catalog;
+
+    /// <summary>
+    /// 以 <see cref="JoinCode.Abstractions.Parts.IPartCatalog"/> 形态暴露同一份目录（按 Id 索引查询）。
+    /// <para>
+    /// 懒初始化：静态字段初始化器会在类型任何静态成员被访问时连锁触发，
+    /// 只查 <see cref="Parts"/> 的调用方不该为一个索引字典付钱。
+    /// </para>
+    /// </summary>
+    public static JoinCode.Abstractions.Parts.IPartCatalog Catalog => s_catalog ??= new Snapshot(Parts);
 
     /// <summary>按 Id 查找零件；未登记返回 <see langword="false"/>。</summary>
     /// <param name="id">零件 ID。</param>

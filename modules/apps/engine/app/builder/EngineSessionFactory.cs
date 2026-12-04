@@ -158,9 +158,16 @@ public sealed class EngineSessionFactory {
         if (options.NeedsConfigHotReload)
             StartConfigChangeMonitoring(fs, host.Services);
 
+        // 这一句是启动路径上最后一个重量级同步动作：GetRequiredService<IChatService>() 会把
+        // 整条聊天服务链（LLM provider、agent、middleware pipeline）全部实例化并 JIT。
+        // 单独打点，否则它会混在 CreateCliSessionAsync 的「其它」里看不出来。
+        var swChat = PerfTimer.Start("ChatService(急切解析)");
         var chatService = options.SkipChatServices
             ? null
             : host.Services.GetRequiredService<IChatService>();
+        swChat?.Stop();
+
+        PerfTimer.Mark("会话就绪（启动结束，此后才是模型/回合耗时）");
 
         return new Result {
             Services = host.Services,

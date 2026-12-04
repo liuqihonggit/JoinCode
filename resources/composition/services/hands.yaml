@@ -35,3 +35,5 @@ parts:
     type: JoinCode.Hands.Desktop.WindowShakeCoordinator
   - id: service/IWindowShakeService
     type: JoinCode.Hands.Desktop.Win32WindowShakeService
+  - id: service/VcrOptions
+    type: Services.Api.Vcr.VcrOptions

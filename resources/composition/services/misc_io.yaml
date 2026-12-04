@@ -5,6 +5,8 @@ default: enabled
 parts:
   - id: service/IFileHistoryService
     type: IO.FileHistoryService
+  - id: service/IKvStore
+    type: JoinCode.Persistence.KvStore.LeasedKvStoreAdapter
   - id: service/IFileOperationService
     type: IO.FileOperationService
   - id: service/IFileStateCache

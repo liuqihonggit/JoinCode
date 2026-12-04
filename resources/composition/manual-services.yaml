@@ -9,7 +9,7 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 148
+total: 142
 updated: "2026-12-04"
 
 reason: |
@@ -41,17 +41,17 @@ reason: |
 
 buckets:
   - owner: modules/composition/pipelines/registration
-    count: 55
+    count: 54
     reason: 按 profile 动态装配（含测试专用注册），注册集合依赖运行期 profile
   - owner: modules/composition/composition/dependency_injection
-    count: 30
+    count: 36
     reason: 基础设施手动装配（Bridge / CoreServices / 委托与 Options）
-  - owner: modules/llm/reasoning
-    count: 14
+  - owner: modules/llm
+    count: 11
     reason: 子系统自有 DI 入口，需先声明依赖顺序
   - owner: modules/services/dream
-    count: 15
-    reason: 子系统自有 DI 入口
+    count: 11
+    reason: 子系统自有 DI 入口（含独立 pipeline app 自建容器）
   - owner: 其余文件
-    count: 72
+    count: 30
     reason: 见 Scan-ManualServiceRegistrations.py --json 的逐文件明细

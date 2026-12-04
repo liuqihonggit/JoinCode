@@ -11,7 +11,7 @@ public static partial class ServiceRegistration {
     /// <returns>用于链式调用的服务集合。</returns>
     public static IServiceCollection AddApiClientServices(this IServiceCollection services) {
         services.AddOptions<ApiSettings>();
-        services.AddSingleton(new VcrOptions());
+        // VcrOptions 由 services/hands.yaml 清单注册（ADR 0181 D2：无派生/条件语义的纯类型装配）。
         return services;
     }
 

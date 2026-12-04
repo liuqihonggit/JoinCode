@@ -1,4 +1,4 @@
 # 服务装配清单基线（ADR 0180）——只增不减，由 Verify-ServiceClassification.py 读写。
 # 口径：services/*.yaml 里带 type: 的服务条目数 = `jcc --dump-nodes --json` 的 parts.serviceCount。
 # 抬基线：python non_deliverables_tools/scripts/Verify-ServiceClassification.py --write
-classified=954
+classified=960

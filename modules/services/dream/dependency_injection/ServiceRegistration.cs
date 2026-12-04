@@ -76,19 +76,8 @@ public static partial class ServiceRegistration {
         // 直接调用生成的 AddJoinCodeDreamAutoRegisteredServices 会拖入引用程序集（ChatClient 依赖主容器
         // IQueryService），因此只注册 Dream 自身运行时需要的服务。
         services.AddSingleton<IFileSystem>(_ => new IO.FileSystem.PhysicalFileSystem());
-        services.AddSingleton<IChatCompletionClient>(sp => new ChatCompletionClient(
-            sp.GetRequiredService<IChatClient>()));
-        services.AddSingleton<ISessionScanner>(sp => new DefaultSessionScanner(
-            sp.GetRequiredService<AutoDreamConfig>(),
-            sp.GetRequiredService<IFileSystem>(),
-            sp.GetService<ILogger<DefaultSessionScanner>>()));
-        services.AddSingleton<IDreamTaskPersistence>(sp => new JsonFileDreamTaskPersistence(
-            sp.GetRequiredService<AutoDreamConfig>(),
-            sp.GetRequiredService<IFileOperationService>(),
-            sp.GetService<ILogger<JsonFileDreamTaskPersistence>>()));
-        services.AddSingleton<ConsolidationLock>(sp => new ConsolidationLock(
-            sp.GetRequiredService<AutoDreamConfig>(),
-            sp.GetRequiredService<IFileSystem>()));
+        // IChatCompletionClient / ISessionScanner / IDreamTaskPersistence / ConsolidationLock
+        // 由 services/dream.yaml 的 dream-core 场景声明（ADR 0180 §6 / ADR 0181 D2）。
         // IDreamTaskRegistry / IDreamFeature 由 services/dream.yaml 的 dream-core 场景声明（ADR 0180 §6）：
         // 插件容器是独立 ServiceProvider，场景入口只注册本程序集清单子集，不会拖入引用程序集。
         global::Core.DependencyInjection.ServiceRegistration.AddJoinCodeDreamScenarioServices(services, "dream-core");

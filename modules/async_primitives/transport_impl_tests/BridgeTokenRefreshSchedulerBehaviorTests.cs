@@ -125,7 +125,9 @@ public sealed class BridgeTokenRefreshSchedulerBehaviorTests {
         _refreshCalls.Should().Be(1, "第三次拿到 token 应回调 OnRefresh");
         provider.Created.Should().HaveCount(5,
             "30s 初始 + 60s + 60s + 成功后按新 exp 调度 + 失败 1 的 60s 重试");
-        provider.Created.ElementAt(3).DueMs.Should().BeInRange(3_299_000, 3_300_000,
+        // 下界留 10s 余量：CI 慢机上「测试流逝毫秒」会吃掉 1s 级余量（真机实测 -25ms 就跌破 3_299_000），
+        // 而本断言只用 3300s 与 30s/60s 重试值区分，10s 松弛不影响判定。
+        provider.Created.ElementAt(3).DueMs.Should().BeInRange(3_290_000, 3_300_000,
             "成功后按新 JWT exp 重新调度（3600-300=3300s 减测试流逝毫秒 — 远大于 30s 下限）");
         provider.Created.ElementAt(4).DueMs.Should().Be(60_000, "成功清零后再次失败应重新进入重试链");
     }

@@ -124,5 +124,15 @@ parts:
     type: JoinCode.CliCommands.SlashSchemaCliCommandNode
   - id: service/ToolCliCommandNode
     type: JoinCode.CliCommands.ToolCliCommandNode
+  # Bridge 子命令的最小容器按场景取子集（ADR 0180 场景标签）
+  - id: service/IConfigurationService
+    type: Core.Configuration.ConfigurationService
+    scenarios: [bridge-minimal]
+  - id: service/TelemetryConfig
+    type: JoinCode.Abstractions.Models.Telemetry.TelemetryConfig
+    scenarios: [bridge-minimal]
+  - id: service/ITelemetryService
+    type: Core.Telemetry.TelemetryService
+    scenarios: [bridge-minimal]
   - id: service/IInteractiveService
     type: JoinCode.Cli.Interaction.TerminalInteractiveService

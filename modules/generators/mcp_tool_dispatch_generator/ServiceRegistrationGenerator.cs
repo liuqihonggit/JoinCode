@@ -151,7 +151,8 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                 var typeSymbol = compilation.GetTypeByMetadataName(part.Type.Trim());
                 // 解析不到 = 该类型在别的程序集，由能看见它的编译单元负责（ADR 0180 §2.6）。
                 if (typeSymbol is null) continue;
-                if (filterByCurrentAssembly && !IsFromCurrentAssembly(typeSymbol, assemblyName)) continue;
+                // 带场景标签的条目由最小容器显式索取，类型常属于别的程序集，豁免宿主程序集过滤。
+                if (filterByCurrentAssembly && part.Scenarios.Count == 0 && !IsFromCurrentAssembly(typeSymbol, assemblyName)) continue;
 
                 var implementationName = typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 var location = typeSymbol.Locations.FirstOrDefault();
@@ -169,7 +170,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                         implementationName,
                         typeSymbol.ContainingAssembly?.Name ?? assemblyName,
                         new List<ServiceRegistration> {
-                            new(IHostedServiceFullName, ParseLifetime(part.Lifetime), part.Id)
+                            new(IHostedServiceFullName, ParseLifetime(part.Lifetime), part.Id, part.Scenarios)
                         },
                         ExtractConstructorDependencies(typeSymbol),
                         location,
@@ -202,7 +203,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                 results.Add(new ServiceRegistrationInfo(
                     implementationName,
                     typeSymbol.ContainingAssembly?.Name ?? assemblyName,
-                    new List<ServiceRegistration> { new(serviceTypeName, ParseLifetime(part.Lifetime), part.Id) },
+                    new List<ServiceRegistration> { new(serviceTypeName, ParseLifetime(part.Lifetime), part.Id, part.Scenarios) },
                     ExtractConstructorDependencies(typeSymbol),
                     location,
                     hasAllowCycle));
@@ -373,6 +374,15 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         var hasHostedServices = groupedByImpl.Any(g =>
             g.Registrations.Any(r => r.InterfaceName == IHostedServiceFullName));
 
+        // 场景条目（scenarios:）只进场景入口，不进全量装配，避免宿主把最小容器的依赖重复注册一遍。
+        var fullGroups = groupedByImpl
+            .Select(g => new {
+                g.ImplementationName,
+                Registrations = g.Registrations.Where(r => r.Scenarios.Count == 0).ToList()
+            })
+            .Where(g => g.Registrations.Count > 0)
+            .ToList();
+
         var methodName = $"Add{sanitizedAssemblyName}AutoRegisteredServices";
 
         var sb = new StringBuilder();
@@ -421,7 +431,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
 
         // HostedService 单独处理（需要 AddHostedService 扩展方法）
         // ADR 0178 D5（TASK167）：后台服务是「禁用即功能消失」的典型对象，同样过策略判定。
-        foreach (var group in groupedByImpl) {
+        foreach (var group in fullGroups) {
             var hasHosted = group.Registrations.Any(r => r.InterfaceName == IHostedServiceFullName);
             if (hasHosted) {
                 var hostedPartId = group.Registrations
@@ -439,7 +449,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         sb.AppendLine("        var descriptors = new (string PartId, ServiceDescriptor Descriptor)[]");
         sb.AppendLine("        {");
 
-        foreach (var group in groupedByImpl) {
+        foreach (var group in fullGroups) {
             var implementationName = group.ImplementationName;
             var regs = group.Registrations;
 
@@ -515,6 +525,59 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         sb.AppendLine("        }");
         sb.AppendLine("        return services;");
         sb.AppendLine("    }");
+
+        // 场景子集入口 — 给最小容器（Bridge 等）从清单取子集，避免在代码里复制一份装配（ADR 0180）。
+        var scenarios = groupedByImpl
+            .SelectMany(g => g.Registrations)
+            .SelectMany(r => r.Scenarios)
+            .Distinct()
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+        if (scenarios.Count > 0) {
+            sb.AppendLine();
+            sb.AppendLine("    /// <summary>");
+            sb.AppendLine("    /// 按场景取清单子集注册（场景标签见 services/*.yaml 条目的 scenarios: 字段）。");
+            sb.AppendLine("    /// </summary>");
+            sb.AppendLine("    /// <param name=\"services\">DI 容器。</param>");
+            sb.AppendLine("    /// <param name=\"scenario\">场景标签；未声明的场景注册空集。</param>");
+            sb.AppendLine("    /// <returns>已注册服务的 <see cref=\"IServiceCollection\"/> 实例。</returns>");
+            sb.AppendLine($"    public static IServiceCollection Add{sanitizedAssemblyName}ScenarioServices(this IServiceCollection services, string scenario)");
+            sb.AppendLine("    {");
+            sb.AppendLine("        switch (scenario)");
+            sb.AppendLine("        {");
+            foreach (var scenario in scenarios) {
+                sb.AppendLine($"            case \"{scenario}\":");
+                foreach (var group in groupedByImpl) {
+                    var regs = group.Registrations.Where(r => r.Scenarios.Contains(scenario)).ToList();
+                    if (regs.Count == 0) continue;
+
+                    var implementationName = group.ImplementationName;
+                    foreach (var reg in regs) {
+                        var partId = reg.PartId ?? PartIdOf(reg.InterfaceName ?? implementationName);
+                        var sdMethod = reg.Lifetime switch {
+                            LifetimeTransient => "Transient",
+                            LifetimeScoped => "Scoped",
+                            _ => "Singleton"
+                        };
+                        sb.AppendLine($"                if (global::JoinCode.Abstractions.Parts.ServicePartPolicy.IsEnabled(\"{partId}\"))");
+                        if (reg.InterfaceName == IHostedServiceFullName) {
+                            sb.AppendLine($"                    services.AddHostedService<{implementationName}>();");
+                        } else if (reg.InterfaceName is null || reg.InterfaceName == implementationName) {
+                            sb.AppendLine($"                    services.Add(ServiceDescriptor.{sdMethod}<{implementationName}, {implementationName}>());");
+                        } else {
+                            sb.AppendLine($"                    services.Add(ServiceDescriptor.{sdMethod}<{reg.InterfaceName}, {implementationName}>());");
+                        }
+                        sb.AppendLine("                else");
+                        sb.AppendLine($"                    {DisabledTrace}(services, \"{partId}\");");
+                    }
+                }
+                sb.AppendLine("                break;");
+            }
+            sb.AppendLine("        }");
+            sb.AppendLine("        return services;");
+            sb.AppendLine("    }");
+        }
+
         sb.AppendLine();
         sb.AppendLine("    /// <summary>禁用打点 —— 只在 JCC_DEBUGLOG=1 下输出，避免污染正常启动日志。</summary>");
         sb.AppendLine("    /// <param name=\"services\">DI 容器（占位，保持调用点一致）。</param>");
@@ -755,10 +818,14 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         /// <summary>清单里声明的零件 ID（ADR 0180）；为 null 时按接口短名推导。</summary>
         public string? PartId { get; }
 
-        public ServiceRegistration(string? interfaceName, int lifetime, string? partId = null) {
+        /// <summary>清单条目声明的场景标签；空表示只属于完整宿主装配。</summary>
+        public List<string> Scenarios { get; }
+
+        public ServiceRegistration(string? interfaceName, int lifetime, string? partId = null, List<string>? scenarios = null) {
             InterfaceName = interfaceName;
             Lifetime = lifetime;
             PartId = partId;
+            Scenarios = scenarios ?? new List<string>();
         }
     }
 

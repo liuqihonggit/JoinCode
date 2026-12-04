@@ -28,6 +28,7 @@ parts:
     type: JoinCode.IO.FileSystem      # 实现类型全限定名（必填）
     lifetime: singleton               # 可选，默认 singleton
     service: JoinCode.IO.IFileSystem  # 可选，显式服务类型（默认按 id 推导）
+    scenarios: [bridge-minimal]       # 可选，场景标签：该条目还要进入列出的最小容器
 ```
 
 规则：
@@ -46,6 +47,15 @@ parts:
    但 `enabled` / `lifetime` / `reason` 必须一致，否则启动期报错（生效值不得取决于行序）。
 4. `IHostedService` 由类型符号判定 → 生成 `AddHostedService<T>()`，partId 取 `service/{实现短名}`。
 5. 零件目录（`PartCatalogContribution`）与注册代码由**同一份清单、同一次解析**产出，不再分别扫特性。
+6. **`scenarios:` 解决最小容器的第二装配路径**：Bridge 子命令等只建最小容器，不走完整宿主入口；
+   历史做法是在代码里把依赖再手写一遍（第二真相）。带 `scenarios` 的条目会被生成进
+   `Add{Asm}ScenarioServices(services, scenario)`，最小容器只调这一个方法。
+   三条语义必须同时成立，否则会重复注册或解析不到：
+   - **豁免宿主程序集过滤**：场景条目的类型常属于被引用程序集，不豁免会被 `filterByCurrentAssembly` 静默丢弃；
+   - **不进全量入口**：场景条目只出现在场景方法里，否则完整宿主会重复注册一遍；
+   - **运行期解析器承认该字段**：`ServicePartsLoader` 未知字段是 fail-closed，必须加入白名单。
+7. **场景标签的粒度是"容器"，不是"运行模式"**：`TransportMode.Stdio/Sse` 这类运行期条件分支无法用清单表达，
+   继续保留手写；`scenarios` 只描述「哪个容器需要它」。
 6. 生成器只发出「当前编译单元能解析到的类型」，各聚合程序集（Composition / Engine / CLI）各自产出自己的注册方法，重叠注册与今日行为一致。
 7. 类型解析失败不报错（该类型由能看见它的程序集负责），由 `--dump-nodes` 的服务数量（目录口径 830）与门禁兜底。
 8. **宿主程序集的服务也写进清单**：Engine / CLI 不在 Composition 的最宽闭包里，它们的自注册服务放在

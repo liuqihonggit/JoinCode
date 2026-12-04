@@ -28,6 +28,12 @@ public static class ServiceManifestYaml {
         /// </summary>
         public string? Service { get; set; }
 
+        /// <summary>
+        /// 场景标签（<c>scenarios: [bridge-minimal]</c>），用于给最小容器按场景取清单子集。
+        /// <para>空集合表示该条目属于完整宿主装配；非空表示同时属于列出的场景装配。</para>
+        /// </summary>
+        public List<string> Scenarios { get; } = new List<string>();
+
         /// <summary>来源文件名（诊断与目录展示用）。</summary>
         public string FileName { get; set; } = string.Empty;
     }
@@ -79,6 +85,12 @@ public static class ServiceManifestYaml {
                 case "type": part.Type = value; break;
                 case "lifetime": part.Lifetime = value; break;
                 case "service": part.Service = value; break;
+                case "scenarios":
+                    foreach (var scenario in value.Trim('[', ']').Split(',')) {
+                        var name = scenario.Trim();
+                        if (name.Length > 0) part.Scenarios.Add(name);
+                    }
+                    break;
             }
         }
     }

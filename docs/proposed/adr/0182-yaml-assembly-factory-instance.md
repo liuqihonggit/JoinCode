@@ -1,6 +1,6 @@
 # ADR 0182 — YAML 声明组装：扩展 `factory:` / `instance:`，C# 只保留零件
 
-- 状态：proposed（2026-12-04）
+- 状态：accepted（2026-12-04 落地：机制 + 三批迁移，台账 142 → 125，验收见 §8）
 - 日期：2026-12-04
 - 关联：[0180](0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）· [0181](0181-handwritten-di-boundary.md)（本文取代其 D1）· [0179](0179-service-partid-single-source.md)（partId 规则）
 - 前置：`docs/proposed/task/交接-服务装配迁移剩余任务.md` 第六节（144 处工厂注册）

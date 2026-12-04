@@ -72,7 +72,25 @@ public sealed class ConsoleActor : ActorBase<ConsoleCommand, Unit> {
             case FlushCmd:
             _realOut.Flush();
             break;
+
+            case BarrierCmd(var reply):
+            reply.TrySetResult(true);
+            break;
         }
+    }
+
+    /// <summary>
+    /// 退出前同步排空 — 入队屏障并等待其被处理（FIFO 保证此前的写入都已落到终端）。
+    /// <para>WriteLine 等是发完即走：进程在 Consumer 处理完之前退出，排队的输出就丢了。真机实测：
+    /// 真实终端里 jcc --version 与 jcc -h 退出码 0 却一个字都不打印（重定向路径是同步写，CI 永远发现不了）。</para>
+    /// <para>必须带短超时：Consumer 可能正阻塞在 ReadLine，无限等待会把退出拖住。</para>
+    /// </summary>
+    /// <param name="timeout">最长等待时间</param>
+    /// <returns>排空成功为 true；超时或通道已关闭为 false</returns>
+    public bool TryDrain(TimeSpan timeout) {
+        if (IsDisposed) return false;  // Consumer 已停止：没有可排空的东西，也不能干等满超时
+        var reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        return TrySend(new BarrierCmd(reply)) && reply.Task.Wait(timeout);
     }
 
     /// <summary>写入一行（经过 Actor 串行化）</summary>
@@ -164,3 +182,6 @@ public sealed record ResetColorCmd : ConsoleCommand;
 
 /// <summary>刷新输出缓冲</summary>
 public sealed record FlushCmd : ConsoleCommand;
+
+/// <summary>排空屏障 — 被处理即说明此前的命令全部完成；用于进程退出前的同步排空</summary>
+public sealed record BarrierCmd(TaskCompletionSource<bool> Reply) : ConsoleCommand;

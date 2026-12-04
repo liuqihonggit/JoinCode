@@ -96,6 +96,9 @@ public static class TerminalHelper {
             _consoleActor = new ConsoleActor(_realOut);
             System.Console.SetOut(new ConsoleActorTextWriter(_consoleActor));
             _isActorActive = true;
+            // Actor 的写入是发完即走：进程退出前必须排空，否则排队的输出随进程一起消失
+            // （真实终端里 jcc --version / jcc -h 退出码 0 却什么都不打印）。
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => _consoleActor?.TryDrain(TimeSpan.FromSeconds(2));
         }
 
         _isInitialized = true;

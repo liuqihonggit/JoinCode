@@ -20,12 +20,10 @@ public static partial class ServiceRegistration {
     /// <param name="services">服务集合</param>
     /// <returns>原服务集合，供链式调用</returns>
     public static IServiceCollection AddGoalServices(this IServiceCollection services) {
-        services.AddSingleton<IGoalEvaluator, GoalEvaluator>();
-        services.AddSingleton<IGoalHeartbeat, GoalHeartbeat>();
-        services.AddSingleton<IGoalGraphTemplateRegistry, GoalGraphTemplateRegistry>();
-        services.AddSingleton<IGoalEngine, GoalEngine>();
+        // IGoalEvaluator / IGoalHeartbeat / IGoalGraphTemplateRegistry / IGoalEngine / IGoalEnginePostConfigure
+        // 由 services/engine.yaml 的 goal 场景声明（ADR 0180 §6），ClockModule 调
+        // AddJoinCodeEngineScenarioServices("goal") 取用；这里只保留 IAgentRunner 别名工厂。
         services.AddSingleton<IAgentRunner>(static sp => (IAgentRunner)sp.GetRequiredService<IGoalEngine>());
-        services.AddSingleton<IGoalEnginePostConfigure, GoalEnginePostConfigure>();
         return services;
     }
 }

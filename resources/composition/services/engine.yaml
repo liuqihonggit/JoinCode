@@ -1,5 +1,6 @@
 # 服务零件分类 — engine
-# 范围: engine 程序集自注册的服务（不在 Composition 闭包内，零件目录不收录，仅驱动 DI 注册）
+# 范围: engine 程序集自注册的服务 + 引擎场景子集（scenarios:，由 ClockModule 等显式索取）
+#       Engine / Clock 类型不在 Composition 闭包内，零件目录不收录，仅驱动 DI 注册
 # 纪律: 条目携带实现类型；ID 规则见 ADR 0179 / 0180
 schema: 1
 default: enabled
@@ -54,3 +55,19 @@ parts:
     type: JoinCode.Cli.TrustFolderManager
   - id: service/McpPluginBootstrapHandle
     type: JoinCode.App.Modules.McpPluginBootstrapHandle
+  # Goal 场景子集 — ClockModule 调 AddJoinCodeEngineScenarioServices("goal") 取用（ADR 0180 §6）
+  - id: service/IGoalEvaluator
+    type: Core.Goal.GoalEvaluator
+    scenarios: [goal]
+  - id: service/IGoalHeartbeat
+    type: Core.Goal.GoalHeartbeat
+    scenarios: [goal]
+  - id: service/IGoalGraphTemplateRegistry
+    type: Core.Goal.GoalGraphTemplateRegistry
+    scenarios: [goal]
+  - id: service/IGoalEngine
+    type: Core.Goal.GoalEngine
+    scenarios: [goal]
+  - id: service/IGoalEnginePostConfigure
+    type: Core.Goal.GoalEnginePostConfigure
+    scenarios: [goal]

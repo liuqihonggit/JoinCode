@@ -86,11 +86,12 @@ public static partial class ServiceRegistration {
             sp.GetRequiredService<AutoDreamConfig>(),
             sp.GetRequiredService<IFileOperationService>(),
             sp.GetService<ILogger<JsonFileDreamTaskPersistence>>()));
-        services.AddSingleton<IDreamTaskRegistry, PersistentDreamTaskRegistry>();
         services.AddSingleton<ConsolidationLock>(sp => new ConsolidationLock(
             sp.GetRequiredService<AutoDreamConfig>(),
             sp.GetRequiredService<IFileSystem>()));
-        services.AddSingleton<IDreamFeature, DreamFeature>();
+        // IDreamTaskRegistry / IDreamFeature 由 services/dream.yaml 的 dream-core 场景声明（ADR 0180 §6）：
+        // 插件容器是独立 ServiceProvider，场景入口只注册本程序集清单子集，不会拖入引用程序集。
+        global::Core.DependencyInjection.ServiceRegistration.AddJoinCodeDreamScenarioServices(services, "dream-core");
 
         return services;
     }

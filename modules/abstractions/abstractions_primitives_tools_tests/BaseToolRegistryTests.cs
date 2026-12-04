@@ -9,13 +9,20 @@ public sealed class BaseToolRegistryTests {
     public void LoadDefault_FromEmbeddedResource_RegistersBaseAndAgentInternalTools() {
         var registry = BaseToolRegistry.LoadDefault();
 
-        // 前 4 个是文件/bash 基础工具；后 5 个是 Agent 内部工具，依赖活会话与目标状态，
+        // 前 4 个是文件/bash 基础工具；后 6 个是 Agent 内部工具，依赖活会话/目标状态/轮次闸门会话，
         // 必须每轮注册进 tools 字段。id 用内核运行时的 [EnumValue] 名，写成驼峰会一条都匹配不上。
-        Assert.Equal(9, registry.Count);
+        Assert.Equal(10, registry.Count);
         Assert.Equal(new[] { "read", "write", "edit", "bash" },
             registry.All.Take(4).Select(tool => tool.Id).ToArray());
-        Assert.Equal(new[] { "enter_plan_mode", "exit_plan_mode", "goal_get", "goal_update", "goal_graph_define" },
+        Assert.Equal(new[] { "enter_plan_mode", "exit_plan_mode", "goal_get", "goal_update", "goal_graph_define", "round_gate" },
             registry.All.Skip(4).Select(tool => tool.Id).ToArray());
+    }
+
+    [Fact]
+    public void LoadDefault_RoundGateIsListed_RoundGateSectionRequiresIt() {
+        // 回归：闸门提示词要求模型收尾前调用 round_gate，工具却不在首轮 tools 里 ——
+        // 交互式会话每轮被拦满上限后强制结束（真机复现 6 次）。
+        Assert.Contains(BaseToolRegistry.LoadDefault().All, tool => tool.Id == "round_gate");
     }
 
     [Fact]
@@ -32,7 +39,7 @@ public sealed class BaseToolRegistryTests {
 
         var definitions = registry.ToToolDefinitions();
 
-        Assert.Equal(9, definitions.Count);
+        Assert.Equal(10, definitions.Count);
         var read = Assert.Single(definitions, d => d.Name == "FileRead");
         Assert.Equal("读取指定路径的文件内容，可按行偏移与行数限制截取", read.Description);
         Assert.Contains("file_path", read.Schema.Required);

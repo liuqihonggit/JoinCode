@@ -189,3 +189,35 @@ tools:
         type: string
         description: 结束节点 id，逗号分隔
         required: true
+
+  # 轮次闸门出口 — 交互式主代理默认开启闸门（提示词要求收尾前必须调用本工具）。
+  # 不进清单时提示词与 tools 字段自相矛盾：模型被要求调用一个它看不见的工具，
+  # 每轮都被拦满上限后强制结束（真机复现：连续 6 次「你还没有调用 round_gate」）。
+  - id: round_gate
+    name: RoundGate
+    summary: 回合收尾闸门 — 选择下一步；只有 4/5/6/9/10/11/0 能结束回合，5 需先有一次通过的 3
+    category: agent
+    examples:
+      - round_gate --choice 5 --evidence "单测与真机验收输出"
+    parameters:
+      - name: choice
+        type: integer
+        description: 下一步选项（0=阻塞上报 1=直接继续 2=TODO 继续 3=自验 4=用户验收 5=完成 6=等待后台 7=重新规划 8=回退修正 9=降级交付 10=上报 11=放弃）
+        required: true
+      - name: note
+        type: string
+        description: 一句话说明下一步将做什么；偏离推荐时写理由
+        required: false
+      - name: evidence
+        type: string
+        description: 本轮可验证证据摘要（命令输出/文件/测试结果）；留空视为空转
+        required: false
+      - name: subject
+        type: string
+        description: 缺陷/子项标识，用于同一缺陷返工计数
+        required: false
+      - name: verdict
+        type: string
+        description: choice=3 的自验结论，只能是 pass 或 fail（选 3 时必填）
+        required: false
+        enum: pass,fail

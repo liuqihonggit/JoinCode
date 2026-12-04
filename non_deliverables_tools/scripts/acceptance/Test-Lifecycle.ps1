@@ -61,6 +61,8 @@ Write-CaseResult -CaseId "A2" -Status $(if ($a2Pass) { "PASS" } else { "FAIL" })
 
 # ── A3：连续 N 次启动/退出 ──
 $sw.Restart()
+# 基线在 A3 开始时重取：A1/A2 会按需拉起常驻 hub，不应算进 A3 的孤儿统计。
+$beforeIds = Get-JccProcessIds
 $codes = [System.Collections.Generic.List[int]]::new()
 $allFast = $true
 for ($i = 1; $i -le $Iterations; $i++) {
@@ -72,6 +74,12 @@ for ($i = 1; $i -le $Iterations; $i++) {
 $sw.Stop()
 $distinct = @($codes | Sort-Object -Unique)
 $afterIds = Get-JccProcessIds
+# 50 次连发时最后一次进程可能仍在退出中，最多等 3s 再判定孤儿（真泄漏者 3s 后仍存活）。
+$orphanDeadline = (Get-Date).AddSeconds(3)
+while (@($afterIds | Where-Object { $beforeIds -notcontains $_ }).Count -gt 0 -and (Get-Date) -lt $orphanDeadline) {
+    Start-Sleep -Milliseconds 100
+    $afterIds = Get-JccProcessIds
+}
 $orphans = @($afterIds | Where-Object { $beforeIds -notcontains $_ })
 $lockFiles = @(Get-ChildItem -Path $repoRoot -Filter "*.lock" -File -Force -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty Name)

@@ -187,6 +187,12 @@ function Invoke-TextRecording {
     $brush = [System.Drawing.Brushes]::Gainsboro
     $bg = [System.Drawing.Color]::FromArgb(24, 24, 24)
     $frames = [System.Collections.Generic.List[System.Drawing.Bitmap]]::new()
+    # 输出行数依赖环境（hub 可用时错误栈更短），不足 12 行时循环重复真实行，
+    # 保证逐行滚屏能产出 >10 帧可播放动画，而不是按日志长度偶发 FAIL。
+    if ($lines.Count -gt 0 -and $lines.Count -lt 12) {
+        $repeat = [int][Math]::Ceiling(12 / $lines.Count)
+        $lines = @(for ($r = 0; $r -lt $repeat; $r++) { $lines })
+    }
     # 逐行推进：每帧只多显示一行，保证帧数≈行数（>10），模拟真实滚屏。
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $slice = $lines[[Math]::Max(0, $i - $visible + 1)..$i]

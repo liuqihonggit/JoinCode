@@ -197,6 +197,19 @@ internal sealed class BuildWorker : ActorBase<BuildWorker.ICommand, BuildEvent> 
         if (command is not ExecuteBuildCommand(var entry, var tcs, var buildCt))
             return;
 
+        // CancelAsync 可以在 worker 真正开跑前(Queued→Cancelled)把状态推进；
+        // 迟到启动的 worker 不能把已取消状态覆写回 Building —— CI 慢调度下
+        // 100ms 内 worker 未必启动，实测出现过 CancelAsync 返回 true 后
+        // 紧接着 GetBuild 却读到 Building 的竞态。
+        if (entry.Status is BuildQueueEntryStatus.Cancelling or BuildQueueEntryStatus.Cancelled) {
+            entry.Status = BuildQueueEntryStatus.Cancelled;
+            entry.CompletedAt = DateTimeOffset.UtcNow;
+            tcs.TrySetResult(BuildQueueBase.CreateCancelledResult(entry, "Build was cancelled"));
+            TryPublish(new BuildEvent(entry.BuildId, _workerId, BuildQueueEntryStatus.Cancelled));
+            _logger?.LogInformation("Build {BuildId} was cancelled before worker started", entry.BuildId);
+            return;
+        }
+
         entry.Status = BuildQueueEntryStatus.Building;
         entry.StartedAt = DateTimeOffset.UtcNow;
 

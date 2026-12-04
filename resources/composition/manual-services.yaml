@@ -9,11 +9,11 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 189
+total: 181
 updated: "2026-12-04"
 
 reason: |
-  188 处分为四类，都属「知道的债」而不是「没想到」：
+  181 处（189 减本轮迁入清单的 8 处）分为四类，都属「知道的债」而不是「没想到」：
   1. 装配层按 profile 动态装配（DataDrivenPipelineComposition.Registration / TestPipelineRegistration）——
      注册内容随 profile 变化，天然不适合静态 [Register]；
   2. 基础设施手动装配（ServiceRegistration.Bridge / CoreServices / infrastructure/*）——

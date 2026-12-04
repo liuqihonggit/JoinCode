@@ -47,3 +47,5 @@ parts:
     type: Infrastructure.IO.ToolResultFileService
   - id: service/IUpgradeService
     type: IO.Services.UpgradeService
+  - id: service/IFileReadListenerRegistry
+    type: Infrastructure.IO.Services.FileOps.FileReadListenerRegistry

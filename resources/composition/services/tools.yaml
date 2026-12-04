@@ -75,3 +75,5 @@ parts:
     type: Tools.Handlers.WriteDefenseService
   - id: service/WriteNotifyNode
     type: Tools.Handlers.WriteNotifyNode
+  - id: service/LongRunningTaskRegistry
+    type: Tools.Handlers.LongRunningTaskRegistry

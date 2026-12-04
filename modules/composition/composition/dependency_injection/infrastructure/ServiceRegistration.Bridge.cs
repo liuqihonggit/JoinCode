@@ -50,18 +50,15 @@ public static partial class ServiceRegistration {
     internal static void RegisterSubAgentStallDefense(IServiceCollection services) {
         // 注册活跃运行时时钟（ADR 0177）— SessionToolMap 监控 tick 推进它，ToolTaskHost 复用同一实例展示活跃/挂起
         services.AddSingleton<IActiveRuntimeClock>(_ => new ActiveRuntimeClock());
-        // 注册 SessionToolMap + IToolLifecycleKiller（ADR 0152，session 级别工具生命周期 map）
-        services.AddSingleton<SessionToolMap>();
+        // SessionToolMap 由 services/misc_services.yaml 注册；这里只补 IToolLifecycleKiller 别名
         services.AddSingleton<IToolLifecycleKiller>(sp => sp.GetRequiredService<SessionToolMap>());
-        // 注册 IToolTimeoutNotifier（ADR 0153，工具超时唤醒宿主决策）
-        services.AddSingleton<IToolTimeoutNotifier, ToolTimeoutNotifier>();
+        // IToolTimeoutNotifier 由 services/di.yaml 注册
         // 注册唤醒器与唤醒目标注册表（ADR 0171，后台事件空闲时开轮；宿主按会话登记 IAgentWakeTarget）
         services.AddSingleton(sp => new AgentWaker(sp.GetService<ILoggerFactory>()?.CreateLogger<AgentWaker>()));
         services.AddSingleton<IAgentWaker>(sp => sp.GetRequiredService<AgentWaker>());
         services.AddSingleton<IAgentWakeTargetRegistry>(sp => sp.GetRequiredService<AgentWaker>());
         services.AddSubAgentStallDefense();
-        services.AddHostedService<SubAgentStallDefenseHostedService>();
-        services.AddHostedService<SessionToolMapMonitoringHostedService>();
+        // 两个维护后台服务由 services/di.yaml 注册（id 短名 = 实现短名 → AddHostedService）
     }
 
     /// <summary>

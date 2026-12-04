@@ -189,3 +189,5 @@ parts:
     type: Core.Context.SessionHookHelper
   - id: service/TextToolCallParserChain
     type: Core.Context.TextToolCallParserChain
+  - id: service/MediaIntentDetector
+    type: Core.Context.Modality.MediaIntentDetector

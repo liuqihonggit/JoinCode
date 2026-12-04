@@ -5,8 +5,10 @@
 # 测试宿主跑一个程序集（xUnit 内并行只在多 Collection 时生效，本仓 E2E 是单 Collection）。
 # 于是多测试类的 job 里大部分核在空转 —— 实测 E2E - Tools 343s 中 249s 是串行等待。
 #
-# 三种模式：
-#   build  <parallelism> <proj...>            并行 dotnet build（每个 build 自带 -m）
+# 四种模式：
+#   build  <parallelism> <proj...>            并行 dotnet build（仅用于「项目之间无共享依赖」的场景；
+#                                             测试工程普遍共享契约层，并发 build 会撞 deps.json 文件锁，
+#                                             CI 单测已改为在 workflow 里串行 build + 本脚本只并发 test）
 #   proj   <parallelism> <proj...>            并行跑各项目自己的测试（一个进程一个项目）
 #   class  <parallelism> <proj> <class...>    并行跑同一程序集内各测试类（一个进程一个类）
 #   auto   <parallelism> <proj>               自动发现测试类，按用例数贪心分桶后并行跑

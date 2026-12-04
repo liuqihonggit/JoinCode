@@ -62,19 +62,20 @@ jobs:
         run: |
           set -e
           PROJECTS="${{ matrix.csprojs }}"
+          # 编译阶段必须串行：多个测试工程共享 Abstractions / Hands.Core 等契约层，
+          # 并发 dotnet build 会同时写同一个 deps.json → MSB4018 文件锁（CI 实测 Linux/Windows 都炸）。
+          # 共享依赖只在第一个工程编一次，后续工程是增量构建，串行代价很小。
+          for proj in $PROJECTS; do
+            echo "=== Building: $proj ==="
+            dotnet build "$proj" -c Debug --nologo -m \
+              -p:UsePackedComponents=true \
+              -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+          done
+          # 测试阶段才并发：一个项目一个 dotnet test 进程，只读已编好的程序集、各写各的 trx。
+          # Windows 上进程启动开销大且易争节点，保持串行；Linux 4 核开 4 路。
           if [ "$RUNNER_OS" = "Linux" ]; then
-            # 4 核 runner 上把「N 个项目串行」改成 4 路并发：编译阶段并发编，
-            # 测试阶段一个项目一个进程并发跑（每个 dotnet test 只用一个测试宿主）。
-            bash non_deliverables_tools/scripts/ci-test-shards.sh build 4 $PROJECTS
             bash non_deliverables_tools/scripts/ci-test-shards.sh proj 4 $PROJECTS
           else
-            # Windows runner 上并发 dotnet 进程会争 MSBuild 节点与文件锁，保持串行
-            for proj in $PROJECTS; do
-              echo "=== Building: $proj ==="
-              dotnet build "$proj" -c Debug --nologo -m \
-                -p:UsePackedComponents=true \
-                -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-            done
             for proj in $PROJECTS; do
               name=$(basename "$proj" .csproj)
               echo "=== Testing: $proj ==="

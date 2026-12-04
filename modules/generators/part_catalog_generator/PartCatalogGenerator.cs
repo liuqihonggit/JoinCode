@@ -199,9 +199,15 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
         var currentAssemblyName = compilation.AssemblyName ?? "CurrentAssembly";
         foreach (var file in serviceFiles.OrderBy(static f => f.FileName, StringComparer.Ordinal)) {
             foreach (var part in file.Parts) {
-                if (part.Type is null) continue;
                 if (!part.Id.StartsWith(ServicePartPrefix, StringComparison.Ordinal)) continue;
 
+                if (part.Factory is not null || part.Instance is not null) {
+                    var expression = TryCreateExpressionEntry(compilation, part, file.FileName, currentAssemblyName, filterByCurrentAssembly);
+                    if (expression is not null) entries.Add(expression);
+                    continue;
+                }
+
+                if (part.Type is null) continue;
                 var typeSymbol = compilation.GetTypeByMetadataName(part.Type.Trim());
                 if (typeSymbol is null) continue;
                 if (filterByCurrentAssembly
@@ -220,6 +226,61 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
                     location: typeSymbol.Locations.FirstOrDefault() ?? Location.None));
             }
         }
+    }
+
+    /// <summary>
+    /// 把 <c>factory:</c> / <c>instance:</c> 条目转成目录条目（ADR 0182）。
+    /// <para>
+    /// 目录只需要一个类型令牌，因此登记服务类型（工厂返回类型 / 实例成员类型）而不是声明类型；
+    /// 声明类型或服务类型在别的程序集时返回 <see langword="null"/>，由能看见它的编译单元负责。
+    /// </para>
+    /// </summary>
+    private static PartEntry? TryCreateExpressionEntry(
+        Compilation compilation,
+        ServiceManifestYaml.Part part,
+        string fileName,
+        string currentAssemblyName,
+        bool filterByCurrentAssembly) {
+        var spec = (part.Factory ?? part.Instance)!.Trim();
+        var cut = spec.LastIndexOf('.');
+        if (cut <= 0 || cut == spec.Length - 1) return null;
+
+        var declaring = compilation.GetTypeByMetadataName(spec.Substring(0, cut));
+        if (declaring is null) return null;
+        if (filterByCurrentAssembly
+            && !string.Equals(declaring.ContainingAssembly?.Name, currentAssemblyName, StringComparison.Ordinal)) return null;
+
+        ITypeSymbol? serviceType = null;
+        if (part.Service is not null) {
+            serviceType = compilation.GetTypeByMetadataName(part.Service.Trim());
+        } else if (part.Factory is not null) {
+            var memberName = spec.Substring(cut + 1);
+            var method = declaring.GetMembers(memberName).OfType<IMethodSymbol>()
+                .FirstOrDefault(static m => m.IsStatic && m.MethodKind == MethodKind.Ordinary && !m.ReturnsVoid);
+            serviceType = method?.ReturnType;
+        } else {
+            var memberName = spec.Substring(cut + 1);
+            var member = declaring.GetMembers(memberName).FirstOrDefault(static m =>
+                m is IFieldSymbol { IsStatic: true } || m is IPropertySymbol { IsStatic: true });
+            serviceType = member switch {
+                IFieldSymbol field => field.Type,
+                IPropertySymbol property => property.Type,
+                _ => null
+            };
+        }
+        if (serviceType is null) return null;
+
+        return new PartEntry(
+            id: part.Id,
+            typeName: serviceType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            typeSymbol: declaring,
+            factoryTypeName: null,
+            lifetime: ManifestLifetime(part.Lifetime),
+            sourceAssembly: declaring.ContainingAssembly?.Name ?? currentAssemblyName,
+            sourceFile: fileName,
+            consumer: null,
+            nodeId: null,
+            location: declaring.Locations.FirstOrDefault() ?? Location.None);
     }
 
     /// <summary>清单 <c>lifetime:</c> → 目录里的枚举名；未写按 singleton。</summary>

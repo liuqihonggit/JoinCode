@@ -53,10 +53,7 @@ public static partial class ServiceRegistration {
         // SessionToolMap 由 services/misc_services.yaml 注册；这里只补 IToolLifecycleKiller 别名
         services.AddSingleton<IToolLifecycleKiller>(sp => sp.GetRequiredService<SessionToolMap>());
         // IToolTimeoutNotifier 由 services/di.yaml 注册
-        // 注册唤醒器与唤醒目标注册表（ADR 0171，后台事件空闲时开轮；宿主按会话登记 IAgentWakeTarget）
-        services.AddSingleton(sp => new AgentWaker(sp.GetService<ILoggerFactory>()?.CreateLogger<AgentWaker>()));
-        services.AddSingleton<IAgentWaker>(sp => sp.GetRequiredService<AgentWaker>());
-        services.AddSingleton<IAgentWakeTargetRegistry>(sp => sp.GetRequiredService<AgentWaker>());
+        // 唤醒器与唤醒目标注册表（ADR 0171）由 services/di.yaml 声明（同一实例三个身份）。
         services.AddSubAgentStallDefense();
         // 两个维护后台服务由 services/di.yaml 注册（id 短名 = 实现短名 → AddHostedService）
     }

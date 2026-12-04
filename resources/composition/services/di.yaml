@@ -35,3 +35,10 @@ parts:
     type: Core.DependencyInjection.SubAgentStallDefenseHostedService
   - id: service/SessionToolMapMonitoringHostedService
     type: Core.DependencyInjection.SessionToolMapMonitoringHostedService
+  # ADR 0181/0182：同一实例三个身份（台账迁入，ADR 0171）
+  - id: service/AgentWaker
+    type: Core.DependencyInjection.AgentWaker
+  - id: service/IAgentWaker
+    type: Core.DependencyInjection.AgentWaker
+  - id: service/IAgentWakeTargetRegistry
+    type: Core.DependencyInjection.AgentWaker

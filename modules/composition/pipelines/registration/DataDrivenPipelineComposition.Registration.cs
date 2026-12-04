@@ -6,11 +6,9 @@ public static partial class DataDrivenPipelineComposition {
     /// 注册基础中间件服务 — 包含 CLI 独有聊天中间件、通用泛型中间件
     /// </summary>
     public static IServiceCollection RegisterBaseMiddlewareServices(this IServiceCollection services) {
-        services.AddSingleton<ChatTimingMiddleware>();
-        services.AddSingleton<ChatErrorHandlingMiddleware>();
-        services.AddSingleton<AuditLogMiddleware>();
-        services.AddSingleton<TokenBudgetMiddleware>();
-        services.AddSingleton<ModalityValidationMiddleware>();
+        // 基础聊天中间件由 services/pipelines.yaml 声明（场景 pipelines，ADR 0182），
+        // 装配入口只取场景子集，不再逐行 AddSingleton。
+        services.AddJoinCodePipelinesScenarioServices("pipelines");
 
         services.AddSingleton(sp => new MetricsMiddleware<WebContext>(sp.GetService<ITelemetryService>()));
         services.AddSingleton(sp => new MetricsMiddleware<SkillContext>(sp.GetService<ITelemetryService>()));

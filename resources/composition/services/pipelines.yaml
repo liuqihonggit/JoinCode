@@ -1,0 +1,21 @@
+# 服务零件分类 — pipelines
+# 范围: 聊天管道基础中间件（ADR 0182 从 DataDrivenPipelineComposition 迁入）
+# 场景: 只由 Pipelines 自己的场景入口取用；宿主程序集不必重复注册
+schema: 1
+default: enabled
+parts:
+  - id: service/ChatTimingMiddleware
+    type: JoinCode.Pipelines.Middlewares.ChatTimingMiddleware
+    scenarios: [pipelines]
+  - id: service/ChatErrorHandlingMiddleware
+    type: JoinCode.Pipelines.Middlewares.ChatErrorHandlingMiddleware
+    scenarios: [pipelines]
+  - id: service/AuditLogMiddleware
+    type: JoinCode.Pipelines.Middlewares.AuditLogMiddleware
+    scenarios: [pipelines]
+  - id: service/TokenBudgetMiddleware
+    type: JoinCode.Pipelines.Middlewares.TokenBudgetMiddleware
+    scenarios: [pipelines]
+  - id: service/ModalityValidationMiddleware
+    type: Core.Context.Modality.ModalityValidationMiddleware
+    scenarios: [pipelines]

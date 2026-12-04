@@ -1,0 +1,107 @@
+# ADR 0182 — YAML 声明组装：扩展 `factory:` / `instance:`，C# 只保留零件
+
+- 状态：proposed（2026-12-04）
+- 日期：2026-12-04
+- 关联：[0180](0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）· [0181](0181-handwritten-di-boundary.md)（本文取代其 D1）· [0179](0179-service-partid-single-source.md)（partId 规则）
+- 前置：`docs/proposed/task/交接-服务装配迁移剩余任务.md` 第六节（144 处工厂注册）
+
+## 1. 背景与目标
+
+ADR 0180 把「实现类型 → 服务类型 + 生命周期 + 场景」收进 `resources/composition/services/*.yaml`，
+但只剩「纯类型装配」可声明。ADR 0181 D1 因此否决了扩展 `factory:` / `instance:`，把 109 处命令式注册
+保留在 C# 里。
+
+用户目标（2026-12-04）明确改变：**YAML 是组装，C# 代码是零件**，看 YAML 就能一眼看出服务怎么装起来。
+一条 `services.AddSingleton<IFoo>(sp => new Foo(...))` 把「装什么」和「怎么造」混在装配入口里，
+读装配入口看不到全貌。因此需要把「怎么造」降级为可复用的静态工厂零件，
+由 YAML 以名字引用。
+
+## 2. 决策
+
+**D1：清单新增两个互斥字段，表达式本身仍是 C# 零件。**
+
+```yaml
+# 工厂零件：静态方法，签名 (IServiceProvider) -> 服务类型，或 () -> 服务类型
+- id: service/IQueryService
+  factory: JoinCode.Llm.DependencyInjection.LlmParts.CreateRoutedQueryService
+  lifetime: singleton
+
+# 实例零件：静态字段/属性
+- id: service/IClockSeam
+  instance: Core.DependencyInjection.ClockSeam.Current
+```
+
+- `factory` / `instance` 与 `type` 三者互斥（同一 `- id:` 条目只写一个）。
+- `lifetime` 语义与 `type:` 条目一致（缺省 singleton）；`instance:` 忽略 `lifetime`（天然单例）。
+- 服务类型推导：优先 `service:` 显式全名；否则取工厂返回类型 / 实例成员类型，
+  且其短名必须等于 `id` 去掉 `service/` 前缀后的短名（不符合报 `JCC4035`）。
+- `scenarios:` 语义不变：豁免宿主程序集过滤、只进场景入口。
+
+**D2：工厂方法必须是静态、无副作用装配可读。**
+
+生成器只接受两种签名：`static T M()` 与 `static T M(IServiceProvider sp)`。
+拒绝捕获宿主参数的闭包（那些参数要么改成服务，要么本来就该是服务）；
+拒绝构造带副作用的工厂（如构造后 `Start()`），这类保留手写并在台账登记。
+
+**D3：生成器在编译期解析符号，运行期零反射。**
+
+`ServiceRegistrationGenerator` 用 `Compilation.GetTypeByMetadataName` 解析声明类型与方法/成员，
+直接输出 `ServiceDescriptor.Singleton<T>(sp => Type.M(sp))` 或 `ServiceDescriptor.Singleton<T>(Type.Member)`。
+NativeAOT 无反射；方法名拼错在编译期报错，不在运行期静默缺服务。
+
+**D4：运行期白名单同步承认字段，但不解释字段。**
+
+`ServicePartsLoader` 只把 `factory` / `instance` 纳入「未知字段 fail-closed」白名单；
+它们对运行期无意义（注册已由生成器展开），与 `type` / `service` 的处理方式一致。
+
+**D5：零件目录把表达式条目登记为「服务类型」零件。**
+
+`PartCatalogGenerator` 对 `factory:` / `instance:` 条目用服务类型作为目录里的类型，
+保证 `service/*` ID 全部可枚举、可门禁比对；`typeof` 取服务类型而不是声明类型。
+
+**D6：迁移分批，每批走完整闭环。**
+
+编译 → 真机 `jcc -p hi`（exit=10）→ `--dump-nodes` / 三个门禁 → 台账只减不增 → 本地 commit（不 push）。
+
+## 3. 对 ADR 0181 的影响
+
+- 0181 **D1**（不扩展 `factory:` / `instance:`）被本文取代，0181 状态标注 `superseded by 0182 (D1)`。
+- 0181 **D2–D5** 继续有效：可迁入清单的三条件仍是判定基准，只是「工厂委托」这一类多了一条出口
+  ——把 lambda 主体抽成静态工厂零件。
+
+## 4. 与 0181 §4 备选方案 B 的差异
+
+0181 B 否决的是「lambda 抽成静态方法、仍由 C# 装配代码引用」——那只是换书写位置。
+本文的做法是**由 YAML 引用工厂名字**，装配入口不再需要那行 `services.Add*`，
+因此解决了「看装配入口看不到全貌」的问题。0181 B 的否决理由（捕获宿主参数）依然成立，
+所以 D2 明确拒绝捕获参数的方法；捕获型注册继续手写。
+
+## 5. 诊断编号
+
+| 编号 | 场景 | 级别 |
+|---|---|---|
+| `JCC4033` | `factory:` / `instance:` 的成员在声明类型上找不到 | Error |
+| `JCC4034` | 工厂方法非静态、返回 void、或参数不是 `()`/`(IServiceProvider)` | Error |
+| `JCC4035` | 未写 `service:` 且 `id` 短名与服务类型短名不一致 | Error |
+
+## 6. 迁移批次
+
+| 批次 | 内容 | 方式 |
+|---|---|---|
+| ① | 纯类型注册漏网：`DataDrivenPipelineComposition` 5 个聊天中间件、`AgentWaker` 三身份 | `type:` + 场景/清单 |
+| ② | `modules/llm/core/dependency_injection/ServiceRegistration.cs` 11 处 | 静态工厂零件 + `factory:` |
+| ③ | `composition` 派生配置 / 管道组装 / 别名装饰器 / 实例注册 | 逐类抽静态工厂零件 + `factory:` / `instance:` |
+
+每批完成后下调 `resources/composition/manual-services.yaml` 的 `total`，并保留仍不可声明的条目及理由。
+
+## 7. 验收判据
+
+- 清单解析、生成器、运行期白名单、零件目录四处同步支持 `factory:` / `instance:`；
+- 新增诊断在写错时编译失败（真机验证一次拼错方法名）；
+- `jcc -p hi` exit=10，`--dump-nodes` serviceCount 与迁移后清单一致；
+- `Verify-PartCatalog` / `Verify-ServiceClassification` / `Scan-ManualServiceRegistrations` 全绿；
+- `Run-Acceptance.ps1 -NoGif` PASS 数不回退。
+
+## 8. 落地记录
+
+（实现完成后回填）

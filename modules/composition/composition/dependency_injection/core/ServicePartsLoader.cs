@@ -315,10 +315,13 @@ internal static class ServicePartsLoader {
                 case "service": break;
                 // 场景标签只由编译期生成器消费（最小容器按场景取子集），运行期仅承认字段存在。
                 case "scenarios": break;
+                // 工厂/实例零件（ADR 0182）由编译期生成器展开成注册表达式，运行期仅承认字段存在。
+                case "factory": break;
+                case "instance": break;
                 case "enabled": enabled = ParseBool(value, file, number); break;
                 case "lifetime": lifetime = value; break;
                 case "reason": reason = value; break;
-                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / service / scenarios / enabled / lifetime / reason）");
+                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / factory / instance / service / scenarios / enabled / lifetime / reason）");
             }
         }
     }

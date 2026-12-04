@@ -124,11 +124,5 @@ parts:
     type: JoinCode.CliCommands.SlashSchemaCliCommandNode
   - id: service/ToolCliCommandNode
     type: JoinCode.CliCommands.ToolCliCommandNode
-  - id: service/IConfigurationService
-    type: Core.Configuration.ConfigurationService
-  - id: service/TelemetryConfig
-    type: JoinCode.Abstractions.Models.Telemetry.TelemetryConfig
-  - id: service/ITelemetryService
-    type: Core.Telemetry.TelemetryService
   - id: service/IInteractiveService
     type: JoinCode.Cli.Interaction.TerminalInteractiveService

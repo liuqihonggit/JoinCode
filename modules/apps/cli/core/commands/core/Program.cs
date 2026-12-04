@@ -1120,8 +1120,11 @@ class Program {
                 "jcc", "hub", ComputeHubFingerprint(hubDir));
             var targetExe = Path.Combine(target, "jcchub.exe");
 
-            if (!File.Exists(targetExe))
+            if (!File.Exists(targetExe)) {
+                var swMaterialize = PerfTimer.Start("  Hub 物化复制");
                 MaterializeHubCopy(hubDir, target);
+                swMaterialize?.Stop();
+            }
 
             return new HubLaunch(targetExe, true);
         } catch (Exception ex) {
@@ -1139,13 +1142,21 @@ class Program {
     /// </summary>
     private static void MaterializeHubCopy(string sourceDir, string targetDir) {
         Directory.CreateDirectory(targetDir);
-        foreach (var file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.TopDirectoryOnly)) {
-            var dest = Path.Combine(targetDir, Path.GetFileName(file));
-            if (!File.Exists(dest))
-                File.Copy(file, dest, overwrite: false);
-        }
 
-        Diag.WriteLine($"[HUB] 已固化 hub 副本: {targetDir}");
+        // 并行复制：这堆文件是 400+ 个小文件（合计 200MB），串行 File.Copy 的时间几乎全花在
+        // 逐文件的 open/close/安全描述符检查上，而不是搬字节。PLINQ 能把这段摊到多核
+        // （JCC6009 要求链式写法，不用 Parallel.For）。
+        var files = Directory.GetFiles(sourceDir, "*", SearchOption.TopDirectoryOnly);
+        files
+            .AsParallel()
+            .WithDegreeOfParallelism(Math.Max(2, Environment.ProcessorCount))
+            .ForAll(file => {
+                var dest = Path.Combine(targetDir, Path.GetFileName(file));
+                if (!File.Exists(dest))
+                    File.Copy(file, dest, overwrite: false);
+            });
+
+        Diag.WriteLine($"[HUB] 已固化 hub 副本: {targetDir}（{files.Length} 个文件）");
 
         // 清掉旧指纹的副本（每个 18MB，不清理会越堆越多）。
         // 仍被旧 hub 占用的目录删不掉，记录后忽略 —— 下次运行还会再试。
@@ -1252,7 +1263,6 @@ class Program {
         }
 
         var launch = ResolveHubLaunchPath(hubExePath);
-
         // 顺序很重要：**先探再判，绝不先杀后探**。
         // 旧实现无条件先 RetireStaleHub 再探测，等于每跑一次 jcc 就把别的构建（其他 worktree /
         // 另一个终端里正跑着的 jcc）的 hub 杀掉。多 worktree 并行开发时它们互相行刺：

@@ -34,7 +34,9 @@ internal static class ServicePartsLoader {
         System.Reflection.Assembly? assembly = null,
         string? externalDirectory = null) {
         var asm = assembly ?? typeof(ServicePartsLoader).Assembly;
+        var swIndex = JoinCode.Abstractions.Utils.PerfTimer.Start("      Parts.IndexEmbedded(资源读取)");
         var sources = IndexEmbedded(asm);
+        swIndex?.Stop();
         var externalUsed = 0;
 
         var directory = externalDirectory ?? Environment.GetEnvironmentVariable(JccEnvVar.ServicesDir.ToValue());
@@ -43,14 +45,21 @@ internal static class ServicePartsLoader {
             externalUsed = overridden;
         }
 
+        var swParse = JoinCode.Abstractions.Utils.PerfTimer.Start("      Parts.Parse(43 份 YAML)");
         var documents = sources
             .OrderBy(static kv => kv.Key, StringComparer.Ordinal)
             .Select(static kv => Parse(kv.Key, kv.Value))
             .ToArray();
+        swParse?.Stop();
+
+        var swValidate = JoinCode.Abstractions.Utils.PerfTimer.Start("      Parts.ValidateAgainstCatalog");
         ValidateAgainstCatalog(documents);
-        foreach (var document in documents) {
-            JoinCode.Abstractions.Parts.ServicePartPolicy.Load(document);
-        }
+        swValidate?.Stop();
+
+        var swLoad = JoinCode.Abstractions.Utils.PerfTimer.Start("      Parts.Policy.Load");
+        // 一次合并全部文档，而不是逐份 Load：后者每次都要复制全量条目再冻结（O(N²)）。
+        JoinCode.Abstractions.Parts.ServicePartPolicy.LoadMany(documents);
+        swLoad?.Stop();
 
         foreach (var essential in EssentialPartIds) {
             if (!JoinCode.Abstractions.Parts.ServicePartPolicy.IsExplicitlyDisabled(essential)) continue;
@@ -86,10 +95,9 @@ internal static class ServicePartsLoader {
     /// <param name="documents">已解析的全部清单。</param>
     /// <exception cref="InvalidOperationException">存在目录里没有的 ID（消息带来源文件与最相似候选）。</exception>
     private static void ValidateAgainstCatalog(IReadOnlyList<JoinCode.Abstractions.Parts.ServicePartDocument> documents) {
-        var known = PartCatalogContribution.Parts
-            .Where(static p => p.Kind == JoinCode.Abstractions.Parts.PartKind.Service)
-            .Select(static p => p.Id)
-            .ToHashSet(StringComparer.Ordinal);
+        // 这里只需要「Id 在不在目录里」，用纯字符串清单而不是 PartDescriptor 目录：
+        // 后者每个条目都带 typeof，materialize 一遍会触发大批程序集加载（实测 63ms → 1ms）。
+        var known = new HashSet<string>(PartCatalogContribution.ServicePartIds, StringComparer.Ordinal);
 
         var unknown = new List<(string Id, string Source)>();
         var seen = new HashSet<string>(StringComparer.Ordinal);

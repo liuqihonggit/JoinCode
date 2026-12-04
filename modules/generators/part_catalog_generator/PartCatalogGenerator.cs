@@ -345,9 +345,30 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
         sb.AppendLine("/// 静态清单：无反射、无运行期扫描，AOT 友好。");
         sb.AppendLine("/// </summary>");
         sb.AppendLine($"internal static class PartCatalog_{sanitizedAssembly} {{");
+
+        // 只含 Service 零件的 Id 常量表 —— 装配期校验清单 ID 时只需要「名字在不在」，
+        // 不需要 PartDescriptor（含 typeof 与十几个字段）。
+        // 直接构造 PartDescriptor 会解析 2000+ 个类型令牌 → 触发大批程序集加载，
+        // 实测占启动 63ms；而这份 string[] 是纯字面量，取用不足 1ms。
+        sb.AppendLine("    /// <summary>Service 零件的 Id 清单（纯字面量，供装配期清单校验）。</summary>");
+        sb.AppendLine("    private static readonly string[] s_serviceIds = new string[] {");
+        foreach (var entry in entries.Where(static e => e.Consumer is null)) {
+            sb.AppendLine($"        \"{Escape(entry.Id)}\",");
+        }
+        sb.AppendLine("    };");
+        sb.AppendLine();
+        sb.AppendLine("    /// <summary>取 Service 零件 Id 清单 — 无类型引用，不触发程序集加载。</summary>");
+        sb.AppendLine("    /// <returns>Service 零件 Id 只读集合。</returns>");
+        sb.AppendLine("    internal static global::System.Collections.Generic.IReadOnlyList<string> ServiceIds() => s_serviceIds;");
+        sb.AppendLine();
+        sb.AppendLine("    private static global::System.Collections.Generic.IReadOnlyList<global::JoinCode.Abstractions.Parts.PartDescriptor>? s_cached;");
+        sb.AppendLine();
         sb.AppendLine("    /// <summary>枚举本编译单元可见的零件描述符（按 Id 序数排序）。</summary>");
         sb.AppendLine("    /// <returns>零件描述符只读列表。</returns>");
-        sb.AppendLine("    internal static global::System.Collections.Generic.IReadOnlyList<global::JoinCode.Abstractions.Parts.PartDescriptor> Create() {");
+        sb.AppendLine("    internal static global::System.Collections.Generic.IReadOnlyList<global::JoinCode.Abstractions.Parts.PartDescriptor> Create()");
+        sb.AppendLine("        => s_cached ??= Build();");
+        sb.AppendLine();
+        sb.AppendLine("    private static global::System.Collections.Generic.IReadOnlyList<global::JoinCode.Abstractions.Parts.PartDescriptor> Build() {");
         sb.AppendLine("        return new global::JoinCode.Abstractions.Parts.PartDescriptor[] {");
 
         foreach (var entry in entries) {

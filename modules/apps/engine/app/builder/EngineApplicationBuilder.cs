@@ -137,9 +137,6 @@ public sealed class EngineApplicationBuilder {
     /// 显式端点（JCC_ENDPOINT 或 --settings 声明 endpoint）跳过 Hub，直接走直接连接模式。
     /// </summary>
     public static async Task<WorkflowConfig> LoadConfigAsync(CommandLineOptions options, IFileSystem fs, IModelConfigLoader? modelConfigLoader = null) {
-        var configLogLevel = JoinCode.Abstractions.Utils.Diagnostics.Diag.IsDebugLog ? LogLevel.Debug : LogLevel.Warning;
-        using var configLoggerFactory = LoggerFactory.Create(b => b.AddProvider(new Core.Configuration.StderrLoggerProvider(configLogLevel)));
-
         // 工具元命令（mcp_call/mcp_list/mcp_schema/mcp_serve）不碰 LLM：构 ProviderDefinitionRegistry + 读模型目录
         // 实测占单次调用 2.5s 里的 1.3s，且没有任何消费者读这份 Provider。
         if (options.SkipProviderConfig) {
@@ -149,9 +146,15 @@ public sealed class EngineApplicationBuilder {
 
         // 显式端点（JCC_ENDPOINT 或 --settings 声明了带 endpoint 的 profile）优先于 Hub：
         // 调用方已自行选定供应商，不得被 Hub 代理覆盖（TASK171 A-1）。
+        var swExplicit = JoinCode.Abstractions.Utils.PerfTimer.Start("  LoadConfig.HasExplicitEndpoint");
         var explicitEndpoint = await HasExplicitEndpointAsync(options, fs).ConfigureAwait(false);
+        swExplicit?.Stop();
 
-        if (!explicitEndpoint && await IsHubServerAvailableAsync().ConfigureAwait(false)) {
+        var swHubProbe = JoinCode.Abstractions.Utils.PerfTimer.Start("  LoadConfig.IsHubServerAvailable(HTTP)");
+        var hubAvailable = !explicitEndpoint && await IsHubServerAvailableAsync().ConfigureAwait(false);
+        swHubProbe?.Stop();
+
+        if (hubAvailable) {
             Diag.WriteLine("[HUB] Hub 服务可用，使用 Hub 协议 — 跳过 Provider 配置加载");
             var hubConfig = await LoadHubConfigAsync(fs, options, modelConfigLoader).ConfigureAwait(false);
 
@@ -170,7 +173,7 @@ public sealed class EngineApplicationBuilder {
         Diag.WriteLine(explicitEndpoint
             ? "[HUB] 显式端点（JCC_ENDPOINT/--settings）— 跳过 Hub 探测，使用直接连接"
             : "[HUB] Hub 服务不可达 — 回退到直接连接模式（JCC_ALLOW_DIRECT_FALLBACK=1）");
-        return await LoadDirectConfigAsync(options, fs, modelConfigLoader, configLoggerFactory).ConfigureAwait(false);
+        return await LoadDirectConfigAsync(options, fs, modelConfigLoader).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -246,8 +249,12 @@ public sealed class EngineApplicationBuilder {
     private static async Task<WorkflowConfig> LoadDirectConfigAsync(
         CommandLineOptions options,
         IFileSystem fs,
-        IModelConfigLoader? modelConfigLoader,
-        ILoggerFactory configLoggerFactory) {
+        IModelConfigLoader? modelConfigLoader) {
+        // logger factory 只服务本路径（ProviderDefinitionRegistry / ConfigLoader 的诊断输出）。
+        // 建在调用方会让 Hub 路径（绝大多数调用）白付一次 LoggerFactory.Create —— 实测 27ms。
+        var configLogLevel = JoinCode.Abstractions.Utils.Diagnostics.Diag.IsDebugLog ? LogLevel.Debug : LogLevel.Warning;
+        using var configLoggerFactory = LoggerFactory.Create(b => b.AddProvider(new Core.Configuration.StderrLoggerProvider(configLogLevel)));
+
         modelConfigLoader ??= new ModelConfigLoader();
         var registry = await Core.Configuration.Providers.ProviderDefinitionRegistry.CreateAsync(
             modelConfigLoader,
@@ -278,11 +285,15 @@ public sealed class EngineApplicationBuilder {
         const string hubEndpoint = "http://localhost:3457";
 
         // 只加载 settings.json 的 current 部分（UI 偏好等），不加载 vendor 部分
+        var swSettings = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.Settings");
         var settings = await Core.Configuration.ConfigLoader.LoadSettingsJsonAsync(fs).ConfigureAwait(false);
+        swSettings?.Stop();
 
         // 生成 Agent ID 并向 Hub 服务端注册
         var agentId = $"agent-{Guid.NewGuid():N}"[..16];
+        var swReg = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.RegisterAgent(HTTP)");
         await RegisterAgentAsync(hubEndpoint, agentId).ConfigureAwait(false);
+        swReg?.Stop();
 
         // 构造使用 Hub 协议的简化 WorkflowConfig
         var config = new WorkflowConfig {
@@ -320,30 +331,38 @@ public sealed class EngineApplicationBuilder {
         }
 
         // 沙箱配置与策略锁不从 Hub 协议走：Hub 只托管 Provider，sandbox 安全语义必须与本机 settings/flag/policy 同源
+        var swSandbox = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.ApplySandboxConfig");
         config = await Core.Configuration.ConfigLoader.ApplySandboxConfigAsync(
             config, fs, options.Settings).ConfigureAwait(false);
+        swSandbox?.Stop();
 
         // 从服务端 /v1/models 获取可用模型列表，优先使用 --vendor 筛选和用户配置的模型
         var configuredModel = settings is not null && settings.TryGetActiveProfile(out var activeProfile) ? activeProfile.Model : null;
+        var swModels = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchModels(HTTP)");
         try {
             config = await FetchHubModelsAsync(config, configuredModel, modelConfigLoader, options.Vendor).ConfigureAwait(false);
         } catch (Exception ex) {
             throw new InvalidOperationException($"Hub /v1/models 端点不可达: {ex.Message}", ex);
         }
+        swModels?.Stop();
 
         // 从服务端 /config/default 获取供应商配置，写入本地 settings.json（首次启动时）
+        var swCfgDefault = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchConfigDefault(HTTP)");
         try {
             await FetchHubConfigDefaultAsync(fs, settings).ConfigureAwait(false);
         } catch (Exception ex) {
             Diag.WriteLine($"[HUB] 从服务端获取供应商配置失败: {ex.Message}");
         }
+        swCfgDefault?.Stop();
 
         // 加载规则文件
+        var swRules = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.LoadRules");
         var projectDir = fs.GetCurrentDirectory();
         await using var rulesLoader = new Core.Configuration.ProjectRulesLoader(fs);
         var projectRules = await rulesLoader.LoadRulesAsync(projectDir).ConfigureAwait(false);
         var externalRulesLoader = new Core.Configuration.ExternalRulesLoader(fs);
         var externalRules = await externalRulesLoader.LoadProjectRulesAsync(projectDir).ConfigureAwait(false);
+        swRules?.Stop();
 
         config = config with {
             ProjectRules = projectRules,

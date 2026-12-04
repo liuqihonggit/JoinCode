@@ -30,44 +30,11 @@ public sealed partial class ServiceRegistrationTest {
         typeof(SessionToolMapMonitoringHostedService).Should().BeAssignableTo<IHostedService>("应由清单按 hosted 发码");
     }
 
-    [Fact]
-    public void RegisterV1BridgeInitPipeline_RegistersPipelineSingleton() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterV1BridgeInitPipeline(services);
-        ShouldHaveSingleton<MiddlewarePipeline<V1BridgeInitContext>>(services);
-    }
-
-    [Fact]
-    public void RegisterV2BridgeInitPipeline_RegistersPipelineSingleton() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterV2BridgeInitPipeline(services);
-        ShouldHaveSingleton<MiddlewarePipeline<V2BridgeInitContext>>(services);
-    }
-
-    [Fact]
-    public void RegisterHandleWorkPipeline_RegistersPipelineSingleton() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterHandleWorkPipeline(services);
-        ShouldHaveSingleton<MiddlewarePipeline<HandleWorkContext>>(services);
-    }
-
-    [Fact]
-    public void RegisterShutdownPipeline_RegistersPipelineSingleton() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterShutdownPipeline(services);
-        ShouldHaveSingleton<MiddlewarePipeline<ShutdownContext>>(services);
-    }
-
-    [Fact]
-    public void RegisterRunPipeline_RegistersPipelineSingleton() {
-        var services = CreateServices();
-        CompositionServiceRegistration.RegisterRunPipeline(services);
-        ShouldHaveSingleton<MiddlewarePipeline<BridgeRunContext>>(services);
-    }
-
     /// <summary>
     /// BridgeConfig / SubAgent*Options / BridgeApiClient / TransportConfiguration 已迁入
-    /// services/*.yaml 的工厂零件声明（ADR 0182），由清单生成入口与运行期验收覆盖；这里只守管道组装。
+    /// services/*.yaml 的工厂零件声明（ADR 0182）；五条管道也改由 services/bridge.yaml 的
+    /// 工厂零件 BridgePipelineParts 声明（场景 bridge-pipelines），
+    /// 这里守装配入口确实把场景子集取了回来（管道本体顺序由实现类自身保证）。
     /// </summary>
     [Fact]
     public void AddBridgeServices_OrchestratesPipelineRegistrations() {

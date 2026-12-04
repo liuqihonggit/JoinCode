@@ -7,17 +7,16 @@ public static partial class ServiceRegistration {
     /// BridgeConfig / SubAgentConcurrencyOptions / SubAgentLivenessOptions / BridgeApiClient /
     /// TransportConfiguration 已由 services/*.yaml 的工厂零件声明（ADR 0182）。
     /// </para>
-    /// <para>本方法为编排入口，具体注册逻辑拆分到 internal 子方法，便于确定性单元测试覆盖。</para>
+    /// <para>
+    /// 五条管道由 services/bridge.yaml 声明（场景 <c>bridge-pipelines</c>，工厂零件
+    /// <see cref="BridgePipelineParts"/>）：装配入口只取场景子集，不再逐条写 lambda。
+    /// </para>
     /// </summary>
     /// <param name="services">DI 容器。</param>
     /// <returns>已注册服务的 <see cref="IServiceCollection"/> 实例。</returns>
     public static IServiceCollection AddBridgeServices(this IServiceCollection services) {
         RegisterSubAgentStallDefense(services);
-        RegisterV1BridgeInitPipeline(services);
-        RegisterV2BridgeInitPipeline(services);
-        RegisterHandleWorkPipeline(services);
-        RegisterShutdownPipeline(services);
-        RegisterRunPipeline(services);
+        services.AddJoinCodeCompositionScenarioServices("bridge-pipelines");
         return services;
     }
 
@@ -32,92 +31,5 @@ public static partial class ServiceRegistration {
         // 唤醒器与唤醒目标注册表（ADR 0171）由 services/di.yaml 声明（同一实例三个身份）。
         services.AddSubAgentStallDefense();
         // 两个维护后台服务由 services/di.yaml 注册（id 短名 = 实现短名 → AddHostedService）
-    }
-
-    /// <summary>
-    /// 注册 V1 Bridge 初始化管道 — 洋葱模型：中间件顺序即注册顺序。
-    /// </summary>
-    /// <param name="services">DI 容器。</param>
-    internal static void RegisterV1BridgeInitPipeline(IServiceCollection services) {
-        services.AddSingleton<MiddlewarePipeline<V1BridgeInitContext>>(sp =>
-            new PipelineBuilder<V1BridgeInitContext>()
-                .Use(new TokenValidationMiddleware<V1BridgeInitContext>())
-                .Use(sp.GetRequiredService<V1PerpetualPointerMiddleware>())
-                .Use(sp.GetRequiredService<V1PerpetualSessionValidationMiddleware>())
-                .Use(sp.GetRequiredService<V1EnvRegistrationMiddleware>())
-                .Use(sp.GetRequiredService<V1SessionCreationMiddleware>())
-                .Use(sp.GetRequiredService<V1PointerWriteMiddleware>())
-                .Use(sp.GetRequiredService<V1WorkPollSetupMiddleware>())
-                .OnError((ctx, ex) => {
-                    ctx.Logger?.LogError(ex, "Bridge v1 init step failed");
-                })
-                .Build());
-    }
-
-    /// <summary>
-    /// 注册 V2 Bridge 初始化管道 — 洋葱模型：中间件顺序即注册顺序。
-    /// </summary>
-    /// <param name="services">DI 容器。</param>
-    internal static void RegisterV2BridgeInitPipeline(IServiceCollection services) {
-        services.AddSingleton<MiddlewarePipeline<V2BridgeInitContext>>(sp =>
-            new PipelineBuilder<V2BridgeInitContext>()
-                .Use(new TokenValidationMiddleware<V2BridgeInitContext>())
-                .Use(sp.GetRequiredService<V2CodeSessionMiddleware>())
-                .Use(sp.GetRequiredService<V2CredentialsMiddleware>())
-                .Use(sp.GetRequiredService<V2TransportSetupMiddleware>())
-                .Use(sp.GetRequiredService<V2TokenRefreshAndCallbacksMiddleware>())
-                .OnError((ctx, ex) => {
-                    ctx.Logger?.LogError(ex, "Bridge v2 init step failed");
-                })
-                .Build());
-    }
-
-    /// <summary>
-    /// 注册 Bridge HandleWork 管道 — 处理 Bridge 分配的工作任务。
-    /// </summary>
-    /// <param name="services">DI 容器。</param>
-    internal static void RegisterHandleWorkPipeline(IServiceCollection services) {
-        services.AddSingleton<MiddlewarePipeline<HandleWorkContext>>(sp =>
-            new PipelineBuilder<HandleWorkContext>()
-                .Use(sp.GetRequiredService<WorkAckMiddleware>())
-                .Use(sp.GetRequiredService<WorkSecretDecodeMiddleware>())
-                .Use(sp.GetRequiredService<WorkCapacityCheckMiddleware>())
-                .Use(sp.GetRequiredService<WorkHealthcheckMiddleware>())
-                .Use(sp.GetRequiredService<WorkCcrV2RegisterMiddleware>())
-                .Use(sp.GetRequiredService<WorkWorktreeMiddleware>())
-                .Use(sp.GetRequiredService<WorkSpawnMiddleware>())
-                .Use(sp.GetRequiredService<WorkSessionTrackMiddleware>())
-                .WithHooks(sp)
-                .Build());
-    }
-
-    /// <summary>
-    /// 注册 Bridge Shutdown 管道 — 关闭 Bridge 时清理资源。
-    /// </summary>
-    /// <param name="services">DI 容器。</param>
-    internal static void RegisterShutdownPipeline(IServiceCollection services) {
-        services.AddSingleton<MiddlewarePipeline<ShutdownContext>>(sp =>
-            new PipelineBuilder<ShutdownContext>()
-                .Use(sp.GetRequiredService<ShutdownCancelLoopMiddleware>())
-                .Use(sp.GetRequiredService<ShutdownDeregisterMiddleware>())
-                .Use(sp.GetRequiredService<ShutdownSubprocessesMiddleware>())
-                .Use(sp.GetRequiredService<ShutdownClearPointerMiddleware>())
-                .Use(sp.GetRequiredService<ShutdownArchiveMiddleware>())
-                .WithHooks(sp)
-                .Build());
-    }
-
-    /// <summary>
-    /// 注册 Bridge Run 管道 — Bridge 运行流程。
-    /// </summary>
-    /// <param name="services">DI 容器。</param>
-    internal static void RegisterRunPipeline(IServiceCollection services) {
-        services.AddSingleton<MiddlewarePipeline<BridgeRunContext>>(sp =>
-            new PipelineBuilder<BridgeRunContext>()
-                .Use(sp.GetRequiredService<RunValidationMiddleware>())
-                .Use(sp.GetRequiredService<RunSpawnModeMiddleware>())
-                .Use(sp.GetRequiredService<RunResumeMiddleware>())
-                .WithHooks(sp)
-                .Build());
     }
 }

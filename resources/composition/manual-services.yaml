@@ -9,10 +9,12 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 108
+total: 103
 updated: "2026-12-04"
 
 reason: |
+  103 处（108 减 ADR 0182 批次⑤：Bridge 五条管道 V1/V2 初始化、HandleWork、Shutdown、Run 改由
+  bridge.yaml 的工厂零件 BridgePipelineParts 声明，场景 bridge-pipelines）。
   108 处（125 减 ADR 0182 批次④：17 条数据驱动管道组装改由 pipelines-flows.yaml 的工厂零件声明，
   服务类型是构造泛型，id 写成 service/MiddlewarePipeline<ChatInitContext>）。
   125 处（131 减 ADR 0182 批次③：Bridge 派生配置 4 处、BridgeApiClient 工厂 1 处、IToolLifecycleKiller 别名 1 处
@@ -41,7 +43,7 @@ reason: |
   - 工厂委托、派生配置、管道组装、别名装饰器、实例注册（Options.Create / 现成实例）不扩展 schema，
     按 ADR 0181 D2 的充分条件判定后保留手写。
 
-  剩余构成（2026-12-04 复核，108 处）:
+  剩余构成（2026-12-04 复核，103 处）:
   - 工厂委托 / 实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）：命令式语义，保留；
   - transport_impl 运行期条件分支（按 TransportMode 选实现）：场景标签粒度是「容器」不是「运行模式」；
   - 测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）：自建容器。
@@ -51,8 +53,8 @@ buckets:
     count: 32
     reason: 按 profile 动态装配的 profile 管理与 hooks（含测试专用注册），管道本体已改由 pipelines-flows.yaml 声明
   - owner: modules/composition/composition/dependency_injection
-    count: 27
-    reason: 基础设施手动装配（Bridge / CoreServices / 委托与 Options）
+    count: 22
+    reason: 基础设施手动装配（CoreServices / 委托与 Options、StallDefense 时钟与别名），Bridge 五条管道已由 bridge.yaml 声明
   - owner: modules/llm
     count: 8
     reason: 子系统自有 DI 入口；剩余为捕获运行期参数的工厂与实例注册，见 ADR 0182 §6

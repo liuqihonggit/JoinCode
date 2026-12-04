@@ -34,6 +34,12 @@
     <ProjectReference Include="$(RepoRoot)modules/generators/aot_handler_generator/AotHandler.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <!-- 服务装配清单（ADR 0180）：只收本程序集场景条目（dream-core），
+       避免把引用闭包类型的全量装配复制进插件程序集。 -->
+  <ItemGroup>
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/services/dream.yaml" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="$(MicrosoftExtensionsVersion)" />
   </ItemGroup>

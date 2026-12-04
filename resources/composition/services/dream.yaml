@@ -1,0 +1,13 @@
+# 服务零件分类 — dream
+# 范围: Dream 插件独立容器（AddDreamPluginServices）的运行时依赖
+#       Dream 类型不在 Composition 闭包内，零件目录不收录，仅驱动场景 DI 注册
+# 纪律: 条目携带实现类型 + 场景标签；AddDreamPluginServices 调 AddJoinCodeDreamScenarioServices("dream-core") 取用
+schema: 1
+default: enabled
+parts:
+  - id: service/IDreamTaskRegistry
+    type: JoinCode.Dream.Persistence.PersistentDreamTaskRegistry
+    scenarios: [dream-core]
+  - id: service/IDreamFeature
+    type: JoinCode.Dream.DreamFeature
+    scenarios: [dream-core]

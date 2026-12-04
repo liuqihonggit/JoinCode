@@ -13,6 +13,8 @@ public sealed class ClockModule : IAppModule {
     /// <param name="context">应用模块上下文</param>
     public void ConfigureServices(IServiceCollection services, AppModuleContext context) {
         services.AddClockServices();
+        // Goal 服务由 services/engine.yaml 的 goal 场景声明（ADR 0180 §6）
+        services.AddJoinCodeEngineScenarioServices("goal");
     }
 
     /// <summary>异步配置 — 执行目标引擎的后置配置</summary>

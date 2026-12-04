@@ -29,8 +29,8 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 # 判据：该消费点漏解析一个节点，会不会导致「整批功能静默消失」？
 # 新增调用点时必须先回答这个问题，再把结论写进这张表。
 REGISTERED_CALL_SITES: dict[str, bool] = {
-    # S9：preprocess 两条链 —— 少一个中间件等于那条链静默少一环。
-    "modules/composition/composition/dependency_injection/infrastructure/ServiceRegistration.Brain.cs": True,
+    # S9：preprocess 两条链 —— 少一个中间件等于那条链静默少一环（ADR 0183 批次⑧ 起在 BrainParts）。
+    "modules/composition/composition/dependency_injection/infrastructure/BrainParts.cs": True,
     # S10 / F6：整类斜杠命令消失。
     "modules/apps/engine/commands/slash/SlashCommandRunner.cs": True,
     # S10 / F6：提示词整组段落消失（系统提示词悄悄变短）。

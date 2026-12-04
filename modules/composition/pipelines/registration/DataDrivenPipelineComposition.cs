@@ -84,7 +84,7 @@ public static partial class DataDrivenPipelineComposition {
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>组装查询链，并在 profile 切换时原子重建中间件委托，不替换引擎。</summary>
-    private static MiddlewarePipeline<QueryMiddlewareContext> BuildQueryPipeline(IServiceProvider sp) {
+    internal static MiddlewarePipeline<QueryMiddlewareContext> BuildQueryPipeline(IServiceProvider sp) {
         var manager = sp.GetRequiredService<IProfileManager>();
         var resolver = sp.GetRequiredService<NodeServiceResolver>();
         var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
@@ -110,7 +110,7 @@ public static partial class DataDrivenPipelineComposition {
     /// <summary>
     /// 数据驱动构建 Task 管道 — 从 Profile 解析中间件列表，通过 INodeRegistry 解析实例
     /// </summary>
-    private static MiddlewarePipeline<TContext> BuildTaskPipeline<TContext>(
+    internal static MiddlewarePipeline<TContext> BuildTaskPipeline<TContext>(
         IServiceProvider sp, string consumerId,
         Func<TContext, bool>? shortCircuit = null,
         Func<TContext, ObjectId>? objectIdSelector = null) {
@@ -139,7 +139,7 @@ public static partial class DataDrivenPipelineComposition {
     /// <summary>
     /// 数据驱动构建 Stream 管道
     /// </summary>
-    private static StreamMiddlewarePipeline<TContext, TEvent> BuildStreamPipeline<TContext, TEvent>(
+    internal static StreamMiddlewarePipeline<TContext, TEvent> BuildStreamPipeline<TContext, TEvent>(
         IServiceProvider sp, string consumerId) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
         var resolver = sp.GetRequiredService<NodeServiceResolver>();
@@ -158,7 +158,7 @@ public static partial class DataDrivenPipelineComposition {
     /// <summary>
     /// 订阅 ProfileSwitching 事件 — Profile 切换后用新中间件列表重建 Task 管道（DSG050）
     /// </summary>
-    private static MiddlewarePipeline<TContext> SubscribePipelineRebuild<TContext>(
+    internal static MiddlewarePipeline<TContext> SubscribePipelineRebuild<TContext>(
         IServiceProvider sp, MiddlewarePipeline<TContext> pipeline, string consumerId) {
         var profileManager = sp.GetRequiredService<IProfileManager>();
         var resolver = sp.GetRequiredService<NodeServiceResolver>();
@@ -174,7 +174,7 @@ public static partial class DataDrivenPipelineComposition {
     /// <summary>
     /// 订阅 ProfileSwitching 事件 — Profile 切换后用新中间件列表重建 Stream 管道（DSG050）
     /// </summary>
-    private static StreamMiddlewarePipeline<TContext, TEvent> SubscribeStreamPipelineRebuild<TContext, TEvent>(
+    internal static StreamMiddlewarePipeline<TContext, TEvent> SubscribeStreamPipelineRebuild<TContext, TEvent>(
         IServiceProvider sp, StreamMiddlewarePipeline<TContext, TEvent> pipeline, string consumerId) {
         var profileManager = sp.GetRequiredService<IProfileManager>();
         var resolver = sp.GetRequiredService<NodeServiceResolver>();

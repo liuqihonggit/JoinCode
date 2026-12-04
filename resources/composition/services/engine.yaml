@@ -71,3 +71,7 @@ parts:
   - id: service/IGoalEnginePostConfigure
     type: Core.Goal.GoalEnginePostConfigure
     scenarios: [goal]
+  # IAgentRunner 别名 — 工厂零件在 Clock 程序集，由 Engine 编译单元生成（ADR 0182 批次⑥）
+  - id: service/IAgentRunner
+    factory: JoinCode.Clock.DependencyInjection.ClockParts.CreateAgentRunner
+    scenarios: [goal]

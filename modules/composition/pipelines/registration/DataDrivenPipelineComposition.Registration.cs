@@ -6,11 +6,9 @@ public static partial class DataDrivenPipelineComposition {
     /// 注册基础中间件服务 — 包含 CLI 独有聊天中间件、通用泛型中间件
     /// </summary>
     public static IServiceCollection RegisterBaseMiddlewareServices(this IServiceCollection services) {
-        services.AddSingleton<ChatTimingMiddleware>();
-        services.AddSingleton<ChatErrorHandlingMiddleware>();
-        services.AddSingleton<AuditLogMiddleware>();
-        services.AddSingleton<TokenBudgetMiddleware>();
-        services.AddSingleton<ModalityValidationMiddleware>();
+        // 基础聊天中间件由 services/pipelines.yaml 声明（场景 pipelines，ADR 0182），
+        // 装配入口只取场景子集，不再逐行 AddSingleton。
+        services.AddJoinCodePipelinesScenarioServices("pipelines");
 
         services.AddSingleton(sp => new MetricsMiddleware<WebContext>(sp.GetService<ITelemetryService>()));
         services.AddSingleton(sp => new MetricsMiddleware<SkillContext>(sp.GetService<ITelemetryService>()));
@@ -113,124 +111,11 @@ public static partial class DataDrivenPipelineComposition {
             return new ProfileManager(resolver, initial, logger);
         });
 
-        // ═══════════════════════════════════════════════════════════8
-        // Stream 管道
-        // ═══════════════════════════════════════════════════════════
-
-        // Chat 聊天管道 (Stream)
-        services.AddSingleton<StreamMiddlewarePipeline<ChatMiddlewareContext, ChatStreamEvent>>(sp =>
-            SubscribeStreamPipelineRebuild(sp,
-                BuildStreamPipeline<ChatMiddlewareContext, ChatStreamEvent>(sp, "chat-pipeline"),
-                "chat-pipeline"));
-
-        // ═══════════════════════════════════════════════════════════
-        // Task 管道
-        // ═══════════════════════════════════════════════════════════
-
-        // Preprocess 预处理管道
-        // TASK100 S9（§25.4）：这条注册**没有消费方** —— 生产真正跑的 preprocess 链是
-        // IChatPreprocessor 内部按 profile 解析的两条链（analyze / prepare）。
-        // 留着它等于「注册了但没人注入」的死链，与 §24.8 记的 tool-dispatch 是同一类问题，
-        // 只是方向相反（那个没有实现，这个没有消费方）。
-        // 两条链的构建见 ServiceRegistration.Brain.cs 的 ResolvePreprocessChainAsync。
-
-        // ChatInit 聊天初始化管道
-        services.AddSingleton<MiddlewarePipeline<ChatInitContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<ChatInitContext>(sp, "chatinit-pipeline"),
-                "chatinit-pipeline"));
-
-        // ChatAdmin 管理管道
-        services.AddSingleton<MiddlewarePipeline<ChatAdminContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<ChatAdminContext>(sp, "chatadmin-pipeline"),
-                "chatadmin-pipeline"));
-
-        // Compact 压缩管道
-        services.AddSingleton<MiddlewarePipeline<CompactContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<CompactContext>(sp, "compact-pipeline"),
-                "compact-pipeline"));
-
-        // Query 查询管道 — 追加引擎固定终点；保留限流等错误的传播语义。
-        services.AddSingleton<MiddlewarePipeline<QueryMiddlewareContext>>(BuildQueryPipeline);
-
-        // Permission 权限管道 (短路)
-        services.AddSingleton<MiddlewarePipeline<PermissionCheckContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<PermissionCheckContext>(sp, "permission-pipeline",
-                    shortCircuit: ctx => ctx.Result is not null),
-                "permission-pipeline"));
-
-        // Settings 设置管道
-        services.AddSingleton<MiddlewarePipeline<SettingsContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<SettingsContext>(sp, "settings-pipeline"),
-                "settings-pipeline"));
-
-        // UnifiedSpawn 统一管道 (自定义 LoggingScope)
-        services.AddSingleton<MiddlewarePipeline<UnifiedSpawnContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<UnifiedSpawnContext>(sp, "unified-spawn-pipeline",
-                    objectIdSelector: ctx => ctx.Agent?.ObjectId ?? ObjectId.Empty),
-                "unified-spawn-pipeline"));
-
-        // AgentDispose 释放管道
-        services.AddSingleton<MiddlewarePipeline<AgentDisposeContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<AgentDisposeContext>(sp, "agent-dispose-pipeline"),
-                "agent-dispose-pipeline"));
-
-        // Fork 分支管道 (自定义 LoggingScope)
-        services.AddSingleton<MiddlewarePipeline<ForkContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<ForkContext>(sp, "fork-pipeline",
-                    objectIdSelector: ctx => ctx.Agent?.ObjectId ?? ObjectId.Empty),
-                "fork-pipeline"));
-
-        // Web 网页管道
-        services.AddSingleton<MiddlewarePipeline<WebContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<WebContext>(sp, "web-pipeline"),
-                "web-pipeline"));
-
-        // Shell 命令管道
-        services.AddSingleton<MiddlewarePipeline<ShellPipelineContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<ShellPipelineContext>(sp, "shell-pipeline"),
-                "shell-pipeline"));
-
-        // Skill 技能管道
-        services.AddSingleton<MiddlewarePipeline<SkillContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<SkillContext>(sp, "skill-pipeline"),
-                "skill-pipeline"));
-
-        // Code 代码管道
-        services.AddSingleton<MiddlewarePipeline<CodeContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<CodeContext>(sp, "code-pipeline"),
-                "code-pipeline"));
-
-        // Dream 记忆整合管道 (短路)
-        services.AddSingleton<MiddlewarePipeline<JoinCode.Dream.Pipeline.DreamContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<JoinCode.Dream.Pipeline.DreamContext>(sp, "dream-pipeline",
-                    shortCircuit: ctx => ctx.Result is not null),
-                "dream-pipeline"));
-
-        // ToolExecution 工具执行管道 (短路: ctx.IsShortCircuited)
-        services.AddSingleton<MiddlewarePipeline<ToolExecutionContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<ToolExecutionContext>(sp, "tool-execution-pipeline",
-                    shortCircuit: ctx => ctx.IsShortCircuited),
-                "tool-execution-pipeline"));
-
-        // AgentTool Agent工具管道
-        services.AddSingleton<MiddlewarePipeline<AgentToolContext>>(sp =>
-            SubscribePipelineRebuild(sp,
-                BuildTaskPipeline<AgentToolContext>(sp, "agent-tool-pipeline"),
-                "agent-tool-pipeline"));
+        // 管道组装由 services/pipelines-flows.yaml 声明（ADR 0182）——装配入口不再逐条写
+        // services.AddSingleton<MiddlewarePipeline<...>>(sp => ...)，看 YAML 即可知道装了哪些管道。
+        // 注意：与 RegisterBaseMiddlewareServices 的 "pipelines" 场景不重叠，重复调用会让
+        // profile 切换订阅两次。
+        services.AddJoinCodePipelinesScenarioServices("pipelines-flows");
 
         return services;
     }

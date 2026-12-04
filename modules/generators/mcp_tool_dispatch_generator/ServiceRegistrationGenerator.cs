@@ -53,6 +53,33 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         true,
         "清单是装配的唯一真相, 写错的 id 会让服务静默不注册; 编译期当场指出比运行期缺服务好查.");
 
+    private static readonly DiagnosticDescriptor ManifestMemberNotFoundRule = new(
+        "JCC4033",
+        "服务清单表达式条目的成员不存在",
+        "清单条目 '{0}'（{1}）的 '{2}' 在类型 '{3}' 上找不到静态成员。factory 必须是静态方法，instance 必须是静态字段/属性。",
+        "DIServiceRegistration",
+        DiagnosticSeverity.Error,
+        true,
+        "YAML 是装配的唯一真相, 成员名写错会让服务静默不注册; 编译期当场指出比运行期缺服务好查.");
+
+    private static readonly DiagnosticDescriptor ManifestFactorySignatureRule = new(
+        "JCC4034",
+        "服务清单工厂零件签名不合法",
+        "清单条目 '{0}'（{1}）的工厂方法 '{2}' 签名不合法：必须静态、非 void、参数为 () 或 (IServiceProvider)。",
+        "DIServiceRegistration",
+        DiagnosticSeverity.Error,
+        true,
+        "生成器要直接生成调用表达式, 签名不符会生成无法编译或语义错误的代码.");
+
+    private static readonly DiagnosticDescriptor ManifestIdMismatchRule = new(
+        "JCC4035",
+        "服务清单表达式条目 id 与服务类型不一致",
+        "清单条目 '{0}'（{1}）的工厂/实例返回类型短名是 '{2}'，与 id 短名 '{3}' 不一致。请改用与返回类型一致的 id，或用 service: 显式声明服务类型。",
+        "DIServiceRegistration",
+        DiagnosticSeverity.Error,
+        true,
+        "partId 必须能与服务类型一一对应, 否则清单可读性与零件开关都会失真 (ADR 0179).");
+
     private static readonly DiagnosticDescriptor ManifestServiceNotFoundRule = new(
         "JCC4032",
         "服务清单条目的 service 无法解析",
@@ -83,15 +110,16 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                 var scanCurrentOnly = isExe || IsCurrentAssemblyScope(compilation);
 
                 var diagnostics = new List<Diagnostic>();
+                var factories = new List<FactoryRegistrationInfo>();
                 var services = BuildManifestRegistrations(
-                    compilation, manifestFiles, allowCycleAttr, assemblyName, scanCurrentOnly, diagnostics);
+                    compilation, manifestFiles, allowCycleAttr, assemblyName, scanCurrentOnly, diagnostics, factories);
 
-                return new ServiceGenerationContext(sanitized, services, diagnostics.ToImmutableArray());
+                return new ServiceGenerationContext(sanitized, services, factories.ToImmutableArray(), diagnostics.ToImmutableArray());
             });
 
         context.RegisterSourceOutput(serviceTypes, static (ctx, c) => {
             foreach (var diagnostic in c.Diagnostics) ctx.ReportDiagnostic(diagnostic);
-            GenerateRegistrationCode(ctx, c.SanitizedAssemblyName, c.Services);
+            GenerateRegistrationCode(ctx, c.SanitizedAssemblyName, c.Services, c.Factories);
         });
 
         // === Options ===
@@ -136,15 +164,22 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         INamedTypeSymbol? allowCycleAttr,
         string assemblyName,
         bool filterByCurrentAssembly,
-        List<Diagnostic> diagnostics) {
+        List<Diagnostic> diagnostics,
+        List<FactoryRegistrationInfo> factories) {
         if (manifestFiles.IsDefaultOrEmpty) return ImmutableArray<ServiceRegistrationInfo>.Empty;
 
         var results = new List<ServiceRegistrationInfo>();
 
         foreach (var file in manifestFiles.OrderBy(static f => f.FileName, StringComparer.Ordinal)) {
             foreach (var part in file.Parts) {
-                if (part.Type is null) continue;
                 if (!part.Id.StartsWith(ServicePartPrefix, StringComparison.Ordinal)) continue;
+                if (part.Factory is not null || part.Instance is not null) {
+                    var factoryRegistration = BuildExpressionRegistration(
+                        compilation, part, file.FileName, assemblyName, filterByCurrentAssembly, diagnostics);
+                    if (factoryRegistration is not null) factories.Add(factoryRegistration);
+                    continue;
+                }
+                if (part.Type is null) continue;
                 var shortName = part.Id.Substring(ServicePartPrefix.Length);
                 if (shortName.Length == 0) continue;
 
@@ -153,6 +188,10 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                 if (typeSymbol is null) continue;
                 // 带场景标签的条目由最小容器显式索取，类型常属于别的程序集，豁免宿主程序集过滤。
                 if (filterByCurrentAssembly && part.Scenarios.Count == 0 && !IsFromCurrentAssembly(typeSymbol, assemblyName)) continue;
+                // 场景条目要能被本编译单元引用：别人的 internal 类型只由它自己的程序集生成，否则生成代码 CS0122。
+                if (part.Scenarios.Count > 0
+                    && !IsFromCurrentAssembly(typeSymbol, assemblyName)
+                    && !IsPubliclyAccessible(typeSymbol)) continue;
 
                 var implementationName = typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 var location = typeSymbol.Locations.FirstOrDefault();
@@ -214,6 +253,120 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     }
 
     /// <summary>
+    /// 由清单 <c>factory:</c> / <c>instance:</c> 条目产出注册表达式（ADR 0182）。
+    /// <para>
+    /// 声明类型解析不到 = 该类型在别的程序集，由能看见它的编译单元负责（与 type 条目同口径）。
+    /// 成员找不到或签名不合法一律编译期报错 —— 表达式是生成代码，不能等到运行期才发现写错。
+    /// </para>
+    /// </summary>
+    private static FactoryRegistrationInfo? BuildExpressionRegistration(
+        Compilation compilation,
+        ServiceManifestYaml.Part part,
+        string fileName,
+        string assemblyName,
+        bool filterByCurrentAssembly,
+        List<Diagnostic> diagnostics) {
+        var isFactory = part.Factory is not null;
+        var spec = (part.Factory ?? part.Instance)!.Trim();
+        var cut = spec.LastIndexOf('.');
+        if (cut <= 0 || cut == spec.Length - 1) {
+            diagnostics.Add(Diagnostic.Create(ManifestMemberNotFoundRule, Location.None, part.Id, fileName, spec, spec));
+            return null;
+        }
+
+        var declaringName = spec.Substring(0, cut);
+        var memberName = spec.Substring(cut + 1);
+        var declaring = compilation.GetTypeByMetadataName(declaringName);
+        if (declaring is null) return null;
+        if (filterByCurrentAssembly && part.Scenarios.Count == 0 && !IsFromCurrentAssembly(declaring, assemblyName)) return null;
+
+        var declaringNameFq = declaring.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        var location = declaring.Locations.FirstOrDefault();
+        ITypeSymbol? memberType;
+        string expression;
+
+        if (isFactory) {
+            var methods = declaring.GetMembers(memberName).OfType<IMethodSymbol>()
+                .Where(static m => m.IsStatic && m.MethodKind == MethodKind.Ordinary)
+                .ToList();
+            var method = methods.FirstOrDefault(static m => m.Parameters.Length == 0)
+                ?? methods.FirstOrDefault(static m => m.Parameters.Length == 1 && IsServiceProvider(m.Parameters[0].Type));
+            if (method is null || method.ReturnsVoid) {
+                diagnostics.Add(Diagnostic.Create(ManifestFactorySignatureRule, location ?? Location.None, part.Id, fileName, memberName));
+                return null;
+            }
+            memberType = method.ReturnType;
+            expression = method.Parameters.Length == 0
+                ? $"_ => {declaringNameFq}.{memberName}()"
+                : $"static sp => {declaringNameFq}.{memberName}(sp)";
+        } else {
+            var member = declaring.GetMembers(memberName).FirstOrDefault(static m =>
+                m is IFieldSymbol { IsStatic: true } || m is IPropertySymbol { IsStatic: true });
+            memberType = member switch {
+                IFieldSymbol field => field.Type,
+                IPropertySymbol property => property.Type,
+                _ => null
+            };
+            if (memberType is null) {
+                diagnostics.Add(Diagnostic.Create(ManifestMemberNotFoundRule, location ?? Location.None, part.Id, fileName, memberName, declaring.Name));
+                return null;
+            }
+            expression = $"{declaringNameFq}.{memberName}";
+        }
+
+        var shortName = part.Id.Substring(ServicePartPrefix.Length);
+        if (part.Service is not null) {
+            var explicitType = compilation.GetTypeByMetadataName(part.Service.Trim());
+            if (explicitType is null) {
+                diagnostics.Add(Diagnostic.Create(ManifestServiceNotFoundRule, location ?? Location.None, part.Id, fileName, part.Service));
+                return null;
+            }
+            memberType = explicitType;
+        } else if (!MatchesServiceTypeShortName(memberType, shortName)) {
+            diagnostics.Add(Diagnostic.Create(
+                ManifestIdMismatchRule, location ?? Location.None, part.Id, fileName,
+                GetShortTypeName(memberType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), shortName));
+            return null;
+        }
+
+        return new FactoryRegistrationInfo(
+            part.Id,
+            memberType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            expression,
+            ParseLifetime(part.Lifetime),
+            part.Scenarios,
+            declaring.ContainingAssembly?.Name ?? assemblyName,
+            location);
+    }
+
+    /// <summary>判断类型是否为 <see cref="IServiceProvider"/>（生成器 netstandard2.0 下按全名比较）。</summary>
+    private static bool IsServiceProvider(ITypeSymbol type) =>
+        string.Equals(type.ToDisplayString(), "System.IServiceProvider", StringComparison.Ordinal);
+
+    /// <summary>
+    /// 判断清单 <c>id</c> 短名与表达式返回的服务类型是否一致（<c>JCC4035</c>）。
+    /// <para>
+    /// 构造泛型（如 <c>MiddlewarePipeline&lt;ChatInitContext&gt;</c>）的短名带类型实参，且实参的命名空间
+    /// 让「短名」无法稳定表达；约定 <c>id</c> 写成 <c>service/MiddlewarePipeline&lt;ChatInitContext&gt;</c>，
+    /// 只比对 <c>&lt;</c> 之前的元数据名（ADR 0182 D7）。同一泛型的不同构造仍是不同 ID，开关与目录不会混。
+    /// </para>
+    /// </summary>
+    /// <param name="memberType">工厂返回类型 / 实例成员类型。</param>
+    /// <param name="shortName">清单 <c>id</c> 去掉 <c>service/</c> 前缀后的部分。</param>
+    /// <returns>一致返回 <see langword="true"/>。</returns>
+    private static bool MatchesServiceTypeShortName(ITypeSymbol memberType, string shortName) {
+        if (string.Equals(
+                GetShortTypeName(memberType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+                shortName,
+                StringComparison.Ordinal)) {
+            return true;
+        }
+
+        return memberType is INamedTypeSymbol { Arity: > 0 } named
+            && shortName.StartsWith(named.Name + "<", StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// 按 id 短名在实现类型的「接口 + 基类链」里找候选服务类型。
     /// <para>基类也要算：清单里 <c>id: service/MapRegistry</c> + <c>type: Core.Hooks.AsyncHookRegistry</c>
     /// 这种注册的服务类型是闭合泛型基类，只扫接口会漏掉它。</para>
@@ -258,6 +411,13 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             .ToList();
         return sameAssembly.Count == 1 ? sameAssembly[0] : null;
     }
+
+    /// <summary>生命周期常量 → <see cref="ServiceDescriptor"/> 的静态方法名。</summary>
+    private static string LifetimeMethod(int lifetime) => lifetime switch {
+        LifetimeTransient => "Transient",
+        LifetimeScoped => "Scoped",
+        _ => "Singleton"
+    };
 
     /// <summary>清单生命周期解析：未写按 singleton（清单是唯一真相，不再回退特性）。</summary>
     private static int ParseLifetime(string? lifetime) => lifetime?.Trim().ToLowerInvariant() switch {
@@ -308,6 +468,16 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     }
 
     /// <summary>
+    /// 判断类型及其全部外层类型是否为 public —— 场景条目跨程序集生成时，只有 public 类型才能被引用。
+    /// </summary>
+    private static bool IsPubliclyAccessible(INamedTypeSymbol typeSymbol) {
+        for (var current = typeSymbol; current is not null; current = current.ContainingType) {
+            if (current.DeclaredAccessibility != Accessibility.Public) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
     /// 判断类型是否属于当前程序集。
     /// </summary>
     private static bool IsFromCurrentAssembly(INamedTypeSymbol typeSymbol, string currentAssemblyName) {
@@ -354,7 +524,11 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         return deps;
     }
 
-    private static void GenerateRegistrationCode(SourceProductionContext context, string sanitizedAssemblyName, ImmutableArray<ServiceRegistrationInfo> services) {
+    private static void GenerateRegistrationCode(
+        SourceProductionContext context,
+        string sanitizedAssemblyName,
+        ImmutableArray<ServiceRegistrationInfo> services,
+        ImmutableArray<FactoryRegistrationInfo> factories) {
         // 编译期 DI 循环依赖检测
         DetectCyclesAndReport(context, services);
 
@@ -511,6 +685,13 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             }
         }
 
+        // 表达式条目（factory: / instance:）— 直接生成调用/取成员，无反射（ADR 0182）。
+        // 与类型条目同口径：带 scenarios 的条目「只进场景入口」，不进完整宿主装配（ADR 0182 D1），
+        // 否则同一条目会被完整入口与场景入口各注册一次（Engine 的 CoreModule + ClockModule 就是这种组合）。
+        foreach (var factory in factories.Where(static f => f.Scenarios.Count == 0)) {
+            sb.AppendLine($"            (\"{factory.PartId}\", ServiceDescriptor.{LifetimeMethod(factory.Lifetime)}<{factory.ServiceTypeName}>({factory.Expression})),");
+        }
+
         sb.AppendLine("        };");
         sb.AppendLine("        foreach (var (partId, descriptor) in descriptors)");
         sb.AppendLine("        {");
@@ -527,12 +708,13 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         sb.AppendLine("    }");
 
         // 场景子集入口 — 给最小容器（Bridge 等）从清单取子集，避免在代码里复制一份装配（ADR 0180）。
-        var scenarios = groupedByImpl
-            .SelectMany(g => g.Registrations)
-            .SelectMany(r => r.Scenarios)
-            .Distinct()
-            .OrderBy(name => name, StringComparer.Ordinal)
-            .ToList();
+        var scenarioNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var scenario in groupedByImpl.SelectMany(g => g.Registrations).SelectMany(r => r.Scenarios))
+            scenarioNames.Add(scenario);
+        foreach (var factory in factories)
+            foreach (var scenario in factory.Scenarios)
+                scenarioNames.Add(scenario);
+        var scenarios = scenarioNames.OrderBy(static name => name, StringComparer.Ordinal).ToList();
         if (scenarios.Count > 0) {
             sb.AppendLine();
             sb.AppendLine("    /// <summary>");
@@ -570,6 +752,12 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                         sb.AppendLine("                else");
                         sb.AppendLine($"                    {DisabledTrace}(services, \"{partId}\");");
                     }
+                }
+                foreach (var factory in factories.Where(f => f.Scenarios.Contains(scenario))) {
+                    sb.AppendLine($"                if (global::JoinCode.Abstractions.Parts.ServicePartPolicy.IsEnabled(\"{factory.PartId}\"))");
+                    sb.AppendLine($"                    services.Add(ServiceDescriptor.{LifetimeMethod(factory.Lifetime)}<{factory.ServiceTypeName}>({factory.Expression}));");
+                    sb.AppendLine("                else");
+                    sb.AppendLine($"                    {DisabledTrace}(services, \"{factory.PartId}\");");
                 }
                 sb.AppendLine("                break;");
             }
@@ -829,6 +1017,37 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         }
     }
 
+    /// <summary>
+    /// 清单 <c>factory:</c> / <c>instance:</c> 条目的生成信息（ADR 0182）。
+    /// <para><see cref="Expression"/> 是服务描述符里直接写的工厂 lambda 或静态成员访问。</para>
+    /// </summary>
+    private sealed class FactoryRegistrationInfo {
+        public string PartId { get; }
+        public string ServiceTypeName { get; }
+        public string Expression { get; }
+        public int Lifetime { get; }
+        public List<string> Scenarios { get; }
+        public string AssemblyName { get; }
+        public Location? Location { get; }
+
+        public FactoryRegistrationInfo(
+            string partId,
+            string serviceTypeName,
+            string expression,
+            int lifetime,
+            List<string> scenarios,
+            string assemblyName,
+            Location? location) {
+            PartId = partId;
+            ServiceTypeName = serviceTypeName;
+            Expression = expression;
+            Lifetime = lifetime;
+            Scenarios = scenarios;
+            AssemblyName = assemblyName;
+            Location = location;
+        }
+    }
+
     private sealed class ServiceRegistrationInfo {
         public string ImplementationName { get; }
         public string AssemblyName { get; }
@@ -977,11 +1196,17 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     private sealed class ServiceGenerationContext {
         public string SanitizedAssemblyName { get; }
         public ImmutableArray<ServiceRegistrationInfo> Services { get; }
+        public ImmutableArray<FactoryRegistrationInfo> Factories { get; }
         public ImmutableArray<Diagnostic> Diagnostics { get; }
 
-        public ServiceGenerationContext(string sanitizedAssemblyName, ImmutableArray<ServiceRegistrationInfo> services, ImmutableArray<Diagnostic> diagnostics) {
+        public ServiceGenerationContext(
+            string sanitizedAssemblyName,
+            ImmutableArray<ServiceRegistrationInfo> services,
+            ImmutableArray<FactoryRegistrationInfo> factories,
+            ImmutableArray<Diagnostic> diagnostics) {
             SanitizedAssemblyName = sanitizedAssemblyName;
             Services = services;
+            Factories = factories;
             Diagnostics = diagnostics;
         }
     }

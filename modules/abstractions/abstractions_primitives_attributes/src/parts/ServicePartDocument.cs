@@ -41,6 +41,15 @@ public sealed class ServicePartEntry {
     /// </summary>
     public string? Type { get; }
 
+    /// <summary>
+    /// 是否为 <c>factory:</c> / <c>instance:</c> 表达式条目（ADR 0182）。
+    /// <para>
+    /// 与 <see cref="Type"/> 同口径：ID 已由编译期生成器对着工厂返回类型/实例成员类型校验（<c>JCC4035</c>），
+    /// 运行期不必再查零件目录 —— 声明所在程序集可能不在 Composition 的目录闭包里（如 Pipelines）。
+    /// </para>
+    /// </summary>
+    public bool HasExpression { get; }
+
     /// <summary>开关；<see langword="null"/> 表示沿用默认。</summary>
     public bool? Enabled { get; }
 
@@ -56,9 +65,11 @@ public sealed class ServicePartEntry {
     /// <param name="lifetime">生命周期覆盖。</param>
     /// <param name="reason">禁用原因。</param>
     /// <param name="type">实现类型全限定名；外部覆盖文件可为 <see langword="null"/>。</param>
-    public ServicePartEntry(string id, bool? enabled, string? lifetime, string? reason, string? type = null) {
+    /// <param name="hasExpression">是否为 <c>factory:</c> / <c>instance:</c> 表达式条目。</param>
+    public ServicePartEntry(string id, bool? enabled, string? lifetime, string? reason, string? type = null, bool hasExpression = false) {
         Id = id;
         Type = type;
+        HasExpression = hasExpression;
         Enabled = enabled;
         Lifetime = lifetime;
         Reason = reason;

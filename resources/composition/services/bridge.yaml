@@ -11,8 +11,9 @@
 schema: 1
 default: enabled
 parts:
+  # 两个公开构造函数 → 由工厂零件显式选 BridgeConfig 版（ADR 0182）
   - id: service/BridgeApiClient
-    type: Core.Bridge.BridgeApiClient
+    factory: Core.DependencyInjection.BridgeParts.CreateBridgeApiClient
   - id: service/BridgeApiOptions
     type: Core.Bridge.BridgeApiOptions
   - id: service/BridgeClient
@@ -109,3 +110,22 @@ parts:
     type: Core.Bridge.MessageHandlerCoordinator
   - id: service/PeerSessionManager
     type: Core.Bridge.PeerSessionManager
+
+  # ── 五条 Bridge 管道组装（ADR 0182 批次⑤）──────────────────────────────
+  # 服务类型是构造泛型，id 只比对 '<' 之前的元数据名（ADR 0182 D7）。
+  # 场景 bridge-pipelines：只由 AddBridgeServices 取用，不进 Composition 全量入口。
+  - id: service/MiddlewarePipeline<V1BridgeInitContext>
+    factory: Core.DependencyInjection.BridgePipelineParts.CreateV1InitPipeline
+    scenarios: [bridge-pipelines]
+  - id: service/MiddlewarePipeline<V2BridgeInitContext>
+    factory: Core.DependencyInjection.BridgePipelineParts.CreateV2InitPipeline
+    scenarios: [bridge-pipelines]
+  - id: service/MiddlewarePipeline<HandleWorkContext>
+    factory: Core.DependencyInjection.BridgePipelineParts.CreateHandleWorkPipeline
+    scenarios: [bridge-pipelines]
+  - id: service/MiddlewarePipeline<ShutdownContext>
+    factory: Core.DependencyInjection.BridgePipelineParts.CreateShutdownPipeline
+    scenarios: [bridge-pipelines]
+  - id: service/MiddlewarePipeline<BridgeRunContext>
+    factory: Core.DependencyInjection.BridgePipelineParts.CreateRunPipeline
+    scenarios: [bridge-pipelines]

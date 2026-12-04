@@ -19,6 +19,18 @@ public static class ServiceManifestYaml {
         /// <summary>实现类型全限定名；未声明时该条不产生注册（只留在 YAML 里供人阅读）。</summary>
         public string? Type { get; set; }
 
+        /// <summary>
+        /// 静态工厂零件全名（<c>Type.Method</c>），签名 <c>()</c> 或 <c>(IServiceProvider)</c>，返回服务类型。
+        /// <para>ADR 0182：YAML 声明组装，C# 只提供工厂零件；与 <see cref="Type"/> / <see cref="Instance"/> 互斥。</para>
+        /// </summary>
+        public string? Factory { get; set; }
+
+        /// <summary>
+        /// 静态实例零件全名（<c>Type.Member</c>，静态字段或属性）。
+        /// <para>与 <see cref="Type"/> / <see cref="Factory"/> 互斥。</para>
+        /// </summary>
+        public string? Instance { get; set; }
+
         /// <summary>生命周期（<c>singleton</c> / <c>scoped</c> / <c>transient</c>）；未声明时为 <see langword="null"/>。</summary>
         public string? Lifetime { get; set; }
 
@@ -83,6 +95,8 @@ public static class ServiceManifestYaml {
             switch (key) {
                 case "id": part.Id = value; break;
                 case "type": part.Type = value; break;
+                case "factory": part.Factory = value; break;
+                case "instance": part.Instance = value; break;
                 case "lifetime": part.Lifetime = value; break;
                 case "service": part.Service = value; break;
                 case "scenarios":

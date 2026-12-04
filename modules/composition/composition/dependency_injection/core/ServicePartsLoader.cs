@@ -103,7 +103,10 @@ internal static class ServicePartsLoader {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var document in documents) {
             foreach (var part in document.Parts) {
-                if (part.Type is not null) continue;
+                // type: / factory: / instance: 三种声明都由编译期生成器校验（JCC4030–JCC4035），
+                // 且声明所在程序集可能不在 Composition 的目录闭包里（如 Pipelines，见 ADR 0182 D7），
+                // 因此运行期只复查「没有任何注册声明」的条目。
+                if (part.Type is not null || part.HasExpression) continue;
                 if (!part.Id.StartsWith("service/", StringComparison.Ordinal)) continue;
                 if (known.Contains(part.Id)) continue;
                 if (seen.Add(part.Id)) unknown.Add((part.Id, document.Source));
@@ -229,6 +232,7 @@ internal static class ServicePartsLoader {
         var parts = new List<JoinCode.Abstractions.Parts.ServicePartEntry>();
         string? id = null;
         string? type = null;
+        var hasExpression = false;
         bool? enabled = null;
         string? lifetime = null;
         string? reason = null;
@@ -236,9 +240,10 @@ internal static class ServicePartsLoader {
 
         void Flush() {
             if (id is null) return;
-            parts.Add(new JoinCode.Abstractions.Parts.ServicePartEntry(id, enabled, lifetime, reason, type));
+            parts.Add(new JoinCode.Abstractions.Parts.ServicePartEntry(id, enabled, lifetime, reason, type, hasExpression));
             id = null;
             type = null;
+            hasExpression = false;
             enabled = null;
             lifetime = null;
             reason = null;
@@ -315,10 +320,13 @@ internal static class ServicePartsLoader {
                 case "service": break;
                 // 场景标签只由编译期生成器消费（最小容器按场景取子集），运行期仅承认字段存在。
                 case "scenarios": break;
+                // 工厂/实例零件（ADR 0182）由编译期生成器展开成注册表达式，运行期只记录「已声明」。
+                case "factory": hasExpression = true; break;
+                case "instance": hasExpression = true; break;
                 case "enabled": enabled = ParseBool(value, file, number); break;
                 case "lifetime": lifetime = value; break;
                 case "reason": reason = value; break;
-                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / service / scenarios / enabled / lifetime / reason）");
+                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / factory / instance / service / scenarios / enabled / lifetime / reason）");
             }
         }
     }

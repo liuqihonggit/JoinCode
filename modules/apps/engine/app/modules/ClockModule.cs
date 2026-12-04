@@ -12,8 +12,7 @@ public sealed class ClockModule : IAppModule {
     /// <param name="services">服务集合</param>
     /// <param name="context">应用模块上下文</param>
     public void ConfigureServices(IServiceCollection services, AppModuleContext context) {
-        services.AddClockServices();
-        // Goal 服务由 services/engine.yaml 的 goal 场景声明（ADR 0180 §6）
+        // Goal 服务与 IAgentRunner 别名均由 services/engine.yaml 的 goal 场景声明（ADR 0180 §6 / ADR 0182）
         services.AddJoinCodeEngineScenarioServices("goal");
     }
 

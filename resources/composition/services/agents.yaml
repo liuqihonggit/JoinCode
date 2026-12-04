@@ -207,3 +207,6 @@ parts:
     type: Core.Agents.SubAgentSummaryGenerator
   - id: service/SwarmPermissionMessageRouter
     type: Core.Agents.Coordinator.SwarmPermissionMessageRouter
+  # Lazy 别名（ADR 0182 批次⑥）— 工厂零件在 Agents 程序集，由 Composition 编译单元生成
+  - id: service/Lazy<IWorktreePipelineOperations>
+    factory: JoinCode.Agents.DependencyInjection.AgentParts.CreateLazyWorktreePipelineOperations

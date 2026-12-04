@@ -1,6 +1,7 @@
 # ADR 0181 — 手写 DI 的保留边界：清单只声明类型装配
 
 - 状态：accepted（2026-12-04 落地：6 处迁移 + 5 处口径修正，台账 153 → 142，`Run-Acceptance` PASS=42 FAIL=0）
+  · **D1 被 [0182](0182-yaml-assembly-factory-instance.md) 取代**（扩展 `factory:` / `instance:`，YAML 声明组装、C# 只做零件）；D2–D5 继续有效
 - 日期：2026-12-04
 - 关联：[0180](0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）· [0179](0179-service-partid-single-source.md)（服务 partId 单一规则）
 - 前置：`docs/proposed/task/交接-服务装配迁移剩余任务.md` 第六节（144 处工厂委托待决策）

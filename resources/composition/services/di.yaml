@@ -35,3 +35,27 @@ parts:
     type: Core.DependencyInjection.SubAgentStallDefenseHostedService
   - id: service/SessionToolMapMonitoringHostedService
     type: Core.DependencyInjection.SessionToolMapMonitoringHostedService
+  # ADR 0181/0182：同一实例三个身份（台账迁入，ADR 0171）
+  - id: service/AgentWaker
+    type: Core.DependencyInjection.AgentWaker
+  - id: service/IAgentWaker
+    type: Core.DependencyInjection.AgentWaker
+  - id: service/IAgentWakeTargetRegistry
+    type: Core.DependencyInjection.AgentWaker
+  # SessionToolMap 的别名身份（ADR 0171 / 0182）
+  - id: service/IToolLifecycleKiller
+    type: Services.SystemActuator.SessionToolMap
+  # Bridge 派生配置与显式构造选择 — 工厂零件见 Core.DependencyInjection.BridgeParts（ADR 0182）
+  - id: service/BridgeConfig
+    factory: Core.DependencyInjection.BridgeParts.CreateBridgeConfig
+  - id: service/SubAgentConcurrencyOptions
+    factory: Core.DependencyInjection.BridgeParts.CreateSubAgentConcurrencyOptions
+  - id: service/SubAgentLivenessOptions
+    factory: Core.DependencyInjection.BridgeParts.CreateSubAgentLivenessOptions
+  - id: service/TransportConfiguration
+    factory: Core.DependencyInjection.BridgeParts.CreateTransportConfiguration
+  # 斜杠命令查询接口别名（ADR 0182 批次⑥）— CLI 的 CliModule 与 GUI/TUI 的 SlashCommandModule
+  # 各自构造 ChatCommandRegistry，这里只声明「查询接口 → 注册表」的转发，避免宿主各写一行等价 lambda。
+  - id: service/ISlashCommandRegistry
+    factory: Core.DependencyInjection.SlashCommandParts.CreateSlashCommandRegistry
+    scenarios: [slash-commands]

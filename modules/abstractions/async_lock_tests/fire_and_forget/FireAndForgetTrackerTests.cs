@@ -49,27 +49,41 @@ public class FireAndForgetTrackerTests {
     public async Task Release_CancelsAllTasksFirst() {
         await using var tracker = new FireAndForgetTracker();
 
+        var started1 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken token1 = default;
         CancellationToken token2 = default;
 
         tracker.Register<int>(async ct => {
             token1 = ct;
-            await new TaskCompletionSource<int>().Task;
+            started1.TrySetResult();
+            await WaitForCancellationAsync(ct);
             return 1;
         });
         tracker.Register<int>(async ct => {
             token2 = ct;
-            await new TaskCompletionSource<int>().Task;
+            started2.TrySetResult();
+            await WaitForCancellationAsync(ct);
             return 2;
         });
 
-        await System.Threading.Tasks.Task.Delay(100);
-
-        var releaseTask = tracker.DisposeAsync().AsTask();
-        await System.Threading.Tasks.Task.Delay(100);
+        // 确定性等待两个工厂真正开始：固定 100ms 延时在 CI 慢机器上可能尚未调度，
+        // DisposeAsync 取消未启动的 Task.Run 会跳过工厂体，token 变量保持 default 造成假失败。
+        await System.Threading.Tasks.Task.WhenAll(started1.Task, started2.Task)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        await tracker.DisposeAsync();
 
         token1.IsCancellationRequested.Should().BeTrue();
         token2.IsCancellationRequested.Should().BeTrue();
+    }
+
+    /// <summary>等待取消信号 — 用 token 注册回调替代 Task.Delay 盲等（JCC3012）。</summary>
+    private static async Task WaitForCancellationAsync(CancellationToken ct) {
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = ct.Register(() => tcs.TrySetResult());
+        if (ct.IsCancellationRequested)
+            tcs.TrySetResult();
+        await tcs.Task.ConfigureAwait(true);
     }
 
     [Fact]

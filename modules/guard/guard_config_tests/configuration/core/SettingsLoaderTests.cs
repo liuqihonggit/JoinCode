@@ -651,6 +651,17 @@ public class SettingsLoaderTests : IDisposable {
         sandbox.Enabled.Should().BeTrue();
     }
 
+    /// <summary>
+    /// 回归：内联 JSON 曾只认 { 开头，传数组被当成文件路径，误报「Settings file not found」，
+    /// 用户照提示去找一个根本不存在的文件。根类型不对应归入「Invalid JSON」这一类。
+    /// </summary>
+    [Fact]
+    public async Task FlagSettings_InlineArray_ReportsInvalidJson_NotMissingFile() {
+        var act = () => SettingsLoader.LoadFlagSettingsAsync(_fs, "[1,2,3]");
+
+        await act.Should().ThrowAsync<ConfigurationException>().WithMessage("*Invalid JSON provided to --settings*");
+    }
+
     [Fact]
     public async Task FlagSettings_MissingFile_Throws() {
         var missing = Path.Combine(_tempDir, "missing-flag-settings.json");

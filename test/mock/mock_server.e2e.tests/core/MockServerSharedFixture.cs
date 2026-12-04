@@ -48,6 +48,10 @@ public sealed class MockServerSharedFixture : IAsyncLifetime {
 
         _onOutput = (_, e) => {
             if (string.IsNullOrEmpty(e.Data)) return;
+            // 诊断开关：JCC_E2E_MOCK_LOG=1 时把 MockServer 的请求/脚本替换日志转发到测试输出，
+            // 用于定位「MockServer 脚本轮次与 jcc 请求错位」类问题。默认关闭避免日志膨胀。
+            if (Environment.GetEnvironmentVariable("JCC_E2E_MOCK_LOG") == "1")
+                Console.WriteLine($"[MockServer:OUT] {e.Data}");
             var idx = e.Data.IndexOf(readyMarker, StringComparison.OrdinalIgnoreCase);
             if (idx >= 0) {
                 var urlPart = e.Data[(idx + readyMarker.Length)..].Trim();
@@ -201,13 +205,13 @@ public sealed class MockServerShared7Collection : ICollectionFixture<MockServerS
 public sealed class MockServerShared8Collection : ICollectionFixture<MockServerSharedFixture> { }
 
 /// <summary>
-/// 子代理事件集合 — 禁用并行。
+/// 子代理事件集合 — 组内串行、与其他 Collection 并行。
 /// <para>
-/// 该集合的测试在进程内创建 GUI 引擎会话，并通过 <c>EnvVarScope</c> 修改
-/// JCC_ENDPOINT/OPENAI_API_KEY 等进程级环境变量；与其他 Collection 的进程级 E2E
-/// 同时运行会争抢 CPU 并被环境变量污染（慢机器上表现为 Agent 工具未注册/超时）。
-/// 独占运行是正确性要求，不是性能取舍。
+/// 该集合的测试在进程内创建 GUI 引擎会话并修改进程级环境变量，组内必须串行；
+/// 但每个用例的 EnvVarScope 已补齐 JCC_SKIP_* / JCC_APP_DATA_FOLDER / JCC_PLUGINS_FILE，
+/// 子进程 E2E 的 JccEnvBuilder 又逐项显式覆盖同名变量，因此与其他 Collection 并行不再相互污染。
+/// 原 DisableParallelization=true 让 46s 的子代理用例成为全量套件的独占尾巴，现放开。
 /// </para>
 /// </summary>
-[CollectionDefinition("SubAgentEventSerial", DisableParallelization = true)]
+[CollectionDefinition("SubAgentEventSerial")]
 public sealed class SubAgentEventSerialCollection { }

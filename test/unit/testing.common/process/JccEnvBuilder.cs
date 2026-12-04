@@ -42,6 +42,15 @@ public sealed class JccEnvBuilder {
         // 关掉它之后「所有供应商都不可用」是确定性的，用例断言工具调用仍然成立。
         _env["JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK"] = "0";
         _env[E2eEnvironment.AllowDirectFallbackKey] = E2eEnvironment.AllowDirectFallbackValue;
+        // E2E 启动降噪：跳过公网 model list / WebFetch 域名预检 / 交互会话的 CodeIndex 预热。
+        // 三者都不影响被测工具链路，却分别会引入公网 30s 超时、10s 预检超时和大仓库索引构建。
+        // AST 用例需验证 CodeIndexService 时由脚本 ExtraEnvVars 覆盖 JCC_SKIP_CODE_INDEX=0。
+        _env["JCC_SKIP_MODEL_FETCH"] = "1";
+        _env["JCC_SKIP_WEB_FETCH_PREFLIGHT"] = "1";
+        _env["JCC_SKIP_CODE_INDEX"] = "1";
+        // D-ToT 前置检查在 E2E 的 fixture 目录下每轮最多耗 6s 预算且无业务断言覆盖；
+        // 由单元测试覆盖该中间件，E2E 默认关闭以消除多轮用例的固定空转。
+        _env["JCC_DTOT"] = "0";
     }
 
     private static (string ProviderValue, string ModelId, string ApiKeyEnvVar) ResolveVendor(VendorKind vendor) {

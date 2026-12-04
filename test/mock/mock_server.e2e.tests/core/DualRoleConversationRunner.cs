@@ -95,10 +95,11 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
 
         var envVars = JccEnvBuilder
             .Create(_activeProvider, _mockServerPort, _stateFilePath, stateDir)
-            .WithExtraEnvVars(script.ExtraEnvVars)
-            .Build();
-        var providerValue = envVars["JCC_VENDOR"];
-        var modelId = envVars["JCC_MODEL_ID"];
+            .WithExtraEnvVars(script.ExtraEnvVars);
+        ApplyE2ePluginManifest(envVars);
+        var envVarsBuilt = envVars.Build();
+        var providerValue = envVarsBuilt["JCC_VENDOR"];
+        var modelId = envVarsBuilt["JCC_MODEL_ID"];
 
         // ADR 0149: 多轮交互改用 bridge_serve NDJSON 协议（不再依赖已删除的 CLI REPL --force-interactive）
         var args = script.Mode == ConversationMode.NonInteractive
@@ -114,7 +115,7 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         var config = new StdioProcessConfig {
             ExecutablePath = exePath,
             Arguments = args,
-            EnvironmentVariables = envVars,
+            EnvironmentVariables = envVarsBuilt,
             WorkingDirectory = script.WorkingDirectory
         };
 
@@ -180,11 +181,12 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
             var exePath = ResolveExecutablePath();
             ArgumentNullException.ThrowIfNull(_stateFilePath);
             var appData = Path.GetDirectoryName(_stateFilePath) ?? Path.GetTempPath();
-            var envVars = JccEnvBuilder
+            var retryEnvBuilder = JccEnvBuilder
                 .Create(_activeProvider, _mockServerPort, _stateFilePath, appData)
                 .Without("JCC_API_TIMEOUT_MS")
-                .WithExtraEnvVars(script.ExtraEnvVars)
-                .Build();
+                .WithExtraEnvVars(script.ExtraEnvVars);
+            ApplyE2ePluginManifest(retryEnvBuilder);
+            var envVars = retryEnvBuilder.Build();
 
             var args = $"--trust -p \"{script.Turns[0].UserInput}\"";
             if (!string.IsNullOrWhiteSpace(script.AdditionalArgs)) {
@@ -947,6 +949,16 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
 
     private static string EscapeJsonString(string s)
         => string.IsNullOrEmpty(s) ? "" : JsonEncodedText.Encode(s, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString();
+
+    /// <summary>
+    /// 挂载 E2E 专用插件清单 — 将 dream/code-index 降为按需加载，避免其启动期
+    /// PluginManager Actor Ask 超时导致工具列表就绪延迟（详见 e2e.plugins.yaml 注释）。
+    /// </summary>
+    private static void ApplyE2ePluginManifest(JccEnvBuilder builder) {
+        var path = Path.Combine(AppContext.BaseDirectory, "e2e.plugins.yaml");
+        if (File.Exists(path))
+            builder.With("JCC_PLUGINS_FILE", path);
+    }
 
     private string ResolveMockServerPath() {
         var (_, exeName) = _activeProvider switch {

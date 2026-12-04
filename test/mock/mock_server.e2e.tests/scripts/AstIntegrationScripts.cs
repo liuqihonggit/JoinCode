@@ -7,9 +7,17 @@ namespace MockServer.E2E.Tests.Scripts;
 /// WorkingDirectory 由 ResolveAstWorkingDirectory() 解析: 从测试程序集位置向上查找仓库根目录(含 JoinCode.slnx)
 /// </summary>
 public static class AstIntegrationScripts {
+    /// <summary>
+    /// 工作目录覆盖 — 测试类创建小 fixture 后设置，避免扫描整仓导致单次启动 40s+。
+    /// 未设置时回退仓库根（仅用于手工诊断）。
+    /// </summary>
+    internal static string? WorkingDirectoryOverride { get; set; }
+
     public static ConversationScript AstStartupAndQueryLinks => new() {
         Name = "AST启动构造并验证查询链路",
-        WorkingDirectory = ResolveAstWorkingDirectory(),
+        WorkingDirectory = WorkingDirectoryOverride ?? ResolveAstWorkingDirectory(),
+        // 其他 E2E 用例默认跳过 CodeIndex 预热（JccEnvBuilder）；本用例显式开启以验证启动链路。
+        ExtraEnvVars = new Dictionary<string, string> { ["JCC_SKIP_CODE_INDEX"] = "0" },
         Turns =
         [
             new ConversationTurn

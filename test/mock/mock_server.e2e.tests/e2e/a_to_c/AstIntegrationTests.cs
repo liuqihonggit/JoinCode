@@ -12,10 +12,50 @@ public sealed class AstIntegrationTests : CoverageTestBase {
 
     /// <summary>
     /// AST 启动构造并验证查询链路 — 覆盖 stats/search/find_references/get_callers
-    /// WorkingDirectory 由 ResolveAstWorkingDirectory() 动态解析,让 AST 扫描真实代码,验证完整链路
+    /// 使用包含少量 .cs 的临时 fixture 作为 WorkingDirectory：仍走完整
+    /// CodeIndexService.StartAsync（JCC_SKIP_CODE_INDEX=0），但索引耗时从整仓 40s+ 降到秒级。
     /// </summary>
     [Fact]
     public async Task AstStartupAndQueryLinks_ShouldVerifyCodeIndexChain() {
-        await RunScriptAsync(AstIntegrationScripts.AstStartupAndQueryLinks).ConfigureAwait(true);
+        var fs = TestConfiguration.FileSystem;
+        var fixtureDir = fs.CombinePath(Path.GetTempPath(), $"jcc_e2e_ast_{Guid.NewGuid():N}");
+        fs.CreateDirectory(fixtureDir);
+        await fs.WriteAllTextAsync(fs.CombinePath(fixtureDir, "CodeIndexer.cs"), CodeIndexerFixtureSource).ConfigureAwait(true);
+        await fs.WriteAllTextAsync(fs.CombinePath(fixtureDir, "ChatService.cs"), ChatServiceFixtureSource).ConfigureAwait(true);
+
+        AstIntegrationScripts.WorkingDirectoryOverride = fixtureDir;
+        try {
+            await RunScriptAsync(AstIntegrationScripts.AstStartupAndQueryLinks).ConfigureAwait(true);
+        } finally {
+            AstIntegrationScripts.WorkingDirectoryOverride = null;
+            try {
+                if (fs.DirectoryExists(fixtureDir))
+                    fs.DeleteDirectory(fixtureDir, recursive: true);
+            } catch (Exception ex) {
+                Output.WriteLine($"[AST] ⚠ fixture 清理失败（%TEMP% 残留无害）: {ex.Message}");
+            }
+        }
     }
+
+    /// <summary>fixture 源码 1 — 含 CodeIndexer/BuildIndexAsync，供 grep/glob 查询链路命中</summary>
+    private const string CodeIndexerFixtureSource = """
+        namespace CodeIndexFixture;
+
+        /// <summary>fixture 索引器 — AST E2E 查询目标</summary>
+        public sealed class CodeIndexer {
+            /// <summary>构建索引</summary>
+            public void BuildIndexAsync() { }
+        }
+        """;
+
+    /// <summary>fixture 源码 2 — 含 Service 类名，供 class.*Service 正则命中</summary>
+    private const string ChatServiceFixtureSource = """
+        namespace CodeIndexFixture;
+
+        /// <summary>fixture 服务 — AST E2E 查询目标</summary>
+        public sealed class ChatService {
+            /// <summary>返回问候语</summary>
+            public string Greet() => "hello";
+        }
+        """;
 }

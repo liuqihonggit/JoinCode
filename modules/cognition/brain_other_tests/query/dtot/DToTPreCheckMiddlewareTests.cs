@@ -8,17 +8,21 @@ public sealed class DToTPreCheckMiddlewareTests {
     private sealed class FixedProbes : IDToTProbeExecutor {
         public int Hits { get; init; }
         public bool Throw { get; init; }
+        public int DelayMs { get; init; }
         public string? LastTask { get; private set; }
 
-        public Task<DToTHistoryProbeResult> SearchHistoryAsync(string taskDescription, CancellationToken ct) {
+        public async Task<DToTHistoryProbeResult> SearchHistoryAsync(string taskDescription, CancellationToken ct) {
             LastTask = taskDescription;
             if (Throw) {
                 throw new InvalidOperationException("probe boom");
             }
 
-            return Task.FromResult(Hits == 0
+            if (DelayMs > 0)
+                await Task.Delay(DelayMs, ct).ConfigureAwait(true);
+
+            return Hits == 0
                 ? new DToTHistoryProbeResult([])
-                : new DToTHistoryProbeResult([new DToTProbeHit("docs", "q", Hits, ["docs/a.md:1"])]));
+                : new DToTHistoryProbeResult([new DToTProbeHit("docs", "q", Hits, ["docs/a.md:1"])]);
         }
 
         public Task<DToTCompletionProbeResult> VerifyCompletionAsync(string taskDescription, CancellationToken ct) {
@@ -49,12 +53,18 @@ public sealed class DToTPreCheckMiddlewareTests {
         ToolRegistry = new Mock<IToolRegistry>().Object,
     };
 
-    private static DToTPreCheckMiddleware CreateMiddleware(IOFileSystem fileSystem, IDToTProbeExecutor probes, DToTStateStore store) =>
-        new(fileSystem) {
-            CatalogOverride = DToTGraphLoader.LoadConfigured(fileSystem),
+    private static DToTPreCheckMiddleware CreateMiddleware(IOFileSystem fileSystem, IDToTProbeExecutor probes, DToTStateStore store, int? budgetMs = null) {
+        var catalog = DToTGraphLoader.LoadConfigured(fileSystem);
+        if (budgetMs is { } ms) {
+            catalog = catalog with { Graph = catalog.Graph with { Budget = catalog.Graph.Budget with { TotalMs = ms } } };
+        }
+
+        return new(fileSystem) {
+            CatalogOverride = catalog,
             ProbeExecutorOverride = probes,
             StateStoreOverride = store,
         };
+    }
 
     private static DToTStateStore NewStore(IOFileSystem fileSystem) =>
         new(fileSystem, Path.Combine(Path.GetTempPath(), "dtot-mw", Guid.NewGuid().ToString("N")));
@@ -69,6 +79,29 @@ public sealed class DToTPreCheckMiddlewareTests {
         await middleware.InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None).ConfigureAwait(true);
 
         probes.LastTask.Should().Be("实现增量编译优化", "注入的 system-reminder 不得成为检索关键词");
+    }
+
+    [Fact]
+    public async Task BudgetExhausted_PassesThroughInsteadOfReturningEmpty() {
+        await using var fileSystem = new IOFileSystem();
+        var envName = JccEnvVar.DToTEnabled.ToValue();
+        var previous = Environment.GetEnvironmentVariable(envName);
+        var calls = 0;
+        try {
+            Environment.SetEnvironmentVariable(envName, "1");
+            await using var middleware = CreateMiddleware(
+                fileSystem, new FixedProbes { Hits = 2, DelayMs = 500 }, NewStore(fileSystem), budgetMs: 100);
+            var context = CreateContext("实现增量编译优化");
+
+            await middleware.InvokeAsync(context, (_, _) => {
+                calls++;
+                return Task.CompletedTask;
+            }, CancellationToken.None).ConfigureAwait(true);
+        } finally {
+            Environment.SetEnvironmentVariable(envName, previous);
+        }
+
+        calls.Should().Be(1, "预算耗尽必须放行旧链路，不能零产出导致空回合");
     }
 
     [Fact]

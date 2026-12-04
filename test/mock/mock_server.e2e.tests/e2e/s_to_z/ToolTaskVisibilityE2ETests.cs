@@ -5,7 +5,7 @@ namespace MockServer.E2E.Tests;
 /// <para>锁三件事：托管任务出现在 <c>shell_background_list</c> 的独立小节；行里带可查询句柄；
 /// 按组计数是 <c>托管数/调用数</c> 且这次 backend 调用被计进所在组。</para>
 /// </summary>
-[Collection("MockServerShared5")]
+[Collection("MockServerShared7")]
 public sealed class ToolTaskVisibilityE2ETests : CoverageTestBase {
     public ToolTaskVisibilityE2ETests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 

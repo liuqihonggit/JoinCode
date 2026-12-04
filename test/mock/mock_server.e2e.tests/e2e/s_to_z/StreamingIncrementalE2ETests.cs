@@ -59,6 +59,13 @@ public sealed class StreamingIncrementalE2ETests {
                 .Add("JCC_VENDOR", "openai")
                 .Add("JCC_MODEL_ID", "gpt-4o")
                 .Add("JCC_PERMISSION_MODE", "bypass")
+                .Add("JCC_SKIP_MODEL_FETCH", "1")
+                .Add("JCC_SKIP_CODE_INDEX", "1")
+                .Add("JCC_SKIP_WEB_FETCH_PREFLIGHT", "1")
+                .Add("JCC_DTOT", "0")
+                .Add("JCC_APP_DATA_FOLDER", configDir)
+                .Add("JCC_STATE_FILE_PATH", fs.CombinePath(configDir, "workflow_state.json"))
+                .Add("JCC_PLUGINS_FILE", Path.Combine(AppContext.BaseDirectory, "e2e.plugins.yaml"))
                 .Add(E2eEnvironment.AllowDirectFallbackKey, E2eEnvironment.AllowDirectFallbackValue);
 
             var session = await JoinCode.App.Builder.EngineSessionFactory.CreateGuiSessionAsync()

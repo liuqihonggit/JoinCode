@@ -74,18 +74,31 @@ public sealed partial class MemoryScanner : ServiceEntity, IMemoryScanner {
     /// <inheritdoc />
     public Task<IReadOnlyList<MemoryEntry>> ScanByTypeAsync(MemoryType type, CancellationToken cancellationToken = default) {
         var directory = _memoryPaths.GetMemoryDirectoryByType(type);
-        return ScanDirectoryAsync(directory, cancellationToken);
+        // 用户记忆目录下嵌着 feedback 子目录（由 MemoryType.Feedback 单独扫）。若 User 类型也递归，
+        // ScanAllAsync 会把 feedback 下的记忆收两遍；用户记忆本体只落在目录顶层，所以只扫顶层。
+        var option = type == MemoryType.User ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories;
+        return ScanDirectoryAsync(directory, option, cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<MemoryEntry>> ScanDirectoryAsync(string directory, CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyList<MemoryEntry>> ScanDirectoryAsync(string directory, CancellationToken cancellationToken = default)
+        => ScanDirectoryAsync(directory, SearchOption.AllDirectories, cancellationToken);
+
+    /// <summary>
+    /// 扫描特定目录的记忆（可指定是否递归子目录）
+    /// </summary>
+    /// <param name="directory">目录路径</param>
+    /// <param name="searchOption">子目录搜索方式</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>记忆条目列表</returns>
+    public async Task<IReadOnlyList<MemoryEntry>> ScanDirectoryAsync(string directory, SearchOption searchOption, CancellationToken cancellationToken = default) {
         if (!_fs.DirectoryExists(directory)) {
             _logger?.LogDebug("Memory directory does not exist: {Directory}", directory);
             return ImmutableList<MemoryEntry>.Empty;
         }
 
         var memories = new ConcurrentBag<MemoryEntry>();
-        var files = _fs.GetFiles(directory, "*.json", SearchOption.AllDirectories);
+        var files = _fs.GetFiles(directory, "*.json", searchOption);
 
         _logger?.LogDebug("Scanning {Count} memory files in {Directory}", files.Length, directory);
 

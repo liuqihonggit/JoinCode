@@ -206,7 +206,7 @@ public partial class GitHubToolHandlers {
         [McpToolParameter("Release tag 名称", Required = true)] string tag,
         [McpToolParameter("保存目录", Required = true)] string dir,
         [McpToolParameter("asset 名称过滤模式(可选,支持 * 通配,默认下载全部)", Required = false)] string? pattern = null,
-        [McpToolParameter("最大并发线程数(1-32,默认 4)", Required = false)] int? max_threads = null,
+        [McpToolParameter("最大并发分片数(1-32,省略=自动按文件大小自适应)", Required = false)] int? max_threads = null,
         [McpToolParameter("是否启用断点续传(默认 true)", Required = false)] bool? resume = null,
         [McpToolParameter("覆盖已存在文件(可选,默认 false,文件存在时报错)", Required = false)] bool? clobber = null,
         [McpToolParameter("跳过已存在文件(可选)", Required = false)] bool? skip_existing = null,
@@ -243,7 +243,7 @@ public partial class GitHubToolHandlers {
         _fs.CreateDirectory(dir);
 
         var options = new DownloadOptions {
-            MaxThreads = max_threads ?? 4,
+            MaxThreads = max_threads ?? 0,   // 0 = 自动分片(不支持 Range 的 asset 自动降级单流)
             Resume = resume ?? true,
         };
 

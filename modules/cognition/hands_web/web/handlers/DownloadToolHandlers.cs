@@ -28,7 +28,7 @@ public class DownloadToolHandlers {
     /// </summary>
     /// <param name="url">下载 URL。</param>
     /// <param name="file_path">目标文件保存路径。</param>
-    /// <param name="max_threads">最大并发线程数（1-32，默认 4）。</param>
+    /// <param name="max_threads">最大并发分片数（1-32，省略=自动按文件大小自适应）。</param>
     /// <param name="resume">是否启用断点续传（默认 true）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>包含下载结果与诊断信息的工具结果。</returns>
@@ -36,7 +36,7 @@ public class DownloadToolHandlers {
     public async Task<ToolResult> DownloadFileAsync(
         [McpToolParameter("下载 URL")] string url,
         [McpToolParameter("目标文件保存路径")] string file_path,
-        [McpToolParameter("最大并发线程数(1-32,默认 4)", Required = false)] int? max_threads = null,
+        [McpToolParameter("最大并发分片数(1-32,省略=自动按文件大小自适应)", Required = false)] int? max_threads = null,
         [McpToolParameter("是否启用断点续传(默认 true)", Required = false)] bool? resume = null,
         CancellationToken cancellationToken = default) {
         var validationError = ValidationHelper.CombineErrors(
@@ -50,7 +50,7 @@ public class DownloadToolHandlers {
         }
 
         var options = new DownloadOptions {
-            MaxThreads = max_threads ?? 4,
+            MaxThreads = max_threads ?? 0,   // 0 = 自动分片;协议不支持 Range 时自动降级单流
             Resume = resume ?? true,
         };
 

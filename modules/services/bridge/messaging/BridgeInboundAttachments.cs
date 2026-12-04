@@ -95,7 +95,7 @@ public static class BridgeInboundAttachments {
         var items = attachments.ConvertAll(a => new BatchDownloadItem(
             new Uri(baseUrl, $"/api/oauth/files/{a.FileUuid}/content").ToString(),
             Path.Combine(uploadDir, SanitizeFileName(a.FileName)),
-            new DownloadOptions { MaxThreads = 4, Resume = false, Headers = headers }));
+            new DownloadOptions { Resume = false, Headers = headers }));
 
         var results = await batchDownloader.DownloadAllAsync(items, 4, ct).ConfigureAwait(false);
 

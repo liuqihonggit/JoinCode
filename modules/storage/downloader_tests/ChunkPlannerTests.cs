@@ -166,4 +166,47 @@ public sealed class ChunkPlannerTests {
         var chunks = ChunkPlanner.Plan(64 * OneMb, maxThreads: 4, minChunkSize: 32 * OneMb);
         chunks.Should().HaveCount(4);
     }
+
+    // === 自动并发度(MaxThreads=0):按文件大小自适应,但永不退化成单流 ===
+
+    [Theory]
+    [InlineData(1)]                 // 1 字节
+    [InlineData(200 * 1024)]        // 200KB
+    [InlineData(415 * 1024)]        // 真实 CI job 日志大小
+    public void ResolveThreads_SmallFile_AtLeastTwo(int size) {
+        ChunkPlanner.ResolveThreads(size).Should().BeGreaterThanOrEqualTo(2,
+            "再小的文件也不该退化成单流 —— 单流的上限就是一条 TCP 窗口");
+    }
+
+    [Fact]
+    public void ResolveThreads_HugeFile_CappedAtSixteen() {
+        ChunkPlanner.ResolveThreads(4L * OneMb * 1024).Should().BeLessThanOrEqualTo(16,
+            "分片再多只是排队,还容易触发服务端二级限速");
+    }
+
+    [Fact]
+    public void ResolveThreads_GrowsWithFileSize() {
+        var small = ChunkPlanner.ResolveThreads(512 * 1024);
+        var large = ChunkPlanner.ResolveThreads(64 * OneMb);
+        large.Should().BeGreaterThan(small);
+    }
+
+    [Fact]
+    public void ResolveThreads_UnknownLength_ReturnsOne() {
+        ChunkPlanner.ResolveThreads(0).Should().Be(1, "长度未知只能单流");
+        ChunkPlanner.ResolveThreads(-1).Should().Be(1);
+    }
+
+    [Fact]
+    public void Plan_WithResolvedThreads_SmallFileSplitsIntoMultipleChunks() {
+        // 端到端语义:默认选项(MaxThreads=0 / MinChunkSize=64KB)下,415KB 日志必须真的切成多片
+        const int size = 415 * 1024;
+        var options = new DownloadOptions();
+        var threads = ChunkPlanner.ResolveThreads(size);
+        var chunks = ChunkPlanner.Plan(size, threads, options.ChunkSize, options.MinChunkSize);
+        chunks.Should().HaveCountGreaterThan(1, "自动模式下小文件也必须分片并发");
+        chunks.Should().HaveCount(threads);
+        chunks[0].Start.Should().Be(0);
+        chunks[^1].End.Should().Be(size - 1);
+    }
 }

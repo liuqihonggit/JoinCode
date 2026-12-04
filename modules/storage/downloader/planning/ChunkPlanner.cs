@@ -12,6 +12,31 @@ internal static class ChunkPlanner {
     /// <summary>最大分片大小:16MB(避免分片过大导致单线程下载时间长)</summary>
     internal const long MaxChunkSize = 16 * 1024 * 1024;
 
+    /// <summary>自动并发的每片目标字节数:512KB — 低于此值再切分只会多付请求开销</summary>
+    internal const long AutoChunkTarget = 512 * 1024;
+
+    /// <summary>自动并发下限:2(即使小文件也切两片,单流的上限就是一条 TCP 的窗口)</summary>
+    internal const int MinAutoThreads = 2;
+
+    /// <summary>自动并发上限:16(再多只是排队,且容易触发服务端二级限速)</summary>
+    internal const int MaxAutoThreads = 16;
+
+    /// <summary>
+    /// 自动并发度 — 按文件大小与可用 CPU 自适应,调用方 MaxThreads=0 时用它
+    /// <para>规则:每片目标 512KB,并发 ∈ [2, 16],再按 Environment.ProcessorCount*2 收口;
+    /// 小文件(415KB)得到 2 片,大文件(≥8MB)打满 16 片。</para>
+    /// <para>纯计算、无 IO,可在探测拿到 ContentLength 之后调用。</para>
+    /// </summary>
+    /// <param name="contentLength">文件总字节数;未知或 &lt;=0 时返回 1(交给单流回退)</param>
+    internal static int ResolveThreads(long contentLength) {
+        if (contentLength <= 0)
+            return 1;
+
+        var bySize = (int)Math.Min(MaxAutoThreads, contentLength / AutoChunkTarget);
+        var byCpu = Math.Max(MinAutoThreads, Environment.ProcessorCount * 2);
+        return Math.Clamp(Math.Min(Math.Max(bySize, MinAutoThreads), byCpu), MinAutoThreads, MaxAutoThreads);
+    }
+
     /// <summary>
     /// 规划分片列表
     /// </summary>

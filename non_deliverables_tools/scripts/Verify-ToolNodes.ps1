@@ -172,6 +172,83 @@ foreach ($orphan in @($mappedGroups.Keys | Where-Object { $dirNames -notcontains
     $problems += "[$orphan] group_map.yaml 登记了分组，但没有对应的分组工程"
 }
 
+# ── 预编译：13 个分组 exe 全量并行（共享依赖先编一次） ─────────────────
+# 每个组 exe 都是一次独立的 dotnet 进程（restore 检查 + 编译），串行时 4 核只用 1 核，
+# 13 组约 100s。并行 4 路后 ~30s。PS 5.1 没有 ForEach-Object -Parallel，退回串行。
+#
+# 关键：13 个组都通过 cli_node.props 引用同一个 Abstractions.Primitives.Tools，
+# file 组还额外引用 BclBridge，每组都引用 CliPermission.Analyzer。如果让 13 路并行
+# 各自重建这些共享依赖，会撞 CS2012「文件被另一个进程占用」。所以分两阶段：
+#   ① 先完整编一个组（restore + 全部依赖 + 自身），把共享依赖一次性编好；
+#   ② 其余组先串行 restore（NuGet 缓存并发写有偶发文件锁），再并行编，
+#      带 --no-restore -p:BuildProjectReferences=false，只读共享 dll。
+$prebuilt = $false
+$prebuiltFailed = @{}
+if (-not $SkipBuild -and $PSVersionTable.PSVersion.Major -ge 7) {
+    $buildSpecs = @($groups | ForEach-Object {
+        [pscustomobject]@{
+            Name    = $_.Name
+            Project = (Join-Path $_.FullName ("jcc_tool_" + $_.Name + ".csproj"))
+        }
+    })
+    $pkgFeed = Join-Path $repoRoot "artifacts/nuget"
+    $usePacked = $FromScratch -and (Test-Path $pkgFeed)
+    $commonArgs = @("build", "-c", $Configuration, "--nologo", "-v", "quiet")
+    if ($usePacked) { $commonArgs += "-p:UsePackedComponents=true" }
+    $prebuilt = $true
+
+    # ① 首个组完整编译：建好全部共享依赖
+    $first = $buildSpecs[0]
+    Write-Output "==> 编译首个分组（含共享依赖）: $($first.Name) ..."
+    $firstArgs = @("build", $first.Project, "-c", $Configuration, "--nologo", "-v", "quiet")
+    if ($usePacked) { $firstArgs += "-p:UsePackedComponents=true" }
+    $firstOut = & dotnet @firstArgs 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Output "[$($first.Name)] 首组编译失败(exit=$LASTEXITCODE)"
+        ($firstOut | Select-Object -Last 8) | ForEach-Object { Write-Output "    $_" }
+        $prebuilt = $false   # 交回主循环串行兜底
+    }
+
+    # ② 其余组：先串行 restore，再并行编译（只读已编好的共享依赖）
+    # 冷启动（-FromScratch）的其余组从没 restore 过，必须先让每组自己生成 project.assets.json，
+    # 否则 NETSDK1004（首组成功没用 —— restore 是按项目而不是按解决方案共享的）。
+    # restore 故意不并行：NuGet 全局包缓存并发写有偶发文件锁；且 restore 是 IO 不是 CPU 密集。
+    if ($prebuilt -and $buildSpecs.Count -gt 1) {
+        $rest = $buildSpecs | Select-Object -Skip 1
+        if ($FromScratch) {
+            Write-Output "==> 串行还原其余分组（生成 project.assets.json）..."
+            foreach ($spec in $rest) {
+                $restoreArgs = @("restore", $spec.Project, "--nologo", "-v", "quiet")
+                if ($usePacked) { $restoreArgs += "-p:UsePackedComponents=true" }
+                $null = & dotnet @restoreArgs 2>&1
+            }
+        }
+
+        Write-Output "==> 并行编译其余分组（ThrottleLimit=4）..."
+        $buildResults = $rest | ForEach-Object -Parallel {
+            $args = @("build", $_.Project, "-c", $using:Configuration, "--nologo", "-v", "quiet",
+                      "--no-restore", "-p:BuildProjectReferences=false", "-p:EmitCompilerGeneratedFiles=false")
+            if ($using:usePacked) { $args += "-p:UsePackedComponents=true" }
+            $out = & dotnet @args 2>&1
+            [pscustomobject]@{
+                Name   = $_.Name
+                Code   = $LASTEXITCODE
+                Output = (($out | Select-Object -Last 6) -join "`n")
+            }
+        } -ThrottleLimit 4
+
+        foreach ($r in $buildResults) {
+            if ($r.Code -ne 0) {
+                Write-Output "[$($r.Name)] 预编译失败(exit=$($r.Code))"
+                $r.Output -split "`r?`n" | ForEach-Object { Write-Output "    $_" }
+                # 交回主循环串行兜底（带 restore / 完整依赖），不能只打印然后继续找 exe ——
+                # 否则报一堆「找不到 exe」，真正的编译错误被淹没。
+                $prebuiltFailed[$r.Name] = $true
+            }
+        }
+    }
+}
+
 foreach ($group in $groups) {
     $name = $group.Name
 
@@ -295,7 +372,8 @@ foreach ($group in $groups) {
     }
 
     # ── 现实侧：先编译，再自报 ────────────────────────────────────────
-    if (-not $SkipBuild) {
+    # 预编译整体成功时跳过；预编译失败过的组必须回到这里串行重编（带 restore）。
+    if (-not $SkipBuild -and (-not $prebuilt -or $prebuiltFailed.ContainsKey($name))) {
         # 快路径（默认）：依赖产物已就绪，跳过还原与依赖项目重建，单组 20~40 秒。
         # 冷启动（-FromScratch）：干净容器里没有 assets 文件、也没有契约层 DLL，
         # 必须让 MSBuild 自己还原并构建 Abstractions.Primitives.Tools，否则单组直接失败。

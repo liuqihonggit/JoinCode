@@ -37,6 +37,10 @@ public sealed class JccEnvBuilder {
         _env["JCC_APP_DATA_FOLDER"] = appDataFolder;
         _env["JCC_API_TIMEOUT_MS"] = "30000";
         _env["JCC_LANGUAGE"] = "zh";
+        // 兜底搜索供应商会直接抓 DuckDuckGo 公网页（无 API key 依赖）。
+        // E2E 不该把公网可用性当测试前提，也不该为一条 web_search 用例付 30s 网络往返；
+        // 关掉它之后「所有供应商都不可用」是确定性的，用例断言工具调用仍然成立。
+        _env["JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK"] = "0";
         _env[E2eEnvironment.AllowDirectFallbackKey] = E2eEnvironment.AllowDirectFallbackValue;
     }
 

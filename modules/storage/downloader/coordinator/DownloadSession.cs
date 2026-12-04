@@ -23,6 +23,7 @@ internal sealed class DownloadSession : IDownloadSession {
     private Task<DownloadResult>? _downloadTask;
     private List<DownloadChunk> _chunks = [];
     private long _totalLength;
+    private int _effectiveThreads = 1;
     private RangeSupportResult? _probeResult;
     private readonly DateTimeOffset _startTime;
 
@@ -233,12 +234,19 @@ internal sealed class DownloadSession : IDownloadSession {
             }
         }
 
-        var workerCount = Math.Min(Math.Max(1, _options.MaxThreads), chunks.Count);
+        var workerCount = Math.Min(Math.Max(1, _effectiveThreads), chunks.Count);
         await Task.WhenAll(Enumerable.Range(0, workerCount).Select(_ => WorkerAsync())).ConfigureAwait(false);
         return results;
     }
 
     private async Task<bool> LoadOrPlanChunks(RangeSupportResult probe) {
+        // MaxThreads=0(默认)=自动:拿到 ContentLength 后按文件大小与 CPU 数自适应切片。
+        // 协议不支持 Range 时根本走不到这里 —— RunDownloadAsync 已提前降级为单流。
+        var threads = _options.MaxThreads > 0
+            ? _options.MaxThreads
+            : ChunkPlanner.ResolveThreads(probe.ContentLength ?? 0);
+        _effectiveThreads = Math.Max(1, threads);
+
         if (_options.Resume) {
             var existing = await _metadataStore.TryLoad(_filePath).ConfigureAwait(false);
             if (existing is not null && MetadataStore.Matches(existing, _url, probe.ETag, probe.LastModified)) {
@@ -251,7 +259,7 @@ internal sealed class DownloadSession : IDownloadSession {
             return false;
 
         var length = probe.ContentLength.Value;
-        _chunks = [.. ChunkPlanner.Plan(length, _options.MaxThreads, _options.ChunkSize, _options.MinChunkSize)];
+        _chunks = [.. ChunkPlanner.Plan(length, _effectiveThreads, _options.ChunkSize, _options.MinChunkSize)];
         return true;
     }
 

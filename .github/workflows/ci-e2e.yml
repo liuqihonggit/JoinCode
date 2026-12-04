@@ -12,165 +12,43 @@ env:
   JCC_ALLOW_DIRECT_FALLBACK: 1
 
 jobs:
-  e2e-conversations:
-    name: E2E - Conversations
+  # 全部 mock-server E2E 收进一个 job，内部「一个测试类一个进程」4 路并发。
+  # 为什么不按主题拆成 8 个 job：每个 job 都要 checkout + setup + 下载 86MB e2e-exes +
+  # 编译测试程序集，固定开销 ≈77s —— 8 份就是 10 分钟机时，还占满并发槽让别的 job 排队；
+  # 而 dotnet test 单进程只用一个核，8 个 job 里其实同时只有 8 个核在等 IO。
+  # 收成一个 job 后墙钟从「6 个 job × ~250s」降到「1 个 job ~200s」。
+  # 用例集合与拆分前完全一致（26 个测试类，全部原先就在 CI 里跑），不悄悄扩面。
+  e2e:
+    name: E2E - Mock Server (sharded)
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v5
       - uses: ./.github/actions/setup-test-env
         with:
           build-e2e-exes: true
-      - name: E2E Tests
+      - name: Build E2E test assembly
         run: >
-          dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          -c Debug --nologo
+          dotnet build test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
+          -c Debug --nologo -m
           -p:UsePackedComponents=true
           -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-          --filter "FullyQualifiedName~DualRoleConversationTestsA|FullyQualifiedName~DualRoleConversationTestsB"
-          --logger "console;verbosity=normal"
-          --logger "trx;LogFileName=e2e-conversations.trx"
+      - name: E2E Tests (sharded)
+        run: >
+          bash non_deliverables_tools/scripts/ci-test-shards.sh class 4
+          test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
+          DualRoleConversationTestsA DualRoleConversationTestsB ChatCommandBasicCoverageTests ChatCommandExtendedCoverageTests
+          MultiProviderE2ETests AnthropicDeepCoverageE2ETests ConcurrentRequestE2ETests ClusterE2ETests
+          FileToolCoverageTests SearchToolCoverageTests ShellGitToolCoverageTests ExtendedToolCoverageTests AstIntegrationTests
+          AgentToolCoverageTests BatchToolCoverageTests TaskToolCoverageTests SubAgentEventStreamE2ETests SubAgentEventMainAgentPathE2ETests ToolTaskVisibilityE2ETests
+          ChatCommandCodeCoverageTests ChatCommandAuthExportCoverageTests ApiErrorRecoveryE2ETests StreamInterruptionE2ETests PermissionDenialE2ETests StreamingIncrementalE2ETests
+          McpIntegrationTests McpProtocolE2ETests
       - name: Upload Test Results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results-conversations
-          path: '**/*.trx'
-          retention-days: 7
-
-  e2e-provider-cluster:
-    name: E2E - Provider + Cluster
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-test-env
-        with:
-          build-e2e-exes: true
-      - name: E2E Tests
-        run: >
-          dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          -c Debug --nologo
-          -p:UsePackedComponents=true
-          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-          --filter "FullyQualifiedName~MultiProviderE2ETests|FullyQualifiedName~AnthropicDeepCoverageE2ETests|FullyQualifiedName~ConcurrentRequestE2ETests|FullyQualifiedName~ClusterE2ETests"
-          --logger "console;verbosity=normal"
-          --logger "trx;LogFileName=e2e-provider-cluster.trx"
-      - name: Upload Test Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-results-provider-cluster
-          path: '**/*.trx'
-          retention-days: 7
-
-  e2e-tools:
-    name: E2E - Tools
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-test-env
-        with:
-          build-e2e-exes: true
-      - name: E2E Tests
-        run: >
-          dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          -c Debug --nologo
-          -p:UsePackedComponents=true
-          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-          --filter "FullyQualifiedName~FileToolCoverageTests|FullyQualifiedName~SearchToolCoverageTests|FullyQualifiedName~ShellGitToolCoverageTests|FullyQualifiedName~ExtendedToolCoverageTests|FullyQualifiedName~AgentToolCoverageTests|FullyQualifiedName~BatchToolCoverageTests|FullyQualifiedName~TaskToolCoverageTests|FullyQualifiedName~AstIntegrationTests|FullyQualifiedName~SubAgentEventStreamE2ETests|FullyQualifiedName~SubAgentEventMainAgentPathE2ETests|FullyQualifiedName~ToolTaskVisibilityE2ETests"
-          --logger "console;verbosity=normal"
-          --logger "trx;LogFileName=e2e-tools.trx"
-      - name: Upload Test Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-results-tools
-          path: '**/*.trx'
-          retention-days: 7
-
-  e2e-chatcmd-misc:
-    name: E2E - ChatCmd Misc
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-test-env
-        with:
-          build-e2e-exes: true
-      - name: E2E Tests
-        run: >
-          dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          -c Debug --nologo
-          -p:UsePackedComponents=true
-          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-          --filter "FullyQualifiedName~ChatCommandBasicCoverageTests|FullyQualifiedName~ChatCommandExtendedCoverageTests"
-          --logger "console;verbosity=normal"
-          --logger "trx;LogFileName=e2e-chatcmd-misc.trx"
-      - name: Upload Test Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-results-chatcmd-misc
-          path: '**/*.trx'
-          retention-days: 7
-
-  e2e-chatcmd-code:
-    name: E2E - ChatCmd Code
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-test-env
-        with:
-          build-e2e-exes: true
-      - name: E2E Tests
-        run: >
-          dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          -c Debug --nologo
-          -p:UsePackedComponents=true
-          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-          --filter "FullyQualifiedName~ChatCommandCodeCoverageTests"
-          --logger "console;verbosity=normal"
-          --logger "trx;LogFileName=e2e-chatcmd-code.trx"
-      - name: Upload Test Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-results-chatcmd-code
-          path: '**/*.trx'
-          retention-days: 7
-
-  e2e-chatcmd-errors:
-    name: E2E - ChatCmd + Errors
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-test-env
-        with:
-          build-e2e-exes: true
-      - name: E2E Tests
-        run: >
-          dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          -c Debug --nologo
-          -p:UsePackedComponents=true
-          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-          --filter "FullyQualifiedName~ChatCommandAuthExportCoverageTests|FullyQualifiedName~ApiErrorRecoveryE2ETests|FullyQualifiedName~StreamInterruptionE2ETests|FullyQualifiedName~PermissionDenialE2ETests|FullyQualifiedName~StreamingIncrementalE2ETests"
-          --logger "console;verbosity=normal"
-          --logger "trx;LogFileName=e2e-chatcmd-errors.trx"
-      - name: Upload Test Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-results-chatcmd-errors
+          name: e2e-results
           path: '**/*.trx'
           retention-days: 7
 
@@ -210,15 +88,6 @@ jobs:
       - uses: ./.github/actions/setup-test-env
         with:
           build-e2e-exes: true
-      - name: E2E - MCP Integration
-        run: >
-          dotnet test test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          -c Debug --nologo
-          -p:UsePackedComponents=true
-          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-          --filter "FullyQualifiedName~McpIntegrationTests|FullyQualifiedName~McpProtocolE2ETests"
-          --logger "console;verbosity=detailed"
-          --logger "trx;LogFileName=e2e-mcp.trx"
       - name: E2E - CodeIndex
         run: >
           dotnet test modules/perception/code_index_e2e_tests/CodeIndex.E2E.Tests.csproj

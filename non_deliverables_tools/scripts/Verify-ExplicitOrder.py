@@ -3,8 +3,12 @@
 
 不做单元测试替代：这里跑的是构建产物 jcc.exe，分别核对
   1. `jcc prompt` 打印的段落顺序 == resources/prompts/sections.yaml
-  2. `jcc --debuglog -p` 的模块启动顺序 == resources/app/modules.yaml
+  2. `jcc mcp_list`（JCC_DEBUGLOG=1）的模块启动顺序 == resources/app/modules.yaml
   3. 源码里不再有 PromptSection/AppModule 的 Order 数字
+
+为什么用 mcp_list 而不是 `-p hi`：后者会探测/拉起 Hub 并调用 LLM，在无 Key 的 CI 上
+必然重试到超时被 taskkill，诊断行（异步 stderr 队列）只能写出残缺且可能乱序的一段；
+mcp_list 不碰 LLM、正常退出，模块装配与 `-p` 走同一个 EngineSessionFactory。
 
 用法: python non_deliverables_tools/scripts/Verify-ExplicitOrder.py [jcc.exe 路径]
 退出码: 0 全通过 / 1 有漂移。
@@ -94,12 +98,18 @@ def is_subsequence(actual: list[str], expected: list[str]) -> bool:
 def run(args: list[str], timeout_seconds: int = COMMAND_TIMEOUT_SECONDS) -> str:
     """跑 jcc 子命令，默认最多 12 秒；超时尽力连同子进程树一起终止。
 
-    `-p hi` 的真实耗时取决于 LLM 是否可达，但 `[MODULE] ... start` 在启动阶段打完，
-    超时后仍用已产出输出比对顺序。Windows 上 jcc 会拉起 Hub，若用管道捕获输出，
-    Hub 继承管道后会让 communicate 等 EOF 到 job 超时；文件承载只等父进程句柄。
+    `[MODULE] ... start` 在启动阶段打完；mcp_list 不调用 LLM，正常退出后异步 stderr
+    队列会完整落盘。Windows 上 jcc 会拉起 Hub，若用管道捕获输出，Hub 继承管道后会让
+    communicate 等 EOF 到 job 超时；文件承载只等父进程句柄。
     """
     env = dict(os.environ)
     env["JCC_ALLOW_DIRECT_FALLBACK"] = "1"
+    # --debuglog 只在主命令解析层生效，mcp_list 等扁平子命令路由不解析它；
+    # 环境变量是 Diag 的静态开关，对所有路径一致生效。
+    env["JCC_DEBUGLOG"] = "1"
+    # 诊断行走同步 stdout：默认的 AsyncStderrWriter 是 Timer 异步队列，进程收尾时
+    # 最后几条 [MODULE] 行可能未 drain，顺序也受并发回调影响 —— 门禁要的是确定序列。
+    env["JCC_DIAG_TARGET"] = "stdout"
     with tempfile.TemporaryFile() as capture:
         proc = subprocess.Popen(
             [str(JCC), *args],
@@ -138,7 +148,7 @@ def main() -> int:
     prompt_out = run(["prompt"], WARMUP_TIMEOUT_SECONDS)
     actual_sections = re.findall(r"^\s+([A-Za-z_][\w]*)\s+(?:缓存|动态)\s+\d+", prompt_out, re.M)
 
-    debug_out = run(["--debuglog", "-p", "hi"])
+    debug_out = run(["mcp_list"])
     actual_modules = re.findall(r"\[MODULE\] (\w+) start", debug_out)
 
     problems: list[str] = []

@@ -20,7 +20,19 @@ public delegate List<IToolHandler> ToolBindingFactory(IServiceProvider servicePr
 /// </remarks>
 public static class ToolBindingHub {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, ToolBindingFactory> Factories = new();
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, Lazy<List<IToolHandler>>> Bindings = new();
+
+    // 绑定缓存必须按 DI 容器隔离：handler 是容器的单例，其构造函数依赖绑定在该容器的生命周期上。
+    // 用进程级静态缓存会让同一进程里的第二个会话复用第一个会话（已 Dispose）创建的 handler，
+    // 表现为 ObjectDisposedException: Cannot access a disposed object. Object name: 'IServiceProvider'。
+    // ConditionalWeakTable 以容器实例为键，容器释放后缓存条目随之回收。
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<
+        IServiceProvider,
+        System.Collections.Concurrent.ConcurrentDictionary<int, Lazy<List<IToolHandler>>>> Bindings = new();
+
+    private static System.Collections.Concurrent.ConcurrentDictionary<int, Lazy<List<IToolHandler>>> BindingsFor(IServiceProvider serviceProvider)
+        => Bindings.GetValue(
+            serviceProvider,
+            static _ => new System.Collections.Concurrent.ConcurrentDictionary<int, Lazy<List<IToolHandler>>>());
 
     /// <summary>登记一个绑定工厂。由源码生成器在模块初始化时调用。</summary>
     /// <param name="index">绑定索引 — 生成器内部编号，进程内唯一。</param>
@@ -37,7 +49,8 @@ public static class ToolBindingHub {
     /// <returns>该 handler 声明的全部工具处理器。</returns>
     /// <exception cref="InvalidOperationException">该索引未登记绑定工厂。</exception>
     public static List<IToolHandler> Bind(int index, IServiceProvider serviceProvider, CancellationToken cancellationToken) {
-        var binding = Bindings.GetOrAdd(index, static (key, state) => {
+        var bindings = BindingsFor(serviceProvider);
+        var binding = bindings.GetOrAdd(index, static (key, state) => {
             if (!Factories.TryGetValue(key, out var factory))
                 throw new InvalidOperationException($"工具绑定 {key} 未登记 — 生成器与运行时不一致");
 
@@ -50,8 +63,8 @@ public static class ToolBindingHub {
             return binding.Value;
         } catch {
             // Lazy 默认把异常也缓存下来 —— 一次瞬时失败（如宿主正在关闭）会让该组工具在
-            // 整个进程生命周期内永久不可用。只在值仍然是自己时才移除，避免误删并发重建的新绑定。
-            _ = Bindings.TryRemove(new KeyValuePair<int, Lazy<List<IToolHandler>>>(index, binding));
+            // 容器生命周期内永久不可用。只在值仍然是自己时才移除，避免误删并发重建的新绑定。
+            _ = bindings.TryRemove(new KeyValuePair<int, Lazy<List<IToolHandler>>>(index, binding));
             throw;
         }
     }

@@ -1,0 +1,12 @@
+# 服务零件分类 — native_tui_host
+# 范围: TUI 宿主专属交互服务（TuiInteractionModule 调 AddNativeTuiHostScenarioServices("tui") 取用）
+#       NativeTui.Host 类型不在 Composition 闭包内，零件目录不收录，仅驱动场景 DI 注册
+schema: 1
+default: enabled
+parts:
+  - id: service/IPermissionConfirmationHandler
+    type: NativeTui.Host.TuiPermissionConfirmationHandler
+    scenarios: [tui]
+  - id: service/IInteractiveService
+    type: NativeTui.Host.TuiInteractiveService
+    scenarios: [tui]

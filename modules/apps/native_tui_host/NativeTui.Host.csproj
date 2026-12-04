@@ -12,7 +12,17 @@
     <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
     <ExcludeStructura>true</ExcludeStructura>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- CS0436：本程序集生成器产出的 Core.DependencyInjection.ServiceRegistration 与引用的
+         JoinCode.Engine 同名（各属一侧，方法名互不相同），编译期只用本程序集的场景入口。 -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
+
+  <!-- 服务装配清单（ADR 0180）：只收 TUI 宿主场景条目（tui），
+       避免把引用闭包类型的全量装配复制进 TUI 程序集。 -->
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)modules/generators/mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/services/tui.yaml" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="NativeTui.Host.Tests" />

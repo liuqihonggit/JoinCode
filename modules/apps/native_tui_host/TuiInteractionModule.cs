@@ -21,8 +21,8 @@ public sealed class TuiInteractionModule(TuiPermissionBridge bridge, TuiAskBridg
     public void ConfigureServices(IServiceCollection services, AppModuleContext context) {
         services.AddSingleton(Bridge);
         services.AddSingleton(AskBridge);
-        services.AddSingleton<IPermissionConfirmationHandler, TuiPermissionConfirmationHandler>();
-        services.AddSingleton<IInteractiveService, TuiInteractiveService>();
+        // IPermissionConfirmationHandler / IInteractiveService 由 services/tui.yaml 的 tui 场景声明（ADR 0180 §6）
+        global::Core.DependencyInjection.ServiceRegistration.AddNativeTuiHostScenarioServices(services, "tui");
     }
 
     /// <summary>异步配置（无异步初始化）。</summary>

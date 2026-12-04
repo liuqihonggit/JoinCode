@@ -130,6 +130,7 @@ public sealed class ToolDurationHistory : JoinCode.Abstractions.Interfaces.ITool
         try {
             if (!_fs.FileExists(_path))
                 return;
+            // style-allow: sync-block — 记录/查询是同步 API，启动期一次性读历史小文件，改异步会污染整条调用链
             var json = _fs.ReadAllText(_path).AsTask().GetAwaiter().GetResult();
             var data = JsonSerializer.Deserialize(json, ToolDurationJsonContext.Default.DictionaryStringInt32Array);
             if (data is null)
@@ -160,6 +161,7 @@ public sealed class ToolDurationHistory : JoinCode.Abstractions.Interfaces.ITool
 
             // 临时文件 + 原子移动：崩溃时不会留下半截 JSON
             var temp = _path + ".tmp";
+            // style-allow: sync-block — 落盘走同步 API，失败只丢历史耗时，不能影响命令返回
             _fs.WriteAllText(temp, json).AsTask().GetAwaiter().GetResult();
             _fs.MoveFile(temp, _path, overwrite: true);
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {

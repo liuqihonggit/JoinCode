@@ -66,5 +66,6 @@ public sealed class SessionToolMapMonitoringHostedService : IHostedService, IDis
     /// 容器释放路径（GUI 关窗口/切会话走 Host 释放，不会触发 StopAsync）——
     /// 等价 StopAsync，保证逐会话收尾在任何释放路径上都发生。内部无等待，同步即可。
     /// </summary>
+    // style-allow: sync-block — Dispose 是同步释放边界，StopAsync 内部无 await（返回 CompletedTask），不会死锁
     public void Dispose() => StopAsync(CancellationToken.None).GetAwaiter().GetResult();
 }

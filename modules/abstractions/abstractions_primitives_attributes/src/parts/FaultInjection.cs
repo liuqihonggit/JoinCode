@@ -27,8 +27,7 @@ public static class FaultInjection {
     /// <param name="partId">零件 ID（<c>consumer:node</c> 或 <c>service/IXxx</c>）。</param>
     /// <returns>命中返回 <see langword="true"/>。</returns>
     public static bool IsTargeted(string partId) {
-        if (!IsEnabled || string.IsNullOrEmpty(partId)) return false;
-        var target = Target!;
+        if (!IsEnabled || string.IsNullOrEmpty(partId) || Target is not { } target) return false;
         return target.Length == 5 + partId.Length
             && target.StartsWith("part:", StringComparison.OrdinalIgnoreCase)
             && string.CompareOrdinal(target, 5, partId, 0, partId.Length) == 0;

@@ -153,7 +153,7 @@ public static class YamlJsonBridge {
                 WriteArray(builder, element, indent, inline);
                 break;
             case JsonValueKind.String:
-                builder.Append(QuoteString(element.GetString()!));
+                builder.Append(QuoteString(element.GetString() ?? string.Empty));
                 break;
             case JsonValueKind.Number:
                 builder.Append(element.GetRawText());

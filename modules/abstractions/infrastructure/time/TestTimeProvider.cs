@@ -19,7 +19,7 @@ public sealed class TestTimeProvider : TimeProvider {
     /// <summary>墙钟回拨量（毫秒）— 第 <see cref="TriggerEnvVar"/> 次取时起回拨。</summary>
     public const string RollbackEnvVar = "JCC_TEST_CLOCK_ROLLBACK_MS";
 
-    /// <summary>墙钟与单调钟前跳量（毫秒）— 第 <see cref="TriggerEnvVar"/> 次取时起同时前跳。</summary>
+    /// <summary>墙钟与单调钟前跳量（毫秒）— 第 <see cref="TriggerEnvVar"/> 次取时之后生效（墙钟比回拨晚一次取时，保证与单调钟同一次推进内跳变）。</summary>
     public const string JumpEnvVar = "JCC_TEST_CLOCK_JUMP_MS";
 
     /// <summary>跳变触发点（第几次 <see cref="GetUtcNow"/> 起生效，默认 2）。</summary>
@@ -63,11 +63,15 @@ public sealed class TestTimeProvider : TimeProvider {
     public override DateTimeOffset GetUtcNow() {
         var call = Interlocked.Increment(ref _calls);
         var now = DateTimeOffset.UtcNow + _wallOffset;
-        if (call >= _triggerAt) {
-            if (_rollback > TimeSpan.Zero)
-                now -= _rollback;
-            if (_jump > TimeSpan.Zero)
-                now += _jump;
+        if (call >= _triggerAt && _rollback > TimeSpan.Zero) {
+            now -= _rollback;
+        }
+        // 前跳比回拨晚一次取时生效，才能和单调钟「同一次推进」内一起跳：
+        // ActiveRuntimeClock.AdvanceCore 先读单调钟再读墙钟。单调钟在 _calls 达到触发点之后才跳，
+        // 墙钟若也在第 triggerAt 次就跳，第一次 Advance 只看到墙钟跳（记一次缺口）、第二次才看到
+        // 单调钟跳（再记一次）—— 一次 3h 前跳被报成 6h。
+        if (call > _triggerAt && _jump > TimeSpan.Zero) {
+            now += _jump;
         }
         return now;
     }

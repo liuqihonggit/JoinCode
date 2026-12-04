@@ -122,3 +122,12 @@ parts:
   # 服务类型是构造泛型 Func<...>，id 只比对 '<' 之前的元数据名（ADR 0182 D7）。
   - id: service/Func<IMcpToolRegistry, IServiceProvider, CancellationToken, Task<IMcpToolRegistry>>
     factory: Core.DependencyInjection.McpParts.CreateToolRegistrationFactory
+  # 工具评分派生配置（ADR 0183 批次⑦）— 从 WorkflowConfig 派生，工厂参数由 DI 解析。
+  - id: service/ToolScoreConfig
+    factory: Core.DependencyInjection.McpParts.CreateToolScoreConfig
+  - id: service/HashSet<string>
+    factory: Core.DependencyInjection.McpParts.CreateBlacklistedTools
+  - id: service/Dictionary<string, int>
+    factory: Core.DependencyInjection.McpParts.CreateToolPenalties
+  - id: service/List<HyperedgeSettings>
+    factory: Core.DependencyInjection.McpParts.CreateCustomHyperedges

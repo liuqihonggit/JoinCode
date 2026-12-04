@@ -59,3 +59,8 @@ parts:
   - id: service/ISlashCommandRegistry
     factory: Core.DependencyInjection.SlashCommandParts.CreateSlashCommandRegistry
     scenarios: [slash-commands]
+  # 配置派生服务（ADR 0183 批次⑦）— 工厂参数由 DI 解析（IOptions<T>）。
+  - id: service/FileOperationConfig
+    factory: Core.DependencyInjection.CoreParts.CreateFileOperationConfig
+  - id: service/ShellExecutionConfig
+    factory: Core.DependencyInjection.CoreParts.CreateShellExecutionConfig

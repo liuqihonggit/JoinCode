@@ -9,10 +9,13 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 98
-updated: "2026-12-04"
+total: 92
+updated: "2026-12-05"
 
 reason: |
+  92 处（98 减 ADR 0183 批次⑦：MCP 评分派生配置 4 处 —— ToolScoreConfig / 工具黑名单 / 罚分表 /
+  自定义超边，工厂参数由 DI 解析 WorkflowConfig；CoreServices 2 处 —— FileOperationConfig /
+  ShellExecutionConfig，工厂参数由 DI 解析 IOptions<T>。全部改由 mcp.yaml / di.yaml 的工厂零件声明）。
   98 处（103 减 ADR 0182 批次⑥：别名/泛型别名 5 处改由 YAML 工厂零件声明 ——
   IAgentRunner（engine.yaml goal 场景）、Lazy<IWorktreePipelineOperations>（agents.yaml）、
   MCP 工具注册委托 Func<...>（mcp.yaml）、ISlashCommandRegistry 两处宿主别名合并为
@@ -29,13 +32,13 @@ reason: |
   口径修正见 ADR 0181 D4：`modules/generators/**` 里 `sb.AppendLine($"...services.Add*...")` 是输出模板，
   不是宿主装配，扫描器不再计入。
 
-  保留边界见 ADR 0181：清单只声明「实现类型 → 服务类型（+ 生命周期 + 场景）」。
-  下列语义无法由清单表达，保留手写并在台账可见：
+  保留边界见 ADR 0181 / 0182 / 0183：清单可声明「实现类型 → 服务类型（+ 生命周期 + 场景）」
+  与「静态工厂零件 / 静态实例零件」，工厂参数可由 DI 解析（ADR 0183）。
+  下列语义仍无法由清单表达，保留手写并在台账可见：
   1. 装配层按 profile 动态装配（DataDrivenPipelineComposition.Registration 的 profile 管理与中间件 hooks /
      TestPipelineRegistration）——注册内容随 profile 变化，天然不适合静态声明；
      管道本体已由 pipelines-flows.yaml 声明（批次④），Assembly 入口只取场景子集；
-  2. 基础设施手动装配（ServiceRegistration.Bridge / CoreServices / infrastructure/*）——
-     需要 Options/委托/工厂、生命周期由宿主决定；
+  2. 基础设施环境切换（AddEnvSwitch：按环境变量选实现）与需要捕获宿主参数的注册；
   3. 子系统自有 DI 入口（llm/reasoning、services/dream、mcp 等）——
      各自有依赖顺序要求；
   4. 测试接缝（TimeProvider 注册）——必须与 IClockService 同处一个组合根，且可被 JCC_TEST_CLOCK_* 替换。
@@ -44,10 +47,10 @@ reason: |
   - 清单在 Composition 编译单元解析 type，只覆盖 Composition 引用闭包内的类型；
   - pipelines / clock / dream 等项目反向依赖 Composition，其类型对 Composition 不可见，
     只能由能看见它的宿主程序集用 `scenarios:` + 场景入口注册（clock 5 / dream 6 / TUI 2 / 管道 17 已按此收编）；
-  - 工厂委托、派生配置、管道组装、别名装饰器、实例注册（Options.Create / 现成实例）不扩展 schema，
-    按 ADR 0181 D2 的充分条件判定后保留手写。
+  - 运行期按环境变量选实现（AddEnvSwitch）、捕获宿主参数、构造后还需 Start/订阅副作用的工厂，
+    仍保留手写。
 
-  剩余构成（2026-12-04 复核，98 处）:
+  剩余构成（2026-12-05 复核，92 处）:
   - 工厂委托 / 实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）：命令式语义，保留；
   - transport_impl 运行期条件分支（按 TransportMode 选实现）：场景标签粒度是「容器」不是「运行模式」；
   - 测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）：自建容器。
@@ -57,8 +60,8 @@ buckets:
     count: 32
     reason: 按 profile 动态装配的 profile 管理与 hooks（含测试专用注册），管道本体已改由 pipelines-flows.yaml 声明
   - owner: modules/composition/composition/dependency_injection
-    count: 21
-    reason: 基础设施手动装配（CoreServices / 委托与 Options、StallDefense 时钟与别名），Bridge 四条配置与 MCP 注册委托已由工厂零件声明
+    count: 15
+    reason: 基础设施环境切换（AddEnvSwitch）与捕获运行期参数的注册；Bridge 配置、MCP 评分派生配置、CoreServices 配置派生已由工厂零件声明（ADR 0182 / 0183）
   - owner: modules/llm
     count: 7
     reason: 子系统自有 DI 入口；剩余为捕获运行期参数的工厂与实例注册，见 ADR 0182 §6

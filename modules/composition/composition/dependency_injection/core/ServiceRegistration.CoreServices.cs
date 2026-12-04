@@ -71,12 +71,7 @@ public static partial class ServiceRegistration {
         // 不直接注册 PithosKvStore 单例: 进程级持库绕过跨进程锁会与常驻进程冲突(SST 损坏),短租约才是协议正道
         // 由 services/misc_io.yaml 清单注册（ADR 0180 / ADR 0181 D2）。
 
-        // FileOperationConfig — 直接注册供 FileOperationService 构造函数使用
-        // （FileOperationService 有手动构造函数，不使用 生成器）
-        services.AddSingleton(sp => {
-            var options = sp.GetRequiredService<IOptions<FileOperationConfig>>();
-            return options.Value;
-        });
+        // FileOperationConfig — 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
 
         return services;
     }
@@ -93,20 +88,8 @@ public static partial class ServiceRegistration {
             .Validate(config => ServiceRegistrationConfigValidator.ValidateShellExecutionConfig(config), "ShellExecutionConfig 验证失败")
             .ValidateOnStart();
 
-        // ShellExecutionConfig — 直接注册供 SystemActuatorBase 构造函数使用
-        // （SystemActuatorBase 构造函数取 ShellExecutionConfig 而非 IOptions<>）
+        // ShellExecutionConfig — 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
         // 支持环境变量覆盖: JCC_ABSOLUTE_TIMEOUT_SECONDS, JCC_RESUME_TIMEOUT_SECONDS
-        services.AddSingleton(sp => {
-            var options = sp.GetRequiredService<IOptions<ShellExecutionConfig>>();
-            var config = options.Value;
-
-            ServiceRegistrationConfigValidator.ApplyEnvOverrides(
-                config,
-                Environment.GetEnvironmentVariable(JccEnvVar.AbsoluteTimeoutSeconds.ToValue()),
-                Environment.GetEnvironmentVariable(JccEnvVar.ResumeTimeoutSeconds.ToValue()));
-
-            return config;
-        });
 
         // SystemActuatorBase — 已改为静态缓存，不再 DI 注册
         // SystemActuatorRegistry 在 SystemActuatorInitializer 中初始化（替代原 SystemActuatorRegistry + SystemActuatorRegistry）

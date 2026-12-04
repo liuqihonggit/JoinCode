@@ -28,25 +28,7 @@ public static partial class ServiceRegistration {
         // ToolNameFilter 委托由 EngineApplicationBuilder.BuildHost 根据 SkipChatServices 注册
         // Func<...> 工具注册委托由 services/mcp.yaml 的工厂零件 McpParts 声明（ADR 0182）
 
-        // 工具评分配置 — 从 WorkflowConfig.ToolExecution 提取
-        services.AddSingleton(sp => {
-            var config = sp.GetRequiredService<WorkflowConfig>();
-            return config.ToolExecution.ToolScore.ToToolScoreConfig();
-        });
-        services.AddSingleton(sp => {
-            var config = sp.GetRequiredService<WorkflowConfig>();
-            return new HashSet<string>(config.ToolExecution.BlacklistedTools, StringComparer.OrdinalIgnoreCase);
-        });
-        services.AddSingleton(sp => {
-            var config = sp.GetRequiredService<WorkflowConfig>();
-            return new Dictionary<string, int>(config.ToolExecution.ToolPenalties, StringComparer.OrdinalIgnoreCase);
-        });
-
-        // 超图自定义超边 — 启动时从配置加载
-        services.AddSingleton(sp => {
-            var config = sp.GetRequiredService<WorkflowConfig>();
-            return config.ToolExecution.CustomHyperedges;
-        });
+        // 工具评分配置 / 黑名单 / 罚分表 / 自定义超边 — 由 services/mcp.yaml 的工厂零件 McpParts 声明（ADR 0183）
 
         // MiddlewarePipeline<AgentToolContext> — 数据驱动组装（AddDataDrivenPipelines 注册）
         // MiddlewarePipeline<ToolExecutionContext> — 数据驱动组装（AddDataDrivenPipelines 注册）

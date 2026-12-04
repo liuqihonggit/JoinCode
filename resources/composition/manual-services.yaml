@@ -9,11 +9,12 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 162
+total: 153
 updated: "2026-12-04"
 
 reason: |
-  162 处（189 减本轮迁入清单的 27 处）分为四类，都属「知道的债」而不是「没想到」：
+  153 处（162 减本轮 scenarios 收编的 clock 5 + dream 2 + TUI 2）分为四类，
+  都属「知道的债」而不是「没想到」：
   1. 装配层按 profile 动态装配（DataDrivenPipelineComposition.Registration / TestPipelineRegistration）——
      注册内容随 profile 变化，天然不适合静态 [Register]；
   2. 基础设施手动装配（ServiceRegistration.Bridge / CoreServices / infrastructure/*）——
@@ -28,16 +29,15 @@ reason: |
   迁入边界（本轮实测结论）:
   - 清单在 Composition 编译单元解析 type，只覆盖 Composition 引用闭包内的类型；
   - pipelines / clock / dream 等项目反向依赖 Composition，其类型对 Composition 不可见，
-    迁入清单会被静默跳过（已试 pipelines.yaml 三条中间件，运行期报 No service，已回退）；
+    只能由能看见它的宿主程序集用 `scenarios:` + 场景入口注册（clock 5 / dream 2 / TUI 2 已按此收编）；
   - 工厂委托、profile 条件装配、实例注册（Options.Create / 现成实例）无法用清单表达，
     清单 schema 只支持「实现类型 → 服务类型」。后续要收口这些，需要先扩展清单表达力，
     而不是继续挪 Add* 调用。
 
-  剩余构成（2026-12-04 复核，162 处）:
-  - 144 处工厂委托/实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）；
-  - 2 处运行期条件分支（transport_impl 按 TransportMode 选实现）；
-  - 24 处测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）；
-  - 7 处可由 scenarios 收编但需连带改单测断言（clock 5、dream 2），列为独立专项。
+  剩余构成（2026-12-04 复核，153 处）:
+  - 工厂委托 / 实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）：需要扩展清单表达力才能收口；
+  - transport_impl 运行期条件分支（按 TransportMode 选实现）：场景标签粒度是「容器」不是「运行模式」；
+  - 测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）：自建容器。
 
 buckets:
   - owner: modules/composition/pipelines/registration
@@ -50,7 +50,7 @@ buckets:
     count: 14
     reason: 子系统自有 DI 入口，需先声明依赖顺序
   - owner: modules/services/dream
-    count: 17
+    count: 15
     reason: 子系统自有 DI 入口
   - owner: 其余文件
     count: 72

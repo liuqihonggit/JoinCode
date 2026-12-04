@@ -35,7 +35,7 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Get-AcceptanceRepoRoot
 if (-not [System.IO.Path]::IsPathRooted($Exe)) { $Exe = Join-Path $repoRoot $Exe }
 $runDir = New-AcceptanceRunDir
-$suites = @(
+$suiteList = @(
     "Test-Lifecycle.ps1",
     "Test-SwitchEarlyExit.ps1",
     "Test-ResourceErrors.ps1",
@@ -48,16 +48,16 @@ $suites = @(
 )
 
 $allCases = [System.Collections.Generic.List[object]]::new()
-if ($NoGif) { $suites = @($suites | Where-Object { $_ -ne "Record-RunGif.ps1" }) }
+if ($NoGif) { $suiteList = @($suiteList | Where-Object { $_ -ne "Record-RunGif.ps1" }) }
 if ($Suites.Count -gt 0) {
     $requested = @($Suites | ForEach-Object { if ($_.EndsWith(".ps1")) { $_ } else { "$_.ps1" } })
-    $unknown = @($requested | Where-Object { $suites -notcontains $_ })
+    $unknown = @($requested | Where-Object { $suiteList -notcontains $_ })
     if ($unknown.Count -gt 0) {
-        throw "未知 suite: $($unknown -join ', ')（可选: $($suites -join ', ')）"
+        throw "未知 suite: $($unknown -join ', ')（可选: $($suiteList -join ', ')）"
     }
-    $suites = $requested
+    $suiteList = $requested
 }
-foreach ($suite in $suites) {
+foreach ($suite in $suiteList) {
     $suitePath = Join-Path $PSScriptRoot $suite
     if (-not (Test-Path $suitePath)) {
         Write-Host "SKIP suite $suite（文件不存在）"

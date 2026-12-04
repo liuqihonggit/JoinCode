@@ -10,29 +10,8 @@ public static class SubAgentStallDefenseExtensions {
     /// <param name="services">DI 容器</param>
     /// <returns>已注册服务的 IServiceCollection 实例</returns>
     public static IServiceCollection AddSubAgentStallDefense(this IServiceCollection services) {
-        // SubAgentLivenessScanner — 后台扫描器（L2 检测）
-        services.AddSingleton<SubAgentLivenessScanner>(sp => {
-            var stateMachine = sp.GetRequiredService<AgentStateMachine>();
-            var lifecycle = sp.GetRequiredService<IAgentLifecycleManager>();
-            var fork = sp.GetRequiredService<IForkSubAgentManager>();
-            var options = sp.GetRequiredService<SubAgentLivenessOptions>();
-            var logger = sp.GetService<ILoggerFactory>()?.CreateLogger<SubAgentLivenessScanner>();
-            return new SubAgentLivenessScanner(stateMachine, lifecycle, fork, options, logger);
-        });
-
-        // SubAgentActivator — 激活动作（L3 干预）
-        services.AddSingleton<SubAgentActivator>(sp => {
-            var lifecycle = sp.GetRequiredService<IAgentLifecycleManager>();
-            var logger = sp.GetService<ILoggerFactory>()?.CreateLogger<SubAgentActivator>();
-            return new SubAgentActivator(lifecycle, logger);
-        });
-
-        // ProgressiveCompactor — 渐进式压缩（L4 恢复）
-        services.AddSingleton<ProgressiveCompactor>(sp => {
-            var contextManager = sp.GetRequiredService<IChatContextManager>();
-            var logger = sp.GetService<ILoggerFactory>()?.CreateLogger<ProgressiveCompactor>();
-            return new ProgressiveCompactor(contextManager, logger);
-        });
+        // SubAgentLivenessScanner / SubAgentActivator / ProgressiveCompactor
+        // 由 services/llm.yaml 以工厂零件声明（ADR 0182），这里只保留带启动副作用的协调器。
 
         // SubAgentStallDefenseCoordinator — 纵深防御协调器（集成层）
         services.AddSingleton<SubAgentStallDefenseCoordinator>(sp => {

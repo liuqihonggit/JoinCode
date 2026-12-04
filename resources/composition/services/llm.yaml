@@ -12,6 +12,13 @@
 schema: 1
 default: enabled
 parts:
+  # 子代理卡死防护（ADR 0182 工厂零件）— 协调器带 Start() 副作用，仍保留在 C# 装配里。
+  - id: service/SubAgentLivenessScanner
+    factory: Core.Agents.Coordinator.Liveness.SubAgentStallDefenseParts.CreateLivenessScanner
+  - id: service/SubAgentActivator
+    factory: Core.Agents.Coordinator.Liveness.SubAgentStallDefenseParts.CreateActivator
+  - id: service/ProgressiveCompactor
+    factory: Core.Agents.Coordinator.Liveness.SubAgentStallDefenseParts.CreateCompactor
   - id: service/AgnesProviderNode
     type: Api.LLM.QueryServices.Nodes.AgnesProviderNode
   - id: service/AnthropicProviderNode

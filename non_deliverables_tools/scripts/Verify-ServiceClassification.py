@@ -2,12 +2,14 @@
 """服务装配清单门禁 — `services/*.yaml` 必须覆盖零件目录里的每个服务，且条目只增不减。
 
 背景（ADR 0180）：服务装配的唯一真相是 `resources/composition/services/*.yaml`，
-条目携带 `type:`（实现类型）与可选 `lifetime:`，源码生成器据此产出 DI 注册（类上不再有 `[Register]`）。
+条目携带 `type:`（实现类型）/ `factory:`（静态工厂零件）/ `instance:`（静态成员）之一与可选 `lifetime:`，
+源码生成器据此产出 DI 注册（类上不再有 `[Register]`，ADR 0182）。
 
 两条判据：
 1. **覆盖**：`jcc --dump-nodes --json` 里每个服务 id（零件目录 = Composition 最宽闭包）都必须在清单里声明；
    Engine / CLI 这类宿主程序集自注册的服务不在目录里，允许只出现在清单（由编译期生成器校验）。
-2. **不丢声明**：带 `type:` 的条目数不低于基线（只增不减）；缺 `type:` 等于没注册，直接判红。
+2. **不丢声明**：带注册声明（`type:` / `factory:` / `instance:`）的条目数不低于基线（只增不减）；
+   三者都没有等于没注册，直接判红。
 
 比较 `service-classification-baseline.txt`：
 - 条目数低于基线 → `[FAIL]`（只增不减）
@@ -18,7 +20,7 @@
   python non_deliverables_tools/scripts/Verify-ServiceClassification.py
   python non_deliverables_tools/scripts/Verify-ServiceClassification.py --dump <json>
   python non_deliverables_tools/scripts/Verify-ServiceClassification.py --write   # 抬基线到当前值
-退出码: 0 通过（含 jcc 不存在时的 SKIP）/ 1 覆盖缺失、缺 type 或基线缺失。
+退出码: 0 通过（含 jcc 不存在时的 SKIP）/ 1 覆盖缺失、缺注册声明或基线缺失。
 """
 from __future__ import annotations
 
@@ -59,7 +61,10 @@ def load_report(argv: list[str]) -> dict | None:
 def read_declarations() -> tuple[dict[str, str], int, list[str], int]:
     """读 services/*.yaml 的声明。
 
-    返回 (id → 首个文件名, 带 type 的条目数, 缺 type 的条目列表, 服务 id 条目总数)。
+    返回 (id → 首个文件名, 已声明注册的条目数, 缺注册声明的条目列表, 服务 id 条目总数)。
+
+    注册声明可以是 type:（实现类型）、factory:（静态工厂零件）或 instance:（静态成员），
+    见 ADR 0182；三者都没有等于没注册，直接判红。
     """
     declared: dict[str, str] = {}
     typed = 0
@@ -85,7 +90,7 @@ def read_declarations() -> tuple[dict[str, str], int, list[str], int]:
                     total_entries += 1
                     declared.setdefault(current, path.name)
                 continue
-            if current is not None and stripped.startswith("type:"):
+            if current is not None and stripped.startswith(("type:", "factory:", "instance:")):
                 current_typed = True
                 typed += 1
         if current is not None and not current_typed:
@@ -145,7 +150,7 @@ def main() -> int:
 
     if untyped:
         print(
-            f"[FAIL] {len(untyped)} 个服务条目缺 type:（清单是装配唯一真相，缺 type 等于没注册）: "
+            f"[FAIL] {len(untyped)} 个服务条目缺注册声明（type: / factory: / instance:，清单是装配唯一真相）: "
             + ", ".join(untyped[:5])
         )
         return 1

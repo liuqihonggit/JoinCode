@@ -11,3 +11,15 @@ parts:
   - id: service/IDreamFeature
     type: JoinCode.Dream.DreamFeature
     scenarios: [dream-core]
+  - id: service/IChatCompletionClient
+    type: JoinCode.Dream.Services.ChatCompletionClient
+    scenarios: [dream-core]
+  - id: service/ISessionScanner
+    type: JoinCode.Dream.Services.DefaultSessionScanner
+    scenarios: [dream-core]
+  - id: service/IDreamTaskPersistence
+    type: JoinCode.Dream.Persistence.JsonFileDreamTaskPersistence
+    scenarios: [dream-core]
+  - id: service/ConsolidationLock
+    type: JoinCode.Dream.Services.ConsolidationLock
+    scenarios: [dream-core]

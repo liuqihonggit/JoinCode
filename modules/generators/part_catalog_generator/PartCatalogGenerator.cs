@@ -201,6 +201,12 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
             foreach (var part in file.Parts) {
                 if (!part.Id.StartsWith(ServicePartPrefix, StringComparison.Ordinal)) continue;
 
+                if (part.EnvSwitch is not null) {
+                    var envSwitch = TryCreateEnvSwitchEntry(compilation, part, file.FileName, currentAssemblyName, filterByCurrentAssembly);
+                    if (envSwitch is not null) entries.Add(envSwitch);
+                    continue;
+                }
+
                 if (part.Factory is not null || part.Instance is not null) {
                     var expression = TryCreateExpressionEntry(compilation, part, file.FileName, currentAssemblyName, filterByCurrentAssembly);
                     if (expression is not null) entries.Add(expression);
@@ -268,6 +274,49 @@ public sealed class PartCatalogGenerator : IIncrementalGenerator {
                 _ => null
             };
         }
+        if (serviceType is null) return null;
+
+        return new PartEntry(
+            id: part.Id,
+            typeName: serviceType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            typeSymbol: declaring,
+            factoryTypeName: null,
+            lifetime: ManifestLifetime(part.Lifetime),
+            sourceAssembly: declaring.ContainingAssembly?.Name ?? currentAssemblyName,
+            sourceFile: fileName,
+            consumer: null,
+            nodeId: null,
+            location: declaring.Locations.FirstOrDefault() ?? Location.None);
+    }
+
+    /// <summary>
+    /// 把 <c>envSwitch:</c> 条目转成目录条目（ADR 0184）。
+    /// <para>
+    /// 目录登记服务类型（<c>service:</c> 显式声明，否则取 <c>whenMatch</c> 工厂返回类型）；
+    /// 声明类型在别的程序集时返回 <see langword="null"/>，由能看见它的编译单元负责。
+    /// </para>
+    /// </summary>
+    private static PartEntry? TryCreateEnvSwitchEntry(
+        Compilation compilation,
+        ServiceManifestYaml.Part part,
+        string fileName,
+        string currentAssemblyName,
+        bool filterByCurrentAssembly) {
+        var spec = part.WhenMatch?.Trim() ?? string.Empty;
+        if (spec.Length == 0) return null;
+
+        var cut = spec.LastIndexOf('.');
+        if (cut <= 0 || cut == spec.Length - 1) return null;
+
+        var declaring = compilation.GetTypeByMetadataName(spec.Substring(0, cut));
+        if (declaring is null) return null;
+        if (filterByCurrentAssembly
+            && !string.Equals(declaring.ContainingAssembly?.Name, currentAssemblyName, StringComparison.Ordinal)) return null;
+
+        var serviceType = part.Service is not null
+            ? compilation.GetTypeByMetadataName(part.Service.Trim())
+            : declaring.GetMembers(spec.Substring(cut + 1)).OfType<IMethodSymbol>()
+                .FirstOrDefault(static m => m.IsStatic && m.MethodKind == MethodKind.Ordinary && !m.ReturnsVoid)?.ReturnType;
         if (serviceType is null) return null;
 
         return new PartEntry(

@@ -13,6 +13,17 @@ parts:
     type: IO.FileStateCache
   - id: service/IFileSystem
     type: IO.FileSystem.PhysicalFileSystem
+  # 运行期覆盖默认实现（ADR 0184）：JCC_FILE_SYSTEM_MODE=InMemory 时换成纯内存实现
+  - id: service/IFileSystem
+    envSwitch: FileSystemMode
+    envValue: InMemory
+    whenMatch: Core.DependencyInjection.EnvSwitchParts.CreateInMemoryFileSystem
+    whenMiss: Core.DependencyInjection.EnvSwitchParts.CreatePhysicalFileSystem
+  - id: service/IKvStoreLeaseFactory
+    envSwitch: FileSystemMode
+    envValue: InMemory
+    whenMatch: Core.DependencyInjection.EnvSwitchParts.CreateInMemoryKvStoreLeaseFactory
+    whenMiss: Core.DependencyInjection.EnvSwitchParts.CreatePithosKvStoreLeaseFactory
   - id: service/IGitCommandRunner
     type: IO.ProcessService.GitCommandRunner
   - id: service/IGitHubCommandRunner

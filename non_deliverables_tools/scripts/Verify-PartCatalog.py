@@ -103,7 +103,7 @@ def read_service_part_ids() -> dict[str, tuple[str, bool]]:
                 current = value or None
                 current_typed = False
                 continue
-            if current is not None and stripped.startswith(("type:", "factory:", "instance:")):
+            if current is not None and stripped.startswith(("type:", "factory:", "instance:", "envSwitch:")):
                 current_typed = True
         if current is not None:
             declared[current] = (path.name, current_typed)

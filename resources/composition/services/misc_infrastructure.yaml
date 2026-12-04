@@ -9,6 +9,12 @@ parts:
     type: Infrastructure.Network.Downloader.Coordinator.BatchDownloader
   - id: service/IClockService
     type: Infrastructure.Time.PhysicalClockService
+  # 运行期覆盖默认实现（ADR 0184）：JCC_CLOCK_MODE=Fake 时换成可控时钟
+  - id: service/IClockService
+    envSwitch: ClockMode
+    envValue: Fake
+    whenMatch: Core.DependencyInjection.EnvSwitchParts.CreateFakeClockService
+    whenMiss: Core.DependencyInjection.EnvSwitchParts.CreatePhysicalClockService
   - id: service/ICrashSnapshotStore
     type: Infrastructure.Utils.Resilience.CrashSnapshotStore
   - id: service/IDebugLogBuffer
@@ -21,6 +27,12 @@ parts:
     type: Infrastructure.Cache.GitStatusCache
   - id: service/IHttpClientProvider
     type: Infrastructure.Http.DefaultHttpClientProvider
+  # 运行期覆盖默认实现（ADR 0184）：JCC_HTTP_MODE=Mock 时换成模拟 HTTP
+  - id: service/IHttpClientProvider
+    envSwitch: HttpMode
+    envValue: Mock
+    whenMatch: Core.DependencyInjection.EnvSwitchParts.CreateMockHttpClientProvider
+    whenMiss: Core.DependencyInjection.EnvSwitchParts.CreateDefaultHttpClientProvider
   - id: service/IImageStore
     type: Infrastructure.Cache.ImageStore
   - id: service/INetworkConnectivityService

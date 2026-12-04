@@ -16,6 +16,9 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
     /// <summary>服务零件 ID 前缀。</summary>
     private const string ServicePartPrefix = "service/";
 
+    /// <summary>环境变量枚举全名（<c>envSwitch:</c> 的值必须是它的成员，ADR 0184）。</summary>
+    private const string EnvVarEnumFullName = "JoinCode.Abstractions.Configuration.AppData.JccEnvVar";
+
     private static readonly DiagnosticDescriptor DiCycleRule = new(
         "JCC4011",
         "DI 循环依赖",
@@ -81,6 +84,25 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         true,
         "partId 必须能与服务类型一一对应, 否则清单可读性与零件开关都会失真 (ADR 0179).");
 
+    private static readonly DiagnosticDescriptor ManifestEnvSwitchIncompleteRule = new(
+        "JCC4036",
+        "服务清单 envSwitch 声明不完整",
+        "清单条目 '{0}'（{1}）的 envSwitch 声明不完整：必须写 envValue 与 whenMatch，" +
+        "且不能与 type / factory / instance 并存（ADR 0184）。",
+        "DIServiceRegistration",
+        DiagnosticSeverity.Error,
+        true,
+        "envSwitch 是运行期二选一声明, 缺分支会让装配静默退化成不注册; 编译期当场指出.");
+
+    private static readonly DiagnosticDescriptor ManifestEnvSwitchInvalidRule = new(
+        "JCC4037",
+        "服务清单 envSwitch 键或分支类型不合法",
+        "清单条目 '{0}'（{1}）的 envSwitch='{2}' {3}。",
+        "DIServiceRegistration",
+        DiagnosticSeverity.Error,
+        true,
+        "环境变量枚举成员或分支返回类型写错, 会让切换语义与声明不一致; 编译期拦下 (ADR 0184).");
+
     private static readonly DiagnosticDescriptor ManifestServiceNotFoundRule = new(
         "JCC4032",
         "服务清单条目的 service 无法解析",
@@ -112,15 +134,17 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
 
                 var diagnostics = new List<Diagnostic>();
                 var factories = new List<FactoryRegistrationInfo>();
+                var envSwitches = new List<EnvSwitchRegistrationInfo>();
                 var services = BuildManifestRegistrations(
-                    compilation, manifestFiles, allowCycleAttr, assemblyName, scanCurrentOnly, diagnostics, factories);
+                    compilation, manifestFiles, allowCycleAttr, assemblyName, scanCurrentOnly, diagnostics, factories, envSwitches);
 
-                return new ServiceGenerationContext(sanitized, services, factories.ToImmutableArray(), diagnostics.ToImmutableArray());
+                return new ServiceGenerationContext(
+                    sanitized, services, factories.ToImmutableArray(), envSwitches.ToImmutableArray(), diagnostics.ToImmutableArray());
             });
 
         context.RegisterSourceOutput(serviceTypes, static (ctx, c) => {
             foreach (var diagnostic in c.Diagnostics) ctx.ReportDiagnostic(diagnostic);
-            GenerateRegistrationCode(ctx, c.SanitizedAssemblyName, c.Services, c.Factories);
+            GenerateRegistrationCode(ctx, c.SanitizedAssemblyName, c.Services, c.Factories, c.EnvSwitches);
         });
 
         // === Options ===
@@ -166,7 +190,8 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         string assemblyName,
         bool filterByCurrentAssembly,
         List<Diagnostic> diagnostics,
-        List<FactoryRegistrationInfo> factories) {
+        List<FactoryRegistrationInfo> factories,
+        List<EnvSwitchRegistrationInfo> envSwitches) {
         if (manifestFiles.IsDefaultOrEmpty) return ImmutableArray<ServiceRegistrationInfo>.Empty;
 
         var results = new List<ServiceRegistrationInfo>();
@@ -174,6 +199,12 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         foreach (var file in manifestFiles.OrderBy(static f => f.FileName, StringComparer.Ordinal)) {
             foreach (var part in file.Parts) {
                 if (!part.Id.StartsWith(ServicePartPrefix, StringComparison.Ordinal)) continue;
+                if (part.EnvSwitch is not null) {
+                    var envSwitch = BuildEnvSwitchRegistration(
+                        compilation, part, file.FileName, assemblyName, filterByCurrentAssembly, diagnostics);
+                    if (envSwitch is not null) envSwitches.Add(envSwitch);
+                    continue;
+                }
                 if (part.Factory is not null || part.Instance is not null) {
                     var factoryRegistration = BuildExpressionRegistration(
                         compilation, part, file.FileName, assemblyName, filterByCurrentAssembly, diagnostics);
@@ -343,6 +374,140 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             location);
     }
 
+    /// <summary>
+    /// 由清单 <c>envSwitch:</c> 条目产出运行期二选一注册（ADR 0184）。
+    /// <para>
+    /// 两个分支都是静态工厂零件，写法与 <c>factory:</c> 一致；未命中分支可省略（未命中不注册）。
+    /// 声明不完整报 <c>JCC4036</c>，环境变量成员或分支返回类型不合法报 <c>JCC4037</c>。
+    /// </para>
+    /// </summary>
+    private static EnvSwitchRegistrationInfo? BuildEnvSwitchRegistration(
+        Compilation compilation,
+        ServiceManifestYaml.Part part,
+        string fileName,
+        string assemblyName,
+        bool filterByCurrentAssembly,
+        List<Diagnostic> diagnostics) {
+        if (part.EnvValue is null || part.WhenMatch is null || part.Type is not null || part.Factory is not null || part.Instance is not null) {
+            diagnostics.Add(Diagnostic.Create(ManifestEnvSwitchIncompleteRule, Location.None, part.Id, fileName));
+            return null;
+        }
+
+        var envVarMember = part.EnvSwitch!.Trim();
+        var envVarType = compilation.GetTypeByMetadataName(EnvVarEnumFullName);
+        var envVarExists = envVarType is not null
+            && envVarType.GetMembers(envVarMember).OfType<IFieldSymbol>().Any(static f => f.HasConstantValue);
+        if (!envVarExists) {
+            diagnostics.Add(Diagnostic.Create(
+                ManifestEnvSwitchInvalidRule, Location.None, part.Id, fileName, envVarMember,
+                $"在 {EnvVarEnumFullName} 上找不到该成员"));
+            return null;
+        }
+
+        if (!TryResolveFactoryExpression(compilation, part.WhenMatch, part.Id, fileName, filterByCurrentAssembly,
+                diagnostics, out var matchDeclaring, out var matchMethod, out var matchExpression)) {
+            return null;
+        }
+
+        string? missExpression = null;
+        IMethodSymbol? missMethod = null;
+        if (part.WhenMiss is not null
+            && !TryResolveFactoryExpression(compilation, part.WhenMiss, part.Id, fileName, filterByCurrentAssembly,
+                diagnostics, out _, out missMethod, out missExpression)) {
+            return null;
+        }
+
+        var shortName = part.Id.Substring(ServicePartPrefix.Length);
+        ITypeSymbol serviceType;
+        if (part.Service is not null) {
+            var explicitType = compilation.GetTypeByMetadataName(part.Service.Trim());
+            if (explicitType is null) {
+                diagnostics.Add(Diagnostic.Create(ManifestServiceNotFoundRule, Location.None, part.Id, fileName, part.Service));
+                return null;
+            }
+            serviceType = explicitType;
+        } else {
+            serviceType = matchMethod!.ReturnType;
+            if (!MatchesServiceTypeShortName(serviceType, shortName)) {
+                diagnostics.Add(Diagnostic.Create(
+                    ManifestIdMismatchRule, Location.None, part.Id, fileName,
+                    GetShortTypeName(serviceType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), shortName));
+                return null;
+            }
+        }
+
+        if (missMethod is not null && !MatchesServiceTypeShortName(missMethod.ReturnType, shortName)) {
+            diagnostics.Add(Diagnostic.Create(
+                ManifestEnvSwitchInvalidRule, Location.None, part.Id, fileName, envVarMember,
+                $"的 whenMiss 返回类型短名 '{GetShortTypeName(missMethod.ReturnType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))}' 与 id 短名 '{shortName}' 不一致"));
+            return null;
+        }
+
+        return new EnvSwitchRegistrationInfo(
+            part.Id,
+            serviceType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            envVarMember,
+            part.EnvValue.Trim(),
+            shortName,
+            matchExpression!,
+            missExpression,
+            ParseLifetime(part.Lifetime),
+            part.Scenarios,
+            matchDeclaring!.ContainingAssembly?.Name ?? assemblyName,
+            matchDeclaring.Locations.FirstOrDefault());
+    }
+
+    /// <summary>
+    /// 解析 <c>Type.Method</c> 形式的静态工厂零件并生成调用表达式（ADR 0182 / 0183）。
+    /// <para>声明类型在别的程序集时返回 <see langword="false"/> 且不报错（由能看见它的编译单元负责）。</para>
+    /// </summary>
+    private static bool TryResolveFactoryExpression(
+        Compilation compilation,
+        string spec,
+        string partId,
+        string fileName,
+        bool filterByCurrentAssembly,
+        List<Diagnostic> diagnostics,
+        out INamedTypeSymbol? declaring,
+        out IMethodSymbol? method,
+        out string? expression) {
+        declaring = null;
+        method = null;
+        expression = null;
+
+        var trimmed = spec.Trim();
+        var cut = trimmed.LastIndexOf('.');
+        if (cut <= 0 || cut == trimmed.Length - 1) {
+            diagnostics.Add(Diagnostic.Create(ManifestMemberNotFoundRule, Location.None, partId, fileName, trimmed, trimmed));
+            return false;
+        }
+
+        var declaringName = trimmed.Substring(0, cut);
+        var memberName = trimmed.Substring(cut + 1);
+        declaring = compilation.GetTypeByMetadataName(declaringName);
+        if (declaring is null) return false;
+        if (filterByCurrentAssembly && !IsFromCurrentAssembly(declaring, compilation.AssemblyName ?? "CurrentAssembly")) return false;
+
+        var declaringNameFq = declaring.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        var location = declaring.Locations.FirstOrDefault();
+        var methods = declaring.GetMembers(memberName).OfType<IMethodSymbol>()
+            .Where(static m => m.IsStatic && m.MethodKind == MethodKind.Ordinary)
+            .ToList();
+        method = methods.FirstOrDefault(static m => m.Parameters.Length == 0)
+            ?? methods.FirstOrDefault(static m => m.Parameters.Length == 1 && IsServiceProvider(m.Parameters[0].Type));
+        if (method is null) {
+            var resolvable = methods.Where(static m => IsDiResolvableFactorySignature(m)).ToList();
+            if (resolvable.Count == 1) method = resolvable[0];
+        }
+        if (method is null || method.ReturnsVoid) {
+            diagnostics.Add(Diagnostic.Create(ManifestFactorySignatureRule, location ?? Location.None, partId, fileName, memberName));
+            return false;
+        }
+
+        expression = BuildFactoryExpression(declaringNameFq, memberName, method);
+        return true;
+    }
+
     /// <summary>判断类型是否为 <see cref="IServiceProvider"/>（生成器 netstandard2.0 下按全名比较）。</summary>
     private static bool IsServiceProvider(ITypeSymbol type) =>
         string.Equals(type.ToDisplayString(), "System.IServiceProvider", StringComparison.Ordinal);
@@ -383,6 +548,18 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         }
 
         return $"static sp => {declaringNameFq}.{memberName}({string.Join(", ", arguments)})";
+    }
+
+    /// <summary>
+    /// 生成 <c>envSwitch:</c> 条目的运行期选择表达式（ADR 0184）。
+    /// <para>命中/未命中与 DI Trace 全交给运行期助手，生成代码里不出现 IF/else 分支逻辑。</para>
+    /// </summary>
+    private static string BuildEnvSwitchSelectExpression(EnvSwitchRegistrationInfo info) {
+        var miss = info.MissExpression ?? "null";
+        var lifetime = $"global::Microsoft.Extensions.DependencyInjection.ServiceLifetime.{LifetimeMethod(info.Lifetime)}";
+        return "global::Infrastructure.Configuration.EnvSwitchRegistrar.Select<" + info.ServiceTypeName + ">(" +
+               $"global::JoinCode.Abstractions.Configuration.AppData.JccEnvVar.{info.EnvVarMember}, " +
+               $"\"{info.MatchValue}\", \"{info.ServiceShortName}\", {info.MatchExpression}, {miss}, {lifetime})";
     }
 
     /// <summary>
@@ -570,7 +747,8 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         SourceProductionContext context,
         string sanitizedAssemblyName,
         ImmutableArray<ServiceRegistrationInfo> services,
-        ImmutableArray<FactoryRegistrationInfo> factories) {
+        ImmutableArray<FactoryRegistrationInfo> factories,
+        ImmutableArray<EnvSwitchRegistrationInfo> envSwitches) {
         // 编译期 DI 循环依赖检测
         DetectCyclesAndReport(context, services);
 
@@ -626,6 +804,8 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         // 程序集并行预加载 — 避免创建 ServiceDescriptor 时串行触发 35+ 程序集加载（每个 ~100ms I/O）
         var assemblyNames = services
             .Select(s => s.AssemblyName)
+            .Concat(factories.Select(f => f.AssemblyName))
+            .Concat(envSwitches.Select(e => e.AssemblyName))
             .Where(name => !string.IsNullOrEmpty(name))
             .Distinct()
             .OrderBy(name => name)
@@ -662,7 +842,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
 
         // 批量注册：ServiceDescriptor 数组 + foreach Add，减少 1359 次 services.Add*() 多层方法调用开销。
         // 每条带 partId（ADR 0178 D5）：禁用与生命周期覆盖都在这里生效，装配层不再出现第二个开关点。
-        sb.AppendLine("        var descriptors = new (string PartId, ServiceDescriptor Descriptor)[]");
+        sb.AppendLine("        var descriptors = new (string PartId, ServiceDescriptor? Descriptor)[]");
         sb.AppendLine("        {");
 
         foreach (var group in fullGroups) {
@@ -734,9 +914,17 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             sb.AppendLine($"            (\"{factory.PartId}\", ServiceDescriptor.{LifetimeMethod(factory.Lifetime)}<{factory.ServiceTypeName}>({factory.Expression})),");
         }
 
+        // 环境切换条目（envSwitch:）— 运行期按环境变量二选一，未命中且无默认分支时返回 null（ADR 0184）。
+        foreach (var envSwitch in envSwitches.Where(static e => e.Scenarios.Count == 0)) {
+            sb.AppendLine($"            (\"{envSwitch.PartId}\",");
+            sb.AppendLine($"            {BuildEnvSwitchSelectExpression(envSwitch)}),");
+        }
+
         sb.AppendLine("        };");
         sb.AppendLine("        foreach (var (partId, descriptor) in descriptors)");
         sb.AppendLine("        {");
+        sb.AppendLine("            // envSwitch 未命中且未声明 whenMiss 时按「不注册」处理（ADR 0184）。");
+        sb.AppendLine("            if (descriptor is null) continue;");
         sb.AppendLine("            if (!global::JoinCode.Abstractions.Parts.ServicePartPolicy.IsEnabled(partId))");
         sb.AppendLine("            {");
         sb.AppendLine($"                {DisabledTrace}(services, partId);");
@@ -755,6 +943,9 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             scenarioNames.Add(scenario);
         foreach (var factory in factories)
             foreach (var scenario in factory.Scenarios)
+                scenarioNames.Add(scenario);
+        foreach (var envSwitch in envSwitches)
+            foreach (var scenario in envSwitch.Scenarios)
                 scenarioNames.Add(scenario);
         var scenarios = scenarioNames.OrderBy(static name => name, StringComparer.Ordinal).ToList();
         if (scenarios.Count > 0) {
@@ -800,6 +991,15 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     sb.AppendLine($"                    services.Add(ServiceDescriptor.{LifetimeMethod(factory.Lifetime)}<{factory.ServiceTypeName}>({factory.Expression}));");
                     sb.AppendLine("                else");
                     sb.AppendLine($"                    {DisabledTrace}(services, \"{factory.PartId}\");");
+                }
+                foreach (var envSwitch in envSwitches.Where(e => e.Scenarios.Contains(scenario))) {
+                    sb.AppendLine($"                if (global::JoinCode.Abstractions.Parts.ServicePartPolicy.IsEnabled(\"{envSwitch.PartId}\"))");
+                    sb.AppendLine("                {");
+                    sb.AppendLine($"                    var envDescriptor = {BuildEnvSwitchSelectExpression(envSwitch)};");
+                    sb.AppendLine("                    if (envDescriptor is not null) services.Add(envDescriptor);");
+                    sb.AppendLine("                }");
+                    sb.AppendLine("                else");
+                    sb.AppendLine($"                    {DisabledTrace}(services, \"{envSwitch.PartId}\");");
                 }
                 sb.AppendLine("                break;");
             }
@@ -1090,6 +1290,48 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         }
     }
 
+    /// <summary>
+    /// 清单 <c>envSwitch:</c> 条目的生成信息（ADR 0184）——运行期按环境变量二选一。
+    /// </summary>
+    private sealed class EnvSwitchRegistrationInfo {
+        public string PartId { get; }
+        public string ServiceTypeName { get; }
+        public string EnvVarMember { get; }
+        public string MatchValue { get; }
+        public string ServiceShortName { get; }
+        public string MatchExpression { get; }
+        public string? MissExpression { get; }
+        public int Lifetime { get; }
+        public List<string> Scenarios { get; }
+        public string AssemblyName { get; }
+        public Location? Location { get; }
+
+        public EnvSwitchRegistrationInfo(
+            string partId,
+            string serviceTypeName,
+            string envVarMember,
+            string matchValue,
+            string serviceShortName,
+            string matchExpression,
+            string? missExpression,
+            int lifetime,
+            List<string> scenarios,
+            string assemblyName,
+            Location? location) {
+            PartId = partId;
+            ServiceTypeName = serviceTypeName;
+            EnvVarMember = envVarMember;
+            MatchValue = matchValue;
+            ServiceShortName = serviceShortName;
+            MatchExpression = matchExpression;
+            MissExpression = missExpression;
+            Lifetime = lifetime;
+            Scenarios = scenarios;
+            AssemblyName = assemblyName;
+            Location = location;
+        }
+    }
+
     private sealed class ServiceRegistrationInfo {
         public string ImplementationName { get; }
         public string AssemblyName { get; }
@@ -1239,15 +1481,18 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         public string SanitizedAssemblyName { get; }
         public ImmutableArray<ServiceRegistrationInfo> Services { get; }
         public ImmutableArray<FactoryRegistrationInfo> Factories { get; }
+        public ImmutableArray<EnvSwitchRegistrationInfo> EnvSwitches { get; }
         public ImmutableArray<Diagnostic> Diagnostics { get; }
 
         public ServiceGenerationContext(
             string sanitizedAssemblyName,
             ImmutableArray<ServiceRegistrationInfo> services,
             ImmutableArray<FactoryRegistrationInfo> factories,
+            ImmutableArray<EnvSwitchRegistrationInfo> envSwitches,
             ImmutableArray<Diagnostic> diagnostics) {
             SanitizedAssemblyName = sanitizedAssemblyName;
             Services = services;
+            EnvSwitches = envSwitches;
             Factories = factories;
             Diagnostics = diagnostics;
         }

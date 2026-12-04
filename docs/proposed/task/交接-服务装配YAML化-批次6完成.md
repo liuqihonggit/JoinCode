@@ -62,12 +62,12 @@
 | 判据 | 基线值 |
 |---|---|
 | `jcc -p hi` | `exit=10`（dummy key 401 预期），无 `No service for type`、无 `ActorAskDeadlockException` |
-| `--dump-nodes --json` | `parts.services.Count = 889` |
-| `Verify-PartCatalog.py` | `nodes=258 services=889 consumers=120` |
-| `Verify-ServiceClassification.py` | `typed=1017 entries=1017 serviceCount=889 baseline=1017` |
+| `--dump-nodes --json` | `parts.services.Count = 897` |
+| `Verify-PartCatalog.py` | `nodes=258 services=897 consumers=120` |
+| `Verify-ServiceClassification.py` | `typed=1025 entries=1025 serviceCount=897 baseline=1025` |
 | `Scan-ManualServiceRegistrations.py` | `合计: 84 处 / 台账登记 84 处` |
 | `Run-Acceptance.ps1 -NoGif` | `PASS=42 FAIL=0 SKIP=0`（`-TimeoutSec 120`，见 §七 第 8 条） |
-| 单测 | `Composition.Tests` 1208（含 `FactoryParts_ResolveDerivedConfigFromDi` / `FactoryParts_ResolveAssemblyLevelServices`）、`Pipelines.Tests` 84、`Host.Tests` 的 `SlashCommandModuleTests` 2 |
+| 单测 | `Composition.Tests` 1197（含 `FactoryParts_ResolveDerivedConfigFromDi` / `FactoryParts_ResolveAssemblyLevelServices` / `Select_*`）、`Pipelines.Tests` 84、`Host.Tests` 的 `SlashCommandModuleTests` 2 |
 
 命令（PowerShell，`jcc` 不在 PATH 时用完整路径；注意 `Verify-*.py` 要 `--dump <json>` 而不是直接传 json 路径）：
 
@@ -123,7 +123,7 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.p
 `AddEnvSwitch`/实例注册约 20（派生 Options 6 处、装配层工厂 9 处已在批次⑦/⑧迁出）、
 带构造副作用 1、profile 管理 8、其余为子系统自有入口与捕获宿主参数。
 
-## 六、下一步建议（未开始，需要先立 ADR）
+## 六、下一步建议（批次⑨已按路线 1 落地，见 §九）
 
 批次⑦/⑧（ADR 0183）已把「只依赖容器的装配」全部收进清单：派生配置、声明对象、延迟代理都能写进 YAML。
 剩余 84 处里 72 处按设计永久保留；可收口的主体是「依环境变量或宿主参数在运行期决定」的
@@ -153,16 +153,33 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.p
 5. **两个 `dotnet test` 并行会抢 `Testing.Common.dll`**（`CS2012`）。测试串行跑。
 6. **`jcc` 不在 PATH**：用 `.\artifacts\bin\JoinCode\Debug\net10.0\jcc.exe`，`gh` 子命令同理。
 7. `jcc gh pr checks <n> --watch` 会跑很久（本次约 20 分钟），放后台等通知，不要反复 `--refresh` 轮询。
-8. **验收首轮 3 例启动超时是环境抖动，不是本批回归**：默认 `-TimeoutSec 60` 下 B1-startup / A5-1 / C4 偶发超时。
-   A/B 实测批次⑦基线同样存在：`jcc -p hi` 两次分别 30.7s / 4.1s —— 差异来自 Dream 插件后台加载与
-   AutoDream 停止钩子 drain（预算 30s）的竞态，dummy key 下会走 401 重试。
-   处置：复跑 `Run-Acceptance.ps1 -NoGif -TimeoutSec 120` 得 `PASS=42`；该竞态属既有问题，需另立任务修，
-   不要用「重跑到绿」代替记录。
+8. **「drain 30s 竞态」结论作废（2026-12-05 实测纠正）**：`jcc -p hi` 首跑 30s 与 Dream 无关。
+   `JCC_DEBUG_TIMING=1` 真机打点：`DrainBackgroundWorkAsync: 3ms`、`Program.Main: 4720ms`；
+   401 失败路径不会触发 stop hook，`_inFlight` 恒为 `null`。
+   真正的 30s 来自 **hub 物化复制**：每次编译后指纹变化，`ResolveHubLaunchPath` 会新建
+   `%LOCALAPPDATA%\jcc\hub\{指纹}\` 并复制 461 个文件 / 203.5MB（实测目录创建时刻 = 首跑时刻），
+   叠加冷 JIT 后为 33.08s；第 2–10 次稳定 2.4–4.9s。属开发期一次性成本，不在验收 60s 内失败，
+   不要再去改 drain 预算。
 
 ## 八、待确认/遗留
 
-- 批次⑧已通过 PR #866 squash 合并（CI 22 绿），`w1` 与 `main` 同点 `27221a3c2`。
-- 台账、ADR 0182 §6/§8、ADR 0183 已更新到批次⑧（数值与证据见第四节、ADR 0183 §6）。
-- 已知遗留：Dream 停止钩子 drain 与后台插件加载的 30s 竞态会让 `-p` 路径偶发慢退出（§七 第 8 条），
-  需另立任务修；本批验收用 `-TimeoutSec 120` 规避并已记录。
-- 本文档未提交；若要入库，建议放在 `docs/proposed/task/` 并同步更新 ADR 0182 的「下一步」链接。
+- 批次⑧已通过 PR #866 squash 合并（CI 22 绿）；批次⑨基于用户 rebase 后的 `main`（含 #867/#868）。
+- 台账、ADR 0182 §6/§8、ADR 0183、ADR 0184 已更新到批次⑨（数值与证据见第四节、各自 §6）。
+- 已澄清：所谓「30s drain 竞态」不成立，首跑 33s 是 hub 物化 + 冷启动（§七 第 8 条）。
+- 剩余 84 处手写注册里，可继续收口的只剩「捕获宿主参数 / 构造副作用 / 子系统自有入口」，
+  按 ADR 0183 的「不迁边界」保留，不再逐批迁移。
+
+## 九、批次⑨：`envSwitch:` 进清单（2026-12-05）
+
+按 §六 路线 1 落地，ADR 见 [0184](../adr/0184-env-switch-in-yaml.md)。
+
+| 项 | 内容 |
+|---|---|
+| 机制 | 清单新增 `envSwitch:` / `envValue:` / `whenMatch:` / `whenMiss:`；生成器输出 `EnvSwitchRegistrar.Select<TService>`，未命中且无 `whenMiss` 时返回 `null` 并由装配循环跳过 |
+| 迁移 | 8 处 `AddEnvSwitch`：`IFileSystem`、`IKvStoreLeaseFactory`、`IHttpClientProvider`、`INotificationService`、`ITaskService`、`IClockService`、`IProcessService`、`IConsoleOutput` |
+| 零件 | 新增 `Core.DependencyInjection.EnvSwitchParts`（14 个静态工厂，返回服务接口类型） |
+| 删除 | `ServiceRegistration.CoreServices.cs` 的 6 个 `internal` 切换方法（HttpClientProvider / Notification / TaskService / Clock / Process / ConsoleOutput）及 `AddFileOperationServices` 内 2 处调用 |
+| 保留手写 | `TransportMode` 分支（宿主参数）、韧性层（构造参数）、浏览器自动化（反向判定），原因见 ADR 0184 §3 |
+| 台账 | 仍 84 处（`AddEnvSwitch` 不计入该口径）；收益是清单可读与运行期分支单一化 |
+| 目录/分类 | `services` 889 → 897；`typed` 基线 1017 → 1025（`--write`） |
+| 验收 | `Build-AllDomains` 全部通过；`jcc -p hi` 默认与 `JCC_FILE_SYSTEM_MODE=InMemory` 均 exit=10 且无解析失败；`Verify-PartCatalog` 897；`Composition.Tests` 1197、`Pipelines.Tests` 84；`Run-Acceptance.ps1 -NoGif` 默认 60s 得 `PASS=42` |

@@ -220,7 +220,7 @@ internal static class ServicePartsLoader {
     }
 
     /// <summary>
-    /// 解析一份服务零件清单（严格子集：<c>schema</c> / <c>default</c> / <c>parts[{id, type, service, scenarios, enabled, lifetime, reason}]</c>）。
+    /// 解析一份服务零件清单（严格子集：<c>schema</c> / <c>default</c> / <c>parts[{id, type, factory, instance, envSwitch, envValue, whenMatch, whenMiss, service, scenarios, enabled, lifetime, reason}]</c>）。
     /// 未知顶层字段与未知条目字段直接报错 —— 拼错 <c>enable</c> 静默生效是最难查的一类故障。
     /// <c>type</c> 由编译期生成器消费（ADR 0180），运行期只记录它：带 type 的条目 ID 已由编译器校验，
     /// 无需再查零件目录。未知字段仍然 fail-closed。
@@ -323,10 +323,15 @@ internal static class ServicePartsLoader {
                 // 工厂/实例零件（ADR 0182）由编译期生成器展开成注册表达式，运行期只记录「已声明」。
                 case "factory": hasExpression = true; break;
                 case "instance": hasExpression = true; break;
+                // 环境切换条目（ADR 0184）同样由编译期展开成运行期选择表达式。
+                case "envSwitch": hasExpression = true; break;
+                case "envValue": break;
+                case "whenMatch": break;
+                case "whenMiss": break;
                 case "enabled": enabled = ParseBool(value, file, number); break;
                 case "lifetime": lifetime = value; break;
                 case "reason": reason = value; break;
-                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / factory / instance / service / scenarios / enabled / lifetime / reason）");
+                default: throw Fail(file, number, $"未知条目字段 '{key}'（允许 id / type / factory / instance / envSwitch / envValue / whenMatch / whenMiss / service / scenarios / enabled / lifetime / reason）");
             }
         }
     }

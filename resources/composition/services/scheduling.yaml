@@ -35,6 +35,11 @@ parts:
     type: Core.Scheduling.Runtime.TaskRuntime
   - id: service/ITaskService
     type: Core.Scheduling.FileBasedTaskService
+  # 运行期覆盖默认实现（ADR 0184）：JCC_TASK_SERVICE_MODE=Memory 时换成内存实现；未命中沿用默认实现
+  - id: service/ITaskService
+    envSwitch: TaskServiceMode
+    envValue: Memory
+    whenMatch: Core.DependencyInjection.EnvSwitchParts.CreateMemoryTaskService
   # ADR 0179：六段 teammate 中间件共享一个接口开关（运行期本来就是同一 ID）
   - id: service/ITeammateExecutionMiddleware
     type: Core.Scheduling.Tasks.TeammateContinuousModeMiddleware

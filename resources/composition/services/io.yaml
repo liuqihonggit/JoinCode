@@ -9,6 +9,17 @@ parts:
     type: IO.Services.ChromeIntegrationService
   - id: service/IConsoleOutput
     type: Infrastructure.IO.PhysicalConsoleOutput
+  # 运行期覆盖默认实现（ADR 0184）：JCC_CONSOLE_MODE=NoOp 时静默全部输出
+  - id: service/IConsoleOutput
+    envSwitch: ConsoleMode
+    envValue: NoOp
+    whenMatch: Core.DependencyInjection.EnvSwitchParts.CreateNoOpConsoleOutput
+    whenMiss: Core.DependencyInjection.EnvSwitchParts.CreatePhysicalConsoleOutput
+  - id: service/IProcessService
+    envSwitch: ProcessMode
+    envValue: NoOp
+    whenMatch: Core.DependencyInjection.EnvSwitchParts.CreateNoOpProcessService
+    whenMiss: Core.DependencyInjection.EnvSwitchParts.CreatePhysicalProcessService
   - id: service/IContextArchiveService
     type: Infrastructure.IO.ContextArchiveService
   - id: service/IDesktopHandoffService

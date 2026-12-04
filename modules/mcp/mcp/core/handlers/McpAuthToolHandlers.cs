@@ -5,7 +5,7 @@ namespace McpToolDispatch;
 /// <summary>
 /// MCP 认证工具处理器 - 提供 MCP 服务器认证功能
 /// </summary>
-[McpToolDispatch(ToolCategory.McpAuth)]
+[McpToolDispatch(ToolCategory.McpAuth, DiVisible = true)]
 public sealed partial class McpAuthToolHandlers : IAsyncDisposable, IMcpAuthConfigProvider {
     private volatile ImmutableHamT<string, IMcpAuthProvider> _authProviders = ImmutableHamT<string, IMcpAuthProvider>.Empty;
     private readonly ILogger? _logger;

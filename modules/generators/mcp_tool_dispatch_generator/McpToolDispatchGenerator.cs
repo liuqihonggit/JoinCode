@@ -65,6 +65,10 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
 
                     var displayName = attribute.ConstructorArguments.FirstOrDefault().Value as string ?? typeSymbol.Name;
                     var optional = false;
+                    // DiVisible：handler 被别的代码直接 GetService 注入时（如 McpAuthToolHandlers），
+                    // 必须留在 DI 容器里。默认不注册 —— 泛型 AddSingleton<T> 会在 JIT 时解析类型句柄，
+                    // 把 handler 程序集连同依赖链全部加载，抵消惰性化收益。
+                    var diVisible = false;
                     // 默认 mcp（修复：默认 system 致全部工具全量 schema 466KB 巨型请求被超时撞断 —
                     // 两阶段工具加载：核心工具须显式 [McpToolDispatch(Kind = ToolKind.System)]，
                     // 对齐基准 Claude Code 核心工具集 Read/Write/Edit/Grep/Glob/Bash/Task）
@@ -81,6 +85,8 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
                             kind = TryResolveToolKindValue(compilation, kindValue) ?? "mcp";
                         } else if (namedArg.Key == "GroupName" && namedArg.Value.Value is string gn) {
                             groupName = gn;
+                        } else if (namedArg.Key == "DiVisible" && namedArg.Value.Value is bool dv) {
+                            diVisible = dv;
                         }
                     }
 
@@ -239,8 +245,10 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
                     results.Add(new HandlerInfo(
                         typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                         typeSymbol.Name,
+                        typeSymbol.ContainingAssembly?.Name ?? compilation.AssemblyName ?? "Unknown",
                         displayName,
                         optional,
+                        diVisible,
                         kind,
                         groupName,
                         DetectTimeoutPolicy(typeSymbol, compilation),
@@ -634,11 +642,24 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
         sb.AppendLine("using JoinCode.Abstractions.Tools;");
         sb.AppendLine("using JoinCode.Abstractions.Utils.Diagnostics;");
         sb.AppendLine();
+        sb.AppendLine("// ActivatorUtilities.CreateInstance<T> 依赖反射构造 handler —— 只在 JIT 构建的");
+        sb.AppendLine("// 惰性路径上使用；NativeAOT 发布走强类型注册路径，不经过这些工厂。");
+        sb.AppendLine("#pragma warning disable IL2026, IL3050");
+        sb.AppendLine();
         sb.AppendLine("namespace McpToolDispatch;");
         sb.AppendLine();
         sb.AppendLine($"internal static partial class {className}");
         sb.AppendLine("{");
 
+        foreach (var (handler, index) in validHandlers.Select((h, i) => (h, i)))
+            handler.BindingIndex = index;
+
+        GenerateToolCatalog(sb, validHandlers);
+        sb.AppendLine();
+        GenerateBuildLazyHandlers(sb);
+        sb.AppendLine();
+        GenerateRegisterToolBindings(sb, validHandlers);
+        sb.AppendLine();
         GenerateAddSingletonsMethod(sb, validHandlers);
         sb.AppendLine();
         GenerateRegisterAllMethod(sb, validHandlers);
@@ -656,6 +677,197 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
         context.AddSource(fileName, SourceText.From(sb.ToString(), Encoding.UTF8));
     }
 
+    /// <summary>
+    /// 生成工具目录常量 — 纯数据，不引用任何 handler 类型。
+    /// </summary>
+    /// <remarks>
+    /// 这是「启动期零 handler 加载」的关键：工具的名称/描述/schema 是模型选工具的必要信息，
+    /// 必须在启动期可得；但它们可以完全是数据。原先这些信息嵌在 373 个强类型 lambda 里，
+    /// JIT 注册方法时被迫解析全部 handler 类型令牌，于是 handler 所在程序集全部被加载。
+    /// 改成一段 JSON 字符串后，启动期只剩字符串解析与对象构造。
+    ///
+    /// 参数是定长数组而非对象：1500+ 条参数记录重复 5 个键名会白白多出几十 KB，
+    /// 而这段常量会被原样写进程序集元数据。字段顺序见 <see cref="ParamJsonOrder"/>。
+    /// </remarks>
+    private static void GenerateToolCatalog(StringBuilder sb, List<HandlerInfo> handlers) {
+        const string ParamJsonOrder = "参数 7 元组：[0]=snake_case 参数名、[1]=JSON 类型、[2]=描述、[3]=是否必填、[4]=默认值、[5]=枚举值、[6]=别名";
+
+        var json = new StringBuilder(handlers.Count * 512);
+        json.Append('[');
+
+        for (var h = 0; h < handlers.Count; h++) {
+            var handler = handlers[h];
+            if (h > 0)
+                json.Append(',');
+
+            for (var t = 0; t < handler.Tools.Count; t++) {
+                var tool = handler.Tools[t];
+                if (t > 0)
+                    json.Append(',');
+
+                var effectiveKind = tool.Kind ?? handler.Kind;
+                var effectiveGroupName = tool.GroupName ?? handler.GroupName;
+                var effectiveCategory = tool.Category ?? handler.DisplayName;
+
+                json.Append("{\"n\":\"").Append(EscapeJson(tool.Name)).Append('"');
+                json.Append(",\"d\":\"").Append(EscapeJson(tool.Description)).Append('"');
+                json.Append(",\"k\":\"").Append(EscapeJson(effectiveKind)).Append('"');
+                json.Append(",\"g\":");
+                if (effectiveGroupName is null)
+                    json.Append("null");
+                else
+                    json.Append('"').Append(EscapeJson(effectiveGroupName)).Append('"');
+                json.Append(",\"c\":\"").Append(EscapeJson(effectiveCategory)).Append('"');
+                json.Append(",\"t\":\"").Append(handler.TimeoutPolicy == "AbsoluteThreeMinutes" ? "A" : "N").Append('"');
+                json.Append(",\"b\":").Append(handler.BindingIndex);
+                json.Append(",\"h\":\"").Append(EscapeJson(handler.MetadataName)).Append('"');
+                json.Append(",\"p\":[");
+
+                for (var p = 0; p < tool.Parameters.Count; p++) {
+                    var param = tool.Parameters[p];
+                    if (p > 0)
+                        json.Append(',');
+
+                    json.Append("[\"").Append(EscapeJson(ToSnakeCase(param.Name))).Append('"');
+                    json.Append(",\"").Append(EscapeJson(param.JsonType)).Append('"');
+                    json.Append(",\"").Append(EscapeJson(param.Description)).Append('"');
+                    json.Append(',').Append(param.Required ? "true" : "false");
+                    json.Append(',');
+                    if (param.DefaultValue is null)
+                        json.Append("null");
+                    else
+                        json.Append('"').Append(EscapeJson(param.DefaultValue)).Append('"');
+                    json.Append(',');
+                    if (param.EnumValues is { Length: > 0 }) {
+                        json.Append('[');
+                        for (var e = 0; e < param.EnumValues.Length; e++) {
+                            if (e > 0)
+                                json.Append(',');
+                            json.Append('"').Append(EscapeJson(param.EnumValues[e])).Append('"');
+                        }
+                        json.Append(']');
+                    } else {
+                        json.Append("null");
+                    }
+                    json.Append(',');
+                    if (param.Aliases is { Length: > 0 }) {
+                        json.Append('[');
+                        for (var a = 0; a < param.Aliases.Length; a++) {
+                            if (a > 0)
+                                json.Append(',');
+                            json.Append('"').Append(EscapeJson(param.Aliases[a])).Append('"');
+                        }
+                        json.Append(']');
+                    } else {
+                        json.Append("null");
+                    }
+                    json.Append(']');
+                }
+
+                json.Append("]}");
+            }
+        }
+
+        json.Append(']');
+
+        sb.AppendLine("    /// <summary>");
+        sb.AppendLine("    /// 工具目录 — 启动期构建工具表所需的全部数据，不含任何 handler 类型引用。");
+        sb.AppendLine("    /// </summary>");
+        sb.AppendLine("    /// <remarks>" + ParamJsonOrder + "。</remarks>");
+        // 4 个双引号定界：JSON 描述里可能出现 "，但不会出现连续 4 个。
+        sb.AppendLine("    internal const string ToolCatalogJson = \"\"\"\"");
+        sb.AppendLine(json.ToString());
+        sb.AppendLine("\"\"\"\";");
+    }
+
+    /// <summary>
+    /// 生成 BuildLazyToolHandlers — 从 JSON 目录构造工具表，全程不触碰 handler 类型。
+    /// </summary>
+    private static void GenerateBuildLazyHandlers(StringBuilder sb) {
+        sb.AppendLine("    /// <summary>");
+        sb.AppendLine("    /// 从工具目录构建延迟工具处理器 — 只构造描述，handler 实例首次调用时才创建。");
+        sb.AppendLine("    /// </summary>");
+        sb.AppendLine("    /// <param name=\"serviceProvider\">DI 容器。</param>");
+        sb.AppendLine("    /// <param name=\"cancellationToken\">取消令牌。</param>");
+        sb.AppendLine("    /// <returns>工具处理器列表。</returns>");
+        sb.AppendLine("    public static List<IToolHandler> BuildLazyToolHandlers(IServiceProvider serviceProvider, CancellationToken cancellationToken)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        using var __doc = System.Text.Json.JsonDocument.Parse(ToolCatalogJson);");
+        sb.AppendLine("        var __root = __doc.RootElement;");
+        sb.AppendLine("        var __list = new List<IToolHandler>(__root.GetArrayLength());");
+        sb.AppendLine("        foreach (var __t in __root.EnumerateArray())");
+        sb.AppendLine("        {");
+        sb.AppendLine("            var __params = __t.GetProperty(\"p\");");
+        sb.AppendLine("            var __dict = new Dictionary<string, ToolSchemaProperty>(__params.GetArrayLength());");
+        sb.AppendLine("            var __required = new List<string>();");
+        sb.AppendLine("            foreach (var __p in __params.EnumerateArray())");
+        sb.AppendLine("            {");
+        sb.AppendLine("                var __name = __p[0].GetString()!;");
+        sb.AppendLine("                var __jsonType = __p[1].GetString()!;");
+        sb.AppendLine("                var __isArray = __jsonType.StartsWith(\"array:\", StringComparison.Ordinal);");
+        sb.AppendLine("                var __type = __isArray ? \"array\" : __jsonType;");
+        sb.AppendLine("                var __itemType = __isArray ? __jsonType.Substring(6) : null;");
+        sb.AppendLine("                var __desc = __p[2].GetString() ?? \"\";");
+        sb.AppendLine("                List<string>? __enum = null;");
+        sb.AppendLine("                if (__p[5].ValueKind == System.Text.Json.JsonValueKind.Array)");
+        sb.AppendLine("                {");
+        sb.AppendLine("                    __enum = new List<string>();");
+        sb.AppendLine("                    foreach (var __e in __p[5].EnumerateArray()) __enum.Add(__e.GetString() ?? \"\");");
+        sb.AppendLine("                }");
+        sb.AppendLine("                var __default = __p[4].ValueKind == System.Text.Json.JsonValueKind.String ? __p[4].GetString() : null;");
+        sb.AppendLine("                __dict[__name] = new ToolSchemaProperty");
+        sb.AppendLine("                {");
+        sb.AppendLine("                    Type = __type,");
+        sb.AppendLine("                    Description = __desc,");
+        sb.AppendLine("                    Items = __isArray ? new ToolSchemaProperty { Type = __itemType! } : null,");
+        sb.AppendLine("                    Enum = __enum,");
+        sb.AppendLine("                    Default = __default,");
+        sb.AppendLine("                };");
+        sb.AppendLine("                if (__p[6].ValueKind == System.Text.Json.JsonValueKind.Array)");
+        sb.AppendLine("                {");
+        sb.AppendLine("                    foreach (var __a in __p[6].EnumerateArray())");
+        sb.AppendLine("                    {");
+        sb.AppendLine("                        __dict[__a.GetString()!] = new ToolSchemaProperty");
+        sb.AppendLine("                        {");
+        sb.AppendLine("                            Type = __type,");
+        sb.AppendLine("                            Description = \"alias of \" + __name + \" — \" + __desc,");
+        sb.AppendLine("                            Items = __isArray ? new ToolSchemaProperty { Type = __itemType! } : null,");
+        sb.AppendLine("                        };");
+        sb.AppendLine("                    }");
+        sb.AppendLine("                }");
+        sb.AppendLine("                if (__p[3].GetBoolean()) __required.Add(__name);");
+        sb.AppendLine("            }");
+        sb.AppendLine();
+        sb.AppendLine("            var __group = __t.GetProperty(\"g\");");
+        sb.AppendLine("            __list.Add(new LazyToolHandler(");
+        sb.AppendLine("                __t.GetProperty(\"n\").GetString()!,");
+        sb.AppendLine("                __t.GetProperty(\"d\").GetString() ?? \"\",");
+        sb.AppendLine("                new ToolSchema { Type = \"object\", Properties = __dict, Required = __required },");
+        sb.AppendLine("                ToolKindExtensions.FromValue(__t.GetProperty(\"k\").GetString() ?? \"mcp\") ?? ToolKind.System,");
+        sb.AppendLine("                __group.ValueKind == System.Text.Json.JsonValueKind.String ? __group.GetString() : null,");
+        sb.AppendLine("                __t.GetProperty(\"t\").GetString() == \"A\" ? ToolTimeoutPolicy.AbsoluteThreeMinutes : ToolTimeoutPolicy.None,");
+        sb.AppendLine("                __t.GetProperty(\"c\").GetString(),");
+        sb.AppendLine("                __t.GetProperty(\"b\").GetInt32(),");
+        sb.AppendLine("                __t.GetProperty(\"h\").GetString() ?? \"\",");
+        sb.AppendLine("                serviceProvider));");
+        sb.AppendLine("        }");
+        sb.AppendLine("        return __list;");
+        sb.AppendLine("    }");
+    }
+
+    /// <summary>
+    /// 生成绑定工厂登记 — 每个 handler 一个编号，登记的是方法组（ldftn），
+    /// 不会 JIT 方法体，因此也不会加载 handler 类型。
+    /// </summary>
+    private static void GenerateRegisterToolBindings(StringBuilder sb, List<HandlerInfo> handlers) {
+        sb.AppendLine("    /// <summary>登记全部 handler 绑定工厂 — 只登记方法组，不实例化、不 JIT。</summary>");
+        sb.AppendLine("    public static void RegisterToolBindings()");
+        sb.AppendLine("    {");
+        foreach (var handler in handlers)
+            sb.AppendLine($"        ToolBindingHub.Add({handler.BindingIndex}, BuildHandler{handler.BindingIndex});");
+        sb.AppendLine("    }");
+    }
+
     private static string SanitizeAssemblyName(string assemblyName) {
         var sb = new StringBuilder(assemblyName.Length);
         foreach (var c in assemblyName) {
@@ -668,10 +880,22 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
     }
 
     private static void GenerateAddSingletonsMethod(StringBuilder sb, List<HandlerInfo> handlers) {
+        var diEntries = handlers.Where(h => h.DiVisible).ToList();
+
+        sb.AppendLine("    /// <summary>");
+        sb.AppendLine("    /// 把需要被外部直接注入的 handler 注册进容器。");
+        sb.AppendLine("    /// </summary>");
+        sb.AppendLine("    /// <remarks>");
+        sb.AppendLine("    /// 只有标了 DiVisible 的 handler 才在这里出现。泛型 AddSingleton&lt;T&gt; 是编译期类型引用，");
+        sb.AppendLine("    /// 方法被 JIT 时 CLR 必须解析 T 的类型句柄 —— 那会立刻加载该 handler 所在程序集及其整条构造函数依赖链。");
+        sb.AppendLine("    /// 其余 handler 由 ToolActivator 在首次调用时按类型名创建，语义等价（同容器内唯一实例）。");
+        sb.AppendLine("    /// </remarks>");
+        sb.AppendLine("    /// <param name=\"services\">DI 容器。</param>");
+        sb.AppendLine("    /// <returns>已注册服务的 <see cref=\"IServiceCollection\"/> 实例。</returns>");
         sb.AppendLine("    internal static IServiceCollection AddMcpToolDispatchSingletons(this IServiceCollection services)");
         sb.AppendLine("    {");
 
-        foreach (var handler in handlers) {
+        foreach (var handler in diEntries) {
             sb.AppendLine($"        services.AddSingleton<{handler.FullyQualifiedName}>();");
         }
 
@@ -701,7 +925,7 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
         sb.AppendLine("        {");
 
         for (var i = 0; i < BatchCount && i * batchSize < handlers.Count; i++) {
-            sb.AppendLine($"            BatchRegister{i}Async(allHandlers, serviceProvider, logger, cancellationToken, toolFilter),");
+            sb.AppendLine($"            Task.Run(() => BatchRegister{i}(allHandlers, serviceProvider, cancellationToken, toolFilter), cancellationToken),");
         }
 
         sb.AppendLine("        };");
@@ -734,29 +958,35 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
             var end = Math.Min(start + batchSize, handlers.Count);
 
             sb.AppendLine();
-            sb.AppendLine($"    private static async Task BatchRegister{i}Async(");
+            sb.AppendLine($"    private static void BatchRegister{i}(");
             sb.AppendLine("        ConcurrentBag<IToolHandler> handlers,");
             sb.AppendLine("        IServiceProvider serviceProvider,");
-            sb.AppendLine("        ILogger<IMcpToolRegistry>? logger,");
             sb.AppendLine("        CancellationToken cancellationToken,");
             sb.AppendLine("        Func<string, bool>? toolFilter)");
             sb.AppendLine("    {");
 
             for (var j = start; j < end; j++) {
                 var handler = handlers[j];
-                var optionalArg = handler.Optional ? "true" : "false";
-                var toolNames = handler.Tools.Select(t => t.Name).ToList();
-                if (toolNames.Count > 0) {
-                    var filterChecks = string.Join(" || ", toolNames.Select(n => $"toolFilter(\"{n}\")"));
-                    sb.AppendLine($"        if (toolFilter is null || {filterChecks})");
-                    sb.AppendLine($"            await Register{handler.TypeName}ToolsAsync(handlers, serviceProvider, logger, cancellationToken, {optionalArg}).ConfigureAwait(false);");
-                } else {
-                    sb.AppendLine($"        await Register{handler.TypeName}ToolsAsync(handlers, serviceProvider, logger, cancellationToken, {optionalArg}).ConfigureAwait(false);");
-                }
+                sb.AppendLine($"        AddBuilt(handlers, BuildHandler{handler.BindingIndex}(serviceProvider, cancellationToken), toolFilter);");
             }
 
             sb.AppendLine("    }");
         }
+
+        sb.AppendLine();
+        sb.AppendLine("    /// <summary>把某个 handler 构建出的工具按名称过滤后并入收集袋。</summary>");
+        sb.AppendLine("    private static void AddBuilt(ConcurrentBag<IToolHandler> handlers, List<IToolHandler> built, Func<string, bool>? toolFilter)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        if (toolFilter is null)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            foreach (var __h in built) handlers.Add(__h);");
+        sb.AppendLine("            return;");
+        sb.AppendLine("        }");
+        sb.AppendLine("        foreach (var __h in built)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            if (toolFilter(__h.Name)) handlers.Add(__h);");
+        sb.AppendLine("        }");
+        sb.AppendLine("    }");
     }
 
     private static void GeneratePerHandlerRegisterMethods(StringBuilder sb, List<HandlerInfo> handlers) {
@@ -767,67 +997,58 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
     }
 
     private static void GenerateSingleHandlerMethod(StringBuilder sb, HandlerInfo handler) {
-        sb.AppendLine($"    private static async Task Register{handler.TypeName}ToolsAsync(");
-        sb.AppendLine("        ConcurrentBag<IToolHandler> handlers,");
-        sb.AppendLine("        IServiceProvider serviceProvider,");
-        sb.AppendLine("        ILogger<IMcpToolRegistry>? logger,");
-        sb.AppendLine("        CancellationToken cancellationToken,");
-        sb.AppendLine("        bool optional)");
+        var display = EscapeString(handler.DisplayName);
+
+        sb.AppendLine($"    /// <summary>");
+        sb.AppendLine($"    /// 构建 {handler.TypeName} 声明的全部工具 — 只在该组工具第一次被调用时执行。");
+        sb.AppendLine($"    /// </summary>");
+        sb.AppendLine($"    private static List<IToolHandler> BuildHandler{handler.BindingIndex}(IServiceProvider serviceProvider, CancellationToken cancellationToken)");
         sb.AppendLine("    {");
+        sb.AppendLine($"        var handlers = new List<IToolHandler>({Math.Max(handler.Tools.Count, 1)});");
         sb.AppendLine("        // 宿主已在关闭时不再尝试解析 —— 插件加载是后台跑的，进程退出时");
         sb.AppendLine("        // 这一步与宿主 Dispose 赛跑，赛输就会拿到 ObjectDisposedException，");
         sb.AppendLine("        // 既白跑一遍 DI，又容易被误读成「配置缺失」（TASK090）");
         sb.AppendLine("        if (cancellationToken.IsCancellationRequested)");
-        sb.AppendLine("            return;");
+        sb.AppendLine("            return handlers;");
+        sb.AppendLine();
+        sb.AppendLine("        var logger = serviceProvider.GetService<ILogger<IMcpToolRegistry>>();");
         sb.AppendLine();
 
-        // handler 实例的解析策略：
-        //   optional → 仍急切解析：注册期必须知道「服务在不在」才能决定是否对外宣告该工具。
-        //   其余      → 懒解析：启动路径只登记描述符，handler 及其依赖链推迟到工具真正被调用。
-        //
-        // 为什么必须用 object + 局部函数，而不是直接写 `T? handler;`：
-        //   JIT 编译一个方法时，会解析其方法体里出现的全部类型令牌。只要该方法体内出现 handler 类型
-        //   （局部变量声明、泛型实参、强转都算），该类型所在程序集就会在**注册期**被加载，紧接着
-        //   CLR 还要解析它的整条构造函数依赖链 —— 373 个 handler 全量实例化实测占启动 568ms，
-        //   冷态下还要叠加每个程序集的首次读盘与 JIT。
-        //   把类型引用关进局部函数（首次调用才 JIT）后，注册方法体里只剩 object/IServiceProvider，
-        //   启动时不再触发这 373 次加载。
+        // handler 实例获取：
+        //   全部走 ToolActivator —— 按「类型全名, 程序集名」在运行时激活，容器内唯一实例（与原 AddSingleton 等价）。
+        //   用类型名字符串而不是 GetService<T>/AddSingleton<T>，是因为泛型实例化会让 JIT 在解析本方法时
+        //   就加载 handler 所在程序集及其整条构造函数依赖链。这正是那 152 个 DLL 无法延迟加载的根因。
+        //   注意：本方法体内仍有 handler 类型强转（typed lambda 调用需要），所以本方法被 JIT 时才会加载
+        //   对应程序集 —— 而本方法只在「该组工具第一次被调用」时才 JIT，正是想要的效果。
         if (handler.Optional) {
-            sb.AppendLine($"        {handler.FullyQualifiedName}? handler;");
+            sb.AppendLine("        // 可选 handler：依赖不满足时整组工具不作为可用工具暴露（调用期由 LazyToolHandler 报明确错误）");
+            sb.AppendLine("        object? handler;");
             sb.AppendLine("        try");
             sb.AppendLine("        {");
-            sb.AppendLine($"            handler = serviceProvider.GetService<{handler.FullyQualifiedName}>();");
+            sb.AppendLine($"            handler = ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider);");
             sb.AppendLine("        }");
-            sb.AppendLine("        catch (InvalidOperationException __ex)");
+            sb.AppendLine("        catch (Exception __ex) when (__ex is InvalidOperationException or System.Reflection.TargetInvocationException)");
             sb.AppendLine("        {");
             sb.AppendLine("            // ObjectDisposedException : InvalidOperationException —— 退出竞态，不是缺依赖。");
             sb.AppendLine("            // 把两者混在一起报「依赖服务未注册」，用户会拿着一堆假故障去查配置（真机实测 45 组噪音）。");
             sb.AppendLine("            if (__ex is ObjectDisposedException || cancellationToken.IsCancellationRequested)");
             sb.AppendLine("            {");
-            sb.AppendLine($"                logger?.LogDebug(\"  ⊙ {handler.DisplayName}: 宿主已开始关闭，跳过注册\");");
-            sb.AppendLine("                return;");
+            sb.AppendLine($"                logger?.LogDebug(\"  ⊙ {display}: 宿主已开始关闭，跳过注册\");");
+            sb.AppendLine("                return handlers;");
             sb.AppendLine("            }");
             sb.AppendLine();
-            sb.AppendLine("            logger?.LogDebug(\"  ⊙ " + EscapeString(handler.DisplayName) + ": 依赖服务未注册，已跳过\");");
-            sb.AppendLine("            return;");
+            sb.AppendLine($"            logger?.LogDebug(\"  ⊙ {display}: 依赖服务未注册，已跳过\");");
+            sb.AppendLine("            return handlers;");
             sb.AppendLine("        }");
-            sb.AppendLine();
-            sb.AppendLine("        if (handler == null)");
-            sb.AppendLine("        {");
-            sb.AppendLine($"            logger?.LogDebug(\"  \u25CB {handler.DisplayName}: 服务未注册，已跳过\");");
-            sb.AppendLine("            return;");
-            sb.AppendLine("        }");
-            sb.AppendLine();
             sb.AppendLine();
 
             foreach (var tool in handler.Tools) {
-                GenerateToolRegistration(sb, handler, tool, "handler");
+                GenerateToolRegistration(sb, handler, tool, "(((" + handler.FullyQualifiedName + ")handler!))");
             }
         } else {
-            sb.AppendLine("        // 懒解析：注册期只登记描述符；handler 类型引用被关在 Lazy 工厂里，首次调用才 JIT。");
+            sb.AppendLine("        // 懒解析：类型引用关在 Lazy 工厂里，首次调用工具时才 JIT 本方法所在的 lambda。");
             sb.AppendLine("        // Lazy（ExecutionAndPublication）保证并发工具调用只解析一次，不会因竞态造出两个实例。");
-            sb.AppendLine($"        var __handler = new Lazy<object>(() => serviceProvider.GetService<{handler.FullyQualifiedName}>()");
-            sb.AppendLine($"            ?? throw new InvalidOperationException(\"{EscapeString(handler.DisplayName)} 的 handler 未在 DI 中注册\"));");
+            sb.AppendLine($"        var __handler = new Lazy<object>(() => ActivatorUtilities.CreateInstance<{handler.FullyQualifiedName}>(serviceProvider));");
             sb.AppendLine();
 
             foreach (var tool in handler.Tools) {
@@ -835,7 +1056,8 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
             }
         }
 
-        sb.AppendLine($"        logger?.LogInformation(\"  \u2713 {handler.DisplayName}: {handler.Tools.Count} 个\");");
+        sb.AppendLine($"        logger?.LogDebug(\"  \u2713 {display}: {handler.Tools.Count} 个\");");
+        sb.AppendLine("        return handlers;");
         sb.AppendLine("    }");
     }
 
@@ -944,6 +1166,32 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
         return s.Replace("\\", "\\\\").Replace("\"", "\\\"");
     }
 
+    /// <summary>
+    /// 转义为 JSON 字符串字面量内容（不含两侧引号）。
+    /// 与 <see cref="EscapeString"/> 的区别：还要处理控制字符与换行，否则生成的目录 JSON 无法解析。
+    /// </summary>
+    private static string EscapeJson(string s) {
+        var sb = new StringBuilder(s.Length + 8);
+        foreach (var c in s) {
+            switch (c) {
+                case '"': sb.Append("\\\""); break;
+                case '\\': sb.Append("\\\\"); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\t': sb.Append("\\t"); break;
+                case '\b': sb.Append("\\b"); break;
+                case '\f': sb.Append("\\f"); break;
+                default:
+                    if (c < 0x20)
+                        sb.Append("\\u").Append(((int)c).ToString("x4", System.Globalization.CultureInfo.InvariantCulture));
+                    else
+                        sb.Append(c);
+                    break;
+            }
+        }
+        return sb.ToString();
+    }
+
     private static void GenerateToolCategoriesMethod(StringBuilder sb, List<HandlerInfo> handlers) {
         sb.AppendLine($"    public static Dictionary<string, List<ToolCategoryEntry>> GetAvailableToolCategories()");
         sb.AppendLine("    {");
@@ -1016,23 +1264,39 @@ public sealed class McpToolDispatchGenerator : IIncrementalGenerator {
     private sealed class HandlerInfo {
         public string FullyQualifiedName { get; }
         public string TypeName { get; }
+        /// <summary>handler 所在程序集名 — 惰性激活时拼 <c>Type.GetType("Ns.Type, Asm")</c>。</summary>
+        public string AssemblyName { get; }
         public string DisplayName { get; }
         public bool Optional { get; }
+        /// <summary>是否必须保留在 DI 容器中（被别处直接 GetService 注入）。</summary>
+        public bool DiVisible { get; }
         public string Kind { get; }
         public string? GroupName { get; }
         public string TimeoutPolicy { get; }
         public List<ToolMethodInfo> Tools { get; }
+        /// <summary>绑定索引 — 与 <c>BuildHandler{index}</c> 对应。</summary>
+        public int BindingIndex { get; set; }
 
-        public HandlerInfo(string fullyQualifiedName, string typeName, string displayName, bool optional, string kind, string? groupName, string timeoutPolicy, List<ToolMethodInfo> tools) {
+        public HandlerInfo(string fullyQualifiedName, string typeName, string assemblyName, string displayName, bool optional, bool diVisible, string kind, string? groupName, string timeoutPolicy, List<ToolMethodInfo> tools) {
             FullyQualifiedName = fullyQualifiedName;
             TypeName = typeName;
+            AssemblyName = assemblyName;
             DisplayName = displayName;
             Optional = optional;
+            DiVisible = diVisible;
             Kind = kind;
             GroupName = groupName;
             TimeoutPolicy = timeoutPolicy;
             Tools = tools;
         }
+
+        /// <summary>去掉 global:: 前缀后的类型全名 — Type.GetType 需要该形式。</summary>
+        public string MetadataName => FullyQualifiedName.StartsWith("global::", StringComparison.Ordinal)
+            ? FullyQualifiedName.Substring("global::".Length)
+            : FullyQualifiedName;
+
+        /// <summary>程序集限定类型名 — 用于 ToolActivator.Activate。</summary>
+        public string AssemblyQualifiedName => MetadataName + ", " + AssemblyName;
     }
 
     private sealed class ToolMethodInfo {

@@ -36,6 +36,7 @@ internal_tools:
   - goal_get
   - goal_update
   - goal_graph_define
+  - round_gate
 
 groups:
   file:

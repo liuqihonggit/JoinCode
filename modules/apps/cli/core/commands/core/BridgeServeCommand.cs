@@ -74,6 +74,12 @@ internal static class BridgeServeCommand {
             var sessionObjectId = new Session().ObjectId;
 
             return await BridgeServeLoop.RunAsync(stdin, stdout, Console.Error, (input, consumer, turnCt) => {
+                // 斜杠命令不进 LLM：走引擎共享 SlashCommandRunner（与 TUI/GUI 同链路），
+                // 输出经 consumer 上屏后由 loop 发 turn_completed。此前 bridge 把 /falv 等
+                // 直接当聊天 prompt，命令侧无输出 → 多轮 E2E 表现为空回合。
+                if (input.TrimStart().StartsWith('/'))
+                    return RunSlashCommandAsync(engine.Services, input, consumer, turnCt);
+
                 var controller = new SessionController(
                     chatService, consumer, new TurnDiffService(), engine.SessionId, engine.Services,
                     mainAgent: EngineAgentFactory.CreateMainAgent(engine.Services, sessionObjectId));
@@ -132,6 +138,27 @@ internal static class BridgeServeCommand {
     private static void WriteEvent(TextWriter stdout, Cli.Bridge.BridgeEvent bridgeEvent) {
         stdout.Write(Cli.Bridge.BridgeProtocol.SerializeEvent(bridgeEvent) + "\n");
         stdout.Flush();
+    }
+
+    /// <summary>
+    /// 执行斜杠命令回合 — 复用引擎 SlashCommandRunner（与 TUI/GUI 共享解析、路由、执行、输出捕获链路）。
+    /// 输出经 ANSI 清洗后写入 consumer：OnText 累积文本，OnDone 发 assistant_message，
+    /// 由 BridgeServeLoop 统一发 turn_started/turn_completed。
+    /// </summary>
+    private static async Task RunSlashCommandAsync(
+        IServiceProvider services, string input, JoinCode.Abstractions.Interfaces.IEventConsumer consumer, CancellationToken ct) {
+        var result = await JoinCode.Cli.Commands.SlashCommandRunner.RunAsync(
+            input, services,
+            confirm: static _ => false,
+            prompt: static _ => null,
+            readPassword: static _ => string.Empty,
+            cancellationToken: ct).ConfigureAwait(false);
+
+        var output = JoinCode.Abstractions.Utils.AnsiStripper.Strip(result.Output).TrimEnd();
+        consumer.OnLocalCommandOutput(output);
+        if (output.Length > 0)
+            consumer.OnText(output);
+        consumer.OnDone(usage: null, modelId: null);
     }
 
     /// <summary>

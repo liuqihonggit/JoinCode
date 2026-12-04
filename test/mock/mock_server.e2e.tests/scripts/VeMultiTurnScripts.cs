@@ -269,7 +269,8 @@ public static class VeMultiTurnScripts {
                     [
                         new MockToolCallScript {
                             ToolName = "agent",
-                            Arguments = new { name = "ve10-agent", description = "ve10 子代理", prompt = "执行 ve10 测试", subagent_type = "general-purpose" },
+                            // 前台等待：后台模式下工具结果可能为空/仅超时提示，断言 "Agent started" 会抖动。
+                            Arguments = new { name = "ve10-agent", description = "ve10 子代理", prompt = "执行 ve10 测试", subagent_type = "general-purpose", run_in_background = false },
                             ToolResult = "Agent started: ve10-agent-001, subagent_type: general-purpose"
                         }
                     ],

@@ -578,12 +578,12 @@ public static class VfCliSwitchScripts {
     };
 
     /// <summary>
-    /// vf24: gh 子命令 — `jcc gh pr list`，
-    /// 可观测信号 PR 列表。
+    /// vf24: gh 子命令 — `jcc gh --version`，
+    /// 可观测信号 jcc-gh 标识（不访问真实 GitHub API，避免网络波动/E2E 依赖线上数据）。
     /// </summary>
     public static ConversationScript Vf24GhSubCommand => new() {
         Name = "vf24 gh 子命令",
-        AdditionalArgs = "gh pr list",
+        AdditionalArgs = "gh --version",
         Turns =
         [
             new ConversationTurn {

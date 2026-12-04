@@ -52,3 +52,5 @@ parts:
     type: IO.Services.StickerService
   - id: service/ITrustFolderManager
     type: JoinCode.Cli.TrustFolderManager
+  - id: service/McpPluginBootstrapHandle
+    type: JoinCode.App.Modules.McpPluginBootstrapHandle

@@ -95,9 +95,7 @@ public static class ApplicationBuilder {
         services.AddLogging(b => b.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace));
         services.AddSingleton(fs);
 
-        // ConfigurationService — 依赖 IFileSystem（已注册）
-        // 用于读取/写入 remoteDialogSeen 配置
-        services.AddSingleton<IConfigurationService, Core.Configuration.ConfigurationService>();
+        // IConfigurationService 由 services/cli.yaml 清单注册
 
         // TokenStorage — 依赖 IFileSystem（已注册）
         // 用于加载 OAuth Token（未过期）
@@ -114,10 +112,7 @@ public static class ApplicationBuilder {
         };
         services.AddSingleton(Options.Create(policyOptions));
 
-        // TelemetryConfig — 无参构造函数自动从环境变量初始化（JCC_TELEMETRY_EXPORT/JCC_TELEMETRY_ENABLED 等）
-        services.AddSingleton<JoinCode.Abstractions.Models.Telemetry.TelemetryConfig>();
-        // TelemetryService — 依赖 TelemetryConfig（必填）、ILogger（可选）
-        services.AddSingleton<ITelemetryService, Core.Telemetry.TelemetryService>();
+        // TelemetryConfig / ITelemetryService 由 services/cli.yaml 清单注册
 
         // IClockService — 支持环境变量 JCC_CLOCK_MODE=Fake 切换到 FakeClockService（调试/E2E测试）
         // 决策: 使用 ClockServiceFactory.Create() 而非直接注册 PhysicalClockService

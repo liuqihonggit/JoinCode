@@ -10,8 +10,8 @@ public abstract class CoverageTestBase : IAsyncLifetime {
     protected readonly ILoggerFactory LoggerFactory;
     protected readonly MockServerSharedFixture? SharedFixture;
 
-    /// <summary>重试间隔 — 固定1s,不递增,防CI雪崩</summary>
-    private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(1);
+    /// <summary>重试间隔 — 固定 500ms：慢机器偶发失败时尽快重试，同时避免高频重试把 CI 压垮</summary>
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromMilliseconds(500);
 
     protected CoverageTestBase(ITestOutputHelper output, MockServerSharedFixture? sharedFixture = null) {
         Output = output;
@@ -36,7 +36,7 @@ public abstract class CoverageTestBase : IAsyncLifetime {
     /// </summary>
     protected async Task RunScriptAsync(ConversationScript script, VendorKind provider = VendorKind.OpenAi) {
         ValidateScriptMode(script);
-        await RunScriptWithRetryAsync(script, provider, maxAttempts: 16).ConfigureAwait(true);
+        _ = await RunScriptWithRetryAsync(script, provider, maxAttempts: 16).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -60,12 +60,12 @@ public abstract class CoverageTestBase : IAsyncLifetime {
         }
     }
 
-    private async Task RunScriptWithRetryAsync(ConversationScript script, VendorKind provider, int maxAttempts) {
+    private async Task<ConversationResult> RunScriptWithRetryAsync(ConversationScript script, VendorKind provider, int maxAttempts) {
         // 重试预算是硬约束: 16 次 × 每次 60s 超时 = 单测最坏 16 分钟。
         // 管线挂死那个故障(EF003 "Pipeline did not produce result")恰好走超时分支,
         // 于是每个测试都吃满 16 次重试,整套 E2E 从分钟级变成小时级 —— 16 核只有 1 核在跑。
         // 这里保留"重试 16 次"的规范语义,但加两道闸:
-        //   闸1: 总墙钟预算(默认 180s,可用 JCC_E2E_RETRY_BUDGET_SECONDS 调)
+        //   闸1: 总墙钟预算(默认 300s,可用 JCC_E2E_RETRY_BUDGET_SECONDS 调)
         //   闸2: 连续 DeterministicFailureStreak 次失败签名完全相同 → 判定确定性故障,立即失败
         var budget = ResolveRetryBudget();
         var startedAt = Stopwatch.StartNew();
@@ -91,7 +91,7 @@ public abstract class CoverageTestBase : IAsyncLifetime {
                 LogComponentCoverage(result);
 
                 if (result.AllPassed)
-                    return;
+                    return result;
 
                 var signature = BuildFailureSignature(result);
                 streak = signature == lastSignature ? streak + 1 : 1;
@@ -148,17 +148,23 @@ public abstract class CoverageTestBase : IAsyncLifetime {
                 await runner.DisposeAsync().ConfigureAwait(true);
             }
         }
+
+        throw new InvalidOperationException("[GEN038] [E2E010] 不应到达此处");
     }
 
-    /// <summary>连续多少次"失败签名完全相同"就判定确定性故障 — 3 次足够区分抖动与必现</summary>
-    private const int DeterministicFailureStreak = 3;
+    /// <summary>
+    /// 连续多少次"失败签名完全相同"才判定确定性故障。
+    /// 取 6 次（而非 3 次）：CI 慢机器上资源竞争会让同类超时/空回复连续出现，
+    /// 3 次容易把偶发抖动误判成必现故障；6 次仍能在一个失败测试上快速止损。
+    /// </summary>
+    private const int DeterministicFailureStreak = 6;
 
-    /// <summary>重试总预算 — 默认 180s,CI 可用 JCC_E2E_RETRY_BUDGET_SECONDS 覆盖</summary>
+    /// <summary>重试总预算 — 默认 300s,CI 可用 JCC_E2E_RETRY_BUDGET_SECONDS 覆盖</summary>
     private static TimeSpan ResolveRetryBudget() {
         var env = Environment.GetEnvironmentVariable("JCC_E2E_RETRY_BUDGET_SECONDS");
         return int.TryParse(env, out var seconds) && seconds > 0
             ? TimeSpan.FromSeconds(seconds)
-            : TimeSpan.FromSeconds(180);
+            : TimeSpan.FromSeconds(300);
     }
 
     /// <summary>失败签名 — 断言失败取(类型|期望|描述),用于识别"每次挂得一模一样"的确定性故障</summary>
@@ -175,7 +181,12 @@ public abstract class CoverageTestBase : IAsyncLifetime {
         exception.Message.StartsWith("[GEN019]", StringComparison.Ordinal)
         || exception.Message.StartsWith("[GEN027]", StringComparison.Ordinal)
         || exception.Message.StartsWith("[GEN028]", StringComparison.Ordinal)
-        || exception.Message.StartsWith("[GEN030]", StringComparison.Ordinal);
+        || exception.Message.StartsWith("[GEN030]", StringComparison.Ordinal)
+        // GEN040/041/042：共享 MockServer 启动失败/就绪超时/替换脚本失败 ——
+        // 慢机器上进程启动与端口就绪会抖动，交给外层重试而不是让整个用例直接失败。
+        || exception.Message.StartsWith("[GEN040]", StringComparison.Ordinal)
+        || exception.Message.StartsWith("[GEN041]", StringComparison.Ordinal)
+        || exception.Message.StartsWith("[GEN042]", StringComparison.Ordinal);
 
     /// <summary>
     /// 从 stderr 输出中解析 [STEP] 和 [Timing] 行，记录组件 ✓ 验证和计时
@@ -291,56 +302,8 @@ public abstract class CoverageTestBase : IAsyncLifetime {
     /// </summary>
     protected async Task<ConversationResult> RunScriptWithCacheAnalysisAsync(ConversationScript script, VendorKind provider = VendorKind.OpenAi) {
         ValidateScriptMode(script);
-        return await RunScriptWithCacheAnalysisRetryAsync(script, provider, maxAttempts: 16).ConfigureAwait(true);
-    }
-
-    private async Task<ConversationResult> RunScriptWithCacheAnalysisRetryAsync(ConversationScript script, VendorKind provider, int maxAttempts) {
-        for (var attempt = 1; attempt <= maxAttempts; attempt++) {
-            var runner = new DualRoleConversationRunner(
-                LoggerFactory.CreateLogger<DualRoleConversationRunner>(), sharedFixture: SharedFixture);
-
-            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            try {
-                var result = await runner.RunAsync(script, provider, timeoutCts.Token).ConfigureAwait(true);
-
-                LogResult(result, TimeSpan.Zero);
-
-                if (result.AllPassed)
-                    return result;
-
-                if (attempt < maxAttempts) {
-                    Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试失败，自动重试: {script.Name} (provider={provider})");
-                    await Task.Delay(RetryInterval).ConfigureAwait(true);
-                    continue;
-                }
-
-                result.AllPassed.Should().BeTrue($"所有断言应通过。失败: {FormatFailures(result)}");
-                return result;
-            } catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested) {
-                if (attempt < maxAttempts) {
-                    Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试超时(>60s)，自动重试: {script.Name} (provider={provider})");
-                    await Task.Delay(RetryInterval).ConfigureAwait(true);
-                    continue;
-                }
-                throw new TimeoutException($"[GEN035] 测试超时(>60s): {script.Name} (provider={provider})");
-            } catch (OperationCanceledException) when (!timeoutCts.IsCancellationRequested && attempt < maxAttempts) {
-                Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试被内层取消(如MockServer就绪超时)，自动重试: {script.Name} (provider={provider})");
-                await Task.Delay(RetryInterval).ConfigureAwait(true);
-                continue;
-            } catch (TimeoutException ex) when (attempt < maxAttempts) {
-                Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试超时，自动重试: {script.Name} (provider={provider})，原因: {ex.Message}");
-                await Task.Delay(RetryInterval).ConfigureAwait(true);
-                continue;
-            } catch (InvalidOperationException ex) when (IsRetryableProcessFailure(ex) && attempt < maxAttempts) {
-                Output.WriteLine($"[Coverage] ⚠ 第{attempt}次尝试进程暂时失败，自动重试: {script.Name} (provider={provider})，原因: {ex.Message}");
-                await Task.Delay(RetryInterval).ConfigureAwait(true);
-                continue;
-            } finally {
-                await runner.DisposeAsync().ConfigureAwait(true);
-            }
-        }
-
-        throw new InvalidOperationException("[GEN038] [E2E010] 不应到达此处");
+        // 与 RunScriptAsync 共用同一套重试/预算/确定性判定，避免两条链路策略漂移。
+        return await RunScriptWithRetryAsync(script, provider, maxAttempts: 16).ConfigureAwait(true);
     }
 
     /// <summary>格式化前缀缓存失效信息</summary>

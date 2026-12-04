@@ -161,8 +161,53 @@ public sealed class MockServerSharedFixture : IAsyncLifetime {
 }
 
 /// <summary>
-/// xUnit 集合定义 — 关联 "MockServerShared" 集合与 MockServerSharedFixture。
-/// 所有标记 [Collection("MockServerShared")] 的测试类共享同一个 MockServer 进程。
+/// xUnit 集合定义 — 每个 Collection 拥有独立的 MockServerSharedFixture 实例（独立进程/端口）。
+/// <para>
+/// xUnit 的并行单位是 Collection：同一 Collection 内的测试类严格串行。
+/// 全量 E2E 曾有 300+ 用例挤在单个 Collection 里串行执行，单次全量需要数十分钟。
+/// 按用例量拆成多个 Collection 后，xUnit 可在 maxParallelThreads 范围内并行调度，
+/// 每个 Collection 各自启动一个 MockServer 进程（端口 0 自动分配），脚本状态互不干扰。
+/// </para>
 /// </summary>
 [CollectionDefinition("MockServerShared")]
 public sealed class MockServerSharedCollection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 2 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared2")]
+public sealed class MockServerShared2Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 3 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared3")]
+public sealed class MockServerShared3Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 4 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared4")]
+public sealed class MockServerShared4Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 5 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared5")]
+public sealed class MockServerShared5Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 6 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared6")]
+public sealed class MockServerShared6Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 7 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared7")]
+public sealed class MockServerShared7Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>并行分组 8 — 独立 MockServer 实例。</summary>
+[CollectionDefinition("MockServerShared8")]
+public sealed class MockServerShared8Collection : ICollectionFixture<MockServerSharedFixture> { }
+
+/// <summary>
+/// 子代理事件集合 — 禁用并行。
+/// <para>
+/// 该集合的测试在进程内创建 GUI 引擎会话，并通过 <c>EnvVarScope</c> 修改
+/// JCC_ENDPOINT/OPENAI_API_KEY 等进程级环境变量；与其他 Collection 的进程级 E2E
+/// 同时运行会争抢 CPU 并被环境变量污染（慢机器上表现为 Agent 工具未注册/超时）。
+/// 独占运行是正确性要求，不是性能取舍。
+/// </para>
+/// </summary>
+[CollectionDefinition("SubAgentEventSerial", DisableParallelization = true)]
+public sealed class SubAgentEventSerialCollection { }

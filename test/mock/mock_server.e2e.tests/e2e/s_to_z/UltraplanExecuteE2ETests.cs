@@ -5,7 +5,7 @@ namespace MockServer.E2E.Tests;
 /// 验证 --execute 标志应触发 PlanService.ExecutePlanWithResultAsync
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection("MockServerShared")]
+[Collection("MockServerShared6")]
 public sealed class UltraplanExecuteE2ETests : CoverageTestBase {
     public UltraplanExecuteE2ETests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 

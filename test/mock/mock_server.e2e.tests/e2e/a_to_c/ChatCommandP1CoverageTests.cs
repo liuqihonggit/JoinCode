@@ -4,7 +4,7 @@ namespace MockServer.E2E.Tests;
 /// P1 高频命令 E2E 覆盖测试 — TASK065 第六波补覆盖
 /// 包含: /debuglog -e（错误段查询）、/??（需求澄清）、/sampling（无参查询）、/switch（无参显示模式）、/diag recent（崩溃快照查询）
 /// </summary>
-[Collection("MockServerShared")]
+[Collection("MockServerShared6")]
 public sealed class ChatCommandP1CoverageTests : CoverageTestBase {
     public ChatCommandP1CoverageTests(ITestOutputHelper output, MockServerSharedFixture fixture) : base(output, fixture) { }
 

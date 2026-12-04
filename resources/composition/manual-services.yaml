@@ -9,33 +9,33 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 153
+total: 148
 updated: "2026-12-04"
 
 reason: |
-  153 处（162 减本轮 scenarios 收编的 clock 5 + dream 2 + TUI 2）分为四类，
-  都属「知道的债」而不是「没想到」：
+  148 处（162 减 scenarios 收编的 clock 5 + dream 2 + TUI 2，再减生成器源码误计的 5 处）。
+  口径修正见 ADR 0181 D4：`modules/generators/**` 里 `sb.AppendLine($"...services.Add*...")` 是输出模板，
+  不是宿主装配，扫描器不再计入。
+
+  保留边界见 ADR 0181：清单只声明「实现类型 → 服务类型（+ 生命周期 + 场景）」。
+  下列语义无法由清单表达，保留手写并在台账可见：
   1. 装配层按 profile 动态装配（DataDrivenPipelineComposition.Registration / TestPipelineRegistration）——
-     注册内容随 profile 变化，天然不适合静态 [Register]；
+     注册内容随 profile 变化，天然不适合静态声明；
   2. 基础设施手动装配（ServiceRegistration.Bridge / CoreServices / infrastructure/*）——
      需要 Options/委托/工厂、生命周期由宿主决定；
   3. 子系统自有 DI 入口（llm/reasoning、services/dream、mcp 等）——
-     各自有依赖顺序要求，迁 [Register] 需要先解决顺序声明，留给后续批次；
-  4. 测试接缝（TimeProvider 注册，B-1 + w1 收尾）——
-     必须与 IClockService 同处一个组合根，且要能被 JCC_TEST_CLOCK_* 替换，不适合走 [Register]。
-     由 187 抬到 188 是 CLI 桥接容器（ApplicationBuilder）；再由 188 抬到 189 是引擎会话容器
-     （EngineApplicationBuilder），否则 `-p`/GUI/TUI 主路径拿不到测试时钟。
+     各自有依赖顺序要求；
+  4. 测试接缝（TimeProvider 注册）——必须与 IClockService 同处一个组合根，且可被 JCC_TEST_CLOCK_* 替换。
 
-  迁入边界（本轮实测结论）:
+  迁入边界（实测结论）:
   - 清单在 Composition 编译单元解析 type，只覆盖 Composition 引用闭包内的类型；
   - pipelines / clock / dream 等项目反向依赖 Composition，其类型对 Composition 不可见，
-    只能由能看见它的宿主程序集用 `scenarios:` + 场景入口注册（clock 5 / dream 2 / TUI 2 已按此收编）；
-  - 工厂委托、profile 条件装配、实例注册（Options.Create / 现成实例）无法用清单表达，
-    清单 schema 只支持「实现类型 → 服务类型」。后续要收口这些，需要先扩展清单表达力，
-    而不是继续挪 Add* 调用。
+    只能由能看见它的宿主程序集用 `scenarios:` + 场景入口注册（clock 5 / dream 6 / TUI 2 已按此收编）；
+  - 工厂委托、派生配置、管道组装、别名装饰器、实例注册（Options.Create / 现成实例）不扩展 schema，
+    按 ADR 0181 D2 的充分条件判定后保留手写。
 
-  剩余构成（2026-12-04 复核，153 处）:
-  - 工厂委托 / 实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）：需要扩展清单表达力才能收口；
+  剩余构成（2026-12-04 复核，148 处）:
+  - 工厂委托 / 实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）：命令式语义，保留；
   - transport_impl 运行期条件分支（按 TransportMode 选实现）：场景标签粒度是「容器」不是「运行模式」；
   - 测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）：自建容器。
 

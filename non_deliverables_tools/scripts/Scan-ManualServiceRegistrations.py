@@ -50,6 +50,10 @@ def scan() -> dict[str, int]:
             stripped = line.lstrip()
             if stripped.startswith(("//", "*", "/*")):
                 continue
+            # 生成器源码里的 Add* 是**输出字符串**（`sb.AppendLine($"services.AddSingleton...")`），
+            # 不是宿主手写装配；计入会让「还剩多少处待收口」失真（ADR 0181 D4）。
+            if stripped.startswith("sb.AppendLine("):
+                continue
             count += len(PATTERN.findall(line))
         if count:
             hits[path.relative_to(REPO).as_posix()] = count

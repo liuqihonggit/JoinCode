@@ -17,7 +17,7 @@
   hub          常驻 jcchub 句柄/内存增长画像（只读观测，不杀进程）
 
 每个 case 真实启动 exe，硬超时，超时按 FAIL(HANG) 记而不是当成「挂起」。
-输出：ATK <id> PASS|FAIL|WARN <ms> | <detail>；证据落 .xxx/logs/attack/<run>/。
+输出：CASE <id> PASS|FAIL|SKIP <ms> <证据> | <detail>（与 Run-Acceptance.ps1 的汇总格式一致）；证据落 .xxx/logs/attack/<run>/。
 
 依赖：psutil（未安装时自动从仓库内 .xxx/tools/py 加载）。
 用法：python attack_cli.py [--exe 路径] [--only latency,ctrlbreak] [--runs 5]
@@ -69,10 +69,11 @@ def has_stack(text: str) -> bool:
 
 def report(case: str, ok: bool | None, ms: int, detail: str, evidence: Path | None = None) -> None:
     global FAILS
-    status = "PASS" if ok else ("WARN" if ok is None else "FAIL")
+    # 与 Acceptance.Common.ps1 的 Write-CaseResult 同一格式，Run-Acceptance.ps1 按它汇总
+    status = "PASS" if ok else ("SKIP" if ok is None else "FAIL")
     if status == "FAIL":
         FAILS += 1
-    line = f"ATK {case} {status} {ms} {evidence or 'N/A'} | {detail}"
+    line = f"CASE {case} {status} {ms} {evidence or 'N/A'} | {detail}"
     print(line, flush=True)
     RESULTS.append({"case": case, "status": status, "ms": ms, "detail": detail})
 
@@ -652,7 +653,7 @@ def case_hub(runs=15):
             after.append((h.pid, -1, -1, -1, hd0, th0, rss0))
     grown = [a for a in after if a[1] > a[4] * 1.5 + 30 or a[3] > a[6] * 1.5 + 50 * 1024 * 1024]
     detail = "；".join(f"pid={a[0]} 句柄 {a[4]}→{a[1]} 线程 {a[5]}→{a[2]} RSS {a[6] // 1024}→{a[3] // 1024}KB" for a in after)
-    report("HUB-footprint", None if not grown else False, 0, f"{runs} 次调用后 {detail} 明显增长={bool(grown)}")
+    report("HUB-footprint", not grown, 0, f"{runs} 次调用后 {detail} 明显增长={bool(grown)}")
 
 
 # ───────────────────────── main ─────────────────────────
@@ -691,7 +692,7 @@ def main() -> int:
             report(name.upper(), False, 0, f"探针自身异常: {type(e).__name__}: {e}")
     srv.shutdown()
     (RUN_DIR / "summary.json").write_text(json.dumps(RESULTS, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"== ATK SUMMARY fail={FAILS} warn={sum(1 for r in RESULTS if r['status'] == 'WARN')} "
+    print(f"== ATTACK SUMMARY fail={FAILS} skip={sum(1 for r in RESULTS if r['status'] == 'SKIP')} "
           f"pass={sum(1 for r in RESULTS if r['status'] == 'PASS')} 用时={int(time.time() - t0)}s 证据={RUN_DIR}", flush=True)
     return 1 if FAILS else 0
 

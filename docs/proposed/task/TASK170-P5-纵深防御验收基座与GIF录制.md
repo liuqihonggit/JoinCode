@@ -1,6 +1,6 @@
 # TASK170 — P5 纵深防御验收基座与 GIF 录制
 
-> 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · 上游：[ADR 0080](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)（真机验收）、[ADR 0077](../../implemented/adr/engineering_ci_test/0077-mockserver-jcc-joint-testing.md)（MockServer）
+> 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · 验收方式总纲：[ADR 0185](../../implemented/adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md) · 上游：[ADR 0080](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)（真机验收）、[ADR 0077](../../implemented/adr/engineering_ci_test/0077-mockserver-jcc-joint-testing.md)（MockServer）
 > **定位**：把「启动、超时、退出码、开关早退、生命周期、时间回拨、mock 异常流、故障注入、资源/UI 错误、埋点、GIF」做成可重复执行的脚本基座。其他工作流直接调用，不再各写一套。
 
 ## 1. 一页速览

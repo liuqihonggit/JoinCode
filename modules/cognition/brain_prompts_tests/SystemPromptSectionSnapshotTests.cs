@@ -53,7 +53,13 @@ public sealed class SystemPromptSectionSnapshotTests {
         BclFileIO.Instance.FileExists(snapshotPath).Should().BeTrue(
             $"缺少黄金快照 {snapshotPath}；首次建立请设置 {UpdateEnvVar}=1 重跑本测试");
 
-        var expected = BclFileIO.Instance.ReadAllText(snapshotPath);
+        // 两侧必须用同一个行尾标准：实际值在上面的 CaptureAll 里已归一化成 LF，而黄金文件
+        // 是跟着 checkout 走的 —— 本仓库 core.autocrlf=true + 全仓 * text=auto，Windows 上
+        // 落到工作区就是 CRLF。只归一化一边会让比较在每行行尾就报差异（首个差异偏移 24，
+        // 正好是第一行 "### default:always:intro" 之后），Linux CI 反而绿：一条常驻的假红，
+        // 比没有门禁更糟——它会训练人忽略红灯。这里对期望值做同样的归一化。
+        var expected = BclFileIO.Instance.ReadAllText(snapshotPath)
+            .Replace("\r\n", "\n", StringComparison.Ordinal);
         var index = FirstDifference(actual, expected);
         if (index >= 0) {
             var from = Math.Max(0, index - 160);

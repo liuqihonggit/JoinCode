@@ -55,6 +55,16 @@ parts:
     type: JoinCode.Cli.TrustFolderManager
   - id: service/McpPluginBootstrapHandle
     type: JoinCode.App.Modules.McpPluginBootstrapHandle
+  # HostedService 工厂零件（ADR 0183）— 原 HousekeepingModule 的两条 AddHostedService 工厂 lambda。
+  - id: service/BackgroundHousekeepingService
+    service: Microsoft.Extensions.Hosting.IHostedService
+    factory: JoinCode.App.Modules.EngineParts.CreateBackgroundHousekeepingService
+  - id: service/BackgroundEntityReaperService
+    service: Microsoft.Extensions.Hosting.IHostedService
+    factory: JoinCode.App.Modules.EngineParts.CreateBackgroundEntityReaperService
+  # 斜杠命令注册表 — 原 SlashCommandModule 构造内全量注册命令的工厂体。
+  - id: service/ChatCommandRegistry
+    factory: JoinCode.App.Modules.EngineParts.CreateChatCommandRegistry
   # Goal 场景子集 — ClockModule 调 AddJoinCodeEngineScenarioServices("goal") 取用（ADR 0180 §6）
   - id: service/IGoalEvaluator
     type: Core.Goal.GoalEvaluator

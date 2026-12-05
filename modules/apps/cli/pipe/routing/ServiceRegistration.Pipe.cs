@@ -10,14 +10,9 @@ public static class PipeServiceRegistration {
     /// <param name="services">服务集合</param>
     /// <returns>追加注册后的服务集合</returns>
     public static IServiceCollection RegisterPipeServices(this IServiceCollection services) {
-        // HostedService 不适合清单声明，保留手动注册
-        services.AddHostedService<BridgePipeHostedService>(sp => {
-            var heartbeatService = sp.GetRequiredService<BridgeHeartbeatService>();
-            var routeRegistrar = sp.GetService<IPipeRouteRegistrar>();
-            var bridgeServer = sp.GetService<Core.Bridge.BridgeServer>();
-            var logger = sp.GetService<ILogger<BridgePipeHostedService>>();
-            return new BridgePipeHostedService(heartbeatService, routeRegistrar, bridgeServer, logger);
-        });
+        // BridgePipeHostedService — 由 services/cli.yaml 的 bridge-pipe 场景声明
+        // （service: IHostedService + CliParts 工厂零件，ADR 0183）
+        services.AddJccScenarioServices("bridge-pipe");
 
         return services;
     }

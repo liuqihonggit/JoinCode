@@ -25,8 +25,7 @@ public static partial class ServiceRegistration {
     /// </summary>
     /// <param name="services">DI 容器。</param>
     internal static void RegisterSubAgentStallDefense(IServiceCollection services) {
-        // 注册活跃运行时时钟（ADR 0177）— SessionToolMap 监控 tick 推进它，ToolTaskHost 复用同一实例展示活跃/挂起
-        services.AddSingleton<IActiveRuntimeClock>(_ => new ActiveRuntimeClock());
+        // 活跃运行时时钟（ADR 0177）由 services/di.yaml 的工厂零件声明（ADR 0183）。
         // SessionToolMap / IToolLifecycleKiller 别名 / IToolTimeoutNotifier 均由 services/*.yaml 声明。
         // 唤醒器与唤醒目标注册表（ADR 0171）由 services/di.yaml 声明（同一实例三个身份）。
         services.AddSubAgentStallDefense();

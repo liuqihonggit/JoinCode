@@ -9,6 +9,10 @@ parts:
   - id: service/AutoDreamConfig
     factory: JoinCode.Dream.DependencyInjection.DreamParts.CreateAutoDreamConfig
     scenarios: [dream-core]
+  # 插件容器是独立 ServiceProvider，主容器的 misc_io envSwitch 看不见，这里显式给物理文件系统。
+  - id: service/IFileSystem
+    factory: JoinCode.Dream.DependencyInjection.DreamParts.CreatePhysicalFileSystem
+    scenarios: [dream-core]
   - id: service/IDreamTaskRegistry
     type: JoinCode.Dream.Persistence.PersistentDreamTaskRegistry
     scenarios: [dream-core]

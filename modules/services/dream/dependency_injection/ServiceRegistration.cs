@@ -61,7 +61,7 @@ public static partial class ServiceRegistration {
         // 此前这里只注册 AutoDreamConfig，IDreamFeature / ISessionScanner 全缺 → 自动整合钩子永久等待。
         // 直接调用生成的 AddJoinCodeDreamAutoRegisteredServices 会拖入引用程序集（ChatClient 依赖主容器
         // IQueryService），因此只注册 Dream 自身运行时需要的服务。
-        services.AddSingleton<IFileSystem>(_ => new IO.FileSystem.PhysicalFileSystem());
+        // IFileSystem — 由 services/dream.yaml 的 dream-core 场景工厂零件声明（ADR 0183）。
         // IChatCompletionClient / ISessionScanner / IDreamTaskPersistence / ConsolidationLock
         // 由 services/dream.yaml 的 dream-core 场景声明（ADR 0180 §6 / ADR 0181 D2）。
         // IDreamTaskRegistry / IDreamFeature 由 services/dream.yaml 的 dream-core 场景声明（ADR 0180 §6）：

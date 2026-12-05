@@ -241,7 +241,10 @@ public sealed partial class ReplShell
         _lastViewportRows = rows;
         var backRows = _inline
             ? (_transcript.IsActive
-                ? rows
+                // TASK175 — 转录模态帧高也是视口高 − 1：与下方浏览态同一物理约束（每行收尾的 CRLF
+                // 还占一行，屏高取 rows 就整帧上滚一格）。此前取 rows，真机表现为详情页首行
+                // 「按 ESC 退出」被永久顶出视口（进备用屏也一样 — 备用屏无 scrollback，顶掉即丢）。
+                ? Math.Max(8, rows - 1)
                 : _inlineBrowse
                     // TASK109 P19 — 浏览态帧高 = 视口高 − 1：整帧重画每行收尾的 CRLF 还占一行物理行，
                     // 这样正好填满视口、不触发视口底滚屏（否则每次浏览输出都会把首行顶进 scrollback）

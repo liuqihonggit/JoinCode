@@ -2,9 +2,12 @@ namespace NativeTui.Core.Repl;
 
 /// <summary>
 /// transcript 快照行投影器（S6 收敛 — TranscriptController 快照提供器的数据面）：
-/// 消息滚动项 → 全文纯文本行序列（verbose 形态 — CoT 全文 / 工具输出全量 / Markdown 块展开，
+/// 消息滚动项 → 全文行序列（verbose 形态 — CoT 全文 / 工具输出全量 / Markdown 块展开，
 /// 对齐基准 transcript verbose 渲染）。行前缀对齐主屏渲染形态（❯ 用户 / ● 消息 / ⎿ 结果缩进 /
-/// ∴ CoT）供 transcript 全屏阅读定位；样式归 TranscriptRenderer 统一处理（本投影纯文本零样式）。
+/// ∴ CoT）供 transcript 全屏阅读定位。
+/// TASK175 — 每行同时带 <see cref="TranscriptLineKind"/>：详情页此前是"整屏同色白纸"，
+/// 用户读不出工具结果与正文的边界；有了种类，<see cref="TranscriptRenderer"/> 才能按内容分区着色
+/// （用户块 / 工具结果块 / 错误块 / diff 红绿 / CoT 弱化），与主屏视觉语言一致。
 /// CoT 行数守卫 200（对齐 AssistantMessageItem.MaxThinkingLines — 刷屏防护）。
 /// 装饰项（banner/spinner/对话框/分隔线）投影为空（transcript 只看消息流）。
 /// </summary>
@@ -19,33 +22,41 @@ public static class TranscriptLines
     /// <summary>流式正文续行缩进（对齐 StreamingTextItem 渲染形态）。</summary>
     private const string StreamingContinuation = "      ";
 
-    /// <summary>投影消息项的全文行（空序列 = 装饰项跳过）。</summary>
-    public static IEnumerable<string> Project(IScrollItem item)
+    /// <summary>投影消息项的全文行（纯文本外壳 — 搜索/导出/旧调用方兼容；种类见 <see cref="ProjectLines"/>）。</summary>
+    public static IEnumerable<string> Project(IScrollItem item) =>
+        ProjectLines(item).Select(static line => line.Text);
+
+    /// <summary>投影消息项的全文行（带种类 — 空序列 = 装饰项跳过）。</summary>
+    public static IEnumerable<TranscriptLine> ProjectLines(IScrollItem item)
     {
         return item switch
         {
-            UserMessageItem user => PrefixedLines($"{Figures.Pointer} ", user.Text),
+            UserMessageItem user => WithKind(PrefixedLines($"{Figures.Pointer} ", user.Text), TranscriptLineKind.User),
             AssistantMessageItem assistant => ThinkingLinesFor(assistant.ThinkingRedacted, assistant.ThinkingContent)
-                .Concat(PrefixedLines($"{Figures.MessageBullet} ", assistant.Text)),
+                .Concat(WithKind(PrefixedLines($"{Figures.MessageBullet} ", assistant.Text), TranscriptLineKind.Assistant)),
             MarkdownMessageItem markdown => ThinkingLinesFor(markdown.ThinkingRedacted, markdown.ThinkingContent)
-                .Concat(MarkdownLines(markdown.Document)),
-            ToolCallItem toolCall => ToolCallLines(toolCall),
+                .Concat(WithKind(MarkdownLines(markdown.Document), TranscriptLineKind.Assistant)),
+            ToolCallItem toolCall => WithKind(ToolCallLines(toolCall), TranscriptLineKind.ToolCall),
             ToolResultItem result => ToolResultLines(result),
             DiffResultItem diff => DiffLines(diff),
-            ErrorMessageItem error => PrefixedLines($"{Figures.MessageBullet} ", error.Text),
-            StreamingTextItem streaming => IndentedLines(streaming.Text),
-            SubagentGroupItem group => SubagentLines(group),
-            CollapsedToolGroupItem collapsed => CollapsedGroupLines(collapsed),
-            CondensedToolProgressItem condensed => CondensedLines(condensed),
+            ErrorMessageItem error => WithKind(PrefixedLines($"{Figures.MessageBullet} ", error.Text), TranscriptLineKind.ToolError),
+            StreamingTextItem streaming => WithKind(IndentedLines(streaming.Text), TranscriptLineKind.Assistant),
+            SubagentGroupItem group => WithKind(SubagentLines(group), TranscriptLineKind.Meta),
+            CollapsedToolGroupItem collapsed => WithKind(CollapsedGroupLines(collapsed), TranscriptLineKind.Meta),
+            CondensedToolProgressItem condensed => WithKind(CondensedLines(condensed), TranscriptLineKind.Meta),
             // TASK145 — 每轮注入折叠项：展开态投影该轮系统提示词全文，塌缩态投影摘要行
             // TASK107 P10 — Summary/Render 自带 "📎 " 前缀，此处不得再补（否则 "📎 📎 第 N 轮…"）；
             // 展开态正文是裸提示词，前缀仍需补。
             PromptContextItem prompt => prompt.Expanded && prompt.ExpandedContent is { } content
-                ? PrefixedLines("📎 ", content)
-                : [prompt.Summary],
+                ? WithKind(PrefixedLines("📎 ", content), TranscriptLineKind.Prompt)
+                : [new TranscriptLine(prompt.Summary, TranscriptLineKind.Prompt)],
             _ => [],
         };
     }
+
+    /// <summary>给纯文本行统一挂种类（投影内部唯一入口 — 保证种类与文本同源成型）。</summary>
+    private static IEnumerable<TranscriptLine> WithKind(IEnumerable<string> lines, TranscriptLineKind kind) =>
+        lines.Select(line => new TranscriptLine(line, kind));
 
     /// <summary>
     /// 按显示宽度折行（TASK106 真机缺陷 — transcript 页是绝对定位写入，右缘即裁，没有终端软折行：
@@ -125,7 +136,8 @@ public static class TranscriptLines
 
     /// <summary>带前缀的文本行（\n 分行 — 首行带前缀，续行原样）。</summary>
     private static IEnumerable<string> PrefixedLines(string prefix, string text)
-    {        if (text.Length == 0)
+    {
+        if (text.Length == 0)
         {
             yield return prefix.TrimEnd();
             yield break;
@@ -138,13 +150,15 @@ public static class TranscriptLines
         }
     }
 
-    /// <summary>CoT 全文行（截断守卫 — 超限截断附提示行；null/空 = 空）。</summary>
     /// <summary>TASK069 #18 — 思考行投影：脱敏块无 CoT 文本，投影 "✻ Thinking…" 存根
     ///（对齐基准 AssistantRedactedThinkingMessage — transcript/verbose 才可见）。</summary>
-    private static IEnumerable<string> ThinkingLinesFor(bool redacted, string? thinkingContent) =>
-        redacted ? [$"{Figures.TeardropAsterisk} Thinking…"] : ThinkingLines(thinkingContent);
+    private static IEnumerable<TranscriptLine> ThinkingLinesFor(bool redacted, string? thinkingContent) =>
+        redacted
+            ? [new TranscriptLine($"{Figures.TeardropAsterisk} Thinking…", TranscriptLineKind.Thinking)]
+            : ThinkingLines(thinkingContent);
 
-    private static IEnumerable<string> ThinkingLines(string? thinkingContent)
+    /// <summary>CoT 全文行（截断守卫 — 超限截断附提示行；null/空 = 空）。</summary>
+    private static IEnumerable<TranscriptLine> ThinkingLines(string? thinkingContent)
     {
         if (thinkingContent is not { Length: > 0 })
         {
@@ -156,7 +170,7 @@ public static class TranscriptLines
             ? lines[..MaxThinkingLines].Append($"… 思考内容超 {MaxThinkingLines} 行已截断")
             : lines;
         // TASK107 — 每行加 ∴ 前缀：详情页里 CoT 与正文同为裸文本，无前缀时读不出边界
-        return capped.Select(line => $"{Figures.ThereforeSign} {line}");
+        return capped.Select(line => new TranscriptLine($"{Figures.ThereforeSign} {line}", TranscriptLineKind.Thinking));
     }
 
     /// <summary>Markdown 块模型 → 行（块间空行 — 阅读形态还原）。
@@ -201,11 +215,11 @@ public static class TranscriptLines
 
     /// <summary>工具结果行（verbose 全量）— summary ⎿ 行 + patch hunks + RawOutput 全行；
     /// 错误形态（TASK069-M5）投影归一后的错误块全文（与渲染同源，不叠摘要 + 输出两份）。</summary>
-    private static IEnumerable<string> ToolResultLines(ToolResultItem result)
+    private static IEnumerable<TranscriptLine> ToolResultLines(ToolResultItem result)
     {
         if (result.IsError)
         {
-            foreach (var line in ErrorBlockLines(result.ErrorText))
+            foreach (var line in WithKind(ErrorBlockLines(result.ErrorText), TranscriptLineKind.ToolError))
             {
                 yield return line;
             }
@@ -223,7 +237,7 @@ public static class TranscriptLines
         var summaryLine = result.Stats is { IsEmpty: false } ? result.DisplaySummary : result.SummaryLine;
         if (summaryLine.Length > 0)
         {
-            yield return $"{ToolResultIndent}{summaryLine}";
+            yield return new TranscriptLine($"{ToolResultIndent}{summaryLine}", TranscriptLineKind.ToolResult);
         }
 
         foreach (var line in PatchLines(result.Patch))
@@ -246,7 +260,8 @@ public static class TranscriptLines
 
             // TASK107 P9 — 摘要行已带 "  ⎿  " 前缀；输出块此时整体作为续行缩进，
             // 否则详情页出现连续两行 "⎿"（摘要 + 输出首行各一次，读起来像两条结果）。
-            foreach (var line in IndentedLines(output, firstWithPrefix: summaryLine.Length == 0))
+            foreach (var line in WithKind(
+                IndentedLines(output, firstWithPrefix: summaryLine.Length == 0), TranscriptLineKind.ToolResult))
             {
                 yield return line;
             }
@@ -265,9 +280,9 @@ public static class TranscriptLines
     }
 
     /// <summary>diff 结果行 — 首行（有 patch 时为增删统计）+ patch hunks（无输出块形态）。</summary>
-    private static IEnumerable<string> DiffLines(DiffResultItem diff)
+    private static IEnumerable<TranscriptLine> DiffLines(DiffResultItem diff)
     {
-        yield return $"{ToolResultIndent}{diff.DisplaySummary}";
+        yield return new TranscriptLine($"{ToolResultIndent}{diff.DisplaySummary}", TranscriptLineKind.ToolResult);
         foreach (var line in PatchLines(diff.Patch))
         {
             yield return line;
@@ -276,14 +291,14 @@ public static class TranscriptLines
 
     /// <summary>patch hunks → 行（4 缩进 hunk 头 + 行号 gutter + 标记 + 正文 — 与主屏
     /// <see cref="MessageRenderer.RenderDiffLine"/> 同源列格式；TASK108 P16 — 此前详情页只有
-    /// +/- 前缀没有行号，改文件后无法按行定位）。</summary>
-    private static IEnumerable<string> PatchLines(DiffHunk[]? patch)
+    /// +/- 前缀没有行号，改文件后无法按行定位）。新增/删除行带 diff 种类（详情页红绿底色）。</summary>
+    private static IEnumerable<TranscriptLine> PatchLines(DiffHunk[]? patch)
     {
         var hunks = patch ?? [];
         var gutterDigits = hunks.Length > 0 ? DiffGutter.GutterDigits(hunks) : 0;
         foreach (var hunk in hunks)
         {
-            yield return $"    {hunk.Header}";
+            yield return new TranscriptLine($"    {hunk.Header}", TranscriptLineKind.DiffContext);
             var lineNumbers = DiffGutter.AssignLineNumbers(hunk);
             for (var index = 0; index < hunk.Lines.Length; index++)
             {
@@ -294,8 +309,14 @@ public static class TranscriptLines
                     DiffLineKind.Removed => "-",
                     _ => " ",
                 };
+                var kind = line.Kind switch
+                {
+                    DiffLineKind.Added => TranscriptLineKind.DiffAdded,
+                    DiffLineKind.Removed => TranscriptLineKind.DiffRemoved,
+                    _ => TranscriptLineKind.DiffContext,
+                };
                 var gutter = MessageRenderer.GutterText(lineNumbers[index], gutterDigits);
-                yield return $"    {gutter}{marker}{line.Content}";
+                yield return new TranscriptLine($"    {gutter}{marker}{line.Content}", kind);
             }
         }
     }
@@ -345,26 +366,4 @@ public static class TranscriptLines
     /// <summary>塌缩进度行（对齐 MessageRenderer.RenderCondensedToolProgress 文案）。</summary>
     private static IEnumerable<string> CondensedLines(CondensedToolProgressItem condensed) =>
         [$"{ToolResultIndent}In progress… · {condensed.ToolUses} tool uses"];
-
-    /// <summary>首行（无 \n 原样；空文本空串）。</summary>
-    private static string FirstLine(string text)
-    {
-        var index = text.IndexOf('\n');
-        return index < 0 ? text : text[..index];
-    }
-
-    /// <summary>续行（首行之后的行；单行文本空序列）。</summary>
-    private static IEnumerable<string> RestLines(string text)
-    {
-        var index = text.IndexOf('\n');
-        if (index < 0)
-        {
-            yield break;
-        }
-
-        foreach (var line in text[(index + 1)..].Split('\n'))
-        {
-            yield return line;
-        }
-    }
 }

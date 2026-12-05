@@ -127,7 +127,7 @@ public sealed class StructuredMessageTests
         item.Render(screen, new Rect(FrameX, 2, 60, 5), Theme.Dark);
 
         // CoT 行 row4（margin 1 + 摘要 1）；indent 7 列（⎿ 前缀 5 + 2 空格）+ "see " 4 列 → bold 段起 col11
-        var dimBold = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Dim = true });
+        var dimBold = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Dim = true, Background = Theme.Dark.ExpandedBlockBackground });
         Assert.Equal(new Rune('b'), screen[4, 11].Value);
         Assert.Equal(dimBold, screen[4, 11].StyleId);
         Assert.Equal(dimBold, screen[4, 14].StyleId);
@@ -145,7 +145,7 @@ public sealed class StructuredMessageTests
         item.Render(screen, new Rect(FrameX, 2, 60, 5), Theme.Dark);
 
         // indent 7 列 + "run " 4 列 → code 段起 col11
-        var dimCode = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Permission, Dim = true });
+        var dimCode = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Permission, Dim = true, Background = Theme.Dark.ExpandedBlockBackground });
         Assert.Equal(new Rune('d'), screen[4, 11].Value);
         Assert.Equal(dimCode, screen[4, 11].StyleId);
         Assert.DoesNotContain("`", screen.RowText(4));
@@ -161,7 +161,7 @@ public sealed class StructuredMessageTests
         item.ToggleThinking();
         item.Render(screen, new Rect(FrameX, 2, 60, 5), Theme.Dark);
 
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Background = Theme.Dark.ExpandedBlockBackground });
         Assert.Contains("2 * 3 = 6", screen.RowText(4));
         for (var col = 7; col < 7 + "2 * 3 = 6".Length; col++)
         {
@@ -179,7 +179,7 @@ public sealed class StructuredMessageTests
         item.ToggleThinking();
         item.Render(screen, new Rect(FrameX, 2, 60, 6), Theme.Dark);
 
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Background = Theme.Dark.ExpandedBlockBackground });
         Assert.Equal(dim, screen[4, 7].StyleId);
         Assert.Equal(dim, screen[5, 7].StyleId);
         Assert.Equal(dim, screen[6, 7].StyleId);
@@ -224,7 +224,7 @@ public sealed class StructuredMessageTests
         item.ToggleThinking();
         item.Render(screen, new Rect(FrameX, 2, 60, 5), Theme.Dark);
 
-        var dimBold = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Dim = true });
+        var dimBold = screen.Styles.GetOrAdd(new TextStyle { Bold = true, Dim = true, Background = Theme.Dark.ExpandedBlockBackground });
         Assert.Equal(new Rune('b'), screen[4, 11].Value);
         Assert.Equal(dimBold, screen[4, 11].StyleId);
     }

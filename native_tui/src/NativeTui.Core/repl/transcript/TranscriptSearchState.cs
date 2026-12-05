@@ -122,6 +122,16 @@ public sealed class TranscriptSearchState(Func<IReadOnlyList<string>> linesProvi
         return true;
     }
 
+    /// <summary>行源被重排后重扫（TASK175 — 窗口变窄触发重折，行号/列号全部失效，命中必须按新行重算；
+    /// 查询为空时无匹配，保持零开销）。</summary>
+    public void RefreshMatches()
+    {
+        if (Query.Length > 0)
+        {
+            Rescan();
+        }
+    }
+
     /// <summary>重扫 — 查询变化后调用（每次读取行源委托，行源指向冻结快照行 — 会话内不变）。</summary>
     private void Rescan()
     {

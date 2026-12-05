@@ -116,4 +116,39 @@ public sealed class ToolResultItemErrorTests
 
         Assert.True(item.ContainsText("stack trace"));
     }
+
+    /// <summary>ctrl+o 展开块背景（可辨识度回归）— 折叠态整行无背景；展开态每一行（含前缀列）都带
+    /// ExpandedBlockBackground，且与用户消息灰底/Bash 紫灰/Memory 蓝灰均不同。防止「展开后分不清」回归。</summary>
+    [Fact]
+    public void ExpandedBlock_CollapsedNoBackground_ExpandedEveryRowHasDistinctBackground()
+    {
+        var raw = string.Join("\n", Enumerable.Range(1, 12).Select(i => $"line{i}"));
+        var bg = Theme.Dark.ExpandedBlockBackground;
+
+        // 背景色与既有块底色互不相同（青灰色系独立于灰/紫灰/蓝灰）
+        Assert.NotEqual(bg, Theme.Dark.UserMessageBackground);
+        Assert.NotEqual(bg, Theme.Dark.BashMessageBackgroundColor);
+        Assert.NotEqual(bg, Theme.Dark.MemoryBackgroundColor);
+
+        using var collapsed = new Screen(cols: 40, rows: 16);
+        var collapsedItem = new ToolResultItem(raw, null, raw, hiddenLines: 9);
+        collapsedItem.Render(collapsed, new Rect(0, 0, 40, 16), Theme.Dark);
+        for (var col = 0; col < 40; col++)
+        {
+            Assert.Equal(NativeTui.Core.Grid.Color.Default, collapsed.Styles.Get(collapsed[3, col].StyleId).Background);
+        }
+
+        using var expanded = new Screen(cols: 40, rows: 16);
+        var expandedItem = new ToolResultItem(raw, null, raw, hiddenLines: 9);
+        expandedItem.SetExpanded(true);
+        expandedItem.Render(expanded, new Rect(0, 0, 40, 16), Theme.Dark);
+        // 展开后 12 行全带背景（行 1..12），且每行从列 0 到末列铺满
+        for (var row = 1; row <= 12; row++)
+        {
+            for (var col = 0; col < 40; col++)
+            {
+                Assert.Equal(bg, expanded.Styles.Get(expanded[row, col].StyleId).Background);
+            }
+        }
+    }
 }

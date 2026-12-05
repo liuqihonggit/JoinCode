@@ -574,23 +574,47 @@ public sealed class ReplBridgeDriver
         _view.Messages.Insert(_view.Messages.Count - 1, item);
 
     /// <summary>流式项原位替换为完整消息项（OnDone 路径）— 流式项位置不变（视觉无跳变），
-    /// 无流式项时退化为普通 AddMessage。</summary>
+    /// 无流式项时插入**本轮起点**而不是末尾（见 <see cref="InsertAtTurnStart"/>）。</summary>
     private void ReplaceStreamingWithFinal(IScrollItem final)
     {
         if (_streamingItem is null) {
-            AddMessage(final);
+            InsertAtTurnStart(final);
             return;
         }
 
         var index = _view.Messages.IndexOf(_streamingItem);
         _streamingItem = null;
         if (index < 0) {
-            AddMessage(final);
+            InsertAtTurnStart(final);
             return;
         }
 
         _view.Messages.RemoveAt(index);
         _view.Messages.Insert(index, final);
+    }
+
+    /// <summary>TASK177 — 正文插到**本轮用户消息之后**（本轮第一条工具项之前），而不是追加到末尾。
+    /// 真机缺陷：conhost 关闭流式预览（<see cref="StreamingPreviewPolicy"/>：cursor-up 会 yank 视口），
+    /// 整轮正文只在回合结束一次性到达 —— 一次 AssistantMessage 聚合了多趟工具往返的全部文本。
+    /// 此时 AddMessage 会把它排在轮末，于是"我先读一下再回答"+最终答复落在它自己触发的工具结果**之后**，
+    /// 阅读顺序颠倒（详情页与主屏同源，两处都错）。空锚点（无用户消息 / 列表异常）退回原追加语义。</summary>
+    private void InsertAtTurnStart(IScrollItem final)
+    {
+        var anchor = -1;
+        var items = _view.Messages.Items;
+        for (var i = items.Count - 1; i >= 0; i--) {
+            if (items[i] is UserMessageItem) {
+                anchor = i + 1;
+                break;
+            }
+        }
+
+        if (anchor < 0 || anchor >= _view.Messages.Count) {
+            AddMessage(final);
+            return;
+        }
+
+        _view.Messages.Insert(anchor, final);
     }
 
     /// <summary>EndTurn 兜底 — 残留流式项定格（非空 → partial AssistantMessage）或移除（空 — 无正文零残留）。</summary>

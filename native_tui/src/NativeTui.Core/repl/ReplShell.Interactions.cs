@@ -272,10 +272,12 @@ public sealed partial class ReplShell
 
     /// <summary>transcript 快照拍摄（Controller 提供器注入面）— 消息全文行投影
     /// （TranscriptLines verbose 形态：CoT 全文/工具输出全量）+ 流式正文长度；
-    /// 装饰项（banner/spinner/对话框）投影为空跳过。</summary>
+    /// 装饰项（banner/spinner/对话框）投影为空跳过。
+    /// TASK175 — 投影带行种类，并在消息分组之间插入细分隔线：详情页靠底色+分隔线分区，
+    /// 相邻两条工具结果也能看出边界（此前整屏同色，用户"真的分不清"）。</summary>
     internal TranscriptSnapshot BuildTranscriptSnapshot()
     {
-        var lines = new List<string>();
+        var lines = new List<TranscriptLine>();
         var streamingLength = 0;
         foreach (var item in _view.Messages.Items)
         {
@@ -284,31 +286,69 @@ public sealed partial class ReplShell
                 streamingLength = streaming.Text.Length;
             }
 
-            lines.AddRange(TranscriptLines.Project(item));
+            AppendGroup(lines, TranscriptLines.ProjectLines(item));
         }
 
-        lines.AddRange(ProjectBackgroundQueries());
+        // TASK177 诊断探针 — 只在 JCC_TUI_TRANSCRIPT_TRACE=1 时落盘：把消息项序列（类型 + 投影行数 +
+        // 首行摘要）写成 trace，用于定位「详情页内容缺失/顺序颠倒」这类**只能看实际序列**才判得准的缺陷
+        // （本轮靠它证明"正文其实在，但被追加到了轮末"）。落盘失败一律吞掉 — 探针不得影响主流程。
+        if (Environment.GetEnvironmentVariable("JCC_TUI_TRANSCRIPT_TRACE") == "1")
+        {
+            try
+            {
+                var trace = new System.Text.StringBuilder();
+                foreach (var item in _view.Messages.Items)
+                {
+                    var projected = TranscriptLines.ProjectLines(item).ToList();
+                    var head = projected.Count > 0 ? projected[0].Text : string.Empty;
+                    trace.AppendLine($"{item.GetType().Name}\t{projected.Count}\t{head[..Math.Min(40, head.Length)]}");
+                }
+
+                trace.AppendLine($"TOTAL\tlines={lines.Count}");
+                File.WriteAllText(
+                    Path.Combine(AppContext.BaseDirectory, "transcript-items.trace"), trace.ToString());
+            }
+            catch (IOException)
+            {
+                // 只读安装目录/被占用 → 探针静默停摆（诊断手段不是功能）
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        AppendGroup(lines, ProjectBackgroundQueries());
 
         // TASK106 — transcript 页绝对定位写入（右缘即裁，无终端软折行）：按当前宽度预折，
         // 否则系统提示词这种整段长文在详情页被切成断句（真机所见）。宽度取尺寸源，夹 20 下限。
+        // TASK175 — 折出的子行继承母行种类（与 Controller.Rewrap 同一规则）。
         var width = Math.Max(20, _sizeSource.Current.Cols);
-        var wrapped = new List<string>(lines.Count);
+        var wrapped = new List<TranscriptLine>(lines.Count);
         foreach (var line in lines)
         {
-            wrapped.AddRange(TranscriptLines.Wrap(line, width));
+            foreach (var piece in TranscriptLines.Wrap(line.Text, width))
+            {
+                wrapped.Add(line with { Text = piece });
+            }
         }
 
-        return new TranscriptSnapshot(wrapped, streamingLength);
+        return TranscriptSnapshot.FromLines(wrapped, streamingLength);
     }
+
+    /// <summary>追加一组消息行 — 空组（装饰项）不产生任何行。
+    /// 不插入分隔/空行：快照行数必须等于"内容行数"（既有不变量 — 逐消息横线会让行数近乎翻倍，
+    /// 且把搜索命中行号整体推位），消息边界由 ❯ / ● / ⎿ 前缀与分区底色承担。</summary>
+    private static void AppendGroup(List<TranscriptLine> lines, IEnumerable<TranscriptLine> group) =>
+        lines.AddRange(group);
 
     /// <summary>后台查询内容补入 transcript（ADR 0165 阶段 1b）— 没被切回的后台查询，事件只躺在
     /// <see cref="BackgroundQuery.Pending"/> 里，ctrl+o 看不到就等于永久丢失。这里用**离屏 driver**
     /// 重放该桶事件再交给 <see cref="TranscriptLines.Project"/> 投影 —— 复用唯一渲染实现，
     /// 不在 transcript 侧另写一套文本投影；已切回的桶 Pending 已清空，天然不重复。</summary>
     /// <returns>追加在正文之后的分节行（无后台内容时为空）。</returns>
-    private List<string> ProjectBackgroundQueries()
+    private List<TranscriptLine> ProjectBackgroundQueries()
     {
-        var lines = new List<string>();
+        var lines = new List<TranscriptLine>();
         foreach (var background in _backgroundQueries)
         {
             if (background.Pending.Count == 0)
@@ -316,9 +356,11 @@ public sealed partial class ReplShell
                 continue;
             }
 
-            lines.Add(string.Empty);
-            lines.Add($"── 后台查询 {background.QueryId}（"
-                + $"{(background.Completed ? "已完成" : "运行中")}，{background.Pending.Count} 条事件）──");
+            lines.Add(TranscriptLine.Plain(string.Empty));
+            lines.Add(new TranscriptLine(
+                $"── 后台查询 {background.QueryId}（"
+                + $"{(background.Completed ? "已完成" : "运行中")}，{background.Pending.Count} 条事件）──",
+                TranscriptLineKind.Meta));
 
             var offscreen = new ReplView();
             var spinner = new SpinnerItem();
@@ -333,7 +375,7 @@ public sealed partial class ReplShell
 
             foreach (var item in offscreen.Messages.Items)
             {
-                lines.AddRange(TranscriptLines.Project(item));
+                lines.AddRange(TranscriptLines.ProjectLines(item));
             }
         }
 
@@ -364,7 +406,9 @@ public sealed partial class ReplShell
             _transcript.Snapshot?.Lines ?? [],
             _transcript.ScrollOffset,
             _transcript.ViewportHeight,
-            _transcript.BuildFooter());
+            _transcript.BuildFooter(),
+            _transcript.Snapshot?.Kinds,
+            _transcript.Search.Matches);
     }
 
     /// <summary>进入或循环搜索（Ctrl+R）— 未激活：以当前输入为查询进入（暂存草稿）；

@@ -102,7 +102,24 @@ foreach ($suite in $suiteList) {
     foreach ($line in $lines) {
         $line | Write-Host
         $m = [regex]::Match($line, '^CASE\s+(\S+)\s+(PASS|FAIL|SKIP)\s+(\d+)\s+(\S*)(?:\s+\|\s+(.*))?$')
-        if (-not $m.Success) { continue }
+        if (-not $m.Success) {
+            # 以 CASE 开头却解析不了 = 这一条不会进汇总。静默丢弃等于把失败藏起来
+            # （TASK181 就踩过：evidence 里带了空格，PASS 行整条消失，汇总数字对不上才发现）。
+            # 一律按 FAIL 记账，并指名到行，逼着那个用例把 evidence 写成单 token。
+            if ($line -match '^CASE\s') {
+                $badId = ([regex]::Match($line, '^CASE\s+(\S+)')).Groups[1].Value
+                $allCases.Add([pscustomobject]@{
+                        suite      = [System.IO.Path]::GetFileNameWithoutExtension($suite)
+                        case       = if ($badId) { "$badId#UNPARSABLE" } else { "UNPARSABLE" }
+                        status     = "FAIL"
+                        durationMs = 0
+                        evidence   = "N/A"
+                        detail     = "CASE 行格式不合法（evidence 必须是单 token，用逗号而非空格）：$line"
+                    })
+            }
+
+            continue
+        }
         $caseId = $m.Groups[1].Value
         if ($Cases.Count -gt 0 -and $Cases -notcontains $caseId) { continue }
         $allCases.Add([pscustomobject]@{

@@ -232,10 +232,10 @@ try {
     $rb = if ($b.Success) { [double]$b.Groups[1].Value } else { 1 }
     if ($r -ge 0.02 -and $rb -lt 0.05) {
         Write-CaseResult -CaseId "TUI-PARITY-PAGE-KEYS" -Status PASS -DurationMs $sw.ElapsedMilliseconds `
-            -Evidence "down=$r up=$rb" -Detail "PgDn 差异 $([math]::Round($r * 100, 1))% / PgUp 回到原画面误差 $([math]::Round($rb * 100, 1))% | $caseDir"
+            -Evidence "down=$r,up=$rb" -Detail "PgDn 差异 $([math]::Round($r * 100, 1))% / PgUp 回到原画面误差 $([math]::Round($rb * 100, 1))% | $caseDir"
     } else {
         Write-CaseResult -CaseId "TUI-PARITY-PAGE-KEYS" -Status FAIL -DurationMs $sw.ElapsedMilliseconds `
-            -Evidence "down=$r up=$rb" -Detail "翻页键未生效或方向错：PgDn 差异 $([math]::Round($r * 100, 1))%（需≥2%）/ PgUp 回位误差 $([math]::Round($rb * 100, 1))%（需<5%）| $caseDir"
+            -Evidence "down=$r,up=$rb" -Detail "翻页键未生效或方向错：PgDn 差异 $([math]::Round($r * 100, 1))%（需≥2%）/ PgUp 回位误差 $([math]::Round($rb * 100, 1))%（需<5%）| $caseDir"
         $failures++
     }
 }

@@ -90,7 +90,7 @@ def read_declarations() -> tuple[dict[str, str], int, list[str], int]:
                     total_entries += 1
                     declared.setdefault(current, path.name)
                 continue
-            if current is not None and stripped.startswith(("type:", "factory:", "instance:")):
+            if current is not None and stripped.startswith(("type:", "factory:", "instance:", "envSwitch:")):
                 current_typed = True
                 typed += 1
         if current is not None and not current_typed:

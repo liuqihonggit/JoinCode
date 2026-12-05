@@ -32,6 +32,23 @@ public static class ServiceManifestYaml {
         /// </summary>
         public string? Instance { get; set; }
 
+        /// <summary>
+        /// 环境切换键（<c>JccEnvVar</c> 的成员名，如 <c>FileSystemMode</c>）。
+        /// <para>ADR 0184：与 <see cref="Type"/> / <see cref="Factory"/> / <see cref="Instance"/> 互斥。</para>
+        /// </summary>
+        public string? EnvSwitch { get; set; }
+
+        /// <summary>环境切换的命中值（忽略大小写比较，如 <c>InMemory</c>）。</summary>
+        public string? EnvValue { get; set; }
+
+        /// <summary>命中时的工厂零件全名（写法同 <see cref="Factory"/>）。</summary>
+        public string? WhenMatch { get; set; }
+
+        /// <summary>
+        /// 未命中时的工厂零件全名；为 <see langword="null"/> 表示未命中不注册（由同 id 的 <c>type:</c> 条目兜底）。
+        /// </summary>
+        public string? WhenMiss { get; set; }
+
         /// <summary>生命周期（<c>singleton</c> / <c>scoped</c> / <c>transient</c>）；未声明时为 <see langword="null"/>。</summary>
         public string? Lifetime { get; set; }
 
@@ -98,6 +115,10 @@ public static class ServiceManifestYaml {
                 case "type": part.Type = value; break;
                 case "factory": part.Factory = value; break;
                 case "instance": part.Instance = value; break;
+                case "envSwitch": part.EnvSwitch = value; break;
+                case "envValue": part.EnvValue = value; break;
+                case "whenMatch": part.WhenMatch = value; break;
+                case "whenMiss": part.WhenMiss = value; break;
                 case "lifetime": part.Lifetime = value; break;
                 case "service": part.Service = value; break;
                 case "scenarios":

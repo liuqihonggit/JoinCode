@@ -15,6 +15,11 @@ parts:
     type: Services.Notebook.NotebookService
   - id: service/INotificationService
     type: Services.Notification.NotificationService
+  # 运行期覆盖默认实现（ADR 0184）：JCC_NOTIFICATION_MODE=Console 时只写日志；未命中沿用上面的默认实现
+  - id: service/INotificationService
+    envSwitch: NotificationMode
+    envValue: Console
+    whenMatch: Core.DependencyInjection.EnvSwitchParts.CreateConsoleNotificationService
   - id: service/IOAuthClient
     type: Services.OAuth.OAuthClient
   - id: service/IPkceGenerator

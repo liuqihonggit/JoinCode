@@ -33,25 +33,34 @@ public sealed partial class ServiceRegistrationTest {
     }
 
     [Fact]
-    public async Task RegisterHttpClientProviderSwitch_MockMode_RegistersMockProvider() {
-        using var scope = EnvVarScope.Set(JccEnvVar.HttpMode, "Mock");
-        var services = new ServiceCollection();
-        CompositionServiceRegistration.RegisterHttpClientProviderSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var provider = sp.GetRequiredService<IHttpClientProvider>();
-        provider.Should().BeOfType<MockHttpClientProvider>("JCC_HTTP_MODE=Mock 应注册 MockHttpClientProvider");
+    public void Select_Match_ReturnsMatchDescriptor() {
+        using var scope = EnvVarScope.Set(JccEnvVar.ClockMode, "Fake");
+        using var sp = new ServiceCollection().BuildServiceProvider();
+        var descriptor = EnvSwitchRegistrar.Select<IClockService>(
+            JccEnvVar.ClockMode, "Fake", nameof(IClockService),
+            _ => new FakeClockService(), _ => new PhysicalClockService());
+        descriptor.Should().NotBeNull("JCC_CLOCK_MODE=Fake 命中时应产生注册描述符");
+        if (descriptor is null) return;
+        descriptor.ServiceType.Should().Be<IClockService>();
+        var factory = descriptor.ImplementationFactory;
+        factory.Should().NotBeNull("描述符应携带工厂");
+        if (factory is null) return;
+        factory(sp).Should().BeOfType<FakeClockService>();
     }
 
     [Fact]
-    public async Task RegisterHttpClientProviderSwitch_RealMode_RegistersDefaultProvider() {
-        using var scope = EnvVarScope.Set(JccEnvVar.HttpMode, "Real");
-        var services = new ServiceCollection();
-        services.AddHttpClient();
-        services.AddSingleton<DefaultHttpClientProvider>();
-        CompositionServiceRegistration.RegisterHttpClientProviderSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var provider = sp.GetRequiredService<IHttpClientProvider>();
-        provider.Should().BeOfType<DefaultHttpClientProvider>("JCC_HTTP_MODE=Real 应注册 DefaultHttpClientProvider");
+    public void Select_NoMatch_WithMiss_ReturnsMissDescriptor() {
+        using var scope = EnvVarScope.Set(JccEnvVar.ClockMode, "Physical");
+        using var sp = new ServiceCollection().BuildServiceProvider();
+        var descriptor = EnvSwitchRegistrar.Select<IClockService>(
+            JccEnvVar.ClockMode, "Fake", nameof(IClockService),
+            _ => new FakeClockService(), _ => new PhysicalClockService());
+        descriptor.Should().NotBeNull("未命中但有 whenMiss 时应注册默认实现");
+        if (descriptor is null) return;
+        var factory = descriptor.ImplementationFactory;
+        factory.Should().NotBeNull("描述符应携带工厂");
+        if (factory is null) return;
+        factory(sp).Should().BeOfType<PhysicalClockService>();
     }
 
     [Fact]
@@ -86,22 +95,12 @@ public sealed partial class ServiceRegistrationTest {
     }
 
     [Fact]
-    public async Task RegisterNotificationServiceSwitch_ConsoleMode_RegistersConsoleNotificationService() {
-        using var scope = EnvVarScope.Set(JccEnvVar.NotificationMode, "Console");
-        var services = new ServiceCollection();
-        CompositionServiceRegistration.RegisterNotificationServiceSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var notification = sp.GetRequiredService<INotificationService>();
-        notification.Should().BeOfType<ConsoleNotificationService>("JCC_NOTIFICATION_MODE=Console 应注册 ConsoleNotificationService");
-    }
-
-    [Fact]
-    public async Task RegisterNotificationServiceSwitch_WindowsMode_DoesNotRegisterConsole() {
+    public void Select_NoMatch_WithoutMiss_ReturnsNull() {
         using var scope = EnvVarScope.Set(JccEnvVar.NotificationMode, "Windows");
-        var services = new ServiceCollection();
-        CompositionServiceRegistration.RegisterNotificationServiceSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        sp.GetService<INotificationService>().Should().BeNull("JCC_NOTIFICATION_MODE=Windows 不匹配 Console altMode，AddEnvSwitch 不注册");
+        var descriptor = EnvSwitchRegistrar.Select<INotificationService>(
+            JccEnvVar.NotificationMode, "Console", nameof(INotificationService),
+            _ => new ConsoleNotificationService(), null);
+        descriptor.Should().BeNull("未命中且没有 whenMiss 时应「不注册」，由清单默认 type 条目兜底");
     }
 
     [Fact]
@@ -124,38 +123,6 @@ public sealed partial class ServiceRegistrationTest {
     }
 
     [Fact]
-    public async Task RegisterTaskServiceSwitch_MemoryMode_RegistersTaskService() {
-        using var scope = EnvVarScope.Set(JccEnvVar.TaskServiceMode, "Memory");
-        var services = new ServiceCollection();
-        services.AddSingleton<TaskService>();
-        CompositionServiceRegistration.RegisterTaskServiceSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var taskService = sp.GetRequiredService<ITaskService>();
-        taskService.Should().BeOfType<TaskService>("JCC_TASK_SERVICE_MODE=Memory 应转发到 TaskService");
-    }
-
-    [Fact]
-    public async Task RegisterClockServiceSwitch_FakeMode_RegistersFakeClockService() {
-        using var scope = EnvVarScope.Set(JccEnvVar.ClockMode, "Fake");
-        var services = new ServiceCollection();
-        CompositionServiceRegistration.RegisterClockServiceSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var clock = sp.GetRequiredService<IClockService>();
-        clock.Should().BeOfType<FakeClockService>("JCC_CLOCK_MODE=Fake 应注册 FakeClockService");
-    }
-
-    [Fact]
-    public async Task RegisterClockServiceSwitch_PhysicalMode_RegistersPhysicalClockService() {
-        using var scope = EnvVarScope.Set(JccEnvVar.ClockMode, "Physical");
-        var services = new ServiceCollection();
-        services.AddSingleton<PhysicalClockService>();
-        CompositionServiceRegistration.RegisterClockServiceSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var clock = sp.GetRequiredService<IClockService>();
-        clock.Should().BeOfType<PhysicalClockService>("JCC_CLOCK_MODE=Physical 应注册 PhysicalClockService");
-    }
-
-    [Fact]
     public async Task RegisterProcessEncodingServices_RegistersBothInterfaces() {
         var services = new ServiceCollection();
         CompositionServiceRegistration.RegisterProcessEncodingServices(services);
@@ -165,51 +132,20 @@ public sealed partial class ServiceRegistrationTest {
     }
 
     [Fact]
-    public async Task RegisterProcessServiceSwitch_NoOpMode_RegistersNoOpProcessService() {
-        using var scope = EnvVarScope.Set(JccEnvVar.ProcessMode, "NoOp");
-        var services = new ServiceCollection();
-        CompositionServiceRegistration.RegisterProcessServiceSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var process = sp.GetRequiredService<IProcessService>();
-        process.Should().BeOfType<IO.ProcessService.NoOpProcessService>("JCC_PROCESS_MODE=NoOp 应注册 NoOpProcessService");
-    }
-
-    [Fact]
-    public async Task RegisterConsoleOutputSwitch_NoOpMode_RegistersNoOpConsoleOutput() {
-        using var scope = EnvVarScope.Set(JccEnvVar.ConsoleMode, "NoOp");
-        var services = new ServiceCollection();
-        CompositionServiceRegistration.RegisterConsoleOutputSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var console = sp.GetRequiredService<IConsoleOutput>();
-        console.Should().BeOfType<NoOpConsoleOutput>("JCC_CONSOLE_MODE=NoOp 应注册 NoOpConsoleOutput");
-    }
-
-    [Fact]
-    public async Task AddInfrastructureServices_OrchestratesAllTenSubMethods() {
-        using var httpScope = EnvVarScope.Set(JccEnvVar.HttpMode, "Mock");
+    public async Task AddInfrastructureServices_OrchestratesRemainingSubMethods() {
         using var resilienceScope = EnvVarScope.Set(JccEnvVar.ResilienceEnabled, "0");
-        using var notificationScope = EnvVarScope.Set(JccEnvVar.NotificationMode, "Console");
         using var browserScope = EnvVarScope.Set(JccEnvVar.BrowserAutomation, "None");
-        using var taskScope = EnvVarScope.Set(JccEnvVar.TaskServiceMode, "Memory");
-        using var clockScope = EnvVarScope.Set(JccEnvVar.ClockMode, "Fake");
-        using var processScope = EnvVarScope.Set(JccEnvVar.ProcessMode, "NoOp");
-        using var consoleScope = EnvVarScope.Set(JccEnvVar.ConsoleMode, "NoOp");
 
         var services = new ServiceCollection();
-        services.AddSingleton<TaskService>();
+        // IHttpClientProvider 的运行期切换已迁到 services/*.yaml（ADR 0184），这里补一个最小实现供韧性层使用。
+        services.AddSingleton<IHttpClientProvider>(new MockHttpClientProvider());
         CompositionServiceRegistration.AddInfrastructureServices(services);
 
         await using var sp = services.BuildServiceProvider();
         sp.GetService<IHttpClientFactory>().Should().NotBeNull();
-        sp.GetService<IHttpClientProvider>().Should().BeOfType<MockHttpClientProvider>();
         sp.GetService<IResilientHttpClientProvider>().Should().NotBeNull();
-        sp.GetService<INotificationService>().Should().BeOfType<ConsoleNotificationService>();
         sp.GetService<IBrowserAutomationService>().Should().BeOfType<NoOpBrowserAutomationService>();
-        sp.GetService<ITaskService>().Should().NotBeNull();
-        sp.GetService<IClockService>().Should().BeOfType<FakeClockService>();
         sp.GetService<IProcessEncodingProvider>().Should().NotBeNull();
         sp.GetService<IProcessStartInfoBuilder>().Should().NotBeNull();
-        sp.GetService<IProcessService>().Should().BeOfType<IO.ProcessService.NoOpProcessService>();
-        sp.GetService<IConsoleOutput>().Should().BeOfType<NoOpConsoleOutput>();
     }
 }

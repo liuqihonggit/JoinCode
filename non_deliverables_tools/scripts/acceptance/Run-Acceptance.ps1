@@ -61,6 +61,9 @@ if ($WithTui) {
     $suiteList += "Test-TuiTranscriptPage.ps1"
     # diff 分区单开一套：它要 read→edit 产 structuredPatch，塞进 rich 会打乱那套四趟编排。
     $suiteList += "Test-TuiTranscriptDiff.ps1"
+    # TASK181 — 流式路径（正文重复 / 制表符展开 / 翻页键）只在 Windows Terminal 里成立：
+    # conhost 会被 StreamingPreviewPolicy 关掉逐字流式，这条链路在别的套件里走不到。
+    $suiteList += "Test-TuiStreamingParity.ps1"
 }
 if ($Suites.Count -gt 0) {
     $requested = @($Suites | ForEach-Object { if ($_.EndsWith(".ps1")) { $_ } else { "$_.ps1" } })

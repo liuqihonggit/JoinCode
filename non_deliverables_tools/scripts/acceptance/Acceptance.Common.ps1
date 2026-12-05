@@ -16,6 +16,47 @@ $script:AcceptanceFailures = 0
 
 function Get-AcceptanceRepoRoot { return $script:AcceptanceRepoRoot }
 
+<#
+.SYNOPSIS
+    构建新鲜度守卫 — exe 必须比 native_tui 源码新，否则这一轮验收证明的是旧二进制。
+
+.DESCRIPTION
+    TASK180 的教训：拿 `bin/jcc.d/dev`（12-04 构建）去和 claude 对比，把"详情页没有分区底色 /
+    详细模式丢 diff 着色"当成了产品缺陷，实际是那次构建早于分区着色提交（12-05 22:21）。
+    验收结论一旦建立在旧二进制上，后面所有"修复"都在治不存在的病。
+    这里用「exe 写时间 ≥ 源码最新写时间」做代理判据（增量构建下两者同源），
+    过旧直接抛错（fail fast），而不是让脚本跑出一堆假红/假绿。
+#>
+function Assert-ExeFresh {
+    param(
+        [Parameter(Mandatory)][string]$Exe,
+        [string]$SourceRoot
+    )
+
+    if (-not (Test-Path $Exe)) { throw "找不到 exe：$Exe" }
+    if (-not $SourceRoot) { $SourceRoot = Join-Path $script:AcceptanceRepoRoot "native_tui/src" }
+    if (-not (Test-Path $SourceRoot)) { return }
+
+    # 判据取**构建产物目录里最新的 dll/exe**，不是 jcc.exe 本身：apphost 只在首次构建时写，
+    # 之后改代码只更新 NativeTui.Core.dll —— 拿 apphost 时间当基准会把"刚构建完"判成过期
+    # （本轮就误伤过一次）。反过来，运行时诊断文件（transcript-*.txt / *.trace）落在同目录，
+    # 也不能算进产物时间，故按扩展名白名单取。
+    $installDir = Split-Path -Parent $Exe
+    $newestOut = Get-ChildItem $installDir -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Extension -in '.dll', '.exe' } |
+        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if ($null -eq $newestOut) { $newestOut = Get-Item $Exe }
+    $exeTime = $newestOut.LastWriteTimeUtc
+    $newest = Get-ChildItem $SourceRoot -Recurse -File -Include *.cs, *.csproj -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if ($null -eq $newest) { return }
+    if ($newest.LastWriteTimeUtc -le $exeTime) { return }
+
+    $delta = [math]::Round(($newest.LastWriteTimeUtc - $exeTime).TotalMinutes, 1)
+    throw ("构建产物早于源码 {0} 分钟，拒绝在旧二进制上验收：{1}（产物 {2} / 源码 {3}）— 先跑 build/build.ps1 -Fast" -f
+        $delta, $Exe, $newestOut.Name, $newest.FullName)
+}
+
 function New-AcceptanceRunDir {
     param([string]$RunId = (Get-Date -Format "yyyyMMdd-HHmmss"))
     $dir = Join-Path $script:AcceptanceRepoRoot ".xxx/logs/acceptance/$RunId"

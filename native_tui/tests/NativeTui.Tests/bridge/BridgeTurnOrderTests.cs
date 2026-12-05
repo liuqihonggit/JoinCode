@@ -65,4 +65,87 @@ public sealed class BridgeTurnOrderTests
 
         Assert.IsType<AssistantMessageItem>(view.Messages.Items[^2]);
     }
+
+    /// <summary>
+    /// TASK181 — 流式路径不得把同一段正文渲染两遍：引擎在回合收尾发一条**全文** AssistantMessage，
+    /// 而 tool_call 边界已把每段增量定格成项；聚合消息再落一项就是"顶部一份 + 下面按段又各一份"
+    /// （TASK180 实机对比的 D2）。这里锁住：段在场时聚合消息被消费、正文保持工具间穿插的原顺序。
+    /// </summary>
+    [Fact]
+    public void AssistantText_WithStreamedSegments_DoesNotDuplicateBody()
+    {
+        var (driver, view, _) = Create(allowStreamingText: true);
+
+        driver.AddMessage(new UserMessageItem("please read then edit notes"));
+        driver.Apply(new BridgeEvent.TokenDelta(3, "我先读一下。\n"));
+        driver.Apply(new BridgeEvent.ToolCall("read", "{\"file_path\":\"notes.txt\"}"));
+        driver.Apply(new BridgeEvent.ToolResult("1\tTODO", null, null, 0, false));
+        driver.Apply(new BridgeEvent.TokenDelta(4, "读到了结构。\n"));
+        driver.Apply(new BridgeEvent.AssistantMessage("我先读一下。\n读到了结构。\n"));
+
+        var texts = view.Messages.Items.OfType<AssistantMessageItem>().Select(item => item.Text).ToArray();
+        var kinds = view.Messages.Items.Select(item => item.GetType().Name).ToArray();
+
+        // 聚合消息（全文）不得额外成项 — 否则 texts 里会出现"全文"那一份
+        Assert.Equal(["我先读一下。\n", "读到了结构。\n"], texts);
+        Assert.Equal(
+            ["BannerItem", "UserMessageItem", "AssistantMessageItem", "ToolCallItem", "ToolResultItem", "AssistantMessageItem", "SpinnerItem"],
+            kinds);
+    }
+
+    /// <summary>TASK181 — 分段 + 尾段落仍留在流式项里时，聚合消息到达要先把尾段落定格：
+    /// 丢弃聚合不能连带丢掉最后一段（否则正文缺后半截）。</summary>
+    [Fact]
+    public void AssistantText_AggregateFold_KeepsTrailingSegment()
+    {
+        var (driver, view, _) = Create(allowStreamingText: true);
+
+        driver.Apply(new BridgeEvent.TokenDelta(3, "第一段\n"));
+        driver.Apply(new BridgeEvent.ToolCall("read", "{}"));
+        driver.Apply(new BridgeEvent.ToolResult("ok", null, null, 0, false));
+        driver.Apply(new BridgeEvent.TokenDelta(3, "第二段\n"));
+        driver.Apply(new BridgeEvent.AssistantMessage("第一段\n第二段\n"));
+
+        var texts = view.Messages.Items.OfType<AssistantMessageItem>().Select(item => item.Text).ToArray();
+
+        Assert.Equal(["第一段\n", "第二段\n"], texts);
+    }
+
+    /// <summary>TASK181 — 段被裁掉（滚动区上限裁剪/会话清空）时不能连聚合一起丢：
+    /// 首段不在列表里就退回"聚合落轮首"，宁可位置不完美也不能让整回合正文消失。</summary>
+    [Fact]
+    public void AssistantText_SegmentsPruned_FallsBackToAggregate()
+    {
+        var (driver, view, _) = Create(allowStreamingText: true);
+
+        driver.Apply(new BridgeEvent.TokenDelta(3, "第一段\n"));
+        driver.Apply(new BridgeEvent.ToolCall("read", "{}"));
+        driver.Apply(new BridgeEvent.ToolResult("ok", null, null, 0, false));
+
+        // 模拟裁剪：把已定格的段落项从滚动区摘掉
+        var segmentIndex = view.Messages.IndexOf(view.Messages.Items.OfType<AssistantMessageItem>().First());
+        view.Messages.RemoveAt(segmentIndex);
+
+        driver.Apply(new BridgeEvent.AssistantMessage("第一段\n第二段\n"));
+
+        Assert.Contains(view.Messages.Items, item => item is AssistantMessageItem { Text: "第一段\n第二段\n" });
+    }
+
+    /// <summary>TASK181 — 流式关闭（conhost）路径没有分段，聚合消息仍是唯一正文来源：
+    /// 折叠判定必须放行，TASK177 的"落到轮首"语义保持不变。</summary>
+    [Fact]
+    public void AssistantText_NoSegments_AggregateStillLands()
+    {
+        var (driver, view, _) = Create(allowStreamingText: false);
+
+        driver.AddMessage(new UserMessageItem("问一句"));
+        driver.Apply(new BridgeEvent.ToolCall("read", "{}"));
+        driver.Apply(new BridgeEvent.ToolResult("ok", null, null, 0, false));
+        driver.Apply(new BridgeEvent.AssistantMessage("整轮正文"));
+
+        var kinds = view.Messages.Items.Select(item => item.GetType().Name).ToArray();
+        Assert.Equal(
+            ["BannerItem", "UserMessageItem", "AssistantMessageItem", "ToolCallItem", "ToolResultItem", "SpinnerItem"],
+            kinds);
+    }
 }

@@ -76,6 +76,8 @@ public sealed class TranscriptControllerKeyRoutingTests
     [InlineData("ctrl+f", 90)]
     [InlineData("ctrl+n", 90)]
     [InlineData("space", 90)]
+    [InlineData("pageup", 80)]
+    [InlineData("pagedown", 90)]
     public void Scroll_FromBottom(string code, int expected)
     {
         var controller = EnterController();
@@ -101,6 +103,8 @@ public sealed class TranscriptControllerKeyRoutingTests
     [InlineData("b", 0)]
     [InlineData("ctrl+p", 0)]
     [InlineData("home", 0)]
+    [InlineData("pageup", 0)]
+    [InlineData("pagedown", 10)]
     public void Scroll_FromTop(string code, int expected)
     {
         var controller = EnterController();
@@ -175,8 +179,6 @@ public sealed class TranscriptControllerKeyRoutingTests
     [InlineData("ctrl+o")]
     [InlineData("meta+j")]
     [InlineData("shift-j")]
-    [InlineData("pageup")]
-    [InlineData("pagedown")]
     public void Unconsumed_KeysFallThrough(string code)
     {
         var controller = EnterController();

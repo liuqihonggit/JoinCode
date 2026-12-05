@@ -61,6 +61,12 @@ public sealed class ReplBridgeDriver
     /// 后续增量原地追加；AssistantMessage 原位替换为完整消息项；EndTurn 兜底定格/清理。</summary>
     private StreamingTextItem? _streamingItem;
 
+    /// <summary>TASK181 — 本轮已定格的正文段（tool_call 边界把流式项定格成 partial — 见 ToolCall 分支）。
+    /// 引擎在回合结束时还会发一条**聚合** AssistantMessage（全文 = 各段增量拼接）：两者同源，
+    /// 若聚合消息再落一项就是同一段正文的第二遍（TASK180 实机对比里的"正文重复"，此前进详情页
+    /// 会看到顶部一份聚合、下面按段又各一份）。有段时聚合消息直接丢弃，正文保持工具间穿插的原顺序。</summary>
+    private readonly List<IScrollItem> _turnSegments = [];
+
     /// <summary>是否允许逐字流式预览（TASK069 #13 — 对齐基准 REPL.tsx:1495 `showStreamingText`）：
     /// 宿主按 `!reducedMotion && !hasCursorUpViewportYankBug()` 注入；false 时 TokenDelta 不建
     /// StreamingTextItem（等整条落定），但 ResponseLength 累加不变。默认 true 保持既有测试/调用语义。</summary>
@@ -167,7 +173,7 @@ public sealed class ReplBridgeDriver
                 // TASK069 B-4 — 工具调用开启即定格前段正文为 partial（对齐基准 messages.ts:3003
                 // 新 content_block_start 清空流式文本）：agent loop text→tool→text 序列中，
                 // 第二段文本须进新流式项（旧项跨工具存活会追加错位 + 落定重复）
-                FinalizeStreamingItem();
+                FinalizeStreamingItem(partOfTurnBody: true);
                 ApplyToolCall(name, args);
                 _spinner.Mode = SpinnerMode.ToolUse;
                 _spinner.HasActiveTools = true;
@@ -209,6 +215,11 @@ public sealed class ReplBridgeDriver
                 break;
             case BridgeEvent.AssistantMessage(var text, var markdown, var messageId, var thinkingDurationMs, var thinkingContent, var thinkingRedacted):
                 CloseActiveToolGroup();
+                if (FoldAggregateIntoStreamedBody())
+                {
+                    break;
+                }
+
                 ReplaceStreamingWithFinal(markdown is not null
                     ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _issueOwnerRepo), _codeHighlighter, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted)
                     : new AssistantMessageItem(text, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted));
@@ -521,6 +532,7 @@ public sealed class ReplBridgeDriver
         _activeSubagentGroup = null;
         CloseActiveToolGroup();
         DiscardStreamingItem();
+        _turnSegments.Clear();
         _toolStreamingItem = null;
         _pendingToolInfo = null;
         _view.Footer = _view.Footer with { Busy = true };
@@ -551,6 +563,8 @@ public sealed class ReplBridgeDriver
         _activeSubagentGroup = null;
         CloseActiveToolGroup();
         FinalizeStreamingItem();
+        // TASK181 — 回合落幕即清段账：未发聚合消息（被打断/异常）时各段已是正文终态，不再参与折叠
+        _turnSegments.Clear();
         _toolStreamingItem = null;
         if (interrupted && _pendingToolInfo is { } pending)
         {
@@ -618,7 +632,7 @@ public sealed class ReplBridgeDriver
     }
 
     /// <summary>EndTurn 兜底 — 残留流式项定格（非空 → partial AssistantMessage）或移除（空 — 无正文零残留）。</summary>
-    private void FinalizeStreamingItem()
+    private void FinalizeStreamingItem(bool partOfTurnBody = false)
     {
         if (_streamingItem is null) {
             return;
@@ -629,7 +643,35 @@ public sealed class ReplBridgeDriver
             return;
         }
 
-        ReplaceStreamingWithFinal(new AssistantMessageItem(_streamingItem.Text));
+        var final = new AssistantMessageItem(_streamingItem.Text);
+        ReplaceStreamingWithFinal(final);
+        if (partOfTurnBody) {
+            _turnSegments.Add(final);
+        }
+    }
+
+    /// <summary>TASK181 — 聚合正文落到已上屏的段上：true = 已消费（聚合消息不再建项）。
+    /// 引擎在回合收尾发一条全文 AssistantMessage，其文本恰好等于本轮所有增量拼接 ——
+    /// 而 tool_call 边界已把每段定格成独立项。再走一次 InsertAtTurnStart 就是同一段正文
+    /// 的第二份副本，且位置被搬到轮首（TASK180 实机对比：顶部一份、下面按段又各一份）。
+    /// 无段（流式关闭的 conhost 路径 / 无工具往返的单段回合）返回 false，仍走既有落定语义。
+    /// 尾段落（最后一次工具之后）此刻还在流式项里，先定格再丢弃聚合 —— 否则尾段落会丢。</summary>
+    private bool FoldAggregateIntoStreamedBody()
+    {
+        if (_turnSegments.Count == 0) {
+            return false;
+        }
+
+        // 段被裁掉（滚动区上限裁剪/会话清空）时不能丢聚合：否则这一回合的正文彻底消失。
+        // 只认"首段仍在列表里"这一条，够用且不引入第二套账。
+        if (_view.Messages.IndexOf(_turnSegments[0]) < 0) {
+            _turnSegments.Clear();
+            return false;
+        }
+
+        FinalizeStreamingItem();
+        _turnSegments.Clear();
+        return true;
     }
 
     /// <summary>BeginTurn 防御 — 清除上一回合残留流式项（引擎漏发收尾事件时不跨回合泄漏）。</summary>

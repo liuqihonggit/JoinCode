@@ -63,9 +63,13 @@ public static class TranscriptLines
     /// 长段落必须自己折，否则详情页整段被切在右边界，读不到句尾）。
     /// 宽度按 <see cref="RuneWidth"/> 计（CJK 双宽）；ASCII 尽量在空白处断（回落硬断）；
     /// 折出的小段不带前导空白（空白不落行首）。width &lt;= 0 或本行不超宽时原样返回。
+    /// TASK181 — 制表符先按 4 空格展开：详情页是逐格绝对定位写屏，'\t' 零宽会被跳过，
+    /// 真机表现为工具输出行号与内容粘成 `1TODO: …`（主屏有 ExpandTabs，详情页这条链路漏了）。
+    /// 折行是所有详情页行的必经漏斗（进入建快照 + Rewrap 都走这里），在此展开可覆盖全部分支。
     /// </summary>
     public static IEnumerable<string> Wrap(string line, int width)
     {
+        line = ExpandTabs(line);
         if (width <= 0 || RuneWidth.OfText(line) <= width)
         {
             return [line];
@@ -114,6 +118,10 @@ public static class TranscriptLines
 
         return result;
     }
+
+    /// <summary>制表符 → 4 空格（与 <see cref="MessageRenderer.ExpandTabs"/> 同一口径 — 主屏/详情页缩进量必须一致）。</summary>
+    private static string ExpandTabs(string line) =>
+        line.IndexOf('\t') < 0 ? line : line.Replace("\t", "    ", StringComparison.Ordinal);
 
     /// <summary>是否允许在 next 之前断行 — 只要两侧不都是 ASCII 字母数字（同一个英文单词）就可以断；
     /// CJK/空白/标点天然是断点（中文没有空格分词）。</summary>

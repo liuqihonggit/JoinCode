@@ -332,6 +332,25 @@ public sealed partial class ReplShell
             }
         }
 
+        // TASK181 — 探针再落一份**最终上屏文本**（折行 + 制表符展开之后）：正文是否重复、
+        // 行号与内容之间是否有分隔，这类断言要看真实文本。读文件是可靠的
+        //（TASK179 §7 的结论是"往终端写中文不可测"，读侧不受限）。
+        if (Environment.GetEnvironmentVariable("JCC_TUI_TRANSCRIPT_TRACE") == "1")
+        {
+            try
+            {
+                File.WriteAllText(
+                    Path.Combine(AppContext.BaseDirectory, "transcript-lines.txt"),
+                    string.Join("\n", wrapped.Select(static line => line.Text)));
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
         return TranscriptSnapshot.FromLines(wrapped, streamingLength);
     }
 

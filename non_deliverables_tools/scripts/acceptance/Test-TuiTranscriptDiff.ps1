@@ -40,6 +40,8 @@ if (-not [System.IO.Path]::IsPathRooted($Exe)) { $Exe = Join-Path $repoRoot $Exe
 if (-not $NoBuild -and -not (Test-Path $Exe)) {
     throw "找不到 jcc.exe：$Exe（先跑 build/build.ps1 -Fast）"
 }
+# 构建新鲜度守卫（TASK181 — TASK180 曾拿 12-04 的旧二进制对比，把"已修好的分区底色"判成缺陷）
+Assert-ExeFresh -Exe $Exe
 
 $driver = Join-Path $repoRoot "non_deliverables_tools/scripts/tui_acceptance/tui_driver.py"
 $mock = Join-Path $repoRoot "non_deliverables_tools/scripts/tui_acceptance/mock_llm.py"

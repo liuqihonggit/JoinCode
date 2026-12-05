@@ -57,17 +57,18 @@ public sealed class StreamingItemToolBoundaryTests
         // 落定：两段文本各归其位、无重复合并
         _driver.Apply(new BridgeEvent.AssistantMessage("第一段\n\n第二段"));
         Assert.Equal(0, CountOf(static item => item is StreamingTextItem));
-        // 两条 AssistantMessage 各归其位：partial"第一段"（工具前 — 已流文本不丢）+
-        // final"第一段\n\n第二段"（引擎 OnDone 发整回合全文 — 协议粒度限制，
-        // final 含 partial 全文的视觉重复问题登记 TASK069 差异项归引擎域）
+        // TASK181 改判：聚合消息（整回合全文）与已上屏的各段同源，段在场时直接折叠掉 ——
+        // 旧行为把它再落一项，正文在屏幕上出现两遍（TASK069 当时登记为"协议粒度限制"，
+        // TASK180 实机对比确认它就是用户可见的重复，改在 Driver 侧复位）。
         Assert.Equal(2, CountOf(static item => item is AssistantMessageItem));
         Assert.Equal(1, CountOf(static item => item is AssistantMessageItem { Text: "第一段" }));
-        Assert.Equal(1, CountOf(static item => item is AssistantMessageItem { Text: "第一段\n\n第二段" }));
-        // 顺序：partial → 工具 → final
+        Assert.Equal(1, CountOf(static item => item is AssistantMessageItem { Text: "第二段" }));
+        Assert.Equal(0, CountOf(static item => item is AssistantMessageItem { Text: "第一段\n\n第二段" }));
+        // 顺序：partial → 工具 → 尾段落
         Assert.True(IndexOf(static item => item is AssistantMessageItem { Text: "第一段" })
             < IndexOf(static item => item is ToolCallItem));
         Assert.True(IndexOf(static item => item is ToolCallItem)
-            < IndexOf(static item => item is AssistantMessageItem { Text: "第一段\n\n第二段" }));
+            < IndexOf(static item => item is AssistantMessageItem { Text: "第二段" }));
     }
 
     private int IndexOf(Func<IScrollItem, bool> predicate)

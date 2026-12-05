@@ -60,6 +60,27 @@ public sealed class TranscriptWrapTests
         Assert.Equal(["abc"], TranscriptLines.Wrap("abc", 0));
     }
 
+    /// <summary>
+    /// TASK181 — 制表符按 4 空格展开：详情页逐格绝对定位写屏，'\t' 零宽被跳过，
+    /// 真机表现为工具输出行号与正文粘成 `1TODO: wire retry budget`（主屏有 ExpandTabs，详情页漏）。
+    /// </summary>
+    [Fact]
+    public void Wrap_ExpandsTabsToFourSpaces()
+    {
+        Assert.Equal(["1    TODO: x"], TranscriptLines.Wrap("1\tTODO: x", 40));
+    }
+
+    /// <summary>展开后仍按显示宽度折行（不是先折再展开 — 否则折出的行会超宽）。</summary>
+    [Fact]
+    public void Wrap_ExpandsTabsBeforeWrappingToWidth()
+    {
+        var lines = TranscriptLines.Wrap("ab\tcd\tef", 8).ToList();
+
+        Assert.All(lines, line => Assert.True(RuneWidth.OfText(line) <= 8, line));
+        Assert.Equal("ab    cd", lines[0]);
+        Assert.DoesNotContain(lines, line => line.Contains('\t'));
+    }
+
     /// <summary>快照投影按当前终端宽度折行 — 任何一行都不得超出屏宽（真机右缘裁切回归）。</summary>
     [Fact]
     public void Snapshot_WrapsToCurrentWidth()

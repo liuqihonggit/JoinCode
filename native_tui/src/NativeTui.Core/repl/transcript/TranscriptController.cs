@@ -307,6 +307,14 @@ public sealed class TranscriptController
                 case KeyKind.End:
                     ScrollTo(MaxScrollOffset);
                     return true;
+                // TASK181 — PgUp/PgDn 整屏翻页：TASK180 实机对比发现参考实现两种翻页键都认，
+                // 而详情页此前只认 ↑/↓（连按 PgUp 画面逐像素不变，用户以为卡死）。
+                case KeyKind.PageUp:
+                    ScrollBy(-FullPage());
+                    return true;
+                case KeyKind.PageDown:
+                    ScrollBy(FullPage());
+                    return true;
             }
         }
 

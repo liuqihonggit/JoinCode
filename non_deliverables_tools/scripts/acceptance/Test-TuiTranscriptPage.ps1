@@ -48,6 +48,8 @@ if (-not [System.IO.Path]::IsPathRooted($Exe)) { $Exe = Join-Path $repoRoot $Exe
 if (-not $NoBuild -and -not (Test-Path $Exe)) {
     throw "找不到 jcc.exe：$Exe（先跑 build/build.ps1 -Fast）"
 }
+# 构建新鲜度守卫（TASK181 — TASK180 曾拿 12-04 的旧二进制对比，把"已修好的分区底色"判成缺陷）
+Assert-ExeFresh -Exe $Exe
 
 $driver = Join-Path $repoRoot "non_deliverables_tools/scripts/tui_acceptance/tui_driver.py"
 $mock = Join-Path $repoRoot "non_deliverables_tools/scripts/tui_acceptance/mock_llm.py"
@@ -124,13 +126,24 @@ function Get-RowGeometry {
 
 function Get-RowColor {
     param([hashtable]$Geometry, [int]$Row, [int]$X = -1)
-    # 默认取右侧（卡片是满行铺底 — 贴近右缘才能证明"不是半张卡"），
-    # 但 X 留可覆盖：窗口右缘可能被别的窗口压住，采样点必须落在本窗口客户区内。
-    if ($X -lt 0) { $X = $Geometry.Width - 40 }
+    # 底色是**满行铺底**，所以行内任意横坐标都能采到它；但单点会踩到文字/光标/滚动条，
+    # 也会在"本窗口被别的窗口压住一角"时采到别人的像素（真机出现过 250,252,254 的整屏白）。
+    # 因此取多点众数：卡片底色占整行绝大多数，单点噪声不可能成为众数。
     $y = $Geometry.Top + $Geometry.RowHeight * $Row + [math]::Floor($Geometry.RowHeight / 2)
-    $rgb = Invoke-Driver px $X $y
-    if ($rgb -notmatch "^(\d+),(\d+),(\d+)$") { throw "像素采样失败：$rgb" }
-    return $rgb
+    $xs = if ($X -ge 0) {
+        @($X)
+    } else {
+        @([int]($Geometry.Width * 0.15), [int]($Geometry.Width * 0.45),
+          [int]($Geometry.Width * 0.75), ($Geometry.Width - 40))
+    }
+    $votes = @{}
+    foreach ($px in $xs) {
+        $rgb = Invoke-Driver px $px $y
+        if ($rgb -notmatch "^(\d+),(\d+),(\d+)$") { throw "像素采样失败：$rgb" }
+        if (-not $votes.ContainsKey($rgb)) { $votes[$rgb] = 0 }
+        $votes[$rgb] = $votes[$rgb] + 1
+    }
+    return ($votes.GetEnumerator() | Sort-Object -Property Value -Descending | Select-Object -First 1).Key
 }
 
 # 等 mock 侧请求数到量 — 这是"这一轮真的跑完了"的确定性信号（fixture 侧计数，
@@ -362,7 +375,11 @@ try {
         Start-Sleep -Milliseconds 250
     }
     $injectC = $null
-    if ($injectRow -ge 0) { $injectC = Get-RowColor -Geometry $geo -Row $injectRow }
+    if ($injectRow -ge 0) {
+        Invoke-Driver place | Out-Null    # 采样前置前：翻页期间窗口可能被抢焦点/压住
+        Start-Sleep -Milliseconds 200
+        $injectC = Get-RowColor -Geometry $geo -Row $injectRow
+    }
     if ($injectC -and $injectC -ne $headerC -and $injectC -ne $userC -and $injectC -ne $blockC) {
         Write-CaseResult -CaseId "TUI-TRANSCRIPT-INJECT-BG" -Status PASS -DurationMs $sw.ElapsedMilliseconds `
             -Evidence "inject=$injectC" -Detail "row=$injectRow 与 header=$headerC user=$userC block=$blockC 三档均不同"

@@ -119,6 +119,26 @@ DIFF_DONE = """已修改 `notes.txt`，上方补丁块里的绿行是新增、�
 DIFF_OLD = "hello from notes"
 DIFF_NEW = "hello from DIFF patch\nadded by mock edit"
 
+# parity 场景：与「claude code 参考画面」逐字一致（文案、工具序列、编辑内容），
+# 只为把两边的排版放在同一输入下比较 —— 内容不同则色块/换行差异无从归因。
+PARITY_READ = """读到了 `notes.txt`，先看一眼结构：
+
+- 首行是待办标记
+- 其余是元信息
+
+唯一标记 unique-body-token（验收用：这段正文在整页里只应出现一次）。
+
+接下来改一行。
+"""
+
+PARITY_DONE = """已修改 `notes.txt`，上方补丁块里绿色是新增、红色是删除。
+
+完成。
+"""
+
+PARITY_OLD = "TODO: wire retry budget"
+PARITY_NEW = "TODO: wire retry budget (DONE)\nadded by mock edit"
+
 
 def plan_for(messages, stream):
     """返回 (content_type, [分块负载列表])。"""
@@ -128,7 +148,18 @@ def plan_for(messages, stream):
     edits = called_count(messages, "edit")
     slow = float(os.environ.get("MOCK_SLOW", "0"))
 
-    if SCENARIO == "diff":
+    if SCENARIO == "parity":
+        # 三趟与参考实现一致：read → edit → 正文；正文那轮必须同轮调 round_gate，
+        # 否则 jcc 的收尾闸门会拦下（「你还没有调用 round_gate」×6）。
+        if reads == 0:
+            text = "我先读一下 notes.txt，再改一行。"
+        elif edits == 0:
+            text = PARITY_READ
+        elif gates == 0:
+            text = PARITY_DONE
+        else:
+            text = ""
+    elif SCENARIO == "diff":
         # 三趟：read（满足写前读）→ edit（产 structuredPatch）→ 正文收尾
         if edits == 0 and reads == 0:
             text = "我先读一下 notes.txt，再改一行。"
@@ -148,7 +179,20 @@ def plan_for(messages, stream):
     if slow and has_tool_result:
         time.sleep(slow)  # 让工具调用块停留在活动状态，供键鼠交互测试
     parts += [sse(ck({"content": c})) for c in chunks(text)]
-    if SCENARIO == "diff":
+    if SCENARIO == "parity":
+        if reads == 0:
+            parts += tool_call("call_parity_read_1", "read", {"file_path": "notes.txt"})
+        elif edits == 0:
+            parts += tool_call("call_parity_edit_1", "edit",
+                               {"file_path": "notes.txt", "old_string": PARITY_OLD, "new_string": PARITY_NEW})
+        elif gates == 0:
+            parts += gate_call("call_parity_gate_1",
+                               {"choice": 3, "verdict": "pass", "evidence": "notes.txt 已读取并修改，正文与补丁一致"})
+        elif gates == 1:
+            parts += gate_call("call_parity_gate_2", {"choice": 5, "evidence": "notes.txt 已读取并修改，正文与补丁一致"})
+        else:
+            parts.append(sse(ck({}, "stop")))
+    elif SCENARIO == "diff":
         if reads == 0:
             parts += tool_call("call_diff_read_1", "read", {"file_path": "notes.txt"})
         elif edits == 0:

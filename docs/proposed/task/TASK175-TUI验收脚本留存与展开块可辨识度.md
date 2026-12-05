@@ -22,7 +22,8 @@ ZCode 会话 `2b33c575` 停在「合成鼠标记录不会被 conhost 转成 VT �
 | 脚本 | 用途 | 关键调用 | 产物 |
 |---|---|---|---|
 | `tui_driver.py` | 真机 TUI 驱动器：独立控制台启动 jcc，投递真实键鼠（键盘走 CONIN$ INPUT_RECORD，鼠标直写 SGR DEC 1006），截图/录屏/屏幕缓冲取证 | `launch --cols 0 --lines 0 --cwd DIR --env K=V -- <jcc args>`；`type/key/click/hover/wheel`（Ctrl 组合键走控制字符记录）；`shot out.png`；`record out.mkv SECS`；`attr ROW [W] [--raw]` 读行文本/下划线位；`bg ROW` 读背景索引；`px X Y` 采样像素（底色验证）；`place/kill` | `.xxx/tui/pid.txt`、`shots/*.png`、`*.mkv` |
-| `mock_llm.py` | 确定性 Mock LLM 端点，给 TUI 喂固定工具往返；`MOCK_SLOW` 制造工具活动窗口供键鼠测试 | `MOCK_SLOW=6 python -I mock_llm.py 18150 rich` | `.xxx/tui/mock-requests.jsonl`、`mock-server.out` |
+| `mock_llm.py` | 确定性 Mock LLM 端点，给 TUI 喂固定工具往返；`MOCK_SLOW` 制造工具活动窗口供键鼠测试 | `MOCK_SLOW=6 python -I mock_llm.py 18150 rich`（场景：`rich` / `plain` / `diff`，diff 走 read→edit 产 structuredPatch） | `.xxx/tui/mock-requests.jsonl`、`mock-server.out` |
+| `Test-TuiTranscriptDiff.ps1` | diff 分区真机验收（TASK179）：增行绿/删行红/上下文不着色/色相差 ≥60° | `pwsh -File Test-TuiTranscriptDiff.ps1 -Port 18260` | `.xxx/logs/acceptance/<run>/TUI-DIFF-*/` |
 
 两者路径可移植：自动向上找 `.git` 定位工程根；`JCC_REPO` / `JCC_TUI_WORK` / `JCC_FFMPEG` 可覆盖。
 原始工作副本仍在 `.xxx/tools/`（被 `.gitignore` 忽略），提升后的副本是交付基准。

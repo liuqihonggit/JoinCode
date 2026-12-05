@@ -119,6 +119,9 @@ TASK176/177 都把「Diff 分区缺真机取证」登记为缺口，理由是"mo
 | `fix: 提示词快照比对两侧统一行尾，消除 Windows 上的常驻假红` | 本文 §1 |
 | `test: 生命周期孤儿留证并量化退出排空耗时` | 本文 §2 |
 
+终验：`Run-Acceptance.ps1 -NoGif -WithTui` → **PASS=76 FAIL=0 SKIP=0**
+（`20261205-220556/summary.md`，含 A3 改动后的首次全量；attack 27 PASS / 0 FAIL）。
+
 ## 6. 未解决
 
 | 项 | 状态 | 说明 |

@@ -16,7 +16,7 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
         }
 
         await Task.WhenAll(tasks);
-        await Task.Delay(300);
+        await WaitUntilAsync(() => journal.WindowCount > 0, TimeSpan.FromSeconds(5));
 
         Assert.True(journal.WindowCount <= 100);
         Assert.True(journal.WindowCount > 0);

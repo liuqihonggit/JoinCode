@@ -36,6 +36,8 @@ ADR 0182/0183 把「怎么造」全部收进 YAML 之后，仍有一类装配留
 - `whenMatch` 必填，`whenMiss` 可省略；**省略 = 未命中不注册**，由清单里同 id 的 `type:` 条目提供默认实现
   （与第二个 `AddEnvSwitch` 重载的语义一致）。
 - 两个分支的写法与 `factory:` 完全一致：静态方法，参数由 DI 解析（ADR 0183）。
+- **不支持 `scenarios:`**：场景条目只进场景入口、不进完整宿主装配，而 `envSwitch` 的使用方都在完整宿主里，
+  写了也无法生效。出现 `scenarios:` 直接报 `JCC4036`，不做静默降级。
 - 服务类型推导与 `factory:` 一致：优先 `service:`，否则取 `whenMatch` 返回类型，
   且短名必须等于 `id` 去前缀；`whenMiss` 若存在，返回类型短名也必须相同。
 
@@ -114,7 +116,7 @@ ADR 0182/0183 把「怎么造」全部收进 YAML 之后，仍有一类装配留
 | 项 | 内容 |
 |---|---|
 | 清单解析 | `ServiceManifestYaml.Part` 新增 `EnvSwitch` / `EnvValue` / `WhenMatch` / `WhenMiss` 四个字段 |
-| 生成器 | `BuildEnvSwitchRegistration` + `TryResolveFactoryExpression`（与 `factory:` 共用签名规则）；`GenerateRegistrationCode` 描述符数组改为 `(string, ServiceDescriptor?)` 并跳过 `null`；场景入口同样支持 |
+| 生成器 | `BuildEnvSwitchRegistration` + `TryResolveFactoryExpression`（与 `factory:` 共用签名规则）；`GenerateRegistrationCode` 描述符数组改为 `(string, ServiceDescriptor?)` 并跳过 `null`；`scenarios:` 报 `JCC4036`（不支持场景化切换） |
 | 运行期 | `EnvSwitchRegistrar.Select<TService>`（`ServiceDescriptor?`，经 `TraceFactory` 打点，支持 lifetime） |
 | 零件目录 | `PartCatalogGenerator.TryCreateEnvSwitchEntry` 以服务类型登记；两个 Verify 脚本把 `envSwitch:` 计入「有注册声明」 |
 | 白名单 | `ServicePartsLoader` 承认四个新字段（未知字段仍 fail-closed） |

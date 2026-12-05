@@ -393,6 +393,14 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             return null;
         }
 
+        // 场景入口会独占该条目（不再进完整宿主装配），而 envSwitch 的使用方都在完整宿主里；
+        // 当前没有场景化切换需求，直接拒绝，避免声明后静默不注册。
+        if (part.Scenarios.Count > 0) {
+            diagnostics.Add(Diagnostic.Create(
+                ManifestEnvSwitchIncompleteRule, Location.None, part.Id, fileName));
+            return null;
+        }
+
         var envVarMember = part.EnvSwitch!.Trim();
         var envVarType = compilation.GetTypeByMetadataName(EnvVarEnumFullName);
         var envVarExists = envVarType is not null
@@ -452,7 +460,6 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             matchExpression!,
             missExpression,
             ParseLifetime(part.Lifetime),
-            part.Scenarios,
             matchDeclaring!.ContainingAssembly?.Name ?? assemblyName,
             matchDeclaring.Locations.FirstOrDefault());
     }
@@ -915,7 +922,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         }
 
         // 环境切换条目（envSwitch:）— 运行期按环境变量二选一，未命中且无默认分支时返回 null（ADR 0184）。
-        foreach (var envSwitch in envSwitches.Where(static e => e.Scenarios.Count == 0)) {
+        foreach (var envSwitch in envSwitches) {
             sb.AppendLine($"            (\"{envSwitch.PartId}\",");
             sb.AppendLine($"            {BuildEnvSwitchSelectExpression(envSwitch)}),");
         }
@@ -944,9 +951,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         foreach (var factory in factories)
             foreach (var scenario in factory.Scenarios)
                 scenarioNames.Add(scenario);
-        foreach (var envSwitch in envSwitches)
-            foreach (var scenario in envSwitch.Scenarios)
-                scenarioNames.Add(scenario);
+
         var scenarios = scenarioNames.OrderBy(static name => name, StringComparer.Ordinal).ToList();
         if (scenarios.Count > 0) {
             sb.AppendLine();
@@ -992,15 +997,7 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
                     sb.AppendLine("                else");
                     sb.AppendLine($"                    {DisabledTrace}(services, \"{factory.PartId}\");");
                 }
-                foreach (var envSwitch in envSwitches.Where(e => e.Scenarios.Contains(scenario))) {
-                    sb.AppendLine($"                if (global::JoinCode.Abstractions.Parts.ServicePartPolicy.IsEnabled(\"{envSwitch.PartId}\"))");
-                    sb.AppendLine("                {");
-                    sb.AppendLine($"                    var envDescriptor = {BuildEnvSwitchSelectExpression(envSwitch)};");
-                    sb.AppendLine("                    if (envDescriptor is not null) services.Add(envDescriptor);");
-                    sb.AppendLine("                }");
-                    sb.AppendLine("                else");
-                    sb.AppendLine($"                    {DisabledTrace}(services, \"{envSwitch.PartId}\");");
-                }
+
                 sb.AppendLine("                break;");
             }
             sb.AppendLine("        }");
@@ -1302,7 +1299,6 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
         public string MatchExpression { get; }
         public string? MissExpression { get; }
         public int Lifetime { get; }
-        public List<string> Scenarios { get; }
         public string AssemblyName { get; }
         public Location? Location { get; }
 
@@ -1315,7 +1311,6 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             string matchExpression,
             string? missExpression,
             int lifetime,
-            List<string> scenarios,
             string assemblyName,
             Location? location) {
             PartId = partId;
@@ -1326,7 +1321,6 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator {
             MatchExpression = matchExpression;
             MissExpression = missExpression;
             Lifetime = lifetime;
-            Scenarios = scenarios;
             AssemblyName = assemblyName;
             Location = location;
         }

@@ -148,4 +148,37 @@ public sealed partial class ServiceRegistrationTest {
         sp.GetService<IProcessEncodingProvider>().Should().NotBeNull();
         sp.GetService<IProcessStartInfoBuilder>().Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task ManifestEnvSwitch_NotificationConsole_OverridesDefaultImplementation() {
+        using var scope = EnvVarScope.Set(JccEnvVar.NotificationMode, "Console");
+        await using var sp = BuildCompositionProviderFromManifest();
+        sp.GetRequiredService<INotificationService>().Should().BeOfType<ConsoleNotificationService>(
+            "services/misc_services.yaml 的 envSwitch 应覆盖同 id 的 type 条目（ADR 0184）");
+    }
+
+    [Fact]
+    public async Task ManifestEnvSwitch_NotificationDefault_KeepsManifestType() {
+        using var scope = EnvVarScope.Set(JccEnvVar.NotificationMode, "Windows");
+        await using var sp = BuildCompositionProviderFromManifest();
+        sp.GetRequiredService<INotificationService>().Should().BeOfType<NotificationService>(
+            "未命中且无 whenMiss 时应保留清单 type 条目的默认实现");
+    }
+
+    [Fact]
+    public async Task ManifestEnvSwitch_TaskMemory_OverridesDefaultImplementation() {
+        using var scope = EnvVarScope.Set(JccEnvVar.TaskServiceMode, "Memory");
+        await using var sp = BuildCompositionProviderFromManifest();
+        sp.GetRequiredService<ITaskService>().Should().BeOfType<TaskService>(
+            "services/scheduling.yaml 的 envSwitch 应转发到内存 TaskService（ADR 0184）");
+    }
+
+    /// <summary>
+    /// 直接走生成器产出的真实装配入口，验证 YAML 声明与运行期注册的一致性。
+    /// </summary>
+    private static ServiceProvider BuildCompositionProviderFromManifest() {
+        var services = new ServiceCollection();
+        services.AddJoinCodeCompositionAutoRegisteredServices();
+        return services.BuildServiceProvider();
+    }
 }

@@ -34,6 +34,13 @@ public static class CoreParts {
         Options.Create(new Configuration.QueryEngineConfig());
 
     /// <summary>
+    /// 工作流配置的 <see cref="IOptions{TOptions}"/> 包装 — 原先以 <c>Options.Create(config)</c> 直接注册（ADR 0183）。
+    /// </summary>
+    /// <param name="config">启动期构建的工作流配置。</param>
+    /// <returns>包住工作流配置的 <see cref="IOptions{TOptions}"/>。</returns>
+    public static IOptions<WorkflowConfig> CreateWorkflowOptions(WorkflowConfig config) => Options.Create(config);
+
+    /// <summary>
     /// 只读命令探测委托 — 供 QueryEngine 分类器判定 Bash/PowerShell 并行安全（ADR 0160）。
     /// </summary>
     /// <param name="services">容器；探测器缺失时返回恒 false 的委托。</param>

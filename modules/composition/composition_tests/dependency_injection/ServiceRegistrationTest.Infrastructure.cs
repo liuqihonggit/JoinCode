@@ -64,34 +64,19 @@ public sealed partial class ServiceRegistrationTest {
     }
 
     [Fact]
-    public async Task RegisterResilientHttpClientProviderSwitch_Enabled_RegistersResilientProvider() {
+    public async Task ManifestEnvSwitch_ResilienceEnabled_UsesDefaultResilientProvider() {
         using var scope = EnvVarScope.Set(JccEnvVar.ResilienceEnabled, "1");
-        var services = new ServiceCollection();
-        services.AddHttpClient();
-        services.AddSingleton<DefaultHttpClientProvider>();
-        services.AddEnvSwitch<IHttpClientProvider>(
-            JccEnvVar.HttpMode, "Mock",
-            _ => new MockHttpClientProvider(),
-            sp => sp.GetRequiredService<DefaultHttpClientProvider>());
-        CompositionServiceRegistration.RegisterResilientHttpClientProviderSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var provider = sp.GetRequiredService<IResilientHttpClientProvider>();
-        provider.Should().BeOfType<ResilientHttpClientProvider>("JCC_RESILIENCE_ENABLED=1 应注册 ResilientHttpClientProvider");
+        await using var sp = BuildCompositionProviderFromManifest();
+        sp.GetRequiredService<IResilientHttpClientProvider>().Should().BeOfType<ResilientHttpClientProvider>(
+            "services/di.yaml 的 envSwitch 在 JCC_RESILIENCE_ENABLED≠0 时应走默认策略（ADR 0184）");
     }
 
     [Fact]
-    public async Task RegisterResilientHttpClientProviderSwitch_Disabled_RegistersResilientProviderWithDisabledPolicy() {
+    public async Task ManifestEnvSwitch_ResilienceDisabled_UsesZeroRetryPolicy() {
         using var scope = EnvVarScope.Set(JccEnvVar.ResilienceEnabled, "0");
-        var services = new ServiceCollection();
-        services.AddSingleton<DefaultHttpClientProvider>();
-        services.AddEnvSwitch<IHttpClientProvider>(
-            JccEnvVar.HttpMode, "Mock",
-            _ => new MockHttpClientProvider(),
-            sp => sp.GetRequiredService<DefaultHttpClientProvider>());
-        CompositionServiceRegistration.RegisterResilientHttpClientProviderSwitch(services);
-        await using var sp = services.BuildServiceProvider();
-        var provider = sp.GetRequiredService<IResilientHttpClientProvider>();
-        provider.Should().BeOfType<ResilientHttpClientProvider>("禁用韧性仍应注册 ResilientHttpClientProvider（带 disabled 策略）");
+        await using var sp = BuildCompositionProviderFromManifest();
+        sp.GetRequiredService<IResilientHttpClientProvider>().Should().BeOfType<ResilientHttpClientProvider>(
+            "禁用韧性仍应注册 ResilientHttpClientProvider（带 disabled 策略）");
     }
 
     [Fact]
@@ -137,13 +122,13 @@ public sealed partial class ServiceRegistrationTest {
         using var browserScope = EnvVarScope.Set(JccEnvVar.BrowserAutomation, "None");
 
         var services = new ServiceCollection();
-        // IHttpClientProvider 的运行期切换已迁到 services/*.yaml（ADR 0184），这里补一个最小实现供韧性层使用。
+        // IHttpClientProvider / IResilientHttpClientProvider 的运行期切换已迁到 services/*.yaml（ADR 0184），
+        // 各自的装配由 ManifestEnvSwitch_* 用例覆盖。
         services.AddSingleton<IHttpClientProvider>(new MockHttpClientProvider());
         CompositionServiceRegistration.AddInfrastructureServices(services);
 
         await using var sp = services.BuildServiceProvider();
         sp.GetService<IHttpClientFactory>().Should().NotBeNull();
-        sp.GetService<IResilientHttpClientProvider>().Should().NotBeNull();
         sp.GetService<IBrowserAutomationService>().Should().BeOfType<NoOpBrowserAutomationService>();
         sp.GetService<IProcessEncodingProvider>().Should().NotBeNull();
         sp.GetService<IProcessStartInfoBuilder>().Should().NotBeNull();
@@ -178,6 +163,7 @@ public sealed partial class ServiceRegistrationTest {
     /// </summary>
     private static ServiceProvider BuildCompositionProviderFromManifest() {
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddJoinCodeCompositionAutoRegisteredServices();
         return services.BuildServiceProvider();
     }

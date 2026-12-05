@@ -67,6 +67,8 @@ parts:
   # 装配层工厂零件（ADR 0183 批次⑧）— 只依赖容器，行为与原先手写 lambda 等价。
   - id: service/IOptions<QueryEngineConfig>
     factory: Core.DependencyInjection.CoreParts.CreateQueryEngineOptions
+  - id: service/IOptions<WorkflowConfig>
+    factory: Core.DependencyInjection.CoreParts.CreateWorkflowOptions
   - id: service/ReadOnlyCommandProbe
     factory: Core.DependencyInjection.CoreParts.CreateReadOnlyCommandProbe
   - id: service/NodeProfileResolver
@@ -77,6 +79,12 @@ parts:
     factory: Core.DependencyInjection.CoreParts.CreateLlmProviderDeclaration
   - id: service/AgentRoleDeclaration
     factory: Core.DependencyInjection.CoreParts.CreateAgentRoleDeclaration
+  # 韧性层运行期切换（ADR 0184）：JCC_RESILIENCE_ENABLED=0 时用零重试策略，其余走默认超时+重试+熔断。
+  - id: service/IResilientHttpClientProvider
+    envSwitch: ResilienceEnabled
+    envValue: "0"
+    whenMatch: Core.DependencyInjection.EnvSwitchParts.CreateDisabledResilientHttpClientProvider
+    whenMiss: Core.DependencyInjection.EnvSwitchParts.CreateResilientHttpClientProvider
   # Brain 管道（ADR 0183 批次⑧）
   - id: service/ChatContextOptions
     factory: Core.DependencyInjection.BrainParts.CreateChatContextOptions

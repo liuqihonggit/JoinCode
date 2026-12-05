@@ -13,20 +13,8 @@ public sealed class HousekeepingModule : IAppModule {
     /// <param name="services">服务集合</param>
     /// <param name="context">应用模块上下文</param>
     public void ConfigureServices(IServiceCollection services, AppModuleContext context) {
-        services.AddHostedService<Infrastructure.Housekeeping.BackgroundHousekeepingService>(sp => {
-            var housekeeping = sp.GetRequiredService<IHousekeepingService>();
-            var fs = sp.GetRequiredService<IFileSystem>();
-            var clock = sp.GetRequiredService<IClockService>();
-            var logger = sp.GetService<ILogger<Infrastructure.Housekeeping.BackgroundHousekeepingService>>();
-            return new Infrastructure.Housekeeping.BackgroundHousekeepingService(housekeeping, fs, clock, logger);
-        });
-
-        services.AddHostedService<Infrastructure.EntityReaper.BackgroundEntityReaperService>(sp => {
-            var reaper = sp.GetRequiredService<IEntityReaper>();
-            var clock = sp.GetRequiredService<IClockService>();
-            var logger = sp.GetService<ILogger<Infrastructure.EntityReaper.BackgroundEntityReaperService>>();
-            return new Infrastructure.EntityReaper.BackgroundEntityReaperService(reaper, clock, null, logger);
-        });
+        // 两个 HostedService 的「怎么造」已收进 services/engine.yaml 的工厂零件 EngineParts（ADR 0183）；
+        // 本模块保留在装配表里以维持既有模块顺序与 profile 归属。
     }
 
     /// <summary>异步配置模块；本模块无异步配置工作，直接返回已完成任务</summary>

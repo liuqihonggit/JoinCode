@@ -19,11 +19,7 @@ public sealed class SlashCommandModule : IAppModule {
     /// <param name="services">服务集合</param>
     /// <param name="context">模块上下文（斜杠命令注册不依赖配置）</param>
     public void ConfigureServices(IServiceCollection services, AppModuleContext context) {
-        services.AddSingleton<ChatCommandRegistry>(sp => {
-            var registry = new ChatCommandRegistry();
-            GeneratedCommandRegistration.RegisterAllChatCommands(registry);
-            return registry;
-        });
+        // ChatCommandRegistry — 由 services/engine.yaml 的工厂零件声明（ADR 0183）
         // ISlashCommandRegistry 别名 → ChatCommandRegistry 由 services/di.yaml 的 slash-commands 场景声明（ADR 0182）
         services.AddJoinCodeCompositionScenarioServices("slash-commands");
     }

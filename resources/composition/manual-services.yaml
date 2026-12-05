@@ -9,10 +9,14 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 76
+total: 73
 updated: "2026-12-05"
 
 reason: |
+  73 处（76 减「Engine 宿主工厂零件」3 处 ——
+  HousekeepingModule 的两条 AddHostedService 工厂 lambda 改由 engine.yaml 的工厂零件声明
+  （service: IHostedService），SlashCommandModule 的 ChatCommandRegistry 构造内注册改为
+  EngineParts.CreateChatCommandRegistry 工厂零件）。
   76 处（82 减「韧性层改清单声明 + 清理死辅助 + 配置包装进工厂」6 处 ——
   IResilientHttpClientProvider 的两分支改由 di.yaml 的 envSwitch 声明（-2）；
   AddEnvSwitch 两个重载迁完后无生产调用，删除（-3）；Options.Create(config) 改由
@@ -79,5 +83,5 @@ buckets:
     count: 10
     reason: 子系统自有 DI 入口（含独立 pipeline app 自建容器）；AutoDreamConfig 已由 dream.yaml 的 dream-core 场景工厂零件声明（ADR 0183）
   - owner: 其余文件
-    count: 22
+    count: 19
     reason: 见 Scan-ManualServiceRegistrations.py --json 的逐文件明细

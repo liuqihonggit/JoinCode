@@ -142,6 +142,15 @@ ADR 0182/0183 把「怎么造」全部收进 YAML 之后，仍有一类装配留
 未验证路径：`whenMiss` 省略的条目（`INotificationService` / `ITaskService`）在命中条件下的实现替换只用单元测试覆盖了
 `Select` 返回值，未在真机断言具体类型；两者命中分支不改变启动/退出行为，风险低于文件系统与时钟分支。
 
+## 7. 后续（2026-12-05，第二轮收口）
+
+- **韧性层已迁移**：`IResilientHttpClientProvider` 两分支改由 `di.yaml` 的 `envSwitch` 声明
+  （`JCC_RESILIENCE_ENABLED=0` 命中零重试工厂，其余命中默认超时+重试+熔断工厂）。§3「韧性层继续手写」作废。
+- **`AddEnvSwitch` 已删除**：8 处迁移后它只剩测试在用，两个重载连同测试调用一并移除；
+  运行期切换现由生成器调用 `EnvSwitchRegistrar.Select` 承担。§3「测试宿主保留 API」作废。
+- 浏览器自动化仍是反向判定 + 无默认注册，继续手写。
+- 台账 84 → 82（删 transport 死扩展）→ 76（本次：韧性 2 + 辅助 3 + `Options.Create(config)` 1）。
+
 <!-- 🤖 Auto Decision: 2026-12-05 -->
 <!-- 决策: `envSwitch` 字段用扁平四键（envSwitch/envValue/whenMatch/whenMiss），不引入嵌套 YAML 块 -->
 <!-- 原因: 现有解析器是单层 key:value，扁平键零解析风险；命中/默认两分支已覆盖全部 8 处迁移 -->

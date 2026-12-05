@@ -17,7 +17,7 @@ public static partial class ServiceRegistration {
         swParts?.Stop();
 
         services.AddSingleton(config);
-        services.AddSingleton(Options.Create(config));
+        // IOptions<WorkflowConfig> — 由 services/di.yaml 的工厂零件 CoreParts 声明（ADR 0183）
         services.AddSingleton(config.Provider);
 
         // TASK104 P1-6：Bash 提示词的沙箱三段式措辞随配置生成（基准 prompt.ts:228-256）。

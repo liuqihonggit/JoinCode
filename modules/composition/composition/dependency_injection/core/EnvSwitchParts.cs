@@ -78,4 +78,24 @@ public static class EnvSwitchParts {
     /// <param name="physical">已注册的物理控制台输出。</param>
     /// <returns>物理控制台输出。</returns>
     public static IConsoleOutput CreatePhysicalConsoleOutput(Infrastructure.IO.PhysicalConsoleOutput physical) => physical;
+
+    /// <summary>命中 <c>JCC_RESILIENCE_ENABLED=0</c> 时的韧性提供者 — 零重试策略。</summary>
+    /// <param name="inner">已注册的底层 HTTP 提供者。</param>
+    /// <returns>带 disabled 策略的韧性提供者。</returns>
+    public static IResilientHttpClientProvider CreateDisabledResilientHttpClientProvider(IHttpClientProvider inner) =>
+        new Infrastructure.Http.ResilientHttpClientProvider(inner,
+            policy: new Infrastructure.Utils.Resilience.ResiliencePolicy {
+                Name = "disabled",
+                Retry = new Infrastructure.Utils.Resilience.RetryConfig { MaxRetries = 0 },
+            });
+
+    /// <summary>韧性层默认分支 — 超时 + 重试 + 熔断。</summary>
+    /// <param name="inner">已注册的底层 HTTP 提供者。</param>
+    /// <param name="sp">容器（取可选日志）。</param>
+    /// <returns>默认策略的韧性提供者。</returns>
+    public static IResilientHttpClientProvider CreateResilientHttpClientProvider(
+        IHttpClientProvider inner,
+        IServiceProvider sp) =>
+        new Infrastructure.Http.ResilientHttpClientProvider(
+            inner, logger: sp.GetService<ILogger<Infrastructure.Http.ResilientHttpClientProvider>>());
 }

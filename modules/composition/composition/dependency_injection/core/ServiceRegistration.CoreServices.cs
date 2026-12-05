@@ -95,17 +95,17 @@ public static partial class ServiceRegistration {
     /// 注册基础设施服务：HttpClientFactory、韧性层（ResilientHttpClientProvider）、
     /// IBrowserAutomationService 与进程编码构建器。
     /// <para>IHttpClientProvider / IClockService / INotificationService / ITaskService /
-    /// IProcessService / IConsoleOutput 的运行期切换已改由 <c>services/*.yaml</c> 的
-    /// <c>envSwitch:</c> 条目声明（ADR 0184），本方法只保留无法用「等于命中值」表达的
-    /// 正文分支（韧性策略、浏览器自动化反向判定）与纯基础设施注册。</para>
+    /// IProcessService / IConsoleOutput / IResilientHttpClientProvider 的运行期切换已改由
+    /// <c>services/*.yaml</c> 的 <c>envSwitch:</c> 条目声明（ADR 0184），本方法只保留无法用
+    /// 「等于命中值」表达的反向判定（浏览器自动化）与纯基础设施注册。</para>
     /// </summary>
     /// <param name="services">DI 容器。</param>
     /// <returns>已注册服务的 <see cref="IServiceCollection"/> 实例。</returns>
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services) {
         RegisterHttpClientFactory(services);
         // IHttpClientProvider / IClockService / INotificationService / ITaskService /
-        // IProcessService / IConsoleOutput 的环境切换 — 由 services/*.yaml 的 envSwitch 条目声明（ADR 0184）
-        RegisterResilientHttpClientProviderSwitch(services);
+        // IProcessService / IConsoleOutput / IResilientHttpClientProvider 的环境切换
+        // — 由 services/*.yaml 的 envSwitch 条目声明（ADR 0184）
         RegisterBrowserAutomationSwitch(services);
         RegisterProcessEncodingServices(services);
         return services;
@@ -117,30 +117,6 @@ public static partial class ServiceRegistration {
     /// <param name="services">DI 容器。</param>
     internal static void RegisterHttpClientFactory(IServiceCollection services) {
         services.AddHttpClient();
-    }
-
-    /// <summary>
-    /// 注册 IResilientHttpClientProvider 韧性层切换 — JCC_RESILIENCE_ENABLED≠0 启用超时+重试+熔断，否则禁用韧性策略。
-    /// </summary>
-    /// <param name="services">DI 容器。</param>
-    internal static void RegisterResilientHttpClientProviderSwitch(IServiceCollection services) {
-        var resilienceEnabled = EnvHelper.Get(JccEnvVar.ResilienceEnabled) is not "0";
-        if (resilienceEnabled) {
-            services.AddSingleton<IResilientHttpClientProvider>(sp => {
-                var inner = sp.GetRequiredService<IHttpClientProvider>();
-                var logger = sp.GetService<ILogger<Infrastructure.Http.ResilientHttpClientProvider>>();
-                return new Infrastructure.Http.ResilientHttpClientProvider(inner, logger: logger);
-            });
-        } else {
-            services.AddSingleton<IResilientHttpClientProvider>(sp => {
-                var inner = sp.GetRequiredService<IHttpClientProvider>();
-                return new Infrastructure.Http.ResilientHttpClientProvider(inner,
-                    policy: new Infrastructure.Utils.Resilience.ResiliencePolicy {
-                        Name = "disabled",
-                        Retry = new Infrastructure.Utils.Resilience.RetryConfig { MaxRetries = 0 },
-                    });
-            });
-        }
     }
 
     /// <summary>

@@ -148,6 +148,19 @@ public sealed record Theme
     /// <summary>记忆消息底色。</summary>
     public Color MemoryBackgroundColor { get; init; }
 
+    /// <summary>展开块背景色（ctrl+o 展开的工具输出 / CoT / 错误正文）— 与用户消息灰底、
+    /// Bash 紫灰、Memory 蓝灰均不同（青绿色系，色相约 170°），使原地展开的内容一眼可辨。
+    /// TASK177 — 原 48,72,82（色相 198°）与注入上下文 52,58,78（色相 225°）同为冷色深底，
+    /// 明度相近时**色相差只有 27°**、饱和又低，肉眼读不出边界；改为拉开色相（见下条）。</summary>
+    public Color ExpandedBlockBackground { get; init; }
+
+    /// <summary>注入上下文底色（每轮系统提示词）— 详情页里与工具输出同用一块底色时，
+    /// 两万字的提示词会把整屏染成一片、反而失去区分意义；单列一档**暖紫**（色相约 284°），
+    /// 让「注入的上下文」与「工具产出（青绿 170°）」在同一屏上靠**色相**分辨（相差 114°），
+    /// 而不是靠明度微差（深色终端上明度差 3~5 级几乎不可辨）。
+    /// 两条底色相对亮度刻意压到同一档（≈0.05），避免某一块因更亮而抢视线。</summary>
+    public Color PromptContextBackground { get; init; }
+
     // === 吉祥物/杂项 ===
     /// <summary>clawd 吉祥物身体色。</summary>
     public Color ClawdBody { get; init; }
@@ -300,6 +313,8 @@ public sealed record Theme
         SelectionBg = Color.FromRgb(38, 79, 120),
         BashMessageBackgroundColor = Color.FromRgb(65, 60, 65),
         MemoryBackgroundColor = Color.FromRgb(55, 65, 70),
+        ExpandedBlockBackground = Color.FromRgb(46, 82, 76),
+        PromptContextBackground = Color.FromRgb(92, 66, 100),
         ClawdBody = Color.FromRgb(215, 119, 87),
         ClawdBackground = Color.FromRgb(0, 0, 0),
         ProfessionalBlue = Color.FromRgb(106, 155, 204),
@@ -381,6 +396,8 @@ public sealed record Theme
         SelectionBg = Color.FromRgb(180, 213, 255),
         BashMessageBackgroundColor = Color.FromRgb(250, 245, 250),
         MemoryBackgroundColor = Color.FromRgb(230, 245, 250),
+        ExpandedBlockBackground = Color.FromRgb(207, 241, 232),
+        PromptContextBackground = Color.FromRgb(243, 225, 247),
         ClawdBody = Color.FromRgb(215, 119, 87),
         ClawdBackground = Color.FromRgb(0, 0, 0),
         ProfessionalBlue = Color.FromRgb(106, 155, 204),

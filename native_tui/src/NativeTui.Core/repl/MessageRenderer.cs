@@ -153,6 +153,15 @@ public static class MessageRenderer
         screen.WriteText(frame.Y, frame.X + Figures.ToolResultIndent.Length, text, 0, frame.Right);
     }
 
+    /// <summary>渲染工具结果首行「展开态」— 满行展开块背景 + dim 前缀 + 正文（ctrl+o 展开后调用）。</summary>
+    public static void RenderExpandedToolResult(Screen screen, Rect frame, Theme theme, string text)
+    {
+        var body = ExpandedBlockFill(screen, frame, theme);
+        var prefix = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Background = theme.ExpandedBlockBackground });
+        screen.WriteText(frame.Y, frame.X, Figures.ToolResultIndent, prefix, frame.Right);
+        screen.WriteText(frame.Y, frame.X + Figures.ToolResultIndent.Length, text, body, frame.Right);
+    }
+
     /// <summary>
     /// 渲染工具错误结果块的一行（TASK069-M5 — 对齐基准 FallbackToolUseErrorMessage）：
     /// 首行 "  ⎿  " 前缀 dim + 正文 error 色；续行按 ToolResultIndent 等宽空格缩进 + error 色
@@ -230,9 +239,62 @@ public static class MessageRenderer
         }
     }
 
+    /// <summary>渲染 CoT「展开态」内容行 — 满行展开块背景 + dim 基调 Markdown 行内渲染。
+    /// 与折叠态 <see cref="RenderThinkingContent"/> 同构，仅底色不同（ctrl+o 展开后调用）。</summary>
+    public static void RenderExpandedThinkingContent(Screen screen, Rect frame, Theme theme, string content)
+    {
+        ExpandedBlockFill(screen, frame, theme);
+        // CoT 基调是 dim：文字样式须同时带 Dim + 展开块背景（折叠态同 dim 语义，仅底色不同）
+        var dimWithBg = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Background = theme.ExpandedBlockBackground });
+        var indent = $"{Figures.ToolResultIndent}  ";
+        var row = frame.Y;
+        foreach (var line in ExpandTabs(content).Split('\n'))
+        {
+            // 每行都要铺底：frame 高度为内容行数，ExpandedBlockFill 只铺 frame.Y 单行。
+            if (row > frame.Y)
+            {
+                ExpandedBlockFill(screen, frame with { Y = row }, theme);
+            }
+            var text = line.TrimEnd('\r');
+            if (text.Length > 0)
+            {
+                screen.WriteText(row, frame.X, indent, dimWithBg, frame.Right);
+                RenderThinkingInline(screen, row, frame.X + indent.Length, frame.Right, theme, text, dimWithBg,
+                    theme.ExpandedBlockBackground);
+            }
+            row++;
+        }
+    }
+
+    /// <summary>渲染工具错误「展开态」行 — 满行展开块背景 + error 前景（ctrl+o 展开后调用）。</summary>
+    public static void RenderExpandedToolErrorLine(Screen screen, Rect frame, Theme theme, string text, bool isFirst)
+    {
+        var body = ExpandedBlockFill(screen, frame, theme);
+        var prefix = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Background = theme.ExpandedBlockBackground });
+        var errorStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Error, Background = theme.ExpandedBlockBackground });
+        var errorText = ExpandTabs(text);
+        var indent = new string(' ', Figures.ToolResultIndent.Length);
+        if (!isFirst)
+        {
+            // 续行缩进与折叠态一致（ToolResultIndent 5 列），仅底色不同
+            screen.WriteText(frame.Y, frame.X, indent, body, frame.Right);
+            screen.WriteText(frame.Y, frame.X + indent.Length, errorText, errorStyle, frame.Right);
+            return;
+        }
+        screen.WriteText(frame.Y, frame.X, Figures.ToolResultIndent, prefix, frame.Right);
+        screen.WriteText(frame.Y, frame.X + indent.Length, errorText, errorStyle, frame.Right);
+    }
+
     /// <summary>CoT 行内段渲染 — 有行内语法走段写（样式经 MapMarkdownStyle 映射后叠 Dim 基调：
     /// bold/italic 保持 dim、code permission 前景 + dim）；无语法纯文本 dim 单写（降级现行为）。</summary>
     private static void RenderThinkingInline(Screen screen, int row, int col, int right, Theme theme, string text, int dimStyleId)
+    {
+        RenderThinkingInline(screen, row, col, right, theme, text, dimStyleId, null);
+    }
+
+    /// <summary>CoT 行内段渲染（展开态重载）— 段样式额外叠展开块背景，避免覆写铺好的底色。</summary>
+    private static void RenderThinkingInline(Screen screen, int row, int col, int right, Theme theme, string text,
+        int dimStyleId, Color? expandedBackground)
     {
         var segments = InlineMarkdownParser.ParseLine(text);
         if (segments.Count == 0)
@@ -243,7 +305,12 @@ public static class MessageRenderer
 
         foreach (var segment in segments)
         {
-            var style = screen.Styles.GetOrAdd(MapMarkdownStyle(segment.Style, theme) with { Dim = true });
+            var segmentStyle = MapMarkdownStyle(segment.Style, theme) with { Dim = true };
+            if (expandedBackground is { } bg)
+            {
+                segmentStyle = segmentStyle with { Background = bg };
+            }
+            var style = screen.Styles.GetOrAdd(segmentStyle);
             col = screen.WriteText(row, col, segment.Text, style, right);
         }
     }
@@ -406,6 +473,27 @@ public static class MessageRenderer
     {
         var indent = new string(' ', Figures.ToolResultIndent.Length);
         screen.WriteText(frame.Y, frame.X, $"{indent}{ExpandTabs(line).TrimEnd('\r')}", 0, frame.Right);
+    }
+
+    /// <summary>展开块背景填充 — 与 RenderUser 满行灰底同构（先铺底、后写带背景样式的文字）。
+    /// 供工具输出 / CoT / 错误正文的 ctrl+o 展开态共用，使展开内容在消息流里一眼可辨。</summary>
+    internal static int ExpandedBlockFill(Screen screen, Rect frame, Theme theme)
+    {
+        var fill = screen.Styles.GetOrAdd(new TextStyle { Background = theme.ExpandedBlockBackground });
+        for (var col = frame.X; col < frame.Right; col++)
+        {
+            screen[frame.Y, col] = new Cell(new Rune(' '), fill, CellWidth.Default);
+        }
+        return screen.Styles.GetOrAdd(new TextStyle { Background = theme.ExpandedBlockBackground });
+    }
+
+    /// <summary>渲染工具输出「展开态」行 — 满行展开块背景 + 等宽缩进正文（ctrl+o 展开后调用，
+    /// 与折叠态 <see cref="RenderToolOutputLine"/> 的零背景形成视觉区分）。</summary>
+    public static void RenderExpandedToolOutputLine(Screen screen, Rect frame, Theme theme, string line)
+    {
+        var body = ExpandedBlockFill(screen, frame, theme);
+        var indent = new string(' ', Figures.ToolResultIndent.Length);
+        screen.WriteText(frame.Y, frame.X, $"{indent}{ExpandTabs(line).TrimEnd('\r')}", body, frame.Right);
     }
 
     /// <summary>

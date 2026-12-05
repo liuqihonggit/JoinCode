@@ -89,7 +89,7 @@ public sealed class MarkdownMessageItem(MarkdownDocument document, ICodeHighligh
         if (IsThinkingExpanded && thinkingContent is { Length: > 0 })
         {
             var lines = CountThinkingLines();
-            MessageRenderer.RenderThinkingContent(screen, frame with { Y = row, Height = lines }, theme, TruncateThinking());
+            MessageRenderer.RenderExpandedThinkingContent(screen, frame with { Y = row, Height = lines }, theme, TruncateThinking());
             row += lines;
         }
 

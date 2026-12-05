@@ -10,12 +10,20 @@ namespace NativeTui.Core.Repl;
 /// <param name="ScrollOffset">滚动行偏移（0-based — 行窗口首行索引）。</param>
 /// <param name="ViewportHeight">视口行数（终端行数扣除 footer 行）。</param>
 /// <param name="Footer">transcript footer 数据（标题+提示 / 搜索栏+徽章）。</param>
+/// <param name="Kinds">行种类（与 Lines 等长；null = 全部 Plain）。</param>
+/// <param name="Matches">搜索命中区间（行号指向 Lines 索引；null/空 = 无高亮）。</param>
 public sealed record TranscriptScreenData(
     IReadOnlyList<string> Lines,
     int ScrollOffset,
     int ViewportHeight,
-    TranscriptFooterState Footer)
+    TranscriptFooterState Footer,
+    IReadOnlyList<TranscriptLineKind>? Kinds = null,
+    IReadOnlyList<TranscriptMatch>? Matches = null)
 {
     /// <summary>内容总行数（窗口裁剪依据）。</summary>
     public int LineCount => Lines.Count;
+
+    /// <summary>指定行的种类（越界或未携带种类 = Plain — 渲染永不因缺种类抛异常）。</summary>
+    public TranscriptLineKind KindAt(int index) =>
+        Kinds is { } kinds && (uint)index < (uint)kinds.Count ? kinds[index] : TranscriptLineKind.Plain;
 }

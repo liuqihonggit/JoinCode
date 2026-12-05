@@ -100,7 +100,7 @@ public sealed class AssistantMessageItem(string text, int thinkingDurationMs = 0
 
         if (IsThinkingExpanded && thinkingContent is { Length: > 0 }) {
             var lines = CountThinkingLines();
-            MessageRenderer.RenderThinkingContent(screen, frame with { Y = row, Height = lines }, theme, TruncateThinking());
+            MessageRenderer.RenderExpandedThinkingContent(screen, frame with { Y = row, Height = lines }, theme, TruncateThinking());
             row += lines;
         }
 
@@ -442,7 +442,15 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
         var rendered = RenderedErrorRows;
         for (var i = 0; i < rendered; i++)
         {
-            MessageRenderer.RenderToolErrorLine(screen, RowFrame(frame, row), theme, _errorLines[i], i == 0);
+            if (IsExpanded)
+            {
+                // ctrl+o 展开态 — 错误正文同样套展开块背景
+                MessageRenderer.RenderExpandedToolErrorLine(screen, RowFrame(frame, row), theme, _errorLines[i], i == 0);
+            }
+            else
+            {
+                MessageRenderer.RenderToolErrorLine(screen, RowFrame(frame, row), theme, _errorLines[i], i == 0);
+            }
             row++;
         }
 
@@ -557,7 +565,19 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
             var i = start + offset;
             if (offset == 0 && start == 0 && DisplaySummary.Length == 0)
             {
-                MessageRenderer.RenderToolResult(screen, RowFrame(frame, row), theme, _outputLines[0].TrimEnd('\r'));
+                if (IsExpanded)
+                {
+                    MessageRenderer.RenderExpandedToolResult(screen, RowFrame(frame, row), theme, _outputLines[0].TrimEnd('\r'));
+                }
+                else
+                {
+                    MessageRenderer.RenderToolResult(screen, RowFrame(frame, row), theme, _outputLines[0].TrimEnd('\r'));
+                }
+            }
+            else if (IsExpanded)
+            {
+                // ctrl+o 展开态 — 满行展开块背景，与折叠态的零背景形成视觉区分（"分不清"修复）
+                MessageRenderer.RenderExpandedToolOutputLine(screen, RowFrame(frame, row), theme, _outputLines[i]);
             }
             else
             {

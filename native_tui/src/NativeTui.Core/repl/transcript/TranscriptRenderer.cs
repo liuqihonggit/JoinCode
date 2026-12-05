@@ -8,6 +8,16 @@ namespace NativeTui.Core.Repl;
 /// 查询激活（栏关）= 标题+提示 · n/N 跳转 + 右对齐徽章；
 /// 默认 = dim 标题+提示（TranscriptModeFooter 汉化文案）。
 /// 纯静态渲染 — 状态唯一来源是 TranscriptController（经 ReplShell 每帧投影）。
+/// <para>
+/// TASK175 版式修复 — 此前整屏清一色默认前景，工具结果、CoT、错误块与正文挤成一片"白纸"。
+/// 现在按 <see cref="TranscriptLineKind"/> 分区着色，与主屏视觉语言同构：
+/// 用户消息＝用户底色卡片、工具结果＝展开块底色卡片、每轮注入＝注入上下文底色（与工具结果不同档，
+/// 否则两万字提示词会把整屏染成一片）、错误块＝卡片+错误前景、
+/// 补丁＝diff 红绿满行、CoT 与元信息＝dim 弱化；搜索命中用反色+粗体（不依赖主题色，深浅色终端都可读）。
+/// 分区只靠底色/前景，不额外插入分隔行 —— transcript 行数必须保持"内容即行"，
+/// 逐消息横线既会让行数近乎翻倍、也违背快照"不塞空行"的既有不变量；
+/// 消息边界本来就有 ❯ / ● / ⎿ 前缀标识。
+/// </para>
 /// </summary>
 public static class TranscriptRenderer
 {
@@ -21,15 +31,22 @@ public static class TranscriptRenderer
     public static void Render(Screen screen, Theme theme, TranscriptScreenData data)
     {
         RenderHeader(screen, theme);
-        RenderLines(screen, data);
+        RenderLines(screen, theme, data);
         RenderFooter(screen, theme, data);
     }
 
-    /// <summary>首行红色提示 — 告知用户可 ESC 或 ↑ 退出。</summary>
+    /// <summary>首行红色提示 — 告知用户可 ESC 或 ↑ 退出（右对齐补一条 dim 浏览提示，避免只看到红色警告）。</summary>
     private static void RenderHeader(Screen screen, Theme theme)
     {
         var errorStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Error });
-        screen.WriteText(0, 0, "按 ESC 退出", errorStyle, screen.Cols);
+        var col = screen.WriteText(0, 0, "按 ESC 退出", errorStyle, screen.Cols);
+        var hint = $"{Figures.MiddotSeparator}全文转录{Figures.MiddotSeparator}/ 搜索";
+        var hintCol = screen.Cols - RuneWidth.OfText(hint);
+        if (hintCol > col + 1)
+        {
+            var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Foreground = theme.Subtle });
+            screen.WriteText(0, hintCol, hint, dim, screen.Cols);
+        }
     }
 
     /// <summary>帧尾光标位（inline 模式 — ReplShell frameEnd 消费）：
@@ -44,9 +61,11 @@ public static class TranscriptRenderer
         return new CursorPos(0, screenRows - 1);
     }
 
-    /// <summary>行窗口渲染 — 视口逐行写冻结行（首行被提示占用，从 row 1 开始；行索引超快照末尾即止；右缘裁剪走 rightBound）。</summary>
-    private static void RenderLines(Screen screen, TranscriptScreenData data)
+    /// <summary>行窗口渲染 — 视口逐行按种类着色写冻结行（首行被提示占用，从 row 1 开始；
+    /// 行索引超快照末尾即止；右缘裁剪走 rightBound）。命中索引在进入循环前按行聚合一次。</summary>
+    private static void RenderLines(Screen screen, Theme theme, TranscriptScreenData data)
     {
+        var matchesByLine = GroupMatchesByLine(data.Matches);
         for (var viewRow = 0; viewRow < data.ViewportHeight && viewRow + 1 < screen.Rows - FooterRows; viewRow++)
         {
             var lineIndex = data.ScrollOffset + viewRow;
@@ -55,8 +74,142 @@ public static class TranscriptRenderer
                 return;
             }
 
-            screen.WriteText(viewRow + 1, 0, data.Lines[lineIndex], 0, screen.Cols);
+            RenderLine(
+                screen,
+                theme,
+                viewRow + 1,
+                data.Lines[lineIndex],
+                data.KindAt(lineIndex),
+                matchesByLine.GetValueOrDefault(lineIndex));
         }
+    }
+
+    /// <summary>单行渲染 — 先判定种类底色并满行铺底，再写文本（文本样式自带同底色，
+    /// 否则逐字写入会用"无底色"覆盖刚铺好的块，真机表现为块里透出黑条）。</summary>
+    private static void RenderLine(
+        Screen screen,
+        Theme theme,
+        int row,
+        string text,
+        TranscriptLineKind kind,
+        List<TranscriptMatch>? matches)
+    {
+        var style = StyleFor(theme, kind);
+        if (style.Background != Color.Default)
+        {
+            FillRow(screen, row, style.Background);
+        }
+
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        WriteWithMatches(screen, row, text, style, matches);
+    }
+
+    /// <summary>满行铺底（与主屏 RenderUser 灰底、diff 红绿条同构的"卡片"底板）。</summary>
+    private static void FillRow(Screen screen, int row, Color background)
+    {
+        var fill = screen.Styles.GetOrAdd(new TextStyle { Background = background });
+        screen.WriteText(row, 0, new string(' ', screen.Cols), fill, screen.Cols);
+    }
+
+    /// <summary>行种类 → 文本样式（底色 + 前景 + 弱化）。工具结果与每轮注入共用展开块底色，
+    /// 与主屏消息流内展开块的视觉语汇保持一致。</summary>
+    private static TextStyle StyleFor(Theme theme, TranscriptLineKind kind) => kind switch
+    {
+        TranscriptLineKind.User => new TextStyle { Background = theme.UserMessageBackground },
+        TranscriptLineKind.ToolResult => new TextStyle { Background = theme.ExpandedBlockBackground },
+        TranscriptLineKind.Prompt => new TextStyle { Background = theme.PromptContextBackground },
+        TranscriptLineKind.ToolError => new TextStyle
+        {
+            Background = theme.ExpandedBlockBackground,
+            Foreground = theme.Error,
+        },
+        TranscriptLineKind.DiffAdded => new TextStyle { Background = theme.DiffAdded },
+        TranscriptLineKind.DiffRemoved => new TextStyle { Background = theme.DiffRemoved },
+        TranscriptLineKind.DiffContext => new TextStyle { Dim = true },
+        TranscriptLineKind.Thinking => new TextStyle { Dim = true },
+        TranscriptLineKind.Meta => new TextStyle { Dim = true },
+        _ => TextStyle.Default,
+    };
+
+    /// <summary>按命中区间切写一行 — 未命中段用行样式，命中段用反色+粗体（theme 无关，
+    /// 深色/浅色终端都可读）；列号是字符索引（与搜索状态同一口径），写入位置由 WriteText 回传，
+    /// CJK 双宽/跳过制表符都不会错位。</summary>
+    private static void WriteWithMatches(
+        Screen screen,
+        int row,
+        string text,
+        TextStyle style,
+        List<TranscriptMatch>? matches)
+    {
+        var baseId = screen.Styles.GetOrAdd(style);
+        if (matches is not { Count: > 0 })
+        {
+            screen.WriteText(row, 0, text, baseId, screen.Cols);
+            return;
+        }
+
+        var highlightId = screen.Styles.GetOrAdd(style with { Inverse = true, Bold = true });
+        var cursor = 0;
+        var col = 0;
+        foreach (var match in matches)
+        {
+            var start = Math.Clamp(match.Column, 0, text.Length);
+            if (start < cursor || start >= text.Length)
+            {
+                continue;
+            }
+
+            var length = Math.Clamp(match.Length, 0, text.Length - start);
+            if (length == 0)
+            {
+                continue;
+            }
+
+            if (start > cursor)
+            {
+                col = screen.WriteText(row, col, text.AsSpan(cursor, start - cursor), baseId, screen.Cols);
+            }
+
+            col = screen.WriteText(row, col, text.AsSpan(start, length), highlightId, screen.Cols);
+            cursor = start + length;
+        }
+
+        if (cursor < text.Length)
+        {
+            screen.WriteText(row, col, text.AsSpan(cursor), baseId, screen.Cols);
+        }
+    }
+
+    /// <summary>命中按行聚合（行号 → 按列升序的命中序列）；空输入返回空字典，渲染零开销。</summary>
+    private static Dictionary<int, List<TranscriptMatch>> GroupMatchesByLine(IReadOnlyList<TranscriptMatch>? matches)
+    {
+        var grouped = new Dictionary<int, List<TranscriptMatch>>();
+        if (matches is not { Count: > 0 })
+        {
+            return grouped;
+        }
+
+        foreach (var match in matches)
+        {
+            if (!grouped.TryGetValue(match.LineIndex, out var list))
+            {
+                list = [];
+                grouped[match.LineIndex] = list;
+            }
+
+            list.Add(match);
+        }
+
+        foreach (var list in grouped.Values)
+        {
+            list.Sort(static (left, right) => left.Column.CompareTo(right.Column));
+        }
+
+        return grouped;
     }
 
     /// <summary>footer 行渲染（屏底 1 行）— 搜索栏 / 查询激活带徽章 / 默认标题+提示 三形态。</summary>

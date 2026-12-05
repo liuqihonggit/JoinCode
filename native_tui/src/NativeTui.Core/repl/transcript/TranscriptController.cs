@@ -110,12 +110,16 @@ public sealed class TranscriptController
         SearchCount = Search.Count,
     };
 
-    /// <summary>进入 — 拍摄冻结快照（防御拷贝隔离 live 原地变更）、滚到底部、通知 verbose 开。</summary>
+    /// <summary>进入 — 拍摄冻结快照（防御拷贝隔离 live 原地变更）、滚到底部、通知 verbose 开。
+    /// TASK175 — 行种类与文本一起拷贝，渲染才有分区着色的依据（旧 provider 不给种类则全 Plain）。</summary>
     private void EnterTranscript()
     {
         IsActive = true;
         var live = _snapshotProvider();
-        Snapshot = new TranscriptSnapshot([.. live.Lines], live.StreamingLength);
+        Snapshot = new TranscriptSnapshot(
+            [.. live.Lines],
+            live.StreamingLength,
+            live.Kinds is { Count: > 0 } kinds ? [.. kinds] : null);
         UptimeMs = 0;
         ScrollTo(MaxScrollOffset);
         _onVerboseChanged(true);
@@ -123,7 +127,9 @@ public sealed class TranscriptController
 
     /// <summary>按新宽度重折冻结行（TASK106 — 窗口变窄时快照行仍是旧宽，重折保证不被右缘裁掉）。
     /// 只重排已有行（不重拍 provider — 保持「进入时冻结」语义，不把后续消息拉进来）；
-    /// 折行只会让行数变多，滚动偏移按新上界夹紧。</summary>
+    /// 折行只会让行数变多，滚动偏移按新上界夹紧。
+    /// TASK175 — 折出的子行继承母行种类（否则重折后整屏掉回无色），
+    /// 且行号已被重排，搜索命中必须按新行重扫（否则高亮错行）。</summary>
     public void Rewrap(int width)
     {
         if (!IsActive || Snapshot is not { } snapshot || width <= 0)
@@ -132,13 +138,20 @@ public sealed class TranscriptController
         }
 
         var wrapped = new List<string>(snapshot.Lines.Count);
-        foreach (var line in snapshot.Lines)
+        var kinds = new List<TranscriptLineKind>(snapshot.Lines.Count);
+        for (var index = 0; index < snapshot.Lines.Count; index++)
         {
-            wrapped.AddRange(TranscriptLines.Wrap(line, width));
+            var kind = snapshot.KindAt(index);
+            foreach (var piece in TranscriptLines.Wrap(snapshot.Lines[index], width))
+            {
+                wrapped.Add(piece);
+                kinds.Add(kind);
+            }
         }
 
-        Snapshot = new TranscriptSnapshot(wrapped, snapshot.StreamingLength);
+        Snapshot = new TranscriptSnapshot(wrapped, snapshot.StreamingLength, kinds);
         ScrollOffset = Math.Clamp(ScrollOffset, 0, MaxScrollOffset);
+        Search.RefreshMatches();
     }
 
     /// <summary>退出 — 丢弃快照（恢复 live）、重置搜索（匹配绑定冻结行号，快照丢弃后必须清空防止错位）、复位滚动与时长、通知 verbose 关。</summary>

@@ -18,9 +18,8 @@ public sealed class GuardianJournalIntegrationTests {
 
         Assert.True(result.IsLoopDetected);
 
-        await Task.Delay(200);
-
-        Assert.True(journal.WindowCount >= 2);
+        await WaitUntilAsync(() => journal.WindowCount >= 2, TimeSpan.FromSeconds(5));
+        Assert.True(journal.WindowCount >= 2, "后台 Actor 应在超时前把异常写入窗口");
     }
 
     [Fact]
@@ -53,8 +52,8 @@ public sealed class GuardianJournalIntegrationTests {
         var actual = result ?? throw new InvalidOperationException("应检测到信息熵减循环");
         Assert.Contains("信息熵减", actual.Reason);
 
-        await Task.Delay(200);
-        Assert.True(journal.WindowCount >= 4);
+        await WaitUntilAsync(() => journal.WindowCount >= 4, TimeSpan.FromSeconds(5));
+        Assert.True(journal.WindowCount >= 4, "每次文本熵减判定都应有一条异常写入窗口");
     }
 
     [Fact]
@@ -86,8 +85,8 @@ public sealed class GuardianJournalIntegrationTests {
         Assert.True(detected);
         Assert.NotNull(result);
 
-        await Task.Delay(200);
-        Assert.True(journal.WindowCount >= 2);
+        await WaitUntilAsync(() => journal.WindowCount >= 2, TimeSpan.FromSeconds(5));
+        Assert.True(journal.WindowCount >= 2, "工具调用循环判定应写入窗口");
     }
 
     [Fact]
@@ -108,7 +107,7 @@ public sealed class GuardianJournalIntegrationTests {
 
         guardian.Reset();
 
-        await Task.Delay(100);
+        await WaitUntilAsync(() => journal.WindowCount == 0, TimeSpan.FromSeconds(5));
         Assert.Equal(0, journal.WindowCount);
 
         var shortText = "短文本";
@@ -161,8 +160,17 @@ public sealed class GuardianJournalIntegrationTests {
         var text2 = text1 + string.Concat(Enumerable.Repeat(pattern, 3));
         guardian.Detect(text2);
 
-        await Task.Delay(300);
+        await WaitUntilAsync(() => journal.WindowCount >= 4, TimeSpan.FromSeconds(5));
 
         Assert.True(journal.WindowCount >= 4);
+    }
+
+    /// <summary>
+    /// 等待异步 Actor 的后台消费推进到目标状态 — 固定 Delay 在 CI 负载下会偶发不足。
+    /// </summary>
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout) {
+        var deadline = DateTime.UtcNow + timeout;
+        while (!condition() && DateTime.UtcNow < deadline)
+            await Task.Delay(20);
     }
 }

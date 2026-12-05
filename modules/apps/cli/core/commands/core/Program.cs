@@ -1146,15 +1146,34 @@ class Program {
         // 并行复制：这堆文件是 400+ 个小文件（合计 200MB），串行 File.Copy 的时间几乎全花在
         // 逐文件的 open/close/安全描述符检查上，而不是搬字节。PLINQ 能把这段摊到多核
         // （JCC6009 要求链式写法，不用 Parallel.For）。
+        //
+        // 增量物化：每次构建后指纹都变（DLL 最大写入时间变了），若整目录重拷要 10s+。
+        // 但 `dotnet build` 只覆盖真正变了的文件，未变文件的大小与写入时间完全一致，
+        // 可直接从上一份稳定副本建硬链接（同卷、零字节搬运），只真正复制变化的文件。
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var previousCopies = FindPreviousHubCopies(targetDir);
+        var linked = 0;
+        var copied = 0;
         var files = Directory.GetFiles(sourceDir, "*", SearchOption.TopDirectoryOnly);
         files
             .AsParallel()
             .WithDegreeOfParallelism(Math.Max(2, Environment.ProcessorCount))
             .ForAll(file => {
-                var dest = Path.Combine(targetDir, Path.GetFileName(file));
-                if (!File.Exists(dest))
-                    File.Copy(file, dest, overwrite: false);
+                var name = Path.GetFileName(file);
+                var dest = Path.Combine(targetDir, name);
+                if (File.Exists(dest))
+                    return;
+
+                if (previousCopies.Count > 0 && TryLinkUnchangedFile(previousCopies, name, file, dest)) {
+                    Interlocked.Increment(ref linked);
+                    return;
+                }
+
+                File.Copy(file, dest, overwrite: false);
+                Interlocked.Increment(ref copied);
             });
+
+        Diag.WriteLine($"[HUB] 物化耗时 {stopwatch.ElapsedMilliseconds}ms（硬链接 {linked} / 复制 {copied}）");
 
         Diag.WriteLine($"[HUB] 已固化 hub 副本: {targetDir}（{files.Length} 个文件）");
 
@@ -1168,6 +1187,13 @@ class Program {
             if (string.Equals(stale, targetDir, StringComparison.OrdinalIgnoreCase))
                 continue;
 
+            // 递归删除遇到被占用的文件会「删一半再抛异常」，把正在运行的旧 hub 拆坏。
+            // 先判占用，整目录跳过；下次没进程用它时再清。
+            if (IsHubCopyInUse(stale)) {
+                Diag.WriteLine($"[HUB] 旧副本仍被进程占用，跳过删除 {stale}");
+                continue;
+            }
+
             try {
                 Directory.Delete(stale, recursive: true);
             } catch (IOException ex) {
@@ -1176,6 +1202,83 @@ class Program {
                 Diag.WriteLine($"[HUB] 旧副本无权限删除，跳过 {stale}: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>
+    /// 判断某份稳定副本是否正被 jcchub 进程使用（以进程主模块路径落在该目录为准）。
+    /// </summary>
+    private static bool IsHubCopyInUse(string dir) {
+        var prefix = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        foreach (var process in Process.GetProcessesByName("jcchub")) {
+            using (process) {
+                try {
+                    var path = process.MainModule?.FileName;
+                    if (path is not null
+                        && Path.GetFullPath(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                } catch (Exception ex) {
+                    Diag.WriteLine($"[HUB] 读取进程主模块失败: {ex.Message}");
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Win32 硬链接 — .NET 未提供托管 API；同卷建链接只花元数据时间，不搬字节。
+    /// </summary>
+    [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool CreateHardLink(string newFileName, string existingFileName, IntPtr securityAttributes);
+
+    /// <summary>
+    /// 找同一父目录下的其它稳定副本 — 作为增量物化的硬链接来源，按最近写入倒序。
+    /// <para>
+    /// 要遍历全部候选而不是只取最新一个：正在被旧 hub 使用的副本可能不完整
+    /// （历史上被递归删除删掉过一部分），逐文件回退才能拿到真正的未变文件。
+    /// </para>
+    /// </summary>
+    private static List<string> FindPreviousHubCopies(string targetDir) {
+        var root = Path.GetDirectoryName(targetDir);
+        if (root is null)
+            return [];
+
+        return Directory.EnumerateDirectories(root)
+            .Where(dir => !string.Equals(dir, targetDir, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(dir => new DirectoryInfo(dir).LastWriteTimeUtc)
+            .ToList();
+    }
+
+    /// <summary>
+    /// 源文件与上一份副本逐字节一致时，用硬链接代替复制（同卷、零搬运）。
+    /// <para>
+    /// 判定只用「大小 + 最后写入时间」：`dotnet build` 对未变文件不重写，这两个值保持原样；
+    /// 一旦该文件被重新编译，写入时间必然变化，退回真实复制。建立硬链接失败（跨卷/权限/文件被独占）
+    /// 时返回 false，由调用方回退到 <see cref="File.Copy(string, string, bool)"/>，不影响正确性。
+    /// </para>
+    /// </summary>
+    private static bool TryLinkUnchangedFile(
+        IReadOnlyList<string> previousDirs, string name, string sourceFile, string destFile) {
+        var source = new FileInfo(sourceFile);
+        foreach (var previousDir in previousDirs) {
+            var previousFile = Path.Combine(previousDir, name);
+            try {
+                var previous = new FileInfo(previousFile);
+                if (!previous.Exists
+                    || previous.Length != source.Length
+                    || previous.LastWriteTimeUtc != source.LastWriteTimeUtc)
+                    continue;
+
+                if (CreateHardLink(destFile, previousFile, IntPtr.Zero))
+                    return true;
+
+                Diag.WriteLine($"[HUB] 硬链接失败 {name}: Win32={Marshal.GetLastWin32Error()}");
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException) {
+                Diag.WriteLine($"[HUB] 硬链接失败 {name}: {ex.Message}");
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

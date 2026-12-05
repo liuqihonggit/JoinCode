@@ -160,6 +160,8 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.p
    `%LOCALAPPDATA%\jcc\hub\{指纹}\` 并复制 461 个文件 / 203.5MB（实测目录创建时刻 = 首跑时刻），
    叠加冷 JIT 后为 33.08s；第 2–10 次稳定 2.4–4.9s。属开发期一次性成本，不在验收 60s 内失败，
    不要再去改 drain 预算。
+   **已修（2026-12-05，§十）**：改为「未变文件建硬链接、只复制变化文件」，物化 1098ms → **52ms**
+   （硬链接 457 / 复制 4），首跑 26.8s → **5.3s**。同时修掉「递归删除被占用副本会删一半」的隐患。
 
 ## 八、待确认/遗留
 
@@ -182,4 +184,13 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.p
 | 保留手写 | `TransportMode` 分支（宿主参数）、韧性层（构造参数）、浏览器自动化（反向判定），原因见 ADR 0184 §3 |
 | 台账 | 仍 84 处（`AddEnvSwitch` 不计入该口径）；收益是清单可读与运行期分支单一化 |
 | 目录/分类 | `services` 889 → 897；`typed` 基线 1017 → 1025（`--write`） |
-| 验收 | `Build-AllDomains` 全部通过；`jcc -p hi` 默认与 `JCC_FILE_SYSTEM_MODE=InMemory` 均 exit=10 且无解析失败；`Verify-PartCatalog` 897；`Composition.Tests` 1197、`Pipelines.Tests` 84；`Run-Acceptance.ps1 -NoGif` 默认 60s 得 `PASS=42` |
+| 验收 | `Build-AllDomains` 全部通过；`jcc -p hi` 默认与 `JCC_FILE_SYSTEM_MODE=InMemory` 均 exit=10 且无解析失败；`Verify-PartCatalog` 897；`Composition.Tests` 1205、`Pipelines.Tests` 84；`Run-Acceptance.ps1 -NoGif` 默认 60s 得 `PASS=42` |
+
+## 十、收尾：清掉剩余遗留（2026-12-05）
+
+| 项 | 处理 | 验证 |
+|---|---|---|
+| `envSwitch` + `scenarios:` 是未执行的死路径 | 生成器直接报 `JCC4036`（场景条目只进场景入口，与完整宿主互斥），删除生成端场景分支；ADR 0184 同步 | 全仓编译通过 |
+| `INotificationService` / `ITaskService` 的命中分支未验 | `Composition.Tests` 新增 3 个契约测试，走生成器产出的真实 `AddJoinCodeCompositionAutoRegisteredServices`，分别断言 Console 命中、默认回落、Memory 命中 | `ManifestEnvSwitch` 3/3 通过 |
+| 同类「固定 `Task.Delay` 后断言」 | 临时脚本扫出 176 处，逐条看语义：绝大多数是「延迟后断言未发生」的负向用例。实际有竞态的是异步 Actor 消费的正向断言，已改 7 处（`GuardianJournalIntegrationTests` 5 + `LoopDiagnosticJournalAdvancedTests` 2）为轮询等待 | 两个测试类连跑 2 轮 14/14 |
+| 首跑 33s | 见 §七 第 8 条：增量物化 + 占用判定 | 物化 52ms；`jcc -p hi` 5.3s；exit=10 |

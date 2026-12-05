@@ -383,6 +383,7 @@
 ### 功能验收（主要验证方式，非 mock 操作）
 
 > ADR: [0080](docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) — 详见 ADR 文档（含验收标准、推荐配置[架构选型/效率/编译]）用户说了`测试`等等关键字眼,必须要提示用户是否执行这个操作.
+> ADR: [0185](docs/implemented/adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md) — 纵深防御验收总纲：真机 exe + 超时/退出码断言、开关早退攻击、时间回拨、mock 异常流、数据/格式一致性、GIF 全程录制、computer use 实操、按工程类型检索验收方案
 
 **验证优先于测试**：功能是否可用，以真机运行后的输出符合预期为准，不以测试文件数量或覆盖率为准。
 
@@ -399,6 +400,9 @@
 | 打点取证 | `JCC_DEBUGLOG=1` + `Diag.WriteLine("[TAG]")` | 链路是否命中、容错/特殊字符路径 |
 | MockServer 联合 | `DeepSeek.MockServer --config <json> --port 18086`（见 ADR 0077） | LLM 请求/响应、流式协议 |
 | 门禁脚本 | `non_deliverables_tools/scripts/Verify-*.ps1/py` | 静态约束、注册覆盖、文件 IO 单一入口 |
+| 验收基座脚本 | `non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1`（ADR 0185） | 超时/退出码/开关早退/时间回拨/mock 异常流 |
+| 过程录制 | `non_deliverables_tools/scripts/acceptance/Record-RunGif.ps1`（FFmpeg 或抓帧） | 交互类交付的动作连贯证据 |
+| 桌面实操 | computer use 工具 | GUI / 桌面交互验收 |
 
 运行本地验证脚本属于自动执行权限，不需要询问。
 

@@ -19,6 +19,8 @@
     只跑这些 suite（按文件名去扩展名，如 Test-Lifecycle）。默认全跑，改动域明确时用它把验收压到十几秒。
 .PARAMETER NoGif
     跳过 Record-RunGif（约 8 秒的演示录制，改代码路径时不产生价值）。
+.PARAMETER WithTui
+    追加真机 TUI 套件 Test-TuiTranscriptPage（开窗口 + 抢前台 + 采屏，默认关闭）。
 .PARAMETER SuiteTimeoutSec
     单个 suite 的硬超时。
 #>
@@ -29,6 +31,7 @@ param(
     [string[]]$Cases = @(),
     [string[]]$Suites = @(),
     [switch]$NoGif,
+    [switch]$WithTui,
     [int]$SuiteTimeoutSec = 900
 )
 $ErrorActionPreference = "Stop"
@@ -52,6 +55,9 @@ $suiteList = @(
 
 $allCases = [System.Collections.Generic.List[object]]::new()
 if ($NoGif) { $suiteList = @($suiteList | Where-Object { $_ -ne "Record-RunGif.ps1" }) }
+# TASK175 — 真机 TUI 套件要开窗口 + 抢前台 + 采屏，默认不跑（CI/无人值守会被前台窗口干扰）；
+# 改 TUI 渲染/键鼠路径时加 -WithTui 让它进汇总。
+if ($WithTui) { $suiteList += "Test-TuiTranscriptPage.ps1" }
 if ($Suites.Count -gt 0) {
     $requested = @($Suites | ForEach-Object { if ($_.EndsWith(".ps1")) { $_ } else { "$_.ps1" } })
     $unknown = @($requested | Where-Object { $suiteList -notcontains $_ })

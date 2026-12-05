@@ -33,15 +33,34 @@ function Invoke-CapabilityCase {
         [hashtable]$Environment = @{},
         [int[]]$ExpectedExitCodes = @(10),
         [string[]]$Needles = @(),
-        [string[]]$Absent = @()
+        [string[]]$Absent = @(),
+        [switch]$AllowDtotPrecheckShortCircuit
     )
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $probe = Invoke-AcceptanceProbe -Exe $Exe -Arguments $Arguments -Environment $Environment `
-        -TimeoutSec $TimeoutSec -ExpectedExitCodes $ExpectedExitCodes -Name $CaseId.ToLowerInvariant()
+    $probeArgs = @{
+        Exe = $Exe
+        Arguments = $Arguments
+        Environment = $Environment
+        TimeoutSec = $TimeoutSec
+        ExpectedExitCodes = $ExpectedExitCodes
+        Name = $CaseId.ToLowerInvariant()
+    }
+    # D-ToT 前置检查是确定性的短路路径：命中「已有实现痕迹」时不会调用模型，
+    # 退出码 0 与「无凭据 exit=10」等价。仅对显式声明该语义的 case 放宽。
+    if ($AllowDtotPrecheckShortCircuit) {
+        $probeArgs.ExpectedExitCodes = @(0) + $ExpectedExitCodes
+    }
+    $probe = Invoke-AcceptanceProbe @probeArgs
     $sw.Stop()
     $text = (Get-ProbeStdOut $probe) + "`n" + (Get-ProbeStdErr $probe)
     $ok = [bool]$probe.pass
     $detail = "exit=$($probe.exitCode) expect=$($probe.expected)"
+    $hasPrecheckEvidence = $text.IndexOf('[D-ToT 前置检查]', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+    if ($AllowDtotPrecheckShortCircuit -and $probe.exitCode -eq 0 -and -not $hasPrecheckEvidence) {
+        # exit=0 只允许来自 D-ToT 前置检查的确定性短路；否则就是意外成功，按失败处理。
+        $ok = $false
+        $detail += '; exit=0 但缺少 [D-ToT 前置检查] 证据'
+    }
     foreach ($needle in $Needles) {
         if ($text.IndexOf($needle, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
             $ok = $false
@@ -72,7 +91,7 @@ excludes:
 $debug = @{ JCC_DEBUGLOG = '1' }
 
 # ── 1. 默认 profile 对账 ──
-Invoke-CapabilityCase -CaseId 'P4-CAPS-DEFAULT' -Environment $debug `
+Invoke-CapabilityCase -CaseId 'P4-CAPS-DEFAULT' -Environment $debug -AllowDtotPrecheckShortCircuit `
     -Needles @('[CAPS-MANIFEST] capabilities=7', '[CAPS-MANIFEST] plugins=6',
                '[CAPS-PLUGIN] dream=loaded', '[CAPS-PLUGIN] code-index=loaded',
                '[CAPS] todo=on')

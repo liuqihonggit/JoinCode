@@ -168,7 +168,7 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.p
 - 批次⑧已通过 PR #866 squash 合并（CI 22 绿）；批次⑨基于用户 rebase 后的 `main`（含 #867/#868）。
 - 台账、ADR 0182 §6/§8、ADR 0183、ADR 0184 已更新到批次⑨（数值与证据见第四节、各自 §6）。
 - 已澄清：所谓「30s drain 竞态」不成立，首跑 33s 是 hub 物化 + 冷启动（§七 第 8 条）。
-- 剩余 84 处手写注册里，可继续收口的只剩「捕获宿主参数 / 构造副作用 / 子系统自有入口」，
+- 剩余 **82** 处手写注册里，可继续收口的只剩「捕获宿主参数 / 构造副作用 / 子系统自有入口」，
   按 ADR 0183 的「不迁边界」保留，不再逐批迁移。
 
 ## 九、批次⑨：`envSwitch:` 进清单（2026-12-05）
@@ -194,3 +194,4 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.p
 | `INotificationService` / `ITaskService` 的命中分支未验 | `Composition.Tests` 新增 3 个契约测试，走生成器产出的真实 `AddJoinCodeCompositionAutoRegisteredServices`，分别断言 Console 命中、默认回落、Memory 命中 | `ManifestEnvSwitch` 3/3 通过 |
 | 同类「固定 `Task.Delay` 后断言」 | 临时脚本扫出 176 处，逐条看语义：绝大多数是「延迟后断言未发生」的负向用例。实际有竞态的是异步 Actor 消费的正向断言，已改 7 处（`GuardianJournalIntegrationTests` 5 + `LoopDiagnosticJournalAdvancedTests` 2）为轮询等待 | 两个测试类连跑 2 轮 14/14 |
 | 首跑 33s | 见 §七 第 8 条：增量物化 + 占用判定 | 物化 52ms；`jcc -p hi` 5.3s；exit=10 |
+| `TransportMode` 2 处 | 查调用方：`AddTransportServices` / `AddStdioTransport` / `AddSseTransport` / `AddAllTransports` 全仓零调用，不是宿主参数分支而是死扩展。删除生产端与测试端重复定义（两文件归档 `.xxx`），4 处 `GlobalUsings` 同步移除；`IAgentTransport` 两个实现保留 | 台账 84 → 82；全仓编译通过；`Transport.Impl.Tests` 218 通过；`jcc -p hi` exit=10；验收 PASS=42 |

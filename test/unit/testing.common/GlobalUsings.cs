@@ -8,7 +8,6 @@ global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Transport;
 global using JoinCode.BclBridge;
 global using JoinCode.Transport;
-global using JoinCode.Transport.DependencyInjection;
 global using Microsoft.Extensions.DependencyInjection;
 global using System.IO.Pipes;
 global using System.Text;

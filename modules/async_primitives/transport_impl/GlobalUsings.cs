@@ -7,7 +7,6 @@ global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Network;
 global using JoinCode.Abstractions.Transport;
 global using JoinCode.Abstractions.Utils;
-global using JoinCode.Transport.DependencyInjection;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;
 global using System;

@@ -9,10 +9,13 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 84
+total: 82
 updated: "2026-12-05"
 
 reason: |
+  82 处（84 减「删除未被调用的 transport DI 扩展」2 处 ——
+  AddTransportServices 按 TransportMode 选实现的 switch 全仓零调用（生产与测试都没有），
+  连同测试端重复定义一并归档；IAgentTransport 两个实现类保留，仍被直接构造使用）。
   84 处（92 减 ADR 0183 批次⑧：装配层只依赖容器的 lambda 8 处迁入 di.yaml ——
   IOptions<QueryEngineConfig> / ReadOnlyCommandProbe / NodeProfileResolver / INodeRegistry /
   LlmProviderDeclaration / AgentRoleDeclaration / ChatContextOptions / IChatPreprocessor，
@@ -54,9 +57,8 @@ reason: |
   - 运行期按环境变量选实现（AddEnvSwitch）、捕获宿主参数、构造后还需 Start/订阅副作用的工厂，
     仍保留手写。
 
-  剩余构成（2026-12-05 复核，84 处）:
+  剩余构成（2026-12-05 复核，82 处）:
   - 工厂委托 / 实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）：命令式语义，保留；
-  - transport_impl 运行期条件分支（按 TransportMode 选实现）：场景标签粒度是「容器」不是「运行模式」；
   - 测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）：自建容器。
 
 buckets:
@@ -73,5 +75,5 @@ buckets:
     count: 10
     reason: 子系统自有 DI 入口（含独立 pipeline app 自建容器）；AutoDreamConfig 已由 dream.yaml 的 dream-core 场景工厂零件声明（ADR 0183）
   - owner: 其余文件
-    count: 27
+    count: 25
     reason: 见 Scan-ManualServiceRegistrations.py --json 的逐文件明细

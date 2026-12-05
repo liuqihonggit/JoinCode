@@ -123,7 +123,6 @@ global using JoinCode.Reasoning.State;
 global using JoinCode.Scheduling.DependencyInjection;
 global using JoinCode.Transport;
 global using JoinCode.Transport.Bridge;
-global using JoinCode.Transport.DependencyInjection;
 global using JoinCode.Vault.DependencyInjection;
 global using McpClient;
 global using McpToolDispatch;

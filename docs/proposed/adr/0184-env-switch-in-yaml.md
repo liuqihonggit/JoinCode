@@ -89,8 +89,9 @@ ADR 0182/0183 把「怎么造」全部收进 YAML 之后，仍有一类装配留
 
 不迁边界：
 
-- `TransportMode` 分支（`transport_impl/dependency_injection/ServiceRegistration.cs`）：键是宿主传入的构造参数，
-  不是环境变量，无法用 `envSwitch:` 表达。
+- ~~`TransportMode` 分支（`transport_impl/dependency_injection/ServiceRegistration.cs`）~~：
+  原本判定为「键是宿主传入的构造参数」。2026-12-05 复核发现该扩展全仓零调用（生产与测试都没有），
+  已作为死代码归档，不再属于不迁边界。
 - 韧性层开关（`JCC_RESILIENCE_ENABLED` 影响构造参数而非实现类型）与浏览器自动化
   （`≠Puppeteer` 的反向判定 + 无默认注册）：`envSwitch:` 的「等于命中值」语义表达不了，继续手写。
 - 测试宿主里直接调用 `AddEnvSwitch` 的用例（验证机制本身，保留 API）。

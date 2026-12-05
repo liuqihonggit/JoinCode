@@ -38,7 +38,8 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
         }
 
         await Task.WhenAll(tasks);
-        await Task.Delay(300);
+        // 固定 Delay 在 CI 负载下会偶发不足（实测 300ms 后窗口仍未消费出条目），改为等后台 Actor 推进。
+        await WaitUntilAsync(() => journal.WindowCount > 0, TimeSpan.FromSeconds(5));
 
         Assert.True(journal.WindowCount <= 100);
         Assert.True(journal.WindowCount > 0);

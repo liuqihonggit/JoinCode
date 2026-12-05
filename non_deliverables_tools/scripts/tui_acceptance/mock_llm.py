@@ -4,7 +4,7 @@
 真实 LLM 时序不可控；本端点用 MOCK_SLOW 人为制造活动窗口，并提供固定工具往返。
 
 用法: python mock_llm.py <port> [scenario]
-scenario: rich（默认，Markdown 全家桶 + 一次工具调用往返）| plain
+scenario: rich（默认，Markdown 全家桶 + 一次工具调用往返）| plain | diff（read → edit，产出 structuredPatch）
 环境变量：MOCK_SLOW=秒数（工具结果后停顿，供键鼠操作）；JCC_TUI_WORK=产物目录（默认工程根/.xxx/tui）。
 所有请求落到 <JCC_TUI_WORK>/mock-requests.jsonl（不含 authorization 头）。
 退出码：正常为长驻服务；被停止时由调用方记录清理结果（详见 TASK175 文档）。
@@ -75,10 +75,17 @@ def ck(delta, finish=None):
             "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
 
 
+def called_count(messages, name):
+    """历史上模型已调用过几次名为 name 的工具。
+    用工具名而不是轮次数判定进度：diff 场景要先 read（写前读校验）再 edit，
+    轮次取决于引擎是否把 read 结果合并下发，按名字数才稳。"""
+    return sum(1 for m in messages if m.get("role") == "assistant"
+               for c in (m.get("tool_calls") or []) if c.get("function", {}).get("name") == name)
+
+
 def gate_count(messages):
     """历史上模型已调用过几次 round_gate。"""
-    return sum(1 for m in messages if m.get("role") == "assistant"
-               for c in (m.get("tool_calls") or []) if c.get("function", {}).get("name") == "round_gate")
+    return called_count(messages, "round_gate")
 
 
 def gate_call(cid, args):
@@ -88,12 +95,48 @@ def gate_call(cid, args):
             sse(ck({}, "tool_calls"))]
 
 
+def tool_call(cid, name, args):
+    """通用工具调用分块：先声明 name（arguments 为空），再补 arguments，最后收尾。"""
+    return [sse(ck({"tool_calls": [{"index": 0, "id": cid, "type": "function",
+                                    "function": {"name": name, "arguments": ""}}]})),
+            sse(ck({"tool_calls": [{"index": 0, "function": {"arguments": json.dumps(args, ensure_ascii=False)}}]})),
+            sse(ck({}, "tool_calls"))]
+
+
+DIFF_MD = """读到了 `notes.txt`，现在做一处替换：
+
+- 把首行改写为 diff 探针行
+- 保留其余内容作为上下文行
+"""
+
+DIFF_DONE = """已修改 `notes.txt`，上方补丁块里的绿行是新增、红行是删除。
+
+完成。
+"""
+
+# diff 场景的编辑参数：old_string 必须与夹具首行完全一致（WriteBeforeRead 已由上一轮 read 满足）。
+# new_string 故意只改一行 + 增一行，让 patch 同时含「删除行 / 新增行 / 上下文行」三种 kind。
+DIFF_OLD = "hello from notes"
+DIFF_NEW = "hello from DIFF patch\nadded by mock edit"
+
+
 def plan_for(messages, stream):
     """返回 (content_type, [分块负载列表])。"""
     has_tool_result = any(m.get("role") == "tool" for m in messages)
     gates = gate_count(messages)
+    reads = called_count(messages, "read")
+    edits = called_count(messages, "edit")
     slow = float(os.environ.get("MOCK_SLOW", "0"))
-    if SCENARIO == "plain":
+
+    if SCENARIO == "diff":
+        # 三趟：read（满足写前读）→ edit（产 structuredPatch）→ 正文收尾
+        if edits == 0 and reads == 0:
+            text = "我先读一下 notes.txt，再改一行。"
+        elif edits == 0:
+            text = DIFF_MD
+        else:
+            text = DIFF_DONE
+    elif SCENARIO == "plain":
         text = "你好，这是 plain 场景的回复。"
     elif has_tool_result and gates == 0:
         text = RICH_MD
@@ -105,7 +148,15 @@ def plan_for(messages, stream):
     if slow and has_tool_result:
         time.sleep(slow)  # 让工具调用块停留在活动状态，供键鼠交互测试
     parts += [sse(ck({"content": c})) for c in chunks(text)]
-    if SCENARIO == "rich" and not has_tool_result:
+    if SCENARIO == "diff":
+        if reads == 0:
+            parts += tool_call("call_diff_read_1", "read", {"file_path": "notes.txt"})
+        elif edits == 0:
+            parts += tool_call("call_diff_edit_1", "edit",
+                               {"file_path": "notes.txt", "old_string": DIFF_OLD, "new_string": DIFF_NEW})
+        else:
+            parts.append(sse(ck({}, "stop")))
+    elif SCENARIO == "rich" and not has_tool_result:
         parts.append(sse(ck({"tool_calls": [{"index": 0, "id": "call_read_1", "type": "function",
                                               "function": {"name": "read", "arguments": ""}}]})))
         args = json.dumps({"file_path": "notes.txt"})

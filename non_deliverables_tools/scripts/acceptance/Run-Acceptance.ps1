@@ -57,7 +57,11 @@ $allCases = [System.Collections.Generic.List[object]]::new()
 if ($NoGif) { $suiteList = @($suiteList | Where-Object { $_ -ne "Record-RunGif.ps1" }) }
 # TASK175 — 真机 TUI 套件要开窗口 + 抢前台 + 采屏，默认不跑（CI/无人值守会被前台窗口干扰）；
 # 改 TUI 渲染/键鼠路径时加 -WithTui 让它进汇总。
-if ($WithTui) { $suiteList += "Test-TuiTranscriptPage.ps1" }
+if ($WithTui) {
+    $suiteList += "Test-TuiTranscriptPage.ps1"
+    # diff 分区单开一套：它要 read→edit 产 structuredPatch，塞进 rich 会打乱那套四趟编排。
+    $suiteList += "Test-TuiTranscriptDiff.ps1"
+}
 if ($Suites.Count -gt 0) {
     $requested = @($Suites | ForEach-Object { if ($_.EndsWith(".ps1")) { $_ } else { "$_.ps1" } })
     $unknown = @($requested | Where-Object { $suiteList -notcontains $_ })

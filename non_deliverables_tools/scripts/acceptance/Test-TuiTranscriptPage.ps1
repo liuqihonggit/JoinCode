@@ -62,6 +62,16 @@ foreach ($dir in @($workDir, $shapeDir)) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
 }
 
+# ── 夹具文件必须由脚本自己写，不能靠上一次手工残留 ───────────────────────────
+# 此前 notes.txt 只存在于是我手动诊断时留下的：read 工具「恰好」读到了它，
+# 干净机器上会读失败，rich 场景退化成一条错误结果（CASE 会以完全不同的理由红，
+# 而人很难从"内容缺失"反推"夹具根本没建"）。
+$notesPath = Join-Path $shapeDir "notes.txt"
+# 用 .NET 直写无 BOM UTF-8：PS 5.1 的 -Encoding utf8 会加 BOM，PS 7 才有 utf8NoBOM，
+# 套件在哪个宿主下跑不该改变夹具字节。
+[System.IO.File]::WriteAllLines($notesPath, [string[]]@("hello from notes", "second line for diff context"),
+    [System.Text.UTF8Encoding]::new($false))
+
 # ── 驱动封装：所有子命令都走 python -I（隔离环境变量污染），失败即抛 ───────────
 function Invoke-Driver {
     param([Parameter(ValueFromRemainingArguments)][string[]]$DriverArgs)
@@ -240,19 +250,50 @@ try {
         $failures++
     }
 
-    # ── CASE 3：详情页**真的有内容**（TASK177 补位）──────────────────────
+    # ── CASE 3：详情页**真的有内容**（TASK177 补位，TASK179 加固）──────────
     # 旧断言只在第一行找底色，页面只剩「用户消息 + 注入摘要」两行也照样 PASS ——
-    # 截图交给人看才发现是空的。这里直接查正文/工具/闸门三处指纹。
+    # 截图交给人看才发现是空的。
+    #
+    # 这里**不再**要求"四个指纹同屏"：那是把"内容存在"暗绑到"内容总高度 < 一屏"，
+    # 夹具加一行文件内容就能把它挤红（本轮就是这样红的：缺 round_gate，
+    # 而 round_gate 明明在快照里，只是被挤到视口外）。
+    # 改成用搜索逐条查证：搜索栏每敲一个字都 JumpToNearestMatch，命中数由**内容**决定，
+    # 与视口位置无关；M≥1 就证明这条指纹真的在快照里。
+    #
+    # 指纹**必须全是 ASCII**：真机验收里中文字符打不进去（见 TASK179 §7 —
+    # conhost 的 VT 输入泵会重写合成键事件，'中' 到达应用侧时已变成别的字符，
+    # 甚至变成 Ctrl+Q 把探针直接退出）。用中文当搜索词，断言会以"0 命中"的假象红。
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $screenText = ($rows.Values -join "`n")
-    $fingerprints = @("自检回复", "notes.txt", "round_gate", "完成。")
-    $missing = @($fingerprints | Where-Object { $screenText -notmatch [regex]::Escape($_) })
-    if ($missing.Count -eq 0) {
+    $fingerprints = @("def hello", "notes.txt", "round_gate")
+    $rows = Get-ScreenRows
+    $geo = Get-RowGeometry
+    $missed = @()
+    $badges = @()
+    foreach ($fp in $fingerprints) {
+        Invoke-Driver type "/$fp" | Out-Null
+        $hit = $null
+        for ($i = 0; $i -lt 10; $i++) {
+            Start-Sleep -Milliseconds 400
+            $r = Get-ScreenRows
+            $m = [regex]::Match($r[$geo.Rows - 1], "(\d+)/(\d+)")
+            if ($m.Success) { $hit = $m; break }
+        }
+        if ($hit) {
+            $badges += "$fp=$($hit.Groups[1].Value)/$($hit.Groups[2].Value)"
+            if ([int]$hit.Groups[2].Value -lt 1) { $missed += $fp }
+        } else {
+            $badges += "$fp=nobadge"
+            $missed += $fp
+        }
+        Invoke-Driver key esc | Out-Null    # 清查询 + 回锚点，别把下一条拼上去
+        Start-Sleep -Milliseconds 250
+    }
+    if ($missed.Count -eq 0) {
         Write-CaseResult -CaseId "TUI-TRANSCRIPT-CONTENT" -Status PASS -DurationMs $sw.ElapsedMilliseconds `
-            -Evidence "fingerprints" -Detail ("screen=$($rows.Count)rows hits=" + ($fingerprints -join "/"))
+            -Evidence "search-hits" -Detail ("hits=" + ($badges -join ","))
     } else {
         Write-CaseResult -CaseId "TUI-TRANSCRIPT-CONTENT" -Status FAIL -DurationMs $sw.ElapsedMilliseconds `
-            -Evidence "fingerprints" -Detail ("缺 " + ($missing -join "/") + " — 快照是空的或只含摘要行")
+            -Evidence "search-hits" -Detail ("缺 " + ($missed -join "/") + " — " + ($badges -join ","))
         $failures++
     }
 
@@ -300,24 +341,28 @@ try {
         $failures++
     }
 
-    # ── CASE 6：注入上下文那一档底色真的独立（TASK177 补位）──────────────
+    # ── CASE 6：注入上下文那一档底色真的独立（TASK177 补位，TASK179 改定位法）──
     # 为什么不用"扫一屏"来验：注入行只有 1 行，扫屏能不能碰上它取决于滚动位置，
-    # 于是上一版会出现"这轮 4 种、下轮 3 种"的随机结果。改成搜索定位：
-    # 搜索栏打开时每敲一个字都会 JumpToNearestMatch，视口被确定性地拉到匹配行 ——
-    # 位置由内容决定，不由时序决定。取样点取行右缘（x=900）：那里没有文字，
-    # 也不受命中段 Inverse 影响，拿到的是纯粹的该行底色。
+    # 于是上一版会出现"这轮 4 种、下轮 3 种"的随机结果。
+    # 上一版用搜索定位（`/第 1 轮注入`）：真机上中文**打不进搜索栏**（TASK179 §7），
+    # 查询变成垃圾串却恰好因为没有匹配停在原处，于是"能看到注入行"变成了靠运气。
+    # 现在改成**逐页读屏**：读屏本身是可靠的（只有"写"进终端不可靠），
+    # 从顶开始按空格翻页，用内容找到注入行再采样 —— 位置由内容和翻页次数决定。
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    Invoke-Driver type "/第 1 轮注入" | Out-Null
-    Start-Sleep -Milliseconds 900
-    $rows = Get-ScreenRows
+    Invoke-Driver key g | Out-Null          # 滚到顶，翻页从确定位置开始
+    Start-Sleep -Milliseconds 400
     $injectRow = -1
-    foreach ($k in ($rows.Keys | Sort-Object)) {
-        if ([int]$k -ge 1 -and [int]$k -lt ($geo.Rows - 2) -and $rows[$k] -match "轮注入") { $injectRow = [int]$k; break }
+    for ($page = 0; $page -lt 12 -and $injectRow -lt 0; $page++) {
+        $rows = Get-ScreenRows
+        foreach ($k in ($rows.Keys | Sort-Object)) {
+            if ([int]$k -ge 1 -and [int]$k -lt ($geo.Rows - 2) -and $rows[$k] -match "轮注入") { $injectRow = [int]$k; break }
+        }
+        if ($injectRow -ge 0) { break }
+        Invoke-Driver key space | Out-Null
+        Start-Sleep -Milliseconds 250
     }
     $injectC = $null
     if ($injectRow -ge 0) { $injectC = Get-RowColor -Geometry $geo -Row $injectRow }
-    Invoke-Driver key esc | Out-Null      # 撤销搜索（清空查询并回到搜索前滚动锚点）
-    Start-Sleep -Milliseconds 300
     if ($injectC -and $injectC -ne $headerC -and $injectC -ne $userC -and $injectC -ne $blockC) {
         Write-CaseResult -CaseId "TUI-TRANSCRIPT-INJECT-BG" -Status PASS -DurationMs $sw.ElapsedMilliseconds `
             -Evidence "inject=$injectC" -Detail "row=$injectRow 与 header=$headerC user=$userC block=$blockC 三档均不同"

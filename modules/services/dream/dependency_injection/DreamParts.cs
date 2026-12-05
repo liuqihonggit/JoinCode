@@ -25,4 +25,10 @@ public static class DreamParts {
 
         return config;
     }
+
+    /// <summary>
+    /// 插件容器的物理文件系统 — 独立 ServiceProvider 看不到主容器的 misc_io 环境切换。
+    /// </summary>
+    /// <returns>物理文件系统。</returns>
+    public static IFileSystem CreatePhysicalFileSystem() => new IO.FileSystem.PhysicalFileSystem();
 }

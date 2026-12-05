@@ -79,6 +79,9 @@ parts:
     factory: Core.DependencyInjection.CoreParts.CreateLlmProviderDeclaration
   - id: service/AgentRoleDeclaration
     factory: Core.DependencyInjection.CoreParts.CreateAgentRoleDeclaration
+  # 活跃运行时时钟（ADR 0177 / 批次⑨）— SessionToolMap 监控 tick 推进，ToolTaskHost 复用同一实例。
+  - id: service/IActiveRuntimeClock
+    factory: Core.DependencyInjection.CoreParts.CreateActiveRuntimeClock
   # 韧性层运行期切换（ADR 0184）：JCC_RESILIENCE_ENABLED=0 时用零重试策略，其余走默认超时+重试+熔断。
   - id: service/IResilientHttpClientProvider
     envSwitch: ResilienceEnabled

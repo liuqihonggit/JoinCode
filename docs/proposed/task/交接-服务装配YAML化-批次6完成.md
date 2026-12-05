@@ -62,12 +62,12 @@
 | 判据 | 基线值 |
 |---|---|
 | `jcc -p hi` | `exit=10`（dummy key 401 预期），无 `No service for type`、无 `ActorAskDeadlockException` |
-| `--dump-nodes --json` | `parts.services.Count = 897` |
-| `Verify-PartCatalog.py` | `nodes=258 services=897 consumers=120` |
-| `Verify-ServiceClassification.py` | `typed=1025 entries=1025 serviceCount=897 baseline=1025` |
-| `Scan-ManualServiceRegistrations.py` | `合计: 84 处 / 台账登记 84 处` |
+| `--dump-nodes --json` | `parts.services.Count = 900` |
+| `Verify-PartCatalog.py` | `nodes=258 services=900 consumers=120` |
+| `Verify-ServiceClassification.py` | `typed=1036 entries=1036 serviceCount=900 baseline=1036` |
+| `Scan-ManualServiceRegistrations.py` | `合计: 67 处 / 台账登记 67 处` |
 | `Run-Acceptance.ps1 -NoGif` | `PASS=42 FAIL=0 SKIP=0`（`-TimeoutSec 120`，见 §七 第 8 条） |
-| 单测 | `Composition.Tests` 1197（含 `FactoryParts_ResolveDerivedConfigFromDi` / `FactoryParts_ResolveAssemblyLevelServices` / `Select_*`）、`Pipelines.Tests` 84、`Host.Tests` 的 `SlashCommandModuleTests` 2 |
+| 单测 | `Composition.Tests` 1205、`Pipelines.Tests` 84、`Dream.Tests` 220、`Host.Tests` 的 `SlashCommandModuleTests` 3 |
 
 命令（PowerShell，`jcc` 不在 PATH 时用完整路径；注意 `Verify-*.py` 要 `--dump <json>` 而不是直接传 json 路径）：
 
@@ -168,7 +168,7 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.p
 - 批次⑧已通过 PR #866 squash 合并（CI 22 绿）；批次⑨基于用户 rebase 后的 `main`（含 #867/#868）。
 - 台账、ADR 0182 §6/§8、ADR 0183、ADR 0184 已更新到批次⑨（数值与证据见第四节、各自 §6）。
 - 已澄清：所谓「30s drain 竞态」不成立，首跑 33s 是 hub 物化 + 冷启动（§七 第 8 条）。
-- 剩余 **73** 处手写注册里，可继续收口的只剩「捕获宿主参数 / 构造副作用 / 子系统自有入口」，
+- 剩余 **67** 处手写注册里，可继续收口的只剩「捕获宿主参数 / 构造副作用 / 子系统自有入口」，
   按 ADR 0183 的「不迁边界」保留，不再逐批迁移。
 
 ## 九、批次⑨：`envSwitch:` 进清单（2026-12-05）
@@ -199,3 +199,16 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.p
 | `AddEnvSwitch` 辅助 3 处 | 8 处切换迁完后只剩测试在用，两个重载删除；两个韧性测试改为走生成器产出的真实装配入口 | Composition.Tests 全绿 |
 | `Options.Create(config)` 1 处 | 改由 `CoreParts.CreateWorkflowOptions(WorkflowConfig)` 声明进 `di.yaml`（`service/IOptions<WorkflowConfig>`） | 生成注册可解析，宿主真机 exit=10 |
 | `TransportMode` 2 处 | 查调用方：`AddTransportServices` / `AddStdioTransport` / `AddSseTransport` / `AddAllTransports` 全仓零调用，不是宿主参数分支而是死扩展。删除生产端与测试端重复定义（两文件归档 `.xxx`），4 处 `GlobalUsings` 同步移除；`IAgentTransport` 两个实现保留 | 台账 84 → 82；全仓编译通过；`Transport.Impl.Tests` 218 通过；`jcc -p hi` exit=10；验收 PASS=42 |
+
+## 十一、批次⑫：CLI / Dream 宿主装配收口（2026-12-05）
+
+| 项 | 处理 | 验证 |
+|---|---|---|
+| `CliModule` 3 处 | `ChatCommandRegistry` / `ICmdMap` / `CommandServices` 的装配 lambda 收进 `JoinCode.App.Modules.CliParts`，由 `services/cli.yaml` 的 `factory:` 条目声明；`CliModule` 只保留场景入口。CLI 是 exe，生成器按「声明类型所在程序集」过滤，条目只落进 `AddJccAutoRegisteredServices`（`CliRegistrationModule` 调用） | 生成代码含 3 条描述符；真机 exit=10 |
+| `PipeModule` 1 处 | `BridgePipeHostedService` 改由 `cli.yaml` 的 `bridge-pipe` 场景 + `service: Microsoft.Extensions.Hosting.IHostedService` + `CliParts` 工厂声明；`RegisterPipeServices` 只做场景调用，保留 PipeModule 的加载顺序 | 生成代码 `case "bridge-pipe"` 命中；`jcc bridge_serve` 空 stdin 退出 0 并输出 `session_info` |
+| `ActiveRuntimeClock` 1 处 | `ServiceRegistration.Bridge` 的 lambda 改由 `di.yaml` 的 `CoreParts.CreateActiveRuntimeClock()` 声明 | 生成代码含描述符；真机 exit=10 |
+| Dream 插件容器 1 处 | 独立 ServiceProvider 的 `PhysicalFileSystem` 改由 `dream.yaml` 的 `dream-core` 场景 + `DreamParts.CreatePhysicalFileSystem()` 声明（主容器 misc_io 切换对插件容器不可见，注释已写明） | `Dream.Tests` 220 通过；生成代码含场景条目 |
+| 保留手写（本批复核） | `CliModule` 的 `CommandServices` 之所以能迁，是因为初始化只依赖容器；`llm/core`、`EngineApplicationBuilder`、`ApplicationBuilder`、`SDK`、`Vault`、`TUI`、`PluginServiceRegistration` 仍捕获宿主参数、自建容器或构造后副作用，按 ADR 0182/0183 不迁 | — |
+| 台账 | 73 → 67（composition DI 5→4、dream 10→9、其余 19→15） | `Scan-ManualServiceRegistrations.py` 67/67 |
+| 目录/分类 | `services` 897 → 900（+`IActiveRuntimeClock` 等清单声明）；`typed` 基线 1025 → 1036（`--write`） | `Verify-PartCatalog` 900；`Verify-ServiceClassification` 1036 |
+| 验收 | `Build-AllDomains` 全部通过；`jcc -p hi` exit=10；`Composition.Tests` 1205、`Pipelines.Tests` 84、`Dream.Tests` 220、`Host.Tests SlashCommandModuleTests` 3；`Run-Acceptance.ps1 -NoGif` `PASS=42` | 全部通过 |

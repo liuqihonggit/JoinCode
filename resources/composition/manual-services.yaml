@@ -9,10 +9,16 @@
 # 口径：`total` 是 `python non_deliverables_tools/scripts/Scan-ManualServiceRegistrations.py --json`
 # 统计到的条数上限；逐文件明细以该命令的输出为准（台账只钉总数，避免每次新增一行都要改台账）。
 schema: 1
-total: 73
+total: 67
 updated: "2026-12-05"
 
 reason: |
+  67 处（73 减「CLI/Dream 宿主装配收口」6 处 ——
+  CliModule 的 ChatCommandRegistry / ICmdMap / CommandServices 改由 services/cli.yaml 的
+  CliParts 工厂零件声明（-3）；PipeModule 的 BridgePipeHostedService 改由 cli.yaml 的
+  bridge-pipe 场景 + service: IHostedService 工厂零件声明（-1）；
+  ServiceRegistration.Bridge 的 ActiveRuntimeClock 改由 di.yaml 的 CoreParts 工厂零件声明（-1）；
+  Dream 插件容器的 PhysicalFileSystem 改由 dream.yaml 的 dream-core 场景工厂零件声明（-1））。
   73 处（76 减「Engine 宿主工厂零件」3 处 ——
   HousekeepingModule 的两条 AddHostedService 工厂 lambda 改由 engine.yaml 的工厂零件声明
   （service: IHostedService），SlashCommandModule 的 ChatCommandRegistry 构造内注册改为
@@ -65,7 +71,7 @@ reason: |
   - 运行期按环境变量选实现（AddEnvSwitch）、捕获宿主参数、构造后还需 Start/订阅副作用的工厂，
     仍保留手写。
 
-  剩余构成（2026-12-05 复核，82 处）:
+  剩余构成（2026-12-05 复核，67 处）:
   - 工厂委托 / 实例注册（AddSingleton(sp => ...)、Options.Create、现成实例）：命令式语义，保留；
   - 测试管道注册（TestPipelineRegistration）与独立 pipeline app（dream/Program.cs）：自建容器。
 
@@ -74,14 +80,14 @@ buckets:
     count: 32
     reason: 按 profile 动态装配的 profile 管理与 hooks（含测试专用注册），管道本体已改由 pipelines-flows.yaml 声明
   - owner: modules/composition/composition/dependency_injection
-    count: 5
-    reason: 基础设施环境切换（AddEnvSwitch）与捕获运行期参数的实例注册；Bridge 配置、MCP 评分派生配置、CoreServices 配置派生、装配层工厂 lambda 已由工厂零件声明（ADR 0182 / 0183）
+    count: 4
+    reason: 基础设施环境切换（AddEnvSwitch）与捕获运行期参数的实例注册；Bridge 配置、MCP 评分派生配置、CoreServices 配置派生、装配层工厂 lambda、ActiveRuntimeClock 已由工厂零件声明（ADR 0182 / 0183）
   - owner: modules/llm
     count: 7
     reason: 子系统自有 DI 入口；剩余为捕获运行期参数的工厂与实例注册，见 ADR 0182 §6
   - owner: modules/services/dream
-    count: 10
-    reason: 子系统自有 DI 入口（含独立 pipeline app 自建容器）；AutoDreamConfig 已由 dream.yaml 的 dream-core 场景工厂零件声明（ADR 0183）
+    count: 9
+    reason: 子系统自有 DI 入口（含独立 pipeline app 自建容器）；AutoDreamConfig 与插件容器 PhysicalFileSystem 已由 dream.yaml 的 dream-core 场景工厂零件声明（ADR 0183）
   - owner: 其余文件
-    count: 19
-    reason: 见 Scan-ManualServiceRegistrations.py --json 的逐文件明细
+    count: 15
+    reason: 见 Scan-ManualServiceRegistrations.py --json 的逐文件明细（宿主自建最小容器、捕获命令行参数、SDK 入口、子系统自有入口）

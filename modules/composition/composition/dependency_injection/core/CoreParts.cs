@@ -41,6 +41,12 @@ public static class CoreParts {
     public static IOptions<WorkflowConfig> CreateWorkflowOptions(WorkflowConfig config) => Options.Create(config);
 
     /// <summary>
+    /// 活跃运行时时钟（ADR 0177）— SessionToolMap 监控 tick 推进，ToolTaskHost 复用同一实例。
+    /// </summary>
+    /// <returns>活跃运行时时钟。</returns>
+    public static IActiveRuntimeClock CreateActiveRuntimeClock() => new ActiveRuntimeClock();
+
+    /// <summary>
     /// 只读命令探测委托 — 供 QueryEngine 分类器判定 Bash/PowerShell 并行安全（ADR 0160）。
     /// </summary>
     /// <param name="services">容器；探测器缺失时返回恒 false 的委托。</param>

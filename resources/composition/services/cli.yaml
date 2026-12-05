@@ -136,3 +136,15 @@ parts:
     scenarios: [bridge-minimal]
   - id: service/IInteractiveService
     type: JoinCode.Cli.Interaction.TerminalInteractiveService
+  # CLI 宿主装配（ADR 0183 批次⑨）— 工厂零件 JoinCode.App.Modules.CliParts
+  - id: service/ChatCommandRegistry
+    factory: JoinCode.App.Modules.CliParts.CreateChatCommandRegistry
+  - id: service/ICmdMap
+    factory: JoinCode.App.Modules.CliParts.CreateCmdMap
+  - id: service/CommandServices
+    factory: JoinCode.App.Modules.CliParts.CreateCommandServices
+  # 管桥后台服务 — 场景 bridge-pipe，由 PipeModule 取用（service: IHostedService + 工厂零件）
+  - id: service/BridgePipeHostedService
+    service: Microsoft.Extensions.Hosting.IHostedService
+    factory: JoinCode.App.Modules.CliParts.CreateBridgePipeHostedService
+    scenarios: [bridge-pipe]

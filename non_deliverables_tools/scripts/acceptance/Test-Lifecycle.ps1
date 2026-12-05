@@ -74,20 +74,47 @@ for ($i = 1; $i -le $Iterations; $i++) {
 $sw.Stop()
 $distinct = @($codes | Sort-Object -Unique)
 $afterIds = Get-JccProcessIds
-# 50 次连发时最后一次进程可能仍在退出中，最多等 3s 再判定孤儿（真泄漏者 3s 后仍存活）。
-$orphanDeadline = (Get-Date).AddSeconds(3)
+# 孤儿判定要区分「退出慢」和「不退出」：断言的语义是有限时间内收尾，不是 3s 内收尾
+# （exe 刚被写过的机器上，杀软扫描会把退出拖到秒级）。窗口放到 5s —— 真泄漏者永不退出，
+# 5s 仍是紧上界；同时记下实际清零耗时 drain，某台机器总在 4.9s 才静默就先看 drain 再谈泄漏。
+$drainSw = [System.Diagnostics.Stopwatch]::StartNew()
+$orphanDeadline = (Get-Date).AddSeconds(5)
 while (@($afterIds | Where-Object { $beforeIds -notcontains $_ }).Count -gt 0 -and (Get-Date) -lt $orphanDeadline) {
     Start-Sleep -Milliseconds 100
     $afterIds = Get-JccProcessIds
 }
+$drainSw.Stop()
+$drainMs = $drainSw.ElapsedMilliseconds
 $orphans = @($afterIds | Where-Object { $beforeIds -notcontains $_ })
+
+# 孤儿必须留证：只报「孤儿=1」无法定性——是 A3 自己那个 --version 客户端没退（真泄漏），
+# 还是某次调用按需拉起的常驻 hub 正常驻留（测量污染）？两者的处置完全相反，
+# 而旧版 evidence 写死 N/A，等于把定性的唯一线索扔了。这里落到文件并分类。
+$a3Dir = New-CaseEvidenceDir -CaseId "A3-orphans"
+$a3Trace = Join-Path $a3Dir "orphans.txt"
+$orphanRecords = @(foreach ($id in $orphans) {
+        $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $id" -ErrorAction SilentlyContinue
+        if ($proc) {
+            $kind = if ($proc.CommandLine -match "--version") { "client" } else { "else" }
+            "{0}`t{1}`tstart={2}`tcmd={3}" -f $id, $kind, $proc.CreationDate, $proc.CommandLine
+        } else {
+            "{0}`tgone`t(exited before inspection)" -f $id
+        }
+    })
+[System.IO.File]::WriteAllLines($a3Trace, [string[]]$orphanRecords, [System.Text.UTF8Encoding]::new($false))
+$orphanKinds = if ($orphans.Count -eq 0) {
+    "none"
+} else {
+    ($orphanRecords | ForEach-Object { ($_ -split "`t")[1] } | Group-Object |
+        ForEach-Object { "{0}={1}" -f $_.Name, $_.Count }) -join ","
+}
 $lockFiles = @(Get-ChildItem -Path $repoRoot -Filter "*.lock" -File -Force -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty Name)
 $a3Pass = $allFast -and ($distinct.Count -eq 1) -and ($distinct[0] -eq 0) -and
           ($orphans.Count -eq 0) -and ($lockFiles.Count -eq 0)
 Write-CaseResult -CaseId "A3" -Status $(if ($a3Pass) { "PASS" } else { "FAIL" }) `
-    -DurationMs $sw.ElapsedMilliseconds -Evidence "N/A" `
-    -Detail ("{0} 次，退出码集合=[{1}]，孤儿={2}，lock={3}" -f $Iterations, ($distinct -join ","), $orphans.Count, $lockFiles.Count)
+    -DurationMs $sw.ElapsedMilliseconds -Evidence $a3Trace `
+    -Detail ("{0} 次，退出码集合=[{1}]，孤儿={2}（{3}），drain={4}ms，lock={5}" -f $Iterations, ($distinct -join ","), $orphans.Count, $orphanKinds, $drainMs, $lockFiles.Count)
 
 # ── A4：启动后 1s 中断 ──
 $sw.Restart()

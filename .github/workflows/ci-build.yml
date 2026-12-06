@@ -28,8 +28,9 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ github.workspace }}/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          key: nuget-v2-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'Directory.Build.targets', 'global.json', 'nuget.config') }}
           restore-keys: |
+            nuget-v2-${{ runner.os }}-
             nuget-${{ runner.os }}-
 
       - name: Cache Component NuGet Packages + E2E Exes (incremental build)

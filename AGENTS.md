@@ -632,6 +632,7 @@ CI 拆分为可复用 workflow（PR → `{主干分支}` 触发）：
 4. **`--filter` 用 `FullyQualifiedName~`（子串匹配）**：E2E 分片按「子串家族」分桶，`ExtendedToolCoverageTests` 会连带命中 `Part2/Part3`，把家族拆到两片会让同一批用例跑两遍。
 5. **一个 job 里不要串行编两个互不消费的宿主**：`Module order` 曾把 CLI 与 GUI 探针串在一个 step（实测 154s），而两者产物互不消费——拆成两个 job 后长的那条才计入墙钟。同理，哪个 job 需要 jcc.exe，就该单独成一个 job 或复用已有产物，不要顺带把别的宿主编译也拖进来。> ADR [0189](docs/proposed/adr/engineering_ci_test/0189-app-layer-source-compile-is-the-only-big-ci-cost.md)
 6. **测试工程不得为了拿可执行文件而引用应用入口工程**：`app` 层（CLI / `native_tui` / `Engine` / `Hub` / `gh`）的 `IsPackable=false`，引用它就意味着**源码编译**，而且会把它的整条依赖链拖进来。`MockServer.E2E.Tests` 曾因此把自己变成 16 工程/677 `.cs`（每片 134s × 4 片）；实际只用到 Engine 的 2 个类型，jcc.exe 改由 `CopyJccHostOutput` 从 `artifacts/bin/JoinCode` 同步后，编译集降到 5 工程/90 `.cs`。要 spawn 进程就跑 artifact 里的 exe，要类型就只引持有该类型的库工程。> ADR [0189](docs/proposed/adr/engineering_ci_test/0189-app-layer-source-compile-is-the-only-big-ci-cost.md)
+7. **缓存 key 只跟踪「包集合」，绝不跟踪「工程引用图」**：`nuget-*` 的 key 一旦包含 `**/*.csproj`，改任意一个工程文件（最常见的改动：给测试工程加一行 ProjectReference）都会让全仓 20 个 job 同时 miss，每个 job 重新压缩上传约 3GB 包目录，`Post Run setup-test-env` 从 2s 涨到 62~77s（run 1592 实测）。csproj 描述的是引用关系，不改变第三方包集合；缓存命中只是省下载，miss 只会多走一次网络，永远不影响正确性。> ADR [0190](docs/proposed/adr/engineering_ci_test/0190-cache-key-tracks-package-set-not-project-graph.md)
 
 > 注：`tests/Unit/Mcp.Tests`（ToolInterventionManagerTest）和 `tests/Unit/McpToolDispatch.Tests`（ToolHealthMonitor/Scorer/Template/ScoreDebug）有独特测试类，已加入 JoinCode.slnx + CI unit-tests matrix
 ### 关键约束

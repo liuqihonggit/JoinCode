@@ -146,6 +146,9 @@ def build_edits(
             if 'OutputItemType="Analyzer"' in line:
                 blocked.append((csproj, target_name, "源生成器（Analyzer）"))
                 continue
+            if 'Aliases=' in line:
+                blocked.append((csproj, target_name, "带 Aliases 外部别名（PackageReference 无法承载）"))
+                continue
             if 'ReferenceOutputAssembly="false"' in line:
                 blocked.append((csproj, target_name, "只要产物（ReferenceOutputAssembly=false）"))
                 continue
@@ -175,6 +178,8 @@ def rewrite(csproj: pathlib.Path, packages: dict[str, str]) -> int:
         if not include or "modules/" not in include.group(1) or "UsePackedComponents" in line:
             return line
         if 'OutputItemType="Analyzer"' in line or 'ReferenceOutputAssembly="false"' in line:
+            return line
+        if 'Aliases=' in line:
             return line
         rel = include.group(1).replace("$(RepoRoot)", "").replace("\\", "/")
         target = (REPO_ROOT / rel.lstrip("/")).resolve()

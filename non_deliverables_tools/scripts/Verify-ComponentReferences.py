@@ -54,6 +54,8 @@ def main() -> int:
                 continue
             if 'OutputItemType="Analyzer"' in line or 'ReferenceOutputAssembly="false"' in line:
                 continue
+            if "Aliases=" in line:
+                continue  # extern alias 无法由 PackageReference 承载
             rel = include.group(1).replace("$(RepoRoot)", "").replace("\\", "/").lstrip("/")
             if rel not in components:
                 continue

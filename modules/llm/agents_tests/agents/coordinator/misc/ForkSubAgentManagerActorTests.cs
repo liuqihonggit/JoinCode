@@ -349,10 +349,10 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         result.State.Should().Be(ForkState.Running);
 
         ChatStreamEvent? finished = null;
-        for (var i = 0; i < 100 && finished is null; i++) {
-            await Task.Delay(20).ConfigureAwait(true);
+        await WaitUntilAsync(() => {
             finished = channel.TryDrain().FirstOrDefault(e => e.Type == ChatStreamEventType.AgentFinished);
-        }
+            return finished is not null;
+        }, TimeSpan.FromSeconds(2));
 
         finished.Should().NotBeNull("后台 fork 完成必须发射 AgentFinished");
         finished!.AgentSuccess.Should().BeTrue();

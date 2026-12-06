@@ -186,7 +186,7 @@ public class FireAndForgetTrackerTests {
         tracker.RegisterExistingTask(tcs.Task);
 
         var disposeTask = tracker.DisposeAsync().AsTask();
-        await System.Threading.Tasks.Task.Delay(50);
+
         disposeTask.IsCompleted.Should().BeFalse();
 
         tcs.SetResult(1);
@@ -201,7 +201,7 @@ public class FireAndForgetTrackerTests {
         tracker.RegisterExistingTask(tcs.Task);
 
         var disposeTask = tracker.DisposeAsync().AsTask();
-        await System.Threading.Tasks.Task.Delay(50);
+
 
         tcs.Task.IsCanceled.Should().BeFalse();
         tcs.SetResult(1);

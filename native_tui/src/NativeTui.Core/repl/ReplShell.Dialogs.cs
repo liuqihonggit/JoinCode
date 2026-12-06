@@ -292,13 +292,13 @@ public sealed partial class ReplShell
     {
         if (target == ExportTarget.Clipboard)
         {
-            if (_copyToClipboard is null)
+            if (_callbacks.CopyToClipboard is null)
             {
                 AddMessage(new ToolResultItem("导出到剪贴板失败 — 剪贴板服务不可用（宿主未注入剪贴板通道）"));
                 return;
             }
 
-            _copyToClipboard(_uiState.PendingExportText);
+            _callbacks.CopyToClipboard(_uiState.PendingExportText);
             _notifications.Enqueue("对话已复制到剪贴板");
             return;
         }
@@ -374,13 +374,13 @@ public sealed partial class ReplShell
             return;
         }
 
-        if (_atFileSuggester is null)
+        if (_inputState.AtFileSuggester is null)
         {
             AddMessage(new ToolResultItem("快速打开不可用 — 未配置工作区根（宿主启动注入 workspaceRoot 后可用）"));
             return;
         }
 
-        var files = _atFileSuggester.AllFiles();
+        var files = _inputState.AtFileSuggester.AllFiles();
         if (files.Count == 0)
         {
             AddMessage(new ToolResultItem("快速打开不可用 — 工作区无索引文件（空目录或已全部被忽略规则跳过）"));
@@ -498,7 +498,7 @@ public sealed partial class ReplShell
     {
         _atState.Items = null;
         _atState.Index = 0;
-        _suggester?.Dismiss();
+        _inputState.Suggester?.Dismiss();
     }
 
     /// <summary>

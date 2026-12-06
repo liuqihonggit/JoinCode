@@ -49,7 +49,7 @@ public sealed partial class ReplShell
         _transcript.Toggle();
         if (_transcript.IsActive)
         {
-            _suggester?.Dismiss();
+            _inputState.Suggester?.Dismiss();
             _atState.Items = null;
         }
 
@@ -124,7 +124,7 @@ public sealed partial class ReplShell
     /// 光标态/建议态/搜索态在分派链更早拦截不可达此处）。</summary>
     private bool IsHelpTrigger(KeyPress key) =>
         key is { Kind: KeyKind.Char, Input: "?", Ctrl: false, Meta: false, Shift: false }
-        && _input.Text.Length == 0;
+        && _inputState.Input.Text.Length == 0;
 
     /// <summary>打开帮助面板（View 投影同步 — 渲染帧兜底刷新）。</summary>
     private void OpenHelpPanel()
@@ -138,7 +138,7 @@ public sealed partial class ReplShell
     /// 打字优先，斜杠补全激活态在分派链更早拦截不可达此处）。</summary>
     private bool IsStopTaskTrigger(KeyPress key) =>
         key is { Kind: KeyKind.Char, Input: "x", Ctrl: false, Meta: false, Shift: false }
-        && _input.Text.Length == 0
+        && _inputState.Input.Text.Length == 0
         && !IsBusy
         && _background.OnStopTask is not null
         && _view.BackgroundTasks.HasRunning;
@@ -440,8 +440,8 @@ public sealed partial class ReplShell
             return;
         }
 
-        _uiState.PreSearchDraft = _input.Text;
-        _search = HistorySearch.Begin(_input.Text, _history.EntryTexts);
+        _uiState.PreSearchDraft = _inputState.Input.Text;
+        _search = HistorySearch.Begin(_inputState.Input.Text, _inputState.History.EntryTexts);
     }
 
     /// <summary>搜索态按键模态（基准 ctrl+r 反向搜索交互）：
@@ -489,14 +489,14 @@ public sealed partial class ReplShell
                 return;
             case KeyKind.Backspace:
                 // 8.10 — 空查询退格=取消搜索（基准 useHistorySearch.ts:262-268）
-                if (_input.Text.Length == 0)
+                if (_inputState.Input.Text.Length == 0)
                 {
                     _search = null;
                     return;
                 }
 
-                _input.Backspace();
-                search.UpdateQuery(_input.Text);
+                _inputState.Input.Backspace();
+                search.UpdateQuery(_inputState.Input.Text);
                 _uiState.ProgrammaticFill = true;
                 return;
             case KeyKind.Tab:
@@ -506,8 +506,8 @@ public sealed partial class ReplShell
                 FillInput(tabAccepted, cursorToStart: false);
                 return;
             case KeyKind.Char when !key.Ctrl && !key.Meta && key.Input.Length == 1:
-                _input.Insert(key.Input[0]);
-                search.UpdateQuery(_input.Text);
+                _inputState.Input.Insert(key.Input[0]);
+                search.UpdateQuery(_inputState.Input.Text);
                 _uiState.ProgrammaticFill = true;
                 return;
             default:
@@ -543,41 +543,41 @@ public sealed partial class ReplShell
         var items = _view.Messages.Items;
         if (key is { Kind: KeyKind.UpArrow, Shift: true, Ctrl: false, Meta: false })
         {
-            _cursorNav.MoveToUserMessage(items, -1);
+            _inputState.CursorNav.MoveToUserMessage(items, -1);
             return;
         }
 
         if (key is { Kind: KeyKind.DownArrow, Shift: true, Ctrl: false, Meta: false })
         {
-            _cursorNav.MoveToUserMessage(items, 1);
+            _inputState.CursorNav.MoveToUserMessage(items, 1);
             return;
         }
 
         if (key is { Kind: KeyKind.UpArrow, Ctrl: true, Shift: false, Meta: false })
         {
-            _cursorNav.MoveToEdge(items, first: true);
+            _inputState.CursorNav.MoveToEdge(items, first: true);
             return;
         }
 
         if (key is { Kind: KeyKind.DownArrow, Ctrl: true, Shift: false, Meta: false })
         {
-            _cursorNav.MoveToEdge(items, first: false);
+            _inputState.CursorNav.MoveToEdge(items, first: false);
             return;
         }
 
         switch (key.Kind)
         {
             case KeyKind.UpArrow:
-                _cursorNav.Move(items, -1);
+                _inputState.CursorNav.Move(items, -1);
                 return;
             case KeyKind.DownArrow:
-                _cursorNav.Move(items, 1);
+                _inputState.CursorNav.Move(items, 1);
                 return;
             case KeyKind.Char when !key.Ctrl && !key.Meta && key.Input is "k":
-                _cursorNav.Move(items, -1);
+                _inputState.CursorNav.Move(items, -1);
                 return;
             case KeyKind.Char when !key.Ctrl && !key.Meta && key.Input is "j":
-                _cursorNav.Move(items, 1);
+                _inputState.CursorNav.Move(items, 1);
                 return;
             case KeyKind.Char when !key.Ctrl && !key.Meta && key.Input is "c":
                 CopySelectedFullText();
@@ -594,32 +594,32 @@ public sealed partial class ReplShell
     /// <summary>光标态 c — 选中项全文复制（MessageCursor.ExtractFullText → 剪贴板委托 +
     /// 通知队列反馈"已复制全文"）；不可复制类型/未注入剪贴板静默无操作。</summary>
     private void CopySelectedFullText() =>
-        CopyToClipboard(_cursorNav.ExtractFullText(_view.Messages.Items), "已复制全文");
+        CopyToClipboard(_inputState.CursorNav.ExtractFullText(_view.Messages.Items), "已复制全文");
 
     /// <summary>光标态 p — 选中工具调用主参数复制（MessageCursor.ExtractPrimaryInput → 剪贴板委托 +
     /// 通知队列反馈"已复制主参数"）；非工具调用项/映射外工具/未注入剪贴板静默无操作。</summary>
     private void CopySelectedPrimaryInput() =>
-        CopyToClipboard(_cursorNav.ExtractPrimaryInput(_view.Messages.Items), "已复制主参数");
+        CopyToClipboard(_inputState.CursorNav.ExtractPrimaryInput(_view.Messages.Items), "已复制主参数");
 
     /// <summary>剪贴板写入 + 通知反馈（文本 null = 无可复制面静默；未注入剪贴板委托静默 — 降级无操作）。</summary>
     private void CopyToClipboard(string? text, string feedback)
     {
-        if (text is null || _copyToClipboard is null)
+        if (text is null || _callbacks.CopyToClipboard is null)
         {
             return;
         }
 
-        _copyToClipboard(text);
+        _callbacks.CopyToClipboard(text);
         _notifications.Enqueue(feedback);
     }
 
     /// <summary>进入消息光标导航（Shift+↑ — 定位最后一条用户消息；无可导航消息 no-op）。</summary>
-    private void BeginCursorNavigation() => _cursorNav.Begin(_view.Messages.Items);
+    private void BeginCursorNavigation() => _inputState.CursorNav.Begin(_view.Messages.Items);
 
     /// <summary>Enter 切换选中分组展开态（选中非分组消息 no-op — 基准仅 grouped_tool_use 可展开）。</summary>
     private void ToggleSelectedGroupExpansion()
     {
-        if (_cursorNav.SelectedIndex is >= 0 and var index
+        if (_inputState.CursorNav.SelectedIndex is >= 0 and var index
             && index < _view.Messages.Count
             && _view.Messages.Items[index] is SubagentGroupItem group)
         {
@@ -645,7 +645,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        _cursorNav.Exit();
+        _inputState.CursorNav.Exit();
     }
 
     /// <summary>补全激活时的专属键拦截（基准 Autocomplete 上下文 + S10 @ 文件补全）：
@@ -656,7 +656,7 @@ public sealed partial class ReplShell
     private bool HandleSuggestionKey(KeyPress key)
     {
         // TASK074 D3 — shell 命令补全激活态（bash mode 下；斜杠/@ 建议互斥为空不可达）
-        if (_shellState.Items is { Count: > 0 } && _suggester is not { IsActive: true } && _atState.Items is null)
+        if (_shellState.Items is { Count: > 0 } && _inputState.Suggester is not { IsActive: true } && _atState.Items is null)
         {
             switch (key.Kind)
             {
@@ -667,7 +667,7 @@ public sealed partial class ReplShell
                     _shellState.Index = (_shellState.Index + 1) % _shellState.Items.Count;
                     return true;
                 case KeyKind.Tab:
-                case KeyKind.RightArrow when _input.CursorCol == _input.Text.Length:
+                case KeyKind.RightArrow when _inputState.Input.CursorCol == _inputState.Input.Text.Length:
                     AcceptShellSuggestion();
                     return true;
                 case KeyKind.Escape:
@@ -680,7 +680,7 @@ public sealed partial class ReplShell
         }
 
         // S10 接线 — @ 文件补全激活态（斜杠建议优先 — 其激活时 @ 投影为空不可达）
-        if (_atState.Items is { Count: > 0 } && _suggester is not { IsActive: true })
+        if (_atState.Items is { Count: > 0 } && _inputState.Suggester is not { IsActive: true })
         {
             switch (key.Kind)
             {
@@ -692,13 +692,13 @@ public sealed partial class ReplShell
                     _atState.Index = (_atState.Index + 1) % _atState.Items.Count;
                     return true;
                 case KeyKind.Tab:
-                case KeyKind.RightArrow when _input.CursorCol == _input.Text.Length:
+                case KeyKind.RightArrow when _inputState.Input.CursorCol == _inputState.Input.Text.Length:
                 case KeyKind.Return:
                     // 基准 typeahead 语义：接受补全 = 插入选择（Enter 不顺带提交 — 用户继续编辑）
                     AcceptAtSuggestion();
                     return true;
                 case KeyKind.Escape:
-                    _atState.SuppressedToken = CurrentAtToken(_input.Text, _input.CursorCol) ?? string.Empty;
+                    _atState.SuppressedToken = CurrentAtToken(_inputState.Input.Text, _inputState.Input.CursorCol) ?? string.Empty;
                     _atState.Items = null;
                     return true;
                 default:
@@ -706,7 +706,7 @@ public sealed partial class ReplShell
             }
         }
 
-        if (_suggester is not { } suggester)
+        if (_inputState.Suggester is not { } suggester)
         {
             return false;
         }
@@ -738,9 +738,9 @@ public sealed partial class ReplShell
 
         if (suggester.GhostSuffix.Length > 0)
         {
-            if (key.Kind == KeyKind.RightArrow && _input.CursorCol == _input.Text.Length)
+            if (key.Kind == KeyKind.RightArrow && _inputState.Input.CursorCol == _inputState.Input.Text.Length)
             {
-                FillInput(_input.Text + suggester.GhostSuffix, cursorToStart: false);
+                FillInput(_inputState.Input.Text + suggester.GhostSuffix, cursorToStart: false);
                 // 接受后建议状态必须失效（基准：输入变化→updateSuggestions 重算→ghost 清空）—
                 // FillInput 的 _uiState.ProgrammaticFill 会跳过 HandleRawKeyPress 尾部刷新，需显式重算防旧后缀残留
                 UpdateSuggestions();
@@ -763,12 +763,12 @@ public sealed partial class ReplShell
     ///（修复：占位符被当参数值填入提交，`/btw &lt;question&gt;` 字面量发给了 AI）。</summary>
     private void AcceptSuggestion(bool execute)
     {
-        if (_suggester?.Selected is not { } selected)
+        if (_inputState.Suggester?.Selected is not { } selected)
         {
             return;
         }
 
-        if (_suggester.IsArgumentMode && !_suggester.HasRealArgumentValues)
+        if (_inputState.Suggester.IsArgumentMode && !_inputState.Suggester.HasRealArgumentValues)
         {
             if (execute)
             {
@@ -779,15 +779,15 @@ public sealed partial class ReplShell
         }
 
         string completed;
-        if (_suggester.IsArgumentMode)
+        if (_inputState.Suggester.IsArgumentMode)
         {
-            var spaceIndex = _input.Text.IndexOf(' ');
+            var spaceIndex = _inputState.Input.Text.IndexOf(' ');
             if (spaceIndex <= 1)
             {
                 return;
             }
 
-            var commandName = _input.Text[1..spaceIndex];
+            var commandName = _inputState.Input.Text[1..spaceIndex];
             completed = $"/{commandName} {selected.Name}";
         }
         else
@@ -821,7 +821,7 @@ public sealed partial class ReplShell
             var wantBash = _inputMode == InputMode.Bash;
             while (true)
             {
-                if (!_history.TryUp(out entry, _input.Text))
+                if (!_inputState.History.TryUp(out entry, _inputState.Input.Text))
                 {
                     return;
                 }
@@ -832,14 +832,14 @@ public sealed partial class ReplShell
                 }
             }
         }
-        else if (!_history.TryDown(out entry))
+        else if (!_inputState.History.TryDown(out entry))
         {
             return;
         }
 
         // DSG045 — 登记随条目回放：恢复文本 + 历史粘贴登记注入 tracker（提交展开闭环）
         _uiState.ProgrammaticFill = true;
-        _input.ReplaceWithPasted(entry.Text, entry.PastedContents, cursorToStart: direction < 0);
+        _inputState.Input.ReplaceWithPasted(entry.Text, entry.PastedContents, cursorToStart: direction < 0);
     }
 
     /// <summary>历史条目是否 bash 命令（! 前缀 — TASK074 D4 mode 过滤判定）。</summary>
@@ -849,7 +849,7 @@ public sealed partial class ReplShell
     private void FillInput(string text, bool cursorToStart)
     {
         _uiState.ProgrammaticFill = true;
-        _input.Replace(text, cursorToStart);
+        _inputState.Input.Replace(text, cursorToStart);
         // TASK066 E3 — 程序化填充刷新 vim 镜像（历史导航/补全接受/排队弹回/编辑器回填 —
         // DrainEngine 跨线程路径不经 HandleRawKeyPress 统一同步点，各自在此刷新）
         SyncVimMirror();
@@ -859,7 +859,7 @@ public sealed partial class ReplShell
     ///（斜杠建议优先互斥 — 其激活时 @ 投影清空）。</summary>
     private void UpdateSuggestions()
     {
-        _suggester?.Update(_input.Text);
+        _inputState.Suggester?.Update(_inputState.Input.Text);
         UpdateAtSuggestions();
         UpdateShellSuggestions();
     }
@@ -870,8 +870,8 @@ public sealed partial class ReplShell
     /// 抑制 token 解除（Esc 关闭后输入变化才重新建议）；token 变化时选中索引重置。</summary>
     private void UpdateAtSuggestions()
     {
-        var token = CurrentAtToken(_input.Text, _input.CursorCol);
-        if (token is null || token == _atState.SuppressedToken || _suggester is { IsActive: true } || _atFileSuggester is null)
+        var token = CurrentAtToken(_inputState.Input.Text, _inputState.Input.CursorCol);
+        if (token is null || token == _atState.SuppressedToken || _inputState.Suggester is { IsActive: true } || _inputState.AtFileSuggester is null)
         {
             _atState.Items = null;
             _atState.Index = 0;
@@ -883,7 +883,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        var suggestions = _atFileSuggester.Suggest(token);
+        var suggestions = _inputState.AtFileSuggester.Suggest(token);
         if (suggestions.Count == 0)
         {
             _atState.Items = null;
@@ -902,14 +902,14 @@ public sealed partial class ReplShell
     ///（互斥优先级：斜杠 > @ 文件 > shell）。</summary>
     private void UpdateShellSuggestions()
     {
-        if (_inputMode != InputMode.Bash || _suggester is { IsActive: true } || _atState.Items is { Count: > 0 })
+        if (_inputMode != InputMode.Bash || _inputState.Suggester is { IsActive: true } || _atState.Items is { Count: > 0 })
         {
             _shellState.Items = null;
             _shellState.Index = 0;
             return;
         }
 
-        var suggestions = _shellCompleter.Complete(_input.Text);
+        var suggestions = _inputState.ShellCompleter.Complete(_inputState.Input.Text);
         if (suggestions.Count == 0)
         {
             _shellState.Items = null;
@@ -948,16 +948,16 @@ public sealed partial class ReplShell
     ///（替换后 token 已是完整路径，无继续补全语义）；建议态清空。</summary>
     private void AcceptAtSuggestion()
     {
-        if (_atState.Items is not { Count: > 0 } || CurrentAtToken(_input.Text, _input.CursorCol) is not { } token)
+        if (_atState.Items is not { Count: > 0 } || CurrentAtToken(_inputState.Input.Text, _inputState.Input.CursorCol) is not { } token)
         {
             return;
         }
 
         var selected = _atState.Items[Math.Clamp(_atState.Index, 0, _atState.Items.Count - 1)].Name;
-        var tokenStart = _input.CursorCol - token.Length - 1;
-        var replaced = $"{_input.Text[..(tokenStart + 1)]}{selected}{_input.Text[_input.CursorCol..]}";
+        var tokenStart = _inputState.Input.CursorCol - token.Length - 1;
+        var replaced = $"{_inputState.Input.Text[..(tokenStart + 1)]}{selected}{_inputState.Input.Text[_inputState.Input.CursorCol..]}";
         _uiState.ProgrammaticFill = true;
-        _input.ReplaceAt(replaced, tokenStart + 1 + selected.Length);
+        _inputState.Input.ReplaceAt(replaced, tokenStart + 1 + selected.Length);
         _atState.Items = null;
         _atState.Index = 0;
     }

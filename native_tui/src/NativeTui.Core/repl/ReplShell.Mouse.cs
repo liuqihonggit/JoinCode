@@ -17,7 +17,7 @@ public sealed partial class ReplShell
     /// 先例）+ 清选区（基准 scroll:lineUp/lineDown 先 clearSelection —
     /// ScrollKeybindingHandler.tsx:468/480，内容滚动后屏幕坐标选区错位）；WheelLeft/Right no-op
     ///（无横向滚动面）。</item>
-    /// <item><b>选区交互（C6 前半）</b>：Press/Drag/Release → _selection.HandleMouse
+    /// <item><b>选区交互（C6 前半）</b>：Press/Drag/Release → _inputState.Selection.HandleMouse
     ///（SelectionScreen 投影自 _screenBuffers.Front 前缓冲）+ Release 后选中即复制（CopySelectionIfSettled）。</item>
     /// <item><b>命中分派（C2 消费）</b>：无修饰左键 Press → _view.HitTests.HitTest 查询本帧标注 —
     /// 后台任务面板行命中 → 选中该行 + 单击直查（基准 CoordinatorAgentStatus.tsx:73-75 行 onClick
@@ -51,7 +51,7 @@ public sealed partial class ReplShell
         {
             if (evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown)
             {
-                _selection.Clear();
+                _inputState.Selection.Clear();
                 // C5 P3 — 加速度步长（基准 computeWheelStep :255-265 — 窗内连发 ramp/超窗回 base）；
                 // E 收尾 — 方向参数（翻转挂起/弹跳判定/真翻转重置 — 基准 computeWheelStep :177-217）
                 var down = evt.Kind == MouseKind.WheelDown;
@@ -61,7 +61,7 @@ public sealed partial class ReplShell
             else if (evt.Kind is MouseKind.Press or MouseKind.Drag or MouseKind.Release)
             {
                 // 第二屏选区交互 — transcript 全屏渲染坐标与 _screenBuffers.Back 一致，无需 inline 转换
-                _selection.HandleMouse(evt, BuildSelectionScreen());
+                _inputState.Selection.HandleMouse(evt, BuildSelectionScreen());
                 if (evt.Kind == MouseKind.Release)
                 {
                     CopySelectionIfSettled();
@@ -117,11 +117,11 @@ public sealed partial class ReplShell
                 // 坐标选区错位）；inline 模式终端原生回看 no-op（ScrollIfViewport 先例）；
                 // 步长 = 加速度 ramp（C5 P3 — 基准 computeWheelStep :255-265）；
                 // E 收尾 — 方向参数 false（翻转挂起/弹跳判定 — 基准 computeWheelStep :177-217）
-                _selection.Clear();
+                _inputState.Selection.Clear();
                 ScrollMain(-_wheelSpeed.OnWheelEvent(down: false));
                 return;
             case MouseKind.WheelDown:
-                _selection.Clear();
+                _inputState.Selection.Clear();
                 ScrollMain(_wheelSpeed.OnWheelEvent(down: true));
                 return;
             case MouseKind.WheelLeft or MouseKind.WheelRight:
@@ -137,7 +137,7 @@ public sealed partial class ReplShell
                     var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
                     selectionEvt = evt with { Row = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset) };
                 }
-                _selection.HandleMouse(selectionEvt, BuildSelectionScreen());
+                _inputState.Selection.HandleMouse(selectionEvt, BuildSelectionScreen());
                 if (evt.Kind == MouseKind.Release)
                 {
                     CopySelectionIfSettled();
@@ -315,17 +315,17 @@ public sealed partial class ReplShell
     /// 保留不清（copySelectionNoClear — 高亮留观）；委托 null = 复制能力降级无操作）。</summary>
     private void CopySelectionIfSettled()
     {
-        if (_copySelection is null || !_selection.HasSelection)
+        if (_callbacks.CopySelection is null || !_inputState.Selection.HasSelection)
         {
             return;
         }
 
-        var text = _selection.GetSelectedText(BuildSelectionScreen());
+        var text = _inputState.Selection.GetSelectedText(BuildSelectionScreen());
         if (string.IsNullOrWhiteSpace(text))
         {
             return;
         }
 
-        _copySelection(text);
+        _callbacks.CopySelection(text);
     }
 }

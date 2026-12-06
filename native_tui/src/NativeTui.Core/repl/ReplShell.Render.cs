@@ -45,8 +45,8 @@ public sealed partial class ReplShell
         AdvanceAnimClock();
         _transcript.Tick(TickMs);
         _view.Footer.Notifications?.Tick(_renderState.AnimTimeMs);
-        _view.Input = _input.Text;
-        _view.CursorCol = _input.CursorCol;
+        _view.Input = _inputState.Input.Text;
+        _view.CursorCol = _inputState.Input.CursorCol;
         // TASK066 F3 — 塌缩门控投影（视口模式屏高=终端 rows 才判 rows < 24；inline 不塌 —
         // 基准 isFullscreen 条件，见 ReplView.ViewportRender）
         // TASK109 P19 — inline 浏览态帧高也等于视口，投影同步打开（否则塌缩/视口语义不一致）
@@ -59,7 +59,7 @@ public sealed partial class ReplShell
             _view.Messages.ScrollBy(_renderState.InlineBrowsePendingWheel);
             _renderState.InlineBrowsePendingWheel = 0;
         }
-        ApplySelectionHighlight(back, _selection);
+        ApplySelectionHighlight(back, _inputState.Selection);
         if (_renderState.Inline)
         {
             var viewportRows = _sizeSource.Current.Rows;
@@ -69,7 +69,7 @@ public sealed partial class ReplShell
             // 整屏差分重绘语义与视口独占渲染一致（inline 历史留 scrollback 语义不适用于模态帧）
             var frameEnd = _view.Transcript is { } transcript
                 ? TranscriptRenderer.CursorPos(transcript, back.Rows)
-                : _view.InputCursorPos(back.Rows, back.Cols, _input.CursorCol);
+                : _view.InputCursorPos(back.Rows, back.Cols, _inputState.Input.CursorCol);
             var prev = _renderState.FrontValid ? front : _screenBuffers.PrevOverride;
             if (_renderState.ForceFullReset)
             {
@@ -100,7 +100,7 @@ public sealed partial class ReplShell
             // 6.13 空帧零输出（基准 diff.length===0 直接 return）— 帧间零变化且
             // 光标位未变时跳过光标定位序列（旧行为恒发 ~8 字节/帧背景流量）
             var cursorRow = back.Rows - 1;
-            var cursorCol = Math.Min(back.Cols, PromptInputBox.PromptWidth + _input.CursorCol + 1);
+            var cursorCol = Math.Min(back.Cols, PromptInputBox.PromptWidth + _inputState.Input.CursorCol + 1);
             if (output.Length > 0 || _renderState.LastViewportCursor != (cursorRow, cursorCol))
             {
                 _output.Write(Csi.CursorPosition(cursorRow, cursorCol));
@@ -160,12 +160,12 @@ public sealed partial class ReplShell
     /// 裸名渲染借参数模式通道，列宽 = 最长路径 + 4）。</summary>
     private void SyncSuggestionState()
     {
-        if (_suggester is { IsActive: true })
+        if (_inputState.Suggester is { IsActive: true })
         {
-            _view.Suggestions = _suggester.Items;
-            _view.SuggestionIndex = _suggester.SelectedIndex;
-            _view.SuggestionNameColumnWidth = _suggester.NameColumnWidth;
-            _view.SuggestionArgumentMode = _suggester.IsArgumentMode;
+            _view.Suggestions = _inputState.Suggester.Items;
+            _view.SuggestionIndex = _inputState.Suggester.SelectedIndex;
+            _view.SuggestionNameColumnWidth = _inputState.Suggester.NameColumnWidth;
+            _view.SuggestionArgumentMode = _inputState.Suggester.IsArgumentMode;
         }
         else if (_atState.Items is { Count: > 0 })
         {
@@ -189,7 +189,7 @@ public sealed partial class ReplShell
             _view.SuggestionArgumentMode = false;
         }
 
-        _view.GhostSuffix = _search is { Current.Length: > 0 } ? _search.Current : _suggester?.GhostSuffix ?? string.Empty;
+        _view.GhostSuffix = _search is { Current.Length: > 0 } ? _search.Current : _inputState.Suggester?.GhostSuffix ?? string.Empty;
         // S7 队列元组化 — 渲染投影显示形态（每次重投影新列表：队列实例类型与视图契约解耦）
         _view.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
     }
@@ -199,8 +199,8 @@ public sealed partial class ReplShell
     /// null = 光标态未激活不渲染；键位提示条随选中项动态派生 c 复制/p 主参数段）。</summary>
     private void SyncCursorHighlight()
     {
-        var selected = _cursorNav.IsCursorActive
-            && _cursorNav.SelectedIndex is >= 0 and var index
+        var selected = _inputState.CursorNav.IsCursorActive
+            && _inputState.CursorNav.SelectedIndex is >= 0 and var index
             && index < _view.Messages.Count
                 ? _view.Messages.Items[index]
                 : null;
@@ -279,8 +279,8 @@ public sealed partial class ReplShell
         // 清尾部动态区行 → 内容底行换行（DSG044 L3 软折行：上移量随光标视觉行增长，单行 = 既有 2 行语义）
         var cols = _sizeSource.Current.Cols;
         var tail = _view.TailHeightOf(cols);
-        var visualLines = InputLineLayout.Wrap(_input.Text, Math.Max(1, cols - PromptInputBox.PromptWidth));
-        var (cursorVisual, _) = PromptInputBox.LocateVisualCursor(_input.Text, visualLines, _input.CursorCol);
+        var visualLines = InputLineLayout.Wrap(_inputState.Input.Text, Math.Max(1, cols - PromptInputBox.PromptWidth));
+        var (cursorVisual, _) = PromptInputBox.LocateVisualCursor(_inputState.Input.Text, visualLines, _inputState.Input.CursorCol);
         var up = cursorVisual + 2;
         WriteExitSequences(Sgr.Reset + Csi.CursorUp(up) + "\r" + string.Concat(Enumerable.Repeat(Csi.EraseLine() + "\r\n", tail - 1)) + Csi.EraseLine() + "\r\n" + CursorLifecycle.Show);
 

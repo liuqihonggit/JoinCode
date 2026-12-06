@@ -76,10 +76,27 @@ ADR 0188 落地后，编排串行（246s 空等）被解决，但 run 1584（cac
 1. `Module order (CLI + GUI)` 仍出现在检查列表；任一段红时该检查红（聚合闸门语义）
 2. E2E 各片 `Build E2E test assembly` ≤ 60s，且 `E2E - Mock Server (sharded)` 仍全绿
 3. 3 个 spawn jcc 的 E2E 用例（`ReadOnlySubAgent` / `WriteSubAgent` / `NestedLauncher`）仍绿
-   —— 已本地验证：`SubAgentEventMainAgentPathE2ETests` 5/5 通过（58s），且把输出目录
-   `jcc.exe`/`jcc.deps.json`/`jcc.runtimeconfig.json` 移走后重建，同步目标原样补回
 4. 普通 PR 墙钟不劣化（"只准更快不准更慢"约束）
 5. 槽位数 +1（28 个 job），窗口 job 从 3 个变 4 个，需实测有无排队
+
+## 本地复刻 CI 代码路径的实测（2026-12-07，无法开 PR 时的替代验证）
+
+按 CI 的真实命令在本地跑了一遍（含 `UsePackedComponents=true` + local-feed + 清空陈旧包缓存，
+即 `setup-test-env` 的 purge 语义）：
+
+| 验证项 | 结果 |
+|---|---|
+| 全量打包（`JoinCode.Pack.slnx` build + pack） | 0 错 0 警，129 个 nupkg 刷新到 `artifacts/nuget` |
+| 归档 124 个陈旧 `joincode.*` 缓存目录后用 local-feed 还原 | 还原成功（复刻 CI 的 purge 行为） |
+| **packed 模式 E2E 构建实际编译的工程** | **7 个**：`Engine` / `PithosDB.Core` / 3 个源生成器 / `Testing.Common` / E2E 本体 —— `native_tui`(227 `.cs`)、`CLI`(119)、`gh`(75)、`NativeTui.Host`、`Hub`、`GitHubClient` **全部消失** |
+| `CopyJccHostOutput` | 464 个文件从 `artifacts/bin/JoinCode` 同步进输出目录 |
+| Module order 两段构建命令（CLI / GuiSessionProbe） | 各自 exit=0 |
+| 4 个 `--live` 门禁真机跑（`Verify-ExplicitOrder` / `CliNodeInheritance` / `ToolGroupNodes` / `ToolSurface`） | 全部 exit=0（三处清单一致、18 组工具、叠加生效） |
+| `GuiSessionProbe.exe` 真机启动 | exit=0，`[PROBE] gui 会话建立成功` + 三条中间件顺序链完整打印 |
+| packed 产物上复跑 5 个含 spawn jcc 的 E2E 用例 | **5/5 通过**（58~70s） |
+
+结论：CI 侧只剩"实际耗时"这一个未知量，正确性路径已逐段本地跑通。**仍需一次真实 CI 运行**来确认
+第 2/5 条（分片耗时、槽位排队）的量化收益。
 
 ## 回退
 

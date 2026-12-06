@@ -22,6 +22,7 @@
 | [jcc_tool_web](cli_nodes/groups/web/jcc_tool_web.csproj) |  |
 | [jcc_tool_sample](cli_nodes/sample/jcc_tool_sample.csproj) | 示例 |
 | [CtorScanner](ctor_scanner/CtorScanner.csproj) |  |
+| [Gh.FastRunner](gh_fastrunner/Gh.FastRunner.csproj) |  |
 | [Gh.Tests](gh_tests/Gh.Tests.csproj) | 测试 |
 | [gh](gh/gh.csproj) |  |
 | [GitHubClient.Tests](github_client_tests/GitHubClient.Tests.csproj) | 测试 |

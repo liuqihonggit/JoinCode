@@ -13,6 +13,7 @@
 | [Brain.ContextCompact](brain_context_compact/Brain.ContextCompact.csproj) |  |
 | [Brain.ContextCompression](brain_context_compression/Brain.ContextCompression.csproj) |  |
 | [Brain.ContextCore](brain_context_core/Brain.ContextCore.csproj) |  |
+| [Brain.Context.FastRunner](brain_context_fastrunner/Brain.Context.FastRunner.csproj) |  |
 | [Brain.ContextFold](brain_context_fold/Brain.ContextFold.csproj) |  |
 | [Brain.ContextResolution](brain_context_resolution/Brain.ContextResolution.csproj) |  |
 | [Brain.ContextServices](brain_context_services/Brain.ContextServices.csproj) |  |

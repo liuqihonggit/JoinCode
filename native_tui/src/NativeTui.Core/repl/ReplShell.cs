@@ -687,6 +687,7 @@ public sealed partial class ReplShell
         _uiStateCtrl = new UiStateController(this);
         _askCtrl = new AskQuestionController(this);
         _commandFlow = new CommandFlowController(this);
+        _submitCtrl = new SubmitController(this);
     }
 
     /// <summary>TASK078 — 引擎就绪后注入真实服务（后台预热完成时调用）。
@@ -1343,35 +1344,7 @@ public sealed partial class ReplShell
     /// 上屏/历史/打断恢复保留显示形态（折叠可见语义）。
     /// TASK064 P3 — ctrl+s 暂存恢复：提交动作发生后（输入框已清空，含排队/本地拦截/登录拒绝全部路径）
     /// 暂存单槽文本自动回填输入框（外壳捕获 + 主流程统一收尾 — 见 SubmitCore/RestoreStashedInput）。</summary>
-    internal void Submit()
-    {
-        var text = _inputState.Input.Text;
-        if (text.Length == 0)
-        {
-            return;
-        }
 
-        // TASK074 D1 — Bash 模式提交加回 ! 前缀（对齐基准 REPL.tsx:3350 prependModeCharacterToInput）+ 切回 Prompt
-        if (_inputMode == InputMode.Bash)
-        {
-            text = "!" + text;
-            SetInputMode(InputMode.Prompt);
-        }
-
-        var expanded = _inputState.Input.ExpandedText;
-        // DSG045 — 粘贴登记快照随折叠文本入史（历史翻回恢复登记 → 再提交展开回原文）
-        var pastedSnapshot = _inputState.Input.PastedSnapshot;
-        _inputState.Input.Clear();
-        // TASK106 — 清空后必须重算补全：Enter 接受建议的路径是「先 UpdateSuggestions 生成面板 → 再 Submit」，
-        // 输入虽已清，补全状态仍停在上一条命令（面板残留 = 输入框看着没清空）；下一次 Enter 会再走
-        // 「接受建议并执行」分支，把同一条命令重复提交（真机 /login 连按两次出现两条 Hub 提示）。
-        UpdateSuggestions();
-        // TASK064 P3 — 捕获并清空暂存单槽（提交即消费：主流程结束后统一回填，空文本早退不消费）
-        var stashed = _uiState.StashedInput;
-        _uiState.StashedInput = string.Empty;
-        SubmitCore(text, expanded, pastedSnapshot);
-        RestoreStashedInput(stashed);
-    }
 
     /// <summary>提交主流程（Submit 外壳剥离暂存收尾后的全部路径 — 空闲返回拦截/bash 直通/主题拦截/
     /// 使用记账/登录门/忙时排队/闲时直发；各 return 路径均为"提交动作已发生"，外壳统一恢复暂存）。
@@ -1382,197 +1355,29 @@ public sealed partial class ReplShell
     /// 新附件归下回合，对齐基准 handlePromptSubmit.ts:174-185 + 347 setPastedContents({})）。
     /// 提交文本 [Image #N] 占位原样保留不展开（基准 expandPastedTextRefs 只展开 text 引用 —
     /// history.ts:79-93 Image refs are left alone, they become content blocks）。</summary>
-    private void SubmitCore(string text, string expanded, IReadOnlyDictionary<int, string>? pastedContents = null, bool skipIdleCheck = false, IReadOnlyList<ImageAttachment>? frozenAttachments = null)
-    {
-        // TASK066 板块 D D7 — 空闲返回拦截（基准 REPL.tsx:3321-3342 idle-return 块：空闲超阈值
-        /// 的首次提交拦下挂对话框，暂存待发文本 — 拦截即返回：不上历史不调引擎不进命令拦截链；
-        /// 附件不冻结 — 拦截期间登记簿保留，确认重发时统一冻结（见下方 TakeSubmittedAttachments））
-        if (!skipIdleCheck && ShouldPromptIdleReturn(text))
-        {
-            BeginIdleReturn(text, expanded);
-            return;
-        }
 
-        // E4 接线 — 提交时附件冻结：占位仍被提交文本引用的快照（孤儿过滤）+ 登记簿清空归下回合；
-        // 重发/排队泵路径传已冻结快照（TakeSubmittedAttachments 幂等空转 — 登记簿已清）
-        var attachments = frozenAttachments ?? TakeSubmittedAttachments(text);
-
-        _inputState.History.Add(text, pastedContents);
-        _inputState.History.Reset();
-        // S10 接线 — `!` 前缀 bash 直通（基准 inputModes bash 模式：剥前缀本地执行不进引擎；
-        // busy 态不挡 — 直通命令独立于回合状态，30s 超时守卫在执行器侧）
-        if (text.StartsWith('!') && text.Length > 1)
-        {
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            RunBashDirect(text[1..]);
-            return;
-        }
-
-        // S9 接线 — /theme 拦截：TUI 本地切换渲染主题（不透传引擎 — 引擎侧 /theme 的
-        // TerminalHelper.ClearScreen 会破坏 TUI 渲染流；会话级切换即时生效，配置持久化留宿主通道）；
-        // 用户命令上屏与引擎路径视觉一致
-        if (text == ThemeCommandPrefix || text.StartsWith(ThemeCommandPrefix + " ", StringComparison.Ordinal))
-        {
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            HandleThemeCommand(text);
-            return;
-        }
-
-        // S12 接线 — /export 拦截：TUI 本地导出（不透传引擎 — 导出为客户端动作无引擎语义）；
-        // 快照先于命令上屏拍摄（命令自身 UserMessageItem 不进导出文本），挂载 ExportDialog 模态确认目标
-        if (text == ExportCommandPrefix || text.StartsWith(ExportCommandPrefix + " ", StringComparison.Ordinal))
-        {
-            var exportText = TranscriptExporter.Export(_collab.View.Messages.Items);
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            HandleExportCommand(text, exportText);
-            return;
-        }
-
-        // S10 接线 — 斜杠命令使用记账（提交即使用：TUI 无引擎侧执行成败回执通道，
-        /// recently-used 分组语义 = 用户常用命令；命令名取首个空格前段）
-        var commandName = text.StartsWith('/') ? text.Split(' ', 2)[0][1..] : string.Empty;
-        if (commandName.Length > 0 && _inputState.Suggester?.IsKnownCommand(commandName) == true)
-        {
-            _collab.CommandUsage.RecordUse(commandName);
-        }
-
-        // TASK106 — /exit /quit 是纯客户端退出命令（基准 commands.ts meetsAvailabilityRequirement：
-        // 无 availability 的命令 universal，与登录状态无关；exit.tsx 直接 gracefulShutdown）。
-        // 必须在登录门之前拦截：未登录态恰恰是用户最想退出的时刻（footer 就写着"运行 /login"），
-        // 若放任其落入登录门，命令被吞 + 打"未登录"消息，形成"退不出去"的死锁。
-        // 委托现成 RequestExit()（M8-5/TASK065 退出链），不造新机制；精确匹配 + 空格边界防 /exitfoo 误触发。
-        if (IsLocalExitCommand(text, out var exitReason))
-        {
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            RequestExit(exitReason);
-            return;
-        }
-
-        // TASK106 — /login 是 auth 类命令，宿主 LoginCommand 用 CommandDialogCoordinator 弹密码框完成登录，
-        // 成功后 EngineSession.RefreshSessionInfo() 发 LoggedIn=true 才会打开登录门。
-        // 若在此处被登录门吞掉，footer 明写"运行 /login"却永远登不了 = 死锁。故放行透传给引擎，
-        // 由宿主命令自己处理（宿主侧无 auth 门槛）。精确名 + 空白边界，防 /loginfoo 误放行。
-        var loginRequested = IsLoginCommand(text);
-        var availableWithoutLogin = _inputState.Suggester?.IsAvailableWithoutLogin(commandName) == true;
-
-        if (!LoginGateOpen && !loginRequested && !availableWithoutLogin)
-        {
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            AddMessage(new ToolResultItem("未登录 · 请在 auth.yml 配置有效 API key 或运行 /login 后重试"));
-            return;
-        }
-
-        if (IsBusy)
-        {
-            if (_queuedInputs.Count >= MaxQueuedInputs)
-            {
-                AddMessage(new ToolResultItem($"排队已满（{MaxQueuedInputs} 条上限）— 本条丢弃，请等当前回合结束"));
-                _collab.View.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
-                return;
-            }
-
-            // E4 接线 — 附件快照随队列（基准 enqueue 携带 pastedContents handlePromptSubmit.ts:334-343：
-            // 排队期间登记簿已清，发送时附件随快照上屏不丢）
-            _queuedInputs.Add((text, expanded, attachments));
-            _collab.View.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
-            return;
-        }
-
-        // TASK145 — 注入提示词折叠项改由引擎 PromptInjected 事件逐轮创建（ReplBridgeDriver），
-        // 此处不再用启动快照占位
-        AddMessage(new UserMessageItem(text));
-        // E4 接线 — 打断恢复锚点在挂附件项之前记录（_uiState.LastSubmittedIndex 恒指用户消息本体，
-        /// 附件项插在其后不偏移锚点 — RestoreInterruptedInput 移除段含后续连续附件项）
-        _uiState.LastSubmittedText = text;
-        _uiState.LastSubmittedIndex = _collab.View.Messages.Count - 2;
-        AddAttachmentItems(attachments);
-        // E4+G3 — 附件提交通道：非空快照走图片重载（投影 bridge DTO + 占位剥离），
-        /// 空快照走原单参（零破坏 — 无附件提交路径不变）
-        SubmitToEngine(expanded, attachments);
-    }
 
     /// <summary>引擎提交分派（E4+G3 图片附件提交通道）— 非空附件快照走图片重载（Core 附件投影
     /// bridge DTO + 提交文本剥离 [Image #N] 占位）；空快照走原单参 Submit（零破坏）。
     /// 排队泵（PumpQueuedInputs）与首提交共用本分派 — 快照携带路径行为一致。</summary>
     /// <param name="expanded">提交文本（粘贴引用展开形态 — 剥离占位前的全文）。</param>
     /// <param name="attachments">提交冻结附件快照（空 = 无附件）。</param>
-    private void SubmitToEngine(string expanded, IReadOnlyList<ImageAttachment> attachments)
-    {
-        var queryId = attachments.Count == 0
-            ? _engine.Submit(expanded)
-            : _engine.Submit(StripImagePlaceholders(expanded, attachments),
-                attachments.Select(static attachment => new BridgeImageAttachment(
-                    attachment.Base64, attachment.MediaType, attachment.Filename)).ToList());
 
-        // ADR 0165 — 提交即获得查询身份；前台空闲时本次提交接管前台订阅
-        if (_background.ForegroundQueryId is null)
-        {
-            _background.ForegroundQueryId = queryId;
-            return;
-        }
-
-        // 前台仍有主（同一拍内连续提交 / 前台尚未收到终态）— 新提交不自弃，注册为后台查询：
-        // 事件进缓冲不串台，用户 ctrl+b 可见（静默丢弃输入比多一条后台查询更糟）。
-        TrackBackgroundQuery(queryId);
-        AddMessage(new SystemNoticeItem(
-            $"新查询已提交到后台（{queryId}）— 前台仍在跟踪 {_background.ForegroundQueryId}；ctrl+b 切换。"));
-    }
 
     /// <summary>登记一条后台查询（幂等 — 已登记则不重复建桶）。</summary>
     /// <param name="queryId">查询身份。</param>
-    private void TrackBackgroundQuery(string queryId)
-    {
-        if (_backgroundQueries.Find(query => query.QueryId == queryId) is null)
-        {
-            _backgroundQueries.Add(new BackgroundQuery(queryId));
-        }
-    }
+
 
     /// <summary>后台查询事件入缓冲（ADR 0165 阶段 1）— 非前台且已知为后台的查询：事件按序留存，
     /// 终态记完成并提示；返回 true 表示本事件已消费（调用方跳过渲染）。
     /// 未知 queryId（启动握手/旧引擎未带身份）一律按前台处理，不吞事件。</summary>
     /// <param name="bridgeEvent">引擎事件。</param>
     /// <returns>是否已作为后台事件缓冲。</returns>
-    private bool BufferIfBackgroundQuery(BridgeEvent bridgeEvent)
-    {
-        if (bridgeEvent.QueryId is not { } queryId || queryId == _background.ForegroundQueryId)
-        {
-            return false;
-        }
 
-        var background = _backgroundQueries.Find(query => query.QueryId == queryId);
-        if (background is null)
-        {
-            return false;
-        }
-
-        background.Pending.Add(bridgeEvent);
-        if (bridgeEvent is BridgeEvent.TurnCompleted or BridgeEvent.TurnInterrupted)
-        {
-            background.Completed = true;
-            AddMessage(new SystemNoticeItem(
-                $"后台查询 {queryId} 已结束 — ctrl+b 切回查看（{background.Pending.Count} 条事件待显示）。"));
-        }
-
-        return true;
-    }
 
     /// <summary>Ctrl+B（task:background）— 前台忙则转入后台（不打断、不重跑、不重复计费），
     /// 否则切回最近的后台查询。两次语义互斥，同一个键完成「出去 / 回来」。</summary>
-    private void ToggleQueryBackground()
-    {
-        if (TryBackgroundForegroundQuery())
-        {
-            return;
-        }
 
-        FocusMostRecentBackgroundQuery();
-    }
 
     /// <summary>前台查询转后台：定格已渲染的前台内容（保留在原位置），UI 回到空闲可继续输入，
     /// 之后该查询的事件全部进缓冲。前台空闲/无身份时返回 false（交给切回路径）。</summary>

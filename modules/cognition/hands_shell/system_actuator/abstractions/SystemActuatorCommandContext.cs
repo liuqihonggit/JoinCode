@@ -9,30 +9,18 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private readonly CwdTracker _cwdTracker;
     private readonly CancellationTokenSource _processCts;
     private readonly ProcessCompletion _completion = new();
+    private readonly SystemActuatorConfig _config;
+    private readonly SystemActuatorRunState _run = new();
     private readonly System.Diagnostics.Stopwatch _stopwatch = new();
-    private readonly string _command;
-    private readonly string _workingDirectory;
-    private readonly int? _timeoutMs;
-    private readonly ILogger? _logger;
-    private readonly IFileSystem _fs;
-    private readonly bool _detached;
-    private readonly SessionToolMap? _toolMap;
-    private readonly string? _instanceKey;
-    private readonly IActiveRuntimeClock? _clock;
-    private readonly long _timeoutStartActiveMs;
 
-    private int _isDisposed;
-    private SystemActuatorCommandStatus _status = SystemActuatorCommandStatus.Running;
-    private string? _backgroundTaskId;
     private readonly ProcessTimers _timers = new();
-    private bool _isForeground = true;
 
     private const int SizeWatchdogIntervalMs = 5_000;
 
     /// <summary>任务唯一标识（自动生成）</summary>
     public string TaskId { get; } = TaskIdGenerator.GenerateTaskId(TaskType.LocalBash);
     /// <summary>命令当前状态</summary>
-    public SystemActuatorCommandStatus Status => _status;
+    public SystemActuatorCommandStatus Status => _run.Status;
     /// <summary>命令执行结果任务 — 前台等待用：进程退出、被杀死，或转后台时立刻完成</summary>
     public Task<SystemActuatorExecutionResult> ResultTask => _completion.Result.Task;
     /// <summary>
@@ -41,7 +29,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// </summary>
     public Task<SystemActuatorExecutionResult> ExitTask => _completion.Exit.Task;
     /// <summary>原始命令字符串</summary>
-    public string Command => _command;
+    public string Command => _config.Command;
     /// <summary>输出溢出文件路径 — 输出过大时溢出到磁盘的文件路径，未溢出时为 null</summary>
     public string? OutputFilePath => _outputCollector.SpillFilePath;
     /// <summary>是否允许自动后台化 — 超时或 Assistant 阻塞预算耗尽时自动转后台</summary>
@@ -64,16 +52,18 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         string? instanceKey = null,
         IActiveRuntimeClock? clock = null) {
         _process = process;
-        _command = command;
-        _workingDirectory = workingDirectory;
-        _timeoutMs = timeoutMs;
-        _logger = logger;
-        _fs = fs;
-        _detached = detached;
-        _toolMap = toolMap;
-        _instanceKey = instanceKey;
-        _clock = clock;
-        _timeoutStartActiveMs = (long)(clock?.Active.TotalMilliseconds ?? 0d);
+        _config = new SystemActuatorConfig {
+            Command = command,
+            WorkingDirectory = workingDirectory,
+            TimeoutMs = timeoutMs,
+            Logger = logger,
+            Fs = fs,
+            Detached = detached,
+            ToolMap = toolMap,
+            InstanceKey = instanceKey,
+            Clock = clock,
+            TimeoutStartActiveMs = (long)(clock?.Active.TotalMilliseconds ?? 0d),
+        };
         _processCts = new CancellationTokenSource();
         _stopwatch.Start();
         ShouldAutoBackground = shouldAutoBackground;
@@ -212,22 +202,22 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <param name="byUser">是否由用户手动触发</param>
     /// <returns>成功转后台返回 true；命令非 Running 状态返回 false</returns>
     private bool BackgroundInternal(string taskId, bool byUser) {
-        if (_status != SystemActuatorCommandStatus.Running) return false;
+        if (_run.Status != SystemActuatorCommandStatus.Running) return false;
 
-        _backgroundTaskId = taskId;
-        _status = SystemActuatorCommandStatus.Backgrounded;
-        _isForeground = false;
+        _run.BackgroundTaskId = taskId;
+        _run.Status = SystemActuatorCommandStatus.Backgrounded;
+        _run.IsForeground = false;
 
         _timers.DisposeTimeoutAndAssistant();
 
         _outputCollector.SpillToDisk();
         _cwdTracker.CleanupCwdTrackingFile();
 
-        _logger?.LogInformation("命令已转后台: {TaskId}, 命令: {Command}", taskId, _command);
+        _config.Logger?.LogInformation("命令已转后台: {TaskId}, 命令: {Command}", taskId, _config.Command);
 
         // ADR 0172 终止面：把句柄回填进生命周期条目，"到期待决"事件才能带上可兑换的 task_id
-        if (_toolMap is not null && _instanceKey is not null)
-            _toolMap.TrySetBackgroundTaskId(_instanceKey, taskId);
+        if (_config.ToolMap is not null && _config.InstanceKey is not null)
+            _config.ToolMap.TrySetBackgroundTaskId(_config.InstanceKey, taskId);
 
         // 前台等待立刻结束，交还句柄；进程仍在跑，最终结果由 ExitTask 承载
         _completion.Result.TrySetResult(new SystemActuatorExecutionResult {
@@ -252,7 +242,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <param name="byUser">是否由用户手动触发</param>
     /// <returns>成功转后台返回 true；命令已非 Running 状态返回 false</returns>
     public bool Detach(bool byUser = false) {
-        if (_status != SystemActuatorCommandStatus.Running) return false;
+        if (_run.Status != SystemActuatorCommandStatus.Running) return false;
 
         // 后台任务 ID 复用命令自身的 TaskId — 注册表按 context.TaskId 建索引，
         // 另生成一个 ID 会让 agent 拿到的句柄在注册表里查不到
@@ -270,25 +260,25 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         _timers.SizeWatchdog = new Timer(static state => {
             var ctx = (SystemActuatorCommandContext)(state ?? throw new InvalidOperationException("Timer state is null."));
             try {
-                if (ctx._status is not (SystemActuatorCommandStatus.Running or SystemActuatorCommandStatus.Backgrounded)) return;
+                if (ctx._run.Status is not (SystemActuatorCommandStatus.Running or SystemActuatorCommandStatus.Backgrounded)) return;
 
                 var outputLength = ctx._outputCollector.GetCurrentStdoutLength();
                 if (outputLength > SystemActuatorExecutionResult.MaxPersistedSizeBytes) {
-                    ctx._logger?.LogWarning("任务输出超过硬上限，强制杀死: {TaskId}, Size={Size}", ctx._backgroundTaskId ?? ctx.TaskId, outputLength);
+                    ctx._config.Logger?.LogWarning("任务输出超过硬上限，强制杀死: {TaskId}, Size={Size}", ctx._run.BackgroundTaskId ?? ctx.TaskId, outputLength);
                     ctx.Kill();
                 }
             }
-            catch (Exception ex) { ctx._logger?.LogWarning(ex, "size watchdog timer 回调异常"); }
+            catch (Exception ex) { ctx._config.Logger?.LogWarning(ex, "size watchdog timer 回调异常"); }
         }, this, TimeSpan.FromMilliseconds(SizeWatchdogIntervalMs), TimeSpan.FromMilliseconds(SizeWatchdogIntervalMs));
     }
 
     /// <summary>强制杀死进程树并将状态置为 Killed — 已非 Running/Backgrounded 状态时为空操作</summary>
     public void Kill() {
-        if (_status is not (SystemActuatorCommandStatus.Running or SystemActuatorCommandStatus.Backgrounded)) return;
+        if (_run.Status is not (SystemActuatorCommandStatus.Running or SystemActuatorCommandStatus.Backgrounded)) return;
 
-        try { ProcessKillHelper.KillProcessTree(_process, _logger); } catch (Exception ex) { _logger?.LogWarning(ex, "杀进程树失败"); }
+        try { ProcessKillHelper.KillProcessTree(_process, _config.Logger); } catch (Exception ex) { _config.Logger?.LogWarning(ex, "杀进程树失败"); }
 
-        _status = SystemActuatorCommandStatus.Killed;
+        _run.Status = SystemActuatorCommandStatus.Killed;
     }
 
     /// <summary>
@@ -296,12 +286,12 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// </summary>
     /// <returns>成功转后台返回 true；命令非 Running 状态返回 false</returns>
     public bool Interrupt() {
-        if (_status != SystemActuatorCommandStatus.Running) return false;
+        if (_run.Status != SystemActuatorCommandStatus.Running) return false;
 
         var taskId = TaskId;
         if (!BackgroundInternal(taskId, byUser: true)) return false;
 
-        _logger?.LogInformation("命令被 interrupt 转后台: {TaskId}, 命令: {Command}", taskId, _command);
+        _config.Logger?.LogInformation("命令被 interrupt 转后台: {TaskId}, 命令: {Command}", taskId, _config.Command);
         return true;
     }
 
@@ -309,20 +299,20 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// 启动 Assistant 自动后台化定时器 — 当 ShouldAutoBackground 为 true 且命令在 Assistant 阻塞预算耗尽后仍 Running 时自动转后台
     /// </summary>
     public void StartAssistantAutoBackgroundTimer() {
-        if (!ShouldAutoBackground || _status != SystemActuatorCommandStatus.Running) return;
+        if (!ShouldAutoBackground || _run.Status != SystemActuatorCommandStatus.Running) return;
 
         _timers.Assistant = new Timer(
             static state => {
                 var ctx = (SystemActuatorCommandContext)(state ?? throw new InvalidOperationException("Timer state is null."));
                 try {
-                    if (ctx._status == SystemActuatorCommandStatus.Running && ctx._backgroundTaskId is null) {
+                    if (ctx._run.Status == SystemActuatorCommandStatus.Running && ctx._run.BackgroundTaskId is null) {
                         var taskId = ctx.TaskId;
                         if (ctx.Background(taskId)) {
-                            ctx._logger?.LogInformation("Assistant 自动后台化: {TaskId}, 命令: {Command}", taskId, ctx._command);
+                            ctx._config.Logger?.LogInformation("Assistant 自动后台化: {TaskId}, 命令: {Command}", taskId, ctx._config.Command);
                         }
                     }
                 }
-                catch (Exception ex) { ctx._logger?.LogWarning(ex, "Assistant 自动后台化 timer 回调异常"); }
+                catch (Exception ex) { ctx._config.Logger?.LogWarning(ex, "Assistant 自动后台化 timer 回调异常"); }
             },
             this,
             SystemActuatorBackgroundConstants.AssistantBlockingBudgetMs,
@@ -330,7 +320,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     }
 
     /// <summary>生命周期状态 — 由命令状态映射而来</summary>
-    public SystemActuatorLifecycleState LifecycleState => _status switch {
+    public SystemActuatorLifecycleState LifecycleState => _run.Status switch {
         SystemActuatorCommandStatus.Running => SystemActuatorLifecycleState.Active,
         SystemActuatorCommandStatus.Backgrounded => SystemActuatorLifecycleState.Backgrounded,
         SystemActuatorCommandStatus.Killed => SystemActuatorLifecycleState.Terminated,
@@ -344,12 +334,12 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>已完成的任务</returns>
     public Task CompactAsync(CancellationToken cancellationToken = default) {
-        if (_status == SystemActuatorCommandStatus.Running) {
+        if (_run.Status == SystemActuatorCommandStatus.Running) {
             var taskId = TaskId;
             Background(taskId);
         }
 
-        if (_status is SystemActuatorCommandStatus.Backgrounded && _outputCollector.SpillFilePath is null) {
+        if (_run.Status is SystemActuatorCommandStatus.Backgrounded && _outputCollector.SpillFilePath is null) {
             var currentLen = _outputCollector.GetCurrentStdoutLength();
             if (currentLen > SystemActuatorExecutionResult.PreviewSizeBytes) _outputCollector.SpillToDisk();
             if (currentLen > SystemActuatorExecutionResult.PreviewSizeBytes && _outputCollector.SpillFilePath is null) {
@@ -373,7 +363,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private static void HandleTimeout(object state) {
         var ctx = (SystemActuatorCommandContext)state;
         try {
-            if (ctx._status != SystemActuatorCommandStatus.Running) return;
+            if (ctx._run.Status != SystemActuatorCommandStatus.Running) return;
 
             // ADR 0177: 睡眠/挂起不消耗命令超时预算 —— 唤醒后定时器会立刻回调，
             // 此时先按"活跃时长"重排剩余预算，避免把一条还在正常跑的命令瞬间转后台。
@@ -386,10 +376,10 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             // ADR 0172: 到期只交权，不执刑 —— 进程继续跑，前台立刻拿到句柄，
             // 由主代理决定"继续等 / 追加预算 / 停止"，而不是执行层替它杀掉重跑。
             if (ctx.Detach()) {
-                ctx._logger?.LogInformation("超时转后台（不杀进程）: 命令: {Command}", ctx._command);
+                ctx._config.Logger?.LogInformation("超时转后台（不杀进程）: 命令: {Command}", ctx._config.Command);
             }
         }
-        catch (Exception ex) { ctx._logger?.LogWarning(ex, "timeout timer 回调异常"); }
+        catch (Exception ex) { ctx._config.Logger?.LogWarning(ex, "timeout timer 回调异常"); }
     }
 
     /// <summary>
@@ -397,10 +387,10 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <para>未注入活跃时钟时返回 <see cref="TimeSpan.Zero"/>，保持"到点即交权"的旧行为。</para>
     /// </summary>
     private TimeSpan RemainingTimeoutBudget() {
-        if (_timeoutMs is not { } ms || ms <= 0 || _clock is null)
+        if (_config.TimeoutMs is not { } ms || ms <= 0 || _config.Clock is null)
             return TimeSpan.Zero;
 
-        var active = _clock.Active - TimeSpan.FromMilliseconds(_timeoutStartActiveMs);
+        var active = _config.Clock.Active - TimeSpan.FromMilliseconds(_config.TimeoutStartActiveMs);
         return TimeSpan.FromMilliseconds(ms) - active;
     }
 
@@ -409,7 +399,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             await _process.WaitForExitAsync(_processCts.Token).ConfigureAwait(false);
         } catch (OperationCanceledException) { }
 
-        if (_status == SystemActuatorCommandStatus.Killed) {
+        if (_run.Status == SystemActuatorCommandStatus.Killed) {
             CompleteExit(SystemActuatorExecutionResult.FailureResult(
                 "Process killed",
                 _outputCollector.GetCurrentStdout(),
@@ -423,17 +413,17 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         string? persistedPath = null;
         long? persistedSize = null;
         if (stdout.Length > SystemActuatorExecutionResult.MaxInlineOutputChars) {
-            (persistedPath, persistedSize) = await OutputPersister.PersistLargeOutputAsync(stdout, _fs, _logger).ConfigureAwait(false);
+            (persistedPath, persistedSize) = await OutputPersister.PersistLargeOutputAsync(stdout, _config.Fs, _config.Logger).ConfigureAwait(false);
             stdout = stdout[..Math.Min(stdout.Length, SystemActuatorExecutionResult.PreviewSizeBytes)];
         }
 
-        var cwdWasReset = _isForeground ? await _cwdTracker.TryUpdateCwdFromTrackingFileAsync().ConfigureAwait(false) : _cwdTracker.CleanupCwdTrackingFile();
+        var cwdWasReset = _run.IsForeground ? await _cwdTracker.TryUpdateCwdFromTrackingFileAsync().ConfigureAwait(false) : _cwdTracker.CleanupCwdTrackingFile();
 
         var result = SystemActuatorExecutionResult.SuccessResult(stdout, stderr, _process.ExitCode) with {
             ProcessId = _process.Id,
             PersistedOutputPath = persistedPath,
             PersistedOutputSize = persistedSize,
-            BackgroundTaskId = _backgroundTaskId,
+            BackgroundTaskId = _run.BackgroundTaskId,
             CwdWasReset = cwdWasReset,
             ExecutionTime = _stopwatch.Elapsed,
         };
@@ -463,7 +453,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// </summary>
     /// <returns>表示异步释放操作的任务</returns>
     public async ValueTask DisposeAsync() {
-        if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _run.IsDisposed, 1) != 0) return;
 
         _process.OutputDataReceived -= OnProcessOutputDataReceived;
         _process.ErrorDataReceived -= OnProcessErrorDataReceived;
@@ -473,8 +463,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         _processCts.Dispose();
 
         try {
-            if (!_process.HasExited) ProcessKillHelper.KillProcessTree(_process, _logger);
-        } catch (Exception ex) { _logger?.LogDebug(ex, "DisposeAsync 时终止进程失败"); }
+            if (!_process.HasExited) ProcessKillHelper.KillProcessTree(_process, _config.Logger);
+        } catch (Exception ex) { _config.Logger?.LogDebug(ex, "DisposeAsync 时终止进程失败"); }
 
         _process.Dispose();
 

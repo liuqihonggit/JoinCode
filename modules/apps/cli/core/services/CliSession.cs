@@ -4,40 +4,28 @@ namespace JoinCode.Cli;
 /// 纯 CLI 会话 — 使用纯控制台 I/O。
 /// </summary>
 public sealed class CliSession {
-    private readonly ICodeService _codeService;
-    private readonly IPlanService _planService;
-    private readonly IToolRegistry _toolRegistry;
-    private readonly IFileSystem _fs;
-    private readonly EngineServiceContext? _optionalServices;
-    private readonly ChatCommandRegistry _commandRegistry;
-    private readonly TurnDiffService _turnDiffService = new();
-    private readonly DateTime _sessionStartedAt;
+    private readonly CliSessionDependencies _deps;
+    private readonly CliSessionRuntime _run;
     private readonly SessionController _controller;
     private readonly CliEventConsumer? _eventConsumer;
-    private readonly IClockService _clock;
-    private readonly ILogger<CliSession>? _logger;
     private readonly CommandServices _commandServices;
     private readonly ICmdMap _cmdMap;
 
     /// <summary>
     /// 宿主级后台任务取消源 — 宿主退出时取消所有后台任务（防止孤儿 bash 子进程，ADR 0151 双向绑定）
     /// </summary>
-    private readonly CancellationTokenSource _backgroundCts = new();
 
     /// <summary>
     /// 会话实体 — 派生自 Entity，自动注册到 Session.Registry + ObjectIdManager
     /// </summary>
-    private readonly Session _sessionEntity;
 
     /// <summary>
     /// 会话 ObjectId — 全局唯一标识，跨域引用用此
     /// </summary>
-    private readonly ObjectId _sessionObjectId;
 
     /// <summary>
     /// 会话 ID 字符串 — 用于持久化隔离，可被 OverrideSessionId 覆盖以恢复原会话
     /// </summary>
-    private string _sessionId;
 
     /// <summary>会话是否正在运行</summary>
     public bool IsRunning { get; private set; } = true;
@@ -73,7 +61,7 @@ public sealed class CliSession {
     public IChatService ChatService => _controller.ChatService;
 
     /// <summary>DI 服务提供者</summary>
-    public IServiceProvider? ServiceProvider => _optionalServices?.Core.ServiceProvider;
+    public IServiceProvider? ServiceProvider => _deps.OptionalServices?.Core.ServiceProvider;
 
     /// <summary>构造 CLI 会话 — 初始化命令注册表、会话实体、主代理与命令服务上下文</summary>
     /// <param name="chatService">聊天服务</param>
@@ -99,31 +87,39 @@ public sealed class CliSession {
         string? sessionId = null,
         bool agentMode = false,
         bool includePartialMessages = false) {
-        _clock = clock ?? SystemClockService.Instance;
-        _logger = logger;
-        _sessionStartedAt = _clock.GetUtcNow();
-        _codeService = codeService;
-        _planService = planService;
-        _toolRegistry = toolRegistry;
-        _fs = fs;
-        _optionalServices = optionalServices;
-        _commandRegistry = optionalServices?.Core.ServiceProvider?.GetService<ChatCommandRegistry>()
+        var resolvedClock = clock ?? SystemClockService.Instance;
+        var resolvedCommandRegistry = optionalServices?.Core.ServiceProvider?.GetService<ChatCommandRegistry>()
             ?? new ChatCommandRegistry();
         if (optionalServices?.Core.ServiceProvider?.GetService<ChatCommandRegistry>() is null) {
-            GeneratedCommandRegistration.RegisterAllChatCommands(_commandRegistry);
+            GeneratedCommandRegistration.RegisterAllChatCommands(resolvedCommandRegistry);
         }
 
-        _sessionEntity = new Session();
-        _sessionObjectId = _sessionEntity.ObjectId;
-        // T6：sessionId 唯一数据源=引擎（EngineSessionFactory 统一生成），外部传入保持同源；独立构造回退自生成
-        _sessionId = sessionId ?? SessionIdGenerator.Generate();
+        var sessionEntity = new Session();
+        _deps = new CliSessionDependencies {
+            CodeService = codeService,
+            PlanService = planService,
+            ToolRegistry = toolRegistry,
+            Fs = fs,
+            OptionalServices = optionalServices,
+            CommandRegistry = resolvedCommandRegistry,
+            TurnDiffService = new TurnDiffService(),
+            Clock = resolvedClock,
+            Logger = logger,
+        };
+        _run = new CliSessionRuntime {
+            SessionStartedAt = resolvedClock.GetUtcNow(),
+            SessionEntity = sessionEntity,
+            SessionObjectId = sessionEntity.ObjectId,
+            // T6：sessionId 唯一数据源=引擎（EngineSessionFactory 统一生成），外部传入保持同源；独立构造回退自生成
+            SessionId = sessionId ?? SessionIdGenerator.Generate(),
+        };
 
-        _optionalServices?.Core.GoalEngine?.SetSessionId(_sessionId);
-        _optionalServices?.Core.GoalRegistry?.SetSessionId(_sessionId);
-        _optionalServices?.Core.CronTaskStore?.SetSessionId(_sessionId);
-        _optionalServices?.DreamTaskRegistry?.SetSessionId(_sessionId);
+        _deps.OptionalServices?.Core.GoalEngine?.SetSessionId(_run.SessionId);
+        _deps.OptionalServices?.Core.GoalRegistry?.SetSessionId(_run.SessionId);
+        _deps.OptionalServices?.Core.CronTaskStore?.SetSessionId(_run.SessionId);
+        _deps.OptionalServices?.DreamTaskRegistry?.SetSessionId(_run.SessionId);
 
-        var mainAgent = EngineAgentFactory.CreateMainAgent(optionalServices?.Core.ServiceProvider, _sessionObjectId);
+        var mainAgent = EngineAgentFactory.CreateMainAgent(optionalServices?.Core.ServiceProvider, _run.SessionObjectId);
         var outputChannelManager = optionalServices?.Core.ServiceProvider?.GetService<JoinCode.Abstractions.Interfaces.IAgentOutputChannelManager>();
         var consumerOutputChannel = mainAgent is null ? outputChannelManager : null;
 
@@ -133,10 +129,10 @@ public sealed class CliSession {
         System.Collections.Generic.IReadOnlyList<string>? toolNames = null;
         if (agentMode) {
             try {
-                var toolInfos = _toolRegistry.GetAllToolInfosAsync().GetAwaiter().GetResult();  // style-allow: sync-block — 会话同步初始化契约: 启动期一次性拉取工具与代理清单
+                var toolInfos = _deps.ToolRegistry.GetAllToolInfosAsync().GetAwaiter().GetResult();  // style-allow: sync-block — 会话同步初始化契约: 启动期一次性拉取工具与代理清单
                 toolNames = toolInfos.Select(t => t.Name).OrderBy(n => n).ToList();
             } catch (Exception ex) {
-                _logger?.LogWarning(ex, "[CliSession] 获取工具列表失败，system/init tools 将为空");
+                _deps.Logger?.LogWarning(ex, "[CliSession] 获取工具列表失败，system/init tools 将为空");
             }
         }
         var modelId = optionalServices?.Core.WorkflowConfig?.Provider.ModelId
@@ -157,7 +153,7 @@ public sealed class CliSession {
                     agents = agentTypes.Select(a => a.Name).OrderBy(n => n).ToList();
                 }
             } catch (Exception ex) {
-                _logger?.LogWarning(ex, "[CliSession] 获取子代理列表失败，system/init agents 将为空");
+                _deps.Logger?.LogWarning(ex, "[CliSession] 获取子代理列表失败，system/init agents 将为空");
             }
             try {
                 var slashCatalog = optionalServices.Core.ServiceProvider.GetService<ISlashCommandCatalog>();
@@ -167,7 +163,7 @@ public sealed class CliSession {
                     .OrderBy(n => n)
                     .ToList();
             } catch (Exception ex) {
-                _logger?.LogWarning(ex, "[CliSession] 获取斜杠命令列表失败，system/init slash_commands 将为空");
+                _deps.Logger?.LogWarning(ex, "[CliSession] 获取斜杠命令列表失败，system/init slash_commands 将为空");
             }
             try {
                 var pluginManager = optionalServices.Core.PluginManager;
@@ -177,7 +173,7 @@ public sealed class CliSession {
                         .ToList();
                 }
             } catch (Exception ex) {
-                _logger?.LogWarning(ex, "[CliSession] 获取插件列表失败，system/init plugins 将为空");
+                _deps.Logger?.LogWarning(ex, "[CliSession] 获取插件列表失败，system/init plugins 将为空");
             }
             outputStyle = optionalServices?.Core.WorkflowConfig?.OutputStyle;
             if (optionalServices?.FastModeService is { } fm) {
@@ -186,7 +182,7 @@ public sealed class CliSession {
         }
 
         var eventConsumer = agentMode
-            ? new CliEventConsumer(agentMode: true, sessionId: _sessionId, tools: toolNames, model: modelId,
+            ? new CliEventConsumer(agentMode: true, sessionId: _run.SessionId, tools: toolNames, model: modelId,
                 agents: agents, slashCommands: slashCommands, outputStyle: outputStyle,
                 plugins: plugins, fastModeState: fastModeState, includePartialMessages: includePartialMessages)
             : new CliEventConsumer(consumerOutputChannel);
@@ -195,18 +191,18 @@ public sealed class CliSession {
         _controller = new SessionController(
             chatService,
             eventConsumer,
-            _turnDiffService,
-            _sessionId,
+            _deps.TurnDiffService,
+            _run.SessionId,
             optionalServices?.Core.ServiceProvider,
             mainAgent: mainAgent);
 
         _commandServices = new CommandServices {
             ChatService = chatService,
-            CodeService = _codeService,
-            PlanService = _planService,
+            CodeService = _deps.CodeService,
+            PlanService = _deps.PlanService,
             ServiceProvider = optionalServices?.Core.ServiceProvider,
-            ToolRegistry = _toolRegistry,
-            CommandRegistry = _commandRegistry,
+            ToolRegistry = _deps.ToolRegistry,
+            CommandRegistry = _deps.CommandRegistry,
             GoalEngine = optionalServices?.Core.GoalEngine,
             GoalRegistry = optionalServices?.Core.GoalRegistry,
             CronTaskStore = optionalServices?.Core.CronTaskStore,
@@ -232,14 +228,14 @@ public sealed class CliSession {
             ClipboardService = optionalServices?.Core.ClipboardService ?? optionalServices?.Core.ServiceProvider?.GetService<IClipboardService>(),
             WorkspaceService = optionalServices?.Core.WorkspaceService ?? optionalServices?.Core.ServiceProvider?.GetService<IWorkspaceService>(),
             FileOperationTracker = optionalServices?.Core.FileOperationTracker ?? optionalServices?.Core.ServiceProvider?.GetService<IFileOperationTracker>(),
-            TurnDiffProvider = _turnDiffService,
+            TurnDiffProvider = _deps.TurnDiffService,
             SessionTagService = optionalServices?.Core.SessionTagService ?? optionalServices?.Core.ServiceProvider?.GetService<ISessionTagService>(),
             WebService = optionalServices?.Core.ServiceProvider?.GetService<IWebService>(),
             EventConsumer = eventConsumer,
-            FileSystem = _fs,
+            FileSystem = _deps.Fs,
         };
 
-        _cmdMap = new CmdMap(_commandRegistry, _toolRegistry);
+        _cmdMap = new CmdMap(_deps.CommandRegistry, _deps.ToolRegistry);
     }
 
     /// <summary>
@@ -248,46 +244,46 @@ public sealed class CliSession {
     /// </summary>
     public void OverrideSessionId(string sessionId) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        _sessionId = sessionId;
+        _run.SessionId = sessionId;
         _eventConsumer?.UpdateSessionId(sessionId);
-        _optionalServices?.Core.GoalEngine?.SetSessionId(sessionId);
-        _optionalServices?.Core.GoalRegistry?.SetSessionId(sessionId);
-        _optionalServices?.Core.CronTaskStore?.SetSessionId(sessionId);
-        _optionalServices?.DreamTaskRegistry?.SetSessionId(sessionId);
+        _deps.OptionalServices?.Core.GoalEngine?.SetSessionId(sessionId);
+        _deps.OptionalServices?.Core.GoalRegistry?.SetSessionId(sessionId);
+        _deps.OptionalServices?.Core.CronTaskStore?.SetSessionId(sessionId);
+        _deps.OptionalServices?.DreamTaskRegistry?.SetSessionId(sessionId);
 
         // ADR 0151 双向绑定: 宿主退出时取消所有后台任务（防止孤儿 bash 子进程）
         AppDomain.CurrentDomain.ProcessExit += (_, _) => {
-            try { _backgroundCts.Cancel(); } catch (ObjectDisposedException ex) { Diag.WriteLifecycle($"[DIAG-CLI] ProcessExit 取消后台任务异常: {ex.Message}"); }
+            try { _run.BackgroundCts.Cancel(); } catch (ObjectDisposedException ex) { Diag.WriteLifecycle($"[DIAG-CLI] ProcessExit 取消后台任务异常: {ex.Message}"); }
         };
     }
 
     /// <summary>
     /// 停止所有后台任务 — 宿主退出时调用，取消后台任务防止孤儿 bash 子进程（ADR 0151 双向绑定）
     /// </summary>
-    public void StopBackgroundTasks() => _backgroundCts.Cancel();
+    public void StopBackgroundTasks() => _run.BackgroundCts.Cancel();
 
     /// <summary>
     /// 初始化 — 加载自定义命令
     /// </summary>
     public async Task InitializeAsync(CancellationToken cancellationToken = default) {
-        var loader = new CustomCommandLoader(_fs);
-        var workingDir = _fs.GetCurrentDirectory();
+        var loader = new CustomCommandLoader(_deps.Fs);
+        var workingDir = _deps.Fs.GetCurrentDirectory();
         var projectCommands = await loader.LoadProjectCommandsAsync(workingDir, cancellationToken).ConfigureAwait(false);
         var userCommands = await loader.LoadUserCommandsAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var cmd in projectCommands) _commandRegistry.Register(new CustomChatCommand(cmd));
-        foreach (var cmd in userCommands) _commandRegistry.Register(new CustomChatCommand(cmd));
+        foreach (var cmd in projectCommands) _deps.CommandRegistry.Register(new CustomChatCommand(cmd));
+        foreach (var cmd in userCommands) _deps.CommandRegistry.Register(new CustomChatCommand(cmd));
 
-        if (_optionalServices?.TranscriptService is { } transcriptSvc) {
+        if (_deps.OptionalServices?.TranscriptService is { } transcriptSvc) {
             try {
-                await transcriptSvc.EnsureSessionAsync(_sessionId, new SessionInfo {
-                    Id = _sessionId,
+                await transcriptSvc.EnsureSessionAsync(_run.SessionId, new SessionInfo {
+                    Id = _run.SessionId,
                     ProjectPath = workingDir,
                     ModelId = Environment.GetEnvironmentVariable("JCC_MODEL_ID") ?? string.Empty,
                     Vendor = Environment.GetEnvironmentVariable("JCC_VENDOR") ?? string.Empty,
-                    CreatedAt = _sessionStartedAt
+                    CreatedAt = _run.SessionStartedAt
                 }, cancellationToken).ConfigureAwait(false);
             } catch (Exception ex) when (ex is not OperationCanceledException) {
-                _logger?.LogWarning(ex, "[CliSession] 保存 SessionInfo 失败");
+                _deps.Logger?.LogWarning(ex, "[CliSession] 保存 SessionInfo 失败");
             }
         }
 
@@ -299,7 +295,7 @@ public sealed class CliSession {
     /// <summary>
     /// 获取所有已注册命令的信息
     /// </summary>
-    public IEnumerable<ChatCommandInfo> GetCommandInfos() => _commandRegistry.GetCommandInfos();
+    public IEnumerable<ChatCommandInfo> GetCommandInfos() => _deps.CommandRegistry.GetCommandInfos();
 
     /// <summary>
     /// 停止会话
@@ -317,12 +313,12 @@ public sealed class CliSession {
         if (input.Length > 0 && input[0] == '\uFEFF')
             input = input[1..];
 
-        var telemetry = _optionalServices?.Core.ServiceProvider?.GetService<ITelemetryService>();
+        var telemetry = _deps.OptionalServices?.Core.ServiceProvider?.GetService<ITelemetryService>();
         var span = telemetry?.StartSpan(
             input.StartsWith('/') ? $"cli.command{input.Split(' ')[0]}" : "cli.chat",
             TelemetrySpanKind.Server);
         span?.SetTag("input.length", input.Length);
-        span?.SetTag("session.id", _sessionId);
+        span?.SetTag("session.id", _run.SessionId);
 
         try {
             if (input.StartsWith('/')) {
@@ -330,7 +326,7 @@ public sealed class CliSession {
             } else if (Cli.Commands.Prefix.PrefixCommandRouter.IsPrefixCommand(input)) {
                 await HandlePrefixCommandAsync(input, cancellationToken).ConfigureAwait(false);
             } else {
-                _turnDiffService.RecordUserPrompt(input);
+                _deps.TurnDiffService.RecordUserPrompt(input);
                 await StreamResponseAsync(input, cancellationToken).ConfigureAwait(false);
             }
         } catch (Exception ex) {
@@ -344,7 +340,7 @@ public sealed class CliSession {
         Diag.WriteLifecycle($"[DIAG-CLI] HandlePrefixCommandAsync entry: input='{(input.SafeTruncate(60))}'");
 
         var context = new PrefixCommandContext {
-            Services = new CommandServiceProvider(_commandServices, _optionalServices?.Core.ServiceProvider),
+            Services = new CommandServiceProvider(_commandServices, _deps.OptionalServices?.Core.ServiceProvider),
             CancellationToken = cancellationToken,
         };
 
@@ -357,14 +353,14 @@ public sealed class CliSession {
         TerminalHelper.WriteLine(result.Output);
 
         if (result.ShouldInjectToAi) {
-            _turnDiffService.RecordUserPrompt(input);
+            _deps.TurnDiffService.RecordUserPrompt(input);
             await StreamResponseAsync(result.Output, cancellationToken).ConfigureAwait(false);
         }
     }
 
     private async Task HandleCommandAsync(string input, CancellationToken cancellationToken) {
         Diag.WriteLifecycle($"[DIAG-CLI] HandleCommandAsync entry: input='{(input.SafeTruncate(60))}'");
-        var parseResult = _commandRegistry.Parse(input);
+        var parseResult = _deps.CommandRegistry.Parse(input);
         if (!parseResult.IsSuccess) {
             Diag.WriteLifecycle($"[DIAG-CLI] Parse FAILED for: '{input}', error={parseResult.ErrorMessage}");
             return;
@@ -374,7 +370,7 @@ public sealed class CliSession {
         var descriptor = await _cmdMap.ResolveAsync(parseResult.CommandName ?? throw new InvalidOperationException("CommandName should not be null after successful parse"), cancellationToken).ConfigureAwait(false);
         var command = descriptor?.SlashCommand;
         if (command == null) {
-            var allCommands = _commandRegistry.GetAllCommands().Keys.OrderBy(k => k).ToArray();
+            var allCommands = _deps.CommandRegistry.GetAllCommands().Keys.OrderBy(k => k).ToArray();
             Diag.WriteLifecycle($"[DIAG-CLI] Command NOT FOUND: '{parseResult.CommandName}', registeredCount={allCommands.Length}, registered=[{string.Join(", ", allCommands)}]");
             ShowUnknownCommandHelp();
             return;
@@ -385,11 +381,11 @@ public sealed class CliSession {
         var context = new ChatCommandContext {
             Arguments = parseResult.Arguments,
             CancellationToken = cancellationToken,
-            SessionStartedAt = _sessionStartedAt,
-            SessionId = _sessionId,
-            Services = new CommandServiceProvider(_commandServices, _optionalServices?.Core.ServiceProvider),
+            SessionStartedAt = _run.SessionStartedAt,
+            SessionId = _run.SessionId,
+            Services = new CommandServiceProvider(_commandServices, _deps.OptionalServices?.Core.ServiceProvider),
             ClearScreen = () => {
-                try { System.Console.Clear(); } catch (IOException ex) { _logger?.LogWarning(ex, "清屏失败"); }
+                try { System.Console.Clear(); } catch (IOException ex) { _deps.Logger?.LogWarning(ex, "清屏失败"); }
             },
             Confirm = msg => {
                 // 非交互也打印提示（对齐 Dialog.ConfirmAsync 非交互行为 — TASK065 CI 913 修复：
@@ -492,7 +488,7 @@ public sealed class CliSession {
         var sb = new StringBuilder();
         sb.AppendLine();
         sb.AppendLine("未知命令。可用命令:");
-        foreach (var info in _commandRegistry.GetCommandInfos()) {
+        foreach (var info in _deps.CommandRegistry.GetCommandInfos()) {
             sb.AppendLine($"  {info.Usage,-24} {info.Description}");
         }
         sb.AppendLine();

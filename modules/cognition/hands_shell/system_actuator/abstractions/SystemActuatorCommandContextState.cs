@@ -38,3 +38,38 @@ internal sealed class ProcessTimers {
         SizeWatchdog = null;
     }
 }
+/// <summary>进程执行配置 — 命令、工作目录、超时、日志、文件系统与工具映射。</summary>
+internal sealed class SystemActuatorConfig {
+    /// <summary>命令字符串。</summary>
+    public required string Command { get; init; }
+    /// <summary>工作目录。</summary>
+    public required string WorkingDirectory { get; init; }
+    /// <summary>超时毫秒（null/≤0 不超时）。</summary>
+    public required int? TimeoutMs { get; init; }
+    /// <summary>日志记录器。</summary>
+    public required ILogger? Logger { get; init; }
+    /// <summary>文件系统抽象。</summary>
+    public required IFileSystem Fs { get; init; }
+    /// <summary>是否脱离终端运行。</summary>
+    public required bool Detached { get; init; }
+    /// <summary>会话工具生命周期映射。</summary>
+    public required SessionToolMap? ToolMap { get; init; }
+    /// <summary>实例键。</summary>
+    public required string? InstanceKey { get; init; }
+    /// <summary>活跃时钟。</summary>
+    public required IActiveRuntimeClock? Clock { get; init; }
+    /// <summary>超时起点的活跃毫秒。</summary>
+    public required long TimeoutStartActiveMs { get; init; }
+}
+
+/// <summary>进程运行态 — 状态、后台任务标识、前台标记与释放标记（字段以支持 Interlocked）。</summary>
+internal sealed class SystemActuatorRunState {
+    /// <summary>是否已释放（Interlocked 使用）。</summary>
+    public int IsDisposed;
+    /// <summary>命令当前状态。</summary>
+    public SystemActuatorCommandStatus Status = SystemActuatorCommandStatus.Running;
+    /// <summary>后台任务标识。</summary>
+    public string? BackgroundTaskId;
+    /// <summary>是否前台运行。</summary>
+    public bool IsForeground = true;
+}

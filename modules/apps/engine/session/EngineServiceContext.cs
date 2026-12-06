@@ -8,6 +8,54 @@ public sealed record EngineServiceContext {
     /// <summary>核心服务集合 — 与 CommandServices 共享的 23 个可选服务。</summary>
     public CoreServiceSet Core { get; init; } = new();
 
+    // === Core 转发属性（能力清单 capabilities.yaml 的 context 字段契约要求顶层公开属性）===
+    /// <summary>DI 服务提供者。</summary>
+    public IServiceProvider? ServiceProvider => Core.ServiceProvider;
+    /// <summary>目标引擎。</summary>
+    public IGoalEngine? GoalEngine => Core.GoalEngine;
+    /// <summary>目标注册表。</summary>
+    public IGoalRegistry? GoalRegistry => Core.GoalRegistry;
+    /// <summary>定时任务存储。</summary>
+    public ICronTaskStore? CronTaskStore => Core.CronTaskStore;
+    /// <summary>桥接客户端。</summary>
+    public BridgeClient? BridgeClient => Core.BridgeClient;
+    /// <summary>工作流配置。</summary>
+    public WorkflowConfig? WorkflowConfig => Core.WorkflowConfig;
+    /// <summary>简单模式服务。</summary>
+    public ISimpleModeService? SimpleModeService => Core.SimpleModeService;
+    /// <summary>简洁模式服务。</summary>
+    public IBriefModeService? BriefModeService => Core.BriefModeService;
+    /// <summary>钩子配置管理器。</summary>
+    public IHookConfigurationManager? HookConfigurationManager => Core.HookConfigurationManager;
+    /// <summary>插件管理器。</summary>
+    public IPluginManager? PluginManager => Core.PluginManager;
+    /// <summary>执行设置提供者。</summary>
+    public IExecutionSettingsProvider? ExecutionSettingsProvider => Core.ExecutionSettingsProvider;
+    /// <summary>内存管理服务。</summary>
+    public IMemoryManagementService? MemoryManagementService => Core.MemoryManagementService;
+    /// <summary>任务服务。</summary>
+    public ITaskService? TaskService => Core.TaskService;
+    /// <summary>待办服务。</summary>
+    public ITodoService? TodoService => Core.TodoService;
+    /// <summary>用量追踪器。</summary>
+    public IUsageTracker? UsageTracker => Core.UsageTracker;
+    /// <summary>权限管理器。</summary>
+    public IAgentPermissionManager? PermissionManager => Core.PermissionManager;
+    /// <summary>思考存储。</summary>
+    public IThinkingStore? ThinkingStore => Core.ThinkingStore;
+    /// <summary>速率限制追踪器。</summary>
+    public IRateLimitTracker? RateLimitTracker => Core.RateLimitTracker;
+    /// <summary>工作流任务执行器。</summary>
+    public IWorkflowTaskExecutor? WorkflowTaskExecutor => Core.WorkflowTaskExecutor;
+    /// <summary>剪贴板服务。</summary>
+    public IClipboardService? ClipboardService => Core.ClipboardService;
+    /// <summary>工作区服务。</summary>
+    public IWorkspaceService? WorkspaceService => Core.WorkspaceService;
+    /// <summary>文件操作追踪器。</summary>
+    public IFileOperationTracker? FileOperationTracker => Core.FileOperationTracker;
+    /// <summary>会话标签服务。</summary>
+    public ISessionTagService? SessionTagService => Core.SessionTagService;
+
     /// <summary>Dream 任务注册表 — 管理后台 Dream 任务</summary>
     public JoinCode.Dream.Persistence.IDreamTaskRegistry? DreamTaskRegistry { get; init; }
     /// <summary>会话记录服务 — 转录对话历史到外部存储</summary>

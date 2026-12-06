@@ -57,7 +57,8 @@ def parse_capability_nodes() -> set[str]:
 def parse_context_properties() -> set[str]:
     """从 EngineServiceContext.cs 提取属性名（受能力门控的字段必须真实存在）。"""
     text = CONTEXT_CS.read_text(encoding="utf-8")
-    return set(re.findall(r"public\s+[\w\.<>?,\s]+?\s(\w+)\s*\{\s*get;\s*init;\s*\}", text))
+    # 同时识别自动属性与表达式转发属性（Core.X => 形式）——两者都是真实公开属性。
+    return set(re.findall(r"public\s+[\w\.<>?,\s]+?\s(\w+)\s*(?:\{\s*get;\s*init;\s*\}|=>)", text))
 
 
 def parse_catalog() -> dict[str, str]:

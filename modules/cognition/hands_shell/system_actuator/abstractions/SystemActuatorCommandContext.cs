@@ -8,8 +8,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private readonly ProcessOutputCollector _outputCollector;
     private readonly CwdTracker _cwdTracker;
     private readonly CancellationTokenSource _processCts;
-    private readonly TaskCompletionSource<SystemActuatorExecutionResult> _resultTcs = new();
-    private readonly TaskCompletionSource<SystemActuatorExecutionResult> _exitTcs = new();
+    private readonly ProcessCompletion _completion = new();
     private readonly System.Diagnostics.Stopwatch _stopwatch = new();
     private readonly string _command;
     private readonly string _workingDirectory;
@@ -25,9 +24,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private int _isDisposed;
     private SystemActuatorCommandStatus _status = SystemActuatorCommandStatus.Running;
     private string? _backgroundTaskId;
-    private Timer? _timeoutTimer;
-    private Timer? _assistantTimer;
-    private Timer? _sizeWatchdogTimer;
+    private readonly ProcessTimers _timers = new();
     private bool _isForeground = true;
 
     private const int SizeWatchdogIntervalMs = 5_000;
@@ -37,12 +34,12 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <summary>命令当前状态</summary>
     public SystemActuatorCommandStatus Status => _status;
     /// <summary>命令执行结果任务 — 前台等待用：进程退出、被杀死，或转后台时立刻完成</summary>
-    public Task<SystemActuatorExecutionResult> ResultTask => _resultTcs.Task;
+    public Task<SystemActuatorExecutionResult> ResultTask => _completion.Result.Task;
     /// <summary>
     /// 真实退出任务 — 只在进程真正退出或被杀死时完成，转后台不受影响
     /// 后台化之后前台等待已经结束，跟踪最终结果的观察者（注册表、通知、输出工具）必须等这个
     /// </summary>
-    public Task<SystemActuatorExecutionResult> ExitTask => _exitTcs.Task;
+    public Task<SystemActuatorExecutionResult> ExitTask => _completion.Exit.Task;
     /// <summary>原始命令字符串</summary>
     public string Command => _command;
     /// <summary>输出溢出文件路径 — 输出过大时溢出到磁盘的文件路径，未溢出时为 null</summary>
@@ -88,7 +85,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         process.ErrorDataReceived += OnProcessErrorDataReceived;
 
         if (timeoutMs.HasValue && timeoutMs.Value > 0) {
-            _timeoutTimer = new Timer(
+            _timers.Timeout = new Timer(
                 static state => HandleTimeout(state ?? throw new InvalidOperationException("Timer state is null.")),
                 this,
                 timeoutMs.Value,
@@ -221,10 +218,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         _status = SystemActuatorCommandStatus.Backgrounded;
         _isForeground = false;
 
-        _timeoutTimer?.Dispose();
-        _timeoutTimer = null;
-        _assistantTimer?.Dispose();
-        _assistantTimer = null;
+        _timers.DisposeTimeoutAndAssistant();
 
         _outputCollector.SpillToDisk();
         _cwdTracker.CleanupCwdTrackingFile();
@@ -236,7 +230,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             _toolMap.TrySetBackgroundTaskId(_instanceKey, taskId);
 
         // 前台等待立刻结束，交还句柄；进程仍在跑，最终结果由 ExitTask 承载
-        _resultTcs.TrySetResult(new SystemActuatorExecutionResult {
+        _completion.Result.TrySetResult(new SystemActuatorExecutionResult {
             Stdout = _outputCollector.GetCurrentStdout(),
             Stderr = _outputCollector.GetCurrentStderr(),
             ExitCode = null,
@@ -273,7 +267,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     public string GetCurrentStderr() => _outputCollector.GetCurrentStderr();
 
     private void StartSizeWatchdog() {
-        _sizeWatchdogTimer = new Timer(static state => {
+        _timers.SizeWatchdog = new Timer(static state => {
             var ctx = (SystemActuatorCommandContext)(state ?? throw new InvalidOperationException("Timer state is null."));
             try {
                 if (ctx._status is not (SystemActuatorCommandStatus.Running or SystemActuatorCommandStatus.Backgrounded)) return;
@@ -317,7 +311,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     public void StartAssistantAutoBackgroundTimer() {
         if (!ShouldAutoBackground || _status != SystemActuatorCommandStatus.Running) return;
 
-        _assistantTimer = new Timer(
+        _timers.Assistant = new Timer(
             static state => {
                 var ctx = (SystemActuatorCommandContext)(state ?? throw new InvalidOperationException("Timer state is null."));
                 try {
@@ -385,7 +379,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             // 此时先按"活跃时长"重排剩余预算，避免把一条还在正常跑的命令瞬间转后台。
             var remaining = ctx.RemainingTimeoutBudget();
             if (remaining > TimeSpan.Zero) {
-                ctx._timeoutTimer?.Change(remaining, Timeout.InfiniteTimeSpan);
+                ctx._timers.Timeout?.Change(remaining, Timeout.InfiniteTimeSpan);
                 return;
             }
 
@@ -452,8 +446,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// </summary>
     /// <param name="result">进程退出结果</param>
     private void CompleteExit(SystemActuatorExecutionResult result) {
-        _exitTcs.TrySetResult(result);
-        _resultTcs.TrySetResult(result);
+        _completion.Exit.TrySetResult(result);
+        _completion.Result.TrySetResult(result);
     }
 
     private void OnProcessOutputDataReceived(object sender, DataReceivedEventArgs e) {
@@ -474,12 +468,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         _process.OutputDataReceived -= OnProcessOutputDataReceived;
         _process.ErrorDataReceived -= OnProcessErrorDataReceived;
 
-        _timeoutTimer?.Dispose();
-        _assistantTimer?.Dispose();
-        _sizeWatchdogTimer?.Dispose();
-        _timeoutTimer = null;
-        _assistantTimer = null;
-        _sizeWatchdogTimer = null;
+        _timers.DisposeAll();
         _processCts.Cancel();
         _processCts.Dispose();
 

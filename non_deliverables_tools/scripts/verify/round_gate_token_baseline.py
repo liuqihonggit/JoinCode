@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(r"D:\project\w1")
+ROOT = Path(__file__).resolve().parents[3]
 SECTION_REL = "modules/cognition/prompts/sections/workflow/RoundGateSection.cs"
 HANDLER_REL = "modules/mcp/mcp_tool_handlers/agent/core/RoundGateToolHandlers.cs"
 OLD = "873067674"

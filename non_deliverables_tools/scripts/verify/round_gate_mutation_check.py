@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(r"D:\project\w1")
+ROOT = Path(__file__).resolve().parents[3]
 SESSION = ROOT / "modules/abstractions/abstractions_utils/core/misc/RoundGateSession.cs"
 ENGINE = ROOT / "modules/cognition/brain_query/query2/token_budget/core/QueryEngine.cs"
 PROJECT = ROOT / "modules/cognition/brain_other_tests/Brain.Other.Tests.csproj"

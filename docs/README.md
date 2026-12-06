@@ -34,14 +34,14 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ### 各状态子目录结构
 
+> 计数以 2026-12-07 实际文件为准（此前表格里的数字长期未同步，已按 `find` 实测校正）。
+
 ```
 implemented/
-  adr/        — accepted ADR (126 个)
-  AI交互/     — git 交互 ADR (10 个)
-  design/     — 当前有效设计文档 (3 个)
-  plan/       — 已实施计划 (1 个)
+  adr/        — accepted ADR (141 个)
+  design/     — 当前有效设计文档 (4 个)
   refactor/   — 当前有效重构文档 (6 个)
-  task/       — 当前有效任务文档 (17 个)
+  task/       — 当前有效任务文档 (52 个)
 
 archived/
   adr/        — superseded ADR (6 个)
@@ -52,9 +52,9 @@ archived/
   task/       — 已完成任务记录 (3 个)
 
 proposed/
-  adr/        — proposed ADR (2 个)
-  design/     — 待决策设计文档 (3 个)
-  task/       — 待实施任务 (2 个)
+  adr/        — proposed ADR (55 个)
+  design/     — 待决策设计文档 (20 个)
+  task/       — 待实施任务 (141 个)
 ```
 
 ### 域级文档（已迁移到 modules/）

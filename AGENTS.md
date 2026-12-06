@@ -613,12 +613,23 @@ CI 拆分为可复用 workflow（PR → `{主干分支}` 触发）：
 
 | Workflow | 说明 |
 |----------|------|
-| `ci.yml` | 主入口，调用子 workflow |
-| `ci-build.yml` | 16 功能域有序编译 + 组件测试项目 + 卫星项目 |
-| `ci-unit-tests.yml` | 每个 csproj 独立 matrix job，`--filter "Category!=Integration&Category!=Benchmark"` |
-| `ci-integration.yml` | `Integration.Tests` + App.slnx filter 分组 |
-| `ci-e2e.yml` | MockServer.E2E + Sync.Integration + CodeIndex.E2E + smoke tests |
+| `ci.yml` | 主入口：`task-doc-gate`（无条件，防"只改文档"绕过）+ `detect`（non-docs / contract / architecture-docs）+ 调用下列子 workflow |
+| `ci-build.yml` | 只有 `Build` 一个 job：编译 `JoinCode.Pack.slnx`（147 工程）→ 产出 129 个组件 nupkg + `e2e-exes`；组件缓存按 `modules/**` 源码哈希 |
+| `ci-architecture.yml` | `gate`（架构基线校验，分支保护必需检查）+ `contract-compile`（契约面改动时全量编译**所有实现方**；与 Build **并行**，不再挡住测试）> ADR [0188](docs/proposed/adr/engineering_ci_test/0188-decouple-contract-compile-from-build-workflow.md) |
+| `ci-unit-tests.yml` | 单元域分片（每片独立 job）+ `Static gates` + `Module order` + `Tool Nodes`，`--filter "Category!=Integration&Category!=Benchmark"` |
+| `ci-integration.yml` | `Integration - Core + App` / `Integration - Safety` |
+| `ci-e2e.yml` | MockServer E2E（4 片 matrix，按 TRX 实测耗时以「子串家族」为原子做 LPT 分桶）+ Sync + MCP/CodeIndex/Smoke；分片结果由 `E2E - Mock Server (sharded)` 聚合闸门收口 |
+| `ci-gui-daily.yml` | GUI / TUI 域编译与宿主测试（每 2 天，PR 不跑） |
 | `mutation-testing.yml` | Stryker.NET，每日定时 |
+| `ci-daily-uncovered.yml` / `ci-flaky-nightly.yml` | 夜跑未覆盖用例与 `Category=Flaky` 偶发用例 |
+| `daily-aot-publish.yml` | AOT 发布验证（每 2 天） |
+
+**CI 拓扑铁律**（踩过的坑，别再犯）：
+
+1. **纯校验类 job 不得塞回 `ci-build.yml`**。`needs: build` 等的是**整个可复用工作流**，塞进去的 job 会拖住所有测试——实测 run 1589：13~257s 只有 `Build`(178s) 与 `contract-compile`(244s) 在跑，25 个测试 job 空等 246s（占墙钟 51%）。
+2. **测试 job 的依赖边只到 `[detect, build]`**；契约漂移由 `contract-compile` 在并行侧独立报红。
+3. **组件引用统一由脚本生成、由门禁守着**：`Convert-ComponentReferences.py --write` 落地，`Verify-ComponentReferences.py` 在 `Static gates` 里跑。不可改写的情形只有四种——源生成器（Analyzer）、只要产物、**应用入口工程（`OutputType=Exe/WinExe`，包里没有 apphost）**、**带 `Aliases=` 的 extern alias**——外加包版本与 `$(JccComponentPackageVersion)` 不一致（如 `PithosDB.Core` 是 1.3.0）> ADR [0187](docs/proposed/adr/engineering_ci_test/0187-component-incremental-pack-and-package-only-consumers.md)
+4. **`--filter` 用 `FullyQualifiedName~`（子串匹配）**：E2E 分片按「子串家族」分桶，`ExtendedToolCoverageTests` 会连带命中 `Part2/Part3`，把家族拆到两片会让同一批用例跑两遍。
 
 > 注：`tests/Unit/Mcp.Tests`（ToolInterventionManagerTest）和 `tests/Unit/McpToolDispatch.Tests`（ToolHealthMonitor/Scorer/Template/ScoreDebug）有独特测试类，已加入 JoinCode.slnx + CI unit-tests matrix
 ### 关键约束

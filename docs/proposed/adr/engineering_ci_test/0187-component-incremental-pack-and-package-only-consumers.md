@@ -136,7 +136,15 @@ error NU1101: Unable to find package JoinCode.NativeTui.Host
 | 腿 | 状态 | 证据 |
 |---|---|---|
 | 腿 B：消费者只依赖包 | ✅ 已落地并全绿 | PR #888，CI run 1589 共 27 个 job 全 success |
-| 腿 A：组件级增量打包 | ⬜ 未开始 | build job 仍全量 pack 129 个组件 |
+| 腿 A：组件级增量打包 | ⬜ 未开始（**卡在版本寻址**，见下） | build job 仍全量 pack 129 个组件 |
+
+**腿 A 的前置阻塞（2026-12-07 补记）**：增量打包必须先能回答"这个 nupkg 是不是当前源码的产物"。
+组件包版本恒 `1.0.0`，同版本号下旧包与新包不可区分，缓存里的旧包会被 restore 当成新包用——本地已实测复现
+（配旧 `artifacts/nuget` 编 CLI 报 `CS0117: EnvSwitchRegistrar 未包含 Select 的定义`）。
+因此腿 A 的前置是把版本改成**内容寻址**：`1.0.0-<该组件源码+依赖版本的内容哈希>`。这样未改动组件版本不变
+（缓存可复用）、改动组件版本必变（旧包不可能被误用），顺带能拆掉 `setup-test-env` 里那段
+`Remove-Item -Recurse` 的 purge 补丁。判定脚本 `Resolve-AffectedComponents.py` 已就位（按 git diff 求
+受影响工程 + 源码闭包 + 全局文件强制全量），但**未接线**——接线前必须先落地版本寻址。
 
 **腿 B 实测（CI run 1589，组件缓存未命中的真实代码 PR）**：
 

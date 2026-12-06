@@ -12,17 +12,37 @@ env:
   JCC_ALLOW_DIRECT_FALLBACK: 1
 
 jobs:
-  # Mock-server E2E 按实测 wall-clock 拆 3 个 job。单 job 实测：setup 31s + build 115s +
-  # tests 273s（26 个 filter 在 4 路上平均排满）；拆成 3 个 job 后每个 job 的 filter 组合
-  # 经 TRX 实测耗时贪心分桶（每桶 4 路模拟 makespan 95~104s），预期墙钟 ≈146+104 ≈ 250s。
-  # 为什么不拆更多：单 filter 最长的 MultiProviderE2ETests 实测 100s，3 个 job 已贴近该下限；
-  # 再拆只是重复 setup+build 机时，不降低最长桶。
-  # 注：每个 job 各编译一次测试程序集是有意为之 — 复用 artifact 需要串行 build job，
-  # 反而把 115s 加到关键路径；并行重复构建换取墙钟。
-  e2e-mock-a:
-    name: E2E - Mock Server A (Conversations/Providers)
+  # Mock-server E2E 按 TRX 实测耗时分成 4 片（每片 4 路并发，吃满 4 核 runner）。
+  # 分桶依据：run 1589 的 241 个用例、串行总耗时 1302s，以「子串家族」为原子做 LPT 贪心，
+  # 四片负载 323/327/326/327s。旧的三片划分是 399/375/527s（C 片偏重 1.4 倍），实测测试段 121s；
+  # 四片后测试段预期约 85s。
+  # 为什么按「家族」而不是按单个类分桶：`--filter` 用 FullyQualifiedName~（子串匹配），
+  # 传 ExtendedToolCoverageTests 会连带命中 Part2/Part3；把家族拆到两片会让同一批用例跑两遍。
+  # 为什么仍让每片各自编译测试程序集：复用 artifact 需要串行 build job，反而把 56s 加到关键路径。
+  e2e-mock:
+    name: E2E - Mock Server ${{ matrix.shard }} (shard ${{ matrix.index }}/4)
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - index: 1
+            shard: A
+            filters: ExtendedToolCoverageTests BatchToolCoverageTests ApiErrorRecoveryE2ETests McpProtocolE2ETests SubAgentEventStreamE2ETests ConcurrentRequestE2ETests
+            artifact: e2e-results-mock-a
+          - index: 2
+            shard: B
+            filters: DualRoleConversationTestsB ChatCommandExtendedCoverageTests TaskToolCoverageTests SubAgentEventMainAgentPathE2ETests AgentToolCoverageTests McpIntegrationTests AstIntegrationTests
+            artifact: e2e-results-mock-b
+          - index: 3
+            shard: C
+            filters: DualRoleConversationTestsA ChatCommandCodeCoverageTests ChatCommandAuthExportCoverageTests ClusterE2ETests PermissionDenialE2ETests StreamingIncrementalE2ETests SearchToolCoverageTests
+            artifact: e2e-results-mock-c
+          - index: 4
+            shard: D
+            filters: MultiProviderE2ETests ChatCommandBasicCoverageTests AnthropicDeepCoverageE2ETests FileToolCoverageTests StreamInterruptionE2ETests ToolTaskVisibilityE2ETests ShellGitToolCoverageTests
+            artifact: e2e-results-mock-d
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -39,73 +59,12 @@ jobs:
         run: >
           bash non_deliverables_tools/scripts/ci-test-shards.sh class 4
           test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          ChatCommandCodeCoverageTests ChatCommandExtendedCoverageTests DualRoleConversationTestsB MultiProviderE2ETests
+          ${{ matrix.filters }}
       - name: Upload Test Results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results-mock-a
-          path: '**/*.trx'
-          retention-days: 7
-
-  e2e-mock-b:
-    name: E2E - Mock Server B (ChatCmd/SubAgent/Protocol)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-test-env
-        with:
-          build-e2e-exes: true
-      - name: Build E2E test assembly
-        run: >
-          dotnet build test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          -c Debug --nologo -m
-          -p:UsePackedComponents=true
-          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-      - name: E2E Tests (sharded)
-        run: >
-          bash non_deliverables_tools/scripts/ci-test-shards.sh class 4
-          test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          McpProtocolE2ETests SubAgentEventMainAgentPathE2ETests ChatCommandBasicCoverageTests DualRoleConversationTestsA ChatCommandAuthExportCoverageTests
-          PermissionDenialE2ETests SearchToolCoverageTests AstIntegrationTests McpIntegrationTests ShellGitToolCoverageTests
-      - name: Upload Test Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-results-mock-b
-          path: '**/*.trx'
-          retention-days: 7
-
-  e2e-mock-c:
-    name: E2E - Mock Server C (Tools/Errors)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-test-env
-        with:
-          build-e2e-exes: true
-      - name: Build E2E test assembly
-        run: >
-          dotnet build test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          -c Debug --nologo -m
-          -p:UsePackedComponents=true
-          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-      - name: E2E Tests (sharded)
-        run: >
-          bash non_deliverables_tools/scripts/ci-test-shards.sh class 4
-          test/mock/mock_server.e2e.tests/MockServer.E2E.Tests.csproj
-          ApiErrorRecoveryE2ETests ToolTaskVisibilityE2ETests TaskToolCoverageTests AnthropicDeepCoverageE2ETests StreamInterruptionE2ETests
-          AgentToolCoverageTests BatchToolCoverageTests FileToolCoverageTests ExtendedToolCoverageTests StreamingIncrementalE2ETests
-          ClusterE2ETests SubAgentEventStreamE2ETests ConcurrentRequestE2ETests
-      - name: Upload Test Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-results-mock-c
+          name: ${{ matrix.artifact }}
           path: '**/*.trx'
           retention-days: 7
 
@@ -113,16 +72,14 @@ jobs:
   # 三个分片任一失败则本 job 失败；全绿时向分支保护报告 success。
   e2e-mock-gate:
     name: E2E - Mock Server (sharded)
-    needs: [e2e-mock-a, e2e-mock-b, e2e-mock-c]
+    needs: [e2e-mock]
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - name: Verify all shards passed
         run: |
-          echo "A=${{ needs.e2e-mock-a.result }} B=${{ needs.e2e-mock-b.result }} C=${{ needs.e2e-mock-c.result }}"
-          if [ "${{ needs.e2e-mock-a.result }}" != "success" ] || \
-             [ "${{ needs.e2e-mock-b.result }}" != "success" ] || \
-             [ "${{ needs.e2e-mock-c.result }}" != "success" ]; then
+          echo "matrix=${{ needs.e2e-mock.result }}"
+          if [ "${{ needs.e2e-mock.result }}" != "success" ]; then
             echo "::error::One or more Mock Server E2E shards failed"
             exit 1
           fi

@@ -611,6 +611,7 @@ public class AgentBase : Entity, IAgent {
         var hasRetryNotifier = Ports.RetryNotifier is not null;
         var hasTokenBudget = Options.TokenBudget is > 0;
         var hasIterationHooks = Ports.IterationStartInjector is not null || Ports.HasPendingIterationInput is not null;
+        var hasLoopDetection = Ports.LoopDetectionStrategy is not null;
         // 会话身份不是可选调参：托管工具任务按它归属会话，回来时按它叫醒会话。
         // 不带进去的后果是静默的 —— 任务记到空会话、GUI 面板按会话过滤看不到、完成也不回灌，
         // 主代理于是以为"没东西在跑"而重复发起同一个长跑调用（ADR 0173 §8.7 风险 3）。
@@ -621,7 +622,7 @@ public class AgentBase : Entity, IAgent {
         // 轮次闸门只作用于主代理（Coordinator）；子代理任务有独立生命周期，过闸门只会浪费轮次
         var requireRoundGate = Descriptor.Role == AgentRole.Coordinator && RoundGatePolicy.IsEnabledForMainAgent();
 
-        if (!hasAllowed && !hasDenied && !hasCacheSafeParams && !hasContentReplacementState && effortLevel is null && !hasModelName && !hasRetryNotifier && !hasTokenBudget && !requireRoundGate && !hasIterationHooks && !hasSessionId)
+        if (!hasAllowed && !hasDenied && !hasCacheSafeParams && !hasContentReplacementState && effortLevel is null && !hasModelName && !hasRetryNotifier && !hasTokenBudget && !requireRoundGate && !hasIterationHooks && !hasSessionId && !hasLoopDetection)
             return null;
 
         return new QueryOptions {
@@ -638,6 +639,7 @@ public class AgentBase : Entity, IAgent {
             RequireRoundGate = requireRoundGate,
             OnIterationStart = Ports.IterationStartInjector,
             HasPendingIterationInput = Ports.HasPendingIterationInput,
+            LoopDetectionStrategy = Ports.LoopDetectionStrategy,
         };
     }
 

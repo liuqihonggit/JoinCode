@@ -29,4 +29,7 @@ public sealed class AgentRuntimePorts {
 
     /// <summary>是否存在待处理轮内输入 — 透传为 QueryOptions.HasPendingIterationInput，阻止收尾丢掉后台回调。</summary>
     public Func<bool>? HasPendingIterationInput { get; set; }
+
+    /// <summary>循环检测策略 — 主代理路径由 SessionController 从 DI 注入；null = 不启用。</summary>
+    public JoinCode.Abstractions.LLM.Execution.ILoopDetectionStrategy? LoopDetectionStrategy { get; set; }
 }

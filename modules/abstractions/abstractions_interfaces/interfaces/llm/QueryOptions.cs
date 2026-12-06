@@ -32,6 +32,8 @@ public sealed class QueryOptions {
     public int? TokenBudget { get; init; }
     /// <summary>获取缓存安全参数。</summary>
     public CacheSafeParams? CacheSafeParams { get; init; }
+    /// <summary>循环检测策略 — AgentBase 从运行时端口透传；null = 不启用循环检测。</summary>
+    public ILoopDetectionStrategy? LoopDetectionStrategy { get; init; }
     /// <summary>获取进度跟踪器。</summary>
     public IProgressTracker? ProgressTracker { get; init; }
     /// <summary>获取推理努力级别。</summary>

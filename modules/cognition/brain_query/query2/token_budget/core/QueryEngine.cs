@@ -195,6 +195,12 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         var requireRoundGate = context.Options is { RequireRoundGate: true }
             && context.Options.IsToolAllowed(RoundGatePolicy.ToolName);
 
+        // TASK103 循环检测归一 — 唯一循环实现内建检测，ChatService/mainAgent 路径同时生效
+        var loopDetection = context.Options?.LoopDetectionStrategy;
+        var loopWarningCount = 0;
+        var lastToolSignature = string.Empty;
+        var repeatedToolCount = 0;
+
         while (context.TotalToolCalls < _config.MaxToolCallIterations) {
             cancellationToken.ThrowIfCancellationRequested();
             totalTurns++;
@@ -287,6 +293,11 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                     context.IsQueryComplete = false;
                     continue;
                 }
+
+                // 纯文本循环检测 — 命中则警告并继续一轮；连续命中达上限强制结束，避免 mainAgent 路径无干预。
+                var textLoopHandling = HandleTextLoop(context, iterationResult.Content, loopDetection, ref loopWarningCount);
+                if (textLoopHandling == LoopHandling.Stop) return;
+                if (textLoopHandling == LoopHandling.Continue) continue;
 
                 context.Stopwatch.Stop();
                 context.IsQueryComplete = true;
@@ -427,6 +438,10 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                     }
                 }
 
+                // 工具调用序列循环检测 — 本批工具结果已写入历史，注入警告后进入下一轮。
+                if (HandleToolCallLoop(context, scheduledToolCalls.GetRange(batchStart, batchEnd - batchStart), loopDetection, ref loopWarningCount, ref lastToolSignature, ref repeatedToolCount)) {
+                    return;
+                }
                 batchStart = batchEnd;
             }
 
@@ -438,6 +453,129 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         _logger?.LogWarning("[QueryEngine] 达到最大工具调用次数限制: {Max}", _config.MaxToolCallIterations);
         context.PublishOutput(BuildMaxIterationErrorChunk(_config.MaxToolCallIterations));
     }
+
+    /// <summary>循环警告上限 — 达到后强制结束，避免 mainAgent 路径无干预。</summary>
+    private const int MaxLoopWarnings = 3;
+
+    /// <summary>同签名工具连续重复上限 — 覆盖单工具死循环（Guardian 序列检测要求多工具模式）。</summary>
+    private const int MaxRepeatedToolCalls = 3;
+
+    /// <summary>文本循环处理动作。</summary>
+    private enum LoopHandling { None, Continue, Stop }
+
+    /// <summary>工具调用循环检测 — 同签名连续重复或策略检测命中时注入警告；达到上限发布强制结束。</summary>
+    /// <param name="context">查询上下文。</param>
+    /// <param name="batch">本批工具调用。</param>
+    /// <param name="loopDetection">循环检测策略（null 时仅做签名重复检测）。</param>
+    /// <param name="loopWarningCount">累计警告次数。</param>
+    /// <param name="lastToolSignature">上一工具签名（跨批次保持）。</param>
+    /// <param name="repeatedToolCount">同签名连续次数。</param>
+    /// <returns>true 表示已强制结束。</returns>
+    private bool HandleToolCallLoop(
+        QueryMiddlewareContext context,
+        IReadOnlyList<ScheduledToolCall> batch,
+        ILoopDetectionStrategy? loopDetection,
+        ref int loopWarningCount,
+        ref string lastToolSignature,
+        ref int repeatedToolCount) {
+        foreach (var scheduled in batch) {
+            var signature = $"{scheduled.Call.ToolName}|{scheduled.Call.RawArguments}";
+            if (signature == lastToolSignature) {
+                repeatedToolCount++;
+            } else {
+                lastToolSignature = signature;
+                repeatedToolCount = 1;
+            }
+
+            if (repeatedToolCount >= MaxRepeatedToolCalls) {
+                loopWarningCount++;
+                _logger?.LogWarning("[QueryEngine] 检测到同签名工具连续重复: {Tool} x{Count}", scheduled.Call.ToolName, repeatedToolCount);
+                Diag.WriteLine($"[LOOP-DETECTED] repeated-tool={scheduled.Call.ToolName} count={repeatedToolCount}");
+                if (loopWarningCount >= MaxLoopWarnings) {
+                    PublishLoopForceStop(context, $"同签名工具连续重复 {repeatedToolCount} 次", loopWarningCount);
+                    return true;
+                }
+                context.ChatHistory.AddUserMessage(BuildRepeatedToolWarning(scheduled.Call.ToolName, repeatedToolCount));
+                return false;
+            }
+
+            if (loopDetection is null) {
+                continue;
+            }
+
+            if (!loopDetection.TryGetToolCallLoop(
+                    scheduled.Call.ToolName,
+                    JsonArgumentParser.Parse(scheduled.Call.RawArguments),
+                    out var toolLoop)) {
+                continue;
+            }
+
+            loopWarningCount++;
+            _logger?.LogWarning("[QueryEngine] 检测到工具调用循环: {Reason} (trigger={Trigger}, tools={Tools})",
+                toolLoop.Reason, toolLoop.TriggerCount, toolLoop.ToolCallCount);
+            Diag.WriteLine($"[LOOP-DETECTED] tool={scheduled.Call.ToolName} reason={toolLoop.Reason}");
+
+            if (loopWarningCount >= MaxLoopWarnings) {
+                PublishLoopForceStop(context, toolLoop.Reason, loopWarningCount);
+                return true;
+            }
+
+            context.ChatHistory.AddUserMessage(BuildLoopWarning(toolLoop));
+            return false;
+        }
+        return false;
+    }
+
+    /// <summary>文本循环检测 — 命中时注入警告并返回 true（调用方 continue）；达到上限发布强制结束。</summary>
+    /// <param name="context">查询上下文。</param>
+    /// <param name="content">本步响应文本。</param>
+    /// <param name="loopDetection">循环检测策略（null 不启用）。</param>
+    /// <param name="loopWarningCount">累计警告次数。</param>
+    /// <returns>处理动作：None=未命中，Continue=已注入警告继续一轮，Stop=已强制结束。</returns>
+    private LoopHandling HandleTextLoop(
+        QueryMiddlewareContext context,
+        string? content,
+        ILoopDetectionStrategy? loopDetection,
+        ref int loopWarningCount) {
+        if (loopDetection is null || !loopDetection.TryGetTextLoop(content ?? string.Empty, out var textLoop)) {
+            return LoopHandling.None;
+        }
+
+        loopWarningCount++;
+        _logger?.LogWarning("[QueryEngine] 检测到文本循环: {Reason} (trigger={Trigger})", textLoop.Reason, textLoop.TriggerCount);
+        Diag.WriteLine($"[LOOP-DETECTED] text reason={textLoop.Reason}");
+
+        if (loopWarningCount >= MaxLoopWarnings) {
+            PublishLoopForceStop(context, textLoop.Reason, loopWarningCount);
+            return LoopHandling.Stop;
+        }
+
+        context.ChatHistory.AddUserMessage(BuildLoopWarning(textLoop));
+        context.IsQueryComplete = false;
+        return LoopHandling.Continue;
+    }
+
+    /// <summary>发布循环强制结束输出并标记查询完成。</summary>
+    /// <param name="context">查询上下文。</param>
+    /// <param name="reason">循环原因。</param>
+    /// <param name="warnings">累计警告次数。</param>
+    private static void PublishLoopForceStop(QueryMiddlewareContext context, string reason, int warnings) {
+        context.PublishOutput(new QueryStreamChunk {
+            Type = AgentStreamChunkType.Content,
+            Content = $"⚠ 检测到持续循环（{reason}），已达 {warnings} 次警告，本轮强制结束。"
+        });
+        context.Stopwatch.Stop();
+        context.IsQueryComplete = true;
+    }
+
+    /// <summary>构建同签名重复警告消息。</summary>
+    private static string BuildRepeatedToolWarning(string toolName, int count) =>
+        $"⚠ 检测到重复循环：工具 {toolName} 以完全相同的参数连续调用 {count} 次。请立即改变策略或直接给出结论。";
+
+    /// <summary>构建循环警告消息 — 告知模型重复原因并要求改变策略。</summary>
+    private static string BuildLoopWarning(LoopInterventionResult loop) =>
+        $"⚠ 检测到循环：{loop.Reason}（累计触发 {loop.TriggerCount} 次，工具调用 {loop.ToolCallCount} 次）。" +
+        "请立即改变策略，不要重复相同调用；若已无新信息，请直接给出结论。";
 
     /// <summary>轮次闸门收尾裁决结果</summary>
     private enum RoundGateStopDecision { Allowed, Blocked, Exhausted }

@@ -13,16 +13,7 @@ namespace Core.Utils;
 /// <typeparam name="TCommand">命令类型 — 建议用 record 或 sealed class,实现标记接口以约束合法命令</typeparam>
 /// <typeparam name="TOut">输出消息类型 — 建议用 record 或 sealed class</typeparam>
 public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<TCommand>, IActorOutput<TOut>, IActorLifecycle {
-    private readonly Channel<MessageEnvelope<TCommand>> _inputChannel;
-    private readonly Channel<TOut> _outputChannel;
-    private readonly Task _consumerTask;
-    private readonly CancellationTokenSource _cts = new();
-    private readonly ActorBackpressure? _backpressure;
-    private readonly WatermarkMonitor? _watermarkMonitor;
-    private readonly IdempotencyGate _idempotencyGate;
-    private readonly AskWaitGraphTracker _waitGraphTracker;
-    private readonly MessageRetryEngine<TCommand> _retryEngine;
-    private readonly FireAndForgetTracker _inFlightTracker = new();
+    private readonly ActorRuntime<TCommand, TOut> _runtime;
     private int _disposed;
     private readonly ILogger? _logger;
 
@@ -32,7 +23,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     public const int BackpressureMaxRetries = 16;
 
     /// <summary>有效重试次数 — 优先用背压配置,无配置时用默认常量(P1-1: 可配置化)</summary>
-    private int EffectiveMaxRetries => _backpressure?.MaxRetries ?? BackpressureMaxRetries;
+    private int EffectiveMaxRetries => _runtime.Backpressure?.MaxRetries ?? BackpressureMaxRetries;
 
     /// <summary>默认通道容量 — 无显式背压配置时使用,统一有界防 OOM</summary>
     public const int DefaultChannelCapacity = 2048;
@@ -66,34 +57,42 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     protected ActorBase(ActorBackpressure? backpressure = null, int? outputCapacity = null, BoundedChannelFullMode outputFullMode = BoundedChannelFullMode.DropOldest, ILogger? logger = null, IIdempotencyStore? idempotencyStore = null, bool useLongRunning = true) {
         Id = $"{GetType().Name}-{Guid.NewGuid():N}"[..8];
         _logger = logger;
-        _backpressure = backpressure;
-        _watermarkMonitor = backpressure is null ? null : new WatermarkMonitor(backpressure);
         IdempotencyStore = idempotencyStore;
-        _idempotencyGate = new IdempotencyGate(idempotencyStore);
-        _waitGraphTracker = new AskWaitGraphTracker(_askWaitGraph);
-        _inputChannel = CreateInputChannel(backpressure);
-        _outputChannel = CreateOutputChannel(outputCapacity, outputFullMode);
-        Context = new ActorContextImpl(this);
-        Timers = new ActorTimers<TCommand>(this);
-        _retryEngine = new MessageRetryEngine<TCommand>(
+        var cts = new CancellationTokenSource();
+        var inputChannel = CreateInputChannel(backpressure);
+        var outputChannel = CreateOutputChannel(outputCapacity, outputFullMode);
+        var retryEngine = new MessageRetryEngine<TCommand>(
             retryQueueCapacity: backpressure?.RetryQueueCapacity ?? 1024,
-            maxRetries: EffectiveMaxRetries,
-            inputWriter: _inputChannel.Writer,
+            maxRetries: backpressure?.MaxRetries ?? BackpressureMaxRetries,
+            inputWriter: inputChannel.Writer,
             actorId: Id,
             logger: logger,
-            shutdownCt: _cts.Token,
+            shutdownCt: cts.Token,
             onSendFailed: RaiseSendFailed,
             onEnqueuedToInput: CheckInputWatermark);
-        // cmd => Tell(cmd) 捕获 this,但延迟执行 — Unstash 在 Handle 中调用时 _inputChannel 已初始化完成
+        _runtime = new ActorRuntime<TCommand, TOut> {
+            InputChannel = inputChannel,
+            OutputChannel = outputChannel,
+            Backpressure = backpressure,
+            WatermarkMonitor = backpressure is null ? null : new WatermarkMonitor(backpressure),
+            IdempotencyGate = new IdempotencyGate(idempotencyStore),
+            WaitGraphTracker = new AskWaitGraphTracker(_askWaitGraph),
+            RetryEngine = retryEngine,
+            InFlightTracker = new FireAndForgetTracker(),
+            Cts = cts,
+        };
+        Context = new ActorContextImpl(this);
+        Timers = new ActorTimers<TCommand>(this);
+        // cmd => Tell(cmd) 捕获 this,但延迟执行 — Unstash 在 Handle 中调用时输入通道已初始化完成
         _messageStash = new ActorMessageStash<TCommand>(cmd => Tell(cmd));
         PreStart();
         var taskOptions = (useLongRunning ? TaskCreationOptions.LongRunning : TaskCreationOptions.None) | TaskCreationOptions.DenyChildAttach;
-        _consumerTask = Task.Factory.StartNew(
+        _runtime.ConsumerTask = Task.Factory.StartNew(
             ConsumeLoopAsync,
             CancellationToken.None,
             taskOptions,
             TaskScheduler.Default).Unwrap();
-        _retryEngine.Start();
+        _runtime.RetryEngine.Start();
     }
 
     internal static Channel<MessageEnvelope<TCommand>> CreateInputChannel(ActorBackpressure? backpressure) {
@@ -130,28 +129,28 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <summary>
     /// Consumer 任务 — 用于等待 Consumer 退出(Dispose 时)或观察异常。
     /// </summary>
-    protected internal Task ConsumerTask => _consumerTask;
+    protected internal Task ConsumerTask => _runtime.ConsumerTask ?? throw new InvalidOperationException("Actor consumer task not started.");
 
     /// <summary>当前输入邮箱消息总数 — 输入通道 + 重试队列(P0-B: 统一用 Channel 原生 Count,废弃 Interlocked 计数器)</summary>
-    public int InputCount => _inputChannel.Reader.Count + _retryEngine.RetryQueueCount;
+    public int InputCount => _runtime.InputChannel.Reader.Count + _runtime.RetryEngine.RetryQueueCount;
 
     /// <summary>输入通道内消息数(不含重试队列)</summary>
-    public int InputChannelCount => _inputChannel.Reader.Count;
+    public int InputChannelCount => _runtime.InputChannel.Reader.Count;
 
     /// <summary>重试队列消息数(入队失败正在重试投递的消息)</summary>
-    public int RetryQueueCount => _retryEngine.RetryQueueCount;
+    public int RetryQueueCount => _runtime.RetryEngine.RetryQueueCount;
 
     /// <summary>当前输出通道消息数 — 用于监控堆积</summary>
-    public int OutputCount => _outputChannel.Reader.Count;
+    public int OutputCount => _runtime.OutputChannel.Reader.Count;
 
     /// <summary>Actor 是否忙碌 — 输入队列有待处理消息 或 输出队列有待消费消息(P2-2: 监控指标)</summary>
     public bool IsBusy => InputCount > 0 || OutputCount > 0;
 
     /// <summary>输入是否达到高水位线</summary>
-    public bool IsInputHighWatermark => CheckHighWatermark(_backpressure, InputCount);
+    public bool IsInputHighWatermark => CheckHighWatermark(_runtime.Backpressure, InputCount);
 
     /// <summary>输入是否达到危险水位线</summary>
-    public bool IsInputCriticalWatermark => CheckCriticalWatermark(_backpressure, InputCount);
+    public bool IsInputCriticalWatermark => CheckCriticalWatermark(_runtime.Backpressure, InputCount);
 
     /// <summary>判断是否达到高水位线 — 纯函数,不依赖 Actor 状态/时序,供确定性测试</summary>
     /// <param name="bp">背压配置(null=无背压,总返回 false)</param>
@@ -195,11 +194,11 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
         ThrowIfDisposed();
 
         var envelope = new MessageEnvelope<TCommand>(cmd, sender);
-        if (_inputChannel.Writer.TryWrite(envelope)) {
+        if (_runtime.InputChannel.Writer.TryWrite(envelope)) {
             CheckInputWatermark();
             return;
         }
-        if (!_retryEngine.TryEnqueue(new RetryEntry<TCommand>(cmd, 1, sender))) {
+        if (!_runtime.RetryEngine.TryEnqueue(new RetryEntry<TCommand>(cmd, 1, sender))) {
             _logger?.LogWarning("[Actor:{ActorId}] 重试队列满,首次入队失败,触发SendFailed", Id);
             RaiseSendFailed(cmd, 0);
         }
@@ -227,7 +226,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// 返回 true 表示成功回写,false 表示失败(已触发 SendFailed)。
     /// </summary>
     /// <param name="entry">待回写的重试条目</param>
-    internal bool TryRequeueRetryEntry(RetryEntry<TCommand> entry) => _retryEngine.TryRequeue(entry);
+    internal bool TryRequeueRetryEntry(RetryEntry<TCommand> entry) => _runtime.RetryEngine.TryRequeue(entry);
 
     /// <summary>
     /// 直接触发 SendFailed 事件 — 供测试确定性验证事件多播异常隔离(P0-C)。
@@ -238,13 +237,13 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     internal void RaiseSendFailedForTest(TCommand command, int retryCount = 0) => RaiseSendFailed(command, retryCount);
 
     /// <summary>重试队列 — 供测试直接写入构造边界条件(内部接口,转发至 MessageRetryEngine)</summary>
-    internal Channel<RetryEntry<TCommand>> RetryQueueInternal => _retryEngine.RetryQueue;
+    internal Channel<RetryEntry<TCommand>> RetryQueueInternal => _runtime.RetryEngine.RetryQueue;
 
     /// <summary>
     /// 接收远程背压信号 — 写入延迟信号队列,供重试时消费
     /// </summary>
     /// <param name="suggestedDelay">建议延迟时间</param>
-    public void ReceiveBackpressureSignal(TimeSpan suggestedDelay) => _retryEngine.ReceiveBackpressureSignal(suggestedDelay);
+    public void ReceiveBackpressureSignal(TimeSpan suggestedDelay) => _runtime.RetryEngine.ReceiveBackpressureSignal(suggestedDelay);
 
     /// <summary>
     /// 向 Actor 同步尝试发送命令 — Tell 模式(发消息即走)，<b>保证严格 FIFO</b>。
@@ -257,7 +256,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <returns>true 表示已入队,false 表示未入队</returns>
     public bool TrySend(TCommand cmd, object? sender = null) {
         if (Volatile.Read(ref _disposed) != 0) return false;
-        var written = _inputChannel.Writer.TryWrite(new MessageEnvelope<TCommand>(cmd, sender));
+        var written = _runtime.InputChannel.Writer.TryWrite(new MessageEnvelope<TCommand>(cmd, sender));
         if (written) {
             CheckInputWatermark();
         }
@@ -283,7 +282,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <returns>true 表示已写入,false 表示被丢弃(通道满或已完成)</returns>
     protected bool TryPublish(TOut msg) {
         if (Volatile.Read(ref _disposed) != 0) return false;
-        var ok = _outputChannel.Writer.TryWrite(msg);
+        var ok = _runtime.OutputChannel.Writer.TryWrite(msg);
         if (!ok) {
             RaiseEvent(OutputMessageDropped, this, new OutputDroppedEventArgs<TOut>(msg), nameof(OutputMessageDropped));
             _logger?.LogWarning("[Actor:{ActorId}] TryPublish 消息被丢弃", Id);
@@ -306,25 +305,25 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
         // Handle 里的 RegisterInFlight 若抛异常则任务不入队列,Dispose 的 WhenAll 空集合立即完成(CI #691 根因)。
         // 任务已 fire-and-forget 启动,必须入队让 Dispose 等待,否则泄漏。
         // 安全保证:RegisterInFlight 仅在 Handle 内调用,Handle 在 Consumer 线程串行执行,
-        // Consumer 退出(await _consumerTask)前所有 RegisterInFlight 已完成,Dispose 的 ToArray 必包含全部 in-flight 任务。
-        _inFlightTracker.RegisterExistingTask(task);
+        // Consumer 退出(await _runtime.ConsumerTask)前所有 RegisterInFlight 已完成,Dispose 的 ToArray 必包含全部 in-flight 任务。
+        _runtime.InFlightTracker.RegisterExistingTask(task);
     }
 
     /// <summary>in-flight 任务当前数 — 供测试验证清理有效性(DSG033 方案B)</summary>
-    internal int InFlightCountForTest => _inFlightTracker.Count;
+    internal int InFlightCountForTest => _runtime.InFlightTracker.Count;
 
     /// <summary>
     /// 外部拉取输出流 — 阻塞式 IAsyncEnumerable。
     /// </summary>
     public async IAsyncEnumerable<TOut> OutputAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default) {
-        await foreach (var item in _outputChannel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false)) {
+        await foreach (var item in _runtime.OutputChannel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false)) {
             yield return item;
         }
     }
 
     private void CheckInputWatermark() {
-        if (_watermarkMonitor is null) return;
-        if (_watermarkMonitor.Check(InputCount, GetType().Name, out var args) && args is not null) {
+        if (_runtime.WatermarkMonitor is null) return;
+        if (_runtime.WatermarkMonitor.Check(InputCount, GetType().Name, out var args) && args is not null) {
             RaiseEvent(InputWatermarkReached, this, args, "InputWatermarkReached");
         }
     }
@@ -478,22 +477,22 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
                 var ticks = Interlocked.Read(ref _receiveTimeoutTicks);
                 if (ticks > 0) {
                     var t = TimeSpan.FromTicks(ticks);
-                    using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                    using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_runtime.Cts.Token);
                     linkedCts.CancelAfter(t);
                     bool hasData;
                     try {
-                        hasData = await _inputChannel.Reader.WaitToReadAsync(linkedCts.Token).ConfigureAwait(false);
-                    } catch (OperationCanceledException) when (linkedCts.IsCancellationRequested && !_cts.IsCancellationRequested) {
+                        hasData = await _runtime.InputChannel.Reader.WaitToReadAsync(linkedCts.Token).ConfigureAwait(false);
+                    } catch (OperationCanceledException) when (linkedCts.IsCancellationRequested && !_runtime.Cts.IsCancellationRequested) {
                         try { OnReceiveTimeout(); } catch (Exception ex) { HandleConsumerErrorSafe(ex); }
                         continue;
                     }
                     if (!hasData) break;
                 } else {
-                    if (!await _inputChannel.Reader.WaitToReadAsync(_cts.Token).ConfigureAwait(false)) break;
+                    if (!await _runtime.InputChannel.Reader.WaitToReadAsync(_runtime.Cts.Token).ConfigureAwait(false)) break;
                 }
-                while (_inputChannel.Reader.TryRead(out var envelope)) {
+                while (_runtime.InputChannel.Reader.TryRead(out var envelope)) {
                     _currentSender.Value = envelope.Sender;
-                    if (!ProcessSingleCommand(envelope.Command, _cts.Token)) return;
+                    if (!ProcessSingleCommand(envelope.Command, _runtime.Cts.Token)) return;
                 }
             }
         } catch (OperationCanceledException) { }
@@ -524,7 +523,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
 
         try {
             OnBeforeProcessCommand();
-            if (_idempotencyGate.TryRestore(cmd)) {
+            if (_runtime.IdempotencyGate.TryRestore(cmd)) {
                 return true;
             }
             _messageStash.SetCurrent(cmd);
@@ -782,7 +781,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <para>等待图断裂无法检测跨线程循环 Ask 死锁。Ask 调用链必须在同一异步流上下文内调用。</para>
     /// </summary>
     private AskWaitGraphTracker.WaitGraphScope? EnterWaitGraph(string? callerId) {
-        return _waitGraphTracker.EnterScope(callerId, Id);
+        return _runtime.WaitGraphTracker.EnterScope(callerId, Id);
     }
 
     private string? TryGetCallerActorId() => AsyncFlowIdentity.CurrentActorId;
@@ -790,13 +789,13 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <summary>
     /// PoisonPill 触发停止 — 取消 Consumer + 完成通道,fire-and-forget 触发 DisposeAsync 做完整清理(Akka 对齐)。
     /// <para>在 Consumer 线程内调用,不能 await 自己的 DisposeAsync(死锁),用 fire-and-forget。</para>
-    /// <para>DisposeAsync 在 ThreadPool 线程 await _consumerTask,等 Consumer 退出后继续清理(in-flight/PostStop/CTS)。</para>
+    /// <para>DisposeAsync 在 ThreadPool 线程 await _runtime.ConsumerTask,等 Consumer 退出后继续清理(in-flight/PostStop/CTS)。</para>
     /// </summary>
     private void TriggerPoisonPillStop() {
-        _cts.Cancel();
-        _inputChannel.Writer.TryComplete();
-        _outputChannel.Writer.TryComplete();
-        _retryEngine.Complete();
+        _runtime.Cts.Cancel();
+        _runtime.InputChannel.Writer.TryComplete();
+        _runtime.OutputChannel.Writer.TryComplete();
+        _runtime.RetryEngine.Complete();
         _ = DisposeAsync().AsTask();
     }
 
@@ -809,23 +808,25 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     public virtual async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         Timers.CancelAll();
-        _cts.Cancel();
-        _inputChannel.Writer.TryComplete();
-        _outputChannel.Writer.TryComplete();
-        _retryEngine.Complete();
+        _runtime.Cts.Cancel();
+        _runtime.InputChannel.Writer.TryComplete();
+        _runtime.OutputChannel.Writer.TryComplete();
+        _runtime.RetryEngine.Complete();
         try {
-            await _consumerTask.ConfigureAwait(false);
+            var consumerTask = _runtime.ConsumerTask
+                ?? throw new InvalidOperationException("Actor consumer task not started.");
+            await consumerTask.ConfigureAwait(false);
         } catch (OperationCanceledException) { }
         try {
-            await _retryEngine.WaitForCompletionAsync().ConfigureAwait(false);
+            await _runtime.RetryEngine.WaitForCompletionAsync().ConfigureAwait(false);
         } catch (OperationCanceledException) { }
         try {
-            await _inFlightTracker.DisposeAsync().ConfigureAwait(false);
+            await _runtime.InFlightTracker.DisposeAsync().ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "[Actor:{ActorId}] in-flight 任务异常忽略,继续释放 CTS", Id);
         }
         PostStop();
         await PostStopAsync().ConfigureAwait(false);
-        _cts.Dispose();
+        _runtime.Cts.Dispose();
     }
 }

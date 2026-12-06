@@ -150,3 +150,26 @@ WorkflowTaskExecutor, WorkspaceService
 
 Top5 复检（完成后）：`ReplShell 150`、`Theme 71`、`AppDataPaths 58`、`CommandLineOptions 42`、`SystemPromptProviderOptions 33`。
 其中 Theme/AppDataPaths/CommandLineOptions/SystemPromptProviderOptions 为 Record/ConfigLike（巡检规则不设上限）；ReplShell 剩余字段需要**逻辑拆分**（第二优先，另行立项）。
+
+
+## 10. 第二轮实施记录（2026-12-06 — 已知问题 + 深度重构）
+
+### 已知问题
+| 项 | 实施 | Commit |
+|---|---|---|
+| verify 脚本硬编码 `D:\project\w1` | ROOT 改为脚本相对定位（parents[3]） | `881d545b1` |
+| ReasoningRound 零生产引用死组件 | 归档 `ReasoningRound.cs` 与测试 | `881d545b1` |
+| mainAgent 路径无循环检测 | QueryEngine 内建检测：同签名工具连续 3 次警告、5 次强停；Guardian 经 QueryOptions 透传 | `282de13d7` |
+| DSG055 文档自指污染/快照语义 | 验收记录改用仓库不存在的随机任务名；Pass 快照说明修正 | 见 DSG055 |
+
+### 深度重构（逻辑拆分第二优先）
+| 类 | 实施 | 字段变化 | Commit |
+|---|---|---|---|
+| ReplShell | 建议态 + 屏幕缓冲聚合 | 150 → 144 | `032ca890c` |
+| ReplShell | 渲染运行态 + 交互 UI 态聚合 | 144 → 113 | `0ad9044c6` |
+| ReplShell | 对话框挂载态 + 后台任务态聚合 | 113 → 94 | `ae94cb85d` |
+| ReplShell | 输入协作态 + 宿主回调聚合 | 94 → 83 | `ee170ae37` |
+| CodeIndexer | 组件/嵌入/自动加载三组聚合 | 32 → 9 | `2b019012b` |
+| ActorBase | 通道/背压/幂等/等待图/重试/在飞跟踪聚合 | 32 → 11 | `d42a46fc8` |
+
+验证：全仓 16 域编译通过；NativeTui 3447/3447；AsyncLock 241/241；CodeIndex 92/92；QueryEngine/Loop 233/233 + 156/156；Composition 1205/1205；真机循环检测第 3/4/5 次重复警告、第 5 次强制结束。

@@ -6,7 +6,7 @@ public sealed partial class ReplShell
     /// <summary>排空键盘事件（非阻塞）— 输入泵通道（RawStdinPump / Win32InputPump）
     /// 排空已解析键统一分派；泵内归一/paste 重组语义见各实现。</summary>
     /// <summary>输入区视觉行垂直移动薄封装（L4 接线 — cols 取当前终端宽，成功 true = 键已消化）。</summary>
-    private bool TryMoveInputVisual(int dy) => _input.TryMoveVisualVertically(dy, _sizeSource.Current.Cols);
+    private bool TryMoveInputVisual(int dy) => _inputState.Input.TryMoveVisualVertically(dy, _sizeSource.Current.Cols);
 
     private bool DrainInput() => _inputPump.Drain(HandleRawKeyPress);
 
@@ -14,9 +14,9 @@ public sealed partial class ReplShell
 
     /// <summary>bash 续行判定（7.11 — 基准 multiline 光标前为 \）：Enter 删 \ 插换行不提交。</summary>
     private bool IsBackslashContinue() =>
-        _input.CursorCol > 0
-        && _input.Text.Length > 0
-        && _input.Text[_input.CursorCol - 1] == '\\';
+        _inputState.Input.CursorCol > 0
+        && _inputState.Input.Text.Length > 0
+        && _inputState.Input.Text[_inputState.Input.CursorCol - 1] == '\\';
 
     /// <summary>按键归一 + 分派（对齐基准 useTextInput.mapKey 优先级顺序 — 测试经 ConsoleKeyInfo 全链注入）；
     /// 文本变化才刷新建议（导航/移动键不重置选中索引；程序化填充跳过 — 历史导航不触发补全）。</summary>
@@ -38,26 +38,26 @@ public sealed partial class ReplShell
         // TASK106 — 键入即清选区：Release 后选区高亮按基准保留（copySelectionNoClear「留观」），
         // 但用户一开始打字，高亮仍压在输入框边框/文字上会被当成渲染残留（真机：拖拽后边框像断了一截）。
         // Mouse 事件不清 — Press 重锚选区、Release 触发复制都在鼠标链路里。
-        if (key.Kind != KeyKind.Mouse && _selection.HasSelection)
+        if (key.Kind != KeyKind.Mouse && _inputState.Selection.HasSelection)
         {
-            _selection.Clear();
+            _inputState.Selection.Clear();
         }
 
         _modeReasserter.MarkInputReceived(Environment.TickCount64);
-        var textBefore = _input.Text;
+        var textBefore = _inputState.Input.Text;
         HandleKeyPress(key);
         // TASK066 E3 — vim 镜像统一同步点（基准 useVimInput 每次按键实时读宿主真身
         // props.value/textInput.offset，useVimInput.ts:72/82/182 — C# 引擎持镜像经 Sync 通道等价）：
         // 覆盖用户编辑链（INSERT 透传/NORMAL PassThrough/Enter 提交清空）与 HandleKeyPress 内
         // 程序化填充（历史导航/补全接受）；跨线程回填路径在 FillInput 内各自同步
         SyncVimMirror();
-        if (_programmaticFill)
+        if (_uiState.ProgrammaticFill)
         {
-            _programmaticFill = false;
+            _uiState.ProgrammaticFill = false;
             return;
         }
 
-        if (_input.Text != textBefore)
+        if (_inputState.Input.Text != textBefore)
         {
             // E4 接线 — 文本变化即修剪孤儿附件（占位被删的附件清除 — 对齐基准
             // PromptInput.tsx:1185-1200 useEffect on input；导航/移动键不变文本不修剪）
@@ -115,19 +115,19 @@ public sealed partial class ReplShell
             return;
         }
 
-        if (_commandDialog.IsPending)
+        if (_dialogs.CommandDialog.IsPending)
         {
             HandleCommandDialogKey(key);
             return;
         }
 
-        if (_askQuestions.IsPending)
+        if (_dialogs.AskQuestions.IsPending)
         {
             HandleAskQuestionKey(key);
             return;
         }
 
-        if (_modelPicker.IsPending)
+        if (_dialogs.ModelPicker.IsPending)
         {
             HandleModelPickerKey(key);
             return;
@@ -136,33 +136,33 @@ public sealed partial class ReplShell
         // S12 四域接线 — 三对话框模态统一插位（ModelPicker 之后 Search 之前 — 任务契约链序：
         // Permission > ModelPicker > 三对话框 > Search > Cursor > Suggestion > Transcript > Help > 编辑；
         // 对话框互斥天然由链序保证 — 模态激活期间其余对话框触发键被本分支吞掉）
-        if (_exportDialog is not null)
+        if (_dialogs.ExportDialog is not null)
         {
             HandleExportDialogKey(key);
             return;
         }
 
-        if (_quickOpenDialog is not null)
+        if (_dialogs.QuickOpenDialog is not null)
         {
             HandleQuickOpenKey(key);
             return;
         }
 
-        if (_globalSearchDialog is not null)
+        if (_dialogs.GlobalSearchDialog is not null)
         {
             HandleGlobalSearchKey(key);
             return;
         }
 
-        if (_sessionPickerDialog is not null)
+        if (_dialogs.SessionPickerDialog is not null)
         {
             HandleSessionPickerKey(key);
             return;
         }
 
-        // TASK066 板块 D D8 — 空闲返回对话框模态（对齐 _exportDialog 插位模式 —
+        // TASK066 板块 D D8 — 空闲返回对话框模态（对齐 _dialogs.ExportDialog 插位模式 —
         // 三对话框之后 Search 之前：拦截提交挂载后吞全部按键，确认/取消后恢复编辑链）
-        if (_idleReturnDialog is not null)
+        if (_dialogs.IdleReturnDialog is not null)
         {
             HandleIdleReturnKey(key);
             return;
@@ -174,7 +174,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        if (_cursorNav.IsCursorActive)
+        if (_inputState.CursorNav.IsCursorActive)
         {
             HandleCursorNavKey(key);
             return;
@@ -184,13 +184,13 @@ public sealed partial class ReplShell
         // 对齐 permission/modelPicker 模态优先先例）：插入选中态之前（对话框激活期间全部按键
         // 路由到对话框分支吞掉；选中态保持激活，关闭后无缝回选中导航继续操作 — Enter 挂载
         // 不可重入：本分支拦截 Enter 不再触发 ShowSelectedBackgroundTask）
-        if (_backgroundTaskDetailOpen)
+        if (_dialogs.BackgroundTaskDetailOpen)
         {
             HandleBackgroundTaskDetailKey(key);
             return;
         }
 
-        // M8-8 登记遗留 — 后台任务面板选中导航模态（对齐 _cursorNav 轻量模态形态 — 纯状态机
+        // M8-8 登记遗留 — 后台任务面板选中导航模态（对齐 _inputState.CursorNav 轻量模态形态 — 纯状态机
         // 不新增对话框项）：置于光标导航之后（两模态互斥，光标导航优先 — 任务选中态激活时
         // Shift+Up 等键在本分支被吞，不会误入光标导航）、补全之前（选中态吞全部字符键 —
         // 模态语义，字符不进输入框不触发补全）
@@ -230,7 +230,7 @@ public sealed partial class ReplShell
         // 任务被 vim 吞（基准 NORMAL 态 x 进命令状态机 executeX 空文本 no-op — 空闲空输入
         // 停止入口 vim 开启时不可达，对齐基准）；INSERT 透传原编辑链（引擎仅记账）、NORMAL
         // 拦截驱动命令状态机、Esc 分流见 TryHandleVimKey；vim 关闭（null）零行为变化
-        if (_vimEngine is not null && TryHandleVimKey(key))
+        if (_inputState.VimEngine is not null && TryHandleVimKey(key))
         {
             return;
         }
@@ -249,7 +249,7 @@ public sealed partial class ReplShell
         // 历史导航；不需停止委托 — 导航与查看无外部依赖，x 停止在选中态内降级无操作）
         if (key is { Kind: KeyKind.DownArrow, Shift: true, Ctrl: false, Meta: false }
             && !IsBusy
-            && _input.Text.Length == 0
+            && _inputState.Input.Text.Length == 0
             && _view.BackgroundTasks.HasRunning)
         {
             BeginBackgroundTaskSelection();
@@ -297,11 +297,11 @@ public sealed partial class ReplShell
         {
             if (key.Meta || key.Ctrl)
             {
-                _input.KillWordBefore();
+                _inputState.Input.KillWordBefore();
             }
             else
             {
-                _input.Backspace();
+                _inputState.Input.Backspace();
             }
 
             return;
@@ -311,11 +311,11 @@ public sealed partial class ReplShell
         {
             if (key.Meta)
             {
-                _input.KillToLineEnd();
+                _inputState.Input.KillToLineEnd();
             }
             else
             {
-                _input.Delete();
+                _inputState.Input.Delete();
             }
 
             return;
@@ -338,12 +338,12 @@ public sealed partial class ReplShell
             case KeyKind.Return when key.Shift || key.Meta:
                 // S7 接线 — 基准 multiline：shift+enter 插入换行不提交（enter 才发送）；
                 // meta+enter 同为换行（基准 useTextInput.ts:257-265 meta||shift → insert '\n'）
-                _input.InsertNewline();
+                _inputState.Input.InsertNewline();
                 return;
             case KeyKind.Return when IsBackslashContinue():
                 // 7.11 — 基准 useTextInput.ts:249-256 bash 风格续行：光标前为 \ 时 Enter 删 \ 插换行
-                _input.Backspace();
-                _input.InsertNewline();
+                _inputState.Input.Backspace();
+                _inputState.Input.InsertNewline();
                 return;
             case KeyKind.Return:
                 Submit();
@@ -352,10 +352,10 @@ public sealed partial class ReplShell
                 CyclePermissionMode();
                 break;
             case KeyKind.LeftArrow:
-                _input.Left();
+                _inputState.Input.Left();
                 break;
             case KeyKind.RightArrow:
-                _input.Right();
+                _inputState.Input.Right();
                 break;
             case KeyKind.UpArrow when TryMoveInputVisual(-1):
                 // DSG044 L4 — 基准 useTextInput.ts:269-316 三级回退第一级：视觉行间细移
@@ -372,10 +372,10 @@ public sealed partial class ReplShell
                 break;
             case KeyKind.Home:
                 // DSG044 L4 — 视觉行 Home（基准 Cursor.ts:426-442：视觉行首/连按上跳）
-                _input.HomeVisual(_sizeSource.Current.Cols);
+                _inputState.Input.HomeVisual(_sizeSource.Current.Cols);
                 break;
             case KeyKind.End:
-                _input.EndVisual(_sizeSource.Current.Cols);
+                _inputState.Input.EndVisual(_sizeSource.Current.Cols);
                 break;
             case KeyKind.Paste:
                 // E4 接线 — 粘贴分桶分派（对齐基准 usePasteHandler 分桶决策序）：
@@ -386,7 +386,7 @@ public sealed partial class ReplShell
             case KeyKind.Char:
                 // TASK074 D1b — 空输入+!+Prompt mode → 切 Bash mode（对齐基准 PromptInput.tsx:869-887
                 // 空输入+! → onModeChange('bash') + 剥前缀进入态；不插入 ! 字符）
-                if (_inputMode == InputMode.Prompt && _input.Text.Length == 0 && key.Input == "!")
+                if (_inputMode == InputMode.Prompt && _inputState.Input.Text.Length == 0 && key.Input == "!")
                 {
                     SetInputMode(InputMode.Bash);
                     return;
@@ -396,21 +396,21 @@ public sealed partial class ReplShell
                     // 孤立代理码元（半个 emoji）不入缓冲 — 渲染/序列化会退化成 U+FFFD
                     if (!char.IsSurrogate(key.Input[0]))
                     {
-                        _input.Insert(key.Input[0]);
+                        _inputState.Input.Insert(key.Input[0]);
                     }
                 }
                 else if (key.Input.Length == 2 && char.IsHighSurrogate(key.Input[0]) && char.IsLowSurrogate(key.Input[1]))
                 {
-                    _input.InsertText(key.Input);
+                    _inputState.Input.InsertText(key.Input);
                 }
 
                 break;
             case KeyKind.PageUp:
                 // 8.11 — PageUp=行首（基准 useTextInput.ts:348-359 非全屏映射）
-                _input.Home();
+                _inputState.Input.Home();
                 break;
             case KeyKind.PageDown:
-                _input.End();
+                _inputState.Input.End();
                 break;
             default:
                 // Tab/Unknown — 输入域 no-op（对齐基准）
@@ -421,7 +421,7 @@ public sealed partial class ReplShell
     /// <summary>
     /// 粘贴分桶分派（E4 接线 — 对齐基准 usePasteHandler.ts:126-175 粘贴分桶决策序）：
     /// ImagePasteDetector.Detect 把粘贴块分桶为图片路径行 + 非图片行 →
-    /// 图片行经 <see cref="_loadImageFromFile"/> 读取（非 null：附件登记 <see cref="AttachmentList.Add"/>
+    /// 图片行经 <see cref="_callbacks.LoadImageFromFile"/> 读取（非 null：附件登记 <see cref="AttachmentList.Add"/>
     /// + 输入区插 [Image #N] 占位 — 基准 onImagePaste PromptInput.tsx:1151-1183；
     /// null（委托未注入/读失败）：该行回退非图片处理）；非图片行 + 回退行拼接走
     /// InputBuffer.Paste 纯文本链（清洗/超阈值折叠登记 [Pasted text #N] — 零破坏）；
@@ -438,7 +438,7 @@ public sealed partial class ReplShell
         if (!detected.HasImage)
         {
             // 纯文本路径零破坏 — 无图片路径时原样走既有 Paste 链（空块 Paste("") 无操作）
-            _input.Paste(pastedText ?? string.Empty, maxVisibleLines);
+            _inputState.Input.Paste(pastedText ?? string.Empty, maxVisibleLines);
             return;
         }
 
@@ -446,7 +446,7 @@ public sealed partial class ReplShell
         var pendingSpaceAfterPill = false;
         foreach (var match in detected.ImagePaths)
         {
-            var attachment = _loadImageFromFile?.Invoke(match.Path);
+            var attachment = _callbacks.LoadImageFromFile?.Invoke(match.Path);
             if (attachment is null)
             {
                 // 读失败/无文件读取能力 — 该行回退非图片处理（基准全失败回退原文粘贴的逐行形态：
@@ -455,21 +455,21 @@ public sealed partial class ReplShell
                 continue;
             }
 
-            var (_, placeholder) = _attachments.Add(attachment);
-            _input.Insert(pendingSpaceAfterPill ? " " + placeholder : placeholder);
+            var (_, placeholder) = _inputState.Attachments.Add(attachment);
+            _inputState.Input.Insert(pendingSpaceAfterPill ? " " + placeholder : placeholder);
             pendingSpaceAfterPill = true;
         }
 
         if (textLines.Count > 0)
         {
-            _input.Paste(string.Join("\n", textLines), maxVisibleLines);
+            _inputState.Input.Paste(string.Join("\n", textLines), maxVisibleLines);
         }
     }
 
     /// <summary>孤儿附件修剪（E4 接线 — 对齐基准 PromptInput.tsx:1185-1200 useEffect on input：
     /// [Image #N] 占位被删的附件清除，覆盖退格整删/Ctrl+U/逐字符删除等一切移除引用的编辑）—
     /// 挂在 HandleRawKeyPress 文本变化刷新处（编辑键路径统一钩位，纯文本无附件时空转零开销）。</summary>
-    private void PruneOrphanedAttachments() => _attachments.PruneOrphans(_input.Text);
+    private void PruneOrphanedAttachments() => _inputState.Attachments.PruneOrphans(_inputState.Input.Text);
 
     /// <summary>Ctrl 组合分派（对齐基准 handleCtrl 表 + TASK066 B4 全局键层表驱动）：
     /// 非模态全局键匹配走 <see cref="_keybindings"/> 查询 — 完整序列（MatchSequence）与单键
@@ -522,10 +522,10 @@ public sealed partial class ReplShell
         switch (key.Input)
         {
             case "a":
-                _input.Home();
+                _inputState.Input.Home();
                 break;
             case "b":
-                _input.Left();
+                _inputState.Input.Left();
                 break;
             case "c":
                 // 对齐基准（用户决策"全部对齐基准"2026-10-23 — 原 TASK059 复制语义移除，
@@ -544,25 +544,25 @@ public sealed partial class ReplShell
             case "d":
                 // B4 — 空输入双击退出路径已上移 DispatchCtrlAction(AppExit)；
                 // 此处仅有文本时的删除字符（编辑语义 — 键位表不管辖；表解绑 app:exit 时空输入 no-op）
-                if (_input.Text.Length > 0)
+                if (_inputState.Input.Text.Length > 0)
                 {
-                    _input.Delete();
+                    _inputState.Input.Delete();
                 }
 
                 break;
             case "e":
                 // B4 — 前缀态消费已上移 MatchSequence 分支（序列第二键不再到达此处）；
                 // 非前缀保持 End() 编辑语义（单独 ctrl+e 仍是行尾）
-                _input.End();
+                _inputState.Input.End();
                 break;
             case "f":
-                _input.Right();
+                _inputState.Input.Right();
                 break;
             case "h":
-                _input.Backspace();
+                _inputState.Input.Backspace();
                 break;
             case "k":
-                _input.KillToLineEnd();
+                _inputState.Input.KillToLineEnd();
                 break;
             case "n":
                 ScrollMain(3);
@@ -571,17 +571,17 @@ public sealed partial class ReplShell
                 ScrollMain(-3);
                 break;
             case "u":
-                _input.KillToLineStart();
+                _inputState.Input.KillToLineStart();
                 break;
             case "w":
-                _input.KillWordBefore();
+                _inputState.Input.KillWordBefore();
                 break;
             case "y":
-                _input.Yank();
+                _inputState.Input.Yank();
                 break;
             case "_":
                 // S7 接线 — 基准 chat:undo 键位（ctrl+_/ctrl+shift+- 同码 \x1f，KeyPressParser 归一为 Ctrl+"_"）
-                _input.Undo();
+                _inputState.Input.Undo();
                 break;
             default:
                 break;
@@ -634,7 +634,7 @@ public sealed partial class ReplShell
                 ToggleQueryBackground();
                 return true;
             case KeybindingAction.AppExit: // app:exit（默认 ctrl+d — 双击确认窗口逻辑在 HandleExitCtrlD 保留）
-                if (_input.Text.Length == 0)
+                if (_inputState.Input.Text.Length == 0)
                 {
                     HandleExitCtrlD();
                     return true;
@@ -671,10 +671,10 @@ public sealed partial class ReplShell
                 MoveWord(1);
                 break;
             case "d":
-                _input.KillWordAfter();
+                _inputState.Input.KillWordAfter();
                 break;
             case "y":
-                _input.YankPop();
+                _inputState.Input.YankPop();
                 break;
             default:
                 break;
@@ -686,11 +686,11 @@ public sealed partial class ReplShell
     {
         if (direction < 0)
         {
-            _input.WordLeft();
+            _inputState.Input.WordLeft();
         }
         else
         {
-            _input.WordRight();
+            _inputState.Input.WordRight();
         }
     }
 }

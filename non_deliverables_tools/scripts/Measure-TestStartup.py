@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""开发期高频反馈启动预算测量（ADR 0186）。
+
+口径：进程创建 -> 断言完成 -> 进程退出。每轮新进程，取 p95 与预算比较。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import subprocess
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+
+def percentile(sorted_values: list[float], ratio: float) -> float:
+    if not sorted_values:
+        return 0.0
+    index = max(0, math.ceil(ratio * len(sorted_values)) - 1)
+    return sorted_values[index]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="测量 fastrunner 单用例冷启动 p95")
+    parser.add_argument("--exe", required=True, help="fastrunner 可执行文件")
+    parser.add_argument("--case", required=True, help="用例匹配串")
+    parser.add_argument("--runs", type=int, default=20, help="冷启动轮数（默认 20）")
+    parser.add_argument("--budget-ms", type=int, default=2000, help="p95 预算（默认 2000）")
+    parser.add_argument("--timeout", type=float, default=5.0, help="单轮硬超时秒数（默认 5）")
+    parser.add_argument("--baseline", type=Path, help="基线 JSON")
+    parser.add_argument("--update-baseline", action="store_true", help="用本次结果覆盖基线")
+    parser.add_argument("--json", action="store_true", help="仅输出 JSON")
+    args = parser.parse_args()
+
+    exe = Path(args.exe)
+    if not exe.is_file():
+        print(f"找不到可执行文件: {exe}", file=sys.stderr)
+        return 2
+    if args.runs < 1:
+        print("--runs 必须为正整数", file=sys.stderr)
+        return 2
+
+    samples: list[float] = []
+    for round_index in range(args.runs):
+        started = time.perf_counter()
+        try:
+            completed = subprocess.run(
+                [str(exe), "--case", args.case],
+                capture_output=True,
+                text=True,
+                timeout=args.timeout,
+            )
+        except subprocess.TimeoutExpired:
+            print(f"第 {round_index + 1} 轮超时（>{args.timeout}s），终止测量", file=sys.stderr)
+            return 1
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        if completed.returncode != 0:
+            print(f"第 {round_index + 1} 轮退出码 {completed.returncode}", file=sys.stderr)
+            print(completed.stdout, file=sys.stderr)
+            print(completed.stderr, file=sys.stderr)
+            return 1
+        samples.append(elapsed_ms)
+
+    ordered = sorted(samples)
+    p50 = percentile(ordered, 0.50)
+    p95 = percentile(ordered, 0.95)
+    maximum = ordered[-1]
+    budget_exceeded = p95 > args.budget_ms
+
+    baseline_p95 = None
+    delta = None
+    regression = False
+    if args.baseline and args.baseline.is_file():
+        baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
+        baseline_p95 = baseline.get("p95_ms")
+        if baseline_p95 is not None:
+            delta = p95 - baseline_p95
+            regression = baseline_p95 > 0 and delta > baseline_p95 * 0.2
+
+    payload = {
+        "suite": args.case,
+        "exe": str(exe).replace("\\", "/"),
+        "runs": args.runs,
+        "p50_ms": round(p50, 1),
+        "p95_ms": round(p95, 1),
+        "max_ms": round(maximum, 1),
+        "budget_ms": args.budget_ms,
+        "baseline_p95_ms": baseline_p95,
+        "delta_ms": None if delta is None else round(delta, 1),
+        "regression_warning": regression,
+        "passed": not budget_exceeded,
+        "measured_at": date.today().isoformat(),
+    }
+
+    if args.update_baseline and args.baseline:
+        args.baseline.parent.mkdir(parents=True, exist_ok=True)
+        args.baseline.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False))
+    else:
+        print(
+            f"runs={args.runs} p50={payload['p50_ms']}ms p95={payload['p95_ms']}ms "
+            f"max={payload['max_ms']}ms budget={args.budget_ms}ms "
+            f"result={'PASS' if payload['passed'] else 'FAIL'}"
+        )
+        if delta is not None:
+            print(f"baseline_p95={baseline_p95}ms delta={payload['delta_ms']}ms")
+        if regression:
+            print("警告: p95 相对基线回退超过 20%，请在 PR 描述中解释", file=sys.stderr)
+
+    return 0 if payload["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

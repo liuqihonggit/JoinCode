@@ -1,0 +1,14 @@
+{
+  "suite": "ConfigLayerTests.Exists_SettingsNotNull_ReturnsTrue",
+  "exe": "artifacts/bin/Guard.Config.FastRunner/Debug/net10.0/JoinCode.Guard.Config.FastRunner.exe",
+  "runs": 20,
+  "p50_ms": 138.0,
+  "p95_ms": 141.0,
+  "max_ms": 146.0,
+  "budget_ms": 2000,
+  "baseline_p95_ms": null,
+  "delta_ms": null,
+  "regression_warning": false,
+  "passed": true,
+  "measured_at": "2026-12-06"
+}

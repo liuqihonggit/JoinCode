@@ -180,8 +180,22 @@ run5: 165ms
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |----------|--------|--------|--------|
 | ADR 0186 条款 + AGENTS 铁律 | 全开发流程 | ✅ | ✅ 试点实测（§6） |
-| `fastrunner` 原型（Guard.Config.Tests） | 高频反馈环 | ❌ | ❌ |
-| `Measure-TestStartup` + 基线文件 | 本地 / 夜间门禁 | ❌ | ❌ |
-| fast 用例集 ⊆ 正式集合门禁 | CI 静态检查 | ❌ | ❌ |
+| `fastrunner` 原型（Guard.Config.Tests） | 高频反馈环 | ✅ | ✅ 11 用例，20 次冷启动 p50 122.1ms / p95 129.3ms / max 145.0ms |
+| `Measure-TestStartup` + 基线文件 | 本地 / 夜间门禁 | ✅ | ✅ 正常 PASS、超预算 exit 1、脚本 2.6s |
+| fast 用例集 ⊆ 正式集合门禁 | CI 静态检查 | ✅ | ✅ fast=11 ⊆ official=1190；反例 exit 1 |
 
 > 本表在 P2~P4 每完成一项即回填；未回填项视为未交付。
+
+### 7.1 P2/P3 落地（2026-12-06）
+
+| 类型 | 路径 |
+|------|------|
+| 宿主 | `modules/guard/guard_config_fastrunner/Program.cs`、`Guard.Config.FastRunner.csproj` |
+| 度量 | `non_deliverables_tools/scripts/Measure-TestStartup.py` |
+| 子集门禁 | `non_deliverables_tools/scripts/Verify-FastRunnerSubset.py` |
+| 基线 | `non_deliverables_tools/baselines/test-startup.json` |
+
+- 用法：`JoinCode.Guard.Config.FastRunner.exe --case Exists_SettingsNotNull --repeat 3`
+- 实测（20 次冷启动）：`p50=122.1ms p95=129.3ms max=145.0ms`，预算使用率 6.5%。
+- 失败路径：`--self-test-fail` 退出码 1，堆栈含 `Program.cs:line`；无匹配/参数错误退出码 2。
+- 门禁耗时 1.85s，fast=11 全部命中 official=1190。

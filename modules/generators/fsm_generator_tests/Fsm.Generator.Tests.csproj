@@ -14,7 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)modules/generators/fsm_generator/Fsm.Generator.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/abstractions/abstractions/Abstractions.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions/Abstractions.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <ItemGroup>

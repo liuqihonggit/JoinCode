@@ -213,6 +213,11 @@ jobs:
       - name: Verify atomic file writer is single-sourced
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-AtomicFileSingleWriter.py
+      # ADR 0187：modules/** 方向的 ProjectReference 必须带「源码 / 打包组件」条件对。
+      # 缺这道闸时，加一条普通引用不会红，代价只是下一次 CI 悄悄变慢 —— 没有信号能发现。
+      - name: Verify component references are packaged-switchable
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-ComponentReferences.py
 
   # 显式模块顺序 — 真机核对 CLI 与 GUI 两套装配：
   #   ① CLI：启动 jcc，比对实际模块启动顺序 == resources/app/modules.yaml 的 cli profile；

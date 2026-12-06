@@ -12,9 +12,11 @@
     <!-- From Core.Tests.Agents — Aliases="global;composition" 用于消解 ServiceRegistration 跨程序集同名冲突（源码生成器在每个程序集都生成 partial class ServiceRegistration） -->
     <ProjectReference Include="$(RepoRoot)modules/composition/composition/Composition.csproj" Aliases="global,composition" />
 
-    <ProjectReference Include="$(RepoRoot)modules/abstractions/infrastructure/Infrastructure.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/infrastructure/Infrastructure.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Infrastructure" Version="$(JccComponentPackageVersion)" />
     <ProjectReference Include="$(RepoRoot)test/unit/testing.common/Testing.Common.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/mcp/mcp/Mcp.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/mcp/mcp/Mcp.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Mcp" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <ItemGroup>

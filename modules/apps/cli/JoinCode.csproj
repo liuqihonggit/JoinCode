@@ -10,13 +10,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="$(RepoRoot)modules/apps/engine/JoinCode.Engine.csproj" />    <ProjectReference Include="$(RepoRoot)modules/composition/composition/Composition.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/storage/clock/Clock.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/services/dream/Dream.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/services/browser/Browser.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/composition/pipelines/Pipelines.csproj" />
+    <ProjectReference Include="$(RepoRoot)modules/apps/engine/JoinCode.Engine.csproj" />    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/composition/composition/Composition.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Composition" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/clock/Clock.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Clock" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/services/dream/Dream.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Dream" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/services/browser/Browser.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Browser" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/composition/pipelines/Pipelines.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Pipelines" Version="$(JccComponentPackageVersion)" />
     <ProjectReference Include="$(RepoRoot)modules/persistence/pithosdb/PithosDB.Core.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/persistence/kv_store/KvStore.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/persistence/kv_store/KvStore.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Persistence.KvStore" Version="$(JccComponentPackageVersion)" />
     <!-- ADR 0149: jcc 默认 TUI 宿主,引用 NativeTui.Host(Library) 调 RunInteractiveAsync -->
     <ProjectReference Include="$(RepoRoot)modules/apps/native_tui_host/NativeTui.Host.csproj" />
     <!-- 仅参与构建以产出 jcchub.exe；不引用 Hub 程序集，保持客户端进程隔离。 -->

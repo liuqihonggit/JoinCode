@@ -16,15 +16,22 @@
 
   <!-- 引用面与 cli 宿主相同（引擎组件传递闭包横跨 composition/slash/brain/agents） -->
   <ItemGroup>
-    <ProjectReference Include="$(RepoRoot)modules/composition/composition/Composition.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/storage/clock/Clock.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/services/dream/Dream.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/services/browser/Browser.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/composition/pipelines/Pipelines.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/composition/composition/Composition.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Composition" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/clock/Clock.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Clock" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/services/dream/Dream.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Dream" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/services/browser/Browser.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Browser" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/composition/pipelines/Pipelines.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Pipelines" Version="$(JccComponentPackageVersion)" />
     <ProjectReference Include="$(RepoRoot)modules/persistence/pithosdb/PithosDB.Core.csproj" />
     <!-- McpInitModule 编译期引用 Core.Telemetry.TelemetryPlugin / 插件契约 -->
-    <ProjectReference Include="$(RepoRoot)modules/plugins/plugins_contracts/Plugins.Contracts.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/plugins/plugins_infrastructure/Plugins.Infrastructure.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/plugins/plugins_contracts/Plugins.Contracts.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Plugins.Contracts" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/plugins/plugins_infrastructure/Plugins.Infrastructure.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Plugins.Infrastructure" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <!-- 源码生成器 — 扫描 engine 程序集 [Register] 类型生成 AddJoinCodeEngineAutoRegisteredServices/Options（ADR 0143 Step 3c） -->

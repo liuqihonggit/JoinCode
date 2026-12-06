@@ -1,0 +1,132 @@
+# 0187. 组件级增量打包 + 消费者只依赖包（成对决策）
+
+> 📍 **导航**: [docs/](../../README.md) › [proposed/](../../) › [adr/](../) › engineering_ci_test
+> 🔗 **上游**: [TASK045](../../task/TASK045-分层CI实现任务.md)（分层 CI + NuGet 包）、[ADR 0185](0185-defense-in-depth-acceptance-method.md)（验收方式）
+
+- 状态：proposed
+- 日期：2026-12-06
+- 决策者：项目负责人（用户指令：直接改 CI 上 PR 实测）
+- 适用范围：`.github/workflows/ci-build.yml`、`build/sln/JoinCode.Pack.slnx` 内全部可打包组件
+
+## 背景
+
+### 实测：真实代码 PR 的 9 分钟里，43% 是"组件缓存失效后重编整图"
+
+PR #1584（只改 CI，组件缓存命中）：build job 38s，Restore/Build/Pack 三步均 0.0s。
+daily #52（main 有模块改动，缓存未命中）：build job **237s**
+
+| 步骤 | 耗时 |
+|---|---|
+| Restore | 18s |
+| Build（source only，Pack.slnx） | **142.7s**，编出 **155 个项目** |
+| Pack（158 包） | 19s |
+
+该 job 位于 26 个测试 job 的上游（`needs: build`），所以真实代码 PR 墙钟 ≈ 9 分钟。
+
+### 实测：缓存失效是"内容驱动"，key 不可能变聪明
+
+`component-pkgs` 缓存里是一个整体：129 个 nupkg + 4 个 MockServer exe。任何 `.cs` 变化都可能改变任何一个包的内容，所以 key 必须覆盖全仓源码——key 放宽就是把过期包发给测试 job。
+
+本机复现了这类事故：用当前源码 + 旧 `artifacts/nuget`（commit 9e1c0b1，落后 HEAD）构建 CLI（`-p:UsePackedComponents=true`），得到
+
+```
+error CS0117: "EnvSwitchRegistrar"未包含"Select"的定义  [Composition.csproj]
+```
+
+生成器（恒新）输出引用新 API，而缓存里的 `JoinCode.Abstractions.*` 是旧包（版本恒 1.0.0，无法靠版本号辨新旧）。这正是 `setup-test-env` 里 "Purge Stale JoinCode Component Packages" 那段补丁要压住的东西。
+
+### 实测：单工程 pack 与全量 pack 产物等价
+
+对同一份已编译产物：
+
+| 方式 | 耗时 | nuspec | 目录结构 |
+|---|---|---|---|
+| 全量 `dotnet pack Pack.slnx` | 19s（129 包） | 基准 | 基准 |
+| 单工程 `dotnet pack Clock.csproj --no-build` | **3.3s** | 逐字一致（仅 `commit` 字段随 HEAD 变化） | 仅 psdcp 元数据 guid 不同 |
+
+结论：增量打包在**产物层面安全**，风险只剩"该重建的漏了"——必须靠内容哈希门禁兜住，不能靠版本号。
+
+### 实测：开关已生效的部分，编译面 155 → 50
+
+本机以 `-p:UsePackedComponents=true` 构建 CLI（当前 19 个引用中仅 4 个受开关控制）：编译项目数 **50**（全量路径 155）。
+
+即：`UsePackedComponents` 这条架构是通的，但只覆盖约 1/4 的引用，剩下 15 个无条件引用仍把整个模块图拖进来。
+
+## 决策
+
+**两件事必须成对落地，单独做任何一半都拿不到收益。**
+
+### 腿 A：组件级增量打包
+
+1. `component-pkgs` 增加 `restore-keys: component-pkgs-${{ runner.os }}-`，未命中时拿到上一版 `artifacts/nuget` 作为基线
+2. 新增 `Resolve-AffectedComponents.py`，用**内容哈希清单**判定受影响集：
+   - 每个项目的哈希 = 该项目目录下全部文件（排除 `bin/` `obj/` `.xxx/`）+ 全局构建输入
+   - 全局输入 = `Directory.Build.props`、`Directory.Build.targets`、`global.json`、`nuget.config`、`JoinCode.Pack.slnx`、`resources/**`
+   - 全局输入变化 → 受影响集 = 全部（退回今天的行为）
+   - 判定粒度是**项目自身源码**，不需要传递闭包：每个 nupkg 只含自身 DLL + 依赖声明
+3. Pack 只打受影响项目（全量 19s → 约 3s），未受影响沿用缓存包
+4. 门禁：`verify` 模式断言清单覆盖全部已打包项目且哈希与当前源码一致、每个项目都有对应 nupkg 在盘上
+5. 回退开关：`JCC_FORCE_FULL_PACK=true` 强制全量
+
+### 腿 B：消费者只依赖包
+
+把 `modules/**` 的 `ProjectReference` 统一改写成 `ProjectReference(源码)/PackageReference(打包)` 条件对，使 `UsePackedComponents=true` 时 CLI / Hub / MockServer / 测试工程不再从源码拉整图。
+
+- 允许例外：`OutputItemType="Analyzer"` 的源生成器、`ReferenceOutputAssembly="false"` 的产物引用、目标确实不产包（`JoinCode.Engine`、`NativeTui.Host`、`Testing.Common` 等）、**应用入口工程（`OutputType=Exe/WinExe`）**、**包版本与 `$(JccComponentPackageVersion)` 不一致**
+- 生成方式：`Convert-ComponentReferences.py` 机械改写（幂等）+ 门禁 `Verify-ComponentReferences.py`；**禁止手写 200 个条件 ItemGroup**（必然漂移）
+- 包名唯一来源：`build/component-packages.json`（由真实 nupkg 名单生成，123 个可用作包依赖的组件）。不按 `AllowPack=true` 判定——声明产包不等于真产包（`PithosDB.Core` 声明产包但版本是 1.3.0，与统一版本属性不符），包名也不统一（`Structura` → `JoinCode.Structura`）
+
+**实测改写面**：可改写 435 处 / 136 个文件；豁免 206 处（172 个源生成器、16 个无包目标、7 个应用入口工程、5 个显式 `IsPackable=false`、4 个版本不一致、2 个产物引用）。
+
+#### 修正：第一轮 PR 全红（2026-12-07）
+
+首轮改写把**应用入口工程**也当组件包引用了（`JoinCode.JoinCode` / `JoinCode.Hub` / `JoinCode.gh` / `JoinCode.rg` 共 7 处），PR 上 6 个 job 全红，报错统一为：
+
+```
+error NU1101: Unable to find package JoinCode.JoinCode.Engine
+error NU1101: Unable to find package JoinCode.NativeTui.Host
+```
+
+根因有两条，都属"包不可消费"，与缓存无关：
+
+1. **幻影依赖**：可打包工程（CLI）引用了不可打包工程（`IsPackable=false` 的 `Engine` / `NativeTui.Host`），NuGet 仍按默认 `PackageId` 把依赖写进 nuspec。这类包一旦被 `PackageReference` 消费，restore 必然 NU1101。该缺陷在本轮之前就存在，只是没人消费 CLI 包所以从未发作。
+2. **应用工程的包不含可执行宿主**：`JoinCode.JoinCode.nupkg` 只有 `lib/net10.0/jcc.dll` + `runtimeconfig`，没有 apphost。E2E 是 **spawn `jcc.exe` 进程**跑的，改包引用即使 restore 通过，也会在运行期炸。
+
+因此把规则收紧为：**`OutputType=Exe/WinExe` 的工程一律保留源码引用**；版本不一致的包也保留源码引用。收紧后 CLI 仍从源码构建（E2E 本来就显式 `dotnet build ... JoinCode.csproj`），但 CLI 自己的 19 个模块引用走包，编译面 16 个项目 / 36s（改前 65 个项目 / 130s）。
+
+顺带修正了包名解析：早期实现按文件名剥 `.1.0.0`，把 1.3.0 的 `JoinCode.PithosDB.Core` 误判为不存在。现以 nuspec 的 `<id>`/`<version>` 为准。
+
+**实测效果（本机，同一工程）**：
+
+| 场景 | 编译项目数 | 耗时 |
+|---|---|---|
+| `Vault.Memdir.Tests` 源码路径 | 80 | 8.4s（obj 已热） |
+| `Vault.Memdir.Tests` 打包路径 | **3** | 7.3s |
+| CLI 源码路径 | 155 | 94.6s |
+| CLI 打包路径（改写前，19 个引用仅 4 个受控） | 50 | 43.6s |
+| CLI 打包路径（改写后） | **14** | 23.2s |
+
+三条路径均 0 错误；源码路径经 `JoinCode.Pack.slnx` 全量编译回归通过。
+
+
+## 放弃的备选
+
+| 备选 | 为什么放弃 |
+|---|---|
+| 只加 `restore-keys` | 单独加无收益：Build 步骤仍全量（MockServer/CLI 要用源码重编），Pack 仍全量 |
+| 缓存 `artifacts/bin` + `obj` 做 MSBuild 增量 | 新 checkout 给所有源码新 mtime，MSBuild 判定全部过期；靠 touch 伪造时间戳能骗过 up-to-date 检查，但那等于用"看起来新"替代"确实新"，是假绿温床 |
+| 只做腿 A | 天花板 19s，且引入清单维护成本，不划算 |
+| 只做腿 B | Build 仍要全量（打 129 个包必须编 129 个项目），测试 job 受益但 build job 不受益 |
+| 放宽缓存 key | 直接把过期包发给测试 job，等价于本 ADR 背景里那个 CS0117 |
+
+## 回退
+
+- 环境变量 / workflow input `JCC_FORCE_FULL_PACK=true` → 完全退回今天的全量 build + pack
+- 腿 B 的改写是幂等的、可脚本反向还原
+
+## 验收
+
+1. 同一 commit 下，"全量 pack" 与 "缓存 + 增量 pack" 产出的 nupkg 集合，nuspec 与 DLL 逐一一致
+2. 代码 PR 实测：build job 从 237s 降到 60s 量级，PR 墙钟 9m → 6~7m
+3. 门禁能捕获人为制造的"该重建未重建"（改一个模块源码、删除清单对应项 → verify 必须红）
+4. 测试 job 编译面下降（日志中 `-> ` 行数）且全绿

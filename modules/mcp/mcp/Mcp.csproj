@@ -64,7 +64,8 @@
 
   <!-- 显式声明下载器依赖（禁止依赖 Infrastructure 的传递引用） -->
   <ItemGroup>
-    <ProjectReference Include="$(RepoRoot)modules/storage/downloader/Downloader.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/downloader/Downloader.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Downloader" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <!-- MCP 工具折叠分类词表 — 运行时只读，改 yml 不需要改代码 -->

@@ -26,7 +26,8 @@
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/plugins/plugins_contracts/Plugins.Contracts.csproj" />
     <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Plugins.Contracts" Version="$(JccComponentPackageVersion)" />
     <!-- 遥测服务不参与组件打包，与 Infrastructure.csproj 保持一致的直接项目引用 -->
-    <ProjectReference Include="$(RepoRoot)modules/abstractions/infrastructure_telemetry/Infrastructure.Telemetry.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/infrastructure_telemetry/Infrastructure.Telemetry.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Infrastructure.Telemetry" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <ItemGroup>

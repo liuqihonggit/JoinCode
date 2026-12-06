@@ -12,7 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)modules/tools/github_client/GitHubClient.csproj" />
     <!-- InMemoryFileSystem 测试替身位于 abstractions/infrastructure（测试边，不参与生产域图） -->
-    <ProjectReference Include="$(RepoRoot)modules/abstractions/infrastructure/Infrastructure.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/infrastructure/Infrastructure.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Infrastructure" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
 </Project>

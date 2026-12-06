@@ -110,8 +110,9 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ github.workspace }}/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          key: nuget-v2-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'Directory.Build.targets', 'global.json', 'nuget.config') }}
           restore-keys: |
+            nuget-v2-${{ runner.os }}-
             nuget-${{ runner.os }}-
 
       # 注意: 不预构建全解决方案 — Stryker(-s Stryker.slnx) 自己 restore+build 被测链,

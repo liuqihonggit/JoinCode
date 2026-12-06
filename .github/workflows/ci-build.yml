@@ -28,10 +28,18 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ github.workspace }}/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          key: nuget-v2-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'Directory.Build.targets', 'global.json', 'nuget.config') }}
           restore-keys: |
+            nuget-v2-${{ runner.os }}-
             nuget-${{ runner.os }}-
 
+      # path 必须覆盖「Upload E2E Exes」上传的全部 6 个目录。
+      # 曾经漏了 JoinCode 与 Hub：它们在改动前由 E2E 测试工程 ProjectReference CLI 时顺带编进
+      # 输出目录，所以看不出来；#891 把 E2E 的引用面换成 Engine 后，jcc 宿主改由
+      # CopyJccHostOutput 从 artifacts/bin/JoinCode 同步 —— 于是「组件缓存命中」的 run 里
+      # Build 整个跳过、那个目录不存在，E2E 全挂在 DualRoleConversationRunner.ResolveExeFromArtifactsBin。
+      # 症状极具迷惑性：改代码的 PR 绿（全量编译，目录存在），只改文档的 PR 红。
+      # key 加 v2：path 变了但 key 不变时，旧缓存内容不含新目录却仍会命中，必须强制换代。
       - name: Cache Component NuGet Packages + E2E Exes (incremental build)
         id: component-cache
         uses: actions/cache@v5
@@ -42,7 +50,12 @@ jobs:
             artifacts/bin/Anthropic.MockServer
             artifacts/bin/DeepSeek.MockServer
             artifacts/bin/Mcp.MockServer
-          key: component-pkgs-${{ runner.os }}-${{ hashFiles('modules/**/*.cs', 'modules/**/*.csproj', 'Directory.Build.props', 'Directory.Build.targets', 'global.json', 'build/sln/JoinCode.Pack.slnx') }}
+            artifacts/bin/JoinCode
+            artifacts/bin/Hub
+          key: component-pkgs-v2-${{ runner.os }}-${{ hashFiles('modules/**/*.cs', 'modules/**/*.csproj', 'Directory.Build.props', 'Directory.Build.targets', 'global.json', 'build/sln/JoinCode.Pack.slnx') }}
+          restore-keys: |
+            component-pkgs-v2-${{ runner.os }}-
+            component-pkgs-${{ runner.os }}-
 
       - name: Restore
         if: steps.component-cache.outputs.cache-hit != 'true'
@@ -62,6 +75,33 @@ jobs:
           -c Debug --no-build --nologo
           -o ${{ github.workspace }}/artifacts/nuget
           -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+
+      # 断言而不是静默跳过：组件缓存命中时 Build 会被整个 skip，若缓存内容不全（例如 path
+      # 漏了某个目录），错误只会在 5 分钟后的 E2E 分片里以「找不到 exe」的形式出现，
+      # 且只在「不改源码」的 PR 上复现。这里让它在 build 阶段、以指向明确的 ::error:: 失败。
+      - name: Assert E2E exes are complete
+        run: |
+          fail=0
+          for d in JoinCode Hub OpenAI.MockServer Anthropic.MockServer DeepSeek.MockServer Mcp.MockServer; do
+            p="artifacts/bin/$d/Debug/net10.0"
+            if [ ! -d "$p" ]; then
+              echo "::error::缺少 $p —— 组件缓存命中但内容不全，E2E 会在运行期才炸"
+              fail=1
+              continue
+            fi
+            n=$(find "$p" -maxdepth 1 -type f | wc -l)
+            echo "$d: $n 个文件"
+            if [ "$n" -lt 5 ]; then
+              echo "::error::$p 文件数异常少（$n），疑似缓存内容损坏"
+              fail=1
+            fi
+          done
+          # jcc 宿主：Windows apphost 叫 jcc.exe，Linux apphost 无后缀，两种形态都认
+          ls artifacts/bin/JoinCode/Debug/net10.0/jcc* >/dev/null 2>&1 || {
+            echo "::error::artifacts/bin/JoinCode 下没有 jcc 宿主，E2E 的 spawn 用例必然失败"
+            fail=1
+          }
+          exit $fail
 
       - name: Upload NuGet Packages
         uses: actions/upload-artifact@v7

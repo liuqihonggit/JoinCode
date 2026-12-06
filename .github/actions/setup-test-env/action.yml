@@ -19,12 +19,21 @@ runs:
       with:
         global-json-file: 'global.json'
 
+    # key 只含「包版本定义」类文件，**故意不含 `**/*.csproj`**：
+    # csproj 描述的是工程引用图，改它（最常见的一类改动：给测试工程加一行 ProjectReference）
+    # 并不改变第三方包集合，却会让全仓每个 job 的缓存同时失效。run 1592 实测：改了一个
+    # 测试工程 csproj → 20 个 job 全部 miss → Windows 侧每个 job 重新打包约 3GB 包目录，
+    # post 步骤从 2s 涨到 62~77s，且全部 job 同时抢写同一个 key。
+    # 真正引入新包时（新增/升级 PackageReference）缓存 miss 只会让那一次 restore 多走网络，
+    # 结果依然正确——缺的包本来就要下载，命中只是省下载。
+    # 版本号 v2 用于与旧 key 平滑切换，将来需要强制刷新时递增即可。
     - name: Cache NuGet Packages
       uses: actions/cache@v5
       with:
         path: ${{ github.workspace }}/.nuget/packages
-        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+        key: nuget-v2-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'Directory.Build.targets', 'global.json', 'nuget.config') }}
         restore-keys: |
+          nuget-v2-${{ runner.os }}-
           nuget-${{ runner.os }}-
 
     - name: Download NuGet Packages

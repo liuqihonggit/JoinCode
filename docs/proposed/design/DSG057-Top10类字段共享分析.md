@@ -212,3 +212,18 @@ Top12 复检：ReplShell 83 / Theme 71 / AppDataPaths 58 / CommandLineOptions 42
 | ReplShell Vim 组 | 6 | VimController（新文件 ReplShell.Vim.cs） | `c8cbfb460` |
 
 共 96 个方法迁出 ReplShell 主类；ReplShell.cs 仅保留主循环/生命周期编排及转发。验证：NativeTui 3447/3447；全仓 16 域编译通过。
+
+
+## 14. 第六轮实施记录（2026-12-06 — 方法迁移扩展）
+
+在第五轮 96 方法基础上继续迁移：
+| 源 | 方法数 | 迁入 | Commit |
+|---|---|---|---|
+| ReplShell 状态/UI 组 | 20 | UiStateController | `912c3b35a` |
+| ReplShell 问答组 | 5 | AskQuestionController | `664632f07` |
+| ReplShell 权限/命令组（含 BeginPermissionRequest 2 重载） | 15 | CommandFlowController | `687199c1c` |
+| ReplShell 提交/后台查询组 | 6 | SubmitController | `5bdfeb2bc` |
+
+累计方法迁移：**142 个方法 / 10 个控制器**（Mouse/Render/Input/Dialogs/Interactions/Vim/UiState/AskQuestion/CommandFlow/Submit）。ReplShell.cs 仅保留 `Run`/`SeedContent`/`SeedHistory`/`DrainEngine`/`AttachEngineServices`/`HandleEscape`/`RestoreInterruptedInput` 等核心编排作为壳。
+
+验证：NativeTui 3447/3447；全仓 16 域编译通过。

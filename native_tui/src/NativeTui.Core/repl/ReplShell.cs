@@ -138,35 +138,11 @@ public sealed partial class ReplShell
     /// 窗口内二次按下 → 退出；首次按下 → 通知提示"再按一次 ctrl+d 退出"（3s 到期自动清除 = 窗口过期）；
     /// 空输入门槛由 DispatchCtrlAction AppExit 分支保证（B4 表驱动 — 有文本时 ctrl+d 是删除字符）。
     /// 时钟复用 EscClock 注入面（测试可控时间戳）。</summary>
-    private void HandleExitCtrlD()
-    {
-        var now = EscClock();
-        if (_uiState.LastCtrlDExitMs != 0 && now - _uiState.LastCtrlDExitMs <= ExitConfirmWindowMs)
-        {
-            _uiState.LastCtrlDExitMs = 0;
-            _renderState.Running = false;
-            return;
-        }
 
-        _uiState.LastCtrlDExitMs = now;
-        _notifications.Enqueue("再按一次 ctrl+d 退出", timeout: TimeSpan.FromMilliseconds(ExitConfirmWindowMs));
-    }
 
     /// <summary>ctrl+c 退出确认链（闲时双击 — 窗口与 ctrl+d 共用 800ms）：
     /// 窗口内二次按下 → 退出；首次按下 → 通知提示（忙时打断优先不经此路径）。</summary>
-    private void HandleExitCtrlC()
-    {
-        var now = EscClock();
-        if (_uiState.LastCtrlCExitMs != 0 && now - _uiState.LastCtrlCExitMs <= ExitConfirmWindowMs)
-        {
-            _uiState.LastCtrlCExitMs = 0;
-            _renderState.Running = false;
-            return;
-        }
 
-        _uiState.LastCtrlCExitMs = now;
-        _notifications.Enqueue("再按一次 ctrl+c 退出", timeout: TimeSpan.FromMilliseconds(ExitConfirmWindowMs));
-    }
 
     /// <summary>Esc 时钟源（internal — 测试注入可控时间戳；默认墙钟）。</summary>
     internal Func<long> EscClock { get; set; } = static () => Environment.TickCount64;
@@ -266,33 +242,7 @@ public sealed partial class ReplShell
     /// transcript 备用屏（鼠标/滚动/搜索全基建，与子代理查看同模式）+ 滚到顶；
     /// transcript 已激活时再触发 = 关闭。target 为 null 时取最新一轮注入项。</summary>
     /// <param name="target">要查看的注入项（点击命中时指定；null = 最近一轮）。</param>
-    public void TogglePromptContext(PromptContextItem? target = null)
-    {
-        // transcript 激活时再触发 = 关闭（切换语义；展开态保持 — 再进仍见全文）
-        if (_transcript.IsActive)
-        {
-            ToggleTranscript();
-            return;
-        }
 
-        var item = target ?? _collab.View.Messages.Items.OfType<PromptContextItem>().LastOrDefault();
-        if (item is null)
-        {
-            _notifications.Enqueue("本轮尚未注入提示词 — 发送一条消息后可查看", timeout: TimeSpan.FromSeconds(3));
-            return;
-        }
-
-        foreach (var promptItem in _collab.View.Messages.Items.OfType<PromptContextItem>())
-        {
-            promptItem.Expanded = ReferenceEquals(promptItem, item);
-        }
-
-        ToggleTranscript();
-        if (_transcript.IsActive)
-        {
-            _transcript.ScrollTo(0);
-        }
-    }
 
     /// <summary>bash 直通完成结果缓冲（S10 接线 — ExecuteAsync 完成于线程池线程，AddMessage 必须回主循环线程
     /// （与渲染循环竞争 _collab.View.Messages），复用 /clear 的跨线程缓冲 + 主循环消费先例）。</summary>
@@ -313,13 +263,7 @@ public sealed partial class ReplShell
     public InputMode InputMode => _inputMode;
 
     /// <summary>切换输入模式 + 同步 ReplView 投影（TASK074 D2 — PromptInputBox 边框/提示符按 mode 变色）。</summary>
-    private void SetInputMode(InputMode mode)
-    {
-        _inputMode = mode;
-        _collab.View.InputMode = mode;
-        _shellState.Items = null;
-        _shellState.Index = 0;
-    }
+
 
     /// <summary>@ 文件补全数据层（S10 接线 — 构造注入工作区根；null = 禁用降级无建议）。</summary>
 
@@ -521,8 +465,7 @@ public sealed partial class ReplShell
 
     /// <summary>添加启动行（宿主在 Run 前调用 — 退出备用屏后重输出到 scrollback 恢复历史）。
     /// 默认 <see cref="StartupLineKind.Status"/>（dim）；诊断行显式传 Diagnostic。</summary>
-    public void AddStartupLine(string line, StartupLineKind kind = StartupLineKind.Status) =>
-        _startupLines.Add((line, kind));
+
 
     /// <summary>
     /// 撤除启动诊断行（引擎就绪后收掉"引擎启动中…"）— 帧高收缩 1 行，走 InlineComposer 收缩路径
@@ -534,35 +477,7 @@ public sealed partial class ReplShell
     /// </summary>
     /// <param name="text">启动行原文（通常 <see cref="EngineStartingLine"/>）。</param>
     /// <returns>已撤除 true；未找到或帧已高于终端 false。</returns>
-    internal bool TryRetireStartupLine(string text)
-    {
-        var index = -1;
-        for (var i = 0; i < _collab.View.Messages.Count; i++)
-        {
-            if (_collab.View.Messages.Items[i] is StartupLineItem item && item.Text == text)
-            {
-                index = i;
-                break;
-            }
-        }
 
-        if (index < 0)
-        {
-            return false;
-        }
-
-        var (cols, terminalRows) = _sizeSource.Current;
-        // 帧实际占 内容高 + 1 物理行：inline 每行收尾的 CRLF 会多产出一行空行（光标落点），
-        // 故"整帧仍在视口内"要求 内容高 + 1 <= 终端行数。恰好填满时顶行已被这条尾随换行顶进
-        // scrollback（真机同此），此时撤除会试图改写不可达行 → 行号错位残影。
-        if (_collab.View.MeasureContentHeight(cols) + 1 > terminalRows)
-        {
-            return false;
-        }
-
-        _collab.View.Messages.RemoveAt(index);
-        return true;
-    }
 
     /// <summary>inline（主屏 log-update）渲染模式 — 默认；false = 视口全屏 diff（旧模式）。</summary>
 
@@ -769,6 +684,10 @@ public sealed partial class ReplShell
         _dialogCtrl = new DialogController(this);
         _interactionCtrl = new InteractionController(this);
         _vimCtrl = new VimController(this);
+        _uiStateCtrl = new UiStateController(this);
+        _askCtrl = new AskQuestionController(this);
+        _commandFlow = new CommandFlowController(this);
+        _submitCtrl = new SubmitController(this);
     }
 
     /// <summary>TASK078 — 引擎就绪后注入真实服务（后台预热完成时调用）。
@@ -822,52 +741,19 @@ public sealed partial class ReplShell
     /// <param name="questions">问题列表</param>
     /// <param name="cancellationToken">引擎回合取消令牌</param>
     /// <returns>用户答案 / 取消 / Deferred</returns>
-    public TuiAskResult AskUserQuestions(IReadOnlyList<TuiAskQuestion> questions, CancellationToken cancellationToken = default)
-    {
-        if (cancellationToken.IsCancellationRequested)
-            return TuiAskResult.CancelledResult;
 
-        BeginAskQuestions(questions);
-        using var registration = cancellationToken.Register(RequestAskQuestionCancel);
-        return _dialogs.AskQuestions.Wait().GetAwaiter().GetResult();  // style-allow: sync-block — REPL 输入同步契约: UI 线程同步等待对话框结果
-    }
 
     /// <summary>请求关闭挂起问答（引擎取消令牌回调 — 线程安全标记，主循环帧拍消费）。</summary>
-    public void RequestAskQuestionCancel() => _uiState.AskQuestionCancelRequested = true;
+
 
     /// <summary>挂起问答对话框（插入滚动区，模态路由生效；不阻塞 — 测试注入形态）。</summary>
-    public void BeginAskQuestions(IReadOnlyList<TuiAskQuestion> questions)
-    {
-        _uiState.AskQuestionCancelRequested = false;
-        _dialogs.AskQuestions.Begin(questions);
-        AddMessage(new AskQuestionDialogItem(_dialogs.AskQuestions));
-    }
+
 
     /// <summary>完成问答并移除对话框项。</summary>
-    private void CompleteAskQuestions(Action<AskQuestionCoordinator> complete)
-    {
-        complete(_dialogs.AskQuestions);
-        RemoveDialogItem<AskQuestionDialogItem>();
-    }
+
 
     /// <summary>后台回调到达/引擎取消请求时关闭挂起问答（主循环帧拍探测）。</summary>
-    internal void CheckAskQuestionInterrupt()
-    {
-        if (!_dialogs.AskQuestions.IsPending)
-            return;
 
-        if (_uiState.AskQuestionCancelRequested)
-        {
-            _uiState.AskQuestionCancelRequested = false;
-            CompleteAskQuestions(coordinator => coordinator.Cancel());
-            return;
-        }
-
-        if (AskQuestionInterruptProbe?.Invoke() != true)
-            return;
-
-        CompleteAskQuestions(coordinator => coordinator.Defer());
-    }
 
     /// <summary>命令交互对话框协调器（TASK065 F2 — 宿主命令桥 Begin/Wait 消费面 + 测试断言面）。</summary>
     public CommandDialogCoordinator CommandDialog => _dialogs.CommandDialog;
@@ -1159,19 +1045,13 @@ public sealed partial class ReplShell
     /// 两参重载供 ReplBridgeDriver 方法组绑定（引擎事件路径无结构化规则内容）。</summary>
     /// <param name="toolName">工具名称。</param>
     /// <param name="description">确认提示文本。</param>
-    public void BeginPermissionRequest(string toolName, string description) =>
-        BeginPermissionRequest(toolName, description, ruleContent: null);
+
 
     /// <summary>挂起权限请求（TASK069-P5 — 带触发原因：规则内容非空时对话框渲染原因区与 /permissions 引导）。</summary>
     /// <param name="toolName">工具名称。</param>
     /// <param name="description">确认提示文本。</param>
     /// <param name="ruleContent">触发本次确认的规则内容（如 WebFetch 的 domain:example.com；null 不渲染原因区）。</param>
-    public void BeginPermissionRequest(string toolName, string description, string? ruleContent)
-    {
-        CancelExplanationRequest();
-        _permission.Begin(new PermissionRequest(toolName, description, ruleContent ?? string.Empty));
-        AddMessage(new PermissionRequestItem(_permission));
-    }
+
 
     /// <summary>
     /// 权限解释加载器（P4）— Host 注入：把「工具名 + 描述」换成解释视图，null = 不可用。
@@ -1185,183 +1065,52 @@ public sealed partial class ReplShell
     /// </summary>
     /// <param name="enabled">是否启用（关闭时 ctrl+e 整体 no-op，提示行也不提它）。</param>
     /// <param name="loader">解释加载器（可为 null）。</param>
-    public void BindPermissionExplainer(bool enabled, Func<string, string, CancellationToken, Task<PermissionExplanationView?>>? loader)
-    {
-        _permission.ExplanationEnabled = enabled;
-        PermissionExplanationLoader = loader;
-    }
+
 
     /// <summary>
     /// ctrl+e 解释开关（P4 — 对齐基准 confirm:toggleExplanation）：首次展开才发请求（懒加载），
     /// 收起不丢缓存，失败后重按不再重试（一次对话框一次请求）。关闭开关时本方法整体 no-op。
     /// </summary>
-    internal void ToggleExplanationRequest()
-    {
-        if (!_permission.ExplanationEnabled || _permission.Request is null)
-        {
-            return;
-        }
 
-        if (_permission.ExplanationVisible)
-        {
-            CancelExplanationRequest();
-            _permission.HideExplanation();
-            return;
-        }
-
-        if (_permission.Explanation is not null)
-        {
-            _permission.ShowExplanation();
-            return;
-        }
-
-        if (_permission.ExplanationAttempted)
-        {
-            _permission.ShowExplanationUnavailable();
-            return;
-        }
-
-        var loader = PermissionExplanationLoader;
-        if (loader is null)
-        {
-            // 宿主没有解释能力（未接模型）→ 直接落不可用，不假装转圈
-            _permission.BeginExplanationLoading();
-            _permission.CompleteExplanation(null);
-            return;
-        }
-
-        var request = _permission.Request;
-        _permission.BeginExplanationLoading();
-        CancelExplanationRequest();
-        var cts = new CancellationTokenSource();
-        _background.ExplanationCts = cts;
-        _ = Task.Run(async () =>
-        {
-            PermissionExplanationView? view;
-            try
-            {
-                view = await loader(request.ToolName, request.Description, cts.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception)
-            {
-                view = null;
-            }
-
-            _background.ExplanationResults.Enqueue(view);
-        }, CancellationToken.None);
-    }
 
     /// <summary>取消在途解释请求（对话框结束/收起/重开 — 不让请求跑完整超时）。</summary>
-    private void CancelExplanationRequest()
-    {
-        var cts = _background.ExplanationCts;
-        _background.ExplanationCts = null;
-        if (cts is null)
-        {
-            return;
-        }
 
-        try
-        {
-            cts.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-            // 已释放 — 取消语义已达成
-        }
-        finally
-        {
-            cts.Dispose();
-        }
-    }
 
     /// <summary>解释结果落定（主循环线程消费并发队列 — 与渲染同线程，直接写协调器状态）。</summary>
-    private void DrainExplanationResults()
-    {
-        while (_background.ExplanationResults.TryDequeue(out var view))
-        {
-            if (_permission.Request is null)
-            {
-                continue;
-            }
 
-            _permission.CompleteExplanation(view);
-        }
-    }
 
     /// <summary>完成权限请求并移除对话框项。</summary>
-    private void CompletePermission(PermissionChoice choice)
-    {
-        CancelExplanationRequest();
-        _permission.Complete(choice);
-        RemoveDialogItem<PermissionRequestItem>();
-    }
+
 
     /// <summary>
     /// 命令确认同步桥（TASK065 F2 — 宿主 Bind 接线点：TuiCommandCallbacks.Confirm → 此处）：
     /// 挂起确认对话框 + 同步阻塞等用户按键（回合在后台线程 — 对齐 TuiPermissionBridge.Confirm 先例，
     /// 主循环模态按键解除）。仅 Begin 的轻量形态供测试注入（不阻塞）。
     /// </summary>
-    public bool ConfirmCommand(string message)
-    {
-        BeginCommandConfirm(message);
-        return _dialogs.CommandDialog.WaitConfirm().GetAwaiter().GetResult();  // style-allow: sync-block — REPL 输入同步契约: UI 线程同步等待对话框结果
-    }
+
 
     /// <summary>
     /// 命令输入同步桥（同上 — prompt 形态；Esc 取消返回 null 对齐命令侧可空语义；
     /// kind 透传 — Password 密文形态回显 PasswordMask 遮蔽）。
     /// </summary>
-    public string? PromptCommand(string message)
-    {
-        BeginCommandPrompt(message);
-        return _dialogs.CommandDialog.WaitPrompt().GetAwaiter().GetResult();  // style-allow: sync-block — REPL 输入同步契约: UI 线程同步等待对话框结果
-    }
+
 
     /// <summary>
     /// 命令密文输入同步桥（TASK065 F2b — readPassword 形态：Enter 提交原文/Esc 取消 null，
     /// 回显 PasswordMask 等宽遮蔽、明文仅存协调器数据层；签名同步对齐
     /// TuiCommandCallbacks.ReadPassword 的 Func&lt;string,string?&gt;，阻塞桥先例同 ConfirmCommand）。
     /// </summary>
-    public string? ReadPasswordCommand(string message)
-    {
-        BeginCommandPrompt(message, InputRequestKind.Password);
-        return _dialogs.CommandDialog.WaitPrompt().GetAwaiter().GetResult();  // style-allow: sync-block — REPL 输入同步契约: UI 线程同步等待对话框结果
-    }
+
 
     /// <summary>挂起命令确认对话框（插入滚动区，模态路由生效）。</summary>
-    public void BeginCommandConfirm(string message)
-    {
-        _dialogs.CommandDialog.BeginConfirm(message);
-        AddMessage(new CommandDialogItem(_dialogs.CommandDialog));
-    }
+
 
     /// <summary>挂起命令输入对话框（插入滚动区，模态路由生效；kind — Text 明文回显 /
     /// Password 密文遮蔽回显，默认 Text 兼容既有 prompt 调用）。</summary>
-    public void BeginCommandPrompt(string message, InputRequestKind kind = InputRequestKind.Text)
-    {
-        _dialogs.CommandDialog.BeginPrompt(message, kind);
-        AddMessage(new CommandDialogItem(_dialogs.CommandDialog));
-    }
+
 
     /// <summary>完成命令对话框并移除对话框项。</summary>
-    private void CompleteCommandDialog(bool accepted, string? promptInput)
-    {
-        if (_dialogs.CommandDialog.IsPrompt)
-        {
-            _dialogs.CommandDialog.CompletePrompt(promptInput);
-        }
-        else
-        {
-            _dialogs.CommandDialog.CompleteConfirm(accepted);
-        }
 
-        RemoveDialogItem<CommandDialogItem>();
-    }
 
     /// <summary>
     /// 挂起模型选择器（M7-6 — 宿主装饰器拦截 /model 后调此打开，全链自研不依赖 slash 命令系统）：
@@ -1371,42 +1120,16 @@ public sealed partial class ReplShell
     /// + 焦点项能力投影（SupportsEffort/SupportsMaxEffort/DefaultEffort）；onEffortApplied = 确认时
     /// 切换档位回调（未切换/不支持为 null，Esc 不触发）。
     /// </summary>
-    public void BeginModelPicker(IReadOnlyList<ModelPickerItem> items, Action<string?>? onCompleted = null, string title = "Select model", string subtitle = "Switch between models. Applies to this session and future sessions.", PickerEffortConfig? effortConfig = null, Action<PickerEffortLevel?>? onEffortApplied = null)
-    {
-        _dialogs.ModelPicker.Begin(items, effortConfig);
-        _dialogs.ModelPickerCallback = onCompleted;
-        _dialogs.ModelPickerEffortCallback = onEffortApplied;
-        AddMessage(new ModelPickerDialog(_dialogs.ModelPicker, title, subtitle));
-    }
+
 
     /// <summary>完成模型选择并移除对话框项（id = null 表示 Esc 取消）。
     /// TASK066 D5 — Enter 确认（id 非 null）时传出 effort：onEffortApplied(切换档位或 null) +
     /// 档位 footer 通知（"◉ 最高 · /effort" 形态，对齐种子/effort 命令通道唯一数据源）；
     /// Esc 取消不触发 effort 回调（基准 onCancel 语义）。</summary>
-    private void CompleteModelPicker(string? id)
-    {
-        var effort = _dialogs.ModelPicker.SelectedEffort;
-        _dialogs.ModelPicker.Complete();
-        RemoveDialogItem<ModelPickerDialog>();
-        var callback = _dialogs.ModelPickerCallback;
-        _dialogs.ModelPickerCallback = null;
-        var effortCallback = _dialogs.ModelPickerEffortCallback;
-        _dialogs.ModelPickerEffortCallback = null;
-        callback?.Invoke(id);
-        if (id is null)
-        {
-            return;
-        }
 
-        effortCallback?.Invoke(effort);
-        if (effort is { } applied)
-        {
-            _notifications.Enqueue(applied.ToFooterNotificationText());
-        }
-    }
 
     /// <summary>追加信息反馈消息到滚动区（宿主确认切换后的反馈面 — M7-6 起）。</summary>
-    public void PostInfo(string text) => AddMessage(new AssistantMessageItem(text));
+
 
     /// <summary>移除滚动区内首个指定类型对话框项（权限/模型对话框共用收尾）。</summary>
     private void RemoveDialogItem<TDialog>()
@@ -1423,81 +1146,29 @@ public sealed partial class ReplShell
     }
 
     /// <summary>新消息插入到常驻 spinner 之前（spinner 恒为滚动区最后一项）。</summary>
-    private void AddMessage(IScrollItem item) =>
-        _collab.View.Messages.Insert(_collab.View.Messages.Count - 1, item);
+
 
     /// <summary>光标处插入文本（S12 — QuickOpen/GlobalSearch 接受项引用插入）：
     /// 中部插入光标落插入段末尾（ReplaceAt 语义）；程序化填充标记防触发建议刷新
     ///（插入段尾随空格 — @token 扫描遇空白即无补全语义）。</summary>
-    private void InsertAtCursor(string insertion)
-    {
-        var cursor = Math.Clamp(_inputState.Input.CursorCol, 0, _inputState.Input.Text.Length);
-        var replaced = $"{_inputState.Input.Text[..cursor]}{insertion}{_inputState.Input.Text[cursor..]}";
-        _uiState.ProgrammaticFill = true;
-        _inputState.Input.ReplaceAt(replaced, cursor + insertion.Length);
-    }
+
 
     /// <summary>主屏滚轮滚动（TASK109 P19 — inline 不再 no-op）。
     /// 视口模式：直接滚消息区。inline 模式：历史本来就以「帧 = 内容全高」的方式存在，
     /// 首帧高 > 视口时相对光标不可达，因此**上滚先进入浏览态**（<see cref="EnterInlineBrowse"/>：
     /// 帧高切到视口，消息区获得真实滚动窗口），滚回底部自动退出恢复全量帧。
     /// 非浏览态的下滚是 no-op —— 全量帧的底部就是实时视图（没有更下方的内容）。</summary>
-    private void ScrollMain(int rows)
-    {
-        if (!_renderState.Inline)
-        {
-            _collab.View.Messages.ScrollBy(rows);
-            return;
-        }
 
-        if (!_renderState.InlineBrowse)
-        {
-            if (rows >= 0)
-            {
-                return;
-            }
-
-            EnterInlineBrowse();
-            _renderState.InlineBrowsePendingWheel += rows;
-            return;
-        }
-
-        _collab.View.Messages.ScrollBy(rows);
-        if (_collab.View.Messages.ScrollTop >= _collab.View.Messages.MaxScroll)
-        {
-            ExitInlineBrowse();
-        }
-    }
 
     /// <summary>进入 inline 浏览态（TASK109 P19）：帧高由「内容全高」切到「视口高 − 1」，
     /// 消息区按 ScrollBox 滚动窗口渲染（输入框仍贴底可见可编辑）。
     /// 不置 <see cref="_renderState.ForceFullReset"/> —— 让 <see cref="InlineComposer"/> 走收缩路径
     /// （清视口重画、保留终端 scrollback），整帧全量重置会把用户的历史一起抹掉。</summary>
-    private void EnterInlineBrowse()
-    {
-        if (_renderState.InlineBrowse)
-        {
-            return;
-        }
 
-        _renderState.InlineBrowse = true;
-        _collab.View.Messages.ScrollToBottom();
-    }
 
     /// <summary>退出 inline 浏览态：恢复全量帧（下一帧强制全量重置 —— 帧高从视口涨回内容高，
     /// 增量追加会把浏览窗口的内容再次写进 scrollback 造成历史重复，必须清 scrollback 后整帧重绘）。</summary>
-    private void ExitInlineBrowse()
-    {
-        if (!_renderState.InlineBrowse)
-        {
-            return;
-        }
 
-        _renderState.InlineBrowse = false;
-        _renderState.InlineBrowsePendingWheel = 0;
-        _collab.View.Messages.ScrollToBottom();
-        _renderState.ForceFullReset = true;
-    }
 
     /// <summary>
     /// vim 键路由编排（TASK066 板块 E 连线 E3 — 基准 useVimInput.ts:175-295 handleVimInput 决策序）：
@@ -1563,24 +1234,7 @@ public sealed partial class ReplShell
     /// <summary>statusline 每帧投影（statusline 键激活 — 模板变量实时渲染：
     /// {model} 模型源/{tokens} 用量/{mode} 权限模式/{time} 当前时间/{cost} 无源空）。
     /// 模板 null no-op（未启用零行为变化）；与 SyncSuggestionState 同款每帧同步模式。</summary>
-    private void SyncStatusLine()
-    {
-        if (_statusLineTemplate is null)
-        {
-            return;
-        }
 
-        var tokens = _collab.View.Footer.Tokens is { } tracker
-            ? $"{tracker.InputTokens / 1000}k/{tracker.ContextLimitTokens / 1000 ?? 200}k"
-            : null;
-        var statusLine = StatusLineTemplateRenderer.Render(
-            _statusLineTemplate,
-            model: _callbacks.StatusLineModelProvider?.Invoke(),
-            tokens: tokens,
-            mode: _collab.View.Footer.Mode.ToString().ToLowerInvariant(),
-            time: DateTime.Now.ToString("HH:mm"));
-        _collab.View.Footer = _collab.View.Footer with { StatusLine = statusLine };
-    }
 
     /// <summary>Esc 处置（对齐基准重载链 — 用户决策"全部对齐基准"2026-10-23）：
     /// 忙时：有排队输入 → 弹回全部到输入框（基准 popAllCommandsFromQueue — 优先于打断判定）；
@@ -1645,75 +1299,25 @@ public sealed partial class ReplShell
 
     /// <summary>Ctrl+C 复制（TASK059 — 原退出行为移除）：滚动区最后一条 assistant 消息文本 →
     /// 剪贴板委托（宿主注入；null = 降级无操作）+ PostInfo 反馈；无 assistant 消息时无操作。</summary>
-    internal void CopyLastAssistantMessage()
-    {
-        if (_callbacks.CopyToClipboard is null)
-        {
-            return;
-        }
 
-        var last = _collab.View.Messages.Items.OfType<AssistantMessageItem>().LastOrDefault();
-        if (last is null)
-        {
-            return;
-        }
-
-        _callbacks.CopyToClipboard(last.Text);
-        PostInfo("已复制到剪贴板");
-    }
 
     /// <summary>Ctrl+O 切换最近一条消息的思考块展开/收起（TASK062 结构化消息 — 基准单条聚焦语义）：
     /// 找最后一条带 CoT 的消息 Toggle（Assistant/Markdown 两类取滚动区更靠后者）；
     /// 无 CoT 无操作（静默 — 非思考模型路径）；高度变化由下次 MeasureHeight 反映（渲染循环自动重排）。</summary>
-    internal void ToggleLastThinking()
-    {
-        var items = _collab.View.Messages.Items;
-        var markdownIndex = IndexOfItem(items, items.OfType<MarkdownMessageItem>().LastOrDefault(m => m.ThinkingContent is { Length: > 0 }));
-        var plainIndex = IndexOfItem(items, items.OfType<AssistantMessageItem>().LastOrDefault(m => m.ThinkingContent is { Length: > 0 }));
-        if (markdownIndex < 0 && plainIndex < 0)
-        {
-            return;
-        }
 
-        if (markdownIndex > plainIndex)
-        {
-            ((MarkdownMessageItem)items[markdownIndex]).ToggleThinking();
-        }
-        else
-        {
-            ((AssistantMessageItem)items[plainIndex]).ToggleThinking();
-        }
-    }
 
     /// <summary>滚动区项索引（引用相等查找；null = -1）。</summary>
-    private static int IndexOfItem(IReadOnlyList<IScrollItem> items, IScrollItem? target) {
-        if (target is null)
-            return -1;
-        for (var i = items.Count - 1; i >= 0; i--) {
-            if (ReferenceEquals(items[i], target))
-                return i;
-        }
-        return -1;
-    }
+
 
     /// <summary>Shift+Tab 循环权限模式（jcc 引擎模式集合）— 发引擎应用请求，footer 以 permission_mode_changed 回执为准。</summary>
-    internal void CyclePermissionMode()
-    {
-        var next = PermissionModeCycler.Next(_collab.View.Footer.Mode, _driver.BypassAvailable);
-        _engine.SetPermissionMode(PermissionModeInfo.ToValue(next));
-    }
+
 
     /// <summary>空闲返回触发判定（TASK066 板块 D D7 — 基准 REPL.tsx:3324-3342 willow dialog 分支语义）：
     /// 非 never + 有完成回合（首回合前不触发 — lastQueryCompletionTime &gt; 0 门槛）+ 非斜杠命令 +
     /// 累计输入 token 达门槛（小对话不弹）+ 空闲时长超阈值（五条件与基准逐项对齐）。</summary>
     /// <param name="text">待提交文本（显示形态）。</param>
     /// <returns>true = 本次提交应拦下挂空闲返回对话框。</returns>
-    private bool ShouldPromptIdleReturn(string text) =>
-        !_uiState.IdleReturnNever
-        && _uiState.LastTurnCompletionMs >= 0
-        && !text.StartsWith('/')
-        && _collab.TokenUsage.InputTokens >= _uiState.IdleReturnTokenThreshold
-        && IdleClock() - _uiState.LastTurnCompletionMs >= _uiState.IdleReturnThresholdMinutes * 60_000L;
+
 
     /// <summary>挂载空闲返回对话框并拦截本次提交（TASK066 板块 D D7 — 基准 REPL.tsx:3331-3339：
     /// setIdleReturnPending({input, idleMinutes}) + setInputValue('') + return）：
@@ -1721,14 +1325,7 @@ public sealed partial class ReplShell
     /// 输入 token 构造组件 + 挂载滚动区（对齐 BeginQuickOpen 挂载形态 — 清建议态 + AddMessage）。</summary>
     /// <param name="text">待提交文本（显示形态）。</param>
     /// <param name="expanded">待提交文本（提交形态 — 粘贴引用展开全文）。</param>
-    private void BeginIdleReturn(string text, string expanded)
-    {
-        DismissSuggestionsForDialog();
-        _dialogs.IdleReturnPendingInput = (text, expanded);
-        var idleMinutes = (IdleClock() - _uiState.LastTurnCompletionMs) / 60_000.0;
-        _dialogs.IdleReturnDialog = new IdleReturnDialog(idleMinutes, _collab.TokenUsage.InputTokens);
-        AddMessage(_dialogs.IdleReturnDialog);
-    }
+
 
     /// <summary>空闲返回对话框模态按键（TASK066 板块 D D8 — 基准 REPL.tsx:4813-4859 onDone 分发）：
     /// IdleReturnDialog.TryHandleKey 消费键位（↑↓ 导航/enter 确认/esc 取消）；
@@ -1737,49 +1334,7 @@ public sealed partial class ReplShell
     /// 清滚动区 + token 记账归零）/ Continue = 原样重发；重发走 SubmitCore(skipIdleCheck: true) 防拦截循环
     ///（基准 skipIdleCheckRef 消费式标志的参数化等价）。</summary>
     /// <param name="key">按键事件。</param>
-    private void HandleIdleReturnKey(KeyPress key)
-    {
-        if (_dialogs.IdleReturnDialog is not { } dialog)
-        {
-            return;
-        }
 
-        dialog.TryHandleKey(key);
-        if (!dialog.IsClosed)
-        {
-            return;
-        }
-
-        var action = dialog.SelectedAction ?? IdleReturnAction.Dismiss;
-        var pending = _dialogs.IdleReturnPendingInput ?? (string.Empty, string.Empty);
-        _dialogs.IdleReturnPendingInput = null;
-        _dialogs.IdleReturnDialog = null;
-        RemoveDialogItem<IdleReturnDialog>();
-        if (action == IdleReturnAction.Dismiss)
-        {
-            // 基准 REPL.tsx:4822-4825 — dismiss = setInputValue(pending.input)：恢复输入框文本，
-            // 提交动作丢弃（用户可编辑后重新提交）
-            FillInput(pending.Display, cursorToStart: false);
-            return;
-        }
-
-        if (action == IdleReturnAction.Never)
-        {
-            _uiState.IdleReturnNever = true;
-        }
-
-        // D8 接线（G3 引擎新会话）— Clear 动作：引擎清对话上下文（EngineTurnClient →
-        /// IChatService.ClearHistoryAsync，下回合前串行生效）+ 滚动区清空（保留 banner/spinner
-        /// 不变式）+ token 记账归零（footer 引用共享原地重置），再重发暂存提交
-        if (action == IdleReturnAction.Clear)
-        {
-            _engine.StartNewConversation();
-            ClearMessagesExceptBannerAndSpinner();
-            _collab.TokenUsage.Reset();
-        }
-
-        SubmitCore(pending.Display, pending.Expanded, skipIdleCheck: true);
-    }
 
     /// <summary>提交输入（TASK060 一问一答节奏 + TASK062 后续排队面板 + S7 提交全文）：空文本忽略；
     /// 未登录本地反馈（基准 ⎿ Not logged in — 不调引擎不傻等）；忙时改排队（基准 queued 语义）—
@@ -1789,35 +1344,7 @@ public sealed partial class ReplShell
     /// 上屏/历史/打断恢复保留显示形态（折叠可见语义）。
     /// TASK064 P3 — ctrl+s 暂存恢复：提交动作发生后（输入框已清空，含排队/本地拦截/登录拒绝全部路径）
     /// 暂存单槽文本自动回填输入框（外壳捕获 + 主流程统一收尾 — 见 SubmitCore/RestoreStashedInput）。</summary>
-    internal void Submit()
-    {
-        var text = _inputState.Input.Text;
-        if (text.Length == 0)
-        {
-            return;
-        }
 
-        // TASK074 D1 — Bash 模式提交加回 ! 前缀（对齐基准 REPL.tsx:3350 prependModeCharacterToInput）+ 切回 Prompt
-        if (_inputMode == InputMode.Bash)
-        {
-            text = "!" + text;
-            SetInputMode(InputMode.Prompt);
-        }
-
-        var expanded = _inputState.Input.ExpandedText;
-        // DSG045 — 粘贴登记快照随折叠文本入史（历史翻回恢复登记 → 再提交展开回原文）
-        var pastedSnapshot = _inputState.Input.PastedSnapshot;
-        _inputState.Input.Clear();
-        // TASK106 — 清空后必须重算补全：Enter 接受建议的路径是「先 UpdateSuggestions 生成面板 → 再 Submit」，
-        // 输入虽已清，补全状态仍停在上一条命令（面板残留 = 输入框看着没清空）；下一次 Enter 会再走
-        // 「接受建议并执行」分支，把同一条命令重复提交（真机 /login 连按两次出现两条 Hub 提示）。
-        UpdateSuggestions();
-        // TASK064 P3 — 捕获并清空暂存单槽（提交即消费：主流程结束后统一回填，空文本早退不消费）
-        var stashed = _uiState.StashedInput;
-        _uiState.StashedInput = string.Empty;
-        SubmitCore(text, expanded, pastedSnapshot);
-        RestoreStashedInput(stashed);
-    }
 
     /// <summary>提交主流程（Submit 外壳剥离暂存收尾后的全部路径 — 空闲返回拦截/bash 直通/主题拦截/
     /// 使用记账/登录门/忙时排队/闲时直发；各 return 路径均为"提交动作已发生"，外壳统一恢复暂存）。
@@ -1828,197 +1355,29 @@ public sealed partial class ReplShell
     /// 新附件归下回合，对齐基准 handlePromptSubmit.ts:174-185 + 347 setPastedContents({})）。
     /// 提交文本 [Image #N] 占位原样保留不展开（基准 expandPastedTextRefs 只展开 text 引用 —
     /// history.ts:79-93 Image refs are left alone, they become content blocks）。</summary>
-    private void SubmitCore(string text, string expanded, IReadOnlyDictionary<int, string>? pastedContents = null, bool skipIdleCheck = false, IReadOnlyList<ImageAttachment>? frozenAttachments = null)
-    {
-        // TASK066 板块 D D7 — 空闲返回拦截（基准 REPL.tsx:3321-3342 idle-return 块：空闲超阈值
-        /// 的首次提交拦下挂对话框，暂存待发文本 — 拦截即返回：不上历史不调引擎不进命令拦截链；
-        /// 附件不冻结 — 拦截期间登记簿保留，确认重发时统一冻结（见下方 TakeSubmittedAttachments））
-        if (!skipIdleCheck && ShouldPromptIdleReturn(text))
-        {
-            BeginIdleReturn(text, expanded);
-            return;
-        }
 
-        // E4 接线 — 提交时附件冻结：占位仍被提交文本引用的快照（孤儿过滤）+ 登记簿清空归下回合；
-        // 重发/排队泵路径传已冻结快照（TakeSubmittedAttachments 幂等空转 — 登记簿已清）
-        var attachments = frozenAttachments ?? TakeSubmittedAttachments(text);
-
-        _inputState.History.Add(text, pastedContents);
-        _inputState.History.Reset();
-        // S10 接线 — `!` 前缀 bash 直通（基准 inputModes bash 模式：剥前缀本地执行不进引擎；
-        // busy 态不挡 — 直通命令独立于回合状态，30s 超时守卫在执行器侧）
-        if (text.StartsWith('!') && text.Length > 1)
-        {
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            RunBashDirect(text[1..]);
-            return;
-        }
-
-        // S9 接线 — /theme 拦截：TUI 本地切换渲染主题（不透传引擎 — 引擎侧 /theme 的
-        // TerminalHelper.ClearScreen 会破坏 TUI 渲染流；会话级切换即时生效，配置持久化留宿主通道）；
-        // 用户命令上屏与引擎路径视觉一致
-        if (text == ThemeCommandPrefix || text.StartsWith(ThemeCommandPrefix + " ", StringComparison.Ordinal))
-        {
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            HandleThemeCommand(text);
-            return;
-        }
-
-        // S12 接线 — /export 拦截：TUI 本地导出（不透传引擎 — 导出为客户端动作无引擎语义）；
-        // 快照先于命令上屏拍摄（命令自身 UserMessageItem 不进导出文本），挂载 ExportDialog 模态确认目标
-        if (text == ExportCommandPrefix || text.StartsWith(ExportCommandPrefix + " ", StringComparison.Ordinal))
-        {
-            var exportText = TranscriptExporter.Export(_collab.View.Messages.Items);
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            HandleExportCommand(text, exportText);
-            return;
-        }
-
-        // S10 接线 — 斜杠命令使用记账（提交即使用：TUI 无引擎侧执行成败回执通道，
-        /// recently-used 分组语义 = 用户常用命令；命令名取首个空格前段）
-        var commandName = text.StartsWith('/') ? text.Split(' ', 2)[0][1..] : string.Empty;
-        if (commandName.Length > 0 && _inputState.Suggester?.IsKnownCommand(commandName) == true)
-        {
-            _collab.CommandUsage.RecordUse(commandName);
-        }
-
-        // TASK106 — /exit /quit 是纯客户端退出命令（基准 commands.ts meetsAvailabilityRequirement：
-        // 无 availability 的命令 universal，与登录状态无关；exit.tsx 直接 gracefulShutdown）。
-        // 必须在登录门之前拦截：未登录态恰恰是用户最想退出的时刻（footer 就写着"运行 /login"），
-        // 若放任其落入登录门，命令被吞 + 打"未登录"消息，形成"退不出去"的死锁。
-        // 委托现成 RequestExit()（M8-5/TASK065 退出链），不造新机制；精确匹配 + 空格边界防 /exitfoo 误触发。
-        if (IsLocalExitCommand(text, out var exitReason))
-        {
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            RequestExit(exitReason);
-            return;
-        }
-
-        // TASK106 — /login 是 auth 类命令，宿主 LoginCommand 用 CommandDialogCoordinator 弹密码框完成登录，
-        // 成功后 EngineSession.RefreshSessionInfo() 发 LoggedIn=true 才会打开登录门。
-        // 若在此处被登录门吞掉，footer 明写"运行 /login"却永远登不了 = 死锁。故放行透传给引擎，
-        // 由宿主命令自己处理（宿主侧无 auth 门槛）。精确名 + 空白边界，防 /loginfoo 误放行。
-        var loginRequested = IsLoginCommand(text);
-        var availableWithoutLogin = _inputState.Suggester?.IsAvailableWithoutLogin(commandName) == true;
-
-        if (!LoginGateOpen && !loginRequested && !availableWithoutLogin)
-        {
-            AddMessage(new UserMessageItem(text));
-            AddAttachmentItems(attachments);
-            AddMessage(new ToolResultItem("未登录 · 请在 auth.yml 配置有效 API key 或运行 /login 后重试"));
-            return;
-        }
-
-        if (IsBusy)
-        {
-            if (_queuedInputs.Count >= MaxQueuedInputs)
-            {
-                AddMessage(new ToolResultItem($"排队已满（{MaxQueuedInputs} 条上限）— 本条丢弃，请等当前回合结束"));
-                _collab.View.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
-                return;
-            }
-
-            // E4 接线 — 附件快照随队列（基准 enqueue 携带 pastedContents handlePromptSubmit.ts:334-343：
-            // 排队期间登记簿已清，发送时附件随快照上屏不丢）
-            _queuedInputs.Add((text, expanded, attachments));
-            _collab.View.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
-            return;
-        }
-
-        // TASK145 — 注入提示词折叠项改由引擎 PromptInjected 事件逐轮创建（ReplBridgeDriver），
-        // 此处不再用启动快照占位
-        AddMessage(new UserMessageItem(text));
-        // E4 接线 — 打断恢复锚点在挂附件项之前记录（_uiState.LastSubmittedIndex 恒指用户消息本体，
-        /// 附件项插在其后不偏移锚点 — RestoreInterruptedInput 移除段含后续连续附件项）
-        _uiState.LastSubmittedText = text;
-        _uiState.LastSubmittedIndex = _collab.View.Messages.Count - 2;
-        AddAttachmentItems(attachments);
-        // E4+G3 — 附件提交通道：非空快照走图片重载（投影 bridge DTO + 占位剥离），
-        /// 空快照走原单参（零破坏 — 无附件提交路径不变）
-        SubmitToEngine(expanded, attachments);
-    }
 
     /// <summary>引擎提交分派（E4+G3 图片附件提交通道）— 非空附件快照走图片重载（Core 附件投影
     /// bridge DTO + 提交文本剥离 [Image #N] 占位）；空快照走原单参 Submit（零破坏）。
     /// 排队泵（PumpQueuedInputs）与首提交共用本分派 — 快照携带路径行为一致。</summary>
     /// <param name="expanded">提交文本（粘贴引用展开形态 — 剥离占位前的全文）。</param>
     /// <param name="attachments">提交冻结附件快照（空 = 无附件）。</param>
-    private void SubmitToEngine(string expanded, IReadOnlyList<ImageAttachment> attachments)
-    {
-        var queryId = attachments.Count == 0
-            ? _engine.Submit(expanded)
-            : _engine.Submit(StripImagePlaceholders(expanded, attachments),
-                attachments.Select(static attachment => new BridgeImageAttachment(
-                    attachment.Base64, attachment.MediaType, attachment.Filename)).ToList());
 
-        // ADR 0165 — 提交即获得查询身份；前台空闲时本次提交接管前台订阅
-        if (_background.ForegroundQueryId is null)
-        {
-            _background.ForegroundQueryId = queryId;
-            return;
-        }
-
-        // 前台仍有主（同一拍内连续提交 / 前台尚未收到终态）— 新提交不自弃，注册为后台查询：
-        // 事件进缓冲不串台，用户 ctrl+b 可见（静默丢弃输入比多一条后台查询更糟）。
-        TrackBackgroundQuery(queryId);
-        AddMessage(new SystemNoticeItem(
-            $"新查询已提交到后台（{queryId}）— 前台仍在跟踪 {_background.ForegroundQueryId}；ctrl+b 切换。"));
-    }
 
     /// <summary>登记一条后台查询（幂等 — 已登记则不重复建桶）。</summary>
     /// <param name="queryId">查询身份。</param>
-    private void TrackBackgroundQuery(string queryId)
-    {
-        if (_backgroundQueries.Find(query => query.QueryId == queryId) is null)
-        {
-            _backgroundQueries.Add(new BackgroundQuery(queryId));
-        }
-    }
+
 
     /// <summary>后台查询事件入缓冲（ADR 0165 阶段 1）— 非前台且已知为后台的查询：事件按序留存，
     /// 终态记完成并提示；返回 true 表示本事件已消费（调用方跳过渲染）。
     /// 未知 queryId（启动握手/旧引擎未带身份）一律按前台处理，不吞事件。</summary>
     /// <param name="bridgeEvent">引擎事件。</param>
     /// <returns>是否已作为后台事件缓冲。</returns>
-    private bool BufferIfBackgroundQuery(BridgeEvent bridgeEvent)
-    {
-        if (bridgeEvent.QueryId is not { } queryId || queryId == _background.ForegroundQueryId)
-        {
-            return false;
-        }
 
-        var background = _backgroundQueries.Find(query => query.QueryId == queryId);
-        if (background is null)
-        {
-            return false;
-        }
-
-        background.Pending.Add(bridgeEvent);
-        if (bridgeEvent is BridgeEvent.TurnCompleted or BridgeEvent.TurnInterrupted)
-        {
-            background.Completed = true;
-            AddMessage(new SystemNoticeItem(
-                $"后台查询 {queryId} 已结束 — ctrl+b 切回查看（{background.Pending.Count} 条事件待显示）。"));
-        }
-
-        return true;
-    }
 
     /// <summary>Ctrl+B（task:background）— 前台忙则转入后台（不打断、不重跑、不重复计费），
     /// 否则切回最近的后台查询。两次语义互斥，同一个键完成「出去 / 回来」。</summary>
-    private void ToggleQueryBackground()
-    {
-        if (TryBackgroundForegroundQuery())
-        {
-            return;
-        }
 
-        FocusMostRecentBackgroundQuery();
-    }
 
     /// <summary>前台查询转后台：定格已渲染的前台内容（保留在原位置），UI 回到空闲可继续输入，
     /// 之后该查询的事件全部进缓冲。前台空闲/无身份时返回 false（交给切回路径）。</summary>

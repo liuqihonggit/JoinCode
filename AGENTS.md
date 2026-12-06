@@ -620,6 +620,7 @@ CI 拆分为可复用 workflow（PR → `{主干分支}` 触发）：
 | `ci-integration.yml` | `Integration - Core + App` / `Integration - Safety` |
 | `ci-e2e.yml` | MockServer E2E（4 片 matrix，按 TRX 实测耗时以「子串家族」为原子做 LPT 分桶）+ Sync + MCP/CodeIndex/Smoke；分片结果由 `E2E - Mock Server (sharded)` 聚合闸门收口 |
 | `ci-gui-daily.yml` | GUI / TUI 域编译与宿主测试（每 2 天，PR 不跑） |
+| `ci-cache-warm.yml` | 只在 `main` 上、且仅当 `Directory.Build.props/targets`、`global.json`、`nuget.config` 变化时跑：替默认分支写 `nuget-v2-*` 缓存，让新 PR 不必冷启动 > ADR [0191](docs/proposed/adr/engineering_ci_test/0191-e2e-shard-split-is-at-its-floor.md) |
 | `mutation-testing.yml` | Stryker.NET，每日定时 |
 | `ci-daily-uncovered.yml` / `ci-flaky-nightly.yml` | 夜跑未覆盖用例与 `Category=Flaky` 偶发用例 |
 | `daily-aot-publish.yml` | AOT 发布验证（每 2 天） |
@@ -633,6 +634,7 @@ CI 拆分为可复用 workflow（PR → `{主干分支}` 触发）：
 5. **一个 job 里不要串行编两个互不消费的宿主**：`Module order` 曾把 CLI 与 GUI 探针串在一个 step（实测 154s），而两者产物互不消费——拆成两个 job 后长的那条才计入墙钟。同理，哪个 job 需要 jcc.exe，就该单独成一个 job 或复用已有产物，不要顺带把别的宿主编译也拖进来。> ADR [0189](docs/proposed/adr/engineering_ci_test/0189-app-layer-source-compile-is-the-only-big-ci-cost.md)
 6. **测试工程不得为了拿可执行文件而引用应用入口工程**：`app` 层（CLI / `native_tui` / `Engine` / `Hub` / `gh`）的 `IsPackable=false`，引用它就意味着**源码编译**，而且会把它的整条依赖链拖进来。`MockServer.E2E.Tests` 曾因此把自己变成 16 工程/677 `.cs`（每片 134s × 4 片）；实际只用到 Engine 的 2 个类型，jcc.exe 改由 `CopyJccHostOutput` 从 `artifacts/bin/JoinCode` 同步后，编译集降到 5 工程/90 `.cs`。要 spawn 进程就跑 artifact 里的 exe，要类型就只引持有该类型的库工程。> ADR [0189](docs/proposed/adr/engineering_ci_test/0189-app-layer-source-compile-is-the-only-big-ci-cost.md)
 7. **缓存 key 只跟踪「包集合」，绝不跟踪「工程引用图」**：`nuget-*` 的 key 一旦包含 `**/*.csproj`，改任意一个工程文件（最常见的改动：给测试工程加一行 ProjectReference）都会让全仓 20 个 job 同时 miss，每个 job 重新压缩上传约 3GB 包目录，`Post Run setup-test-env` 从 2s 涨到 62~77s（run 1592 实测）。csproj 描述的是引用关系，不改变第三方包集合；缓存命中只是省下载，miss 只会多走一次网络，永远不影响正确性。> ADR [0190](docs/proposed/adr/engineering_ci_test/0190-cache-key-tracks-package-set-not-project-graph.md)
+8. **只跑 `pull_request` 的工作流，必须有东西替默认分支写缓存**：Actions 缓存按 ref 作用域，PR 只能还原「本 PR 早先的 run」和「目标分支」写过的缓存。`ci.yml` 只在 PR 上跑，于是 `main` 从来没有 `nuget-v2-*` 缓存，**每个新 PR 都是冷启动**——日常 PR 的 build 176s 里有一大块是「20 多个 job 各写一次 3GB 包目录」。`ci-cache-warm.yml` 只在那 4 个决定 key 的文件变化时替 main 暖一次。新增/改名缓存 key 时，记得同步检查这条。> ADR [0191](docs/proposed/adr/engineering_ci_test/0191-e2e-shard-split-is-at-its-floor.md)
 
 > 注：`tests/Unit/Mcp.Tests`（ToolInterventionManagerTest）和 `tests/Unit/McpToolDispatch.Tests`（ToolHealthMonitor/Scorer/Template/ScoreDebug）有独特测试类，已加入 JoinCode.slnx + CI unit-tests matrix
 ### 关键约束

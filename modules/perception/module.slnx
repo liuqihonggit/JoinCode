@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="code_index/CodeIndex.csproj" />
   <Project Path="code_index_tests/CodeIndex.Tests.csproj" />
+  <Project Path="code_index_fastrunner/CodeIndex.FastRunner.csproj" />
   <Project Path="code_index_e2e_tests/CodeIndex.E2E.Tests.csproj" />
   <Project Path="eyes/Eyes.csproj" />
   <Project Path="eyes_tests/Eyes.Tests.csproj" />

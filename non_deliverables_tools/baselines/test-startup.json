@@ -59,6 +59,51 @@
       "regression_warning": false,
       "passed": true,
       "measured_at": "2026-12-06"
+    },
+    "llm_agents": {
+      "suite": "llm_agents",
+      "case": "ForkStateTransitionsTests.IsTerminal_ShouldReturnTrue_OnlyForTerminalStates",
+      "exe": "artifacts/bin/Agents.FastRunner/Debug/net10.0/JoinCode.Agents.FastRunner.exe",
+      "runs": 20,
+      "p50_ms": 79.8,
+      "p95_ms": 114.5,
+      "max_ms": 497.5,
+      "budget_ms": 2000,
+      "baseline_p95_ms": null,
+      "delta_ms": null,
+      "regression_warning": false,
+      "passed": true,
+      "measured_at": "2026-12-06"
+    },
+    "bridge_backoff": {
+      "suite": "bridge_backoff",
+      "case": "BridgeBackoffStrategyTests.Constructor_InitialState_IsNotInErrorState",
+      "exe": "artifacts/bin/Bridge.FastRunner/Debug/net10.0/JoinCode.Bridge.FastRunner.exe",
+      "runs": 20,
+      "p50_ms": 76.8,
+      "p95_ms": 107.5,
+      "max_ms": 666.6,
+      "budget_ms": 2000,
+      "baseline_p95_ms": null,
+      "delta_ms": null,
+      "regression_warning": false,
+      "passed": true,
+      "measured_at": "2026-12-06"
+    },
+    "code_index_hnsw": {
+      "suite": "code_index_hnsw",
+      "case": "HnswAnnTests.Add_Single_IncreasesCount",
+      "exe": "artifacts/bin/CodeIndex.FastRunner/Debug/net10.0/JoinCode.CodeIndex.FastRunner.exe",
+      "runs": 20,
+      "p50_ms": 70.4,
+      "p95_ms": 73.9,
+      "max_ms": 624.9,
+      "budget_ms": 2000,
+      "baseline_p95_ms": null,
+      "delta_ms": null,
+      "regression_warning": false,
+      "passed": true,
+      "measured_at": "2026-12-06"
     }
   }
 }

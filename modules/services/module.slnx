@@ -2,6 +2,7 @@
   <Project Path="bridge/Bridge.csproj" />
   <Project Path="bridge_config/Bridge.Config.csproj" />
   <Project Path="bridge_tests/Bridge.Tests.csproj" />
+  <Project Path="bridge_fastrunner/Bridge.FastRunner.csproj" />
   <Project Path="browser/Browser.csproj" />
   <Project Path="browser_tests/Browser.Tests.csproj" />
   <Project Path="dream/Dream.csproj" />

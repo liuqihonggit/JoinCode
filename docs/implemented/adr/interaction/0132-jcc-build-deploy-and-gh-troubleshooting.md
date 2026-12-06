@@ -215,10 +215,31 @@ C:\Users\54076\bin\
 | `jcc rg <pattern>`（不给路径）挂死 15 秒以上 | ✅ 已修复(2026-11-16) | 解析层在「无路径且 stdin 被重定向」时补一个 `-` 去猜 stdin；`ReadToEnd` 在「打开但永不 EOF」的管道上永不返回。现把猜出来的 `-` 标记为 `StdinPathInferred`，读 stdin 上限 3 秒、超时报错退出；用户**显式**写 `-` 不设上限（`git diff \| jcc rg x -` 这类慢管道要能等完，实测 5 秒后给数据仍成功）。顺带修 `-c`/`-l` 把带 GUID 的临时文件路径当文件名输出（统一显示 `<stdin>`），以及 help 缺 `--replace` 说明 —— `-r` 是 replace 且会吃掉后续参数，使 paths 为空进而触发上面的猜 stdin，正是踩坑入口 |
 | 部署时卫星项目旧 DLL 盖掉主项目新 DLL | ✅ 已查明(2026-11-16) | gh 产物含整套引擎（179 文件）。主先拷、插件后拷 → 旧 `Abstractions.Primitives.Tools.dll` 覆盖新编版本，表现为「部署后行为没变」。改为插件先、主项目后，并逐项比大小兜底（见部署流程） |
 | `jcc rg` 部署后 TypeLoadException | ✅ 已查明(2026-11-16) | `artifacts/bin/rg/` 从未编译，`dev/` 里是 11-05 的旧 `jcc-rg.exe`，与新版 `Abstractions.Primitives` 不匹配。部署脚本原「输出目录不存在→跳过」把旧 exe 留在原地继续用；现改为缺产物即失败并提示编译 `modules/tools/rg/rg.csproj` |
-| `jcc gh api user --jq login` 未应用 jq | ⚠️ 待确认 | 实测返回完整 JSON 而非 `login` 字段值（`auth status` 路径正常）。下次排查 `GhApi` 分支是否绕过 `FormatGhOutput` |
+| `jcc gh api user --jq login` 未应用 jq | ✅ 已修复(2026-12-06 复核) | 两条根因均已解决：① 漏点号（`--jq login`）此前静默打印整份 JSON，现由 `JqSyntaxException` 转成 stderr + 退出码 2 明确报错（见下方 11-16 补记）；② 正确语法 `--jq .login` 实测返回 `liuqihonggit`。此前"待确认"是 meta 通道污染 stdout 造成的假象——`<gh-meta>` 尾行让 stdout 看起来像"完整 JSON"，元信息改走 stderr 后 stdout 纯净，复核确认 jq 一直生效。 |
 | `gh pr view --json autoMergeRequest` 返回 `{}` | ✅ 已修复(2026-12-06) | `autoMergeRequest` 是 GraphQL 字段，REST PR 对象没有（REST 的 `auto_merge` 已废弃且恒为 null——实测 auto-merge 开着也返回 null）。扩展 `GetPrViewWithRollupAsync` 为"GraphQL 模拟字段"统一入口，按需发 GraphQL `node(id:){...on PullRequest{autoMergeRequest{enabledAt mergeMethod}}}`；未开时返回 `null` 而非 `{}`。只请求该字段才付费，不请求则零额外 API。 |
 | GraphQL 模拟字段绕过 `--jq` | ✅ 已修复(2026-12-06) | `statusCheckRollup`/`autoMergeRequest` 走增强路径自建 JSON、直接 `Ok(...)`，绕过了 `FormatGhOutput` 的 jq 阶段——`--json autoMergeRequest --jq '.autoMergeRequest'` 返回整份对象。新增 `ApplyJqToJson` 在增强路径出口显式补上（同时修好已存在多日的 `statusCheckRollup` jq 失效）。 |
-| `<gh-meta>` 元信息污染 stdout | ✅ 已修复(2026-12-06) | 耗时追踪原按 `IsError` 分流：成功时 `<gh-meta>` 走 stdout 末尾，导致 `--json \| jq`、`--jq` 二次筛选、`> file` 拿到两段 JSON 或解析失败。元信息不是数据，改为固定走 `Console.Error`；终端里 stderr 同样可见，零可观测性损失，stdout 从此纯净。 |
+| `<gh-meta>` 元信息污染 stdout | ✅ 已修复(2026-12-06) | 耗时追踪原按 `IsError` 分流：成功时 `<gh-meta>` 走 stdout 末尾，导致 `--json \| jq`、`--jq` 二次筛选、`> file` 拿到两段 JSON 或解析失败。元信息不是数据，改为固定走 `Console.Error`；终端里 stderr 同样可见，零可观测性损失，stdout 从此纯净。`OutputJsonResult` 三分支 + `OutputTextResult` 共 4 处写入点全部收敛到 `WriteTiming`（初版修复漏了第三分支"序列化字符串"，2026-12-06 排查补齐）。 |
+
+#### 验证证据（2026-12-06，全量重编 + ADR132 部署后实机）
+
+```bash
+JCC=/c/Users/54076/bin/jcc
+# stdout 只含数据，<gh-meta> 固定落 stderr
+$JCC gh api user --jq .login >/tmp/o 2>/tmp/e
+#   stdout: liuqihonggit
+#   stderr: <gh-meta>⏱ 26ms | 网络 14ms ...</gh-meta>
+$JCC gh api user --json login >/tmp/o 2>/tmp/e
+#   stdout: {"login":"liuqihonggit",...}   ← 单行纯 JSON，可直接 | jq / > file
+#   stderr: <gh-meta>...</gh-meta>
+# GraphQL 模拟字段 + jq 后处理（三大修复回归）
+$JCC gh pr view 882 --json autoMergeRequest            # {"autoMergeRequest":{"enabledAt":...,"mergeMethod":"SQUASH"}}
+$JCC gh pr view 882 --json autoMergeRequest --jq .autoMergeRequest   # {"enabledAt":...,"mergeMethod":"SQUASH"}
+$JCC gh pr view 882 --json statusCheckRollup --jq length            # 1
+# 漏点号错误明确化
+$JCC gh api user --jq login   # exit 2 + stderr: 不支持的 jq 语法: 'login'...（不再静默打印整份 JSON）
+```
+
+配套单测：`Gh.Tests` 821/821（`GitHubToolHandlersPrAutoMergeViewTests` 6 条覆盖 enabled/null/无 node_id/按需付费/多字段合并/jq）。部署守卫实测有效：gh 产物比主项目副本新时脚本拒绝部署并提示先重编主项目（本次即先 `dotnet build JoinCode.csproj` 再部署，规避旧 `jcc-gh.dll` 覆盖）。
 
 ### 6. 启动开销实测（2026-11-16，dev 部署，Debug 框架依赖版）
 

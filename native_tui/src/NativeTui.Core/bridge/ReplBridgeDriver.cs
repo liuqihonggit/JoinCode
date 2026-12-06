@@ -18,80 +18,61 @@ namespace NativeTui.Core.Bridge;
 /// </summary>
 public sealed class ReplBridgeDriver
 {
-    private readonly ReplView _view;
-    private readonly SpinnerItem _spinner;
-    private readonly BannerItem _banner;
+    private readonly ReplBridgeDeps _deps;
+    private readonly ReplBridgeState _state;
 
     /// <summary>权限请求挂起钩子（shell 注入 BeginPermissionRequest — 权限模态是 shell 层状态，Driver 只路由不持有）。</summary>
-    private readonly Action<string, string>? _onPermissionRequest;
 
     /// <summary>代码高亮器（宿主注入的卫星插件 — null = 高亮禁用降级纯文本，MarkdownMessageItem 消费）。</summary>
-    private readonly ICodeHighlighter? _codeHighlighter;
 
     /// <summary>流式 Markdown 投影器（方案 B 卫星注入 — null = 流式项降级纯文本逐字 M8-1 行为）。</summary>
-    private readonly IStreamingMarkdownProjector? _streamingProjector;
         /// <summary>issue 引用短形态上下文（DSG043 尾批 — "owner/repo"，git remote 解析注入；
     /// null = 短形态 #NNN 不展开，完整形态 owner/repo#NNN 恒展开）。</summary>
-    private readonly string? _issueOwnerRepo;
 
     /// <summary>令牌用量记账器（S4 契约 — 引擎 token_usage 事件转交 RecordUsage；null = 未注入不记账，
     /// 事件静默容忍（纯视图断言测试场景），footer 用量展示归 tracker 内部驱动）。</summary>
-    private readonly TokenUsageTracker? _tokenUsageTracker;
 
     /// <summary>终端尺寸源（S6 任务 7 塌缩路由 — ShouldCondense 的 rows 输入；null = 不塌缩恒逐条/聚合路由）。</summary>
-    private readonly ITerminalSizeSource? _sizeSource;
 
     /// <summary>活动工具聚合组（S6 任务 7 — 连续同类 Read/Grep/Glob 聚合；非 Accepts 工具或回合边界收组定格）。</summary>
-    private ToolGroupAggregator? _activeToolGroup;
 
     /// <summary>活动聚合组渲染项（spinner 前落位；收组时 IsActive=false 定格为普通项）。</summary>
-    private CollapsedToolGroupItem? _activeGroupItem;
 
     /// <summary>小终端塌缩进度项（ShouldCondense 判定命中时启用 — 逐条/聚合渲染的单行替代形态；
     /// 活动工具计数归零时移除；反向切换（塌缩恢复逐条）本回合不做防边界抖动）。</summary>
-    private CondensedToolProgressItem? _condensedProgressItem;
 
     /// <summary>进行中工具调用计数（ToolCall +1 / ToolResult -1 — 塌缩判定与塌缩单行计数数据源）。</summary>
-    private int _inProgressToolCallCount;
 
     /// <summary>活动子代理组（M7-7）— 回合内惰性建组，TurnCompleted/Interrupted 定格脱离；历史组留滚动区。</summary>
-    private SubagentGroupCoordinator? _activeSubagentGroup;
 
     /// <summary>活动流式正文项（M8-1 逐字流式）— 首个带 Text 的 token_delta 惰性创建落位 spinner 前，
     /// 后续增量原地追加；AssistantMessage 原位替换为完整消息项；EndTurn 兜底定格/清理。</summary>
-    private StreamingTextItem? _streamingItem;
 
     /// <summary>TASK181 — 本轮已定格的正文段（tool_call 边界把流式项定格成 partial — 见 ToolCall 分支）。
     /// 引擎在回合结束时还会发一条**聚合** AssistantMessage（全文 = 各段增量拼接）：两者同源，
     /// 若聚合消息再落一项就是同一段正文的第二遍（TASK180 实机对比里的"正文重复"，此前进详情页
     /// 会看到顶部一份聚合、下面按段又各一份）。有段时聚合消息直接丢弃，正文保持工具间穿插的原顺序。</summary>
-    private readonly List<IScrollItem> _turnSegments = [];
 
     /// <summary>TASK182 — 禁用逐字流式（conhost）时的正文缓冲：增量先攒着，**在工具边界落项**。
     /// 不缓冲的话整回合只在收尾由聚合消息落一条，正文就全被搬到第一次工具调用之前 ——
     /// 同一终端里 claude 是"说一句→读→再说一句"的穿插顺序，jcc 会读成"全说完→再干所有活"。</summary>
-    private readonly System.Text.StringBuilder _bufferedSegment = new();
 
     /// <summary>是否允许逐字流式预览（TASK069 #13 — 对齐基准 REPL.tsx:1495 `showStreamingText`）：
     /// 宿主按 `!reducedMotion && !hasCursorUpViewportYankBug()` 注入；false 时 TokenDelta 不建
     /// StreamingTextItem（等整条落定），但 ResponseLength 累加不变。默认 true 保持既有测试/调用语义。</summary>
-    private readonly bool _allowStreamingText;
 
     /// <summary>当前逐条工具行（TASK069-M2 — tool_result 到达时回填 ● 状态；塌缩/聚合路径不建行恒 null）。</summary>
-    private ToolCallItem? _activeToolCallItem;
 
     /// <summary>活动工具流式输出项（TASK065 P3 — Bash 执行中输出实时显示）— 首个 tool_progress
     /// 惰性创建落位 ToolCallItem 之后（spinner 前），后续快照原地 Update；tool_result 到达原位替换为
     /// ToolResultItem（对齐 StreamingTextItem 替换先例）；新 tool_call 到达旧项定格；EndTurn 清引用
     /// 项留存（打断场景已见输出不丢）。</summary>
-    private ToolStreamingItem? _toolStreamingItem;
 
     /// <summary>进行中工具信息文本（TASK066 F4 — spinner lastToolInfo 数据源）：
     /// ToolCall 时记录（所有路径统一 — 逐条/聚合/塌缩均覆盖），ToolResult 到达消费转
-    /// <c>_spinner.LastToolInfo</c>（基准 AgentTool/UI.tsx:788 extractLastToolInfo 的
+    /// <c>_deps.Spinner.LastToolInfo</c>（基准 AgentTool/UI.tsx:788 extractLastToolInfo 的
     /// "最近 tool_result 对应 tool_use" 语义 — 工具串行一进一出配对）；
     /// TurnInterrupted 时未消费 → 追加中断标记；EndTurn 清引用不跨回合泄漏。</summary>
-    private string? _pendingToolInfo;
 
     /// <summary>创建应用器（view/spinner/banner 由调用方构造并挂载，spinner 须为 Messages 末项、banner 为首项；
     /// onPermissionRequest = 权限请求挂起钩子，null = 忽略权限请求事件（纯视图断言测试场景）；
@@ -112,17 +93,21 @@ public sealed class ReplBridgeDriver
         int shellTimeoutSeconds = 120,
         bool allowStreamingText = true)
     {
-        _view = view;
-        _spinner = spinner;
-        _banner = banner;
-        _onPermissionRequest = onPermissionRequest;
-        _codeHighlighter = codeHighlighter;
-        _tokenUsageTracker = tokenUsageTracker;
-        _sizeSource = sizeSource;
-        _streamingProjector = streamingProjector;
-        _issueOwnerRepo = issueOwnerRepo;
-        _shellTimeoutSeconds = shellTimeoutSeconds;
-        _allowStreamingText = allowStreamingText;
+        _deps = new ReplBridgeDeps {
+            View = view,
+            Spinner = spinner,
+            Banner = banner,
+            OnPermissionRequest = onPermissionRequest,
+            CodeHighlighter = codeHighlighter,
+            StreamingProjector = streamingProjector,
+            IssueOwnerRepo = issueOwnerRepo,
+            TokenUsageTracker = tokenUsageTracker,
+            SizeSource = sizeSource,
+        };
+        _state = new ReplBridgeState {
+            ShellTimeoutSeconds = shellTimeoutSeconds,
+            AllowStreamingText = allowStreamingText,
+        };
     }
 
     /// <summary>注入上下文折叠项目标（ReplShell.SeedContent 晚期绑定 — TokenUsage 回填真实 prompt tokens；
@@ -131,7 +116,6 @@ public sealed class ReplBridgeDriver
 
     /// <summary>限时工具超时秒数（ShellExecutionConfig.AbsoluteTimeoutSeconds — Host 由会话服务解析注入；
     /// bash/powershell ToolCall 据此启动 spinner 倒计时，TASK079）。</summary>
-    private readonly int _shellTimeoutSeconds;
 
     /// <summary>限时工具名（bridge 协议字面量 — 该类工具执行有 AbsoluteTimeoutSeconds 上限，倒计时适用）。</summary>
     private static readonly string[] TimedToolNames = ["bash", "powershell"];
@@ -140,7 +124,6 @@ public sealed class ReplBridgeDriver
     public bool IsBusy { get; private set; }
 
     /// <summary>注入轮次序号（TASK145 — PromptInjected 到达顺序，会话内递增）。</summary>
-    private int _promptRound;
 
     /// <summary>bypass 模式是否可用（引擎 session_info 报告 — settings.json 安全闸禁用时为 false，Cycler 跳过 bypass）。</summary>
     public bool BypassAvailable { get; private set; } = true;
@@ -159,7 +142,7 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.PermissionModeChanged(var mode):
                 if (PermissionModeInfo.TryFromValue(mode, out var parsed))
                 {
-                    _view.Footer = _view.Footer with { Mode = parsed };
+                    _deps.View.Footer = _deps.View.Footer with { Mode = parsed };
                 }
 
                 break;
@@ -167,8 +150,8 @@ public sealed class ReplBridgeDriver
                 BeginTurn();
                 break;
             case BridgeEvent.ThinkingStarted:
-                _spinner.Mode = SpinnerMode.Thinking;
-                _spinner.ResetVerb();
+                _deps.Spinner.Mode = SpinnerMode.Thinking;
+                _deps.Spinner.ResetVerb();
                 break;
             case BridgeEvent.ThinkingEnded:
                 // 思考时长由 ThinkingLifecycle 内部按墙钟计时（M6d）；
@@ -181,8 +164,8 @@ public sealed class ReplBridgeDriver
                 FinalizeStreamingItem(partOfTurnBody: true);
                 FlushBufferedSegment();
                 ApplyToolCall(name, args);
-                _spinner.Mode = SpinnerMode.ToolUse;
-                _spinner.HasActiveTools = true;
+                _deps.Spinner.Mode = SpinnerMode.ToolUse;
+                _deps.Spinner.HasActiveTools = true;
                 break;
             case BridgeEvent.ToolProgress(_, _, var progressMessage, var elapsedTimeMs):
                 // TASK065 P3 — Bash/PowerShell 执行中输出快照流式上屏（progressType/工具名不路由 —
@@ -194,49 +177,49 @@ public sealed class ReplBridgeDriver
                 // patch/rawOutput/hiddenLines 全量透传（折叠/展开渲染归 item，Driver 只路由不解释）；
                 // TASK069-M2/M5 — isError 回填工具行圆点状态（结构化标记，此前只有摘要文本前缀）
                 ApplyToolResult(summary, patch, rawOutput, hiddenLines, isError);
-                _spinner.HasActiveTools = false;
+                _deps.Spinner.HasActiveTools = false;
                 break;
             case BridgeEvent.PermissionRequest(var toolName, var description):
-                if (_onPermissionRequest is { } beginPermission)
+                if (_deps.OnPermissionRequest is { } beginPermission)
                 {
                     beginPermission(toolName, description);
                 }
 
                 break;
             case BridgeEvent.TokenDelta(var length, var text):
-                _spinner.Mode = SpinnerMode.Responding;
-                _spinner.HasActiveTools = false;
-                _spinner.ResponseLength += length;
-                if (text is { Length: > 0 } && _allowStreamingText) {
+                _deps.Spinner.Mode = SpinnerMode.Responding;
+                _deps.Spinner.HasActiveTools = false;
+                _deps.Spinner.ResponseLength += length;
+                if (text is { Length: > 0 } && _state.AllowStreamingText) {
                     // M8-1 逐字流式 — 惰性建流式项（spinner 前）+ 原地追加（每帧全量重渲自然增长）；
                     // 方案 B — 注入投影器则流式期 Markdown 实时渲染（块级增量），null 降级纯文本
                     // TASK069 #13 — 宿主禁用流式预览时跳过建项（等AssistantMessage 整条落定）；ResponseLength 仍累加
-                    if (_streamingItem is null) {
+                    if (_state.StreamingItem is null) {
                         CloseActiveToolGroup();
-                        _streamingItem = new StreamingTextItem(_streamingProjector);
-                        AddMessage(_streamingItem);
+                        _state.StreamingItem = new StreamingTextItem(_deps.StreamingProjector);
+                        AddMessage(_state.StreamingItem);
                     }
-                    _streamingItem.Append(text);
+                    _state.StreamingItem.Append(text);
                 }
                 else if (text is { Length: > 0 }) {
                     // 流式预览关闭（conhost）：不建项也不上屏，只攒着 —— 到工具边界/回合末再落项，
-                    // 这样多段正文仍按"说一句→工具→再说一句"的原顺序出现（见 _bufferedSegment）。
-                    _bufferedSegment.Append(text);
+                    // 这样多段正文仍按"说一句→工具→再说一句"的原顺序出现（见 _state.BufferedSegment）。
+                    _state.BufferedSegment.Append(text);
                 }
                 break;
             case BridgeEvent.AssistantMessage(var text, var markdown, var messageId, var thinkingDurationMs, var thinkingContent, var thinkingRedacted):
                 CloseActiveToolGroup();
-                if (!_allowStreamingText) {
+                if (!_state.AllowStreamingText) {
                     // 有工具边界 = 多段正文，尾段落还在缓冲里，先落项再丢聚合；
                     // 无工具边界 = 单段回合，缓冲内容与聚合等价，丢掉走聚合的富文本（markdown）路径。
                     // 段被滚动区裁掉时也不能再落尾段：否则聚合会补一份，正文重复。
-                    var bodyOnScreen = _turnSegments.Count > 0 && _view.Messages.IndexOf(_turnSegments[0]) >= 0;
+                    var bodyOnScreen = _state.TurnSegments.Count > 0 && _deps.View.Messages.IndexOf(_state.TurnSegments[0]) >= 0;
                     if (bodyOnScreen) {
                         FlushBufferedSegment();
                     }
                     else {
-                        _bufferedSegment.Clear();
-                        _turnSegments.Clear();
+                        _state.BufferedSegment.Clear();
+                        _state.TurnSegments.Clear();
                     }
                 }
 
@@ -246,12 +229,12 @@ public sealed class ReplBridgeDriver
                 }
 
                 ReplaceStreamingWithFinal(markdown is not null
-                    ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _issueOwnerRepo), _codeHighlighter, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted)
+                    ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted)
                     : new AssistantMessageItem(text, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted));
                 break;
             case BridgeEvent.TokenUsage(var inputTokens, var outputTokens, var contextTokens, var contextLimitTokens):
                 // S4 契约 — 用量记账归 tracker（footer 展示由 tracker 内部驱动）；未注入时静默容忍
-                _tokenUsageTracker?.RecordUsage(inputTokens, outputTokens, contextTokens, contextLimitTokens);
+                _deps.TokenUsageTracker?.RecordUsage(inputTokens, outputTokens, contextTokens, contextLimitTokens);
                 // TASK079 用户指令 — 注入上下文折叠项回填真实 prompt tokens（InputTokens = 首轮请求实际 tokens，
                 // 摘要行 "约 N tokens" 由估算变为真实值；后续回合持续覆盖为最新请求规模）
                 if (PromptContextItemTarget is { } promptItem)
@@ -273,19 +256,19 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.Retry(_, var attempt, var maxRetries, var delayMs):
                 // TASK070 E2/E3/DSG046 — spinner 行重试提示（非 ErrorMessageItem — 重试非终态，
                 // 回合照常继续；EndTurn/BeginTurn 复位 Message，正常完成不残留）。
-                _spinner.Message = $"Retrying in {Math.Max(1, (int)Math.Ceiling(delayMs / 1000.0))}s ({attempt}/{maxRetries})";
+                _deps.Spinner.Message = $"Retrying in {Math.Max(1, (int)Math.Ceiling(delayMs / 1000.0))}s ({attempt}/{maxRetries})";
                 break;
             case BridgeEvent.SubagentStarted(var subagentId, var agentType, var description):
                 ApplySubagentStarted(subagentId, agentType, description);
                 break;
             case BridgeEvent.SubagentToolUse(var subagentId, var toolName, var summary, var tokenGain):
-                _activeSubagentGroup?.RecordToolUse(subagentId, toolName, summary, tokenGain);
+                _state.ActiveSubagentGroup?.RecordToolUse(subagentId, toolName, summary, tokenGain);
                 break;
             case BridgeEvent.SubagentFinished(var subagentId, var isError, var tokenTotal):
-                _activeSubagentGroup?.FinishAgent(subagentId, isError, tokenTotal);
-                if (_activeSubagentGroup is { AllComplete: true })
+                _state.ActiveSubagentGroup?.FinishAgent(subagentId, isError, tokenTotal);
+                if (_state.ActiveSubagentGroup is { AllComplete: true })
                 {
-                    _spinner.HasActiveTools = false;
+                    _deps.Spinner.HasActiveTools = false;
                 }
 
                 break;
@@ -295,7 +278,7 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.BackgroundTask(var kind, var taskId, var description, var state, var detail):
                 // M8-8 常驻面板 upsert — (kind,taskId) 更新/插入条目，终态驻留不随回合清理
                 // ADR 0177：detail 是引擎格式化好的耗时说明（含睡眠标注），面板只负责拼到行尾
-                _view.BackgroundTasks.Upsert(kind, taskId, description, state, detail);
+                _deps.View.BackgroundTasks.Upsert(kind, taskId, description, state, detail);
                 break;
             case BridgeEvent.SystemNotice(var notice):
                 // TASK130-A5 — 系统旁白（hook systemMessage）：独立 dim 行，不结束回合、不进对话正文
@@ -304,8 +287,8 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.PromptInjected(var systemPrompt, var toolInventory, var toolCount):
                 // TASK145 — 每轮一条注入折叠项：内容 = 本轮预处理后真实注入的系统提示词全文；
                 // 序号按注入到达顺序递增（会话内注入序，非用户消息序号）
-                _promptRound++;
-                var injectionItem = new PromptContextItem(_promptRound, systemPrompt.Length, systemPrompt, toolInventory, toolCount);
+                _state.PromptRound++;
+                var injectionItem = new PromptContextItem(_state.PromptRound, systemPrompt.Length, systemPrompt, toolInventory, toolCount);
                 AddMessage(injectionItem);
                 PromptContextItemTarget = injectionItem;
                 break;
@@ -332,21 +315,21 @@ public sealed class ReplBridgeDriver
     private void ApplyToolCall(string name, string args)
     {
         // 上一个工具的流式尾巴定格（引用清空不删项 — 引擎漏发 tool_result 时不串新工具输出）
-        _toolStreamingItem = null;
+        _state.ToolStreamingItem = null;
         // TASK069-M2 — 新工具开始，上一工具行引用作废（漏发 tool_result 时不误标状态）
-        _activeToolCallItem = null;
-        _pendingToolInfo = ToolTitleFormatter.FormatToolInfo(name, args);
+        _state.ActiveToolCallItem = null;
+        _state.PendingToolInfo = ToolTitleFormatter.FormatToolInfo(name, args);
         // 限时工具倒计时（TASK079 — bash/powershell 执行中 spinner 显示剩余秒数，用户知道何时中断；
         // 工具名为 bridge 协议字面量 — NativeTui.Core 自包含不引用主仓枚举）
         if (TimedToolNames.Contains(name, StringComparer.Ordinal))
         {
-            _spinner.ToolCountdownLabel = name;
-            _spinner.BeginToolCountdown(_shellTimeoutSeconds);
+            _deps.Spinner.ToolCountdownLabel = name;
+            _deps.Spinner.BeginToolCountdown(_state.ShellTimeoutSeconds);
         }
-        _inProgressToolCallCount++;
-        if (_condensedProgressItem is not null)
+        _state.InProgressToolCallCount++;
+        if (_state.CondensedProgressItem is not null)
         {
-            _condensedProgressItem.ToolUses = _inProgressToolCallCount;
+            _state.CondensedProgressItem.ToolUses = _state.InProgressToolCallCount;
             TrackToolGroup(name, args);
             return;
         }
@@ -354,14 +337,14 @@ public sealed class ReplBridgeDriver
         if (ShouldCondenseNow())
         {
             // 组项退场（塌缩单行是唯一进度展示形态 — 组状态保留继续吸收计数，渲染项移除）
-            if (_activeGroupItem is { } groupItem)
+            if (_state.ActiveGroupItem is { } groupItem)
             {
                 RemoveMessageItem(groupItem);
-                _activeGroupItem = null;
+                _state.ActiveGroupItem = null;
             }
 
-            _condensedProgressItem = new CondensedToolProgressItem(_inProgressToolCallCount);
-            AddMessage(_condensedProgressItem);
+            _state.CondensedProgressItem = new CondensedToolProgressItem(_state.InProgressToolCallCount);
+            AddMessage(_state.CondensedProgressItem);
             TrackToolGroup(name, args);
             return;
         }
@@ -372,7 +355,7 @@ public sealed class ReplBridgeDriver
         }
 
         var item = new ToolCallItem(name, args);
-        _activeToolCallItem = item;
+        _state.ActiveToolCallItem = item;
         AddMessage(item);
     }
 
@@ -381,39 +364,39 @@ public sealed class ReplBridgeDriver
     /// 其余逐条落位（统一四段契约构造）；流式项在场时原位替换（TASK065 P3 —
     /// 输出尾巴位置落终态结果项，视觉无跳变；塌缩/聚合吸收路径移除流式项）。
     /// pending 工具信息消费（TASK066 F4 — 塌缩/聚合/逐条全路径前置：最近完成的工具
-    /// 转 <c>_spinner.LastToolInfo</c>，异常序（无 pending）保持原值不动）。</summary>
+    /// 转 <c>_deps.Spinner.LastToolInfo</c>，异常序（无 pending）保持原值不动）。</summary>
     private void ApplyToolResult(string summary, DiffHunk[]? patch, string? rawOutput, int hiddenLines, bool isError)
     {
         // TASK069-M2 — 逐条工具行回填终态（● success/error 恒亮）；塌缩/聚合路径未建行，引用恒 null
-        if (_activeToolCallItem is { } call)
+        if (_state.ActiveToolCallItem is { } call)
         {
             call.Status = isError ? ToolCallStatus.Error : ToolCallStatus.Success;
-            _activeToolCallItem = null;
+            _state.ActiveToolCallItem = null;
         }
 
-        _inProgressToolCallCount = Math.Max(0, _inProgressToolCallCount - 1);
-        _spinner.EndToolCountdown();
-        if (_pendingToolInfo is { } completed)
+        _state.InProgressToolCallCount = Math.Max(0, _state.InProgressToolCallCount - 1);
+        _deps.Spinner.EndToolCountdown();
+        if (_state.PendingToolInfo is { } completed)
         {
-            _spinner.LastToolInfo = completed;
-            _pendingToolInfo = null;
+            _deps.Spinner.LastToolInfo = completed;
+            _state.PendingToolInfo = null;
         }
 
-        if (_condensedProgressItem is { } condensed)
+        if (_state.CondensedProgressItem is { } condensed)
         {
-            condensed.ToolUses = _inProgressToolCallCount;
-            if (_inProgressToolCallCount == 0)
+            condensed.ToolUses = _state.InProgressToolCallCount;
+            if (_state.InProgressToolCallCount == 0)
             {
                 RemoveMessageItem(condensed);
-                _condensedProgressItem = null;
+                _state.CondensedProgressItem = null;
             }
 
             RemoveToolStreamingItem();
-            _activeToolGroup?.OnToolResult();
+            _state.ActiveToolGroup?.OnToolResult();
             return;
         }
 
-        if (_activeToolGroup is { } group)
+        if (_state.ActiveToolGroup is { } group)
         {
             RemoveToolStreamingItem();
             group.OnToolResult();
@@ -421,7 +404,7 @@ public sealed class ReplBridgeDriver
         }
 
         ReplaceToolStreamingWithResult(new ToolResultItem(
-            summary, patch, rawOutput, hiddenLines, codeHighlighter: _codeHighlighter, isError: isError));
+            summary, patch, rawOutput, hiddenLines, codeHighlighter: _deps.CodeHighlighter, isError: isError));
     }
 
     /// <summary>工具进度路由（TASK065 P3）— 回合内惰性建流式项（spinner 前落位 — 紧随 ToolCallItem）
@@ -430,37 +413,37 @@ public sealed class ReplBridgeDriver
     /// 全类型统一输出尾巴形态（bash_progress/ps_progress/query_update 等都受益）。</summary>
     private void ApplyToolProgress(string message, long? elapsedTimeMs = null)
     {
-        if (!IsBusy || _condensedProgressItem is not null)
+        if (!IsBusy || _state.CondensedProgressItem is not null)
         {
             return;
         }
 
-        if (_toolStreamingItem is null)
+        if (_state.ToolStreamingItem is null)
         {
-            _toolStreamingItem = new ToolStreamingItem();
-            AddMessage(_toolStreamingItem);
+            _state.ToolStreamingItem = new ToolStreamingItem();
+            AddMessage(_state.ToolStreamingItem);
         }
 
-        _toolStreamingItem.Update(message, elapsedTimeMs);
+        _state.ToolStreamingItem.Update(message, elapsedTimeMs);
     }
 
     /// <summary>聚合组路由 — 非 Accepts 工具到达时收组（连续同类中断）；Accepts 且无活动组时
     /// 惰性建组（aggregator + 组项 spinner 前落位）；组内 OnToolCall 计数/hint。返回 true = 组吸收。</summary>
     private bool TrackToolGroup(string name, string args)
     {
-        if (_activeToolGroup is not null && !ToolGroupAggregator.Accepts(name))
+        if (_state.ActiveToolGroup is not null && !ToolGroupAggregator.Accepts(name))
         {
             CloseActiveToolGroup();
         }
 
-        if (_activeToolGroup is null && ToolGroupAggregator.Accepts(name))
+        if (_state.ActiveToolGroup is null && ToolGroupAggregator.Accepts(name))
         {
-            _activeToolGroup = new ToolGroupAggregator();
-            _activeGroupItem = new CollapsedToolGroupItem(_activeToolGroup);
-            AddMessage(_activeGroupItem);
+            _state.ActiveToolGroup = new ToolGroupAggregator();
+            _state.ActiveGroupItem = new CollapsedToolGroupItem(_state.ActiveToolGroup);
+            AddMessage(_state.ActiveGroupItem);
         }
 
-        if (_activeToolGroup is { } group)
+        if (_state.ActiveToolGroup is { } group)
         {
             group.OnToolCall(name, args);
             return true;
@@ -472,28 +455,28 @@ public sealed class ReplBridgeDriver
     /// <summary>收组 — 聚合项定格为普通项（IsActive=false，dim 渲染）；组引用清空（下一段同类序列开新组）。</summary>
     private void CloseActiveToolGroup()
     {
-        if (_activeGroupItem is not null)
+        if (_state.ActiveGroupItem is not null)
         {
-            _activeGroupItem.IsActive = false;
+            _state.ActiveGroupItem.IsActive = false;
         }
 
-        _activeToolGroup = null;
-        _activeGroupItem = null;
+        _state.ActiveToolGroup = null;
+        _state.ActiveGroupItem = null;
     }
 
     /// <summary>小终端塌缩判定 — 进行中计数纳入本条后 ShouldCondense（AgentTool/UI.tsx L469-470）；
     /// 未注入尺寸源恒 false（不塌缩）。</summary>
     private bool ShouldCondenseNow() =>
-        _sizeSource is { } size
-        && ToolFoldingPolicy.ShouldCondense(size.Current.Rows, _inProgressToolCallCount);
+        _deps.SizeSource is { } size
+        && ToolFoldingPolicy.ShouldCondense(size.Current.Rows, _state.InProgressToolCallCount);
 
     /// <summary>移除滚动区指定项（找不到 no-op — 防御消息动态增删）。</summary>
     private void RemoveMessageItem(IScrollItem item)
     {
-        var index = _view.Messages.IndexOf(item);
+        var index = _deps.View.Messages.IndexOf(item);
         if (index >= 0)
         {
-            _view.Messages.RemoveAt(index);
+            _deps.View.Messages.RemoveAt(index);
         }
     }
 
@@ -501,15 +484,15 @@ public sealed class ReplBridgeDriver
     private void ApplySubagentStarted(string subagentId, string agentType, string description)
     {
         CloseActiveToolGroup();
-        if (_activeSubagentGroup is null)
+        if (_state.ActiveSubagentGroup is null)
         {
-            _activeSubagentGroup = new SubagentGroupCoordinator();
-            AddMessage(new SubagentGroupItem(_activeSubagentGroup));
+            _state.ActiveSubagentGroup = new SubagentGroupCoordinator();
+            AddMessage(new SubagentGroupItem(_state.ActiveSubagentGroup));
         }
 
-        _activeSubagentGroup.AddAgent(subagentId, agentType, description);
-        _spinner.Mode = SpinnerMode.ToolUse;
-        _spinner.HasActiveTools = true;
+        _state.ActiveSubagentGroup.AddAgent(subagentId, agentType, description);
+        _deps.Spinner.Mode = SpinnerMode.ToolUse;
+        _deps.Spinner.HasActiveTools = true;
     }
 
     /// <summary>上下文余量路由（M8-7）— percentLeft 阈值形态写入 footer 告警槽
@@ -517,7 +500,7 @@ public sealed class ReplBridgeDriver
     private void ApplyContextUsage(int percentLeft)
     {
         var (text, level) = FooterState.ResolveContextWarning(percentLeft);
-        _view.Footer = _view.Footer with { ContextWarning = text, ContextWarningLevel = level };
+        _deps.View.Footer = _deps.View.Footer with { ContextWarning = text, ContextWarningLevel = level };
     }
 
     /// <summary>压缩完成路由（TASK070 C6'/DSG046 — TokenUsageTracker.Reset 注释承诺的首个调用点）：
@@ -525,8 +508,8 @@ public sealed class ReplBridgeDriver
     /// 通知槽"上下文已压缩"提示（手动/自动同文案 — 压缩本身用户可感知；tracker 未注入静默容忍）。</summary>
     private void ApplyCompactCompleted(int messagesSummarized, long originalTokens, long compressedTokens, bool isAuto)
     {
-        _tokenUsageTracker?.Reset();
-        _view.Footer.Notifications?.Enqueue(
+        _deps.TokenUsageTracker?.Reset();
+        _deps.View.Footer.Notifications?.Enqueue(
             $"上下文已压缩（{messagesSummarized} 条摘要，{originalTokens:N0} → {compressedTokens:N0}）",
             NotificationPriority.High);
     }
@@ -535,16 +518,16 @@ public sealed class ReplBridgeDriver
     /// + footer 初始模式 + bypass 可用性 + 登录门禁态（footer 未登录提示真实化 — TASK060）。</summary>
     private void ApplySessionInfo(string version, string? model, string permissionMode, bool bypassAvailable, string cwd, string? vendor, bool loggedIn)
     {
-        _banner.Version = version;
-        _banner.Model = string.IsNullOrWhiteSpace(model) ? "当前模型未设置" : model;
-        _banner.Vendor = vendor ?? string.Empty;
-        _banner.Cwd = cwd;
+        _deps.Banner.Version = version;
+        _deps.Banner.Model = string.IsNullOrWhiteSpace(model) ? "当前模型未设置" : model;
+        _deps.Banner.Vendor = vendor ?? string.Empty;
+        _deps.Banner.Cwd = cwd;
         BypassAvailable = bypassAvailable;
         IsLoggedIn = loggedIn;
-        _view.Footer = _view.Footer with { LoginError = loggedIn ? null : "未登录 · 运行 /login" };
+        _deps.View.Footer = _deps.View.Footer with { LoginError = loggedIn ? null : "未登录 · 运行 /login" };
         if (PermissionModeInfo.TryFromValue(permissionMode, out var parsed))
         {
-            _view.Footer = _view.Footer with { Mode = parsed };
+            _deps.View.Footer = _deps.View.Footer with { Mode = parsed };
         }
     }
 
@@ -554,22 +537,22 @@ public sealed class ReplBridgeDriver
     public void BeginTurn()
     {
         IsBusy = true;
-        _activeSubagentGroup = null;
+        _state.ActiveSubagentGroup = null;
         CloseActiveToolGroup();
         DiscardStreamingItem();
-        _turnSegments.Clear();
-        _bufferedSegment.Clear();
-        _toolStreamingItem = null;
-        _pendingToolInfo = null;
-        _view.Footer = _view.Footer with { Busy = true };
-        _spinner.Message = string.Empty;
-        _spinner.ResetVerb();
-        _spinner.Mode = SpinnerMode.Thinking;
-        _spinner.LoadingStartMs = Environment.TickCount64;
-        _spinner.ResponseLength = 0;
-        _spinner.HasActiveTools = false;
-        _spinner.Hidden = false;
-        _spinner.LastToolInfo = null;
+        _state.TurnSegments.Clear();
+        _state.BufferedSegment.Clear();
+        _state.ToolStreamingItem = null;
+        _state.PendingToolInfo = null;
+        _deps.View.Footer = _deps.View.Footer with { Busy = true };
+        _deps.Spinner.Message = string.Empty;
+        _deps.Spinner.ResetVerb();
+        _deps.Spinner.Mode = SpinnerMode.Thinking;
+        _deps.Spinner.LoadingStartMs = Environment.TickCount64;
+        _deps.Spinner.ResponseLength = 0;
+        _deps.Spinner.HasActiveTools = false;
+        _deps.Spinner.Hidden = false;
+        _deps.Spinner.LastToolInfo = null;
     }
 
     /// <summary>结束回合：idle + spinner 复位（消息由事件驱动，interrupted 不额外追加）；子代理组定格脱离（未完成条目定格为非错误完成）；
@@ -579,60 +562,60 @@ public sealed class ReplBridgeDriver
     /// spinner Mode 复位 Thinking→Responding（修复：回合结束后思考动画续转 — Thinking 态渲染器持续 shimmer）；
     /// Hidden 置位（对齐基准：空闲非 busy 完全不渲染 spinner 行 — 不再常驻闪烁）。
     /// 中断标记（TASK066 F4）：interrupted 且 pending 未消费（工具进行中被打断）→
-    /// <c>_spinner.LastToolInfo</c> 追加"（已中断）"标记后定格；正常完成漏发 result 不标记
+    /// <c>_deps.Spinner.LastToolInfo</c> 追加"（已中断）"标记后定格；正常完成漏发 result 不标记
     /// （保持最近完成态 — 引擎侧收尾事件的宽容语义）。</summary>
     public void EndTurn(bool interrupted = false)
     {
         IsBusy = false;
-        _spinner.EndToolCountdown();
-        _activeSubagentGroup?.FinalizePending();
-        _activeSubagentGroup = null;
+        _deps.Spinner.EndToolCountdown();
+        _state.ActiveSubagentGroup?.FinalizePending();
+        _state.ActiveSubagentGroup = null;
         CloseActiveToolGroup();
         FinalizeStreamingItem();
         // TASK182 — 禁用流式时被打断/异常也可能还有攒着的正文：先落项再清账（已收到的不丢）
         FlushBufferedSegment();
         // TASK181 — 回合落幕即清段账：未发聚合消息（被打断/异常）时各段已是正文终态，不再参与折叠
-        _turnSegments.Clear();
-        _toolStreamingItem = null;
-        if (interrupted && _pendingToolInfo is { } pending)
+        _state.TurnSegments.Clear();
+        _state.ToolStreamingItem = null;
+        if (interrupted && _state.PendingToolInfo is { } pending)
         {
-            _spinner.LastToolInfo = $"{pending}（已中断）";
+            _deps.Spinner.LastToolInfo = $"{pending}（已中断）";
         }
 
-        _pendingToolInfo = null;
-        _view.Footer = _view.Footer with { Busy = false };
-        _spinner.Message = string.Empty;
-        _spinner.ResponseLength = 0;
-        _spinner.HasActiveTools = false;
-        _spinner.Hidden = true;
-        if (_spinner.Mode == SpinnerMode.Thinking)
+        _state.PendingToolInfo = null;
+        _deps.View.Footer = _deps.View.Footer with { Busy = false };
+        _deps.Spinner.Message = string.Empty;
+        _deps.Spinner.ResponseLength = 0;
+        _deps.Spinner.HasActiveTools = false;
+        _deps.Spinner.Hidden = true;
+        if (_deps.Spinner.Mode == SpinnerMode.Thinking)
         {
-            _spinner.Mode = SpinnerMode.Responding;
+            _deps.Spinner.Mode = SpinnerMode.Responding;
         }
     }
 
     /// <summary>消息插入 spinner 之前（spinner 恒为滚动区最后一项）。</summary>
     public void AddMessage(IScrollItem item) =>
-        _view.Messages.Insert(_view.Messages.Count - 1, item);
+        _deps.View.Messages.Insert(_deps.View.Messages.Count - 1, item);
 
     /// <summary>流式项原位替换为完整消息项（OnDone 路径）— 流式项位置不变（视觉无跳变），
     /// 无流式项时插入**本轮起点**而不是末尾（见 <see cref="InsertAtTurnStart"/>）。</summary>
     private void ReplaceStreamingWithFinal(IScrollItem final)
     {
-        if (_streamingItem is null) {
+        if (_state.StreamingItem is null) {
             InsertAtTurnStart(final);
             return;
         }
 
-        var index = _view.Messages.IndexOf(_streamingItem);
-        _streamingItem = null;
+        var index = _deps.View.Messages.IndexOf(_state.StreamingItem);
+        _state.StreamingItem = null;
         if (index < 0) {
             InsertAtTurnStart(final);
             return;
         }
 
-        _view.Messages.RemoveAt(index);
-        _view.Messages.Insert(index, final);
+        _deps.View.Messages.RemoveAt(index);
+        _deps.View.Messages.Insert(index, final);
     }
 
     /// <summary>TASK177 — 正文插到**本轮用户消息之后**（本轮第一条工具项之前），而不是追加到末尾。
@@ -643,7 +626,7 @@ public sealed class ReplBridgeDriver
     private void InsertAtTurnStart(IScrollItem final)
     {
         var anchor = -1;
-        var items = _view.Messages.Items;
+        var items = _deps.View.Messages.Items;
         for (var i = items.Count - 1; i >= 0; i--) {
             if (items[i] is UserMessageItem) {
                 anchor = i + 1;
@@ -651,12 +634,12 @@ public sealed class ReplBridgeDriver
             }
         }
 
-        if (anchor < 0 || anchor >= _view.Messages.Count) {
+        if (anchor < 0 || anchor >= _deps.View.Messages.Count) {
             AddMessage(final);
             return;
         }
 
-        _view.Messages.Insert(anchor, final);
+        _deps.View.Messages.Insert(anchor, final);
     }
 
     /// <summary>TASK182 — 把禁用流式期间攒下的增量落成一条正文项（工具边界 / 回合收尾调用）。
@@ -664,33 +647,33 @@ public sealed class ReplBridgeDriver
     /// 空缓冲零动作。</summary>
     private void FlushBufferedSegment()
     {
-        if (_bufferedSegment.Length == 0) {
+        if (_state.BufferedSegment.Length == 0) {
             return;
         }
 
-        var text = _bufferedSegment.ToString();
-        _bufferedSegment.Clear();
+        var text = _state.BufferedSegment.ToString();
+        _state.BufferedSegment.Clear();
         var item = new AssistantMessageItem(text);
         AddMessage(item);
-        _turnSegments.Add(item);
+        _state.TurnSegments.Add(item);
     }
 
     /// <summary>EndTurn 兜底 — 残留流式项定格（非空 → partial AssistantMessage）或移除（空 — 无正文零残留）。</summary>
     private void FinalizeStreamingItem(bool partOfTurnBody = false)
     {
-        if (_streamingItem is null) {
+        if (_state.StreamingItem is null) {
             return;
         }
 
-        if (_streamingItem.Text.Length == 0) {
+        if (_state.StreamingItem.Text.Length == 0) {
             DiscardStreamingItem();
             return;
         }
 
-        var final = new AssistantMessageItem(_streamingItem.Text);
+        var final = new AssistantMessageItem(_state.StreamingItem.Text);
         ReplaceStreamingWithFinal(final);
         if (partOfTurnBody) {
-            _turnSegments.Add(final);
+            _state.TurnSegments.Add(final);
         }
     }
 
@@ -702,33 +685,33 @@ public sealed class ReplBridgeDriver
     /// 尾段落（最后一次工具之后）此刻还在流式项里，先定格再丢弃聚合 —— 否则尾段落会丢。</summary>
     private bool FoldAggregateIntoStreamedBody()
     {
-        if (_turnSegments.Count == 0) {
+        if (_state.TurnSegments.Count == 0) {
             return false;
         }
 
         // 段被裁掉（滚动区上限裁剪/会话清空）时不能丢聚合：否则这一回合的正文彻底消失。
         // 只认"首段仍在列表里"这一条，够用且不引入第二套账。
-        if (_view.Messages.IndexOf(_turnSegments[0]) < 0) {
-            _turnSegments.Clear();
+        if (_deps.View.Messages.IndexOf(_state.TurnSegments[0]) < 0) {
+            _state.TurnSegments.Clear();
             return false;
         }
 
         FinalizeStreamingItem();
-        _turnSegments.Clear();
+        _state.TurnSegments.Clear();
         return true;
     }
 
     /// <summary>BeginTurn 防御 — 清除上一回合残留流式项（引擎漏发收尾事件时不跨回合泄漏）。</summary>
     private void DiscardStreamingItem()
     {
-        if (_streamingItem is null) {
+        if (_state.StreamingItem is null) {
             return;
         }
 
-        var index = _view.Messages.IndexOf(_streamingItem);
-        _streamingItem = null;
+        var index = _deps.View.Messages.IndexOf(_state.StreamingItem);
+        _state.StreamingItem = null;
         if (index >= 0) {
-            _view.Messages.RemoveAt(index);
+            _deps.View.Messages.RemoveAt(index);
         }
     }
 
@@ -737,30 +720,30 @@ public sealed class ReplBridgeDriver
     ///（对齐 ReplaceStreamingWithFinal 先例）。</summary>
     private void ReplaceToolStreamingWithResult(IScrollItem final)
     {
-        if (_toolStreamingItem is null) {
+        if (_state.ToolStreamingItem is null) {
             AddMessage(final);
             return;
         }
 
-        var index = _view.Messages.IndexOf(_toolStreamingItem);
-        _toolStreamingItem = null;
+        var index = _deps.View.Messages.IndexOf(_state.ToolStreamingItem);
+        _state.ToolStreamingItem = null;
         if (index < 0) {
             AddMessage(final);
             return;
         }
 
-        _view.Messages.RemoveAt(index);
-        _view.Messages.Insert(index, final);
+        _deps.View.Messages.RemoveAt(index);
+        _deps.View.Messages.Insert(index, final);
     }
 
     /// <summary>移除活动工具流式项（塌缩/聚合吸收路径 — 工具完成时尾巴退场；不在场 no-op）。</summary>
     private void RemoveToolStreamingItem()
     {
-        if (_toolStreamingItem is null) {
+        if (_state.ToolStreamingItem is null) {
             return;
         }
 
-        RemoveMessageItem(_toolStreamingItem);
-        _toolStreamingItem = null;
+        RemoveMessageItem(_state.ToolStreamingItem);
+        _state.ToolStreamingItem = null;
     }
 }

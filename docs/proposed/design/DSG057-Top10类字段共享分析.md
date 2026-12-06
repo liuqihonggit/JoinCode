@@ -196,3 +196,19 @@ Top12 复检：ReplShell 83 / Theme 71 / AppDataPaths 58 / CommandLineOptions 42
 - `ReplRenderCollaborators`：Theme/View/Spinner/Pool/Clock/InlineComposer/ViewportProbe/Composer/TokenUsage/CommandUsage/ModeReasserter/SuggestionBox 共 12 字段 → 1（`c39de6c4e`）。
 - ReplShell 字段轨迹：150 → 83（PR893）→ 72（本轮）；剩余为构造注入的引擎/驱动器/输出/转录/权限等非空协作对象，需方法级拆分（第二优先、另行立项）。
 - 验证：NativeTui 3447/3447；全仓 16 域编译通过。
+
+
+## 13. 第五轮实施记录（2026-12-06 — ReplShell 方法级迁移）
+
+按用户指令「把方法迁移到对应的类上面」，把 ReplShell 六个 partial 的行为迁入独立嵌套控制器（持有宿主引用，状态零暴露）：
+
+| 源文件 | 方法数 | 迁入 | Commit |
+|---|---|---|---|
+| ReplShell.Mouse.cs | 8 | MouseController | `c386a11e6` |
+| ReplShell.Render.cs | 9 | RenderController | `3e9942bbb` |
+| ReplShell.Input.cs | 12 | InputController | `e68658267` |
+| ReplShell.Dialogs.cs | 24 | DialogController | `2af453ca7` + `a3e70cadd` |
+| ReplShell.Interactions.cs | 37 | InteractionController | `919f83980` |
+| ReplShell Vim 组 | 6 | VimController（新文件 ReplShell.Vim.cs） | `c8cbfb460` |
+
+共 96 个方法迁出 ReplShell 主类；ReplShell.cs 仅保留主循环/生命周期编排及转发。验证：NativeTui 3447/3447；全仓 16 域编译通过。

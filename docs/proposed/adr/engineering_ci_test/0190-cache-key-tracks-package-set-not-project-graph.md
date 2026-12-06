@@ -73,7 +73,28 @@ restore-keys: |
 - 负面：**切换那一轮必然全量 miss**（key 变了）。这是一次性成本，合并后 main 的 push run 写好 v2 缓存后即消失。本 PR 自身的墙钟不能用来验收，要看它之后的第一个 PR。
 - 负面：真正变更包版本的那一次 PR 会多走一次网络下载（几十秒），换取其余所有 PR 的稳定命中。
 
-## 未做（已知上限）
+## 实测（run 47697176384，PR #892 的首次 run）
+
+这是 v2 key 的**第一轮**，因此仍然全量 miss（Windows 侧还要写一次缓存）。即便如此：
+
+| 指标 | 1592（#891，改 1 个 csproj） | 本 PR 首跑 |
+|---|---|---|
+| 墙钟 | 425s | **354s**（−71s） |
+| 机时 | 48.5m | **42.9m**（−5.6m） |
+| `Tool Nodes` 总时长 | 209s | **133s** |
+| ↳ 其 post 步骤 | 77s | **18s** |
+| `Module order (CLI)` post | 62s | **11s** |
+| `Unit - apps-tools` post | 2s | 1s |
+
+对照同期未受本改动影响的 run：1589（#888）482s / 49.1m、1591（#890）443s / 42.4m。
+
+**为什么首跑还有 18s / 60s 的 post**：`build` job 在 ubuntu，写的是 `nuget-v2-Linux-*`；Windows 侧另有一个 key。第一个结束的 Windows job（`Unit - gui-host`）承担了那次写入，花了 60s，其余 Windows job 才降到 11~18s。这说明**写入成本是 per-OS 一份、per-key 一次**，不是 per-job 一次——这正是"缓存命中有多值钱"的另一面。
+
+### 待验证的稳态
+
+key 已写好，下一个不碰 `Directory.Build.*` / `global.json` / `nuget.config` 的 PR 应当是命中态：预期 `Post Run setup-test-env` 全部回到 2~5s，墙钟 ~290s 量级（354s 减去 gui-host 那 60s 与其余 post 的十几秒）。若第二次 run 仍出现 >20s 的 post，说明还有没识别出来的 key 抖动源。
+
+
 
 即便 key 稳定，**一旦真的 miss，仍然是 20 个 job 各上传一次**。彻底做法是把读与写拆开：
 

@@ -23,7 +23,7 @@ public sealed class AgentBaseContractChangeTests {
         await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("IFoo 接口签名变更");
-        agent.ContractChangeNotifications = queue;
+        agent.Ports.ContractChangeNotifications = queue;
 
         await agent.ExecuteAsync();
 
@@ -41,7 +41,7 @@ public sealed class AgentBaseContractChangeTests {
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("变更1: IFoo");
         queue.Enqueue("变更2: IBar");
-        agent.ContractChangeNotifications = queue;
+        agent.Ports.ContractChangeNotifications = queue;
 
         await agent.ExecuteAsync();
 
@@ -57,7 +57,7 @@ public sealed class AgentBaseContractChangeTests {
 
         var options = new SubAgentOptions { MaxIterations = 1, InitialMessageList = initialMessages };
         await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
-        agent.ContractChangeNotifications = new ConcurrentQueue<string>();
+        agent.Ports.ContractChangeNotifications = new ConcurrentQueue<string>();
 
         await agent.ExecuteAsync();
 
@@ -84,7 +84,7 @@ public sealed class AgentBaseContractChangeTests {
         await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("变更内容");
-        agent.ContractChangeNotifications = queue;
+        agent.Ports.ContractChangeNotifications = queue;
 
         await agent.ExecuteAsync();
 
@@ -102,7 +102,7 @@ public sealed class AgentBaseContractChangeTests {
 
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("任务进行中");
-        agent.ContractChangeNotifications = queue;
+        agent.Ports.ContractChangeNotifications = queue;
 
         var mail = new DeferredMail {
             To = agent.ObjectId.UniqueId,
@@ -116,7 +116,7 @@ public sealed class AgentBaseContractChangeTests {
         var mailMock = new Mock<IDeferredMailService>();
         mailMock.Setup(x => x.TickTurns(It.IsAny<string>())).Returns(new List<DeferredMail> { mail }.AsReadOnly());
         mailMock.Setup(x => x.FlushOnTaskEnd(It.IsAny<string>(), It.IsAny<MailMarker?>())).Returns(Array.Empty<DeferredMail>().AsReadOnly());
-        agent.DeferredMailService = mailMock.Object;
+        agent.Ports.DeferredMailService = mailMock.Object;
 
         await agent.ExecuteAsync();
 
@@ -154,7 +154,7 @@ public sealed class AgentBaseContractChangeTests {
         var mailMock = new Mock<IDeferredMailService>();
         mailMock.Setup(x => x.FlushOnTaskEnd(It.IsAny<string>(), It.IsAny<MailMarker?>())).Returns(new List<DeferredMail> { mail }.AsReadOnly());
         mailMock.Setup(x => x.TickTurns(It.IsAny<string>())).Returns(Array.Empty<DeferredMail>().AsReadOnly());
-        agent.DeferredMailService = mailMock.Object;
+        agent.Ports.DeferredMailService = mailMock.Object;
 
         await agent.ExecuteAsync();
 
@@ -172,7 +172,7 @@ public sealed class AgentBaseContractChangeTests {
 
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("IFoo 变更");
-        agent.ContractChangeNotifications = queue;
+        agent.Ports.ContractChangeNotifications = queue;
 
         var immatured = new DeferredMail {
             To = agent.ObjectId.UniqueId,
@@ -186,7 +186,7 @@ public sealed class AgentBaseContractChangeTests {
         var mailMock = new Mock<IDeferredMailService>();
         mailMock.Setup(x => x.TickTurns(It.IsAny<string>())).Returns(Array.Empty<DeferredMail>().AsReadOnly());
         mailMock.Setup(x => x.FlushOnTaskEnd(It.IsAny<string>(), It.IsAny<MailMarker?>())).Returns(new List<DeferredMail> { immatured }.AsReadOnly());
-        agent.DeferredMailService = mailMock.Object;
+        agent.Ports.DeferredMailService = mailMock.Object;
 
         await agent.ExecuteAsync();
 

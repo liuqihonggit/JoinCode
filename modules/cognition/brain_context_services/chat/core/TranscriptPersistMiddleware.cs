@@ -50,9 +50,9 @@ public sealed partial class TranscriptPersistMiddleware : ServiceEntity, IChatMi
         // TASK135 A1 — 查询身份同样在进入时快照：旁路按查询分文件，同一会话的并行查询不互删。
         var queryId = context.QueryId ?? ChatQueryScope.CurrentOrNull?.QueryId;
 
-        // Bug 19 根因 A 修复：startCount 必须基于含系统提示词的快照计数，与 GetMessageListAsync 索引空间一致
+        // 回合开始基线按「排除 System 后的对话消息数」记录 — 回合中动态 System 注入不会让差量索引错位。
         var startSnapshot = await _contextManager.GetMessageListAsync(ct).ConfigureAwait(false);
-        var startCount = startSnapshot.Count;
+        var startCount = TranscriptDeltaBuilder.ConversationCount(startSnapshot);
 
         // ADR 0166 — 流式旁路：只在能落盘的场合累积（dry run / worker / 无服务一律不写）
         var streaming = ShouldPersist(context) ? new StringBuilder() : null;
@@ -80,32 +80,8 @@ public sealed partial class TranscriptPersistMiddleware : ServiceEntity, IChatMi
             yield break;
 
         var snapshot = await _contextManager.GetMessageListAsync(ct).ConfigureAwait(false);
-        if (snapshot.Count <= startCount) {
-            // 正常结束但本轮没有新增消息（空回合）— 旁路也要清，否则残留会被下次加载收编成幽灵消息
-            await ClearStreamingSafeAsync(sessionId, queryId, ct).ConfigureAwait(false);
-            yield break;
-        }
-
-        var entries = new List<TranscriptEntry>(snapshot.Count - startCount);
-        for (var i = startCount; i < snapshot.Count; i++) {
-            var message = snapshot[i];
-            // Bug 19 根因 B 修复：空 content 的 assistant 消息（工具调用轮次）仍写入 transcript，
-            // 用占位文本避免恢复时丢失 assistant 轮次（否则 messages 数组只有 user 没有 assistant）
-            var content = message.Content;
-            if (string.IsNullOrEmpty(content) && string.Equals(message.Role.ToValue(), "assistant", StringComparison.OrdinalIgnoreCase))
-                content = "(tool call)";
-            if (string.IsNullOrEmpty(content))
-                continue;
-            entries.Add(new TranscriptEntry {
-                Role = message.Role.ToValue(),
-                Content = content,
-                Timestamp = DateTime.UtcNow,
-                ModelId = context.FinalModelId,
-                // TASK135 A2 — 归属本回合查询并带上会话内提交序号：并发落盘乱序时读端按 TurnSeq 还原提问顺序
-                QueryId = queryId,
-                TurnSeq = context.ConversationTurn,
-            });
-        }
+        // 差量按「排除 System 后的对话消息」切分（TranscriptDeltaBuilder 单一实现），避免动态 System 插入导致索引错位。
+        var entries = TranscriptDeltaBuilder.Build(snapshot, startCount, context.FinalModelId, queryId, context.ConversationTurn);
 
         if (entries.Count == 0) {
             await ClearStreamingSafeAsync(sessionId, queryId, ct).ConfigureAwait(false);

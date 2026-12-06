@@ -919,9 +919,9 @@ public sealed class SessionControllerTests {
         _ = new SessionController(
             CreateMockChatService(Array.Empty<ChatStreamEvent>()), consumer, new TurnDiffService(), "test-session", mainAgent: agent);
 
-        agent.RetryNotifier.Should().NotBeNull("主代理路径构造期应绑定 RetryNotifier");
-        Assert.NotNull(agent.RetryNotifier);
-        agent.RetryNotifier(new QueryRetryNotification("连接超时", 1, 3, 1000));
+        agent.Ports.RetryNotifier.Should().NotBeNull("主代理路径构造期应绑定 RetryNotifier");
+        Assert.NotNull(agent.Ports.RetryNotifier);
+        agent.Ports.RetryNotifier(new QueryRetryNotification("连接超时", 1, 3, 1000));
 
         var retry = Assert.Single(consumer.Retries);
         Assert.Equal(("连接超时", 1, 3, 1000), retry);

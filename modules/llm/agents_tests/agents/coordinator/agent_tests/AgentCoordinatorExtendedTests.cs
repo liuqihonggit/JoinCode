@@ -317,7 +317,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
         await using var agent = new AgentBase("Task", null, _queryEngineMock.Object, null);
         var agentId = agent.ObjectId.UniqueId;
         var message = new AgentMsg { FromAgentId = "sender", ToAgentId = agentId, MessageType = "text", Content = "Hello" };
-        agent.State = TaskExecutionStatus.Running;
+        agent.Status = TaskExecutionStatus.Running;
 
         _lifecycleManagerMock.Setup(x => x.GetAgentAsync(agentId, default)).ReturnsAsync(agent);
         _messageBrokerMock.Setup(x => x.SendAsync(agentId, message, default)).ReturnsAsync(true);
@@ -389,7 +389,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
         // Arrange
         await using var agent = new AgentBase("Task", null, _queryEngineMock.Object, null);
         var agentId = agent.ObjectId.UniqueId;
-        agent.State = TaskExecutionStatus.Running;
+        agent.Status = TaskExecutionStatus.Running;
 
         _lifecycleManagerMock.Setup(x => x.GetAgentAsync(agentId, default)).ReturnsAsync(agent);
         _lifecycleManagerMock.Setup(x => x.CancelAgentAsync(agentId, default)).ReturnsAsync(true);

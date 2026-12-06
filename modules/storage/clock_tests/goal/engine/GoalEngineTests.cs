@@ -405,8 +405,8 @@ public sealed class GoalEngineTests {
                 .Where(a => a.Role == AgentRole.Coordinator)
                 .ToList();
             Assert.NotEmpty(allMainAgents);
-            Assert.NotNull(allMainAgents[0].DeferredMailService);
-            Assert.Same(deferredMailService.Object, allMainAgents[0].DeferredMailService);
+            Assert.NotNull(allMainAgents[0].Ports.DeferredMailService);
+            Assert.Same(deferredMailService.Object, allMainAgents[0].Ports.DeferredMailService);
         } finally {
             await SafeDisposeAsync(engine).ConfigureAwait(true);
         }

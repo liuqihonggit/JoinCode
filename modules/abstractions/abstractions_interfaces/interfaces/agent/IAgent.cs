@@ -23,10 +23,8 @@ public interface IAgent : IAsyncDisposable {
 
     /// <summary>获取任务描述。</summary>
     string Task { get; }
-    /// <summary>获取或设置任务执行状态（内部执行跟踪）。</summary>
+    /// <summary>获取或设置任务执行状态（唯一状态源；原 State 别名已收敛）。</summary>
     TaskExecutionStatus Status { get; set; }
-    /// <summary>获取或设置任务执行状态（外部协调器跟踪，与 Status 独立维护）。</summary>
-    TaskExecutionStatus State { get; set; }
     /// <summary>获取或设置开始时间。</summary>
     DateTime? StartedAt { get; set; }
     /// <summary>获取或设置完成时间。</summary>
@@ -42,16 +40,10 @@ public interface IAgent : IAsyncDisposable {
     SubAgentOptions Options { get; }
     /// <summary>获取子代理上下文。</summary>
     SubAgentContext? Context { get; }
+    /// <summary>获取运行时端口（输入转发 / 延迟邮件 / 输出通道 / 契约通知 / 重试与轮内注入回调）。</summary>
+    AgentRuntimePorts Ports { get; }
     /// <summary>添加上下文信息。</summary>
     void AddContext(string context);
-    /// <summary>获取或设置用户输入转发队列。</summary>
-    IAgentInputForwardQueue? InputForwardQueue { get; set; }
-    /// <summary>获取或设置输出 channel 管理器。</summary>
-    IAgentOutputChannelManager? OutputChannelManager { get; set; }
-    /// <summary>获取或设置延迟邮件服务。</summary>
-    IDeferredMailService? DeferredMailService { get; set; }
-    /// <summary>获取或设置契约变更通知队列。</summary>
-    ConcurrentQueue<string> ContractChangeNotifications { get; set; }
 
     /// <summary>异步执行任务并返回结果。</summary>
     /// <param name="cancellationToken">取消令牌。</param>

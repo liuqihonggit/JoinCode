@@ -987,7 +987,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
         // main agent 不走 ForkSpawnMiddleware, 需在此显式注入; Agent 空闲时立即读取邮件
         var deferredMailService = _serviceProvider.GetService<JoinCode.Abstractions.Interfaces.IDeferredMailService>();
         if (deferredMailService is not null) {
-            mainAgent.DeferredMailService = deferredMailService;
+            mainAgent.Ports.DeferredMailService = deferredMailService;
         }
 
         var spawnPipeline = _serviceProvider.GetService<Infrastructure.Pipeline.MiddlewarePipeline<Core.Agents.UnifiedSpawnContext>>();

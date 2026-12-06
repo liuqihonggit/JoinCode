@@ -65,10 +65,12 @@
   2. 重跑仍失败 → 判定真红，退出码 1，附两次证据；
   3. 重跑通过 → 输出 `[FLAKY] ... 建议治理该测试或标记 Category=Flaky` 警告，退出码 0。
      `build` 模式不重试（编译错误确定性）；`SHARD_RETRY=0` 可关闭重试做裸跑对比。
-- 配套验收：`Test-CiShardRetry.ps1` 用 fake dotnet 覆盖四场景（确定通过 / 真失败 /
-  首次失败二次通过 / 关闭重试），断言退出码与证据输出，已注册进 `Run-Acceptance.ps1` 默认套件。
-- 覆盖范围：`ci-test-shards.sh` 只用于 Linux 多项目 job（含本次出问题的 apps-tools）；
-  Windows 路径是 workflow 内联的单项目 `dotnet test`（如 gui-host），flaky 面小，暂不套重试。
+- 配套验收：`Test-CiShardRetry.ps1` 用 fake dotnet 覆盖五场景（确定通过 / 真失败 /
+  首次失败二次通过 / 关闭重试 / `parallelism=1` 串行），断言退出码与证据输出，
+  已注册进 `Run-Acceptance.ps1` 默认套件。
+- 覆盖范围（2026-12-06 全覆盖）：Linux 与 Windows 的 `unit-tests` job **都走** `ci-test-shards.sh`，
+  仅并发度不同（Linux 4 / Windows 1 保持串行以避开进程争节点）。此前 Windows 是 workflow
+  内联的 `dotnet test` 循环、不享受重试，是覆盖盲区；现已统一，两种 OS 的 flaky 都能自证。
 - 定位 flaky 根因仍优先于重试：`--filter "Category!=Flaky"` 已由 CI 使用，治理方向是
   把墙钟断言改确定性（见 PR #883），重试只是兜底 + 留证据，不是替代治理。
 

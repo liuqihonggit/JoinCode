@@ -90,7 +90,8 @@ function Invoke-ShardCase {
     param(
         [string]$Mode,
         [string]$Retry,
-        [string]$CaseId
+        [string]$CaseId,
+        [int]$Parallelism = 2
     )
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $stateFile = Join-Path $runDir "$CaseId.state"
@@ -103,7 +104,7 @@ function Invoke-ShardCase {
     $outFile = Join-Path $runDir "$CaseId.out"
     $errFile = Join-Path $runDir "$CaseId.err"
     try {
-        bash $shardScript proj 2 "Fake.Tests.csproj" >$outFile 2>$errFile
+        bash $shardScript proj $Parallelism "Fake.Tests.csproj" >$outFile 2>$errFile
         $exitCode = $LASTEXITCODE
     } catch {
         $exitCode = 99
@@ -153,5 +154,13 @@ Write-CaseResult "CI-RETRY-FLAKY" ($r3.ExitCode -eq 0 -and $flakyMarked -and $ev
 $r4 = Invoke-ShardCase -Mode "flaky" -Retry "0" -CaseId "flaky-noretry"
 Write-CaseResult "CI-RETRY-DISABLED" ($r4.ExitCode -eq 1) `
     $r4.Elapsed "exit=$($r4.ExitCode)"
+
+# 场景 5：parallelism=1（Windows CI job 将用的串行模式）—— 证明 flaky 重试在串行下同样成立。
+# Windows runner 的 shell:bash 即 Git Bash，上面四场景已在此环境实跑；本 CASE 锁定
+# Windows 实际传入的 parallelism=1 组合，避免"2 路能跑就假设 1 路也行"的想当然。
+$r5 = Invoke-ShardCase -Mode "flaky" -Retry "1" -CaseId "flaky-p1" -Parallelism 1
+$flakyMarked5 = $r5.Out -match "\[FLAKY\]" -or $r5.Err -match "\[FLAKY\]"
+Write-CaseResult "CI-RETRY-SERIAL-P1" ($r5.ExitCode -eq 0 -and $flakyMarked5) `
+    $r5.Elapsed "exit=$($r5.ExitCode),flaky=$flakyMarked5"
 
 if ($script:AcceptanceFailures -gt 0) { exit 1 }

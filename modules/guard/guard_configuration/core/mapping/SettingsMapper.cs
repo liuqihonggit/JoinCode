@@ -24,6 +24,9 @@ public sealed partial class SettingsMapper : ServiceEntity {
     public WorkflowConfig ToWorkflowConfig(SettingsJson? settings) {
         var config = new WorkflowConfig();
 
+        // 归档目录名是用户偏好: 在装配最早处生效，避免各模块在静态初始化时锁死默认值。
+        TrashDirectoryCatalog.Configure(settings?.Current?.TrashDir);
+
         config = ApplyProviderSettings(config, settings);
         config = ApplySandboxSettings(config, settings);
         config = ApplyWorktreeSettings(config, settings);

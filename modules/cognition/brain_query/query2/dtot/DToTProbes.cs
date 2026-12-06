@@ -394,7 +394,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
         || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
         || path.Contains($"{Path.DirectorySeparatorChar}artifacts{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
         || path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
-        || path.Contains($"{Path.DirectorySeparatorChar}.xxx{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
+        || path.Contains($"{Path.DirectorySeparatorChar}{TrashDirectoryCatalog.Name}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsTestPath(string path) =>
         path.Contains("_tests", StringComparison.OrdinalIgnoreCase)

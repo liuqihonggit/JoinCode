@@ -454,7 +454,7 @@ internal static class SearchCommands {
     /// </summary>
     private static readonly FrozenSet<string> IgnoredDirectories = new[] {
         ".git", ".vs", ".vscode", ".idea", "node_modules", "bin", "obj", "artifacts",
-        "packages", "dist", "build", "target", "__pycache__", ".workbuddy", ".xxx"
+        "packages", "dist", "build", "target", "__pycache__", ".workbuddy"
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     private static IEnumerable<string> WalkFiles(string root, string[]? includeExtensions) {
@@ -475,7 +475,7 @@ internal static class SearchCommands {
             }
             foreach (var child in children) {
                 var name = Path.GetFileName(child);
-                if (IgnoredDirectories.Contains(name)) continue;
+                if (IgnoredDirectories.Contains(name) || TrashDirectoryCatalog.IsTrashSegment(name)) continue;
                 if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0) continue;
                 pending.Push(child);
             }

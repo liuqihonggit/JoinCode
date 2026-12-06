@@ -2,12 +2,11 @@ namespace Core.Agents;
 
 /// <summary>
 /// 子智能体输出截断器 — L3 落盘指针兜底
-/// <para>当子智能体输出超过主智能体剩余预算时，完整落盘到 .xxx/subagent/，只返回指针+概要（不半截）。</para>
+/// <para>当子智能体输出超过主智能体剩余预算时，完整落盘到归档目录的 subagent/ 子目录（目录名由用户配置，见 TrashDirectoryCatalog），只返回指针+概要（不半截）。</para>
 /// <para>对齐 openCode Truncate.output，但去掉半截预览，只给指针，要看就 read 全文。</para>
 /// </summary>
 public sealed partial class SubAgentOutputTruncator : ServiceEntity {
     private const int CharsPerToken = 4;
-    private const string ArchiveSubdir = ".xxx";
     private const string ArchiveLeaf = "subagent";
 
     private readonly ILogger<SubAgentOutputTruncator> _logger;
@@ -19,11 +18,11 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
     /// </summary>
     /// <param name="fs">文件系统抽象</param>
     /// <param name="logger">日志记录器</param>
-    /// <param name="archiveDir">存档目录（可选，默认 .xxx/subagent）</param>
+    /// <param name="archiveDir">存档目录（可选，默认「归档目录/subagent」）</param>
     public SubAgentOutputTruncator(IFileSystem fs, ILogger<SubAgentOutputTruncator> logger, string? archiveDir = null) {
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));
         _logger = logger;
-        _archiveDir = archiveDir ?? Path.Combine(_fs.GetCurrentDirectory(), ArchiveSubdir, ArchiveLeaf);
+        _archiveDir = archiveDir ?? Path.Combine(_fs.GetCurrentDirectory(), TrashDirectoryCatalog.Name, ArchiveLeaf);
     }
 
     /// <summary>

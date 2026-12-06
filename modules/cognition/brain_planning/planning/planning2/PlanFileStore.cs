@@ -32,7 +32,7 @@ internal sealed class PlanFileStore {
         var fileName = Path.GetFileNameWithoutExtension(filePath);
         var ext = Path.GetExtension(filePath);
         var ts = timestamp.ToString("yyyyMMddHHmmss");
-        return Path.Combine(dir, ".x", $"{fileName}{ext}.{ts}.del");
+        return Path.Combine(TrashDirectoryCatalog.ResolveIn(dir), $"{fileName}{ext}.{ts}.del");
     }
 
     /// <summary>将 Plan 格式化为 Markdown</summary>

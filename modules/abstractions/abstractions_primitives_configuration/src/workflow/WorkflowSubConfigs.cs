@@ -116,9 +116,11 @@ public sealed record SubAgentSummaryConfig {
 /// </summary>
 public sealed record SubAgentArchiveConfig {
     /// <summary>
-    /// 落盘目录（相对路径，基于当前工作目录）
+    /// 归档目录下的叶子子目录名。完整路径 = 归档根（TrashDirectoryCatalog，名字由用户配置） + 本值，
+    /// 由消费方通过 TrashDirectoryCatalog.ResolveIn 解析 — 本工程不依赖 TrashDirectoryCatalog，
+    /// 因此这里只存叶子名，避免把归档根名字写死。
     /// </summary>
-    public string Dir { get; init; } = Path.Combine(".xxx", "subagent");
+    public string Dir { get; init; } = "subagent";
 
     /// <summary>
     /// 落盘文件保留天数（学 openCode 7天）

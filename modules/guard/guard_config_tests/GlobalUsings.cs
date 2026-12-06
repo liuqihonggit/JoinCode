@@ -1,3 +1,4 @@
+global using JoinCode.Abstractions.Constants;
 global using System.Diagnostics.CodeAnalysis;
 global using Guard.Configuration.Security;
 global using JoinCode.Abstractions.Utils.Diagnostics;

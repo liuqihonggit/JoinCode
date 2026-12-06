@@ -207,20 +207,20 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             case PermissionMode.Auto:
             var rejection = handler is not null
                 ? handler.BuildRejectionMessage(riskContext)
-                : $"文件删除操作已被阻止（{deleteInfo.SourceDescription}）。请使用 Shell 工具将文件移动到 .xxx/ 目录";
+                : $"文件删除操作已被阻止（{deleteInfo.SourceDescription}）。请使用 Shell 工具将文件移动到 {TrashDirectoryCatalog.Name}/ 目录";
             context.Result = ToolPermissionCheckResult.Rejected(rejection);
             break;
 
             case PermissionMode.Ask:
             var confirmation = handler is not null
                 ? handler.BuildConfirmationMessage(riskContext)
-                : $"工具 '{context.ToolName}' 请求删除文件（{deleteInfo.SourceDescription}）。建议移动到 .xxx/ 目录。是否允许删除？";
+                : $"工具 '{context.ToolName}' 请求删除文件（{deleteInfo.SourceDescription}）。建议移动到 {TrashDirectoryCatalog.Name}/ 目录。是否允许删除？";
             context.Result = ToolPermissionCheckResult.PendingConfirmation(confirmation);
             break;
 
             case PermissionMode.Plan:
             context.Result = ToolPermissionCheckResult.Rejected(
-                $"Plan 模式下禁止文件删除操作（{deleteInfo.SourceDescription}）。请使用 Shell 工具将文件移动到 .xxx/ 目录");
+                $"Plan 模式下禁止文件删除操作（{deleteInfo.SourceDescription}）。请使用 Shell 工具将文件移动到 {TrashDirectoryCatalog.Name}/ 目录");
             break;
 
             case PermissionMode.Unattended:

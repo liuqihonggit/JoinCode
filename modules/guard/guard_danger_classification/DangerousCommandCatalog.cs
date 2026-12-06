@@ -85,7 +85,7 @@ public static partial class DangerousCommandCatalog {
     /// 分级原则:
     ///   Forbidden = 整盘/系统级不可逆操作（AI 永远拒绝）
     ///   Critical = 极危险不可逆操作（需显式确认，不可批量批准）
-    ///   Dangerous = 危险可引导操作（需确认，引导移动到 .xxx/）
+    ///   Dangerous = 危险可引导操作（需确认，引导移动到归档目录）
     /// </summary>
     public static readonly FrozenDictionary<string, CommandEntry> Commands = BuildCommands();
 

@@ -5,6 +5,7 @@ namespace Abs.Tests.Constants;
 /// 单数据源+委托消费:本测试验证 catalog 自身正确性,各消费方(HotFileDetector/MarkdownWalker/FileFilter/SessionInitStep/CodeIndexExcludedDirCatalog)直接引用 catalog 属性,委托正确性由编译期保证
 /// </summary>
 [Trait("Category", "Deterministic")]
+[Collection("TrashDirectoryGlobalState")]
 public sealed class ExcludedDirectoryCatalogTests {
     #region 核心集 CodeIndexExcluded
 
@@ -14,7 +15,7 @@ public sealed class ExcludedDirectoryCatalogTests {
         ExcludedDirectoryCatalog.CodeIndexExcluded.Should().Contain("bin");
         ExcludedDirectoryCatalog.CodeIndexExcluded.Should().Contain("obj");
         ExcludedDirectoryCatalog.CodeIndexExcluded.Should().Contain(".git");
-        ExcludedDirectoryCatalog.CodeIndexExcluded.Should().Contain(".x");
+        ExcludedDirectoryCatalog.CodeIndexExcluded.Should().Contain(TrashDirectoryCatalog.DefaultName);
     }
 
     [Fact]
@@ -33,7 +34,7 @@ public sealed class ExcludedDirectoryCatalogTests {
     public void SearchExcluded_ContainsExpected7Dirs() {
         ExcludedDirectoryCatalog.SearchExcluded.Should().HaveCount(7);
         // 核心 4 个
-        ExcludedDirectoryCatalog.SearchExcluded.Should().Contain("bin").And.Contain("obj").And.Contain(".git").And.Contain(".x");
+        ExcludedDirectoryCatalog.SearchExcluded.Should().Contain("bin").And.Contain("obj").And.Contain(".git").And.Contain(TrashDirectoryCatalog.DefaultName);
         // 扩展 3 个
         ExcludedDirectoryCatalog.SearchExcluded.Should().Contain(".vs").And.Contain(".idea").And.Contain("node_modules");
     }
@@ -55,7 +56,7 @@ public sealed class ExcludedDirectoryCatalogTests {
         ExcludedDirectoryCatalog.HotFileExcluded.Should().HaveCount(17);
         // 核心 4 + 搜索 3 + 热文件 10
         ExcludedDirectoryCatalog.HotFileExcluded.Should()
-            .Contain("bin").And.Contain("obj").And.Contain(".git").And.Contain(".x")
+            .Contain("bin").And.Contain("obj").And.Contain(".git").And.Contain(TrashDirectoryCatalog.DefaultName)
             .And.Contain(".vs").And.Contain(".idea").And.Contain("node_modules")
             .And.Contain(".vscode").And.Contain(".svn").And.Contain("__pycache__")
             .And.Contain(".gradle").And.Contain("build").And.Contain("dist")
@@ -79,7 +80,7 @@ public sealed class ExcludedDirectoryCatalogTests {
         ExcludedDirectoryCatalog.MarkdownWalkExcluded.Should().HaveCount(13);
         // 核心 4 + Markdown 9
         ExcludedDirectoryCatalog.MarkdownWalkExcluded.Should()
-            .Contain("bin").And.Contain("obj").And.Contain(".git").And.Contain(".x")
+            .Contain("bin").And.Contain("obj").And.Contain(".git").And.Contain(TrashDirectoryCatalog.DefaultName)
             .And.Contain(".svn").And.Contain(".hg").And.Contain("node_modules")
             .And.Contain(".vs").And.Contain(".vscode").And.Contain(".idea")
             .And.Contain("dist").And.Contain("build").And.Contain("out");
@@ -98,12 +99,12 @@ public sealed class ExcludedDirectoryCatalogTests {
     #region 审计集 AuditExcluded
 
     [Fact]
-    public void AuditExcluded_ContainsExpected9Dirs() {
-        ExcludedDirectoryCatalog.AuditExcluded.Should().HaveCount(9);
-        // 核心 4 + 审计 5
+    public void AuditExcluded_ContainsExpected8Dirs() {
+        ExcludedDirectoryCatalog.AuditExcluded.Should().HaveCount(8);
+        // 核心 4(含归档目录) + 审计 4
         ExcludedDirectoryCatalog.AuditExcluded.Should()
-            .Contain("bin").And.Contain("obj").And.Contain(".git").And.Contain(".x")
-            .And.Contain(".xxx").And.Contain(".vs").And.Contain("artifacts")
+            .Contain("bin").And.Contain("obj").And.Contain(".git").And.Contain(TrashDirectoryCatalog.DefaultName)
+            .And.Contain(".vs").And.Contain("artifacts")
             .And.Contain("node_modules").And.Contain(".nuget");
     }
 
@@ -148,7 +149,7 @@ public sealed class ExcludedDirectoryCatalogTests {
     [InlineData("src/bin/output.dll", true)]
     [InlineData("src/obj/temp.cs", true)]
     [InlineData("src/.git/config", true)]
-    [InlineData("src/.x/old.cs", true)]
+    [InlineData("src/" + TrashDirectoryCatalog.DefaultName + "/old.cs", true)]
     [InlineData("src/core/service.cs", false)]
     [InlineData("src/lib/utils.cs", false)]
     [InlineData("service.cs", false)]
@@ -178,7 +179,7 @@ public sealed class ExcludedDirectoryCatalogTests {
         ExcludedDirectoryCatalog.IsInExcludedDirectory("bin").Should().BeTrue();
         ExcludedDirectoryCatalog.IsInExcludedDirectory("obj").Should().BeTrue();
         ExcludedDirectoryCatalog.IsInExcludedDirectory(".git").Should().BeTrue();
-        ExcludedDirectoryCatalog.IsInExcludedDirectory(".x").Should().BeTrue();
+        ExcludedDirectoryCatalog.IsInExcludedDirectory(TrashDirectoryCatalog.DefaultName).Should().BeTrue();
     }
 
     #endregion

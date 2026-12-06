@@ -314,6 +314,14 @@ public sealed partial class CurrentSettings {
     public int? CleanupPeriodDays { get; init; }
 
     /// <summary>
+    /// 归档（回收）目录名 — 删除类操作把目标移动到同级此目录而非直接删除。
+    /// 只接受纯目录名（不含路径分隔符）；留空/非法值回落到 <see cref="JoinCode.Abstractions.Constants.TrashDirectoryCatalog.DefaultName"/>。
+    /// </summary>
+    [JsonPropertyName("trashDir")]
+    [SettingsProperty(SettingsMergeStrategy.Override)]
+    public string? TrashDir { get; init; }
+
+    /// <summary>
     /// 可用模型列表 — 对齐 TS 版 availableModels
     /// </summary>
     [JsonPropertyName("availableModels")]

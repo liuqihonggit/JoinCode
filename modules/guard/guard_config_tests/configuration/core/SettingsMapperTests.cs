@@ -83,6 +83,33 @@ public class SettingsMapperTests {
         config.Language.Should().BeNull();
     }
 
+    [Fact]
+    public void Given_trashDir已配置_When_ToWorkflowConfig_Then_归档目录名取用户配置() {
+        try {
+            var settings = new SettingsJson { Current = new CurrentSettings { TrashDir = "my-trash" } };
+
+            _ = _mapper.ToWorkflowConfig(settings);
+
+            TrashDirectoryCatalog.Name.Should().Be("my-trash");
+        } finally {
+            TrashDirectoryCatalog.Configure(null);
+        }
+    }
+
+    [Fact]
+    public void Given_trashDir未配置_When_ToWorkflowConfig_Then_归档目录名回落到默认值() {
+        try {
+            TrashDirectoryCatalog.Configure("stale-from-previous-run");
+            var settings = new SettingsJson { Current = new CurrentSettings { TrashDir = null } };
+
+            _ = _mapper.ToWorkflowConfig(settings);
+
+            TrashDirectoryCatalog.Name.Should().Be(TrashDirectoryCatalog.DefaultName);
+        } finally {
+            TrashDirectoryCatalog.Configure(null);
+        }
+    }
+
     #endregion
 
     #region 场景2: 环境变量覆盖

@@ -151,6 +151,7 @@
     <Project Path="../../modules/guard/guard_security/Guard.Security.csproj" />
     <Project Path="../../modules/guard/guard_hooks/Guard.Hooks.csproj" />
     <Project Path="../../modules/guard/guard_config_tests/Guard.Config.Tests.csproj" />
+    <Project Path="../../modules/guard/guard_config_fastrunner/Guard.Config.FastRunner.csproj" />
     <Project Path="../../modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj" />
     <Project Path="../../modules/guard/guard_security_tests/Guard.Security.Tests.csproj" />
     <Project Path="../../modules/storage/vault/Vault.csproj" />

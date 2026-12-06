@@ -43,7 +43,7 @@ public sealed partial class ReplShell
             _inputState.Selection.Clear();
         }
 
-        _modeReasserter.MarkInputReceived(Environment.TickCount64);
+        _collab.ModeReasserter.MarkInputReceived(Environment.TickCount64);
         var textBefore = _inputState.Input.Text;
         HandleKeyPress(key);
         // TASK066 E3 — vim 镜像统一同步点（基准 useVimInput 每次按键实时读宿主真身
@@ -194,7 +194,7 @@ public sealed partial class ReplShell
         // 不新增对话框项）：置于光标导航之后（两模态互斥，光标导航优先 — 任务选中态激活时
         // Shift+Up 等键在本分支被吞，不会误入光标导航）、补全之前（选中态吞全部字符键 —
         // 模态语义，字符不进输入框不触发补全）
-        if (_view.BackgroundTasks.IsSelectionActive)
+        if (_collab.View.BackgroundTasks.IsSelectionActive)
         {
             HandleBackgroundTaskSelectionKey(key);
             return;
@@ -250,7 +250,7 @@ public sealed partial class ReplShell
         if (key is { Kind: KeyKind.DownArrow, Shift: true, Ctrl: false, Meta: false }
             && !IsBusy
             && _inputState.Input.Text.Length == 0
-            && _view.BackgroundTasks.HasRunning)
+            && _collab.View.BackgroundTasks.HasRunning)
         {
             BeginBackgroundTaskSelection();
             return;

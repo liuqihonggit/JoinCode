@@ -18,27 +18,24 @@ public sealed partial class ReplShell
     private readonly ReplBackgroundWorkState _background = new();
     private readonly ReplInputCollaborators _inputState = new();
     private readonly ReplCallbacks _callbacks = new();
+    private readonly ReplRenderCollaborators _collab = new();
+    private readonly TextWriter _output;
+    private readonly TranscriptController _transcript;
+    private readonly AlternateScreenController? _alternateScreen;
+    private readonly ITerminalSizeSource _sizeSource;
+    private readonly WheelSpeedTracker _wheelSpeed;
 
     /// <summary>动画 tick 周期（基准 spinner setInterval 50ms）。</summary>
     private const int TickMs = 50;
 
     /// <summary>当前渲染主题（S9 接线 — ThemeSelection.Resolve(配置名) 解析，默认 dark；
     /// /theme 拦截切换后下一帧生效，构造 themeName 由宿主配置通道注入）。</summary>
-    private Theme _theme = ThemeSelection.Resolve(null);
-    private readonly ReplView _view = new();
-    private readonly SpinnerItem _spinner = new() { Message = string.Empty, Hidden = true };
-    private readonly StylePool _pool = new();
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
     // DSG043 P3 — 超链接支持经 HyperlinkEmitter 终端白名单探测（无参构造默认；不支持终端零注入降级）
-    private readonly InlineComposer _inlineComposer = new(NativeTui.Core.Repl.HyperlinkEmitter.IsHyperlinkSupported());
 
     /// <summary>终端视口探测器（TASK077 — inline 模式 SGR 鼠标坐标 ↔ Screen 内容坐标偏移计算）。
     /// Windows 专用；非 Windows 平台 QueryViewportOffset 返回 0 零偏移降级。</summary>
-    private readonly TerminalViewportProbe? _viewportProbe = OperatingSystem.IsWindows() ? new() : null;
 
     /// <summary>视口模式帧组装器（S9 接线 — DEC 2026 探测结果条件构造：不支持终端跳过 BSU/ESU 包裹）。</summary>
-    private readonly FrameComposer _composer = new(TerminalCapabilities.IsSynchronizedOutputSupported(),
-        NativeTui.Core.Repl.HyperlinkEmitter.IsHyperlinkSupported());
 
     /// <summary>inline 模式 DEC 2026 同步输出支持（S9 接线 — 直拼 SynchronizedOutputBegin/End 的同一条件，
     /// 构造时探测一次会话级缓存）。</summary>
@@ -47,7 +44,6 @@ public sealed partial class ReplShell
     private readonly IReplEngine _engine;
 
     /// <summary>渲染 writer（宿主注入 — Host 为重定向前捕获的独立 writer）。</summary>
-    private readonly TextWriter _output;
 
     /// <summary>bridge 事件应用器（引擎事件 → 视图状态唯一翻译层）。</summary>
     private readonly ReplBridgeDriver _driver;
@@ -81,10 +77,8 @@ public sealed partial class ReplShell
     /// <summary>斜杠命令补全状态机（TASK056 — 宿主注入命令清单后启用；null = 无补全能力）。</summary>
 
     /// <summary>终端尺寸源（resize 事件化注入面 — 每拍取尺寸，变化触发屏重建跨尺寸 diff）。</summary>
-    private readonly ITerminalSizeSource _sizeSource;
 
     /// <summary>建议列表渲染组件。</summary>
-    private readonly SuggestionBox _suggestionBox = new();
 
     /// <summary>输入历史环（TASK056 — 提交入史 + 上下键翻阅）。</summary>
 
@@ -190,7 +184,6 @@ public sealed partial class ReplShell
     /// 返回 floor(乘数)；base 经构造参数注入（宿主读 CLAUDE_CODE_SCROLL_SPEED — 基准
     /// readScrollSpeedBase :305-310 clamp (0,20] 默认 1）；时钟经 WheelClock 注入面桥接。
     /// C5 原固定 WheelScrollLines=1（离散单事件等价）由本跟踪器取代 — 连发 ramp 补齐）。</summary>
-    private readonly WheelSpeedTracker _wheelSpeed;
 
     /// <summary>最近一次直发提交的文本（M8-2 打断恢复 — 无有效响应时弹回输入框）。</summary>
 
@@ -243,7 +236,6 @@ public sealed partial class ReplShell
     /// <summary>ctrl+o 全局 transcript 模式引擎（M8-3/S6 收敛 — S5 TranscriptController 唯一实现）：
     /// 快照提供器拍摄消息全文行投影 + verbose 回调接 ReplView.SetVerboseMode；
     /// 分派/视口/footer 投影/Tick 由本外壳接线（详见 HandleTranscriptKey/SyncTranscriptView）。</summary>
-    private readonly TranscriptController _transcript;
 
     /// <summary>transcript 模式态（internal — 测试断言面）。</summary>
     internal bool IsTranscriptMode => _transcript.IsActive;
@@ -255,18 +247,15 @@ public sealed partial class ReplShell
     /// 从"视口独占"升级为 DEC 1049 真备用屏独占 + 鼠标跟踪组合；null = 不启用，
     /// 现役 inline 视口模式零破坏）。进出对称接线四处收口：ToggleTranscript /
     /// HandleTranscriptKey（q/Esc 内部退出路径）/ 引擎死亡防御 / WriteExit 兜底。</summary>
-    private readonly AlternateScreenController? _alternateScreen;
 
     /// <summary>备用屏控制器（internal — 测试断言面：激活态）。</summary>
     internal AlternateScreenController? AlternateScreen => _alternateScreen;
 
     /// <summary>令牌用量记账器（S4 产出 — Driver 构造注入：引擎 token_usage 事件经 Driver 路由 RecordUsage；
     /// footer 右侧 TokenWarning 渲染源，FooterState.Tokens 接线）。</summary>
-    private readonly TokenUsageTracker _tokenUsage = new();
 
     /// <summary>命令使用记忆（S10 接线 — 斜杠命令提交时 RecordUse（提交即使用：TUI 无引擎侧执行成败回执，
     /// recently-used 分组语义 = 用户常用命令）；SlashSuggester 空查询分组投影数据源；退出 fire-and-forget 持久化）。</summary>
-    private CommandUsageMemory _commandUsage = new();
 
     /// <summary>bash 直通执行器（S10 接线 — `!` 前缀命令；shell 由 defaultShell 键解析 —
     /// DefaultShellResolver.Resolve(settings.defaultShell, isWindows)，未配置走平台默认）。</summary>
@@ -286,14 +275,14 @@ public sealed partial class ReplShell
             return;
         }
 
-        var item = target ?? _view.Messages.Items.OfType<PromptContextItem>().LastOrDefault();
+        var item = target ?? _collab.View.Messages.Items.OfType<PromptContextItem>().LastOrDefault();
         if (item is null)
         {
             _notifications.Enqueue("本轮尚未注入提示词 — 发送一条消息后可查看", timeout: TimeSpan.FromSeconds(3));
             return;
         }
 
-        foreach (var promptItem in _view.Messages.Items.OfType<PromptContextItem>())
+        foreach (var promptItem in _collab.View.Messages.Items.OfType<PromptContextItem>())
         {
             promptItem.Expanded = ReferenceEquals(promptItem, item);
         }
@@ -306,7 +295,7 @@ public sealed partial class ReplShell
     }
 
     /// <summary>bash 直通完成结果缓冲（S10 接线 — ExecuteAsync 完成于线程池线程，AddMessage 必须回主循环线程
-    /// （与渲染循环竞争 _view.Messages），复用 /clear 的跨线程缓冲 + 主循环消费先例）。</summary>
+    /// （与渲染循环竞争 _collab.View.Messages），复用 /clear 的跨线程缓冲 + 主循环消费先例）。</summary>
 
     /// <summary>权限解释结果缓冲（P4 — 旁路模型调用在线程池完成，状态写入必须回主循环线程，
     /// 与 <see cref="_background.BashResults"/> 同一先例）。元素为 null 表示不可用。</summary>
@@ -327,7 +316,7 @@ public sealed partial class ReplShell
     private void SetInputMode(InputMode mode)
     {
         _inputMode = mode;
-        _view.InputMode = mode;
+        _collab.View.InputMode = mode;
         _shellState.Items = null;
         _shellState.Index = 0;
     }
@@ -548,9 +537,9 @@ public sealed partial class ReplShell
     internal bool TryRetireStartupLine(string text)
     {
         var index = -1;
-        for (var i = 0; i < _view.Messages.Count; i++)
+        for (var i = 0; i < _collab.View.Messages.Count; i++)
         {
-            if (_view.Messages.Items[i] is StartupLineItem item && item.Text == text)
+            if (_collab.View.Messages.Items[i] is StartupLineItem item && item.Text == text)
             {
                 index = i;
                 break;
@@ -566,12 +555,12 @@ public sealed partial class ReplShell
         // 帧实际占 内容高 + 1 物理行：inline 每行收尾的 CRLF 会多产出一行空行（光标落点），
         // 故"整帧仍在视口内"要求 内容高 + 1 <= 终端行数。恰好填满时顶行已被这条尾随换行顶进
         // scrollback（真机同此），此时撤除会试图改写不可达行 → 行号错位残影。
-        if (_view.MeasureContentHeight(cols) + 1 > terminalRows)
+        if (_collab.View.MeasureContentHeight(cols) + 1 > terminalRows)
         {
             return false;
         }
 
-        _view.Messages.RemoveAt(index);
+        _collab.View.Messages.RemoveAt(index);
         return true;
     }
 
@@ -599,7 +588,6 @@ public sealed partial class ReplShell
     /// <summary>视口模式上帧光标物理位（6.13 空帧零输出 — 位不变跳过定位序列）。</summary>
 
     /// <summary>stdin 静默 gap 自愈检测器（基准 App.tsx:30-35 STDIN_RESUME_GAP_MS — tmux/ssh 重连后重断言终端模式）。</summary>
-    private readonly TerminalModeReasserter _modeReasserter = new(TerminalResumeGapMs);
 
     /// <summary>stdin 静默 gap 阈值（ms）— 超过即重断言终端模式（bracketed paste 等可能被外部重置）。</summary>
     private const long TerminalResumeGapMs = 5000;
@@ -712,9 +700,9 @@ public sealed partial class ReplShell
         _renderState.SyncOutputSupported = TerminalCapabilities.IsSynchronizedOutputSupported();
         _renderState.Inline = inline;
         _seedMessages = seedMessages ?? [];
-        _commandUsage = commandUsage ?? new CommandUsageMemory();
+        _collab.CommandUsage = commandUsage ?? new CommandUsageMemory();
         // S10 接线 — 分组注入：空查询 "/" 走 recently-used + 来源分组视图（有查询仍走既有匹配排序）
-        _inputState.Suggester = commands is { Count: > 0 } ? new SlashSuggester(commands, new CommandGrouping(_commandUsage)) : null;
+        _inputState.Suggester = commands is { Count: > 0 } ? new SlashSuggester(commands, new CommandGrouping(_collab.CommandUsage)) : null;
         _inputState.ShellCompleter = shellCompleter ?? new ShellCompleter();
         _sizeSource = sizeSource ?? new ConsoleTerminalSizeSource();
         _callbacks.CopyToClipboard = clipboard;
@@ -727,15 +715,15 @@ public sealed partial class ReplShell
         _background.OnStopTask = onStopTask;
         _background.LaunchExternalEditor = launchExternalEditor;
         _background.SaveExportAsync = saveExportAsync;
-        _theme = ThemeSelection.Resolve(themeName);
+        _collab.Theme = ThemeSelection.Resolve(themeName);
         _inputState.AtFileSuggester = workspaceRoot is null ? null : new AtFileSuggester(workspaceRoot, isIgnored: _callbacks.GitignorePredicate);
         _background.WorkspaceRoot = workspaceRoot;
         _searchSource = searchSource;
         // S9 接线 — spinner 终端字符集探测注入一次（会话期终端类型不变；Windows Terminal/默认 `*` 集）
-        _spinner.Frames = TerminalCapabilities.DetectSpinnerFrames();
+        _collab.Spinner.Frames = TerminalCapabilities.DetectSpinnerFrames();
         // S8 接线 — 挂起态 BackTab 权限模式循环请求转发引擎回执通道（复用 Shift+Tab 循环实现）
         _permission.ModeCycleRequested += CyclePermissionMode;
-        _transcript = new TranscriptController(BuildTranscriptSnapshot, verbose => _view.SetVerboseMode(verbose), OpenTranscriptInEditor);
+        _transcript = new TranscriptController(BuildTranscriptSnapshot, verbose => _collab.View.SetVerboseMode(verbose), OpenTranscriptInEditor);
         // TASK066 C3 — 备用屏控制器注入（null = 不启用零行为变化）
         _alternateScreen = alternateScreen;
         // TASK066 C6 — 选区状态机 + 选中即复制委托注入（null selection = 默认实例能力恒在；
@@ -774,7 +762,7 @@ public sealed partial class ReplShell
                 reducedMotion: false,
                 isWindows: OperatingSystem.IsWindows(),
                 wtSession: Environment.GetEnvironmentVariable("WT_SESSION"));
-        _driver = new ReplBridgeDriver(_view, _spinner, _banner, BeginPermissionRequest, codeHighlighter, _tokenUsage, _sizeSource, streamingProjector, issueOwnerRepo, shellTimeoutSeconds, allowStreamingText: streamingAllowed);
+        _driver = new ReplBridgeDriver(_collab.View, _collab.Spinner, _banner, BeginPermissionRequest, codeHighlighter, _collab.TokenUsage, _sizeSource, streamingProjector, issueOwnerRepo, shellTimeoutSeconds, allowStreamingText: streamingAllowed);
     }
 
     /// <summary>TASK078 — 引擎就绪后注入真实服务（后台预热完成时调用）。
@@ -788,9 +776,9 @@ public sealed partial class ReplShell
         string? defaultShell = null,
         bool vimMode = false)
     {
-        if (commandUsage is not null) _commandUsage = commandUsage;
-        if (commands is { Count: > 0 }) _inputState.Suggester = new SlashSuggester(commands, new CommandGrouping(_commandUsage));
-        if (themeName is not null) _theme = ThemeSelection.Resolve(themeName);
+        if (commandUsage is not null) _collab.CommandUsage = commandUsage;
+        if (commands is { Count: > 0 }) _inputState.Suggester = new SlashSuggester(commands, new CommandGrouping(_collab.CommandUsage));
+        if (themeName is not null) _collab.Theme = ThemeSelection.Resolve(themeName);
         if (statusLineTemplate is not null) _statusLineTemplate = statusLineTemplate;
         // TASK078 — defaultShell 后注入（首帧用平台默认，引擎就绪后切换用户配置）
         if (defaultShell is not null)
@@ -803,7 +791,7 @@ public sealed partial class ReplShell
     }
 
     /// <summary>视图（测试断言面）。</summary>
-    internal ReplView View => _view;
+    internal ReplView View => _collab.View;
 
     /// <summary>输入缓冲（测试注入面）。</summary>
     internal InputBuffer Input => _inputState.Input;
@@ -903,7 +891,7 @@ public sealed partial class ReplShell
     internal int ShellSuggestionIndex => _shellState.Index;
 
     /// <summary>命令使用记忆（S10 接线 — 测试断言面：RecordUse 记账验证）。</summary>
-    internal CommandUsageMemory CommandUsage => _commandUsage;
+    internal CommandUsageMemory CommandUsage => _collab.CommandUsage;
 
     /// <summary>历史反向搜索激活态（Ctrl+R — 测试断言面）。</summary>
     internal bool IsSearching => _search is not null;
@@ -951,7 +939,7 @@ public sealed partial class ReplShell
         SeedContent();
         while (_renderState.Running)
         {
-            var tickStart = _clock.ElapsedMilliseconds;
+            var tickStart = _collab.Clock.ElapsedMilliseconds;
             if (DrainInput())
             {
                 // 事件驱动唤醒 — 本拍有键：节拍等待提前结束，下一拍立即再查输入
@@ -972,13 +960,13 @@ public sealed partial class ReplShell
     /// 种子 effort 提示迁移为 Enqueue 一次性入队（保留首屏语义 — 8s 默认时长到期自动清除）。</summary>
     internal void SeedContent()
     {
-        _view.Footer = new FooterState
+        _collab.View.Footer = new FooterState
         {
             Mode = PermissionMode.Auto,
             AgentsHint = "← agents",
             LoginError = "未登录 · 运行 /login",
             Notifications = _notifications,
-            Tokens = _tokenUsage,
+            Tokens = _collab.TokenUsage,
             // TASK066 E3 — vim 开启时 INSERT 初始态投影（基准初始 INSERT — createInitialVimState
             // types.ts:188-190；vim 关闭 null 不渲染零变化）
             VimMode = _inputState.VimEngine is { Mode: VimMode.Insert } vimEngine ? vimEngine.StatusLine : null,
@@ -988,17 +976,17 @@ public sealed partial class ReplShell
         // TASK077 — 启动诊断行纫入 TUI 渲染（应用内选区覆盖，无需 Shift 选择）
         foreach (var (line, kind) in _startupLines)
         {
-            _view.Messages.Add(new StartupLineItem(line, kind));
+            _collab.View.Messages.Add(new StartupLineItem(line, kind));
         }
-        _view.Messages.Add(_banner);
+        _collab.View.Messages.Add(_banner);
         // TASK078 — PromptContextItem 改为每次注入时动态创建（SubmitCore 中用户消息前插入），不再 SeedContent 静态创建
 
         foreach (var message in _seedMessages)
         {
-            _view.Messages.Add(message);
+            _collab.View.Messages.Add(message);
         }
 
-        _view.Messages.Add(_spinner);
+        _collab.View.Messages.Add(_collab.Spinner);
     }
 
     /// <summary>排空引擎事件：全部经 ReplBridgeDriver 应用到视图 + 诊断旁路写 stderr + 引擎死亡检测（非忙时追加退出消息并结束）。</summary>
@@ -1132,9 +1120,9 @@ public sealed partial class ReplShell
             return;
         }
 
-        for (var i = _uiState.LastSubmittedIndex + 1; i < _view.Messages.Count - 1; i++)
+        for (var i = _uiState.LastSubmittedIndex + 1; i < _collab.View.Messages.Count - 1; i++)
         {
-            if (_view.Messages.Items[i] is AssistantMessageItem or MarkdownMessageItem or ToolCallItem
+            if (_collab.View.Messages.Items[i] is AssistantMessageItem or MarkdownMessageItem or ToolCallItem
                 or ToolResultItem or DiffResultItem or ErrorMessageItem or StreamingTextItem
                 or SubagentGroupItem or PermissionRequestItem)
             {
@@ -1145,14 +1133,14 @@ public sealed partial class ReplShell
         // E4 接线 — 附件占位项随用户消息一并移除（恢复到提交前面貌；附件数据已冻结不复活 —
         // 占位文本随 _uiState.LastSubmittedText 回输入框成死引用，用户可编辑删除或直接再提交）
         var removeEnd = _uiState.LastSubmittedIndex + 1;
-        while (removeEnd < _view.Messages.Count - 1 && _view.Messages.Items[removeEnd] is ImageAttachmentItem)
+        while (removeEnd < _collab.View.Messages.Count - 1 && _collab.View.Messages.Items[removeEnd] is ImageAttachmentItem)
         {
             removeEnd++;
         }
 
         for (var i = removeEnd - 1; i >= _uiState.LastSubmittedIndex; i--)
         {
-            _view.Messages.RemoveAt(i);
+            _collab.View.Messages.RemoveAt(i);
         }
 
         FillInput(_uiState.LastSubmittedText, cursorToStart: false);
@@ -1418,11 +1406,11 @@ public sealed partial class ReplShell
     private void RemoveDialogItem<TDialog>()
         where TDialog : class, IScrollItem
     {
-        for (var i = 0; i < _view.Messages.Count; i++)
+        for (var i = 0; i < _collab.View.Messages.Count; i++)
         {
-            if (_view.Messages.Items[i] is TDialog)
+            if (_collab.View.Messages.Items[i] is TDialog)
             {
-                _view.Messages.RemoveAt(i);
+                _collab.View.Messages.RemoveAt(i);
                 return;
             }
         }
@@ -1430,7 +1418,7 @@ public sealed partial class ReplShell
 
     /// <summary>新消息插入到常驻 spinner 之前（spinner 恒为滚动区最后一项）。</summary>
     private void AddMessage(IScrollItem item) =>
-        _view.Messages.Insert(_view.Messages.Count - 1, item);
+        _collab.View.Messages.Insert(_collab.View.Messages.Count - 1, item);
 
     /// <summary>光标处插入文本（S12 — QuickOpen/GlobalSearch 接受项引用插入）：
     /// 中部插入光标落插入段末尾（ReplaceAt 语义）；程序化填充标记防触发建议刷新
@@ -1452,7 +1440,7 @@ public sealed partial class ReplShell
     {
         if (!_renderState.Inline)
         {
-            _view.Messages.ScrollBy(rows);
+            _collab.View.Messages.ScrollBy(rows);
             return;
         }
 
@@ -1468,8 +1456,8 @@ public sealed partial class ReplShell
             return;
         }
 
-        _view.Messages.ScrollBy(rows);
-        if (_view.Messages.ScrollTop >= _view.Messages.MaxScroll)
+        _collab.View.Messages.ScrollBy(rows);
+        if (_collab.View.Messages.ScrollTop >= _collab.View.Messages.MaxScroll)
         {
             ExitInlineBrowse();
         }
@@ -1487,7 +1475,7 @@ public sealed partial class ReplShell
         }
 
         _renderState.InlineBrowse = true;
-        _view.Messages.ScrollToBottom();
+        _collab.View.Messages.ScrollToBottom();
     }
 
     /// <summary>退出 inline 浏览态：恢复全量帧（下一帧强制全量重置 —— 帧高从视口涨回内容高，
@@ -1501,7 +1489,7 @@ public sealed partial class ReplShell
 
         _renderState.InlineBrowse = false;
         _renderState.InlineBrowsePendingWheel = 0;
-        _view.Messages.ScrollToBottom();
+        _collab.View.Messages.ScrollToBottom();
         _renderState.ForceFullReset = true;
     }
 
@@ -1661,7 +1649,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        _view.Footer = _view.Footer with
+        _collab.View.Footer = _collab.View.Footer with
         {
             VimMode = _inputState.VimEngine.Mode == VimMode.Insert ? _inputState.VimEngine.StatusLine : null,
         };
@@ -1677,16 +1665,16 @@ public sealed partial class ReplShell
             return;
         }
 
-        var tokens = _view.Footer.Tokens is { } tracker
+        var tokens = _collab.View.Footer.Tokens is { } tracker
             ? $"{tracker.InputTokens / 1000}k/{tracker.ContextLimitTokens / 1000 ?? 200}k"
             : null;
         var statusLine = StatusLineTemplateRenderer.Render(
             _statusLineTemplate,
             model: _callbacks.StatusLineModelProvider?.Invoke(),
             tokens: tokens,
-            mode: _view.Footer.Mode.ToString().ToLowerInvariant(),
+            mode: _collab.View.Footer.Mode.ToString().ToLowerInvariant(),
             time: DateTime.Now.ToString("HH:mm"));
-        _view.Footer = _view.Footer with { StatusLine = statusLine };
+        _collab.View.Footer = _collab.View.Footer with { StatusLine = statusLine };
     }
 
     /// <summary>Esc 处置（对齐基准重载链 — 用户决策"全部对齐基准"2026-10-23）：
@@ -1712,7 +1700,7 @@ public sealed partial class ReplShell
                 // 基准重载链⑤ — 可编辑排队命令全部弹回输入框（按行拼接）+ 清空队列 + 重置双击窗口
                 var merged = string.Join("\n", _queuedInputs.Select(static entry => entry.Display));
                 _queuedInputs.Clear();
-                _view.QueuedInputs = [];
+                _collab.View.QueuedInputs = [];
                 FillInput(merged, cursorToStart: false);
                 _uiState.LastEscapeMs = 0;
                 return;
@@ -1759,7 +1747,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        var last = _view.Messages.Items.OfType<AssistantMessageItem>().LastOrDefault();
+        var last = _collab.View.Messages.Items.OfType<AssistantMessageItem>().LastOrDefault();
         if (last is null)
         {
             return;
@@ -1774,7 +1762,7 @@ public sealed partial class ReplShell
     /// 无 CoT 无操作（静默 — 非思考模型路径）；高度变化由下次 MeasureHeight 反映（渲染循环自动重排）。</summary>
     internal void ToggleLastThinking()
     {
-        var items = _view.Messages.Items;
+        var items = _collab.View.Messages.Items;
         var markdownIndex = IndexOfItem(items, items.OfType<MarkdownMessageItem>().LastOrDefault(m => m.ThinkingContent is { Length: > 0 }));
         var plainIndex = IndexOfItem(items, items.OfType<AssistantMessageItem>().LastOrDefault(m => m.ThinkingContent is { Length: > 0 }));
         if (markdownIndex < 0 && plainIndex < 0)
@@ -1806,7 +1794,7 @@ public sealed partial class ReplShell
     /// <summary>Shift+Tab 循环权限模式（jcc 引擎模式集合）— 发引擎应用请求，footer 以 permission_mode_changed 回执为准。</summary>
     internal void CyclePermissionMode()
     {
-        var next = PermissionModeCycler.Next(_view.Footer.Mode, _driver.BypassAvailable);
+        var next = PermissionModeCycler.Next(_collab.View.Footer.Mode, _driver.BypassAvailable);
         _engine.SetPermissionMode(PermissionModeInfo.ToValue(next));
     }
 
@@ -1819,7 +1807,7 @@ public sealed partial class ReplShell
         !_uiState.IdleReturnNever
         && _uiState.LastTurnCompletionMs >= 0
         && !text.StartsWith('/')
-        && _tokenUsage.InputTokens >= _uiState.IdleReturnTokenThreshold
+        && _collab.TokenUsage.InputTokens >= _uiState.IdleReturnTokenThreshold
         && IdleClock() - _uiState.LastTurnCompletionMs >= _uiState.IdleReturnThresholdMinutes * 60_000L;
 
     /// <summary>挂载空闲返回对话框并拦截本次提交（TASK066 板块 D D7 — 基准 REPL.tsx:3331-3339：
@@ -1833,7 +1821,7 @@ public sealed partial class ReplShell
         DismissSuggestionsForDialog();
         _dialogs.IdleReturnPendingInput = (text, expanded);
         var idleMinutes = (IdleClock() - _uiState.LastTurnCompletionMs) / 60_000.0;
-        _dialogs.IdleReturnDialog = new IdleReturnDialog(idleMinutes, _tokenUsage.InputTokens);
+        _dialogs.IdleReturnDialog = new IdleReturnDialog(idleMinutes, _collab.TokenUsage.InputTokens);
         AddMessage(_dialogs.IdleReturnDialog);
     }
 
@@ -1882,7 +1870,7 @@ public sealed partial class ReplShell
         {
             _engine.StartNewConversation();
             ClearMessagesExceptBannerAndSpinner();
-            _tokenUsage.Reset();
+            _collab.TokenUsage.Reset();
         }
 
         SubmitCore(pending.Display, pending.Expanded, skipIdleCheck: true);
@@ -1977,7 +1965,7 @@ public sealed partial class ReplShell
         // 快照先于命令上屏拍摄（命令自身 UserMessageItem 不进导出文本），挂载 ExportDialog 模态确认目标
         if (text == ExportCommandPrefix || text.StartsWith(ExportCommandPrefix + " ", StringComparison.Ordinal))
         {
-            var exportText = TranscriptExporter.Export(_view.Messages.Items);
+            var exportText = TranscriptExporter.Export(_collab.View.Messages.Items);
             AddMessage(new UserMessageItem(text));
             AddAttachmentItems(attachments);
             HandleExportCommand(text, exportText);
@@ -1989,7 +1977,7 @@ public sealed partial class ReplShell
         var commandName = text.StartsWith('/') ? text.Split(' ', 2)[0][1..] : string.Empty;
         if (commandName.Length > 0 && _inputState.Suggester?.IsKnownCommand(commandName) == true)
         {
-            _commandUsage.RecordUse(commandName);
+            _collab.CommandUsage.RecordUse(commandName);
         }
 
         // TASK106 — /exit /quit 是纯客户端退出命令（基准 commands.ts meetsAvailabilityRequirement：
@@ -2025,14 +2013,14 @@ public sealed partial class ReplShell
             if (_queuedInputs.Count >= MaxQueuedInputs)
             {
                 AddMessage(new ToolResultItem($"排队已满（{MaxQueuedInputs} 条上限）— 本条丢弃，请等当前回合结束"));
-                _view.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
+                _collab.View.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
                 return;
             }
 
             // E4 接线 — 附件快照随队列（基准 enqueue 携带 pastedContents handlePromptSubmit.ts:334-343：
             // 排队期间登记簿已清，发送时附件随快照上屏不丢）
             _queuedInputs.Add((text, expanded, attachments));
-            _view.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
+            _collab.View.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
             return;
         }
 
@@ -2042,7 +2030,7 @@ public sealed partial class ReplShell
         // E4 接线 — 打断恢复锚点在挂附件项之前记录（_uiState.LastSubmittedIndex 恒指用户消息本体，
         /// 附件项插在其后不偏移锚点 — RestoreInterruptedInput 移除段含后续连续附件项）
         _uiState.LastSubmittedText = text;
-        _uiState.LastSubmittedIndex = _view.Messages.Count - 2;
+        _uiState.LastSubmittedIndex = _collab.View.Messages.Count - 2;
         AddAttachmentItems(attachments);
         // E4+G3 — 附件提交通道：非空快照走图片重载（投影 bridge DTO + 占位剥离），
         /// 空快照走原单参（零破坏 — 无附件提交路径不变）
@@ -2310,7 +2298,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        _theme = ThemeSelection.Resolve(argument);
+        _collab.Theme = ThemeSelection.Resolve(argument);
         _notifications.Enqueue($"已切换主题: {argument}");
         // S11 遗留#1 — 持久化委托 fire-and-forget（切换即时生效不被 IO 阻断；委托内部容错静默）
         _ = PersistThemeAsync(argument);
@@ -2403,7 +2391,7 @@ public sealed partial class ReplShell
         // E4 接线 — 附件快照随发送上屏（排队期间登记簿已清，快照是附件唯一载体 — 基准
         // enqueue 携带 pastedContents 执行时带图上屏语义）
         AddAttachmentItems(attachments);
-        _view.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
+        _collab.View.QueuedInputs = _queuedInputs.Select(static entry => entry.Display).ToList();
         // E4+G3 — 附件快照随发送走图片重载（占位剥离同首提交路径 — SubmitToEngine 统一分派）
         SubmitToEngine(expanded, attachments);
     }
@@ -2433,7 +2421,7 @@ public sealed partial class ReplShell
     {
         try
         {
-            await _commandUsage.SaveAsync(CommandUsageMemory.DefaultFilePath).ConfigureAwait(false);
+            await _collab.CommandUsage.SaveAsync(CommandUsageMemory.DefaultFilePath).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -2445,12 +2433,12 @@ public sealed partial class ReplShell
     /// 终端层 2J+3J 清屏延到主循环 RenderAndFlush 消费（回调线程不写终端 — 与渲染循环并发写交错）。</summary>
     public void ClearMessagesExceptBannerAndSpinner()
     {
-        for (var i = _view.Messages.Count - 2; i > 0; i--)
+        for (var i = _collab.View.Messages.Count - 2; i > 0; i--)
         {
-            _view.Messages.RemoveAt(i);
+            _collab.View.Messages.RemoveAt(i);
         }
 
-        _view.Messages.ScrollToBottom();
+        _collab.View.Messages.ScrollToBottom();
         _renderState.ScreenClearPending = true;
     }
 
@@ -2488,7 +2476,7 @@ public sealed partial class ReplShell
     /// <see cref="_renderState.InputWakePending"/> 提前唤醒（输入低延迟），无事件满拍等待（动画节拍保持）。</summary>
     private void PaceTick(long tickStart)
     {
-        var elapsedMs = _clock.ElapsedMilliseconds - tickStart;
+        var elapsedMs = _collab.Clock.ElapsedMilliseconds - tickStart;
         var sleepMs = TickMs - (int)elapsedMs;
         if (sleepMs <= 0)
         {

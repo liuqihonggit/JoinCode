@@ -99,7 +99,7 @@ public sealed partial class ReplShell
             }
 
             // TASK077/TASK145 — 清除 hover 拘留（退出备用屏时光标不在主屏注入项上）
-            foreach (var item in _view.Messages.Items.OfType<PromptContextItem>())
+            foreach (var item in _collab.View.Messages.Items.OfType<PromptContextItem>())
             {
                 item.IsHovered = false;
             }
@@ -130,7 +130,7 @@ public sealed partial class ReplShell
     private void OpenHelpPanel()
     {
         _helpOpen = true;
-        _view.HelpOpen = true;
+        _collab.View.HelpOpen = true;
     }
 
     /// <summary>x 停止触发判定（M8-8 后续 — 对齐 IsHelpTrigger '?' 形态）— 空闲态（非忙 + 空输入 +
@@ -141,7 +141,7 @@ public sealed partial class ReplShell
         && _inputState.Input.Text.Length == 0
         && !IsBusy
         && _background.OnStopTask is not null
-        && _view.BackgroundTasks.HasRunning;
+        && _collab.View.BackgroundTasks.HasRunning;
 
     /// <summary>停止后台任务（M8-8 后续 — 基准 BackgroundTasksDialog.tsx:268-289 x 停止）：
     /// 目标 = 选中条目（仅 running 可选）回退首个 running 条目（首版无选中导航键位 — 选中态
@@ -149,7 +149,7 @@ public sealed partial class ReplShell
     /// （cancelled 终态 upsert 由泵推回面板）+ 通知队列反馈。</summary>
     private void StopRunningBackgroundTask()
     {
-        var target = _view.BackgroundTasks.SelectedEntry ?? FirstRunningTask();
+        var target = _collab.View.BackgroundTasks.SelectedEntry ?? FirstRunningTask();
         if (target is not { } entry)
         {
             return;
@@ -163,7 +163,7 @@ public sealed partial class ReplShell
     /// HasRunning，此处必命中，null 仅为防御兜底）。</summary>
     private (string Kind, string TaskId)? FirstRunningTask()
     {
-        foreach (var task in _view.BackgroundTasks.Tasks)
+        foreach (var task in _collab.View.BackgroundTasks.Tasks)
         {
             if (task.State == BackgroundTaskPanel.RunningState)
             {
@@ -189,7 +189,7 @@ public sealed partial class ReplShell
     {
         if (key.Kind == KeyKind.Escape)
         {
-            _view.BackgroundTasks.ClearSelection();
+            _collab.View.BackgroundTasks.ClearSelection();
             return;
         }
 
@@ -202,20 +202,20 @@ public sealed partial class ReplShell
         switch (key.Kind)
         {
             case KeyKind.UpArrow:
-                _view.BackgroundTasks.MoveSelection(-1);
+                _collab.View.BackgroundTasks.MoveSelection(-1);
                 return;
             case KeyKind.DownArrow:
-                _view.BackgroundTasks.MoveSelection(1);
+                _collab.View.BackgroundTasks.MoveSelection(1);
                 return;
             case KeyKind.LeftArrow:
                 // D 批次遗留 left 退出键（基准 BackgroundTasksDialog left 关闭）— 退出选中态回常态
-                _view.BackgroundTasks.ClearSelection();
+                _collab.View.BackgroundTasks.ClearSelection();
                 return;
             case KeyKind.Char when !key.Ctrl && !key.Meta && key.Input is "k":
-                _view.BackgroundTasks.MoveSelection(-1);
+                _collab.View.BackgroundTasks.MoveSelection(-1);
                 return;
             case KeyKind.Char when !key.Ctrl && !key.Meta && key.Input is "j":
-                _view.BackgroundTasks.MoveSelection(1);
+                _collab.View.BackgroundTasks.MoveSelection(1);
                 return;
             case KeyKind.Char when !key.Ctrl && !key.Meta && key.Input is "x":
                 StopRunningBackgroundTask();
@@ -228,7 +228,7 @@ public sealed partial class ReplShell
 
     /// <summary>进入后台任务面板选中态（Shift+Down — MoveSelection(+1) 无选中取首个 running 条目；
     /// 键位门槛已由分派链进入点保证 HasRunning，此处必命中）。</summary>
-    private void BeginBackgroundTaskSelection() => _view.BackgroundTasks.MoveSelection(1);
+    private void BeginBackgroundTaskSelection() => _collab.View.BackgroundTasks.MoveSelection(1);
 
     /// <summary>Enter 查看选中任务详情（M8-8 登记遗留收口 — 升级为详情对话框挂载滚动区：
     /// BackgroundTaskDetailDialog 快照构造（Entry + 墙钟），对齐 ModelPicker 挂载模式
@@ -237,8 +237,8 @@ public sealed partial class ReplShell
     /// 分派链对话框分支拦截 Enter）。无选中/索引越界防御 no-op。</summary>
     private void ShowSelectedBackgroundTask()
     {
-        var tasks = _view.BackgroundTasks.Tasks;
-        if (_view.BackgroundTasks.SelectedIndex is >= 0 and var index && index < tasks.Count)
+        var tasks = _collab.View.BackgroundTasks.Tasks;
+        if (_collab.View.BackgroundTasks.SelectedIndex is >= 0 and var index && index < tasks.Count)
         {
             _dialogs.BackgroundTaskDetailOpen = true;
             AddMessage(new BackgroundTaskDetailDialog(tasks[index], Environment.TickCount64));
@@ -266,7 +266,7 @@ public sealed partial class ReplShell
             || key is { Kind: KeyKind.Char, Input: "?", Ctrl: false, Meta: false })
         {
             _helpOpen = false;
-            _view.HelpOpen = false;
+            _collab.View.HelpOpen = false;
         }
     }
 
@@ -279,7 +279,7 @@ public sealed partial class ReplShell
     {
         var lines = new List<TranscriptLine>();
         var streamingLength = 0;
-        foreach (var item in _view.Messages.Items)
+        foreach (var item in _collab.View.Messages.Items)
         {
             if (item is StreamingTextItem streaming)
             {
@@ -297,7 +297,7 @@ public sealed partial class ReplShell
             try
             {
                 var trace = new System.Text.StringBuilder();
-                foreach (var item in _view.Messages.Items)
+                foreach (var item in _collab.View.Messages.Items)
                 {
                     var projected = TranscriptLines.ProjectLines(item).ToList();
                     var head = projected.Count > 0 ? projected[0].Text : string.Empty;
@@ -408,7 +408,7 @@ public sealed partial class ReplShell
     {
         if (!_transcript.IsActive)
         {
-            _view.Transcript = null;
+            _collab.View.Transcript = null;
             return;
         }
 
@@ -421,7 +421,7 @@ public sealed partial class ReplShell
             _transcript.Rewrap(Math.Max(20, cols));
         }
 
-        _view.Transcript = new TranscriptScreenData(
+        _collab.View.Transcript = new TranscriptScreenData(
             _transcript.Snapshot?.Lines ?? [],
             _transcript.ScrollOffset,
             _transcript.ViewportHeight,
@@ -540,7 +540,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        var items = _view.Messages.Items;
+        var items = _collab.View.Messages.Items;
         if (key is { Kind: KeyKind.UpArrow, Shift: true, Ctrl: false, Meta: false })
         {
             _inputState.CursorNav.MoveToUserMessage(items, -1);
@@ -594,12 +594,12 @@ public sealed partial class ReplShell
     /// <summary>光标态 c — 选中项全文复制（MessageCursor.ExtractFullText → 剪贴板委托 +
     /// 通知队列反馈"已复制全文"）；不可复制类型/未注入剪贴板静默无操作。</summary>
     private void CopySelectedFullText() =>
-        CopyToClipboard(_inputState.CursorNav.ExtractFullText(_view.Messages.Items), "已复制全文");
+        CopyToClipboard(_inputState.CursorNav.ExtractFullText(_collab.View.Messages.Items), "已复制全文");
 
     /// <summary>光标态 p — 选中工具调用主参数复制（MessageCursor.ExtractPrimaryInput → 剪贴板委托 +
     /// 通知队列反馈"已复制主参数"）；非工具调用项/映射外工具/未注入剪贴板静默无操作。</summary>
     private void CopySelectedPrimaryInput() =>
-        CopyToClipboard(_inputState.CursorNav.ExtractPrimaryInput(_view.Messages.Items), "已复制主参数");
+        CopyToClipboard(_inputState.CursorNav.ExtractPrimaryInput(_collab.View.Messages.Items), "已复制主参数");
 
     /// <summary>剪贴板写入 + 通知反馈（文本 null = 无可复制面静默；未注入剪贴板委托静默 — 降级无操作）。</summary>
     private void CopyToClipboard(string? text, string feedback)
@@ -614,14 +614,14 @@ public sealed partial class ReplShell
     }
 
     /// <summary>进入消息光标导航（Shift+↑ — 定位最后一条用户消息；无可导航消息 no-op）。</summary>
-    private void BeginCursorNavigation() => _inputState.CursorNav.Begin(_view.Messages.Items);
+    private void BeginCursorNavigation() => _inputState.CursorNav.Begin(_collab.View.Messages.Items);
 
     /// <summary>Enter 切换选中分组展开态（选中非分组消息 no-op — 基准仅 grouped_tool_use 可展开）。</summary>
     private void ToggleSelectedGroupExpansion()
     {
         if (_inputState.CursorNav.SelectedIndex is >= 0 and var index
-            && index < _view.Messages.Count
-            && _view.Messages.Items[index] is SubagentGroupItem group)
+            && index < _collab.View.Messages.Count
+            && _collab.View.Messages.Items[index] is SubagentGroupItem group)
         {
             group.Coordinator.IsExpanded = !group.Coordinator.IsExpanded;
         }
@@ -631,7 +631,7 @@ public sealed partial class ReplShell
     /// 否则退出光标导航并卸载底部操作条。</summary>
     private void EscapeCursorNavigation()
     {
-        var expandedGroups = _view.Messages.Items
+        var expandedGroups = _collab.View.Messages.Items
             .OfType<SubagentGroupItem>()
             .Where(static group => group.Coordinator.IsExpanded)
             .ToList();
@@ -809,7 +809,7 @@ public sealed partial class ReplShell
     {
         if (!_renderState.Inline)
         {
-            _view.Messages.ScrollBy(direction * 3);
+            _collab.View.Messages.ScrollBy(direction * 3);
             return;
         }
 

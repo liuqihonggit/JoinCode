@@ -1,0 +1,152 @@
+# DSG057 Top10 类字段共享分析
+
+- 状态：implemented（共享提炼已实施；逻辑拆分另行立项）
+- 日期：2026-12-06
+- 目标：**提炼共享类型优先，逻辑优化第二**。只分析 Top10 字段大户中「相同/同义字段」的共享机会，不直接实施。
+- 数据来源：`Verify-ClassFieldCount.py` 基线（`.xxx/logs/class-field-count-report.md`）+ 字段明细（`.xxx/logs/top10-fields.txt`、`.xxx/logs/top10-related-fields.txt`）。
+
+## 0. 结论摘要（按共享价值排序）
+
+| 优先级 | 共享类型建议 | 涉及类 | 重复规模 | 提炼方式 |
+|---|---|---|---|---|
+| P0 | `ColorTokens` / `ThemePalette` | Theme(71 Color) ↔ TerminalColors(70 RgbColor) | **68 个色 token 完全同值** | token 枚举 + RgbColor 单一来源；Theme 从 palette 生成 |
+| P0 | `CoreServiceSet` | CommandServices(37) ↔ EngineServiceContext(26) | **23 个同名同类型服务属性** | 组合 record + 转发属性 |
+| P1 | `AsyncResultQueue<T>` | ReplShell 内 4 处 | 4 组 `ConcurrentQueue<T>` 同构 | 泛型类 |
+| P1 | `SdkSessionInfo` / `ResponseAccumulator` / `SdkPendingEvents` | CliEventConsumer | 8+3+3 字段同构 | 3 个 record |
+| P1 | `ProcessExecutionState` / `ProcessTimers` | SystemActuatorCommandContext（ActorBase 同模式） | 2 TCS、3 Timer、Process/Cts/Stopwatch/Status | record + 生命周期封装 |
+| P2 | `ToolFilter` | CommandLineOptions ↔ SubAgentOptions | AllowedTools/DisallowedTools vs AllowedTools/DeniedTools | record |
+| P2 | `SuggestionState<T>` / `ScreenBuffers` / `ReplClocks` | ReplShell 内同构组 | 2+4+3 字段 | record |
+| P2 | `OutputMode` / `SkipFlags` | CommandLineOptions | 6 + 7 字段 | 枚举 + record |
+| P3 | 类内「私有字段 + 公开副本」清理 | ReplShell | 20+ 对 | 单一自动属性 |
+
+## 1. P0：Theme ↔ TerminalColors（最大共享）
+
+### 证据
+
+- `Theme`（`native_tui/src/NativeTui.Core/Theme.cs`）：`record Theme`，71 个 `Color` 属性，`Dark` / `Light` 两个实例。
+- `TerminalColors`（`modules/apps/cli/core/display/TerminalColors.cs`）：80 个 `static readonly RgbColor` 字段。
+- 逐值比对：**68 个 token 语义与 RGB 完全相同**，仅命名/类型不同：
+  - `JoinCode(215,119,87)` ↔ `Theme.Claude`
+  - `JoinCodeShimmer` ↔ `ClaudeShimmer`
+  - `SpinnerBlue` ↔ `ClaudeBlueForSystemSpinner`
+  - `StatusSuccess` ↔ `Success`、`StatusError` ↔ `Error`、`StatusWarning` ↔ `Warning`
+  - `SelectionBackground` ↔ `SelectionBg`、`BashMessageBackground` ↔ `BashMessageBackgroundColor`
+  - `SubAgentRed..Cyan` ↔ `RedForSubagentsOnly..CyanForSubagentsOnly`
+  - Rainbow 全系列、Diff 全系列、背景色系列等（完整清单见附录脚本输出）
+
+### 共享建议
+
+1. 新建 `ColorTokens`（如 `JoinCode.Abstractions...` 或 TUI Core）：
+   - `enum ColorToken` 或 `IReadOnlyDictionary<ColorToken, RgbColor>`；
+   - `ThemePalette` record：`RgbColor` 唯一数据源（Dark/Light 两套）。
+2. `Theme` 保留 `Color` 类型属性（渲染层），但构造时 `Theme.Dark = ColorPalette.Dark.ToTheme()`；`Theme` 类不再重复定义 RGB 字面量。
+3. `TerminalColors` 的 static readonly 改为从 palette 取值（对外签名不变，调用点零改动）。
+4. 收益：68 处重复 RGB 只保留一份；调色一处生效；Dark/Light 差异集中。
+5. 风险：Theme 属性被大量引用——保留全部属性名；先做「TerminalColors 从 Theme 取值」的兼容改造，再考虑反向统一。
+
+## 2. P0：CoreServiceSet（服务集合重复）
+
+### 证据
+
+`CommandServices`（37 属性）与 `EngineServiceContext`（26 属性）**23 个同名同类型属性**：
+
+```
+BridgeClient, BriefModeService, ClipboardService, CronTaskStore, ExecutionSettingsProvider,
+FileOperationTracker, GoalEngine, GoalRegistry, HookConfigurationManager, MemoryManagementService,
+PermissionManager, PluginManager, RateLimitTracker, ServiceProvider, SessionTagService,
+SimpleModeService, TaskService, ThinkingStore, TodoService, UsageTracker, WorkflowConfig,
+WorkflowTaskExecutor, WorkspaceService
+```
+
+### 共享建议
+
+- 新建 `CoreServiceSet` record（23 个可选服务属性）。
+- `CommandServices` / `EngineServiceContext` 各持有 `CoreServiceSet Core { get; }`；现有属性改为转发（或批量改调用点 `services.Core.GoalEngine`）。
+- 收益：消除 23×2 声明；服务装配点单一；测试可直接构造 `CoreServiceSet`。
+- 风险：`CommandServices` 被命令代码大量直接访问，优先保留转发属性，避免大范围改调用点。
+
+## 3. P1：ReplShell 内部同构字段
+
+### 3.1 AsyncResultQueue<T>（4 处）
+
+`_bashResults`、`_explanationResults`、`_exportFileResults`、`_clipboardImageResults` 均为 `ConcurrentQueue<T>` + 异步结果消费模式。
+
+建议：`AsyncResultQueue<T>`（Enqueue/TryDequeue/WaitAsync），替换 4 组字段及重复取结果代码。
+
+### 3.2 建议态 SuggestionState<T>（2 组）
+
+`_atSuggestions + _atSuggestionIndex + _atSuppressedToken` 与 `_shellSuggestions + _shellSuggestionIndex` 同构。
+
+建议：`SuggestionState<T>(Items, Index, SuppressedToken)` record。
+
+### 3.3 屏幕缓冲 ScreenBuffers
+
+`_front / _back / _blankPrev / _prevOverride` 四个 `Screen?` —— 建议 `ScreenBuffers` record。
+
+### 3.4 时钟组 ReplClocks
+
+`EscClock / IdleClock / WheelClock` 三个 `Func<long>` —— 建议 `ReplClocks` record。
+
+### 3.5 私有字段 + 公开副本（20+ 对）
+
+`_view/View`、`_input/Input`、`_permission/Permission`、`_commandDialog/CommandDialog`、`_askQuestions/AskQuestions`、`_modelPicker/ModelPicker`、`_suggester/Suggester`、`_history/History`、`_cursorNav/CursorNav`、`_transcript/Transcript`、`_alternateScreen/AlternateScreen`、`_commandUsage/CommandUsage`、`_globalSearchDialog/GlobalSearchDialog`、`_idleReturnDialog/IdleReturnDialog`、`_vimEngine/Vim`、`_helpOpen/IsHelpOpen`、`_transcriptMode/IsTranscriptMode`、`_backgroundTaskDetailOpen/IsBackgroundTaskDetailOpen`、`_externalEditorActive/ExternalEditorActive`、`_externalEditorTask/ExternalEditorTask`、`_clipboardImageTask/ClipboardImageTask`、`_inputMode/InputMode`、`_selection/Selection`、`_attachments/Attachments`。
+
+建议：统一为 `public T X { get; private set; }`，删除私有字段副本；先做无行为变化的一对一替换。
+
+## 4. P1：CliEventConsumer 内部聚合
+
+| 建议类型 | 字段 | 说明 |
+|---|---|---|
+| `SdkSessionInfo` | `_tools/_skills/_agents/_betas/_slashCommands/_plugins/_mcpServers/_model/_version/_apiKeySource/_outputStyle/_fastModeState/_includePartialMessages` | 会话初始化信息一次性写入 |
+| `ResponseAccumulator` | `_fullResponse/_thinkingContent/_isFirstToken` + `FullResponse/ThinkingContent/IsFirstToken` 转发 | 流式文本累积 |
+| `SdkPendingEvents` | `_pendingBlocks/_pendingToolResults/_permissionDenials` | 待发送事件块 |
+
+## 5. P1：ProcessExecutionState（SystemActuatorCommandContext）
+
+- `_resultTcs` 与 `_exitTcs` 同为 `TaskCompletionSource<SystemActuatorExecutionResult>` → `ProcessCompletion` record。
+- `_timeoutTimer/_assistantTimer/_sizeWatchdogTimer` 三个 `Timer?` → `ProcessTimers` record。
+- `_process/_processCts/_stopwatch/_status/_isDisposed` → `ProcessExecutionState`（Process/Cts/Stopwatch/Status）。
+- `ActorBase` 的 `_inputChannel/_outputChannel/_consumerTask/_cts/_backpressure/_watermarkMonitor/_idempotencyGate/_waitGraphTracker/_retryEngine/_inFlightTracker` 可按职责分为 `ActorChannels` / `ActorHealth` / `ActorGuards` —— 与 `ProcessExecutionState` 共享「生命周期状态」抽象。
+
+## 6. P2：其余共享
+
+- `ToolFilter`：`CommandLineOptions.AllowedTools/DisallowedTools` ↔ `SubAgentOptions.AllowedTools/DeniedTools`（同语义不同名）。
+- `OutputMode`：`CommandLineOptions` 的 `JsonOutput/OutputFormat/InputFormat/IsJsonMode/IsStreamJsonInputMode/IsStructuredOutputMode` 6 字段合并为枚举，消除组合不一致。
+- `SkipFlags`：7 个 `Skip*` bool → record。
+- `SystemPromptProviderOptions`：`HasTodoTool/HasTaskTool/HasTeamTools/HasSendMessage` → `ToolAvailability`；`OutputStyle/OutputStyleUserDir/OutputStyleProjectDir` → `OutputStyleConfig`；`CompanionName/CompanionSpecies` → `CompanionInfo`。
+- `AppDataConstants`：已是 `AppDataPaths` 的**遗留转发层**（源码注释自标遗留），不是重复数据源；建议后续删除该遗留层（需单独决策），而非新建共享类型。
+
+## 7. 逻辑优化（第二优先，暂不展开）
+
+1. `ReplShell`（150）按职责拆：输入/建议、对话框、渲染缓冲、后台查询、导出/搜索。
+2. `CodeIndexer`（32）按组件分组：搜索、图分析、持久化、可视化。
+3. `ActorBase`（32）按运行时块拆分。
+4. `CommandServices`/`EngineServiceContext` 服务分组（在 CoreServiceSet 之后）。
+
+## 8. 建议实施顺序
+
+1. **Theme/ColorTokens 统一**（P0，纯值共享，保留属性名）
+2. **CoreServiceSet**（P0，23 个重复属性）
+3. **ReplShell 私有字段副本清理 + AsyncResultQueue/SuggestionState**（P1）
+4. **CliEventConsumer 三聚合**（P1）
+5. **ProcessExecutionState**（P1）
+6. **逻辑拆分**（第二优先，另行立项）
+
+## 附录
+
+- 字段明细：`.xxx/logs/top10-fields.txt`
+- 关联类字段：`.xxx/logs/top10-related-fields.txt`
+- 色值对比脚本输出：见本文 §1 与执行记录（68/70 可对齐）
+
+## 9. 实施记录（2026-12-06）
+
+| 项 | 实施 | 验证 | Commit |
+|---|---|---|---|
+| P0-1 Theme ↔ TerminalColors | 67 个同值色 token 改为从 `Theme.Dark` 派生；TerminalColors 保留对外字段 | 70 字段值零变化；Theme 测试 76/76 | `de7568347` |
+| P0-2 CoreServiceSet | 23 个共享服务属性提取；CommandServices 转发兼容、EngineServiceContext 收敛为 Core 组合 | 全仓编译；Composition 1205/1205；Host 3/3 | `bfd0c2cb2` |
+| P1 CliEventConsumer | `SdkSessionInfo` / `ResponseAccumulator` / `SdkPendingEvents` 三组聚合 | CliEventConsumer 9/9 | `9f1269d49` |
+| P1 SystemActuatorCommandContext | `ProcessCompletion` / `ProcessTimers` 聚合 | SystemActuator/Shell 41/41 | `0eba7ed98` |
+| P1 ReplShell 队列 | 5 组 `ConcurrentQueue<T>` 统一为 `AsyncResultQueue<T>` | NativeTui 3447/3447 | `b7d90507e` |
+
+Top5 复检（完成后）：`ReplShell 150`、`Theme 71`、`AppDataPaths 58`、`CommandLineOptions 42`、`SystemPromptProviderOptions 33`。
+其中 Theme/AppDataPaths/CommandLineOptions/SystemPromptProviderOptions 为 Record/ConfigLike（巡检规则不设上限）；ReplShell 剩余字段需要**逻辑拆分**（第二优先，另行立项）。

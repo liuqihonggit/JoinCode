@@ -103,6 +103,10 @@ public sealed class SessionController {
             _mainAgent.Ports.RetryNotifier = notification =>
                 _consumer.OnRetry(notification.Reason, notification.Attempt, notification.MaxRetries, notification.DelayMs);
 
+            // 循环检测策略 — 优先 DI，缺失时用内置信息熵检测器兜底（mainAgent 路径不能无循环保护）
+            _mainAgent.Ports.LoopDetectionStrategy ??= _serviceProvider?.GetService<ILoopDetectionStrategy>()
+                ?? new Core.Context.InformationEntropyGuardian();
+
             // 主代理路径绕过 QueryLoopMiddleware — 后台通知在每轮迭代步首注入查询历史，并阻止收尾丢掉回调
             if (_serviceProvider?.GetService<IAgentNotificationQueue>() is { } notificationQueue) {
                 _mainAgent.Ports.IterationStartInjector = (history, _) => {

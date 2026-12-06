@@ -1,0 +1,71 @@
+name: CI Cache Warm
+
+# 为什么需要这个工作流：
+# `.github/workflows/ci.yml` 只在 pull_request 上触发，默认分支从来不跑 CI。而 GitHub
+# Actions 的缓存是**按 ref 作用域**的：PR 的 run 只能还原「本 PR 早先 run」和「目标分支」
+# 写过的缓存。目标分支（main）既然从不写，那就**每个新 PR 都必须从零冷启动**——
+# 十几分钟机时里约 3GB 的 NuGet 包目录要被 20 多个 job 各写一次、互相抢同一个 key，
+# build job 那个 3GB 的 cache save 还压在关键路径上（它是所有测试 job 的前置）。
+#
+# 这不是「优化到更快」，而是把本来就该存在的缓存补上：main 的包集合一旦写进缓存，
+# 后续 PR 的 setup-test-env 直接命中，所有 Post Run 步骤归零。
+#
+# 触发面故意很窄：只有「决定 nuget-v2 key」的那 4 个文件变化时才会重暖。它们不常变，
+# 所以成本接近一次性。模块源码变化**不**触发本工作流——组件缓存按 modules/** 哈希，
+# 暖它只能帮到「不动 modules」的 PR，却要在每次产品合并后重编一遍，不划算。
+on:
+  push:
+    branches: [main]
+    paths:
+      - Directory.Build.props
+      - Directory.Build.targets
+      - global.json
+      - nuget.config
+  workflow_dispatch:
+
+concurrency:
+  group: cache-warm-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: true
+  NUGET_XMLDOC_MODE: skip
+  # 与 ci.yml / ci-build.yml 保持同一路径，否则缓存写的不是同一棵目录树。
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  warm:
+    name: Warm NuGet cache (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # nuget-v2 key 带 runner.os，两个 OS 各有一份缓存，必须各暖一次。
+        os: [ubuntu-24.04, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      # 复用同一个 action：key、路径、restore-keys 必须与 CI 逐字一致，
+      # 手写第二份迟早漂移成两个 key（run 1592 的缓存税就是这么来的）。
+      - uses: ./.github/actions/setup-test-env
+        with:
+          skip-nuget-artifact: 'true'
+      - name: Populate the shared packages folder
+        shell: bash
+        run: |
+          # 全量解决方案（226 工程，含 37 个测试工程）是 CI 各 job 还原范围的超集：
+          # 只还原它，就能让所有 job 的 .nuget/packages 都有货。
+          dotnet restore build/sln/JoinCode.slnx --nologo
+      - name: Report the warmed cache
+        shell: bash
+        run: |
+          size=$(du -sh .nuget/packages 2>/dev/null | cut -f1)
+          count=$(ls .nuget/packages 2>/dev/null | wc -l)
+          echo "::notice::NuGet 缓存已就绪：${count} 个包目录 / ${size}（${{ runner.os }}）"
+          # 低于这个量级说明还原没真正发生，缓存写下去也是空的 —— 宁可在 main 上红一次。
+          if [ "$count" -lt 200 ]; then
+            echo "::error::包目录只有 ${count} 个，还原可能未生效"
+            exit 1
+          fi

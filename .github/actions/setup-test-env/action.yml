@@ -10,6 +10,12 @@ inputs:
     description: 'Build MockServer exes needed by E2E tests'
     required: false
     default: 'false'
+  # 「缓存预热」场景专用：暖缓存 job 只还原第三方包，本次 run 里没有 build 产出的
+  # nuget-packages artifact 可下，硬下会 404。默认 false，正常 job 的行为不变。
+  skip-nuget-artifact:
+    description: 'Skip downloading the nuget-packages artifact (cache-warm only)'
+    required: false
+    default: 'false'
 
 runs:
   using: 'composite'
@@ -37,6 +43,7 @@ runs:
           nuget-${{ runner.os }}-
 
     - name: Download NuGet Packages
+      if: inputs.skip-nuget-artifact != 'true'
       uses: actions/download-artifact@v8
       with:
         name: ${{ inputs.nuget-artifact-name }}

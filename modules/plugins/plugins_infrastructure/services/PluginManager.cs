@@ -5,40 +5,21 @@ namespace Core.Plugins;
 /// 插件管理器 — 基于 Actor 模型串行处理插件加载/卸载，管理工作流插件、外部进程插件和 native DLL 插件的生命周期
 /// </summary>
 public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManagerOutput>, IPluginManager {
-    private readonly PluginRegistry _plugins = new();
-    private readonly IChatClient? _kernel;
-    private readonly ILoggerFactory? _loggerFactory;
-    private readonly IFileOperationService? _fileOperationService;
-    private readonly ICommandRegistry? _commandRegistry;
-    private readonly ILogger<PluginManager>? _logger;
-    private readonly IServiceProvider? _serviceProvider;
-    private readonly ITelemetryService? _telemetryService;
-    private readonly IFileSystem _fs;
-    private readonly PluginApprovalRegistry? _approvalRegistry;
-    private volatile bool _isDisposed;
-    private IPluginHotReloader? _hotReloader;
-    private IPluginCommandRegistry? _pluginCommandRegistry;
-    private IPluginAgentLoader? _pluginAgentLoader;
+    private readonly PluginManagerDependencies _deps;
+    private readonly PluginManagerState _state;
 
     /// <summary>插件生命周期跟踪器 — 撤销链+加载顺序（Consumer 线程独占）</summary>
-    private readonly PluginLifecycleTracker _lifecycleTracker;
 
     /// <summary>每个插件的资源 ObjectId — 按 ObjectType 分组 + LongRangeSet 区间压缩(ADR 0117),卸载后用于扫描验证</summary>
-    private ImmutableHamT<string, ImmutableHamT<ObjectType, LongRangeSet>> _pluginResourceIds = ImmutableHamT<string, ImmutableHamT<ObjectType, LongRangeSet>>.Empty;
 
     /// <summary>插件黑名单 — 卸载泄漏的插件加入,拒绝再次加载(方案B C4)</summary>
-    private ImmutableHamTSet<string> _blacklistedPlugins = ImmutableHamTSet<string>.Empty;
 
     /// <summary>插件依赖图 — 动态拓扑解析(ADR 0098 维度11整合)</summary>
-    private readonly PluginDependencyGraph _dependencyGraph = new();
 
-    private IResourceReferenceGraph? _referenceGraph;
-    private PluginResourceScanner? _resourceScanner;
-    private IAppEventBus? _eventBus;
 
-    private IResourceReferenceGraph? ReferenceGraph => _referenceGraph ??= _serviceProvider?.GetService<IResourceReferenceGraph>();
-    private PluginResourceScanner ResourceScanner => _resourceScanner ??= new(_loggerFactory?.CreateLogger<PluginResourceScanner>());
-    private IAppEventBus? EventBus => _eventBus ??= _serviceProvider?.GetService<IAppEventBus>();
+    private IResourceReferenceGraph? ReferenceGraph => _state.ReferenceGraph ??= _deps.ServiceProvider?.GetService<IResourceReferenceGraph>();
+    private PluginResourceScanner ResourceScanner => _state.ResourceScanner ??= new(_deps.LoggerFactory?.CreateLogger<PluginResourceScanner>());
+    private IAppEventBus? EventBus => _state.EventBus ??= _deps.ServiceProvider?.GetService<IAppEventBus>();
 
     /// <summary>插件加载完成事件 — 参数为插件名称</summary>
     public event EventHandler<string>? PluginLoaded;
@@ -49,20 +30,19 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     public event EventHandler<PluginDiagnostic>? OnDiagnostic;
 
     /// <summary>诊断历史记录(Consumer 线程独占)</summary>
-    private ImmutableList<PluginDiagnostic> _diagnostics = ImmutableList<PluginDiagnostic>.Empty;
 
     /// <summary>已加载的全部插件名称（工作流 + 外部 + native）</summary>
-    public IReadOnlyCollection<string> LoadedPluginNames => [.. _plugins.AsDictionary().Keys];
+    public IReadOnlyCollection<string> LoadedPluginNames => [.. _state.Plugins.AsDictionary().Keys];
 
     /// <summary>已加载的工作流插件名称</summary>
     public IReadOnlyCollection<string> LoadedWorkflowPluginNames =>
-        _plugins.ByKind.GetKeys(PluginKind.Workflow);
+        _state.Plugins.ByKind.GetKeys(PluginKind.Workflow);
     /// <summary>已加载的外部进程插件名称</summary>
     public IReadOnlyCollection<string> LoadedExternalPluginNames =>
-        _plugins.ByKind.GetKeys(PluginKind.External);
+        _state.Plugins.ByKind.GetKeys(PluginKind.External);
     /// <summary>已加载的 native DLL 插件名称</summary>
     public IReadOnlyCollection<string> LoadedNativePluginNames =>
-        _plugins.ByKind.GetKeys(PluginKind.Native);
+        _state.Plugins.ByKind.GetKeys(PluginKind.Native);
 
     /// <summary>
     /// 构造插件管理器
@@ -87,21 +67,26 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         ITelemetryService? telemetryService = null,
         PluginApprovalRegistry? approvalRegistry = null)
         : base() {
-        _fs = fs ?? throw new ArgumentNullException(nameof(fs));
-        _kernel = kernel;
-        _loggerFactory = loggerFactory;
-        _fileOperationService = fileOperationService;
-        _commandRegistry = commandRegistry;
-        _logger = logger;
-        _serviceProvider = serviceProvider;
-        _telemetryService = telemetryService;
-        _approvalRegistry = approvalRegistry;
-        _lifecycleTracker = new PluginLifecycleTracker(logger, ReportDiagnostic);
+        _deps = new PluginManagerDependencies {
+            Fs = fs ?? throw new ArgumentNullException(nameof(fs)),
+            Kernel = kernel,
+            LoggerFactory = loggerFactory,
+            FileOperationService = fileOperationService,
+            CommandRegistry = commandRegistry,
+            Logger = logger,
+            ServiceProvider = serviceProvider,
+            TelemetryService = telemetryService,
+            ApprovalRegistry = approvalRegistry,
+        };
+        _state = new PluginManagerState {
+            LifecycleTracker = new PluginLifecycleTracker(logger, ReportDiagnostic),
+            DependencyGraph = new PluginDependencyGraph(),
+        };
     }
 
-    private IPluginHotReloader? HotReloader => _hotReloader ??= _serviceProvider?.GetService<IPluginHotReloader>();
-    private IPluginCommandRegistry? CommandRegistry => _pluginCommandRegistry ??= _serviceProvider?.GetService<IPluginCommandRegistry>();
-    private IPluginAgentLoader? PluginAgentLoader => _pluginAgentLoader ??= _serviceProvider?.GetService<IPluginAgentLoader>();
+    private IPluginHotReloader? HotReloader => _state.HotReloader ??= _deps.ServiceProvider?.GetService<IPluginHotReloader>();
+    private IPluginCommandRegistry? CommandRegistry => _state.PluginCommandRegistry ??= _deps.ServiceProvider?.GetService<IPluginCommandRegistry>();
+    private IPluginAgentLoader? PluginAgentLoader => _state.PluginAgentLoader ??= _deps.ServiceProvider?.GetService<IPluginAgentLoader>();
 
     #region Internal Workflow Plugin (AOT Compatible)
 
@@ -126,7 +111,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     internal async Task<WorkflowPluginHost> LoadWorkflowPluginCoreAsync(IWorkflowPlugin plugin, CancellationToken ct) {
         var pluginName = plugin.Name;
 
-        await using var span = _telemetryService?.StartSpan("plugin.load.workflow", TelemetrySpanKind.Server);
+        await using var span = _deps.TelemetryService?.StartSpan("plugin.load.workflow", TelemetrySpanKind.Server);
         span?.SetTag("plugin", pluginName);
         try {
             CheckNotDuplicateLoad(pluginName);
@@ -135,11 +120,11 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             // C4: 审批检查 — 未审批插件拒绝加载+引导
             CheckPluginApproval(pluginName, "WF-LOAD");
 
-            _logger?.LogInformation("正在加载内置工作流插件: {PluginName}", pluginName);
+            _deps.Logger?.LogInformation("正在加载内置工作流插件: {PluginName}", pluginName);
 
             TransitionFiberTo(plugin, PluginFiberState.Activating);
 
-            var host = new WorkflowPluginHost(plugin, _kernel, _loggerFactory, _fileOperationService, _commandRegistry, _logger, _serviceProvider);
+            var host = new WorkflowPluginHost(plugin, _deps.Kernel, _deps.LoggerFactory, _deps.FileOperationService, _deps.CommandRegistry, _deps.Logger, _deps.ServiceProvider);
 
             var loadResult = await host.LoadAsync(ct).ConfigureAwait(false);
             if (!loadResult.Success) {
@@ -170,7 +155,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
                 }
             }
 
-            if (!_plugins.TryAdd(pluginName, host)) {
+            if (!_state.Plugins.TryAdd(pluginName, host)) {
                 TransitionFiberTo(plugin, PluginFiberState.Failed);
                 await host.UnloadAsync().ConfigureAwait(false);
                 await host.DisposeAsync().ConfigureAwait(false);
@@ -190,7 +175,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             RegisterLoadedWorkflowPlugin(pluginName, plugin, host, undoChain);
             DeclarePluginDependencies(pluginName, plugin as IPluginDependencies);
 
-            _logger?.LogInformation("内置工作流插件加载成功: {PluginName}", pluginName);
+            _deps.Logger?.LogInformation("内置工作流插件加载成功: {PluginName}", pluginName);
             RecordPluginMetrics("workflow", "load", true);
             return host;
         } catch (Exception ex) when (ex is not InvalidOperationException) {
@@ -209,7 +194,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// </summary>
     internal void CheckNotDuplicateLoad(string pluginName) {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginName);
-        if (_plugins.ContainsKey(pluginName)) {
+        if (_state.Plugins.ContainsKey(pluginName)) {
             RecordPluginMetrics("workflow", "load", false);
             throw new InvalidOperationException(PluginErrors.AlreadyLoaded(pluginName));
         }
@@ -222,7 +207,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// </summary>
     internal void CheckNotBlacklisted(string pluginName) {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginName);
-        if (Volatile.Read(ref _blacklistedPlugins).Contains(pluginName)) {
+        if (Volatile.Read(ref _state.BlacklistedPlugins).Contains(pluginName)) {
             RecordPluginMetrics("workflow", "load", false);
             throw new InvalidOperationException(PluginErrors.Blacklisted(pluginName));
         }
@@ -236,8 +221,8 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// <param name="pluginName">插件名称</param>
     /// <param name="tag">错误码前缀(如 EXT-LOAD / NATIVE-LOAD / WF-LOAD)</param>
     internal void CheckPluginApproval(string pluginName, string tag) {
-        if (_approvalRegistry is null) return;
-        if (_approvalRegistry.TryGetPendingRequestFor(pluginName, out var pending)) {
+        if (_deps.ApprovalRegistry is null) return;
+        if (_deps.ApprovalRegistry.TryGetPendingRequestFor(pluginName, out var pending)) {
             throw new InvalidOperationException(
                 $"[{tag}-PENDING-APPROVAL] 插件 {pluginName} 有待审批请求 {pending.RequestId}，"
                 + $"请先审批: 调用 PluginApprovalRegistry.Approve({pending.RequestId}) 批准,"
@@ -265,7 +250,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     internal void DeclarePluginDependencies(string pluginName, IPluginDependencies? deps) {
         if (deps is null) return;
         foreach (var dep in deps.Dependencies) {
-            _dependencyGraph.DeclarePluginDependency(pluginName, dep);
+            _state.DependencyGraph.DeclarePluginDependency(pluginName, dep);
         }
     }
 
@@ -278,8 +263,8 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         if (host.Context?.GetUndoChain() is { Count: > 0 } syncChain) {
             undoChain.AddRange(syncChain.Select(undo => (Action)undo));
         }
-        _lifecycleTracker.RegisterUndoChain(pluginName, undoChain, host.Context?.GetAsyncUndoChain().ToList());
-        _lifecycleTracker.AddToLoadOrder(pluginName);
+        _state.LifecycleTracker.RegisterUndoChain(pluginName, undoChain, host.Context?.GetAsyncUndoChain().ToList());
+        _state.LifecycleTracker.AddToLoadOrder(pluginName);
 
         if (plugin is WorkflowPluginBase pluginBase) {
             RecordPluginResourceIds(pluginName, pluginBase.Resources.Select(r => r.ObjectId));
@@ -294,7 +279,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// <returns>插件宿主，未加载返回 null</returns>
     public WorkflowPluginHost? GetWorkflowPlugin(string pluginName) {
         ThrowIfDisposed();
-        return _plugins.TryGetValue(pluginName, out var host) && host is WorkflowPluginHost workflowHost
+        return _state.Plugins.TryGetValue(pluginName, out var host) && host is WorkflowPluginHost workflowHost
             ? workflowHost
             : null;
     }
@@ -307,7 +292,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// <returns>插件实例，未加载或类型不匹配返回 null</returns>
     public T? GetWorkflowPlugin<T>(string pluginName) where T : class, IWorkflowPlugin {
         ThrowIfDisposed();
-        return _plugins.TryGetValue(pluginName, out var host) && host is WorkflowPluginHost workflowHost
+        return _state.Plugins.TryGetValue(pluginName, out var host) && host is WorkflowPluginHost workflowHost
             ? workflowHost.Plugin as T
             : null;
     }
@@ -354,15 +339,15 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         string pluginName,
         string? configJson,
         CancellationToken ct) {
-        await using var span = _telemetryService?.StartSpan("plugin.load.native", TelemetrySpanKind.Server);
+        await using var span = _deps.TelemetryService?.StartSpan("plugin.load.native", TelemetrySpanKind.Server);
         span?.SetTag("plugin", pluginName);
         try {
-            if (_plugins.ContainsKey(pluginName)) {
+            if (_state.Plugins.ContainsKey(pluginName)) {
                 RecordPluginMetrics("native", "load", false);
                 throw new InvalidOperationException(PluginErrors.AlreadyLoaded(pluginName));
             }
 
-            if (Volatile.Read(ref _blacklistedPlugins).Contains(pluginName)) {
+            if (Volatile.Read(ref _state.BlacklistedPlugins).Contains(pluginName)) {
                 RecordPluginMetrics("native", "load", false);
                 throw new InvalidOperationException(PluginErrors.Blacklisted(pluginName));
             }
@@ -370,27 +355,27 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             // C4: 审批检查 — 未审批插件拒绝加载+引导
             CheckPluginApproval(pluginName, "NATIVE-LOAD");
 
-            var host = new NativePluginHost(dllPath, pluginName, _fs, _logger);
+            var host = new NativePluginHost(dllPath, pluginName, _deps.Fs, _deps.Logger);
             var loadResult = host.Load(configJson);
             if (!loadResult.IsSuccess) {
                 RecordPluginMetrics("native", "load", false);
                 throw new InvalidOperationException($"[NATIVE-LOAD-FAIL] 插件 {pluginName} 加载失败: {loadResult.ErrorMessage}");
             }
 
-            if (!_plugins.TryAdd(pluginName, host)) {
+            if (!_state.Plugins.TryAdd(pluginName, host)) {
                 await host.UnloadAsync().ConfigureAwait(false);
                 RecordPluginMetrics("native", "load", false);
                 throw new InvalidOperationException(PluginErrors.AlreadyLoaded(pluginName));
             }
 
-            _lifecycleTracker.AddToLoadOrder(pluginName);
+            _state.LifecycleTracker.AddToLoadOrder(pluginName);
             RecordPluginMetrics("native", "load", true);
-            _logger?.LogInformation("Native 插件 {PluginName} 已加载", pluginName);
+            _deps.Logger?.LogInformation("Native 插件 {PluginName} 已加载", pluginName);
             PluginLoaded?.Invoke(this, pluginName);
             return host;
         } catch (Exception ex) when (ex is not InvalidOperationException) {
             RecordPluginMetrics("native", "load", false);
-            _logger?.LogError(ex, "加载 native 插件 {PluginName} 失败", pluginName);
+            _deps.Logger?.LogError(ex, "加载 native 插件 {PluginName} 失败", pluginName);
             throw;
         }
     }
@@ -401,7 +386,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// <param name="pluginName">插件名称</param>
     /// <returns>插件宿主，未加载返回 null</returns>
     public NativePluginHost? GetNativePlugin(string pluginName) {
-        return _plugins.TryGetValue(pluginName, out var host) && host is NativePluginHost nativeHost
+        return _state.Plugins.TryGetValue(pluginName, out var host) && host is NativePluginHost nativeHost
             ? nativeHost
             : null;
     }
@@ -412,15 +397,15 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         string exePath,
         string pluginName,
         CancellationToken ct) {
-        await using var span = _telemetryService?.StartSpan("plugin.load.external", TelemetrySpanKind.Server);
+        await using var span = _deps.TelemetryService?.StartSpan("plugin.load.external", TelemetrySpanKind.Server);
         span?.SetTag("plugin", pluginName);
         try {
-            if (_plugins.ContainsKey(pluginName)) {
+            if (_state.Plugins.ContainsKey(pluginName)) {
                 RecordPluginMetrics("external", "load", false);
                 throw new InvalidOperationException(PluginErrors.AlreadyLoaded(pluginName));
             }
 
-            if (Volatile.Read(ref _blacklistedPlugins).Contains(pluginName)) {
+            if (Volatile.Read(ref _state.BlacklistedPlugins).Contains(pluginName)) {
                 RecordPluginMetrics("external", "load", false);
                 throw new InvalidOperationException(PluginErrors.Blacklisted(pluginName));
             }
@@ -428,12 +413,12 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             // C4: 审批检查 — 未审批插件拒绝加载+引导（AGENTS.md 规则9）
             CheckPluginApproval(pluginName, "EXT-LOAD");
 
-            if (!_fs.FileExists(exePath)) {
+            if (!_deps.Fs.FileExists(exePath)) {
                 RecordPluginMetrics("external", "load", false);
                 throw new FileNotFoundException(PluginErrors.ExternalExeNotFound(exePath), exePath);
             }
 
-            _logger?.LogInformation("正在加载外部插件: {PluginName} 从 {ExePath}", pluginName, exePath);
+            _deps.Logger?.LogInformation("正在加载外部插件: {PluginName} 从 {ExePath}", pluginName, exePath);
 
             var utf8NoBom = new UTF8Encoding(false);
             var startInfo = new ProcessStartInfo {
@@ -451,7 +436,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             var process = new Process { StartInfo = startInfo };
             process.ErrorDataReceived += (sender, e) => {
                 if (!string.IsNullOrEmpty(e.Data)) {
-                    _logger?.LogWarning("外部插件 {PluginName} stderr: {Data}", pluginName, e.Data);
+                    _deps.Logger?.LogWarning("外部插件 {PluginName} stderr: {Data}", pluginName, e.Data);
                 }
             };
 
@@ -466,15 +451,15 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
 
             process.BeginErrorReadLine();
 
-            var host = new ExternalPluginHost(pluginName, process, exePath, _logger);
+            var host = new ExternalPluginHost(pluginName, process, exePath, _deps.Logger);
 
-            if (!_plugins.TryAdd(pluginName, host)) {
+            if (!_state.Plugins.TryAdd(pluginName, host)) {
                 await host.DisposeAsync().ConfigureAwait(false);
                 RecordPluginMetrics("external", "load", false);
                 throw new InvalidOperationException(PluginErrors.AlreadyLoaded(pluginName));
             }
 
-            _logger?.LogInformation("外部插件加载成功: {PluginName} (PID: {ProcessId})", pluginName, process.Id);
+            _deps.Logger?.LogInformation("外部插件加载成功: {PluginName} (PID: {ProcessId})", pluginName, process.Id);
             RecordPluginMetrics("external", "load", true);
             return host;
         } catch (Exception ex) when (ex is not InvalidOperationException and not FileNotFoundException) {
@@ -490,7 +475,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// <returns>插件宿主，未加载返回 null</returns>
     public ExternalPluginHost? GetExternalPlugin(string pluginName) {
         ThrowIfDisposed();
-        return _plugins.TryGetValue(pluginName, out var host) && host is ExternalPluginHost externalHost
+        return _state.Plugins.TryGetValue(pluginName, out var host) && host is ExternalPluginHost externalHost
             ? externalHost
             : null;
     }
@@ -531,7 +516,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// </summary>
     internal async Task<PluginUnloadResult> UnloadPluginCoreAsync(string pluginName, CancellationToken ct) {
 
-        if (!_plugins.TryGetValue(pluginName, out var host)) {
+        if (!_state.Plugins.TryGetValue(pluginName, out var host)) {
             await PrepareUnloadAsync(pluginName, ct).ConfigureAwait(false);
             return PluginUnloadResult.AlreadyUnloaded(pluginName);
         }
@@ -545,7 +530,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         }
 
         // 重新 TryRemove (cascade 不会卸载 pluginName 本身,但保持与原逻辑一致: 先 TryGetValue 判断类型,再 TryRemove)
-        if (!_plugins.TryRemove(pluginName, out host)) {
+        if (!_state.Plugins.TryRemove(pluginName, out host)) {
             return PluginUnloadResult.AlreadyUnloaded(pluginName);
         }
 
@@ -567,8 +552,8 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         var result = await externalHost.UnloadAsync().ConfigureAwait(false);
         await externalHost.DisposeAsync().ConfigureAwait(false);
         if (externalHost.WasForceKilled) {
-            ImmutableInterlocked.Update(ref _blacklistedPlugins, s => s.Add(pluginName));
-            _logger?.LogError("外部插件 {PluginName} 卸载时被强制终止,已加入黑名单,拒绝再次加载", pluginName);
+            ImmutableInterlocked.Update(ref _state.BlacklistedPlugins, s => s.Add(pluginName));
+            _deps.Logger?.LogError("外部插件 {PluginName} 卸载时被强制终止,已加入黑名单,拒绝再次加载", pluginName);
         }
         RecordPluginMetrics("external", "unload", result.IsSuccess);
         return result;
@@ -601,7 +586,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
 
         ScanAfterUnload(pluginName);
         await BroadcastUiResourceChangeAsync(pluginName, workflowHost).ConfigureAwait(false);
-        _dependencyGraph.RemovePlugin(pluginName);
+        _state.DependencyGraph.RemovePlugin(pluginName);
 
         return result;
     }
@@ -626,12 +611,12 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// </summary>
     internal async Task<IReadOnlyList<PluginUnloadResult>> UnloadAllPluginsCoreAsync(CancellationToken ct) {
         var results = new List<PluginUnloadResult>();
-        var externalPluginNames = _plugins.ByKind.GetKeys(PluginKind.External);
-        var nativePluginNames = _plugins.ByKind.GetKeys(PluginKind.Native);
-        var workflowPluginNames = _lifecycleTracker.GetLoadOrderReversed();
+        var externalPluginNames = _state.Plugins.ByKind.GetKeys(PluginKind.External);
+        var nativePluginNames = _state.Plugins.ByKind.GetKeys(PluginKind.Native);
+        var workflowPluginNames = _state.LifecycleTracker.GetLoadOrderReversed();
 
         foreach (var (pluginName, kind) in OrderUnloadSequence(externalPluginNames, nativePluginNames, workflowPluginNames)) {
-            if (!_plugins.TryRemove(pluginName, out var host)) continue;
+            if (!_state.Plugins.TryRemove(pluginName, out var host)) continue;
             switch (kind) {
                 case PluginKind.External when host is ExternalPluginHost externalHost:
                     results.Add(await externalHost.UnloadAsync().ConfigureAwait(false));
@@ -675,21 +660,21 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
 
     /// <summary>执行插件撤销链 — 委托给生命周期跟踪器</summary>
     private void ExecutePluginUndoChain(string pluginName)
-        => _lifecycleTracker.ExecuteUndoChain(pluginName);
+        => _state.LifecycleTracker.ExecuteUndoChain(pluginName);
 
     /// <summary>执行插件异步撤销链 — 委托给生命周期跟踪器</summary>
     private Task ExecutePluginAsyncUndoChainAsync(string pluginName, CancellationToken ct)
-        => _lifecycleTracker.ExecuteAsyncUndoChainAsync(pluginName, ct);
+        => _state.LifecycleTracker.ExecuteAsyncUndoChainAsync(pluginName, ct);
 
     /// <summary>
     /// 连带卸载依赖方 — 对齐 Cordis Theorem 63:
     /// 卸载插件 A 时,先找到所有声明依赖 A 的插件 B,递归卸载 B,最后卸载 A
     /// </summary>
     private async Task CascadeUnloadDependentsAsync(string pluginName, CancellationToken ct) {
-        var dependents = _dependencyGraph.GetDependents(pluginName);
+        var dependents = _state.DependencyGraph.GetDependents(pluginName);
         foreach (var dependent in dependents) {
-            if (_plugins.TryGetValue(dependent, out var depHost) && depHost.PluginType == PluginKind.Workflow) {
-                _logger?.LogInformation("连带卸载依赖插件: {Dependent} (依赖 {Plugin})", dependent, pluginName);
+            if (_state.Plugins.TryGetValue(dependent, out var depHost) && depHost.PluginType == PluginKind.Workflow) {
+                _deps.Logger?.LogInformation("连带卸载依赖插件: {Dependent} (依赖 {Plugin})", dependent, pluginName);
                 await UnloadPluginCoreAsync(dependent, ct).ConfigureAwait(false);
             }
         }
@@ -701,14 +686,14 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             await host.DisposeAsync().ConfigureAwait(false);
 
             if (result.IsSuccess) {
-                _logger?.LogInformation("工作流插件卸载成功: {PluginName}", host.PluginName);
+                _deps.Logger?.LogInformation("工作流插件卸载成功: {PluginName}", host.PluginName);
                 return PluginUnloadResult.Success(host.PluginName, TimeSpan.Zero);
             }
 
-            _logger?.LogWarning("工作流插件卸载返回失败: {PluginName}, {Error}", host.PluginName, result.ErrorMessage);
+            _deps.Logger?.LogWarning("工作流插件卸载返回失败: {PluginName}, {Error}", host.PluginName, result.ErrorMessage);
             return PluginUnloadResult.AlcUnloadFailed(host.PluginName, TimeSpan.Zero, result.ErrorMessage ?? "未知错误");
         } catch (Exception ex) {
-            _logger?.LogError(ex, "卸载工作流插件时发生异常: {PluginName}", host.PluginName);
+            _deps.Logger?.LogError(ex, "卸载工作流插件时发生异常: {PluginName}", host.PluginName);
             return PluginUnloadResult.AlcUnloadFailed(host.PluginName, TimeSpan.Zero, ex.Message);
         }
     }
@@ -732,7 +717,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             foreach (var r in refs) {
                 graph.RemoveReference(r.ConsumerResourceId, r.TargetResourceId);
             }
-            _logger?.LogDebug("通知插件 {Consumer} 放弃对 {Plugin} 的资源引用", consumer, pluginName);
+            _deps.Logger?.LogDebug("通知插件 {Consumer} 放弃对 {Plugin} 的资源引用", consumer, pluginName);
         }
 
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
@@ -742,7 +727,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
             await Task.Delay(100, ct).ConfigureAwait(false);
         }
 
-        _logger?.LogWarning("插件 {Plugin} Prepare 阶段超时,引用计数未归零,回退强制卸载", pluginName);
+        _deps.Logger?.LogWarning("插件 {Plugin} Prepare 阶段超时,引用计数未归零,回退强制卸载", pluginName);
         return true;
     }
 
@@ -751,7 +736,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// </summary>
     private void ScanAfterUnload(string pluginName) {
         ImmutableHamT<ObjectType, LongRangeSet>? resourceIds = null;
-        ImmutableInterlocked.Update(ref _pluginResourceIds, d => {
+        ImmutableInterlocked.Update(ref _state.PluginResourceIds, d => {
             if (!d.TryGetValue(pluginName, out var map)) return d;
             resourceIds = map;
             return d.Remove(pluginName);
@@ -759,8 +744,8 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         if (resourceIds is null) return;
         var report = ResourceScanner.ScanPluginResources(pluginName, resourceIds);
         if (report.HasLeaks) {
-            ImmutableInterlocked.Update(ref _blacklistedPlugins, s => s.Add(pluginName));
-            _logger?.LogError("插件 {Plugin} 卸载后有 {Count} 个资源泄漏,已加入黑名单,拒绝再次加载",
+            ImmutableInterlocked.Update(ref _state.BlacklistedPlugins, s => s.Add(pluginName));
+            _deps.Logger?.LogError("插件 {Plugin} 卸载后有 {Count} 个资源泄漏,已加入黑名单,拒绝再次加载",
                 pluginName, report.LeakedResourceIds.Count);
             ReportDiagnostic(new PluginDiagnostic {
                 PluginId = pluginName,
@@ -796,18 +781,18 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         var byType = resourceIds
             .GroupBy(id => id.Type)
             .ToImmutableHamT(g => g.Key, g => g.Aggregate(LongRangeSet.Empty, (set, id) => set.Add(id.SequenceId)));
-        ImmutableInterlocked.Update(ref _pluginResourceIds, d => d.SetItem(pluginName, byType));
+        ImmutableInterlocked.Update(ref _state.PluginResourceIds, d => d.SetItem(pluginName, byType));
     }
 
     /// <summary>测试用: 手动将插件加入黑名单</summary>
-    internal void AddToBlacklistForTest(string pluginName) => ImmutableInterlocked.Update(ref _blacklistedPlugins, s => s.Add(pluginName));
+    internal void AddToBlacklistForTest(string pluginName) => ImmutableInterlocked.Update(ref _state.BlacklistedPlugins, s => s.Add(pluginName));
 
     /// <summary>测试用: 检查插件是否在黑名单中</summary>
-    internal bool IsBlacklistedForTest(string pluginName) => Volatile.Read(ref _blacklistedPlugins).Contains(pluginName);
+    internal bool IsBlacklistedForTest(string pluginName) => Volatile.Read(ref _state.BlacklistedPlugins).Contains(pluginName);
 
     /// <summary>测试用: 获取插件指定 ObjectType 的资源 ObjectId 区间快照(验证 RecordPluginResourceIds 聚合结果)</summary>
     internal LongRangeSet GetPluginResourceIdsForTest(string pluginName, ObjectType type) {
-        var map = Volatile.Read(ref _pluginResourceIds);
+        var map = Volatile.Read(ref _state.PluginResourceIds);
         if (!map.TryGetValue(pluginName, out var byType)) return LongRangeSet.Empty;
         return byType.TryGetValue(type, out var ranges) ? ranges : LongRangeSet.Empty;
     }
@@ -843,19 +828,19 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// <summary>查询指定名称的插件是否已加载（任意类型）</summary>
     public bool IsPluginLoaded(string pluginName) {
         ThrowIfDisposed();
-        return _plugins.ContainsKey(pluginName);
+        return _state.Plugins.ContainsKey(pluginName);
     }
 
     /// <summary>查询指定名称的工作流插件是否已加载</summary>
     public bool IsWorkflowPluginLoaded(string pluginName) =>
-        _plugins.TryGetValue(pluginName, out var host) && host.PluginType == PluginKind.Workflow;
+        _state.Plugins.TryGetValue(pluginName, out var host) && host.PluginType == PluginKind.Workflow;
 
     /// <summary>查询指定名称的外部进程插件是否已加载</summary>
     public bool IsExternalPluginLoaded(string pluginName) =>
-        _plugins.TryGetValue(pluginName, out var host) && host.PluginType == PluginKind.External;
+        _state.Plugins.TryGetValue(pluginName, out var host) && host.PluginType == PluginKind.External;
     /// <summary>查询指定名称的 native DLL 插件是否已加载</summary>
     public bool IsNativePluginLoaded(string pluginName) =>
-        _plugins.TryGetValue(pluginName, out var host) && host.PluginType == PluginKind.Native;
+        _state.Plugins.TryGetValue(pluginName, out var host) && host.PluginType == PluginKind.Native;
 
     #endregion
 
@@ -930,27 +915,27 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     #endregion
 
     private void ThrowIfDisposed() {
-        if (_isDisposed) throw new ObjectDisposedException(nameof(PluginManager));
+        if (_state.IsDisposed) throw new ObjectDisposedException(nameof(PluginManager));
     }
 
     /// <summary>获取诊断历史记录(线程安全快照) — 返回不可变列表引用,无分配</summary>
-    public IReadOnlyList<PluginDiagnostic> GetDiagnostics() => Volatile.Read(ref _diagnostics);
+    public IReadOnlyList<PluginDiagnostic> GetDiagnostics() => Volatile.Read(ref _state.Diagnostics);
 
     /// <summary>上报诊断事件(Consumer 线程调用) — 无锁 CAS 追加</summary>
     private void ReportDiagnostic(PluginDiagnostic diagnostic) {
-        ImmutableInterlocked.Update(ref _diagnostics, list => list.Add(diagnostic));
+        ImmutableInterlocked.Update(ref _state.Diagnostics, list => list.Add(diagnostic));
         OnDiagnostic?.Invoke(this, diagnostic);
     }
 
     private void RecordPluginMetrics(string kind, string operation, bool isSuccess) =>
-        _telemetryService?.RecordCount("plugin.operation.count", new Dictionary<string, string> { ["kind"] = kind, ["operation"] = operation, ["success"] = isSuccess.ToString() }, "count", "Plugin operation count");
+        _deps.TelemetryService?.RecordCount("plugin.operation.count", new Dictionary<string, string> { ["kind"] = kind, ["operation"] = operation, ["success"] = isSuccess.ToString() }, "count", "Plugin operation count");
 
     /// <summary>
     /// 异步释放 — 标记已释放，调用基类释放并清理全部插件
     /// </summary>
     public override async ValueTask DisposeAsync() {
-        if (_isDisposed) return;
-        _isDisposed = true;
+        if (_state.IsDisposed) return;
+        _state.IsDisposed = true;
 
         await CleanupAllPluginsAsync().ConfigureAwait(false);
         await base.DisposeAsync().ConfigureAwait(false);
@@ -958,31 +943,31 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
 
     private async Task CleanupAllPluginsAsync() {
         // 先清理 external
-        var externalPluginNames = _plugins.ByKind.GetKeys(PluginKind.External);
+        var externalPluginNames = _state.Plugins.ByKind.GetKeys(PluginKind.External);
         foreach (var pluginName in externalPluginNames) {
-            if (_plugins.TryRemove(pluginName, out var host) && host is ExternalPluginHost externalHost) {
-                try { await externalHost.UnloadAsync().ConfigureAwait(false); await externalHost.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { _logger?.LogError(ex, "释放外部插件时出错: {PluginName}", pluginName); }
+            if (_state.Plugins.TryRemove(pluginName, out var host) && host is ExternalPluginHost externalHost) {
+                try { await externalHost.UnloadAsync().ConfigureAwait(false); await externalHost.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { _deps.Logger?.LogError(ex, "释放外部插件时出错: {PluginName}", pluginName); }
             }
         }
 
         // 再清理 native
-        var nativePluginNames = _plugins.ByKind.GetKeys(PluginKind.Native);
+        var nativePluginNames = _state.Plugins.ByKind.GetKeys(PluginKind.Native);
         foreach (var pluginName in nativePluginNames) {
-            if (_plugins.TryRemove(pluginName, out var host) && host is NativePluginHost nativeHost) {
+            if (_state.Plugins.TryRemove(pluginName, out var host) && host is NativePluginHost nativeHost) {
                 try {                 await nativeHost.UnloadAsync().ConfigureAwait(false);
-                await nativeHost.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { _logger?.LogError(ex, "释放 native 插件时出错: {PluginName}", pluginName); }
+                await nativeHost.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { _deps.Logger?.LogError(ex, "释放 native 插件时出错: {PluginName}", pluginName); }
             }
         }
 
         // 最后按加载顺序逆序清理 workflow
-        var workflowPluginNames = _lifecycleTracker.GetLoadOrderReversed();
+        var workflowPluginNames = _state.LifecycleTracker.GetLoadOrderReversed();
         foreach (var pluginName in workflowPluginNames) {
-            if (_plugins.TryRemove(pluginName, out var host) && host is WorkflowPluginHost workflowHost) {
-                try { ExecutePluginUndoChain(pluginName); await workflowHost.UnloadAsync().ConfigureAwait(false); await workflowHost.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { _logger?.LogError(ex, "释放工作流插件时出错: {PluginName}", pluginName); }
+            if (_state.Plugins.TryRemove(pluginName, out var host) && host is WorkflowPluginHost workflowHost) {
+                try { ExecutePluginUndoChain(pluginName); await workflowHost.UnloadAsync().ConfigureAwait(false); await workflowHost.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { _deps.Logger?.LogError(ex, "释放工作流插件时出错: {PluginName}", pluginName); }
             }
         }
 
-        _plugins.Clear();
+        _state.Plugins.Clear();
     }
 
     /// <summary>
@@ -990,7 +975,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// </summary>
     /// <param name="ex">Consumer 抛出的异常</param>
     protected override void OnConsumerError(Exception ex) {
-        _logger?.LogError(ex, "PluginManager Actor Consumer 异常");
+        _deps.Logger?.LogError(ex, "PluginManager Actor Consumer 异常");
     }
 }
 #pragma warning restore JCC9102

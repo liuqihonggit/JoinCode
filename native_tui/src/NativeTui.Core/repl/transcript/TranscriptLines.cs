@@ -268,10 +268,76 @@ public static class TranscriptLines
 
             // TASK107 P9 — 摘要行已带 "  ⎿  " 前缀；输出块此时整体作为续行缩进，
             // 否则详情页出现连续两行 "⎿"（摘要 + 输出首行各一次，读起来像两条结果）。
-            foreach (var line in WithKind(
-                IndentedLines(output, firstWithPrefix: summaryLine.Length == 0), TranscriptLineKind.ToolResult))
+            // TASK181 D5 — 输出块里的引擎注入段单独切出来（弱化 + 边界标注），
+            // 不再和文件内容铺在同一块底色里。
+            foreach (var line in OutputBlockLines(output, firstWithPrefix: summaryLine.Length == 0))
             {
                 yield return line;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 输出块投影 — 注入段与非注入段分开成型（TASK181 D5）。
+    /// <para>非注入段走原来的缩进形态（零回归）；注入段先出一行边界标注
+    /// （"… 引擎注入提示 N 行（给模型的说明，非文件内容）"），正文按
+    /// <see cref="TranscriptLineKind.Injection"/> 弱化 —— 保真不删字，但不再冒充文件内容。</para>
+    /// </summary>
+    private static IEnumerable<TranscriptLine> OutputBlockLines(string output, bool firstWithPrefix)
+    {
+        if (!EngineInjection.Contains(output))
+        {
+            foreach (var line in WithKind(IndentedLines(output, firstWithPrefix), TranscriptLineKind.ToolResult))
+            {
+                yield return line;
+            }
+
+            yield break;
+        }
+
+        var lines = output.Split('\n');
+        var marks = EngineInjection.MarkLines(lines);
+        var emittedAny = false;
+        var i = 0;
+        while (i < lines.Length)
+        {
+            if (!marks[i])
+            {
+                var start = i;
+                while (i < lines.Length && !marks[i])
+                {
+                    i++;
+                }
+
+                for (var k = start; k < i; k++)
+                {
+                    var prefix = !emittedAny && firstWithPrefix ? ToolResultIndent : StreamingContinuation;
+                    emittedAny = true;
+                    yield return new TranscriptLine($"{prefix}{lines[k]}", TranscriptLineKind.ToolResult);
+                }
+
+                continue;
+            }
+
+            var blockStart = i;
+            while (i < lines.Length && marks[i])
+            {
+                i++;
+            }
+
+            var body = EngineInjection.BodyLines(lines[blockStart..i]);
+            var meaningful = body.Count(static line => line.Trim().Length > 0);
+            if (meaningful == 0)
+            {
+                continue;
+            }
+
+            emittedAny = true;
+            yield return new TranscriptLine(
+                $"{ToolResultIndent}{EngineInjection.MarkerText(meaningful)}", TranscriptLineKind.Injection);
+            foreach (var line in body)
+            {
+                yield return new TranscriptLine($"{StreamingContinuation}{line}", TranscriptLineKind.Injection);
             }
         }
     }

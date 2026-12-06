@@ -39,6 +39,13 @@ public enum TranscriptLineKind
     /// <summary>每轮注入的系统提示词（满行展开块底色 — 与工具结果同一"附注卡片"语汇）。</summary>
     Prompt,
 
+    /// <summary>
+    /// 工具结果里的引擎注入块（dim 前景、无底色 — TASK181 D5）。
+    /// 这段是引擎写给模型的说明（`&lt;system-reminder&gt;…`），不是文件/命令的真实输出；
+    /// 与 <see cref="ToolResult"/> 的满行底色区分开，读者才不会以为文件里就写着这段话。
+    /// </summary>
+    Injection,
+
     /// <summary>分组/子代理/进度等元信息行（dim 前景）。</summary>
     Meta,
 }

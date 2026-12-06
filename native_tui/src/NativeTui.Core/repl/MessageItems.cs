@@ -234,6 +234,9 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
     /// <summary>构造期拆分的输出行缓存（渲染/测量共享 — 50ms 帧拍零重复 Split；null/空输出为空数组）。</summary>
     private readonly string[] _outputLines;
 
+    /// <summary>逐行注入标记（TASK181 D5 — 与 <see cref="_outputLines"/> 同长；空数组 = 无注入块）。</summary>
+    private readonly bool[] _injectedRows;
+
     /// <summary>gutter 行号位数（TASK066 F1 — 全 patch 统一宽；0 = 畸形 hunk 头无行号降级无 gutter 列）。</summary>
     private readonly int _gutterDigits;
 
@@ -280,6 +283,9 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
         PreviewLimit = previewLimit;
         IsError = isError;
         _outputLines = SplitRawOutput(rawOutput);
+        // TASK181 D5 — 逐行标记引擎注入（`<system-reminder>…`）：渲染时弱化，
+        // 避免读者把"给模型的说明"当成文件/命令的真实输出。
+        _injectedRows = EngineInjection.Contains(rawOutput) ? EngineInjection.MarkLines(_outputLines) : [];
         _gutterDigits = patch is { Length: > 0 } ? DiffGutter.GutterDigits(patch) : 0;
         _lineNumbers = patch is { Length: > 0 } ? patch.Select(DiffGutter.AssignLineNumbers).ToArray() : [];
         _syntaxSpans = HighlightPatchLines(patch, codeHighlighter, summary);
@@ -563,6 +569,8 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
         for (var offset = 0; offset < visible; offset++)
         {
             var i = start + offset;
+            // TASK181 D5 — 注入行弱化（引擎写给模型的说明，不是结果本身）
+            var dim = i < _injectedRows.Length && _injectedRows[i];
             if (offset == 0 && start == 0 && DisplaySummary.Length == 0)
             {
                 if (IsExpanded)
@@ -577,11 +585,11 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
             else if (IsExpanded)
             {
                 // ctrl+o 展开态 — 满行展开块背景，与折叠态的零背景形成视觉区分（"分不清"修复）
-                MessageRenderer.RenderExpandedToolOutputLine(screen, RowFrame(frame, row), theme, _outputLines[i]);
+                MessageRenderer.RenderExpandedToolOutputLine(screen, RowFrame(frame, row), theme, _outputLines[i], dim);
             }
             else
             {
-                MessageRenderer.RenderToolOutputLine(screen, RowFrame(frame, row), theme, _outputLines[i]);
+                MessageRenderer.RenderToolOutputLine(screen, RowFrame(frame, row), theme, _outputLines[i], dim);
             }
 
             row++;

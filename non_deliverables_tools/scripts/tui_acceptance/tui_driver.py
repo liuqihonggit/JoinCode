@@ -48,7 +48,22 @@ def _find_repo() -> Path:
 
 REPO = Path(os.environ.get("JCC_REPO", str(_find_repo())))
 WORK = Path(os.environ.get("JCC_TUI_WORK", str(REPO / ".xxx" / "tui")))
-FFMPEG = os.environ.get("JCC_FFMPEG") or next(iter((REPO / ".xxx" / "tools").rglob("ffmpeg.exe")), "ffmpeg")
+def _ffmpeg():
+    """环境变量 → 机器级共享安装 → 工程内 .xxx/tools（兼容）→ PATH。
+
+    共享目录排在工程缓存之前：工程内可能留着早期下载的老构建（历史上是 4.1，
+    没有 gdigrab，截图必失败），rglob 选到哪一份全凭运气。
+    """
+    if os.environ.get("JCC_FFMPEG"):
+        return os.environ["JCC_FFMPEG"]
+    shared = Path(r"D:\tools\ffmpeg\bin\ffmpeg.exe")
+    if shared.is_file():
+        return str(shared)
+    local = next(iter((REPO / ".xxx" / "tools").rglob("ffmpeg.exe")), None)
+    return str(local) if local else "ffmpeg"
+
+
+FFMPEG = _ffmpeg()
 user32 = ctypes.windll.user32
 WM_KEYDOWN, WM_KEYUP, WM_CHAR = 0x100, 0x101, 0x102
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP = 0x200, 0x201, 0x202

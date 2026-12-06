@@ -39,10 +39,24 @@ except Exception:
 WANT_CLASS = "CASCADIA_HOSTING_WINDOW_CLASS"
 
 
+FFMPEG_SHARED_PATHS = (
+    r"D:\tools\ffmpeg\bin\ffmpeg.exe",  # 机器级共享安装（所有项目共用）
+)
+
+
 def _ffmpeg():
-    """优先用环境变量；否则从脚本位置向上找工程根，再用仓库内带 gdigrab 的 ffmpeg。"""
+    """按 环境变量 → 机器级共享目录 → 仓库内 .xxx/tools → PATH 的顺序解析 ffmpeg。
+
+    共享目录排在工程缓存**之前**：工程内 `.xxx/tools` 可能还留着早期下载的老构建
+    （历史上就有过 4.1、**不支持 gdigrab**，截图直接失败），os.walk 的遍历顺序
+    不保证，谁先被选中全凭运气 —— 这正是"偶发截图失败"的来源。机器级安装是唯一
+    可信来源，只有它缺失时才回落到工程缓存。
+    """
     if os.environ.get("JCC_FFMPEG"):
         return os.environ["JCC_FFMPEG"]
+    for shared in FFMPEG_SHARED_PATHS:
+        if os.path.isfile(shared):
+            return shared
     p = os.path.abspath(__file__)
     for _ in range(6):
         p = os.path.dirname(p)
@@ -116,9 +130,22 @@ def type_text(text):
 
 
 def shot(h, png):
+    # 抓屏前必须确认目标窗口真的在最前，否则抓出来的图会混进别人的像素。
+    # 只设 TOPMOST + SWP_NOACTIVATE 不够：当另一个窗口正处于前台时，DWM 依然
+    # 会把它画在上面（实测浏览器盖住了终端右半，导致"PgUp 回位误差 50%"的假红）。
+    # 所以：抢焦点（带校验）→ 再叠 TOPMOST → 复验前台，最多三轮。
+    foreground = False
+    for _ in range(3):
+        force_focus(h)
+        user32.SetWindowPos(h, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)  # TOPMOST|NOSIZE|NOACTIVATE
+        time.sleep(0.45)
+        foreground = user32.GetForegroundWindow() == h
+        if foreground:
+            break
+    if not foreground:
+        sys.exit("抓屏前没拿到前台：画面可能被别的窗口遮挡，拒绝产出不可信的截图")
+    # 取 rect 必须在抬升之后：还原/最大化会改尺寸，早取会按旧矩形裁切
     rc = next(rc for hh, _, rc in windows() if hh == h)
-    user32.SetWindowPos(h, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)  # TOPMOST|NOSIZE|NOACTIVATE
-    time.sleep(0.5)
     x, y, w, ht = rc
     subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "gdigrab", "-framerate", "1",
                     "-offset_x", str(x), "-offset_y", str(y), "-video_size", f"{w}x{ht}",

@@ -12,11 +12,20 @@ import os
 import subprocess
 import sys
 
-DEFAULT_FFMPEG = r"D:\project\w3\.xxx\tools\ffmpeg-gyan\ffmpeg.exe"
+DEFAULT_FFMPEG = r"D:\tools\ffmpeg\bin\ffmpeg.exe"
+
+
+def _ffmpeg():
+    """JCC_FFMPEG → 机器级共享安装 → PATH。
+
+    曾经硬编码在 `.xxx/tools/ffmpeg-gyan/`（工程内缓存），2026-12-06 迁到
+    `D:\tools\ffmpeg`（所有项目共用），这里跟着改成共享路径。
+    """
+    return os.environ.get("JCC_FFMPEG") or DEFAULT_FFMPEG
 
 
 def raw_rgb(path):
-    ffmpeg = os.environ.get("JCC_FFMPEG") or DEFAULT_FFMPEG
+    ffmpeg = _ffmpeg()
     out = subprocess.run(
         [ffmpeg, "-loglevel", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         capture_output=True, check=True).stdout

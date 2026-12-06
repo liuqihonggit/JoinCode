@@ -766,6 +766,7 @@ public sealed partial class ReplShell
         _mouse = new MouseController(this);
         _render = new RenderController(this);
         _inputCtrl = new InputController(this);
+        _dialogCtrl = new DialogController(this);
     }
 
     /// <summary>TASK078 — 引擎就绪后注入真实服务（后台预热完成时调用）。

@@ -89,8 +89,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
             role: options?.Role ?? AgentRole.Executor,
             variant: options?.Variant,
             systemPrompt: options?.SystemPrompt,
-            freshContext: options?.FreshContext ?? false,
-            tokenBudget: options?.TokenBudget,
+
             goalId: options?.GoalId,
             graphNodeId: options?.GraphNodeId,
             customUniqueId: customUniqueId);

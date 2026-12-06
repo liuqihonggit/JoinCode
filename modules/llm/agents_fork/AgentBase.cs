@@ -27,19 +27,29 @@ public class AgentBase : Entity, IAgent {
     /// <summary>上次缓存安全参数（可选），用于 LLM 缓存复用</summary>
     protected JoinCode.Abstractions.LLM.Chat.CacheSafeParams? _lastCacheSafeParams;
 
-    // === 身份（ObjectId/UniqueId/CreatedAt 继承自 Entity）===
-    /// <summary>智能体名称</summary>
-    public string Name { get; }
-    /// <summary>智能体角色</summary>
-    public AgentRole Role { get; }
-    /// <summary>执行器变体</summary>
-    public ExecutorVariant? Variant { get; }
-    /// <summary>父智能体 ObjectId</summary>
-    public ObjectId? ParentObjectId { get; init; }
+    // === 身份与任务（静态描述，创建后不可变）===
+    /// <summary>身份、任务与创建期配置 — 唯一存储源。</summary>
+    public AgentProfile Descriptor { get; }
 
-    // === 任务 ===
-    /// <summary>任务描述</summary>
-    public string Task { get; }
+    /// <summary>代理名称（Descriptor 快捷访问）。</summary>
+    public string Name => Descriptor.Name;
+    /// <summary>代理角色（Descriptor 快捷访问）。</summary>
+    public AgentRole Role => Descriptor.Role;
+    /// <summary>执行器变体（Descriptor 快捷访问）。</summary>
+    public ExecutorVariant? Variant => Descriptor.Variant;
+    /// <summary>父代理 ObjectId（Descriptor 快捷访问）。</summary>
+    public ObjectId? ParentObjectId => Descriptor.ParentObjectId;
+    /// <summary>任务描述（Descriptor 快捷访问）。</summary>
+    public string Task => Descriptor.Task;
+    /// <summary>系统提示词（Descriptor 快捷访问）。</summary>
+    public string? SystemPrompt => Descriptor.SystemPrompt;
+    /// <summary>额外指令（Descriptor 快捷访问）。</summary>
+    public string? Instruction => Descriptor.Instruction;
+    /// <summary>Goal 标识（Descriptor 快捷访问）。</summary>
+    public string? GoalId => Descriptor.GoalId;
+    /// <summary>图节点标识（Descriptor 快捷访问）。</summary>
+    public string? GraphNodeId => Descriptor.GraphNodeId;
+
     /// <summary>
     /// 当前用户输入 — 主代理每轮对话前设置，优先于 Task 作为 prompt
     /// 子代理不设置（用 Task）
@@ -51,32 +61,13 @@ public class AgentBase : Entity, IAgent {
     public SubAgentContext? Context { get; }
     /// <summary>任务执行状态</summary>
     public TaskExecutionStatus Status { get; set; }
-    /// <summary>取消令牌源</summary>
-    public CancellationTokenSource? CancellationTokenSource { get; set; }
+
 
     // === 上下文 ===
     /// <summary>当前查询的聊天历史 — ExecuteAsync/ExecuteStreamAsync 开始时绑定，外部可注入系统提醒。</summary>
     public MessageList ChatHistory { get; private set; } = new();
 
-    // === 配置 ===
-    /// <summary>系统提示词</summary>
-    public string? SystemPrompt { get; init; }
-    /// <summary>额外指令</summary>
-    public string? Instruction { get; set; }
 
-    // === 预算（不可变配置，创建时设定）===
-    /// <summary>Agent 预算值对象 — Token 预算上限等预算约束</summary>
-    public AgentBudget Budget { get; init; }
-
-    // === Goal绑定 ===
-    /// <summary>Goal 标识</summary>
-    public string? GoalId { get; init; }
-    /// <summary>图节点标识</summary>
-    public string? GraphNodeId { get; init; }
-
-    // === 输出（可变运行时累计）===
-    /// <summary>Agent 输出值对象 — 已用 Token、完成轮数、执行输出、错误消息、路由</summary>
-    public AgentOutput Output { get; }
 
     // === 运行时端口（宿主/spawn 注入，Agent 只消费）===
     /// <summary>运行时端口 — 输入转发 / 延迟邮件 / 输出通道 / 契约通知 / 重试与轮内注入回调。</summary>
@@ -115,25 +106,26 @@ public class AgentBase : Entity, IAgent {
         ObjectId? parentObjectId = default,
         string? systemPrompt = null,
         string? instruction = null,
-        bool freshContext = false,
-        int? tokenBudget = null,
+
         string? goalId = null,
         string? graphNodeId = null,
         ObjectId sessionId = default,
         IChatContextManager? contextManager = null,
         string? customUniqueId = null)
         : base(ObjectType.Agent, sessionId, customUniqueId: customUniqueId) {
-        Task = task;
-        Name = name ?? UniqueId;
-        Role = role;
-        Variant = variant;
-        ParentObjectId = parentObjectId;
-        SystemPrompt = systemPrompt;
-        Instruction = instruction;
+        Descriptor = new AgentProfile {
+            Task = task,
+            Name = name ?? UniqueId,
+            Role = role,
+            Variant = variant,
+            ParentObjectId = parentObjectId,
+            SystemPrompt = systemPrompt,
+            Instruction = instruction,
+            GoalId = goalId,
+            GraphNodeId = graphNodeId,
+        };
 
-        Budget = new AgentBudget(tokenBudget);
-        GoalId = goalId;
-        GraphNodeId = graphNodeId;
+
         Options = options ?? new SubAgentOptions();
         _queryEngine = queryEngine;
         _logger = logger;
@@ -143,7 +135,7 @@ public class AgentBase : Entity, IAgent {
         Status = TaskExecutionStatus.Pending;
         _executionCount = 0;
         ContextManager = contextManager;
-        Output = new AgentOutput();
+
         Context = new SubAgentContext {
             AgentId = UniqueId,
             Role = role,
@@ -276,7 +268,7 @@ public class AgentBase : Entity, IAgent {
             }
 
             var output = responseBuilder.ToString();
-            Output.Text = output;
+
 
             _logger?.LogInformation("[Agent {AgentId}] 任务执行完成，耗时{ElapsedMs}ms", UniqueId, stopwatch.ElapsedMilliseconds);
 
@@ -300,7 +292,7 @@ public class AgentBase : Entity, IAgent {
         } catch (Exception ex) {
             CompletedAt = _clock.GetUtcNow();
             Status = TaskExecutionStatus.Failed;
-            Output.ErrorMessage = ex.Message;
+
 
             if (Context is not null) {
                 Context.CompletedAt = CompletedAt;
@@ -460,8 +452,7 @@ public class AgentBase : Entity, IAgent {
         }
 
         var finalOutput = succeeded ? responseBuilder.ToString() : errorMessage;
-        if (succeeded) Output.Text = finalOutput;
-        else Output.ErrorMessage = errorMessage;
+
 
         // 完成信号只发一次（修复双发：QueryEngine 已发 Complete chunk 时不再补发 —
         // 双发致 SessionController onDone 两次 → bridge/TUI 累积式消费者 assistant_message 双上屏；

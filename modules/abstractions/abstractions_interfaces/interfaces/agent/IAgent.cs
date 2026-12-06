@@ -33,8 +33,8 @@ public interface IAgent : IAsyncDisposable {
     MessageList ChatHistory { get; }
     /// <summary>获取系统提示词。</summary>
     string? SystemPrompt { get; }
-    /// <summary>获取或设置指令文本。</summary>
-    string? Instruction { get; set; }
+    /// <summary>获取指令文本。</summary>
+    string? Instruction { get; }
 
     /// <summary>获取子代理选项。</summary>
     SubAgentOptions Options { get; }

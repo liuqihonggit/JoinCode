@@ -1,4 +1,10 @@
 # TASK108 — DiminishingReturns 判据（TASK103 §2.3 #41 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**已裁决 — 判据保留本仓设计（不同语义层）；顺带闭合并发 Reset 缺口** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#41 / TASK071-C1**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

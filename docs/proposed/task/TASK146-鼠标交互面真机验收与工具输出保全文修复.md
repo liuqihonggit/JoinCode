@@ -1,4 +1,10 @@
 # TASK146 — 鼠标交互面真机验收与工具输出展开保全文修复
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#769
+updated: 2026-12-06
+-->
+
 
 > 目的：把 TASK142 遗留的「鼠标交互面未覆盖」用真实 ConPTY 鼠标序列验收补齐；
 > 验收中暴露「点击工具结果展开后无新增行」缺陷，按 TDD（红→绿）修复。

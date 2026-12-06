@@ -1,4 +1,10 @@
 # TASK081 全功能行为打点覆盖清单
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 由 6 个 explore 子代理并行普查汇总，覆盖 jcc 全部可观测行为分支。
 > 每个助记符（va01-vf25）对应一个可观测行为 + 触发条件 + 检测信号 + 是否需 MockServer 构造。

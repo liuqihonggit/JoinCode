@@ -1,4 +1,10 @@
 # TASK151 — WT 物理快捷键（kitty 键盘协议）与 hover 落点真机验收
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 目的：收口 TASK142 最后三项遗留 —— QuickOpen/GlobalSearch 的 WT 物理按键、hover 下划线的 WT 落点复核、
 > 缺陷 B 决策；同时把 StreamingPreviewPolicy 的台账按 TASK153 收口。

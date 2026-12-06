@@ -1,4 +1,11 @@
 # TASK065 — TUI 全量对齐 Claude Code（十子代理并行冲刺）
+<!-- TASK-STATUS
+status: proposed
+evidence: PR#451,PR#452,PR#453,PR#456,PR#458,PR#459,PR#461,PR#466
+partial: true
+updated: 2026-12-06
+-->
+
 
 > 状态：proposed（2026-10-22，w4）
 > 来源：用户指令"短时间内复刻整个 ClaudeCode 的 tui，开十个子代理并行写码，写好关键代码才编译一次"

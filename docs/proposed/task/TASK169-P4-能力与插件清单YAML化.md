@@ -1,4 +1,10 @@
 # TASK169 — P4 能力与插件清单 YAML 化
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · 前置：[TASK165 P0](TASK165-P0-零件目录基座与Profile分片.md) 已合并
 > **定位**：把「能力节点清单」「插件加载清单」「引擎可选服务上下文」三处硬编码收敛为一份 YAML + 编译期目录；保持 capability 契约「存在即提供」的现有语义。

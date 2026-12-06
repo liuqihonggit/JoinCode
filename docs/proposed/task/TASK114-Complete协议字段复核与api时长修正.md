@@ -1,4 +1,10 @@
 # TASK114 — Complete 协议字段复核（TASK103 §2.3 #46）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**四字段已齐；`duration_api_ms` 语义修正；权限拒绝收集仍为启发式（登记）** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#46 / TASK071-C7**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

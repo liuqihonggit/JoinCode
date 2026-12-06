@@ -1,4 +1,10 @@
 # TASK069 — TUI 二轮细节对比（C# native_tui vs ClaudeCode 基准）
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#705,PR#709
+updated: 2026-12-06
+-->
+
 
 > 状态：**6 项确认 bug 已全部修复并验收（2026-11-21 回填，见 §一 状态列）；差异项待用户逐项决策（一问一答）**
 > 回填依据：B-1~B-5 = commit `33f8954bb`（5 个 TDD 测试文件，NativeTui.Tests 2788 + Host.Tests 125 全绿）；

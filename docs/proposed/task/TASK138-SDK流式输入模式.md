@@ -1,4 +1,10 @@
 # TASK138 — SDK 流式输入模式（`--input-format stream-json`）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接 [TASK137](TASK137-NDJSON协议查询身份.md) §6.1/§6.2 记录的两处缺口，以及
 > [ADR 0165](../../proposed/adr/0165-everything-is-background-query-identity.md) 阶段 2「SDK/NDJSON 协议」。

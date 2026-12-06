@@ -1,4 +1,10 @@
 # TASK110 — `/init` `/memory` `/loop` `/branch+/fork` 命令分叉（TASK103 §2.3 #43 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**四组均裁决保留本仓设计 / 关闭** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#43 / TASK071-C3**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

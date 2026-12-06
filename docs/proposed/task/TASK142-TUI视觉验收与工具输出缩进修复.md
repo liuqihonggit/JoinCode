@@ -1,4 +1,10 @@
 # TASK142 — TUI 视觉验收与工具输出缩进修复
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#772
+updated: 2026-12-06
+-->
+
 
 > 目的：不再只靠单元测试判断 TUI，改以**真实终端（Windows Terminal + ConPTY）取景**为准，逐项复核视觉面；
 > 对真实终端暴露的缺陷先红测试后修复。

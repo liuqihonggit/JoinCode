@@ -1,4 +1,10 @@
 # TASK080 — NDJSON stream-json 格式对齐基准 ClaudeCode
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > **状态：已实现** — 代码已演进为嵌套消息流模式，与基准 ClaudeCode stream-json 格式对齐。本文档差异项已过时，保留作历史参考。
 

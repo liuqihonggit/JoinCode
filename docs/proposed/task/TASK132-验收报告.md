@@ -1,4 +1,10 @@
 # TASK132 验收报告 — 轮次闸门状态机（自查）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 - 验收时间：2026-11-24
 - 验收对象：`round_gate` 状态机 + 按需注入（commit `c2c6c9f3f` 及其后的验收补充）

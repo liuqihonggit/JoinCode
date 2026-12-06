@@ -1,4 +1,10 @@
 # TASK139 — Computer Use 实际启动 jcc 交互验收
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 - 状态：已完成（4 项真机缺陷已修复，GUI 矩阵与受影响域回归全部通过）
 - 日期：2026-11-27

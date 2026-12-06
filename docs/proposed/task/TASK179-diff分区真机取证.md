@@ -1,4 +1,10 @@
 # TASK179 — diff 分区的真机取证（补上 TASK178 遗留的唯一缺口）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 承接 TASK178 §4：链路查清了（`StructuredPatchHunk[]` → `BridgeEvent.ToolResult.patch` →
 `ToolResultItem.Patch` → `DiffLines`），但**没有一条真机证据**证明红绿真的画到了屏幕上——

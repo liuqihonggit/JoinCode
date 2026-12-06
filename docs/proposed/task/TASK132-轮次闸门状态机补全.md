@@ -1,4 +1,10 @@
 # TASK132 — 轮次闸门状态机补全（四类出口 + 强制验证边 + 计数熔断）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 - 日期：2026-11-24
 - 关联 ADR：[0164](../adr/0164-round-gate-state-machine.md)、[0159](../adr/0159-round-gate-turn-termination.md)

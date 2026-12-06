@@ -1,4 +1,10 @@
 # TASK098 DSH 与 Harness² 融合 — 统一 Delta 与 Probe 门禁（四问深度版）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态: accepted（用户 2026-11-19 裁决「完整融合，含 Probe 门禁」）
 > 创建: 2026-11-19

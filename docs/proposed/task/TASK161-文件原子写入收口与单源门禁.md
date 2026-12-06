@@ -1,4 +1,10 @@
 # TASK161 文件原子写入收口与单源门禁
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 - 状态: done
 - 日期: 2026-12-01

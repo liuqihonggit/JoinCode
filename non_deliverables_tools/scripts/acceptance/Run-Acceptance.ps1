@@ -52,6 +52,7 @@ $suiteList = @(
     "Test-CapabilityComposition.ps1",
     "Test-CiShardRetry.ps1",
     "Test-StartupMeasureModes.ps1",
+    "Test-TaskDocGate.ps1",
     "Record-RunGif.ps1"
 )
 

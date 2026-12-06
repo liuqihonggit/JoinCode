@@ -1,4 +1,10 @@
 # TASK178 — 常驻假红、孤儿取证与 diff 链路定性
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接：[TASK177](TASK177-分区底色可辨识度与正文顺序缺陷.md)（分区着色与真机验收补位）
 > 用户要求：「先把之前没 commit 的提交了；还有什么修复的就去修复。」

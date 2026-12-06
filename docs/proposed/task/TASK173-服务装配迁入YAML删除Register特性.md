@@ -1,4 +1,10 @@
 # TASK173 — 服务装配迁入 YAML（删除 `[Register]`）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 决策：[ADR 0180](../adr/0180-service-manifest-yaml-single-truth.md)
 > 起点：`w1`（PR #850 合入后与 `main` 同点）

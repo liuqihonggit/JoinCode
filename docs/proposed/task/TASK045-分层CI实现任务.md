@@ -1,4 +1,10 @@
 # ADR 0134 实施任务清单
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > ADR: [0134](../implemented/adr/engineering_ci_test/0134-layered-ci-nuget-decouple-incremental.md) — 分层 CI + NuGet 包解耦 + 增量检测
 > 状态：待实施

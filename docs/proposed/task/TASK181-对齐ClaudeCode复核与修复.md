@@ -1,4 +1,10 @@
 # TASK181 对齐 Claude Code：复核 TASK180、修正文重复 / 制表符 / 翻页键
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#879
+updated: 2026-12-06
+-->
+
 
 > 触发：用户「PR 已经合了，继续对齐你分析到的内容」。TASK180 列了 D1–D8，
 > 但其中**三条是拿旧二进制比出来的**——先复核，再修真的，最后把结论锁进验收。

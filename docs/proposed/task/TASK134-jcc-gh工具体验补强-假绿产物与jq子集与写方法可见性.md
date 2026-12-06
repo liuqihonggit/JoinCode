@@ -1,4 +1,10 @@
 # TASK134 jcc-gh 工具体验补强 — 假绿产物、jq 子集与写方法可见性
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 编号说明：本任务初稿曾暂用 TASK132，与并行工作流「TASK132 轮次闸门状态机补全」撞号，
 > 收尾时改为 TASK134（2026-11-24）。文档内容、提交历史与验收结论不变。

@@ -1,4 +1,10 @@
 # TASK131 — 剩余事项执行规划（TASK130 + TASK128）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 基线：`main` / `w4` = `74bb6047f`（TASK130-A6 已由上游完整落地），工作区仅保留本轮补强（2026-11-24）。
 > 来源：[TASK130 剩余事项清单](TASK130-剩余事项清单与验收步骤.md)、[TASK128 查询/会话/门禁热路径](TASK128-查询会话与门禁热路径优化.md)。

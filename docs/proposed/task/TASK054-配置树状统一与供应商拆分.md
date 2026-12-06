@@ -1,4 +1,10 @@
 # TASK054 — 配置树状统一与供应商拆分
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#423
+updated: 2026-12-06
+-->
+
 
 > 触发：PR #418（Web 搜索多供应商）合并后，补充 settings.json 的 API KEY 配置；用户要求全部配置统一成树状，每个供应商拆文件夹，models.json 从 settings.json 内联拆出就近放置。
 > 形态：**主配置在子配置文件夹外层，像一颗树一样生长** — 物理树状拆分简化理解，逻辑加载合并保持消费方无感知。

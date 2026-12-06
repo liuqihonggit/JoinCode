@@ -1,4 +1,10 @@
 # TASK129 — #52 Windows Terminal / conhost 输入验收
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 状态：采样入口与输出用例已编译通过（`NativeTui.Host.Tests` 4/4 绿，重定向守卫真机返回 1）；采集卡与空白判定表已就绪（§3），矩阵真机采样待人工执行。来源：[TASK121](TASK121-DSG042-P3输入泵默认与退役复核.md)、[TASK122](TASK122-未完成事项交接-专项与人工验收.md)。
 

@@ -1,4 +1,10 @@
 # TASK155 — `set_model` 可行性调研（只调研，不动代码）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接 [TASK143](TASK143-SDK控制协议权限模式子集.md) §6.1「`set_model`：换模型需 Rehydrate，单独立项」
 > 与 [TASK148](TASK148-SDK输入侧控制面骨架.md) §5.1。

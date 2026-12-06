@@ -1,4 +1,10 @@
 # TASK059 — 退出安全按键（双击 Esc 中断 / Ctrl+C 复制 / 永不误退出）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：in_progress（2026-10-21 开工）
 > 前置：TASK058 完结；用户指令："双击ESC是中断对话, Ctrl+C是复制, 这两个都不要关闭终端, 因为很不舒服"

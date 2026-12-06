@@ -1,4 +1,10 @@
 # TASK060 — DSH 剩余对齐与验收收尾
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 延续 [TASK058](TASK058-DSH引擎深度对齐与DTO统一.md)（B1–B8 已落地并真机验收）与
 > [ADR 0143](../adr/architecture/0143-dsh-web-frontend-hosting.md)。

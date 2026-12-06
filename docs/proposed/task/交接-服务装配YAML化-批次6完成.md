@@ -1,4 +1,10 @@
 # 交接：服务装配 YAML 化（批次⑧完成后的状态与后续）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 - 日期：2026-12-05
 - 分支：`w1`（已同步到 `main` 顶部 `bc6344f3d`，PR #863 已 squash 合并）

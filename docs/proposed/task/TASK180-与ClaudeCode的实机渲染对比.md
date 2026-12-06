@@ -1,4 +1,10 @@
 # TASK180 与 Claude Code 的实机渲染对比（Windows Terminal 同屏口径）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 触发：用户指出「我怀疑你缺少和 claude code 的对比」。
 > 之前 TASK175–179 的验收都是**只看 jcc**（或用 mock 断言像素），没有把参考实现拉到同一屏幕、

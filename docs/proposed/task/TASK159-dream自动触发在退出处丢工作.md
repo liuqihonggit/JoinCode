@@ -1,4 +1,10 @@
 # TASK159 — dream 自动触发在进程退出处丢工作：锁体两义 + 缺排空 + 持久化自锁
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**已施工** · 日期 2026-11-30 · 承 [TASK126](TASK126-dream自动触发-三问决策与接线.md) §5.3「回合级真机探针本轮没做」
 > 关联：TASK107（#40 裁决）、TASK071（锁文件语义）

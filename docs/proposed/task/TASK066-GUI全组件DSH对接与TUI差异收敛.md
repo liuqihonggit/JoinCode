@@ -1,4 +1,10 @@
 # TASK066 — GUI 全组件 DSH 对接与 TUI 差异收敛
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#468,PR#474,PR#476,PR#479,PR#482,PR#483,PR#486,PR#487,PR#489
+updated: 2026-12-06
+-->
+
 
 > 延续 [TASK060](TASK060-DSH剩余对齐与验收.md)（B9–B13 已验收）与 [ADR 0143](../adr/architecture/0143-dsh-web-frontend-hosting.md)。
 > 目标（对应用户三条要求）：

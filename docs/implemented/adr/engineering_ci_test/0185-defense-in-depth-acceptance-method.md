@@ -74,6 +74,26 @@
 - 定位 flaky 根因仍优先于重试：`--filter "Category!=Flaky"` 已由 CI 使用，治理方向是
   把墙钟断言改确定性（见 PR #883），重试只是兜底 + 留证据，不是替代治理。
 
+#### 1.9 任务文档状态门禁（文档账实一致）
+
+- 背景：TASK078 的 proposed 文档标着 ⏳「待实施」，但代码早在 PR #527/#529 完成。
+  根因是状态用自由文本写成十几种样子（implemented / 已实现 / in-progress / 调研中…），
+  机器无法判定，**提示打勾必然退化**。按用户要求「严格加脚本而不是提示」建立门禁。
+- 单一真相源：每份 `docs/proposed/task/*.md` 顶部的 `<!-- TASK-STATUS … -->` 块
+  （`status` / `evidence` / `updated`，部分完成用 `partial: true`）。
+- 双向校验（`Check-TaskDocStatus.py`，R0–R7）：
+  - 正向：status=完成 → evidence 必须有以 `(#N)$` 精确匹配的已合并 PR，**防虚标**；
+  - 反向：git log 有 `^(feat|fix): … TASKxxx … (#N)$` 合并提交但文档标未完成 → FAIL，
+    **防 TASK078 类滞后**（实测发现 TASK065/071/104 共 5 份真实滞后，已补证据）；
+  - 内部：status=完成但表格仍有 `⏳` → FAIL（说明文字里的 ⏳ 不算）；
+  - 棘轮：改动过的文档缺状态块 → FAIL；存量无块只 WARN，动一次补一次，只进不退。
+- 不可绕过：CI 的 `task-doc-gate` job 在 `ci.yml` **无条件运行**——detect 的
+  `non-docs=false` 会让纯文档 PR 跳过所有测试 job，门禁若挂在那后面就能靠"只改文档"绕过。
+- 迁移：`Migrate-TaskDocStatus.py` 保守迁移 141 份存量（不明示完成的一律标进行中，
+  不因 git 里出现引用就虚标）；当前全仓 0 FAIL / 0 WARN / 846 条规则 PASS。
+- 验收：`Test-TaskDocGate.ps1` 六 CASE（全仓清洁 + 四类变异 + CI 配置），
+  走正式入口 `Run-Acceptance -Suites Test-TaskDocGate` **6/6 PASS**。
+
 ### 2. 数据层面
 
 - **数据一致性**：写入前后一致、重启后仍存在（持久化）、双通道读取一致（命令返回 vs 直接查存储）、并发与重复操作不产生半写入。

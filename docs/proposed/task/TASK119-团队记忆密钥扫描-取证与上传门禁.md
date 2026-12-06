@@ -1,4 +1,10 @@
 # TASK119 — 团队记忆密钥扫描（TASK103 §2.3 #50 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**上传路径真缺口，已补门禁** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#50 / TASK071-A6**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

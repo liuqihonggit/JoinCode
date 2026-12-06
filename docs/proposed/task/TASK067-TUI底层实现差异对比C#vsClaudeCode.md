@@ -1,4 +1,10 @@
 # TASK067 — TUI 底层实现差异对比（C# native_tui vs ClaudeCode 基准）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：调研完成，bug 已直接修复（TDD），差异项待用户逐项决策（一问一答）
 > 对比范围：C# 侧 `native_tui/`（TUI 层 + 输入/渲染底层），基准侧 `D:\project\claude-code-rust\claude-code-rev-main\src\`（TS 复刻版）

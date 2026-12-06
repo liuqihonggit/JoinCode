@@ -1,4 +1,10 @@
 # TASK121 — DSG042-P3 RawStdinPump 切默认退役复核（TASK103 #52）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 日期：2026-11-23
 > 来源：TASK103 未清事项总账 #52；TASK075 #43；DSG042 §3 P3 / §执行状态；TASK066 板块 B5/B6

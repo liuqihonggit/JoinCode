@@ -1,4 +1,10 @@
 # TASK182 与 Claude Code 的第二次实机对比（D2/D5/D6/D8 修完之后）
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#881
+updated: 2026-12-06
+-->
+
 
 > 触发：TASK181 的三处修复（正文重复 / 制表符 / 翻页键）+ D5 注入分层合并进 main 之后，
 > 用户要求"继续"对齐。上一轮遗留的对比结论必须重做——否则又会拿旧结论当现状（TASK181 §1 的教训）。

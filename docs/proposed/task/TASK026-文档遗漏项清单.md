@@ -1,4 +1,10 @@
 # 文档遗漏项清单
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 📋 记录文档中描述但尚未实现的功能，需逐项确认决策
 

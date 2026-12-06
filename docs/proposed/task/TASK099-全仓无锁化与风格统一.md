@@ -1,4 +1,10 @@
 # TASK099 全仓无锁化与风格统一
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 - 状态: implemented（2026-11-21 回填 — B0–B7 全部已验收，§5 四列验收表各批 exe 证据齐全；仅顶部状态未回写）
 - 回填依据: commit `de4d6e32c`（B0-B6 主体）/`1ded65b93`（B5 原子文件租约 + B6 锁生态退出编译 + B7 风格门禁）/`1719b53f6`（TASK101 承接待办）；

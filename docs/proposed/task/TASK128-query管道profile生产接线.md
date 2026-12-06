@@ -1,4 +1,10 @@
 # TASK128 — #53 查询管道由 profile 治理
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：已闭合（源码 + 定向用例 + 真机 `[ORDER]` 验收）。
 > 设计：[ADR 0164](../../implemented/adr/architecture/0164-query-profile-runtime-consumption.md)（accepted）。

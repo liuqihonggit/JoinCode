@@ -1,4 +1,10 @@
 # TASK105 — ask 在后台任务中的临时关闭：现状取证与修复方案
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**P0 修复已实施（2026-11-23）；通知队列/Goal/AI Judge/待确认收件箱已接线，Phase 2+ 见 DSG053** · 日期 2026-11-22（2026-11-23 收尾更新）
 > 关联：[TASK103 S14](../../implemented/task/TASK103-ReAct循环合并-两套归一.md)（后台回调到达即关闭 ask）、[ADR 0162](../adr/0162-task-scoped-permission-overlay.md)（proposed，任务作用域权限覆盖）

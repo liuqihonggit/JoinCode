@@ -1,4 +1,10 @@
 # 后续高价值任务工作清单
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > **状态**：进行中 — 逐项推进
 > **来源**：TASK067/TASK069/TASK071 差异文档盘点 + DSG043 spec

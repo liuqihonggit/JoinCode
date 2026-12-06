@@ -1,4 +1,10 @@
 # TASK137 — NDJSON/SDK 协议查询身份（ADR 0165 阶段 2 剩余 D1）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接 [ADR 0165](../../proposed/adr/0165-everything-is-background-query-identity.md) 第 236 行阶段 2 清单：
 > 「transcript 按 queryId 归属、独立 transcript 视图、**SDK/NDJSON 协议**与逐 token 落盘」。

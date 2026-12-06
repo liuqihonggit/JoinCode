@@ -1,3 +1,9 @@
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#742
+updated: 2026-12-06
+-->
+
 ﻿# TASK130 — 剩余事项清单与验收步骤（防遗忘台账）
 
 > 用途：总账 [TASK103](TASK103-未清事项总账.md) 已把 #40/#42/#45/#46/#50/#53 全部闭合，

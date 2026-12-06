@@ -1,4 +1,10 @@
 # TASK158 — TUI 选择器回调的进程级证据（顺带修掉 Attach 断链）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 由 [TASK151](TASK151-供应商切换运行期生效.md) 的「TUI 供应商选择器走同一条链」这条断言派生。
 > 那条断言此前只有单测支撑，缺「在选择器里按回车后下一轮请求真的换了」的进程级证据。

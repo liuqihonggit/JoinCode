@@ -1,4 +1,10 @@
 # TASK143 — SDK 控制协议：权限模式子集（`set_permission_mode`）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接 [TASK142](TASK142-后续四项收口台账.md) §5.B 的「仅实现 `interrupt` 子集」。
 > 基准：`w2` = `origin/main` = `2be808a90`（2026-11-28 核对）。

@@ -1,4 +1,10 @@
 # TASK109 — 召回算法（TASK103 §2.3 #42 取证）
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#751
+updated: 2026-12-06
+-->
+
 
 > 状态：**判据差异不适用（不同语义层）；自动查询期召回挂起为专项设计，本轮不做** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#42 / TASK071-C2**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

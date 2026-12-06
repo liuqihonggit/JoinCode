@@ -1,4 +1,10 @@
 # TASK168 — P3 工具与命令表面统一
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · 前置：[TASK165 P0](TASK165-P0-零件目录基座与Profile分片.md) 已合并
 > **定位**：工具与命令表面**已经大部分 YAML 化**（ADR 0157、TASK100 S4/S6/S7）。本任务不做推倒重来，只做「源头收敛 + 三方对账 + 开关可裁剪 + 门禁」。

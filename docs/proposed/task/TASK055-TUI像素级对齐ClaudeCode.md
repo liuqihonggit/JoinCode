@@ -1,4 +1,10 @@
 # TASK055: TUI 像素级对齐 Claude Code — 自研渲染框架
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态: in-progress（M1.1 ✅ / M1.2 ✅ / M1.3+ 持续推进中 — 用户已进入无人值守模式，要求直接完成整个聊天主界面并逐步补充资料，每步 commit）
 > 日期: 2026-10-20

@@ -1,4 +1,10 @@
 # TASK137 — CLI 工具集中鉴权与参数权限编译期门禁
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 - 状态：**已完成（2026-11-27 验收通过，无遗留加固项）— 13 组策略已内嵌并受信任目录哈希锚定；local/delegate/host/slash_call 四入口受 broker 约束（slash 直调含参数白名单与结构化 schema 校验）；首轮组目录与 tree/find/help 均按 agent 工具域裁剪；真实子代理 explore/plan 拒绝与 code 宽域均经 E2E 验证；放行判定签发一次性 grant 并默认立即兑换（重放 fail-closed）；agent 会话内启动器 exe/dir/resume 由内嵌 base 策略拒绝**
 - 日期：2026-11-25（2026-11-26 更新实施证据）

@@ -1,4 +1,10 @@
 # transcript 增强键位差异 — 四问深度版
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > **状态**：implemented — 三项全部落地（2026-10-25）
 > **来源**：四问深度法实战调研（BaselineSurveyPromptTemplate 派发 explore 代理）

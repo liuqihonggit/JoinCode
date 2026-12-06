@@ -1,4 +1,10 @@
 # bash 模式态差异 — 四问深度版
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#510
+updated: 2026-12-06
+-->
+
 
 > **状态**：implemented — 核心模式态体验（D1+D2+D3+D4+D5）落地；D6 已实现（调研误判）；D7 低优先级遗留
 > **来源**：四问深度法实战调研（BaselineSurveyPromptTemplate 派发 explore 代理）

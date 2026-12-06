@@ -1,4 +1,10 @@
 # TASK164 — 零件化总纲：零件目录与 YAML 单一装配
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 上游 ADR：[0178](../adr/0178-parts-catalog-and-yaml-single-composition.md)
 > 本文是并行施工的**唯一总纲**：定义目标架构、工作流边界、文件所有权、合并顺序、统一验收协议与迁移台账。

@@ -1,3 +1,9 @@
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#437,PR#438,PR#441,PR#442,PR#445
+updated: 2026-12-06
+-->
+
 ﻿# TASK058 — DSH 与引擎深度对齐（相同 DTO 原则）
 
 > ADR：[0143](../adr/architecture/0143-dsh-web-frontend-hosting.md)（延续 TASK053 M2-d/M3 未竟项）

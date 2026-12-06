@@ -1,4 +1,10 @@
 # TASK097 节点继承缺口清单与补全计划（四问深度版）
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#694
+updated: 2026-12-06
+-->
+
 
 > 状态: accepted（用户已裁决；阶段1 G2/G4、阶段2 G5/G1、阶段3 G6、阶段4 G7 均已真机验收/固化；TASK097 全部缺口闭合）
 > 创建: 2026-11-19

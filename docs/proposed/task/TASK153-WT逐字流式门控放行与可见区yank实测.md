@@ -1,4 +1,10 @@
 # TASK153 — WT 逐字流式门控放行与 cursor-up 视口 yank 真机实测
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 目的：验证 Windows Terminal（WT）是否与 conhost 一样存在 cursor-up 视口 yank；以 400 行真实流式回复观察可见区，确认无 yank 后放行 WT 逐字流式，同时保留 conhost 禁用保护。
 > 关联：TASK142（GIF 动画取证与「待决策」项）、TASK069 #13（`StreamingPreviewPolicy` 初始门控）。

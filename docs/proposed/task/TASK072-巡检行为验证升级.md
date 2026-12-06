@@ -1,4 +1,10 @@
 # TASK072 — 巡检行为验证升级(不崩溃 → 真实行为验证)
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > ## 状态说明（2026-11-21）
 >

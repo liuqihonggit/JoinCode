@@ -1,4 +1,10 @@
 # TASK101 工程优化清单 — 构建口径、测试断言体系与 jcc 工具体验
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#703
+updated: 2026-12-06
+-->
+
 
 > 来源：TASK099 B7 实战（PR #700 两次 CI 红 + 本地验收流程）中暴露的工具与工程摩擦。
 > 状态：implemented（A/B/C/D 四批已落地并逐批验收；A2 按用户指令回退为定期 CI；C2 暴露的 2 个真实缺失 check 已同步）

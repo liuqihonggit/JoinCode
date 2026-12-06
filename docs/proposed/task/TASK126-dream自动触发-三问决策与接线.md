@@ -1,4 +1,10 @@
 # TASK126 — dream 回合结束自动触发（三问决策 + 接线）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**已施工** · 日期 2026-11-23 · 总账编号：TASK103 §2.3 **#40**（承 TASK107 裁决「需专项设计，本轮不做」）
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src` · 本仓库：`D:\project\w2`

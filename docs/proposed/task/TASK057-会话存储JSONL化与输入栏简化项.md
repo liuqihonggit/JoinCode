@@ -1,4 +1,10 @@
 # TASK057 — 会话存储 JSONL 化 + TUI 输入栏简化项三连
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：implemented（2026-10-21 全部四任务落地；剩余用户真实终端手感验收）
 > 前置：TASK056（斜杠补全+历史环）已完结验收

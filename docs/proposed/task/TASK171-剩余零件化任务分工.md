@@ -1,4 +1,10 @@
 # TASK171 — 剩余零件化任务分工（w1 / w2 并行）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 基线：`3b7a7b02b`（P0/P1/P2/P4 已合并；P3/P5 验收基座已合并）
 > 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · 验收基座：[TASK170](TASK170-P5-纵深防御验收基座与GIF录制.md)

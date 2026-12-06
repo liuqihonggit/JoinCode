@@ -190,10 +190,28 @@ public sealed class TranscriptVerboseRenderTests
 
         var lines = TranscriptLines.Project(item).ToArray();
 
-        Assert.Contains("    @@ -1,2 +1,2 @@", lines);
+        // TASK182 — 单 hunk 不出 "@@" 头（与主屏同规则）；行号列与主屏共用 DiffGutter
+        Assert.DoesNotContain(lines, line => line.Contains("@@", StringComparison.Ordinal));
         Assert.Contains("     1  第一行", lines);
         Assert.Contains("     2 -旧", lines);
         Assert.Contains("     2 +新", lines);
+    }
+
+    [Fact]
+    public void ToolResult_MultiHunkPatch_KeepsHunkHeader()
+    {
+        // 多 hunk 时 "@@" 头有分隔价值，必须保留
+        var patch = new[]
+        {
+            new DiffHunk { Header = "@@ -1 +1 @@", Lines = [new DiffLine { Kind = DiffLineKind.Added, Content = "甲" }] },
+            new DiffHunk { Header = "@@ -9 +9 @@", Lines = [new DiffLine { Kind = DiffLineKind.Added, Content = "乙" }] },
+        };
+        var item = new ToolResultItem("已更新", patch, null, hiddenLines: 0);
+
+        var lines = TranscriptLines.Project(item).ToArray();
+
+        Assert.Contains("    @@ -1 +1 @@", lines);
+        Assert.Contains("    @@ -9 +9 @@", lines);
     }
 
     /// <summary>单元格段序列（纯文本一段）。</summary>

@@ -140,6 +140,10 @@ def launch(a):
     ap.add_argument("--cols", type=int, default=140)
     ap.add_argument("--lines", type=int, default=45)
     ap.add_argument("--cwd", default=str(REPO))
+    ap.add_argument("--exe", default=None,
+                    help="要启动的程序；默认构建产物里的 jcc.exe。"
+                         "与参考实现（claude 等）同屏对比时指向对方可执行文件，"
+                         "这样两边走完全相同的「新控制台 + 真实控制台句柄」启动路径。")
     ap.add_argument("--env", action="append", default=[], help="额外环境变量 K=V，可重复")
     ap.add_argument("args", nargs="*", default=[])
     # parse_known_args：jcc 自身的开关（--trust 等）不该由驱动器校验。
@@ -148,7 +152,7 @@ def launch(a):
     ns, extra = ap.parse_known_args(a)
     ns.args = list(ns.args) + list(extra)
     WORK.mkdir(parents=True, exist_ok=True)
-    exe = REPO / "artifacts/bin/JoinCode/Debug/net10.0/jcc.exe"
+    exe = Path(ns.exe) if ns.exe else REPO / "artifacts/bin/JoinCode/Debug/net10.0/jcc.exe"
     jcc_args = " ".join(f'"{x}"' if " " in x else x for x in ns.args)
     # 批处理按字节写：write_text 在 Windows 上会把 \r\n 再翻译成 \r\r\n
     envs = [f"set {e}" for e in ns.env]
@@ -406,6 +410,16 @@ def key(name: str):
             "space": " ",
             "backspace": "\b",
             "delete": "\x7f",
+            # 方向键 / 翻页键不带字符：真实控制台的 KeyEvent 里 uChar 是 NUL。
+            # 传空串会 TypeError（见上），所以显式给 "\x00"。
+            "up": "\x00",
+            "down": "\x00",
+            "left": "\x00",
+            "right": "\x00",
+            "home": "\x00",
+            "end": "\x00",
+            "pgup": "\x00",
+            "pgdn": "\x00",
         }.get(n, "")
         send_keys(VK[n], char)
     elif len(name) == 1:

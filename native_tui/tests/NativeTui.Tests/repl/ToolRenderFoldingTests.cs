@@ -200,15 +200,15 @@ public sealed class ToolRenderFoldingTests
         using var screen = new Screen(cols: 40, rows: 8);
         var item = new ToolResultItem("Updated a.cs", patch, "out1\nout2\nout3\nout4\nout5", hiddenLines: 1);
 
-        Assert.Equal(1 + 1 + 2 + 4, item.MeasureHeight(40));
+        Assert.Equal(1 + 1 + 1 + 4, item.MeasureHeight(40));
         item.Render(screen, new Rect(0, 0, 40, 8), Theme.Dark);
 
         // TASK069-M3 — patch 结果首行是增删统计（基准 FileEditToolUpdatedMessage）
+        // TASK182 — 单 hunk 不出 "@@" 头，diff 行紧接统计行
         Assert.Equal("  ⎿  Added 1 line", RowText.Of(screen, 1, 0, 17));
-        Assert.Equal("    @@ -1 +1 @@", RowText.Of(screen, 2, 0, 15));
-        Assert.Equal("     1 +new", RowText.Of(screen, 3, 0, 11));
-        Assert.Equal("     out1", RowText.Of(screen, 4, 0, 9));
-        Assert.Equal("     out4", RowText.Of(screen, 7, 0, 9));
+        Assert.Equal("     1 +new", RowText.Of(screen, 2, 0, 11));
+        Assert.Equal("     out1", RowText.Of(screen, 3, 0, 9));
+        Assert.Equal("     out4", RowText.Of(screen, 6, 0, 9));
     }
 
     [Fact]
@@ -229,12 +229,12 @@ public sealed class ToolRenderFoldingTests
         Assert.Equal("Edited a.cs", item.Summary);
         Assert.Same(hunks, item.Patch);
         Assert.Equal("Added 1 line", item.DisplaySummary); // TASK069-M3 — 首行改增删统计
-        Assert.Equal(4, item.MeasureHeight(40));
+        Assert.Equal(3, item.MeasureHeight(40));
         item.Render(screen, new Rect(0, 0, 40, 5), Theme.Dark);
 
         Assert.Equal("  ⎿  Added 1 line", RowText.Of(screen, 1, 0, 17));
-        Assert.Equal("    @@ -1,3 +1,4 @@", RowText.Of(screen, 2, 0, 19));
-        Assert.Equal("     1 +new line", RowText.Of(screen, 3, 0, 16));
+        // TASK182 — 单 hunk 不出 "@@" 头，首行 diff 直接接在摘要行之后
+        Assert.Equal("     1 +new line", RowText.Of(screen, 2, 0, 16));
     }
 
     [Fact]

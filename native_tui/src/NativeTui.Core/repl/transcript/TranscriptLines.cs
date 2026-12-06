@@ -372,7 +372,12 @@ public static class TranscriptLines
         var gutterDigits = hunks.Length > 0 ? DiffGutter.GutterDigits(hunks) : 0;
         foreach (var hunk in hunks)
         {
-            yield return new TranscriptLine($"    {hunk.Header}", TranscriptLineKind.DiffContext);
+            // TASK182 — 与主屏同规则：只有一个 hunk 时不出 "@@" 头（claude 的补丁块也没有这一行，
+            // 单 hunk 的头只说明"从第 1 行开始"，纯占位）；多 hunk 保留，用来分隔段落。
+            if (hunks.Length > 1)
+            {
+                yield return new TranscriptLine($"    {hunk.Header}", TranscriptLineKind.DiffContext);
+            }
             var lineNumbers = DiffGutter.AssignLineNumbers(hunk);
             for (var index = 0; index < hunk.Lines.Length; index++)
             {

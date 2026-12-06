@@ -73,7 +73,7 @@ public sealed class CliSession {
     public IChatService ChatService => _controller.ChatService;
 
     /// <summary>DI 服务提供者</summary>
-    public IServiceProvider? ServiceProvider => _optionalServices?.ServiceProvider;
+    public IServiceProvider? ServiceProvider => _optionalServices?.Core.ServiceProvider;
 
     /// <summary>构造 CLI 会话 — 初始化命令注册表、会话实体、主代理与命令服务上下文</summary>
     /// <param name="chatService">聊天服务</param>
@@ -107,9 +107,9 @@ public sealed class CliSession {
         _toolRegistry = toolRegistry;
         _fs = fs;
         _optionalServices = optionalServices;
-        _commandRegistry = optionalServices?.ServiceProvider?.GetService<ChatCommandRegistry>()
+        _commandRegistry = optionalServices?.Core.ServiceProvider?.GetService<ChatCommandRegistry>()
             ?? new ChatCommandRegistry();
-        if (optionalServices?.ServiceProvider?.GetService<ChatCommandRegistry>() is null) {
+        if (optionalServices?.Core.ServiceProvider?.GetService<ChatCommandRegistry>() is null) {
             GeneratedCommandRegistration.RegisterAllChatCommands(_commandRegistry);
         }
 
@@ -118,13 +118,13 @@ public sealed class CliSession {
         // T6：sessionId 唯一数据源=引擎（EngineSessionFactory 统一生成），外部传入保持同源；独立构造回退自生成
         _sessionId = sessionId ?? SessionIdGenerator.Generate();
 
-        _optionalServices?.GoalEngine?.SetSessionId(_sessionId);
-        _optionalServices?.GoalRegistry?.SetSessionId(_sessionId);
-        _optionalServices?.CronTaskStore?.SetSessionId(_sessionId);
+        _optionalServices?.Core.GoalEngine?.SetSessionId(_sessionId);
+        _optionalServices?.Core.GoalRegistry?.SetSessionId(_sessionId);
+        _optionalServices?.Core.CronTaskStore?.SetSessionId(_sessionId);
         _optionalServices?.DreamTaskRegistry?.SetSessionId(_sessionId);
 
-        var mainAgent = EngineAgentFactory.CreateMainAgent(optionalServices?.ServiceProvider, _sessionObjectId);
-        var outputChannelManager = optionalServices?.ServiceProvider?.GetService<JoinCode.Abstractions.Interfaces.IAgentOutputChannelManager>();
+        var mainAgent = EngineAgentFactory.CreateMainAgent(optionalServices?.Core.ServiceProvider, _sessionObjectId);
+        var outputChannelManager = optionalServices?.Core.ServiceProvider?.GetService<JoinCode.Abstractions.Interfaces.IAgentOutputChannelManager>();
         var consumerOutputChannel = mainAgent is null ? outputChannelManager : null;
 
         // Bug 14: --format ndjson 启用 AX 模式（NDJSON 事件流），否则 DX 模式（彩色输出/通道管理器）
@@ -139,7 +139,7 @@ public sealed class CliSession {
                 _logger?.LogWarning(ex, "[CliSession] 获取工具列表失败，system/init tools 将为空");
             }
         }
-        var modelId = optionalServices?.WorkflowConfig?.Provider.ModelId
+        var modelId = optionalServices?.Core.WorkflowConfig?.Provider.ModelId
             ?? System.Environment.GetEnvironmentVariable("JCC_MODEL_ID")
             ?? "unknown";
 
@@ -149,9 +149,9 @@ public sealed class CliSession {
         System.Collections.Generic.IReadOnlyList<Cli.Output.SdkPlugin>? plugins = null;
         string? outputStyle = null;
         string? fastModeState = null;
-        if (agentMode && optionalServices?.ServiceProvider is not null) {
+        if (agentMode && optionalServices?.Core.ServiceProvider is not null) {
             try {
-                var agentService = optionalServices.ServiceProvider.GetService<IAgentService>();
+                var agentService = optionalServices.Core.ServiceProvider.GetService<IAgentService>();
                 if (agentService is not null) {
                     var agentTypes = agentService.GetAvailableAgentTypesAsync().GetAwaiter().GetResult();  // style-allow: sync-block — 会话同步初始化契约: 启动期一次性拉取工具与代理清单
                     agents = agentTypes.Select(a => a.Name).OrderBy(n => n).ToList();
@@ -160,7 +160,7 @@ public sealed class CliSession {
                 _logger?.LogWarning(ex, "[CliSession] 获取子代理列表失败，system/init agents 将为空");
             }
             try {
-                var slashCatalog = optionalServices.ServiceProvider.GetService<ISlashCommandCatalog>();
+                var slashCatalog = optionalServices.Core.ServiceProvider.GetService<ISlashCommandCatalog>();
                 slashCatalog ??= new GeneratedSlashCommandCatalog();
                 slashCommands = slashCatalog.ByCategory
                     .SelectMany(kv => kv.Value.Select(c => c.Name))
@@ -170,7 +170,7 @@ public sealed class CliSession {
                 _logger?.LogWarning(ex, "[CliSession] 获取斜杠命令列表失败，system/init slash_commands 将为空");
             }
             try {
-                var pluginManager = optionalServices.PluginManager;
+                var pluginManager = optionalServices.Core.PluginManager;
                 if (pluginManager is not null) {
                     plugins = pluginManager.LoadedPluginNames
                         .Select(name => new Cli.Output.SdkPlugin { Name = name })
@@ -179,7 +179,7 @@ public sealed class CliSession {
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, "[CliSession] 获取插件列表失败，system/init plugins 将为空");
             }
-            outputStyle = optionalServices?.WorkflowConfig?.OutputStyle;
+            outputStyle = optionalServices?.Core.WorkflowConfig?.OutputStyle;
             if (optionalServices?.FastModeService is { } fm) {
                 fastModeState = fm.IsFastModeActive ? "on" : "off";
             }
@@ -197,44 +197,44 @@ public sealed class CliSession {
             eventConsumer,
             _turnDiffService,
             _sessionId,
-            optionalServices?.ServiceProvider,
+            optionalServices?.Core.ServiceProvider,
             mainAgent: mainAgent);
 
         _commandServices = new CommandServices {
             ChatService = chatService,
             CodeService = _codeService,
             PlanService = _planService,
-            ServiceProvider = optionalServices?.ServiceProvider,
+            ServiceProvider = optionalServices?.Core.ServiceProvider,
             ToolRegistry = _toolRegistry,
             CommandRegistry = _commandRegistry,
-            GoalEngine = optionalServices?.GoalEngine,
-            GoalRegistry = optionalServices?.GoalRegistry,
-            CronTaskStore = optionalServices?.CronTaskStore,
-            SimpleModeService = optionalServices?.SimpleModeService,
-            BriefModeService = optionalServices?.BriefModeService ?? optionalServices?.ServiceProvider?.GetService<IBriefModeService>(),
-            HookConfigurationManager = optionalServices?.HookConfigurationManager,
-            PluginManager = optionalServices?.PluginManager,
-            BridgeClient = optionalServices?.BridgeClient,
-            WorkflowConfig = optionalServices?.WorkflowConfig,
-            ExecutionSettingsProvider = optionalServices?.ExecutionSettingsProvider,
-            MemoryManagementService = optionalServices?.MemoryManagementService,
-            TaskService = optionalServices?.TaskService,
-            TodoService = optionalServices?.TodoService,
-            UsageTracker = optionalServices?.UsageTracker,
-            PermissionManager = optionalServices?.PermissionManager,
-            ThinkingStore = optionalServices?.ThinkingStore ?? optionalServices?.ServiceProvider?.GetService<IThinkingStore>(),
-            RateLimitTracker = optionalServices?.RateLimitTracker ?? optionalServices?.ServiceProvider?.GetService<IRateLimitTracker>(),
-            WorkflowTaskExecutor = optionalServices?.WorkflowTaskExecutor ?? optionalServices?.ServiceProvider?.GetService<IWorkflowTaskExecutor>(),
-            CostTracker = optionalServices?.ServiceProvider?.GetService<Core.CostTracking.CostTracker>(),
-            TokenStorage = optionalServices?.ServiceProvider?.GetService<ITokenStorage>(),
-            PkceGenerator = optionalServices?.ServiceProvider?.GetService<IPkceGenerator>(),
-            WorktreeService = optionalServices?.ServiceProvider?.GetService<IAgentWorktreeService>(),
-            ClipboardService = optionalServices?.ClipboardService ?? optionalServices?.ServiceProvider?.GetService<IClipboardService>(),
-            WorkspaceService = optionalServices?.WorkspaceService ?? optionalServices?.ServiceProvider?.GetService<IWorkspaceService>(),
-            FileOperationTracker = optionalServices?.FileOperationTracker ?? optionalServices?.ServiceProvider?.GetService<IFileOperationTracker>(),
+            GoalEngine = optionalServices?.Core.GoalEngine,
+            GoalRegistry = optionalServices?.Core.GoalRegistry,
+            CronTaskStore = optionalServices?.Core.CronTaskStore,
+            SimpleModeService = optionalServices?.Core.SimpleModeService,
+            BriefModeService = optionalServices?.Core.BriefModeService ?? optionalServices?.Core.ServiceProvider?.GetService<IBriefModeService>(),
+            HookConfigurationManager = optionalServices?.Core.HookConfigurationManager,
+            PluginManager = optionalServices?.Core.PluginManager,
+            BridgeClient = optionalServices?.Core.BridgeClient,
+            WorkflowConfig = optionalServices?.Core.WorkflowConfig,
+            ExecutionSettingsProvider = optionalServices?.Core.ExecutionSettingsProvider,
+            MemoryManagementService = optionalServices?.Core.MemoryManagementService,
+            TaskService = optionalServices?.Core.TaskService,
+            TodoService = optionalServices?.Core.TodoService,
+            UsageTracker = optionalServices?.Core.UsageTracker,
+            PermissionManager = optionalServices?.Core.PermissionManager,
+            ThinkingStore = optionalServices?.Core.ThinkingStore ?? optionalServices?.Core.ServiceProvider?.GetService<IThinkingStore>(),
+            RateLimitTracker = optionalServices?.Core.RateLimitTracker ?? optionalServices?.Core.ServiceProvider?.GetService<IRateLimitTracker>(),
+            WorkflowTaskExecutor = optionalServices?.Core.WorkflowTaskExecutor ?? optionalServices?.Core.ServiceProvider?.GetService<IWorkflowTaskExecutor>(),
+            CostTracker = optionalServices?.Core.ServiceProvider?.GetService<Core.CostTracking.CostTracker>(),
+            TokenStorage = optionalServices?.Core.ServiceProvider?.GetService<ITokenStorage>(),
+            PkceGenerator = optionalServices?.Core.ServiceProvider?.GetService<IPkceGenerator>(),
+            WorktreeService = optionalServices?.Core.ServiceProvider?.GetService<IAgentWorktreeService>(),
+            ClipboardService = optionalServices?.Core.ClipboardService ?? optionalServices?.Core.ServiceProvider?.GetService<IClipboardService>(),
+            WorkspaceService = optionalServices?.Core.WorkspaceService ?? optionalServices?.Core.ServiceProvider?.GetService<IWorkspaceService>(),
+            FileOperationTracker = optionalServices?.Core.FileOperationTracker ?? optionalServices?.Core.ServiceProvider?.GetService<IFileOperationTracker>(),
             TurnDiffProvider = _turnDiffService,
-            SessionTagService = optionalServices?.SessionTagService ?? optionalServices?.ServiceProvider?.GetService<ISessionTagService>(),
-            WebService = optionalServices?.ServiceProvider?.GetService<IWebService>(),
+            SessionTagService = optionalServices?.Core.SessionTagService ?? optionalServices?.Core.ServiceProvider?.GetService<ISessionTagService>(),
+            WebService = optionalServices?.Core.ServiceProvider?.GetService<IWebService>(),
             EventConsumer = eventConsumer,
             FileSystem = _fs,
         };
@@ -250,9 +250,9 @@ public sealed class CliSession {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         _sessionId = sessionId;
         _eventConsumer?.UpdateSessionId(sessionId);
-        _optionalServices?.GoalEngine?.SetSessionId(sessionId);
-        _optionalServices?.GoalRegistry?.SetSessionId(sessionId);
-        _optionalServices?.CronTaskStore?.SetSessionId(sessionId);
+        _optionalServices?.Core.GoalEngine?.SetSessionId(sessionId);
+        _optionalServices?.Core.GoalRegistry?.SetSessionId(sessionId);
+        _optionalServices?.Core.CronTaskStore?.SetSessionId(sessionId);
         _optionalServices?.DreamTaskRegistry?.SetSessionId(sessionId);
 
         // ADR 0151 双向绑定: 宿主退出时取消所有后台任务（防止孤儿 bash 子进程）
@@ -317,7 +317,7 @@ public sealed class CliSession {
         if (input.Length > 0 && input[0] == '\uFEFF')
             input = input[1..];
 
-        var telemetry = _optionalServices?.ServiceProvider?.GetService<ITelemetryService>();
+        var telemetry = _optionalServices?.Core.ServiceProvider?.GetService<ITelemetryService>();
         var span = telemetry?.StartSpan(
             input.StartsWith('/') ? $"cli.command{input.Split(' ')[0]}" : "cli.chat",
             TelemetrySpanKind.Server);
@@ -344,7 +344,7 @@ public sealed class CliSession {
         Diag.WriteLifecycle($"[DIAG-CLI] HandlePrefixCommandAsync entry: input='{(input.SafeTruncate(60))}'");
 
         var context = new PrefixCommandContext {
-            Services = new CommandServiceProvider(_commandServices, _optionalServices?.ServiceProvider),
+            Services = new CommandServiceProvider(_commandServices, _optionalServices?.Core.ServiceProvider),
             CancellationToken = cancellationToken,
         };
 
@@ -387,7 +387,7 @@ public sealed class CliSession {
             CancellationToken = cancellationToken,
             SessionStartedAt = _sessionStartedAt,
             SessionId = _sessionId,
-            Services = new CommandServiceProvider(_commandServices, _optionalServices?.ServiceProvider),
+            Services = new CommandServiceProvider(_commandServices, _optionalServices?.Core.ServiceProvider),
             ClearScreen = () => {
                 try { System.Console.Clear(); } catch (IOException ex) { _logger?.LogWarning(ex, "清屏失败"); }
             },

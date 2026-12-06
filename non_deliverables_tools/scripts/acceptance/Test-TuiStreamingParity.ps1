@@ -207,7 +207,25 @@ try {
         $failures++
     }
 
-    # ── CASE 4：PgUp/PgDn 真的翻页（逐像素差异 — 不滚则画面逐像素相同）──
+    # ── CASE 4：引擎注入块与文件内容分开（TASK181 D5）───────────────────
+    # 真机形态曾是：`<system-reminder>…malware…</system-reminder>` 和文件内容铺在同一块
+    # 青绿底色里，读者以为文件里就写着这段话。现在要求：有边界标注（说清"非文件内容"）、
+    # 标签本身不上屏、注入原文仍在（保真 — 不删字，只降噪）。
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $markerLine = @($lines | Where-Object { $_ -match "引擎注入提示\s+\d+\s+行" })
+    $rawTags = @($lines | Where-Object { $_ -match "<system-reminder>|</system-reminder>" })
+    $injectBody = @($lines | Where-Object { $_ -match "considered malware" })
+    $saysNotFile = @($markerLine | Where-Object { $_ -match "非文件内容" })
+    if ($markerLine.Count -ge 1 -and $rawTags.Count -eq 0 -and $injectBody.Count -ge 1 -and $saysNotFile.Count -ge 1) {
+        Write-CaseResult -CaseId "TUI-PARITY-INJECT-SPLIT" -Status PASS -DurationMs $sw.ElapsedMilliseconds `
+            -Evidence "lines" -Detail ("注入块已标注且原文保留：" + $markerLine[0].Trim())
+    } else {
+        Write-CaseResult -CaseId "TUI-PARITY-INJECT-SPLIT" -Status FAIL -DurationMs $sw.ElapsedMilliseconds `
+            -Evidence "lines" -Detail "标注 $($markerLine.Count) 行/原文 $($injectBody.Count) 行/残留标签 $($rawTags.Count) 行（标注≥1、原文≥1、标签=0）"
+        $failures++
+    }
+
+    # ── CASE 5：PgUp/PgDn 真的翻页（逐像素差异 — 不滚则画面逐像素相同）──
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $caseDir = New-CaseEvidenceDir -CaseId "TUI-PARITY-PAGE-KEYS" -Root $evidenceRoot
     Invoke-Wt type $hwnd "g" | Out-Null        # 回顶（wt_driver 的 keys 只认命名键，字母走 type）：起点确定

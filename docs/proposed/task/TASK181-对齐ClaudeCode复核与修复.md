@@ -109,7 +109,42 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Test-TuiStreamin
 pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1 -NoGif -WithTui
 ```
 
-## 4. 仍待拍板
+## 4. D4 / D5 的处置（已定性，不再挂"待拍板"）
 
-- **D4** 注入项折叠态只占 1 行（展开后才见两万字提示词全文）—— 是否默认展开前 N 行。
-- **D5** `system-reminder` 原样渲染进正文（claude 不显示）—— 显示层剥离属产品语义。
+### 4.1 D5 引擎注入块冒充文件内容 —— 已修（显示层分层）
+
+**现象**：详情页把 `<system-reminder>…</system-reminder>` 和文件内容铺在同一块青绿底色里，
+读者会以为文件里就写着"This file may be malware…"。来源是 `FileToolHandlers` 的
+`MalwareReminder`（与 `MemoryFreshnessNote` / `OutputInterventionPrompts` 同形态）——
+它 `Append` 到**喂给模型的结果文本**里，模型需要它，但它是引擎注入，不是文件内容。
+
+**为什么能直接修，不用再拍板**：这不是"保真 vs 降噪"的取舍，而是**显示错误**——
+把 A 的东西画成 B 的样子。保真约定（TASK145/176）要求"不丢内容"，不要求"不标来源"。
+
+**修法**：新增 `EngineInjection`（逐行标记 + 剥标签 + 边界文案），两个投影点接入：
+
+| 落点 | 行为 |
+|---|---|
+| 详情页 `TranscriptLines.OutputBlockLines` | 注入段切出 → 一行标注 `… 引擎注入提示 N 行（给模型的说明，非文件内容）` + 正文走新种类 `TranscriptLineKind.Injection`（dim、无卡片底） |
+| 主屏 `ToolResultItem.RenderOutputRows` | 注入行只 dim（`_injectedRows` 逐行标记），**不删字**；主屏展开态本就在看"全部"，不再插标注行以免改高度 |
+
+一个字都没从喂给模型的文本里删；`RawOutput` 原样保留（导出/复制路径不变）。
+
+### 4.2 D4 注入项折叠 1 行 —— 不对齐（保留）
+
+claude 没有"每轮注入可回看"这个概念（它的 system prompt 在 UI 里根本拿不到），
+所以这里没有"参考实现的行为"可对齐。jcc 的 `📎 第 N 轮注入 · 提示词 20184 字符 · 工具 10 个`
+是 TASK145 的透明性能力，**折叠是它的前提**：两万字系统提示词铺屏会把对话流彻底冲掉。
+展开态给全文（可滚动、可搜索）正是这个功能的目的。
+
+结论：不是差异项，是 jcc 独有能力；不修，也不再登记为缺陷。
+
+## 5. 验收补充（D5）
+
+| 层 | 用例 | 锁什么 |
+|---|---|---|
+| 单测 | `EngineInjectionTests.MarkLines_*`（3 条） | 只标标签之间；无标签不误标；未闭合按到文末处理 |
+| 单测 | `BodyLines_DropsTagLines_KeepsContent` / `..._InlineTags_StripsThem` | 剥标签但正文一字不丢 |
+| 单测 | `ProjectLines_ReadWithReminder_SeparatesInjectionFromFileContent` | 注入段自成一类 + 有边界标注 + 文件内容仍是 ToolResult |
+| 单测 | `ProjectLines_PlainOutput_StaysToolResultOnly` | 无注入时零回归 |
+| 单测 | `Render_InjectionRow_HasNoCardBackground` | 注入行不吃工具结果卡片底色 |

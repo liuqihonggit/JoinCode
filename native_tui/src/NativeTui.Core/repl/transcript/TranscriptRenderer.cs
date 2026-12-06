@@ -131,6 +131,9 @@ public static class TranscriptRenderer
         TranscriptLineKind.DiffRemoved => new TextStyle { Background = theme.DiffRemoved },
         TranscriptLineKind.DiffContext => new TextStyle { Dim = true },
         TranscriptLineKind.Thinking => new TextStyle { Dim = true },
+        // TASK181 D5 — 引擎注入块弱化：不给底色（不占工具结果卡片），只压暗前景，
+        // 让"这段不是文件内容"一眼可辨（claude code 干脆不显示，这里保留可读但降噪）。
+        TranscriptLineKind.Injection => new TextStyle { Dim = true },
         TranscriptLineKind.Meta => new TextStyle { Dim = true },
         _ => TextStyle.Default,
     };

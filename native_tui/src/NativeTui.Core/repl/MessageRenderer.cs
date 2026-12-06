@@ -468,11 +468,22 @@ public static class MessageRenderer
     /// <summary>
     /// 渲染工具输出续行（折叠首行之后的后续行）— ToolResultIndent 等宽空格缩进（5 列）+ 行内容默认样式
     ///（基准 MessageResponse row 布局：⎿ 前缀列固定，续行在右列 wrap 对齐；行尾 \r 去除 — 模型输出统一 \n）。
+    /// <para>TASK181 D5 — <paramref name="dim"/> 弱化引擎注入行（`&lt;system-reminder&gt;…` 那段），
+    /// 让"这不是文件内容"在消息流里一眼可辨。</para>
     /// </summary>
-    public static void RenderToolOutputLine(Screen screen, Rect frame, Theme theme, string line)
+    public static void RenderToolOutputLine(Screen screen, Rect frame, Theme theme, string line, bool dim = false)
     {
         var indent = new string(' ', Figures.ToolResultIndent.Length);
-        screen.WriteText(frame.Y, frame.X, $"{indent}{ExpandTabs(line).TrimEnd('\r')}", 0, frame.Right);
+        var style = dim ? screen.Styles.GetOrAdd(new TextStyle { Dim = true }) : 0;
+        screen.WriteText(frame.Y, frame.X, $"{indent}{ExpandTabs(line).TrimEnd('\r')}", style, frame.Right);
+    }
+
+    /// <summary>输出块里的引擎注入标记行（TASK181 D5 — 与详情页同一句文案，dim + 缩进）。</summary>
+    public static void RenderEngineInjectionMarker(Screen screen, Rect frame, Theme theme, int lineCount)
+    {
+        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        screen.WriteText(frame.Y, frame.X, $"{Figures.ToolResultIndent}{EngineInjection.MarkerText(lineCount)}",
+            dim, frame.Right);
     }
 
     /// <summary>展开块背景填充 — 与 RenderUser 满行灰底同构（先铺底、后写带背景样式的文字）。
@@ -488,12 +499,17 @@ public static class MessageRenderer
     }
 
     /// <summary>渲染工具输出「展开态」行 — 满行展开块背景 + 等宽缩进正文（ctrl+o 展开后调用，
-    /// 与折叠态 <see cref="RenderToolOutputLine"/> 的零背景形成视觉区分）。</summary>
-    public static void RenderExpandedToolOutputLine(Screen screen, Rect frame, Theme theme, string line)
+    /// 与折叠态 <see cref="RenderToolOutputLine"/> 的零背景形成视觉区分）。
+    /// <para>TASK181 D5 — <paramref name="dim"/> 时保留块底色、只压暗文字（注入行仍然属于该工具结果，
+    /// 不能把卡片底色挖出洞来）。</para></summary>
+    public static void RenderExpandedToolOutputLine(Screen screen, Rect frame, Theme theme, string line, bool dim = false)
     {
         var body = ExpandedBlockFill(screen, frame, theme);
         var indent = new string(' ', Figures.ToolResultIndent.Length);
-        screen.WriteText(frame.Y, frame.X, $"{indent}{ExpandTabs(line).TrimEnd('\r')}", body, frame.Right);
+        var style = dim
+            ? screen.Styles.GetOrAdd(new TextStyle { Background = theme.ExpandedBlockBackground, Dim = true })
+            : body;
+        screen.WriteText(frame.Y, frame.X, $"{indent}{ExpandTabs(line).TrimEnd('\r')}", style, frame.Right);
     }
 
     /// <summary>

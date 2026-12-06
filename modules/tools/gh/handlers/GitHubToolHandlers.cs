@@ -181,6 +181,13 @@ public partial class GitHubToolHandlers {
         return result;
     }
 
+    /// <summary>对已构造好的 JSON 应用 --jq — 给"增强路径"用（字段过滤已做，只需 jq 后处理）。
+    /// <para>pr view 的 statusCheckRollup/autoMergeRequest 走 GraphQL 模拟字段专用路径，
+    /// 那段代码直接返回构造好的 JSON，绕过了 FormatGhOutput 的 jq 阶段 —— 表现为
+    /// `--json autoMergeRequest --jq '.autoMergeRequest'` 返回整份对象而非筛选值。</para></summary>
+    internal static string ApplyJqToJson(string json, string? jq)
+        => string.IsNullOrEmpty(jq) ? json : EvaluateJqOrThrow(json, jq);
+
     /// <summary>
     /// 应用偏移量分页 + 换行符截断 + 行号 + 诱导续读提示
     /// <para>1. start_line/skip_lines 分页: 跳过前 N 行,显示后续内容</para>

@@ -299,12 +299,12 @@ internal static class GhSubCommand {
         var text = (result.Content.Count == 1 ? result.Content[0].Text : null) ?? string.Empty;
         if (result.IsError || string.IsNullOrEmpty(text)) {
             Console.WriteLine(GhJsonContext.UnescapeHtmlChars(JsonSerializer.Serialize(result, GhJsonContext.Safe.ToolResult)));
-            if (result.TimingInfo is not null) WriteToChannel(result.TimingInfo, result.IsError);
+            WriteTiming(result);
             return result.IsError ? 1 : 0;
         }
         if (text.Length > 0 && (text[0] == '[' || text[0] == '{' || text[0] == '"' || IsJsonPrimitive(text))) {
             Console.WriteLine(text);
-            if (result.TimingInfo is not null) WriteToChannel(result.TimingInfo, result.IsError);
+            WriteTiming(result);
             return result.IsError ? 1 : 0;
         }
         Console.WriteLine(GhJsonContext.UnescapeHtmlChars(JsonSerializer.Serialize(text, GhJsonContext.Safe.String)));
@@ -318,8 +318,16 @@ internal static class GhSubCommand {
         var nonEmptyContents = result.Content.Where(c => !string.IsNullOrEmpty(c.Text)).ToList();
         if (nonEmptyContents.Count == 0) WriteToChannel("(无文本输出)", result.IsError);
         else nonEmptyContents.ForEach(c => WriteToChannel(c.Text, result.IsError));
-        if (result.TimingInfo is not null) WriteToChannel(result.TimingInfo, result.IsError);
+        WriteTiming(result);
         return result.IsError ? 1 : 0;
+    }
+
+    /// <summary>耗时元信息固定走 stderr — stdout 只承载数据。
+    /// <para>--json 管道（`gh pr view --json ... | jq`、`--jq` 二次筛选、`> file`）此前被末尾
+    /// `<gh-meta>` 行污染：调用方要么拿到两段 JSON，要么整段解析失败。元信息不是数据，
+    /// 终端里 stderr 同样可见，因此没有可观测性损失。</para></summary>
+    private static void WriteTiming(ToolResult result) {
+        if (result.TimingInfo is not null) Console.Error.WriteLine(result.TimingInfo);
     }
 
     /// <summary>按错误标志分流到 stderr/stdout</summary>

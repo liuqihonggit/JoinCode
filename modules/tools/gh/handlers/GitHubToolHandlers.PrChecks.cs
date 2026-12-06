@@ -52,66 +52,102 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>
-    /// 获取 PR 详情 + statusCheckRollup — 当 --json 包含 statusCheckRollup 时,调 check-runs API 构造 rollup,合并 PR 字段
-    /// <para>statusCheckRollup 是 GraphQL 字段,REST API 不包含,用 check-runs API 模拟</para>
-    /// <para>state 映射对齐 GraphQL: PENDING/SUCCESS/FAILURE/NEUTRAL</para>
+    /// 获取 PR 详情 + GraphQL 模拟字段（statusCheckRollup / autoMergeRequest）。
+    /// <para>这两个字段 REST PR 对象里没有：rollup 用 check-runs API 构造（state 映射对齐 GraphQL），
+    /// autoMergeRequest 用 GraphQL 查询（REST 的 auto_merge 字段已废弃且恒为 null）。</para>
+    /// <para>按需付费：只请求哪个字段就发哪个的补充请求，未请求的字段不产生额外 API 调用。</para>
     /// </summary>
     private async Task<ToolResult> GetPrViewWithRollupAsync(
-        IGitHubApiClient client, string owner, string repo, string number, string json_fields, CancellationToken ct) {
+        IGitHubApiClient client, string owner, string repo, string number, string json_fields, string? jq, CancellationToken ct) {
+        var fieldList = json_fields.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var wantsRollup = fieldList.Any(f => string.Equals(f, "statusCheckRollup", StringComparison.OrdinalIgnoreCase));
+        var wantsAutoMerge = fieldList.Any(f => string.Equals(f, "autoMergeRequest", StringComparison.OrdinalIgnoreCase));
+
         var prResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repo}/pulls/{number}", ct: ct).ConfigureAwait(false);
         if (!prResult.Success) return Fail(prResult.Error);
 
-        string? headSha;
-        try {
-            var prDetail = JsonSerializer.Deserialize(prResult.Body, GitHubApiJsonContext.Safe.PrDetailResponse);
-            headSha = prDetail?.Head?.Sha;
-        } catch (Exception ex) { return Fail($"解析 PR head sha 失败: {ex.Message}"); }
-        if (string.IsNullOrEmpty(headSha)) return Fail("无法从 PR 响应中解析 head.sha");
+        List<CheckRunItemResponse> checkRuns = new();
+        if (wantsRollup) {
+            string? headSha;
+            try {
+                var prDetail = JsonSerializer.Deserialize(prResult.Body, GitHubApiJsonContext.Safe.PrDetailResponse);
+                headSha = prDetail?.Head?.Sha;
+            } catch (Exception ex) { return Fail($"解析 PR head sha 失败: {ex.Message}"); }
+            if (string.IsNullOrEmpty(headSha)) return Fail("无法从 PR 响应中解析 head.sha");
 
-        var checksResult = await client.SendAsync(
-            HttpMethod.Get,
-            $"repos/{owner}/{repo}/commits/{headSha}/check-runs",
-            query: new Dictionary<string, string> { ["per_page"] = "100" },
-            paginate: true,
-            ct: ct).ConfigureAwait(false);
-        if (!checksResult.Success) return Fail(checksResult.Error);
+            var checksResult = await client.SendAsync(
+                HttpMethod.Get,
+                $"repos/{owner}/{repo}/commits/{headSha}/check-runs",
+                query: new Dictionary<string, string> { ["per_page"] = "100" },
+                paginate: true,
+                ct: ct).ConfigureAwait(false);
+            if (!checksResult.Success) return Fail(checksResult.Error);
 
-        List<CheckRunItemResponse> checkRuns;
-        try {
-            var checksResp = JsonSerializer.Deserialize(checksResult.Body, GitHubApiJsonContext.Safe.CheckRunListResponse);
-            checkRuns = checksResp?.CheckRuns ?? new();
-        } catch (Exception ex) { return Fail($"解析 check-runs 失败: {ex.Message}"); }
+            try {
+                var checksResp = JsonSerializer.Deserialize(checksResult.Body, GitHubApiJsonContext.Safe.CheckRunListResponse);
+                checkRuns = checksResp?.CheckRuns ?? new();
+            } catch (Exception ex) { return Fail($"解析 check-runs 失败: {ex.Message}"); }
+        }
 
-        var fieldList = json_fields.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        // autoMergeRequest 只能走 GraphQL：REST 的 auto_merge 字段 GitHub 已废弃，
+        // 即使 auto-merge 真的开着也返回 null（实测 PR 881 开了 SQUASH auto-merge，REST 仍是 null）。
+        JsonElement autoMerge = default;
+        var hasAutoMerge = false;
+        if (wantsAutoMerge) {
+            var (nodeId, nodeErr) = await GetPrNodeIdAsync(client, owner, repo, number, ct).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(nodeId)) return Fail(nodeErr ?? "无法获取 PR node_id");
+
+            var graphqlBody = $$"""{"query":"query { node(id: \"{{nodeId}}\") { ... on PullRequest { autoMergeRequest { enabledAt mergeMethod } } } }"}""";
+            var gqlResult = await client.SendAsync(HttpMethod.Post, "graphql", graphqlBody, ct: ct).ConfigureAwait(false);
+            if (!gqlResult.Success) return Fail(gqlResult.Error);
+            { var gqlErr = TryExtractGraphQLError(gqlResult.Body); if (gqlErr is not null) return Fail(gqlErr); }
+            try {
+                using var gqlDoc = JsonDocument.Parse(gqlResult.Body);
+                var node = gqlDoc.RootElement.GetProperty("data").GetProperty("node");
+                autoMerge = node.GetProperty("autoMergeRequest").Clone();
+                hasAutoMerge = autoMerge.ValueKind == JsonValueKind.Object;
+            } catch (Exception ex) { return Fail($"解析 autoMergeRequest 失败: {ex.Message}"); }
+        }
+
         using var prDoc = JsonDocument.Parse(prResult.Body);
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })) {
             writer.WriteStartObject();
             foreach (var field in fieldList) {
-                if (string.Equals(field, "statusCheckRollup", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(field, "statusCheckRollup", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(field, "autoMergeRequest", StringComparison.OrdinalIgnoreCase)) continue;
                 if (prDoc.RootElement.TryGetProperty(field, out var value)) {
                     writer.WritePropertyName(field);
                     value.WriteTo(writer);
                 }
             }
-            writer.WritePropertyName("statusCheckRollup");
-            writer.WriteStartArray();
-            foreach (var run in checkRuns) {
-                writer.WriteStartObject();
-                writer.WriteString("name", run.Name);
-                writer.WriteString("state", MapCheckRollupState(run.Status, run.Conclusion));
-                if (run.Status is not null) writer.WriteString("status", run.Status);
-                if (run.Conclusion is not null) writer.WriteString("conclusion", run.Conclusion);
-                if (run.StartedAt is not null) writer.WriteString("startedAt", run.StartedAt);
-                if (run.CompletedAt is not null) writer.WriteString("completedAt", run.CompletedAt);
-                if (run.DetailsUrl is not null) writer.WriteString("detailsUrl", run.DetailsUrl);
-                writer.WriteEndObject();
+            if (wantsRollup) {
+                writer.WritePropertyName("statusCheckRollup");
+                writer.WriteStartArray();
+                foreach (var run in checkRuns) {
+                    writer.WriteStartObject();
+                    writer.WriteString("name", run.Name);
+                    writer.WriteString("state", MapCheckRollupState(run.Status, run.Conclusion));
+                    if (run.Status is not null) writer.WriteString("status", run.Status);
+                    if (run.Conclusion is not null) writer.WriteString("conclusion", run.Conclusion);
+                    if (run.StartedAt is not null) writer.WriteString("startedAt", run.StartedAt);
+                    if (run.CompletedAt is not null) writer.WriteString("completedAt", run.CompletedAt);
+                    if (run.DetailsUrl is not null) writer.WriteString("detailsUrl", run.DetailsUrl);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
             }
-            writer.WriteEndArray();
+            if (wantsAutoMerge) {
+                writer.WritePropertyName("autoMergeRequest");
+                if (hasAutoMerge) autoMerge.WriteTo(writer);
+                else writer.WriteNullValue();  // 没开 auto-merge：对齐 GraphQL 返回 null，而不是 {}
+            }
             writer.WriteEndObject();
             writer.Flush();
         }
-        return Ok(Encoding.UTF8.GetString(buffer.WrittenSpan));
+        // 这条增强路径自己构造最终 JSON（字段过滤已做），绕过了 FormatGhOutput 的 jq 阶段。
+        // 显式补上，否则 `--json autoMergeRequest --jq '.autoMergeRequest'` 会返回整份对象。
+        return Ok(ApplyJqToJson(Encoding.UTF8.GetString(buffer.WrittenSpan), jq));
     }
 
     /// <summary>映射 check-run status+conclusion 为 GraphQL state(PENDING/SUCCESS/FAILURE/NEUTRAL)</summary>

@@ -1,8 +1,39 @@
 namespace NativeTui.Core.Repl;
 
-/// <summary>ReplShell — 对话框与选择器按键处理（partial）。</summary>
+/// <summary>ReplShell — 对话框按键与导出/搜索（partial；行为已迁入 DialogController）。</summary>
 public sealed partial class ReplShell
 {
+
+    internal const int GlobalSearchDebounceMs = 300;
+
+    private readonly DialogController _dialogCtrl;
+    private void HandlePermissionKey(KeyPress key) => _dialogCtrl.HandlePermissionKey(key);
+    private void HandleCommandDialogKey(KeyPress key) => _dialogCtrl.HandleCommandDialogKey(key);
+    private void HandleAskQuestionKey(KeyPress key) => _dialogCtrl.HandleAskQuestionKey(key);
+    private void OnAskQuestionAdvanced() => _dialogCtrl.OnAskQuestionAdvanced();
+    private void HandleConfirmDialogKey(KeyPress key) => _dialogCtrl.HandleConfirmDialogKey(key);
+    private void HandlePromptDialogKey(KeyPress key) => _dialogCtrl.HandlePromptDialogKey(key);
+    private void HandleModelPickerKey(KeyPress key) => _dialogCtrl.HandleModelPickerKey(key);
+    private void HandleExportDialogKey(KeyPress key) => _dialogCtrl.HandleExportDialogKey(key);
+    private void DispatchExport(ExportTarget target) => _dialogCtrl.DispatchExport(target);
+    private Task RunExportToFileAsync(string exportText) => _dialogCtrl.RunExportToFileAsync(exportText);
+    private void DrainExportResults() => _dialogCtrl.DrainExportResults();
+    private static bool IsQuickOpenTrigger(KeyPress key) => DialogController.IsQuickOpenTrigger(key);
+    private static bool IsGlobalSearchTrigger(KeyPress key) => DialogController.IsGlobalSearchTrigger(key);
+    public void BeginQuickOpen() => _dialogCtrl.BeginQuickOpen();
+    private void HandleQuickOpenKey(KeyPress key) => _dialogCtrl.HandleQuickOpenKey(key);
+    public Task<string?> BeginSessionPickerCoreAsync(IReadOnlyList<SessionPickerItem> items, string title) => _dialogCtrl.BeginSessionPickerCoreAsync(items, title);
+    private void HandleSessionPickerKey(KeyPress key) => _dialogCtrl.HandleSessionPickerKey(key);
+    public void BeginGlobalSearch() => _dialogCtrl.BeginGlobalSearch();
+    private void DismissSuggestionsForDialog() => _dialogCtrl.DismissSuggestionsForDialog();
+    private void HandleGlobalSearchKey(KeyPress key) => _dialogCtrl.HandleGlobalSearchKey(key);
+    private void RemoveGlobalSearchDialog() => _dialogCtrl.RemoveGlobalSearchDialog();
+    private void TickGlobalSearchDebounce() => _dialogCtrl.TickGlobalSearchDebounce();
+    private void DispatchGlobalSearch(GlobalSearchDialog dialog, string query) => _dialogCtrl.DispatchGlobalSearch(dialog, query);
+    private static Task RunGlobalSearchAsync(GlobalSearchDialog dialog, string query, CancellationToken token) => DialogController.RunGlobalSearchAsync(dialog, query, token);
+
+    private sealed class DialogController(ReplShell host)
+    {
     /// <summary>
     /// 权限对话框模态按键（M7-3，对齐基准 CustomSelect useSelectInput + S8 键位表扩展 defaultBindings.ts
     /// Confirmation 上下文）：数字 1/2/3 直接选档（yes/dont-ask-again/no）+ Esc 取消（Deny）+ Enter 选焦点档
@@ -10,29 +41,29 @@ public sealed partial class ReplShell
     /// + Ctrl+E 解释展开（confirm:toggleExplanation）+ BackTab 权限模式循环请求（confirm:cycleMode —
     /// ModeCycleRequested 转发引擎回执通道）；其余按键全部吞掉（模态 — 不进输入缓冲、不打断回合、不退出）。
     /// </summary>
-    private void HandlePermissionKey(KeyPress key)
+    public void HandlePermissionKey(KeyPress key)
     {
         if (key.Kind == KeyKind.Escape)
         {
-            CompletePermission(PermissionChoice.Deny);
+            host.CompletePermission(PermissionChoice.Deny);
             return;
         }
 
         if (key.Kind == KeyKind.Return)
         {
-            CompletePermission((PermissionChoice)_permission.FocusIndex);
+            host.CompletePermission((PermissionChoice)host._permission.FocusIndex);
             return;
         }
 
         if (key.Kind == KeyKind.UpArrow)
         {
-            _permission.MoveFocus(-1);
+            host._permission.MoveFocus(-1);
             return;
         }
 
         if (key.Kind == KeyKind.DownArrow)
         {
-            _permission.MoveFocus(1);
+            host._permission.MoveFocus(1);
             return;
         }
 
@@ -40,55 +71,55 @@ public sealed partial class ReplShell
         // 进/出反馈输入态；don't-ask-again 档无输入框 → 退回遍历语义
         if (key is { Kind: KeyKind.Tab, Shift: false })
         {
-            _permission.OnTab();
+            host._permission.OnTab();
             return;
         }
 
         // P3 — 反馈输入态下 Backspace 退格（空串静默，不关闭对话框）
         if (key.Kind == KeyKind.Backspace)
         {
-            _permission.TrimFeedbackTail();
+            host._permission.TrimFeedbackTail();
             return;
         }
 
         // P3 — 反馈输入态吞掉所有可打印输入（数字 1/2/3 与 y/n 快捷选档此时属于正文，不能误触）
-        if (_permission.FeedbackInputActive && !key.Ctrl && key.Kind is KeyKind.Char or KeyKind.Paste)
+        if (host._permission.FeedbackInputActive && !key.Ctrl && key.Kind is KeyKind.Char or KeyKind.Paste)
         {
-            _permission.AppendFeedback(key.Input);
+            host._permission.AppendFeedback(key.Input);
             return;
         }
 
         // S8 接线 — Space 切换选中态
         if (key is { Kind: KeyKind.Char, Input: " ", Ctrl: false, Meta: false })
         {
-            _permission.ToggleSelection();
+            host._permission.ToggleSelection();
             return;
         }
 
         // P4 接线 — Ctrl+E 请求/收起模型解释（懒加载，对齐基准 confirm:toggleExplanation）
         if (key is { Kind: KeyKind.Char, Input: "e", Ctrl: true, Meta: false })
         {
-            ToggleExplanationRequest();
+            host.ToggleExplanationRequest();
             return;
         }
 
         // S8 接线 — BackTab 权限模式循环请求（事件转发 CyclePermissionMode 引擎回执通道）
         if (key.Kind == KeyKind.BackTab)
         {
-            _permission.RequestModeCycle();
+            host._permission.RequestModeCycle();
             return;
         }
 
         if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false, Shift: false } && key.Input is "1" or "2" or "3")
         {
-            CompletePermission((PermissionChoice)(key.Input[0] - '1'));
+            host.CompletePermission((PermissionChoice)(key.Input[0] - '1'));
             return;
         }
 
         // y/n 单键直选（对齐基准 Confirmation defaultBindings.ts:133-134）— y=Allow（第一档）、n=Deny（第三档）
         if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false, Shift: false } && key.Input is "y" or "n")
         {
-            CompletePermission(key.Input == "y" ? PermissionChoice.Allow : PermissionChoice.Deny);
+            host.CompletePermission(key.Input == "y" ? PermissionChoice.Allow : PermissionChoice.Deny);
         }
     }
 
@@ -98,15 +129,15 @@ public sealed partial class ReplShell
     /// prompt — 字符尾追加 + Backspace 尾退格 + Enter 提交 + Esc 取消（null）；
     /// 其余按键全部吞掉（模态 — 不进输入缓冲、不打断回合、不退出）。
     /// </summary>
-    private void HandleCommandDialogKey(KeyPress key)
+    public void HandleCommandDialogKey(KeyPress key)
     {
         if (key.Kind == KeyKind.Escape)
         {
-            CompleteCommandDialog(accepted: false, promptInput: null);
+            host.CompleteCommandDialog(accepted: false, promptInput: null);
             return;
         }
 
-        if (_dialogs.CommandDialog.IsPrompt)
+        if (host._dialogs.CommandDialog.IsPrompt)
         {
             HandlePromptDialogKey(key);
             return;
@@ -116,98 +147,98 @@ public sealed partial class ReplShell
     }
 
     /// <summary>问答形态按键 — Enter 提交 / 上下环绕 / 数字直选 / Space 多选切换 / Esc 取消。</summary>
-    private void HandleAskQuestionKey(KeyPress key)
+    public void HandleAskQuestionKey(KeyPress key)
     {
         if (key.Kind == KeyKind.Escape)
         {
-            CompleteAskQuestions(coordinator => coordinator.Cancel());
+            host.CompleteAskQuestions(coordinator => coordinator.Cancel());
             return;
         }
 
         if (key.Kind == KeyKind.Return)
         {
-            if (_dialogs.AskQuestions.Submit())
+            if (host._dialogs.AskQuestions.Submit())
                 OnAskQuestionAdvanced();
             return;
         }
 
         if (key.Kind == KeyKind.UpArrow)
         {
-            _dialogs.AskQuestions.MoveFocus(-1);
+            host._dialogs.AskQuestions.MoveFocus(-1);
             return;
         }
 
         if (key.Kind == KeyKind.DownArrow)
         {
-            _dialogs.AskQuestions.MoveFocus(1);
+            host._dialogs.AskQuestions.MoveFocus(1);
             return;
         }
 
-        if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false } && key.Input == " " && _dialogs.AskQuestions.Current?.MultiSelect == true)
+        if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false } && key.Input == " " && host._dialogs.AskQuestions.Current?.MultiSelect == true)
         {
-            _dialogs.AskQuestions.ToggleFocus();
+            host._dialogs.AskQuestions.ToggleFocus();
             return;
         }
 
         if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false } && key.Input.Length == 1 && char.IsAsciiDigit(key.Input[0]))
         {
-            if (_dialogs.AskQuestions.SelectNumber(key.Input[0] - '0'))
+            if (host._dialogs.AskQuestions.SelectNumber(key.Input[0] - '0'))
                 OnAskQuestionAdvanced();
         }
     }
 
     /// <summary>问答推进后收尾 — 最后一题完成时移除对话框项。</summary>
-    private void OnAskQuestionAdvanced()
+    public void OnAskQuestionAdvanced()
     {
-        if (!_dialogs.AskQuestions.IsPending)
-            RemoveDialogItem<AskQuestionDialogItem>();
+        if (!host._dialogs.AskQuestions.IsPending)
+            host.RemoveDialogItem<AskQuestionDialogItem>();
     }
 
     /// <summary>confirm 形态按键 — Enter 选焦点档 + 数字直选 + 上下环绕。</summary>
-    private void HandleConfirmDialogKey(KeyPress key)
+    public void HandleConfirmDialogKey(KeyPress key)
     {
         if (key.Kind == KeyKind.Return)
         {
-            CompleteCommandDialog(accepted: _dialogs.CommandDialog.ConfirmFocusIndex == 0, promptInput: null);
+            host.CompleteCommandDialog(accepted: host._dialogs.CommandDialog.ConfirmFocusIndex == 0, promptInput: null);
             return;
         }
 
         if (key.Kind == KeyKind.UpArrow)
         {
-            _dialogs.CommandDialog.MoveConfirmFocus(-1);
+            host._dialogs.CommandDialog.MoveConfirmFocus(-1);
             return;
         }
 
         if (key.Kind == KeyKind.DownArrow)
         {
-            _dialogs.CommandDialog.MoveConfirmFocus(1);
+            host._dialogs.CommandDialog.MoveConfirmFocus(1);
             return;
         }
 
         if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false, Shift: false } && key.Input is "1" or "2")
         {
-            CompleteCommandDialog(accepted: key.Input[0] == '1', promptInput: null);
+            host.CompleteCommandDialog(accepted: key.Input[0] == '1', promptInput: null);
         }
     }
 
     /// <summary>prompt 形态按键 — 字符尾追加 + 退格 + Enter 提交（空输入视为提交空串，对齐 CLI 语义）。</summary>
-    private void HandlePromptDialogKey(KeyPress key)
+    public void HandlePromptDialogKey(KeyPress key)
     {
         if (key.Kind == KeyKind.Return)
         {
-            CompleteCommandDialog(accepted: false, promptInput: _dialogs.CommandDialog.PromptInput);
+            host.CompleteCommandDialog(accepted: false, promptInput: host._dialogs.CommandDialog.PromptInput);
             return;
         }
 
         if (key.Kind == KeyKind.Backspace && !key.Ctrl && !key.Meta)
         {
-            _dialogs.CommandDialog.BackspacePromptInput();
+            host._dialogs.CommandDialog.BackspacePromptInput();
             return;
         }
 
         if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false } && key.Input.Length == 1)
         {
-            _dialogs.CommandDialog.AppendPromptInput(key.Input[0]);
+            host._dialogs.CommandDialog.AppendPromptInput(key.Input[0]);
         }
     }
 
@@ -218,41 +249,41 @@ public sealed partial class ReplShell
     /// left/right，ModelPicker.tsx:206-207；KeybindingProfile 已注册同款键位名 — 模态链 KeyPress
     /// 直判对齐 ↑↓ 先例）；其余按键全部吞掉（模态 — 不进输入缓冲、不提交、不打断）。
     /// </summary>
-    private void HandleModelPickerKey(KeyPress key)
+    public void HandleModelPickerKey(KeyPress key)
     {
         if (key.Kind == KeyKind.Escape)
         {
-            CompleteModelPicker(null);
+            host.CompleteModelPicker(null);
             return;
         }
 
         if (key.Kind == KeyKind.Return)
         {
-            CompleteModelPicker(_dialogs.ModelPicker.Focused?.Id);
+            host.CompleteModelPicker(host._dialogs.ModelPicker.Focused?.Id);
             return;
         }
 
         if (key.Kind == KeyKind.UpArrow)
         {
-            _dialogs.ModelPicker.MoveFocus(-1);
+            host._dialogs.ModelPicker.MoveFocus(-1);
             return;
         }
 
         if (key.Kind == KeyKind.DownArrow)
         {
-            _dialogs.ModelPicker.MoveFocus(1);
+            host._dialogs.ModelPicker.MoveFocus(1);
             return;
         }
 
         if (key.Kind == KeyKind.LeftArrow)
         {
-            _dialogs.ModelPicker.CycleEffort(forward: false);
+            host._dialogs.ModelPicker.CycleEffort(forward: false);
             return;
         }
 
         if (key.Kind == KeyKind.RightArrow)
         {
-            _dialogs.ModelPicker.CycleEffort(forward: true);
+            host._dialogs.ModelPicker.CycleEffort(forward: true);
         }
     }
 
@@ -262,9 +293,9 @@ public sealed partial class ReplShell
     /// 目标 IO（剪贴板委托即时/文件写委托 fire-and-forget）+ RemoveDialogItem 移除对话框项；
     /// 其余按键吞掉（模态 — 不进输入缓冲、不提交、不打断）。
     /// </summary>
-    private void HandleExportDialogKey(KeyPress key)
+    public void HandleExportDialogKey(KeyPress key)
     {
-        if (_dialogs.ExportDialog is not { } dialog)
+        if (host._dialogs.ExportDialog is not { } dialog)
         {
             return;
         }
@@ -277,8 +308,8 @@ public sealed partial class ReplShell
 
         var confirmed = dialog.Confirmed;
         var target = dialog.SelectedTarget;
-        _dialogs.ExportDialog = null;
-        RemoveDialogItem<ExportDialog>();
+        host._dialogs.ExportDialog = null;
+        host.RemoveDialogItem<ExportDialog>();
         if (confirmed)
         {
             DispatchExport(target);
@@ -288,37 +319,37 @@ public sealed partial class ReplShell
     /// <summary>分派导出目标（S12）— Clipboard：剪贴板委托 + 通知反馈"对话已复制到剪贴板"
     ///（未注入委托降级错误反馈 — 诱导式提示）；File：文件写委托 fire-and-forget
     ///（完成结果入并发队列，DrainExportResults 主循环消费反馈文件名）。</summary>
-    private void DispatchExport(ExportTarget target)
+    public void DispatchExport(ExportTarget target)
     {
         if (target == ExportTarget.Clipboard)
         {
-            if (_callbacks.CopyToClipboard is null)
+            if (host._callbacks.CopyToClipboard is null)
             {
-                AddMessage(new ToolResultItem("导出到剪贴板失败 — 剪贴板服务不可用（宿主未注入剪贴板通道）"));
+                host.AddMessage(new ToolResultItem("导出到剪贴板失败 — 剪贴板服务不可用（宿主未注入剪贴板通道）"));
                 return;
             }
 
-            _callbacks.CopyToClipboard(_uiState.PendingExportText);
-            _notifications.Enqueue("对话已复制到剪贴板");
+            host._callbacks.CopyToClipboard(host._uiState.PendingExportText);
+            host._notifications.Enqueue("对话已复制到剪贴板");
             return;
         }
 
-        if (_background.SaveExportAsync is null)
+        if (host._background.SaveExportAsync is null)
         {
-            AddMessage(new ToolResultItem("导出到文件失败 — 文件写入服务不可用（宿主未注入导出写盘通道）"));
+            host.AddMessage(new ToolResultItem("导出到文件失败 — 文件写入服务不可用（宿主未注入导出写盘通道）"));
             return;
         }
 
-        _ = RunExportToFileAsync(_uiState.PendingExportText);
+        _ = RunExportToFileAsync(host._uiState.PendingExportText);
     }
 
     /// <summary>导出文件写异步体 — 宿主委托（返回写入文件名/null 失败）投递并发队列；
     /// 委托异常按失败入队（写盘错误不打扰渲染循环 — 主循环消费时统一反馈）。</summary>
-    private async Task RunExportToFileAsync(string exportText)
+    public async Task RunExportToFileAsync(string exportText)
     {
-        if (_background.SaveExportAsync is not { } saveExport)
+        if (host._background.SaveExportAsync is not { } saveExport)
         {
-            _background.ExportFileResults.Enqueue(null);
+            host._background.ExportFileResults.Enqueue(null);
             return;
         }
 
@@ -332,33 +363,33 @@ public sealed partial class ReplShell
             fileName = null;
         }
 
-        _background.ExportFileResults.Enqueue(fileName);
+        host._background.ExportFileResults.Enqueue(fileName);
     }
 
     /// <summary>导出文件写结果消费（DrainEngine 每拍 — 主循环线程）：
     /// 文件名 → 通知反馈含文件名；null → 错误消息（写盘失败 + 重试诱导）。</summary>
-    private void DrainExportResults()
+    public void DrainExportResults()
     {
-        while (_background.ExportFileResults.TryDequeue(out var fileName))
+        while (host._background.ExportFileResults.TryDequeue(out var fileName))
         {
             if (fileName is null)
             {
-                AddMessage(new ErrorMessageItem("导出失败 — 写入文件时出错（检查当前目录写权限后重试 /export）"));
+                host.AddMessage(new ErrorMessageItem("导出失败 — 写入文件时出错（检查当前目录写权限后重试 /export）"));
             }
             else
             {
-                _notifications.Enqueue($"已导出到 {fileName}");
+                host._notifications.Enqueue($"已导出到 {fileName}");
             }
         }
     }
 
     /// <summary>ctrl+shift+p 触发判定（S12 — 基准 QuickOpenDialog 键位；ReadKey 路径
     /// ConsoleKeyAdapter 保留 Shift 位 + kitty 路径 CSI ;6 归一双通道可达）。</summary>
-    private static bool IsQuickOpenTrigger(KeyPress key) =>
+    public static bool IsQuickOpenTrigger(KeyPress key) =>
         key is { Kind: KeyKind.Char, Input: "p", Ctrl: true, Shift: true, Meta: false };
 
     /// <summary>ctrl+shift+f 触发判定（S12 — 基准 GlobalSearchDialog 键位；同上双通道归一）。</summary>
-    private static bool IsGlobalSearchTrigger(KeyPress key) =>
+    public static bool IsGlobalSearchTrigger(KeyPress key) =>
         key is { Kind: KeyKind.Char, Input: "f", Ctrl: true, Shift: true, Meta: false };
 
     /// <summary>
@@ -369,28 +400,28 @@ public sealed partial class ReplShell
     /// </summary>
     public void BeginQuickOpen()
     {
-        if (_dialogs.QuickOpenDialog is not null)
+        if (host._dialogs.QuickOpenDialog is not null)
         {
             return;
         }
 
-        if (_inputState.AtFileSuggester is null)
+        if (host._inputState.AtFileSuggester is null)
         {
-            AddMessage(new ToolResultItem("快速打开不可用 — 未配置工作区根（宿主启动注入 workspaceRoot 后可用）"));
+            host.AddMessage(new ToolResultItem("快速打开不可用 — 未配置工作区根（宿主启动注入 workspaceRoot 后可用）"));
             return;
         }
 
-        var files = _inputState.AtFileSuggester.AllFiles();
+        var files = host._inputState.AtFileSuggester.AllFiles();
         if (files.Count == 0)
         {
-            AddMessage(new ToolResultItem("快速打开不可用 — 工作区无索引文件（空目录或已全部被忽略规则跳过）"));
+            host.AddMessage(new ToolResultItem("快速打开不可用 — 工作区无索引文件（空目录或已全部被忽略规则跳过）"));
             return;
         }
 
         DismissSuggestionsForDialog();
         var dialog = new QuickOpenDialog(files);
-        _dialogs.QuickOpenDialog = dialog;
-        AddMessage(dialog);
+        host._dialogs.QuickOpenDialog = dialog;
+        host.AddMessage(dialog);
     }
 
     /// <summary>
@@ -398,9 +429,9 @@ public sealed partial class ReplShell
     /// 字符进查询/↑↓Ctrl+P/N 导航/enter 接受/esc 关闭）；IsClosed 终态收尾 —
     /// AcceptedFile 非空插入 "@{文件} " 到输入框光标处 + 通知反馈；其余按键吞掉（模态）。
     /// </summary>
-    private void HandleQuickOpenKey(KeyPress key)
+    public void HandleQuickOpenKey(KeyPress key)
     {
-        if (_dialogs.QuickOpenDialog is not { } dialog)
+        if (host._dialogs.QuickOpenDialog is not { } dialog)
         {
             return;
         }
@@ -412,12 +443,12 @@ public sealed partial class ReplShell
         }
 
         var file = dialog.AcceptedFile;
-        _dialogs.QuickOpenDialog = null;
-        RemoveDialogItem<QuickOpenDialog>();
+        host._dialogs.QuickOpenDialog = null;
+        host.RemoveDialogItem<QuickOpenDialog>();
         if (file is { Length: > 0 } path)
         {
-            InsertAtCursor($"@{path} ");
-            _notifications.Enqueue($"已引用 {path}");
+            host.InsertAtCursor($"@{path} ");
+            host._notifications.Enqueue($"已引用 {path}");
         }
     }
 
@@ -428,14 +459,14 @@ public sealed partial class ReplShell
     /// </summary>
     public Task<string?> BeginSessionPickerCoreAsync(IReadOnlyList<SessionPickerItem> items, string title)
     {
-        if (_dialogs.SessionPickerDialog is not null)
+        if (host._dialogs.SessionPickerDialog is not null)
         {
             return Task.FromResult<string?>(null);
         }
 
-        var dialog = new SessionPickerDialog(items, title, _sizeSource.Current.Rows);
-        _dialogs.SessionPickerDialog = dialog;
-        AddMessage(dialog);
+        var dialog = new SessionPickerDialog(items, title, host._sizeSource.Current.Rows);
+        host._dialogs.SessionPickerDialog = dialog;
+        host.AddMessage(dialog);
         return dialog.SelectionTask;
     }
 
@@ -443,9 +474,9 @@ public sealed partial class ReplShell
     /// 会话选择器对话框模态按键 — TryHandleKey 消费键位（↑↓ 导航/enter 接受/esc 取消）；
     /// IsClosed 终态收尾 — 清字段 + RemoveDialogItem 卸载（SelectionTask 已由 dialog 内部 TCS 完成）。
     /// </summary>
-    private void HandleSessionPickerKey(KeyPress key)
+    public void HandleSessionPickerKey(KeyPress key)
     {
-        if (_dialogs.SessionPickerDialog is not { } dialog)
+        if (host._dialogs.SessionPickerDialog is not { } dialog)
         {
             return;
         }
@@ -456,8 +487,8 @@ public sealed partial class ReplShell
             return;
         }
 
-        _dialogs.SessionPickerDialog = null;
-        RemoveDialogItem<SessionPickerDialog>();
+        host._dialogs.SessionPickerDialog = null;
+        host.RemoveDialogItem<SessionPickerDialog>();
     }
 
     /// <summary>
@@ -468,37 +499,37 @@ public sealed partial class ReplShell
     /// </summary>
     public void BeginGlobalSearch()
     {
-        if (_dialogs.GlobalSearchDialog is not null)
+        if (host._dialogs.GlobalSearchDialog is not null)
         {
             return;
         }
 
-        if (_background.WorkspaceRoot is not { Length: > 0 } root)
+        if (host._background.WorkspaceRoot is not { Length: > 0 } root)
         {
-            AddMessage(new ToolResultItem("全局搜索不可用 — 未配置工作区根（宿主启动注入 workspaceRoot 后可用）"));
+            host.AddMessage(new ToolResultItem("全局搜索不可用 — 未配置工作区根（宿主启动注入 workspaceRoot 后可用）"));
             return;
         }
 
-        if (_searchSource is not { IsAvailable: true })
+        if (host._searchSource is not { IsAvailable: true })
         {
-            _notifications.Enqueue("rg 不可用 — 全局搜索已禁用（安装 ripgrep 并确保在 PATH 后可用）");
+            host._notifications.Enqueue("rg 不可用 — 全局搜索已禁用（安装 ripgrep 并确保在 PATH 后可用）");
         }
 
         DismissSuggestionsForDialog();
-        _uiState.GlobalSearchDispatchedQuery = string.Empty;
-        _uiState.GlobalSearchPendingSinceMs = 0;
-        var dialog = new GlobalSearchDialog(root, _searchSource);
-        _dialogs.GlobalSearchDialog = dialog;
-        AddMessage(dialog);
+        host._uiState.GlobalSearchDispatchedQuery = string.Empty;
+        host._uiState.GlobalSearchPendingSinceMs = 0;
+        var dialog = new GlobalSearchDialog(root, host._searchSource);
+        host._dialogs.GlobalSearchDialog = dialog;
+        host.AddMessage(dialog);
     }
 
     /// <summary>对话框打开即清建议态（S12 — @ 补全/斜杠下拉保持旧 token 陈旧：
     /// 对话框接受插入后输入文本变化，旧建议投影与实际 token 脱节 — 统一Dismiss 归零）。</summary>
-    private void DismissSuggestionsForDialog()
+    public void DismissSuggestionsForDialog()
     {
-        _atState.Items = null;
-        _atState.Index = 0;
-        _inputState.Suggester?.Dismiss();
+        host._atState.Items = null;
+        host._atState.Index = 0;
+        host._inputState.Suggester?.Dismiss();
     }
 
     /// <summary>
@@ -508,9 +539,9 @@ public sealed partial class ReplShell
     /// 关闭对话框 + 插入 "@{文件}#L{行} " 到输入框光标处 + 通知反馈；Closed = esc — 摘除收尾；
     /// 其余按键吞掉（模态 — TryHandleKey 未消费键同样不透传编辑链）。
     /// </summary>
-    private void HandleGlobalSearchKey(KeyPress key)
+    public void HandleGlobalSearchKey(KeyPress key)
     {
-        if (_dialogs.GlobalSearchDialog is not { } dialog)
+        if (host._dialogs.GlobalSearchDialog is not { } dialog)
         {
             return;
         }
@@ -531,8 +562,8 @@ public sealed partial class ReplShell
             if (dialog.SelectedMatch is { } match)
             {
                 RemoveGlobalSearchDialog();
-                InsertAtCursor($"@{match.File}#L{match.Line} ");
-                _notifications.Enqueue($"已引用 {match.File}#L{match.Line}");
+                host.InsertAtCursor($"@{match.File}#L{match.Line} ");
+                host._notifications.Enqueue($"已引用 {match.File}#L{match.Line}");
             }
             else
             {
@@ -546,8 +577,8 @@ public sealed partial class ReplShell
         {
             // 防御：非 enter 路径的选中残留（组件契约外形态）— 同形态收尾
             RemoveGlobalSearchDialog();
-            InsertAtCursor($"@{lateMatch.File}#L{lateMatch.Line} ");
-            _notifications.Enqueue($"已引用 {lateMatch.File}#L{lateMatch.Line}");
+            host.InsertAtCursor($"@{lateMatch.File}#L{lateMatch.Line} ");
+            host._notifications.Enqueue($"已引用 {lateMatch.File}#L{lateMatch.Line}");
             return;
         }
 
@@ -559,21 +590,21 @@ public sealed partial class ReplShell
 
         if (dialog.Query != queryBefore)
         {
-            _uiState.GlobalSearchPendingSinceMs = EscClock();
+            host._uiState.GlobalSearchPendingSinceMs = host.EscClock();
         }
     }
 
     /// <summary>移除全局搜索对话框（esc/enter 收尾）：摘除滚动区项 + 终结进行中搜索令牌
     ///（Cancel 杀孤儿 rg 进程树 — 组件 finally 收尾 + 宿主令牌 Dispose）+ 防抖态清零。</summary>
-    private void RemoveGlobalSearchDialog()
+    public void RemoveGlobalSearchDialog()
     {
-        _dialogs.GlobalSearchDialog = null;
-        RemoveDialogItem<GlobalSearchDialog>();
-        _background.GlobalSearchCts?.Cancel();
-        _background.GlobalSearchCts?.Dispose();
-        _background.GlobalSearchCts = null;
-        _uiState.GlobalSearchPendingSinceMs = 0;
-        _uiState.GlobalSearchDispatchedQuery = string.Empty;
+        host._dialogs.GlobalSearchDialog = null;
+        host.RemoveDialogItem<GlobalSearchDialog>();
+        host._background.GlobalSearchCts?.Cancel();
+        host._background.GlobalSearchCts?.Dispose();
+        host._background.GlobalSearchCts = null;
+        host._uiState.GlobalSearchPendingSinceMs = 0;
+        host._uiState.GlobalSearchDispatchedQuery = string.Empty;
     }
 
     /// <summary>
@@ -581,17 +612,17 @@ public sealed partial class ReplShell
     /// 帧拍时间戳先例）：对话框挂载 && 查询有待派发（时间戳非零）&& 静默满 300ms → 派发
     /// BeginSearchAsync（查询与已派发一致时幂等跳过）。
     /// </summary>
-    private void TickGlobalSearchDebounce()
+    public void TickGlobalSearchDebounce()
     {
-        if (_dialogs.GlobalSearchDialog is not { } dialog
-            || _uiState.GlobalSearchPendingSinceMs == 0
-            || EscClock() - _uiState.GlobalSearchPendingSinceMs < GlobalSearchDebounceMs)
+        if (host._dialogs.GlobalSearchDialog is not { } dialog
+            || host._uiState.GlobalSearchPendingSinceMs == 0
+            || host.EscClock() - host._uiState.GlobalSearchPendingSinceMs < GlobalSearchDebounceMs)
         {
             return;
         }
 
-        _uiState.GlobalSearchPendingSinceMs = 0;
-        if (dialog.Query == _uiState.GlobalSearchDispatchedQuery)
+        host._uiState.GlobalSearchPendingSinceMs = 0;
+        if (dialog.Query == host._uiState.GlobalSearchDispatchedQuery)
         {
             return;
         }
@@ -600,23 +631,22 @@ public sealed partial class ReplShell
     }
 
     /// <summary>全局搜索防抖窗口（ms — 查询静默时长；基准 DEBOUNCE_MS 的任务书取值 300）。</summary>
-    internal const int GlobalSearchDebounceMs = 300;
 
     /// <summary>派发全局搜索（S12 — 组件不持运行中任务契约）：旧令牌先 Cancel 再 Dispose
     ///（防抖重触发杀旧 rg 进程树 — 取消为常态语义），新令牌 fire-and-forget 驱动
     /// BeginSearchAsync（异常容错 — 组件契约不抛，此处防御兜底搜索源实现缺陷）。</summary>
-    private void DispatchGlobalSearch(GlobalSearchDialog dialog, string query)
+    public void DispatchGlobalSearch(GlobalSearchDialog dialog, string query)
     {
-        _background.GlobalSearchCts?.Cancel();
-        _background.GlobalSearchCts?.Dispose();
-        _background.GlobalSearchCts = new CancellationTokenSource();
-        _uiState.GlobalSearchDispatchedQuery = query;
-        _ = RunGlobalSearchAsync(dialog, query, _background.GlobalSearchCts.Token);
+        host._background.GlobalSearchCts?.Cancel();
+        host._background.GlobalSearchCts?.Dispose();
+        host._background.GlobalSearchCts = new CancellationTokenSource();
+        host._uiState.GlobalSearchDispatchedQuery = query;
+        _ = RunGlobalSearchAsync(dialog, query, host._background.GlobalSearchCts.Token);
     }
 
     /// <summary>全局搜索异步执行体 — 搜索源异常静默降级（组件状态机不因源实现缺陷卡死，
     /// 对齐 bash 直通容错先例）。</summary>
-    private static async Task RunGlobalSearchAsync(GlobalSearchDialog dialog, string query, CancellationToken token)
+    public static async Task RunGlobalSearchAsync(GlobalSearchDialog dialog, string query, CancellationToken token)
     {
         try
         {
@@ -626,5 +656,6 @@ public sealed partial class ReplShell
         {
             // 搜索源缺陷防御兜底 — Searching 标记可能残留（组件契约不抛的前置下不可达）
         }
+    }
     }
 }

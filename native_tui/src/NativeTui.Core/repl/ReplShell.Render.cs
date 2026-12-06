@@ -142,7 +142,7 @@ public sealed partial class ReplShell
     /// <summary>会话三态归并（A5 — 对齐基准 REPL.tsx:1187 sessionStatus 优先级）：
     /// 权限/命令对话框挂起 = waiting（回合挂起等用户）；回合进行 = busy；其余 idle。</summary>
     private TerminalSessionStatus ComputeSessionStatus() =>
-        _permission.IsPending || _commandDialog.IsPending || _askQuestions.IsPending
+        _permission.IsPending || _dialogs.CommandDialog.IsPending || _dialogs.AskQuestions.IsPending
             ? TerminalSessionStatus.Waiting
             : _driver.IsBusy ? TerminalSessionStatus.Busy : TerminalSessionStatus.Idle;
 

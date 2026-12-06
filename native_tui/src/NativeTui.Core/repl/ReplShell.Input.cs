@@ -115,19 +115,19 @@ public sealed partial class ReplShell
             return;
         }
 
-        if (_commandDialog.IsPending)
+        if (_dialogs.CommandDialog.IsPending)
         {
             HandleCommandDialogKey(key);
             return;
         }
 
-        if (_askQuestions.IsPending)
+        if (_dialogs.AskQuestions.IsPending)
         {
             HandleAskQuestionKey(key);
             return;
         }
 
-        if (_modelPicker.IsPending)
+        if (_dialogs.ModelPicker.IsPending)
         {
             HandleModelPickerKey(key);
             return;
@@ -136,33 +136,33 @@ public sealed partial class ReplShell
         // S12 四域接线 — 三对话框模态统一插位（ModelPicker 之后 Search 之前 — 任务契约链序：
         // Permission > ModelPicker > 三对话框 > Search > Cursor > Suggestion > Transcript > Help > 编辑；
         // 对话框互斥天然由链序保证 — 模态激活期间其余对话框触发键被本分支吞掉）
-        if (_exportDialog is not null)
+        if (_dialogs.ExportDialog is not null)
         {
             HandleExportDialogKey(key);
             return;
         }
 
-        if (_quickOpenDialog is not null)
+        if (_dialogs.QuickOpenDialog is not null)
         {
             HandleQuickOpenKey(key);
             return;
         }
 
-        if (_globalSearchDialog is not null)
+        if (_dialogs.GlobalSearchDialog is not null)
         {
             HandleGlobalSearchKey(key);
             return;
         }
 
-        if (_sessionPickerDialog is not null)
+        if (_dialogs.SessionPickerDialog is not null)
         {
             HandleSessionPickerKey(key);
             return;
         }
 
-        // TASK066 板块 D D8 — 空闲返回对话框模态（对齐 _exportDialog 插位模式 —
+        // TASK066 板块 D D8 — 空闲返回对话框模态（对齐 _dialogs.ExportDialog 插位模式 —
         // 三对话框之后 Search 之前：拦截提交挂载后吞全部按键，确认/取消后恢复编辑链）
-        if (_idleReturnDialog is not null)
+        if (_dialogs.IdleReturnDialog is not null)
         {
             HandleIdleReturnKey(key);
             return;
@@ -184,7 +184,7 @@ public sealed partial class ReplShell
         // 对齐 permission/modelPicker 模态优先先例）：插入选中态之前（对话框激活期间全部按键
         // 路由到对话框分支吞掉；选中态保持激活，关闭后无缝回选中导航继续操作 — Enter 挂载
         // 不可重入：本分支拦截 Enter 不再触发 ShowSelectedBackgroundTask）
-        if (_backgroundTaskDetailOpen)
+        if (_dialogs.BackgroundTaskDetailOpen)
         {
             HandleBackgroundTaskDetailKey(key);
             return;

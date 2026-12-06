@@ -106,7 +106,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        if (_commandDialog.IsPrompt)
+        if (_dialogs.CommandDialog.IsPrompt)
         {
             HandlePromptDialogKey(key);
             return;
@@ -126,32 +126,32 @@ public sealed partial class ReplShell
 
         if (key.Kind == KeyKind.Return)
         {
-            if (_askQuestions.Submit())
+            if (_dialogs.AskQuestions.Submit())
                 OnAskQuestionAdvanced();
             return;
         }
 
         if (key.Kind == KeyKind.UpArrow)
         {
-            _askQuestions.MoveFocus(-1);
+            _dialogs.AskQuestions.MoveFocus(-1);
             return;
         }
 
         if (key.Kind == KeyKind.DownArrow)
         {
-            _askQuestions.MoveFocus(1);
+            _dialogs.AskQuestions.MoveFocus(1);
             return;
         }
 
-        if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false } && key.Input == " " && _askQuestions.Current?.MultiSelect == true)
+        if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false } && key.Input == " " && _dialogs.AskQuestions.Current?.MultiSelect == true)
         {
-            _askQuestions.ToggleFocus();
+            _dialogs.AskQuestions.ToggleFocus();
             return;
         }
 
         if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false } && key.Input.Length == 1 && char.IsAsciiDigit(key.Input[0]))
         {
-            if (_askQuestions.SelectNumber(key.Input[0] - '0'))
+            if (_dialogs.AskQuestions.SelectNumber(key.Input[0] - '0'))
                 OnAskQuestionAdvanced();
         }
     }
@@ -159,7 +159,7 @@ public sealed partial class ReplShell
     /// <summary>问答推进后收尾 — 最后一题完成时移除对话框项。</summary>
     private void OnAskQuestionAdvanced()
     {
-        if (!_askQuestions.IsPending)
+        if (!_dialogs.AskQuestions.IsPending)
             RemoveDialogItem<AskQuestionDialogItem>();
     }
 
@@ -168,19 +168,19 @@ public sealed partial class ReplShell
     {
         if (key.Kind == KeyKind.Return)
         {
-            CompleteCommandDialog(accepted: _commandDialog.ConfirmFocusIndex == 0, promptInput: null);
+            CompleteCommandDialog(accepted: _dialogs.CommandDialog.ConfirmFocusIndex == 0, promptInput: null);
             return;
         }
 
         if (key.Kind == KeyKind.UpArrow)
         {
-            _commandDialog.MoveConfirmFocus(-1);
+            _dialogs.CommandDialog.MoveConfirmFocus(-1);
             return;
         }
 
         if (key.Kind == KeyKind.DownArrow)
         {
-            _commandDialog.MoveConfirmFocus(1);
+            _dialogs.CommandDialog.MoveConfirmFocus(1);
             return;
         }
 
@@ -195,19 +195,19 @@ public sealed partial class ReplShell
     {
         if (key.Kind == KeyKind.Return)
         {
-            CompleteCommandDialog(accepted: false, promptInput: _commandDialog.PromptInput);
+            CompleteCommandDialog(accepted: false, promptInput: _dialogs.CommandDialog.PromptInput);
             return;
         }
 
         if (key.Kind == KeyKind.Backspace && !key.Ctrl && !key.Meta)
         {
-            _commandDialog.BackspacePromptInput();
+            _dialogs.CommandDialog.BackspacePromptInput();
             return;
         }
 
         if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false } && key.Input.Length == 1)
         {
-            _commandDialog.AppendPromptInput(key.Input[0]);
+            _dialogs.CommandDialog.AppendPromptInput(key.Input[0]);
         }
     }
 
@@ -228,31 +228,31 @@ public sealed partial class ReplShell
 
         if (key.Kind == KeyKind.Return)
         {
-            CompleteModelPicker(_modelPicker.Focused?.Id);
+            CompleteModelPicker(_dialogs.ModelPicker.Focused?.Id);
             return;
         }
 
         if (key.Kind == KeyKind.UpArrow)
         {
-            _modelPicker.MoveFocus(-1);
+            _dialogs.ModelPicker.MoveFocus(-1);
             return;
         }
 
         if (key.Kind == KeyKind.DownArrow)
         {
-            _modelPicker.MoveFocus(1);
+            _dialogs.ModelPicker.MoveFocus(1);
             return;
         }
 
         if (key.Kind == KeyKind.LeftArrow)
         {
-            _modelPicker.CycleEffort(forward: false);
+            _dialogs.ModelPicker.CycleEffort(forward: false);
             return;
         }
 
         if (key.Kind == KeyKind.RightArrow)
         {
-            _modelPicker.CycleEffort(forward: true);
+            _dialogs.ModelPicker.CycleEffort(forward: true);
         }
     }
 
@@ -264,7 +264,7 @@ public sealed partial class ReplShell
     /// </summary>
     private void HandleExportDialogKey(KeyPress key)
     {
-        if (_exportDialog is not { } dialog)
+        if (_dialogs.ExportDialog is not { } dialog)
         {
             return;
         }
@@ -277,7 +277,7 @@ public sealed partial class ReplShell
 
         var confirmed = dialog.Confirmed;
         var target = dialog.SelectedTarget;
-        _exportDialog = null;
+        _dialogs.ExportDialog = null;
         RemoveDialogItem<ExportDialog>();
         if (confirmed)
         {
@@ -303,7 +303,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        if (_saveExportAsync is null)
+        if (_background.SaveExportAsync is null)
         {
             AddMessage(new ToolResultItem("导出到文件失败 — 文件写入服务不可用（宿主未注入导出写盘通道）"));
             return;
@@ -316,9 +316,9 @@ public sealed partial class ReplShell
     /// 委托异常按失败入队（写盘错误不打扰渲染循环 — 主循环消费时统一反馈）。</summary>
     private async Task RunExportToFileAsync(string exportText)
     {
-        if (_saveExportAsync is not { } saveExport)
+        if (_background.SaveExportAsync is not { } saveExport)
         {
-            _exportFileResults.Enqueue(null);
+            _background.ExportFileResults.Enqueue(null);
             return;
         }
 
@@ -332,14 +332,14 @@ public sealed partial class ReplShell
             fileName = null;
         }
 
-        _exportFileResults.Enqueue(fileName);
+        _background.ExportFileResults.Enqueue(fileName);
     }
 
     /// <summary>导出文件写结果消费（DrainEngine 每拍 — 主循环线程）：
     /// 文件名 → 通知反馈含文件名；null → 错误消息（写盘失败 + 重试诱导）。</summary>
     private void DrainExportResults()
     {
-        while (_exportFileResults.TryDequeue(out var fileName))
+        while (_background.ExportFileResults.TryDequeue(out var fileName))
         {
             if (fileName is null)
             {
@@ -369,7 +369,7 @@ public sealed partial class ReplShell
     /// </summary>
     public void BeginQuickOpen()
     {
-        if (_quickOpenDialog is not null)
+        if (_dialogs.QuickOpenDialog is not null)
         {
             return;
         }
@@ -389,7 +389,7 @@ public sealed partial class ReplShell
 
         DismissSuggestionsForDialog();
         var dialog = new QuickOpenDialog(files);
-        _quickOpenDialog = dialog;
+        _dialogs.QuickOpenDialog = dialog;
         AddMessage(dialog);
     }
 
@@ -400,7 +400,7 @@ public sealed partial class ReplShell
     /// </summary>
     private void HandleQuickOpenKey(KeyPress key)
     {
-        if (_quickOpenDialog is not { } dialog)
+        if (_dialogs.QuickOpenDialog is not { } dialog)
         {
             return;
         }
@@ -412,7 +412,7 @@ public sealed partial class ReplShell
         }
 
         var file = dialog.AcceptedFile;
-        _quickOpenDialog = null;
+        _dialogs.QuickOpenDialog = null;
         RemoveDialogItem<QuickOpenDialog>();
         if (file is { Length: > 0 } path)
         {
@@ -428,13 +428,13 @@ public sealed partial class ReplShell
     /// </summary>
     public Task<string?> BeginSessionPickerCoreAsync(IReadOnlyList<SessionPickerItem> items, string title)
     {
-        if (_sessionPickerDialog is not null)
+        if (_dialogs.SessionPickerDialog is not null)
         {
             return Task.FromResult<string?>(null);
         }
 
         var dialog = new SessionPickerDialog(items, title, _sizeSource.Current.Rows);
-        _sessionPickerDialog = dialog;
+        _dialogs.SessionPickerDialog = dialog;
         AddMessage(dialog);
         return dialog.SelectionTask;
     }
@@ -445,7 +445,7 @@ public sealed partial class ReplShell
     /// </summary>
     private void HandleSessionPickerKey(KeyPress key)
     {
-        if (_sessionPickerDialog is not { } dialog)
+        if (_dialogs.SessionPickerDialog is not { } dialog)
         {
             return;
         }
@@ -456,7 +456,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        _sessionPickerDialog = null;
+        _dialogs.SessionPickerDialog = null;
         RemoveDialogItem<SessionPickerDialog>();
     }
 
@@ -468,12 +468,12 @@ public sealed partial class ReplShell
     /// </summary>
     public void BeginGlobalSearch()
     {
-        if (_globalSearchDialog is not null)
+        if (_dialogs.GlobalSearchDialog is not null)
         {
             return;
         }
 
-        if (_workspaceRoot is not { Length: > 0 } root)
+        if (_background.WorkspaceRoot is not { Length: > 0 } root)
         {
             AddMessage(new ToolResultItem("全局搜索不可用 — 未配置工作区根（宿主启动注入 workspaceRoot 后可用）"));
             return;
@@ -488,7 +488,7 @@ public sealed partial class ReplShell
         _uiState.GlobalSearchDispatchedQuery = string.Empty;
         _uiState.GlobalSearchPendingSinceMs = 0;
         var dialog = new GlobalSearchDialog(root, _searchSource);
-        _globalSearchDialog = dialog;
+        _dialogs.GlobalSearchDialog = dialog;
         AddMessage(dialog);
     }
 
@@ -510,7 +510,7 @@ public sealed partial class ReplShell
     /// </summary>
     private void HandleGlobalSearchKey(KeyPress key)
     {
-        if (_globalSearchDialog is not { } dialog)
+        if (_dialogs.GlobalSearchDialog is not { } dialog)
         {
             return;
         }
@@ -567,11 +567,11 @@ public sealed partial class ReplShell
     ///（Cancel 杀孤儿 rg 进程树 — 组件 finally 收尾 + 宿主令牌 Dispose）+ 防抖态清零。</summary>
     private void RemoveGlobalSearchDialog()
     {
-        _globalSearchDialog = null;
+        _dialogs.GlobalSearchDialog = null;
         RemoveDialogItem<GlobalSearchDialog>();
-        _globalSearchCts?.Cancel();
-        _globalSearchCts?.Dispose();
-        _globalSearchCts = null;
+        _background.GlobalSearchCts?.Cancel();
+        _background.GlobalSearchCts?.Dispose();
+        _background.GlobalSearchCts = null;
         _uiState.GlobalSearchPendingSinceMs = 0;
         _uiState.GlobalSearchDispatchedQuery = string.Empty;
     }
@@ -583,7 +583,7 @@ public sealed partial class ReplShell
     /// </summary>
     private void TickGlobalSearchDebounce()
     {
-        if (_globalSearchDialog is not { } dialog
+        if (_dialogs.GlobalSearchDialog is not { } dialog
             || _uiState.GlobalSearchPendingSinceMs == 0
             || EscClock() - _uiState.GlobalSearchPendingSinceMs < GlobalSearchDebounceMs)
         {
@@ -607,11 +607,11 @@ public sealed partial class ReplShell
     /// BeginSearchAsync（异常容错 — 组件契约不抛，此处防御兜底搜索源实现缺陷）。</summary>
     private void DispatchGlobalSearch(GlobalSearchDialog dialog, string query)
     {
-        _globalSearchCts?.Cancel();
-        _globalSearchCts?.Dispose();
-        _globalSearchCts = new CancellationTokenSource();
+        _background.GlobalSearchCts?.Cancel();
+        _background.GlobalSearchCts?.Dispose();
+        _background.GlobalSearchCts = new CancellationTokenSource();
         _uiState.GlobalSearchDispatchedQuery = query;
-        _ = RunGlobalSearchAsync(dialog, query, _globalSearchCts.Token);
+        _ = RunGlobalSearchAsync(dialog, query, _background.GlobalSearchCts.Token);
     }
 
     /// <summary>全局搜索异步执行体 — 搜索源异常静默降级（组件状态机不因源实现缺陷卡死，

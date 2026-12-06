@@ -33,14 +33,14 @@ public sealed partial class ReplShell
         // TASK109 P19 — help 面板例外：它只占 11 行却会压缩消息区，用户必须能滚轮翻看被挤掉的历史
         var isWheel = evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown;
         if (_permission.IsPending
-            || _commandDialog.IsPending
-            || _modelPicker.IsPending
-            || _exportDialog is not null
-            || _quickOpenDialog is not null
-            || _globalSearchDialog is not null
+            || _dialogs.CommandDialog.IsPending
+            || _dialogs.ModelPicker.IsPending
+            || _dialogs.ExportDialog is not null
+            || _dialogs.QuickOpenDialog is not null
+            || _dialogs.GlobalSearchDialog is not null
             || _search is not null
             || _view.BackgroundTasks.IsSelectionActive
-            || _backgroundTaskDetailOpen
+            || _dialogs.BackgroundTaskDetailOpen
             || (_helpOpen && !isWheel))
         {
             return;

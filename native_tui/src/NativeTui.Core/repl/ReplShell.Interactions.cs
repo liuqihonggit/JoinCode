@@ -140,7 +140,7 @@ public sealed partial class ReplShell
         key is { Kind: KeyKind.Char, Input: "x", Ctrl: false, Meta: false, Shift: false }
         && _input.Text.Length == 0
         && !IsBusy
-        && _onStopTask is not null
+        && _background.OnStopTask is not null
         && _view.BackgroundTasks.HasRunning;
 
     /// <summary>停止后台任务（M8-8 后续 — 基准 BackgroundTasksDialog.tsx:268-289 x 停止）：
@@ -155,7 +155,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        _onStopTask?.Invoke(entry.Kind, entry.TaskId);
+        _background.OnStopTask?.Invoke(entry.Kind, entry.TaskId);
         _notifications.Enqueue($"已请求停止后台任务（{entry.Kind}）");
     }
 
@@ -240,7 +240,7 @@ public sealed partial class ReplShell
         var tasks = _view.BackgroundTasks.Tasks;
         if (_view.BackgroundTasks.SelectedIndex is >= 0 and var index && index < tasks.Count)
         {
-            _backgroundTaskDetailOpen = true;
+            _dialogs.BackgroundTaskDetailOpen = true;
             AddMessage(new BackgroundTaskDetailDialog(tasks[index], Environment.TickCount64));
         }
     }
@@ -252,7 +252,7 @@ public sealed partial class ReplShell
     {
         if (key.Kind is KeyKind.Escape or KeyKind.LeftArrow)
         {
-            _backgroundTaskDetailOpen = false;
+            _dialogs.BackgroundTaskDetailOpen = false;
             RemoveDialogItem<BackgroundTaskDetailDialog>();
         }
     }

@@ -768,6 +768,7 @@ public sealed partial class ReplShell
         _inputCtrl = new InputController(this);
         _dialogCtrl = new DialogController(this);
         _interactionCtrl = new InteractionController(this);
+        _vimCtrl = new VimController(this);
     }
 
     /// <summary>TASK078 — 引擎就绪后注入真实服务（后台预热完成时调用）。
@@ -1506,22 +1507,7 @@ public sealed partial class ReplShell
     /// </summary>
     /// <param name="key">按键事件。</param>
     /// <returns>true = vim 已消化（分派链终止）；false = 透传落原编辑链。</returns>
-    private bool TryHandleVimKey(KeyPress key)
-    {
-        if (_inputState.VimEngine is not { } vimEngine)
-        {
-            return false;
-        }
 
-        var modeBefore = vimEngine.Mode;
-        var consumed = key.Kind == KeyKind.Escape ? HandleVimEscape(key) : HandleVimPlainKey(key);
-        if (vimEngine.Mode != modeBefore)
-        {
-            RefreshVimFooter();
-        }
-
-        return consumed;
-    }
 
     /// <summary>
     /// vim Esc 分流（基准 useVimInput.ts:189-201 + useCancelRequest.ts:139-154 双层证据）：
@@ -1536,27 +1522,7 @@ public sealed partial class ReplShell
     /// </summary>
     /// <param name="key">Esc 按键事件。</param>
     /// <returns>恒 true — Esc 任意模式被 vim 消费，不落原 Esc 链。</returns>
-    private bool HandleVimEscape(KeyPress key)
-    {
-        if (_inputState.VimEngine is not { } vimEngine)
-        {
-            return false;
-        }
 
-        if (vimEngine.Mode == VimMode.Insert)
-        {
-            DispatchVimEffects(vimEngine.HandleKey(key));
-            return true;
-        }
-
-        vimEngine.HandleKey(key);
-        if (IsBusy)
-        {
-            HandleEscape();
-        }
-
-        return true;
-    }
 
     /// <summary>
     /// vim 普通键路由（基准 useVimInput.ts:184-243 透传边界 + 245-295 NORMAL 命令状态机）：
@@ -1568,22 +1534,7 @@ public sealed partial class ReplShell
     /// </summary>
     /// <param name="key">按键事件。</param>
     /// <returns>true = vim 已消化；false = 透传落原编辑链。</returns>
-    private bool HandleVimPlainKey(KeyPress key)
-    {
-        if (_inputState.VimEngine is not { } vimEngine)
-        {
-            return false;
-        }
 
-        var effects = vimEngine.HandleKey(key);
-        if (effects.Count == 1 && effects[0].Kind == VimEffectKind.PassThrough)
-        {
-            return false;
-        }
-
-        DispatchVimEffects(effects);
-        return true;
-    }
 
     /// <summary>
     /// vim 效果落地（TASK066 E3 — <see cref="VimEffect"/> 接线，基准副作用出口宿主侧消费）：
@@ -1596,69 +1547,18 @@ public sealed partial class ReplShell
     ///（<see cref="HandleVimPlainKey"/> 已分流单键透传路径）；每效果后 <see cref="SyncVimMirror"/>
     /// 幂等回写（引擎镜像已真身 — 防御宿主侧编辑偏离）。
     /// </summary>
-    private void DispatchVimEffects(IReadOnlyList<VimEffect> effects)
-    {
-        foreach (var effect in effects)
-        {
-            switch (effect.Kind)
-            {
-                case VimEffectKind.ApplyText:
-                    // vim 文本编辑强制开新 undo 组（u 撤单步 — 打字时间窗合并不吞并 vim 步骤）
-                    _inputState.Input.ForceNewUndoGroup();
-                    _inputState.Input.ReplaceAt(effect.Text ?? string.Empty, effect.Offset);
-                    SyncVimMirror();
-                    break;
-                case VimEffectKind.MoveCursor:
-                    _inputState.Input.SetCursor(effect.Offset);
-                    SyncVimMirror();
-                    break;
-                case VimEffectKind.EnterInsert:
-                    _inputState.Input.SetCursor(effect.Offset);
-                    SyncVimMirror();
-                    break;
-                case VimEffectKind.UndoRequested:
-                    _inputState.Input.Undo();
-                    SyncVimMirror();
-                    break;
-                case VimEffectKind.PassThrough:
-                case VimEffectKind.None:
-                    // PassThrough 已在 HandleVimPlainKey 分流透传不达此处（防御无动作）；
-                    // None = 纯内部状态变化无接线动作（VimTypes.cs:269-270）
-                    break;
-            }
-        }
-    }
+
 
     /// <summary>vim 镜像同步（TASK066 E3 — 宿主真身 → 引擎镜像通道 <see cref="VimEngine.Sync"/>：
     /// 基准 useVimInput 每次按键实时读宿主 props.value/textInput.offset（useVimInput.ts:72/82/182），
     /// C# 引擎持镜像经本通道等价回写；顺带刷新视觉行折行宽（gj/gk 用 — 基准 props.columns，
     /// 对齐 InputBuffer.VisualContext 的 cols-PromptWidth 口径）。vim 关闭 no-op。</summary>
-    private void SyncVimMirror()
-    {
-        if (_inputState.VimEngine is null)
-        {
-            return;
-        }
 
-        _inputState.VimEngine.WrapWidth = Math.Max(1, _sizeSource.Current.Cols - PromptInputBox.PromptWidth);
-        _inputState.VimEngine.Sync(_inputState.Input.Text, _inputState.Input.CursorCol);
-    }
 
     /// <summary>vim footer 投影刷新（TASK066 E3 — 基准 PromptInputFooterLeftSide.tsx:170/191：
     /// INSERT 显示 dim "-- INSERT --"、NORMAL 不显示（VimMode null）；模式切换时由
     /// <see cref="TryHandleVimKey"/> 统一触发。vim 关闭 no-op。</summary>
-    private void RefreshVimFooter()
-    {
-        if (_inputState.VimEngine is null)
-        {
-            return;
-        }
 
-        _collab.View.Footer = _collab.View.Footer with
-        {
-            VimMode = _inputState.VimEngine.Mode == VimMode.Insert ? _inputState.VimEngine.StatusLine : null,
-        };
-    }
 
     /// <summary>statusline 每帧投影（statusline 键激活 — 模板变量实时渲染：
     /// {model} 模型源/{tokens} 用量/{mode} 权限模式/{time} 当前时间/{cost} 无源空）。

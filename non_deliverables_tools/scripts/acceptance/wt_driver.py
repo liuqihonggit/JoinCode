@@ -39,8 +39,18 @@ except Exception:
 WANT_CLASS = "CASCADIA_HOSTING_WINDOW_CLASS"
 
 
+FFMPEG_SHARED_PATHS = (
+    r"D:\tools\ffmpeg\bin\ffmpeg.exe",  # 机器级共享安装（所有项目共用）
+)
+
+
 def _ffmpeg():
-    """优先用环境变量；否则从脚本位置向上找工程根，再用仓库内带 gdigrab 的 ffmpeg。"""
+    """按 环境变量 → 仓库内 .xxx/tools → 机器级共享目录 → PATH 的顺序解析 ffmpeg。
+
+    共享目录必须排在工程缓存之后、PATH 之前：工程内可能还留着早期下载的构建
+    （历史上 `.xxx/tools/ffmpeg` 是 4.1、**不支持 gdigrab**，截图会直接失败），
+    而 PATH 在长驻进程里看不到刚设置的用户变量 —— 显式给绝对路径最可靠。
+    """
     if os.environ.get("JCC_FFMPEG"):
         return os.environ["JCC_FFMPEG"]
     p = os.path.abspath(__file__)
@@ -51,6 +61,9 @@ def _ffmpeg():
             for root, _, files in os.walk(tools):
                 if "ffmpeg.exe" in files:
                     return os.path.join(root, "ffmpeg.exe")
+    for shared in FFMPEG_SHARED_PATHS:
+        if os.path.isfile(shared):
+            return shared
     return "ffmpeg"
 
 

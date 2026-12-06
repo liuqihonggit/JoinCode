@@ -12,10 +12,12 @@
     禁止降级：抓不到 ffmpeg 或抓不到窗口一律 FAIL 并保留 ffmpeg 日志，
     不得改成「进程跑完后把 stdout 画成图」的事后摆拍。
 
-    ffmpeg 查找顺序：环境变量 JCC_FFMPEG → PATH → 仓库内 .xxx/tools/**/ffmpeg.exe。
-    本机下载方式（官方 gyan.dev 包，带 gdigrab）：
+    ffmpeg 查找顺序：环境变量 JCC_FFMPEG → D:\tools\ffmpeg\bin（机器级共享）→ PATH
+    → 仓库内 .xxx/tools/**/ffmpeg.exe（历史本地缓存）。
+    所有候选都要过一道 gdigrab 能力检查，报告里那个 4.1 构建就是缺它才被跳过的。
+    共享目录的安装方式（官方 gyan.dev 包）：
       多连接分段下载 https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip
-      解出 bin/ffmpeg.exe 与 bin/ffprobe.exe 到 .xxx/tools/ffmpeg-gyan/。
+      解出 bin/ffmpeg.exe 与 bin/ffprobe.exe 到 D:\tools\ffmpeg\bin\，并把该目录加进用户 PATH。
 
 .PARAMETER Exe
     jcc.exe 路径。
@@ -53,6 +55,9 @@ $batchFile = Join-Path $evidenceDir "run-jcc.cmd"
 function Find-Ffmpeg {
     $candidates = @()
     if ($env:JCC_FFMPEG) { $candidates += $env:JCC_FFMPEG }
+    # 机器级共享安装（2026-12-06 从 .xxx/tools 迁出 — 所有项目共用）
+    $shared = "D:\tools\ffmpeg\bin\ffmpeg.exe"
+    if (Test-Path $shared) { $candidates += $shared }
     $onPath = Get-Command ffmpeg -ErrorAction SilentlyContinue
     if ($onPath) { $candidates += $onPath.Source }
     $toolsDir = Join-Path $repoRoot ".xxx/tools"

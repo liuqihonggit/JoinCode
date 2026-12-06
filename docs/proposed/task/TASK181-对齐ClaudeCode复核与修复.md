@@ -109,6 +109,26 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Test-TuiStreamin
 pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.ps1 -NoGif -WithTui
 ```
 
+### 3.1 截图依赖 ffmpeg 已迁到机器级共享目录
+
+真机验收的截图（`wt_driver.py shot`）与像素比对（`img_diff.py`）都要 ffmpeg，
+而且**必须是带 gdigrab 的构建**。历史上工程内 `.xxx/tools/` 同时躺着两份：
+
+| 位置 | 版本 | gdigrab | 结论 |
+|---|---|---|---|
+| `.xxx/tools/ffmpeg/bin/ffmpeg.exe`（61 MB） | 4.1（2018） | **无** | 截图必失败（`Unknown input format: gdigrab`） |
+| `.xxx/tools/ffmpeg-gyan/ffmpeg.exe`（110 MB） | 9.1 essentials | 有 | 可用 |
+
+`os.walk` 的遍历顺序不保证，选到哪一份是运气 —— 这是"偶发截图失败"的真正来源。
+现统一迁到 **`D:\tools\ffmpeg\bin\`**（`ffmpeg.exe` + `ffprobe.exe`，已加进用户 PATH
+并设为 `JCC_FFMPEG`），三处解析按同一顺序：`JCC_FFMPEG` → 共享绝对路径
+→ PATH → 工程内 `.xxx/tools`（兼容）。缺 gdigrab 的 4.1 构建留在
+`D:\tools\ffmpeg\_unused-4.1-no-gdigrab\` 备查，不再参与解析。
+
+为什么脚本里要写死共享绝对路径而不只靠 PATH：长驻进程（IDE / 已经开着的终端）
+的环境块不会因为 `setx` 就刷新，`subprocess` 继承的是旧环境 —— 只靠 PATH 会在
+"刚配好却还是找不到"上浪费时间。
+
 ## 4. D4 / D5 的处置（已定性，不再挂"待拍板"）
 
 ### 4.1 D5 引擎注入块冒充文件内容 —— 已修（显示层分层）

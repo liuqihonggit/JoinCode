@@ -9,7 +9,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="$(RepoRoot)modules/apps/cli/JoinCode.csproj" />
+    <!-- 为什么只引 Engine 而不是 CLI 宿主：本工程只需要进程内的引擎类型（EngineAgentFactory /
+         SessionController / EngineSessionFactory / TurnDiffService），这三个类型分属 Engine 与 Slash/Composition，
+         CLI 自身没有任何类型被用到。而引用 CLI 会把 native_tui(227 .cs) + gh(75) + NativeTui.Host + Hub + GitHubClient
+         一并拉进源码编译 —— packed 模式下 E2E 的源码编译集从 16 工程/677 .cs 降到 5 工程/90 .cs。
+         jcc.exe 仍需要（3 个用例 spawn 子进程调用 CLI），由 CopyJccHostOutput 从 artifacts/bin/JoinCode 同步。 -->
+    <ProjectReference Include="$(RepoRoot)modules/apps/engine/JoinCode.Engine.csproj" />
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/llm/core/Llm.csproj" />
 <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Llm" Version="$(JccComponentPackageVersion)" />
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/composition/composition/Composition.csproj" />
@@ -30,5 +35,25 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+
+  <!-- jcc 宿主产物同步：3 个子进程用例（ReadOnlySubAgent / WriteSubAgent / NestedLauncher）在测试进程
+       工作目录里以 `./jcc.exe` 相对路径起 CLI，因此输出目录必须有 jcc.exe 及其全部依赖。
+       来源优先级：
+         1) artifacts/bin/JoinCode/Debug/net10.0 —— CI 的 build job 上传 e2e-exes，setup-test-env 已下载到此处；
+            本地则来自 `dotnet build modules/apps/cli/JoinCode.csproj`。
+         2) 该目录不存在时不报错（cosmetic 跳过）：ResolveJccPath 仍有 artifacts/bin 兜底，只影响这 3 个用例。
+       SkipUnchangedFiles=true：共享组件 dll 与 E2E 自身编译产物字节一致，实际只搬 CLI 独有文件（jcc.exe 等）。 -->
+  <Target Name="CopyJccHostOutput"
+          AfterTargets="Build"
+          Condition="'$(SkipJccHostSync)' != 'true' and Exists('$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0')">
+    <ItemGroup>
+      <_JccHostFiles Include="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_JccHostFiles)"
+          DestinationFolder="$(OutDir)%(RecursiveDir)"
+          SkipUnchangedFiles="true"
+          Condition="'@(_JccHostFiles)' != ''" />
+    <Message Importance="high" Text="jcc 宿主产物已同步到测试输出目录：@(_JccHostFiles->Count()) 个文件 ← artifacts/bin/JoinCode" />
+  </Target>
 
 </Project>

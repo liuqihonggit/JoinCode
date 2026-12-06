@@ -15,6 +15,11 @@ Convert-ComponentReferences.py --emit-manifest 生成）。不用 `AllowPack=tru
   - 应用入口工程（Exe/WinExe）：测试要 spawn 宿主可执行文件，包里没有 apphost
   - `OutputItemType="Analyzer"`（源生成器必须由源码提供）
   - `ReferenceOutputAssembly="false"`（只要产物，不要程序集）
+
+第二道检查（ADR 0189）：**测试工程无条件引用应用入口工程（Exe/WinExe）只减不增**。
+引用入口工程 = 源码编译它 + 它整条依赖链（`native_tui` 227 个 `.cs`、`gh` 75 个……）。E2E 曾因此
+每片编 134s × 4 片。存量 12 处（都是「要 spawn 宿主的测试」或「测 Exe 里逻辑的单元测试」）记在
+baselines/test-to-app-entry-refs.txt，只允许收紧。
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 MANIFEST = REPO_ROOT / "build" / "component-packages.json"
+ENTRY_REF_BASELINE = REPO_ROOT / "non_deliverables_tools" / "baselines" / "test-to-app-entry-refs.txt"
 SKIP_DIR_PARTS = ("/.xxx/", "/artifacts/", "/bin/", "/obj/", "/.nuget/", "/.git/")
 
 
@@ -34,6 +40,56 @@ def load_components() -> dict[str, str]:
         raise SystemExit(f"缺少 {MANIFEST.relative_to(REPO_ROOT)}，先跑 --emit-manifest")
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     return payload.get("components", {})
+
+
+def load_entry_ref_baseline() -> set[str]:
+    if not ENTRY_REF_BASELINE.is_file():
+        return set()
+    rows = set()
+    for line in ENTRY_REF_BASELINE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        rows.add(line.replace("\\", "/"))
+    return rows
+
+
+def is_app_entry(csproj: pathlib.Path) -> bool:
+    """应用入口工程 = 会产出 apphost 的工程（包里没有 apphost，只能源码编译）。"""
+    text = csproj.read_text(encoding="utf-8-sig", errors="replace")
+    return re.search(r"<OutputType>\s*(Exe|WinExe)\s*</OutputType>", text, re.IGNORECASE) is not None
+
+
+def collect_test_to_entry_refs() -> list[str]:
+    refs: list[str] = []
+    for csproj in REPO_ROOT.rglob("*.csproj"):
+        posix = "/" + str(csproj).replace("\\", "/")
+        if any(part in posix for part in SKIP_DIR_PARTS):
+            continue
+        text = csproj.read_text(encoding="utf-8-sig", errors="replace")
+        if re.search(r"<ProjectType>\s*test\s*</ProjectType>", text) is None:
+            continue
+        for match in re.finditer(r"<ProjectReference\b[^>]*/>", text):
+            line = match.group(0)
+            if "UsePackedComponents" in line:
+                continue
+            include = re.search(r'Include="([^"]+)"', line)
+            if not include:
+                continue
+            raw = include.group(1)
+            if raw.startswith("$(RepoRoot)"):
+                rel = raw.replace("$(RepoRoot)", "").replace("\\", "/").lstrip("/")
+                target = REPO_ROOT / rel
+            else:
+                target = (csproj.parent / raw.replace("\\", "/")).resolve()
+                try:
+                    rel = target.relative_to(REPO_ROOT).as_posix()
+                except ValueError:
+                    continue
+            if not target.is_file() or not is_app_entry(target):
+                continue
+            refs.append(f"{csproj.relative_to(REPO_ROOT).as_posix()} -> {rel}")
+    return refs
 
 
 def main() -> int:
@@ -73,6 +129,26 @@ def main() -> int:
         return 1
 
     print(f"检查通过：模块引用的条件化与 {len(components)} 个组件包清单一致。")
+
+    # 第二道：测试 → 应用入口工程的引用只减不增（ADR 0189）
+    baseline = load_entry_ref_baseline()
+    current = collect_test_to_entry_refs()
+    added = [row for row in current if row not in baseline]
+    stale = [row for row in sorted(baseline) if row not in current]
+    if added or stale:
+        if added:
+            print(f"::error::新增 {len(added)} 处「测试工程无条件引用应用入口工程」（ADR 0189）")
+            print("引用入口工程等于源码编译它和它整条依赖链（native_tui 227 个 .cs、gh 75 个……）：")
+            for row in added:
+                print(f"  {row}")
+            print("修复：真的要用类型就只引持有该类型的库工程；要 spawn 进程就跑 artifact 里的 exe。")
+        if stale:
+            print(f"::error::基线里有 {len(stale)} 条已不存在，请收紧基线（只减不增）")
+            for row in stale:
+                print(f"  {row}")
+        return 1
+
+    print(f"检查通过：测试 → 应用入口引用保持存量 {len(baseline)} 处（只减不增）。")
     return 0
 
 

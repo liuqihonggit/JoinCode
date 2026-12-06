@@ -1,0 +1,20 @@
+# 测试工程 → 应用入口工程（Exe/WinExe）无条件引用存量基线（只减不增）> ADR 0189
+# 格式: <测试工程仓库相对路径> -> <被引用的入口工程仓库相对路径>
+# 为什么这些是存量而不是立刻清零：
+#   - Hub.Tests / Gh.Tests / Rg.Tests / NativeGui.Host.Tests / JccAuditCli.Tests / MockServer.Core.Tests
+#     测的就是那个 Exe 里的逻辑，而那些工程没有对应的库工程可依赖（拆库属独立重构）；
+#   - Integration.Tests / Integration.Desktop.Tests / Host.Tests 要 spawn 真 jcc 进程。
+# 新增一律不许进基线：要类型就引持有该类型的库工程，要进程就跑 artifact 里的 exe。
+# 更新: python non_deliverables_tools/scripts/Verify-ComponentReferences.py（收紧后手动删行）
+modules/services/hub_tests/Hub.Tests.csproj -> modules/services/hub/Hub.csproj
+modules/tools/gh_tests/Gh.Tests.csproj -> modules/tools/gh/gh.csproj
+modules/tools/rg_tests/Rg.Tests.csproj -> modules/tools/rg/rg.csproj
+native_gui/tests/native_gui.host.tests/NativeGui.Host.Tests.csproj -> native_gui/apps/NativeGui.Host/NativeGui.Host.csproj
+non_deliverables_tools/jcc_audit_ast_cli/tests/JccAuditCli.Tests.csproj -> non_deliverables_tools/jcc_audit_ast_cli/JccAuditCli.csproj
+test/integration/integration.desktop.tests/Integration.Desktop.Tests.csproj -> modules/apps/cli/JoinCode.csproj
+test/integration/integration.tests/Integration.Tests.csproj -> modules/apps/cli/JoinCode.csproj
+test/mock/mock_server.core.tests/MockServer.Core.Tests.csproj -> test/mock/open_ai.mock_server/OpenAI.MockServer.csproj
+test/mock/mock_server.core.tests/MockServer.Core.Tests.csproj -> test/mock/anthropic.mock_server/Anthropic.MockServer.csproj
+test/mock/mock_server.core.tests/MockServer.Core.Tests.csproj -> test/mock/deep_seek.mock_server/DeepSeek.MockServer.csproj
+test/mock/mock_server.core.tests/MockServer.Core.Tests.csproj -> test/mock/responses.mock_server/Responses.MockServer.csproj
+test/unit/host.tests/Host.Tests.csproj -> modules/apps/cli/JoinCode.csproj

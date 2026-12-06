@@ -59,7 +59,7 @@ error CS0117: "EnvSwitchRegistrar"未包含"Select"的定义  [Composition.cspro
 ### 腿 A：组件级增量打包
 
 1. `component-pkgs` 增加 `restore-keys: component-pkgs-${{ runner.os }}-`，未命中时拿到上一版 `artifacts/nuget` 作为基线
-2. 新增 `Resolve-AffectedComponents.py`，用**内容哈希清单**判定受影响集：
+2. 新增判定脚本（`Resolve-AffectedComponents.py`，与接线改动同批入库），用**内容哈希清单**判定受影响集：
    - 每个项目的哈希 = 该项目目录下全部文件（排除 `bin/` `obj/` `.xxx/`）+ 全局构建输入
    - 全局输入 = `Directory.Build.props`、`Directory.Build.targets`、`global.json`、`nuget.config`、`JoinCode.Pack.slnx`、`resources/**`
    - 全局输入变化 → 受影响集 = 全部（退回今天的行为）
@@ -130,3 +130,36 @@ error NU1101: Unable to find package JoinCode.NativeTui.Host
 2. 代码 PR 实测：build job 从 237s 降到 60s 量级，PR 墙钟 9m → 6~7m
 3. 门禁能捕获人为制造的"该重建未重建"（改一个模块源码、删除清单对应项 → verify 必须红）
 4. 测试 job 编译面下降（日志中 `-> ` 行数）且全绿
+
+## 实施进度（2026-12-07）
+
+| 腿 | 状态 | 证据 |
+|---|---|---|
+| 腿 B：消费者只依赖包 | ✅ 已落地并全绿 | PR #888，CI run 1589 共 27 个 job 全 success |
+| 腿 A：组件级增量打包 | ⬜ 未开始（**卡在版本寻址**，见下） | build job 仍全量 pack 129 个组件 |
+
+**腿 A 的前置阻塞（2026-12-07 补记）**：增量打包必须先能回答"这个 nupkg 是不是当前源码的产物"。
+组件包版本恒 `1.0.0`，同版本号下旧包与新包不可区分，缓存里的旧包会被 restore 当成新包用——本地已实测复现
+（配旧 `artifacts/nuget` 编 CLI 报 `CS0117: EnvSwitchRegistrar 未包含 Select 的定义`）。
+因此腿 A 的前置是把版本改成**内容寻址**：`1.0.0-<该组件源码+依赖版本的内容哈希>`。这样未改动组件版本不变
+（缓存可复用）、改动组件版本必变（旧包不可能被误用），顺带能拆掉 `setup-test-env` 里那段
+`Remove-Item -Recurse` 的 purge 补丁。判定逻辑（按 git diff 求受影响工程 + 源码闭包 + 全局文件强制全量）已本地验证可行，
+但脚本**暂不入库**：它没有任何调用点，入库即成为死代码（本轮 CI 改造 PR 已按此原则剔除）。
+接线前必须先落地版本寻址，届时再连同 workflow 改动一起提交。
+
+**腿 B 实测（CI run 1589，组件缓存未命中的真实代码 PR）**：
+
+| 步骤 | 改前 | 改后 |
+|---|---|---|
+| E2E Mock A/C 的 `Build E2E test assembly` | 99~135s（65 个项目） | **56~61s**（16 个项目） |
+| `Unit - storage` 的 `Test - storage`（编译+跑测） | 133s（其中 112.5s 是 5 次 MSBuild） | **38s** |
+| `Unit - apps-tools` | 198s（restore 即 NU1101） | **82s** |
+| job 机时合计 | 59.4m | **49.1m** |
+
+墙钟 482s（8.0m）——这一轮组件缓存未命中，`build / Build` 仍要先全量编 129 个组件才能打包（腿 A 未做）。当前关键路径已从"编译"转为"E2E 测试执行"：E2E 各分片 210s 里只有约 57s 是编译，其余在跑用例。下一个瓶颈是 `build / Contract Compile (all implementers)` 244s。
+
+**新增的三条不可改写规则（已写进脚本与门禁豁免）**：
+
+- 应用入口工程（`OutputType=Exe/WinExe`）不改包引用：包里没有 apphost，E2E spawn `jcc.exe` 会炸
+- 带 `Aliases=` 的引用不改：`PackageReference` 无法承载 extern alias（`Composition.Tests` 的 `extern alias composition` 直接 CS0430）
+- 包版本与 `$(JccComponentPackageVersion)` 不一致的不改（`JoinCode.PithosDB.Core` 是 1.3.0）

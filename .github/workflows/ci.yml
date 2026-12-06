@@ -79,13 +79,14 @@ jobs:
     needs: detect
     if: needs.detect.outputs.non-docs == 'true'
     uses: ./.github/workflows/ci-build.yml
-    with:
-      contract-changed: ${{ needs.detect.outputs.contract }}
 
   architecture:
     needs: detect
     if: needs.detect.outputs.non-docs == 'true' || needs.detect.outputs.architecture-docs == 'true'
     uses: ./.github/workflows/ci-architecture.yml
+    # 契约面全量编译闸门（244s，无产物）挂在这里，与 Build 并行 —— 不再挡住测试 job。
+    with:
+      contract-changed: ${{ needs.detect.outputs.contract }}
 
   unit-tests:
     needs: [detect, build]

@@ -72,11 +72,29 @@ error CS0117: "EnvSwitchRegistrar"未包含"Select"的定义  [Composition.cspro
 
 把 `modules/**` 的 `ProjectReference` 统一改写成 `ProjectReference(源码)/PackageReference(打包)` 条件对，使 `UsePackedComponents=true` 时 CLI / Hub / MockServer / 测试工程不再从源码拉整图。
 
-- 允许例外：`OutputItemType="Analyzer"` 的源生成器、`ReferenceOutputAssembly="false"` 的产物引用、目标确实不产包（`JoinCode.Engine`、`NativeTui.Host`、`Testing.Common` 等）
+- 允许例外：`OutputItemType="Analyzer"` 的源生成器、`ReferenceOutputAssembly="false"` 的产物引用、目标确实不产包（`JoinCode.Engine`、`NativeTui.Host`、`Testing.Common` 等）、**应用入口工程（`OutputType=Exe/WinExe`）**、**包版本与 `$(JccComponentPackageVersion)` 不一致**
 - 生成方式：`Convert-ComponentReferences.py` 机械改写（幂等）+ 门禁 `Verify-ComponentReferences.py`；**禁止手写 200 个条件 ItemGroup**（必然漂移）
-- 包名唯一来源：`build/component-packages.json`（由真实 nupkg 名单生成，128 个组件）。不按 `AllowPack=true` 判定——声明产包不等于真产包（`PithosDB.Core` 是反例），包名也不统一（`Structura` → `JoinCode.Structura`，CLI → `JoinCode.JoinCode`）
+- 包名唯一来源：`build/component-packages.json`（由真实 nupkg 名单生成，123 个可用作包依赖的组件）。不按 `AllowPack=true` 判定——声明产包不等于真产包（`PithosDB.Core` 声明产包但版本是 1.3.0，与统一版本属性不符），包名也不统一（`Structura` → `JoinCode.Structura`）
 
-**实测改写面**：可改写 439 处 / 137 个文件；豁免 199 处（172 个源生成器、25 个无包目标、2 个产物引用）。
+**实测改写面**：可改写 435 处 / 136 个文件；豁免 206 处（172 个源生成器、16 个无包目标、7 个应用入口工程、5 个显式 `IsPackable=false`、4 个版本不一致、2 个产物引用）。
+
+#### 修正：第一轮 PR 全红（2026-12-07）
+
+首轮改写把**应用入口工程**也当组件包引用了（`JoinCode.JoinCode` / `JoinCode.Hub` / `JoinCode.gh` / `JoinCode.rg` 共 7 处），PR 上 6 个 job 全红，报错统一为：
+
+```
+error NU1101: Unable to find package JoinCode.JoinCode.Engine
+error NU1101: Unable to find package JoinCode.NativeTui.Host
+```
+
+根因有两条，都属"包不可消费"，与缓存无关：
+
+1. **幻影依赖**：可打包工程（CLI）引用了不可打包工程（`IsPackable=false` 的 `Engine` / `NativeTui.Host`），NuGet 仍按默认 `PackageId` 把依赖写进 nuspec。这类包一旦被 `PackageReference` 消费，restore 必然 NU1101。该缺陷在本轮之前就存在，只是没人消费 CLI 包所以从未发作。
+2. **应用工程的包不含可执行宿主**：`JoinCode.JoinCode.nupkg` 只有 `lib/net10.0/jcc.dll` + `runtimeconfig`，没有 apphost。E2E 是 **spawn `jcc.exe` 进程**跑的，改包引用即使 restore 通过，也会在运行期炸。
+
+因此把规则收紧为：**`OutputType=Exe/WinExe` 的工程一律保留源码引用**；版本不一致的包也保留源码引用。收紧后 CLI 仍从源码构建（E2E 本来就显式 `dotnet build ... JoinCode.csproj`），但 CLI 自己的 19 个模块引用走包，编译面 16 个项目 / 36s（改前 65 个项目 / 130s）。
+
+顺带修正了包名解析：早期实现按文件名剥 `.1.0.0`，把 1.3.0 的 `JoinCode.PithosDB.Core` 误判为不存在。现以 nuspec 的 `<id>`/`<version>` 为准。
 
 **实测效果（本机，同一工程）**：
 

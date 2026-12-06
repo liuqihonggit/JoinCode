@@ -8,10 +8,11 @@
 
 判定依据：build/component-packages.json（真实产出的包清单，由
 Convert-ComponentReferences.py --emit-manifest 生成）。不用 `AllowPack=true` 判，
-因为声明产包不等于真产包（PithosDB.Core 声明了却没包）。
+因为声明产包不等于"可当包依赖"（PithosDB.Core 产包但版本 1.3.0，与统一版本属性不符）。
 
 豁免：
-  - 目标不在包清单里（jcc 之外的 Engine / NativeTui.Host / Testing.Common 等确实无包）
+  - 目标不在包清单里（Engine / NativeTui.Host / Testing.Common 等确实无包可依赖）
+  - 应用入口工程（Exe/WinExe）：测试要 spawn 宿主可执行文件，包里没有 apphost
   - `OutputItemType="Analyzer"`（源生成器必须由源码提供）
   - `ReferenceOutputAssembly="false"`（只要产物，不要程序集）
 """

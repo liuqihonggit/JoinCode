@@ -9,8 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/apps/cli/JoinCode.csproj" />
-<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.JoinCode" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Include="$(RepoRoot)modules/apps/cli/JoinCode.csproj" />
   </ItemGroup>
 
   <!-- Core.Tests.Terminal 依赖（去重：JoinCode 已在上面） -->

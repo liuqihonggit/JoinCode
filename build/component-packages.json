@@ -48,7 +48,6 @@
     "modules/abstractions/perception/Abstractions.Perception.csproj": "JoinCode.Abstractions.Perception",
     "modules/abstractions/primitives/Abstractions.Primitives.csproj": "JoinCode.Abstractions.Primitives",
     "modules/abstractions/transport_contracts/Transport.Contracts.csproj": "JoinCode.Transport.Contracts",
-    "modules/apps/cli/JoinCode.csproj": "JoinCode.JoinCode",
     "modules/apps/sdk/Sdk.csproj": "JoinCode.Sdk",
     "modules/async_primitives/transport_impl/Transport.Impl.csproj": "JoinCode.Transport.Impl",
     "modules/cognition/brain/Brain.csproj": "JoinCode.Brain",
@@ -120,15 +119,11 @@
     "modules/services/bridge_config/Bridge.Config.csproj": "JoinCode.Bridge.Config",
     "modules/services/browser/Browser.csproj": "JoinCode.Browser",
     "modules/services/dream/Dream.csproj": "JoinCode.Dream",
-    "modules/services/hub/Hub.csproj": "JoinCode.Hub",
-    "modules/services/sandbox_satellite/SandboxSatellite.csproj": "JoinCode.SandboxSatellite",
     "modules/services/update/Update.csproj": "JoinCode.Update",
     "modules/storage/clock/Clock.csproj": "JoinCode.Clock",
     "modules/storage/downloader/Downloader.csproj": "JoinCode.Downloader",
     "modules/storage/scheduling/Scheduling.csproj": "JoinCode.Scheduling",
     "modules/storage/vault/Vault.csproj": "JoinCode.Vault",
-    "modules/tools/gh/gh.csproj": "JoinCode.gh",
-    "modules/tools/onnx_embedding/OnnxEmbeddingExe.csproj": "JoinCode.OnnxEmbeddingExe",
-    "modules/tools/rg/rg.csproj": "JoinCode.rg"
+    "modules/tools/onnx_embedding/OnnxEmbeddingExe.csproj": "JoinCode.OnnxEmbeddingExe"
   }
 }

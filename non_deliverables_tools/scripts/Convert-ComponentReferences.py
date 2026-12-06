@@ -30,6 +30,7 @@ import argparse
 import pathlib
 import re
 import sys
+import zipfile
 from typing import Iterable
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -38,46 +39,71 @@ NUPKG_DIR = REPO_ROOT / "artifacts" / "nuget"
 SKIP_DIR_PARTS = ("/.xxx/", "/artifacts/", "/bin/", "/obj/", "/.nuget/", "/.git/")
 
 VERSION_PROPERTY = "$(JccComponentPackageVersion)"
+JCC_VERSION = "1.0.0"  # 与 Directory.Build.props 的 JccComponentPackageVersion 一致
 
 
-def load_package_ids() -> set[str]:
-    """从已产出的 nupkg 反查真实包名集合（版本恒 1.0.0）。"""
+def load_packages() -> dict[str, str]:
+    """从已产出的 nupkg 里读「包名 → 版本」。
+
+    不能靠文件名剥版本号：组件版本并不统一（PithosDB.Core 是 1.3.0，其余 1.0.0），
+    硬编码 `1.0.0` 会把 1.3.0 的包误判成不存在。包名与版本都以 nuspec 为准。
+    """
     if not NUPKG_DIR.is_dir():
         raise SystemExit(f"找不到 {NUPKG_DIR}，先跑一次全量 pack 才能确定包名")
-    ids = set()
+    packages: dict[str, str] = {}
     for nupkg in NUPKG_DIR.glob("*.nupkg"):
-        stem = nupkg.name[: -len(".nupkg")]
-        ids.add(stem.rsplit(".1.0.0", 1)[0] if stem.endswith(".1.0.0") else stem)
-    return ids
+        with zipfile.ZipFile(nupkg) as archive:
+            nuspec = next((n for n in archive.namelist() if n.endswith(".nuspec")), None)
+            if nuspec is None:
+                continue
+            xml = archive.read(nuspec).decode("utf-8", "replace")
+        id_match = re.search(r"<id>([^<]+)</id>", xml)
+        version_match = re.search(r"<version>([^<]+)</version>", xml)
+        if id_match:
+            packages[id_match.group(1).strip()] = (
+                version_match.group(1).strip() if version_match else JCC_VERSION
+            )
+    return packages
+
 
 
 def read_props(csproj: pathlib.Path) -> dict[str, str | None]:
     text = csproj.read_text(encoding="utf-8-sig", errors="replace")
     out: dict[str, str | None] = {}
-    for key in ("PackageId", "AssemblyName", "IsPackable"):
+    for key in ("PackageId", "AssemblyName", "IsPackable", "OutputType"):
         match = re.search(rf"<{key}>([^<]+)</{key}>", text)
         out[key] = match.group(1).strip() if match else None
     return out
 
 
-def resolve_package_id(csproj: pathlib.Path, package_ids: set[str]) -> str | None:
-    """按候选集反查包名，只在唯一命中时返回。
+def resolve_package_id(csproj: pathlib.Path, packages: dict[str, str]) -> tuple[str | None, str]:
+    """按候选集反查包名，只在唯一命中时返回；同时给出不可改写的原因。
 
     仓库里包名不由单一规则决定：多数组件是 `JoinCode.<项目名>`，但 Structura 显式
     声明 AssemblyName=Structura、包名却是 JoinCode.Structura；Hub 声明 PackageId=JoinCode.Hub。
     所以这里以「实际产出的 nupkg 名单」为准，用候选集反查，避免猜错包名把 CI 编红。
+
+    应用入口工程（Exe/WinExe）即使产包也不改写：测试要的是能 spawn 的宿主可执行文件，
+    包里的 `lib/<tfm>/*.dll` 不含 apphost，改包引用只会在运行期炸（ADR 0187 教训）。
     """
     props = read_props(csproj)
     if props.get("IsPackable") == "false":
-        return None
+        return None, "目标工程 IsPackable=false（不产出 nupkg）"
+    if (props.get("OutputType") or "").lower() in ("exe", "winexe"):
+        return None, "应用入口工程（Exe/WinExe）：需源码产出可执行文件"
     candidates = [
         props.get("PackageId"),
         props.get("AssemblyName"),
         f"JoinCode.{csproj.stem}",
         csproj.stem,
     ]
-    hits = [c for c in candidates if c and c in package_ids]
-    return hits[0] if len(set(hits)) == 1 else None
+    hits = [c for c in candidates if c and c in packages]
+    if len(set(hits)) != 1:
+        return None, "目标工程不产出 nupkg（无法用包替代）"
+    package_id = hits[0]
+    if packages[package_id] != JCC_VERSION:
+        return None, f"包版本 {packages[package_id]} 与 {VERSION_PROPERTY} 不一致"
+    return package_id, ""
 
 
 def iter_csproj() -> Iterable[pathlib.Path]:
@@ -99,7 +125,7 @@ def classify_scope(csproj: pathlib.Path) -> str:
 
 def build_edits(
     scope: str | None,
-    package_ids: set[str],
+    packages: dict[str, str],
 ) -> tuple[list[tuple[pathlib.Path, str, str]], list[tuple[pathlib.Path, str, str]]]:
     """返回 (可改写, 不可改写)。每条记录 = (文件, 目标项目名, 原因或包名)。"""
     convertible: list[tuple[pathlib.Path, str, str]] = []
@@ -128,16 +154,16 @@ def build_edits(
             if not target.is_file():
                 blocked.append((csproj, target_name, f"目标不存在: {rel}"))
                 continue
-            package_id = resolve_package_id(target, package_ids)
+            package_id, reason = resolve_package_id(target, packages)
             if package_id is None:
-                blocked.append((csproj, target_name, "目标工程不产出 nupkg（无法用包替代）"))
+                blocked.append((csproj, target_name, reason))
                 continue
             convertible.append((csproj, target_name, package_id))
 
     return convertible, blocked
 
 
-def rewrite(csproj: pathlib.Path, package_ids: set[str]) -> int:
+def rewrite(csproj: pathlib.Path, packages: dict[str, str]) -> int:
     """就地改写单个文件，返回改写条数。"""
     text = csproj.read_text(encoding="utf-8-sig", errors="replace")
     changed = 0
@@ -154,7 +180,7 @@ def rewrite(csproj: pathlib.Path, package_ids: set[str]) -> int:
         target = (REPO_ROOT / rel.lstrip("/")).resolve()
         if not target.is_file():
             return line
-        package_id = resolve_package_id(target, package_ids)
+        package_id, _ = resolve_package_id(target, packages)
         if package_id is None:
             return line
 
@@ -181,7 +207,7 @@ def rewrite(csproj: pathlib.Path, package_ids: set[str]) -> int:
 MANIFEST_PATH = REPO_ROOT / "build" / "component-packages.json"
 
 
-def emit_manifest(package_ids: set[str]) -> int:
+def emit_manifest(packages: dict[str, str]) -> int:
     """把「工程路径 → 包名」固化成声明文件，供门禁与后续脚本共用。
 
     以真实产出的 nupkg 名单为准，不猜规则：`AllowPack=true` 并不等于产包
@@ -189,7 +215,7 @@ def emit_manifest(package_ids: set[str]) -> int:
     """
     mapping: dict[str, str] = {}
     for csproj in iter_csproj():
-        package_id = resolve_package_id(csproj, package_ids)
+        package_id, _ = resolve_package_id(csproj, packages)
         if package_id is None:
             continue
         rel = csproj.relative_to(REPO_ROOT).as_posix()
@@ -220,10 +246,10 @@ def main() -> int:
                         help="只生成 build/component-packages.json")
     args = parser.parse_args()
 
-    package_ids = load_package_ids()
+    packages = load_packages()
     if args.emit_manifest:
-        return emit_manifest(package_ids)
-    convertible, blocked = build_edits(args.scope, package_ids)
+        return emit_manifest(packages)
+    convertible, blocked = build_edits(args.scope, packages)
 
     if args.files:
         wanted = {pathlib.Path(f).as_posix().lstrip("./") for f in args.files}
@@ -256,7 +282,7 @@ def main() -> int:
 
     total = 0
     for csproj in {f for f, _, _ in convertible}:
-        total += rewrite(csproj, package_ids)
+        total += rewrite(csproj, packages)
     print(f"\n已写入 {total} 处引用，共 {len({f for f, _, _ in convertible})} 个文件。")
     return 0
 

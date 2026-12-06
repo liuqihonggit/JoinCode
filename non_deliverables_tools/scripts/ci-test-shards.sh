@@ -16,8 +16,15 @@
 #
 # 统一行为：
 #   * 最多 <parallelism> 个并发（CI 里传核数）；
-#   * 任一分片失败 → 整体退出码非 0（不掩盖红）；
+#   * 测试分片失败 → 自动重跑一次（FLaky 自证），重跑仍失败才整体退出非 0（真红不掩盖）；
+#   * build 模式不重试（编译失败不会是偶发，且重试浪费机时）；
 #   * 每个分片写自己的 trx，文件名含分片键，互不覆盖。
+#
+# 为什么有重试（2026-12-06）：PR #882 的 CI 出现 Host.Tests 1/1490 偶发失败，
+# 本地 1494 全绿无法复现，重跑 job 后通过。4 路并发下慢机的资源竞争是常见根因。
+# 关键约束：不能让重试掩盖真失败 —— 所以 (1) 重跑只针对失败分片、(2) 首次失败的
+# 测试名+错误+栈帧必须保留输出、(3) 重跑通过标记 [FLAKY] 警告而非静默吞掉。
+# 通过 SHARD_RETRY=0 可关闭重试（CI 诊断时对比"裸跑"用）。
 set -uo pipefail
 
 mode="${1:?usage: ci-test-shards.sh <build|proj|class> <parallelism> [args...]}"
@@ -31,22 +38,52 @@ fi
 
 BUILD_ARGS="-c Debug --nologo -p:UsePackedComponents=true -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none"
 TEST_FILTER="Category!=Integration&Category!=Benchmark&Category!=Flaky"
+RETRY_ENABLED="${SHARD_RETRY:-1}"
 shard_dir="$(mktemp -d)"
 shard_index=0
 shard_keys=()
 
 # 起一个后台分片：日志先进各自的文件，结束后再整体吐出，避免多进程输出交错成乱码。
+# 命令本身也落盘，供失败重跑复用（bash 数组无法跨函数可靠传递，用 NUL 分隔文件存）。
 spawn_shard() {
   local key="$1"; shift
   local log="$shard_dir/${shard_index}.log"
   local rc="$shard_dir/${shard_index}.rc"
+  local cmd="$shard_dir/${shard_index}.cmd"
   shard_index=$((shard_index + 1))
 
+  printf '%s\0' "$@" >"$cmd"
   (
     "$@" >"$log" 2>&1
     echo $? >"$rc"
   ) &
-  shard_keys+=("$key|$log|$rc")
+  shard_keys+=("$key|$log|$rc|$cmd")
+}
+
+# 串行重跑一个分片：读取 cmd 文件还原 argv，日志/退出码写到 .retry.* 旁车文件。
+rerun_shard() {
+  local log="$1" cmd="$2"
+  local rlog="${log%.log}.retry.log"
+  local rrc="${log%.log}.retry.rc"
+  mapfile -d '' -t argv <"$cmd"
+  "${argv[@]}" >"$rlog" 2>&1
+  echo $? >"$rrc"
+}
+
+# 从 dotnet test 日志里提取 xunit 失败证据（测试名 + 错误 + 栈帧）。
+# 目标是让 flaky 通过时仍留下"第一次到底哪条红了"的可审计痕迹，
+# 而不是一句"重跑通过"把证据抹掉（CI log 是唯一的现场）。
+extract_failure_evidence() {
+  local log="$1"
+  awk '
+    /^  Failed / || /^\[xUnit.net.*\[FAIL\]/ { print; wantErr = 1; next }
+    wantErr && /Error Message:/ { print; wantErr = 2; next }
+    wantErr == 2 && /Stack Trace:/ { print; wantErr = 3; next }
+    wantErr == 3 && /^  [A-Za-z_]/ { print; wantErr = 0; next }
+    wantErr == 2 && /^     / { print; next }
+    wantErr == 3 && /^  / { print; next }
+    /^Test Run Failed\./ || /^     Failed:/ { print }
+  ' "$log" | head -60
 }
 
 # 并发窗口：活跃子进程数到顶就等一个先退出。
@@ -152,15 +189,18 @@ esac
 wait	# 收尾：等所有分片跑完
 failures=0
 failed_keys=()
+flaky_keys=()
 for entry in "${shard_keys[@]:-}"; do
   [ -n "$entry" ] || continue
   key="${entry%%|*}"
   rest="${entry#*|}"
   log="${rest%%|*}"
-  rc="${rest#*|}"
+  rest="${rest#*|}"
+  rc="${rest%%|*}"
+  cmd="${rest#*|}"
   code="$(cat "$rc" 2>/dev/null || echo 1)"
   # 过滤器写错类名时 dotnet test 退出码仍是 0（只打印 "No test matches ..."）——
-  # 那会让一个拼错的类名静默跳过整组用例、CI 依然绿。按失败处理。
+  # 那会让一个拼错的类名静默跳过整组用例、CI 依然绿。按失败处理，且不重试（确定性错误）。
   if [ "$code" -eq 0 ] && grep -qE "No test matches the given testcase filter|没有与给定测试用例筛选器匹配" "$log"; then
     echo "--- [FAIL:no-tests] $key"
     tail -20 "$log"
@@ -172,17 +212,48 @@ for entry in "${shard_keys[@]:-}"; do
     echo "--- [OK] $key"
     # 通过的分片默认不吐日志（trx 已上传）；要排查可疑的绿，置 SHARD_VERBOSE=1。
     [ "${SHARD_VERBOSE:-0}" = "1" ] && cat "$log"
+    continue
+  fi
+
+  # 失败分片：先保留证据，再决定是否重跑。
+  echo "--- [FAIL:$code] $key (first attempt)"
+  extract_failure_evidence "$log"
+  tail -40 "$log"
+
+  # build 模式不重试（编译错误确定性）；SHARD_RETRY=0 可全局关闭。
+  if [ "$mode" = "build" ] || [ "$RETRY_ENABLED" != "1" ]; then
+    failures=$((failures + 1))
+    failed_keys+=("$key")
+    continue
+  fi
+
+  echo "--- [RETRY] $key 重跑一次（偶发检查；首次失败证据已保留如上）"
+  rerun_shard "$log" "$cmd"
+  retry_code="$(cat "${log%.log}.retry.rc" 2>/dev/null || echo 1)"
+  if [ "$retry_code" -eq 0 ]; then
+    # 重跑通过 = 偶发。警告但不红，同时把证据留在 CI 日志（首次失败输出已在上面）。
+    echo "--- [FLAKY] $key 首次失败、重跑通过（疑似环境偶发/资源竞争）；建议治理该测试或标记 Category=Flaky"
+    flaky_keys+=("$key")
   else
-    echo "--- [FAIL:$code] $key"
-    tail -200 "$log"
+    echo "--- [FAIL:$retry_code] $key 重跑仍失败（确定性失败，判定为真红）"
+    extract_failure_evidence "${log%.log}.retry.log"
+    tail -40 "${log%.log}.retry.log"
     failures=$((failures + 1))
     failed_keys+=("$key")
   fi
 done
+
+if [ "${#flaky_keys[@]}" -gt 0 ]; then
+  echo "[shards] ⚠️ flaky shard(s) (retried OK, evidence above): ${flaky_keys[*]}" >&2
+fi
 rm -rf "$shard_dir"
 
 if [ "$failures" -ne 0 ]; then
   echo "[shards] $failures shard(s) failed: ${failed_keys[*]}" >&2
   exit 1
 fi
-echo "[shards] all shards passed (mode=$mode, parallelism=$parallelism)"
+flaky_suffix=""
+if [ "${#flaky_keys[@]}" -gt 0 ]; then
+  flaky_suffix=", flaky=${#flaky_keys[@]}"
+fi
+echo "[shards] all shards passed (mode=$mode, parallelism=$parallelism$flaky_suffix)"

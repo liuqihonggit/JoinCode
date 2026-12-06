@@ -50,6 +50,7 @@ $suiteList = @(
     "Test-MockStreams.ps1",
     "attack_cli.py",
     "Test-CapabilityComposition.ps1",
+    "Test-CiShardRetry.ps1",
     "Record-RunGif.ps1"
 )
 

@@ -1,6 +1,6 @@
 # DSG057 Top10 类字段共享分析
 
-- 状态：proposed（先分析，未改代码）
+- 状态：implemented（共享提炼已实施；逻辑拆分另行立项）
 - 日期：2026-12-06
 - 目标：**提炼共享类型优先，逻辑优化第二**。只分析 Top10 字段大户中「相同/同义字段」的共享机会，不直接实施。
 - 数据来源：`Verify-ClassFieldCount.py` 基线（`.xxx/logs/class-field-count-report.md`）+ 字段明细（`.xxx/logs/top10-fields.txt`、`.xxx/logs/top10-related-fields.txt`）。
@@ -137,3 +137,16 @@ WorkflowTaskExecutor, WorkspaceService
 - 字段明细：`.xxx/logs/top10-fields.txt`
 - 关联类字段：`.xxx/logs/top10-related-fields.txt`
 - 色值对比脚本输出：见本文 §1 与执行记录（68/70 可对齐）
+
+## 9. 实施记录（2026-12-06）
+
+| 项 | 实施 | 验证 | Commit |
+|---|---|---|---|
+| P0-1 Theme ↔ TerminalColors | 67 个同值色 token 改为从 `Theme.Dark` 派生；TerminalColors 保留对外字段 | 70 字段值零变化；Theme 测试 76/76 | `de7568347` |
+| P0-2 CoreServiceSet | 23 个共享服务属性提取；CommandServices 转发兼容、EngineServiceContext 收敛为 Core 组合 | 全仓编译；Composition 1205/1205；Host 3/3 | `bfd0c2cb2` |
+| P1 CliEventConsumer | `SdkSessionInfo` / `ResponseAccumulator` / `SdkPendingEvents` 三组聚合 | CliEventConsumer 9/9 | `9f1269d49` |
+| P1 SystemActuatorCommandContext | `ProcessCompletion` / `ProcessTimers` 聚合 | SystemActuator/Shell 41/41 | `0eba7ed98` |
+| P1 ReplShell 队列 | 5 组 `ConcurrentQueue<T>` 统一为 `AsyncResultQueue<T>` | NativeTui 3447/3447 | `b7d90507e` |
+
+Top5 复检（完成后）：`ReplShell 150`、`Theme 71`、`AppDataPaths 58`、`CommandLineOptions 42`、`SystemPromptProviderOptions 33`。
+其中 Theme/AppDataPaths/CommandLineOptions/SystemPromptProviderOptions 为 Record/ConfigLike（巡检规则不设上限）；ReplShell 剩余字段需要**逻辑拆分**（第二优先，另行立项）。

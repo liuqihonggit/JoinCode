@@ -686,6 +686,7 @@ public sealed partial class ReplShell
         _vimCtrl = new VimController(this);
         _uiStateCtrl = new UiStateController(this);
         _askCtrl = new AskQuestionController(this);
+        _commandFlow = new CommandFlowController(this);
     }
 
     /// <summary>TASK078 — 引擎就绪后注入真实服务（后台预热完成时调用）。
@@ -1043,19 +1044,13 @@ public sealed partial class ReplShell
     /// 两参重载供 ReplBridgeDriver 方法组绑定（引擎事件路径无结构化规则内容）。</summary>
     /// <param name="toolName">工具名称。</param>
     /// <param name="description">确认提示文本。</param>
-    public void BeginPermissionRequest(string toolName, string description) =>
-        BeginPermissionRequest(toolName, description, ruleContent: null);
+
 
     /// <summary>挂起权限请求（TASK069-P5 — 带触发原因：规则内容非空时对话框渲染原因区与 /permissions 引导）。</summary>
     /// <param name="toolName">工具名称。</param>
     /// <param name="description">确认提示文本。</param>
     /// <param name="ruleContent">触发本次确认的规则内容（如 WebFetch 的 domain:example.com；null 不渲染原因区）。</param>
-    public void BeginPermissionRequest(string toolName, string description, string? ruleContent)
-    {
-        CancelExplanationRequest();
-        _permission.Begin(new PermissionRequest(toolName, description, ruleContent ?? string.Empty));
-        AddMessage(new PermissionRequestItem(_permission));
-    }
+
 
     /// <summary>
     /// 权限解释加载器（P4）— Host 注入：把「工具名 + 描述」换成解释视图，null = 不可用。
@@ -1069,183 +1064,52 @@ public sealed partial class ReplShell
     /// </summary>
     /// <param name="enabled">是否启用（关闭时 ctrl+e 整体 no-op，提示行也不提它）。</param>
     /// <param name="loader">解释加载器（可为 null）。</param>
-    public void BindPermissionExplainer(bool enabled, Func<string, string, CancellationToken, Task<PermissionExplanationView?>>? loader)
-    {
-        _permission.ExplanationEnabled = enabled;
-        PermissionExplanationLoader = loader;
-    }
+
 
     /// <summary>
     /// ctrl+e 解释开关（P4 — 对齐基准 confirm:toggleExplanation）：首次展开才发请求（懒加载），
     /// 收起不丢缓存，失败后重按不再重试（一次对话框一次请求）。关闭开关时本方法整体 no-op。
     /// </summary>
-    internal void ToggleExplanationRequest()
-    {
-        if (!_permission.ExplanationEnabled || _permission.Request is null)
-        {
-            return;
-        }
 
-        if (_permission.ExplanationVisible)
-        {
-            CancelExplanationRequest();
-            _permission.HideExplanation();
-            return;
-        }
-
-        if (_permission.Explanation is not null)
-        {
-            _permission.ShowExplanation();
-            return;
-        }
-
-        if (_permission.ExplanationAttempted)
-        {
-            _permission.ShowExplanationUnavailable();
-            return;
-        }
-
-        var loader = PermissionExplanationLoader;
-        if (loader is null)
-        {
-            // 宿主没有解释能力（未接模型）→ 直接落不可用，不假装转圈
-            _permission.BeginExplanationLoading();
-            _permission.CompleteExplanation(null);
-            return;
-        }
-
-        var request = _permission.Request;
-        _permission.BeginExplanationLoading();
-        CancelExplanationRequest();
-        var cts = new CancellationTokenSource();
-        _background.ExplanationCts = cts;
-        _ = Task.Run(async () =>
-        {
-            PermissionExplanationView? view;
-            try
-            {
-                view = await loader(request.ToolName, request.Description, cts.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception)
-            {
-                view = null;
-            }
-
-            _background.ExplanationResults.Enqueue(view);
-        }, CancellationToken.None);
-    }
 
     /// <summary>取消在途解释请求（对话框结束/收起/重开 — 不让请求跑完整超时）。</summary>
-    private void CancelExplanationRequest()
-    {
-        var cts = _background.ExplanationCts;
-        _background.ExplanationCts = null;
-        if (cts is null)
-        {
-            return;
-        }
 
-        try
-        {
-            cts.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-            // 已释放 — 取消语义已达成
-        }
-        finally
-        {
-            cts.Dispose();
-        }
-    }
 
     /// <summary>解释结果落定（主循环线程消费并发队列 — 与渲染同线程，直接写协调器状态）。</summary>
-    private void DrainExplanationResults()
-    {
-        while (_background.ExplanationResults.TryDequeue(out var view))
-        {
-            if (_permission.Request is null)
-            {
-                continue;
-            }
 
-            _permission.CompleteExplanation(view);
-        }
-    }
 
     /// <summary>完成权限请求并移除对话框项。</summary>
-    private void CompletePermission(PermissionChoice choice)
-    {
-        CancelExplanationRequest();
-        _permission.Complete(choice);
-        RemoveDialogItem<PermissionRequestItem>();
-    }
+
 
     /// <summary>
     /// 命令确认同步桥（TASK065 F2 — 宿主 Bind 接线点：TuiCommandCallbacks.Confirm → 此处）：
     /// 挂起确认对话框 + 同步阻塞等用户按键（回合在后台线程 — 对齐 TuiPermissionBridge.Confirm 先例，
     /// 主循环模态按键解除）。仅 Begin 的轻量形态供测试注入（不阻塞）。
     /// </summary>
-    public bool ConfirmCommand(string message)
-    {
-        BeginCommandConfirm(message);
-        return _dialogs.CommandDialog.WaitConfirm().GetAwaiter().GetResult();  // style-allow: sync-block — REPL 输入同步契约: UI 线程同步等待对话框结果
-    }
+
 
     /// <summary>
     /// 命令输入同步桥（同上 — prompt 形态；Esc 取消返回 null 对齐命令侧可空语义；
     /// kind 透传 — Password 密文形态回显 PasswordMask 遮蔽）。
     /// </summary>
-    public string? PromptCommand(string message)
-    {
-        BeginCommandPrompt(message);
-        return _dialogs.CommandDialog.WaitPrompt().GetAwaiter().GetResult();  // style-allow: sync-block — REPL 输入同步契约: UI 线程同步等待对话框结果
-    }
+
 
     /// <summary>
     /// 命令密文输入同步桥（TASK065 F2b — readPassword 形态：Enter 提交原文/Esc 取消 null，
     /// 回显 PasswordMask 等宽遮蔽、明文仅存协调器数据层；签名同步对齐
     /// TuiCommandCallbacks.ReadPassword 的 Func&lt;string,string?&gt;，阻塞桥先例同 ConfirmCommand）。
     /// </summary>
-    public string? ReadPasswordCommand(string message)
-    {
-        BeginCommandPrompt(message, InputRequestKind.Password);
-        return _dialogs.CommandDialog.WaitPrompt().GetAwaiter().GetResult();  // style-allow: sync-block — REPL 输入同步契约: UI 线程同步等待对话框结果
-    }
+
 
     /// <summary>挂起命令确认对话框（插入滚动区，模态路由生效）。</summary>
-    public void BeginCommandConfirm(string message)
-    {
-        _dialogs.CommandDialog.BeginConfirm(message);
-        AddMessage(new CommandDialogItem(_dialogs.CommandDialog));
-    }
+
 
     /// <summary>挂起命令输入对话框（插入滚动区，模态路由生效；kind — Text 明文回显 /
     /// Password 密文遮蔽回显，默认 Text 兼容既有 prompt 调用）。</summary>
-    public void BeginCommandPrompt(string message, InputRequestKind kind = InputRequestKind.Text)
-    {
-        _dialogs.CommandDialog.BeginPrompt(message, kind);
-        AddMessage(new CommandDialogItem(_dialogs.CommandDialog));
-    }
+
 
     /// <summary>完成命令对话框并移除对话框项。</summary>
-    private void CompleteCommandDialog(bool accepted, string? promptInput)
-    {
-        if (_dialogs.CommandDialog.IsPrompt)
-        {
-            _dialogs.CommandDialog.CompletePrompt(promptInput);
-        }
-        else
-        {
-            _dialogs.CommandDialog.CompleteConfirm(accepted);
-        }
 
-        RemoveDialogItem<CommandDialogItem>();
-    }
 
     /// <summary>
     /// 挂起模型选择器（M7-6 — 宿主装饰器拦截 /model 后调此打开，全链自研不依赖 slash 命令系统）：
@@ -1255,39 +1119,13 @@ public sealed partial class ReplShell
     /// + 焦点项能力投影（SupportsEffort/SupportsMaxEffort/DefaultEffort）；onEffortApplied = 确认时
     /// 切换档位回调（未切换/不支持为 null，Esc 不触发）。
     /// </summary>
-    public void BeginModelPicker(IReadOnlyList<ModelPickerItem> items, Action<string?>? onCompleted = null, string title = "Select model", string subtitle = "Switch between models. Applies to this session and future sessions.", PickerEffortConfig? effortConfig = null, Action<PickerEffortLevel?>? onEffortApplied = null)
-    {
-        _dialogs.ModelPicker.Begin(items, effortConfig);
-        _dialogs.ModelPickerCallback = onCompleted;
-        _dialogs.ModelPickerEffortCallback = onEffortApplied;
-        AddMessage(new ModelPickerDialog(_dialogs.ModelPicker, title, subtitle));
-    }
+
 
     /// <summary>完成模型选择并移除对话框项（id = null 表示 Esc 取消）。
     /// TASK066 D5 — Enter 确认（id 非 null）时传出 effort：onEffortApplied(切换档位或 null) +
     /// 档位 footer 通知（"◉ 最高 · /effort" 形态，对齐种子/effort 命令通道唯一数据源）；
     /// Esc 取消不触发 effort 回调（基准 onCancel 语义）。</summary>
-    private void CompleteModelPicker(string? id)
-    {
-        var effort = _dialogs.ModelPicker.SelectedEffort;
-        _dialogs.ModelPicker.Complete();
-        RemoveDialogItem<ModelPickerDialog>();
-        var callback = _dialogs.ModelPickerCallback;
-        _dialogs.ModelPickerCallback = null;
-        var effortCallback = _dialogs.ModelPickerEffortCallback;
-        _dialogs.ModelPickerEffortCallback = null;
-        callback?.Invoke(id);
-        if (id is null)
-        {
-            return;
-        }
 
-        effortCallback?.Invoke(effort);
-        if (effort is { } applied)
-        {
-            _notifications.Enqueue(applied.ToFooterNotificationText());
-        }
-    }
 
     /// <summary>追加信息反馈消息到滚动区（宿主确认切换后的反馈面 — M7-6 起）。</summary>
 

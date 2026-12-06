@@ -29,11 +29,11 @@ jobs:
         include:
           - index: 1
             shard: A
-            filters: ExtendedToolCoverageTests BatchToolCoverageTests ApiErrorRecoveryE2ETests McpProtocolE2ETests SubAgentEventStreamE2ETests ConcurrentRequestE2ETests
+            filters: ExtendedToolCoverageTests BatchToolCoverageTests ApiErrorRecoveryE2ETests McpProtocolE2ETests ConcurrentRequestE2ETests
             artifact: e2e-results-mock-a
           - index: 2
             shard: B
-            filters: DualRoleConversationTestsB ChatCommandExtendedCoverageTests TaskToolCoverageTests SubAgentEventMainAgentPathE2ETests AgentToolCoverageTests McpIntegrationTests AstIntegrationTests
+            filters: DualRoleConversationTestsB ChatCommandExtendedCoverageTests TaskToolCoverageTests AgentToolCoverageTests McpIntegrationTests AstIntegrationTests
             artifact: e2e-results-mock-b
           - index: 3
             shard: C

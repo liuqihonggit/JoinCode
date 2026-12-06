@@ -164,22 +164,24 @@ updated: 2026-12-06
 | ve07 | transcript 写入 | 对话完成 | transcript.jsonl 追加条目 | TranscriptPersistMiddleware.cs:37-89 | 否 |
 | ve08 | transcript 恢复 | --continue 加载 | 从 transcript.jsonl 加载历史 | TranscriptService.cs:58-62 | 否 |
 | ve09 | 会话 ID 一致性 | NDJSON 输出 + transcript | session_id 字段一致 | CliEventConsumer.cs:36-43 | 否 |
-| ve10 | subagent_type 解析 | agent 工具 subagent_type 参数 | PrimaryType + AllowedTypes | AgentTypeSpecParser.cs:12-26 | 否 |
-| ve11 | 子代理启动 (agent_started) | 子代理首个 chunk | AgentStarted 事件 | AgentStreamExecutionMiddleware.cs:63 | 是(模拟 LLM 流) |
-| ve12 | 子代理完成 (agent_finished) | 子代理完成 | AgentFinished 事件 + usage | AgentStreamExecutionMiddleware.cs:136 | 是 |
-| ve13 | 子代理异常兜底 | 子代理 LLM 500 | 仍发射 agent_finished(success=false) | AgentStreamExecutionMiddleware.cs:117-136 | 是(注入 500) |
+| ve10 | subagent_type 解析 ⛔ E2E 已删 | agent 工具 subagent_type 参数 | PrimaryType + AllowedTypes | AgentTypeSpecParser.cs:12-26 | 否 |
+| ve11 | 子代理启动 (agent_started) ⛔ E2E 已删 | 子代理首个 chunk | AgentStarted 事件 | AgentStreamExecutionMiddleware.cs:63 | 是(模拟 LLM 流) |
+| ve12 | 子代理完成 (agent_finished) ⛔ E2E 已删 | 子代理完成 | AgentFinished 事件 + usage | AgentStreamExecutionMiddleware.cs:136 | 是 |
+| ve13 | 子代理异常兜底 ⛔ E2E 已删 | 子代理 LLM 500 | 仍发射 agent_finished(success=false) | AgentStreamExecutionMiddleware.cs:117-136 | 是(注入 500) |
 | ve14 | subagent_control list/pause/resume/stop | subagent_control 工具 | 子代理状态切换 | SubAgentControlToolHandlers.cs:44-56 | 是 |
-| ve15 | 子代理 usage 聚合到主代理 | 子代理完成 | 主代理 usage += 子代理 usage | QueryEngine.cs:313-320 | 是 |
+| ve15 | 子代理 usage 聚合到主代理 ⛔ E2E 已删 | 子代理完成 | 主代理 usage += 子代理 usage | QueryEngine.cs:313-320 | 是 |
 | ve16 | num_turns 计数 | 每轮 LLM 调用 | num_turns 递增 | QueryEngine.cs:175-179 | 是 |
 | ve17 | 并发会话 | 多进程同时运行 | 各进程独立成功 | - | 是(多进程) |
-| ve18 | Fork 子代理 | subagent_type 为空 + Fork 可用 | "Fork sub-agent launched" | AgentForkMiddleware.cs:123-167 | 是 |
-| ve19 | teammate 子代理 | subagent_type 为空 + teammate 可用 | "Teammate sub-agent launched" | AgentForkMiddleware.cs:70-106 | 是 |
-| ve20 | 子代理 steer 打断 | send_message 到运行中子代理 | "_steerRequested=true" | AgentBase.cs:516-519 | 是 |
-| ve21 | 子代理从 transcript 恢复 | resume_from_transcript | "已从 transcript 恢复" | AgentServiceImpl.cs:476-548 | 是 |
+| ve18 | Fork 子代理 ⛔ E2E 已删 | subagent_type 为空 + Fork 可用 | "Fork sub-agent launched" | AgentForkMiddleware.cs:123-167 | 是 |
+| ve19 | teammate 子代理 ⛔ E2E 已删 | subagent_type 为空 + teammate 可用 | "Teammate sub-agent launched" | AgentForkMiddleware.cs:70-106 | 是 |
+| ve20 | 子代理 steer 打断 ⛔ E2E 已删 | send_message 到运行中子代理 | "_steerRequested=true" | AgentBase.cs:516-519 | 是 |
+| ve21 | 子代理从 transcript 恢复 ⛔ E2E 已删 | resume_from_transcript | "已从 transcript 恢复" | AgentServiceImpl.cs:476-548 | 是 |
 | ve22 | 自动压缩 | 上下文超阈值 | OnCompactCompleted 事件 | SessionController.cs:355-395 | 是(大上下文) |
 | ve23 | 上下文余量 | onDone | OnContextUsage 事件 | SessionController.cs:337-348 | 是 |
 | ve24 | 权限拒绝列表累积 | 工具被权限拒绝 | permission_denials 累积 | CliEventConsumer.cs:142-149 | 否 |
 | ve25 | 思考内容持久化 | thinking 内容非空 | ThinkingStore.StoreAsync | SessionController.cs:573-583 | 是(返回 thinking) |
+
+> **ve10–ve13 / ve15 / ve18–ve21 的 E2E 用例已删除（2026-12-07）**：这些用例会让真进程/进程内引擎在仓库根目录 spawn 子代理，而 `EnableWorktreeIsolation` 默认开启，于是在主仓创建 `worktree-agent-*` 分支且 teardown 时无人清理（一轮全量实测残留 8 个）。行为本身仍由 `agents_tests`（spawn 生命周期）与 `host.tests/adapters/SessionControllerSubagentEventTests`（回调链）覆盖。详见 AGENTS.md「CI 拓扑铁律」第 9 条。
 
 ---
 

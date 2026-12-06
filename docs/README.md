@@ -52,7 +52,7 @@ archived/
   task/       — 已完成任务记录 (3 个)
 
 proposed/
-  adr/        — proposed ADR (55 个)
+  adr/        — proposed ADR (56 个)
   design/     — 待决策设计文档 (20 个)
   task/       — 待实施任务 (141 个)
 ```

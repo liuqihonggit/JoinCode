@@ -616,7 +616,7 @@ CI 拆分为可复用 workflow（PR → `{主干分支}` 触发）：
 | `ci.yml` | 主入口：`task-doc-gate`（无条件，防"只改文档"绕过）+ `detect`（non-docs / contract / architecture-docs）+ 调用下列子 workflow |
 | `ci-build.yml` | 只有 `Build` 一个 job：编译 `JoinCode.Pack.slnx`（147 工程）→ 产出 129 个组件 nupkg + `e2e-exes`；组件缓存按 `modules/**` 源码哈希 |
 | `ci-architecture.yml` | `gate`（架构基线校验，分支保护必需检查）+ `contract-compile`（契约面改动时全量编译**所有实现方**；与 Build **并行**，不再挡住测试）> ADR [0188](docs/proposed/adr/engineering_ci_test/0188-decouple-contract-compile-from-build-workflow.md) |
-| `ci-unit-tests.yml` | 单元域分片（每片独立 job）+ `Static gates` + `Module order` + `Tool Nodes`，`--filter "Category!=Integration&Category!=Benchmark"` |
+| `ci-unit-tests.yml` | 单元域分片（每片独立 job）+ `Static gates` + `Module order (CLI)` / `Module order (GUI probe)`（两段并行，由 `Module order (CLI + GUI)` 聚合闸门收口）+ `Tool Nodes`，`--filter "Category!=Integration&Category!=Benchmark"` |
 | `ci-integration.yml` | `Integration - Core + App` / `Integration - Safety` |
 | `ci-e2e.yml` | MockServer E2E（4 片 matrix，按 TRX 实测耗时以「子串家族」为原子做 LPT 分桶）+ Sync + MCP/CodeIndex/Smoke；分片结果由 `E2E - Mock Server (sharded)` 聚合闸门收口 |
 | `ci-gui-daily.yml` | GUI / TUI 域编译与宿主测试（每 2 天，PR 不跑） |
@@ -630,6 +630,8 @@ CI 拆分为可复用 workflow（PR → `{主干分支}` 触发）：
 2. **测试 job 的依赖边只到 `[detect, build]`**；契约漂移由 `contract-compile` 在并行侧独立报红。
 3. **组件引用统一由脚本生成、由门禁守着**：`Convert-ComponentReferences.py --write` 落地，`Verify-ComponentReferences.py` 在 `Static gates` 里跑。不可改写的情形只有四种——源生成器（Analyzer）、只要产物、**应用入口工程（`OutputType=Exe/WinExe`，包里没有 apphost）**、**带 `Aliases=` 的 extern alias**——外加包版本与 `$(JccComponentPackageVersion)` 不一致（如 `PithosDB.Core` 是 1.3.0）> ADR [0187](docs/proposed/adr/engineering_ci_test/0187-component-incremental-pack-and-package-only-consumers.md)
 4. **`--filter` 用 `FullyQualifiedName~`（子串匹配）**：E2E 分片按「子串家族」分桶，`ExtendedToolCoverageTests` 会连带命中 `Part2/Part3`，把家族拆到两片会让同一批用例跑两遍。
+5. **一个 job 里不要串行编两个互不消费的宿主**：`Module order` 曾把 CLI 与 GUI 探针串在一个 step（实测 154s），而两者产物互不消费——拆成两个 job 后长的那条才计入墙钟。同理，哪个 job 需要 jcc.exe，就该单独成一个 job 或复用已有产物，不要顺带把别的宿主编译也拖进来。> ADR [0189](docs/proposed/adr/engineering_ci_test/0189-app-layer-source-compile-is-the-only-big-ci-cost.md)
+6. **测试工程不得为了拿可执行文件而引用应用入口工程**：`app` 层（CLI / `native_tui` / `Engine` / `Hub` / `gh`）的 `IsPackable=false`，引用它就意味着**源码编译**，而且会把它的整条依赖链拖进来。`MockServer.E2E.Tests` 曾因此把自己变成 16 工程/677 `.cs`（每片 134s × 4 片）；实际只用到 Engine 的 2 个类型，jcc.exe 改由 `CopyJccHostOutput` 从 `artifacts/bin/JoinCode` 同步后，编译集降到 5 工程/90 `.cs`。要 spawn 进程就跑 artifact 里的 exe，要类型就只引持有该类型的库工程。> ADR [0189](docs/proposed/adr/engineering_ci_test/0189-app-layer-source-compile-is-the-only-big-ci-cost.md)
 
 > 注：`tests/Unit/Mcp.Tests`（ToolInterventionManagerTest）和 `tests/Unit/McpToolDispatch.Tests`（ToolHealthMonitor/Scorer/Template/ScoreDebug）有独特测试类，已加入 JoinCode.slnx + CI unit-tests matrix
 ### 关键约束

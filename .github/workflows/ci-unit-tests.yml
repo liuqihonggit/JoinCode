@@ -225,10 +225,15 @@ jobs:
   # gui 这条路径此前是「手写 YAML 解析 + 手写 switch」，与 CLI 走的生成器是两套实现，
   # 而且从未被真机启动过 —— 拼错模块名只会在运行时炸，而 GUI 宿主（native_gui / native_tui）
   # 日常 CI 根本碰不到。这里把它变成一道常规门禁。
-  module-order:
-    name: Module order (CLI + GUI)
+  #
+  # 为什么拆成两个 job（拆前名叫 `Module order (CLI + GUI)`，实测 243s，run 1584 第二慢）：
+  # 串行编译两套宿主时 `Build jcc and the GUI session probe` 一步就 154s（CLI ≈100s + 探针 ≈54s），
+  # 而在 E2E 分片瘦身后这道 job 就成了新的关键路径。拆开后两条链并行，只有长的那条计入墙钟。
+  # 两段的产物互不消费（CLI 段要 artifacts/bin/JoinCode，GUI 段要 artifacts/bin/GuiSessionProbe）。
+  module-order-cli:
+    name: Module order (CLI)
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     env:
       PYTHONIOENCODING: utf-8
     steps:
@@ -240,16 +245,14 @@ jobs:
       - name: Install PyYAML for capability catalog gate
         shell: pwsh
         run: python -m pip install --disable-pip-version-check --quiet pyyaml
-      - name: Build jcc and the GUI session probe
+      - name: Build jcc
         shell: pwsh
         run: |
           # 必须走打包组件（UsePackedComponents=true）：
           # 不加这个开关会把 147 个项目从源码全量编一遍（实测 302s，整个 CI 的关键路径），
-          # 而 build job 已经把 129 个组件包传到本地 feed 了，编 CLI + 探针只需要 40~70s。
+          # 而 build job 已经把 129 个组件包传到本地 feed 了。
+          # 实测（run 1584，windows-latest）：CLI ≈100s、GUI 探针 ≈54s —— 两者已拆到不同 job。
           dotnet build modules/apps/cli/JoinCode.csproj -c Debug --nologo -m `
-            -p:UsePackedComponents=true `
-            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-          dotnet build non_deliverables_tools/gui_session_probe/GuiSessionProbe.csproj -c Debug --nologo -m `
             -p:UsePackedComponents=true `
             -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
       - name: Verify CLI module order against modules.yaml
@@ -348,6 +351,25 @@ jobs:
       - name: Verify tool and command surface tables
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ToolSurface.py --live=artifacts/bin/JoinCode/Debug/net10.0
+
+  # GUI 装配真机核对（从 Module order 拆出）：只编自己需要的探针，不再顺带编 CLI。
+  # 探针 run 一次真建引擎会话，比对 [MODULE] 顺序 == gui profile —— 这条路径此前从未被真机启动过。
+  module-order-gui:
+    name: Module order (GUI probe)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-test-env
+      - name: Build the GUI session probe
+        shell: pwsh
+        run: |
+          dotnet build non_deliverables_tools/gui_session_probe/GuiSessionProbe.csproj -c Debug --nologo -m `
+            -p:UsePackedComponents=true `
+            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
       - name: Verify GUI session boots with the declared order
         shell: pwsh
         run: |
@@ -356,6 +378,23 @@ jobs:
           $env:OPENAI_API_KEY = "sk-dummy-probe"
           & "artifacts/bin/GuiSessionProbe/Debug/net10.0/GuiSessionProbe.exe"
           if ($LASTEXITCODE -ne 0) { throw "GUI 会话探针失败 — gui profile 的装配路径走不通" }
+
+  # 聚合闸门 — job 名与拆分前完全一致，兼容 main 分支保护里按名称匹配的必需状态检查。
+  # 两段任一红则本 job 红；全绿时向分支保护报告 success。
+  module-order-gate:
+    name: Module order (CLI + GUI)
+    needs: [module-order-cli, module-order-gui]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify both order gates passed
+        run: |
+          echo "cli=${{ needs.module-order-cli.result }} gui=${{ needs.module-order-gui.result }}"
+          if [ "${{ needs.module-order-cli.result }}" != "success" ] || [ "${{ needs.module-order-gui.result }}" != "success" ]; then
+            echo "::error::Module order gate failed (cli=${{ needs.module-order-cli.result }}, gui=${{ needs.module-order-gui.result }})"
+            exit 1
+          fi
+          echo "Both module order gates passed"
 
   # 「声明 vs 现实」完整对账：编译 13 个分组 exe，逐个比 --list-local 自报数量与 local id 集合、
   # -h 体积上限、单工具 -h 能否定位到参数表，并抽样真跑 6 个无副作用工具。

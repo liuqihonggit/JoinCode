@@ -14,10 +14,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="$(RepoRoot)modules/tools/gh/gh.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/abstractions/abstractions/Abstractions.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/abstractions/infrastructure/Infrastructure.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/persistence/kv_store/KvStore.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/tools/gh/gh.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.gh" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions/Abstractions.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/infrastructure/Infrastructure.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Infrastructure" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/persistence/kv_store/KvStore.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Persistence.KvStore" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,7 +35,8 @@
 
   <!-- 显式声明下载器依赖（禁止依赖 Infrastructure 的传递引用） -->
   <ItemGroup>
-    <ProjectReference Include="$(RepoRoot)modules/storage/downloader/Downloader.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/downloader/Downloader.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Downloader" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
 </Project>

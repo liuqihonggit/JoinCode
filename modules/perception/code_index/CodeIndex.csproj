@@ -22,9 +22,11 @@
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/persistence/kv_store/KvStore.csproj" />
     <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Persistence.KvStore" Version="$(JccComponentPackageVersion)" />
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/collections/structura/Structura.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/tools/onnx_embedding/OnnxEmbeddingExe.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/tools/onnx_embedding/OnnxEmbeddingExe.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.OnnxEmbeddingExe" Version="$(JccComponentPackageVersion)" />
     <!-- CSharpLanguagePlugin 直接实现插件契约，显式声明，禁止依赖 Infrastructure 的传递引用 -->
-    <ProjectReference Include="$(RepoRoot)modules/plugins/plugins_contracts/Plugins.Contracts.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/plugins/plugins_contracts/Plugins.Contracts.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Plugins.Contracts" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -51,7 +53,8 @@
 
   <!-- 显式声明下载器依赖（禁止依赖 Infrastructure 的传递引用） -->
   <ItemGroup>
-    <ProjectReference Include="$(RepoRoot)modules/storage/downloader/Downloader.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/downloader/Downloader.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Downloader" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <!-- 查询分类关键词 — 运行时只读，改 yml 不需要改代码 -->

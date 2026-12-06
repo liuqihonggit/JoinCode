@@ -15,10 +15,13 @@
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)native_gui/src/NativeGui.Core/NativeGui.Core.csproj" />
     <!-- TranscriptService（State 命名空间，居 Vault）— 测试直建落盘实例用；Scheduling 为 Core 同款依赖 -->
-    <ProjectReference Include="$(RepoRoot)modules/storage/scheduling/Scheduling.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/storage/vault/Vault.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/scheduling/Scheduling.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Scheduling" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/vault/Vault.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Vault" Version="$(JccComponentPackageVersion)" />
     <!-- GeneratedSlashCommandCatalog（Slash 源码生成物，commands 测试消费） -->
-    <ProjectReference Include="$(RepoRoot)modules/composition/slash/Slash.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/composition/slash/Slash.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Slash" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
   <ItemGroup>

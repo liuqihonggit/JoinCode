@@ -19,10 +19,13 @@
 
   <ItemGroup>
     <!-- TranscriptStore(State.TranscriptService) 会话落盘 -->
-    <ProjectReference Include="$(RepoRoot)modules/storage/scheduling/Scheduling.csproj" />
-    <ProjectReference Include="$(RepoRoot)modules/abstractions/bcl_bridge/BclBridge.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/scheduling/Scheduling.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Scheduling" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/bcl_bridge/BclBridge.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.BclBridge" Version="$(JccComponentPackageVersion)" />
     <!-- 配置链（SettingsLoader/SettingsJson，DshModelCatalogSource/DshSettingsStore 消费，与 TUI 同源） -->
-    <ProjectReference Include="$(RepoRoot)modules/guard/guard/Guard.csproj" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/guard/guard/Guard.csproj" />
+<PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Guard" Version="$(JccComponentPackageVersion)" />
     <!-- 枚举 [EnumValue] 元数据生成（PermissionConfirmationDecision/GuiThemeVariant 等） -->
     <ProjectReference Include="$(RepoRoot)modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

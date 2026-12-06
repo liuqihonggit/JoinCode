@@ -47,6 +47,11 @@ ADR 0188 落地后，编排串行（246s 空等）被解决，但 run 1584（cac
    `Module order (CLI + GUI)` 的聚合闸门收口（名称不变，兼容分支保护按名匹配必需状态检查）。
    探针只引用 Engine，CLI 段与 GUI 段产物互不消费 —— 它们串在一个 job 里本来就没有理由。
 
+3. **产物已在 artifact 里就不再编一遍**：`E2E - MCP + CodeIndex + Smoke` 的
+   `Build CLI + MockServer (for smoke test)`（实测 100s）纯属重复劳动 —— `setup-test-env`
+   已把 `e2e-exes` 解到 `artifacts/bin/{JoinCode,OpenAI.MockServer}`，而 smoke 两步正是在该目录里
+   找 `jcc` 与 `JoinCode.OpenAI.MockServer`；`mockserver_smoke.json` 也随产物拷进输出目录。删掉这一步。
+
 ## 放弃的备选
 
 | 备选 | 为什么放弃 |
@@ -63,6 +68,7 @@ ADR 0188 落地后，编排串行（246s 空等）被解决，但 run 1584（cac
 | E2E 每片 `Build` | 99~135s | 30~40s（× 4 片，机时省约 6min） |
 | E2E 分片总时长 | 211~309s | 约 150s（4 片重分桶后） |
 | `Module order` 段 | 243s（单 job） | CLI 段约 189s / GUI 段约 87s（并行） |
+| `MCP + CodeIndex + Smoke` | 173s（内含 100s 重复编译） | 约 73s |
 | 墙钟（run 1584 基线 373s） | — | **约 244s（−35%）** |
 
 ## 验收

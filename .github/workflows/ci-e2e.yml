@@ -55,6 +55,16 @@ jobs:
           -c Debug --nologo -m
           -p:UsePackedComponents=true
           -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+      # 测试工程不再引用 CLI，jcc 宿主由 csproj 的 CopyJccHostOutput 从 artifacts/bin/JoinCode 同步过来；
+      # 别依赖"File.Copy 会保留可执行位"这种实现细节 —— 3 个用例是直接 `./jcc` 起子进程，位丢了就红。
+      - name: Ensure synced jcc host is executable (Linux)
+        shell: bash
+        run: |
+          shard_dir=artifacts/bin/MockServer.E2E.Tests/Debug/net10.0
+          for f in "$shard_dir"/jcc "$shard_dir"/jcc-gh "$shard_dir"/jcchub; do
+            [ -f "$f" ] && chmod +x "$f"
+          done
+          ls -l "$shard_dir"/jcc 2>/dev/null || echo "::warning::jcc not found in shard output — CopyJccHostOutput 未生效"
       - name: E2E Tests (sharded)
         run: >
           bash non_deliverables_tools/scripts/ci-test-shards.sh class 4
@@ -129,12 +139,12 @@ jobs:
           -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
           --logger "console;verbosity=detailed"
           --logger "trx;LogFileName=e2e-codeindex.trx"
-      - name: Build CLI + MockServer (for smoke test)
-        if: always()
-        shell: pwsh
-        run: |
-          dotnet build modules/apps/cli/JoinCode.csproj -c Debug --nologo /p:UsePackedComponents=true /p:JccAnalyzers=false /p:EnableNETAnalyzers=false /p:AnalysisLevel=none
-          dotnet build test/mock/open_ai.mock_server/OpenAI.MockServer.csproj -c Debug --nologo /p:UsePackedComponents=true /p:JccAnalyzers=false /p:EnableNETAnalyzers=false /p:AnalysisLevel=none
+      # 这里原本还有一步 `Build CLI + MockServer (for smoke test)`（实测 100s，run 1584），
+      # 属于重复劳动：`setup-test-env build-e2e-exes: true` 已经把 e2e-exes artifact 解到
+      # artifacts/bin/{JoinCode,OpenAI.MockServer,...}，而下面两步恰好就是在 artifacts/bin 里找
+      # `jcc` 与 `JoinCode.OpenAI.MockServer` —— 自己再源码编一遍纯属既拖长本 job 又重复付 app 层编译。
+      # 删掉的前提已核实：artifact 里两个目录都完整（含 runtimeconfig/deps），Linux 侧 chmod +x 由
+      # setup-test-env 的 `Set Execute Permission (Linux)` 完成。
       - name: E2E - Smoke Test (skip MCP)
         if: always()
         shell: pwsh

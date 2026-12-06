@@ -11,7 +11,7 @@ namespace JoinCode.CodeIndex;
 /// 排除原因:
 /// - bin/obj: .NET 编译产物,扫描无意义且体积大
 /// - .git: Git 内部目录,扫描无意义
-/// - 归档目录: 删除归档的落点(名字由用户配置，见 TrashDirectoryCatalog)
+/// - 归档目录: 删除归档的落点(见 TrashDirectoryCatalog)
 /// </summary>
 public static class CodeIndexExcludedDirCatalog {
     /// <summary>

@@ -269,7 +269,6 @@ public static class VeMultiTurnScripts {
                         new MockToolCallScript {
                             ToolName = "subagent_control",
                             Arguments = new { action = "list" },
-                            ToolResult = "SubAgents: [ve14-agent-001: running, ve14-agent-002: paused]"
                         }
                     ],
                     FollowUpText = "ve14 子代理列表已获取"
@@ -291,7 +290,6 @@ public static class VeMultiTurnScripts {
                         new MockToolCallScript {
                             ToolName = "subagent_control",
                             Arguments = new { action = "pause", agent_id = "ve14-agent-001" },
-                            ToolResult = "SubAgent ve14-agent-001 paused"
                         }
                     ],
                     FollowUpText = "ve14 子代理已暂停"
@@ -449,7 +447,6 @@ public static class VeMultiTurnScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "rm -rf /" },
-                            ToolResult = "Permission denied: 危险命令被拦截"
                         }
                     ],
                     FollowUpText = "ve24 权限拒绝: 危险命令被拦截，permission_denials 已累积"

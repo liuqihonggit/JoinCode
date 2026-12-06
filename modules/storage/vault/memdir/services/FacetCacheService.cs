@@ -90,7 +90,7 @@ public sealed partial class FacetCacheService : ServiceEntity, IFacetCacheServic
     }
 
     /// <summary>
-    /// 移动损坏缓存到归档目录 — 遵循项目安全删除规则（目录名由用户配置，见 TrashDirectoryCatalog）
+    /// 移动损坏缓存到归档目录 — 遵循项目安全删除规则（见 TrashDirectoryCatalog）
     /// </summary>
     private static void MoveToDeleted(IFileSystem fs, string filePath, ILogger? logger = null) {
         try {

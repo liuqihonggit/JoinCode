@@ -230,14 +230,14 @@ public sealed class IncrementalUpdaterTests : IDisposable {
         fs.CreateDirectory(Path.Combine(root, "obj"));
         fs.CreateDirectory(Path.Combine(root, "sub"));
         fs.CreateDirectory(Path.Combine(root, "sub", "bin"));
-        fs.CreateDirectory(Path.Combine(root, TrashDirectoryCatalog.DefaultName));
+        fs.CreateDirectory(Path.Combine(root, TrashDirectoryCatalog.Name));
 
         await fs.WriteAllText(Path.Combine(root, "A.cs"), "public class A { }");
         await fs.WriteAllText(Path.Combine(root, "bin", "B.cs"), "public class B { }");
         await fs.WriteAllText(Path.Combine(root, "obj", "C.cs"), "public class C { }");
         await fs.WriteAllText(Path.Combine(root, "sub", "D.cs"), "public class D { }");
         await fs.WriteAllText(Path.Combine(root, "sub", "bin", "E.cs"), "public class E { }");
-        await fs.WriteAllText(Path.Combine(root, TrashDirectoryCatalog.DefaultName, "F.cs"), "public class F { }");
+        await fs.WriteAllText(Path.Combine(root, TrashDirectoryCatalog.Name, "F.cs"), "public class F { }");
         await using var store = new InMemoryIndexStore();
         using var index = new SymbolIndex(store, fs, new CSharpSymbolExtractor());
         using var updater = new IncrementalUpdater(index, store, fs, () => new CSharpSymbolExtractor());

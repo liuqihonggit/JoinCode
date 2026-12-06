@@ -29,7 +29,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "echo vb01_success" },
-                            ToolResult = "vb01_success"
                         }
                     ],
                     FollowUpText = "命令执行成功，输出: vb01_success"
@@ -63,7 +62,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "exit 1" },
-                            ToolResult = "exit code: 1"
                         }
                     ],
                     FollowUpText = "命令执行失败，退出码: 1"
@@ -98,7 +96,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "sleep 100", timeout = 1 },
-                            ToolResult = "命令执行超时，已终止"
                         }
                     ],
                     FollowUpText = "命令执行超时，已终止"
@@ -131,7 +128,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "nonexistent_command_xyz_vb04" },
-                            ToolResult = "command not found, exit 127"
                         }
                     ],
                     FollowUpText = "命令不存在: nonexistent_command_xyz_vb04，exit 127"
@@ -167,7 +163,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "echo vb05_large_output_test" },
-                            ToolResult = "vb05_large_output_test"
                         }
                     ],
                     FollowUpText = "输出超过截断阈值，已截断，hidden lines: 99998"
@@ -203,7 +198,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "read",
                             Arguments = new { file_path = "vb06_test.txt" },
-                            ToolResult = "1: hello vb06"
                         }
                     ],
                     FollowUpText = "文件内容已读取，带行号: 1: hello vb06"
@@ -236,7 +230,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "read",
                             Arguments = new { file_path = "vb07_nonexistent.txt" },
-                            ToolResult = "FileNotFound: vb07_nonexistent.txt"
                         }
                     ],
                     FollowUpText = "文件不存在: FileNotFound，相似文件建议: vb06_test.txt"
@@ -269,7 +262,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "read",
                             Arguments = new { file_path = "." },
-                            ToolResult = "IsDirectoryNotFile: ."
                         }
                     ],
                     FollowUpText = "路径是目录而非文件: IsDirectoryNotFile"
@@ -305,7 +297,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "read",
                             Arguments = new { file_path = "vb09_large.txt" },
-                            ToolResult = "TokenLimitExceeded: 25000 tokens"
                         }
                     ],
                     FollowUpText = "文件超过 25000 tokens 限制: TokenLimitExceeded"
@@ -338,7 +329,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "read",
                             Arguments = new { file_path = "vb10_test.exe" },
-                            ToolResult = "This tool cannot read binary files"
                         }
                     ],
                     FollowUpText = "无法读取二进制文件: This tool cannot read binary files"
@@ -371,7 +361,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "read",
                             Arguments = new { file_path = "vb11_test.png" },
-                            ToolResult = "base64:iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACUlEQVR4nGNgYAAAAAMAASsJmQAAAAASUVORK5CYII="
                         }
                     ],
                     FollowUpText = "图像文件已读取，返回 base64 编码内容"
@@ -408,7 +397,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "write",
                             Arguments = new { file_path = "vb12_new.txt", content = "hello vb12" },
-                            ToolResult = "File created successfully at: vb12_new.txt"
                         }
                     ],
                     FollowUpText = "文件创建成功: File created successfully at: vb12_new.txt"
@@ -442,7 +430,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "write",
                             Arguments = new { file_path = "vb13_existing.txt", content = "updated vb13" },
-                            ToolResult = "has been updated successfully"
                         }
                     ],
                     FollowUpText = "文件已更新: has been updated successfully"
@@ -478,7 +465,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "write",
                             Arguments = new { file_path = "vb14_unread.txt", content = "vb14" },
-                            ToolResult = "必须先读再写"
                         }
                     ],
                     FollowUpText = "拒绝写入: 必须先读再写"
@@ -515,7 +501,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "edit",
                             Arguments = new { file_path = "vb15_test.txt", old_string = "old", new_string = "new" },
-                            ToolResult = "updated successfully"
                         }
                     ],
                     FollowUpText = "文件已更新: updated successfully"
@@ -549,7 +534,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "edit",
                             Arguments = new { file_path = "vb16_test.txt", old_string = "nonexistent_vb16", new_string = "new" },
-                            ToolResult = "oldString not found in content"
                         }
                     ],
                     FollowUpText = "编辑失败: oldString not found"
@@ -583,7 +567,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "edit",
                             Arguments = new { file_path = "vb17_test.txt", old_string = "dup", new_string = "uniq", replace_all = true },
-                            ToolResult = "All 3 replaced"
                         }
                     ],
                     FollowUpText = "已替换所有匹配: All 3 replaced"
@@ -619,7 +602,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "glob",
                             Arguments = new { pattern = "**/*.txt" },
-                            ToolResult = "vb06_test.txt\nvb12_new.txt"
                         }
                     ],
                     FollowUpText = "找到 2 个匹配文件"
@@ -652,7 +634,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "glob",
                             Arguments = new { pattern = "**/*.nonexistent_ext_vb19" },
-                            ToolResult = "NoResults"
                         }
                     ],
                     FollowUpText = "无匹配文件: NoResults"
@@ -688,7 +669,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "grep",
                             Arguments = new { pattern = "vb20", include = "*.cs" },
-                            ToolResult = "vb20_test.cs:1: vb20 marker"
                         }
                     ],
                     FollowUpText = "在 1 个文件中找到 1 个匹配"
@@ -721,7 +701,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "grep",
                             Arguments = new { pattern = "vb21_nonexistent_pattern_xyz", include = "*.cs" },
-                            ToolResult = "NoResults"
                         }
                     ],
                     FollowUpText = "无匹配内容: NoResults"
@@ -762,7 +741,6 @@ public static class VbBuiltinToolScripts {
                                     new { id = "2", content = "vb22 task 2", status = "pending" }
                                 }
                             },
-                            ToolResult = "successfully written"
                         }
                     ],
                     FollowUpText = "待办列表已写入: successfully written"
@@ -795,7 +773,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "todo_list",
                             Arguments = new { },
-                            ToolResult = "Statistics: 2 total, 0 completed\nTodo List: [1] vb22 task 1 (pending), [2] vb22 task 2 (pending)"
                         }
                     ],
                     FollowUpText = "待办列表已列出: 2 total, 0 completed"
@@ -827,7 +804,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "todo_update",
                             Arguments = new { todo_id = "1", status = "completed" },
-                            ToolResult = "updated successfully"
                         }
                     ],
                     FollowUpText = "待办状态已更新: updated successfully"
@@ -863,7 +839,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "task_create",
                             Arguments = new { title = "vb25 task", description = "vb25 test task" },
-                            ToolResult = "TaskCreated: vb25-task-001"
                         }
                     ],
                     FollowUpText = "任务已创建: TaskCreated"
@@ -896,7 +871,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "task_list",
                             Arguments = new { },
-                            ToolResult = "TaskList: [vb25-task-001] vb25 task (active)"
                         }
                     ],
                     FollowUpText = "任务列表已获取: 1 个任务"
@@ -932,7 +906,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "skill",
                             Arguments = new { name = "test-skill" },
-                            ToolResult = "LabelSkill: test-skill loaded successfully"
                         }
                     ],
                     FollowUpText = "Skill 已加载: LabelSkill"
@@ -965,7 +938,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "skill",
                             Arguments = new { name = "nonexistent_skill_vb28" },
-                            ToolResult = "SkillNotFound: nonexistent_skill_vb28"
                         }
                     ],
                     FollowUpText = "Skill 不存在: SkillNotFound"
@@ -1002,7 +974,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "webfetch",
                             Arguments = new { url = "https://example.com/vb29" },
-                            ToolResult = "processedResult: Example Domain, http_status_code: 200"
                         }
                     ],
                     FollowUpText = "网络资源获取成功，http_status_code: 200"
@@ -1036,7 +1007,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "webfetch",
                             Arguments = new { url = "https://example.com/vb30-redirect" },
-                            ToolResult = "REDIRECT DETECTED: https://example.com/vb30-target"
                         }
                     ],
                     FollowUpText = "检测到重定向: REDIRECT DETECTED，目标 URL: https://example.com/vb30-target"
@@ -1069,7 +1039,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "webfetch",
                             Arguments = new { url = "https://example.com/vb31-error" },
-                            ToolResult = "FetchFailed: statusCode 500"
                         }
                     ],
                     FollowUpText = "获取失败: FetchFailed statusCode: 500"
@@ -1112,7 +1081,6 @@ public static class VbBuiltinToolScripts {
                                     new { label = "否", description = "取消操作" }
                                 }
                             },
-                            ToolResult = "User has answered your questions: 是"
                         }
                     ],
                     FollowUpText = "用户已回答: User has answered your questions"
@@ -1151,7 +1119,6 @@ public static class VbBuiltinToolScripts {
                                     new { label = "唯一选项", description = "仅一个选项" }
                                 }
                             },
-                            ToolResult = "must have at least 2 options"
                         }
                     ],
                     FollowUpText = "选项校验失败: must have at least 2 options"
@@ -1188,7 +1155,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "agent",
                             Arguments = new { name = "vb34-agent", description = "vb34 子代理", prompt = "执行 vb34 测试任务" },
-                            ToolResult = "Agent started: vb34-agent-001"
                         }
                     ],
                     FollowUpText = null
@@ -1226,7 +1192,6 @@ public static class VbBuiltinToolScripts {
                         new MockToolCallScript {
                             ToolName = "agent_status",
                             Arguments = new { agent_id = "vb34-agent-001" },
-                            ToolResult = "status: running, ID: vb34-agent-001, Description: vb34 子代理"
                         }
                     ],
                     FollowUpText = "Agent 状态: running, ID: vb34-agent-001"

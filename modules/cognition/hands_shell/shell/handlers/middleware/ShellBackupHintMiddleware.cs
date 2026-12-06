@@ -90,7 +90,7 @@ public sealed partial class ShellBackupHintMiddleware : ServiceEntity, IShellMid
         sb.AppendLine("备份方式（按优先级）:");
         sb.AppendLine("  1. git stash        — 临时保存未提交的改动");
         sb.AppendLine("  2. git add -A && git commit -m \"backup before destructive op\"");
-        sb.AppendLine("  3. 复制文件到归档目录归档（名字由用户配置）");
+        sb.AppendLine("  3. 复制文件到归档目录（.xxx）归档");
         sb.Append("执行破坏性命令前请确认已备份重要文件。");
         return sb.ToString();
     }

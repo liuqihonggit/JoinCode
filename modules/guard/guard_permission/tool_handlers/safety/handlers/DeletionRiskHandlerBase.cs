@@ -2,7 +2,7 @@
 namespace Core.Permission;
 
 /// <summary>
-/// 删除操作风险处理器基类 — 提供路径感知的拒绝/确认消息，引导移动到归档目录（名字由用户配置，见 TrashDirectoryCatalog）
+/// 删除操作风险处理器基类 — 提供路径感知的拒绝/确认消息，引导移动到归档目录（.xxx，见 TrashDirectoryCatalog）
 /// </summary>
 public abstract class DeletionRiskHandlerBase : ICommandRiskHandler {
     /// <inheritdoc />

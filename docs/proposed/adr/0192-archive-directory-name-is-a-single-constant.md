@@ -1,0 +1,113 @@
+# ADR 0192 — 归档目录名固定为 `.xxx`，只保留一处常量
+
+- 状态：accepted（2026-12-07 落地：单一常量 + 15 处消费方收敛，验收见 §5）
+- 日期：2026-12-07
+- 关联：[0008](../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)（归档而非删除的原始约定）· [0191](engineering_ci_test/0191-e2e-shard-split-is-at-its-floor.md)（本轮 CI 收口）
+- 前置：`modules/abstractions/abstractions_primitives_utils/src/constants/directory/TrashDirectoryCatalog.cs`
+
+## 1. 背景
+
+「删除不真删，移动到同级归档目录」是这个项目的安全规则，但归档目录的**名字**被当成常量散落在 15 处：
+guard 的拒绝/确认文案（`DeletionRiskHandlerBase`、`DangerousCommandProtectionMiddleware`、
+`PathCaseSensitiveGuard`、`ShellBackupHintMiddleware`）、plan 归档（`PlanFileStore`）、
+facet 缓存清理（`FacetCacheService`）、子代理输出落盘（`SubAgentOutputTruncator`、`SubAgentArchiveConfig`）、
+gh 扩展移除（`GitHubToolHandlers.P4`）、搜索忽略集（`SearchCommands`）、审计排除集（`ExcludedDirectoryCatalog`）。
+
+两个具体后果：
+
+1. **旧名与新名并存**：`.x` 早被 `.xxx` 取代，但 `ExcludedDirectoryCatalog.CoreArray` 排的仍是 `.x`，
+   真正的归档目录反而**没有**进核心排除集 —— 索引器、Markdown 遍历、热文件检测都会去扫一堆 `.del` 死文件。
+   `AuditExcluded` 是靠额外补一个 `.xxx` 才盖住的，两套名字靠人工对齐。
+2. **改名要全仓搜索**：想改名字没有任何单一落点。
+
+旁证来自 E2E：`StreamingConcurrentToolE2ETests` 把归档目录写死成 `D:\JoinCode\.x\`，
+而 `MockToolCallScript.ToolResult` 从头到尾没有被 mock 配置消费（`AppendMockTurn` 只序列化
+`tool_name` + `arguments`）——该属性与 59 处赋值已在本轮删除——脚本里的 `Write` 是**真执行**的，
+于是每跑一次本机全量 E2E，就在 D 盘凭空造出一棵 `D:\JoinCode\.x\` 目录树。
+
+## 2. 决策
+
+**D1：归档目录名固定为 `.xxx`，收敛到唯一常量 `TrashDirectoryCatalog.Name`。**
+
+```csharp
+public static class TrashDirectoryCatalog {
+    public const string Name = ".xxx";               // 全仓唯一字面量
+    public static string ResolveIn(string directory); // 同级归档子目录
+    public static bool IsTrashSegment(ReadOnlySpan<char> s);
+}
+```
+
+消费方只允许调这三个成员，禁止再写字符串。
+
+**D2：不做用户可配置 —— 明确否决 `settings.json` 的 `trashDir` 方案。**
+
+曾实现过「`current.trashDir` 配置 + 非法值回落 + 排除集动态重建」，评估后回退：
+
+- 收益仅覆盖「想换目录名」这一低频诉求，代价是三层间接（配置项 → 静态可变状态 → 排除集重建）；
+- 静态可变状态带来初始化顺序问题：`ExcludedDirectoryCatalog` 在配置装配前首次触碰就会锁死默认值，
+  需要 `Configure` 回调重建兜底，并额外约束「所有入口必须先走 `ConfigLoader`」；
+- 配置写错只会静默回落，用户看不出异常 —— 比固定名字更难排查。
+
+结论：名字是代码约定，不是用户偏好。改名字就改 `Name` 一处，并同步 `.gitignore` 与文档。
+
+**D3：排除集可以是编译期常量，不需要重建。**
+
+名字固定后，`ExcludedDirectoryCatalog` 五个分层集合回到 `static readonly` 初始化。
+核心集从「bin/obj/.git/.x」改为「bin/obj/.git/.xxx」，`AuditExcluded` 不再额外补 `.xxx`（4 + 4 = 8）。
+
+**D4：E2E 脚本里的工具调用是真执行，路径必须落在 `%TEMP%`。**
+
+`StreamingConcurrentToolE2ETests` 改用一次性临时 fixture（`Path.GetTempPath() + jcc_e2e_streaming_<guid>`），
+`finally` 删除；并把「写入后内容应等于 test1/test2」补成断言 —— 落点错了当场红，而不是静默绿。
+
+## 3. 迁移范围
+
+| 位置 | 原值 | 现取法 |
+|---|---|---|
+| `DeletionRiskHandlerBase` / `DirectoryDeletionRiskHandler` / `FileDeletionRiskHandler` | `const ".xxx"` | `TrashDirectoryCatalog.Name` |
+| `DangerousCommandProtectionMiddleware`（3 处文案） | 内插字面量 | 同上 |
+| `PathCaseSensitiveGuard` / `ShellBackupHintMiddleware` | 文案字面量 | 同上 |
+| `PlanFileStore.GetDeletedPath` | `Path.Combine(dir, ".x", ...)` | `TrashDirectoryCatalog.ResolveIn(dir)` |
+| `FacetCacheService.MoveToDeleted` | `Path.Combine(dir, ".x")` | 同上 |
+| `SubAgentOutputTruncator` | `const ".xxx"` | `TrashDirectoryCatalog.Name` |
+| `SubAgentArchiveConfig.Dir` | `.xxx/subagent` | 退化为叶子名 `subagent`（本工程不依赖 catalog，且该配置当前无消费方） |
+| `GitHubToolHandlers.P4` | `~/.xxx` | `Path.Combine(profile, TrashDirectoryCatalog.Name)` |
+| `SearchCommands` / `ctor_scanner` / `DToTProbes` / `CodeIndexOptions` | 忽略集字面量 | catalog（`ctor_scanner` 直接删掉该条，它只枚举 `*.cs`，`.del` 本来匹配不到） |
+| `ExcludedDirectoryCatalog` | 核心集含 `.x` | 核心集含 `.xxx` |
+
+不迁移：`ProjectStructureRule`（Roslyn 分析器，独立性约束不能引用 abstractions）只删掉过时的 `.x`，
+不再维护归档目录名；Robocopy 守卫测试里 `\.xxx\` 是**路径数据**（保留设备名用例），不是对名字的依赖，保留。
+
+## 4. 影响与风险
+
+- **行为变化**：旧 `.x` 目录不再被排除集识别。仓库里若残留 `.x` 目录，会被索引/遍历扫到 —— 这是把「排错名」
+  修正为「排真名」的必然代价，`.x` 已是淘汰名。
+- **改名成本**：改 `TrashDirectoryCatalog.Name` 一处 + `.gitignore` 一行，编译期即生效，无运行时状态。
+- `SubAgentArchiveConfig.Dir` 语义从「相对路径」退化为「叶子名」。该配置全仓无读取方（`SubAgentConfig.Archive` 零消费），
+  改动实际行为影响为零；将来接线时用 `TrashDirectoryCatalog.ResolveIn(cwd)` 拼。
+
+## 5. 验收判据
+
+- 全仓产品代码（`modules/**/*.cs`）除 `TrashDirectoryCatalog.Name` 外无 `.x` / `.xxx` 字面量。
+- `dotnet build modules/apps/cli/JoinCode.csproj` 0 错误。
+- `Abs.Core.Tests` 全绿（`TrashDirectoryCatalogTests` 覆盖常量值/纯目录名/ResolveIn/IsTrashSegment/与排除集一致）。
+- `CodeIndex.Tests`、`Guard.Config.Tests`、`Guard.Security.Tests` 全绿。
+- `StreamingConcurrentToolE2ETests` 2 通过，运行后 `D:\JoinCode` 不存在、`%TEMP%/jcc_e2e_streaming_*` 为空。
+
+## 6. 落地记录（2026-12-07）
+
+| 项 | 内容 |
+|---|---|
+| 新增 | `TrashDirectoryCatalog`（唯一常量 + 解析 + 段匹配） |
+| 排除集 | `ExcludedDirectoryCatalog` 五集合回到 `static readonly`；核心集换 `.xxx`，`AuditExcluded` 9 → 8 |
+| 配置 | 无。明确不提供 `trashDir` 配置项 |
+| 消费方 | 上述 15 处改读 catalog；7 个模块的 `GlobalUsings` 补 `JoinCode.Abstractions.Constants` |
+| 测试 | `TrashDirectoryCatalogTests` 按常量语义重写；`ExcludedDirectoryCatalogTests` 与 code_index 两处测试改按 `Name` 构造；`McpToolSmokeTests` 断言改用 `Name` |
+| E2E | `StreamingConcurrentToolE2ETests` 改临时 fixture + 落盘内容断言 |
+| 顺带清理 | 删除 `MockToolCallScript.ToolResult`（0 消费）与 59 处赋值；删除 `test/mock/open_ai.mock_server/` 下 7 个零引用、未进 csproj `Content` 的配置 json |
+
+<!-- 🤖 Auto Decision: 2026-12-07 -->
+<!-- 决策: 归档目录名固定 .xxx，只在 TrashDirectoryCatalog.Name 保留一处字面量，不做 settings 配置 -->
+<!-- 原因: 15 处散落字面量导致旧名 .x 与新名 .xxx 并存、排除集排错目录；配置方案的间接层与静态状态收益不抵成本 -->
+<!-- 替代方案: settings current.trashDir 可配置（不采用——静态可变状态＋初始化顺序＋静默回落，排查成本高于收益） -->
+<!-- 验证: CLI 编译 0 错误；Abs.Core / CodeIndex / Guard.Config / Guard.Security 全绿；E2E 2 通过且不再造目录 ✅ -->

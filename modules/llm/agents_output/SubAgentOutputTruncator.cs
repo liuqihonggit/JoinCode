@@ -2,7 +2,7 @@ namespace Core.Agents;
 
 /// <summary>
 /// 子智能体输出截断器 — L3 落盘指针兜底
-/// <para>当子智能体输出超过主智能体剩余预算时，完整落盘到归档目录的 subagent/ 子目录（目录名由用户配置，见 TrashDirectoryCatalog），只返回指针+概要（不半截）。</para>
+/// <para>当子智能体输出超过主智能体剩余预算时，完整落盘到归档目录的 subagent/ 子目录（见 TrashDirectoryCatalog），只返回指针+概要（不半截）。</para>
 /// <para>对齐 openCode Truncate.output，但去掉半截预览，只给指针，要看就 read 全文。</para>
 /// </summary>
 public sealed partial class SubAgentOutputTruncator : ServiceEntity {

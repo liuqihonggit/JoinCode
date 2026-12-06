@@ -173,3 +173,19 @@ Top5 复检（完成后）：`ReplShell 150`、`Theme 71`、`AppDataPaths 58`、
 | ActorBase | 通道/背压/幂等/等待图/重试/在飞跟踪聚合 | 32 → 11 | `d42a46fc8` |
 
 验证：全仓 16 域编译通过；NativeTui 3447/3447；AsyncLock 241/241；CodeIndex 92/92；QueryEngine/Loop 233/233 + 156/156；Composition 1205/1205；真机循环检测第 3/4/5 次重复警告、第 5 次强制结束。
+
+
+## 11. 第三轮实施记录（2026-12-06 — 力度加大：多行为类深度聚合）
+
+| 类 | 聚合 | 字段变化 | Commit |
+|---|---|---|---|
+| SystemActuatorCommandContext | 配置 + 运行态 | 21 → 9 | `b93f73388` |
+| BridgeWorkPollLoop | 依赖 + 运行态 | 23 → 2 | `75eae0522` |
+| GoalEngine | 依赖 + 运行态 | 23 → 2 | `56b680b1b` |
+| PluginManager | 依赖 + 运行态 | 22 → 2 | `c0aabd3d6` |
+| CliSession | 依赖 + 运行态 | 18 → 6 | `1d22a3f7a` |
+| ReplBridgeDriver | 视图依赖 + 流式运行态 | 23 → 2 | `91088dfa4` |
+| SessionController | 依赖 + 运行态 | 20 → 3 | `ea7c1afa5` |
+
+验证：各域定向测试通过（SystemActuator 41、Bridge 8、Goal 34、Plugin 68、Host 46、NativeTui 3447）；全仓 16 域编译通过。
+Top12 复检：ReplShell 83 / Theme 71 / AppDataPaths 58 / CommandLineOptions 42 / SystemPromptProviderOptions 33 / CurrentSettings 29 / AggregatedInsightData 28 / ChatStreamEvent 26 / EngineServiceContext 26 / QueryMiddlewareContext 26 / BridgeMain 26 / QueryStreamChunk 25 —— 除 ReplShell（协作者对象）外均为 Record/ConfigLike/DTO，按规则不再计数治理。

@@ -90,11 +90,27 @@ restore-keys: |
 
 **为什么首跑还有 18s / 60s 的 post**：`build` job 在 ubuntu，写的是 `nuget-v2-Linux-*`；Windows 侧另有一个 key。第一个结束的 Windows job（`Unit - gui-host`）承担了那次写入，花了 60s，其余 Windows job 才降到 11~18s。这说明**写入成本是 per-OS 一份、per-key 一次**，不是 per-job 一次——这正是"缓存命中有多值钱"的另一面。
 
+### 顺带修掉的一个回归：缓存命中路径上的 E2E 断链
+
+本 PR 的第二轮 run（只加了 docs 提交）E2E 全红，40+ 用例挂在
+`DualRoleConversationRunner.ResolveExeFromArtifactsBin("jcc.exe")`。原因与缓存 key 无关，但**只有缓存命中时才会发生**：
+
+`component-pkgs` 缓存的 path 从来不含 `artifacts/bin/JoinCode`（尽管它的名字就叫 "Component NuGet Packages + **E2E Exes**"）。改动前看不出来——E2E 测试工程直接 `ProjectReference` CLI 宿主，编译时 `jcc.exe` 会顺带落进测试输出目录。ADR 0189 把引用面换成 Engine 后，jcc 改由 `CopyJccHostOutput` 从 `artifacts/bin/JoinCode` 同步，于是：
+
+| PR 类型 | 组件缓存 | Build | `artifacts/bin/JoinCode` | E2E |
+|---|---|---|---|---|
+| 改源码 | miss | 全编 103s | 存在 | 绿 |
+| **只改文档** | **命中** | **整个 skip** | **不存在** | **全红** |
+
+修复三件事：cache path 补齐 `JoinCode` / `Hub`（与 `Upload E2E Exes` 的 6 个目录对齐）；key 升 `component-pkgs-v2-`（path 变了 key 不变时，旧缓存内容不含新目录却仍会命中）；新增 `Assert E2E exes are complete` 断言，让这类缺失在 build 阶段就失败，而不是 5 分钟后在 E2E 里表现为「找不到 exe」。
+
+**教训（比这个 bug 本身更重要）**：缓存命中与未命中是**两条不同的执行路径**。ADR 0189 当时验证的是未命中路径（本地全量打包 + packed 编译），命中路径从未被走过，所以断链一直到「只改文档的 PR」才暴露。凡改动 `if: cache-hit` 控制的分支，两条路径都必须各跑一次。
+
 ### 待验证的稳态
 
 key 已写好，下一个不碰 `Directory.Build.*` / `global.json` / `nuget.config` 的 PR 应当是命中态：预期 `Post Run setup-test-env` 全部回到 2~5s，墙钟 ~290s 量级（354s 减去 gui-host 那 60s 与其余 post 的十几秒）。若第二次 run 仍出现 >20s 的 post，说明还有没识别出来的 key 抖动源。
 
-
+## 未做（已知上限）
 
 即便 key 稳定，**一旦真的 miss，仍然是 20 个 job 各上传一次**。彻底做法是把读与写拆开：
 

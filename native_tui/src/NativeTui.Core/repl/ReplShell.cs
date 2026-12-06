@@ -763,6 +763,7 @@ public sealed partial class ReplShell
                 isWindows: OperatingSystem.IsWindows(),
                 wtSession: Environment.GetEnvironmentVariable("WT_SESSION"));
         _driver = new ReplBridgeDriver(_collab.View, _collab.Spinner, _banner, BeginPermissionRequest, codeHighlighter, _collab.TokenUsage, _sizeSource, streamingProjector, issueOwnerRepo, shellTimeoutSeconds, allowStreamingText: streamingAllowed);
+        _mouse = new MouseController(this);
     }
 
     /// <summary>TASK078 — 引擎就绪后注入真实服务（后台预热完成时调用）。

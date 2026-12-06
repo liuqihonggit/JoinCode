@@ -1,8 +1,17 @@
 namespace NativeTui.Core.Repl;
 
-/// <summary>ReplShell — 鼠标事件与选区渲染（partial）。</summary>
+/// <summary>ReplShell — 鼠标事件与选区渲染（partial；行为已迁入 MouseController）。</summary>
 public sealed partial class ReplShell
 {
+    private readonly MouseController _mouse;
+
+    public void HandleMouseEvent(MouseEvent evt) => _mouse.HandleMouseEvent(evt);
+
+    private void ApplySelectionHighlight(Screen screen, SelectionState selection) => _mouse.ApplySelectionHighlight(screen, selection);
+
+    /// <summary>鼠标事件与选区行为 — 从 ReplShell 迁出的独立控制器（持有宿主引用访问共享状态）。</summary>
+    private sealed class MouseController(ReplShell host)
+    {
     /// <summary>鼠标事件路由（TASK066 C5+C6 连线 — HandleKeyPress 顶部拦截后的唯一分派面）：
     /// <list type="bullet">
     /// <item><b>模态互斥</b>：权限/命令对话框/模型选择器/三对话框（导出/快速打开/全局搜索）/
@@ -12,14 +21,14 @@ public sealed partial class ReplShell
     /// 路由 ScrollBox 行滚动），其余鼠标吞掉（全屏模态选区交互不在 C6 范围 — 基准 transcript
     /// 为 ink 屏级选区，w2 选区高亮渲染未接线，先吞后扩展）。</item>
     /// <item><b>滚轮（C5 + P3 ramp）</b>：WheelUp/WheelDown → 滚动区行滚动（ScrollIfViewport —
-    /// 步长经 _wheelSpeed 加速度 ramp：40ms 窗内连发乘数 +0.3 递增 cap max(6, base×2)、
+    /// 步长经 host._wheelSpeed 加速度 ramp：40ms 窗内连发乘数 +0.3 递增 cap max(6, base×2)、
     /// 首事件/超窗回 base（基准 computeWheelStep :255-265）；inline 模式终端原生回看 no-op
     /// 先例）+ 清选区（基准 scroll:lineUp/lineDown 先 clearSelection —
     /// ScrollKeybindingHandler.tsx:468/480，内容滚动后屏幕坐标选区错位）；WheelLeft/Right no-op
     ///（无横向滚动面）。</item>
-    /// <item><b>选区交互（C6 前半）</b>：Press/Drag/Release → _inputState.Selection.HandleMouse
-    ///（SelectionScreen 投影自 _screenBuffers.Front 前缓冲）+ Release 后选中即复制（CopySelectionIfSettled）。</item>
-    /// <item><b>命中分派（C2 消费）</b>：无修饰左键 Press → _collab.View.HitTests.HitTest 查询本帧标注 —
+    /// <item><b>选区交互（C6 前半）</b>：Press/Drag/Release → host._inputState.Selection.HandleMouse
+    ///（SelectionScreen 投影自 host._screenBuffers.Front 前缓冲）+ Release 后选中即复制（CopySelectionIfSettled）。</item>
+    /// <item><b>命中分派（C2 消费）</b>：无修饰左键 Press → host._collab.View.HitTests.HitTest 查询本帧标注 —
     /// 后台任务面板行命中 → 选中该行 + 单击直查（基准 CoordinatorAgentStatus.tsx:73-75 行 onClick
     /// 直接 enter/exitTeammateView 单击即查看；w2 等价 = TrySelectByHitId 定位 + 详情挂载）；
     /// 面板空白命中吞（UI 区域不锚选区）；未命中/非面板域 id 回落选区链（零破坏）。</item>
@@ -27,41 +36,41 @@ public sealed partial class ReplShell
     /// 光标态互斥：基准 handleMouseEvent（App.tsx:542-679）只有 selection/hyperlink/hover 处理，
     /// 无"鼠标 Press 退出光标导航"逻辑（w2 MessageCursor 为自创特性无基准对应物）— 不做退出，
     /// 鼠标照常路由选区交互。</summary>
-    private void HandleMouseEvent(MouseEvent evt)
+    public void HandleMouseEvent(MouseEvent evt)
     {
         // 模态互斥 — 挂起期间鼠标全吞（含滚轮；链序对齐 HandleKeyPress 的模态分派序）
         // TASK109 P19 — help 面板例外：它只占 11 行却会压缩消息区，用户必须能滚轮翻看被挤掉的历史
         var isWheel = evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown;
-        if (_permission.IsPending
-            || _dialogs.CommandDialog.IsPending
-            || _dialogs.ModelPicker.IsPending
-            || _dialogs.ExportDialog is not null
-            || _dialogs.QuickOpenDialog is not null
-            || _dialogs.GlobalSearchDialog is not null
-            || _search is not null
-            || _collab.View.BackgroundTasks.IsSelectionActive
-            || _dialogs.BackgroundTaskDetailOpen
-            || (_helpOpen && !isWheel))
+        if (host._permission.IsPending
+            || host._dialogs.CommandDialog.IsPending
+            || host._dialogs.ModelPicker.IsPending
+            || host._dialogs.ExportDialog is not null
+            || host._dialogs.QuickOpenDialog is not null
+            || host._dialogs.GlobalSearchDialog is not null
+            || host._search is not null
+            || host._collab.View.BackgroundTasks.IsSelectionActive
+            || host._dialogs.BackgroundTaskDetailOpen
+            || (host._helpOpen && !isWheel))
         {
             return;
         }
 
         // transcript 特例 — 滚轮滚动 + 选区交互（Press/Drag/Release），其余鼠标吞掉
-        if (_transcript.IsActive)
+        if (host._transcript.IsActive)
         {
             if (evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown)
             {
-                _inputState.Selection.Clear();
+                host._inputState.Selection.Clear();
                 // C5 P3 — 加速度步长（基准 computeWheelStep :255-265 — 窗内连发 ramp/超窗回 base）；
                 // E 收尾 — 方向参数（翻转挂起/弹跳判定/真翻转重置 — 基准 computeWheelStep :177-217）
                 var down = evt.Kind == MouseKind.WheelDown;
-                var step = _wheelSpeed.OnWheelEvent(down);
-                _transcript.ScrollBy(down ? step : -step);
+                var step = host._wheelSpeed.OnWheelEvent(down);
+                host._transcript.ScrollBy(down ? step : -step);
             }
             else if (evt.Kind is MouseKind.Press or MouseKind.Drag or MouseKind.Release)
             {
-                // 第二屏选区交互 — transcript 全屏渲染坐标与 _screenBuffers.Back 一致，无需 inline 转换
-                _inputState.Selection.HandleMouse(evt, BuildSelectionScreen());
+                // 第二屏选区交互 — transcript 全屏渲染坐标与 host._screenBuffers.Back 一致，无需 inline 转换
+                host._inputState.Selection.HandleMouse(evt, BuildSelectionScreen());
                 if (evt.Kind == MouseKind.Release)
                 {
                     CopySelectionIfSettled();
@@ -76,17 +85,17 @@ public sealed partial class ReplShell
         // 开关 JCC_NO_HOVER — 设置时禁用 hover 高亮；JCC_NO_MOUSE_TRACKING 隐式禁用（无 Move 事件）
         if (TuiDisplayFlags.HoverHighlightEnabled
             && evt.Kind == MouseKind.Move
-            && _collab.View.Messages.Items.OfType<PromptContextItem>().Any())
+            && host._collab.View.Messages.Items.OfType<PromptContextItem>().Any())
         {
             var screenRow = evt.Row;
-            if (_renderState.Inline && _collab.ViewportProbe is { } probe)
+            if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
             {
-                var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
+                var viewportOffset = probe.QueryViewportOffset(host._renderState.Cursor.Row);
                 screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
             }
 
-            var hitId = _collab.View.HitTests.HitTest(screenRow, evt.Col);
-            foreach (var promptItem in _collab.View.Messages.Items.OfType<PromptContextItem>())
+            var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
+            foreach (var promptItem in host._collab.View.Messages.Items.OfType<PromptContextItem>())
             {
                 promptItem.IsHovered = PromptContextItem.IsPromptHit(hitId) && promptItem.HitTestId == hitId;
             }
@@ -117,12 +126,12 @@ public sealed partial class ReplShell
                 // 坐标选区错位）；inline 模式终端原生回看 no-op（ScrollIfViewport 先例）；
                 // 步长 = 加速度 ramp（C5 P3 — 基准 computeWheelStep :255-265）；
                 // E 收尾 — 方向参数 false（翻转挂起/弹跳判定 — 基准 computeWheelStep :177-217）
-                _inputState.Selection.Clear();
-                ScrollMain(-_wheelSpeed.OnWheelEvent(down: false));
+                host._inputState.Selection.Clear();
+                host.ScrollMain(-host._wheelSpeed.OnWheelEvent(down: false));
                 return;
             case MouseKind.WheelDown:
-                _inputState.Selection.Clear();
-                ScrollMain(_wheelSpeed.OnWheelEvent(down: true));
+                host._inputState.Selection.Clear();
+                host.ScrollMain(host._wheelSpeed.OnWheelEvent(down: true));
                 return;
             case MouseKind.WheelLeft or MouseKind.WheelRight:
                 // 无横向滚动面 — no-op（w2 滚动区仅纵向；基准同样未消费横向滚轮）
@@ -132,12 +141,12 @@ public sealed partial class ReplShell
                 // TASK077 — inline 模式 SGR 鼠标坐标是终端视口坐标，选区高亮用 Screen 内容坐标，
                 // 用 TerminalViewportProbe 转换（与 TryDispatchHitTestClick 同一转换路径）
                 var selectionEvt = evt;
-                if (_renderState.Inline && _collab.ViewportProbe is { } probe)
+                if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
                 {
-                    var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
+                    var viewportOffset = probe.QueryViewportOffset(host._renderState.Cursor.Row);
                     selectionEvt = evt with { Row = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset) };
                 }
-                _inputState.Selection.HandleMouse(selectionEvt, BuildSelectionScreen());
+                host._inputState.Selection.HandleMouse(selectionEvt, BuildSelectionScreen());
                 if (evt.Kind == MouseKind.Release)
                 {
                     CopySelectionIfSettled();
@@ -161,13 +170,13 @@ public sealed partial class ReplShell
     private bool TryDispatchHitTestClick(MouseEvent evt)
     {
         var screenRow = evt.Row;
-        if (_renderState.Inline && _collab.ViewportProbe is { } probe)
+        if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
         {
-            var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
+            var viewportOffset = probe.QueryViewportOffset(host._renderState.Cursor.Row);
             screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
         }
 
-        var hitId = _collab.View.HitTests.HitTest(screenRow, evt.Col);
+        var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
         if (hitId is null)
         {
             return false;
@@ -176,7 +185,7 @@ public sealed partial class ReplShell
         // TASK079 用户指令 — 工具结果行点击原地展开/收起（查看 AI 用 read/edit 看了什么）
         if (hitId.StartsWith("tool-result:", StringComparison.Ordinal))
         {
-            if (_collab.View.Messages.Items.FirstOrDefault(i => i.HitTestId == hitId) is ToolResultItem result)
+            if (host._collab.View.Messages.Items.FirstOrDefault(i => i.HitTestId == hitId) is ToolResultItem result)
             {
                 result.ToggleExpand();
             }
@@ -188,7 +197,7 @@ public sealed partial class ReplShell
         // 开关 JCC_NO_CLICK_EXPAND — 设置时禁用点击展开（仅保留 /prompt / ctrl+o 键盘入口）
         if (TuiDisplayFlags.ClickExpandEnabled && PromptContextItem.IsPromptHit(hitId))
         {
-            TogglePromptContext(_collab.View.Messages.Items.OfType<PromptContextItem>()
+            host.TogglePromptContext(host._collab.View.Messages.Items.OfType<PromptContextItem>()
                 .FirstOrDefault(i => i.HitTestId == hitId));
             return true;
         }
@@ -202,23 +211,23 @@ public sealed partial class ReplShell
 
         // 行级命中 — 选中该行（终态行可选：基准 AgentLine 任意状态 onClick 均可查看，
         // CoordinatorAgentStatus.tsx:74）+ 单击直查（等价键位 Enter 查看路径）
-        if (_collab.View.BackgroundTasks.TrySelectByHitId(hitId))
+        if (host._collab.View.BackgroundTasks.TrySelectByHitId(hitId))
         {
-            ShowSelectedBackgroundTask();
+            host.ShowSelectedBackgroundTask();
             return true;
         }
 
         return false;
     }
 
-    /// <summary>选区屏幕投影（TASK066 C6 — SelectionScreen 从 _screenBuffers.Front 前缓冲逐 cell
+    /// <summary>选区屏幕投影（TASK066 C6 — SelectionScreen 从 host._screenBuffers.Front 前缓冲逐 cell
     /// 读，快照语义：每次交互传入当时的屏幕状态）：LineAt 供词/行粒度扫描（Blank 投影空格、
     /// SpacerTail 投影空格），CellAt 供文本提取（按 cell 跳过宽字符占位 — CJK 复制不再插入
-    /// 空格，列号始终是 cell 网格坐标）；_screenBuffers.Front 未就绪（null / _renderState.FrontValid=false
+    /// 空格，列号始终是 cell 网格坐标）；host._screenBuffers.Front 未就绪（null / host._renderState.FrontValid=false
     /// 渲染前）返回空投影（尺寸 0 — 交互 no-op 化，防 NRE 防选中陈旧帧内容）。</summary>
     private SelectionScreen BuildSelectionScreen()
     {
-        if (_screenBuffers.Front is not { } front || !_renderState.FrontValid)
+        if (host._screenBuffers.Front is not { } front || !host._renderState.FrontValid)
         {
             return new SelectionScreen(static _ => ReadOnlySpan<char>.Empty, 0, 0);
         }
@@ -227,9 +236,9 @@ public sealed partial class ReplShell
     }
 
     /// <summary>选区高亮叠加（TASK066 C6 补全 — SelectionState.Bounds 投影到 Screen cell 网格做反色）。
-    /// 在 _collab.View.Render 之后、差分上屏之前调用 — 选区几何与 cell 内容都齐备，反色自动 diff 出屏。
-    /// 选区坐标为屏幕网格坐标（0-based），与 _screenBuffers.Back cell 索引直接对应；Bounds 已 NormalizeBounds（Start ≤ End，End inclusive）。</summary>
-    private void ApplySelectionHighlight(Screen screen, SelectionState selection)
+    /// 在 host._collab.View.Render 之后、差分上屏之前调用 — 选区几何与 cell 内容都齐备，反色自动 diff 出屏。
+    /// 选区坐标为屏幕网格坐标（0-based），与 host._screenBuffers.Back cell 索引直接对应；Bounds 已 NormalizeBounds（Start ≤ End，End inclusive）。</summary>
+    public void ApplySelectionHighlight(Screen screen, SelectionState selection)
     {
         if (selection.Bounds is not { } bounds)
         {
@@ -261,7 +270,7 @@ public sealed partial class ReplShell
     /// SelectionScreen.LineAt 约定；鼠标事件低频，逐行分配可接受）。</summary>
     private ReadOnlySpan<char> FrontLineAt(int row)
     {
-        if (_screenBuffers.Front is not { } front || row < 0 || row >= front.Rows)
+        if (host._screenBuffers.Front is not { } front || row < 0 || row >= front.Rows)
         {
             return ReadOnlySpan<char>.Empty;
         }
@@ -281,7 +290,7 @@ public sealed partial class ReplShell
     /// 补充平面 scalar 返回 <c>'\0'</c>（提取时跳过）；Blank 返回空格；越界返回 <c>'\0'</c>。</summary>
     private char FrontCellCharAt(int row, int col)
     {
-        if (_screenBuffers.Front is not { } front || row < 0 || row >= front.Rows || col < 0 || col >= front.Cols)
+        if (host._screenBuffers.Front is not { } front || row < 0 || row >= front.Rows || col < 0 || col >= front.Cols)
         {
             return '\0';
         }
@@ -300,7 +309,7 @@ public sealed partial class ReplShell
     /// 词粒度扫描据此把占位 cell 并入前导宽字符 run，CJK 双击不再被占位空格断词）。</summary>
     private bool FrontCellContinuationAt(int row, int col)
     {
-        if (_screenBuffers.Front is not { } front || row < 0 || row >= front.Rows || col < 0 || col >= front.Cols)
+        if (host._screenBuffers.Front is not { } front || row < 0 || row >= front.Rows || col < 0 || col >= front.Cols)
         {
             return false;
         }
@@ -315,17 +324,18 @@ public sealed partial class ReplShell
     /// 保留不清（copySelectionNoClear — 高亮留观）；委托 null = 复制能力降级无操作）。</summary>
     private void CopySelectionIfSettled()
     {
-        if (_callbacks.CopySelection is null || !_inputState.Selection.HasSelection)
+        if (host._callbacks.CopySelection is null || !host._inputState.Selection.HasSelection)
         {
             return;
         }
 
-        var text = _inputState.Selection.GetSelectedText(BuildSelectionScreen());
+        var text = host._inputState.Selection.GetSelectedText(BuildSelectionScreen());
         if (string.IsNullOrWhiteSpace(text))
         {
             return;
         }
 
-        _callbacks.CopySelection(text);
+        host._callbacks.CopySelection(text);
+    }
     }
 }

@@ -168,4 +168,6 @@ global using TerminalHelper = JoinCode.Cli.TerminalHelper;
 global using ToolCacheManager = McpToolRegistry.ToolCacheManager;
 global using TranscriptEntry = JoinCode.Abstractions.LLM.Chat.TranscriptEntry;
 global using Structura.Collections;
+global using NativeTui.Core;
+global using NativeTui.Core.Grid;
 global using YamlDotNet.RepresentationModel;

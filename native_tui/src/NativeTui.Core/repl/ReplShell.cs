@@ -344,33 +344,30 @@ public sealed partial class ReplShell
     {
         _inputMode = mode;
         _view.InputMode = mode;
-        _shellSuggestions = null;
-        _shellSuggestionIndex = 0;
+        _shellState.Items = null;
+        _shellState.Index = 0;
     }
 
     /// <summary>@ 文件补全数据层（S10 接线 — 构造注入工作区根；null = 禁用降级无建议）。</summary>
     private readonly AtFileSuggester? _atFileSuggester;
 
     /// <summary>@ 文件补全当前建议投影（CommandSuggestion 形态喂 SuggestionBox 渲染 — label=相对路径；
-    /// null = 未激活。选中索引复用 _suggester 通道变量 _atSuggestionIndex）。</summary>
-    private IReadOnlyList<CommandSuggestion>? _atSuggestions;
+    /// null = 未激活。选中索引复用 _suggester 通道变量 _atState.Index）。</summary>
+    private readonly SuggestionState<CommandSuggestion> _atState = new();
 
     /// <summary>@ 文件补全选中索引（SuggestionBox 导航）。</summary>
-    private int _atSuggestionIndex;
 
     /// <summary>@ 文件补全抑制 token（Esc 关闭后同一 token 不再建议 — 对齐 SlashSuggester.Dismiss 抑制语义）。</summary>
-    private string _atSuppressedToken = string.Empty;
 
     /// <summary>shell 命令补全器（TASK074 D3 — 对齐基准 useTypeahead getShellCompletions 分支：
     /// bash mode 下从 PATH 扫描可执行文件按前缀过滤）。会话级快照（构造时扫描 PATH 缓存）。</summary>
     private readonly ShellCompleter _shellCompleter;
 
     /// <summary>shell 命令补全当前建议投影（CommandSuggestion 形态喂 SuggestionBox 渲染；
-    /// null = 未激活。选中索引复用 _shellSuggestionIndex）。</summary>
-    private IReadOnlyList<CommandSuggestion>? _shellSuggestions;
+    /// null = 未激活。选中索引复用 _shellState.Index）。</summary>
+    private readonly SuggestionState<CommandSuggestion> _shellState = new();
 
     /// <summary>shell 命令补全选中索引（SuggestionBox 导航）。</summary>
-    private int _shellSuggestionIndex;
 
     /// <summary>动态通知队列（S4 产出 — footer 行 2 右侧渲染源；帧拍 Tick 推进到期/出队，
     /// 种子 effort 提示经 Enqueue 一次性入队保留首屏语义）。</summary>
@@ -638,8 +635,7 @@ public sealed partial class ReplShell
     /// <summary>kitty 键盘协议启用（TASK151 — WT 物理 ctrl+shift 快捷键消歧义；Run 开启、WriteExit 对称关闭）。</summary>
     private readonly bool _kittyKeyboard;
 
-    private Screen? _front;
-    private Screen? _back;
+    private readonly ScreenBuffers _screenBuffers = new();
     private bool _frontValid;
 
     /// <summary>强制全量重绘标记（S6 任务 8 — ctrl+l 清 Screen 下一帧全量重绘；消费后复位）。</summary>
@@ -678,7 +674,6 @@ public sealed partial class ReplShell
 
     /// <summary>强制重绘空白前置帧（零尺寸屏 — InlineComposer 判 prev.Cols ≠ next.Cols 走
     /// FullReset 路径：2J+3J+光标归位 绝对锚定整帧重绘；缓存复用零分配）。</summary>
-    private Screen? _blankPrev;
     private long _animTimeMs;
     private volatile bool _running = true;
 
@@ -689,7 +684,6 @@ public sealed partial class ReplShell
     private CursorPos _cursor;
 
     /// <summary>inline 模式尺寸重建后的旧帧（跨尺寸 diff：增长走 append、宽度变走 fullReset）。</summary>
-    private Screen? _prevOverride;
 
     /// <summary>创建外壳 — engine=引擎交互面；banner=启动横幅（首项）；output=渲染 writer；
     /// inline=渲染模式（默认主屏 log-update）；seedMessages=种子消息（banner 之后、spinner 之前）；
@@ -965,16 +959,16 @@ public sealed partial class ReplShell
     internal SlashSuggester? Suggester => _suggester;
 
     /// <summary>@ 文件补全当前建议（S10 接线 — 测试断言面；null = 未激活）。</summary>
-    internal IReadOnlyList<CommandSuggestion>? AtSuggestions => _atSuggestions;
+    internal IReadOnlyList<CommandSuggestion>? AtSuggestions => _atState.Items;
 
     /// <summary>@ 文件补全选中索引（测试断言面）。</summary>
-    internal int AtSuggestionIndex => _atSuggestionIndex;
+    internal int AtSuggestionIndex => _atState.Index;
 
     /// <summary>shell 命令补全当前建议（TASK074 D3 — 测试断言面；null = 未激活）。</summary>
-    internal IReadOnlyList<CommandSuggestion>? ShellSuggestions => _shellSuggestions;
+    internal IReadOnlyList<CommandSuggestion>? ShellSuggestions => _shellState.Items;
 
     /// <summary>shell 命令补全选中索引（测试断言面）。</summary>
-    internal int ShellSuggestionIndex => _shellSuggestionIndex;
+    internal int ShellSuggestionIndex => _shellState.Index;
 
     /// <summary>命令使用记忆（S10 接线 — 测试断言面：RecordUse 记账验证）。</summary>
     internal CommandUsageMemory CommandUsage => _commandUsage;
@@ -2548,7 +2542,7 @@ public sealed partial class ReplShell
     /// <summary>终端光标落到输入文本行（视口模式 — 0 基 Rows-2 → 1 基 Rows-1），列随编辑偏移。</summary>
     private void PositionCursor()
     {
-        if (_back is not { } back)
+        if (_screenBuffers.Back is not { } back)
         {
             return;
         }
@@ -2584,7 +2578,7 @@ public sealed partial class ReplShell
     internal void ForceFullRepaint()
     {
         _frontValid = false;
-        _prevOverride = null;
+        _screenBuffers.PrevOverride = null;
         _forceFullReset = true;
     }
 

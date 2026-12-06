@@ -18,7 +18,7 @@ public sealed partial class ReplShell
     /// ScrollKeybindingHandler.tsx:468/480，内容滚动后屏幕坐标选区错位）；WheelLeft/Right no-op
     ///（无横向滚动面）。</item>
     /// <item><b>选区交互（C6 前半）</b>：Press/Drag/Release → _selection.HandleMouse
-    ///（SelectionScreen 投影自 _front 前缓冲）+ Release 后选中即复制（CopySelectionIfSettled）。</item>
+    ///（SelectionScreen 投影自 _screenBuffers.Front 前缓冲）+ Release 后选中即复制（CopySelectionIfSettled）。</item>
     /// <item><b>命中分派（C2 消费）</b>：无修饰左键 Press → _view.HitTests.HitTest 查询本帧标注 —
     /// 后台任务面板行命中 → 选中该行 + 单击直查（基准 CoordinatorAgentStatus.tsx:73-75 行 onClick
     /// 直接 enter/exitTeammateView 单击即查看；w2 等价 = TrySelectByHitId 定位 + 详情挂载）；
@@ -60,7 +60,7 @@ public sealed partial class ReplShell
             }
             else if (evt.Kind is MouseKind.Press or MouseKind.Drag or MouseKind.Release)
             {
-                // 第二屏选区交互 — transcript 全屏渲染坐标与 _back 一致，无需 inline 转换
+                // 第二屏选区交互 — transcript 全屏渲染坐标与 _screenBuffers.Back 一致，无需 inline 转换
                 _selection.HandleMouse(evt, BuildSelectionScreen());
                 if (evt.Kind == MouseKind.Release)
                 {
@@ -211,14 +211,14 @@ public sealed partial class ReplShell
         return false;
     }
 
-    /// <summary>选区屏幕投影（TASK066 C6 — SelectionScreen 从 _front 前缓冲逐 cell
+    /// <summary>选区屏幕投影（TASK066 C6 — SelectionScreen 从 _screenBuffers.Front 前缓冲逐 cell
     /// 读，快照语义：每次交互传入当时的屏幕状态）：LineAt 供词/行粒度扫描（Blank 投影空格、
     /// SpacerTail 投影空格），CellAt 供文本提取（按 cell 跳过宽字符占位 — CJK 复制不再插入
-    /// 空格，列号始终是 cell 网格坐标）；_front 未就绪（null / _frontValid=false
+    /// 空格，列号始终是 cell 网格坐标）；_screenBuffers.Front 未就绪（null / _frontValid=false
     /// 渲染前）返回空投影（尺寸 0 — 交互 no-op 化，防 NRE 防选中陈旧帧内容）。</summary>
     private SelectionScreen BuildSelectionScreen()
     {
-        if (_front is not { } front || !_frontValid)
+        if (_screenBuffers.Front is not { } front || !_frontValid)
         {
             return new SelectionScreen(static _ => ReadOnlySpan<char>.Empty, 0, 0);
         }
@@ -228,7 +228,7 @@ public sealed partial class ReplShell
 
     /// <summary>选区高亮叠加（TASK066 C6 补全 — SelectionState.Bounds 投影到 Screen cell 网格做反色）。
     /// 在 _view.Render 之后、差分上屏之前调用 — 选区几何与 cell 内容都齐备，反色自动 diff 出屏。
-    /// 选区坐标为屏幕网格坐标（0-based），与 _back cell 索引直接对应；Bounds 已 NormalizeBounds（Start ≤ End，End inclusive）。</summary>
+    /// 选区坐标为屏幕网格坐标（0-based），与 _screenBuffers.Back cell 索引直接对应；Bounds 已 NormalizeBounds（Start ≤ End，End inclusive）。</summary>
     private void ApplySelectionHighlight(Screen screen, SelectionState selection)
     {
         if (selection.Bounds is not { } bounds)
@@ -261,7 +261,7 @@ public sealed partial class ReplShell
     /// SelectionScreen.LineAt 约定；鼠标事件低频，逐行分配可接受）。</summary>
     private ReadOnlySpan<char> FrontLineAt(int row)
     {
-        if (_front is not { } front || row < 0 || row >= front.Rows)
+        if (_screenBuffers.Front is not { } front || row < 0 || row >= front.Rows)
         {
             return ReadOnlySpan<char>.Empty;
         }
@@ -281,7 +281,7 @@ public sealed partial class ReplShell
     /// 补充平面 scalar 返回 <c>'\0'</c>（提取时跳过）；Blank 返回空格；越界返回 <c>'\0'</c>。</summary>
     private char FrontCellCharAt(int row, int col)
     {
-        if (_front is not { } front || row < 0 || row >= front.Rows || col < 0 || col >= front.Cols)
+        if (_screenBuffers.Front is not { } front || row < 0 || row >= front.Rows || col < 0 || col >= front.Cols)
         {
             return '\0';
         }
@@ -300,7 +300,7 @@ public sealed partial class ReplShell
     /// 词粒度扫描据此把占位 cell 并入前导宽字符 run，CJK 双击不再被占位空格断词）。</summary>
     private bool FrontCellContinuationAt(int row, int col)
     {
-        if (_front is not { } front || row < 0 || row >= front.Rows || col < 0 || col >= front.Cols)
+        if (_screenBuffers.Front is not { } front || row < 0 || row >= front.Rows || col < 0 || col >= front.Cols)
         {
             return false;
         }

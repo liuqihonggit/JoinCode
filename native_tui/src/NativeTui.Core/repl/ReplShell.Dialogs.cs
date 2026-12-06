@@ -496,8 +496,8 @@ public sealed partial class ReplShell
     /// 对话框接受插入后输入文本变化，旧建议投影与实际 token 脱节 — 统一Dismiss 归零）。</summary>
     private void DismissSuggestionsForDialog()
     {
-        _atSuggestions = null;
-        _atSuggestionIndex = 0;
+        _atState.Items = null;
+        _atState.Index = 0;
         _suggester?.Dismiss();
     }
 

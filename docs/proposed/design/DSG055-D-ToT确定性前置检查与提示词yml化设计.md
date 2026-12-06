@@ -583,7 +583,7 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 |------|------|---------|------|
 | 已有实现任务 → S3 追问 | `jcc -p "实现 D-ToT 确定性前置检查状态机"` | `[DTOT-ENTER]`→`[DTOT-S1] git=1, docs=7, is_new_task=False`→`[DTOT-S2] 完成度=Fully: git grep ... 23/4`→`[DTOT-S3]`；stdout 输出三问+证据；`Total: 596ms`；exe 退出码 0，模型未被调用 | ✅ |
 | 快照落盘 | 同上 | `.xxx\dtot-state\dtot_{sessionId}.json` 存在，含 `facts.task_description/completion_verdict` 与三条 probe evidence，`s3Turns=1` | ✅ |
-| 全新任务 → 放行 | `jcc --input-format stream-json` 输入 `实现量子纠缠缓存模块Zx9` | `[DTOT-S1] 0/0/0, is_new_task=True`→`[DTOT-ECHO] 信息充分=True`→`[DTOT-S5]`→`[DTOT-PASS]`→下游 LLM 401（假 key）；无快照写入 | ✅ |
+| 全新任务 → 放行 | `jcc --input-format stream-json` 输入 `实现火星土壤光谱分析模块Qw7Xz9`（仓库中不存在的随机任务名；原记录的「量子纠缠缓存模块Zx9」会被本文档自身命中导致 docs=1 误判） | `[DTOT-S1] 0/0/0, is_new_task=True`→`[DTOT-ECHO] 信息充分=True`→`[DTOT-S5]`→`[DTOT-PASS]`→下游 LLM 401（假 key）；Pass 分支持久化快照（currentNodeId=dtot.dispatch，s3Turns=0） | ✅ |
 | 跨轮 resume + purpose 真短路 | 同一进程两行 NDJSON：任务 + `1` | 第二轮 `[DTOT-RESUME] 命中 S3 快照`→`[DTOT-S5] intent=purpose`→`[DTOT-SHORT-CIRCUIT]`；`result.duration_api_ms=5`（未调用模型），stdout 为确定性回显 | ✅ |
 | 开关关闭 | `JCC_DTOT=0 jcc -p ...` | 仅 `[DTOT-ENTER] 开关关闭（JCC_DTOT=0）→ 放行`，直接走下游客栈 | ✅ |
 

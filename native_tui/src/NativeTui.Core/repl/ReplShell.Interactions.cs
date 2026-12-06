@@ -50,7 +50,7 @@ public sealed partial class ReplShell
         if (_transcript.IsActive)
         {
             _suggester?.Dismiss();
-            _atSuggestions = null;
+            _atState.Items = null;
         }
 
         SyncAlternateScreen(wasActive);
@@ -94,7 +94,7 @@ public sealed partial class ReplShell
                 _output.Write(Sgr.Reset + Csi.EraseScreen() + Csi.EraseSavedLines() + Csi.CursorPosition(1, 1));
 
                 _frontValid = false;
-                _prevOverride = null;
+                _screenBuffers.PrevOverride = null;
                 _cursor = new CursorPos(Col: 0, Row: 0);
             }
 
@@ -656,23 +656,23 @@ public sealed partial class ReplShell
     private bool HandleSuggestionKey(KeyPress key)
     {
         // TASK074 D3 — shell 命令补全激活态（bash mode 下；斜杠/@ 建议互斥为空不可达）
-        if (_shellSuggestions is { Count: > 0 } && _suggester is not { IsActive: true } && _atSuggestions is null)
+        if (_shellState.Items is { Count: > 0 } && _suggester is not { IsActive: true } && _atState.Items is null)
         {
             switch (key.Kind)
             {
                 case KeyKind.UpArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    _shellSuggestionIndex = (_shellSuggestionIndex - 1 + _shellSuggestions.Count) % _shellSuggestions.Count;
+                    _shellState.Index = (_shellState.Index - 1 + _shellState.Items.Count) % _shellState.Items.Count;
                     return true;
                 case KeyKind.DownArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    _shellSuggestionIndex = (_shellSuggestionIndex + 1) % _shellSuggestions.Count;
+                    _shellState.Index = (_shellState.Index + 1) % _shellState.Items.Count;
                     return true;
                 case KeyKind.Tab:
                 case KeyKind.RightArrow when _input.CursorCol == _input.Text.Length:
                     AcceptShellSuggestion();
                     return true;
                 case KeyKind.Escape:
-                    _shellSuggestions = null;
-                    _shellSuggestionIndex = 0;
+                    _shellState.Items = null;
+                    _shellState.Index = 0;
                     return true;
                 default:
                     return false;
@@ -680,16 +680,16 @@ public sealed partial class ReplShell
         }
 
         // S10 接线 — @ 文件补全激活态（斜杠建议优先 — 其激活时 @ 投影为空不可达）
-        if (_atSuggestions is { Count: > 0 } && _suggester is not { IsActive: true })
+        if (_atState.Items is { Count: > 0 } && _suggester is not { IsActive: true })
         {
             switch (key.Kind)
             {
                 // 修饰组合不劫持（基准 match.ts:60-79 修饰符精确全等 — shift+up 落 Chat 上下文进光标导航）
                 case KeyKind.UpArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    _atSuggestionIndex = (_atSuggestionIndex - 1 + _atSuggestions.Count) % _atSuggestions.Count;
+                    _atState.Index = (_atState.Index - 1 + _atState.Items.Count) % _atState.Items.Count;
                     return true;
                 case KeyKind.DownArrow when !key.Shift && !key.Ctrl && !key.Meta:
-                    _atSuggestionIndex = (_atSuggestionIndex + 1) % _atSuggestions.Count;
+                    _atState.Index = (_atState.Index + 1) % _atState.Items.Count;
                     return true;
                 case KeyKind.Tab:
                 case KeyKind.RightArrow when _input.CursorCol == _input.Text.Length:
@@ -698,8 +698,8 @@ public sealed partial class ReplShell
                     AcceptAtSuggestion();
                     return true;
                 case KeyKind.Escape:
-                    _atSuppressedToken = CurrentAtToken(_input.Text, _input.CursorCol) ?? string.Empty;
-                    _atSuggestions = null;
+                    _atState.SuppressedToken = CurrentAtToken(_input.Text, _input.CursorCol) ?? string.Empty;
+                    _atState.Items = null;
                     return true;
                 default:
                     return false;
@@ -871,13 +871,13 @@ public sealed partial class ReplShell
     private void UpdateAtSuggestions()
     {
         var token = CurrentAtToken(_input.Text, _input.CursorCol);
-        if (token is null || token == _atSuppressedToken || _suggester is { IsActive: true } || _atFileSuggester is null)
+        if (token is null || token == _atState.SuppressedToken || _suggester is { IsActive: true } || _atFileSuggester is null)
         {
-            _atSuggestions = null;
-            _atSuggestionIndex = 0;
-            if (token is null || token != _atSuppressedToken)
+            _atState.Items = null;
+            _atState.Index = 0;
+            if (token is null || token != _atState.SuppressedToken)
             {
-                _atSuppressedToken = string.Empty;
+                _atState.SuppressedToken = string.Empty;
             }
 
             return;
@@ -886,15 +886,15 @@ public sealed partial class ReplShell
         var suggestions = _atFileSuggester.Suggest(token);
         if (suggestions.Count == 0)
         {
-            _atSuggestions = null;
-            _atSuggestionIndex = 0;
+            _atState.Items = null;
+            _atState.Index = 0;
             return;
         }
 
-        _atSuggestions = suggestions
+        _atState.Items = suggestions
             .Select(static file => new CommandSuggestion(file.RelativePath, string.Empty, [], IsHidden: false))
             .ToList();
-        _atSuggestionIndex = 0;
+        _atState.Index = 0;
     }
 
     /// <summary>shell 命令补全刷新（TASK074 D3 — 基准 useTypeahead getShellCompletions 分支）：
@@ -902,23 +902,23 @@ public sealed partial class ReplShell
     ///（互斥优先级：斜杠 > @ 文件 > shell）。</summary>
     private void UpdateShellSuggestions()
     {
-        if (_inputMode != InputMode.Bash || _suggester is { IsActive: true } || _atSuggestions is { Count: > 0 })
+        if (_inputMode != InputMode.Bash || _suggester is { IsActive: true } || _atState.Items is { Count: > 0 })
         {
-            _shellSuggestions = null;
-            _shellSuggestionIndex = 0;
+            _shellState.Items = null;
+            _shellState.Index = 0;
             return;
         }
 
         var suggestions = _shellCompleter.Complete(_input.Text);
         if (suggestions.Count == 0)
         {
-            _shellSuggestions = null;
-            _shellSuggestionIndex = 0;
+            _shellState.Items = null;
+            _shellState.Index = 0;
             return;
         }
 
-        _shellSuggestions = suggestions;
-        _shellSuggestionIndex = 0;
+        _shellState.Items = suggestions;
+        _shellState.Index = 0;
     }
 
     /// <summary>提取光标处前最近的 @token（S10 接线）— 从光标向前扫描到文本头或空白（空格/换行），
@@ -948,32 +948,32 @@ public sealed partial class ReplShell
     ///（替换后 token 已是完整路径，无继续补全语义）；建议态清空。</summary>
     private void AcceptAtSuggestion()
     {
-        if (_atSuggestions is not { Count: > 0 } || CurrentAtToken(_input.Text, _input.CursorCol) is not { } token)
+        if (_atState.Items is not { Count: > 0 } || CurrentAtToken(_input.Text, _input.CursorCol) is not { } token)
         {
             return;
         }
 
-        var selected = _atSuggestions[Math.Clamp(_atSuggestionIndex, 0, _atSuggestions.Count - 1)].Name;
+        var selected = _atState.Items[Math.Clamp(_atState.Index, 0, _atState.Items.Count - 1)].Name;
         var tokenStart = _input.CursorCol - token.Length - 1;
         var replaced = $"{_input.Text[..(tokenStart + 1)]}{selected}{_input.Text[_input.CursorCol..]}";
         _programmaticFill = true;
         _input.ReplaceAt(replaced, tokenStart + 1 + selected.Length);
-        _atSuggestions = null;
-        _atSuggestionIndex = 0;
+        _atState.Items = null;
+        _atState.Index = 0;
     }
 
     /// <summary>接受 shell 命令补全建议（TASK074 D3 — 基准 typeahead applyCommandSuggestion）：
     /// Tab/Right 接受选中建议，替换整个输入为完整命令名 + 尾随空格（进参数态），光标置末尾。</summary>
     private void AcceptShellSuggestion()
     {
-        if (_shellSuggestions is not { Count: > 0 })
+        if (_shellState.Items is not { Count: > 0 })
         {
             return;
         }
 
-        var selected = _shellSuggestions[Math.Clamp(_shellSuggestionIndex, 0, _shellSuggestions.Count - 1)].Name;
+        var selected = _shellState.Items[Math.Clamp(_shellState.Index, 0, _shellState.Items.Count - 1)].Name;
         FillInput(selected + " ", cursorToStart: false);
-        _shellSuggestions = null;
-        _shellSuggestionIndex = 0;
+        _shellState.Items = null;
+        _shellState.Index = 0;
     }
 }

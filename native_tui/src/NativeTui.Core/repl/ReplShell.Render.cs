@@ -14,7 +14,7 @@ public sealed partial class ReplShell
             _output.Write(Sgr.Reset + Csi.EraseScreen() + Csi.EraseSavedLines() + Csi.CursorPosition(1, 1));
             _output.Flush();
             _frontValid = false;
-            _prevOverride = null;
+            _screenBuffers.PrevOverride = null;
             _cursor = new CursorPos(Col: 0, Row: 0);
         }
 
@@ -32,7 +32,7 @@ public sealed partial class ReplShell
         _view.HelpOpen = _helpOpen;
         ReassertTerminalModesIfIdle();
         EnsureScreens();
-        if (_back is not { } back || _front is not { } front)
+        if (_screenBuffers.Back is not { } back || _screenBuffers.Front is not { } front)
         {
             return;
         }
@@ -70,16 +70,16 @@ public sealed partial class ReplShell
             var frameEnd = _view.Transcript is { } transcript
                 ? TranscriptRenderer.CursorPos(transcript, back.Rows)
                 : _view.InputCursorPos(back.Rows, back.Cols, _input.CursorCol);
-            var prev = _frontValid ? front : _prevOverride;
+            var prev = _frontValid ? front : _screenBuffers.PrevOverride;
             if (_forceFullReset)
             {
                 _forceFullReset = false;
-                _blankPrev ??= new Screen(0, 0, sharedStyles: _pool);
-                prev = _blankPrev;
+                _screenBuffers.BlankPrev ??= new Screen(0, 0, sharedStyles: _pool);
+                prev = _screenBuffers.BlankPrev;
             }
 
             var output = _inlineComposer.Compose(prev, back, viewportRows, _cursor, frameEnd, out _cursor);
-            _prevOverride = null;
+            _screenBuffers.PrevOverride = null;
             if (output.Length > 0)
             {
                 // S9 接线 — DEC 2026 探测结果条件包裹（不支持终端裸差分直出，对齐 FrameComposer 同一条件）
@@ -108,8 +108,8 @@ public sealed partial class ReplShell
         }
 
         _output.Flush();
-        _front = back;
-        _back = front;
+        _screenBuffers.Front = back;
+        _screenBuffers.Back = front;
         _frontValid = true;
     }
 
@@ -146,13 +146,13 @@ public sealed partial class ReplShell
             : _driver.IsBusy ? TerminalSessionStatus.Busy : TerminalSessionStatus.Idle;
 
     /// <summary>后缓冲（resize 测试断言面 — 屏尺寸/重建复用判定）。</summary>
-    internal Screen? BackBuffer => _back;
+    internal Screen? BackBuffer => _screenBuffers.Back;
 
-    /// <summary>前缓冲（渲染完成帧 — 测试断言面：RenderAndFlush 写入 _back 后交换至此）。</summary>
-    internal Screen? FrontBuffer => _front;
+    /// <summary>前缓冲（渲染完成帧 — 测试断言面：RenderAndFlush 写入 _screenBuffers.Back 后交换至此）。</summary>
+    internal Screen? FrontBuffer => _screenBuffers.Front;
 
     /// <summary>resize 跨尺寸 diff 旧帧（测试断言面 — 重建时保留旧屏供 InlineComposer append/fullReset）。</summary>
-    internal Screen? PrevOverride => _prevOverride;
+    internal Screen? PrevOverride => _screenBuffers.PrevOverride;
 
     /// <summary>同步补全建议到视图（渲染前状态投影 — EnsureScreens 屏高计算依赖建议区高度，必须先行）：
     /// 斜杠建议优先；未激活时 @ 文件建议占用建议区（S10 接线 — 投影 CommandSuggestion 形态，
@@ -166,18 +166,18 @@ public sealed partial class ReplShell
             _view.SuggestionNameColumnWidth = _suggester.NameColumnWidth;
             _view.SuggestionArgumentMode = _suggester.IsArgumentMode;
         }
-        else if (_atSuggestions is { Count: > 0 })
+        else if (_atState.Items is { Count: > 0 })
         {
-            _view.Suggestions = _atSuggestions;
-            _view.SuggestionIndex = _atSuggestionIndex;
-            _view.SuggestionNameColumnWidth = _atSuggestions.Max(static item => item.Name.Length) + 4;
+            _view.Suggestions = _atState.Items;
+            _view.SuggestionIndex = _atState.Index;
+            _view.SuggestionNameColumnWidth = _atState.Items.Max(static item => item.Name.Length) + 4;
             _view.SuggestionArgumentMode = true;
         }
-        else if (_shellSuggestions is { Count: > 0 })
+        else if (_shellState.Items is { Count: > 0 })
         {
-            _view.Suggestions = _shellSuggestions;
-            _view.SuggestionIndex = _shellSuggestionIndex;
-            _view.SuggestionNameColumnWidth = _shellSuggestions.Max(static item => item.Name.Length) + 4;
+            _view.Suggestions = _shellState.Items;
+            _view.SuggestionIndex = _shellState.Index;
+            _view.SuggestionNameColumnWidth = _shellState.Items.Max(static item => item.Name.Length) + 4;
             _view.SuggestionArgumentMode = true;
         }
         else
@@ -251,14 +251,14 @@ public sealed partial class ReplShell
                     ? Math.Max(8, rows - 1)
                     : Math.Max(8, _view.MeasureContentHeight(cols)))
             : rows;
-        if (_back is not null && cols == _back.Cols && backRows == _back.Rows)
+        if (_screenBuffers.Back is not null && cols == _screenBuffers.Back.Cols && backRows == _screenBuffers.Back.Rows)
         {
             return;
         }
 
-        _prevOverride = _inline && _frontValid ? _front : null;
-        _front = new Screen(cols, backRows, sharedStyles: _pool);
-        _back = new Screen(cols, backRows, sharedStyles: _pool);
+        _screenBuffers.PrevOverride = _inline && _frontValid ? _screenBuffers.Front : null;
+        _screenBuffers.Front = new Screen(cols, backRows, sharedStyles: _pool);
+        _screenBuffers.Back = new Screen(cols, backRows, sharedStyles: _pool);
         _frontValid = false;
     }
 

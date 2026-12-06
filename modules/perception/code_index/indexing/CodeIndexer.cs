@@ -4,31 +4,17 @@ namespace JoinCode.CodeIndex;
 /// 代码索引器 — 统一管理符号索引、调用图、依赖图、项目索引和增量更新
 /// </summary>
 public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposable {
+    private readonly CodeIndexComponents _components;
+    private readonly CodeIndexEmbeddingState _embedding = new();
+    private readonly CodeIndexAutoLoadState _autoLoad = new();
     private readonly InMemoryIndexStore _store;
     private readonly IFileSystem _fs;
-    private SymbolIndex _symbolIndex;
-    private IncrementalUpdater _updater;
-    private readonly SymbolSearcher _searcher;
-    private readonly CallGraph _callGraph;
-    private readonly DependencyGraph _dependencyGraph;
-    private readonly ProjectDependencyGraph _projectDependencyGraph;
-    private readonly ProjectIndex _projectIndex;
-    private ILanguagePlugin _plugin;
-    private Func<ILanguagePlugin> _pluginFactory;
-    private readonly GraphAnalytics _analytics;
-    private readonly IIndexStore _persistence;
-    private readonly GraphVisualization _visualization;
     private readonly ILogger<CodeIndexer>? _logger;
     private readonly IHttpClientProvider? _httpClient;
     private readonly IKvStoreLeaseFactory _factory;
-    private EmbeddingIndex? _embeddingIndex;
     private readonly CodeIndexHyperParams _hyperParams;
     private List<IIndexStore> _indexStores = [];
-    private string? _lastVectorIndexDir;
     private int _disposed;
-    private TaskCompletionSource<bool>? _autoLoadTcs;
-    private string? _autoDiscoveredWorkspaceRoot;
-    private int _embeddingInitState;
     private static readonly string AutoLoadSubDir = Path.Combine(AppDataConstants.AppDataFolder, "code-index");
 
     /// <summary>
@@ -48,20 +34,25 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         _logger = logger;
         _httpClient = httpClient;
         _hyperParams = CodeIndexHyperParams.FromEnvironment();
-        _pluginFactory = static () => new CSharpSymbolExtractor();
-        _plugin = _pluginFactory();
-        _symbolIndex = new SymbolIndex(store, fs, _plugin);
-        _updater = new IncrementalUpdater(_symbolIndex, store, fs, _pluginFactory);
-        _searcher = new SymbolSearcher(store);
-        _callGraph = new CallGraph(store);
-        _dependencyGraph = new DependencyGraph(store);
-        _projectDependencyGraph = new ProjectDependencyGraph(store);
-        _projectIndex = new ProjectIndex(store, fs, logger);
-        _analytics = new GraphAnalytics(store);
+        var pluginFactory = static () => new CSharpSymbolExtractor();
+        var plugin = pluginFactory();
+        var symbolIndex = new SymbolIndex(store, fs, plugin);
         var leaseFactory = factory ?? new InMemoryKvStoreLeaseFactory();
         _factory = leaseFactory;
-        _persistence = new GraphPersistence(store, leaseFactory);
-        _visualization = new GraphVisualization(store);
+        _components = new CodeIndexComponents {
+            PluginFactory = pluginFactory,
+            Plugin = plugin,
+            SymbolIndex = symbolIndex,
+            Updater = new IncrementalUpdater(symbolIndex, store, fs, pluginFactory),
+            Searcher = new SymbolSearcher(store),
+            CallGraph = new CallGraph(store),
+            DependencyGraph = new DependencyGraph(store),
+            ProjectDependencyGraph = new ProjectDependencyGraph(store),
+            ProjectIndex = new ProjectIndex(store, fs, logger),
+            Analytics = new GraphAnalytics(store),
+            Persistence = new GraphPersistence(store, leaseFactory),
+            Visualization = new GraphVisualization(store),
+        };
         BuildIndexStoreList();
     }
 
@@ -69,8 +60,8 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     /// 构建 _indexStores 列表 — 统一管理所有 IIndexStore 实现，供 LINQ 链式加载/保存。
     /// </summary>
     private void BuildIndexStoreList() {
-        _indexStores = [_persistence];
-        if (_embeddingIndex is not null) _indexStores.Add(_embeddingIndex);
+        _indexStores = [_components.Persistence];
+        if (_embedding.Index is not null) _indexStores.Add(_embedding.Index);
     }
 
     /// <summary>
@@ -79,10 +70,10 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     /// <para>线程安全：CAS (Interlocked.CompareExchange) 保证只初始化一次，无锁。</para>
     /// </summary>
     private void EnsureEmbeddingIndexLazy() {
-        if (Interlocked.CompareExchange(ref _embeddingInitState, 1, 0) != 0) return;
+        if (Interlocked.CompareExchange(ref _embedding.InitState, 1, 0) != 0) return;
         TryInitEmbeddingIndex(_fs, _logger);
         BuildIndexStoreList();
-        _embeddingInitState = 2;
+        _embedding.InitState = 2;
     }
 
     /// <summary>
@@ -121,7 +112,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
             IAnnSearch ann = _hyperParams.AnnType.Equals("hnsw", StringComparison.OrdinalIgnoreCase)
                 ? new HnswAnn(_hyperParams.HnswM, _hyperParams.HnswEfConstruction, _hyperParams.HnswEfSearch)
                 : new BruteForceAnn();
-            _embeddingIndex = new EmbeddingIndex(embedModel, ann, fs, embedBatchSize: _hyperParams.EmbedBatchSize);
+            _embedding.Index = new EmbeddingIndex(embedModel, ann, fs, embedBatchSize: _hyperParams.EmbedBatchSize);
             logger?.LogInformation("向量索引已自动初始化: dim={Dim}, ann={Ann}, maxSeqLen={MaxSeqLen}", embedModel.Dimensions, _hyperParams.AnnType, _hyperParams.MaxSeqLen);
         } catch (Exception ex) {
             logger?.LogWarning(ex, "向量索引自动初始化失败，语义搜索将不可用");
@@ -136,7 +127,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
 
     public async Task EnsureEmbeddingModelAsync(CancellationToken ct = default) {
         EnsureEmbeddingIndexLazy();
-        if (_embeddingIndex is not null) return;
+        if (_embedding.Index is not null) return;
         if (_httpClient is null) return;
         try {
             var downloader = new EmbeddingModelDownloader(_logger as ILogger<EmbeddingModelDownloader>);
@@ -155,10 +146,10 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     /// </summary>
     public void SetLanguagePluginFactory(Func<ILanguagePlugin> pluginFactory) {
         ArgumentNullException.ThrowIfNull(pluginFactory);
-        _pluginFactory = pluginFactory;
-        _plugin = _pluginFactory();
-        _symbolIndex = new SymbolIndex(_store, _fs, _plugin);
-        _updater = new IncrementalUpdater(_symbolIndex, _store, _fs, _pluginFactory);
+        _components.PluginFactory = pluginFactory;
+        _components.Plugin = _components.PluginFactory();
+        _components.SymbolIndex = new SymbolIndex(_store, _fs, _components.Plugin);
+        _components.Updater = new IncrementalUpdater(_components.SymbolIndex, _store, _fs, _components.PluginFactory);
     }
 
     /// <summary>
@@ -168,8 +159,8 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     /// <param name="embeddingIndex">向量嵌入索引实例。</param>
     public void SetEmbeddingIndex(EmbeddingIndex embeddingIndex) {
         ArgumentNullException.ThrowIfNull(embeddingIndex);
-        _embeddingIndex = embeddingIndex;
-        Interlocked.Exchange(ref _embeddingInitState, 2);
+        _embedding.Index = embeddingIndex;
+        Interlocked.Exchange(ref _embedding.InitState, 2);
         BuildIndexStoreList();
     }
 
@@ -186,30 +177,30 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     public async Task<IReadOnlyList<ChunkSearchResult>> SearchSemanticAsync(
         string query, int topK, CancellationToken ct, SearchOptions? options = null) {
         EnsureEmbeddingIndexLazy();
-        if (_embeddingIndex is null) return [];
-        return await _embeddingIndex.SearchAsync(query, topK, ct, options).ConfigureAwait(false);
+        if (_embedding.Index is null) return [];
+        return await _embedding.Index.SearchAsync(query, topK, ct, options).ConfigureAwait(false);
     }
 
     /// <summary>符号搜索器 — 支持模糊匹配和引用查找</summary>
-    public ISymbolSearcher Searcher => _searcher;
+    public ISymbolSearcher Searcher => _components.Searcher;
 
     /// <summary>调用图 — 查询函数调用关系</summary>
-    public ICallGraph CallGraph => _callGraph;
+    public ICallGraph CallGraph => _components.CallGraph;
 
     /// <summary>依赖图 — 查询符号间依赖关系</summary>
-    public IDependencyGraph DependencyGraph => _dependencyGraph;
+    public IDependencyGraph DependencyGraph => _components.DependencyGraph;
 
     /// <summary>项目依赖图 — 查询项目间依赖关系</summary>
-    public IProjectDependencyGraph ProjectDependencyGraph => _projectDependencyGraph;
+    public IProjectDependencyGraph ProjectDependencyGraph => _components.ProjectDependencyGraph;
 
     /// <summary>图分析器 — 提供图算法和统计</summary>
-    public IGraphAnalytics Analytics => _analytics;
+    public IGraphAnalytics Analytics => _components.Analytics;
 
     /// <summary>图持久化 — 索引的加载和保存</summary>
-    public IIndexStore Persistence => _persistence;
+    public IIndexStore Persistence => _components.Persistence;
 
     /// <summary>图可视化 — 生成图的可视化输出</summary>
-    public IGraphVisualization Visualization => _visualization;
+    public IGraphVisualization Visualization => _components.Visualization;
 
     /// <summary>
     /// 构建工作区索引 — 索引项目依赖 → 扫描 .cs 文件 → 并行读+哈希 → 并行提取符号 → 批量写入 → 删除已移除文件
@@ -289,16 +280,16 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
             var (filePath, sourceCode, hash) = filesToIndex[i];
             batch.Add(new CodeIndexBatchFile(filePath, sourceCode, hash, extractionResults[i]));
         }
-        await _symbolIndex.IndexFilesBatchAsync(batch, ct).ConfigureAwait(false);
+        await _components.SymbolIndex.IndexFilesBatchAsync(batch, ct).ConfigureAwait(false);
         phaseESw.Stop();
         updatedCount = batch.Count;
         Console.Error.WriteLine($"[code-index] Phase E 写入: {updatedCount} 文件 ({phaseESw.ElapsedMilliseconds}ms)");
         phaseSw.Restart();
 
         // Phase E2: 向量嵌入
-        if (_embeddingIndex is not null) {
+        if (_embedding.Index is not null) {
             foreach (var b in batch) {
-                await _embeddingIndex.RemoveFileAsync(b.FilePath, ct).ConfigureAwait(false);
+                await _embedding.Index.RemoveFileAsync(b.FilePath, ct).ConfigureAwait(false);
             }
             var allChunks = new List<ChunkInfo>();
             foreach (var b in batch) {
@@ -311,7 +302,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
                     chunkSize: _hyperParams.ChunkSize, overlap: _hyperParams.Overlap));
             }
             if (allChunks.Count > 0) {
-                await _embeddingIndex.IndexChunksAsync(allChunks, ct).ConfigureAwait(false);
+                await _embedding.Index.IndexChunksAsync(allChunks, ct).ConfigureAwait(false);
             }
             Console.Error.WriteLine($"[code-index] Phase E2 嵌入: {allChunks.Count} 块 ({phaseSw.ElapsedMilliseconds}ms)");
         }
@@ -321,9 +312,9 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         var phaseFSw = Stopwatch.StartNew();
         foreach (var trackedFile in trackedFiles) {
             if (!existingFiles.Contains(trackedFile)) {
-                await _symbolIndex.RemoveFileAsync(trackedFile, ct).ConfigureAwait(false);
-                if (_embeddingIndex is not null) {
-                    await _embeddingIndex.RemoveFileAsync(trackedFile, ct).ConfigureAwait(false);
+                await _components.SymbolIndex.RemoveFileAsync(trackedFile, ct).ConfigureAwait(false);
+                if (_embedding.Index is not null) {
+                    await _embedding.Index.RemoveFileAsync(trackedFile, ct).ConfigureAwait(false);
                 }
                 deletedCount++;
             }
@@ -338,10 +329,10 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         Console.Error.WriteLine($"[code-index] Phase G 失效缓存: ({phaseGSw.ElapsedMilliseconds}ms)");
 
         // Phase H: 统一持久化所有 IIndexStore — 并行保存（CLI 单次调用模式跨进程恢复）
-        _lastVectorIndexDir = Path.Combine(options.WorkspaceRoot, ".jcc", "code-index");
+        _embedding.LastVectorIndexDir = Path.Combine(options.WorkspaceRoot, ".jcc", "code-index");
         var saveTasks = _indexStores.Select(async store => {
             try {
-                await store.SaveAsync(_lastVectorIndexDir, ct).ConfigureAwait(false);
+                await store.SaveAsync(_embedding.LastVectorIndexDir, ct).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, "{Kind}索引持久化失败（内存索引仍可用）", store.Kind);
             }
@@ -357,7 +348,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
             UpdatedCount = updatedCount,
             SkippedCount = skippedCount,
             DeletedCount = deletedCount,
-            VectorChunkCount = _embeddingIndex?.ChunkCount ?? 0
+            VectorChunkCount = _embedding.Index?.ChunkCount ?? 0
         };
     }
 
@@ -369,7 +360,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         foreach (var slnFile in solutionFiles) {
             ct.ThrowIfCancellationRequested();
             try {
-                await _projectIndex.IndexSolutionAsync(slnFile, ct).ConfigureAwait(false);
+                await _components.ProjectIndex.IndexSolutionAsync(slnFile, ct).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, "CodeIndexer: 解析 solution 文件失败,跳过: {File}", slnFile);
             }
@@ -380,14 +371,14 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
             foreach (var csprojFile in csprojFiles) {
                 ct.ThrowIfCancellationRequested();
                 try {
-                    await _projectIndex.IndexProjectAsync(csprojFile, workspaceRoot, ct).ConfigureAwait(false);
+                    await _components.ProjectIndex.IndexProjectAsync(csprojFile, workspaceRoot, ct).ConfigureAwait(false);
                 } catch (Exception ex) {
                     _logger?.LogWarning(ex, "CodeIndexer: 解析项目文件失败,跳过: {File}", csprojFile);
                 }
             }
         }
 
-        _projectDependencyGraph.InvalidateCache();
+        _components.ProjectDependencyGraph.InvalidateCache();
     }
 
     private async Task<List<ExtractionResult>> ParallelExtractAllAsync(
@@ -450,12 +441,12 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
             batch.Add(new CodeIndexBatchFile(filePath, sourceCode, hash, extractionResults[i]));
         }
 
-        var symbolTask = _symbolIndex.IndexFilesBatchAsync(batch, ct);
+        var symbolTask = _components.SymbolIndex.IndexFilesBatchAsync(batch, ct);
 
         var embeddingTask = Task.Run(async () => {
-            if (_embeddingIndex is null) return;
+            if (_embedding.Index is null) return;
             foreach (var b in batch) {
-                await _embeddingIndex.RemoveFileAsync(b.FilePath, ct).ConfigureAwait(false);
+                await _embedding.Index.RemoveFileAsync(b.FilePath, ct).ConfigureAwait(false);
             }
             var allChunks = new List<ChunkInfo>();
             foreach (var b in batch) {
@@ -468,7 +459,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
                     chunkSize: _hyperParams.ChunkSize, overlap: _hyperParams.Overlap));
             }
             if (allChunks.Count > 0) {
-                await _embeddingIndex.IndexChunksAsync(allChunks, ct).ConfigureAwait(false);
+                await _embedding.Index.IndexChunksAsync(allChunks, ct).ConfigureAwait(false);
             }
         }, ct);
 
@@ -487,12 +478,12 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         EnsureEmbeddingIndexLazy();
 
-        var result = await _updater.UpdateAsync(filePath, ct).ConfigureAwait(false);
+        var result = await _components.Updater.UpdateAsync(filePath, ct).ConfigureAwait(false);
         await InvalidateGraphCachesForFileAsync(filePath, ct).ConfigureAwait(false);
 
-        if (!result.WasUpdated || _embeddingIndex is null) return;
+        if (!result.WasUpdated || _embedding.Index is null) return;
 
-        await _embeddingIndex.RemoveFileAsync(filePath, ct).ConfigureAwait(false);
+        await _embedding.Index.RemoveFileAsync(filePath, ct).ConfigureAwait(false);
 
         if (result.WasDeleted) return;
 
@@ -502,7 +493,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         if (extraction is null) return;
 
         if (extraction.Chunks.Count > 0) {
-            await _embeddingIndex.IndexChunksAsync(extraction.Chunks, ct).ConfigureAwait(false);
+            await _embedding.Index.IndexChunksAsync(extraction.Chunks, ct).ConfigureAwait(false);
         }
     }
 
@@ -521,19 +512,19 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         ArgumentNullException.ThrowIfNull(filePath);
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
-        await _symbolIndex.RemoveFileAsync(filePath, ct).ConfigureAwait(false);
+        await _components.SymbolIndex.RemoveFileAsync(filePath, ct).ConfigureAwait(false);
         InvalidateGraphCaches();
     }
 
     private void InvalidateGraphCaches() {
-        _callGraph.InvalidateCache();
-        _dependencyGraph.InvalidateCache();
-        _projectDependencyGraph.InvalidateCache();
+        _components.CallGraph.InvalidateCache();
+        _components.DependencyGraph.InvalidateCache();
+        _components.ProjectDependencyGraph.InvalidateCache();
     }
 
     private async Task InvalidateGraphCachesForFileAsync(string filePath, CancellationToken ct) {
-        await _callGraph.InvalidateCacheForFileAsync(filePath, ct).ConfigureAwait(false);
-        await _dependencyGraph.InvalidateCacheForFileAsync(filePath, ct).ConfigureAwait(false);
+        await _components.CallGraph.InvalidateCacheForFileAsync(filePath, ct).ConfigureAwait(false);
+        await _components.DependencyGraph.InvalidateCacheForFileAsync(filePath, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -543,7 +534,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     /// <returns>索引统计快照</returns>
     public async Task<IndexStats> GetStatsAsync(CancellationToken ct) {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
-        return await _symbolIndex.GetStatsAsync(ct).ConfigureAwait(false);
+        return await _components.SymbolIndex.GetStatsAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -557,7 +548,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         var sw = Stopwatch.StartNew();
 
         // Step 1: rg 式模糊匹配符号(限制候选上限,避免无限匹配)
-        var searchResult = await _searcher.SearchByPatternAsync(pattern, 100, ct).ConfigureAwait(false);
+        var searchResult = await _components.Searcher.SearchByPatternAsync(pattern, 100, ct).ConfigureAwait(false);
         var allMatched = searchResult.Items;
         var totalMatchedCount = searchResult.TotalCount;  // 真实匹配数(可能 > Items.Count,超过部分被候选上限截断)
 
@@ -570,13 +561,13 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
             foreach (var symbol in allMatched) {
                 if (ct.IsCancellationRequested) break;
 
-                var refs = await _searcher.FindReferencesAsync(symbol.Name, ct).ConfigureAwait(false);
+                var refs = await _components.Searcher.FindReferencesAsync(symbol.Name, ct).ConfigureAwait(false);
                 allReferences.AddRange(refs);
 
-                var cs = await _callGraph.GetCallersAsync(symbol.Name, ct).ConfigureAwait(false);
+                var cs = await _components.CallGraph.GetCallersAsync(symbol.Name, ct).ConfigureAwait(false);
                 allCallers.AddRange(cs);
 
-                var cl = await _callGraph.GetCalleesAsync(symbol.Name, ct).ConfigureAwait(false);
+                var cl = await _components.CallGraph.GetCalleesAsync(symbol.Name, ct).ConfigureAwait(false);
                 allCallees.AddRange(cl);
             }
         }
@@ -771,11 +762,11 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     /// <param name="ct">取消令牌。</param>
     /// <param name="persistDir">持久化目录路径(null 时自动发现 git 工作区根)。</param>
     public Task EnsureIndexLoadedAsync(CancellationToken ct, string? persistDir = null) {
-        var existing = _autoLoadTcs;
+        var existing = _autoLoad.Completion;
         if (existing is not null) return existing.Task;
 
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var winner = Interlocked.CompareExchange(ref _autoLoadTcs, tcs, null);
+        var winner = Interlocked.CompareExchange(ref _autoLoad.Completion, tcs, null);
         if (winner is not null) return winner.Task;
 
         _ = ExecuteAutoLoadAsync(tcs, ct, persistDir);
@@ -797,11 +788,11 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
                     tcs.SetResult(false);
                     return;
                 }
-                _autoDiscoveredWorkspaceRoot = root;
+                _autoLoad.WorkspaceRoot = root;
                 dir = Path.Combine(root, AutoLoadSubDir);
             }
 
-            _lastVectorIndexDir = dir;
+            _embedding.LastVectorIndexDir = dir;
 
             foreach (var store in _indexStores) {
                 ct.ThrowIfCancellationRequested();
@@ -833,7 +824,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     /// 显式重建索引并持久化到磁盘 — 供斜杠命令 /index 调用
     /// </summary>
     public async Task RebuildIndexAsync(CancellationToken ct) {
-        var root = _autoDiscoveredWorkspaceRoot ?? GitWorkspaceResolver.FindGitWorkspaceDir(null, _fs);
+        var root = _autoLoad.WorkspaceRoot ?? GitWorkspaceResolver.FindGitWorkspaceDir(null, _fs);
         if (root is null) {
             _logger?.LogWarning("CodeIndexer: 未发现 .git 工作区根,无法重建索引");
             return;
@@ -851,7 +842,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         var options = new CodeIndexOptions { WorkspaceRoot = root };
         await BuildIndexAsync(options, ct).ConfigureAwait(false);
         try {
-            await _persistence.SaveAsync(dir, ct).ConfigureAwait(false);
+            await _components.Persistence.SaveAsync(dir, ct).ConfigureAwait(false);
             _logger?.LogInformation("CodeIndexer: 重建完成并持久化到 {Dir}", dir);
         } catch (Exception persistEx) {
             _logger?.LogWarning(persistEx, "CodeIndexer: 重建后持久化失败(内存索引仍可用)");
@@ -919,12 +910,12 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
             return;
         }
 
-        _updater.Dispose();
-        _symbolIndex.Dispose();
-        _embeddingIndex?.Dispose();
-        _embeddingIndex = null;
-        _analytics.Dispose();
-        _visualization.Dispose();
+        _components.Updater.Dispose();
+        _components.SymbolIndex.Dispose();
+        _embedding.Index?.Dispose();
+        _embedding.Index = null;
+        _components.Analytics.Dispose();
+        _components.Visualization.Dispose();
         base.Dispose();
     }
 

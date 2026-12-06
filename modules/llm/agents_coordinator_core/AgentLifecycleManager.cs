@@ -89,8 +89,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
             role: options?.Role ?? AgentRole.Executor,
             variant: options?.Variant,
             systemPrompt: options?.SystemPrompt,
-            freshContext: options?.FreshContext ?? false,
-            tokenBudget: options?.TokenBudget,
+
             goalId: options?.GoalId,
             graphNodeId: options?.GraphNodeId,
             customUniqueId: customUniqueId);
@@ -335,10 +334,10 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// </summary>
     public Task<IEnumerable<RunningAgentInfo>> GetRunningAgentsAsync(CancellationToken cancellationToken = default) {
         var result = _entries.Values
-            .Where(e => e.Agent.State == TaskExecutionStatus.Running)
+            .Where(e => e.Agent.Status == TaskExecutionStatus.Running)
             .Select(e => new RunningAgentInfo {
                 Id = e.Agent.ObjectId.UniqueId,
-                Description = e.Agent.Task,
+                Description = e.Agent.Descriptor.Task,
                 Role = e.Agent.Options.Role,
                 Variant = e.Agent.Options.Variant,
                 StartedAt = e.Agent.StartedAt
@@ -352,10 +351,10 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// 按 ID 获取运行中的 Agent — O(1) 字典查找
     /// </summary>
     public Task<RunningAgentInfo?> GetRunningAgentByIdAsync(string agentId, CancellationToken cancellationToken = default) {
-        if (_entries.TryGetValue(agentId, out var entry) && entry.Agent.State == TaskExecutionStatus.Running) {
+        if (_entries.TryGetValue(agentId, out var entry) && entry.Agent.Status == TaskExecutionStatus.Running) {
             return Task.FromResult<RunningAgentInfo?>(new RunningAgentInfo {
                 Id = entry.Agent.ObjectId.UniqueId,
-                Description = entry.Agent.Task,
+                Description = entry.Agent.Descriptor.Task,
                 Role = entry.Agent.Options.Role,
                 Variant = entry.Agent.Options.Variant,
                 StartedAt = entry.Agent.StartedAt

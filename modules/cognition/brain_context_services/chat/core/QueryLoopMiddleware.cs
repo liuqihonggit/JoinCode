@@ -314,39 +314,9 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
             return;
 
         try {
-            for (var i = baseCount + 1; i < history.Count; i++) {
-                await PersistMessageAsync(history[i], CancellationToken.None).ConfigureAwait(false);
-            }
+            await ChatMessagePersister.PersistDeltaAsync(_contextManager, history, baseCount + 1, CancellationToken.None).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogError(ex, "[QueryLoopMiddleware] 查询后端历史增量回写失败");
-        }
-    }
-
-    /// <summary>按角色回写单条消息 — 复用既有上下文管理器方法，保持会话存储不变量。</summary>
-    private async Task PersistMessageAsync(ApiMessage message, CancellationToken ct) {
-        switch (message.Role) {
-            case MessageRole.Assistant when message.Metadata.Count > 0:
-                await _contextManager.AddAssistantToolCallMessageAsync(message.Content, message.Metadata, ct).ConfigureAwait(false);
-                break;
-            case MessageRole.Assistant:
-                if (!string.IsNullOrWhiteSpace(message.Content))
-                    await _contextManager.AddAssistantMessageAsync(message.Content, ct).ConfigureAwait(false);
-                break;
-            case MessageRole.Tool:
-                await _contextManager.AddToolResultMessageAsync(
-                    message.Content ?? string.Empty,
-                    message.Metadata,
-                    message.ContentBlocks.Count > 0 ? message.ContentBlocks : null,
-                    ct).ConfigureAwait(false);
-                break;
-            case MessageRole.System:
-                await _contextManager.AddSystemMessageAsync(message.Content ?? string.Empty, ct).ConfigureAwait(false);
-                break;
-            case MessageRole.User:
-                await _contextManager.AddUserMessageAsync(message.Content ?? string.Empty, cancellationToken: ct).ConfigureAwait(false);
-                break;
-            default:
-                break;
         }
     }
 

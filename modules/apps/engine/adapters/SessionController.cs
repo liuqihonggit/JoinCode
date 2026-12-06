@@ -100,12 +100,12 @@ public sealed class SessionController {
         // TASK070 E2/DSG046 — 重试感知绑定：主代理 BuildChatOptions → QueryOptions.OnRetry →
         // QueryEngine 指数退避重试前回调 → consumer.OnRetry 上屏（未注入 notifier = 静默重试旧行为）。
         if (_mainAgent is not null) {
-            _mainAgent.RetryNotifier = notification =>
+            _mainAgent.Ports.RetryNotifier = notification =>
                 _consumer.OnRetry(notification.Reason, notification.Attempt, notification.MaxRetries, notification.DelayMs);
 
             // 主代理路径绕过 QueryLoopMiddleware — 后台通知在每轮迭代步首注入查询历史，并阻止收尾丢掉回调
             if (_serviceProvider?.GetService<IAgentNotificationQueue>() is { } notificationQueue) {
-                _mainAgent.IterationStartInjector = (history, _) => {
+                _mainAgent.Ports.IterationStartInjector = (history, _) => {
                     // ADR 0165 — 按顶层消费者排空（null = 所有目标桶），不再按 _mainAgent.UniqueId：
                     // 主代理改为每查询新建后 UniqueId 每回合都变，用它做桶键会让「上一回合启动的
                     // 后台 agent 完成通知」落进无人消费的桶；主代理本就是唯一的顶层消费者。
@@ -115,7 +115,7 @@ public sealed class SessionController {
                     }
                     return Task.CompletedTask;
                 };
-                _mainAgent.HasPendingIterationInput = () => notificationQueue.HasPendingNotifications;
+                _mainAgent.Ports.HasPendingIterationInput = () => notificationQueue.HasPendingNotifications;
             }
         }
 
@@ -235,7 +235,10 @@ public sealed class SessionController {
                 var startSnapshot = contextManagerForCount is not null
                     ? await contextManagerForCount.GetMessageListAsync(timeoutToken).ConfigureAwait(false)
                     : null;
-                var startCount = startSnapshot?.Count ?? 0;
+                // P2 修复：按「排除 System 后的对话消息数」记录基线 — 回合中会注入新的动态 System 消息
+                //（插在列表前部），用含 System 的总数做索引会让差量起点错位，上一轮 assistant 被重复落盘。
+                var startCount = startSnapshot is null ? 0 : TranscriptDeltaBuilder.ConversationCount(startSnapshot);
+
                 var preprocess = await PreProcessMainAgentAsync(input, turnSessionId, timeoutToken).ConfigureAwait(false);
                 if (preprocess.Blocked) {
                     // TASK130-A5 — UserPromptSubmit hook 阻断：与回落管道 return false 同语义（不进模型）
@@ -738,7 +741,12 @@ public sealed class SessionController {
         var contextManager = _serviceProvider.GetService<IChatContextManager>();
         if (contextManager is not null) {
             try {
-                if (!string.IsNullOrWhiteSpace(assistantResponse)) {
+                // 工具轮次回写 — mainAgent 路径此前只回写最终文本，跨轮历史与 transcript 因此丢失
+                // assistant(tool_call)/tool(result)（P0/P1）。对齐 QueryLoopMiddleware 按角色回写完整增量。
+                var turn = _mainAgent?.LastTurn;
+                if (turn is not null) {
+                    await ChatMessagePersister.PersistDeltaAsync(contextManager, turn.ChatHistory, turn.BaseCount + 1, ct).ConfigureAwait(false);
+                } else if (!string.IsNullOrWhiteSpace(assistantResponse)) {
                     await contextManager.AddAssistantMessageAsync(assistantResponse, ct).ConfigureAwait(false);
                 }
                 await contextManager.SaveContextAsync(ct).ConfigureAwait(false);
@@ -776,24 +784,8 @@ public sealed class SessionController {
             return;
         try {
             var snapshot = await contextManager.GetMessageListAsync(ct).ConfigureAwait(false);
-            if (snapshot.Count <= startCount)
-                return;
-            var entries = new List<TranscriptEntry>(snapshot.Count - startCount);
-            for (var i = startCount; i < snapshot.Count; i++) {
-                var message = snapshot[i];
-                // Bug 19 根因 B 修复：空 content 的 assistant 消息（工具调用轮次）仍写入 transcript
-                var content = message.Content;
-                if (string.IsNullOrEmpty(content) && string.Equals(message.Role.ToValue(), "assistant", StringComparison.OrdinalIgnoreCase))
-                    content = "(tool call)";
-                if (string.IsNullOrEmpty(content))
-                    continue;
-                entries.Add(new TranscriptEntry {
-                    Role = message.Role.ToValue(),
-                    Content = content,
-                    Timestamp = DateTime.UtcNow,
-                    ModelId = modelId,
-                });
-            }
+            // 差量构建统一走 TranscriptDeltaBuilder（排除 System 后的对话消息索引，避免动态 System 插入错位）。
+            var entries = TranscriptDeltaBuilder.Build(snapshot, startCount, modelId);
             if (entries.Count > 0) {
                 // ADR 0167 — 落盘目标钉住本回合的会话代次（作用域优先，其次构造时快照），
                 // 不读 contextManager.SessionId：回合中途 /clear 换指针会把本回合写到新代。

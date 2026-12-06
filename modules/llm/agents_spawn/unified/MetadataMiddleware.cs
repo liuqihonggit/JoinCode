@@ -38,7 +38,7 @@ public sealed partial class MetadataMiddleware : ServiceEntity, IUnifiedSpawnMid
             await (_transcriptService ?? throw new InvalidOperationException("TranscriptService not available")).SaveMetadataAsync(SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId, new AgentMetadata {
                 AgentId = agent.ObjectId.UniqueId,
                 AgentType = agent.Options.Variant?.ToValue() ?? agent.Options.Role.ToValue(),
-                Description = agent.Task,
+                Description = agent.Descriptor.Task,
                 WorktreePath = agent.Options.WorktreePath,
                 ModelName = definition?.ModelName ?? agent.Options.ModelName,
                 Status = AgentStatusEnumConstants.Running

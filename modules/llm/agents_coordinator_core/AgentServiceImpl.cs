@@ -169,10 +169,12 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         UpdateRuntimeState(init.SubAgent.ObjectId.UniqueId, s => s with { CompletionSource = tcs });
         _agentStartTimer.Record(init.SubAgent.ObjectId.UniqueId, _clock.GetUtcNow());
         _inputForwardQueue?.Register(init.SubAgent.ObjectId.UniqueId);
-        if (_inputForwardQueue is not null)
-            init.SubAgent.InputForwardQueue = _inputForwardQueue;
-        if (_outputChannelManager is not null)
-            init.SubAgent.OutputChannelManager = _outputChannelManager;
+        if (init.SubAgent is AgentBase agentBase) {
+            if (_inputForwardQueue is not null)
+                agentBase.Ports.InputForwardQueue = _inputForwardQueue;
+            if (_outputChannelManager is not null)
+                agentBase.Ports.OutputChannelManager = _outputChannelManager;
+        }
         RegisterAgentNameIndex(init.SubAgent);
 
         var runInBackground = options.RunInBackground || (init.Definition?.IsBackground ?? false);
@@ -216,10 +218,12 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
         _agentStartTimer.Record(init.SubAgent.ObjectId.UniqueId, _clock.GetUtcNow());
         _inputForwardQueue?.Register(init.SubAgent.ObjectId.UniqueId);
-        if (_inputForwardQueue is not null)
-            init.SubAgent.InputForwardQueue = _inputForwardQueue;
-        if (_outputChannelManager is not null)
-            init.SubAgent.OutputChannelManager = _outputChannelManager;
+        if (init.SubAgent is AgentBase agentBase) {
+            if (_inputForwardQueue is not null)
+                agentBase.Ports.InputForwardQueue = _inputForwardQueue;
+            if (_outputChannelManager is not null)
+                agentBase.Ports.OutputChannelManager = _outputChannelManager;
+        }
         RegisterAgentNameIndex(init.SubAgent);
 
         // 流式消费 SubAgent 的输出 — 对齐 TS for await (const message of runAgent(...))
@@ -436,15 +440,15 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// 注册子代理名称索引 — Spawn 时调用，建立 name→agentId 的多键映射
     /// </summary>
     private void RegisterAgentNameIndex(IAgent subAgent) {
-        _agentNameIndex.Register(subAgent.ObjectId.UniqueId, subAgent.Name, subAgent.Task, subAgent.Options.DisplayName);
-        _outputChannelManager?.Register(subAgent.ObjectId.UniqueId, subAgent.Options.DisplayName ?? subAgent.Name);
+        _agentNameIndex.Register(subAgent.ObjectId.UniqueId, subAgent.Descriptor.Name, subAgent.Descriptor.Task, subAgent.Options.DisplayName);
+        _outputChannelManager?.Register(subAgent.ObjectId.UniqueId, subAgent.Options.DisplayName ?? subAgent.Descriptor.Name);
     }
 
     /// <summary>
     /// 注销子代理名称索引 — 完成时调用，仅移除属于该 agentId 的键（同名子代理不误删）
     /// </summary>
     private void UnregisterAgentNameIndex(IAgent subAgent) {
-        _agentNameIndex.Unregister(subAgent.ObjectId.UniqueId, subAgent.Name, subAgent.Task, subAgent.Options.DisplayName);
+        _agentNameIndex.Unregister(subAgent.ObjectId.UniqueId, subAgent.Descriptor.Name, subAgent.Descriptor.Task, subAgent.Options.DisplayName);
         _outputChannelManager?.Unregister(subAgent.ObjectId.UniqueId);
     }
 
@@ -781,7 +785,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         if (string.IsNullOrEmpty(sessionId)) return;
 
         var agentId = subAgent.ObjectId.UniqueId;
-        var description = subAgent.Task;
+        var description = subAgent.Descriptor.Task;
         var threshold = SubAgentExpiryThreshold;
         _backgroundTaskActor.Tell(new BackgroundTaskCommand(
             $"SubAgentExpiry-{agentId}",
@@ -927,7 +931,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             AgentCompleted?.Invoke(this, new JoinCode.Abstractions.Interfaces.AgentCompletedEventArgs {
                 AgentId = subAgent.ObjectId.UniqueId,
                 Status = status,
-                Description = subAgent.Task,
+                Description = subAgent.Descriptor.Task,
                 Output = result.Output,
                 Error = result.Error,
                 ExecutionTimeMs = durationMs,
@@ -943,7 +947,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             var notification = new JoinCode.Abstractions.Interfaces.AgentTaskNotification {
                 TaskId = subAgent.ObjectId.UniqueId,
                 Status = status.ToValue(),
-                Description = subAgent.Task,
+                Description = subAgent.Descriptor.Task,
                 ToolUseId = null,
                 Output = result.Success ? result.Output : null,
                 Error = result.Success ? null : result.Error,
@@ -997,7 +1001,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             await _transcriptService.SaveMetadataAsync(SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId, new JoinCode.Abstractions.Interfaces.AgentMetadata {
                 AgentId = subAgent.ObjectId.UniqueId,
                 AgentType = subAgent.Options.Variant?.ToValue() ?? subAgent.Options.Role.ToValue(),
-                Description = subAgent.Task,
+                Description = subAgent.Descriptor.Task,
                 WorktreePath = subAgent.Options.WorktreePath,
                 ModelName = subAgent.Options.ModelName,
                 CompletedAt = _clock.GetUtcNow(),
@@ -1040,10 +1044,10 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     private static JoinCode.Abstractions.Interfaces.AgentInfo MapToAgentInfo(IAgent subAgent, SubAgentResult? result = null) {
         return new JoinCode.Abstractions.Interfaces.AgentInfo {
             Id = subAgent.ObjectId.UniqueId,
-            Description = subAgent.Task,
+            Description = subAgent.Descriptor.Task,
             Role = subAgent.Options.Role,
             Variant = subAgent.Options.Variant,
-            Status = subAgent.State.ToAgentStatus(),
+            Status = subAgent.Status.ToAgentStatus(),
             StartedAt = subAgent.StartedAt,
             CompletedAt = subAgent.CompletedAt,
             Output = result?.Output

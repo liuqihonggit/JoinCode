@@ -181,7 +181,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
         if (!_executionContexts.TryGetValue(agent.ObjectId.UniqueId, out var context)) {
             context = new AgentExecutionContext {
                 AgentId = agent.ObjectId.UniqueId,
-                Task = agent.Task,
+                Task = agent.Descriptor.Task,
                 SpawnedAt = _clock.GetUtcNow(),
                 RetryCount = 0
             };
@@ -477,7 +477,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
             return false;
         }
 
-        if (agent.State.IsTerminal()) {
+        if (agent.Status.IsTerminal()) {
             _logger?.LogWarning("[AgentCoordinator] Agent {AgentId} 已结束，无法接收消息", agentId);
             return false;
         }
@@ -492,7 +492,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="cancellationToken">取消令牌</param>
     public async Task BroadcastAsync(CoordinatorAgentMessage message, CancellationToken cancellationToken = default) {
         var allAgents = await _lifecycleManager.GetAllAgentsAsync(cancellationToken).ConfigureAwait(false);
-        var activeAgentCount = allAgents?.Count(a => !a.State.IsTerminal()) ?? 0;
+        var activeAgentCount = allAgents?.Count(a => !a.Status.IsTerminal()) ?? 0;
 
         _logger?.LogInformation("[AgentCoordinator] 广播消息给 {Count} 个活跃Agent", activeAgentCount);
 
@@ -635,15 +635,15 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
             return false;
         }
 
-        if (agent.State != TaskExecutionStatus.Running && agent.State != TaskExecutionStatus.Pending) {
-            _logger?.LogWarning("[AgentCoordinator] Agent {AgentId} 状态为 {State}，无法停止", agentId, agent.State);
+        if (agent.Status != TaskExecutionStatus.Running && agent.Status != TaskExecutionStatus.Pending) {
+            _logger?.LogWarning("[AgentCoordinator] Agent {AgentId} 状态为 {State}，无法停止", agentId, agent.Status);
             return false;
         }
 
         _logger?.LogInformation("[AgentCoordinator] 停止Agent {AgentId}", agentId);
 
         agent.Cancel();
-        agent.State = TaskExecutionStatus.Cancelled;
+        agent.Status = TaskExecutionStatus.Cancelled;
 
         UpdateExecutionContext(agentId, ctx => ctx with { Outcome = AgentOutcome.Cancelled });
 

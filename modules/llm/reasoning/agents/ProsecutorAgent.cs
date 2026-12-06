@@ -30,9 +30,9 @@ public sealed class ProsecutorAgent : ReasoningAgent {
     /// <param name="ct">取消令牌</param>
     /// <returns>Agent 动作结果</returns>
     public override async Task<AgentAction> ReasonAsync(ReasoningContext context, CancellationToken ct) {
-        var action = new AgentAction { AgentRole = Role, ActionType = "提出证据" };
+        var action = new AgentAction { AgentRole = Descriptor.Role, ActionType = "提出证据" };
 
-        var unverified = context.GetVisibleItemsForRole(Role)
+        var unverified = context.GetVisibleItemsForRole(Descriptor.Role)
             .Where(x => x.State == DataState.Assumption)
             .ToList();
 
@@ -44,7 +44,7 @@ public sealed class ProsecutorAgent : ReasoningAgent {
             var claimsText = string.Join("\n", unverified.Select((x, i) => $"{i + 1}. {x.Content}"));
             var userPrompt = $"请为以下假定各提出至少一条支持证据：\n{claimsText}";
 
-            userPrompt = await CompressPromptIfNeededAsync(context, Role, userPrompt, ct).ConfigureAwait(false);
+            userPrompt = await CompressPromptIfNeededAsync(context, Descriptor.Role, userPrompt, ct).ConfigureAwait(false);
 
             var (llmResponse, usage, promptTokens) = await CallLlmAsync(userPrompt, temperature: context.Options.ProsecutorTemperature, maxTokens: context.Options.DefaultLlmMaxTokens, ct: ct).ConfigureAwait(false);
             if (llmResponse is not null) {

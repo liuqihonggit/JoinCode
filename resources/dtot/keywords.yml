@@ -92,6 +92,25 @@ generic_words:
   - 可以
   - 需要
 
+# 通用仓库文件名（大小写不敏感）— 出现在任意任务里都不构成「已有实现」证据
+generic_file_names:
+  - readme
+  - readme.md
+  - readme.txt
+  - license
+  - license.md
+  - license.txt
+  - changelog
+  - changelog.md
+  - contributing
+  - contributing.md
+  - .gitignore
+  - .gitattributes
+  - dockerfile
+  - makefile
+  - package.json
+  - package-lock.json
+
 # S3 意图解析：先看序号前缀，再按下面的优先级匹配关键词（靠前优先）
 choice_prefixes:
   purpose: "1"

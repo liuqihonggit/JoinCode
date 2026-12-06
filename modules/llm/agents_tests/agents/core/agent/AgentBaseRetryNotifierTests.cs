@@ -18,7 +18,7 @@ public sealed class AgentBaseRetryNotifierTests {
         var queryEngine = new Mock<IQueryEngine>();
         await using var agent = new ExposedAgent(queryEngine);
         Action<QueryRetryNotification> notifier = _ => { };
-        agent.RetryNotifier = notifier;
+        agent.Ports.RetryNotifier = notifier;
 
         var options = agent.ExposeBuildChatOptions();
 
@@ -42,8 +42,8 @@ public sealed class AgentBaseRetryNotifierTests {
         await using var agent = new ExposedAgent(queryEngine);
         Func<MessageList, CancellationToken, Task> injector = (_, _) => Task.CompletedTask;
         Func<bool> hasPending = () => true;
-        agent.IterationStartInjector = injector;
-        agent.HasPendingIterationInput = hasPending;
+        agent.Ports.IterationStartInjector = injector;
+        agent.Ports.HasPendingIterationInput = hasPending;
 
         var options = agent.ExposeBuildChatOptions();
 
@@ -57,7 +57,7 @@ public sealed class AgentBaseRetryNotifierTests {
         var queryEngine = new Mock<IQueryEngine>();
         await using var agent = new ExposedAgent(queryEngine);
         Func<bool> hasPending = () => false;
-        agent.HasPendingIterationInput = hasPending;
+        agent.Ports.HasPendingIterationInput = hasPending;
 
         var options = agent.ExposeBuildChatOptions();
 

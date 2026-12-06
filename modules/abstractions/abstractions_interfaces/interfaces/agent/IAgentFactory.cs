@@ -19,8 +19,7 @@ public interface IAgentFactory {
         ObjectId? parentObjectId = default,
         string? systemPrompt = null,
         string? instruction = null,
-        bool freshContext = false,
-        int? tokenBudget = null,
+
         string? goalId = null,
         string? graphNodeId = null,
         ObjectId sessionId = default,

@@ -25,7 +25,7 @@ public abstract class ReasoningAgent : AgentBase {
     /// <summary>
     /// 人格提示词 — 定义 Agent 的行为准则和推理策略
     /// </summary>
-    public new abstract string SystemPrompt { get; }
+    public abstract string SystemPrompt { get; }
 
     /// <summary>
     /// 执行推理 — 接收完整上下文，返回动作
@@ -76,7 +76,7 @@ public abstract class ReasoningAgent : AgentBase {
             var result = results.FirstOrDefault();
             return new ReasoningCallResult(result?.Content, result?.TokenUsage, estimatedPromptTokens);
         } catch (Exception ex) {
-            _logger?.LogWarning(ex, "[{AgentName}] LLM调用失败", Name);
+            _logger?.LogWarning(ex, "[{AgentName}] LLM调用失败", Descriptor.Name);
             return new ReasoningCallResult(null, null, estimatedPromptTokens);
         }
     }
@@ -88,14 +88,14 @@ public abstract class ReasoningAgent : AgentBase {
         if (_messageBroker is null) return;
 
         var message = new CoordinatorMessage {
-            FromAgentId = Role.ToValue(),
+            FromAgentId = Descriptor.Role.ToValue(),
             ToAgentId = toAgentId,
             MessageType = messageType,
             Content = content,
         };
 
         await _messageBroker.SendAsync(toAgentId, message, ct).ConfigureAwait(false);
-        _logger?.LogDebug("[{AgentName}] 发送消息 → {ToAgent}: {Type}", Name, toAgentId, messageType);
+        _logger?.LogDebug("[{AgentName}] 发送消息 → {ToAgent}: {Type}", Descriptor.Name, toAgentId, messageType);
     }
 
     /// <summary>
@@ -105,14 +105,14 @@ public abstract class ReasoningAgent : AgentBase {
         if (_messageBroker is null) return;
 
         var message = new CoordinatorMessage {
-            FromAgentId = Role.ToValue(),
+            FromAgentId = Descriptor.Role.ToValue(),
             ToAgentId = "broadcast",
             MessageType = messageType,
             Content = content,
         };
 
         await _messageBroker.BroadcastAsync(message, ct).ConfigureAwait(false);
-        _logger?.LogDebug("[{AgentName}] 广播消息: {Type}", Name, messageType);
+        _logger?.LogDebug("[{AgentName}] 广播消息: {Type}", Descriptor.Name, messageType);
     }
 
     /// <summary>

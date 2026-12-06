@@ -27,19 +27,11 @@ public class AgentBase : Entity, IAgent {
     /// <summary>上次缓存安全参数（可选），用于 LLM 缓存复用</summary>
     protected JoinCode.Abstractions.LLM.Chat.CacheSafeParams? _lastCacheSafeParams;
 
-    // === 身份（ObjectId/UniqueId/CreatedAt 继承自 Entity）===
-    /// <summary>智能体名称</summary>
-    public string Name { get; }
-    /// <summary>智能体角色</summary>
-    public AgentRole Role { get; }
-    /// <summary>执行器变体</summary>
-    public ExecutorVariant? Variant { get; }
-    /// <summary>父智能体 ObjectId</summary>
-    public ObjectId? ParentObjectId { get; init; }
+    // === 身份与任务（静态描述，创建后不可变）===
+    /// <summary>身份、任务与创建期配置 — 唯一存储源。</summary>
+    public AgentProfile Descriptor { get; }
 
-    // === 任务 ===
-    /// <summary>任务描述</summary>
-    public string Task { get; }
+
     /// <summary>
     /// 当前用户输入 — 主代理每轮对话前设置，优先于 Task 作为 prompt
     /// 子代理不设置（用 Task）
@@ -51,36 +43,20 @@ public class AgentBase : Entity, IAgent {
     public SubAgentContext? Context { get; }
     /// <summary>任务执行状态</summary>
     public TaskExecutionStatus Status { get; set; }
-    /// <summary>任务执行状态（别名，对齐命名）</summary>
-    public TaskExecutionStatus State { get; set; }
-    /// <summary>取消令牌源</summary>
-    public CancellationTokenSource? CancellationTokenSource { get; set; }
+
 
     // === 上下文 ===
-    /// <summary>聊天历史消息列表</summary>
-    public MessageList ChatHistory { get; } = new();
-    /// <summary>是否使用全新上下文（不继承父代理历史）</summary>
-    public bool FreshContext { get; init; }
+    /// <summary>当前查询的聊天历史 — ExecuteAsync/ExecuteStreamAsync 开始时绑定，外部可注入系统提醒。</summary>
+    public MessageList ChatHistory { get; private set; } = new();
 
-    // === 配置 ===
-    /// <summary>系统提示词</summary>
-    public string? SystemPrompt { get; init; }
-    /// <summary>额外指令</summary>
-    public string? Instruction { get; set; }
 
-    // === 预算（不可变配置，创建时设定）===
-    /// <summary>Agent 预算值对象 — Token 预算上限等预算约束</summary>
-    public AgentBudget Budget { get; init; }
 
-    // === Goal绑定 ===
-    /// <summary>Goal 标识</summary>
-    public string? GoalId { get; init; }
-    /// <summary>图节点标识</summary>
-    public string? GraphNodeId { get; init; }
+    // === 运行时端口（宿主/spawn 注入，Agent 只消费）===
+    /// <summary>运行时端口 — 输入转发 / 延迟邮件 / 输出通道 / 契约通知 / 重试与轮内注入回调。</summary>
+    public AgentRuntimePorts Ports { get; } = new();
 
-    // === 输出（可变运行时累计）===
-    /// <summary>Agent 输出值对象 — 已用 Token、完成轮数、执行输出、错误消息、路由</summary>
-    public AgentOutput Output { get; }
+    /// <summary>本轮查询完成后的消息快照 — 主代理路径供 SessionController 回写工具轮次。</summary>
+    public AgentTurnSnapshot? LastTurn { get; private set; }
 
     /// <summary>执行计数器，记录 Agent 已执行的对话轮数</summary>
     protected int _executionCount;
@@ -92,53 +68,10 @@ public class AgentBase : Entity, IAgent {
     /// </summary>
     protected IChatContextManager? ContextManager;
 
-    /// <summary>
-    /// 用户输入转发队列 — 子代理运行期间用户追加的输入，每轮 LLM 调用前主动 TryDrain 消费
-    /// null 表示不支持用户转发（默认）；由 ForkSpawnMiddleware 在创建子代理后注入
-    /// </summary>
-    public JoinCode.Abstractions.Interfaces.IAgentInputForwardQueue? InputForwardQueue { get; set; }
-
-    /// <summary>
-    /// T5.0: 契约变更通知队列 — 每轮 LLM 调用前消费，收到 ContractChanged 后通知 Worker 已同步主干
-    /// 外部（MailboxPoller/AgentCoordinator）负责往队列里塞通知，AgentBase.DrainPendingUserInputs 消费
-    /// null 表示未接入契约变更通知（默认）
-    /// </summary>
-    public ConcurrentQueue<string> ContractChangeNotifications { get; set; } = new();
-
     /// <summary>steer 打断信号（TASK063 — CoordinatorMessage.InterruptAndSend 路由触发）：
     /// volatile 标记，ExecuteStreamAsync chunk 循环每次迭代检查 — 置位后跳出当前流尽快收尾
     ///（收尾补发 Complete 兜底，转发消息在下轮开头 TryDrain 消费）；轮结束自动复位。</summary>
     private volatile bool _steerRequested;
-
-    /// <summary>
-    /// 延迟邮件服务 — 每轮 LLM 调用前消费到期延迟邮件, 注入 ChatHistory
-    /// null 表示未接入延迟邮件(默认); 由 ForkSpawnMiddleware 注入
-    /// </summary>
-    public JoinCode.Abstractions.Interfaces.IDeferredMailService? DeferredMailService { get; set; }
-
-    /// <summary>
-    /// 输出 channel 管理器 — AgentBase.ExecuteStreamAsync 中统一写入，前台拉取显示
-    /// null 表示不支持输出 channel（默认）；由 AgentServiceImpl 在创建子代理后注入
-    /// 主代理和子代理都通过此属性统一输出，在父类 AgentBase 上一处实现
-    /// </summary>
-    public JoinCode.Abstractions.Interfaces.IAgentOutputChannelManager? OutputChannelManager { get; set; }
-
-    /// <summary>
-    /// 重试感知通知器（TASK070 E2/DSG046 — 可选回调，BuildChatOptions 透传为 QueryOptions.OnRetry，
-    /// QueryEngine 指数退避重试前触发；主代理路径由 SessionController 绑定 consumer.OnRetry 上屏，
-    /// 子代理不绑定 = 静默重试旧行为。settable 属性 — 会话组装期绑定，避免构造参数扩散）。
-    /// </summary>
-    public Action<QueryRetryNotification>? RetryNotifier { get; set; }
-
-    /// <summary>
-    /// 步首注入器（主代理路径）— 后台通知等轮内输入写入查询实时历史；BuildChatOptions 透传为 QueryOptions.OnIterationStart。
-    /// </summary>
-    public Func<MessageList, CancellationToken, Task>? IterationStartInjector { get; set; }
-
-    /// <summary>
-    /// 是否存在待处理轮内输入 — BuildChatOptions 透传为 QueryOptions.HasPendingIterationInput，阻止收尾丢掉后台回调。
-    /// </summary>
-    public Func<bool>? HasPendingIterationInput { get; set; }
 
     /// <summary>
     /// AgentBase 构造函数 — 子类通过 base(...) 委托
@@ -155,25 +88,26 @@ public class AgentBase : Entity, IAgent {
         ObjectId? parentObjectId = default,
         string? systemPrompt = null,
         string? instruction = null,
-        bool freshContext = false,
-        int? tokenBudget = null,
+
         string? goalId = null,
         string? graphNodeId = null,
         ObjectId sessionId = default,
         IChatContextManager? contextManager = null,
         string? customUniqueId = null)
         : base(ObjectType.Agent, sessionId, customUniqueId: customUniqueId) {
-        Task = task;
-        Name = name ?? UniqueId;
-        Role = role;
-        Variant = variant;
-        ParentObjectId = parentObjectId;
-        SystemPrompt = systemPrompt;
-        Instruction = instruction;
-        FreshContext = freshContext;
-        Budget = new AgentBudget(tokenBudget);
-        GoalId = goalId;
-        GraphNodeId = graphNodeId;
+        Descriptor = new AgentProfile {
+            Task = task,
+            Name = name ?? UniqueId,
+            Role = role,
+            Variant = variant,
+            ParentObjectId = parentObjectId,
+            SystemPrompt = systemPrompt,
+            Instruction = instruction,
+            GoalId = goalId,
+            GraphNodeId = graphNodeId,
+        };
+
+
         Options = options ?? new SubAgentOptions();
         _queryEngine = queryEngine;
         _logger = logger;
@@ -183,7 +117,7 @@ public class AgentBase : Entity, IAgent {
         Status = TaskExecutionStatus.Pending;
         _executionCount = 0;
         ContextManager = contextManager;
-        Output = new AgentOutput();
+
         Context = new SubAgentContext {
             AgentId = UniqueId,
             Role = role,
@@ -255,13 +189,14 @@ public class AgentBase : Entity, IAgent {
                 chatHistory = Options.InitialMessageList;
             } else {
                 chatHistory = new MessageList();
-                var systemPrompt = SystemPrompt ?? Options.SystemPrompt;
+                var systemPrompt = Descriptor.SystemPrompt ?? Options.SystemPrompt;
                 var systemMessage = string.IsNullOrWhiteSpace(systemPrompt)
-                    ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Task)
+                    ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Descriptor.Task)
                     : systemPrompt;
                 chatHistory.AddSystemMessage(systemMessage);
             }
 
+            ChatHistory = chatHistory;
             DrainPendingUserInputs(chatHistory);
 
             if (!string.IsNullOrWhiteSpace(Options.InitialPrompt)) {
@@ -315,7 +250,7 @@ public class AgentBase : Entity, IAgent {
             }
 
             var output = responseBuilder.ToString();
-            Output.Text = output;
+
 
             _logger?.LogInformation("[Agent {AgentId}] 任务执行完成，耗时{ElapsedMs}ms", UniqueId, stopwatch.ElapsedMilliseconds);
 
@@ -339,7 +274,7 @@ public class AgentBase : Entity, IAgent {
         } catch (Exception ex) {
             CompletedAt = _clock.GetUtcNow();
             Status = TaskExecutionStatus.Failed;
-            Output.ErrorMessage = ex.Message;
+
 
             if (Context is not null) {
                 Context.CompletedAt = CompletedAt;
@@ -397,9 +332,9 @@ public class AgentBase : Entity, IAgent {
             chatHistory = Options.InitialMessageList;
         } else {
             chatHistory = new MessageList();
-            var systemPrompt = SystemPrompt ?? Options.SystemPrompt;
+            var systemPrompt = Descriptor.SystemPrompt ?? Options.SystemPrompt;
             var systemMessage = string.IsNullOrWhiteSpace(systemPrompt)
-                ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Task)
+                ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Descriptor.Task)
                 : systemPrompt;
             chatHistory.AddSystemMessage(systemMessage);
         }
@@ -422,6 +357,7 @@ public class AgentBase : Entity, IAgent {
         string? errorMessage = null;
         var sawComplete = false;
 
+        var baseCount = chatHistory.Count;
         var queryStream = queryOptions is not null
             ? _queryEngine.QueryAsync(prompt, chatHistory, queryOptions, linkedToken)
             : _queryEngine.QueryAsync(prompt, chatHistory, linkedToken);
@@ -455,8 +391,8 @@ public class AgentBase : Entity, IAgent {
                 errorMessage = chunk.Content;
             }
 
-            if (OutputChannelManager is not null && chunk.Type == AgentStreamChunkType.Content && !string.IsNullOrEmpty(chunk.Content)) {
-                OutputChannelManager.Write(UniqueId, Options.DisplayName ?? Name, chunk.Content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
+            if (Ports.OutputChannelManager is not null && chunk.Type == AgentStreamChunkType.Content && !string.IsNullOrEmpty(chunk.Content)) {
+                Ports.OutputChannelManager.Write(UniqueId, Options.DisplayName ?? Descriptor.Name, chunk.Content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
             }
 
             yield return new AgentStreamChunk {
@@ -486,6 +422,8 @@ public class AgentBase : Entity, IAgent {
             };
         }
 
+        LastTurn = new AgentTurnSnapshot(chatHistory, baseCount);
+
         stopwatch.Stop();
         CompletedAt = _clock.GetUtcNow();
         Status = succeeded ? TaskExecutionStatus.Completed : TaskExecutionStatus.Failed;
@@ -496,8 +434,7 @@ public class AgentBase : Entity, IAgent {
         }
 
         var finalOutput = succeeded ? responseBuilder.ToString() : errorMessage;
-        if (succeeded) Output.Text = finalOutput;
-        else Output.ErrorMessage = errorMessage;
+
 
         // 完成信号只发一次（修复双发：QueryEngine 已发 Complete chunk 时不再补发 —
         // 双发致 SessionController onDone 两次 → bridge/TUI 累积式消费者 assistant_message 双上屏；
@@ -597,8 +534,8 @@ public class AgentBase : Entity, IAgent {
     protected void DrainPendingUserInputs(MessageList chatHistory) {
         var hasTaskInput = false;
 
-        if (InputForwardQueue is not null) {
-            var pendingInputs = InputForwardQueue.TryDrain(UniqueId);
+        if (Ports.InputForwardQueue is not null) {
+            var pendingInputs = Ports.InputForwardQueue.TryDrain(UniqueId);
             if (pendingInputs.Count > 0) {
                 hasTaskInput = true;
                 foreach (var input in pendingInputs) {
@@ -611,7 +548,7 @@ public class AgentBase : Entity, IAgent {
         // T5.0: 消费契约变更通知 — 收到 ContractChanged 后通知 Worker 停止契约修改，系统将在完成后自动 rebase
         {
             var changeCount = 0;
-            while (ContractChangeNotifications.TryDequeue(out var changeContent)) {
+            while (Ports.ContractChangeNotifications.TryDequeue(out var changeContent)) {
                 hasTaskInput = true;
                 chatHistory.AddUserMessage($"[契约变更通知] 队长已改热文件并 push: {changeContent}。请停止契约修改，继续内部修改。系统将在你完成后自动 rebase 同步主干，保留本地半成品。");
                 changeCount++;
@@ -622,10 +559,10 @@ public class AgentBase : Entity, IAgent {
         }
 
         // 延迟邮件: 有任务输入时只消费到期邮件(TickTurns), 空闲时立即读取全部(FlushOnTaskEnd)
-        if (DeferredMailService is not null) {
+        if (Ports.DeferredMailService is not null) {
             var mails = hasTaskInput
-                ? DeferredMailService.TickTurns(UniqueId)
-                : DeferredMailService.FlushOnTaskEnd(UniqueId);
+                ? Ports.DeferredMailService.TickTurns(UniqueId)
+                : Ports.DeferredMailService.FlushOnTaskEnd(UniqueId);
             foreach (var mail in mails) {
                 chatHistory.AddUserMessage($"[延迟邮件] {mail.Subject}: {mail.Body}");
             }
@@ -643,7 +580,7 @@ public class AgentBase : Entity, IAgent {
             return CurrentInput;
 
         var sb = new StringBuilder();
-        sb.AppendLine($"任务: {Task}");
+        sb.AppendLine($"任务: {Descriptor.Task}");
 
         if (_context.Count > 0) {
             sb.AppendLine();
@@ -671,9 +608,9 @@ public class AgentBase : Entity, IAgent {
         var hasContentReplacementState = Options.ContentReplacementState is not null;
         var hasModelName = !string.IsNullOrEmpty(Options.ModelName);
         var effortLevel = JoinCode.Abstractions.LLM.EffortLevelHelper.ParseEffortLevel(Options.Effort);
-        var hasRetryNotifier = RetryNotifier is not null;
+        var hasRetryNotifier = Ports.RetryNotifier is not null;
         var hasTokenBudget = Options.TokenBudget is > 0;
-        var hasIterationHooks = IterationStartInjector is not null || HasPendingIterationInput is not null;
+        var hasIterationHooks = Ports.IterationStartInjector is not null || Ports.HasPendingIterationInput is not null;
         // 会话身份不是可选调参：托管工具任务按它归属会话，回来时按它叫醒会话。
         // 不带进去的后果是静默的 —— 任务记到空会话、GUI 面板按会话过滤看不到、完成也不回灌，
         // 主代理于是以为"没东西在跑"而重复发起同一个长跑调用（ADR 0173 §8.7 风险 3）。
@@ -682,7 +619,7 @@ public class AgentBase : Entity, IAgent {
         var sessionId = !string.IsNullOrEmpty(Options.SessionId) ? Options.SessionId : Context?.SessionId;
         var hasSessionId = !string.IsNullOrEmpty(sessionId);
         // 轮次闸门只作用于主代理（Coordinator）；子代理任务有独立生命周期，过闸门只会浪费轮次
-        var requireRoundGate = Role == AgentRole.Coordinator && RoundGatePolicy.IsEnabledForMainAgent();
+        var requireRoundGate = Descriptor.Role == AgentRole.Coordinator && RoundGatePolicy.IsEnabledForMainAgent();
 
         if (!hasAllowed && !hasDenied && !hasCacheSafeParams && !hasContentReplacementState && effortLevel is null && !hasModelName && !hasRetryNotifier && !hasTokenBudget && !requireRoundGate && !hasIterationHooks && !hasSessionId)
             return null;
@@ -696,11 +633,11 @@ public class AgentBase : Entity, IAgent {
             SessionId = sessionId,
             EffortLevel = effortLevel,
             ModelId = Options.ModelName,
-            OnRetry = RetryNotifier,
+            OnRetry = Ports.RetryNotifier,
             TokenBudget = Options.TokenBudget,
             RequireRoundGate = requireRoundGate,
-            OnIterationStart = IterationStartInjector,
-            HasPendingIterationInput = HasPendingIterationInput,
+            OnIterationStart = Ports.IterationStartInjector,
+            HasPendingIterationInput = Ports.HasPendingIterationInput,
         };
     }
 
@@ -723,7 +660,7 @@ public class AgentBase : Entity, IAgent {
     /// </summary>
     public static IReadOnlyList<AgentBase> GetMainAgents() {
         if (GetCurrentScope() is not { } scope) return [];
-        return scope.GetAll<AgentBase>().Where(a => a.Role == AgentRole.Coordinator).ToList();
+        return scope.GetAll<AgentBase>().Where(a => a.Descriptor.Role == AgentRole.Coordinator).ToList();
     }
 
     /// <summary>
@@ -738,7 +675,7 @@ public class AgentBase : Entity, IAgent {
     /// </summary>
     public static IReadOnlyList<AgentBase> GetSubAgents(ObjectId mainAgentId) {
         if (GetCurrentScope() is not { } scope) return [];
-        return scope.GetAll<AgentBase>().Where(a => a.ParentObjectId == mainAgentId).ToList();
+        return scope.GetAll<AgentBase>().Where(a => a.Descriptor.ParentObjectId == mainAgentId).ToList();
     }
 
     /// <summary>
@@ -746,7 +683,7 @@ public class AgentBase : Entity, IAgent {
     /// </summary>
     public static IReadOnlyList<AgentBase> GetByGoalId(string goalId) {
         if (GetCurrentScope() is not { } scope) return [];
-        return scope.GetAll<AgentBase>().Where(a => a.GoalId == goalId).ToList();
+        return scope.GetAll<AgentBase>().Where(a => a.Descriptor.GoalId == goalId).ToList();
     }
 
     /// <summary>

@@ -31,7 +31,7 @@ public sealed class EngineAgentFactoryTests {
         var result = EngineAgentFactory.CreateMainAgent(provider, new Session().ObjectId);
 
         Assert.NotNull(result);
-        Assert.Equal("mainAgent", result.Name);
+        Assert.Equal("mainAgent", result.Descriptor.Name);
     }
 
     private static IQueryEngine CreateMockQueryEngine() {

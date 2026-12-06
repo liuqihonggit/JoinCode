@@ -22,8 +22,7 @@ public sealed class AgentFactory : IAgentFactory {
         ObjectId? parentObjectId = default,
         string? systemPrompt = null,
         string? instruction = null,
-        bool freshContext = false,
-        int? tokenBudget = null,
+
         string? goalId = null,
         string? graphNodeId = null,
         ObjectId sessionId = default,
@@ -31,7 +30,7 @@ public sealed class AgentFactory : IAgentFactory {
         string? customUniqueId = null) {
         return new AgentBase(
             task, options, queryEngine, logger, clock, name, role, variant,
-            parentObjectId, systemPrompt, instruction, freshContext, tokenBudget,
+            parentObjectId, systemPrompt, instruction,
             goalId, graphNodeId, sessionId, contextManager, customUniqueId);
     }
 }

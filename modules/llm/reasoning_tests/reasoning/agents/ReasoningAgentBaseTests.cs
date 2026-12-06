@@ -216,7 +216,7 @@ public sealed class ReasoningAgentBaseTests {
         }
 
         public override Task<AgentAction> ReasonAsync(ReasoningContext context, CancellationToken ct) {
-            return System.Threading.Tasks.Task.FromResult(new AgentAction { AgentRole = Role });
+            return System.Threading.Tasks.Task.FromResult(new AgentAction { AgentRole = Descriptor.Role });
         }
 
         public static new string? ExtractJsonObject(string content, ILogger? logger = null) => ReasoningAgent.ExtractJsonObject(content, logger);

@@ -144,11 +144,11 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
         StartMailboxPollingIfNeeded(agent.ObjectId.UniqueId, context.Options.ParentSessionId);
 
         // 热点集成 — 注册文件写入监听器 + 设置契约变更通知队列
-        if (_hotSpotIntegration is not null) {
+        if (_hotSpotIntegration is not null && agent is AgentBase agentBase) {
             var captainId = _subAgentContextAccessor.Current?.AgentId ?? "main";
             _hotSpotIntegration.EnsureListenersRegistered(captainId);
-            agent.ContractChangeNotifications = _hotSpotIntegration.GetOrCreateNotificationQueue(agent.ObjectId.UniqueId);
-            agent.DeferredMailService = _deferredMailService;
+            agentBase.Ports.ContractChangeNotifications = _hotSpotIntegration.GetOrCreateNotificationQueue(agent.ObjectId.UniqueId);
+            agentBase.Ports.DeferredMailService = _deferredMailService;
         }
 
         _logger?.LogInformation("Fork {ForkId} created for parent session {ParentSessionId}",

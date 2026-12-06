@@ -2,6 +2,7 @@ global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.ChatCommands;
 global using JoinCode.Abstractions.Commands;
 global using JoinCode.Abstractions.Configuration;
+global using JoinCode.Abstractions.Constants;
 global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Configuration.Execution;
 global using JoinCode.Abstractions.Configuration.Llm;

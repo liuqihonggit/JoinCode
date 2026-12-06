@@ -930,16 +930,16 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>
-    /// 移除扩展 — 移动到 .xxx 归档（AGENTS.md 禁止删除文件）
+    /// 移除扩展 — 移动到归档目录（AGENTS.md 禁止删除文件）
     /// </summary>
-    [McpTool(GitHubToolNameEnumConstants.GhExtensionRemove, "移除扩展(移动到 .xxx 归档)", "github")]
+    [McpTool(GitHubToolNameEnumConstants.GhExtensionRemove, "移除扩展(移动到归档目录)", "github")]
     public Task<ToolResult> GhExtensionRemoveAsync(
         [McpToolParameter("扩展名", Required = true)] string extension,
         CancellationToken cancellationToken = default) {
         var extDir = GetGhExtensionsPath();
         var targetDir = Path.Combine(extDir, extension);
         if (!_fs.DirectoryExists(targetDir)) return Task.FromResult(Fail($"扩展不存在: {extension}"));
-        var archiveBase = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".xxx");
+        var archiveBase = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), TrashDirectoryCatalog.Name);
         if (!_fs.DirectoryExists(archiveBase)) _fs.CreateDirectory(archiveBase);
         var archivePath = Path.Combine(archiveBase, $"{extension}.{DateTime.Now:yyyyMMddHHmmss}.del");
         _fs.MoveDirectory(targetDir, archivePath);

@@ -8,6 +8,7 @@ global using JoinCode.Abstractions.Commands;
 global using JoinCode.Abstractions.Configuration;
 global using JoinCode.Abstractions.Configuration.Execution;
 global using JoinCode.Abstractions.Configuration.Llm;
+global using JoinCode.Abstractions.Constants;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Exceptions;
 global using JoinCode.Abstractions.Interfaces;

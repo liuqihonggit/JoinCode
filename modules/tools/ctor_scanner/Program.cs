@@ -179,8 +179,7 @@ internal static class Program
                             !f.EndsWith(".Designer.cs") &&
                             !f.EndsWith(".generated.cs") &&
                             !f.Contains($"{sep}bin{sep}") &&
-                            !f.Contains($"{sep}obj{sep}") &&
-                            !f.Contains($"{sep}.xxx{sep}")));
+                            !f.Contains($"{sep}obj{sep}")));
         }
         return files;
     }

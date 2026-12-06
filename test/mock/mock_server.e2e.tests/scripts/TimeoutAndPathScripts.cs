@@ -27,7 +27,6 @@ public static class TimeoutAndPathScripts {
                         {
                             ToolName = "bash",
                             Arguments = new { command = "sleep 2; echo done" },
-                            ToolResult = "done"
                         }
                     ],
                     FollowUpText = "脚本执行完成，输出 done"

@@ -90,24 +90,24 @@ public sealed partial class FacetCacheService : ServiceEntity, IFacetCacheServic
     }
 
     /// <summary>
-    /// 移动损坏缓存到 .x/ 目录 — 遵循项目安全删除规则
+    /// 移动损坏缓存到归档目录 — 遵循项目安全删除规则（见 TrashDirectoryCatalog）
     /// </summary>
     private static void MoveToDeleted(IFileSystem fs, string filePath, ILogger? logger = null) {
         try {
             var dir = Path.GetDirectoryName(filePath) ?? ".";
-            var xDir = Path.Combine(dir, ".x");
-            fs.CreateDirectory(xDir);
+            var trashDir = TrashDirectoryCatalog.ResolveIn(dir);
+            fs.CreateDirectory(trashDir);
 
             var ts = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             var fileName = Path.GetFileName(filePath);
-            var destPath = Path.Combine(xDir, $"{fileName}.{ts}.del");
+            var destPath = Path.Combine(trashDir, $"{fileName}.{ts}.del");
 
             if (fs.FileExists(filePath)) {
                 fs.MoveFile(filePath, destPath);
             }
         } catch (Exception ex) {
             // 移动失败不影响主流程
-            logger?.LogWarning(ex, "FacetCacheService: Failed to move corrupted cache file to .x directory");
+            logger?.LogWarning(ex, "FacetCacheService: Failed to move corrupted cache file to trash directory");
         }
     }
 }

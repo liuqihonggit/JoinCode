@@ -6,16 +6,16 @@ namespace JoinCode.Abstractions.Constants;
 /// 多处硬编码排除目录列表的重复定义。
 ///
 /// 分层集合(核心 → 扩展),每层基于上层追加,避免重复定义:
-/// - <see cref="CodeIndexExcluded"/>: 核心集(4 个) — bin/obj/.git/.x
+/// - <see cref="CodeIndexExcluded"/>: 核心集(4 个) — bin/obj/.git/归档目录
 /// - <see cref="SearchExcluded"/>: 搜索集(7 个) — CodeIndexExcluded + .vs/.idea/node_modules
 /// - <see cref="HotFileExcluded"/>: 热文件集(17 个) — SearchExcluded + .vscode/.svn/__pycache__/.gradle/build/dist/target/artifacts/.codegraph/.jcc
 /// - <see cref="MarkdownWalkExcluded"/>: Markdown 遍历集(13 个) — CodeIndexExcluded + .svn/.hg/node_modules/.vs/.vscode/.idea/dist/build/out
-/// - <see cref="AuditExcluded"/>: 审计集(9 个) — CodeIndexExcluded + .xxx/.vs/artifacts/node_modules/.nuget
+/// - <see cref="AuditExcluded"/>: 审计集(8 个) — CodeIndexExcluded + .vs/artifacts/node_modules/.nuget
 ///
 /// 排除原因:
 /// - bin/obj: .NET 编译产物,扫描无意义且体积大
 /// - .git: Git 内部目录,扫描无意义
-/// - .x: 临时归档目录(见 AGENTS.md .xxx/ 归档规则)
+/// - 归档目录: 删除归档的落点(见 <see cref="TrashDirectoryCatalog"/>),全是 .del 死文件
 /// - .vs/.vscode/.idea: IDE 配置目录
 /// - node_modules: npm 依赖目录,体积大
 /// - .svn/.hg/.bzr/.jj/.sl: 其他 VCS 目录
@@ -23,7 +23,6 @@ namespace JoinCode.Abstractions.Constants;
 /// - build/dist/target/out: 通用构建输出
 /// - artifacts: 通用制品目录
 /// - .codegraph/.jcc: 工具内部目录
-/// - .xxx: 归档目录(AGENTS.md)
 /// - .nuget: NuGet 缓存
 ///
 /// 单数据源+委托消费模式:所有消费方通过此 catalog 获取,禁止在消费方重复硬编码。
@@ -34,12 +33,12 @@ public static class ExcludedDirectoryCatalog {
     private static readonly StringComparer Comparer = StringComparer.OrdinalIgnoreCase;
 
     /// <summary>
-    /// 核心排除集源数据(4 个) — bin/obj/.git/.x
+    /// 核心排除集源数据(4 个) — bin/obj/.git/归档目录
     /// </summary>
-    private static readonly string[] CoreArray = ["bin", "obj", ".git", ".x"];
+    private static readonly string[] CoreArray = ["bin", "obj", ".git", TrashDirectoryCatalog.Name];
 
     /// <summary>
-    /// 核心排除集(4 个) — bin/obj/.git/.x(OrdinalIgnoreCase)
+    /// 核心排除集(4 个) — bin/obj/.git/归档目录(OrdinalIgnoreCase)
     /// 唯一数据源:CodeIndexExcludedDirCatalog 及其他核心消费方通过此属性获取
     /// </summary>
     public static readonly FrozenSet<string> CodeIndexExcluded = CoreArray.ToFrozenSet(Comparer);
@@ -62,7 +61,7 @@ public static class ExcludedDirectoryCatalog {
 
     /// <summary>
     /// 热文件排除集(17 个) — SearchExcluded + .vscode/.svn/__pycache__/.gradle/build/dist/target/artifacts/.codegraph/.jcc
-    /// 用于 HotFileDetector(对齐原 16 个 + .x 归档目录)
+    /// 用于 HotFileDetector
     /// </summary>
     public static readonly FrozenSet<string> HotFileExcluded = BuildSet(
         SearchExcluded,
@@ -75,7 +74,7 @@ public static class ExcludedDirectoryCatalog {
 
     /// <summary>
     /// Markdown 遍历排除集(13 个) — CodeIndexExcluded + .svn/.hg/node_modules/.vs/.vscode/.idea/dist/build/out
-    /// 用于 MarkdownWalker(对齐原 12 个 + .x 归档目录)
+    /// 用于 MarkdownWalker
     /// </summary>
     public static readonly FrozenSet<string> MarkdownWalkExcluded = BuildSet(
         CoreArray,
@@ -87,12 +86,12 @@ public static class ExcludedDirectoryCatalog {
     public static readonly string[] MarkdownWalkExcludedArray = MarkdownWalkExcluded.ToArray();
 
     /// <summary>
-    /// 审计排除集(9 个) — CodeIndexExcluded + .xxx/.vs/artifacts/node_modules/.nuget
-    /// 用于 jcc_audit_ast_cli FileFilter(对齐原 8 个 + .x 归档目录)
+    /// 审计排除集(8 个) — CodeIndexExcluded + .vs/artifacts/node_modules/.nuget
+    /// 用于 jcc_audit_ast_cli FileFilter
     /// </summary>
     public static readonly FrozenSet<string> AuditExcluded = BuildSet(
         CoreArray,
-        ".xxx", ".vs", "artifacts", "node_modules", ".nuget");
+        ".vs", "artifacts", "node_modules", ".nuget");
 
     /// <summary>
     /// 审计排除集数组形式

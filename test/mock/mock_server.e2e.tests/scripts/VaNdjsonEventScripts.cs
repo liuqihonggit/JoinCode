@@ -47,7 +47,6 @@ public static class VaNdjsonEventScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "echo va08_tool_use" },
-                            ToolResult = "va08_tool_use"
                         }
                     ],
                     FollowUpText = "当前目录已查看，输出 va08_tool_use。"
@@ -81,7 +80,6 @@ public static class VaNdjsonEventScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "echo va09_tool_result_content" },
-                            ToolResult = "va09_tool_result_content"
                         }
                     ],
                     FollowUpText = "文件内容为 va09_tool_result_content。"

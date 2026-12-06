@@ -60,7 +60,6 @@ public static class BasicConversationScripts {
                         {
                             ToolName = "bash",
                             Arguments = new { command = "cd" },
-                            ToolResult = "/home/user/project"
                         }
                     ],
                     FollowUpText = "当前工作目录为：/home/user/project"

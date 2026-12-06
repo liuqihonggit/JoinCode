@@ -8,7 +8,7 @@ public sealed class CodeIndexExcludedDirCatalogTests {
     [InlineData("src/bin/output.dll", true)]
     [InlineData("src/obj/temp.cs", true)]
     [InlineData("src/.git/config", true)]
-    [InlineData("src/.x/old.cs", true)]
+    [InlineData("src/" + TrashDirectoryCatalog.Name + "/old.cs", true)]
     [InlineData("src/core/service.cs", false)]
     [InlineData("src/lib/utils.cs", false)]
     [InlineData("service.cs", false)]
@@ -45,7 +45,7 @@ public sealed class CodeIndexExcludedDirCatalogTests {
         Assert.Contains("bin", CodeIndexExcludedDirCatalog.DefaultExcludedDirs);
         Assert.Contains("obj", CodeIndexExcludedDirCatalog.DefaultExcludedDirs);
         Assert.Contains(".git", CodeIndexExcludedDirCatalog.DefaultExcludedDirs);
-        Assert.Contains(".x", CodeIndexExcludedDirCatalog.DefaultExcludedDirs);
+        Assert.Contains(TrashDirectoryCatalog.Name, CodeIndexExcludedDirCatalog.DefaultExcludedDirs);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class CodeIndexExcludedDirCatalogTests {
     [InlineData("src/bin/x.dll", true)]
     [InlineData("src/obj/y.cs", true)]
     [InlineData("src/.git/config", true)]
-    [InlineData("src/.x/old.cs", true)]
+    [InlineData("src/" + TrashDirectoryCatalog.Name + "/old.cs", true)]
     [InlineData("src/core/file.cs", false)]
     [InlineData("", false)]
     public void IsInExcludedDirectory_DelegatesToExcludedDirectoryCatalog(string path, bool expected) {

@@ -15,7 +15,7 @@ public sealed record ForkManagerDependencies(
 /// <para>所有可变状态(_entries/_sharedCache)由 Consumer 线程独占访问,无需锁。</para>
 /// <para>慢操作(管道执行/CancelAgent/后台Execute)在 Consumer 外执行,通过命令读写状态(方案B)。</para>
 /// <para>_forkPermits 保留:许可池并发限流器,不是状态锁。</para>
-/// <para>已接管 IForkSubAgentManager 注册(原 ForkSubAgentManager 已归档至 .xxx/)。</para>
+/// <para>已接管 IForkSubAgentManager 注册(原 ForkSubAgentManager 已归档)。</para>
 /// </summary>
 public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentManagerActor.IForkCommand, Unit>, IForkSubAgentManager, IAsyncDisposable, ISubAgentConcurrencyUpdater {
     /// <summary>

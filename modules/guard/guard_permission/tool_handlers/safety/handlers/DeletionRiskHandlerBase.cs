@@ -2,11 +2,9 @@
 namespace Core.Permission;
 
 /// <summary>
-/// 删除操作风险处理器基类 — 提供路径感知的拒绝/确认消息，引导移动到 .xxx/ 目录
+/// 删除操作风险处理器基类 — 提供路径感知的拒绝/确认消息，引导移动到归档目录（.xxx，见 TrashDirectoryCatalog）
 /// </summary>
 public abstract class DeletionRiskHandlerBase : ICommandRiskHandler {
-    private const string TrashDir = ".xxx";
-
     /// <inheritdoc />
     public abstract CommandRisk RiskType { get; }
 
@@ -26,10 +24,10 @@ public abstract class DeletionRiskHandlerBase : ICommandRiskHandler {
 
         if (targetPath is not null) {
             var trashPath = BuildTrashPath(targetPath);
-            return $"{OperationName}已被阻止（{context.Details}）。请使用 Shell 工具移动到 {TrashDir}/ 目录: Move-Item '{targetPath}' '{trashPath}'";
+            return $"{OperationName}已被阻止（{context.Details}）。请使用 Shell 工具移动到 {TrashDirectoryCatalog.Name}/ 目录: Move-Item '{targetPath}' '{trashPath}'";
         }
 
-        return $"{OperationName}已被阻止（{context.Details}）。请使用 Shell 工具移动到 {TrashDir}/ 目录";
+        return $"{OperationName}已被阻止（{context.Details}）。请使用 Shell 工具移动到 {TrashDirectoryCatalog.Name}/ 目录";
     }
 
     /// <inheritdoc />
@@ -37,10 +35,10 @@ public abstract class DeletionRiskHandlerBase : ICommandRiskHandler {
         var targetPath = context.ReferencedPaths.FirstOrDefault();
 
         if (targetPath is not null) {
-            return $"工具 '{context.ToolName}' 请求{OperationName} '{targetPath}'（{context.Details}）。建议移动到 {TrashDir}/ 目录而非直接删除。是否允许删除？";
+            return $"工具 '{context.ToolName}' 请求{OperationName} '{targetPath}'（{context.Details}）。建议移动到 {TrashDirectoryCatalog.Name}/ 目录而非直接删除。是否允许删除？";
         }
 
-        return $"工具 '{context.ToolName}' 请求{OperationName}（{context.Details}）。建议移动到 {TrashDir}/ 目录而非直接删除。是否允许删除？";
+        return $"工具 '{context.ToolName}' 请求{OperationName}（{context.Details}）。建议移动到 {TrashDirectoryCatalog.Name}/ 目录而非直接删除。是否允许删除？";
     }
 
     /// <summary>

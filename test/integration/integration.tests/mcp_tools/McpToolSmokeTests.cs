@@ -335,7 +335,7 @@ public sealed class McpToolSmokeTests {
     }
 
     /// <summary>
-    /// write→delete 行为验证 — file_delete 被 AGENTS.md 安全规则阻止(禁止删除,要移动到 .xxx/)。验证安全规则生效。
+    /// write→delete 行为验证 — file_delete 被 AGENTS.md 安全规则阻止(禁止删除,要移动到归档目录)。验证安全规则生效。
     /// </summary>
     [Fact]
     public async Task Write_Delete_Read_Behavior_Verification() {
@@ -351,14 +351,14 @@ public sealed class McpToolSmokeTests {
         var writeResult = await ctx.Gateway.ExecuteAsync("write", writeArgs, CancellationToken.None).ConfigureAwait(true);
         writeResult.IsError.Should().BeFalse($"write 应成功: {writeResult.Content.FirstOrDefault()?.Text}");
 
-        // file_delete 应被安全规则阻止(AGENTS.md 禁止删除,要移动到 .xxx/)
+        // file_delete 应被安全规则阻止(AGENTS.md 禁止删除,要移动到归档目录)
         var deleteArgs = new Dictionary<string, JsonElement> {
             ["file_path"] = JsonDocument.Parse(fileNameJson).RootElement.Clone(),
         };
         var deleteResult = await ctx.Gateway.ExecuteAsync("file_delete", deleteArgs, CancellationToken.None).ConfigureAwait(true);
         deleteResult.IsError.Should().BeTrue("file_delete 应被安全规则阻止(AGENTS.md 禁止删除)");
         var deleteText = deleteResult.Content.FirstOrDefault()?.Text ?? "";
-        deleteText.Should().Contain(".xxx", "错误提示应引导移动到 .xxx/ 目录");
+        deleteText.Should().Contain(JoinCode.Abstractions.Constants.TrashDirectoryCatalog.Name, "错误提示应引导移动到归档目录");
     }
 
     /// <summary>

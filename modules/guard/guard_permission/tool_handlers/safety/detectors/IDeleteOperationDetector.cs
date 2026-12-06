@@ -31,7 +31,7 @@ public sealed record DeleteOperationInfo {
     public required string SourceDescription { get; init; }
 
     /// <summary>
-    /// 建议的替代命令（如 "Move-Item 'path' '.xxx/path.timestamp.del'"）
+    /// 建议的替代命令（如 "Move-Item 'path' '{归档目录}/path.timestamp.del'"）
     /// </summary>
     public string? SuggestedAlternative { get; init; }
 }

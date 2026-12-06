@@ -12,9 +12,6 @@
 # 本地 NuGet feed 配置(仅本地打包验证用)
 nuget.local.config
 
-# 用来删除
-.x/
-
 # MockServer 运行时 dump 日志
 tests/MockServers/MockServer.Core/dumps/
 tests/MockServers/*/tests/

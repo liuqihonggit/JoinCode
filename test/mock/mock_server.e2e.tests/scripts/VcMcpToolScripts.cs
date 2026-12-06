@@ -132,7 +132,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "mcp_call_tool",
                             Arguments = new { connection_name = "mock_vc04", tool_name = "echo", arguments_json = """{"message":"vc04_success"}""" },
-                            ToolResult = "vc04_success"
                         }
                     ],
                     FollowUpText = "echo 工具调用成功，返回: vc04_success"
@@ -198,7 +197,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "mcp_call_tool",
                             Arguments = new { connection_name = "mock_vc05", tool_name = "nonexistent_tool_vc05", arguments_json = "{}" },
-                            ToolResult = "Tool not found: nonexistent_tool_vc05"
                         }
                     ],
                     FollowUpText = "工具不存在: Tool not found"
@@ -252,7 +250,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "mcp_call_tool",
                             Arguments = new { connection_name = "mock_vc06", tool_name = "echo", arguments_json = "invalid_json_vc06" },
-                            ToolResult = "参数校验失败: arguments_json 不是合法 JSON"
                         }
                     ],
                     FollowUpText = "参数校验失败: arguments_json 格式错误"
@@ -290,7 +287,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "mcp_list_clients",
                             Arguments = new { },
-                            ToolResult = """{"clients":["mock_vc07"],"tools":["echo","add"]}"""
                         }
                     ],
                     FollowUpText = "MCP 工具列表: echo, add"
@@ -324,7 +320,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "mcp_list_clients",
                             Arguments = new { category = "github" },
-                            ToolResult = """{"category":"github","tools":["gh_pr_list","gh_issue_list"]}"""
                         }
                     ],
                     FollowUpText = "github 分类工具: gh_pr_list, gh_issue_list"
@@ -590,7 +585,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "mcp_call_tool",
                             Arguments = new { connection_name = "mock_vc14", tool_name = "todo_write", arguments_json = """{"todos":[{"content":"vc14 task","status":"pending"}]}""" },
-                            ToolResult = "TODO 已创建: vc14 task"
                         }
                     ],
                     FollowUpText = "TODO 工具调用成功，已创建任务。"
@@ -644,7 +638,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "mcp_call_tool",
                             Arguments = new { connection_name = "mock_vc15", tool_name = "note_write", arguments_json = """{"title":"vc15 note","content":"test content"}""" },
-                            ToolResult = "笔记已保存: vc15 note"
                         }
                     ],
                     FollowUpText = "笔记工具调用成功，已保存笔记。"
@@ -676,7 +669,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "memory_save",
                             Arguments = new { key = "vc16_key", value = "vc16_value", category = "test" },
-                            ToolResult = "记忆已保存: vc16_key"
                         }
                     ],
                     FollowUpText = "记忆工具保存成功。"
@@ -708,7 +700,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "memory_retrieve",
                             Arguments = new { key = "vc17_key" },
-                            ToolResult = "vc17_value"
                         }
                     ],
                     FollowUpText = "记忆检索成功，结果: vc17_value"
@@ -746,7 +737,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "gh_pr_list",
                             Arguments = new { limit = 5 },
-                            ToolResult = """[{"number":1,"title":"vc18 PR","state":"open"}]"""
                         }
                     ],
                     FollowUpText = "PR 列表: #1 vc18 PR (open)"
@@ -780,7 +770,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "gh_issue_list",
                             Arguments = new { limit = 5 },
-                            ToolResult = """[{"number":1,"title":"vc19 Issue","state":"open"}]"""
                         }
                     ],
                     FollowUpText = "Issue 列表: #1 vc19 Issue (open)"
@@ -812,7 +801,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "cron_create",
                             Arguments = new { cron = "0 9 * * *", prompt = "vc20 daily task", recurring = true },
-                            ToolResult = "定时任务已创建: id=vc20_task"
                         }
                     ],
                     FollowUpText = "cron 工具创建定时任务成功。"
@@ -854,7 +842,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "mcp_call_tool",
                             Arguments = new { connection_name = "mock_vc21", tool_name = "restricted_tool", arguments_json = "{}" },
-                            ToolResult = "权限拒绝: permission_denials 已记录"
                         }
                     ],
                     FollowUpText = "MCP 工具调用被权限模式拦截。"
@@ -892,7 +879,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "mcp_load_package",
                             Arguments = new { package_path = "vc22_mock.mcpb" },
-                            ToolResult = "MCPB 包加载成功: vc22_mock"
                         }
                     ],
                     FollowUpText = "MCPB 包加载成功。"
@@ -933,7 +919,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "echo vc23" },
-                            ToolResult = "工具被黑名单拦截: bash"
                         }
                     ],
                     FollowUpText = "工具调用被 ToolInterventionManager 黑名单拦截。"
@@ -970,7 +955,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "echo vc24" },
-                            ToolResult = "工具以降权模式执行: bash (readonly)"
                         }
                     ],
                     FollowUpText = "工具调用以降权模式执行。"
@@ -1007,7 +991,6 @@ public static class VcMcpToolScripts {
                         new MockToolCallScript {
                             ToolName = "bash",
                             Arguments = new { command = "echo vc25" },
-                            ToolResult = "工具重定向到替代实现: bash -> bash_safe"
                         }
                     ],
                     FollowUpText = "工具调用重定向到替代实现。"

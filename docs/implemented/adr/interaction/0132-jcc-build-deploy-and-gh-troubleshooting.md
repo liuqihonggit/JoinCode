@@ -216,6 +216,9 @@ C:\Users\54076\bin\
 | 部署时卫星项目旧 DLL 盖掉主项目新 DLL | ✅ 已查明(2026-11-16) | gh 产物含整套引擎（179 文件）。主先拷、插件后拷 → 旧 `Abstractions.Primitives.Tools.dll` 覆盖新编版本，表现为「部署后行为没变」。改为插件先、主项目后，并逐项比大小兜底（见部署流程） |
 | `jcc rg` 部署后 TypeLoadException | ✅ 已查明(2026-11-16) | `artifacts/bin/rg/` 从未编译，`dev/` 里是 11-05 的旧 `jcc-rg.exe`，与新版 `Abstractions.Primitives` 不匹配。部署脚本原「输出目录不存在→跳过」把旧 exe 留在原地继续用；现改为缺产物即失败并提示编译 `modules/tools/rg/rg.csproj` |
 | `jcc gh api user --jq login` 未应用 jq | ⚠️ 待确认 | 实测返回完整 JSON 而非 `login` 字段值（`auth status` 路径正常）。下次排查 `GhApi` 分支是否绕过 `FormatGhOutput` |
+| `gh pr view --json autoMergeRequest` 返回 `{}` | ✅ 已修复(2026-12-06) | `autoMergeRequest` 是 GraphQL 字段，REST PR 对象没有（REST 的 `auto_merge` 已废弃且恒为 null——实测 auto-merge 开着也返回 null）。扩展 `GetPrViewWithRollupAsync` 为"GraphQL 模拟字段"统一入口，按需发 GraphQL `node(id:){...on PullRequest{autoMergeRequest{enabledAt mergeMethod}}}`；未开时返回 `null` 而非 `{}`。只请求该字段才付费，不请求则零额外 API。 |
+| GraphQL 模拟字段绕过 `--jq` | ✅ 已修复(2026-12-06) | `statusCheckRollup`/`autoMergeRequest` 走增强路径自建 JSON、直接 `Ok(...)`，绕过了 `FormatGhOutput` 的 jq 阶段——`--json autoMergeRequest --jq '.autoMergeRequest'` 返回整份对象。新增 `ApplyJqToJson` 在增强路径出口显式补上（同时修好已存在多日的 `statusCheckRollup` jq 失效）。 |
+| `<gh-meta>` 元信息污染 stdout | ✅ 已修复(2026-12-06) | 耗时追踪原按 `IsError` 分流：成功时 `<gh-meta>` 走 stdout 末尾，导致 `--json \| jq`、`--jq` 二次筛选、`> file` 拿到两段 JSON 或解析失败。元信息不是数据，改为固定走 `Console.Error`；终端里 stderr 同样可见，零可观测性损失，stdout 从此纯净。 |
 
 ### 6. 启动开销实测（2026-11-16，dev 部署，Debug 框架依赖版）
 

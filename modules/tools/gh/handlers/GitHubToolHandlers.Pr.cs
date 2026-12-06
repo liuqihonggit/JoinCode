@@ -33,8 +33,12 @@ public partial class GitHubToolHandlers {
                 if (!commentsResult.Success) return Fail(EnrichApiError(commentsResult.Error, "gh_pr_view", $"repos/{owner}/{repoName}/issues/{number}/comments"));
                 return Ok($"{summary}\n\n## 评论\n{SummarizeComments(commentsResult.Body)}");
             }
-            if (!string.IsNullOrEmpty(common.JsonFields) && common.JsonFields.Contains("statusCheckRollup", StringComparison.OrdinalIgnoreCase))
-                return await GetPrViewWithRollupAsync(client, owner, repoName, number, common.JsonFields, cancellationToken).ConfigureAwait(false);
+            // statusCheckRollup / autoMergeRequest 都是 GraphQL 字段，REST PR 对象里没有，
+            // 走统一增强路径补上（只请求哪个就补哪个，未请求的字段不付额外 API 成本）。
+            if (!string.IsNullOrEmpty(common.JsonFields) &&
+                (common.JsonFields.Contains("statusCheckRollup", StringComparison.OrdinalIgnoreCase) ||
+                 common.JsonFields.Contains("autoMergeRequest", StringComparison.OrdinalIgnoreCase)))
+                return await GetPrViewWithRollupAsync(client, owner, repoName, number, common.JsonFields, common.Jq, cancellationToken).ConfigureAwait(false);
             return await GetOrFetchWithCacheAsync(client, apiPath, common.Verbosity, common.JsonFields, SummarizePr, "number,title,state,head_branch,user,html_url", cancellationToken, common.Jq, common.SkipLines, common.StartLine, "gh_pr_view").ConfigureAwait(false);
         }).ConfigureAwait(false);
 

@@ -315,7 +315,7 @@ public sealed class DiffGutterTests
     public void ToolResultItem_WiresHighlighterAndGutterThroughRender()
     {
         // 链路集成：构造期预计算（行号流推进 + summary "Edited a.cs" → 语言 "cs" → stub 高亮）
-        // → 渲染 row3 = "     1 +var s = \"x\";" 且 span(4,3) 段前景 RGB + 背景 DiffAdded
+        // → 渲染 row2 = "     1 +var s = \"x\";"（单 hunk 无 "@@" 头） 且 span(4,3) 段前景 RGB + 背景 DiffAdded
         using var screen = new Screen(cols: 40, rows: 4);
         var patch = new[] { Hunk("@@ -1,3 +1,4 @@", Line(DiffLineKind.Added, "var s = \"x\";")) };
         var spans = new HighlightSpan[] { new(4, 3, 10, 20, 30) };
@@ -323,12 +323,12 @@ public sealed class DiffGutterTests
 
         item.Render(screen, new Rect(0, 0, 40, 4), Theme.Dark);
 
-        Assert.Equal("    @@ -1,3 +1,4 @@", RowText.Of(screen, 2, 0, 19));
-        Assert.Equal("     1 +var s = \"x\";", RowText.Of(screen, 3, 0, 20));
+        // TASK182 — 单 hunk 不出 "@@" 头：首行 diff 直接落在 row2
+        Assert.Equal("     1 +var s = \"x\";", RowText.Of(screen, 2, 0, 20));
         var syntax = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(10, 20, 30), Background = Theme.Dark.DiffAdded });
         // content col8 起：'v'0 'a'1 'r'2 ' '3 — span(4,3) = content[4..7] "s =" → col12..14 前景 RGB
-        Assert.Equal(syntax, screen[3, 12].StyleId);
-        Assert.Equal(syntax, screen[3, 14].StyleId);
+        Assert.Equal(syntax, screen[2, 12].StyleId);
+        Assert.Equal(syntax, screen[2, 14].StyleId);
     }
 
     [Fact]
@@ -342,8 +342,8 @@ public sealed class DiffGutterTests
         item.Render(screen, new Rect(0, 0, 40, 4), Theme.Dark);
 
         var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Text, Background = Theme.Dark.DiffAdded });
-        Assert.Equal(body, screen[3, 8].StyleId);
-        Assert.Equal(body, screen[3, 12].StyleId);
+        Assert.Equal(body, screen[2, 8].StyleId);
+        Assert.Equal(body, screen[2, 12].StyleId);
     }
 
     [Fact]
@@ -357,7 +357,7 @@ public sealed class DiffGutterTests
         item.Render(screen, new Rect(0, 0, 40, 4), Theme.Dark);
 
         var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Text, Background = Theme.Dark.DiffAdded });
-        Assert.Equal(body, screen[3, 8].StyleId);
+        Assert.Equal(body, screen[2, 8].StyleId);
     }
 
     [Fact]
@@ -370,6 +370,6 @@ public sealed class DiffGutterTests
 
         item.Render(screen, new Rect(0, 0, 40, 4), Theme.Dark);
 
-        Assert.Equal("    +new", RowText.Of(screen, 3, 0, 8));
+        Assert.Equal("    +new", RowText.Of(screen, 2, 0, 8));
     }
 }

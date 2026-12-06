@@ -67,6 +67,11 @@ public sealed class ReplBridgeDriver
     /// 会看到顶部一份聚合、下面按段又各一份）。有段时聚合消息直接丢弃，正文保持工具间穿插的原顺序。</summary>
     private readonly List<IScrollItem> _turnSegments = [];
 
+    /// <summary>TASK182 — 禁用逐字流式（conhost）时的正文缓冲：增量先攒着，**在工具边界落项**。
+    /// 不缓冲的话整回合只在收尾由聚合消息落一条，正文就全被搬到第一次工具调用之前 ——
+    /// 同一终端里 claude 是"说一句→读→再说一句"的穿插顺序，jcc 会读成"全说完→再干所有活"。</summary>
+    private readonly System.Text.StringBuilder _bufferedSegment = new();
+
     /// <summary>是否允许逐字流式预览（TASK069 #13 — 对齐基准 REPL.tsx:1495 `showStreamingText`）：
     /// 宿主按 `!reducedMotion && !hasCursorUpViewportYankBug()` 注入；false 时 TokenDelta 不建
     /// StreamingTextItem（等整条落定），但 ResponseLength 累加不变。默认 true 保持既有测试/调用语义。</summary>
@@ -174,6 +179,7 @@ public sealed class ReplBridgeDriver
                 // 新 content_block_start 清空流式文本）：agent loop text→tool→text 序列中，
                 // 第二段文本须进新流式项（旧项跨工具存活会追加错位 + 落定重复）
                 FinalizeStreamingItem(partOfTurnBody: true);
+                FlushBufferedSegment();
                 ApplyToolCall(name, args);
                 _spinner.Mode = SpinnerMode.ToolUse;
                 _spinner.HasActiveTools = true;
@@ -212,9 +218,28 @@ public sealed class ReplBridgeDriver
                     }
                     _streamingItem.Append(text);
                 }
+                else if (text is { Length: > 0 }) {
+                    // 流式预览关闭（conhost）：不建项也不上屏，只攒着 —— 到工具边界/回合末再落项，
+                    // 这样多段正文仍按"说一句→工具→再说一句"的原顺序出现（见 _bufferedSegment）。
+                    _bufferedSegment.Append(text);
+                }
                 break;
             case BridgeEvent.AssistantMessage(var text, var markdown, var messageId, var thinkingDurationMs, var thinkingContent, var thinkingRedacted):
                 CloseActiveToolGroup();
+                if (!_allowStreamingText) {
+                    // 有工具边界 = 多段正文，尾段落还在缓冲里，先落项再丢聚合；
+                    // 无工具边界 = 单段回合，缓冲内容与聚合等价，丢掉走聚合的富文本（markdown）路径。
+                    // 段被滚动区裁掉时也不能再落尾段：否则聚合会补一份，正文重复。
+                    var bodyOnScreen = _turnSegments.Count > 0 && _view.Messages.IndexOf(_turnSegments[0]) >= 0;
+                    if (bodyOnScreen) {
+                        FlushBufferedSegment();
+                    }
+                    else {
+                        _bufferedSegment.Clear();
+                        _turnSegments.Clear();
+                    }
+                }
+
                 if (FoldAggregateIntoStreamedBody())
                 {
                     break;
@@ -533,6 +558,7 @@ public sealed class ReplBridgeDriver
         CloseActiveToolGroup();
         DiscardStreamingItem();
         _turnSegments.Clear();
+        _bufferedSegment.Clear();
         _toolStreamingItem = null;
         _pendingToolInfo = null;
         _view.Footer = _view.Footer with { Busy = true };
@@ -563,6 +589,8 @@ public sealed class ReplBridgeDriver
         _activeSubagentGroup = null;
         CloseActiveToolGroup();
         FinalizeStreamingItem();
+        // TASK182 — 禁用流式时被打断/异常也可能还有攒着的正文：先落项再清账（已收到的不丢）
+        FlushBufferedSegment();
         // TASK181 — 回合落幕即清段账：未发聚合消息（被打断/异常）时各段已是正文终态，不再参与折叠
         _turnSegments.Clear();
         _toolStreamingItem = null;
@@ -629,6 +657,22 @@ public sealed class ReplBridgeDriver
         }
 
         _view.Messages.Insert(anchor, final);
+    }
+
+    /// <summary>TASK182 — 把禁用流式期间攒下的增量落成一条正文项（工具边界 / 回合收尾调用）。
+    /// 落位在 spinner 之前 = 当前流尾，因此顺序与事件到达顺序一致（正文夹在两次工具调用之间）。
+    /// 空缓冲零动作。</summary>
+    private void FlushBufferedSegment()
+    {
+        if (_bufferedSegment.Length == 0) {
+            return;
+        }
+
+        var text = _bufferedSegment.ToString();
+        _bufferedSegment.Clear();
+        var item = new AssistantMessageItem(text);
+        AddMessage(item);
+        _turnSegments.Add(item);
     }
 
     /// <summary>EndTurn 兜底 — 残留流式项定格（非空 → partial AssistantMessage）或移除（空 — 无正文零残留）。</summary>

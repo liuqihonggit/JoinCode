@@ -368,8 +368,12 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
     /// <summary>切换展开态（M8-4 交互统一入口 — 上游消息光标 Enter 展开消费；高度变化由下次 MeasureHeight 反映）。</summary>
     public void ToggleExpand() => SetExpanded(!IsExpanded);
 
-    /// <summary>补丁总行数（每 hunk = header 1 行 + diff 行数；无补丁 0）。</summary>
-    private int TotalPatchRows => Patch?.Sum(static hunk => 1 + hunk.Lines.Length) ?? 0;
+    /// <summary>补丁渲染行数总账（折叠前）。
+    /// TASK182 — 只有一个 hunk 时不出 "@@ … @@" 头：claude 的补丁块也没有这一行，而单 hunk 的
+    /// 头只说明"从第 1 行开始"，纯占位；多 hunk 保留，用来分隔段落。</summary>
+    private int TotalPatchRows => Patch is { } patch
+        ? patch.Sum(static hunk => hunk.Lines.Length) + (patch.Length > 1 ? patch.Length : 0)
+        : 0;
 
     /// <summary>补丁渲染行数（折叠态超 10 行上限折叠 — 对齐基准 Write MAX_LINES_TO_RENDER=10 先例；展开态全量）。</summary>
     private int RenderedPatchRows => IsExpanded ? TotalPatchRows : Math.Min(TotalPatchRows, ToolFoldingPolicy.MaxWritePreviewLines);
@@ -505,9 +509,17 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
                 break;
             }
 
-            MessageRenderer.RenderDiffHeader(screen, RowFrame(frame, row), theme, hunk.Header);
-            row++;
-            renderedRows--;
+            // TASK182 — 单 hunk 不渲染 "@@" 头（对齐 claude；行数计入 TotalPatchRows）
+            if (patch.Length > 1)
+            {
+                MessageRenderer.RenderDiffHeader(screen, RowFrame(frame, row), theme, hunk.Header);
+                row++;
+                renderedRows--;
+                if (renderedRows == 0)
+                {
+                    break;
+                }
+            }
             for (var lineIndex = 0; lineIndex < hunk.Lines.Length; lineIndex++)
             {
                 if (renderedRows == 0)

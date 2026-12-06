@@ -69,8 +69,8 @@ public sealed class DiffStatsHeaderTests
         var item = new ToolResultItem("The file a.cs has been updated", patch, null, hiddenLines: 0);
 
         Assert.Equal("Added 2 lines, removed 1 line", item.DisplaySummary);
-        // margin 1 + 统计行 1 + hunk 预览 5（header + 4 行）
-        Assert.Equal(7, item.MeasureHeight(60));
+        // margin 1 + 统计行 1 + hunk 预览 4（TASK182 — 单 hunk 不出 "@@" 头）
+        Assert.Equal(6, item.MeasureHeight(60));
         item.Render(screen, new Rect(0, 0, 60, 8), Theme.Dark);
 
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });

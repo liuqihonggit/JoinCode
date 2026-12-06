@@ -21,6 +21,7 @@
   <Project Path="agents/Agents.csproj" />
   <Project Path="agents_output/Agents.Output.csproj" />
   <Project Path="agents_tests/Agents.Tests.csproj" />
+  <Project Path="agents_fastrunner/Agents.FastRunner.csproj" />
   <Project Path="reasoning/Reasoning.csproj" />
   <Project Path="reasoning_tests/Reasoning.Tests.csproj" />
 </Solution>

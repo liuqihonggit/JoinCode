@@ -8,6 +8,7 @@
 | 项目 | 说明 |
 |------|------|
 | [Bridge.Config](bridge_config/Bridge.Config.csproj) |  |
+| [Bridge.FastRunner](bridge_fastrunner/Bridge.FastRunner.csproj) |  |
 | [Bridge.Tests](bridge_tests/Bridge.Tests.csproj) | 测试 |
 | [Bridge](bridge/Bridge.csproj) |  |
 | [Browser.Tests](browser_tests/Browser.Tests.csproj) | 测试 |

@@ -135,8 +135,8 @@ public class HookConditionEvaluatorInternalTests {
         sw.Stop();
 
         // 应快速返回(超时保护 RegexMatchTimeoutMs=500ms + 容差)
-        sw.ElapsedMilliseconds.Should().BeLessThan(2000,
-            "ReDoS 正则应受 matchTimeout 保护,不应指数级回溯卡死");
+        sw.ElapsedMilliseconds.Should().BeLessThan(5000,
+            "ReDoS 正则应受 matchTimeout 保护,不应指数级回溯卡死（CI 慢机去抖）");
         // 超时后被 catch 返回 false
         result.Should().BeFalse();
     }

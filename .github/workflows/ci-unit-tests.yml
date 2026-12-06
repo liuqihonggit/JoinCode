@@ -125,6 +125,55 @@ jobs:
             --baseline non_deliverables_tools/baselines/test-startup.json
           python3 non_deliverables_tools/scripts/Verify-FastRunnerSubset.py \
             --exe "$EXE" --test-dll "$DLL"
+      # ADR 0186：llm-mcp 域的 agents 快环
+      - name: Fast runner budget gate (llm-mcp)
+        if: matrix.domain == 'llm-mcp'
+        shell: bash
+        run: |
+          set -e
+          RUNNER=modules/llm/agents_fastrunner/Agents.FastRunner.csproj
+          EXE_BASE=artifacts/bin/Agents.FastRunner/Debug/net10.0/JoinCode.Agents.FastRunner
+          DLL=artifacts/bin/Agents.Tests/Debug/net10.0/JoinCode.Agents.Tests.dll
+          CASE=ForkStateTransitionsTests.IsTerminal_ShouldReturnTrue_OnlyForTerminalStates
+          SUITE=llm_agents
+          if [ -f "$EXE_BASE.exe" ]; then EXE="$EXE_BASE.exe"; else EXE="$EXE_BASE"; fi
+          dotnet build "$RUNNER" -c Debug --nologo -m \
+            -p:UsePackedComponents=true -p:JccAnalyzers=false \
+            -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+          python3 non_deliverables_tools/scripts/Measure-TestStartup.py \
+            --exe "$EXE" --case "$CASE" --suite "$SUITE" \
+            --baseline non_deliverables_tools/baselines/test-startup.json
+          python3 non_deliverables_tools/scripts/Verify-FastRunnerSubset.py \
+            --exe "$EXE" --test-dll "$DLL"
+      # ADR 0186：runtime 域（Bridge / CodeIndex）两个快环
+      - name: Fast runner budget gate (runtime)
+        if: matrix.domain == 'runtime'
+        shell: bash
+        run: |
+          set -e
+          run_gate() {
+            local runner="$1" exe_base="$2" dll="$3" case_name="$4" suite="$5"
+            dotnet build "$runner" -c Debug --nologo -m \
+              -p:UsePackedComponents=true -p:JccAnalyzers=false \
+              -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+            local exe="$exe_base"
+            if [ -f "$exe_base.exe" ]; then exe="$exe_base.exe"; fi
+            python3 non_deliverables_tools/scripts/Measure-TestStartup.py \
+              --exe "$exe" --case "$case_name" --suite "$suite" \
+              --baseline non_deliverables_tools/baselines/test-startup.json
+            python3 non_deliverables_tools/scripts/Verify-FastRunnerSubset.py \
+              --exe "$exe" --test-dll "$dll"
+          }
+          run_gate "modules/services/bridge_fastrunner/Bridge.FastRunner.csproj" \
+            "artifacts/bin/Bridge.FastRunner/Debug/net10.0/JoinCode.Bridge.FastRunner" \
+            "artifacts/bin/Bridge.Tests/Debug/net10.0/JoinCode.Bridge.Tests.dll" \
+            "BridgeBackoffStrategyTests.Constructor_InitialState_IsNotInErrorState" \
+            "bridge_backoff"
+          run_gate "modules/perception/code_index_fastrunner/CodeIndex.FastRunner.csproj" \
+            "artifacts/bin/CodeIndex.FastRunner/Debug/net10.0/JoinCode.CodeIndex.FastRunner" \
+            "artifacts/bin/CodeIndex.Tests/Debug/net10.0/JoinCode.CodeIndex.Tests.dll" \
+            "HnswAnnTests.Add_Single_IncreasesCount" \
+            "code_index_hnsw"
       - name: Upload Test Results
         if: always()
         uses: actions/upload-artifact@v7

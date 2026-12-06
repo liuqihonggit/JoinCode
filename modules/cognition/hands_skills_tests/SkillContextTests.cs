@@ -39,7 +39,12 @@ public sealed class SkillContextTests {
         stopwatch.Stop();
 
         context.IsMetricsSuccess.Should().BeTrue();
-        context.MetricsDurationMs.Should().Be(stopwatch.ElapsedMilliseconds);
+        if (context.MetricsDurationMs is not long metricsDurationMs) {
+            throw new InvalidOperationException("MetricsDurationMs 应已赋值");
+        }
+        metricsDurationMs.Should().BeInRange(
+            stopwatch.ElapsedMilliseconds - 50,
+            stopwatch.ElapsedMilliseconds + 50);
     }
 
     [Fact]

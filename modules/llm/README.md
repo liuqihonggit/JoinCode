@@ -13,6 +13,7 @@
 | [Agents.Core](agents_core/Agents.Core.csproj) |  |
 | [Agents.Discovery](agents_discovery/Agents.Discovery.csproj) |  |
 | [Agents.DualModel](agents_dual_model/Agents.DualModel.csproj) |  |
+| [Agents.FastRunner](agents_fastrunner/Agents.FastRunner.csproj) |  |
 | [Agents.Fork](agents_fork/Agents.Fork.csproj) |  |
 | [Agents.Interfaces](agents_interfaces/Agents.Interfaces.csproj) |  |
 | [Agents.Messaging](agents_messaging/Agents.Messaging.csproj) |  |

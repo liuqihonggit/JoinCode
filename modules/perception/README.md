@@ -8,6 +8,7 @@
 | 项目 | 说明 |
 |------|------|
 | [CodeIndex.E2E.Tests](code_index_e2e_tests/CodeIndex.E2E.Tests.csproj) | 测试 |
+| [CodeIndex.FastRunner](code_index_fastrunner/CodeIndex.FastRunner.csproj) |  |
 | [CodeIndex.Tests](code_index_tests/CodeIndex.Tests.csproj) | 测试 |
 | [CodeIndex](code_index/CodeIndex.csproj) |  |
 | [Eyes.Tests](eyes_tests/Eyes.Tests.csproj) | 测试 |

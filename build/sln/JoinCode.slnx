@@ -101,6 +101,7 @@
     <Project Path="../../modules/llm/agents/Agents.csproj" />
     <Project Path="../../modules/llm/agents_output/Agents.Output.csproj" />
     <Project Path="../../modules/llm/agents_tests/Agents.Tests.csproj" />
+    <Project Path="../../modules/llm/agents_fastrunner/Agents.FastRunner.csproj" />
     <Project Path="../../modules/llm/reasoning/Reasoning.csproj" />
     <Project Path="../../modules/llm/reasoning_tests/Reasoning.Tests.csproj" />
   </Folder>
@@ -165,6 +166,7 @@
   <Folder Name="/core/search/">
     <Project Path="../../modules/perception/code_index/CodeIndex.csproj" />
     <Project Path="../../modules/perception/code_index_tests/CodeIndex.Tests.csproj" />
+    <Project Path="../../modules/perception/code_index_fastrunner/CodeIndex.FastRunner.csproj" />
     <Project Path="../../modules/perception/code_index_e2e_tests/CodeIndex.E2E.Tests.csproj" />
     <Project Path="../../modules/services/browser/Browser.csproj" />
     <Project Path="../../modules/services/browser_tests/Browser.Tests.csproj" />
@@ -182,6 +184,7 @@
     <Project Path="../../modules/services/bridge/Bridge.csproj" />
     <Project Path="../../modules/services/bridge_config/Bridge.Config.csproj" />
     <Project Path="../../modules/services/bridge_tests/Bridge.Tests.csproj" />
+    <Project Path="../../modules/services/bridge_fastrunner/Bridge.FastRunner.csproj" />
     <Project Path="../../modules/services/hub/Hub.csproj" />
     <Project Path="../../modules/services/sandbox_satellite/SandboxSatellite.csproj" />
     <Project Path="../../modules/services/update/Update.csproj" />

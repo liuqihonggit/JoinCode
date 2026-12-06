@@ -145,9 +145,9 @@
 | P1 | ADR + AGENTS 铁律 + 本文档试点实测 | ✅ 文档评审通过 |
 | P2 | Guard.Config.Tests fastrunner 原型 | ✅ 单用例 p95 ≤ 2s，`--list/--case/--json` 可用 |
 | P3 | `Measure-TestStartup` + 基线 + 子集门禁 | ✅ 脚本 <30s，超预算 exit≠0 |
-| P4 | 推广到高频域 | ✅ 四域落地（guard / cognition / tools / native_tui） |
+| P4 | 推广到高频域 | ✅ 七域落地（guard / cognition / tools / native_tui / llm / services / perception） |
 | P5 | 源生成用例清单 | ✅ `FastCase.Generator` 替换手工注册 |
-| P6 | CI 门禁 | ✅ guard / cognition / apps-tools job 接入；native_tui 走本地与 daily |
+| P6 | CI 门禁 | ✅ guard / cognition / apps-tools / llm-mcp / runtime job 接入；native_tui 走本地与 daily |
 
 ## 6. 试点校准（实测记录）
 
@@ -177,7 +177,7 @@ run5: 165ms
 
 **结论**：2s 预算在独立 exe 方案下可达且余量充足；在 vstest 方案下接近上限，任何稍重的测试类都会击穿。正式实现采用 §2.3 的源生成宿主。
 
-### 6.1 四域推广实测（2026-12-06）
+### 6.1 七域推广实测（2026-12-06）
 
 | 域 | runner | fast 用例 | 正式集 | p50 | p95 | max |
 |----|--------|-----------|--------|-----|-----|-----|
@@ -185,21 +185,24 @@ run5: 165ms
 | cognition | `Brain.Context.FastRunner` | 80 | 959 | 94.8ms | 118.7ms | 993.6ms |
 | tools | `Gh.FastRunner` | 29 | 756 | 75.8ms | 78.6ms | 608.1ms |
 | native_tui | `NativeTui.FastRunner` | 29 | 2879 | 60.9ms | 64.0ms | 73.2ms |
+| llm | `Agents.FastRunner` | 7 | 584 | 79.8ms | 114.5ms | 497.5ms |
+| services | `Bridge.FastRunner` | 10 | 621 | 76.8ms | 107.5ms | 666.6ms |
+| perception | `CodeIndex.FastRunner` | 14 | 773 | 70.4ms | 73.9ms | 624.9ms |
 
-- 四域 p95 均 ≤ 2s，最差 118.7ms，预算使用率 5.9%。
-- brain / gh 的 max 接近 1s：首次 JIT 长尾，p95 不受影响；报告必须同时给 max。
-- 子集门禁四域全部通过：fast 26/80/29/29 均能在正式 vstest 列表中找到。
+- 七域 p95 均 ≤ 2s，最差 118.7ms，预算使用率 5.9%。
+- brain / gh / bridge / code_index 的 max 接近 1s：首次 JIT 长尾，p95 不受影响；报告必须同时给 max。
+- 子集门禁七域全部通过：fast 26/80/29/29/7/10/14 均能在正式 vstest 列表中找到。
 
 ## 7. 落地验收（实施后回填）
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |----------|--------|--------|--------|
 | ADR 0186 条款 + AGENTS 铁律 | 全开发流程 | ✅ | ✅ 试点实测（§6） |
-| `FastCase.Generator` 源生成用例清单 | 四个 runner | ✅ | ✅ 四域编译 + `--list` 与正式集一致 |
-| `fastrunner` 宿主（guard/cognition/tools/native_tui） | 高频反馈环 | ✅ | ✅ 四域 p95 64.0~118.7ms（§6.1） |
+| `FastCase.Generator` 源生成用例清单 | 七个 runner | ✅ | ✅ 七域编译 + `--list` 与正式集一致 |
+| `fastrunner` 宿主（guard/cognition/tools/native_tui/llm/services/perception） | 高频反馈环 | ✅ | ✅ 七域 p95 64.0~118.7ms（§6.1） |
 | `Measure-TestStartup.py` + 多 suite 基线 | 本地 / CI 门禁 | ✅ | ✅ 正常 PASS、超预算 exit 1、脚本 <30s |
-| fast 用例集 ⊆ 正式集合门禁 | 本地 + CI | ✅ | ✅ 四域 26/80/29/29 全命中；反例 exit 1 |
-| CI `Fast runner budget gate` | ci-unit-tests guard/cognition/apps-tools | ✅ | ❌ 待 PR CI 真实验证 |
+| fast 用例集 ⊆ 正式集合门禁 | 本地 + CI | ✅ | ✅ 七域 26/80/29/29/7/10/14 全命中；反例 exit 1 |
+| CI `Fast runner budget gate` | ci-unit-tests guard/cognition/apps-tools/llm-mcp/runtime | ✅ | ✅ #880 CI run 47648913422 success |
 
 > 本表在每完成一项即回填；未回填项视为未交付。
 
@@ -209,7 +212,7 @@ run5: 165ms
 |------|------|
 | 源生成器 | `modules/generators/fast_case_generator/` |
 | 共享宿主 | `non_deliverables_tools/fastrunner/FastRunnerHost.cs` |
-| 域宿主 | `modules/guard/guard_config_fastrunner/`、`modules/cognition/brain_context_fastrunner/`、`modules/tools/gh_fastrunner/`、`native_tui/tests/NativeTui.FastRunner/` |
+| 域宿主 | `modules/guard/guard_config_fastrunner/`、`modules/cognition/brain_context_fastrunner/`、`modules/tools/gh_fastrunner/`、`native_tui/tests/NativeTui.FastRunner/`、`modules/llm/agents_fastrunner/`、`modules/services/bridge_fastrunner/`、`modules/perception/code_index_fastrunner/` |
 | 度量 | `non_deliverables_tools/scripts/Measure-TestStartup.py` |
 | 子集门禁 | `non_deliverables_tools/scripts/Verify-FastRunnerSubset.py` |
 | 基线 | `non_deliverables_tools/baselines/test-startup.json` |
@@ -218,3 +221,25 @@ run5: 165ms
 - 用法：`JoinCode.Guard.Config.FastRunner.exe --case Exists_SettingsNotNull --repeat 3`
 - 失败路径：`--self-test-fail` 退出码 1，堆栈含 `Program.cs:line`；无匹配/参数错误退出码 2。
 - 生成器只扫描各 runner 声明的高频子目录/文件，避免把条件编译、共享链接文件误判为可实例化用例。
+
+### 7.2 架构基线校准（2026-12-06）
+
+JCC12002 从 479 更新到 480 **不是新增跨域边**，而是同步了过时基线。证据：
+
+- 用 git 对象分别计算 `aa45a0b2a`（#880 合并前的 main）与 `4e2dfb72`（#880 合并后的 main）：
+  - 总生产跨域边：均为 **480**；
+  - cognition 域跨域边：均为 **93**；
+  - 两边集合 diff 为空。
+- `baseline.json` 原值 479 / cognition 92 停留在更早版本，属于基线漂移；本次同步为实际值 480 / 93，并保留域对集合不变（无新增 `cognition->*` 域对）。
+- 结论：不需要 allowlist 豁免，也不存在本次 PR 引入的架构增量。
+
+### 7.3 七域扩展验收（2026-12-06）
+
+| 域 | runner | fast 用例 | p95 | max | 子集门禁 |
+|----|--------|-----------|-----|-----|----------|
+| llm | `Agents.FastRunner` | 7 | 114.5ms | 497.5ms | 7/584 全命中 |
+| services | `Bridge.FastRunner` | 10 | 107.5ms | 666.6ms | 10/621 全命中 |
+| perception | `CodeIndex.FastRunner` | 14 | 73.9ms | 624.9ms | 14/773 全命中 |
+
+- 三域均在 20 次冷启动下达标，预算使用率 ≤ 5.8%。
+- CI 已把 llm-mcp 与 runtime job 接入 `Fast runner budget gate`。

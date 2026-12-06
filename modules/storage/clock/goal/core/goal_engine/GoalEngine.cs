@@ -7,40 +7,21 @@ namespace Core.Goal;
 /// 目标引擎 — 驱动目标循环（评估→续行→完成），支持生命周期中间件管道与 Graph 模式
 /// </summary>
 public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDisposable {
-    private readonly IChatClient _kernel;
-    private readonly IGoalEvaluator _evaluator;
-    private readonly IGoalHeartbeat _heartbeat;
+    private readonly GoalEngineDependencies _deps;
+    private readonly GoalEngineRunState _run = new();
     // style-allow: unbounded — Actor 命令邮箱,命令处理器内部再投递命令时有界会自锁
     private readonly Channel<GoalEngineCommand> _commandChannel = Channel.CreateUnbounded<GoalEngineCommand>(
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
-    private readonly Task _consumerTask;
-    private readonly ILogger<GoalEngine>? _logger;
-    private readonly IClockService _clock;
+    // style-allow: unbounded — Actor 命令邮箱,命令处理器内部再投递命令时有界会自锁
 
-    private readonly IServiceProvider? _serviceProvider;
 
-    private readonly IGoalGraphTemplateRegistry? _templateRegistry = null;
-    private readonly IToolPermissionManager? _permissionManager;
-    private readonly MiddlewarePipeline<GoalLifecycleContext>? _lifecyclePipeline;
-    private volatile GoalState? _state;
-    private CancellationTokenSource? _engineCts;
-    private Task? _engineLoop;
-    private int _goalCounter;
-    private PermissionMode? _savedPermissionMode;
-    private readonly MessageList _chatHistory;
-    private volatile TaskCompletionSource? _completionTcs;
-    private volatile GoalGraph? _goalGraph;
-    private volatile GoalGraphEngine? _graphEngine;
-    private readonly IGoalStateStore? _stateStore = null;
-    private volatile string? _sessionId;
-    private int _disposed;
 
     /// <summary>当前目标状态，未启动时为 null</summary>
-    public GoalState? CurrentState => _state;
+    public GoalState? CurrentState => _run.State;
     /// <summary>目标是否正在运行（状态为 Pursuing）</summary>
-    public bool IsRunning => _state?.Status == GoalStatus.Pursuing;
+    public bool IsRunning => _run.State?.Status == GoalStatus.Pursuing;
     /// <summary>是否已定义 Goal Graph（Graph 模式）</summary>
-    public bool HasGraphDefinition => _goalGraph is not null;
+    public bool HasGraphDefinition => _run.GoalGraph is not null;
 
     /// <summary>
     /// 获取 Goal 进度快照 — 从 DAG 节点状态计算已完成/总数/当前执行节点名。
@@ -50,8 +31,8 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
     /// <returns>true 表示存在可读取的进度，false 表示未构建 Graph</returns>
     public bool TryGetGoalProgress([NotNullWhen(true)] out GoalProgress? progress) {
         progress = null;
-        if (_goalGraph is null) return false;
-        var nodes = _goalGraph.Dag.Nodes.Values.ToList();
+        if (_run.GoalGraph is null) return false;
+        var nodes = _run.GoalGraph.Dag.Nodes.Values.ToList();
         if (nodes.Count == 0) return false;
         var completed = nodes.Count(n => n.Payload.Status is GoalNodeStatus.Completed or GoalNodeStatus.Failed or GoalNodeStatus.Skipped);
         var running = nodes.FirstOrDefault(n => n.Payload.Status == GoalNodeStatus.Running);
@@ -68,14 +49,14 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
     /// </summary>
     public void SetSessionId(string sessionId) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        _sessionId = sessionId;
+        _run.SessionId = sessionId;
     }
 
     /// <summary>
     /// 等待目标引擎循环退出（完成、预算耗尽、暂停、清除等）。
     /// </summary>
     public Task WaitForCompletionAsync(CancellationToken ct = default) {
-        return _completionTcs?.Task ?? Task.CompletedTask;
+        return _run.CompletionTcs?.Task ?? Task.CompletedTask;
     }
 
     /// <summary>
@@ -94,24 +75,24 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
         ArgumentException.ThrowIfNullOrWhiteSpace(startNodeId);
         ArgumentException.ThrowIfNullOrWhiteSpace(endNodeIds);
 
-        if (_goalGraph is not null) {
-            _logger?.LogWarning("[GoalEngine] Graph 已存在，忽略重复定义");
+        if (_run.GoalGraph is not null) {
+            _deps.Logger?.LogWarning("[GoalEngine] Graph 已存在，忽略重复定义");
             return;
         }
 
-        var serviceProvider = _serviceProvider
+        var serviceProvider = _deps.ServiceProvider
             ?? throw new InvalidOperationException("[GoalEngine] 缺少 IServiceProvider");
-        _graphEngine = new GoalGraphEngine(
-            _kernel,
-            _evaluator,
+        _run.GraphEngine = new GoalGraphEngine(
+            _deps.Kernel,
+            _deps.Evaluator,
             serviceProvider,
             logger: null,
-            heartbeat: _heartbeat,
-            clock: _clock);
+            heartbeat: _deps.Heartbeat,
+            clock: _deps.Clock);
 
         var dag = new Dag<GoalNodePayload>();
 
-        var nodes = LlmJsonHelper.DeserializeValue(nodesJson, GraphDefineJsonContext.Default.GraphDefineNodeArray, out var nodesRepair, _logger)
+        var nodes = LlmJsonHelper.DeserializeValue(nodesJson, GraphDefineJsonContext.Default.GraphDefineNodeArray, out var nodesRepair, _deps.Logger)
             ?? throw new ArgumentException(FormatInvalidGraphError("nodes", nodesRepair));
 
         foreach (var node in nodes) {
@@ -133,7 +114,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
             });
         }
 
-        var edges = LlmJsonHelper.DeserializeValue(edgesJson, GraphDefineJsonContext.Default.GraphDefineEdgeArray, out var edgesRepair, _logger)
+        var edges = LlmJsonHelper.DeserializeValue(edgesJson, GraphDefineJsonContext.Default.GraphDefineEdgeArray, out var edgesRepair, _deps.Logger)
             ?? throw new ArgumentException(FormatInvalidGraphError("edges", edgesRepair));
 
         foreach (var edge in edges) {
@@ -156,14 +137,14 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
         }
 
         var endSet = endNodeIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        _goalGraph = new GoalGraph {
-            Name = _state?.Objective ?? "dynamic-graph",
+        _run.GoalGraph = new GoalGraph {
+            Name = _run.State?.Objective ?? "dynamic-graph",
             Dag = dag,
             StartNodeId = startNodeId,
             EndNodeIds = endSet.ToFrozenSet(StringComparer.Ordinal),
         };
 
-        _logger?.LogInformation("[GoalEngine] 协调者定义了 Graph: {NodeCount}个节点, {EdgeCount}条边, Start={Start}",
+        _deps.Logger?.LogInformation("[GoalEngine] 协调者定义了 Graph: {NodeCount}个节点, {EdgeCount}条边, Start={Start}",
             nodes.Length, edges.Length, startNodeId);
     }
 
@@ -201,28 +182,29 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
         IClockService? clock = null,
         IServiceProvider? serviceProvider = null,
         IGoalStateStore? stateStore = null) {
-        _kernel = kernel;
-        _evaluator = evaluator;
-        _logger = logger;
-        _clock = clock ?? SystemClockService.Instance;
-        _permissionManager = permissionManager;
-        _serviceProvider = serviceProvider ?? _serviceProvider;
-
-        _chatHistory = new MessageList();
-        _heartbeat = heartbeat ?? throw new ArgumentNullException(nameof(heartbeat));
-        _stateStore = stateStore;
-        _heartbeat.RegisterCallback(OnHeartbeatAsync);
-
+        MiddlewarePipeline<GoalLifecycleContext>? lifecyclePipeline = null;
         if (lifecycleMiddlewares is not null && loggerFactory is not null) {
-            _lifecyclePipeline = new PipelineBuilder<GoalLifecycleContext>()
+            lifecyclePipeline = new PipelineBuilder<GoalLifecycleContext>()
                 .WithLoggingScope(loggerFactory)
                 .UseRange(lifecycleMiddlewares)
                 .Build();
         } else if (lifecycleMiddlewares is not null) {
-            _lifecyclePipeline = new MiddlewarePipeline<GoalLifecycleContext>(lifecycleMiddlewares);
+            lifecyclePipeline = new MiddlewarePipeline<GoalLifecycleContext>(lifecycleMiddlewares);
         }
 
-        _consumerTask = Task.Run(ConsumeCommandsAsync);
+        _deps = new GoalEngineDependencies {
+            Kernel = kernel,
+            Evaluator = evaluator,
+            Heartbeat = heartbeat ?? throw new ArgumentNullException(nameof(heartbeat)),
+            Logger = logger,
+            Clock = clock ?? SystemClockService.Instance,
+            ServiceProvider = serviceProvider,
+            PermissionManager = permissionManager,
+            LifecyclePipeline = lifecyclePipeline,
+            StateStore = stateStore,
+        };
+        _deps.Heartbeat.RegisterCallback(OnHeartbeatAsync);
+        _run.ConsumerTask = Task.Run(ConsumeCommandsAsync);
     }
 
     /// <summary>
@@ -254,22 +236,22 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
     }
 
     private void BuildDefaultGraphIfAbsent(string objective, int? tokenBudget) {
-        if (_goalGraph is not null && _graphEngine is not null)
+        if (_run.GoalGraph is not null && _run.GraphEngine is not null)
             return;
 
-        ArgumentNullException.ThrowIfNull(_serviceProvider);
+        ArgumentNullException.ThrowIfNull(_deps.ServiceProvider);
 
-        _graphEngine = new GoalGraphEngine(
-            _kernel,
-            _evaluator,
-            _serviceProvider,
+        _run.GraphEngine = new GoalGraphEngine(
+            _deps.Kernel,
+            _deps.Evaluator,
+            _deps.ServiceProvider,
             logger: null,
-            heartbeat: _heartbeat,
-            clock: _clock);
+            heartbeat: _deps.Heartbeat,
+            clock: _deps.Clock);
 
-        if (_templateRegistry is not null && _templateRegistry.TryFindMatch(objective, out var template)) {
-            _goalGraph = template.BuildGraph(_graphEngine, objective);
-            _logger?.LogInformation("[GoalEngine] 匹配到 Graph 模板: {TemplateName} → {GraphName}", template.Name, _goalGraph.Name);
+        if (_deps.TemplateRegistry is not null && _deps.TemplateRegistry.TryFindMatch(objective, out var template)) {
+            _run.GoalGraph = template.BuildGraph(_run.GraphEngine, objective);
+            _deps.Logger?.LogInformation("[GoalEngine] 匹配到 Graph 模板: {TemplateName} → {GraphName}", template.Name, _run.GoalGraph.Name);
             return;
         }
 
@@ -305,14 +287,14 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
         dag.TryAddEdge(new DagEdge { Id = backEdgeId, FromId = "reviewer", ToId = "agent", Label = "FAIL" });
         dag.Nodes["agent"].InEdgeIds.Remove(backEdgeId);
 
-        _goalGraph = new GoalGraph {
+        _run.GoalGraph = new GoalGraph {
             Name = objective,
             Dag = dag,
             StartNodeId = "agent",
             EndNodeIds = FrozenSet.Create("reviewer"),
         };
 
-        _logger?.LogInformation("[GoalEngine] 自动构建 agent→reviewer Graph: {Objective}", objective);
+        _deps.Logger?.LogInformation("[GoalEngine] 自动构建 agent→reviewer Graph: {Objective}", objective);
     }
 
     private async Task<GoalState> StartViaPipelineAsync(
@@ -322,12 +304,12 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
         string? systemPrompt,
         CancellationToken cancellationToken) {
 
-        if (_state != null && _state.Status == GoalStatus.Pursuing) {
+        if (_run.State != null && _run.State.Status == GoalStatus.Pursuing) {
             throw new InvalidOperationException(L.T(StringKey.GoalEngineAlreadyRunning));
         }
 
         var goalId = GenerateGoalId();
-        _state = new GoalState {
+        _run.State = new GoalState {
             GoalId = goalId,
             Objective = objective,
             Status = GoalStatus.Pursuing,
@@ -335,10 +317,10 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
             TokenBudget = tokenBudget
         };
 
-        _chatHistory.Clear();
+        _run.ChatHistory.Clear();
         if (!string.IsNullOrWhiteSpace(systemPrompt))
-            _chatHistory.AddSystemMessage(systemPrompt);
-        _chatHistory.AddUserMessage(objective);
+            _run.ChatHistory.AddSystemMessage(systemPrompt);
+        _run.ChatHistory.AddUserMessage(objective);
 
 
         var ctx = new GoalLifecycleContext {
@@ -347,37 +329,37 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
             Constraints = constraints ?? [],
             TokenBudget = tokenBudget,
             CancellationToken = cancellationToken,
-            State = _state,
-            ChatHistory = _chatHistory,
-            Heartbeat = _heartbeat,
-            PermissionManager = _permissionManager,
-            SavedPermissionMode = _savedPermissionMode,
+            State = _run.State,
+            ChatHistory = _run.ChatHistory,
+            Heartbeat = _deps.Heartbeat,
+            PermissionManager = _deps.PermissionManager,
+            SavedPermissionMode = _run.SavedPermissionMode,
         };
 
-        var pipeline = _lifecyclePipeline;
+        var pipeline = _deps.LifecyclePipeline;
         if (pipeline is null) {
-            return _state;
+            return _run.State;
         }
 
         await pipeline.ExecuteAsync(ctx, cancellationToken).ConfigureAwait(false);
 
-        _savedPermissionMode = ctx.SavedPermissionMode;
+        _run.SavedPermissionMode = ctx.SavedPermissionMode;
 
-        await RegisterMainAgentAsync(_state.GoalId, objective, tokenBudget).ConfigureAwait(false);
+        await RegisterMainAgentAsync(_run.State.GoalId, objective, tokenBudget).ConfigureAwait(false);
 
         if (ctx.ShouldStartEngineLoop) {
-            _logger?.LogInformation(L.T(StringKey.GoalEngineStarting),
-                _state.GoalId, objective, tokenBudget?.ToString() ?? L.T(StringKey.GoalEngineBudgetUnlimited));
+            _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineStarting),
+                _run.State.GoalId, objective, tokenBudget?.ToString() ?? L.T(StringKey.GoalEngineBudgetUnlimited));
 
-            _engineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            _completionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _engineLoop = Task.Run(() => RunGoalLoopAsync(_engineCts.Token));
+            _run.EngineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
         }
 
-        return SnapshotOf(_state);
+        return SnapshotOf(_run.State);
     }
 
-    /// <summary>创建 GoalState 快照 — 避免后台 RunGoalLoopAsync 并发修改 _state.Status 导致调用方读到竞态值</summary>
+    /// <summary>创建 GoalState 快照 — 避免后台 RunGoalLoopAsync 并发修改 _run.State.Status 导致调用方读到竞态值</summary>
     private static GoalState SnapshotOf(GoalState s) => new() {
         GoalId = s.GoalId, Objective = s.Objective, Status = s.Status,
         Constraints = s.Constraints, TokenBudget = s.TokenBudget, TurnBudget = s.TurnBudget,
@@ -393,12 +375,12 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
         string? systemPrompt,
         CancellationToken cancellationToken) {
 
-        if (_state != null && _state.Status == GoalStatus.Pursuing) {
+        if (_run.State != null && _run.State.Status == GoalStatus.Pursuing) {
             throw new InvalidOperationException(L.T(StringKey.GoalEngineAlreadyRunning));
         }
 
         var goalId = GenerateGoalId();
-        _state = new GoalState {
+        _run.State = new GoalState {
             GoalId = goalId,
             Objective = objective,
             Status = GoalStatus.Pursuing,
@@ -406,26 +388,26 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
             TokenBudget = tokenBudget
         };
 
-        _chatHistory.Clear();
+        _run.ChatHistory.Clear();
         if (!string.IsNullOrWhiteSpace(systemPrompt))
-            _chatHistory.AddSystemMessage(systemPrompt);
-        _chatHistory.AddUserMessage(objective);
+            _run.ChatHistory.AddSystemMessage(systemPrompt);
+        _run.ChatHistory.AddUserMessage(objective);
 
 
         await SwitchToGoalPermissionModeAsync(cancellationToken).ConfigureAwait(false);
 
-        await RegisterMainAgentAsync(_state.GoalId, objective, tokenBudget).ConfigureAwait(false);
+        await RegisterMainAgentAsync(_run.State.GoalId, objective, tokenBudget).ConfigureAwait(false);
 
-        _logger?.LogInformation(L.T(StringKey.GoalEngineStarting),
-            _state.GoalId, objective, tokenBudget?.ToString() ?? L.T(StringKey.GoalEngineBudgetUnlimited));
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineStarting),
+            _run.State.GoalId, objective, tokenBudget?.ToString() ?? L.T(StringKey.GoalEngineBudgetUnlimited));
 
-        _engineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _completionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _engineLoop = Task.Run(() => RunGoalLoopAsync(_engineCts.Token));
+        _run.EngineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
 
         await PersistStateAsync(cancellationToken).ConfigureAwait(false);
 
-        return SnapshotOf(_state);
+        return SnapshotOf(_run.State);
     }
 
     /// <summary>
@@ -440,43 +422,43 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
 
     private async Task PauseViaPipelineAsync(CancellationToken cancellationToken) {
 
-        if (_state == null || _state.Status != GoalStatus.Pursuing) return;
+        if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _state.Status = GoalStatus.Paused;
-        _state.PausedAt = _clock.GetUtcNow();
+        _run.State.Status = GoalStatus.Paused;
+        _run.State.PausedAt = _deps.Clock.GetUtcNow();
 
 
         var ctx = new GoalLifecycleContext {
             Operation = GoalOperation.Pause,
             CancellationToken = cancellationToken,
-            State = _state ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Paused },
-            ChatHistory = _chatHistory,
-            Heartbeat = _heartbeat,
-            PermissionManager = _permissionManager,
+            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Paused },
+            ChatHistory = _run.ChatHistory,
+            Heartbeat = _deps.Heartbeat,
+            PermissionManager = _deps.PermissionManager,
         };
 
-        var pipeline = _lifecyclePipeline;
+        var pipeline = _deps.LifecyclePipeline;
         if (pipeline is not null) {
             await pipeline.ExecuteAsync(ctx, cancellationToken).ConfigureAwait(false);
         }
 
         if (ctx.ShouldResetHeartbeat) {
-            await _heartbeat.ResetAsync().ConfigureAwait(false);
+            await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         }
 
-        _logger?.LogInformation(L.T(StringKey.GoalEnginePaused), _state?.GoalId);
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEnginePaused), _run.State?.GoalId);
     }
 
     private async Task PauseDirectAsync(CancellationToken cancellationToken) {
 
-        if (_state == null || _state.Status != GoalStatus.Pursuing) return;
+        if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _state.Status = GoalStatus.Paused;
-        _state.PausedAt = _clock.GetUtcNow();
+        _run.State.Status = GoalStatus.Paused;
+        _run.State.PausedAt = _deps.Clock.GetUtcNow();
 
 
-        await _heartbeat.ResetAsync().ConfigureAwait(false);
-        _logger?.LogInformation(L.T(StringKey.GoalEnginePaused), _state?.GoalId);
+        await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEnginePaused), _run.State?.GoalId);
     }
 
     /// <summary>
@@ -491,69 +473,69 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
 
     private async Task ResumeViaPipelineAsync(CancellationToken cancellationToken) {
 
-        if (_state == null || _state.Status != GoalStatus.Paused) return;
+        if (_run.State == null || _run.State.Status != GoalStatus.Paused) return;
 
-        _state.Status = GoalStatus.Pursuing;
-        _state.PausedAt = null;
+        _run.State.Status = GoalStatus.Pursuing;
+        _run.State.PausedAt = null;
 
 
         var ctx = new GoalLifecycleContext {
             Operation = GoalOperation.Resume,
             CancellationToken = cancellationToken,
-            State = _state ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Pursuing },
-            ChatHistory = _chatHistory,
-            Heartbeat = _heartbeat,
-            PermissionManager = _permissionManager,
+            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Pursuing },
+            ChatHistory = _run.ChatHistory,
+            Heartbeat = _deps.Heartbeat,
+            PermissionManager = _deps.PermissionManager,
         };
 
-        var pipeline = _lifecyclePipeline;
+        var pipeline = _deps.LifecyclePipeline;
         if (pipeline is not null) {
             await pipeline.ExecuteAsync(ctx, cancellationToken).ConfigureAwait(false);
         }
 
         if (ctx.ShouldStartEngineLoop) {
             var continuationPrompt = ContinuationPromptBuilder.BuildContinuationPrompt(
-                _state?.Objective ?? throw new InvalidOperationException("GoalState is not initialized."),
-                _state.Constraints,
-                _state.TokensUsed,
-                _state.TokenBudget,
-                _state.LastEvaluation?.Reason ?? L.T(StringKey.GoalEngineUserResumeReason));
+                _run.State?.Objective ?? throw new InvalidOperationException("GoalState is not initialized."),
+                _run.State.Constraints,
+                _run.State.TokensUsed,
+                _run.State.TokenBudget,
+                _run.State.LastEvaluation?.Reason ?? L.T(StringKey.GoalEngineUserResumeReason));
 
-            _chatHistory.AddSystemMessage(continuationPrompt);
+            _run.ChatHistory.AddSystemMessage(continuationPrompt);
 
-            _engineCts?.Cancel();
-            _engineCts?.Dispose();
-            _engineCts = new CancellationTokenSource();
-            _completionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _engineLoop = Task.Run(() => RunGoalLoopAsync(_engineCts.Token));
+            _run.EngineCts?.Cancel();
+            _run.EngineCts?.Dispose();
+            _run.EngineCts = new CancellationTokenSource();
+            _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
         }
 
-        _logger?.LogInformation(L.T(StringKey.GoalEngineResumed), _state?.GoalId);
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineResumed), _run.State?.GoalId);
     }
 
     private async Task ResumeDirectAsync(CancellationToken cancellationToken) {
 
-        if (_state == null || _state.Status != GoalStatus.Paused) return;
+        if (_run.State == null || _run.State.Status != GoalStatus.Paused) return;
 
-        _state.Status = GoalStatus.Pursuing;
-        _state.PausedAt = null;
+        _run.State.Status = GoalStatus.Pursuing;
+        _run.State.PausedAt = null;
 
 
         var continuationPrompt = ContinuationPromptBuilder.BuildContinuationPrompt(
-            _state?.Objective ?? throw new InvalidOperationException("GoalState is not initialized."),
-            _state.Constraints,
-            _state.TokensUsed,
-            _state.TokenBudget,
-            _state.LastEvaluation?.Reason ?? L.T(StringKey.GoalEngineUserResumeReason));
+            _run.State?.Objective ?? throw new InvalidOperationException("GoalState is not initialized."),
+            _run.State.Constraints,
+            _run.State.TokensUsed,
+            _run.State.TokenBudget,
+            _run.State.LastEvaluation?.Reason ?? L.T(StringKey.GoalEngineUserResumeReason));
 
-        _chatHistory.AddSystemMessage(continuationPrompt);
+        _run.ChatHistory.AddSystemMessage(continuationPrompt);
 
-        _engineCts?.Cancel();
-        _engineCts?.Dispose();
-        _engineCts = new CancellationTokenSource();
-        _completionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _engineLoop = Task.Run(() => RunGoalLoopAsync(_engineCts.Token));
-        _logger?.LogInformation(L.T(StringKey.GoalEngineResumed), _state?.GoalId);
+        _run.EngineCts?.Cancel();
+        _run.EngineCts?.Dispose();
+        _run.EngineCts = new CancellationTokenSource();
+        _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineResumed), _run.State?.GoalId);
     }
 
     /// <summary>
@@ -568,71 +550,71 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
 
     private async Task ClearViaPipelineAsync(CancellationToken cancellationToken) {
 
-        if (_state == null) return;
+        if (_run.State == null) return;
 
-        _state.Status = GoalStatus.Unmet;
-        _state.AchievedAt = _clock.GetUtcNow();
+        _run.State.Status = GoalStatus.Unmet;
+        _run.State.AchievedAt = _deps.Clock.GetUtcNow();
 
 
         var ctx = new GoalLifecycleContext {
             Operation = GoalOperation.Clear,
             CancellationToken = cancellationToken,
-            State = _state ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Unmet },
-            ChatHistory = _chatHistory,
-            Heartbeat = _heartbeat,
-            PermissionManager = _permissionManager,
-            SavedPermissionMode = _savedPermissionMode,
+            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Unmet },
+            ChatHistory = _run.ChatHistory,
+            Heartbeat = _deps.Heartbeat,
+            PermissionManager = _deps.PermissionManager,
+            SavedPermissionMode = _run.SavedPermissionMode,
         };
 
-        var pipeline = _lifecyclePipeline;
+        var pipeline = _deps.LifecyclePipeline;
         if (pipeline is not null) {
             await pipeline.ExecuteAsync(ctx, cancellationToken).ConfigureAwait(false);
         }
 
-        _savedPermissionMode = ctx.SavedPermissionMode;
+        _run.SavedPermissionMode = ctx.SavedPermissionMode;
 
         if (ctx.ShouldCancelEngineLoop) {
-            _engineCts?.Cancel();
+            _run.EngineCts?.Cancel();
         }
 
         if (ctx.ShouldResetHeartbeat) {
-            await _heartbeat.ResetAsync().ConfigureAwait(false);
+            await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         }
 
-        _logger?.LogInformation(L.T(StringKey.GoalEngineCleared), _state?.GoalId);
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineCleared), _run.State?.GoalId);
     }
 
     private async Task ClearDirectAsync(CancellationToken cancellationToken) {
 
-        if (_state == null) return;
+        if (_run.State == null) return;
 
-        _state.Status = GoalStatus.Unmet;
-        _state.AchievedAt = _clock.GetUtcNow();
+        _run.State.Status = GoalStatus.Unmet;
+        _run.State.AchievedAt = _deps.Clock.GetUtcNow();
 
 
-        _engineCts?.Cancel();
-        await _heartbeat.ResetAsync().ConfigureAwait(false);
+        _run.EngineCts?.Cancel();
+        await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         await RestorePermissionModeAsync(cancellationToken).ConfigureAwait(false);
-        _logger?.LogInformation(L.T(StringKey.GoalEngineCleared), _state?.GoalId);
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineCleared), _run.State?.GoalId);
     }
 
     /// <summary>
     /// 持久化当前目标状态到 IGoalStateStore（异常不抛出，仅记录日志）。
     /// </summary>
     private async Task PersistStateAsync(CancellationToken ct) {
-        if (_stateStore is null || _state is null)
+        if (_deps.StateStore is null || _run.State is null)
             return;
         try {
-            if (_sessionId is not null)
-                _state.SessionId = _sessionId;
-            _state.PersistedHistory = [.. _chatHistory.Select(m => new ApiMessageDocument
+            if (_run.SessionId is not null)
+                _run.State.SessionId = _run.SessionId;
+            _run.State.PersistedHistory = [.. _run.ChatHistory.Select(m => new ApiMessageDocument
             {
                 Role = m.Role.ToString().ToLowerInvariant(),
                 Content = m.Content ?? string.Empty
             })];
-            await _stateStore.SaveAsync(_state, ct).ConfigureAwait(false);
+            await _deps.StateStore.SaveAsync(_run.State, ct).ConfigureAwait(false);
         } catch (Exception ex) {
-            _logger?.LogWarning(ex, "[GoalEngine] 状态持久化失败: {GoalId}", _state.GoalId);
+            _deps.Logger?.LogWarning(ex, "[GoalEngine] 状态持久化失败: {GoalId}", _run.State.GoalId);
         }
     }
 
@@ -647,13 +629,13 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
     }
 
     private async Task RehydrateCoreAsync(CancellationToken cancellationToken, string? goalId) {
-        if (_stateStore is null || _sessionId is null) return;
+        if (_deps.StateStore is null || _run.SessionId is null) return;
         try {
             GoalState? target;
             if (goalId is not null) {
-                target = await _stateStore.LoadAsync(_sessionId, goalId, cancellationToken).ConfigureAwait(false);
+                target = await _deps.StateStore.LoadAsync(_run.SessionId, goalId, cancellationToken).ConfigureAwait(false);
             } else {
-                var activeGoals = await _stateStore.GetActiveGoalsAsync(_sessionId, cancellationToken).ConfigureAwait(false);
+                var activeGoals = await _deps.StateStore.GetActiveGoalsAsync(_run.SessionId, cancellationToken).ConfigureAwait(false);
                 target = activeGoals.Count > 0 ? activeGoals[0] : null;
             }
 
@@ -661,18 +643,18 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
 
             var first = target;
 
-            _state = first;
-            _chatHistory.Clear();
+            _run.State = first;
+            _run.ChatHistory.Clear();
             if (first.PersistedHistory is not null) {
                 foreach (var doc in first.PersistedHistory) {
                     var role = Enum.TryParse<MessageRole>(doc.Role, ignoreCase: true, out var r) ? r : MessageRole.User;
-                    _chatHistory.Add(new ApiMessage(role, doc.Content));
+                    _run.ChatHistory.Add(new ApiMessage(role, doc.Content));
                 }
             }
 
-            _logger?.LogInformation("[GoalEngine] 从持久化恢复目标: {GoalId} (状态: {Status})", first.GoalId, first.Status);
+            _deps.Logger?.LogInformation("[GoalEngine] 从持久化恢复目标: {GoalId} (状态: {Status})", first.GoalId, first.Status);
         } catch (Exception ex) {
-            _logger?.LogWarning(ex, "[GoalEngine] 恢复目标状态失败");
+            _deps.Logger?.LogWarning(ex, "[GoalEngine] 恢复目标状态失败");
         }
     }
 
@@ -690,60 +672,60 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
 
     private async Task MarkCompletedViaPipelineAsync(string reason, CancellationToken cancellationToken) {
 
-        if (_state == null || _state.Status != GoalStatus.Pursuing) return;
+        if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _state.Status = GoalStatus.Achieved;
-        _state.AchievedAt = _clock.GetUtcNow();
-        _state.LastEvaluation = GoalEvaluationResult.Completed(reason);
+        _run.State.Status = GoalStatus.Achieved;
+        _run.State.AchievedAt = _deps.Clock.GetUtcNow();
+        _run.State.LastEvaluation = GoalEvaluationResult.Completed(reason);
 
 
         var ctx = new GoalLifecycleContext {
             Operation = GoalOperation.MarkCompleted,
             Reason = reason,
             CancellationToken = cancellationToken,
-            State = _state ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Achieved },
-            ChatHistory = _chatHistory,
-            Heartbeat = _heartbeat,
-            PermissionManager = _permissionManager,
-            SavedPermissionMode = _savedPermissionMode,
+            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Achieved },
+            ChatHistory = _run.ChatHistory,
+            Heartbeat = _deps.Heartbeat,
+            PermissionManager = _deps.PermissionManager,
+            SavedPermissionMode = _run.SavedPermissionMode,
         };
 
-        var pipeline = _lifecyclePipeline;
+        var pipeline = _deps.LifecyclePipeline;
         if (pipeline is not null) {
             await pipeline.ExecuteAsync(ctx, cancellationToken).ConfigureAwait(false);
         }
 
-        _savedPermissionMode = ctx.SavedPermissionMode;
+        _run.SavedPermissionMode = ctx.SavedPermissionMode;
 
         if (ctx.ShouldCancelEngineLoop) {
-            _engineCts?.Cancel();
+            _run.EngineCts?.Cancel();
         }
 
         if (ctx.ShouldResetHeartbeat) {
-            await _heartbeat.ResetAsync().ConfigureAwait(false);
+            await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         }
 
         if (ctx.ShouldSignalCompletion) {
-            _completionTcs?.TrySetResult();
+            _run.CompletionTcs?.TrySetResult();
         }
 
-        _logger?.LogInformation(L.T(StringKey.GoalEngineCompletedByModel), _state?.GoalId, reason);
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineCompletedByModel), _run.State?.GoalId, reason);
     }
 
     private async Task MarkCompletedDirectAsync(string reason, CancellationToken cancellationToken) {
 
-        if (_state == null || _state.Status != GoalStatus.Pursuing) return;
+        if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _state.Status = GoalStatus.Achieved;
-        _state.AchievedAt = _clock.GetUtcNow();
-        _state.LastEvaluation = GoalEvaluationResult.Completed(reason);
+        _run.State.Status = GoalStatus.Achieved;
+        _run.State.AchievedAt = _deps.Clock.GetUtcNow();
+        _run.State.LastEvaluation = GoalEvaluationResult.Completed(reason);
 
 
-        _engineCts?.Cancel();
-        await _heartbeat.ResetAsync().ConfigureAwait(false);
+        _run.EngineCts?.Cancel();
+        await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         await RestorePermissionModeAsync(cancellationToken).ConfigureAwait(false);
-        _completionTcs?.TrySetResult();
-        _logger?.LogInformation(L.T(StringKey.GoalEngineCompletedByModel), _state?.GoalId, reason);
+        _run.CompletionTcs?.TrySetResult();
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineCompletedByModel), _run.State?.GoalId, reason);
     }
 
     /// <summary>
@@ -760,84 +742,84 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
 
     private async Task MarkUnmetViaPipelineAsync(string reason, CancellationToken cancellationToken) {
 
-        if (_state == null || _state.Status != GoalStatus.Pursuing) return;
+        if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _state.Status = GoalStatus.Unmet;
-        _state.AchievedAt = _clock.GetUtcNow();
-        _state.LastEvaluation = GoalEvaluationResult.NotCompleted(reason);
+        _run.State.Status = GoalStatus.Unmet;
+        _run.State.AchievedAt = _deps.Clock.GetUtcNow();
+        _run.State.LastEvaluation = GoalEvaluationResult.NotCompleted(reason);
 
 
         var ctx = new GoalLifecycleContext {
             Operation = GoalOperation.MarkUnmet,
             Reason = reason,
             CancellationToken = cancellationToken,
-            State = _state ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Unmet },
-            ChatHistory = _chatHistory,
-            Heartbeat = _heartbeat,
-            PermissionManager = _permissionManager,
-            SavedPermissionMode = _savedPermissionMode,
+            State = _run.State ?? new GoalState { GoalId = string.Empty, Objective = string.Empty, Status = GoalStatus.Unmet },
+            ChatHistory = _run.ChatHistory,
+            Heartbeat = _deps.Heartbeat,
+            PermissionManager = _deps.PermissionManager,
+            SavedPermissionMode = _run.SavedPermissionMode,
         };
 
-        var pipeline = _lifecyclePipeline;
+        var pipeline = _deps.LifecyclePipeline;
         if (pipeline is not null) {
             await pipeline.ExecuteAsync(ctx, cancellationToken).ConfigureAwait(false);
         }
 
-        _savedPermissionMode = ctx.SavedPermissionMode;
+        _run.SavedPermissionMode = ctx.SavedPermissionMode;
 
         if (ctx.ShouldCancelEngineLoop) {
-            _engineCts?.Cancel();
+            _run.EngineCts?.Cancel();
         }
 
         if (ctx.ShouldResetHeartbeat) {
-            await _heartbeat.ResetAsync().ConfigureAwait(false);
+            await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         }
 
         if (ctx.ShouldSignalCompletion) {
-            _completionTcs?.TrySetResult();
+            _run.CompletionTcs?.TrySetResult();
         }
 
-        _logger?.LogInformation(L.T(StringKey.GoalEngineUnmetByModel), _state?.GoalId, reason);
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineUnmetByModel), _run.State?.GoalId, reason);
     }
 
     private async Task MarkUnmetDirectAsync(string reason, CancellationToken cancellationToken) {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
 
-        if (_state == null || _state.Status != GoalStatus.Pursuing) return;
+        if (_run.State == null || _run.State.Status != GoalStatus.Pursuing) return;
 
-        _state.Status = GoalStatus.Unmet;
-        _state.AchievedAt = _clock.GetUtcNow();
-        _state.LastEvaluation = GoalEvaluationResult.NotCompleted(reason);
+        _run.State.Status = GoalStatus.Unmet;
+        _run.State.AchievedAt = _deps.Clock.GetUtcNow();
+        _run.State.LastEvaluation = GoalEvaluationResult.NotCompleted(reason);
 
 
-        _engineCts?.Cancel();
-        await _heartbeat.ResetAsync().ConfigureAwait(false);
+        _run.EngineCts?.Cancel();
+        await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
         await RestorePermissionModeAsync(cancellationToken).ConfigureAwait(false);
-        _completionTcs?.TrySetResult();
-        _logger?.LogInformation(L.T(StringKey.GoalEngineUnmetByModel), _state?.GoalId, reason);
+        _run.CompletionTcs?.TrySetResult();
+        _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineUnmetByModel), _run.State?.GoalId, reason);
     }
 
     private async Task RunGoalLoopAsync(CancellationToken ct) {
         try {
-            if (_goalGraph is null || _graphEngine is null || _state is null) {
+            if (_run.GoalGraph is null || _run.GraphEngine is null || _run.State is null) {
                 throw new InvalidOperationException("GoalGraph 未构建 — BuildDefaultGraphIfAbsent 应确保 Graph 总是可用");
             }
 
-            _logger?.LogInformation("[GoalEngine] 使用 Graph 引擎执行: {GraphName}", _goalGraph.Name);
-            _state = await _graphEngine.ExecuteAsync(_goalGraph, _state, _chatHistory, ct).ConfigureAwait(false);
+            _deps.Logger?.LogInformation("[GoalEngine] 使用 Graph 引擎执行: {GraphName}", _run.GoalGraph.Name);
+            _run.State = await _run.GraphEngine.ExecuteAsync(_run.GoalGraph, _run.State, _run.ChatHistory, ct).ConfigureAwait(false);
         } finally {
-            _completionTcs?.TrySetResult();
+            _run.CompletionTcs?.TrySetResult();
         }
     }
 
     private string GenerateGoalId() {
-        var counter = Interlocked.Increment(ref _goalCounter);
-        return $"goal_{counter:D4}_{_clock.GetUtcNow():yyyyMMddHHmmss}";
+        var counter = Interlocked.Increment(ref _run.GoalCounter);
+        return $"goal_{counter:D4}_{_deps.Clock.GetUtcNow():yyyyMMddHHmmss}";
     }
 
     private ValueTask OnHeartbeatAsync(CancellationToken cancellationToken) {
-        _logger?.LogDebug(L.T(StringKey.GoalEngineHeartbeatTriggered),
-            _state?.GoalId, _state?.TurnsCompleted);
+        _deps.Logger?.LogDebug(L.T(StringKey.GoalEngineHeartbeatTriggered),
+            _run.State?.GoalId, _run.State?.TurnsCompleted);
 
         CheckStagnationAndAlert();
 
@@ -849,126 +831,126 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
     private const int StagnationCooldownSeconds = 60;
 
     private void CheckStagnationAndAlert() {
-        if (_state is null || _state.Status != GoalStatus.Pursuing)
+        if (_run.State is null || _run.State.Status != GoalStatus.Pursuing)
             return;
 
-        var elapsedSeconds = (int)_state.Elapsed.TotalSeconds;
+        var elapsedSeconds = (int)_run.State.Elapsed.TotalSeconds;
         if (elapsedSeconds < StagnationElapsedThresholdSeconds)
             return;
 
-        if (_state.TurnsCompleted >= StagnationMaxTurnsThreshold)
+        if (_run.State.TurnsCompleted >= StagnationMaxTurnsThreshold)
             return;
 
-        if (_state.LastEvaluation is { IsCompleted: true })
+        if (_run.State.LastEvaluation is { IsCompleted: true })
             return;
 
-        if (_state.StagnationAlertedAt.HasValue) {
-            var sinceLastAlert = (_clock.GetUtcNow() - _state.StagnationAlertedAt.Value).TotalSeconds;
+        if (_run.State.StagnationAlertedAt.HasValue) {
+            var sinceLastAlert = (_deps.Clock.GetUtcNow() - _run.State.StagnationAlertedAt.Value).TotalSeconds;
             if (sinceLastAlert < StagnationCooldownSeconds)
                 return;
         }
 
         var alertPrompt = ContinuationPromptBuilder.BuildStagnationAlertPrompt(
-            _state.Objective,
+            _run.State.Objective,
             elapsedSeconds,
-            _state.TurnsCompleted);
+            _run.State.TurnsCompleted);
 
-        _chatHistory.AddSystemMessage(alertPrompt);
-        _state.StagnationAlertedAt = _clock.GetUtcNow();
+        _run.ChatHistory.AddSystemMessage(alertPrompt);
+        _run.State.StagnationAlertedAt = _deps.Clock.GetUtcNow();
 
-        _logger?.LogWarning(
+        _deps.Logger?.LogWarning(
             "Stagnation alert injected for goal {GoalId}: elapsed={Elapsed}s, turns={Turns}",
-            _state.GoalId, elapsedSeconds, _state.TurnsCompleted);
+            _run.State.GoalId, elapsedSeconds, _run.State.TurnsCompleted);
     }
 
     /// <summary>
     /// 异步释放 — 取消引擎循环、重置心跳并释放资源
     /// </summary>
     public async ValueTask DisposeAsync() {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _run.Disposed, 1) != 0) return;
 
         _commandChannel.Writer.TryComplete();
         try {
-            await _consumerTask.ConfigureAwait(false);
+            await (_run.ConsumerTask ?? Task.CompletedTask).ConfigureAwait(false);
         } catch (OperationCanceledException) {
         }
 
-        _engineCts?.Cancel();
-        await _heartbeat.ResetAsync().ConfigureAwait(false);
+        _run.EngineCts?.Cancel();
+        await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
 
-        if (_engineLoop != null) {
+        if (_run.EngineLoop != null) {
             try {
-                await _engineLoop.ConfigureAwait(false);
+                await _run.EngineLoop.ConfigureAwait(false);
             } catch (OperationCanceledException) {
             }
         }
 
-        if (_savedPermissionMode.HasValue) {
+        if (_run.SavedPermissionMode.HasValue) {
             await RestorePermissionModeAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
-        await _heartbeat.DisposeAsync().ConfigureAwait(false);
-        _engineCts?.Dispose();
-        _engineCts = null;
-        var graphEngine = _graphEngine;
+        await _deps.Heartbeat.DisposeAsync().ConfigureAwait(false);
+        _run.EngineCts?.Dispose();
+        _run.EngineCts = null;
+        var graphEngine = _run.GraphEngine;
         if (graphEngine is not null) await graphEngine.DisposeAsync().ConfigureAwait(false);
-        _graphEngine = null;
-        _completionTcs?.TrySetCanceled();
+        _run.GraphEngine = null;
+        _run.CompletionTcs?.TrySetCanceled();
     }
 
     private async Task SwitchToGoalPermissionModeAsync(CancellationToken cancellationToken) {
-        if (_permissionManager == null) return;
+        if (_deps.PermissionManager == null) return;
 
         try {
-            var currentMode = await _permissionManager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false);
+            var currentMode = await _deps.PermissionManager.GetCurrentModeAsync(cancellationToken).ConfigureAwait(false);
             if (currentMode is PermissionMode.Bypass or PermissionMode.Unattended) {
-                _logger?.LogInformation("[GoalEngine] 当前权限模式为 {Mode}，跳过切换到 Unattended", currentMode);
+                _deps.Logger?.LogInformation("[GoalEngine] 当前权限模式为 {Mode}，跳过切换到 Unattended", currentMode);
                 return;
             }
 
-            _savedPermissionMode = currentMode;
-            await _permissionManager.SetPermissionModeAsync(PermissionMode.Unattended, cancellationToken).ConfigureAwait(false);
-            _logger?.LogInformation(L.T(StringKey.PermissionModeSwitched), _savedPermissionMode, PermissionMode.Unattended);
+            _run.SavedPermissionMode = currentMode;
+            await _deps.PermissionManager.SetPermissionModeAsync(PermissionMode.Unattended, cancellationToken).ConfigureAwait(false);
+            _deps.Logger?.LogInformation(L.T(StringKey.PermissionModeSwitched), _run.SavedPermissionMode, PermissionMode.Unattended);
         } catch (Exception ex) {
-            _logger?.LogWarning(ex, L.T(StringKey.PermissionModeSwitchFailed));
-            _savedPermissionMode = null;
+            _deps.Logger?.LogWarning(ex, L.T(StringKey.PermissionModeSwitchFailed));
+            _run.SavedPermissionMode = null;
         }
     }
 
     private async Task RestorePermissionModeAsync(CancellationToken cancellationToken) {
-        if (_permissionManager == null || !_savedPermissionMode.HasValue) return;
+        if (_deps.PermissionManager == null || !_run.SavedPermissionMode.HasValue) return;
 
         try {
-            await _permissionManager.SetPermissionModeAsync(_savedPermissionMode.Value, cancellationToken).ConfigureAwait(false);
-            _logger?.LogInformation(L.T(StringKey.PermissionModeRestored), _savedPermissionMode.Value);
+            await _deps.PermissionManager.SetPermissionModeAsync(_run.SavedPermissionMode.Value, cancellationToken).ConfigureAwait(false);
+            _deps.Logger?.LogInformation(L.T(StringKey.PermissionModeRestored), _run.SavedPermissionMode.Value);
         } catch (Exception ex) {
-            _logger?.LogWarning(ex, L.T(StringKey.PermissionModeRestoreFailed));
+            _deps.Logger?.LogWarning(ex, L.T(StringKey.PermissionModeRestoreFailed));
         } finally {
-            _savedPermissionMode = null;
+            _run.SavedPermissionMode = null;
         }
     }
 
     private async Task RegisterMainAgentAsync(string goalId, string objective, int? tokenBudget) {
         var mainAgents = Core.Agents.Coordinator.AgentBase.GetMainAgents();
         if (mainAgents.Count > 0) {
-            _logger?.LogInformation("[GoalEngine] mainAgent 已存在: {AgentId}, 跳过注册", mainAgents[0].Id);
+            _deps.Logger?.LogInformation("[GoalEngine] mainAgent 已存在: {AgentId}, 跳过注册", mainAgents[0].Id);
             return;
         }
 
-        if (_serviceProvider is null) {
-            _logger?.LogWarning("[GoalEngine] IServiceProvider 未注入，无法创建 mainAgent，Goal={GoalId}", goalId);
+        if (_deps.ServiceProvider is null) {
+            _deps.Logger?.LogWarning("[GoalEngine] IServiceProvider 未注入，无法创建 mainAgent，Goal={GoalId}", goalId);
             return;
         }
 
-        var queryEngine = _serviceProvider.GetService<IQueryEngine>();
+        var queryEngine = _deps.ServiceProvider.GetService<IQueryEngine>();
         if (queryEngine is null) {
-            _logger?.LogWarning("[GoalEngine] IQueryEngine 未注入，无法创建 mainAgent，Goal={GoalId}", goalId);
+            _deps.Logger?.LogWarning("[GoalEngine] IQueryEngine 未注入，无法创建 mainAgent，Goal={GoalId}", goalId);
             return;
         }
 
-        var agentFactory = _serviceProvider.GetService<IAgentFactory>();
+        var agentFactory = _deps.ServiceProvider.GetService<IAgentFactory>();
         if (agentFactory is null) {
-            _logger?.LogWarning("[GoalEngine] IAgentFactory 未注入，无法创建 mainAgent，Goal={GoalId}", goalId);
+            _deps.Logger?.LogWarning("[GoalEngine] IAgentFactory 未注入，无法创建 mainAgent，Goal={GoalId}", goalId);
             return;
         }
 
@@ -976,20 +958,20 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
             task: objective,
             options: new SubAgentOptions { DisplayName = "mainAgent", Role = AgentRole.Coordinator },
             queryEngine: queryEngine,
-            logger: _logger,
-            clock: _clock,
+            logger: _deps.Logger,
+            clock: _deps.Clock,
             name: "mainAgent",
             role: AgentRole.Coordinator,
             goalId: goalId);
 
         // 队长(main agent)侧延迟邮件注入 — 与 ForkSpawnMiddleware 给 fork 注入对齐
         // main agent 不走 ForkSpawnMiddleware, 需在此显式注入; Agent 空闲时立即读取邮件
-        var deferredMailService = _serviceProvider.GetService<JoinCode.Abstractions.Interfaces.IDeferredMailService>();
+        var deferredMailService = _deps.ServiceProvider.GetService<JoinCode.Abstractions.Interfaces.IDeferredMailService>();
         if (deferredMailService is not null) {
             mainAgent.Ports.DeferredMailService = deferredMailService;
         }
 
-        var spawnPipeline = _serviceProvider.GetService<Infrastructure.Pipeline.MiddlewarePipeline<Core.Agents.UnifiedSpawnContext>>();
+        var spawnPipeline = _deps.ServiceProvider.GetService<Infrastructure.Pipeline.MiddlewarePipeline<Core.Agents.UnifiedSpawnContext>>();
         if (spawnPipeline is not null) {
             try {
                 var context = new Core.Agents.UnifiedSpawnContext {
@@ -999,11 +981,11 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
                 };
                 await spawnPipeline.ExecuteAsync(context, default).ConfigureAwait(false);
             } catch (Exception ex) {
-                _logger?.LogWarning(ex, "[GoalEngine] 主代理走统一管道失败，回退到直接创建");
+                _deps.Logger?.LogWarning(ex, "[GoalEngine] 主代理走统一管道失败，回退到直接创建");
             }
         }
 
-        _logger?.LogInformation("[GoalEngine] mainAgent 创建并注册到 SessionScope: {AgentId}, Goal={GoalId}", mainAgent.ObjectId.UniqueId, goalId);
+        _deps.Logger?.LogInformation("[GoalEngine] mainAgent 创建并注册到 SessionScope: {AgentId}, Goal={GoalId}", mainAgent.ObjectId.UniqueId, goalId);
     }
 
     private async Task ConsumeCommandsAsync() {
@@ -1021,7 +1003,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
             case StartCmd c:
                 BuildDefaultGraphIfAbsent(c.Objective, c.TokenBudget);
                 GoalState startResult;
-                if (_lifecyclePipeline is not null) {
+                if (_deps.LifecyclePipeline is not null) {
                     startResult = await StartViaPipelineAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.CancellationToken).ConfigureAwait(false);
                 } else {
                     startResult = await StartDirectAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.CancellationToken).ConfigureAwait(false);
@@ -1030,7 +1012,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
                 break;
 
             case PauseCmd c:
-                if (_lifecyclePipeline is not null) {
+                if (_deps.LifecyclePipeline is not null) {
                     await PauseViaPipelineAsync(c.CancellationToken).ConfigureAwait(false);
                 } else {
                     await PauseDirectAsync(c.CancellationToken).ConfigureAwait(false);
@@ -1040,7 +1022,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
                 break;
 
             case ResumeCmd c:
-                if (_lifecyclePipeline is not null) {
+                if (_deps.LifecyclePipeline is not null) {
                     await ResumeViaPipelineAsync(c.CancellationToken).ConfigureAwait(false);
                 } else {
                     await ResumeDirectAsync(c.CancellationToken).ConfigureAwait(false);
@@ -1050,7 +1032,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
                 break;
 
             case ClearCmd c:
-                if (_lifecyclePipeline is not null) {
+                if (_deps.LifecyclePipeline is not null) {
                     await ClearViaPipelineAsync(c.CancellationToken).ConfigureAwait(false);
                 } else {
                     await ClearDirectAsync(c.CancellationToken).ConfigureAwait(false);
@@ -1065,7 +1047,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
                 break;
 
             case MarkCompletedCmd c:
-                if (_lifecyclePipeline is not null) {
+                if (_deps.LifecyclePipeline is not null) {
                     await MarkCompletedViaPipelineAsync(c.Reason, c.CancellationToken).ConfigureAwait(false);
                 } else {
                     await MarkCompletedDirectAsync(c.Reason, c.CancellationToken).ConfigureAwait(false);
@@ -1075,7 +1057,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
                 break;
 
             case MarkUnmetCmd c:
-                if (_lifecyclePipeline is not null) {
+                if (_deps.LifecyclePipeline is not null) {
                     await MarkUnmetViaPipelineAsync(c.Reason, c.CancellationToken).ConfigureAwait(false);
                 } else {
                     await MarkUnmetDirectAsync(c.Reason, c.CancellationToken).ConfigureAwait(false);

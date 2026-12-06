@@ -87,6 +87,44 @@ jobs:
                 --logger "trx;LogFileName=$name.trx"
             done
           fi
+      # ADR 0186：开发期高频反馈启动预算。仅在对应域测试项目已由本 job 构建后运行。
+      - name: Fast runner budget gate
+        if: matrix.domain == 'guard' || matrix.domain == 'cognition' || matrix.domain == 'apps-tools'
+        shell: bash
+        run: |
+          set -e
+          case "${{ matrix.domain }}" in
+            guard)
+              RUNNER=modules/guard/guard_config_fastrunner/Guard.Config.FastRunner.csproj
+              EXE_BASE=artifacts/bin/Guard.Config.FastRunner/Debug/net10.0/JoinCode.Guard.Config.FastRunner
+              DLL=artifacts/bin/Guard.Config.Tests/Debug/net10.0/JoinCode.Guard.Config.Tests.dll
+              CASE=ConfigLayerTests.Exists_SettingsNotNull_ReturnsTrue
+              SUITE=guard_config
+              ;;
+            cognition)
+              RUNNER=modules/cognition/brain_context_fastrunner/Brain.Context.FastRunner.csproj
+              EXE_BASE=artifacts/bin/Brain.Context.FastRunner/Debug/net10.0/JoinCode.Brain.Context.FastRunner
+              DLL=artifacts/bin/Brain.Context.Tests/Debug/net10.0/JoinCode.Brain.Context.Tests.dll
+              CASE=MicrocompactServicePureFunctionsTests.ClearToolResults_EmptyMessages
+              SUITE=brain_context
+              ;;
+            apps-tools)
+              RUNNER=modules/tools/gh_fastrunner/Gh.FastRunner.csproj
+              EXE_BASE=artifacts/bin/Gh.FastRunner/Debug/net10.0/JoinCode.Gh.FastRunner
+              DLL=artifacts/bin/Gh.Tests/Debug/net10.0/JoinCode.Gh.Tests.dll
+              CASE=SimpleJqEvaluatorTests.Evaluate_SingleField
+              SUITE=gh_jq
+              ;;
+          esac
+          if [ -f "$EXE_BASE.exe" ]; then EXE="$EXE_BASE.exe"; else EXE="$EXE_BASE"; fi
+          dotnet build "$RUNNER" -c Debug --nologo -m \
+            -p:UsePackedComponents=true -p:JccAnalyzers=false \
+            -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+          python3 non_deliverables_tools/scripts/Measure-TestStartup.py \
+            --exe "$EXE" --case "$CASE" --suite "$SUITE" \
+            --baseline non_deliverables_tools/baselines/test-startup.json
+          python3 non_deliverables_tools/scripts/Verify-FastRunnerSubset.py \
+            --exe "$EXE" --test-dll "$DLL"
       - name: Upload Test Results
         if: always()
         uses: actions/upload-artifact@v7

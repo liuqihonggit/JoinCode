@@ -1,13 +1,13 @@
 # 0186. 开发期高频反馈启动预算与独立 slim runner
 
-> 📍 **导航**: [docs/](../../README.md) › proposed/adr
-> 🔗 **关联**: [0080](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)（手动 exe 验收）、[0134](../../implemented/adr/engineering_ci_test/0134-layered-ci-nuget-decouple-incremental.md)（CI 分层）、[0083](../../implemented/adr/engineering_ci_test/0083-e2e-script-mode-spec.md)（测试脚本规范）
+> 📍 **导航**: [docs/](../../../README.md) › implemented/adr/engineering_ci_test
+> 🔗 **关联**: [0080](0080-manual-exe-testing-guide.md)（手动 exe 验收）、[0134](0134-layered-ci-nuget-decouple-incremental.md)（CI 分层）、[0083](0083-e2e-script-mode-spec.md)（测试脚本规范）
 > 📌 **镜像规则**: AGENTS.md「验证与测试 → 开发期高频反馈启动预算（强制）」
 
-- 状态：proposed
+- 状态：accepted
 - 日期：2026-12-06
 - 决策者：项目架构组
-- 验证：Guard.Config.Tests 试点探针（§6 实测记录）
+- 验证：四域真机实测（§6）+ CI 门禁（§7）
 
 ## 1. 背景
 
@@ -56,11 +56,11 @@
 
 ### 2.3 独立 slim runner（第二宿主，不是第二套测试）
 
-每个高频域一个控制台宿主 `<X>.fastrunner.exe`：
+每个高频域一个控制台宿主 `<X>.FastRunner.exe`：
 
-- 参数：`--case <pattern>`、`--list`、`--repeat N`、`--json`；退出码 = 测试结果。
+- 参数：`--case <pattern>`、`--list`、`--repeat N`、`--json`；退出码 0=通过、1=失败、2=参数错误。
 - 只引用被测项目 + 目标测试类库，**禁止引用 composition root / 完整宿主程序集**。
-- 用例清单通过**源生成或显式注册**获得，禁止启动期反射扫描（`Assembly.GetTypes()`）。
+- 用例清单由 `FastCase.Generator` 在构建期扫描测试源码的无参 `[Fact]` 生成：源生成、零反射；`Theory`、带参 `Fact`、有参构造的类自动跳过。显式注册仅作生成器不可用时的兜底。
 - 与正式测试项目**共用同一份测试类**；fast 用例集必须是正式测试集的**子集**，由静态门禁校验，防止快环悄悄少跑。
 - 快环必须覆盖失败、取消、边界路径；只能跑绿用例的快环属于假反馈。
 - 环境隔离：`JCC_APP_DATA_FOLDER` 等指向临时目录，不读写真实用户目录。
@@ -96,8 +96,8 @@
 
 ### 2.6 度量与守卫
 
-- 脚本 `Measure-TestStartup`（PowerShell 或 Python）：N≥20，输出 p50/p95/max + 基线 diff；超预算退出码非零；脚本本身遵守 30s 上限。
-- 基线文件入库（`non_deliverables_tools/baselines/test-startup.json`）；基线变化必须在 PR 描述中给出前后对比。
+- 脚本 `Measure-TestStartup.py`：N≥20，输出 p50/p95/max + 基线 diff；超预算退出码非零；脚本本身遵守 30s 上限。
+- 基线文件 `non_deliverables_tools/baselines/test-startup.json` 按 suite 入库；基线变化必须在 PR 描述中给出前后对比。
 - **确定性守卫**（抗 flaky）：程序集加载数、启动 I/O 次数、DI 注册数设上限告警；墙钟只作趋势参考。
 - **失败信息不降级**：堆栈、断言消息、stdout 必须保留，否则快而无用。
 - 超预算处理顺序：删启动 I/O → 惰性化 → 去 DI → 换 slim 宿主 → 依赖裁剪 → JIT 参数调优（最后）。
@@ -127,13 +127,13 @@
 
 **正面**：
 
-- 高频反馈从 ~1.56s 降到 ~0.15~0.20s（试点实测），一天 100 次节省约 2 分钟纯等待；
+- 高频反馈从 ~1.56s 降到 ~0.06~0.12s（四域实测），一天 100 次节省约 2 分钟纯等待；
 - 启动路径 I/O、DI、反射问题在快环中被持续暴露，而不是留到发布期；
 - 与 CI 分层（ADR 0134）互补：本地快环、提交前 L2、CI 全量。
 
 **代价**：
 
-- 每域新增一个 runner 宿主项目与用例清单生成；
+- 每域新增一个 runner 宿主项目与源生成器；
 - 测试类需保持"可直接实例化"（构造内禁止重型 DI/IO）；
 - 需要度量脚本、基线文件与子集门禁；
 - 双宿主存在漂移风险，必须靠"共用测试类 + 子集门禁"压制。
@@ -142,10 +142,12 @@
 
 | 阶段 | 内容 | 验收 |
 |------|------|------|
-| P1 | ADR + AGENTS 铁律 + 本文档试点实测 | 文档评审通过 |
-| P2 | Guard.Config.Tests 正式 fastrunner 原型（源生成用例清单） | 单用例 p95 ≤ 2s，`--list/--case/--json` 可用 |
-| P3 | `Measure-TestStartup` + 基线 + 子集门禁 | 脚本 <30s，超预算 exit≠0 |
-| P4 | 推广到 2~3 个高频域（cognition / tools / native_tui） | 各域基线入库并达标 |
+| P1 | ADR + AGENTS 铁律 + 本文档试点实测 | ✅ 文档评审通过 |
+| P2 | Guard.Config.Tests fastrunner 原型 | ✅ 单用例 p95 ≤ 2s，`--list/--case/--json` 可用 |
+| P3 | `Measure-TestStartup` + 基线 + 子集门禁 | ✅ 脚本 <30s，超预算 exit≠0 |
+| P4 | 推广到高频域 | ✅ 四域落地（guard / cognition / tools / native_tui） |
+| P5 | 源生成用例清单 | ✅ `FastCase.Generator` 替换手工注册 |
+| P6 | CI 门禁 | ✅ guard / cognition / apps-tools job 接入；native_tui 走本地与 daily |
 
 ## 6. 试点校准（实测记录）
 
@@ -173,29 +175,46 @@ run4: 157ms
 run5: 165ms
 ```
 
-**结论**：2s 预算在独立 exe 方案下可达且余量充足；在 vstest 方案下接近上限，任何稍重的测试类都会击穿。正式实现必须采用 §2.3 的源生成/显式注册宿主，探针中的 `AssemblyLoadContext` 仅用于取证，不作为方案。
+**结论**：2s 预算在独立 exe 方案下可达且余量充足；在 vstest 方案下接近上限，任何稍重的测试类都会击穿。正式实现采用 §2.3 的源生成宿主。
+
+### 6.1 四域推广实测（2026-12-06）
+
+| 域 | runner | fast 用例 | 正式集 | p50 | p95 | max |
+|----|--------|-----------|--------|-----|-----|-----|
+| guard | `Guard.Config.FastRunner` | 26 | 1190 | 85.7ms | 90.9ms | 96.2ms |
+| cognition | `Brain.Context.FastRunner` | 80 | 959 | 94.8ms | 118.7ms | 993.6ms |
+| tools | `Gh.FastRunner` | 29 | 756 | 75.8ms | 78.6ms | 608.1ms |
+| native_tui | `NativeTui.FastRunner` | 29 | 2879 | 60.9ms | 64.0ms | 73.2ms |
+
+- 四域 p95 均 ≤ 2s，最差 118.7ms，预算使用率 5.9%。
+- brain / gh 的 max 接近 1s：首次 JIT 长尾，p95 不受影响；报告必须同时给 max。
+- 子集门禁四域全部通过：fast 26/80/29/29 均能在正式 vstest 列表中找到。
 
 ## 7. 落地验收（实施后回填）
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |----------|--------|--------|--------|
 | ADR 0186 条款 + AGENTS 铁律 | 全开发流程 | ✅ | ✅ 试点实测（§6） |
-| `fastrunner` 原型（Guard.Config.Tests） | 高频反馈环 | ✅ | ✅ 11 用例，20 次冷启动 p50 122.1ms / p95 129.3ms / max 145.0ms |
-| `Measure-TestStartup` + 基线文件 | 本地 / 夜间门禁 | ✅ | ✅ 正常 PASS、超预算 exit 1、脚本 2.6s |
-| fast 用例集 ⊆ 正式集合门禁 | CI 静态检查 | ✅ | ✅ fast=11 ⊆ official=1190；反例 exit 1 |
+| `FastCase.Generator` 源生成用例清单 | 四个 runner | ✅ | ✅ 四域编译 + `--list` 与正式集一致 |
+| `fastrunner` 宿主（guard/cognition/tools/native_tui） | 高频反馈环 | ✅ | ✅ 四域 p95 64.0~118.7ms（§6.1） |
+| `Measure-TestStartup.py` + 多 suite 基线 | 本地 / CI 门禁 | ✅ | ✅ 正常 PASS、超预算 exit 1、脚本 <30s |
+| fast 用例集 ⊆ 正式集合门禁 | 本地 + CI | ✅ | ✅ 四域 26/80/29/29 全命中；反例 exit 1 |
+| CI `Fast runner budget gate` | ci-unit-tests guard/cognition/apps-tools | ✅ | ❌ 待 PR CI 真实验证 |
 
-> 本表在 P2~P4 每完成一项即回填；未回填项视为未交付。
+> 本表在每完成一项即回填；未回填项视为未交付。
 
-### 7.1 P2/P3 落地（2026-12-06）
+### 7.1 落地路径（2026-12-06）
 
 | 类型 | 路径 |
 |------|------|
-| 宿主 | `modules/guard/guard_config_fastrunner/Program.cs`、`Guard.Config.FastRunner.csproj` |
+| 源生成器 | `modules/generators/fast_case_generator/` |
+| 共享宿主 | `non_deliverables_tools/fastrunner/FastRunnerHost.cs` |
+| 域宿主 | `modules/guard/guard_config_fastrunner/`、`modules/cognition/brain_context_fastrunner/`、`modules/tools/gh_fastrunner/`、`native_tui/tests/NativeTui.FastRunner/` |
 | 度量 | `non_deliverables_tools/scripts/Measure-TestStartup.py` |
 | 子集门禁 | `non_deliverables_tools/scripts/Verify-FastRunnerSubset.py` |
 | 基线 | `non_deliverables_tools/baselines/test-startup.json` |
+| CI | `.github/workflows/ci-unit-tests.yml` → `Fast runner budget gate` |
 
 - 用法：`JoinCode.Guard.Config.FastRunner.exe --case Exists_SettingsNotNull --repeat 3`
-- 实测（20 次冷启动）：`p50=122.1ms p95=129.3ms max=145.0ms`，预算使用率 6.5%。
 - 失败路径：`--self-test-fail` 退出码 1，堆栈含 `Program.cs:line`；无匹配/参数错误退出码 2。
-- 门禁耗时 1.85s，fast=11 全部命中 official=1190。
+- 生成器只扫描各 runner 声明的高频子目录/文件，避免把条件编译、共享链接文件误判为可实例化用例。

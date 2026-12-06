@@ -382,7 +382,7 @@
 
 ### 开发期高频反馈启动预算（强制）
 
-> ADR: [0186](docs/proposed/adr/0186-dev-loop-startup-budget.md) — 2s 预算、反馈分层、独立 slim runner、禁止挡箭牌
+> ADR: [0186](docs/implemented/adr/engineering_ci_test/0186-dev-loop-startup-budget.md) — 2s 预算、反馈分层、独立 slim runner、禁止挡箭牌
 
 - **2s 预算**：进入日常高频反馈环的测试，单用例**冷启动 p95 ≤ 2s**（N≥20 次，每轮新进程）。口径 = 进程创建 → 断言完成 → 进程退出；不含构建，含运行时初始化/程序集加载/配置读取。首次冷缓存单列，不作达标判据。
 - **反馈分层**：L0 纯逻辑 <200ms；L1 slim runner exe p95 ≤2s；L2 正式测试项目（DI 全链）单项目 p95 ≤30s、提交前跑；L3 E2E/真机分钟级、CI 跑。新增测试必须声明层级。

@@ -24,15 +24,38 @@ def percentile(sorted_values: list[float], ratio: float) -> float:
     return sorted_values[index]
 
 
+def load_baseline(path: Path, suite: str) -> dict | None:
+    if not path.is_file():
+        return None
+    document = json.loads(path.read_text(encoding="utf-8"))
+    suites = document.get("suites")
+    if isinstance(suites, dict):
+        entry = suites.get(suite)
+        return entry if isinstance(entry, dict) else None
+    return document if "p95_ms" in document else None
+
+
+def save_baseline(path: Path, suite: str, payload: dict) -> None:
+    document: dict = {"suites": {}}
+    if path.is_file():
+        existing = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(existing.get("suites"), dict):
+            document = existing
+    document["suites"][suite] = payload
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="测量 fastrunner 单用例冷启动 p95")
     parser.add_argument("--exe", required=True, help="fastrunner 可执行文件")
     parser.add_argument("--case", required=True, help="用例匹配串")
+    parser.add_argument("--suite", default="default", help="基线中的 suite 名")
     parser.add_argument("--runs", type=int, default=20, help="冷启动轮数（默认 20）")
     parser.add_argument("--budget-ms", type=int, default=2000, help="p95 预算（默认 2000）")
     parser.add_argument("--timeout", type=float, default=5.0, help="单轮硬超时秒数（默认 5）")
     parser.add_argument("--baseline", type=Path, help="基线 JSON")
-    parser.add_argument("--update-baseline", action="store_true", help="用本次结果覆盖基线")
+    parser.add_argument("--update-baseline", action="store_true", help="用本次结果覆盖基线中对应 suite")
     parser.add_argument("--json", action="store_true", help="仅输出 JSON")
     args = parser.parse_args()
 
@@ -74,15 +97,17 @@ def main() -> int:
     baseline_p95 = None
     delta = None
     regression = False
-    if args.baseline and args.baseline.is_file():
-        baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
-        baseline_p95 = baseline.get("p95_ms")
-        if baseline_p95 is not None:
-            delta = p95 - baseline_p95
-            regression = baseline_p95 > 0 and delta > baseline_p95 * 0.2
+    if args.baseline:
+        baseline = load_baseline(args.baseline, args.suite)
+        if baseline is not None:
+            baseline_p95 = baseline.get("p95_ms")
+            if baseline_p95 is not None:
+                delta = p95 - baseline_p95
+                regression = baseline_p95 > 0 and delta > baseline_p95 * 0.2
 
     payload = {
-        "suite": args.case,
+        "suite": args.suite,
+        "case": args.case,
         "exe": str(exe).replace("\\", "/"),
         "runs": args.runs,
         "p50_ms": round(p50, 1),
@@ -97,19 +122,15 @@ def main() -> int:
     }
 
     if args.update_baseline and args.baseline:
-        args.baseline.parent.mkdir(parents=True, exist_ok=True)
-        args.baseline.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        save_baseline(args.baseline, args.suite, payload)
 
     if args.json:
         print(json.dumps(payload, ensure_ascii=False))
     else:
         print(
-            f"runs={args.runs} p50={payload['p50_ms']}ms p95={payload['p95_ms']}ms "
-            f"max={payload['max_ms']}ms budget={args.budget_ms}ms "
-            f"result={'PASS' if payload['passed'] else 'FAIL'}"
+            f"suite={args.suite} runs={args.runs} p50={payload['p50_ms']}ms "
+            f"p95={payload['p95_ms']}ms max={payload['max_ms']}ms "
+            f"budget={args.budget_ms}ms result={'PASS' if payload['passed'] else 'FAIL'}"
         )
         if delta is not None:
             print(f"baseline_p95={baseline_p95}ms delta={payload['delta_ms']}ms")

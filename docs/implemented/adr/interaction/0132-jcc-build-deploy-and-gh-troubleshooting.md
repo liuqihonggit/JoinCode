@@ -254,7 +254,9 @@ $JCC gh api user --jq login   # exit 2 + stderr: 不支持的 jq 语法: 'login'
 | 直跑 `jcc-gh.exe` | 359 ms | 同上 + LSM 读 hosts.yml |
 | 直跑 `jcc-rg.exe` | 268 ms | 同上 + 递归扫描 13 个 yaml |
 
-结论：**这四条路径都不初始化引擎**，4.4 秒的 `BuildHostAsync` 只在需要宿主上下文的命令（`jcc -p`、MCP 转发）才付。当前基线是「每层 .NET 进程 ~200-320 ms」，两层就是 0.5-0.7 秒。要「瞬间」（<50 ms）只能 NativeAOT；本机 AOT 链接缺 `advapi32.lib`、`reg.exe` 又被安全策略拦截，AOT 体积/启动收益待 CI 补测。
+结论：**这四条路径都不初始化引擎**，4.4 秒的 `BuildHostAsync` 只在需要宿主上下文的命令（`jcc -p`、MCP 转发）才付。当前基线是「每层 .NET 进程 ~200-320 ms」，两层就是 0.5-0.7 秒。要「瞬间」（<50 ms）只能 NativeAOT；本机 AOT 链接缺 `advapi32.lib`、`reg.exe` 又被安全策略拦截，AOT 实测只能放 CI。
+
+**AOT 启动收益补测（2026-12-06）**：此前 `daily-aot-publish.yml` 已有体积记录（`Show output info`）与功能验证（G7：`--dump-nodes`/`experience`/`probe`/`tool tree`），但**从未测启动耗时** —— 本条 TODO 即指此缺口。现已在发布 workflow 新增 `Measure startup (AOT vs RTR)` 步骤：对 `jcc-aot` 与 `jcc-rtr` 产物各跑 20 轮 `jcc.exe --version` 冷启动（预热一轮排除页缓存极端值），输出 p50/p95/max。复用 `Measure-TestStartup.py` 新增的 `--raw-args` 模式（原 `--case` 模式专用于 fastrunner，不变）。首次补测**不设性能硬门禁**（无基线），`--budget-ms 10000` 仅作卡死保护；实测数值由后续 daily run 产生，不在此虚构。GUI 宿主产物无 `jcc.exe`，跳过。
 
 ## 原因
 1. **文档化部署流程**：新开发者需要知道如何编译和部署 jcc，避免手动复制遗漏 DLL

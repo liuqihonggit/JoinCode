@@ -71,22 +71,16 @@ jobs:
               -p:UsePackedComponents=true \
               -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
           done
-          # 测试阶段才并发：一个项目一个 dotnet test 进程，只读已编好的程序集、各写各的 trx。
-          # Windows 上进程启动开销大且易争节点，保持串行；Linux 4 核开 4 路。
+          # 测试阶段：一个项目一个 dotnet test 进程，只读已编好的程序集、各写各的 trx。
+          # Linux 4 核开 4 路；Windows 进程启动开销大且易争节点，传 parallelism=1 保持串行。
+          # 两侧都走 ci-test-shards.sh（ADR0185 §1.8）：失败分片自动重跑一次、首跑证据保留，
+          # 重跑仍失败才真红 —— 避免 Windows job 成为 flaky 重试的覆盖盲区。
           if [ "$RUNNER_OS" = "Linux" ]; then
-            bash non_deliverables_tools/scripts/ci-test-shards.sh proj 4 $PROJECTS
+            SHARD_PARALLELISM=4
           else
-            for proj in $PROJECTS; do
-              name=$(basename "$proj" .csproj)
-              echo "=== Testing: $proj ==="
-              dotnet test "$proj" -c Debug --nologo --no-build \
-                -p:UsePackedComponents=true \
-                -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none \
-                --filter "Category!=Integration&Category!=Benchmark&Category!=Flaky" \
-                --logger "console;verbosity=normal" \
-                --logger "trx;LogFileName=$name.trx"
-            done
+            SHARD_PARALLELISM=1
           fi
+          bash non_deliverables_tools/scripts/ci-test-shards.sh proj "$SHARD_PARALLELISM" $PROJECTS
       # ADR 0186：开发期高频反馈启动预算。仅在对应域测试项目已由本 job 构建后运行。
       - name: Fast runner budget gate
         if: matrix.domain == 'guard' || matrix.domain == 'cognition' || matrix.domain == 'apps-tools'

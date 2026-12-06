@@ -112,6 +112,7 @@
 | TASK071-D7 | hooks suppressOutput | ✅ **已核实关闭 2026-11-23**：基准 `utils/hooks.ts:2557-2562` 的 `suppressOutput` 只抑制「hook 有纯文本 stdout 且 exit=0 时那条 `hook_success` attachment」；本仓 `HookOrchestrator.cs:104` 把 `Stdout=null`，**全仓无「hook stdout 进 transcript」的通道** → 无可抑制对象，属「不适用」而非缺口（判定纪律：实现不同 ≠ bug）。**但同一段解析里的 `systemMessage` 解析了却零消费**（基准 `utils/hooks.ts:2770-2780` 必展示）→ 另立 [TASK130](TASK130-剩余事项清单与验收步骤.md) A5 |
 | TASK062-P8 | Completion Run 前占位语义 | TASK063 `c3c5ec77a`（2026-10-22）：契约文档化 + 守卫锁；**刻意不加 `_started` 门闩**（"行为变更引入等待挂死风险"）。误判根因：只 grep 门闩符号未见即判悬置，未读关联 TASK063 |
 | TASK062-P7 | tokenGain 恒 0 | TASK063 `853d9e75b`：方案2 完成态权威校正（`OnSubagentFinished(tokenTotal: evt.Usage?.TotalTokens)` + `SubagentFinished.TokenTotal` 全链）；三处 `tokenGain:0` 保留（逐活动增量不存在，否决方案1 接 RecordTokenUsage 差值） |
+| TASK078（启动性能，2026-12-06 补登） | 惰性加载引擎 + 后台预热（首帧 <200ms） | **此前未登记总账，属"用户提过但账上缺项"**；复核发现早已实现：PR #527（`864e7870b`，首帧 ~1s→~70ms、用户确认秒开）+ PR #529（`76c3b2619`，5s 超时 + EnqueueError 异常上屏）。`LazyEngine.cs` / `ReplShell.AttachEngineServices` / `Program.cs:362-491` 均在 main。proposed 文档步骤表 ⏳ 已回填为 ✅ 并加"已实现"横幅，避免重复施工。 |
 
 ## 4. 清理进度
 

@@ -51,6 +51,7 @@ $suiteList = @(
     "attack_cli.py",
     "Test-CapabilityComposition.ps1",
     "Test-CiShardRetry.ps1",
+    "Test-StartupMeasureModes.ps1",
     "Record-RunGif.ps1"
 )
 

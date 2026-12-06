@@ -147,6 +147,28 @@ jobs:
           }
         shell: pwsh
 
+      # ADR0132「AOT 体积/启动收益待 CI 补测」：本机无 advapi32.lib 无法链接 AOT，
+      # 启动耗时只能在此（windows-latest + Release publish 产物）实测。
+      # 只测量记录、不设性能硬门禁 —— 首次补测无基线，贸然设阈值会让 daily 变红；
+      # --budget-ms 10000 仅作卡死保护。GUI 宿主产物无 jcc.exe，跳过。
+      - name: Measure startup (AOT vs RTR)
+        if: matrix.project.name == 'jcc-aot' || matrix.project.name == 'jcc-rtr'
+        shell: pwsh
+        run: |
+          $exe = Join-Path "publish/${{ matrix.project.name }}" "jcc.exe"
+          if (-not (Test-Path $exe)) { Write-Error "找不到 $exe"; exit 1 }
+          # 预热一轮：排除首次 DLL/页缓存冷启动的极端值，与 ADR0186 的 p95 口径一致。
+          & $exe --version | Out-Null
+          Write-Host "=== 启动耗时实测: ${{ matrix.project.name }} (jcc.exe --version, 20 轮冷启动) ==="
+          python non_deliverables_tools/scripts/Measure-TestStartup.py `
+            --exe "$exe" `
+            --suite "${{ matrix.project.name }}" `
+            --case=--version `
+            --runs 20 `
+            --budget-ms 10000 `
+            --raw-args --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:

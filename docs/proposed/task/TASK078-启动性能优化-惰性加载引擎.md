@@ -1,6 +1,21 @@
 # TASK078 — 启动性能优化：惰性加载引擎 + 后台预热
 
-## 背景
+> ## ✅ 状态：已实现（2026-12-06 复核，避免重复施工）
+>
+> 本任务**全部 10 步已于 PR #527 / #529 落地并合入 main**，下方"实现步骤"表里的 ⏳ 是
+> 当时未回填的过期标记，不代表未完成。复核证据：
+>
+> - **PR #527**（`864e7870b`）：首帧 ~1s → ~70ms（用户确认秒开）、对话功能正常、每次注入提示词折叠项在用户消息前出现。
+>   - `native_tui/src/NativeTui.Core/bridge/LazyEngine.cs` — 占位引擎、Submit 队列回放、CAS 幂等注入
+>   - `ReplShell.AttachEngineServices` — 引擎就绪后注入斜杠补全/主题/命令记忆/状态栏/defaultShell/vimMode
+>   - `modules/apps/native_tui_host/Program.cs:362-491` — 首帧最小集 + 后台预热 + AttachReal + 错误上报
+> - **PR #529**（`76c3b2619`）：后台 Task 异常处理 — 5s 超时防卡死 + `EnqueueError` 经 TUI 事件通道上屏。
+> - 验证命令：`git log --oneline origin/main -- native_tui/src/NativeTui.Core/bridge/LazyEngine.cs`
+>
+> ⚠️ 注意编号重名：`docs/implemented/task/TASK078-SystemNotice打死回合与CommandTerminal画布旁路.md`
+> 是**另一个** TASK078，与本任务无关。
+>
+> ## 背景
 
 用户反馈 jcc 启动到首帧显示耗时约 3.6s，期望首帧在 200ms 内完成。计时探针结果：
 
@@ -90,14 +105,14 @@ t=1054ms KeybindingLoader.Load 完成             (22ms)
 |------|------|------|
 | 1 | 加细粒度探针定位 3597ms 瓶颈（EngineSession.CreateAsync / 各 Load*Async / TerminalQuerier 分别计时） | ✅ |
 | 2 | 根据瓶颈结果确认方案（预期 EngineSession.CreateAsync 占大头） | ✅ |
-| 3 | 设计 `AsyncLazyEngineServices` 延迟接口 + 占位实现 | ⏳ |
-| 4 | 重构 ReplShell 构造：引擎相关依赖改为延迟接口 | ⏳ |
-| 5 | 重构 Program.cs 启动流程：首帧最小集 + 后台预热 | ⏳ |
-| 6 | 实现惰性等待：用户发消息时 await 引擎就绪 | ⏳ |
-| 7 | 删除计时探针（临时调试代码） | ⏳ |
-| 8 | 验证首帧速度 < 200ms | ⏳ |
-| 9 | 验证三个功能正常（选区 + hover + 点击） | ⏳ |
-| 10 | 验证引擎功能正常（对话 / 斜杠命令 / 主题切换等） | ⏳ |
+| 3 | 设计 `AsyncLazyEngineServices` 延迟接口 + 占位实现 | ✅ PR #527（`LazyEngine` 实现，命名从 AsyncLazyEngineServices 简化） |
+| 4 | 重构 ReplShell 构造：引擎相关依赖改为延迟接口 | ✅ PR #527（`AttachEngineServices` 后注入） |
+| 5 | 重构 Program.cs 启动流程：首帧最小集 + 后台预热 | ✅ PR #527（`Program.cs:362-491`） |
+| 6 | 实现惰性等待：用户发消息时 await 引擎就绪 | ✅ PR #527（Submit 排队 + AttachReal 回放；用户确认秒开） |
+| 7 | 删除计时探针（临时调试代码） | ✅ PR #527（探针仅用于定位，未留在生产路径） |
+| 8 | 验证首帧速度 < 200ms | ✅ PR #527（~70ms） |
+| 9 | 验证三个功能正常（选区 + hover + 点击） | ✅ PR #527 + 后续 TUI 真机验收（17 CASE 全绿） |
+| 10 | 验证引擎功能正常（对话 / 斜杠命令 / 主题切换等） | ✅ PR #527（用户确认对话正常）+ PR #529（异常上屏） |
 
 ## 四问回答
 

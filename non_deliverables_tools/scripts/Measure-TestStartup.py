@@ -3,6 +3,12 @@
 """开发期高频反馈启动预算测量（ADR 0186）。
 
 口径：进程创建 -> 断言完成 -> 进程退出。每轮新进程，取 p95 与预算比较。
+
+两种调用模式：
+  1. fastrunner 模式（默认）：exe + `--case <case>`，测单用例冷启动（ADR0186）。
+  2. 裸参数模式（`--raw-args`）：exe + 用户给定参数原样传递，不带 `--case` 前缀。
+     用于测任意 CLI 子命令的进程启动开销，如 NativeAOT 产物的 `jcc.exe --version`
+     （ADR0132「AOT 启动收益待 CI 补测」）。
 """
 
 from __future__ import annotations
@@ -48,8 +54,10 @@ def save_baseline(path: Path, suite: str, payload: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="测量 fastrunner 单用例冷启动 p95")
-    parser.add_argument("--exe", required=True, help="fastrunner 可执行文件")
-    parser.add_argument("--case", required=True, help="用例匹配串")
+    parser.add_argument("--exe", required=True, help="被测可执行文件（fastrunner 或任意 CLI）")
+    parser.add_argument("--case", help="用例匹配串（fastrunner 模式必填；--raw-args 模式下作为展示标签）")
+    parser.add_argument("--raw-args", nargs=argparse.REMAINDER,
+                        help="裸参数模式：其后所有参数原样传给 exe，不再注入 --case（用于测 jcc.exe --version 等）")
     parser.add_argument("--suite", default="default", help="基线中的 suite 名")
     parser.add_argument("--runs", type=int, default=20, help="冷启动轮数（默认 20）")
     parser.add_argument("--budget-ms", type=int, default=2000, help="p95 预算（默认 2000）")
@@ -67,12 +75,24 @@ def main() -> int:
         print("--runs 必须为正整数", file=sys.stderr)
         return 2
 
+    raw_mode = args.raw_args is not None
+    if raw_mode:
+        # 裸参数模式：允许 --raw-args 后为空（测无参启动），但要求有 --suite 或 --case 作展示标签。
+        command = [str(exe), *args.raw_args]
+        label = args.case or " ".join(args.raw_args) or "(no args)"
+    else:
+        if not args.case:
+            print("fastrunner 模式必须提供 --case（或用 --raw-args 走裸参数模式）", file=sys.stderr)
+            return 2
+        command = [str(exe), "--case", args.case]
+        label = args.case
+
     samples: list[float] = []
     for round_index in range(args.runs):
         started = time.perf_counter()
         try:
             completed = subprocess.run(
-                [str(exe), "--case", args.case],
+                command,
                 capture_output=True,
                 text=True,
                 timeout=args.timeout,
@@ -107,7 +127,8 @@ def main() -> int:
 
     payload = {
         "suite": args.suite,
-        "case": args.case,
+        "case": label,
+        "mode": "raw-args" if raw_mode else "fastrunner",
         "exe": str(exe).replace("\\", "/"),
         "runs": args.runs,
         "p50_ms": round(p50, 1),

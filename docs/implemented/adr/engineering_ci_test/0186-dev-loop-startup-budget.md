@@ -199,7 +199,7 @@ run5: 165ms
 | `fastrunner` 宿主（guard/cognition/tools/native_tui） | 高频反馈环 | ✅ | ✅ 四域 p95 64.0~118.7ms（§6.1） |
 | `Measure-TestStartup.py` + 多 suite 基线 | 本地 / CI 门禁 | ✅ | ✅ 正常 PASS、超预算 exit 1、脚本 <30s |
 | fast 用例集 ⊆ 正式集合门禁 | 本地 + CI | ✅ | ✅ 四域 26/80/29/29 全命中；反例 exit 1 |
-| CI `Fast runner budget gate` | ci-unit-tests guard/cognition/apps-tools | ✅ | ❌ 待 PR CI 真实验证 |
+| CI `Fast runner budget gate` | ci-unit-tests guard/cognition/apps-tools | ✅ | ✅ #880 CI run 47648913422 success |
 
 > 本表在每完成一项即回填；未回填项视为未交付。
 
@@ -218,3 +218,14 @@ run5: 165ms
 - 用法：`JoinCode.Guard.Config.FastRunner.exe --case Exists_SettingsNotNull --repeat 3`
 - 失败路径：`--self-test-fail` 退出码 1，堆栈含 `Program.cs:line`；无匹配/参数错误退出码 2。
 - 生成器只扫描各 runner 声明的高频子目录/文件，避免把条件编译、共享链接文件误判为可实例化用例。
+
+### 7.2 架构基线校准（2026-12-06）
+
+JCC12002 从 479 更新到 480 **不是新增跨域边**，而是同步了过时基线。证据：
+
+- 用 git 对象分别计算 `aa45a0b2a`（#880 合并前的 main）与 `4e2dfb72`（#880 合并后的 main）：
+  - 总生产跨域边：均为 **480**；
+  - cognition 域跨域边：均为 **93**；
+  - 两边集合 diff 为空。
+- `baseline.json` 原值 479 / cognition 92 停留在更早版本，属于基线漂移；本次同步为实际值 480 / 93，并保留域对集合不变（无新增 `cognition->*` 域对）。
+- 结论：不需要 allowlist 豁免，也不存在本次 PR 引入的架构增量。

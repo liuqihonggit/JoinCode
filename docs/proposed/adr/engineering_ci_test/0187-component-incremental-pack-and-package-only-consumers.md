@@ -59,7 +59,7 @@ error CS0117: "EnvSwitchRegistrar"未包含"Select"的定义  [Composition.cspro
 ### 腿 A：组件级增量打包
 
 1. `component-pkgs` 增加 `restore-keys: component-pkgs-${{ runner.os }}-`，未命中时拿到上一版 `artifacts/nuget` 作为基线
-2. 新增 `Resolve-AffectedComponents.py`，用**内容哈希清单**判定受影响集：
+2. 新增判定脚本（`Resolve-AffectedComponents.py`，与接线改动同批入库），用**内容哈希清单**判定受影响集：
    - 每个项目的哈希 = 该项目目录下全部文件（排除 `bin/` `obj/` `.xxx/`）+ 全局构建输入
    - 全局输入 = `Directory.Build.props`、`Directory.Build.targets`、`global.json`、`nuget.config`、`JoinCode.Pack.slnx`、`resources/**`
    - 全局输入变化 → 受影响集 = 全部（退回今天的行为）
@@ -143,8 +143,9 @@ error NU1101: Unable to find package JoinCode.NativeTui.Host
 （配旧 `artifacts/nuget` 编 CLI 报 `CS0117: EnvSwitchRegistrar 未包含 Select 的定义`）。
 因此腿 A 的前置是把版本改成**内容寻址**：`1.0.0-<该组件源码+依赖版本的内容哈希>`。这样未改动组件版本不变
 （缓存可复用）、改动组件版本必变（旧包不可能被误用），顺带能拆掉 `setup-test-env` 里那段
-`Remove-Item -Recurse` 的 purge 补丁。判定脚本 `Resolve-AffectedComponents.py` 已就位（按 git diff 求
-受影响工程 + 源码闭包 + 全局文件强制全量），但**未接线**——接线前必须先落地版本寻址。
+`Remove-Item -Recurse` 的 purge 补丁。判定逻辑（按 git diff 求受影响工程 + 源码闭包 + 全局文件强制全量）已本地验证可行，
+但脚本**暂不入库**：它没有任何调用点，入库即成为死代码（本轮 CI 改造 PR 已按此原则剔除）。
+接线前必须先落地版本寻址，届时再连同 workflow 改动一起提交。
 
 **腿 B 实测（CI run 1589，组件缓存未命中的真实代码 PR）**：
 

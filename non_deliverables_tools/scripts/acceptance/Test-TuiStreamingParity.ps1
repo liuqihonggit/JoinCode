@@ -228,7 +228,11 @@ try {
     # ── CASE 5：PgUp/PgDn 真的翻页（逐像素差异 — 不滚则画面逐像素相同）──
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $caseDir = New-CaseEvidenceDir -CaseId "TUI-PARITY-PAGE-KEYS" -Root $evidenceRoot
-    Invoke-Wt type $hwnd "g" | Out-Null        # 回顶（wt_driver 的 keys 只认命名键，字母走 type）：起点确定
+    # 回顶用命名键 home，不用 type "g"：字母是"打进去"的，输入框拿到焦点时会被
+    # 当成正文吃掉（实测过一次 g 失效 → 基线落在半途，PgUp 明明回到了顶部却报 48.7% 误差）。
+    # home 走 KeyKind.Home → 直接落到轮首，与焦点在哪无关。
+    Invoke-Wt keys $hwnd home | Out-Null
+    Invoke-Wt keys $hwnd home | Out-Null
     Start-Sleep -Milliseconds 600
     $topPng = Join-Path $caseDir "top.png"
     Invoke-Wt shot $hwnd $topPng | Out-Null

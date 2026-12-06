@@ -1,0 +1,64 @@
+{
+  "suites": {
+    "guard_config": {
+      "suite": "guard_config",
+      "case": "Exists_SettingsNotNull",
+      "exe": "artifacts/bin/Guard.Config.FastRunner/Debug/net10.0/JoinCode.Guard.Config.FastRunner.exe",
+      "runs": 20,
+      "p50_ms": 85.7,
+      "p95_ms": 90.9,
+      "max_ms": 96.2,
+      "budget_ms": 2000,
+      "baseline_p95_ms": 141.0,
+      "delta_ms": -50.1,
+      "regression_warning": false,
+      "passed": true,
+      "measured_at": "2026-12-06"
+    },
+    "brain_context": {
+      "suite": "brain_context",
+      "case": "MicrocompactServicePureFunctionsTests.ClearToolResults_EmptyMessages",
+      "exe": "artifacts/bin/Brain.Context.FastRunner/Debug/net10.0/JoinCode.Brain.Context.FastRunner.exe",
+      "runs": 20,
+      "p50_ms": 94.8,
+      "p95_ms": 118.7,
+      "max_ms": 993.6,
+      "budget_ms": 2000,
+      "baseline_p95_ms": null,
+      "delta_ms": null,
+      "regression_warning": false,
+      "passed": true,
+      "measured_at": "2026-12-06"
+    },
+    "gh_jq": {
+      "suite": "gh_jq",
+      "case": "SimpleJqEvaluatorTests.Evaluate_SingleField",
+      "exe": "artifacts/bin/Gh.FastRunner/Debug/net10.0/JoinCode.Gh.FastRunner.exe",
+      "runs": 20,
+      "p50_ms": 75.8,
+      "p95_ms": 78.6,
+      "max_ms": 608.1,
+      "budget_ms": 2000,
+      "baseline_p95_ms": null,
+      "delta_ms": null,
+      "regression_warning": false,
+      "passed": true,
+      "measured_at": "2026-12-06"
+    },
+    "native_tui_input": {
+      "suite": "native_tui_input",
+      "case": "InputBufferTests.Insert_AtCursor",
+      "exe": "native_tui/artifacts/bin/NativeTui.FastRunner/Debug/net10.0/NativeTui.FastRunner.exe",
+      "runs": 20,
+      "p50_ms": 60.9,
+      "p95_ms": 64.0,
+      "max_ms": 73.2,
+      "budget_ms": 2000,
+      "baseline_p95_ms": null,
+      "delta_ms": null,
+      "regression_warning": false,
+      "passed": true,
+      "measured_at": "2026-12-06"
+    }
+  }
+}

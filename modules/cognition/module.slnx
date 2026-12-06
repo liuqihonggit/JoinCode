@@ -15,6 +15,7 @@
   <Project Path="brain_context_services/Brain.ContextServices.csproj" />
   <Project Path="brain_query/Brain.Query.csproj" />
   <Project Path="brain_context_tests/Brain.Context.Tests.csproj" />
+  <Project Path="brain_context_fastrunner/Brain.Context.FastRunner.csproj" />
   <Project Path="brain_other_tests/Brain.Other.Tests.csproj" />
   <Project Path="brain_prompts_tests/Brain.Prompts.Tests.csproj" />
   <Project Path="hands_api/Hands.Api.csproj" />

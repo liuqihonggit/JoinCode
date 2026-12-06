@@ -17,6 +17,7 @@
 | [CliPermission.Analyzer](cli_permission_analyzer/CliPermission.Analyzer.csproj) |  |
 | [CodeFixes](code_fixes/CodeFixes.csproj) |  |
 | [EnumMetadata.Generator](enum_metadata_generator/EnumMetadata.Generator.csproj) | 源码生成器 |
+| [FastCase.Generator](fast_case_generator/FastCase.Generator.csproj) | 源码生成器 |
 | [Fsm.Generator.Tests](fsm_generator_tests/Fsm.Generator.Tests.csproj) | 测试 |
 | [Fsm.Generator](fsm_generator/Fsm.Generator.csproj) | 源码生成器 |
 | [Localization.Generator](localization_generator/Localization.Generator.csproj) | 源码生成器 |

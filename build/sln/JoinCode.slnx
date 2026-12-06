@@ -7,6 +7,7 @@
     <Project Path="../../modules/generators/code_fixes/CodeFixes.csproj" />
     <Project Path="../../modules/generators/cli_option_generator/CliOption.Generator.csproj" />
     <Project Path="../../modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" />
+    <Project Path="../../modules/generators/fast_case_generator/FastCase.Generator.csproj" />
     <Project Path="../../modules/generators/localization_generator/Localization.Generator.csproj" />
     <Project Path="../../modules/generators/mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj" />
     <Project Path="../../modules/generators/prompt_section_generator/PromptSection.Generator.csproj" />
@@ -61,6 +62,7 @@
     <Project Path="../../modules/tools/github_client/GitHubClient.csproj" />
     <Project Path="../../modules/tools/github_client_tests/GitHubClient.Tests.csproj" />
     <Project Path="../../modules/tools/gh_tests/Gh.Tests.csproj" />
+    <Project Path="../../modules/tools/gh_fastrunner/Gh.FastRunner.csproj" />
   </Folder>
   <Folder Name="/infrastructure/">
     <Project Path="../../modules/abstractions/infrastructure/Infrastructure.csproj" />
@@ -123,6 +125,7 @@
     <Project Path="../../modules/cognition/brain_context_services/Brain.ContextServices.csproj" />
     <Project Path="../../modules/cognition/brain_query/Brain.Query.csproj" />
     <Project Path="../../modules/cognition/brain_context_tests/Brain.Context.Tests.csproj" />
+    <Project Path="../../modules/cognition/brain_context_fastrunner/Brain.Context.FastRunner.csproj" />
     <Project Path="../../modules/cognition/brain_other_tests/Brain.Other.Tests.csproj" />
     <Project Path="../../modules/cognition/hands_api/Hands.Api.csproj" />
     <Project Path="../../modules/cognition/hands_web/Hands.Web.csproj" />
@@ -151,6 +154,7 @@
     <Project Path="../../modules/guard/guard_security/Guard.Security.csproj" />
     <Project Path="../../modules/guard/guard_hooks/Guard.Hooks.csproj" />
     <Project Path="../../modules/guard/guard_config_tests/Guard.Config.Tests.csproj" />
+    <Project Path="../../modules/guard/guard_config_fastrunner/Guard.Config.FastRunner.csproj" />
     <Project Path="../../modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj" />
     <Project Path="../../modules/guard/guard_security_tests/Guard.Security.Tests.csproj" />
     <Project Path="../../modules/storage/vault/Vault.csproj" />

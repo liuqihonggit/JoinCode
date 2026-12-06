@@ -7,6 +7,7 @@
 <!-- BEGIN MODULE PROJECTS -->
 | 项目 | 说明 |
 |------|------|
+| [Guard.Config.FastRunner](guard_config_fastrunner/Guard.Config.FastRunner.csproj) |  |
 | [Guard.Config.Tests](guard_config_tests/Guard.Config.Tests.csproj) | 测试 |
 | [Guard.Configuration](guard_configuration/Guard.Configuration.csproj) |  |
 | [Guard.DangerClassification](guard_danger_classification/Guard.DangerClassification.csproj) |  |

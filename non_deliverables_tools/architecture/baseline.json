@@ -6,7 +6,7 @@
   "edgeCount": 1053,
   "codeEdgeCount": 1053,
   "prodEdgeCount": 724,
-  "prodCrossEdgeCount": 479,
+  "prodCrossEdgeCount": 480,
   "contracts": {
     "expected": 18,
     "valid": 18,
@@ -164,7 +164,7 @@
   },
   "ruleCounts": {
     "JCC12001": 0,
-    "JCC12002": 479,
+    "JCC12002": 480,
     "JCC12003": 0,
     "JCC12004": 0,
     "JCC12005": 0,
@@ -178,7 +178,7 @@
       "abstractions": 13,
       "apps": 41,
       "async_primitives": 3,
-      "cognition": 92,
+      "cognition": 93,
       "composition": 39,
       "guard": 49,
       "llm": 122,

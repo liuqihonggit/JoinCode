@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ProjectType>test</ProjectType>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>NativeTui.FastRunner</AssemblyName>
+    <RootNamespace>NativeTui.FastRunner</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <IsAotCompatible>false</IsAotCompatible>
+    <PublishAot>false</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NativeTui.Tests\NativeTui.Tests.csproj" />
+    <ProjectReference Include="..\..\..\modules\generators\fast_case_generator\FastCase.Generator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="..\NativeTui.Tests\repl\InputBufferTests.cs" />
+    <Compile Include="..\..\..\non_deliverables_tools\fastrunner\FastRunnerHost.cs" Link="FastRunnerHost.cs" />
+    <Compile Include="..\..\..\non_deliverables_tools\fastrunner\FastRunnerGlobalUsings.cs" Link="FastRunnerGlobalUsings.cs" />
+  </ItemGroup>
+
+</Project>

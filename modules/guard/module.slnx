@@ -9,6 +9,7 @@
   <Project Path="guard_security/Guard.Security.csproj" />
   <Project Path="guard_hooks/Guard.Hooks.csproj" />
   <Project Path="guard_config_tests/Guard.Config.Tests.csproj" />
+  <Project Path="guard_config_fastrunner/Guard.Config.FastRunner.csproj" />
   <Project Path="guard_hooks_tests/Guard.Hooks.Tests.csproj" />
   <Project Path="guard_security_tests/Guard.Security.Tests.csproj" />
 </Solution>

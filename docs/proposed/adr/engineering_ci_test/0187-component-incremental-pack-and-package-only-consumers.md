@@ -130,3 +130,27 @@ error NU1101: Unable to find package JoinCode.NativeTui.Host
 2. 代码 PR 实测：build job 从 237s 降到 60s 量级，PR 墙钟 9m → 6~7m
 3. 门禁能捕获人为制造的"该重建未重建"（改一个模块源码、删除清单对应项 → verify 必须红）
 4. 测试 job 编译面下降（日志中 `-> ` 行数）且全绿
+
+## 实施进度（2026-12-07）
+
+| 腿 | 状态 | 证据 |
+|---|---|---|
+| 腿 B：消费者只依赖包 | ✅ 已落地并全绿 | PR #888，CI run 1589 共 27 个 job 全 success |
+| 腿 A：组件级增量打包 | ⬜ 未开始 | build job 仍全量 pack 129 个组件 |
+
+**腿 B 实测（CI run 1589，组件缓存未命中的真实代码 PR）**：
+
+| 步骤 | 改前 | 改后 |
+|---|---|---|
+| E2E Mock A/C 的 `Build E2E test assembly` | 99~135s（65 个项目） | **56~61s**（16 个项目） |
+| `Unit - storage` 的 `Test - storage`（编译+跑测） | 133s（其中 112.5s 是 5 次 MSBuild） | **38s** |
+| `Unit - apps-tools` | 198s（restore 即 NU1101） | **82s** |
+| job 机时合计 | 59.4m | **49.1m** |
+
+墙钟 482s（8.0m）——这一轮组件缓存未命中，`build / Build` 仍要先全量编 129 个组件才能打包（腿 A 未做）。当前关键路径已从"编译"转为"E2E 测试执行"：E2E 各分片 210s 里只有约 57s 是编译，其余在跑用例。下一个瓶颈是 `build / Contract Compile (all implementers)` 244s。
+
+**新增的三条不可改写规则（已写进脚本与门禁豁免）**：
+
+- 应用入口工程（`OutputType=Exe/WinExe`）不改包引用：包里没有 apphost，E2E spawn `jcc.exe` 会炸
+- 带 `Aliases=` 的引用不改：`PackageReference` 无法承载 extern alias（`Composition.Tests` 的 `extern alias composition` 直接 CS0430）
+- 包版本与 `$(JccComponentPackageVersion)` 不一致的不改（`JoinCode.PithosDB.Core` 是 1.3.0）

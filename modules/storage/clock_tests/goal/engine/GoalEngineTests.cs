@@ -402,7 +402,7 @@ public sealed class GoalEngineTests {
 
             var allMainAgents = JoinCode.Abstractions.Entity.SessionRouter.GetAllScopes()
                 .SelectMany(s => s.GetAll<Core.Agents.Coordinator.AgentBase>())
-                .Where(a => a.Role == AgentRole.Coordinator)
+                .Where(a => a.Descriptor.Role == AgentRole.Coordinator)
                 .ToList();
             Assert.NotEmpty(allMainAgents);
             Assert.NotNull(allMainAgents[0].Ports.DeferredMailService);

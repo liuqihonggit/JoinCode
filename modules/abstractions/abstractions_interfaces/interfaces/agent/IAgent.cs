@@ -10,19 +10,10 @@ namespace JoinCode.Abstractions.Interfaces;
 public interface IAgent : IAsyncDisposable {
     /// <summary>获取对象标识。</summary>
     ObjectId ObjectId { get; }
-    /// <summary>获取代理名称。</summary>
-    string Name { get; }
-    /// <summary>获取代理角色。</summary>
-    AgentRole Role { get; }
-    /// <summary>获取执行器变体。</summary>
-    ExecutorVariant? Variant { get; }
-    /// <summary>获取父对象标识。</summary>
-    ObjectId? ParentObjectId { get; }
     /// <summary>获取所属会话标识。</summary>
     ObjectId SessionId { get; }
-
-    /// <summary>获取任务描述。</summary>
-    string Task { get; }
+    /// <summary>获取 Agent 静态描述（身份、任务与创建期配置的唯一来源）。</summary>
+    AgentProfile Descriptor { get; }
     /// <summary>获取或设置任务执行状态（唯一状态源；原 State 别名已收敛）。</summary>
     TaskExecutionStatus Status { get; set; }
     /// <summary>获取或设置开始时间。</summary>
@@ -31,10 +22,6 @@ public interface IAgent : IAsyncDisposable {
     DateTime? CompletedAt { get; set; }
     /// <summary>获取聊天历史记录。</summary>
     MessageList ChatHistory { get; }
-    /// <summary>获取系统提示词。</summary>
-    string? SystemPrompt { get; }
-    /// <summary>获取指令文本。</summary>
-    string? Instruction { get; }
 
     /// <summary>获取子代理选项。</summary>
     SubAgentOptions Options { get; }

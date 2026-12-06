@@ -337,7 +337,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
             .Where(e => e.Agent.Status == TaskExecutionStatus.Running)
             .Select(e => new RunningAgentInfo {
                 Id = e.Agent.ObjectId.UniqueId,
-                Description = e.Agent.Task,
+                Description = e.Agent.Descriptor.Task,
                 Role = e.Agent.Options.Role,
                 Variant = e.Agent.Options.Variant,
                 StartedAt = e.Agent.StartedAt
@@ -354,7 +354,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
         if (_entries.TryGetValue(agentId, out var entry) && entry.Agent.Status == TaskExecutionStatus.Running) {
             return Task.FromResult<RunningAgentInfo?>(new RunningAgentInfo {
                 Id = entry.Agent.ObjectId.UniqueId,
-                Description = entry.Agent.Task,
+                Description = entry.Agent.Descriptor.Task,
                 Role = entry.Agent.Options.Role,
                 Variant = entry.Agent.Options.Variant,
                 StartedAt = entry.Agent.StartedAt

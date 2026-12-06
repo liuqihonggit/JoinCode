@@ -29,14 +29,14 @@ public sealed class DefenderAgent : ReasoningAgent {
     /// <param name="ct">取消令牌，用于中断异步操作</param>
     /// <returns>辩方 Agent 动作结果，包含质疑、反驳证据与令牌用量</returns>
     public override async Task<AgentAction> ReasonAsync(ReasoningContext context, CancellationToken ct) {
-        var action = new AgentAction { AgentRole = Role, ActionType = "质疑证据" };
+        var action = new AgentAction { AgentRole = Descriptor.Role, ActionType = "质疑证据" };
         var doubtThreshold = context.Options.DefenderDoubtThreshold;
 
-        var targets = context.GetVisibleItemsForRole(Role)
+        var targets = context.GetVisibleItemsForRole(Descriptor.Role)
             .Where(x => x.State == DataState.Verified || x.State == DataState.Assumption)
             .ToList();
 
-        var visibleEvidence = context.GetVisibleEvidenceForRole(Role);
+        var visibleEvidence = context.GetVisibleEvidenceForRole(Descriptor.Role);
 
         foreach (var item in targets) {
             action.AffectedClaimIds.Add(item.Id);
@@ -59,7 +59,7 @@ public sealed class DefenderAgent : ReasoningAgent {
             var itemsText = string.Join("\n", targets.Select((x, i) => $"{i + 1}. [{x.State}] {x.Content}"));
             var userPrompt = $"请审查以下项目，提出反驳证据和质疑：\n{itemsText}";
 
-            userPrompt = await CompressPromptIfNeededAsync(context, Role, userPrompt, ct).ConfigureAwait(false);
+            userPrompt = await CompressPromptIfNeededAsync(context, Descriptor.Role, userPrompt, ct).ConfigureAwait(false);
 
             var (llmResponse, usage, promptTokens) = await CallLlmAsync(userPrompt, temperature: context.Options.DefenderTemperature, maxTokens: context.Options.DefaultLlmMaxTokens, ct: ct).ConfigureAwait(false);
             if (llmResponse is not null) {

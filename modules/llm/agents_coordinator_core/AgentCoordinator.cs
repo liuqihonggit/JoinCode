@@ -181,7 +181,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
         if (!_executionContexts.TryGetValue(agent.ObjectId.UniqueId, out var context)) {
             context = new AgentExecutionContext {
                 AgentId = agent.ObjectId.UniqueId,
-                Task = agent.Task,
+                Task = agent.Descriptor.Task,
                 SpawnedAt = _clock.GetUtcNow(),
                 RetryCount = 0
             };

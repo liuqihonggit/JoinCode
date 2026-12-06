@@ -31,14 +31,14 @@ public sealed class JudgeAgent : ReasoningAgent {
     /// <param name="ct">取消令牌</param>
     /// <returns>包含裁决列表和 Token 使用量的 Agent 动作</returns>
     public override async Task<AgentAction> ReasonAsync(ReasoningContext context, CancellationToken ct) {
-        var action = new AgentAction { AgentRole = Role, ActionType = "裁决" };
+        var action = new AgentAction { AgentRole = Descriptor.Role, ActionType = "裁决" };
         var opts = context.Options;
 
-        var pending = context.GetVisibleItemsForRole(Role)
+        var pending = context.GetVisibleItemsForRole(Descriptor.Role)
             .Where(x => x.State is DataState.Verified or DataState.Assumption)
             .ToList();
 
-        var visibleEvidence = context.GetVisibleEvidenceForRole(Role);
+        var visibleEvidence = context.GetVisibleEvidenceForRole(Descriptor.Role);
 
         foreach (var item in pending) {
             var supportingEdgeIds = context.Dag.Edges.Values
@@ -73,7 +73,7 @@ public sealed class JudgeAgent : ReasoningAgent {
             var defCount = visibleEvidence.Count(e => e.SubmittedBy == AgentRole.Defender);
             var userPrompt = $"请对以下假定做出裁决：\n{itemsText}\n\n当前证据概况：控方{prosCount}条，辩方{defCount}条";
 
-            userPrompt = await CompressPromptIfNeededAsync(context, Role, userPrompt, ct).ConfigureAwait(false);
+            userPrompt = await CompressPromptIfNeededAsync(context, Descriptor.Role, userPrompt, ct).ConfigureAwait(false);
 
             var (llmResponse, usage, promptTokens) = await CallLlmAsync(userPrompt, temperature: context.Options.JudgeTemperature, maxTokens: context.Options.DefaultLlmMaxTokens, ct: ct).ConfigureAwait(false);
             if (llmResponse is not null) {

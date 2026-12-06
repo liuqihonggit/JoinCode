@@ -29,7 +29,7 @@ public sealed class ReasoningEngine : IReasoningEngine {
         ReasoningOptions? options = null) {
         _logger = logger;
         _options = options ?? ReasoningOptions.Panda;
-        _agents = agents.ToDictionary(a => a.Role, a => a);
+        _agents = agents.ToDictionary(a => a.Descriptor.Role, a => a);
         _budget = new ReasoningBudget(_options.MaxAdversarialRounds, _options.MaxTokens);
 
         _coneOrchestrator.RegisterRole(AgentRole.Prosecutor, _options.ConeWindowSize);

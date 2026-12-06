@@ -31,24 +31,6 @@ public class AgentBase : Entity, IAgent {
     /// <summary>身份、任务与创建期配置 — 唯一存储源。</summary>
     public AgentProfile Descriptor { get; }
 
-    /// <summary>代理名称（Descriptor 快捷访问）。</summary>
-    public string Name => Descriptor.Name;
-    /// <summary>代理角色（Descriptor 快捷访问）。</summary>
-    public AgentRole Role => Descriptor.Role;
-    /// <summary>执行器变体（Descriptor 快捷访问）。</summary>
-    public ExecutorVariant? Variant => Descriptor.Variant;
-    /// <summary>父代理 ObjectId（Descriptor 快捷访问）。</summary>
-    public ObjectId? ParentObjectId => Descriptor.ParentObjectId;
-    /// <summary>任务描述（Descriptor 快捷访问）。</summary>
-    public string Task => Descriptor.Task;
-    /// <summary>系统提示词（Descriptor 快捷访问）。</summary>
-    public string? SystemPrompt => Descriptor.SystemPrompt;
-    /// <summary>额外指令（Descriptor 快捷访问）。</summary>
-    public string? Instruction => Descriptor.Instruction;
-    /// <summary>Goal 标识（Descriptor 快捷访问）。</summary>
-    public string? GoalId => Descriptor.GoalId;
-    /// <summary>图节点标识（Descriptor 快捷访问）。</summary>
-    public string? GraphNodeId => Descriptor.GraphNodeId;
 
     /// <summary>
     /// 当前用户输入 — 主代理每轮对话前设置，优先于 Task 作为 prompt
@@ -207,9 +189,9 @@ public class AgentBase : Entity, IAgent {
                 chatHistory = Options.InitialMessageList;
             } else {
                 chatHistory = new MessageList();
-                var systemPrompt = SystemPrompt ?? Options.SystemPrompt;
+                var systemPrompt = Descriptor.SystemPrompt ?? Options.SystemPrompt;
                 var systemMessage = string.IsNullOrWhiteSpace(systemPrompt)
-                    ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Task)
+                    ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Descriptor.Task)
                     : systemPrompt;
                 chatHistory.AddSystemMessage(systemMessage);
             }
@@ -350,9 +332,9 @@ public class AgentBase : Entity, IAgent {
             chatHistory = Options.InitialMessageList;
         } else {
             chatHistory = new MessageList();
-            var systemPrompt = SystemPrompt ?? Options.SystemPrompt;
+            var systemPrompt = Descriptor.SystemPrompt ?? Options.SystemPrompt;
             var systemMessage = string.IsNullOrWhiteSpace(systemPrompt)
-                ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Task)
+                ? string.Format(AgentCoordinatorConstants.SystemPrompts.SubAgentSystemMessage, Descriptor.Task)
                 : systemPrompt;
             chatHistory.AddSystemMessage(systemMessage);
         }
@@ -410,7 +392,7 @@ public class AgentBase : Entity, IAgent {
             }
 
             if (Ports.OutputChannelManager is not null && chunk.Type == AgentStreamChunkType.Content && !string.IsNullOrEmpty(chunk.Content)) {
-                Ports.OutputChannelManager.Write(UniqueId, Options.DisplayName ?? Name, chunk.Content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
+                Ports.OutputChannelManager.Write(UniqueId, Options.DisplayName ?? Descriptor.Name, chunk.Content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
             }
 
             yield return new AgentStreamChunk {
@@ -598,7 +580,7 @@ public class AgentBase : Entity, IAgent {
             return CurrentInput;
 
         var sb = new StringBuilder();
-        sb.AppendLine($"任务: {Task}");
+        sb.AppendLine($"任务: {Descriptor.Task}");
 
         if (_context.Count > 0) {
             sb.AppendLine();
@@ -637,7 +619,7 @@ public class AgentBase : Entity, IAgent {
         var sessionId = !string.IsNullOrEmpty(Options.SessionId) ? Options.SessionId : Context?.SessionId;
         var hasSessionId = !string.IsNullOrEmpty(sessionId);
         // 轮次闸门只作用于主代理（Coordinator）；子代理任务有独立生命周期，过闸门只会浪费轮次
-        var requireRoundGate = Role == AgentRole.Coordinator && RoundGatePolicy.IsEnabledForMainAgent();
+        var requireRoundGate = Descriptor.Role == AgentRole.Coordinator && RoundGatePolicy.IsEnabledForMainAgent();
 
         if (!hasAllowed && !hasDenied && !hasCacheSafeParams && !hasContentReplacementState && effortLevel is null && !hasModelName && !hasRetryNotifier && !hasTokenBudget && !requireRoundGate && !hasIterationHooks && !hasSessionId)
             return null;
@@ -678,7 +660,7 @@ public class AgentBase : Entity, IAgent {
     /// </summary>
     public static IReadOnlyList<AgentBase> GetMainAgents() {
         if (GetCurrentScope() is not { } scope) return [];
-        return scope.GetAll<AgentBase>().Where(a => a.Role == AgentRole.Coordinator).ToList();
+        return scope.GetAll<AgentBase>().Where(a => a.Descriptor.Role == AgentRole.Coordinator).ToList();
     }
 
     /// <summary>
@@ -693,7 +675,7 @@ public class AgentBase : Entity, IAgent {
     /// </summary>
     public static IReadOnlyList<AgentBase> GetSubAgents(ObjectId mainAgentId) {
         if (GetCurrentScope() is not { } scope) return [];
-        return scope.GetAll<AgentBase>().Where(a => a.ParentObjectId == mainAgentId).ToList();
+        return scope.GetAll<AgentBase>().Where(a => a.Descriptor.ParentObjectId == mainAgentId).ToList();
     }
 
     /// <summary>
@@ -701,7 +683,7 @@ public class AgentBase : Entity, IAgent {
     /// </summary>
     public static IReadOnlyList<AgentBase> GetByGoalId(string goalId) {
         if (GetCurrentScope() is not { } scope) return [];
-        return scope.GetAll<AgentBase>().Where(a => a.GoalId == goalId).ToList();
+        return scope.GetAll<AgentBase>().Where(a => a.Descriptor.GoalId == goalId).ToList();
     }
 
     /// <summary>

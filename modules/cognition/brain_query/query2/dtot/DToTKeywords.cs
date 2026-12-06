@@ -14,6 +14,7 @@ internal sealed class DToTKeywordCatalog {
         IReadOnlyList<string> taskVerbs,
         IReadOnlyList<string> codeMarkers,
         IReadOnlyList<string> genericWords,
+        IReadOnlyList<string> genericFileNames,
         IReadOnlyDictionary<string, IReadOnlyList<string>> intentKeywords,
         IReadOnlyDictionary<string, char> choicePrefixes,
         IReadOnlyList<string> intentPriority,
@@ -22,6 +23,7 @@ internal sealed class DToTKeywordCatalog {
         TaskVerbs = taskVerbs;
         CodeMarkers = codeMarkers;
         GenericWords = genericWords;
+        GenericFileNames = genericFileNames;
         IntentKeywords = intentKeywords;
         ChoicePrefixes = choicePrefixes;
         IntentPriority = intentPriority;
@@ -40,6 +42,9 @@ internal sealed class DToTKeywordCatalog {
 
     /// <summary>检索关键词过滤表（区分度低，命中不采用）。</summary>
     public IReadOnlyList<string> GenericWords { get; }
+
+    /// <summary>通用仓库文件名过滤表（大小写不敏感；如 README.md 不构成实现证据）。</summary>
+    public IReadOnlyList<string> GenericFileNames { get; }
 
     /// <summary>意图关键词表（键为 yml 的意图名：purpose / defect / requirement_change）。</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> IntentKeywords { get; }
@@ -123,6 +128,7 @@ internal sealed class DToTKeywordCatalog {
             SimpleYaml.GetScalarList(root, "task_verbs", source),
             SimpleYaml.GetScalarList(root, "code_markers", source),
             SimpleYaml.GetScalarList(root, "generic_words", source),
+            SimpleYaml.GetScalarList(root, "generic_file_names", source),
             intentKeywords.ToFrozenDictionary(StringComparer.Ordinal),
             choicePrefixes.ToFrozenDictionary(StringComparer.Ordinal),
             intentPriority,
@@ -214,6 +220,7 @@ internal static partial class DToTKeywordExtractor {
         }
 
         var generic = new HashSet<string>(catalog.GenericWords, StringComparer.Ordinal);
+        var genericFileNames = new HashSet<string>(catalog.GenericFileNames, StringComparer.OrdinalIgnoreCase);
         var result = new List<string>(catalog.MaxKeywords);
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
@@ -231,7 +238,8 @@ internal static partial class DToTKeywordExtractor {
         return result.ToArray();
 
         void Add(string candidate) {
-            if (result.Count >= catalog.MaxKeywords || candidate.Length < 2 || generic.Contains(candidate)) {
+            if (result.Count >= catalog.MaxKeywords || candidate.Length < 2
+                || generic.Contains(candidate) || genericFileNames.Contains(candidate)) {
                 return;
             }
 

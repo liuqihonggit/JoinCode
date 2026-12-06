@@ -7,20 +7,20 @@ public sealed partial class ReplShell
     /// internal = resize/渲染测试的单帧驱动面。transcript 模态：视口投影 + 帧拍 Tick（S6 接线）+ 帧尾光标走搜索栏位。</summary>
     internal void RenderAndFlush()
     {
-        if (_screenClearPending)
+        if (_renderState.ScreenClearPending)
         {
-            _screenClearPending = false;
+            _renderState.ScreenClearPending = false;
             // 终端层清屏 + 清 scrollback（对话历史滚入区）+ 光标回原点；渲染基线重置 — 下一帧按首帧语义重绘 banner+spinner+输入区
             _output.Write(Sgr.Reset + Csi.EraseScreen() + Csi.EraseSavedLines() + Csi.CursorPosition(1, 1));
             _output.Flush();
-            _frontValid = false;
+            _renderState.FrontValid = false;
             _screenBuffers.PrevOverride = null;
-            _cursor = new CursorPos(Col: 0, Row: 0);
+            _renderState.Cursor = new CursorPos(Col: 0, Row: 0);
         }
 
         // TASK109 P19 — 回合开始即退出 inline 浏览态：流式输出会不断增长内容，
         // 浏览窗口（固定视口帧）会把新内容顶走/错位，先回到实时视图再渲染
-        if (_inlineBrowse && _driver.IsBusy)
+        if (_renderState.InlineBrowse && _driver.IsBusy)
         {
             ExitInlineBrowse();
         }
@@ -44,23 +44,23 @@ public sealed partial class ReplShell
         _terminalStatus?.Tick(TickMs);
         AdvanceAnimClock();
         _transcript.Tick(TickMs);
-        _view.Footer.Notifications?.Tick(_animTimeMs);
+        _view.Footer.Notifications?.Tick(_renderState.AnimTimeMs);
         _view.Input = _input.Text;
         _view.CursorCol = _input.CursorCol;
         // TASK066 F3 — 塌缩门控投影（视口模式屏高=终端 rows 才判 rows < 24；inline 不塌 —
         // 基准 isFullscreen 条件，见 ReplView.ViewportRender）
         // TASK109 P19 — inline 浏览态帧高也等于视口，投影同步打开（否则塌缩/视口语义不一致）
-        _view.ViewportRender = !_inline || _inlineBrowse;
+        _view.ViewportRender = !_renderState.Inline || _renderState.InlineBrowse;
         _view.Render(back, _theme);
         // TASK109 P19 — 进入浏览首帧的滚轮位移：帧高切换当帧 ScrollBox 才把 maxScroll 结算到新值，
         // 故在 Render 之后再施加（本帧输出仍是底部视图，下一帧呈现滚动结果）
-        if (_inlineBrowsePendingWheel != 0)
+        if (_renderState.InlineBrowsePendingWheel != 0)
         {
-            _view.Messages.ScrollBy(_inlineBrowsePendingWheel);
-            _inlineBrowsePendingWheel = 0;
+            _view.Messages.ScrollBy(_renderState.InlineBrowsePendingWheel);
+            _renderState.InlineBrowsePendingWheel = 0;
         }
         ApplySelectionHighlight(back, _selection);
-        if (_inline)
+        if (_renderState.Inline)
         {
             var viewportRows = _sizeSource.Current.Rows;
             // TASK066 C3 — 备用屏激活时 transcript 走视口渲染分支天然兼容（无冲突已核实）：
@@ -70,27 +70,28 @@ public sealed partial class ReplShell
             var frameEnd = _view.Transcript is { } transcript
                 ? TranscriptRenderer.CursorPos(transcript, back.Rows)
                 : _view.InputCursorPos(back.Rows, back.Cols, _input.CursorCol);
-            var prev = _frontValid ? front : _screenBuffers.PrevOverride;
-            if (_forceFullReset)
+            var prev = _renderState.FrontValid ? front : _screenBuffers.PrevOverride;
+            if (_renderState.ForceFullReset)
             {
-                _forceFullReset = false;
+                _renderState.ForceFullReset = false;
                 _screenBuffers.BlankPrev ??= new Screen(0, 0, sharedStyles: _pool);
                 prev = _screenBuffers.BlankPrev;
             }
 
-            var output = _inlineComposer.Compose(prev, back, viewportRows, _cursor, frameEnd, out _cursor);
+            var output = _inlineComposer.Compose(prev, back, viewportRows, _renderState.Cursor, frameEnd, out var cursorAfter);
+            _renderState.Cursor = cursorAfter;
             _screenBuffers.PrevOverride = null;
             if (output.Length > 0)
             {
                 // S9 接线 — DEC 2026 探测结果条件包裹（不支持终端裸差分直出，对齐 FrameComposer 同一条件）
-                _output.Write(_syncOutputSupported
+                _output.Write(_renderState.SyncOutputSupported
                     ? Csi.SynchronizedOutputBegin() + output + Csi.SynchronizedOutputEnd()
                     : output);
             }
         }
         else
         {
-            var output = _composer.Compose(_frontValid ? front : null, back);
+            var output = _composer.Compose(_renderState.FrontValid ? front : null, back);
             if (output.Length > 0)
             {
                 _output.Write(output);
@@ -100,17 +101,17 @@ public sealed partial class ReplShell
             // 光标位未变时跳过光标定位序列（旧行为恒发 ~8 字节/帧背景流量）
             var cursorRow = back.Rows - 1;
             var cursorCol = Math.Min(back.Cols, PromptInputBox.PromptWidth + _input.CursorCol + 1);
-            if (output.Length > 0 || _lastViewportCursor != (cursorRow, cursorCol))
+            if (output.Length > 0 || _renderState.LastViewportCursor != (cursorRow, cursorCol))
             {
                 _output.Write(Csi.CursorPosition(cursorRow, cursorCol));
-                _lastViewportCursor = (cursorRow, cursorCol);
+                _renderState.LastViewportCursor = (cursorRow, cursorCol);
             }
         }
 
         _output.Flush();
         _screenBuffers.Front = back;
         _screenBuffers.Back = front;
-        _frontValid = true;
+        _renderState.FrontValid = true;
     }
 
     /// <summary>动画时钟推进 + 广播：每拍 +50ms，喂给滚动区全部 IAnimatable（基准 useBlink 共享时钟 — 全实例同步闪烁）；
@@ -121,14 +122,14 @@ public sealed partial class ReplShell
     {
         if (!_focusBlurred)
         {
-            _animTimeMs += TickMs;
+            _renderState.AnimTimeMs += TickMs;
         }
 
         foreach (var item in _view.Messages.Items)
         {
             if (item is IAnimatable animatable)
             {
-                animatable.AnimTimeMs = _animTimeMs;
+                animatable.AnimTimeMs = _renderState.AnimTimeMs;
             }
         }
 
@@ -136,7 +137,7 @@ public sealed partial class ReplShell
     }
 
     /// <summary>动画相位时钟（A7 测试断言面 — 失焦冻结/恢复推进验证）。</summary>
-    internal long AnimTimeMsInternal => _animTimeMs;
+    internal long AnimTimeMsInternal => _renderState.AnimTimeMs;
 
     /// <summary>会话三态归并（A5 — 对齐基准 REPL.tsx:1187 sessionStatus 优先级）：
     /// 权限/命令对话框挂起 = waiting（回合挂起等用户）；回合进行 = busy；其余 idle。</summary>
@@ -230,22 +231,22 @@ public sealed partial class ReplShell
     internal void EnsureScreens()
     {
         var (cols, rows) = _sizeSource.Current;
-        if (_inline && _lastViewportRows != 0 && rows != _lastViewportRows)
+        if (_renderState.Inline && _renderState.LastViewportRows != 0 && rows != _renderState.LastViewportRows)
         {
             // inline 终端高度变化 — 物理屏已被终端 reflow 重排（相对光标模型失同步），
             // 屏对象可复用（屏高=内容高与 rows 无关）但必须强制 fullReset 重绘
             // （对齐基准 log-update.ts:142-147 高度变化无条件 fullReset）
-            _forceFullReset = true;
+            _renderState.ForceFullReset = true;
         }
 
-        _lastViewportRows = rows;
-        var backRows = _inline
+        _renderState.LastViewportRows = rows;
+        var backRows = _renderState.Inline
             ? (_transcript.IsActive
                 // TASK175 — 转录模态帧高也是视口高 − 1：与下方浏览态同一物理约束（每行收尾的 CRLF
                 // 还占一行，屏高取 rows 就整帧上滚一格）。此前取 rows，真机表现为详情页首行
                 // 「按 ESC 退出」被永久顶出视口（进备用屏也一样 — 备用屏无 scrollback，顶掉即丢）。
                 ? Math.Max(8, rows - 1)
-                : _inlineBrowse
+                : _renderState.InlineBrowse
                     // TASK109 P19 — 浏览态帧高 = 视口高 − 1：整帧重画每行收尾的 CRLF 还占一行物理行，
                     // 这样正好填满视口、不触发视口底滚屏（否则每次浏览输出都会把首行顶进 scrollback）
                     ? Math.Max(8, rows - 1)
@@ -256,10 +257,10 @@ public sealed partial class ReplShell
             return;
         }
 
-        _screenBuffers.PrevOverride = _inline && _frontValid ? _screenBuffers.Front : null;
+        _screenBuffers.PrevOverride = _renderState.Inline && _renderState.FrontValid ? _screenBuffers.Front : null;
         _screenBuffers.Front = new Screen(cols, backRows, sharedStyles: _pool);
         _screenBuffers.Back = new Screen(cols, backRows, sharedStyles: _pool);
-        _frontValid = false;
+        _renderState.FrontValid = false;
     }
 
     /// <summary>退出输出 — inline：清尾部动态区（间隔+输入区+footer），历史留终端 scrollback 可复制；视口：清屏复位；
@@ -268,7 +269,7 @@ public sealed partial class ReplShell
     /// S7 接线 — 尾部对称 Disable bracketed paste（DEC 2004 — Run 启用的对称恢复）。</summary>
     public void WriteExit()
     {
-        if (!_inline || _view.Transcript is not null)
+        if (!_renderState.Inline || _view.Transcript is not null)
         {
             WriteExitSequences(Sgr.Reset + Csi.EraseScreen() + Csi.CursorPosition(1, 1) + CursorLifecycle.Show);
             return;
@@ -308,7 +309,7 @@ public sealed partial class ReplShell
               + DecPrivateMode.Disable(DecPrivateModeKind.MouseEventTracking)
               + DecPrivateMode.Disable(DecPrivateModeKind.MouseClickTracking)
             : string.Empty;
-        var kittyDisable = _kittyKeyboard ? KittyKeyboardProtocol.Disable : string.Empty;
+        var kittyDisable = _renderState.KittyKeyboard ? KittyKeyboardProtocol.Disable : string.Empty;
         _output.Write(sequences + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + mouseDisable + focusDisable + kittyDisable);
         _terminalStatus?.Shutdown();
         _output.Flush();

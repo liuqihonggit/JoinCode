@@ -79,9 +79,9 @@ public sealed partial class ReplShell
             && _view.Messages.Items.OfType<PromptContextItem>().Any())
         {
             var screenRow = evt.Row;
-            if (_inline && _viewportProbe is { } probe)
+            if (_renderState.Inline && _viewportProbe is { } probe)
             {
-                var viewportOffset = probe.QueryViewportOffset(_cursor.Row);
+                var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
                 screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
             }
 
@@ -132,9 +132,9 @@ public sealed partial class ReplShell
                 // TASK077 — inline 模式 SGR 鼠标坐标是终端视口坐标，选区高亮用 Screen 内容坐标，
                 // 用 TerminalViewportProbe 转换（与 TryDispatchHitTestClick 同一转换路径）
                 var selectionEvt = evt;
-                if (_inline && _viewportProbe is { } probe)
+                if (_renderState.Inline && _viewportProbe is { } probe)
                 {
-                    var viewportOffset = probe.QueryViewportOffset(_cursor.Row);
+                    var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
                     selectionEvt = evt with { Row = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset) };
                 }
                 _selection.HandleMouse(selectionEvt, BuildSelectionScreen());
@@ -161,9 +161,9 @@ public sealed partial class ReplShell
     private bool TryDispatchHitTestClick(MouseEvent evt)
     {
         var screenRow = evt.Row;
-        if (_inline && _viewportProbe is { } probe)
+        if (_renderState.Inline && _viewportProbe is { } probe)
         {
-            var viewportOffset = probe.QueryViewportOffset(_cursor.Row);
+            var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
             screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
         }
 
@@ -214,11 +214,11 @@ public sealed partial class ReplShell
     /// <summary>选区屏幕投影（TASK066 C6 — SelectionScreen 从 _screenBuffers.Front 前缓冲逐 cell
     /// 读，快照语义：每次交互传入当时的屏幕状态）：LineAt 供词/行粒度扫描（Blank 投影空格、
     /// SpacerTail 投影空格），CellAt 供文本提取（按 cell 跳过宽字符占位 — CJK 复制不再插入
-    /// 空格，列号始终是 cell 网格坐标）；_screenBuffers.Front 未就绪（null / _frontValid=false
+    /// 空格，列号始终是 cell 网格坐标）；_screenBuffers.Front 未就绪（null / _renderState.FrontValid=false
     /// 渲染前）返回空投影（尺寸 0 — 交互 no-op 化，防 NRE 防选中陈旧帧内容）。</summary>
     private SelectionScreen BuildSelectionScreen()
     {
-        if (_screenBuffers.Front is not { } front || !_frontValid)
+        if (_screenBuffers.Front is not { } front || !_renderState.FrontValid)
         {
             return new SelectionScreen(static _ => ReadOnlySpan<char>.Empty, 0, 0);
         }

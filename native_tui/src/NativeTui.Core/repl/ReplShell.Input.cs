@@ -51,9 +51,9 @@ public sealed partial class ReplShell
         // 覆盖用户编辑链（INSERT 透传/NORMAL PassThrough/Enter 提交清空）与 HandleKeyPress 内
         // 程序化填充（历史导航/补全接受）；跨线程回填路径在 FillInput 内各自同步
         SyncVimMirror();
-        if (_programmaticFill)
+        if (_uiState.ProgrammaticFill)
         {
-            _programmaticFill = false;
+            _uiState.ProgrammaticFill = false;
             return;
         }
 

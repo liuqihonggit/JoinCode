@@ -93,9 +93,9 @@ public sealed partial class ReplShell
             {
                 _output.Write(Sgr.Reset + Csi.EraseScreen() + Csi.EraseSavedLines() + Csi.CursorPosition(1, 1));
 
-                _frontValid = false;
+                _renderState.FrontValid = false;
                 _screenBuffers.PrevOverride = null;
-                _cursor = new CursorPos(Col: 0, Row: 0);
+                _renderState.Cursor = new CursorPos(Col: 0, Row: 0);
             }
 
             // TASK077/TASK145 — 清除 hover 拘留（退出备用屏时光标不在主屏注入项上）
@@ -415,9 +415,9 @@ public sealed partial class ReplShell
         var (cols, rows) = _sizeSource.Current;
         _transcript.ViewportHeight = Math.Max(1, rows - TranscriptRenderer.FooterRows);
         // TASK106 — 宽度变化重折冻结行（进入时已按当时宽度折过；窗口再变窄必须重折，否则长行又被右缘裁）
-        if (_transcriptWrapCols != cols)
+        if (_renderState.TranscriptWrapCols != cols)
         {
-            _transcriptWrapCols = cols;
+            _renderState.TranscriptWrapCols = cols;
             _transcript.Rewrap(Math.Max(20, cols));
         }
 
@@ -440,7 +440,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        _preSearchDraft = _input.Text;
+        _uiState.PreSearchDraft = _input.Text;
         _search = HistorySearch.Begin(_input.Text, _history.EntryTexts);
     }
 
@@ -477,7 +477,7 @@ public sealed partial class ReplShell
             case KeyKind.Escape:
                 // 对齐基准 historySearch:accept（defaultBindings.ts:175）— Esc 接受当前匹配填入
                 // 输入框不提交（取消语义改走 ctrl+c）；无匹配回草稿
-                var restored = search.Current.Length > 0 ? search.Current : _preSearchDraft;
+                var restored = search.Current.Length > 0 ? search.Current : _uiState.PreSearchDraft;
                 _search = null;
                 FillInput(restored, cursorToStart: false);
                 return;
@@ -497,18 +497,18 @@ public sealed partial class ReplShell
 
                 _input.Backspace();
                 search.UpdateQuery(_input.Text);
-                _programmaticFill = true;
+                _uiState.ProgrammaticFill = true;
                 return;
             case KeyKind.Tab:
                 // 8.6 — Tab=接受当前匹配填入不提交（基准 defaultBindings.ts:176 tab → historySearch:accept）
-                var tabAccepted = search.Current.Length > 0 ? search.Current : _preSearchDraft;
+                var tabAccepted = search.Current.Length > 0 ? search.Current : _uiState.PreSearchDraft;
                 _search = null;
                 FillInput(tabAccepted, cursorToStart: false);
                 return;
             case KeyKind.Char when !key.Ctrl && !key.Meta && key.Input.Length == 1:
                 _input.Insert(key.Input[0]);
                 search.UpdateQuery(_input.Text);
-                _programmaticFill = true;
+                _uiState.ProgrammaticFill = true;
                 return;
             default:
                 // 模态：其余键吞掉（Home/End/Delete 等编辑能力后续按需开放）
@@ -742,7 +742,7 @@ public sealed partial class ReplShell
             {
                 FillInput(_input.Text + suggester.GhostSuffix, cursorToStart: false);
                 // 接受后建议状态必须失效（基准：输入变化→updateSuggestions 重算→ghost 清空）—
-                // FillInput 的 _programmaticFill 会跳过 HandleRawKeyPress 尾部刷新，需显式重算防旧后缀残留
+                // FillInput 的 _uiState.ProgrammaticFill 会跳过 HandleRawKeyPress 尾部刷新，需显式重算防旧后缀残留
                 UpdateSuggestions();
                 return true;
             }
@@ -807,7 +807,7 @@ public sealed partial class ReplShell
     /// 到底/到顶保持不动（不回绕）；viewport 旧模式保留滚动语义。</summary>
     private void NavigateHistory(int direction)
     {
-        if (!_inline)
+        if (!_renderState.Inline)
         {
             _view.Messages.ScrollBy(direction * 3);
             return;
@@ -838,7 +838,7 @@ public sealed partial class ReplShell
         }
 
         // DSG045 — 登记随条目回放：恢复文本 + 历史粘贴登记注入 tracker（提交展开闭环）
-        _programmaticFill = true;
+        _uiState.ProgrammaticFill = true;
         _input.ReplaceWithPasted(entry.Text, entry.PastedContents, cursorToStart: direction < 0);
     }
 
@@ -848,7 +848,7 @@ public sealed partial class ReplShell
     /// <summary>程序化填充输入（历史导航/补全接受）— 设置跳过标记，HandleKey 尾部不刷新建议。</summary>
     private void FillInput(string text, bool cursorToStart)
     {
-        _programmaticFill = true;
+        _uiState.ProgrammaticFill = true;
         _input.Replace(text, cursorToStart);
         // TASK066 E3 — 程序化填充刷新 vim 镜像（历史导航/补全接受/排队弹回/编辑器回填 —
         // DrainEngine 跨线程路径不经 HandleRawKeyPress 统一同步点，各自在此刷新）
@@ -956,7 +956,7 @@ public sealed partial class ReplShell
         var selected = _atState.Items[Math.Clamp(_atState.Index, 0, _atState.Items.Count - 1)].Name;
         var tokenStart = _input.CursorCol - token.Length - 1;
         var replaced = $"{_input.Text[..(tokenStart + 1)]}{selected}{_input.Text[_input.CursorCol..]}";
-        _programmaticFill = true;
+        _uiState.ProgrammaticFill = true;
         _input.ReplaceAt(replaced, tokenStart + 1 + selected.Length);
         _atState.Items = null;
         _atState.Index = 0;

@@ -298,7 +298,7 @@ public sealed partial class ReplShell
                 return;
             }
 
-            _copyToClipboard(_pendingExportText);
+            _copyToClipboard(_uiState.PendingExportText);
             _notifications.Enqueue("对话已复制到剪贴板");
             return;
         }
@@ -309,7 +309,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        _ = RunExportToFileAsync(_pendingExportText);
+        _ = RunExportToFileAsync(_uiState.PendingExportText);
     }
 
     /// <summary>导出文件写异步体 — 宿主委托（返回写入文件名/null 失败）投递并发队列；
@@ -485,8 +485,8 @@ public sealed partial class ReplShell
         }
 
         DismissSuggestionsForDialog();
-        _globalSearchDispatchedQuery = string.Empty;
-        _globalSearchPendingSinceMs = 0;
+        _uiState.GlobalSearchDispatchedQuery = string.Empty;
+        _uiState.GlobalSearchPendingSinceMs = 0;
         var dialog = new GlobalSearchDialog(root, _searchSource);
         _globalSearchDialog = dialog;
         AddMessage(dialog);
@@ -559,7 +559,7 @@ public sealed partial class ReplShell
 
         if (dialog.Query != queryBefore)
         {
-            _globalSearchPendingSinceMs = EscClock();
+            _uiState.GlobalSearchPendingSinceMs = EscClock();
         }
     }
 
@@ -572,8 +572,8 @@ public sealed partial class ReplShell
         _globalSearchCts?.Cancel();
         _globalSearchCts?.Dispose();
         _globalSearchCts = null;
-        _globalSearchPendingSinceMs = 0;
-        _globalSearchDispatchedQuery = string.Empty;
+        _uiState.GlobalSearchPendingSinceMs = 0;
+        _uiState.GlobalSearchDispatchedQuery = string.Empty;
     }
 
     /// <summary>
@@ -584,14 +584,14 @@ public sealed partial class ReplShell
     private void TickGlobalSearchDebounce()
     {
         if (_globalSearchDialog is not { } dialog
-            || _globalSearchPendingSinceMs == 0
-            || EscClock() - _globalSearchPendingSinceMs < GlobalSearchDebounceMs)
+            || _uiState.GlobalSearchPendingSinceMs == 0
+            || EscClock() - _uiState.GlobalSearchPendingSinceMs < GlobalSearchDebounceMs)
         {
             return;
         }
 
-        _globalSearchPendingSinceMs = 0;
-        if (dialog.Query == _globalSearchDispatchedQuery)
+        _uiState.GlobalSearchPendingSinceMs = 0;
+        if (dialog.Query == _uiState.GlobalSearchDispatchedQuery)
         {
             return;
         }
@@ -610,7 +610,7 @@ public sealed partial class ReplShell
         _globalSearchCts?.Cancel();
         _globalSearchCts?.Dispose();
         _globalSearchCts = new CancellationTokenSource();
-        _globalSearchDispatchedQuery = query;
+        _uiState.GlobalSearchDispatchedQuery = query;
         _ = RunGlobalSearchAsync(dialog, query, _globalSearchCts.Token);
     }
 

@@ -136,6 +136,17 @@ public class AgentBase : Entity, IAgent {
     public Func<MessageList, CancellationToken, Task>? IterationStartInjector { get; set; }
 
     /// <summary>
+    /// 本轮执行后的完整查询消息列表 — 主代理路径供 SessionController 回写工具轮次（含 assistant tool_call / tool result）。
+    /// 仅在 ExecuteStreamAsync 完成后有值；查询异常/提前退出时为最后已产生的增量。
+    /// </summary>
+    public MessageList? LastTurnChatHistory { get; private set; }
+
+    /// <summary>
+    /// 本轮查询的基线消息数 — 回写增量从该索引之后开始（跳过 QueryEngine 重新加入的当前用户消息）。
+    /// </summary>
+    public int LastTurnBaseCount { get; private set; }
+
+    /// <summary>
     /// 是否存在待处理轮内输入 — BuildChatOptions 透传为 QueryOptions.HasPendingIterationInput，阻止收尾丢掉后台回调。
     /// </summary>
     public Func<bool>? HasPendingIterationInput { get; set; }
@@ -422,6 +433,7 @@ public class AgentBase : Entity, IAgent {
         string? errorMessage = null;
         var sawComplete = false;
 
+        var baseCount = chatHistory.Count;
         var queryStream = queryOptions is not null
             ? _queryEngine.QueryAsync(prompt, chatHistory, queryOptions, linkedToken)
             : _queryEngine.QueryAsync(prompt, chatHistory, linkedToken);
@@ -485,6 +497,9 @@ public class AgentBase : Entity, IAgent {
                 AgentId = UniqueId
             };
         }
+
+        LastTurnChatHistory = chatHistory;
+        LastTurnBaseCount = baseCount;
 
         stopwatch.Stop();
         CompletedAt = _clock.GetUtcNow();

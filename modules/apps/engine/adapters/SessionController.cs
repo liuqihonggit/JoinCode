@@ -235,7 +235,10 @@ public sealed class SessionController {
                 var startSnapshot = contextManagerForCount is not null
                     ? await contextManagerForCount.GetMessageListAsync(timeoutToken).ConfigureAwait(false)
                     : null;
-                var startCount = startSnapshot?.Count ?? 0;
+                // P2 修复：按「排除 System 后的对话消息数」记录基线 — 回合中会注入新的动态 System 消息
+                //（插在列表前部），用含 System 的总数做索引会让差量起点错位，上一轮 assistant 被重复落盘。
+                var startCount = startSnapshot?.Count(static m => m.Role != MessageRole.System) ?? 0;
+
                 var preprocess = await PreProcessMainAgentAsync(input, turnSessionId, timeoutToken).ConfigureAwait(false);
                 if (preprocess.Blocked) {
                     // TASK130-A5 — UserPromptSubmit hook 阻断：与回落管道 return false 同语义（不进模型）
@@ -738,7 +741,15 @@ public sealed class SessionController {
         var contextManager = _serviceProvider.GetService<IChatContextManager>();
         if (contextManager is not null) {
             try {
-                if (!string.IsNullOrWhiteSpace(assistantResponse)) {
+                // 工具轮次回写 — mainAgent 路径此前只回写最终文本，跨轮历史与 transcript 因此丢失
+                // assistant(tool_call)/tool(result)（P0/P1）。对齐 QueryLoopMiddleware.PersistMessageAsync 按角色回写完整增量。
+                var delta = _mainAgent?.LastTurnChatHistory;
+                var baseCount = _mainAgent?.LastTurnBaseCount ?? -1;
+                if (delta is not null && baseCount >= 0) {
+                    for (var i = baseCount + 1; i < delta.Count; i++) {
+                        await PersistMainAgentMessageAsync(contextManager, delta[i], ct).ConfigureAwait(false);
+                    }
+                } else if (!string.IsNullOrWhiteSpace(assistantResponse)) {
                     await contextManager.AddAssistantMessageAsync(assistantResponse, ct).ConfigureAwait(false);
                 }
                 await contextManager.SaveContextAsync(ct).ConfigureAwait(false);
@@ -776,11 +787,14 @@ public sealed class SessionController {
             return;
         try {
             var snapshot = await contextManager.GetMessageListAsync(ct).ConfigureAwait(false);
-            if (snapshot.Count <= startCount)
+
+            // P2 修复：差量按「排除 System 后的对话消息」切分，避免动态 System 插入导致索引错位重复落盘。
+            var conversation = snapshot.Where(static m => m.Role != MessageRole.System).ToList();
+            if (conversation.Count <= startCount)
                 return;
-            var entries = new List<TranscriptEntry>(snapshot.Count - startCount);
-            for (var i = startCount; i < snapshot.Count; i++) {
-                var message = snapshot[i];
+            var entries = new List<TranscriptEntry>(conversation.Count - startCount);
+            for (var i = startCount; i < conversation.Count; i++) {
+                var message = conversation[i];
                 // Bug 19 根因 B 修复：空 content 的 assistant 消息（工具调用轮次）仍写入 transcript
                 var content = message.Content;
                 if (string.IsNullOrEmpty(content) && string.Equals(message.Role.ToValue(), "assistant", StringComparison.OrdinalIgnoreCase))
@@ -803,6 +817,34 @@ public sealed class SessionController {
             throw;
         } catch (Exception ex) {
             _serviceProvider.GetService<ILogger<SessionController>>()?.LogError(ex, "[SessionController] transcript 写入失败（会话 {SessionId}）", contextManager.SessionId);
+        }
+    }
+
+    /// <summary>
+    /// 回写主代理本轮消息增量 — 对齐 QueryLoopMiddleware.PersistMessageAsync：
+    /// assistant(tool_call) 走工具调用消息、tool 走工具结果消息，保证跨轮历史与 transcript 含工具轮次。
+    /// </summary>
+    private static async Task PersistMainAgentMessageAsync(IChatContextManager contextManager, ApiMessage message, CancellationToken ct) {
+        switch (message.Role) {
+            case MessageRole.Assistant when message.Metadata.Count > 0:
+                await contextManager.AddAssistantToolCallMessageAsync(message.Content, message.Metadata, ct).ConfigureAwait(false);
+                break;
+            case MessageRole.Assistant:
+                if (!string.IsNullOrWhiteSpace(message.Content))
+                    await contextManager.AddAssistantMessageAsync(message.Content, ct).ConfigureAwait(false);
+                break;
+            case MessageRole.Tool:
+                await contextManager.AddToolResultMessageAsync(
+                    message.Content ?? string.Empty,
+                    message.Metadata,
+                    message.ContentBlocks.Count > 0 ? message.ContentBlocks : null,
+                    ct).ConfigureAwait(false);
+                break;
+            case MessageRole.User:
+                await contextManager.AddUserMessageAsync(message.Content ?? string.Empty, cancellationToken: ct).ConfigureAwait(false);
+                break;
+            default:
+                break;
         }
     }
 

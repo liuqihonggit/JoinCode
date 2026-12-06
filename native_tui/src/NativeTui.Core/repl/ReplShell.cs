@@ -685,6 +685,7 @@ public sealed partial class ReplShell
         _interactionCtrl = new InteractionController(this);
         _vimCtrl = new VimController(this);
         _uiStateCtrl = new UiStateController(this);
+        _askCtrl = new AskQuestionController(this);
     }
 
     /// <summary>TASK078 — 引擎就绪后注入真实服务（后台预热完成时调用）。
@@ -738,52 +739,19 @@ public sealed partial class ReplShell
     /// <param name="questions">问题列表</param>
     /// <param name="cancellationToken">引擎回合取消令牌</param>
     /// <returns>用户答案 / 取消 / Deferred</returns>
-    public TuiAskResult AskUserQuestions(IReadOnlyList<TuiAskQuestion> questions, CancellationToken cancellationToken = default)
-    {
-        if (cancellationToken.IsCancellationRequested)
-            return TuiAskResult.CancelledResult;
 
-        BeginAskQuestions(questions);
-        using var registration = cancellationToken.Register(RequestAskQuestionCancel);
-        return _dialogs.AskQuestions.Wait().GetAwaiter().GetResult();  // style-allow: sync-block — REPL 输入同步契约: UI 线程同步等待对话框结果
-    }
 
     /// <summary>请求关闭挂起问答（引擎取消令牌回调 — 线程安全标记，主循环帧拍消费）。</summary>
-    public void RequestAskQuestionCancel() => _uiState.AskQuestionCancelRequested = true;
+
 
     /// <summary>挂起问答对话框（插入滚动区，模态路由生效；不阻塞 — 测试注入形态）。</summary>
-    public void BeginAskQuestions(IReadOnlyList<TuiAskQuestion> questions)
-    {
-        _uiState.AskQuestionCancelRequested = false;
-        _dialogs.AskQuestions.Begin(questions);
-        AddMessage(new AskQuestionDialogItem(_dialogs.AskQuestions));
-    }
+
 
     /// <summary>完成问答并移除对话框项。</summary>
-    private void CompleteAskQuestions(Action<AskQuestionCoordinator> complete)
-    {
-        complete(_dialogs.AskQuestions);
-        RemoveDialogItem<AskQuestionDialogItem>();
-    }
+
 
     /// <summary>后台回调到达/引擎取消请求时关闭挂起问答（主循环帧拍探测）。</summary>
-    internal void CheckAskQuestionInterrupt()
-    {
-        if (!_dialogs.AskQuestions.IsPending)
-            return;
 
-        if (_uiState.AskQuestionCancelRequested)
-        {
-            _uiState.AskQuestionCancelRequested = false;
-            CompleteAskQuestions(coordinator => coordinator.Cancel());
-            return;
-        }
-
-        if (AskQuestionInterruptProbe?.Invoke() != true)
-            return;
-
-        CompleteAskQuestions(coordinator => coordinator.Defer());
-    }
 
     /// <summary>命令交互对话框协调器（TASK065 F2 — 宿主命令桥 Begin/Wait 消费面 + 测试断言面）。</summary>
     public CommandDialogCoordinator CommandDialog => _dialogs.CommandDialog;

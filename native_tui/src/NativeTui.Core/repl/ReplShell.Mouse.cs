@@ -19,7 +19,7 @@ public sealed partial class ReplShell
     ///（无横向滚动面）。</item>
     /// <item><b>选区交互（C6 前半）</b>：Press/Drag/Release → _inputState.Selection.HandleMouse
     ///（SelectionScreen 投影自 _screenBuffers.Front 前缓冲）+ Release 后选中即复制（CopySelectionIfSettled）。</item>
-    /// <item><b>命中分派（C2 消费）</b>：无修饰左键 Press → _view.HitTests.HitTest 查询本帧标注 —
+    /// <item><b>命中分派（C2 消费）</b>：无修饰左键 Press → _collab.View.HitTests.HitTest 查询本帧标注 —
     /// 后台任务面板行命中 → 选中该行 + 单击直查（基准 CoordinatorAgentStatus.tsx:73-75 行 onClick
     /// 直接 enter/exitTeammateView 单击即查看；w2 等价 = TrySelectByHitId 定位 + 详情挂载）；
     /// 面板空白命中吞（UI 区域不锚选区）；未命中/非面板域 id 回落选区链（零破坏）。</item>
@@ -39,7 +39,7 @@ public sealed partial class ReplShell
             || _dialogs.QuickOpenDialog is not null
             || _dialogs.GlobalSearchDialog is not null
             || _search is not null
-            || _view.BackgroundTasks.IsSelectionActive
+            || _collab.View.BackgroundTasks.IsSelectionActive
             || _dialogs.BackgroundTaskDetailOpen
             || (_helpOpen && !isWheel))
         {
@@ -76,17 +76,17 @@ public sealed partial class ReplShell
         // 开关 JCC_NO_HOVER — 设置时禁用 hover 高亮；JCC_NO_MOUSE_TRACKING 隐式禁用（无 Move 事件）
         if (TuiDisplayFlags.HoverHighlightEnabled
             && evt.Kind == MouseKind.Move
-            && _view.Messages.Items.OfType<PromptContextItem>().Any())
+            && _collab.View.Messages.Items.OfType<PromptContextItem>().Any())
         {
             var screenRow = evt.Row;
-            if (_renderState.Inline && _viewportProbe is { } probe)
+            if (_renderState.Inline && _collab.ViewportProbe is { } probe)
             {
                 var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
                 screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
             }
 
-            var hitId = _view.HitTests.HitTest(screenRow, evt.Col);
-            foreach (var promptItem in _view.Messages.Items.OfType<PromptContextItem>())
+            var hitId = _collab.View.HitTests.HitTest(screenRow, evt.Col);
+            foreach (var promptItem in _collab.View.Messages.Items.OfType<PromptContextItem>())
             {
                 promptItem.IsHovered = PromptContextItem.IsPromptHit(hitId) && promptItem.HitTestId == hitId;
             }
@@ -132,7 +132,7 @@ public sealed partial class ReplShell
                 // TASK077 — inline 模式 SGR 鼠标坐标是终端视口坐标，选区高亮用 Screen 内容坐标，
                 // 用 TerminalViewportProbe 转换（与 TryDispatchHitTestClick 同一转换路径）
                 var selectionEvt = evt;
-                if (_renderState.Inline && _viewportProbe is { } probe)
+                if (_renderState.Inline && _collab.ViewportProbe is { } probe)
                 {
                     var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
                     selectionEvt = evt with { Row = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset) };
@@ -161,13 +161,13 @@ public sealed partial class ReplShell
     private bool TryDispatchHitTestClick(MouseEvent evt)
     {
         var screenRow = evt.Row;
-        if (_renderState.Inline && _viewportProbe is { } probe)
+        if (_renderState.Inline && _collab.ViewportProbe is { } probe)
         {
             var viewportOffset = probe.QueryViewportOffset(_renderState.Cursor.Row);
             screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
         }
 
-        var hitId = _view.HitTests.HitTest(screenRow, evt.Col);
+        var hitId = _collab.View.HitTests.HitTest(screenRow, evt.Col);
         if (hitId is null)
         {
             return false;
@@ -176,7 +176,7 @@ public sealed partial class ReplShell
         // TASK079 用户指令 — 工具结果行点击原地展开/收起（查看 AI 用 read/edit 看了什么）
         if (hitId.StartsWith("tool-result:", StringComparison.Ordinal))
         {
-            if (_view.Messages.Items.FirstOrDefault(i => i.HitTestId == hitId) is ToolResultItem result)
+            if (_collab.View.Messages.Items.FirstOrDefault(i => i.HitTestId == hitId) is ToolResultItem result)
             {
                 result.ToggleExpand();
             }
@@ -188,7 +188,7 @@ public sealed partial class ReplShell
         // 开关 JCC_NO_CLICK_EXPAND — 设置时禁用点击展开（仅保留 /prompt / ctrl+o 键盘入口）
         if (TuiDisplayFlags.ClickExpandEnabled && PromptContextItem.IsPromptHit(hitId))
         {
-            TogglePromptContext(_view.Messages.Items.OfType<PromptContextItem>()
+            TogglePromptContext(_collab.View.Messages.Items.OfType<PromptContextItem>()
                 .FirstOrDefault(i => i.HitTestId == hitId));
             return true;
         }
@@ -202,7 +202,7 @@ public sealed partial class ReplShell
 
         // 行级命中 — 选中该行（终态行可选：基准 AgentLine 任意状态 onClick 均可查看，
         // CoordinatorAgentStatus.tsx:74）+ 单击直查（等价键位 Enter 查看路径）
-        if (_view.BackgroundTasks.TrySelectByHitId(hitId))
+        if (_collab.View.BackgroundTasks.TrySelectByHitId(hitId))
         {
             ShowSelectedBackgroundTask();
             return true;
@@ -227,7 +227,7 @@ public sealed partial class ReplShell
     }
 
     /// <summary>选区高亮叠加（TASK066 C6 补全 — SelectionState.Bounds 投影到 Screen cell 网格做反色）。
-    /// 在 _view.Render 之后、差分上屏之前调用 — 选区几何与 cell 内容都齐备，反色自动 diff 出屏。
+    /// 在 _collab.View.Render 之后、差分上屏之前调用 — 选区几何与 cell 内容都齐备，反色自动 diff 出屏。
     /// 选区坐标为屏幕网格坐标（0-based），与 _screenBuffers.Back cell 索引直接对应；Bounds 已 NormalizeBounds（Start ≤ End，End inclusive）。</summary>
     private void ApplySelectionHighlight(Screen screen, SelectionState selection)
     {

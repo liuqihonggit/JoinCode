@@ -189,3 +189,10 @@ Top5 复检（完成后）：`ReplShell 150`、`Theme 71`、`AppDataPaths 58`、
 
 验证：各域定向测试通过（SystemActuator 41、Bridge 8、Goal 34、Plugin 68、Host 46、NativeTui 3447）；全仓 16 域编译通过。
 Top12 复检：ReplShell 83 / Theme 71 / AppDataPaths 58 / CommandLineOptions 42 / SystemPromptProviderOptions 33 / CurrentSettings 29 / AggregatedInsightData 28 / ChatStreamEvent 26 / EngineServiceContext 26 / QueryMiddlewareContext 26 / BridgeMain 26 / QueryStreamChunk 25 —— 除 ReplShell（协作者对象）外均为 Record/ConfigLike/DTO，按规则不再计数治理。
+
+
+## 12. 第四轮实施记录（2026-12-06 — ReplShell 渲染协作体）
+
+- `ReplRenderCollaborators`：Theme/View/Spinner/Pool/Clock/InlineComposer/ViewportProbe/Composer/TokenUsage/CommandUsage/ModeReasserter/SuggestionBox 共 12 字段 → 1（`c39de6c4e`）。
+- ReplShell 字段轨迹：150 → 83（PR893）→ 72（本轮）；剩余为构造注入的引擎/驱动器/输出/转录/权限等非空协作对象，需方法级拆分（第二优先、另行立项）。
+- 验证：NativeTui 3447/3447；全仓 16 域编译通过。

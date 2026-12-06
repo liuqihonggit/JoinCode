@@ -4,6 +4,8 @@ namespace NativeTui.Core.Repl;
 public sealed partial class ReplShell
 {
 
+    internal const int GlobalSearchDebounceMs = 300;
+
     private readonly DialogController _dialogCtrl;
     private void HandlePermissionKey(KeyPress key) => _dialogCtrl.HandlePermissionKey(key);
     private void HandleCommandDialogKey(KeyPress key) => _dialogCtrl.HandleCommandDialogKey(key);
@@ -629,7 +631,6 @@ public sealed partial class ReplShell
     }
 
     /// <summary>全局搜索防抖窗口（ms — 查询静默时长；基准 DEBOUNCE_MS 的任务书取值 300）。</summary>
-    internal const int GlobalSearchDebounceMs = 300;
 
     /// <summary>派发全局搜索（S12 — 组件不持运行中任务契约）：旧令牌先 Cancel 再 Dispose
     ///（防抖重触发杀旧 rg 进程树 — 取消为常态语义），新令牌 fire-and-forget 驱动

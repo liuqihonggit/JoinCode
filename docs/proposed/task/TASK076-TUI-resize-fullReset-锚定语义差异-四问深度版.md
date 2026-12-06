@@ -1,4 +1,10 @@
 # TUI resize fullReset 锚定语义差异 — 四问深度版
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > **状态**：implemented — 方案 A 基准对齐已落地（2026-10-31，TDD 红绿 + 探针物理验收全绿）
 > **来源**：用户报告"拖拽终端窗口调整大小时，banner 内容没有永远保证最顶部" + 基准对比调研

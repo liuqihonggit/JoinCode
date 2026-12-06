@@ -1,4 +1,10 @@
 # TASK105 — enabledPlugins 配置驱动插件开关（TASK103 §2.3 #36 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**取证完成 — 待用户裁决** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#36 / TASK068-C2**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`（下文 TS 行号均指该树）

@@ -1,4 +1,10 @@
 # TASK081 — jcc 自己跟自己对话全链路测试记录
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > **状态：全部完成 ✅** — 32/32 测试项通过（S1-S25 + D1-D4 + Bug K/L/M + permission_denials/modelUsage 填充）+ 8/8 边缘场景（E1-E8）
 > **校验脚本**：`scripts/verification/task081/`（28 个 Python 脚本，详见 [README.md](../../../scripts/verification/task081/README.md)）

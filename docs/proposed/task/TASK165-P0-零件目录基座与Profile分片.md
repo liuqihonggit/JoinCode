@@ -1,4 +1,10 @@
 # TASK165 — P0 基座：零件目录、冻结接口、Profile 分片、门禁
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · ADR：[0178](../adr/0178-parts-catalog-and-yaml-single-composition.md)
 > **定位**：所有并行流的地基。P0 不改任何业务行为，只把「零件目录」「YAML 分片」「校验」三件事做成可依赖的公共能力。

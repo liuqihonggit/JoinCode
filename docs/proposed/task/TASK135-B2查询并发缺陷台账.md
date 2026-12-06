@@ -1,4 +1,10 @@
 # TASK135 — B2 查询并发缺陷台账（先记录，逐条修复）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接 [TASK130 B2](TASK130-剩余事项清单与验收步骤.md) / ADR [0165](../../proposed/adr/0165-everything-is-background-query-identity.md) /
 > [0166](../../proposed/adr/0166-streaming-partial-sidecar.md) / [0167](../../proposed/adr/0167-session-epoch-page-turn.md)。

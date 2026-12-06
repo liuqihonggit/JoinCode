@@ -1,4 +1,10 @@
 # TASK102 — 历史任务状态复核（文档滞后 vs 真实欠账）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：accepted（复核完成；结论已落档，真实欠账保留在原文档待办）
 > 复核日期：2026-11-21

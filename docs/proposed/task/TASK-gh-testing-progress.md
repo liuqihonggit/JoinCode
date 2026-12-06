@@ -1,4 +1,10 @@
 # gh 命令测试进度跟踪
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 用途：记录已检查过的 gh 命令及结果，避免上下文压缩后重复检查
 > 更新时间：2026-11-05

@@ -1,4 +1,10 @@
 # TASK123 — #45 TaskOutput 等待语义：`shell_background_output` 的 block/timeout
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：已闭合 · 日期：2026-11-23 · 基线：`w2` @ `eeb5a2f19`（PR #718 合并后）
 > 取证来源：[TASK112](TASK112-Glob-Bash超时-TaskOutput语义-差异取证.md) §3；基准实现 `src/tools/TaskOutputTool/TaskOutputTool.tsx:30-34/219-269`。

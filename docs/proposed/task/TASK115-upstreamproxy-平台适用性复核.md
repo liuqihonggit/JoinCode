@@ -1,4 +1,10 @@
 # TASK115 — upstreamproxy（TASK103 §2.3 #47 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**判不适用 / 关闭** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#47 / TASK071-A1**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

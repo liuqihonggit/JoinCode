@@ -1,4 +1,10 @@
 # TASK056 — TUI 输入栏：斜杠命令补全 + 历史环
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：completed（2026-10-21 用户手动 exe 验收通过 — Demo + Host 双入口"非常完美"）
 > 参考基准：`D:\project\claude-code-rust\claude-code-rev-main\src\`（useTypeahead.tsx / commandSuggestions.ts / useArrowKeyHistory.tsx / PromptInputFooterSuggestions.tsx）

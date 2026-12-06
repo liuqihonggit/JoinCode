@@ -1,4 +1,10 @@
 # TASK077 — ReadConsoleInput 输入泵重构（主屏鼠标点击支持）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > ## ⚠️ 状态澄清（2026-11-21）
 >

@@ -1,4 +1,11 @@
 # TASK071 — TS 基准全仓差异扫描（六域并行调研）
+<!-- TASK-STATUS
+status: in_progress
+evidence: PR#497,PR#513,PR#637
+partial: true
+updated: 2026-12-06
+-->
+
 
 > 状态：调研中（6 个并行只读子代理，2026-10-25 启动）
 > 基准：`D:\project\claude-code-rust\claude-code-rev-main\src\`（1989 个 TS/TSX）

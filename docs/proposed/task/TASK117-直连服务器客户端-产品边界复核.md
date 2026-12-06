@@ -1,4 +1,10 @@
 # TASK117 — 直连服务器客户端 / server mode（TASK103 §2.3 #49 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**判不适用 / 关闭（协议与产品形态不同）** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#49 / TASK071-A3**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

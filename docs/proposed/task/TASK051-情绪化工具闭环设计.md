@@ -1,4 +1,10 @@
 # TASK051 — 情绪化工具闭环设计
+<!-- TASK-STATUS
+status: proposed
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：proposed
 > 创建：2026-10-14

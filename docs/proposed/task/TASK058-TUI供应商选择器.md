@@ -1,4 +1,10 @@
 # TASK058 — TUI 供应商选择器（/vendor 模态）
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#437,PR#438,PR#441,PR#442,PR#445
+updated: 2026-12-06
+-->
+
 
 > 状态：implemented（2026-10-21 全链落地 + 双 selftest 通过；剩余用户真机验收）
 > 前置：TASK057 完结；Bug1/Bug2 验收通过后用户新需求："怎么切换供应商，你好像没有做"

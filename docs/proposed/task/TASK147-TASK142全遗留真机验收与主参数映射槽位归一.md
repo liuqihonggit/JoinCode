@@ -1,4 +1,10 @@
 # TASK147 — TASK142 全遗留真机验收（QuickOpen/GlobalSearch / 消息操作条 / unread divider / 429-500 错误卡）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 目的：收口 TASK142 遗留清单剩余四项，全部以真实 ConPTY 会话验收（非 mock 断言）；
 > 验收中发现「消息操作条 p 段永不出现」缺陷，按 TDD（红→绿）修复。

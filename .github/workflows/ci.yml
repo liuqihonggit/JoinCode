@@ -9,6 +9,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 任务文档状态门禁 — 必须无条件运行，不能挂在 detect 后面。
+  # 原因：detect 的 non-docs=false 会让纯文档 PR 跳过所有测试 job，若门禁挂在那里
+  # 就能靠"只改文档"绕过（TASK078 类滞后正是纯文档场景）。
+  # 棘轮策略：本次改动的任务文档必须有合规 TASK-STATUS 块，且通过双向证据校验。
+  task-doc-gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check task document status consistency
+        run: |
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+          echo "::group::TaskDocGate (base=$BASE head=$HEAD)"
+          python3 non_deliverables_tools/scripts/Check-TaskDocStatus.py \
+            --scope changed --base "$BASE" --head "$HEAD"
+          echo "::endgroup::"
+
   detect:
     runs-on: ubuntu-24.04
     outputs:

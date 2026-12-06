@@ -1,4 +1,10 @@
 # TASK068 — 配置文件体系对比 ClaudeCode（差异文档 + 一问一答）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：accepted（Q1–Q5 已于 2026-10-24 全部裁决并施工，见文末逐项 commit；**仅 C 类 3 键仍登记差异待后续批次**）
 > 对比范围：C# 侧全仓配置体系（guard/abstractions/composition/apps/mcp/native_tui/native_gui）vs 基准侧 `D:\project\claude-code-rust\claude-code-rev-main\src\`

@@ -1,4 +1,10 @@
 # TASK148 — SDK 输入侧控制面骨架 + 接线（Phase 0 → Phase 1）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接 [TASK143](TASK143-SDK控制协议权限模式子集.md) §6「本轮不做」。
 > 基准：`w2` = `origin/main` = `2f23c2b6b`（2026-11-28 核对；Phase 0 后被 rebase 到 PR #765 之上，

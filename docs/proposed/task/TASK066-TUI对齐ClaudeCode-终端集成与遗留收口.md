@@ -1,4 +1,10 @@
 # TASK066 — TUI 对齐 Claude Code：全量板块分派总规划
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#468,PR#474,PR#476,PR#479,PR#482,PR#483,PR#486,PR#487,PR#489
+updated: 2026-12-06
+-->
+
 
 > 调研日期：2026-10-23（代码级核对，非文档推断）
 > 基准源码：`D:\project\claude-code-rust\claude-code-rev-main\src\`（React + Ink fork）

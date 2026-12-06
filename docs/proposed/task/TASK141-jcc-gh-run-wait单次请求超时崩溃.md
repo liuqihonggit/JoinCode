@@ -1,4 +1,10 @@
 # TASK141 — jcc gh run wait 单次请求超时崩溃
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 日期：2026-11-27
 > 来源：PR #755 CI 守候期间，`jcc gh run wait 45914716008` 在数次正常轮询后退出 127；CI 最终全绿，崩溃来自工具自身。

@@ -1,4 +1,10 @@
 # TASK111 — TaskCreate / AskUserQuestion schema 分叉（TASK103 §2.3 #44 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**AskUserQuestion 判不适用；TaskCreate 发现真断链并修复** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#44 / TASK071-C4**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

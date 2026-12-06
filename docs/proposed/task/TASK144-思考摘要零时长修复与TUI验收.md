@@ -1,4 +1,10 @@
 # TASK144 — 思考摘要零时长：Markdown 消息项补齐与 TUI 真机验收
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 来源：[TASK142](TASK142-TUI视觉验收与工具输出缩进修复.md) 遗留项“思考块摘要行未取到”。
 > 现象：MockServer 回合带 `thinking_content`，真实 TUI 只显示正文，不显示 `∴ 思考 · ctrl+o 展开推理`。

@@ -1,4 +1,10 @@
 # TASK133 — 闸门"失败放弃"出口（11 abandon）与完成交付 PR 流程
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 - 日期：2026-11-24
 - 关联 ADR：[0164](../adr/0164-round-gate-state-machine.md)（选项集与语义）

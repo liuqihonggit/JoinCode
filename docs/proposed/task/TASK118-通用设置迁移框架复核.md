@@ -1,4 +1,10 @@
 # TASK118 — 通用设置迁移框架（TASK103 §2.3 #49a 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**框架已实现 / 关闭（账实不符）** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#49a / TASK071-A4**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

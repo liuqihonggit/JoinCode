@@ -1,4 +1,10 @@
 # TASK151 — 供应商切换在运行期生效
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 由 [TASK150](TASK150-运行时换模型与set_model接入.md) §6.1 派生。TASK150 已让 `ModelId` 立即跟随，
 > 但 `Protocol` / `Endpoint` / `Definition` 换不动 —— 本文先说明为什么不是「再加一行写回」，

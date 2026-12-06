@@ -1,4 +1,10 @@
 # TASK167 — P2 DI 服务零件清单 YAML 化
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · 前置：[TASK165 P0](TASK165-P0-零件目录基座与Profile分片.md) 已合并
 > **定位**：把约 965 处 `[Register]` 变成可观测、可禁用、可覆盖生命周期的服务零件；消除「DI 真装配 / 节点表旁路」两套事实。

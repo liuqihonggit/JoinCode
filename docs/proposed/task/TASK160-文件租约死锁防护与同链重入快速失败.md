@@ -1,4 +1,10 @@
 # TASK160 文件租约死锁防护与同链重入快速失败
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 - 状态: implemented（2026-11-30，本批测试与门禁已绿）
 - 决策依据: [ADR 0158 全仓无锁化与业务级并发规约](../adr/0158-lock-free-business-concurrency.md) D6/D8

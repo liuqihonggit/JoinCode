@@ -1,4 +1,10 @@
 # TASK113 — 结构化输出体系复核（TASK103 §2.3 #45a）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**体系已实现（账实不符）；另修一处 env 注释断链** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#45a / TASK071-C6**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

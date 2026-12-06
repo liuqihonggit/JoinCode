@@ -1,4 +1,10 @@
 # TASK152 — 非交互路径的执行设置：`/fast` 与 effort 真正到达请求
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 由 [TASK150](TASK150-运行时换模型与set_model接入.md) §6.2 / §6.3 派生。
 > 状态：已实施（2026-11-28），真机 4/4 PASS。

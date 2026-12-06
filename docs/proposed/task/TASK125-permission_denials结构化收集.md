@@ -1,4 +1,10 @@
 # TASK125 — #46 `permission_denials` 结构化收集（文本启发式退场）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：已闭合 · 日期：2026-11-23 · 基线：`w2`（#50 提交之后）
 > 前置取证：[TASK114](TASK114-Complete协议字段复核与api时长修正.md) §0/§2。

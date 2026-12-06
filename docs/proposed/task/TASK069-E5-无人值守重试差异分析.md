@@ -1,4 +1,10 @@
 # TASK069-E5 无人值守重试差异分析
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#705,PR#709
+updated: 2026-12-06
+-->
+
 
 > **状态**：待用户决策
 > **来源**：TASK069 域5 错误与重试 E5

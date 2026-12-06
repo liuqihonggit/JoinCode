@@ -1,4 +1,11 @@
 # TASK071 — 模型目录引擎单源统一（GUI/TUI 不再各自实现）
+<!-- TASK-STATUS
+status: in_progress
+evidence: PR#497,PR#513,PR#637
+partial: true
+updated: 2026-12-06
+-->
+
 
 > 状态：in-progress（批 1 完成；批 2-4 待实施）
 > 来源：用户指出"引擎的模型列表方式已改，GUI 和 TUI 都需从引擎获取，而不是各自实现一套"

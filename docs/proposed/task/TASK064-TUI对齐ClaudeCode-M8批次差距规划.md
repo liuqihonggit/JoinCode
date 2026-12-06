@@ -1,4 +1,10 @@
 # TASK064 — TUI 对齐 Claude Code 下一批差距（M8 规划）
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#448,PR#449,PR#450
+updated: 2026-12-06
+-->
+
 
 > 状态：**M8-1..M8-8 全部 implemented（2026-10-22）**；提交链：P0 三连 689f830b3→423187e9d→aef776136，M8-4/5/6 并行批次 f59a6a99e，M8-7 643a400e5，M8-8 7946994c3。剩余 P3 池不排期随机会动；已登记遗留=confirm/prompt 交互模态、evictAfter 终态驱逐、停止交互（x 键）、fork 快照描述字段、方案 B 块级增量 Markdown
 > 状态：proposed（2026-10-22；PR #446 合并后双调研挖掘——native_tui 现状侧 + 基准源码侧）

@@ -1,4 +1,10 @@
 # 自适应子模块并行下载 — tarball API + 端口跳变复用
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 ## 背景
 

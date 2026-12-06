@@ -1,4 +1,10 @@
 # TASK163 睡眠唤醒：活跃时长预算、决策送达与前台可停
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**已完成**（P0–P3 主路径已落地；2026-12-03 补齐六条需求复查的三处缺口：未送达兜底 / GUI 睡眠旁白 / 面板三类任务覆盖；同日补齐 TUI 面板耗时；仅剩真机睡眠验收与三个数值待观测，见 ADR 0177 §9.5）
 > 决策依据: [ADR 0177](../adr/0177-sleep-resume-active-runtime.md)

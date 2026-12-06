@@ -1,4 +1,10 @@
 # TASK145 — 每轮注入提示词透明化（移除首次快照，逐轮可见）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 用户反馈：不要“首次注入提示词”，而是每轮注入；并且用户要能看见每轮实际注入了什么。
 > 现状：折叠项虽然每轮都插一条，但摘要固定“首次注入”，内容是启动时用 `ISystemPromptProvider`

@@ -1,4 +1,10 @@
 # TASK136 — bridge_serve 跨进程多查询（ADR 0165 阶段 2 剩余）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接 [ADR 0165](../../proposed/adr/0165-everything-is-background-query-identity.md) 第 80 行裁决：
 > 「阶段 0 的 bridge_serve 仍保持单活跃回合，只保证 queryId 不丢、能回显；多查询并发的跨进程行为留到阶段 1」。

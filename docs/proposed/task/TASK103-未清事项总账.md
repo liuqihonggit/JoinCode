@@ -1,5 +1,21 @@
 # TASK103 — 未清事项总账（防遗漏 · 唯一清单）
 
+> ## 🤖 自动门禁（2026-12-06 起）
+> 本目录所有任务文档已纳入 `Check-TaskDocStatus.py` 机器可读状态门禁：
+> - 每份文档顶部的 `<!-- TASK-STATUS ... -->` 块是状态**单一真相源**；
+> - 改动的文档必须有该块（棘轮：动一次补一次，只进不退）；
+> - 门禁双向校验：标"已完成"必须有真实合并 PR 证据（防虚标）；git log 有
+>   `feat: TASKxxx … (#N)` 合并提交但文档标未完成 → FAIL（防 TASK078 类滞后）；
+> - CI 的 `task-doc-gate` job **无条件运行**（纯文档 PR 也跑，无法靠"只改文档"绕过）。
+> 验收：`Test-TaskDocGate.ps1` 6/6 PASS（含四类变异测试）。详见 ADR0185 §1.9。
+
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
+
 > 编号提示：本文件与已完成的「TASK103 ReAct 循环合并」（`docs/implemented/task/TASK103-ReAct循环合并-两套归一.md`）编号重名但互不相关；循环合并任务已收口归档，本总账继续独立维护。
 
 > 状态：active（2026-11-21 建立）

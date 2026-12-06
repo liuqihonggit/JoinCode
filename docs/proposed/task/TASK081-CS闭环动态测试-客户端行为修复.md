@@ -1,4 +1,10 @@
 # TASK081 — C/S 闭环动态测试 — 客户端行为修复
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > ## ⚠️ 状态澄清（2026-11-21）
 >

@@ -1,4 +1,10 @@
 # TASK149 — 重试动画真机验收（429/超时重试路径）与 MockServer 延迟回合
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 目的：收口 TASK142 遗留项「429 走同一可重试路径、重试动画仍待长驻 mock 复核」。
 > 结论：重试动画（`Retrying in Xs (N/M)`）真机取证通过；同时厘清三层重试的可见性边界。

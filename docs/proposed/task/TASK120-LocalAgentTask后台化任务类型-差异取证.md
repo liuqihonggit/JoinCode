@@ -1,4 +1,10 @@
 # TASK120 — LocalAgentTask / 主会话后台化任务类型（TASK103 §2.3 #51 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**本地 agent 后台执行链已等价实现；主会话后台化属新行为，挂专项设计，本轮不做** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#51 / TASK071-A7**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

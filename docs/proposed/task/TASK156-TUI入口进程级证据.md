@@ -1,4 +1,10 @@
 # TASK156 — TUI 入口的进程级证据（`/model` 与 `/vendor` 真的影响下一轮请求）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接 [TASK150](TASK150-运行时换模型与set_model接入.md) §7「未验：TUI 的选择器」与
 > [TASK151](TASK151-供应商切换运行期生效.md) §8。

@@ -1,4 +1,10 @@
 # TASK166 — P1 节点工厂去双写（185 → 0）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · 前置：[TASK165 P0](TASK165-P0-零件目录基座与Profile分片.md) 已合并
 > **定位**：把 `DataDrivenPipelineComposition.NodeFactories.cs` 里 185 处手写 `F("consumer:node")` 全部迁到实现类上的 `[NodeFactory]`，让装配层不再认识具体类型。

@@ -1,4 +1,10 @@
 # TASK100 节点化缺口普查与「统一消费协议」重构（四问深度版）
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#698,PR#701,PR#702,PR#704
+updated: 2026-12-06
+-->
+
 
 > 前置：TASK097（节点继承 G1–G7）、TASK098（DSH×Harness² 融合：统一 Delta / 可回滚句柄 / Probe 门禁）。
 > 本文回答一个问题：**按 DSH「万物皆节点」与 Harness²「可继承」的标准衡量，jcc 还有哪些代码没节点化，为什么，怎么补。**

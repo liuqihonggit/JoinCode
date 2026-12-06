@@ -1,4 +1,10 @@
 # TASK127 — 查询期自动记忆召回（确定性打分，零 LLM）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**已施工** · 日期 2026-11-23 · 总账编号：TASK103 §2.3 **#42 / TASK071-C2**（承 [TASK109](TASK109-召回算法差异-判据取证.md) 裁决「显式检索维持；自动召回另立专项」）
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src` · 本仓库：`D:\project\w2`

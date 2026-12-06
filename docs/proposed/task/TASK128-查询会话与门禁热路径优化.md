@@ -1,4 +1,10 @@
 # TASK128 查询、会话与门禁热路径优化
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 ## 本轮切片
 

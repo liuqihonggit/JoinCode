@@ -1,4 +1,10 @@
 # TASK140 — jcc gh 必填参数策略生成修复
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 日期：2026-11-27
 > 来源：PR #754 收尾时，`jcc gh` 先因宿主目录缺 `jcc-gh.exe` 失败；按官方部署恢复后，`jcc gh pr checks 754 --refresh` 又因 `pr_number` 未登记在策略中失败。

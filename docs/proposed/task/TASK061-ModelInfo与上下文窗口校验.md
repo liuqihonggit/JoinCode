@@ -1,4 +1,10 @@
 # TASK061 — ModelInfo 信息类 + 上下文窗口配置校验（1M 时代）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：implemented（2026-10-21 三层落地 + 全绿 + 真机验证；剩余用户验收 agnes 场景报错呈现）
 > 前置：巨型请求修复（4c27592ab）完结；用户指令："主流模型上下文已达 1M，模型配置里写模型名称+上下文大小，不对的直接报错；建一个 modelInfo 信息类"

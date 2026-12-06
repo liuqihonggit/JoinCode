@@ -1,4 +1,10 @@
 # TASK062 — 引擎侧问题登记与守卫强化（子代理执行链缺陷后续）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**P1–P8 全部闭合**（2026-11-21 复核纠正：上一轮回填误判 P7/P8「悬置」，实为 TASK063 已于 2026-10-22 完成——见下）
 > 回填依据：`10ba6e250`（P2+P3 AgentMessageRouteLoop，守卫测试 4/4 + agents.tests 632）；P4 `AgentToolNameEnumConstants`（两个 E2E 脚本）；

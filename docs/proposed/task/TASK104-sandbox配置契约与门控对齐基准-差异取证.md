@@ -1,4 +1,11 @@
 # TASK104 — sandbox 配置契约与门控对齐基准（TASK103 §2.3 #35 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: PR#715,PR#717
+partial: true
+updated: 2026-12-06
+-->
+
 
 > 状态：**实施中 — Phase 1 最小安全闭环（方案 B 范围）** · 日期 2026-11-21 · 总账编号：TASK103 §2.3 **#35 / TASK068-C1**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`（下文 TS 行号均指该树）

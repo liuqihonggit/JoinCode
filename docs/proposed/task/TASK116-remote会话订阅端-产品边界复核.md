@@ -1,4 +1,10 @@
 # TASK116 — remote 会话订阅端 / CCR viewer（TASK103 §2.3 #48 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**判不适用 / 关闭（云服务产品边界）** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#48 / TASK071-A2**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

@@ -1,4 +1,10 @@
 # TASK053: 安全漏洞与未实现功能修复计划
+<!-- TASK-STATUS
+status: implemented
+evidence: PR#419,PR#421,PR#422
+updated: 2026-12-06
+-->
+
 
 > 状态: implemented（2026-11-21 回填 — 批次 A/B/C/D 全部落地，各批次验收表早已标 ✅ 含 exe 冒烟，仅顶部状态未回写）
 > 回填依据: commit `4dcc5a0cd`（批次A + L2 调用图 50→100pct）、`5c8c2a235`（批次B4+C1-C6+D）、`273bc8bdd`（D2 桩补全）；

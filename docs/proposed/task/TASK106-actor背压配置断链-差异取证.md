@@ -1,4 +1,10 @@
 # TASK106 — actor 背压配置断链（TASK103 §2.3 #37 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**已裁决 A — 整个 actor 节点删除，已实施 2026-11-22** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#37 / TASK068-C3**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

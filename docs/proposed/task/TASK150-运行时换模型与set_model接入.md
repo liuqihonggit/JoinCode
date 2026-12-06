@@ -1,4 +1,10 @@
 # TASK150 — 运行时换模型真正生效 + SDK `set_model` 接入
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 承接 [TASK155](TASK155-set_model可行性调研.md)（调研结论：运行时换模型未打通）与
 > [TASK148](TASK148-SDK输入侧控制面骨架.md)（控制面骨架：新 subtype 只需注册一个 handler）。

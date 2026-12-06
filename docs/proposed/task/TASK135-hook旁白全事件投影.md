@@ -1,4 +1,10 @@
 # TASK135 — hook `systemMessage` 全事件投影（A5 剩余）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**已施工并验收（2026-11-25）** · 来源：[TASK130 A5 仍缺](TASK130-剩余事项清单与验收步骤.md)「其余 hook 事件（PreToolUse/PostToolUse/Stop/SessionStart…）的 `systemMessage` 仍未投影」
 > 基线：`main` / `w4` = `613ce862a`（PR #741 合并后）

@@ -1,4 +1,10 @@
 # TASK112 — Glob 大小写 / Bash 超时 / TaskOutput 语义（TASK103 §2.3 #45 取证）
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 > 状态：**Glob/Bash 判不适用；TaskOutput 挂专项设计** · 日期 2026-11-22 · 总账编号：TASK103 §2.3 **#45 / TASK071-C5**
 > 基准树：`D:\project\claude-code-rust\claude-code-rev-main\src`

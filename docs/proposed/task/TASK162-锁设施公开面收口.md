@@ -1,4 +1,10 @@
 # TASK162 锁设施公开面收口：流追踪下沉与去结果对象
+<!-- TASK-STATUS
+status: in_progress
+evidence: 
+updated: 2026-12-06
+-->
+
 
 ## 1. 背景
 

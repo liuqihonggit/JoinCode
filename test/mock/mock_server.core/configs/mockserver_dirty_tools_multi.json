@@ -5,40 +5,40 @@
     {
       "text_response": "=== w1: write 工具名归一化（小写）===",
       "tool_calls": [
-        { "tool_name": "write", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.x\\\\test_dirty_w1.txt\",\"content\":\"hello\"}", "tool_call_id": "w1_lower" }
+        { "tool_name": "write", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.xxx\\\\test_dirty_w1.txt\",\"content\":\"hello\"}", "tool_call_id": "w1_lower" }
       ]
     },
     {
       "text_response": "=== w2: write camel_case 参数名 ===",
       "tool_calls": [
-        { "tool_name": "write", "arguments": "{\"filePath\":\"D:\\\\JoinCode\\\\.x\\\\test_dirty_w2.txt\",\"content\":\"hello world\"}", "tool_call_id": "w2_camel" }
+        { "tool_name": "write", "arguments": "{\"filePath\":\"D:\\\\JoinCode\\\\.xxx\\\\test_dirty_w2.txt\",\"content\":\"hello world\"}", "tool_call_id": "w2_camel" }
       ]
     },
     {
       "text_response": "=== w3: write 大写工具名 + 尾随逗号 ===",
       "tool_calls": [
-        { "tool_name": "write", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.x\\\\test_dirty_w3.txt\",\"content\":\"hello\",}", "tool_call_id": "w3_upper_comma" }
+        { "tool_name": "write", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.xxx\\\\test_dirty_w3.txt\",\"content\":\"hello\",}", "tool_call_id": "w3_upper_comma" }
       ]
     },
     {
       "text_response": "=== e1: edit 工具名归一化（小写）===",
       "tool_calls": [
-        { "tool_name": "read", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.x\\\\test_dirty_w1.txt\"}", "tool_call_id": "e1_read" },
-        { "tool_name": "edit", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.x\\\\test_dirty_w1.txt\",\"old_string\":\"hello\",\"new_string\":\"HELLO\"}", "tool_call_id": "e1_lower" }
+        { "tool_name": "read", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.xxx\\\\test_dirty_w1.txt\"}", "tool_call_id": "e1_read" },
+        { "tool_name": "edit", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.xxx\\\\test_dirty_w1.txt\",\"old_string\":\"hello\",\"new_string\":\"HELLO\"}", "tool_call_id": "e1_lower" }
       ]
     },
     {
       "text_response": "=== e2: edit camel_case 参数名 ===",
       "tool_calls": [
-        { "tool_name": "read", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.x\\\\test_dirty_w1.txt\"}", "tool_call_id": "e2_read" },
-        { "tool_name": "edit", "arguments": "{\"filePath\":\"D:\\\\JoinCode\\\\.x\\\\test_dirty_w1.txt\",\"oldString\":\"HELLO\",\"newString\":\"hello\"}", "tool_call_id": "e2_camel" }
+        { "tool_name": "read", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.xxx\\\\test_dirty_w1.txt\"}", "tool_call_id": "e2_read" },
+        { "tool_name": "edit", "arguments": "{\"filePath\":\"D:\\\\JoinCode\\\\.xxx\\\\test_dirty_w1.txt\",\"oldString\":\"HELLO\",\"newString\":\"hello\"}", "tool_call_id": "e2_camel" }
       ]
     },
     {
       "text_response": "=== e3: edit 大写工具名 + 单引号 + 字符串布尔值 replace_all ===",
       "tool_calls": [
-        { "tool_name": "read", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.x\\\\test_dirty_w1.txt\"}", "tool_call_id": "e3_read" },
-        { "tool_name": "edit", "arguments": "{'file_path':'D:\\\\JoinCode\\\\.x\\\\test_dirty_w1.txt','old_string':'hello','new_string':'hello','replace_all':'true'}", "tool_call_id": "e3_upper_quote_bool" }
+        { "tool_name": "read", "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\.xxx\\\\test_dirty_w1.txt\"}", "tool_call_id": "e3_read" },
+        { "tool_name": "edit", "arguments": "{'file_path':'D:\\\\JoinCode\\\\.xxx\\\\test_dirty_w1.txt','old_string':'hello','new_string':'hello','replace_all':'true'}", "tool_call_id": "e3_upper_quote_bool" }
       ]
     },
     {
@@ -92,7 +92,7 @@
     {
       "text_response": "=== m1: 混合 - 小写工具名 write + 未引用键 + camel_case 参数 ===",
       "tool_calls": [
-        { "tool_name": "write", "arguments": "{filePath:\"D:\\\\JoinCode\\\\.x\\\\test_dirty_m1.txt\",content:\"mixed\"}", "tool_call_id": "m1_mixed_write" }
+        { "tool_name": "write", "arguments": "{filePath:\"D:\\\\JoinCode\\\\.xxx\\\\test_dirty_m1.txt\",content:\"mixed\"}", "tool_call_id": "m1_mixed_write" }
       ]
     },
     {

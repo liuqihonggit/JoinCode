@@ -11,7 +11,7 @@ if (args.Length < 1) {
 var rootDir = args[0];
 var dryRun = args.Contains("--dry-run");
 var csFiles = Directory.GetFiles(rootDir, "*.cs", SearchOption.AllDirectories)
-    .Where(f => !f.Contains("\\obj\\") && !f.Contains("\\bin\\") && !f.Contains("\\.x\\") && !f.Contains("\\tests\\"))
+    .Where(f => !f.Contains("\\obj\\") && !f.Contains("\\bin\\") && !f.Contains("\\.xxx\\") && !f.Contains("\\tests\\"))
     .ToList();
 
 Console.WriteLine($"Scanning {csFiles.Count} files in {rootDir}...");

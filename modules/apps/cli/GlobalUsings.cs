@@ -163,7 +163,7 @@ global using RemoteClientManager = McpToolRegistry.RemoteClientManager;
 global using RewindResult = JoinCode.Abstractions.LLM.Chat.RewindResult;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using SkillContext = Core.Skills.SkillContext;
-// CLI TerminalHelper — 替代 JoinCode.Console.Terminal.TerminalHelper（已移至 .x/）
+// CLI TerminalHelper — 替代 JoinCode.Console.Terminal.TerminalHelper（已移至 .xxx/）
 global using TerminalHelper = JoinCode.Cli.TerminalHelper;
 global using ToolCacheManager = McpToolRegistry.ToolCacheManager;
 global using TranscriptEntry = JoinCode.Abstractions.LLM.Chat.TranscriptEntry;

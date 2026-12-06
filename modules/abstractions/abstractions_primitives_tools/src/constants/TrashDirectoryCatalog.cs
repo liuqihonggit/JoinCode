@@ -14,8 +14,20 @@ namespace JoinCode.Abstractions.Constants;
 /// 被索引器扫进去。
 /// </para>
 ///
+/// <para>
 /// 消费约定: 只允许通过本类的 <see cref="Name"/> / <see cref="ResolveIn"/> / <see cref="IsTrashSegment"/>
 /// 取名字，禁止在业务代码里再出现字符串字面量。
+/// </para>
+///
+/// <para>
+/// 为什么放在 <c>Abstractions.Primitives.Tools</c>（而不是 Utils 的 constants 目录）:
+/// 540 个 cli 节点 exe 按 ADR 0157 v2 的依赖墙只引用这一层（只认 Abstractions.Primitives.Tools，
+/// 不引 Infrastructure / 引擎 / Utils）。而 <c>jcc-tool-search</c> 走目录树时要跳过归档目录
+/// （search_text/grep 否则会命中已删除文件的内容），它既不能引用 Utils，也不允许自己再写一份
+/// <c>.xxx</c> 字面量 —— 于是名字只能落在两边都看得见的最低层。
+/// Utils 本就引用 Tools，因此其余消费方（PlanFileStore / FacetCacheService / 三套删除守卫……）
+/// 的 using 与行为均不变。
+/// </para>
 /// </summary>
 public static class TrashDirectoryCatalog {
     /// <summary>

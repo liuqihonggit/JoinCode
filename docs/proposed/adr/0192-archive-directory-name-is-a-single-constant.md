@@ -3,7 +3,7 @@
 - 状态：accepted（2026-12-07 落地：单一常量 + 15 处消费方收敛，验收见 §5）
 - 日期：2026-12-07
 - 关联：[0008](../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)（归档而非删除的原始约定）· [0191](engineering_ci_test/0191-e2e-shard-split-is-at-its-floor.md)（本轮 CI 收口）
-- 前置：`modules/abstractions/abstractions_primitives_utils/src/constants/directory/TrashDirectoryCatalog.cs`
+- 前置：`modules/abstractions/abstractions_primitives_tools/src/constants/TrashDirectoryCatalog.cs`（2026-12-07 二次修正下沉，见 §2 D5）
 
 ## 1. 背景
 
@@ -60,6 +60,24 @@ public static class TrashDirectoryCatalog {
 `StreamingConcurrentToolE2ETests` 改用一次性临时 fixture（`Path.GetTempPath() + jcc_e2e_streaming_<guid>`），
 `finally` 删除；并把「写入后内容应等于 test1/test2」补成断言 —— 落点错了当场红，而不是静默绿。
 
+**D5：常量落在 `Abstractions.Primitives.Tools`（最低层契约），不是 Utils 的 constants 目录。**
+
+首版把 `TrashDirectoryCatalog` 放在 `abstractions_primitives_utils/src/constants/directory/`，CI 直接红：
+
+```
+groups/search/GlobalUsings.cs(1,36): error CS0234: 命名空间 'JoinCode.Abstractions' 中不存在 'Constants'
+```
+
+`jcc-tool-search` 按 ADR 0157 v2 的依赖墙**只引用** `Abstractions.Primitives.Tools`（纯 DTO + YamlDotNet），
+看不到 Utils；而它的 `WalkFiles` 必须跳过归档目录（否则 `search_text`/`grep` 会命中已删除文件的 `.del` 内容）。
+三条路里选了下沉：
+
+- 让 exe 自己再写一份 `.xxx` 字面量 → 违背 D1 的单一数据源，改名时静默落后；
+- 给 exe 加 Utils 引用 → 破依赖墙（81 DLL/16 MB 的教训）；
+- **常量下沉到两边都看得见的最低层** —— Utils 本就引用 Tools，其余 15 处消费方的 using 与行为一字不改。
+
+代价已知并接受：`Abstractions.Primitives.Tools` 是 `AllowPack=true` 的对外契约包，仓库路径约定因此进入包 API。
+
 ## 3. 迁移范围
 
 | 位置 | 原值 | 现取法 |
@@ -75,8 +93,9 @@ public static class TrashDirectoryCatalog {
 | `SearchCommands` / `ctor_scanner` / `DToTProbes` / `CodeIndexOptions` | 忽略集字面量 | catalog（`ctor_scanner` 直接删掉该条，它只枚举 `*.cs`，`.del` 本来匹配不到） |
 | `ExcludedDirectoryCatalog` | 核心集含 `.x` | 核心集含 `.xxx` |
 
-不迁移：`ProjectStructureRule`（Roslyn 分析器，独立性约束不能引用 abstractions）只删掉过时的 `.x`，
-不再维护归档目录名；Robocopy 守卫测试里 `\.xxx\` 是**路径数据**（保留设备名用例），不是对名字的依赖，保留。
+唯一允许的副本：`ProjectStructureRule`（Roslyn 分析器，独立性约束连 `Abstractions.Primitives.Tools` 都引用不了，
+只能留本地数组）—— 数组按 `SearchExcluded` 同步为 7 个，归档目录写 `.xxx`，注释里点名对账来源。
+Robocopy 守卫测试里 `\.xxx\` 是**路径数据**（保留设备名用例），不是对名字的依赖，保留。
 
 ## 4. 影响与风险
 
@@ -90,6 +109,8 @@ public static class TrashDirectoryCatalog {
 
 - 全仓产品代码（`modules/**/*.cs`）除 `TrashDirectoryCatalog.Name` 外无 `.x` / `.xxx` 字面量。
 - `dotnet build modules/apps/cli/JoinCode.csproj` 0 错误。
+- **每个 cli 节点组 exe 单独编译通过**（`dotnet build modules/tools/cli_nodes/groups/<组>/jcc_tool_*.csproj`）——
+  依赖墙下的工具 exe 看不到 Utils，主工程编译通过不代表它们通过（D5 的教训）。
 - `Abs.Core.Tests` 全绿（`TrashDirectoryCatalogTests` 覆盖常量值/纯目录名/ResolveIn/IsTrashSegment/与排除集一致）。
 - `CodeIndex.Tests`、`Guard.Config.Tests`、`Guard.Security.Tests` 全绿。
 - `StreamingConcurrentToolE2ETests` 2 通过，运行后 `D:\JoinCode` 不存在、`%TEMP%/jcc_e2e_streaming_*` 为空。
@@ -105,6 +126,8 @@ public static class TrashDirectoryCatalog {
 | 测试 | `TrashDirectoryCatalogTests` 按常量语义重写；`ExcludedDirectoryCatalogTests` 与 code_index 两处测试改按 `Name` 构造；`McpToolSmokeTests` 断言改用 `Name` |
 | E2E | `StreamingConcurrentToolE2ETests` 改临时 fixture + 落盘内容断言 |
 | 顺带清理 | 删除 `MockToolCallScript.ToolResult`（0 消费）与 59 处赋值；删除 `test/mock/open_ai.mock_server/` 下 7 个零引用、未进 csproj `Content` 的配置 json |
+| 二次修正（D5） | `TrashDirectoryCatalog.cs` 从 `abstractions_primitives_utils/src/constants/directory/` 迁到 `abstractions_primitives_tools/src/constants/`；search 组 exe 不再需要 Utils |
+| 残留 `.x` 收口 | `ProjectStructureRule` 本地副本与两条 `HelpLinkUri` 文案改 `.xxx`；`inject_migration/Program.cs` 扫描过滤改 `\.xxx\`；`cli/GlobalUsings.cs` 过时注释改 `.xxx/`；`mockserver_dirty_tools_multi.json` 10 处路径改 `.xxx` |
 
 <!-- 🤖 Auto Decision: 2026-12-07 -->
 <!-- 决策: 归档目录名固定 .xxx，只在 TrashDirectoryCatalog.Name 保留一处字面量，不做 settings 配置 -->

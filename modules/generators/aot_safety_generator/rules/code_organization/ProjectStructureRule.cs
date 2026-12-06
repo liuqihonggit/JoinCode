@@ -13,7 +13,7 @@ namespace AotSafety.Generator.Rules;
     Category = "ProjectStructure",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,
-    HelpLinkUri = "文件夹内直接暴露文件超过40个会降低可导航性和可维护性. 正确做法: 1) 按职责/功能/层级拆分子文件夹; 2) 每个子文件夹内文件数 < 40; 3) 可以多层嵌套. 排除: bin/obj/.x/ 目录和生成的代码.",
+    HelpLinkUri = "文件夹内直接暴露文件超过40个会降低可导航性和可维护性. 正确做法: 1) 按职责/功能/层级拆分子文件夹; 2) 每个子文件夹内文件数 < 40; 3) 可以多层嵌套. 排除: bin/obj/.xxx/ 目录和生成的代码.",
     IsCompilationEnd = true)]
 [AnalyzerRule(
     AnalyzerId = "CodeOrganization",
@@ -23,19 +23,19 @@ namespace AotSafety.Generator.Rules;
     Category = "ProjectStructure",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,
-    HelpLinkUri = "文件夹内文件和文件夹混放降低代码组织一致性. 正确做法: 1) 纯文件夹模式: 所有直接子项都是文件夹; 2) 纯文件模式: 所有直接子项都是文件; 3) 优先采用纯文件夹模式，文件放入对应子文件夹. 排除: bin/obj/.x/ 目录和生成的代码.",
+    HelpLinkUri = "文件夹内文件和文件夹混放降低代码组织一致性. 正确做法: 1) 纯文件夹模式: 所有直接子项都是文件夹; 2) 纯文件模式: 所有直接子项都是文件; 3) 优先采用纯文件夹模式，文件放入对应子文件夹. 排除: bin/obj/.xxx/ 目录和生成的代码.",
     IsCompilationEnd = true)]
 public sealed class ProjectStructureRule : IAnalyzerRule {
     private static readonly IReadOnlyDictionary<string, DiagnosticDescriptor> Map = RuleDescriptorFactory.CreateAll<ProjectStructureRule>();
     public IReadOnlyList<DiagnosticDescriptor> Descriptors { get; } = Map.Values.ToList();
 
-    // 本地副本 — 与 ExcludedDirectoryCatalog.SearchExcluded 保持一致(7 个: bin/obj/.x/.vs/.idea/.git/node_modules)
+    // 本地副本 — 与 ExcludedDirectoryCatalog.SearchExcluded 保持一致(7 个: bin/obj/.xxx/.vs/.idea/.git/node_modules)
     // 约束: Roslyn 分析器(gen/aot_safety.generator)因独立性约束无法引用 abstractions,
     //       故无法直接委托 ExcludedDirectoryCatalog.SearchExcluded。
     //       修改 ExcludedDirectoryCatalog.SearchExcluded 时需同步更新此处(见 ExcludedDirectoryCatalog.cs 注释)。
     private static readonly HashSet<string> ExcludedDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
-        "bin", "obj", ".x", ".vs", ".idea", ".git", "node_modules",
+        "bin", "obj", ".xxx", ".vs", ".idea", ".git", "node_modules",
     };
 
     public void Register(CompilationStartAnalysisContext context, ProjectContext projectContext) {

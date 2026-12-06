@@ -320,11 +320,11 @@ public sealed partial class ReplShell
 
     /// <summary>bash 直通完成结果缓冲（S10 接线 — ExecuteAsync 完成于线程池线程，AddMessage 必须回主循环线程
     /// （与渲染循环竞争 _view.Messages），复用 /clear 的跨线程缓冲 + 主循环消费先例）。</summary>
-    private readonly ConcurrentQueue<BashDirectResult> _bashResults = new();
+    private readonly AsyncResultQueue<BashDirectResult> _bashResults = new();
 
     /// <summary>权限解释结果缓冲（P4 — 旁路模型调用在线程池完成，状态写入必须回主循环线程，
     /// 与 <see cref="_bashResults"/> 同一先例）。元素为 null 表示不可用。</summary>
-    private readonly ConcurrentQueue<PermissionExplanationView?> _explanationResults = new();
+    private readonly AsyncResultQueue<PermissionExplanationView?> _explanationResults = new();
 
     /// <summary>解释请求取消源（对话框结束/收起/重开时取消在途请求 — 不让它跑完整超时）。</summary>
     private CancellationTokenSource? _explanationCts;
@@ -425,7 +425,7 @@ public sealed partial class ReplShell
     /// <summary>剪贴板图片结果缓冲（TASK066 板块 E 收尾 — 完成于线程池线程，附件登记/
     /// 通知反馈必须回主循环线程（与渲染循环竞争 _input/_notifications），复用外部编辑器
     /// 跨线程缓冲 + DrainEngine 主循环消费先例：null = 剪贴板无图片/失败信号）。</summary>
-    private readonly ConcurrentQueue<ImageAttachment?> _clipboardImageResults = new();
+    private readonly AsyncResultQueue<ImageAttachment?> _clipboardImageResults = new();
 
     /// <summary>主题持久化委托（S11 遗留#1 — /theme 合法切换后宿主写回引擎 settings.json；
     /// 宿主注入 IConfigurationService.SetAsync 适配，Core 零依赖；null = 持久化降级会话级生效）。</summary>
@@ -458,7 +458,7 @@ public sealed partial class ReplShell
     /// <summary>外部编辑器完成结果缓冲（TASK064 P3 — 完成于线程池线程，FillInput 必须回主循环线程
     ///（与渲染循环竞争 _input），复用 bash 直通跨线程缓冲 + DrainEngine 主循环消费先例）：
     /// 元组 = (发起时原文, 编辑后文本 — null = 编辑器失败/取消丢弃信号)。</summary>
-    private readonly ConcurrentQueue<(string Original, string? Edited)> _externalEditorResults = new();
+    private readonly AsyncResultQueue<(string Original, string? Edited)> _externalEditorResults = new();
 
     /// <summary>键位绑定表（TASK066 板块 B 连线 B4 — 全局键层表驱动数据源）：
     /// esc 识别（chat:cancel）与 ctrl 组合分派（chat:externalEditor/app:toggleTranscript/app:redraw/
@@ -499,7 +499,7 @@ public sealed partial class ReplShell
     /// <summary>导出文件写完成结果缓冲（S12 — 完成于线程池线程，通知反馈必须回主循环线程
     ///（与渲染循环竞争 _notifications），复用 bash 直通跨线程缓冲 + DrainEngine 主循环消费先例）：
     /// null = 写盘失败信号。</summary>
-    private readonly ConcurrentQueue<string?> _exportFileResults = new();
+    private readonly AsyncResultQueue<string?> _exportFileResults = new();
 
     /// <summary>快速打开对话框挂载态（S12 四域接线 — ctrl+shift+p 触发挂载；
     /// null = 未挂载；互斥由分派链序保证）。</summary>

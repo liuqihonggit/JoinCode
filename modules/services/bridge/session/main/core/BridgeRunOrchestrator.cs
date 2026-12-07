@@ -12,8 +12,8 @@ internal sealed class BridgeRunOrchestrator {
         => _owner = owner ?? throw new ArgumentNullException(nameof(owner));
 
     internal async Task<BridgeMainResult> RunBridgeFromContextAsync(BridgeRunContext ctx, CancellationToken ct) {
-        _owner._isResuming = ctx.IsResuming;
-        _owner._pointerManager.ResumePointerDir = ctx.ResumePointerDir;
+        _owner.Run.IsResuming = ctx.IsResuming;
+        _owner.Services.PointerManager.ResumePointerDir = ctx.ResumePointerDir;
 
         var config = _owner.BuildConfig(ctx.Args, ctx.BaseUrl ?? throw new InvalidOperationException("BaseUrl is required"), ctx.ReuseEnvironmentId, ctx.EffectiveSpawnMode, ctx.IsResuming, ctx.SpawnModeSource);
 
@@ -23,7 +23,7 @@ internal sealed class BridgeRunOrchestrator {
             return _owner.HandleRegistrationError(ex);
         }
 
-        _owner._logger?.LogInformation("BridgeMain: environment registered, ID={EnvId}", _owner.EnvironmentId);
+        _owner.Services.Logger?.LogInformation("BridgeMain: environment registered, ID={EnvId}", _owner.EnvironmentId);
 
         _owner.TelemetryCount("tengu_bridge_started", new Dictionary<string, string> {
             ["max_sessions"] = (ctx.Args.Capacity ?? (ctx.EffectiveSpawnMode == BridgeSpawnMode.SingleSession ? 1 : 5)).ToString(),
@@ -50,22 +50,22 @@ internal sealed class BridgeRunOrchestrator {
         }
 
         if (_owner._deps.GetAccessToken is not null) {
-            _owner._tokenRefresh = new BridgeTokenRefreshScheduler(
+            _owner.Run.TokenRefresh = new BridgeTokenRefreshScheduler(
                 new TokenRefreshOptions {
                     GetAccessToken = _owner._deps.GetAccessToken,
                     OnRefresh = (sessionId, oauthToken) => {
-                        if (_owner._tracker.Sessions.IsV2(sessionId)) {
-                            _owner._logger?.LogDebug("BridgeMain: refreshing v2 session {SessionId} via reconnectSession", sessionId);
+                        if (_owner.Services.Tracker.Sessions.IsV2(sessionId)) {
+                            _owner.Services.Logger?.LogDebug("BridgeMain: refreshing v2 session {SessionId} via reconnectSession", sessionId);
                             _owner.ReconnectV2SessionFireAndForget(sessionId);
                         } else {
                             _owner.UpdateV1SessionTokenFireAndForget(sessionId, oauthToken);
                         }
                     },
                     Label = "bridge",
-                    Logger = _owner._logger,
+                    Logger = _owner.Services.Logger,
                 });
         } else {
-            _owner._tokenRefresh = _owner._deps.TokenRefreshScheduler;
+            _owner.Run.TokenRefresh = _owner._deps.TokenRefreshScheduler;
         }
 
         _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
@@ -82,14 +82,14 @@ internal sealed class BridgeRunOrchestrator {
         await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
             TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
 
-        _owner._loopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _owner._loopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner._loopCts.Token);
+        _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
         try {
-            await _owner._loopTask.ConfigureAwait(false);
+            await _owner.Run.LoopTask.ConfigureAwait(false);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-            _owner._logger?.LogInformation("BridgeMain: loop cancelled");
+            _owner.Services.Logger?.LogInformation("BridgeMain: loop cancelled");
         } catch (Exception ex) {
-            _owner._logger?.LogError(ex, "BridgeMain: loop failed");
+            _owner.Services.Logger?.LogError(ex, "BridgeMain: loop failed");
             return new BridgeMainResult { Error = $"Loop failed: {ex.Message}" };
         }
 
@@ -117,7 +117,7 @@ internal sealed class BridgeRunOrchestrator {
         // 3. OAuth 认证 — 对齐 TS 端: if (!getBridgeAccessToken())
         var accessToken = _owner.GetValidAccessToken();
         if (accessToken is null) {
-            _owner._logger?.LogDebug("BridgeMain: no access token — skipping");
+            _owner.Services.Logger?.LogDebug("BridgeMain: no access token — skipping");
             return new BridgeMainResult { Error = "No access token available. Please login first." };
         }
 
@@ -126,7 +126,7 @@ internal sealed class BridgeRunOrchestrator {
         if (!remoteDialogSeen) {
             // 无对话框回调（非交互模式）: 直接拒绝
             if (_owner._deps.RemoteControlDialog is null) {
-                _owner._logger?.LogDebug("BridgeMain: remote control not accepted — skipping");
+                _owner.Services.Logger?.LogDebug("BridgeMain: remote control not accepted — skipping");
                 return new BridgeMainResult { Error = "Remote control not accepted." };
             }
 
@@ -135,7 +135,7 @@ internal sealed class BridgeRunOrchestrator {
             // 无论用户回答什么，都保存 remoteDialogSeen=true 防止下次再问
             _owner._deps.MarkRemoteDialogSeen?.Invoke();
             if (!accepted) {
-                _owner._logger?.LogDebug("BridgeMain: remote control declined by user");
+                _owner.Services.Logger?.LogDebug("BridgeMain: remote control declined by user");
                 return new BridgeMainResult { Error = "Remote control not accepted." };
             }
         }
@@ -144,7 +144,7 @@ internal sealed class BridgeRunOrchestrator {
         var baseUrl = _owner._deps.GetBaseUrl();
         var httpsError = BridgeMain.ValidateHttpsUrl(baseUrl);
         if (httpsError is not null) {
-            _owner._logger?.LogDebug("BridgeMain: non-HTTPS URL — skipping");
+            _owner.Services.Logger?.LogDebug("BridgeMain: non-HTTPS URL — skipping");
             return new BridgeMainResult { Error = httpsError };
         }
 
@@ -158,14 +158,14 @@ internal sealed class BridgeRunOrchestrator {
                 var (pointerWithAge, pointerDir) = found;
                 resumeSessionId = pointerWithAge.Pointer.SessionId;
                 reuseEnvironmentId = pointerWithAge.Pointer.EnvironmentId;
-                _owner._pointerManager.ResumePointerDir = pointerDir; // 记录指针来源目录 — 恢复失败时清除正确的指针
+                _owner.Services.PointerManager.ResumePointerDir = pointerDir; // 记录指针来源目录 — 恢复失败时清除正确的指针
                 var ageMin = Math.Round(pointerWithAge.AgeMs / 60_000.0);
                 var ageStr = ageMin < 60 ? $"{ageMin}m" : $"{Math.Round(ageMin / 60.0)}h";
                 var fromWt = pointerDir != _owner._deps.WorkingDirectory ? $" from worktree {pointerDir}" : "";
-                _owner._logger?.LogInformation("BridgeMain: resuming session {SessionId} ({Age} ago){FromWt}",
+                _owner.Services.Logger?.LogInformation("BridgeMain: resuming session {SessionId} ({Age} ago){FromWt}",
                     resumeSessionId, ageStr, fromWt);
             } else {
-                _owner._logger?.LogDebug("BridgeMain: --continue but no valid pointer found in this directory or its worktrees");
+                _owner.Services.Logger?.LogDebug("BridgeMain: --continue but no valid pointer found in this directory or its worktrees");
             }
         } else if (args.SessionId is not null) {
             resumeSessionId = args.SessionId;
@@ -176,13 +176,13 @@ internal sealed class BridgeRunOrchestrator {
                     resumeSessionId, ct).ConfigureAwait(false);
                 if (envId is not null) {
                     reuseEnvironmentId = envId;
-                    _owner._logger?.LogInformation("BridgeMain: resuming session {SessionId} on environment {EnvId}",
+                    _owner.Services.Logger?.LogInformation("BridgeMain: resuming session {SessionId} on environment {EnvId}",
                         resumeSessionId, envId);
                 } else {
-                    _owner._logger?.LogDebug("BridgeMain: session {SessionId} has no environment_id, will register fresh", resumeSessionId);
+                    _owner.Services.Logger?.LogDebug("BridgeMain: session {SessionId} has no environment_id, will register fresh", resumeSessionId);
                 }
             } catch (Exception ex) {
-                _owner._logger?.LogDebug(ex, "BridgeMain: getBridgeSession failed for {SessionId} (non-fatal)", resumeSessionId);
+                _owner.Services.Logger?.LogDebug(ex, "BridgeMain: getBridgeSession failed for {SessionId} (non-fatal)", resumeSessionId);
             }
         }
 
@@ -221,12 +221,12 @@ internal sealed class BridgeRunOrchestrator {
             effectiveSpawnMode = chosenMode;
             // 对话框选择后保存偏好 — 来源仍为 gate_default（对话框是默认路径的一部分）
             _owner._deps.SaveSpawnModePreference?.Invoke(chosenMode);
-            _owner._logger?.LogInformation("BridgeMain: spawn mode chosen via dialog: {Mode}", chosenMode.ToValue());
+            _owner.Services.Logger?.LogInformation("BridgeMain: spawn mode chosen via dialog: {Mode}", chosenMode.ToValue());
         }
 
         // 8. 构建 BridgeConfig — 对齐 TS 端 config 构建
         var isResuming = resumeSessionId is not null;
-        _owner._isResuming = isResuming; // 保存到实例字段 — 可恢复关闭时使用
+        _owner.Run.IsResuming = isResuming; // 保存到实例字段 — 可恢复关闭时使用
         var config = _owner.BuildConfig(args, baseUrl, reuseEnvironmentId, effectiveSpawnMode, isResuming, spawnModeSource);
 
         // 8. 环境注册 — 对齐 TS 端: api.registerBridgeEnvironment(config)
@@ -236,7 +236,7 @@ internal sealed class BridgeRunOrchestrator {
             return _owner.HandleRegistrationError(ex);
         }
 
-        _owner._logger?.LogInformation("BridgeMain: environment registered, ID={EnvId}", _owner.EnvironmentId);
+        _owner.Services.Logger?.LogInformation("BridgeMain: environment registered, ID={EnvId}", _owner.EnvironmentId);
 
         // 对齐 TS 端: logEvent("tengu_bridge_started", {...})
         _owner.TelemetryCount("tengu_bridge_started", new Dictionary<string, string> {
@@ -275,14 +275,14 @@ internal sealed class BridgeRunOrchestrator {
         // v2 会话: reconnectSession 触发服务端重新派发（CC-1263）
         // v1 会话: 直接 updateAccessToken 传递 OAuth token 给子进程
         if (_owner._deps.GetAccessToken is not null) {
-            _owner._tokenRefresh = new BridgeTokenRefreshScheduler(
+            _owner.Run.TokenRefresh = new BridgeTokenRefreshScheduler(
                 new TokenRefreshOptions {
                     GetAccessToken = _owner._deps.GetAccessToken,
                     OnRefresh = (sessionId, oauthToken) => {
-                        if (_owner._tracker.Sessions.IsV2(sessionId)) {
+                        if (_owner.Services.Tracker.Sessions.IsV2(sessionId)) {
                             // 对齐 TS 端: v2 会话通过 reconnectSession 刷新 — 服务端重新派发带新 JWT 的工作项
                             // 对齐 TS 端: 双 ID 尝试 — 先 compatId(session_*), 失败再 infraId(cse_*)
-                            _owner._logger?.LogDebug("BridgeMain: refreshing v2 session {SessionId} via reconnectSession", sessionId);
+                            _owner.Services.Logger?.LogDebug("BridgeMain: refreshing v2 session {SessionId} via reconnectSession", sessionId);
                             _owner.ReconnectV2SessionFireAndForget(sessionId);
                         } else {
                             // 对齐 TS 端: v1 会话直接更新 OAuth token
@@ -290,10 +290,10 @@ internal sealed class BridgeRunOrchestrator {
                         }
                     },
                     Label = "bridge",
-                    Logger = _owner._logger,
+                    Logger = _owner.Services.Logger,
                 });
         } else {
-            _owner._tokenRefresh = _owner._deps.TokenRefreshScheduler; // 回退到外部注入的 scheduler
+            _owner.Run.TokenRefresh = _owner._deps.TokenRefreshScheduler; // 回退到外部注入的 scheduler
         }
 
         // 10.8 Logger 初始化调用 — 对齐 TS 端 printBanner/setRepoInfo/setAttached
@@ -312,14 +312,14 @@ internal sealed class BridgeRunOrchestrator {
             TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
 
         // 12. 启动主循环
-        _owner._loopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _owner._loopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner._loopCts.Token);
+        _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
         try {
-            await _owner._loopTask.ConfigureAwait(false);
+            await _owner.Run.LoopTask.ConfigureAwait(false);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-            _owner._logger?.LogInformation("BridgeMain: loop cancelled");
+            _owner.Services.Logger?.LogInformation("BridgeMain: loop cancelled");
         } catch (Exception ex) {
-            _owner._logger?.LogError(ex, "BridgeMain: loop failed");
+            _owner.Services.Logger?.LogError(ex, "BridgeMain: loop failed");
             return new BridgeMainResult { Error = $"Loop failed: {ex.Message}" };
         }
 
@@ -402,7 +402,7 @@ internal sealed class BridgeRunOrchestrator {
             throw new InvalidOperationException($"Registration failed: {ex.Message}", ex);
         }
 
-        _owner._logger?.LogInformation("BridgeMain(headless): environment registered, ID={EnvId}", _owner.EnvironmentId);
+        _owner.Services.Logger?.LogInformation("BridgeMain(headless): environment registered, ID={EnvId}", _owner.EnvironmentId);
 
         // ===== 可选: 预创建初始会话 — 对齐 TS 端 createSessionOnStart =====
         string? initialSessionId = null;
@@ -415,12 +415,12 @@ internal sealed class BridgeRunOrchestrator {
         _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
 
         // ===== 进入 runBridgeLoop — 共享同一个轮询循环 =====
-        _owner._loopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _owner._loopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner._loopCts.Token);
+        _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
         try {
-            await _owner._loopTask.ConfigureAwait(false);
+            await _owner.Run.LoopTask.ConfigureAwait(false);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
-            _owner._logger?.LogInformation("BridgeMain(headless): loop cancelled");
+            _owner.Services.Logger?.LogInformation("BridgeMain(headless): loop cancelled");
         } catch (BridgeHeadlessPermanentError) {
             throw; // 透传永久性错误
         } catch (BridgeFatalError ex) {

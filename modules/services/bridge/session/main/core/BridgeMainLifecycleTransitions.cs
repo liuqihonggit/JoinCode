@@ -1,19 +1,19 @@
 namespace Core.Bridge;
 
 /// <summary>
-/// BridgeMain 生命周期状态 — 归纳 _isDisposed(int)+_isShuttingDown(int) 双标志的合法组合
-/// <para>_isResuming(bool) 和 _fatalExit(bool) 是关闭行为修饰符，非生命周期状态：</para>
-/// <para>• _isResuming: 启动时设置(resumeSessionId!=null)，关闭时读取(跳过 archive+deregister)</para>
-/// <para>• _fatalExit: 错误时设置(BridgeFatalError/退避放弃)，关闭时读取(跳过 resume 提示)</para>
+/// BridgeMain 生命周期状态 — 归纳 _isDisposed(int)+_run.IsShuttingDown(int) 双标志的合法组合
+/// <para>_run.IsResuming(bool) 和 _run.FatalExit(bool) 是关闭行为修饰符，非生命周期状态：</para>
+/// <para>• _run.IsResuming: 启动时设置(resumeSessionId!=null)，关闭时读取(跳过 archive+deregister)</para>
+/// <para>• _run.FatalExit: 错误时设置(BridgeFatalError/退避放弃)，关闭时读取(跳过 resume 提示)</para>
 /// </summary>
 public enum BridgeMainLifecycleState {
-    /// <summary>初始状态 — RunAsync 调用前，_isDisposed=0 _isShuttingDown=0 _loopTask=null</summary>
+    /// <summary>初始状态 — RunAsync 调用前，_isDisposed=0 _run.IsShuttingDown=0 _run.LoopTask=null</summary>
     [EnumValue("created")] Created,
 
-    /// <summary>运行中 — 主循环已启动，_loopTask 未完成</summary>
+    /// <summary>运行中 — 主循环已启动，_run.LoopTask 未完成</summary>
     [EnumValue("running")] Running,
 
-    /// <summary>关闭中 — ShutdownAsync 已调用，_isShuttingDown=1 _isDisposed=0</summary>
+    /// <summary>关闭中 — ShutdownAsync 已调用，_run.IsShuttingDown=1 _isDisposed=0</summary>
     [EnumValue("shutting_down")] ShuttingDown,
 
     /// <summary>已释放 — DisposeAsync 已完成，_isDisposed=1（终态）</summary>

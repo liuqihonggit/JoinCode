@@ -87,7 +87,7 @@ def count_members(block: str) -> tuple[int, int]:
             if AUTO_PROP_RE.match(raw_line):
                 if not is_static_or_const:
                     properties += 1
-            elif not is_static_or_const and FIELD_RE.match(raw_line):
+            elif not is_static_or_const and "=>" not in stripped and FIELD_RE.match(raw_line):
                 fields += 1
         depth += raw_line.count("{") - raw_line.count("}")
         if depth < 0:

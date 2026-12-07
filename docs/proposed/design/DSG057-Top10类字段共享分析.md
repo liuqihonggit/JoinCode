@@ -243,3 +243,13 @@ Top12 复检：ReplShell 83 / Theme 71 / AppDataPaths 58 / CommandLineOptions 42
 - ReplShell 字段轨迹：150 → 83 → 72 → 63；Top1 变为 `Theme 71`（Record/ConfigLike，按治理规则不处理）。
 - 剩余 ReplShell 字段为 11 个控制器 + 构造注入协作对象（engine/driver/output/banner 等）；进一步需先迁移协作类的字段访问方式。
 - 验证：NativeTui 3447/3447；全仓 16 域编译通过。
+
+
+## 17. 第九轮实施记录（2026-12-06 — 类级单一职责优化）
+
+| 类 | 优化 | 验证 |
+|---|---|---|
+| AgentServiceImpl | 可选依赖聚合为 `AgentServiceDependencies`，运行态聚合为 `RuntimeBundle`（23 → 12 字段） | Agents 656/656；实际启动 jcc.exe（--version / -p PONG 基线） |
+| DshHostServices | 按域拆分为 5 个服务组（工作区/模型/交互/执行/流），保留转发 API | NativeGui Core 323/323、Host 46/46；实际启动 NativeGui.Host.exe（存活 4s 后正常停止） |
+| BridgeMain | 服务/运行态聚合，协作类改走 `Services`/`Run` 访问面（26 → 3 字段） | Bridge 639/639；实际运行 Bridge FastRunner（10/10） |
+| 巡检脚本 | 口径修正：`=>` 转发属性不计入字段（避免误报） | Top12 全部为 DTO/Config，行为类退出榜单 |

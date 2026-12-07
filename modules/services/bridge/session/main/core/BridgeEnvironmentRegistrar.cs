@@ -58,11 +58,11 @@ internal sealed class BridgeEnvironmentRegistrar {
             var createdSessionId = await _owner._deps.CreateBridgeSession(
                 createRequest, ct).ConfigureAwait(false);
             if (createdSessionId is not null) {
-                _owner._logger?.LogInformation("BridgeMain: created initial session {SessionId}", createdSessionId);
+                _owner.Services.Logger?.LogInformation("BridgeMain: created initial session {SessionId}", createdSessionId);
             }
             return createdSessionId;
         } catch (Exception ex) {
-            _owner._logger?.LogDebug(ex, "BridgeMain: session creation failed (non-fatal)");
+            _owner.Services.Logger?.LogDebug(ex, "BridgeMain: session creation failed (non-fatal)");
             return null;
         }
     }
@@ -73,11 +73,11 @@ internal sealed class BridgeEnvironmentRegistrar {
                 ["status"] = fatal.StatusCode?.ToString() ?? "0",
             });
             if (BridgeApiClient.IsExpiredErrorType(fatal.ErrorType)) {
-                _owner._logger?.LogWarning("BridgeMain: registration expired: {Message}", fatal.Message);
+                _owner.Services.Logger?.LogWarning("BridgeMain: registration expired: {Message}", fatal.Message);
             } else if (BridgeApiClient.IsSuppressible403(fatal)) {
-                _owner._logger?.LogDebug("BridgeMain: suppressed 403 during registration: {Message}", fatal.Message);
+                _owner.Services.Logger?.LogDebug("BridgeMain: suppressed 403 during registration: {Message}", fatal.Message);
             } else {
-                _owner._logger?.LogError(fatal, "BridgeMain: environment registration failed (fatal)");
+                _owner.Services.Logger?.LogError(fatal, "BridgeMain: environment registration failed (fatal)");
             }
             return new BridgeMainResult { Error = $"Registration failed: {fatal.Message}" };
         }
@@ -86,7 +86,7 @@ internal sealed class BridgeEnvironmentRegistrar {
             return new BridgeMainResult { Error = msg };
         }
 
-        _owner._logger?.LogError(ex, "BridgeMain: environment registration failed");
+        _owner.Services.Logger?.LogError(ex, "BridgeMain: environment registration failed");
         return new BridgeMainResult { Error = $"Registration failed: {ex.Message}" };
     }
 }

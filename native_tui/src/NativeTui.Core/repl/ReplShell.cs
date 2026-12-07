@@ -688,32 +688,13 @@ public sealed partial class ReplShell
         _askCtrl = new AskQuestionController(this);
         _commandFlow = new CommandFlowController(this);
         _submitCtrl = new SubmitController(this);
+        _lifecycle = new LifecycleController(this);
     }
 
     /// <summary>TASK078 — 引擎就绪后注入真实服务（后台预热完成时调用）。
     /// 更新斜杠补全/主题/命令记忆/状态栏等首帧占位为真实值。
     /// 幂等 — 重复调用只更新值不重构造 suggester（已就绪时）。</summary>
-    internal void AttachEngineServices(
-        IReadOnlyList<CommandSuggestion>? commands,
-        string? themeName,
-        CommandUsageMemory? commandUsage,
-        string? statusLineTemplate,
-        string? defaultShell = null,
-        bool vimMode = false)
-    {
-        if (commandUsage is not null) _collab.CommandUsage = commandUsage;
-        if (commands is { Count: > 0 }) _inputState.Suggester = new SlashSuggester(commands, new CommandGrouping(_collab.CommandUsage));
-        if (themeName is not null) _collab.Theme = ThemeSelection.Resolve(themeName);
-        if (statusLineTemplate is not null) _statusLineTemplate = statusLineTemplate;
-        // TASK078 — defaultShell 后注入（首帧用平台默认，引擎就绪后切换用户配置）
-        if (defaultShell is not null)
-        {
-            var (shellFileName, commandFlag) = DefaultShellResolver.Resolve(defaultShell, OperatingSystem.IsWindows());
-            _bash = new BashDirectExecutor(shellFileName, commandFlag);
-        }
-        // TASK078 — vimMode 后注入（首帧关闭，引擎就绪后按用户配置启用）
-        if (vimMode && _inputState.VimEngine is null) _inputState.VimEngine = new VimEngine();
-    }
+
 
     /// <summary>视图（测试断言面）。</summary>
     internal ReplView View => _collab.View;
@@ -795,7 +776,7 @@ public sealed partial class ReplShell
     internal HistoryRing History => _inputState.History;
 
     /// <summary>历史种子注入（宿主启动时从 transcript 加载最近输入）。</summary>
-    public void SeedHistory(IEnumerable<string> entries) => _inputState.History.Seed(entries);
+
 
     /// <summary>主循环 — 每拍：排空键盘 → 排空引擎事件 → 差分上屏 → 对齐 50ms。
     /// S9 接线 — 进入前隐藏硬件光标（DEC 25：帧内自绘输入光标，双光标错位；退出 WriteExit 尾对称恢复）；
@@ -850,36 +831,7 @@ public sealed partial class ReplShell
     /// footer 权限模式为占位值，真实引擎由首拍 session_info 事件覆盖；
     /// 动态通知/令牌记账接线（S4 产出消费）：Notifications 队列 + Tokens 记账器挂 footer，
     /// 种子 effort 提示迁移为 Enqueue 一次性入队（保留首屏语义 — 8s 默认时长到期自动清除）。</summary>
-    internal void SeedContent()
-    {
-        _collab.View.Footer = new FooterState
-        {
-            Mode = PermissionMode.Auto,
-            AgentsHint = "← agents",
-            LoginError = "未登录 · 运行 /login",
-            Notifications = _notifications,
-            Tokens = _collab.TokenUsage,
-            // TASK066 E3 — vim 开启时 INSERT 初始态投影（基准初始 INSERT — createInitialVimState
-            // types.ts:188-190；vim 关闭 null 不渲染零变化）
-            VimMode = _inputState.VimEngine is { Mode: VimMode.Insert } vimEngine ? vimEngine.StatusLine : null,
-        };
-        // TASK079 用户反馈 — 种子 effort 通知移除：8s 到期清除触发 footer 重绘，把上滚的
-        // 终端视口拽回底部（偶发刷新源）；effort 状态由 footer 段持久展示，瞬态通知纯冗余
-        // TASK077 — 启动诊断行纫入 TUI 渲染（应用内选区覆盖，无需 Shift 选择）
-        foreach (var (line, kind) in _startupLines)
-        {
-            _collab.View.Messages.Add(new StartupLineItem(line, kind));
-        }
-        _collab.View.Messages.Add(_banner);
-        // TASK078 — PromptContextItem 改为每次注入时动态创建（SubmitCore 中用户消息前插入），不再 SeedContent 静态创建
 
-        foreach (var message in _seedMessages)
-        {
-            _collab.View.Messages.Add(message);
-        }
-
-        _collab.View.Messages.Add(_collab.Spinner);
-    }
 
     /// <summary>排空引擎事件：全部经 ReplBridgeDriver 应用到视图 + 诊断旁路写 stderr + 引擎死亡检测（非忙时追加退出消息并结束）。</summary>
     internal void DrainEngine()
@@ -1005,41 +957,7 @@ public sealed partial class ReplShell
 
     /// <summary>打断恢复（M8-2）— 该回合用户消息之后无实质响应项（assistant/工具/流式/错误/子代理）
     /// 时移除该条用户消息 + 恢复文本到输入框 + 历史撤销；有实质响应（含 partial 定格）不恢复。</summary>
-    private void RestoreInterruptedInput()
-    {
-        if (_uiState.LastSubmittedIndex < 0 || _uiState.LastSubmittedText.Length == 0)
-        {
-            return;
-        }
 
-        for (var i = _uiState.LastSubmittedIndex + 1; i < _collab.View.Messages.Count - 1; i++)
-        {
-            if (_collab.View.Messages.Items[i] is AssistantMessageItem or MarkdownMessageItem or ToolCallItem
-                or ToolResultItem or DiffResultItem or ErrorMessageItem or StreamingTextItem
-                or SubagentGroupItem or PermissionRequestItem)
-            {
-                return;
-            }
-        }
-
-        // E4 接线 — 附件占位项随用户消息一并移除（恢复到提交前面貌；附件数据已冻结不复活 —
-        // 占位文本随 _uiState.LastSubmittedText 回输入框成死引用，用户可编辑删除或直接再提交）
-        var removeEnd = _uiState.LastSubmittedIndex + 1;
-        while (removeEnd < _collab.View.Messages.Count - 1 && _collab.View.Messages.Items[removeEnd] is ImageAttachmentItem)
-        {
-            removeEnd++;
-        }
-
-        for (var i = removeEnd - 1; i >= _uiState.LastSubmittedIndex; i--)
-        {
-            _collab.View.Messages.RemoveAt(i);
-        }
-
-        FillInput(_uiState.LastSubmittedText, cursorToStart: false);
-        _inputState.History.RemoveLast(_uiState.LastSubmittedText);
-        _uiState.LastSubmittedIndex = -1;
-        _uiState.LastSubmittedText = string.Empty;
-    }
 
     /// <summary>挂起权限请求（宿主 TuiPermissionBridge.Confirm → 此处 → 用户按键 Complete）。
     /// 两参重载供 ReplBridgeDriver 方法组绑定（引擎事件路径无结构化规则内容）。</summary>
@@ -1241,61 +1159,7 @@ public sealed partial class ReplShell
     /// 无排队 → 单击立即打断（基准 useCancelRequest.ts:97-102 abortSignal 未 aborted 单击 onCancel — 双击确认层移除）。
     /// 闲时：有文本 → 双击（800ms 窗口）清空 + 草稿入史可翻回（基准 useTextInput.ts:126-153
     /// 双击清空 + addToHistory — 防误触丢文本；首击仅提示通知）；空输入 → 无操作。Esc 永不退出。</summary>
-    internal void HandleEscape()
-    {
-        // TASK066 C6 — Esc 清选区（基准 ScrollKeybindingHandler.tsx:595-598 escape →
-        // clearSelection；无选区时 Clear 幂等 no-op；最小侵入不吞 Esc — 既有打断/清输入
-        // 语义链保持）
-        _inputState.Selection.Clear();
 
-        var now = EscClock();
-        var isDoubleTap = _uiState.LastEscapeMs != 0 && now - _uiState.LastEscapeMs <= EscapeDoubleClickWindowMs;
-        _uiState.LastEscapeMs = now;
-
-        if (IsBusy)
-        {
-            if (_queuedInputs.Count > 0)
-            {
-                // 基准重载链⑤ — 可编辑排队命令全部弹回输入框（按行拼接）+ 清空队列 + 重置双击窗口
-                var merged = string.Join("\n", _queuedInputs.Select(static entry => entry.Display));
-                _queuedInputs.Clear();
-                _collab.View.QueuedInputs = [];
-                FillInput(merged, cursorToStart: false);
-                _uiState.LastEscapeMs = 0;
-                return;
-            }
-
-            _uiState.LastEscapeMs = 0;
-            _engine.Interrupt();
-            return;
-        }
-
-        // TASK074 D5 — 空输入+Bash mode+Esc → 切回 Prompt（对齐基准 useCancelRequest.ts:131-135
-        // isInSpecialModeWithEmptyInput 让 PromptInput 处理 mode exit）
-        if (_inputMode == InputMode.Bash && _inputState.Input.Text.Length == 0)
-        {
-            SetInputMode(InputMode.Prompt);
-            return;
-        }
-
-        if (_inputState.Input.Text.Length > 0)
-        {
-            if (isDoubleTap)
-            {
-                // 双击清空 + 草稿入史可翻回（基准 addToHistory — 误触不丢文本）
-                _inputState.History.Add(_inputState.Input.Text);
-                _inputState.History.Reset();
-                _inputState.Input.Clear();
-                // TASK106 — 双击 Esc 清空同样要撤销补全（否则面板残留，Enter 又会重发刚清掉的命令）
-                UpdateSuggestions();
-                _uiState.LastEscapeMs = 0;
-            }
-            else
-            {
-                _notifications.Enqueue("再按一次 esc 清空输入", timeout: TimeSpan.FromMilliseconds(EscapeDoubleClickWindowMs));
-            }
-        }
-    }
 
     /// <summary>Ctrl+C 复制（TASK059 — 原退出行为移除）：滚动区最后一条 assistant 消息文本 →
     /// 剪贴板委托（宿主注入；null = 降级无操作）+ PostInfo 反馈；无 assistant 消息时无操作。</summary>

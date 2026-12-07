@@ -32,44 +32,49 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         bool? IsSuccess = null,
         long? ExecutionTimeMs = null);
 
+    private readonly AgentServiceDependencies _deps;
+    private readonly JoinCode.Abstractions.Interfaces.IAgentNotificationQueue? _notificationQueue;
+    private readonly RuntimeBundle _runtime = new();
+
+    /// <summary>运行态聚合 — 运行时状态/计时器/到期通知/取消源/释放标记的单一持有者。</summary>
+    private sealed class RuntimeBundle {
+        /// <summary>运行时状态（CAS 字段）。</summary>
+        public ImmutableHamT<string, AgentRuntimeState> States = ImmutableHamT<string, AgentRuntimeState>.Empty;
+        /// <summary>启动计时器。</summary>
+        public Coordinator.Core.Lifecycle.AgentStartTimer StartTimer { get; } = new();
+        /// <summary>已通知到期集合。</summary>
+        public ConcurrentDictionary<string, byte> ExpiryNotified { get; } = new(StringComparer.Ordinal);
+        /// <summary>到期阈值。</summary>
+        public TimeSpan SubAgentExpiryThreshold { get; set; } = DefaultSubAgentExpiryThreshold;
+        /// <summary>释放取消源。</summary>
+        public CancellationTokenSource DisposeCts { get; } = new();
+        /// <summary>释放标记（Interlocked）。</summary>
+        public int Disposed;
+    }
+
     private readonly IAgentLifecycleManager _lifecycleManager;
     private readonly JoinCode.Abstractions.Interfaces.IAgentDefinitionProvider _definitionProvider;
     private readonly JoinCode.Abstractions.Interfaces.IAgentRoleRegistry _roleRegistry;
-    private readonly JoinCode.Abstractions.Interfaces.IAgentTranscriptService? _transcriptService;
-    private readonly IMailbox? _messageBroker;
-    private readonly JoinCode.Abstractions.Interfaces.IAgentInputForwardQueue? _inputForwardQueue;
-    private readonly JoinCode.Abstractions.Interfaces.IAgentOutputChannelManager? _outputChannelManager;
-    private readonly ISwarmPermissionCallbackHandler? _permissionCallbackService;
-    private readonly JoinCode.Abstractions.Interfaces.IAgentMcpServerManager? _mcpServerManager;
-    private readonly JoinCode.Abstractions.Interfaces.IAgentWorktreeManager? _worktreeManager;
-    private readonly JoinCode.Abstractions.Interfaces.IAgentNotificationQueue? _notificationQueue;
-    private readonly JoinCode.Abstractions.Interfaces.IAgentWaker? _agentWaker;
     private readonly ILogger<AgentServiceImpl>? _logger;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;
     private readonly IClockService _clock;
     private readonly Infrastructure.Pipeline.MiddlewarePipeline<UnifiedSpawnContext> _spawnPipeline;
-    private volatile ImmutableHamT<string, AgentRuntimeState> _runtimeStates = ImmutableHamT<string, AgentRuntimeState>.Empty;
-    private readonly Coordinator.Core.Lifecycle.AgentStartTimer _agentStartTimer = new();
     private readonly IAgentNameIndex _agentNameIndex;
-    private readonly CancellationTokenSource _disposeCts = new();
     private readonly BackgroundTaskActor _backgroundTaskActor;
-    private int _disposed;
 
     /// <summary>子代理到期提示的默认阈值 — 越过只提示主代理决策，执行层不自动终止（ADR 0172）</summary>
     private static readonly TimeSpan DefaultSubAgentExpiryThreshold = TimeSpan.FromMinutes(15);
 
     /// <summary>已提示过到期的子代理 — 同一子代理只打扰主代理一次</summary>
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _expiryNotified = new(StringComparer.Ordinal);
 
-    private TimeSpan _subAgentExpiryThreshold = DefaultSubAgentExpiryThreshold;
 
     /// <summary>
     /// 子代理到期提示阈值 — 运行时长越过它时向主代理投递一次 <c>&lt;subagent-expired&gt;</c>，
     /// 把"继续等 / 暂停 / 终止"的选择权交给主代理；执行层**不会**因此终止子代理（ADR 0172）
     /// </summary>
     public TimeSpan SubAgentExpiryThreshold {
-        get => _subAgentExpiryThreshold;
-        set => _subAgentExpiryThreshold = value > TimeSpan.Zero ? value : DefaultSubAgentExpiryThreshold;
+        get => _runtime.SubAgentExpiryThreshold;
+        set => _runtime.SubAgentExpiryThreshold = value > TimeSpan.Zero ? value : DefaultSubAgentExpiryThreshold;
     }
 
     /// <summary>子代理完成时触发的事件，携带执行结果与统计信息</summary>
@@ -92,15 +97,8 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         _definitionProvider = definitionProvider ?? throw new ArgumentNullException(nameof(definitionProvider));
         _roleRegistry = roleRegistry ?? throw new ArgumentNullException(nameof(roleRegistry));
         _spawnPipeline = spawnPipeline ?? throw new ArgumentNullException(nameof(spawnPipeline));
-        _transcriptService = deps?.TranscriptService;
-        _messageBroker = deps?.MessageBroker;
-        _inputForwardQueue = deps?.InputForwardQueue;
-        _outputChannelManager = deps?.OutputChannelManager;
-        _permissionCallbackService = deps?.PermissionCallbackService;
-        _mcpServerManager = deps?.McpServerManager;
-        _worktreeManager = deps?.WorktreeManager;
+        _deps = deps ?? new AgentServiceDependencies();
         _notificationQueue = notificationQueue;
-        _agentWaker = deps?.AgentWaker;
         _agentNameIndex = deps?.AgentNameIndex ?? new Coordinator.Core.Messaging.AgentNameIndex();
         _logger = logger;
         _subAgentContextAccessor = subAgentContextAccessor ?? new SubAgentContextAccessor();
@@ -115,10 +113,10 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void UpdateRuntimeState(string agentId, Func<AgentRuntimeState, AgentRuntimeState> updater) {
         while (true) {
-            var snapshot = _runtimeStates;
+            var snapshot = _runtime.States;
             var current = snapshot.TryGetValue(agentId, out var existing) ? existing : new AgentRuntimeState();
             var updated = snapshot.SetItem(agentId, updater(current));
-            if (Interlocked.CompareExchange(ref _runtimeStates, updated, snapshot) == snapshot) return;
+            if (Interlocked.CompareExchange(ref _runtime.States, updated, snapshot) == snapshot) return;
         }
     }
 
@@ -126,7 +124,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// 读取指定 agent 的运行时状态快照 — 不可变引用，无需拷贝。
     /// </summary>
     private AgentRuntimeState? GetRuntimeState(string agentId)
-        => _runtimeStates.TryGetValue(agentId, out var state) ? state : null;
+        => _runtime.States.TryGetValue(agentId, out var state) ? state : null;
 
     /// <summary>
     /// 子智能体初始化结果 — SpawnAgentAsync / RunAgentStreamAsync 共享
@@ -167,13 +165,13 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
         var tcs = new TaskCompletionSource<JoinCode.Abstractions.Interfaces.AgentResult>();
         UpdateRuntimeState(init.SubAgent.ObjectId.UniqueId, s => s with { CompletionSource = tcs });
-        _agentStartTimer.Record(init.SubAgent.ObjectId.UniqueId, _clock.GetUtcNow());
-        _inputForwardQueue?.Register(init.SubAgent.ObjectId.UniqueId);
+        _runtime.StartTimer.Record(init.SubAgent.ObjectId.UniqueId, _clock.GetUtcNow());
+        _deps.InputForwardQueue?.Register(init.SubAgent.ObjectId.UniqueId);
         if (init.SubAgent is AgentBase agentBase) {
-            if (_inputForwardQueue is not null)
-                agentBase.Ports.InputForwardQueue = _inputForwardQueue;
-            if (_outputChannelManager is not null)
-                agentBase.Ports.OutputChannelManager = _outputChannelManager;
+            if (_deps.InputForwardQueue is not null)
+                agentBase.Ports.InputForwardQueue = _deps.InputForwardQueue;
+            if (_deps.OutputChannelManager is not null)
+                agentBase.Ports.OutputChannelManager = _deps.OutputChannelManager;
         }
         RegisterAgentNameIndex(init.SubAgent);
 
@@ -216,13 +214,13 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
         var init = await InitializeSubAgentAsync(options, cancellationToken).ConfigureAwait(false);
 
-        _agentStartTimer.Record(init.SubAgent.ObjectId.UniqueId, _clock.GetUtcNow());
-        _inputForwardQueue?.Register(init.SubAgent.ObjectId.UniqueId);
+        _runtime.StartTimer.Record(init.SubAgent.ObjectId.UniqueId, _clock.GetUtcNow());
+        _deps.InputForwardQueue?.Register(init.SubAgent.ObjectId.UniqueId);
         if (init.SubAgent is AgentBase agentBase) {
-            if (_inputForwardQueue is not null)
-                agentBase.Ports.InputForwardQueue = _inputForwardQueue;
-            if (_outputChannelManager is not null)
-                agentBase.Ports.OutputChannelManager = _outputChannelManager;
+            if (_deps.InputForwardQueue is not null)
+                agentBase.Ports.InputForwardQueue = _deps.InputForwardQueue;
+            if (_deps.OutputChannelManager is not null)
+                agentBase.Ports.OutputChannelManager = _deps.OutputChannelManager;
         }
         RegisterAgentNameIndex(init.SubAgent);
 
@@ -335,10 +333,10 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// worktree 中有未提交变更时保留并记录 reason，无变更时移除。对齐 ForkExecutionMiddleware 的清理策略。
     /// </summary>
     private async Task CleanupWorktreeIfNeededAsync(string agentId, CancellationToken cancellationToken) {
-        if (_worktreeManager is null) return;
+        if (_deps.WorktreeManager is null) return;
 
         try {
-            var cleanupDetail = await _worktreeManager.CleanupWorktreeAsync(agentId, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var cleanupDetail = await _deps.WorktreeManager.CleanupWorktreeAsync(agentId, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (cleanupDetail.Kept) {
                 _logger?.LogInformation("Agent {AgentId} worktree kept: {Path} (reason: {Reason})",
                     agentId, cleanupDetail.WorktreePath, cleanupDetail.Reason);
@@ -357,7 +355,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     }
 
     /// <summary>
-    /// 用 _runtimeStates 中的活动历史/最终输出/成功标志/执行时长填充 RunningAgentInfo — O(1) 无锁读取
+    /// 用 _runtime.States 中的活动历史/最终输出/成功标志/执行时长填充 RunningAgentInfo — O(1) 无锁读取
     /// </summary>
     private RunningAgentInfo EnrichWithActivityState(RunningAgentInfo info) {
         var state = GetRuntimeState(info.Id);
@@ -380,7 +378,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     }
 
     /// <summary>
-    /// 按 ID 获取子代理活动历史 — 从 _runtimeStates 读取 ActivityHistory 快照，O(1) 无锁
+    /// 按 ID 获取子代理活动历史 — 从 _runtime.States 读取 ActivityHistory 快照，O(1) 无锁
     /// </summary>
     public Task<IReadOnlyList<JoinCode.Abstractions.Interfaces.AgentActivityEntry>?> GetAgentActivityHistoryAsync(string agentId, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
@@ -441,7 +439,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// </summary>
     private void RegisterAgentNameIndex(IAgent subAgent) {
         _agentNameIndex.Register(subAgent.ObjectId.UniqueId, subAgent.Descriptor.Name, subAgent.Descriptor.Task, subAgent.Options.DisplayName);
-        _outputChannelManager?.Register(subAgent.ObjectId.UniqueId, subAgent.Options.DisplayName ?? subAgent.Descriptor.Name);
+        _deps.OutputChannelManager?.Register(subAgent.ObjectId.UniqueId, subAgent.Options.DisplayName ?? subAgent.Descriptor.Name);
     }
 
     /// <summary>
@@ -449,7 +447,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// </summary>
     private void UnregisterAgentNameIndex(IAgent subAgent) {
         _agentNameIndex.Unregister(subAgent.ObjectId.UniqueId, subAgent.Descriptor.Name, subAgent.Descriptor.Task, subAgent.Options.DisplayName);
-        _outputChannelManager?.Unregister(subAgent.ObjectId.UniqueId);
+        _deps.OutputChannelManager?.Unregister(subAgent.ObjectId.UniqueId);
     }
 
     /// <summary>
@@ -493,16 +491,16 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     public async Task<JoinCode.Abstractions.Interfaces.AgentInfo> ResumeAgentAsync(JoinCode.Abstractions.Interfaces.AgentResumeOptions options, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(options);
 
-        if (_transcriptService is null)
+        if (_deps.TranscriptService is null)
             throw new InvalidOperationException("[AGT009] IAgentTranscriptService 未注册，无法恢复代理");
 
         var sessionId = options.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
 
-        var metadata = await _transcriptService.LoadMetadataAsync(sessionId, options.AgentId, cancellationToken).ConfigureAwait(false);
+        var metadata = await _deps.TranscriptService.LoadMetadataAsync(sessionId, options.AgentId, cancellationToken).ConfigureAwait(false);
         if (metadata is null)
             throw new InvalidOperationException($"[AGT015] 代理元数据不存在: {options.AgentId}");
 
-        var transcript = await _transcriptService.LoadTranscriptAsync(sessionId, options.AgentId, cancellationToken).ConfigureAwait(false);
+        var transcript = await _deps.TranscriptService.LoadTranscriptAsync(sessionId, options.AgentId, cancellationToken).ConfigureAwait(false);
         if (!transcript.Any())
             throw new InvalidOperationException($"[AGT016] 代理对话记录为空: {options.AgentId}");
 
@@ -547,7 +545,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
         var tcs = new TaskCompletionSource<JoinCode.Abstractions.Interfaces.AgentResult>();
         UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with { CompletionSource = tcs });
-        _agentStartTimer.Record(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
+        _runtime.StartTimer.Record(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
 
         if (options.RunInBackground) {
             var backgroundCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -576,14 +574,14 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// 过滤非运行中的，逐个从 transcript.jsonl 加载历史并重新 spawn（带历史）。
     /// </summary>
     public async Task<List<JoinCode.Abstractions.Interfaces.AgentInfo>> ResumeAllAgentsAsync(string resumePrompt, string? sessionId = null, CancellationToken cancellationToken = default) {
-        if (_transcriptService is null)
+        if (_deps.TranscriptService is null)
             throw new InvalidOperationException("[AGT009] IAgentTranscriptService 未注册，无法恢复代理");
 
         var currentSessionId = _subAgentContextAccessor.Current?.SessionId;
         var effectiveSessionId = !string.IsNullOrEmpty(sessionId) ? sessionId
             : !string.IsNullOrEmpty(currentSessionId) ? currentSessionId
             : global::Core.Utils.SessionIdFactory.DefaultSessionId;
-        var allMetadata = await _transcriptService.ListMetadataAsync(effectiveSessionId, cancellationToken).ConfigureAwait(false);
+        var allMetadata = await _deps.TranscriptService.ListMetadataAsync(effectiveSessionId, cancellationToken).ConfigureAwait(false);
 
         var runningAgents = await GetRunningAgentsAsync(cancellationToken).ConfigureAwait(false);
         var runningIds = new HashSet<string>(runningAgents.Select(a => a.Id), StringComparer.Ordinal);
@@ -631,7 +629,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 
-        if (_messageBroker is null) {
+        if (_deps.MessageBroker is null) {
             _logger?.LogWarning("[AgentServiceImpl] IMailbox 未注册，无法发送消息");
             return false;
         }
@@ -646,7 +644,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             InterruptAndSend = true
         };
 
-        var sent = await _messageBroker.SendAsync(agentId, agentMessage, cancellationToken).ConfigureAwait(false);
+        var sent = await _deps.MessageBroker.SendAsync(agentId, agentMessage, cancellationToken).ConfigureAwait(false);
 
         if (sent) {
             // 打断路由 — 运行中的代理实例直接 RequestSteer（chunk 循环检查点尽快收尾；
@@ -669,12 +667,12 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
         ArgumentException.ThrowIfNullOrWhiteSpace(userInput);
 
-        if (_inputForwardQueue is null) {
+        if (_deps.InputForwardQueue is null) {
             _logger?.LogWarning("[AgentServiceImpl] IAgentInputForwardQueue 未注册，无法转发用户输入");
             return false;
         }
 
-        await _inputForwardQueue.EnqueueAsync(agentId, userInput, cancellationToken).ConfigureAwait(false);
+        await _deps.InputForwardQueue.EnqueueAsync(agentId, userInput, cancellationToken).ConfigureAwait(false);
 
         // steer 打断路由 — 运行中实例打断当前轮（转发消息在检查点收尾后的下轮 TryDrain 消费）
         var target = await _lifecycleManager.GetAgentAsync(agentId, cancellationToken).ConfigureAwait(false);
@@ -693,7 +691,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     public async Task<bool> SendStructuredMessageAsync(string agentId, StructuredMessageData structuredData, string rawMessage, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
 
-        if (_messageBroker is null) {
+        if (_deps.MessageBroker is null) {
             _logger?.LogWarning("[AgentServiceImpl] IMailbox 未注册，无法发送结构化消息");
             return false;
         }
@@ -709,7 +707,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             Payload = structuredData.Payload
         };
 
-        var sent = await _messageBroker.SendAsync(agentId, agentMessage, cancellationToken).ConfigureAwait(false);
+        var sent = await _deps.MessageBroker.SendAsync(agentId, agentMessage, cancellationToken).ConfigureAwait(false);
 
         if (sent) {
             _logger?.LogInformation("[AgentServiceImpl] 结构化消息({Type})已发送给代理 {AgentId}", messageType, agentId);
@@ -728,14 +726,14 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     public async Task<IEnumerable<JoinCode.Abstractions.Interfaces.AgentMessageInfo>> GetAgentMessagesAsync(string agentId, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
 
-        if (_messageBroker is null) {
+        if (_deps.MessageBroker is null) {
             _logger?.LogWarning("[AgentServiceImpl] IMailbox 未注册，无法获取消息");
             return [];
         }
 
         var messages = new List<JoinCode.Abstractions.Interfaces.AgentMessageInfo>();
 
-        await foreach (var msg in _messageBroker.ReceiveAsync(agentId, cancellationToken).ConfigureAwait(false)) {
+        await foreach (var msg in _deps.MessageBroker.ReceiveAsync(agentId, cancellationToken).ConfigureAwait(false)) {
             messages.Add(new JoinCode.Abstractions.Interfaces.AgentMessageInfo {
                 FromAgentId = msg.FromAgentId,
                 MessageType = msg.MessageType,
@@ -748,7 +746,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     }
 
     private void StartWorkerPermissionResponseRouting(string agentId) {
-        if (_messageBroker is null || _permissionCallbackService is null) return;
+        if (_deps.MessageBroker is null || _deps.PermissionCallbackService is null) return;
 
         try {
             _backgroundTaskActor.Tell(new BackgroundTaskCommand($"WorkerPermissionRouting-{agentId}", ct => RouteWorkerPermissionResponsesAsync(agentId, ct)));
@@ -760,13 +758,13 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     }
 
     private async Task RouteWorkerPermissionResponsesAsync(string agentId, CancellationToken ct) {
-        if (_messageBroker is null || _permissionCallbackService is null) return;
+        if (_deps.MessageBroker is null || _deps.PermissionCallbackService is null) return;
         // ct 传入 ReceiveAsync — MailboxBase 底层 ReadAllAsync(ct) 随取消退出；
         // 漏传时无消息场景 Channel 读永不退出（E2E 实测 Host.DisposeAsync WhenAll 永挂 —
         // dumpasync 链：AgentServiceImpl.DisposeAsync → BackgroundTaskActor → 本循环）
-        await foreach (var message in _messageBroker.ReceiveAsync(agentId, ct).ConfigureAwait(false)) {
+        await foreach (var message in _deps.MessageBroker.ReceiveAsync(agentId, ct).ConfigureAwait(false)) {
             if (message.MessageType == SwarmPermissionMessageType.PermissionResponse.ToValue()) {
-                await _permissionCallbackService.ProcessIncomingResponseMessageAsync(message).ConfigureAwait(false);
+                await _deps.PermissionCallbackService.ProcessIncomingResponseMessageAsync(message).ConfigureAwait(false);
             }
         }
     }
@@ -780,7 +778,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// </para>
     /// </summary>
     private void ScheduleSubAgentExpiryProbe(IAgent subAgent) {
-        if (_agentWaker is null) return;
+        if (_deps.AgentWaker is null) return;
         var sessionId = subAgent.Context?.SessionId;
         if (string.IsNullOrEmpty(sessionId)) return;
 
@@ -803,7 +801,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             return;
         }
 
-        if (!_expiryNotified.TryAdd(agentId, 0))
+        if (!_runtime.ExpiryNotified.TryAdd(agentId, 0))
             return;
 
         try {
@@ -848,7 +846,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     }
 
     /// <summary>
-    /// 向主代理投递一次"子代理仍在运行"的到期事件 — 去重由探测点负责（<see cref="_expiryNotified"/>），
+    /// 向主代理投递一次"子代理仍在运行"的到期事件 — 去重由探测点负责（运行态 ExpiryNotified 集合），
     /// 本方法只负责一次投递
     /// </summary>
     /// <param name="agentId">子代理 ID</param>
@@ -858,7 +856,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>投递成功（含已被冷却丢弃）返回 true；无唤醒器返回 false</returns>
     internal async Task<bool> NotifySubAgentExpiredAsync(string agentId, string description, string sessionId, TimeSpan elapsed, CancellationToken cancellationToken = default) {
-        var waker = _agentWaker;
+        var waker = _deps.AgentWaker;
         if (waker is null)
             return false;
 
@@ -907,8 +905,8 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
     private void FireAgentCompleted(IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result) {
         try {
-            _expiryNotified.TryRemove(subAgent.ObjectId.UniqueId, out _);
-            _inputForwardQueue?.Unregister(subAgent.ObjectId.UniqueId);
+            _runtime.ExpiryNotified.TryRemove(subAgent.ObjectId.UniqueId, out _);
+            _deps.InputForwardQueue?.Unregister(subAgent.ObjectId.UniqueId);
             UnregisterAgentNameIndex(subAgent);
             var status = result.Success ? AgentStatus.Completed : AgentStatus.Failed;
 
@@ -916,7 +914,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             if (runtimeState?.ProgressTracker is { } tracker && subAgent.Context is not null)
                 tracker.RecordTokenUsage(subAgent.Context.TokenUsage.TotalTokens);
 
-            var durationMs = _agentStartTimer.TryRemoveDurationMs(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
+            var durationMs = _runtime.StartTimer.TryRemoveDurationMs(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
 
             UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with {
                 FinalOutput = result.Output,
@@ -965,7 +963,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             // ADR 0171: 后台完成事件在会话空闲时开一轮唤醒宿主；轮次在跑时由步首排空消费，
             // AgentWaker 会返回 RunningNoop 而不重复投递。投递走后台 actor，不阻塞完成路径。
             var wakeSessionId = subAgent.Context?.SessionId;
-            var waker = _agentWaker;
+            var waker = _deps.AgentWaker;
             if (waker is not null && !string.IsNullOrEmpty(wakeSessionId)) {
                 var wakeReason = result.Success
                     ? JoinCode.Abstractions.Interfaces.WakeReason.AgentCompleted
@@ -978,7 +976,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
             CancellationToken persistToken;
             try {
-                persistToken = _disposeCts.IsCancellationRequested ? CancellationToken.None : _disposeCts.Token;
+                persistToken = _runtime.DisposeCts.IsCancellationRequested ? CancellationToken.None : _runtime.DisposeCts.Token;
             } catch (ObjectDisposedException) {
                 persistToken = CancellationToken.None;
             }
@@ -989,16 +987,16 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     }
 
     private async Task PersistCompletionAsync(IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result, AgentStatus status, CancellationToken cancellationToken) {
-        if (_transcriptService is null) return;
+        if (_deps.TranscriptService is null) return;
 
         try {
             var role = result.Success ? "assistant" : "error";
             var content = result.Success ? result.Output : $"ERROR: {result.Error}";
             await AppendTranscriptEntryAsync(subAgent.ObjectId.UniqueId, role, content, cancellationToken).ConfigureAwait(false);
 
-            var durationMs = _agentStartTimer.TryRemoveDurationMs(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
+            var durationMs = _runtime.StartTimer.TryRemoveDurationMs(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
 
-            await _transcriptService.SaveMetadataAsync(SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId, new JoinCode.Abstractions.Interfaces.AgentMetadata {
+            await _deps.TranscriptService.SaveMetadataAsync(SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId, new JoinCode.Abstractions.Interfaces.AgentMetadata {
                 AgentId = subAgent.ObjectId.UniqueId,
                 AgentType = subAgent.Options.Variant?.ToValue() ?? subAgent.Options.Role.ToValue(),
                 Description = subAgent.Descriptor.Task,
@@ -1015,20 +1013,20 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     }
 
     private async Task CleanupMcpServersIfNeededAsync(string agentId, CancellationToken cancellationToken) {
-        if (_mcpServerManager is null) return;
+        if (_deps.McpServerManager is null) return;
 
         try {
-            await _mcpServerManager.CleanupAgentMcpServersAsync(agentId, cancellationToken).ConfigureAwait(false);
+            await _deps.McpServerManager.CleanupAgentMcpServersAsync(agentId, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "[AgentServiceImpl] Agent {AgentId} MCP 服务器清理失败", agentId);
         }
     }
 
     private async Task AppendTranscriptEntryAsync(string agentId, string role, string content, CancellationToken cancellationToken = default) {
-        if (_transcriptService is null) return;
+        if (_deps.TranscriptService is null) return;
 
         try {
-            await _transcriptService.AppendEntryAsync(SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId, agentId, new TranscriptEntry {
+            await _deps.TranscriptService.AppendEntryAsync(SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId, agentId, new TranscriptEntry {
                 SessionId = SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId,
                 Role = role,
                 Content = content,
@@ -1065,17 +1063,17 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
     /// <summary>异步释放资源 — 取消活动任务、清理 worktree、释放服务锁与依赖句柄</summary>
     public override async ValueTask DisposeAsync() {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _runtime.Disposed, 1) != 0) return;
 
-        _disposeCts.CancelAndDisposeSafe(_logger);
+        _runtime.DisposeCts.CancelAndDisposeSafe(_logger);
         await _backgroundTaskActor.DisposeAsync().ConfigureAwait(false);
 
-        if (_worktreeManager is not null) {
+        if (_deps.WorktreeManager is not null) {
             try {
-                var sessions = await _worktreeManager.GetAllWorktreeSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+                var sessions = await _deps.WorktreeManager.GetAllWorktreeSessionsAsync(CancellationToken.None).ConfigureAwait(false);
                 foreach (var agentId in sessions.Keys) {
                     try {
-                        await _worktreeManager.CleanupWorktreeAsync(agentId, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+                        await _deps.WorktreeManager.CleanupWorktreeAsync(agentId, cancellationToken: CancellationToken.None).ConfigureAwait(false);
                     } catch (Exception ex) {
                         _logger?.LogDebug(ex, "OnDispose 清理 worktree {AgentId} 失败", agentId);
                     }
@@ -1085,13 +1083,13 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
             }
         }
 
-        foreach (var kvp in _runtimeStates) {
+        foreach (var kvp in _runtime.States) {
             kvp.Value.BackgroundCts?.Cancel();
             kvp.Value.BackgroundCts?.Dispose();
         }
         while (true) {
-            var current = _runtimeStates;
-            if (Interlocked.CompareExchange(ref _runtimeStates, ImmutableHamT<string, AgentRuntimeState>.Empty, current) == current) break;
+            var current = _runtime.States;
+            if (Interlocked.CompareExchange(ref _runtime.States, ImmutableHamT<string, AgentRuntimeState>.Empty, current) == current) break;
         }
         await base.DisposeAsync().ConfigureAwait(false);
     }

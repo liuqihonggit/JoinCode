@@ -82,7 +82,10 @@ jobs:
         run: |
           set -e
           if [ "${{ steps.affected.outputs.mode }}" = "incremental" ]; then
-            dotnet restore artifacts/ci/compile-set.slnx --nologo
+            # 必须带 packed 开关：restore 生成的 assets 决定 build 走源码引用还是 PackageReference。
+            # 漏了它 → build 时再传 -p:UsePackedComponents=true 也不生效（assets 已按源码模式锁定），
+            # 于是「增量编译 2 个工程」实际又去编了 51 个源码依赖（run 47880042018 实测 111s）。
+            dotnet restore artifacts/ci/compile-set.slnx --nologo -p:UsePackedComponents=true
           else
             dotnet restore build/sln/JoinCode.Pack.slnx --nologo
           fi
@@ -105,13 +108,18 @@ jobs:
         if: steps.component-cache.outputs.cache-hit != 'true'
         run: |
           set -e
+          # 属性必须与 Restore/Build 逐步一致：restore 按 packed 生成的 assets 若在 pack 阶段
+          # 换成源码模式，nuspec 的依赖声明会从 PackageReference 变成 ProjectReference 展开式，
+          # 与上一版包不同 —— 下游 restore 拿到的传递依赖就变了。
           if [ "${{ steps.affected.outputs.mode }}" = "incremental" ]; then
             SOLN=artifacts/ci/compile-set.slnx
+            EXTRA=-p:UsePackedComponents=true
           else
             SOLN=build/sln/JoinCode.Pack.slnx
+            EXTRA=
           fi
           dotnet pack "$SOLN" -c Debug --no-build --nologo \
-            -o "${{ github.workspace }}/artifacts/nuget" \
+            -o "${{ github.workspace }}/artifacts/nuget" $EXTRA \
             -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
 
       # 增量路径最大的风险不是「编错」而是「漏包」：少一个 nupkg 下游就是 NU1101，

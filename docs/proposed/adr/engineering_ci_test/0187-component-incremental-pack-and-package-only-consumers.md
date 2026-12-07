@@ -163,3 +163,70 @@ error NU1101: Unable to find package JoinCode.NativeTui.Host
 - 应用入口工程（`OutputType=Exe/WinExe`）不改包引用：包里没有 apphost，E2E spawn `jcc.exe` 会炸
 - 带 `Aliases=` 的引用不改：`PackageReference` 无法承载 extern alias（`Composition.Tests` 的 `extern alias composition` 直接 CS0430）
 - 包版本与 `$(JccComponentPackageVersion)` 不一致的不改（`JoinCode.PithosDB.Core` 是 1.3.0）
+
+## 落地记录：腿 A 接线（2026-12-08）
+
+### 推翻「前置必须内容寻址版本」
+
+上文 2026-12-07 的补记把「组件包版本恒 1.0.0」当成腿 A 的硬前置。**这个结论是错的**：
+它把「新旧包不可区分」当成了版本号问题，实际是**基线选错**。
+
+- 当时的判定是 `git diff base..head`，隐含假设「缓存里的包 == base 的产物」。
+- 但 `component-pkgs` 缓存由 `restore-keys` 拿到**上一版**，可能落后 base 若干个 commit。
+  本机实测：PR 只改 `modules/tools/gh/`，缓存里的 `JoinCode.Abstractions.Primitives.Tools`
+  还是迁移前的（不含 `TrashDirectoryCatalog`），于是
+  `GitHubToolHandlers.P4.cs(942,106): error CS0103: 当前上下文中不存在名称"TrashDirectoryCatalog"`
+  —— 与背景里那次 CS0117 同一形态，只不过这次是 **CI 自己会犯**。
+
+改用「缓存里那份内容哈希清单」当基线后，版本号不必动：
+
+    受影响集 = { 组件 : hash(当前源码) != hash(缓存清单) }
+
+配套性由清单保证（清单与 nupkg 同一次 cache save/restore，天然配套），不再依赖版本号区分新旧。
+代价是多一条不变式：`artifacts/ci/component-hashes.json` 必须与 `artifacts/nuget` 在同一个
+cache 条目里，任何一半单独复制都会退化成假绿。
+
+### 判定规则（最终版）
+
+| 项 | 规则 |
+|---|---|
+| 基线 | `artifacts/ci/component-hashes.json`（缓存里那份），不是 `git diff` |
+| 无清单 | 全量（首次运行 / 缓存被清） |
+| `__global__` 指纹变化 | 全量 —— `Directory.Build.*`、`Directory.Packages.props`、`global.json`、`nuget.config`、`build/**`、`resources/**`、`modules/generators/**` |
+| 单工程目录指纹变化 | 该工程受影响 |
+| **编译集** | 受影响工程 ∪ **反向闭包**（谁引用我） |
+| 正向依赖 | 不编 —— packed 模式下从 nupkg 解析（腿 B） |
+| 受影响 ≥20 或编译集 ≥107 | 全量 |
+| 回退开关 | `JCC_FORCE_FULL_PACK=true`（repo variable）立刻退回旧行为 |
+
+**反向闭包不是优化项，是正确性项**：A 的公共签名变了而 C 只换包不重编，C 的 DLL 仍按旧 A 编译，
+编译期全绿、运行期 `MissingMethodException`。这是「该重建的漏了」唯一能发作的形态，
+所以解析 `csproj` 时**不区分条件引用对的两支**，源码边与包边都算 —— 宁可多算。
+
+### 为什么 `Purge Stale JoinCode Component Packages` 不能删
+
+版本号仍是 1.0.0，`.nuget/packages` 里可能残留**上一次解压出来的旧包目录**（同版本号，
+NuGet 认为已安装，不会从 local-feed 重新解压）。本机实测：不清缓存时增量路径必红 CS0103，
+清掉 `joincode.*` 后同一条命令 0 错通过。所以 purge 补丁在腿 A 落地后依然必需
+——内容寻址版本才能拆掉它，本次没做。
+
+### 实测（本机，同一工作区）
+
+| 路径 | 命令 | 耗时 |
+|---|---|---|
+| 全量基线 | `dotnet build Pack.slnx -m:1` + `pack` | 95s + 20s（129 包） |
+| 增量（改 1 个组件） | 判定 + restore + `build compile-set.slnx` + pack | 2.1s + 3s + **10.5s** + 3s |
+
+增量编译集 = `modules/tools/gh/gh.csproj` + `modules/apps/cli/JoinCode.csproj`（反向引用方），
+共 2/147。产物 `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe` 真机启动：`--version` 正常、
+`gh pr view 903 --json mergedAt` 返回正确合并信息、`artifacts/nuget` 包数仍为 129（未漏包）。
+
+CI 预期：`build` 的编译段 141s → 约 25~40s（Linux 4 核，`-m` 并行）。
+
+### 新增门禁
+
+- `static-gates` 里 `Resolve-AffectedComponents.py --verify`：断言引用图非空（slnx 解析退化会红）、
+  反向闭包包含直接引用方、全局输入变化触发全量、无清单触发全量。
+  **判太窄 = 假绿且无其它信号**，只能靠这道闸守。
+- `Assert component package inventory is complete`：pack 后断言 `artifacts/nuget` ≥120 个 nupkg
+  ——增量路径最大的风险不是编错而是漏包（下游 NU1101，十分钟后才炸）。

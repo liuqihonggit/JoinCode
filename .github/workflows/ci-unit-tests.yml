@@ -218,6 +218,11 @@ jobs:
       - name: Verify component references are packaged-switchable
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ComponentReferences.py
+      # ADR 0187 腿 A：增量判定逻辑的自检。判得太窄 = 假绿（少编了组件却全绿）；
+      # 判得太宽只是浪费机时。这道闸专门守前者 —— 它在 PR CI 里不会有任何其它信号暴露。
+      - name: Verify affected-component resolver is self-consistent
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Resolve-AffectedComponents.py --verify
 
   # 显式模块顺序 — 真机核对 CLI 与 GUI 两套装配：
   #   ① CLI：启动 jcc，比对实际模块启动顺序 == resources/app/modules.yaml 的 cli profile；

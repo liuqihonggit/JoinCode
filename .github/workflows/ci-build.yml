@@ -40,12 +40,18 @@ jobs:
       # Build 整个跳过、那个目录不存在，E2E 全挂在 DualRoleConversationRunner.ResolveExeFromArtifactsBin。
       # 症状极具迷惑性：改代码的 PR 绿（全量编译，目录存在），只改文档的 PR 红。
       # key 加 v2：path 变了但 key 不变时，旧缓存内容不含新目录却仍会命中，必须强制换代。
+      #
+      # artifacts/ci/component-hashes.json（ADR 0187 腿 A）：每版组件包必须与产生它的源码指纹
+      # 一起存。判定「哪些组件变了」的基线是这份清单，不是 PR 的 base commit —— 缓存可能落后
+      # base 若干个 commit，用 git diff 判定会漏掉这中间的漂移（实测 CS0103）。
+      # 清单与 nupkg 同一次 save/restore，天然配套。
       - name: Cache Component NuGet Packages + E2E Exes (incremental build)
         id: component-cache
         uses: actions/cache@v5
         with:
           path: |
             artifacts/nuget
+            artifacts/ci/component-hashes.json
             artifacts/bin/OpenAI.MockServer
             artifacts/bin/Anthropic.MockServer
             artifacts/bin/DeepSeek.MockServer
@@ -57,24 +63,68 @@ jobs:
             component-pkgs-v2-${{ runner.os }}-
             component-pkgs-${{ runner.os }}-
 
+      # ADR 0187 腿 A：先算「这版源码相对上一版组件缓存改了哪些组件」，只重编 + 重打包这些，
+      # 其余从缓存里的 artifacts/nuget 直接沿用（源码指纹没变 = 包内容逐字节相同）。
+      # 判定基线是缓存里的 component-hashes.json，不是 PR 的 base sha（见 cache 步骤注释）。
+      # 判定失效场景一律退回全量（全局构建输入、生成器、无清单、编译集过大）。
+      - name: Resolve affected components (ADR 0187 leg A)
+        id: affected
+        if: steps.component-cache.outputs.cache-hit != 'true'
+        env:
+          JCC_FORCE_FULL_PACK: ${{ vars.JCC_FORCE_FULL_PACK }}
+        run: |
+          set -e
+          python3 non_deliverables_tools/scripts/Resolve-AffectedComponents.py
+          echo "mode=$(cat artifacts/ci/mode.txt)" >> "$GITHUB_OUTPUT"
+
       - name: Restore
         if: steps.component-cache.outputs.cache-hit != 'true'
-        run: dotnet restore build/sln/JoinCode.Pack.slnx --nologo
+        run: |
+          set -e
+          if [ "${{ steps.affected.outputs.mode }}" = "incremental" ]; then
+            dotnet restore artifacts/ci/compile-set.slnx --nologo
+          else
+            dotnet restore build/sln/JoinCode.Pack.slnx --nologo
+          fi
 
       - name: Build (source only — skip tests/benchmarks/tools)
         if: steps.component-cache.outputs.cache-hit != 'true'
-        run: >
-          dotnet build build/sln/JoinCode.Pack.slnx
-          -c Debug --no-restore --nologo -m
-          -p:SkipLocalPack=true -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+        run: |
+          set -e
+          if [ "${{ steps.affected.outputs.mode }}" = "incremental" ]; then
+            SOLN=artifacts/ci/compile-set.slnx
+            echo "增量编译：$(grep -c . artifacts/ci/compile-set.txt) 个工程（全量 147）"
+          else
+            SOLN=build/sln/JoinCode.Pack.slnx
+            echo "全量编译：147 个工程"
+          fi
+          dotnet build "$SOLN" -c Debug --no-restore --nologo -m \
+            -p:SkipLocalPack=true -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
 
       - name: Pack (components → NuGet)
         if: steps.component-cache.outputs.cache-hit != 'true'
-        run: >
-          dotnet pack build/sln/JoinCode.Pack.slnx
-          -c Debug --no-build --nologo
-          -o ${{ github.workspace }}/artifacts/nuget
-          -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+        run: |
+          set -e
+          if [ "${{ steps.affected.outputs.mode }}" = "incremental" ]; then
+            SOLN=artifacts/ci/compile-set.slnx
+          else
+            SOLN=build/sln/JoinCode.Pack.slnx
+          fi
+          dotnet pack "$SOLN" -c Debug --no-build --nologo \
+            -o "${{ github.workspace }}/artifacts/nuget" \
+            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+
+      # 增量路径最大的风险不是「编错」而是「漏包」：少一个 nupkg 下游就是 NU1101，
+      # 而它要到 10 分钟后的测试 job 才炸。这里当场按数量断言。
+      - name: Assert component package inventory is complete
+        run: |
+          set -e
+          n=$(find artifacts/nuget -name '*.nupkg' | wc -l)
+          echo "artifacts/nuget: $n 个 nupkg（modes: ${{ steps.affected.outputs.mode || 'cache-hit' }}）"
+          if [ "$n" -lt 120 ]; then
+            echo "::error::组件包只有 $n 个（期望 ≥120）—— 增量打包漏包，下游 job 必然 NU1101"
+            exit 1
+          fi
 
       # 断言而不是静默跳过：组件缓存命中时 Build 会被整个 skip，若缓存内容不全（例如 path
       # 漏了某个目录），错误只会在 5 分钟后的 E2E 分片里以「找不到 exe」的形式出现，

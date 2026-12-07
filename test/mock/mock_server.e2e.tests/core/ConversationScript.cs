@@ -68,6 +68,14 @@ public sealed class ConversationScript {
     /// 用于 AST/CodeIndex E2E 测试: 设置为有 .cs 文件的目录(如仓库根目录)使 AST 能扫描到真实代码
     /// </summary>
     public string? WorkingDirectory { get; init; }
+
+    /// <summary>
+    /// 子代理输出 token 预算（写入 settings.json 的 <c>current.subAgent.fallbackOutputTokenBudget</c>）。
+    /// <para>null = 用产品默认 5 万；设成个位数可让任意子代理输出都超限，从而在真实 exe 里验证
+    /// L0 包装 + L3 落盘 + 归档保留期清理（AGT007）。</para>
+    /// <para>非 null 时会同时关掉 L2 自摘要（<c>summary.auto=false</c>），否则摘要成功会短路 L3。</para>
+    /// </summary>
+    public int? SubAgentOutputTokenBudget { get; init; }
 }
 
 public sealed class ConversationTurn {

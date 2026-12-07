@@ -113,17 +113,12 @@ public sealed record SubAgentSummaryConfig {
 
 /// <summary>
 /// L3 落盘存档配置
+/// <para>目录名不配置：归档根固定 <c>TrashDirectoryCatalog.Name</c>、叶子固定 <c>subagent</c>（ADR 0192 D5）。</para>
 /// </summary>
 public sealed record SubAgentArchiveConfig {
     /// <summary>
-    /// 归档目录下的叶子子目录名。完整路径 = 归档根（TrashDirectoryCatalog.Name）+ 本值，
-    /// 由消费方通过 TrashDirectoryCatalog.ResolveIn 解析 — 本工程不依赖 TrashDirectoryCatalog，
-    /// 因此这里只存叶子名，避免把归档根名字写死。
-    /// </summary>
-    public string Dir { get; init; } = "subagent";
-
-    /// <summary>
-    /// 落盘文件保留天数（学 openCode 7天）
+    /// 归档文件保留天数（对齐 openCode 7 天）。由 <c>SubAgentOutputTruncator</c> 落盘时顺手清理；
+    /// <c>0</c> 表示不清理（永久保留）。
     /// </summary>
     public int RetentionDays { get; init; } = 7;
 }

@@ -42,6 +42,7 @@ public sealed partial class SettingsMapper : ServiceEntity {
         config = ApplyToolScoreSettings(config, settings);
         config = ApplySubAgentConcurrencySettings(config, settings);
         config = ApplySubAgentLivenessSettings(config, settings);
+        config = ApplySubAgentSettings(config, settings);
 
         return config;
     }
@@ -402,6 +403,32 @@ public sealed partial class SettingsMapper : ServiceEntity {
                 PoolIdleTimeoutSeconds = sub.PoolIdleTimeoutSeconds,
                 PreemptMinWindowRatio = sub.PreemptMinWindowRatio,
                 ActivationRecoverySeconds = sub.ActivationRecoverySeconds
+            }
+        };
+    }
+
+    /// <summary>
+    /// 映射子代理输出防护配置（L0-L3，AGT007）— 输出预算 / 自摘要 / 落盘归档。
+    /// 逐字段回落：settings 里没写的字段保留 <see cref="SubAgentConfig"/> 默认值。
+    /// <para>不能整体替换 —— 源生成的 JSON 反序列化对 record 走参数化构造，缺失字段会填 null/0，
+    /// 只写 <c>archive.retentionDays</c> 就会把 <c>summary</c> 和预算一起打成 null。</para>
+    /// </summary>
+    private static WorkflowConfig ApplySubAgentSettings(WorkflowConfig config, SettingsJson? settings) {
+        var sub = settings?.Current?.SubAgent;
+        if (sub is null) return config;
+
+        var current = config.SubAgent;
+        return config with {
+            SubAgent = current with {
+                Summary = sub.Summary is null ? current.Summary : current.Summary with {
+                    Auto = sub.Summary.Auto ?? current.Summary.Auto,
+                    MaxRetries = sub.Summary.MaxRetries ?? current.Summary.MaxRetries,
+                },
+                Archive = sub.Archive is null ? current.Archive : current.Archive with {
+                    RetentionDays = sub.Archive.RetentionDays ?? current.Archive.RetentionDays,
+                },
+                ReserveTokens = sub.ReserveTokens ?? current.ReserveTokens,
+                FallbackOutputTokenBudget = sub.FallbackOutputTokenBudget ?? current.FallbackOutputTokenBudget,
             }
         };
     }

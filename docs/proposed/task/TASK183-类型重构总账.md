@@ -82,7 +82,8 @@
 | 12 | P1-5e DshRpcDispatcher 目标组 | 完成：goals/* 7 方法（~100 行）提取为 `DshGoalRpcHandlers`；Dispatcher 1007→927 行（累计 1441→927） | NativeGui.Core.Tests 9/9；编译 0 警告 | 本提交 |
 | 13 | P1-5f DshRpcDispatcher 终端组 | 完成：job/kill + terminal/* 10 方法（~170 行）提取为 `DshTerminalRpcHandlers`；Dispatcher 927→787 行 | NativeGui.Core.Tests 23/23；编译 0 警告 | 本提交 |
 | 14 | P1-5g DshRpcDispatcher 代理组 | 完成：skills/subagents/agentPresets 6 方法（~130 行）提取为 `DshAgentRpcHandlers`；Dispatcher 787→650 行 | NativeGui.Core.Tests 26/26；编译 0 警告 | 本提交 |
-| 15 | P1-16 AnthropicQueryService | 待开始 | | |
+| 15 | P1-5h DshRpcDispatcher 会话组 | 完成：session/* 与队列/附件 19 方法（~400 行）提取为 `DshSessionRpcHandlers`；Dispatcher 650→378 行（累计 1441→378，减 74%） | NativeGui.Core.Tests 101/101；编译 0 警告 | 本提交 |
+| 16 | P1-16 AnthropicQueryService | 待开始 | | |
 | 13 | P1-17 VimEngine | 待开始 | | |
 | 14 | P1-12 PithosDb | 待开始 | | |
 | 15 | P1-13 DshWebHost | 待开始 | | |

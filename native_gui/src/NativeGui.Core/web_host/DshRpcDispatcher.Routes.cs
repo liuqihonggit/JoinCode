@@ -4,21 +4,21 @@ internal sealed partial class DshRpcDispatcher {
     /// <summary>路由表 — 方法名 → 处理器（命名函数，便于替换与检索）。</summary>
     private FrozenDictionary<string, Handler> BuildRoutes() =>
         new Dictionary<string, Handler>(StringComparer.Ordinal) {
-            ["session/list"] = SessionList,
-            ["session/create"] = SessionCreate,
-            ["session/rename"] = SessionRename,
-            ["session/prompt"] = SessionPrompt,
-            ["session/cancel"] = Sync(args => SessionCancel(args, CancellationToken.None)),
-            ["session/modelCatalog"] = Sync(SessionModelCatalog),
-            ["session/selectModel"] = SessionSelectModel,
-            ["session/fork"] = SessionFork,
-            ["session/projections"] = SessionProjections,
-            ["session/page"] = SessionPage,
-            ["session/search"] = SessionSearch,
+            ["session/list"] = _session.SessionList,
+            ["session/create"] = _session.SessionCreate,
+            ["session/rename"] = _session.SessionRename,
+            ["session/prompt"] = _session.SessionPrompt,
+            ["session/cancel"] = Sync(args => _session.SessionCancel(args, CancellationToken.None)),
+            ["session/modelCatalog"] = Sync(_session.SessionModelCatalog),
+            ["session/selectModel"] = _session.SessionSelectModel,
+            ["session/fork"] = _session.SessionFork,
+            ["session/projections"] = _session.SessionProjections,
+            ["session/page"] = _session.SessionPage,
+            ["session/search"] = _session.SessionSearch,
             ["session/canOpenWorkspacePath"] = Sync(DshDirectoryRpcHandlers.CanOpenWorkspacePath),
             ["session/initializeDefaultModel"] = Sync(DshDirectoryRpcHandlers.InitializeDefaultModel),
-            ["session/openWorkspacePath"] = SessionOpenWorkspacePath,
-            ["session/workspacePathApplications"] = SessionWorkspacePathApplications,
+            ["session/openWorkspacePath"] = _session.SessionOpenWorkspacePath,
+            ["session/workspacePathApplications"] = _session.SessionWorkspacePathApplications,
             ["agentPresets/list"] = _agent.AgentPresetsList,
             ["agentPresets/read"] = Sync(DshAgentRpcHandlers.AgentPresetsRead),
             ["agentPresets/select"] = Sync(DshAgentRpcHandlers.AgentPresetsSelect),
@@ -98,9 +98,9 @@ internal sealed partial class DshRpcDispatcher {
             ["workspaceFiles/stat"] = _workspace.WorkspaceFilesStat,
             // 附件链（TASK058 P2-B2；uploadFileBinary 直传路由在 DshWebHost octet-stream 分支）
             ["fileUploads/upload"] = _workspace.FileUploadsUpload,
-            ["session/attachment"] = SessionAttachment,
+            ["session/attachment"] = _session.SessionAttachment,
             // 队列编辑（TASK058 P2-B3；steer=引擎无注入点诚实拒绝）
-            ["session/updateQueue"] = SessionUpdateQueue,
+            ["session/updateQueue"] = _session.SessionUpdateQueue,
             // 后台任务（TASK066 C2；list/follow 是 WS 流，路由在 DshWebHost）
             ["job/kill"] = _terminal.JobKill,
             // 侧栏终端（TASK066 C3；follow/retain 是 WS 流）

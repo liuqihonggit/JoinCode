@@ -18,6 +18,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
     /// <param name="subAgentConfig">子智能体配置（可选）</param>
     /// <param name="contextManager">聊天上下文管理器（可选）</param>
     /// <param name="promptBuilder">Agent 提示词构建器（可选）</param>
+    /// <param name="workflowConfig">工作流配置（可选，未显式传 <paramref name="subAgentConfig"/> 时取其中的 <c>subAgent</c> 节点）</param>
     public BuiltInAgentToolHandlers(
         IAgentService agentService,
         IAgentRoleRegistry roleRegistry,
@@ -27,14 +28,17 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
         SubAgentSummaryGenerator? summaryGenerator = null,
         SubAgentConfig? subAgentConfig = null,
         IChatContextManager? contextManager = null,
-        JoinCode.Abstractions.Interfaces.IAgentPromptBuilder? promptBuilder = null) {
+        JoinCode.Abstractions.Interfaces.IAgentPromptBuilder? promptBuilder = null,
+        WorkflowConfig? workflowConfig = null) {
         _agentService = agentService;
         _roleRegistry = roleRegistry;
         _logger = logger;
         _telemetryService = telemetryService;
         _outputTruncator = outputTruncator;
         _summaryGenerator = summaryGenerator;
-        _subAgentConfig = subAgentConfig;
+        // subAgentConfig 不是 DI 零件（全仓无注册）→ 生产里恒为 null；
+        // 退到 WorkflowConfig.subAgent，配置里的输出预算才真正生效（此前只用硬编码默认值）。
+        _subAgentConfig = subAgentConfig ?? workflowConfig?.SubAgent;
         _contextManager = contextManager;
         _promptBuilder = promptBuilder;
     }

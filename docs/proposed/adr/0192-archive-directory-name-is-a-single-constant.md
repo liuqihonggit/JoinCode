@@ -88,7 +88,7 @@ groups/search/GlobalUsings.cs(1,36): error CS0234: 命名空间 'JoinCode.Abstra
 | `PlanFileStore.GetDeletedPath` | `Path.Combine(dir, ".x", ...)` | `TrashDirectoryCatalog.ResolveIn(dir)` |
 | `FacetCacheService.MoveToDeleted` | `Path.Combine(dir, ".x")` | 同上 |
 | `SubAgentOutputTruncator` | `const ".xxx"` | `TrashDirectoryCatalog.Name` |
-| `SubAgentArchiveConfig.Dir` | `.xxx/subagent` | 退化为叶子名 `subagent`（本工程不依赖 catalog，且该配置当前无消费方） |
+| `SubAgentArchiveConfig.Dir` | `.xxx/subagent` | 已删除（见 §7 D6）：归档根归 `TrashDirectoryCatalog`，叶子归常量 `subagent` |
 | `GitHubToolHandlers.P4` | `~/.xxx` | `Path.Combine(profile, TrashDirectoryCatalog.Name)` |
 | `SearchCommands` / `ctor_scanner` / `DToTProbes` / `CodeIndexOptions` | 忽略集字面量 | catalog（`ctor_scanner` 直接删掉该条，它只枚举 `*.cs`，`.del` 本来匹配不到） |
 | `ExcludedDirectoryCatalog` | 核心集含 `.x` | 核心集含 `.xxx` |
@@ -102,8 +102,8 @@ Robocopy 守卫测试里 `\.xxx\` 是**路径数据**（保留设备名用例）
 - **行为变化**：旧 `.x` 目录不再被排除集识别。仓库里若残留 `.x` 目录，会被索引/遍历扫到 —— 这是把「排错名」
   修正为「排真名」的必然代价，`.x` 已是淘汰名。
 - **改名成本**：改 `TrashDirectoryCatalog.Name` 一处 + `.gitignore` 一行，编译期即生效，无运行时状态。
-- `SubAgentArchiveConfig.Dir` 语义从「相对路径」退化为「叶子名」。该配置全仓无读取方（`SubAgentConfig.Archive` 零消费），
-  改动实际行为影响为零；将来接线时用 `TrashDirectoryCatalog.ResolveIn(cwd)` 拼。
+- ~~`SubAgentArchiveConfig.Dir` 语义从「相对路径」退化为「叶子名」~~ → **已删除该字段（§7 D6）**：归档路径完全由
+  `TrashDirectoryCatalog.Name` + 常量叶子 `subagent` 决定，配置里只留 `retentionDays`，且它现在有真实消费方。
 
 ## 5. 验收判据
 
@@ -137,3 +137,28 @@ Robocopy 守卫测试里 `\.xxx\` 是**路径数据**（保留设备名用例）
 <!-- 原因: 15 处散落字面量导致旧名 .x 与新名 .xxx 并存、排除集排错目录；配置方案的间接层与静态状态收益不抵成本 -->
 <!-- 替代方案: settings current.trashDir 可配置（不采用——静态可变状态＋初始化顺序＋静默回落，排查成本高于收益） -->
 <!-- 验证: CLI 编译 0 错误；Abs.Core / CodeIndex / Guard.Config / Guard.Security 全绿；E2E 2 通过且不再造目录 ✅ -->
+
+## 7. D6 落地记录 — 归档保留期接线（2026-12-07）
+
+起因：`SubAgentConfig.Archive` 两个字段全仓零读取。排查中出现过一次**误判并已纠正**，记在此避免后人重踩：
+
+- **误判**：只 grep `modules/**/*.cs` 就得出「`SubAgentOutputTruncator` 未注册 DI、L0-L3 在生产是关的」。
+  实际服务注册代码生成在 `artifacts/obj/Composition/Debug/net10.0/generated/McpToolDispatch.Generator/.../GeneratedServiceRegistration.g.cs`，
+  其中 `service/SubAgentOutputTruncator`、`service/SubAgentSummaryGenerator` 都在（源头是 `resources/composition/services/agents.yaml` 第 204-207 行）。
+  结论：L0/L2/L3 一直是生效的。**查 DI 注册不要只扫 `modules/`。**
+- 真缺口只有一处：`SubAgentConfig` 不是 DI 零件 → `BuiltInAgentToolHandlers` 的 `subAgentConfig` 参数恒为 `null`，
+  于是 `archive.retentionDays` 永远没有读者，`.xxx/subagent/` 里的落盘文件永久累积。
+
+| 项 | 处理 |
+|---|---|
+| `SubAgentArchiveConfig.Dir` | **删除**。归档根由 `TrashDirectoryCatalog.Name`、叶子由 `SubAgentOutputTruncator.ArchiveLeaf = "subagent"` 决定 —— 与 D1「名字不许配」一致，不留第二个真相源 |
+| `SubAgentArchiveConfig.RetentionDays` | **保留并接线**。`SubAgentOutputTruncator` 落盘后 `PruneExpiredArchives()` 删掉超期文件；`0` = 永久保留 |
+| `SubAgentOutputTruncator` 构造 | 新增**必需** `WorkflowConfig` 参数。可选参数会被 DI 容器静默填 `null`（实测 .NET 10 的 `CallSiteFactory` 与 `ActivatorUtilities` 都如此），必需参数才能让「配置没送到」当场炸 |
+| `BuiltInAgentToolHandlers` | 新增可选 `WorkflowConfig` 参数，`subAgentConfig ?? workflowConfig.SubAgent` —— 输出预算不再只用硬编码默认值 |
+| 清理边界 | 只删本类命名的文件（`{agentId}_{yyyyMMddHHmmssfff}.md`）。`archiveDir` 可被指向别处，绝不按扩展名误删别人的 `.md`；清理异常只记 debug，不影响本次落盘 |
+
+验证：
+
+- `Agents.Tests` 16 通过（新增 2：超期清理只删自家旧文件、`retentionDays=0` 不清理）
+- `Sync.Integration.Tests` 新增 `AddWorkflowServices_ShouldRegisterSubAgentOutputPipeline`：真实容器解析截断器
+  （必需参数在位即可证明配置送达）+ `WorkflowConfig` 可解析

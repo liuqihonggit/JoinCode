@@ -8,21 +8,31 @@ namespace Core.Agents;
 public sealed partial class SubAgentOutputTruncator : ServiceEntity {
     private const int CharsPerToken = 4;
     private const string ArchiveLeaf = "subagent";
+    /// <summary>归档文件名里时间戳的位数（yyyyMMddHHmmssfff）— 清理只认本类写出的名字</summary>
+    private const int ArchiveTimestampDigits = 17;
 
     private readonly ILogger<SubAgentOutputTruncator> _logger;
     private readonly IFileSystem _fs;
     private readonly string _archiveDir;
+    private readonly int _retentionDays;
 
     /// <summary>
     /// 构造子智能体输出截断器
     /// </summary>
     /// <param name="fs">文件系统抽象</param>
     /// <param name="logger">日志记录器</param>
+    /// <param name="config">工作流配置（读 <c>subAgent.archive.retentionDays</c> 做归档清理）。<b>必需</b>：可空会让 DI 静默填 null，保留期就永远退回硬编码 7 天</param>
     /// <param name="archiveDir">存档目录（可选，默认「归档目录/subagent」）</param>
-    public SubAgentOutputTruncator(IFileSystem fs, ILogger<SubAgentOutputTruncator> logger, string? archiveDir = null) {
+    public SubAgentOutputTruncator(
+        IFileSystem fs,
+        ILogger<SubAgentOutputTruncator> logger,
+        WorkflowConfig config,
+        string? archiveDir = null) {
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));
-        _logger = logger;
         _archiveDir = archiveDir ?? Path.Combine(_fs.GetCurrentDirectory(), TrashDirectoryCatalog.Name, ArchiveLeaf);
+        _logger = logger;
+        // 0 = 不清理（永久保留）；上限 3650 天避免配置写成天文数字后越过日历边界
+        _retentionDays = Math.Clamp(config.SubAgent.Archive.RetentionDays, 0, 3650);
     }
 
     /// <summary>
@@ -70,7 +80,45 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
         var fileName = $"{safeId}_{DateTime.UtcNow:yyyyMMddHHmmssfff}.md";
         var fullPath = Path.Combine(_archiveDir, fileName);
         await _fs.WriteAllTextAsync(fullPath, output, cancellationToken).ConfigureAwait(false);
+        PruneExpiredArchives();
         return fullPath;
+    }
+
+    /// <summary>
+    /// 清理超过保留期的归档文件 —— 落盘时顺手剪，避免 <c>.xxx/subagent/</c> 无限累积。
+    /// <para>尽力而为：清理失败只记 debug，绝不影响本次落盘（回合一结束文件就被删才是真故障）。</para>
+    /// </summary>
+    private void PruneExpiredArchives() {
+        if (_retentionDays <= 0) return;
+
+        try {
+            var cutoff = DateTime.UtcNow.AddDays(-_retentionDays);
+            foreach (var path in _fs.EnumerateFiles(_archiveDir, "*.md", SearchOption.TopDirectoryOnly)) {
+                if (!IsArchiveFileName(Path.GetFileName(path))) continue;
+                if (_fs.GetLastWriteTimeUtc(path) >= cutoff) continue;
+                _fs.DeleteFile(path);
+            }
+        } catch (Exception ex) {
+            _logger?.LogDebug(ex, "清理归档目录失败（已跳过，不影响落盘）：{Dir}", _archiveDir);
+        }
+    }
+
+    /// <summary>
+    /// 是否本类写出的归档文件名（<c>{agentId}_{yyyyMMddHHmmssfff}.md</c>）。
+    /// <para>归档目录可被配置指向别处，绝不按扩展名误删别人的 <c>.md</c>。</para>
+    /// </summary>
+    private static bool IsArchiveFileName(string fileName) {
+        if (!fileName.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return false;
+
+        var stem = fileName.AsSpan(0, fileName.Length - 3);
+        var separator = stem.LastIndexOf('_');
+        if (separator <= 0 || stem.Length - separator - 1 != ArchiveTimestampDigits) return false;
+
+        foreach (var c in stem[(separator + 1)..]) {
+            if (!char.IsAsciiDigit(c)) return false;
+        }
+
+        return true;
     }
 
     /// <summary>文件名非法字符集（缓存避免每次调用 Path.GetInvalidFileNameChars + Array.IndexOf 的 O(n²) 开销）</summary>

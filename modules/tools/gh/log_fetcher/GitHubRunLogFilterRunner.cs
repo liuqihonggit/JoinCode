@@ -1,60 +1,10 @@
-namespace McpToolDispatch;
-
 /// <summary>
-/// job 日志缓存条目 — 只读记录类型封装 job-id + run-id + 淘汰时间,避免裸字符串拼接导致定位不清晰
-/// <para>cache key: gh:log:{jobId}(纯 jobId 不拼接 runId)</para>
-/// <para>value: [runId(8字节反查字段)][expiryTicks(8字节淘汰时间)][日志内容(UTF-8)]</para>
-/// </summary>
-internal readonly record struct JobLogCacheKey(long JobId, long RunId) {
-    /// <summary>构造 LSM 缓存 key 字节(gh:log:{jobId}) — 静态,反查时无需 RunId</summary>
-    public static byte[] BuildCacheKey(long jobId) => Encoding.UTF8.GetBytes($"gh:log:{jobId}");
-
-    /// <summary>构造 LSM 缓存 key 字节(gh:log:{jobId}) — 实例,写入时用</summary>
-    public byte[] ToCacheKeyBytes() => BuildCacheKey(JobId);
-
-    /// <summary>构造 LSM 缓存 value 字节([runId(8)][expiryTicks(8)][日志内容])</summary>
-    public byte[] ToValueBytes(ReadOnlySpan<byte> logContent, DateTime expiry) {
-        var bytes = new byte[16 + logContent.Length];
-        BitConverter.TryWriteBytes(bytes.AsSpan(0, 8), RunId);
-        BitConverter.TryWriteBytes(bytes.AsSpan(8, 8), expiry.ToUniversalTime().Ticks);
-        logContent.CopyTo(bytes.AsSpan(16));
-        return bytes;
-    }
-
-    /// <summary>从缓存 value 反查 runId(value 头 8 字节)</summary>
-    public static long? TryExtractRunId(byte[]? cached) {
-        if (cached is null || cached.Length < 16) return null;
-        return BitConverter.ToInt64(cached, 0);
-    }
-
-    /// <summary>从缓存 value 反查淘汰时间(value 第 9-16 字节)</summary>
-    public static DateTime? TryExtractExpiry(byte[]? cached) {
-        if (cached is null || cached.Length < 16) return null;
-        return new DateTime(BitConverter.ToInt64(cached, 8), DateTimeKind.Utc);
-    }
-}
-
-/// <summary>PR → run-id 反查索引 key — 只读记录类型封装 PR number,避免裸字符串拼接</summary>
-/// <para>key=gh:runid:pr:{prNumber}, TTL 5 分钟(新 push 可能产生新 run)</para>
-internal readonly record struct PrRunIdCacheKey(int PrNumber) {
-    /// <summary>构造 LSM 缓存 key 字节</summary>
-    public byte[] ToCacheKeyBytes() => Encoding.UTF8.GetBytes($"gh:runid:pr:{PrNumber}");
-}
-
-/// <summary>SHA → run-id 反查索引 key — 只读记录类型封装 head SHA,避免裸字符串拼接</summary>
-/// <para>key=gh:runid:sha:{headSha}, TTL 7 天(SHA 固定,run-id 不变)</para>
-internal readonly record struct ShaRunIdCacheKey(string HeadSha) {
-    /// <summary>构造 LSM 缓存 key 字节</summary>
-    public byte[] ToCacheKeyBytes() => Encoding.UTF8.GetBytes($"gh:runid:sha:{HeadSha}");
-}
-
-/// <summary>
-/// GitHub Run 日志过滤运行器 — DI 注入 _apiClient/_cacheService,负责失败测试过滤+流式过滤+失败 job 日志获取
+/// GitHub Run 日志过滤运行器 — DI 注入 _apiClient/_cache,负责失败测试过滤+流式过滤+失败 job 日志获取
 /// <para>日志缓存: 复用 IKvStore(LSM-Tree PithosKvStore),首次下载→后续命中缓存,避免重复下载</para>
 /// </summary>
 internal sealed class GitHubRunLogFilterRunner {
     private readonly IGitHubApiClient _apiClient;
-    private readonly IGhCacheService? _cacheService;
+    private readonly RunLogCacheStore _cache;
     private readonly bool _compactLinePrefix;
     private readonly ILogger? _logger;
 
@@ -81,7 +31,7 @@ internal sealed class GitHubRunLogFilterRunner {
     /// <param name="logger">可选日志记录器,缓存异常时记录</param>
     public GitHubRunLogFilterRunner(IGitHubApiClient apiClient, bool compactLinePrefix, IGhCacheService? cacheService = null, ILogger? logger = null) {
         _apiClient = apiClient;
-        _cacheService = cacheService;
+        _cache = new RunLogCacheStore(cacheService, logger);
         _compactLinePrefix = compactLinePrefix;
         _logger = logger;
         _runLogFetcher = CreateLogFetcher();
@@ -168,10 +118,10 @@ internal sealed class GitHubRunLogFilterRunner {
         var cacheKeyStr = $"gh:jobs:full:{runId}";
         var cacheKey = Encoding.UTF8.GetBytes(cacheKeyStr);
         var timer = GhTimingTracker.CurrentTimer.Value;
-        _logger?.LogInformation("[KvDebug] GetOrFetchJobsAsync start: key={Key} cacheNull={KvNull} wantRefresh={Refresh}", cacheKeyStr, _cacheService is null, wantRefresh);
+        _logger?.LogInformation("[KvDebug] GetOrFetchJobsAsync start: key={Key} cacheNull={KvNull} wantRefresh={Refresh}", cacheKeyStr, _cache.IsAvailable is false, wantRefresh);
 
-        if (!wantRefresh && _cacheService is not null) {
-            if (await TryGetCachedJobsAsync(runId, cacheKeyStr, timer, ct).ConfigureAwait(false) is { } cachedJobs) {
+        if (!wantRefresh && _cache.IsAvailable) {
+            if (await _cache.TryGetJobsAsync(runId, cacheKeyStr, timer, ct).ConfigureAwait(false) is { } cachedJobs) {
                 return cachedJobs;
             }
         }
@@ -187,11 +137,11 @@ internal sealed class GitHubRunLogFilterRunner {
             var jobsResp = JsonSerializer.Deserialize(jobsResult.Body, GitHubApiJsonContext.Safe.RunJobListResponse);
             if (jobsResp?.Jobs is null) return [];
             var jobs = jobsResp.Jobs;
-            if (_cacheService is not null) {
+            if (_cache.IsAvailable) {
                 var json = JsonSerializer.Serialize(jobsResp, GitHubApiJsonContext.Safe.RunJobListResponse);
                 var jsonBytes = Encoding.UTF8.GetBytes(json);
                 var tWrite = Stopwatch.GetTimestamp();
-                await _cacheService.WriteJobsAsync(long.Parse(runId), jsonBytes, ct).ConfigureAwait(false);
+                await _cache.WriteJobsAsync(runId, jsonBytes, ct).ConfigureAwait(false);
                 timer?.AddLsmWrite(Stopwatch.GetTimestamp() - tWrite);
             }
             return jobs;
@@ -199,24 +149,6 @@ internal sealed class GitHubRunLogFilterRunner {
             _logger?.LogWarning(ex, "解析 jobs 列表 JSON 失败");
             return [];
         }
-    }
-
-    /// <summary>尝试从缓存读取 jobs 列表 — 卫语句扁平化,避免 if 嵌套超 2 层</summary>
-    private async Task<List<RunJobItemResponse>?> TryGetCachedJobsAsync(string runId, string cacheKeyStr, GhTimingTracker? timer, CancellationToken ct) {
-        if (_cacheService is null) return null;
-        var cached = await _cacheService.TryGetJobsAsync(long.Parse(runId), ct).ConfigureAwait(false);
-        if (cached is null || cached.Length <= 8) return null;
-        var expiryTicks = BitConverter.ToInt64(cached, 0);
-        if (DateTime.UtcNow > new DateTime(expiryTicks, DateTimeKind.Utc)) return null;
-        timer?.RecordHit();
-        try {
-            var resp = JsonSerializer.Deserialize(Encoding.UTF8.GetString(cached, 8, cached.Length - 8), GitHubApiJsonContext.Safe.RunJobListResponse);
-            if (resp?.Jobs is not null) {
-                _logger?.LogInformation("[KvDebug] cache HIT: key={Key} jobsCount={Count}", cacheKeyStr, resp.Jobs.Count);
-                return resp.Jobs;
-            }
-        } catch (JsonException ex) { _logger?.LogWarning(ex, "解析缓存 jobs 列表 JSON 失败"); }
-        return null;
     }
 
     /// <summary>
@@ -241,8 +173,8 @@ internal sealed class GitHubRunLogFilterRunner {
             .ToList();
         if (cancelledJobs.Count == 0) return [];
 
-        if (!wantRefresh && _cacheService is not null
-            && await TryGetCachedTimeoutJobIdsAsync(runId, ct).ConfigureAwait(false) is { } cachedIds)
+        if (!wantRefresh && _cache.IsAvailable
+            && await _cache.TryGetTimeoutJobIdsAsync(runId, ct).ConfigureAwait(false) is { } cachedIds)
             return cachedIds;
 
         // 并行探测各 cancelled job 的 check-run annotations — 工作者池限流
@@ -268,33 +200,8 @@ internal sealed class GitHubRunLogFilterRunner {
         await Task.WhenAll(Enumerable.Range(0, probeWorkerCount).Select(_ => ProbeWorkerAsync())).ConfigureAwait(false);
         var timeoutIds = probeResults.Where(r => r.IsTimeout).Select(r => r.JobId).ToHashSet();
 
-        await WriteCachedTimeoutJobIdsAsync(runId, timeoutIds, ct).ConfigureAwait(false);
+        await _cache.WriteTimeoutJobIdsAsync(runId, timeoutIds, ct).ConfigureAwait(false);
         return timeoutIds;
-    }
-
-    /// <summary>从缓存读取超时 job ID 集合 — JSON List&lt;long&gt; 反序列化,失败返回 null(不误判)</summary>
-    private async Task<HashSet<long>?> TryGetCachedTimeoutJobIdsAsync(string runId, CancellationToken ct) {
-        if (_cacheService is null) return null;
-        try {
-            var cached = await _cacheService.TryGetTimeoutJobsAsync(long.Parse(runId), ct).ConfigureAwait(false);
-            if (cached is null || cached.Length == 0) return null;
-            var ids = JsonSerializer.Deserialize(Encoding.UTF8.GetString(cached), GitHubApiJsonContext.Safe.ListInt64);
-            return ids is null ? null : ids.ToHashSet();
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, "解析缓存超时 job 集合失败 runId={RunId}", runId);
-            return null;
-        }
-    }
-
-    /// <summary>写入超时 job ID 集合缓存 — 空集合也写(避免反复探测无超时的 run),缓存异常静默降级</summary>
-    private async Task WriteCachedTimeoutJobIdsAsync(string runId, HashSet<long> timeoutIds, CancellationToken ct) {
-        if (_cacheService is null) return;
-        try {
-            var json = JsonSerializer.Serialize(timeoutIds.ToList(), GitHubApiJsonContext.Safe.ListInt64);
-            await _cacheService.WriteTimeoutJobsAsync(long.Parse(runId), Encoding.UTF8.GetBytes(json), ct).ConfigureAwait(false);
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, "写入超时 job 集合缓存失败 runId={RunId}", runId);
-        }
     }
 
     /// <summary>探测单个 check-run 的 annotations 是否带超时判据 — API 失败/解析失败按非超时处理(保守,不误判)</summary>
@@ -417,9 +324,9 @@ internal sealed class GitHubRunLogFilterRunner {
         var timer = GhTimingTracker.CurrentTimer.Value;
 
         // 1. 查 LSM 缓存(wantRefresh 时跳过)
-        if (!wantRefresh && _cacheService is not null) {
+        if (!wantRefresh && _cache.IsAvailable) {
             var t0 = Stopwatch.GetTimestamp();
-            var cached = await _cacheService.TryGetJobLogAsync(jobId, ct).ConfigureAwait(false);
+            var cached = await _cache.TryGetJobLogAsync(jobId, ct).ConfigureAwait(false);
             timer?.AddLsmRead(Stopwatch.GetTimestamp() - t0);
             if (cached is not null && cached.Length > 16) {
                 timer?.RecordHit();
@@ -450,9 +357,9 @@ internal sealed class GitHubRunLogFilterRunner {
         }
 
         // 3. 写入 LSM 缓存(仅完整枚举时写,消费方中途 break 不落截断日志)
-        if (completed && _cacheService is not null && buffer.WrittenCount > 0) {
+        if (completed && _cache.IsAvailable && buffer.WrittenCount > 0) {
             var tWrite = Stopwatch.GetTimestamp();
-            await _cacheService.WriteJobLogAsync(jobId, cacheEntry.RunId, buffer.WrittenSpan.ToArray(), ct).ConfigureAwait(false);
+            await _cache.WriteJobLogAsync(jobId, cacheEntry.RunId, buffer.WrittenSpan.ToArray(), ct).ConfigureAwait(false);
             timer?.AddLsmWrite(Stopwatch.GetTimestamp() - tWrite);
         }
     }
@@ -462,8 +369,8 @@ internal sealed class GitHubRunLogFilterRunner {
     /// <para>用于从 jobId 反查所属 runId(如告警只存 jobId 时定位 run)</para>
     /// </summary>
     public async Task<long?> TryGetRunIdByJobIdAsync(long jobId, CancellationToken ct) {
-        if (_cacheService is null) return null;
-        return await _cacheService.TryGetRunIdByJobIdAsync(jobId, ct).ConfigureAwait(false);
+        if (!_cache.IsAvailable) return null;
+        return await _cache.TryGetRunIdByJobIdAsync(jobId, ct).ConfigureAwait(false);
     }
 
     /// <summary>反查索引 TTL — PR→run-id 映射可能随新 push 变化,5 分钟过期;SHA→run-id 固定用 CacheTtl(7天)</summary>
@@ -471,26 +378,26 @@ internal sealed class GitHubRunLogFilterRunner {
 
     /// <summary>反查 PR → run-id — key=gh:runid:pr:{prNumber},命中则跳过 API 调用</summary>
     public async Task<string?> TryGetRunIdByPrAsync(int prNumber, CancellationToken ct) {
-        if (_cacheService is null) return null;
-        return await _cacheService.TryGetRunIdByPrAsync(prNumber, ct).ConfigureAwait(false);
+        if (!_cache.IsAvailable) return null;
+        return await _cache.TryGetRunIdByPrAsync(prNumber, ct).ConfigureAwait(false);
     }
 
     /// <summary>写入 PR → run-id 反查索引 — key=gh:runid:pr:{prNumber},TTL 5 分钟(新 push 可能产生新 run)</summary>
     public async Task WriteRunIdByPrAsync(int prNumber, string runId, CancellationToken ct) {
-        if (_cacheService is null) return;
-        await _cacheService.WriteRunIdByPrAsync(prNumber, runId, ct).ConfigureAwait(false);
+        if (!_cache.IsAvailable) return;
+        await _cache.WriteRunIdByPrAsync(prNumber, runId, ct).ConfigureAwait(false);
     }
 
     /// <summary>反查 SHA → run-id — key=gh:runid:sha:{headSha},命中则跳过 API 调用</summary>
     public async Task<string?> TryGetRunIdByShaAsync(string headSha, CancellationToken ct) {
-        if (_cacheService is null) return null;
-        return await _cacheService.TryGetRunIdByShaAsync(headSha, ct).ConfigureAwait(false);
+        if (!_cache.IsAvailable) return null;
+        return await _cache.TryGetRunIdByShaAsync(headSha, ct).ConfigureAwait(false);
     }
 
     /// <summary>写入 SHA → run-id 反查索引 — key=gh:runid:sha:{headSha},TTL 7 天(SHA 固定,run-id 不变)</summary>
     public async Task WriteRunIdByShaAsync(string headSha, string runId, CancellationToken ct) {
-        if (_cacheService is null) return;
-        await _cacheService.WriteRunIdByShaAsync(headSha, runId, ct).ConfigureAwait(false);
+        if (!_cache.IsAvailable) return;
+        await _cache.WriteRunIdByShaAsync(headSha, runId, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -505,9 +412,9 @@ internal sealed class GitHubRunLogFilterRunner {
         var timer = GhTimingTracker.CurrentTimer.Value;
 
         // 1. 查 LSM 缓存(wantRefresh 时跳过)
-        if (!wantRefresh && _cacheService is not null) {
+        if (!wantRefresh && _cache.IsAvailable) {
             var t0 = Stopwatch.GetTimestamp();
-            var cached = await _cacheService.TryGetRunLogAsync(runId, ct).ConfigureAwait(false);
+            var cached = await _cache.TryGetRunLogAsync(runId, ct).ConfigureAwait(false);
             timer?.AddLsmRead(Stopwatch.GetTimestamp() - t0);
             if (cached is not null) {
                 timer?.RecordHit();
@@ -528,11 +435,11 @@ internal sealed class GitHubRunLogFilterRunner {
         timer?.AddNetwork(Stopwatch.GetTimestamp() - tNet);
 
         // 3. 写入 LSM 缓存
-        if (_cacheService is not null && lines.Count > 0) {
+        if (_cache.IsAvailable && lines.Count > 0) {
             var text = string.Join('\n', lines);
             var bytes = Encoding.UTF8.GetBytes(text);
             var tWrite = Stopwatch.GetTimestamp();
-            await _cacheService.WriteRunLogAsync(runId, bytes, ct).ConfigureAwait(false);
+            await _cache.WriteRunLogAsync(runId, bytes, ct).ConfigureAwait(false);
             timer?.AddLsmWrite(Stopwatch.GetTimestamp() - tWrite);
         }
 

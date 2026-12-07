@@ -85,7 +85,8 @@
 | 15 | P1-5h DshRpcDispatcher 会话组 | 完成：session/* 与队列/附件 19 方法（~400 行）提取为 `DshSessionRpcHandlers`；Dispatcher 650→378 行（累计 1441→378，减 74%） | NativeGui.Core.Tests 101/101；编译 0 警告 | 本提交 |
 | 16 | P1-5i DshRpcDispatcher 命令组 | 完成：commands/* 4 方法（~140 行）提取为 `DshCommandRpcHandlers`；Dispatcher 378→292 行 | NativeGui.Core.Tests 8/8；编译 0 警告 | 本提交 |
 | 17 | P1-5j DshRpcDispatcher 平台组 | 完成：credentials/llm/sessionReference/events/pendingConfirmations/permissionPresets 12 方法（~150 行）提取为 `DshPlatformRpcHandlers`；Dispatcher 292→138 行（累计 1441→138，减 90%） | NativeGui.Core.Tests 42/42；编译 0 警告 | 本提交 |
-| 18 | P1-16 AnthropicQueryService | 待开始 | | |
+| 18 | P1-17 VimEngine 文件拆分 | 完成：状态机转移组（HandleEscape..FromIndent，448 行）与动作执行组（HandleOperatorInput..，357 行）拆为 partial 文件；主文件 958→152 行 | NativeTui.Tests 185/185；编译 0 警告 | 本提交 |
+| 19 | P1-16 AnthropicQueryService | 待开始 | | |
 | 13 | P1-17 VimEngine | 待开始 | | |
 | 14 | P1-12 PithosDb | 待开始 | | |
 | 15 | P1-13 DshWebHost | 待开始 | | |

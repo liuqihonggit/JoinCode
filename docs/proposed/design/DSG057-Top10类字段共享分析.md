@@ -235,3 +235,11 @@ Top12 复检：ReplShell 83 / Theme 71 / AppDataPaths 58 / CommandLineOptions 42
 - 累计方法迁移：**147 方法 / 11 控制器**。
 - 尝试 `BridgeMain`（26 字段）服务/运行态聚合：因其协作类（BridgeEnvironmentRegistrar/BridgeShutdownHandler/BridgeWorkHandler/BridgeLoopRunner 等）直接访问 BridgeMain 的 internal 字段，聚合会产生 264 处跨文件错误，已回退。**约束记录**：字段聚合前须先把字段访问方（协作类）改为通过统一状态对象访问。
 - 验证：NativeTui 3447/3447；全仓 16 域编译通过。
+
+
+## 16. 第八轮实施记录（2026-12-06 — ReplHostState）
+
+- ReplShell 宿主 UI 状态聚合：搜索/帮助/输入模式/通知/权限/终端状态/启动行/排队输入等 13 字段 → `ReplHostState` 1 字段（`331c3fe05`）。
+- ReplShell 字段轨迹：150 → 83 → 72 → 63；Top1 变为 `Theme 71`（Record/ConfigLike，按治理规则不处理）。
+- 剩余 ReplShell 字段为 11 个控制器 + 构造注入协作对象（engine/driver/output/banner 等）；进一步需先迁移协作类的字段访问方式。
+- 验证：NativeTui 3447/3447；全仓 16 域编译通过。

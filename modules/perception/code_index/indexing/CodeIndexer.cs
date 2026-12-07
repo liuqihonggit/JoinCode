@@ -16,6 +16,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     private List<IIndexStore> _indexStores = [];
     private int _disposed;
     private static readonly string AutoLoadSubDir = Path.Combine(AppDataConstants.AppDataFolder, "code-index");
+    private readonly CodeIndexFileScanner _scanner;
 
     /// <summary>
     /// 构造代码索引器
@@ -53,6 +54,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
             Persistence = new GraphPersistence(store, leaseFactory),
             Visualization = new GraphVisualization(store),
         };
+        _scanner = new CodeIndexFileScanner(fs, store, logger);
         BuildIndexStoreList();
     }
 
@@ -221,14 +223,14 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         await IndexProjectsAsync(options.WorkspaceRoot, ct).ConfigureAwait(false);
 
         // Phase B: 扫描 .cs 文件(跳过 bin/obj)
-        var csFiles = CollectCsFiles(options.WorkspaceRoot, options.ExcludePatterns);
-        var trackedFiles = GetTrackedFilesInWorkspace(options.WorkspaceRoot);
+        var csFiles = _scanner.CollectCsFiles(options.WorkspaceRoot, options.ExcludePatterns);
+        var trackedFiles = _scanner.GetTrackedFilesInWorkspace(options.WorkspaceRoot);
         Console.Error.WriteLine($"[code-index] 扫描: {csFiles.Count} 文件 ({phaseSw.ElapsedMilliseconds}ms)");
         phaseSw.Restart();
 
         // Phase C: 并行读文件+哈希(Task.WhenAll,对齐 IncrementalUpdater 模式)
         var phaseCSw = Stopwatch.StartNew();
-        var storedHashes = BatchGetStoredHashes(csFiles);
+        var storedHashes = _scanner.BatchGetStoredHashes(csFiles);
 
         var updatedCount = 0;
         var skippedCount = 0;
@@ -353,8 +355,8 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     }
 
     private async Task IndexProjectsAsync(string workspaceRoot, CancellationToken ct) {
-        var solutionFiles = CollectFiles(workspaceRoot, "*.slnx")
-            .Concat(CollectFiles(workspaceRoot, "*.sln"))
+        var solutionFiles = _scanner.CollectFiles(workspaceRoot, "*.slnx")
+            .Concat(_scanner.CollectFiles(workspaceRoot, "*.sln"))
             .ToList();
 
         foreach (var slnFile in solutionFiles) {
@@ -367,7 +369,7 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
         }
 
         if (solutionFiles.Count == 0) {
-            var csprojFiles = CollectFiles(workspaceRoot, "*.csproj");
+            var csprojFiles = _scanner.CollectFiles(workspaceRoot, "*.csproj");
             foreach (var csprojFile in csprojFiles) {
                 ct.ThrowIfCancellationRequested();
                 try {
@@ -683,75 +685,6 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     internal static int EstimateEdgeTokens(CallEdge edge) {
         var chars = edge.CallerSymbol.Length + edge.CalleeSymbol.Length + edge.CallSiteFilePath.Length;
         return Math.Max(4, chars / 4);
-    }
-
-    private IReadOnlyList<string> CollectCsFiles(string workspaceRoot, IEnumerable<string>? excludePatterns) {
-        // 默认排除 bin/obj/.git/.xxx — 避免扫描编译产物和临时目录
-        var excludes = (excludePatterns ?? [])
-            .Select(p => p.TrimEnd('/', '\\'))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        // 强制加入 bin/obj/.git/.xxx (用户明确要求跳过 bin/obj) — 委托 CodeIndexExcludedDirCatalog
-        foreach (var forced in CodeIndexExcludedDirCatalog.DefaultExcludedDirs) {
-            excludes.Add(forced);
-        }
-
-        var result = new List<string>();
-        CollectCsFilesRecursive(workspaceRoot, workspaceRoot, excludes, result);
-        return result;
-    }
-
-    private void CollectCsFilesRecursive(string currentDir, string workspaceRoot, HashSet<string> excludes, List<string> result) {
-        try {
-            foreach (var dir in _fs.EnumerateDirectories(currentDir, "*", SearchOption.TopDirectoryOnly)) {
-                var span = dir.AsSpan();
-                var lastSep = span.LastIndexOfAny(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                var dirName = lastSep >= 0 ? span[(lastSep + 1)..] : span;
-
-                if (excludes.Contains(dirName.ToString())) {
-                    continue;
-                }
-
-                CollectCsFilesRecursive(dir, workspaceRoot, excludes, result);
-            }
-
-            foreach (var file in _fs.EnumerateFiles(currentDir, "*.cs", SearchOption.TopDirectoryOnly)) {
-                result.Add(file);
-            }
-            foreach (var file in _fs.EnumerateFiles(currentDir, "*.md", SearchOption.TopDirectoryOnly)) {
-                result.Add(file);
-            }
-        } catch (UnauthorizedAccessException ex) { _logger?.LogWarning(ex, "CodeIndexer: 扫描目录时访问被拒绝"); }
-    }
-
-    private List<string> CollectFiles(string workspaceRoot, string pattern) {
-        var result = new List<string>();
-        try {
-            foreach (var file in _fs.EnumerateFiles(workspaceRoot, pattern, SearchOption.TopDirectoryOnly)) {
-                result.Add(file);
-            }
-        } catch (UnauthorizedAccessException ex) { _logger?.LogWarning(ex, "CodeIndexer: 按模式 {Pattern} 收集文件时访问被拒绝", pattern); }
-        return result;
-    }
-
-    private Dictionary<string, string> BatchGetStoredHashes(IReadOnlyList<string> filePaths) {
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (filePaths.Count == 0) return result;
-
-        var snap = _store.GetSnapshot();
-        foreach (var fp in filePaths) {
-            if (snap.FileTracking.TryGetValue(fp, out var entry)) {
-                result[fp] = entry.Hash;
-            }
-        }
-        return result;
-    }
-
-    private IReadOnlyList<string> GetTrackedFilesInWorkspace(string workspaceRoot) {
-        var snap = _store.GetSnapshot();
-        return snap.FileTracking.Keys
-            .Where(p => p.StartsWith(workspaceRoot, StringComparison.OrdinalIgnoreCase))
-            .ToList();
     }
 
     /// <summary>

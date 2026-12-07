@@ -73,7 +73,8 @@
 | 3 | P0-3 ToolFilter | 完成：`CommandLineOptions` 与 `SubAgentOptions` 的 Allowed/Denied 双列表收敛为共享 `ToolFilter` record | Host.Tests 39/39；Agents.Tests 15/15；真机 `--allowed-tools Read,Edit --disallowed-tools Write` 合并打点 2/1；全仓编译无 CS 错误（仅 MockServer.E2E 复制 tree-sitter DLL 的既有环境问题） | 本提交 |
 | 4 | P0-4 SystemPrompt 子配置 | 完成：4 工具开关 → `ToolAvailability`、3 输出风格字段 → `OutputStyleOptions`、2 伴侣字段 → `CompanionInfo` | Brain.Prompts.Tests 7/7；Composition.Tests 17/17；真机 `-p hi --format json` exit 10 基线、提示词构造无崩溃。备注：`OutputStyleConfig` 已存在于 OutputStyleLoader（语义为已加载样式），故配置类型命名为 `OutputStyleOptions` 避免重名；发现 `DefaultSystemPromptProvider` 复制列表原本未传 Companion 字段（现状保持） | 本提交 |
 | 5 | P1-7 Program Hub 启动 | 完成：445 行 Hub 协调职责（查找/物化/指纹/清理/健康探测/拉起/注册）提取为独立 `HubLaunchCoordinator`；Program 1474→1049 行 | CLI 编译 0 警告；真机 `--version` 正常、`-p hi --format json` 的 [HUB] 物化 135ms（硬链接 84/复制 385）、启动与注册全链路正常、exit 10 基线 | 本提交 |
-| 6 | P1-5 DshRpcDispatcher | 顺延（112 方法体量最大，先完成独立职责项） | | |
+| 6 | P1-11 CodeIndexer 文件扫描 | 完成：工作区扫描/哈希读取 5 方法（~70 行）提取为 `CodeIndexFileScanner`，索引器专注构建编排 | CodeIndex.Tests 114/114；编译 0 警告 | 本提交 |
+| 7 | P1-5 DshRpcDispatcher | 顺延（112 方法体量最大，先完成独立职责项） | | |
 | 7 | P1-7 Program Hub 启动 | 待开始 | | |
 | 8 | P1-8 ServiceRegistrationGenerator | 待开始 | | |
 | 9 | P1-9 GoalEngine | 待开始 | | |

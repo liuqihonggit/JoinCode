@@ -88,7 +88,7 @@
 | 18 | P1-17 VimEngine 文件拆分 | 完成：状态机转移组（HandleEscape..FromIndent，448 行）与动作执行组（HandleOperatorInput..，357 行）拆为 partial 文件；主文件 958→152 行 | NativeTui.Tests 185/185；编译 0 警告 | 本提交 |
 | 19 | P1-9 GoalEngine 文件拆分 | 完成：命令组（Start/Pause/Resume/Clear/MarkCompleted/MarkUnmet，591 行）与运行时组（RunLoop/Dispose/命令消费，307 行）拆为 partial；主文件 1109→209 行 | Clock.Tests 423/423；编译 0 警告 | 本提交 |
 | 20 | P1-10 PluginManager 文件拆分 | 完成：卸载组（316 行）与运行时组（178 行）拆为 partial；主文件 981→486 行 | Plugins.Tests 192/192（排除 6 个需预发布 Native DLL 的 E2E 用例）；编译 0 警告 | 本提交 |
-| 21 | P1-16 AnthropicQueryService | 待开始 | | |
+| 21 | P1-16 AnthropicQueryService 文件拆分 | 完成：请求构建组（412 行）与响应/SSE 转换组（192 行）拆为 partial；主文件 944→340 行 | Llm.Tests 177/177；编译 0 警告 | 本提交 |
 | 13 | P1-17 VimEngine | 待开始 | | |
 | 14 | P1-12 PithosDb | 待开始 | | |
 | 15 | P1-13 DshWebHost | 待开始 | | |

@@ -19,7 +19,7 @@ public sealed class HotFileDetector : IHotFileDetector {
         StringComparer.OrdinalIgnoreCase, ".json", ".yaml", ".yml", ".toml");
 
     // 委托 ExcludedDirectoryCatalog.HotFileExcluded — 唯一数据源(消除跨模块重复定义)
-    // 含 17 个目录:核心 4 + 搜索 3 + 热文件 10(对齐原 16 个 + .x 归档目录)
+    // 含 17 个目录:核心 4 + 搜索 3 + 热文件 10(对齐原 16 个 + .xxx 归档目录)
     private static readonly FrozenSet<string> ExcludedDirectories = ExcludedDirectoryCatalog.HotFileExcluded;
 
     /// <summary>

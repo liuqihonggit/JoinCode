@@ -46,9 +46,8 @@ public sealed class SystemPromptDumpTests {
             sb.AppendLine($"| {i + 1} | {s.Name} | {(s.CacheBreak ? "Dynamic" : "Cached")} | {content?.Length ?? 0} |");
         }
 
-        var dir = fs.CombinePath(AppContext.BaseDirectory, ".x");
-        if (!fs.DirectoryExists(dir)) fs.CreateDirectory(dir);
-        var filePath = fs.CombinePath(dir, "system_prompt_dump.md");
+        // 调试产物直接落在测试输出目录：不再借隐藏目录当草稿区（归档目录只放 .del 死文件）。
+        var filePath = fs.CombinePath(AppContext.BaseDirectory, "system_prompt_dump.md");
         await fs.WriteAllText(filePath, sb.ToString());
 
         staticPrefix.Should().NotBeEmpty("静态前缀应包含内容");

@@ -219,7 +219,7 @@ public sealed class IncrementalUpdaterTests : IDisposable {
     }
 
     /// <summary>
-    /// 验证 UpdateDirectoryAsync 跳过 bin/obj/.git/.x 目录(对齐全量扫描与 FileWatcher 的排除规则)
+    /// 验证 UpdateDirectoryAsync 跳过 bin/obj/.git/.xxx 目录(对齐全量扫描与 FileWatcher 的排除规则)
     /// </summary>
     [Fact]
     public async Task UpdateDirectoryAsync_SkipsBinAndObjDirectories() {

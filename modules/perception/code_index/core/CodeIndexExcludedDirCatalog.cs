@@ -2,7 +2,7 @@ namespace JoinCode.CodeIndex;
 
 /// <summary>
 /// 代码索引排除目录目录 — 强制跳过的目录名唯一数据源
-/// 消除 FileWatcherIntegration/IncrementalUpdater/CodeIndexer 三处硬编码 { "bin", "obj", ".git", ".x" } 的重复定义。
+/// 消除 FileWatcherIntegration/IncrementalUpdater/CodeIndexer 三处硬编码 { "bin", "obj", ".git", ".xxx" } 的重复定义。
 ///
 /// 委托 ExcludedDirectoryCatalog.CodeIndexExcluded(单数据源统一):
 /// 本类保留为兼容入口,避免破坏现有引用(CodeIndexer/IncrementalUpdater/FileWatcherIntegration),

@@ -10,7 +10,7 @@
       "tool_calls": [
         {
           "tool_name": "read",
-          "arguments": "{\"file_path\":\"D:\\\\JoinCode\\\\README.md\"}",
+          "arguments": "{\"file_path\":\"README.md\"}",
           "tool_call_id": "call_resp_001"
         }
       ]

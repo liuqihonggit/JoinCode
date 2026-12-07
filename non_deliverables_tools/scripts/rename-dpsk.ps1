@@ -3,7 +3,7 @@ param(
 )
 
 $rootDir = "D:\DeepSeekTUI"
-$excludeDirs = @('\artifacts\', '\.git\', '\.x\', '\obj\', '\bin\', '\.reference\')
+$excludeDirs = @('\artifacts\', '\.git\', '\.xxx\', '\obj\', '\bin\', '\.reference\')
 
 $extensions = @('*.cs', '*.csproj', '*.props', '*.targets', '*.ps1')
 

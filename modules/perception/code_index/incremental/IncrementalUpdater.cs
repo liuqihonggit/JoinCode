@@ -84,7 +84,7 @@ public sealed class IncrementalUpdater : IDisposable {
         ArgumentNullException.ThrowIfNull(directoryPath);
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
-        // 过滤掉 bin/obj/.git/.x 目录下的文件(对齐全量扫描与 FileWatcher 排除规则)
+        // 过滤掉 bin/obj/.git/.xxx 目录下的文件(对齐全量扫描与 FileWatcher 排除规则)
         var csFiles = _fs.GetFiles(directoryPath, "*.cs", SearchOption.AllDirectories)
             .Where(f => !IsInExcludedDirectory(f))
             .ToArray();

@@ -3,7 +3,7 @@ namespace JoinCode.CodeIndex;
 /// <summary>
 /// 代码索引增量更新 Actor — 基于 FileWatcherActorBase,监控 *.cs 文件变更触发索引更新。
 /// <para>对齐 ADR 0101: 消除 _pendingLock/_pendingUpdates,Actor Consumer 串行化索引更新。</para>
-/// <para>排除目录: bin, obj, .git, .x — 用 Span&lt;char&gt; 零 GC 检查。</para>
+/// <para>排除目录: bin, obj, .git, .xxx — 用 Span&lt;char&gt; 零 GC 检查。</para>
 /// </summary>
 public sealed partial class FileWatcherIntegration : FileWatcherActorBase {
     private readonly ICodeIndexer _indexer;

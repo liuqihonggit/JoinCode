@@ -333,8 +333,8 @@ BinaryContentTypeCatalog (lib/infrastructure, 单数据源)
 | `server/code_index/core/CodeIndexExcludedDirCatalog.cs` | 删除本地 HashSet+数组,委托 ExcludedDirectoryCatalog.CodeIndexExcluded/CodeIndexExcludedArray/IsInExcludedDirectory |
 | `app/cli/entry/startup/core/SessionInitStep.cs` | 删除本地 IsInExcludedDirectory 实现(13 行),委托 ExcludedDirectoryCatalog.IsInExcludedDirectory |
 | `non_deliverables_tools/jcc_audit_ast_cli/core/FileFilter.cs` | 删除本地 8 项数组,委托 ExcludedDirectoryCatalog.AuditExcludedArray |
-| `lib/infrastructure/hot_spot/HotFileDetector.cs` | 删除本地 FrozenSet.Create(16 项),委托 ExcludedDirectoryCatalog.HotFileExcluded(17 项,+.x) |
-| `lib/infrastructure/utils/text/MarkdownWalker.cs` | 删除本地 12 项数组,委托 ExcludedDirectoryCatalog.MarkdownWalkExcludedArray(13 项,+.x) |
+| `lib/infrastructure/hot_spot/HotFileDetector.cs` | 删除本地 FrozenSet.Create(16 项),委托 ExcludedDirectoryCatalog.HotFileExcluded(17 项,+.xxx) |
+| `lib/infrastructure/utils/text/MarkdownWalker.cs` | 删除本地 12 项数组,委托 ExcludedDirectoryCatalog.MarkdownWalkExcludedArray(13 项,+.xxx) |
 | `gen/aot_safety.generator/.../ProjectStructureRule.cs` | 保持本地集合(分析器约束),加注释说明与 ExcludedDirectoryCatalog.SearchExcluded 保持同步 |
 | `lib/abstractions/abs_hands/code/VcsDirectoryExclusions.cs` | 新增 GlobPatterns 派生属性(12 模式:6 目录 + 6 glob) |
 | `lib/abstractions/abs_guard/security/scanning/SecurityPatterns.cs` | VcsInternal 从硬编码 3 个改为委托 VcsDirectoryExclusions.GlobPatterns(6 个,补全 .bzr/.jj/.sl) |
@@ -368,7 +368,7 @@ VcsDirectoryExclusions (lib/abstractions, 单数据源)
 
 ### 行为统一说明
 
-- **.x 归档目录补全**:原 HotFileDetector(16)/MarkdownWalker(12)/FileFilter(8) 均不含 .x,委托后统一补全为 17/13/9(.x 是归档目录,所有扫描都应排除)
+- **.xxx 归档目录补全**:原 HotFileDetector(16)/MarkdownWalker(12)/FileFilter(8) 均不含 .xxx,委托后统一补全为 17/13/9(.xxx 是归档目录,所有扫描都应排除)
 - **VCS 目录补全**:原 SecurityPatterns.VcsInternal 仅 3 个(.git/.svn/.hg),委托后补全为 6 个(.git/.svn/.hg/.bzr/.jj/.sl),与 VcsDirectoryExclusions.Names 一致
 - **大小写不敏感**:所有集合保持 OrdinalIgnoreCase(FrozenSet 比较器)
 - **数组形式**:为不依赖 FrozenSet 的消费方(jcc_audit_ast_cli)提供 *Array 属性

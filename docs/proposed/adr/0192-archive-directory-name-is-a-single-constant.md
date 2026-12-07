@@ -128,6 +128,9 @@ Robocopy 守卫测试里 `\.xxx\` 是**路径数据**（保留设备名用例）
 | 顺带清理 | 删除 `MockToolCallScript.ToolResult`（0 消费）与 59 处赋值；删除 `test/mock/open_ai.mock_server/` 下 7 个零引用、未进 csproj `Content` 的配置 json |
 | 二次修正（D5） | `TrashDirectoryCatalog.cs` 从 `abstractions_primitives_utils/src/constants/directory/` 迁到 `abstractions_primitives_tools/src/constants/`；search 组 exe 不再需要 Utils |
 | 残留 `.x` 收口 | `ProjectStructureRule` 本地副本与两条 `HelpLinkUri` 文案改 `.xxx`；`inject_migration/Program.cs` 扫描过滤改 `\.xxx\`；`cli/GlobalUsings.cs` 过时注释改 `.xxx/`；`mockserver_dirty_tools_multi.json` 10 处路径改 `.xxx` |
+| 二轮清扫（注释/脚本/文档） | 代码注释：`MarkdownWalker` / `HotFileDetector` / `SessionInitStep` / `FileWatcherIntegration` / `IncrementalUpdater` / `CodeIndexer` / `CodeIndexExcludedDirCatalog` / `IncrementalUpdaterTests`；脚本排除集：`check-remaining.ps1` / `rename-dpsk*.ps1` / `inject_migration`；文档：`CLI2CLI_PIPE_TESTING.md`、`TASK031`、`TASK081`（ve 组 25 → 现存 16） |
+| 死数据清理 | 删 `mock_server.core/configs/` 三个零引用 fixture（`dirty_tools` / `dirty_tools_multi` / `test`，目录随之消失）；`anthropic`/`deep_seek`/`responses` 三个 provider mock 的 `read` 载荷从 `D:\JoinCode\README.md` 改相对 `README.md`（原来只有作者本机可读，CI 与开发机行为不一致） |
+| 保留（有意） | `TrashDirectoryCatalogTests` 里 `IsTrashSegment(".x").Should().BeFalse()` 是「旧名已淘汰」的回归钉子；历史文档（`docs/implemented/`、ADR 0079/0173）引用已删文件的叙述按原样保留，属当时事实 |
 
 <!-- 🤖 Auto Decision: 2026-12-07 -->
 <!-- 决策: 归档目录名固定 .xxx，只在 TrashDirectoryCatalog.Name 保留一处字面量，不做 settings 配置 -->

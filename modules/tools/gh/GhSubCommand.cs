@@ -186,6 +186,10 @@ internal static class GhSubCommand {
             // jq 写错属参数错误（不是执行失败）：报原因 + 退出 2，避免静默回退成整份 JSON
             TerminalHelper.WriteError(ex.Message);
             return 2;
+        } catch (UnknownJsonFieldException ex) {
+            // --json 字段全落空同属参数错误：显式报错 + 退出 2，不再静默输出 {}
+            TerminalHelper.WriteError(ex.Message);
+            return 2;
         } finally {
             GhTimingTracker.CurrentTimer.Value = prevTimer;
         }

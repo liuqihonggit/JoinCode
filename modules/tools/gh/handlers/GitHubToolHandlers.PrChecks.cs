@@ -243,11 +243,13 @@ public partial class GitHubToolHandlers {
 
         var (displayedPass, displayedTotal, omittedByLimit) = RenderOrderedChecks(sb, ordered, effectiveMaxPass, maxLimit);
 
-        var omittedPass = passCount - displayedPass;
-        if (omittedPass > 0 && omittedByLimit == 0)
-            sb.Append($"\n… 另有 {omittedPass} 个 pass 未列出");
-        else if (omittedByLimit > 0)
+        // 两种省略要分开报：pass 超上限（默认 5 个）是省流量的压缩，不是 limit 截断。
+        // 之前共用一个计数器，输出会变成"另有 24 个 check 未列出(limit=2147483647)"—— limit 根本没设过。
+        if (omittedByLimit > 0)
             sb.Append($"\n… 另有 {omittedByLimit} 个 check 未列出(limit={maxLimit})");
+        var omittedPass = passCount - displayedPass;
+        if (omittedPass > 0)
+            sb.Append(all ? $"\n… 另有 {omittedPass} 个 pass 未列出" : $"\n… 另有 {omittedPass} 个 pass 未列出(用 --all 展开)");
 
         if (failCount > 0 && !string.IsNullOrEmpty(headRef))
             sb.Append($"\n\n💡 排障建议:\njcc gh run list --branch {headRef} --limit 1  → 找到最新 run ID\njcc gh run view <run_id> --log_failed  → 直接拉失败步骤日志(智能定位错误行)");
@@ -257,13 +259,15 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>渲染排序后的 check 列表 — 返回 (displayedPass, displayedTotal, omittedByLimit)</summary>
-    private static (int Pass, int Total, int Omitted) RenderOrderedChecks(StringBuilder sb, List<(string name, CiJobSeverity severity)> ordered, int effectiveMaxPass, int maxLimit) {
+    /// <para>omittedByLimit 只统计被 --limit 截掉的；pass 超默认上限的省略不计入它，
+    /// 由调用方用 passCount - displayedPass 汇总（两者文案不同，混用一个计数器会输出假 limit）。</para>
+    private static (int Pass, int Total, int OmittedByLimit) RenderOrderedChecks(StringBuilder sb, List<(string name, CiJobSeverity severity)> ordered, int effectiveMaxPass, int maxLimit) {
         var displayedPass = 0;
         var displayedTotal = 0;
         var omittedByLimit = 0;
         foreach (var (name, severity) in ordered) {
             if (displayedTotal >= maxLimit) { omittedByLimit++; continue; }
-            if (severity == CiJobSeverity.Success && displayedPass >= effectiveMaxPass) { omittedByLimit++; continue; }
+            if (severity == CiJobSeverity.Success && displayedPass >= effectiveMaxPass) continue;  // pass 压缩，不属 limit 截断
             sb.Append($"\n{name}\t{severity.ToDisplayShort()}");
             displayedTotal++;
             if (severity == CiJobSeverity.Success) displayedPass++;

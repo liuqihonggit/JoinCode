@@ -116,6 +116,9 @@ internal sealed class PrListItemResponse {
     /// <summary>状态</summary>
     [JsonPropertyName("state")]
     public string State { get; init; } = "";
+    /// <summary>合并时间（null=未合并；REST 的 state 区分不出 merged/closed，PR 列表状态列靠它）</summary>
+    [JsonPropertyName("merged_at")]
+    public string? MergedAt { get; init; }
     /// <summary>作者</summary>
     [JsonPropertyName("user")]
     public UserRefResponse? User { get; init; }

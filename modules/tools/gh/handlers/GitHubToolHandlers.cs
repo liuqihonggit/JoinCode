@@ -401,7 +401,12 @@ public partial class GitHubToolHandlers {
         var (owner, repoName) = resolved.Value;
 
         // tracker 由 GhSubCommand 入口统一创建,timing 由 GhSubCommand 统一输出
-        return await apiCall(_apiClient, owner, repoName).ConfigureAwait(false);
+        try {
+            return await apiCall(_apiClient, owner, repoName).ConfigureAwait(false);
+        } catch (UnknownJsonFieldException ex) {
+            // MCP 侧没有 CLI 层的参数错误通道：转成工具错误返回，别把异常抛给调用方
+            return Fail(ex.Message);
+        }
     }
 
     /// <summary>
@@ -535,25 +540,45 @@ public partial class GitHubToolHandlers {
         try {
             using var doc = JsonDocument.Parse(json);
             var fieldList = fields.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var resolution = new FieldResolution { Fields = new bool[fieldList.Length] };
             var buffer = new ArrayBufferWriter<byte>();
             using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })) {
-                WriteFilteredElement(writer, doc.RootElement, fieldList);
+                WriteFilteredElement(writer, doc.RootElement, fieldList, ref resolution);
                 writer.Flush();
             }
+            // 一个字段都没匹配上 = 参数写错（或该字段只有 GraphQL 才有），不能静默返回 {} / [{}]。
+            // 实测踩坑：`pr view --json mergedAt` 曾返回 `{}`，使用者会误判成"这个 PR 没有合并信息"。
+            // 空数组没有对象可解析，字段名对错无从判断 —— 那种情况照旧返回 []，不报错。
+            if (resolution.Objects > 0 && fieldList.Length > 0 && Array.IndexOf(resolution.Fields, true) < 0)
+                throw new UnknownJsonFieldException(fields, json);
             return Encoding.UTF8.GetString(buffer.WrittenSpan);
+        } catch (UnknownJsonFieldException) {
+            throw;  // 参数错误要透到 CLI 层转退出码 2，不能被下面的宽容回退吞掉
         } catch {
             return json;
         }
     }
 
     /// <summary>
-    /// 递归写入过滤后的 JSON 元素
+    /// --json 字段解析统计 — <see cref="Fields"/> 按请求下标记录"至少命中过一次"，
+    /// <see cref="Objects"/> 记录实际解析到的对象数（空数组时不计，用于区分"字段写错"与"本来没数据"）。
     /// </summary>
-    private static void WriteFilteredElement(Utf8JsonWriter writer, JsonElement element, string[] fields) {
+    private struct FieldResolution {
+        /// <summary>每个请求字段是否至少命中一次。</summary>
+        public bool[] Fields;
+        /// <summary>解析到的对象数量。</summary>
+        public int Objects;
+    }
+
+    /// <summary>
+    /// 递归写入过滤后的 JSON 元素
+    /// <para><paramref name="resolved"/> 按字段下标累计"至少命中过一次"，用于判断整份 JSON 是否全字段落空</para>
+    /// </summary>
+    private static void WriteFilteredElement(Utf8JsonWriter writer, JsonElement element, string[] fields, ref FieldResolution resolution) {
         if (element.ValueKind == JsonValueKind.Array) {
             writer.WriteStartArray();
             foreach (var item in element.EnumerateArray()) {
-                WriteFilteredElement(writer, item, fields);
+                WriteFilteredElement(writer, item, fields, ref resolution);
             }
             writer.WriteEndArray();
         } else if (element.ValueKind == JsonValueKind.Object) {
@@ -561,11 +586,11 @@ public partial class GitHubToolHandlers {
             if (arrayProp is not null) {
                 writer.WriteStartArray();
                 foreach (var item in element.GetProperty(arrayProp).EnumerateArray()) {
-                    WriteFilteredObject(writer, item, fields);
+                    WriteFilteredObject(writer, item, fields, ref resolution);
                 }
                 writer.WriteEndArray();
             } else {
-                WriteFilteredObject(writer, element, fields);
+                WriteFilteredObject(writer, element, fields, ref resolution);
             }
         } else {
             element.WriteTo(writer);
@@ -597,19 +622,41 @@ public partial class GitHubToolHandlers {
 
     /// <summary>
     /// 写入过滤后的 JSON 对象 — 只包含指定字段
-    /// <para>支持 gh CLI 平铺字段别名（如 headRefName→head.ref），与系统 gh --json 行为对齐</para>
+    /// <para>字段解析顺序：原样 → 结构别名（headRefName→head.ref / mergeCommit→{"oid"}）→ camelCase→snake_case，
+    /// 后两步让系统 gh 文档里的 --json 字段名（mergedAt/headSha/displayTitle…）在 REST 响应上也能命中。</para>
     /// </summary>
-    private static void WriteFilteredObject(Utf8JsonWriter writer, JsonElement element, string[] fields) {
+    private static void WriteFilteredObject(Utf8JsonWriter writer, JsonElement element, string[] fields, ref FieldResolution resolution) {
         writer.WriteStartObject();
-        foreach (var field in fields) {
+        resolution.Objects++;
+        for (var i = 0; i < fields.Length; i++) {
+            var field = fields[i];
             if (element.TryGetProperty(field, out var value)) {
                 writer.WritePropertyName(field);
                 value.WriteTo(writer);
+                resolution.Fields[i] = true;
+                continue;
+            }
+            // mergeCommit 在系统 gh 里是对象 {oid}，REST 只有 merge_commit_sha 字符串 — 包一层保持形状一致
+            if (field.Equals("mergeCommit", StringComparison.OrdinalIgnoreCase)
+                && element.TryGetProperty("merge_commit_sha", out var sha) && sha.ValueKind == JsonValueKind.String
+                && !string.IsNullOrEmpty(sha.GetString())) {
+                writer.WritePropertyName(field);
+                writer.WriteStartObject();
+                writer.WriteString("oid", sha.GetString());
+                writer.WriteEndObject();
+                resolution.Fields[i] = true;
                 continue;
             }
             if (TryResolveFlattenedAlias(element, field, out var flattened)) {
                 writer.WritePropertyName(field);
                 flattened.WriteTo(writer);
+                resolution.Fields[i] = true;
+                continue;
+            }
+            if (TryResolveSnakeCaseAlias(element, field, out var snakeCased)) {
+                writer.WritePropertyName(field);
+                snakeCased.WriteTo(writer);
+                resolution.Fields[i] = true;
             }
         }
         writer.WriteEndObject();
@@ -618,7 +665,8 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// gh CLI 平铺字段别名解析 — 系统 gh CLI 用 --json headRefName 时从嵌套 head.ref 提取并平铺输出
     /// <para>映射: headRefName→head.ref, headRefOid→head.sha, baseRefName→base.ref, baseRefOid→base.sha</para>
-    /// <para>简单别名: databaseId→id, nameWithOwner→full_name</para>
+    /// <para>简单别名: databaseId→id, nameWithOwner→full_name, isDraft→draft, url→html_url, author→user</para>
+    /// <para>run 命令: number→run_number（PR/Issue 有自己的 number，原样匹配优先，不会冲突）</para>
     /// <para>宽容: 字段名忽略大小写，匹配 gh CLI 习惯</para>
     /// </summary>
     private static bool TryResolveFlattenedAlias(JsonElement element, string field, out JsonElement value) {
@@ -627,6 +675,14 @@ public partial class GitHubToolHandlers {
             return element.TryGetProperty("id", out value);
         if (field.Equals("nameWithOwner", StringComparison.OrdinalIgnoreCase))
             return element.TryGetProperty("full_name", out value);
+        if (field.Equals("isDraft", StringComparison.OrdinalIgnoreCase))
+            return element.TryGetProperty("draft", out value);
+        if (field.Equals("url", StringComparison.OrdinalIgnoreCase) && !element.TryGetProperty("url", out value))
+            return element.TryGetProperty("html_url", out value);
+        if (field.Equals("author", StringComparison.OrdinalIgnoreCase))
+            return element.TryGetProperty("user", out value);
+        if (field.Equals("number", StringComparison.OrdinalIgnoreCase))
+            return element.TryGetProperty("run_number", out value);
         string parent, child;
         if (field.Equals("headRefName", StringComparison.OrdinalIgnoreCase)) { parent = "head"; child = "ref"; }
         else if (field.Equals("headRefOid", StringComparison.OrdinalIgnoreCase)) { parent = "head"; child = "sha"; }
@@ -634,6 +690,32 @@ public partial class GitHubToolHandlers {
         else if (field.Equals("baseRefOid", StringComparison.OrdinalIgnoreCase)) { parent = "base"; child = "sha"; }
         else return false;
         return element.TryGetProperty(parent, out var p) && p.TryGetProperty(child, out value);
+    }
+
+    /// <summary>
+    /// camelCase → snake_case 兜底解析 — 系统 gh 的 --json 字段几乎都是 camelCase，而 REST 响应是 snake_case。
+    /// <para>没有这一步，<c>--json mergedAt / headSha / displayTitle</c> 这类"照文档写"的调用会静默拿到空对象。</para>
+    /// </summary>
+    private static bool TryResolveSnakeCaseAlias(JsonElement element, string field, out JsonElement value) {
+        value = default;
+        var snakeCase = ToSnakeCase(field);
+        return snakeCase.Length != field.Length && element.TryGetProperty(snakeCase, out value);
+    }
+
+    /// <summary>
+    /// camelCase/PascalCase → snake_case — 连续大写按首字母断词（headSHA→head_sha），数字前不断词。
+    /// </summary>
+    private static string ToSnakeCase(string name) {
+        var sb = new StringBuilder(name.Length + 4);
+        for (var i = 0; i < name.Length; i++) {
+            var c = name[i];
+            if (!char.IsUpper(c)) { sb.Append(c); continue; }
+            var prevIsLowerOrDigit = i > 0 && (char.IsLower(name[i - 1]) || char.IsDigit(name[i - 1]));
+            var nextIsLower = i + 1 < name.Length && char.IsLower(name[i + 1]);
+            if (i > 0 && (prevIsLowerOrDigit || nextIsLower)) sb.Append('_');
+            sb.Append(char.ToLowerInvariant(c));
+        }
+        return sb.ToString();
     }
 
     /// <summary>
@@ -714,7 +796,9 @@ public partial class GitHubToolHandlers {
             sb.AppendLine("PR#\t状态\t标题\t作者\t分支");
             foreach (var pr in prs) {
                 var branch = FormatPrBranch(pr);
-                sb.AppendLine($"{pr.Number}\t{pr.State}\t{pr.Title}\t{pr.User?.Login ?? ""}\t{branch}");
+                // REST 的 state 只有 open/closed，"已合并"要看 merged_at —— 否则合并后的 PR 显示成 closed
+                var stateText = pr.MergedAt is not null ? "merged" : pr.State;
+                sb.AppendLine($"{pr.Number}\t{stateText}\t{pr.Title}\t{pr.User?.Login ?? ""}\t{branch}");
             }
             return sb.ToString();
         } catch {

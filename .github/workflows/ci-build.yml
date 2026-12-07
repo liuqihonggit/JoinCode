@@ -77,60 +77,14 @@ jobs:
           python3 non_deliverables_tools/scripts/Resolve-AffectedComponents.py
           echo "mode=$(cat artifacts/ci/mode.txt)" >> "$GITHUB_OUTPUT"
 
-      # 增量路径需要 JoinCode.* 组件包（packed 模式引用的是包，不是工程），它们只在
-      # artifacts/nuget。build job 不走 setup-test-env（后者是下游 job 用的），nuget.config
-      # 里没有 local-feed —— 不补这一步直接 restore 会 NU1101（run 47884885941 实测）。
-      # 用**相对路径**：nuget.config 在仓库根，`artifacts/nuget` 在本地与 CI 上解析一致，
-      # 不必拼平台相关的绝对路径。
-      - name: Add local NuGet feed (incremental path)
-        if: steps.component-cache.outputs.cache-hit != 'true' && steps.affected.outputs.mode == 'incremental'
-        run: >
-          dotnet nuget add source artifacts/nuget --name local-feed --configfile nuget.config
-
-      - name: Restore
+      # 三步（restore / build / pack）抽到同一个脚本里 —— 它们的属性必须逐步完全一致，
+      # 而内联 bash 时已经两次出现「本地验证手动传了属性、CI 脚本漏传」：
+      #   ① Restore 漏 packed → assets 按源码锁定，Build 又编了 51 个源码依赖（111s）
+      #   ② Build 漏 packed → 只还原 2 个工程却按源码求值，NETSDK1004
+      # 脚本是 CI 与本地共用的同一份命令，验证时跑的就是线上跑的那条。
+      - name: Build and pack components
         if: steps.component-cache.outputs.cache-hit != 'true'
-        run: |
-          set -e
-          if [ "${{ steps.affected.outputs.mode }}" = "incremental" ]; then
-            # 必须带 packed 开关：restore 生成的 assets 决定 build 走源码引用还是 PackageReference。
-            # 漏了它 → build 时再传也不生效（assets 已按源码模式锁定），「增量编译 2 个工程」
-            # 实际又去编了 51 个源码依赖（run 47880042018 实测 111s）。
-            dotnet restore artifacts/ci/compile-set.slnx --nologo -p:UsePackedComponents=true
-          else
-            dotnet restore build/sln/JoinCode.Pack.slnx --nologo
-          fi
-
-      - name: Build (source only — skip tests/benchmarks/tools)
-        if: steps.component-cache.outputs.cache-hit != 'true'
-        run: |
-          set -e
-          if [ "${{ steps.affected.outputs.mode }}" = "incremental" ]; then
-            SOLN=artifacts/ci/compile-set.slnx
-            echo "增量编译：$(grep -c . artifacts/ci/compile-set.txt) 个工程（全量 147）"
-          else
-            SOLN=build/sln/JoinCode.Pack.slnx
-            echo "全量编译：147 个工程"
-          fi
-          dotnet build "$SOLN" -c Debug --no-restore --nologo -m \
-            -p:SkipLocalPack=true -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
-
-      - name: Pack (components → NuGet)
-        if: steps.component-cache.outputs.cache-hit != 'true'
-        run: |
-          set -e
-          # 属性必须与 Restore/Build 逐步一致：restore 按 packed 生成的 assets 若在 pack 阶段
-          # 换成源码模式，nuspec 的依赖声明会从 PackageReference 变成 ProjectReference 展开式，
-          # 与上一版包不同 —— 下游 restore 拿到的传递依赖就变了。
-          if [ "${{ steps.affected.outputs.mode }}" = "incremental" ]; then
-            SOLN=artifacts/ci/compile-set.slnx
-            EXTRA=-p:UsePackedComponents=true
-          else
-            SOLN=build/sln/JoinCode.Pack.slnx
-            EXTRA=
-          fi
-          dotnet pack "$SOLN" -c Debug --no-build --nologo \
-            -o "${{ github.workspace }}/artifacts/nuget" $EXTRA \
-            -p:JccAnalyzers=false -p:EnableNETAnalyzers=false -p:AnalysisLevel=none
+        run: bash non_deliverables_tools/scripts/ci-pack-components.sh "${{ steps.affected.outputs.mode }}"
 
       # 增量路径最大的风险不是「编错」而是「漏包」：少一个 nupkg 下游就是 NU1101，
       # 而它要到 10 分钟后的测试 job 才炸。这里当场按数量断言。

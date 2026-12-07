@@ -158,18 +158,11 @@ public record CommandLineOptions {
     public bool NeedsConfigHotReload => !IsNonInteractiveMode;
 
     /// <summary>
-    /// 结构化 JSON 输出模式（--json 参数）
-    /// 子命令和非交互模式下生效：stdout 输出 {ok,data,meta} 结构化 JSON
-    /// 交互模式保持彩色输出不变
+    /// 输出形状 — 由 --json / --format / --output-format 在解析阶段归一为单一枚举。
+    /// <para>子命令和非交互模式下生效：stdout 输出结构化 JSON；交互模式保持彩色输出不变。</para>
+    /// <para>默认 <see cref="JoinCode.OutputMode.Text"/>；--json 等价于 --format json。</para>
     /// </summary>
-    public bool JsonOutput { get; init; }
-
-    /// <summary>
-    /// 输出格式（--format 参数）— text/json/ndjson
-    /// --json 等价于 --format json
-    /// 默认 text（人类可读彩色输出）
-    /// </summary>
-    public string? OutputFormat { get; init; }
+    public OutputMode OutputMode { get; init; } = OutputMode.Text;
 
     /// <summary>
     /// 输入格式（--input-format）— 仅 stream-json 有意义：stdin 逐行读 NDJSON 用户消息，
@@ -184,16 +177,16 @@ public record CommandLineOptions {
     public bool ReplayUserMessages { get; init; }
 
     /// <summary>
-    /// 是否启用 JSON 输出模式（综合 JsonOutput 和 OutputFormat 判断）
+    /// 是否启用 JSON 输出模式（输出形状为 <see cref="JoinCode.OutputMode.Json"/>）。
     /// </summary>
-    public bool IsJsonMode => JsonOutput || string.Equals(OutputFormat, "json", StringComparison.OrdinalIgnoreCase);
+    public bool IsJsonMode => OutputMode == OutputMode.Json;
 
     /// <summary>
-    /// 是否启用 NDJSON 流式输出模式（--format ndjson）— 每行一个 JSON 事件对象，输出到 stdout
+    /// 是否启用 NDJSON 流式输出模式（输出形状为 <see cref="JoinCode.OutputMode.Ndjson"/>）—
+    /// 每行一个 JSON 事件对象，输出到 stdout。
     /// <para>与 <see cref="IsJsonMode"/> 互斥：JSON 模式输出单个信封，NDJSON 模式输出事件流</para>
     /// </summary>
-    public bool IsNdjsonMode => string.Equals(OutputFormat, "ndjson", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(OutputFormat, "stream-json", StringComparison.OrdinalIgnoreCase);
+    public bool IsNdjsonMode => OutputMode == OutputMode.Ndjson;
 
     /// <summary>
     /// SDK 流式输入模式（TASK138）— stdin 逐行读 NDJSON 用户消息，一条进程承载多次查询；
@@ -204,7 +197,7 @@ public record CommandLineOptions {
     /// <summary>
     /// 是否启用结构化输出模式（JSON 或 NDJSON）— 需要抑制 stdout 信息输出
     /// </summary>
-    public bool IsStructuredOutputMode => IsJsonMode || IsNdjsonMode;
+    public bool IsStructuredOutputMode => OutputMode != OutputMode.Text;
 
     /// <summary>
     /// 试跑模式（--dry-run 参数）— 只显示将要执行的操作，不实际执行

@@ -697,16 +697,6 @@ class Program {
         }
     }
 
-    /// <summary>原始参数里的输出形状（options 解析前的最小判定）</summary>
-    private enum RawOutputMode {
-        /// <summary>人类可读文本</summary>
-        Text,
-        /// <summary>单个 JSON 信封</summary>
-        Json,
-        /// <summary>逐行 JSON 事件流</summary>
-        Ndjson,
-    }
-
     /// <summary>
     /// 扫描原始 args 判定输出形状 — 供 <see cref="StartEarlyAwaitTimer"/> 等在
     /// <c>CommandLineOptions</c> 解析前就要决定「错误信封长什么样」的路径使用。
@@ -716,11 +706,11 @@ class Program {
     /// </summary>
     /// <param name="args">原始命令行参数</param>
     /// <returns>输出形状</returns>
-    private static RawOutputMode ScanRawOutputMode(string[] args) {
-        var mode = RawOutputMode.Text;
+    private static OutputMode ScanRawOutputMode(string[] args) {
+        var mode = OutputMode.Text;
         for (var i = 0; i < args.Length; i++) {
             if (args[i] == JccCliArgEnumConstants.Json)
-                mode = RawOutputMode.Json; // 不提前返回：后出现的显式流式格式应胜出（与改造前「两个探测各自独立扫描」一致）
+                mode = OutputMode.Json; // 不提前返回：后出现的显式流式格式应胜出（与改造前「两个探测各自独立扫描」一致）
 
             var isOutputSide = args[i] == JccCliArgEnumConstants.Format || args[i] == JccCliArgEnumConstants.OutputFormat;
             var isInputSide = args[i] == JccCliArgEnumConstants.InputFormat;
@@ -729,10 +719,10 @@ class Program {
 
             var value = args[i + 1];
             if (string.Equals(value, OutputFormatEnumConstants.Json, StringComparison.OrdinalIgnoreCase))
-                mode = RawOutputMode.Json;
+                mode = OutputMode.Json;
             else if (string.Equals(value, OutputFormatEnumConstants.Ndjson, StringComparison.OrdinalIgnoreCase)
                      || string.Equals(value, "stream-json", StringComparison.OrdinalIgnoreCase))
-                return RawOutputMode.Ndjson; // 显式流式优先于先前看到的 --format json
+                return OutputMode.Ndjson; // 显式流式优先于先前看到的 --format json
         }
         return mode;
     }
@@ -740,12 +730,12 @@ class Program {
     /// <summary>
     /// 从原始 args 中检测是否启用结构化输出模式（JSON 或 NDJSON）— 供 StartEarlyAwaitTimer 在 options 解析前使用。
     /// </summary>
-    private static bool IsStructuredOutputFromArgs(string[] args) => ScanRawOutputMode(args) != RawOutputMode.Text;
+    private static bool IsStructuredOutputFromArgs(string[] args) => ScanRawOutputMode(args) != OutputMode.Text;
 
     /// <summary>
     /// 从原始 args 中检测是否启用 NDJSON 模式 — 供 StartEarlyAwaitTimer 在 options 解析前使用。
     /// </summary>
-    private static bool IsNdjsonFromArgs(string[] args) => ScanRawOutputMode(args) == RawOutputMode.Ndjson;
+    private static bool IsNdjsonFromArgs(string[] args) => ScanRawOutputMode(args) == OutputMode.Ndjson;
 
     /// <summary>
     /// 启动 --await N 超时计时器。

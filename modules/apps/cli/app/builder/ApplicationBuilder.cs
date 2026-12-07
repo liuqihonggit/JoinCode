@@ -145,18 +145,34 @@ public static class ApplicationBuilder {
     }
 
     /// <summary>
-    /// 归一输出格式（TASK138）— SDK 客户端用 <c>--output-format stream-json</c>，本仓协议名是 ndjson，
+    /// 归一输出形状（TASK138）— SDK 客户端用 <c>--output-format stream-json</c>，本仓协议名是 ndjson，
     /// 两者同义（每行一个 JSON）；<c>--input-format stream-json</c> 且未显式指定输出格式时默认 ndjson
     /// （否则事件以人类可读文本写进 stdout，SDK 侧无法解析）。
+    /// <para>优先级：显式输出格式 &gt; --json &gt; input-format 隐含 ndjson；与既有消费方
+    /// （<c>IsJsonMode</c> 分支先于 <c>IsNdjsonMode</c>）保持一致。</para>
     /// </summary>
+    /// <param name="json">--json 的值</param>
     /// <param name="outputFormat">--output-format 的值（SDK 方言，可空）</param>
     /// <param name="format">--format 的值（本仓方言，可空）</param>
     /// <param name="inputFormat">--input-format 的值（可空）</param>
-    /// <returns>归一后的输出格式值</returns>
-    private static string? NormalizeOutputFormat(string? outputFormat, string? format, string? inputFormat) {
+    /// <returns>归一后的输出形状</returns>
+    private static OutputMode ResolveOutputMode(bool json, string? outputFormat, string? format, string? inputFormat) {
         var effective = string.IsNullOrWhiteSpace(outputFormat) ? format : outputFormat;
-        var normalized = string.Equals(effective, "stream-json", StringComparison.OrdinalIgnoreCase) ? "ndjson" : effective;
-        return normalized ?? (string.Equals(inputFormat, "stream-json", StringComparison.OrdinalIgnoreCase) ? "ndjson" : null);
+        if (!string.IsNullOrWhiteSpace(effective)) {
+            if (string.Equals(effective, "ndjson", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(effective, "stream-json", StringComparison.OrdinalIgnoreCase))
+                return OutputMode.Ndjson;
+            if (string.Equals(effective, "json", StringComparison.OrdinalIgnoreCase))
+                return OutputMode.Json;
+            return OutputMode.Text;
+        }
+
+        if (json)
+            return OutputMode.Json;
+
+        return string.Equals(inputFormat, "stream-json", StringComparison.OrdinalIgnoreCase)
+            ? OutputMode.Ndjson
+            : OutputMode.Text;
     }
 
     /// <summary>
@@ -195,8 +211,8 @@ public static class ApplicationBuilder {
             DisallowedTools = ParseToolList(result.DisallowedTools),
             SystemPrompt = result.SystemPrompt,
             AppendSystemPrompt = result.AppendSystemPrompt,
-            JsonOutput = result.Json,
-            OutputFormat = NormalizeOutputFormat(result.OutputFormat, result.Format, result.InputFormat),
+
+            OutputMode = ResolveOutputMode(result.Json, result.OutputFormat, result.Format, result.InputFormat),
             InputFormat = result.InputFormat,
             ReplayUserMessages = result.ReplayUserMessages,
             DryRun = result.DryRun,

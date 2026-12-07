@@ -1,0 +1,95 @@
+# TASK183 类型重构总账（超长类型 / 重合类型 / 配置融合）
+
+- 状态：执行中
+- 日期：2026-12-08
+- 目标：按「先列表 → 重要性排序 → 逐个重构 → 每个 commit → 累计 >10 个提 PR 验收」推进存量类型治理。
+- 盘点口径：
+  - 类型块行数/方法数/字段数：`.xxx/scripts/type_metrics.py --min-lines 400 --json .xxx/logs/type-metrics.json`
+  - 字段数基线：`non_deliverables_tools/scripts/verify/Verify-ClassFieldCount.py --top 40`
+  - 排除测试工程、生成器产物、`artifacts/obj/bin/.xxx`；行数为启发式（含嵌套类型），用于排序不作验收数字。
+
+## 1. 用户要求验收表
+
+| 要求 | 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|---|
+| 先列表并做重要性排序 | 本文档 §2 候选清单 + 排序依据 | 执行顺序按 P0→P1→P2 | ✅ | ✅ 清单见 §2 |
+| 太长的类型全部重构 | §3 逐项重构记录（拆分/迁移方法） | 各类型原文件与新增协作类 | 进行中 | 进行中 |
+| 抽取方法、提炼单一职责 | 每项拆出独立协作类/部分类 | 原类型保留编排与转发 | 进行中 | 进行中 |
+| 重合类型融合 | P0-3 ToolFilter、P1 内共享状态类型 | 调用点收敛到共享类型 | 未开始 | 未开始 |
+| 配置融合 | P0-1 OutputMode、P0-2 SkipFlags、P0-4 SystemPrompt 子配置 | 解析器/提供者/测试 | 未开始 | 未开始 |
+| 每完成一个 commit | §3 记录 Commit 列 | git 历史 | ✅ | 每项提交后回填 |
+| 累计 >10 个提 PR 验收 | §3 完成后统一提 PR | PR 描述附本表 | 未开始 | 未开始 |
+
+## 2. 候选清单与排序
+
+排序依据：①职责混杂度（方法数 × 独立职责数）②类型长度 ③与现有工作路线（DSG057）的连续性 ④风险/可验证性。P0 为低风险高确定性收益，P1 为核心长类型，P2 为后续批次。
+
+### P0 配置融合 / 重合类型（先做，快速收敛）
+
+| 序 | 类型 | 现状 | 重构方案 | 风险 | 验收 |
+|---|---|---|---|---|---|
+| P0-1 | `CommandLineOptions` | 37 属性；`JsonOutput/OutputFormat/InputFormat` + 4 个派生属性组合判定 | 引入 `OutputMode` 枚举（Text/Json/Ndjson），解析时归一，派生属性走单一判定 | 低（引擎入口，需全量单测） | Engine.Tests 编译+定向测试；`--json/--output-format` 行为不变 |
+| P0-2 | `CommandLineOptions` | 5 个 `Skip*` bool 散布 | 聚合为 `SkipFlags` record，原属性转发兼容 | 低 | 同上 |
+| P0-3 | `CommandLineOptions` ↔ `SubAgentOptions` | `AllowedTools/DisallowedTools` vs `AllowedTools/DeniedTools` 同义重复 | 共享 `ToolFilter` record（abstractions 层），两侧组合 | 中（跨域引用） | 两域编译 + 定向测试 |
+| P0-4 | `SystemPromptProviderOptions` | 33 属性，含 4 工具开关 + 3 输出风格 + 2 伴侣字段 | `ToolAvailability` / `OutputStyleConfig` / `CompanionInfo` 三组子配置 | 中（提示词链路，改动面广） | Prompts 测试全绿 + 快照等价 |
+
+### P1 超长行为类（核心重构）
+
+| 序 | 类型 | 现状（行/方法/字段） | 主要职责混杂 | 重构方案 | 风险 |
+|---|---|---|---|---|---|
+| P1-5 | `DshRpcDispatcher` | 1435 / 112 / 4 | Workspace/Session/Subagent/Settings/Feedback/Goals/Terminal/Commands/Credentials 九组 RPC | 按域拆为 partial 文件 + 域处理器类，Dispatcher 只保留路由表 | 中 |
+| P1-6 | `QueryEngine` | 1487 / 47 / 14 | 查询迭代、工具调度执行、重试、循环检测、输出块构造 | 提取 `QueryToolExecutor`（调度/执行/结果回填）与 `QueryChunkFactory`（块构造） | 中高（核心链路） |
+| P1-7 | `Program` (CLI) | 1458 / 41 / 6 | 入口编排 + Hub 启动/复制/指纹/清理 + 错误输出 | 提取 `HubLaunchCoordinator`（Hub 相关 12 方法） | 低 |
+| P1-8 | `ServiceRegistrationGenerator` | 1502 / 29 / 60 | Manifest 解析、注册模型构建、代码生成、循环检测、Options 生成 | 按阶段拆：ManifestReader / RegistrationModelBuilder / CodeEmitter / Diagnostics | 中（源生成器） |
+| P1-9 | `GoalEngine` | 1101 / 38 / 24 | 状态机命令（Start/Pause/Resume/Clear/Complete/Unmet）+ Pipeline/Direct 双路径 + 命令消费 | 拆 `GoalCommandExecutor`（双路径模板）+ `GoalCommandConsumer` | 中 |
+| P1-10 | `PluginManager` | 974 / 53 / 12 | 加载（workflow/external/native）、卸载级联、诊断、热重载、命令处理 | 拆 `PluginLoader` / `PluginUnloader` / `PluginDiagnostics` | 中 |
+| P1-11 | `CodeIndexer` | 923 / 32 / 9 | 索引构建、增量更新、搜索、持久化、文件收集 | 拆 `CodeIndexBuilder` / `CodeIndexSearchService` | 中 |
+| P1-12 | `PithosDb` | 1188 / 49 / 19 | 读写、扫描、压缩、WAL 恢复、事务、快照 | 拆 `CompactionController` / `RecoveryService`（先低风险组） | 高（存储核心） |
+| P1-13 | `DshWebHost` | 1073 / 47 / 24 | HTTP 路由、RPC、WebSocket 流、静态文件、更改摘要 | 拆 `DshStreamRouter` / `DshStaticFileServer` | 中 |
+| P1-14 | `GitHubRunLogFilterRunner` | 1117 / 35 / 19 | 缓存键、缓存读写、并行下载、日志过滤/摘要 | 拆 `RunLogCacheStore` / `LogFilterPipeline` | 低 |
+| P1-15 | `JccChatSession` | 933 / 58 / 20 | 会话门面：后台任务、子代理、模型/供应商、设置、流式、命令 | 拆 `BackgroundTaskCoordinator` / `SessionModelSettings` | 中 |
+| P1-16 | `AnthropicQueryService` | 919 / 23 / 0 | 请求构造、消息转换、工具定义、流解析、元数据构造 | 拆 `AnthropicRequestFactory` / `AnthropicStreamTranslator` | 中低 |
+| P1-17 | `VimEngine` | 944 / 33 / 18 | 状态机转移、动作执行、编辑会话 | 按状态处理器拆（From* 状态类） | 中低 |
+
+### P2 后续观察（本轮不一定做）
+
+| 序 | 类型 | 现状 | 说明 |
+|---|---|---|---|
+| P2-18 | `SwissTable` | 1798 行 | 嵌套类型（RawTableInner/Entry/Enumerator/KeyCollection）独立文件化；性能敏感 |
+| P2-19 | `GitHubApiClient` | 978 行 42 方法 | 按 API 域拆 |
+| P2-20 | `PlanModeCommand` | 995 行 38 方法 | 计划模式命令集合 |
+| P2-21 | `AgentHubServer` | 878 行 29 方法 | Hub 服务端职责 |
+| P2-22 | `SandboxManager` | 818 行 31 方法 | 沙箱策略/执行 |
+| P2-23 | `TeamManager` | 752 行 36 方法 | 团队生命周期 |
+| P2-24 | `AgentBase` | 732 行 26 方法 20 字段 | 字段已治理，方法级待评估 |
+
+## 3. 执行记录
+
+| # | 项 | 结果 | 验证 | Commit |
+|---|---|---|---|---|
+| - | 盘点脚本与总账 | 完成 | 脚本输出见 `.xxx/logs/type-metrics.json` | - |
+| 1 | P0-1 OutputMode | 完成：`JsonOutput` + `OutputFormat` + 4 个派生属性收敛为单一 `OutputMode` 枚举；`Program.RawOutputMode` 重复枚举合并复用 | Host.Tests 63/63；真机 `--version` / `--format json` / `--format ndjson` / `--json` 输出形状正确 | 本提交 |
+| 2 | P0-2 SkipFlags | 待开始 | | |
+| 3 | P0-3 ToolFilter | 待开始 | | |
+| 4 | P0-4 SystemPrompt 子配置 | 待开始 | | |
+| 5 | P1-5 DshRpcDispatcher | 待开始 | | |
+| 6 | P1-6 QueryEngine | 待开始 | | |
+| 7 | P1-7 Program Hub 启动 | 待开始 | | |
+| 8 | P1-8 ServiceRegistrationGenerator | 待开始 | | |
+| 9 | P1-9 GoalEngine | 待开始 | | |
+| 10 | P1-10 PluginManager | 待开始 | | |
+| 11 | P1-11 CodeIndexer | 待开始 | | |
+| 12 | P1-12 PithosDb | 待开始 | | |
+| 13 | P1-13 DshWebHost | 待开始 | | |
+| 14 | P1-14 GitHubRunLogFilterRunner | 待开始 | | |
+| 15 | P1-15 JccChatSession | 待开始 | | |
+| 16 | P1-16 AnthropicQueryService | 待开始 | | |
+| 17 | P1-17 VimEngine | 待开始 | | |
+
+> 说明：执行中如某项拆分经评估收益/风险不匹配，记录原因并顺延，不虚假标记完成。
+
+<!-- 🤖 Auto Decision: 2026-12-08 -->
+<!-- 决策: 按 P0 配置融合 → P1 超长行为类 → P2 观察池的顺序执行；每个类型独立 commit -->
+<!-- 原因: P0 改动面小、可快速验证，先建立节奏；P1 按方法数降序（DshRpcDispatcher 112 → QueryEngine 47 → Program 41）优先解决职责混杂最重的类型 -->
+<!-- 替代方案: 按行数排序（SwissTable 1798 第一）——但其为集合库嵌套类型，结构自洽，重构收益低于职责混杂型类 -->
+<!-- 验证: 清单基于脚本实测（7218 类型，196 个 ≥400 行） -->

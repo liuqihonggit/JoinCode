@@ -33,7 +33,11 @@ internal static class BridgeServeCommand {
     /// </summary>
     private static async Task<int> ExecuteBridgeAsync(string? vendor, string? model, string? profile, CancellationToken ct) {
         var fs = IO.FileSystem.FileSystemFactory.Create();
-        var options = new CommandLineOptions { NonInteractive = true, TrustWorkspace = true, SkipModelFetch = true, SkipProviderValidation = true };
+        var options = new CommandLineOptions {
+            NonInteractive = true,
+            TrustWorkspace = true,
+            Skip = new SkipFlags { ModelFetch = true, ProviderValidation = true }
+        };
         if (!string.IsNullOrEmpty(vendor))
             options = options with { Vendor = vendor };
         if (!string.IsNullOrEmpty(model))

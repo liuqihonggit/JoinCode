@@ -22,7 +22,7 @@ public sealed class CliModule : IAppModule {
     public async Task ConfigureAsync(IServiceProvider services, CancellationToken ct) {
         // SkipChatServices 时跳过斜杠命令注册 — jcc gh/mcp_call 等元命令不需要斜杠命令
         var options = services.GetService<CommandLineOptions>();
-        if (options?.SkipChatServices ?? false)
+        if (options?.Skip.ChatServices ?? false)
             return;
 
         // 将 ExposeToMcp=true 的斜杠命令注册为 MCP 工具（通过 SlashToMcpAdapter 包装）

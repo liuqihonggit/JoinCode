@@ -250,11 +250,13 @@ public sealed class McpCliCommand {
         var options = new CommandLineOptions {
             NonInteractive = true,
             TrustWorkspace = true,
-            SkipModelFetch = true,
-            SkipProviderValidation = true,
-            SkipChatServices = true,
-            SkipProviderConfig = true,
-            SkipToolFilter = skipToolFilter,
+            Skip = new SkipFlags {
+                ModelFetch = true,
+                ProviderValidation = true,
+                ChatServices = true,
+                ProviderConfig = true,
+                ToolFilter = skipToolFilter
+            },
             ToolNameFilter = toolFilter
         };
         if (!string.IsNullOrEmpty(vendor))

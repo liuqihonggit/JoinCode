@@ -68,8 +68,8 @@
 | # | 项 | 结果 | 验证 | Commit |
 |---|---|---|---|---|
 | - | 盘点脚本与总账 | 完成 | 脚本输出见 `.xxx/logs/type-metrics.json` | - |
-| 1 | P0-1 OutputMode | 完成：`JsonOutput` + `OutputFormat` + 4 个派生属性收敛为单一 `OutputMode` 枚举；`Program.RawOutputMode` 重复枚举合并复用 | Host.Tests 63/63；真机 `--version` / `--format json` / `--format ndjson` / `--json` 输出形状正确 | 本提交 |
-| 2 | P0-2 SkipFlags | 待开始 | | |
+| 1 | P0-1 OutputMode | 完成：`JsonOutput` + `OutputFormat` + 4 个派生属性收敛为单一 `OutputMode` 枚举；`Program.RawOutputMode` 重复枚举合并复用 | Host.Tests 63/63；真机 `--version` / `--format json` / `--format ndjson` / `--json` 输出形状正确 | c0c14379d |
+| 2 | P0-2 SkipFlags | 完成：5 个 `Skip*` bool 聚合为 `SkipFlags`，调用点统一 `options.Skip.*` | 编译 0 警告；真机 `mcp_list` 轻量宿主 exit 0、`--version` 正常 | 本提交 |
 | 3 | P0-3 ToolFilter | 待开始 | | |
 | 4 | P0-4 SystemPrompt 子配置 | 待开始 | | |
 | 5 | P1-5 DshRpcDispatcher | 待开始 | | |

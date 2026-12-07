@@ -225,35 +225,13 @@ public record CommandLineOptions {
     public bool Quiet { get; init; }
 
     /// <summary>
-    /// 跳过模型列表后台拉取（子命令模式如 mcp_call/mcp_search 不需要 LLM 服务，避免不必要的网络请求和警告）
+    /// 启动链路跳过开关集合 — 元命令/桥接等轻量宿主按需裁剪初始化阶段。
+    /// <para>包含模型拉取、Provider 校验、聊天服务、工具过滤、Provider 配置五类跳过语义。</para>
     /// </summary>
-    public bool SkipModelFetch { get; init; }
+    public SkipFlags Skip { get; init; } = SkipFlags.None;
 
     /// <summary>
-    /// 跳过 Provider API Key 验证（元命令模式如 mcp_list/slash_call/slash_list 不需要 LLM 服务，CI 环境无 API Key 时也能运行）
-    /// </summary>
-    public bool SkipProviderValidation { get; init; }
-
-    /// <summary>
-    /// 跳过聊天相关服务构造（IChatService/ISkillService/IChatClient）— 工具元命令模式如 gh/mcp_call/mcp_list
-    /// 只需 IMcpToolRegistry，不承担聊天依赖链构造开销（启动开销优化）
-    /// </summary>
-    public bool SkipChatServices { get; init; }
-
-    /// <summary>
-    /// 跳过工具名过滤 — mcp serve 需要暴露所有工具给外部客户端，不受 SkipChatServices 触发的 gh_* 过滤影响
-    /// </summary>
-    public bool SkipToolFilter { get; init; }
-
-    /// <summary>
-    /// 跳过供应商/模型配置加载 — 工具元命令（<c>mcp_call</c>/<c>mcp_list</c>/<c>mcp_schema</c>）只碰工具注册表，
-    /// 不需要 LLM。原路径要构 <c>ProviderDefinitionRegistry</c> + 读 models 目录，实测占单次调用 2.5s 里的 1.3s。
-    /// <para>为 true 时配置只从 <c>settings.json</c> 的 current 段取 UI 偏好，Provider 留空。</para>
-    /// </summary>
-    public bool SkipProviderConfig { get; init; }
-
-    /// <summary>
-    /// 精确工具名过滤器 — <c>SkipChatServices</c> 模式下默认只注册 <c>gh_*</c>（gh 元命令需要），
+    /// 精确工具名过滤器 — <c>Skip.ChatServices</c> 模式下默认只注册 <c>gh_*</c>（gh 元命令需要），
     /// 但 <c>mcp_call &lt;工具&gt;</c> 恰恰要执行「任意一个」工具：不过滤就查不到，全注册又要解析所有 handler。
     /// 由调用方传入「只放行本次要执行的工具名」，注册表里就只构造这一个 handler。
     /// <para>为 null 时退回默认的 <c>gh_*</c> 过滤（行为与历史一致）。</para>

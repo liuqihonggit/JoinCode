@@ -21,6 +21,7 @@ internal sealed partial class DshRpcDispatcher {
     private readonly DshAgentRpcHandlers _agent;
     private readonly DshSessionRpcHandlers _session;
     private readonly DshCommandRpcHandlers _command;
+    private readonly DshPlatformRpcHandlers _platform;
 
     /// <summary>会话列表一次返回的最大条数（前端空 cursor 即从头拉取）</summary>
     private const int SessionListLimit = DshSessionStore.MaxSessions;
@@ -38,6 +39,7 @@ internal sealed partial class DshRpcDispatcher {
         _turns = new DshTurnRunner(services);
         _session = new DshSessionRpcHandlers(services, _turns);
         _command = new DshCommandRpcHandlers(services);
+        _platform = new DshPlatformRpcHandlers(services);
         _directory = new DshDirectoryRpcHandlers(services);
         _feedback = new DshFeedbackRpcHandlers(services);
         _workspace = new DshWorkspaceRpcHandlers(services);
@@ -64,164 +66,8 @@ internal sealed partial class DshRpcDispatcher {
     /// <summary>把同步处理器适配为异步签名</summary>
     private static Handler Sync(Func<JsonElement, DshRpcResult> handler) => (args, _) => Task.FromResult(handler(args));
 
-    /// <summary>llm/listProviders：模型目录分组投影（与 session/modelCatalog 同源，TASK058 B2）</summary>
-    private DshRpcResult LlmListProviders(JsonElement args) => Ok(_services.Models.Current.Groups
-        .Select(group => new DshProviderInfo { Id = group.Id, Name = group.Name })
-        .ToList());
-
     /// <summary>会话队列快照透传（updateQueue 响应与测试消费；internal 接缝）</summary>
     internal IReadOnlyList<DshTurnRunner.QueueItem> ListQueue(string sessionId) => _turns.ListQueue(sessionId);
-
-    /// <summary>
-    /// credentials/describe：按引用名批量回状态 — 环境变量优先，其次共享 auth.json；
-    /// 可写标记只对当前可路由供应商为真（模型页据此决定显示编辑/删除）。
-    /// </summary>
-    private async Task<DshRpcResult> CredentialsDescribe(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshCredentialsDescribeArgs);
-        if (request is null || request.Refs.Count == 0) {
-            return Fail("credentials/rejected",
-                $"credentials/describe 需要 refs（凭据引用名数组，元素如 DEEPSEEK_API_KEY）；收到 args={Describe(args)}");
-        }
-        return Ok(await _services.Credentials.DescribeAsync(request.Refs, cancellationToken));
-    }
-
-    /// <summary>credentials/set：写入供应商密钥（只接受当前供应商路由的引用，未知引用给出可写清单）</summary>
-    private async Task<DshRpcResult> CredentialsSet(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshCredentialsSetArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.Ref)) {
-            return Fail("credentials/rejected",
-                $"credentials/set 需要 ref（凭据引用名，如 DEEPSEEK_API_KEY）与 value（明文密钥）；收到 args={Describe(args)}");
-        }
-        var (ok, message) = await _services.Credentials.SetAsync(request.Ref, request.Value, cancellationToken);
-        return ok ? OkUndefined() : Fail("credentials/rejected", message);
-    }
-
-    /// <summary>credentials/unset：移除共享 auth.json 中的密钥（环境变量来源诚实拒绝并指明变量名）</summary>
-    private async Task<DshRpcResult> CredentialsUnset(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshCredentialsUnsetArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.Ref)) {
-            return Fail("credentials/rejected",
-                $"credentials/unset 需要 ref（凭据引用名，如 DEEPSEEK_API_KEY）；收到 args={Describe(args)}");
-        }
-        var (ok, message) = await _services.Credentials.UnsetAsync(request.Ref, cancellationToken);
-        return ok ? OkUndefined() : Fail("credentials/rejected", message);
-    }
-
-    /// <summary>llm/discoverModels：按供应商协议拉模型清单（密钥优先用请求体，其次复用已存凭据）</summary>
-    private async Task<DshRpcResult> LlmDiscoverModels(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshDiscoverModelsArgs);
-        if (request is null) {
-            return Fail("llm/discoverModels-rejected",
-                $"llm/discoverModels 需要 {{settingsNs, request:{{\"baseURL\",\"api\",\"apiKey\",\"provider\"}}}}；收到 args={Describe(args)}");
-        }
-        return await _services.Discovery.DiscoverAsync(request.Request, cancellationToken);
-    }
-
-    /// <summary>
-    /// sessionReferenceResolver/candidates：@ 菜单里的会话候选 — 排除发起会话自身，
-    /// 查询词匹配标题/会话 ID/工作目录，同工作区优先。会话不存在时返回 context-not-found（前端按空列表降级）。
-    /// </summary>
-    private async Task<DshRpcResult> SessionReferenceCandidates(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshSessionReferenceCandidatesArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.AgentId)) {
-            return Fail("sessionReferenceResolver/rejected",
-                $"sessionReferenceResolver/candidates 需要 agentId（发起补全的会话）与 query（@ 后已输入的文本，可为空串）；收到 args={Describe(args)}");
-        }
-        if (!await _services.Sessions.ExistsAsync(request.AgentId, cancellationToken)) {
-            return Fail("gateway/context-not-found",
-                $"会话 {request.AgentId} 不存在（或引擎会话存储尚未就绪），无法解析 @ 会话引用；请先打开一个已存在的会话再输入 @");
-        }
-        return Ok(await _services.Sessions.ReferenceCandidatesAsync(request.AgentId, request.Query, cancellationToken));
-    }
-
-    /// <summary>
-    /// $events/result：前端对 waterfall 帧的回帖（approval 决策等）。
-    /// 载荷 {clientId, eventId, outcome}；结算结果对前端不可见（回帖 RPC 只需 ok），
-    /// 未知 eventId / clientId 不符幂等返回 ok（bridge 内部记录）。
-    /// </summary>
-    private async Task<DshRpcResult> EventsResult(JsonElement args, CancellationToken cancellationToken) {
-        var body = args.Deserialize(DshJsonContext.Default.DshEventsResultArgs);
-        if (body is null || string.IsNullOrEmpty(body.EventId) || body.Outcome is null) {
-            return Fail("events/result-rejected", $"$events/result 需要 {{clientId, eventId, outcome}} 三字段；收到 args={Describe(args)}");
-        }
-        await _services.Approvals.SettleAsync(body.ClientId, body.EventId, body.Outcome);
-        await _services.Questions.SettleAsync(body.ClientId, body.EventId, body.Outcome);
-        return Ok(new DshEventsResultValue());
-    }
-
-    /// <summary>
-    /// userQuestions/answer：DSH 的「continued（计时等待）问题」续答入口。
-    /// 宿主 ask_user_question 是阻塞式调用，答案随 <c>$events/result</c> 直接回给引擎，
-    /// 不存在可续答的 continued 队列，因此诚实返回 false（该问题已不可续答）。
-    /// 参数缺失时给出三字段引导，避免前端拿着空载荷反复重试。
-    /// </summary>
-    private static DshRpcResult UserQuestionsAnswer(JsonElement args) {
-        var body = args.Deserialize(DshJsonContext.Default.DshUserQuestionsAnswerArgs);
-        if (body is null || string.IsNullOrEmpty(body.CallId) || body.Answer is null) {
-            return Fail("userQuestions/answer-rejected",
-                $"userQuestions/answer 需要 {{agentId, callId, answer}} 三字段（answer={{answers:[{{id,selected,custom?}}]}}）；收到 args={Describe(args)}");
-        }
-        GuiDiag.Log($"[DSH-QUESTION] answer rpc ignored agent={body.AgentId} callId={body.CallId}: host questions settle via $events/result");
-        return OkBool(false);
-    }
-
-    /// <summary>待确认收件箱列表 — 引擎未就绪时返回 available=false 与引导文案。</summary>
-    private DshRpcResult PendingConfirmationsList(JsonElement args) => Ok(_services.PendingConfirmations.List());
-
-    /// <summary>结算单条待确认票据；ID/决策缺失时给出字段引导。</summary>
-    private DshRpcResult PendingConfirmationsResolve(JsonElement args) {
-        var request = args.Deserialize(DshJsonContext.Default.DshPendingConfirmationResolveArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.Id) || string.IsNullOrWhiteSpace(request.Decision)) {
-            return Fail("pendingConfirmations/rejected",
-                $"pendingConfirmations/resolve 需要 {{id, decision}}（decision=approve|deny）；收到 args={Describe(args)}");
-        }
-        return Ok(_services.PendingConfirmations.Resolve(request.Id, request.Decision));
-    }
-
-    /// <summary>批量结算全部待确认票据；决策缺失时给出字段引导。</summary>
-    private DshRpcResult PendingConfirmationsResolveAll(JsonElement args) {
-        var request = args.Deserialize(DshJsonContext.Default.DshPendingConfirmationResolveAllArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.Decision)) {
-            return Fail("pendingConfirmations/rejected",
-                $"pendingConfirmations/resolveAll 需要 decision（approve|deny）；收到 args={Describe(args)}");
-        }
-        return Ok(_services.PendingConfirmations.ResolveAll(request.Decision));
-    }
-
-    /// <summary>
-    /// 权限预设目录 — 引擎 <see cref="PermissionMode"/> 枚举为唯一数据源（TASK058 DTO 统一原则）：
-    /// 枚举 [EnumValue] 值即前端词汇（plan/auto/ask/bypass/unattended），默认取引擎当前模式，未就绪回退 auto。
-    /// </summary>
-    private async Task<DshRpcResult> PermissionPresetsCatalog(JsonElement args, CancellationToken cancellationToken) {
-        var current = _services.Engine is { } engine
-            ? await engine.GetCurrentPermissionModeAsync(cancellationToken)
-            : PermissionMode.Auto;
-        var options = Enum.GetValues<PermissionMode>()
-            .Select(mode => new DshPresetOption { Value = mode.ToValue(), Name = mode.ToValue() })
-            .ToList();
-        var currentName = current.ToValue();
-        return Ok(new DshPermissionPresetCatalog {
-            Options = options,
-            DefaultOptions = options,
-            DefaultPreset = options.Any(option => option.Value == currentName) ? currentName : PermissionMode.Auto.ToValue(),
-        });
-    }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     private static DshRpcResult OkBool(bool value) => Success(JsonSerializer.SerializeToElement(value, DshJsonContext.Default.Boolean));
 

@@ -15,57 +15,93 @@ internal sealed class DshHostServices {
     internal DshHostServices(IFileSystem fileSystem, string? workspaceFilePath = null, string? journalDirectory = null, string? homeDirectory = null, AppDataPaths? appDataPaths = null) {
         var paths = appDataPaths ?? AppDataPaths.Default;
         FileSystem = fileSystem;
-        Workspaces = new DshWorkspaceStore(fileSystem, workspaceFilePath);
-        Settings = new DshSettingsStore(fileSystem, Path.Combine(paths.JccDirectory, "dsh-settings.json"));
-        Journal = new DshSessionJournal(fileSystem, journalDirectory ?? Path.Combine(paths.JccDirectory, "dsh_journal"));
-        Sessions = new DshSessionStore(Journal);
-        Models = new DshModelCatalogSource();
-        Providers = new DshProviderSettingsStore(fileSystem, paths, Models);
-        Credentials = new DshCredentialStore(
+        var workspaces = new DshWorkspaceStore(fileSystem, workspaceFilePath);
+        var settings = new DshSettingsStore(fileSystem, Path.Combine(paths.JccDirectory, "dsh-settings.json"));
+        var journal = new DshSessionJournal(fileSystem, journalDirectory ?? Path.Combine(paths.JccDirectory, "dsh_journal"));
+        var sessions = new DshSessionStore(journal);
+        var models = new DshModelCatalogSource();
+        var providers = new DshProviderSettingsStore(fileSystem, paths, models);
+        var credentials = new DshCredentialStore(
             fileSystem,
-            () => Models.Current.Groups.Select(group => group.Id).ToArray(),
+            () => models.Current.Groups.Select(group => group.Id).ToArray(),
             appDataPaths) {
-            // 模型页保存的密钥立刻写进引擎当前供应商配置，下一次请求即生效（未就绪时只落盘，引擎启动读 auth.json）
             ApplyToEngine = (provider, value, ct) => Engine is { } engine ? engine.SetCredentialAsync(provider, value, ct) : Task.CompletedTask,
         };
-        Discovery = new DshModelDiscoveryService(Credentials);
-        Streams = new DshSessionStreamHub(Journal);
-        Changes = new DshWorkspaceChangesStore();
-        Approvals = new DshApprovalBroker {
-            Audit = (sessionId, type, payload) => Streams.PublishElementAsync(sessionId, type, payload),
+        var discovery = new DshModelDiscoveryService(credentials);
+        var streams = new DshSessionStreamHub(journal);
+        var changes = new DshWorkspaceChangesStore();
+        var approvals = new DshApprovalBroker {
+            Audit = (sessionId, type, payload) => streams.PublishElementAsync(sessionId, type, payload),
         };
-        Questions = new DshUserQuestionBroker();
-        PendingConfirmations = new DshPendingConfirmationBroker();
-        WorkspaceFiles = new DshWorkspaceFilesService(Sessions, fileSystem);
-        Attachments = new DshAttachmentStore(fileSystem);
-        Goals = new DshGoalStore(fileSystem, Path.Combine(paths.JccDirectory, "dsh_goals.json"));
-        Sessions.AttachGoalSource(Goals.Get);
-        Feedback = new DshMessageFeedbackStore(fileSystem);
-        Jobs = new DshJobService(this);
-        Terminals = new DshTerminalService(this);
-        DirectoryBrowser = new DshDirectoryBrowser(
+        var questions = new DshUserQuestionBroker();
+        var pendingConfirmations = new DshPendingConfirmationBroker();
+        var workspaceFiles = new DshWorkspaceFilesService(sessions, fileSystem);
+        var attachments = new DshAttachmentStore(fileSystem);
+        var goals = new DshGoalStore(fileSystem, Path.Combine(paths.JccDirectory, "dsh_goals.json"));
+        sessions.AttachGoalSource(goals.Get);
+        var feedback = new DshMessageFeedbackStore(fileSystem);
+        var directoryBrowser = new DshDirectoryBrowser(
             fileSystem,
             string.IsNullOrWhiteSpace(homeDirectory) ? null : () => homeDirectory);
-        FileReferences = new DshFileReferenceService(Sessions, fileSystem);
+        var fileReferences = new DshFileReferenceService(sessions, fileSystem);
+        _workspace = new DshWorkspaceServiceGroup {
+            Workspaces = workspaces, Settings = settings, Journal = journal, Sessions = sessions,
+            Changes = changes, WorkspaceFiles = workspaceFiles, Attachments = attachments, FileReferences = fileReferences,
+        };
+        _models = new DshModelServiceGroup { Models = models, Providers = providers, Credentials = credentials, Discovery = discovery };
+        _interaction = new DshInteractionServiceGroup {
+            Approvals = approvals, Questions = questions, PendingConfirmations = pendingConfirmations, Feedback = feedback, Goals = goals,
+        };
+        var jobs = new DshJobService(this);
+        var terminals = new DshTerminalService(this);
+        _execution = new DshExecutionServiceGroup {
+            Jobs = jobs, Terminals = terminals, DirectoryBrowser = directoryBrowser, Control = new(),
+        };
+        _stream = new DshStreamServiceGroup { Streams = streams };
     }
+
+    private readonly DshWorkspaceServiceGroup _workspace;
+    private readonly DshModelServiceGroup _models;
+    private readonly DshInteractionServiceGroup _interaction;
+    private readonly DshExecutionServiceGroup _execution;
+    private readonly DshStreamServiceGroup _stream;
 
     /// <summary>宿主共享文件系统抽象（工作区路径存在性校验等）</summary>
     internal IFileSystem FileSystem { get; }
+
+    internal DshWorkspaceStore Workspaces => _workspace.Workspaces;
+    internal DshSettingsStore Settings => _workspace.Settings;
+    internal DshSessionJournal Journal => _workspace.Journal;
+    internal DshSessionStore Sessions => _workspace.Sessions;
+    internal DshWorkspaceChangesStore Changes => _workspace.Changes;
+    internal DshWorkspaceFilesService WorkspaceFiles => _workspace.WorkspaceFiles;
+    internal DshAttachmentStore Attachments => _workspace.Attachments;
+    internal DshFileReferenceService FileReferences => _workspace.FileReferences;
+    internal DshModelCatalogSource Models => _models.Models;
+    internal DshProviderSettingsStore Providers => _models.Providers;
+    internal DshCredentialStore Credentials => _models.Credentials;
+    internal DshModelDiscoveryService Discovery => _models.Discovery;
+    internal DshApprovalBroker Approvals => _interaction.Approvals;
+    internal DshUserQuestionBroker Questions => _interaction.Questions;
+    internal DshPendingConfirmationBroker PendingConfirmations => _interaction.PendingConfirmations;
+    internal DshMessageFeedbackStore Feedback => _interaction.Feedback;
+    internal DshGoalStore Goals => _interaction.Goals;
+    internal DshJobService Jobs => _execution.Jobs;
+    internal DshTerminalService Terminals => _execution.Terminals;
+    internal DshDirectoryBrowser DirectoryBrowser => _execution.DirectoryBrowser;
+    internal DshSessionControlHub Control => _execution.Control;
+    internal DshSessionStreamHub Streams => _stream.Streams;
 
     /// <summary>自有引擎会话门面（组装完成后注入；未就绪时发送消息返回引导错误）</summary>
     internal Hosting.IJccChatSession? Engine { get; private set; }
 
     /// <summary>会话事件流中枢（session/follow 实时推送）</summary>
-    internal DshSessionStreamHub Streams { get; }
 
     /// <summary>一轮文件改动摘要（workspace/changes 事件 → changes.summary/diff 路由，TASK066 C7）</summary>
-    internal DshWorkspaceChangesStore Changes { get; }
 
     /// <summary>宿主事件日志（事件序号与内容的唯一持久化来源）</summary>
-    internal DshSessionJournal Journal { get; }
 
     /// <summary>会话控制流中枢（session/control 的 plan / permissions / goal 投影帧，TASK066 C7）</summary>
-    internal DshSessionControlHub Control { get; } = new();
 
     /// <summary>注入已组装的引擎（DshWebUiWindow 完成后台初始化时调用）</summary>
     /// <param name="engine">引擎会话门面</param>
@@ -221,56 +257,38 @@ internal sealed class DshHostServices {
     }
 
     /// <summary>工作区注册表（workspace/* 与 workspace/follow 基线）</summary>
-    internal DshWorkspaceStore Workspaces { get; }
 
     /// <summary>设置命名空间（settings/describe 与 settings/mutate）</summary>
-    internal DshSettingsStore Settings { get; }
 
     /// <summary>会话注册表（session/* — 数据源是引擎会话存储，引擎就绪后注入）</summary>
-    internal DshSessionStore Sessions { get; }
 
     /// <summary>模型目录（session/modelCatalog — 启动读 settings.json，引擎就绪后热切换）</summary>
-    internal DshModelCatalogSource Models { get; }
 
     /// <summary>模型页供应商设置面（llm/listConfigurableProviders + settings/describe|mutate 的 llm-deepseek 分支，TASK066 C8）</summary>
-    internal DshProviderSettingsStore Providers { get; }
 
     /// <summary>模型页凭据（credentials/describe|set|unset — 共享 auth.json，TASK066 C8）</summary>
-    internal DshCredentialStore Credentials { get; }
 
     /// <summary>模型发现（llm/discoverModels — 按协议拉供应商模型清单，TASK066 C8）</summary>
-    internal DshModelDiscoveryService Discovery { get; }
 
     /// <summary>权限确认桥（引擎确认点 → $events waterfall → 前端回帖，TASK058 B1）</summary>
-    internal DshApprovalBroker Approvals { get; }
 
     /// <summary>提问卡片桥（引擎 ask_user_question → $events waterfall → 前端问题卡片，TASK066 C7）</summary>
-    internal DshUserQuestionBroker Questions { get; }
 
     /// <summary>待确认收件箱（后台 Defer 票据 → 前端批量展示/批准/拒绝）。</summary>
-    internal DshPendingConfirmationBroker PendingConfirmations { get; }
 
     /// <summary>工作区文件树（workspaceFiles/list|read|readBytes|stat，TASK058 P2-B1）</summary>
-    internal DshWorkspaceFilesService WorkspaceFiles { get; }
 
     /// <summary>附件存储（fileUploads/upload 与 session/attachment，TASK058 P2-B2）</summary>
-    internal DshAttachmentStore Attachments { get; }
 
     /// <summary>目标存储（goals 七方法 + activation-changed 事件，TASK058 P2-B5）</summary>
-    internal DshGoalStore Goals { get; }
 
     /// <summary>消息反馈存储（messageFeedback/list|put|delete，TASK066 C4）</summary>
-    internal DshMessageFeedbackStore Feedback { get; }
 
     /// <summary>后台任务投影（job/list|follow|kill → 引擎后台代理，TASK066 C2）</summary>
-    internal DshJobService Jobs { get; }
 
     /// <summary>侧栏终端（terminal/* 十方法 + follow/retain 流，TASK066 C3）</summary>
-    internal DshTerminalService Terminals { get; }
 
     /// <summary>目录浏览（directoryPicker/list|createDirectory，TASK066 C6）</summary>
-    internal DshDirectoryBrowser DirectoryBrowser { get; }
 
     /// <summary>@ 文件引用补全（fileReferences/list，TASK066 C6）</summary>
-    internal DshFileReferenceService FileReferences { get; }
 }

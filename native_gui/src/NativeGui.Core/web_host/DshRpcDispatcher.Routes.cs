@@ -113,12 +113,12 @@ internal sealed partial class DshRpcDispatcher {
             ["terminal/rename"] = Sync(TerminalRename),
             ["terminal/close"] = TerminalClose,
             // 目标七方法（TASK058 P2-B5；写路径成功后推 goal 投影帧，前端 GoalDock 实时刷新）
-            ["goals/get"] = Sync(GoalsGet),
-            ["goals/create"] = GoalsCreate,
-            ["goals/edit"] = GoalsEdit,
-            ["goals/pause"] = GoalsPause,
-            ["goals/resume"] = GoalsResume,
-            ["goals/clear"] = GoalsClear,
-            ["goals/complete"] = GoalsComplete,
+            ["goals/get"] = Sync(_goals.GoalsGet),
+            ["goals/create"] = _goals.GoalsCreate,
+            ["goals/edit"] = _goals.GoalsEdit,
+            ["goals/pause"] = _goals.GoalsPause,
+            ["goals/resume"] = _goals.GoalsResume,
+            ["goals/clear"] = _goals.GoalsClear,
+            ["goals/complete"] = _goals.GoalsComplete,
         }.ToFrozenDictionary(StringComparer.Ordinal);
 }

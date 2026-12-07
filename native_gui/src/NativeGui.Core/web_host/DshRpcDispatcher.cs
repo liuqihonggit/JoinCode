@@ -16,6 +16,7 @@ internal sealed partial class DshRpcDispatcher {
     private readonly DshFeedbackRpcHandlers _feedback;
     private readonly DshWorkspaceRpcHandlers _workspace;
     private readonly DshSettingsRpcHandlers _settings;
+    private readonly DshGoalRpcHandlers _goals;
 
     /// <summary>会话列表一次返回的最大条数（前端空 cursor 即从头拉取）</summary>
     private const int SessionListLimit = DshSessionStore.MaxSessions;
@@ -35,6 +36,7 @@ internal sealed partial class DshRpcDispatcher {
         _feedback = new DshFeedbackRpcHandlers(services);
         _workspace = new DshWorkspaceRpcHandlers(services);
         _settings = new DshSettingsRpcHandlers(services);
+        _goals = new DshGoalRpcHandlers(services);
         _routes = BuildRoutes();
     }
 
@@ -399,88 +401,6 @@ internal sealed partial class DshRpcDispatcher {
     private DshRpcResult LlmListProviders(JsonElement args) => Ok(_services.Models.Current.Groups
         .Select(group => new DshProviderInfo { Id = group.Id, Name = group.Name })
         .ToList());
-
-    /// <summary>goals/get：会话目标（DSH agent 作用域；无目标返回 undefined，wire 上省略 value 键）</summary>
-    private DshRpcResult GoalsGet(JsonElement args) {
-        var request = args.Deserialize(DshJsonContext.Default.DshGoalsAgentArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.AgentId)) {
-            return Fail("goals/rejected", $"goals/get 需要 {{agentId}}；收到 args={Describe(args)}");
-        }
-        var goal = _services.Goals.Get(request.AgentId);
-        return goal is null
-            ? OkUndefined()
-            : Success(JsonSerializer.SerializeToElement(goal, DshJsonContext.Default.DshGoal));
-    }
-
-    /// <summary>goals/create：创建目标（DSH wire {agentId, request:{objective, maxGoalRounds?}}；已存在 conflict 引导）</summary>
-    private async Task<DshRpcResult> GoalsCreate(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshGoalsCreateArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.AgentId) || request.Request is null) {
-            return Fail("goals/rejected",
-                $"goals/create 需要 {{agentId, request:{{objective, maxGoalRounds?}}}}；收到 args={Describe(args)}");
-        }
-        var (reference, error) = _services.Goals.Create(request.AgentId, request.Request.Objective, request.Request.MaxGoalRounds);
-        if (error is not null || reference is null) {
-            return error ?? Fail("goals/rejected", "创建失败");
-        }
-        await _services.PublishGoalProjectionAsync(request.AgentId, cancellationToken);
-        return Success(JsonSerializer.SerializeToElement(new DshGoalsCreateResult { Ref = reference },
-            DshJsonContext.Default.DshGoalsCreateResult));
-    }
-
-    /// <summary>goals/edit：CAS 编辑（objective/maxGoalRounds）</summary>
-    private async Task<DshRpcResult> GoalsEdit(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshGoalsEditArgs);
-        if (request is null || request.AgentId is not { Length: > 0 } || request.Ref is null || request.Request is null) {
-            return Fail("goals/rejected", $"goals/edit 需要 {{agentId, ref, request:{{objective?, maxGoalRounds?}}}}；收到 args={Describe(args)}");
-        }
-        var (goal, error) = _services.Goals.Edit(request.AgentId, request.Ref, request.Request.Objective, request.Request.MaxGoalRounds);
-        if (error is not null) {
-            return error;
-        }
-        await _services.PublishGoalProjectionAsync(request.AgentId, cancellationToken);
-        return Success(JsonSerializer.SerializeToElement(goal, DshJsonContext.Default.DshGoal));
-    }
-
-    /// <summary>状态迁移路由共用（ref 校验 + 委托 + 成功后推 goal 投影帧）</summary>
-    private async Task<DshRpcResult> GoalsTransition(JsonElement args, Func<string, DshGoalRef, (DshGoal? Goal, DshRpcResult? Error)> action, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshGoalsRefArgs);
-        if (request is null || request.AgentId is not { Length: > 0 } || request.Ref is null) {
-            return Fail("goals/rejected", $"goals 方法需要 {{agentId, ref:{{id, revision}}}}；收到 args={Describe(args)}");
-        }
-        var (goal, error) = action(request.AgentId, request.Ref);
-        if (error is not null) {
-            return error;
-        }
-        await _services.PublishGoalProjectionAsync(request.AgentId, cancellationToken);
-        return Success(JsonSerializer.SerializeToElement(goal, DshJsonContext.Default.DshGoal));
-    }
-
-    /// <summary>goals/pause</summary>
-    private Task<DshRpcResult> GoalsPause(JsonElement args, CancellationToken cancellationToken) =>
-        GoalsTransition(args, _services.Goals.Pause, cancellationToken);
-
-    /// <summary>goals/resume</summary>
-    private Task<DshRpcResult> GoalsResume(JsonElement args, CancellationToken cancellationToken) =>
-        GoalsTransition(args, _services.Goals.Resume, cancellationToken);
-
-    /// <summary>goals/complete</summary>
-    private Task<DshRpcResult> GoalsComplete(JsonElement args, CancellationToken cancellationToken) =>
-        GoalsTransition(args, _services.Goals.Complete, cancellationToken);
-
-    /// <summary>goals/clear：清除（返回裸 GoalRef；推送 goal:null 投影帧隐藏目标条）</summary>
-    private async Task<DshRpcResult> GoalsClear(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshGoalsRefArgs);
-        if (request is null || request.AgentId is not { Length: > 0 } || request.Ref is null) {
-            return Fail("goals/rejected", $"goals/clear 需要 {{agentId, ref:{{id, revision}}}}；收到 args={Describe(args)}");
-        }
-        var (reference, error) = _services.Goals.Clear(request.AgentId, request.Ref);
-        if (error is not null || reference is null) {
-            return error ?? Fail("goals/rejected", "清除失败");
-        }
-        await _services.PublishGoalProjectionAsync(request.AgentId, cancellationToken);
-        return Success(JsonSerializer.SerializeToElement(reference, DshJsonContext.Default.DshGoalRef));
-    }
 
     /// <summary>会话队列快照透传（updateQueue 响应与测试消费；internal 接缝）</summary>
     internal IReadOnlyList<DshTurnRunner.QueueItem> ListQueue(string sessionId) => _turns.ListQueue(sessionId);

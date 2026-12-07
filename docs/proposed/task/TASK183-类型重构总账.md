@@ -79,7 +79,8 @@
 | 9 | P1-5b DshRpcDispatcher 反馈组 | 完成：messageFeedback / sessionFeedback 5 方法 + 5 序列化重载（~150 行）提取为 `DshFeedbackRpcHandlers`；Dispatcher 1382→1230 行 | NativeGui.Core.Tests 19/19；NativeGui.Host 真机存活 6s；编译 0 警告 | 本提交 |
 | 10 | P1-5c DshRpcDispatcher 工作区组 | 完成：workspace / workspaceFiles / fileUploads 15 方法（~260 行）提取为 `DshWorkspaceRpcHandlers`；Dispatcher 1230→1077 行 | NativeGui.Core.Tests 55/55；编译 0 警告 | 本提交 |
 | 11 | P1-5d DshRpcDispatcher 设置组 | 完成：settings/* 7 方法（~100 行）提取为 `DshSettingsRpcHandlers`；Dispatcher 1077→1007 行（累计 1441→1007） | NativeGui.Core.Tests 34/34；编译 0 警告 | 本提交 |
-| 12 | P1-16 AnthropicQueryService | 待开始 | | |
+| 12 | P1-5e DshRpcDispatcher 目标组 | 完成：goals/* 7 方法（~100 行）提取为 `DshGoalRpcHandlers`；Dispatcher 1007→927 行（累计 1441→927） | NativeGui.Core.Tests 9/9；编译 0 警告 | 本提交 |
+| 13 | P1-16 AnthropicQueryService | 待开始 | | |
 | 13 | P1-17 VimEngine | 待开始 | | |
 | 14 | P1-12 PithosDb | 待开始 | | |
 | 15 | P1-13 DshWebHost | 待开始 | | |

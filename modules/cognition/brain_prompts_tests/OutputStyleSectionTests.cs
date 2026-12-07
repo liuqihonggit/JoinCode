@@ -12,8 +12,7 @@ public sealed class OutputStyleSectionTests : IDisposable {
         // 默认 scope：无输出风格 + 注入测试 fs 与双目录（用户级/项目级约定路径）
         PromptConfigSnapshot.SetCurrent(new SystemPromptProviderOptions {
             FileSystem = _fs,
-            OutputStyleUserDir = "/user_styles",
-            OutputStyleProjectDir = "/project_styles" });
+            OutputStyleOptions = new OutputStyleOptions { UserDir = "/user_styles", ProjectDir = "/project_styles" } });
     }
 
     public void Dispose() => PromptConfigSnapshot.SetCurrent(SystemPromptProviderOptions.Default);
@@ -60,9 +59,11 @@ public sealed class OutputStyleSectionTests : IDisposable {
         _fs.WriteAllText("/project_styles/concise.md", "项目版");
         PromptConfigSnapshot.SetCurrent(new SystemPromptProviderOptions {
             FileSystem = _fs,
-            OutputStyle = "concise",
-            OutputStyleUserDir = "/user_styles",
-            OutputStyleProjectDir = "/project_styles" });
+            OutputStyleOptions = new OutputStyleOptions {
+                Name = "concise",
+                UserDir = "/user_styles",
+                ProjectDir = "/project_styles"
+            } });
 
         var content = OutputStyleSection.GetContent();
 
@@ -89,7 +90,9 @@ public sealed class OutputStyleSectionTests : IDisposable {
     private void SetOutputStyle(string style) =>
         PromptConfigSnapshot.SetCurrent(new SystemPromptProviderOptions {
             FileSystem = _fs,
-            OutputStyle = style,
-            OutputStyleUserDir = "/user_styles",
-            OutputStyleProjectDir = "/project_styles" });
+            OutputStyleOptions = new OutputStyleOptions {
+                Name = style,
+                UserDir = "/user_styles",
+                ProjectDir = "/project_styles"
+            } });
 }

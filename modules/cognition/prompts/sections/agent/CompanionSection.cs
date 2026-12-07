@@ -9,8 +9,8 @@ public static class CompanionSection {
     /// 获取伙伴介绍文本
     /// </summary>
     public static string? GetContent() {
-        var name = PromptConfigSnapshot.Current.CompanionName;
-        var species = PromptConfigSnapshot.Current.CompanionSpecies;
+        var name = PromptConfigSnapshot.Current.Companion.Name;
+        var species = PromptConfigSnapshot.Current.Companion.Species;
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(species))
             return null;
         return GetCompanionIntroText(name, species);

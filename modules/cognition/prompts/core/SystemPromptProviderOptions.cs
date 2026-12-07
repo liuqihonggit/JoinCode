@@ -85,18 +85,10 @@ public partial class SystemPromptProviderOptions {
     /// </summary>
     public string? LanguagePreference { get; init; }
     /// <summary>
-    /// 输出风格名（对齐 TS settings.outputStyle）：内建 explanatory/learning 映射既有两 section，
+    /// 输出风格配置（对齐 TS settings.outputStyle）：内建 explanatory/learning 映射既有两 section，
     /// 其余名经 OutputStyleLoader 从用户级+项目级 output-styles 目录加载（项目覆盖用户）。
     /// </summary>
-    public string? OutputStyle { get; init; }
-    /// <summary>
-    /// 输出风格用户级目录（~/.jcc/output-styles/ — 自定义风格查找用；null 时仅查项目级）。
-    /// </summary>
-    public string? OutputStyleUserDir { get; init; }
-    /// <summary>
-    /// 输出风格项目级目录（{cwd}/.jcc/output-styles/ — 覆盖用户级同名额；null 时仅查用户级）。
-    /// </summary>
-    public string? OutputStyleProjectDir { get; init; }
+    public OutputStyleOptions OutputStyleOptions { get; init; } = new();
     /// <summary>
     /// 当前模型 ID。
     /// </summary>
@@ -131,21 +123,9 @@ public partial class SystemPromptProviderOptions {
     /// </summary>
     public IEnumerable<string> EnabledTools { get; init; } = [];
     /// <summary>
-    /// 是否拥有 Todo 工具。
+    /// 工具可用性开关组（Todo/Task/Team/SendMessage）。
     /// </summary>
-    public bool HasTodoTool { get; init; }
-    /// <summary>
-    /// 是否拥有 Task 工具。
-    /// </summary>
-    public bool HasTaskTool { get; init; }
-    /// <summary>
-    /// 是否拥有 Team 工具集。
-    /// </summary>
-    public bool HasTeamTools { get; init; }
-    /// <summary>
-    /// 是否拥有 SendMessage 工具。
-    /// </summary>
-    public bool HasSendMessage { get; init; }
+    public ToolAvailability Tools { get; init; } = new();
     /// <summary>
     /// 是否启用数字长度限制部分。
     /// </summary>
@@ -210,13 +190,9 @@ public partial class SystemPromptProviderOptions {
     #region Agent 相关
 
     /// <summary>
-    /// 伙伴名称。
+    /// 伴侣（Buddy）信息。
     /// </summary>
-    public string? CompanionName { get; init; }
-    /// <summary>
-    /// 伙伴物种。
-    /// </summary>
-    public string? CompanionSpecies { get; init; }
+    public CompanionInfo Companion { get; init; } = new();
     /// <summary>
     /// Agent 定义列表。
     /// </summary>

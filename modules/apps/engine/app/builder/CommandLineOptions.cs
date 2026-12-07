@@ -106,20 +106,11 @@ public record CommandLineOptions {
     public bool DangerouslySkipPermissions { get; init; }
 
     /// <summary>
-    /// 工具白名单（--allowed-tools 参数，逗号分隔）
-    /// 解析后为工具名列表，仅这些工具允许调用；为空表示不限制
-    /// 对齐 TS: claude --allowed-tools "Bash(git:*) Edit"
-    /// 在 BuildHost 中合并到 PermissionConfig.AutoApprovedTools
+    /// 工具过滤器（--allowed-tools / --disallowed-tools 参数，逗号分隔）
+    /// <para>白名单为空表示不限制；在 BuildHost 中合并到 PermissionConfig 的自动批准/拒绝列表。</para>
+    /// <para>对齐 TS: claude --allowed-tools "Bash(git:*) Edit" / --disallowed-tools "WebFetch Write"</para>
     /// </summary>
-    public List<string> AllowedTools { get; init; } = new();
-
-    /// <summary>
-    /// 工具黑名单（--disallowed-tools 参数，逗号分隔）
-    /// 解析后为工具名列表，这些工具被禁用
-    /// 对齐 TS: claude --disallowed-tools "WebFetch Write"
-    /// 在 BuildHost 中合并到 PermissionConfig.AutoRejectedTools
-    /// </summary>
-    public List<string> DisallowedTools { get; init; } = new();
+    public ToolFilter Tools { get; init; } = ToolFilter.Empty;
 
     /// <summary>
     /// 替换系统提示词（--system-prompt &lt;文本&gt; 参数）
@@ -158,18 +149,11 @@ public record CommandLineOptions {
     public bool NeedsConfigHotReload => !IsNonInteractiveMode;
 
     /// <summary>
-    /// 结构化 JSON 输出模式（--json 参数）
-    /// 子命令和非交互模式下生效：stdout 输出 {ok,data,meta} 结构化 JSON
-    /// 交互模式保持彩色输出不变
+    /// 输出形状 — 由 --json / --format / --output-format 在解析阶段归一为单一枚举。
+    /// <para>子命令和非交互模式下生效：stdout 输出结构化 JSON；交互模式保持彩色输出不变。</para>
+    /// <para>默认 <see cref="JoinCode.OutputMode.Text"/>；--json 等价于 --format json。</para>
     /// </summary>
-    public bool JsonOutput { get; init; }
-
-    /// <summary>
-    /// 输出格式（--format 参数）— text/json/ndjson
-    /// --json 等价于 --format json
-    /// 默认 text（人类可读彩色输出）
-    /// </summary>
-    public string? OutputFormat { get; init; }
+    public OutputMode OutputMode { get; init; } = OutputMode.Text;
 
     /// <summary>
     /// 输入格式（--input-format）— 仅 stream-json 有意义：stdin 逐行读 NDJSON 用户消息，
@@ -184,16 +168,16 @@ public record CommandLineOptions {
     public bool ReplayUserMessages { get; init; }
 
     /// <summary>
-    /// 是否启用 JSON 输出模式（综合 JsonOutput 和 OutputFormat 判断）
+    /// 是否启用 JSON 输出模式（输出形状为 <see cref="JoinCode.OutputMode.Json"/>）。
     /// </summary>
-    public bool IsJsonMode => JsonOutput || string.Equals(OutputFormat, "json", StringComparison.OrdinalIgnoreCase);
+    public bool IsJsonMode => OutputMode == OutputMode.Json;
 
     /// <summary>
-    /// 是否启用 NDJSON 流式输出模式（--format ndjson）— 每行一个 JSON 事件对象，输出到 stdout
+    /// 是否启用 NDJSON 流式输出模式（输出形状为 <see cref="JoinCode.OutputMode.Ndjson"/>）—
+    /// 每行一个 JSON 事件对象，输出到 stdout。
     /// <para>与 <see cref="IsJsonMode"/> 互斥：JSON 模式输出单个信封，NDJSON 模式输出事件流</para>
     /// </summary>
-    public bool IsNdjsonMode => string.Equals(OutputFormat, "ndjson", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(OutputFormat, "stream-json", StringComparison.OrdinalIgnoreCase);
+    public bool IsNdjsonMode => OutputMode == OutputMode.Ndjson;
 
     /// <summary>
     /// SDK 流式输入模式（TASK138）— stdin 逐行读 NDJSON 用户消息，一条进程承载多次查询；
@@ -204,7 +188,7 @@ public record CommandLineOptions {
     /// <summary>
     /// 是否启用结构化输出模式（JSON 或 NDJSON）— 需要抑制 stdout 信息输出
     /// </summary>
-    public bool IsStructuredOutputMode => IsJsonMode || IsNdjsonMode;
+    public bool IsStructuredOutputMode => OutputMode != OutputMode.Text;
 
     /// <summary>
     /// 试跑模式（--dry-run 参数）— 只显示将要执行的操作，不实际执行
@@ -232,35 +216,13 @@ public record CommandLineOptions {
     public bool Quiet { get; init; }
 
     /// <summary>
-    /// 跳过模型列表后台拉取（子命令模式如 mcp_call/mcp_search 不需要 LLM 服务，避免不必要的网络请求和警告）
+    /// 启动链路跳过开关集合 — 元命令/桥接等轻量宿主按需裁剪初始化阶段。
+    /// <para>包含模型拉取、Provider 校验、聊天服务、工具过滤、Provider 配置五类跳过语义。</para>
     /// </summary>
-    public bool SkipModelFetch { get; init; }
+    public SkipFlags Skip { get; init; } = SkipFlags.None;
 
     /// <summary>
-    /// 跳过 Provider API Key 验证（元命令模式如 mcp_list/slash_call/slash_list 不需要 LLM 服务，CI 环境无 API Key 时也能运行）
-    /// </summary>
-    public bool SkipProviderValidation { get; init; }
-
-    /// <summary>
-    /// 跳过聊天相关服务构造（IChatService/ISkillService/IChatClient）— 工具元命令模式如 gh/mcp_call/mcp_list
-    /// 只需 IMcpToolRegistry，不承担聊天依赖链构造开销（启动开销优化）
-    /// </summary>
-    public bool SkipChatServices { get; init; }
-
-    /// <summary>
-    /// 跳过工具名过滤 — mcp serve 需要暴露所有工具给外部客户端，不受 SkipChatServices 触发的 gh_* 过滤影响
-    /// </summary>
-    public bool SkipToolFilter { get; init; }
-
-    /// <summary>
-    /// 跳过供应商/模型配置加载 — 工具元命令（<c>mcp_call</c>/<c>mcp_list</c>/<c>mcp_schema</c>）只碰工具注册表，
-    /// 不需要 LLM。原路径要构 <c>ProviderDefinitionRegistry</c> + 读 models 目录，实测占单次调用 2.5s 里的 1.3s。
-    /// <para>为 true 时配置只从 <c>settings.json</c> 的 current 段取 UI 偏好，Provider 留空。</para>
-    /// </summary>
-    public bool SkipProviderConfig { get; init; }
-
-    /// <summary>
-    /// 精确工具名过滤器 — <c>SkipChatServices</c> 模式下默认只注册 <c>gh_*</c>（gh 元命令需要），
+    /// 精确工具名过滤器 — <c>Skip.ChatServices</c> 模式下默认只注册 <c>gh_*</c>（gh 元命令需要），
     /// 但 <c>mcp_call &lt;工具&gt;</c> 恰恰要执行「任意一个」工具：不过滤就查不到，全注册又要解析所有 handler。
     /// 由调用方传入「只放行本次要执行的工具名」，注册表里就只构造这一个 handler。
     /// <para>为 null 时退回默认的 <c>gh_*</c> 过滤（行为与历史一致）。</para>

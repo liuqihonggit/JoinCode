@@ -51,7 +51,7 @@ public sealed class EngineApplicationBuilder {
                 // SkipChatServices=true 且未 SkipToolFilter 时默认只注册 gh_* 工具 — jcc gh 等元命令不需要 file/shell/search 等工具；
                 // 但 mcp_call 要执行「任意一个」工具，由调用方经 ToolNameFilter 指定放行的工具名（只构造那一个 handler）。
                 // mcp serve 需要暴露所有工具给外部客户端，设 SkipToolFilter=true 跳过过滤
-                if (options.SkipChatServices && !options.SkipToolFilter) {
+                if (options.Skip.ChatServices && !options.Skip.ToolFilter) {
                     if (options.ToolNameFilter is { } requested) {
                         services.AddSingleton<Func<string, bool>>(name =>
                             name.StartsWith("gh_", StringComparison.OrdinalIgnoreCase) || requested(name));
@@ -72,22 +72,22 @@ public sealed class EngineApplicationBuilder {
                 services.AddOptions<NetworkRetryOptions>();
                 services.AddOptions<PermissionConfig>()
                     .Configure<CommandLineOptions>((permConfig, cliOptions) => {
-                        if (cliOptions.AllowedTools is { Count: > 0 }) {
-                            foreach (var tool in cliOptions.AllowedTools) {
+                        if (cliOptions.Tools.Allowed is { Count: > 0 }) {
+                            foreach (var tool in cliOptions.Tools.Allowed) {
                                 if (!permConfig.AutoApprovedTools.ContainsKey(tool)) {
                                     permConfig.AutoApprovedTools = permConfig.AutoApprovedTools.Upsert(new ToolPermissionRule { ToolName = tool, Description = "From CLI --allowed-tools" });
                                 }
                             }
-                            Diag.WriteLine($"[MAIN] --allowed-tools 合并 {cliOptions.AllowedTools.Count} 个工具到 PermissionConfig.AutoApprovedTools");
+                            Diag.WriteLine($"[MAIN] --allowed-tools 合并 {cliOptions.Tools.Allowed.Count} 个工具到 PermissionConfig.AutoApprovedTools");
                         }
 
-                        if (cliOptions.DisallowedTools is { Count: > 0 }) {
-                            foreach (var tool in cliOptions.DisallowedTools) {
+                        if (cliOptions.Tools.Denied is { Count: > 0 }) {
+                            foreach (var tool in cliOptions.Tools.Denied) {
                                 if (!permConfig.AutoRejectedTools.ContainsKey(tool)) {
                                     permConfig.AutoRejectedTools = permConfig.AutoRejectedTools.Upsert(new ToolPermissionRule { ToolName = tool, Description = "From CLI --disallowed-tools" });
                                 }
                             }
-                            Diag.WriteLine($"[MAIN] --disallowed-tools 合并 {cliOptions.DisallowedTools.Count} 个工具到 PermissionConfig.AutoRejectedTools");
+                            Diag.WriteLine($"[MAIN] --disallowed-tools 合并 {cliOptions.Tools.Denied.Count} 个工具到 PermissionConfig.AutoRejectedTools");
                         }
                     });
             })
@@ -139,7 +139,7 @@ public sealed class EngineApplicationBuilder {
     public static async Task<WorkflowConfig> LoadConfigAsync(CommandLineOptions options, IFileSystem fs, IModelConfigLoader? modelConfigLoader = null) {
         // 工具元命令（mcp_call/mcp_list/mcp_schema/mcp_serve）不碰 LLM：构 ProviderDefinitionRegistry + 读模型目录
         // 实测占单次调用 2.5s 里的 1.3s，且没有任何消费者读这份 Provider。
-        if (options.SkipProviderConfig) {
+        if (options.Skip.ProviderConfig) {
             Diag.WriteLine("[CONFIG] 工具元命令 — 跳过供应商/模型配置加载");
             return await BuildToolCommandConfigAsync(fs).ConfigureAwait(false);
         }
@@ -264,7 +264,7 @@ public sealed class EngineApplicationBuilder {
             registry: registry,
             modelConfigLoader: modelConfigLoader,
             loggerFactory: configLoggerFactory) {
-            SkipProviderValidation = options.SkipProviderValidation
+            SkipProviderValidation = options.Skip.ProviderValidation
         };
 
         var config = await loader.LoadConfigAsync(fs, flagSettingsSource: options.Settings).ConfigureAwait(false);

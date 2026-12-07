@@ -148,11 +148,11 @@ public sealed class EngineSessionFactory {
 
         SyncModelConfigToDi(host.Services, modelConfigLoader);
 
-        if (!options.SkipChatServices)
+        if (!options.Skip.ChatServices)
             Core.DependencyInjection.ShellCapabilityInitializer.Initialize(
                 fs, host.Services.GetService<ILogger<EngineSessionFactory>>());
 
-        if (!options.SkipModelFetch && !IsEnvSkipModelFetch())
+        if (!options.Skip.ModelFetch && !IsEnvSkipModelFetch())
             StartModelFetchBackground(fs, host.Services, cancellationToken);
 
         if (options.NeedsConfigHotReload)
@@ -162,7 +162,7 @@ public sealed class EngineSessionFactory {
         // 整条聊天服务链（LLM provider、agent、middleware pipeline）全部实例化并 JIT。
         // 单独打点，否则它会混在 CreateCliSessionAsync 的「其它」里看不出来。
         var swChat = PerfTimer.Start("ChatService(急切解析)");
-        var chatService = options.SkipChatServices
+        var chatService = options.Skip.ChatServices
             ? null
             : host.Services.GetRequiredService<IChatService>();
         swChat?.Stop();

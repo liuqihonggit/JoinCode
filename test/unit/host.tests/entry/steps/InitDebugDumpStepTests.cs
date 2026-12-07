@@ -49,7 +49,7 @@ public class InitDebugDumpStepTests {
 
         return new StartupContext {
             Config = config,
-            Options = new CommandLineOptions { JsonOutput = isJsonMode },
+            Options = new CommandLineOptions { OutputMode = isJsonMode ? OutputMode.Json : OutputMode.Text },
             Host = hostMock.Object,
             FileSystem = new InMemoryFileSystem(),
             DebugDumpChoice = choice,

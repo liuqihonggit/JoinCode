@@ -23,7 +23,7 @@ public static class OutputStyleSection {
     /// <returns>风格 prompt 文本；未配置或找不到 null。</returns>
     public static string? GetContent() {
         var options = PromptConfigSnapshot.Current;
-        var styleName = options.OutputStyle;
+        var styleName = options.OutputStyleOptions.Name;
         if (string.IsNullOrWhiteSpace(styleName))
             return null;
 
@@ -41,8 +41,8 @@ public static class OutputStyleSection {
         if (options.FileSystem is null)
             return null;
 
-        var userDir = options.OutputStyleUserDir ?? string.Empty;
-        var projectDir = options.OutputStyleProjectDir ?? string.Empty;
+        var userDir = options.OutputStyleOptions.UserDir ?? string.Empty;
+        var projectDir = options.OutputStyleOptions.ProjectDir ?? string.Empty;
         if (userDir.Length == 0 && projectDir.Length == 0)
             return null;
 

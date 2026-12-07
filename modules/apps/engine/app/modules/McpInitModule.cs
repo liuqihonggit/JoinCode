@@ -49,7 +49,7 @@ public sealed class McpInitModule : IAppModule {
         var logger = services.GetService<ILogger<McpInitModule>>();
         var options = services.GetService<CommandLineOptions>();
 
-        var skipChat = options?.SkipChatServices ?? false;
+        var skipChat = options?.Skip.ChatServices ?? false;
 
         // 事件挂载后台化 — RemoteClientManager/McpToolSyncBridge/WirePluginSkillBridge 的 DI 解析
         // 深层依赖链（ISkillService → QueryService 等）首次解析 ~300ms，但事件处理器只在

@@ -123,8 +123,8 @@ public class AgentBase : Entity, IAgent {
             Role = role,
             Variant = variant,
             Task = task,
-            AllowedTools = Options.AllowedTools,
-            DeniedTools = Options.DeniedTools,
+            AllowedTools = Options.Tools.Allowed,
+            DeniedTools = Options.Tools.Denied,
             SubagentName = Options.SubagentName,
             IsBuiltIn = Options.IsBuiltIn,
             DisplayName = Options.DisplayName,
@@ -602,8 +602,8 @@ public class AgentBase : Entity, IAgent {
     /// 构建聊天选项 — 子类可重写以定制选项
     /// </summary>
     protected virtual QueryOptions? BuildChatOptions() {
-        var hasAllowed = Options.AllowedTools is not null && Options.AllowedTools.Count > 0;
-        var hasDenied = Options.DeniedTools is not null && Options.DeniedTools.Count > 0;
+        var hasAllowed = Options.Tools.Allowed.Count > 0;
+        var hasDenied = Options.Tools.Denied.Count > 0;
         var hasCacheSafeParams = Options.CacheSafeParams is not null;
         var hasContentReplacementState = Options.ContentReplacementState is not null;
         var hasModelName = !string.IsNullOrEmpty(Options.ModelName);
@@ -626,8 +626,8 @@ public class AgentBase : Entity, IAgent {
             return null;
 
         return new QueryOptions {
-            AllowedTools = Options.AllowedTools ?? [],
-            DeniedTools = Options.DeniedTools ?? [],
+            AllowedTools = Options.Tools.Allowed,
+            DeniedTools = Options.Tools.Denied,
             CacheSafeParams = Options.CacheSafeParams,
             ProgressTracker = Options.ProgressTracker,
             ContentReplacementState = Options.ContentReplacementState,

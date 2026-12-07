@@ -68,7 +68,7 @@ public sealed class SdkStreamInputParserTests {
 
     [Fact]
     public void StreamJsonInput_ImpliesNonInteractiveAndNdjsonOutput() {
-        var options = new CommandLineOptions { InputFormat = "stream-json", OutputFormat = "stream-json" };
+        var options = new CommandLineOptions { InputFormat = "stream-json", OutputMode = OutputMode.Ndjson };
 
         options.IsStreamJsonInputMode.Should().BeTrue();
         options.IsNonInteractiveMode.Should().BeTrue("流式输入由 stdin 驱动，不依赖 -p 提示词");

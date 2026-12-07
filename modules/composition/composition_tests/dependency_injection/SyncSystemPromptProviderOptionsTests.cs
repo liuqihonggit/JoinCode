@@ -162,8 +162,8 @@ public sealed class SyncSystemPromptProviderOptionsTests {
         var config = new WorkflowConfig();
         var fileContext = new FileContextTracker();
         var sut = new SyncSystemPromptProviderOptions(config, fileContext, _fs.Object);
-        sut.HasTeamTools.Should().BeTrue();
-        sut.HasSendMessage.Should().BeTrue();
+        sut.Tools.Team.Should().BeTrue();
+        sut.Tools.SendMessage.Should().BeTrue();
     }
 
     [Fact]

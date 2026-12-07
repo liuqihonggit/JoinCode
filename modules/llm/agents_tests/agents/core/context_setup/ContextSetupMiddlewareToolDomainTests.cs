@@ -12,7 +12,7 @@ public sealed class ContextSetupMiddlewareToolDomainTests {
             callerTools: ["Read", "Grep"],
             definitionTools: ["Read", "Write", "Grep"]);
 
-        options.AllowedTools.Should().BeEquivalentTo(["Read", "Grep"]);
+        options.Tools.Allowed.Should().BeEquivalentTo(["Read", "Grep"]);
     }
 
     [Fact]
@@ -21,7 +21,7 @@ public sealed class ContextSetupMiddlewareToolDomainTests {
             callerTools: ["Read", "Bash"],
             definitionTools: ["Read", "Grep"]);
 
-        options.AllowedTools.Should().BeEquivalentTo(["Read"]);
+        options.Tools.Allowed.Should().BeEquivalentTo(["Read"]);
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public sealed class ContextSetupMiddlewareToolDomainTests {
             callerTools: null,
             definitionTools: ["Read", "Grep"]);
 
-        options.AllowedTools.Should().BeEquivalentTo(["Read", "Grep"]);
+        options.Tools.Allowed.Should().BeEquivalentTo(["Read", "Grep"]);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class ContextSetupMiddlewareToolDomainTests {
             callerTools: ["Read"],
             definitionTools: []);
 
-        options.AllowedTools.Should().BeEquivalentTo(["Read"]);
+        options.Tools.Allowed.Should().BeEquivalentTo(["Read"]);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class ContextSetupMiddlewareToolDomainTests {
             callerTools: ["Bash"],
             definitionTools: ["Read", "Grep"]);
 
-        options.AllowedTools.Should().ContainSingle()
+        options.Tools.Allowed.Should().ContainSingle()
             .Which.Should().Be(ToolDomainConstants.NoToolsPermitted);
     }
 
@@ -58,7 +58,7 @@ public sealed class ContextSetupMiddlewareToolDomainTests {
             callerTools: ["read"],
             definitionTools: ["Read", "Grep"]);
 
-        options.AllowedTools.Should().ContainSingle()
+        options.Tools.Allowed.Should().ContainSingle()
             .Which.Should().Be("read");
     }
 

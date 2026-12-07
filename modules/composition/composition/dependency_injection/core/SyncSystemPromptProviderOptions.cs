@@ -22,15 +22,16 @@ public sealed partial class SyncSystemPromptProviderOptions : Core.Prompts.Syste
         FileContext = fileContext;
         LanguagePreference = config.Language;
         // B类 outputStyle 键 — 双层目录注入（用户级 ~/.jcc/output-styles/ + 项目级 {cwd}/.jcc/output-styles/，项目覆盖用户）
-        OutputStyle = config.OutputStyle;
-        OutputStyleUserDir = AppDataConstants.Paths.OutputStylesDirectory;
-        OutputStyleProjectDir = fs.GetCurrentDirectory() is { Length: > 0 } cwd
-            ? Path.Combine(cwd, AppDataConstants.AppDataFolder, "output-styles")
-            : null;
+        OutputStyleOptions = new OutputStyleOptions {
+            Name = config.OutputStyle,
+            UserDir = AppDataConstants.Paths.OutputStylesDirectory,
+            ProjectDir = fs.GetCurrentDirectory() is { Length: > 0 } cwd
+                ? Path.Combine(cwd, AppDataConstants.AppDataFolder, "output-styles")
+                : null
+        };
         IsCoordinatorMode = IsCoordinatorModeEnabledFromEnv();
         AgentDefinitions = [];
-        HasTeamTools = true;
-        HasSendMessage = true;
+        Tools = new ToolAvailability { Team = true, SendMessage = true };
         DailyLogPromptBuilder = dailyLogService is not null
             ? () => dailyLogService.BuildDailyLogPromptAsync()
             : null;

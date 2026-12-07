@@ -29,7 +29,7 @@ public sealed partial class ReplShell
         if (commandUsage is not null) host._collab.CommandUsage = commandUsage;
         if (commands is { Count: > 0 }) host._inputState.Suggester = new SlashSuggester(commands, new CommandGrouping(host._collab.CommandUsage));
         if (themeName is not null) host._collab.Theme = ThemeSelection.Resolve(themeName);
-        if (statusLineTemplate is not null) host._statusLineTemplate = statusLineTemplate;
+        if (statusLineTemplate is not null) host._hostState.StatusLineTemplate = statusLineTemplate;
         // TASK078 — defaultShell 后注入（首帧用平台默认，引擎就绪后切换用户配置）
         if (defaultShell is not null)
         {
@@ -49,7 +49,7 @@ public sealed partial class ReplShell
             Mode = PermissionMode.Auto,
             AgentsHint = "← agents",
             LoginError = "未登录 · 运行 /login",
-            Notifications = host._notifications,
+            Notifications = host._hostState.Notifications,
             Tokens = host._collab.TokenUsage,
             // TASK066 E3 — vim 开启时 INSERT 初始态投影（基准初始 INSERT — createInitialVimState
             // types.ts:188-190；vim 关闭 null 不渲染零变化）
@@ -58,7 +58,7 @@ public sealed partial class ReplShell
         // TASK079 用户反馈 — 种子 effort 通知移除：8s 到期清除触发 footer 重绘，把上滚的
         // 终端视口拽回底部（偶发刷新源）；effort 状态由 footer 段持久展示，瞬态通知纯冗余
         // TASK077 — 启动诊断行纫入 TUI 渲染（应用内选区覆盖，无需 Shift 选择）
-        foreach (var (line, kind) in host._startupLines)
+        foreach (var (line, kind) in host._hostState.StartupLines)
         {
             host._collab.View.Messages.Add(new StartupLineItem(line, kind));
         }
@@ -122,11 +122,11 @@ public sealed partial class ReplShell
 
         if (host.IsBusy)
         {
-            if (host._queuedInputs.Count > 0)
+            if (host._hostState.QueuedInputs.Count > 0)
             {
                 // 基准重载链⑤ — 可编辑排队命令全部弹回输入框（按行拼接）+ 清空队列 + 重置双击窗口
-                var merged = string.Join("\n", host._queuedInputs.Select(static entry => entry.Display));
-                host._queuedInputs.Clear();
+                var merged = string.Join("\n", host._hostState.QueuedInputs.Select(static entry => entry.Display));
+                host._hostState.QueuedInputs.Clear();
                 host._collab.View.QueuedInputs = [];
                 host.FillInput(merged, cursorToStart: false);
                 host._uiState.LastEscapeMs = 0;
@@ -140,7 +140,7 @@ public sealed partial class ReplShell
 
         // TASK074 D5 — 空输入+Bash mode+Esc → 切回 Prompt（对齐基准 useCancelRequest.ts:131-135
         // isInSpecialModeWithEmptyInput 让 PromptInput 处理 mode exit）
-        if (host._inputMode == InputMode.Bash && host._inputState.Input.Text.Length == 0)
+        if (host._hostState.InputMode == InputMode.Bash && host._inputState.Input.Text.Length == 0)
         {
             host.SetInputMode(InputMode.Prompt);
             return;
@@ -160,7 +160,7 @@ public sealed partial class ReplShell
             }
             else
             {
-                host._notifications.Enqueue("再按一次 esc 清空输入", timeout: TimeSpan.FromMilliseconds(EscapeDoubleClickWindowMs));
+                host._hostState.Notifications.Enqueue("再按一次 esc 清空输入", timeout: TimeSpan.FromMilliseconds(EscapeDoubleClickWindowMs));
             }
         }
     }

@@ -101,8 +101,8 @@ public sealed partial class ReplShell
         // 更新失焦态 + 转发协调器（标题动画暂停/恢复）
         if (key.Kind is KeyKind.FocusIn or KeyKind.FocusOut)
         {
-            host._focusBlurred = key.Kind == KeyKind.FocusOut;
-            host._terminalStatus?.SetFocused(!host._focusBlurred);
+            host._hostState.FocusBlurred = key.Kind == KeyKind.FocusOut;
+            host._hostState.TerminalStatus?.SetFocused(!host._hostState.FocusBlurred);
             return;
         }
 
@@ -116,16 +116,16 @@ public sealed partial class ReplShell
 
         // M2 序列前缀清除 — 非 ctrl 键（打字/箭头/Esc 等）插断序列前缀（B4 数据源化后清首键记录）：
         // 防陈旧前缀被后续第二键误触序列（HandleCtrlKey 入口只清 ctrl 键路径）
-        if (!key.Ctrl && host._sequenceFirstKey is not null)
+        if (!key.Ctrl && host._hostState.SequenceFirstKey is not null)
         {
-            host._sequenceFirstKey = null;
+            host._hostState.SequenceFirstKey = null;
         }
 
         // TASK109 P19 — inline 浏览态遇任意按键即退出（用户在浏览历史时开始操作输入 → 回到实时视图）；
         // 键位语义不因浏览态改变（本拍照常分派，退出只影响帧高/滚动位置）
         host.ExitInlineBrowse();
 
-        if (host._permission.IsPending)
+        if (host._hostState.Permission.IsPending)
         {
             host.HandlePermissionKey(key);
             return;
@@ -184,7 +184,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        if (host._search is not null)
+        if (host._hostState.Search is not null)
         {
             host.HandleSearchKey(key);
             return;
@@ -227,7 +227,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        if (host._helpOpen)
+        if (host._hostState.HelpOpen)
         {
             host.HandleHelpKey(key);
             return;
@@ -402,7 +402,7 @@ public sealed partial class ReplShell
             case KeyKind.Char:
                 // TASK074 D1b — 空输入+!+Prompt mode → 切 Bash mode（对齐基准 PromptInput.tsx:869-887
                 // 空输入+! → onModeChange('bash') + 剥前缀进入态；不插入 ! 字符）
-                if (host._inputMode == InputMode.Prompt && host._inputState.Input.Text.Length == 0 && key.Input == "!")
+                if (host._hostState.InputMode == InputMode.Prompt && host._inputState.Input.Text.Length == 0 && key.Input == "!")
                 {
                     host.SetInputMode(InputMode.Bash);
                     return;
@@ -498,8 +498,8 @@ public sealed partial class ReplShell
     {
         // B4 — 序列前缀捕获复位（进入即复位：完整序列分支消费触发；
         // 序列首键分支重新置位延续等待，其余 ctrl 键到达即作废前缀态）
-        var prefixKey = host._sequenceFirstKey;
-        host._sequenceFirstKey = null;
+        var prefixKey = host._hostState.SequenceFirstKey;
+        host._hostState.SequenceFirstKey = null;
 
         // B4 — 完整序列触发（chat:externalEditor 默认 ctrl+x ctrl+e — 用户表改绑序列即生效；
         // 序列命中但未接管（如 app:exit 有文本）时继续落下方单键/编辑路径）
@@ -531,7 +531,7 @@ public sealed partial class ReplShell
         // 基准 killAgents ctrl+x ctrl+k 未做不预埋，表驱动后用户表可自行扩展序列）
         if (host._keybindings.IsSequenceStart(KeybindingContext.Chat, key))
         {
-            host._sequenceFirstKey = key;
+            host._hostState.SequenceFirstKey = key;
             return;
         }
 

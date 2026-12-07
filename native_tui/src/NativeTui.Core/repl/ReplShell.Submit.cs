@@ -22,7 +22,7 @@ public sealed partial class ReplShell
         }
 
         // TASK074 D1 — Bash 模式提交加回 ! 前缀（对齐基准 REPL.tsx:3350 prependModeCharacterToInput）+ 切回 Prompt
-        if (host._inputMode == InputMode.Bash)
+        if (host._hostState.InputMode == InputMode.Bash)
         {
             text = "!" + text;
             host.SetInputMode(InputMode.Prompt);
@@ -130,17 +130,17 @@ public sealed partial class ReplShell
 
         if (host.IsBusy)
         {
-            if (host._queuedInputs.Count >= MaxQueuedInputs)
+            if (host._hostState.QueuedInputs.Count >= MaxQueuedInputs)
             {
                 host.AddMessage(new ToolResultItem($"排队已满（{MaxQueuedInputs} 条上限）— 本条丢弃，请等当前回合结束"));
-                host._collab.View.QueuedInputs = host._queuedInputs.Select(static entry => entry.Display).ToList();
+                host._collab.View.QueuedInputs = host._hostState.QueuedInputs.Select(static entry => entry.Display).ToList();
                 return;
             }
 
             // E4 接线 — 附件快照随队列（基准 enqueue 携带 pastedContents handlePromptSubmit.ts:334-343：
             // 排队期间登记簿已清，发送时附件随快照上屏不丢）
-            host._queuedInputs.Add((text, expanded, attachments));
-            host._collab.View.QueuedInputs = host._queuedInputs.Select(static entry => entry.Display).ToList();
+            host._hostState.QueuedInputs.Add((text, expanded, attachments));
+            host._collab.View.QueuedInputs = host._hostState.QueuedInputs.Select(static entry => entry.Display).ToList();
             return;
         }
 

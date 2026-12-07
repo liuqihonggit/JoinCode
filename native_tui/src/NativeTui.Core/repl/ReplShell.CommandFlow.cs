@@ -28,39 +28,39 @@ public sealed partial class ReplShell
     public void BeginPermissionRequest(string toolName, string description, string? ruleContent)
     {
         CancelExplanationRequest();
-        host._permission.Begin(new PermissionRequest(toolName, description, ruleContent ?? string.Empty));
-        host.AddMessage(new PermissionRequestItem(host._permission));
+        host._hostState.Permission.Begin(new PermissionRequest(toolName, description, ruleContent ?? string.Empty));
+        host.AddMessage(new PermissionRequestItem(host._hostState.Permission));
     }
 
     public void BindPermissionExplainer(bool enabled, Func<string, string, CancellationToken, Task<PermissionExplanationView?>>? loader)
     {
-        host._permission.ExplanationEnabled = enabled;
+        host._hostState.Permission.ExplanationEnabled = enabled;
         host.PermissionExplanationLoader = loader;
     }
 
     public void ToggleExplanationRequest()
     {
-        if (!host._permission.ExplanationEnabled || host._permission.Request is null)
+        if (!host._hostState.Permission.ExplanationEnabled || host._hostState.Permission.Request is null)
         {
             return;
         }
 
-        if (host._permission.ExplanationVisible)
+        if (host._hostState.Permission.ExplanationVisible)
         {
             CancelExplanationRequest();
-            host._permission.HideExplanation();
+            host._hostState.Permission.HideExplanation();
             return;
         }
 
-        if (host._permission.Explanation is not null)
+        if (host._hostState.Permission.Explanation is not null)
         {
-            host._permission.ShowExplanation();
+            host._hostState.Permission.ShowExplanation();
             return;
         }
 
-        if (host._permission.ExplanationAttempted)
+        if (host._hostState.Permission.ExplanationAttempted)
         {
-            host._permission.ShowExplanationUnavailable();
+            host._hostState.Permission.ShowExplanationUnavailable();
             return;
         }
 
@@ -68,13 +68,13 @@ public sealed partial class ReplShell
         if (loader is null)
         {
             // 宿主没有解释能力（未接模型）→ 直接落不可用，不假装转圈
-            host._permission.BeginExplanationLoading();
-            host._permission.CompleteExplanation(null);
+            host._hostState.Permission.BeginExplanationLoading();
+            host._hostState.Permission.CompleteExplanation(null);
             return;
         }
 
-        var request = host._permission.Request;
-        host._permission.BeginExplanationLoading();
+        var request = host._hostState.Permission.Request;
+        host._hostState.Permission.BeginExplanationLoading();
         CancelExplanationRequest();
         var cts = new CancellationTokenSource();
         host._background.ExplanationCts = cts;
@@ -125,19 +125,19 @@ public sealed partial class ReplShell
     {
         while (host._background.ExplanationResults.TryDequeue(out var view))
         {
-            if (host._permission.Request is null)
+            if (host._hostState.Permission.Request is null)
             {
                 continue;
             }
 
-            host._permission.CompleteExplanation(view);
+            host._hostState.Permission.CompleteExplanation(view);
         }
     }
 
     public void CompletePermission(PermissionChoice choice)
     {
         CancelExplanationRequest();
-        host._permission.Complete(choice);
+        host._hostState.Permission.Complete(choice);
         host.RemoveDialogItem<PermissionRequestItem>();
     }
 
@@ -211,7 +211,7 @@ public sealed partial class ReplShell
         effortCallback?.Invoke(effort);
         if (effort is { } applied)
         {
-            host._notifications.Enqueue(applied.ToFooterNotificationText());
+            host._hostState.Notifications.Enqueue(applied.ToFooterNotificationText());
         }
     }
     }

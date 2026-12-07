@@ -93,18 +93,18 @@ public sealed partial class ReplShell
     /// <param name="wasActive">翻转前 transcript 激活态（与当前态比对判定进出方向）。</param>
     public void SyncAlternateScreen(bool wasActive)
     {
-        if (host._alternateScreen is null || wasActive == host._transcript.IsActive)
+        if (host._hostState.AlternateScreen is null || wasActive == host._transcript.IsActive)
         {
             return;
         }
 
         if (host._transcript.IsActive)
         {
-            host._alternateScreen.Enter();
+            host._hostState.AlternateScreen.Enter();
         }
         else
         {
-            host._alternateScreen.Exit();
+            host._hostState.AlternateScreen.Exit();
             // TASK077 — 备用屏退出禁用了所有鼠标模式，主屏需重新启用（否则点击/hover 失效）
             // 开关 JCC_NO_MOUSE_TRACKING — 设置时跳过（用户选择原生选区）
             if (TuiDisplayFlags.MouseTrackingEnabled)
@@ -117,7 +117,7 @@ public sealed partial class ReplShell
             }
             // TASK077 — DEC 1049 不保存 scrollback，退出后清屏 + 首帧重绘恢复主屏内容。
             // 启动诊断行已作为 StartupLineItem 纫入 TUI 渲染，无需重输出到 scrollback。
-            if (host._startupLines.Count > 0)
+            if (host._hostState.StartupLines.Count > 0)
             {
                 host._output.Write(Sgr.Reset + Csi.EraseScreen() + Csi.EraseSavedLines() + Csi.CursorPosition(1, 1));
 
@@ -157,7 +157,7 @@ public sealed partial class ReplShell
     /// <summary>打开帮助面板（View 投影同步 — 渲染帧兜底刷新）。</summary>
     public void OpenHelpPanel()
     {
-        host._helpOpen = true;
+        host._hostState.HelpOpen = true;
         host._collab.View.HelpOpen = true;
     }
 
@@ -184,7 +184,7 @@ public sealed partial class ReplShell
         }
 
         host._background.OnStopTask?.Invoke(entry.Kind, entry.TaskId);
-        host._notifications.Enqueue($"已请求停止后台任务（{entry.Kind}）");
+        host._hostState.Notifications.Enqueue($"已请求停止后台任务（{entry.Kind}）");
     }
 
     /// <summary>首个运行中条目（无选中回退目标 — 插入序首个 running；IsStopTaskTrigger 已保证
@@ -293,7 +293,7 @@ public sealed partial class ReplShell
         if (key.Kind is KeyKind.Escape or KeyKind.Backspace or KeyKind.Return
             || key is { Kind: KeyKind.Char, Input: "?", Ctrl: false, Meta: false })
         {
-            host._helpOpen = false;
+            host._hostState.HelpOpen = false;
             host._collab.View.HelpOpen = false;
         }
     }
@@ -462,14 +462,14 @@ public sealed partial class ReplShell
     /// 已激活由 HandleSearchKey 拦截（本分支不会命中，防御保留）。</summary>
     public void BeginOrCycleSearch()
     {
-        if (host._search is not null)
+        if (host._hostState.Search is not null)
         {
-            host._search.Next();
+            host._hostState.Search.Next();
             return;
         }
 
         host._uiState.PreSearchDraft = host._inputState.Input.Text;
-        host._search = HistorySearch.Begin(host._inputState.Input.Text, host._inputState.History.EntryTexts);
+        host._hostState.Search = HistorySearch.Begin(host._inputState.Input.Text, host._inputState.History.EntryTexts);
     }
 
     /// <summary>搜索态按键模态（基准 ctrl+r 反向搜索交互）：
@@ -478,7 +478,7 @@ public sealed partial class ReplShell
     /// 其余键吞掉（模态 — 查询编辑设程序化标记防触发斜杠补全）。</summary>
     public void HandleSearchKey(KeyPress key)
     {
-        var search = host._search;
+        var search = host._hostState.Search;
         if (search is null)
         {
             return;
@@ -496,7 +496,7 @@ public sealed partial class ReplShell
                 if (search.Current.Length > 0)
                 {
                     var accepted = search.Current;
-                    host._search = null;
+                    host._hostState.Search = null;
                     FillInput(accepted, cursorToStart: false);
                     host.Submit();
                 }
@@ -506,7 +506,7 @@ public sealed partial class ReplShell
                 // 对齐基准 historySearch:accept（defaultBindings.ts:175）— Esc 接受当前匹配填入
                 // 输入框不提交（取消语义改走 ctrl+c）；无匹配回草稿
                 var restored = search.Current.Length > 0 ? search.Current : host._uiState.PreSearchDraft;
-                host._search = null;
+                host._hostState.Search = null;
                 FillInput(restored, cursorToStart: false);
                 return;
             case KeyKind.UpArrow:
@@ -519,7 +519,7 @@ public sealed partial class ReplShell
                 // 8.10 — 空查询退格=取消搜索（基准 useHistorySearch.ts:262-268）
                 if (host._inputState.Input.Text.Length == 0)
                 {
-                    host._search = null;
+                    host._hostState.Search = null;
                     return;
                 }
 
@@ -530,7 +530,7 @@ public sealed partial class ReplShell
             case KeyKind.Tab:
                 // 8.6 — Tab=接受当前匹配填入不提交（基准 defaultBindings.ts:176 tab → historySearch:accept）
                 var tabAccepted = search.Current.Length > 0 ? search.Current : host._uiState.PreSearchDraft;
-                host._search = null;
+                host._hostState.Search = null;
                 FillInput(tabAccepted, cursorToStart: false);
                 return;
             case KeyKind.Char when !key.Ctrl && !key.Meta && key.Input.Length == 1:
@@ -638,7 +638,7 @@ public sealed partial class ReplShell
         }
 
         host._callbacks.CopyToClipboard(text);
-        host._notifications.Enqueue(feedback);
+        host._hostState.Notifications.Enqueue(feedback);
     }
 
     /// <summary>进入消息光标导航（Shift+↑ — 定位最后一条用户消息；无可导航消息 no-op）。</summary>
@@ -846,7 +846,7 @@ public sealed partial class ReplShell
         {
             // TASK074 D4 — 按 InputMode 过滤历史（bash mode 只翻 ! 前缀，prompt mode 只翻非 ! 前缀；
             // 对齐基准 useArrowKeyHistory.ts:42-48 entryMode !== modeFilter continue）
-            var wantBash = host._inputMode == InputMode.Bash;
+            var wantBash = host._hostState.InputMode == InputMode.Bash;
             while (true)
             {
                 if (!host._inputState.History.TryUp(out entry, host._inputState.Input.Text))
@@ -930,7 +930,7 @@ public sealed partial class ReplShell
     ///（互斥优先级：斜杠 > @ 文件 > shell）。</summary>
     public void UpdateShellSuggestions()
     {
-        if (host._inputMode != InputMode.Bash || host._inputState.Suggester is { IsActive: true } || host._atState.Items is { Count: > 0 })
+        if (host._hostState.InputMode != InputMode.Bash || host._inputState.Suggester is { IsActive: true } || host._atState.Items is { Count: > 0 })
         {
             host._shellState.Items = null;
             host._shellState.Index = 0;

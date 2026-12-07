@@ -230,3 +230,33 @@ CI 预期：`build` 的编译段 141s → 约 25~40s（Linux 4 核，`-m` 并行
   **判太窄 = 假绿且无其它信号**，只能靠这道闸守。
 - `Assert component package inventory is complete`：pack 后断言 `artifacts/nuget` ≥120 个 nupkg
   ——增量路径最大的风险不是编错而是漏包（下游 NU1101，十分钟后才炸）。
+
+### CI 上接线踩的三个坑（都有 run id，别再重复走）
+
+内联 bash 的三个陷阱，本质是同一条：**这三步的属性必须逐步完全一致**，
+因为 `restore` 生成的 assets 决定 `build` 走源码引用还是 PackageReference。
+
+| # | 症状 | run | 根因 |
+|---|---|---|---|
+| 1 | 判定 `incremental`、日志「增量编译 2 个工程」，Build 仍 111s 在编 `Structura`/`BclBridge` | 47880042018 | `Restore` 没传 `-p:UsePackedComponents=true` → assets 按源码模式锁定，Build 再传也不改判 |
+| 2 | `NU1101: Unable to find package JoinCode.Structura`（源只有 nuget.org） | 47884885941 | build job 不走 `setup-test-env`，`nuget.config` 里没有 local-feed；packed 模式要 `artifacts/nuget` 的组件包 |
+| 3 | `NETSDK1004: Assets file artifacts/obj/Structura/project.assets.json not found` | 47886079162 | `Build` 没传 packed → Restore 只还原 2 个工程，Build 按源码求值拉进 35 个依赖 |
+
+**修法是把三步抽成一个脚本**（`non_deliverables_tools/scripts/ci-pack-components.sh`），
+CI 与本地跑同一条命令 —— 之前两次根因都是「本地验证时我手动传了属性、CI 脚本里漏传」，
+代价是两轮 CI（各 7 分钟）。脚本还承担责任：local-feed 用**相对路径** `artifacts/nuget`
+（本地与 CI 解析一致，试过 `--source` 传绝对 URL，MSYS 会把 `https://` 转成相对路径写进
+assets，`build --no-restore` 时 NU1301）、以及 nupkg ≥120 的漏包断言。
+
+### CI 实测（run 47887281048，Linux 4 核 `-m` 并行）
+
+判定：`上一版清单 148 条（当前 148 条）` → `模式: incremental —— 1 个工程内容变化；
+反向引用方 1 个 → 编译集 2/147`。
+
+| 步骤 | 全量（run 47878124745） | 增量（run 47887281048） |
+|---|---|---|
+| build job 总时长 | 216s | **116s** |
+| restore + build + pack | 21 + 138 + 18 = 177s | **52s**（三步合计一个 step） |
+| `artifacts/nuget` 包数 | 129 | 129（未漏包） |
+
+所有 `needs: build` 的 job 一并提前（build 是关键路径头）。

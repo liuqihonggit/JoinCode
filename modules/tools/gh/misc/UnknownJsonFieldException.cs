@@ -15,6 +15,8 @@ internal sealed class UnknownJsonFieldException : Exception {
         : base($"--json 字段无法解析: {fields}\n原因: 响应里既没有同名字段，也没有可映射的别名（含 camelCase→snake_case 与 headRefName→head.ref 这类结构别名）。\n可用字段: {DescribeAvailableFields(body)}") { }
 
     /// <summary>回显顶层字段名（数组/包裹对象取首个元素），最多 40 个，避免刷屏。</summary>
+    /// <para>超过 40 个时在末尾标出总数 —— PR/issue 这类对象的 REST 字段常有一百多个，
+    /// 只列前 40 个会让使用者以为自己要找的字段"不存在"，而它排在后面。</para>
     private static string DescribeAvailableFields(string body) {
         try {
             using var doc = System.Text.Json.JsonDocument.Parse(body);
@@ -26,11 +28,14 @@ internal sealed class UnknownJsonFieldException : Exception {
             if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
                 return "(响应不是对象，无法列出字段)";
             var names = new List<string>();
+            var total = 0;
             foreach (var prop in root.EnumerateObject()) {
-                names.Add(prop.Name);
-                if (names.Count >= 40) break;
+                total++;
+                if (names.Count < 40) names.Add(prop.Name);
             }
-            return names.Count == 0 ? "(无字段)" : string.Join(", ", names);
+            if (names.Count == 0) return "(无字段)";
+            var listed = string.Join(", ", names);
+            return total > 40 ? $"{listed} …(共 {total} 个)" : listed;
         } catch {
             return "(响应 JSON 无法解析)";
         }

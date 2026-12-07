@@ -1,6 +1,6 @@
 # TASK183 类型重构总账（超长类型 / 重合类型 / 配置融合）
 
-- 状态：本轮 11 项完成，PR #907 验收中（剩余 P1/P2 项列入后续批次）
+- 状态：批次一 11 项（PR #907 已合并）+ 批次二 10 项（DshRpcDispatcher 全量拆分 7 组、VimEngine/GoalEngine/PluginManager/AnthropicQueryService 文件拆分，待 PR 验收）
 - 日期：2026-12-08
 - 目标：按「先列表 → 重要性排序 → 逐个重构 → 每个 commit → 累计 >10 个提 PR 验收」推进存量类型治理。
 - 盘点口径：
@@ -18,7 +18,7 @@
 | 重合类型融合 | P0-3 共享 `ToolFilter` | `CommandLineOptions`/`SubAgentOptions` | ✅ | ✅ Host.Tests 39 + Agents.Tests 15 |
 | 配置融合 | P0-1 `OutputMode`、P0-2 `SkipFlags`、P0-4 提示词三组子配置 | 解析器/提供者/测试 | ✅ | ✅ 真机 CLI 输出/启动验证 |
 | 每完成一个 commit | §3 记录 Commit 列 | git 历史 | ✅ 11 个独立重构 commit | ✅ `git log origin/main..HEAD` 可查 |
-| 累计 >10 个提 PR 验收 | §3 完成后统一提 PR | PR 描述附本表 | ✅ 11 项 | ✅ PR #907（auto-merge squash） |
+| 累计 >10 个提 PR 验收 | §3 完成后统一提 PR | PR 描述附本表 | ✅ 21 项（批次一 11 + 批次二 10） | ✅ 批次一 PR #907（已合并）；批次二待 PR |
 
 ## 2. 候选清单与排序
 
@@ -79,7 +79,16 @@
 | 9 | P1-5b DshRpcDispatcher 反馈组 | 完成：messageFeedback / sessionFeedback 5 方法 + 5 序列化重载（~150 行）提取为 `DshFeedbackRpcHandlers`；Dispatcher 1382→1230 行 | NativeGui.Core.Tests 19/19；NativeGui.Host 真机存活 6s；编译 0 警告 | 本提交 |
 | 10 | P1-5c DshRpcDispatcher 工作区组 | 完成：workspace / workspaceFiles / fileUploads 15 方法（~260 行）提取为 `DshWorkspaceRpcHandlers`；Dispatcher 1230→1077 行 | NativeGui.Core.Tests 55/55；编译 0 警告 | 本提交 |
 | 11 | P1-5d DshRpcDispatcher 设置组 | 完成：settings/* 7 方法（~100 行）提取为 `DshSettingsRpcHandlers`；Dispatcher 1077→1007 行（累计 1441→1007） | NativeGui.Core.Tests 34/34；编译 0 警告 | 本提交 |
-| 12 | P1-16 AnthropicQueryService | 待开始 | | |
+| 12 | P1-5e DshRpcDispatcher 目标组 | 完成：goals/* 7 方法（~100 行）提取为 `DshGoalRpcHandlers`；Dispatcher 1007→927 行（累计 1441→927） | NativeGui.Core.Tests 9/9；编译 0 警告 | 本提交 |
+| 13 | P1-5f DshRpcDispatcher 终端组 | 完成：job/kill + terminal/* 10 方法（~170 行）提取为 `DshTerminalRpcHandlers`；Dispatcher 927→787 行 | NativeGui.Core.Tests 23/23；编译 0 警告 | 本提交 |
+| 14 | P1-5g DshRpcDispatcher 代理组 | 完成：skills/subagents/agentPresets 6 方法（~130 行）提取为 `DshAgentRpcHandlers`；Dispatcher 787→650 行 | NativeGui.Core.Tests 26/26；编译 0 警告 | 本提交 |
+| 15 | P1-5h DshRpcDispatcher 会话组 | 完成：session/* 与队列/附件 19 方法（~400 行）提取为 `DshSessionRpcHandlers`；Dispatcher 650→378 行（累计 1441→378，减 74%） | NativeGui.Core.Tests 101/101；编译 0 警告 | 本提交 |
+| 16 | P1-5i DshRpcDispatcher 命令组 | 完成：commands/* 4 方法（~140 行）提取为 `DshCommandRpcHandlers`；Dispatcher 378→292 行 | NativeGui.Core.Tests 8/8；编译 0 警告 | 本提交 |
+| 17 | P1-5j DshRpcDispatcher 平台组 | 完成：credentials/llm/sessionReference/events/pendingConfirmations/permissionPresets 12 方法（~150 行）提取为 `DshPlatformRpcHandlers`；Dispatcher 292→138 行（累计 1441→138，减 90%） | NativeGui.Core.Tests 42/42；编译 0 警告 | 本提交 |
+| 18 | P1-17 VimEngine 文件拆分 | 完成：状态机转移组（HandleEscape..FromIndent，448 行）与动作执行组（HandleOperatorInput..，357 行）拆为 partial 文件；主文件 958→152 行 | NativeTui.Tests 185/185；编译 0 警告 | 本提交 |
+| 19 | P1-9 GoalEngine 文件拆分 | 完成：命令组（Start/Pause/Resume/Clear/MarkCompleted/MarkUnmet，591 行）与运行时组（RunLoop/Dispose/命令消费，307 行）拆为 partial；主文件 1109→209 行 | Clock.Tests 423/423；编译 0 警告 | 本提交 |
+| 20 | P1-10 PluginManager 文件拆分 | 完成：卸载组（316 行）与运行时组（178 行）拆为 partial；主文件 981→486 行 | Plugins.Tests 192/192（排除 6 个需预发布 Native DLL 的 E2E 用例）；编译 0 警告 | 本提交 |
+| 21 | P1-16 AnthropicQueryService 文件拆分 | 完成：请求构建组（412 行）与响应/SSE 转换组（192 行）拆为 partial；主文件 944→340 行 | Llm.Tests 177/177；编译 0 警告 | 本提交 |
 | 13 | P1-17 VimEngine | 待开始 | | |
 | 14 | P1-12 PithosDb | 待开始 | | |
 | 15 | P1-13 DshWebHost | 待开始 | | |

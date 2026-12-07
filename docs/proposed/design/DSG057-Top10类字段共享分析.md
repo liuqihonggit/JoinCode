@@ -227,3 +227,11 @@ Top12 复检：ReplShell 83 / Theme 71 / AppDataPaths 58 / CommandLineOptions 42
 累计方法迁移：**142 个方法 / 10 个控制器**（Mouse/Render/Input/Dialogs/Interactions/Vim/UiState/AskQuestion/CommandFlow/Submit）。ReplShell.cs 仅保留 `Run`/`SeedContent`/`SeedHistory`/`DrainEngine`/`AttachEngineServices`/`HandleEscape`/`RestoreInterruptedInput` 等核心编排作为壳。
 
 验证：NativeTui 3447/3447；全仓 16 域编译通过。
+
+
+## 15. 第七轮实施记录（2026-12-06 — Lifecycle 迁移）
+
+- `AttachEngineServices` / `SeedHistory` / `SeedContent` / `RestoreInterruptedInput` / `HandleEscape`（5 方法）→ `LifecycleController`（`4c050ea50`）。
+- 累计方法迁移：**147 方法 / 11 控制器**。
+- 尝试 `BridgeMain`（26 字段）服务/运行态聚合：因其协作类（BridgeEnvironmentRegistrar/BridgeShutdownHandler/BridgeWorkHandler/BridgeLoopRunner 等）直接访问 BridgeMain 的 internal 字段，聚合会产生 264 处跨文件错误，已回退。**约束记录**：字段聚合前须先把字段访问方（协作类）改为通过统一状态对象访问。
+- 验证：NativeTui 3447/3447；全仓 16 域编译通过。

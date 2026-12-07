@@ -21,7 +21,7 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
     /// </summary>
     /// <param name="fs">文件系统抽象</param>
     /// <param name="logger">日志记录器</param>
-    /// <param name="config">工作流配置（读 <c>subAgent.archive.retentionDays</c> 做归档清理）。<b>必需</b>：可空会让 DI 静默填 null，保留期就永远退回硬编码 7 天</param>
+    /// <param name="config">工作流配置，读 <c>subAgent.archive.retentionDays</c> 做归档清理（该节点当前无外部配置入口，取 <see cref="SubAgentConfig"/> 默认值 7 天）。<b>必需</b>：可空会让 DI 静默填 null，配置接线就白做</param>
     /// <param name="archiveDir">存档目录（可选，默认「归档目录/subagent」）</param>
     public SubAgentOutputTruncator(
         IFileSystem fs,

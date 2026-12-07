@@ -36,8 +36,10 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
         _telemetryService = telemetryService;
         _outputTruncator = outputTruncator;
         _summaryGenerator = summaryGenerator;
-        // subAgentConfig 不是 DI 零件（全仓无注册）→ 生产里恒为 null；
-        // 退到 WorkflowConfig.subAgent，配置里的输出预算才真正生效（此前只用硬编码默认值）。
+        // subAgentConfig 不是 DI 零件（全仓无注册）→ 生产里恒为 null。
+        // 退到 WorkflowConfig.subAgent：该节点当前无外部配置入口（SettingsJson 不含它），
+        // 取到的仍是 <see cref="SubAgentConfig"/> 的编译期默认值 —— 与原先硬编码等价，
+        // 差别是将来接上配置加载后这条路径自动生效，不需要再改这里。
         _subAgentConfig = subAgentConfig ?? workflowConfig?.SubAgent;
         _contextManager = contextManager;
         _promptBuilder = promptBuilder;

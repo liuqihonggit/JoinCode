@@ -11,7 +11,7 @@ public sealed partial class BridgeMain {
     /// 获取兼容 ID — 对齐 TS 端 sessionCompatIds.get(sessionId) ?? sessionId
     /// cse_* → session_* 转换，用于 logger/archive/title 等客户端兼容 API
     /// </summary>
-    internal string GetCompatId(string sessionId) => _tracker.Sessions.GetCompatId(sessionId);
+    internal string GetCompatId(string sessionId) => _services.Tracker.Sessions.GetCompatId(sessionId);
 
     /// <summary>
     /// 从 gitRepoUrl 提取仓库名 — 对齐 TS 端 parseGitHubRepository + basename 回退
@@ -59,34 +59,34 @@ public sealed partial class BridgeMain {
             if (_deps.BridgeLogger is null) return;
 
             // 推送会话计数
-            _deps.BridgeLogger.UpdateSessionCount(_tracker.Sessions.Count, config.MaxSessions, config.SpawnMode);
+            _deps.BridgeLogger.UpdateSessionCount(_services.Tracker.Sessions.Count, config.MaxSessions, config.SpawnMode);
 
             // 推送每个会话的状态
-            if (_tracker.Sessions.Count == 0) {
+            if (_services.Tracker.Sessions.Count == 0) {
                 _deps.BridgeLogger.UpdateIdleStatus();
                 return;
             }
 
             // 对齐 TS 端: 只显示最近一个会话的详细状态
-            var lastSession = _tracker.Sessions.GetLastSession();
+            var lastSession = _services.Tracker.Sessions.GetLastSession();
             if (lastSession is null) return;
             var sessionId = lastSession.Value.Key;
             var compatId = GetCompatId(sessionId);
 
-            var state = _tracker.Sessions.GetState(sessionId);
+            var state = _services.Tracker.Sessions.GetState(sessionId);
             if (state is not null) {
-                var elapsed = (_clock.GetUtcNow() - state.StartTime).ToString(@"hh\:mm\:ss");
+                var elapsed = (_services.Clock.GetUtcNow() - state.StartTime).ToString(@"hh\:mm\:ss");
                 // 使用默认活动状态 — 实际活动由 OnActivity 回调驱动
                 _deps.BridgeLogger.UpdateSessionStatus(compatId, elapsed,
                     BridgeSessionActivity.Idle, Array.Empty<string>());
             }
         } catch (Exception ex) {
-            _logger?.LogDebug(ex, "BridgeMain: status display update failed (non-fatal)");
+            _services.Logger?.LogDebug(ex, "BridgeMain: status display update failed (non-fatal)");
         }
     }
 
     internal void CleanupSessionTracking(string sessionId) {
-        _tracker.CleanupSession(sessionId, onRemoveCompatId: compatId => _deps.BridgeLogger?.RemoveSession(compatId));
+        _services.Tracker.CleanupSession(sessionId, onRemoveCompatId: compatId => _deps.BridgeLogger?.RemoveSession(compatId));
     }
 
     /// <summary>
@@ -102,10 +102,10 @@ public sealed partial class BridgeMain {
             foreach (var candidateId in candidates) {
                 try {
                     await _deps.ReconnectSession(EnvironmentId, candidateId, CancellationToken.None).ConfigureAwait(false);
-                    _logger?.LogDebug("BridgeMain: reconnectSession succeeded for {CandidateId}", candidateId);
+                    _services.Logger?.LogDebug("BridgeMain: reconnectSession succeeded for {CandidateId}", candidateId);
                     return;
                 } catch (Exception ex) {
-                    _logger?.LogDebug(ex, "BridgeMain: reconnectSession({CandidateId}) failed, trying next", candidateId);
+                    _services.Logger?.LogDebug(ex, "BridgeMain: reconnectSession({CandidateId}) failed, trying next", candidateId);
                 }
             }
         }, $"bridge-reconnect-v2-{sessionId}");
@@ -115,13 +115,13 @@ public sealed partial class BridgeMain {
     /// 后台更新 v1 会话 OAuth token — best-effort, 失败仅记日志
     /// </summary>
     internal void UpdateV1SessionTokenFireAndForget(string sessionId, string oauthToken) {
-        var handle = _tracker.Sessions.GetHandle(sessionId);
+        var handle = _services.Tracker.Sessions.GetHandle(sessionId);
         if (handle is null) return;
         _ = FireAndForgetTask<Unit>.Run(async ct => {
             try {
                 await handle.UpdateAccessTokenAsync(oauthToken, CancellationToken.None).ConfigureAwait(false);
             } catch (Exception ex) {
-                _logger?.LogDebug(ex, "BridgeMain: updateAccessToken failed for {SessionId} (non-fatal)", sessionId);
+                _services.Logger?.LogDebug(ex, "BridgeMain: updateAccessToken failed for {SessionId} (non-fatal)", sessionId);
             }
         }, $"bridge-update-v1-token-{sessionId}");
     }
@@ -135,10 +135,10 @@ public sealed partial class BridgeMain {
     /// 后台执行不阻塞主循环，定期清理已完成的任务
     /// </summary>
     internal void TrackCleanup(Task cleanupTask) {
-        _pendingCleanups.TryAdd(cleanupTask, 0);
+        _services.PendingCleanups.TryAdd(cleanupTask, 0);
 
         // 清理已完成的任务
-        _ = cleanupTask.ContinueWith(_completed => _pendingCleanups.TryRemove(cleanupTask, out _), TaskScheduler.Default);
+        _ = cleanupTask.ContinueWith(_completed => _services.PendingCleanups.TryRemove(cleanupTask, out _), TaskScheduler.Default);
     }
 
     /// <summary>
@@ -163,7 +163,7 @@ public sealed partial class BridgeMain {
         // 对齐 TS 端: resume forces single-session mode
         // --continue 或 --session-id 时，强制单会话模式，确保恢复的会话独占环境
         if (isResuming && spawnMode != BridgeSpawnMode.SingleSession) {
-            _logger?.LogInformation("BridgeMain: resume mode — forcing single-session mode (was {Mode})", spawnMode.ToValue());
+            _services.Logger?.LogInformation("BridgeMain: resume mode — forcing single-session mode (was {Mode})", spawnMode.ToValue());
             spawnMode = BridgeSpawnMode.SingleSession;
         }
 
@@ -209,8 +209,8 @@ public sealed partial class BridgeMain {
             case 0x04: // Ctrl+D
                        // P3-10: 对齐 TS 端 — abort controller 让循环自然退出，而非直接调用 ShutdownAsync
                        // TS 端 SIGINT 只是 controller.abort()，循环退出后走统一的清理路径（包括 resumable shutdown 判断）
-            _logger?.LogInformation("BridgeMain: keyboard shutdown requested (key=0x{Key:X2})", key);
-            _loopCts?.Cancel();
+            _services.Logger?.LogInformation("BridgeMain: keyboard shutdown requested (key=0x{Key:X2})", key);
+            _run.LoopCts?.Cancel();
             break;
 
             case 0x20: // Space — 切换 QR 码显示
@@ -245,7 +245,7 @@ public sealed partial class BridgeMain {
 
         _deps.BridgeLogger?.SetSpawnModeDisplay(newMode);
 
-        _logger?.LogInformation("BridgeMain: spawn mode toggled to {Mode}", newMode.ToValue());
+        _services.Logger?.LogInformation("BridgeMain: spawn mode toggled to {Mode}", newMode.ToValue());
     }
 
     /// <summary>
@@ -256,12 +256,12 @@ public sealed partial class BridgeMain {
     internal void OnFirstUserMessage(string sessionId, string text, BridgeConfig config) {
         // 对齐 TS 端: if (titledSessions.has(compatSessionId)) return
         var compatId = GetCompatId(sessionId);
-        if (_tracker.Titles.Has(compatId)) return;
+        if (_services.Tracker.Titles.Has(compatId)) return;
 
-        _tracker.Titles.Mark(compatId);
+        _services.Tracker.Titles.Mark(compatId);
         var title = DeriveSessionTitle(text);
         _deps.BridgeLogger?.SetSessionTitle(compatId, title);
-        _logger?.LogDebug("BridgeMain: derived title for {SessionId}: {Title}", sessionId, title);
+        _services.Logger?.LogDebug("BridgeMain: derived title for {SessionId}: {Title}", sessionId, title);
 
         // 对齐 TS 端: updateBridgeSessionTitle — 异步更新服务端标题（best-effort）
         if (_deps.UpdateSessionTitle is not null) {
@@ -269,7 +269,7 @@ public sealed partial class BridgeMain {
                 try {
                     await _deps.UpdateSessionTitle(sessionId, title, CancellationToken.None).ConfigureAwait(false);
                 } catch (Exception ex) {
-                    _logger?.LogDebug(ex, "BridgeMain: failed to update title for {SessionId} (non-fatal)", sessionId);
+                    _services.Logger?.LogDebug(ex, "BridgeMain: failed to update title for {SessionId} (non-fatal)", sessionId);
                 }
             }, $"bridge-update-title-{sessionId}");
         }
@@ -291,14 +291,14 @@ public sealed partial class BridgeMain {
                     sessionId, CancellationToken.None).ConfigureAwait(false);
             }
 
-            if (title is not null && _tracker.Sessions.Has(sessionId)) {
+            if (title is not null && _services.Tracker.Sessions.Has(sessionId)) {
                 var compatId = GetCompatId(sessionId);
-                _tracker.Titles.Mark(compatId);
+                _services.Tracker.Titles.Mark(compatId);
                 _deps.BridgeLogger?.SetSessionTitle(compatId, title);
-                _logger?.LogDebug("BridgeMain: server title for {SessionId}: {Title}", sessionId, title);
+                _services.Logger?.LogDebug("BridgeMain: server title for {SessionId}: {Title}", sessionId, title);
             }
         } catch (Exception ex) {
-            _logger?.LogDebug(ex, "BridgeMain: failed to fetch title for {SessionId} (non-fatal)", sessionId);
+            _services.Logger?.LogDebug(ex, "BridgeMain: failed to fetch title for {SessionId} (non-fatal)", sessionId);
         }
     }
 
@@ -321,15 +321,15 @@ public sealed partial class BridgeMain {
     /// 异步释放 — 执行优雅关闭后释放同步资源
     /// </summary>
     public override async ValueTask DisposeAsync() {
-        if (Interlocked.Exchange(ref _asyncDisposed, 1) != 0) {
+        if (Interlocked.Exchange(ref _run.AsyncDisposed, 1) != 0) {
             return;
         }
 
         await ShutdownAsync().ConfigureAwait(false);
-        if (_loopTask is not null) {
-            try { await _loopTask.ConfigureAwait(false); } catch (OperationCanceledException) { }
+        if (_run.LoopTask is not null) {
+            try { await _run.LoopTask.ConfigureAwait(false); } catch (OperationCanceledException) { }
         }
-        var cleanupSnapshot = _pendingCleanups.Keys.ToList();
+        var cleanupSnapshot = _services.PendingCleanups.Keys.ToList();
         await Task.WhenAll(cleanupSnapshot).ConfigureAwait(false);
         Dispose();
     }
@@ -338,10 +338,10 @@ public sealed partial class BridgeMain {
     /// 释放同步资源 — 取消循环令牌、刷新定时器、令牌刷新器和清理锁
     /// </summary>
     public override void Dispose() {
-        if (_asyncDisposed == 1) return;
-        _loopCts?.Dispose();
-        _pointerManager.Dispose();
-        _ = _tokenRefresh?.DisposeAsync().AsTask();
+        if (_run.AsyncDisposed == 1) return;
+        _run.LoopCts?.Dispose();
+        _services.PointerManager.Dispose();
+        _ = _run.TokenRefresh?.DisposeAsync().AsTask();
         base.Dispose();
     }
 
@@ -351,13 +351,13 @@ public sealed partial class BridgeMain {
     /// 记录遥测计数事件 — 对齐 TS 端 logEvent(eventName, metadata)
     /// </summary>
     internal void TelemetryCount(string eventName, Dictionary<string, string>? tags = null) {
-        _telemetry?.GetCounter(eventName)?.Add(1, tags);
+        _services.Telemetry?.GetCounter(eventName)?.Add(1, tags);
     }
 
     /// <summary>
     /// 记录遥测直方图事件 — 对齐 TS 端 logEvent(eventName, {duration_ms: ...})
     /// </summary>
     internal void TelemetryHistogram(string eventName, double value, Dictionary<string, string>? tags = null) {
-        _telemetry?.GetHistogram(eventName)?.Record(value, tags);
+        _services.Telemetry?.GetHistogram(eventName)?.Record(value, tags);
     }
 }

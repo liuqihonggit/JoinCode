@@ -6,50 +6,38 @@ namespace Core.Bridge;
 /// 核心职责: 参数解析 → OAuth认证 → 环境注册 → 工作轮询 → 子进程管理 → 优雅关闭
 /// </summary>
 public sealed partial class BridgeMain : ServiceEntity {
+    private readonly BridgeMainServices _services;
+    private readonly BridgeMainRunState _run = new();
+
+    /// <summary>服务访问面 — 协作类通过该属性访问服务组件。</summary>
+    internal BridgeMainServices Services => _services;
+
+    /// <summary>运行态访问面 — 协作类通过该属性访问循环/关闭状态。</summary>
+    internal BridgeMainRunState Run => _run;
     internal static readonly FrozenSet<string> ValidPermissionModes = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase, "default", "plan", "auto-accept", "bubble");
 
     internal readonly BridgeMainDeps _deps;
-    internal readonly ILogger? _logger;
-    internal readonly IFileSystem _fs;
-    internal readonly IClockService _clock;
 
     // 活跃会话跟踪 — 对齐 TS 端 runBridgeLoop 的 7 个 Map + 3 个 Set
-    internal readonly BridgeSessionTracker _tracker = new();
-    internal readonly ConcurrentDictionary<Task, byte> _pendingCleanups = new(); // 待清理任务 — 对齐 TS 端 pendingCleanups
 
     // 退避状态 — 对齐 TS 端 BackoffConfig + 双轨退避
-    internal readonly BridgeBackoffStrategy _backoff;
 
     // 崩溃恢复指针管理
-    internal readonly BridgePointerManager _pointerManager;
 
     // 工作 API 封装
-    internal readonly BridgeWorkApiClient _workApi;
 
     // 生命周期
-    internal CancellationTokenSource? _loopCts;
-    internal Task? _loopTask;
-    internal int _asyncDisposed;
-    internal int _isShuttingDown;
-    internal bool _isResuming; // 对齐 TS 端: resume 模式标记 — 可恢复关闭时跳过 archive+deregister
-    internal bool _fatalExit; // 对齐 TS 端: fatalExit — 致命错误后跳过 resume 提示
 
     // Token 刷新调度器 — 对齐 TS 端 createTokenRefreshScheduler + v1/v2 分支
-    internal BridgeTokenRefreshScheduler? _tokenRefresh;
 
     // 遥测 — 对齐 TS 端 logEvent/logEventAsync (tengu_bridge_*)
-    internal readonly ITelemetryService? _telemetry;
-    internal DateTime _loopStartTime; // 主循环启动时间 — 用于计算 loop_duration_ms
-    internal readonly MiddlewarePipeline<HandleWorkContext>? _handleWorkPipeline;
-    internal readonly MiddlewarePipeline<ShutdownContext>? _shutdownPipeline;
-    internal readonly MiddlewarePipeline<BridgeRunContext>? _runPipeline;
 
     /// <summary>当前活跃会话数</summary>
-    public int ActiveSessionCount => _tracker.Sessions.Count;
+    public int ActiveSessionCount => _services.Tracker.Sessions.Count;
 
     /// <summary>是否正在运行</summary>
-    public bool IsRunning => _loopTask is { IsCompleted: false };
+    public bool IsRunning => _run.LoopTask is { IsCompleted: false };
 
     /// <summary>环境 ID</summary>
     public string? EnvironmentId { get; internal set; }
@@ -61,15 +49,8 @@ public sealed partial class BridgeMain : ServiceEntity {
     /// <summary>环境密钥</summary>
     public string? EnvironmentSecret { get; internal set; }
 
-    internal readonly INetworkConnectivityService? _networkService;
 
     // 职责类
-    private readonly BridgeShutdownHandler _shutdownHandler;
-    private readonly BridgeEnvironmentRegistrar _environmentRegistrar;
-    private readonly BridgeLoopRunner _loopRunner;
-    private readonly BridgeWorkHandler _workHandler;
-    private readonly BridgeSessionMonitor _sessionMonitor;
-    private readonly BridgeRunOrchestrator _runOrchestrator;
 
     /// <summary>
     /// 构造 Bridge 主编排器
@@ -93,23 +74,28 @@ public sealed partial class BridgeMain : ServiceEntity {
         TimeSpan? giveUpThreshold = null)
         : base(nameof(BridgeMain)) {
         _deps = deps ?? throw new ArgumentNullException(nameof(deps));
-        _logger = logger;
-        _fs = deps.FileSystem;
-        _telemetry = deps.TelemetryService;
-        _clock = clock ?? SystemClockService.Instance;
-        _backoff = new BridgeBackoffStrategy(_clock, _logger, giveUpThreshold);
-        _pointerManager = new BridgePointerManager(deps.PointerService, _logger);
-        _workApi = new BridgeWorkApiClient(deps.ApiClient, _logger);
-        _handleWorkPipeline = handleWorkPipeline;
-        _shutdownPipeline = shutdownPipeline;
-        _runPipeline = runPipeline;
-        _networkService = networkService;
-        _shutdownHandler = new BridgeShutdownHandler(this);
-        _environmentRegistrar = new BridgeEnvironmentRegistrar(this);
-        _loopRunner = new BridgeLoopRunner(this);
-        _workHandler = new BridgeWorkHandler(this);
-        _sessionMonitor = new BridgeSessionMonitor(this);
-        _runOrchestrator = new BridgeRunOrchestrator(this);
+        var resolvedClock = clock ?? SystemClockService.Instance;
+        _services = new BridgeMainServices {
+            Logger = logger,
+            Fs = deps.FileSystem,
+            Clock = resolvedClock,
+            Telemetry = deps.TelemetryService,
+            NetworkService = networkService,
+            WorkApi = new BridgeWorkApiClient(deps.ApiClient, logger),
+            Tracker = new BridgeSessionTracker(),
+            PendingCleanups = new ConcurrentDictionary<Task, byte>(),
+            Backoff = new BridgeBackoffStrategy(resolvedClock, logger, giveUpThreshold),
+            PointerManager = new BridgePointerManager(deps.PointerService, logger),
+            HandleWorkPipeline = handleWorkPipeline,
+            ShutdownPipeline = shutdownPipeline,
+            RunPipeline = runPipeline,
+            ShutdownHandler = new BridgeShutdownHandler(this),
+            EnvironmentRegistrar = new BridgeEnvironmentRegistrar(this),
+            LoopRunner = new BridgeLoopRunner(this),
+            WorkHandler = new BridgeWorkHandler(this),
+            SessionMonitor = new BridgeSessionMonitor(this),
+            RunOrchestrator = new BridgeRunOrchestrator(this),
+        };
     }
 
     /// <summary>
@@ -138,14 +124,14 @@ public sealed partial class BridgeMain : ServiceEntity {
     /// </summary>
     internal async Task<BridgeEnvironmentRegistrationResponse> RegisterEnvironmentAsync(
         BridgeConfig config, CancellationToken ct)
-        => await _environmentRegistrar.RegisterEnvironmentAsync(config, ct).ConfigureAwait(false);
+        => await _services.EnvironmentRegistrar.RegisterEnvironmentAsync(config, ct).ConfigureAwait(false);
 
     /// <summary>
     /// 尝试创建初始会话 — 委托给 BridgeEnvironmentRegistrar
     /// </summary>
     internal async Task<string?> TryCreateInitialSessionAsync(
         string? name, string? permissionMode, BridgeConfig config, CancellationToken ct)
-        => await _environmentRegistrar.TryCreateInitialSessionAsync(name, permissionMode, config, ct).ConfigureAwait(false);
+        => await _services.EnvironmentRegistrar.TryCreateInitialSessionAsync(name, permissionMode, config, ct).ConfigureAwait(false);
 
     /// <summary>
     /// 启动 Bridge 主循环 — 对齐 TS 端 bridgeMain()
@@ -154,12 +140,12 @@ public sealed partial class BridgeMain : ServiceEntity {
     public async Task<BridgeMainResult> RunAsync(BridgeMainArgs args, CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(args);
 
-        if (_runPipeline is not null) {
+        if (_services.RunPipeline is not null) {
             var ctx = new BridgeRunContext {
                 Args = args,
                 CancellationToken = ct,
             };
-            await _runPipeline.ExecuteAsync(ctx, ct).ConfigureAwait(false);
+            await _services.RunPipeline.ExecuteAsync(ctx, ct).ConfigureAwait(false);
 
             if (ctx.EarlyResult is not null) {
                 return ctx.EarlyResult;
@@ -172,10 +158,10 @@ public sealed partial class BridgeMain : ServiceEntity {
     }
 
     private async Task<BridgeMainResult> RunBridgeFromContextAsync(BridgeRunContext ctx, CancellationToken ct)
-        => await _runOrchestrator.RunBridgeFromContextAsync(ctx, ct).ConfigureAwait(false);
+        => await _services.RunOrchestrator.RunBridgeFromContextAsync(ctx, ct).ConfigureAwait(false);
 
     private async Task<BridgeMainResult> RunDirectAsync(BridgeMainArgs args, CancellationToken ct)
-        => await _runOrchestrator.RunDirectAsync(args, ct).ConfigureAwait(false);
+        => await _services.RunOrchestrator.RunDirectAsync(args, ct).ConfigureAwait(false);
 
     /// <summary>
     /// Headless 模式启动 — 对齐 TS 端 runBridgeHeadless()
@@ -184,34 +170,34 @@ public sealed partial class BridgeMain : ServiceEntity {
     /// 瞬态错误抛出普通 Exception（supervisor 重试）
     /// </summary>
     public async Task RunHeadlessAsync(BridgeHeadlessOpts opts, CancellationToken ct = default)
-        => await _runOrchestrator.RunHeadlessAsync(opts, ct).ConfigureAwait(false);
+        => await _services.RunOrchestrator.RunHeadlessAsync(opts, ct).ConfigureAwait(false);
 
     /// <summary>
     /// 请求优雅关闭 — 对齐 TS 端 SIGINT/SIGTERM 处理
     /// </summary>
     public async Task ShutdownAsync()
-        => await _shutdownHandler.ShutdownAsync().ConfigureAwait(false);
+        => await _services.ShutdownHandler.ShutdownAsync().ConfigureAwait(false);
 
     /// <summary>
     /// 核心轮询循环 — 委托给 BridgeLoopRunner
     /// </summary>
     internal async Task RunBridgeLoopAsync(
         BridgeConfig config, string? initialSessionId, CancellationToken ct)
-        => await _loopRunner.RunBridgeLoopAsync(config, initialSessionId, ct).ConfigureAwait(false);
+        => await _services.LoopRunner.RunBridgeLoopAsync(config, initialSessionId, ct).ConfigureAwait(false);
 
     /// <summary>
     /// 处理工作项 — 对齐 TS 端 bridgeMain.ts 的工作处理流程
     /// 流程: 解码 WorkSecret → healthcheck 处理 → ACK(sessionToken) → CCR v2 判断 → 生成子进程
     /// </summary>
     internal async Task HandleWorkAsync(BridgeConfig config, BridgeWorkItem work, CancellationToken ct)
-        => await _workHandler.HandleWorkAsync(config, work, ct).ConfigureAwait(false);
+        => await _services.WorkHandler.HandleWorkAsync(config, work, ct).ConfigureAwait(false);
 
     /// <summary>
     /// 监控会话完成 — 对齐 TS 端: onSessionDone 回调
     /// </summary>
     internal async Task MonitorSessionCompletionAsync(
         BridgeConfig config, BridgeWorkItem work, BridgeSubprocessHandle handle, CancellationToken ct)
-        => await _sessionMonitor.MonitorSessionCompletionAsync(config, work, handle, ct).ConfigureAwait(false);
+        => await _services.SessionMonitor.MonitorSessionCompletionAsync(config, work, handle, ct).ConfigureAwait(false);
 
     /// <summary>
     /// 监控会话超时 — 对齐 TS 端: onSessionTimeout
@@ -219,14 +205,14 @@ public sealed partial class BridgeMain : ServiceEntity {
     internal async Task MonitorSessionTimeoutAsync(
         BridgeConfig config, BridgeWorkItem work, BridgeSubprocessHandle handle,
         int timeoutMs, CancellationToken ct)
-        => await _sessionMonitor.MonitorSessionTimeoutAsync(config, work, handle, timeoutMs, ct).ConfigureAwait(false);
+        => await _services.SessionMonitor.MonitorSessionTimeoutAsync(config, work, handle, timeoutMs, ct).ConfigureAwait(false);
 
     /// <summary>
     /// 清理所有会话 — 对齐 TS 端: 优雅关闭流程
     /// </summary>
     internal async Task CleanupAllSessionsAsync(BridgeConfig config, CancellationToken ct)
-        => await _sessionMonitor.CleanupAllSessionsAsync(config, ct).ConfigureAwait(false);
+        => await _services.SessionMonitor.CleanupAllSessionsAsync(config, ct).ConfigureAwait(false);
 
     internal BridgeMainResult HandleRegistrationError(Exception ex)
-        => _environmentRegistrar.HandleRegistrationError(ex);
+        => _services.EnvironmentRegistrar.HandleRegistrationError(ex);
 }

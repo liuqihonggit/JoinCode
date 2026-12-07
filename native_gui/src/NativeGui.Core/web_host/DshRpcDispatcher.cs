@@ -14,6 +14,7 @@ internal sealed partial class DshRpcDispatcher {
     private readonly DshTurnRunner _turns;
     private readonly DshDirectoryRpcHandlers _directory;
     private readonly DshFeedbackRpcHandlers _feedback;
+    private readonly DshWorkspaceRpcHandlers _workspace;
 
     /// <summary>会话列表一次返回的最大条数（前端空 cursor 即从头拉取）</summary>
     private const int SessionListLimit = DshSessionStore.MaxSessions;
@@ -31,6 +32,7 @@ internal sealed partial class DshRpcDispatcher {
         _turns = new DshTurnRunner(services);
         _directory = new DshDirectoryRpcHandlers(services);
         _feedback = new DshFeedbackRpcHandlers(services);
+        _workspace = new DshWorkspaceRpcHandlers(services);
         _routes = BuildRoutes();
     }
 
@@ -49,102 +51,6 @@ internal sealed partial class DshRpcDispatcher {
 
     /// <summary>把同步处理器适配为异步签名</summary>
     private static Handler Sync(Func<JsonElement, DshRpcResult> handler) => (args, _) => Task.FromResult(handler(args));
-
-    /// <summary>workspace/create：收养一个已存在目录（重复调用返回同一工作区）</summary>
-    private async Task<DshRpcResult> WorkspaceCreate(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshWorkspacePathArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.Path)) {
-            return Fail("workspace/rejected", $"workspace/create 缺少 path 参数（需要已存在的绝对目录路径）；收到 args={Describe(args)}");
-        }
-        if (!_services.Workspaces.DirectoryExists(request.Path)) {
-            return Fail("workspace/rejected", $"workspace/create 路径不存在或不是目录：{request.Path}");
-        }
-        var (workspace, created) = await _services.Workspaces.CreateAsync(request.Path, cancellationToken);
-        return Ok(new DshWorkspaceCreateResult { Workspace = workspace, Created = created });
-    }
-
-    /// <summary>workspace/rename：改显示名</summary>
-    private async Task<DshRpcResult> WorkspaceRename(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshWorkspaceRenameArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.WorkspaceId)) {
-            return Fail("workspace/rejected", "workspace/rename 缺少 workspaceId");
-        }
-        if (string.IsNullOrWhiteSpace(request.Title)) {
-            return Fail("workspace/rejected", $"workspace/rename 缺少 title（workspaceId={request.WorkspaceId}）");
-        }
-        return await _services.Workspaces.RenameAsync(request.WorkspaceId, request.Title, cancellationToken) is { } workspace
-            ? Ok(new DshWorkspaceResult { Workspace = workspace })
-            : Fail("workspace/not-found", $"workspace/rename 找不到工作区：{request.WorkspaceId}");
-    }
-
-    /// <summary>workspace/delete：移除工作区行</summary>
-    private async Task<DshRpcResult> WorkspaceDelete(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshWorkspaceIdArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.WorkspaceId)) {
-            return Fail("workspace/rejected", "workspace/delete 缺少 workspaceId");
-        }
-        return await _services.Workspaces.DeleteAsync(request.WorkspaceId, cancellationToken)
-            ? Ok(new DshWorkspaceDeletedResult())
-            : Fail("workspace/not-found", $"workspace/delete 找不到工作区：{request.WorkspaceId}");
-    }
-
-    /// <summary>workspace/insertBefore：调整工作区顺序，返回完整顺序</summary>
-    private async Task<DshRpcResult> WorkspaceInsertBefore(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshWorkspaceInsertBeforeArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.WorkspaceId)) {
-            return Fail("workspace/rejected", "workspace/insertBefore 缺少 workspaceId");
-        }
-        return await _services.Workspaces.InsertBeforeAsync(request.WorkspaceId, request.BeforeWorkspaceId, cancellationToken) is { } order
-            ? Ok(new DshWorkspaceOrderResult { WorkspaceIds = order })
-            : Fail("workspace/not-found", $"workspace/insertBefore 找不到工作区：{request.WorkspaceId}");
-    }
-
-    /// <summary>workspace/insertSessionBefore：调整工作区内会话顺序</summary>
-    private async Task<DshRpcResult> WorkspaceInsertSessionBefore(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshWorkspaceInsertSessionBeforeArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.WorkspaceId) || string.IsNullOrWhiteSpace(request.SessionId)) {
-            return Fail("workspace/rejected", "workspace/insertSessionBefore 缺少 workspaceId 或 sessionId");
-        }
-        return await _services.Workspaces.InsertSessionBeforeAsync(request.WorkspaceId, request.SessionId, request.BeforeSessionId, cancellationToken) is { } workspace
-            ? Ok(new DshWorkspaceResult { Workspace = workspace })
-            : Fail("workspace/not-found", $"workspace/insertSessionBefore 找不到工作区：{request.WorkspaceId}");
-    }
-
-    /// <summary>workspace/archiveSession：归档会话，返回完整归档集合</summary>
-    private async Task<DshRpcResult> WorkspaceArchiveSession(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshSessionIdArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.SessionId)) {
-            return Fail("workspace/rejected", "workspace/archiveSession 缺少 sessionId");
-        }
-        return Ok(new DshArchivedResult { ArchivedSessionIds = await _services.Workspaces.ArchiveAsync(request.SessionId, cancellationToken) });
-    }
-
-    /// <summary>workspace/unarchiveSession：取消归档，返回完整归档集合</summary>
-    private async Task<DshRpcResult> WorkspaceUnarchiveSession(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshSessionIdArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.SessionId)) {
-            return Fail("workspace/rejected", "workspace/unarchiveSession 缺少 sessionId");
-        }
-        return Ok(new DshArchivedResult { ArchivedSessionIds = await _services.Workspaces.UnarchiveAsync(request.SessionId, cancellationToken) });
-    }
-
-    /// <summary>workspace/pinSession：置顶会话，返回完整置顶集合</summary>
-    private async Task<DshRpcResult> WorkspacePinSession(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshSessionIdArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.SessionId)) {
-            return Fail("workspace/rejected", "workspace/pinSession 缺少 sessionId");
-        }
-        return Ok(new DshPinnedResult { PinnedSessionIds = await _services.Workspaces.PinAsync(request.SessionId, cancellationToken) });
-    }
-
-    /// <summary>workspace/unpinSession：取消置顶，返回完整置顶集合</summary>
-    private async Task<DshRpcResult> WorkspaceUnpinSession(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshSessionIdArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.SessionId)) {
-            return Fail("workspace/rejected", "workspace/unpinSession 缺少 sessionId");
-        }
-        return Ok(new DshPinnedResult { PinnedSessionIds = await _services.Workspaces.UnpinAsync(request.SessionId, cancellationToken) });
-    }
 
     /// <summary>session/list：列出引擎里的会话（引擎未就绪时为空列表）</summary>
     private async Task<DshRpcResult> SessionList(JsonElement args, CancellationToken cancellationToken) {
@@ -563,65 +469,6 @@ internal sealed partial class DshRpcDispatcher {
     private DshRpcResult LlmListProviders(JsonElement args) => Ok(_services.Models.Current.Groups
         .Select(group => new DshProviderInfo { Id = group.Id, Name = group.Name })
         .ToList());
-
-    /// <summary>workspaceFiles 四方法共用参数解析（失败返回稳定引导错误）</summary>
-    private DshRpcResult? ParseWorkspaceFilesArgs(JsonElement args, out string sessionId, out string path) {
-        var request = args.Deserialize(DshJsonContext.Default.DshWorkspaceFilesArgs);
-        sessionId = request?.WorkspaceFileScopeId ?? "";
-        path = request?.Path ?? "";
-        if (string.IsNullOrWhiteSpace(sessionId)) {
-            return Fail("workspaceFiles/rejected",
-                $"workspaceFiles 方法需要 workspaceFileScopeId（会话 ID）与 path；收到 args={Describe(args)}");
-        }
-        return null;
-    }
-
-    /// <summary>workspaceFiles/list：目录条目（目录在前按名排序）</summary>
-    private async Task<DshRpcResult> WorkspaceFilesList(JsonElement args, CancellationToken cancellationToken) {
-        var error = ParseWorkspaceFilesArgs(args, out var sessionId, out var path);
-        if (error is not null) {
-            return error;
-        }
-        return await _services.WorkspaceFiles.ListAsync(sessionId, path, cancellationToken);
-    }
-
-    /// <summary>workspaceFiles/read：读文本（全量 + 行数 + eof）</summary>
-    private async Task<DshRpcResult> WorkspaceFilesRead(JsonElement args, CancellationToken cancellationToken) {
-        var error = ParseWorkspaceFilesArgs(args, out var sessionId, out var path);
-        if (error is not null) {
-            return error;
-        }
-        return await _services.WorkspaceFiles.ReadAsync(sessionId, path, cancellationToken);
-    }
-
-    /// <summary>workspaceFiles/readBytes：读字节（base64）</summary>
-    private async Task<DshRpcResult> WorkspaceFilesReadBytes(JsonElement args, CancellationToken cancellationToken) {
-        var error = ParseWorkspaceFilesArgs(args, out var sessionId, out var path);
-        if (error is not null) {
-            return error;
-        }
-        return await _services.WorkspaceFiles.ReadBytesAsync(sessionId, path, cancellationToken);
-    }
-
-    /// <summary>workspaceFiles/stat：文件元数据（绝对路径 + version）</summary>
-    private async Task<DshRpcResult> WorkspaceFilesStat(JsonElement args, CancellationToken cancellationToken) {
-        var error = ParseWorkspaceFilesArgs(args, out var sessionId, out var path);
-        if (error is not null) {
-            return error;
-        }
-        return await _services.WorkspaceFiles.StatAsync(sessionId, path, cancellationToken);
-    }
-
-    /// <summary>fileUploads/upload：base64 附件 → 魔数校验 → receipt 落盘（TASK058 P2-B2）</summary>
-    private async Task<DshRpcResult> FileUploadsUpload(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshFileUploadsUploadArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.AgentId) || request.Request is null
-            || string.IsNullOrEmpty(request.Request.Data)) {
-            return Fail("fileUploads/rejected",
-                $"fileUploads/upload 需要 {{agentId, request:{{data, name?}}}}；收到 args={Describe(args)}");
-        }
-        return await _services.Attachments.UploadAsync(request.AgentId, request.Request.Data, request.Request.Name, cancellationToken);
-    }
 
     /// <summary>goals/get：会话目标（DSH agent 作用域；无目标返回 undefined，wire 上省略 value 键）</summary>
     private DshRpcResult GoalsGet(JsonElement args) {

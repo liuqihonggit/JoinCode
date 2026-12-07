@@ -77,14 +77,24 @@ jobs:
           python3 non_deliverables_tools/scripts/Resolve-AffectedComponents.py
           echo "mode=$(cat artifacts/ci/mode.txt)" >> "$GITHUB_OUTPUT"
 
+      # 增量路径需要 JoinCode.* 组件包（packed 模式引用的是包，不是工程），它们只在
+      # artifacts/nuget。build job 不走 setup-test-env（后者是下游 job 用的），nuget.config
+      # 里没有 local-feed —— 不补这一步直接 restore 会 NU1101（run 47884885941 实测）。
+      # 用**相对路径**：nuget.config 在仓库根，`artifacts/nuget` 在本地与 CI 上解析一致，
+      # 不必拼平台相关的绝对路径。
+      - name: Add local NuGet feed (incremental path)
+        if: steps.component-cache.outputs.cache-hit != 'true' && steps.affected.outputs.mode == 'incremental'
+        run: >
+          dotnet nuget add source artifacts/nuget --name local-feed --configfile nuget.config
+
       - name: Restore
         if: steps.component-cache.outputs.cache-hit != 'true'
         run: |
           set -e
           if [ "${{ steps.affected.outputs.mode }}" = "incremental" ]; then
             # 必须带 packed 开关：restore 生成的 assets 决定 build 走源码引用还是 PackageReference。
-            # 漏了它 → build 时再传 -p:UsePackedComponents=true 也不生效（assets 已按源码模式锁定），
-            # 于是「增量编译 2 个工程」实际又去编了 51 个源码依赖（run 47880042018 实测 111s）。
+            # 漏了它 → build 时再传也不生效（assets 已按源码模式锁定），「增量编译 2 个工程」
+            # 实际又去编了 51 个源码依赖（run 47880042018 实测 111s）。
             dotnet restore artifacts/ci/compile-set.slnx --nologo -p:UsePackedComponents=true
           else
             dotnet restore build/sln/JoinCode.Pack.slnx --nologo

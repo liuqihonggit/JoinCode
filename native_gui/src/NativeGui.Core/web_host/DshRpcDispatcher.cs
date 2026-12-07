@@ -12,6 +12,7 @@ internal sealed partial class DshRpcDispatcher {
 
     /// <summary>一轮对话执行器（session/prompt）</summary>
     private readonly DshTurnRunner _turns;
+    private readonly DshDirectoryRpcHandlers _directory;
 
     /// <summary>会话列表一次返回的最大条数（前端空 cursor 即从头拉取）</summary>
     private const int SessionListLimit = DshSessionStore.MaxSessions;
@@ -27,6 +28,7 @@ internal sealed partial class DshRpcDispatcher {
     internal DshRpcDispatcher(DshHostServices services) {
         _services = services;
         _turns = new DshTurnRunner(services);
+        _directory = new DshDirectoryRpcHandlers(services);
         _routes = BuildRoutes();
     }
 
@@ -45,67 +47,6 @@ internal sealed partial class DshRpcDispatcher {
 
     /// <summary>把同步处理器适配为异步签名</summary>
     private static Handler Sync(Func<JsonElement, DshRpcResult> handler) => (args, _) => Task.FromResult(handler(args));
-
-    /// <summary>directoryPicker/pick：原生目录选择（返回 null 表示用户取消）</summary>
-    private static async Task<DshRpcResult> Pick(JsonElement args, CancellationToken cancellationToken) =>
-        Success(JsonSerializer.SerializeToElement(
-            await DshDirectoryPicker.PickAsync(cancellationToken),
-            DshJsonContext.Default.String));
-
-    /// <summary>directoryPicker/list：浏览宿主目录（path 省略时从主目录开始）</summary>
-    private DshRpcResult DirectoryPickerList(JsonElement args) {
-        var request = args.ValueKind == JsonValueKind.Object
-            ? args.Deserialize(DshJsonContext.Default.DshDirectoryListArgs)
-            : null;
-        try {
-            return Ok(_services.DirectoryBrowser.List(request?.Path));
-        } catch (DshDirectoryBrowserException ex) {
-            return Fail(ex.Code, ex.Message);
-        }
-    }
-
-    /// <summary>directoryPicker/createDirectory：在父目录下创建单段子目录</summary>
-    private DshRpcResult DirectoryPickerCreateDirectory(JsonElement args) {
-        var request = args.ValueKind == JsonValueKind.Object
-            ? args.Deserialize(DshJsonContext.Default.DshDirectoryCreateArgs)
-            : null;
-        if (request is null) {
-            return Fail("directory-create-failed",
-                $"directoryPicker/createDirectory 需要 {{path, name}} 参数（平铺字段）；收到 args={Describe(args)}。");
-        }
-        try {
-            return Success(JsonSerializer.SerializeToElement(
-                _services.DirectoryBrowser.CreateDirectory(request.Path, request.Name),
-                DshJsonContext.Default.String));
-        } catch (DshDirectoryBrowserException ex) {
-            return Fail(ex.Code, ex.Message);
-        }
-    }
-
-    /// <summary>fileReferences/list：会话工作目录内的 @ 引用候选（裸词模糊排序，最多 20 条）</summary>
-    private async Task<DshRpcResult> FileReferencesList(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.ValueKind == JsonValueKind.Object
-            ? args.Deserialize(DshJsonContext.Default.DshFileReferencesListArgs)
-            : null;
-        if (request is null || string.IsNullOrWhiteSpace(request.AgentId)) {
-            return Fail("gateway/bad-request",
-                $"fileReferences/list 需要 agentId（会话 ID）与 query 字符串；收到 args={Describe(args)}。query 为空表示列出工作目录根。");
-        }
-        try {
-            return Ok(await _services.FileReferences.ListAsync(request.AgentId, request.Query ?? "", cancellationToken));
-        } catch (DshFileReferenceException ex) {
-            return Fail(ex.Code, ex.Message);
-        }
-    }
-
-    /// <summary>session/canOpenWorkspacePath：宿主是否具备桌面文件管理器打开能力</summary>
-    private static DshRpcResult CanOpenWorkspacePath(JsonElement args) => OkBool(DshWorkspacePathService.IsSupported);
-
-    /// <summary>session/initializeDefaultModel：宿主使用本地供应商，没有账号默认模型可写，幂等无操作</summary>
-    private static DshRpcResult InitializeDefaultModel(JsonElement args) {
-        GuiDiag.Log("[DSH-WEB] initializeDefaultModel: 本地供应商由 settings 决定，无需初始化账号默认模型");
-        return OkNull();
-    }
 
     /// <summary>workspace/create：收养一个已存在目录（重复调用返回同一工作区）</summary>
     private async Task<DshRpcResult> WorkspaceCreate(JsonElement args, CancellationToken cancellationToken) {

@@ -114,6 +114,8 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// 只保留已合并的 PR（merged_at 非空）— REST /pulls?state=closed 把"已关闭未合并"也带回来，
     /// 系统 gh 的 --state merged 语义只要合并的。解析失败时原样返回，交给上层摘要/过滤报错。
+    /// <para>过滤后为空是**正常结果**（该仓库确实没有已合并 PR），不要在这里补提示 —— 空列表会被
+    /// 下游的 <c>--json</c> 过滤器视为「无对象可判」，因此不会误报成字段写错。</para>
     /// </summary>
     private static string FilterMergedPrsOnly(string json) {
         try {

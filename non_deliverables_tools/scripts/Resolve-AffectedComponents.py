@@ -368,6 +368,10 @@ def main() -> int:
     previous = load_previous_hashes()
     result = resolve(projects, graph, current, previous)
 
+    # 诊断：清单条目数直接影响判定可信度。少于此数说明缓存里的清单不完整或来自更早的源码状态，
+    # 排查「明明只改了一个文件却判出一堆受影响工程」时先看这一行。
+    print(f"上一版清单: {len(previous) if previous else 0} 条（当前 {len(current)} 条）")
+
     # 回退开关（ADR 0187 腿 A）：怀疑判定漏项时设 JCC_FORCE_FULL_PACK=true，
     # 立刻退回今天的行为，不用改代码、不用等一次合并。
     if os.environ.get("JCC_FORCE_FULL_PACK", "").strip().lower() in ("1", "true", "yes"):

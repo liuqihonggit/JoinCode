@@ -89,6 +89,10 @@ public partial class GitHubToolHandlers {
         => await ExecuteGhAsync(common?.Repo, common?.WorkingDir, cancellationToken, async (client, owner, repoName) => {
             var pageCount = (limit ?? 30).ToString();
             var stateVal = string.IsNullOrWhiteSpace(state) ? "open" : state;
+            // GitHub REST /pulls 只认 open/closed/all——"merged" 直接透传会返回空列表（不是筛选不出，是参数非法）。
+            // 系统 gh 支持 --state merged：这里翻成 closed 拉取，再按 merged_at 非空本地过滤。
+            var wantMerged = stateVal.Equals("merged", StringComparison.OrdinalIgnoreCase);
+            var apiState = wantMerged ? "closed" : stateVal;
             var needSearch = NeedSearchApi(label, assignee, draft, search, author);
             var compactFields = "number,title,state,head_branch,updated_at,html_url";
             if (needSearch) {
@@ -98,13 +102,39 @@ public partial class GitHubToolHandlers {
                 if (!result.Success) return Fail(result.Error);
                 return Ok(FormatGhOutput(result.Body, common?.Verbosity, common?.JsonFields, SummarizePrList, compactFields, common?.Jq, common?.SkipLines, common?.StartLine, "gh_pr_list"));
             }
-            var pullsQuery = new Dictionary<string, string> { ["state"] = stateVal, ["per_page"] = pageCount };
+            var pullsQuery = new Dictionary<string, string> { ["state"] = apiState, ["per_page"] = pageCount };
             if (!string.IsNullOrWhiteSpace(@base)) pullsQuery["base"] = @base;
             if (!string.IsNullOrWhiteSpace(head)) pullsQuery["head"] = head;
             var pullsResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/pulls", query: pullsQuery, ct: cancellationToken).ConfigureAwait(false);
             if (!pullsResult.Success) return Fail(pullsResult.Error);
-            return Ok(FormatGhOutput(pullsResult.Body, common?.Verbosity, common?.JsonFields, SummarizePrList, compactFields, common?.Jq, common?.SkipLines, common?.StartLine, "gh_pr_list"));
+            var pullsBody = wantMerged ? FilterMergedPrsOnly(pullsResult.Body) : pullsResult.Body;
+            return Ok(FormatGhOutput(pullsBody, common?.Verbosity, common?.JsonFields, SummarizePrList, compactFields, common?.Jq, common?.SkipLines, common?.StartLine, "gh_pr_list"));
         }).ConfigureAwait(false);
+
+    /// <summary>
+    /// 只保留已合并的 PR（merged_at 非空）— REST /pulls?state=closed 把"已关闭未合并"也带回来，
+    /// 系统 gh 的 --state merged 语义只要合并的。解析失败时原样返回，交给上层摘要/过滤报错。
+    /// </summary>
+    private static string FilterMergedPrsOnly(string json) {
+        try {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return json;
+            var buffer = new ArrayBufferWriter<byte>();
+            using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })) {
+                writer.WriteStartArray();
+                foreach (var pr in doc.RootElement.EnumerateArray()) {
+                    if (pr.ValueKind == JsonValueKind.Object
+                        && pr.TryGetProperty("merged_at", out var mergedAt) && mergedAt.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrEmpty(mergedAt.GetString()))
+                        pr.WriteTo(writer);
+                }
+                writer.WriteEndArray();
+            }
+            return Encoding.UTF8.GetString(buffer.WrittenSpan);
+        } catch {
+            return json;
+        }
+    }
 
     /// <summary>
     /// 判断是否需要走 search API — 有 label/assignee/draft/search/author 任一参数即走 search
@@ -116,7 +146,9 @@ public partial class GitHubToolHandlers {
     /// 构建 PR search API 查询字符串 — is:pr repo:{owner}/{repo} + 各过滤条件
     /// </summary>
     private static string BuildPrSearchQuery(string owner, string repo, string state, string? author, string? label, string? assignee, string? @base, string? head, bool? draft, string? search) {
-        var parts = new List<string> { "is:pr", $"repo:{owner}/{repo}", $"state:{state}" };
+        // search 语法里"已合并"是 is:merged，state:merged 不成立（会返回 0 条）
+        var parts = new List<string> { "is:pr", $"repo:{owner}/{repo}" };
+        parts.Add(state.Equals("merged", StringComparison.OrdinalIgnoreCase) ? "is:merged" : $"state:{state}");
         if (!string.IsNullOrWhiteSpace(author)) parts.Add($"author:{author}");
         if (!string.IsNullOrWhiteSpace(assignee)) parts.Add($"assignee:{assignee}");
         if (!string.IsNullOrWhiteSpace(label)) foreach (var l in label.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) parts.Add($"label:{l}");

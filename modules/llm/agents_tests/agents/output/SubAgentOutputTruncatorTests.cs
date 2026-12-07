@@ -109,8 +109,7 @@ public sealed class SubAgentOutputTruncatorTests {
 
         fsMock.Setup(x => x.EnumerateFiles(ArchiveDir, "*.md", SearchOption.TopDirectoryOnly))
               .Returns([expired, fresh, foreign, badStamp]);
-        fsMock.Setup(x => x.GetLastWriteTimeUtc(expired)).Returns(DateTime.UtcNow.AddDays(-30));
-        fsMock.Setup(x => x.GetLastWriteTimeUtc(fresh)).Returns(DateTime.UtcNow.AddDays(-1));
+        // 保留期按文件名里的归档时间判定，不看 mtime —— 两个文件都是刚写出来的，mtime 不参与
 
         await using var sut = CreateSut(fsMock, retentionDays: 7);
         await sut.TruncateAsync("agent-6", new string('x', 1000), 10);

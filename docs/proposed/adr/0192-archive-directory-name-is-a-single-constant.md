@@ -162,3 +162,25 @@ Robocopy 守卫测试里 `\.xxx\` 是**路径数据**（保留设备名用例）
 - `Agents.Tests` 16 通过（新增 2：超期清理只删自家旧文件、`retentionDays=0` 不清理）
 - `Sync.Integration.Tests` 新增 `AddWorkflowServices_ShouldRegisterSubAgentOutputPipeline`：真实容器解析截断器
   （必需参数在位即可证明配置送达）+ `WorkflowConfig` 可解析
+
+## 8. D8 落地记录 — 补上 subAgent 配置入口 + 归档清理判定（2026-12-07）
+
+D7 接线后核查发现：`WorkflowConfig.SubAgent` 全仓没有任何赋值点，`SettingsMapper` 不映射它，
+`SettingsJson` 也没有对应字段。也就是说 `retentionDays` / 输出预算一直是编译期默认值 ——
+不是「用户改了不生效」，而是**用户根本没有地方改**。
+
+| 项 | 处理 |
+|---|---|
+| `SettingsJson.Current.SubAgent` | 新增 `current.subAgent`，随 `subagent.yml` 一起落盘、合并 |
+| 映射 | `SettingsMapper.ApplySubAgentSettings` **逐字段回落**，不做整体替换 |
+| 反序列化陷阱 | 源生成的 JSON 对 record 走**参数化构造**，缺失属性填 `null`/`0`。直接把 `SubAgentConfig` 当 settings DTO，会在只配 `archive.retentionDays` 时把 `summary`、预算一起打成 `null`（实测表现为 `plan_agent` NRE）。因此另设 `SubAgentSettings` / `SubAgentSummarySettings` / `SubAgentArchiveSettings` 三个全可空 DTO |
+| 清理判定 | 从文件 `mtime` 改为**文件名里的归档时间戳**。备份/同步/检出会重写 mtime，按 mtime 判定会让老归档永远不过期；文件名里的时间戳是本类写入时钉死的 |
+| e2e | 新增 `AgentToolCoverageTests.SubAgentOversizedOutput_ShouldArchiveAndPruneExpired`：真实 `jcc.exe` 进程 + settings 把预算压到 1 token、关掉 L2，断言 `.xxx/subagent/` 有新落盘、预置的超期归档被删 |
+
+验证：
+
+- `Guard.Config.Tests` 1504 全绿（新增 2：子代理配置映射、未配置时取默认值）
+- `Agents.Tests` 658 全绿
+- `MockServer.E2E.Tests` / `AgentToolCoverageTests` 5 全绿（含新增落盘+清理用例）
+- 真实 exe 冒烟：`jcc.exe mcp_call list_agents {}` 正常返回 9 个内置 agent
+  （激活 `BuiltInAgentToolHandlers` 必解析带必需 `WorkflowConfig` 的截断器）

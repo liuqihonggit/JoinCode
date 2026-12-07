@@ -91,7 +91,7 @@ public sealed class DualRoleConversationRunner : IAsyncDisposable {
         var stateDir = _fs.CombinePath(Path.GetTempPath(), $"jcc_test_{Guid.NewGuid():N}");
         _fs.CreateDirectory(stateDir);
         _stateFilePath = _fs.CombinePath(stateDir, "workflow_state.json");
-        await E2eSettingsJsonHelper.WriteSettingsJsonToStateDirAsync(stateDir).ConfigureAwait(true);
+        await E2eSettingsJsonHelper.WriteSettingsJsonToStateDirAsync(stateDir, script.SubAgentOutputTokenBudget).ConfigureAwait(true);
 
         var envVars = JccEnvBuilder
             .Create(_activeProvider, _mockServerPort, _stateFilePath, stateDir)

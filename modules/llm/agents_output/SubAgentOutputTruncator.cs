@@ -8,7 +8,9 @@ namespace Core.Agents;
 public sealed partial class SubAgentOutputTruncator : ServiceEntity {
     private const int CharsPerToken = 4;
     private const string ArchiveLeaf = "subagent";
-    /// <summary>归档文件名里时间戳的位数（yyyyMMddHHmmssfff）— 清理只认本类写出的名字</summary>
+    /// <summary>归档文件名里的时间戳格式（UTC）— 清理按它判定归档时间</summary>
+    private const string ArchiveTimestampFormat = "yyyyMMddHHmmssfff";
+    /// <summary>归档文件名里时间戳的位数（与 <see cref="ArchiveTimestampFormat"/> 一致）— 清理只认本类写出的名字</summary>
     private const int ArchiveTimestampDigits = 17;
 
     private readonly ILogger<SubAgentOutputTruncator> _logger;
@@ -77,7 +79,7 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
             _fs.CreateDirectory(_archiveDir);
 
         var safeId = SanitizeAgentId(agentId);
-        var fileName = $"{safeId}_{DateTime.UtcNow:yyyyMMddHHmmssfff}.md";
+        var fileName = $"{safeId}_{DateTime.UtcNow.ToString(ArchiveTimestampFormat, CultureInfo.InvariantCulture)}.md";
         var fullPath = Path.Combine(_archiveDir, fileName);
         await _fs.WriteAllTextAsync(fullPath, output, cancellationToken).ConfigureAwait(false);
         PruneExpiredArchives();
@@ -86,6 +88,8 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
 
     /// <summary>
     /// 清理超过保留期的归档文件 —— 落盘时顺手剪，避免 <c>.xxx/subagent/</c> 无限累积。
+    /// <para>按文件名里的归档时间判定，不看文件系统 mtime：备份/同步/检出会重写 mtime，
+    /// 那会让老归档永远不过期；名字里的时间戳是本类写入时钉死的，唯一可信。</para>
     /// <para>尽力而为：清理失败只记 debug，绝不影响本次落盘（回合一结束文件就被删才是真故障）。</para>
     /// </summary>
     private void PruneExpiredArchives() {
@@ -94,8 +98,8 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
         try {
             var cutoff = DateTime.UtcNow.AddDays(-_retentionDays);
             foreach (var path in _fs.EnumerateFiles(_archiveDir, "*.md", SearchOption.TopDirectoryOnly)) {
-                if (!IsArchiveFileName(Path.GetFileName(path))) continue;
-                if (_fs.GetLastWriteTimeUtc(path) >= cutoff) continue;
+                if (ParseArchiveTimestamp(Path.GetFileName(path)) is not { } archivedUtc) continue;
+                if (archivedUtc >= cutoff) continue;
                 _fs.DeleteFile(path);
             }
         } catch (Exception ex) {
@@ -104,21 +108,29 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
     }
 
     /// <summary>
-    /// 是否本类写出的归档文件名（<c>{agentId}_{yyyyMMddHHmmssfff}.md</c>）。
-    /// <para>归档目录可被配置指向别处，绝不按扩展名误删别人的 <c>.md</c>。</para>
+    /// 解析本类写出的归档文件名里的时间戳（<c>{agentId}_{yyyyMMddHHmmssfff}.md</c>）。
+    /// <para>不是本类命名规范的文件返回 null —— 归档目录可被指向别处，绝不按扩展名误删别人的 <c>.md</c>。</para>
     /// </summary>
-    private static bool IsArchiveFileName(string fileName) {
-        if (!fileName.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return false;
+    private static DateTime? ParseArchiveTimestamp(string fileName) {
+        if (!fileName.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return null;
 
         var stem = fileName.AsSpan(0, fileName.Length - 3);
         var separator = stem.LastIndexOf('_');
-        if (separator <= 0 || stem.Length - separator - 1 != ArchiveTimestampDigits) return false;
+        if (separator <= 0 || stem.Length - separator - 1 != ArchiveTimestampDigits) return null;
 
-        foreach (var c in stem[(separator + 1)..]) {
-            if (!char.IsAsciiDigit(c)) return false;
+        var stamp = stem[(separator + 1)..];
+        foreach (var c in stamp) {
+            if (!char.IsAsciiDigit(c)) return null;
         }
 
-        return true;
+        return DateTime.TryParseExact(
+            stamp,
+            ArchiveTimestampFormat,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out var archivedUtc)
+            ? archivedUtc
+            : null;
     }
 
     /// <summary>文件名非法字符集（缓存避免每次调用 Path.GetInvalidFileNameChars + Array.IndexOf 的 O(n²) 开销）</summary>

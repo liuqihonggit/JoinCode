@@ -46,6 +46,34 @@ public class SettingsMapperTests {
     }
 
     [Fact]
+    public void Given_subAgent配置_When_ToWorkflowConfig_Then_预算与保留期生效() {
+        var settings = new SettingsJson {
+            Current = new CurrentSettings {
+                SubAgent = new SubAgentSettings {
+                    FallbackOutputTokenBudget = 1234,
+                    Archive = new SubAgentArchiveSettings { RetentionDays = 3 },
+                },
+            },
+        };
+
+        var config = _mapper.ToWorkflowConfig(settings);
+
+        config.SubAgent.FallbackOutputTokenBudget.Should().Be(1234);
+        config.SubAgent.Archive.RetentionDays.Should().Be(3);
+        // 只配了两个字段，其余保留 record 初始化器默认值 —— 不会因为局部配置把摘要策略归零
+        config.SubAgent.Summary.Auto.Should().BeTrue();
+        config.SubAgent.ReserveTokens.Should().Be(20_000);
+    }
+
+    [Fact]
+    public void Given_未配置subAgent_When_ToWorkflowConfig_Then_用默认预算与保留期() {
+        var config = _mapper.ToWorkflowConfig(new SettingsJson());
+
+        config.SubAgent.FallbackOutputTokenBudget.Should().Be(50_000);
+        config.SubAgent.Archive.RetentionDays.Should().Be(7);
+    }
+
+    [Fact]
     public void Given_Worktree配置_When_ToWorkflowConfig_Then_Worktree字段正确() {
         var settings = new SettingsJson {
             Current = new CurrentSettings {

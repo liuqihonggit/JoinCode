@@ -10,7 +10,8 @@ internal static class E2eSettingsJsonHelper {
     /// <para>E2E 隔离的 AppData 目录无用户 settings.json，需测试 setup 提供，否则 registry 只有 azure</para>
     /// <para>模型 ID 必须与 DualRoleConversationRunner 的 ModelId 映射一致，否则 [GRD016] 报错</para>
     /// </summary>
-    public static async Task WriteSettingsJsonToStateDirAsync(string stateDir) {
+    /// <param name="subAgentOutputTokenBudget">子代理输出预算；非 null 时写入 <c>current.subAgent</c>，并关掉 L2 自摘要让 L3 落盘可被观察</param>
+    public static async Task WriteSettingsJsonToStateDirAsync(string stateDir, int? subAgentOutputTokenBudget = null) {
         var settingsJson = """
         {
           "vendor": {
@@ -53,6 +54,20 @@ internal static class E2eSettingsJsonHelper {
           }
         }
         """;
+
+        // 用 JsonNode 注入 current.subAgent（不拼字符串，JSON 交给序列化器产出）
+        if (subAgentOutputTokenBudget is int budget) {
+            var node = JsonNode.Parse(settingsJson) as JsonObject
+                ?? throw new InvalidOperationException("E2E settings.json 模板必须是 JSON 对象");
+            node["current"] = new JsonObject {
+                ["subAgent"] = new JsonObject {
+                    ["fallbackOutputTokenBudget"] = budget,
+                    ["summary"] = new JsonObject { ["auto"] = false },
+                },
+            };
+            settingsJson = node.ToJsonString();
+        }
+
         await IO.FileSystem.SafeFileIO.WriteAllText(System.IO.Path.Combine(stateDir, "settings.json"), settingsJson);
     }
 }

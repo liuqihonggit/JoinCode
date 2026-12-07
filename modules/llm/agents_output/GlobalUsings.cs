@@ -1,4 +1,5 @@
 global using Core.Agents;
+global using System.Globalization;
 global using Core.Agents.ToolHandlers;
 global using Core.Utils;
 global using Infrastructure.Utils.Text;

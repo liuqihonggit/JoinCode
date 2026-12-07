@@ -200,6 +200,8 @@ public static class SettingsLoader {
             "subagent.yml" => new CurrentSettings {
                 SubAgentLiveness = current?.SubAgentLiveness,
                 SubAgentConcurrency = current?.SubAgentConcurrency,
+                // L0-L3 输出防护（预算/摘要/归档保留期）：与上面两项同属 subagent 域，落同一子文件
+                SubAgent = current?.SubAgent,
             },
             _ => new CurrentSettings(),
         };

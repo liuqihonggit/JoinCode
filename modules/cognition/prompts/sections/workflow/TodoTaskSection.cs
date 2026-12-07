@@ -11,8 +11,8 @@ public static class TodoTaskSection {
     /// </summary>
     /// <returns>任务管理指导文本；若未启用任何任务工具则返回 null。</returns>
     public static string? GetContent() {
-        var hasTodoTool = PromptConfigSnapshot.Current.HasTodoTool;
-        var hasTaskTool = PromptConfigSnapshot.Current.HasTaskTool;
+        var hasTodoTool = PromptConfigSnapshot.Current.Tools.Todo;
+        var hasTaskTool = PromptConfigSnapshot.Current.Tools.Task;
         if (!hasTodoTool && !hasTaskTool) {
             return null;
         }

@@ -9,8 +9,8 @@ public static class TeamToolsSection {
     /// 获取 team_tools 部分内容；拼接团队创建/删除与消息发送工具的使用指南。
     /// </summary>
     public static string? GetContent() {
-        var hasTeamTools = PromptConfigSnapshot.Current.HasTeamTools;
-        var hasSendMessage = PromptConfigSnapshot.Current.HasSendMessage;
+        var hasTeamTools = PromptConfigSnapshot.Current.Tools.Team;
+        var hasSendMessage = PromptConfigSnapshot.Current.Tools.SendMessage;
 
         if (!hasTeamTools && !hasSendMessage)
             return string.Empty;

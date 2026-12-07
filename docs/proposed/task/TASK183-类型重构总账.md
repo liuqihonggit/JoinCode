@@ -76,18 +76,12 @@
 | 6 | P1-11 CodeIndexer 文件扫描 | 完成：工作区扫描/哈希读取 5 方法（~70 行）提取为 `CodeIndexFileScanner`，索引器专注构建编排 | CodeIndex.Tests 114/114；编译 0 警告 | 本提交 |
 | 7 | P1-14 GitHubRunLogFilterRunner 缓存层 | 完成：3 个缓存 key record + 缓存读写/反序列化 12 方法（~200 行）提取为 `RunLogCacheStore`，runner 1171→1078 行 | Gh.Tests 40/40；jcc-gh / jcc gh 入口正常 | 本提交 |
 | 8 | P1-5a DshRpcDispatcher 目录组 | 完成：directoryPicker / fileReferences / 路径能力 6 方法（~100 行）提取为 `DshDirectoryRpcHandlers`；Dispatcher 1441→1382 行 | NativeGui.Core.Tests 20/20；NativeGui.Host 真机存活 6s（timeout 终止）；编译 0 警告 | 本提交 |
-| 9 | P1-5b DshRpcDispatcher 其余域 | 待开始 | | |
-| 7 | P1-7 Program Hub 启动 | 待开始 | | |
-| 8 | P1-8 ServiceRegistrationGenerator | 待开始 | | |
-| 9 | P1-9 GoalEngine | 待开始 | | |
-| 10 | P1-10 PluginManager | 待开始 | | |
-| 11 | P1-11 CodeIndexer | 待开始 | | |
+| 9 | P1-5b DshRpcDispatcher 反馈组 | 完成：messageFeedback / sessionFeedback 5 方法 + 5 序列化重载（~150 行）提取为 `DshFeedbackRpcHandlers`；Dispatcher 1382→1230 行 | NativeGui.Core.Tests 19/19；NativeGui.Host 真机存活 6s；编译 0 警告 | 本提交 |
+| 10 | P1-16 AnthropicQueryService | 待开始 | | |
+| 11 | P1-17 VimEngine | 待开始 | | |
 | 12 | P1-12 PithosDb | 待开始 | | |
 | 13 | P1-13 DshWebHost | 待开始 | | |
-| 14 | P1-14 GitHubRunLogFilterRunner | 待开始 | | |
-| 15 | P1-15 JccChatSession | 待开始 | | |
-| 16 | P1-16 AnthropicQueryService | 待开始 | | |
-| 17 | P1-17 VimEngine | 待开始 | | |
+| 14 | P1-15 JccChatSession | 待开始 | | |
 
 > 说明：执行中如某项拆分经评估收益/风险不匹配，记录原因并顺延，不虚假标记完成。
 

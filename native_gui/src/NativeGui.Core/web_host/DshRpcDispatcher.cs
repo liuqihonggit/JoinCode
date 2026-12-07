@@ -13,6 +13,7 @@ internal sealed partial class DshRpcDispatcher {
     /// <summary>一轮对话执行器（session/prompt）</summary>
     private readonly DshTurnRunner _turns;
     private readonly DshDirectoryRpcHandlers _directory;
+    private readonly DshFeedbackRpcHandlers _feedback;
 
     /// <summary>会话列表一次返回的最大条数（前端空 cursor 即从头拉取）</summary>
     private const int SessionListLimit = DshSessionStore.MaxSessions;
@@ -29,6 +30,7 @@ internal sealed partial class DshRpcDispatcher {
         _services = services;
         _turns = new DshTurnRunner(services);
         _directory = new DshDirectoryRpcHandlers(services);
+        _feedback = new DshFeedbackRpcHandlers(services);
         _routes = BuildRoutes();
     }
 
@@ -556,160 +558,6 @@ internal sealed partial class DshRpcDispatcher {
             $"settings/{method} 不能整段替换 {DshProviderSettingsStore.Namespace}：供应商配置由引擎 providers_llm/{{vendor}}/ 维护，"
             + "整段写入会抹掉协议、供应商身份等模型页不展示的字段。请改用 settings/mutate 逐字段 set/unset，"
             + "路径形如 profiles/deepseek/baseURL 或 profiles/deepseek/models。");
-
-    /// <summary>messageFeedback/list：会话反馈列表（会话不存在返回契约错误联合体）</summary>
-    private async Task<DshRpcResult> MessageFeedbackList(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshMessageFeedbackListRequest)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.SessionId)) {
-            return Fail("gateway/bad-request",
-                $"messageFeedback/list 需要 request.sessionId；收到 args={Describe(args)}。");
-        }
-        if (!await _services.Sessions.ExistsAsync(request.SessionId, cancellationToken)) {
-            return Ok(new DshMessageFeedbackListResult {
-                Ok = false,
-                Error = SerializeFeedbackError(new DshMessageFeedbackSessionNotFoundError { SessionId = request.SessionId }),
-            });
-        }
-        await _services.Feedback.InitializeAsync(cancellationToken);
-        return Ok(new DshMessageFeedbackListResult {
-            Value = new DshMessageFeedbackListValue { Items = [.. _services.Feedback.List(request.SessionId)] },
-        });
-    }
-
-    /// <summary>messageFeedback/put：写入/替换反馈（ifVersion 为乐观并发版本，null 期望新建）</summary>
-    private async Task<DshRpcResult> MessageFeedbackPut(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshMessageFeedbackPutArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.SessionId) || string.IsNullOrWhiteSpace(request.MessageId)) {
-            return Fail("gateway/bad-request",
-                $"messageFeedback/put 需要 request.sessionId 与 request.messageId；收到 args={Describe(args)}。");
-        }
-        if (DshFeedbackRatingExtensions.FromValue(request.Rating) is null) {
-            return Fail("gateway/bad-request",
-                $"messageFeedback/put 的 rating 只接受 positive/negative；收到 \"{request.Rating}\"。");
-        }
-        if (request.Category is { } category && DshFeedbackCategoryExtensions.FromValue(category) is null) {
-            return Fail("gateway/bad-request",
-                $"messageFeedback/put 的 category 不是 DSH 分类词汇（other/task-result/instruction-following/product-interaction/service-stability/resource-cost/security-privacy-permission）；收到 \"{category}\"。");
-        }
-        if (request.Note is { } note) {
-            if (string.IsNullOrWhiteSpace(note)) {
-                return Ok(new DshMessageFeedbackPutResult {
-                    Ok = false,
-                    Error = SerializeFeedbackError(new DshMessageFeedbackNoteBlankError()),
-                });
-            }
-            var bytes = Encoding.UTF8.GetByteCount(note);
-            if (bytes > DshMessageFeedbackStore.MaxNoteBytes) {
-                return Ok(new DshMessageFeedbackPutResult {
-                    Ok = false,
-                    Error = SerializeFeedbackError(new DshMessageFeedbackNoteTooLargeError {
-                        MaxBytes = DshMessageFeedbackStore.MaxNoteBytes,
-                        ActualBytes = bytes,
-                    }),
-                });
-            }
-        }
-        if (!await _services.Sessions.ExistsAsync(request.SessionId, cancellationToken)) {
-            return Ok(new DshMessageFeedbackPutResult {
-                Ok = false,
-                Error = SerializeFeedbackError(new DshMessageFeedbackSessionNotFoundError { SessionId = request.SessionId }),
-            });
-        }
-        if (!await _services.Sessions.IsAssistantMessageAsync(request.SessionId, request.MessageId, cancellationToken)) {
-            return Ok(new DshMessageFeedbackPutResult {
-                Ok = false,
-                Error = SerializeFeedbackError(new DshMessageFeedbackTargetNotFoundError {
-                    SessionId = request.SessionId,
-                    MessageId = request.MessageId,
-                }),
-            });
-        }
-        await _services.Feedback.InitializeAsync(cancellationToken);
-        var outcome = _services.Feedback.Put(
-            request.SessionId,
-            request.MessageId,
-            request.Rating,
-            request.Note,
-            request.Category,
-            request.IfVersion);
-        return outcome.Saved is null
-            ? Ok(new DshMessageFeedbackPutResult {
-                Ok = false,
-                Error = SerializeFeedbackError(new DshMessageFeedbackVersionConflictError { Current = outcome.Current }),
-            })
-            : Ok(new DshMessageFeedbackPutResult { Value = outcome.Saved });
-    }
-
-    /// <summary>messageFeedback/delete：按版本删除反馈（目标已不存在返回 absent=true）</summary>
-    private async Task<DshRpcResult> MessageFeedbackDelete(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshMessageFeedbackDeleteArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.SessionId) || string.IsNullOrWhiteSpace(request.MessageId)) {
-            return Fail("gateway/bad-request",
-                $"messageFeedback/delete 需要 request.sessionId、request.messageId 与 request.ifVersion；收到 args={Describe(args)}。");
-        }
-        if (!await _services.Sessions.ExistsAsync(request.SessionId, cancellationToken)) {
-            return Ok(new DshMessageFeedbackDeleteResult {
-                Ok = false,
-                Error = SerializeFeedbackError(new DshMessageFeedbackSessionNotFoundError { SessionId = request.SessionId }),
-            });
-        }
-        await _services.Feedback.InitializeAsync(cancellationToken);
-        var outcome = _services.Feedback.Delete(request.SessionId, request.MessageId, request.IfVersion);
-        return outcome.Removed
-            ? Ok(new DshMessageFeedbackDeleteResult { Value = new DshMessageFeedbackDeleteValue() })
-            : Ok(new DshMessageFeedbackDeleteResult {
-                Ok = false,
-                Error = SerializeFeedbackError(new DshMessageFeedbackVersionConflictError { Current = outcome.Current }),
-            });
-    }
-
-    /// <summary>sessionFeedback/record：把用户反馈写进会话日志事件（log-only，不启动模型工作）</summary>
-    private async Task<DshRpcResult> SessionFeedbackRecord(JsonElement args, CancellationToken cancellationToken) {
-        var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshSessionFeedbackRecordArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.SessionId)) {
-            return Fail("gateway/bad-request",
-                $"sessionFeedback/record 需要 request.sessionId；收到 args={Describe(args)}。");
-        }
-        if (request.Category is { } category && DshFeedbackCategoryExtensions.FromValue(category) is null) {
-            return Fail("gateway/bad-request",
-                $"sessionFeedback/record 的 category 不是 DSH 分类词汇（other/task-result/instruction-following/product-interaction/service-stability/resource-cost/security-privacy-permission）；收到 \"{category}\"。");
-        }
-        if (!await _services.Sessions.ExistsAsync(request.SessionId, cancellationToken)) {
-            return Ok(new DshSessionFeedbackRecordResult {
-                Ok = false,
-                Error = SerializeFeedbackError(new DshMessageFeedbackSessionNotFoundError { SessionId = request.SessionId }),
-            });
-        }
-        var text = request.Text?.Trim();
-        await _services.Streams.PublishAsync(
-            request.SessionId,
-            "feedback/record",
-            new DshFeedbackRecordData {
-                Text = string.IsNullOrEmpty(text) ? null : text,
-                Category = request.Category,
-            });
-        return Ok(new DshSessionFeedbackRecordResult { Value = new DshSessionFeedbackRecordValue() });
-    }
-
-    /// <summary>反馈错误体序列化（每类错误字段集严格对齐契约联合体）</summary>
-    private static JsonElement SerializeFeedbackError(DshMessageFeedbackSessionNotFoundError error) =>
-        JsonSerializer.SerializeToElement(error, DshJsonContext.Default.DshMessageFeedbackSessionNotFoundError);
-
-    /// <summary>目标消息不存在错误体</summary>
-    private static JsonElement SerializeFeedbackError(DshMessageFeedbackTargetNotFoundError error) =>
-        JsonSerializer.SerializeToElement(error, DshJsonContext.Default.DshMessageFeedbackTargetNotFoundError);
-
-    /// <summary>版本冲突错误体</summary>
-    private static JsonElement SerializeFeedbackError(DshMessageFeedbackVersionConflictError error) =>
-        JsonSerializer.SerializeToElement(error, DshJsonContext.Default.DshMessageFeedbackVersionConflictError);
-
-    /// <summary>备注空白错误体</summary>
-    private static JsonElement SerializeFeedbackError(DshMessageFeedbackNoteBlankError error) =>
-        JsonSerializer.SerializeToElement(error, DshJsonContext.Default.DshMessageFeedbackNoteBlankError);
-
-    /// <summary>备注超长错误体</summary>
-    private static JsonElement SerializeFeedbackError(DshMessageFeedbackNoteTooLargeError error) =>
-        JsonSerializer.SerializeToElement(error, DshJsonContext.Default.DshMessageFeedbackNoteTooLargeError);
 
     /// <summary>llm/listProviders：模型目录分组投影（与 session/modelCatalog 同源，TASK058 B2）</summary>
     private DshRpcResult LlmListProviders(JsonElement args) => Ok(_services.Models.Current.Groups

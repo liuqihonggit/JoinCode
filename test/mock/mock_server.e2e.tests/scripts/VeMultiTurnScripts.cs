@@ -1,10 +1,11 @@
 ﻿namespace MockServer.E2E.Tests.Scripts;
 
 /// <summary>
-/// VE 组多轮+子代理+会话 E2E 脚本 — 覆盖 ve01-ve25 行为助记符。
+/// VE 组多轮+会话 E2E 脚本 — 覆盖 ve 组现存 16 个助记符（ve01-ve09 / ve14 / ve16 / ve17 / ve22-ve25）。
 /// 每个助记符对应一个 ConversationScript，验证多轮对话/子代理/会话恢复的特定行为信号。
-/// ve17/ve20/ve21/ve22 因 ConversationScript 无法表达多进程/运行中子代理打断/transcript 文件/大上下文，
-/// 标注 TODO 暂用模拟方式覆盖链路，真实场景需手动 exe 验证（ADR 0080）。
+/// ve10-ve13 / ve15 / ve18-ve21 已于 2026-12-07 删除：ConversationScript 里声明的工具调用是**真执行**的
+/// （`ToolResult` 假回放属性零消费，已删），真跑子代理会在仓库根目录留下 `worktree-agent-*` 分支（AGENTS.md 第 9 条）。
+/// ve17/ve22 这类多进程/大上下文场景仍只能用脚本近似覆盖，真实行为需手动 exe 验证（ADR 0080）。
 /// </summary>
 public static class VeMultiTurnScripts {
     // ============================================================
@@ -249,7 +250,7 @@ public static class VeMultiTurnScripts {
     };
 
     // ============================================================
-    // ve10-ve15: 子代理启动/完成/异常/控制/usage 聚合
+    // ve14: subagent_control 控制（ve10-13/15 的子代理启动/完成/异常/usage 聚合已删）
     // ============================================================
     /// <summary>
     /// ve14: subagent_control list/pause/resume/stop — subagent_control 工具，
@@ -303,7 +304,7 @@ public static class VeMultiTurnScripts {
         ]
     };
     // ============================================================
-    // ve16-ve19: num_turns 计数 + 并发会话 + Fork/teammate
+    // ve16-ve17: num_turns 计数 + 并发会话（ve18 Fork/ve19 teammate 已删）
     // ============================================================
 
     /// <summary>
@@ -378,7 +379,7 @@ public static class VeMultiTurnScripts {
         ]
     };
     // ============================================================
-    // ve20-ve25: steer 打断 + transcript 恢复 + 自动压缩 + 上下文余量 + 权限拒绝 + 思考持久化
+    // ve22-ve25: 自动压缩 + 上下文余量 + 权限拒绝 + 思考持久化（ve20 steer 打断/ve21 transcript 恢复已删）
     // ============================================================
     /// <summary>
     /// ve22: 自动压缩 — 上下文超阈值，

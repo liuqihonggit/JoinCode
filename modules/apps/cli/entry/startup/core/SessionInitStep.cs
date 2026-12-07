@@ -99,7 +99,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
     /// <summary>
     /// 后台启动 CodeIndexService — fire-and-forget，不阻塞主启动流程
     /// 工具调用方通过 CodeIndexService.WaitForStartAsync() 等待就绪
-    /// 跳过条件: 非交互模式、JCC_SKIP_CODE_INDEX=1、或工作目录在 bin/obj/.git/.x 下
+    /// 跳过条件: 非交互模式、JCC_SKIP_CODE_INDEX=1、或工作目录在 bin/obj/.git/.xxx 下
     /// </summary>
     /// <param name="services">根容器。</param>
     /// <param name="ct">取消令牌。</param>
@@ -151,7 +151,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
     }
 
     /// <summary>
-    /// 检测路径是否在 bin/obj/.git/.x 目录下(按路径段匹配)
+    /// 检测路径是否在 bin/obj/.git/.xxx 目录下(按路径段匹配)
     /// 用于跳过 AST 构造: 这些目录无源码,且并行测试时多个 jcc.exe 同时初始化 SQLite 会导致锁竞争
     /// 委托 ExcludedDirectoryCatalog.CodeIndexExcluded — 唯一数据源(消除跨模块重复定义)
     /// </summary>

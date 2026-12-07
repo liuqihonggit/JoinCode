@@ -302,5 +302,5 @@ data: [DONE]
 
 ## 相关文件
 
-- 原始 Moq 测试已移动到 `.x/ProgramTests.cs.del`
-- 项目文件已更新排除 `.x/` 目录
+- 原始 Moq 测试已移动到 `.xxx/ProgramTests.cs.del`
+- 项目文件已更新排除 `.xxx/` 目录

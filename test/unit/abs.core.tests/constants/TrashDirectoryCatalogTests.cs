@@ -39,6 +39,7 @@ public sealed class TrashDirectoryCatalogTests {
         TrashDirectoryCatalog.IsTrashSegment(".xxx").Should().BeTrue();
         TrashDirectoryCatalog.IsTrashSegment(".XXX").Should().BeTrue();
         TrashDirectoryCatalog.IsTrashSegment(".xxx.bak").Should().BeFalse();
+        // 旧名 .x 已淘汰（ADR 0192）：有人把它改回去会在这里当场红。
         TrashDirectoryCatalog.IsTrashSegment(".x").Should().BeFalse();
         TrashDirectoryCatalog.IsTrashSegment("").Should().BeFalse();
     }

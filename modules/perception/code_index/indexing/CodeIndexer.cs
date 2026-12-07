@@ -686,12 +686,12 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     }
 
     private IReadOnlyList<string> CollectCsFiles(string workspaceRoot, IEnumerable<string>? excludePatterns) {
-        // 默认排除 bin/obj/.git/.x — 避免扫描编译产物和临时目录
+        // 默认排除 bin/obj/.git/.xxx — 避免扫描编译产物和临时目录
         var excludes = (excludePatterns ?? [])
             .Select(p => p.TrimEnd('/', '\\'))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        // 强制加入 bin/obj/.git/.x (用户明确要求跳过 bin/obj) — 委托 CodeIndexExcludedDirCatalog
+        // 强制加入 bin/obj/.git/.xxx (用户明确要求跳过 bin/obj) — 委托 CodeIndexExcludedDirCatalog
         foreach (var forced in CodeIndexExcludedDirCatalog.DefaultExcludedDirs) {
             excludes.Add(forced);
         }

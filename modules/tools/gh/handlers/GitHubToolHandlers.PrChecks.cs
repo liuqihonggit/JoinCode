@@ -259,6 +259,9 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>渲染排序后的 check 列表 — 返回 (displayedPass, displayedTotal, omittedByLimit)</summary>
+    /// <para>pass 超过默认展示上限的条目**不计入** omittedByLimit 就 continue —— 它们是省流量的压缩，
+    /// 不是 --limit 截断。混用一个计数器会输出「另有 N 个 check 未列出(limit=2147483647)」，
+    /// 而那个 limit 根本没设过（limit 未传时取 int.MaxValue）。</para>
     /// <para>omittedByLimit 只统计被 --limit 截掉的；pass 超默认上限的省略不计入它，
     /// 由调用方用 passCount - displayedPass 汇总（两者文案不同，混用一个计数器会输出假 limit）。</para>
     private static (int Pass, int Total, int OmittedByLimit) RenderOrderedChecks(StringBuilder sb, List<(string name, CiJobSeverity severity)> ordered, int effectiveMaxPass, int maxLimit) {

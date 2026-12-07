@@ -1,6 +1,6 @@
 # TASK183 类型重构总账（超长类型 / 重合类型 / 配置融合）
 
-- 状态：本轮 11 项完成，待 PR 验收（剩余 P1/P2 项列入后续批次）
+- 状态：本轮 11 项完成，PR #907 验收中（剩余 P1/P2 项列入后续批次）
 - 日期：2026-12-08
 - 目标：按「先列表 → 重要性排序 → 逐个重构 → 每个 commit → 累计 >10 个提 PR 验收」推进存量类型治理。
 - 盘点口径：
@@ -18,7 +18,7 @@
 | 重合类型融合 | P0-3 共享 `ToolFilter` | `CommandLineOptions`/`SubAgentOptions` | ✅ | ✅ Host.Tests 39 + Agents.Tests 15 |
 | 配置融合 | P0-1 `OutputMode`、P0-2 `SkipFlags`、P0-4 提示词三组子配置 | 解析器/提供者/测试 | ✅ | ✅ 真机 CLI 输出/启动验证 |
 | 每完成一个 commit | §3 记录 Commit 列 | git 历史 | ✅ 11 个独立重构 commit | ✅ `git log origin/main..HEAD` 可查 |
-| 累计 >10 个提 PR 验收 | §3 完成后统一提 PR | PR 描述附本表 | ✅ 11 项 | ⏳ PR 创建后回填 |
+| 累计 >10 个提 PR 验收 | §3 完成后统一提 PR | PR 描述附本表 | ✅ 11 项 | ✅ PR #907（auto-merge squash） |
 
 ## 2. 候选清单与排序
 

@@ -29,7 +29,7 @@ public sealed partial class ReplShell
     {
     public void SetInputMode(InputMode mode)
     {
-        host._inputMode = mode;
+        host._hostState.InputMode = mode;
         host._collab.View.InputMode = mode;
         host._shellState.Items = null;
         host._shellState.Index = 0;
@@ -46,7 +46,7 @@ public sealed partial class ReplShell
         }
 
         host._uiState.LastCtrlDExitMs = now;
-        host._notifications.Enqueue("再按一次 ctrl+d 退出", timeout: TimeSpan.FromMilliseconds(ExitConfirmWindowMs));
+        host._hostState.Notifications.Enqueue("再按一次 ctrl+d 退出", timeout: TimeSpan.FromMilliseconds(ExitConfirmWindowMs));
     }
 
     public void HandleExitCtrlC()
@@ -60,7 +60,7 @@ public sealed partial class ReplShell
         }
 
         host._uiState.LastCtrlCExitMs = now;
-        host._notifications.Enqueue("再按一次 ctrl+c 退出", timeout: TimeSpan.FromMilliseconds(ExitConfirmWindowMs));
+        host._hostState.Notifications.Enqueue("再按一次 ctrl+c 退出", timeout: TimeSpan.FromMilliseconds(ExitConfirmWindowMs));
     }
 
     public void PostInfo(string text) => AddMessage(new AssistantMessageItem(text));
@@ -241,7 +241,7 @@ public sealed partial class ReplShell
     }
 
     public void AddStartupLine(string line, StartupLineKind kind = StartupLineKind.Status) =>
-        host._startupLines.Add((line, kind));
+        host._hostState.StartupLines.Add((line, kind));
 
     public bool TryRetireStartupLine(string text)
     {
@@ -275,7 +275,7 @@ public sealed partial class ReplShell
 
     public void SyncStatusLine()
     {
-        if (host._statusLineTemplate is null)
+        if (host._hostState.StatusLineTemplate is null)
         {
             return;
         }
@@ -284,7 +284,7 @@ public sealed partial class ReplShell
             ? $"{tracker.InputTokens / 1000}k/{tracker.ContextLimitTokens / 1000 ?? 200}k"
             : null;
         var statusLine = StatusLineTemplateRenderer.Render(
-            host._statusLineTemplate,
+            host._hostState.StatusLineTemplate,
             model: host._callbacks.StatusLineModelProvider?.Invoke(),
             tokens: tokens,
             mode: host._collab.View.Footer.Mode.ToString().ToLowerInvariant(),
@@ -304,7 +304,7 @@ public sealed partial class ReplShell
         var item = target ?? host._collab.View.Messages.Items.OfType<PromptContextItem>().LastOrDefault();
         if (item is null)
         {
-            host._notifications.Enqueue("本轮尚未注入提示词 — 发送一条消息后可查看", timeout: TimeSpan.FromSeconds(3));
+            host._hostState.Notifications.Enqueue("本轮尚未注入提示词 — 发送一条消息后可查看", timeout: TimeSpan.FromSeconds(3));
             return;
         }
 

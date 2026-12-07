@@ -51,19 +51,19 @@ public sealed partial class ReplShell
 
         if (key.Kind == KeyKind.Return)
         {
-            host.CompletePermission((PermissionChoice)host._permission.FocusIndex);
+            host.CompletePermission((PermissionChoice)host._hostState.Permission.FocusIndex);
             return;
         }
 
         if (key.Kind == KeyKind.UpArrow)
         {
-            host._permission.MoveFocus(-1);
+            host._hostState.Permission.MoveFocus(-1);
             return;
         }
 
         if (key.Kind == KeyKind.DownArrow)
         {
-            host._permission.MoveFocus(1);
+            host._hostState.Permission.MoveFocus(1);
             return;
         }
 
@@ -71,28 +71,28 @@ public sealed partial class ReplShell
         // 进/出反馈输入态；don't-ask-again 档无输入框 → 退回遍历语义
         if (key is { Kind: KeyKind.Tab, Shift: false })
         {
-            host._permission.OnTab();
+            host._hostState.Permission.OnTab();
             return;
         }
 
         // P3 — 反馈输入态下 Backspace 退格（空串静默，不关闭对话框）
         if (key.Kind == KeyKind.Backspace)
         {
-            host._permission.TrimFeedbackTail();
+            host._hostState.Permission.TrimFeedbackTail();
             return;
         }
 
         // P3 — 反馈输入态吞掉所有可打印输入（数字 1/2/3 与 y/n 快捷选档此时属于正文，不能误触）
-        if (host._permission.FeedbackInputActive && !key.Ctrl && key.Kind is KeyKind.Char or KeyKind.Paste)
+        if (host._hostState.Permission.FeedbackInputActive && !key.Ctrl && key.Kind is KeyKind.Char or KeyKind.Paste)
         {
-            host._permission.AppendFeedback(key.Input);
+            host._hostState.Permission.AppendFeedback(key.Input);
             return;
         }
 
         // S8 接线 — Space 切换选中态
         if (key is { Kind: KeyKind.Char, Input: " ", Ctrl: false, Meta: false })
         {
-            host._permission.ToggleSelection();
+            host._hostState.Permission.ToggleSelection();
             return;
         }
 
@@ -106,7 +106,7 @@ public sealed partial class ReplShell
         // S8 接线 — BackTab 权限模式循环请求（事件转发 CyclePermissionMode 引擎回执通道）
         if (key.Kind == KeyKind.BackTab)
         {
-            host._permission.RequestModeCycle();
+            host._hostState.Permission.RequestModeCycle();
             return;
         }
 
@@ -330,7 +330,7 @@ public sealed partial class ReplShell
             }
 
             host._callbacks.CopyToClipboard(host._uiState.PendingExportText);
-            host._notifications.Enqueue("对话已复制到剪贴板");
+            host._hostState.Notifications.Enqueue("对话已复制到剪贴板");
             return;
         }
 
@@ -378,7 +378,7 @@ public sealed partial class ReplShell
             }
             else
             {
-                host._notifications.Enqueue($"已导出到 {fileName}");
+                host._hostState.Notifications.Enqueue($"已导出到 {fileName}");
             }
         }
     }
@@ -448,7 +448,7 @@ public sealed partial class ReplShell
         if (file is { Length: > 0 } path)
         {
             host.InsertAtCursor($"@{path} ");
-            host._notifications.Enqueue($"已引用 {path}");
+            host._hostState.Notifications.Enqueue($"已引用 {path}");
         }
     }
 
@@ -510,15 +510,15 @@ public sealed partial class ReplShell
             return;
         }
 
-        if (host._searchSource is not { IsAvailable: true })
+        if (host._hostState.SearchSource is not { IsAvailable: true })
         {
-            host._notifications.Enqueue("rg 不可用 — 全局搜索已禁用（安装 ripgrep 并确保在 PATH 后可用）");
+            host._hostState.Notifications.Enqueue("rg 不可用 — 全局搜索已禁用（安装 ripgrep 并确保在 PATH 后可用）");
         }
 
         DismissSuggestionsForDialog();
         host._uiState.GlobalSearchDispatchedQuery = string.Empty;
         host._uiState.GlobalSearchPendingSinceMs = 0;
-        var dialog = new GlobalSearchDialog(root, host._searchSource);
+        var dialog = new GlobalSearchDialog(root, host._hostState.SearchSource);
         host._dialogs.GlobalSearchDialog = dialog;
         host.AddMessage(dialog);
     }
@@ -563,7 +563,7 @@ public sealed partial class ReplShell
             {
                 RemoveGlobalSearchDialog();
                 host.InsertAtCursor($"@{match.File}#L{match.Line} ");
-                host._notifications.Enqueue($"已引用 {match.File}#L{match.Line}");
+                host._hostState.Notifications.Enqueue($"已引用 {match.File}#L{match.Line}");
             }
             else
             {
@@ -578,7 +578,7 @@ public sealed partial class ReplShell
             // 防御：非 enter 路径的选中残留（组件契约外形态）— 同形态收尾
             RemoveGlobalSearchDialog();
             host.InsertAtCursor($"@{lateMatch.File}#L{lateMatch.Line} ");
-            host._notifications.Enqueue($"已引用 {lateMatch.File}#L{lateMatch.Line}");
+            host._hostState.Notifications.Enqueue($"已引用 {lateMatch.File}#L{lateMatch.Line}");
             return;
         }
 

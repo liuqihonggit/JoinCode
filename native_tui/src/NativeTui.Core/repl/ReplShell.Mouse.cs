@@ -41,16 +41,16 @@ public sealed partial class ReplShell
         // 模态互斥 — 挂起期间鼠标全吞（含滚轮；链序对齐 HandleKeyPress 的模态分派序）
         // TASK109 P19 — help 面板例外：它只占 11 行却会压缩消息区，用户必须能滚轮翻看被挤掉的历史
         var isWheel = evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown;
-        if (host._permission.IsPending
+        if (host._hostState.Permission.IsPending
             || host._dialogs.CommandDialog.IsPending
             || host._dialogs.ModelPicker.IsPending
             || host._dialogs.ExportDialog is not null
             || host._dialogs.QuickOpenDialog is not null
             || host._dialogs.GlobalSearchDialog is not null
-            || host._search is not null
+            || host._hostState.Search is not null
             || host._collab.View.BackgroundTasks.IsSelectionActive
             || host._dialogs.BackgroundTaskDetailOpen
-            || (host._helpOpen && !isWheel))
+            || (host._hostState.HelpOpen && !isWheel))
         {
             return;
         }

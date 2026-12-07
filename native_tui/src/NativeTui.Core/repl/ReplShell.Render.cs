@@ -51,7 +51,7 @@ public sealed partial class ReplShell
         SyncCursorHighlight();
         host.SyncTranscriptView();
         host.SyncStatusLine();
-        host._collab.View.HelpOpen = host._helpOpen;
+        host._collab.View.HelpOpen = host._hostState.HelpOpen;
         ReassertTerminalModesIfIdle();
         EnsureScreens();
         if (host._screenBuffers.Back is not { } back || host._screenBuffers.Front is not { } front)
@@ -62,8 +62,8 @@ public sealed partial class ReplShell
         back.Clear();
         // A5 接线 — 会话三态归并驱动（waiting(权限/命令对话框挂起) > busy(回合中) > idle）+
         // 标题动画时钟每拍推进（失焦冻结在 AdvanceAnimClock 内截停）
-        host._terminalStatus?.SetStatus(ComputeSessionStatus());
-        host._terminalStatus?.Tick(TickMs);
+        host._hostState.TerminalStatus?.SetStatus(ComputeSessionStatus());
+        host._hostState.TerminalStatus?.Tick(TickMs);
         AdvanceAnimClock();
         host._transcript.Tick(TickMs);
         host._collab.View.Footer.Notifications?.Tick(host._renderState.AnimTimeMs);
@@ -138,11 +138,11 @@ public sealed partial class ReplShell
 
     /// <summary>动画时钟推进 + 广播：每拍 +50ms，喂给滚动区全部 IAnimatable（基准 useBlink 共享时钟 — 全实例同步闪烁）；
     /// spinner 专属墙钟一并注入（elapsed 暂停感知，语义区别于动画相位时钟）。
-    /// A7 接线 — 失焦冻结相位时钟（host._focusBlurred 时不推进 — 失焦用户不可见动画全停省 CPU，
+    /// A7 接线 — 失焦冻结相位时钟（host._hostState.FocusBlurred 时不推进 — 失焦用户不可见动画全停省 CPU，
     /// 恢复继续；spinner 墙钟照常注入 — 停滞检测用真实时间，失焦期流逝真实存在）。</summary>
     internal void AdvanceAnimClock()
     {
-        if (!host._focusBlurred)
+        if (!host._hostState.FocusBlurred)
         {
             host._renderState.AnimTimeMs += TickMs;
         }
@@ -164,7 +164,7 @@ public sealed partial class ReplShell
     /// <summary>会话三态归并（A5 — 对齐基准 REPL.tsx:1187 sessionStatus 优先级）：
     /// 权限/命令对话框挂起 = waiting（回合挂起等用户）；回合进行 = busy；其余 idle。</summary>
     private TerminalSessionStatus ComputeSessionStatus() =>
-        host._permission.IsPending || host._dialogs.CommandDialog.IsPending || host._dialogs.AskQuestions.IsPending
+        host._hostState.Permission.IsPending || host._dialogs.CommandDialog.IsPending || host._dialogs.AskQuestions.IsPending
             ? TerminalSessionStatus.Waiting
             : host._driver.IsBusy ? TerminalSessionStatus.Busy : TerminalSessionStatus.Idle;
 
@@ -211,9 +211,9 @@ public sealed partial class ReplShell
             host._collab.View.SuggestionArgumentMode = false;
         }
 
-        host._collab.View.GhostSuffix = host._search is { Current.Length: > 0 } ? host._search.Current : host._inputState.Suggester?.GhostSuffix ?? string.Empty;
+        host._collab.View.GhostSuffix = host._hostState.Search is { Current.Length: > 0 } ? host._hostState.Search.Current : host._inputState.Suggester?.GhostSuffix ?? string.Empty;
         // S7 队列元组化 — 渲染投影显示形态（每次重投影新列表：队列实例类型与视图契约解耦）
-        host._collab.View.QueuedInputs = host._queuedInputs.Select(static entry => entry.Display).ToList();
+        host._collab.View.QueuedInputs = host._hostState.QueuedInputs.Select(static entry => entry.Display).ToList();
     }
 
     /// <summary>同步消息光标选中态到视图（渲染前状态投影）：
@@ -318,8 +318,8 @@ public sealed partial class ReplShell
     {
         // TASK066 C3 — 备用屏兜底对称退出（transcript 残留防御 — 引擎死亡路径已退，此处幂等重入
         // no-op）：先回主屏再发退出序列，清屏复位作用于主屏（后发则清在备用屏上、主屏残留旧内容）
-        host._alternateScreen?.Exit();
-        var focusDisable = host._terminalStatus is not null
+        host._hostState.AlternateScreen?.Exit();
+        var focusDisable = host._hostState.TerminalStatus is not null
             ? DecPrivateMode.Disable(DecPrivateModeKind.FocusReporting)
             : string.Empty;
         // TASK077 — 主屏鼠标武装对称解除（Run 启用 ?1000h/?1002h/?1006h，退出必须 Disable
@@ -333,7 +333,7 @@ public sealed partial class ReplShell
             : string.Empty;
         var kittyDisable = host._renderState.KittyKeyboard ? KittyKeyboardProtocol.Disable : string.Empty;
         host._output.Write(sequences + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + mouseDisable + focusDisable + kittyDisable);
-        host._terminalStatus?.Shutdown();
+        host._hostState.TerminalStatus?.Shutdown();
         host._output.Flush();
         ReplShell.DrainPendingConsoleInput();
     }

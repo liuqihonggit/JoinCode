@@ -102,16 +102,16 @@ internal sealed partial class DshRpcDispatcher {
             // 队列编辑（TASK058 P2-B3；steer=引擎无注入点诚实拒绝）
             ["session/updateQueue"] = SessionUpdateQueue,
             // 后台任务（TASK066 C2；list/follow 是 WS 流，路由在 DshWebHost）
-            ["job/kill"] = JobKill,
+            ["job/kill"] = _terminal.JobKill,
             // 侧栏终端（TASK066 C3；follow/retain 是 WS 流）
-            ["terminal/environment"] = TerminalEnvironment,
-            ["terminal/shells"] = Sync(TerminalShells),
-            ["terminal/list"] = Sync(TerminalList),
-            ["terminal/create"] = TerminalCreate,
-            ["terminal/write"] = Sync(TerminalWrite),
-            ["terminal/resize"] = Sync(TerminalResize),
-            ["terminal/rename"] = Sync(TerminalRename),
-            ["terminal/close"] = TerminalClose,
+            ["terminal/environment"] = _terminal.TerminalEnvironment,
+            ["terminal/shells"] = Sync(_terminal.TerminalShells),
+            ["terminal/list"] = Sync(_terminal.TerminalList),
+            ["terminal/create"] = _terminal.TerminalCreate,
+            ["terminal/write"] = Sync(_terminal.TerminalWrite),
+            ["terminal/resize"] = Sync(_terminal.TerminalResize),
+            ["terminal/rename"] = Sync(_terminal.TerminalRename),
+            ["terminal/close"] = _terminal.TerminalClose,
             // 目标七方法（TASK058 P2-B5；写路径成功后推 goal 投影帧，前端 GoalDock 实时刷新）
             ["goals/get"] = Sync(_goals.GoalsGet),
             ["goals/create"] = _goals.GoalsCreate,

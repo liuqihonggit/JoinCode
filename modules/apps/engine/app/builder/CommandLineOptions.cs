@@ -106,20 +106,11 @@ public record CommandLineOptions {
     public bool DangerouslySkipPermissions { get; init; }
 
     /// <summary>
-    /// 工具白名单（--allowed-tools 参数，逗号分隔）
-    /// 解析后为工具名列表，仅这些工具允许调用；为空表示不限制
-    /// 对齐 TS: claude --allowed-tools "Bash(git:*) Edit"
-    /// 在 BuildHost 中合并到 PermissionConfig.AutoApprovedTools
+    /// 工具过滤器（--allowed-tools / --disallowed-tools 参数，逗号分隔）
+    /// <para>白名单为空表示不限制；在 BuildHost 中合并到 PermissionConfig 的自动批准/拒绝列表。</para>
+    /// <para>对齐 TS: claude --allowed-tools "Bash(git:*) Edit" / --disallowed-tools "WebFetch Write"</para>
     /// </summary>
-    public List<string> AllowedTools { get; init; } = new();
-
-    /// <summary>
-    /// 工具黑名单（--disallowed-tools 参数，逗号分隔）
-    /// 解析后为工具名列表，这些工具被禁用
-    /// 对齐 TS: claude --disallowed-tools "WebFetch Write"
-    /// 在 BuildHost 中合并到 PermissionConfig.AutoRejectedTools
-    /// </summary>
-    public List<string> DisallowedTools { get; init; } = new();
+    public ToolFilter Tools { get; init; } = ToolFilter.Empty;
 
     /// <summary>
     /// 替换系统提示词（--system-prompt &lt;文本&gt; 参数）

@@ -287,10 +287,10 @@ public sealed class CommandLineOptionsTests {
     public void CommandLineOptions_DefaultAllowedTools_ShouldBeEmpty() {
         var options = new CommandLineOptions();
 
-        options.AllowedTools.Should().NotBeNull();
-        options.AllowedTools.Should().BeEmpty();
-        options.DisallowedTools.Should().NotBeNull();
-        options.DisallowedTools.Should().BeEmpty();
+        options.Tools.Allowed.Should().NotBeNull();
+        options.Tools.Allowed.Should().BeEmpty();
+        options.Tools.Denied.Should().NotBeNull();
+        options.Tools.Denied.Should().BeEmpty();
     }
 
     [Fact]

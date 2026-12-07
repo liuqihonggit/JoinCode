@@ -23,10 +23,8 @@ public sealed class SubAgentOptions {
     public string? SpinnerVerb { get; init; }
     /// <summary>获取系统提示词。</summary>
     public string? SystemPrompt { get; init; }
-    /// <summary>获取允许的工具列表。</summary>
-    public List<string> AllowedTools { get; init; } = [];
-    /// <summary>获取禁用的工具列表。</summary>
-    public List<string> DeniedTools { get; init; } = [];
+    /// <summary>获取工具过滤器（白名单/黑名单）。</summary>
+    public ToolFilter Tools { get; init; } = ToolFilter.Empty;
     /// <summary>获取初始消息列表。</summary>
     public MessageList? InitialMessageList { get; init; }
     /// <summary>获取预加载技能列表。</summary>

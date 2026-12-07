@@ -61,12 +61,14 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
             SystemPrompt = context.SystemPrompt,
             // 后台 spawn 保留调用方已有工具集，只剔除交互工具；未指定工具集时使用后台默认白名单。
             // 不能无条件收敛默认白名单：会丢掉调用方显式授权的 Git 等工具。
-            AllowedTools = isBackground
-                ? backgroundAllowedTools.Count > 0 ? backgroundAllowedTools : [.. BackgroundExecutionPolicy.AllowedTools]
-                : mergedAllowedTools ?? [],
-            DeniedTools = isBackground
-                ? BackgroundExecutionPolicy.MergeDeniedTools(mergedDeniedTools)
-                : mergedDeniedTools,
+            Tools = new ToolFilter {
+                Allowed = isBackground
+                    ? backgroundAllowedTools.Count > 0 ? backgroundAllowedTools : [.. BackgroundExecutionPolicy.AllowedTools]
+                    : mergedAllowedTools ?? [],
+                Denied = isBackground
+                    ? BackgroundExecutionPolicy.MergeDeniedTools(mergedDeniedTools)
+                    : mergedDeniedTools
+            },
             PreloadSkills = context.Definition?.Skills ?? [],
             PermissionMode = isBackground
                 ? BackgroundExecutionPolicy.ModeValue

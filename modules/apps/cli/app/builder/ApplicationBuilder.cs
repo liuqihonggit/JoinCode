@@ -207,8 +207,10 @@ public static class ApplicationBuilder {
             ResumeSessionId = result.Resume,
             PermissionMode = result.PermissionMode,
             DangerouslySkipPermissions = result.DangerouslySkipPermissions,
-            AllowedTools = ParseToolList(result.AllowedTools),
-            DisallowedTools = ParseToolList(result.DisallowedTools),
+            Tools = new ToolFilter {
+                Allowed = ParseToolList(result.AllowedTools),
+                Denied = ParseToolList(result.DisallowedTools)
+            },
             SystemPrompt = result.SystemPrompt,
             AppendSystemPrompt = result.AppendSystemPrompt,
 

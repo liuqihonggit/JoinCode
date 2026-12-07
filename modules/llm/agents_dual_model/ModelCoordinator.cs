@@ -77,7 +77,7 @@ public sealed class ModelCoordinator : IModelCoordinator {
 
         var plannerOptions = new SubAgentOptions {
             ModelName = _plannerModelId,
-            AllowedTools = _plannerAllowedTools,
+            Tools = new ToolFilter { Allowed = _plannerAllowedTools },
             SystemPrompt = DefaultPlannerPrompt,
             InitialMessageList = _plannerSession,
             SessionId = SessionIdFactory.DefaultSessionId,

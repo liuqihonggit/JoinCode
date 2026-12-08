@@ -132,8 +132,8 @@ RESULT: PASS
 | in-flight 守卫引用 ADR 0125（不存在）共 7 处（ActorBase/BackgroundTaskActor/GatewayActor/GlobalBuildQueue/MailboxBase/BridgeTokenRefresh 测试） | 全部改指 ADR 0155（统一 fire-and-forget 基础设施） |
 | IAutoRebaseService 引用 ADR 0018（已被 0038 取代且主题不符） | 改指 ADR 0038（状态机 + 守卫） |
 | ServiceRegistrationGenerator JCC4012 "对齐 ADR 0046"（已被 0180 取代） | 改指 ADR 0180（YAML 服务装配单一真相） |
-| SSRF / fail-closed 相关 5 文件 6 处 "ADR 0140" | 张冠李戴（0140 为 TUI 渲染与 WebFetch 集成，均无 SSRF 内容）→ **去掉编号保留描述**；该设计目前无 ADR 载体，建议后续补规范 |
-| 命令拦截 fail-closed 2 处 "ADR 0140" | 同上，去掉编号（纵深防御表述保留） |
+| SSRF / fail-closed 相关 5 文件 6 处 "ADR 0140" | 张冠李戴（0140 为 TUI 渲染与 WebFetch 集成，均无 SSRF 内容）→ 去编号留描述；**已补 ADR 0196 承载该不变量，注释回指 0196** |
+| 命令拦截 fail-closed 2 处 "ADR 0140" | 同上，**回指 ADR 0196**（与 SSRF 双闸同篇收口：安全关键路径 fail-closed） |
 | fix_modules_broken_links.py 中 0105 旧路径 | 更新为 implemented/design/ 路径 |
 | ADR 0142（异步权限确认）状态 proposed 但代码已实现 ConfirmAsync + CLI/TUI 处理器 | 按代码证据 **转 accepted 并归位** implemented/adr/interaction/ |
 | ADR 0178（零件目录）41 处代码引用 | 保持 proposed：TASK164 仍 in_progress，状态诚实，不转正 |

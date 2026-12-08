@@ -24,7 +24,7 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 176 / design 7 / refactor 8 / task 48 / fix 1） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 177 / design 7 / refactor 8 / task 48 / fix 1） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 14 / design 21 / task 143） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
@@ -60,7 +60,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ---
 
-## ADR 目录地图（implemented/adr，14 个主题，176 个）
+## ADR 目录地图（implemented/adr，14 个主题，177 个）
 
 > 数量为 2026-12-08 快照，以 `ls` 实测为准；新增 ADR 后请同步本表钩子。
 
@@ -78,7 +78,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | [`persistence_actor/`](implemented/adr/persistence_actor/) | 10 | Actor 邮箱、持久化管道、文件监控、CI 日志下钻 | 动持久化/消息/监控 | 0025 邮箱基类 · 0068 持久化管道 · 0074 监督树 · 0101 文件监控 · 0118 同步 Handle |
 | [`platform_transport/`](implemented/adr/platform_transport/) | 7 | 平台环境规则、传输回退、纵深防御、Sandbox | 动 Windows 环境/传输/Sandbox | 0033 回退链 · 0036 纵深防御 · 0084 Windows 规则 · 0161 Sandbox 真值 |
 | [`script_path_validation/`](implemented/adr/script_path_validation/) | 5 | 路径归一化、Shell 超时、错误自愈 | 动路径/Shell 执行 | 0061 超时捕获 · 0095 PathNormalizer · 0096 失败重试 |
-| [`security_concurrency/`](implemented/adr/security_concurrency/) | 14 | 锁、并发、权限、危险分级、fire-and-forget | 动锁/权限/并发配置 | 0047 危险分级 · 0052 AsyncLock · 0155 fire-and-forget · 0168 CLI 鉴权 · 0171 执行票据 |
+| [`security_concurrency/`](implemented/adr/security_concurrency/) | 15 | 锁、并发、权限、危险分级、fire-and-forget、fail-closed | 动锁/权限/并发/安全边界 | 0047 危险分级 · 0052 AsyncLock · 0155 fire-and-forget · 0168 CLI 鉴权 · 0171 执行票据 · 0196 安全 fail-closed |
 | [`state_machine_serialization/`](implemented/adr/state_machine_serialization/) | 10 | 状态机、JSON 序列化、DI 模式（0046 已废）、配置 YAML 化、错误码 | 写状态机/序列化/配置/错误码 | 0040 FSM · 0042 RelaxedJson · 0045 ConfigureAwait · 0133 JSON DTO · 0176 配置 YAML |
 
 ---
@@ -168,6 +168,6 @@ modules/<domain>/docs/
 
 | 日期 | 变更 |
 |------|------|
-| 2026-12-08 | 文档治理重组（ADR 0193）：AGENTS.md 瘦身为"铁律+导航"；ADR 状态归位/降级/归档；新增阅读协议、目录地图、场景索引、编号登记；任务型 ADR 降级 8 个；全站 677 处历史坏链清零；代码内 ADR 编号引用核对（0018/0125 纠正、0046 改指 0180、0142 按实现证据转正、0178 保持 proposed） |
+| 2026-12-08 | 文档治理重组（ADR 0193）：AGENTS.md 瘦身为"铁律+导航"；ADR 状态归位/降级/归档；新增阅读协议、目录地图、场景索引、编号登记；任务型 ADR 降级 8 个；全站 677 处历史坏链清零；代码内 ADR 编号引用核对（0018/0125 纠正、0046 改指 0180、0142 按实现证据转正、0178 保持 proposed）；补记 ADR 0196（安全 fail-closed 统收 SSRF/拦截器两条不变量） |
 | 2026-10-11 | DSH 四状态分类；域级文档就近迁移到 modules/<domain>/docs/ |
 | 2026-09-15 | 初始规范：全面重新归类为 9 个一级子目录 |

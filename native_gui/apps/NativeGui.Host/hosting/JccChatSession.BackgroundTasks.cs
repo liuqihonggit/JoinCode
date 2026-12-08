@@ -141,20 +141,32 @@ internal sealed partial class JccChatSession {
 
     /// <summary>
     /// 掐死一个 shell 后台进程 — 与列表同口径：别的会话的任务即使 id 传对了也拒绝。
+    /// <para>
+    /// 已转后台的任务（<see cref="ToolLifecycleInfo.BackgroundTaskId"/> 有值）走后台注册表
+    /// <see cref="ISystemActuatorRegistry.CancelTaskAsync"/> 通道：杀进程树 + 摘除生命周期条目 +
+    /// 登记 Cancelled 终态，与 TUI 面板停止同一语义。纯前台长跑进程没有注册表任务，回退进程面
+    /// <see cref="SessionToolMap.TryStop"/> 掐死 —— 面板上看得到就要停得掉。
+    /// </para>
     /// </summary>
-    public Task<bool> StopBackgroundShellTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public async Task<bool> StopBackgroundShellTaskAsync(string taskId, CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(taskId)
             || _services.GetService<global::Services.SystemActuator.SessionToolMap>() is not { } toolMap
             || toolMap.Get(taskId) is not { } info)
-            return Task.FromResult(false);
+            return false;
 
         var sessionId = _services.GetService<IChatContextManager>()?.SessionId;
         if (!BelongsToCurrentSession(info.SessionId, sessionId)) {
             App.LogDiag($"[JccChatSession] 拒绝停止其它会话的 shell 任务 {taskId}（归属 {info.SessionId}，当前 {sessionId}）");
-            return Task.FromResult(false);
+            return false;
         }
 
-        return Task.FromResult(toolMap.TryStop(info.Key));
+        if (info.BackgroundTaskId is { Length: > 0 } backgroundTaskId
+            && _services.GetService<ISystemActuatorRegistry>() is { } registry) {
+            // UI 层项目禁 ConfigureAwait(false)（JCC3014）— 该门面在宿主侧异步路径上调用
+            return await registry.CancelTaskAsync(backgroundTaskId, cancellationToken);
+        }
+
+        return toolMap.TryStop(info.Key);
     }
 
     /// <summary>

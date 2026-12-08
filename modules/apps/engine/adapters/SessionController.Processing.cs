@@ -274,7 +274,7 @@ public sealed partial class SessionController {
                 // assistant(tool_call)/tool(result)（P0/P1）。对齐 QueryLoopMiddleware 按角色回写完整增量。
                 var turn = _deps.MainAgent?.LastTurn;
                 if (turn is not null) {
-                    await ChatMessagePersister.PersistDeltaAsync(contextManager, turn.ChatHistory, turn.BaseCount + 1, ct).ConfigureAwait(false);
+                    await PersistTurnDeltaAsync(contextManager, turn, ct).ConfigureAwait(false);
                 } else if (!string.IsNullOrWhiteSpace(assistantResponse)) {
                     await contextManager.AddAssistantMessageAsync(assistantResponse, ct).ConfigureAwait(false);
                 }
@@ -324,6 +324,21 @@ public sealed partial class SessionController {
             throw;
         } catch (Exception ex) {
             _deps.ServiceProvider.GetService<ILogger<SessionController>>()?.LogError(ex, "[SessionController] transcript 写入失败（会话 {SessionId}）", contextManager.SessionId);
+        }
+    }
+
+    /// <summary>
+    /// 回写本回合增量 — 丢弃后台现状摘要（ADR 0198：摘要只服务当轮，
+    /// 落库会让过期快照在历史与 transcript 里逐轮累积）。
+    /// </summary>
+    private static async Task PersistTurnDeltaAsync(IChatContextManager contextManager, AgentTurnSnapshot turn, CancellationToken ct) {
+        foreach (var message in turn.EnumerateDelta()) {
+            if (message.Role == MessageRole.User
+                && message.Content?.StartsWith(IBackgroundStatusDigest.MessageOpenTag, StringComparison.Ordinal) == true) {
+                Diag.WriteLine("[BACKGROUND-DIGEST] 持久化增量跳过后台摘要（不落库）");
+                continue;
+            }
+            await ChatMessagePersister.PersistAsync(contextManager, message, ct).ConfigureAwait(false);
         }
     }
 

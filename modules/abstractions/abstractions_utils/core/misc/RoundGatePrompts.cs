@@ -241,4 +241,16 @@ public static class RoundGatePrompts {
         必填内容: 失败证据 / 已试路径 / 根因类别 / 残留影响 / 可续做建议。
         正确写法: {RoundGatePolicy.ToolName}(choice=11, note="失败证据=…；已试=…；根因=…；残留=…；建议=…", evidence="测试输出片段")。
         """;
+
+    /// <summary>
+    /// 构建"无句柄空等"的报错 — choice=6 必须有运行中的后台句柄（ADR 0198）。
+    /// </summary>
+    /// <returns>报错文本。</returns>
+    public static string BuildAwaitWithoutHandleMessage() => $"""
+        {RoundGatePolicy.ToolName} 参数错误: choice=6 等候后台被拒 —— 当前没有任何运行中的后台句柄
+        （shell 后台任务 / 托管工具任务 / 后台子代理），空等没有唤醒来源，本轮结束将永远等不回来。
+        原因: 6 是"挂起等信号"出口，信号必须来自真实任务。
+        改选建议: 0 阻塞上报（需要用户给信息）/ 7 重新规划（路线要调整）/ 1 直接继续（还有可做的事）；
+        或者先用 run_in_background / agent 启动后台任务，再选 6。
+        """;
 }

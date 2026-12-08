@@ -51,6 +51,41 @@ public sealed class JccChatSessionShellTaskTests {
         (await session.StopBackgroundShellTaskAsync("i-missing")).Should().BeFalse();
     }
 
+    /// <summary>
+    /// 已转后台的任务必须走注册表取消通道（与 TUI 同一 cancelled 语义）：
+    /// 传注册表任务 id 给 <see cref="ISystemActuatorRegistry.CancelTaskAsync"/>，而不是直接杀进程。
+    /// </summary>
+    [Fact]
+    public async Task StopBackgroundShellTaskAsync_BackgroundedTask_Uses_Registry_Cancel_Channel() {
+        var map = new global::Services.SystemActuator.SessionToolMap(null, new StubActiveClock());
+        map.Register(Entry("bash:sleep 120", instance: "bash:sleep 120#42", pid: int.MaxValue, sessionId: "s-1") with {
+            BackgroundTaskId = "bt-42",
+        });
+        var registry = new Mock<ISystemActuatorRegistry>();
+        registry.Setup(r => r.CancelTaskAsync("bt-42", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        await using var session = NewSession(map, "s-1", registry.Object);
+
+        (await session.StopBackgroundShellTaskAsync("bash:sleep 120#42")).Should().BeTrue();
+        registry.Verify(r => r.CancelTaskAsync("bt-42", It.IsAny<CancellationToken>()), Times.Once,
+            "后台化条目必须按注册表任务 id 取消");
+    }
+
+    /// <summary>纯前台长跑进程没有注册表任务，停止仍回退进程面（面板看得到就要停得掉）</summary>
+    [Fact]
+    public async Task StopBackgroundShellTaskAsync_ForegroundProcess_Falls_Back_To_ProcessMap() {
+        var map = new global::Services.SystemActuator.SessionToolMap(null, new StubActiveClock());
+        map.Register(Entry("bash:dotnet run", instance: "i-fg", pid: int.MaxValue, sessionId: "s-1"));
+        var registry = new Mock<ISystemActuatorRegistry>();
+
+        await using var session = NewSession(map, "s-1", registry.Object);
+
+        // 假 PID 杀不到 → false；关键断言是注册表通道不被误用
+        (await session.StopBackgroundShellTaskAsync("i-fg")).Should().BeFalse();
+        registry.Verify(r => r.CancelTaskAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "没有后台任务句柄的条目不能走注册表取消");
+    }
+
     /// <summary>没有工具生命周期表时返回空列表（精简装配/占位会话不该抛）</summary>
     [Fact]
     public async Task GetBackgroundShellTasksAsync_WithoutToolMap_ReturnsEmpty() {
@@ -71,10 +106,15 @@ public sealed class JccChatSessionShellTaskTests {
         };
 
     /// <summary>构造注入了工具生命周期表的会话门面</summary>
-    private static JccChatSession NewSession(global::Services.SystemActuator.SessionToolMap? map, string? sessionId) {
+    private static JccChatSession NewSession(
+        global::Services.SystemActuator.SessionToolMap? map, string? sessionId,
+        ISystemActuatorRegistry? registry = null) {
         var services = new ServiceCollection();
         if (map is not null) {
             services.AddSingleton(map);
+        }
+        if (registry is not null) {
+            services.AddSingleton(registry);
         }
         if (sessionId is not null) {
             var context = new Mock<IChatContextManager>();

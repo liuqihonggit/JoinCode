@@ -15,15 +15,21 @@ namespace McpToolDispatch;
 public class RoundGateToolHandlers {
     private readonly ITodoService? _todoService;
     private readonly ILogger<RoundGateToolHandlers>? _logger;
+    private readonly JoinCode.Abstractions.Interfaces.IBackgroundStatusDigest? _backgroundDigest;
 
     /// <summary>
     /// 初始化轮次闸门工具处理器。
     /// </summary>
     /// <param name="todoService">待办服务（可选；能力关闭时为 null，回退为通用提示）。</param>
     /// <param name="logger">日志记录器（可选）。</param>
-    public RoundGateToolHandlers(ITodoService? todoService = null, ILogger<RoundGateToolHandlers>? logger = null) {
+    /// <param name="backgroundDigest">后台现状投影（可选；null 时跳过闸门 6 句柄校验，保持旧行为，ADR 0198）。</param>
+    public RoundGateToolHandlers(
+        ITodoService? todoService = null,
+        ILogger<RoundGateToolHandlers>? logger = null,
+        JoinCode.Abstractions.Interfaces.IBackgroundStatusDigest? backgroundDigest = null) {
         _todoService = todoService;
         _logger = logger;
+        _backgroundDigest = backgroundDigest;
     }
 
     /// <summary>
@@ -72,6 +78,15 @@ public class RoundGateToolHandlers {
         if (parsed == RoundGateChoice.Abandon && string.IsNullOrWhiteSpace(note)) {
             return ToolResultBuilder.Error()
                 .WithText(RoundGatePrompts.BuildAbandonNoteRequiredMessage())
+                .Build();
+        }
+
+        // ADR 0198 — 闸门 6 必须有真实后台句柄：无句柄的空等会变成无人叫醒的悬空轮
+        if (parsed == RoundGateChoice.AwaitBackground
+            && _backgroundDigest is not null
+            && !await _backgroundDigest.HasRunningHandleAsync(cancellationToken).ConfigureAwait(false)) {
+            return ToolResultBuilder.Error()
+                .WithText(RoundGatePrompts.BuildAwaitWithoutHandleMessage())
                 .Build();
         }
 

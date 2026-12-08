@@ -31,6 +31,9 @@ parts:
     type: Core.DependencyInjection.RegistryHub
   - id: service/IToolTimeoutNotifier
     type: Core.DependencyInjection.ToolTimeoutNotifier
+  # 后台现状投影（ADR 0198）— 每轮摘要 + 闸门 6 句柄校验
+  - id: service/IBackgroundStatusDigest
+    type: Core.DependencyInjection.BackgroundStatusDigestProvider
   - id: service/SubAgentStallDefenseHostedService
     type: Core.DependencyInjection.SubAgentStallDefenseHostedService
   - id: service/SessionToolMapMonitoringHostedService

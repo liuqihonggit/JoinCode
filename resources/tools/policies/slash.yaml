@@ -150,11 +150,6 @@ tools:
         effect: allow
       options:
         effect: allow
-  "/color":
-    effect: allow
-    parameters:
-      action:
-        effect: allow
   "/config":
     effect: allow
     parameters:
@@ -315,13 +310,6 @@ tools:
     parameters:
       action:
         effect: allow
-  "/branch":
-    effect: allow
-    parameters:
-      action:
-        effect: allow
-      name:
-        effect: allow
   "/brief":
     effect: allow
     parameters:
@@ -344,9 +332,6 @@ tools:
       name:
         effect: allow
   "/history":
-    effect: allow
-    parameters: []
-  "/quit":
     effect: allow
     parameters: []
   "/rename":

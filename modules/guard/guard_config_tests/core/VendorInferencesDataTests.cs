@@ -14,7 +14,7 @@ public class VendorInferencesDataTests {
     [Fact]
     public void Default_Should_Load_Embedded_Yml() {
         var data = Core.Configuration.VendorInferencesData.Default;
-        data.VendorInferences.Should().HaveCount(6);
+        data.VendorInferences.Should().HaveCount(7);
         data.VendorInferences["openai"].Protocol
             .Should().Be(JoinCode.Abstractions.Configuration.Providers.ProtocolKind.OpenAiCompatible);
         data.VendorInferences["openai"].ApiKeyEnvVar.Should().Be("OPENAI_API_KEY");
@@ -22,6 +22,46 @@ public class VendorInferencesDataTests {
             .Should().Be(JoinCode.Abstractions.Configuration.Providers.ProtocolKind.Anthropic);
         data.VendorInferences["azure"].ApiKeyEnvVar.Should().Be("AZURE_OPENAI_API_KEY");
         data.VendorInferences["sensenova"].ApiKeyEnvVar.Should().Be("SENSENOVA_API_KEY");
+    }
+
+    /// <summary>内置端点是 /login 免配置可用前提（ADR 0197）— 已核实的四个供应商必须有值，未核实的必须为空。</summary>
+    [Theory]
+    [InlineData("openai", "https://api.openai.com/v1")]
+    [InlineData("anthropic", "https://api.anthropic.com")]
+    [InlineData("deepseek", "https://api.deepseek.com")]
+    [InlineData("zhipu", "https://open.bigmodel.cn/api/paas/v4")]
+    public void Default_Should_Carry_Verified_Endpoints(string vendor, string expectedEndpoint) {
+        Core.Configuration.VendorInferencesData.Default.VendorInferences[vendor].DefaultEndpoint
+            .Should().Be(expectedEndpoint);
+    }
+
+    /// <summary>未核实端点的供应商禁止猜测填值 — 留空由用户配 JCC_ENDPOINT / vendor.&lt;name&gt;.endpoint。</summary>
+    [Theory]
+    [InlineData("azure")]
+    [InlineData("agnes")]
+    [InlineData("sensenova")]
+    public void Default_Should_Leave_Unverified_Endpoints_Empty(string vendor) {
+        Core.Configuration.VendorInferencesData.Default.VendorInferences[vendor].DefaultEndpoint.Should().BeNull();
+    }
+
+    [Fact]
+    public void Parse_Should_Treat_Missing_Default_Endpoint_As_Null() {
+        var data = Core.Configuration.VendorInferencesData.Parse(MinimalYaml, "test");
+        data.VendorInferences["openai"].DefaultEndpoint.Should().BeNull();
+    }
+
+    [Fact]
+    public void Parse_Should_Fail_On_Non_Http_Default_Endpoint() {
+        const string yaml = """
+            vendor_inferences:
+              openai:
+                protocol: "openai-compatible"
+                api_key_env_var: "OPENAI_API_KEY"
+                default_endpoint: "api.openai.com/v1"
+            """;
+
+        var act = () => Core.Configuration.VendorInferencesData.Parse(yaml, "test");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*default_endpoint*");
     }
 
     [Fact]

@@ -29,7 +29,7 @@ public sealed record ModelInfo
         ContextWindow = entry.ContextWindow,
     };
 
-    /// <summary>从配置模型项投影（ModelItemConfig — providers_llm/{vendor}/models.json 源）。</summary>
+    /// <summary>从配置模型项投影（ModelItemConfig — providers_llm/{vendor}/models.yml 源）。</summary>
     public static ModelInfo FromModelItemConfig(string provider, ModelItemConfig config) => new() {
         ModelId = config.Id,
         Provider = provider,
@@ -43,7 +43,7 @@ public sealed record ModelInfo
         if (ContextWindow <= 0) {
             throw new Exceptions.ConfigurationException(
                 $"模型 '{Provider}/{ModelId}' 的 contextWindow 配置无效（{ContextWindow}，必须为正 token 数）。" +
-                $"主流模型上下文窗口已达 1M（1048576）；请编辑 ~/.jcc/providers_llm/{Provider}/models.json" +
+                $"主流模型上下文窗口已达 1M（1048576）；请编辑 ~/.jcc/providers_llm/{Provider}/models.yml" +
                 $" 为模型 '{ModelId}' 填写正确的 contextWindow 值，" +
                 $"或设置环境变量 JCC_MAX_CONTEXT_TOKENS 临时覆盖。",
                 configurationKey: $"{Provider}/{ModelId}/contextWindow",

@@ -60,9 +60,11 @@ public sealed partial class AgentHubServer {
         }
 
         var newCatalog = new ProviderCatalog();
-        newCatalog.UpdateProviders(updatedEntries, currentCatalog.GetProviderNames().Count > 0
-            ? providerNames[0]
-            : string.Empty);
+        // 保留原激活项：拉模型只是补全目录，把 providerNames[0] 当激活供应商会让
+        // 用户 settings.yml 里的 current.profile 在第一次拉取后被悄悄改掉。
+        newCatalog.UpdateProviders(updatedEntries, string.IsNullOrEmpty(currentCatalog.CurrentProviderName)
+            ? (providerNames.Count > 0 ? providerNames[0] : string.Empty)
+            : currentCatalog.CurrentProviderName);
         _catalog = newCatalog;
 
         _logger?.LogInformation("[AgentHubServer] === 模型列表拉取完成 ===");
@@ -77,10 +79,12 @@ public sealed partial class AgentHubServer {
     private async Task<(string Name, IReadOnlyList<ModelEntry>? Models)> FetchModelsForProviderAsync(
         string name, string endpoint, string protocol, string apiKey) {
         try {
-            var url = $"{endpoint.TrimEnd('/')}/models";
+            // Anthropic 的模型列表在 /v1/models（官方端点不带 /v1），其余供应商按 OpenAI 兼容口径 /models。
+            var isAnthropic = string.Equals(protocol, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase);
+            var url = $"{endpoint.TrimEnd('/')}/{(isAnthropic ? "v1/" : string.Empty)}models";
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
-            if (string.Equals(protocol, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase)) {
+            if (isAnthropic) {
                 request.Headers.Add("x-api-key", apiKey);
                 request.Headers.Add("anthropic-version", "2024-10-22");
             } else {

@@ -3,7 +3,7 @@ namespace JoinCode.Cli.Output;
 /// <summary>
 /// 密钥红线检查器 — 对齐架构指南安全设计
 /// 核心原则: 禁止在命令行参数中传递 API Key（会被 ps/top/进程列表暴露）
-/// 正确做法: 使用供应商专属环境变量（如 OPENAI_API_KEY=xxx）或 auth.json
+/// 正确做法: 使用供应商专属环境变量（如 OPENAI_API_KEY=xxx），或 /login 写入 auth.yml
 /// <para><b>判定依据是「值」，不是「参数名」</b>：参数名长得像密钥不代表它就是密钥 ——
 /// <c>--key</c> / <c>--token</c> / <c>--secret</c> 是极常见的业务参数名（配置项、认证方式、
 /// 密文），按名字一刀切会让这些工具完全不可用；而真正要防的是「密钥值出现在进程列表里」。
@@ -117,7 +117,7 @@ public static class ApiKeyRedLine {
     private static string BuildMessage(string head) =>
         head
         + "禁止在命令行中传递密钥（会被 ps/top/进程列表暴露）。"
-        + "请使用供应商专属环境变量（如 OPENAI_API_KEY=xxx），或在 ~/.jcc/auth.json 中配置。";
+        + $"请使用供应商专属环境变量（如 OPENAI_API_KEY=xxx），或运行 /login 把密钥写入 {AppDataConstants.Paths.AuthFilePath}。";
 
     /// <summary>掩码值 — 只露出前几个字符，避免提示本身把密钥抄进日志。</summary>
     private static string Mask(string value) =>

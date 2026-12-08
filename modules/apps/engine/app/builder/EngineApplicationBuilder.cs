@@ -421,11 +421,17 @@ public sealed class EngineApplicationBuilder {
     private static async Task<WorkflowConfig> FetchHubModelsAsync(WorkflowConfig config, string? configuredModel, IModelConfigLoader? modelConfigLoader, string? vendorFilter = null) {
         using var modelClient = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
         var modelsResponse = await modelClient.GetAsync("http://localhost:3457/v1/models").ConfigureAwait(false);
-        if (!modelsResponse.IsSuccessStatusCode) return config;
+        if (!modelsResponse.IsSuccessStatusCode) {
+            Diag.WriteLine($"[HUB] /v1/models 返回 {(int)modelsResponse.StatusCode} — 无可用模型");
+            return config;
+        }
 
-        var modelsJson = await modelsResponse.Content.ReadAsStringAsync().ConfigureAwait(false);
-        var modelsData = RelaxedJsonSerializer.Deserialize(modelsJson, HubModelsJsonContext.Default.HubModelsResponse);
-        if (modelsData?.Data is null || modelsData.Data.Count == 0) return config;
+        var modelsJsonRaw = await modelsResponse.Content.ReadAsStringAsync().ConfigureAwait(false);
+        var modelsData = RelaxedJsonSerializer.Deserialize(modelsJsonRaw, HubModelsJsonContext.Default.HubModelsResponse);
+        if (modelsData?.Data is null || modelsData.Data.Count == 0) {
+            Diag.WriteLine($"[HUB] /v1/models 目录为空（body={modelsJsonRaw.Length}B）—— Hub 侧还没有任何供应商拉到模型");
+            return config;
+        }
 
         var selectedModel = SelectHubModel(modelsData.Data, configuredModel, vendorFilter);
         config = config with { Provider = config.Provider with {

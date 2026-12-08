@@ -44,6 +44,12 @@ public sealed class ProviderCatalog {
     /// <summary>获取所有已注册供应商名称</summary>
     public IReadOnlyList<string> GetProviderNames() => _providers.Keys.ToList();
 
+    /// <summary>
+    /// 当前激活的供应商名 — 未设置时为空串（不同于 <see cref="Current"/>，不抛异常）。
+    /// <para>Hub 的 /config/default 与模型拉取回填都要读这个真值，按 [0] 取会把首个预设当激活项。</para>
+    /// </summary>
+    public string CurrentProviderName => _currentProviderName;
+
     /// <summary>尝试获取供应商</summary>
     /// <param name="name">供应商名称</param>
     /// <param name="entry">命中时为供应商条目</param>

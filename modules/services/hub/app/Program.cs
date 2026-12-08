@@ -24,7 +24,10 @@ internal static class Program {
         }
 
         var fs = FileSystemFactory.Create();
-        var settings = await ConfigLoader.LoadSettingsJsonAsync(fs).ConfigureAwait(false);
+        // ADR 0176 树状布局：vendor/模型配置在 providers_llm/{profile}/ 子文件里，
+        // ConfigLoader.LoadSettingsJsonAsync 只读 settings.yml 本体，会让 Hub 目录永远为空。
+        var settings = await SettingsLoader.LoadUserSettingsFromDirAsync(
+            fs, AppDataConstants.Paths.JccDirectory).ConfigureAwait(false);
         settings = ResolveSettings(settings);
 
         var providerRegistry = ProviderDefinitionRegistry.Create(
@@ -52,32 +55,34 @@ internal static class Program {
         Console.WriteLine($"[jcchub] Providers: {settings.Vendor.Count}, Agents: 0");
         Console.WriteLine("[jcchub] 按 Ctrl+C 停止服务器");
 
-        // 配置热重载 — IFileSystemWatcher 监听 settings.json 变更
+        // 配置热重载 — IFileSystemWatcher 监听 settings.yml 与 auth.yml 变更。
+        // auth.yml 必须在列：/login 只写凭据文件，不监听它就得重启 jcchub 才能看到模型目录。
         var settingsPath = Path.Combine(
             AppDataConstants.Paths.JccDirectory,
             AppDataConstants.SettingsFileName);
         var settingsDir = Path.GetDirectoryName(settingsPath) ?? AppDataConstants.Paths.JccDirectory;
 
-        IFileSystemWatcher? watcher = null;
+        using var reloadCts = new CancellationTokenSource();
+        var watchers = new List<IFileSystemWatcher>();
         try {
             if (!fs.DirectoryExists(settingsDir))
                 fs.CreateDirectory(settingsDir);
-            watcher = fs.Watch(settingsDir, AppDataConstants.SettingsFileName);
-            watcher.EnableRaisingEvents = true;
+
+            foreach (var fileName in new[] { AppDataConstants.SettingsFileName, AppDataConstants.AuthFileName }) {
+                var watcher = fs.Watch(settingsDir, fileName);
+                watcher.DebouncedChanged += async (_, _) => {
+                    try {
+                        await server.ReloadProvidersAsync(reloadCts.Token).ConfigureAwait(false);
+                    } catch (OperationCanceledException) {
+                    } catch (Exception ex) {
+                        logger.LogError(ex, "[jcchub] 热重载失败");
+                    }
+                };
+                watcher.EnableRaisingEvents = true;
+                watchers.Add(watcher);
+            }
         } catch (Exception ex) {
             logger.LogWarning(ex, "[jcchub] 热重载监听初始化失败，跳过热重载");
-        }
-
-        using var reloadCts = new CancellationTokenSource();
-        if (watcher is not null) {
-            watcher.DebouncedChanged += async (_, _) => {
-                try {
-                    await server.ReloadProvidersAsync(reloadCts.Token).ConfigureAwait(false);
-                } catch (OperationCanceledException) {
-                } catch (Exception ex) {
-                    logger.LogError(ex, "[jcchub] 热重载失败");
-                }
-            };
         }
 
         using var cts = new CancellationTokenSource();
@@ -93,7 +98,7 @@ internal static class Program {
         }
 
         Console.WriteLine("[jcchub] 正在停止服务器...");
-        if (watcher is not null)
+        foreach (var watcher in watchers)
             await watcher.DisposeAsync().ConfigureAwait(false);
         await server.StopAsync(CancellationToken.None).ConfigureAwait(false);
         Console.WriteLine("[jcchub] 服务器已停止");

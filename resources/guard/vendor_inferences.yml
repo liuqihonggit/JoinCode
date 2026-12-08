@@ -1,23 +1,32 @@
 # vendor 推断配置 — guard 运行时只读；改这里不需要改代码。
 # 由 resources/guard/vendor_inferences.yml 提供，加载器：VendorInferencesData
-# vendor_inferences: vendor（VendorKind 枚举值）→ 协议（ProtocolKind 枚举值）+ API Key 环境变量名
+# vendor_inferences: vendor（VendorKind 枚举值）→ 协议（ProtocolKind 枚举值）+ API Key 环境变量名 + 内置端点
+# default_endpoint 可选：留空 = 必须用户自己配 JCC_ENDPOINT / vendor.<name>.endpoint，禁止凭猜测填写
+# 出现在本表的 vendor 会被注册为内置供应商（ADR 0197），settings.yml 的 vendor 节点按名覆盖
 version: 1
 vendor_inferences:
   openai:
     protocol: "openai-compatible"
     api_key_env_var: "OPENAI_API_KEY"
+    default_endpoint: "https://api.openai.com/v1"
   anthropic:
     protocol: "anthropic"
     api_key_env_var: "ANTHROPIC_API_KEY"
+    default_endpoint: "https://api.anthropic.com"
   azure:
     protocol: "azure"
     api_key_env_var: "AZURE_OPENAI_API_KEY"
   deepseek:
     protocol: "openai-compatible"
     api_key_env_var: "DEEPSEEK_API_KEY"
+    default_endpoint: "https://api.deepseek.com"
   agnes:
     protocol: "openai-compatible"
     api_key_env_var: "AGNES_API_KEY"
   sensenova:
     protocol: "openai-compatible"
     api_key_env_var: "SENSENOVA_API_KEY"
+  zhipu:
+    protocol: "openai-compatible"
+    api_key_env_var: "ZHIPUAI_API_KEY"
+    default_endpoint: "https://open.bigmodel.cn/api/paas/v4"

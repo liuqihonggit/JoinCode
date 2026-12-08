@@ -75,7 +75,7 @@ public static class SdkModelSwitchApplier {
         if (requested.Trim().Equals(DefaultModelSentinel, StringComparison.OrdinalIgnoreCase)) {
             if (catalog is null)
                 return SdkModelSwitchResult.Rejected(
-                    $"无法把模型切成 \"{DefaultModelSentinel}\"：引擎未提供模型目录（IModelCatalog），无从知道供应商 {vendor} 的默认模型。请显式传模型 id，或在 ~/.jcc/providers_llm/{vendor}/models.json 注册模型。");
+                    $"无法把模型切成 \"{DefaultModelSentinel}\"：引擎未提供模型目录（IModelCatalog），无从知道供应商 {vendor} 的默认模型。请显式传模型 id，或在 ~/.jcc/providers_llm/{vendor}/models.yml 注册模型。");
             var defaultModel = catalog.GetDefaultModelForProvider(vendor);
             if (string.IsNullOrWhiteSpace(defaultModel))
                 return SdkModelSwitchResult.Rejected($"供应商 {vendor} 没有配置默认模型；请显式传模型 id。");
@@ -88,7 +88,7 @@ public static class SdkModelSwitchApplier {
             // 目录缺失（精简启动）时不过滤：与 /model 的「切换原样透传」降级一致，
             // 否则 SDK 在无目录形态下连已能跑的模型都切不了。
             return SdkModelSwitchResult.Rejected(
-                $"模型 '{requested}' 未在供应商 {vendor} 的模型目录中注册（请求期会被 GRD016 拦下）。已注册：{DescribeModels(catalog.GetModelsForProvider(vendor))}。如需新增，写入 ~/.jcc/providers_llm/{vendor}/models.json 后重启。");
+                $"模型 '{requested}' 未在供应商 {vendor} 的模型目录中注册（请求期会被 GRD016 拦下）。已注册：{DescribeModels(catalog.GetModelsForProvider(vendor))}。如需新增，写入 ~/.jcc/providers_llm/{vendor}/models.yml 后重启。");
         }
 
         return ApplyResolved(resolved, catalog, fastMode, config, settings, vendor);

@@ -40,10 +40,13 @@ public static partial class ServiceRegistration {
             sp.GetService<IFileSystem>(),
             sp.GetService<ILogger<Core.Configuration.Providers.SettingsEndpointSource>>()));
         services.TryAddSingleton<IProviderDefinitionRegistry>(sp => {
-            // Hub 模式下客户端不需要供应商定义，注册空注册表避免读取 settings.json vendor 节点
+            // Hub 模式下不读 settings.yml 的 vendor 节点（ADR 0155 启动开销），但 /login /vendor 仍要供应商元数据，
+            // 所以给一份「仅内置预设」的注册表（ADR 0197）——空注册表会让 /login 在默认安装形态下直接拒绝写凭据。
             var config = sp.GetService<WorkflowConfig>();
             if (config is not null && string.Equals(config.Provider?.Vendor, "hub", StringComparison.OrdinalIgnoreCase)) {
-                return Core.Configuration.Providers.ProviderDefinitionRegistry.CreateEmpty();
+                return Core.Configuration.Providers.ProviderDefinitionRegistry.CreateBuiltInOnly(
+                    sp.GetRequiredService<IModelConfigLoader>(),
+                    sp.GetService<ILogger<Core.Configuration.Providers.ProviderDefinitionRegistry>>());
             }
             return Core.Configuration.Providers.ProviderDefinitionRegistry.Create(
                 sp.GetRequiredService<IModelConfigLoader>(),

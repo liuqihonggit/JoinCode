@@ -5,13 +5,15 @@ namespace Core.Configuration.Providers;
 /// Anthropic 兼容协议供应商 — 通用实现,任何供应商(含 DeepSeek)配 protocol:"anthropic" 即用此类
 /// 对齐 OpenAiCompatibleProviderDefinition 的通用化模式:供应商身份从 providerName 推导,不硬编码
 /// 协议固有:x-api-key 认证 + v1/messages 端点 + anthropic-version 头
-/// 配置大于代码:endpoint 从 settings.json 读取,非 Anthropic 供应商未配端点时抛异常避免静默错发
+/// 配置大于代码:endpoint 优先取 settings.yml 的 vendor.&lt;name&gt;.endpoint,其次取 vendor_inferences.yml 的内置预设(ADR 0197),
+/// 两者都没有且非 Anthropic 供应商时抛异常避免静默错发
 /// </summary>
 public sealed class AnthropicCompatibleProviderDefinition : IProviderDefinition {
     private readonly IModelConfigLoader _modelConfigLoader;
     private readonly string _providerName;
     private readonly string? _apiKeyEnvVar;
     private readonly string? _anthropicBeta;
+    private readonly string? _defaultEndpoint;
 
     /// <summary>
     /// Anthropic 协议默认 beta 特性串 — Anthropic 供应商未配置时回退使用,保持 prompt caching 等特性兼容
@@ -21,11 +23,17 @@ public sealed class AnthropicCompatibleProviderDefinition : IProviderDefinition 
     /// <summary>
     /// 构造 Anthropic 兼容协议供应商定义
     /// </summary>
-    public AnthropicCompatibleProviderDefinition(IModelConfigLoader modelConfigLoader, string providerName = VendorKindEnumConstants.Anthropic, string? apiKeyEnvVar = null, string? anthropicBeta = null) {
+    /// <param name="modelConfigLoader">模型配置加载器</param>
+    /// <param name="providerName">供应商标识（settings.yml vendor 键 / VendorKind 值）</param>
+    /// <param name="apiKeyEnvVar">API Key 环境变量名</param>
+    /// <param name="anthropicBeta">anthropic-beta 头值；缺省时 Anthropic 供应商回退默认特性串，其他供应商不发该头</param>
+    /// <param name="defaultEndpoint">内置预设端点（ADR 0197）— null 表示必须用户自行配置 endpoint。</param>
+    public AnthropicCompatibleProviderDefinition(IModelConfigLoader modelConfigLoader, string providerName = VendorKindEnumConstants.Anthropic, string? apiKeyEnvVar = null, string? anthropicBeta = null, string? defaultEndpoint = null) {
         _modelConfigLoader = modelConfigLoader;
         _providerName = providerName;
         _apiKeyEnvVar = apiKeyEnvVar;
         _anthropicBeta = ResolveAnthropicBeta(anthropicBeta);
+        _defaultEndpoint = defaultEndpoint;
     }
 
     /// <summary>
@@ -51,18 +59,19 @@ public sealed class AnthropicCompatibleProviderDefinition : IProviderDefinition 
     /// <inheritdoc />
     public string DefaultFastModelId => _modelConfigLoader.GetDefaultFastModelId(_providerName);
     /// <inheritdoc />
-    public string? DefaultEndpoint => null;
+    public string? DefaultEndpoint => _defaultEndpoint;
     /// <inheritdoc />
     public string? ApiKeyEnvironmentVariable => _apiKeyEnvVar ?? ProviderEnvVar.AnthropicApiKey.ToValue();
     /// <inheritdoc />
     public string? EndpointEnvironmentVariable => null;
 
     /// <summary>
-    /// 获取基础 URL — 优先从配置读取,Anthropic 供应商回退官方,其他供应商未配置时抛异常避免静默错发
+    /// 获取基础 URL — 用户配置 endpoint > 内置预设端点 > Anthropic 官方兜底,其他供应商未配置时抛异常避免静默错发
     /// </summary>
     public string GetBaseUrl(ProviderConfig config) {
-        if (!string.IsNullOrEmpty(config.Endpoint))
-            return config.Endpoint.TrimEnd('/') + "/";
+        var endpoint = !string.IsNullOrEmpty(config.Endpoint) ? config.Endpoint : _defaultEndpoint;
+        if (!string.IsNullOrEmpty(endpoint))
+            return endpoint.TrimEnd('/') + "/";
         if (string.Equals(_providerName, VendorKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase))
             return JccEndpoints.AnthropicApiBase;
         throw new InvalidOperationException(

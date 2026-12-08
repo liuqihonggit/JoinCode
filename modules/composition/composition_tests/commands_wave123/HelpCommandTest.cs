@@ -27,20 +27,20 @@ public sealed class HelpCommandTest {
             () => new HelpCommand().ExecuteAsync(CreateContext(new ChatCommandRegistry())));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().NotContain("/quit", "空注册表不应渲染任何命令");
+        output.Should().NotContain("/exit", "空注册表不应渲染任何命令");
     }
 
     [Fact]
     public async Task Execute_WithRegisteredCommands_RendersUsageAndDescription() {
         var registry = new ChatCommandRegistry();
-        registry.Register(new QuitCommand());
+        registry.Register(new ExitCommand());
         registry.Register(new VersionCommand());
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(
             () => new HelpCommand().ExecuteAsync(CreateContext(registry)));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("/quit", "应渲染命令 usage");
+        output.Should().Contain("/exit", "应渲染命令 usage");
         output.Should().Contain("退出程序", "应渲染命令描述");
         output.Should().Contain("/version");
         output.Should().Contain("显示版本信息");
@@ -49,10 +49,10 @@ public sealed class HelpCommandTest {
     [Fact]
     public async Task Execute_GroupsCommandsByCategoryWithSeparators() {
         var registry = new ChatCommandRegistry();
-        registry.Register(new QuitCommand());
+        registry.Register(new ExitCommand());
         registry.Register(new VersionCommand());
         // 分类由源码生成器在生产路径自动设置,测试手动补齐模拟真实注册形态
-        registry.SetCategory("quit", ChatCommandCategory.Session);
+        registry.SetCategory("exit", ChatCommandCategory.Session);
         registry.SetCategory("version", ChatCommandCategory.Info);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(
@@ -61,16 +61,16 @@ public sealed class HelpCommandTest {
         result.ShouldContinue.Should().BeTrue();
         // TabPanel 对多个分类顺序渲染,分类之间应有分隔线
         output.Should().Contain("─", "多分类应渲染 Tab 分隔线");
-        var quitIndex = output.IndexOf("/quit", StringComparison.Ordinal);
+        var exitIndex = output.IndexOf("/exit", StringComparison.Ordinal);
         var versionIndex = output.IndexOf("/version", StringComparison.Ordinal);
-        quitIndex.Should().BeGreaterThanOrEqualTo(0);
+        exitIndex.Should().BeGreaterThanOrEqualTo(0);
         versionIndex.Should().BeGreaterThanOrEqualTo(0);
     }
 
     [Fact]
     public async Task Execute_IgnoresArguments() {
         var registry = new ChatCommandRegistry();
-        registry.Register(new QuitCommand());
+        registry.Register(new ExitCommand());
         var services = CommandTestHarness.CreateServices(commandRegistry: registry);
         var context = CommandTestHarness.CreateContext(services, arguments: "anything");
 
@@ -78,7 +78,7 @@ public sealed class HelpCommandTest {
             () => new HelpCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("/quit", "/help 不消费参数,仍渲染全部命令");
+        output.Should().Contain("/exit", "/help 不消费参数,仍渲染全部命令");
     }
 
     [Fact]

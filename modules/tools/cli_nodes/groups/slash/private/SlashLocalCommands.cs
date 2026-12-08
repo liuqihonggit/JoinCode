@@ -1,5 +1,5 @@
-// slash 组本地实现 — 5 个纯文本/环境命令（version/color/env/help/heapdump）。
-// 其余 94 个依赖宿主会话上下文/TUI 回调/LLM 会话流/进程内长连接，转发 jcc slash_call。
+// slash 组本地实现 — 4 个纯文本/环境命令（version/env/help/heapdump）。
+// 其余 92 个依赖宿主会话上下文/TUI 回调/LLM 会话流/进程内长连接，转发 jcc slash_call。
 // caveat：env 读到的是独立 exe 自身环境（无宿主会话级变量）；heapdump 诊断的是独立 exe 自身进程——如实标注。
 
 
@@ -13,7 +13,6 @@ internal static class SlashLocalCommands {
     private static readonly FrozenDictionary<string, CliNodeHandler> Handlers =
         new Dictionary<string, CliNodeHandler>(StringComparer.Ordinal) {
             ["/version"] = VersionAsync,
-            ["/color"] = ColorAsync,
             ["/env"] = EnvAsync,
             ["/help"] = HelpAsync,
             ["/heapdump"] = HeapdumpAsync
@@ -29,29 +28,6 @@ internal static class SlashLocalCommands {
         Console.Out.WriteLine($"  运行时: {Environment.Version} (.NET {Environment.Version})");
         Console.Out.WriteLine($"  架构: {RuntimeInformation.ProcessArchitecture}");
         Console.Out.WriteLine($"  OS: {RuntimeInformation.OSDescription}");
-        return Task.FromResult(0);
-    }
-
-    private static Task<int> ColorAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
-        var action = (o.TryGetValue("action", out var a) ? a : "").Trim().ToLowerInvariant();
-        if (action.Length == 0 || action == "test") {
-            Console.Out.WriteLine("=== 终端颜色测试 ===\n");
-            Console.Out.WriteLine("基础颜色:");
-            Console.Out.WriteLine("  \x1b[32m绿色(成功)\x1b[0m  \x1b[31m红色(错误)\x1b[0m  \x1b[33m黄色(警告)\x1b[0m");
-            Console.Out.WriteLine("  \x1b[90m灰色(次要)\x1b[0m  \x1b[34m蓝色(主要)\x1b[0m  \x1b[36m青色(强调)\x1b[0m");
-            Console.Out.WriteLine();
-            Console.Out.WriteLine("ANSI 256色:");
-            for (var i = 0; i < 16; i++) Console.Out.Write($"\x1b[38;5;{i}m{i:D2}\x1b[0m ");
-            Console.Out.WriteLine();
-            Console.Out.WriteLine("样式:");
-            Console.Out.WriteLine("  \x1b[1m粗体\x1b[0m  \x1b[3m斜体\x1b[0m  \x1b[4m下划线\x1b[0m");
-        } else if (action is "reset" or "default") {
-            Console.Out.WriteLine("颜色已重置为默认");
-        } else {
-            Console.Out.WriteLine($"颜色主题: {action}");
-            Console.Out.WriteLine("使用 /color test 测试终端颜色支持");
-            Console.Out.WriteLine("使用 /color reset 重置为默认");
-        }
         return Task.FromResult(0);
     }
 
@@ -72,9 +48,9 @@ internal static class SlashLocalCommands {
         Console.Out.WriteLine();
         Console.Out.WriteLine("用法: jcc tool call slash <命令> [参数...]");
         Console.Out.WriteLine();
-        Console.Out.WriteLine("本地实现: version, color, env, help, heapdump");
+        Console.Out.WriteLine("本地实现: version, env, help, heapdump");
         Console.Out.WriteLine("其余命令依赖宿主会话上下文，由 jcc slash_call 执行。");
-        Console.Out.WriteLine("用 jcc tool tree 查看全部 99 个斜杠命令。");
+        Console.Out.WriteLine("用 jcc tool tree 查看全部 96 个斜杠命令。");
         return Task.FromResult(0);
     }
 

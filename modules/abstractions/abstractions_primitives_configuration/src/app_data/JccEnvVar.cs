@@ -73,7 +73,6 @@ public enum JccEnvVar {
     [EnumValue("JCC_LANGUAGE")]
     [SubCommandInfo("界面语言 (zh/en)", "运行时配置")]
     Language,
-    [EnumValue("JCC_STATUS_LINE_COMMAND")] StatusLineCommand,
     [EnumValue("JCC_REPL_MODE")] ReplMode,
     [EnumValue("JCC_REMOTE_MEMORY_DIR")] RemoteMemoryDir,
     [EnumValue("JCCSHARPTUI_AZURE_CLIENT_ID")] AzureClientId,
@@ -100,16 +99,10 @@ public enum JccEnvVar {
     [EnumValue("JCC_TEAM_ID")] TeamId,
     [EnumValue("JCC_TEAM_NAME")] TeamName,
     [EnumValue("JCC_TEAMMATE_ID")] TeammateId,
-    [EnumValue("JCC_TEAMMATE_NAME")] TeammateName,
     [EnumValue("JCC_TEAMMATE_ROLE")] TeammateRole,
-    [EnumValue("JCC_TEAMMATE_COLOR")] TeammateColor,
-    [EnumValue("JCC_TEAMMATE_IN_PROCESS")] TeammateInProcess,
     [EnumValue("JCC_COORDINATOR_ID")] CoordinatorId,
     [EnumValue("JCC_LEAD_AGENT_ID")] LeadAgentId,
     [EnumValue("JCC_TEAM_ALLOWED_PATHS")] TeamAllowedPaths,
-    [EnumValue("JCC_PLAN_MODE_REQUIRED")] PlanModeRequired,
-    [EnumValue("JCC_PARENT_SESSION_ID")] ParentSessionId,
-
     // 新增: Brief 模式环境变量绕过（对齐 TS CLAUDE_CODE_BRIEF）
     [EnumValue("JCC_BRIEF")] Brief,
 
@@ -165,11 +158,6 @@ public enum JccEnvVar {
     [EnumValue("JCC_TASK_SERVICE_MODE")] TaskServiceMode,
 
     /// <summary>
-    /// 状态服务模式 — File（默认，SQLite持久化）/ InMemory（纯内存0磁盘IO，调试/E2E测试用）
-    /// </summary>
-    [EnumValue("JCC_STATE_MODE")] StateMode,
-
-    /// <summary>
     /// 进程服务模式 — Physical（默认，真实进程）/ NoOp（跳过所有进程操作，调试/E2E测试用）
     /// </summary>
     [EnumValue("JCC_PROCESS_MODE")] ProcessMode,
@@ -218,9 +206,6 @@ public enum JccEnvVar {
     [EnumValue("JCC_DEBUGLOG")]
     [SubCommandInfo("启用调试日志输出 (1/true/yes)", "调试/诊断")]
     DebugLog,
-    [EnumValue("JCC_DEBUG_MODULES")]
-    [SubCommandInfo("调试模块过滤", "调试/诊断")]
-    DebugModules,
     [EnumValue("JCC_DI_TRACE")] DiTrace,
     [EnumValue("JCC_DUMP_MESSAGES")] DumpMessages,
     [EnumValue("JCC_LOG_LEVEL")]

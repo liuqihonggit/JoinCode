@@ -107,11 +107,6 @@ public sealed class ChatCommandBasicCoverageTests : CoverageTestBase {
     }
 
     [Fact]
-    public async Task BranchCommand_ShouldListBranches() {
-        await RunScriptAsync(ChatCommandConversationScripts.BranchCommand).ConfigureAwait(true);
-    }
-
-    [Fact]
     public async Task RenameCommand_ShouldRenameSession() {
         await RunScriptAsync(ChatCommandConversationScripts.RenameCommand).ConfigureAwait(true);
     }
@@ -119,11 +114,6 @@ public sealed class ChatCommandBasicCoverageTests : CoverageTestBase {
     [Fact]
     public async Task BriefCommand_ShouldToggleBriefMode() {
         await RunScriptAsync(ChatCommandConversationScripts.BriefCommand).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task QuitCommand_ShouldExit() {
-        await RunScriptAsync(ChatCommandConversationScripts.QuitCommand).ConfigureAwait(true);
     }
 
     // ============================================================

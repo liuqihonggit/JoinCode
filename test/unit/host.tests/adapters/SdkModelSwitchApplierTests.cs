@@ -54,7 +54,7 @@ public sealed class SdkModelSwitchApplierTests {
         result.Error.Should().Contain("gpt-9-typo");
         result.Error.Should().Contain("GRD016", "要说清为什么不能等到请求期");
         result.Error.Should().Contain("gpt-4o", "错误信息要带已注册清单");
-        result.Error.Should().Contain("models.json", "要告诉用户怎么把模型加进来");
+        result.Error.Should().Contain("models.yml", "要告诉用户怎么把模型加进来");
         fixture.Applied.Should().BeEmpty("校验没过就不许写回");
     }
 

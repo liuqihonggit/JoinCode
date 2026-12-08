@@ -6,8 +6,8 @@ namespace JoinCode.CliNode.Slash;
 /// <summary>
 /// 斜杠命令独立 CLI.exe — ADR 0157「mcp 和斜杠命令都拆成 exe」。
 /// <para>-h 文本来自现有 [ChatCommand] / [ChatCommandArg] 特性（编译期内嵌），本文件不重复维护任何说明。</para>
-/// <para>5 个纯文本命令（version/color/env/help/heapdump）在 exe 内本地实现；
-/// 其余 94 个依赖会话状态（聊天上下文 / 服务容器 / TUI 回调 / LLM 会话流），转发宿主 <c>jcc slash_call</c>。</para>
+/// <para>4 个纯文本命令（version/env/help/heapdump）在 exe 内本地实现；
+/// 其余 92 个依赖会话状态（聊天上下文 / 服务容器 / TUI 回调 / LLM 会话流），转发宿主 <c>jcc slash_call</c>。</para>
 /// <para>入口行为（索引渲染 / 参数解析 / 转发 / 退出码）统一在 <see cref="CliNodeRunner"/>，
 /// 本文件只声明两组差异：转发动词是 <c>slash_call</c>，命令名需要还原 Git Bash 的路径展开。</para>
 /// </summary>

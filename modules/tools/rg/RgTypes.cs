@@ -64,3 +64,8 @@ internal sealed record RgOutcome(
     public static RgOutcome Failure(string error)
         => new(Array.Empty<RgFileResult>(), 0, null, null, false, error);
 }
+
+internal sealed record RgOptions(
+    RgSearchSpec Search,
+    RgOutputSpec Output,
+    bool StdinPathInferred = false);

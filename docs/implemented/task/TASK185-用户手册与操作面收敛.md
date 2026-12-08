@@ -151,6 +151,8 @@ PROBE body={"status":"ok","agents":0,"providers":1} | catalog=test-provider
 | `docs/reference/env-vars.md` 读取点路径与 main 类型拆分批次（#906~#915）后的真实文件名不一致 | 参考页生成于拆分合并进基线之前，分支变基后未重生成 | 重跑生成器 | `--check` → `[OK] 参考页与源码一致` |
 | `docs/reference/cli-flags.md` 生成文案依赖本机 `artifacts/`（`CliArgParser.g.cs` 存在与否改变页首文案）——CI `gate` job 是干净检出，`--check` 必红 | `render_flags` 把 `parser` 存在性写进页面文案 | 页面文案改为与环境无关；交叉核对结果只打 stdout，漂移清单仍写文末（漂移=真问题，CI 红灯即要求收敛） | 模拟 CI（`parser=None`）渲染四页与提交物逐字节比对：全部 `MATCH` |
 | `OpenAiCompatibleProviderDefinition.ResolveApiKeyFromEnv` 显式 `apiKeyEnvVar` 缺失时回退 `OPENAI_API_KEY`，与 README「无跨供应商兜底」矛盾，且与 Anthropic 兼容定义「显式指定不回退」语义漂移 | 历史实现（main 已存在） | 显式声明 envVar 就只认它；仅未声明 envVar 的自定义端点保留 OPENAI 兜底 | 新增回归锁 `DeepSeek_ResolveApiKeyFromEnv_WithOnlyOpenAiKey_ShouldNotFallBack`；guard 配置测试 1524/1524 |
+| 删命令后生成物未跟上：`resources/tools/cli_groups.yaml` 仍是 99/5（真实 96/4），`policy_trust.yaml` 的 slash 哈希还是旧策略文件；`base` profile 静态解析 638 ≠ 真机 635；broker 信任校验单测红 | 删 `/quit` `/branch` `/color` 时只重生成了 help.txt/node.yaml，漏了组索引与信任哈希 | 重跑 `migrate_mcp_tools_to_cli_nodes.py --index-only` + `Generate-CliToolPolicies.py --trust-only` | `Verify-ToolGroupNodes.py --live` → 4 个 profile 全部 `[OK]`（base 13 组/635）；`Verify-ToolNodes.ps1 -DeclarationsOnly` → slash 96/4；`jcc-tool-slash --list-local` → local_count=4；`CliToolPolicyTrustTests` 5/5 |
+| host.tests 还有一份 `ThemeCommandTests.Aliases_Should_Be_Empty` 未随 `/color` 别名更新 | 别名改动只更新了 composition 侧同名测试 | 断言改为 `["color"]` | `ThemeCommandTests` 7/7 |
 | 遗留：`PolicyIndex` 注释示例引用已删命令 `/color`；E2E 脚本 3 处连续空行 | 命令收敛的清理遗漏 | 示例改 `/theme`、空行收敛 | 全仓编译（`Build-AllDomains.ps1`）全部通过 |
 
 ## 后续（仍不做，已留证据）

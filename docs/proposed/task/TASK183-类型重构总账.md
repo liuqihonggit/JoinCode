@@ -1,6 +1,6 @@
 # TASK183 类型重构总账（超长类型 / 重合类型 / 配置融合）
 
-- 状态：批次一 11 项（PR #907 已合并）+ 批次二 10 项（DshRpcDispatcher 全量拆分 7 组、VimEngine/GoalEngine/PluginManager/AnthropicQueryService 文件拆分，待 PR 验收）
+- 状态：批次一 11 项（PR #907）+ 批次二 10 项（PR #908）+ 批次三 4 项（PR #909）已合并；批次四 4 项（DshWebHost/PlanModeManager/AgentHubServer/SandboxManager）待 PR 验收
 - 日期：2026-12-08
 - 目标：按「先列表 → 重要性排序 → 逐个重构 → 每个 commit → 累计 >10 个提 PR 验收」推进存量类型治理。
 - 盘点口径：
@@ -18,7 +18,7 @@
 | 重合类型融合 | P0-3 共享 `ToolFilter` | `CommandLineOptions`/`SubAgentOptions` | ✅ | ✅ Host.Tests 39 + Agents.Tests 15 |
 | 配置融合 | P0-1 `OutputMode`、P0-2 `SkipFlags`、P0-4 提示词三组子配置 | 解析器/提供者/测试 | ✅ | ✅ 真机 CLI 输出/启动验证 |
 | 每完成一个 commit | §3 记录 Commit 列 | git 历史 | ✅ 11 个独立重构 commit | ✅ `git log origin/main..HEAD` 可查 |
-| 累计 >10 个提 PR 验收 | §3 完成后统一提 PR | PR 描述附本表 | ✅ 21 项（批次一 11 + 批次二 10） | ✅ 批次一 PR #907（已合并）；批次二待 PR |
+| 累计 >10 个提 PR 验收 | §3 完成后统一提 PR | PR 描述附本表 | ✅ 25 项（批次一 11 + 批次二 10 + 批次三 4） | ✅ PR #907/#908/#909 已合并；批次四 4 项待 PR |
 
 ## 2. 候选清单与排序
 
@@ -117,6 +117,18 @@
 | B3-2 | ServiceRegistrationGenerator 职责拆分 | 完成：1505→117 行，拆出 4 个 partial（RegistrationModel 766 行 / CodeEmitter 384 / CycleDetection 156 / Diagnostics 96） | 生成器工程编译 0 警告；CLI `--no-incremental` 全量重建成功（生成器重跑）；生成产物 `GeneratedServiceRegistration.g.cs` 45 处 services.Add 正常；真机 `--version` / `-p hi` 401 基线 | 446ad0d61 |
 | B3-3 | GitHubApiClient 职责拆分 | 完成：988→147 行，拆出 4 个 partial（LogStreams 410 行 / HttpHelpers 226 / Transfers 125 / Auth 95），与既有 PortCheck 并列 | GitHubClient.Tests 54/54；真机 `jcc gh api repos/octocat/Hello-World` 真实返回（Auth Credential Manager 路径）、`jcc gh run view 47950881381 --log` 分片下载+zip 解析 10.3s 正常 | a28b0fffc |
 | B3-4 | JccChatSession 职责拆分 | 完成：939→379 行，拆出 2 个 partial（BackgroundTasks 330 行：后台任务/子代理/工具权限；Settings 239 行：主题事件 + 模型/供应商/参数） | NativeGui.Host 编译 0 警告；Host.Tests 66/66、Core.Tests 435/435；真机 NativeGui.Host 存活 8s（exit 124，会话初始化正常） | 本提交 |
+
+### 批次四执行记录（2026-12-08，基于 main #909 rebase 后的独有项）
+
+| # | 项 | 结果 | 验证 | Commit |
+|---|---|---|---|---|
+| B4-1 | DshWebHost 文件拆分 | 完成：WebSocket 流 518 行、静态文件服务 108 行拆为 partial；主文件 1087→460 行 | NativeGui.Core.Tests 435/435；编译 0 警告 | 9c599d318 |
+| B4-2 | PlanModeManager 文件拆分 | 完成：进入/退出+审批组 291 行、步骤操作组 526 行拆为 partial；主文件 1001→184 行 | Brain.Other.Tests PlanMode 65/65；编译 0 警告 | 3ba022282 |
+| B4-3 | AgentHubServer 文件拆分 | 完成：模型目录组 154 行、请求处理组 324 行拆为 partial；主文件 880→402 行 | Hub 编译 0 警告 | a8b510f3b |
+| B4-4 | SandboxManager 文件拆分 | 完成：沙箱执行组 311 行拆为 partial；主文件 841→530 行 | Guard.Sandbox 编译 0 警告 | 75c0e371d |
+
+> 说明：批次三（PR #909）已覆盖 QueryEngine / ServiceRegistrationGenerator / GitHubApiClient / JccChatSession；本分支原同名的 3 项拆分已放弃，仅保留上述 4 个 main 未覆盖的类型。
+
 
 > 说明：执行中如某项拆分经评估收益/风险不匹配，记录原因并顺延，不虚假标记完成。
 

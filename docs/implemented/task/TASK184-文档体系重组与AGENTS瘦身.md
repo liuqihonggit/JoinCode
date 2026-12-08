@@ -53,9 +53,11 @@
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---------|--------|--------|--------|
 | docs/README.md 阅读协议 + 目录地图 + 场景索引 + 落点规则 + 编号登记 | AGENTS.md §0 首部指令、全部 AI 会话入口 | ✅ | ✅（verify_docs_nav.py PASS：主题计数与实测一致、AGENTS/README 本地链接 0 缺失） |
-| ADR 状态与目录规范化（状态归位/降级/归档/编号登记） | docs 全站导航、后续 ADR 新增 | ✅ | ✅（全量扫描：implemented 173 个全 accepted、archived 13 个全 superseded、proposed 15 个全 proposed，0 例外） |
-| AGENTS.md 瘦身（672 → 174 行） | 全部 AI 会话入口 | ✅ | ✅（旧规则落点映射见 §6，安全铁律逐条保留） |
-| ADR 0193（文档治理）/0194（只守关键点）/0195（工具回退链） | README、AGENTS.md §0/§3.2/§4.2 | ✅ | ✅（三个 ADR 已转 accepted 并归位 implemented/adr） |
+| ADR 状态与目录规范化（状态归位/降级/归档/编号登记） | docs 全站导航、后续 ADR 新增 | ✅ | ✅（全量扫描：implemented 177 个全 accepted、archived 13 个全 superseded、proposed 14 个全 proposed，0 例外） |
+| AGENTS.md 瘦身（672 → 174 行） | 全部 AI 会话入口 | ✅ | ✅（旧规则落点映射见 §6.2，安全铁律逐条保留） |
+| ADR 0193（文档治理）/0194（只守关键点）/0195（工具回退链）/0196（安全 fail-closed） | README、AGENTS.md §0/§3.2/§4.2、SSRF/拦截器代码注释 | ✅ | ✅（四个 ADR 已转 accepted 并归位 implemented/adr） |
+| 全站历史坏链清理（677 → 0） | 156 个文件导航头、跨目录相对引用、死链降级 | ✅ | ✅（audit_links.py broken 0，见 §6.4） |
+| 代码内 ADR 编号引用核对（1127 处 / 81 个编号） | modules/ test/ build/ .github/ 全部代码注释与脚本 | ✅ | ✅（缺失编号 0、死端引用 0；受影响 7 工程 Debug 编译全绿，见 §6.5/§6.6） |
 
 ## 6. 执行记录
 

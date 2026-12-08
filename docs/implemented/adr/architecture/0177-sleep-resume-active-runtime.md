@@ -4,7 +4,7 @@
 - 日期: 2026-12-02
 - 决策者: 用户（口径：睡眠不消费运行预算；唤醒后由发起任务的 AI 决策是否终止；用户必须看得见"AI 已知情"；用户必须能在前台掐死后台任务）
 - 上游: [DSG054 §9「万物皆后台」](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md)
-- 关联: [ADR 0171](0171-background-event-wakeup-to-host.md)（唤醒投递）、[ADR 0172](0172-execution-ownership-background.md)（执行权归后台）、[ADR 0173](0173-tool-execution-semantics-registry.md)（工具执行语义）
+- 关联: [ADR 0171](../../../proposed/adr/architecture/0171-background-event-wakeup-to-host.md)（唤醒投递）、[ADR 0172](0172-execution-ownership-background.md)（执行权归后台）、[ADR 0173](../component_strategy/0173-tool-execution-semantics-registry.md)（工具执行语义）
 - 影响面: `SessionToolMap` / `ToolLifecycleInfo` / `ToolTimeoutInfo`、`SystemActuatorCommandContext`、`AbsoluteTimeoutMiddleware`、`AgentServiceImpl.SubAgentExpiry`、`ShellToolHandlers` 展示、native_tui `IAgentWakeTarget`、后台任务统一停止入口
 
 ## 0. 问题：睡眠被当成"运行"

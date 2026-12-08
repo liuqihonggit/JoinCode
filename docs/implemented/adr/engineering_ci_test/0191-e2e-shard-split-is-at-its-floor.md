@@ -1,7 +1,6 @@
 # 0191. E2E 分片已贴着下限，剩下的墙钟瓶颈在「默认分支不写缓存」
 
-> 📍 **导航**: [docs/](../../README.md) › [proposed/adr/](../README.md) › [engineering_ci_test/](README.md)
-> 🔗 **上游索引**: `AGENTS.md` CI 流水线铁律 8
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > ⚠️ **实施状态**：缓存预热工作流已提交（`ci-cache-warm.yml`），分片数**不动**
 
 - 状态：accepted（2026-12-08 文档治理核对：缓存预热工作流已上线，分片数不动）

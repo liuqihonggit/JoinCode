@@ -3,7 +3,7 @@
 - 状态: accepted（2026-11-25 决策并实现）
 - 日期: 2026-11-25
 - 决策者: 用户（选择「出 ADR + 红测试后落地」）
-- 关联: [ADR 0165](0165-everything-is-background-query-identity.md) · [ADR 0166](0166-streaming-transcript-persistence.md) · [DSG054 §9.3](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md)
+- 关联: [ADR 0165](0165-everything-is-background-query-identity.md) · [ADR 0166](../persistence_actor/0166-streaming-transcript-persistence.md) · [DSG054 §9.3](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md)
 - 影响面: `ChatQueryScope`、`IChatContextManager`/`ChatContextManager`、`ISessionStore`/`SessionStore`、`ContextFoldService`、`ContextPersistenceService`、`RewindService`、`ChatService`、`EngineSession`、`EngineTurnClient`（新会话启动器）、`ClearCommand`
 
 ## 背景

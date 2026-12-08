@@ -6,7 +6,7 @@ updated: 2026-12-07
 -->
 
 
-> ADR: [0134](../implemented/adr/engineering_ci_test/0134-layered-ci-nuget-decouple-incremental.md) — 分层 CI + NuGet 包解耦 + 增量检测
+> ADR: [0134](../../implemented/adr/engineering_ci_test/0134-layered-ci-nuget-decouple-incremental.md) — 分层 CI + NuGet 包解耦 + 增量检测
 > 状态：进行中（消费者链已改包引用并全绿；分层改按「组件」粒度落地，见 ADR 0187）
 
 ## 任务列表

@@ -3,7 +3,7 @@
 - 状态：accepted（2026-12-08 落地，验收见 TASK184）
 - 日期：2026-12-08
 - 决策者：项目负责人（AGENTS.md 现行规则"测试：只守关键点（取代原 TDD 铁律）"的 ADR 化）
-- 取代：[0006 双层 TDD](../../archived/adr/architecture/0006-tdd-double-layer.md)
+- 取代：[0006 双层 TDD](../../../archived/adr/architecture/0006-tdd-double-layer.md)
 - 关联：[0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)（真机验收）、[0185](../engineering_ci_test/0185-defense-in-depth-acceptance-method.md)（纵深防御验收）、[0186](../engineering_ci_test/0186-dev-loop-startup-budget.md)（启动预算）
 
 ## 1. 背景

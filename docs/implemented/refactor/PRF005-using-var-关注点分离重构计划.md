@@ -1,7 +1,6 @@
 # 关注点分离重构计划(制造 Dispose + using 封装)
 
-> 📍 **导航**: [docs/](../../README.md) › [plan/](../README.md) › [refactor/](README.md) | **前置**: [adr/](../../adr/README.md) + [design/](../../design/README.md)
-> 🔗 **上游索引**: [plan/README.md](../README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 ## 背景(用户原话澄清)
 

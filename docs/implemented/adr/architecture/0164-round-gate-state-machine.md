@@ -3,7 +3,7 @@
 - 状态：accepted（已实现 TASK132，含真机 exe 验收 2026-11-24）
 - 日期：2026-11-24
 - 决策者：项目架构组
-- 替代：[0159](0159-round-gate-turn-termination.md) 的 5 选项集与收尾裁决（0159 的"收尾点强制 / 规则单源 / 作用域"结论继续有效，状态已置 superseded by 本文）
+- 替代：[0159](../../../archived/adr/architecture/0159-round-gate-turn-termination.md) 的 5 选项集与收尾裁决（0159 的"收尾点强制 / 规则单源 / 作用域"结论继续有效，状态已置 superseded by 本文）
 - 不做兼容：旧编号语义（3 规划任务 / 4 验收 / 5 结束）与旧文字别名一律删除，只认 0~11 编号与 `[EnumValue]` 规范值
 
 ## 背景
@@ -74,5 +74,5 @@ ADR 0159 的闸门只有 5 个选项（1 直接继续 / 2 TODO 继续 / 3 规划
 ## 关联
 
 - 任务文档：`docs/proposed/task/TASK132-轮次闸门状态机补全.md`、`docs/proposed/task/TASK133-闸门失败放弃与完成交付PR.md`
-- 前序 ADR：[0159](0159-round-gate-turn-termination.md)
+- 前序 ADR：[0159](../../../archived/adr/architecture/0159-round-gate-turn-termination.md)
 - 手动验收：[ADR 0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)

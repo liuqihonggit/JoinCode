@@ -1,6 +1,6 @@
 # TASK082: 去生成器 + YAML 基础工具 + 全量独立 CLI.exe + CLI 搜索下钻
 
-> 📍 状态: **completed**（2026-11-17 验收通过，PR #682）｜ 创建: 2026-11-15 ｜ 关联: [ADR 0157 v3](../adr/cli_jcc/0157-tool-exposure-data-driven-node-cli.md)、[DSG048](../../proposed/design/DSG048-node-plugin-inheritance-architecture.md)、ADR 0149
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 2026-11-15 后续指令（v3，取代 v2 的「540 个独立 exe + 描述搬到新 YAML」）: ① 大部分 mcp 特性不需要改 ② 按每个分组单独一个 CLI.exe，bash 可调用 ③ 复用现有 mcp 说明制造 -h
 > 更早四点指令: ① 扔掉工具源码生成器 ② yml 注册基础工具 ③ 其余转独立 CLI.exe 各自 -h ④ MCP 分组是错误层、CLI 搜索下钻才正确
 

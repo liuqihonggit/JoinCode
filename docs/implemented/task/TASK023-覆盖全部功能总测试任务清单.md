@@ -67,11 +67,11 @@
 > 真机核心链路验证：`jcc mcp_schema read --json` 返回 4 properties + 1 required，全参数填充可拿到真实 schema。
 > 本机 PS5.1 无 `ForEach-Object -Parallel`，全量并发由 CI(pwsh/PS7) 承担，本机以逐命令代表验证（非缺陷，是环境差异）。
 
-> 📍 **导航**: [docs/](../README.md) › [task/](README.md) | **前置**: [plan/](../plan/README.md)
-> 🔗 **上游索引**: [task/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 **导航**: [docs/](../../README.md) › [task/](../../README.md) | **前置**: [plan/](../../README.md)
+> 🔗 **上游索引**: [task/README.md](../../README.md) — 修改本文档后须同步更新此索引
 
-> 关联: [启动参数完全重构任务清单](启动参数完全重构任务清单.md) (阶段6.1 仅补 21 命令,76 命令待补)
-> ADR: [0069](../implemented/adr/cli_jcc/0069-cli-args-full-refactor.md) (slash_call/mcp_call 元命令)、[0083](../implemented/adr/engineering_ci_test/0083-e2e-script-mode-spec.md) (E2E 脚本模式)
+> 关联: [启动参数完全重构任务清单](../../../modules/apps/docs/task/TASK017-启动参数完全重构任务清单.md) (阶段6.1 仅补 21 命令,76 命令待补)
+> ADR: [0069](../adr/cli_jcc/0069-cli-args-full-refactor.md) (slash_call/mcp_call 元命令)、[0083](../adr/engineering_ci_test/0083-e2e-script-mode-spec.md) (E2E 脚本模式)
 > 渐进式执行: 每步编译+测试+提交
 
 ## 任务目标

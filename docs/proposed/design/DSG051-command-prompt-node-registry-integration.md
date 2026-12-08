@@ -1,6 +1,6 @@
 # DSG051: command-dispatch / prompt-assembly 纳入 NodeRegistry 统一管理
 
-> 📍 **导航**: [docs/](../README.md) › [design/](README.md) | **前置**: [DSG048](DSG048-node-plugin-inheritance-architecture.md)
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 状态: proposed
 > 创建: 2026-11-14
 > 关联: [DSG048](DSG048-node-plugin-inheritance-architecture.md), [DSG049](DSG049-runtime-profile-switching.md)

@@ -1,7 +1,6 @@
 # ADR 0138: GUI 渲染路线采用 WebView2 + 自研 Web UI（B2）
 
-> 📍 **导航**: [docs/](../../../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: accepted（spike S1/S2 实测通过，2026-10-17；证据见 [TASK054](../../../../modules/apps/docs/task/TASK054-WebView2自研WebUI-spike任务清单.md)）
 > 创建: 2026-10-17

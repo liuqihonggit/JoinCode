@@ -51,7 +51,7 @@ updated: 2026-12-06
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---------|--------|--------|--------|
-| `McpHttpServer`/`McpTcpServer` token 校验（401 拒绝 + 引导文案） | `McpCommand.cs` serve 启动处生成并打印 `Mcp-Token`；`McpServeCommand`/`McpServeArg`/`JccCliArg` 新增 `--token`；`ApiKeyRedLine` 白名单放行 | ✅ [ADR 0138](../../implemented/adr/security_concurrency/0138-mcp-serve-auth-token.md) | ✅ [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md) exe 冒烟：无 token → 401；错 token → 401；对 token initialize → 200 |
+| `McpHttpServer`/`McpTcpServer` token 校验（401 拒绝 + 引导文案） | `McpCommand.cs` serve 启动处生成并打印 `Mcp-Token`；`McpServeCommand`/`McpServeArg`/`JccCliArg` 新增 `--token`；`ApiKeyRedLine` 白名单放行 | ✅ [ADR 0138](../../implemented/adr/security_concurrency/0138-mcp-serve-auth-token.md) | ✅ [ADR 0080](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) exe 冒烟：无 token → 401；错 token → 401；对 token initialize → 200 |
 | serve 路径权限管道接入 | `JccMcpServer.HandleCallToolAsync` → `IToolExecutionGateway`（PermissionAwareToolExecutor） | ✅ [ADR 0138](../../implemented/adr/security_concurrency/0138-mcp-serve-auth-token.md) | ✅ exe 冒烟：`bash` 被拒（用户拒绝工具执行）；单测 `JccMcpServerGatewayTests` |
 | file 写路径 cwd 边界校验 | 权限管道第 4/8 层收窄短路 + 第 9 层 PathPermission 生效（`AutoClassifierMiddleware`/`ToolListPermissionMiddleware`/`PathPermissionMiddleware`） | ✅ [ADR 0139](../../implemented/adr/security_concurrency/0139-permission-pipeline-path-boundary-shortcircuit.md) | ✅ exe 冒烟：`write C:\Users\Public` 越界 → 拒绝且文件不存在；`write` cwd 内 → 成功；`read` 越界不存在 → 报错 |
 

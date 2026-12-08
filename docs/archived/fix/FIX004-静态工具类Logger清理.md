@@ -1,7 +1,6 @@
 # 静态工具类 Trace.WriteLine → ILogger 清理任务
 
-> 📍 **导航**: [docs/](../README.md) › [fix/](README.md) | **前置**: [adr/](../adr/README.md)
-> 🔗 **上游索引**: [fix/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 创建时间: 2026-08-06
 > 前置: rebase main + 合并 w2 分支完成，工作区干净

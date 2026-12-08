@@ -1,7 +1,6 @@
 # 0012. robocopy /MIR 与 /PURGE 红色命令拦截
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-13
@@ -14,7 +13,7 @@
 
 ### 发现的安全缺口
 
-JoinCode 的命令拦截系统（ADR [0047](0047-unified-danger-level-classification.md) 5 级分级 + ADR [0039](0039-command-interception-state-machine.md) 守卫链）已拦截：
+JoinCode 的命令拦截系统（ADR [0047](../security_concurrency/0047-unified-danger-level-classification.md) 5 级分级 + ADR [0039](../state_machine_serialization/0039-command-interception-state-machine.md) 守卫链）已拦截：
 - `cmd del` + `\\?\` 长路径前缀（工具安全策略层）
 - `rm -rf`、`format c:`、`dd of=/dev/`、`diskpart clean` 等破坏性组合（`DangerousCommandCatalog.Combinations`）
 
@@ -289,7 +288,7 @@ new("del",         "\\?\\", CommandDangerLevel.Dangerous, "长路径前缀+del�
 | 8 | `core/safety/Guard/src/Security/PathConstraintValidator.cs` | 修复缺口 | `ValidateOutputRedirections` 中 `NUL` 白名单放行改为需二次确认（与 `NullRedirectTwoPhaseGuard` 联动） |
 | 9 | `core/safety/Guard/src/Hooks/Execution/Interception/Guards/` 的 DI 注册 | 自动 | `[Register(typeof(ICommandGuard))]` 标注，源码生成器自动收集 |
 
-> 注：本 ADR 仅设计方案，不修改代码。实现时需按 ADR [0081](0081-seven-layer-build-strategy.md) 七层编译顺序，在 `core/safety/Guard` 层内完成编译验证。
+> 注：本 ADR 仅设计方案，不修改代码。实现时需按 ADR 0081（历史文档，已不存在于仓库） 七层编译顺序，在 `core/safety/Guard` 层内完成编译验证。
 
 ## 替代方案
 
@@ -319,7 +318,7 @@ new("del",         "\\?\\", CommandDangerLevel.Dangerous, "长路径前缀+del�
 
 - ✅ 默认拦截所有 `/MIR`/`/PURGE`，零误判风险
 - ✅ 保留名清理场景可用（本 ADR 的起因场景）
-- ✅ 复用现有守卫链架构（ADR [0039](0039-command-interception-state-machine.md)），无新机制
+- ✅ 复用现有守卫链架构（ADR [0039](../state_machine_serialization/0039-command-interception-state-machine.md)），无新机制
 - ❌ 多一个守卫类，增加维护成本
 - ❌ 放行条件判断较复杂（需检查源目录是否空、目标是否含保留名文件）
 
@@ -359,7 +358,7 @@ new("del",         "\\?\\", CommandDangerLevel.Dangerous, "长路径前缀+del�
 3. **堵住根因**：`> <保留设备名>` 重定向二次确认，从源头防止 `nul`/`con`/`prn` 等保留名文件被意外创建
 4. **保留名文件清理仍可用**：通过白名单守卫，`nul`/`con` 等保留名文件清理场景不受影响
 5. **审计可追溯**：`Combinations` 表中记录了危险组合的描述，拦截日志可输出中文说明
-6. **复用现有架构**：不引入新机制，完全在 ADR [0047](0047-unified-danger-level-classification.md) 5 级分级 + ADR [0039](0039-command-interception-state-machine.md) 守卫链框架内
+6. **复用现有架构**：不引入新机制，完全在 ADR [0047](../security_concurrency/0047-unified-danger-level-classification.md) 5 级分级 + ADR [0039](../state_machine_serialization/0039-command-interception-state-machine.md) 守卫链框架内
 
 ### 负面
 
@@ -413,11 +412,11 @@ new("del",         "\\?\\", CommandDangerLevel.Dangerous, "长路径前缀+del�
 
 ## 关联
 
-- ADR [0047](0047-unified-danger-level-classification.md) — 统一危险指令分级系统（5 级分级）
-- ADR [0039](0039-command-interception-state-machine.md) — 命令拦截全状态机 + 守卫链
-- ADR [0034](0034-command-interception-layered.md) — 命令拦截分层 Guard+Interceptor+Dispatcher（已 superseded）
-- ADR [0081](0081-seven-layer-build-strategy.md) — 七层编译顺序
-- ADR [0084](0084-platform-windows-env-rules.md) — 平台专属操作禁令（PowerShell/路径格式）
+- ADR [0047](../security_concurrency/0047-unified-danger-level-classification.md) — 统一危险指令分级系统（5 级分级）
+- ADR [0039](../state_machine_serialization/0039-command-interception-state-machine.md) — 命令拦截全状态机 + 守卫链
+- ADR [0034](../../../archived/adr/platform_transport/0034-command-interception-layered.md) — 命令拦截分层 Guard+Interceptor+Dispatcher（已 superseded）
+- ADR 0081（历史文档，已不存在于仓库） — 七层编译顺序
+- ADR [0084](../platform_transport/0084-platform-windows-env-rules.md) — 平台专属操作禁令（PowerShell/路径格式）
 
 ## 全局功能改造范围（用户 2026-09-13 补充）
 

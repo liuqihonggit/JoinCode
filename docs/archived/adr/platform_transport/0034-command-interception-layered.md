@@ -1,14 +1,13 @@
 # 0034. 命令拦截分层 Guard+Interceptor+Dispatcher
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
-> ⚠️ **已被 [0039](0039-command-interception-state-machine.md) 取代** — 放弃全状态机的理由(状态爆炸)在引入 [Flags] + 守卫后不成立
+> ⚠️ **已被 [0039](../../../implemented/adr/state_machine_serialization/0039-command-interception-state-machine.md) 取代** — 放弃全状态机的理由(状态爆炸)在引入 [Flags] + 守卫后不成立
 
 - 状态：superseded by 0039
 - 日期：2026-08-29
 - 决策者：项目架构组
-- 取代原因：放弃全状态机的理由（状态爆炸）在引入 [Flags] + 守卫后不成立。详见 [0039](docs/implemented/adr/state_machine_serialization/0039-command-interception-state-machine.md)
+- 取代原因：放弃全状态机的理由（状态爆炸）在引入 [Flags] + 守卫后不成立。详见 [0039](../../../implemented/adr/state_machine_serialization/0039-command-interception-state-machine.md)
 
 ## 背景
 

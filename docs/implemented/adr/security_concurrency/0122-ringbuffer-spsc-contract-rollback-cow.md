@@ -37,5 +37,5 @@ ADR 0121 将 RingBuffer 并发 bug 误判为生产代码缺陷,用"不可变数�
 
 ## 参考
 
-- superseded: [0121](0121-ringbuffer-immutable-cas-lockfree.md)(Copy-on-Write 重写,已废弃)
+- superseded: 0121（Copy-on-Write 重写,已废弃；该历史文档已不存在于仓库）
 - 项目并发集合选型决策树(AGENTS.md):"高性能单生产者单消费者 → 手写 SPSC Ring Buffer"

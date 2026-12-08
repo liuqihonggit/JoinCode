@@ -3,7 +3,7 @@
 - 状态: **accepted**（2026-12-04 实装并验证，证据见 §6 与 [TASK167](../../../proposed/task/TASK167-P2-DI服务零件清单YAML化.md) §7.6）
 - 日期: 2026-12-04
 - 决策者: 用户（口径：工程要干净、唯一、统一，不选「更简单但留两套」的方案）
-- 上游: [ADR 0178](0178-parts-catalog-and-yaml-single-composition.md) D5（服务默认全开 + YAML 管例外）
+- 上游: [ADR 0178](../../../proposed/adr/component_strategy/0178-parts-catalog-and-yaml-single-composition.md) D5（服务默认全开 + YAML 管例外）
 - 影响面: `modules/generators/part_catalog_generator/`、`resources/composition/services/*.yaml`、`non_deliverables_tools/scripts/Verify-PartCatalog.py`、`docs/proposed/task/TASK16x`
 
 ## 0. 问题：同一个 `[Register]` 有两套 partId

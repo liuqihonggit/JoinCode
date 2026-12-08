@@ -1,7 +1,6 @@
 # 0046. [Register] 特性 DI 自动注册模式
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：superseded by 0180
 - 日期：2026-08-29

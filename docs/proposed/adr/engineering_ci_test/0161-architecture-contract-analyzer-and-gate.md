@@ -1,6 +1,6 @@
 # 0161. 架构契约可执行化：模块边界规则 + 仓库门禁
 
-> 📍 **导航**: [docs/](../../../README.md) › [proposed/adr/](README.md)
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **上游**: [0137](../../../implemented/adr/data_core_selection/0137-colocation-module-isolation.md)（就近域隔离）、[0134](../../../implemented/adr/engineering_ci_test/0134-layered-ci-nuget-decouple-incremental.md)（分层 CI/NuGet 解耦）
 > 📋 **执行计划**: [DSG052](../../design/DSG052-architecture-contract-and-gate-plan.md)
 

@@ -1,6 +1,6 @@
 # 0186. 开发期高频反馈启动预算与独立 slim runner
 
-> 📍 **导航**: [docs/](../../../README.md) › implemented/adr/engineering_ci_test
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **关联**: [0080](0080-manual-exe-testing-guide.md)（手动 exe 验收）、[0134](0134-layered-ci-nuget-decouple-incremental.md)（CI 分层）、[0083](0083-e2e-script-mode-spec.md)（测试脚本规范）
 > 📌 **镜像规则**: AGENTS.md「验证与测试 → 开发期高频反馈启动预算（强制）」
 

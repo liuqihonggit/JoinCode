@@ -1,7 +1,6 @@
 # 0118. Actor 邮箱模型同步 Handle — 消除 async/await 状态机，确定性信号管理
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-28
@@ -192,5 +191,5 @@ ConsumeLoop 也改为同步，用 `while (channel.TryRead(out var cmd))` 轮询�
 
 - [Erlang Actor 模型](https://www.erlang.org/docs/getting_started/concurrent_prog) — receive 是同步的
 - [Akka Typed Actor](https://doc.akka.io/docs/akka/current/typed/actors.html) — Behaviors 是同步的
-- ADR [0086](0086-core-tech-selection-lock-design.md) — Actor 模型 + 状态机死锁防护
-- ADR [0093](0093-resource-management-exception-style.md) — 资源管理与异常控制
+- ADR [0086](../component_strategy/0086-core-tech-selection-lock-design.md) — Actor 模型 + 状态机死锁防护
+- ADR [0093](../data_core_selection/0093-resource-management-exception-style.md) — 资源管理与异常控制

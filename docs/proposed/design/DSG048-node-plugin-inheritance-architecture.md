@@ -1,7 +1,6 @@
 # 万物皆节点，节点皆可继承 — AOT 兼容插件化架构
 
-> 📍 **导航**: [docs/](../README.md) › [design/](README.md) | **前置**: [adr/](../adr/README.md)
-> 🔗 **上游索引**: [design/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: accepted（阶段1 基础设施层 + P6 AOT改造 + 阶段7 统一Registry 已实现并验收）
 > 创建: 2026-11-12

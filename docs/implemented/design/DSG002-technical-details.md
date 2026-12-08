@@ -1,7 +1,6 @@
 # 技术要点
 
-> 📍 **导航**: [docs/](../README.md) › [design/](README.md) | **前置**: [adr/](../adr/README.md)
-> 🔗 **上游索引**: [design/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 此文档从 README 摘出，详细描述 JoinCode 的核心技术实现。
 

@@ -2,15 +2,14 @@
 
 > ⚠️ 本文原为 ADR 编号记录，按 ADR 0193 落点规则迁移为 design 文档（一次性记录不再占用 ADR 编号）。原文内容未改动。
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-14
 - 决策者：用户（惊惊）+ AI
 - 落地日期：2026-09-14（P0+P1+P2 全部完成，AC-07 detect+click 因需 LLM API 环境跳过）
 
-> 关联：[desktop-ai-scene-disclosure-report.md](../design/DSG011-desktop-ai-scene-disclosure-report.md)、[desktop-scene-acceptance-criteria.md](../design/DSG010-desktop-scene-acceptance-criteria.md)、[ADR 0032](0032-computeruse-win32-pinvoke.md)、[多模态隐喻显露工具-PRD](../design/DSG019-多模态隐喻显露工具-PRD.md)
+> 关联：[desktop-ai-scene-disclosure-report.md](../../../modules/apps/docs/design/DSG011-desktop-ai-scene-disclosure-report.md)、[desktop-scene-acceptance-criteria.md](../../../modules/apps/docs/design/DSG010-desktop-scene-acceptance-criteria.md)、[ADR 0032](../adr/platform_transport/0032-computeruse-win32-pinvoke.md)、[多模态隐喻显露工具-PRD](../../../modules/perception/docs/design/DSG019-多模态隐喻显露工具-PRD.md)
 
 ## 背景
 

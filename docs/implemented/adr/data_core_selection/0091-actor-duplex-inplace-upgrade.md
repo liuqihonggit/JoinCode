@@ -1,12 +1,11 @@
 # 0091. Actor 全双工改造 — 直接改 ActorBase（无后向兼容）
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-08
 - 决策者：用户
-- 关联 ADR：[0074](0074-actor-supervisor-tree.md)、[0052](0052-asynclock-unified-mutex-file-access.md)
+- 关联 ADR：[0074](../persistence_actor/0074-actor-supervisor-tree.md)、[0052](../security_concurrency/0052-asynclock-unified-mutex-file-access.md)
 
 ## 背景
 

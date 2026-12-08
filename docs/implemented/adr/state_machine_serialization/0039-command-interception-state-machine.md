@@ -1,12 +1,11 @@
 # 0039. 命令拦截全状态机 + 守卫 + [Flags]
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-08-29
 - 决策者：项目架构组
-- 取代：[0034](docs/archived/adr/platform_transport/0034-command-interception-layered.md)
+- 取代：[0034](../../../archived/adr/platform_transport/0034-command-interception-layered.md)
 - 验证：Guard 编译 0 警告 0 错误，285 测试全通过 ✅
 - 实现说明：命令拦截无状态，[Flags] 用于属性检测优化，保留 Guard 守卫模式，不引入状态机
 
@@ -33,7 +32,7 @@ ADR 0034 的放弃理由（状态空间爆炸）在引入 [Flags] + 守卫后不
 
 ## 路径大小写守卫(Windows 防误删)
 
-**背景**:生产事故 — Windows 下执行 `rm -rf src/`,因文件系统大小写不敏感,`src` 与 `SRC` 指向同一目录,导致核心源码被误删;叠加 `git reset --hard` 数据无法恢复。现有 [0008](docs/implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)(禁删→归档)是 AI 行为规范,0039 命令拦截架构未覆盖"路径大小写比对"这一具体守卫。
+**背景**:生产事故 — Windows 下执行 `rm -rf src/`,因文件系统大小写不敏感,`src` 与 `SRC` 指向同一目录,导致核心源码被误删;叠加 `git reset --hard` 数据无法恢复。现有 [0008](../architecture/0008-archive-to-xxx-not-delete.md)(禁删→归档)是 AI 行为规范,0039 命令拦截架构未覆盖"路径大小写比对"这一具体守卫。
 
 **决策**:在命令拦截状态机的删除转换上加"路径大小写守卫" — 删除命令(rm/del/Remove-Item/rmdir/rd/erase)的目标路径与文件系统真实大小写路径比对,叶子名大小写不一致则 Deny 并提示真实路径,阻断误删。
 

@@ -1,6 +1,6 @@
 # DSG050: 管道动态重建 — Profile 切换后管道热更新
 
-> 📍 **导航**: [docs/](../README.md) › [design/](README.md) | **前置**: [DSG049](DSG049-runtime-profile-switching.md) 阶段2
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 状态: accepted
 > 创建: 2026-11-14
 > 关联: [DSG049](DSG049-runtime-profile-switching.md) 阶段2, [DSG048](DSG048-node-plugin-inheritance-architecture.md)

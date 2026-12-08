@@ -2,7 +2,7 @@
 
 - 状态：accepted（2026-12-07 落地：单一常量 + 15 处消费方收敛，验收见 §5）
 - 日期：2026-12-07
-- 关联：[0008](0008-archive-to-xxx-not-delete.md)（归档而非删除的原始约定）· [0191](engineering_ci_test/0191-e2e-shard-split-is-at-its-floor.md)（本轮 CI 收口）
+- 关联：[0008](0008-archive-to-xxx-not-delete.md)（归档而非删除的原始约定）· [0191](../engineering_ci_test/0191-e2e-shard-split-is-at-its-floor.md)（本轮 CI 收口）
 - 前置：`modules/abstractions/abstractions_primitives_tools/src/constants/TrashDirectoryCatalog.cs`（2026-12-07 二次修正下沉，见 §2 D5）
 
 ## 1. 背景

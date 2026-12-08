@@ -1,13 +1,12 @@
 # ADR 0151: 命令超时自动转后台
 
-> 📍 **导航**: [docs/](../../READMEB.md) › [adr/](../README.md)
-> 🔗 **上游索引**: [adr/README.md](../README.md) — 修改本文档后须同步E同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: accepted（2026-10-28 落地验证：编译通过 + jcc.exe 运行确认）
 > 创建: 2026-10-28
 > 决策者: 用户主导（长时间命令避免主代理和子代理卡死等候）
 > 影响: modules/apps/cli/core/services/CliSession.cs（命令执行主入口）
-> 关联: [ADR 0106](../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md)（子代理卡死防护）、[ADR 0150](0150-bridge-serve-protocol-reliability-guarantees.md)（协议可靠性）
+> 关联: [ADR 0106](../data_core_selection/0106-subagent-stall-defense-in-depth.md)（子代理卡死防护）、[ADR 0150](0150-bridge-serve-protocol-reliability-guarantees.md)（协议可靠性）
 
 ## 背景
 

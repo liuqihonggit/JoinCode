@@ -2,13 +2,12 @@
 
 > ⚠️ 本文原为 ADR 编号记录，按 ADR 0193 落点规则迁移为 fix 文档（一次性记录不再占用 ADR 编号）。原文内容未改动。
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-08
 - 决策者：AI 助手
-- 关联 ADR：[0080](0080-manual-exe-testing-guide.md)、[0091](0091-actor-duplex-inplace-upgrade.md)
+- 关联 ADR：[0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md)、[0091](../adr/data_core_selection/0091-actor-duplex-inplace-upgrade.md)
 
 ## 背景
 

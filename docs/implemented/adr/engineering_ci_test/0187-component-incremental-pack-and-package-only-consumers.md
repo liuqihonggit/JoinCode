@@ -1,6 +1,6 @@
 # 0187. 组件级增量打包 + 消费者只依赖包（成对决策）
 
-> 📍 **导航**: [docs/](../../README.md) › [proposed/](../../) › [adr/](../) › engineering_ci_test
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **上游**: [TASK045](../../../proposed/task/TASK045-分层CI实现任务.md)（分层 CI + NuGet 包）、[ADR 0185](0185-defense-in-depth-acceptance-method.md)（验收方式）
 
 - 状态：accepted（2026-12-08 文档治理核对：CI 接线已上线）

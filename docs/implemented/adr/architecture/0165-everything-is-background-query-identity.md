@@ -3,7 +3,7 @@
 - 状态: accepted（2026-11-24 决策；2026-11-25 阶段 0 实现完成并全绿）
 - 日期: 2026-11-24（决策）/ 2026-11-25（实现）
 - 决策者: 用户主导（明确纠偏：Ctrl+B 不应 abort+续跑，查询从第一刻就是后台 task，前台只是异步订阅视图）
-- 关联: [DSG054 §9](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md) · [ADR 0150](0150-bridge-serve-protocol-reliability-guarantees.md) · [ADR 0143](../implemented/adr/architecture/0143-engine-library-multi-host-architecture.md)
+- 关联: [DSG054 §9](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md) · [ADR 0150](0150-bridge-serve-protocol-reliability-guarantees.md) · [ADR 0143](../../../archived/adr/architecture/0143-engine-library-multi-host-architecture.md)
 - 影响面: bridge 双端协议、IReplEngine 全部实现/装饰器、native_tui 宿主回合槽、ChatService、SessionController
 
 ## 背景

@@ -1,7 +1,6 @@
 # 0085. 数据容器选型规范
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-08
@@ -64,7 +63,7 @@ private FrozenSet<string>? _filterSet;
 public FrozenSet<string>? FilterSet => _filterSet ??= Filters?.ToFrozenSet();
 ```
 
-**并发更新模式选型**（无锁化方向，见 [ADR 0120](0120-immutable-dag-hamt-cas-lockfree.md)）：
+**并发更新模式选型**（无锁化方向，见 [ADR 0120](../../../proposed/adr/data_core_selection/0120-immutable-dag-hamt-cas-lockfree.md)）：
 
 | 场景 | 模式 | 原因 |
 |------|------|------|

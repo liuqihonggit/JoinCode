@@ -1,7 +1,6 @@
 # ADR 0141: WebUI 桥接协议（.NET ⇄ Web 消息面）
 
-> 📍 **导航**: [docs/](../../README.md) › [adr/](../README.md)
-> 🔗 **上游索引**: [adr/README.md](../README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: accepted（2026-10-18 落地验证：单测 23 绿 + 真机冒烟退出码 0）
 > 创建: 2026-10-18

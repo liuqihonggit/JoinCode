@@ -1,7 +1,6 @@
 # 0149. 工具全量验证两层架构
 
-> 📍 **导航**: [docs/](../../README.md) › [adr/](../README.md)
-> 🔗 **上游索引**: [adr/README.md](../README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-10-25
@@ -178,7 +177,7 @@ on:
 | `CrashSnapshotMiddleware` ILogger 补全 | 崩溃快照日志可见 | ✅ | ✅ 编译通过 |
 | `daily-command-test.yml` 每天触发 | CI 每日全量验证 | ✅ | ⚠️ 待CI首次运行验收 |
 
-> `已验收`列需走 [ADR 0080](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) 手动 exe 验收方式（真实运行非 mock）。
+> `已验收`列需走 [ADR 0080](0080-manual-exe-testing-guide.md) 手动 exe 验收方式（真实运行非 mock）。
 
 ## 实现步骤
 
@@ -191,7 +190,7 @@ on:
 
 ## 关联
 
-- [ADR 0080](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) — 手动 exe 测试指南
-- [ADR 0083](../../implemented/adr/engineering_ci_test/0083-e2e-script-mode-spec.md) — E2E 测试脚本模式规范
-- [ADR 0106](../../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md) — 子代理卡死四层防御
-- [ADR 0137](../../implemented/adr/architecture/0137-colocation-module-isolation.md) — 16 功能域就近隔离
+- [ADR 0080](0080-manual-exe-testing-guide.md) — 手动 exe 测试指南
+- [ADR 0083](0083-e2e-script-mode-spec.md) — E2E 测试脚本模式规范
+- [ADR 0106](../data_core_selection/0106-subagent-stall-defense-in-depth.md) — 子代理卡死四层防御
+- [ADR 0137](../data_core_selection/0137-colocation-module-isolation.md) — 16 功能域就近隔离

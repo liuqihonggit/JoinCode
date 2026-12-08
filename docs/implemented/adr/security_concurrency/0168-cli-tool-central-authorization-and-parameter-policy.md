@@ -4,7 +4,7 @@
 - 日期：2026-11-25（2026-11-26 更新实施证据）
 - 决策者：用户（2026-11-25 要求先出 ADR；2026-11-26 授权自主实施）
 - 上游：[ADR 0157](../cli_jcc/0157-tool-exposure-data-driven-node-cli.md)
-- 关联：[ADR 0162](0162-task-scoped-permission-overlay.md)、[ADR 0163](0163-ai-permission-judge-and-autonomous-mode.md)、[TASK137](../../../proposed/task/TASK137-cli-tool-central-authorization.md)
+- 关联：[ADR 0162](../../../proposed/adr/security_concurrency/0162-task-scoped-permission-overlay.md)、[ADR 0163](../../../proposed/adr/security_concurrency/0163-ai-permission-judge-and-autonomous-mode.md)、[TASK137](../../../proposed/task/TASK137-cli-tool-central-authorization.md)
 - 影响域：`apps.cli`、`tools.cli_nodes`、`guard.permission`、`mcp_tool_dispatch`、`llm.agents.*`、`cognition.prompts`、`cognition.hands_shell`、`generators`
 
 ## 背景

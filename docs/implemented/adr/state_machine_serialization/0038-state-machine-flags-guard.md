@@ -1,12 +1,11 @@
 # 0038. 状态机 + 守卫 + [Flags] 位标志
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-08-29
 - 决策者：项目架构组
-- 取代：[0018](docs/archived/adr/component_strategy/0018-loop-detector-state-machine.md)
+- 取代：[0018](../../../archived/adr/component_strategy/0018-loop-detector-state-machine.md)
 - 验证：Brain 编译 0 警告 0 错误，767 测试全通过 ✅
 - 实现说明：EntropyDetectionState 改为 [Flags] 位标志（None=0/Monitoring=1/Suspected=2/Confirmed=4），预留状态组合扩展性
 

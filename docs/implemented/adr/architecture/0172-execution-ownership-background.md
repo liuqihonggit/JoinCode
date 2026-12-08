@@ -1,10 +1,10 @@
 # ADR 0172: 执行权归后台 —— 工具与子代理域的终止权归还主代理
 
-- 状态: accepted（阶段 A：到期不杀 + 交权 + 完成唤醒 + 句柄送达；阶段 B：用户关闭回灌（引擎泵与 GUI 两条通道）；P4 fork/子代理默认后台；工具默认后台化由 [ADR 0173](0173-tool-execution-semantics-registry.md) P5b 落地。未做：时长记忆、统一 list 视图）
+- 状态: accepted（阶段 A：到期不杀 + 交权 + 完成唤醒 + 句柄送达；阶段 B：用户关闭回灌（引擎泵与 GUI 两条通道）；P4 fork/子代理默认后台；工具默认后台化由 [ADR 0173](../component_strategy/0173-tool-execution-semantics-registry.md) P5b 落地。未做：时长记忆、统一 list 视图）
 - 日期: 2026-11-30
 - 决策者: 用户（口径：默认全部后台；前台只展示；到期不自动杀，提示主代理决定；用户手动关闭也要提示主代理）
 - **上游设计: [DSG054 §9「万物皆后台」](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md)**（用户 2026-11-24 纠偏定稿：查询从第一刻就是有身份的 task，前台只是订阅视图，Ctrl+B 不 abort 不重跑）
-- 关联: [ADR 0165](0165-everything-is-background-query-identity.md)（阶段 0 地基，已实现）、[ADR 0171](0171-background-event-wakeup-to-host.md)（后台事件回注宿主，已实现）、[ADR 0153](0153-tool-timeout-wake-host-decision.md)、[ADR 0106](../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md)、[ADR 0152](0152-session-tool-lifecycle-map.md)
+- 关联: [ADR 0165](0165-everything-is-background-query-identity.md)（阶段 0 地基，已实现）、[ADR 0171](../../../proposed/adr/architecture/0171-background-event-wakeup-to-host.md)（后台事件回注宿主，已实现）、[ADR 0153](0153-tool-timeout-wake-host-decision.md)、[ADR 0106](../data_core_selection/0106-subagent-stall-defense-in-depth.md)、[ADR 0152](0152-session-tool-lifecycle-map.md)
 - 影响面: `SessionToolMap` 到期语义、`AbsoluteTimeoutMiddleware`、`ForkOptions.RunInBackground` 默认值、`ISystemActuatorRegistry` 取消面、GUI/TUI 后台面板、`IAgentWaker`
 
 ## 0. 与既有设计的关系（不要重造）

@@ -1,6 +1,6 @@
 # 0185. 纵深防御验收方式（运行逻辑／数据／录制／用户／方案检索／computer use）
 
-> 📍 **导航**: [docs/](../../../README.md) › [implemented/](../../) › [adr/](../) › engineering_ci_test
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 🔗 **上游**: [ADR 0080](0080-manual-exe-testing-guide.md)（手动 exe 测试）、[TASK170](../../../proposed/task/TASK170-P5-纵深防御验收基座与GIF录制.md)（验收脚本基座）
 
 - 状态：accepted

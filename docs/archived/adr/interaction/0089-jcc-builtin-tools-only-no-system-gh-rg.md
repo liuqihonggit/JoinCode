@@ -1,7 +1,6 @@
 # 0089. jcc 自带工具统一入口 — 禁止系统/宿主环境的 gh / rg
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：superseded by 0195
 - 日期：2026-09-08

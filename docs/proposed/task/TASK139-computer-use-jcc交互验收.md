@@ -81,4 +81,4 @@ updated: 2026-12-06
 | `JoinCode.csproj/CopyHubRuntimeFiles` | CLI 单项目构建与 Hub 自动拉起 | ✅ | ✅ 真实自动拉起，`.xxx/cu-accept-hub-fixed-20261127.png` |
 | `IsAvailableWithoutLogin` 特性→生成目录→TUI 登录门 | `/help`、`/version`、`/session`、`/resume` | ✅ | ✅ 真实未登录命令全部通过；普通 `hello` 仍被登录门拦截，证据 `.xxx/cu-version-screen-20261127.png`、`.xxx/cu-login-gate-final-20261127.png` |
 
-手动 exe 验收规范：[ADR 0080](docs/implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)。
+手动 exe 验收规范：[ADR 0080](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)。

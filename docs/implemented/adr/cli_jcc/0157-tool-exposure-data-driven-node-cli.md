@@ -94,7 +94,7 @@
 `mode: local/delegate` 由分组 exe 解析 `--参数`；`mode: host` 由 jcc 进程内解析。
 两层共用同一个解析器（`McpToolArgumentBinder`），CLI 层只做语法解析，参数名与必填项一律对着
 工具注册表的 `ToolSchema` 判定 —— 参数表的真相只有一处。详见
-[TASK086](../../implemented/task/TASK086-工具参数契约统一.md)。
+[TASK086](../../task/TASK086-工具参数契约统一.md)。
 
 **诚实边界**：exe 的控制流是独立的（自带 `-h`、可 bash 调用、零引擎引用），但执行能力按组分布——`mode: local` 在该组 exe 内实现，`mode: delegate` 转发到另一个专用 exe（如 `jcc-gh.exe`），两者都不经过宿主；`mode: host` 由 exe 转发回宿主 `jcc mcp_call`。各占用多少**不写死在这里**（会随逐组下沉漂移），以 `Verify-ToolNodes.ps1` 的实测输出为准；当前快照见 3.2.8 的口径修正注。哪些工具真进程隔离由 `--list-local` 自报（见 3.2.8）。
 

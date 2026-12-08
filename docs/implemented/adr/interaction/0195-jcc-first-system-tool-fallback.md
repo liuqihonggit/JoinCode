@@ -3,7 +3,7 @@
 - 状态：accepted（2026-12-08 落地，验收见 TASK184）
 - 日期：2026-12-08
 - 决策者：项目负责人（AGENTS.md 现行措辞"jcc 不可用时直接回退系统 gh/rg"的 ADR 化）
-- 取代：[0089](../../archived/adr/interaction/0089-jcc-builtin-tools-only-no-system-gh-rg.md)
+- 取代：[0089](../../../archived/adr/interaction/0089-jcc-builtin-tools-only-no-system-gh-rg.md)
 - 关联：[0073](0073-gh-rest-api-direct-call.md)、[0070](../cli_jcc/0070-rg-engine-mmap-plinq.md)、[0090](0090-jcc-gh-cli-subcommand.md)
 
 ## 1. 背景

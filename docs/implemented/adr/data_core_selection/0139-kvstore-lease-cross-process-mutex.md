@@ -2,7 +2,7 @@
 
 **状态**: accepted
 **日期**: 2026-10-18
-**关联**: bugfix [kvstore-wal-cross-process-release-race](../../../modules/persistence/docs/bugfix/kvstore-wal-cross-process-release-race.md), 替代 [ee105ccc3](https://github.com/liuqihonggit/JoinCode/pull/413) try-catch 缓解
+**关联**: bugfix [kvstore-wal-cross-process-release-race](../../../../modules/persistence/docs/bugfix/kvstore-wal-cross-process-release-race.md), 替代 [ee105ccc3](https://github.com/liuqihonggit/JoinCode/pull/413) try-catch 缓解
 
 ## 背景
 

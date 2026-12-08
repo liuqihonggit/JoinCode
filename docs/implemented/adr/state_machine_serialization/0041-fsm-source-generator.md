@@ -3,13 +3,12 @@
 > ⚠️ **AOT技术限制** (2026-09-15) — 实现路径部分完成，5个已改造类中部分尚未用[FsmStateMachine]特性标注
 
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-08-29
 - 决策者：用户确认
-- 前驱：[0040](docs/implemented/adr/state_machine_serialization/0040-enterprise-fsm-framework.md)（企业级状态机框架）
+- 前驱：[0040](0040-enterprise-fsm-framework.md)（企业级状态机框架）
 
 ## 背景
 

@@ -1,7 +1,6 @@
 # 0106. 子代理卡死防护纵深防御体系
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > ⚠️ **L1预防设计已废弃** (2026-09-15) — 子代理不能加超时限制（AgentTimeoutSeconds接线），应通过L2检测+L3干预+L4恢复实现卡死防护（均已实现）
 
@@ -9,7 +8,7 @@
 - 日期：2026-09-15
 - 决策者：用户 + AI
 
-> 关联：[subagent-stall-defense.md](../design/DSG028-subagent-stall-defense.md)（技术设计文档）、[ADR 0040](0040-shannon-entropy-state-machine.md)（Shannon熵状态机）、[ADR 0048](0048-subagent-concurrency-options.md)（子代理并发控制）、[ADR 0054](0054-llm-output-loop-detection-intervention.md)（LLM输出循环检测与干预）、[ADR 0086](0086-core-tech-selection-lock-design.md)（锁设计与死锁防护）
+> 关联：[subagent-stall-defense.md](../../../../modules/llm/docs/design/DSG028-subagent-stall-defense.md)（技术设计文档）、ADR 0040（历史文档，已不存在于仓库）（Shannon熵状态机）、ADR 0048（历史文档，已不存在于仓库）（子代理并发控制）、[ADR 0054](../context_prompt/0054-llm-output-loop-detection-intervention.md)（LLM输出循环检测与干预）、[ADR 0086](../component_strategy/0086-core-tech-selection-lock-design.md)（锁设计与死锁防护）
 
 ## 背景
 

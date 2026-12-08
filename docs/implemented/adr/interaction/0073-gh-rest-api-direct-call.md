@@ -1,7 +1,6 @@
 # 0073. gh_* MCP 工具重写为 GitHub REST API 直调（摆脱系统 gh 依赖）
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-07

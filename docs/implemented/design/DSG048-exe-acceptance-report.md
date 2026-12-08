@@ -1,6 +1,6 @@
 # DSG048 exe 验收报告
 
-> 📍 **导航**: [docs/](../README.md) › [implemented/design/](README.md)
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 状态: accepted
 > 创建: 2026-11-14
 > 关联: [DSG048](../../proposed/design/DSG048-node-plugin-inheritance-architecture.md)

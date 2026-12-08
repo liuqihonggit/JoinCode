@@ -3,7 +3,7 @@
 - 状态: accepted（2026-11-25 决策并实现）
 - 日期: 2026-11-25
 - 决策者: 用户（「继续后续」授权推进 DSG054 阶段 2）
-- 关联: [DSG054 §9.3](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md) · [ADR 0144](0144-transcript-jsonl-append-streaming.md) · [ADR 0165](0165-everything-is-background-query-identity.md)
+- 关联: [DSG054 §9.3](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md) · [ADR 0144](0144-transcript-jsonl-append-streaming.md) · [ADR 0165](../architecture/0165-everything-is-background-query-identity.md)
 - 影响面: `ITranscriptService`（+2 方法）、`TranscriptService`、`TranscriptPersistMiddleware`、测试 fake
 
 ## 背景

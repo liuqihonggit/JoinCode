@@ -3,8 +3,7 @@
 > ⚠️ **内容已陈旧** (2026-09-15) — ICommandRewriter接口已归档到.xxx/，ToolErrorTracker已合并到ToolHealthMonitor
 
 
-> 📍 **导航**: [docs/](../README.md) › [task/](README.md) | **前置**: [plan/](../plan/README.md)
-> 🔗 **上游索引**: [task/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 生成时间：2026-08-20
 > 基于代码库深度分析

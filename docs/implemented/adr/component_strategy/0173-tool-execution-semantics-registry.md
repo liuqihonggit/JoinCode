@@ -3,8 +3,8 @@
 - 状态: accepted（P5a：执行语义注册表 + 严格解析 + 单测 + 全量门禁；P5b：托管宿主 + 句柄面三工具 + QueryEngine 分流 + 完成回灌 + 会话收尾，B1–B6 全部落地；P5c：`tool_offloaded` / `tool_completed` 观测计数 + GUI job 面板 `tool` 行；P5d：按组「超预算率」（`shell_background_list` 的 `Tool groups (over-budget/bounded)` 行，分母只数 bounded 调用）+ 托管任务进同一 list 视图；P5e：完成回灌补上「入队」通道（会话忙时不再丢结果）+ 每组的平均前台等待（`avg=`）+ 状态词单一来源；P5f：分母与等待时长严格成对（取消/无托管容器不再稀释 `avg`）+ 超预算落 info 日志。剩余：预算数值按真实分布逐项调参，不改语义）
 - 日期: 2026-12-01
 - 决策者: 用户（口径：除基础工具外都要后台化；Agent 类工具不得阻塞，阻塞即 bug；前后台统一用 YAML 描述注册）
-- **上游**: [DSG054 §9「万物皆后台」](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md)、[ADR 0172](0172-execution-ownership-background.md)（阶段 A–F 已实现）
-- 关联: [ADR 0165](0165-everything-is-background-query-identity.md)（查询域身份）、[ADR 0171](0171-background-event-wakeup-to-host.md)（事件回注）、[ADR 0152](0152-session-tool-lifecycle-map.md)
+- **上游**: [DSG054 §9「万物皆后台」](../../../proposed/design/DSG054-主会话后台化Ctrl+B设计.md)、[ADR 0172](../architecture/0172-execution-ownership-background.md)（阶段 A–F 已实现）
+- 关联: [ADR 0165](../architecture/0165-everything-is-background-query-identity.md)（查询域身份）、[ADR 0171](../../../proposed/adr/architecture/0171-background-event-wakeup-to-host.md)（事件回注）、[ADR 0152](../architecture/0152-session-tool-lifecycle-map.md)
 - 影响面: `resources/tools/*.yaml`、`CliToolEntry`/`NodeYamlParser`、`LocalToolRegistry.ExecuteToolAsync`、`BackgroundExecutionPolicy`、工具结果契约
 
 ## 0. 本 ADR 要回答的四个问题

@@ -1,7 +1,6 @@
 # 0120. ImmutableDag 不可变无锁 DAG — HAMT + CAS 原子更新
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：proposed
 - 日期：2026-09-29

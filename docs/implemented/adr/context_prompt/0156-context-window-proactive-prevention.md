@@ -1,14 +1,13 @@
 # ADR 0156: 上下文窗口主动预防体系改进
 
-> 📍 **导航**: [docs/](../../../README.md) › [adr/](../README.md)
-> 🔗 **上游索引**: [adr/README.md](../README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: accepted
 > 创建: 2026-11-14
 > 落地: 2026-11-14（P0-P4 全部实现并验证通过）
 > 决策者: 用户主导（要求主动计算 token 预防溢出，禁止 Agent 因上下文溢出崩溃退出）
 > 影响: modules/cognition/brain_context_services/ + modules/cognition/brain_query/ + modules/cognition/brain_context_fold/ + modules/cognition/brain_context_compact/ + modules/abstractions/ai/llm/chat/context_fold/ + modules/abstractions/abstractions_interfaces/ + modules/abstractions/infrastructure/ + modules/mcp/mcp_tool_handlers/ + modules/composition/composition/dependency_injection/
-> 关联: [ADR 0080](../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)（手动 exe 验收）、[ADR 0086](../implemented/adr/component_strategy/0086-core-tech-selection-lock-design.md)（锁设计与死锁防护）
+> 关联: [ADR 0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)（手动 exe 验收）、[ADR 0086](../component_strategy/0086-core-tech-selection-lock-design.md)（锁设计与死锁防护）
 
 ## 背景
 

@@ -1,7 +1,6 @@
 # 0080. 手动测试 exe 与测试执行规则
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > ⚠️ **部分内容已陈旧** — 以下内容已被后续 commit 更新/解决：
 > - 第31行 `bash运行在沙箱会抽风` 备注 → 已修复（commit e0765d5c0，CI 初始化 settings.json）
@@ -201,7 +200,7 @@ C# LSP 服务器从 OmniSharp 切换为 csharp-ls（`dotnet tool install -g csha
 
 ### 启动参数系统测试（w2 分支，2026-09-12）
 
-> 测试记录文档：[docs/task/TASK018-启动参数测试记录.md](../task/TASK018-启动参数测试记录.md)
+> 测试记录文档：[docs/task/TASK018-启动参数测试记录.md](../../../../modules/apps/docs/task/TASK018-启动参数测试记录.md)
 
 系统测试 ~40 个启动参数，发现 10 个问题（BUG#1-10），全部已修复：
 

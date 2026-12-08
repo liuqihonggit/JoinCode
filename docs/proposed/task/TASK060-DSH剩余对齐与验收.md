@@ -7,7 +7,7 @@ updated: 2026-12-06
 
 
 > 延续 [TASK058](TASK058-DSH引擎深度对齐与DTO统一.md)（B1–B8 已落地并真机验收）与
-> [ADR 0143](../adr/architecture/0143-dsh-web-frontend-hosting.md)。
+> [ADR 0143](../../implemented/adr/architecture/0143-dsh-web-frontend-hosting.md)。
 > 目标：把「已实现但验证手段过期」与「尚未实现的成块能力」分清，先恢复自动化验收能力，再逐项推进。
 
 ## 一、现状结论（2026-10-21 检查）

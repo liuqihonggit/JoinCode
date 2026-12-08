@@ -3,7 +3,7 @@
 - 状态：accepted
 - 日期：2026-10-02
 - 决策者：liuqihong
-- 取代：[0107](0107-file-mailbox-lock-replace-mutex.md) 的锁机制部分
+- 取代：[0107](../../../archived/adr/data_core_selection/0107-file-mailbox-lock-replace-mutex.md) 的锁机制部分
 
 ## 背景
 

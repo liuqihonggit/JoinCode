@@ -1,13 +1,12 @@
 # ADR 0153: 工具超时唤醒宿主决策
 
-> 📍 **导航**: [docs/](../../../README.md) › [adr/](../README.md)
-> 🔗 **上游索引**: [adr/README.md](../README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: accepted
 > 创建: 2026-10-31
 > 决策者: 用户主导（工具超时唤醒宿主 AI 决策继续等候/结束运行）
 > 影响: modules/cognition/hands/system_actuator/abstractions/SessionToolMap.cs + ADR 0146 steer 注入 + ADR 0106 卡死防护 + AbsoluteTimeoutMiddleware 统一超时
-> 关联: [ADR 0152](0152-session-tool-lifecycle-map.md)（SessionToolMap）、[ADR 0146](0146-steer-in-turn-injection-mailbox.md)（steer 轮内注入）、[ADR 0106](../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md)（卡死防护）
+> 关联: [ADR 0152](0152-session-tool-lifecycle-map.md)（SessionToolMap）、[ADR 0146](0146-steer-in-turn-injection-mailbox.md)（steer 轮内注入）、[ADR 0106](../data_core_selection/0106-subagent-stall-defense-in-depth.md)（卡死防护）
 
 ## 背景
 

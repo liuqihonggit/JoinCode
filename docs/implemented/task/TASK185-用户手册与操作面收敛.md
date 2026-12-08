@@ -154,6 +154,7 @@ PROBE body={"status":"ok","agents":0,"providers":1} | catalog=test-provider
 | 删命令后生成物未跟上：`resources/tools/cli_groups.yaml` 仍是 99/5（真实 96/4），`policy_trust.yaml` 的 slash 哈希还是旧策略文件；`base` profile 静态解析 638 ≠ 真机 635；broker 信任校验单测红 | 删 `/quit` `/branch` `/color` 时只重生成了 help.txt/node.yaml，漏了组索引与信任哈希 | 重跑 `migrate_mcp_tools_to_cli_nodes.py --index-only` + `Generate-CliToolPolicies.py --trust-only` | `Verify-ToolGroupNodes.py --live` → 4 个 profile 全部 `[OK]`（base 13 组/635）；`Verify-ToolNodes.ps1 -DeclarationsOnly` → slash 96/4；`jcc-tool-slash --list-local` → local_count=4；`CliToolPolicyTrustTests` 5/5 |
 | host.tests 还有一份 `ThemeCommandTests.Aliases_Should_Be_Empty` 未随 `/color` 别名更新 | 别名改动只更新了 composition 侧同名测试 | 断言改为 `["color"]` | `ThemeCommandTests` 7/7 |
 | rebase 到批次八后 `build / Build` 红：`Agents.Coordinator.Core` 报 NU1504（重复 `JoinCode.Structura`） | main 上 #888 的机械转换给 10 个工程补了显式 Structura 引用对，与 `Directory.Build.props` 的全局注入重复；源码模式 MSBuild 静默去重，打包模式 NuGet 报错——组件一进增量编译集就必红（潜伏缺陷，非本分支引入） | 批量移除 10 处冗余引用（保留 `ExcludeStructura` 的测试/基准工程） | 打包模式 restore 不再出现 NU1504；`Verify-ComponentReferences.py` 通过；全仓编译全部通过 |
+| 同一轮再红：`Guard.Sandbox` 报 CS0234（缺 `JoinCode.Abstractions.Composition`） | 同类潜伏缺陷：#888 只写了源码侧 ProjectReference，打包侧 PackageReference 在 5 处缺失（`AsyncLock`×4、`Abstractions.Composition`×1）；上一轮修改让这些组件进入增量编译集后暴露 | 全仓脚本枚举 24 处未配对引用（19 处由全局 Structura 注入覆盖），补齐 5 处真缺口 | `Verify-ComponentReferences.py` 通过；全仓编译全部通过 |
 | 遗留：`PolicyIndex` 注释示例引用已删命令 `/color`；E2E 脚本 3 处连续空行 | 命令收敛的清理遗漏 | 示例改 `/theme`、空行收敛 | 全仓编译（`Build-AllDomains.ps1`）全部通过 |
 
 ## 后续（仍不做，已留证据）

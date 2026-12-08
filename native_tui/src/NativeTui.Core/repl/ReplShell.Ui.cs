@@ -17,8 +17,8 @@ public sealed partial class ReplShell
     internal void ToggleLastThinking() => _uiStateCtrl.ToggleLastThinking();
     private static int IndexOfItem(IReadOnlyList<IScrollItem> items, IScrollItem? target) => UiStateController.IndexOfItem(items, target);
     internal void CyclePermissionMode() => _uiStateCtrl.CyclePermissionMode();
-    private bool ShouldPromptIdleReturn(string text) => _uiStateCtrl.ShouldPromptIdleReturn(text);
-    private void BeginIdleReturn(string text, string expanded) => _uiStateCtrl.BeginIdleReturn(text, expanded);
+    internal bool ShouldPromptIdleReturn(string text) => _uiStateCtrl.ShouldPromptIdleReturn(text);
+    internal void BeginIdleReturn(string text, string expanded) => _uiStateCtrl.BeginIdleReturn(text, expanded);
     private void HandleIdleReturnKey(KeyPress key) => _uiStateCtrl.HandleIdleReturnKey(key);
     public void AddStartupLine(string line, StartupLineKind kind = StartupLineKind.Status) => _uiStateCtrl.AddStartupLine(line, kind);
     internal bool TryRetireStartupLine(string text) => _uiStateCtrl.TryRetireStartupLine(text);

@@ -17,6 +17,7 @@ It compiles to a native single-file executable `jcc.exe` with zero runtime
 dependencies and peak performance on launch.
 
 > 📖 **Engineering rules:** [AGENTS.md](AGENTS.md) (Chinese) · [ADR](docs/README.md)
+> 🇨🇳 **用户手册:** [docs/manual.md](docs/manual.md) — 3 屏上手：装 → `/login` → 说人话
 
 ---
 
@@ -89,14 +90,15 @@ so one login is enough — no restart, no YAML editing.
 
 ```text
 $ jcc                      # 1. start (Hub auto-launches on first run)
-/login deepseek            # 2. paste the API key  →  deepseek 登录成功！
-say hi                     # 3. talk
+/login                     # 2. pick a provider, paste the API key  →  登录成功
+say hi                     # 3. talk — the model is selected for you
 ```
 
-Not sure which provider? Type `/login` alone — it lists the built-in providers and you pick a number.
-If anything is misconfigured, the error message tells you the exact next step (`/login` or `/model`).
+Not sure which provider? Bare `/login` lists them and marks which ones ship a built-in endpoint
+(only an API key needed). After a successful login the model is picked automatically — no restart,
+no `/model` step. If anything is misconfigured, the error message tells you the exact next step.
 
-That is the whole setup. Everything below is optional.
+That is the whole setup; the Chinese walkthrough is [docs/manual.md](docs/manual.md). Everything below is optional.
 
 Provider credentials — `/login <provider>` writes them to `~/.jcc/auth.yml`; each variable below
 is accepted as an alternative to `/login`:
@@ -118,11 +120,11 @@ Switch provider or model later: `/vendor <provider>`, `/model` (picker), `/model
 ### Run
 
 ```powershell
-jcc --trust                          # TUI (bare `jcc` IS the TUI — ADR 0149, no separate exe)
-jcc --trust -p "Explain this codebase"   # non-interactive, for scripts
-jcc --trust -m gpt-4o                    # pick the model for this run
-jcc --bypass -p "batch refactor"         # skip permission checks (== --permission-mode bypass)
-jcc --debuglog -p "hello"                # wire/step diagnostics
+jcc                          # TUI (bare `jcc` IS the TUI — ADR 0149)
+jcc -p "Explain this codebase"   # non-interactive, for scripts
+jcc -m gpt-4o                    # pick the model for this run
+jcc --bypass -p "batch refactor" # skip permission checks (== --permission-mode bypass)
+jcc --debuglog -p "hello"        # wire/step diagnostics
 ```
 
 Environment overrides for scripting (all optional):

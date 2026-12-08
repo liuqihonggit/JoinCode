@@ -60,11 +60,15 @@ public sealed partial class AgentHubServer {
         }
 
         var newCatalog = new ProviderCatalog();
-        // 保留原激活项：拉模型只是补全目录，把 providerNames[0] 当激活供应商会让
+        // 激活项只认用户的选择：拉模型只是补全目录，把 providerNames[0] 当激活供应商会让
         // 用户 settings.yml 里的 current.profile 在第一次拉取后被悄悄改掉。
-        newCatalog.UpdateProviders(updatedEntries, string.IsNullOrEmpty(currentCatalog.CurrentProviderName)
-            ? (providerNames.Count > 0 ? providerNames[0] : string.Empty)
-            : currentCatalog.CurrentProviderName);
+        // 用户没选过时，仅当目录只剩一个供应商才算无歧义（与 ResolveProvider 同一口径）；
+        // 多供应商时保持为空，由 /config/default 的客户端提示用户 /model 选择，
+        // 而不是把注册表顺序的第一个供应商冒充成用户的选择。
+        var activeProvider = !string.IsNullOrEmpty(currentCatalog.CurrentProviderName)
+            ? currentCatalog.CurrentProviderName
+            : (providerNames.Count == 1 ? providerNames[0] : string.Empty);
+        newCatalog.UpdateProviders(updatedEntries, activeProvider);
         _catalog = newCatalog;
 
         _logger?.LogInformation("[AgentHubServer] === 模型列表拉取完成 ===");

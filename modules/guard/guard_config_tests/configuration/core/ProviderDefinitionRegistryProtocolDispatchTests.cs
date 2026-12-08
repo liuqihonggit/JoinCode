@@ -66,6 +66,62 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
 
     #endregion
 
+    #region 内置预设与 settings.yml 的字段级合并（ADR 0197）
+
+    /// <summary>
+    /// 用户的 vendor 节点只覆盖它写了的字段：没写 endpoint 时必须保留内置预设端点。
+    /// <para>曾经这里是整条替换（endpoint 读不到、defaultEndpoint 传 null），
+    /// 于是 settings.yml 里写过的供应商在注册表里失去端点，Hub 目录与 /login 免配置链路一起断掉。</para>
+    /// </summary>
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: TryGet 结果由前置断言保证")]
+    [Fact]
+    public void UserVendorWithoutEndpoint_KeepsBuiltInPresetEndpoint() {
+        var json = """{"vendor":{"deepseek":{"model":"deepseek-chat"}}}""";
+        var registry = ProviderDefinitionRegistry.Create(CreateLoader(), CreateFs(json));
+
+        var def = registry.TryGet("deepseek")!;
+
+        def.DefaultEndpoint.Should().Be("https://api.deepseek.com",
+            "用户没写 endpoint 时不该把内置预设抹成空，否则 /login 免配置可用这条规则就失效了");
+    }
+
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: TryGet 结果由前置断言保证")]
+    [Fact]
+    public void UserVendorWithEndpoint_OverridesPresetEndpoint() {
+        var json = """{"vendor":{"deepseek":{"endpoint":"https://proxy.internal/v1"}}}""";
+        var registry = ProviderDefinitionRegistry.Create(CreateLoader(), CreateFs(json));
+
+        registry.TryGet("deepseek")!.DefaultEndpoint.Should().Be("https://proxy.internal/v1",
+            "用户显式配置的端点永远赢过内置预设（配置大于代码）");
+    }
+
+    /// <summary>没写 protocol 时沿用内置预设协议 —— 曾经缺省填 openai-compatible，会把 anthropic 预设改成错误协议。</summary>
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: TryGet 结果由前置断言保证")]
+    [Fact]
+    public void UserVendorWithoutProtocol_KeepsBuiltInPresetProtocol() {
+        var json = """{"vendor":{"anthropic":{"model":"claude-sonnet-4-5"}}}""";
+        var registry = ProviderDefinitionRegistry.Create(CreateLoader(), CreateFs(json));
+
+        var def = registry.TryGet("anthropic")!;
+
+        def.Protocol.Should().Be(ProtocolKind.Anthropic,
+            "协议缺省不该顶掉内置预设，否则按 OpenAI 线格式请求 Anthropic 端点必然 400");
+        def.ApiKeyEnvironmentVariable.Should().Be("ANTHROPIC_API_KEY");
+    }
+
+    /// <summary>未核实端点的供应商（azure）禁止被合并逻辑凭空补出端点。</summary>
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: TryGet 结果由前置断言保证")]
+    [Fact]
+    public void UserVendorForEndpointlessPreset_StillHasNoEndpoint() {
+        var json = """{"vendor":{"azure":{"apiKeyEnvVar":"AZURE_OPENAI_API_KEY"}}}""";
+        var registry = ProviderDefinitionRegistry.Create(CreateLoader(), CreateFs(json));
+
+        registry.TryGet("azure")!.DefaultEndpoint.Should().BeNull(
+            "Azure 端点是用户资源，合并逻辑不得凭猜测填值");
+    }
+
+    #endregion
+
     #region anthropic-beta 头可配置验证(配置大于代码)
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]

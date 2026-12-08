@@ -141,13 +141,22 @@ public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
                 var profileNode = property.Value;
                 if (profileNode is null) continue;
 
-                var protocolValue = profileNode["protocol"]?.GetValue<string>() ?? ProtocolKindEnumConstants.OpenAiCompatible;
-                var apiKeyEnvVar = profileNode["apiKeyEnvVar"]?.GetValue<string>();
+                // settings.yml 的 vendor 节点按「字段」覆盖内置预设（ADR 0197），不是整条替换：
+                // 曾经这里丢掉用户写的 endpoint、并把缺省 protocol 强行填成 openai-compatible，
+                // 结果 openai/anthropic/deepseek 等预设端点在注册表里被抹成 null（Hub 目录实测只剩 1 个供应商）。
+                var preset = dict.TryGetValue(vendorName, out var existing) ? existing : null;
+                var protocolValue = profileNode["protocol"]?.GetValue<string>();
+                var protocol = protocolValue is null
+                    ? preset?.Protocol ?? ProtocolKind.OpenAiCompatible
+                    // 用户配置的 protocol 值非法时退回内置预设（再退回 OpenAI 兼容），不因为一个拼写错误丢掉整条 vendor
+                    : ProtocolKindExtensions.FromValue(protocolValue) ?? preset?.Protocol ?? ProtocolKind.OpenAiCompatible;
+                var apiKeyEnvVar = profileNode["apiKeyEnvVar"]?.GetValue<string>() ?? preset?.ApiKeyEnvironmentVariable;
                 var anthropicBeta = profileNode["anthropicBeta"]?.GetValue<string>();
+                var endpoint = profileNode["endpoint"]?.GetValue<string>();
 
-                // 用户配置的 protocol 值非法时退回 OpenAI 兼容（既有行为），不因为一个拼写错误丢掉整个 vendor 节点
-                var protocol = ProtocolKindExtensions.FromValue(protocolValue) ?? ProtocolKind.OpenAiCompatible;
-                dict[vendorName] = CreateDefinition(modelConfigLoader, protocol, vendorName, apiKeyEnvVar, anthropicBeta, defaultEndpoint: null);
+                dict[vendorName] = CreateDefinition(
+                    modelConfigLoader, protocol, vendorName, apiKeyEnvVar, anthropicBeta,
+                    string.IsNullOrWhiteSpace(endpoint) ? preset?.DefaultEndpoint : endpoint.Trim());
             }
             logger?.LogDebug("PDR Registered {Count} vendors: {Vendors}", dict.Count, string.Join(", ", dict.Keys));
         } catch (System.Exception ex) {

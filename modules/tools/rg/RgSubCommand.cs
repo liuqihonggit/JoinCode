@@ -780,10 +780,6 @@ internal static class RgSubCommand {
             """);
     }
 
-    internal sealed record RgOptions(
-        RgSearchSpec Search,
-        RgOutputSpec Output,
-        bool StdinPathInferred = false);
 }
 
 /// <summary>rg --json 单条匹配结果 DTO</summary>

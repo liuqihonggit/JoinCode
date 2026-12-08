@@ -1,7 +1,6 @@
 namespace NativeTui.Core.Repl;
 
-public sealed partial class ReplShell {
-    private sealed partial class InteractionController {
+internal sealed partial class InteractionController {
     /// <summary>补全激活时的专属键拦截（基准 Autocomplete 上下文 + S10 @ 文件补全）：
     /// 斜杠下拉激活：Up/Down 循环导航、Tab 接受不执行、Enter 接受并提交、Esc 仅关建议（优先于打断/清输入/退出）；
     /// @ 文件下拉激活（斜杠未激活时 — 互斥）：Up/Down 导航、Tab/Right 接受替换 @token、Esc 仅关 @ 建议；
@@ -329,6 +328,5 @@ public sealed partial class ReplShell {
         FillInput(selected + " ", cursorToStart: false);
         host._shellState.Items = null;
         host._shellState.Index = 0;
-    }
     }
 }

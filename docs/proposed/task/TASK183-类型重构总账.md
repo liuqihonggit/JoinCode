@@ -226,3 +226,18 @@
 | B10-8 | SubmitController | 同上 | NativeTui 3447/3447 | e79d04f1b |
 | B10-9 | RenderController | 同上 | NativeTui 3447/3447 | 36855f28c |
 | B10-10 | InputController | 同上 | NativeTui 3447/3447 | 071f3c8a7 |
+
+### 批次十一执行记录（2026-12-08，提取类 / 一类型一文件重组）
+
+| # | 项 | 结果 | 验收 | Commit |
+|---|---|---|---|---|
+| B11-1 | InteractionController | 从 ReplShell 内嵌类提取为顶层类（5 partial 文件） | NativeTui 3447/3447 | 02cab8023 |
+| B11-2 | DialogController | 从 ReplShell 内嵌类提取为顶层类 | NativeTui 3447/3447 | 6a0cc14a1 |
+| B11-3 | BackgroundQuery | 从 ReplShell 内嵌类提取为顶层类 | NativeTui 3447/3447 | dbb0c4234 |
+| B11-4 | Rg 类型重组 | RgSearchSpec/OutputSpec/Query/FileResult/Outcome 移入 RgTypes.cs | Rg.Tests 154/154 | 3d420373f |
+| B11-5 | FileHandlerContextGroups | 分组 record 从 FileToolHandlersContext 移出 | Hands 689/689 | d7b51b09b |
+| B11-6 | RgOptions 重组 | 从 RgSubCommand 内嵌 record 提取为顶层 | Rg.Tests 154/154 | 80b935164 |
+| B11-7 | SystemPrompt 子配置 | OutputStyleOptions/CompanionInfo 一类型一文件 | Brain.Prompts 231/231 | 5eea0927e |
+| B11-8 | RgTypes 拆分 | RgOutputSpec/Query/FileResult/Outcome/Options 各独立文件 | Rg.Tests 154/154 | 460d374a6 |
+| B11-9 | AppData 子类型 | AppDataFolders/AppDataFiles 一类型一文件 | AppDataTests 28/28 | d332fc3e0 |
+| B11-10 | 文件工具依赖组 | Edit/Observability 组一类型一文件 | Hands 689/689 | af55e8116 |

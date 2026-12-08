@@ -1,7 +1,6 @@
 namespace NativeTui.Core.Repl;
 
-public sealed partial class ReplShell {
-    private sealed partial class InteractionController(ReplShell host)
+internal sealed partial class InteractionController(ReplShell host)
     {
     /// <summary>transcript 模态按键（S6 收敛 — S5 TranscriptController 唯一引擎）：
     /// 分派契约 `IsActive ? (TryHandleKey || toggle) : toggle` — Controller 未消费
@@ -118,6 +117,5 @@ public sealed partial class ReplShell {
         }
 
         host._output.Write(dumpText);
-    }
     }
 }

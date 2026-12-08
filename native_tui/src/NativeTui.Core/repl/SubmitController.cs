@@ -172,7 +172,7 @@ internal sealed class SubmitController(ReplShell host) {
     {
         if (host._backgroundQueries.Find(query => query.QueryId == queryId) is null)
         {
-            host._backgroundQueries.Add(new ReplShell.BackgroundQuery(queryId));
+            host._backgroundQueries.Add(new BackgroundQuery(queryId));
         }
     }
 

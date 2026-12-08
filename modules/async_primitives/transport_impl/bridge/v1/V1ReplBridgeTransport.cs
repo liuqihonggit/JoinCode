@@ -31,25 +31,36 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
     private readonly SerialBatchEventUploader _uploader;
     private readonly CancellationTokenSource _disposeCts;
 
-    // stream_event 缓冲 — 对齐 TS 端 HybridTransport.streamEventBuffer
-    private readonly List<string> _streamEventBuffer;
-    private Timer? _streamEventTimer;
+    // 分组状态（stream_event 缓冲 / 重连 / 回调）
+    private readonly StreamEventBuffer _streamBuffer = new();
+    private readonly ReconnectState _reconnect = new();
+    private readonly CallbackBundle _callbacks = new();
 
-    // autoReconnect 状态 — 对齐 TS 端 WebSocketTransport
-    private int _reconnectAttempts;
-    private long _reconnectStartTime;
-    private long _lastReconnectAttemptTime;
-    private Timer? _reconnectTimer;
-
-    // 连接状态
+    // 连接状态（跨线程）
     private volatile int _isClosed;
     private volatile int _isConnected;
 
-    // 回调
-    private Action<string>? _onDataCallback;
-    private Action<int?>? _onCloseCallback;
-    private Action? _onConnectCallback;
-    private Action<int, int>? _onBatchDroppedCallback;
+    /// <summary>stream_event 100ms 合并缓冲与定时器。</summary>
+    private sealed class StreamEventBuffer {
+        public readonly List<string> Buffer = [];
+        public Timer? Timer;
+    }
+
+    /// <summary>autoReconnect 状态（指数退避）。</summary>
+    private sealed class ReconnectState {
+        public int Attempts;
+        public long StartTime;
+        public long LastAttemptTime;
+        public Timer? Timer;
+    }
+
+    /// <summary>事件回调集合。</summary>
+    private sealed class CallbackBundle {
+        public Action<string>? OnData;
+        public Action<int?>? OnClose;
+        public Action? OnConnect;
+        public Action<int, int>? OnBatchDropped;
+    }
     private int _disposed;
 
     /// <summary>因 maxConsecutiveFailures 丢弃的批次计数</summary>
@@ -67,7 +78,6 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
         _httpClient = httpClient;
         _wsTransport = wsTransport;
         _disposeCts = disposeCts;
-        _streamEventBuffer = [];
 
         _uploader = new SerialBatchEventUploader(
             _httpClient,
@@ -125,9 +135,9 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
 
         // 对齐 TS 端 HybridTransport.write: stream_event 延迟缓冲
         if (IsStreamEvent(message)) {
-            _streamEventBuffer.Add(message);
-            if (_streamEventTimer is null) {
-                _streamEventTimer = new Timer(
+            _streamBuffer.Buffer.Add(message);
+            if (_streamBuffer.Timer is null) {
+                _streamBuffer.Timer = new Timer(
                     _ => {
                         try { FlushStreamEvents(); }
                         catch (Exception ex) { _logger?.LogWarning(ex, "[V1Transport] stream_event flush timer 回调异常"); }
@@ -177,18 +187,18 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
     public string GetStateLabel() {
         if (_isClosed != 0) return "closed";
         if (_isConnected != 0) return "connected";
-        if (_reconnectAttempts > 0) return "reconnecting";
+        if (_reconnect.Attempts > 0) return "reconnecting";
         return "disconnected";
     }
 
     /// <summary>设置数据接收回调</summary>
-    public void SetOnData(Action<string> callback) => _onDataCallback = callback;
+    public void SetOnData(Action<string> callback) => _callbacks.OnData = callback;
     /// <summary>设置关闭回调</summary>
-    public void SetOnClose(Action<int?> callback) => _onCloseCallback = callback;
+    public void SetOnClose(Action<int?> callback) => _callbacks.OnClose = callback;
     /// <summary>设置连接成功回调</summary>
-    public void SetOnConnect(Action callback) => _onConnectCallback = callback;
+    public void SetOnConnect(Action callback) => _callbacks.OnConnect = callback;
     /// <summary>设置批次丢弃回调</summary>
-    public void SetOnBatchDropped(Action<int, int> callback) => _onBatchDroppedCallback = callback;
+    public void SetOnBatchDropped(Action<int, int> callback) => _callbacks.OnBatchDropped = callback;
 
     /// <summary>启动连接（火并忘，异步建立 WS 连接）</summary>
     public void Connect() {
@@ -224,11 +234,11 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
         Interlocked.Exchange(ref _isClosed, 1);
         Interlocked.Exchange(ref _isConnected, 0);
         _logger?.LogDebug("[V1Transport] 关闭传输");
-        _streamEventTimer?.Dispose();
-        _streamEventTimer = null;
-        _streamEventBuffer.Clear();
-        _reconnectTimer?.Dispose();
-        _reconnectTimer = null;
+        _streamBuffer.Timer?.Dispose();
+        _streamBuffer.Timer = null;
+        _streamBuffer.Buffer.Clear();
+        _reconnect.Timer?.Dispose();
+        _reconnect.Timer = null;
         var uploader = _uploader;
         await Task.Run(() => FlushAndCloseUploaderAsync(uploader)).ConfigureAwait(false);
         _disposeCts.CancelAndDisposeSafe(_logger);
@@ -269,11 +279,11 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
 
             await _wsTransport.StartAsync(_disposeCts.Token).ConfigureAwait(false);
             Interlocked.Exchange(ref _isConnected, 1);
-            _reconnectAttempts = 0;
-            _reconnectStartTime = 0;
-            _lastReconnectAttemptTime = 0;
+            _reconnect.Attempts = 0;
+            _reconnect.StartTime = 0;
+            _reconnect.LastAttemptTime = 0;
             _logger?.LogInformation("[V1Transport] WS 连接已建立");
-            _onConnectCallback?.Invoke();
+            _callbacks.OnConnect?.Invoke();
         } catch (Exception ex) {
             _logger?.LogError(ex, "[V1Transport] WS 连接失败");
             HandleConnectionError(null);
@@ -290,7 +300,7 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
         // 永久关闭码: 不重连 — 对齐 TS 端 PERMANENT_CLOSE_CODES (1002, 4001, 4003)
         if (IsPermanentCloseCode(closeCode)) {
             _logger?.LogError("[V1Transport] 永久关闭码 {CloseCode}，不重连", closeCode);
-            _onCloseCallback?.Invoke(closeCode);
+            _callbacks.OnClose?.Invoke(closeCode);
             return;
         }
 
@@ -299,7 +309,7 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
             var freshHeader = _options.RefreshHeaders();
             if (!ShouldRetryOn4003(closeCode, freshHeader, _options.AuthHeader)) {
                 _logger?.LogError("[V1Transport] 4003 且 headers 未变化，不重连");
-                _onCloseCallback?.Invoke(closeCode);
+                _callbacks.OnClose?.Invoke(closeCode);
                 return;
             }
             _logger?.LogInformation("[V1Transport] 4003 但 headers 已刷新，将重连");
@@ -309,37 +319,37 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
         // 指数退避重连 — 对齐 TS 端 WebSocketTransport autoReconnect
         var now = _clock.GetUtcNowOffset().ToUnixTimeMilliseconds();
 
-        if (_reconnectStartTime == 0) {
-            _reconnectStartTime = now;
+        if (_reconnect.StartTime == 0) {
+            _reconnect.StartTime = now;
         }
 
         // 系统休眠检测 — 对齐 TS 端 SLEEP_DETECTION_THRESHOLD_MS
-        if (ShouldResetReconnectBudget(_lastReconnectAttemptTime, now, SleepDetectionThresholdMs)) {
+        if (ShouldResetReconnectBudget(_reconnect.LastAttemptTime, now, SleepDetectionThresholdMs)) {
             _logger?.LogInformation("[V1Transport] 检测到系统休眠，重置重连预算");
-            _reconnectStartTime = now;
-            _reconnectAttempts = 0;
+            _reconnect.StartTime = now;
+            _reconnect.Attempts = 0;
         }
-        _lastReconnectAttemptTime = now;
+        _reconnect.LastAttemptTime = now;
 
-        var elapsed = now - _reconnectStartTime;
+        var elapsed = now - _reconnect.StartTime;
         if (IsReconnectBudgetExhausted(elapsed, DefaultReconnectGiveUpMs)) {
             _logger?.LogError("[V1Transport] 重连预算耗尽（{Elapsed}ms），放弃", elapsed);
-            _onCloseCallback?.Invoke(closeCode);
+            _callbacks.OnClose?.Invoke(closeCode);
             return;
         }
 
-        _reconnectAttempts++;
-        var baseDelay = ComputeReconnectBaseDelay(_reconnectAttempts, DefaultBaseReconnectDelayMs, DefaultMaxReconnectDelayMs);
+        _reconnect.Attempts++;
+        var baseDelay = ComputeReconnectBaseDelay(_reconnect.Attempts, DefaultBaseReconnectDelayMs, DefaultMaxReconnectDelayMs);
         // ±25% 抖动 — 对齐 TS 端
         var jitter = baseDelay * 0.25 * (2.0 * Random.Shared.NextDouble() - 1.0);
         var delay = Math.Max(0, (int)(baseDelay + jitter));
 
         _logger?.LogInformation(
             "[V1Transport] 将在 {Delay}ms 后重连（第 {Attempt} 次，已过 {Elapsed}ms）",
-            delay, _reconnectAttempts, elapsed);
+            delay, _reconnect.Attempts, elapsed);
 
-        _reconnectTimer?.Dispose();
-        _reconnectTimer = new Timer(
+        _reconnect.Timer?.Dispose();
+        _reconnect.Timer = new Timer(
             _ => _ = ReconnectAsync(),
             null,
             delay,
@@ -358,7 +368,7 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
 
             Interlocked.Exchange(ref _isConnected, 1);
             _logger?.LogInformation("[V1Transport] WS 重连成功");
-            _onConnectCallback?.Invoke();
+            _callbacks.OnConnect?.Invoke();
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "[V1Transport] 重连失败");
             HandleConnectionError(null);
@@ -446,20 +456,20 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
 
     /// <summary>取出并清空 stream_event 缓冲</summary>
     private List<string> TakeStreamEvents() {
-        _streamEventTimer?.Dispose();
-        _streamEventTimer = null;
+        _streamBuffer.Timer?.Dispose();
+        _streamBuffer.Timer = null;
 
-        if (_streamEventBuffer.Count == 0) return [];
+        if (_streamBuffer.Buffer.Count == 0) return [];
 
-        var result = new List<string>(_streamEventBuffer);
-        _streamEventBuffer.Clear();
+        var result = new List<string>(_streamBuffer.Buffer);
+        _streamBuffer.Buffer.Clear();
         return result;
     }
 
     /// <summary>stream_event 延迟定时器到期 — 入队缓冲的事件</summary>
     private void FlushStreamEvents() {
-        _streamEventTimer?.Dispose();
-        _streamEventTimer = null;
+        _streamBuffer.Timer?.Dispose();
+        _streamBuffer.Timer = null;
 
         var buffered = TakeStreamEvents();
         if (buffered.Count == 0) return;
@@ -479,11 +489,11 @@ public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
             batchSize, failures);
 
         // 对齐 TS 端 onBatchDropped: 通知上层状态变为 reconnecting + 唤醒轮询
-        _onBatchDroppedCallback?.Invoke(batchSize, failures);
+        _callbacks.OnBatchDropped?.Invoke(batchSize, failures);
     }
 
     private void OnWsMessageReceived(object? sender, TransportMessageReceivedEventArgs e) {
-        _onDataCallback?.Invoke(e.Message);
+        _callbacks.OnData?.Invoke(e.Message);
     }
 
     private void OnWsError(object? sender, TransportErrorEventArgs e) {

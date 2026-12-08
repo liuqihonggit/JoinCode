@@ -158,3 +158,16 @@
 <!-- 原因: P0 改动面小、可快速验证，先建立节奏；P1 按方法数降序（DshRpcDispatcher 112 → QueryEngine 47 → Program 41）优先解决职责混杂最重的类型 -->
 <!-- 替代方案: 按行数排序（SwissTable 1798 第一）——但其为集合库嵌套类型，结构自洽，重构收益低于职责混杂型类 -->
 <!-- 验证: 清单基于脚本实测（7218 类型，196 个 ≥400 行） -->
+
+### 批次六执行记录（2026-12-08，超长文件/字段治理续）
+
+| # | 项 | 结果 | 验收 | Commit |
+|---|---|---|---|---|
+| B6-1 | SwissTableHelper 文件拆分 | 1299 → 主 315 + Avx2 378 + Sse2 256 + Fallback 256（按 SIMD 实现） | Structura.Tests 401/401 | 6350cc7ac |
+| B6-2 | V1ReplBridgeTransport 字段聚合 | 19 → 13（缓冲/重连/回调三组状态类） | Transport.Impl.Tests 218/218 | 798215503 |
+| B6-3 | McpToolDispatchGenerator 拆分 | 1412 → 主 260 + TypeMapping 362 + Generate 647 + Models 152 | 生成器+下游 Engine 编译通过 | 72a82252e |
+| B6-4 | MessageRenderer 拆分 | 827 → 主 107 + Tool 460 + Ui 259 | native_tui 编译通过 | f04fa571d |
+| B6-5 | 审计CLI Program 拆分 | 1334 → 主 203 + Fix 907 + Reports 244 | JccAuditCli 编译通过 | 44b45febc |
+| B6-6 | BashRegexCheckRegistry 拆分 | 1005 → 主 181 + Checks1 360 + Checks2 463 | Guard.Security 编译通过 | e0df900f3 |
+| B6-7 | GitHubRunLogFilterRunner 拆分 | 1078 → 主 230 + Fetch 237 + Filter 609 | gh 编译通过 | e795d2493 |
+| B6-8 | GitHubToolHandlers.P4 拆分 | 978 → 主 404 + Discussion 173 + Project 400 | gh 编译通过 | 57bda6cac |

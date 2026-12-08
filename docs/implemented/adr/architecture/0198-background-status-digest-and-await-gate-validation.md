@@ -48,6 +48,9 @@
 - `SessionController`（主代理面）：`IterationStartInjector` 每步触发，用每回合重置的标记
   （`StreamResponseAsync` 入口清零 + `Interlocked`）保证**每回合只在首个迭代步注入一次**；
   事件通知仍按步排空，两者职责分离。
+- 主代理增量回写 `PersistTurnDeltaAsync` 按 `IBackgroundStatusDigest.MessageOpenTag`
+  过滤用户消息 —— 主代理路径的摘要在 `BaseCount` 之后加入，不像 ChatService 路径能靠索引天然排除，
+  不过滤会逐轮把过期快照写进上下文与 transcript（转录差量取自上下文快照，同源排除）。
 
 ### 2. 闸门 6 的运行时句柄校验
 
@@ -73,5 +76,6 @@
 ## 验收
 
 - 单测：摘要四类来源合并、registry 与进程表去重、零句柄返回 null、闸门 6 无句柄拒绝/有句柄放行、
-  摘要提供方缺失时旧行为不变；
-- 真机：`jcc` 真机起后台命令后，下一轮模型可见 `<background-status>`；无后台任务时选 6 被拒绝并收到改选指引。
+  摘要提供方缺失时旧行为不变；主代理路径摘要注入真实发生但不落库（Host 持久化回归测试）；
+- 真机：`jcc` 真机起后台命令后，下一轮模型可见 `<background-status>`；无后台任务时选 6 被拒绝并收到改选指引；
+  回合结束后 `~/.jcc/sessions/<会话>/transcript.jsonl` 不含 `<background-status>`（摘要不落库实证）。

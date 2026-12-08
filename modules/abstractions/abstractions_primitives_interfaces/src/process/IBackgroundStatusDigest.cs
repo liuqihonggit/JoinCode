@@ -9,6 +9,12 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </para>
 /// </summary>
 public interface IBackgroundStatusDigest {
+    /// <summary>
+    /// 摘要消息的开头标记 — 持久化层据此识别并丢弃这份临时投影：
+    /// 摘要只服务当轮，落库会在历史里累积过期快照（ADR 0198 不落库）。
+    /// </summary>
+    public const string MessageOpenTag = "<background-status>";
+
     /// <summary>构建后台现状摘要；没有任何运行中句柄时返回 null（不注入空摘要）。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>形如 <c>&lt;background-status&gt;…</c> 的注入文本；无句柄时为 null。</returns>

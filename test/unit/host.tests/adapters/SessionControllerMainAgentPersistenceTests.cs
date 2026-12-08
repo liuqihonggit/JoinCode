@@ -98,6 +98,91 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         return mock.Object;
     }
 
+    /// <summary>
+    /// ADR 0198 不落库：主代理步首注入的后台摘要只进本轮查询历史，
+    /// 不得随回合增量写回上下文管理器/transcript。
+    /// </summary>
+    [Fact]
+    public async Task MainAgentPath_DoesNotPersist_BackgroundDigest() {
+        var contextManager = new Mock<IChatContextManager>();
+        contextManager.SetupGet(c => c.SessionId).Returns("test-session");
+
+        var history = new MessageList();
+        history.AddSystemMessage("system prompt");
+        contextManager.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(history);
+
+        var transcript = new Mock<ITranscriptService>();
+        transcript.Setup(t => t.AppendEntriesAsync(
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var digest = new Mock<IBackgroundStatusDigest>();
+        digest.Setup(d => d.BuildDigestAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync($"{IBackgroundStatusDigest.MessageOpenTag}\n后台还有 1 项在跑\n</background-status>");
+
+        var services = new ServiceCollection();
+        services.AddSingleton(contextManager.Object);
+        services.AddSingleton(transcript.Object);
+        services.AddSingleton(digest.Object);
+        var sp = services.BuildServiceProvider();
+
+        var agent = new AgentBase(
+            task: string.Empty,
+            options: null,
+            queryEngine: CreateQueryEngineThatSimulatesToolTurnsWithInjection(),
+            logger: null,
+            name: "main",
+            role: AgentRole.Coordinator,
+            contextManager: contextManager.Object);
+        var controller = new SessionController(
+            new Mock<IChatService>().Object,
+            new Mock<IEventConsumer>().Object,
+            new TurnDiffService(),
+            "test-session",
+            sp,
+            mainAgent: agent);
+
+        var result = await controller.StreamResponseAsync("读取 README", CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(result.Succeeded, result.ErrorMessage);
+        // 注入真实发生（非空跑）：摘要构建被调用且进了本轮历史
+        digest.Verify(d => d.BuildDigestAsync(It.IsAny<CancellationToken>()), Times.Once);
+        history.Should().Contain(m => m.Content != null && m.Content.Contains("<background-status>"));
+        // 但持久化增量必须过滤它；工具轮次与最终回答照常落库
+        contextManager.Verify(c => c.AddUserMessageAsync(
+            It.Is<string>(text => text.Contains("<background-status>")), It.IsAny<MessageOriginKind?>(), It.IsAny<CancellationToken>()), Times.Never);
+        contextManager.Verify(c => c.AddAssistantToolCallMessageAsync(
+            null, It.IsAny<IReadOnlyDictionary<string, JsonElement>>(), It.IsAny<CancellationToken>()), Times.Once);
+        contextManager.Verify(c => c.AddAssistantMessageAsync("final answer", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>mock QueryEngine — 首个迭代起点回调 OnIterationStart（复刻真实引擎的步首注入时机）。</summary>
+    private static IQueryEngine CreateQueryEngineThatSimulatesToolTurnsWithInjection() {
+        var mock = new Mock<IQueryEngine>();
+        mock.Setup(e => e.QueryAsync(It.IsAny<string>(), It.IsAny<MessageList>(), It.IsAny<QueryOptions?>(), It.IsAny<CancellationToken>()))
+            .Returns((string input, MessageList history, QueryOptions? options, CancellationToken ct) =>
+                SimulateToolTurnWithInjectionAsync(input, history, options, ct));
+        return mock.Object;
+    }
+
+    private static async IAsyncEnumerable<QueryStreamChunk> SimulateToolTurnWithInjectionAsync(
+        string input,
+        MessageList history,
+        QueryOptions? options,
+        [EnumeratorCancellation] CancellationToken ct) {
+        ct.ThrowIfCancellationRequested();
+        history.AddUserMessage(input);
+        if (options?.OnIterationStart is { } injector)
+            await injector(history, ct);
+        history.Add(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata([
+            new ToolCallEntry { Id = "call-1", Name = "read", Arguments = "{}" }
+        ])));
+        history.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata("call-1", "read")));
+        history.AddAssistantMessage("final answer");
+        yield return new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = "final answer" };
+        yield return new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Content = "final answer" };
+    }
+
     /// <summary>模拟 ReAct 单轮：user → assistant(tool_call) → tool(result) → assistant(final)。</summary>
     private static async IAsyncEnumerable<QueryStreamChunk> SimulateToolTurnAsync(
         string input,

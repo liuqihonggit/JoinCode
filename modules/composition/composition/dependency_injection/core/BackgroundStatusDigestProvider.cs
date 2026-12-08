@@ -48,7 +48,7 @@ public sealed class BackgroundStatusDigestProvider : IBackgroundStatusDigest {
                 return null;
 
             var builder = new StringBuilder();
-            builder.AppendLine("<background-status>");
+            builder.AppendLine(IBackgroundStatusDigest.MessageOpenTag);
             builder.AppendLine($"后台还有 {entries.Count} 项在跑（查看：shell_background_list / tool_task_list）");
             foreach (var entry in entries.Take(MaxEntries))
                 builder.AppendLine(entry);

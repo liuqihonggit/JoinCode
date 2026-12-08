@@ -10,6 +10,7 @@ namespace NativeTui.Core.Bridge;
 /// 后台任务（background_task — M8-8 常驻面板 upsert）。/// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(SessionInfo), "session_info")]
+[JsonDerivedType(typeof(AuthStatusChanged), "auth_status_changed")]
 [JsonDerivedType(typeof(PermissionModeChanged), "permission_mode_changed")]
 [JsonDerivedType(typeof(TurnStarted), "turn_started")]
 [JsonDerivedType(typeof(ThinkingStarted), "thinking_started")]
@@ -56,6 +57,15 @@ public abstract record BridgeEvent
     /// LoggedIn 默认 true（旧引擎未上报登录态不拦截 — 仅新引擎显式 false 时 TUI 门禁关闭）。
     /// </summary>
     public sealed record SessionInfo(string Version, string? Model, string PermissionMode, bool BypassAvailable, string Cwd, string? Vendor = null, bool LoggedIn = true) : BridgeEvent;
+
+    /// <summary>
+    /// 认证结算（TASK188 — 来自 IEventConsumer.OnAuthStatus 的结束回调）：
+    /// /login、/oauth-refresh 等认证命令结束时通知宿主刷新会话信息与 Hub 模型目录，
+    /// 否则登录成功后横幅仍停留在旧模型、TUI 登录门也不会重新判态（必须重启才生效）。
+    /// ErrorText 为 null 表示认证成功；失败时携带命令侧错误文案（宿主不刷新）。
+    /// </summary>
+    public sealed record AuthStatusChanged(bool Success,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ErrorText = null) : BridgeEvent;
 
     /// <summary>权限模式切换回执（mode 为引擎实际生效值 — 安全闸拦截时与请求值不同）。</summary>
     public sealed record PermissionModeChanged(string Mode) : BridgeEvent;

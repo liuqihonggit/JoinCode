@@ -216,6 +216,13 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
         }
     }
 
+    /// <summary>认证结算 → AuthStatusChanged（TASK188 — /login 等认证命令结束时由 LoginCommand 上报；
+    /// 会话级事件不带 queryId：宿主据此重拉 Hub 模型并刷新 session_info，否则登录后必须重启才生效）。</summary>
+    public void OnAuthStatus(bool isAuthenticating, List<string>? output = null, string? error = null) {
+        if (isAuthenticating) return;
+        _events.Enqueue(new BridgeEvent.AuthStatusChanged(string.IsNullOrEmpty(error), error));
+    }
+
     /// <summary>每轮提示词注入快照 → PromptInjected（TASK145 — 预处理后本轮真实系统提示词全文；
     /// ReplBridgeDriver 建对应轮次的 PromptContextItem。显式实现：DIM 默认实现经类类型调用不可见 — 先例同上）。</summary>
     public void OnPromptInjected(PromptInjectionSnapshot snapshot) {

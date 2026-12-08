@@ -35,6 +35,9 @@ public sealed record ReplShellOptions {
     /// <summary>停止任务回调。</summary>
     public Action<string, string>? OnStopTask { get; init; }
 
+    /// <summary>认证结算回调（TASK188 — /login 等认证命令结束后触发宿主刷新；null = 不刷新）。</summary>
+    public Action<bool>? OnAuthSettled { get; init; }
+
     /// <summary>流式 markdown 投影器。</summary>
     public IStreamingMarkdownProjector? StreamingProjector { get; init; }
 

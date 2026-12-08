@@ -101,6 +101,7 @@ public sealed class LoginCommand : ChatCommandBase {
     /// <summary>
     /// 裸 <c>/login</c> 先列供应商让用户选序号 — 新手不知道供应商名时无从下手（对齐 opencode /connect）。
     /// 输入走 <see cref="ChatCommandContext.Prompt"/>（TUI 安全通道）；无 Prompt 回调（脚本/测试）时回落默认 openai。
+    /// 列表标注是否内置端点：azure/agnes/sensenova 需要用户自备 Endpoint，选错会多一步交互。
     /// </summary>
     private static string PickProviderName(ChatCommandContext context) {
         var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
@@ -110,9 +111,14 @@ public sealed class LoginCommand : ChatCommandBase {
         var providers = registry.GetRegisteredProviders();
         if (providers.Length == 0) return defaultProvider;
 
-        TerminalHelper.WriteLine($"{TerminalColors.Muted}可登录的供应商:{AnsiStyleEnumConstants.Reset}");
-        for (var i = 0; i < providers.Length; i++)
-            TerminalHelper.WriteLine($"  {TerminalColors.Muted}{i + 1}.{AnsiStyleEnumConstants.Reset} {providers[i]}");
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}可登录的供应商（内置端点 = 只需 API Key）:{AnsiStyleEnumConstants.Reset}");
+        for (var i = 0; i < providers.Length; i++) {
+            var definition = registry.TryGet(providers[i]);
+            var hint = definition?.RequiresInteractiveEndpoint == true
+                ? "（需自备 Endpoint）"
+                : definition?.DefaultEndpoint is not null ? "（内置端点）" : string.Empty;
+            TerminalHelper.WriteLine($"  {TerminalColors.Muted}{i + 1}.{AnsiStyleEnumConstants.Reset} {providers[i]}{hint}");
+        }
 
         var input = context.Prompt($"请输入供应商序号 (1-{providers.Length}，直接回车默认 {defaultProvider}):");
         if (int.TryParse(input?.Trim(), out var index) && index >= 1 && index <= providers.Length)

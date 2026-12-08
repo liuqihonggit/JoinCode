@@ -83,6 +83,31 @@ public sealed class EngineSessionTests {
         Assert.False(EngineSession.BuildSessionInfoEvent(checker: null, fastMode, withoutKey).LoggedIn);
     }
 
+    /// <summary>TASK188 — Hub 模式本地 ApiKey 恒为空：登录态必须吃宿主探测结果，否则有 Key 的用户也会被登录门拦死。</summary>
+    [Fact]
+    public async Task BuildSessionInfoEvent_HubMode_LoggedInOverrideWins()
+    {
+        await using var fastMode = new FastModeService();
+        var hubConfig = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "hub", Protocol = "hub", ApiKey = "" }
+        };
+
+        Assert.False(EngineSession.BuildSessionInfoEvent(checker: null, fastMode, hubConfig).LoggedIn);
+        Assert.True(EngineSession.BuildSessionInfoEvent(checker: null, fastMode, hubConfig, loggedIn: true).LoggedIn);
+    }
+
+    /// <summary>TASK188 — "hub" 是内部协议名不是供应商：横幅不应显示 hub/当前模型未设置。</summary>
+    [Fact]
+    public async Task BuildSessionInfoEvent_HubVendor_IsHidden()
+    {
+        await using var fastMode = new FastModeService();
+        var hubConfig = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "hub", Protocol = "hub" }
+        };
+
+        Assert.Null(EngineSession.BuildSessionInfoEvent(checker: null, fastMode, hubConfig).Vendor);
+    }
+
     /// <summary>TUI 静默日志（修复：引擎 Console 日志直写 stderr 与 inline 渲染交错致光标错乱/横向线残影）—
     /// provider 必须是 SilentLoggerProvider（禁止 Console 系 provider）。</summary>
     [Fact]

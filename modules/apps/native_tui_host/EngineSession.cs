@@ -16,8 +16,10 @@ public sealed class EngineSession : IAsyncDisposable {
     private readonly IFastModeService? _fastMode;
     private readonly TuiCommandCallbacks _commandCallbacks;
     private readonly BackgroundTaskEventPump? _backgroundPump;
+    private readonly bool _isHubSession;
+    private volatile bool _loggedIn;
 
-    private EngineSession(EngineSessionFactory.Result engine, EngineTurnClient client, TuiPermissionBridge permissionBridge, TuiAskBridge askBridge, PermissionChecker? checker, IFastModeService? fastMode, TuiCommandCallbacks commandCallbacks, BackgroundTaskEventPump? backgroundPump) {
+    private EngineSession(EngineSessionFactory.Result engine, EngineTurnClient client, TuiPermissionBridge permissionBridge, TuiAskBridge askBridge, PermissionChecker? checker, IFastModeService? fastMode, TuiCommandCallbacks commandCallbacks, BackgroundTaskEventPump? backgroundPump, bool loggedIn) {
         _engine = engine;
         _client = client;
         _permissionBridge = permissionBridge;
@@ -26,6 +28,8 @@ public sealed class EngineSession : IAsyncDisposable {
         _fastMode = fastMode;
         _commandCallbacks = commandCallbacks;
         _backgroundPump = backgroundPump;
+        _isHubSession = IsHubConfig(engine.Config);
+        _loggedIn = loggedIn;
     }
 
     /// <summary>回合客户端 — 主循环消费面（Submit/Interrupt/SetPermissionMode/DrainEvents）。</summary>
@@ -49,8 +53,87 @@ public sealed class EngineSession : IAsyncDisposable {
     public string SessionId =>
         _engine.Services.GetService<IChatContextManager>()?.SessionId ?? _engine.SessionId;
 
-    /// <summary>重发 session_info 事件 — 模型/供应商切换等运行时状态变化后刷新 banner（ReplBridgeDriver.ApplySessionInfo 差分上屏）。</summary>
-    public void RefreshSessionInfo() => _client.Enqueue(BuildSessionInfoEvent(_checker, _fastMode, _engine.Config));
+    /// <summary>重发 session_info 事件 — 模型/供应商切换等运行时状态变化后刷新 banner（ReplBridgeDriver.ApplySessionInfo 差分上屏）。
+    /// Hub 模式的登录态来自 <see cref="_loggedIn"/>（/config/default 探测 + 登录后刷新），不能用本地空 ApiKey 判定（TASK188）。</summary>
+    public void RefreshSessionInfo() => _client.Enqueue(BuildSessionInfoEvent(_checker, _fastMode, _engine.Config, _isHubSession ? _loggedIn : null));
+
+    /// <summary>是否 Hub 会话（凭据与模型都在 Hub 侧，本地 Provider.ApiKey 恒为空）。</summary>
+    public bool IsHubSession => _isHubSession;
+
+    /// <summary>首跑未登录 — 宿主据此输出一次 /login 引导（footer 的「未登录」是状态栏，不是步骤说明）。</summary>
+    public bool NeedsFirstRunHint => _isHubSession && !_loggedIn;
+
+    /// <summary>启动时 Hub 已登录但目录还没模型（Hub 启动拉取慢/网络抖动）— 宿主后台补拉，避免"必须重启"。</summary>
+    public bool ShouldRefreshModelsAtStartup =>
+        _isHubSession && _loggedIn && string.IsNullOrWhiteSpace(_engine.Config?.Provider?.ModelId);
+
+    /// <summary>
+    /// 登录后刷新（TASK188）— 重拉 Hub 凭据态与模型目录 → 自动选模型 → 重发 session_info。
+    /// 登录写 auth.yml 后 Hub 侧是异步热重载，所以按 <paramref name="waitForModels"/> 轮询一段时间：
+    /// 否则刷新发生在 Hub 拉模型之前，横幅仍是"当前模型未设置"，用户以为登录没生效。
+    /// </summary>
+    /// <param name="waitForModels">true = 最多等 ~10s 直到目录有模型（登录路径）；false = 单次探测（启动补拉之外的场景）。</param>
+    /// <param name="announce">true = 刷新结果以系统旁白上屏（登录路径）；false = 静默（启动补拉）。</param>
+    public async Task RefreshHubSessionAsync(bool waitForModels = false, bool announce = false, CancellationToken cancellationToken = default) {
+        try {
+            if (!_isHubSession) {
+                RefreshSessionInfo();
+                return;
+            }
+
+            HubModelInfo? selected = null;
+            var deadlineMs = Environment.TickCount64 + (waitForModels ? 10_000 : 2_500);
+            while (true) {
+                var (loggedIn, models) = await HubSessionProbe.FetchAsync(cancellationToken).ConfigureAwait(false);
+                if (loggedIn is { } state) _loggedIn = state;
+                if (models is { Count: > 0 }) {
+                    selected = await ApplyHubModelsAsync(models, cancellationToken).ConfigureAwait(false);
+                    break;
+                }
+                if (Environment.TickCount64 >= deadlineMs) break;
+                await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+            }
+
+            RefreshSessionInfo();
+            if (!announce) return;
+
+            _client.Enqueue(new BridgeEvent.SystemNotice(selected is not null
+                ? $"登录成功：{selected.Provider} / {selected.Name} —— 直接输入问题开始"
+                : _loggedIn
+                    ? "已检测到凭据，但 Hub 还没拉到模型 —— 检查网络与 Key 后重新 /login，或稍候用 /model 选择"
+                    : "登录未完成 —— 输入 /login 重新选择供应商"));
+        } catch (OperationCanceledException) {
+        } catch (Exception ex) {
+            Diag.WriteLine($"[HUB] 登录后刷新失败: {ex.Message}");
+            RefreshSessionInfo();
+        }
+    }
+
+    /// <summary>应用 Hub 模型目录 — 选模型（保留当前选择，否则首个可用）并写入 DI 模型配置 + 主模型 + settings。</summary>
+    private async Task<HubModelInfo?> ApplyHubModelsAsync(List<HubModelInfo> models, CancellationToken cancellationToken) {
+        if (_engine.Config?.Provider is not { } provider) return null;
+
+        var currentModel = string.IsNullOrWhiteSpace(_fastMode?.PrimaryModelId) ? provider.ModelId : _fastMode.PrimaryModelId;
+        var vendorFilter = string.Equals(provider.Vendor, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase)
+            ? null
+            : provider.Vendor;
+        var selected = EngineApplicationBuilder.SelectHubModel(models, currentModel, vendorFilter);
+
+        if (_engine.Services.GetService<IModelConfigLoader>() is { } loader)
+            EngineApplicationBuilder.ApplyHubModelsToConfigLoader(loader, models, selected);
+
+        // Provider 是 DI 单例里的可变对象（VendorPickerAssembly 同款原地写）— 每轮请求读的就是它
+        provider.Vendor = selected.Provider;
+        provider.ModelId = selected.Name;
+        _fastMode?.SetPrimaryModel(selected.Name);
+        if (_engine.Services.GetService<IConfigurationService>() is { } configuration)
+            await configuration.SetAsync("model", selected.Name, cancellationToken).ConfigureAwait(false);
+        return selected;
+    }
+
+    /// <summary>Hub 协议会话判定 — LoadHubConfigAsync 固定写 Protocol=hub 且 ApiKey 为空。</summary>
+    private static bool IsHubConfig(WorkflowConfig? config) =>
+        string.Equals(config?.Provider?.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>TUI 静默日志 provider（internal — 测试断言非 Console：Console 直写 stderr 与 inline 渲染交错致光标错乱/横向线残影）。
     /// 错误反馈走 EngineTurnClient Error 事件链（● 回合执行失败），不依赖引擎日志。</summary>
@@ -191,8 +274,13 @@ public sealed class EngineSession : IAsyncDisposable {
                     BackgroundEventTexts.SuspendedNotice(gap));
             }
 
-            var session = new EngineSession(engine, client, permissionBridge, askBridge, checker, fastMode, commandCallbacks, backgroundPump);
-            client.Enqueue(BuildSessionInfoEvent(checker, fastMode, engine.Config));
+            // TASK188 — Hub 模式下本地 Provider.ApiKey 恒为空（凭据由 Hub 持有），登录门判据取 /config/default 的
+            // loggedIn；探测失败（Hub 瞬时无响应）默认 true — 宁可让请求自己报 400 引导，也不能误拦已配置用户。
+            var loggedIn = IsHubConfig(engine.Config)
+                ? await HubSessionProbe.TryGetLoggedInAsync(cancellationToken).ConfigureAwait(false) ?? true
+                : !string.IsNullOrWhiteSpace(engine.Config?.Provider?.ApiKey);
+            var session = new EngineSession(engine, client, permissionBridge, askBridge, checker, fastMode, commandCallbacks, backgroundPump, loggedIn);
+            client.Enqueue(BuildSessionInfoEvent(checker, fastMode, engine.Config, loggedIn));
             return session;
         } catch {
             await engine.Host.DisposeAsync().ConfigureAwait(false);
@@ -211,12 +299,15 @@ public sealed class EngineSession : IAsyncDisposable {
 
     /// <summary>组装会话握手事件（internal — 测试断言 SetPrimaryModel 后 Model 字段更新）。版本（引擎程序集）/当前模型（FastMode 主模型，未设置为 null）/
     /// 权限模式（安全闸后的实际值）/bypass 可用性（!DisableBypassGate）/cwd/供应商（WorkflowConfig.Provider.Vendor，TASK058 banner 显示）/
-    /// 登录态（Provider.ApiKey 非空 = 能对话，TASK060 TUI 提交门禁依据）。</summary>
-    internal static BridgeEvent.SessionInfo BuildSessionInfoEvent(PermissionChecker? checker, IFastModeService? fastMode, WorkflowConfig? config = null) {
+    /// 登录态（TASK188 — Hub 模式由 /config/default 探测传入；直连模式仍以本地 ApiKey 非空判定）。</summary>
+    internal static BridgeEvent.SessionInfo BuildSessionInfoEvent(PermissionChecker? checker, IFastModeService? fastMode, WorkflowConfig? config = null, bool? loggedIn = null) {
         var version = typeof(EngineSessionFactory).Assembly.GetName().Version is { } v ? v.ToString(3) : "0.0.0";
         var mode = checker?.CurrentMode ?? EnginePermissionMode.Auto;
         var vendor = config?.Provider?.Vendor;
-        var loggedIn = !string.IsNullOrWhiteSpace(config?.Provider?.ApiKey);
+        // "hub" 是内部协议名，不是用户选的供应商 — 横幅显示 hub/xxx 只会让人困惑（TASK188）
+        if (string.Equals(vendor, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase))
+            vendor = null;
+        var logged = loggedIn ?? !string.IsNullOrWhiteSpace(config?.Provider?.ApiKey);
         return new BridgeEvent.SessionInfo(
             Version: version,
             Model: string.IsNullOrWhiteSpace(fastMode?.PrimaryModelId) ? null : fastMode.PrimaryModelId,
@@ -224,7 +315,7 @@ public sealed class EngineSession : IAsyncDisposable {
             BypassAvailable: checker?.DisableBypassGate is not true,
             Cwd: Environment.CurrentDirectory,
             Vendor: string.IsNullOrWhiteSpace(vendor) ? null : vendor,
-            LoggedIn: loggedIn);
+            LoggedIn: logged);
     }
 
     /// <summary>构造权限模式应用器 — 解析字符串（FromValue）→ 应用（CurrentMode setter 含 bypass 安全闸）→
@@ -282,6 +373,7 @@ public sealed class EngineSession : IAsyncDisposable {
             readPassword: commandCallbacks.ReadPassword,
             beginSessionPicker: commandCallbacks.BeginSessionPicker,
             onExitRequested: commandCallbacks.OnExitRequested,
+            eventConsumer: consumer,
             cancellationToken: ct).ConfigureAwait(false);
 
         var output = AnsiStripper.Strip(result.Output).TrimEnd();

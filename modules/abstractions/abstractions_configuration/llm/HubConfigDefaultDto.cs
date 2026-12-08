@@ -9,6 +9,10 @@ public sealed class HubConfigDefaultResponse {
     /// <summary>当前默认供应商。</summary>
     [JsonPropertyName("currentProfile")]
     public string CurrentProfile { get; init; } = string.Empty;
+
+    /// <summary>Hub 侧是否已有任意供应商凭据（TASK188 — 客户端登录门判据；旧 Hub 不下发时默认 false）。</summary>
+    [JsonPropertyName("loggedIn")]
+    public bool LoggedIn { get; init; }
 }
 
 /// <summary>供应商配置条目 — /config/default 端点返回的供应商信息。</summary>

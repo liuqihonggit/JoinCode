@@ -33,6 +33,8 @@ public static class SlashCommandRunner {
     /// <param name="prompt">Prompt 自由输入回调（可空，默认 null）。</param>
     /// <param name="readPassword">密码输入回调（可空，默认空串）。</param>
     /// <param name="onExitRequested">命令要求退出程序时回调（如 /exit；可空）。</param>
+    /// <param name="eventConsumer">当前回合事件消费器（TASK188 — /login 等认证命令经它上报 OnAuthStatus；
+    /// null 时回退 DI 解析，旧行为不变）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     public static async Task<SlashCommandResult> RunAsync(
         string input,
@@ -43,6 +45,7 @@ public static class SlashCommandRunner {
         Func<string, string?>? readPassword = null,
         Func<SessionPickerRequest, CancellationToken, Task<string?>>? beginSessionPicker = null,
         Action? onExitRequested = null,
+        IEventConsumer? eventConsumer = null,
         CancellationToken cancellationToken = default) {
         var nodeRegistry = services.GetRequiredService<INodeRegistry>();
         var profileManager = services.GetRequiredService<IProfileManager>();
@@ -86,7 +89,7 @@ public static class SlashCommandRunner {
         var context = new ChatCommandContext {
             Arguments = parseResult.Arguments,
             CancellationToken = cancellationToken,
-            Services = BuildCommandServiceProvider(services, commandRegistry, toolRegistry),
+            Services = BuildCommandServiceProvider(services, commandRegistry, toolRegistry, eventConsumer),
             ClearScreen = clearScreen,
             Confirm = confirm,
             Prompt = prompt,
@@ -125,7 +128,8 @@ public static class SlashCommandRunner {
     private static IServiceProvider BuildCommandServiceProvider(
         IServiceProvider services,
         ChatCommandRegistry commandRegistry,
-        IToolRegistry? toolRegistry) {
+        IToolRegistry? toolRegistry,
+        IEventConsumer? eventConsumer = null) {
         var chatService = services.GetService<IChatService>()
             ?? throw new InvalidOperationException("引擎未就绪：DI 中缺少 IChatService，无法执行斜杠命令");
         var codeService = services.GetService<ICodeService>()
@@ -170,7 +174,7 @@ public static class SlashCommandRunner {
             PkceGenerator = services.GetService<IPkceGenerator>(),
             WorktreeService = services.GetService<IAgentWorktreeService>(),
             BridgeClient = services.GetService<BridgeClient>(),
-            EventConsumer = services.GetService<IEventConsumer>(),
+            EventConsumer = eventConsumer ?? services.GetService<IEventConsumer>(),
         };
 
         return new CommandServiceProvider(commandServices, services);

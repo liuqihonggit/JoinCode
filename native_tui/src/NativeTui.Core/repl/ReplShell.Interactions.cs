@@ -17,7 +17,7 @@ public sealed partial class ReplShell
     internal void ShowSelectedBackgroundTask() => _interactionCtrl.ShowSelectedBackgroundTask();
     private void HandleBackgroundTaskDetailKey(KeyPress key) => _interactionCtrl.HandleBackgroundTaskDetailKey(key);
     private void HandleHelpKey(KeyPress key) => _interactionCtrl.HandleHelpKey(key);
-    private void SyncTranscriptView() => _interactionCtrl.SyncTranscriptView();
+    internal void SyncTranscriptView() => _interactionCtrl.SyncTranscriptView();
     private void BeginOrCycleSearch() => _interactionCtrl.BeginOrCycleSearch();
     private void HandleSearchKey(KeyPress key) => _interactionCtrl.HandleSearchKey(key);
     private void HandleCursorNavKey(KeyPress key) => _interactionCtrl.HandleCursorNavKey(key);

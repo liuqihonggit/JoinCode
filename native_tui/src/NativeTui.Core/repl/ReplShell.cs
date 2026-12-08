@@ -1517,7 +1517,7 @@ public sealed partial class ReplShell
     /// <summary>排空控制台输入缓冲的在途键（退出防泄漏 — 粘贴尾包/鼠标序列等残留键
     /// 不泄漏到 shell；RawStdin 通道的阻塞读由 IsBackground 线程随进程退出回收）。
     /// 无控制台/输入重定向（测试环境/管道）静默跳过 — 无在途键可排空。</summary>
-    private static void DrainPendingConsoleInput()
+    internal static void DrainPendingConsoleInput()
     {
         try
         {
@@ -1534,7 +1534,7 @@ public sealed partial class ReplShell
 
     /// <summary>命令使用记忆持久化（S10 接线 — ~/.jcc/command-history.json 原子写；持久化失败静默
     ///（IO 权限等，下次会话降级空记忆不阻塞启动，HistorySeeder 先例语义））。</summary>
-    private async Task SaveCommandUsageAsync()
+    internal async Task SaveCommandUsageAsync()
     {
         try
         {

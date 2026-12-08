@@ -12,7 +12,7 @@ public sealed partial class ReplShell
     private void InsertAtCursor(string insertion) => _uiStateCtrl.InsertAtCursor(insertion);
     internal void ScrollMain(int rows) => _uiStateCtrl.ScrollMain(rows);
     private void EnterInlineBrowse() => _uiStateCtrl.EnterInlineBrowse();
-    private void ExitInlineBrowse() => _uiStateCtrl.ExitInlineBrowse();
+    internal void ExitInlineBrowse() => _uiStateCtrl.ExitInlineBrowse();
     internal void CopyLastAssistantMessage() => _uiStateCtrl.CopyLastAssistantMessage();
     internal void ToggleLastThinking() => _uiStateCtrl.ToggleLastThinking();
     private static int IndexOfItem(IReadOnlyList<IScrollItem> items, IScrollItem? target) => UiStateController.IndexOfItem(items, target);
@@ -22,6 +22,6 @@ public sealed partial class ReplShell
     private void HandleIdleReturnKey(KeyPress key) => _uiStateCtrl.HandleIdleReturnKey(key);
     public void AddStartupLine(string line, StartupLineKind kind = StartupLineKind.Status) => _uiStateCtrl.AddStartupLine(line, kind);
     internal bool TryRetireStartupLine(string text) => _uiStateCtrl.TryRetireStartupLine(text);
-    private void SyncStatusLine() => _uiStateCtrl.SyncStatusLine();
+    internal void SyncStatusLine() => _uiStateCtrl.SyncStatusLine();
     public void TogglePromptContext(PromptContextItem? target = null) => _uiStateCtrl.TogglePromptContext(target);
 }

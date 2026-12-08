@@ -260,3 +260,152 @@ assets，`build --no-restore` 时 NU1301）、以及 nupkg ≥120 的漏包断�
 | `artifacts/nuget` 包数 | 129 | 129（未漏包） |
 
 所有 `needs: build` 的 job 一并提前（build 是关键路径头）。
+
+## 落地记录：腿 A 第二轮收紧（2026-12-08）
+
+第一轮接线后 build 段的墙钟仍在 100~183s 之间摆动，排查 run 48051032333（PR #910）后定位到
+**两个"判得太宽"的口子**——它们让「只改了一点点」的 PR 退化成全量 147 工程重编。
+
+### 口子一：`resources/**` 被整体当全局输入
+
+旧 `GLOBAL_INPUT_DIRS = ("build", "resources", "modules/generators")`，理由写的是
+"源生成器输入"。但实测：
+
+- 229 个 resources 文件里 **213 个**是被具体 csproj 用 `EmbeddedResource` / `AdditionalFiles`
+  **显式声明**的；
+- 本仓 `Directory.Build.props` 里**没有** resources 级通配（只有一条 lock baseline 的
+  `AdditionalFiles`）；
+- 所有源码生成器一律走 `AdditionalTextsProvider` / `context.Options.AdditionalFiles`，
+  **没有任何一处读硬编码路径**（`grep -rn "resources" modules/generators/*.cs` 命中的全是注释与诊断文案）。
+
+既然归属是显式的，就按归属计入组件指纹：改哪个资源只动哪个组件。
+剩下 16 个未被 Pack 工程引用的文件（`tools/policies/*.yaml` 被不在 Pack.slnx 里的分组 exe 引用、
+两个 README、`honesty/checklist.yaml`、`group_map.yaml`、`manual-services.yaml`）
+**不进入任何组件包**，变化不需要重编，只在诊断里列出来供人核对。
+
+`build/**` 同理收窄成 `build/sln/*.slnx` + `build/component-packages.json`（工程/组件清单），
+改 `build.ps1` 这类本地脚本不再触发全量。
+
+### 口子二：反向闭包不分青红皂白
+
+反向闭包的唯一理由是**公共签名漂移**（A 的签名变了而 C 不重编 → 运行期 MissingMethodException）。
+但**嵌入资源不产生 IL 签名**：改 `resources/prompts/templates/*.yml` 只会改 A 自己程序集里的
+资源流，A 的公开类型/方法一个都没动，C 完全没有重编的必要。
+
+所以工程指纹拆成四份，按「是否可能改签名」分级：
+
+| 指纹 | 覆盖 | 变化时 |
+|------|------|--------|
+| `c` 代码 | 工程目录内 `*.cs` / `*.csproj` | 加反向闭包 |
+| `a` 生成器输入 | `AdditionalFiles` 声明的 `resources/**` | 加反向闭包 |
+| `e` 嵌入资源 | `EmbeddedResource` 声明的 `resources/**` + 工程目录内其它文件 | **只重编自己** |
+| `h` 聚合 | 上述三者 | 判定「是否受影响」 |
+
+`AdditionalFiles` 仍算签名风险：生成器拿它当输入，可能据此生成**公开成员**
+（`NodeBindingGenerator` 从 `composition/nodes/*.yaml` 生成节点目录类）。
+
+### 新增：`reuse` 模式（0 编译）
+
+清单、全局输入、Pack 外被引用工程三者**全一致**时，缓存里的 nupkg 与 exe 就是这版源码的产物，
+任何编译都是纯浪费（实测这一段 134s）。此时 `ci-pack-components.sh reuse` 直接返回。
+
+正确性前提是「产物输入全在监控面内」——Pack.slnx 已含 `JoinCode` / `Engine` / `Hub` / `Sdk` /
+6 个 MockServer，所以 `artifacts/bin` 的每个 exe 都由监控面内的工程产出。唯一的缺口是
+**Pack 工程引用了、但本身不在 Pack.slnx 里的工程**（实测 2 个：`modules/tools/github_client`
+的 `GitHubClient.csproj` 引用未按 ADR 0187 腿 B 成对声明、以及一个 generator 已在全局输入内），
+它们的源码会被编进 Pack 产物却不被监控。处理方式：单列 `__externals__` 指纹，
+**变化即全量**（算不出可信编译集，宁可多编）。
+
+### 场景实测（本机，`--verify` 之外逐条真改文件跑判定）
+
+| 改动 | 判定 | 编译集 | 旧行为 |
+|---|---|---|---|
+| 无改动 | `reuse` | 0 | full 147 |
+| 改 `resources/prompts/dtot/*.yml`（嵌入资源） | `incremental` | **1** | full 147 |
+| 改 `resources/guard/security_patterns.yml`（嵌入资源） | `incremental` | **1** | full 147 |
+| 改 `resources/composition/nodes/*.yaml`（生成器输入） | `incremental` | 3（含反向闭包） | full 147 |
+| 改一个 `.cs` | `incremental` | 4（含反向闭包） | 保持 |
+| 改 `modules/generators/**` | `full` | 147 | 保持（正确） |
+| 改 `build/build.ps1` | `reuse` | 0 | full 147 |
+| 改 `modules/tools/github_client/*.cs` | `full` | 147 | 此前**漏判**（不重编，假绿） |
+
+最后一行是这次顺带补掉的一个真实缺陷：`GitHubClient` 的源码变化此前**完全不进监控**，
+因为它不在 Pack.slnx 而旧版只监控 Pack 工程目录。
+
+### 门禁加强（`static-gates` 的 `--verify`）
+
+| 断言 | 守的是什么 |
+|---|---|
+| resources 归属 ≥180 个 | 通配模式解析退化（比如只认字面量路径、漏 `**` 语义）会让大量资源变成"未归属"→ 改了不重编 → 假绿 |
+| 清单全一致 → 必须是 `reuse` | 防止有人把"无变化"重新判成 full，白白丢掉 134s 的复用 |
+| 全局输入变化 → full | 原有 |
+| Pack 外被引用工程变化 → full | reuse 的正确性前提；漏了这条 reuse 会假绿 |
+| 代码变化 → 编译集含全部直接引用方 | 原有，防止反向闭包退化 |
+| 纯嵌入资源变化 → 编译集**恰好只含自己** | 新收益点，同时防"分级"退化成"一律不扩闭包" |
+| `AdditionalFiles` 变化 → 必须仍拉引用方 | 防止分级被误用到生成器输入上 |
+
+### 对总墙钟的影响
+
+run 48051032333 的 385s 里，`build / Build` 占 183s（其中 `Build and pack components` 134s），
+是**唯一在关键路径头**的单点（23 个 job 全等它）。
+
+- 改 `resources` / 本地脚本 / 纯测试代码的 PR：build 段 134s → **0.4s**（reuse）或 ~10s（单组件增量）
+- 改 `generators` / `Directory.Build.*` / slnx 的 PR：仍是 full（这是正确行为，无法优化）
+- 改普通 `.cs` 的 PR：保持第一轮的 ~52s
+
+下一步（未做，需改分支保护里 30 个必需检查名）：合并测试域以减少 job 数，消除 build 结束后
+53~62s 的排队；以及按实测 TRX 重排 e2e 四片（当前 A136/B184/C166/D144s，最重片压着墙钟）。
+
+### CI 实测（run 48059591291，PR #911，reuse 路径）
+
+同一份代码，只差一个注释提交，build 判定从 `full` 变成 `reuse`：
+
+| 步骤 | full（run 48058066303） | reuse（run 48059591291） |
+|---|---|---|
+| `build / Build` 总时长 | 183s | **61s** |
+| `Build and pack components` | 134s | **0.4s** |
+| run 墙钟（created → updated） | 385s（6m25s） | **289s（4m49s）** |
+
+61s 的构成：checkout 5 + cache 23 + purge 2 + resolve 1 + reuse 0.4 + 上传 artifact 12 + post 5
++ job 收尾。**上传 artifact 的 12s 已经是这一段最大项**——因为下游 20 多个 job 都要下载，
+不能省。
+
+注意 run 48058066303 走 full 是**预期的一次性成本**：`SCHEMA` 从 1 升到 2，
+旧清单被判为「不可用」，主动退回全量。此后每次 run 都会写回 schema 2 清单。
+
+### 新瓶颈：build 之后 45~59s 的排队
+
+reuse 把 build 压到 61s 之后，「26 个 job 抢 20 个并发槽」变成主要矛盾：
+
+| job | 启动时刻（相对 detect） | 排队 |
+|---|---|---|
+| 大部分 job | 74s | 0 |
+| `Unit - gui-host`（windows） | 119s | 45s |
+| `E2E - Mock Server D` | 133s | 59s |
+
+实测总墙钟 289s 里，最后一段基本就是「排队 + 一个 shard 的执行」。
+
+### 排队问题：实测否掉了「合并测试域」这条路
+
+第一反应是把 11 个 unit 域合成 4 个（每个内部并发跑多个域的工程），让 build 后的 job 数
+从 26 降到 20、正好填满槽位。**实测不成立**，因为测试工程的编译**不能并发**：
+
+```
+dotnet build（4 路并发，packed 模式，清空 4 个测试工程的 obj 后）
+→ error MSB4018: GenerateDepsFile.WriteDepsFile
+  [test/unit/testing.common/Testing.Common.csproj]
+```
+
+`Testing.Common` 是多个测试工程共享的 ProjectReference，**它不在 Pack.slnx 里、走源码引用**，
+所以 packed 模式并不会把它换成 nupkg —— 4 个并发进程同时写它的 `deps.json`，文件锁。
+
+于是「合并域」的代价是 build 从「各域并行」变成「各域串行求和」：abstractions-core 的
+6 个工程串行 build 已占 79s，再叠 3 个域就是 150s+，比现在最慢的 126s 还长。
+**减 job 数省下的 59s 排队，会以 40s+ 的编译时间还回去，净亏。**
+
+（`ci-test-shards.sh` 的 `build` 模式注释里本来就写着「仅用于项目之间无共享依赖的场景」，
+只是当时没人把这条约束和「合并测试域」联系起来。现在有具体报错与工程名，不用再试一次。）
+
+所以排队只能靠**提高并发槽位**（GitHub 计划的并发上限，当前 20），这条路不动 job 结构、
+也不动分支保护。若将来要合并域，前置条件是先把 `Testing.Common` 也纳入组件包，
+让它走 nupkg 而不是源码引用 —— 那是一次独立的结构调整。

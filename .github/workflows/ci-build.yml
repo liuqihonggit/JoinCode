@@ -63,10 +63,39 @@ jobs:
             component-pkgs-v2-${{ runner.os }}-
             component-pkgs-${{ runner.os }}-
 
+      # NuGet 缓存 key 只哈希 props/global.json/nuget.config，不含 .cs —— 只改源码的 PR 会命中
+      # 旧缓存里的过期 JoinCode 组件包（版本恒 1.0.0，无法靠版本号辨新旧）。
+      #
+      # 这个 purge 原本只在 setup-test-env（测试 job）里做，build job 自己内联 setup 时漏了。
+      # 后果在增量路径上才显形：restore 看到 `.nuget/packages/joincode.x/1.0.0` 已存在就不再
+      # 从 local-feed 取本次新打的包，于是「被反向闭包拉进来的 Engine」按旧包编译，
+      # 报 CS0246 找不到某个新增类型（本地实测：ToolFilter）。full 模式因为是源码全量编译，
+      # 看不见这个问题 —— 只有增量会踩。测试 job 侧的 purge 只清它自己那台 runner，救不了这里。
+      - name: Purge Stale JoinCode Component Packages from Cache
+        shell: pwsh
+        run: |
+          $pkgRoot = Join-Path $env:GITHUB_WORKSPACE ".nuget" "packages"
+          if (Test-Path $pkgRoot) {
+            $stale = Get-ChildItem -Path $pkgRoot -Directory -Filter "joincode.*"
+            if ($stale) {
+              $stale | ForEach-Object { Write-Host "purging: $($_.Name)" }
+              Remove-Item -Path $stale.FullName -Recurse -Force
+              Write-Host "Purged $($stale.Count) JoinCode package(s) — restore re-resolves from local feed (latest pack)"
+            } else {
+              Write-Host "No JoinCode packages in cache — nothing to purge"
+            }
+          }
+
       # ADR 0187 腿 A：先算「这版源码相对上一版组件缓存改了哪些组件」，只重编 + 重打包这些，
       # 其余从缓存里的 artifacts/nuget 直接沿用（源码指纹没变 = 包内容逐字节相同）。
       # 判定基线是缓存里的 component-hashes.json，不是 PR 的 base sha（见 cache 步骤注释）。
-      # 判定失效场景一律退回全量（全局构建输入、生成器、无清单、编译集过大）。
+      #
+      # 三种判定结果（Resolve-AffectedComponents.py）：
+      #   reuse        清单 / 全局输入 / Pack 外被引用工程三者全一致 —— 缓存里的包与 exe 就是
+      #                这版源码的产物，**0 编译**（实测这一段原本 134s）
+      #   incremental  只有部分组件变了 —— 只编「受影响 ∪ 反向闭包」，纯嵌入资源变化只编自己
+      #   full         全局构建输入（Directory.Build.* / generators / slnx）、Pack 外被引用工程、
+      #                或受影响面过大 —— 退回全量重编重打
       - name: Resolve affected components (ADR 0187 leg A)
         id: affected
         if: steps.component-cache.outputs.cache-hit != 'true'
@@ -82,6 +111,7 @@ jobs:
       #   ① Restore 漏 packed → assets 按源码锁定，Build 又编了 51 个源码依赖（111s）
       #   ② Build 漏 packed → 只还原 2 个工程却按源码求值，NETSDK1004
       # 脚本是 CI 与本地共用的同一份命令，验证时跑的就是线上跑的那条。
+      # reuse 模式什么都不做（0 编译），incremental 只编编译集，full 全量。
       - name: Build and pack components
         if: steps.component-cache.outputs.cache-hit != 'true'
         run: bash non_deliverables_tools/scripts/ci-pack-components.sh "${{ steps.affected.outputs.mode }}"

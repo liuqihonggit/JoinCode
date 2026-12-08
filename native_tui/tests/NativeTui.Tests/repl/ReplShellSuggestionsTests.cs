@@ -21,7 +21,7 @@ public sealed class ReplShellSuggestionsTests
     {
         var engine = new FakeReplEngine();
         var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", "/tmp");
-        var shell = new ReplShell(engine, banner, new StringWriter(), commands: commands ?? Commands);
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { Commands = commands ?? Commands });
         shell.SeedContent();
         return (shell, engine);
     }
@@ -317,8 +317,7 @@ public sealed class ReplShellSuggestionsTests
     {
         var engine = new FakeReplEngine();
         var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", "/tmp");
-        var shell = new ReplShell(engine, banner, new StringWriter(),
-            seedMessages: [new UserMessageItem("hi")], commands: commands ?? Commands);
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { SeedMessages = [new UserMessageItem("hi")], Commands = commands ?? Commands });
         shell.SeedContent();
         return (shell, engine);
     }

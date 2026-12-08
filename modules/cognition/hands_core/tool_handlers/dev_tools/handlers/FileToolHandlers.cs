@@ -43,23 +43,23 @@ public partial class FileToolHandlers : IDisposable {
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));
         _logger = logger;
         _ctx = context ?? new FileToolHandlersContext();
-        // FileOperationConfig fallback: 保证 _ctx.FileOperationConfig 非 null（对齐原 _ctx.FileOperationConfig = context?.FileOperationConfig ?? new()）
-        var fileOperationConfig = _ctx.FileOperationConfig ?? new FileOperationConfig();
-        _ctx = _ctx with { FileOperationConfig = fileOperationConfig };
-        _telemetry = new FileTelemetryRecorder(_ctx.TelemetryService);
-        _pathResolver = new FilePathResolver(_ctx.SandboxManager);
-        _specialReader = new FileSpecialFormatReader(_fs, fileOperationConfig, _ctx.FileStateCache, _telemetry, _pathResolver, _logger);
+        // FileOperationConfig fallback: 保证 _ctx.Edit.FileOperationConfig 非 null（对齐原 _ctx.Edit.FileOperationConfig = context?.FileOperationConfig ?? new()）
+        var fileOperationConfig = _ctx.Edit.FileOperationConfig ?? new FileOperationConfig();
+        _ctx = _ctx with { Edit = _ctx.Edit with { FileOperationConfig = fileOperationConfig } };
+        _telemetry = new FileTelemetryRecorder(_ctx.Observability.TelemetryService);
+        _pathResolver = new FilePathResolver(_ctx.Sandbox.SandboxManager);
+        _specialReader = new FileSpecialFormatReader(_fs, fileOperationConfig, _ctx.Observability.FileStateCache, _telemetry, _pathResolver, _logger);
         // WriteDefenseService — 优先从 DI 获取，否则用当前依赖现场构造 node 再注入（测试场景）
-        _writeDefense = _ctx.WriteDefenseService
+        _writeDefense = _ctx.Sandbox.WriteDefenseService
             ?? new WriteDefenseService(
-                new SecretGuardNode(_ctx.TeamMemSecretGuard),
-                new FileBackupNode(_fs, _ctx.FileHistoryService),
-                new WriteNotifyNode(_fs, _ctx.LspFileSync, _ctx.LspDiagnosticProvider, _ctx.TelemetryService,
-                    _ctx.FileWriteListenerRegistry, _ctx.SubAgentContextAccessor),
-                new SandboxGuardNode(_ctx.SandboxManager),
-                new FileStateGuardNode(_fs, _ctx.FileStateCache),
-                new FormatValidatorNode(_fs, _ctx.SubAgentContextAccessor),
-                _ctx.TelemetryService);
+                new SecretGuardNode(_ctx.Sandbox.TeamMemSecretGuard),
+                new FileBackupNode(_fs, _ctx.Observability.FileHistoryService),
+                new WriteNotifyNode(_fs, _ctx.Observability.LspFileSync, _ctx.Observability.LspDiagnosticProvider, _ctx.Observability.TelemetryService,
+                    _ctx.Observability.FileWriteListenerRegistry, _ctx.Observability.SubAgentContextAccessor),
+                new SandboxGuardNode(_ctx.Sandbox.SandboxManager),
+                new FileStateGuardNode(_fs, _ctx.Observability.FileStateCache),
+                new FormatValidatorNode(_fs, _ctx.Observability.SubAgentContextAccessor),
+                _ctx.Observability.TelemetryService);
     }
 
     /// <summary>

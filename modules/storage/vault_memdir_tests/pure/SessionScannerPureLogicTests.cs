@@ -618,12 +618,7 @@ public sealed class SessionScannerPureLogicTests {
         var errorCategories = new Dictionary<string, int> { ["Other"] = 1 };
         var timestamps = new List<DateTime> { new(2026, 1, 1, 10, 5, 0) };
 
-        var meta = SessionScanner.BuildSessionMeta(sessionId, creation, duration,
-            userMessageCount: 5, assistantMessageCount: 10, inputTokens: 1000, outputTokens: 500,
-            toolCounts, languages, gitCommits: 2, gitPushes: 1, linesAdded: 50, linesRemoved: 20,
-            modifiedFiles, userInterruptions: 1, toolErrors: 3, errorCategories,
-            usesTaskAgent: true, usesMcp: true, usesWebSearch: false, usesWebFetch: true,
-            firstPrompt: "hello", estimatedCost: 0.05m, timestamps);
+        var meta = SessionScanner.BuildSessionMeta(new SessionScanner.SessionMetaInput(new SessionScanner.SessionBasics(sessionId,creation,duration,5,10), new SessionScanner.SessionUsage(1000,500,1,3), new SessionScanner.SessionToolStats(toolCounts,languages,errorCategories), new SessionScanner.SessionGitStats(2,1,50,20,modifiedFiles), new SessionScanner.SessionFeatureFlags(true,true,false,true), "hello",0.05m,timestamps));
 
         meta.SessionId.Should().Be("sess-123");
         meta.ProjectPath.Should().BeEmpty();
@@ -652,22 +647,14 @@ public sealed class SessionScannerPureLogicTests {
 
     [Fact]
     public void BuildSessionMeta_NullFirstPrompt_ConvertsToEmptyString() {
-        var meta = SessionScanner.BuildSessionMeta("s", DateTime.UtcNow, 0,
-            0, 0, 0, 0,
-            new Dictionary<string, int>(), new Dictionary<string, int>(), 0, 0, 0, 0,
-            new HashSet<string>(), 0, 0, new Dictionary<string, int>(),
-            false, false, false, false, null, 0m, new List<DateTime>());
+        var meta = SessionScanner.BuildSessionMeta(new SessionScanner.SessionMetaInput(new SessionScanner.SessionBasics("s",DateTime.UtcNow,0,0,0), new SessionScanner.SessionUsage(0,0,0,0), new SessionScanner.SessionToolStats(new Dictionary<string, int>(),new Dictionary<string, int>(),new Dictionary<string, int>()), new SessionScanner.SessionGitStats(0,0,0,0,new HashSet<string>()), new SessionScanner.SessionFeatureFlags(false,false,false,false), null,0m,new List<DateTime>()));
 
         meta.FirstPrompt.Should().BeEmpty();
     }
 
     [Fact]
     public void BuildSessionMeta_DurationRoundedToOneDecimal() {
-        var meta = SessionScanner.BuildSessionMeta("s", DateTime.UtcNow, 12.34,
-            0, 0, 0, 0,
-            new Dictionary<string, int>(), new Dictionary<string, int>(), 0, 0, 0, 0,
-            new HashSet<string>(), 0, 0, new Dictionary<string, int>(),
-            false, false, false, false, null, 0m, new List<DateTime>());
+        var meta = SessionScanner.BuildSessionMeta(new SessionScanner.SessionMetaInput(new SessionScanner.SessionBasics("s",DateTime.UtcNow,12.34,0,0), new SessionScanner.SessionUsage(0,0,0,0), new SessionScanner.SessionToolStats(new Dictionary<string, int>(),new Dictionary<string, int>(),new Dictionary<string, int>()), new SessionScanner.SessionGitStats(0,0,0,0,new HashSet<string>()), new SessionScanner.SessionFeatureFlags(false,false,false,false), null,0m,new List<DateTime>()));
 
         meta.DurationMinutes.Should().Be(12.3);
     }
@@ -680,10 +667,8 @@ public sealed class SessionScannerPureLogicTests {
         var cats = new Dictionary<string, int>();
         var ts = new List<DateTime> { new(2026, 1, 1) };
 
-        var m1 = SessionScanner.BuildSessionMeta("s", new DateTime(2026, 1, 1), 10.0,
-            1, 2, 3, 4, toolCounts, langs, 5, 6, 7, 8, files, 9, 10, cats, true, false, true, false, "p", 0m, ts);
-        var m2 = SessionScanner.BuildSessionMeta("s", new DateTime(2026, 1, 1), 10.0,
-            1, 2, 3, 4, toolCounts, langs, 5, 6, 7, 8, files, 9, 10, cats, true, false, true, false, "p", 0m, ts);
+        var m1 = SessionScanner.BuildSessionMeta(new SessionScanner.SessionMetaInput(new SessionScanner.SessionBasics("s",new DateTime(2026, 1, 1),10.0,1,2), new SessionScanner.SessionUsage(3,4,9,10), new SessionScanner.SessionToolStats(toolCounts,langs,cats), new SessionScanner.SessionGitStats(5,6,7,8,files), new SessionScanner.SessionFeatureFlags(true,false,true,false), "p",0m,ts));
+        var m2 = SessionScanner.BuildSessionMeta(new SessionScanner.SessionMetaInput(new SessionScanner.SessionBasics("s",new DateTime(2026, 1, 1),10.0,1,2), new SessionScanner.SessionUsage(3,4,9,10), new SessionScanner.SessionToolStats(toolCounts,langs,cats), new SessionScanner.SessionGitStats(5,6,7,8,files), new SessionScanner.SessionFeatureFlags(true,false,true,false), "p",0m,ts));
 
         m1.Should().BeEquivalentTo(m2);
     }
@@ -837,33 +822,21 @@ public sealed class SessionScannerPureLogicTests {
 
     [Fact]
     public void BuildSessionMeta_NaNDuration_ReturnsZeroDuration() {
-        var meta = SessionScanner.BuildSessionMeta("s", DateTime.UtcNow, double.NaN,
-            0, 0, 0, 0,
-            new Dictionary<string, int>(), new Dictionary<string, int>(), 0, 0, 0, 0,
-            new HashSet<string>(), 0, 0, new Dictionary<string, int>(),
-            false, false, false, false, null, 0m, new List<DateTime>());
+        var meta = SessionScanner.BuildSessionMeta(new SessionScanner.SessionMetaInput(new SessionScanner.SessionBasics("s",DateTime.UtcNow,double.NaN,0,0), new SessionScanner.SessionUsage(0,0,0,0), new SessionScanner.SessionToolStats(new Dictionary<string, int>(),new Dictionary<string, int>(),new Dictionary<string, int>()), new SessionScanner.SessionGitStats(0,0,0,0,new HashSet<string>()), new SessionScanner.SessionFeatureFlags(false,false,false,false), null,0m,new List<DateTime>()));
 
         meta.DurationMinutes.Should().Be(0);
     }
 
     [Fact]
     public void BuildSessionMeta_PositiveInfinityDuration_ReturnsZeroDuration() {
-        var meta = SessionScanner.BuildSessionMeta("s", DateTime.UtcNow, double.PositiveInfinity,
-            0, 0, 0, 0,
-            new Dictionary<string, int>(), new Dictionary<string, int>(), 0, 0, 0, 0,
-            new HashSet<string>(), 0, 0, new Dictionary<string, int>(),
-            false, false, false, false, null, 0m, new List<DateTime>());
+        var meta = SessionScanner.BuildSessionMeta(new SessionScanner.SessionMetaInput(new SessionScanner.SessionBasics("s",DateTime.UtcNow,double.PositiveInfinity,0,0), new SessionScanner.SessionUsage(0,0,0,0), new SessionScanner.SessionToolStats(new Dictionary<string, int>(),new Dictionary<string, int>(),new Dictionary<string, int>()), new SessionScanner.SessionGitStats(0,0,0,0,new HashSet<string>()), new SessionScanner.SessionFeatureFlags(false,false,false,false), null,0m,new List<DateTime>()));
 
         meta.DurationMinutes.Should().Be(0);
     }
 
     [Fact]
     public void BuildSessionMeta_NegativeInfinityDuration_ReturnsZeroDuration() {
-        var meta = SessionScanner.BuildSessionMeta("s", DateTime.UtcNow, double.NegativeInfinity,
-            0, 0, 0, 0,
-            new Dictionary<string, int>(), new Dictionary<string, int>(), 0, 0, 0, 0,
-            new HashSet<string>(), 0, 0, new Dictionary<string, int>(),
-            false, false, false, false, null, 0m, new List<DateTime>());
+        var meta = SessionScanner.BuildSessionMeta(new SessionScanner.SessionMetaInput(new SessionScanner.SessionBasics("s",DateTime.UtcNow,double.NegativeInfinity,0,0), new SessionScanner.SessionUsage(0,0,0,0), new SessionScanner.SessionToolStats(new Dictionary<string, int>(),new Dictionary<string, int>(),new Dictionary<string, int>()), new SessionScanner.SessionGitStats(0,0,0,0,new HashSet<string>()), new SessionScanner.SessionFeatureFlags(false,false,false,false), null,0m,new List<DateTime>()));
 
         meta.DurationMinutes.Should().Be(0);
     }

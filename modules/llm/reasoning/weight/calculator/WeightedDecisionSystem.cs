@@ -45,7 +45,6 @@ public sealed class WeightedVerdictResult {
 /// 加权决策系统 — 整合5维权重、链式传播、贝叶斯更新、拓扑分析
 /// </summary>
 public sealed class WeightedDecisionSystem {
-    private readonly EvidenceWeightCalculator _weightCalculator = new();
     private readonly ChainWeightPropagator _propagator = new();
     private readonly BayesianEvidenceUpdater _bayesianUpdater = new();
     private readonly TopologicalEvidenceAnalyzer _topologyAnalyzer = new();

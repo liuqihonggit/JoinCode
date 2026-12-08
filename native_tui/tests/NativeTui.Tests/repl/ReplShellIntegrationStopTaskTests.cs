@@ -13,12 +13,7 @@ public sealed class ReplShellIntegrationStopTaskTests
     {
         var engine = new FakeReplEngine();
         var stops = new List<(string Kind, string TaskId)>();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("1.0.0", "m", "b", "/tmp"),
-            new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            onStopTask: (kind, taskId) => stops.Add((kind, taskId)));
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), OnStopTask = (kind, taskId) => stops.Add((kind, taskId)) });
         shell.SeedContent();
         return (shell, engine, stops);
     }
@@ -89,11 +84,7 @@ public sealed class ReplShellIntegrationStopTaskTests
     public void StopTask_XKey_WithoutDelegate_InsertsAsCharacter()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("1.0.0", "m", "b", "/tmp"),
-            new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         shell.View.BackgroundTasks.Upsert("teammate", "tm-1", "审阅", "running");
 

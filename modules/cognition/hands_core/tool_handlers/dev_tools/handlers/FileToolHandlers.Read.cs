@@ -69,7 +69,7 @@ public partial class FileToolHandlers {
 
         // 对齐 TS: readFileState dedup — 检查文件是否已读取且未修改
         // 约 18% 的 Read 调用是同文件碰撞，去重可节省 cache_creation token
-        var existingState = _ctx.FileStateCache?.GetReadState(file_path);
+        var existingState = _ctx.Observability.FileStateCache?.GetReadState(file_path);
         if (existingState is not null && !existingState.IsPartialView && existingState.Offset.HasValue
             && existingState.Offset == (offset.HasValue ? offset.Value - 1 : (int?)null)
             && existingState.Limit == limit) {
@@ -132,7 +132,7 @@ public partial class FileToolHandlers {
 
         // Token limit check (matches TS: validateContentTokens)
         // Prevents reading files that would consume too much context
-        var maxTokens = _ctx.FileOperationConfig is { MaxReadTokens: > 0 } fileConfig
+        var maxTokens = _ctx.Edit.FileOperationConfig is { MaxReadTokens: > 0 } fileConfig
             ? fileConfig.MaxReadTokens
             : 25000;
         var estimatedTokens = FileSpecialFormatReader.EstimateTokenCount(result.Content, file_path);
@@ -150,7 +150,7 @@ public partial class FileToolHandlers {
             return ToolResultBuilder.Error().WithText(tokenDiagnostic.FormattedMessage).WithDiagnostic(tokenDiagnostic).Build();
         }
 
-        var numberedContent = AddLineNumbers(result.Content, result.StartLine, _ctx.FileOperationConfig?.CompactLinePrefix ?? true);
+        var numberedContent = AddLineNumbers(result.Content, result.StartLine, _ctx.Edit.FileOperationConfig?.CompactLinePrefix ?? true);
 
         var response = new StringBuilder(256);
         response.Append(numberedContent);
@@ -174,7 +174,7 @@ public partial class FileToolHandlers {
         } catch {
             recordTimestampMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         }
-        _ctx.FileStateCache?.RecordRead(
+        _ctx.Observability.FileStateCache?.RecordRead(
             result.FilePath,
             result.Content,
             recordTimestampMs,
@@ -183,7 +183,7 @@ public partial class FileToolHandlers {
 
         // 对齐 TS: FileReadTool — 通知文件读取监听器
         // 仅在文本文件读取成功后触发，PDF/Notebook/图像等特殊文件不触发
-        _ctx.FileReadListenerRegistry?.Notify(new FileReadEventArgs {
+        _ctx.Observability.FileReadListenerRegistry?.Notify(new FileReadEventArgs {
             FilePath = result.FilePath,
             Content = result.Content,
         });

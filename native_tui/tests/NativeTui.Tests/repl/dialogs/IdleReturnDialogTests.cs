@@ -258,9 +258,7 @@ public sealed class IdleReturnDialogTests
     {
         var engine = new FakeReplEngine();
         var clock = new FakeClock();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            idleReturnThresholdMinutes: thresholdMinutes,
-            idleReturnTokenThreshold: tokenThreshold)
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { IdleReturnThresholdMinutes = thresholdMinutes, IdleReturnTokenThreshold = tokenThreshold })
         {
             IdleClock = () => clock.Now
         };

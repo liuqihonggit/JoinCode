@@ -5,29 +5,39 @@ namespace JoinCode.Abstractions.Configuration.AppData;
 /// 通过工厂方法创建，支持环境变量覆盖和 DI 注入
 /// 测试中注入不同实例替代修改全局状态，消除串行化需求
 /// </summary>
+/// <summary>应用数据目录名集合（用户级/项目级子目录名）。</summary>
+public sealed record AppDataFolders {
+    public string RulesFolderName { get; init; } = "";
+    public string TeamsFolderName { get; init; } = "";
+    public string TasksFolderName { get; init; } = "";
+    public string WorktreesFolderName { get; init; } = "";
+    public string AgentsFolderName { get; init; } = "";
+    public string SessionsFolderName { get; init; } = "";
+    public string CommandsFolderName { get; init; } = "";
+    public string MailboxFolderName { get; init; } = "";
+    public string FileHistoryFolderName { get; init; } = "";
+    public string PlansFolderName { get; init; } = "";
+    public string ToolResultsFolderName { get; init; } = "";
+    public string McpFolderName { get; init; } = "";
+}
+
+/// <summary>应用数据文件名集合（配置/记录文件名）。</summary>
+public sealed record AppDataFiles {
+    public string AuthFileName { get; init; } = "";
+    public string SettingsFileName { get; init; } = "";
+    public string GlobalConfigFileName { get; init; } = "";
+    public string ProjectRulesFileName { get; init; } = "";
+    public string ScheduledTasksFileName { get; init; } = "";
+    public string TrustedFoldersFileName { get; init; } = "";
+    public string SessionMetaFileName { get; init; } = "";
+    public string McpConnectionsFileName { get; init; } = "";
+    public string McpAuthFileName { get; init; } = "";
+}
+
 public sealed record AppDataPaths(
     string AppDataFolder,
-    string AuthFileName,
-    string SettingsFileName,
-    string GlobalConfigFileName,
-    string RulesFolderName,
-    string ProjectRulesFileName,
-    string ScheduledTasksFileName,
-    string TeamsFolderName,
-    string TasksFolderName,
-    string WorktreesFolderName,
-    string AgentsFolderName,
-    string TrustedFoldersFileName,
-    string SessionsFolderName,
-    string SessionMetaFileName,
-    string CommandsFolderName,
-    string MailboxFolderName,
-    string FileHistoryFolderName,
-    string PlansFolderName,
-    string ToolResultsFolderName,
-    string McpFolderName,
-    string McpConnectionsFileName,
-    string McpAuthFileName) {
+    AppDataFolders Folders,
+    AppDataFiles Files) {
     /// <summary>
     /// 默认实例 — 从环境变量解析，等价于原 AppDataConstants 的默认行为
     /// </summary>
@@ -39,27 +49,31 @@ public sealed record AppDataPaths(
     public static AppDataPaths FromEnvironment() {
         return new AppDataPaths(
             AppDataFolder: ResolveEnv(JccEnvVar.AppDataFolder, ".jcc"),
-            AuthFileName: ResolveEnv(JccEnvVar.AuthFileName, "auth.yml"),
-            SettingsFileName: ResolveEnv(JccEnvVar.SettingsFileName, "settings.yml"),
-            GlobalConfigFileName: ResolveEnv(JccEnvVar.GlobalConfigFileName, "global.yml"),
-            RulesFolderName: ResolveEnv(JccEnvVar.RulesFolderName, "rules"),
-            ProjectRulesFileName: ResolveEnv(JccEnvVar.ProjectRulesFileName, "project_rules.md"),
-            ScheduledTasksFileName: ResolveEnv(JccEnvVar.ScheduledTasksFileName, "scheduled_tasks.json"),
-            TeamsFolderName: ResolveEnv(JccEnvVar.TeamsFolderName, "teams"),
-            TasksFolderName: ResolveEnv(JccEnvVar.TasksFolderName, "tasks"),
-            WorktreesFolderName: ResolveEnv(JccEnvVar.WorktreesFolderName, "worktrees"),
-            AgentsFolderName: ResolveEnv(JccEnvVar.AgentsFolderName, "agents"),
-            TrustedFoldersFileName: ResolveEnv(JccEnvVar.TrustedFoldersFileName, "trusted_folders.json"),
-            SessionsFolderName: ResolveEnv(JccEnvVar.SessionsFolderName, "sessions"),
-            SessionMetaFileName: ResolveEnv(JccEnvVar.SessionMetaFileName, "session.meta.json"),
-            CommandsFolderName: ResolveEnv(JccEnvVar.CommandsFolderName, "commands"),
-            MailboxFolderName: ResolveEnv(JccEnvVar.MailboxFolderName, "mailbox"),
-            FileHistoryFolderName: ResolveEnv(JccEnvVar.FileHistoryFolderName, "file-history"),
-            PlansFolderName: ResolveEnv(JccEnvVar.PlansFolderName, "plans"),
-            ToolResultsFolderName: ResolveEnv(JccEnvVar.ToolResultsFolderName, "tool-results"),
-            McpFolderName: ResolveEnv(JccEnvVar.McpFolderName, "mcp"),
-            McpConnectionsFileName: ResolveEnv(JccEnvVar.McpConnectionsFileName, "connections.json"),
-            McpAuthFileName: ResolveEnv(JccEnvVar.McpAuthFileName, "auth.json")
+            Folders: new AppDataFolders {
+                RulesFolderName = ResolveEnv(JccEnvVar.RulesFolderName, "rules"),
+                TeamsFolderName = ResolveEnv(JccEnvVar.TeamsFolderName, "teams"),
+                TasksFolderName = ResolveEnv(JccEnvVar.TasksFolderName, "tasks"),
+                WorktreesFolderName = ResolveEnv(JccEnvVar.WorktreesFolderName, "worktrees"),
+                AgentsFolderName = ResolveEnv(JccEnvVar.AgentsFolderName, "agents"),
+                SessionsFolderName = ResolveEnv(JccEnvVar.SessionsFolderName, "sessions"),
+                CommandsFolderName = ResolveEnv(JccEnvVar.CommandsFolderName, "commands"),
+                MailboxFolderName = ResolveEnv(JccEnvVar.MailboxFolderName, "mailbox"),
+                FileHistoryFolderName = ResolveEnv(JccEnvVar.FileHistoryFolderName, "file-history"),
+                PlansFolderName = ResolveEnv(JccEnvVar.PlansFolderName, "plans"),
+                ToolResultsFolderName = ResolveEnv(JccEnvVar.ToolResultsFolderName, "tool-results"),
+                McpFolderName = ResolveEnv(JccEnvVar.McpFolderName, "mcp"),
+            },
+            Files: new AppDataFiles {
+                AuthFileName = ResolveEnv(JccEnvVar.AuthFileName, "auth.yml"),
+                SettingsFileName = ResolveEnv(JccEnvVar.SettingsFileName, "settings.yml"),
+                GlobalConfigFileName = ResolveEnv(JccEnvVar.GlobalConfigFileName, "global.yml"),
+                ProjectRulesFileName = ResolveEnv(JccEnvVar.ProjectRulesFileName, "project_rules.md"),
+                ScheduledTasksFileName = ResolveEnv(JccEnvVar.ScheduledTasksFileName, "scheduled_tasks.json"),
+                TrustedFoldersFileName = ResolveEnv(JccEnvVar.TrustedFoldersFileName, "trusted_folders.json"),
+                SessionMetaFileName = ResolveEnv(JccEnvVar.SessionMetaFileName, "session.meta.json"),
+                McpConnectionsFileName = ResolveEnv(JccEnvVar.McpConnectionsFileName, "connections.json"),
+                McpAuthFileName = ResolveEnv(JccEnvVar.McpAuthFileName, "auth.json"),
+            }
         );
     }
 
@@ -73,8 +87,10 @@ public sealed record AppDataPaths(
         var defaults = Default;
         return defaults with {
             AppDataFolder = appDataFolder ?? defaults.AppDataFolder,
-            SettingsFileName = settingsFileName ?? defaults.SettingsFileName,
-            AuthFileName = authFileName ?? defaults.AuthFileName,
+            Files = defaults.Files with {
+                SettingsFileName = settingsFileName ?? defaults.Files.SettingsFileName,
+                AuthFileName = authFileName ?? defaults.Files.AuthFileName,
+            },
         };
     }
 
@@ -95,18 +111,18 @@ public sealed record AppDataPaths(
     /// <summary>
     /// 获取 auth.json 的完整路径
     /// </summary>
-    public string AuthFilePath => Path.Combine(JccDirectory, AuthFileName);
+    public string AuthFilePath => Path.Combine(JccDirectory, Files.AuthFileName);
 
     /// <summary>
     /// 获取 settings.json 的完整路径
     /// </summary>
-    public string SettingsFilePath => Path.Combine(JccDirectory, SettingsFileName);
+    public string SettingsFilePath => Path.Combine(JccDirectory, Files.SettingsFileName);
 
     /// <summary>获取全局配置文件的完整路径。</summary>
-    public string GlobalConfigFilePath => Path.Combine(JccDirectory, GlobalConfigFileName);
+    public string GlobalConfigFilePath => Path.Combine(JccDirectory, Files.GlobalConfigFileName);
 
     /// <summary>获取信任目录记录文件的完整路径。</summary>
-    public string TrustedFoldersFilePath => Path.Combine(JccDirectory, TrustedFoldersFileName);
+    public string TrustedFoldersFilePath => Path.Combine(JccDirectory, Files.TrustedFoldersFileName);
 
     /// <summary>
     /// 用户级配置迁移版本标记: <c>~/.jcc/config-migrations.yml</c>
@@ -125,11 +141,11 @@ public sealed record AppDataPaths(
     public string ProjectConfigFolderName => AppDataFolder;
 
     /// <summary>
-    /// 项目级本地设置文件名 — 由 SettingsFileName 派生（settings.yml → settings.local.yml），
+    /// 项目级本地设置文件名 — 由 Files.SettingsFileName 派生（settings.yml → settings.local.yml），
     /// JCC_SETTINGS_FILE_NAME 覆盖时三层路径（用户/项目/本地）文件名与扩展名保持一致派生
     /// </summary>
     public string LocalSettingsFileName
-        => $"{Path.GetFileNameWithoutExtension(SettingsFileName)}.local{Path.GetExtension(SettingsFileName)}";
+        => $"{Path.GetFileNameWithoutExtension(Files.SettingsFileName)}.local{Path.GetExtension(Files.SettingsFileName)}";
 
     /// <summary>
     /// 项目级本地设置文件相对路径
@@ -139,7 +155,7 @@ public sealed record AppDataPaths(
     /// <summary>
     /// 项目级 worktree 目录名 — WorktreeFolderName 别名，对齐 WorkflowConstants.Paths.WorktreeFolderName
     /// </summary>
-    public string WorktreeFolderName => WorktreesFolderName;
+    public string WorktreeFolderName => Folders.WorktreesFolderName;
 
     // === 用户级路径 (~/.jcc/) — 跨项目共享、用户全局状态 ===
 
@@ -156,10 +172,10 @@ public sealed record AppDataPaths(
     public string CostsDirectory => Path.Combine(JccDirectory, "costs");
 
     /// <summary>用户级会话历史目录: ~/.jcc/sessions/</summary>
-    public string SessionsDirectory => Path.Combine(JccDirectory, SessionsFolderName);
+    public string SessionsDirectory => Path.Combine(JccDirectory, Folders.SessionsFolderName);
 
     /// <summary>用户级文件编辑历史目录: ~/.jcc/file-history/</summary>
-    public string FileHistoryDirectory => Path.Combine(JccDirectory, FileHistoryFolderName);
+    public string FileHistoryDirectory => Path.Combine(JccDirectory, Folders.FileHistoryFolderName);
 
     /// <summary>用户级大文本粘贴缓存目录: ~/.jcc/paste-cache/</summary>
     public string PasteCacheDirectory => Path.Combine(JccDirectory, "paste-cache");
@@ -168,22 +184,22 @@ public sealed record AppDataPaths(
     public string ShellSnapshotsDirectory => Path.Combine(JccDirectory, "shell-snapshots");
 
     /// <summary>用户级计划文件目录: ~/.jcc/plans/</summary>
-    public string PlansDirectory => Path.Combine(JccDirectory, PlansFolderName);
+    public string PlansDirectory => Path.Combine(JccDirectory, Folders.PlansFolderName);
 
     /// <summary>用户级任务存储目录: ~/.jcc/tasks/</summary>
-    public string TasksDirectory => Path.Combine(JccDirectory, TasksFolderName);
+    public string TasksDirectory => Path.Combine(JccDirectory, Folders.TasksFolderName);
 
     /// <summary>用户级团队配置目录: ~/.jcc/teams/</summary>
-    public string TeamsDirectory => Path.Combine(JccDirectory, TeamsFolderName);
+    public string TeamsDirectory => Path.Combine(JccDirectory, Folders.TeamsFolderName);
 
     /// <summary>用户级 MCP 配置目录: ~/.jcc/mcp/</summary>
-    public string McpDirectory => Path.Combine(JccDirectory, McpFolderName);
+    public string McpDirectory => Path.Combine(JccDirectory, Folders.McpFolderName);
 
     /// <summary>用户级工具模板目录: ~/.jcc/tool-templates/</summary>
     public string ToolTemplatesDirectory => Path.Combine(JccDirectory, "tool-templates");
 
     /// <summary>用户级 Agent 状态目录: ~/.jcc/agents/</summary>
-    public string AgentsDirectory => Path.Combine(JccDirectory, AgentsFolderName);
+    public string AgentsDirectory => Path.Combine(JccDirectory, Folders.AgentsFolderName);
 
     /// <summary>用户级源代码克隆目录: ~/.jcc/source/</summary>
     public string SourceDirectory => Path.Combine(JccDirectory, "source");
@@ -293,7 +309,7 @@ public sealed record AppDataPaths(
     public string CodeIndexDirectory => Path.Combine(ProjectJccDirectory, "code-index");
 
     /// <summary>项目级 worktree 目录: {cwd}/.jcc/worktrees/</summary>
-    public string WorktreesDirectory => Path.Combine(ProjectJccDirectory, WorktreesFolderName);
+    public string WorktreesDirectory => Path.Combine(ProjectJccDirectory, Folders.WorktreesFolderName);
 
     // === exe级路径 (AppContext.BaseDirectory) — 跟 exe 走,exe 升级时同步 ===
 

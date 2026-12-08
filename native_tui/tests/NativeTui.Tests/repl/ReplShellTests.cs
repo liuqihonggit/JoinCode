@@ -12,7 +12,7 @@ public sealed class ReplShellTests
     {
         var engine = new FakeReplEngine();
         var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", "/tmp");
-        var shell = new ReplShell(engine, banner, new StringWriter(), seedMessages: seed);
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { SeedMessages = seed });
         return (shell, engine);
     }
 

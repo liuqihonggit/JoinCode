@@ -9,7 +9,7 @@ public sealed class CliEventConsumerSystemNoticeTests {
     /// <summary>agentMode 必须输出可辨识的 system 事件，而不是静默丢弃。</summary>
     [Fact]
     public void OnSystemNotice_AgentMode_WritesHookSystemMessageEvent() {
-        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, sessionId: "20261125-t136-t2");
+        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = "20261125-t136-t2" });
 
         var captured = CaptureConsole(() => consumer.OnSystemNotice("T136 hook notice"));
 
@@ -36,7 +36,7 @@ public sealed class CliEventConsumerSystemNoticeTests {
     /// <summary>交互模式不回归：仍然是 dim 文本行，不输出 NDJSON。</summary>
     [Fact]
     public void OnSystemNotice_InteractiveMode_PrintsDimLineWithoutJson() {
-        var consumer = new JoinCode.Adapters.CliEventConsumer();
+        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: false);
 
         var captured = CaptureConsole(() => consumer.OnSystemNotice("T136 dim line"));
 

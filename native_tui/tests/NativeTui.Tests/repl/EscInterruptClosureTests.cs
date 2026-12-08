@@ -22,7 +22,7 @@ public sealed class EscInterruptClosureTests
         var engine = new FakeReplEngine();
         var banner = new BannerItem("0.0.0", "m", "b", "C:\\");
         // TASK069 #13：本测试验证流式部分响应，显式启用（不受 Windows 平台默认禁用影响）
-        var shell = new ReplShell(engine, banner, new StringWriter(), allowStreamingText: true);
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { AllowStreamingText = true });
         shell.SeedContent();
         var clock = new ManualClock();
         shell.EscClock = clock.Tick;

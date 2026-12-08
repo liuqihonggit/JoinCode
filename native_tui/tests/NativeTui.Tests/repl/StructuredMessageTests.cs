@@ -237,7 +237,7 @@ public sealed class StructuredMessageTests
     public void CtrlO_TogglesLastMessageWithCoT()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         engine.Events.Enqueue(new BridgeEvent.AssistantMessage("第一条", MessageId: 1, ThinkingDurationMs: 100, ThinkingContent: "CoT1"));
         engine.Events.Enqueue(new BridgeEvent.AssistantMessage("第二条", MessageId: 2, ThinkingDurationMs: 200, ThinkingContent: "CoT2"));
@@ -256,7 +256,7 @@ public sealed class StructuredMessageTests
     public void CtrlO_NoCoTAnywhere_SilentNoOp()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         engine.Events.Enqueue(new BridgeEvent.AssistantMessage("无思考回复"));
         shell.DrainEngine();

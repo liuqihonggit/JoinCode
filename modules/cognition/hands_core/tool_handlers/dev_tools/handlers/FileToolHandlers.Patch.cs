@@ -7,7 +7,7 @@ public partial class FileToolHandlers {
         [McpToolParameter("The unified diff patch content")] string patch,
         [McpToolParameter("Preview changes without writing (default: false)", Required = false)] bool dry_run = false,
         CancellationToken cancellationToken = default) {
-        if (_ctx.ApplyPatchLogic is null) {
+        if (_ctx.Edit.ApplyPatchLogic is null) {
             var notAvailDiag = BuildApplyPatchNotAvailableDiagnostic();
             return ToolResultBuilder.Error().WithText(notAvailDiag.FormattedMessage).WithDiagnostic(notAvailDiag).Build();
         }
@@ -42,7 +42,7 @@ public partial class FileToolHandlers {
         }
 
         // ── 应用 patch ──
-        var result = await _ctx.ApplyPatchLogic.ApplyAsync(patch, dry_run, workingDirectory: null, cancellationToken).ConfigureAwait(false);
+        var result = await _ctx.Edit.ApplyPatchLogic.ApplyAsync(patch, dry_run, workingDirectory: null, cancellationToken).ConfigureAwait(false);
 
         if (!result.Success) {
             var errorText = result.ErrorMessage ?? "Patch did not apply";

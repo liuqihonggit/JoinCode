@@ -364,32 +364,8 @@ public static class Program {
 
         // TASK078 — 首帧：用 LazyEngine + null/no-op/闭包委托构造 ReplShell（~60ms）
         var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
-        var shell = new ReplShell(
-            engine: lazyEngine,
-            banner: banner,
-            output: tuiOutput,
-            commands: null,
-            keybindings: keybindingLoad.Profile,
-            inputPump: inputPump,
-            terminalStatus: terminalStatus,
-            alternateScreen: new AlternateScreenController(tuiOutput.Write),
-            clipboard: text => clipboardRef?.Invoke(text),
-            copySelection: text => copySelectionRef?.Invoke(text),
-            onStopTask: (kind, taskId) => onStopTaskRef?.Invoke(kind, taskId),
-            saveThemeAsync: name => saveThemeAsyncRef?.Invoke(name) ?? Task.CompletedTask,
-            statusLineModelProvider: () => statusLineModelProviderRef?.Invoke(),
-            gitignorePredicate: path => gitignorePredicateRef?.Invoke(path) ?? false,
-            launchExternalEditor: text => ExternalEditorLauncher.EditAsync(text),
-            saveExportAsync: text => SaveConversationExportAsync(text),
-            searchSource: new RipgrepSearcher(),
-            loadImageFromFile: LoadImageFromFile,
-            readClipboardImage: ReadClipboardImage,
-            wheelBaseLines: WheelSpeedTracker.ParseScrollSpeedBase(
-                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")),
-            issueOwnerRepo: issueOwnerRepo,
-            shellTimeoutSeconds: 120,
-            workspaceRoot: Environment.CurrentDirectory,
-            kittyKeyboard: kittyKeyboard);
+        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => clipboardRef?.Invoke(text), CopySelection = text => copySelectionRef?.Invoke(text), OnStopTask = (kind, taskId) => onStopTaskRef?.Invoke(kind, taskId), SaveThemeAsync = name => saveThemeAsyncRef?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => statusLineModelProviderRef?.Invoke(), GitignorePredicate = path => gitignorePredicateRef?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
+                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard });
 
         // TASK077 — 启动行注入（TASK108 P12 — 语义分色随行携带）
         foreach (var (line, kind) in startupLines)

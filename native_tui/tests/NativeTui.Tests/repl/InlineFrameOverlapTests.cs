@@ -26,15 +26,9 @@ public sealed class InlineFrameOverlapTests
     {
         var terminal = new VirtualTerminal(cols, rows);
         var size = new FakeTerminalSizeSource(cols, rows);
-        var shell = new ReplShell(
-            new FakeReplEngine(),
-            new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"),
-            new TerminalWriter(terminal),
-            inline: true,
-            sizeSource: size,
-            seedMessages: Enumerable.Range(1, seeds)
+        var shell = new ReplShell(new FakeReplEngine(), new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"), new TerminalWriter(terminal), new ReplShellOptions { Inline = true, SizeSource = size, SeedMessages = Enumerable.Range(1, seeds)
                 .Select(static i => (IScrollItem)new AssistantMessageItem($"第 {i} 条消息 — 帧重叠回归填充内容"))
-                .ToList());
+                .ToList() });
         shell.SeedContent();
         return (shell, terminal, size);
     }

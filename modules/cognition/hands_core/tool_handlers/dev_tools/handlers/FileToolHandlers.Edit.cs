@@ -92,7 +92,7 @@ public partial class FileToolHandlers {
         [McpToolParameter("Replacement string")] string replacement,
         [McpToolParameter("Replace all matches, default true", Required = false, DefaultValue = "true")] bool replace_all = true,
         CancellationToken cancellationToken = default) {
-        if (_ctx.FileEditLogic == null) {
+        if (_ctx.Edit.FileEditLogic == null) {
             var notInitDiag = BuildFileEditServiceNotInitializedDiagnostic();
             return ToolResultBuilder.Error().WithText(notInitDiag.FormattedMessage).WithDiagnostic(notInitDiag).Build();
         }
@@ -124,7 +124,7 @@ public partial class FileToolHandlers {
         // ── 执行正则编辑 ──
         FileEditResult result;
         try {
-            result = await _ctx.FileEditLogic.EditWithRegexAsync(file_path, pattern, replacement, replace_all, cancellationToken).ConfigureAwait(false);
+            result = await _ctx.Edit.FileEditLogic.EditWithRegexAsync(file_path, pattern, replacement, replace_all, cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
@@ -165,7 +165,7 @@ public partial class FileToolHandlers {
         [McpToolParameter("Line number after which to insert (0 for file beginning)")] int after_line,
         [McpToolParameter("New content to insert")] string new_content,
         CancellationToken cancellationToken = default) {
-        if (_ctx.FileEditLogic == null) {
+        if (_ctx.Edit.FileEditLogic == null) {
             var notInitDiag = BuildFileEditServiceNotInitializedDiagnostic();
             return ToolResultBuilder.Error().WithText(notInitDiag.FormattedMessage).WithDiagnostic(notInitDiag).Build();
         }
@@ -198,7 +198,7 @@ public partial class FileToolHandlers {
         // ── 执行插入行 ──
         FileLineEditResult result;
         try {
-            result = await _ctx.FileEditLogic.InsertLinesAfterAsync(file_path, after_line, new_content, cancellationToken).ConfigureAwait(false);
+            result = await _ctx.Edit.FileEditLogic.InsertLinesAfterAsync(file_path, after_line, new_content, cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
@@ -239,7 +239,7 @@ public partial class FileToolHandlers {
         [McpToolParameter("Start line number (1-based)")] int start_line,
         [McpToolParameter("End line number (1-based)")] int end_line,
         CancellationToken cancellationToken = default) {
-        if (_ctx.FileEditLogic == null) {
+        if (_ctx.Edit.FileEditLogic == null) {
             var notInitDiag = BuildFileEditServiceNotInitializedDiagnostic();
             return ToolResultBuilder.Error().WithText(notInitDiag.FormattedMessage).WithDiagnostic(notInitDiag).Build();
         }
@@ -271,7 +271,7 @@ public partial class FileToolHandlers {
         // ── 执行删除行 ──
         FileLineEditResult result;
         try {
-            result = await _ctx.FileEditLogic.DeleteLinesAsync(file_path, start_line, end_line, cancellationToken).ConfigureAwait(false);
+            result = await _ctx.Edit.FileEditLogic.DeleteLinesAsync(file_path, start_line, end_line, cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
@@ -322,7 +322,7 @@ public partial class FileToolHandlers {
         [McpToolParameter("List of file paths")] string[]? file_paths = null,
         [McpToolParameter("Replace all matches, default true", Required = false, DefaultValue = "true")] bool replace_all = true,
         CancellationToken cancellationToken = default) {
-        if (_ctx.FileEditLogic == null) {
+        if (_ctx.Edit.FileEditLogic == null) {
             var notInitDiag = BuildFileEditServiceNotInitializedDiagnostic();
             return ToolResultBuilder.Error().WithText(notInitDiag.FormattedMessage).WithDiagnostic(notInitDiag).Build();
         }
@@ -370,7 +370,7 @@ public partial class FileToolHandlers {
         List<BatchEditResult> results;
         if (resolvedPaths.Length > 0) {
             try {
-                results = [.. await _ctx.FileEditLogic.BatchEditAsync(resolvedPaths, old_string, new_string, replace_all, cancellationToken).ConfigureAwait(false)];
+                results = [.. await _ctx.Edit.FileEditLogic.BatchEditAsync(resolvedPaths, old_string, new_string, replace_all, cancellationToken).ConfigureAwait(false)];
             } catch (OperationCanceledException) {
                 throw;
             } catch (Exception ex) {

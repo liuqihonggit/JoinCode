@@ -14,7 +14,7 @@ public sealed class ReplShellResizeTests
         var engine = new FakeReplEngine();
         var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", "/tmp");
         var size = new FakeTerminalSizeSource(80, 24);
-        var shell = new ReplShell(engine, banner, new StringWriter(), inline: inline, sizeSource: size);
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { Inline = inline, SizeSource = size });
         return (shell, size);
     }
 
@@ -85,7 +85,7 @@ public sealed class ReplShellResizeTests
         var engine = new FakeReplEngine();
         var output = new StringWriter();
         var size = new FakeTerminalSizeSource(80, 24);
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), output, inline: false, sizeSource: size);
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), output, new ReplShellOptions { Inline = false, SizeSource = size });
         shell.SeedContent();
         shell.RenderAndFlush();
         output.GetStringBuilder().Clear();
@@ -104,7 +104,7 @@ public sealed class ReplShellResizeTests
         var engine = new FakeReplEngine();
         var output = new StringWriter();
         var size = new FakeTerminalSizeSource(80, 24);
-        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), output, sizeSource: size);
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), output, new ReplShellOptions { SizeSource = size });
         shell.SeedContent();
         shell.RenderAndFlush();
         output.GetStringBuilder().Clear();
@@ -125,7 +125,7 @@ public sealed class ReplShellResizeTests
         var engine = new FakeReplEngine();
         var output = new StringWriter();
         var size = new FakeTerminalSizeSource(100, 24);
-        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), output, sizeSource: size);
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), output, new ReplShellOptions { SizeSource = size });
         shell.SeedContent();
         shell.RenderAndFlush();
 

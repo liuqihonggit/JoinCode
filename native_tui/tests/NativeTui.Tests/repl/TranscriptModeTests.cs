@@ -17,7 +17,7 @@ public sealed class TranscriptModeTests
 {
     private static (ReplShell Shell, FakeReplEngine Engine) CreateShell() {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         return (shell, engine);
     }
@@ -159,12 +159,7 @@ public sealed class TranscriptModeTests
     public void EnterTranscript_WithActiveSuggestions_DismissesSuggestions()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("0.0.0", "m", "b", "C:\\"),
-            new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            commands: [new("help", "显示帮助", [], IsHidden: false)]);
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), Commands = [new("help", "显示帮助", [], IsHidden: false)] });
         shell.SeedContent();
         Type(shell, "/he");
         Assert.True(shell.Suggester?.IsActive);
@@ -185,11 +180,7 @@ public sealed class TranscriptModeTests
     public void TranscriptMode_CtrlC_DispatchesToHostInterruptPath()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("0.0.0", "m", "b", "C:\\"),
-            new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         engine.Events.Enqueue(new BridgeEvent.TurnStarted());
         shell.DrainEngine();

@@ -20,7 +20,7 @@ public sealed class StartupLineRetireTests
         var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", "/tmp");
         var size = new FakeTerminalSizeSource(Cols, rows);
         var output = new StringWriter();
-        var shell = new ReplShell(engine, banner, output, inline: true, sizeSource: size);
+        var shell = new ReplShell(engine, banner, output, new ReplShellOptions { Inline = true, SizeSource = size });
         shell.AddStartupLine(ReplShell.EngineStartingLine);
         foreach (var line in extraStartupLines)
         {

@@ -15,10 +15,7 @@ public sealed class ReplShellDialogWiringExportTests
         Func<string, Task<string?>>? saveExportAsync = null)
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            clipboard: clipboard,
-            saveExportAsync: saveExportAsync);
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), Clipboard = clipboard, SaveExportAsync = saveExportAsync });
         shell.SeedContent();
         shell.PostInfo("你好世界");
         return (shell, engine);
@@ -53,8 +50,7 @@ public sealed class ReplShellDialogWiringExportTests
     public void ExportCommand_EmptyConversation_ShowsGuidance()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
 
         Type(shell, "/export");

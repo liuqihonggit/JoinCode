@@ -31,12 +31,7 @@ public sealed class ExternalEditorTests
     private static (ReplShell Shell, FakeEditor Editor) CreateShell(bool injectEditor = true)
     {
         var editor = new FakeEditor();
-        var shell = new ReplShell(
-            new FakeReplEngine(),
-            new BannerItem("1.0.0", "m", "b", "/tmp"),
-            new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            launchExternalEditor: injectEditor ? editor.EditAsync : null);
+        var shell = new ReplShell(new FakeReplEngine(), new BannerItem("1.0.0", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), LaunchExternalEditor = injectEditor ? editor.EditAsync : null });
         shell.SeedContent();
         return (shell, editor);
     }

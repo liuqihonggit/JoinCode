@@ -130,6 +130,27 @@
 > 说明：批次三（PR #909）已覆盖 QueryEngine / ServiceRegistrationGenerator / GitHubApiClient / JccChatSession；本分支原同名的 3 项拆分已放弃，仅保留上述 4 个 main 未覆盖的类型。
 
 
+### 批次五执行记录（2026-12-08，健康治理：参数 / 字段 / 零件化，按用户明确标准）
+
+用户标准：①太长全部重构 ②抽方法+单一职责 ③重合/配置融合 ④零件化（yml 组装 + LINQ 链式组装有名函数）⑤无用字段清理（需求分析）⑥少字段类、少参数函数；每项真机验证。
+
+排序依据：参数健康 55 分最低，先做高参数函数，再做高字段类，再做无用字段分析与零件化试点。
+
+| # | 项 | 结果 | 验收 | Commit |
+|---|---|---|---|---|
+| B5-1 | RgOptions/RgQuery 参数融合 | 30/27 → 2（RgSearchSpec/RgOutputSpec，消除重复字段） | Rg.Tests 154/154；真机 jcc-rg 真实搜索 | 4f570655d |
+| B5-2 | BuildSessionMeta 参数对象化 | 24 → 8（基础/用量/工具/Git/特性五组） | Vault.Memdir.Tests 75/75 | e4e3777c8 |
+| B5-3 | ParseShortOptionCluster 参数对象化 | 29 → 4（RgParseState） | Rg.Tests 154/154；真机 jcc-rg 真实搜索 | 45665ea72 |
+| B5-4 | ReplShell 构造参数聚合 | 完成：36 参数 → `ReplShellOptions`，72 处调用改用对象 | NativeTui.Tests 3447 + Host.Tests 189；真机 selftest OK | 48de32abb |
+| B5-5 | AppDataPaths 参数分组 | 完成：22 → 3（AppDataFolder + AppDataFolders + AppDataFiles） | AppDataTests 28/28；真机 jcc --version/-p 启动正常 | 9cd4fcb4c |
+| B5-6 | CliEventConsumer 参数聚合 | 完成：15 → 2（SdkSessionInitOptions） | CliEventConsumer 9/9；真机 NDJSON 事件流 16 行 | 6b2f84103 |
+| B5-7 | FileToolHandlersContext 参数分组 | 完成：15 → 3（沙箱/编辑/可观测性三组） | Hands.ToolHandlers 689/689 | 78c7cabc3 |
+| B5-8 | 无用字段清理（需求分析） | 完成：删除 `WeightedDecisionSystem._weightCalculator`（声明后从未读取） | Reasoning.Tests 20/20；全仓编译通过 | 3f95d43ed |
+| B5-9 | AgentFactory/AgentBase 依赖聚合 | 待开始（66 处 AgentBase 构造，风险高，后置） | | |
+| B5-10 | 零件化试点（LINQ 链式组装有名函数） | 待开始 | | |
+
+> 说明：本批按用户新验收标准，每项改动后实际启动对应 exe 真机运行验证。
+
 > 说明：执行中如某项拆分经评估收益/风险不匹配，记录原因并顺延，不虚假标记完成。
 
 <!-- 🤖 Auto Decision: 2026-12-08 -->

@@ -10,27 +10,8 @@ public sealed class AppDataPathsTests {
     // 构造完全确定的实例(不依赖 Default/Env)
     private static AppDataPaths Make(string folder = ".jcc") => new(
         AppDataFolder: folder,
-        AuthFileName: "auth.json",
-        SettingsFileName: "settings.json",
-        GlobalConfigFileName: "global.json",
-        RulesFolderName: "rules",
-        ProjectRulesFileName: "project_rules.md",
-        ScheduledTasksFileName: "scheduled_tasks.json",
-        TeamsFolderName: "teams",
-        TasksFolderName: "tasks",
-        WorktreesFolderName: "worktrees",
-        AgentsFolderName: "agents",
-        TrustedFoldersFileName: "trusted_folders.json",
-        SessionsFolderName: "sessions",
-        SessionMetaFileName: "session.meta.json",
-        CommandsFolderName: "commands",
-        MailboxFolderName: "mailbox",
-        FileHistoryFolderName: "file-history",
-        PlansFolderName: "plans",
-        ToolResultsFolderName: "tool-results",
-        McpFolderName: "mcp",
-        McpConnectionsFileName: "connections.json",
-        McpAuthFileName: "auth.json"
+        Folders: new AppDataFolders { RulesFolderName = "rules", TeamsFolderName = "teams", TasksFolderName = "tasks", WorktreesFolderName = "worktrees", AgentsFolderName = "agents", SessionsFolderName = "sessions", CommandsFolderName = "commands", MailboxFolderName = "mailbox", FileHistoryFolderName = "file-history", PlansFolderName = "plans", ToolResultsFolderName = "tool-results", McpFolderName = "mcp" },
+        Files: new AppDataFiles { AuthFileName = "auth.json", SettingsFileName = "settings.json", GlobalConfigFileName = "global.json", ProjectRulesFileName = "project_rules.md", ScheduledTasksFileName = "scheduled_tasks.json", TrustedFoldersFileName = "trusted_folders.json", SessionMetaFileName = "session.meta.json", McpConnectionsFileName = "connections.json", McpAuthFileName = "auth.json" }
     );
 
     [Fact]
@@ -59,7 +40,7 @@ public sealed class AppDataPathsTests {
 
     [Fact]
     public void LocalSettingsFileName_DerivesFromOverriddenSettingsFileName() {
-        var p = Make() with { SettingsFileName = "my-settings.json" };
+        var p = Make() with { Files = Make().Files with { SettingsFileName = "my-settings.json" } };
         p.LocalSettingsFileName.Should().Be("my-settings.local.json");
         p.LocalSettingsRelativePath.Should().Be(".jcc/my-settings.local.json");
     }
@@ -67,31 +48,31 @@ public sealed class AppDataPathsTests {
     [Fact]
     public void WorktreeFolderName_EqualsWorktreesFolderName() {
         var p = Make();
-        p.WorktreeFolderName.Should().Be(p.WorktreesFolderName);
+        p.WorktreeFolderName.Should().Be(p.Folders.WorktreesFolderName);
     }
 
     [Fact]
     public void SettingsFilePath_CombinesJccDirectoryAndSettingsFileName() {
         var p = Make();
-        p.SettingsFilePath.Should().Be(Path.Combine(p.JccDirectory, p.SettingsFileName));
+        p.SettingsFilePath.Should().Be(Path.Combine(p.JccDirectory, p.Files.SettingsFileName));
     }
 
     [Fact]
     public void AuthFilePath_CombinesJccDirectoryAndAuthFileName() {
         var p = Make();
-        p.AuthFilePath.Should().Be(Path.Combine(p.JccDirectory, p.AuthFileName));
+        p.AuthFilePath.Should().Be(Path.Combine(p.JccDirectory, p.Files.AuthFileName));
     }
 
     [Fact]
     public void TrustedFoldersFilePath_CombinesJccDirectoryAndTrustedFoldersFileName() {
         var p = Make();
-        p.TrustedFoldersFilePath.Should().Be(Path.Combine(p.JccDirectory, p.TrustedFoldersFileName));
+        p.TrustedFoldersFilePath.Should().Be(Path.Combine(p.JccDirectory, p.Files.TrustedFoldersFileName));
     }
 
     [Fact]
     public void GlobalConfigFilePath_CombinesJccDirectoryAndGlobalConfigFileName() {
         var p = Make();
-        p.GlobalConfigFilePath.Should().Be(Path.Combine(p.JccDirectory, p.GlobalConfigFileName));
+        p.GlobalConfigFilePath.Should().Be(Path.Combine(p.JccDirectory, p.Files.GlobalConfigFileName));
     }
 
     [Fact]
@@ -121,25 +102,25 @@ public sealed class AppDataPathsTests {
     [Fact]
     public void SessionsDirectory_CombinesJccDirectoryAndSessionsFolderName() {
         var p = Make();
-        p.SessionsDirectory.Should().Be(Path.Combine(p.JccDirectory, p.SessionsFolderName));
+        p.SessionsDirectory.Should().Be(Path.Combine(p.JccDirectory, p.Folders.SessionsFolderName));
     }
 
     [Fact]
     public void PlansDirectory_CombinesJccDirectoryAndPlansFolderName() {
         var p = Make();
-        p.PlansDirectory.Should().Be(Path.Combine(p.JccDirectory, p.PlansFolderName));
+        p.PlansDirectory.Should().Be(Path.Combine(p.JccDirectory, p.Folders.PlansFolderName));
     }
 
     [Fact]
     public void McpDirectory_CombinesJccDirectoryAndMcpFolderName() {
         var p = Make();
-        p.McpDirectory.Should().Be(Path.Combine(p.JccDirectory, p.McpFolderName));
+        p.McpDirectory.Should().Be(Path.Combine(p.JccDirectory, p.Folders.McpFolderName));
     }
 
     [Fact]
     public void AgentsDirectory_CombinesJccDirectoryAndAgentsFolderName() {
         var p = Make();
-        p.AgentsDirectory.Should().Be(Path.Combine(p.JccDirectory, p.AgentsFolderName));
+        p.AgentsDirectory.Should().Be(Path.Combine(p.JccDirectory, p.Folders.AgentsFolderName));
     }
 
     [Fact]
@@ -190,17 +171,17 @@ public sealed class AppDataPathsTests {
     public void CreateForTest_OverridesSpecifiedFields() {
         var p = AppDataPaths.CreateForTest(appDataFolder: ".test", settingsFileName: "s.json", authFileName: "a.json");
         p.AppDataFolder.Should().Be(".test");
-        p.SettingsFileName.Should().Be("s.json");
-        p.AuthFileName.Should().Be("a.json");
+        p.Files.SettingsFileName.Should().Be("s.json");
+        p.Files.AuthFileName.Should().Be("a.json");
     }
 
     [Fact]
     public void CreateForTest_DefaultsPreservedForUnspecified() {
         var p = AppDataPaths.CreateForTest();
         // 未指定的字段使用 Default 值(非空)
-        p.AuthFileName.Should().NotBeEmpty();
-        p.RulesFolderName.Should().NotBeEmpty();
-        p.McpFolderName.Should().NotBeEmpty();
+        p.Files.AuthFileName.Should().NotBeEmpty();
+        p.Folders.RulesFolderName.Should().NotBeEmpty();
+        p.Folders.McpFolderName.Should().NotBeEmpty();
     }
 
     [Fact]

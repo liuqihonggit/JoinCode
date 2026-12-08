@@ -36,7 +36,7 @@ public sealed class VimWiringTests
     private static (ReplShell Shell, FakeReplEngine Engine, VimEngine Vim) CreateVimShell()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), vimMode: true);
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { VimMode = true });
         shell.SeedContent();
         return (shell, engine, shell.Vim!);
     }

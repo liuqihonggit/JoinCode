@@ -23,8 +23,7 @@ public sealed class ImagePasteWiringTests
     /// <summary>构造外壳（SeedContent 对齐 Run 首步；委托可空 = 无文件读取能力降级形态）。</summary>
     private static (ReplShell Shell, FakeReplEngine Engine) CreateShell(Func<string, ImageAttachment?>? loadImageFromFile = null) {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(),
-            sizeSource: new FixedSizeSource(80, 30), loadImageFromFile: loadImageFromFile);
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { SizeSource = new FixedSizeSource(80, 30), LoadImageFromFile = loadImageFromFile });
         shell.SeedContent();
         return (shell, engine);
     }

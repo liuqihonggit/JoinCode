@@ -14,7 +14,7 @@ public sealed class LoginGateTests
     /// <summary>构造外壳（SeedContent 对齐 Run 首步）。</summary>
     private static (ReplShell Shell, FakeReplEngine Engine) CreateShell(IReadOnlyList<CommandSuggestion>? commands = null) {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), commands: commands);
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { Commands = commands });
         shell.SeedContent();
         return (shell, engine);
     }

@@ -24,12 +24,7 @@ public sealed class AlternateScreenMouseComboTests
             var harness = new Harness();
             var controller = new AlternateScreenController(harness.AltOutput.Write);
             var banner = new BannerItem("0.0.0", "m", "b", "C:\\");
-            harness.Shell = new ReplShell(
-                harness.Engine, banner, harness.ShellOutput,
-                seedMessages: TallSeeds(30),
-                sizeSource: new FakeTerminalSizeSource(80, 24),
-                alternateScreen: controller,
-                copySelection: harness.Copies.Add);
+            harness.Shell = new ReplShell(harness.Engine, banner, harness.ShellOutput, new ReplShellOptions { SeedMessages = TallSeeds(30), SizeSource = new FakeTerminalSizeSource(80, 24), AlternateScreen = controller, CopySelection = harness.Copies.Add });
             harness.Shell.SeedContent();
             return harness;
         }
@@ -127,10 +122,7 @@ public sealed class AlternateScreenMouseComboTests
         // 无备用屏控制器（inline 模式）— transcript 照常 + 零备用屏序列（既有契约兜底）
         var engine = new FakeReplEngine();
         var banner = new BannerItem("0.0.0", "m", "b", "C:\\");
-        var shell = new ReplShell(
-            engine, banner, new StringWriter(),
-            seedMessages: TallSeeds(30),
-            sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { SeedMessages = TallSeeds(30), SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         shell.RenderAndFlush();
 

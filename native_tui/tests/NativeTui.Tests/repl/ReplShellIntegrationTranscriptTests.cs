@@ -11,12 +11,7 @@ public sealed class ReplShellIntegrationTranscriptTests
     private static (ReplShell Shell, FakeReplEngine Engine) CreateShell(int rows = 24)
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("1.0.0", "m", "b", "/tmp"),
-            new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, rows),
-            allowStreamingText: true); // TASK069 #13：本测试验证流式投影，显式启用
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, rows), AllowStreamingText = true }); // TASK069 #13：本测试验证流式投影，显式启用
         shell.SeedContent();
         return (shell, engine);
     }

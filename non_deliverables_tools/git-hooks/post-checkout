@@ -1,0 +1,30 @@
+#!/bin/sh
+# JCC post-checkout: 自动修复被强制重建分支覆盖的 upstream。
+#
+# 背景：git checkout -B <branch> origin/main / switch -C / worktree add -B 在
+# branch.autoSetupMerge 默认开启时，会把 branch.<branch>.merge 重置为 refs/heads/main，
+# 导致后续 git push 报 "The upstream branch of your current branch does not match"。
+#
+# 只修复精确的一种状态：当前分支非 main、branch.<branch>.merge 恰为 refs/heads/main、
+# 且远端存在 origin/<branch>。正常的自定义跟踪关系不改动。
+#
+# 安装：pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1
+# 文档：AGENTS.md §4.1「分支同步」/ ADR 0003
+
+is_branch_checkout=$3
+[ "$is_branch_checkout" = "1" ] || exit 0
+
+branch=$(git symbolic-ref --short -q HEAD) || exit 0
+[ -n "$branch" ] || exit 0
+[ "$branch" = "main" ] && exit 0
+
+remote=$(git config --get "branch.$branch.remote") || exit 0
+[ "$remote" = "origin" ] || exit 0
+merge=$(git config --get "branch.$branch.merge") || exit 0
+[ "$merge" = "refs/heads/main" ] || exit 0
+git show-ref --verify --quiet "refs/remotes/origin/$branch" || exit 0
+
+if git branch --set-upstream-to="origin/$branch" "$branch" >/dev/null 2>&1; then
+    echo "[post-checkout] 已自动修复 $branch 的上游: origin/main -> origin/$branch" >&2
+fi
+exit 0

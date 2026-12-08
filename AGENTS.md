@@ -98,6 +98,7 @@
 | push 范围 | 允许 commit + push 到功能分支；`{主干分支}` 禁止 force push；`{分支名}` 按 §3.1-3 授权 force push |
 | PR 后守 CI | 创建 PR 后主动 `jcc gh pr checks <n> --refresh` 守候；红 → 拉日志定根因 → 修复 → push 同一分支（预期行为）；**禁止用 CI 当调试器**，本地先跑通受影响测试组 |
 | PR 流程 | 两段式验证 + auto-merge squash；目标分支统一 `{主干分支}`。详见 [ADR 0026](docs/implemented/adr/interaction/0026-pr-two-stage-pipeline.md) / [ADR 0078](docs/implemented/adr/interaction/0078-merge-e2e-synonym-rules.md) |
+| 分支同步 | PR 合并后同步 `{主干分支}` 只用 `git fetch origin {主干分支}` + `git reset --hard origin/{主干分支}`（ADR 0003）；禁止 `checkout -B` / `switch -C` / `worktree add -B` 以 `origin/{主干分支}` 为起点重建已有分支（会按 branch.autoSetupMerge 重置 upstream 为 `origin/{主干分支}`）；必须重建时补 `git branch --set-upstream-to=origin/{分支名} {分支名}`。本机 hook 安装：`pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1` |
 
 ### 4.2 工具链（jcc 优先，系统工具回退）
 

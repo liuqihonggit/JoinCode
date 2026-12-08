@@ -211,3 +211,18 @@
 | B9-5 | ConfigLoader 拆分 | 784 → 主445 + Settings338 | Guard.Config 51/51 | a7fec228a |
 | B9-6 | SedValidation 拆分 | 781 → 主281 + Checks492 | Guard.Security 10/10 | 09ba6564f |
 | B9-7 | CSharpSymbolExtractor 拆分 | 819 → 主279 + Calls539 | CodeIndex.Tests 795/795 | 7ea2c21eb |
+
+### 批次十执行记录（2026-12-08，新增要求「重组·提取类」而非局部类/partial）
+
+| # | 项 | 结果（提取为独立顶层类） | 验收 | Commit |
+|---|---|---|---|---|
+| B10-1 | RgParseState | 从 RgSubCommand 内嵌类提取为顶层 internal class | Rg.Tests 154/154 | d2211c2b3 |
+| B10-2 | AskQuestionController | 从 ReplShell 内嵌类提取为顶层类 | NativeTui 3447/3447 | 1fba6a333 |
+| B10-3 | VimController | 同上 | NativeTui 3447/3447 | fcd68bbeb |
+| B10-4 | CommandFlowController | 同上 | NativeTui 3447/3447 | 7a39fe14d |
+| B10-5 | LifecycleController | 同上 | NativeTui 3447/3447 | 2279e69de |
+| B10-6 | MouseController | 同上 | NativeTui 3447/3447 | 81f9d8970 |
+| B10-7 | UiStateController | 同上 | NativeTui 3447/3447 | 62b244a7e |
+| B10-8 | SubmitController | 同上 | NativeTui 3447/3447 | e79d04f1b |
+| B10-9 | RenderController | 同上 | NativeTui 3447/3447 | 36855f28c |
+| B10-10 | InputController | 同上 | NativeTui 3447/3447 | 071f3c8a7 |

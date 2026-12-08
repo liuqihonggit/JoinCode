@@ -110,11 +110,15 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
             }
         }
 
-        return BuildSessionMeta(sessionId, creationTimeUtc, durationMinutes,
-            userMessageCount, assistantMessageCount, inputTokens, outputTokens,
-            toolCounts, languages, gitCommits, gitPushes, linesAdded, linesRemoved,
-            modifiedFiles, userInterruptions, toolErrors, toolErrorCategories,
-            usesTaskAgent, usesMcp, usesWebSearch, usesWebFetch, firstPrompt, estimatedCost, userMessageTimestamps);
+        return BuildSessionMeta(new SessionMetaInput(
+            new SessionBasics(sessionId, creationTimeUtc, durationMinutes, userMessageCount, assistantMessageCount),
+            new SessionUsage(inputTokens, outputTokens, userInterruptions, toolErrors),
+            new SessionToolStats(toolCounts, languages, toolErrorCategories),
+            new SessionGitStats(gitCommits, gitPushes, linesAdded, linesRemoved, modifiedFiles),
+            new SessionFeatureFlags(usesTaskAgent, usesMcp, usesWebSearch, usesWebFetch),
+            firstPrompt,
+            estimatedCost,
+            userMessageTimestamps));
     }
 
     /// <summary>
@@ -236,60 +240,79 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
         ExtractLanguageAndFileStats(entry, languages, modifiedFiles, ref gitCommits, ref gitPushes, ref linesAdded, ref linesRemoved);
     }
 
+    /// <summary>会话扫描基础信息。</summary>
+    internal sealed record SessionBasics(
+        string SessionId,
+        DateTime CreationTimeUtc,
+        double DurationMinutes,
+        int UserMessageCount,
+        int AssistantMessageCount);
+
+    /// <summary>会话 Token 用量与错误计数。</summary>
+    internal sealed record SessionUsage(long InputTokens, long OutputTokens, int UserInterruptions, int ToolErrors);
+
+    /// <summary>会话工具/语言/错误分类统计。</summary>
+    internal sealed record SessionToolStats(
+        Dictionary<string, int> ToolCounts,
+        Dictionary<string, int> Languages,
+        Dictionary<string, int> ToolErrorCategories);
+
+    /// <summary>会话 Git 统计。</summary>
+    internal sealed record SessionGitStats(
+        int GitCommits,
+        int GitPushes,
+        int LinesAdded,
+        int LinesRemoved,
+        HashSet<string> ModifiedFiles);
+
+    /// <summary>会话功能使用标记。</summary>
+    internal sealed record SessionFeatureFlags(
+        bool UsesTaskAgent,
+        bool UsesMcp,
+        bool UsesWebSearch,
+        bool UsesWebFetch);
+
+    /// <summary>BuildSessionMeta 输入聚合 — 24 个平铺参数收敛为 6 组。</summary>
+    internal sealed record SessionMetaInput(
+        SessionBasics Basics,
+        SessionUsage Usage,
+        SessionToolStats ToolStats,
+        SessionGitStats GitStats,
+        SessionFeatureFlags Features,
+        string? FirstPrompt,
+        decimal EstimatedCostUsd,
+        List<DateTime> UserMessageTimestamps);
+
     /// <summary>
     /// 构建 InsightSessionMeta 结果 — 纯计算,集中字段映射
     /// </summary>
-    internal static InsightSessionMeta BuildSessionMeta(
-        string sessionId,
-        DateTime creationTimeUtc,
-        double durationMinutes,
-        int userMessageCount,
-        int assistantMessageCount,
-        long inputTokens,
-        long outputTokens,
-        Dictionary<string, int> toolCounts,
-        Dictionary<string, int> languages,
-        int gitCommits,
-        int gitPushes,
-        int linesAdded,
-        int linesRemoved,
-        HashSet<string> modifiedFiles,
-        int userInterruptions,
-        int toolErrors,
-        Dictionary<string, int> toolErrorCategories,
-        bool usesTaskAgent,
-        bool usesMcp,
-        bool usesWebSearch,
-        bool usesWebFetch,
-        string? firstPrompt,
-        decimal estimatedCost,
-        List<DateTime> userMessageTimestamps) {
+    internal static InsightSessionMeta BuildSessionMeta(SessionMetaInput input) {
         return new InsightSessionMeta {
-            SessionId = sessionId,
+            SessionId = input.Basics.SessionId,
             ProjectPath = string.Empty, // C# 端会话文件不存储项目路径
-            StartTime = creationTimeUtc,
-            DurationMinutes = SafeRoundDuration(durationMinutes),
-            UserMessageCount = userMessageCount,
-            AssistantMessageCount = assistantMessageCount,
-            InputTokens = inputTokens,
-            OutputTokens = outputTokens,
-            ToolCounts = toolCounts,
-            Languages = languages,
-            GitCommits = gitCommits,
-            GitPushes = gitPushes,
-            LinesAdded = linesAdded,
-            LinesRemoved = linesRemoved,
-            FilesModified = modifiedFiles.Count,
-            UserInterruptions = userInterruptions,
-            ToolErrors = toolErrors,
-            ToolErrorCategories = toolErrorCategories,
-            UsesTaskAgent = usesTaskAgent,
-            UsesMcp = usesMcp,
-            UsesWebSearch = usesWebSearch,
-            UsesWebFetch = usesWebFetch,
-            FirstPrompt = firstPrompt ?? string.Empty,
-            EstimatedCostUsd = estimatedCost,
-            UserMessageTimestamps = userMessageTimestamps.ToArray(),
+            StartTime = input.Basics.CreationTimeUtc,
+            DurationMinutes = SafeRoundDuration(input.Basics.DurationMinutes),
+            UserMessageCount = input.Basics.UserMessageCount,
+            AssistantMessageCount = input.Basics.AssistantMessageCount,
+            InputTokens = input.Usage.InputTokens,
+            OutputTokens = input.Usage.OutputTokens,
+            ToolCounts = input.ToolStats.ToolCounts,
+            Languages = input.ToolStats.Languages,
+            GitCommits = input.GitStats.GitCommits,
+            GitPushes = input.GitStats.GitPushes,
+            LinesAdded = input.GitStats.LinesAdded,
+            LinesRemoved = input.GitStats.LinesRemoved,
+            FilesModified = input.GitStats.ModifiedFiles.Count,
+            UserInterruptions = input.Usage.UserInterruptions,
+            ToolErrors = input.Usage.ToolErrors,
+            ToolErrorCategories = input.ToolStats.ToolErrorCategories,
+            UsesTaskAgent = input.Features.UsesTaskAgent,
+            UsesMcp = input.Features.UsesMcp,
+            UsesWebSearch = input.Features.UsesWebSearch,
+            UsesWebFetch = input.Features.UsesWebFetch,
+            FirstPrompt = input.FirstPrompt ?? string.Empty,
+            EstimatedCostUsd = input.EstimatedCostUsd,
+            UserMessageTimestamps = input.UserMessageTimestamps.ToArray(),
         };
     }
 

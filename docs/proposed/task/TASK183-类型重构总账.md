@@ -165,6 +165,9 @@
 |---|---|---|---|---|
 | B6-1 | SwissTableHelper 文件拆分 | 1299 → 主 315 + Avx2 378 + Sse2 256 + Fallback 256（按 SIMD 实现） | Structura.Tests 401/401 | 6350cc7ac |
 | B6-2 | V1ReplBridgeTransport 字段聚合 | 19 → 13（缓冲/重连/回调三组状态类） | Transport.Impl.Tests 218/218 | 798215503 |
-| B6-3 | CommandLineOptions/SubAgentOptions/SystemPromptProviderOptions 配置分组 | 待开始 | | |
-| B6-4 | 零件化试点（LINQ 链式组装有名函数） | 待开始 | | |
-| B6-5 | McpToolDispatchGenerator / GitHubRunLogFilterRunner 主体 / MessageRenderer 等超长文件 | 待开始 | | |
+| B6-3 | McpToolDispatchGenerator 拆分 | 1412 → 主 260 + TypeMapping 362 + Generate 647 + Models 152 | 生成器+下游 Engine 编译通过 | 72a82252e |
+| B6-4 | MessageRenderer 拆分 | 827 → 主 107 + Tool 460 + Ui 259 | native_tui 编译通过 | f04fa571d |
+| B6-5 | 审计CLI Program 拆分 | 1334 → 主 203 + Fix 907 + Reports 244 | JccAuditCli 编译通过 | 44b45febc |
+| B6-6 | BashRegexCheckRegistry 拆分 | 1005 → 主 181 + Checks1 360 + Checks2 463 | Guard.Security 编译通过 | e0df900f3 |
+| B6-7 | GitHubRunLogFilterRunner 拆分 | 1078 → 主 230 + Fetch 237 + Filter 609 | gh 编译通过 | e795d2493 |
+| B6-8 | GitHubToolHandlers.P4 拆分 | 978 → 主 404 + Discussion 173 + Project 400 | gh 编译通过 | 57bda6cac |

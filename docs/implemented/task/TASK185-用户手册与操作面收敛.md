@@ -144,6 +144,15 @@ PROBE body={"status":"ok","agents":0,"providers":1} | catalog=test-provider
 | D2 CONTRIBUTING | 全文 | 贡献者第一屏 | ✅ | ✅ 链接存在性脚本：`links checked: 24 / missing: none`；反引号路径 10 条仅裸名 `JoinCode.slnx` 未匹配（正文指代 `build/sln/JoinCode.slnx`，已在上文列出） |
 | 门禁与全仓编译 | `Gen-UserReferenceDocs.py --check`、`Verify-SlashCommandPolicies.py`、`Build-AllDomains.ps1` | CI `Architecture Gate` | ✅ | ✅ `[OK] 参考页与源码一致` + `=== 汇总: 96 命令 / 35 CLI 参数 / 104 环境变量 ===`；`[OK] 斜杠命令对账通过: 96 个命令 / 98 个参数，help/node/策略与源码一致`；`Domain Ok generators True · solution True · native_tui True · native_gui True → 全部通过` |
 
+## 审核轮（2026-12-08）：分支交付前审查发现并修复
+
+| 缺陷 | 根因 | 修复 | 验证 |
+|------|------|------|------|
+| `docs/reference/env-vars.md` 读取点路径与 main 类型拆分批次（#906~#915）后的真实文件名不一致 | 参考页生成于拆分合并进基线之前，分支变基后未重生成 | 重跑生成器 | `--check` → `[OK] 参考页与源码一致` |
+| `docs/reference/cli-flags.md` 生成文案依赖本机 `artifacts/`（`CliArgParser.g.cs` 存在与否改变页首文案）——CI `gate` job 是干净检出，`--check` 必红 | `render_flags` 把 `parser` 存在性写进页面文案 | 页面文案改为与环境无关；交叉核对结果只打 stdout，漂移清单仍写文末（漂移=真问题，CI 红灯即要求收敛） | 模拟 CI（`parser=None`）渲染四页与提交物逐字节比对：全部 `MATCH` |
+| `OpenAiCompatibleProviderDefinition.ResolveApiKeyFromEnv` 显式 `apiKeyEnvVar` 缺失时回退 `OPENAI_API_KEY`，与 README「无跨供应商兜底」矛盾，且与 Anthropic 兼容定义「显式指定不回退」语义漂移 | 历史实现（main 已存在） | 显式声明 envVar 就只认它；仅未声明 envVar 的自定义端点保留 OPENAI 兜底 | 新增回归锁 `DeepSeek_ResolveApiKeyFromEnv_WithOnlyOpenAiKey_ShouldNotFallBack`；guard 配置测试 1524/1524 |
+| 遗留：`PolicyIndex` 注释示例引用已删命令 `/color`；E2E 脚本 3 处连续空行 | 命令收敛的清理遗漏 | 示例改 `/theme`、空行收敛 | 全仓编译（`Build-AllDomains.ps1`）全部通过 |
+
 ## 后续（仍不做，已留证据）
 
 - `/cost` 与 `/stats` 数据源不同（`cost-tracking.json` vs 会话统计），若将来要合并，得先统一 tracker，不能靠别名糊过去。
@@ -161,3 +170,5 @@ PROBE body={"status":"ok","agents":0,"providers":1} | catalog=test-provider
 <!-- 🤖 Auto Decision: settings.yml 的 vendor 节点改为字段级覆盖内置预设 / 原因：整条替换会把预设 endpoint/protocol 抹成 null，BuildCatalog 随即跳过全部内置供应商（探针实测 registry=8 而 catalog=1）；ADR 0197 的"打底"因此形同虚设 / 替代方案：在 BuildCatalog 里二次回退查 yml（把合并逻辑散到两处，否决）；把用户 endpoint 写回注册表加载前的 dict（同义，只是位置更差，否决）/ 验证：guard_config_tests 新增 4 条规则锁全绿（1523/1523），真机 .jcc-t185e 档案 deepseek 端点存活且 currentProfile=deepseek -->
 <!-- 🤖 Auto Decision: FetchModelsAsync 无用户选择时只在目录唯一供应商的情况下自动激活 / 原因：providerNames[0] 是注册表顺序，把它写进 current 会让客户端 settings.yml 落一个用户没选过的供应商；count==1 与 ResolveProvider 同口径 / 替代方案：永远保持空（单供应商用户要手动 /model，体验倒退，否决）；按模型数量挑（非确定性，否决）/ 验证：真机干净档案 /config/default → currentProfile=''，唯一供应商档案 → 'deepseek' -->
 <!-- 🤖 Auto Decision: CONTRIBUTING.md 按仓库实测重写，命令与 ADR 引用逐条核验 / 原因：原文的七段 slnx 构建、build.ps1 根路径、Llm.csproj、ADR 0001/0006 都已不存在或已归档，贡献者照做必然失败 / 替代方案：只加"内容可能过时"横幅（把谎言合法化，否决）；让脚本生成 CONTRIBUTING（叙述性文档，收益不抵复杂度，否决）/ 验证：链接存在性脚本 24/24 通过、dotnet/jcc gh 命令逐条本地跑通 -->
+<!-- 🤖 Auto Decision: 参考页文案去掉「CliArgParser.g.cs 是否存在」的分支 / 原因：CI Architecture Gate 是无产物的干净检出，产物条件文案会让 --check 在 CI 恒红；生成物必须只由仓库内文件决定 / 替代方案：CI 里先编一遍再跑门禁（为 3s 校验加分钟级编译，且违背 ADR 0186 高频环预算，否决）；删掉产物交叉核对（本地自检仍有价值，降级为 stdout 保留，否决）/ 验证:模拟 parser=None 渲染四页与提交物逐字节 MATCH，有产物路径 [OK] 一致 -->
+<!-- 🤖 Auto Decision: 显式 apiKeyEnvVar 的供应商不再回退 OPENAI_API_KEY / 原因：README（本分支）明写「无跨供应商兜底」，而实现里 DEEPSEEK_API_KEY 缺失会拿 OPENAI_API_KEY 去请求 DeepSeek 端点——静默错发+401 指错供应商；Anthropic 兼容定义早就是「显式指定不回退」，两定义语义应对齐 / 替代方案：改 README 描述回退行为（把静默错发合法化，违背 ADR 0197 同批修复的主旨，否决）/ 验证：新增回归锁 1 例，guard 配置测试 1524/1524，全仓编译通过 -->

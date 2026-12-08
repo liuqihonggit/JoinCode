@@ -446,7 +446,6 @@ public static partial class ChatCommandConversationScripts {
         ]
     };
 
-
     /// <summary>
     /// /rename 命令 — 重命名当前会话
     /// </summary>
@@ -494,7 +493,6 @@ public static partial class ChatCommandConversationScripts {
             }
         ]
     };
-
 
     // ============================================================
     // 阶段 1b: Model 类命令 E2E — 2026-06-28 新增
@@ -846,7 +844,6 @@ public static partial class ChatCommandConversationScripts {
             }
         ]
     };
-
 
     /// <summary>
     /// /vim 命令 — Vim 模式切换

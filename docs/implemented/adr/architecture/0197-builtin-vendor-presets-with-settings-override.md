@@ -51,4 +51,5 @@
 - 同一批清理：`modules/services/hub/app/default_vendors.json`（嵌入资源兜底）删除——它替换的是整个 `SettingsJson`，连 `current.profile: sensenova` 一起生效，用户没配供应商时首跑就被强行指到 sensenova；目录现在只有「内置预设 ∪ settings.yml vendor」一个来源。
 - `FetchModelsAsync` 不再在用户没选过供应商时激活 `providerNames[0]`（注册表顺序，等于把 openai 冒充成用户的选择）；仅当目录只剩一个供应商时自动激活，与 `ResolveProvider` 的 `count == 1` 口径一致。真机取证：干净目录启动 `/config/default` → `currentProfile: ''` + 4 个预设供应商；`settings.yml` 只写 `vendor.deepseek`（无 endpoint）+ `current.profile: deepseek` → `deepseek: https://api.deepseek.com`（预设端点存活）且 `currentProfile: 'deepseek'`。
 - `Hub.Tests` 的注册表构造从 `Create(loader, null, null)` 改为 `CreateEmpty()`：前者会读开发机真实的 `~/.jcc/settings.yml`，`/health` 的 providers 计数随个人配置漂移（本机 1、干净机器 5），属隐性环境耦合。
+- 密钥解析对齐（审核轮补充）：`OpenAiCompatibleProviderDefinition.ResolveApiKeyFromEnv` 在显式声明了 `apiKeyEnvVar` 时**不再**回退 `OPENAI_API_KEY` —— 预设打底后每个内置供应商都有自己的 key 变量名，缺 key 时回退会把用户没给该供应商的密钥静默发到它的端点（401 还指错供应商）。语义与 Anthropic 兼容定义的「显式指定不回退」一致；仅未声明 envVar 的自定义 OpenAI 兼容端点保留 `OPENAI_API_KEY` 兜底。回归锁：`DeepSeekProviderDefinitionTests.DeepSeek_ResolveApiKeyFromEnv_WithOnlyOpenAiKey_ShouldNotFallBack`。
 

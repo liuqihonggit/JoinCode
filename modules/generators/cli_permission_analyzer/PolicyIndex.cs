@@ -114,7 +114,7 @@ internal sealed class PolicyIndex {
                 new LinePosition(line.LineNumber, 0),
                 new LinePosition(line.LineNumber, line.End - line.Start)));
 
-    /// <summary>去掉 YAML 标量两侧引号 — slash 组的工具 ID 形如 <c>"/color"</c>。</summary>
+    /// <summary>去掉 YAML 标量两侧引号 — slash 组的工具 ID 形如 <c>"/theme"</c>。</summary>
     private static string Unquote(string raw) {
         if (raw.Length >= 2
             && ((raw[0] == '"' && raw[raw.Length - 1] == '"')

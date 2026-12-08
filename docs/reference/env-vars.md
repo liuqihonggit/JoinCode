@@ -13,7 +13,7 @@
 | `JCC_ALLOW_NESTED_LAUNCH` | `modules/apps/cli/core/commands/core/Program.cs` |
 | `JCC_ALLOW_UNSANDBOXED` | `modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolBase.cs` |
 | `JCC_ANN_TYPE` | `modules/perception/code_index/indexing/CodeIndexHyperParams.cs` |
-| `JCC_API_TIMEOUT_MS` | `modules/apps/engine/adapters/SessionController.cs` |
+| `JCC_API_TIMEOUT_MS` | `modules/apps/engine/adapters/SessionController.Processing.cs` |
 | `JCC_APP_DATA_FOLDER` | `modules/services/bridge/core/runtime/ConcurrentSession.cs`, `modules/services/bridge/core/services/BridgePointer.cs`, `modules/tools/cli_nodes/groups/web/private/WebLlm.cs` |
 | `JCC_ASSISTANT_MODE` | `modules/composition/composition_tests/commands/AssistantCommandTest.cs` |
 | `JCC_BACKGROUND_DRAIN_MS` | `modules/apps/cli/entry/runners/NonInteractiveModeRunner.cs` |
@@ -30,7 +30,7 @@
 | `JCC_CLUSTER_TIMEOUT_SECONDS` | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
 | `JCC_CMD_PATH` | `modules/cognition/hands_shell/system_actuator/instances/CmdSystemActuator.cs` |
 | `JCC_COORDINATOR_MODE` | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_services_support/AgentRoleProfileRegistry.cs` |
-| `JCC_DEBUGLOG` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs`, `modules/apps/cli/core/commands/core/Program.cs`, `modules/apps/cli/core/services/CliArg.cs` 等 5 处 |
+| `JCC_DEBUGLOG` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs`, `modules/apps/cli/core/commands/core/Program.Diagnostics.cs`, `modules/apps/cli/core/services/CliArg.cs` 等 5 处 |
 | `JCC_DEBUG_TIMING` | `modules/abstractions/abstractions_utils/core/misc/PerfTimer.cs` |
 | `JCC_DIAG_TARGET` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
 | `JCC_DISABLE_RETRY` | `modules/cognition/brain_other_tests/query/core/QueryEngineTests.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
@@ -62,14 +62,14 @@
 | `JCC_LANGUAGE` | `modules/abstractions/abstractions_utils/core/misc/LocalLanguageDetector.cs`, `modules/perception/vision_tests/tool_handlers/LocalLanguageDetectorTests.cs` |
 | `JCC_LOG_LEVEL` | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
 | `JCC_LSP_REQUEST_TIMEOUT_SECONDS` | `modules/tools/cli_nodes/groups/code/private/LspConnection.cs` |
-| `JCC_MAX_OUTPUT_CHARS` | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.cs` |
+| `JCC_MAX_OUTPUT_CHARS` | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_MODEL_ID` | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` |
 | `JCC_NODE_PROFILE` | `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_NO_MOUSE_TRACKING` | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_ONNX_MAX_SEQ_LEN` | `modules/composition/slash/guard/config/DoctorCommand.cs` |
-| `JCC_OUTPUT_FORMAT` | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.cs` 等 4 处 |
-| `JCC_PAGE_SIZE` | `modules/tools/gh/handlers/GitHubToolHandlers.cs` |
+| `JCC_OUTPUT_FORMAT` | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` 等 4 处 |
+| `JCC_PAGE_SIZE` | `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_PERMISSION_AUDIT_PATH` | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
 | `JCC_PERMISSION_MODE` | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_PLUGINS_FILE` | `modules/apps/engine/app/modules/PluginManifest.cs` |

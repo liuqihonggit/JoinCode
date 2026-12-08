@@ -180,7 +180,7 @@ def render_commands(commands: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def render_flags(options: list[dict], parser: dict[str, list[str]] | None,
+def render_flags(options: list[dict],
                  drift: list[tuple[str, list[str], list[str]]]) -> str:
     lines = [
         "# CLI 参数全表",
@@ -190,9 +190,8 @@ def render_flags(options: list[dict], parser: dict[str, list[str]] | None,
         f"参数串常量在 `JccCliArg` 枚举）。",
         "",
         "jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短名；枚举里挂的其它别名不会生成解析分支。"
-        + ("本表已与 `CliArgParser.g.cs` 分派表逐条核对：" +
-           ("**一致** ✅" if not drift else "**不一致** ⚠️ 见文末漂移清单") if parser else
-           "（本次未找到 `CliArgParser.g.cs`，跳过与分派表的核对）"),
+        "（与 `CliArgParser.g.cs` 分派表的交叉核对是生成器的本地自检——CI 门禁在无编译产物的干净检出上运行，"
+        "本页文案不能随产物是否存在而变；发现漂移才会把清单写进文末。）",
         "",
     ]
     by_cat: dict[str, list[dict]] = {}
@@ -384,9 +383,12 @@ def main() -> int:
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     overrides, derived, tree = load_config_layout()
+    if parser is not None:
+        print("[OK] CliArgParser.g.cs 分派表交叉核对一致"
+            if not drift else f"[WARN] CliArgParser.g.cs 分派表漂移 {len(drift)} 项（见 cli-flags.md 文末清单）")
     pages = {
         "slash-commands.md": render_commands(commands),
-        "cli-flags.md": render_flags(options, parser, drift),
+        "cli-flags.md": render_flags(options, drift),
         "env-vars.md": render_env(env),
         "config-files.md": render_config(overrides, derived, tree),
     }

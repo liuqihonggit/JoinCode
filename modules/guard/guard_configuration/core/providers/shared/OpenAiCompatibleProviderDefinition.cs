@@ -75,11 +75,14 @@ public sealed class OpenAiCompatibleProviderDefinition : IProviderDefinition {
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// 显式声明了 envVar 就只认它（与 Anthropic 兼容定义同一口径）：DEEPSEEK_API_KEY 缺失时
+    /// 回退 OPENAI_API_KEY 会把用户没给该供应商的密钥静默发到它的端点，401 也指错供应商。
+    /// 仅当定义没声明 envVar（自定义 OpenAI 兼容端点）时才回退 OPENAI_API_KEY。
+    /// </remarks>
     public string? ResolveApiKeyFromEnv() {
-        if (_apiKeyEnvVar is not null) {
-            var key = Environment.GetEnvironmentVariable(_apiKeyEnvVar);
-            if (!string.IsNullOrEmpty(key)) return key;
-        }
+        if (_apiKeyEnvVar is not null)
+            return Environment.GetEnvironmentVariable(_apiKeyEnvVar);
         return Environment.GetEnvironmentVariable(ProviderEnvVar.OpenAiApiKey.ToValue());
     }
 

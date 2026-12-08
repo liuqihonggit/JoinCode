@@ -4,7 +4,7 @@
 
 `[CliOption]` 共声明 **35** 个参数（声明源：`modules/apps/cli/core/services/CliArg.cs`，参数串常量在 `JccCliArg` 枚举）。
 
-jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短名；枚举里挂的其它别名不会生成解析分支。本表已与 `CliArgParser.g.cs` 分派表逐条核对：**一致** ✅
+jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短名；枚举里挂的其它别名不会生成解析分支。（与 `CliArgParser.g.cs` 分派表的交叉核对是生成器的本地自检——CI 门禁在无编译产物的干净检出上运行，本页文案不能随产物是否存在而变；发现漂移才会把清单写进文末。）
 
 ## 会话
 

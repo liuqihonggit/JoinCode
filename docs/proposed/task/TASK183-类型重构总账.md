@@ -63,6 +63,21 @@
 | P2-23 | `TeamManager` | 752 行 36 方法 | 团队生命周期 |
 | P2-24 | `AgentBase` | 732 行 26 方法 20 字段 | 字段已治理，方法级待评估 |
 
+### 批次三候选（2026-12-08 自主盘点，按重要性排序）
+
+排序依据：①调用频率（核心链路 > 编译期 > 工具层）②职责混杂度 ③真机验证可行性（jcc.exe 单二进制可覆盖 > 需 GUI 宿主）。
+
+| 序 | 类型 | 现状（行/方法） | 不舒服点 | 重构方案 | 真机验证 | 风险 |
+|---|---|---|---|---|---|---|
+| B3-1 | `QueryEngine` | 1502 / 47 | 主循环、单轮迭代、工具调度执行、块构造、循环干预+轮次闸门、执行设置覆盖、重试策略 7 组职责同文件 | 拆 5 个 partial：ToolExecution / Chunks / LoopIntervention / ExecutionSettings / Iteration；主文件只留入口编排与核心循环 | `jcc -p` 基线 + Query 域测试 | 中（核心链路，但纯文件拆分不动逻辑） |
+| B3-2 | `ServiceRegistrationGenerator` | 1505 / 60+ | 10 个 DiagnosticDescriptor + manifest 解析 + 注册模型构建 + 330 行代码发射 + 循环检测同文件 | 拆 4 个 partial：Diagnostics / RegistrationModel / CodeEmitter / CycleDetection | 全仓编译（源生成器产物必须一致）+ jcc 启动（DI 注册生效） | 低（编译期资产，错误立即暴露） |
+| B3-3 | `GitHubApiClient` | 988 / 42 | HTTP 传输、日志流 zip/gzip/shard 解压、凭据解析（含 P/Invoke）、上传下载、分页合并同文件 | 拆 partial：LogStreams / Auth / Transfers / HttpHelpers | `jcc gh` 真机调用 + Gh.Tests | 低 |
+
+观察池（批次四及以后，验收成本高或收益低）：
+- `DshWebHost` 1087 行 — 需 GUI 宿主验收；`JccChatSession` 939 行 — 同上
+- `SwissTable` 1813 行 — 嵌套类型文件化，结构自洽、性能敏感，收益低
+- `PithosDb` 1218 行 — 存储核心，改动风险高，需独立批次
+
 ## 3. 执行记录
 
 | # | 项 | 结果 | 验证 | Commit |

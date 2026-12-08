@@ -33,6 +33,12 @@ jobs:
         shell: pwsh
         run: ./non_deliverables_tools/architecture/ArchitectureGate.ps1 -Mode Validate
 
+      # 用户手册附件（docs/reference/*）由源码特性生成；手改或改完不重跑就会让 README 与源码分叉（TASK185 C2）。
+      # 纯源码解析，不依赖编译产物，约 3s。
+      - name: Verify generated user reference docs
+        shell: bash
+        run: timeout 30 python3 non_deliverables_tools/scripts/Gen-UserReferenceDocs.py --check
+
   # 契约面改动专用闸门（PR #723 事故）：`Build` 只编 source-only 的 Pack.slnx（设计如此，跳过 tests），
   # 于是「接口加一个参数、4 个测试 fake 没跟」漂移要等 9 个测试 job 各自编到才暴露 —— 一次红九份。
   # 这里在 PR 早期用全量解决方案（含 test/ 全部实现方）编一遍，让漂移变成 1 个红。

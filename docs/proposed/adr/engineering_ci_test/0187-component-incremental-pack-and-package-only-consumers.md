@@ -355,3 +355,44 @@ run 48051032333 的 385s 里，`build / Build` 占 183s（其中 `Build and pack
 
 下一步（未做，需改分支保护里 30 个必需检查名）：合并测试域以减少 job 数，消除 build 结束后
 53~62s 的排队；以及按实测 TRX 重排 e2e 四片（当前 A136/B184/C166/D144s，最重片压着墙钟）。
+
+### CI 实测（run 48059591291，PR #911，reuse 路径）
+
+同一份代码，只差一个注释提交，build 判定从 `full` 变成 `reuse`：
+
+| 步骤 | full（run 48058066303） | reuse（run 48059591291） |
+|---|---|---|
+| `build / Build` 总时长 | 183s | **61s** |
+| `Build and pack components` | 134s | **0.4s** |
+| run 墙钟（created → updated） | 385s（6m25s） | **289s（4m49s）** |
+
+61s 的构成：checkout 5 + cache 23 + purge 2 + resolve 1 + reuse 0.4 + 上传 artifact 12 + post 5
++ job 收尾。**上传 artifact 的 12s 已经是这一段最大项**——因为下游 20 多个 job 都要下载，
+不能省。
+
+注意 run 48058066303 走 full 是**预期的一次性成本**：`SCHEMA` 从 1 升到 2，
+旧清单被判为「不可用」，主动退回全量。此后每次 run 都会写回 schema 2 清单。
+
+### 新瓶颈：build 之后 45~59s 的排队
+
+reuse 把 build 压到 61s 之后，「26 个 job 抢 20 个并发槽」变成主要矛盾：
+
+| job | 启动时刻（相对 detect） | 排队 |
+|---|---|---|
+| 大部分 job | 74s | 0 |
+| `Unit - gui-host`（windows） | 119s | 45s |
+| `E2E - Mock Server D` | 133s | 59s |
+
+实测总墙钟 289s 里，最后一段基本就是「排队 + 一个 shard 的执行」。
+
+两条路，都需要动仓库配置，所以留待决策：
+
+1. **合并测试域**：11 个 unit 域合成 4 个（每个内部 4 路并发跑多个域的工程，墙钟取最慢域
+   而不是各域之和），build 后 job 数从 26 降到 20 —— 正好填满 20 个槽位，排队归零。
+   代价：**必须同步改分支保护里 7 个必需检查名**（`unit-tests / Unit - gui-core` 等），
+   而 `enforce_admins=true`，改错会让所有 PR 卡在 "Expected"。
+2. **提高并发槽位**：GitHub 计划的并发上限（当前 20）。这条路不改任何 job 结构。
+
+试过但不可行的做法：把静态门禁提前到 `detect` 之后跑（它本来不需要 build 产物）——
+reusable workflow 的 check 名前缀来自 caller job id（`unit-tests / ...`），
+一旦移出这个 workflow，名字就变了，分支保护同样失效。**只要动 job 结构就绕不开第 1 条。**

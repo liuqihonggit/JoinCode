@@ -182,9 +182,10 @@ public sealed class CliSession {
         }
 
         var eventConsumer = agentMode
-            ? new CliEventConsumer(agentMode: true, sessionId: _run.SessionId, tools: toolNames, model: modelId,
-                agents: agents, slashCommands: slashCommands, outputStyle: outputStyle,
-                plugins: plugins, fastModeState: fastModeState, includePartialMessages: includePartialMessages)
+            ? new CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions {
+                SessionId = _run.SessionId, Tools = toolNames, Model = modelId, Agents = agents,
+                SlashCommands = slashCommands, OutputStyle = outputStyle,
+                Plugins = plugins, FastModeState = fastModeState, IncludePartialMessages = includePartialMessages })
             : new CliEventConsumer(consumerOutputChannel);
         _eventConsumer = agentMode ? eventConsumer : null;
 

@@ -1,5 +1,37 @@
 namespace JoinCode.Adapters;
 
+/// <summary>SDK 会话初始化选项 — 把 14 个平铺构造参数收敛为单一对象。</summary>
+public sealed record SdkSessionInitOptions {
+    /// <summary>会话 ID。</summary>
+    public string? SessionId { get; init; }
+    /// <summary>工具名列表。</summary>
+    public System.Collections.Generic.IReadOnlyList<string>? Tools { get; init; }
+    /// <summary>模型标识。</summary>
+    public string? Model { get; init; }
+    /// <summary>版本号。</summary>
+    public string? Version { get; init; }
+    /// <summary>MCP 服务器列表。</summary>
+    public System.Collections.Generic.IReadOnlyList<Cli.Output.SdkMcpServer>? McpServers { get; init; }
+    /// <summary>技能列表。</summary>
+    public System.Collections.Generic.IReadOnlyList<string>? Skills { get; init; }
+    /// <summary>子代理列表。</summary>
+    public System.Collections.Generic.IReadOnlyList<string>? Agents { get; init; }
+    /// <summary>API Key 来源。</summary>
+    public string? ApiKeySource { get; init; }
+    /// <summary>Beta 特性列表。</summary>
+    public System.Collections.Generic.IReadOnlyList<string>? Betas { get; init; }
+    /// <summary>斜杠命令列表。</summary>
+    public System.Collections.Generic.IReadOnlyList<string>? SlashCommands { get; init; }
+    /// <summary>输出风格。</summary>
+    public string? OutputStyle { get; init; }
+    /// <summary>插件列表。</summary>
+    public System.Collections.Generic.IReadOnlyList<Cli.Output.SdkPlugin>? Plugins { get; init; }
+    /// <summary>快速模式状态。</summary>
+    public string? FastModeState { get; init; }
+    /// <summary>是否透传 stream_event。</summary>
+    public bool IncludePartialMessages { get; init; }
+}
+
 /// <summary>
 /// CLI 事件消费策略 — DX 模式使用 TerminalHelper 彩色输出，AX 模式输出 NDJSON 事件流
 /// </summary>
@@ -25,38 +57,26 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
 
     /// <summary>指定模式构造函数</summary>
     /// <param name="agentMode">true 表示 AX 模式（NDJSON 事件流），false 表示 DX 模式（彩色输出）</param>
-    /// <param name="sessionId">会话 ID — 从 CliSession 传入，确保 NDJSON 输出的 session_id 与 transcript 目录名一致（-c 恢复会话依赖此一致性）</param>
-    /// <param name="tools">可用工具名称列表 — 从 IToolRegistry 获取，填充 system/init 消息的 tools 字段</param>
-    /// <param name="model">模型标识 — 从配置获取，填充 system/init 消息的 model 字段</param>
-    /// <param name="version">jcc 版本号 — 从程序集获取，填充 system/init 消息的 claude_code_session.Version 字段</param>
-    /// <param name="mcpServers">MCP 服务器列表 — 从 DI 获取，填充 system/init 消息的 mcp_servers 字段</param>
-    /// <param name="skills">技能列表 — 从 DI 获取，填充 system/init 消息的 skills 字段</param>
-    /// <param name="agents">可用子代理列表 — 从 IAgentService 获取，填充 system/init 消息的 agents 字段</param>
-    /// <param name="apiKeySource">API Key 来源（user/project/org/temporary/oauth）— 填充 system/init 消息的 apiKeySource 字段</param>
-    /// <param name="betas">Beta 特性列表 — 填充 system/init 消息的 betas 字段</param>
-    /// <param name="slashCommands">斜杠命令列表 — 从 ISlashCommandCatalog 获取，填充 system/init 消息的 slash_commands 字段</param>
-    /// <param name="outputStyle">输出风格 — 从配置获取，填充 system/init 消息的 output_style 字段</param>
-    /// <param name="plugins">插件列表 — 从 IPluginManager 获取，填充 system/init 消息的 plugins 字段</param>
-    /// <param name="fastModeState">快速模式状态（off/cooldown/on）— 从 IFastModeService 获取，填充 system/init 消息的 fast_mode_state 字段</param>
-    /// <param name="includePartialMessages">是否启用 --include-partial-messages（stream_event 透传）</param>
-    public CliEventConsumer(bool agentMode, string? sessionId = null, System.Collections.Generic.IReadOnlyList<string>? tools = null, string? model = null, string? version = null, System.Collections.Generic.IReadOnlyList<Cli.Output.SdkMcpServer>? mcpServers = null, System.Collections.Generic.IReadOnlyList<string>? skills = null, System.Collections.Generic.IReadOnlyList<string>? agents = null, string? apiKeySource = null, System.Collections.Generic.IReadOnlyList<string>? betas = null, System.Collections.Generic.IReadOnlyList<string>? slashCommands = null, string? outputStyle = null, System.Collections.Generic.IReadOnlyList<Cli.Output.SdkPlugin>? plugins = null, string? fastModeState = null, bool includePartialMessages = false) {
+    /// <param name="init">SDK 会话初始化选项（会话/工具/模型/插件/输出风格等）。</param>
+    public CliEventConsumer(bool agentMode, SdkSessionInitOptions? init = null) {
+        init ??= new SdkSessionInitOptions();
         _agentMode = agentMode;
         _jsonContext = Cli.Output.CliOutputJsonContext.Default;
         _session = new SdkSessionInfo {
-            SessionId = sessionId,
-            Tools = tools ?? [],
-            Model = model,
-            Version = version,
-            McpServers = mcpServers ?? [],
-            Skills = skills ?? [],
-            Agents = agents ?? [],
-            ApiKeySource = apiKeySource ?? Cli.Output.SdkProtocolDefaults.ApiKeySourceUser,
-            Betas = betas ?? [],
-            SlashCommands = slashCommands ?? [],
-            OutputStyle = outputStyle ?? Cli.Output.SdkProtocolDefaults.OutputStyleDefault,
-            Plugins = plugins ?? [],
-            FastModeState = fastModeState,
-            IncludePartialMessages = includePartialMessages,
+            SessionId = init.SessionId,
+            Tools = init.Tools ?? [],
+            Model = init.Model,
+            Version = init.Version,
+            McpServers = init.McpServers ?? [],
+            Skills = init.Skills ?? [],
+            Agents = init.Agents ?? [],
+            ApiKeySource = init.ApiKeySource ?? Cli.Output.SdkProtocolDefaults.ApiKeySourceUser,
+            Betas = init.Betas ?? [],
+            SlashCommands = init.SlashCommands ?? [],
+            OutputStyle = init.OutputStyle ?? Cli.Output.SdkProtocolDefaults.OutputStyleDefault,
+            Plugins = init.Plugins ?? [],
+            FastModeState = init.FastModeState,
+            IncludePartialMessages = init.IncludePartialMessages,
         };
     }
 

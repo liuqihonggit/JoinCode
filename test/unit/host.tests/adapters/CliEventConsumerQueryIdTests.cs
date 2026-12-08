@@ -13,7 +13,7 @@ public sealed class CliEventConsumerQueryIdTests {
 
     [Fact]
     public void OnText_InsideQueryScope_StampsQueryId() {
-        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, sessionId: "s-ndjson");
+        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = "s-ndjson" });
         string captured;
         using (Core.Context.ChatQueryScope.Enter("q-ndjson-1")) {
             captured = CaptureConsole(() => {
@@ -28,7 +28,7 @@ public sealed class CliEventConsumerQueryIdTests {
 
     [Fact]
     public void OnText_OutsideQueryScope_OmitsQueryIdField() {
-        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, sessionId: "s-ndjson");
+        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = "s-ndjson" });
 
         var captured = CaptureConsole(() => {
             consumer.OnText("你好");

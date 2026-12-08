@@ -10,7 +10,7 @@ public sealed class CliEventConsumerSessionIdTests {
     [Fact]
     public void OnText_WithExplicitSessionId_OutputUsesThatSessionId() {
         var expectedSessionId = "20261105-1317-w1-w1-parent-2";
-        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, sessionId: expectedSessionId);
+        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = expectedSessionId });
 
         var captured = CaptureConsole(() => consumer.OnText("Hello"));
 

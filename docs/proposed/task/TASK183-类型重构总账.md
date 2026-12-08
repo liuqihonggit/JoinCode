@@ -189,9 +189,13 @@
 
 | # | 项 | 结果 | 验收 | Commit |
 |---|---|---|---|---|
-| B8-1 | GitToolHandlers 拆分 | 855 → 主 552 + Diagnostics 302 | Hands.ToolHandlers 689/689 | e38ef8ed8 |
-| B8-2 | GitHubToolHandlers.RunView 拆分 | 829 → 主 675 + Resolve 154 | Gh.Tests RunView 44/44 | 778dea66b |
-| B8-3 | InputBuffer 拆分 | 783 → 主 400 + Edit 383 | NativeTui 3447/3447 | b91adfd07 |
-| B8-4 | VimMotion 拆分 | 882 → 主 657 + Grapheme 225 | NativeTui 3447/3447 | af84a09ae |
-| B8-5 | AuditEngine 拆分 | 857 → 主 327 + Analyzers 529 | JccAuditCli 编译通过 | 7cc6fbfe4 |
-| B8-6 | PsAstParser 拆分 | 981 → 主 725 + Script 255 | Guard.Security 编译通过（+修复 d62b77021） | 8165e0d52 |
+| B8-1 | GitToolHandlers | 855 → 主552 + Diagnostics302 | Hands.ToolHandlers 689/689 | e38ef8ed8 |
+| B8-2 | GitHubToolHandlers.RunView | 829 → 主675 + Resolve154 | Gh.Tests 44/44 | 778dea66b |
+| B8-3 | InputBuffer | 783 → 主400 + Edit383 | NativeTui 3447/3447 | b91adfd07 |
+| B8-4 | VimMotion | 882 → 主657 + Grapheme225 | NativeTui 3447/3447 | af84a09ae |
+| B8-5 | AuditEngine | 857 → 主327 + Analyzers529 | JccAuditCli 编译 | 7cc6fbfe4 |
+| B8-6 | PsAstParser | 981 → 主725 + Script255 | Guard.Security 编译 | 8165e0d52 |
+| B8-7 | AgentCoordinator | 814 → 主472 + Execution342 | Agents.Tests 256/256 | 10fac0048 |
+| B8-8 | 审计 Program.Fix | 907 → 主397 + Fix2 509 | JccAuditCli 编译 | cc12d7082 |
+| B8-9 | Runner.Filter | 611 → 主390 + Filtering218 | Gh.Tests 155/155 | f8291dc95 |
+| B8-10 | AgentServiceImpl | 1098 → 主622 + Messaging475 | Agents.Tests 658/658 | db916acf6 |

@@ -15,10 +15,10 @@ public sealed partial class ReplShell
     private readonly ReplRenderState _renderState = new();
     internal readonly ReplUiState _uiState = new();
     internal readonly ReplDialogState _dialogs = new();
-    private readonly ReplBackgroundWorkState _background = new();
+    internal readonly ReplBackgroundWorkState _background = new();
     internal readonly ReplInputCollaborators _inputState = new();
     private readonly ReplCallbacks _callbacks = new();
-    private readonly ReplHostState _hostState = new();
+    internal readonly ReplHostState _hostState = new();
     internal readonly ReplRenderCollaborators _collab = new();
     private readonly TextWriter _output;
     private readonly TranscriptController _transcript;
@@ -964,7 +964,7 @@ public sealed partial class ReplShell
     /// 权限解释加载器（P4）— Host 注入：把「工具名 + 描述」换成解释视图，null = 不可用。
     /// Core 零依赖：这里只持有一个委托，模型调用与配置读取都在宿主侧。
     /// </summary>
-    public Func<string, string, CancellationToken, Task<PermissionExplanationView?>>? PermissionExplanationLoader { get; private set; }
+    public Func<string, string, CancellationToken, Task<PermissionExplanationView?>>? PermissionExplanationLoader { get; internal set; }
 
     /// <summary>
     /// 装配权限解释（P4 — 由宿主在 shell 构造后调用一次）：

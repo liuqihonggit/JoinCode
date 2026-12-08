@@ -257,3 +257,4 @@ $output = @{
 $output | ConvertTo-Json -Depth 10 -Compress
 """;
 }
+}

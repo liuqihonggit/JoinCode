@@ -536,7 +536,6 @@ public static partial class PsAstParser {
         return PsCommandNameType.Unknown;
     }
 }
-}
 
 /// <summary>
 /// PS AST 解析顶层结果 DTO — 对应 pwsh 脚本输出的 JSON 根对象

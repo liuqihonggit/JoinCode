@@ -99,19 +99,6 @@ public sealed partial class ReplShell
     /// 期间不渲染到前台（否则两条查询的输出会交错成一条）。</summary>
     internal readonly List<BackgroundQuery> _backgroundQueries = [];
 
-    /// <summary>后台查询缓冲槽 — 按 queryId 归集未渲染事件与完成态。</summary>
-    internal sealed class BackgroundQuery(string queryId)
-    {
-        /// <summary>查询身份。</summary>
-        public string QueryId { get; } = queryId;
-
-        /// <summary>待补投事件（转后台之后到达、尚未渲染）。</summary>
-        public List<BridgeEvent> Pending { get; } = [];
-
-        /// <summary>是否已到终态（turn_completed/turn_interrupted 已入缓冲）。</summary>
-        public bool Completed { get; set; }
-    }
-
     /// <summary>消息光标导航协调器（交互层 Step1 — 第四交互态，优先级低于权限/模型/搜索模态）。</summary>
 
     /// <summary>进入搜索前的输入草稿（Esc 退出恢复）。</summary>

@@ -13,8 +13,8 @@ namespace NativeTui.Core.Repl;
 public sealed partial class ReplShell
 {
     private readonly ReplRenderState _renderState = new();
-    private readonly ReplUiState _uiState = new();
-    private readonly ReplDialogState _dialogs = new();
+    internal readonly ReplUiState _uiState = new();
+    internal readonly ReplDialogState _dialogs = new();
     private readonly ReplBackgroundWorkState _background = new();
     private readonly ReplInputCollaborators _inputState = new();
     private readonly ReplCallbacks _callbacks = new();
@@ -1039,7 +1039,7 @@ public sealed partial class ReplShell
 
 
     /// <summary>移除滚动区内首个指定类型对话框项（权限/模型对话框共用收尾）。</summary>
-    private void RemoveDialogItem<TDialog>()
+    internal void RemoveDialogItem<TDialog>()
         where TDialog : class, IScrollItem
     {
         for (var i = 0; i < _collab.View.Messages.Count; i++)

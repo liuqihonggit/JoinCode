@@ -8,7 +8,7 @@ public sealed partial class ReplShell
     private void HandleExitCtrlD() => _uiStateCtrl.HandleExitCtrlD();
     private void HandleExitCtrlC() => _uiStateCtrl.HandleExitCtrlC();
     public void PostInfo(string text) => _uiStateCtrl.PostInfo(text);
-    private void AddMessage(IScrollItem item) => _uiStateCtrl.AddMessage(item);
+    internal void AddMessage(IScrollItem item) => _uiStateCtrl.AddMessage(item);
     private void InsertAtCursor(string insertion) => _uiStateCtrl.InsertAtCursor(insertion);
     private void ScrollMain(int rows) => _uiStateCtrl.ScrollMain(rows);
     private void EnterInlineBrowse() => _uiStateCtrl.EnterInlineBrowse();

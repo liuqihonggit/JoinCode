@@ -4,7 +4,7 @@ namespace NativeTui.Core.Repl;
 public sealed partial class ReplShell
 {
     private readonly UiStateController _uiStateCtrl;
-    private void SetInputMode(InputMode mode) => _uiStateCtrl.SetInputMode(mode);
+    internal void SetInputMode(InputMode mode) => _uiStateCtrl.SetInputMode(mode);
     private void HandleExitCtrlD() => _uiStateCtrl.HandleExitCtrlD();
     private void HandleExitCtrlC() => _uiStateCtrl.HandleExitCtrlC();
     public void PostInfo(string text) => _uiStateCtrl.PostInfo(text);

@@ -12,18 +12,18 @@ namespace NativeTui.Core.Repl;
 /// </summary>
 public sealed partial class ReplShell
 {
-    private readonly ReplRenderState _renderState = new();
+    internal readonly ReplRenderState _renderState = new();
     internal readonly ReplUiState _uiState = new();
     internal readonly ReplDialogState _dialogs = new();
     internal readonly ReplBackgroundWorkState _background = new();
     internal readonly ReplInputCollaborators _inputState = new();
-    private readonly ReplCallbacks _callbacks = new();
+    internal readonly ReplCallbacks _callbacks = new();
     internal readonly ReplHostState _hostState = new();
     internal readonly ReplRenderCollaborators _collab = new();
-    private readonly TextWriter _output;
-    private readonly TranscriptController _transcript;
+    internal readonly TextWriter _output;
+    internal readonly TranscriptController _transcript;
     internal readonly ITerminalSizeSource _sizeSource;
-    private readonly WheelSpeedTracker _wheelSpeed;
+    internal readonly WheelSpeedTracker _wheelSpeed;
 
     /// <summary>动画 tick 周期（基准 spinner setInterval 50ms）。</summary>
     private const int TickMs = 50;
@@ -41,12 +41,12 @@ public sealed partial class ReplShell
     /// 构造时探测一次会话级缓存）。</summary>
 
     /// <summary>引擎交互面（提交/打断/权限/事件排空/存活）。</summary>
-    private readonly IReplEngine _engine;
+    internal readonly IReplEngine _engine;
 
     /// <summary>渲染 writer（宿主注入 — Host 为重定向前捕获的独立 writer）。</summary>
 
     /// <summary>bridge 事件应用器（引擎事件 → 视图状态唯一翻译层）。</summary>
-    private readonly ReplBridgeDriver _driver;
+    internal readonly ReplBridgeDriver _driver;
 
     /// <summary>权限对话框协调器（M7-3 — 挂起时键盘模态改道）。</summary>
 
@@ -97,10 +97,10 @@ public sealed partial class ReplShell
 
     /// <summary>后台查询（ADR 0165 阶段 1）— 转后台后到达的事件按 queryId 缓冲，切回时按序补投，
     /// 期间不渲染到前台（否则两条查询的输出会交错成一条）。</summary>
-    private readonly List<BackgroundQuery> _backgroundQueries = [];
+    internal readonly List<BackgroundQuery> _backgroundQueries = [];
 
     /// <summary>后台查询缓冲槽 — 按 queryId 归集未渲染事件与完成态。</summary>
-    private sealed class BackgroundQuery(string queryId)
+    internal sealed class BackgroundQuery(string queryId)
     {
         /// <summary>查询身份。</summary>
         public string QueryId { get; } = queryId;
@@ -229,7 +229,7 @@ public sealed partial class ReplShell
 
     /// <summary>bash 直通执行器（S10 接线 — `!` 前缀命令；shell 由 defaultShell 键解析 —
     /// DefaultShellResolver.Resolve(settings.defaultShell, isWindows)，未配置走平台默认）。</summary>
-    private BashDirectExecutor _bash;
+    internal BashDirectExecutor _bash;
 
 
     /// <summary>/prompt 透明化（TASK145 — 每轮注入项可回看）：展开目标轮折叠项全文 + 进入
@@ -262,7 +262,7 @@ public sealed partial class ReplShell
 
     /// <summary>@ 文件补全当前建议投影（CommandSuggestion 形态喂 SuggestionBox 渲染 — label=相对路径；
     /// null = 未激活。选中索引复用 _inputState.Suggester 通道变量 _atState.Index）。</summary>
-    private readonly SuggestionState<CommandSuggestion> _atState = new();
+    internal readonly SuggestionState<CommandSuggestion> _atState = new();
 
     /// <summary>@ 文件补全选中索引（SuggestionBox 导航）。</summary>
 
@@ -273,7 +273,7 @@ public sealed partial class ReplShell
 
     /// <summary>shell 命令补全当前建议投影（CommandSuggestion 形态喂 SuggestionBox 渲染；
     /// null = 未激活。选中索引复用 _shellState.Index）。</summary>
-    private readonly SuggestionState<CommandSuggestion> _shellState = new();
+    internal readonly SuggestionState<CommandSuggestion> _shellState = new();
 
     /// <summary>shell 命令补全选中索引（SuggestionBox 导航）。</summary>
 
@@ -282,7 +282,7 @@ public sealed partial class ReplShell
 
     /// <summary>键盘输入泵（DSG042/TASK077 — 通道抽象：宿主注入 RawStdinPump，
     /// 未注入回退 Win32InputPump；旧 ReadKeyPump 已归档，见 TASK121）。</summary>
-    private readonly IInputPump _inputPump;
+    internal readonly IInputPump _inputPump;
 
     /// <summary>剪贴板写入委托（TASK059 — Ctrl+C 复制最后 assistant 消息；宿主注入引擎
     /// IClipboardService 适配，Core 零依赖不持接口；null = 复制能力降级无操作）。</summary>
@@ -354,7 +354,7 @@ public sealed partial class ReplShell
     /// IsSequenceStart 查询（用户表覆盖/解绑即生效）；
     /// 默认 KeybindingProfile.Default（构造不注入 = 零行为变化 — 既有测试契约兜底）；
     /// 模态内部键（权限对话框数字键/模型选择器方向键/transcript less 键位）保持硬编码，渐进式后续迁移。</summary>
-    private readonly KeybindingProfile _keybindings;
+    internal readonly KeybindingProfile _keybindings;
 
     /// <summary>vim 编辑引擎（TASK066 板块 E 连线 E3 — 构造 vimMode 注入，基准 PromptInput.tsx:2243
     /// isVimModeEnabled() ? VimTextInput : TextInput 装配分支的 C# 等价；null = vim 关闭零行为变化）：
@@ -439,10 +439,10 @@ public sealed partial class ReplShell
     internal bool LoginGateOpen => _driver.IsLoggedIn;
 
     /// <summary>启动 banner（首项 — 真实引擎由 session_info 事件原地更新）。</summary>
-    private readonly BannerItem _banner;
+    internal readonly BannerItem _banner;
 
     /// <summary>种子消息（Demo 模拟模式示例内容；真实引擎为空）。</summary>
-    private readonly IReadOnlyList<IScrollItem> _seedMessages;
+    internal readonly IReadOnlyList<IScrollItem> _seedMessages;
 
     /// <summary>启动行（TASK077 — DEC 1049 备用屏不保存 scrollback，退出后重输出恢复历史）。
     /// 宿主在构造后、Run 前调用 <see cref="AddStartupLine"/> 添加（TASK108 P12 — 带语义分色）。</summary>
@@ -471,7 +471,7 @@ public sealed partial class ReplShell
 
     /// <summary>kitty 键盘协议启用（TASK151 — WT 物理 ctrl+shift 快捷键消歧义；Run 开启、WriteExit 对称关闭）。</summary>
 
-    private readonly ScreenBuffers _screenBuffers = new();
+    internal readonly ScreenBuffers _screenBuffers = new();
 
     /// <summary>强制全量重绘标记（S6 任务 8 — ctrl+l 清 Screen 下一帧全量重绘；消费后复位）。</summary>
 

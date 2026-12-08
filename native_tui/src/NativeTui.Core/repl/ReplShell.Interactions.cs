@@ -25,8 +25,8 @@ public sealed partial class ReplShell
     private void BeginCursorNavigation() => _interactionCtrl.BeginCursorNavigation();
     private bool HandleSuggestionKey(KeyPress key) => _interactionCtrl.HandleSuggestionKey(key);
     private void NavigateHistory(int direction) => _interactionCtrl.NavigateHistory(direction);
-    private void FillInput(string text, bool cursorToStart) => _interactionCtrl.FillInput(text, cursorToStart);
-    private void UpdateSuggestions() => _interactionCtrl.UpdateSuggestions();
+    internal void FillInput(string text, bool cursorToStart) => _interactionCtrl.FillInput(text, cursorToStart);
+    internal void UpdateSuggestions() => _interactionCtrl.UpdateSuggestions();
     private void UpdateAtSuggestions() => _interactionCtrl.UpdateAtSuggestions();
     private void UpdateShellSuggestions() => _interactionCtrl.UpdateShellSuggestions();
     }

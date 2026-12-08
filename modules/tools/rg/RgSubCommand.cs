@@ -18,17 +18,17 @@ internal static class RgSubCommand {
         if (parsed is null)
             return 1;
 
-        if (parsed.ListFiles)
+        if (parsed.Output.ListFiles)
             return await ExecuteListFilesAsync(parsed, ct).ConfigureAwait(false);
 
-        if (parsed.TypeList)
+        if (parsed.Output.TypeList)
             return ExecuteTypeList();
 
         var tempFiles = new List<string>();
         string? stdinTempFile = null;
         try {
-            var pattern = parsed.Pattern;
-            var paths = parsed.Paths;
+            var pattern = parsed.Search.Pattern;
+            var paths = parsed.Search.Paths;
 
             if (pattern == "-") {
                 if (paths.Any(p => p == "-")) {
@@ -63,7 +63,7 @@ internal static class RgSubCommand {
                 tempFiles.Add(tempFile);
                 stdinTempFile = tempFile;
                 paths = paths.Select(p => p == "-" ? tempFile : p).ToList();
-                parsed = parsed with { Paths = paths };
+                parsed = parsed with { Search = parsed.Search with { Paths = paths } };
             }
 
             var fixedPattern = FixPowerShellEscaping(pattern);
@@ -81,18 +81,18 @@ internal static class RgSubCommand {
                 return 1;
 
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(parsed.TimeoutSeconds));
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(parsed.Output.TimeoutSeconds));
             var token = timeoutCts.Token;
 
             try {
                 var query = BuildQuery(parsed, pattern, paths);
 
-                if (parsed.Stream && !CanStream(parsed)) {
+                if (parsed.Output.Stream && !CanStream(parsed)) {
                     var reasons = new List<string>();
-                    if (parsed.Json) reasons.Add("--json");
-                    if (parsed.ListFiles) reasons.Add("--files");
-                    if (!string.IsNullOrEmpty(parsed.Sort) && parsed.Sort != "none") reasons.Add($"--sort {parsed.Sort}");
-                    if (parsed.Offset.HasValue && parsed.Offset.Value > 0) reasons.Add($"--offset {parsed.Offset}");
+                    if (parsed.Output.Json) reasons.Add("--json");
+                    if (parsed.Output.ListFiles) reasons.Add("--files");
+                    if (!string.IsNullOrEmpty(parsed.Output.Sort) && parsed.Output.Sort != "none") reasons.Add($"--sort {parsed.Output.Sort}");
+                    if (parsed.Output.Offset.HasValue && parsed.Output.Offset.Value > 0) reasons.Add($"--offset {parsed.Output.Offset}");
                     if (reasons.Count > 0)
                         Console.Error.WriteLine($"提示: --stream 与 {string.Join(", ", reasons)} 不兼容，已回退全量模式。");
                 }
@@ -106,12 +106,12 @@ internal static class RgSubCommand {
                 try {
                     outcome = await Task.Run(() => RgEngine.Search(query, token), token).ConfigureAwait(false);
                 } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                    Console.Error.WriteLine($"搜索超时（{parsed.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
+                    Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
                     return 124;
                 }
                 return OutputOutcome(outcome, parsed, stdinTempFile);
             } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                Console.Error.WriteLine($"搜索超时（{parsed.TimeoutSeconds}s）— 已硬终止。");
+                Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）— 已硬终止。");
                 return 124;
             }
         } finally {
@@ -136,11 +136,11 @@ internal static class RgSubCommand {
     /// 执行 --files 列文件模式 — 校验路径（防扫盘约束不放松）后复用 RgEngine.ListFiles 过滤链（gitignore/glob/type/二进制排除）。
     /// </summary>
     private static async Task<int?> ExecuteListFilesAsync(RgOptions opts, CancellationToken ct) {
-        if (!ValidatePaths(opts.Paths))
+        if (!ValidatePaths(opts.Search.Paths))
             return 1;
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(opts.TimeoutSeconds));
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(opts.Output.TimeoutSeconds));
         var token = timeoutCts.Token;
 
         try {
@@ -149,46 +149,20 @@ internal static class RgSubCommand {
             try {
                 outcome = await Task.Run(() => RgEngine.ListFiles(query, token), token).ConfigureAwait(false);
             } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-                Console.Error.WriteLine($"列文件超时（{opts.TimeoutSeconds}s）。请缩小范围、用 --type/-g 过滤，或增加 --timeout。");
+                Console.Error.WriteLine($"列文件超时（{opts.Output.TimeoutSeconds}s）。请缩小范围、用 --type/-g 过滤，或增加 --timeout。");
                 return 124;
             }
 
             return OutputOutcome(outcome, opts);
         } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-            Console.Error.WriteLine($"列文件超时（{opts.TimeoutSeconds}s）— 已硬终止。");
+            Console.Error.WriteLine($"列文件超时（{opts.Output.TimeoutSeconds}s）— 已硬终止。");
             return 124;
         }
     }
 
     /// <summary>从解析结果构造 RgQuery（搜索与列文件模式共用）。</summary>
-    private static RgQuery BuildQuery(RgOptions parsed, string? pattern, IReadOnlyList<string>? paths = null) => new(
-        Pattern: pattern ?? "",
-        Paths: paths ?? parsed.Paths,
-        Globs: parsed.Globs,
-        FileType: parsed.FileType,
-        TypeNot: parsed.TypeNot,
-        CaseInsensitive: parsed.CaseInsensitive,
-        SmartCase: parsed.SmartCase,
-        WordRegexp: parsed.WordRegexp,
-        OnlyMatching: parsed.OnlyMatching,
-        Replace: parsed.Replace,
-        Multiline: parsed.Multiline,
-        FixedStrings: parsed.FixedStrings,
-        Hidden: parsed.Hidden,
-        NoIgnore: parsed.NoIgnore,
-        Before: parsed.Before,
-        After: parsed.After,
-        Context: parsed.Context,
-        LineNumbers: parsed.LineNumbers,
-        HeadLimit: parsed.HeadLimit,
-        Offset: parsed.Offset,
-        OutputMode: parsed.OutputMode,
-        Sort: parsed.Sort,
-        InvertMatch: parsed.InvertMatch,
-        LineRegexp: parsed.LineRegexp,
-        MaxCount: parsed.MaxCount,
-        Threads: parsed.Threads,
-        MaxFilesize: parsed.MaxFilesize);
+    private static RgQuery BuildQuery(RgOptions parsed, string? pattern, IReadOnlyList<string>? paths = null) =>
+        new(parsed.Search with { Pattern = pattern ?? "", Paths = paths ?? parsed.Search.Paths }, parsed.Output);
 
     /// <summary>校验路径安全与存在性（搜索与列文件共用，防扫盘约束不放松）。</summary>
     private static bool ValidatePaths(IReadOnlyList<string> paths) {
@@ -433,38 +407,40 @@ internal static class RgSubCommand {
         var effectiveLineNumbers = lineNumbers || outputMode == SearchOutputMode.Content;
 
         return new RgOptions(
-            Pattern: pattern ?? "",
-            Paths: paths,
-            Globs: globs,
-            FileType: fileType,
-            TypeNot: typeNot,
-            CaseInsensitive: caseInsensitive,
-            SmartCase: smartCase,
-            WordRegexp: wordRegexp,
-            OnlyMatching: onlyMatching,
-            Replace: replace,
-            Multiline: multiline,
-            FixedStrings: fixedStrings,
-            Hidden: hidden,
-            NoIgnore: noIgnore,
-            Json: json,
-            LineNumbers: effectiveLineNumbers,
-            Before: before,
-            After: after,
-            Context: context,
-            HeadLimit: headLimit,
-            Offset: offset,
-            TimeoutSeconds: timeoutSeconds,
-            OutputMode: outputMode,
-            Sort: sort,
-            InvertMatch: invertMatch,
-            LineRegexp: lineRegexp,
-            MaxCount: maxCount,
-            Threads: threads,
-            MaxFilesize: maxFilesize,
-            ListFiles: listFiles,
-            TypeList: typeList,
-            Stream: stream,
+            new RgSearchSpec(
+                Pattern: pattern ?? "",
+                Paths: paths,
+                Globs: globs,
+                FileType: fileType,
+                TypeNot: typeNot,
+                CaseInsensitive: caseInsensitive,
+                SmartCase: smartCase,
+                WordRegexp: wordRegexp,
+                OnlyMatching: onlyMatching,
+                Replace: replace,
+                Multiline: multiline,
+                FixedStrings: fixedStrings,
+                Hidden: hidden,
+                NoIgnore: noIgnore,
+                InvertMatch: invertMatch,
+                LineRegexp: lineRegexp),
+            new RgOutputSpec(
+                Json: json,
+                LineNumbers: effectiveLineNumbers,
+                Before: before,
+                After: after,
+                Context: context,
+                HeadLimit: headLimit,
+                Offset: offset,
+                TimeoutSeconds: timeoutSeconds,
+                OutputMode: outputMode,
+                Sort: sort,
+                MaxCount: maxCount,
+                Threads: threads,
+                MaxFilesize: maxFilesize,
+                ListFiles: listFiles,
+                TypeList: typeList,
+                Stream: stream),
             StdinPathInferred: stdinPathInferred);
     }
 
@@ -622,16 +598,16 @@ internal static class RgSubCommand {
     private static bool IsRootOrUnsafePath(string? path) => PathSafetyValidator.IsRootOrUnsafePath(path);
 
     private static bool CanStream(RgOptions opts) =>
-        opts.Stream
-        && !opts.Json
-        && !opts.ListFiles
-        && (string.IsNullOrEmpty(opts.Sort) || opts.Sort == "none")
-        && (!opts.Offset.HasValue || opts.Offset.Value == 0);
+        opts.Output.Stream
+        && !opts.Output.Json
+        && !opts.Output.ListFiles
+        && (string.IsNullOrEmpty(opts.Output.Sort) || opts.Output.Sort == "none")
+        && (!opts.Output.Offset.HasValue || opts.Output.Offset.Value == 0);
 
     private static int StreamSearch(RgQuery query, RgOptions opts, CancellationToken token) {
         var hasOutput = false;
         var fileCount = 0;
-        var limit = opts.HeadLimit.HasValue ? opts.HeadLimit.Value : 250;
+        var limit = opts.Output.HeadLimit.HasValue ? opts.Output.HeadLimit.Value : 250;
         using var streamCts = CancellationTokenSource.CreateLinkedTokenSource(token);
         var sb = new StringBuilder(256);
         try {
@@ -641,7 +617,7 @@ internal static class RgSubCommand {
                     return;
                 hasOutput = true;
                 sb.Clear();
-                switch (opts.OutputMode) {
+                switch (opts.Output.OutputMode) {
                     case SearchOutputMode.Content:
                         if (r.ContentLines is not null)
                             foreach (var line in r.ContentLines)
@@ -662,7 +638,7 @@ internal static class RgSubCommand {
         } catch (OperationCanceledException) when (!token.IsCancellationRequested && limit > 0 && Volatile.Read(ref fileCount) >= limit) {
             // head-limit 截断，非超时
         } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
-            Console.Error.WriteLine($"搜索超时（{opts.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
+            Console.Error.WriteLine($"搜索超时（{opts.Output.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
             return 124;
         }
         if (hasOutput && limit > 0 && Volatile.Read(ref fileCount) >= limit)
@@ -677,14 +653,14 @@ internal static class RgSubCommand {
         }
 
         if (outcome.Results.Count == 0) {
-            if (opts.Json) {
+            if (opts.Output.Json) {
                 var result = new RgJsonResult([], 0, 0);
                 System.Console.WriteLine(RgJsonContext.UnescapeHtmlChars(JsonSerializer.Serialize(new RgJsonEnvelope(false, result), RgJsonContext.Safe.RgJsonEnvelope)));
             }
             return 1;
         }
 
-        if (opts.Json) {
+        if (opts.Output.Json) {
             OutputJson(outcome, stdinTempFile);
             return 0;
         }
@@ -693,7 +669,7 @@ internal static class RgSubCommand {
         // stdin 在内部被落到临时文件才能复用搜索管线，但那个路径带随机 GUID 且对用户毫无意义，
         // 三种文本输出必须统一改写成 <stdin>（JSON 分支一直是这么做的，文本分支曾经漏了）。
         var stdinPrefix = stdinTempFile?.Replace('\\', '/');
-        switch (opts.OutputMode) {
+        switch (opts.Output.OutputMode) {
             case SearchOutputMode.Content:
             foreach (var r in outcome.Results) {
                 if (r.ContentLines is null) continue;
@@ -846,39 +822,8 @@ internal static class RgSubCommand {
     }
 
     internal sealed record RgOptions(
-        string Pattern,
-        IReadOnlyList<string> Paths,
-        IReadOnlyList<string>? Globs,
-        string? FileType,
-        string? TypeNot,
-        bool CaseInsensitive,
-        bool SmartCase,
-        bool WordRegexp,
-        bool OnlyMatching,
-        string? Replace,
-        bool Multiline,
-        bool FixedStrings,
-        bool Hidden,
-        bool NoIgnore,
-        bool Json,
-        bool LineNumbers,
-        int? Before,
-        int? After,
-        int? Context,
-        int? HeadLimit,
-        int? Offset,
-        int TimeoutSeconds,
-        SearchOutputMode OutputMode,
-        string? Sort,
-        bool InvertMatch,
-        bool LineRegexp,
-        int? MaxCount,
-        int? Threads,
-        long? MaxFilesize,
-        bool ListFiles,
-        bool TypeList,
-        bool Stream,
-        /// <summary>Paths 里的 <c>"-"</c> 是「没给路径所以猜 stdin」补的，读 stdin 必须有上限。</summary>
+        RgSearchSpec Search,
+        RgOutputSpec Output,
         bool StdinPathInferred = false);
 }
 

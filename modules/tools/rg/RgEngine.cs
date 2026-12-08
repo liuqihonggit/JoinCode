@@ -27,7 +27,7 @@ internal static class RgEngine {
         if (files.Count == 0)
             return RgOutcome.Empty();
 
-        var degree = q.Threads is > 0 ? q.Threads.Value : Environment.ProcessorCount;
+        var degree = q.Output.Threads is > 0 ? q.Output.Threads.Value : Environment.ProcessorCount;
 
         if (onFileResult is not null) {
             var channel = Channel.CreateBounded<RgFileResult>(new BoundedChannelOptions(Math.Max(64, degree * 8)) {
@@ -82,8 +82,8 @@ internal static class RgEngine {
                 results.Add(r);
             });
 
-        var orderedResults = ApplySort(results, q.Sort);
-        var (paged, appliedLimit, appliedOffset) = ApplyPaging(orderedResults, q.HeadLimit, q.Offset);
+        var orderedResults = ApplySort(results, q.Output.Sort);
+        var (paged, appliedLimit, appliedOffset) = ApplyPaging(orderedResults, q.Output.HeadLimit, q.Output.Offset);
 
         return RgOutcome.Ok(paged, appliedLimit, appliedOffset);
     }
@@ -99,8 +99,8 @@ internal static class RgEngine {
             return RgOutcome.Empty();
 
         var asResults = files.Select(f => new RgFileResult(f, 0, null)).ToList();
-        var ordered = ApplySort(asResults, q.Sort);
-        var (paged, appliedLimit, appliedOffset) = ApplyPaging(ordered, q.HeadLimit, q.Offset);
+        var ordered = ApplySort(asResults, q.Output.Sort);
+        var (paged, appliedLimit, appliedOffset) = ApplyPaging(ordered, q.Output.HeadLimit, q.Output.Offset);
 
         return RgOutcome.Ok(paged, appliedLimit, appliedOffset);
     }
@@ -110,7 +110,7 @@ internal static class RgEngine {
     /// </summary>
     private static RegexCompileResult CompileRegex(RgQuery q) {
         return SearchRegexCompiler.Compile(
-            q.Pattern, q.CaseInsensitive, q.Multiline, q.FixedStrings, q.WordRegexp, q.SmartCase);
+            q.Search.Pattern, q.Search.CaseInsensitive, q.Search.Multiline, q.Search.FixedStrings, q.Search.WordRegexp, q.Search.SmartCase);
     }
 
     /// <summary>
@@ -119,7 +119,7 @@ internal static class RgEngine {
     private static IReadOnlyList<string> CollectFiles(RgQuery q, CancellationToken ct) {
         var allFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var path in q.Paths) {
+        foreach (var path in q.Search.Paths) {
             ct.ThrowIfCancellationRequested();
 
             if (File.Exists(path)) {
@@ -143,7 +143,7 @@ internal static class RgEngine {
         var enumeration = Directory.EnumerateFiles(root, "*", new EnumerationOptions {
             RecurseSubdirectories = true,
             IgnoreInaccessible = true,
-            AttributesToSkip = q.Hidden ? 0 : FileAttributes.Hidden,
+            AttributesToSkip = q.Search.Hidden ? 0 : FileAttributes.Hidden,
         });
 
         foreach (var file in enumeration) {
@@ -157,10 +157,10 @@ internal static class RgEngine {
             if (VcsDirectoryExclusions.IsVcsPath(rel))
                 continue;
 
-            if (!q.NoIgnore && IsGitIgnored(root, rel))
+            if (!q.Search.NoIgnore && IsGitIgnored(root, rel))
                 continue;
 
-            if (!MatchesGlob(rel, q.Globs))
+            if (!MatchesGlob(rel, q.Search.Globs))
                 continue;
 
             yield return file;
@@ -180,10 +180,10 @@ internal static class RgEngine {
 
     /// <summary>检查文件是否匹配类型/排除类型/二进制过滤（不依赖相对路径的过滤）。</summary>
     private static bool ShouldIncludeFile(string file, RgQuery q) {
-        if (!FileTypeExtensionMap.MatchesFileType(file, q.FileType))
+        if (!FileTypeExtensionMap.MatchesFileType(file, q.Search.FileType))
             return false;
 
-        if (!string.IsNullOrEmpty(q.TypeNot) && FileTypeExtensionMap.MatchesFileType(file, q.TypeNot))
+        if (!string.IsNullOrEmpty(q.Search.TypeNot) && FileTypeExtensionMap.MatchesFileType(file, q.Search.TypeNot))
             return false;
 
         if (BinaryFileDetector.IsBinaryByExtension(file))
@@ -244,7 +244,7 @@ internal static class RgEngine {
             if (fileInfo.Length == 0)
                 return null;
 
-            if (q.MaxFilesize is long maxSize && fileInfo.Length > maxSize)
+            if (q.Output.MaxFilesize is long maxSize && fileInfo.Length > maxSize)
                 return null;
 
             byte[] bytes;
@@ -283,7 +283,7 @@ internal static class RgEngine {
         var normalizedPath = path.Replace('\\', '/');
 
         var matchedLines = new List<int>();
-        if (q.Multiline) {
+        if (q.Search.Multiline) {
             matchedLines = CollectMultilineMatches(contentSpan, regex, lineRanges, q);
         } else {
             matchedLines = CollectLineMatches(contentSpan, regex, lineRanges, q, ct);
@@ -292,17 +292,17 @@ internal static class RgEngine {
         if (matchedLines.Count == 0)
             return null;
 
-        if (q.OutputMode == SearchOutputMode.Files)
+        if (q.Output.OutputMode == SearchOutputMode.Files)
             return new RgFileResult(path, matchedLines.Count, null);
 
-        if (q.OutputMode == SearchOutputMode.Count)
+        if (q.Output.OutputMode == SearchOutputMode.Count)
             return new RgFileResult(path, matchedLines.Count, null);
 
         var contentLines = new List<string>();
-        var context = q.Context ?? 0;
+        var context = q.Output.Context ?? 0;
         foreach (var index in matchedLines) {
-            var start = Math.Max(0, index - (q.Before ?? context));
-            var end = Math.Min(lineRanges.Count, index + (q.After ?? context) + 1);
+            var start = Math.Max(0, index - (q.Output.Before ?? context));
+            var end = Math.Min(lineRanges.Count, index + (q.Output.After ?? context) + 1);
 
             for (var current = start; current < end; current++) {
                 var (ls, ll) = lineRanges[current];
@@ -313,9 +313,9 @@ internal static class RgEngine {
                 else
                     lineContent = lineSpan.ToString();
 
-                var prefix = q.LineNumbers ? $"{normalizedPath}:{current + 1}:" : $"{normalizedPath}:";
+                var prefix = q.Output.LineNumbers ? $"{normalizedPath}:{current + 1}:" : $"{normalizedPath}:";
 
-                if (current == index && q.OnlyMatching) {
+                if (current == index && q.Search.OnlyMatching) {
                     var matches = regex.Matches(lineContent);
                     if (matches.Count > 0) {
                         foreach (Match m in matches)
@@ -325,8 +325,8 @@ internal static class RgEngine {
                 }
 
                 string formatted;
-                if (current == index && q.Replace is not null)
-                    formatted = regex.Replace(lineContent, q.Replace);
+                if (current == index && q.Search.Replace is not null)
+                    formatted = regex.Replace(lineContent, q.Search.Replace);
                 else
                     formatted = lineContent;
 
@@ -348,10 +348,10 @@ internal static class RgEngine {
         }
 
         var result = new List<int>();
-        if (!q.InvertMatch) {
+        if (!q.Search.InvertMatch) {
             foreach (var lineIdx in seen.OrderBy(x => x)) {
                 result.Add(lineIdx);
-                if (q.MaxCount is int mc && result.Count >= mc)
+                if (q.Output.MaxCount is int mc && result.Count >= mc)
                     break;
             }
             return result;
@@ -361,7 +361,7 @@ internal static class RgEngine {
             if (seen.Contains(i) || lineRanges[i].Length == 0)
                 continue;
             result.Add(i);
-            if (q.MaxCount is int mc && result.Count >= mc)
+            if (q.Output.MaxCount is int mc && result.Count >= mc)
                 break;
         }
         return result;
@@ -377,8 +377,8 @@ internal static class RgEngine {
             return CollectLineMatchesParallel(contentSpan, regex, lineRanges, q, ct);
 
         var matchedLines = new List<int>();
-        var fastFixed = RgCore.CanUseFastFixedString(q.FixedStrings, q.CaseInsensitive, q.WordRegexp, q.SmartCase);
-        var patternSpan = fastFixed ? q.Pattern.AsSpan() : default;
+        var fastFixed = RgCore.CanUseFastFixedString(q.Search.FixedStrings, q.Search.CaseInsensitive, q.Search.WordRegexp, q.Search.SmartCase);
+        var patternSpan = fastFixed ? q.Search.Pattern.AsSpan() : default;
 
         for (var i = 0; i < lineRanges.Count; i++) {
             ct.ThrowIfCancellationRequested();
@@ -386,10 +386,10 @@ internal static class RgEngine {
             if (l == 0)
                 continue;
 
-            if (RgCore.IsLineMatch(contentSpan.Slice(s, l), regex, patternSpan, fastFixed, q.InvertMatch))
+            if (RgCore.IsLineMatch(contentSpan.Slice(s, l), regex, patternSpan, fastFixed, q.Search.InvertMatch))
                 matchedLines.Add(i);
 
-            if (q.MaxCount is int mc && matchedLines.Count >= mc)
+            if (q.Output.MaxCount is int mc && matchedLines.Count >= mc)
                 break;
         }
         return matchedLines;
@@ -399,9 +399,9 @@ internal static class RgEngine {
         ReadOnlySpan<char> contentSpan, Regex regex,
         List<LineCharRange> lineRanges, RgQuery q, CancellationToken ct) {
         var content = contentSpan.ToString();
-        var fastFixed = RgCore.CanUseFastFixedString(q.FixedStrings, q.CaseInsensitive, q.WordRegexp, q.SmartCase);
-        var pattern = q.Pattern;
-        var degree = q.Threads is > 0 ? q.Threads.Value : Environment.ProcessorCount;
+        var fastFixed = RgCore.CanUseFastFixedString(q.Search.FixedStrings, q.Search.CaseInsensitive, q.Search.WordRegexp, q.Search.SmartCase);
+        var pattern = q.Search.Pattern;
+        var degree = q.Output.Threads is > 0 ? q.Output.Threads.Value : Environment.ProcessorCount;
         var chunkSize = Math.Max(1000, lineRanges.Count / degree);
 
         var chunks = new List<(int Start, int End)>();
@@ -422,7 +422,7 @@ internal static class RgEngine {
                     if (l == 0)
                         continue;
 
-                    if (RgCore.IsLineMatch(span.Slice(s, l), regex, patternSpan, fastFixed, q.InvertMatch))
+                    if (RgCore.IsLineMatch(span.Slice(s, l), regex, patternSpan, fastFixed, q.Search.InvertMatch))
                         chunkMatches.Add(i);
                 }
 
@@ -433,7 +433,7 @@ internal static class RgEngine {
 
         var allMatches = results.SelectMany(r => r.chunkMatches).ToList();
 
-        if (q.MaxCount is int mc && allMatches.Count > mc)
+        if (q.Output.MaxCount is int mc && allMatches.Count > mc)
             allMatches = allMatches.Take(mc).ToList();
 
         return allMatches;
@@ -475,8 +475,8 @@ internal static class RgEngine {
     }
 }
 
-/// <summary>搜索查询参数</summary>
-internal sealed record RgQuery(
+/// <summary>搜索约束（rg 匹配相关参数）。</summary>
+internal sealed record RgSearchSpec(
     string Pattern,
     IReadOnlyList<string> Paths,
     IReadOnlyList<string>? Globs,
@@ -491,19 +491,30 @@ internal sealed record RgQuery(
     bool FixedStrings,
     bool Hidden,
     bool NoIgnore,
+    bool InvertMatch,
+    bool LineRegexp);
+
+/// <summary>输出与限制约束（rg 输出/分页相关参数）。</summary>
+internal sealed record RgOutputSpec(
+    bool Json,
+    bool LineNumbers,
     int? Before,
     int? After,
     int? Context,
-    bool LineNumbers,
     int? HeadLimit,
     int? Offset,
+    int TimeoutSeconds,
     SearchOutputMode OutputMode,
     string? Sort,
-    bool InvertMatch,
-    bool LineRegexp,
     int? MaxCount,
     int? Threads,
-    long? MaxFilesize);
+    long? MaxFilesize,
+    bool ListFiles,
+    bool TypeList,
+    bool Stream);
+
+/// <summary>搜索查询参数（搜索约束 + 输出约束）。</summary>
+internal sealed record RgQuery(RgSearchSpec Search, RgOutputSpec Output);
 
 /// <summary>单文件搜索结果</summary>
 internal sealed record RgFileResult(string FilePath, int MatchCount, IReadOnlyList<string>? ContentLines);

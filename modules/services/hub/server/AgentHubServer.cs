@@ -80,27 +80,41 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
 
     /// <summary>
     /// 从 settings + registry 构建 ProviderCatalog — 把协议/模型/APIKey/Endpoint 组装到 ProviderEntry 中。
+    /// <para>目录来源 = ADR 0197 内置预设 ∪ settings.yml 的 vendor 节点。只遍历 settings.Vendor 时，
+    /// 全新安装（还没写过 vendor 节点）会得到空目录：客户端拉不到模型，请求被兜底到 provider[0]，
+    /// 报出来的「API Key 未配置」还是用户没选过的供应商（TASK185 真机复现）。</para>
     /// </summary>
     private void BuildCatalog(SettingsJson settings, IProviderDefinitionRegistry registry) {
         var currentProvider = settings.Current?.Profile ?? string.Empty;
         var entries = new Dictionary<string, ProviderEntry>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (providerName, profile) in settings.Vendor) {
-            if (string.IsNullOrEmpty(profile.Endpoint)) {
-                _logger?.LogWarning("[AgentHubServer] Provider '{Name}' 无 endpoint，跳过", providerName);
+        var userProfiles = settings.Vendor is { Count: > 0 }
+            ? (IEnumerable<string>)settings.Vendor.Keys
+            : Array.Empty<string>();
+
+        foreach (var providerName in registry.GetRegisteredProviders()
+                     .Concat(userProfiles)
+                     .Distinct(StringComparer.OrdinalIgnoreCase)) {
+            var profile = settings.Vendor is not null && settings.Vendor.TryGetValue(providerName, out var p)
+                ? p : new ProfileSettings { Provider = providerName };
+            var definition = registry.TryGet(providerName);
+
+            // 用户显式 endpoint > 内置预设端点（ADR 0197）——预设没端点的供应商（azure/agnes 等）仍需用户配置
+            var endpoint = !string.IsNullOrEmpty(profile.Endpoint) ? profile.Endpoint : definition?.DefaultEndpoint;
+            if (string.IsNullOrEmpty(endpoint)) {
+                _logger?.LogDebug("[AgentHubServer] Provider '{Name}' 无 endpoint，跳过", providerName);
                 continue;
             }
 
-            var definition = registry.TryGet(providerName);
             var apiKey = ResolveApiKey(profile, definition);
             var models = BuildModelEntries(profile);
             var currentModel = ResolveCurrentModel(profile, models);
 
             var entry = new ProviderEntry(
                 name: providerName,
-                endpoint: profile.Endpoint ?? string.Empty,
-                protocol: profile.Protocol ?? ProtocolKindEnumConstants.OpenAiCompatible,
-                apiKeyEnvVar: profile.ApiKeyEnvVar,
+                endpoint: endpoint,
+                protocol: profile.Protocol ?? definition?.Protocol.ToValue() ?? ProtocolKindEnumConstants.OpenAiCompatible,
+                apiKeyEnvVar: profile.ApiKeyEnvVar ?? definition?.ApiKeyEnvironmentVariable,
                 currentModel: currentModel,
                 models: models);
 
@@ -184,7 +198,10 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
         _logger?.LogInformation("[AgentHubServer] 开始热重载 Provider 配置");
 
         var fs = FileSystemFactory.Create();
-        var newSettings = await ConfigLoader.LoadSettingsJsonAsync(fs, ct).ConfigureAwait(false);
+        // 必须走合并 providers_llm/ 子文件的加载器：ConfigLoader.LoadSettingsJsonAsync 只读 settings.yml 本体，
+        // ADR 0176 树状布局下 vendor 配置全在 providers_llm/{profile}/config.yml，读出来的 Vendor 永远是空的。
+        var newSettings = await SettingsLoader.LoadUserSettingsFromDirAsync(
+            fs, AppDataConstants.Paths.JccDirectory, ct).ConfigureAwait(false);
         newSettings ??= new SettingsJson();
 
         var newRegistry = ProviderDefinitionRegistry.Create(
@@ -192,6 +209,10 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
             fs);
 
         BuildCatalog(newSettings, newRegistry);
+
+        // 热重载必须重新拉一次模型目录：凭据是 /login 写进 auth.yml 的，而目录里每个供应商的模型
+        // 只有在拿到 key 之后才拉得到。只重建 catalog 不重拉，用户登录完仍然看不到任何模型。
+        await FetchModelsAsync().ConfigureAwait(false);
 
         _logger?.LogInformation("[AgentHubServer] 热重载完成 — Providers: {Count}", _catalog.GetProviderNames().Count);
     }

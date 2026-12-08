@@ -16,18 +16,18 @@ internal sealed partial class NonInteractiveApiKeyCheckStep : ServiceEntity, IMi
         }
 
         if (string.IsNullOrWhiteSpace(context.Config.Provider.ApiKey)) {
-            if (context.Config.Provider.Definition is null) {
+            var definition = context.Config.Provider.Definition;
+            if (definition is null) {
                 context.ExitCode = (int)ExitCode.ConfigurationError;
                 App.ErrorConsole.Fatal(
                     $"未知的 Provider '{context.Config.Provider.Vendor}'，请通过 JCC_VENDOR 环境变量指定正确的 Provider。" +
                     $"如需使用自定义端点，请指定已知 Provider（如 openai）并设置 JCC_ENDPOINT。");
             } else {
-                App.ErrorConsole.ApiError("未配置 API Key，LLM 调用将失败");
-                Cli.TerminalHelper.WriteError("  配置方法:");
-                Cli.TerminalHelper.WriteError("    1. 环境变量: set DEEPSEEK_API_KEY=sk-xxx (按供应商设置)");
-                Cli.TerminalHelper.WriteError("    2. 配置文件: .env/api.json");
-                Cli.TerminalHelper.WriteError("    3. 交互模式运行 /init 命令");
-                Cli.TerminalHelper.WriteError("  支持的环境变量: OPENAI_API_KEY / DEEPSEEK_API_KEY / ANTHROPIC_API_KEY / AZURE_OPENAI_API_KEY");
+                // 统一走 CliErrorCatalog 渲染（/login + 真实 auth.yml 路径 + 该供应商的环境变量名），禁止就地拼提示文案
+                var error = Cli.Output.CliErrorCatalog.AuthApiKeyMissing(
+                    context.Config.Provider.Vendor, definition.ApiKeyEnvironmentVariable);
+                App.ErrorConsole.ApiError($"{error.Message}，LLM 调用将失败（{error.Code}）");
+                Cli.TerminalHelper.WriteError($"  💡 {error.Hint}");
                 context.ExitCode = (int)ExitCode.ApiKeyMissing;
             }
             Diag.WriteLine("[STEP] ApiKeyCheck failed: missing API key, aborting pipeline");

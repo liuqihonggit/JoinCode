@@ -151,7 +151,7 @@
 
 | 项 | 实现 |
 |----|------|
-| exe | `jcc-tool-slash.exe`（99 个命令 / 15 个分类 / 14 个隐藏命令） |
+| exe | `jcc-tool-slash.exe`（96 个命令 / 15 个分类 / 14 个隐藏命令 —— TASK185 收敛后数量；历史验收段保留当时的 99 口径） |
 | `-h` | 按分类分组列出全部命令 + 单命令参数段；文本来自现有 `[ChatCommand]` / `[ChatCommandArg]` 特性，零手写说明 |
 | 生成 | `scripts/generate_slash_cli_node.py` 只读扫描（枚举 `[EnumValue]` 还原 `rate-limit-options` 这类真实名），生成 `help.txt` + `csproj`；`Program.cs` 手写（`HANDCRAFTED`），脚本不覆盖、不修改任何源 .cs |
 | 执行 | 斜杠命令依赖会话状态（聊天上下文 / 服务容器），无法零依赖实现，统一转发宿主 `jcc slash_call`；jcc 侧用 `jcc tool call slash <命令>` 启动它，形成 `jcc → exe → jcc` 进程隔离链 |

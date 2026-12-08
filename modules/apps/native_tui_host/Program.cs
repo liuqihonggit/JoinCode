@@ -86,7 +86,7 @@ public static class Program {
             ("/plan status", "计划模式状态查询"),
             ("/summary", "摘要"),
             ("/worktree list", "工作树"),
-            ("/branch list", "分支列表"),
+            ("/status", "状态聚合"),
             ("/session list", "会话列表"),
             ("/diff", "未提交变更"),
             ("/skills", "自定义技能列表"),
@@ -101,24 +101,22 @@ public static class Program {
             ("/heapdump", "运行时诊断查询"),
             ("/falv", "推理引擎帮助"),
             ("/peers", "对等节点列表"),
-            ("/quit", "退出类-直接"),
             ("/exit", "退出类-确认"),
             ("/nosuchcmd", "未知命令"),
             ("/?", "别名-help"),
-            ("/q", "别名-quit"),
+            ("/x", "别名-exit"),
         };
 
         var results = new List<(string Cmd, string Note, string Verdict, string Detail)>();
         foreach (var (cmd, note) in probes) {
             var (verdict, detail) = await ProbeOneCommandAsync(session, cmd).ConfigureAwait(false);
-            // 退出类命令（/quit /q 无确认直接退 — 期望 ExitRequested 钩子触发；
-            // /exit 走 S8 confirm 闭环 — 探针未 Bind 权限 UI 时 bridge 自动 Deny → 不退出是预期降级
-            //（确认拒绝语义），两类都算链路通）
-            if (cmd is "/quit" or "/exit" or "/q") {
+            // 退出类命令（/exit /x — 期望 ExitRequested 钩子触发；
+            // 探针未 Bind 权限 UI 时 bridge 自动 Deny → 不退出是预期降级（确认拒绝语义），两种结果都算链路通）
+            if (cmd is "/exit" or "/x") {
                 if (exitRequests.Count > 0) {
                     verdict = "EXIT-OK";
                     detail = $"ExitRequested={string.Join(",", exitRequests)}";
-                } else if (cmd == "/exit") {
+                } else {
                     verdict = "OK";
                     detail = "confirm Deny 降级（无 UI 宿主预期行为 — 确认拒绝不退出）";
                 }

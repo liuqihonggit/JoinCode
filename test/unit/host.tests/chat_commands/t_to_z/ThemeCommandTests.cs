@@ -26,9 +26,9 @@ public sealed class ThemeCommandTests {
     }
 
     [Fact]
-    public void Aliases_Should_Be_Empty() {
+    public void Aliases_Should_Contain_Color() {
         var cmd = new ThemeCommand();
-        cmd.Aliases.Should().BeEmpty();
+        cmd.Aliases.Should().BeEquivalentTo(["color"], "/color 已并入 /theme 作为别名（TASK185 B5）");
     }
 
     [Fact]

@@ -108,26 +108,6 @@ public static partial class StringKey {
     public const string CompactDirectionUpTo = "CompactDirectionUpTo";
     public const string CompactDirectionFromThisPoint = "CompactDirectionFromThisPoint";
 
-    // === ColorCommand ===
-    public const string ColorResetDone = "ColorResetDone";
-    public const string ColorThemeSet = "ColorThemeSet";
-    public const string ColorTestHint = "ColorTestHint";
-    public const string ColorResetHint = "ColorResetHint";
-    public const string ColorTestHeader = "ColorTestHeader";
-    public const string ColorBasicColors = "ColorBasicColors";
-    public const string ColorGreenSuccess = "ColorGreenSuccess";
-    public const string ColorRedError = "ColorRedError";
-    public const string ColorYellowWarning = "ColorYellowWarning";
-    public const string ColorGrayMuted = "ColorGrayMuted";
-    public const string ColorBluePrimary = "ColorBluePrimary";
-    public const string ColorCyanAccent = "ColorCyanAccent";
-    public const string ColorAnsi256 = "ColorAnsi256";
-    public const string ColorStyles = "ColorStyles";
-    public const string ColorBold = "ColorBold";
-    public const string ColorItalic = "ColorItalic";
-    public const string ColorUnderline = "ColorUnderline";
-    public const string ColorAnsiSupported = "ColorAnsiSupported";
-
     // === ThemeCommand ===
     public const string ThemeSetTo = "ThemeSetTo";
     public const string ThemeSetUnknown = "ThemeSetUnknown";

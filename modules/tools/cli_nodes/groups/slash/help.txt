@@ -1,4 +1,4 @@
-jcc-tool-slash — 斜杠命令节点（99 个命令）
+jcc-tool-slash — 斜杠命令节点（96 个命令）
 
 用法:
   jcc-tool-slash.exe <命令名> [--参数 值 ...]
@@ -42,8 +42,7 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
   /security-review                对当前分支变更进行安全审查
   /worktree                       管理智能体 Git Worktree
 
-[Config] (11 个)
-  /color                          设置终端颜色主题或测试颜色支持
+[Config] (10 个)
   /config                         管理配置设置
   /doctor                         诊断环境配置和依赖
   /env                            显示环境变量
@@ -89,15 +88,13 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
   /ide                            IDE 集成管理 (隐藏)
   /mobile                         移动端连接 (隐藏)
 
-[Session] (12 个)
-  /branch                         管理对话分支
+[Session] (10 个)
   /brief                          切换简要消息模式
   /clear                          清空聊天历史并释放上下文
   /compact                        压缩对话上下文以节省 Token，可选自定义摘要指令
   /exit                           退出程序
   /fork                           创建当前对话的分支
   /history                        查看聊天历史
-  /quit                           退出程序
   /rename                         重命名当前会话
   /resume                         恢复之前的会话
   /rewind                         恢复代码和/或对话到之前的状态
@@ -258,10 +255,6 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
     --action                   string    可选   Worktree 操作  取值: list/cleanup/remove/create/status
     --options                  string    可选   操作特定参数,如 create 的分支名
 
-  /color — 设置终端颜色主题或测试颜色支持
-    用法: /color [theme|test|reset]
-    --action                   string    可选   颜色操作: theme=设置主题, test=测试颜色支持, reset=重置默认  取值: theme/test/reset
-
   /config — 管理配置设置
     用法: /config [get|set|list|remove] [key] [value]
     --action                   string    可选   配置操作  取值: get/set/list/remove
@@ -302,6 +295,7 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
 
   /theme — 切换控制台主题
     用法: /theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]
+    别名: /color
     --theme                    string    可选   主题名称  取值: dark/light/auto/dark-daltonized/light-daltonized/dark-ansi/light-ansi
 
   /vim — 切换 Vim 输入模式 (无参数时 toggle)
@@ -412,12 +406,6 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
     别名: /ios, /android
     --action                   string    可选   移动端操作  取值: start/stop/url
 
-  /branch — 管理对话分支
-    用法: /branch [list|create|switch|delete] [name]
-    别名: /branches
-    --action                   string    可选   分支操作  取值: list/create/switch/delete
-    --name                     string    可选   分支名称
-
   /brief — 切换简要消息模式
     用法: /brief [on|off]
     --state                    string    可选   开关状态  取值: on/off
@@ -439,17 +427,11 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
 
   /fork — 创建当前对话的分支
     用法: /fork [name]
-    别名: /branch
     --name                     string    可选   分支名称,省略时从首条用户消息推导
 
   /history — 查看聊天历史
     用法: /history
     别名: /hist
-    (无结构化参数)
-
-  /quit — 退出程序
-    用法: /quit
-    别名: /q
     (无结构化参数)
 
   /rename — 重命名当前会话

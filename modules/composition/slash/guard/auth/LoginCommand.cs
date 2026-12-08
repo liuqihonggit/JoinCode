@@ -27,14 +27,6 @@ public sealed class LoginCommand : ChatCommandBase {
         var definition = ResolveProviderDefinition(context, providerName);
         if (definition is null) {
             var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
-            var workflowConfig = context.GetCommandServices().WorkflowConfig;
-
-            // Hub 模式下注册表按设计为空（ProviderDefinitionRegistry.CreateEmpty），
-            // 凭据由服务端管理：报"不支持的提供商 + 空列表"会误导用户去改本机配置。
-            if (string.Equals(workflowConfig?.Provider?.Vendor, "hub", StringComparison.OrdinalIgnoreCase)) {
-                TerminalHelper.WriteLine($"{TerminalColors.Muted}Hub 模式下登录由服务端管理，请在 Hub 端配置凭据{AnsiStyleEnumConstants.Reset}");
-                return ChatCommandResult.Continue();
-            }
 
             var providers = registry?.GetRegisteredProviders() ?? [];
             if (providers.Length == 0) {
@@ -95,6 +87,11 @@ public sealed class LoginCommand : ChatCommandBase {
         rateLimitTracker?.Clear();
 
         TerminalHelper.WriteLine($"{TerminalColors.Muted}  已重置成本和速率限制数据{AnsiStyleEnumConstants.Reset}");
+
+        // Hub 形态（ADR 0155）：凭据落在本机 auth.yml，Hub 每次请求都按名读同一份文件，
+        // 所以登录即生效，不需要重启 jcchub —— 这句提示是给「以为要重启守护进程」的用户看的。
+        if (string.Equals(context.GetCommandServices().WorkflowConfig?.Provider?.Vendor, "hub", StringComparison.OrdinalIgnoreCase))
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}  Hub 与 jcc 共用 {AppDataConstants.Paths.AuthFilePath}，凭据即时生效{AnsiStyleEnumConstants.Reset}");
 
         return Task.CompletedTask;
     }

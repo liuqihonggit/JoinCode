@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /fork 命令 — 创建当前对话的分支，复制主对话消息到新会话 ID。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Fork, Description = "创建当前对话的分支", Usage = "/fork [name]", Category = ChatCommandCategory.Session, Aliases = ["branch"], ArgumentHint = "[name]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Fork, Description = "创建当前对话的分支", Usage = "/fork [name]", Category = ChatCommandCategory.Session, ArgumentHint = "[name]")]
 [ChatCommandArg("name", Type = "string", Description = "分支名称,省略时从首条用户消息推导")]
 public sealed class ForkCommand : ChatCommandBase {
     /// <summary>

@@ -553,44 +553,6 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostSandboxPathExcluded] = "已排除路径：{0}";
         zhEntries[StringKey.HostSandboxPathAlreadyExcluded] = "路径已在排除列表中：{0}";
 
-        // === ColorCommand ===
-        defaultEntries[StringKey.ColorResetDone] = "Colors reset to default";
-        defaultEntries[StringKey.ColorThemeSet] = "Color theme: {0}";
-        defaultEntries[StringKey.ColorTestHint] = "Use /color test to test terminal color support";
-        defaultEntries[StringKey.ColorResetHint] = "Use /color reset to reset to default";
-        defaultEntries[StringKey.ColorTestHeader] = "=== Terminal Color Test ===";
-        defaultEntries[StringKey.ColorBasicColors] = "Basic colors:";
-        defaultEntries[StringKey.ColorGreenSuccess] = "Green (success)";
-        defaultEntries[StringKey.ColorRedError] = "Red (error)";
-        defaultEntries[StringKey.ColorYellowWarning] = "Yellow (warning)";
-        defaultEntries[StringKey.ColorGrayMuted] = "Gray (muted)";
-        defaultEntries[StringKey.ColorBluePrimary] = "Blue (primary)";
-        defaultEntries[StringKey.ColorCyanAccent] = "Cyan (accent)";
-        defaultEntries[StringKey.ColorAnsi256] = "ANSI 256 colors:";
-        defaultEntries[StringKey.ColorStyles] = "Styles:";
-        defaultEntries[StringKey.ColorBold] = "Bold";
-        defaultEntries[StringKey.ColorItalic] = "Italic";
-        defaultEntries[StringKey.ColorUnderline] = "Underline";
-        defaultEntries[StringKey.ColorAnsiSupported] = "If colors above display correctly, your terminal supports ANSI colors.";
-
-        zhEntries[StringKey.ColorResetDone] = "颜色已重置为默认";
-        zhEntries[StringKey.ColorThemeSet] = "颜色主题：{0}";
-        zhEntries[StringKey.ColorTestHint] = "使用 /color test 测试终端颜色支持";
-        zhEntries[StringKey.ColorResetHint] = "使用 /color reset 重置为默认";
-        zhEntries[StringKey.ColorTestHeader] = "=== 终端颜色测试 ===";
-        zhEntries[StringKey.ColorBasicColors] = "基础颜色：";
-        zhEntries[StringKey.ColorGreenSuccess] = "绿色(成功)";
-        zhEntries[StringKey.ColorRedError] = "红色(错误)";
-        zhEntries[StringKey.ColorYellowWarning] = "黄色(警告)";
-        zhEntries[StringKey.ColorGrayMuted] = "灰色(次要)";
-        zhEntries[StringKey.ColorBluePrimary] = "蓝色(主要)";
-        zhEntries[StringKey.ColorCyanAccent] = "青色(强调)";
-        zhEntries[StringKey.ColorAnsi256] = "ANSI 256色：";
-        zhEntries[StringKey.ColorStyles] = "样式：";
-        zhEntries[StringKey.ColorBold] = "粗体";
-        zhEntries[StringKey.ColorItalic] = "斜体";
-        zhEntries[StringKey.ColorUnderline] = "下划线";
-        zhEntries[StringKey.ColorAnsiSupported] = "如果上方颜色显示正常，说明终端支持 ANSI 颜色。";
 
         // === ThemeCommand ===
         defaultEntries[StringKey.ThemeSetTo] = "Theme set to {0}";

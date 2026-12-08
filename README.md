@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 [![Code of Conduct](https://img.shields.io/badge/CoC-Microsoft-blue?style=flat-square)](.github/CODE_OF_CONDUCT.md)
 
-> 🌐 **Languages:** **English** | 简体中文
+> 🌐 **Language:** English only — no translated README exists yet (in-user strings are bilingual, ADR 0028).
 
 **JoinCode** is a pure C# open-source AI coding agent that runs in your terminal.
 It understands your codebase and helps you code faster through natural language —
@@ -81,164 +81,101 @@ dotnet build build/sln/JoinCode.slnx -c Release --no-incremental
 
 Output: `artifacts/bin/JoinCode/Release/net10.0/jcc.exe`
 
-### Configure Authentication
+### Configure — 3 steps, no file editing
 
-Set LLM provider via environment variables:
+`jcc` starts a local multi-agent Hub (`jcchub.exe`, `http://localhost:3457`) on first run and
+creates `~/.jcc/` with commented templates. Both processes read the **same** `~/.jcc/auth.yml`,
+so one login is enough — no restart, no YAML editing.
 
-| Variable | Required | Description | Example |
-|----------|----------|-------------|---------|
-| `JCC_VENDOR` | No | Provider name (default: `deepseek`) | `deepseek` / `openai` / `anthropic` / `azure` / `sensenova` / `agnes` |
-| `JCC_MODEL_ID` | No | Model ID (default: `deepseek-v4-flash`) | `gpt-4o` / `claude-opus-5-20250815` |
-| `JCC_ENDPOINT` | No | API endpoint (default: provider built-in) | `http://localhost:9901` |
+```text
+$ jcc                      # 1. start (Hub auto-launches on first run)
+/login deepseek            # 2. paste the API key  →  deepseek 登录成功！
+say hi                     # 3. talk
+```
 
-Provider API keys:
+That is the whole setup. Everything below is optional.
 
-| Provider | Environment Variable | Default Endpoint |
-|----------|---------------------|------------------|
-| `deepseek` | `DEEPSEEK_API_KEY` | Built-in (OpenAI-compatible) |
+Provider credentials — `/login <provider>` writes them to `~/.jcc/auth.yml`; each variable below
+is accepted as an alternative to `/login`:
+
+| Provider | API key variable | Built-in endpoint |
+|----------|------------------|-------------------|
 | `openai` | `OPENAI_API_KEY` | `https://api.openai.com/v1` |
-| `anthropic` | `ANTHROPIC_API_KEY` | `https://api.anthropic.com` (or SenseNova relay) |
-| `azure` | `AZURE_OPENAI_API_KEY` | User-configured Azure OpenAI |
-| `sensenova` | `SENSENOVA_API_KEY` | `https://token.sensenova.cn/v1` |
-| `agnes` | `AGNES_API_KEY` | `https://apihub.agnes-ai.com/v1` |
+| `anthropic` | `ANTHROPIC_API_KEY` | `https://api.anthropic.com` |
+| `deepseek` | `DEEPSEEK_API_KEY` | `https://api.deepseek.com` |
+| `zhipu` | `ZHIPUAI_API_KEY` | `https://open.bigmodel.cn/api/paas/v4` |
+| `azure` | `AZURE_OPENAI_API_KEY` | none — set `JCC_ENDPOINT` |
+| `agnes` / `sensenova` | `AGNES_API_KEY` / `SENSENOVA_API_KEY` | none — set `JCC_ENDPOINT` |
+
+Endpoints come from [resources/guard/vendor_inferences.yml](resources/guard/vendor_inferences.yml)
+(ADR 0197) — add a provider there, not in code.
+
+Switch provider or model later: `/vendor <provider>`, `/model` (picker), `/model <id>`, `/model info`.
 
 ### Run
 
 ```powershell
-# Non-interactive (single prompt, for scripting)
-jcc --trust -p "Explain this codebase architecture"
-
-# Interactive REPL
-jcc --trust
-
-# TUI full-screen mode (standalone jcctui.exe, Terminal.Gui v2)
-jcctui --trust
-
-# Specify model
-jcc --trust -m gpt-4o
-
-# Bypass all permission checks (equivalent to --permission-mode bypass)
-jcc --bypass -p "batch refactor"
-
-# Diagnostic mode
-jcc --debuglog -p "hello"
+jcc --trust                          # TUI (bare `jcc` IS the TUI — ADR 0149, no separate exe)
+jcc --trust -p "Explain this codebase"   # non-interactive, for scripts
+jcc --trust -m gpt-4o                    # pick the model for this run
+jcc --bypass -p "batch refactor"         # skip permission checks (== --permission-mode bypass)
+jcc --debuglog -p "hello"                # wire/step diagnostics
 ```
+
+Environment overrides for scripting (all optional):
+
+| Variable | Effect |
+|----------|--------|
+| `JCC_VENDOR` | Provider for this run (`--vendor`) |
+| `JCC_MODEL_ID` | Model for this run (`-m`) |
+| `JCC_ENDPOINT` | Endpoint — **also bypasses the Hub**, your explicit choice wins |
+| `JCC_ALLOW_DIRECT_FALLBACK` | `1` = call the provider directly instead of via Hub (CI/E2E) |
 
 ---
 
 ## CLI Reference
 
-**Basic:**
+Complete, source-generated listings (regenerate: `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py`):
+
+- [docs/reference/cli-flags.md](docs/reference/cli-flags.md) — all 35 flags, and which short forms `jcc` actually parses
+- [docs/reference/slash-commands.md](docs/reference/slash-commands.md) — all 96 commands by category
+- [docs/reference/env-vars.md](docs/reference/env-vars.md) — all 104 environment variables really read in code
+- [docs/reference/config-files.md](docs/reference/config-files.md) — `~/.jcc` layout, file names, overrides
+
+You only need these flags day to day:
 
 | Flag | Description |
 |------|-------------|
-| `--help` / `-h` | Show help |
-| `--version` / `-v` | Show version |
-| `--prompt <text>` / `-p` | Non-interactive single prompt |
+| `--prompt <text>` / `-p` | One-shot non-interactive prompt |
 | `--model <id>` / `-m` | Model ID or alias |
-| `--vendor <name>` | Switch LLM provider (auto-match settings.yml vendor preset) |
-| `--pipe <name>` | Named pipe communication |
-| `jcctui` | Launch standalone TUI full-screen interface (Terminal.Gui v2) |
-
-**Output:**
-
-| Flag | Description |
-|------|-------------|
-| `--non-interactive` | Force non-interactive mode (read from stdin, write to stdout) |
-| `--json` | Structured JSON output (subcommands and non-interactive mode) |
-| `--format <text\|json\|ndjson>` | Output format (default: text) |
-| `--quiet` / `-q` | Quiet mode (errors only) |
-
-**Permission:**
-
-| Flag | Description |
-|------|-------------|
-| `--trust` | Trust current directory (skip trust prompt) |
-| `--permission-mode <mode>` | Permission mode: `plan` / `auto` / `ask` / `bypass` |
-| `--bypass` | Skip all permission checks (equivalent to `--permission-mode bypass`) |
-| `--no-confirm` | Skip all confirmation prompts |
-| `--yes` / `-y` | Skip all confirmation prompts (equivalent to `--no-confirm`) |
-| `--force` / `-f` | Force execution (skip permission checks and confirmations) |
-| `--allowed-tools <list>` | Tool whitelist (comma-separated, e.g. `Read,Edit,Bash(git:*)`) |
-| `--disallowed-tools <list>` | Tool blacklist (comma-separated) |
-| `--dry-run` | Dry-run mode (show operations without executing) |
-
-**Session:**
-
-| Flag | Description |
-|------|-------------|
 | `--continue` / `-c` | Continue the most recent session |
-| `--resume <id>` / `-r` | Resume a specific session (by session-id or title keyword) |
+| `--resume <id>` / `-r` | Resume a specific session (id or title keyword) |
+| `--permission-mode <mode>` | `plan` / `auto` / `ask` / `bypass` |
+| `--json` | Structured JSON output (subcommands and non-interactive mode) |
+| `--debuglog` / `-d` | Debug logging (equivalent to `JCC_DEBUGLOG=1`) |
+| `--help` / `-h` | Show help |
 
-**Prompt:**
-
-| Flag | Description |
-|------|-------------|
-| `--system-prompt <text>` | Replace system prompt (overrides default) |
-| `--append-system-prompt <text>` | Append to system prompt (does not override) |
-
-**Diagnostics:**
-
-| Flag | Description |
-|------|-------------|
-| `--debuglog` / `-d` | Enable debug logging (equivalent to `JCC_DEBUGLOG=1`) |
-| `--await <seconds>` | Non-interactive timeout auto-close (returns 1234 on timeout) |
-| `--force-interactive` | Force interactive mode even if stdin is redirected (for E2E tests) |
+Automation extras: `--yes` / `-y` and `--no-confirm` skip confirmations, `--allowed-tools` / `--disallowed-tools`
+scope the toolset, `--dry-run` shows operations without executing, `--force` skips permission checks
+(**no `-f` short form** — the parser does not register one).
 
 ### Slash Commands
 
-**Session & Chat:**
-
 | Command | Description |
 |---------|-------------|
-| `/help` | List all commands |
+| `/help` | List commands |
+| `/model <name>` | Switch model |
+| `/login <provider>` | Store the API key in `~/.jcc/auth.yml` (the Hub reads the same file) |
+| `/status` | Version, model, account, API status |
 | `/clear` | Clear chat history (aliases: `reset`, `new`, `cls`) |
-| `/compact` | Compact context toGPT to save tokens (alias: `comp`) |
-| `/rewind` | Restore code/conversation to previous state (alias: `checkpoint`) |
-| `/fork` | Create a conversation branch (alias: `branch`) |
+| `/compact` | Compact context to save tokens (alias: `comp`) |
 | `/resume` | Resume a previous session (alias: `continue`) |
+| `/rewind` | Restore code/conversation to a previous state (alias: `checkpoint`) |
+| `/plan` | Plan mode management |
+| `/doctor` | Diagnose environment (alias: `dr`) |
 | `/exit` | Exit (alias: `x`) |
 
-**Models & Providers:**
-
-| Command | Description |
-|---------|-------------|
-| `/model <name>` | Switch model (e.g., `/model flash`, `/model pro`) |
-| `/vendor <name>` | Switch LLM provider (`openai` / `anthropic` / `deepseek` / …) |
-| `/sampling` | Set temperature / max tokens |
-| `/effort` | Adjust reasoning effort (`low` / `medium` / `high` / `max` / `auto`) |
-
-**Agents & Reasoning:**
-
-| Command | Description |
-|---------|-------------|
-| `/goal` | Goal autonomous loop engine (Outcome + Verification + Constraints) |
-| `/falv` | Structured reasoning (three-branch + evidence chain + dual budget) |
-| `/plan` | Plan mode management |
-| `/agents` | View and manage agents |
-| `/tasks` | List and manage background tasks |
-
-**Tools & Config:**
-
-| Command | Description |
-|---------|-------------|
-| `/mcp` | Manage MCP servers |
-| `/config` | Manage configuration settings |
-| `/permissions` | Manage permission rules |
-| `/tools` | List available tools |
-| `/init` | AI-driven project config initialization |
-| `/doctor` | Diagnose environment (alias: `dr`) |
-
-**Info:**
-
-| Command | Description |
-|---------|-------------|
-| `/status` | Show version, model, account, API status |
-| `/cost` | Show usage cost statistics |
-| `/stats` | Show session statistics |
-| `/context` | Show context statistics |
-
-> Run `/help` in JoinCode for the complete list of 80+ commands.
+> 96 slash commands registered (`/help` lists the 82 user-facing ones; 14 are hidden aliases/diagnostics).
 
 ---
 
@@ -302,31 +239,40 @@ jcc --debuglog -p "hello"
 
 ## Architecture
 
-> ✅ **Architecture migration complete** — [ADR 0103](docs/implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md) restructured from numeric prefixes (`00_generators/`~`09_app_*`) to semantic grouping (`build/ gen/ lib/ llm/ kit/ server/ app/ test/ tool/`) with flat internals (eliminating `src/`+`tests/` double layer). See [docs/proposed/design/DSG004-flatten-restructure-plan.md). Paths below reflect the new semantic structure.
+> ✅ **Architecture migration complete** — [ADR 0103](docs/implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md) dropped the numeric prefixes (`00_generators/`~`09_app_*`) and the `src/`+`tests/` double layer; [ADR 0137](docs/implemented/adr/data_core_selection/0137-colocation-module-isolation.md) then colocated each domain's code and tests under `modules/<domain>/`. See [DSG004](docs/proposed/design/DSG004-flatten-restructure-plan.md) for the flatten plan. Paths below reflect the current structure.
 
-JoinCode uses a **seven-layer solution isolation** architecture with strict
-dependency ordering:
+JoinCode is organised as **16 functional domains colocated under `modules/`**
+(ADR 0137); the old `gen/ lib/ kit/ server/ app/` names from
+[ADR 0103](docs/implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md)
+survive only as *solution folders* inside `build/sln/*.slnx`, not as directories:
 
 ```
-① Generators      →  gen/*/ (source generators, netstandard2.0)
-② Foundation      →  lib/*/ (abstractions, async lock, plugins, transport contracts)
-③ Infrastructure  →  lib/*/ (infrastructure, transport impl)
-④ Core            →  kit/*/ (ai, execution, safety, search)
-⑤ Services        →  server/*/ + llm/*/ (MCP, vision, bridge, dream, eyes, …)
-⑥ Composition     →  kit/*/ (composition, clock, pipelines)
-⑦ App             →  app/*/ (JoinCode CLI, TUI, GUI, Sdk) + test/
+modules/abstractions/    契约与基元（primitives / interfaces / models / configuration …）
+modules/guard/           配置、权限、安全、钩子
+modules/cognition/       工具执行（hands / brain 上下文 / prompts）
+modules/llm/             模型协议与查询服务
+modules/composition/     命令装配（slash 命令、流水线）
+modules/services/        独立进程与外部服务（hub / mcp / bridge / dream / eyes）
+modules/apps/            宿主（cli / engine app / native_tui_host）
+modules/tools/ modules/async_primitives/ modules/collections/ modules/perception/ …
+test/unit|mock|integration|aot|benchmarks/  跨域测试
+native_tui/ native_gui/  UI 宿主（不在 JoinCode.slnx 内）
+resources/               运行期唯一真相 YAML（composition 服务表、供应商预设）
 ```
+
+Dependency direction is enforced by the analyzers and by
+`non_deliverables_tools/architecture/ArchitectureGate.ps1`, not by folder depth.
 
 ### Key Design Decisions
 
 | Decision | ADR |
 |----------|-----|
-| Seven-layer slnx isolation | 0001 |
+| 16 domains colocated, code next to tests | [0137](docs/implemented/adr/data_core_selection/0137-colocation-module-isolation.md) |
 | NativeAOT, no Microsoft AI packages | [0002](docs/implemented/adr/architecture/0002-nativeaot-no-microsoft-ai-packages.md) |
 | Rebase over merge | [0003](docs/implemented/adr/interaction/0003-rebase-over-merge.md) |
 | Config over code for modalities | [0004](docs/implemented/adr/architecture/0004-config-over-code-modalities.md) |
 | File-driven UI | [0005](docs/implemented/adr/architecture/0005-file-driven-ui.md) |
-| TDD double-layer | [0006](docs/archived/adr/architecture/0006-tdd-double-layer.md) |
+| Tests guard key points only | [0194](docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md) |
 | Progressive development | [0007](docs/implemented/adr/architecture/0007-progressive-development.md) |
 | Archive to `.xxx/`, never delete | [0008](docs/implemented/adr/architecture/0008-archive-to-xxx-not-delete.md) |
 | Defense-in-depth L1–L10 | [0036](docs/implemented/adr/platform_transport/0036-defense-in-depth-l1-l10.md) |
@@ -369,16 +315,14 @@ See [docs/README.md](docs/README.md) for the full ADR index.
 
 Test projects across 7 solution layers + cross-layer test center:
 
-| Layer | Location |
-|-------|----------|
-| ① Generators | `generators/*/tests/` |
-| ② Foundation | `foundation/*/tests/Unit/` |
-| ③ Infrastructure | `tests/Unit/Infra.Tests/*/` |
-| ④ Core | `core/*/tests/` |
-| ⑤ Services | `services/*/tests/Unit/` |
-| ⑥ Composition | `composition/*/tests/Unit/` |
-| ⑦ App | `tests/Unit/Host.Tests/`, `tools/*/tests/` |
-| Cross-layer | `tests/Unit/*.Tests/`, `tests/Integration/`, `tests/MockServers/` |
+| Kind | Location |
+|------|----------|
+| Domain-local (ADR 0137 colocation) | `modules/<domain>/*_tests/` — e.g. `modules/cognition/brain_context_tests/` |
+| Cross-layer unit | `test/unit/` — `abs.*.tests`, `host.tests`, `infra.tests`, `mcp.tests`, … |
+| Integration | `test/integration/` |
+| Mock-server E2E | `test/mock/` (fixture git repos only — real agents spawn branches in the main repo) |
+| AOT / benchmarks | `test/aot/`, `test/benchmarks/` |
+| Domain docs | `modules/<domain>/docs/` |
 
 ### CI Pipeline
 
@@ -387,10 +331,11 @@ CI is split into reusable workflows under `.github/workflows/` (PR → `main`):
 | Workflow | Description |
 |----------|-------------|
 | `ci.yml` | Main entry — calls sub-workflows |
-| `ci-build.yml` | 7-layer ordered build + component tests + satellite projects |
+| `ci-build.yml` | Affected-component detection + source-only build of `build/sln/JoinCode.Pack.slnx` (tests excluded by design) + component packages |
 | `ci-unit-tests.yml` | Each csproj = 1 independent matrix job, `--filter "Category!=Integration&Category!=Benchmark"` |
-| `ci-integration.yml` | `Integration.Tests` + App.slnx filter groups |
+| `ci-integration.yml` | `test/integration/integration.tests` + `test/mock/mock_server.e2e.tests` |
 | `ci-e2e.yml` | MockServer.E2E.Tests + Sync.Integration.Tests + CodeIndex.E2E.Tests + smoke tests |
+| `ci-architecture.yml` | Architecture gate + generated `docs/reference/` check + full-solution compile when contracts change |
 | `mutation-testing.yml` | Stryker.NET, scheduled daily |
 
 ---
@@ -399,43 +344,59 @@ CI is split into reusable workflows under `.github/workflows/` (PR → `main`):
 
 ### Provider Configuration
 
-Provider settings are stored in `~/.jcc/settings.yml` (YAML is the user-facing
-config format; a legacy `settings.json` is migrated on first read and kept).
-The file ships with
-51 model entries across 6 providers (50 unique models after cross-provider
-deduplication).
+You do not hand-edit config. `/login <provider>` writes the key, then jcc fetches that provider's model
+list. Where things live (ADR 0176 tree layout, full table in
+[docs/reference/config-files.md](docs/reference/config-files.md)):
 
-Switch models interactively with `/model <alias>`:
+```text
+~/.jcc/
+├── settings.yml                      # active profile + global switches
+├── auth.yml                          # API keys written by /login — the Hub reads the same file
+└── providers_llm/<provider>/
+    ├── config.yml                    # protocol / endpoint / model / apiKeyEnvVar
+    └── models.yml                    # model list written back after a successful fetch
+```
+
+Built-in presets (protocol, key env var, endpoint) come from
+`resources/guard/vendor_inferences.yml` per [ADR 0197](docs/implemented/adr/architecture/0197-builtin-vendor-presets-with-settings-override.md) —
+`openai` / `anthropic` / `deepseek` / `zhipu` ship with endpoints; `azure` / `agnes` / `sensenova`
+require you to set an endpoint. A fresh install carries **no model list**; models appear after `/login`
+when the provider's `/models` endpoint answers.
+
+Pick a model interactively with `/model` (no argument = list) or by id:
 
 ```
-/model flash      # DeepSeek deepseek-v4-flash
-/model pro        # DeepSeek deepseek-v4-pro
-/model 4o         # OpenAI gpt-4o
-/model opus5      # Anthropic claude-opus-5-20250815
-/model 5.6        # OpenAI gpt-5.6-sol
+/model                      # list what this provider offers
+/model <model-id>           # switch to one of the listed ids
 ```
+
+`/status` shows the provider, model and API connectivity currently in use.
 
 ### Project-Level Configuration
 
-Create `.env/api.json` in the project root for team-shared defaults:
+Team defaults go in the project's own config tree, not an env file:
 
-```json
-{
-  "env": {
-    "DEEPSEEK_API_KEY": "sk-your-key",
-    "JCC_VENDOR": "deepseek",
-    "JCC_MODEL_ID": "deepseek-v4-flash"
-  }
-}
-```
+| File | Scope | Loader |
+|------|-------|--------|
+| `<repo>/.jcc/settings.yml` | shared project settings (committed) | `SettingsLoader.LoadProjectSettingsAsync` |
+| `<repo>/.jcc/settings.local.yml` | personal overrides (gitignore this) | `SettingsLoader.LoadLocalSettingsAsync` |
+| `--settings <file\|inline json>` | per-invocation, higher than the two above | `SettingsLoader.LoadFlagSettingsAsync` |
+| `managed/managed-settings.yml` | policy, wins over everything | `RemoteManagedSettingsService` |
+
+Layer order (low → high): user → project → local → flag → policy → env var → provider env var
+(`ConfigLoader.cs:42`). `.env/api.json` is **not** read — an earlier version of this README claimed it was.
 
 ### API Key Priority
 
-From low to high:
+Resolution is per provider, from low to high (`AgentHubServer.ResolveApiKey` / `ResolveApiKeyForEntry`):
 
-1. `~/.jcc/auth.yml` `deepseek` field
-2. `DEEPSEEK_API_KEY` environment variable (highest priority)
-3. Fallback: `OPENAI_API_KEY` environment variable
+1. `~/.jcc/auth.yml` entry for that provider — written by `/login <provider>`
+2. The provider's own env var (`DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, …) — name comes from
+   `resources/guard/vendor_inferences.yml` (`api_key_env_var`) or your `config.yml` `apiKeyEnvVar`
+3. `profile.apiKeyEnvVar` override when you set a custom variable name
+
+There is **no cross-provider fallback** — a missing DeepSeek key is never satisfied by `OPENAI_API_KEY`.
+The Hub and the CLI read the same `auth.yml`, so one `/login` covers both (TASK185 A8).
 
 ---
 
@@ -443,9 +404,11 @@ From low to high:
 
 | Document | Description |
 |----------|-------------|
-| Available Models | 51 models across 6 providers (aliases, context length, notes) |
+| [Slash commands](docs/reference/slash-commands.md) | All 96 commands with arguments, aliases, hidden flags (generated) |
+| [CLI flags](docs/reference/cli-flags.md) | All 35 flags and the tokens `jcc` actually parses (generated) |
+| [Environment variables](docs/reference/env-vars.md) | All 104 variables read in code (generated) |
+| [Config files](docs/reference/config-files.md) | `~/.jcc` layout, file names, per-slot env overrides (generated) |
 | [Technical Details](docs/implemented/design/DSG002-technical-details.md) | Fault tolerance / prefix caching / loop intervention / parallel load / serial build |
-| Small Model Strategy | Engineering strategies for small model scenarios (synonyms / prohibitions / counterexamples / match) |
 | [Architecture Index](docs/implemented/design/DSG001-architecture-index.md) | Component dependency graph / detail table / internal structure / middleware pipelines / build commands |
 | [Architecture Decision Records](docs/README.md) | ADRs: *why* choice A over B |
 
@@ -458,7 +421,7 @@ development setup, coding conventions, and the PR workflow.
 
 Key points:
 
-- Follow the [seven-layer build order](.github/CONTRIBUTING.md#architecture-overview)
+- Build the affected project only; use `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed` for the fast path
 - Use [Conventional Commits](https://www.conventionalcommits.org/) format
 - `TreatWarningsAsErrors` is enabled — zero warnings allowed
 - Write ADRs for architecturally significant decisions
@@ -467,12 +430,19 @@ Key points:
 ### Testing
 
 ```powershell
-# All tests except integration
-dotnet test App.slnx -c Release /p:SkipLocalPack=true --filter "Category!=Integration"
+# Full repo build (cross-domain contract changes must use this, not a single csproj)
+pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1
 
-# Single component
-dotnet test tests/Unit/Hands.Tests/Hands.Tests.csproj -c Debug --filter "Category!=Integration"
+# Single component test (fast loop, verified)
+dotnet test test/unit/host.tests/Host.Tests.csproj --filter "FullyQualifiedName~SdkModelSwitchApplier"
+
+# Gate scripts
+python non_deliverables_tools/scripts/Verify-SlashCommandPolicies.py
+python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py --check
 ```
+
+CI shard topology lives in `.github/workflows/ci-*.yml`; test placement rules are in
+[ADR 0194](docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md).
 
 ---
 

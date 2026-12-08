@@ -85,24 +85,29 @@ public sealed class LoginCommandTest {
     }
 
     /// <summary>
-    /// Hub 模式下注册表按设计为空（ProviderDefinitionRegistry.CreateEmpty），
-    /// /login 不该报"不支持的提供商 + 空列表"，而应给出可执行指引（真实环境观察）。
+    /// Hub 形态（ADR 0155 默认安装即 Hub 客户端）下 /login 必须照常写 auth.yml ——
+    /// Hub 每次请求按名读同一份凭据，此前空注册表让默认安装根本无法录入密钥（TASK185 真机复现）。
     /// </summary>
     [Fact]
-    public async Task Execute_HubMode_ShowsClearGuidanceInsteadOfEmptySupportedList() {
-        var registry = CreateRegistry(_ => null);
+    public async Task Execute_HubMode_WritesSharedAuthFileInsteadOfRefusing() {
+        var definition = new FakeProviderDefinition();
+        var registry = CreateRegistry(_ => definition, "openai");
+        var fs = TestFileSystem.Current;
         var services = CommandTestHarness.CreateServices(
+            fileSystem: fs,
             configureDi: di => di.AddSingleton(registry.Object),
             workflowConfig: new WorkflowConfig { Provider = new ProviderConfig { Vendor = "hub" } });
-        var context = CommandTestHarness.CreateContext(services, arguments: "");
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "openai",
+            readPassword: _ => "sk-hub-123");
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(
             () => new LoginCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("Hub 模式");
-        output.Should().NotContain("不支持的提供商");
-        output.Should().NotContain("支持的提供商:");
+        output.Should().Contain("OpenAI 登录成功！");
+        output.Should().NotContain("请在 Hub 端配置凭据", "Hub 与 jcc 共用本机 auth.yml，把用户支去服务端配置是死路");
+        fs.FileExists(AuthPath).Should().BeTrue("Hub 模式下凭据同样落 auth.yml");
     }
 
     /// <summary>

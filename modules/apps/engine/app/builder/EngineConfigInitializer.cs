@@ -33,11 +33,11 @@ public static class EngineConfigInitializer {
     private static string BuildDefaultSettingsTemplate(IModelConfigLoader? modelConfigLoader) {
         return """
             # 配置文件用户格式为 YAML（ADR 0176）；以下为可选项示例，取消注释后生效
-            # 当前供应商 — 由 Hub 服务端管理，客户端不需手动配置
-            # provider: test-provider
+            # 供应商与 API Key 不需要在这里配置 —— 在 jcc 里运行 /login <provider> 即可（ADR 0197）
+            # 内置预设供应商见 resources/guard/vendor_inferences.yml；自定义端点用 JCC_ENDPOINT
 
             # 模型 ID，可用 /model 命令切换
-            # model: test-model
+            # model: deepseek-flash
 
             # 推理努力级别: low | medium | high
             # effortLevel: high
@@ -58,11 +58,11 @@ public static class EngineConfigInitializer {
 
     private static string BuildDefaultAuthTemplate() {
         return """
-            # API Key 存储 — 由 Hub 服务端管理，客户端不需手动配置
+            # API Key 存储 — 推荐用 /login <provider> 写入，不必手改本文件
             # 键名为 Provider 名称，值为对应的 API Key
             #
             # 示例:
-            # test-provider: your-api-key
+            # deepseek: your-api-key
             """;
     }
 }

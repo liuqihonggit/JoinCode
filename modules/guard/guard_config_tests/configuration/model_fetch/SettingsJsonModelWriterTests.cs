@@ -3,11 +3,11 @@ namespace Core.Configuration.ModelFetch.Tests;
 /// <summary>
 /// SettingsJsonModelWriter 模型持久化路径测试（修复：模型列表写回 settings.json 内联 vendor 块 —
 /// 违反用户布局"settings.json 只留当前配置"，巨量模型列表膨胀到 29KB+）—
-/// 模型持久化必须落 providers_llm/{vendor}/models.json（VendorModelsFile DTO，TASK054 拆分布局），
+/// 模型持久化必须落 providers_llm/{vendor}/models.yml（VendorModelsFile DTO，TASK054 拆分布局），
 /// settings.json 零触碰（模型更新不涉及 current 指针）。
 /// </summary>
 public class SettingsJsonModelWriterTests {
-    /// <summary>写回落点 — 每个供应商写 providers_llm/{name}/models.json，不写 settings.json。</summary>
+    /// <summary>写回落点 — 每个供应商写 providers_llm/{name}/models.yml，不写 settings.json。</summary>
     [Fact]
     public async Task WriteAsync_WritesVendorModelsSubFiles_NotSettingsJson() {
         var captured = new List<string>();

@@ -67,11 +67,6 @@ public sealed class ChatCommandCodeCoverageTests : CoverageTestBase {
     }
 
     [Fact]
-    public async Task ColorCommand_ShouldShowColorTest() {
-        await RunScriptAsync(ChatCommandConversationScripts.ColorCommand).ConfigureAwait(true);
-    }
-
-    [Fact]
     public async Task VimCommand_ShouldToggleVimMode() {
         await RunScriptAsync(ChatCommandConversationScripts.VimCommand).ConfigureAwait(true);
     }

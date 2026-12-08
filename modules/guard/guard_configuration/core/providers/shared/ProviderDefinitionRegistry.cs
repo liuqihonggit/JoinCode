@@ -2,9 +2,9 @@
 namespace Core.Configuration.Providers;
 
 /// <summary>
-/// 供应商定义注册表 — 从 settings.json 的 vendor 节点构建，配置大于内置
-/// 按 protocol 字段分派：openai-compatible → OpenAiCompatibleProviderDefinition，anthropic → AnthropicProviderDefinition
-/// Azure 始终保留（OAuth + 复合认证特殊逻辑）
+/// 供应商定义注册表 — 内置预设打底（resources/guard/vendor_inferences.yml）+ settings.yml 的 vendor 节点按名覆盖（ADR 0197）
+/// 按 protocol 字段分派：openai-compatible → OpenAiCompatibleProviderDefinition，anthropic → AnthropicCompatibleProviderDefinition
+/// Azure 走专属定义（OAuth + 复合认证特殊逻辑，endpoint 必须来自 AZURE_OPENAI_ENDPOINT，无内置值）
 /// </summary>
 public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
     private volatile FrozenDictionary<string, IProviderDefinition> _definitions = new Dictionary<string, IProviderDefinition>(0, StringComparer.OrdinalIgnoreCase).ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
@@ -16,7 +16,7 @@ public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
     private ProviderDefinitionRegistry() { }
 
     /// <summary>
-    /// 异步创建供应商定义注册表 — 从 settings.json 的 vendor 节点构建，并始终保留 Azure 供应商
+    /// 异步创建供应商定义注册表 — 内置预设打底，settings.yml 的 vendor 节点覆盖
     /// <para>异步路径：await 完成初始化后再返回，消除 .GetAwaiter().GetResult() 阻塞（死锁风险）。</para>
     /// </summary>
     public static async Task<ProviderDefinitionRegistry> CreateAsync(IModelConfigLoader modelConfigLoader, IFileSystem? fs = null, ILogger? logger = null) {
@@ -35,15 +35,58 @@ public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
     }
 
     /// <summary>
-    /// 创建空注册表 — Hub 模式下客户端不需要供应商定义，避免读取 settings.json vendor 节点
+    /// 创建空注册表 — 仅用于确实不需要任何供应商元数据的场景
     /// </summary>
     public static ProviderDefinitionRegistry CreateEmpty() => new();
 
+    /// <summary>
+    /// 仅内置预设的注册表（ADR 0197 的 vendor_inferences.yml）— 不读 settings.yml 的 vendor 节点。
+    /// <para>Hub 模式下客户端不装配供应商（ADR 0155 的启动开销考量），但 /login /vendor 仍需协议、
+    /// API Key 环境变量名与预设端点这些元数据；凭据落在 auth.yml，Hub 按请求读同一份文件。</para>
+    /// </summary>
+    public static ProviderDefinitionRegistry CreateBuiltInOnly(IModelConfigLoader modelConfigLoader, ILogger? logger = null) {
+        var dict = new Dictionary<string, IProviderDefinition>(StringComparer.OrdinalIgnoreCase);
+        ApplyBuiltInPresets(dict, modelConfigLoader, logger);
+
+        var registry = new ProviderDefinitionRegistry();
+        registry._definitions = dict.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+        return registry;
+    }
+
     private async Task InitializeAsync(IModelConfigLoader modelConfigLoader, IFileSystem? fs, ILogger? logger) {
         var dict = new Dictionary<string, IProviderDefinition>(StringComparer.OrdinalIgnoreCase);
+        ApplyBuiltInPresets(dict, modelConfigLoader, logger);
         await ApplyVendorFromSettingsAsync(dict, modelConfigLoader, fs, logger).ConfigureAwait(false);
         _definitions = dict.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// 内置供应商预设打底（ADR 0197）— 唯一数据源是 resources/guard/vendor_inferences.yml，
+    /// 新增供应商只改 yml 不改代码；settings.yml 的 vendor 节点随后按名覆盖，用户配置仍然赢。
+    /// </summary>
+    private static void ApplyBuiltInPresets(Dictionary<string, IProviderDefinition> dict, IModelConfigLoader modelConfigLoader, ILogger? logger) {
+        foreach (var (vendorName, inference) in VendorInferencesData.Default.VendorInferences)
+            dict[vendorName] = CreateDefinition(modelConfigLoader, inference.Protocol, vendorName, inference.ApiKeyEnvVar, anthropicBeta: null, inference.DefaultEndpoint);
+
+        logger?.LogDebug("PDR built-in presets registered: {Vendors}", string.Join(", ", dict.Keys));
+    }
+
+    /// <summary>
+    /// 按协议分派供应商定义 — 内置预设与 settings.yml 覆盖共用同一构造口径，避免两处 switch 漂移。
+    /// </summary>
+    private static IProviderDefinition CreateDefinition(
+        IModelConfigLoader modelConfigLoader,
+        ProtocolKind protocol,
+        string vendorName,
+        string? apiKeyEnvVar,
+        string? anthropicBeta,
+        string? defaultEndpoint)
+        => protocol switch {
+            ProtocolKind.Anthropic => new AnthropicCompatibleProviderDefinition(modelConfigLoader, vendorName, apiKeyEnvVar, anthropicBeta, defaultEndpoint),
+            ProtocolKind.Azure => new AzureProviderDefinition(modelConfigLoader),
+            ProtocolKind.Jev => new JevProviderDefinition(modelConfigLoader, vendorName, apiKeyEnvVar),
+            _ => new OpenAiCompatibleProviderDefinition(modelConfigLoader, vendorName, apiKeyEnvVar, defaultEndpoint),
+        };
 
     /// <summary>
     /// 按名称获取供应商定义 — 未注册返回 null
@@ -82,13 +125,13 @@ public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
             logger).ConfigureAwait(false);
 
         if (node is null) {
-            logger?.LogDebug("PDR FileExists=False → empty registry");
+            logger?.LogDebug("PDR FileExists=False → 仅内置预设");
             return;
         }
 
         var vendorNode = node["vendor"];
         if (vendorNode is null) {
-            logger?.LogDebug("PDR vendorNode is null → empty registry");
+            logger?.LogDebug("PDR vendorNode is null → 仅内置预设");
             return;
         }
 
@@ -98,19 +141,22 @@ public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
                 var profileNode = property.Value;
                 if (profileNode is null) continue;
 
-                var protocol = profileNode["protocol"]?.GetValue<string>() ?? ProtocolKindEnumConstants.OpenAiCompatible;
-                var apiKeyEnvVar = profileNode["apiKeyEnvVar"]?.GetValue<string>();
+                // settings.yml 的 vendor 节点按「字段」覆盖内置预设（ADR 0197），不是整条替换：
+                // 曾经这里丢掉用户写的 endpoint、并把缺省 protocol 强行填成 openai-compatible，
+                // 结果 openai/anthropic/deepseek 等预设端点在注册表里被抹成 null（Hub 目录实测只剩 1 个供应商）。
+                var preset = dict.TryGetValue(vendorName, out var existing) ? existing : null;
+                var protocolValue = profileNode["protocol"]?.GetValue<string>();
+                var protocol = protocolValue is null
+                    ? preset?.Protocol ?? ProtocolKind.OpenAiCompatible
+                    // 用户配置的 protocol 值非法时退回内置预设（再退回 OpenAI 兼容），不因为一个拼写错误丢掉整条 vendor
+                    : ProtocolKindExtensions.FromValue(protocolValue) ?? preset?.Protocol ?? ProtocolKind.OpenAiCompatible;
+                var apiKeyEnvVar = profileNode["apiKeyEnvVar"]?.GetValue<string>() ?? preset?.ApiKeyEnvironmentVariable;
                 var anthropicBeta = profileNode["anthropicBeta"]?.GetValue<string>();
+                var endpoint = profileNode["endpoint"]?.GetValue<string>();
 
-                dict[vendorName] = protocol switch {
-                    var p when string.Equals(p, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase)
-                        => (IProviderDefinition)new AnthropicCompatibleProviderDefinition(modelConfigLoader, vendorName, apiKeyEnvVar, anthropicBeta),
-                    var p when string.Equals(p, ProtocolKindEnumConstants.Azure, StringComparison.OrdinalIgnoreCase)
-                        => new AzureProviderDefinition(modelConfigLoader),
-                    var p when string.Equals(p, ProtocolKindEnumConstants.Jev, StringComparison.OrdinalIgnoreCase)
-                        => new JevProviderDefinition(modelConfigLoader, vendorName, apiKeyEnvVar),
-                    _ => new OpenAiCompatibleProviderDefinition(modelConfigLoader, vendorName, apiKeyEnvVar),
-                };
+                dict[vendorName] = CreateDefinition(
+                    modelConfigLoader, protocol, vendorName, apiKeyEnvVar, anthropicBeta,
+                    string.IsNullOrWhiteSpace(endpoint) ? preset?.DefaultEndpoint : endpoint.Trim());
             }
             logger?.LogDebug("PDR Registered {Count} vendors: {Vendors}", dict.Count, string.Join(", ", dict.Keys));
         } catch (System.Exception ex) {

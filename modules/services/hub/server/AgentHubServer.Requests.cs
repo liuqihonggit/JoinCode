@@ -60,9 +60,7 @@ public sealed partial class AgentHubServer {
 
         var response = new HubConfigDefaultResponse {
             Vendor = vendors,
-            CurrentProfile = currentCatalog.GetProviderNames().Count > 0
-                ? currentCatalog.GetProviderNames()[0]
-                : string.Empty,
+            CurrentProfile = currentCatalog.CurrentProviderName,
         };
 
         await WriteJsonResponseAsync(context.Response, response).ConfigureAwait(false);
@@ -78,15 +76,24 @@ public sealed partial class AgentHubServer {
 
         var providerName = ResolveProvider(requestBody);
         if (string.IsNullOrEmpty(providerName) || !_catalog.TryGet(providerName, out var entry)) {
+            var known = string.Join(", ", _catalog.GetProviderNames());
+            var model = ExtractModel(requestBody);
             context.Response.StatusCode = 400;
-            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = $"Provider '{providerName}' not found" }).ConfigureAwait(false);
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+                Error = string.IsNullOrEmpty(model)
+                    ? $"请求未指定模型，且 Hub 侧有多个供应商（{known}）无法判定 —— 请在 jcc 里运行 /model 选择模型"
+                    : $"模型 '{model}' 不属于任何已配置供应商（{known}）—— 请在 jcc 里运行 /model 重新选择",
+            }).ConfigureAwait(false);
             return;
         }
 
         var apiKey = ResolveApiKeyForEntry(entry);
         if (string.IsNullOrEmpty(apiKey)) {
             context.Response.StatusCode = 401;
-            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = $"Provider '{providerName}' API Key 未配置" }).ConfigureAwait(false);
+            // 客户端原样转发这句，所以可执行指引要写在这里：jcc 里 /login 写的就是 Hub 读的同一份 auth.yml。
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+                Error = $"Provider '{providerName}' API Key 未配置 —— 在 jcc 里运行 /login {providerName}（凭据写入 {AppDataConstants.Paths.AuthFilePath}，Hub 即时生效）",
+            }).ConfigureAwait(false);
             return;
         }
 
@@ -149,8 +156,9 @@ public sealed partial class AgentHubServer {
     private string ResolveProvider(string requestBody) {
         var model = ExtractModel(requestBody);
         var currentCatalog = _catalog;
+        var providerNames = currentCatalog.GetProviderNames();
 
-        foreach (var name in currentCatalog.GetProviderNames()) {
+        foreach (var name in providerNames) {
             var entry = currentCatalog[name];
             if (entry.Models.Any(m => string.Equals(m.Id, model, StringComparison.OrdinalIgnoreCase)))
                 return name;
@@ -158,7 +166,9 @@ public sealed partial class AgentHubServer {
                 return name;
         }
 
-        return currentCatalog.GetProviderNames().Count > 0 ? currentCatalog.GetProviderNames()[0] : string.Empty;
+        // 只有一个供应商时兜底它（无歧义）；多供应商下再兜 catalog[0] 会把请求悄悄发给
+        // 用户从没选过的供应商，报出来的 401 也跟着指错地方（TASK185 真机：--vendor deepseek 却报 sensenova 未配置）。
+        return providerNames.Count == 1 ? providerNames[0] : string.Empty;
     }
 
     private static string ExtractModel(string requestBody) {

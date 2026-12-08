@@ -171,6 +171,6 @@ public sealed class ForkCommandTest {
         var cmd = new ForkCommand();
         cmd.Name.Should().Be("fork");
         cmd.Usage.Should().StartWith("/fork");
-        cmd.Aliases.Should().Contain("branch", "branch 为 /fork 的别名");
+        cmd.Aliases.Should().BeEmpty("/branch 是已下线的死命令，不再作为别名兜住 /fork 的分支语义");
     }
 }

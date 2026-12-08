@@ -246,6 +246,27 @@ public class DeepSeekProviderDefinitionTests : IDisposable {
         }
     }
 
+    /// <summary>
+    /// 显式声明了 apiKeyEnvVar 的供应商禁止跨供应商回退 —— 曾经的实现会在 DEEPSEEK_API_KEY 缺失时
+    /// 返回 OPENAI_API_KEY，请求被盖上 OpenAI 的密钥发给 DeepSeek，401 把排查方向指错供应商。
+    /// </summary>
+    [Fact]
+    public void DeepSeek_ResolveApiKeyFromEnv_WithOnlyOpenAiKey_ShouldNotFallBack() {
+        var oldDeepSeekKey = Environment.GetEnvironmentVariable("DEEPSEEK_API_KEY");
+        var oldOpenAiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+        try {
+            Environment.SetEnvironmentVariable("DEEPSEEK_API_KEY", null);
+            Environment.SetEnvironmentVariable("OPENAI_API_KEY", "sk-openai-should-not-leak");
+
+            var apiKey = _definition.ResolveApiKeyFromEnv();
+
+            apiKey.Should().BeNull("OPENAI_API_KEY 不是 deepseek 的凭据，回退即静默错发");
+        } finally {
+            Environment.SetEnvironmentVariable("DEEPSEEK_API_KEY", oldDeepSeekKey);
+            Environment.SetEnvironmentVariable("OPENAI_API_KEY", oldOpenAiKey);
+        }
+    }
+
     #endregion
 
     #region 配置有效性验证

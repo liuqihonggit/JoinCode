@@ -447,30 +447,6 @@ public static partial class ChatCommandConversationScripts {
     };
 
     /// <summary>
-    /// /branch 命令 — 列出/创建/切换/删除对话分支
-    /// </summary>
-    public static ConversationScript BranchCommand => new() {
-        Name = "/branch 命令",
-        Turns =
-        [
-            new ConversationTurn
-            {
-                UserInput = "/branch list",
-                AiResponse = new MockResponseScript
-                {
-                    Type = MockResponseType.TextOnly,
-                    TextResponse = "=== 对话分支 ==="
-                },
-                Asserts =
-                [
-                    new OutputAssert { Type = AssertType.HasAssistantResponse, Expected = "", Description = "/branch应有回复" },
-                    new OutputAssert { Type = AssertType.NoErrors, Expected = "", Description = "不应有错误" },
-                ]
-            }
-        ]
-    };
-
-    /// <summary>
     /// /rename 命令 — 重命名当前会话
     /// </summary>
     public static ConversationScript RenameCommand => new() {
@@ -512,29 +488,6 @@ public static partial class ChatCommandConversationScripts {
                 Asserts =
                 [
                     new OutputAssert { Type = AssertType.HasAssistantResponse, Expected = "", Description = "/brief应有回复" },
-                    new OutputAssert { Type = AssertType.NoErrors, Expected = "", Description = "不应有错误" },
-                ]
-            }
-        ]
-    };
-
-    /// <summary>
-    /// /quit 命令 — NonInteractive 模式下直接退出（交互模式会终止进程）
-    /// </summary>
-    public static ConversationScript QuitCommand => new() {
-        Name = "/quit 命令",
-        Turns =
-        [
-            new ConversationTurn
-            {
-                UserInput = "/quit",
-                AiResponse = new MockResponseScript
-                {
-                    Type = MockResponseType.TextOnly,
-                    TextResponse = ""
-                },
-                Asserts =
-                [
                     new OutputAssert { Type = AssertType.NoErrors, Expected = "", Description = "不应有错误" },
                 ]
             }
@@ -887,30 +840,6 @@ public static partial class ChatCommandConversationScripts {
                 [
                     new OutputAssert { Type = AssertType.HasAssistantResponse, Expected = "", Description = "/theme应有回复" },
                     new OutputAssert { Type = AssertType.NoErrors, Expected = "", Description = "不应有错误" },
-                ]
-            }
-        ]
-    };
-
-    /// <summary>
-    /// /color 命令 — 颜色测试
-    /// </summary>
-    public static ConversationScript ColorCommand => new() {
-        Name = "/color 命令",
-        Turns =
-        [
-            new ConversationTurn
-            {
-                UserInput = "/color test",
-                AiResponse = new MockResponseScript
-                {
-                    Type = MockResponseType.TextOnly,
-                    TextResponse = "颜色测试面板"
-                },
-                Asserts =
-                [
-                    // 颜色测试面板含 "红色(错误)" 字样,会触发 NoErrors 误判,改用 ContainsText
-                    new OutputAssert { Type = AssertType.ContainsText, Expected = "颜色测试", Description = "/color test应显示颜色测试面板" },
                 ]
             }
         ]

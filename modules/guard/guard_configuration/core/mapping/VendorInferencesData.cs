@@ -56,11 +56,29 @@ internal sealed class VendorInferencesData {
                     $"vendor_inferences.{vendorScalar.Value}.api_key_env_var '{envVar}' 不是合法的 ProviderEnvVar 枚举值");
             }
 
-            if (!inferences.TryAdd(vendorScalar.Value, new VendorInference(protocol, envVar))) {
+            if (!inferences.TryAdd(vendorScalar.Value, new VendorInference(protocol, envVar, ParseEndpoint(entry, vendorScalar.Value, source)))) {
                 throw SimpleYaml.Fail(source, pair.Key, $"'vendor_inferences' vendor '{vendorScalar.Value}' 重复");
             }
         }
         return new VendorInferencesData(inferences.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// 解析可选的 default_endpoint — 缺省即 null（用户必须自行配置端点）；
+    /// 填了就必须是 http(s) 绝对地址，否则 fail-closed，避免把写错的 URL 静默发到别处。
+    /// </summary>
+    private static string? ParseEndpoint(YamlMappingNode entry, string vendor, string source) {
+        var endpoint = SimpleYaml.TryGetScalar(entry, "default_endpoint");
+        if (string.IsNullOrWhiteSpace(endpoint)) return null;
+
+        var trimmed = endpoint.Trim();
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var parsed)
+            || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps)) {
+            throw SimpleYaml.Fail(source, entry,
+                $"vendor_inferences.{vendor}.default_endpoint '{endpoint}' 不是合法的 http(s) 绝对地址");
+        }
+
+        return trimmed;
     }
 
     private static VendorInferencesData Load() {

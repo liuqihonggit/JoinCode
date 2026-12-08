@@ -11,11 +11,13 @@ namespace JoinCode.Cli.Output;
 public static class CliErrorCatalog {
     // ── 认证类 (AUTH_) ──
 
-    /// <summary>API Key 缺失</summary>
-    public static CliStructuredError AuthApiKeyMissing(string? provider = null) =>
+    /// <summary>API Key 缺失 — 首选 /login；文件路径取自 AppDataConstants，避免提示与真实文件名漂移（auth.yml，非 auth.json）</summary>
+    /// <param name="provider">供应商标识，缺省时提示用占位符</param>
+    /// <param name="envVar">该供应商真实的环境变量名（取自 IProviderDefinition.ApiKeyEnvironmentVariable），缺省时举例 OPENAI_API_KEY</param>
+    public static CliStructuredError AuthApiKeyMissing(string? provider = null, string? envVar = null) =>
         new("AUTH_API_KEY_MISSING",
             $"API Key 缺失{(provider is not null ? $"（供应商: {provider}）" : "")}",
-            "请设置供应商专属环境变量（如 OPENAI_API_KEY）或在 ~/.jcc/auth.json 中配置",
+            $"请运行 /login {provider ?? "<provider>"}，或设置环境变量 {envVar ?? "OPENAI_API_KEY"}，或写入 {AppDataConstants.Paths.AuthFilePath}",
             retryable: false);
 
     /// <summary>API Key 无效或过期</summary>

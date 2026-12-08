@@ -115,6 +115,6 @@ public sealed class ThemeCommandTest {
         var cmd = new ThemeCommand();
         cmd.Name.Should().Be("theme");
         cmd.Usage.Should().StartWith("/theme");
-        cmd.Aliases.Should().BeEmpty();
+        cmd.Aliases.Should().BeEquivalentTo(["color"], "color 为 /theme 的别名（/color 已下线）");
     }
 }

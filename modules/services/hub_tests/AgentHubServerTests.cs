@@ -20,7 +20,9 @@ public class AgentHubServerTests : IAsyncDisposable {
             Current = new CurrentSettings { Profile = "test-provider" }
         };
 
-        var registry = ProviderDefinitionRegistry.Create(new ModelConfigLoader(), null, null);
+        // CreateEmpty 而不是 Create：后者会读开发机真实的 ~/.jcc/settings.yml，目录随个人配置漂移，
+        // 干净机器（CI）会多出内置预设供应商，/health 的 providers 计数就不再是 1。
+        var registry = ProviderDefinitionRegistry.CreateEmpty();
         _server = new AgentHubServer(settings, registry, _port);
         _server.Start();
 
@@ -131,6 +133,43 @@ public class AgentHubServerTests : IAsyncDisposable {
         response.IsSuccessStatusCode.Should().BeTrue();
         var content = await response.Content.ReadAsStringAsync();
         content.Should().Contain("\"providers\":1");
+    }
+
+    /// <summary>
+    /// 全新安装（settings.yml 还没有 vendor 节点）时，目录必须来自 ADR 0197 内置预设而不是空表。
+    /// <para>替代已归档的 default_vendors.json 兜底：那份嵌入资源连 current.profile=sensenova 一起替换用户配置，
+    /// 于是没配过供应商的首次启动会把请求打到 sensenova，报出的 401 指向用户没选过的供应商（TASK185 真机复现）。</para>
+    /// </summary>
+    [Fact]
+    public async Task BuildCatalog_NoUserVendors_UsesBuiltInPresetsWithoutForcingCurrent() {
+        var registry = ProviderDefinitionRegistry.CreateBuiltInOnly(new ModelConfigLoader());
+        await using var server = new AgentHubServer(new SettingsJson(), registry, GetAvailablePort());
+
+        server.Catalog.GetProviderNames().Should().Contain(new[] { "openai", "deepseek" });
+        server.Catalog["openai"].Endpoint.Should().Be("https://api.openai.com/v1");
+        server.Catalog["openai"].Protocol.Should().Be(ProtocolKindEnumConstants.OpenAiCompatible);
+        // 用户没选过任何供应商 → 不擅自激活，交由 /model 或 settings.yml 决定
+        server.Catalog.CurrentProviderName.Should().BeEmpty();
+    }
+
+    /// <summary>用户配置过的供应商与 current.profile 必须原样生效，不被内置预设顶掉。</summary>
+    [Fact]
+    public async Task BuildCatalog_UserVendorsAndCurrentProfile_ArePreserved() {
+        var settings = new SettingsJson {
+            Vendor = new Dictionary<string, ProfileSettings> {
+                ["custom"] = new ProfileSettings {
+                    Provider = "custom",
+                    Endpoint = "http://localhost:9999/v1",
+                    Model = "custom-model"
+                }
+            },
+            Current = new CurrentSettings { Profile = "custom" }
+        };
+        var registry = ProviderDefinitionRegistry.CreateBuiltInOnly(new ModelConfigLoader());
+        await using var server = new AgentHubServer(settings, registry, GetAvailablePort());
+
+        server.Catalog.CurrentProviderName.Should().Be("custom");
+        server.Catalog["custom"].Endpoint.Should().Be("http://localhost:9999/v1");
     }
 
     [Fact]
@@ -268,7 +307,7 @@ public class AgentHubServerTests : IAsyncDisposable {
             Current = new CurrentSettings { Profile = "provider-a" }
         };
 
-        var registry = ProviderDefinitionRegistry.Create(new ModelConfigLoader(), null, null);
+        var registry = ProviderDefinitionRegistry.CreateEmpty();
         _server = new AgentHubServer(settings, registry, _port);
         _server.Start();
         var sw = new SpinWait();
@@ -359,7 +398,7 @@ public class AgentHubServerTests : IAsyncDisposable {
             },
             Current = new CurrentSettings { Profile = "test-provider" }
         };
-        var newRegistry = ProviderDefinitionRegistry.Create(new ModelConfigLoader(), null, null);
+        var newRegistry = ProviderDefinitionRegistry.CreateEmpty();
         if (_server is null) throw new InvalidOperationException("Server not started");
         _server.ApplyReload(newSettings, newRegistry);
 
@@ -395,7 +434,7 @@ public class AgentHubServerTests : IAsyncDisposable {
             },
             Current = new CurrentSettings { Profile = "replacement-provider" }
         };
-        var newRegistry = ProviderDefinitionRegistry.Create(new ModelConfigLoader(), null, null);
+        var newRegistry = ProviderDefinitionRegistry.CreateEmpty();
         if (_server is null) throw new InvalidOperationException("Server not started");
         _server.ApplyReload(newSettings, newRegistry);
 
@@ -437,7 +476,7 @@ public class AgentHubServerTests : IAsyncDisposable {
             },
             Current = new CurrentSettings { Profile = "test-provider" }
         };
-        var newRegistry = ProviderDefinitionRegistry.Create(new ModelConfigLoader(), null, null);
+        var newRegistry = ProviderDefinitionRegistry.CreateEmpty();
         if (_server is null) throw new InvalidOperationException("Server not started");
         _server.ApplyReload(newSettings, newRegistry);
 

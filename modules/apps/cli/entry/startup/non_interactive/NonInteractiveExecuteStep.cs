@@ -25,6 +25,10 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
                 Cli.TerminalHelper.WriteLine($"供应商: {p.Vendor} | 模型: {p.ModelId} | 流式: 是" +
                     (context.Config.CurrentProfile is not null ? $" | 预设: {context.Config.CurrentProfile}" : ""));
                 Cli.TerminalHelper.WriteLine($"  端点: {p.Endpoint ?? "(默认)"} | API Key: {(string.IsNullOrEmpty(p.ApiKey) ? "未配置" : "已配置（未验证）")}");
+                if (string.IsNullOrEmpty(p.ModelId)) {
+                    using (Cli.TerminalHelper.SetColor(ConsoleColor.Yellow))
+                        Cli.TerminalHelper.WriteLine("  提示: 尚未选择模型 — 先运行 /login <供应商> 配置凭据，Hub 拉取模型后自动选择");
+                }
             }
             var prompt = context.NonInteractivePrompt;
             if (string.IsNullOrEmpty(prompt)) {

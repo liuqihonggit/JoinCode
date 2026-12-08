@@ -21,7 +21,9 @@ public sealed class LoginCommand : ChatCommandBase {
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
-        var providerName = args.Length > 0 ? args[0].ToLowerInvariant() : VendorKind.OpenAi.ToValue();
+        var providerName = args.Length > 0
+            ? args[0].ToLowerInvariant()
+            : PickProviderName(context);
         var useOAuth = args.Contains("--oauth") || args.Contains("-o");
 
         var definition = ResolveProviderDefinition(context, providerName);
@@ -94,6 +96,28 @@ public sealed class LoginCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Muted}  Hub 与 jcc 共用 {AppDataConstants.Paths.AuthFilePath}，凭据即时生效{AnsiStyleEnumConstants.Reset}");
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// 裸 <c>/login</c> 先列供应商让用户选序号 — 新手不知道供应商名时无从下手（对齐 opencode /connect）。
+    /// 输入走 <see cref="ChatCommandContext.Prompt"/>（TUI 安全通道）；无 Prompt 回调（脚本/测试）时回落默认 openai。
+    /// </summary>
+    private static string PickProviderName(ChatCommandContext context) {
+        var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
+        var defaultProvider = VendorKind.OpenAi.ToValue();
+        if (registry is null || context.Prompt is null) return defaultProvider;
+
+        var providers = registry.GetRegisteredProviders();
+        if (providers.Length == 0) return defaultProvider;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}可登录的供应商:{AnsiStyleEnumConstants.Reset}");
+        for (var i = 0; i < providers.Length; i++)
+            TerminalHelper.WriteLine($"  {TerminalColors.Muted}{i + 1}.{AnsiStyleEnumConstants.Reset} {providers[i]}");
+
+        var input = context.Prompt($"请输入供应商序号 (1-{providers.Length}，直接回车默认 {defaultProvider}):");
+        if (int.TryParse(input?.Trim(), out var index) && index >= 1 && index <= providers.Length)
+            return providers[index - 1].ToLowerInvariant();
+        return defaultProvider;
     }
 
     private static IProviderDefinition? ResolveProviderDefinition(ChatCommandContext context, string providerName) {

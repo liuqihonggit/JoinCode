@@ -77,7 +77,7 @@
 - [x] C2 新建 `docs/reference/` 全量页（`slash-commands.md` / `cli-flags.md` / `env-vars.md` / `config-files.md`），由 `non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码特性生成，支持 `--check` 做一致性门禁；README 只留常用 8 flag + 11 命令 + 链接
   - 生成口径全部来自源码，**不依赖编译产物**：`[CliOption]` 的「枚举主值（长名）+ 声明短名」规则经与 `CliArgParser.g.cs` 分派表逐条核对，35/35 一致；核对结果写进页首，脚本仍保留 `CliArgParser.g.cs` 交叉校验，规则变了会在页尾列漂移表。
   - 门禁挂在 `.github/workflows/ci-architecture.yml` 的 `gate` job（纯校验、无 artifact、实测 3.1s，符合 §3.2-12 的 30s 预算），不进 `ci-build.yml`。
-  - 产物统一 `newline=chr(10)` 写 LF：仓库 `.gitattributes` 是 `* text=auto`，Linux runner 检出 LF，Windows 检出 CRLF，`--check` 用 `read_text` 归一化比较，两端都绿。
+  - 产物统一 `newline=chr(10)` 写 LF：仓库 `.gitattributes` 对 `*.md` 钉了 `text eol=crlf`（任何平台检出都是 CRLF），`--check` 用 `read_text` 归一化比较，两端都绿。副作用：Windows 工作区被脚本重写后 `git status` 可能报 modified 假象（`git diff` 为空、内容哈希一致），`git restore` 或 `git add` 即消失。
 - [x] C3 修用户可见文案里 `providers_llm/{vendor}/models.json` → `models.yml`（`ModelInfo`、`SdkModelSwitchApplier` ×2 及对应测试断言）——写回器 `SettingsJsonModelWriter` 落的是 `models.yml`，`.json` 只是 `ConfigFileFormat` 的迁移回落路径
 - [x] C4 README 其余与源码分叉的段落一并修正（盘点时按「README 说的 == 代码做的」逐条查证）：
   - 删 `jcctui` 行（`artifacts/bin` 无产物、无 csproj 引用）；

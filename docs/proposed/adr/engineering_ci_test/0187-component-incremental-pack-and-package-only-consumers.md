@@ -385,14 +385,27 @@ reuse 把 build 压到 61s 之后，「26 个 job 抢 20 个并发槽」变成�
 
 实测总墙钟 289s 里，最后一段基本就是「排队 + 一个 shard 的执行」。
 
-两条路，都需要动仓库配置，所以留待决策：
+### 排队问题：实测否掉了「合并测试域」这条路
 
-1. **合并测试域**：11 个 unit 域合成 4 个（每个内部 4 路并发跑多个域的工程，墙钟取最慢域
-   而不是各域之和），build 后 job 数从 26 降到 20 —— 正好填满 20 个槽位，排队归零。
-   代价：**必须同步改分支保护里 7 个必需检查名**（`unit-tests / Unit - gui-core` 等），
-   而 `enforce_admins=true`，改错会让所有 PR 卡在 "Expected"。
-2. **提高并发槽位**：GitHub 计划的并发上限（当前 20）。这条路不改任何 job 结构。
+第一反应是把 11 个 unit 域合成 4 个（每个内部并发跑多个域的工程），让 build 后的 job 数
+从 26 降到 20、正好填满槽位。**实测不成立**，因为测试工程的编译**不能并发**：
 
-试过但不可行的做法：把静态门禁提前到 `detect` 之后跑（它本来不需要 build 产物）——
-reusable workflow 的 check 名前缀来自 caller job id（`unit-tests / ...`），
-一旦移出这个 workflow，名字就变了，分支保护同样失效。**只要动 job 结构就绕不开第 1 条。**
+```
+dotnet build（4 路并发，packed 模式，清空 4 个测试工程的 obj 后）
+→ error MSB4018: GenerateDepsFile.WriteDepsFile
+  [test/unit/testing.common/Testing.Common.csproj]
+```
+
+`Testing.Common` 是多个测试工程共享的 ProjectReference，**它不在 Pack.slnx 里、走源码引用**，
+所以 packed 模式并不会把它换成 nupkg —— 4 个并发进程同时写它的 `deps.json`，文件锁。
+
+于是「合并域」的代价是 build 从「各域并行」变成「各域串行求和」：abstractions-core 的
+6 个工程串行 build 已占 79s，再叠 3 个域就是 150s+，比现在最慢的 126s 还长。
+**减 job 数省下的 59s 排队，会以 40s+ 的编译时间还回去，净亏。**
+
+（`ci-test-shards.sh` 的 `build` 模式注释里本来就写着「仅用于项目之间无共享依赖的场景」，
+只是当时没人把这条约束和「合并测试域」联系起来。现在有具体报错与工程名，不用再试一次。）
+
+所以排队只能靠**提高并发槽位**（GitHub 计划的并发上限，当前 20），这条路不动 job 结构、
+也不动分支保护。若将来要合并域，前置条件是先把 `Testing.Common` 也纳入组件包，
+让它走 nupkg 而不是源码引用 —— 那是一次独立的结构调整。

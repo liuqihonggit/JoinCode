@@ -1,8 +1,7 @@
 # 0134. 分层 CI + NuGet 包解耦 + 增量检测
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
-> 🔗 **关联**: [0081](0081-seven-layer-build-strategy.md)（七层 slnx 架构）、[0026](0026-pr-two-stage-pipeline.md)（PR 两段式验证）
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
+> 🔗 **关联**: 0081（历史文档，已不存在于仓库）（七层 slnx 架构）、[0026](../interaction/0026-pr-two-stage-pipeline.md)（PR 两段式验证）
 
 - 状态：accepted
 - 日期：2026-10-10
@@ -42,7 +41,7 @@ detect → build(串行前置, timeout 15min) → unit-tests(40 job) + integrati
 
 ### 1. 分层 CI（复用七层 slnx）
 
-按 [ADR 0081](0081-seven-layer-build-strategy.md) 的七层架构，每层一个 build job：
+按 ADR 0081（历史文档，已不存在于仓库） 的七层架构，每层一个 build job：
 
 ```
 ① Generators → ② Foundation → ③ Infrastructure → ④ Core → ⑤ Services → ⑥ Composition → ⑦ App

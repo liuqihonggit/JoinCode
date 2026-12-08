@@ -1,14 +1,13 @@
 # 0137. 就近原则功能域隔离架构
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
-> 🔗 **关联**: [0103](0103-folder-restructure-semantic-grouping-flat.md)（扁平化重组）、[0081](0081-seven-layer-build-strategy.md)（七层 slnx）、[0134](0134-layered-ci-nuget-decouple-incremental.md)（分层 CI NuGet 解耦）
-> 📋 **执行计划**: [DSG040](../proposed/design/DSG040-colocation-module-isolation-plan.md)
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
+> 🔗 **关联**: [0103](../architecture/0103-folder-restructure-semantic-grouping-flat.md)（扁平化重组）、0081（历史文档，已不存在于仓库）（七层 slnx）、[0134](../engineering_ci_test/0134-layered-ci-nuget-decouple-incremental.md)（分层 CI NuGet 解耦）
+> 📋 **执行计划**: [DSG040](../../../proposed/design/DSG040-colocation-module-isolation-plan.md)
 
 - 状态：accepted
 - 日期：2026-10-11
 - 决策者：项目架构组
-- 取代：[0001](0001-seven-layer-slnx-isolation.md)（七层 slnx 隔离）、[0081](0081-seven-layer-build-strategy.md)（七层编译策略）
+- 取代：0001（历史文档，已不存在于仓库）（七层 slnx 隔离）、0081（历史文档，已不存在于仓库）（七层编译策略）
 
 ## 背景
 

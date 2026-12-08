@@ -1,6 +1,6 @@
 # DSG049: 运行期 Profile 动态切换
 
-> 📍 **导航**: [docs/](../README.md) › [design/](README.md) | **前置**: [DSG048](DSG048-node-plugin-inheritance-architecture.md)
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 状态: proposed
 > 创建: 2026-11-14
 > 关联: [DSG048](DSG048-node-plugin-inheritance-architecture.md) 阶段5 已知限制2

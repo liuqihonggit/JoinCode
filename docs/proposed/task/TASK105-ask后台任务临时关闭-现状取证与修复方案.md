@@ -7,7 +7,7 @@ updated: 2026-12-06
 
 
 > 状态：**P0 修复已实施（2026-11-23）；通知队列/Goal/AI Judge/待确认收件箱已接线，Phase 2+ 见 DSG053** · 日期 2026-11-22（2026-11-23 收尾更新）
-> 关联：[TASK103 S14](../../implemented/task/TASK103-ReAct循环合并-两套归一.md)（后台回调到达即关闭 ask）、[ADR 0162](../adr/0162-task-scoped-permission-overlay.md)（proposed，任务作用域权限覆盖）
+> 关联：[TASK103 S14](../../implemented/task/TASK103-ReAct循环合并-两套归一.md)（后台回调到达即关闭 ask）、[ADR 0162](../adr/security_concurrency/0162-task-scoped-permission-overlay.md)（proposed，任务作用域权限覆盖）
 > **统一方案**：[DSG053](../design/DSG053-unified-permission-decision-architecture.md)（硬规则 + AI 灰区判定 + 监控升级 + 按需 ask）。本文是 DSG053 Phase 1 的前置取证与最小闭环，Phase 2+ 的 AI Judge / `Autonomous` 以 DSG053 为准；`PendingConfirmationQueue` 已落地并接入执行器，DSH/TUI 前台收件箱与执行后 Supervisor/审计已收尾。
 > 范围：`guard.permission` / `mcp.tool_dispatch` / `llm.agents.*` / `storage.clock.goal` / `native_tui` / `native_gui`
 > 本仓库：`D:\project\w3`（下文行号均指该树，2026-11-22 快照）

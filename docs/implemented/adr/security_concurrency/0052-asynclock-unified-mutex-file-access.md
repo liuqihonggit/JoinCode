@@ -1,7 +1,6 @@
 # 0052. AsyncLock 统一互斥锁 + 文件读写可剥离架构
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > ⚠️ **部分内容已被 [0060](0060-asynclock-sync-trylock-fireandforget-deadlock.md) 取代** — 决策2(LockAsync/Lock API)和决策7(重入检测)已由 0060 更新;决策1/3/4/6 和决策7的LockRegistry诊断层仍有效
 
@@ -267,7 +266,7 @@ public sealed class AsyncLock : IDisposable
 | 本 ADR 描述 | 实际现状（0060 后） | 取代决策 |
 |------------|---------------------|----------|
 | `LockAsync() → ValueTask<AsyncLockGuard>`、`Lock() → AsyncLockGuard` | `TryLock() → IDisposable?`、`TryLockAsync() → ValueTask<IDisposable?>`（超时返回 null） | 0060 决策1 |
-| `CheckReentrancy` + `LockReentrancyException` 抛异常检测同步重入（决策7） | 已移除 `CheckReentrancy`（ThreadId 在 async/await 下因线程池复用不可靠）；改为 `TryLock` 超时返回 null + `TrySetResult` 移到锁外 | 0060 决策1/3，详见 [0059](0059-asynclock-reentrancy-detection.md)（已 superseded） |
+| `CheckReentrancy` + `LockReentrancyException` 抛异常检测同步重入（决策7） | 已移除 `CheckReentrancy`（ThreadId 在 async/await 下因线程池复用不可靠）；改为 `TryLock` 超时返回 null + `TrySetResult` 移到锁外 | 0060 决策1/3，详见 [0059](../../../archived/adr/security_concurrency/0059-asynclock-reentrancy-detection.md)（已 superseded） |
 
 本 ADR 仍有效的部分：决策1（参数兼容构造）、决策3（复用 AsyncFileLock）、决策4（公开属性 SemaphoreSlim 按语义区分）、决策6（锁分类归宿）、决策7 的 LockRegistry 诊断层（DumpAll/后台扫描/死锁检测 wait-for graph DFS）。
 

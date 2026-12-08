@@ -1,6 +1,6 @@
 # ADR 0164：查询中间件由 profile 装配，查询引擎持有固定终点
 
-状态：accepted（2026-11-23。验收记录见 [TASK128](../../../../proposed/task/TASK128-query管道profile生产接线.md)）
+状态：accepted（2026-11-23。验收记录见 [TASK128](../../../proposed/task/TASK128-query管道profile生产接线.md)）
 
 ## 背景
 

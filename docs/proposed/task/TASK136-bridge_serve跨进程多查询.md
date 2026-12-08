@@ -6,7 +6,7 @@ updated: 2026-12-06
 -->
 
 
-> 承接 [ADR 0165](../../proposed/adr/0165-everything-is-background-query-identity.md) 第 80 行裁决：
+> 承接 [ADR 0165](../../implemented/adr/architecture/0165-everything-is-background-query-identity.md) 第 80 行裁决：
 > 「阶段 0 的 bridge_serve 仍保持单活跃回合，只保证 queryId 不丢、能回显；多查询并发的跨进程行为留到阶段 1」。
 > 台账出处：[TASK135](TASK135-B2查询并发缺陷台账.md) 批次 D 的 D2（`- [~]` 已裁决不在缺陷修复轮，另立任务）。
 

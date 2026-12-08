@@ -1,7 +1,6 @@
 # 0083. E2E 测试脚本模式规范
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-08
@@ -11,7 +10,7 @@
 
 Interactive 模式下 `Console.In.ReadLineAsync` 从重定向 stdin 管道读取存在竞争条件，偶发卡死60s超时。单轮命令尤其容易触发。通过将 `Mode` 设计为计算属性，从架构层面消除模式误用。
 
-> ADR: [0021](0021-e2e-script-mode-inferred.md)（Mode 计算属性）
+> ADR: [0021](../component_strategy/0021-e2e-script-mode-inferred.md)（Mode 计算属性）
 
 ## 详细内容
 

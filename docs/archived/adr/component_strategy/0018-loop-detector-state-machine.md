@@ -1,14 +1,13 @@
 # 0018. 循环检测器状态机风格
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
-> ⚠️ **已被 [0038](0038-state-machine-flags-guard.md) 取代** — 显式枚举无法表达状态组合,[Flags] 位标志 + 守卫可降低状态爆炸
+> ⚠️ **已被 [0038](../../../implemented/adr/state_machine_serialization/0038-state-machine-flags-guard.md) 取代** — 显式枚举无法表达状态组合,[Flags] 位标志 + 守卫可降低状态爆炸
 
 - 状态：superseded by 0038
 - 日期：2026-08-29
 - 决策者：项目架构组
-- 取代原因：显式枚举无法表达状态组合，[Flags] 位标志 + 守卫可降低状态爆炸。详见 [0038](docs/implemented/adr/state_machine_serialization/0038-state-machine-flags-guard.md)
+- 取代原因：显式枚举无法表达状态组合，[Flags] 位标志 + 守卫可降低状态爆炸。详见 [0038](../../../implemented/adr/state_machine_serialization/0038-state-machine-flags-guard.md)
 
 ## 背景
 

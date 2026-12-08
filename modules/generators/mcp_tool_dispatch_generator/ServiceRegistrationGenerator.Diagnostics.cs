@@ -17,7 +17,7 @@ public sealed partial class ServiceRegistrationGenerator {
         "DIServiceRegistration",
         DiagnosticSeverity.Error,
         true,
-        "同一服务类型在同一实现上重复注册会导致 DI 容器注册冲突. 编译期检测可在开发阶段立即发现问题. 对齐 ADR 0046.");
+        "同一服务类型在同一实现上重复注册会导致 DI 容器注册冲突. 编译期检测可在开发阶段立即发现问题. 对齐 ADR 0180（YAML 服务装配单一真相）.");
 
     private static readonly DiagnosticDescriptor ManifestAmbiguousInterfaceRule = new(
         "JCC4030",

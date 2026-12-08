@@ -465,7 +465,7 @@ Ctrl+B 是纯视图切换，不 abort、不重跑、不重复计费。`ReplShell
 阶段 1 需与视图切换分层处理。
 
 **阶段 0（查询身份地基，2026-11-24 开工 → 2026-11-25 完成）**：ADR
-[0165](../../proposed/adr/0165-everything-is-background-query-identity.md) 已 accepted。
+[0165](../../implemented/adr/architecture/0165-everything-is-background-query-identity.md) 已 accepted。
 红测试先行（四项目分别在新增 API/属性处编译失败），实现后全绿：
 
 | 测试项目 | 结果 |
@@ -517,7 +517,7 @@ Ctrl+B 是纯视图切换，不 abort、不重跑、不重复计费。`ReplShell
 `NativeTui.Tests` **3202 / 0 失败**。
 
 **阶段 2 第一批（逐 token 落盘，2026-11-25 完成）**：ADR
-[0166](../../proposed/adr/0166-streaming-transcript-persistence.md) accepted。原来 transcript 只在**回合结束后**
+[0166](../../implemented/adr/persistence_actor/0166-streaming-transcript-persistence.md) accepted。原来 transcript 只在**回合结束后**
 按快照差量落盘，按 Esc 打断或进程崩溃 → 本回合已生成正文一个字都不在磁盘上。
 
 - 新增旁路文件 `{sessions}/{sessionId}/streaming.jsonl`（同目录、同 JSONL、同 `TranscriptEntry`，`Type="streaming-partial"`），
@@ -535,7 +535,7 @@ Ctrl+B 是纯视图切换，不 abort、不重跑、不重复计费。`ReplShell
 native_tui / native_gui 三域全 True —— 待 CI 复核。
 
 **阶段 2 第二批（`/clear` 会话代次，2026-11-25 完成）**：ADR
-[0167](../../proposed/adr/0167-session-epoch-query-identity.md) accepted。原来 `/clear` 只清内存消息列表，
+[0167](../../implemented/adr/architecture/0167-session-epoch-query-identity.md) accepted。原来 `/clear` 只清内存消息列表，
 `sessionId` 不变 → 磁盘上没有任何代次区分，产生三个洞：① resume 旧 id 会把 clear 前历史全部读回来；
 ② 在途回合的 `startCount` 与清空后的列表错位，`snapshot.Count <= startCount` 静默 return，本回合一个字都不落盘；
 ③ 旧后台 task 跨代续写。

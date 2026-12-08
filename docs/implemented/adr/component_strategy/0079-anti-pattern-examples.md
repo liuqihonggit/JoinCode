@@ -1,7 +1,6 @@
 # 0079. 反例清单（踩过的坑，禁止再犯）
 
-> 📍 **导航**: [docs/](../../README.md) › [implemented/](../) › [adr/](.)
-> 🔗 **上游索引**: [docs/README.md](../../README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-08
@@ -9,11 +8,11 @@
 
 ## 背景
 
-团队在开发过程中踩过一系列坑，这些反例已部分收编为 ADR（详见 [docs/README.md](../../README.md) 索引）。本文档汇总所有反例，禁止再犯。
+团队在开发过程中踩过一系列坑，这些反例已部分收编为 ADR（详见 [docs/README.md](../../../README.md) 索引）。本文档汇总所有反例，禁止再犯。
 
 ## 详细内容
 
-> 📖 部分反例已收编为 ADR，详见 [docs/README.md](../../README.md) 索引。
+> 📖 部分反例已收编为 ADR，详见 [docs/README.md](../../../README.md) 索引。
 
 ### 反例1：不优先查阅 AGENTS.md 已有文档
 
@@ -59,7 +58,7 @@
 
 ### 反例5：依赖模型 ID 字符串推断模态而非显式注册（配置大于代码）
 
-> ADR: [0004](0004-config-over-code-modalities.md)
+> ADR: [0004](../architecture/0004-config-over-code-modalities.md)
 
 | ❌ 禁止 | ✅ 正确 |
 |---------|---------|

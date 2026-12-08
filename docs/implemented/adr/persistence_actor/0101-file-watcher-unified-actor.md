@@ -1,12 +1,11 @@
 # 0101. 文件监控全面 Actor 化统一
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-12
 - 决策者：项目架构组
-- 关联 ADR：[0074](0074-actor-supervisor-tree.md)、[0086](0086-core-tech-selection-lock-design.md)、[0093](0093-resource-management-exception-style.md)、[0015](0015-config-hotreload-dual-variable.md)
+- 关联 ADR：[0074](0074-actor-supervisor-tree.md)、[0086](../component_strategy/0086-core-tech-selection-lock-design.md)、[0093](../data_core_selection/0093-resource-management-exception-style.md)、[0015](../component_strategy/0015-config-hotreload-dual-variable.md)
 
 ## 背景
 

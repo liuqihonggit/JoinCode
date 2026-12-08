@@ -1,12 +1,11 @@
 # 0155. 统一 fire-and-forget 基础设施（FireAndForgetTask + FireAndForgetTracker）
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-11-09
 - 决策者：项目架构组
-- 关联：[0060](../../implemented/adr/security_concurrency/0060-asynclock-sync-trylock-fireandforget-deadlock.md)、[0125](../../implemented/adr/security_concurrency/0125-actor-register-inflight-dispose-guard.md)
+- 关联：[0060](0060-asynclock-sync-trylock-fireandforget-deadlock.md)、0125（历史文档，已不存在于仓库）
 
 ## 背景
 

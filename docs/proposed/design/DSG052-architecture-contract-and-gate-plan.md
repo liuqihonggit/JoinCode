@@ -2,7 +2,7 @@
 
 > 状态: proposed
 > 日期: 2026-11-21
-> 上游决策: [ADR 0161](../adr/0161-architecture-contract-analyzer-and-gate.md)
+> 上游决策: [ADR 0161](../adr/engineering_ci_test/0161-architecture-contract-analyzer-and-gate.md)
 > 范围: 全仓 16 功能域 + `test/` + `native_tui/` + `native_gui/`
 > 原则: 先把边界变成可执行契约，再清存量；不改运行时行为，不引入新构建系统
 

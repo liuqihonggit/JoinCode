@@ -8,7 +8,7 @@ updated: 2026-12-06
 
 > 状态: in-progress（M1.1 ✅ / M1.2 ✅ / M1.3+ 持续推进中 — 用户已进入无人值守模式，要求直接完成整个聊天主界面并逐步补充资料，每步 commit）
 > 日期: 2026-10-20
-> ADR: [0140 自研 TUI 渲染框架](../adr/0140-native-tui-self-rendered-pixel-alignment.md)
+> ADR: [0140 自研 TUI 渲染框架](../adr/architecture/0140-native-tui-self-rendered-pixel-alignment.md)
 > 对齐基准: `D:\project\claude-code-rust\claude-code-rev-main\src\`（下称"基准源码"）
 > 用户要求: 全组件自研 / Terminal.Gui 仅参考 / 截图校准 / 动画按帧率逐帧对齐 / 独立工程（未来清理 submodule 不受影响）
 

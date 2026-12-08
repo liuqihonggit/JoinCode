@@ -187,7 +187,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
 
     /// <summary>
     /// 命令处理 — Consumer 线程独占执行，路由表无需锁。
-    /// <para>异步发送/广播通过 RegisterInFlight 守卫,DisposeAsync 等待 in-flight 完成(ADR 0125)。</para>
+    /// <para>异步发送/广播通过 RegisterInFlight 守卫,DisposeAsync 等待 in-flight 完成(ADR 0155)。</para>
     /// </summary>
     /// <param name="cmd">邮箱命令</param>
     /// <param name="ct">取消令牌</param>

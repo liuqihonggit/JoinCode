@@ -59,7 +59,7 @@
 
 ## 参考
 
-- 设计文档：[DSG030](../design/DSG030-vector-code-index-design.md)（完整架构+三条流水线+数据结构+实现路径）
+- 设计文档：[DSG030](../../../../modules/perception/docs/design/DSG030-vector-code-index-design.md)（完整架构+三条流水线+数据结构+实现路径）
 - 卫星验证：`tool/simd_vector_verify/`（SIMD 0.97ms）、`tool/onnx_embedding_verify/`（ONNX 7.0s）
 - 现有符号图：`server/code_index/`（CallGraph + DependencyGraph + IncrementalUpdater）
 - AGENTS.md："nuget包: 拒绝全部微软的AI包，因为大部分不支持NativeAOT" → 卫星项目绕过

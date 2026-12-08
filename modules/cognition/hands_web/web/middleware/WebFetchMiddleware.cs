@@ -65,7 +65,7 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
         }
 
         // SSRF 复检 — 每次实际请求(含重定向跟随)前重新解析宿主再检查。
-        // HttpClient 内部仍会再解析一次 DNS(TOCTOU 窗口收窄到此),本层保证重定向链全跳复检(ADR 0140)。
+        // HttpClient 内部仍会再解析一次 DNS(TOCTOU 窗口收窄到此),本层保证重定向链全跳复检（ADR 0196）。
         if (!Uri.TryCreate(url, UriKind.Absolute, out var requestUri)) {
             return new WebFetchResult(false, url, ErrorMessage: $"Invalid URL: {url}");
         }

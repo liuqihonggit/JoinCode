@@ -1,6 +1,6 @@
 # DSG048 实现设计 — 详细类图与文件结构
 
-> 📍 **导航**: [docs/](../README.md) › [design/](README.md) | **前置**: [DSG048](DSG048-node-plugin-inheritance-architecture.md)
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 > 状态: accepted（P1-P4 + 阶段5.5 + 阶段6 + P6 + 阶段7 已实现并验收）
 > 创建: 2026-11-12
 > 关联: [DSG048](DSG048-node-plugin-inheritance-architecture.md) 架构 spec

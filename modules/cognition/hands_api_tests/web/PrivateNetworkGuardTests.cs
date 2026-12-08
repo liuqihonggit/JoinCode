@@ -96,7 +96,7 @@ public sealed class PrivateNetworkGuardTests {
         Assert.False(PrivateNetworkGuard.IsPrivateAddress(mapped));
     }
 
-    // === ValidateHost 统一入口（B2: fail-closed + 重定向复检数据源, ADR 0140）===
+    // === ValidateHost 统一入口（B2: fail-closed + 重定向复检数据源，ADR 0196）===
 
     [Fact]
     public void ValidateHost_DirectPrivateIpLiteral_NotAllowed() {

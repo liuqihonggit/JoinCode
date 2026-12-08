@@ -1,7 +1,6 @@
 # 0086. 核心技术选型与锁设计
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-08
@@ -21,8 +20,8 @@
 | **MiddlewarePipeline\<TContext\>** | Task 管道 | `Infrastructure.Pipeline` — DI 注入中间件集合，支持 PreHook/PostHook、异常捕获/传播两种模式 |
 | **StreamMiddlewarePipeline\<TContext, TEvent\>** | 流式管道 | 同上，返回 `IAsyncEnumerable<TEvent>`，流式场景异常默认传播 |
 | **McpHttpServer** | MCP Streamable HTTP 服务端 | `services/Mcp/src/McpProtocol/McpHttpServer.cs` — HttpListener 实现，无状态（不分配 Session-Id）/有状态（分配+DELETE 终止）双模式，GET 开 SSE 推送 NotificationReceived |
-| **上下文压缩** | 长对话 token 回收 | Compact（对话级管道）+ Compression（内容级策略）+ Collapse（折叠级）三子系统，Microcompact 纯规则优先、LLM 摘要兜底，CompactOutputGuard 守卫降级 > ADR: [0053](0053-context-compaction-layered-mechanism.md) |
-| **AsyncLock 互斥锁** | 统一互斥锁原语 + 死锁诊断 | `TryLock()`/`TryLockAsync()` 超时返回 null（不抛重入异常，ThreadId 在 async 下不可靠）；锁内只操作字段，副作用移到锁外；`TrySetResult` 禁止在锁内调用（续体同线程重入锁自等自） > ADR: [0052](0052-asynclock-unified-mutex-file-access.md)、[0060](0060-asynclock-sync-trylock-fireandforget-deadlock.md)（0059 已被 0060 取代） |
+| **上下文压缩** | 长对话 token 回收 | Compact（对话级管道）+ Compression（内容级策略）+ Collapse（折叠级）三子系统，Microcompact 纯规则优先、LLM 摘要兜底，CompactOutputGuard 守卫降级 > ADR: [0053](../context_prompt/0053-context-compaction-layered-mechanism.md) |
+| **AsyncLock 互斥锁** | 统一互斥锁原语 + 死锁诊断 | `TryLock()`/`TryLockAsync()` 超时返回 null（不抛重入异常，ThreadId 在 async 下不可靠）；锁内只操作字段，副作用移到锁外；`TrySetResult` 禁止在锁内调用（续体同线程重入锁自等自） > ADR: [0052](../security_concurrency/0052-asynclock-unified-mutex-file-access.md)、[0060](../security_concurrency/0060-asynclock-sync-trylock-fireandforget-deadlock.md)（0059 已被 0060 取代） |
 
 ### 锁设计与死锁防护
 

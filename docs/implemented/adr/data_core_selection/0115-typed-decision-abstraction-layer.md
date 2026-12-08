@@ -93,8 +93,8 @@ public interface ITypedDecisionService {
 
 ## 相关
 
-- 上游:[0098](0098-plugin-system-fusion-actor-effectscope.md) 万物皆插件(Jev 通过 `QueryServiceFactory` 注册)
-- 上游:[0019](0019-enum-enumvalue-source-generator.md) 枚举扩展(`TypedDecisionKind` 用 `[EnumValue]`)
-- 上游:[0103](0103-folder-restructure-semantic-grouping-flat.md) 目录层次化(抽象层放 `lib/abstractions/abs_ai/decision/`)
-- 任务:[TASK026](../task/TASK026-Jev类型化决策模型接入任务.md) Jev 接入任务清单
-- 对比:[TASK010](../task/TASK010-ResponsesAPI支持任务.md) Responses API 独立 ProtocolKind 决策(同类先例)
+- 上游:[0098](../architecture/0098-plugin-system-fusion-actor-effectscope.md) 万物皆插件(Jev 通过 `QueryServiceFactory` 注册)
+- 上游:[0019](../component_strategy/0019-enum-enumvalue-source-generator.md) 枚举扩展(`TypedDecisionKind` 用 `[EnumValue]`)
+- 上游:[0103](../architecture/0103-folder-restructure-semantic-grouping-flat.md) 目录层次化(抽象层放 `lib/abstractions/abs_ai/decision/`)
+- 任务:TASK026（历史文档，已不存在于仓库） Jev 接入任务清单
+- 对比:[TASK010](../../../../modules/llm/docs/task/TASK010-ResponsesAPI支持任务.md) Responses API 独立 ProtocolKind 决策(同类先例)

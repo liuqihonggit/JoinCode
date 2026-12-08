@@ -162,5 +162,5 @@ ArgvHash 两轮确认的三个诊断（JCC9006 第一轮 / JCC9007 命令不匹�
 
 ## 相关
 
-- 实施计划：[docs/plan/safety/SAF001-mtp-perturbation-defense-plan.md](../plan/safety/SAF001-mtp-perturbation-defense-plan.md)
-- 相关 ADR：[0034](0034-command-interception-layered.md) 命令拦截分层 · [0036](0036-defense-in-depth-l1-l10.md) 纵深防御 L1-L10 · [0047](0047-unified-danger-level-classification.md) 统一危险指令分级 · [0104](0104-write-defense-node-chain.md) WriteDefense node 链
+- 实施计划：[docs/plan/safety/SAF001-mtp-perturbation-defense-plan.md](../../../../modules/guard/docs/plan/safety/SAF001-mtp-perturbation-defense-plan.md)
+- 相关 ADR：[0034](../../../archived/adr/platform_transport/0034-command-interception-layered.md) 命令拦截分层 · [0036](../platform_transport/0036-defense-in-depth-l1-l10.md) 纵深防御 L1-L10 · [0047](../security_concurrency/0047-unified-danger-level-classification.md) 统一危险指令分级 · 0104（历史文档，已不存在于仓库） WriteDefense node 链

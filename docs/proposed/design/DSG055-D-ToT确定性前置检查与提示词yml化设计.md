@@ -497,7 +497,7 @@ public sealed partial class DToTPreCheckMiddleware : ServiceEntity, IQueryMiddle
 | `DToTStateDir` | `JCC_DTOT_STATE_DIR` | 状态快照目录覆盖（默认会话目录下 `dtot/`） |
 | `DToTMutableStateDir` | `JCC_DTOT_DIR` | 外部状态机/策略 yml 目录，同名覆盖内嵌（调阈值不重编译） |
 
-**门面分层（已决策并落地，见 [ADR 0174](../../proposed/adr/0174-feature-flag-facade-layering.md)）**：跨层开关门面与枚举下沉 `JoinCode.Abstractions.Configuration.FeatureFlags`（`JccFeatureFlags` + `JccFeatureFlag`，当前含 `DToT`/`DebugLog`）；原 `NativeTui.Core.JccFeatureFlags` 更名 `TuiDisplayFlags`，只承载鼠标追踪/hover/点击展开三项渲染局部开关，`NativeTui.Core` 零 ProjectReference 保持不变。
+**门面分层（已决策并落地，见 [ADR 0174](../../implemented/adr/component_strategy/0174-feature-flag-facade-layering.md)）**：跨层开关门面与枚举下沉 `JoinCode.Abstractions.Configuration.FeatureFlags`（`JccFeatureFlags` + `JccFeatureFlag`，当前含 `DToT`/`DebugLog`）；原 `NativeTui.Core.JccFeatureFlags` 更名 `TuiDisplayFlags`，只承载鼠标追踪/hover/点击展开三项渲染局部开关，`NativeTui.Core` 零 ProjectReference 保持不变。
 
 决议：D-ToT 中间件直接消费 `JccFeatureFlags.DToTEnabled`（原内部 `DToTFeatureSwitch` 已归档），跨层开关不再各自解析环境变量。
 

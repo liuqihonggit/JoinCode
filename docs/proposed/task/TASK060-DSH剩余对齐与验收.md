@@ -7,7 +7,7 @@ updated: 2026-12-06
 
 
 > 延续 [TASK058](TASK058-DSH引擎深度对齐与DTO统一.md)（B1–B8 已落地并真机验收）与
-> [ADR 0143](../adr/architecture/0143-dsh-web-frontend-hosting.md)。
+> [ADR 0143](../../implemented/adr/architecture/0143-dsh-web-frontend-hosting.md)。
 > 目标：把「已实现但验证手段过期」与「尚未实现的成块能力」分清，先恢复自动化验收能力，再逐项推进。
 
 ## 一、现状结论（2026-10-21 检查）
@@ -152,7 +152,7 @@ updated: 2026-12-06
 
 ## 七、B11 steer（轮内注入）计划与验收
 
-DSH 语义（权威源 `dsh-agent-loop/lib/index.js:998-1006`、`:1061`、`dsh-api-session-controller/lib/index.js:882`）与落地方案见 [ADR 0146](../../proposed/adr/0146-steer-in-turn-injection-mailbox.md)：**邮箱投递（宿主）→ 步首 drain（引擎）→ 轮内 `user/message` 事件（宿主投影）**，且「模型本步无工具调用但邮箱非空」不结束轮次。
+DSH 语义（权威源 `dsh-agent-loop/lib/index.js:998-1006`、`:1061`、`dsh-api-session-controller/lib/index.js:882`）与落地方案见 [ADR 0146](../../implemented/adr/architecture/0146-steer-in-turn-injection-mailbox.md)：**邮箱投递（宿主）→ 步首 drain（引擎）→ 轮内 `user/message` 事件（宿主投影）**，且「模型本步无工具调用但邮箱非空」不结束轮次。
 
 ### 批次步骤（红 → 实现 → 编译 → 绿 → 文档 → commit）
 
@@ -231,7 +231,7 @@ E2E 场景（`dumps/dsh-webui-steer.mjs`，桩加两个 marker）：
 
 ## 八、B13 assistant-stream 逐字流式（计划与验收）
 
-DSH 语义与落地方案见 [ADR 0147](../../proposed/adr/0147-assistant-stream-transient-frames.md)：**引擎 delta（宿主）→ 瞬态 start/chunk/end 帧 → 前端 `assistant/live-chunk` 逐字渲染**，帧不落会话日志（重连靠快照 `assistantStream.activeAttempt` 重建）。
+DSH 语义与落地方案见 [ADR 0147](../../implemented/adr/architecture/0147-assistant-stream-transient-frames.md)：**引擎 delta（宿主）→ 瞬态 start/chunk/end 帧 → 前端 `assistant/live-chunk` 逐字渲染**，帧不落会话日志（重连靠快照 `assistantStream.activeAttempt` 重建）。
 
 ### 批次步骤（红 → 实现 → 编译 → 绿 → 文档 → commit）
 

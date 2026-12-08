@@ -1,7 +1,7 @@
 # 0175. D-ToT 节点本体化与提示词单一目录
 
-> 📍 **导航**: [docs/](../../README.md) › [adr/](../README.md) › [architecture/](README.md)
-> 🔗 **关联**: [DSG055](../../proposed/design/DSG055-D-ToT确定性前置检查与提示词yml化设计.md)（D-ToT 与提示词 yml 化）、[0137](../data_core_selection/0137-colocation-module-isolation.md)（域内自包含）
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
+> 🔗 **关联**: [DSG055](../../../proposed/design/DSG055-D-ToT确定性前置检查与提示词yml化设计.md)（D-ToT 与提示词 yml 化）、[0137](../data_core_selection/0137-colocation-module-isolation.md)（域内自包含）
 
 - 状态：accepted
 - 日期：2026-12-01

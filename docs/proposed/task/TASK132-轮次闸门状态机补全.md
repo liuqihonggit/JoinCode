@@ -7,7 +7,7 @@ updated: 2026-12-06
 
 
 - 日期：2026-11-24
-- 关联 ADR：[0164](../adr/0164-round-gate-state-machine.md)、[0159](../adr/0159-round-gate-turn-termination.md)
+- 关联 ADR：[0164](../../implemented/adr/architecture/0164-round-gate-state-machine.md)、[0159](../../archived/adr/architecture/0159-round-gate-turn-termination.md)
 - 前序任务：[TASK102](TASK102-轮次闸门与循环合并立项.md)
 - 自查验收：[TASK132-验收报告](TASK132-验收报告.md)（不变量穷举 95 万实例 / 变异自检 6/6 / 真机 A-G / 常驻 token -48%）
 

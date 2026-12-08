@@ -1,12 +1,11 @@
 # 0074. Actor 监督树 — Router/Gateway/Supervisor/PersistentMailbox 四层扩展
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-09-08
 - 决策者：项目架构组
-- 关联 ADR：[0052](0052-asynclock-unified-mutex-file-access.md)、[0060](0060-asynclock-sync-trylock-fireandforget-deadlock.md)
+- 关联 ADR：[0052](../security_concurrency/0052-asynclock-unified-mutex-file-access.md)、[0060](../security_concurrency/0060-asynclock-sync-trylock-fireandforget-deadlock.md)
 
 ## 背景
 

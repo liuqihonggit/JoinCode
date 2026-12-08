@@ -2,7 +2,7 @@
 
 - 状态：**accepted**
 - 日期：2026-11-30
-- 关联：[TASK161](../task/TASK161-权限确认允许本次改为单次执行票据.md)、TASK158、ADR 0047
+- 关联：[TASK161](../../task/TASK161-权限确认允许本次改为单次执行票据.md)、TASK158、ADR 0047
 - 影响域：`guard.permission`、`mcp_tool_dispatch`、`native_tui`、`native_gui`、`apps.cli`
 
 ## 背景

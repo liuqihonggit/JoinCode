@@ -6,7 +6,7 @@ updated: 2026-12-06
 -->
 
 
-> 承接 [ADR 0165](../../proposed/adr/0165-everything-is-background-query-identity.md) 第 236 行阶段 2 清单：
+> 承接 [ADR 0165](../../implemented/adr/architecture/0165-everything-is-background-query-identity.md) 第 236 行阶段 2 清单：
 > 「transcript 按 queryId 归属、独立 transcript 视图、**SDK/NDJSON 协议**与逐 token 落盘」。
 > 台账出处：[TASK135](TASK135-B2查询并发缺陷台账.md) 批次 D 的 D1。
 

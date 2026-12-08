@@ -1,12 +1,11 @@
 # 就近原则功能域隔离迁移计划
 
-> 📍 **导航**: [docs/](../README.md) › [design/](README.md) | **前置**: [adr/](../adr/README.md)
-> 🔗 **上游索引**: [design/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 状态: 设计草案(待用户确认)
 > 创建: 2026-10-11
-> 关联 ADR: [0137](../implemented/adr/data_core_selection/0137-colocation-module-isolation.md)(proposed)
-> 取代: 无(继承 [0103](../implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md) 扁平化成果,在其基础上叠加功能域隔离)
+> 关联 ADR: [0137](../../implemented/adr/data_core_selection/0137-colocation-module-isolation.md)(proposed)
+> 取代: 无(继承 [0103](../../implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md) 扁平化成果,在其基础上叠加功能域隔离)
 > 范围: 90+ csproj 重组为 16 功能域单元 + 文档就近迁移 + 依赖隔离(ProjectReference→PackageReference)
 
 ---

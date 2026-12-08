@@ -6,7 +6,7 @@ updated: 2026-12-06
 
 ﻿# TASK058 — DSH 与引擎深度对齐（相同 DTO 原则）
 
-> ADR：[0143](../adr/architecture/0143-dsh-web-frontend-hosting.md)（延续 TASK053 M2-d/M3 未竟项）
+> ADR：[0143](../../implemented/adr/architecture/0143-dsh-web-frontend-hosting.md)（延续 TASK053 M2-d/M3 未竟项）
 > 目标：DSH 前端假定的宿主能力，逐项对齐到自有引擎真实数据源；宿主层直接消费引擎 DTO，消除平行存储与双源定义；GUI 作为唯一展示面。
 > 执行方式：按批次推进，每批走「红测试 → 实现 → 编译 → 绿测试 → 文档 → git 提交」。
 
@@ -44,9 +44,9 @@ updated: 2026-12-06
 | 12 | 文件树 workspaceFiles/list\|read\|readBytes\|stat | ✅ 真机（弹栈式防穿越+version 合成；changes 流深化项） |
 | 13 | 附件 fileUploads/upload + session/attachment + uploadFileBinary 直传 | ✅ 真机（魔数探测+四格式尺寸头解析；prompt file part 消费属引擎多模态深化） |
 | 14 | 队列 session/updateQueue（edit/remove） | ✅ 单元 4/4+真机契约（steer 诚实返回 steer-unavailable；队列可见性 inbox 投影深化） |
-| 15 | 终端（10 方法） | ⬜ proposed ADR [0147](../adr/0147-dsh-terminal-conpty.md)（ConPTY 功能域+TerminalService+宿主桥；开放问题拍板后实施） |
+| 15 | 终端（10 方法） | ⬜ proposed ADR [0147](../adr/platform_transport/0147-dsh-terminal-conpty.md)（ConPTY 功能域+TerminalService+宿主桥；开放问题拍板后实施） |
 | 16 | goals（7 方法+事件） | ✅ 2026-10-22 P2-B5：DshGoalStore 宿主数据闭环（七方法状态机+revision CAS+roundsStarted 受理递增+activation 翻转事件桥 $events waterfall 帧）；引擎节点图 goal 联动（每 N 轮自动 evaluate）属深化项 |
-| 17 | steer / prompt mode:"steer" | ⬜ proposed ADR [0146](../adr/0146-steer-in-turn-injection.md)（SteerInjectionMiddleware 工具间隙注入+ISteerChannel；开放问题拍板后实施） |
+| 17 | steer / prompt mode:"steer" | ⬜ proposed ADR [0146](../../archived/adr/architecture/0146-steer-in-turn-injection.md)（SteerInjectionMiddleware 工具间隙注入+ISteerChannel；开放问题拍板后实施） |
 | 18 | workspaceFiles/changes 流 | ✅ 2026-10-22 P2-B4：CreateChangeFeedAsync（IFileSystem.Watch 统一工厂；Created/Changed→version 帧、Deleted→absent 帧）+ DshWebHost 流端点（ready 首帧+后台泵+租约清理）；单元 4/4 + 真机 WS 全链（ready→change 帧含 absolutePath+version） |
 
 ### 不接 ❌（DSH 在线服务，与本项目无关）

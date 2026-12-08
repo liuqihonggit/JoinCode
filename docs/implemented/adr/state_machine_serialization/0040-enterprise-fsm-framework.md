@@ -1,13 +1,12 @@
 # 0040. 企业级状态机框架 — 转换表 + 守卫 + 共享上下文
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 - 状态：accepted
 - 日期：2026-08-29
 - 决策者：用户确认
-- 增强：[0038](docs/implemented/adr/state_machine_serialization/0038-state-machine-flags-guard.md)、[0039](docs/implemented/adr/state_machine_serialization/0039-command-interception-state-machine.md)
-- 后继：[0041](docs/implemented/adr/state_machine_serialization/0041-fsm-source-generator.md)（源码生成器 + 特性 + 事件订阅）
+- 增强：[0038](0038-state-machine-flags-guard.md)、[0039](0039-command-interception-state-machine.md)
+- 后继：[0041](0041-fsm-source-generator.md)（源码生成器 + 特性 + 事件订阅）
 
 ## 背景
 

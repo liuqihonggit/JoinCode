@@ -206,7 +206,7 @@ write 写入文件后,没有 read 读回验证内容一致。工具可能:
 | 临时目录 | 巡检用独立临时目录,不污染用户仓库 |
 | 覆盖率 | gh_+git_+worktree 覆盖后 ≥ 90% |
 | 行为断言 | 不只 `!result.IsError`,断言 `result.Content` 含预期文本 |
-| 真实运行 | 走 [ADR 0080](../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) 手动 exe 验收 |
+| 真实运行 | 走 [ADR 0080](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md) 手动 exe 验收 |
 
 ## 关联
 

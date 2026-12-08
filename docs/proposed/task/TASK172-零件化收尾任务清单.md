@@ -8,7 +8,7 @@ updated: 2026-12-06
 
 > 起点：main 含 #842（台账 43 PASS / 0 SKIP）、#843（第三批分类）、#844（覆盖率门禁）、#845（partId 统一，ADR 0179）
 > 规则：不再向外部工作树分派任务；按顺序执行，每个任务独立分支/PR；编译或 CI 期间可继续下一项（不同分支互不阻塞）。
-> 关联：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · [TASK167](TASK167-P2-DI服务零件清单YAML化.md) · [TASK171](TASK171-剩余零件化任务分工.md) · [ADR 0179](../adr/0179-service-partid-single-source.md)
+> 关联：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · [TASK167](TASK167-P2-DI服务零件清单YAML化.md) · [TASK171](TASK171-剩余零件化任务分工.md) · [ADR 0179](../../implemented/adr/component_strategy/0179-service-partid-single-source.md)
 
 ## 进度总览
 

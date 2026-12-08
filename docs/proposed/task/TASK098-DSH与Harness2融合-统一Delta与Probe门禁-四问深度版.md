@@ -8,8 +8,8 @@ updated: 2026-12-06
 
 > 状态: accepted（用户 2026-11-19 裁决「完整融合，含 Probe 门禁」）
 > 创建: 2026-11-19
-> 上游: [TASK097 节点继承](../proposed/task/TASK097-节点继承缺口清单与补全计划-四问深度版.md)（G1–G7 已闭合，本任务是它的收敛与扩展）
-> 关联: [DSG048 万物皆节点](../design/DSG048-node-plugin-inheritance-architecture.md) §2.1/§2.2、[TASK072 四问深度模板](../implemented/task/TASK072-基准对比调研代理提示词模板-四问深度版.md)
+> 上游: [TASK097 节点继承](TASK097-节点继承缺口清单与补全计划-四问深度版.md)（G1–G7 已闭合，本任务是它的收敛与扩展）
+> 关联: [DSG048 万物皆节点](../design/DSG048-node-plugin-inheritance-architecture.md) §2.1/§2.2、[TASK072 四问深度模板](../../implemented/task/TASK072-基准对比调研代理提示词模板-四问深度版.md)
 > 用户诉求: DSH「万物皆插件」与 Harness²「可继承」都在解决**复用 vs 污染**，只是方向不同；设计融合方案让 Agent 框架更轻。
 
 ---

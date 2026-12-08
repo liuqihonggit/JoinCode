@@ -6,7 +6,7 @@ updated: 2026-12-06
 -->
 
 
-> 延续 [TASK060](TASK060-DSH剩余对齐与验收.md)（B9–B13 已验收）与 [ADR 0143](../adr/architecture/0143-dsh-web-frontend-hosting.md)。
+> 延续 [TASK060](TASK060-DSH剩余对齐与验收.md)（B9–B13 已验收）与 [ADR 0143](../../implemented/adr/architecture/0143-dsh-web-frontend-hosting.md)。
 > 目标（对应用户三条要求）：
 > 1. 完成所有 GUI 组件与 DSH 宿主对接，每个组件都有可复现的验收方式；
 > 2. GUI 与 TUI 能力存在差异的，给出解决方案并完成对接；

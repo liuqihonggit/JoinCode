@@ -1,7 +1,6 @@
 # 死代码归档记录
 
-> 📍 **导航**: [docs/](../README.md) › [refactor/](README.md) | **前置**: [adr/](../adr/README.md)
-> 🔗 **上游索引**: [refactor/README.md](README.md) — 修改本文档后须同步更新此索引
+> 📍 导航: [docs/README.md](../../README.md)（唯一入口；目录地图与场景索引见该文件）
 
 > 本文档记录项目中移除的死配置/死接口/死代码的归档操作,非架构决策,仅保留审计追踪。
 > 迁移自 ADR 0049(归档 MaxConcurrentAgents)和 ADR 0025(归档 IMcpProtocolHandler)。
@@ -9,7 +8,7 @@
 ## 1. 归档 MaxConcurrentAgents 死配置（原 ADR 0049）
 
 - 日期：2026-09-02
-- 关联：[ADR 0048](../implemented/adr/security_concurrency/0048-subagent-concurrency-unified-config.md)（子代理并发统一配置）
+- 关联：[ADR 0048](../../implemented/adr/security_concurrency/0048-subagent-concurrency-unified-config.md)（子代理并发统一配置）
 
 ### 背景
 
@@ -39,11 +38,11 @@ Agents 编译 0 警告 0 错误，MaxConcurrentAgents 属性已删除，全项�
 ## 2. 归档 IMcpProtocolHandler 死接口（原 ADR 0025）
 
 - 日期：2026-08-29
-- 取代：[0012-two-itoolhandler-interfaces.md](0012-two-itoolhandler-interfaces.md)（双 IToolHandler 接口不合并,已移出 ADR 体系）
+- 取代：[0012-two-itoolhandler-interfaces.md](../../../modules/cognition/docs/refactor/REF001-0012-two-itoolhandler-interfaces.md)（双 IToolHandler 接口不合并,已移出 ADR 体系）
 
 ### 背景
 
-[0012](0012-two-itoolhandler-interfaces.md) 决策"双 IToolHandler 接口不合并"，理由是协议层与业务层语义不同。但 2026-08-29 代码调查发现：
+[0012](../../../modules/cognition/docs/refactor/REF001-0012-two-itoolhandler-interfaces.md) 决策"双 IToolHandler 接口不合并"，理由是协议层与业务层语义不同。但 2026-08-29 代码调查发现：
 
 1. **`IMcpProtocolHandler` 有 0 个生产实现**：仅 1 个测试 FakeToolHandler。被 `McpServer` 的工具注册功能引用，但该功能**无生产调用**。
 2. **`McpServer` 不是死代码**：被 `McpHttpServer` 包装使用。但 McpServer 的**工具注册功能**是死的。

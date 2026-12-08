@@ -6,7 +6,7 @@ updated: 2026-12-06
 -->
 
 
-> ADR：[0145](../adr/0145-native-gui-top-level-autonomy-core-host-split.md)（proposed）
+> ADR：[0145](../../implemented/adr/architecture/0145-native-gui-top-level-autonomy-core-host-split.md)（proposed）
 > 目标：GUI 从 `modules/apps/gui/` 迁至顶层 `native_gui/`，与 `native_tui/` 平级同构（apps/src/tests 三段）；协议层拆纯 net10.0 Core，测试 ubuntu 可跑，CI windows job 收窄到表现层。
 > 执行方式：每批「编译 → 测试 → commit」，命名空间暂保持 `JoinCode.Gui.*`（统一改命另立批次 B5）。
 

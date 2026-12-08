@@ -21,7 +21,7 @@ public interface IAutoRebaseService {
 }
 
 /// <summary>
-/// rebase 同步状态机状态 — 显式枚举驱动状态转换（参考 ADR 0018 状态机设计风格）
+/// rebase 同步状态机状态 — 显式枚举驱动状态转换（参考 ADR 0038 状态机 + 守卫设计风格）
 /// </summary>
 public enum RebaseSyncState : byte {
     /// <summary>初始空闲状态</summary>

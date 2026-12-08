@@ -1,8 +1,7 @@
 # 0133. JSON DTO 双向转换 — 禁止手写 JSON 字符串拼接
 
-> 📍 **导航**: [docs/](../README.md) › [adr/](README.md)
-> 🔗 **上游索引**: [adr/README.md](README.md) — 修改本文档后须同步更新此索引
-> 🔗 **相关 ADR**: [0042](0042-json-relaxed-serializer-unification.md)（序列化统一入口）、[0087](0087-batch-replace-csharp-source-rules.md)（批量替换规范）
+> 📍 导航: [docs/README.md](../../../README.md)（唯一入口；目录地图与场景索引见该文件）
+> 🔗 **相关 ADR**: [0042](0042-json-relaxed-serializer-unification.md)（序列化统一入口）、[0087](../component_strategy/0087-batch-replace-csharp-source-rules.md)（批量替换规范）
 
 - 状态：accepted
 - 日期：2026-10-08

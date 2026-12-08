@@ -171,3 +171,10 @@
 | B6-6 | BashRegexCheckRegistry 拆分 | 1005 → 主 181 + Checks1 360 + Checks2 463 | Guard.Security 编译通过 | e0df900f3 |
 | B6-7 | GitHubRunLogFilterRunner 拆分 | 1078 → 主 230 + Fetch 237 + Filter 609 | gh 编译通过 | e795d2493 |
 | B6-8 | GitHubToolHandlers.P4 拆分 | 978 → 主 404 + Discussion 173 + Project 400 | gh 编译通过 | 57bda6cac |
+
+### 批次七执行记录（2026-12-08，已 rebase 到最新 main）
+
+| # | 项 | 结果 | 验收 | Commit |
+|---|---|---|---|---|
+| B7-1 | SwissTable 拆分 | 1813 → 主 823 + Collections 989（嵌套集合类型） | Structura.Tests 401/401；rebase 后编译通过 | 0bbad45f8 |
+| B7-2 | PithosDb 拆分 | 1218 → 主 271 + Write 503 + Recovery 444 | PithosDB.Core 编译通过 | 5b532a22b |

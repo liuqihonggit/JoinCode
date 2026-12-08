@@ -12,9 +12,12 @@
 # 用法:
 #   bash non_deliverables_tools/scripts/ci-pack-components.sh full
 #   bash non_deliverables_tools/scripts/ci-pack-components.sh incremental
+#   bash non_deliverables_tools/scripts/ci-pack-components.sh reuse
 #   bash non_deliverables_tools/scripts/ci-pack-components.sh incremental --dry-run
 #
 # incremental 需要 artifacts/ci/compile-set.slnx（由 Resolve-AffectedComponents.py 产出）。
+# reuse 是「什么都不做」：判定侧已确认清单、全局输入、Pack 外被引用工程三者与缓存完全一致，
+# 也就是缓存里的 nupkg 与 exe 就是这版源码的产物。此时任何编译都是纯浪费（实测 134s）。
 set -euo pipefail
 
 MODE="${1:-full}"
@@ -40,6 +43,11 @@ run() {
 }
 
 case "$MODE" in
+  reuse)
+    # 不编、不打包。正确性由判定侧保证：清单覆盖 Pack 工程目录、resources 归属、
+    # 全局构建输入、Pack 外被引用工程 —— 四者全一致才可能走到这里。
+    echo "reuse: 源码指纹与缓存完全一致，沿用缓存里的组件包与 exe（0 编译）"
+    ;;
   incremental)
     SOLN=artifacts/ci/compile-set.slnx
     if [[ ! -f "$SOLN" ]]; then
@@ -62,7 +70,7 @@ case "$MODE" in
     run dotnet pack "$SOLN" --no-build -o artifacts/nuget "${PACKED_ARGS[@]}"
     ;;
   *)
-    echo "::error::未知模式 $MODE（应为 full 或 incremental）"
+    echo "::error::未知模式 $MODE（应为 full / incremental / reuse）"
     exit 2
     ;;
 esac
@@ -72,13 +80,13 @@ if $DRY_RUN; then
   exit 0
 fi
 
-# 增量路径最大的风险不是编错而是漏包：少一个 nupkg，下游 restore 就是 NU1101，
+# 增量 / 复用路径最大的风险不是编错而是漏包：少一个 nupkg，下游 restore 就是 NU1101，
 # 而它要到十分钟后的测试 job 才炸。当场按数量断言。
-if [[ "$MODE" == "incremental" ]]; then
+if [[ "$MODE" == "incremental" || "$MODE" == "reuse" ]]; then
   count=$(find artifacts/nuget -name '*.nupkg' | wc -l | tr -d ' ')
-  echo "artifacts/nuget: $count 个 nupkg"
+  echo "artifacts/nuget: $count 个 nupkg（mode=$MODE）"
   if [[ "$count" -lt 120 ]]; then
-    echo "::error::组件包只有 $count 个（期望 ≥120）—— 增量打包漏包，下游 job 必然 NU1101"
+    echo "::error::组件包只有 $count 个（期望 ≥120）—— $MODE 路径漏包，下游 job 必然 NU1101"
     exit 1
   fi
 fi

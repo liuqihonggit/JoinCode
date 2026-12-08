@@ -25,7 +25,7 @@ public sealed partial class ReplShell
     public Task<string?> BeginSessionPickerCoreAsync(IReadOnlyList<SessionPickerItem> items, string title) => _dialogCtrl.BeginSessionPickerCoreAsync(items, title);
     private void HandleSessionPickerKey(KeyPress key) => _dialogCtrl.HandleSessionPickerKey(key);
     public void BeginGlobalSearch() => _dialogCtrl.BeginGlobalSearch();
-    private void DismissSuggestionsForDialog() => _dialogCtrl.DismissSuggestionsForDialog();
+    internal void DismissSuggestionsForDialog() => _dialogCtrl.DismissSuggestionsForDialog();
     private void HandleGlobalSearchKey(KeyPress key) => _dialogCtrl.HandleGlobalSearchKey(key);
     private void RemoveGlobalSearchDialog() => _dialogCtrl.RemoveGlobalSearchDialog();
     private void TickGlobalSearchDebounce() => _dialogCtrl.TickGlobalSearchDebounce();

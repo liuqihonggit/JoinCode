@@ -7,7 +7,7 @@ public sealed partial class ReplShell
     internal TranscriptSnapshot BuildTranscriptSnapshot() => _interactionCtrl.BuildTranscriptSnapshot();
     private static bool IsBashHistoryEntry(string text) => InteractionController.IsBashHistoryEntry(text);
     private void HandleTranscriptKey(KeyPress key) => _interactionCtrl.HandleTranscriptKey(key);
-    private void ToggleTranscript() => _interactionCtrl.ToggleTranscript();
+    internal void ToggleTranscript() => _interactionCtrl.ToggleTranscript();
     private bool IsHelpTrigger(KeyPress key) => _interactionCtrl.IsHelpTrigger(key);
     private void OpenHelpPanel() => _interactionCtrl.OpenHelpPanel();
     private bool IsStopTaskTrigger(KeyPress key) => _interactionCtrl.IsStopTaskTrigger(key);

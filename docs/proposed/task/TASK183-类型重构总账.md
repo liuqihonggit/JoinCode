@@ -184,3 +184,14 @@
 | B7-6 | ReplShell.Interactions 拆分 | 1007 → 主 32 + InteractionController 976 | NativeTui 3447/3447 | 58c80e28b |
 | B7-7 | CLI Program 拆分 | 1049 → 主 339 + Diagnostics 710 | Host.Tests 1495/1495 | e2b9dd4a6 |
 | B7-8 | SwissTable.Collections 拆分 | 995 → Collections 406 + Enumerators 589 | Structura 401/401 | 1e68fd1a5 |
+
+### 批次八执行记录（2026-12-08，自评分后继续：理解难度治理）
+
+| # | 项 | 结果 | 验收 | Commit |
+|---|---|---|---|---|
+| B8-1 | GitToolHandlers 拆分 | 855 → 主 552 + Diagnostics 302 | Hands.ToolHandlers 689/689 | e38ef8ed8 |
+| B8-2 | GitHubToolHandlers.RunView 拆分 | 829 → 主 675 + Resolve 154 | Gh.Tests RunView 44/44 | 778dea66b |
+| B8-3 | InputBuffer 拆分 | 783 → 主 400 + Edit 383 | NativeTui 3447/3447 | b91adfd07 |
+| B8-4 | VimMotion 拆分 | 882 → 主 657 + Grapheme 225 | NativeTui 3447/3447 | af84a09ae |
+| B8-5 | AuditEngine 拆分 | 857 → 主 327 + Analyzers 529 | JccAuditCli 编译通过 | 7cc6fbfe4 |
+| B8-6 | PsAstParser 拆分 | 981 → 主 725 + Script 255 | Guard.Security 编译通过（+修复 d62b77021） | 8165e0d52 |

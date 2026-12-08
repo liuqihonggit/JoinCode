@@ -120,6 +120,23 @@ public sealed class LoginGateTests
         Assert.Equal(["你好"], engine.Submits);
     }
 
+    /// <summary>TASK188 — 认证命令结束事件原样透传宿主回调（成功/失败都转发，由宿主决定是否刷新）。</summary>
+    [Fact]
+    public void AuthStatusChanged_ForwardsToHostCallback()
+    {
+        var engine = new FakeReplEngine();
+        var settled = new List<bool>();
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(),
+            new ReplShellOptions { OnAuthSettled = settled.Add });
+        shell.SeedContent();
+
+        engine.Events.Enqueue(new BridgeEvent.AuthStatusChanged(Success: true));
+        engine.Events.Enqueue(new BridgeEvent.AuthStatusChanged(Success: false, ErrorText: "登录失败"));
+        shell.DrainEngine();
+
+        Assert.Equal([true, false], settled);
+    }
+
     /// <summary>未登录 /exit — 客户端本地退出命令必须可用，不被登录门吞掉（TASK106）。
     /// 基准 commands.ts meetsAvailabilityRequirement：无 availability 的命令 universal，/exit 直接退出。</summary>
     [Fact]

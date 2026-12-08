@@ -360,9 +360,17 @@ public static class Program {
         // TASK078 — LazyEngine 占位 IReplEngine（首帧用，后台引擎就绪后 AttachReal 注入）
         var lazyEngine = new LazyEngine();
 
+        // TASK188 — 认证命令结束后刷新 Hub 模型/会话信息（登录写 auth.yml 后 Hub 异步热重载，这里等待模型出现再刷新）
+        EngineSession? loadedSession = null;
+        void OnAuthSettled(bool success) {
+            if (!success) return;
+            if (loadedSession is { } session)
+                _ = Task.Run(() => session.RefreshHubSessionAsync(waitForModels: true, announce: true));
+        }
+
         // TASK078 — 首帧：用 LazyEngine + null/no-op/闭包委托构造 ReplShell（~60ms）
         var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
-        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => clipboardRef?.Invoke(text), CopySelection = text => copySelectionRef?.Invoke(text), OnStopTask = (kind, taskId) => onStopTaskRef?.Invoke(kind, taskId), SaveThemeAsync = name => saveThemeAsyncRef?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => statusLineModelProviderRef?.Invoke(), GitignorePredicate = path => gitignorePredicateRef?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
+        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => clipboardRef?.Invoke(text), CopySelection = text => copySelectionRef?.Invoke(text), OnStopTask = (kind, taskId) => onStopTaskRef?.Invoke(kind, taskId), OnAuthSettled = OnAuthSettled, SaveThemeAsync = name => saveThemeAsyncRef?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => statusLineModelProviderRef?.Invoke(), GitignorePredicate = path => gitignorePredicateRef?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
                 Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard });
 
         // TASK077 — 启动行注入（TASK108 P12 — 语义分色随行携带）
@@ -383,7 +391,6 @@ public static class Program {
             engine.EnqueueError(failure);
             Console.Error.WriteLine($"{failure}。请检查 jcc 引擎配置（settings.json / providers）后重试。");
         }
-        EngineSession? loadedSession = null;
         var engineLoadTask = Task.Run(async () => {
             try {
                 loadedSession = await EngineSession.CreateAsync().ConfigureAwait(false);
@@ -452,6 +459,17 @@ public static class Program {
                         request.Entries.Select(e => new SessionPickerItem(e.SessionId, e.Preview, e.Metadata)).ToList(),
                         request.Title));
                 await HistorySeeder.SeedAsync(shell, session.Services, session.SessionId).ConfigureAwait(false);
+
+                // TASK188 — 首跑未登录给一条可照做的步骤说明（footer 的「未登录」只是状态）
+                if (session.NeedsFirstRunHint) {
+                    session.Client.Enqueue(new BridgeEvent.SystemNotice(
+                        "首次使用：输入 /login 选择供应商并粘贴 API Key（密钥只存本机 ~/.jcc/auth.yml，无需环境变量）"));
+                }
+
+                // TASK188 — Hub 已登录但启动时目录还没模型（Hub 拉取慢/网络抖动）：后台补拉，避免必须重启
+                if (session.ShouldRefreshModelsAtStartup) {
+                    _ = Task.Run(() => session.RefreshHubSessionAsync(waitForModels: true));
+                }
             } catch (ConfigurationException ex) {
                 // 配置异常冒泡给 Main 之前必须先上屏：主循环不退出就没人 await 这个任务，
                 // 原先直接重抛等于异常彻底蒸发 —— 真机实测界面永远停在「引擎启动中…」。

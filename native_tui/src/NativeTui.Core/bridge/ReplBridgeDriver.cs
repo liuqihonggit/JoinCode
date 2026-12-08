@@ -91,13 +91,15 @@ public sealed class ReplBridgeDriver
         IStreamingMarkdownProjector? streamingProjector = null,
         string? issueOwnerRepo = null,
         int shellTimeoutSeconds = 120,
-        bool allowStreamingText = true)
+        bool allowStreamingText = true,
+        Action<bool>? onAuthSettled = null)
     {
         _deps = new ReplBridgeDeps {
             View = view,
             Spinner = spinner,
             Banner = banner,
             OnPermissionRequest = onPermissionRequest,
+            OnAuthSettled = onAuthSettled,
             CodeHighlighter = codeHighlighter,
             StreamingProjector = streamingProjector,
             IssueOwnerRepo = issueOwnerRepo,
@@ -138,6 +140,10 @@ public sealed class ReplBridgeDriver
         {
             case BridgeEvent.SessionInfo(var version, var model, var permissionMode, var bypassAvailable, var cwd, var vendor, var loggedIn):
                 ApplySessionInfo(version, model, permissionMode, bypassAvailable, cwd, vendor, loggedIn);
+                break;
+            case BridgeEvent.AuthStatusChanged(var success, _):
+                // TASK188 — 认证命令结束：宿主据此重拉 Hub 模型并刷新 session_info
+                _deps.OnAuthSettled?.Invoke(success);
                 break;
             case BridgeEvent.PermissionModeChanged(var mode):
                 if (PermissionModeInfo.TryFromValue(mode, out var parsed))

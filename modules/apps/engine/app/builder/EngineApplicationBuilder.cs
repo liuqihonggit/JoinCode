@@ -387,9 +387,10 @@ public sealed class EngineApplicationBuilder {
     }
 
     /// <summary>
-    /// 从服务端返回的模型列表中选择模型 — 优先使用 --vendor 筛选，再匹配配置的模型
+    /// 从服务端返回的模型列表中选择模型 — 优先使用 --vendor 筛选，再匹配配置的模型。
+    /// 启动装配与 TUI 登录后刷新共用同一选择规则（TASK188）。
     /// </summary>
-    private static HubModelInfo SelectHubModel(List<HubModelInfo> availableModels, string? configuredModel, string? vendorFilter) {
+    public static HubModelInfo SelectHubModel(List<HubModelInfo> availableModels, string? configuredModel, string? vendorFilter) {
         var candidates = availableModels;
         if (!string.IsNullOrEmpty(vendorFilter)) {
             candidates = availableModels
@@ -448,9 +449,10 @@ public sealed class EngineApplicationBuilder {
     }
 
     /// <summary>
-    /// 将 Hub /v1/models 返回的模型信息灌入 ModelConfigLoader — 按 Provider 分组构造 ModelProviderConfig
+    /// 将 Hub /v1/models 返回的模型信息灌入 ModelConfigLoader — 按 Provider 分组构造 ModelProviderConfig。
+    /// 启动装配与 TUI 登录后刷新共用（TASK188）。
     /// </summary>
-    private static void ApplyHubModelsToConfigLoader(IModelConfigLoader loader, List<HubModelInfo> models, HubModelInfo selectedModel) {
+    public static void ApplyHubModelsToConfigLoader(IModelConfigLoader loader, List<HubModelInfo> models, HubModelInfo selectedModel) {
         var providers = new Dictionary<string, ModelProviderConfig>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var model in models) {

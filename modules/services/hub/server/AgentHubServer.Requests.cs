@@ -61,6 +61,7 @@ public sealed partial class AgentHubServer {
         var response = new HubConfigDefaultResponse {
             Vendor = vendors,
             CurrentProfile = currentCatalog.CurrentProviderName,
+            LoggedIn = HasAnyConfiguredApiKey(),
         };
 
         await WriteJsonResponseAsync(context.Response, response).ConfigureAwait(false);

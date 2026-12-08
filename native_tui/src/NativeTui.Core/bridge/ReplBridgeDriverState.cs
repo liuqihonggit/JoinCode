@@ -10,6 +10,8 @@ internal sealed class ReplBridgeDeps {
     public required BannerItem Banner { get; init; }
     /// <summary>权限请求挂起钩子。</summary>
     public Action<string, string>? OnPermissionRequest { get; init; }
+    /// <summary>认证结算钩子（TASK188 — /login 成功/失败后触发宿主刷新模型与会话信息）。</summary>
+    public Action<bool>? OnAuthSettled { get; init; }
     /// <summary>代码高亮器。</summary>
     public ICodeHighlighter? CodeHighlighter { get; init; }
     /// <summary>流式 Markdown 投影器。</summary>

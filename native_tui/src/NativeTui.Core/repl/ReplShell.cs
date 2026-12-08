@@ -559,6 +559,7 @@ public sealed partial class ReplShell
         var commandUsage = options.CommandUsage;
         var workspaceRoot = options.WorkspaceRoot;
         var onStopTask = options.OnStopTask;
+        var onAuthSettled = options.OnAuthSettled;
         var streamingProjector = options.StreamingProjector;
         var saveThemeAsync = options.SaveThemeAsync;
         var launchExternalEditor = options.LaunchExternalEditor;
@@ -653,7 +654,7 @@ public sealed partial class ReplShell
                 reducedMotion: false,
                 isWindows: OperatingSystem.IsWindows(),
                 wtSession: Environment.GetEnvironmentVariable("WT_SESSION"));
-        _driver = new ReplBridgeDriver(_collab.View, _collab.Spinner, _banner, BeginPermissionRequest, codeHighlighter, _collab.TokenUsage, _sizeSource, streamingProjector, issueOwnerRepo, shellTimeoutSeconds, allowStreamingText: streamingAllowed);
+        _driver = new ReplBridgeDriver(_collab.View, _collab.Spinner, _banner, BeginPermissionRequest, codeHighlighter, _collab.TokenUsage, _sizeSource, streamingProjector, issueOwnerRepo, shellTimeoutSeconds, allowStreamingText: streamingAllowed, onAuthSettled: onAuthSettled);
         _mouse = new MouseController(this);
         _render = new RenderController(this);
         _inputCtrl = new InputController(this);

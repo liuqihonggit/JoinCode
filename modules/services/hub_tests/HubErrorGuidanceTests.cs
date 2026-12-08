@@ -154,6 +154,36 @@ public class HubErrorGuidanceTests : IAsyncDisposable {
         return doc.RootElement.GetProperty("error").GetString() ?? string.Empty;
     }
 
+    /// <summary>TASK188 — /config/default 必须下发登录态：Hub 模式下客户端本地 ApiKey 恒为空，这是 TUI 登录门唯一判据。</summary>
+    [Fact]
+    public async Task ConfigDefault_ReportsLoggedInFromCredentials() {
+        Environment.SetEnvironmentVariable(KeyAEnvName, null);
+        var settings = new SettingsJson {
+            Vendor = new Dictionary<string, ProfileSettings> {
+                ["provider-a"] = new ProfileSettings {
+                    Provider = "provider-a",
+                    Protocol = ProtocolKindEnumConstants.OpenAiCompatible,
+                    Endpoint = "http://localhost:9998/v1",
+                    ApiKeyEnvVar = KeyAEnvName,
+                }
+            },
+            Current = new CurrentSettings { Profile = "provider-a" }
+        };
+        await StartHubAsync(settings, ProviderDefinitionRegistry.CreateEmpty());
+        using var client = new HttpClient();
+
+        var withoutKey = await client.GetStringAsync($"http://localhost:{_port}/config/default");
+        withoutKey.Should().Contain("\"loggedIn\":false");
+
+        Environment.SetEnvironmentVariable(KeyAEnvName, "key-a");
+        try {
+            var withKey = await client.GetStringAsync($"http://localhost:{_port}/config/default");
+            withKey.Should().Contain("\"loggedIn\":true");
+        } finally {
+            Environment.SetEnvironmentVariable(KeyAEnvName, null);
+        }
+    }
+
     public async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         if (_server is not null) {

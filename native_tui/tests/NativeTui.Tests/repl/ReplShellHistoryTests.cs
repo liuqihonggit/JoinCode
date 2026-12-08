@@ -149,8 +149,7 @@ public sealed class ReplShellHistoryTests
     public void SuggestionsActive_UpGoesToCompletion()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "API 按量计费", "/tmp"), new StringWriter(),
-            commands: [new("help", "h", [], IsHidden: false), new("hello", "h", [], IsHidden: false)]);
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "API 按量计费", "/tmp"), new StringWriter(), new ReplShellOptions { Commands = [new("help", "h", [], IsHidden: false), new("hello", "h", [], IsHidden: false)] });
         shell.SeedContent();
         shell.SeedHistory(["hist-entry"]);
         Type(shell, "/he");
@@ -247,8 +246,7 @@ public sealed class ReplShellHistoryTests
     public void CtrlR_SearchSuppressesSuggestions()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "API 按量计费", "/tmp"), new StringWriter(),
-            commands: [new("first-cmd", "d", [], IsHidden: false)]);
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "API 按量计费", "/tmp"), new StringWriter(), new ReplShellOptions { Commands = [new("first-cmd", "d", [], IsHidden: false)] });
         shell.SeedContent();
         shell.SeedHistory(["first-cmd ran"]);
         Type(shell, "fir");

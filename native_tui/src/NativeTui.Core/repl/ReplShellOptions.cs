@@ -1,0 +1,115 @@
+namespace NativeTui.Core.Repl;
+
+/// <summary>
+/// ReplShell 可选构造参数聚合 — 把 36 个平铺构造参数收敛为单一 options 对象。
+/// <para>默认值与历史构造函数保持一致；null 表示使用默认/不启用该能力。</para>
+/// </summary>
+public sealed record ReplShellOptions {
+    /// <summary>是否内联渲染（false = 备用屏）。</summary>
+    public bool Inline { get; init; } = true;
+
+    /// <summary>初始滚动消息。</summary>
+    public IReadOnlyList<IScrollItem>? SeedMessages { get; init; }
+
+    /// <summary>斜杠命令候选。</summary>
+    public IReadOnlyList<CommandSuggestion>? Commands { get; init; }
+
+    /// <summary>代码高亮器。</summary>
+    public ICodeHighlighter? CodeHighlighter { get; init; }
+
+    /// <summary>终端尺寸来源。</summary>
+    public ITerminalSizeSource? SizeSource { get; init; }
+
+    /// <summary>剪贴板写入委托。</summary>
+    public Action<string>? Clipboard { get; init; }
+
+    /// <summary>主题名。</summary>
+    public string? ThemeName { get; init; }
+
+    /// <summary>命令使用记忆。</summary>
+    public CommandUsageMemory? CommandUsage { get; init; }
+
+    /// <summary>工作区根目录（@ 文件补全）。</summary>
+    public string? WorkspaceRoot { get; init; }
+
+    /// <summary>停止任务回调。</summary>
+    public Action<string, string>? OnStopTask { get; init; }
+
+    /// <summary>流式 markdown 投影器。</summary>
+    public IStreamingMarkdownProjector? StreamingProjector { get; init; }
+
+    /// <summary>保存主题异步委托。</summary>
+    public Func<string, Task>? SaveThemeAsync { get; init; }
+
+    /// <summary>外部编辑器启动委托。</summary>
+    public Func<string, Task<string?>>? LaunchExternalEditor { get; init; }
+
+    /// <summary>输入泵。</summary>
+    public IInputPump? InputPump { get; init; }
+
+    /// <summary>保存导出异步委托。</summary>
+    public Func<string, Task<string?>>? SaveExportAsync { get; init; }
+
+    /// <summary>搜索来源。</summary>
+    public ISearchSource? SearchSource { get; init; }
+
+    /// <summary>终端状态协调器。</summary>
+    public TerminalStatusCoordinator? TerminalStatus { get; init; }
+
+    /// <summary>键位表。</summary>
+    public KeybindingProfile? Keybindings { get; init; }
+
+    /// <summary>issue 所属 owner/repo。</summary>
+    public string? IssueOwnerRepo { get; init; }
+
+    /// <summary>shell 超时秒数。</summary>
+    public int ShellTimeoutSeconds { get; init; } = 120;
+
+    /// <summary>备用屏控制器。</summary>
+    public AlternateScreenController? AlternateScreen { get; init; }
+
+    /// <summary>选区状态。</summary>
+    public SelectionState? Selection { get; init; }
+
+    /// <summary>选中即复制委托。</summary>
+    public Action<string>? CopySelection { get; init; }
+
+    /// <summary>空闲返回分钟阈值。</summary>
+    public int? IdleReturnThresholdMinutes { get; init; }
+
+    /// <summary>空闲返回 token 阈值。</summary>
+    public long? IdleReturnTokenThreshold { get; init; }
+
+    /// <summary>图片文件读取委托。</summary>
+    public Func<string, ImageAttachment?>? LoadImageFromFile { get; init; }
+
+    /// <summary>vim 编辑模式开关。</summary>
+    public bool VimMode { get; init; }
+
+    /// <summary>滚轮加速度基础步长。</summary>
+    public double? WheelBaseLines { get; init; }
+
+    /// <summary>剪贴板图片读取委托。</summary>
+    public Func<Task<ImageAttachment?>>? ReadClipboardImage { get; init; }
+
+    /// <summary>状态栏模板。</summary>
+    public string? StatusLineTemplate { get; init; }
+
+    /// <summary>状态栏模型提供者。</summary>
+    public Func<string?>? StatusLineModelProvider { get; init; }
+
+    /// <summary>默认 shell 名。</summary>
+    public string? DefaultShell { get; init; }
+
+    /// <summary>gitignore 判定委托。</summary>
+    public Func<string, bool>? GitignorePredicate { get; init; }
+
+    /// <summary>shell 补全器。</summary>
+    public ShellCompleter? ShellCompleter { get; init; }
+
+    /// <summary>流式预览门控（null = 按平台/环境判定）。</summary>
+    public bool? AllowStreamingText { get; init; }
+
+    /// <summary>kitty 键盘协议。</summary>
+    public bool KittyKeyboard { get; init; }
+}

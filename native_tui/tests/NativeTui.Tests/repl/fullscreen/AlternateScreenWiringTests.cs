@@ -31,10 +31,7 @@ public sealed class AlternateScreenWiringTests
                 ? new AlternateScreenController(harness.AltOutput.Write)
                 : null;
             var banner = new BannerItem("0.0.0", "m", "b", "C:\\");
-            harness.Shell = new ReplShell(
-                harness.Engine, banner, harness.ShellOutput,
-                sizeSource: new FakeTerminalSizeSource(80, 24),
-                alternateScreen: controller);
+            harness.Shell = new ReplShell(harness.Engine, banner, harness.ShellOutput, new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), AlternateScreen = controller });
             harness.Shell.SeedContent();
             return harness;
         }

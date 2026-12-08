@@ -22,8 +22,7 @@ public sealed class ReplShellWiringCommandUxTests
         var engine = new FakeReplEngine();
         var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", "/tmp");
         var usage = new CommandUsageMemory(timeProvider: new FakeTimeProvider());
-        var shell = new ReplShell(engine, banner, new StringWriter(), commands: Commands,
-            sizeSource: new FakeTerminalSizeSource(80, 24), commandUsage: usage, workspaceRoot: workspaceRoot, shellCompleter: shellCompleter);
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { Commands = Commands, SizeSource = new FakeTerminalSizeSource(80, 24), CommandUsage = usage, WorkspaceRoot = workspaceRoot, ShellCompleter = shellCompleter });
         shell.SeedContent();
         return (shell, engine, usage);
     }

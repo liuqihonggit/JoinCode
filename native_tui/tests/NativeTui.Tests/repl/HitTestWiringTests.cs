@@ -45,14 +45,7 @@ public sealed class HitTestWiringTests
         public static Harness Create(IReadOnlyList<IScrollItem>? seeds = null)
         {
             var harness = new Harness();
-            harness.Shell = new ReplShell(
-                harness.Engine,
-                new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"),
-                harness.Output,
-                inline: false,
-                sizeSource: new FakeTerminalSizeSource(80, 24),
-                seedMessages: seeds,
-                selection: harness.Selection);
+            harness.Shell = new ReplShell(harness.Engine, new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"), harness.Output, new ReplShellOptions { Inline = false, SizeSource = new FakeTerminalSizeSource(80, 24), SeedMessages = seeds, Selection = harness.Selection });
             harness.Shell.SeedContent();
             return harness;
         }

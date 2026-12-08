@@ -35,14 +35,7 @@ public sealed class KeybindingWiringTests
     {
         var engine = new FakeReplEngine();
         var output = new StringWriter();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("1.0.0", "m", "b", "/tmp"),
-            output,
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            clipboard: clipboard,
-            launchExternalEditor: launchExternalEditor,
-            keybindings: keybindings);
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), output, new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), Clipboard = clipboard, LaunchExternalEditor = launchExternalEditor, Keybindings = keybindings });
         shell.SeedContent();
         return (shell, engine, output);
     }

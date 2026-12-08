@@ -87,12 +87,7 @@ public sealed class TranscriptWrapTests
     {
         var longText = string.Concat(Enumerable.Repeat("系统提示词长段落内容", 12));
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("0.0.0", "m", "b", "C:\\"),
-            new StringWriter(),
-            seedMessages: [new UserMessageItem(longText)],
-            sizeSource: new FixedSizeSource(40, 30));
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { SeedMessages = [new UserMessageItem(longText)], SizeSource = new FixedSizeSource(40, 30) });
         shell.SeedContent();
 
         var lines = shell.BuildTranscriptSnapshot().Lines;

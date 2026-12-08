@@ -79,7 +79,7 @@ public static class Program
             "供应商",
             DemoVendorItems,
             _ => { });
-        var shell = new ReplShell(pickerEngine, banner, Console.Out, inline: !viewport, seedMessages: SeedMessages(), commands: DemoCommands(), codeHighlighter: new TextMateCodeHighlighter(dark: true));
+        var shell = new ReplShell(pickerEngine, banner, Console.Out, new ReplShellOptions { Inline = !viewport, SeedMessages = SeedMessages(), Commands = DemoCommands(), CodeHighlighter = new TextMateCodeHighlighter(dark: true) });
         pickerEngine.Attach(shell);
         shell.Run();
         shell.WriteExit();
@@ -171,9 +171,7 @@ public static class Program
             var banner = new BannerItem(info.Version, info.Model, info.Billing, info.WorkingDirectory);
             // M8-8 后续 — x 停止后台任务：bridge 模式经 IReplEngine 接口写子进程 stdin stop_task 请求
             //（引擎侧分派 CancelFork/StopTeammate 后 cancelled 终态事件泵回推面板）
-            var shell = new ReplShell(engine, banner, Console.Out, inline: !viewport,
-                onStopTask: engine.StopBackgroundTask,
-                codeHighlighter: new TextMateCodeHighlighter(dark: true));
+            var shell = new ReplShell(engine, banner, Console.Out, new ReplShellOptions { Inline = !viewport, OnStopTask = engine.StopBackgroundTask, CodeHighlighter = new TextMateCodeHighlighter(dark: true) });
             shell.Run();
             shell.WriteExit();
         }
@@ -395,8 +393,7 @@ public static class Program
             {
                 new("help", "帮助", [], false),
             };
-            var shell = new ReplShell(engine, banner, new StringWriter(), commands: commands,
-                shellCompleter: completer);
+            var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { Commands = commands, ShellCompleter = completer });
             shell.SeedContent();
 
             // 进 bash mode：空输入 + !

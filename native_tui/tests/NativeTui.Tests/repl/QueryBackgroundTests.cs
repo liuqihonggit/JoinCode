@@ -17,8 +17,7 @@ public sealed class QueryBackgroundTests
     private static (ReplShell Shell, FakeReplEngine Engine) CreateShell()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"),
-            new StringWriter(), sizeSource: new FixedSizeSource(80, 30));
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { SizeSource = new FixedSizeSource(80, 30) });
         shell.SeedContent();
         return (shell, engine);
     }

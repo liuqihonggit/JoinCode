@@ -14,10 +14,7 @@ public sealed class ReplShellDialogWiringGlobalSearchTests
         FakeSearchSource source,
         long clock = 1_000_000)
     {
-        var shell = new ReplShell(new FakeReplEngine(), new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            workspaceRoot: "/tmp",
-            searchSource: source);
+        var shell = new ReplShell(new FakeReplEngine(), new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), WorkspaceRoot = "/tmp", SearchSource = source });
         shell.EscClock = () => clock;
         shell.SeedContent();
         return (shell, source);
@@ -65,9 +62,7 @@ public sealed class ReplShellDialogWiringGlobalSearchTests
     [Fact]
     public void GlobalSearchTrigger_NoSource_ShowsNotice()
     {
-        var shell = new ReplShell(new FakeReplEngine(), new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            workspaceRoot: "/tmp");
+        var shell = new ReplShell(new FakeReplEngine(), new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), WorkspaceRoot = "/tmp" });
         shell.SeedContent();
 
         shell.HandleRawKeyPress(SearchTrigger());
@@ -80,9 +75,7 @@ public sealed class ReplShellDialogWiringGlobalSearchTests
     [Fact]
     public void GlobalSearchTrigger_NoWorkspaceRoot_ShowsDegradedFeedback()
     {
-        var shell = new ReplShell(new FakeReplEngine(), new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            searchSource: new FakeSearchSource());
+        var shell = new ReplShell(new FakeReplEngine(), new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), SearchSource = new FakeSearchSource() });
         shell.SeedContent();
 
         shell.HandleRawKeyPress(SearchTrigger());

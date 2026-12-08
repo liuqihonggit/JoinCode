@@ -16,7 +16,7 @@ public sealed class PermissionExplanationFlowTests
     {
         var engine = new FakeReplEngine();
         var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", "/tmp");
-        var shell = new ReplShell(engine, banner, new StringWriter(), sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         engine.Events.Enqueue(new BridgeEvent.TurnStarted());
         engine.Events.Enqueue(new BridgeEvent.PermissionRequest("Bash", "运行演示命令"));

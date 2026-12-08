@@ -26,10 +26,7 @@ public sealed class TerminalStatusWiringTests
             var tracker = new TerminalTitleTracker("JoinCode", harness.TitleWrites.Add);
             var coordinator = new TerminalStatusCoordinator(harness.Output, tracker, tabStatus, progress);
             var banner = new BannerItem("0.0.0", "m", "b", "C:\\");
-            harness.Shell = new ReplShell(
-                harness.Engine, banner, harness.ShellOutput,
-                sizeSource: new FakeTerminalSizeSource(80, 24),
-                terminalStatus: coordinator);
+            harness.Shell = new ReplShell(harness.Engine, banner, harness.ShellOutput, new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), TerminalStatus = coordinator });
             harness.Shell.SeedContent();
             return harness;
         }
@@ -150,7 +147,7 @@ public sealed class TerminalStatusWiringTests
         var engine = new FakeReplEngine();
         var banner = new BannerItem("0.0.0", "m", "b", "C:\\");
         var output = new StringWriter();
-        var shell = new ReplShell(engine, banner, output, sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, banner, output, new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         engine.Events.Enqueue(new BridgeEvent.TurnStarted());
         shell.DrainEngine();

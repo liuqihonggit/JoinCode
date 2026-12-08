@@ -14,11 +14,7 @@ public sealed class CommandDialogTests
     private static (ReplShell Shell, FakeReplEngine Engine) CreateShell()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("1.0.0", "m", "b", "/tmp"),
-            new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         return (shell, engine);
     }

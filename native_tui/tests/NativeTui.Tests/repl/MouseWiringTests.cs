@@ -30,15 +30,7 @@ public sealed class MouseWiringTests
         public static Harness Create(bool inline = true, IReadOnlyList<IScrollItem>? seeds = null)
         {
             var harness = new Harness();
-            harness.Shell = new ReplShell(
-                harness.Engine,
-                new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"),
-                harness.Output,
-                inline: inline,
-                sizeSource: new FakeTerminalSizeSource(80, 24),
-                seedMessages: seeds,
-                selection: harness.Selection,
-                copySelection: harness.Copies.Add);
+            harness.Shell = new ReplShell(harness.Engine, new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"), harness.Output, new ReplShellOptions { Inline = inline, SizeSource = new FakeTerminalSizeSource(80, 24), SeedMessages = seeds, Selection = harness.Selection, CopySelection = harness.Copies.Add });
             harness.Shell.SeedContent();
             return harness;
         }
@@ -255,13 +247,7 @@ public sealed class MouseWiringTests
     public void CopySelectionNotInjected_StillSelectsWithoutCopy()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("1.0.0", "m", "b", "/tmp"),
-            new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            seedMessages: [new AssistantMessageItem("null 降级测试")],
-            selection: new SelectionState(static () => 0));
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), SeedMessages = [new AssistantMessageItem("null 降级测试")], Selection = new SelectionState(static () => 0) });
         shell.SeedContent();
         shell.RenderAndFlush();
         var (row, col) = LocateWord(shell.FrontBuffer!, "降级");

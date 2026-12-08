@@ -30,9 +30,7 @@ public sealed class ClipboardImagePasteTests
         KeybindingProfile? keybindings = null)
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"),
-            new StringWriter(), sizeSource: new FixedSizeSource(80, 30),
-            keybindings: keybindings, readClipboardImage: readClipboardImage);
+        var shell = new ReplShell(engine, new BannerItem("0.0.0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { SizeSource = new FixedSizeSource(80, 30), Keybindings = keybindings, ReadClipboardImage = readClipboardImage });
         shell.SeedContent();
         return (shell, engine);
     }

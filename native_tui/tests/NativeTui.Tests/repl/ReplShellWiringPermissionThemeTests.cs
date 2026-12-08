@@ -13,7 +13,7 @@ public sealed class ReplShellWiringPermissionThemeTests
     {
         var engine = new FakeReplEngine();
         var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", "/tmp");
-        var shell = new ReplShell(engine, banner, new StringWriter(), sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
         engine.Events.Enqueue(new BridgeEvent.TurnStarted());
         engine.Events.Enqueue(new BridgeEvent.PermissionRequest("Bash", "运行演示命令"));
@@ -128,8 +128,7 @@ public sealed class ReplShellWiringPermissionThemeTests
     public void ThemeCommand_ValidName_SwitchesLocally()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
 
         Type(shell, "/theme light");
@@ -148,9 +147,7 @@ public sealed class ReplShellWiringPermissionThemeTests
     {
         var engine = new FakeReplEngine();
         var saved = new List<string>();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            saveThemeAsync: name => { saved.Add(name); return Task.CompletedTask; });
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), SaveThemeAsync = name => { saved.Add(name); return Task.CompletedTask; } });
         shell.SeedContent();
 
         Type(shell, "/theme auto");
@@ -169,9 +166,7 @@ public sealed class ReplShellWiringPermissionThemeTests
     {
         var engine = new FakeReplEngine();
         var saved = new List<string>();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            saveThemeAsync: name => { saved.Add(name); return Task.CompletedTask; });
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), SaveThemeAsync = name => { saved.Add(name); return Task.CompletedTask; } });
         shell.SeedContent();
 
         Type(shell, "/theme light");
@@ -193,9 +188,7 @@ public sealed class ReplShellWiringPermissionThemeTests
     public void ThemeCommand_SaveDelegateThrows_DegradesSilently()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            saveThemeAsync: _ => throw new IOException("disk full"));
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), SaveThemeAsync = _ => throw new IOException("disk full") });
         shell.SeedContent();
 
         Type(shell, "/theme dark");
@@ -221,8 +214,7 @@ public sealed class ReplShellWiringPermissionThemeTests
     public void ThemeCommand_UnknownName_ShowsGuidance()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
 
         Type(shell, "/theme nosuch");
@@ -239,8 +231,7 @@ public sealed class ReplShellWiringPermissionThemeTests
     public void ThemeCommand_NoArgument_ListsNames()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
 
         Type(shell, "/theme");
@@ -259,8 +250,7 @@ public sealed class ReplShellWiringPermissionThemeTests
     {
         var writer = new StringWriter();
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), writer,
-            inline: inline, sizeSource: new FakeTerminalSizeSource(80, 24));
+        var shell = new ReplShell(engine, new BannerItem("1", "m", "b", "/tmp"), writer, new ReplShellOptions { Inline = inline, SizeSource = new FakeTerminalSizeSource(80, 24) });
         shell.SeedContent();
 
         shell.WriteExit();

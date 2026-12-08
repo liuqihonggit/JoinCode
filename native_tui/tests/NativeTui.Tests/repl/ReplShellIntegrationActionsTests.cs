@@ -15,12 +15,7 @@ public sealed class ReplShellIntegrationActionsTests
     {
         var engine = new FakeReplEngine();
         var copied = new List<string>();
-        var shell = new ReplShell(
-            engine,
-            new BannerItem("1.0.0", "m", "b", "/tmp"),
-            new StringWriter(),
-            sizeSource: new FakeTerminalSizeSource(80, 24),
-            clipboard: withClipboard ? copied.Add : null);
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions { SizeSource = new FakeTerminalSizeSource(80, 24), Clipboard = withClipboard ? copied.Add : null });
         shell.SeedContent();
         return (shell, engine, copied);
     }

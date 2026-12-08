@@ -13,7 +13,7 @@ public sealed class SlashInteractionDefectTests
 {
     private static ReplShell CreateShell(params CommandSuggestion[] commands) {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), commands: commands);
+        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { Commands = commands });
         shell.SeedContent();
         return shell;
     }
@@ -51,7 +51,7 @@ public sealed class SlashInteractionDefectTests
     public void HintOnly_EnterSubmitsOriginalInput()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), commands: [HintCommand()]);
+        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { Commands = [HintCommand()] });
         shell.SeedContent();
         Type(shell, "/btw 你好");
 
@@ -77,7 +77,7 @@ public sealed class SlashInteractionDefectTests
     public void RealValues_EnterCompletesAndSubmits()
     {
         var engine = new FakeReplEngine();
-        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), commands: [ValuesCommand()]);
+        var shell = new ReplShell(engine, new BannerItem("0", "m", "b", "C:\\"), new StringWriter(), new ReplShellOptions { Commands = [ValuesCommand()] });
         shell.SeedContent();
         Type(shell, "/effort hi");
 

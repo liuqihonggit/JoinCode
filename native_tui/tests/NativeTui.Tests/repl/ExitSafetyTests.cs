@@ -22,7 +22,7 @@ public sealed class ExitSafetyTests
     private static (ReplShell Shell, FakeReplEngine Engine, ManualClock Clock) CreateShell(Action<string>? clipboard = null) {
         var engine = new FakeReplEngine();
         var banner = new BannerItem("0.0.0", "m", "b", "C:\\");
-        var shell = new ReplShell(engine, banner, new StringWriter(), clipboard: clipboard);
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { Clipboard = clipboard });
         shell.SeedContent();
         var clock = new ManualClock();
         shell.EscClock = clock.Tick;

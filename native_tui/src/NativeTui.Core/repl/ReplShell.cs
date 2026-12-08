@@ -16,13 +16,13 @@ public sealed partial class ReplShell
     internal readonly ReplUiState _uiState = new();
     internal readonly ReplDialogState _dialogs = new();
     private readonly ReplBackgroundWorkState _background = new();
-    private readonly ReplInputCollaborators _inputState = new();
+    internal readonly ReplInputCollaborators _inputState = new();
     private readonly ReplCallbacks _callbacks = new();
     private readonly ReplHostState _hostState = new();
-    private readonly ReplRenderCollaborators _collab = new();
+    internal readonly ReplRenderCollaborators _collab = new();
     private readonly TextWriter _output;
     private readonly TranscriptController _transcript;
-    private readonly ITerminalSizeSource _sizeSource;
+    internal readonly ITerminalSizeSource _sizeSource;
     private readonly WheelSpeedTracker _wheelSpeed;
 
     /// <summary>动画 tick 周期（基准 spinner setInterval 50ms）。</summary>

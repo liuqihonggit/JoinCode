@@ -239,31 +239,40 @@ scope the toolset, `--dry-run` shows operations without executing, `--force` ski
 
 ## Architecture
 
-> ✅ **Architecture migration complete** — [ADR 0103](docs/implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md) restructured from numeric prefixes (`00_generators/`~`09_app_*`) to semantic grouping (`build/ gen/ lib/ llm/ kit/ server/ app/ test/ tool/`) with flat internals (eliminating `src/`+`tests/` double layer). See [docs/proposed/design/DSG004-flatten-restructure-plan.md). Paths below reflect the new semantic structure.
+> ✅ **Architecture migration complete** — [ADR 0103](docs/implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md) dropped the numeric prefixes (`00_generators/`~`09_app_*`) and the `src/`+`tests/` double layer; [ADR 0137](docs/implemented/adr/data_core_selection/0137-colocation-module-isolation.md) then colocated each domain's code and tests under `modules/<domain>/`. See [DSG004](docs/proposed/design/DSG004-flatten-restructure-plan.md) for the flatten plan. Paths below reflect the current structure.
 
-JoinCode uses a **seven-layer solution isolation** architecture with strict
-dependency ordering:
+JoinCode is organised as **16 functional domains colocated under `modules/`**
+(ADR 0137); the old `gen/ lib/ kit/ server/ app/` names from
+[ADR 0103](docs/implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md)
+survive only as *solution folders* inside `build/sln/*.slnx`, not as directories:
 
 ```
-① Generators      →  gen/*/ (source generators, netstandard2.0)
-② Foundation      →  lib/*/ (abstractions, async lock, plugins, transport contracts)
-③ Infrastructure  →  lib/*/ (infrastructure, transport impl)
-④ Core            →  kit/*/ (ai, execution, safety, search)
-⑤ Services        →  server/*/ + llm/*/ (MCP, vision, bridge, dream, eyes, …)
-⑥ Composition     →  kit/*/ (composition, clock, pipelines)
-⑦ App             →  app/*/ (JoinCode CLI, TUI, GUI, Sdk) + test/
+modules/abstractions/    契约与基元（primitives / interfaces / models / configuration …）
+modules/guard/           配置、权限、安全、钩子
+modules/cognition/       工具执行（hands / brain 上下文 / prompts）
+modules/llm/             模型协议与查询服务
+modules/composition/     命令装配（slash 命令、流水线）
+modules/services/        独立进程与外部服务（hub / mcp / bridge / dream / eyes）
+modules/apps/            宿主（cli / engine app / native_tui_host）
+modules/tools/ modules/async_primitives/ modules/collections/ modules/perception/ …
+test/unit|mock|integration|aot|benchmarks/  跨域测试
+native_tui/ native_gui/  UI 宿主（不在 JoinCode.slnx 内）
+resources/               运行期唯一真相 YAML（composition 服务表、供应商预设）
 ```
+
+Dependency direction is enforced by the analyzers and by
+`non_deliverables_tools/architecture/ArchitectureGate.ps1`, not by folder depth.
 
 ### Key Design Decisions
 
 | Decision | ADR |
 |----------|-----|
-| Seven-layer slnx isolation | 0001 |
+| 16 domains colocated, code next to tests | [0137](docs/implemented/adr/data_core_selection/0137-colocation-module-isolation.md) |
 | NativeAOT, no Microsoft AI packages | [0002](docs/implemented/adr/architecture/0002-nativeaot-no-microsoft-ai-packages.md) |
 | Rebase over merge | [0003](docs/implemented/adr/interaction/0003-rebase-over-merge.md) |
 | Config over code for modalities | [0004](docs/implemented/adr/architecture/0004-config-over-code-modalities.md) |
 | File-driven UI | [0005](docs/implemented/adr/architecture/0005-file-driven-ui.md) |
-| TDD double-layer | [0006](docs/archived/adr/architecture/0006-tdd-double-layer.md) |
+| Tests guard key points only | [0194](docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md) |
 | Progressive development | [0007](docs/implemented/adr/architecture/0007-progressive-development.md) |
 | Archive to `.xxx/`, never delete | [0008](docs/implemented/adr/architecture/0008-archive-to-xxx-not-delete.md) |
 | Defense-in-depth L1–L10 | [0036](docs/implemented/adr/platform_transport/0036-defense-in-depth-l1-l10.md) |
@@ -322,10 +331,11 @@ CI is split into reusable workflows under `.github/workflows/` (PR → `main`):
 | Workflow | Description |
 |----------|-------------|
 | `ci.yml` | Main entry — calls sub-workflows |
-| `ci-build.yml` | 7-layer ordered build + component tests + satellite projects |
+| `ci-build.yml` | Affected-component detection + source-only build of `build/sln/JoinCode.Pack.slnx` (tests excluded by design) + component packages |
 | `ci-unit-tests.yml` | Each csproj = 1 independent matrix job, `--filter "Category!=Integration&Category!=Benchmark"` |
-| `ci-integration.yml` | `Integration.Tests` + App.slnx filter groups |
+| `ci-integration.yml` | `test/integration/integration.tests` + `test/mock/mock_server.e2e.tests` |
 | `ci-e2e.yml` | MockServer.E2E.Tests + Sync.Integration.Tests + CodeIndex.E2E.Tests + smoke tests |
+| `ci-architecture.yml` | Architecture gate + generated `docs/reference/` check + full-solution compile when contracts change |
 | `mutation-testing.yml` | Stryker.NET, scheduled daily |
 
 ---
@@ -411,7 +421,7 @@ development setup, coding conventions, and the PR workflow.
 
 Key points:
 
-- Follow the [seven-layer build order](.github/CONTRIBUTING.md#architecture-overview)
+- Build the affected project only; use `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed` for the fast path
 - Use [Conventional Commits](https://www.conventionalcommits.org/) format
 - `TreatWarningsAsErrors` is enabled — zero warnings allowed
 - Write ADRs for architecturally significant decisions

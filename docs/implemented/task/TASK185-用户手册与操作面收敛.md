@@ -111,12 +111,43 @@
 2. **相对 `JCC_APP_DATA_FOLDER` 会串档案**。自动拉起的 Hub 用自己的 CWD 解析相对路径，读到的是另一份档案，症状是"改了没生效"。隔离验收一律传绝对 Windows 路径。
 3. **改了 Hub 不重编客户端 = 拿旧 exe 验收**。`FetchHubModelsAsync` 的打点加在 `JoinCode.csproj`，只重编 `Hub.csproj` 时客户端仍显示空模型。
 4. **裸 `git stash` 类"清理"禁做**：删文件一律走 `.xxx/*.del` 归档（ADR 0008），归档后必须修 `<see cref>`、`GlobalUsings` 与旧测试引用。
+5. **测试里 `ProviderDefinitionRegistry.Create(loader, null, null)` = 把开发机 `~/.jcc` 当 fixture**。断言在本地绿、在干净 CI 上必红（预设供应商数量不同）。单测要显式给 fs（mock）或用 `CreateEmpty()`/`CreateBuiltInOnly()`，别让全局静态目录决定期望值。
+6. **"绿"不等于"对"**：`providers:1` 一直通过，是因为端点被注册表抹掉、目录只剩测试供应商——一个真 bug 恰好喂饱了一条脆断言。断言反直觉地通过时，先去打真实值（探针 throw 带 body），别急着往下走。
 
-## 后续（本任务不做，已留证据）
+## 收尾 D：第一轮标「未做」的三项
 
-- `modules/services/hub/app/default_vendors.json` 与 `vendor_inferences.yml` 双份供应商表：目录改为注册表驱动后它已冗余，但删除要连带重写 3 个 `ProgramTests`，收益/风险不匹配，另开任务。
-- `.github/CONTRIBUTING.md` 仍是迁移前布局（`dotnet build App.slnx`、`core/ai/Llm/src/Llm.csproj` 都不存在）。README 已改对，CONTRIBUTING 属贡献者文档，另开任务统一修。
+| 项 | 落点 | 结论 |
+|----|------|------|
+| D1 `default_vendors.json` 冗余 | `modules/services/hub/app/Program.cs` + `Hub.csproj` + `modules/services/hub/app/default_vendors.json` | **已删（归档 `.xxx/*.del`）**。读透后发现它不只是冗余：兜底替换的是整个 `SettingsJson`，含 `"current": {"profile": "sensenova"}`，用户没配 vendor 时首跑被强行指向 sensenova——正是「401 报了个没选过的供应商」的根因之一。`[jcchub] Providers:` 改报 `server.Catalog.GetProviderNames().Count`（原来报 settings 条数，与真实目录无关） |
+| D2 `.github/CONTRIBUTING.md` 迁移前布局 | 全文重写 | **已改**。删除不存在的 `Generators/Foundation/…/App.slnx` 七段构建、`.\build.ps1`（真实路径 `build/build.ps1`）、`core/ai/Llm/src/Llm.csproj`（真实 `modules/llm/core/Llm.csproj`）、`tests/Unit/Hands.Tests`；不存在的 ADR 0001 换成 ADR 0137；已归档的 ADR 0006 双层 TDD 换成 ADR 0194 只守关键点；补 `build/sln/*.slnx` 项目数、测试位置、门禁脚本、斜杠命令生成链，ADR 落点改 `docs/proposed/adr/<主题>/` → `docs/implemented/` |
+| D3 `/cost`↔`/stats`、`/usage` 三命令、`--output-format` | 见文末撤销记录 | **确认撤销，不是遗漏**。`/cost`（成本，`today\|session\|total`）与 `/stats`（会话统计，`today\|total\|7d\|30d\|all\|session` + `stat` 别名）数据源与参数面都不同；`/usage` 是速率限制用量（别名 `rate-limit`），`/extra-usage` 与 `/rate-limit-options` **已经是 `IsHidden = true`**，`/help` 可见 82 条不含它们；`--output-format` 是 SDK 方言别名，子进程在传。合并必然改行为，超出用户批准的「零风险」档 |
+
+### D 轮暴露的新缺陷（计划外，已修）
+
+`ProviderDefinitionRegistry.ApplyVendorFromSettingsAsync` 把 settings.yml 的 vendor 节点当**整条替换**：只读 `protocol`/`apiKeyEnvVar`/`anthropicBeta`，`endpoint` 读不到且 `defaultEndpoint` 硬传 `null`，缺省 `protocol` 还被填成 `openai-compatible`。取证（临时探针，跑完归档）：
+
+```text
+PROBE body={"status":"ok","agents":0,"providers":1} | catalog=test-provider
+          | registry=openai,anthropic,azure,deepseek,agnes,sensenova,zhipu,deepseek-anthropic
+```
+
+8 个已注册预设因端点为 null 被 `BuildCatalog` 全部跳过——ADR 0197 的「打底」在有 settings.yml 的机器上实际等于「抹平」。修复为字段级覆盖，并把 Hub 目录的激活项判定收敛到「无用户选择且目录唯一供应商」才自动激活（细节已写进 ADR 0197「修订」节）。
+
+## 验收表（D 轮）
+
+| 项 | 基建实现 | 消费点 | 已实现 | 已验收（真机验收记录） |
+|----|----------|--------|--------|------------------------|
+| D1 嵌入兜底删除 | `Program.cs`（`ResolveSettings`/`LoadDefaultVendorsFromEmbeddedResource` 移除）+ `Hub.csproj` 去掉 `EmbeddedResource` | `jcchub.exe` 启动行、`/health` | ✅ | ✅ `[jcchub] Providers: 4, Agents: 0`（不再来自嵌入表，也不再冒出 sensenova） |
+| D4 注册表字段级覆盖 | `ProviderDefinitionRegistry.ApplyVendorFromSettingsAsync` | Hub `BuildCatalog`、`ProviderSwitchService`、`SettingsMapper`、`StartupWorkflow` 的 `DefaultEndpoint` 消费点 | ✅ | ✅ 隔离档案 `D:/project/w1/.jcc-t185e`（`vendor.deepseek` 不写 endpoint）→ `/config/default` = `{'deepseek': 'https://api.deepseek.com', …}`、`currentProfile: 'deepseek'`；`/health` → `"providers":4` |
+| D5 激活项不冒充用户选择 | `AgentHubServer.Catalog.cs` `FetchModelsAsync` | `/config/default` → 客户端 `ConvertHubConfigToSettingsJson` 写 `current.profile` | ✅ | ✅ 干净档案 `D:/project/w1/.jcc-t185d` → 拉完模型后 `currentProfile: ''`（修复前 `'openai'`），供应商仍是 4 个预设 |
+| D6 测试去环境耦合 | `Hub.Tests` 注册表改 `CreateEmpty()` | `HealthEndpoint_ReturnsProviderCount` 等 20 例 | ✅ | ✅ `已通过! - 失败: 0，通过: 39，总计: 39`（含 2 条新目录规则锁）；guard 侧 4 条合并规则锁 → `已通过! - 失败: 0，通过: 1523，总计: 1523` |
+| D2 CONTRIBUTING | 全文 | 贡献者第一屏 | ✅ | ✅ 链接存在性脚本：`links checked: 24 / missing: none`；反引号路径 10 条仅裸名 `JoinCode.slnx` 未匹配（正文指代 `build/sln/JoinCode.slnx`，已在上文列出） |
+| 门禁与全仓编译 | `Gen-UserReferenceDocs.py --check`、`Verify-SlashCommandPolicies.py`、`Build-AllDomains.ps1` | CI `Architecture Gate` | ✅ | ✅ `[OK] 参考页与源码一致` + `=== 汇总: 96 命令 / 35 CLI 参数 / 104 环境变量 ===`；`[OK] 斜杠命令对账通过: 96 个命令 / 98 个参数，help/node/策略与源码一致`；`Domain Ok generators True · solution True · native_tui True · native_gui True → 全部通过` |
+
+## 后续（仍不做，已留证据）
+
 - `/cost` 与 `/stats` 数据源不同（`cost-tracking.json` vs 会话统计），若将来要合并，得先统一 tracker，不能靠别名糊过去。
+- `README.md` 的 Contributing 段仍只讲测试与真机验收，指向 `CONTRIBUTING.md`；贡献者细节以该文件为准，不再双写。
 
 <!-- 🤖 Auto Decision: Hub 模式下 /login 不再拒绝，改为写共用 auth.yml / 原因：Hub 的 ResolveApiKeyForEntry 读的就是同一份 ~/.jcc/auth.yml，拒绝分支把用户推进死胡同，手册第 2 步无法成立 / 替代方案：让 Hub 暴露凭据写入端点（多一层协议，凭据过 HTTP，否决）/ 验证：真机 /health providers=6 → 写 auth.yml 触发 Hub「开始热重载 Provider 配置 → API Key: 已配置」，JoinCode.slnx 0W/0E -->
 <!-- 🤖 Auto Decision: 新增 ProviderDefinitionRegistry.CreateBuiltInOnly 而非复用 Create / 原因：Hub 需要内置预设但不需要 settings 覆盖，Create 的签名会逼调用方构造一份 settings / 替代方案：CreateEmpty + 事后播种（漏一步就复现本次 bug，否决）/ 验证：LoginCommandTest 14/14 含新回归锁 Execute_HubMode_WritesSharedAuthFileInsteadOfRefusing -->
@@ -126,3 +157,7 @@
 <!-- 🤖 Auto Decision: 参考页门禁挂 ci-architecture.gate 而非 ci-build / 原因：AGENTS §4.1 禁止把纯校验 job 塞回 ci-build.yml（needs 等整个可复用工作流）/ 替代方案：新建独立 workflow（多一条入口，收益不足）/ 验证：与既有 ArchitectureGate 同步长，无 artifact 依赖 -->
 <!-- 🤖 Auto Decision: 用户可见文案 models.json → models.yml（含测试断言）/ 原因：SettingsJsonModelWriter 写回 models.yml，.json 只是 ConfigFileFormat 迁移回落；照文案改文件会让用户白改 / 替代方案：保留 .json 文案（真机误导，否决）/ 验证：host.tests 12/12 通过，JoinCode.slnx 0W/0E -->
 <!-- 🤖 Auto Decision: 撤销 B3/B4/B6/B7 与 B8 的 --print/--sdk-url 删除 / 原因：/cost 与 /stats 数据源不同、/version 带 IsAvailableWithoutServer、/usage 三命令参数面不同、--output-format 是 SDK 方言别名；删 --print/--sdk-url 触发两条子进程回归锁测试编译失败（跨域假绿陷阱）/ 替代方案：为收敛而改行为（超出用户批准的「零风险」档，否决）/ 验证：全仓编译恢复 0W/0E，slash 门禁 96/98 一致 -->
+<!-- 🤖 Auto Decision: 删除 jcchub 的 default_vendors.json 嵌入兜底而不是补 current 判断 / 原因：兜底替换整个 SettingsJson（含 current.profile=sensenova），既与 ADR 0197 重复又是"401 报没选过的供应商"的根因；补判断等于把第二份真相长期化 / 替代方案：只删 current 节点（仍留双份供应商表，否决）；保留文件但改成只读预设（与 vendor_inferences.yml 并存，否决）/ 验证：jcchub 真机 `[jcchub] Providers: 4, Agents: 0`，Hub.Tests 39/39 -->
+<!-- 🤖 Auto Decision: settings.yml 的 vendor 节点改为字段级覆盖内置预设 / 原因：整条替换会把预设 endpoint/protocol 抹成 null，BuildCatalog 随即跳过全部内置供应商（探针实测 registry=8 而 catalog=1）；ADR 0197 的"打底"因此形同虚设 / 替代方案：在 BuildCatalog 里二次回退查 yml（把合并逻辑散到两处，否决）；把用户 endpoint 写回注册表加载前的 dict（同义，只是位置更差，否决）/ 验证：guard_config_tests 新增 4 条规则锁全绿（1523/1523），真机 .jcc-t185e 档案 deepseek 端点存活且 currentProfile=deepseek -->
+<!-- 🤖 Auto Decision: FetchModelsAsync 无用户选择时只在目录唯一供应商的情况下自动激活 / 原因：providerNames[0] 是注册表顺序，把它写进 current 会让客户端 settings.yml 落一个用户没选过的供应商；count==1 与 ResolveProvider 同口径 / 替代方案：永远保持空（单供应商用户要手动 /model，体验倒退，否决）；按模型数量挑（非确定性，否决）/ 验证：真机干净档案 /config/default → currentProfile=''，唯一供应商档案 → 'deepseek' -->
+<!-- 🤖 Auto Decision: CONTRIBUTING.md 按仓库实测重写，命令与 ADR 引用逐条核验 / 原因：原文的七段 slnx 构建、build.ps1 根路径、Llm.csproj、ADR 0001/0006 都已不存在或已归档，贡献者照做必然失败 / 替代方案：只加"内容可能过时"横幅（把谎言合法化，否决）；让脚本生成 CONTRIBUTING（叙述性文档，收益不抵复杂度，否决）/ 验证：链接存在性脚本 24/24 通过、dotnet/jcc gh 命令逐条本地跑通 -->

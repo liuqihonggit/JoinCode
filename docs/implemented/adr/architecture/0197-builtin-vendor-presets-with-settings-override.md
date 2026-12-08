@@ -41,3 +41,14 @@
 - 负面：新增供应商需要在 `vendor_inferences.yml` 补条目（但**不需要改代码**，符合"配置大于代码"）；内置预设让 `GetRegisteredProviders()` 返回 6-7 项，未登录供应商也会出现在选择器里（视为特性：可见即可配）。
 - 中性：`vendor_inferences.yml` 现在同时承载协议、key 环境变量、端点三件事，是供应商事实的单点；`ProviderEnvVar` 枚举仍是 key 名的唯一数据源（解析时校验）。
 - 验证：见 TASK185 验收表 —— 干净 `~/.jcc` 下 `/login deepseek` 必须进入 key 输入提示而非"未配置任何 AI 服务供应商"。
+
+## 修订（同日落地复核）
+
+决策 2 写的「按名覆盖」在实现里落成了**整条替换**，与决策意图不符，已改为**字段级覆盖**：
+
+- `ApplyVendorFromSettingsAsync` 原先只读 `protocol` / `apiKeyEnvVar` / `anthropicBeta`，`endpoint` 完全读不到，且 `defaultEndpoint` 硬传 `null`，缺省 `protocol` 还被填成 `openai-compatible`。后果是 settings.yml 里写过的供应商在注册表中**同时失去端点与协议预设**。取证（临时探针跑 `Hub.Tests`）：`registry=openai,anthropic,azure,deepseek,agnes,sensenova,zhipu,deepseek-anthropic` 而 `catalog=test-provider`——8 个预设供应商因端点为 null 被 `BuildCatalog` 全部跳过。
+- 现在的语义：用户写了的字段赢，没写的字段沿用内置预设（`protocol` / `apiKeyEnvVar` / `endpoint` 三处），未核实端点的供应商（azure）依旧为 null，不许合并逻辑凭空补值。回归锁在 `modules/guard/guard_config_tests/configuration/core/ProviderDefinitionRegistryProtocolDispatchTests.cs` 的「内置预设与 settings.yml 的字段级合并」区。
+- 同一批清理：`modules/services/hub/app/default_vendors.json`（嵌入资源兜底）删除——它替换的是整个 `SettingsJson`，连 `current.profile: sensenova` 一起生效，用户没配供应商时首跑就被强行指到 sensenova；目录现在只有「内置预设 ∪ settings.yml vendor」一个来源。
+- `FetchModelsAsync` 不再在用户没选过供应商时激活 `providerNames[0]`（注册表顺序，等于把 openai 冒充成用户的选择）；仅当目录只剩一个供应商时自动激活，与 `ResolveProvider` 的 `count == 1` 口径一致。真机取证：干净目录启动 `/config/default` → `currentProfile: ''` + 4 个预设供应商；`settings.yml` 只写 `vendor.deepseek`（无 endpoint）+ `current.profile: deepseek` → `deepseek: https://api.deepseek.com`（预设端点存活）且 `currentProfile: 'deepseek'`。
+- `Hub.Tests` 的注册表构造从 `Create(loader, null, null)` 改为 `CreateEmpty()`：前者会读开发机真实的 `~/.jcc/settings.yml`，`/health` 的 providers 计数随个人配置漂移（本机 1、干净机器 5），属隐性环境耦合。
+

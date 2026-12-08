@@ -9,7 +9,7 @@ modules = repo / "modules"
 
 # 需要处理的断裂路径 → 替换为
 replacements = {
-    "docs/adr/01xx-desktop-scene-orchestration.md": "docs/implemented/adr/data_core_selection/0105-desktop-scene-orchestration.md",
+    "docs/adr/01xx-desktop-scene-orchestration.md": "docs/implemented/design/0105-desktop-scene-orchestration.md",
     "docs/adr/00XX-path-existence-precheck.md": "docs/implemented/adr/script_path_validation/0062-path-existence-precheck-and-garbled-detection.md",
     "docs/plan/TUI架构与消息管道重构设计.md": "(已删除)",
     "docs/refactor/asynclock-file-io-actor-migration.md": "(已删除)",

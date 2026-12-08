@@ -36,7 +36,7 @@ public static class PrivateNetworkGuard {
     }
 
     /// <summary>
-    /// 校验主机地址是否可放行 — SSRF 统一入口(唯一数据源,双闸/重定向复检复用, ADR 0140)
+    /// 校验主机地址是否可放行 — SSRF 统一入口(唯一数据源,双闸/重定向复检复用)
     /// <para>
     /// fail-closed 策略: DNS 解析失败 → 拒绝(禁止放行未验证的主机);
     /// 多解析结果中任一私网 IP → 拒绝; IP 字面量 → 直接判定不触发 DNS。

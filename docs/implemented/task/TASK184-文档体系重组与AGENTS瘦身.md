@@ -21,7 +21,7 @@
 | 状态错位 | proposed/adr 中 42 个 accepted（含已落地 0180 系列）、4 个 superseded；implemented/adr 中 1 个 superseded（0143-engine） |
 | 放错目录 | implemented/task/0009、0013 是真正的 ADR |
 | 编号冲突 16 组 | 0138×3、0146×3、0155×3、0143×2、0149×2、0150×2 等（两套序列并行所致；外部引用多，不重排） |
-| 任务型 ADR | 0131/0140/0092/0057/0058/0176/0109/0121/0150/0105 共 10 个一次性记录占用 ADR |
+| 任务型 ADR | 0131/0140/0092/0057/0058/0121/0150/0105 共 8 个一次性记录占用 ADR（0176/0109 经代码引用核对后回流 ADR，见 §6.5） |
 | 阅读成本 | ADR 总量 206 个约 2.4 万行；docs/README.md 无阅读协议与目录地图 |
 
 ## 3. 阶段计划
@@ -66,7 +66,7 @@
 | git 重命名搬迁 | 72 | 0009/0013 归位 ADR；42 个 accepted 从 proposed→implemented；4 个 superseded→archived；10 个任务型降级；16 个剩余 proposed 文件按主题入子目录 |
 | 新增 ADR | 3 | 0193（architecture）、0194（engineering_ci_test）、0195（interaction） |
 | 状态修正 | 8 | 0046→superseded by 0180；0006→superseded by 0194；0089→superseded by 0195；0146(旧稿)→superseded；0141(native-tui bridge)→accepted 降级可选形态；0187~0191 转 accepted；0155(agent-hub)→accepted；0127 退回 proposed（无实现证据） |
-| 任务型 ADR 降级 | 10 | task：0140、0057、0058、0176、0109；design：0150、0105；refactor：0131、0121；fix：0092（文件内已加"原为 ADR"注记） |
+| 任务型 ADR 降级 | 8 | task：0140、0057、0058；design：0150、0105；refactor：0131、0121；fix：0092（文件内已加"原为 ADR"注记。0176/0109 于 §6.5 回流） |
 | 跨文档链接修复 | 53 处 / 34 文件 | 指向被搬迁旧路径的链接按新位置重算；模块文档 0 处受影响 |
 
 ADR 计数：**before** implemented 141 / proposed 59 / archived 6 → **after** implemented 173 / proposed 15 / archived 13。
@@ -118,3 +118,39 @@ RESULT: PASS
   4. **非文件伪链接**（`[text](url)` 语法示例、表格备注等 10 处）保持原样。
 - **复验**：`audit_links.py` → broken total: **0**；标准化导航行 151 处全部可解析；`verify_docs_nav.py` → PASS。
 - 历史重号 16 组保留（ADR 0193 D5），导航以目录+文件名为准。
+
+### 6.5 代码内 ADR 编号引用核对（2026-12-08 补充完成）
+
+**动机**：AI 写代码时惯于在注释里留 ADR 编号标记工作位置，需验证代码里的编号是否真实、是否张冠李戴。
+
+**扫描范围**：`modules/ non_deliverables_tools/ test/ build/ .github/` 的 cs/py/ps1/yml/csproj 等，共 **1126 处** ADR 引用、**82 个**不同编号。
+
+| 发现 | 处理 |
+|------|------|
+| 编号不存在（0109 ×26、0176 ×16） | 两文档内容确为全局规范且被代码当规范引用 → **回流为 ADR**（0109 → data_core_selection，0176 → state_machine_serialization）；降级数 10 → 8 |
+| ActorBase 引用 `0125-actor-register-inflight-dispose-guard`（从未存在）+ 0155 旧路径 | 合并为一条正确引用：ADR 0155 + implemented 路径 |
+| in-flight 守卫引用 ADR 0125（不存在）共 7 处（ActorBase/BackgroundTaskActor/GatewayActor/GlobalBuildQueue/MailboxBase/BridgeTokenRefresh 测试） | 全部改指 ADR 0155（统一 fire-and-forget 基础设施） |
+| IAutoRebaseService 引用 ADR 0018（已被 0038 取代且主题不符） | 改指 ADR 0038（状态机 + 守卫） |
+| ServiceRegistrationGenerator JCC4012 "对齐 ADR 0046"（已被 0180 取代） | 改指 ADR 0180（YAML 服务装配单一真相） |
+| SSRF / fail-closed 相关 5 文件 6 处 "ADR 0140" | 张冠李戴（0140 为 TUI 渲染与 WebFetch 集成，均无 SSRF 内容）→ **去掉编号保留描述**；该设计目前无 ADR 载体，建议后续补规范 |
+| 命令拦截 fail-closed 2 处 "ADR 0140" | 同上，去掉编号（纵深防御表述保留） |
+| fix_modules_broken_links.py 中 0105 旧路径 | 更新为 implemented/design/ 路径 |
+| ADR 0142（异步权限确认）状态 proposed 但代码已实现 ConfirmAsync + CLI/TUI 处理器 | 按代码证据 **转 accepted 并归位** implemented/adr/interaction/ |
+| ADR 0178（零件目录）41 处代码引用 | 保持 proposed：TASK164 仍 in_progress，状态诚实，不转正 |
+| 冲突编号歧义（0138/0141/0143/0146/0150/0155/0156/0171/0173 等 174 处） | 逐组抽查上下文均指向同号 accepted 文档（0143 指向引擎库化起源，历史出处合法）；按登记表政策不重排 |
+| `§2.2`/`§1.8` 等 12 处"缺失标记" | 审计脚本误报（章节序号非字面标题），无需处理 |
+| doc_migration_plan.json 3 处历史文件名 | 一次性迁移数据，保留原样 |
+
+**复核**：`audit_code_refs` → 不存在的编号 0；`audit_links`（docs）→ 坏链 0；相关工程 Debug 编译通过（见 §6.6）。
+
+### 6.6 编译验证（注释类改动）
+
+受影响工程（仅注释/文档引用改动）：AsyncLock、Abstractions.Agents、Hands.Web、Hands.Api.Tests、Guard.Hooks、McpToolDispatch.Generator、Transport.Impl.Tests。
+
+```
+dotnet build <csproj> -c Debug --no-restore
+AsyncLock exit=0 · Abstractions.Agents exit=0 · Guard.Hooks exit=0 · Transport.Impl.Tests exit=0
+McpToolDispatch.Generator exit=0 · Hands.Web exit=0 · Hands.Api.Tests exit=0
+```
+
+首轮 Hands.Web / Hands.Api.Tests / McpToolDispatch.Generator 因 RS1033（诊断描述须以 ASCII 句号结尾）失败——注释改为全角句号触发分析器；改回 ASCII 句号后 7/7 全绿。

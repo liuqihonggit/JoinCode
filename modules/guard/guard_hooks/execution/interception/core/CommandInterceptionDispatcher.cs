@@ -127,7 +127,7 @@ public sealed partial class CommandInterceptionDispatcher : ServiceEntity {
                 _logger?.LogError(ex, "拦截器 {Name} 处理命令时抛异常,跳过(非安全关键,不阻塞)", interceptor.Name);
                 continue;
             } catch (Exception ex) {
-                // 安全关键拦截器(默认)故障 → fail-closed 拒绝命令(纵深防御,ADR 0140)
+                // 安全关键拦截器(默认)故障 → fail-closed 拒绝命令(纵深防御: fail-closed)
                 _logger?.LogError(ex, "安全拦截器 {Name} 内部故障,拒绝命令(fail-closed)", interceptor.Name);
                 return new DispatchOutcome(currentCommand, BuildInterceptorFailureResult(interceptor, currentCommand, ex));
             }

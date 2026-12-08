@@ -1,6 +1,6 @@
 # docs/ 文档导航 — 唯一入口
 
-> 📍 **本文件是 docs/ 的唯一阅读入口**。任何 AI/人类阅读 docs/ 前，先按下方「阅读协议」执行。
+> 📍 导航: [docs/README.md](README.md)（唯一入口；目录地图与场景索引见该文件）
 > 治理决策见 [ADR 0193](implemented/adr/architecture/0193-docs-governance-and-reading-protocol.md)。
 
 ---
@@ -24,9 +24,9 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 173 / design 7 / refactor 8 / task 50 / fix 1） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 176 / design 7 / refactor 8 / task 48 / fix 1） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
-| [`proposed/`](proposed/) | 提议中、待讨论（adr 15 / design 21 / task 143） | **待转化**：讨论后转 implemented 或 rejected |
+| [`proposed/`](proposed/) | 提议中、待讨论（adr 14 / design 21 / task 143） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
 
 状态转换：
@@ -60,7 +60,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ---
 
-## ADR 目录地图（implemented/adr，14 个主题，173 个）
+## ADR 目录地图（implemented/adr，14 个主题，176 个）
 
 > 数量为 2026-12-08 快照，以 `ls` 实测为准；新增 ADR 后请同步本表钩子。
 
@@ -70,16 +70,16 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | [`cli_jcc/`](implemented/adr/cli_jcc/) | 5 | jcc CLI 参数、搜索、工具暴露、NDJSON 输出 | 动命令行入口/参数解析/输出格式 | 0069 参数重构 · 0070 rg 引擎 · 0155 NDJSON 对齐 · 0157 工具节点 CLI |
 | [`component_strategy/`](implemented/adr/component_strategy/) | 24 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 |
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
-| [`data_core_selection/`](implemented/adr/data_core_selection/) | 24 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
+| [`data_core_selection/`](implemented/adr/data_core_selection/) | 25 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
 | [`endpoint_update/`](implemented/adr/endpoint_update/) | 2 | 对外端点、自动更新 | 动网络地址/更新源 | 0063 统一端点 · 0064 可插拔更新源 |
 | [`engineering_ci_test/`](implemented/adr/engineering_ci_test/) | 20 | 测试、验收、CI 拓扑、分析器 | 写测试/动 CI/排红 | 0080 真机验收 · 0134 分层 CI · 0185 纵深防御验收 · 0186 启动预算 · 0187~0191 CI 拓扑 · 0194 只守关键点 |
 | [`file_io_span/`](implemented/adr/file_io_span/) | 2 | 文件 IO、mmap/Span | 动文件读写底层 | 0071 EditFileAsync · 0072 mmap+PLINQ |
-| [`interaction/`](implemented/adr/interaction/) | 9 | Git/PR 流程、gh 工具、AI 交互纪律 | 动 GitHub/合并/push/工具链 | 0003 rebase · 0026 PR 两段式 · 0073 gh REST · 0078 合并同义词 · 0195 工具回退链 |
+| [`interaction/`](implemented/adr/interaction/) | 10 | Git/PR 流程、gh 工具、AI 交互纪律、权限确认 | 动 GitHub/合并/push/工具链 | 0003 rebase · 0026 PR 两段式 · 0073 gh REST · 0078 合并同义词 · 0142 权限确认异步 · 0195 工具回退链 |
 | [`persistence_actor/`](implemented/adr/persistence_actor/) | 10 | Actor 邮箱、持久化管道、文件监控、CI 日志下钻 | 动持久化/消息/监控 | 0025 邮箱基类 · 0068 持久化管道 · 0074 监督树 · 0101 文件监控 · 0118 同步 Handle |
 | [`platform_transport/`](implemented/adr/platform_transport/) | 7 | 平台环境规则、传输回退、纵深防御、Sandbox | 动 Windows 环境/传输/Sandbox | 0033 回退链 · 0036 纵深防御 · 0084 Windows 规则 · 0161 Sandbox 真值 |
 | [`script_path_validation/`](implemented/adr/script_path_validation/) | 5 | 路径归一化、Shell 超时、错误自愈 | 动路径/Shell 执行 | 0061 超时捕获 · 0095 PathNormalizer · 0096 失败重试 |
 | [`security_concurrency/`](implemented/adr/security_concurrency/) | 14 | 锁、并发、权限、危险分级、fire-and-forget | 动锁/权限/并发配置 | 0047 危险分级 · 0052 AsyncLock · 0155 fire-and-forget · 0168 CLI 鉴权 · 0171 执行票据 |
-| [`state_machine_serialization/`](implemented/adr/state_machine_serialization/) | 9 | 状态机、JSON 序列化、DI 模式（0046 已废）、错误码 | 写状态机/序列化/错误码 | 0040 FSM · 0042 RelaxedJson · 0045 ConfigureAwait · 0133 JSON DTO |
+| [`state_machine_serialization/`](implemented/adr/state_machine_serialization/) | 10 | 状态机、JSON 序列化、DI 模式（0046 已废）、配置 YAML 化、错误码 | 写状态机/序列化/配置/错误码 | 0040 FSM · 0042 RelaxedJson · 0045 ConfigureAwait · 0133 JSON DTO · 0176 配置 YAML |
 
 ---
 
@@ -89,7 +89,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 |---------|------------------|
 | 写 C# 异步 / Dispose / 后台任务 | data_core_selection/0093、0112；state_machine_serialization/0045；security_concurrency/0155 |
 | 写 JSON 序列化 / DTO | state_machine_serialization/0042、0133 |
-| 新增/修改服务装配、配置模型 | component_strategy/0179、0180、0181、0182、0183、0184；state_machine_serialization/0176（已降级为 task 迁移计划） |
+| 新增/修改服务装配、配置模型 | component_strategy/0179、0180、0181、0182、0183、0184；state_machine_serialization/0176 |
 | 新增工具 / MCP 工具 | component_strategy/0014、0135；platform_transport/0035；cli_jcc/0157 |
 | 动锁 / 并发 / 线程池 | security_concurrency/0052、0060、0128、0155；data_core_selection/0118 |
 | 动 Actor / 持久化 / 文件监控 | persistence_actor/0067、0068、0074、0101；data_core_selection/0091 |
@@ -168,6 +168,6 @@ modules/<domain>/docs/
 
 | 日期 | 变更 |
 |------|------|
-| 2026-12-08 | 文档治理重组（ADR 0193）：AGENTS.md 瘦身为"铁律+导航"；71 个 ADR 状态归位/降级/归档；新增阅读协议、目录地图、场景索引、编号登记；任务型 ADR 降级 10 个到 task/design/refactor/fix；全站 677 处历史坏链清零（导航头归一 + 相对路径重算 + 死链降级） |
+| 2026-12-08 | 文档治理重组（ADR 0193）：AGENTS.md 瘦身为"铁律+导航"；ADR 状态归位/降级/归档；新增阅读协议、目录地图、场景索引、编号登记；任务型 ADR 降级 8 个；全站 677 处历史坏链清零；代码内 ADR 编号引用核对（0018/0125 纠正、0046 改指 0180、0142 按实现证据转正、0178 保持 proposed） |
 | 2026-10-11 | DSH 四状态分类；域级文档就近迁移到 modules/<domain>/docs/ |
 | 2026-09-15 | 初始规范：全面重新归类为 9 个一级子目录 |

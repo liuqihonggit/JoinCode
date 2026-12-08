@@ -2,7 +2,7 @@
 namespace Core.Tests.Web;
 
 /// <summary>
-/// SSRF 双闸中间件测试（B2, ADR 0140）— 验证:
+/// SSRF 双闸中间件测试（B2）— 验证:
 /// ① WebSsrfGuardMiddleware DNS 失败/私网解析 fail-closed 拒绝
 /// ② WebFetchMiddleware 每次请求(含重定向跟随)前复检解析结果
 /// </summary>

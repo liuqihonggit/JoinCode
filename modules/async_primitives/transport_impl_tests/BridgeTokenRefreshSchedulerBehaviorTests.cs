@@ -5,7 +5,7 @@ namespace JoinCode.Transport.Impl.Tests;
 /// ① ScheduleFromExpiresIn 30s 下限钳制（buffer 超过 expires_in 防紧循环）；
 /// ② null token 计数失败 → 60s 重试 → 达上限放弃（旧实现静默中断 / 计数被清零致上限永不触发）。
 /// RecordingTimeProvider 捕获 CreateTimer dueTime；Actor 的 DisposeAsync 等待全部 in-flight 命令
-/// （ADR 0125 RegisterInFlight 契约）— Fire → Dispose 后断言，零等待全确定。
+/// （ADR 0155 RegisterInFlight 契约）— Fire → Dispose 后断言，零等待全确定。
 /// </summary>
 public sealed class BridgeTokenRefreshSchedulerBehaviorTests {
     private int _refreshCalls;
@@ -93,7 +93,7 @@ public sealed class BridgeTokenRefreshSchedulerBehaviorTests {
         FireWhenAvailable(scheduler, provider, 0); // 触发首次 DoRefresh → 失败 1
         FireWhenAvailable(scheduler, provider, 1); // 失败 2（60s 重试 timer）
         FireWhenAvailable(scheduler, provider, 2); // 失败 3 → 达上限放弃
-        await scheduler.DisposeAsync().ConfigureAwait(true); // 等待全部 in-flight 完成（ADR 0125）
+        await scheduler.DisposeAsync().ConfigureAwait(true); // 等待全部 in-flight 完成（ADR 0155）
 
         _refreshCalls.Should().Be(0, "取不到 token 就不该回调 OnRefresh");
         provider.Created.Should().HaveCount(3,

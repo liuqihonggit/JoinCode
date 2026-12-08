@@ -1,6 +1,6 @@
 # ADR 0142: 权限确认接口异步化 — ConfirmAsync 统一 CLI/TUI/GUI 交互式确认
 
-> 状态: proposed
+> 状态: accepted（2026-12-08 核对：ConfirmAsync 接口 + CLI/TUI 处理器已落地，engine/bridge 三处引用）
 > 日期: 2026-10-19
 > 关联: [ADR 0139](../../../implemented/adr/security_concurrency/0139-permission-pipeline-path-boundary-shortcircuit.md)（权限管道分层）、[ADR 0141](../../../implemented/adr/architecture/0141-webui-bridge-protocol.md)（WebUI 桥接协议）、[TASK053](../../../../modules/apps/docs/task/TASK053-DSH像素对齐对比校验体系任务清单.md)（F2 权限对话框）
 

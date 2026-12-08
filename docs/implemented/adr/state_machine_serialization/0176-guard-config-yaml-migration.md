@@ -1,8 +1,5 @@
 # ADR 0176: guard 配置统一 YAML（阶段化迁移）
 
-> ⚠️ 本文原为 ADR 编号记录，按 ADR 0193 落点规则迁移为 task 文档（一次性记录不再占用 ADR 编号）。原文内容未改动。
-
-
 - 状态：accepted
 - 日期：2026-12-02
 - 关联：ADR 0133（JSON DTO 转换禁令）、DSG055（提示词/规则 yml 化）、ADR 0175（D-ToT 本体化）
@@ -511,7 +508,7 @@ YAML 先被解析成节点树，再转成 JSON 文本交给现有 source-gen DTO
 
 ### 零消费安全组件归档（2026-12-03）
 
-`PsGitSafety`（PowerShell Git 内部路径守卫）经全仓 `*.cs` 检索确认零调用方，按 ADR [0008](../adr/architecture/0008-archive-to-xxx-not-delete.md) 归档到 `.xxx/PsGitSafety.cs.20261203.del`；其唯一数据消费 `GuardCommandData.GitInternalPrefixes` 与 `commands.yml` 的 `git_internal_prefixes` 一并删除（`git_internal_patterns` 仍被 `CommandCatalog` 消费，保留）。
+`PsGitSafety`（PowerShell Git 内部路径守卫）经全仓 `*.cs` 检索确认零调用方，按 ADR [0008](../architecture/0008-archive-to-xxx-not-delete.md) 归档到 `.xxx/PsGitSafety.cs.20261203.del`；其唯一数据消费 `GuardCommandData.GitInternalPrefixes` 与 `commands.yml` 的 `git_internal_prefixes` 一并删除（`git_internal_patterns` 仍被 `CommandCatalog` 消费，保留）。
 
 **更正**：上一节「BackgroundExecutionPolicy 属死代码」的表述有误——实测 `AsyncAgentAllowedTools`、`AgentForkMiddleware`、`AgentBackgroundSpawnMiddleware`、`ForkSpawnMiddleware` 及其测试均在消费；`ExpansionDetector`（`ReadOnlyCommandDetector`）、`GitPushCiGuardNode`（`BashDefenseService`）、`DefaultStepOrder`（`ExecuteChain` 回退）同样均有调用，均保留。
 

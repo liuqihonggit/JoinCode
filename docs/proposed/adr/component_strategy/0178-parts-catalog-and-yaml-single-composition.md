@@ -3,7 +3,7 @@
 - 状态: **proposed**（本文只定架构与边界；施工由 [TASK164](../../task/TASK164-零件化总纲-零件目录与YAML单一装配.md) 及其 P0–P5 子文档承接）
 - 日期: 2026-12-03
 - 决策者: 用户（口径：把所有代码当零件，把零件的组合放进 yml，按纵深防御验收）
-- 上游: [TASK100](../../task/TASK100-节点化缺口普查与统一消费协议-四问深度版.md)（六类契约落地）、[ADR 0157](../../../implemented/adr/cli_jcc/0157-tool-exposure-data-driven-node-cli.md)（工具 YAML 化）、[ADR 0176](../../../implemented/task/0176-guard-config-yaml-migration.md)（规则表 YAML 化）
+- 上游: [TASK100](../../task/TASK100-节点化缺口普查与统一消费协议-四问深度版.md)（六类契约落地）、[ADR 0157](../../../implemented/adr/cli_jcc/0157-tool-exposure-data-driven-node-cli.md)（工具 YAML 化）、[ADR 0176](../../../implemented/adr/state_machine_serialization/0176-guard-config-yaml-migration.md)（规则表 YAML 化）
 - 关联: [ADR 0080](../../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)（真机验收）、[ADR 0177](../../../implemented/adr/architecture/0177-sleep-resume-active-runtime.md)（活跃时钟，时间回拨验收复用）
 - 影响面: `modules/generators/`、`modules/abstractions/abstractions_primitives_attributes/`、`modules/composition/`、`resources/profiles/`、`resources/composition/`、`resources/tools/`、`modules/apps/`、`non_deliverables_tools/scripts/`
 

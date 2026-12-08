@@ -5,11 +5,11 @@ namespace Services.Web;
 /// Order=150 在 URL 验证(100)之后、缓存检查(200)之前执行
 /// <para>
 /// 对齐 Reasonix web_fetch SSRF 防护：在 DNS 解析后检查解析后的 IP 地址。
-/// 判定逻辑委托 <see cref="PrivateNetworkGuard"/> 的 <see langword="ValidateHost"/>（唯一数据源, ADR 0140），
+/// 判定逻辑委托 <see cref="PrivateNetworkGuard"/> 的 <see langword="ValidateHost"/>（唯一数据源），
 /// 本层只负责调度与拒绝文案，不复制判定。
 /// </para>
 /// <para>
-/// fail-closed (ADR 0140)：DNS 解析失败或解析结果不可验证时拒绝请求，禁止放行。
+/// fail-closed：DNS 解析失败或解析结果不可验证时拒绝请求，禁止放行。
 /// <see cref="WebFetchMiddleware"/>（Order=400）在每次请求(含重定向跟随)前复检同一入口。
 /// </para>
 /// </summary>

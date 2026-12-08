@@ -1,0 +1,158 @@
+namespace Core.Hub.Server;
+
+public sealed partial class AgentHubServer {
+    /// <summary>
+    /// 模型列表自动拉取 — 并行请求各供应商 modelsEndpoint，拉取后更新 ProviderCatalog。
+    /// </summary>
+    private async Task FetchModelsAsync() {
+        var currentCatalog = _catalog;
+        var providerNames = currentCatalog.GetProviderNames();
+        if (providerNames.Count == 0) return;
+
+        _logger?.LogInformation("[AgentHubServer] === 开始拉取模型列表 ===");
+
+        var tasks = new List<Task<(string Name, IReadOnlyList<ModelEntry>? Models)>>(providerNames.Count);
+
+        foreach (var name in providerNames) {
+            var entry = currentCatalog[name];
+            if (string.IsNullOrEmpty(entry.Endpoint)) continue;
+
+            var apiKey = ResolveApiKeyForEntry(entry);
+            if (string.IsNullOrEmpty(apiKey)) {
+                // 与 jcc 侧 ModelListFetcher 同一口径：目录里带的是供应商预设，用户通常只启用其中一个。
+                // 对未启用的供应商逐个 Warning，只会把真正的问题埋掉 —— 静默按「未启用」处理。
+                _logger?.LogDebug("[AgentHubServer] 拉取 {Name} 跳过：auth.json 中没有该供应商的凭据，按未启用处理", name);
+                continue;
+            }
+
+            tasks.Add(FetchModelsForProviderAsync(name, entry.Endpoint, entry.Protocol, apiKey));
+        }
+
+        if (tasks.Count == 0) {
+            _logger?.LogInformation("[AgentHubServer] 无可拉取的供应商");
+            return;
+        }
+
+        var results = await Task.WhenAll(tasks).ConfigureAwait(false);
+
+        var updatedEntries = new Dictionary<string, ProviderEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in providerNames) {
+            var existing = currentCatalog[name];
+            var fetchResult = Array.Find(results, r => r.Name == name);
+            var models = fetchResult.Models ?? existing.Models;
+            var currentModel = existing.CurrentModel;
+
+            if (currentModel is null && models.Count > 0) {
+                currentModel = models[0];
+            } else if (currentModel is not null) {
+                var match = models.FirstOrDefault(m =>
+                    string.Equals(m.Id, currentModel.Id, StringComparison.OrdinalIgnoreCase));
+                currentModel = match ?? (models.Count > 0 ? models[0] : null);
+            }
+
+            updatedEntries[name] = new ProviderEntry(
+                name: existing.Name,
+                endpoint: existing.Endpoint,
+                protocol: existing.Protocol,
+                apiKeyEnvVar: existing.ApiKeyEnvVar,
+                currentModel: currentModel,
+                models: models);
+        }
+
+        var newCatalog = new ProviderCatalog();
+        newCatalog.UpdateProviders(updatedEntries, currentCatalog.GetProviderNames().Count > 0
+            ? providerNames[0]
+            : string.Empty);
+        _catalog = newCatalog;
+
+        _logger?.LogInformation("[AgentHubServer] === 模型列表拉取完成 ===");
+        foreach (var name in providerNames) {
+            var entry = _catalog[name];
+            _logger?.LogInformation("[AgentHubServer] {Name}: {Count} 个模型，当前: {Current}",
+                name, entry.Models.Count, entry.CurrentModel?.DisplayName ?? "无");
+        }
+    }
+
+    /// <summary>拉取单个供应商的模型列表。</summary>
+    private async Task<(string Name, IReadOnlyList<ModelEntry>? Models)> FetchModelsForProviderAsync(
+        string name, string endpoint, string protocol, string apiKey) {
+        try {
+            var url = $"{endpoint.TrimEnd('/')}/models";
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+
+            if (string.Equals(protocol, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase)) {
+                request.Headers.Add("x-api-key", apiKey);
+                request.Headers.Add("anthropic-version", "2024-10-22");
+            } else {
+                request.Headers.Add("Authorization", $"Bearer {apiKey}");
+            }
+
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            using var response = await client.SendAsync(request, _cts.Token).ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode) {
+                _logger?.LogWarning("[AgentHubServer] 拉取 {Name} 返回 {Status}", name, (int)response.StatusCode);
+                return (name, null);
+            }
+
+            var json = await response.Content.ReadAsStringAsync(_cts.Token).ConfigureAwait(false);
+            var dto = JsonSerializer.Deserialize(json, ModelFetchJsonContext.Default.ModelListResponseDto);
+
+            if (dto?.Data is null) return (name, null);
+
+            var list = new List<ModelEntry>();
+            foreach (var item in dto.Data) {
+                if (string.IsNullOrEmpty(item.Id)) continue;
+                list.Add(new ModelEntry(
+                    id: item.Id,
+                    displayName: item.Id,
+                    contextWindow: item.ContextLength ?? 0,
+                    description: item.Description ?? string.Empty));
+            }
+
+            _logger?.LogInformation("[AgentHubServer] {Name} 拉取到 {Count} 个模型", name, list.Count);
+            return (name, list);
+        } catch (Exception ex) {
+            _logger?.LogWarning("[AgentHubServer] 拉取 {Name} 失败: {Error}", name, ex.Message);
+            return (name, null);
+        }
+    }
+
+    /// <summary>
+    /// 启动状态报告 — 异步检查各供应商的网络连通性、API Key 配置、模型列表拉取状态。
+    /// </summary>
+    private async Task ReportStartupStatusAsync() {
+        _logger?.LogInformation("[AgentHubServer] === 启动状态检查 ===");
+
+        var currentCatalog = _catalog;
+        foreach (var name in currentCatalog.GetProviderNames()) {
+            var entry = currentCatalog[name];
+
+            var networkOk = await CheckEndpointConnectivityAsync(entry.Endpoint).ConfigureAwait(false);
+            var apiKey = ResolveApiKeyForEntry(entry);
+            var apiKeyOk = !string.IsNullOrEmpty(apiKey);
+            var modelCount = entry.Models.Count;
+            var modelStatus = modelCount > 0 ? $"{modelCount} 个模型" : "空(等待拉取)";
+
+            _logger?.LogInformation("[AgentHubServer] {Name}: 网络={Net} | API Key={Key} | 模型={Models}",
+                name,
+                networkOk ? "OK" : "不可达",
+                apiKeyOk ? "已配置" : "未配置",
+                modelStatus);
+        }
+
+        _logger?.LogInformation("[AgentHubServer] === 状态检查完成 ===");
+    }
+
+    /// <summary>检查端点连通性 — 2秒超时。</summary>
+    private static async Task<bool> CheckEndpointConnectivityAsync(string endpoint) {
+        try {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            await client.GetAsync(endpoint).ConfigureAwait(false);
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+}

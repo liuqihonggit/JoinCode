@@ -1,0 +1,328 @@
+namespace Core.Hub.Server;
+
+public sealed partial class AgentHubServer {
+
+    private async Task HandleModelsAsync(HttpListenerContext context) {
+        var models = new List<HubModelInfo>();
+        var currentCatalog = _catalog;
+
+        foreach (var name in currentCatalog.GetProviderNames()) {
+            var entry = currentCatalog[name];
+
+            foreach (var model in entry.Models) {
+                models.Add(new HubModelInfo {
+                    Name = model.Id,
+                    Provider = name,
+                    OwnedBy = name,
+                    ContextWindow = model.ContextWindow
+                });
+            }
+
+            if (entry.CurrentModel is not null) {
+                var currentId = entry.CurrentModel.Id;
+                var exists = models.Any(m => m.Name == currentId && m.Provider == name);
+                if (!exists) {
+                    models.Add(new HubModelInfo {
+                        Name = currentId,
+                        Provider = name,
+                        OwnedBy = name,
+                        ContextWindow = entry.CurrentModel.ContextWindow
+                    });
+                }
+            }
+        }
+
+        await WriteJsonResponseAsync(context.Response, new HubModelsResponse { Data = models }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// /config/default — 下发默认供应商配置，供客户端首次启动时获取
+    /// </summary>
+    private async Task HandleConfigDefaultAsync(HttpListenerContext context) {
+        var currentCatalog = _catalog;
+        var vendors = new Dictionary<string, VendorConfigEntry>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var name in currentCatalog.GetProviderNames()) {
+            var entry = currentCatalog[name];
+            vendors[name] = new VendorConfigEntry {
+                Provider = name,
+                Protocol = entry.Protocol,
+                Endpoint = entry.Endpoint,
+                ApiKeyEnvVar = entry.ApiKeyEnvVar ?? string.Empty,
+                Model = entry.CurrentModel?.Id ?? string.Empty,
+                Models = entry.Models.Select(m => new VendorModelEntry {
+                    Id = m.Id,
+                    DisplayName = m.DisplayName,
+                    ContextWindow = m.ContextWindow,
+                }).ToList(),
+            };
+        }
+
+        var response = new HubConfigDefaultResponse {
+            Vendor = vendors,
+            CurrentProfile = currentCatalog.GetProviderNames().Count > 0
+                ? currentCatalog.GetProviderNames()[0]
+                : string.Empty,
+        };
+
+        await WriteJsonResponseAsync(context.Response, response).ConfigureAwait(false);
+    }
+
+    private async Task HandleChatCompletionsAsync(HttpListenerContext context, CancellationToken cancellationToken) {
+        var requestBody = await ReadRequestBodyAsync(context.Request, cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(requestBody)) {
+            context.Response.StatusCode = 400;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "Empty request body" }).ConfigureAwait(false);
+            return;
+        }
+
+        var providerName = ResolveProvider(requestBody);
+        if (string.IsNullOrEmpty(providerName) || !_catalog.TryGet(providerName, out var entry)) {
+            context.Response.StatusCode = 400;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = $"Provider '{providerName}' not found" }).ConfigureAwait(false);
+            return;
+        }
+
+        var apiKey = ResolveApiKeyForEntry(entry);
+        if (string.IsNullOrEmpty(apiKey)) {
+            context.Response.StatusCode = 401;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = $"Provider '{providerName}' API Key 未配置" }).ConfigureAwait(false);
+            return;
+        }
+
+        var isStream = requestBody.Contains("\"stream\":true") || requestBody.Contains("\"stream\": true");
+
+        try {
+            using var handler = SocketsHttpHandlerFactory.CreateWithDnsRefresh();
+            using var client = new HttpClient(handler) {
+                Timeout = TimeSpan.FromMinutes(5),
+                BaseAddress = new Uri(entry.Endpoint)
+            };
+
+            if (string.Equals(entry.Protocol, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase)) {
+                client.DefaultRequestHeaders.Add("x-api-key", apiKey);
+                client.DefaultRequestHeaders.Add("anthropic-version", "2024-10-22");
+            } else {
+                client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
+            }
+
+            using var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
+            using var upstreamRequest = new HttpRequestMessage(HttpMethod.Post, "/v1/chat/completions") { Content = content };
+
+            var upstreamResponse = await client.SendAsync(
+                upstreamRequest,
+                isStream ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
+                cancellationToken).ConfigureAwait(false);
+
+            context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+
+            foreach (var header in upstreamResponse.Headers) {
+                context.Response.Headers[header.Key] = string.Join(", ", header.Value);
+            }
+
+            if (isStream) {
+                context.Response.ContentType = "text/event-stream";
+                var upstreamStream = await upstreamResponse.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                using var upstreamReader = new StreamReader(upstreamStream);
+                using var responseStream = context.Response.OutputStream;
+                using var responseWriter = new StreamWriter(responseStream);
+
+                string? line;
+                while ((line = await upstreamReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
+                    await responseWriter.WriteLineAsync(line).ConfigureAwait(false);
+                    await responseWriter.FlushAsync().ConfigureAwait(false);
+                }
+            } else {
+                context.Response.ContentType = "application/json";
+                var responseBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var buffer = Encoding.UTF8.GetBytes(responseBody);
+                await context.Response.OutputStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+            }
+        } catch (Exception ex) {
+            _logger?.LogError(ex, "[AgentHubServer] 转发请求到 Provider '{Provider}' 失败", providerName);
+            context.Response.StatusCode = 502;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = ex.Message }).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>从请求体解析供应商 — 通过模型名匹配 ProviderCatalog 中的模型。</summary>
+    private string ResolveProvider(string requestBody) {
+        var model = ExtractModel(requestBody);
+        var currentCatalog = _catalog;
+
+        foreach (var name in currentCatalog.GetProviderNames()) {
+            var entry = currentCatalog[name];
+            if (entry.Models.Any(m => string.Equals(m.Id, model, StringComparison.OrdinalIgnoreCase)))
+                return name;
+            if (entry.CurrentModel is not null && string.Equals(entry.CurrentModel.Id, model, StringComparison.OrdinalIgnoreCase))
+                return name;
+        }
+
+        return currentCatalog.GetProviderNames().Count > 0 ? currentCatalog.GetProviderNames()[0] : string.Empty;
+    }
+
+    private static string ExtractModel(string requestBody) {
+        var modelStart = requestBody.IndexOf("\"model\"", StringComparison.OrdinalIgnoreCase);
+        if (modelStart < 0) return string.Empty;
+        var colonIndex = requestBody.IndexOf(':', modelStart);
+        if (colonIndex < 0) return string.Empty;
+        var valueStart = requestBody.IndexOf('"', colonIndex + 1);
+        if (valueStart < 0) return string.Empty;
+        var valueEnd = requestBody.IndexOf('"', valueStart + 1);
+        if (valueEnd < 0) return string.Empty;
+        return requestBody.Substring(valueStart + 1, valueEnd - valueStart - 1);
+    }
+
+    private async Task HandleAgentRegisterAsync(HttpListenerContext context, CancellationToken cancellationToken) {
+        var body = await ReadRequestBodyAsync(context.Request, cancellationToken).ConfigureAwait(false);
+        var registerRequest = RelaxedJsonSerializer.Deserialize(body, HubServerJsonContext.Default.AgentRegisterRequest);
+
+        if (registerRequest == null || string.IsNullOrEmpty(registerRequest.AgentId)) {
+            context.Response.StatusCode = 400;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "AgentId required" }).ConfigureAwait(false);
+            return;
+        }
+
+        _agentRegistry.Register(registerRequest.AgentId, registerRequest.SessionId, registerRequest.Capabilities);
+        _logger?.LogInformation("[AgentHubServer] Agent 注册: {AgentId}", registerRequest.AgentId);
+
+        await WriteJsonResponseAsync(context.Response, new HubRegisterResponse { Status = "ok", AgentId = registerRequest.AgentId }).ConfigureAwait(false);
+    }
+
+    private async Task HandleAgentUnregisterAsync(HttpListenerContext context, CancellationToken cancellationToken) {
+        var body = await ReadRequestBodyAsync(context.Request, cancellationToken).ConfigureAwait(false);
+        var unregisterRequest = RelaxedJsonSerializer.Deserialize(body, HubServerJsonContext.Default.AgentUnregisterRequest);
+
+        if (unregisterRequest == null || string.IsNullOrEmpty(unregisterRequest.AgentId)) {
+            context.Response.StatusCode = 400;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "AgentId required" }).ConfigureAwait(false);
+            return;
+        }
+
+        _agentRegistry.Unregister(unregisterRequest.AgentId);
+        _logger?.LogInformation("[AgentHubServer] Agent 注销: {AgentId}", unregisterRequest.AgentId);
+
+        await WriteJsonResponseAsync(context.Response, new HubStatusResponse { Status = "ok" }).ConfigureAwait(false);
+    }
+
+    private async Task HandleAgentMessageAsync(HttpListenerContext context, CancellationToken cancellationToken) {
+        var body = await ReadRequestBodyAsync(context.Request, cancellationToken).ConfigureAwait(false);
+        var messageRequest = RelaxedJsonSerializer.Deserialize(body, HubServerJsonContext.Default.AgentMessageRequest);
+
+        if (messageRequest == null) {
+            context.Response.StatusCode = 400;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "Invalid message format" }).ConfigureAwait(false);
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(messageRequest.ToAgentId)) {
+            var delivered = await _agentRegistry.DeliverMessageAsync(messageRequest.ToAgentId, messageRequest, cancellationToken).ConfigureAwait(false);
+            await WriteJsonResponseAsync(context.Response, new HubStatusResponse { Status = delivered ? "delivered" : "agent_not_found" }).ConfigureAwait(false);
+        } else {
+            await _agentRegistry.BroadcastMessageAsync(messageRequest.FromAgentId, messageRequest, cancellationToken).ConfigureAwait(false);
+            await WriteJsonResponseAsync(context.Response, new HubStatusResponse { Status = "broadcast" }).ConfigureAwait(false);
+        }
+    }
+
+    private async Task HandleAgentRouteAsync(HttpListenerContext context, CancellationToken cancellationToken) {
+        var body = await ReadRequestBodyAsync(context.Request, cancellationToken).ConfigureAwait(false);
+        var routeRequest = RelaxedJsonSerializer.Deserialize(body, HubServerJsonContext.Default.AgentRouteRequest);
+
+        if (routeRequest == null || string.IsNullOrEmpty(routeRequest.Capability)) {
+            context.Response.StatusCode = 400;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "Capability required" }).ConfigureAwait(false);
+            return;
+        }
+
+        var message = new AgentMessageRequest {
+            FromAgentId = routeRequest.FromAgentId,
+            MessageType = routeRequest.MessageType,
+            Content = routeRequest.Content,
+            Timestamp = DateTimeOffset.UtcNow
+        };
+
+        var targetAgentId = await _agentRegistry.RouteByCapabilityAsync(routeRequest.Capability, message, cancellationToken).ConfigureAwait(false);
+
+        await WriteJsonResponseAsync(context.Response, new HubRouteResponse {
+            Status = targetAgentId is not null ? "delivered" : "no_agent",
+            AgentId = targetAgentId
+        }).ConfigureAwait(false);
+    }
+
+    private async Task HandleAgentHeartbeatAsync(HttpListenerContext context, CancellationToken cancellationToken) {
+        var body = await ReadRequestBodyAsync(context.Request, cancellationToken).ConfigureAwait(false);
+        var heartbeatRequest = RelaxedJsonSerializer.Deserialize(body, HubServerJsonContext.Default.AgentHeartbeatRequest);
+
+        if (heartbeatRequest == null || string.IsNullOrEmpty(heartbeatRequest.AgentId)) {
+            context.Response.StatusCode = 400;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "AgentId required" }).ConfigureAwait(false);
+            return;
+        }
+
+        var updated = _agentRegistry.UpdateHeartbeat(heartbeatRequest.AgentId);
+        if (!updated) {
+            context.Response.StatusCode = 404;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "Agent not found" }).ConfigureAwait(false);
+            return;
+        }
+
+        await WriteJsonResponseAsync(context.Response, new HubStatusResponse { Status = "ok" }).ConfigureAwait(false);
+    }
+
+    private async Task HandleAgentMessagesSseAsync(HttpListenerContext context, string path, CancellationToken cancellationToken) {
+        var agentId = path["/agent/messages/".Length..];
+
+        if (string.IsNullOrEmpty(agentId) || !_agentRegistry.IsRegistered(agentId)) {
+            context.Response.StatusCode = 404;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "Agent not found" }).ConfigureAwait(false);
+            return;
+        }
+
+        context.Response.ContentType = "text/event-stream";
+        context.Response.Headers["Cache-Control"] = "no-cache";
+        context.Response.Headers["Connection"] = "keep-alive";
+
+        try {
+            await foreach (var message in _agentRegistry.ReceiveAsync(agentId, cancellationToken).ConfigureAwait(false)) {
+                var json = JsonSerializer.Serialize(message, HubServerJsonContext.Default.AgentMessageRequest);
+                var sseData = $"data: {json}\n\n";
+                var buffer = Encoding.UTF8.GetBytes(sseData);
+                await context.Response.OutputStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+                await context.Response.OutputStream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+        } catch (OperationCanceledException) {
+        } catch (HttpListenerException ex) {
+            _logger?.LogDebug(ex, "[AgentHubServer] SSE 连接关闭");
+        }
+
+        try {
+            context.Response.Close();
+        } catch (ObjectDisposedException ex) {
+            _logger?.LogDebug(ex, "[AgentHubServer] SSE Response 已关闭");
+        }
+    }
+
+    private static async Task<string> ReadRequestBodyAsync(HttpListenerRequest request, CancellationToken cancellationToken) {
+        using var reader = new StreamReader(request.InputStream, request.ContentEncoding);
+        return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task WriteJsonResponseAsync<T>(HttpListenerResponse response, T data) where T : class {
+        var json = data switch {
+            HubHealthResponse h => JsonSerializer.Serialize(h, HubServerJsonContext.Default.HubHealthResponse),
+            HubAgentsResponse a => JsonSerializer.Serialize(a, HubServerJsonContext.Default.HubAgentsResponse),
+            HubErrorResponse e => JsonSerializer.Serialize(e, HubServerJsonContext.Default.HubErrorResponse),
+            HubStatusResponse s => JsonSerializer.Serialize(s, HubServerJsonContext.Default.HubStatusResponse),
+            HubRegisterResponse r => JsonSerializer.Serialize(r, HubServerJsonContext.Default.HubRegisterResponse),
+            HubModelsResponse m => JsonSerializer.Serialize(m, HubServerJsonContext.Default.HubModelsResponse),
+            HubConfigDefaultResponse c => JsonSerializer.Serialize(c, HubServerJsonContext.Default.HubConfigDefaultResponse),
+            HubRouteResponse rt => JsonSerializer.Serialize(rt, HubServerJsonContext.Default.HubRouteResponse),
+            _ => throw new InvalidOperationException($"Unsupported response type: {typeof(T).Name}")
+        };
+        var buffer = Encoding.UTF8.GetBytes(json);
+        response.ContentType = "application/json";
+        await response.OutputStream.WriteAsync(buffer).ConfigureAwait(false);
+        response.Close();
+    }
+
+}

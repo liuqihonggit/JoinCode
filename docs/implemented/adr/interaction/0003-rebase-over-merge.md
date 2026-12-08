@@ -16,6 +16,7 @@
 2. **唯一例外**：首次将功能分支合入 main 时，由用户手动 `git merge --ff-only` 或 `git rebase`
 3. **PR 合并用 squash**：auto-merge 启用 squash 方式，main 上每个 PR 只留一个提交
 4. **PR 合并后同步**：任务分支 `git reset --hard main`（因 squash 后哈希不同，reset 避免分叉）
+5. **同步 `main` 禁止用 `checkout -B` / `switch -C` / `worktree add -B` 重建已有任务分支**：起点为 `origin/main` 时，Git 会按 `branch.autoSetupMerge` 把该分支 upstream 重置为 `origin/main`，之后 `git push` 因 upstream 与分支名不匹配而报错；必须重建时补 `git branch --set-upstream-to=origin/<分支> <分支>`，日常同步仍用第 4 条的 `git reset --hard main`
 
 ## 替代方案
 
@@ -27,4 +28,5 @@
 
 - 正面：线性历史，`git log` 干净可读，bisect 不被合并提交干扰
 - 负面：rebase 会重写提交哈希，已推送的分支需 force push（非 main/master 允许）；rebase 冲突需逐个 commit 解决
+- 负面：`checkout -B` / `switch -C` / `worktree add -B` 会隐式重置 upstream（见决策 5），同步 main 时应禁用；`post-checkout` hook 仅作兜底
 - 中性：rebase 前必须确保工作区干净（先 commit 或 stash）

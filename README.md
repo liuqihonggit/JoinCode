@@ -93,6 +93,9 @@ $ jcc                      # 1. start (Hub auto-launches on first run)
 say hi                     # 3. talk
 ```
 
+Not sure which provider? Type `/login` alone — it lists the built-in providers and you pick a number.
+If anything is misconfigured, the error message tells you the exact next step (`/login` or `/model`).
+
 That is the whole setup. Everything below is optional.
 
 Provider credentials — `/login <provider>` writes them to `~/.jcc/auth.yml`; each variable below

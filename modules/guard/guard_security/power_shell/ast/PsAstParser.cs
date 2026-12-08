@@ -535,3 +535,4 @@ public static partial class PsAstParser {
 
         return PsCommandNameType.Unknown;
     }
+}

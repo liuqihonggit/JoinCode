@@ -135,8 +135,7 @@ public sealed class RoundGateToolHandlersTests {
     }
 
     [Fact]
-    public async Task RoundGateAsync_NextTodoWithService_AppendsReadyTodos() {
-        var todoService = new Mock<ITodoService>();
+    public async Task RoundGateAsync_NextTodoWithService_AppendsReadyTodos() {        var todoService = new Mock<ITodoService>();
         todoService.Setup(t => t.GetReadyTodosAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 new TodoItem("t1", "实现 TASK132 状态机", "pending", "high"),
@@ -187,5 +186,41 @@ public sealed class RoundGateToolHandlersTests {
         await handler.RoundGateAsync(5).ConfigureAwait(true);
 
         todoService.Verify(t => t.GetReadyTodosAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RoundGateAsync_AwaitBackgroundWithoutHandle_IsRejectedWithAlternatives() {
+        var digest = new Mock<JoinCode.Abstractions.Interfaces.IBackgroundStatusDigest>();
+        digest.Setup(d => d.HasRunningHandleAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var handler = new RoundGateToolHandlers(backgroundDigest: digest.Object);
+
+        var result = await handler.RoundGateAsync(6).ConfigureAwait(true);
+
+        result.IsError.Should().BeTrue("没有真实后台句柄的空等永远不会被唤醒（ADR 0198）");
+        var text = result.GetFirstText();
+        text.Should().Contain("没有任何运行中的后台句柄");
+        text.Should().Contain("7 重新规划");
+    }
+
+    [Fact]
+    public async Task RoundGateAsync_AwaitBackgroundWithHandle_PassesWithAwaitPrompt() {
+        var digest = new Mock<JoinCode.Abstractions.Interfaces.IBackgroundStatusDigest>();
+        digest.Setup(d => d.HasRunningHandleAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var handler = new RoundGateToolHandlers(backgroundDigest: digest.Object);
+
+        var result = await handler.RoundGateAsync(6).ConfigureAwait(true);
+
+        result.IsError.Should().BeFalse();
+        result.GetFirstText().Should().Contain("等候后台");
+    }
+
+    [Fact]
+    public async Task RoundGateAsync_NonAwaitChoices_DoNotQueryDigest() {
+        var digest = new Mock<JoinCode.Abstractions.Interfaces.IBackgroundStatusDigest>();
+        var handler = new RoundGateToolHandlers(backgroundDigest: digest.Object);
+
+        await handler.RoundGateAsync(1).ConfigureAwait(true);
+
+        digest.Verify(d => d.HasRunningHandleAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

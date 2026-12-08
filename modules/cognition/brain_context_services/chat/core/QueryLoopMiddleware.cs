@@ -14,6 +14,7 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
     private readonly ILogger<QueryLoopMiddleware>? _logger;
     private readonly ISteerInputMailbox? _steerMailbox;
     private readonly IQueryEngine _queryEngine;
+    private readonly IBackgroundStatusDigest? _backgroundDigest;
 
     /// <summary>
     /// 初始化聊天循环中间件。
@@ -26,6 +27,7 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
     /// <param name="loopDetectionStrategy">循环检测策略，null 时使用 InformationEntropyGuardian</param>
     /// <param name="logger">可选日志记录器</param>
     /// <param name="steerMailbox">轮内注入邮箱（可选；null 时 steer 事件永不产生）</param>
+    /// <param name="backgroundDigest">后台现状投影（可选；null 时轮首不注入摘要，ADR 0198）</param>
     public QueryLoopMiddleware(
         IBackgroundNotificationHandler notificationHandler,
         ITelemetryRecorder telemetryRecorder,
@@ -34,7 +36,8 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
         QueryLoopServices? services = null,
         ILoopDetectionStrategy? loopDetectionStrategy = null,
         ILogger<QueryLoopMiddleware>? logger = null,
-        ISteerInputMailbox? steerMailbox = null) {
+        ISteerInputMailbox? steerMailbox = null,
+        IBackgroundStatusDigest? backgroundDigest = null) {
         _notificationHandler = notificationHandler;
         _telemetryRecorder = telemetryRecorder;
         _contextManager = contextManager;
@@ -43,6 +46,7 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
         _logger = logger;
         _steerMailbox = steerMailbox;
         _loopDetectionStrategy = loopDetectionStrategy ?? new InformationEntropyGuardian(logger: logger);
+        _backgroundDigest = backgroundDigest;
     }
 
     /// <summary>
@@ -105,6 +109,8 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
         await _notificationHandler.ProcessPendingNotificationsAsync(ct).ConfigureAwait(false);
 
         var history = await BuildQueryHistoryAsync(context, ct).ConfigureAwait(false);
+        // ADR 0198 — 轮首后台现状投影：放在 baseCount 之前，增量持久化从用户消息之后开始（摘要不落库）
+        await AppendBackgroundDigestAsync(history, ct).ConfigureAwait(false);
         var baseCount = history.Count;
         var steerEvents = new ConcurrentQueue<ChatStreamEvent>();
         var options = BuildQueryOptions(context, steerEvents);
@@ -205,6 +211,21 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
             history.AddUserMessage(notification);
             Diag.WriteLine($"[BACKGROUND-NOTIFY] 轮内注入进入查询历史 长度={notification.Length}");
         }
+    }
+
+    /// <summary>
+    /// 轮首注入后台现状摘要 — 只在有运行中句柄时产生文本；构建失败由提供方降级为 null（ADR 0198）。
+    /// </summary>
+    private async Task AppendBackgroundDigestAsync(MessageList history, CancellationToken ct) {
+        if (_backgroundDigest is null)
+            return;
+
+        var digest = await _backgroundDigest.BuildDigestAsync(ct).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(digest))
+            return;
+
+        history.AddUserMessage(digest);
+        Diag.WriteLine($"[BACKGROUND-DIGEST] 轮首注入后台摘要 长度={digest.Length}");
     }
 
     /// <summary>把查询引擎输出泵入通道 — 引擎异常通过 pumpTask 回抛，通道关闭由 finally 保证。</summary>

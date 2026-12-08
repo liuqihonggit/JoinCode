@@ -22,6 +22,12 @@ public sealed partial class SessionController {
     /// <summary>本回合工具调用记录（工具名+callId），用于 onDone 时构造 tool_use_summary 事件。</summary>
     private readonly string _sessionId;
 
+    /// <summary>后台现状投影（ADR 0198）— 可空：宿主未装配时保持旧行为（不注入摘要）。</summary>
+    private readonly IBackgroundStatusDigest? _backgroundDigest;
+
+    /// <summary>本回合是否已注入后台摘要 — 每步会触发 IterationStartInjector，只在首步注入一次。</summary>
+    private int _backgroundDigestInjected;
+
     /// <summary>会话是否正在运行</summary>
     public bool IsRunning { get; private set; } = true;
 
@@ -83,6 +89,7 @@ public sealed partial class SessionController {
                 ?? new SessionStartHookState(),
         };
         _sessionId = sessionId;
+        _backgroundDigest = _deps.ServiceProvider?.GetService<IBackgroundStatusDigest>();
 
         // TASK070 E2/DSG046 — 重试感知绑定：主代理 BuildChatOptions → QueryOptions.OnRetry →
         // QueryEngine 指数退避重试前回调 → consumer.OnRetry 上屏（未注入 notifier = 静默重试旧行为）。
@@ -95,18 +102,11 @@ public sealed partial class SessionController {
                 ?? new Core.Context.InformationEntropyGuardian();
 
             // 主代理路径绕过 QueryLoopMiddleware — 后台通知在每轮迭代步首注入查询历史，并阻止收尾丢掉回调
-            if (_deps.ServiceProvider?.GetService<IAgentNotificationQueue>() is { } notificationQueue) {
-                _deps.MainAgent.Ports.IterationStartInjector = (history, _) => {
-                    // ADR 0165 — 按顶层消费者排空（null = 所有目标桶），不再按 _deps.MainAgent.UniqueId：
-                    // 主代理改为每查询新建后 UniqueId 每回合都变，用它做桶键会让「上一回合启动的
-                    // 后台 agent 完成通知」落进无人消费的桶；主代理本就是唯一的顶层消费者。
-                    foreach (var text in notificationQueue.DrainFormatted()) {
-                        history.AddUserMessage(text);
-                        Diag.WriteLine($"[BACKGROUND-NOTIFY] 轮内注入进入主代理历史 长度={text.Length}");
-                    }
-                    return Task.CompletedTask;
-                };
-                _deps.MainAgent.Ports.HasPendingIterationInput = () => notificationQueue.HasPendingNotifications;
+            var notificationQueue = _deps.ServiceProvider?.GetService<IAgentNotificationQueue>();
+            if (notificationQueue is not null || _backgroundDigest is not null) {
+                _deps.MainAgent.Ports.IterationStartInjector =
+                    (history, ct) => InjectMainAgentIterationInputsAsync(history, notificationQueue, ct);
+                _deps.MainAgent.Ports.HasPendingIterationInput = () => notificationQueue?.HasPendingNotifications == true;
             }
         }
 
@@ -157,6 +157,34 @@ public sealed partial class SessionController {
     }
 
     /// <summary>
+    /// 主代理步首注入 — 后台现状摘要每回合只注入一次，事件通知按步排空（ADR 0198）。
+    /// </summary>
+    /// <param name="history">查询实时历史。</param>
+    /// <param name="notificationQueue">通知队列（null=无通知通道）。</param>
+    /// <param name="ct">取消令牌。</param>
+    private async Task InjectMainAgentIterationInputsAsync(
+        MessageList history, IAgentNotificationQueue? notificationQueue, CancellationToken ct) {
+        if (_backgroundDigest is not null && Interlocked.Exchange(ref _backgroundDigestInjected, 1) == 0) {
+            var digest = await _backgroundDigest.BuildDigestAsync(ct).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(digest)) {
+                history.AddUserMessage(digest);
+                Diag.WriteLine($"[BACKGROUND-DIGEST] 主代理步首注入后台摘要 长度={digest.Length}");
+            }
+        }
+
+        if (notificationQueue is null)
+            return;
+
+        // ADR 0165 — 按顶层消费者排空（null = 所有目标桶），不再按 _deps.MainAgent.UniqueId：
+        // 主代理改为每查询新建后 UniqueId 每回合都变，用它做桶键会让「上一回合启动的
+        // 后台 agent 完成通知」落进无人消费的桶；主代理本就是唯一的顶层消费者。
+        foreach (var text in notificationQueue.DrainFormatted()) {
+            history.AddUserMessage(text);
+            Diag.WriteLine($"[BACKGROUND-NOTIFY] 轮内注入进入主代理历史 长度={text.Length}");
+        }
+    }
+
+    /// <summary>
     /// ElicitationComplete 事件处理器 — 将 MCP 引导完成通知转发到 IEventConsumer.OnElicitationComplete
     /// </summary>
     private void OnElicitationCompleteReceived(object? sender, ElicitationCompleteEventArgs e) {
@@ -178,6 +206,8 @@ public sealed partial class SessionController {
         using var queryScope = Core.Context.ChatQueryScope.Enter(sessionId: turnSessionId);
         // TASK137 — 本回合查询身份外泄给宿主：NDJSON/SDK 出口按它归因
         LastQueryId = queryScope.QueryId;
+        // ADR 0198 — 后台摘要每回合重新注入一次（CLI 侧 controller 长生命周期，标记必须按回合复位）
+        Interlocked.Exchange(ref _backgroundDigestInjected, 0);
 
         // 发送提醒注入 — system-reminder 形态追加到消息末尾（10 分钟冷却；斜杠命令在 EngineSession 层已分流，
         // 此处兜底判定）。CurrentInput（LLM prompt）与 AddUserMessageAsync（历史落库）同源生效。

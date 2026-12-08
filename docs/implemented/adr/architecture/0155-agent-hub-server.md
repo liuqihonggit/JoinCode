@@ -162,3 +162,15 @@ jcc.exe 启动
 - 从 `JoinCode.csproj` 移除 Hub 项目引用（客户端不再直接依赖 Hub 代码）
 - 移除 `AgentHubBootstrap`（逻辑移到 jcchub.exe Program.cs）
 - 移除 `JCC_HUB_PORT` 环境变量（固定端口 3457）
+
+## 修订
+
+**2026-12-09 — Anthropic 协议转发翻译（TASK186）**
+
+- `/v1/chat/completions` 对 `protocol: anthropic` 的供应商不再原样转发：请求体翻成 `/v1/messages`
+  格式（system/tool_use/tool_result/tools/thinking），响应体（JSON 与 SSE）翻回 OpenAI
+  `chat.completion(.chunk)`，映射口径对齐客户端 `AnthropicQueryService` 直连路径。
+- 翻译层位于 `modules/services/hub/server/AnthropicProtocolTranslator.cs` 与
+  `AnthropicStreamEventTranslator.cs`，不引 LLM 模块依赖（依赖方向保持上游 → Hub）。
+- 「请求体原样透传给上游」的旧语义仅保留给非 anthropic 协议；`cache_control` 缓存断点与
+  `anthropic-beta` 头在 Hub 模式下暂不翻译（见 TASK186 已知限制）。

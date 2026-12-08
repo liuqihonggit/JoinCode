@@ -171,3 +171,16 @@
 | B6-6 | BashRegexCheckRegistry 拆分 | 1005 → 主 181 + Checks1 360 + Checks2 463 | Guard.Security 编译通过 | e0df900f3 |
 | B6-7 | GitHubRunLogFilterRunner 拆分 | 1078 → 主 230 + Fetch 237 + Filter 609 | gh 编译通过 | e795d2493 |
 | B6-8 | GitHubToolHandlers.P4 拆分 | 978 → 主 404 + Discussion 173 + Project 400 | gh 编译通过 | 57bda6cac |
+
+### 批次七执行记录（2026-12-08，已 rebase 到最新 main）
+
+| # | 项 | 结果 | 验收 | Commit |
+|---|---|---|---|---|
+| B7-1 | SwissTable 拆分 | 1813 → 主 823 + Collections 989（嵌套集合类型） | Structura 401/401 | 0bbad45f8 |
+| B7-2 | PithosDb 拆分 | 1218 → 主 271 + Write 503 + Recovery 444 | 编译通过 | 5b532a22b |
+| B7-3 | SessionController 拆分 | 955 → 主 567 + Processing 388 | Engine 编译通过 | f77e01f26 |
+| B7-4 | GitHubToolHandlers 拆分 | 905 → 主 656 + Formatting 250 | Gh.Tests 448/448 | 05ebbacd1 |
+| B7-5 | CodeIndexer 拆分 | 861 → 主 597 + Build 264 | CodeIndex.Tests 795/795 | 9ce41e1d3 |
+| B7-6 | ReplShell.Interactions 拆分 | 1007 → 主 32 + InteractionController 976 | NativeTui 3447/3447 | 58c80e28b |
+| B7-7 | CLI Program 拆分 | 1049 → 主 339 + Diagnostics 710 | Host.Tests 1495/1495 | e2b9dd4a6 |
+| B7-8 | SwissTable.Collections 拆分 | 995 → Collections 406 + Enumerators 589 | Structura 401/401 | 1e68fd1a5 |

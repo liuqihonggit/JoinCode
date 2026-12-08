@@ -199,3 +199,15 @@
 | B8-8 | 审计 Program.Fix | 907 → 主397 + Fix2 509 | JccAuditCli 编译 | cc12d7082 |
 | B8-9 | Runner.Filter | 611 → 主390 + Filtering218 | Gh.Tests 155/155 | f8291dc95 |
 | B8-10 | AgentServiceImpl | 1098 → 主622 + Messaging475 | Agents.Tests 658/658 | db916acf6 |
+
+### 批次九执行记录（2026-12-08，降低理解难度：ReplShell 交互控制器细分 + 其他长文件）
+
+| # | 项 | 结果 | 验收 | Commit |
+|---|---|---|---|---|
+| B9-1 | InteractionController 建议组 | 980 → 主651 + Suggestion328 | NativeTui 3447/3447 | dddbd60d2 |
+| B9-2 | InteractionController 搜索/光标组 | 651 → 主432 + Search217 | NativeTui 3447/3447 | 0971455be |
+| B9-3 | InteractionController transcript 组 | 432 → 主273 + Transcript159 | NativeTui 3447/3447 | 01eedb97c |
+| B9-4 | InteractionController 帮助/后台组 | 273 → 主123 + HelpBackground149 | NativeTui 3447/3447 | 80c55b7f1 |
+| B9-5 | ConfigLoader 拆分 | 784 → 主445 + Settings338 | Guard.Config 51/51 | a7fec228a |
+| B9-6 | SedValidation 拆分 | 781 → 主281 + Checks492 | Guard.Security 10/10 | 09ba6564f |
+| B9-7 | CSharpSymbolExtractor 拆分 | 819 → 主279 + Calls539 | CodeIndex.Tests 795/795 | 7ea2c21eb |

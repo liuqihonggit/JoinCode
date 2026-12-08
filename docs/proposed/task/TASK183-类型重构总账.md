@@ -141,12 +141,12 @@
 | B5-1 | RgOptions/RgQuery 参数融合 | 30/27 → 2（RgSearchSpec/RgOutputSpec，消除重复字段） | Rg.Tests 154/154；真机 jcc-rg 真实搜索 | 4f570655d |
 | B5-2 | BuildSessionMeta 参数对象化 | 24 → 8（基础/用量/工具/Git/特性五组） | Vault.Memdir.Tests 75/75 | e4e3777c8 |
 | B5-3 | ParseShortOptionCluster 参数对象化 | 29 → 4（RgParseState） | Rg.Tests 154/154；真机 jcc-rg 真实搜索 | 45665ea72 |
-| B5-4 | ReplShell 构造参数聚合 | 进行中（29 → ReplShellOptions） | 真机 NativeTui | |
-| B5-5 | AppDataPaths 参数分组 | 待开始 | | |
-| B5-6 | AgentFactory/AgentBase 依赖聚合 | 待开始 | | |
-| B5-7 | V1ReplBridgeTransport 字段聚合 | 待开始 | | |
-| B5-8 | CommandLineOptions/SubAgentOptions/SystemPromptProviderOptions 继续分组 | 待开始 | | |
-| B5-9 | 无用字段分析（引用计数） | 待开始 | | |
+| B5-4 | ReplShell 构造参数聚合 | 完成：36 参数 → `ReplShellOptions`，72 处调用改用对象 | NativeTui.Tests 3447 + Host.Tests 189；真机 selftest OK | 48de32abb |
+| B5-5 | AppDataPaths 参数分组 | 完成：22 → 3（AppDataFolder + AppDataFolders + AppDataFiles） | AppDataTests 28/28；真机 jcc --version/-p 启动正常 | 9cd4fcb4c |
+| B5-6 | CliEventConsumer 参数聚合 | 完成：15 → 2（SdkSessionInitOptions） | CliEventConsumer 9/9；真机 NDJSON 事件流 16 行 | 6b2f84103 |
+| B5-7 | FileToolHandlersContext 参数分组 | 完成：15 → 3（沙箱/编辑/可观测性三组） | Hands.ToolHandlers 689/689 | 78c7cabc3 |
+| B5-8 | 无用字段清理（需求分析） | 完成：删除 `WeightedDecisionSystem._weightCalculator`（声明后从未读取） | Reasoning.Tests 20/20；全仓编译通过 | 3f95d43ed |
+| B5-9 | AgentFactory/AgentBase 依赖聚合 | 待开始（66 处 AgentBase 构造，风险高，后置） | | |
 | B5-10 | 零件化试点（LINQ 链式组装有名函数） | 待开始 | | |
 
 > 说明：本批按用户新验收标准，每项改动后实际启动对应 exe 真机运行验证。

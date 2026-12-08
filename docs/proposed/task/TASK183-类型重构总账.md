@@ -115,7 +115,8 @@
 |---|---|---|---|---|
 | B3-1 | QueryEngine 职责拆分 | 完成：1502→540 行，拆出 5 个 partial（ToolExecution 316 行 / Iteration 229 / LoopIntervention 171 / ExecutionSettings 154 / Chunks 115）；`internal static` 块构造方法保留同类型引用不变 | Brain.Query 编译 0 警告；Brain.Other.Tests QueryEngine 106/106；真机 `--version` exit 0、`-p hi --format json` 跑到 Hub 401 exit_code 10 基线 | a8a10735f |
 | B3-2 | ServiceRegistrationGenerator 职责拆分 | 完成：1505→117 行，拆出 4 个 partial（RegistrationModel 766 行 / CodeEmitter 384 / CycleDetection 156 / Diagnostics 96） | 生成器工程编译 0 警告；CLI `--no-incremental` 全量重建成功（生成器重跑）；生成产物 `GeneratedServiceRegistration.g.cs` 45 处 services.Add 正常；真机 `--version` / `-p hi` 401 基线 | 446ad0d61 |
-| B3-3 | GitHubApiClient 职责拆分 | 完成：988→147 行，拆出 4 个 partial（LogStreams 410 行 / HttpHelpers 226 / Transfers 125 / Auth 95），与既有 PortCheck 并列 | GitHubClient.Tests 54/54；真机 `jcc gh api repos/octocat/Hello-World` 真实返回（Auth Credential Manager 路径）、`jcc gh run view 47950881381 --log` 分片下载+zip 解析 10.3s 正常 | 本提交 |
+| B3-3 | GitHubApiClient 职责拆分 | 完成：988→147 行，拆出 4 个 partial（LogStreams 410 行 / HttpHelpers 226 / Transfers 125 / Auth 95），与既有 PortCheck 并列 | GitHubClient.Tests 54/54；真机 `jcc gh api repos/octocat/Hello-World` 真实返回（Auth Credential Manager 路径）、`jcc gh run view 47950881381 --log` 分片下载+zip 解析 10.3s 正常 | a28b0fffc |
+| B3-4 | JccChatSession 职责拆分 | 完成：939→379 行，拆出 2 个 partial（BackgroundTasks 330 行：后台任务/子代理/工具权限；Settings 239 行：主题事件 + 模型/供应商/参数） | NativeGui.Host 编译 0 警告；Host.Tests 66/66、Core.Tests 435/435；真机 NativeGui.Host 存活 8s（exit 124，会话初始化正常） | 本提交 |
 
 > 说明：执行中如某项拆分经评估收益/风险不匹配，记录原因并顺延，不虚假标记完成。
 

@@ -114,7 +114,10 @@ def load_env_vars() -> dict[str, list[str]]:
     literal = re.compile(r'GetEnvironmentVariable\(\s*"([A-Z][A-Z0-9_]+)"')
     const_def = re.compile(r'const string (\w+)\s*=\s*"([A-Z][A-Z0-9_]+)"')
     consts: dict[str, str] = {}
-    for path in REPO_ROOT.glob("modules/**/*.cs"):
+    # 必须排序：glob 返回的是文件系统枚举顺序（Windows NTFS 与 Linux ext4 不同），
+    # 而常量表是「边扫边建」的——A 文件里的 GetEnvironmentVariable(常量) 能否解析
+    # 取决于常量定义文件是否先被扫到，不排序会让生成物随平台漂移（PR 916 CI 实测）。
+    for path in sorted(REPO_ROOT.glob("modules/**/*.cs"), key=lambda p: p.as_posix()):
         if ".g.cs" in path.name or any(p in path.as_posix() for p in ("/obj/", "/bin/")):
             continue
         try:

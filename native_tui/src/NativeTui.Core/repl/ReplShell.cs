@@ -1624,7 +1624,7 @@ public sealed partial class ReplShell
     /// 单槽覆盖式（重复暂存覆盖旧槽，非栈）；反馈消息上屏（PostInfo 先例 — 滚动区 dim 消息，
     /// 首版不做 footer 通知队列）；空输入无操作（不覆盖已有暂存）。
     /// 恢复条件 = 下次 Submit 提交动作完成后自动回填（见 Submit/RestoreStashedInput）。</summary>
-    private void StashInput()
+    internal void StashInput()
     {
         var text = _inputState.Input.Text;
         if (text.Length == 0)
@@ -1655,7 +1655,7 @@ public sealed partial class ReplShell
     /// ctrl+g/ctrl+x ctrl+e → $EDITOR）：空输入/委托未注入/编辑会话进行中均无操作；
     /// fire-and-forget 异步等待（编辑器期间主循环继续渲染不冻屏 — 输入框可继续输入，
     /// 首版简化：发起时记录原文，编辑器完成后输入框未变才回填编辑结果，已变丢弃防覆盖用户编辑）。</summary>
-    private void LaunchExternalEditor()
+    internal void LaunchExternalEditor()
     {
         var text = _inputState.Input.Text;
         if (text.Length == 0 || _background.LaunchExternalEditor is null || _uiState.ExternalEditorActive)
@@ -1731,7 +1731,7 @@ public sealed partial class ReplShell
     /// 对齐 LaunchExternalEditor 先例）；fire-and-forget 异步等待（读取期间主循环继续
     /// 渲染不冻屏 — 结果入并发队列 DrainClipboardImageResults 主循环消费 —
     /// EditInExternalEditorAsync 同先例）。</summary>
-    private void PasteImageFromClipboard()
+    internal void PasteImageFromClipboard()
     {
         if (_callbacks.ReadClipboardImage is null || _uiState.ClipboardImageActive)
         {

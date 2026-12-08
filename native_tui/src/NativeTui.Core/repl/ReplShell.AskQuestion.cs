@@ -7,6 +7,6 @@ public sealed partial class ReplShell
     public TuiAskResult AskUserQuestions(IReadOnlyList<TuiAskQuestion> questions, CancellationToken cancellationToken = default) => _askCtrl.AskUserQuestions(questions, cancellationToken);
     public void RequestAskQuestionCancel() => _askCtrl.RequestAskQuestionCancel();
     public void BeginAskQuestions(IReadOnlyList<TuiAskQuestion> questions) => _askCtrl.BeginAskQuestions(questions);
-    private void CompleteAskQuestions(Action<AskQuestionCoordinator> complete) => _askCtrl.CompleteAskQuestions(complete);
+    internal void CompleteAskQuestions(Action<AskQuestionCoordinator> complete) => _askCtrl.CompleteAskQuestions(complete);
     internal void CheckAskQuestionInterrupt() => _askCtrl.CheckAskQuestionInterrupt();
 }

@@ -4,10 +4,10 @@ namespace NativeTui.Core.Repl;
 public sealed partial class ReplShell
 {
     private readonly VimController _vimCtrl;
-    private bool TryHandleVimKey(KeyPress key) => _vimCtrl.TryHandleVimKey(key);
-    private bool HandleVimEscape(KeyPress key) => _vimCtrl.HandleVimEscape(key);
-    private bool HandleVimPlainKey(KeyPress key) => _vimCtrl.HandleVimPlainKey(key);
-    private void DispatchVimEffects(IReadOnlyList<VimEffect> effects) => _vimCtrl.DispatchVimEffects(effects);
-    private void SyncVimMirror() => _vimCtrl.SyncVimMirror();
-    private void RefreshVimFooter() => _vimCtrl.RefreshVimFooter();
+    internal bool TryHandleVimKey(KeyPress key) => _vimCtrl.TryHandleVimKey(key);
+    internal bool HandleVimEscape(KeyPress key) => _vimCtrl.HandleVimEscape(key);
+    internal bool HandleVimPlainKey(KeyPress key) => _vimCtrl.HandleVimPlainKey(key);
+    internal void DispatchVimEffects(IReadOnlyList<VimEffect> effects) => _vimCtrl.DispatchVimEffects(effects);
+    internal void SyncVimMirror() => _vimCtrl.SyncVimMirror();
+    internal void RefreshVimFooter() => _vimCtrl.RefreshVimFooter();
 }

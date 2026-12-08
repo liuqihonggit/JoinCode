@@ -241,3 +241,17 @@
 | B11-8 | RgTypes 拆分 | RgOutputSpec/Query/FileResult/Outcome/Options 各独立文件 | Rg.Tests 154/154 | 460d374a6 |
 | B11-9 | AppData 子类型 | AppDataFolders/AppDataFiles 一类型一文件 | AppDataTests 28/28 | d332fc3e0 |
 | B11-10 | 文件工具依赖组 | Edit/Observability 组一类型一文件 | Hands 689/689 | af55e8116 |
+
+### 批次十二执行记录（2026-12-09，激进批量：一类型一文件重组，批量末尾统一编译）
+
+| # | 项 | 结果 | 验收 |
+|---|---|---|---|
+| B12-1 | SessionScanner 记录类型 | 6 个输入 record 移出为独立文件 | Vault.Memdir 488/488 |
+| B12-2 | BashRegexCheckItem | 独立文件 | Guard.Security 1359/1359 |
+| B12-3 | ProbeSeq | 独立文件 | Structura 401/401 |
+| B12-4 | TreeSitterFieldIds/SymbolStructures | 独立文件 | CodeIndex 795/795 |
+| B12-5 | PS AST DTO（8 个） | 一类型一文件 | Guard.Security 1359/1359 |
+| B12-6 | RunView 模型（GhRepoCtx/GhRunTarget/GhLogOpts） | 独立文件 | Gh 831/831 |
+| B12-7 | RgJson 模型 | 独立文件 | Rg 154/154 |
+| B12-8 | SessionTurnResult | 独立文件 | Engine 编译干净 |
+| B12-9 | VimMotion/VimMotions | 一类型一文件 | NativeTui 3447/3447 |

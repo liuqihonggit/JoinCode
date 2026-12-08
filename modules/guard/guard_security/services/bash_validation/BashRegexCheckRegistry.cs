@@ -1,12 +1,5 @@
 namespace JoinCode.Abstractions.Security.Shell;
 
-/// <summary>
-/// Bash 正则检查项 — 包含检查标识、描述消息与验证函数
-/// </summary>
-public sealed record BashRegexCheckItem(
-    BashSecurityCheckId CheckId,
-    string Message,
-    Func<string, BashSecurityResult> Validate);
 
 /// <summary>
 /// Bash 正则检查注册表 — 汇总所有基于正则/模式匹配的 Bash 安全检查项

@@ -240,48 +240,11 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
         ExtractLanguageAndFileStats(entry, languages, modifiedFiles, ref gitCommits, ref gitPushes, ref linesAdded, ref linesRemoved);
     }
 
-    /// <summary>会话扫描基础信息。</summary>
-    internal sealed record SessionBasics(
-        string SessionId,
-        DateTime CreationTimeUtc,
-        double DurationMinutes,
-        int UserMessageCount,
-        int AssistantMessageCount);
 
-    /// <summary>会话 Token 用量与错误计数。</summary>
-    internal sealed record SessionUsage(long InputTokens, long OutputTokens, int UserInterruptions, int ToolErrors);
 
-    /// <summary>会话工具/语言/错误分类统计。</summary>
-    internal sealed record SessionToolStats(
-        Dictionary<string, int> ToolCounts,
-        Dictionary<string, int> Languages,
-        Dictionary<string, int> ToolErrorCategories);
 
-    /// <summary>会话 Git 统计。</summary>
-    internal sealed record SessionGitStats(
-        int GitCommits,
-        int GitPushes,
-        int LinesAdded,
-        int LinesRemoved,
-        HashSet<string> ModifiedFiles);
 
-    /// <summary>会话功能使用标记。</summary>
-    internal sealed record SessionFeatureFlags(
-        bool UsesTaskAgent,
-        bool UsesMcp,
-        bool UsesWebSearch,
-        bool UsesWebFetch);
 
-    /// <summary>BuildSessionMeta 输入聚合 — 24 个平铺参数收敛为 6 组。</summary>
-    internal sealed record SessionMetaInput(
-        SessionBasics Basics,
-        SessionUsage Usage,
-        SessionToolStats ToolStats,
-        SessionGitStats GitStats,
-        SessionFeatureFlags Features,
-        string? FirstPrompt,
-        decimal EstimatedCostUsd,
-        List<DateTime> UserMessageTimestamps);
 
     /// <summary>
     /// 构建 InsightSessionMeta 结果 — 纯计算,集中字段映射

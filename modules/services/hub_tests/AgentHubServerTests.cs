@@ -1,5 +1,6 @@
 namespace Hub.Tests;
 
+[Collection("HubServer")]
 public class AgentHubServerTests : IAsyncDisposable {
     private AgentHubServer? _server;
     private int _port;
@@ -32,13 +33,7 @@ public class AgentHubServerTests : IAsyncDisposable {
         return _server;
     }
 
-    private static int GetAvailablePort() {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
+    private static int GetAvailablePort() => HubTestPorts.GetHubPort();
 
     [Fact]
     public async Task Start_ServerBeginsListening() {

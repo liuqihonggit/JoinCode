@@ -97,6 +97,7 @@ public sealed partial class AgentHubServer {
             return;
         }
 
+        var isAnthropic = string.Equals(entry.Protocol, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase);
         var isStream = requestBody.Contains("\"stream\":true") || requestBody.Contains("\"stream\": true");
 
         try {
@@ -106,12 +107,14 @@ public sealed partial class AgentHubServer {
                 BaseAddress = new Uri(entry.Endpoint)
             };
 
-            if (string.Equals(entry.Protocol, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase)) {
+            if (isAnthropic) {
                 client.DefaultRequestHeaders.Add("x-api-key", apiKey);
                 client.DefaultRequestHeaders.Add("anthropic-version", "2024-10-22");
-            } else {
-                client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
+                await ForwardAnthropicAsync(context, client, entry.Endpoint, requestBody, cancellationToken).ConfigureAwait(false);
+                return;
             }
+
+            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
 
             using var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
             using var upstreamRequest = new HttpRequestMessage(HttpMethod.Post, "/v1/chat/completions") { Content = content };
@@ -144,11 +147,86 @@ public sealed partial class AgentHubServer {
                 var responseBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 var buffer = Encoding.UTF8.GetBytes(responseBody);
                 await context.Response.OutputStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+                // HttpListener 必须显式 Close 才结束响应 — 否则客户端读 body 挂到超时
+                context.Response.Close();
             }
         } catch (Exception ex) {
             _logger?.LogError(ex, "[AgentHubServer] 转发请求到 Provider '{Provider}' 失败", providerName);
             context.Response.StatusCode = 502;
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = ex.Message }).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Anthropic 上游转发 — 客户端发 OpenAI Chat Completions，上游只认 <c>/v1/messages</c>：
+    /// 请求体先翻译（system/tool_calls/tool_result/tools/thinking），响应再翻回 OpenAI（JSON 或 SSE）。
+    /// 非 2xx 时把 Anthropic 错误体翻成 OpenAI error 形状，客户端排障看到的仍是标准结构。
+    /// </summary>
+    private static async Task ForwardAnthropicAsync(
+        HttpListenerContext context,
+        HttpClient client,
+        string endpoint,
+        string requestBody,
+        CancellationToken cancellationToken) {
+        using var doc = JsonDocument.Parse(requestBody);
+        var isStream = AnthropicProtocolTranslator.IsStream(doc.RootElement);
+        var anthropicBody = AnthropicProtocolTranslator.TranslateRequest(doc.RootElement);
+
+        using var content = new StringContent(anthropicBody, Encoding.UTF8, "application/json");
+        using var upstreamRequest = new HttpRequestMessage(
+            HttpMethod.Post, $"{endpoint.TrimEnd('/')}/v1/messages") { Content = content };
+
+        var upstreamResponse = await client.SendAsync(
+            upstreamRequest,
+            isStream ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
+            cancellationToken).ConfigureAwait(false);
+
+        context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+
+        foreach (var header in upstreamResponse.Headers)
+            context.Response.Headers[header.Key] = string.Join(", ", header.Value);
+
+        if (!upstreamResponse.IsSuccessStatusCode) {
+            var errorBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            context.Response.ContentType = "application/json";
+            var errorBuffer = Encoding.UTF8.GetBytes(AnthropicProtocolTranslator.TranslateError(errorBody));
+            await context.Response.OutputStream.WriteAsync(errorBuffer, cancellationToken).ConfigureAwait(false);
+            context.Response.Close();
+            return;
+        }
+
+        if (isStream) {
+            context.Response.ContentType = "text/event-stream";
+            var upstreamStream = await upstreamResponse.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var upstreamReader = new StreamReader(upstreamStream);
+            using var responseStream = context.Response.OutputStream;
+            using var responseWriter = new StreamWriter(responseStream);
+
+            var translator = new AnthropicStreamEventTranslator();
+            string? line;
+            while (!translator.IsCompleted &&
+                   (line = await upstreamReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null) {
+                if (!line.StartsWith("data: ", StringComparison.Ordinal)) continue;
+                var translated = translator.Translate(line[6..]);
+                if (translated is null) continue;
+                await responseWriter.WriteLineAsync($"data: {translated}").ConfigureAwait(false);
+                await responseWriter.WriteLineAsync().ConfigureAwait(false);
+                await responseWriter.FlushAsync().ConfigureAwait(false);
+            }
+
+            // 只有正常收到 message_stop 才封口 [DONE]；上游异常断流保留无 [DONE] 信号供客户端诊断截断
+            if (translator.IsCompleted) {
+                await responseWriter.WriteLineAsync("data: [DONE]").ConfigureAwait(false);
+                await responseWriter.WriteLineAsync().ConfigureAwait(false);
+                await responseWriter.FlushAsync().ConfigureAwait(false);
+            }
+        } else {
+            context.Response.ContentType = "application/json";
+            var responseBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var buffer = Encoding.UTF8.GetBytes(AnthropicProtocolTranslator.TranslateResponse(responseBody));
+            await context.Response.OutputStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+            // HttpListener 必须显式 Close 才结束响应 — 否则客户端读 body 挂到超时
+            context.Response.Close();
         }
     }
 

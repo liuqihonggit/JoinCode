@@ -79,10 +79,16 @@ public sealed partial class AgentHubServer {
             var known = string.Join(", ", _catalog.GetProviderNames());
             var model = ExtractModel(requestBody);
             context.Response.StatusCode = 400;
+            // 404 之前先分清三种情况：「没登录」「有凭据但没拉到模型」「没选模型」，
+            // 引导错了就是死胡同：全新安装指引 /model（模型目录为空）、通用网络故障指引 /model（选择器无内容）。
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
-                Error = string.IsNullOrEmpty(model)
-                    ? $"请求未指定模型，且 Hub 侧有多个供应商（{known}）无法判定 —— 请在 jcc 里运行 /model 选择模型"
-                    : $"模型 '{model}' 不属于任何已配置供应商（{known}）—— 请在 jcc 里运行 /model 重新选择",
+                Error = !HasAnyConfiguredApiKey()
+                    ? $"尚未配置任何供应商凭据 —— 请在 jcc 里运行 /login <供应商>（可用：{known}）"
+                    : !HasAnyModel()
+                        ? "已检测到供应商凭据，但 Hub 还没从上游拉到任何模型 —— 检查网络与凭据是否有效，或运行 /login 重新登录后再试"
+                        : string.IsNullOrEmpty(model)
+                            ? $"请求未指定模型，且 Hub 侧有多个供应商（{known}）无法判定 —— 请在 jcc 里运行 /model 选择模型"
+                            : $"模型 '{model}' 不属于任何已配置供应商（{known}）—— 请在 jcc 里运行 /model 重新选择",
             }).ConfigureAwait(false);
             return;
         }
@@ -228,6 +234,26 @@ public sealed partial class AgentHubServer {
             // HttpListener 必须显式 Close 才结束响应 — 否则客户端读 body 挂到超时
             context.Response.Close();
         }
+    }
+
+    /// <summary>目录里是否有任意供应商已配置凭据（环境变量或 auth.yml）——用于区分「没登录」与「没选模型」。</summary>
+    private bool HasAnyConfiguredApiKey() {
+        var currentCatalog = _catalog;
+        foreach (var name in currentCatalog.GetProviderNames()) {
+            if (!string.IsNullOrEmpty(ResolveApiKeyForEntry(currentCatalog[name])))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>目录里是否有任意供应商拉到了模型 —— 有凭据但零模型时指引 /model 同样是死胡同。</summary>
+    private bool HasAnyModel() {
+        var currentCatalog = _catalog;
+        foreach (var name in currentCatalog.GetProviderNames()) {
+            if (currentCatalog[name].Models.Count > 0)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>从请求体解析供应商 — 通过模型名匹配 ProviderCatalog 中的模型。</summary>

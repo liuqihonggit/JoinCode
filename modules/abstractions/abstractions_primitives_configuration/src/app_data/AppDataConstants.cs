@@ -33,136 +33,136 @@ public static class AppDataConstants {
     /// 认证文件名
     /// </summary>
     public static string AuthFileName {
-        get => _paths.AuthFileName;
-        set => _paths = _paths with { AuthFileName = value };
+        get => _paths.Files.AuthFileName;
+        set => _paths = _paths with { Files = _paths.Files with { AuthFileName = value } };
     }
 
     /// <summary>
     /// 设置文件名
     /// </summary>
     public static string SettingsFileName {
-        get => _paths.SettingsFileName;
-        set => _paths = _paths with { SettingsFileName = value };
+        get => _paths.Files.SettingsFileName;
+        set => _paths = _paths with { Files = _paths.Files with { SettingsFileName = value } };
     }
 
     /// <summary>
     /// 全局配置文件名
     /// </summary>
     public static string GlobalConfigFileName {
-        get => _paths.GlobalConfigFileName;
-        set => _paths = _paths with { GlobalConfigFileName = value };
+        get => _paths.Files.GlobalConfigFileName;
+        set => _paths = _paths with { Files = _paths.Files with { GlobalConfigFileName = value } };
     }
 
     /// <summary>
     /// 规则目录名（位于 AppDataFolder 下）
     /// </summary>
     public static string RulesFolderName {
-        get => _paths.RulesFolderName;
-        set => _paths = _paths with { RulesFolderName = value };
+        get => _paths.Folders.RulesFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { RulesFolderName = value } };
     }
 
     /// <summary>
     /// 项目规则文件名
     /// </summary>
     public static string ProjectRulesFileName {
-        get => _paths.ProjectRulesFileName;
-        set => _paths = _paths with { ProjectRulesFileName = value };
+        get => _paths.Files.ProjectRulesFileName;
+        set => _paths = _paths with { Files = _paths.Files with { ProjectRulesFileName = value } };
     }
 
     /// <summary>
     /// 调度任务文件名
     /// </summary>
     public static string ScheduledTasksFileName {
-        get => _paths.ScheduledTasksFileName;
-        set => _paths = _paths with { ScheduledTasksFileName = value };
+        get => _paths.Files.ScheduledTasksFileName;
+        set => _paths = _paths with { Files = _paths.Files with { ScheduledTasksFileName = value } };
     }
 
     /// <summary>
     /// 团队目录名
     /// </summary>
     public static string TeamsFolderName {
-        get => _paths.TeamsFolderName;
-        set => _paths = _paths with { TeamsFolderName = value };
+        get => _paths.Folders.TeamsFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { TeamsFolderName = value } };
     }
 
     /// <summary>
     /// 任务目录名
     /// </summary>
     public static string TasksFolderName {
-        get => _paths.TasksFolderName;
-        set => _paths = _paths with { TasksFolderName = value };
+        get => _paths.Folders.TasksFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { TasksFolderName = value } };
     }
 
     /// <summary>
     /// Worktree 目录名
     /// </summary>
     public static string WorktreesFolderName {
-        get => _paths.WorktreesFolderName;
-        set => _paths = _paths with { WorktreesFolderName = value };
+        get => _paths.Folders.WorktreesFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { WorktreesFolderName = value } };
     }
 
     /// <summary>
     /// Agents 目录名
     /// </summary>
     public static string AgentsFolderName {
-        get => _paths.AgentsFolderName;
-        set => _paths = _paths with { AgentsFolderName = value };
+        get => _paths.Folders.AgentsFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { AgentsFolderName = value } };
     }
 
     /// <summary>
     /// 信任目录记录文件名
     /// </summary>
     public static string TrustedFoldersFileName {
-        get => _paths.TrustedFoldersFileName;
-        set => _paths = _paths with { TrustedFoldersFileName = value };
+        get => _paths.Files.TrustedFoldersFileName;
+        set => _paths = _paths with { Files = _paths.Files with { TrustedFoldersFileName = value } };
     }
 
     /// <summary>
     /// 会话目录名（位于 AppDataFolder 下）
     /// </summary>
     public static string SessionsFolderName {
-        get => _paths.SessionsFolderName;
-        set => _paths = _paths with { SessionsFolderName = value };
+        get => _paths.Folders.SessionsFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { SessionsFolderName = value } };
     }
 
     /// <summary>
     /// 会话元数据文件名
     /// </summary>
     public static string SessionMetaFileName {
-        get => _paths.SessionMetaFileName;
-        set => _paths = _paths with { SessionMetaFileName = value };
+        get => _paths.Files.SessionMetaFileName;
+        set => _paths = _paths with { Files = _paths.Files with { SessionMetaFileName = value } };
     }
 
     /// <summary>
     /// 自定义命令目录名（位于 AppDataFolder 下）
     /// </summary>
     public static string CommandsFolderName {
-        get => _paths.CommandsFolderName;
-        set => _paths = _paths with { CommandsFolderName = value };
+        get => _paths.Folders.CommandsFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { CommandsFolderName = value } };
     }
 
     /// <summary>
     /// 邮箱目录名（位于 AppDataFolder 下，用于跨进程消息持久化）
     /// </summary>
     public static string MailboxFolderName {
-        get => _paths.MailboxFolderName;
-        set => _paths = _paths with { MailboxFolderName = value };
+        get => _paths.Folders.MailboxFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { MailboxFolderName = value } };
     }
 
     /// <summary>
     /// 文件历史备份目录名（位于 AppDataFolder 下，用于写入前备份）
     /// </summary>
     public static string FileHistoryFolderName {
-        get => _paths.FileHistoryFolderName;
-        set => _paths = _paths with { FileHistoryFolderName = value };
+        get => _paths.Folders.FileHistoryFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { FileHistoryFolderName = value } };
     }
 
     /// <summary>
     /// 计划文件目录名（位于 AppDataFolder 下，用于 Plan 模式持久化）
     /// </summary>
     public static string PlansFolderName {
-        get => _paths.PlansFolderName;
-        set => _paths = _paths with { PlansFolderName = value };
+        get => _paths.Folders.PlansFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { PlansFolderName = value } };
     }
 
     /// <summary>
@@ -170,32 +170,32 @@ public static class AppDataConstants {
     /// 对齐TS版 mcpOutputStorage.ts 的 getToolResultsDir
     /// </summary>
     public static string ToolResultsFolderName {
-        get => _paths.ToolResultsFolderName;
-        set => _paths = _paths with { ToolResultsFolderName = value };
+        get => _paths.Folders.ToolResultsFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { ToolResultsFolderName = value } };
     }
 
     /// <summary>
     /// MCP 连接配置目录名（位于 AppDataFolder 下，用于跨进程共享 MCP 连接状态）
     /// </summary>
     public static string McpFolderName {
-        get => _paths.McpFolderName;
-        set => _paths = _paths with { McpFolderName = value };
+        get => _paths.Folders.McpFolderName;
+        set => _paths = _paths with { Folders = _paths.Folders with { McpFolderName = value } };
     }
 
     /// <summary>
     /// MCP 连接配置文件名
     /// </summary>
     public static string McpConnectionsFileName {
-        get => _paths.McpConnectionsFileName;
-        set => _paths = _paths with { McpConnectionsFileName = value };
+        get => _paths.Files.McpConnectionsFileName;
+        set => _paths = _paths with { Files = _paths.Files with { McpConnectionsFileName = value } };
     }
 
     /// <summary>
     /// MCP 认证配置文件名
     /// </summary>
     public static string McpAuthFileName {
-        get => _paths.McpAuthFileName;
-        set => _paths = _paths with { McpAuthFileName = value };
+        get => _paths.Files.McpAuthFileName;
+        set => _paths = _paths with { Files = _paths.Files with { McpAuthFileName = value } };
     }
 
     // === 完整路径属性（委托到 AppDataPaths 计算属性） ===

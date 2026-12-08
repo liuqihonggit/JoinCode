@@ -179,37 +179,42 @@ internal static class RgSubCommand {
         return true;
     }
 
+    /// <summary>rg 参数解析的可变状态 — 把 26 个平铺 ref 参数收敛为单一对象。</summary>
+    private sealed class RgParseState {
+        public bool CaseInsensitive;
+        public bool SmartCase;
+        public bool WordRegexp;
+        public bool OnlyMatching;
+        public bool LineNumbers;
+        public bool Multiline;
+        public bool FixedStrings;
+        public bool Hidden;
+        public bool NoIgnore;
+        public bool Json;
+        public bool InvertMatch;
+        public bool LineRegexp;
+        public string? FileType;
+        public string? TypeNot;
+        public string? Replace;
+        public string? Sort;
+        public int? Before;
+        public int? After;
+        public int? Context;
+        public int? HeadLimit;
+        public int? Offset;
+        public int? MaxCount;
+        public int? Threads;
+        public int TimeoutSeconds = DefaultTimeoutSeconds;
+        public SearchOutputMode OutputMode = SearchOutputMode.Content;
+        public List<string> Globs = [];
+        public List<string> RegexpPatterns = [];
+    }
+
     internal static RgOptions? ParseArgs(string[] args) {
         string? pattern = null;
         var paths = new List<string>();
-        var caseInsensitive = false;
-        var smartCase = false;
-        var wordRegexp = false;
-        var onlyMatching = false;
-        var lineNumbers = false;
-        var multiline = false;
-        var fixedStrings = false;
-        var hidden = false;
-        var noIgnore = false;
-        var json = false;
-        string? fileType = null;
-        string? typeNot = null;
-        string? replace = null;
-        string? sort = null;
-        var globs = new List<string>();
-        int? before = null;
-        int? after = null;
-        int? context = null;
-        int? headLimit = null;
-        int? offset = null;
-        var timeoutSeconds = DefaultTimeoutSeconds;
-        var outputMode = SearchOutputMode.Content;
-        var invertMatch = false;
-        var lineRegexp = false;
-        int? maxCount = null;
-        int? threads = null;
+        var state = new RgParseState();
         long? maxFilesize = null;
-        var regexpPatterns = new List<string>();
         var listFiles = false;
         var typeList = false;
         var formatExplicitlySet = false;
@@ -224,7 +229,7 @@ internal static class RgSubCommand {
                 continue;
 
             if (arg == "-") {
-                if (pattern is null && regexpPatterns.Count == 0)
+                if (pattern is null && state.RegexpPatterns.Count == 0)
                     pattern = "-";
                 else
                     paths.Add("-");
@@ -234,15 +239,15 @@ internal static class RgSubCommand {
             if (arg[0] != '-') {
                 if (pattern is not null && paths.Count > 0) {
                     switch (arg) {
-                        case "content": outputMode = SearchOutputMode.Content; continue;
-                        case "count": outputMode = SearchOutputMode.Count; continue;
-                        case "files-with-matches": outputMode = SearchOutputMode.Files; continue;
-                        case "json": json = true; continue;
-                        case "hidden": hidden = true; continue;
-                        case "no-ignore": noIgnore = true; continue;
+                        case "content": state.OutputMode = SearchOutputMode.Content; continue;
+                        case "count": state.OutputMode = SearchOutputMode.Count; continue;
+                        case "files-with-matches": state.OutputMode = SearchOutputMode.Files; continue;
+                        case "json": state.Json = true; continue;
+                        case "hidden": state.Hidden = true; continue;
+                        case "no-ignore": state.NoIgnore = true; continue;
                     }
                 }
-                if (pattern is null && regexpPatterns.Count == 0)
+                if (pattern is null && state.RegexpPatterns.Count == 0)
                     pattern = arg;
                 else
                     paths.Add(arg);
@@ -260,33 +265,33 @@ internal static class RgSubCommand {
                 var inlineValue = eqIdx > 0 ? arg[(eqIdx + 1)..] : null;
 
                 switch (name) {
-                    case "--ignore-case": caseInsensitive = true; break;
-                    case "--smart-case": smartCase = true; break;
-                    case "--word-regexp": wordRegexp = true; break;
-                    case "--only-matching": onlyMatching = true; break;
-                    case "--line-number": lineNumbers = true; break;
-                    case "--no-line-number": lineNumbers = false; break;
+                    case "--ignore-case": state.CaseInsensitive = true; break;
+                    case "--smart-case": state.SmartCase = true; break;
+                    case "--word-regexp": state.WordRegexp = true; break;
+                    case "--only-matching": state.OnlyMatching = true; break;
+                    case "--line-number": state.LineNumbers = true; break;
+                    case "--no-line-number": state.LineNumbers = false; break;
                     case "--multiline":
-                    case "--multiline-dotall": multiline = true; break;
-                    case "--fixed-strings": fixedStrings = true; break;
-                    case "--hidden": hidden = true; break;
-                    case "--no-ignore": noIgnore = true; break;
-                    case "--json": json = true; break;
+                    case "--multiline-dotall": state.Multiline = true; break;
+                    case "--fixed-strings": state.FixedStrings = true; break;
+                    case "--hidden": state.Hidden = true; break;
+                    case "--no-ignore": state.NoIgnore = true; break;
+                    case "--json": state.Json = true; break;
                     case "--stream": stream = true; break;
                     case "--format": {
                         var v = inlineValue ?? ReadNextValue(args, ref i);
                         if (string.Equals(v, "json", StringComparison.OrdinalIgnoreCase))
-                            json = true;
+                            state.Json = true;
                         else if (string.Equals(v, "text", StringComparison.OrdinalIgnoreCase))
-                            json = false;
+                            state.Json = false;
                         formatExplicitlySet = true;
                     } break;
-                    case "--count": outputMode = SearchOutputMode.Count; break;
-                    case "--files-with-matches": outputMode = SearchOutputMode.Files; break;
-                    case "--content": outputMode = SearchOutputMode.Content; break;
-                    case "--invert-match": invertMatch = true; break;
-                    case "--line-regexp": lineRegexp = true; break;
-                    case "--files": listFiles = true; outputMode = SearchOutputMode.Files; break;
+                    case "--count": state.OutputMode = SearchOutputMode.Count; break;
+                    case "--files-with-matches": state.OutputMode = SearchOutputMode.Files; break;
+                    case "--content": state.OutputMode = SearchOutputMode.Content; break;
+                    case "--invert-match": state.InvertMatch = true; break;
+                    case "--line-regexp": state.LineRegexp = true; break;
+                    case "--files": listFiles = true; state.OutputMode = SearchOutputMode.Files; break;
                     case "--type-list": typeList = true; break;
                     case "--color": _ = inlineValue ?? ReadNextValue(args, ref i); break;
                     case "--heading": break;
@@ -300,8 +305,8 @@ internal static class RgSubCommand {
                     case "--text": break;
                     case "--stats": break;
                     case "--max-depth": _ = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--count-matches": outputMode = SearchOutputMode.Count; break;
-                    case "--unrestricted": hidden = true; noIgnore = true; break;
+                    case "--count-matches": state.OutputMode = SearchOutputMode.Count; break;
+                    case "--unrestricted": state.Hidden = true; state.NoIgnore = true; break;
                     case "--column": break;
                     case "--crlf": break;
                     case "--max-columns": _ = inlineValue ?? ReadNextValue(args, ref i); break;
@@ -318,43 +323,36 @@ internal static class RgSubCommand {
                             pattern = File.ReadAllText(filePath).TrimEnd('\r', '\n');
                     }
                     break;
-                    case "--max-count": maxCount = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--regexp": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) regexpPatterns.Add(v); } break;
-                    case "--threads": threads = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
+                    case "--max-count": state.MaxCount = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
+                    case "--regexp": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.RegexpPatterns.Add(v); } break;
+                    case "--threads": state.Threads = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
                     case "--max-filesize": maxFilesize = ParseFileSize(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--replace": replace = inlineValue ?? ReadNextValue(args, ref i); break;
+                    case "--replace": state.Replace = inlineValue ?? ReadNextValue(args, ref i); break;
                     case "--regex-file": {
                         var filePath = inlineValue ?? ReadNextValue(args, ref i);
                         if (filePath is not null && File.Exists(filePath))
                             pattern = File.ReadAllText(filePath).TrimEnd('\r', '\n');
                     }
                     break;
-                    case "--sort": sort = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--sortr": sort = "r" + (inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--type": fileType = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--type-not": typeNot = inlineValue ?? ReadNextValue(args, ref i); break;
-                    case "--glob": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) globs.Add(v); } break;
-                    case "--include": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) globs.Add(v); } break;
-                    case "--exclude": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) globs.Add($"!{v}"); } break;
-                    case "--head-limit": headLimit = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--offset": offset = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--timeout": timeoutSeconds = ClampTimeout(ParseInt(inlineValue ?? ReadNextValue(args, ref i))); break;
-                    case "--before-context": before = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--after-context": after = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
-                    case "--context": context = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
+                    case "--sort": state.Sort = inlineValue ?? ReadNextValue(args, ref i); break;
+                    case "--sortr": state.Sort = "r" + (inlineValue ?? ReadNextValue(args, ref i)); break;
+                    case "--type": state.FileType = inlineValue ?? ReadNextValue(args, ref i); break;
+                    case "--type-not": state.TypeNot = inlineValue ?? ReadNextValue(args, ref i); break;
+                    case "--glob": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.Globs.Add(v); } break;
+                    case "--include": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.Globs.Add(v); } break;
+                    case "--exclude": { var v = inlineValue ?? ReadNextValue(args, ref i); if (v is not null) state.Globs.Add($"!{v}"); } break;
+                    case "--head-limit": state.HeadLimit = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
+                    case "--offset": state.Offset = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
+                    case "--timeout": state.TimeoutSeconds = ClampTimeout(ParseInt(inlineValue ?? ReadNextValue(args, ref i))); break;
+                    case "--before-context": state.Before = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
+                    case "--after-context": state.After = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
+                    case "--context": state.Context = ParseInt(inlineValue ?? ReadNextValue(args, ref i)); break;
                     default:
                     Console.Error.WriteLine($"未知选项: {name}（用 jcc rg --help 查看可用选项）");
                     return null;
                 }
             } else {
-                if (!ParseShortOptionCluster(arg, args, ref i,
-                        ref caseInsensitive, ref smartCase, ref wordRegexp, ref onlyMatching,
-                        ref lineNumbers, ref multiline, ref fixedStrings,
-                        ref json, globs, ref fileType, ref typeNot, ref replace,
-                        ref before, ref after, ref context, ref headLimit, ref offset,
-                        ref timeoutSeconds, ref outputMode,
-                        ref invertMatch, ref lineRegexp, ref maxCount, regexpPatterns, ref threads,
-                        ref hidden, ref noIgnore)) {
+                if (!ParseShortOptionCluster(arg, args, ref i, state)) {
                     return null;
                 }
             }
@@ -366,13 +364,13 @@ internal static class RgSubCommand {
                 paths = [pattern, .. paths];
                 pattern = null;
             }
-        } else if (regexpPatterns.Count > 0) {
+        } else if (state.RegexpPatterns.Count > 0) {
             if (pattern is not null)
                 paths.Add(pattern);
-            pattern = string.Join("|", regexpPatterns);
+            pattern = string.Join("|", state.RegexpPatterns);
         }
 
-        if (lineRegexp && pattern is not null)
+        if (state.LineRegexp && pattern is not null)
             pattern = $"^(?:{pattern})$";
 
         if (pattern is null && !listFiles && !typeList) {
@@ -399,44 +397,44 @@ internal static class RgSubCommand {
         if (!formatExplicitlySet) {
             var envFormat = Environment.GetEnvironmentVariable("JCC_OUTPUT_FORMAT");
             if (string.Equals(envFormat, "json", StringComparison.OrdinalIgnoreCase))
-                json = true;
+                state.Json = true;
             else if (string.Equals(envFormat, "text", StringComparison.OrdinalIgnoreCase))
-                json = false;
+                state.Json = false;
         }
 
-        var effectiveLineNumbers = lineNumbers || outputMode == SearchOutputMode.Content;
+        var effectiveLineNumbers = state.LineNumbers || state.OutputMode == SearchOutputMode.Content;
 
         return new RgOptions(
             new RgSearchSpec(
                 Pattern: pattern ?? "",
                 Paths: paths,
-                Globs: globs,
-                FileType: fileType,
-                TypeNot: typeNot,
-                CaseInsensitive: caseInsensitive,
-                SmartCase: smartCase,
-                WordRegexp: wordRegexp,
-                OnlyMatching: onlyMatching,
-                Replace: replace,
-                Multiline: multiline,
-                FixedStrings: fixedStrings,
-                Hidden: hidden,
-                NoIgnore: noIgnore,
-                InvertMatch: invertMatch,
-                LineRegexp: lineRegexp),
+                Globs: state.Globs,
+                FileType: state.FileType,
+                TypeNot: state.TypeNot,
+                CaseInsensitive: state.CaseInsensitive,
+                SmartCase: state.SmartCase,
+                WordRegexp: state.WordRegexp,
+                OnlyMatching: state.OnlyMatching,
+                Replace: state.Replace,
+                Multiline: state.Multiline,
+                FixedStrings: state.FixedStrings,
+                Hidden: state.Hidden,
+                NoIgnore: state.NoIgnore,
+                InvertMatch: state.InvertMatch,
+                LineRegexp: state.LineRegexp),
             new RgOutputSpec(
-                Json: json,
+                Json: state.Json,
                 LineNumbers: effectiveLineNumbers,
-                Before: before,
-                After: after,
-                Context: context,
-                HeadLimit: headLimit,
-                Offset: offset,
-                TimeoutSeconds: timeoutSeconds,
-                OutputMode: outputMode,
-                Sort: sort,
-                MaxCount: maxCount,
-                Threads: threads,
+                Before: state.Before,
+                After: state.After,
+                Context: state.Context,
+                HeadLimit: state.HeadLimit,
+                Offset: state.Offset,
+                TimeoutSeconds: state.TimeoutSeconds,
+                OutputMode: state.OutputMode,
+                Sort: state.Sort,
+                MaxCount: state.MaxCount,
+                Threads: state.Threads,
                 MaxFilesize: maxFilesize,
                 ListFiles: listFiles,
                 TypeList: typeList,
@@ -483,45 +481,37 @@ internal static class RgSubCommand {
         return Math.Min(seconds, MaxTimeoutSeconds);
     }
 
-    private static bool ParseShortOptionCluster(
-        string arg, string[] args, ref int i,
-        ref bool caseInsensitive, ref bool smartCase, ref bool wordRegexp, ref bool onlyMatching,
-        ref bool lineNumbers, ref bool multiline, ref bool fixedStrings,
-        ref bool json, List<string> globs, ref string? fileType, ref string? typeNot, ref string? replace,
-        ref int? before, ref int? after, ref int? context, ref int? headLimit, ref int? offset,
-        ref int timeoutSeconds, ref SearchOutputMode outputMode,
-        ref bool invertMatch, ref bool lineRegexp, ref int? maxCount, List<string> regexpPatterns, ref int? threads,
-        ref bool hidden, ref bool noIgnore) {
+    private static bool ParseShortOptionCluster(string arg, string[] args, ref int i, RgParseState state) {
         var span = arg.AsSpan(1);
         var j = 0;
         while (j < span.Length) {
             var c = span[j];
             switch (c) {
-                case 'i': caseInsensitive = true; j++; break;
-                case 'S': smartCase = true; j++; break;
-                case 'w': wordRegexp = true; j++; break;
-                case 'o': onlyMatching = true; j++; break;
-                case 'n': lineNumbers = true; j++; break;
-                case 'U': multiline = true; j++; break;
-                case 'F': fixedStrings = true; j++; break;
-                case 'c': outputMode = SearchOutputMode.Count; j++; break;
-                case 'l': outputMode = SearchOutputMode.Files; j++; break;
-                case 'v': invertMatch = true; j++; break;
-                case 'x': lineRegexp = true; j++; break;
-                case 'm': maxCount = ParseInt(ConsumeShortString(span, ref j, args, ref i)); break;
-                case 'e': { var v = ConsumeShortString(span, ref j, args, ref i); if (v is not null) regexpPatterns.Add(v); } break;
-                case 'j': threads = ParseInt(ConsumeShortString(span, ref j, args, ref i)); break;
-                case 'A': after = ConsumeShortNumber(span, ref j, args, ref i); break;
-                case 'B': before = ConsumeShortNumber(span, ref j, args, ref i); break;
-                case 'C': context = ConsumeShortNumber(span, ref j, args, ref i); break;
-                case 'g': { var v = ConsumeShortString(span, ref j, args, ref i); if (v is not null) globs.Add(v); } break;
-                case 't': fileType = ConsumeShortString(span, ref j, args, ref i); break;
-                case 'T': typeNot = ConsumeShortString(span, ref j, args, ref i); break;
-                case 'r': replace = ConsumeShortString(span, ref j, args, ref i); break;
+                case 'i': state.CaseInsensitive = true; j++; break;
+                case 'S': state.SmartCase = true; j++; break;
+                case 'w': state.WordRegexp = true; j++; break;
+                case 'o': state.OnlyMatching = true; j++; break;
+                case 'n': state.LineNumbers = true; j++; break;
+                case 'U': state.Multiline = true; j++; break;
+                case 'F': state.FixedStrings = true; j++; break;
+                case 'c': state.OutputMode = SearchOutputMode.Count; j++; break;
+                case 'l': state.OutputMode = SearchOutputMode.Files; j++; break;
+                case 'v': state.InvertMatch = true; j++; break;
+                case 'x': state.LineRegexp = true; j++; break;
+                case 'm': state.MaxCount = ParseInt(ConsumeShortString(span, ref j, args, ref i)); break;
+                case 'e': { var v = ConsumeShortString(span, ref j, args, ref i); if (v is not null) state.RegexpPatterns.Add(v); } break;
+                case 'j': state.Threads = ParseInt(ConsumeShortString(span, ref j, args, ref i)); break;
+                case 'A': state.After = ConsumeShortNumber(span, ref j, args, ref i); break;
+                case 'B': state.Before = ConsumeShortNumber(span, ref j, args, ref i); break;
+                case 'C': state.Context = ConsumeShortNumber(span, ref j, args, ref i); break;
+                case 'g': { var v = ConsumeShortString(span, ref j, args, ref i); if (v is not null) state.Globs.Add(v); } break;
+                case 't': state.FileType = ConsumeShortString(span, ref j, args, ref i); break;
+                case 'T': state.TypeNot = ConsumeShortString(span, ref j, args, ref i); break;
+                case 'r': state.Replace = ConsumeShortString(span, ref j, args, ref i); break;
                 case 'h': PrintUsage(); return false;
                 case '0': j++; break;
                 case 'a': j++; break;
-                case 'u': hidden = true; noIgnore = true; j++; break;
+                case 'u': state.Hidden = true; state.NoIgnore = true; j++; break;
                 case 'L': j++; break;
                 case 'z': j++; break;
                 case 'P': j++; break;
@@ -531,7 +521,7 @@ internal static class RgSubCommand {
                     if (filePath is not null && File.Exists(filePath))
                         foreach (var line in File.ReadAllLines(filePath))
                             if (!string.IsNullOrEmpty(line))
-                                regexpPatterns.Add(line);
+                                state.RegexpPatterns.Add(line);
                 } break;
                 case 'D': _ = ConsumeShortString(span, ref j, args, ref i); break;
                 default:

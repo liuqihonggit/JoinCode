@@ -2,7 +2,7 @@
 
 > 状态: proposed
 > 日期: 2026-10-19
-> 关联: [ADR 0139](../0139-permission-pipeline-path-boundary-shortcircuit.md)（权限管道分层）、[ADR 0141](../0141-webui-bridge-protocol.md)（WebUI 桥接协议）、[TASK053](../../../implemented/task/TASK053-DSH像素对齐对比校验体系任务清单.md)（F2 权限对话框）
+> 关联: [ADR 0139](../../../implemented/adr/security_concurrency/0139-permission-pipeline-path-boundary-shortcircuit.md)（权限管道分层）、[ADR 0141](../0141-webui-bridge-protocol.md)（WebUI 桥接协议）、[TASK053](../../../implemented/task/TASK053-DSH像素对齐对比校验体系任务清单.md)（F2 权限对话框）
 
 ## 1. 背景
 

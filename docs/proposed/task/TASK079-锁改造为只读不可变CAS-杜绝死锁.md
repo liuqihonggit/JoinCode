@@ -6,7 +6,7 @@ updated: 2026-12-06
 -->
 
 
-> 状态: **已被 [ADR 0158](../adr/0158-lock-free-business-concurrency.md) 取代** — AsyncLock/LockRef/LockRegistry/OrderedLockManager 等锁生态已由 TASK099 B6 移出编译，并发改造统一走 Actor/不可变快照/原子文件租约；本文档仅作历史记录。
+> 状态: **已被 [ADR 0158](../adr/security_concurrency/0158-lock-free-business-concurrency.md) 取代** — AsyncLock/LockRef/LockRegistry/OrderedLockManager 等锁生态已由 TASK099 B6 移出编译，并发改造统一走 Actor/不可变快照/原子文件租约；本文档仅作历史记录。
 
 ## 背景
 

@@ -235,7 +235,7 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c De
 实测 41 条已登记配置里 **16 条是死配置**（housekeeping 1、sandbox 8、scheduling 6、telemetry 1）——
 只写 `default: enabled` 时行为无害，但一旦补 `enabled: false` / `lifetime` 会静默不生效。
 
-**决策**（详见 [ADR 0179](../adr/0179-service-partid-single-source.md)）：
+**决策**（详见 [ADR 0179](../../implemented/adr/component_strategy/0179-service-partid-single-source.md)）：
 `partId` 只表达「一个可开关的能力单元」——普通接口 `service/{接口短名}`（多实现共享一个开关），
 `IHostedService` 用实现短名 `service/{实现短名}`。目录生成器删除拉长逻辑，门禁改精确匹配，
 YAML 去重改写；`--dump-nodes` 仍是一个 `[Register]` 一条明细，允许多条共享同一 `id`。

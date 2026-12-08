@@ -11,7 +11,7 @@ updated: 2026-12-06
 > 本文保留历史实现与真机记录，不再作为选项集依据。
 
 - 日期：2026-11-21
-- 关联 ADR：[0159](../adr/0159-round-gate-turn-termination.md)
+- 关联 ADR：[0159](../../archived/adr/architecture/0159-round-gate-turn-termination.md)
 - 后续任务：[TASK103 — ReAct 循环合并（已完成）](../../implemented/task/TASK103-ReAct循环合并-两套归一.md)
 
 ## 用户诉求

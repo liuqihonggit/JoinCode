@@ -6,7 +6,7 @@ updated: 2026-12-06
 -->
 
 
-> 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · ADR：[0178](../adr/0178-parts-catalog-and-yaml-single-composition.md)
+> 总纲：[TASK164](TASK164-零件化总纲-零件目录与YAML单一装配.md) · ADR：[0178](../adr/component_strategy/0178-parts-catalog-and-yaml-single-composition.md)
 > **定位**：所有并行流的地基。P0 不改任何业务行为，只把「零件目录」「YAML 分片」「校验」三件事做成可依赖的公共能力。
 > **合并顺序**：第一个合并；合并后其他流从该 commit 开工作树。
 
@@ -281,7 +281,7 @@ python non_deliverables_tools/scripts/Verify-ParkedParts.py
 ### 6.4 实现口径说明（供后续流对账）
 
 - **服务零件 ID**：`service/{接口短名}`；同一接口在同一编译单元内有多个实现时，自动拉长为 `service/{接口短名}/{实现短名}`（实测 `IAgentRoleNode` 8 个实现、`IAgentToolMiddleware` 5 个实现等）。这是 TASK167 §2.1「短名撞车要消歧」的具体落地。
-  > 2026-12-04 更新：该拉长规则已由 [ADR 0179](../adr/0179-service-partid-single-source.md) 废止 —— 目录与运行期统一为「接口短名；`IHostedService` 用实现短名」，多实现共享一个开关。
+  > 2026-12-04 更新：该拉长规则已由 [ADR 0179](../../implemented/adr/component_strategy/0179-service-partid-single-source.md) 废止 —— 目录与运行期统一为「接口短名；`IHostedService` 用实现短名」，多实现共享一个开关。
 - **节点零件 ID**：`{consumer}:{nodeId}`（与 profile 声明键一致，迁移期不引入第二套 ID）。
 - **dump 字段位置**：顶层 `factorySources` 已被 TASK100 的「逐键来源表」占用，若改成聚合计数会直接破坏 `Verify-NodeConsistency.py`。故聚合计数放在 `parts.factorySources = {handwritten, catalog, both}`，顶层 `factorySources` 原样保留（`只增不改` 的唯一自洽解）。
 - **profile 分片嵌入**：`Composition.csproj` 改为 `resources/profiles/**/*.yaml` 通配 + `%(RecursiveDir)` 逻辑名；`NodeProfileLoader.IndexProfileResources` 把逻辑名归一化成正斜杠相对路径（Windows 的 `%(RecursiveDir)` 带反斜杠）。

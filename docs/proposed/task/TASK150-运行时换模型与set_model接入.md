@@ -174,7 +174,7 @@ dotnet test test/unit/host.tests/Host.Tests.csproj -c Debug --nologo
 `/vendor` 的输出已明说「协议与端点仍按启动时的配置发请求，重启后完全生效」，用户不必对着
 model-not-found 猜。完整修法见 [TASK151](TASK151-供应商切换运行期生效.md)（路由型 QueryService + 5 条验收）。
 
-> **已修（2026-11-28）**：TASK151 + [ADR 0170](../adr/0170-runtime-provider-switching.md) 把这一项做完了 ——
+> **已修（2026-11-28）**：TASK151 + [ADR 0170](../../implemented/adr/architecture/0170-runtime-provider-switching.md) 把这一项做完了 ——
 > `Protocol`/`Endpoint`/`Definition` 改为可原地写，`IProviderSwitchService` 成为 `/vendor` 与 TUI 的唯一入口，
 > 非 pipe 路径的 `IQueryService` 外套 `ProviderRoutingQueryService` 按身份指纹重建实现。
 > 进程级证据：切到 anthropic 后下一轮请求从 `/chat/completions` 变成 `/v1/messages`（带 `x-api-key`）。

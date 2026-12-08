@@ -6,7 +6,7 @@ updated: 2026-12-06
 -->
 
 
-> 决策：[ADR 0180](../adr/0180-service-manifest-yaml-single-truth.md)
+> 决策：[ADR 0180](../../implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md)
 > 起点：`w1`（PR #850 合入后与 `main` 同点）
 > 纪律：每阶段「编译 → 真机 → 提交」，不新建分支。
 

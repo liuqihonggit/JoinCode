@@ -2,7 +2,7 @@
 
 > 状态：**Phase 1、Phase 3 与 Phase 4 基础版已实施（2026-11-23）；2026-11-24 补齐 AI Judge 策略版本/上下文指纹、每任务调用预算与预算耗尽审计、2.5s 默认超时；Phase 4 的文件 diff/行为监控与指标看板待做** · 日期：2026-11-22（2026-11-24 更新）
 > 实施说明：本文描述的 `Autonomous` 语义当前由 `PermissionMode.Unattended` 承载，`autonomous` 作为 `[EnumValue]` 别名解析到同一枚举值；未新增第 6 个枚举，避免模式矩阵扩散。`PendingConfirmationQueue` 已落地并接入执行器（前台登记/结算、无人值守登记即 Defer），并完成 TTL/上限/参数脱敏硬化；`IPendingConfirmationResolver` 提供统一批准/拒绝出口，DSH Web GUI 收件箱与 TUI `/permissions pending` 已消费；执行后 Supervisor 基础版（工具输出凭据扫描）、AI 判定 JSONL 审计与 `LlmJudgeShadow` 已落地。DSH Web GUI 与 TUI 挂起问答的后台 Defer / 取消令牌已闭环（2026-11-23 第二轮）。
-> 关联：[ADR 0163](../adr/0163-ai-permission-judge-and-autonomous-mode.md)（AI 灰区判定 + Autonomous 模式）、[ADR 0162](../adr/0162-task-scoped-permission-overlay.md)（任务作用域权限覆盖）、[TASK105](../task/TASK105-ask后台任务临时关闭-现状取证与修复方案.md)（ask 临时关闭取证）、[TASK104](../task/TASK104-sandbox配置契约与门控对齐基准-差异取证.md)（sandbox 门控）
+> 关联：[ADR 0163](../adr/security_concurrency/0163-ai-permission-judge-and-autonomous-mode.md)（AI 灰区判定 + Autonomous 模式）、[ADR 0162](../adr/security_concurrency/0162-task-scoped-permission-overlay.md)（任务作用域权限覆盖）、[TASK105](../task/TASK105-ask后台任务临时关闭-现状取证与修复方案.md)（ask 临时关闭取证）、[TASK104](../task/TASK104-sandbox配置契约与门控对齐基准-差异取证.md)（sandbox 门控）
 > 本仓库：`D:\project\w3`（下文行号均指该树，2026-11-22 快照）
 
 ---

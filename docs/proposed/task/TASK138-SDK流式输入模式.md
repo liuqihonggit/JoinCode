@@ -7,7 +7,7 @@ updated: 2026-12-06
 
 
 > 承接 [TASK137](TASK137-NDJSON协议查询身份.md) §6.1/§6.2 记录的两处缺口，以及
-> [ADR 0165](../../proposed/adr/0165-everything-is-background-query-identity.md) 阶段 2「SDK/NDJSON 协议」。
+> [ADR 0165](../../implemented/adr/architecture/0165-everything-is-background-query-identity.md) 阶段 2「SDK/NDJSON 协议」。
 > 台账出处：[TASK135](TASK135-B2查询并发缺陷台账.md) 批次 D（D1 的收尾项）。
 
 ## 1. 现状事实（改造前）

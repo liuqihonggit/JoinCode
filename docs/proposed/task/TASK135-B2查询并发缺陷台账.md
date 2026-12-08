@@ -6,7 +6,7 @@ updated: 2026-12-06
 -->
 
 
-> 承接 [TASK130 B2](TASK130-剩余事项清单与验收步骤.md) / ADR [0165](../../proposed/adr/0165-everything-is-background-query-identity.md) /
+> 承接 [TASK130 B2](TASK130-剩余事项清单与验收步骤.md) / ADR [0165](../../implemented/adr/architecture/0165-everything-is-background-query-identity.md) /
 > [0166](../../proposed/adr/0166-streaming-partial-sidecar.md) / [0167](../../proposed/adr/0167-session-epoch-page-turn.md)。
 > 2026-11-25 全量复核后登记：这 12 条是「改造已完成、但并发面/恢复面/语义面没校验过」的缺口。
 > **状态约定**：`- [ ]` 未修 · `- [x]` 已修且有测试 · `- [~]` 已裁决不在本轮（附理由）。

@@ -7,9 +7,9 @@ updated: 2026-12-06
 
 
 > 状态：**已完成**（P0–P3 主路径已落地；2026-12-03 补齐六条需求复查的三处缺口：未送达兜底 / GUI 睡眠旁白 / 面板三类任务覆盖；同日补齐 TUI 面板耗时；仅剩真机睡眠验收与三个数值待观测，见 ADR 0177 §9.5）
-> 决策依据: [ADR 0177](../adr/0177-sleep-resume-active-runtime.md)
+> 决策依据: [ADR 0177](../../implemented/adr/architecture/0177-sleep-resume-active-runtime.md)
 > 上游: [DSG054 §9「万物皆后台」](../design/DSG054-主会话后台化Ctrl+B设计.md)
-> 关联: [ADR 0171](../adr/0171-background-event-wakeup-to-host.md)、[ADR 0172](../adr/0172-execution-ownership-background.md)、[ADR 0173](../adr/0173-tool-execution-semantics-registry.md)
+> 关联: [ADR 0171](../adr/architecture/0171-background-event-wakeup-to-host.md)、[ADR 0172](../../implemented/adr/architecture/0172-execution-ownership-background.md)、[ADR 0173](../../implemented/adr/component_strategy/0173-tool-execution-semantics-registry.md)
 
 ## 1. 用户诉求与结论
 

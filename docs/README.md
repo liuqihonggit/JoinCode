@@ -1,114 +1,166 @@
-# docs/ 文档体系 — DSH 四状态决策记录
+# docs/ 文档导航 — 唯一入口
 
-> 📍 **本文件是 docs/ 的唯一总入口**。所有 AI 和人类阅读 docs/ 文档前,先读本文件。
+> 📍 **本文件是 docs/ 的唯一阅读入口**。任何 AI/人类阅读 docs/ 前，先按下方「阅读协议」执行。
+> 治理决策见 [ADR 0193](implemented/adr/architecture/0193-docs-governance-and-reading-protocol.md)。
 
 ---
 
-## 目录结构
+## AI 阅读协议（强制四步，禁止跳步）
 
-> **2026-10-11 DSH 四状态分类**: 全局文档按维护义务轻重分为 implemented/archived/proposed/rejected 四种状态。
-> 域级文档已迁移到 `modules/<domain>/docs/`。
+1. **读本文件**：四状态 + ADR 目录地图 + 落点规则（约 2 分钟）。
+2. **`ls docs/implemented/adr/`**：先看有哪些主题目录、各有多少 ADR（下表是数量快照）。
+3. **`ls docs/implemented/adr/<主题>/`**：文件名 = `编号-slug`，slug 就是摘要，一次拿到全量清单。
+4. **只读命中项**：打开后按「状态行 → 决策节 → 替代方案（按需）」顺序读，不必通读全文。
 
-### 四状态体系（DSH 决策记录状态分类）
+补充规则：
 
-| 状态目录 | 含义 | 维护义务 | 文档数 |
-|----------|------|----------|--------|
-| [`implemented/`](implemented/) | 当前有效的决策记录 | **活跃维护** — 每个路径/符号/默认值/链接都形成维护义务，需持续同步更新 | 153 |
-| [`archived/`](archived/) | 已实施但不再作为活跃指导 | **冻结只读** — 永久冻结，只作历史背景，不得因后续变化而更新 | 19 |
-| [`proposed/`](proposed/) | 提议中、待讨论 | **待转化** — 讨论后转为 implemented 或 rejected | 8 |
-| `rejected/` | 被否决的方案 | **仅保留能防止重蹈覆辙的** — 否则完整删除 | 0 |
+- **禁止凭编号猜目录**：ADR 编号存在历史重号（见「编号登记」），唯一可靠的定位键是「目录 + 文件名」。
+- **找不到时再全文检索**：`grep -rn "关键词" docs/implemented/adr/`。
+- 读规则前先读 [ADR 0079 反例清单](implemented/adr/component_strategy/0079-anti-pattern-examples.md)，防止重复踩坑。
 
-### 状态转换规则
+---
+
+## 四状态体系（DSH 决策记录状态分类）
+
+| 状态目录 | 含义 | 维护义务 |
+|----------|------|----------|
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 173 / design 7 / refactor 8 / task 50 / fix 1） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
+| [`proposed/`](proposed/) | 提议中、待讨论（adr 15 / design 21 / task 143） | **待转化**：讨论后转 implemented 或 rejected |
+| `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
+
+状态转换：
 
 ```
 proposed ──讨论通过──→ implemented ──不再活跃──→ archived
    │                       │
    │                       └──被取代──→ archived (superseded)
-   │
-   └──讨论否决──→ rejected (仅保留有教育价值的)
+   └──讨论否决──→ rejected (仅保留教育价值)
 ```
 
-- **proposed 绝不直接归档** — 过时提案应转为 rejected
-- **只有 implemented 能归档** — archived 是 implemented 的终态
-- **archived 永久冻结** — 不得因后续的包重命名、行为变化或格式规则而更新
+- `proposed` 绝不直接归档，过时提案转 rejected；
+- 只有 `implemented` 能归档；`archived` 永久冻结；
+- **accepted 必须在 implemented/，superseded/deprecated 必须在 archived/**（ADR 0193 D4）。
 
-### 各状态子目录结构
+---
 
-> 计数以 2026-12-07 实际文件为准（此前表格里的数字长期未同步，已按 `find` 实测校正）。
+## 文档落点规则（写文档前先选对篮子）
 
-```
-implemented/
-  adr/        — accepted ADR (141 个)
-  design/     — 当前有效设计文档 (4 个)
-  refactor/   — 当前有效重构文档 (6 个)
-  task/       — 当前有效任务文档 (52 个)
+| 类型 | 落点 | 判据 |
+|------|------|------|
+| 全局规范 / 跨模块架构决策 | `{状态}/adr/<主题>/` | 有"替代方案取舍"、长期约束所有人和所有未来改动 |
+| 方案设计（可含多个候选） | `{状态}/design/` | 描述"怎么设计"，尚未收敛为规范 |
+| 一次性执行（迁移/对齐/功能实现） | `{状态}/task/` | 有明确完成态，完成后价值递减 |
+| 缺陷修复记录 | `{状态}/fix/` | 复现 → 根因 → 修复 → 验收 |
+| 重构记录 | `{状态}/refactor/` | 结构调整、行为不变 |
 
-archived/
-  adr/        — superseded ADR (6 个)
-  design/     — 陈旧/已完成设计文档 (2 个)
-  fix/        — 已完成修复记录 (4 个)
-  plan/       — 已完成计划 (3 个)
-  refactor/   — 已完成重构记录 (1 个)
-  task/       — 已完成任务记录 (3 个)
+**判定口诀：将来是否有人会违反它？** 会 —— ADR；只是"做过这件事" —— TASK / FIX / REFACTOR。
 
-proposed/
-  adr/        — proposed ADR (59 个)
-  design/     — 待决策设计文档 (20 个)
-  task/       — 待实施任务 (141 个)
-```
+⛔ 禁止把 bug 修复报告、一次性功能实现、阶段化迁移计划写成 ADR（历史遗留已按 ADR 0193 降级到 task/design/refactor/fix）。
 
-### 域级文档（已迁移到 modules/）
+---
 
-域级设计、任务、计划、修复、重构、交接文档已按就近原则迁移到各功能域:
+## ADR 目录地图（implemented/adr，14 个主题，173 个）
 
-```
-modules/<domain>/docs/
-  design/     — 该域设计文档
-  task/       — 该域任务清单
-  plan/       — 该域执行计划
-  bugfix/     — 该域 bug 修复记录
-  fix/        — 该域缺陷修复记录
-  handoff/    — 该域交接文档
-  refactor/   — 该域重构记录
-  reference/  — 该域参考文档
-```
+> 数量为 2026-12-08 快照，以 `ls` 实测为准；新增 ADR 后请同步本表钩子。
 
-16 个功能域: `generators` `collections` `persistence` `async_primitives` `abstractions`
-`guard` `storage` `plugins` `mcp` `llm` `cognition` `perception` `services` `composition`
-`apps` `tools`
+| 目录 | 数量 | 主题 | 何时读 | 代表 ADR |
+|------|------|------|--------|----------|
+| [`architecture/`](implemented/adr/architecture/) | 36 | 总体架构、宿主、TUI/GUI、Agent Hub、轮次闸门 | 动宿主/进程模型/前后端协议 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 |
+| [`cli_jcc/`](implemented/adr/cli_jcc/) | 5 | jcc CLI 参数、搜索、工具暴露、NDJSON 输出 | 动命令行入口/参数解析/输出格式 | 0069 参数重构 · 0070 rg 引擎 · 0155 NDJSON 对齐 · 0157 工具节点 CLI |
+| [`component_strategy/`](implemented/adr/component_strategy/) | 24 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 |
+| [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
+| [`data_core_selection/`](implemented/adr/data_core_selection/) | 24 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
+| [`endpoint_update/`](implemented/adr/endpoint_update/) | 2 | 对外端点、自动更新 | 动网络地址/更新源 | 0063 统一端点 · 0064 可插拔更新源 |
+| [`engineering_ci_test/`](implemented/adr/engineering_ci_test/) | 20 | 测试、验收、CI 拓扑、分析器 | 写测试/动 CI/排红 | 0080 真机验收 · 0134 分层 CI · 0185 纵深防御验收 · 0186 启动预算 · 0187~0191 CI 拓扑 · 0194 只守关键点 |
+| [`file_io_span/`](implemented/adr/file_io_span/) | 2 | 文件 IO、mmap/Span | 动文件读写底层 | 0071 EditFileAsync · 0072 mmap+PLINQ |
+| [`interaction/`](implemented/adr/interaction/) | 9 | Git/PR 流程、gh 工具、AI 交互纪律 | 动 GitHub/合并/push/工具链 | 0003 rebase · 0026 PR 两段式 · 0073 gh REST · 0078 合并同义词 · 0195 工具回退链 |
+| [`persistence_actor/`](implemented/adr/persistence_actor/) | 10 | Actor 邮箱、持久化管道、文件监控、CI 日志下钻 | 动持久化/消息/监控 | 0025 邮箱基类 · 0068 持久化管道 · 0074 监督树 · 0101 文件监控 · 0118 同步 Handle |
+| [`platform_transport/`](implemented/adr/platform_transport/) | 7 | 平台环境规则、传输回退、纵深防御、Sandbox | 动 Windows 环境/传输/Sandbox | 0033 回退链 · 0036 纵深防御 · 0084 Windows 规则 · 0161 Sandbox 真值 |
+| [`script_path_validation/`](implemented/adr/script_path_validation/) | 5 | 路径归一化、Shell 超时、错误自愈 | 动路径/Shell 执行 | 0061 超时捕获 · 0095 PathNormalizer · 0096 失败重试 |
+| [`security_concurrency/`](implemented/adr/security_concurrency/) | 14 | 锁、并发、权限、危险分级、fire-and-forget | 动锁/权限/并发配置 | 0047 危险分级 · 0052 AsyncLock · 0155 fire-and-forget · 0168 CLI 鉴权 · 0171 执行票据 |
+| [`state_machine_serialization/`](implemented/adr/state_machine_serialization/) | 9 | 状态机、JSON 序列化、DI 模式（0046 已废）、错误码 | 写状态机/序列化/错误码 | 0040 FSM · 0042 RelaxedJson · 0045 ConfigureAwait · 0133 JSON DTO |
 
-> 迁移计划详见 [DSG040](proposed/design/DSG040-colocation-module-isolation-plan.md) 和
-> [ADR 0137](implemented/adr/data_core_selection/0137-colocation-module-isolation.md)。
+---
+
+## 场景索引（我要做 X → 先读哪些）
+
+| 我要做… | 先读（主题/编号） |
+|---------|------------------|
+| 写 C# 异步 / Dispose / 后台任务 | data_core_selection/0093、0112；state_machine_serialization/0045；security_concurrency/0155 |
+| 写 JSON 序列化 / DTO | state_machine_serialization/0042、0133 |
+| 新增/修改服务装配、配置模型 | component_strategy/0179、0180、0181、0182、0183、0184；state_machine_serialization/0176（已降级为 task 迁移计划） |
+| 新增工具 / MCP 工具 | component_strategy/0014、0135；platform_transport/0035；cli_jcc/0157 |
+| 动锁 / 并发 / 线程池 | security_concurrency/0052、0060、0128、0155；data_core_selection/0118 |
+| 动 Actor / 持久化 / 文件监控 | persistence_actor/0067、0068、0074、0101；data_core_selection/0091 |
+| 动 GUI / TUI / 渲染 | architecture/0138、0141、0143、0145、0149；platform_transport/0032 |
+| 写测试 / 动 CI | engineering_ci_test/0080、0185、0186、0194、0134、0187~0191 |
+| 动 GitHub / gh / PR 流程 | interaction/0003、0026、0073、0075、0078、0090、0195 |
+| 动路径 / Shell / 脚本 | platform_transport/0084；script_path_validation/0061、0062、0095、0096 |
+| 文档 / 归档 / 删文件 | architecture/0008、0192、0193 |
+| 写提示词 / 上下文 | context_prompt/0053、0054、0156、0169；architecture/0175 |
+| 代码索引 / 向量搜索 | data_core_selection/0123、0124、0126、0127；cli_jcc/0070 |
+| 写代码前看反例 | component_strategy/0023、0024、0079、0086、0087 |
+
+---
+
+## 编号登记（历史重号，不重排）
+
+> 两套序列并行期产生了 16 组重号。**不重排**（外部引用过多），定位以「目录+文件名」为准。
+> **新 ADR 从 0193 起单一递增**，新增前查本表并 `ls` 最高号，禁止复用重号。
+
+| 编号 | 同号文件（区分词） |
+|------|-------------------|
+| 0138 | architecture/0138-gui-webview2 · security_concurrency/0138-mcp-serve-auth · component_strategy/0138-web-search |
+| 0139 | security_concurrency/0139-permission-pipeline-shortcircuit · data_core_selection/0139-kvstore-lease |
+| 0140 | task/0140-iwebfetchprovider（已降级） · proposed architecture/0140-native-tui-pixel-alignment |
+| 0141 | architecture/0141-webui-bridge-protocol · architecture/0141-native-tui-bridge-stdio |
+| 0142 | proposed interaction/0142-async-permission-confirmation · archived architecture/0142-native-tui-in-process |
+| 0143 | architecture/0143-dsh-web-frontend-hosting · archived architecture/0143-engine-library-multi-host |
+| 0146 | architecture/0146-steer-mailbox · archived architecture/0146-steer-draft · component_strategy/0146-streaming-incremental |
+| 0147 | architecture/0147-assistant-stream-frames · proposed platform_transport/0147-dsh-terminal-conpty |
+| 0149 | architecture/0149-jcc-default-tui-host · engineering_ci_test/0149-tool-full-coverage |
+| 0150 | design/0150-memory-layered-retention（已降级） · architecture/0150-bridge-serve-reliability |
+| 0155 | security_concurrency/0155-fire-and-forget · architecture/0155-agent-hub · cli_jcc/0155-ndjson |
+| 0156 | architecture/0156-tool-error-json · context_prompt/0156-context-window-prevention |
+| 0161 | security_concurrency/0161-sandbox-policy · proposed engineering_ci_test/0161-arch-contract-analyzer |
+| 0164 | architecture/0164-query-profile · architecture/0164-round-gate |
+| 0171 | security_concurrency/0171-permission-ticket · proposed architecture/0171-background-wakeup |
+| 0173 | component_strategy/0173-tool-execution-semantics · proposed component_strategy/0173-localization-generator |
 
 ---
 
 ## 命名规范
 
-1. **目录名**: 全小写 + 下划线, 禁止中文、禁止连字符(`-`)
-2. **文件名**: 可中文(任务/计划文档用中文便于理解), 英文文件名用 kebab-case
-3. **ADR 文件名**: `NNNN-kebab-case-title.md`(四位序号, ADR 专属)
+1. **目录名**：全小写 + 下划线，禁止中文、禁止连字符（`-`）。
+2. **文件名**：任务/计划文档可用中文；英文文件名用 kebab-case。
+3. **ADR 文件名**：`NNNN-kebab-case-title.md`（四位序号 + slug，slug 即摘要）。
+4. 每个 ADR 必须有状态行（`状态：accepted|proposed|superseded|deprecated`）；格式差异（`## 状态` 标题式）可接受，但值必须是这四个词之一。
+
+### ADR 状态映射（与 DSH 状态）
+
+| ADR 原状态 | DSH 状态 |
+|-----------|----------|
+| accepted | implemented |
+| superseded / deprecated | archived |
+| proposed | proposed |
 
 ---
 
-## 文档状态标注
+## 域级文档（modules/<domain>/docs/）
 
-每个文档头部应标注当前状态:
+域级设计/任务/计划/修复/重构/交接文档按就近原则放在各功能域：
 
-```markdown
-# 文档标题
-
-> 状态: implemented | archived | proposed | rejected
-> 日期: YYYY-MM-DD
+```
+modules/<domain>/docs/
+  design/ task/ plan/ bugfix/ fix/ handoff/ refactor/ reference/
 ```
 
-### ADR 状态映射
+16 个功能域：`generators` `collections` `persistence` `async_primitives` `abstractions`
+`guard` `storage` `plugins` `mcp` `llm` `cognition` `perception` `services` `composition`
+`apps` `tools`
 
-| ADR 原状态 | DSH 状态 | 说明 |
-|-----------|----------|------|
-| accepted | implemented | 当前有效的决策记录 |
-| superseded | archived | 已被取代, 冻结历史 |
-| proposed | proposed | 提议中, 待讨论 |
-| deprecated | archived | 已废弃, 冻结历史 |
+> 迁移计划详见 [ADR 0137](implemented/adr/data_core_selection/0137-colocation-module-isolation.md)（DSG040 已归档）。
 
 ---
 
@@ -116,6 +168,6 @@ modules/<domain>/docs/
 
 | 日期 | 变更 |
 |------|------|
-| 2026-10-11 | DSH 四状态分类: 全局文档按 implemented/archived/proposed/rejected 归类, 旧目录删除 |
-| 2026-10-11 | 域级文档就近迁移到 modules/<domain>/docs/(185 个文档) |
-| 2026-09-15 | 初始规范: 全面重新归类为 9 个一级子目录 |
+| 2026-12-08 | 文档治理重组（ADR 0193）：AGENTS.md 瘦身为"铁律+导航"；71 个 ADR 状态归位/降级/归档；新增阅读协议、目录地图、场景索引、编号登记；任务型 ADR 降级 10 个到 task/design/refactor/fix |
+| 2026-10-11 | DSH 四状态分类；域级文档就近迁移到 modules/<domain>/docs/ |
+| 2026-09-15 | 初始规范：全面重新归类为 9 个一级子目录 |

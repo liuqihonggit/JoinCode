@@ -8,7 +8,7 @@ updated: 2026-12-06
 
 > 由 [TASK150](TASK150-运行时换模型与set_model接入.md) §6.1 派生。TASK150 已让 `ModelId` 立即跟随，
 > 但 `Protocol` / `Endpoint` / `Definition` 换不动 —— 本文先说明为什么不是「再加一行写回」，
-> 再记录实施结果与证据。决策见 [ADR 0170](../adr/0170-runtime-provider-switching.md)。
+> 再记录实施结果与证据。决策见 [ADR 0170](../../implemented/adr/architecture/0170-runtime-provider-switching.md)。
 > 状态：已实施（2026-11-28），真机探针 PASS。
 
 ## 1. 现象

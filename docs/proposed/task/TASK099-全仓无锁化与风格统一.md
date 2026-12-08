@@ -12,7 +12,7 @@ updated: 2026-12-06
   线束说明：B5 已把 `Mutex` 改为原子文件租约（`NamedMutexMailboxLock` 仅保留类名，内部为进程内占位 + 跨进程租约）；
   B6 锁生态已移入 `.xxx/`，残余 `AsyncLock` 命中为保留的 async_primitives 子系统与测试，非锁生态本体。
 - 日期: 2026-11-19
-- 决策: [ADR 0158 全仓无锁化与业务级并发规约](../adr/0158-lock-free-business-concurrency.md)
+- 决策: [ADR 0158 全仓无锁化与业务级并发规约](../adr/security_concurrency/0158-lock-free-business-concurrency.md)
 - 验收规范: [ADR 0080 手动 exe 测试指南](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)、[ADR 0077 MockServer + jcc 联合测试](../../implemented/adr/engineering_ci_test/0077-mockserver-jcc-joint-testing.md)
 - 前置文档: [DSG038](../../../modules/async_primitives/docs/design/DSG038-deadlock-elimination-overhaul-master-plan.md)、[REF006](../../../modules/async_primitives/docs/refactor/REF006-lock-to-asynclock.md)、[REF007](../../../modules/composition/docs/refactor/REF007-lock-to-channel-pipeline-plan.md)
 

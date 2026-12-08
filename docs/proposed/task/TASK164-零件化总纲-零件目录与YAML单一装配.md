@@ -6,7 +6,7 @@ updated: 2026-12-06
 -->
 
 
-> 上游 ADR：[0178](../adr/0178-parts-catalog-and-yaml-single-composition.md)
+> 上游 ADR：[0178](../adr/component_strategy/0178-parts-catalog-and-yaml-single-composition.md)
 > 本文是并行施工的**唯一总纲**：定义目标架构、工作流边界、文件所有权、合并顺序、统一验收协议与迁移台账。
 > 子任务文档：P0 [TASK165](TASK165-P0-零件目录基座与Profile分片.md) · P1 [TASK166](TASK166-P1-节点工厂去双写.md) · P2 [TASK167](TASK167-P2-DI服务零件清单YAML化.md) · P3 [TASK168](TASK168-P3-工具与命令表面统一.md) · P4 [TASK169](TASK169-P4-能力与插件清单YAML化.md) · P5 [TASK170](TASK170-P5-纵深防御验收基座与GIF录制.md)
 

@@ -19,7 +19,7 @@ updated: 2026-12-06
 
 ## 决策
 
-> ADR: [0169](../adr/0169-per-round-prompt-injection-visibility.md)
+> ADR: [0169](../../implemented/adr/context_prompt/0169-per-round-prompt-injection-visibility.md)
 
 1. 引擎在 `PreProcessMainAgentAsync` 完成 `PrepareContextAsync` 后读取 `IChatContextManager.GetMessageListAsync()`，
    取 System 角色消息（静态前缀 + 动态后缀）作为本轮快照，经 `IEventConsumer.OnPromptInjected`（默认空实现）发出；

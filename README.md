@@ -326,7 +326,7 @@ dependency ordering:
 | Rebase over merge | [0003](docs/implemented/adr/interaction/0003-rebase-over-merge.md) |
 | Config over code for modalities | [0004](docs/implemented/adr/architecture/0004-config-over-code-modalities.md) |
 | File-driven UI | [0005](docs/implemented/adr/architecture/0005-file-driven-ui.md) |
-| TDD double-layer | [0006](docs/implemented/adr/architecture/0006-tdd-double-layer.md) |
+| TDD double-layer | [0006](docs/archived/adr/architecture/0006-tdd-double-layer.md) |
 | Progressive development | [0007](docs/implemented/adr/architecture/0007-progressive-development.md) |
 | Archive to `.xxx/`, never delete | [0008](docs/implemented/adr/architecture/0008-archive-to-xxx-not-delete.md) |
 | Defense-in-depth L1–L10 | [0036](docs/implemented/adr/platform_transport/0036-defense-in-depth-l1-l10.md) |

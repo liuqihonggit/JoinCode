@@ -7,7 +7,7 @@ updated: 2026-12-06
 
 
 - 状态: implemented（2026-11-30，本批测试与门禁已绿）
-- 决策依据: [ADR 0158 全仓无锁化与业务级并发规约](../adr/0158-lock-free-business-concurrency.md) D6/D8
+- 决策依据: [ADR 0158 全仓无锁化与业务级并发规约](../adr/security_concurrency/0158-lock-free-business-concurrency.md) D6/D8
 - 前序: [TASK159](TASK159-dream自动触发在退出处丢工作.md)（修掉 SaveAsync 自锁）
 
 ## 1. 用户诉求的真实边界

@@ -8,8 +8,8 @@ updated: 2026-12-06
 
 - 日期：2026-12-05
 - 分支：`w1`（已同步到 `main` 顶部 `bc6344f3d`，PR #863 已 squash 合并）
-- 关联 ADR：[0182](../adr/0182-yaml-assembly-factory-instance.md)（YAML 声明组装，accepted）、
-  [0183](../adr/0183-factory-method-parameters-from-di.md)（工厂参数由 DI 解析）
+- 关联 ADR：[0182](../../implemented/adr/component_strategy/0182-yaml-assembly-factory-instance.md)（YAML 声明组装，accepted）、
+  [0183](../../implemented/adr/component_strategy/0183-factory-method-parameters-from-di.md)（工厂参数由 DI 解析）
 - 历史交接：[交接-服务装配迁移剩余任务.md](交接-服务装配迁移剩余任务.md)（批次①–⑤ 细节）
 - 本文档未提交，仅作本轮交接；要入库需单独 review 后提交。
 
@@ -36,7 +36,7 @@ updated: 2026-12-06
 | `ChatContextOptions` / `IChatPreprocessor` | `di.yaml` | `BrainParts.CreateChatContextOptions/CreateDeferredChatPreprocessor(IServiceProvider)` | 原 `ServiceRegistration.Brain.cs` 的两条 lambda 整体搬到 `BrainParts` |
 | `AutoDreamConfig` | `dream.yaml`（`dream-core` 场景） | `JoinCode.Dream.DependencyInjection.DreamParts.CreateAutoDreamConfig(IServiceProvider)` | 插件容器独立 ServiceProvider，由 Dream 编译单元生成 |
 
-机制变更（[ADR 0183](../adr/0183-factory-method-parameters-from-di.md)）：生成器不再只接受
+机制变更（[ADR 0183](../../implemented/adr/component_strategy/0183-factory-method-parameters-from-di.md)）：生成器不再只接受
 `()` / `(IServiceProvider)`，而是「参数全部可由 DI 解析」时逐个生成 `sp.GetRequiredService<T>()`；
 `ref`/`out`/`in`、指针、`ref struct` 仍报 `JCC4034`，同名重载无法唯一判定也报 `JCC4034`。
 
@@ -179,7 +179,7 @@ pwsh -NoProfile -File non_deliverables_tools/scripts/acceptance/Run-Acceptance.p
 
 ## 九、批次⑨：`envSwitch:` 进清单（2026-12-05）
 
-按 §六 路线 1 落地，ADR 见 [0184](../adr/0184-env-switch-in-yaml.md)。
+按 §六 路线 1 落地，ADR 见 [0184](../../implemented/adr/component_strategy/0184-env-switch-in-yaml.md)。
 
 | 项 | 内容 |
 |---|---|

@@ -1,7 +1,6 @@
 namespace NativeTui.Core.Repl;
 
-public sealed partial class ReplShell {
-    private sealed partial class InteractionController {
+internal sealed partial class InteractionController {
     /// <summary>transcript 快照拍摄（Controller 提供器注入面）— 消息全文行投影
     /// （TranscriptLines verbose 形态：CoT 全文/工具输出全量）+ 流式正文长度；
     /// 装饰项（banner/spinner/对话框）投影为空跳过。
@@ -160,6 +159,5 @@ public sealed partial class ReplShell {
             host._transcript.BuildFooter(),
             host._transcript.Snapshot?.Kinds,
             host._transcript.Search.Matches);
-    }
     }
 }

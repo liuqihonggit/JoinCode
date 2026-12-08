@@ -1,7 +1,6 @@
 namespace NativeTui.Core.Repl;
 
-public sealed partial class ReplShell {
-    private sealed partial class InteractionController {
+internal sealed partial class InteractionController {
     /// <summary>'?' 触发判定 — 空闲态（非忙 + 空输入 + 无修饰）的裸 '?'（有输入时 '?' 走正常字符插入；
     /// 光标态/建议态/搜索态在分派链更早拦截不可达此处）。</summary>
     public bool IsHelpTrigger(KeyPress key) =>
@@ -150,6 +149,5 @@ public sealed partial class ReplShell {
             host._hostState.HelpOpen = false;
             host._collab.View.HelpOpen = false;
         }
-    }
     }
 }

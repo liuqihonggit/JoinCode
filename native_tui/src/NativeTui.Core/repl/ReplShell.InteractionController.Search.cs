@@ -1,7 +1,6 @@
 namespace NativeTui.Core.Repl;
 
-public sealed partial class ReplShell {
-    private sealed partial class InteractionController {
+internal sealed partial class InteractionController {
     /// <summary>进入或循环搜索（Ctrl+R）— 未激活：以当前输入为查询进入（暂存草稿）；
     /// 已激活由 HandleSearchKey 拦截（本分支不会命中，防御保留）。</summary>
     public void BeginOrCycleSearch()
@@ -218,6 +217,5 @@ public sealed partial class ReplShell {
         }
 
         host._inputState.CursorNav.Exit();
-    }
     }
 }

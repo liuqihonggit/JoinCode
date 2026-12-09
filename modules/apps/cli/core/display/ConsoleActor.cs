@@ -149,39 +149,3 @@ public sealed class ConsoleActor : ActorBase<ConsoleCommand, Unit> {
     /// <summary>刷新输出缓冲（经过 Actor 串行化）</summary>
     public void Flush() => TrySend(new FlushCmd());
 }
-
-/// <summary>Console I/O 命令基类 — 所有命令通过 Channel FIFO 串行执行</summary>
-public abstract record ConsoleCommand;
-
-/// <summary>写入一行</summary>
-public sealed record WriteLineCmd(string? Text) : ConsoleCommand;
-
-/// <summary>写入原始文本（不换行）</summary>
-public sealed record WriteRawCmd(string Text) : ConsoleCommand;
-
-/// <summary>读取一行 — Reply 在 Actor 处理时完成</summary>
-public sealed record ReadLineCmd(TaskCompletionSource<string> Reply) : ConsoleCommand;
-
-/// <summary>读取一行（保留 null EOF 语义）— Reply 在 Actor 处理时完成</summary>
-public sealed record ReadLineRawCmd(TaskCompletionSource<string?> Reply) : ConsoleCommand;
-
-/// <summary>读取一个按键 — Reply 在 Actor 处理时完成</summary>
-public sealed record ReadKeyCmd(bool Intercept, TaskCompletionSource<ConsoleKeyInfo> Reply) : ConsoleCommand;
-
-/// <summary>清屏</summary>
-public sealed record ClearScreenCmd : ConsoleCommand;
-
-/// <summary>设置光标位置</summary>
-public sealed record SetCursorPositionCmd(int Left, int Top) : ConsoleCommand;
-
-/// <summary>设置前景色 — Reply 返回之前的颜色</summary>
-public sealed record SetColorCmd(ConsoleColor Color, TaskCompletionSource<ConsoleColor> Reply) : ConsoleCommand;
-
-/// <summary>重置颜色</summary>
-public sealed record ResetColorCmd : ConsoleCommand;
-
-/// <summary>刷新输出缓冲</summary>
-public sealed record FlushCmd : ConsoleCommand;
-
-/// <summary>排空屏障 — 被处理即说明此前的命令全部完成；用于进程退出前的同步排空</summary>
-public sealed record BarrierCmd(TaskCompletionSource<bool> Reply) : ConsoleCommand;

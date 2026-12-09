@@ -167,33 +167,3 @@ public sealed partial class FastModeService : ActorBase<FastModeCommand, FastMod
         return tcs.Task.GetAwaiter().GetResult();  // style-allow: sync-block — 同步属性契约: FastMode 状态在同步 getter 中等待首次刷新
     }
 }
-
-/// <summary>快速模式命令基类</summary>
-public abstract record FastModeCommand;
-
-/// <summary>激活快速模式</summary>
-public sealed record ActivateCmd : FastModeCommand;
-/// <summary>停用快速模式</summary>
-public sealed record DeactivateCmd : FastModeCommand;
-/// <summary>切换快速模式</summary>
-public sealed record ToggleCmd : FastModeCommand;
-/// <summary>设置快速模型标识</summary>
-public sealed record SetFastModelCmd(string ModelId) : FastModeCommand;
-/// <summary>设置主模型标识</summary>
-public sealed record SetPrimaryModelCmd(string ModelId) : FastModeCommand;
-/// <summary>冷却计时器到期(ActorTimers 回投,内部消息)</summary>
-internal sealed record CooldownExpiredCmd : FastModeCommand;
-
-/// <summary>查询是否激活</summary>
-public sealed record GetIsActiveQuery(TaskCompletionSource<bool> Reply) : FastModeCommand;
-/// <summary>查询快速模型标识</summary>
-public sealed record GetFastModelQuery(TaskCompletionSource<string> Reply) : FastModeCommand;
-/// <summary>查询主模型标识</summary>
-public sealed record GetPrimaryModelQuery(TaskCompletionSource<string> Reply) : FastModeCommand;
-/// <summary>查询当前生效模型标识</summary>
-public sealed record GetCurrentModelQuery(TaskCompletionSource<string> Reply) : FastModeCommand;
-/// <summary>查询是否处于冷却期</summary>
-public sealed record IsInCooldownQuery(TaskCompletionSource<bool> Reply) : FastModeCommand;
-
-/// <summary>快速模式变更输出事件(Actor 输出流)</summary>
-public sealed record FastModeChangedEvt(bool IsFastModeActive, string ActiveModelId, string InactiveModelId);

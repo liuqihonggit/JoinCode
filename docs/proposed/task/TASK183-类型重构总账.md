@@ -314,3 +314,16 @@
 > 修复 split_types.py 对 record X(...); / interface X; 无体声明吞并后续类型的缺陷。
 > 真机 jcc.exe --version 正常；受影响域测试合计 4735 全通过（Scheduling 287/Composition 1203/Guard.Config 1524/Hub 62/Brain.Context 979/Brain.Other 680）。
 > Build-AllDomains solution 段因本机缺 tree-sitter 原生 dll 报 MSB3030（环境问题，全部 C# 无 error CS）。
+
+### 批次十九执行记录（2026-12-09，5 个多类型文件重组为一类型一文件）
+
+| 文件（原类型数） | 结果 | 验收 |
+|---|---|---|
+| LspClient.cs（18） | 一类型一文件（原文件保留 LspClient） | Eyes 0 错误 / 78 通过 |
+| ConsoleActor.cs（13） | 一类型一文件（原文件保留 ConsoleActor） | JoinCode 0 错误 |
+| AppState.cs（13） | 一类型一文件（原文件保留 AppState） | Abstractions.Interfaces 0 错误 |
+| FastModeService.cs（14） | 一类型一文件（原文件保留 FastModeService） | Guard.Config 0 错误 / 1524 通过 |
+| StringMethods.cs（14） | 一类型一文件（原文件归档） | Hands.Core 0 错误 / 108 通过 |
+
+> 纯重组：同命名空间搬迁；目录文件数均 ≤40。StringMethods.cs 无同名类型→归档原文件，其余保留同名类型。
+> 真机 jcc.exe --version 正常；受影响域测试 Guard.Config 1524 / Eyes 78 / Hands.Skills 108 全通过。

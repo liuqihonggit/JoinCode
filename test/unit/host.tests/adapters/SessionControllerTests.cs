@@ -447,13 +447,7 @@ public sealed class SessionControllerTests {
     [Fact]
     public async Task StreamResponseAsync_MainAgentPath_CallsSaveContext() {
         var queryEngine = CreateMockQueryEngine();
-        await using var agent = new AgentBase(
-            task: string.Empty,
-            options: null,
-            queryEngine: queryEngine,
-            logger: null,
-            name: "main",
-            role: AgentRole.Coordinator);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
 
         var contextManager = new Mock<IChatContextManager>();
         contextManager.Setup(c => c.SaveContextAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
@@ -481,9 +475,7 @@ public sealed class SessionControllerTests {
     [Fact]
     public async Task StreamResponseAsync_MainAgentPath_WritesTranscriptEntries() {
         var queryEngine = CreateMockQueryEngine();
-        await using var agent = new AgentBase(
-            task: string.Empty, options: null, queryEngine: queryEngine, logger: null,
-            name: "main", role: AgentRole.Coordinator);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
 
         var contextManager = new Mock<IChatContextManager>();
         contextManager.SetupGet(c => c.CurrentMessageCount).Returns(0);
@@ -532,13 +524,7 @@ public sealed class SessionControllerTests {
     [Fact]
     public async Task StreamResponseAsync_MainAgentPath_CallsPreprocessor() {
         var queryEngine = CreateMockQueryEngine();
-        await using var agent = new AgentBase(
-            task: string.Empty,
-            options: null,
-            queryEngine: queryEngine,
-            logger: null,
-            name: "main",
-            role: AgentRole.Coordinator);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
 
         var preprocessor = new Mock<IChatPreprocessor>();
         var fileContextService = new Mock<IChatFileContextService>();
@@ -567,13 +553,7 @@ public sealed class SessionControllerTests {
     [Fact]
     public async Task StreamResponseAsync_MainAgentPath_EmitsPromptInjectionSnapshot() {
         var queryEngine = CreateMockQueryEngine();
-        await using var agent = new AgentBase(
-            task: string.Empty,
-            options: null,
-            queryEngine: queryEngine,
-            logger: null,
-            name: "main",
-            role: AgentRole.Coordinator);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
 
         var preprocessor = new Mock<IChatPreprocessor>();
         var fileContextService = new Mock<IChatFileContextService>();
@@ -639,13 +619,7 @@ public sealed class SessionControllerTests {
         var queryEngine = new Mock<IQueryEngine>();
         queryEngine.Setup(q => q.GetKernel()).Returns(kernel.Object);
 
-        await using var agent = new AgentBase(
-            task: string.Empty,
-            options: null,
-            queryEngine: queryEngine.Object,
-            logger: null,
-            name: "main",
-            role: AgentRole.Coordinator);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine.Object, logger: null);
 
         var contextManager = new Mock<IChatContextManager>();
         contextManager.Setup(c => c.RecordPromptStateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -681,13 +655,7 @@ public sealed class SessionControllerTests {
     [Fact]
     public async Task StreamResponseAsync_MainAgentPath_Default_ShowsTimingSummary() {
         var queryEngine = CreateMockQueryEngine();
-        await using var agent = new AgentBase(
-            task: string.Empty,
-            options: null,
-            queryEngine: queryEngine,
-            logger: null,
-            name: "main",
-            role: AgentRole.Coordinator);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
 
         var services = new ServiceCollection();
         var sp = services.BuildServiceProvider();
@@ -706,13 +674,7 @@ public sealed class SessionControllerTests {
     [Fact]
     public async Task StreamResponseAsync_MainAgentPath_ShowTurnDurationFalse_SuppressesTimingSummary() {
         var queryEngine = CreateMockQueryEngine();
-        await using var agent = new AgentBase(
-            task: string.Empty,
-            options: null,
-            queryEngine: queryEngine,
-            logger: null,
-            name: "main",
-            role: AgentRole.Coordinator);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
 
         var services = new ServiceCollection();
         services.AddSingleton(new WorkflowConfig { ShowTurnDuration = false });
@@ -912,9 +874,7 @@ public sealed class SessionControllerTests {
     [Fact]
     public async Task Constructor_WithMainAgent_BindsRetryNotifierToConsumer() {
         var queryEngine = CreateMockQueryEngine();
-        await using var agent = new AgentBase(
-            task: string.Empty, options: null, queryEngine: queryEngine, logger: null,
-            name: "main", role: AgentRole.Coordinator);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
         var consumer = new RecordingEventConsumer();
         _ = new SessionController(
             CreateMockChatService(Array.Empty<ChatStreamEvent>()), consumer, new TurnDiffService(), "test-session", mainAgent: agent);

@@ -77,36 +77,24 @@ public class AgentBase : Entity, IAgent {
     /// AgentBase 构造函数 — 子类通过 base(...) 委托
     /// </summary>
     public AgentBase(
-        string task,
+        AgentCreateContext context,
         SubAgentOptions? options,
         IQueryEngine queryEngine,
         ILogger? logger,
         IClockService? clock = null,
-        string? name = null,
-        AgentRole role = AgentRole.Executor,
-        ExecutorVariant? variant = null,
-        ObjectId? parentObjectId = default,
-        string? systemPrompt = null,
-        string? instruction = null,
-
-        string? goalId = null,
-        string? graphNodeId = null,
-        ObjectId sessionId = default,
-        IChatContextManager? contextManager = null,
-        string? customUniqueId = null)
-        : base(ObjectType.Agent, sessionId, customUniqueId: customUniqueId) {
+        IChatContextManager? contextManager = null)
+        : base(ObjectType.Agent, context.SessionId, customUniqueId: context.CustomUniqueId) {
         Descriptor = new AgentProfile {
-            Task = task,
-            Name = name ?? UniqueId,
-            Role = role,
-            Variant = variant,
-            ParentObjectId = parentObjectId,
-            SystemPrompt = systemPrompt,
-            Instruction = instruction,
-            GoalId = goalId,
-            GraphNodeId = graphNodeId,
+            Task = context.Task,
+            Name = context.Name ?? UniqueId,
+            Role = context.Role,
+            Variant = context.Variant,
+            ParentObjectId = context.ParentObjectId,
+            SystemPrompt = context.SystemPrompt,
+            Instruction = context.Instruction,
+            GoalId = context.GoalId,
+            GraphNodeId = context.GraphNodeId,
         };
-
 
         Options = options ?? new SubAgentOptions();
         _queryEngine = queryEngine;
@@ -120,9 +108,9 @@ public class AgentBase : Entity, IAgent {
 
         Context = new SubAgentContext {
             AgentId = UniqueId,
-            Role = role,
-            Variant = variant,
-            Task = task,
+            Role = context.Role,
+            Variant = context.Variant,
+            Task = context.Task,
             AllowedTools = Options.Tools.Allowed,
             DeniedTools = Options.Tools.Denied,
             SubagentName = Options.SubagentName,
@@ -131,7 +119,6 @@ public class AgentBase : Entity, IAgent {
             PermissionMode = Options.PermissionMode
         };
     }
-
     /// <summary>
     /// 惰性释放 — 持久化服务确认消息全部写入后才调用
     /// </summary>

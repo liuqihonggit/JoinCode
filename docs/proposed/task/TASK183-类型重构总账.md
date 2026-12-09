@@ -286,3 +286,15 @@
 | ChatContextCommands / QueryExecutionSettings | 尝试后回退（JCC10001 文件夹≤40 / 含实例成员无法静态化） | 未纳入 |
 
 > 批量末尾统一编译：4 个项目 0 错误。
+
+### 批次十七执行记录（2026-12-09，提取配置上下文：AgentBase 16 参数收敛）
+
+| 项 | 结果 | 验收 |
+|---|---|---|
+| AgentCreateContext（新增） | 11 个身份/任务字段收敛为上下文对象 | Fork 编译通过 |
+| AgentBase 主构造收敛 | 16 参 → 6 参（context + options/queryEngine/logger/clock/contextManager） | 全仓编译 |
+| 调用点迁移 | 67 处 new AgentBase + 3 子类（ReasoningAgent/ExposedAgent/TestSteerAgent）全部迁移，旧 16 参构造删除 | 全仓编译 |
+
+> 两步提交：先引入 AgentCreateContext（旧构造委派兼容）→ 再迁移全部调用点并删除旧构造。
+> 残留检查：new AgentBase( 旧式调用 0 处。
+> 全仓按域编译：generators/solution/native_tui/native_gui×2 全部通过；Agents 658/658、Scheduling 287/287、Host 1475/1475 通过。

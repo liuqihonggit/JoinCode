@@ -22,15 +22,7 @@ public sealed class EngineAgentFactory {
 
         var contextManager = serviceProvider.GetService<IChatContextManager>();
 
-        var mainAgent = new AgentBase(
-            task: string.Empty,
-            options: null,
-            queryEngine: queryEngine,
-            logger: null,
-            name: "mainAgent",
-            role: AgentRole.Coordinator,
-            sessionId: sessionObjectId,
-            contextManager: contextManager);
+        var mainAgent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "mainAgent", Role = AgentRole.Coordinator, SessionId = sessionObjectId }, options: null, queryEngine: queryEngine, logger: null, contextManager: contextManager);
 
         var spawnPipeline = serviceProvider.GetService<MiddlewarePipeline<UnifiedSpawnContext>>();
         if (spawnPipeline is not null) {

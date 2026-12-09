@@ -57,8 +57,8 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
 
     [Fact]
     public async Task SpawnSubAgentAsync_ShouldCreateAgentWithUniqueId() {
-        await using var agent1 = new AgentBase("Task 1", null, _queryEngineMock.Object, null);
-        await using var agent2 = new AgentBase("Task 2", null, _queryEngineMock.Object, null);
+        await using var agent1 = new AgentBase(new AgentCreateContext { Task = "Task 1" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
+        await using var agent2 = new AgentBase(new AgentCreateContext { Task = "Task 2" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock.SetupSequence(x => x.SpawnSubAgentAsync(It.IsAny<string>(), null, default))
             .ReturnsAsync(agent1)
@@ -76,7 +76,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
 
         for (var i = 0; i < tasks.Length; i++) {
             var task = tasks[i];
-            await using var agent = new AgentBase(task, null, _queryEngineMock.Object, null);
+            await using var agent = new AgentBase(new AgentCreateContext { Task = task }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
             _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(task, null, default))
                 .ReturnsAsync(agent);
         }
@@ -197,7 +197,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task RetryAsync_ShouldRetryFailedAgent() {
         // Arrange - 需要先创建Agent以建立执行上下文
-        await using var agent = new AgentBase("Task", null, _queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         var agentId = agent.ObjectId.UniqueId;
         var expectedResult = new SubAgentResult { AgentId = agentId, IsSuccess = true, Output = "Success" };
 
@@ -314,7 +314,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task SendMessageAsync_ShouldSendMessageToAgent() {
         // Arrange
-        await using var agent = new AgentBase("Task", null, _queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         var agentId = agent.ObjectId.UniqueId;
         var message = new AgentMsg { FromAgentId = "sender", ToAgentId = agentId, MessageType = "text", Content = "Hello" };
         agent.Status = TaskExecutionStatus.Running;
@@ -387,7 +387,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task StopAgentAsync_ShouldStopRunningAgent() {
         // Arrange
-        await using var agent = new AgentBase("Task", null, _queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         var agentId = agent.ObjectId.UniqueId;
         agent.Status = TaskExecutionStatus.Running;
 

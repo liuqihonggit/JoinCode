@@ -22,7 +22,7 @@ public class InProcessTeammateTaskExecutorTests {
     [Fact]
     public async Task ExecuteTeammateAsync_SuccessfulAgentExecution_ShouldReturnSuccessResult() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Test task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Test task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
             AgentId = "agent-1",
@@ -57,7 +57,7 @@ public class InProcessTeammateTaskExecutorTests {
     [Fact]
     public async Task ExecuteTeammateAsync_FailedAgentExecution_ShouldReturnFailureResult() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Failing task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Failing task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
             AgentId = "agent-2",
@@ -99,7 +99,7 @@ public class InProcessTeammateTaskExecutorTests {
     [Fact]
     public async Task ExecuteTeammateAsync_ShouldRegisterAndUnregisterMessageBroker() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
             AgentId = "agent-3",
@@ -165,7 +165,7 @@ public class InProcessTeammateTaskExecutorTests {
     [Fact]
     public async Task ExecuteTeammateAsync_ContinuousMode_FailureThenRetry_ShouldContinueLoop() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        await using var agent = new AgentBase("Continuous task", null, queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "Continuous task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var successResult = new SubAgentResult {
             AgentId = "agent-c",
@@ -222,7 +222,7 @@ public class InProcessTeammateTaskExecutorTests {
     [Fact]
     public async Task InterruptTeammateAsync_WhenTeammateWorking_ShouldCancelWorkTokenButNotLifecycle() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        await using var agent = new AgentBase("Interrupt test", null, queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "Interrupt test" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var workCancelledTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -273,7 +273,7 @@ public class InProcessTeammateTaskExecutorTests {
     [Fact]
     public async Task GetActiveTeammateSnapshotsAsync_WhenTeammateActive_ShouldReturnSnapshotWithTaskAndParent() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        await using var agent = new AgentBase("Snapshot task", null, queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "Snapshot task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -314,7 +314,7 @@ public class InProcessTeammateTaskExecutorTests {
     [Fact]
     public async Task ExecuteTeammateAsync_WithWorktreeIsolation_ShouldCreateWorktreeAndCleanupOnExit() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Worktree task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Worktree task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -371,7 +371,7 @@ public class InProcessTeammateTaskExecutorTests {
     [Fact]
     public async Task ExecuteTeammateAsync_WithWorktreeCreationFailure_ShouldDegradeToNormalMode() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Degrade task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Degrade task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))

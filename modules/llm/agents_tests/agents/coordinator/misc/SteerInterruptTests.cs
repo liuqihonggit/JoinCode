@@ -98,5 +98,5 @@ public class SteerInterruptTests
 
     /// <summary>最小 TestAgent（AgentBase 直构造 — 无 spawn 管道依赖）。</summary>
     private sealed class TestSteerAgent(string task, IQueryEngine queryEngine)
-        : AgentBase(task, options: null, queryEngine, logger: null, clock: null, name: "steer-test");
+        : AgentBase(new AgentCreateContext { Task = task, Name = "steer-test" }, options: null, queryEngine: queryEngine, logger: null, clock: null);
 }

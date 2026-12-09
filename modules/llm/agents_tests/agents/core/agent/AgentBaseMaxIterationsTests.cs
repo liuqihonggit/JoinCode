@@ -14,7 +14,7 @@ public sealed class AgentBaseMaxIterationsTests {
             .Returns(Array.Empty<QueryStreamChunk>().ToAsyncEnumerable());
 
         var options = new SubAgentOptions { MaxIterations = 1 };
-        await using var agent = new AgentBase("test task", options, queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngineMock.Object, logger: null);
 
         var result1 = await agent.ExecuteAsync();
         result1.IsSuccess.Should().BeTrue();
@@ -32,7 +32,7 @@ public sealed class AgentBaseMaxIterationsTests {
             .Setup(x => x.QueryAsync(It.IsAny<string>(), It.IsAny<MessageList>(), It.IsAny<QueryOptions?>(), It.IsAny<CancellationToken>()))
             .Returns(Array.Empty<QueryStreamChunk>().ToAsyncEnumerable());
 
-        await using var agent = new AgentBase("test task", null, queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var result = await agent.ExecuteAsync();
         result.IsSuccess.Should().BeTrue();

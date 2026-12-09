@@ -267,3 +267,11 @@
 
 > 批量末尾统一编译：NativeGui.Core 0 错误，NativeGui.Core.Tests 435/435 通过。
 > 注：gh/apps 的 DTO 文件因含 JsonSerializerContext 源生成，跨文件拆分会破坏 [JsonSerializable] 生成，已回退（不在本批）。
+
+### 批次十四执行记录（2026-12-09，native_gui 剩余协议 DTO 重组）
+
+| 文件（类型数） | 结果 |
+|---|---|
+| DshBrowseProtocol(9)/DshSubagentProtocol(7)/DshRpcProtocol.Commands(7)/DshChangesProtocol(7)/DshRpcProtocol.Plugins(5) | 拆为一类型一文件 |
+
+> NativeGui.Core 编译 0 错误；NativeGui.Core.Tests 435/435。

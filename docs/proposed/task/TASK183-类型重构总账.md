@@ -255,3 +255,15 @@
 | B12-7 | RgJson 模型 | 独立文件 | Rg 154/154 |
 | B12-8 | SessionTurnResult | 独立文件 | Engine 编译干净 |
 | B12-9 | VimMotion/VimMotions | 一类型一文件 | NativeTui 3447/3447 |
+
+### 批次十三执行记录（2026-12-09，激进批量：native_gui 协议 DTO 一类型一文件）
+
+| # | 文件（类型数） | 结果 | 验收 |
+|---|---|---|---|
+| B13-1 | DshRpcProtocol.Session.cs (68) | 拆为一类型一文件 | NativeGui.Core 编译 |
+| B13-2 | DshInteractionProtocol.cs(51)/DshRpcProtocol.Files.cs(19)/DshTerminalProtocol.cs(16) | 拆分 | NativeGui.Core 编译 |
+| B13-3 | DshRpcProtocol.cs (21) | 拆分 | NativeGui.Core 编译 |
+| B13-4 | Settings(14)/Goals(14)/Workspace(13)/Job(11)/Interaction(9) | 拆分 | NativeGui.Core 编译 |
+
+> 批量末尾统一编译：NativeGui.Core 0 错误，NativeGui.Core.Tests 435/435 通过。
+> 注：gh/apps 的 DTO 文件因含 JsonSerializerContext 源生成，跨文件拆分会破坏 [JsonSerializable] 生成，已回退（不在本批）。

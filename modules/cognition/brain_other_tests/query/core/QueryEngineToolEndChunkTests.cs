@@ -31,7 +31,7 @@ public class QueryEngineToolEndChunkTests
             StructuredPatch = [hunk],
         };
 
-        var chunk = QueryEngine.BuildToolCallEndChunk("edit", "call_1", result, 1);
+        var chunk = QueryChunkFactory.BuildToolCallEndChunk("edit", "call_1", result, 1);
 
         chunk.Type.Should().Be(AgentStreamChunkType.ToolCallEnd);
         chunk.ToolName.Should().Be("edit");
@@ -56,7 +56,7 @@ public class QueryEngineToolEndChunkTests
             Content = [new ToolContent { Type = ToolContentType.Text, Text = "ok" }],
         };
 
-        var chunk = QueryEngine.BuildToolCallEndChunk("bash", "call_2", result, 2);
+        var chunk = QueryChunkFactory.BuildToolCallEndChunk("bash", "call_2", result, 2);
 
         chunk.StructuredPatch.Should().BeNull();
     }
@@ -70,7 +70,7 @@ public class QueryEngineToolEndChunkTests
             IsError = true,
         };
 
-        var chunk = QueryEngine.BuildToolCallEndChunk("bash", "call_3", result, 3);
+        var chunk = QueryChunkFactory.BuildToolCallEndChunk("bash", "call_3", result, 3);
 
         chunk.IsToolError.Should().BeTrue();
         chunk.ToolResultText.Should().Be("Error: {\"type\":\"permission_denied\",\"message\":\"拒绝\"}");

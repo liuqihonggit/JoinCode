@@ -241,7 +241,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             }
 
             if (!success || iterationResult == null) {
-                context.PublishOutput(BuildRetryExhaustedErrorChunk(_config.Retry.MaxRetries));
+                context.PublishOutput(QueryChunkFactory.BuildRetryExhaustedErrorChunk(_config.Retry.MaxRetries));
                 return;
             }
 
@@ -336,7 +336,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                     }
                     : null;
                 // duration_api_ms 取 API 调用累计耗时（TASK103 #46）；墙上时间在日志里单独可见。
-                context.PublishOutput(BuildCompletionChunk(content, context.ApiDurationMs, context.TotalToolCalls, totalTurns, context.TotalCostUsd, BuildCacheSafeParams(context), usage, MapFinishReasonToStopReason(iterationResult.FinishReason), iterationResult.ModelId, context.StructuredOutputFromTool));
+                context.PublishOutput(QueryChunkFactory.BuildCompletionChunk(content, context.ApiDurationMs, context.TotalToolCalls, totalTurns, context.TotalCostUsd, BuildCacheSafeParams(context), usage, QueryChunkFactory.MapFinishReasonToStopReason(iterationResult.FinishReason), iterationResult.ModelId, context.StructuredOutputFromTool));
                 return;
             }
 
@@ -396,7 +396,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                             gateStep.IsAppeal, gateStep.Fuse?.ForcedChoice.ToValue() ?? "-");
                     }
 
-                    context.PublishOutput(BuildToolCallEndChunk(toolCall.ToolName, toolCall.ToolCallId, toolResult, callNumber));
+                    context.PublishOutput(QueryChunkFactory.BuildToolCallEndChunk(toolCall.ToolName, toolCall.ToolCallId, toolResult, callNumber));
 
                     // 将工具结果添加到对话历史（assistant 文本与工具调用同轮保留，对齐 chat 循环）
                     await AddToolResultToHistory(context, toolCall, toolResult, iterationResult.Content).ConfigureAwait(false);
@@ -413,7 +413,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                         if (context.StructuredOutputCallCount >= context.MaxStructuredOutputRetries) {
                             _logger?.LogWarning("[QueryEngine] StructuredOutput 合成工具调用次数超限: {Count}/{Max}",
                                 context.StructuredOutputCallCount, context.MaxStructuredOutputRetries);
-                            context.PublishOutput(BuildStructuredOutputRetryExhaustedErrorChunk(context.MaxStructuredOutputRetries));
+                            context.PublishOutput(QueryChunkFactory.BuildStructuredOutputRetryExhaustedErrorChunk(context.MaxStructuredOutputRetries));
                             return;
                         }
                     }
@@ -451,7 +451,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         }
 
         _logger?.LogWarning("[QueryEngine] 达到最大工具调用次数限制: {Max}", _config.MaxToolCallIterations);
-        context.PublishOutput(BuildMaxIterationErrorChunk(_config.MaxToolCallIterations));
+        context.PublishOutput(QueryChunkFactory.BuildMaxIterationErrorChunk(_config.MaxToolCallIterations));
     }
 
     // IQueryEngine 接口实现

@@ -275,3 +275,14 @@
 | DshBrowseProtocol(9)/DshSubagentProtocol(7)/DshRpcProtocol.Commands(7)/DshChangesProtocol(7)/DshRpcProtocol.Plugins(5) | 拆为一类型一文件 |
 
 > NativeGui.Core 编译 0 错误；NativeGui.Core.Tests 435/435。
+
+### 批次十五执行记录（2026-12-09，提取类 + 一类型一文件）
+
+| 项 | 结果 | 验收 |
+|---|---|---|
+| ActorPrimitives（9 类型） | 一类型一文件（AsyncLock） | AsyncLock 编译 |
+| MessageHandlers（21 类型） | 一类型一文件（Bridge） | Bridge 编译 |
+| QueryChunkFactory | 从 QueryEngine.Chunks（partial）提取为独立静态类 | QueryEngine 测试 106/106 |
+| ChatContextCommands / QueryExecutionSettings | 尝试后回退（JCC10001 文件夹≤40 / 含实例成员无法静态化） | 未纳入 |
+
+> 批量末尾统一编译：4 个项目 0 错误。

@@ -11,7 +11,7 @@ public sealed class QueryEngineStructuredOutputTests {
     public void BuildStructuredOutputRetryExhaustedErrorChunk_ShouldReturnErrorChunkWithCorrectStopReason() {
         var maxRetries = 5;
 
-        var chunk = Core.Query.QueryEngine.BuildStructuredOutputRetryExhaustedErrorChunk(maxRetries);
+        var chunk = Core.Query.QueryChunkFactory.BuildStructuredOutputRetryExhaustedErrorChunk(maxRetries);
 
         chunk.Type.Should().Be(AgentStreamChunkType.Error);
         chunk.StopReason.Should().Be("error_max_structured_output_retries");
@@ -25,7 +25,7 @@ public sealed class QueryEngineStructuredOutputTests {
     [InlineData(5)]
     [InlineData(10)]
     public void BuildStructuredOutputRetryExhaustedErrorChunk_VariousMaxRetries_ShouldIncludeRetryCount(int maxRetries) {
-        var chunk = Core.Query.QueryEngine.BuildStructuredOutputRetryExhaustedErrorChunk(maxRetries);
+        var chunk = Core.Query.QueryChunkFactory.BuildStructuredOutputRetryExhaustedErrorChunk(maxRetries);
 
         chunk.Content.Should().Contain(maxRetries.ToString());
         chunk.StopReason.Should().Be("error_max_structured_output_retries");
@@ -33,7 +33,7 @@ public sealed class QueryEngineStructuredOutputTests {
 
     [Fact]
     public void BuildStructuredOutputRetryExhaustedErrorChunk_ShouldNotHaveStructuredOutput() {
-        var chunk = Core.Query.QueryEngine.BuildStructuredOutputRetryExhaustedErrorChunk(5);
+        var chunk = Core.Query.QueryChunkFactory.BuildStructuredOutputRetryExhaustedErrorChunk(5);
 
         chunk.StructuredOutput.Should().BeNull();
     }
@@ -46,7 +46,7 @@ public sealed class QueryEngineStructuredOutputTests {
     public void BuildCompletionChunk_WithStructuredOutput_ShouldCarryStructuredOutput() {
         var structuredOutput = JsonDocument.Parse("""{"name": "Alice", "age": 30}""").RootElement.Clone();
 
-        var chunk = Core.Query.QueryEngine.BuildCompletionChunk(
+        var chunk = Core.Query.QueryChunkFactory.BuildCompletionChunk(
             content: "done",
             elapsedMs: 1000,
             totalToolCalls: 2,
@@ -69,7 +69,7 @@ public sealed class QueryEngineStructuredOutputTests {
 
     [Fact]
     public void BuildCompletionChunk_WithoutStructuredOutput_ShouldHaveNullStructuredOutput() {
-        var chunk = Core.Query.QueryEngine.BuildCompletionChunk(
+        var chunk = Core.Query.QueryChunkFactory.BuildCompletionChunk(
             content: "done",
             elapsedMs: 500,
             totalToolCalls: 0,
@@ -83,7 +83,7 @@ public sealed class QueryEngineStructuredOutputTests {
 
     [Fact]
     public void BuildCompletionChunk_WithNullStructuredOutput_ShouldHaveNullStructuredOutput() {
-        var chunk = Core.Query.QueryEngine.BuildCompletionChunk(
+        var chunk = Core.Query.QueryChunkFactory.BuildCompletionChunk(
             content: "done",
             elapsedMs: 500,
             totalToolCalls: 0,
@@ -106,7 +106,7 @@ public sealed class QueryEngineStructuredOutputTests {
             CompletionTokens = 50,
         };
 
-        var chunk = Core.Query.QueryEngine.BuildCompletionChunk(
+        var chunk = Core.Query.QueryChunkFactory.BuildCompletionChunk(
             content: "completed output",
             elapsedMs: 2500,
             totalToolCalls: 3,
@@ -138,7 +138,7 @@ public sealed class QueryEngineStructuredOutputTests {
 
     [Fact]
     public void BuildCompletionChunk_DefaultStopReason_ShouldBeEndTurn() {
-        var chunk = Core.Query.QueryEngine.BuildCompletionChunk(
+        var chunk = Core.Query.QueryChunkFactory.BuildCompletionChunk(
             content: "done",
             elapsedMs: 100,
             totalToolCalls: 0,
@@ -154,7 +154,7 @@ public sealed class QueryEngineStructuredOutputTests {
     public void BuildCompletionChunk_ArrayStructuredOutput_ShouldCarryArrayData() {
         var structuredOutput = JsonDocument.Parse("[1, 2, 3]").RootElement.Clone();
 
-        var chunk = Core.Query.QueryEngine.BuildCompletionChunk(
+        var chunk = Core.Query.QueryChunkFactory.BuildCompletionChunk(
             content: "done",
             elapsedMs: 100,
             totalToolCalls: 1,

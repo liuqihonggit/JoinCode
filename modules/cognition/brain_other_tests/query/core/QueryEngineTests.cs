@@ -231,21 +231,21 @@ public class QueryEngineTests {
 
     [Fact]
     public void BuildMaxIterationErrorChunk_ShouldReturnErrorChunkWithCorrectMessage() {
-        var chunk = QueryEngine.BuildMaxIterationErrorChunk(128);
+        var chunk = QueryChunkFactory.BuildMaxIterationErrorChunk(128);
         chunk.Type.Should().Be(AgentStreamChunkType.Error);
         chunk.Content.Should().Be("达到最大工具调用次数限制 (128)");
     }
 
     [Fact]
     public void BuildMaxIterationErrorChunk_DifferentValues_ShouldProduceDifferentMessages() {
-        var chunk1 = QueryEngine.BuildMaxIterationErrorChunk(50);
-        var chunk2 = QueryEngine.BuildMaxIterationErrorChunk(100);
+        var chunk1 = QueryChunkFactory.BuildMaxIterationErrorChunk(50);
+        var chunk2 = QueryChunkFactory.BuildMaxIterationErrorChunk(100);
         chunk1.Content.Should().NotBe(chunk2.Content);
     }
 
     [Fact]
     public void BuildRetryExhaustedErrorChunk_ShouldReturnErrorChunkWithCorrectMessage() {
-        var chunk = QueryEngine.BuildRetryExhaustedErrorChunk(3);
+        var chunk = QueryChunkFactory.BuildRetryExhaustedErrorChunk(3);
         chunk.Type.Should().Be(AgentStreamChunkType.Error);
         chunk.Content.Should().Be("执行失败，已达到最大重试次数 (3)");
     }
@@ -253,7 +253,7 @@ public class QueryEngineTests {
     [Fact]
     public void BuildCompletionChunk_ShouldSetAllFields() {
         var cacheParams = new JoinCode.Abstractions.LLM.Chat.CacheSafeParams();
-        var chunk = QueryEngine.BuildCompletionChunk("done", 1500L, 5, 1, 0.05m, cacheParams);
+        var chunk = QueryChunkFactory.BuildCompletionChunk("done", 1500L, 5, 1, 0.05m, cacheParams);
         chunk.Type.Should().Be(AgentStreamChunkType.Complete);
         chunk.Content.Should().Be("done");
         chunk.ExecutionTimeMs.Should().Be(1500L);
@@ -265,14 +265,14 @@ public class QueryEngineTests {
 
     [Fact]
     public void BuildCompletionChunk_WithNullCacheSafeParams_ShouldAllowNull() {
-        var chunk = QueryEngine.BuildCompletionChunk("done", 100L, 0, 1, 0m, null);
+        var chunk = QueryChunkFactory.BuildCompletionChunk("done", 100L, 0, 1, 0m, null);
         chunk.CacheSafeParams.Should().BeNull();
     }
 
     [Fact]
     public void BuildCompletionChunk_ShouldCarryUsage_ForSubagentTokenCorrection() {
         var usage = new JoinCode.Abstractions.LLM.Chat.TokenUsage(promptTokens: 300, completionTokens: 50);
-        var chunk = QueryEngine.BuildCompletionChunk("done", 100L, 0, 1, 0m, null, usage);
+        var chunk = QueryChunkFactory.BuildCompletionChunk("done", 100L, 0, 1, 0m, null, usage);
         chunk.Usage.Should().BeSameAs(usage);
         if (chunk.Usage is { } carried) {
             carried.TotalTokens.Should().Be(350);
@@ -283,7 +283,7 @@ public class QueryEngineTests {
 
     [Fact]
     public void BuildCompletionChunk_WithoutUsage_ShouldKeepNull() {
-        var chunk = QueryEngine.BuildCompletionChunk("done", 100L, 0, 1, 0m, null);
+        var chunk = QueryChunkFactory.BuildCompletionChunk("done", 100L, 0, 1, 0m, null);
         chunk.Usage.Should().BeNull();
     }
 
@@ -291,18 +291,18 @@ public class QueryEngineTests {
 
     [Fact]
     public void BuildCompletionChunk_CarriesEndTurnStopReason() {
-        var chunk = QueryEngine.BuildCompletionChunk("done", 100L, 0, 1, 0m, null);
+        var chunk = QueryChunkFactory.BuildCompletionChunk("done", 100L, 0, 1, 0m, null);
         chunk.StopReason.Should().Be("end_turn");
     }
 
     [Fact]
     public void BuildMaxIterationErrorChunk_CarriesMaxTurnsStopReason() {
-        QueryEngine.BuildMaxIterationErrorChunk(128).StopReason.Should().Be("error_max_turns");
+        QueryChunkFactory.BuildMaxIterationErrorChunk(128).StopReason.Should().Be("error_max_turns");
     }
 
     [Fact]
     public void BuildRetryExhaustedErrorChunk_CarriesMaxRetriesStopReason() {
-        QueryEngine.BuildRetryExhaustedErrorChunk(3).StopReason.Should().Be("error_max_retries");
+        QueryChunkFactory.BuildRetryExhaustedErrorChunk(3).StopReason.Should().Be("error_max_retries");
     }
 
     [Fact]

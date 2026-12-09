@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JCC 门禁：生产代码禁止裸 TaskCompletionSource（ADR 0197）。
+"""JCC 门禁：生产代码禁止裸 TaskCompletionSource（ADR 0200）。
 
 裸构造（未带 TaskCreationOptions.RunContinuationsAsynchronously）会在 SetResult
 的调用栈上同步内联执行等待者续体 —— Actor/邮箱场景下会劫持消费线程（FIX006 实证：
@@ -7,7 +7,7 @@ PluginManager 启动链内联导致插件 Ask 固定 10s 超时）。规则：�
 无法引用 utils 的工程用显式 RA option。
 
 扫描范围：modules/ 下生产 C# 源文件（排除 *_tests/、tests/、生成器、构建产物）。
-测试代码不强制（ADR 0197 D4）。
+测试代码不强制（ADR 0200 D4）。
 
 用法:
     python non_deliverables_tools/scripts/Verify-NoBareTaskCompletionSource.py
@@ -59,7 +59,7 @@ for path in sorted(ROOT.joinpath("modules").rglob("*.cs")):
         violations.append(f"{rel}:{idx}: {line.strip()[:110]}")
 
 if violations:
-    print(f"[FAIL] 裸 TaskCompletionSource {len(violations)} 处（ADR 0197：改用 TcsFactory.Create 或显式 RA option）")
+    print(f"[FAIL] 裸 TaskCompletionSource {len(violations)} 处（ADR 0200：改用 TcsFactory.Create 或显式 RA option）")
     for v in violations:
         print("  " + v)
     sys.exit(1)

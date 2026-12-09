@@ -246,6 +246,26 @@ scope the toolset, `--dry-run` shows operations without executing, `--force` ski
 
 > ✅ **Architecture migration complete** — [ADR 0103](docs/implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md) dropped the numeric prefixes (`00_generators/`~`09_app_*`) and the `src/`+`tests/` double layer; [ADR 0137](docs/implemented/adr/data_core_selection/0137-colocation-module-isolation.md) then colocated each domain's code and tests under `modules/<domain>/`. See [DSG004](docs/proposed/design/DSG004-flatten-restructure-plan.md) for the flatten plan. Paths below reflect the current structure.
 
+### Design Philosophy
+
+Three principles shape how this codebase is organised and validated — they exist because
+this project is **built and maintained by AI agents and humans together**
+([ADR 0199](docs/implemented/adr/architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)):
+
+1. **Code is parts; YAML is the default assembly** — parts are declared and wired in
+   `resources/composition/**` YAML instead of scattered DI registrations, so any agent
+   reading a file sees the **assembly chain and neighbouring parts at a single glance**
+   (AI-friendly). Small or special-case wiring may use direct DI or LINQ chains as a
+   deliberate, limited exception ([0180](docs/implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md)).
+2. **AOT ships, JIT-first debugging** — the release artifact is NativeAOT, but the dev loop
+   keeps Debug (CoreCLR) builds fast to launch and fully debuggable (attach, dump, counters).
+   Dev-loop startup speed is a first-class budget, not an afterthought
+   ([0186](docs/implemented/adr/engineering_ci_test/0186-dev-loop-startup-budget.md)).
+3. **Real-machine verification around the goal first** — validate goals by running the real
+   executable; it surfaces DI wiring gaps, deadlocks and cross-process issues that unit tests
+   cannot see. Unit tests are written afterwards for non-obvious failures and regression
+   protection ([0194](docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md)).
+
 JoinCode is organised as **16 functional domains colocated under `modules/`**
 (ADR 0137); the old `gen/ lib/ kit/ server/ app/` names from
 [ADR 0103](docs/implemented/adr/architecture/0103-folder-restructure-semantic-grouping-flat.md)
@@ -272,6 +292,7 @@ Dependency direction is enforced by the analyzers and by
 
 | Decision | ADR |
 |----------|-----|
+| Design philosophy: parts + YAML, JIT-fast debug, real-machine-first | [0199](docs/implemented/adr/architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md) |
 | 16 domains colocated, code next to tests | [0137](docs/implemented/adr/data_core_selection/0137-colocation-module-isolation.md) |
 | NativeAOT, no Microsoft AI packages | [0002](docs/implemented/adr/architecture/0002-nativeaot-no-microsoft-ai-packages.md) |
 | Rebase over merge | [0003](docs/implemented/adr/interaction/0003-rebase-over-merge.md) |

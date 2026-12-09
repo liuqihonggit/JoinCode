@@ -210,7 +210,7 @@ jobs:
       - name: Verify lock primitive baseline against source
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-NoLockPrimitives.py
-      # ADR 0197：裸 TaskCompletionSource 的 SetResult 会在调用线程同步内联等待者续体，
+      # ADR 0200：裸 TaskCompletionSource 的 SetResult 会在调用线程同步内联等待者续体，
       # Actor/串行消费场景会劫持消费线程（FIX006 实证插件 Ask 10s 超时）。
       # 生产代码统一 TcsFactory.Create / 显式 RA option；测试代码豁免。
       - name: Verify no bare TaskCompletionSource in production code

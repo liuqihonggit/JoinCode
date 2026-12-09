@@ -78,6 +78,8 @@ public class AskClarifyCommandTests {
         prompt.Should().Contain("产品经理");
         prompt.Should().Contain("ask_user_question");
         prompt.Should().Contain("新手");
+        prompt.Should().Contain("重述");
+        prompt.Should().Contain("试图解决的问题");
     }
 
     [Fact]

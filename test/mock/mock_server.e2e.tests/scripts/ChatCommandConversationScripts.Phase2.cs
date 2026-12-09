@@ -312,6 +312,10 @@ public static partial class ChatCommandConversationScripts {
     /// <summary>
     /// /goal 命令 — 目标引擎
     /// 注意: 不加 NoErrors,因为 GoalEngine 未注册时输出 "错误: 目标引擎未注册" 含 "错误" 二字
+    /// ⚠️ 本用例只断言横幅文本（"目标"），**不验证引擎循环真的启动**：
+    /// 循环启动依赖 goal 场景注册 6 个 IGoalLifecycleMiddleware（曾随 YAML 迁移丢失，
+    /// 见 docs/implemented/fix/FIX005）；即使横幅正常，轮数/Token 恒 0、无任何 LLM 请求
+    /// 也可能是循环未启动或 agent spawn 停滞。改 /goal 时必须额外做真机验证（MockServer 控制面看请求数）。
     /// </summary>
     public static ConversationScript GoalCommand => new() {
         Name = "/goal 命令",

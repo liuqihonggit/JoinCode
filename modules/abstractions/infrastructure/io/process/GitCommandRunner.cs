@@ -35,6 +35,10 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
                 Arguments = arguments,
                 WorkingDirectory = workingDirectory,
                 EnvironmentVariables = CreateGitEnvironment(),
+                // 一次性 git 命令禁止继承父 stdin：bridge/TUI 模式下父 stdin 是永不 EOF 的输入管道，
+                // git 拿到可读 stdin 句柄后会阻塞等数据（实测首个子进程卡 31~60s，直到父进程收到下一条用户输入），
+                // 空字符串 = RedirectStandardInput + 立即关闭 → 子进程 stdin 得到 EOF。见 FIX005。
+                StandardInput = string.Empty,
                 TimeoutMs = arguments.StartsWith("clone", StringComparison.OrdinalIgnoreCase) ? 600_000 : 300_000
             };
 
@@ -110,7 +114,8 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
             ArgumentList = ["grep", "-l", "-E", "^<<<<<<< |^=======$|^>>>>>>> "],
             WorkingDirectory = workingDirectory,
             SkipArgumentValidation = true,
-            EnvironmentVariables = CreateGitEnvironment()
+            EnvironmentVariables = CreateGitEnvironment(),
+            StandardInput = string.Empty
         };
 
         var result = await _processService.ExecuteAsync(options, ct).ConfigureAwait(false);

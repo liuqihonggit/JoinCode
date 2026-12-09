@@ -105,6 +105,44 @@ public sealed class GitCommandRunnerTests {
         }
     }
 
+    [Fact]
+    public async Task ExecuteAsync_OneShotCommand_UsesEmptyStdinEof() {
+        var (mock, captured) = CreateCapturingProcessService();
+
+        await using var runner = new GitCommandRunner(mock.Object, null);
+        await runner.ExecuteAsync("status --porcelain");
+
+        var options = captured[0] ?? throw new Xunit.Sdk.XunitException("未捕获 ProcessOptions");
+        options.StandardInput.Should().BeEmpty(
+            "一次性 git 命令必须拿到空 stdin EOF — bridge/TUI 下父进程 stdin 是永不 EOF 的输入管道，" +
+            "子进程继承它会阻塞等数据（实测首个 git 子进程卡 31~60s，见 FIX005）");
+    }
+
+    [Fact]
+    public async Task DetectStaleConflictMarkersAsync_UsesEmptyStdinEof() {
+        var (mock, captured) = CreateCapturingProcessService();
+
+        await using var runner = new GitCommandRunner(mock.Object, null);
+        await runner.DetectStaleConflictMarkersAsync();
+
+        var options = captured[0] ?? throw new Xunit.Sdk.XunitException("未捕获 ProcessOptions");
+        options.StandardInput.Should().BeEmpty("DetectStaleConflictMarkers 同样禁止继承父 stdin（FIX005）");
+    }
+
+    private static (Mock<IProcessService> Mock, ProcessOptions?[] Captured) CreateCapturingProcessService() {
+        var captured = new ProcessOptions?[1];
+        var mock = new Mock<IProcessService>();
+        mock.Setup(p => p.ExecuteAsync(It.IsAny<ProcessOptions>(), It.IsAny<CancellationToken>()))
+            .Callback<ProcessOptions, CancellationToken>((opt, _) => captured[0] = opt)
+            .ReturnsAsync(new ProcessResult {
+                ExitCode = 0,
+                StandardOutput = string.Empty,
+                StandardError = string.Empty,
+                ExecutionTime = TimeSpan.Zero,
+            });
+        return (mock, captured);
+    }
+
     private async Task InitRepoAsync(string dir) {
         await _runner.ExecuteAsync("init", dir);
         await _runner.ExecuteAsync("config user.email test@test.com", dir);

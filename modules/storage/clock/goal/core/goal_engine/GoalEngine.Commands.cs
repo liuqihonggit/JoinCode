@@ -145,7 +145,10 @@ public sealed partial class GoalEngine {
             _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineStarting),
                 _run.State.GoalId, objective, tokenBudget?.ToString() ?? L.T(StringKey.GoalEngineBudgetUnlimited));
 
-            _run.EngineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            // 自主循环必须活过启动它的回合：turn token 在回合收尾/用户 interrupt 时会被取消，
+            // 链接它会让 /goal 随单轮结束而静默死亡（与 Resume 路径的独立 CTS 语义对齐）。
+            // 生命周期由 Pause/Clear/MarkCompleted/MarkUnmet 与容器 Dispose 显式管理。
+            _run.EngineCts = new CancellationTokenSource();
             _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
         }
@@ -195,7 +198,8 @@ public sealed partial class GoalEngine {
         _deps.Logger?.LogInformation(L.T(StringKey.GoalEngineStarting),
             _run.State.GoalId, objective, tokenBudget?.ToString() ?? L.T(StringKey.GoalEngineBudgetUnlimited));
 
-        _run.EngineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        // 与 StartViaPipelineAsync 同理：引擎循环不链接 turn token，避免单轮取消杀死自主循环。
+        _run.EngineCts = new CancellationTokenSource();
         _run.CompletionTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _run.EngineLoop = Task.Run(() => RunGoalLoopAsync(_run.EngineCts.Token));
 

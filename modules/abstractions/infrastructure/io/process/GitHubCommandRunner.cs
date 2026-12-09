@@ -54,7 +54,9 @@ public sealed partial class GitHubCommandRunner : ServiceEntity, IGitHubCommandR
                 WorkingDirectory = workingDirectory,
                 TimeoutMs = effectiveTimeout,
                 EnvironmentVariables = CreateGitHubEnvironment(),
-                SkipArgumentValidation = true
+                SkipArgumentValidation = true,
+                // 与 GitCommandRunner 同理：一次性 gh 命令不继承父 stdin 管道（避免等数据卡死）
+                StandardInput = string.Empty
             };
 
             var result = await _processService.ExecuteAsync(options, ct).ConfigureAwait(false);

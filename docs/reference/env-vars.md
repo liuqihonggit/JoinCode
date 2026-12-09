@@ -22,9 +22,9 @@
 | `JCC_BRIDGE_MODE` | `modules/composition/slash/transport/BridgeMainCommand.cs` |
 | `JCC_BRIEF` | `modules/composition/composition_tests/commands/BriefCommandTest.cs` |
 | `JCC_CAPABILITIES_DIR` | `modules/apps/engine/app/modules/CapabilityManifest.cs` |
-| `JCC_CLI_AUDIT_LOG` | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliAuthorizationBroker.cs`, `modules/abstractions/abstractions_primitives_tools_tests/CliAuthorizationBrokerTests.cs` |
-| `JCC_CLI_AUTH_PIPE` | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliAuthorizationBroker.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools_tests/CliBaseToolAuthorizationTests.cs` 等 7 处 |
-| `JCC_CLI_AUTH_TOKEN` | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliAuthorizationBroker.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools_tests/CliBaseToolAuthorizationTests.cs` 等 4 处 |
+| `JCC_CLI_AUDIT_LOG` | `modules/abstractions/abstractions_primitives_tools_tests/CliAuthorizationBrokerTests.cs` |
+| `JCC_CLI_AUTH_PIPE` | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 8 处 |
+| `JCC_CLI_AUTH_TOKEN` | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 5 处 |
 | `JCC_CLI_TOOLS_DIR` | `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
 | `JCC_CLUSTER_MAX_CONCURRENCY` | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
 | `JCC_CLUSTER_TIMEOUT_SECONDS` | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |

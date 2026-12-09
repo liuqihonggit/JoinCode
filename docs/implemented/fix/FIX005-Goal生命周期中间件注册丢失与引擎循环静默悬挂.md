@@ -111,13 +111,19 @@ MockServer /__control__/requests：agent + reviewer 各 1 个 LLM 请求
 
 ## 8. 遗留问题（未修复，已知行为，非死锁）
 
-- **goal 会话退出比普通会话慢 ~3.3s**：容器 dispose 内部从 `host-dispose-inner-begin` 到
-  `GoalEngine.DisposeAsync` 被调用约 2.95s（普通会话整条链 0.2s 内退出），之后自行正常退出
-  （实测 3.5s 内 EXIT 0，非悬挂）。挂点位于「比 GoalEngine 更晚创建的单例」的 dispose，
-  与 goal 运行期解析的服务相关；`GoalEngine.DisposeAsync` 各阶段本身毫秒级完成。
-  后续排查可从 goal spawn 期间首次解析的 MCP/插件相关单例 dispose 入手（dotnet-dump 抓栈）。
-- goal 会话内可见 `ActorAskDeadlockException: Actor PluginManager Ask 超时(10000ms)`
-  （dream / code-index 插件加载，普通会话不触发）—— 属插件子系统独立问题，不阻塞 goal 主链。
+- **goal 会话退出比普通会话慢 ~3s（已定位，设计内行为，非缺陷）**：quit 窗口 dotnet-dump 抓栈
+  （2026-12-09）显示挂点链为
+  `AsyncHostWrapper.DisposeAsync → Host.DisposeAsync → AgentServiceImpl.DisposeAsync →
+  AgentWorktreeManager.CleanupWorktreeAsync → WorktreeLifecycleGuard.ReleaseCoreAsync →
+  GitCommandRunner → git 子进程 WaitForExitAsync`——
+  goal agent spawn 产生的 worktree 在宿主退出时由 `AgentServiceImpl.DisposeAsync`
+  （AgentServiceImpl.Messaging.cs 遍历全部 worktree sessions）执行 `git worktree remove` 清理，
+  ~3s 即 git 删目录+更新元数据的真实成本（普通会话无 worktree，0.2s 退出）。
+  另注：多个残留 worktree 时该循环串行清理，耗时线性叠加；若未来并发 agent 会话退出明显变慢，
+  可将该 foreach 改为并行清理（worktree 之间相互独立）。
+- ~~goal 会话内可见 `ActorAskDeadlockException: Actor PluginManager Ask 超时(10000ms)`
+  （dream / code-index 插件加载）~~ —— 已由 [FIX006](FIX006-插件加载续体内联劫持插件管理器消费线程.md) 修复
+  （根因是 Reply 裸 TCS 续体内联劫持消费线程，普通会话同样触发，与 goal 无关）。
 
 ## 9. 给后续排查者的复现手册
 

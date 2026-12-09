@@ -23,7 +23,7 @@ public partial class PluginManager {
     /// <returns>卸载结果</returns>
     public async Task<PluginUnloadResult> UnloadPluginAsync(string pluginName, CancellationToken ct) {
         ThrowIfDisposed();
-        var tcs = new TaskCompletionSource<PluginUnloadResult>();
+        var tcs = new TaskCompletionSource<PluginUnloadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         Tell(new UnloadCmd(pluginName, tcs, ct));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
@@ -118,7 +118,7 @@ public partial class PluginManager {
     /// <returns>每个插件的卸载结果列表</returns>
     public async Task<IReadOnlyList<PluginUnloadResult>> UnloadAllPluginsAsync(PluginUnloadOptions? options = null, CancellationToken ct = default) {
         ThrowIfDisposed();
-        var tcs = new TaskCompletionSource<IReadOnlyList<PluginUnloadResult>>();
+        var tcs = new TaskCompletionSource<IReadOnlyList<PluginUnloadResult>>(TaskCreationOptions.RunContinuationsAsynchronously);
         Tell(new UnloadAllCmd(tcs, ct));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }

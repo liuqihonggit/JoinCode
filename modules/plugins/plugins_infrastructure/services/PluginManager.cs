@@ -98,7 +98,10 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// <returns>工作流插件宿主</returns>
     public async Task<WorkflowPluginHost> LoadWorkflowPluginAsync<TPlugin>(CancellationToken ct = default) where TPlugin : class, IWorkflowPlugin, new() {
         ThrowIfDisposed();
-        var tcs = new TaskCompletionSource<WorkflowPluginHost>();
+        // RunContinuationsAsynchronously：Reply.SetResult 发生在 Actor 的 Handle 调用栈上，
+        // 裸 TCS 会同步内联执行所有等待者续体（AskAwait → WhenAll → ConfigureAsync 后续 → 下一模块启动…），
+        // 整条应用启动链被内联到 Consumer 栈上执行，mailbox 停止消费（dream/code-index Ask 10s 超时）。
+        var tcs = new TaskCompletionSource<WorkflowPluginHost>(TaskCreationOptions.RunContinuationsAsynchronously);
         Tell(new LoadWorkflowCmd(() => new TPlugin(), tcs, ct));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
@@ -313,7 +316,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         string pluginName,
         CancellationToken ct = default) {
         ThrowIfDisposed();
-        var tcs = new TaskCompletionSource<ExternalPluginHost>();
+        var tcs = new TaskCompletionSource<ExternalPluginHost>(TaskCreationOptions.RunContinuationsAsynchronously);
         Tell(new LoadExternalCmd(exePath, pluginName, tcs, ct));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
@@ -329,7 +332,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
         string? configJson = null,
         CancellationToken ct = default) {
         ThrowIfDisposed();
-        var tcs = new TaskCompletionSource<NativePluginHost>();
+        var tcs = new TaskCompletionSource<NativePluginHost>(TaskCreationOptions.RunContinuationsAsynchronously);
         Tell(new LoadNativeCmd(dllPath, pluginName, configJson, tcs, ct));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }

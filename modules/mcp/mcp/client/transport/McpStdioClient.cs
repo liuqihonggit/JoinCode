@@ -293,7 +293,7 @@ public sealed class McpStdioClient : McpClientBase {
         requestSpan?.SetTag("mcp.request.id", request.Id.ToString());
         var requestStart = _clock.GetUtcNowOffset();
 
-        var tcs = new TaskCompletionSource<JsonRpcResponse>();
+        var tcs = TcsFactory.Create<JsonRpcResponse>();
         var requestId = request.GetIdAsInt();
 
         await _requestRegistry.RegisterAsync(requestId, tcs, cancellationToken).ConfigureAwait(false);

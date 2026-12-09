@@ -46,7 +46,7 @@ public sealed class FileWatcherIntegrationRegistry : ActorBase<FileWatcherRegist
     /// </summary>
     public async Task<bool> IsWatchingAsync(string repoId) {
         if (_disposed != 0) return false;
-        var tcs = new TaskCompletionSource<bool>();
+        var tcs = TcsFactory.Create<bool>();
         Tell(new FileWatcherRegistryCommand.QueryIsWatching(repoId, tcs));
         return await AskAwait(tcs).ConfigureAwait(false);
     }
@@ -56,7 +56,7 @@ public sealed class FileWatcherIntegrationRegistry : ActorBase<FileWatcherRegist
     /// </summary>
     public async Task<IReadOnlyList<string>> GetWatchingRepoIdsAsync() {
         if (_disposed != 0) return [];
-        var tcs = new TaskCompletionSource<IReadOnlyList<string>>();
+        var tcs = TcsFactory.Create<IReadOnlyList<string>>();
         Tell(new FileWatcherRegistryCommand.QueryWatchingRepoIds(tcs));
         return await AskAwait(tcs).ConfigureAwait(false);
     }

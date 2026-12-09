@@ -34,7 +34,7 @@ public abstract class BuildQueueBase : IBuildQueueService {
             Status = BuildQueueEntryStatus.Queued,
             QueuePosition = _store.Count
         };
-        var tcs = new TaskCompletionSource<BuildQueueResult>();
+        var tcs = TcsFactory.Create<BuildQueueResult>();
         _store.Add(entry.BuildId, entry, tcs);
         return new BuildQueueEntryHandle(entry, tcs);
     }

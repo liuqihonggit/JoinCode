@@ -192,7 +192,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     /// <param name="ct">取消令牌</param>
     /// <returns>活跃 Fork 子智能体只读列表</returns>
     public async Task<IReadOnlyList<ForkSubAgent>> GetActiveForksAsync(CancellationToken ct = default) {
-        var tcs = new TaskCompletionSource<IReadOnlyList<ForkSubAgent>>();
+        var tcs = TcsFactory.Create<IReadOnlyList<ForkSubAgent>>();
         Tell(new GetActiveForksQuery(tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
@@ -204,7 +204,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     /// <param name="ct">取消令牌</param>
     /// <returns>合并结果</returns>
     public async Task<ForkResult> MergeForkAsync(string forkId, CancellationToken ct = default) {
-        var tcs = new TaskCompletionSource<ForkResult>();
+        var tcs = TcsFactory.Create<ForkResult>();
         Tell(new MergeForkQuery(forkId, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
@@ -429,19 +429,19 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     }
 
     private async Task<int> AskForkDepthAsync(string parentSessionId, CancellationToken ct) {
-        var tcs = new TaskCompletionSource<int>();
+        var tcs = TcsFactory.Create<int>();
         Tell(new CalculateForkDepthQuery(parentSessionId, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
     private async Task<ForkResult> AskBuildForkResultAsync(string forkId, CancellationToken ct) {
-        var tcs = new TaskCompletionSource<ForkResult>();
+        var tcs = TcsFactory.Create<ForkResult>();
         Tell(new BuildForkResultQuery(forkId, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
     private async Task<ForkEntrySnapshot?> AskForkEntryAsync(string forkId, CancellationToken ct) {
-        var tcs = new TaskCompletionSource<ForkEntrySnapshot?>();
+        var tcs = TcsFactory.Create<ForkEntrySnapshot?>();
         Tell(new GetForkEntrySnapshotQuery(forkId, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }

@@ -108,7 +108,7 @@ public sealed partial class ParallelExecutionEngine : IAsyncDisposable {
                 break;
 
             // 创建取消任务用于协作式取消
-            var cancellationTask = new TaskCompletionSource<object?>();
+            var cancellationTask = TcsFactory.Create<object?>();
             await using (context.CancellationToken.Register(() => cancellationTask.TrySetResult(null))) {
                 // 使用 WhenAny 等待任一任务完成或取消令牌触发
                 var completedTask = await Task.WhenAny(

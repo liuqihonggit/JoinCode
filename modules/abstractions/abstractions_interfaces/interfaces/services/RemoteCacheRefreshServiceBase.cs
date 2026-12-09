@@ -70,7 +70,7 @@ public abstract class RemoteCacheRefreshServiceBase<TItem> : ActorBase<IRemoteCa
         }
 
         var key = new IdempotencyKey("refresh-cache", Guid.NewGuid().ToString());
-        var tcs = new TaskCompletionSource<Unit>();
+        var tcs = TcsFactory.Create<Unit>();
         RefreshCacheCmd? cmd = null;
         cmd = new RefreshCacheCmd(key, tcs.SetResult, tcs.SetException,
             CreateBackpressureHandler(() => { if (cmd is not null) TrySend(cmd); }));

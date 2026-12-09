@@ -191,7 +191,7 @@ public sealed partial class AssistantDailyLogService : ServiceEntity, IAssistant
         ArgumentNullException.ThrowIfNull(content);
 
         cancellationToken.ThrowIfCancellationRequested();
-        var reply = new TaskCompletionSource<DailyLogEntry>();
+        var reply = TcsFactory.Create<DailyLogEntry>();
         _actor.Tell(new AppendEntryCmd(content, category, relatedMemoryId, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }

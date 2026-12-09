@@ -163,7 +163,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
         var init = await InitializeSubAgentAsync(options, cancellationToken).ConfigureAwait(false);
 
-        var tcs = new TaskCompletionSource<JoinCode.Abstractions.Interfaces.AgentResult>();
+        var tcs = TcsFactory.Create<JoinCode.Abstractions.Interfaces.AgentResult>();
         UpdateRuntimeState(init.SubAgent.ObjectId.UniqueId, s => s with { CompletionSource = tcs });
         _runtime.StartTimer.Record(init.SubAgent.ObjectId.UniqueId, _clock.GetUtcNow());
         _deps.InputForwardQueue?.Register(init.SubAgent.ObjectId.UniqueId);
@@ -545,7 +545,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         await AppendTranscriptEntryAsync(subAgent.ObjectId.UniqueId, "system", $"[RESUME from {options.AgentId}]", cancellationToken).ConfigureAwait(false);
         await AppendTranscriptEntryAsync(subAgent.ObjectId.UniqueId, "user", options.NewPrompt, cancellationToken).ConfigureAwait(false);
 
-        var tcs = new TaskCompletionSource<JoinCode.Abstractions.Interfaces.AgentResult>();
+        var tcs = TcsFactory.Create<JoinCode.Abstractions.Interfaces.AgentResult>();
         UpdateRuntimeState(subAgent.ObjectId.UniqueId, s => s with { CompletionSource = tcs });
         _runtime.StartTimer.Record(subAgent.ObjectId.UniqueId, _clock.GetUtcNow());
 

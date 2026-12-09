@@ -157,7 +157,7 @@ public sealed partial class PlanModeManager {
         plan.LastUpdatedAt = _clock.GetUtcNow();
 
         // 添加到历史记录 — 通过 Actor 串行化，消除显式锁 — TASK001
-        var exitReply = new TaskCompletionSource();
+        var exitReply = TcsFactory.Create();
         _actor.Tell(new ExitPlanModeCmd(plan, exitReply));
         await _actor.AskReplyAsync(exitReply, cancellationToken).ConfigureAwait(false);
 

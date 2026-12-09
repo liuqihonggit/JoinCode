@@ -31,7 +31,7 @@ public sealed partial class McpAuthPersistenceService : ServiceEntity, IMcpAuthP
     public async Task SaveAsync(string authName, string authType, string serializedData, CancellationToken ct = default) {
         if (_configService == null) return;
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new SaveAuthCmd(authName, authType, serializedData, reply));
         await _actor.AskReplyAsync(reply, ct).ConfigureAwait(false);
     }
@@ -45,7 +45,7 @@ public sealed partial class McpAuthPersistenceService : ServiceEntity, IMcpAuthP
     public async Task<AuthConfigEntry?> LoadAsync(string authName, CancellationToken ct = default) {
         if (_configService == null) return null;
 
-        var reply = new TaskCompletionSource<AuthConfigEntry?>();
+        var reply = TcsFactory.Create<AuthConfigEntry?>();
         _actor.Tell(new LoadAuthCmd(authName, reply));
         return await _actor.AskReplyAsync(reply, ct).ConfigureAwait(false);
     }
@@ -58,7 +58,7 @@ public sealed partial class McpAuthPersistenceService : ServiceEntity, IMcpAuthP
     public async Task<IReadOnlyDictionary<string, AuthConfigEntry>> ListAsync(CancellationToken ct = default) {
         if (_configService == null) return ImmutableHamT<string, AuthConfigEntry>.Empty;
 
-        var reply = new TaskCompletionSource<IReadOnlyDictionary<string, AuthConfigEntry>>();
+        var reply = TcsFactory.Create<IReadOnlyDictionary<string, AuthConfigEntry>>();
         _actor.Tell(new ListAuthCmd(reply));
         return await _actor.AskReplyAsync(reply, ct).ConfigureAwait(false);
     }
@@ -72,7 +72,7 @@ public sealed partial class McpAuthPersistenceService : ServiceEntity, IMcpAuthP
     public async Task RemoveAsync(string authName, CancellationToken ct = default) {
         if (_configService == null) return;
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new RemoveAuthCmd(authName, reply));
         await _actor.AskReplyAsync(reply, ct).ConfigureAwait(false);
     }

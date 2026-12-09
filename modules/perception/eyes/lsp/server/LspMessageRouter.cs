@@ -25,7 +25,7 @@ internal sealed class LspMessageRouter {
     /// <summary>创建 JSON-RPC 请求 — 生成ID + 注册 pending + 序列化</summary>
     public (string Id, TaskCompletionSource<JsonNode?> Tcs, string Json) CreateRequest(string method, JsonNode? @params) {
         var id = Interlocked.Increment(ref _requestId).ToString();
-        var tcs = new TaskCompletionSource<JsonNode?>();
+        var tcs = TcsFactory.Create<JsonNode?>();
         _pendingRequests[id] = tcs;
 
         var request = new LspJsonRpcRequest {

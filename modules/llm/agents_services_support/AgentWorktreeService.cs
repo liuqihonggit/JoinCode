@@ -183,7 +183,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>worktree 会话；不存在时返回 null</returns>
     public async Task<AgentWorktreeSession?> GetSessionAsync(string agentId, CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<AgentWorktreeSession?>();
+        var reply = TcsFactory.Create<AgentWorktreeSession?>();
         _sessionActor.Tell(new GetSessionCmd(agentId, reply));
         return await _sessionActor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -214,7 +214,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>所有 worktree 会话集合</returns>
     public async Task<IEnumerable<AgentWorktreeSession>> GetAllSessionsAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<IEnumerable<AgentWorktreeSession>>();
+        var reply = TcsFactory.Create<IEnumerable<AgentWorktreeSession>>();
         _sessionActor.Tell(new GetAllSessionsCmd(reply));
         return await _sessionActor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -414,7 +414,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// </summary>
     /// <param name="session">要保存的 worktree 会话</param>
     public async Task SaveSessionAsync(AgentWorktreeSession session) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _sessionActor.Tell(new SaveSessionCmd(session, reply));
         await _sessionActor.AskReplyAsync(reply, default).ConfigureAwait(false);
     }
@@ -432,7 +432,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// </summary>
     /// <param name="agentId">代理唯一标识</param>
     internal async Task RemoveSessionAsync(string agentId) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _sessionActor.Tell(new RemoveSessionCmd(agentId, reply));
         await _sessionActor.AskReplyAsync(reply, default).ConfigureAwait(false);
     }

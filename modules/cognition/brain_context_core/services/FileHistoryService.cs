@@ -56,7 +56,7 @@ public sealed class FileHistoryService : IAsyncDisposable {
     public async Task<bool> TrackEditAsync(string filePath, string originalContent, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
-        var reply = new TaskCompletionSource<bool>();
+        var reply = TcsFactory.Create<bool>();
         _actor.Tell(new TrackEditCmd(filePath, originalContent, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -93,7 +93,7 @@ public sealed class FileHistoryService : IAsyncDisposable {
     public async Task<IReadOnlyList<FileSnapshot>> GetSnapshotsAsync(string filePath, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
-        var reply = new TaskCompletionSource<IReadOnlyList<FileSnapshot>>();
+        var reply = TcsFactory.Create<IReadOnlyList<FileSnapshot>>();
         _actor.Tell(new GetSnapshotsCmd(filePath, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -115,7 +115,7 @@ public sealed class FileHistoryService : IAsyncDisposable {
     public async Task<bool> RestoreAsync(string filePath, int snapshotIndex, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
-        var reply = new TaskCompletionSource<bool>();
+        var reply = TcsFactory.Create<bool>();
         _actor.Tell(new RestoreCmd(filePath, snapshotIndex, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -143,7 +143,7 @@ public sealed class FileHistoryService : IAsyncDisposable {
     /// </summary>
     /// <param name="cancellationToken">取消令牌</param>
     public async Task ClearAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new ClearCmd(reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }

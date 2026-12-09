@@ -106,7 +106,7 @@ public sealed class GatewayActor<TRequest, TResponse> : ActorBase<GatewayActor<T
     /// 异步调用 — 入队后由 Consumer 串行处理(限流 + 重试 + 熔断)。
     /// </summary>
     public async Task<TResponse> CallAsync(TRequest request, CancellationToken ct = default) {
-        var tcs = new TaskCompletionSource<TResponse>();
+        var tcs = new TaskCompletionSource<TResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
         Tell(new CallCommand(request, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }

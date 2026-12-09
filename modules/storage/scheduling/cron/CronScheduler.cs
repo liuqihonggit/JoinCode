@@ -160,7 +160,7 @@ public sealed partial class CronScheduler : ActorBase<ICronSchedulerCommand, Uni
 
     /// <inheritdoc/>
     public async Task<long?> GetNextFireTimeAsync(CancellationToken ct = default) {
-        var tcs = new TaskCompletionSource<long?>();
+        var tcs = TcsFactory.Create<long?>();
         Tell(new CronGetNextFireCmd(tcs));
         return await tcs.Task.WaitAsync(ct).ConfigureAwait(false);
     }

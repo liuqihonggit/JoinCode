@@ -67,7 +67,7 @@ public sealed partial class AgentTranscriptService : ServiceEntity, JoinCode.Abs
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         ArgumentNullException.ThrowIfNull(metadata);
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new SaveMetadataCmd(sessionId, metadata, reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }

@@ -203,7 +203,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         string teamId,
         string agentId,
         CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<OperationResult<TeamInfo?>>();
+        var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new AddMemberCmd(teamId, agentId, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -241,7 +241,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         string teamId,
         string agentId,
         CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<OperationResult<TeamInfo?>>();
+        var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new RemoveMemberCmd(teamId, agentId, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -300,7 +300,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         string content,
         string? messageType = null,
         CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<OperationResult<TeamInfo?>>();
+        var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new SendMsgCmd(teamId, senderId, content, messageType, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -353,7 +353,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         string content,
         string? messageType = null,
         CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<OperationResult<TeamInfo?>>();
+        var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new SendDirectMsgCmd(targetAgentId, senderId, content, messageType, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -406,7 +406,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         string teamId,
         int limit = 50,
         CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<IReadOnlyList<TeamMessage>>();
+        var reply = TcsFactory.Create<IReadOnlyList<TeamMessage>>();
         _actor.Tell(new GetMsgsCmd(teamId, limit, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -434,7 +434,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         string content,
         string? messageType = null,
         CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<OperationResult<TeamInfo?>>();
+        var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new BroadcastMsgCmd(teamId, senderId, content, messageType, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -522,7 +522,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         string agentId,
         bool isActive,
         CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<OperationResult<TeamInfo?>>();
+        var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new SetMemberActiveCmd(teamId, agentId, isActive, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -580,7 +580,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         string path,
         AccessLevel accessLevel = AccessLevel.Read,
         CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<OperationResult<TeamInfo?>>();
+        var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new AddAllowedPathCmd(teamId, path, accessLevel, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }

@@ -119,7 +119,7 @@ public sealed partial class BuildQueueService : BuildQueueBase {
             Result = result with { BuildId = buildId },
             CompletedAt = DateTimeOffset.UtcNow,
         };
-        var tcs = new TaskCompletionSource<BuildQueueResult>();
+        var tcs = TcsFactory.Create<BuildQueueResult>();
         tcs.TrySetResult(result with { BuildId = buildId });
         _store.Add(buildId, entry, tcs);
         return buildId;

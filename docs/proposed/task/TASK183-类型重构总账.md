@@ -298,3 +298,19 @@
 > 两步提交：先引入 AgentCreateContext（旧构造委派兼容）→ 再迁移全部调用点并删除旧构造。
 > 残留检查：new AgentBase( 旧式调用 0 处。
 > 全仓按域编译：generators/solution/native_tui/native_gui×2 全部通过；Agents 658/658、Scheduling 287/287、Host 1475/1475 通过。
+
+### 批次十八执行记录（2026-12-09，5 个多类型文件重组为一类型一文件）
+
+| 文件（原类型数） | 结果 | 验收 |
+|---|---|---|
+| ToolGroupNodes.cs（16） | 一类型一文件（原文件保留 ToolGroupNodes 静态类） | Composition 0 错误 / 1203 通过 |
+| HubDtos.cs（16） | 一类型一文件（原文件归档） | Hub 0 错误 / 62 通过 |
+| SettingsJson.cs（22） | 一类型一文件（原文件保留 SettingsJson） | Guard.Config 0 错误 / 1524 通过 |
+| DToTContracts.cs（20） | 一类型一文件（原文件归档） | Brain.Query 0 错误 / DToT 测试通过 |
+| InProcessTeammateTask.cs（14） | 一类型一文件（原文件归档） | Scheduling 0 错误 / 287 通过 |
+
+> 纯重组：同命名空间搬迁，不改签名/引用；目录文件数均 ≤40。
+> 3 个原文件无同名类型，拆出全部类型后归档到 .xxx/archive-split；2 个保留同名类型。
+> 修复 split_types.py 对 record X(...); / interface X; 无体声明吞并后续类型的缺陷。
+> 真机 jcc.exe --version 正常；受影响域测试合计 4735 全通过（Scheduling 287/Composition 1203/Guard.Config 1524/Hub 62/Brain.Context 979/Brain.Other 680）。
+> Build-AllDomains solution 段因本机缺 tree-sitter 原生 dll 报 MSB3030（环境问题，全部 C# 无 error CS）。

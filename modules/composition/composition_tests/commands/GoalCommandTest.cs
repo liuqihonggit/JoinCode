@@ -85,7 +85,7 @@ public sealed class GoalCommandTest {
         engine.Verify(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Once,
             "空参应先尝试从持久化恢复目标");
         engine.Verify(e => e.StartAsync(
-            It.Is<string>(p => p.Contains("GoalSpec") && p.Contains("6 个字段")),
+            It.Is<string>(p => p.Contains("GoalSpec") && p.Contains("6 个字段") && p.Contains("复述")),
             It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once,
             "无当前目标应启动 GoalSpec 收集流程");
         output.Should().Contain("◎ /goal active — GoalSpec 收集模式");

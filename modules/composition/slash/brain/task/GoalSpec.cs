@@ -61,7 +61,7 @@ internal static class GoalSpecParser {
 }
 
 /// <summary>
-/// 构造 GoalSpec 收集 prompt — 要求 LLM 向用户逐个询问 6 个字段并输出 JSON。
+/// 构造 GoalSpec 收集 prompt — 要求 LLM 向用户逐个询问 6 个字段、复述确认后输出 JSON。
 /// </summary>
 internal static class GoalSpecPromptBuilder {
     /// <summary>
@@ -74,7 +74,7 @@ internal static class GoalSpecPromptBuilder {
         var sb = new StringBuilder();
         sb.AppendLine("你需要向用户收集目标规格（GoalSpec），逐个询问以下 6 个字段。");
         sb.AppendLine("每问完一个字段，等待用户回答后再问下一个。");
-        sb.AppendLine("所有字段收集完成后，输出一个 JSON 对象作为目标规格，然后以此规格开始自主工作。");
+        sb.AppendLine("所有字段收集完成后，先用你自己的话重述你认为用户的目标是什么、试图解决的问题是什么，请用户确认或纠正；确认后再输出 JSON 并开始自主工作。");
         sb.AppendLine();
         sb.AppendLine("## 字段说明");
         sb.AppendLine();
@@ -87,7 +87,7 @@ internal static class GoalSpecPromptBuilder {
         sb.AppendLine();
         sb.AppendLine("## JSON Schema");
         sb.AppendLine();
-        sb.AppendLine("收集完所有字段后，输出以下格式的 JSON：");
+        sb.AppendLine("用户确认你的复述后，输出以下格式的 JSON：");
         sb.AppendLine();
         sb.AppendLine("```json");
         sb.AppendLine(JsonSerializer.Serialize(new GoalSpec {
@@ -123,8 +123,9 @@ internal static class GoalSpecPromptBuilder {
         sb.AppendLine("## 执行流程");
         sb.AppendLine();
         sb.AppendLine("1. 逐个向用户询问上述字段");
-        sb.AppendLine("2. 收集完所有字段后，输出 JSON");
-        sb.AppendLine("3. 以此 JSON 作为目标规格，开始自主工作以达成目标");
+        sb.AppendLine("2. 收集完所有字段后，先复述目标与要解决的问题，请用户确认或纠正");
+        sb.AppendLine("3. 用户确认后，输出 JSON");
+        sb.AppendLine("4. 以此 JSON 作为目标规格，开始自主工作以达成目标");
 
         return sb.ToString();
     }

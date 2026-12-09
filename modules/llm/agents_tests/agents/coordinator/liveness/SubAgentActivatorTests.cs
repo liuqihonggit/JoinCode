@@ -7,7 +7,7 @@ namespace Sync.Tests.Agents.Coordinator.Liveness;
 public sealed class SubAgentActivatorTests {
     private static AgentBase CreateAgent(string task = "test task") {
         var queryEngineMock = new Mock<IQueryEngine>();
-        return new AgentBase(task, null, queryEngineMock.Object, null);
+        return new AgentBase(new AgentCreateContext { Task = task }, options: null, queryEngine: queryEngineMock.Object, logger: null);
     }
 
     [Fact]

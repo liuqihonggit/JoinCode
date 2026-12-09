@@ -57,7 +57,7 @@ public class AgentCoordinatorSecretaryTests : IAsyncLifetime {
 
     [Fact]
     public async Task EnsureSecretary_ShouldSpawnTeammateVariantAgent() {
-        await using var fakeAgent = new AgentBase("等待队长指令", null, _queryEngineMock.Object, null);
+        await using var fakeAgent = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ReturnsAsync(fakeAgent);
 
@@ -72,7 +72,7 @@ public class AgentCoordinatorSecretaryTests : IAsyncLifetime {
 
     [Fact]
     public async Task EnsureSecretary_CalledTwice_ShouldNotRespawn() {
-        await using var fakeAgent = new AgentBase("等待队长指令", null, _queryEngineMock.Object, null);
+        await using var fakeAgent = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ReturnsAsync(fakeAgent);
 
@@ -85,8 +85,8 @@ public class AgentCoordinatorSecretaryTests : IAsyncLifetime {
 
     [Fact]
     public async Task EnsureSecretary_DifferentOwners_ShouldSpawnSeparateSecretaries() {
-        await using var agent1 = new AgentBase("等待队长指令", null, _queryEngineMock.Object, null);
-        await using var agent2 = new AgentBase("等待队长指令", null, _queryEngineMock.Object, null);
+        await using var agent1 = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
+        await using var agent2 = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         _lifecycleManagerMock.SetupSequence(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ReturnsAsync(agent1)
             .ReturnsAsync(agent2);
@@ -111,7 +111,7 @@ public class AgentCoordinatorSecretaryTests : IAsyncLifetime {
 
     [Fact]
     public async Task GetSecretaryId_WhenSpawned_ShouldReturnId() {
-        await using var fakeAgent = new AgentBase("等待队长指令", null, _queryEngineMock.Object, null);
+        await using var fakeAgent = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ReturnsAsync(fakeAgent);
 

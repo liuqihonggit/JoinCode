@@ -36,7 +36,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task ForkAsync_ShouldCreateForkedAgentWithSharedCache() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Fork task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Fork task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
             AgentId = "fork-agent-1",
@@ -69,7 +69,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task ForkAsync_ShareCacheFalse_ShouldCreateIndependentCache() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Independent fork", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Independent fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
             AgentId = "fork-agent-2",
@@ -100,7 +100,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task ForkAsync_FailedAgentExecution_ShouldReturnFailedForkResult() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Failing fork", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Failing fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
             AgentId = "fork-agent-3",
@@ -158,7 +158,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task GetActiveForksAsync_AfterFork_ShouldReturnFork() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
             AgentId = "fork-agent-4",
@@ -193,7 +193,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task GetActiveForksAsync_AfterFork_ShouldExposeTaskDescription() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Desc task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Desc task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -221,7 +221,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task GetActiveForksAsync_BackgroundRunning_ShouldExposeTaskDescription() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Background desc task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Background desc task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -257,7 +257,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task GetActiveForksAsync_EmptyDescription_ShouldProjectEmpty() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Empty desc task", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Empty desc task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -300,7 +300,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task ForkAsync_BackgroundMode_ExecuteAsyncThrows_ShouldNotThrowObjectDisposedException() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Background task that throws", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Background task that throws" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -328,7 +328,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task ForkAsync_BackgroundWithEventChannel_ShouldEmitAgentFinishedOnCompletion() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Fork with channel", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Fork with channel" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -385,8 +385,8 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
 
         async Task<bool> RunBlocksSecondForkCoreAsync() {
             var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-            var bgAgent = new AgentBase("Background fork", null, queryEngineMock.Object, null);
-            var syncAgent = new AgentBase("Sync fork", null, queryEngineMock.Object, null);
+            var bgAgent = new AgentBase(new AgentCreateContext { Task = "Background fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
+            var syncAgent = new AgentBase(new AgentCreateContext { Task = "Sync fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
             var agentQueue = new Queue<AgentBase>(new[] { bgAgent, syncAgent });
 
             var bgAgentResult = new SubAgentResult { AgentId = "bg-agent", IsSuccess = true, Output = "BG done" };
@@ -453,8 +453,8 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
 
         async Task RunAllowsSecondForkCoreAsync() {
             var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-            var bgAgent = new AgentBase("Background fork", null, queryEngineMock.Object, null);
-            var syncAgent = new AgentBase("Sync fork", null, queryEngineMock.Object, null);
+            var bgAgent = new AgentBase(new AgentCreateContext { Task = "Background fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
+            var syncAgent = new AgentBase(new AgentCreateContext { Task = "Sync fork" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
             var agentQueue = new Queue<AgentBase>(new[] { bgAgent, syncAgent });
 
             var bgAgentResult = new SubAgentResult { AgentId = "bg-agent", IsSuccess = true, Output = "BG done" };
@@ -502,7 +502,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
     [Fact]
     public async Task Actor_ConsumerError_DoesNotTerminateLoop() {
         var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-        var agent = new AgentBase("Task1", null, queryEngineMock.Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Task1" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
@@ -513,7 +513,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
 
         await _manager.ForkAsync(new ForkOptions { ParentSessionId = "p1", TaskDescription = "t1" }).ConfigureAwait(true);
 
-        var agent2 = new AgentBase("Task2", null, queryEngineMock.Object, null);
+        var agent2 = new AgentBase(new AgentCreateContext { Task = "Task2" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
         _lifecycleManagerMock
             .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ReturnsAsync(agent2);
@@ -547,7 +547,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
 
         async Task RunConcurrentForksCoreAsync() {
             var queryEngineMock = new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>();
-            var agent = new AgentBase("Concurrent", null, queryEngineMock.Object, null);
+            var agent = new AgentBase(new AgentCreateContext { Task = "Concurrent" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
             _lifecycleManagerMock
                 .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))

@@ -198,7 +198,7 @@ public sealed class SessionControllerSubagentEventTests
         Action<int> onBeforeYield,
         RecordingSubagentConsumer consumer) {
         var queryEngine = CreateMockQueryEngine(chunks, onBeforeYield);
-        var agent = new AgentBase(task: string.Empty, options: null, queryEngine: queryEngine, logger: null, name: "main", role: AgentRole.Coordinator);
+        var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
         var sp = new ServiceCollection().BuildServiceProvider();
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
         return new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp, mainAgent: agent);

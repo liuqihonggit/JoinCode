@@ -119,20 +119,6 @@ public class AgentBase : Entity, IAgent {
             PermissionMode = Options.PermissionMode
         };
     }
-
-    /// <summary>向后兼容构造 — 16 个平铺参数组装 AgentCreateContext 后委托主构造（迁移全部调用点后删除）。</summary>
-    public AgentBase(
-        string task, SubAgentOptions? options, IQueryEngine queryEngine, ILogger? logger,
-        IClockService? clock = null, string? name = null, AgentRole role = AgentRole.Executor,
-        ExecutorVariant? variant = null, ObjectId? parentObjectId = default, string? systemPrompt = null,
-        string? instruction = null, string? goalId = null, string? graphNodeId = null,
-        ObjectId sessionId = default, IChatContextManager? contextManager = null, string? customUniqueId = null)
-        : this(new AgentCreateContext {
-            Task = task, Name = name, Role = role, Variant = variant, ParentObjectId = parentObjectId,
-            SystemPrompt = systemPrompt, Instruction = instruction, GoalId = goalId, GraphNodeId = graphNodeId,
-            SessionId = sessionId, CustomUniqueId = customUniqueId
-        }, options, queryEngine, logger, clock, contextManager) { }
-
     /// <summary>
     /// 惰性释放 — 持久化服务确认消息全部写入后才调用
     /// </summary>

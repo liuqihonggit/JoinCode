@@ -50,14 +50,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         services.AddSingleton(transcript.Object);
         var sp = services.BuildServiceProvider();
 
-        var agent = new AgentBase(
-            task: string.Empty,
-            options: null,
-            queryEngine: CreateQueryEngineThatSimulatesToolTurns(),
-            logger: null,
-            name: "main",
-            role: AgentRole.Coordinator,
-            contextManager: contextManager.Object);
+        var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: CreateQueryEngineThatSimulatesToolTurns(), logger: null, contextManager: contextManager.Object);
         var controller = new SessionController(
             new Mock<IChatService>().Object,
             new Mock<IEventConsumer>().Object,
@@ -126,14 +119,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         services.AddSingleton(digest.Object);
         var sp = services.BuildServiceProvider();
 
-        var agent = new AgentBase(
-            task: string.Empty,
-            options: null,
-            queryEngine: CreateQueryEngineThatSimulatesToolTurnsWithInjection(),
-            logger: null,
-            name: "main",
-            role: AgentRole.Coordinator,
-            contextManager: contextManager.Object);
+        var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: CreateQueryEngineThatSimulatesToolTurnsWithInjection(), logger: null, contextManager: contextManager.Object);
         var controller = new SessionController(
             new Mock<IChatService>().Object,
             new Mock<IEventConsumer>().Object,

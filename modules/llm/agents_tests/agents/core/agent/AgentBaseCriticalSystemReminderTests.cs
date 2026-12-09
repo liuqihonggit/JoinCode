@@ -16,7 +16,7 @@ public sealed class AgentBaseCriticalSystemReminderTests {
             .Returns(Array.Empty<QueryStreamChunk>().ToAsyncEnumerable());
 
         var options = new SubAgentOptions { CriticalSystemReminder = "CRITICAL: stay focused" };
-        await using var agent = new AgentBase("test task", options, queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngineMock.Object, logger: null);
 
         await agent.ExecuteAsync();
 
@@ -37,7 +37,7 @@ public sealed class AgentBaseCriticalSystemReminderTests {
             .Returns(Array.Empty<QueryStreamChunk>().ToAsyncEnumerable());
 
         var options = new SubAgentOptions();
-        await using var agent = new AgentBase("test task", options, queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngineMock.Object, logger: null);
 
         await agent.ExecuteAsync();
 
@@ -58,7 +58,7 @@ public sealed class AgentBaseCriticalSystemReminderTests {
             .Returns(Array.Empty<QueryStreamChunk>().ToAsyncEnumerable());
 
         var options = new SubAgentOptions { CriticalSystemReminder = "CRITICAL: verify only" };
-        await using var agent = new AgentBase("test task", options, queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngineMock.Object, logger: null);
 
         await agent.ExecuteAsync();
         await agent.ExecuteAsync();

@@ -123,8 +123,7 @@ public class WorkflowTaskExecutorTests {
 
     [Fact]
     public async Task ExecuteWorkflowAsync_AgentTaskStep_ShouldExecuteAgent() {
-        var agent = new AgentBase("Test task", null,
-            new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>().Object, null);
+        var agent = new AgentBase(new AgentCreateContext { Task = "Test task" }, options: null, queryEngine: new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>().Object, logger: null);
 
         var agentResult = new SubAgentResult {
             AgentId = "agent-1",

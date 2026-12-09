@@ -48,7 +48,7 @@ public abstract class ReasoningAgent : AgentBase {
         string name,
         IChatClient? chatClient = null,
         IMailbox? messageBroker = null)
-        : base(string.Empty, null, queryEngine, logger, name: name, role: role) {
+        : base(new AgentCreateContext { Task = string.Empty, Name = name, Role = role }, options: null, queryEngine: queryEngine, logger: logger) {
         _logger = logger;
         _chatClient = chatClient;
         _messageBroker = messageBroker;

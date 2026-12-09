@@ -63,7 +63,7 @@ public class AgentCoordinatorConcurrencyTests {
     [InlineData(8, 500)]
     [InlineData(16, 250)]
     public async Task UpdateExecutionContext_ConcurrentRetryCountIncrement_NoLostUpdate(int threadCount, int incrementsPerThread) {
-        await using var agent = new AgentBase("concurrent-test", null, _queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "concurrent-test" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync("concurrent-test", null, default))
             .ReturnsAsync(agent);
 
@@ -95,7 +95,7 @@ public class AgentCoordinatorConcurrencyTests {
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task UpdateExecutionContext_ConcurrentMixedUpdates_BothFieldsPreserved() {
-        await using var agent = new AgentBase("mixed-concurrent", null, _queryEngineMock.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "mixed-concurrent" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync("mixed-concurrent", null, default))
             .ReturnsAsync(agent);
 

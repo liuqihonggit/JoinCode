@@ -20,7 +20,7 @@ public sealed class AgentBaseContractChangeTests {
         initialMessages.AddSystemMessage("test system");
 
         var options = new SubAgentOptions { MaxIterations = 1, InitialMessageList = initialMessages };
-        await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngine.Object, logger: null);
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("IFoo 接口签名变更");
         agent.Ports.ContractChangeNotifications = queue;
@@ -37,7 +37,7 @@ public sealed class AgentBaseContractChangeTests {
         initialMessages.AddSystemMessage("test system");
 
         var options = new SubAgentOptions { MaxIterations = 1, InitialMessageList = initialMessages };
-        await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngine.Object, logger: null);
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("变更1: IFoo");
         queue.Enqueue("变更2: IBar");
@@ -56,7 +56,7 @@ public sealed class AgentBaseContractChangeTests {
         initialMessages.AddSystemMessage("test system");
 
         var options = new SubAgentOptions { MaxIterations = 1, InitialMessageList = initialMessages };
-        await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngine.Object, logger: null);
         agent.Ports.ContractChangeNotifications = new ConcurrentQueue<string>();
 
         await agent.ExecuteAsync();
@@ -68,7 +68,7 @@ public sealed class AgentBaseContractChangeTests {
     public async Task ExecuteAsync_WithNullContractChangeQueue_ShouldNotThrow() {
         var queryEngine = CreateQueryEngineMock();
         var options = new SubAgentOptions { MaxIterations = 1 };
-        await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngine.Object, logger: null);
 
         var act = () => agent.ExecuteAsync();
         await act.Should().NotThrowAsync();
@@ -81,7 +81,7 @@ public sealed class AgentBaseContractChangeTests {
         initialMessages.AddSystemMessage("test system");
 
         var options = new SubAgentOptions { MaxIterations = 1, InitialMessageList = initialMessages };
-        await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngine.Object, logger: null);
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("变更内容");
         agent.Ports.ContractChangeNotifications = queue;
@@ -98,7 +98,7 @@ public sealed class AgentBaseContractChangeTests {
         initialMessages.AddSystemMessage("test system");
 
         var options = new SubAgentOptions { MaxIterations = 1, InitialMessageList = initialMessages };
-        await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngine.Object, logger: null);
 
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("任务进行中");
@@ -127,7 +127,7 @@ public sealed class AgentBaseContractChangeTests {
     public async Task ExecuteAsync_WithNullDeferredMailService_ShouldNotThrow() {
         var queryEngine = CreateQueryEngineMock();
         var options = new SubAgentOptions { MaxIterations = 1 };
-        await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngine.Object, logger: null);
 
         var act = () => agent.ExecuteAsync();
         await act.Should().NotThrowAsync();
@@ -140,7 +140,7 @@ public sealed class AgentBaseContractChangeTests {
         initialMessages.AddSystemMessage("test system");
 
         var options = new SubAgentOptions { MaxIterations = 1, InitialMessageList = initialMessages };
-        await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngine.Object, logger: null);
 
         var mail = new DeferredMail {
             To = agent.ObjectId.UniqueId,
@@ -168,7 +168,7 @@ public sealed class AgentBaseContractChangeTests {
         initialMessages.AddSystemMessage("test system");
 
         var options = new SubAgentOptions { MaxIterations = 1, InitialMessageList = initialMessages };
-        await using var agent = new AgentBase("test task", options, queryEngine.Object, null);
+        await using var agent = new AgentBase(new AgentCreateContext { Task = "test task" }, options: options, queryEngine: queryEngine.Object, logger: null);
 
         var queue = new ConcurrentQueue<string>();
         queue.Enqueue("IFoo 变更");

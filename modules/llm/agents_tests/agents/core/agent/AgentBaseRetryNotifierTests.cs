@@ -9,7 +9,7 @@ public sealed class AgentBaseRetryNotifierTests {
     /// <summary>BuildChatOptions 暴露子类（protected 测试面 — InternalsVisibleTo 不覆盖 protected）。</summary>
     private sealed class ExposedAgent : AgentBase {
         public ExposedAgent(Mock<IQueryEngine> queryEngine, SubAgentOptions? options = null)
-            : base("task", options, queryEngine.Object, null) { }
+            : base(new AgentCreateContext { Task = "task" }, options: options, queryEngine: queryEngine.Object, logger: null) { }
         public QueryOptions? ExposeBuildChatOptions() => BuildChatOptions();
     }
 

@@ -28,9 +28,6 @@ public sealed class AgentFactory : IAgentFactory {
         ObjectId sessionId = default,
         IChatContextManager? contextManager = null,
         string? customUniqueId = null) {
-        return new AgentBase(
-            task, options, queryEngine, logger, clock, name, role, variant,
-            parentObjectId, systemPrompt, instruction,
-            goalId, graphNodeId, sessionId, contextManager, customUniqueId);
+        return new AgentBase(new AgentCreateContext { Task = task, Name = name, Role = role, Variant = variant, ParentObjectId = parentObjectId, SystemPrompt = systemPrompt, Instruction = instruction, GoalId = goalId, GraphNodeId = graphNodeId, SessionId = sessionId, CustomUniqueId = customUniqueId }, options: options, queryEngine: queryEngine, logger: logger, clock: clock, contextManager: contextManager);
     }
 }

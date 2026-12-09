@@ -81,15 +81,10 @@ public sealed class BtwCommand : ChatCommandBase {
 
         forkHistory.AddUserMessage($"{SideQuestionReminder}\n\n{question}");
 
-        await using var agent = new AgentBase(
-            task: question,
-            options: new SubAgentOptions {
+        await using var agent = new AgentBase(new AgentCreateContext { Task = question, Name = "side-question" }, options: new SubAgentOptions {
                 InitialMessageList = forkHistory,
                 MaxIterations = 1,
-            },
-            queryEngine: queryEngine,
-            logger: provider?.GetService<ILogger<AgentBase>>(),
-            name: "side-question");
+            }, queryEngine: queryEngine, logger: provider?.GetService<ILogger<AgentBase>>());
 
         var response = new StringBuilder();
         await foreach (var chunk in agent.ExecuteStreamAsync(context.CancellationToken).ConfigureAwait(false)) {

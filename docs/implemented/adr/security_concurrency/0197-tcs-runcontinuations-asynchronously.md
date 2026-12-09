@@ -51,5 +51,6 @@ ADR 0060 已有局部规则（锁作用域内禁止 `TrySetResult`），但未�
 
 - 全仓 86 处裸构造迁移（37 文件，7 域）：abstractions 4、cognition 46、llm 20、mcp/perception/services/storage 16；
 - 唯一例外（D1 第二条）：`GatewayActor`（AsyncLock 不引用 utils）显式 RA option；
-- 门禁脚本含 `--check`（默认，供 CI 调用）语义：任何命中即非零退出，并打印文件:行号清单；
+- 门禁脚本默认即检查语义（零参数，命中原样打印文件:行号并非零退出），已接入
+  `ci-unit-tests.yml` 静态检查 job（ADR 0197 D2）；
 - 历史存量：测试代码 115 处按 D4 保留。

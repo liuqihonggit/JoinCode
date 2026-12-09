@@ -1,0 +1,35 @@
+namespace NativeTui.Core.Markdown;
+
+/// <summary>
+/// Markdown 行内语义样式（flags）— 投影期产物，主题/宽度无关：
+/// Bold/Italic/Underline/Dim/Strikethrough 为修饰开关，Code/Link 为语义标签
+/// （渲染期取色：Code → theme.Permission，对齐基准 codespan color('permission')）。
+/// 嵌套强调（***x***）= flags 组合；块级样式（标题/引用）由布局层并入段 flags。
+/// </summary>
+[Flags]
+public enum MarkdownStyle : ushort
+{
+    /// <summary>无样式。</summary>
+    None = 0,
+
+    /// <summary>粗体（基准 strong）。</summary>
+    Bold = 1 << 0,
+
+    /// <summary>斜体（基准 em / 引用内容）。</summary>
+    Italic = 1 << 1,
+
+    /// <summary>下划线（基准 h1）。</summary>
+    Underline = 1 << 2,
+
+    /// <summary>暗淡（引用条等）。</summary>
+    Dim = 1 << 3,
+
+    /// <summary>删除线。</summary>
+    Strikethrough = 1 << 4,
+
+    /// <summary>行内代码（渲染期 permission 色）。</summary>
+    Code = 1 << 5,
+
+    /// <summary>链接（首版无 OSC 8，纯文本降级；标签保留给后续超链接支持）。</summary>
+    Link = 1 << 6,
+}

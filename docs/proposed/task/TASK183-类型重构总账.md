@@ -327,3 +327,15 @@
 
 > 纯重组：同命名空间搬迁；目录文件数均 ≤40。StringMethods.cs 无同名类型→归档原文件，其余保留同名类型。
 > 真机 jcc.exe --version 正常；受影响域测试 Guard.Config 1524 / Eyes 78 / Hands.Skills 108 全通过。
+
+### 批次二十执行记录（2026-12-09，4 个多类型文件重组为一类型一文件）
+
+| 文件（原类型数） | 结果 | 验收 |
+|---|---|---|
+| MarkdownModel.cs（13） | 一类型一文件（原文件归档） | NativeTui.Markdown 0 错误 / 38 通过 |
+| WorkflowTask.cs（12） | 一类型一文件（原文件归档） | Scheduling 0 错误 / 287 通过 |
+| MailboxBase.cs（12） | 一类型一文件（原文件保留 MailboxBase） | AsyncLock 0 错误 / 546 通过 |
+| CliAuthorizationBroker.cs（12） | 一类型一文件（原文件保留 CliAuthorizationBroker） | Primitives.Tools 0 错误 / 169 通过 |
+
+> 纯重组：同命名空间搬迁；目录文件数均 ≤40。前两个原文件无同名类型→归档，后两个保留同名类型。
+> 受影响域测试 NativeTui.Markdown 38 / Scheduling 287 / AsyncLock 546 / Primitives.Tools 169 全通过。

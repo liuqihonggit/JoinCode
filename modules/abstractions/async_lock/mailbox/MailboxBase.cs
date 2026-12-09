@@ -1,61 +1,6 @@
 namespace Core.Utils;
 
 /// <summary>
-/// Agent 邮箱条目 — 合并 Agent 的 Channel 与 SessionId 为单一数据结构，按 agentId 索引。
-/// <para>消除 <c>MailboxBase</c> 中两个并行字典（<c>_agentChannels</c> + <c>_agentSessions</c>）的同步开销与一致性风险。</para>
-/// </summary>
-/// <typeparam name="TMessage">消息类型</typeparam>
-/// <param name="Channel">Agent 的有界消息通道。</param>
-/// <param name="SessionId">可选会话 ID（跨进程邮箱用于路由），null 表示未关联会话。</param>
-public sealed record AgentMailboxEntry<TMessage>(
-    Channel<TMessage> Channel,
-    string? SessionId = null);
-
-/// <summary>
-/// 邮箱命令基类 — 由 MailboxBase 的 Consumer 线程串行处理，路由表无需锁。
-/// </summary>
-/// <typeparam name="TMessage">消息类型</typeparam>
-public abstract record MailboxCmd<TMessage>;
-
-/// <summary>投递消息到指定 Agent 邮箱。</summary>
-public sealed record SendCmd<TMessage>(string AgentId, TMessage Message) : MailboxCmd<TMessage>;
-
-/// <summary>广播消息到所有已注册邮箱（可排除发送者）。</summary>
-public sealed record BroadcastCmd<TMessage>(TMessage Message, string? ExcludeAgentId = null) : MailboxCmd<TMessage>;
-
-/// <summary>注册 Agent 邮箱，创建对应的有界 Channel。</summary>
-public sealed record RegisterAgentCmd<TMessage>(string AgentId, string? SessionId = null) : MailboxCmd<TMessage>;
-
-/// <summary>注销 Agent 邮箱，完成对应 Channel 并移除映射。</summary>
-public sealed record UnregisterAgentCmd<TMessage>(string AgentId) : MailboxCmd<TMessage>;
-
-/// <summary>
-/// 排空屏障命令 — 入队后等 Consumer 处理到此命令，FIFO 保证之前所有命令已处理完。
-/// <para>用于确定性等待（替代 Task.Delay 固定等待 fire-and-forget 入队后的异步副作用）。</para>
-/// <para>生产用途：优雅关闭前确保命令处理完、批量操作后确认生效。测试用途：替代 Task.Delay。</para>
-/// </summary>
-public sealed record DrainBarrierCmd<TMessage>(TaskCompletionSource Tcs) : MailboxCmd<TMessage>;
-
-/// <summary>
-/// 邮箱事件基类 — 通过 OutputAsync 输出，外部可订阅监控。
-/// </summary>
-/// <typeparam name="TMessage">消息类型</typeparam>
-public abstract record MailboxEvt<TMessage>;
-
-/// <summary>水位线告警事件 — Agent 邮箱达到高/危险水位，生产方应限速。</summary>
-public sealed record WatermarkReachedEvt<TMessage>(
-    string AgentId,
-    WatermarkLevel Level,
-    int CurrentCount,
-    int Capacity) : MailboxEvt<TMessage>;
-
-/// <summary>Agent 注册成功事件。</summary>
-public sealed record AgentRegisteredEvt<TMessage>(string AgentId) : MailboxEvt<TMessage>;
-
-/// <summary>Agent 注销事件。</summary>
-public sealed record AgentUnregisteredEvt<TMessage>(string AgentId) : MailboxEvt<TMessage>;
-
-/// <summary>
 /// 统一邮箱基类 — 四种邮箱（进程内/有名管道/文件/网络）的共同基类。
 /// <para>继承 <see cref="ActorBase{TCommand, TOut}"/>，复用全部双工+背压+水位线+超时能力。</para>
 /// <para>命令通道（输入）：Send/Broadcast/Register/Unregister 命令，有界+水位线+超时。</para>

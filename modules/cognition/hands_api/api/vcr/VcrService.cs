@@ -54,7 +54,7 @@ public sealed partial class VcrService : ServiceEntity, IVcrService, JoinCode.Ab
             return cached;
         }
 
-        var reply = new TaskCompletionSource<VcrCassette>();
+        var reply = TcsFactory.Create<VcrCassette>();
         _actor.Tell(new LoadCassetteCmd(cacheKey, name, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -96,7 +96,7 @@ public sealed partial class VcrService : ServiceEntity, IVcrService, JoinCode.Ab
         ArgumentException.ThrowIfNullOrEmpty(cassette.Name);
 
         var filePath = GetCassettePath(cassette.Name, directory);
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new SaveCassetteCmd(filePath, cassette, reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }

@@ -85,7 +85,7 @@ public abstract class McpNetworkClient<TTransport> : McpClientBase
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>服务器返回的 JSON-RPC 响应。</returns>
     protected override async Task<JsonRpcResponse> SendRequestAsync(JsonRpcRequest request, CancellationToken cancellationToken) {
-        var tcs = new TaskCompletionSource<JsonRpcResponse>();
+        var tcs = TcsFactory.Create<JsonRpcResponse>();
         var requestId = request.GetIdAsInt();
 
         await _requestRegistry.RegisterAsync(requestId, tcs, cancellationToken).ConfigureAwait(false);

@@ -47,7 +47,7 @@ public sealed class EnvironmentProbeService : ActorBase<IEnvProbeCommand, Unit>,
 
     /// <inheritdoc/>
     public async Task<EnvironmentReport> ProbeEnvironmentAsync(bool forceRescan = false, CancellationToken ct = default) {
-        var tcs = new TaskCompletionSource<EnvironmentReport>();
+        var tcs = TcsFactory.Create<EnvironmentReport>();
         var key = new IdempotencyKey("env-probe", forceRescan ? $"force-{Guid.NewGuid():N}" : "cached");
         ProbeEnvCmd? cmd = null;
         cmd = new ProbeEnvCmd(

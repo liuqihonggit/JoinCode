@@ -84,7 +84,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | [`persistence_actor/`](implemented/adr/persistence_actor/) | 10 | Actor 邮箱、持久化管道、文件监控、CI 日志下钻 | 动持久化/消息/监控 | 0025 邮箱基类 · 0068 持久化管道 · 0074 监督树 · 0101 文件监控 · 0118 同步 Handle |
 | [`platform_transport/`](implemented/adr/platform_transport/) | 7 | 平台环境规则、传输回退、纵深防御、Sandbox | 动 Windows 环境/传输/Sandbox | 0033 回退链 · 0036 纵深防御 · 0084 Windows 规则 · 0161 Sandbox 真值 |
 | [`script_path_validation/`](implemented/adr/script_path_validation/) | 5 | 路径归一化、Shell 超时、错误自愈 | 动路径/Shell 执行 | 0061 超时捕获 · 0095 PathNormalizer · 0096 失败重试 |
-| [`security_concurrency/`](implemented/adr/security_concurrency/) | 15 | 锁、并发、权限、危险分级、fire-and-forget、fail-closed | 动锁/权限/并发/安全边界 | 0047 危险分级 · 0052 AsyncLock · 0155 fire-and-forget · 0168 CLI 鉴权 · 0171 执行票据 · 0196 安全 fail-closed |
+| [`security_concurrency/`](implemented/adr/security_concurrency/) | 16 | 锁、并发、权限、危险分级、fire-and-forget、fail-closed、TCS 续体 | 动锁/权限/并发/安全边界/异步信号 | 0047 危险分级 · 0052 AsyncLock · 0155 fire-and-forget · 0168 CLI 鉴权 · 0171 执行票据 · 0196 安全 fail-closed · 0197 TCS 续体 |
 | [`state_machine_serialization/`](implemented/adr/state_machine_serialization/) | 10 | 状态机、JSON 序列化、DI 模式（0046 已废）、配置 YAML 化、错误码 | 写状态机/序列化/配置/错误码 | 0040 FSM · 0042 RelaxedJson · 0045 ConfigureAwait · 0133 JSON DTO · 0176 配置 YAML |
 
 ---
@@ -93,7 +93,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 | 我要做… | 先读（主题/编号） |
 |---------|------------------|
-| 写 C# 异步 / Dispose / 后台任务 | data_core_selection/0093、0112；state_machine_serialization/0045；security_concurrency/0155 |
+| 写 C# 异步 / Dispose / 后台任务 | data_core_selection/0093、0112；state_machine_serialization/0045；security_concurrency/0155、0197 |
 | 写 JSON 序列化 / DTO | state_machine_serialization/0042、0133 |
 | 新增/修改服务装配、配置模型 | component_strategy/0179、0180、0181、0182、0183、0184；state_machine_serialization/0176 |
 | 新增工具 / MCP 工具 | component_strategy/0014、0135；platform_transport/0035；cli_jcc/0157 |

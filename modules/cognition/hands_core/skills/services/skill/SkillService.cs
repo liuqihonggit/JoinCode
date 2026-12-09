@@ -186,7 +186,7 @@ public sealed partial class SkillService : ServiceEntity, ISkillService, IDispos
     /// <returns>重载成功返回 true，否则返回 false</returns>
     public async Task<bool> ReloadAsync(string? skillName, ExecutionContext ctx, CancellationToken cancellationToken = default) {
         var key = new IdempotencyKey("skill-reload", Guid.NewGuid().ToString());
-        var tcs = new TaskCompletionSource<bool>();
+        var tcs = TcsFactory.Create<bool>();
         ReloadCmd? cmd = null;
         cmd = new ReloadCmd(skillName, ctx, key, tcs.SetResult, tcs.SetException,
             ActorBase<ReloadCmd, Unit>.CreateBackpressureHandler(() => { if (cmd is not null) _actor.TrySend(cmd); }));

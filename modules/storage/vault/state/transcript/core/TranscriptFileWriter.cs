@@ -55,7 +55,7 @@ internal sealed class TranscriptFileWriter : IAsyncDisposable {
     public async Task AppendEntryAsync(string filePath, TranscriptEntry entry, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(entry);
 
-        var reply = new TaskCompletionSource<Unit>();
+        var reply = TcsFactory.Create<Unit>();
         _actor.Tell(new AppendEntryCmd(filePath, entry, reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -82,7 +82,7 @@ internal sealed class TranscriptFileWriter : IAsyncDisposable {
 
         _logger?.LogDebug("AppendEntriesAsync: filePath={FilePath}, count={Count}", filePath, entries.Count);
 
-        var reply = new TaskCompletionSource<Unit>();
+        var reply = TcsFactory.Create<Unit>();
         _actor.Tell(new AppendEntriesCmd(filePath, entries, reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }

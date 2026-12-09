@@ -52,7 +52,7 @@ public sealed partial class SkillDiscoveryService : FileWatcherActorBase, ISkill
     /// <returns>已发现的技能列表</returns>
     public async Task<IReadOnlyList<DiscoveredSkill>> DiscoverAsync(CancellationToken cancellationToken = default) {
         var key = new IdempotencyKey("discover", Guid.NewGuid().ToString());
-        var tcs = new TaskCompletionSource<IReadOnlyList<DiscoveredSkill>>();
+        var tcs = TcsFactory.Create<IReadOnlyList<DiscoveredSkill>>();
         DiscoverCmd? cmd = null;
         cmd = new DiscoverCmd(key, tcs.SetResult, tcs.SetException,
             ActorBase<DiscoverCmd, Unit>.CreateBackpressureHandler(() => { if (cmd is not null) _discoverActor.TrySend(cmd); }));

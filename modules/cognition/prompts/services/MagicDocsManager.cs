@@ -50,7 +50,7 @@ public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener,
         var detection = MagicDocDetector.Detect(e.Content);
         if (detection is null) return;
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         if (!_actor.TrySend(new OnFileReadCmd(e.FilePath, detection, reply))) {
             _logger?.LogWarning("MagicDocsManager.OnFileRead Actor 已释放，跳过注册: {FilePath}", e.FilePath);
         }
@@ -62,7 +62,7 @@ public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener,
     public async Task OnPostSamplingAsync(PostSamplingContext context) {
         if (context.QuerySource != "repl_main_thread") return;
 
-        var reply = new TaskCompletionSource<IReadOnlyList<MagicDocEntry>>();
+        var reply = TcsFactory.Create<IReadOnlyList<MagicDocEntry>>();
         _actor.Tell(new PostSamplingCmd(reply));
         var docsToUpdate = await _actor.AskReplyAsync(reply, context.CancellationToken).ConfigureAwait(false);
 
@@ -113,7 +113,7 @@ public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener,
     }
 
     private async Task RemoveTrackedDocAsync(string filePath) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new RemoveTrackedCmd(filePath, reply));
         await _actor.AskReplyAsync(reply).ConfigureAwait(false);
     }
@@ -124,7 +124,7 @@ public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener,
     /// <param name="ct">取消令牌</param>
     /// <returns>追踪的 Magic Doc 数量</returns>
     public async Task<int> GetTrackedCountAsync(CancellationToken ct = default) {
-        var reply = new TaskCompletionSource<int>();
+        var reply = TcsFactory.Create<int>();
         if (!_actor.TrySend(new GetTrackedCountCmd(reply))) {
             _logger?.LogWarning("MagicDocsManager.TrackedCount Actor 已释放，返回 0");
             return 0;
@@ -141,7 +141,7 @@ public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener,
     /// 清除所有追踪的 Magic Doc
     /// </summary>
     public void Clear() {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         if (!_actor.TrySend(new ClearCmd(reply))) {
             _logger?.LogWarning("MagicDocsManager.Clear Actor 已释放，跳过清除");
         }

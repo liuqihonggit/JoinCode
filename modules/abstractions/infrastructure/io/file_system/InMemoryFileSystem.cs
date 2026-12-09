@@ -225,7 +225,7 @@ public sealed class InMemoryFileSystem : IFileSystem, IAsyncDisposable {
 
     /// <inheritdoc />
     public async Task<T> EditFileAsync<T>(string path, Func<byte[], CancellationToken, Task<EditFileTransformResult<T>>> transform, CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<object?>();
+        var reply = TcsFactory.Create<object?>();
         Func<byte[], CancellationToken, Task<EditFileTransformResult<object?>>> wrapped = async (bytes, ct) => {
             var (newContent, result) = await transform(bytes, ct).ConfigureAwait(false);
             return new EditFileTransformResult<object?>(newContent, (object?)result);

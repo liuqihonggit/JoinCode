@@ -366,7 +366,7 @@ public sealed partial class PlanModeManager {
     public async Task<List<PlanState>> GetPlanHistoryAsync(
         int limit = 10,
         CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<List<PlanState>>();
+        var reply = TcsFactory.Create<List<PlanState>>();
         _actor.Tell(new GetPlanHistoryCmd(limit, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }

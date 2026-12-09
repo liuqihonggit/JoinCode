@@ -166,7 +166,7 @@ public sealed partial class McpChannelNotificationHandler {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>权限响应；超时或取消时返回 null</returns>
     public async Task<ChannelPermissionResponse?> WaitForPermissionResponseAsync(string requestId, TimeSpan timeout, CancellationToken cancellationToken = default) {
-        var tcs = new TaskCompletionSource<ChannelPermissionResponse>();
+        var tcs = TcsFactory.Create<ChannelPermissionResponse>();
         while (true) {
             var current = _pendingRequests;
             var updated = current.SetItem(requestId, tcs);

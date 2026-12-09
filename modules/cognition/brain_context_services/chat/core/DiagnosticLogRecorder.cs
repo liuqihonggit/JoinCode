@@ -218,7 +218,7 @@ internal sealed class DiagnosticEntryWriter : IAsyncDisposable {
         };
         var line = JsonSerializer.Serialize(dto, ChatServiceJsonContext.Default.DiagnosticLogEntryDto);
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new WriteEntryCmd(line, reply));
         await _actor.AskReplyAsync(reply, ct).ConfigureAwait(false);
     }

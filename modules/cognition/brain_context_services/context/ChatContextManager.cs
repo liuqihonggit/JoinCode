@@ -134,7 +134,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 从持久化存储加载聊天上下文，恢复系统提示词和对话历史
     /// </summary>
     public async Task LoadContextAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new LoadContextCmd(reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -145,7 +145,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     public async Task AddUserMessageAsync(string content, MessageOriginKind? originKind = null, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new AddUserMessageCmd(content, originKind, reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -156,7 +156,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     public async Task AddCompactSummaryMessageAsync(string content, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new AddCompactSummaryCmd(content, reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -167,7 +167,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     public async Task AddAssistantMessageAsync(string content, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new AddAssistantMessageCmd(content, reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -176,7 +176,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 添加助手工具调用消息（含元数据）到对话日志
     /// </summary>
     public async Task AddAssistantToolCallMessageAsync(string? content, IReadOnlyDictionary<string, JsonElement> metadata, CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new AddAssistantToolCallCmd(content, metadata, reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -185,7 +185,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 添加工具结果消息到对话日志
     /// </summary>
     public async Task AddToolResultMessageAsync(string content, IReadOnlyDictionary<string, JsonElement> metadata, CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new AddToolResultCmd(content, metadata, reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -194,7 +194,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 添加包含多模态内容的工具结果消息 — 对齐 TS BashTool image output
     /// </summary>
     public async Task AddToolResultMessageAsync(string content, IReadOnlyDictionary<string, JsonElement> metadata, IReadOnlyList<ToolContent>? contentBlocks, CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new AddToolResultWithBlocksCmd(content, metadata, contentBlocks, reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -205,7 +205,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     public async Task AddSystemMessageAsync(string content, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new AddSystemMessageCmd(content, reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -216,7 +216,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     public async Task AddDynamicSystemMessageAsync(string content, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new AddDynamicSystemMessageCmd(content, reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -225,7 +225,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 清空所有动态系统消息
     /// </summary>
     public async Task ClearDynamicSystemMessagesAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new ClearDynamicSystemMessagesCmd(reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -234,7 +234,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 清空所有对话消息和动态系统消息，保留静态系统提示词
     /// </summary>
     public async Task ClearMessagesAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new ClearMessagesCmd(reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -245,7 +245,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     public async Task UpdateSystemPromptAsync(string systemPrompt, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(systemPrompt);
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new UpdateSystemPromptCmd(systemPrompt, reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -254,7 +254,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 获取组装后的完整消息列表（静态系统提示词 + 动态系统消息 + 对话日志）
     /// </summary>
     public async Task<MessageList> GetMessageListAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<MessageList>();
+        var reply = TcsFactory.Create<MessageList>();
         _actor.Tell(new GetMessageListCmd(reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -263,7 +263,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 将当前聊天上下文持久化保存，包括系统提示词、对话历史和会话统计
     /// </summary>
     public async Task SaveContextAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new SaveContextCmd(reply, ResolveSessionId()));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -294,7 +294,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 根据折叠决策执行上下文折叠操作（普通/激进/摘要退出）
     /// </summary>
     public async Task<ContextFoldResult> FoldIfNeededAsync(ContextFoldDecision decision, string? agentId = null, CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<ContextFoldResult>();
+        var reply = TcsFactory.Create<ContextFoldResult>();
         _actor.Tell(new FoldIfNeededCmd(decision, agentId, reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -308,7 +308,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 撤回最后一轮对话（SP-3 安全点）。尾部变更，前缀缓存仍命中。
     /// </summary>
     public async Task<RewindResult> RewindLastTurnAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<RewindResult>();
+        var reply = TcsFactory.Create<RewindResult>();
         _actor.Tell(new RewindLastTurnCmd(reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -318,7 +318,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 缓存失效是预期行为，下一轮重新积累。
     /// </summary>
     public async Task<RewindResult> RewindToMessageIndexAsync(int messageIndex, CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<RewindResult>();
+        var reply = TcsFactory.Create<RewindResult>();
         _actor.Tell(new RewindToMessageIndexCmd(messageIndex, reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -327,7 +327,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 清空全部对话历史（SP-0 安全点）。前缀保留，历史清空。
     /// </summary>
     public async Task<RewindResult> RewindToStartAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<RewindResult>();
+        var reply = TcsFactory.Create<RewindResult>();
         _actor.Tell(new RewindToStartCmd(reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -338,7 +338,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     public async Task UpdateToolSpecsAsync(IReadOnlyList<ToolSpec> toolSpecs, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(toolSpecs);
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new UpdateToolSpecsCmd(toolSpecs, reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -347,7 +347,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 记录当前提示词前缀状态快照，用于后续缓存失效检测
     /// </summary>
     public async Task<PromptStateSnapshot> RecordPromptStateAsync(string? agentId = null, CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource<PromptStateSnapshot>();
+        var reply = TcsFactory.Create<PromptStateSnapshot>();
         _actor.Tell(new RecordPromptStateCmd(agentId, reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -359,7 +359,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(usage);
 
-        var reply = new TaskCompletionSource<CacheBreakResult>();
+        var reply = TcsFactory.Create<CacheBreakResult>();
         _actor.Tell(new CheckCacheBreakCmd(snapshot, usage, agentId, reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
@@ -382,7 +382,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// 从对话历史中提取已发现的工具名称并同步到已发现工具集合
     /// </summary>
     public async Task SyncDiscoveredToolsFromHistoryAsync(CancellationToken cancellationToken = default) {
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new SyncDiscoveredToolsFromHistoryCmd(reply));
         await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }

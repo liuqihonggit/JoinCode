@@ -98,7 +98,7 @@ public sealed partial class DynamicKeywordConfigService : ServiceEntity, IDynami
 
     private async Task ReloadOnFileChangeAsync() {
         var key = new IdempotencyKey("reload-config", Guid.NewGuid().ToString());
-        var tcs = new TaskCompletionSource<Unit>();
+        var tcs = TcsFactory.Create<Unit>();
         ReloadConfigCmd? cmd = null;
         cmd = new ReloadConfigCmd(key, tcs.SetResult, tcs.SetException,
             ActorBase<ReloadConfigCmd, Unit>.CreateBackpressureHandler(() => { if (cmd is not null) _actor.TrySend(cmd); }));

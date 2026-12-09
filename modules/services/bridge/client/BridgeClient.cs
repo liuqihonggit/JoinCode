@@ -213,7 +213,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
             _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             _timeoutCts = new CancellationTokenSource(timeout);
             _linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, _timeoutCts.Token);
-            _tcs = new TaskCompletionSource<BridgeMessage?>();
+            _tcs = TcsFactory.Create<BridgeMessage?>();
             _onMessageReceived = (_, e) => {
                 if (e.Response is ControlResponse controlResponse && controlResponse.RequestId == requestId)
                     _tcs.TrySetResult(e.Response);

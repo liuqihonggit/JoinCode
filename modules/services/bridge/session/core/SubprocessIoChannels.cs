@@ -76,7 +76,7 @@ internal sealed class SubprocessIoChannels : IAsyncDisposable {
             return;
         }
 
-        var reply = new TaskCompletionSource();
+        var reply = TcsFactory.Create();
         _actor.Tell(new WriteStdinCmd(data, reply));
         await _actor.AskReplyAsync(reply, ct).ConfigureAwait(false);
     }

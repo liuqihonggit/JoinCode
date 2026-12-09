@@ -46,7 +46,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
             return _cachedDefinitions;
 
         var key = new IdempotencyKey("get-definitions", Guid.NewGuid().ToString());
-        var tcs = new TaskCompletionSource<List<JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition>>();
+        var tcs = TcsFactory.Create<List<JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition>>();
         GetDefinitionsCmd? cmd = null;
         cmd = new GetDefinitionsCmd(workingDirectory, key, tcs.SetResult, tcs.SetException,
             ActorBase<GetDefinitionsCmd, Unit>.CreateBackpressureHandler(() => { if (cmd is not null) _actor.TrySend(cmd); }));

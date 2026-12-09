@@ -4,7 +4,7 @@
 - 日期：2026-12-08
 - 决策者：项目负责人（AGENTS.md 现行规则"测试：只守关键点（取代原 TDD 铁律）"的 ADR 化）
 - 取代：[0006 双层 TDD](../../../archived/adr/architecture/0006-tdd-double-layer.md)
-- 关联：[0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)（真机验收）、[0185](../engineering_ci_test/0185-defense-in-depth-acceptance-method.md)（纵深防御验收）、[0186](../engineering_ci_test/0186-dev-loop-startup-budget.md)（启动预算）
+- 关联：[0080](../engineering_ci_test/0080-manual-exe-testing-guide.md)（真机验收）、[0185](../engineering_ci_test/0185-defense-in-depth-acceptance-method.md)（纵深防御验收）、[0186](../engineering_ci_test/0186-dev-loop-startup-budget.md)（启动预算）、[0199](../architecture/0199-design-philosophy-ai-friendly-parts-yaml-jit-debug-real-machine-first.md)（设计理念 D3：真机优先验证，TDD 后置）
 
 ## 1. 背景
 

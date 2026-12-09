@@ -66,6 +66,26 @@ parts:
   - id: service/ChatCommandRegistry
     factory: JoinCode.App.Modules.EngineParts.CreateChatCommandRegistry
   # Goal 场景子集 — ClockModule 调 AddJoinCodeEngineScenarioServices("goal") 取用（ADR 0180 §6）
+  # IGoalLifecycleMiddleware ×6 — 原 [Register] 随 YAML 迁移丢失（见 docs/implemented/fix/FIX005），
+  # 缺失时 ShouldStartEngineLoop 永远为 false：/goal 显示"运行中"但引擎循环不启动（轮数/Token 恒 0）。
+  - id: service/IGoalLifecycleMiddleware
+    type: Core.Goal.GoalStateValidationMiddleware
+    scenarios: [goal]
+  - id: service/IGoalLifecycleMiddleware
+    type: Core.Goal.GoalEngineControlMiddleware
+    scenarios: [goal]
+  - id: service/IGoalLifecycleMiddleware
+    type: Core.Goal.GoalHeartbeatControlMiddleware
+    scenarios: [goal]
+  - id: service/IGoalLifecycleMiddleware
+    type: Core.Goal.GoalPermissionModeMiddleware
+    scenarios: [goal]
+  - id: service/IGoalLifecycleMiddleware
+    type: Core.Goal.GoalStateTransitionMiddleware
+    scenarios: [goal]
+  - id: service/IGoalLifecycleMiddleware
+    type: Core.Goal.GoalCompletionSignalMiddleware
+    scenarios: [goal]
   - id: service/IGoalEvaluator
     type: Core.Goal.GoalEvaluator
     scenarios: [goal]

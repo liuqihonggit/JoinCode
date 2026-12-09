@@ -9,6 +9,12 @@ public sealed partial class GoalEngine {
 
             _deps.Logger?.LogInformation("[GoalEngine] 使用 Graph 引擎执行: {GraphName}", _run.GoalGraph.Name);
             _run.State = await _run.GraphEngine.ExecuteAsync(_run.GoalGraph, _run.State, _run.ChatHistory, ct).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            throw;
+        } catch (Exception ex) {
+            // 循环任务无人 await：异常必须在此显式记录，否则 /goal 会以"运行中、轮数 0"静默悬挂（FIX005）。
+            _deps.Logger?.LogError(ex, "[GoalEngine] 引擎循环异常退出: {Message}", ex.Message);
+            throw;
         } finally {
             _run.CompletionTcs?.TrySetResult();
         }

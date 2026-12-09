@@ -116,8 +116,9 @@ MockServer /__control__/requests：agent + reviewer 各 1 个 LLM 请求
   （实测 3.5s 内 EXIT 0，非悬挂）。挂点位于「比 GoalEngine 更晚创建的单例」的 dispose，
   与 goal 运行期解析的服务相关；`GoalEngine.DisposeAsync` 各阶段本身毫秒级完成。
   后续排查可从 goal spawn 期间首次解析的 MCP/插件相关单例 dispose 入手（dotnet-dump 抓栈）。
-- goal 会话内可见 `ActorAskDeadlockException: Actor PluginManager Ask 超时(10000ms)`
-  （dream / code-index 插件加载，普通会话不触发）—— 属插件子系统独立问题，不阻塞 goal 主链。
+- ~~goal 会话内可见 `ActorAskDeadlockException: Actor PluginManager Ask 超时(10000ms)`
+  （dream / code-index 插件加载）~~ —— 已由 [FIX006](FIX006-插件加载续体内联劫持插件管理器消费线程.md) 修复
+  （根因是 Reply 裸 TCS 续体内联劫持消费线程，普通会话同样触发，与 goal 无关）。
 
 ## 9. 给后续排查者的复现手册
 

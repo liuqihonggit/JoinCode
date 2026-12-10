@@ -138,40 +138,40 @@ public sealed class StatsCommand : ChatCommandBase {
     /// </summary>
     private async Task RenderOverviewAsync(AggregatedInsightData data, string scope) {
         var rangeLabel = scope switch {
-            "7d" => "Last 7 days",
-            "30d" => "Last 30 days",
-            "all" => "All time",
+            "7d" => "最近 7 天",
+            "30d" => "最近 30 天",
+            "all" => "全部时间",
             _ => scope
         };
 
         // 概览 Tab
         var overviewContent = new StringBuilder();
-        overviewContent.AppendLine($"{AnsiStyleEnumConstants.Bold}Stats — {rangeLabel}{AnsiStyleEnumConstants.Reset}");
+        overviewContent.AppendLine($"{AnsiStyleEnumConstants.Bold}统计 — {rangeLabel}{AnsiStyleEnumConstants.Reset}");
         overviewContent.AppendLine();
 
         if (data.DailyActivities.Count > 0) {
-            var heatmap = TerminalCharts.ActivityHeatmap(data.DailyActivities, title: "Activity Heatmap");
+            var heatmap = TerminalCharts.ActivityHeatmap(data.DailyActivities, title: "活跃热力图");
             overviewContent.AppendLine(heatmap);
             overviewContent.AppendLine();
         }
 
         if (!string.IsNullOrEmpty(data.FavoriteModel)) {
             overviewContent.Append(TerminalColors.Muted);
-            overviewContent.Append("  Favorite model: ");
+            overviewContent.Append("  常用模型: ");
             overviewContent.Append(AnsiStyleEnumConstants.Reset);
             overviewContent.AppendLine(data.FavoriteModel);
         }
 
         overviewContent.Append(TerminalColors.Muted);
-        overviewContent.Append("  Sessions: ");
+        overviewContent.Append("  会话数: ");
         overviewContent.Append(AnsiStyleEnumConstants.Reset);
         overviewContent.AppendLine(NumberFormatter.FormatCompact(data.TotalSessions));
 
         if (data.TotalDurationHours > 0) {
             overviewContent.Append(TerminalColors.Muted);
-            overviewContent.Append("  Total duration: ");
+            overviewContent.Append("  总时长: ");
             overviewContent.Append(AnsiStyleEnumConstants.Reset);
-            overviewContent.AppendLine($"{data.TotalDurationHours:F1}h");
+            overviewContent.AppendLine($"{data.TotalDurationHours:F1} 小时");
         }
 
         var rangeDays = scope switch {
@@ -181,33 +181,33 @@ public sealed class StatsCommand : ChatCommandBase {
         };
 
         overviewContent.Append(TerminalColors.Muted);
-        overviewContent.Append("  Active days: ");
+        overviewContent.Append("  活跃天数: ");
         overviewContent.Append(AnsiStyleEnumConstants.Reset);
         overviewContent.Append(data.DaysActive.ToString());
         overviewContent.AppendLine($"{TerminalColors.Muted}/{rangeDays}{AnsiStyleEnumConstants.Reset}");
 
         overviewContent.Append(TerminalColors.Muted);
-        overviewContent.Append("  Longest streak: ");
+        overviewContent.Append("  最长连续: ");
         overviewContent.Append(AnsiStyleEnumConstants.Reset);
         overviewContent.Append($"{AnsiStyleEnumConstants.Bold}{data.LongestStreak}{AnsiStyleEnumConstants.Reset}");
-        overviewContent.AppendLine(data.LongestStreak == 1 ? " day" : " days");
+        overviewContent.AppendLine(" 天");
 
         if (data.PeakActivityDay.HasValue) {
             overviewContent.Append(TerminalColors.Muted);
-            overviewContent.Append("  Most active day: ");
+            overviewContent.Append("  最活跃日: ");
             overviewContent.Append(AnsiStyleEnumConstants.Reset);
             overviewContent.AppendLine(data.PeakActivityDay.Value.ToString("MMM dd"));
         }
 
         overviewContent.Append(TerminalColors.Muted);
-        overviewContent.Append("  Current streak: ");
+        overviewContent.Append("  当前连续: ");
         overviewContent.Append(AnsiStyleEnumConstants.Reset);
         overviewContent.Append($"{AnsiStyleEnumConstants.Bold}{data.CurrentStreak}{AnsiStyleEnumConstants.Reset}");
-        overviewContent.AppendLine(data.CurrentStreak == 1 ? " day" : " days");
+        overviewContent.AppendLine(" 天");
 
         if (data.PeakActivityHour > 0) {
             overviewContent.Append(TerminalColors.Muted);
-            overviewContent.Append("  Peak activity hour: ");
+            overviewContent.Append("  高峰时段: ");
             overviewContent.Append(AnsiStyleEnumConstants.Reset);
             overviewContent.AppendLine($"{data.PeakActivityHour}:00");
         }
@@ -222,20 +222,20 @@ public sealed class StatsCommand : ChatCommandBase {
         var tokenContent = new StringBuilder();
         var totalTokens = data.TotalInputTokens + data.TotalOutputTokens;
         tokenContent.Append(TerminalColors.Muted);
-        tokenContent.Append("  Total: ");
+        tokenContent.Append("  总计: ");
         tokenContent.Append(AnsiStyleEnumConstants.Reset);
         tokenContent.AppendLine(NumberFormatter.FormatCompact(totalTokens));
         tokenContent.Append(TerminalColors.Muted);
-        tokenContent.Append("  Input: ");
+        tokenContent.Append("  输入: ");
         tokenContent.Append(AnsiStyleEnumConstants.Reset);
         tokenContent.AppendLine(NumberFormatter.FormatCompact(data.TotalInputTokens));
         tokenContent.Append(TerminalColors.Muted);
-        tokenContent.Append("  Output: ");
+        tokenContent.Append("  输出: ");
         tokenContent.Append(AnsiStyleEnumConstants.Reset);
         tokenContent.AppendLine(NumberFormatter.FormatCompact(data.TotalOutputTokens));
         if (data.TotalCostUsd > 0) {
             tokenContent.Append(TerminalColors.Muted);
-            tokenContent.Append("  Estimated cost: ");
+            tokenContent.Append("  估算费用: ");
             tokenContent.Append(AnsiStyleEnumConstants.Reset);
             tokenContent.AppendLine($"${data.TotalCostUsd:F4}");
         }
@@ -244,28 +244,28 @@ public sealed class StatsCommand : ChatCommandBase {
             tokenContent.AppendLine();
             tokenContent.AppendLine($"{AnsiStyleEnumConstants.Bold}Git{AnsiStyleEnumConstants.Reset}");
             tokenContent.Append(TerminalColors.Muted);
-            tokenContent.Append("  Commits: ");
+            tokenContent.Append("  提交: ");
             tokenContent.Append(AnsiStyleEnumConstants.Reset);
             tokenContent.AppendLine(data.GitCommits.ToString());
             tokenContent.Append(TerminalColors.Muted);
-            tokenContent.Append("  Pushes: ");
+            tokenContent.Append("  推送: ");
             tokenContent.Append(AnsiStyleEnumConstants.Reset);
             tokenContent.AppendLine(data.GitPushes.ToString());
         }
 
         if (data.TotalLinesAdded > 0 || data.TotalLinesRemoved > 0) {
             tokenContent.AppendLine();
-            tokenContent.AppendLine($"{AnsiStyleEnumConstants.Bold}Code Changes{AnsiStyleEnumConstants.Reset}");
+            tokenContent.AppendLine($"{AnsiStyleEnumConstants.Bold}代码变更{AnsiStyleEnumConstants.Reset}");
             tokenContent.Append(TerminalColors.Muted);
-            tokenContent.Append("  Lines added: ");
+            tokenContent.Append("  新增行: ");
             tokenContent.Append(AnsiStyleEnumConstants.Reset);
             tokenContent.AppendLine(NumberFormatter.FormatCompact(data.TotalLinesAdded));
             tokenContent.Append(TerminalColors.Muted);
-            tokenContent.Append("  Lines removed: ");
+            tokenContent.Append("  删除行: ");
             tokenContent.Append(AnsiStyleEnumConstants.Reset);
             tokenContent.AppendLine(NumberFormatter.FormatCompact(data.TotalLinesRemoved));
             tokenContent.Append(TerminalColors.Muted);
-            tokenContent.Append("  Files modified: ");
+            tokenContent.Append("  修改文件: ");
             tokenContent.Append(AnsiStyleEnumConstants.Reset);
             tokenContent.AppendLine(data.TotalFilesModified.ToString());
         }
@@ -278,7 +278,7 @@ public sealed class StatsCommand : ChatCommandBase {
             .ToList();
 
         if (topTools.Count > 0) {
-            toolsContent.AppendLine($"{AnsiStyleEnumConstants.Bold}Top Tools{AnsiStyleEnumConstants.Reset}");
+            toolsContent.AppendLine($"{AnsiStyleEnumConstants.Bold}工具 Top{AnsiStyleEnumConstants.Reset}");
             toolsContent.AppendLine();
             var maxToolCount = topTools.Max(kvp => kvp.Value);
             foreach (var (tool, count) in topTools) {

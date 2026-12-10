@@ -84,8 +84,8 @@ public sealed class ModelPicker {
         }
 
         sb.AppendLine();
-        sb.AppendLine($"  Effort: {effortLevel.ToValue()} | Fast mode: {(isFastModeActive ? "ON" : "OFF")}");
-        sb.AppendLine($"{TerminalColors.Muted}  ↑↓ 选择 | ←→ Effort | Enter 确认 | Esc 取消{AnsiStyleEnumConstants.Reset}");
+        sb.AppendLine($"  推理力度: {effortLevel.ToValue()} | 快速模式: {(isFastModeActive ? "开启" : "关闭")}");
+        sb.AppendLine($"{TerminalColors.Muted}  ↑↓ 选择 | ←→ 推理力度 | Enter 确认 | Esc 取消{AnsiStyleEnumConstants.Reset}");
 
         return sb.ToString();
     }

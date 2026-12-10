@@ -66,7 +66,7 @@ public sealed class ModelCommandTest {
         output.Should().Contain("1. Model A");
         output.Should().Contain("2. Model B");
         output.Should().Contain("当前模型: model-a");
-        output.Should().Contain("Effort: auto | Fast mode: OFF",
+        output.Should().Contain("推理力度: auto | 快速模式: 关闭",
             "非交互(测试环境)回退文本列表模式,显示 effort 与 fast mode 状态");
     }
 
@@ -82,7 +82,7 @@ public sealed class ModelCommandTest {
         output.Should().Contain("主模型: Model A");
         output.Should().Contain("快速模型: fast-model");
         output.Should().Contain("快速模式: 关闭");
-        output.Should().Contain("Effort 等级: auto");
+        output.Should().Contain("推理力度: auto");
         output.Should().Contain("可用模型数: 2");
     }
 

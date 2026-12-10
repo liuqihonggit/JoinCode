@@ -88,16 +88,16 @@ public class CostCommandFormatTests {
 
         var output = _costCommand.FormatTotalCost(stats);
 
-        output.Should().Contain("Total cost:");
+        output.Should().Contain("总费用:");
         output.Should().Contain("$0.1234");
-        output.Should().Contain("3m 20s");
-        output.Should().Contain("5m 45s");
-        output.Should().Contain("42 lines added");
-        output.Should().Contain("18 lines removed");
-        output.Should().Contain("Usage by model:");
+        output.Should().Contain("3分钟20秒");
+        output.Should().Contain("5分钟45秒");
+        output.Should().Contain("新增 42 行");
+        output.Should().Contain("删除 18 行");
+        output.Should().Contain("按模型用量:");
         output.Should().Contain("claude-3-5-sonnet");
-        output.Should().Contain("cache read");
-        output.Should().Contain("cache write");
+        output.Should().Contain("缓存读取");
+        output.Should().Contain("缓存写入");
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class CostCommandFormatTests {
 
         var output = _costCommand.FormatTotalCost(stats);
 
-        output.Should().Contain("costs may be inaccurate due to usage of unknown models");
+        output.Should().Contain("部分模型无定价，费用可能不准");
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class CostCommandFormatTests {
 
         var output = _costCommand.FormatTotalCost(stats);
 
-        output.Should().Contain("0 input, 0 output, 0 cache read, 0 cache write");
+        output.Should().Contain("输入 0, 输出 0, 缓存读取 0, 缓存写入 0");
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class CostCommandFormatTests {
 
         var output = _costCommand.FormatTotalCost(stats);
 
-        output.Should().Contain("1 line added");
-        output.Should().Contain("1 line removed");
+        output.Should().Contain("新增 1 行");
+        output.Should().Contain("删除 1 行");
     }
 }

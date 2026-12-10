@@ -66,7 +66,7 @@ public sealed class StatsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         tracker.Verify(t => t.GetTodayStatistics(), Times.Once, "空参默认 today 范围");
-        output.Should().Contain("Stats", "空统计(全零)应渲染统计面板而非空输出或崩溃");
+        output.Should().Contain("统计", "空统计(全零)应渲染统计面板而非空输出或崩溃");
         output.Should().NotContain("暂无统计数据", "接口契约非空且实现从不返回 null,不应出现 null 防御提示");
     }
 
@@ -181,7 +181,7 @@ public sealed class StatsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("正在扫描会话文件...");
-        output.Should().Contain("Stats — Last 7 days", "7d 范围应渲染跨会话概览标题");
+        output.Should().Contain("统计 — 最近 7 天", "7d 范围应渲染跨会话概览标题");
     }
 
     [Fact]

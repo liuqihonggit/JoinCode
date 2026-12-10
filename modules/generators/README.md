@@ -22,6 +22,7 @@
 | [Fsm.Generator](fsm_generator/Fsm.Generator.csproj) | 源码生成器 |
 | [Localization.Generator](localization_generator/Localization.Generator.csproj) | 源码生成器 |
 | [McpToolDispatch.Generator](mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj) | 源码生成器 |
+| [NodeFactory.Generator](node_factory_generator/NodeFactory.Generator.csproj) | 源码生成器 |
 | [ParamMetadata.Generator](param_metadata_generator/ParamMetadata.Generator.csproj) | 源码生成器 |
 | [PartCatalog.Generator](part_catalog_generator/PartCatalog.Generator.csproj) | 源码生成器（零件目录） |
 | [PromptSection.Generator](prompt_section_generator/PromptSection.Generator.csproj) | 源码生成器 |

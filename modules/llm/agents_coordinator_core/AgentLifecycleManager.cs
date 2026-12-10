@@ -81,19 +81,18 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
             customUniqueId = $"{parentSessionId}-sub-{counter:D2}";
         }
         var agent = _agentFactory.Create(
-            new AgentCreateContext {
-                Task = task,
-                Name = options?.DisplayName,
-                Role = options?.Role ?? AgentRole.Executor,
-                Variant = options?.Variant,
-                SystemPrompt = options?.SystemPrompt,
-                GoalId = options?.GoalId,
-                GraphNodeId = options?.GraphNodeId,
-                CustomUniqueId = customUniqueId,
-            },
+            task,
             options,
             _queryEngine,
-            _logger);
+            _logger,
+            name: options?.DisplayName,
+            role: options?.Role ?? AgentRole.Executor,
+            variant: options?.Variant,
+            systemPrompt: options?.SystemPrompt,
+
+            goalId: options?.GoalId,
+            graphNodeId: options?.GraphNodeId,
+            customUniqueId: customUniqueId);
         var agentId = agent.ObjectId.UniqueId;
 
         AddEntry(agentId, agent);

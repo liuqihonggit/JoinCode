@@ -1,9 +1,8 @@
-namespace JoinCode.Abstractions.Interfaces;
+namespace Core.Agents.Coordinator;
 
 /// <summary>
-/// Agent 创建上下文 — 把 16 个平铺构造参数中的身份/任务描述字段收敛为单一对象。
+/// AgentBase 创建上下文 — 把 16 个平铺构造参数中的身份/任务描述字段收敛为单一对象。
 /// <para>运行时依赖（options/queryEngine/logger/clock/contextManager）仍作为构造参数单独传入。</para>
-/// <para>放在 Abstractions.Interfaces 层，使 IAgentFactory 契约可直接消费，避免接口层反依赖 llm。</para>
 /// </summary>
 public sealed record AgentCreateContext {
     /// <summary>任务描述。</summary>

@@ -163,11 +163,14 @@ public sealed partial class GoalEngine {
         }
 
         var mainAgent = agentFactory.Create(
-            new AgentCreateContext { Task = objective, Name = "mainAgent", Role = AgentRole.Coordinator, GoalId = goalId },
-            new SubAgentOptions { DisplayName = "mainAgent", Role = AgentRole.Coordinator },
-            queryEngine,
-            _deps.Logger,
-            clock: _deps.Clock);
+            task: objective,
+            options: new SubAgentOptions { DisplayName = "mainAgent", Role = AgentRole.Coordinator },
+            queryEngine: queryEngine,
+            logger: _deps.Logger,
+            clock: _deps.Clock,
+            name: "mainAgent",
+            role: AgentRole.Coordinator,
+            goalId: goalId);
 
         // 队长(main agent)侧延迟邮件注入 — 与 ForkSpawnMiddleware 给 fork 注入对齐
         // main agent 不走 ForkSpawnMiddleware, 需在此显式注入; Agent 空闲时立即读取邮件

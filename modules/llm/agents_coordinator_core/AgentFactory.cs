@@ -11,12 +11,23 @@ public sealed class AgentFactory : IAgentFactory {
     /// 工具集通过 SubAgentOptions.Tools 过滤
     /// </summary>
     public IAgent Create(
-        AgentCreateContext context,
+        string task,
         SubAgentOptions? options,
         IQueryEngine queryEngine,
         ILogger? logger,
         IClockService? clock = null,
-        IChatContextManager? contextManager = null) {
-        return new AgentBase(context, options: options, queryEngine: queryEngine, logger: logger, clock: clock, contextManager: contextManager);
+        string? name = null,
+        AgentRole role = AgentRole.Executor,
+        ExecutorVariant? variant = null,
+        ObjectId? parentObjectId = default,
+        string? systemPrompt = null,
+        string? instruction = null,
+
+        string? goalId = null,
+        string? graphNodeId = null,
+        ObjectId sessionId = default,
+        IChatContextManager? contextManager = null,
+        string? customUniqueId = null) {
+        return new AgentBase(new AgentCreateContext { Task = task, Name = name, Role = role, Variant = variant, ParentObjectId = parentObjectId, SystemPrompt = systemPrompt, Instruction = instruction, GoalId = goalId, GraphNodeId = graphNodeId, SessionId = sessionId, CustomUniqueId = customUniqueId }, options: options, queryEngine: queryEngine, logger: logger, clock: clock, contextManager: contextManager);
     }
 }

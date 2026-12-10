@@ -8,10 +8,21 @@ public interface IAgentFactory {
     /// 创建 Agent 实例
     /// </summary>
     IAgent Create(
-        AgentCreateContext context,
+        string task,
         SubAgentOptions? options,
         IQueryEngine queryEngine,
         ILogger? logger,
         IClockService? clock = null,
-        IChatContextManager? contextManager = null);
+        string? name = null,
+        AgentRole role = AgentRole.Executor,
+        ExecutorVariant? variant = null,
+        ObjectId? parentObjectId = default,
+        string? systemPrompt = null,
+        string? instruction = null,
+
+        string? goalId = null,
+        string? graphNodeId = null,
+        ObjectId sessionId = default,
+        IChatContextManager? contextManager = null,
+        string? customUniqueId = null);
 }

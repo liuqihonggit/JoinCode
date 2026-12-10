@@ -434,3 +434,18 @@
 
 > FileEditor 提取时同步迁移弯引号常量与 DesanitizationMap 字段，并为 test/ 直接调用的 10 个方法补单行委派（先扫全仓 test/）。
 > Infra/Resilience/Hands.Core/Bridge/Brain.Query/JoinCode 全部 0 错误；Infra.IO 338 + Bridge 639 通过；真机 jcc 正常。
+
+### 批次二十六执行记录（2026-12-09，4 项：1 长类型提取 + 3 多类型拆分）
+
+| 类型 | 行数变化 | 提取类 | 验收 |
+|---|---|---|---|
+| InstallGitHubAppCommand | 730→633 | GitHubAppUiHelpers（7 个无状态纯静态辅助方法） | InstallGitHubApp 20 通过 |
+
+| 文件（类型数） | 目录文件数 | 验收 |
+|---|---|---|
+| ContextManagementConfig.cs（7） | 24→30 | Abstractions.Interfaces 0 错误 |
+| LspServerInstance.cs（7） | 21→27 | Eyes 0 错误 / 78 通过 |
+| GoalHeartbeat.cs（7） | 11→17 | Clock 0 错误 / 530 通过 |
+
+> 本轮发现 8+ 类型的多类型文件已基本拆完（剩余均为序列化上下文不可拆），后续主战场转为长类型逐个提取。
+> Abstractions.Interfaces/Eyes/Clock/Slash/JoinCode 全部 0 错误；Clock 530 + Eyes 78 + InstallGitHubApp 20 通过；真机正常。

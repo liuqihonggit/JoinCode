@@ -167,18 +167,18 @@ public sealed class SessionPickerDialog : IScrollItem
         }
 
         var row = frame.Y + 1;
-        MessageRenderer.RenderPermissionBorder(screen, RowFrame(frame, row++), theme);
-        MessageRenderer.RenderModelTitle(screen, RowFrame(frame, row++), theme, _title);
-        RenderQueryRow(screen, RowFrame(frame, row++));
+        MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
+        MessageRenderer.RenderModelTitle(screen, DialogLayout.RowFrame(frame, row++), theme, _title);
+        RenderQueryRow(screen, DialogLayout.RowFrame(frame, row++));
         row++;
         row = RenderListRows(screen, frame, row, theme);
         if (HiddenCount > 0)
         {
-            RenderOverflowRow(screen, RowFrame(frame, row++));
+            RenderOverflowRow(screen, DialogLayout.RowFrame(frame, row++));
         }
 
         row++;
-        MessageRenderer.RenderModelShortcuts(screen, RowFrame(frame, row), theme, FooterText);
+        MessageRenderer.RenderModelShortcuts(screen, DialogLayout.RowFrame(frame, row), theme, FooterText);
     }
 
     /// <summary>列表区行数（空态 1 行提示占位；有项按每项 <see cref="RowsPerItem"/> 行）。</summary>
@@ -235,7 +235,7 @@ public sealed class SessionPickerDialog : IScrollItem
         for (var i = 0; i < VisibleCount; i++)
         {
             var index = WindowStart + i;
-            RenderItemRow(screen, RowFrame(frame, row), theme, _filtered[index], index == _selectedIndex);
+            RenderItemRow(screen, DialogLayout.RowFrame(frame, row), theme, _filtered[index], index == _selectedIndex);
             row += RowsPerItem;
         }
 
@@ -364,5 +364,4 @@ public sealed class SessionPickerDialog : IScrollItem
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

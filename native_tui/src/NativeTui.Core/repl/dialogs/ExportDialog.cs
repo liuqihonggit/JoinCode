@@ -76,13 +76,13 @@ public sealed class ExportDialog : IScrollItem
         }
 
         var row = frame.Y + 1;
-        MessageRenderer.RenderPermissionBorder(screen, RowFrame(frame, row++), theme);
-        MessageRenderer.RenderModelTitle(screen, RowFrame(frame, row++), theme, TitleText);
-        MessageRenderer.RenderModelSubtitle(screen, RowFrame(frame, row++), theme, SubtitleText);
+        MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
+        MessageRenderer.RenderModelTitle(screen, DialogLayout.RowFrame(frame, row++), theme, TitleText);
+        MessageRenderer.RenderModelSubtitle(screen, DialogLayout.RowFrame(frame, row++), theme, SubtitleText);
         row++;
         row = RenderOptions(screen, frame, theme, row);
         row++;
-        MessageRenderer.RenderModelShortcuts(screen, RowFrame(frame, row), theme, ShortcutsText);
+        MessageRenderer.RenderModelShortcuts(screen, DialogLayout.RowFrame(frame, row), theme, ShortcutsText);
     }
 
     /// <summary>键位路由 — ↑↓ 焦点环绕 / 1-2 数字直选一步确认 / Enter 确认 / Esc 取消；
@@ -114,7 +114,7 @@ public sealed class ExportDialog : IScrollItem
     {
         for (var i = 0; i < OptionCount; i++)
         {
-            MessageRenderer.RenderPermissionOption(screen, RowFrame(frame, row++), theme, i, Labels[i], i == SelectedIndex);
+            MessageRenderer.RenderPermissionOption(screen, DialogLayout.RowFrame(frame, row++), theme, i, Labels[i], i == SelectedIndex);
         }
 
         return row;
@@ -152,5 +152,4 @@ public sealed class ExportDialog : IScrollItem
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

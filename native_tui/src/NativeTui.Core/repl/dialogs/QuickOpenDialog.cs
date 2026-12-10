@@ -148,18 +148,18 @@ public sealed class QuickOpenDialog : IScrollItem
         }
 
         var row = frame.Y + 1;
-        MessageRenderer.RenderPermissionBorder(screen, RowFrame(frame, row++), theme);
-        MessageRenderer.RenderModelTitle(screen, RowFrame(frame, row++), theme, TitleText);
-        RenderQueryRow(screen, RowFrame(frame, row++));
+        MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
+        MessageRenderer.RenderModelTitle(screen, DialogLayout.RowFrame(frame, row++), theme, TitleText);
+        RenderQueryRow(screen, DialogLayout.RowFrame(frame, row++));
         row++;
         row = RenderListRows(screen, frame, row, theme);
         if (HiddenCount > 0)
         {
-            RenderOverflowRow(screen, RowFrame(frame, row++));
+            RenderOverflowRow(screen, DialogLayout.RowFrame(frame, row++));
         }
 
         row++;
-        MessageRenderer.RenderModelShortcuts(screen, RowFrame(frame, row), theme, FooterText);
+        MessageRenderer.RenderModelShortcuts(screen, DialogLayout.RowFrame(frame, row), theme, FooterText);
     }
 
     /// <summary>列表区行数（MeasureHeight/Render 一致性锚点 — 空态 1 行提示占位）。</summary>
@@ -282,7 +282,7 @@ public sealed class QuickOpenDialog : IScrollItem
         for (var i = 0; i < VisibleCount; i++)
         {
             var index = WindowStart + i;
-            RenderResultRow(screen, RowFrame(frame, row++), theme, _results[index], index == _selectedIndex);
+            RenderResultRow(screen, DialogLayout.RowFrame(frame, row++), theme, _results[index], index == _selectedIndex);
         }
 
         return row;
@@ -339,5 +339,4 @@ public sealed class QuickOpenDialog : IScrollItem
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

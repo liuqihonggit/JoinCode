@@ -457,7 +457,10 @@ Key points:
 
 ```powershell
 # Full repo build (cross-domain contract changes must use this, not a single csproj)
+# Default = Fast: one temporary solution + parallel MSBuild, no generated-file dump (warm ~20s)
 pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1
+# Pre-commit / release: all analyzers + generated files dumped to obj for inspection
+pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Full
 
 # Single component test (fast loop, verified)
 dotnet test test/unit/host.tests/Host.Tests.csproj --filter "FullyQualifiedName~SdkModelSwitchApplier"

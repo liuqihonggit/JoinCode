@@ -24,12 +24,16 @@ public sealed class HelpCommand : ChatCommandBase {
 
         var tabs = categories.Select(c => c.Category.ToValue()).ToArray();
 
+        // 使用列宽按显示宽度（CJK 占 2 列）全局对齐；超长用法（如 /session [...]）独占一列后单空格接描述
+        var maxUsageWidth = commands.Count == 0 ? 0 : commands.Max(c => DisplayWidth(c.Usage ?? string.Empty));
+        var usageColumnWidth = Math.Min(Math.Max(24, maxUsageWidth + 2), 44);
+
         var panel = new TabPanel(tabs, tabIndex => {
             var cat = categories[tabIndex];
             var sb = new StringBuilder();
             // 标签页名由 TabPanel 统一渲染，内容不再重复分类表头（无交互宿主拍平输出时会出现双表头）
             foreach (var cmd in cat.Commands) {
-                sb.AppendLine($"  {cmd.Usage,-24} {cmd.Description}");
+                sb.AppendLine($"  {PadToDisplayWidth(cmd.Usage ?? string.Empty, usageColumnWidth)}{cmd.Description}");
             }
             return sb.ToString();
         });
@@ -37,6 +41,33 @@ public sealed class HelpCommand : ChatCommandBase {
         return panel.ShowAsync(context.CancellationToken)
             .ContinueWith(_ => ChatCommandResult.Continue(), TaskContinuationOptions.ExecuteSynchronously);
     }
+
+    /// <summary>按显示宽度右侧补空格 — C# PadRight 按字符数计宽，中文宽字符会错位。</summary>
+    private static string PadToDisplayWidth(string text, int targetWidth) {
+        var padding = targetWidth - DisplayWidth(text);
+        return padding > 0 ? text + new string(' ', padding) : text + " ";
+    }
+
+    private static int DisplayWidth(string text) {
+        var width = 0;
+        foreach (var ch in text) {
+            width += CharWidth(ch);
+        }
+
+        return width;
+    }
+
+    private static int CharWidth(char ch) =>
+        ch >= 0x1100 && (ch <= 0x115F
+            || ch >= 0x2E80 && ch <= 0xA4CF
+            || ch >= 0xAC00 && ch <= 0xD7A3
+            || ch >= 0xF900 && ch <= 0xFAFF
+            || ch >= 0xFE30 && ch <= 0xFE4F
+            || ch >= 0xFF00 && ch <= 0xFF60
+            || ch >= 0xFFE0 && ch <= 0xFFE6
+            || ch >= 0x4E00 && ch <= 0x9FFF
+            || ch >= 0x3000 && ch <= 0x303F)
+            ? 2 : 1;
 
     /// <summary>
     /// 使用 ChatCommandInfo.Category 分组 — 特性解耦，每个命令自己声明分类

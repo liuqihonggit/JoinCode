@@ -11,7 +11,7 @@ namespace JoinCode.ChatCommands;
 public sealed class EnvCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /env 命令 — 显示环境变量列表
-    /// 支持按名称或值过滤,超长值自动截断显示
+    /// 支持按名称过滤，敏感值脱敏，超长值自动截断显示
     /// </summary>
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
@@ -29,9 +29,9 @@ public sealed class EnvCommand : ChatCommandBase {
         } else {
             TerminalHelper.WriteLine($"{TerminalColors.Primary}环境变量 (过滤: \"{filter}\"){AnsiStyleEnumConstants.Reset}");
             TerminalHelper.NewLine();
+            // 只按名称过滤（与参数声明一致）：按值匹配会把 PATH 等包含关键字的无关变量带出来
             filtered = allVars.Cast<System.Collections.DictionaryEntry>()
-                .Where(e => e.Key.ToString()?.Contains(filter, StringComparison.OrdinalIgnoreCase) == true
-                         || e.Value?.ToString()?.Contains(filter, StringComparison.OrdinalIgnoreCase) == true)
+                .Where(e => e.Key.ToString()?.Contains(filter, StringComparison.OrdinalIgnoreCase) == true)
                 .OrderBy(e => e.Key.ToString(), StringComparer.OrdinalIgnoreCase);
         }
 

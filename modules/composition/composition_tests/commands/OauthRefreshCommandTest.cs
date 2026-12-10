@@ -112,7 +112,7 @@ public sealed class OauthRefreshCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("发现 2 个 Provider");
+        output.Should().Contain("发现 2 个供应商");
         output.Should().Contain("默认刷新: prov-a");
         storage.Verify(s => s.LoadTokenAsync("prov-a", It.IsAny<CancellationToken>()), Times.Once,
             "多 Provider 时应默认刷新第一个");
@@ -142,7 +142,7 @@ public sealed class OauthRefreshCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("Provider 'prov-x' 无已存储的 Token");
+        output.Should().Contain("供应商 'prov-x' 无已存储的 Token");
         client.Verify(c => c.RefreshTokenAsync(It.IsAny<OAuthConfig>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -154,7 +154,7 @@ public sealed class OauthRefreshCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("Provider 'prov-x' 无 Refresh Token");
+        output.Should().Contain("供应商 'prov-x' 无 Refresh Token");
         output.Should().Contain("/login --oauth");
         client.Verify(c => c.RefreshTokenAsync(It.IsAny<OAuthConfig>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never, "无 Refresh Token 不应发起刷新请求");
@@ -173,7 +173,7 @@ public sealed class OauthRefreshCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("Token 刷新成功");
-        output.Should().Contain("Provider: prov-x");
+        output.Should().Contain("供应商: prov-x");
         output.Should().Contain("2026-01-01 12:00:00 UTC", "过期时间应按 yyyy-MM-dd HH:mm:ss UTC 格式渲染");
         storage.Verify(s => s.SaveTokenAsync("prov-x", newToken, It.IsAny<CancellationToken>()), Times.Once);
     }

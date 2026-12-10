@@ -140,8 +140,8 @@ public sealed class DoctorCommandTest {
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        output.Should().Contain("Provider: openai");
-        output.Should().Contain("API Key 未设置", "无 ProviderDefinitionRegistry 时无法解析密钥应明确提示");
+        output.Should().Contain("供应商: openai");
+        output.Should().Contain("API 密钥未设置", "无 ProviderDefinitionRegistry 时无法解析密钥应明确提示");
     }
 
     [Fact]

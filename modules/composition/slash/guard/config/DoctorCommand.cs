@@ -209,31 +209,31 @@ public sealed class DoctorCommand : ChatCommandBase {
         var apiKey = ResolveProviderDefinition(context, provider)?.ResolveApiKeyFromEnv();
 
         if (string.IsNullOrEmpty(apiKey)) {
-            sb.AppendLine($"  {TerminalColors.Warning}Provider: {provider} — API Key 未设置{AnsiStyleEnumConstants.Reset}");
+            sb.AppendLine($"  {TerminalColors.Warning}供应商: {provider} — API 密钥未设置{AnsiStyleEnumConstants.Reset}");
             return;
         }
 
-        sb.AppendLine($"  Provider: {TerminalColors.Success}{provider}{AnsiStyleEnumConstants.Reset}");
+        sb.AppendLine($"  供应商: {TerminalColors.Success}{provider}{AnsiStyleEnumConstants.Reset}");
 
         if (!string.IsNullOrEmpty(endpoint)) {
             try {
                 using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(5) };
                 var response = await http.GetAsync(endpoint, context.CancellationToken).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode) {
-                    sb.AppendLine($"  Endpoint: {TerminalColors.Success}可达 ({(int)response.StatusCode}){AnsiStyleEnumConstants.Reset}");
+                    sb.AppendLine($"  端点: {TerminalColors.Success}可达 ({(int)response.StatusCode}){AnsiStyleEnumConstants.Reset}");
                 } else {
-                    sb.AppendLine($"  Endpoint: {TerminalColors.Warning}响应异常 ({(int)response.StatusCode}){AnsiStyleEnumConstants.Reset}");
+                    sb.AppendLine($"  端点: {TerminalColors.Warning}响应异常 ({(int)response.StatusCode}){AnsiStyleEnumConstants.Reset}");
                 }
             } catch (OperationCanceledException) {
-                sb.AppendLine($"  Endpoint: {TerminalColors.Error}连接超时{AnsiStyleEnumConstants.Reset}");
+                sb.AppendLine($"  端点: {TerminalColors.Error}连接超时{AnsiStyleEnumConstants.Reset}");
             } catch (Exception ex) {
-                sb.AppendLine($"  Endpoint: {TerminalColors.Error}{ex.Message}{AnsiStyleEnumConstants.Reset}");
+                sb.AppendLine($"  端点: {TerminalColors.Error}{ex.Message}{AnsiStyleEnumConstants.Reset}");
             }
         } else {
-            sb.AppendLine("  Endpoint: 使用默认端点");
+            sb.AppendLine("  端点: 使用默认端点");
         }
 
-        sb.AppendLine($"  API Key: {TerminalColors.Success}已设置{AnsiStyleEnumConstants.Reset}");
+        sb.AppendLine($"  API 密钥: {TerminalColors.Success}已设置{AnsiStyleEnumConstants.Reset}");
     }
 
     private static void AppendPermissionConfig(StringBuilder sb, ChatCommandContext context) {

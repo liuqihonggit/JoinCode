@@ -58,7 +58,7 @@ public sealed class StatusCommandTest {
         output.Should().Contain("版本:       ");
         output.Should().Contain($"工作目录:   {TestFileSystem.Current.GetCurrentDirectory()}");
         output.Should().Contain("会话ID:     test-session");
-        output.Should().Contain("Provider:   OpenAI");
+        output.Should().Contain("供应商:     OpenAI");
         output.Should().Contain("API密钥:");
         output.Should().Contain("未配置", "无 ProviderDefinitionRegistry 时 API Key 应显示未配置");
         output.Should().Contain("MCP工具:");

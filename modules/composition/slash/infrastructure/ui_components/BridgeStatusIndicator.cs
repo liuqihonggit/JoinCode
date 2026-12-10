@@ -54,6 +54,7 @@ public static class BridgeStatusIndicator {
     /// <param name="state">连接状态</param>
     /// <returns>带 ANSI 颜色的状态文本</returns>
     public static string GetStatusText(BridgeConnectionState state) => state switch {
+        BridgeConnectionState.Idle => $"{TerminalColors.Muted}○ 空闲{AnsiStyleEnumConstants.Reset}",
         BridgeConnectionState.Connected => $"{TerminalColors.Success}● 已连接{AnsiStyleEnumConstants.Reset}",
         BridgeConnectionState.Connecting => $"{TerminalColors.Warning}● 连接中...{AnsiStyleEnumConstants.Reset}",
         BridgeConnectionState.Disconnected => $"{TerminalColors.Muted}○ 未连接{AnsiStyleEnumConstants.Reset}",

@@ -43,8 +43,8 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
 
             provider = providers[0];
             if (providers.Count > 1) {
-                TerminalHelper.WriteLine($"发现 {providers.Count} 个 Provider，默认刷新: {provider}");
-                TerminalHelper.WriteLine($"使用 /oauth-refresh <provider> 指定 Provider");
+                TerminalHelper.WriteLine($"发现 {providers.Count} 个供应商，默认刷新: {provider}");
+                TerminalHelper.WriteLine($"使用 /oauth-refresh <provider> 指定供应商");
             }
         }
 
@@ -54,17 +54,17 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
         try {
             var existingToken = await services.TokenStorage.LoadTokenAsync(provider, context.CancellationToken).ConfigureAwait(false);
             if (existingToken is null) {
-                TerminalHelper.WriteLine($"Provider '{provider}' 无已存储的 Token");
+                TerminalHelper.WriteLine($"供应商 '{provider}' 无已存储的 Token");
                 return ChatCommandResult.Continue();
             }
 
             if (string.IsNullOrEmpty(existingToken.RefreshToken)) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}Provider '{provider}' 无 Refresh Token，无法刷新{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine($"{TerminalColors.Error}供应商 '{provider}' 无 Refresh Token，无法刷新{AnsiStyleEnumConstants.Reset}");
                 TerminalHelper.WriteLine("请使用 /login --oauth 重新登录");
                 return ChatCommandResult.Continue();
             }
 
-            TerminalHelper.WriteLine($"正在刷新 Provider '{provider}' 的 Token...");
+            TerminalHelper.WriteLine($"正在刷新供应商 '{provider}' 的 Token...");
             eventConsumer?.OnAuthStatus(isAuthenticating: true);
 
             var config = optionsFactory.Value.ToOAuthConfig(provider);
@@ -73,7 +73,7 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
             await services.TokenStorage.SaveTokenAsync(provider, newToken, context.CancellationToken).ConfigureAwait(false);
 
             TerminalHelper.WriteLine($"{TerminalColors.Success}Token 刷新成功{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine($"  Provider: {provider}");
+            TerminalHelper.WriteLine($"  供应商: {provider}");
             TerminalHelper.WriteLine($"  过期时间: {newToken.ExpiresAt:yyyy-MM-dd HH:mm:ss UTC}");
             // TASK073 Phase 3 — Token 刷新成功：触发 auth_status 事件（对齐基准侧 AwsAuthStatusManager.endAuthentication(success: true)）
             eventConsumer?.OnAuthStatus(isAuthenticating: false);

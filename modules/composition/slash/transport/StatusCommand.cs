@@ -117,7 +117,7 @@ public sealed class StatusCommand : ChatCommandBase {
         sb.AppendLine($"  会话ID:     {ctx.SessionId}");
         sb.AppendLine($"  开始时间:   {ctx.StartedAt:yyyy-MM-dd HH:mm:ss} UTC");
         sb.AppendLine($"  持续时间:   {DurationFormatter.Format(ctx.Duration, new DurationFormatOptions { UseAbbreviations = false })}");
-        sb.AppendLine($"  Provider:   {ctx.ProviderName}");
+        sb.AppendLine($"  供应商:     {ctx.ProviderName}");
         sb.AppendLine($"  当前模型:   {ctx.CurrentModel}");
         sb.AppendLine($"  快速模式:   {(ctx.IsFastMode ? "开启" : "关闭")}");
 

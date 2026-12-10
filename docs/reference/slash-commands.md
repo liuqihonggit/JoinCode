@@ -62,11 +62,11 @@
 | `/env` | 显示环境变量 | filter | — | — | — |
 | `/init` | AI驱动初始化项目配置文件 | mode=quick | — | — | — |
 | `/permissions` | 管理权限规则和工作区目录 | action=list\|add\|remove\|clear\|workspace\|pending, args | perm | — | — |
-| `/profile` | 查看或切换运行时 Profile | — | — | — | — |
+| `/profile` | 查看或切换运行时配置档 | — | — | — | — |
 | `/reset-config` | 重置配置文件到默认状态 | scope=all\|auth\|settings\|trust\|onboarding | — | — | — |
 | `/sandbox-toggle` | 切换沙箱模式 | action=on\|off\|status\|exclude\|switch | sandbox | — | 是 |
 | `/theme` | 切换控制台主题 | theme=dark\|light\|auto\|dark-daltonized\|light-daltonized\|dark-ansi\|light-ansi | color | — | — |
-| `/vim` | 切换 Vim 输入模式 (无参数时 toggle) | action=on\|off | — | — | — |
+| `/vim` | 切换 Vim 输入模式（无参数时切换） | action=on\|off | — | — | — |
 
 ## Info
 

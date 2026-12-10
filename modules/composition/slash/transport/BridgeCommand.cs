@@ -120,7 +120,7 @@ public sealed class BridgeCommand : ChatCommandBase {
 
         if (bridgeClient is not null) {
             var state = bridgeClient.IsRunning ? BridgeConnectionState.Connected : BridgeConnectionState.Idle;
-            TerminalHelper.WriteLine($"  {BridgeStatusIndicator.Render(state)}");
+            TerminalHelper.WriteLine($"  状态: {BridgeStatusIndicator.Render(state)}");
         }
     }
 

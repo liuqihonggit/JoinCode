@@ -1018,6 +1018,18 @@ public sealed class ToolCallRepairServiceTests {
     }
 
     /// <summary>
+    /// 前缀命中时,应压掉仅因子串命中产生的弱相关候选
+    /// </summary>
+    [Fact]
+    public void SuggestToolNames_PrefixMatch_DropsSubstringNoise() {
+        var available = new[] { "read", "read_mcp_resource", "create_index", "cron_create" };
+        var suggestions = ToolCallRepairService.SuggestToolNames("rea", available);
+
+        suggestions.Should().Contain("read");
+        suggestions.Should().NotContain("create_index");
+    }
+
+    /// <summary>
     /// 建议数量应限制(最多 5 个),避免输出过长
     /// </summary>
     [Fact]

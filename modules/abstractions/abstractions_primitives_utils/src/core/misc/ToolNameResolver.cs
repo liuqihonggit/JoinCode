@@ -111,12 +111,22 @@ internal static class ToolNameResolver {
                 scored.Add((tool, score));
         }
 
-        return scored
+        return FilterWeakMatches(scored)
             .OrderByDescending(s => s.Score)
             .ThenBy(s => s.Name, StringComparer.Ordinal)
             .Take(5)
             .Select(s => s.Name)
             .ToList();
+    }
+
+    /// <summary>
+    /// 过滤弱相关的子串命中：存在明确前缀/精确匹配时，低于最高分 15 分的候选只会稀释建议。
+    /// </summary>
+    private static List<(string Name, int Score)> FilterWeakMatches(List<(string Name, int Score)> scored) {
+        if (scored.Count == 0) return scored;
+        var top = scored.Max(static s => s.Score);
+        var threshold = top - 15;
+        return scored.Where(s => s.Score >= threshold).ToList();
     }
 
     private static int ComputeNameSimilarity(string input, string candidate) {

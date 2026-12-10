@@ -243,7 +243,8 @@ public sealed class McpCliCommand {
             }
             return 0;
         }, ct: ct,
-            skipToolFilter: RequiresWholeRegistry(toolName),
+            // 自省命令需要全量工具表：未命中时才能给出相近建议（过滤后注册表为空会永远没有建议）。
+            skipToolFilter: true,
             toolFilter: name => string.Equals(name, toolName, StringComparison.Ordinal),
             requiredTool: toolName);
 

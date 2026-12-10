@@ -143,13 +143,6 @@ public sealed partial class UsdBudgetManager : ActorBase<IUsdBudgetCommand, Unit
     }
 
     /// <summary>
-    /// Consumer 线程异常回调 — 空实现，异常由 Actor 基类统一处理
-    /// </summary>
-    /// <param name="ex">异常对象</param>
-    protected override void OnConsumerError(Exception ex) {
-    }
-
-    /// <summary>
     /// 异步释放资源
     /// </summary>
     /// <returns>表示异步操作的值任务</returns>

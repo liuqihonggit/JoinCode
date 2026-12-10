@@ -339,8 +339,6 @@ public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCom
     /// <summary>
     /// 处理消费者异常 — 空实现,异常由 Actor 基硎记录日志,不中断邮箱处理。
     /// </summary>
-    protected override void OnConsumerError(Exception ex) { }
-
     /// <summary>
     /// 异步释放同步服务 — 取消令牌、释放定时器、文件监控器与文件传输器。
     /// </summary>

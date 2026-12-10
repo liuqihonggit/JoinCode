@@ -13,7 +13,7 @@ public sealed partial class BridgeMainTests {
         var result = await main.RunAsync(new BridgeMainArgs { Help = true }).ConfigureAwait(true);
 
         Assert.NotNull(result.HelpText);
-        Assert.Contains("Usage:", result.HelpText);
+        Assert.Contains("用法:", result.HelpText);
         Assert.False(result.Completed);
     }
 

@@ -78,7 +78,7 @@ public sealed class ModelCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("=== 当前模型信息 ===");
-        output.Should().Contain("Provider: OpenAI");
+        output.Should().Contain("供应商: OpenAI");
         output.Should().Contain("主模型: Model A");
         output.Should().Contain("快速模型: fast-model");
         output.Should().Contain("快速模式: 关闭");

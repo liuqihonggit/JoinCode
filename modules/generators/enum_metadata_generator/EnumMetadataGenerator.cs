@@ -273,8 +273,9 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         // GetCategories 方法 — 列出所有分类及数量
         sb.AppendLine("    /// <summary>列出所有分类及命令数量 — jcc -h 的第一级展开</summary>");
         sb.AppendLine("    /// <param name=\"isEnabled\">节点门禁；<see langword=\"null\"/> 表示全开（历史行为）。</param>");
+        sb.AppendLine("    /// <param name=\"hint\">可选页脚提示；<see langword=\"null\"/> 时使用命令帮助的默认提示。</param>");
         sb.AppendLine("    /// <returns>分类概览文本。</returns>");
-        sb.AppendLine("    public static string GetCategories(Func<string, bool>? isEnabled = null)");
+        sb.AppendLine("    public static string GetCategories(Func<string, bool>? isEnabled = null, string? hint = null)");
         sb.AppendLine("    {");
         sb.AppendLine("        var sb = new System.Text.StringBuilder(256);");
         sb.AppendLine("        foreach (var cat in __allEntries.Where(e => !e.IsAlias && __IsVisible(e, isEnabled)).GroupBy(e => e.Category).OrderBy(g => g.Key))");
@@ -282,7 +283,7 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("            sb.AppendLine($\"  {cat.Key} ({cat.Count()} 个)\");");
         sb.AppendLine("        }");
         sb.AppendLine("        sb.AppendLine();");
-        sb.AppendLine("        sb.Append(\"用 jcc -h <分类> 查看该分类下的命令, 或 jcc -h <命令名> 查看命令详情\");");
+        sb.AppendLine("        sb.Append(hint ?? \"用 jcc -h <分类> 查看该分类下的命令, 或 jcc -h <命令名> 查看命令详情\");");
         sb.AppendLine("        return sb.ToString();");
         sb.AppendLine("    }");
         sb.AppendLine();
@@ -291,12 +292,13 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("    /// <summary>列出指定分类下的所有命令 — jcc -h &lt;分类&gt; 的第二级展开</summary>");
         sb.AppendLine("    /// <param name=\"category\">分类名称。</param>");
         sb.AppendLine("    /// <param name=\"isEnabled\">节点门禁；<see langword=\"null\"/> 表示全开。</param>");
+        sb.AppendLine("    /// <param name=\"hint\">可选页脚提示；<see langword=\"null\"/> 时使用命令帮助的默认提示。</param>");
         sb.AppendLine("    /// <returns>该分类下所有命令的格式化文本。</returns>");
-        sb.AppendLine("    public static string GetByCategory(string category, Func<string, bool>? isEnabled = null)");
+        sb.AppendLine("    public static string GetByCategory(string category, Func<string, bool>? isEnabled = null, string? hint = null)");
         sb.AppendLine("    {");
         sb.AppendLine("        var sb = new System.Text.StringBuilder(512);");
         sb.AppendLine("        var entries = __allEntries.Where(e => !e.IsAlias && __IsVisible(e, isEnabled) && string.Equals(e.Category, category, StringComparison.OrdinalIgnoreCase)).ToList();");
-        sb.AppendLine("        if (entries.Count == 0) return $\"未知分类: {category}\\n\\n可用分类:\\n{GetCategories(isEnabled)}\";");
+        sb.AppendLine("        if (entries.Count == 0) return $\"未知分类: {category}\\n\\n可用分类:\\n{GetCategories(isEnabled, hint)}\";");
         sb.AppendLine("        sb.AppendLine($\"{category}:\");");
         sb.AppendLine("        sb.AppendLine();");
         sb.AppendLine("        foreach (var e in entries)");
@@ -305,7 +307,7 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("            sb.AppendLine($\"  {e.Command,-30} {e.Description}{dep}\");");
         sb.AppendLine("        }");
         sb.AppendLine("        sb.AppendLine();");
-        sb.AppendLine("        sb.Append(\"用 jcc -h <命令名> 查看命令详情\");");
+        sb.AppendLine("        sb.Append(hint ?? \"用 jcc -h <命令名> 查看命令详情\");");
         sb.AppendLine("        return sb.ToString();");
         sb.AppendLine("    }");
         sb.AppendLine();

@@ -157,7 +157,7 @@ public sealed class ModelCommand : ChatCommandBase {
         var fastDisplayName = ResolveModelDisplayName(catalog, provider, fastModelId);
 
         TerminalHelper.WriteLine("=== 当前模型信息 ===");
-        TerminalHelper.WriteLine($"  Provider: {providerName}");
+        TerminalHelper.WriteLine($"  供应商: {providerName}");
         TerminalHelper.WriteLine($"  主模型: {primaryDisplayName}");
         TerminalHelper.WriteLine($"  快速模型: {fastDisplayName}");
         TerminalHelper.WriteLine($"  快速模式: {(fastModeService?.IsFastModeActive == true ? "开启" : "关闭")}");

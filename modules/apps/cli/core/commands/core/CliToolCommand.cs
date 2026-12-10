@@ -620,7 +620,7 @@ internal static class CliToolCommand {
         Console.Out.WriteLine("                                    [--exe <path>] 显式指定 exe 路径");
         Console.Out.WriteLine("                                    [--timeout <秒>] 超时保护，默认 180，0 表示不设");
         Console.Out.WriteLine("                                    [--dir <path>] 指定工具目录（不进工具参数）");
-        Console.Out.WriteLine("  jcc tool base                             列出 4 个基础工具");
+        Console.Out.WriteLine("  jcc tool base                             列出基础工具（来源 base.yaml，数量随配置变化）");
         Console.Out.WriteLine();
         Console.Out.WriteLine($"工具目录优先级: --dir > 环境变量 {ToolsDirEnvVar} > <exe目录>/tools");
         Console.Out.WriteLine($"exe 定位优先级: --exe > {ExeDirEnvVar} > {ToolsDirEnvVar}/<组> > <exe目录>/tools/<组> > 仓库 artifacts/bin");

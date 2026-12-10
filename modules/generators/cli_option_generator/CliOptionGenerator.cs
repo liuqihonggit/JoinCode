@@ -274,13 +274,13 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine("    private static string GetShortHelp()");
         sb.AppendLine("    {");
         var shortSb = new StringBuilder();
-        shortSb.AppendLine($"Usage: {enumInfo.Name.ToLowerInvariant()} [options]");
+        shortSb.AppendLine($"用法: {enumInfo.Name.ToLowerInvariant()} [选项]");
         shortSb.AppendLine();
         foreach (var opt in enumInfo.Options.Where(o => !o.IsNegation)) {
             var label = string.IsNullOrEmpty(opt.ShortName)
                 ? $"{opt.LongName}"
                 : $"{opt.ShortName}/{opt.LongName}";
-            if (opt.AcceptsValue) label += " <value>";
+            if (opt.AcceptsValue) label += " <值>";
             shortSb.AppendLine($"  {label,-24} {opt.Description.Split('。')[0].Split(',')[0]}");
         }
         WriteReturnString(sb, shortSb.ToString());
@@ -291,7 +291,7 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine("    private static string GetCategorizedHelp()");
         sb.AppendLine("    {");
         var catSb = new StringBuilder();
-        catSb.AppendLine($"Usage: {enumInfo.Name.ToLowerInvariant()} [options]");
+        catSb.AppendLine($"用法: {enumInfo.Name.ToLowerInvariant()} [选项]");
         catSb.AppendLine();
 
         var categories = enumInfo.Options
@@ -305,7 +305,7 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
                 var label = string.IsNullOrEmpty(opt.ShortName)
                     ? $"    {opt.LongName}"
                     : $"    {opt.ShortName}, {opt.LongName}";
-                if (opt.AcceptsValue) label += " <value>";
+                if (opt.AcceptsValue) label += " <值>";
                 label = label.PadRight(40);
                 var riskTag = !string.IsNullOrEmpty(opt.RiskLevel) ? $" [{opt.RiskLevel}]" : "";
                 catSb.AppendLine($"{label}{opt.Description}{riskTag}");

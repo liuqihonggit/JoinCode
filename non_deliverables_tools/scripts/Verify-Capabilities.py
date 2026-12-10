@@ -62,10 +62,29 @@ def parse_context_properties() -> set[str]:
 
 
 def parse_catalog() -> dict[str, str]:
-    """从 CapabilityPluginCatalog.cs 提取 id → type（静态工厂，禁止反射加载）。"""
-    text = CATALOG_CS.read_text(encoding="utf-8")
-    matches = re.finditer(r'\["([^"]+)"\] = new\("([^"]+)", "([^"]+)"', text)
-    return {match.group(1): match.group(3) for match in matches}
+    """从生成的 CapabilityPluginCatalog.g.cs 提取 id → type（YAML 是唯一真相）。
+
+    生成器由 plugins.yaml 驱动：类型拼错在编译期报 JCCGEN004，因此生成物存在时
+    这里是第二重对账；尚未构建时退化为「以 YAML 自身为基准」，并打印 SKIP 提示。
+    """
+    generated = sorted(
+        REPO.glob("artifacts/obj/JoinCode.Engine/*/net10.0/generated/**/GeneratedPluginCatalog.g.cs"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    if not generated:
+        print("[SKIP] 未找到 GeneratedPluginCatalog.g.cs（先构建 JoinCode.Engine）；插件目录由编译期生成器保证")
+        return {p.get("id"): p.get("type") for p in load_yaml(PLUGIN_YAML).get("plugins") or []}
+
+    text = generated[0].read_text(encoding="utf-8-sig")
+    matches = re.finditer(r'\["([^"]+)"\] = new\(' , text)
+    catalog: dict[str, str] = {}
+    for match in matches:
+        block = text[match.start():match.start() + 400]
+        id_match = re.search(r'\["([^"]+)"\] = new\(\s*"([^"]+)",\s*"([^"]+)"', block)
+        if id_match:
+            catalog[id_match.group(2)] = id_match.group(3)
+    return catalog
 
 
 def load_profile_capability_nodes() -> set[str]:

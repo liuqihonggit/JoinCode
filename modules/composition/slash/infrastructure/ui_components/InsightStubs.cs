@@ -243,16 +243,17 @@ public static class InsightHtmlReport {
     public static string Generate(AggregatedInsightData aggregated, FacetSummary? facetSummary, MultiClaudingResult multiClauding, string insightsText) {
         var sb = new StringBuilder();
         sb.AppendLine("<!DOCTYPE html>");
-        sb.AppendLine("<html><head><meta charset='utf-8'><title>JoinCode Insights Report</title></head><body>");
-        sb.AppendLine("<h1>JoinCode Insights Report</h1>");
-        sb.AppendLine($"<p>Sessions: {aggregated.TotalSessions}</p>");
-        sb.AppendLine($"<p>Messages: {aggregated.TotalMessages:N0}</p>");
-        sb.AppendLine($"<p>Input Tokens: {aggregated.TotalInputTokens:N0}</p>");
-        sb.AppendLine($"<p>Output Tokens: {aggregated.TotalOutputTokens:N0}</p>");
+        sb.AppendLine("<html><head><meta charset='utf-8'><title>JoinCode 洞察报告</title></head><body>");
+        sb.AppendLine("<h1>JoinCode 洞察报告</h1>");
+        sb.AppendLine($"<p>会话数: {aggregated.TotalSessions}</p>");
+        sb.AppendLine($"<p>消息数: {aggregated.TotalMessages:N0}</p>");
+        sb.AppendLine($"<p>输入 Token: {aggregated.TotalInputTokens:N0}</p>");
+        sb.AppendLine($"<p>输出 Token: {aggregated.TotalOutputTokens:N0}</p>");
 
         if (!string.IsNullOrEmpty(insightsText)) {
-            sb.AppendLine("<h2>AI Insights</h2>");
-            sb.AppendLine($"<pre>{insightsText}</pre>");
+            sb.AppendLine("<h2>AI 洞察</h2>");
+            // 报告会被浏览器打开：AI 文本按 HTML 转义，避免其中的标记被当作页面结构解析
+            sb.AppendLine($"<pre>{System.Net.WebUtility.HtmlEncode(insightsText)}</pre>");
         }
 
         sb.AppendLine("</body></html>");

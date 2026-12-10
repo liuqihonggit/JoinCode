@@ -184,7 +184,11 @@ public sealed class DoctorCommand : ChatCommandBase {
         };
         sb.AppendLine($"  路由: {routeText}");
 
-        var interfaces = networkService.GetActiveInterfaces();
+        // Windows 上 WFP/QoS/计划程序等过滤驱动会以「本地连接* N-…」伪接口出现几十条，
+        // 对诊断物理连通性没有意义，只保留真实接口
+        var interfaces = networkService.GetActiveInterfaces()
+            .Where(iface => !IsFilterDriverInterface(iface.Name))
+            .ToList();
         if (interfaces.Count > 0) {
             sb.AppendLine($"  活跃接口 ({interfaces.Count}):");
             foreach (var iface in interfaces) {
@@ -193,6 +197,12 @@ public sealed class DoctorCommand : ChatCommandBase {
         }
     }
 
+    private static bool IsFilterDriverInterface(string name) =>
+        name.Contains("WFP", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("Packet Scheduler", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("LightWeight Filter", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("QoS", StringComparison.OrdinalIgnoreCase);
+
     private static async Task AppendApiConnectionAsync(StringBuilder sb, ChatCommandContext context) {
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
         if (configService is null) {
@@ -200,9 +210,18 @@ public sealed class DoctorCommand : ChatCommandBase {
             return;
         }
 
-        var provider = Environment.GetEnvironmentVariable(JccEnvVarEnumConstants.Vendor)
+        // 取值顺序与 /status 一致：运行态 Provider 才是真相，其次环境变量、持久化 profile
+        var providerConfig = context.GetCommandServices().WorkflowConfig?.Provider;
+        var provider = providerConfig?.Vendor
+            ?? Environment.GetEnvironmentVariable(JccEnvVarEnumConstants.Vendor)
             ?? await configService.GetAsync("profile", context.CancellationToken).ConfigureAwait(false)
             ?? VendorKind.OpenAi.ToValue();
+
+        // Hub 协议：凭据由本机 Hub 持有（auth.yml），本地没有 API Key —— 不能说「未设置」
+        if (string.Equals(providerConfig?.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase)) {
+            sb.AppendLine($"  供应商: {provider}（凭据与端点由本机 Hub 管理: {AppDataConstants.Paths.AuthFilePath}）");
+            return;
+        }
 
         var endpoint = Environment.GetEnvironmentVariable(JccEnvVarEnumConstants.Endpoint);
 

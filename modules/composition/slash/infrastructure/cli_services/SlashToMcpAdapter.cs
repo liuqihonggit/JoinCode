@@ -48,11 +48,13 @@ public sealed class SlashToMcpAdapter : IToolHandler {
             args = argElement.GetString() ?? string.Empty;
         }
 
+        var chatContext = _serviceProvider.GetService<JoinCode.Abstractions.Interfaces.IChatContextManager>();
         var context = new ChatCommandContext {
             Arguments = args,
             CancellationToken = cancellationToken,
             // LLM 经 MCP 调斜杠命令时同样要带引擎会话标识（否则 /cost session、/rename 等按空 ID 记账/落盘）
-            SessionId = _serviceProvider.GetService<JoinCode.Abstractions.Interfaces.IChatContextManager>()?.SessionId ?? string.Empty,
+            SessionId = chatContext?.SessionId ?? string.Empty,
+            SessionStartedAt = chatContext?.SessionStartedAtUtc ?? DateTime.UtcNow,
             Services = _serviceProvider,
         };
 

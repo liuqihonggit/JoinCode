@@ -44,6 +44,8 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     private readonly IContextWindowResolver _contextWindowResolver;
     private readonly ITelemetryService? _telemetryService;
     private string _sessionId;
+    private readonly IClockService _clock;
+    private DateTime _sessionStartedAtUtc;
     private int _callSeq;
     private int _disposed;
 
@@ -76,6 +78,8 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         _sessionId = options?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
         _telemetryService = options?.TelemetryService;
         var clock = options?.Clock ?? SystemClockService.Instance;
+        _clock = clock;
+        _sessionStartedAtUtc = clock.GetUtcNow();
         var providerBaseUrl = options?.ProviderBaseUrl;
 
         var promptStore = new SystemPromptStore();
@@ -109,6 +113,9 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// </summary>
     public string SessionId => _sessionId;
 
+    /// <summary>当前会话开始时间（UTC）— 切换会话即重置</summary>
+    public DateTime SessionStartedAtUtc => _sessionStartedAtUtc;
+
     /// <summary>当前对话日志条目数 — transcript 增量持久化的快照基准</summary>
     public int CurrentMessageCount => _sessionStore.CountOf(ResolveSessionId());
 
@@ -116,6 +123,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     public void SwitchSession(string sessionId) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         _sessionId = sessionId;
+        _sessionStartedAtUtc = _clock.GetUtcNow();
         _sessionStore.SwitchSession(sessionId);
     }
 

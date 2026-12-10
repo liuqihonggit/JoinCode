@@ -68,7 +68,7 @@ public sealed class MemoryCommand : ChatCommandBase {
             var selector = new Selector<(string Label, string Path, string Description, bool Exists)>(
                 "记忆文件",
                 [.. files],
-                f => f.Label + (f.Exists ? "" : " (new)"),
+                f => f.Label + (f.Exists ? "" : "（新建）"),
                 f => f.Description,
                 enableSearch: false);
 
@@ -91,7 +91,7 @@ public sealed class MemoryCommand : ChatCommandBase {
 
         for (var i = 0; i < files.Count; i++) {
             var (label, _, desc, exists) = files[i];
-            var existsLabel = exists ? "" : " (new)";
+            var existsLabel = exists ? "" : "（新建）";
             var color = exists ? TerminalColors.Success : TerminalColors.Muted;
             TerminalHelper.WriteLine($"  {AnsiStyleEnumConstants.Bold}{i + 1}.{AnsiStyleEnumConstants.Reset} {color}{label}{existsLabel}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"     {TerminalColors.Muted}{desc}{AnsiStyleEnumConstants.Reset}");
@@ -133,7 +133,7 @@ public sealed class MemoryCommand : ChatCommandBase {
             var selector = new Selector<(string Label, string Path, string Description, bool Exists)>(
                 "选择要编辑的记忆文件",
                 [.. files],
-                f => f.Label + (f.Exists ? "" : " (new)"),
+                f => f.Label + (f.Exists ? "" : "（新建）"),
                 f => f.Description,
                 enableSearch: false);
 
@@ -209,19 +209,19 @@ public sealed class MemoryCommand : ChatCommandBase {
         var files = new List<(string Label, string Path, string Description, bool Exists)>();
 
         var userRulesPath = Path.Combine(homeDir, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName);
-        files.Add(("User memory", userRulesPath, $"~/{AppDataConstants.AppDataFolder}/{AppDataConstants.RulesFolderName}/{AppDataConstants.ProjectRulesFileName}", fs.FileExists(userRulesPath)));
+        files.Add(("用户记忆", userRulesPath, $"~/{AppDataConstants.AppDataFolder}/{AppDataConstants.RulesFolderName}/{AppDataConstants.ProjectRulesFileName}", fs.FileExists(userRulesPath)));
 
         var projectRulesPath = Path.Combine(cwd, AppDataConstants.AppDataFolder, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName);
-        files.Add(("Project memory", projectRulesPath, $"./{AppDataConstants.AppDataFolder}/{AppDataConstants.RulesFolderName}/{AppDataConstants.ProjectRulesFileName}", fs.FileExists(projectRulesPath)));
+        files.Add(("项目记忆", projectRulesPath, $"./{AppDataConstants.AppDataFolder}/{AppDataConstants.RulesFolderName}/{AppDataConstants.ProjectRulesFileName}", fs.FileExists(projectRulesPath)));
 
         var agentsPath = Path.Combine(cwd, "AGENTS.md");
-        files.Add(("Project AGENTS", agentsPath, "./AGENTS.md", fs.FileExists(agentsPath)));
+        files.Add(("项目 AGENTS 规则", agentsPath, "./AGENTS.md", fs.FileExists(agentsPath)));
 
         var claudePath = Path.Combine(cwd, ClaudeCompatConstants.ProjectRulesFileName);
-        files.Add(("Project CLAUDE", claudePath, $"./{ClaudeCompatConstants.ProjectRulesFileName}", fs.FileExists(claudePath)));
+        files.Add(("项目 CLAUDE 规则", claudePath, $"./{ClaudeCompatConstants.ProjectRulesFileName}", fs.FileExists(claudePath)));
 
         var autoMemDir = Path.Combine(homeDir, AppDataConstants.AppDataFolder, "memories");
-        files.Add(("Auto-memory folder", autoMemDir, $"~/{AppDataConstants.AppDataFolder}/memories/", fs.DirectoryExists(autoMemDir)));
+        files.Add(("自动记忆目录", autoMemDir, $"~/{AppDataConstants.AppDataFolder}/memories/", fs.DirectoryExists(autoMemDir)));
 
         return files;
     }

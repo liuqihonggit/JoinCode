@@ -32,7 +32,7 @@ public sealed class ThinkbackCommand : ChatCommandBase {
         if (entries.Count == 0) {
             TerminalHelper.WriteLine("  当前会话暂无思考过程记录");
             TerminalHelper.NewLine();
-            TerminalHelper.WriteLine("  当 AI 使用 extended thinking 时将自动记录");
+            TerminalHelper.WriteLine("  当 AI 启用扩展思考时将自动记录");
         } else {
             for (var i = 0; i < entries.Count; i++) {
                 var entry = entries[i];

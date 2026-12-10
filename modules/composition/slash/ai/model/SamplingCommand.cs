@@ -29,7 +29,7 @@ public sealed class SamplingCommand : ChatCommandBase {
         if (args.Length == 0) {
             var tempText = settingsProvider.Temperature?.ToString("0.00") ?? "默认";
             var maxText = settingsProvider.MaxTokens?.ToString() ?? "默认";
-            TerminalHelper.WriteLine($"采样参数: 温度 {tempText}, 最大 {maxText} tokens");
+            TerminalHelper.WriteLine($"采样参数: 温度 {tempText}, 最大 Token {maxText}");
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
@@ -59,7 +59,7 @@ public sealed class SamplingCommand : ChatCommandBase {
 
         var newTemp = settingsProvider.Temperature?.ToString("0.00") ?? "默认";
         var newMax = settingsProvider.MaxTokens?.ToString() ?? "默认";
-        TerminalHelper.WriteLine($"采样参数已更新: 温度 {newTemp}, 最大 {newMax} tokens");
+        TerminalHelper.WriteLine($"采样参数已更新: 温度 {newTemp}, 最大 Token {newMax}");
         return Task.FromResult(ChatCommandResult.Continue());
     }
 }

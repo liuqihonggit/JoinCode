@@ -46,7 +46,7 @@ public sealed class SamplingCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("采样参数: 温度 0.70, 最大 2048 tokens");
+        output.Should().Contain("采样参数: 温度 0.70, 最大 Token 2048");
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class SamplingCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("采样参数: 温度 默认, 最大 默认 tokens");
+        output.Should().Contain("采样参数: 温度 默认, 最大 Token 默认");
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class SamplingCommandTest {
         result.ShouldContinue.Should().BeTrue();
         provider.Object.Temperature.Should().Be(1.5f);
         provider.Object.MaxTokens.Should().Be(4096);
-        output.Should().Contain("采样参数已更新: 温度 1.50, 最大 4096 tokens");
+        output.Should().Contain("采样参数已更新: 温度 1.50, 最大 Token 4096");
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class SamplingCommandTest {
         result.ShouldContinue.Should().BeTrue();
         provider.Object.Temperature.Should().Be(0.8f);
         provider.Object.MaxTokens.Should().Be(1024, "只给温度时最大 Token 应保持原值(对齐 GUI 单滑块语义)");
-        output.Should().Contain("采样参数已更新: 温度 0.80, 最大 1024 tokens");
+        output.Should().Contain("采样参数已更新: 温度 0.80, 最大 Token 1024");
     }
 
     [Theory]
@@ -143,8 +143,8 @@ public sealed class SamplingCommandTest {
 
         provider.Object.Temperature.Should().Be(0f, "下界 0 应合法");
         provider2.Object.Temperature.Should().Be(2f, "上界 2 应合法");
-        output1.Should().Contain("采样参数已更新: 温度 0.00, 最大 100 tokens");
-        output2.Should().Contain("采样参数已更新: 温度 2.00, 最大 100 tokens");
+        output1.Should().Contain("采样参数已更新: 温度 0.00, 最大 Token 100");
+        output2.Should().Contain("采样参数已更新: 温度 2.00, 最大 Token 100");
     }
 
     [Fact]

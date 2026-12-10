@@ -103,9 +103,8 @@ public sealed class McpCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("=== MCP 状态 ===");
-        output.Should().Contain("已注册工具:");
-        output.Should().Contain("- tool-a");
-        output.Should().Contain("总计: 1 个工具");
+        output.Should().Contain("已注册工具: 1 个（输入 /tools 查看完整列表）", "工具清单归 /tools，status 只报数量");
+        output.Should().NotContain("- tool-a", "全量清单不在这里刷屏");
         output.Should().Contain("本地工具数: 3");
         output.Should().Contain("远程服务器数: 1");
     }

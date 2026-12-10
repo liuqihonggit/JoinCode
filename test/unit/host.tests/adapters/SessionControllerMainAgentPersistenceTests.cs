@@ -123,8 +123,8 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         var result = await controller.StreamResponseAsync("hi", CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(result.Succeeded, result.ErrorMessage);
-        costTracker.Verify(c => c.RecordUsage("gpt-4o", 100, 20, 0, 0, "test-session"), Times.Once,
-            "主代理 Completion 用量必须按会话记账，ModelId 缺失应回退运行态主模型");
+        costTracker.Verify(c => c.RecordUsage("gpt-4o", 100, 20, 0, 0, 1234, "test-session"), Times.Once,
+            "主代理 Completion 用量必须按会话记账，ModelId 缺失应回退运行态主模型，且要带上本回合 API 耗时");
     }
 
     /// <summary>mock QueryEngine — 输出带 usage 的 Complete（ModelId 缺省，复刻不带 model 的供应商流）。</summary>
@@ -146,7 +146,8 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         yield return new QueryStreamChunk {
             Type = AgentStreamChunkType.Complete,
             Content = "final answer",
-            Usage = new TokenUsage(100, 20)
+            Usage = new TokenUsage(100, 20),
+            ExecutionTimeMs = 1234
         };
     }
 

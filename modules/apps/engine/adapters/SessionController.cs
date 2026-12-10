@@ -291,6 +291,10 @@ public sealed partial class SessionController {
                             continue;
                         }
                         DrainSubAgentEvents(subAgentChannel, fullResponse, thinkingContent);
+                        // Complete chunk 自带本回合 API 耗时；Done 事件在同一 chunk 的 ProcessEvent 里
+                        // 记账，需先写入运行态，否则记账只能拿到上一回合/0（/cost API 总耗时恒 0 秒）
+                        if (chunk.Type == AgentStreamChunkType.Complete && chunk.ExecutionTimeMs is { } apiMs)
+                            _run.LastApiDurationMs = apiMs;
                         var mid = ProcessEvent(evt, fullResponse, thinkingContent);
                         if (mid is not null) lastModelId = mid;
                         if (chunk.Type == AgentStreamChunkType.Complete)
@@ -514,6 +518,7 @@ public sealed partial class SessionController {
             usage.CompletionTokens,
             usage.CacheCreationInputTokens,
             usage.CacheReadInputTokens,
+            _run.LastApiDurationMs,
             sessionId: _sessionId);
     }
 

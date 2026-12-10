@@ -57,7 +57,8 @@
 | 37 | 非交互宿主所有确认类命令打印 `(y/N):` 伪提示，无法回答 | P3 功能误导 | `CliSession.Confirm` 非交互分支仍输出交互提示 —— 续批已修（`（非交互模式自动拒绝）`） |
 | 38 | `/export` 目标目录不存在时透出 .NET 英文异常原文（`Could not find a part of the path ...`） | P3 观感 | 异常直接交给 HandleError 拼原文 —— 续批已修（目录不存在/无权限中文化） |
 | 39 | `/mcp status` 逐行列出全部已注册工具（388 行刷屏），与专用命令 `/tools` 职责重叠 | P3 观感 | 状态视图未做摘要 —— 续批已修（只报数量 + 指向 /tools） |
-| 40 | `/cost` 的「API 总耗时」恒 0 秒，与当日 11 次请求矛盾 | P2 数据错误 | 主代理记账调用 6 参 `RecordUsage` 未传耗时；Complete chunk 自带 ExecutionTimeMs 但在 onDone 记账之后才写入运行态 —— 续批已修（记账前先落耗时并走 7 参重载） |
+| 40 | `/cost` 的「API 总耗时」恒 0 秒，与当日 11 次请求矛盾 | P2 数据错误 | 主代理记账调用 6 参 `RecordUsage` 未传耗时；Complete chunk 自带 ExecutionTimeMs 但在 onDone 记账之后才写入运行态 —— 续批已修（记账前先落耗时，走 7 参重载） |
+| 41 | 无目标时 `/goal pause` `/goal resume` 仍报「已暂停」「已恢复」；运行中的目标 `/goal resume` 也报「已恢复」 | P3 数据误导 | 生命周期命令未先校验当前状态，引擎侧 Pause/Resume 对无效状态是静默 no-op —— 续批已修（无目标给可操作提示；未暂停不报恢复） |
 
 ## 3. 修复映射
 
@@ -103,6 +104,7 @@
 | 38 | `ExportCommand` 捕获 DirectoryNotFoundException / UnauthorizedAccessException 并中文化 | .NET 异常原文不直接展示 |
 | 39 | `McpCommand.ShowStatusAsync` 工具清单改数量摘要 + `/tools` 指引 | 状态视图不承担明细，清单单一出口 |
 | 40 | `SessionController` chunk 循环在 ProcessEvent 前写入 Complete 的 ExecutionTimeMs；`RecordUsageForSession` 改 7 参重载带耗时 | 记账数据与真实 API 调用时长同源 |
+| 41 | `GoalCommand` pause/resume 先 rehydrate 再校验状态：无目标 → 「当前没有进行中的目标，无法…」；resume 仅 Paused 状态执行；registry 路径按活动目标数判断 | 生命周期回执与实际状态迁移一致 |
 
 ## 4. 验收表（四列）
 
@@ -138,6 +140,7 @@
 | 认证命令回执 | /logout、/login | ✅ | 管道 `/logout`：确认提问后 `已取消登出`（修复前无回执）；管道 `/login`：`API Key 不能为空` + `非交互模式无法输入密钥：可直接编辑 C:\Users\54076\.jcc\auth.yml（格式: openai: <api-key>），或在交互式终端运行 jcc 后执行 /login`；Login/Logout 测试 23 项通过 |
 | 空操作与失败口径 | /rewind、/compact、/export、非交互确认 | ✅ | 空会话 `/rewind`：`当前没有可撤回的对话`（修复前「已撤回…移除 0 条」且带 SP-3 标记）；空会话 `/compact`：仅 `没有对话内容可压缩`（修复前先「正在压缩上下文...」）；管道 `/exit`：`确定要退出吗？（非交互模式自动拒绝）`；`/export nonexistent-dir/x.md`：`导出失败: 目录不存在 —— D:\project\w3\nonexistent-dir`（修复前英文 .NET 异常）；Host 1519、Composition 命令组 860 全绿 |
 | 状态视图与耗时记账 | /mcp status、/cost | ✅ | `/mcp status`：`已注册工具: 388 个（输入 /tools 查看完整列表）`，全文 5 行（修复前 398 行）；主代理记账测试断言 `RecordUsage("gpt-4o", 100, 20, 0, 0, 1234, "test-session")`（修复前 6 参无耗时，`/cost` API 总耗时恒 0 秒）；McpCommandTest 22 项、SessionControllerMainAgentPersistenceTests 3 项通过；Host 1519、Composition 命令组 860 全绿 |
+| 目标生命周期回执 | /goal pause、/goal resume | ✅ | 无目标：`当前没有进行中的目标，无法暂停（/goal <描述> 启动新目标）`、`…无法恢复…`（修复前「已暂停」「已恢复」假回执）；运行中 resume：`目标当前状态: 运行中，无需恢复`；GoalCommandTest 40 项通过 |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
@@ -177,3 +180,4 @@
 - `fd6f84782` fix: 登出取消留回执且非交互登录失败给出凭据文件指引
 - `f47b8fa5b` fix: 空操作不再报假成功并中文化失败提示
 - `f987e6c6f` fix: 成本记账补 API 耗时且状态视图不再刷全量工具清单
+- `dc053ffc5` fix: 目标暂停恢复不再对无目标报假回执

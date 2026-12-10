@@ -52,6 +52,10 @@
 | 32 | 管道模式下 `/session list` 列出会话后打印「输入编号恢复会话…」再立刻「已取消恢复（非交互模式）」——提示了一个不可能输入的交互 | P3 功能误导 | 非交互回退分支无条件打印输出型提示 —— 续批已修（真实非交互改为「使用 /session resume <id> 恢复指定会话」） |
 | 33 | `/logout` 确认被拒（非交互自动拒绝）后没有任何回执，终端只剩悬空的「(y/N):」 | P3 观感 | 拒绝分支直接 return —— 续批已修（输出「已取消登出」） |
 | 34 | 非交互 `/login` 只报「API Key 不能为空」，没有告诉用户凭据文件在哪、格式是什么 | P3 可用性 | 空密钥分支只报错 —— 续批已修（非交互附 auth.yml 路径与格式指引） |
+| 35 | 空会话 `/rewind` 报「已撤回到 … 移除 0 条消息」假成功；目标里带内部检查点标记（SP-3/SP-0/SP-5） | P3 数据误导 | 移除 0 条也走成功分支；内部标记直接拼进用户文案 —— 续批已修（无对话/无需移除分别提示，去掉 SP-x） |
+| 36 | 空会话 `/compact` 先打印「正在压缩上下文...」再告知没有内容 | P3 观感 | 先宣告后检查 —— 续批已修（先查历史再宣告） |
+| 37 | 非交互宿主所有确认类命令打印 `(y/N):` 伪提示，无法回答 | P3 功能误导 | `CliSession.Confirm` 非交互分支仍输出交互提示 —— 续批已修（`（非交互模式自动拒绝）`） |
+| 38 | `/export` 目标目录不存在时透出 .NET 英文异常原文（`Could not find a part of the path ...`） | P3 观感 | 异常直接交给 HandleError 拼原文 —— 续批已修（目录不存在/无权限中文化） |
 
 ## 3. 修复映射
 
@@ -91,6 +95,10 @@
 | 32 | `ResumeCommand` 非交互回退：真实非交互（非测试环境）直接给 `/session resume <id>` 提示；测试注入 Prompt 的编号选择流程保留 | 不向无输入通道的宿主输出交互提问 |
 | 33 | `LogoutCommand` 确认拒绝分支输出「已取消登出」 | 每个用户动作都要有回执 |
 | 34 | `LoginCommand` 空密钥且非交互时追加 auth.yml 路径与 `provider: <api-key>` 格式指引 | 失败提示附可执行的下一步 |
+| 35 | `RewindCommand`：RemovedCount=0 时区分「当前没有可撤回的对话」与「已在目标位置」；目标名去掉 SP-x | 空操作不报成功；内部标记不外泄 |
+| 36 | `CompactCommand` 先取历史判断空会话，再打印「正在压缩上下文...」 | 不先宣告后反悔 |
+| 37 | `CliSession.Confirm` 非交互分支输出 `（非交互模式自动拒绝）` | 不输出无法回答的 (y/N) 提示 |
+| 38 | `ExportCommand` 捕获 DirectoryNotFoundException / UnauthorizedAccessException 并中文化 | .NET 异常原文不直接展示 |
 
 ## 4. 验收表（四列）
 
@@ -124,6 +132,7 @@
 | 退出码帮助 | jcc -h exit | ✅ | `jcc -h exit`：10 条退出码全部可见（0 成功 … 1234 --await 超时）；页脚「退出码用于脚本判断：0=成功，非 0 按上方含义处理」（主干 #954 并行修复，本批回归测试锁行为：CliHelpTopicsTests 通过） |
 | 命令提示口径 | /effort、/session list | ✅ | `/effort bogus`：`无效参数: bogus。有效选项: low, medium, high, max, auto, unset`；管道 `/session list`：列表后直接 `使用 /session resume <id> 恢复指定会话`（修复前先提示输入编号再取消）；Host 1518、Composition 命令组 860 全绿 |
 | 认证命令回执 | /logout、/login | ✅ | 管道 `/logout`：确认提问后 `已取消登出`（修复前无回执）；管道 `/login`：`API Key 不能为空` + `非交互模式无法输入密钥：可直接编辑 C:\Users\54076\.jcc\auth.yml（格式: openai: <api-key>），或在交互式终端运行 jcc 后执行 /login`；Login/Logout 测试 23 项通过 |
+| 空操作与失败口径 | /rewind、/compact、/export、非交互确认 | ✅ | 空会话 `/rewind`：`当前没有可撤回的对话`（修复前「已撤回…移除 0 条」且带 SP-3 标记）；空会话 `/compact`：仅 `没有对话内容可压缩`（修复前先「正在压缩上下文...」）；管道 `/exit`：`确定要退出吗？（非交互模式自动拒绝）`；`/export nonexistent-dir/x.md`：`导出失败: 目录不存在 —— D:\project\w3\nonexistent-dir`（修复前英文 .NET 异常）；Host 1519、Composition 命令组 860 全绿 |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
@@ -161,3 +170,4 @@
 - `80052466a` fix: 斜杠命令管道解析容错并补拼写建议与隐藏命令过滤
 - `7a61a0123` fix: 推理力度提示补齐合法选项且会话列表不再输出无法回答的交互提问
 - `fd6f84782` fix: 登出取消留回执且非交互登录失败给出凭据文件指引
+- `f47b8fa5b` fix: 空操作不再报假成功并中文化失败提示

@@ -98,6 +98,37 @@ public sealed class RewindCommandTests {
     }
 
     [Fact]
+    public async Task Execute_EmptySession_Should_Not_Report_Fake_Success() {
+        var cmd = new RewindCommand();
+        var chatService = new Mock<IChatService>();
+        chatService.Setup(cs => cs.RewindLastTurnAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RewindResult.Ok(RewindKind.TrimLastTurn, 0, 0));
+        var context = new ChatCommandContext {
+            Arguments = "last",
+            CancellationToken = CancellationToken.None,
+            Services = new CommandServiceProvider(new CommandServices {
+                ChatService = chatService.Object,
+                CodeService = Mock.Of<ICodeService>(),
+                PlanService = Mock.Of<IPlanService>(),
+                FileSystem = TestFileSystem.Current,
+            }),
+        };
+
+        var original = Console.Out;
+        using var writer = new StringWriter();
+        Console.SetOut(writer);
+        try {
+            await cmd.ExecuteAsync(context).ConfigureAwait(true);
+        } finally {
+            Console.SetOut(original);
+        }
+
+        var output = writer.ToString();
+        output.Should().Contain("当前没有可撤回的对话", "移除 0 条不能报「已撤回」假成功");
+        output.Should().NotContain("SP-", "内部检查点标记不应外泄给用户");
+    }
+
+    [Fact]
     public async Task Execute_UnknownArg_Should_Show_Usage_And_Return_Continue() {
         var cmd = new RewindCommand();
         var context = new ChatCommandContext {

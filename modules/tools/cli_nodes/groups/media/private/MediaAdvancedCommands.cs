@@ -155,7 +155,7 @@ internal static partial class MediaCommands {
         var img = Required(o, "imageBase64", "image_describe");
         var maxLabels = GetInt(o, "maxLabels", 10);
         var reply = await MediaLlm.AskVisionAsync(DescribeSystem, $"请分析这张图片，最多识别 {maxLabels} 个标签，以JSON格式返回。", img, "image/png", ct).ConfigureAwait(false);
-        var result = MediaLlm.ParseLoose<ImageDescResult>(reply, AdvancedJsonContext.Default.ImageDescResult);
+        var result = CliNodeLlmShared.ParseLoose<ImageDescResult>(reply, AdvancedJsonContext.Default.ImageDescResult);
         if (result is null) { Console.Out.WriteLine($"LLM 响应（未解析为结构化JSON）:\n{reply}"); return 0; }
         var sb = new StringBuilder();
         sb.AppendLine($"图片摘要: {result.Summary}");

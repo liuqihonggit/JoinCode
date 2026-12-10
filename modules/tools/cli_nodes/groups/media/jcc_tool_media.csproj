@@ -16,6 +16,7 @@
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
     <Compile Include="$(RepoRoot)modules/tools/cli_nodes/shared/CliNodeLlmDtos.cs" Link="Shared/CliNodeLlmDtos.cs" />
+    <Compile Include="$(RepoRoot)modules/tools/cli_nodes/shared/CliNodeLlmShared.cs" Link="Shared/CliNodeLlmShared.cs" />
   </ItemGroup>
 
 </Project>

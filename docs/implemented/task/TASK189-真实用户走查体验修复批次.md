@@ -31,6 +31,8 @@
 | 11 | /session 列表条目全部显示相同 `20261210...` 前缀无法区分；刚结束的会话显示「8 小时前」 | P2 功能误导 | 时间戳型 ID 截断到 8 位（前 8 位是日期）；UTC 时间戳与本地 Now 直接相减叠加时区偏移 —— 续批已修 |
 | 12 | /context 英文表头（Context Window / Model / Tokens）与 SYSTEM/USER 角色名；/diff 英文标签；/agents 内置代理描述全英文；/status 页签 `Token用量` 少空格；/mcp 已连接页措辞含「已配置」 | P3 观感 | 双语收口未覆盖 —— 续批已修 |
 | 13 | /doctor 误报「Git 未安装」、npm 恒「未找到」 | P2 信任 | 探测进程继承 bridge 的 stdin 管道挂到 10s 超时；npm 在 Windows 只有 .cmd 垫片（CreateProcess 不补扩展名）—— 续批已修 |
+| 14 | `/brief on/off` 同一条状态文案打印两遍 | P2 观感 | `ToggleCommandBase` 末尾统一打印状态，`BriefCommand` 三个 handler 内部又各打一次 —— 续批已修 |
+| 15 | `/memory` 标签英文（User memory / (new)）；`/sampling`「最大 默认 tokens」；`/thinkback`「extended thinking」；`/doctor`「路由: Direct」 | P3 观感 | 剩余中英混排 —— 续批已修 |
 
 ## 3. 修复映射
 
@@ -49,6 +51,8 @@
 | 11 | `ResumeCommand.GetTimeAgo` 统一 UTC 换算；列表回退显示完整会话 ID | 可区分优先于简短 |
 | 12 | `ContextVisualizer` / `ContextCommand` / `DiffCommand` / `DiffComponents` 全中文化；内置代理 Description 中文化（Provider + RoleProfile 两处同源）；/status 页签空格、/mcp 措辞修正 | 延续双语收口 |
 | 13 | 探测进程 `StandardInput=""`（FIX005 同型）；Windows 经 `where` 解析并优先 `.exe`，`.cmd` 走 `ComSpec /c`；`FindExecutableAsync` 优先返回可直接启动的形态 | 一次性探测不得继承父 stdin |
+| 14 | 删除 `BriefCommand` 三个 handler 内的 `PrintStatusAsync`；基类契约显式化，回归测试断言状态只出现一次 | 状态打印单一出口 |
+| 15 | `MemoryCommand` 标签/「新建」、`SamplingCommand` 最大 Token、`ThinkbackCommand` 扩展思考、`DoctorCommand` 路由（直连/VPN/代理）中文化 | 延续双语收口 |
 
 ## 4. 验收表（四列）
 
@@ -69,7 +73,9 @@
 | 上下文/差异中文化 | /context /diff | ✅ | `/context`：上下文窗口/模型/已用 Token/用户；`/diff`：差异（列表）/`变更文件: 8, +57/-24`/未暂存修改 |
 | 代理与细节文案 | /agents /status /mcp | ✅ | `/agents`：协调代理 — 管理 Goal 生命周期与完整工具集…（9 个内置全中文）；`/status` 页签 `Token 用量`；`/mcp` [已连接]「当前无已连接的 MCP 服务器」 |
 | 环境诊断 | /doctor Git、npm 探测 | ✅ | `/doctor`：`git version 2.55.0.windows.2`、`npm: 11.17.0`（修复前分别为「未安装」「未找到」） |
-| 续批单元测试 | ResumeCommandTests | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退） |
+| 简要模式去重 | /brief on/off | ✅ | bridge `/brief off`：`简要消息模式已禁用 - LLM 将使用普通文本回复` 仅一行（修复前两行） |
+| 剩余文案 | /memory /sampling /thinkback /doctor | ✅ | `/memory`：用户记忆（新建）/项目 AGENTS 规则…；`/sampling`：温度 默认, 最大 Token 默认；`/thinkback`：当 AI 启用扩展思考时将自动记录；`/doctor`：路由: 直连 |
+| 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
 
@@ -94,3 +100,5 @@
 - `30b357203` fix: 环境诊断不再误报 Git 未安装与 npm 未找到
 - `2aef837d0` refactor: 上下文与差异命令输出统一为中文
 - `be2ec7834` refactor: 内置代理描述与状态/MCP 细节文案中文化
+- `04b954562` fix: 简要模式状态输出不再打印两遍
+- `097e6487b` refactor: 记忆标签/采样/思考回放/网络路由文案中文化

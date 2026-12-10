@@ -9,9 +9,6 @@ internal static class RgSubCommand {
     private const int DefaultTimeoutSeconds = 30;
     private const int MaxTimeoutSeconds = 300;
 
-    /// <summary>猜测 stdin 时的等待上限：超时即判定「没有管道数据」，报错退出而不是挂死。</summary>
-    private static readonly TimeSpan InferredStdinTimeout = TimeSpan.FromSeconds(3);
-
     /// <summary>执行 ripgrep 兼容搜索子命令：解析参数、修复转义、校验路径并调用 RgEngine 输出结果。</summary>
     public static async Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {
         var parsed = ParseArgs(args);
@@ -47,10 +44,10 @@ internal static class RgSubCommand {
                 // 用户显式写 '-' 时无限等（`git diff | jcc rg x -` 可能是慢管道）；
                 // 「没给路径所以猜 stdin」时必须有上限，否则 stdin 是打开但永不 EOF 的管道就永久挂住。
                 var stdinContent = parsed.StdinPathInferred
-                    ? await ReadInferredStdinAsync(ct).ConfigureAwait(false)
+                    ? await RgStreamRunner.ReadInferredStdinAsync(ct).ConfigureAwait(false)
                     : (string?)await Console.In.ReadToEndAsync(ct).ConfigureAwait(false);
                 if (stdinContent is null) {
-                    Console.Error.WriteLine($"错误: 没有指定搜索路径，且 {InferredStdinTimeout.TotalSeconds:0} 秒内没有从 stdin 读到内容。");
+                    Console.Error.WriteLine($"错误: 没有指定搜索路径，且 {RgStreamRunner.InferredStdinTimeout.TotalSeconds:0} 秒内没有从 stdin 读到内容。");
                     Console.Error.WriteLine("      请显式传路径（jcc rg <pattern> <path>），或用 '-' 明确表示从 stdin 读取。");
                     return 1;
                 }
@@ -87,7 +84,7 @@ internal static class RgSubCommand {
             try {
                 var query = BuildQuery(parsed, pattern, paths);
 
-                if (parsed.Output.Stream && !CanStream(parsed)) {
+                if (parsed.Output.Stream && !RgStreamRunner.CanStream(parsed)) {
                     var reasons = new List<string>();
                     if (parsed.Output.Json) reasons.Add("--json");
                     if (parsed.Output.ListFiles) reasons.Add("--files");
@@ -97,8 +94,8 @@ internal static class RgSubCommand {
                         Console.Error.WriteLine($"提示: --stream 与 {string.Join(", ", reasons)} 不兼容，已回退全量模式。");
                 }
 
-                if (CanStream(parsed)) {
-                    var streamed = await Task.Run(() => StreamSearch(query, parsed, token), token).ConfigureAwait(false);
+                if (RgStreamRunner.CanStream(parsed)) {
+                    var streamed = await Task.Run(() => RgStreamRunner.StreamSearch(query, parsed, token), token).ConfigureAwait(false);
                     return streamed;
                 }
 
@@ -109,7 +106,7 @@ internal static class RgSubCommand {
                     Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
                     return 124;
                 }
-                return OutputOutcome(outcome, parsed, stdinTempFile);
+                return RgOutputWriter.OutputOutcome(outcome, parsed, stdinTempFile);
             } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
                 Console.Error.WriteLine($"搜索超时（{parsed.Output.TimeoutSeconds}s）— 已硬终止。");
                 return 124;
@@ -153,7 +150,7 @@ internal static class RgSubCommand {
                 return 124;
             }
 
-            return OutputOutcome(outcome, opts);
+            return RgOutputWriter.OutputOutcome(outcome, opts);
         } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
             Console.Error.WriteLine($"列文件超时（{opts.Output.TimeoutSeconds}s）— 已硬终止。");
             return 124;
@@ -556,182 +553,12 @@ internal static class RgSubCommand {
 
     private static bool IsRootOrUnsafePath(string? path) => PathSafetyValidator.IsRootOrUnsafePath(path);
 
-    private static bool CanStream(RgOptions opts) =>
-        opts.Output.Stream
-        && !opts.Output.Json
-        && !opts.Output.ListFiles
-        && (string.IsNullOrEmpty(opts.Output.Sort) || opts.Output.Sort == "none")
-        && (!opts.Output.Offset.HasValue || opts.Output.Offset.Value == 0);
 
-    private static int StreamSearch(RgQuery query, RgOptions opts, CancellationToken token) {
-        var hasOutput = false;
-        var fileCount = 0;
-        var limit = opts.Output.HeadLimit.HasValue ? opts.Output.HeadLimit.Value : 250;
-        using var streamCts = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var sb = new StringBuilder(256);
-        try {
-            RgEngine.Search(query, streamCts.Token, onFileResult: r => {
-                var current = Interlocked.Increment(ref fileCount);
-                if (limit > 0 && current > limit)
-                    return;
-                hasOutput = true;
-                sb.Clear();
-                switch (opts.Output.OutputMode) {
-                    case SearchOutputMode.Content:
-                        if (r.ContentLines is not null)
-                            foreach (var line in r.ContentLines)
-                                sb.Append(line).Append('\n');
-                        break;
-                    case SearchOutputMode.Count:
-                        sb.Append(r.FilePath.Replace('\\', '/')).Append(':').Append(r.MatchCount).Append('\n');
-                        break;
-                    default:
-                        sb.Append(r.FilePath.Replace('\\', '/')).Append('\n');
-                        break;
-                }
-                if (sb.Length > 0)
-                    Console.Write(sb);
-                if (limit > 0 && current == limit)
-                    streamCts.Cancel();
-            });
-        } catch (OperationCanceledException) when (!token.IsCancellationRequested && limit > 0 && Volatile.Read(ref fileCount) >= limit) {
-            // head-limit 截断，非超时
-        } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
-            Console.Error.WriteLine($"搜索超时（{opts.Output.TimeoutSeconds}s）。请缩小搜索范围、用 --type/-g 过滤，或增加 --timeout。");
-            return 124;
-        }
-        if (hasOutput && limit > 0 && Volatile.Read(ref fileCount) >= limit)
-            Console.Write($"[pagination: limit: {limit}]\n");
-        return hasOutput ? 0 : 1;
-    }
 
-    private static int OutputOutcome(RgOutcome outcome, RgOptions opts, string? stdinTempFile = null) {
-        if (!outcome.Success) {
-            Console.Error.WriteLine(outcome.Error ?? "搜索失败");
-            return 1;
-        }
 
-        if (outcome.Results.Count == 0) {
-            if (opts.Output.Json) {
-                var result = new RgJsonResult([], 0, 0);
-                System.Console.WriteLine(RgJsonContext.UnescapeHtmlChars(JsonSerializer.Serialize(new RgJsonEnvelope(false, result), RgJsonContext.Safe.RgJsonEnvelope)));
-            }
-            return 1;
-        }
 
-        if (opts.Output.Json) {
-            OutputJson(outcome, stdinTempFile);
-            return 0;
-        }
 
-        var sb = new StringBuilder(256);
-        // stdin 在内部被落到临时文件才能复用搜索管线，但那个路径带随机 GUID 且对用户毫无意义，
-        // 三种文本输出必须统一改写成 <stdin>（JSON 分支一直是这么做的，文本分支曾经漏了）。
-        var stdinPrefix = stdinTempFile?.Replace('\\', '/');
-        switch (opts.Output.OutputMode) {
-            case SearchOutputMode.Content:
-            foreach (var r in outcome.Results) {
-                if (r.ContentLines is null) continue;
-                foreach (var line in r.ContentLines)
-                    sb.Append(StripStdinPrefix(line, stdinPrefix)).Append('\n');
-            }
-            break;
-            case SearchOutputMode.Count:
-            foreach (var r in outcome.Results)
-                sb.Append(DisplayPath(r.FilePath, stdinPrefix)).Append(':').Append(r.MatchCount).Append('\n');
-            sb.Append($"Found {outcome.TotalMatches} total matches across {outcome.Results.Count} file(s).");
-            break;
-            default:
-            foreach (var r in outcome.Results)
-                sb.Append(DisplayPath(r.FilePath, stdinPrefix)).Append('\n');
-            break;
-        }
 
-        if (outcome.AppliedLimit.HasValue || (outcome.AppliedOffset.HasValue && outcome.AppliedOffset.Value > 0)) {
-            var parts = new List<string>(2);
-            if (outcome.AppliedLimit.HasValue) parts.Add($"limit: {outcome.AppliedLimit.Value}");
-            if (outcome.AppliedOffset.HasValue && outcome.AppliedOffset.Value > 0) parts.Add($"offset: {outcome.AppliedOffset.Value}");
-            sb.Append($"[pagination: {string.Join(", ", parts)}]\n");
-        }
-
-        Console.Write(sb);
-        return 0;
-    }
-
-    private static void OutputJson(RgOutcome outcome, string? stdinTempFile = null) {
-        var stdinPrefix = stdinTempFile?.Replace('\\', '/');
-        var matches = new List<RgJsonMatch>(outcome.Results.Count);
-        foreach (var r in outcome.Results) {
-            var displayFile = DisplayPath(r.FilePath, stdinPrefix);
-            List<string>? lines = null;
-            if (r.ContentLines is not null && r.ContentLines.Count > 0) {
-                lines = new List<string>(r.ContentLines.Count);
-                foreach (var line in r.ContentLines)
-                    lines.Add(StripStdinPrefix(line, stdinPrefix));
-            }
-            matches.Add(new RgJsonMatch(displayFile, r.MatchCount, lines));
-        }
-        var result = new RgJsonResult(matches, outcome.TotalMatches, outcome.Results.Count);
-        System.Console.WriteLine(RgJsonContext.UnescapeHtmlChars(JsonSerializer.Serialize(new RgJsonEnvelope(true, result), RgJsonContext.Safe.RgJsonEnvelope)));
-    }
-
-    /// <summary>
-    /// 读 stdin，超过 <see cref="InferredStdinTimeout"/> 没读到内容就放弃（返回 null）。
-    /// <para>为什么需要上限：stdin 若是「打开但永不 EOF」的管道（agent、CI、包装脚本都长这样），
-    /// <c>ReadToEnd</c> 会永不返回。而这个 <c>"-"</c> 是程序自己猜出来的（用户没给路径），
-    /// 不该让一次猜错变成静默挂死 —— 实测直跑 <c>jcc-rg id:</c> 在死管道上挂 15 秒以上、零输出。</para>
-    /// <para>阻塞读放在长驻线程上：Windows 上重定向 stdin 是同步原生 ReadFile，取消令牌打断不了，
-    /// 只能等超时后直接放弃这个线程（随进程退出回收）。</para>
-    /// </summary>
-    private static async Task<string?> ReadInferredStdinAsync(CancellationToken ct) {
-        var reader = Task.Factory.StartNew(
-            () => Console.In.ReadToEnd(),
-            CancellationToken.None,
-            TaskCreationOptions.LongRunning,
-            TaskScheduler.Default);
-        var finished = await Task.WhenAny(reader, Task.Delay(InferredStdinTimeout, ct)).ConfigureAwait(false);
-        if (ReferenceEquals(finished, reader))
-            return await reader.ConfigureAwait(false);
-        ct.ThrowIfCancellationRequested();
-        return null;
-    }
-
-    /// <summary>把 stdin 临时文件路径换成用户能理解的 <c>&lt;stdin&gt;</c>，其余路径原样返回。</summary>
-    private static string DisplayPath(string filePath, string? stdinPrefix) {
-        var normalized = filePath.Replace('\\', '/');
-        return stdinPrefix is not null && string.Equals(normalized, stdinPrefix, StringComparison.Ordinal)
-            ? "<stdin>"
-            : normalized;
-    }
-
-    /// <summary>剥离 stdin 临时文件路径前缀，返回用户可见的行内容（无前缀或剥离失败时原样返回）。</summary>
-    private static string StripStdinPrefix(string line, string? stdinPrefix) {
-        if (stdinPrefix is null || !line.StartsWith(stdinPrefix, StringComparison.Ordinal))
-            return line;
-        var afterPrefix = line.AsSpan(stdinPrefix.Length);
-        var colonIdx = afterPrefix.IndexOf(':');
-        if (colonIdx < 0)
-            return afterPrefix.ToString();
-        var afterColon = afterPrefix[(colonIdx + 1)..];
-        var nextColon = afterColon.IndexOf(':');
-        return nextColon >= 0 ? afterColon[(nextColon + 1)..].ToString() : afterColon.ToString();
-    }
-
-    private static void AppendEscaped(StringBuilder sb, string text) {
-        foreach (var c in text) {
-            switch (c) {
-                case '"': sb.Append("\\\""); break;
-                case '\\': sb.Append("\\\\"); break;
-                case '\n': sb.Append("\\n"); break;
-                case '\r': sb.Append("\\r"); break;
-                case '\t': sb.Append("\\t"); break;
-                default:
-                if (c < 0x20) sb.Append($"\\u{(int)c:X4}");
-                else sb.Append(c);
-                break;
-            }
-        }
-    }
 
     private static void PrintUsage() {
         Console.WriteLine("jcc rg <pattern> <path> [path...] — ripgrep 兼容搜索（mmap +AOT + PLINQ 并行 + 零 GC）");

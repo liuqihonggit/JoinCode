@@ -352,3 +352,28 @@
 > 新增参数对象均语义分组，单类字段 ≤5；未纳入 WebFetchResult/BashSecurityData/InitReplBridgeAsync（收益低/单例/无生产调用）。
 > 相关工程 0 警告 0 错误；测试合计 2213 全通过；真机 jcc --version/--help 正常。
 > AgentFactory.Create 16→6 曾实现后撤回：IAgentFactory 属 Abstractions.Interfaces 跨组件契约，CI 增量打包（ADR 0187 incremental）下受影响组件间仍引用缓存旧包，接口签名变更不传播（CS0535/CS0246）；待 CI 增量机制支持受影响组件间源码引用后再做（或走 full 模式）。
+
+### 批次二十二执行记录（2026-12-09，激进整批 14 项：12 文件拆分 + 2 长类型提取）
+
+| 文件（类型数） | 目录文件数 | 验收 |
+|---|---|---|
+| IAgentService.cs（12） | 20→31 | Abstractions.Interfaces 0 错误 |
+| ToolModels.cs（12） | 9→20 | Abstractions.Models 0 错误 |
+| InfrastructureEntities.cs（12） | 5→16 | Abstractions.Entity 0 错误 |
+| AgentRoleNodes.cs（11） | 17→27 | Agents.Services.Support 0 错误 |
+| CronScheduler.cs（11） | 4→14 | Scheduling 0 错误 / 287 通过 |
+| PermissionConfig.cs（11） | 3→13 | Guard.Permission 0 错误 |
+| ILspService.cs（11） | 3→13 | Abstractions.Perception 0 错误 |
+| NotebookModels.cs（11） | 2→12 | Abstractions.Primitives.Models 0 错误 |
+| PsAstTypes.cs（10） | 17→26 | Guard.Security 0 错误 / 1359 通过 |
+| BridgeClient.cs（10） | 12→21 | Bridge 0 错误 / 639 通过 |
+| IFileOperationService.cs（10） | 11→20 | Abstractions.Memory 0 错误 |
+| TeamCommands.cs（10） | 7→16 | Abstractions.Primitives.Commands 0 错误 |
+
+| 长类型 | 行数变化 | 提取类 | 验收 |
+|---|---|---|---|
+| RgSubCommand | 784→611 | RgOutputWriter + RgStreamRunner，清理零调用 AppendEscaped 死方法 | Rg 154 通过 |
+| ReferenceResolver | 757→632 | ReferenceTextMatcher（7 纯函数 + ExtensionPatterns 表） | Brain.Context 979 通过 |
+
+> 整批一次改完统一编译：14 个受影响项目 + 主 JoinCode 全部 0 警告 0 错误；测试合计 3418 全通过。
+> 真机 jcc --version/--help 正常；jcc-rg.exe 实际搜索 EXIT=0。

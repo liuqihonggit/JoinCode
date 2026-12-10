@@ -66,7 +66,7 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
         string directoryPath,
         bool recursive = false,
         CancellationToken cancellationToken = default) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
 
         try {
             if (!_fs.DirectoryExists(normalizedPath)) {
@@ -124,19 +124,19 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
 
     /// <inheritdoc />
     public bool DirectoryExists(string directoryPath) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
         return _fs.DirectoryExists(normalizedPath);
     }
 
     /// <inheritdoc />
     public Task<bool> DirectoryExistsAsync(string directoryPath, CancellationToken cancellationToken = default) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
         return Task.FromResult(_fs.DirectoryExists(normalizedPath));
     }
 
     /// <inheritdoc />
     public DirectoryInfo CreateDirectory(string directoryPath) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
         return _fs.CreateDirectory(normalizedPath);
     }
 
@@ -154,25 +154,25 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
 
     /// <inheritdoc />
     public DateTime GetDirectoryLastWriteTimeUtc(string directoryPath) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
         return _fs.GetDirectoryLastWriteTimeUtc(normalizedPath);
     }
 
     /// <inheritdoc />
     public void SetDirectoryLastWriteTimeUtc(string directoryPath, DateTime utcTime) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
         _fs.SetDirectoryLastWriteTimeUtc(normalizedPath, utcTime);
     }
 
     /// <inheritdoc />
     public DateTime GetFileLastWriteTime(string filePath) {
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
         return _fs.GetLastWriteTime(normalizedPath);
     }
 
     /// <inheritdoc />
     public Task<DateTime> GetLastWriteTimeUtcAsync(string filePath, CancellationToken cancellationToken = default) {
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
         return Task.FromResult(_fs.GetLastWriteTimeUtc(normalizedPath));
     }
 
@@ -196,7 +196,7 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
 
     /// <inheritdoc />
     public IEnumerable<string> EnumerateFiles(string directoryPath, string searchPattern, SearchOption searchOption) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
         if (!_fs.DirectoryExists(normalizedPath)) {
             return Enumerable.Empty<string>();
         }
@@ -205,7 +205,7 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
 
     /// <inheritdoc />
     public IEnumerable<string> EnumerateDirectories(string directoryPath, string searchPattern, SearchOption searchOption) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
         if (!_fs.DirectoryExists(normalizedPath)) {
             return Enumerable.Empty<string>();
         }
@@ -214,7 +214,7 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
 
     /// <inheritdoc />
     public string[] GetFiles(string directoryPath, string searchPattern, SearchOption searchOption) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
         if (!_fs.DirectoryExists(normalizedPath)) {
             return Array.Empty<string>();
         }
@@ -223,7 +223,7 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
 
     /// <inheritdoc />
     public string[] GetDirectories(string directoryPath, string searchPattern, SearchOption searchOption) {
-        var normalizedPath = NormalizePath(directoryPath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, directoryPath);
         if (!_fs.DirectoryExists(normalizedPath)) {
             return Array.Empty<string>();
         }
@@ -234,7 +234,7 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
     public async Task<FileMetadataResult> ReadFileWithMetadataAsync(
         string filePath,
         CancellationToken cancellationToken = default) {
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
         try {
             if (!_fs.FileExists(normalizedPath)) {
                 var diagnostic = FileSuggestionHelper.BuildFileNotFoundDiagnostic(normalizedPath, _fs);
@@ -277,7 +277,7 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
         Encoding? encoding = null,
         string? lineEndings = null,
         CancellationToken cancellationToken = default) {
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
         try {
             // 编码检测：优先用传入编码，其次检测文件原有编码，最后默认 UTF-8
             var effectiveEncoding = encoding;
@@ -313,11 +313,4 @@ public sealed partial class FileOperationService : ServiceEntity, IFileOperation
         }
     }
 
-    private string NormalizePath(string path) {
-        if (Path.IsPathFullyQualified(path)) {
-            return _fs.GetFullPath(path);
-        }
-
-        return _fs.GetFullPath(_fs.CombinePath(_fs.GetCurrentDirectory(), path));
-    }
 }

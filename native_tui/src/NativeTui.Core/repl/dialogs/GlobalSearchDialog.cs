@@ -108,13 +108,13 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
         }
 
         var row = frame.Y + 1;
-        MessageRenderer.RenderPermissionBorder(screen, RowFrame(frame, row++), theme);
-        MessageRenderer.RenderModelTitle(screen, RowFrame(frame, row++), theme, TitleText);
-        RenderQueryRow(screen, RowFrame(frame, row++));
+        MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
+        MessageRenderer.RenderModelTitle(screen, DialogLayout.RowFrame(frame, row++), theme, TitleText);
+        RenderQueryRow(screen, DialogLayout.RowFrame(frame, row++));
         row++;
         if (Results.Count == 0)
         {
-            RenderStatusRow(screen, RowFrame(frame, row++));
+            RenderStatusRow(screen, DialogLayout.RowFrame(frame, row++));
         }
         else
         {
@@ -122,7 +122,7 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
         }
 
         row++;
-        RenderFooterRow(screen, RowFrame(frame, row));
+        RenderFooterRow(screen, DialogLayout.RowFrame(frame, row));
     }
 
     /// <summary>键路由 — 消费返回 true（对话框活跃态的分派终结）；未消费返回 false（宿主继续
@@ -264,12 +264,12 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
         for (var i = 0; i < visible; i++)
         {
             var itemIndex = _windowStart + i;
-            RenderResultRow(screen, RowFrame(frame, row++), theme, Results[itemIndex], itemIndex == SelectedIndex);
+            RenderResultRow(screen, DialogLayout.RowFrame(frame, row++), theme, Results[itemIndex], itemIndex == SelectedIndex);
         }
 
         if (HiddenCount > 0)
         {
-            RenderOverflowRow(screen, RowFrame(frame, row++));
+            RenderOverflowRow(screen, DialogLayout.RowFrame(frame, row++));
         }
 
         return row;
@@ -362,5 +362,4 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

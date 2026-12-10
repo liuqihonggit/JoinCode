@@ -27,7 +27,7 @@ public sealed class FileReader {
         int? offset = null,
         int? limit = null,
         CancellationToken cancellationToken = default) {
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
 
         try {
             if (_fs.DirectoryExists(normalizedPath)) {
@@ -142,7 +142,7 @@ public sealed class FileReader {
 
     /// <inheritdoc />
     public bool FileExists(string filePath) {
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
         return _fs.FileExists(normalizedPath);
     }
 
@@ -150,7 +150,7 @@ public sealed class FileReader {
     /// 异步检查文件是否存在
     /// </summary>
     public Task<bool> FileExistsAsync(string filePath, CancellationToken cancellationToken = default) {
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
         return Task.FromResult(File.Exists(normalizedPath));
     }
 
@@ -194,13 +194,6 @@ public sealed class FileReader {
         }
     }
 
-    private string NormalizePath(string path) {
-        if (Path.IsPathFullyQualified(path)) {
-            return _fs.GetFullPath(path);
-        }
-
-        return _fs.GetFullPath(_fs.CombinePath(_fs.GetCurrentDirectory(), path));
-    }
 
     /// <summary>
     /// Find a file with the same base name but different extension in the same directory.

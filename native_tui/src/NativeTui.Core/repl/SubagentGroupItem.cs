@@ -31,7 +31,7 @@ public sealed class SubagentGroupItem(SubagentGroupCoordinator coordinator) : IS
     public void Render(Screen screen, Rect frame, Theme theme)
     {
         var row = frame.Y + 1;
-        MessageRenderer.RenderSubagentHeader(screen, RowFrame(frame, row++), theme, Coordinator.HeaderText, Coordinator.AllComplete, Coordinator.AnyError, AnimTimeMs);
+        MessageRenderer.RenderSubagentHeader(screen, DialogLayout.RowFrame(frame, row++), theme, Coordinator.HeaderText, Coordinator.AllComplete, Coordinator.AnyError, AnimTimeMs);
 
         var hideType = Coordinator.AllSameType;
         if (Coordinator.IsExpanded)
@@ -50,13 +50,13 @@ public sealed class SubagentGroupItem(SubagentGroupCoordinator coordinator) : IS
             var entry = Coordinator.Agents[index];
             var isLastOfGroup = index == Coordinator.Count - 1;
             var isRunning = !entry.IsDone;
-            MessageRenderer.RenderSubagentStatusRow(screen, RowFrame(frame, row++), theme, isLastOfGroup, entry, isRunning, hideType);
-            MessageRenderer.RenderSubagentActivityRow(screen, RowFrame(frame, row++), theme, isLastOfGroup, ActivityText(entry), isRunning);
+            MessageRenderer.RenderSubagentStatusRow(screen, DialogLayout.RowFrame(frame, row++), theme, isLastOfGroup, entry, isRunning, hideType);
+            MessageRenderer.RenderSubagentActivityRow(screen, DialogLayout.RowFrame(frame, row++), theme, isLastOfGroup, ActivityText(entry), isRunning);
         }
 
         if (Coordinator.HiddenCount > 0)
         {
-            MessageRenderer.RenderModelOverflow(screen, RowFrame(frame, row), theme, Coordinator.HiddenCount);
+            MessageRenderer.RenderModelOverflow(screen, DialogLayout.RowFrame(frame, row), theme, Coordinator.HiddenCount);
         }
     }
 
@@ -65,21 +65,21 @@ public sealed class SubagentGroupItem(SubagentGroupCoordinator coordinator) : IS
     private static void RenderExpandedEntry(Screen screen, Rect frame, Theme theme, ref int row, SubagentEntry entry, bool isLastOfGroup, bool hideType)
     {
         var isRunning = !entry.IsDone;
-        MessageRenderer.RenderSubagentStatusRow(screen, RowFrame(frame, row++), theme, isLastOfGroup, entry, isRunning, hideType);
+        MessageRenderer.RenderSubagentStatusRow(screen, DialogLayout.RowFrame(frame, row++), theme, isLastOfGroup, entry, isRunning, hideType);
         if (entry.RecentActivities.Count == 0)
         {
-            MessageRenderer.RenderSubagentActivityRow(screen, RowFrame(frame, row++), theme, isLastOfGroup, ActivityText(entry), isRunning);
+            MessageRenderer.RenderSubagentActivityRow(screen, DialogLayout.RowFrame(frame, row++), theme, isLastOfGroup, ActivityText(entry), isRunning);
             return;
         }
 
         foreach (var activity in entry.RecentActivities)
         {
-            MessageRenderer.RenderSubagentActivityRow(screen, RowFrame(frame, row++), theme, isLastOfGroup, $"{activity.ToolName}: {activity.Summary}", isRunning);
+            MessageRenderer.RenderSubagentActivityRow(screen, DialogLayout.RowFrame(frame, row++), theme, isLastOfGroup, $"{activity.ToolName}: {activity.Summary}", isRunning);
         }
 
         if (entry.HiddenActivityCount > 0)
         {
-            MessageRenderer.RenderSubagentActivityRow(screen, RowFrame(frame, row++), theme, isLastOfGroup, $"+{entry.HiddenActivityCount} more tool uses", isRunning);
+            MessageRenderer.RenderSubagentActivityRow(screen, DialogLayout.RowFrame(frame, row++), theme, isLastOfGroup, $"+{entry.HiddenActivityCount} more tool uses", isRunning);
         }
     }
 
@@ -94,5 +94,4 @@ public sealed class SubagentGroupItem(SubagentGroupCoordinator coordinator) : IS
         : $"{entry.LastToolName}: {entry.LastToolSummary}";
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

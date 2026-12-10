@@ -50,8 +50,8 @@ public sealed class BackgroundTaskDetailDialog(BackgroundTaskEntry entry, long n
     public void Render(Screen screen, Rect frame, Theme theme)
     {
         var row = frame.Y + 1;
-        MessageRenderer.RenderPermissionBorder(screen, RowFrame(frame, row++), theme);
-        MessageRenderer.RenderModelTitle(screen, RowFrame(frame, row++), theme, TitleText);
+        MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
+        MessageRenderer.RenderModelTitle(screen, DialogLayout.RowFrame(frame, row++), theme, TitleText);
         row++;
         row = RenderField(screen, frame, row, KindLabel, Entry.Kind);
         row = RenderField(screen, frame, row, TaskIdLabel, Entry.TaskId);
@@ -105,5 +105,4 @@ public sealed class BackgroundTaskDetailDialog(BackgroundTaskEntry entry, long n
     private int DescriptionLines(int width) => Math.Max(1, WrapDescription(width).Length);
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

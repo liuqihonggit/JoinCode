@@ -22,11 +22,11 @@ public sealed class AskQuestionDialogItem(AskQuestionCoordinator coordinator) : 
         }
 
         var row = frame.Y + 1;
-        MessageRenderer.RenderPermissionBorder(screen, RowFrame(frame, row++), theme);
-        MessageRenderer.RenderPermissionTitle(screen, RowFrame(frame, row++), theme,
+        MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
+        MessageRenderer.RenderPermissionTitle(screen, DialogLayout.RowFrame(frame, row++), theme,
             $"Question {Coordinator.QuestionIndex + 1}/{Coordinator.Questions.Count}");
-        MessageRenderer.RenderPermissionDescription(screen, RowFrame(frame, row++), theme, current.Header);
-        MessageRenderer.RenderPermissionDescription(screen, RowFrame(frame, row++), theme, current.Question);
+        MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, current.Header);
+        MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, current.Question);
         row++;
 
         for (var i = 0; i < current.Options.Count; i++)
@@ -35,11 +35,11 @@ public sealed class AskQuestionDialogItem(AskQuestionCoordinator coordinator) : 
             var label = current.MultiSelect
                 ? $"{(Coordinator.SelectedIndices.Contains(i) ? "[x]" : "[ ]")} {option.Label}"
                 : option.Label;
-            MessageRenderer.RenderPermissionOption(screen, RowFrame(frame, row++), theme, i, label, i == Coordinator.FocusIndex);
+            MessageRenderer.RenderPermissionOption(screen, DialogLayout.RowFrame(frame, row++), theme, i, label, i == Coordinator.FocusIndex);
         }
 
         row++;
-        RenderHint(screen, RowFrame(frame, row), theme, current.MultiSelect);
+        RenderHint(screen, DialogLayout.RowFrame(frame, row), theme, current.MultiSelect);
     }
 
     /// <summary>操作提示 — 单选/多选提示不同，统一 dim。</summary>
@@ -53,5 +53,4 @@ public sealed class AskQuestionDialogItem(AskQuestionCoordinator coordinator) : 
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

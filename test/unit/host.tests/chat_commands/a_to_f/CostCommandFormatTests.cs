@@ -126,7 +126,7 @@ public class CostCommandFormatTests {
     }
 
     [Fact]
-    public void FormatTotalCost_SingleLineChange_ShouldUseSingular() {
+    public void FormatTotalCost_SingleLineChange_ShouldUseChineseUnit() {
         var stats = new CostStatistics {
             LinesAdded = 1,
             LinesRemoved = 1,

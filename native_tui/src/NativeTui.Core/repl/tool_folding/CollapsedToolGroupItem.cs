@@ -34,14 +34,13 @@ public sealed class CollapsedToolGroupItem(ToolGroupAggregator aggregator) : ISc
     {
         Aggregator.OnFrame(AnimTimeMs);
         var row = frame.Y + 1;
-        MessageRenderer.RenderCollapsedGroupSummary(screen, RowFrame(frame, row++), theme, Aggregator.SummaryText, IsActive, AnimTimeMs);
+        MessageRenderer.RenderCollapsedGroupSummary(screen, DialogLayout.RowFrame(frame, row++), theme, Aggregator.SummaryText, IsActive, AnimTimeMs);
 
         if (Aggregator.HintText is { Length: > 0 } hint && ShowsHint)
         {
-            MessageRenderer.RenderToolResult(screen, RowFrame(frame, row), theme, hint);
+            MessageRenderer.RenderToolResult(screen, DialogLayout.RowFrame(frame, row), theme, hint);
         }
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

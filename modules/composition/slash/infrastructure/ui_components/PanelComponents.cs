@@ -3,7 +3,7 @@ namespace JoinCode.Cli;
 // ─── TabPanel ───
 
 /// <summary>
-/// Tab 面板 — CLI 简化版，顺序显示所有 Tab 内容
+/// Tab 面板 — 无交互终端顺序显示各段内容（不是可切换的标签页）
 /// </summary>
 public sealed class TabPanel {
     private readonly string[] _tabNames;
@@ -33,7 +33,7 @@ public sealed class TabPanel {
                 TerminalHelper.WriteLine();
             }
 
-            TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Bold}[{_tabNames[i]}]{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Bold}{_tabNames[i]}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine();
 
             var content = _contentProvider(i);

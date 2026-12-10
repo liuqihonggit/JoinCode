@@ -22,21 +22,18 @@ public sealed class CostCommand(IModelConfigLoader? modelConfigLoader = null) : 
 
         var args = ChatCommandBase.GetSplitArgs(context);
         var scope = args.Length > 0 ? args[0].ToLowerInvariant() : "session";
+        if (scope is not (CostScopeEnumConstants.Today or CostScopeEnumConstants.Session or CostScopeEnumConstants.Total)) {
+            TerminalHelper.WriteLine($"未知统计范围: {scope}。用法: /cost [today|session|total]");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
 
         CostStatistics stats;
 
-        switch (scope) {
-            case CostScopeEnumConstants.Today:
-            stats = services.CostTracker.GetTodayStatistics();
-            break;
-            case CostScopeEnumConstants.Total:
-            stats = services.CostTracker.GetTotalStatistics();
-            break;
-            case CostScopeEnumConstants.Session:
-            default:
-            stats = services.CostTracker.GetSessionStatistics(context.SessionId);
-            break;
-        }
+        stats = scope switch {
+            CostScopeEnumConstants.Today => services.CostTracker.GetTodayStatistics(),
+            CostScopeEnumConstants.Total => services.CostTracker.GetTotalStatistics(),
+            _ => services.CostTracker.GetSessionStatistics(context.SessionId)
+        };
 
         var output = FormatTotalCost(stats);
         TerminalHelper.WriteLine(output);

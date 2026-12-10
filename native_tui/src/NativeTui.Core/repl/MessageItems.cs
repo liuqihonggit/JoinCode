@@ -455,18 +455,18 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
             if (IsExpanded)
             {
                 // ctrl+o 展开态 — 错误正文同样套展开块背景
-                MessageRenderer.RenderExpandedToolErrorLine(screen, RowFrame(frame, row), theme, _errorLines[i], i == 0);
+                MessageRenderer.RenderExpandedToolErrorLine(screen, DialogLayout.RowFrame(frame, row), theme, _errorLines[i], i == 0);
             }
             else
             {
-                MessageRenderer.RenderToolErrorLine(screen, RowFrame(frame, row), theme, _errorLines[i], i == 0);
+                MessageRenderer.RenderToolErrorLine(screen, DialogLayout.RowFrame(frame, row), theme, _errorLines[i], i == 0);
             }
             row++;
         }
 
         if (ShowsErrorHint)
         {
-            MessageRenderer.RenderErrorCollapseHint(screen, RowFrame(frame, row), theme, _errorLines.Length - rendered);
+            MessageRenderer.RenderErrorCollapseHint(screen, DialogLayout.RowFrame(frame, row), theme, _errorLines.Length - rendered);
             row++;
         }
 
@@ -479,7 +479,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
     {
         if (Stats is { IsEmpty: false } stats)
         {
-            MessageRenderer.RenderDiffStats(screen, RowFrame(frame, row), theme, stats);
+            MessageRenderer.RenderDiffStats(screen, DialogLayout.RowFrame(frame, row), theme, stats);
             return row + 1;
         }
 
@@ -488,7 +488,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
             return row;
         }
 
-        MessageRenderer.RenderToolResult(screen, RowFrame(frame, row), theme, DisplaySummary);
+        MessageRenderer.RenderToolResult(screen, DialogLayout.RowFrame(frame, row), theme, DisplaySummary);
         return row + 1;
     }
 
@@ -512,7 +512,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
             // TASK182 — 单 hunk 不渲染 "@@" 头（对齐 claude；行数计入 TotalPatchRows）
             if (patch.Length > 1)
             {
-                MessageRenderer.RenderDiffHeader(screen, RowFrame(frame, row), theme, hunk.Header);
+                MessageRenderer.RenderDiffHeader(screen, DialogLayout.RowFrame(frame, row), theme, hunk.Header);
                 row++;
                 renderedRows--;
                 if (renderedRows == 0)
@@ -529,7 +529,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
 
                 MessageRenderer.RenderDiffLine(
                     screen,
-                    RowFrame(frame, row),
+                    DialogLayout.RowFrame(frame, row),
                     theme,
                     hunk.Lines[lineIndex],
                     _lineNumbers[hunkIndex][lineIndex],
@@ -542,7 +542,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
 
         if (ShowsPatchHint)
         {
-            MessageRenderer.RenderDiffCollapseHint(screen, RowFrame(frame, row), theme, TotalPatchRows - RenderedPatchRows);
+            MessageRenderer.RenderDiffCollapseHint(screen, DialogLayout.RowFrame(frame, row), theme, TotalPatchRows - RenderedPatchRows);
             row++;
         }
 
@@ -572,7 +572,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
 
         if (_outputLines.Length == 0)
         {
-            MessageRenderer.RenderNoOutput(screen, RowFrame(frame, row), theme);
+            MessageRenderer.RenderNoOutput(screen, DialogLayout.RowFrame(frame, row), theme);
             return row + 1;
         }
 
@@ -587,21 +587,21 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
             {
                 if (IsExpanded)
                 {
-                    MessageRenderer.RenderExpandedToolResult(screen, RowFrame(frame, row), theme, _outputLines[0].TrimEnd('\r'));
+                    MessageRenderer.RenderExpandedToolResult(screen, DialogLayout.RowFrame(frame, row), theme, _outputLines[0].TrimEnd('\r'));
                 }
                 else
                 {
-                    MessageRenderer.RenderToolResult(screen, RowFrame(frame, row), theme, _outputLines[0].TrimEnd('\r'));
+                    MessageRenderer.RenderToolResult(screen, DialogLayout.RowFrame(frame, row), theme, _outputLines[0].TrimEnd('\r'));
                 }
             }
             else if (IsExpanded)
             {
                 // ctrl+o 展开态 — 满行展开块背景，与折叠态的零背景形成视觉区分（"分不清"修复）
-                MessageRenderer.RenderExpandedToolOutputLine(screen, RowFrame(frame, row), theme, _outputLines[i], dim);
+                MessageRenderer.RenderExpandedToolOutputLine(screen, DialogLayout.RowFrame(frame, row), theme, _outputLines[i], dim);
             }
             else
             {
-                MessageRenderer.RenderToolOutputLine(screen, RowFrame(frame, row), theme, _outputLines[i], dim);
+                MessageRenderer.RenderToolOutputLine(screen, DialogLayout.RowFrame(frame, row), theme, _outputLines[i], dim);
             }
 
             row++;
@@ -609,7 +609,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
 
         if (ShowsOutputHint)
         {
-            MessageRenderer.RenderToolOutputHint(screen, RowFrame(frame, row), theme, HiddenLines);
+            MessageRenderer.RenderToolOutputHint(screen, DialogLayout.RowFrame(frame, row), theme, HiddenLines);
             row++;
         }
 
@@ -650,7 +650,6 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 
     /// <summary>首行文本 + diff 行内容匹配（transcript 搜索）；错误形态按错误块全文匹配。</summary>
     public bool ContainsText(string query) =>

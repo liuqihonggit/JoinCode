@@ -96,18 +96,18 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         var form = ToolPermissionForms.Derive(request.ToolName, request.Description, frame.Width);
         var row = frame.Y + 1;
         Row(screen, frame, theme, row++, MessageRenderer.RenderPermissionBorder);
-        MessageRenderer.RenderPermissionTitle(screen, RowFrame(frame, row++), theme, form.Title);
+        MessageRenderer.RenderPermissionTitle(screen, DialogLayout.RowFrame(frame, row++), theme, form.Title);
         row++;
         // TASK107 — 工具行只显示（规范化后的）工具名：旧版把 description 塞进括号、
         // 紧接着描述行又整句重画，屏幕上同一句话出现两次。描述只由描述行承载。
         MessageRenderer.RenderPermissionToolLine(
             screen,
-            RowFrame(frame, row++),
+            DialogLayout.RowFrame(frame, row++),
             theme,
             ToolTitleFormatter.CanonicalName(request.ToolName));
         if (!string.IsNullOrEmpty(request.Description))
         {
-            MessageRenderer.RenderPermissionDescription(screen, RowFrame(frame, row++), theme, request.Description);
+            MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, request.Description);
         }
 
         RenderFormRegion(screen, frame, theme, ref row, form);
@@ -115,18 +115,18 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         RenderExplanationRegion(screen, frame, theme, ref row);
 
         row++;
-        MessageRenderer.RenderPermissionQuestion(screen, RowFrame(frame, row++), theme);
+        MessageRenderer.RenderPermissionQuestion(screen, DialogLayout.RowFrame(frame, row++), theme);
         for (var i = 0; i < PermissionCoordinator.OptionCount; i++)
         {
-            MessageRenderer.RenderPermissionOption(screen, RowFrame(frame, row++), theme, i, OptionLabels[i], i == Coordinator.FocusIndex);
+            MessageRenderer.RenderPermissionOption(screen, DialogLayout.RowFrame(frame, row++), theme, i, OptionLabels[i], i == Coordinator.FocusIndex);
             if (i == Coordinator.FocusIndex && Coordinator.FeedbackInputActive)
             {
-                RenderFeedbackInput(screen, RowFrame(frame, row++), theme);
+                RenderFeedbackInput(screen, DialogLayout.RowFrame(frame, row++), theme);
             }
         }
 
         row++;
-        RenderEscHint(screen, RowFrame(frame, row), theme, form.Kind);
+        RenderEscHint(screen, DialogLayout.RowFrame(frame, row), theme, form.Kind);
     }
 
     /// <summary>形态区渲染（S8）— Bash：命令折行 dim + 危险警告 warning 色 / File：路径 + patch 摘要；Fallback 跳过。</summary>
@@ -137,23 +137,23 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
             var commandStyle = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
             foreach (var line in form.CommandLines)
             {
-                RenderIndentedLine(screen, RowFrame(frame, row++), commandStyle, line);
+                RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), commandStyle, line);
             }
 
             if (form.DangerWarning is { } warning)
             {
-                RenderIndentedLine(screen, RowFrame(frame, row++), screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Warning }), warning);
+                RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Warning }), warning);
             }
         }
         else if (form.Kind == PermissionFormKind.File)
         {
             if (form.FilePath is { } filePath)
             {
-                RenderIndentedLine(screen, RowFrame(frame, row++), 0, filePath);
+                RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), 0, filePath);
             }
             if (form.HasPatchSummary)
             {
-                RenderPatchSummary(screen, RowFrame(frame, row++), theme, form.PatchAdded, form.PatchRemoved);
+                RenderPatchSummary(screen, DialogLayout.RowFrame(frame, row++), theme, form.PatchAdded, form.PatchRemoved);
             }
         }
     }
@@ -179,8 +179,8 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
             return;
         }
 
-        RenderIndentedLine(screen, RowFrame(frame, row++), 0, $"触发原因: {request.ToolName}({request.RuleContent})");
-        RenderIndentedLine(screen, RowFrame(frame, row++), screen.Styles.GetOrAdd(new TextStyle { Dim = true }), "/permissions 更新规则");
+        RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), 0, $"触发原因: {request.ToolName}({request.RuleContent})");
+        RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), screen.Styles.GetOrAdd(new TextStyle { Dim = true }), "/permissions 更新规则");
     }
 
     /// <summary>
@@ -201,30 +201,30 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         row++;
         if (phase == PermissionExplanationPhase.Loading)
         {
-            RenderIndentedLine(screen, RowFrame(frame, row++), dim, $"正在生成解释{LoadingDots()}");
+            RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), dim, $"正在生成解释{LoadingDots()}");
             return;
         }
 
         if (phase == PermissionExplanationPhase.Unavailable || Coordinator.Explanation is null)
         {
-            RenderIndentedLine(screen, RowFrame(frame, row++), dim, "解释不可用");
+            RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), dim, "解释不可用");
             return;
         }
 
         var view = Coordinator.Explanation;
         foreach (var line in ExplanationLines(frame.Width, view.Explanation))
         {
-            RenderIndentedLine(screen, RowFrame(frame, row++), 0, line);
+            RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), 0, line);
         }
 
         row++;
         foreach (var line in ExplanationLines(frame.Width, view.Reasoning))
         {
-            RenderIndentedLine(screen, RowFrame(frame, row++), 0, line);
+            RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), 0, line);
         }
 
         row++;
-        RenderRiskLine(screen, RowFrame(frame, row), theme, view);
+        RenderRiskLine(screen, DialogLayout.RowFrame(frame, row), theme, view);
         row++;
     }
 
@@ -323,9 +323,8 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 
     /// <summary>无边框参数的单行渲染转发。</summary>
     private static void Row(Screen screen, Rect frame, Theme theme, int row, Action<Screen, Rect, Theme> render) =>
-        render(screen, RowFrame(frame, row), theme);
+        render(screen, DialogLayout.RowFrame(frame, row), theme);
 }

@@ -40,25 +40,25 @@ public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string
         }
 
         var row = frame.Y + 1;
-        MessageRenderer.RenderPermissionBorder(screen, RowFrame(frame, row++), theme);
-        MessageRenderer.RenderModelTitle(screen, RowFrame(frame, row++), theme, title);
-        MessageRenderer.RenderModelSubtitle(screen, RowFrame(frame, row++), theme, subtitle);
+        MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
+        MessageRenderer.RenderModelTitle(screen, DialogLayout.RowFrame(frame, row++), theme, title);
+        MessageRenderer.RenderModelSubtitle(screen, DialogLayout.RowFrame(frame, row++), theme, subtitle);
         row++;
 
         for (var i = 0; i < Coordinator.VisibleCount; i++)
         {
             var itemIndex = Coordinator.WindowStart + i;
             var item = Coordinator.Items[itemIndex];
-            MessageRenderer.RenderModelListRow(screen, RowFrame(frame, row++), theme, itemIndex, item.DisplayName, item.IsCurrent, itemIndex == Coordinator.FocusIndex);
+            MessageRenderer.RenderModelListRow(screen, DialogLayout.RowFrame(frame, row++), theme, itemIndex, item.DisplayName, item.IsCurrent, itemIndex == Coordinator.FocusIndex);
             if (!string.IsNullOrEmpty(item.Description))
             {
-                MessageRenderer.RenderModelDescription(screen, RowFrame(frame, row++), theme, item.Description);
+                MessageRenderer.RenderModelDescription(screen, DialogLayout.RowFrame(frame, row++), theme, item.Description);
             }
         }
 
         if (Coordinator.HiddenCount > 0)
         {
-            MessageRenderer.RenderModelOverflow(screen, RowFrame(frame, row++), theme, Coordinator.HiddenCount);
+            MessageRenderer.RenderModelOverflow(screen, DialogLayout.RowFrame(frame, row++), theme, Coordinator.HiddenCount);
         }
 
         // effort 区（TASK066 D5）— 列表区块后独立区块（基准 ModelPicker.tsx:326-336 t24：
@@ -67,16 +67,16 @@ public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string
         {
             if (Coordinator.Focused is { SupportsEffort: true } focused)
             {
-                MessageRenderer.RenderModelEffortRow(screen, RowFrame(frame, row++), theme, Coordinator.DisplayEffort, Coordinator.DisplayEffort == focused.DefaultEffort);
+                MessageRenderer.RenderModelEffortRow(screen, DialogLayout.RowFrame(frame, row++), theme, Coordinator.DisplayEffort, Coordinator.DisplayEffort == focused.DefaultEffort);
             }
             else
             {
-                MessageRenderer.RenderModelEffortUnsupportedRow(screen, RowFrame(frame, row++), theme, Coordinator.Focused?.DisplayName);
+                MessageRenderer.RenderModelEffortUnsupportedRow(screen, DialogLayout.RowFrame(frame, row++), theme, Coordinator.Focused?.DisplayName);
             }
         }
 
         row++;
-        MessageRenderer.RenderModelShortcuts(screen, RowFrame(frame, row), theme, Shortcuts);
+        MessageRenderer.RenderModelShortcuts(screen, DialogLayout.RowFrame(frame, row), theme, Shortcuts);
     }
 
     /// <summary>可见项总高度（名称行 + 非空描述行）。</summary>
@@ -92,5 +92,4 @@ public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

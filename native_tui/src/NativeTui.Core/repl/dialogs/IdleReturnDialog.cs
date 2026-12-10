@@ -136,17 +136,17 @@ public sealed class IdleReturnDialog : IScrollItem
         }
 
         var row = frame.Y + 1;
-        MessageRenderer.RenderPermissionBorder(screen, RowFrame(frame, row++), theme);
-        MessageRenderer.RenderModelTitle(screen, RowFrame(frame, row++), theme, FormattedTitle);
-        RenderHintRow(screen, RowFrame(frame, row++));
+        MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
+        MessageRenderer.RenderModelTitle(screen, DialogLayout.RowFrame(frame, row++), theme, FormattedTitle);
+        RenderHintRow(screen, DialogLayout.RowFrame(frame, row++));
         row++;
         for (var i = 0; i < Options.Length; i++)
         {
-            RenderOptionRow(screen, RowFrame(frame, row++), theme, Options[i].Label, i == _selectedIndex);
+            RenderOptionRow(screen, DialogLayout.RowFrame(frame, row++), theme, Options[i].Label, i == _selectedIndex);
         }
 
         row++;
-        MessageRenderer.RenderModelShortcuts(screen, RowFrame(frame, row), theme, FooterText);
+        MessageRenderer.RenderModelShortcuts(screen, DialogLayout.RowFrame(frame, row), theme, FooterText);
     }
 
     /// <summary>
@@ -213,5 +213,4 @@ public sealed class IdleReturnDialog : IScrollItem
     }
 
     /// <summary>单行 frame（Y 为该渲染行，高度 1）。</summary>
-    private static Rect RowFrame(Rect frame, int row) => frame with { Y = row, Height = 1 };
 }

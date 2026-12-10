@@ -464,3 +464,13 @@
 
 > 修复 extract_methods.py 表达式体 + switch 块边界误判（用临时文件验证）。
 > NativeTui.Core/Primitives.Pipeline/Brain.ContextCore/Brain.Summary/JoinCode 全部 0 错误；测试 203+979+680 通过；真机正常。
+
+#### 批次二十八补充（共同类融合续 2 项）
+
+| 项 | 重复情况 | 融合方式 | 验收 |
+|---|---|---|---|
+| DialogLayout.RowFrame | native_tui 13 处逐字重复 | 抽 DialogLayout 共享类 | NativeTui.Core 0 错误 / 3447 通过 |
+| FileSystemPathNormalizer.Normalize | Infrastructure 4 处逐字重复 | 抽共享静态类 | Infrastructure 0 错误 / Infra.IO 338 通过 |
+
+> 另完成 rebase 冲突修复（6 文件保留 main 新文案）+ stash 走查改进合入（CostCommand scope 校验/TabPanel/测试命名）。
+> 未融合：MeasureHeight（数值巧合）、cli_nodes 参数解析（语义差异）、跨项目契约 DTO（CI 增量风险）。

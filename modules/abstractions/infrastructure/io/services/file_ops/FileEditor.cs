@@ -39,7 +39,7 @@ public sealed class FileEditor {
             return FileEditResult.FailureResult(filePath, oldString, newString, "old_string and new_string must be different");
         }
 
-        var normalizedPath2 = NormalizePath(filePath);
+        var normalizedPath2 = FileSystemPathNormalizer.Normalize(_fs, filePath);
 
         try {
             if (!_fs.FileExists(normalizedPath2)) {
@@ -126,7 +126,7 @@ public sealed class FileEditor {
             return FileEditResult.FailureResult(filePath, oldString, newString, "old_string and new_string are both empty");
         }
 
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
         try {
             if (_fs.FileExists(normalizedPath)) {
                 var (existingContent, _) = await ReadFileWithEncodingAsync(normalizedPath, cancellationToken).ConfigureAwait(false);
@@ -194,7 +194,7 @@ public sealed class FileEditor {
             return FileLineEditResult.FailureResult(filePath, startLine, endLine, rangeError);
         }
 
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
 
         try {
             if (!_fs.FileExists(normalizedPath)) {
@@ -261,13 +261,6 @@ public sealed class FileEditor {
     }
 
 
-    private string NormalizePath(string path) {
-        if (Path.IsPathFullyQualified(path)) {
-            return _fs.GetFullPath(path);
-        }
-
-        return _fs.GetFullPath(_fs.CombinePath(_fs.GetCurrentDirectory(), path));
-    }
 
     private async Task<(string Content, bool HasCrlf, Encoding Encoding)> ReadFileWithLineEndingDetectionAsync(string path, CancellationToken ct) {
         var snapshot = await AtomicFile.ReadSnapshotAsync(_fs, path, ct).ConfigureAwait(false);

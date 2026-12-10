@@ -35,7 +35,7 @@ public sealed class FileWriter {
             return FileWriteResult.FailureResult(filePath, $"内容太大 ({content.Length} 字节, 最大 {_config.MaxWriteSize} 字节)");
         }
 
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
 
         try {
             var operation = _fs.FileExists(normalizedPath) ? "update" : "create";
@@ -79,7 +79,7 @@ public sealed class FileWriter {
     public async Task<bool> DeleteFileAsync(
         string filePath,
         CancellationToken cancellationToken = default) {
-        var normalizedPath = NormalizePath(filePath);
+        var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);
 
         try {
             var deleted = await AtomicFile.DeleteAsync(_fs, normalizedPath, cancellationToken).ConfigureAwait(false);
@@ -97,8 +97,8 @@ public sealed class FileWriter {
     /// 复制文件
     /// </summary>
     public async Task<bool> CopyFileAsync(string sourcePath, string destPath, bool overwrite = false, CancellationToken cancellationToken = default) {
-        var normalizedSource = NormalizePath(sourcePath);
-        var normalizedDest = NormalizePath(destPath);
+        var normalizedSource = FileSystemPathNormalizer.Normalize(_fs, sourcePath);
+        var normalizedDest = FileSystemPathNormalizer.Normalize(_fs, destPath);
 
         try {
             if (!_fs.FileExists(normalizedSource)) {
@@ -122,8 +122,8 @@ public sealed class FileWriter {
     /// 移动文件
     /// </summary>
     public async Task<bool> MoveFileAsync(string sourcePath, string destPath, bool overwrite = false, CancellationToken cancellationToken = default) {
-        var normalizedSource = NormalizePath(sourcePath);
-        var normalizedDest = NormalizePath(destPath);
+        var normalizedSource = FileSystemPathNormalizer.Normalize(_fs, sourcePath);
+        var normalizedDest = FileSystemPathNormalizer.Normalize(_fs, destPath);
 
         try {
             if (!_fs.FileExists(normalizedSource)) {
@@ -147,8 +147,8 @@ public sealed class FileWriter {
     /// 创建符号链接
     /// </summary>
     public bool CreateSymbolicLink(string linkPath, string targetPath) {
-        var normalizedLink = NormalizePath(linkPath);
-        var normalizedTarget = NormalizePath(targetPath);
+        var normalizedLink = FileSystemPathNormalizer.Normalize(_fs, linkPath);
+        var normalizedTarget = FileSystemPathNormalizer.Normalize(_fs, targetPath);
 
         try {
             if (_fs.DirectoryExists(normalizedTarget) || _fs.FileExists(normalizedTarget)) {
@@ -166,11 +166,4 @@ public sealed class FileWriter {
         }
     }
 
-    private string NormalizePath(string path) {
-        if (Path.IsPathFullyQualified(path)) {
-            return _fs.GetFullPath(path);
-        }
-
-        return _fs.GetFullPath(_fs.CombinePath(_fs.GetCurrentDirectory(), path));
-    }
 }

@@ -278,7 +278,7 @@ public static class KeyPressParser
         // SGR 鼠标（ESC[<b;x;y M/m）解码为结构化鼠标事件（板块C基建C1）
         if (rest[0] == '<')
         {
-            return ParseSgrMouse(ref buffer, out key);
+            return KeyPressMouseParser.ParseSgrMouse(ref buffer, out key);
         }
 
         // linux console 功能键变体（ESC[[A-E = F1-F5 — 基准 parse-keypress.ts:310-312）
@@ -321,13 +321,13 @@ public static class KeyPressParser
         // 完整版含修饰位解码与防御（代理区/越界吞 Unknown），取代 main 侧 BuildSimple 的 'u' 简版分支
         if (final == 'u' && HasLeadingNumber(rest, scan))
         {
-            return ParseKittyCsiU(ref buffer, rest[..scan], out key);
+            return KeyPressKittyParser.ParseKittyCsiU(ref buffer, rest[..scan], out key);
         }
 
         // B1 融合 — xterm modifyOtherKeys（27;mod;code~ 三段形态，参数顺序与 CSI u 相反）
-        if (final == '~' && IsModifyOtherKeys(rest[..scan]))
+        if (final == '~' && KeyPressKittyParser.IsModifyOtherKeys(rest[..scan]))
         {
-            return ParseModifyOtherKeys(ref buffer, rest[..scan], out key);
+            return KeyPressKittyParser.ParseModifyOtherKeys(ref buffer, rest[..scan], out key);
         }
 
         key = ParseTwoSegmentForm(rest, scan, final) ?? NamedUnknown();
@@ -402,149 +402,12 @@ public static class KeyPressParser
         };
     }
 
-    /// <summary>
-    /// kitty keyboard protocol CSI u：ESC [ codepoint [; modifiers [; text-codepoints]] u —
-    /// 对齐基准 ink/parse-keypress.ts 的 CSI_U_RE + decodeModifier + keycodeToName 分支。
-    /// codepoint 为 Unicode 码点十进制（97='a'，13=Enter，27=Esc，127=Backspace，9=Tab）；
-    /// modifiers 位掩码值 = 1 + 位（bit0=Shift bit1=Alt bit2=Ctrl bit3=Super…，与 ParseTwoSegmentForm 的 mod-1 语义一致），缺省 1=无修饰；
-    /// 第三段 text-codepoints 仅是终端回显文本（如 shift 产生的字形），忽略不消费语义。
-    /// params 已剔除 ESC [ 前缀与终点 'u'；非法段（空/非正数）整体吞为 Unknown 防泄漏。
-    /// </summary>
-    private static bool ParseKittyCsiU(ref ReadOnlySpan<char> buffer, ReadOnlySpan<char> @params, out KeyPress key)
-    {
-        var firstSemi = @params.IndexOf(';');
-        var codepoint = ParseSegment(firstSemi < 0 ? @params : @params[..firstSemi]);
-        var mod = 1;
-        if (firstSemi >= 0)
-        {
-            var second = @params[(firstSemi + 1)..];
-            var secondSemi = second.IndexOf(';');
-            // 第二分号后的第三段（text-codepoints）忽略 — 基准 CSI_U_RE 同样不消费该段
-            mod = ParseSegment(secondSemi < 0 ? second : second[..secondSemi]);
-        }
 
-        key = codepoint > 0 && mod > 0
-            ? BuildCodepointKey(codepoint, mod - 1)
-            : NamedUnknown();
-        buffer = buffer[(@params.Length + 3)..];
-        return true;
-    }
 
-    /// <summary>
-    /// xterm modifyOtherKeys：ESC [ 27 ; modifiers ; keycode ~ —
-    /// 对齐基准 ink/parse-keypress.ts 的 MODIFY_OTHER_KEYS_RE 分支：
-    /// Ghostty/tmux/xterm 在 modifyOtherKeys=2 激活或 SSH 下 TERM 嗅探失效时的修饰键通道，
-    /// 参数顺序与 CSI u 相反（修饰在前、键码在后）。keycode 码点语义与 kitty 共用 BuildCodepointKey。
-    /// params 已剔除 ESC [ 前缀与终点 '~'（形如 "27;5;97"）。
-    /// </summary>
-    private static bool ParseModifyOtherKeys(ref ReadOnlySpan<char> buffer, ReadOnlySpan<char> @params, out KeyPress key)
-    {
-        var firstSemi = @params.IndexOf(';');
-        var tail = @params[(firstSemi + 1)..];
-        var secondSemi = tail.IndexOf(';');
-        var mod = ParseSegment(tail[..secondSemi]);
-        var codepoint = ParseSegment(tail[(secondSemi + 1)..]);
 
-        key = mod > 0 && codepoint > 0
-            ? BuildCodepointKey(codepoint, mod - 1)
-            : NamedUnknown();
-        buffer = buffer[(@params.Length + 3)..];
-        return true;
-    }
 
-    /// <summary>modifyOtherKeys 形态判定（只读前瞻）：参数区恰为 27;数字;数字 三段（终点 '~' 由调用方保证）；两段（27;5~ 传统形态）不算。</summary>
-    private static bool IsModifyOtherKeys(ReadOnlySpan<char> @params)
-    {
-        if (!@params.StartsWith("27;"))
-        {
-            return false;
-        }
 
-        var tail = @params[3..];
-        var semi = tail.IndexOf(';');
-        return semi >= 0
-            && IsDigits(tail[..semi])
-            && IsDigits(tail[(semi + 1)..]);
-    }
 
-    /// <summary>非空纯数字段判定。</summary>
-    private static bool IsDigits(ReadOnlySpan<char> segment)
-    {
-        if (segment.IsEmpty)
-        {
-            return false;
-        }
-
-        foreach (var c in segment)
-        {
-            if (!char.IsDigit(c))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// 码点 + 修饰位掩码 → KeyPress（kitty CSI u 与 modifyOtherKeys 共用，对齐基准 keycodeToName + decodeModifier）。
-    /// bits = mod-1：bit0=Shift bit1=Alt/Meta bit2=Ctrl；bit3 起的 Super/ShiftLock 等 KeyPress 未建模，丢弃。
-    /// 可打印码点走 Char（大写自动 Shift 复用 KeyPress.Char 构造，mod 的 shift 位再 OR 上）。
-    /// </summary>
-    private static KeyPress BuildCodepointKey(int codepoint, int bits)
-    {
-        var ctrl = (bits & 4) != 0;
-        var meta = (bits & 2) != 0;
-        var shift = (bits & 1) != 0;
-        switch (codepoint)
-        {
-            case 13:
-                return KeyPress.Named(KeyKind.Return, ctrl, meta, shift);
-            case 27:
-                return KeyPress.Named(KeyKind.Escape, ctrl, meta, shift);
-            case 127:
-                return KeyPress.Named(KeyKind.Backspace, ctrl, meta, shift);
-            case 9:
-                return KeyPress.Named(KeyKind.Tab, ctrl, meta, shift);
-            case >= 57399 and <= 57408:
-                return WithCodepointModifiers(KeyPress.Char(((char)('0' + codepoint - 57399)).ToString()), bits);
-            case 57409:
-                return WithCodepointModifiers(KeyPress.Char("."), bits);
-            case 57410:
-                return WithCodepointModifiers(KeyPress.Char("/"), bits);
-            case 57411:
-                return WithCodepointModifiers(KeyPress.Char("*"), bits);
-            case 57412:
-                return WithCodepointModifiers(KeyPress.Char("-"), bits);
-            case 57413:
-                return WithCodepointModifiers(KeyPress.Char("+"), bits);
-            case 57414:
-                return KeyPress.Named(KeyKind.Return, ctrl, meta, shift);
-            case 57415:
-                return WithCodepointModifiers(KeyPress.Char("="), bits);
-            default:
-                // 控制码点与 kitty 功能键保留区（BMP PUA）不可打印 — 未映射项吞 Unknown
-                if (codepoint is < 32 or > 0x10FFFF or (>= 0xD800 and <= 0xDFFF) or (>= 0xE000 and <= 0xF8FF))
-                {
-                    return NamedUnknown();
-                }
-
-                return WithCodepointModifiers(KeyPress.Char(char.ConvertFromUtf32(codepoint)), bits);
-        }
-    }
-
-    /// <summary>应用 CSI u / modifyOtherKeys 修饰位；文本本身的 Shift 语义（如 '+'）保留。</summary>
-    private static KeyPress WithCodepointModifiers(KeyPress key, int bits)
-    {
-        var ctrl = (bits & 4) != 0;
-        var meta = (bits & 2) != 0;
-        var shift = (bits & 1) != 0;
-        return key with { Ctrl = ctrl, Meta = meta, Shift = key.Shift || shift };
-    }
-
-    /// <summary>十进制数字段解析；空段/非数字/溢出返回 -1（调用方按非法吞为 Unknown）。</summary>
-    private static int ParseSegment(ReadOnlySpan<char> segment) =>
-        int.TryParse(segment, out var value) ? value : -1;
 
     /// <summary>SS3 应用模式（ESC O final）：方向键/Home/End/Clear/F1-F4，其余单字符吞掉。</summary>
     private static bool ParseSs3(ref ReadOnlySpan<char> buffer, out KeyPress key)
@@ -575,105 +438,9 @@ public static class KeyPressParser
         return true;
     }
 
-    /// <summary>
-    /// SGR 鼠标解码（DECSET 1006）：ESC[&lt;b;x;y M/m — 终点 M=按下 m=释放。
-    /// b 位掩码（基准 parse-keypress.ts:573-575 ParsedMouse.button 注释 + :678-684 滚轮分支）：
-    /// bit0-1 按钮（0=左 1=中 2=右 3=无按钮）、bit2(0x04)=Shift、bit3(0x08)=Meta、bit4(0x10)=Ctrl、
-    /// bit5(0x20)=移动/拖拽、bit6(0x40)=滚轮（低 2 位定方向 — 0x43 掩码判定忽略修饰位：
-    /// 64=上 65=下基准 :683-684，66/67 横滚为 SGR 规范扩展显式建模）。
-    /// 坐标 1-based → 0-based（基准 events/click-event.ts:11-12 0-indexed 消费语义）。
-    /// 不完整前缀（final 未到）false 不消耗（跨 chunk 攒齐，现有契约）；
-    /// 非法形态（分号数≠2/空段/非数字/溢出/坐标&lt;1）整体含 final 吞 Unknown 防泄漏。
-    /// </summary>
-    private static bool ParseSgrMouse(ref ReadOnlySpan<char> buffer, out KeyPress key)
-    {
-        var rest = buffer[3..];
-        var i = 0;
-        var semicolons = 0;
-        while (i < rest.Length && (char.IsDigit(rest[i]) || rest[i] == ';'))
-        {
-            if (rest[i] == ';')
-            {
-                semicolons++;
-            }
 
-            i++;
-        }
 
-        var finalIndex = i;
-        while (finalIndex < rest.Length && rest[finalIndex] is >= '\u0020' and <= '\u003f')
-        {
-            finalIndex++;
-        }
 
-        if (finalIndex == rest.Length)
-        {
-            // 参数/intermediate 区未闭合（final 未到）— 不完整前缀，等待更多输入
-            key = NamedUnknown();
-            return false;
-        }
-
-        var final = rest[finalIndex];
-        // 合法 CSI final 属于序列整体吞掉；控制字符不消费，保留其后的 ESC 供下一轮恢复解析。
-        var consumeFinal = final is >= '\u0040' and <= '\u007e';
-        var consumed = 3 + finalIndex + (consumeFinal ? 1 : 0);
-        key = finalIndex == i && final is 'M' or 'm' && semicolons == 2
-            ? DecodeSgrParams(rest[..i], final)
-            : NamedUnknown();
-        buffer = buffer[consumed..];
-        return true;
-    }
-
-    /// <summary>SGR 参数区（"b;x;y"）+ 终点 → 鼠标 KeyPress；段非法（空/非数字/溢出→-1）或坐标&lt;1（SGR 1-based 最小 1，0 为畸形）吞 Unknown — 外部畸形输入不可击穿读线程。</summary>
-    private static KeyPress DecodeSgrParams(ReadOnlySpan<char> @params, char final)
-    {
-        var firstSemi = @params.IndexOf(';');
-        var secondSemi = @params.LastIndexOf(';');
-        var b = ParseSegment(@params[..firstSemi]);
-        var x = ParseSegment(@params[(firstSemi + 1)..secondSemi]);
-        var y = ParseSegment(@params[(secondSemi + 1)..]);
-
-        if (b < 0 || x < 1 || y < 1)
-        {
-            return NamedUnknown();
-        }
-
-        var mouse = new MouseEvent(
-            SgrMouseKind(b, final),
-            SgrButton(b),
-            x - 1,
-            y - 1,
-            (b & 0x04) != 0,
-            (b & 0x08) != 0,
-            (b & 0x10) != 0);
-        return new KeyPress(KeyKind.Mouse, string.Empty, Mouse: mouse);
-    }
-
-    /// <summary>SGR b 码 → 事件种类：滚轮优先（0x43 掩码判方向忽略修饰位，基准 :683-684 — 修饰滚轮 button=80 仍识别）；
-    /// 次终点 Release；motion 位 0x20 区分 Drag（按钮位 0-2）/Move（按钮位 3）；其余 Press。</summary>
-    private static MouseKind SgrMouseKind(int b, char final) =>
-        (b & 0x40) != 0
-            ? (b & 0x43) switch
-            {
-                0x40 => MouseKind.WheelUp,
-                0x41 => MouseKind.WheelDown,
-                0x42 => MouseKind.WheelLeft,
-                _ => MouseKind.WheelRight,
-            }
-            : final == 'm'
-                ? MouseKind.Release
-                : (b & 0x20) != 0
-                    ? (b & 3) == 3 ? MouseKind.Move : MouseKind.Drag
-                    : MouseKind.Press;
-
-    /// <summary>SGR b 码 → 按钮（低 2 位映射；3=无按钮占位 Left — 滚轮/Move 事件无按钮语义）。</summary>
-    private static MouseButton SgrButton(int b) =>
-        (b & 3) switch
-        {
-            1 => MouseButton.Middle,
-            2 => MouseButton.Right,
-            _ => MouseButton.Left,
-        };
 
     /// <summary>简单序列 → 按键（final + 可选数字）：字母终点 / ~ 终点数字表
     ///（F1-F12/Insert/Clear/rxvt Home/End — 对齐基准 parse-keypress.ts:304-406 keyName 表）/
@@ -729,5 +496,5 @@ public static class KeyPressParser
         return true;
     }
 
-    private static KeyPress NamedUnknown() => KeyPress.Named(KeyKind.Unknown);
+    internal static KeyPress NamedUnknown() => KeyPress.Named(KeyKind.Unknown);
 }

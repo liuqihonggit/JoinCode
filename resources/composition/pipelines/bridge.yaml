@@ -1,0 +1,70 @@
+# Bridge 管道装配 — 中间件顺序的唯一真相（ADR 0182 扩展）。
+#
+# 此前五条管道的 .Use(...) 链硬编码在 BridgePipelineParts.cs：YAML 只声明「装了哪些管道」，
+# 看不到「管道里按什么顺序装」。本文件把顺序提上来，生成器展开为 PipelineBuilder 调用。
+#
+# 语法：
+#   namespace / assembly  生成类归属（assembly 不匹配的程序集不生成，避免 CS0246）
+#   pipelines[].method    生成的静态方法名
+#   pipelines[].context   管道上下文类型全名
+#   pipelines[].hooks     true = 安装 WithHooks(sp)（HandleWork/Shutdown/Run）
+#   pipelines[].errorLog  非空 = 安装 OnError，日志文案即此值（V1/V2 init）
+#   steps[]               有序列表：new: 直接构造；resolve: 从 DI 解析
+#
+# 中间件顺序即洋葱模型注册顺序，改动前先读 ADR 0182 批次⑤的验收记录。
+schema: 1
+namespace: Core.DependencyInjection
+assembly: JoinCode.Composition
+pipelines:
+  - method: CreateV1InitPipeline
+    context: global::Core.Bridge.Init.V1BridgeInitContext
+    errorLog: Bridge v1 init step failed
+    steps:
+      - new: global::Infrastructure.Pipeline.Middlewares.TokenValidationMiddleware<global::Core.Bridge.Init.V1BridgeInitContext>
+      - resolve: global::Core.Bridge.Init.V1.V1PerpetualPointerMiddleware
+      - resolve: global::Core.Bridge.Init.V1.V1PerpetualSessionValidationMiddleware
+      - resolve: global::Core.Bridge.Init.V1.V1EnvRegistrationMiddleware
+      - resolve: global::Core.Bridge.Init.V1.V1SessionCreationMiddleware
+      - resolve: global::Core.Bridge.Init.V1.V1PointerWriteMiddleware
+      - resolve: global::Core.Bridge.Init.V1.V1WorkPollSetupMiddleware
+
+  - method: CreateV2InitPipeline
+    context: global::Core.Bridge.Init.V2BridgeInitContext
+    errorLog: Bridge v2 init step failed
+    steps:
+      - new: global::Infrastructure.Pipeline.Middlewares.TokenValidationMiddleware<global::Core.Bridge.Init.V2BridgeInitContext>
+      - resolve: global::Core.Bridge.Init.V2.V2CodeSessionMiddleware
+      - resolve: global::Core.Bridge.Init.V2.V2CredentialsMiddleware
+      - resolve: global::Core.Bridge.Init.V2.V2TransportSetupMiddleware
+      - resolve: global::Core.Bridge.Init.V2.V2TokenRefreshAndCallbacksMiddleware
+
+  - method: CreateHandleWorkPipeline
+    context: global::Core.Bridge.HandleWorkContext
+    hooks: true
+    steps:
+      - resolve: global::Core.Bridge.WorkAckMiddleware
+      - resolve: global::Core.Bridge.WorkSecretDecodeMiddleware
+      - resolve: global::Core.Bridge.WorkCapacityCheckMiddleware
+      - resolve: global::Core.Bridge.WorkHealthcheckMiddleware
+      - resolve: global::Core.Bridge.WorkCcrV2RegisterMiddleware
+      - resolve: global::Core.Bridge.WorkWorktreeMiddleware
+      - resolve: global::Core.Bridge.WorkSpawnMiddleware
+      - resolve: global::Core.Bridge.WorkSessionTrackMiddleware
+
+  - method: CreateShutdownPipeline
+    context: global::Core.Bridge.ShutdownContext
+    hooks: true
+    steps:
+      - resolve: global::Core.Bridge.ShutdownCancelLoopMiddleware
+      - resolve: global::Core.Bridge.ShutdownDeregisterMiddleware
+      - resolve: global::Core.Bridge.ShutdownSubprocessesMiddleware
+      - resolve: global::Core.Bridge.ShutdownClearPointerMiddleware
+      - resolve: global::Core.Bridge.ShutdownArchiveMiddleware
+
+  - method: CreateRunPipeline
+    context: global::Core.Bridge.BridgeRunContext
+    hooks: true
+    steps:
+      - resolve: global::Core.Bridge.RunValidationMiddleware
+      - resolve: global::Core.Bridge.RunSpawnModeMiddleware
+      - resolve: global::Core.Bridge.RunResumeMiddleware

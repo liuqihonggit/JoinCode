@@ -84,6 +84,8 @@
     <AdditionalFiles Include="$(RepoRoot)resources/composition/root.yaml" />
     <!-- 服务装配清单（ADR 0180）：生成器的唯一真相来源 — DI 注册与零件目录都从这里产出。 -->
     <AdditionalFiles Include="$(RepoRoot)resources/composition/services/**/*.yaml" />
+    <!-- Bridge 管道内部中间件顺序（BridgePipelineGenerator 展开为 BridgePipelineParts） -->
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/pipelines/**/*.yaml" />
     <!-- 零件目录（属性扫描）只在本程序集产出：它是唯一拥有最宽编译闭包的宿主。 -->
     <CompilerVisibleProperty Include="JccPartCatalogScan" />
   </ItemGroup>

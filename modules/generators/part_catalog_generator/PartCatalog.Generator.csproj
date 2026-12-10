@@ -13,6 +13,7 @@
   <ItemGroup>
     <!-- 服务装配清单解析器（ADR 0180）：与 McpToolDispatch.Generator 共用同一份解析实现，避免两处规则漂移。 -->
     <Compile Include="$(MSBuildThisFileDirectory)..\shared\ServiceManifestYaml.cs" Link="shared\ServiceManifestYaml.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\shared\GeneratorStringEscaper.cs" Link="shared\GeneratorStringEscaper.cs" />
   </ItemGroup>
 
 </Project>

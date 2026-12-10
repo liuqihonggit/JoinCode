@@ -49,7 +49,11 @@ internal static class SlashCallExecutor {
 
             var command = registry.GetCommand(cmdName);
             if (command is null) {
-                TerminalHelper.WriteError($"未找到斜杠命令: /{cmdName}（用 jcc slash_list 查看所有命令）");
+                var suggestions = LlmJsonHelper.SuggestToolNames(cmdName, registry.GetAllCommands().Keys);
+                var hint = suggestions.Count > 0
+                    ? $"未找到斜杠命令: /{cmdName}。是否想用: {string.Join(", ", suggestions.Select(static s => "/" + s))}?（用 jcc slash_list 查看所有命令）"
+                    : $"未找到斜杠命令: /{cmdName}（用 jcc slash_list 查看所有命令）";
+                TerminalHelper.WriteError(hint);
                 return 1;
             }
 

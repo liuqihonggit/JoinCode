@@ -219,6 +219,14 @@ public sealed class ResumeCommand : ChatCommandBase {
         }
 
         TerminalHelper.NewLine();
+
+        // 真实非交互（管道/重定向）没有任何输入通道，打印「输入编号」只会立刻收到取消 —— 改为给出可执行的下一步。
+        // 测试环境注入 Prompt 回调模拟输入，保留编号选择流程。
+        if (Core.Utils.TestEnvironmentDetector.IsNonInteractive && !Core.Utils.TestEnvironmentDetector.IsTestEnvironment) {
+            TerminalHelper.WriteLine("使用 /session resume <id> 恢复指定会话");
+            return;
+        }
+
         TerminalHelper.WriteLine(string.Format(L.T(StringKey.HostResumeNonInteractivePrompt), entries.Count));
 
         // 输入重定向时（测试环境）优先使用 context.Prompt，否则直接返回取消

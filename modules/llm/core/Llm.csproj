@@ -38,6 +38,8 @@
 
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <!-- 节点清单由 [NodeFactory] 汇总生成（NodeFactoryCatalogGenerator）—— 与 CLI/Composition 共用同一口径 -->
+    <ProjectReference Include="$(RepoRoot)modules/generators/node_factory_generator/NodeFactory.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -63,30 +63,13 @@ public static class CliCommandNodes {
     /// <summary>
     /// 全部子命令节点。
     /// <para>
-    /// 这里 <c>new</c> 出来的实例与 DI 注册的是同类不同例 —— 节点无状态，两者等价；
-    /// 静态表供「宿主尚未构建就要路由」的入口使用（子命令分发发生在 DI 容器之前）。
+    /// 清单由各节点上的 <c>[NodeFactory]</c> 经源码生成器汇总（<c>NodeFactoryCatalog_Jcc.CreateInstances</c>）：
+    /// 新增命令只加节点类标注，不再维护第二份 <c>new</c> 清单。
+    /// 实例与 DI 注册的是同类不同例 —— 节点无状态，两者等价；静态表供「宿主尚未构建就要路由」的入口使用。
     /// </para>
     /// </summary>
-    public static IReadOnlyList<ICliCommandNode> All { get; } = [
-        new SchemaCliCommandNode(),
-        new ConfigPrintCliCommandNode(),
-        new RemoteControlCliCommandNode(),
-        new McpCallCliCommandNode(),
-        new McpListCliCommandNode(),
-        new McpSchemaCliCommandNode(),
-        new McpSearchCliCommandNode(),
-        new McpServeCliCommandNode(),
-        new SlashCallCliCommandNode(),
-        new SlashListCliCommandNode(),
-        new SlashSchemaCliCommandNode(),
-        new RgCliCommandNode(),
-        new GhCliCommandNode(),
-        new BridgeServeCliCommandNode(),
-        new ToolCliCommandNode(),
-        new PromptCliCommandNode(),
-        new ExperienceCliCommandNode(),
-        new ProbeCliCommandNode()
-    ];
+    public static IReadOnlyList<ICliCommandNode> All { get; } =
+        [.. Core.DependencyInjection.NodeFactoryCatalog_Jcc.CreateInstances(ConsumerId).Cast<ICliCommandNode>()];
 
     /// <summary>全部节点 ID（kebab-case）。</summary>
     public static IReadOnlyList<string> AllNodeIds { get; } = [.. All.Select(static node => node.NodeId)];

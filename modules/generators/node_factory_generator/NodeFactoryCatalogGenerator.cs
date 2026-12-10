@@ -136,11 +136,26 @@ public sealed class NodeFactoryCatalogGenerator : IIncrementalGenerator {
                 if (attr.ConstructorArguments[1].Value is not string nodeId || string.IsNullOrWhiteSpace(nodeId))
                     continue;
 
+                string? factoryTypeName = null;
+                foreach (var named in attr.NamedArguments) {
+                    if (named.Key == "Factory" && named.Value.Value is INamedTypeSymbol factorySymbol)
+                        factoryTypeName = factorySymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                }
+
+                // 实例清单只能 new 无参可构造的具体节点；参数化工厂 / 泛型 / 抽象类型只进工厂目录。
+                var canConstruct = factoryTypeName is null
+                    && !typeSymbol.IsAbstract
+                    && !typeSymbol.IsGenericType
+                    && typeSymbol.InstanceConstructors.Any(static ctor => ctor.Parameters.Length == 0 && ctor.DeclaredAccessibility != Accessibility.Private);
+
                 results.Add(new NodeFactoryEntry(
                     $"{consumer}:{nodeId}",
+                    consumer,
                     typeName,
                     assembly,
-                    typeSymbol.Locations.FirstOrDefault() ?? Location.None));
+                    typeSymbol.Locations.FirstOrDefault() ?? Location.None,
+                    factoryTypeName,
+                    canConstruct));
             }
         }
     }
@@ -176,7 +191,9 @@ public sealed class NodeFactoryCatalogGenerator : IIncrementalGenerator {
 
             sb.AppendLine("        yield return new global::System.Collections.Generic.KeyValuePair<string, global::System.Func<global::System.IServiceProvider, object>>(");
             sb.AppendLine($"            \"{entry.Key}\",");
-            sb.AppendLine($"            static sp => sp.GetRequiredService<{entry.TypeName}>());");
+            sb.AppendLine(entry.FactoryTypeName is null
+                ? $"            static sp => sp.GetRequiredService<{entry.TypeName}>());"
+                : $"            static sp => new {entry.FactoryTypeName}().Create(sp));");
         }
 
         // 跨程序集重名：同键不同实现，说明「声明 ↔ 实现」不再一对一（本编译单元内已去重，这里提示人工介入）。
@@ -196,9 +213,43 @@ public sealed class NodeFactoryCatalogGenerator : IIncrementalGenerator {
         // 即使一条都没有也要留下 yield break，否则生成的方法不是迭代器、缺 return 会 CS0161。
         sb.AppendLine("        yield break;");
         sb.AppendLine("    }");
+        AppendInstanceCatalog(sb, result.Entries);
         sb.AppendLine("}");
 
         context.AddSource("GeneratedNodeFactoryCatalog.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
+    }
+
+    /// <summary>
+    /// 追加按 consumer 分组的「静态节点实例清单」——供路由表等「容器尚未构建就要枚举节点」的入口使用。
+    /// <para>
+    /// 只收录可无参构造的具体节点（<see cref="NodeFactoryEntry.CanConstruct"/>）；参数化工厂与泛型节点
+    /// 仍走 <see cref="Create"/> 的容器解析。清单不再在 C# 手写第二份：<c>[NodeFactory]</c> 是唯一真相。
+    /// </para>
+    /// </summary>
+    private static void AppendInstanceCatalog(StringBuilder sb, ImmutableArray<NodeFactoryEntry> entries) {
+        sb.AppendLine("    /// <summary>");
+        sb.AppendLine("    /// 按 consumer 取静态节点实例（无 DI 依赖；仅收录可无参构造的具体节点）。");
+        sb.AppendLine("    /// </summary>");
+        sb.AppendLine("    /// <param name=\"consumer\">消费点 ID（如 <c>cli-commands</c>）。</param>");
+        sb.AppendLine("    /// <returns>实例列表；未知 consumer 返回空数组。</returns>");
+        sb.AppendLine("    internal static global::System.Collections.Generic.IReadOnlyList<object> CreateInstances(string consumer) {");
+        sb.AppendLine("        switch (consumer) {");
+
+        foreach (var group in entries
+                     .Where(static entry => entry.CanConstruct)
+                     .GroupBy(static entry => entry.Consumer, StringComparer.Ordinal)
+                     .OrderBy(static group => group.Key, StringComparer.Ordinal)) {
+            sb.AppendLine($"            case \"{GeneratorStringEscaper.EscapeString(group.Key)}\":");
+            sb.AppendLine("                return new object[] {");
+            foreach (var entry in group.OrderBy(static entry => entry.Key, StringComparer.Ordinal)) {
+                sb.AppendLine($"                    new {entry.TypeName}(),");
+            }
+            sb.AppendLine("                };");
+        }
+
+        sb.AppendLine("            default: return global::System.Array.Empty<object>();");
+        sb.AppendLine("        }");
+        sb.AppendLine("    }");
     }
 
     private sealed class BuildResult {
@@ -223,15 +274,28 @@ public sealed class NodeFactoryCatalogGenerator : IIncrementalGenerator {
 
     private sealed class NodeFactoryEntry {
         public string Key { get; }
+        public string Consumer { get; }
         public string TypeName { get; }
         public string Assembly { get; }
         public Location Location { get; }
+        public string? FactoryTypeName { get; }
+        public bool CanConstruct { get; }
 
-        public NodeFactoryEntry(string key, string typeName, string assembly, Location location) {
+        public NodeFactoryEntry(
+            string key,
+            string consumer,
+            string typeName,
+            string assembly,
+            Location location,
+            string? factoryTypeName,
+            bool canConstruct) {
             Key = key;
+            Consumer = consumer;
             TypeName = typeName;
             Assembly = assembly;
             Location = location;
+            FactoryTypeName = factoryTypeName;
+            CanConstruct = canConstruct;
         }
     }
 }

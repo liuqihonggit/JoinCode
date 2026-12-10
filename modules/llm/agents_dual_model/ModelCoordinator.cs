@@ -83,7 +83,7 @@ public sealed class ModelCoordinator : IModelCoordinator {
             SessionId = SessionIdFactory.DefaultSessionId,
         };
         await using var planner = _agentFactory.Create(
-            objective,
+            new AgentCreateContext { Task = objective },
             plannerOptions,
             _queryEngine,
             _logger);
@@ -121,7 +121,7 @@ public sealed class ModelCoordinator : IModelCoordinator {
             SessionId = SessionIdFactory.DefaultSessionId,
         };
         await using var executor = _agentFactory.Create(
-            handoff,
+            new AgentCreateContext { Task = handoff },
             executorOptions,
             _queryEngine,
             _logger);

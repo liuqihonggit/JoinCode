@@ -72,6 +72,8 @@ public sealed class BriefCommandTest {
         result.ShouldContinue.Should().BeTrue();
         state.Enabled.Should().BeTrue("on 应调用 Enable 启用简要模式");
         output.Should().Contain("简要消息模式已启用");
+        output.Split("简要消息模式已启用").Length.Should().Be(2,
+            "状态只应由基类打印一次（回归：OnEnabled 内重复调用 PrintStatusAsync 曾导致双份输出）");
         output.Should().Contain("LLM 将通过 send_user_message 工具回复用户",
             "启用状态应说明回复通道切换");
     }
@@ -117,6 +119,8 @@ public sealed class BriefCommandTest {
         result.ShouldContinue.Should().BeTrue();
         state.Enabled.Should().BeFalse("off 应调用 Disable 停用简要模式");
         output.Should().Contain("简要消息模式已禁用 - LLM 将使用普通文本回复");
+        output.Split("简要消息模式已禁用").Length.Should().Be(2,
+            "状态只应由基类打印一次（回归：OnDisabled 内重复调用 PrintStatusAsync 曾导致双份输出）");
     }
 
     [Fact]

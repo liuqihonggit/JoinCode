@@ -138,13 +138,15 @@ public sealed class PhysicalProcessService : IProcessService {
             var output = result.StandardOutput.Trim();
 
             if (OperatingSystem.IsWindows()) {
-                var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                foreach (var line in lines) {
-                    var trimmed = line.Trim();
-                    if (!trimmed.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase))
-                        return trimmed;
-                }
-                return lines.Length > 0 ? lines[0].Trim() : null;
+                var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(static line => line.Trim())
+                    .Where(static line => line.Length > 0 && !line.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                // CreateProcess 只能直接启动 .exe；where 会同时列出无扩展名脚本（npm）与 .cmd 垫片，
+                // 优先返回可直接启动的形态，找不到再退回 .cmd/.bat（由调用方决定是否需要 ComSpec）
+                return lines.FirstOrDefault(static line => line.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    ?? lines.FirstOrDefault(static line => line.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || line.EndsWith(".bat", StringComparison.OrdinalIgnoreCase))
+                    ?? lines.FirstOrDefault();
             }
 
             return string.IsNullOrWhiteSpace(output) ? null : output.Split('\n')[0].Trim();

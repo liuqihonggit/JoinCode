@@ -24,32 +24,49 @@ public sealed class StatsCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        // 回退到 UsageTracker 模式
-        var usageTracker = context.GetCommandServices().UsageTracker;
+        // 记账真相在 CostTracker（含会话标识落库）；UsageTracker 无生产者，仅兜底
+        var costTracker = context.GetCommandServices().CostTracker;
+        long cacheCreation;
+        long cacheRead;
+        StatsData data;
 
-        if (usageTracker is null) {
-            var fallbackData = new StatsData {
-                TotalSessions = 1,
-                ActiveDays = 1,
+        if (costTracker is not null) {
+            var costStats = scope switch {
+                "total" => costTracker.GetTotalStatistics(),
+                "session" => string.IsNullOrEmpty(context.SessionId)
+                    ? new CostStatistics()
+                    : costTracker.GetSessionStatistics(context.SessionId),
+                _ => costTracker.GetTodayStatistics()
             };
-            TerminalHelper.WriteLine(new StatsRenderer().Render(fallbackData));
-            TerminalHelper.WriteLine($"{TerminalColors.Muted}  (使用量追踪服务不可用，显示默认数据){AnsiStyleEnumConstants.Reset}");
-            return ChatCommandResult.Continue();
+            data = MapToStatsData(costStats, context);
+            cacheCreation = costStats.CacheCreationTokens;
+            cacheRead = costStats.CacheReadTokens;
+        } else {
+            var usageTracker = context.GetCommandServices().UsageTracker;
+            if (usageTracker is null) {
+                var fallbackData = new StatsData {
+                    TotalSessions = 1,
+                    ActiveDays = 1,
+                };
+                TerminalHelper.WriteLine(new StatsRenderer().Render(fallbackData));
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}  (使用量追踪服务不可用，显示默认数据){AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+
+            var stats = scope switch {
+                "total" => usageTracker.GetTotalStatistics(),
+                "session" => usageTracker.GetSessionStatistics(context.SessionId),
+                _ => usageTracker.GetTodayStatistics()
+            };
+            data = MapToStatsData(stats, context);
+            cacheCreation = stats.TotalCacheCreationTokens;
+            cacheRead = stats.TotalCacheReadTokens;
         }
-
-        var stats = scope switch {
-            "total" => usageTracker.GetTotalStatistics(),
-            "session" => usageTracker.GetSessionStatistics(context.SessionId),
-            _ => usageTracker.GetTodayStatistics()
-        };
-
-        // IUsageTracker 契约非空 — 实现方无记录时返回全零统计而非 null,无需 null 防御
-        var data = MapToStatsData(stats, context);
 
         TerminalHelper.WriteLine(new StatsRenderer().Render(data));
 
-        if (stats.TotalCacheCreationTokens > 0 || stats.TotalCacheReadTokens > 0) {
-            TerminalHelper.WriteLine($"{TerminalColors.Muted}  缓存创建: {stats.TotalCacheCreationTokens:N0}, 缓存读取: {stats.TotalCacheReadTokens:N0}{AnsiStyleEnumConstants.Reset}");
+        if (cacheCreation > 0 || cacheRead > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}  缓存创建: {cacheCreation:N0}, 缓存读取: {cacheRead:N0}{AnsiStyleEnumConstants.Reset}");
         }
 
         return ChatCommandResult.Continue();
@@ -291,6 +308,23 @@ public sealed class StatsCommand : ChatCommandBase {
             });
 
         await panel.ShowAsync(CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private StatsData MapToStatsData(CostStatistics stats, ChatCommandContext context) {
+        var data = new StatsData {
+            TotalSessions = stats.RequestCount > 0 ? 1 : 0,
+            TotalInputTokens = stats.PromptTokens,
+            TotalOutputTokens = stats.CompletionTokens,
+            TotalCostUsd = stats.TotalCostUsd,
+            ActiveDays = 1,
+            LongestSessionMinutes = (int)(_clock.GetUtcNow() - context.SessionStartedAt).TotalMinutes
+        };
+
+        foreach (var m in stats.ModelBreakdown) {
+            data.ModelBreakdown.Add(new ModelStats(m.Model, m.PromptTokens, m.CompletionTokens, m.TotalCost));
+        }
+
+        return data;
     }
 
     private StatsData MapToStatsData(TokenUsageStatistics stats, ChatCommandContext context) {

@@ -63,9 +63,19 @@ public sealed class StatusCommand : ChatCommandBase {
             messageInfo = $"  {TerminalColors.Muted}无法获取对话历史{AnsiStyleEnumConstants.Reset}";
         }
 
-        // 获取 Token 用量
+        // 获取 Token 用量 — 记账真相在 CostTracker（含会话标识落库）；UsageTracker 无生产者，
+        // 仅作 CostTracker 缺席时的兜底读取
+        var sessionCost = services.CostTracker is not null && !string.IsNullOrEmpty(context.SessionId)
+            ? services.CostTracker.GetSessionStatistics(context.SessionId)
+            : null;
+
         string tokenInfo;
-        if (services.UsageTracker is not null) {
+        if (sessionCost is { TotalTokens: > 0 }) {
+            tokenInfo = $"  输入: {sessionCost.PromptTokens:N0}\n  输出: {sessionCost.CompletionTokens:N0}\n  总计: {sessionCost.TotalTokens:N0}\n  会话费用: ${sessionCost.TotalCostUsd:F4} USD";
+            if (sessionCost.CacheCreationTokens > 0 || sessionCost.CacheReadTokens > 0) {
+                tokenInfo += $"\n  缓存创建: {sessionCost.CacheCreationTokens:N0}\n  缓存读取: {sessionCost.CacheReadTokens:N0}";
+            }
+        } else if (services.UsageTracker is not null) {
             var stats = services.UsageTracker.GetSessionStatistics(context.SessionId);
             if (stats.TotalInputTokens > 0 || stats.TotalOutputTokens > 0) {
                 tokenInfo = $"  输入: {stats.TotalInputTokens:N0}\n  输出: {stats.TotalOutputTokens:N0}\n  总计: {stats.TotalInputTokens + stats.TotalOutputTokens:N0}";
@@ -76,11 +86,11 @@ public sealed class StatusCommand : ChatCommandBase {
             tokenInfo = $"  {TerminalColors.Muted}用量追踪器不可用{AnsiStyleEnumConstants.Reset}";
         }
 
-        // 获取费用
-        if (services.CostTracker is not null) {
+        // 会话无用量时回退展示累计费用（旧行为保留），有会话数据时不再混入累计值
+        if (services.CostTracker is not null && sessionCost is not { TotalTokens: > 0 }) {
             var costStats = services.CostTracker.GetTotalStatistics();
             if (costStats.TotalCostUsd > 0) {
-                tokenInfo += $"\n  费用: ${costStats.TotalCostUsd:F4} USD";
+                tokenInfo += $"\n  累计费用: ${costStats.TotalCostUsd:F4} USD";
             }
         }
 

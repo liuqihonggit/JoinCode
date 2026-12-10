@@ -20,7 +20,7 @@ public sealed class UsageCommand : ChatCommandBase {
         var rateLimitsContent = BuildRateLimitsContent(services.RateLimitTracker, _clock);
 
         // 预收集 Token Usage 数据
-        var tokenUsageContent = BuildTokenUsageContent(services.UsageTracker);
+        var tokenUsageContent = BuildTokenUsageContent(services.CostTracker, services.UsageTracker);
 
         var panel = new TabPanel(
             ["Rate Limits", "Token Usage"],
@@ -66,9 +66,17 @@ public sealed class UsageCommand : ChatCommandBase {
     }
 
     /// <summary>
-    /// 构建 Token Usage 标签页内容 — 对齐 TS Usage.tsx 中的 Token 用量展示
+    /// 构建 Token Usage 标签页内容 — 记账真相在 CostTracker（UsageTracker 无生产者，仅兜底）
     /// </summary>
-    private static string BuildTokenUsageContent(IUsageTracker? tracker) {
+    private static string BuildTokenUsageContent(Core.CostTracking.CostTracker? costTracker, IUsageTracker? tracker) {
+        if (costTracker is not null) {
+            var today = costTracker.GetTodayStatistics();
+            if (today.TotalTokens <= 0)
+                return $"  {TerminalColors.Muted}暂无今日 Token 用量数据{AnsiStyleEnumConstants.Reset}";
+            return RenderTokenUsage(today.PromptTokens, today.CompletionTokens, today.RequestCount,
+                today.CacheReadTokens, today.CacheCreationTokens, today.TotalCostUsd);
+        }
+
         if (tracker is null)
             return $"  {TerminalColors.Muted}用量追踪器不可用{AnsiStyleEnumConstants.Reset}";
 
@@ -76,26 +84,35 @@ public sealed class UsageCommand : ChatCommandBase {
         if (stats.TotalTokens <= 0)
             return $"  {TerminalColors.Muted}暂无今日 Token 用量数据{AnsiStyleEnumConstants.Reset}";
 
+        return RenderTokenUsage(
+            (long)stats.TotalInputTokens, (long)stats.TotalOutputTokens, stats.TotalRequests,
+            (long)stats.TotalCacheReadTokens, (long)stats.TotalCacheCreationTokens, stats.TotalCostUsd);
+    }
+
+    private static string RenderTokenUsage(
+        long inputTokens, long outputTokens, int requests,
+        long cacheRead, long cacheCreation, decimal costUsd) {
+        var total = inputTokens + outputTokens;
         var sb = new StringBuilder();
         sb.AppendLine($"{AnsiStyleEnumConstants.Bold}Token Usage (Today){AnsiStyleEnumConstants.Reset}");
         sb.AppendLine();
 
-        RenderTokenBar(sb, "Input", stats.TotalInputTokens, stats.TotalTokens);
-        RenderTokenBar(sb, "Output", stats.TotalOutputTokens, stats.TotalTokens);
+        RenderTokenBar(sb, "Input", inputTokens, total);
+        RenderTokenBar(sb, "Output", outputTokens, total);
 
         sb.Append(TerminalColors.Muted);
-        sb.Append($"  Total: {stats.TotalTokens:N0} tokens");
-        sb.Append($" · Requests: {stats.TotalRequests}");
+        sb.Append($"  Total: {total:N0} tokens");
+        sb.Append($" · Requests: {requests}");
         sb.AppendLine(AnsiStyleEnumConstants.Reset);
 
-        if (stats.TotalCacheReadTokens > 0)
-            sb.AppendLine($"{TerminalColors.Muted}  Cache read: {stats.TotalCacheReadTokens:N0} tokens{AnsiStyleEnumConstants.Reset}");
+        if (cacheRead > 0)
+            sb.AppendLine($"{TerminalColors.Muted}  Cache read: {cacheRead:N0} tokens{AnsiStyleEnumConstants.Reset}");
 
-        if (stats.TotalCacheCreationTokens > 0)
-            sb.AppendLine($"{TerminalColors.Muted}  Cache creation: {stats.TotalCacheCreationTokens:N0} tokens{AnsiStyleEnumConstants.Reset}");
+        if (cacheCreation > 0)
+            sb.AppendLine($"{TerminalColors.Muted}  Cache creation: {cacheCreation:N0} tokens{AnsiStyleEnumConstants.Reset}");
 
-        if (stats.TotalCostUsd > 0)
-            sb.AppendLine($"{TerminalColors.Muted}  Cost: ${stats.TotalCostUsd:F4} USD{AnsiStyleEnumConstants.Reset}");
+        if (costUsd > 0)
+            sb.AppendLine($"{TerminalColors.Muted}  Cost: ${costUsd:F4} USD{AnsiStyleEnumConstants.Reset}");
 
         return sb.ToString();
     }

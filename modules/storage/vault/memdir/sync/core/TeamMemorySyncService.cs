@@ -1,40 +1,6 @@
 namespace Memdir.Sync;
 
 /// <summary>
-/// 团队记忆同步命令标记接口 — 所有同步管道命令实现此接口,由 Actor 邮箱串行处理。
-/// </summary>
-public interface ITeamMemorySyncCommand;
-
-/// <summary>启动同步命令。</summary>
-public sealed record StartSyncCmd(TaskCompletionSource Tcs) : ITeamMemorySyncCommand;
-/// <summary>停止同步命令。</summary>
-public sealed record StopSyncCmd(TaskCompletionSource Tcs) : ITeamMemorySyncCommand;
-/// <summary>同步指定文件或全部文件的命令。</summary>
-public sealed record SyncCmd(string? FilePath, TaskCompletionSource? Tcs) : ITeamMemorySyncCommand;
-/// <summary>解决冲突命令 — 对指定文件应用给定解决策略。</summary>
-public sealed record ResolveConflictCmd(string FilePath, SyncConflictResolution Resolution, TaskCompletionSource<SyncConflictResolution> Tcs) : ITeamMemorySyncCommand;
-/// <summary>文件变更命令。</summary>
-public sealed record FileChangedCmd(string FilePath) : ITeamMemorySyncCommand;
-/// <summary>文件删除命令。</summary>
-public sealed record FileDeletedCmd(string FilePath) : ITeamMemorySyncCommand;
-/// <summary>文件重命名命令。</summary>
-public sealed record FileRenamedCmd(string OldPath, string NewPath) : ITeamMemorySyncCommand;
-
-/// <summary>
-/// 同步文件条目 — 描述文件路径、内容哈希、最后修改时间与来源(本地/远程)。
-/// </summary>
-public sealed partial class SyncFileEntry {
-    /// <summary>文件路径。</summary>
-    public required string FilePath { get; init; }
-    /// <summary>内容哈希。</summary>
-    public required string ContentHash { get; init; }
-    /// <summary>最后修改时间。</summary>
-    public required DateTime LastModified { get; init; }
-    /// <summary>来源标识(local/remote)。</summary>
-    public required string Source { get; init; }
-}
-
-/// <summary>
 /// 团队记忆同步服务实现 — 基于 Actor 邮箱模型串行处理同步命令,支持文件监控、自动同步、冲突解决与团队级状态查询。
 /// </summary>
 public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCommand, Unit>, ITeamMemorySyncService {

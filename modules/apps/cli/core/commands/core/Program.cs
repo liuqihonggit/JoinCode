@@ -113,7 +113,7 @@ partial class Program {
             // 静默忽略会让人以为参数生效，实际进入 TUI 或丢掉附加内容 —— 明确报错。
             var unexpectedPositional = CliCommands.FlatSubCommandRouter.FindUnexpectedPositional(args);
             if (unexpectedPositional is not null) {
-                var message = $"未识别的参数: {unexpectedPositional}（子命令或提示词请放在对应位置，如 jcc -p \"问题\"；用 jcc --help 查看用法）";
+                var message = $"未识别的参数: {unexpectedPositional}（子命令或提示词请放在对应位置，如 jcc -p \"问题\"；斜杠命令（如 /doctor）需在 jcc 交互界面内输入；用 jcc --help 查看用法）";
                 Cli.TerminalHelper.Init();
                 if (options.IsStructuredOutputMode)
                     WriteStructuredErrorToStdout(Cli.Output.CliErrorCatalog.ArgParseError(message), options.IsNdjsonMode);

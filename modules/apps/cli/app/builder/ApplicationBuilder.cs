@@ -326,9 +326,11 @@ public static class ApplicationBuilder {
             // （否则用户看到命令、点进去才被告知「未在当前 profile 启用」，那是两次浪费）。
             Cli.TerminalHelper.WriteLine(CliSubCommandHelpText.GetCategories(JoinCode.CliCommands.CliCommandGate.IsEnabledLiteral));
             break;
-            case "env" or "environment":
-            ShowEnvironmentVariables();
-            break;
+            case "env" or "environment": {
+                var envCategory = t.Length > firstWord.Length ? t[firstWord.Length..].Trim() : null;
+                ShowEnvironmentVariables(envCategory);
+                break;
+            }
             case "exit" or "exitcode" or "exitcodes":
             ShowExitCodes();
             break;
@@ -383,11 +385,15 @@ public static class ApplicationBuilder {
     /// <summary>
     /// 显示环境变量 — 从 JccEnvVar 枚举 + [SubCommandInfo] 特性源码生成
     /// </summary>
-    private static void ShowEnvironmentVariables() {
+    private static void ShowEnvironmentVariables(string? category = null) {
+        var hint = "用 jcc -h env <分类> 查看该分类的环境变量";
+        if (!string.IsNullOrWhiteSpace(category)) {
+            Cli.TerminalHelper.WriteLine(JccEnvVarHelpText.GetByCategory(category, hint: hint));
+            return;
+        }
         Cli.TerminalHelper.WriteLine("环境变量:");
         Cli.TerminalHelper.NewLine();
-        foreach (var cat in JccEnvVarHelpText.GetHelp().Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            Cli.TerminalHelper.WriteLine(cat);
+        Cli.TerminalHelper.WriteLine(JccEnvVarHelpText.GetCategories(hint: hint));
     }
 
     /// <summary>

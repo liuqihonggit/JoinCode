@@ -1,41 +1,4 @@
-
 namespace Core.Goal;
-
-/// <summary>
-/// 目标心跳命令 — Actor 消息类型
-/// </summary>
-public interface IGoalHeartbeatCommand;
-
-/// <summary>
-/// 启动活动命令 — 携带活动原因与完成信号
-/// </summary>
-/// <param name="Reason">活动原因</param>
-/// <param name="Tcs">完成信号源</param>
-public sealed record StartActivityCmd(SessionActivityReason Reason, TaskCompletionSource Tcs) : IGoalHeartbeatCommand;
-
-/// <summary>
-/// 停止活动命令 — 携带活动原因与完成信号
-/// </summary>
-/// <param name="Reason">活动原因</param>
-/// <param name="Tcs">完成信号源</param>
-public sealed record StopActivityCmd(SessionActivityReason Reason, TaskCompletionSource Tcs) : IGoalHeartbeatCommand;
-
-/// <summary>
-/// 重置心跳命令 — 携带完成信号
-/// </summary>
-/// <param name="Tcs">完成信号源</param>
-public sealed record ResetHeartbeatCmd(TaskCompletionSource Tcs) : IGoalHeartbeatCommand;
-
-/// <summary>
-/// 注册回调命令 — 携带心跳回调委托
-/// </summary>
-/// <param name="Callback">心跳回调委托</param>
-public sealed record RegisterCallbackCmd(Func<CancellationToken, ValueTask> Callback) : IGoalHeartbeatCommand;
-
-/// <summary>
-/// 心跳滴答命令 — 定时器触发时发送
-/// </summary>
-public sealed record HeartbeatTickCmd : IGoalHeartbeatCommand;
 
 /// <summary>
 /// 目标心跳 — Actor 模型实现，管理活动引用计数与定时回调

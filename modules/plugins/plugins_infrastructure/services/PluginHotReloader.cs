@@ -1,63 +1,6 @@
 namespace Core.Plugins;
 
 /// <summary>
-/// 插件热重载服务接口 — 监控插件目录变更，自动卸载并重新加载插件
-/// </summary>
-public interface IPluginHotReloader : IAsyncDisposable {
-    /// <summary>启动对指定插件目录的监控</summary>
-    Task StartWatchingAsync(string pluginDirectory, CancellationToken ct = default);
-    /// <summary>停止监控</summary>
-    Task StopWatchingAsync(CancellationToken ct = default);
-    /// <summary>是否正在监控</summary>
-    bool IsWatching { get; }
-    /// <summary>插件重载开始事件</summary>
-    event EventHandler<PluginReloadEventArgs>? PluginReloading;
-    /// <summary>插件重载完成事件</summary>
-    event EventHandler<PluginReloadEventArgs>? PluginReloaded;
-}
-
-/// <summary>
-/// 插件重载事件参数 — 包含插件名称、路径和重载原因
-/// </summary>
-public sealed partial class PluginReloadEventArgs : EventArgs {
-    /// <summary>插件名称</summary>
-    public required string PluginName { get; init; }
-    /// <summary>插件文件路径</summary>
-    public required string PluginPath { get; init; }
-    /// <summary>重载原因</summary>
-    public required ReloadReason Reason { get; init; }
-}
-
-/// <summary>
-/// 插件重载原因 — 文件变更、创建、删除或手动触发
-/// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<ReloadReason>))]
-public enum ReloadReason {
-    /// <summary>文件内容变更</summary>
-    [EnumValue("fileChanged")]
-    FileChanged,
-    /// <summary>文件创建</summary>
-    [EnumValue("fileCreated")]
-    FileCreated,
-    /// <summary>文件删除</summary>
-    [EnumValue("fileDeleted")]
-    FileDeleted,
-    /// <summary>手动触发</summary>
-    [EnumValue("manual")]
-    Manual,
-}
-
-/// <summary>
-/// PluginHotReloader Actor 命令 — Channel 中的消息类型
-/// </summary>
-public interface IPluginReloadCommand;
-
-internal sealed record ReloadPluginCmd(string PluginName, string FilePath, ReloadReason Reason) : IPluginReloadCommand;
-internal sealed record ReloadPluginAndWaitCmd(string PluginName, string FilePath, ReloadReason Reason, TaskCompletionSource Tcs) : IPluginReloadCommand;
-internal sealed record StartWatchingCmd(string PluginDirectory, CancellationToken Ct, TaskCompletionSource Tcs) : IPluginReloadCommand;
-internal sealed record StopWatchingCmd(CancellationToken Ct, TaskCompletionSource Tcs) : IPluginReloadCommand;
-
-/// <summary>
 /// 插件热重载服务 — Actor 化：继承 ActorBase，Consumer 线程独占 _watcher 和重载逻辑，
 /// 消除 AsyncLock。插件加载/卸载（可能 >5s）由 Consumer 串行执行，不再阻塞文件 watcher 事件。
 /// 文件 watcher 事件通过 TrySend fire-and-forget 投递，不阻塞 watcher 线程。

@@ -399,3 +399,22 @@
 
 > 整批一次改完统一编译：8 受影响项目 + JsonRepair utils + 主 JoinCode 全部 0 警告 0 错误；测试合计 4038 全通过。
 > 真机 jcc --version/--help、jcc-rg.exe 搜索 EXIT=0；JsonRepair 反射验证 6 用例通过。
+
+### 批次二十四执行记录（2026-12-09，激进整批 11 项：11 个多类型文件拆分）
+
+| 文件（类型数） | 目录文件数 | 验收 |
+|---|---|---|
+| PluginHotReloader.cs（9） | 16→24 | Plugins.Infrastructure 0 错误 |
+| PermissionContext.cs（9） | 11→19 | Guard.Hooks 0 错误 |
+| ITransportTopology.cs（9） | 5→13 | AsyncLock/Transport 0 错误 / 218 通过 |
+| SystemActuatorTypes.cs（9） | 4→12 | Abstractions.Hands 0 错误 |
+| ProtocolQueryServiceNodes.cs（9） | 2→10 | Llm 0 错误 |
+| GlobalBuildQueue.cs（9+delegate） | 含 GlobalBuildExecutor delegate | AsyncLock 0 错误 / 546 通过 |
+| TaskCommands.cs（8） | 25→32 | Primitives.Commands 0 错误 |
+| MonitorMcpTask.cs（8） | 33→40 | Scheduling 0 错误 / 287 通过 |
+| CronTaskStore.cs（8） | 14→21 | Scheduling 0 错误 |
+| MemoryMgmtActor.cs（8） | 13→20 | Vault 0 错误 / 488 通过 |
+| MemoryManagementService.cs（8） | 13→20 | Vault 0 错误 |
+
+> GlobalBuildQueue 拆分时发现 split_types.py 正则遗漏 public delegate，已补回 GlobalBuildExecutor.cs 并增强工具支持 delegate。
+> 8 受影响项目 + 主 JoinCode 全部 0 警告 0 错误；测试合计 1539 全通过；真机 jcc/rg 正常。

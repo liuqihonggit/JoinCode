@@ -1,18 +1,6 @@
 namespace Core.Memdir;
 
 /// <summary>
-/// MemoryManagement Actor 命令 — Channel 中的消息类型
-/// </summary>
-internal interface IMemoryMgmtCommand;
-
-internal sealed record ScanMemoriesCmd(string Query, string? Category, int Limit, CancellationToken Ct, TaskCompletionSource<MemoryScanResult> Tcs) : IMemoryMgmtCommand;
-internal sealed record GetMemoryAgeInfoCmd(CancellationToken Ct, TaskCompletionSource<List<MemoryAgeInfo>> Tcs) : IMemoryMgmtCommand;
-internal sealed record AddTeamMemoryPathCmd(string TeamId, string Path, bool IsShared, List<string>? AllowedAgents, CancellationToken Ct, TaskCompletionSource Tcs) : IMemoryMgmtCommand;
-internal sealed record GetTeamMemoryPathsCmd(string? TeamId, CancellationToken Ct, TaskCompletionSource<List<TeamMemoryPath>> Tcs) : IMemoryMgmtCommand;
-internal sealed record RemoveTeamMemoryPathCmd(string TeamId, string Path, CancellationToken Ct, TaskCompletionSource<bool> Tcs) : IMemoryMgmtCommand;
-internal sealed record ScanTeamMemoriesCmd(string TeamId, string Query, int Limit, CancellationToken Ct, TaskCompletionSource<MemoryScanResult> Tcs) : IMemoryMgmtCommand;
-
-/// <summary>
 /// 内存管理 Actor — 序列化 6 个锁方法，消除 AsyncLock 锁内长 await。
 /// Consumer 调用 MemoryManagementService 的 core 方法，_teamMemoryPaths 和文件 I/O 由 Consumer 独占。
 /// </summary>

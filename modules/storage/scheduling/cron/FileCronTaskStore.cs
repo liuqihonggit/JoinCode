@@ -1,18 +1,5 @@
 namespace Core.Scheduling.Cron;
 
-
-/// <summary>
-/// Cron 存储 Actor 命令 — Channel 中的消息类型
-/// </summary>
-public interface ICronStoreCommand;
-
-internal sealed record GetAllTasksCmd(CancellationToken Ct, TaskCompletionSource<IReadOnlyList<CronTask>> Tcs) : ICronStoreCommand;
-internal sealed record AddTaskCmd(CreateCronTaskRequest Request, CancellationToken Ct, TaskCompletionSource<CronTask> Tcs) : ICronStoreCommand;
-internal sealed record RemoveTasksCmd(HashSet<string> Ids, CancellationToken Ct, TaskCompletionSource Tcs) : ICronStoreCommand;
-internal sealed record MarkTasksFiredCmd(HashSet<string> Ids, long FiredAt, CancellationToken Ct, TaskCompletionSource Tcs) : ICronStoreCommand;
-internal sealed record GetTaskByIdCmd(string Id, CancellationToken Ct, TaskCompletionSource<CronTask?> Tcs) : ICronStoreCommand;
-internal sealed record GetTasksByAgentIdCmd(string AgentId, CancellationToken Ct, TaskCompletionSource<IReadOnlyList<CronTask>> Tcs) : ICronStoreCommand;
-
 /// <summary>
 /// 文件存储的 Cron 任务存储实现 — Actor 化：继承 ActorBase，Consumer 线程独占 _sessionTasks 和文件 I/O，
 /// 消除 AsyncLock。文件读写由 Consumer 串行执行，不再阻塞其他 Cron 任务操作。

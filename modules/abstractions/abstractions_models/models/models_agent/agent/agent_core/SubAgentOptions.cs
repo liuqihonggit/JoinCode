@@ -9,8 +9,6 @@ public sealed class SubAgentOptions {
     public string? AdditionalInstructions { get; init; }
     /// <summary>获取最大迭代次数。</summary>
     public int MaxIterations { get; init; } = 50;
-    /// <summary>获取是否启用思考模式。</summary>
-    public bool EnableThinking { get; init; } = false;
     /// <summary>获取模型名称。</summary>
     public string? ModelName { get; init; }
     /// <summary>获取采样温度。</summary>
@@ -54,8 +52,6 @@ public sealed class SubAgentOptions {
     public JoinCode.Abstractions.LLM.Chat.ContentReplacementState? ContentReplacementState { get; init; }
     /// <summary>获取会话标识。</summary>
     public string? SessionId { get; init; }
-    /// <summary>获取文件状态缓存。</summary>
-    public JoinCode.Abstractions.Interfaces.IFileStateCache? ReadFileState { get; init; }
     /// <summary>获取努力级别。</summary>
     public string? Effort { get; init; }
     /// <summary>获取目标标识。</summary>

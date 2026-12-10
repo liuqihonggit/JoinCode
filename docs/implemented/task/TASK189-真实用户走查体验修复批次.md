@@ -47,7 +47,7 @@
 | 27 | `/help` 与 CLI 未知命令输出公开列出 /buddy /chrome /mobile /desktop 等 15 个 `IsHidden` 命令；未知命令还把 96 条命令全量刷屏 | P3 观感/隐藏语义失效 | `HelpCommand` 与未知命令路径均未消费 `ChatCommandInfo.IsHidden`；CLI 与 TUI 的未知命令口径不一致 —— 续批已修（过滤隐藏 + 统一单行提示） |
 | 28 | 未知命令无拼写建议，输错 `/hystory` 只能自己去 /help 里翻 | P3 可用性 | 注册表无近邻查找 —— 续批已修（`TrySuggestClosestCommandName`：前缀/编辑距离近邻） |
 | 29 | `/config set effortLevel bogus` `/config set autoCompactEnabled maybe` 直接接受并持久化非法值，运行时只能静默回落 | P2 数据错误 | 斜杠路径未按 `ConfigKeyRegistry` 的 Options/boolean 类型校验（`config_set` 工具有校验）—— 续批已修（拒绝并给候选，大小写归一） |
-| 30 | `jcc -h exit` 只显示「退出码 (10 个)」分类标题，10 个退出码本身不可见，页脚还是命令口径 | P2 文档误导 | `ShowExitCodes` 调用无 topic 的 `GetHelp()` 只拿到分类概览 —— 续批已修（渲染「退出码」分类条目） |
+| 30 | `jcc -h exit` 只显示「退出码 (10 个)」分类标题，10 个退出码本身不可见，页脚还是命令口径 | P2 文档误导 | `ShowExitCodes` 调用无 topic 的 `GetHelp()` 只拿到分类概览 —— 主干并行改动（#954）已修；本批补回归测试 `CliHelpTopicsTests` 防回退 |
 
 ## 3. 修复映射
 
@@ -82,7 +82,7 @@
 | 27 | `HelpCommand` 按 `IsHidden` 过滤；`CliSession.ShowUnknownCommandHelp` 改为与 `SlashCommandResult.Unknown` 相同的单行提示 | 隐藏命令只登记不公开；三宿主未知命令口径统一 |
 | 28 | `ChatCommandRegistry.TrySuggestClosestCommandName`（前缀命中或编辑距离 ≤2，含别名）；CLI 与共享 Runner 同步接入 | 未知命令给可操作的下一步 |
 | 29 | `ConfigCommand.SetConfigAsync` 按 `ConfigKeyRegistry` 校验：boolean 键只收 true/false，声明了 Options 的键只收候选值；大小写不敏感写规范值 | 写盘前的取值校验向 `config_set` 工具看齐 |
-| 30 | `ApplicationBuilder.ShowExitCodes` 改渲染 `GetByCategory("退出码")`，页脚改为脚本/CI 用途 | 复用生成器第二级展开 |
+| 30 | 复用生成器第二级展开（主干 #954 已把 `ShowExitCodes` 切到 `GetByCategory("退出码", hint)`）；本批新增 `CliHelpTopicsTests` | 修复已在上游，测试锁行为 |
 
 ## 4. 验收表（四列）
 
@@ -113,7 +113,7 @@
 | 聊天历史过滤 | /history | ✅ | bridge 一轮对话后 `/history`：仅 `[用户]/[AI]` 两条，系统提示词与工具载荷不再出现（修复前整段系统提示词刷屏）；HistoryCommandTest 通过 |
 | 管道输入与未知命令 | /help、拼写错误的斜杠命令 | ✅ | `echo "/help" \| jcc`：正常渲染分类帮助（修复前判为未知命令）；`/hystory`：`未知命令: /hystory（是否想输入 /history？输入 /help 查看可用命令）`；`/zzz-unknown`：单行提示（修复前 96 行全量刷屏）；`/help` 不再列出 /buddy /chrome /mobile 等隐藏命令（79 条可见）；Host 1517、Composition 856 全绿 |
 | 配置取值校验 | /config set | ✅ | `/config set effortLevel bogus`：`无效取值: effortLevel = bogus（可选: low/medium/high/max/xhigh/auto/unset）` 且未写盘；`/config set effortLevel HIGH`：规范化为 `high` 后写入并已验证可读回；`/config set autoCompactEnabled maybe`：拒绝（true/false）；ConfigCommandTest 32 项通过 |
-| 退出码帮助 | jcc -h exit | ✅ | `jcc -h exit`：10 条退出码全部可见（0 成功 … 1234 --await 超时），页脚「退出码用于脚本与 CI 判断运行结果」（修复前只有「退出码 (10 个)」空标题）；CliHelpTopicsTests 通过 |
+| 退出码帮助 | jcc -h exit | ✅ | `jcc -h exit`：10 条退出码全部可见（0 成功 … 1234 --await 超时）；页脚「退出码用于脚本判断：0=成功，非 0 按上方含义处理」（主干 #954 并行修复，本批回归测试锁行为：CliHelpTopicsTests 通过） |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
@@ -148,3 +148,4 @@
 - `6b930c55f` fix: 桥状态不再显示未知且供应商/端点/密钥标签中文化
 - `c05116c7c` fix: 状态最后活动角色中文化且推理力度配置候选对齐
 - `208641d03` fix: 聊天历史只展示对话消息并本地化角色名
+- `80052466a` fix: 斜杠命令管道解析容错并补拼写建议与隐藏命令过滤

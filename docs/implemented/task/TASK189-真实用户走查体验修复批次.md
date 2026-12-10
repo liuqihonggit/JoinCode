@@ -59,6 +59,10 @@
 | 39 | `/mcp status` 逐行列出全部已注册工具（388 行刷屏），与专用命令 `/tools` 职责重叠 | P3 观感 | 状态视图未做摘要 —— 续批已修（只报数量 + 指向 /tools） |
 | 40 | `/cost` 的「API 总耗时」恒 0 秒，与当日 11 次请求矛盾 | P2 数据错误 | 主代理记账调用 6 参 `RecordUsage` 未传耗时；Complete chunk 自带 ExecutionTimeMs 但在 onDone 记账之后才写入运行态 —— 续批已修（记账前先落耗时，走 7 参重载） |
 | 41 | 无目标时 `/goal pause` `/goal resume` 仍报「已暂停」「已恢复」；运行中的目标 `/goal resume` 也报「已恢复」 | P3 数据误导 | 生命周期命令未先校验当前状态，引擎侧 Pause/Resume 对无效状态是静默 no-op —— 续批已修（无目标给可操作提示；未暂停不报恢复） |
+| 42 | `/doctor` 网络段列出 30+ 条 WFP/QoS/计划程序过滤驱动伪接口，真接口被淹没 | P3 观感 | 直接渲染原始接口清单 —— 续批已修（过滤过滤驱动伪接口） |
+| 43 | `/doctor` 的「供应商」与顶部横幅不一致（doctor 读持久化 profile=anthropic，运行态是 openai）；Hub 模式误报「API 密钥未设置」 | P2 数据误导 | 取值顺序未对齐 /status，且未识别 Hub 凭据托管 —— 续批已修（运行态优先；Hub 显示凭据托管） |
+| 44 | `/skills info <未知>` 只说「未知技能」，不告诉用户去哪看列表 | P3 可用性 | 缺下一步指引 —— 续批已修（附 /skills 提示） |
+| 45 | `/insights` 生成的 HTML 报告全英文（Sessions/Messages/…），AI 文本未做 HTML 转义 | P3 观感/正确性 | 模板未本地化、直接插值 —— 续批已修（中文化 + WebUtility.HtmlEncode） |
 
 ## 3. 修复映射
 
@@ -105,6 +109,10 @@
 | 39 | `McpCommand.ShowStatusAsync` 工具清单改数量摘要 + `/tools` 指引 | 状态视图不承担明细，清单单一出口 |
 | 40 | `SessionController` chunk 循环在 ProcessEvent 前写入 Complete 的 ExecutionTimeMs；`RecordUsageForSession` 改 7 参重载带耗时 | 记账数据与真实 API 调用时长同源 |
 | 41 | `GoalCommand` pause/resume 先 rehydrate 再校验状态：无目标 → 「当前没有进行中的目标，无法…」；resume 仅 Paused 状态执行；registry 路径按活动目标数判断 | 生命周期回执与实际状态迁移一致 |
+| 42 | `DoctorCommand.IsFilterDriverInterface` 过滤 WFP/Packet Scheduler/LightWeight Filter/QoS 伪接口 | 诊断只看真实网卡 |
+| 43 | `DoctorCommand.AppendApiConnectionAsync` 供应商取值对齐 /status（运行态 → env → profile）；Protocol=hub 时显示「凭据与端点由本机 Hub 管理」 | 与横幅/状态同一真相源 |
+| 44 | `SkillsCommand` 未知技能补「使用 /skills 查看全部可用技能」 | 错误附下一步 |
+| 45 | `InsightHtmlReport` 模板中文化，AI 文本 `WebUtility.HtmlEncode` 后插入 | 报告可读且不被标记注入 |
 
 ## 4. 验收表（四列）
 
@@ -141,6 +149,7 @@
 | 空操作与失败口径 | /rewind、/compact、/export、非交互确认 | ✅ | 空会话 `/rewind`：`当前没有可撤回的对话`（修复前「已撤回…移除 0 条」且带 SP-3 标记）；空会话 `/compact`：仅 `没有对话内容可压缩`（修复前先「正在压缩上下文...」）；管道 `/exit`：`确定要退出吗？（非交互模式自动拒绝）`；`/export nonexistent-dir/x.md`：`导出失败: 目录不存在 —— D:\project\w3\nonexistent-dir`（修复前英文 .NET 异常）；Host 1519、Composition 命令组 860 全绿 |
 | 状态视图与耗时记账 | /mcp status、/cost | ✅ | `/mcp status`：`已注册工具: 388 个（输入 /tools 查看完整列表）`，全文 5 行（修复前 398 行）；主代理记账测试断言 `RecordUsage("gpt-4o", 100, 20, 0, 0, 1234, "test-session")`（修复前 6 参无耗时，`/cost` API 总耗时恒 0 秒）；McpCommandTest 22 项、SessionControllerMainAgentPersistenceTests 3 项通过；Host 1519、Composition 命令组 860 全绿 |
 | 目标生命周期回执 | /goal pause、/goal resume | ✅ | 无目标：`当前没有进行中的目标，无法暂停（/goal <描述> 启动新目标）`、`…无法恢复…`（修复前「已暂停」「已恢复」假回执）；运行中 resume：`目标当前状态: 运行中，无需恢复`；GoalCommandTest 40 项通过 |
+| 诊断与报告口径 | /doctor、/skills info、/insights | ✅ | `/doctor`：`活跃接口 (5)`（修复前 30+ 条含 WFP/QoS 伪接口）、`供应商: openai（凭据与端点由本机 Hub 管理: C:\Users\54076\.jcc\auth.yml）`（修复前 anthropic + API 密钥未设置）；`/skills info bogus` 附列表指引；洞察 HTML 全中文且 AI 文本已转义；Doctor/Skills 测试 17 项通过 |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
@@ -181,3 +190,4 @@
 - `f47b8fa5b` fix: 空操作不再报假成功并中文化失败提示
 - `f987e6c6f` fix: 成本记账补 API 耗时且状态视图不再刷全量工具清单
 - `dc053ffc5` fix: 目标暂停恢复不再对无目标报假回执
+- `d7664db6c` fix: 诊断口径与洞察报告收口

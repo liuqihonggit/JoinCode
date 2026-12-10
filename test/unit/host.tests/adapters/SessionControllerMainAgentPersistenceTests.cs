@@ -81,6 +81,75 @@ public sealed class SessionControllerMainAgentPersistenceTests {
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// P0 记账回归（TASK189）：主代理路径绕过 ProcessUsageMiddleware，Completion 的 usage 必须落 CostTracker；
+    /// Done 缺 ModelId 时用运行态模型兜底（部分供应商流式 chunk 不带 model）。
+    /// </summary>
+    [Fact]
+    public async Task MainAgentPath_CompleteUsage_RecordsCostWithSessionAndFallbackModel() {
+        var contextManager = new Mock<IChatContextManager>();
+        contextManager.SetupGet(c => c.SessionId).Returns("test-session");
+
+        var history = new MessageList();
+        history.AddSystemMessage("system prompt");
+        contextManager.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(history);
+
+        var transcript = new Mock<ITranscriptService>();
+        transcript.Setup(t => t.AppendEntriesAsync(
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var costTracker = new Mock<ICostTracker>();
+        var fastMode = new Mock<IFastModeService>();
+        fastMode.SetupGet(f => f.PrimaryModelId).Returns("gpt-4o");
+        fastMode.SetupGet(f => f.IsFastModeActive).Returns(false);
+
+        var services = new ServiceCollection();
+        services.AddSingleton(contextManager.Object);
+        services.AddSingleton(transcript.Object);
+        services.AddSingleton(costTracker.Object);
+        services.AddSingleton(fastMode.Object);
+        var sp = services.BuildServiceProvider();
+
+        var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: CreateQueryEngineWithUsage(), logger: null, contextManager: contextManager.Object);
+        var controller = new SessionController(
+            new Mock<IChatService>().Object,
+            new Mock<IEventConsumer>().Object,
+            new TurnDiffService(),
+            "test-session",
+            sp,
+            mainAgent: agent);
+
+        var result = await controller.StreamResponseAsync("hi", CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(result.Succeeded, result.ErrorMessage);
+        costTracker.Verify(c => c.RecordUsage("gpt-4o", 100, 20, 0, 0, "test-session"), Times.Once,
+            "主代理 Completion 用量必须按会话记账，ModelId 缺失应回退运行态主模型");
+    }
+
+    /// <summary>mock QueryEngine — 输出带 usage 的 Complete（ModelId 缺省，复刻不带 model 的供应商流）。</summary>
+    private static IQueryEngine CreateQueryEngineWithUsage() {
+        var mock = new Mock<IQueryEngine>();
+        mock.Setup(e => e.QueryAsync(It.IsAny<string>(), It.IsAny<MessageList>(), It.IsAny<QueryOptions?>(), It.IsAny<CancellationToken>()))
+            .Returns((string input, MessageList history, QueryOptions? _, CancellationToken ct) => SimulateUsageTurnAsync(input, history, ct));
+        return mock.Object;
+    }
+
+    private static async IAsyncEnumerable<QueryStreamChunk> SimulateUsageTurnAsync(
+        string input,
+        MessageList history,
+        [EnumeratorCancellation] CancellationToken ct) {
+        ct.ThrowIfCancellationRequested();
+        history.AddUserMessage(input);
+        history.AddAssistantMessage("final answer");
+        yield return new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = "final answer" };
+        yield return new QueryStreamChunk {
+            Type = AgentStreamChunkType.Complete,
+            Content = "final answer",
+            Usage = new TokenUsage(100, 20)
+        };
+    }
+
     /// <summary>mock QueryEngine — 模拟真实 QueryEngine 向传入历史写入当前用户消息与完整工具轮次。</summary>
     private static IQueryEngine CreateQueryEngineThatSimulatesToolTurns() {
         var mock = new Mock<IQueryEngine>();

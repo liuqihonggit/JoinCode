@@ -381,7 +381,7 @@ public sealed partial class McpToolDispatchGenerator {
     }
 
     private static void GenerateSingleHandlerMethod(StringBuilder sb, HandlerInfo handler) {
-        var display = EscapeString(handler.DisplayName);
+        var display = GeneratorStringEscaper.EscapeString(handler.DisplayName);
 
         sb.AppendLine($"    /// <summary>");
         sb.AppendLine($"    /// 构建 {handler.TypeName} 声明的全部工具 — 只在该组工具第一次被调用时执行。");
@@ -462,25 +462,25 @@ public sealed partial class McpToolDispatchGenerator {
             sb.AppendLine($"                    [\"{ToSnakeCase(param.Name)}\"] = new ToolSchemaProperty");
             sb.AppendLine("                    {");
             sb.AppendLine($"                        Type = \"{(isArray ? "array" : actualType)}\",");
-            sb.AppendLine($"                        Description = \"{EscapeString(param.Description)}\",");
+            sb.AppendLine($"                        Description = \"{GeneratorStringEscaper.EscapeString(param.Description)}\",");
             if (isArray) {
                 sb.AppendLine($"                        Items = new ToolSchemaProperty {{ Type = \"{actualType}\" }},");
             }
             if (param.EnumValues is not null && param.EnumValues.Length > 0) {
-                sb.AppendLine($"                        Enum = new List<string> {{ {string.Join(", ", param.EnumValues.Select(e => $"\"{EscapeString(e)}\""))} }},");
+                sb.AppendLine($"                        Enum = new List<string> {{ {string.Join(", ", param.EnumValues.Select(e => $"\"{GeneratorStringEscaper.EscapeString(e)}\""))} }},");
             }
             if (param.DefaultValue is not null) {
-                sb.AppendLine($"                        Default = \"{EscapeString(param.DefaultValue)}\",");
+                sb.AppendLine($"                        Default = \"{GeneratorStringEscaper.EscapeString(param.DefaultValue)}\",");
             }
             sb.AppendLine("                    },");
 
             // TASK071 工具参数兼容 — 别名属性同 schema 呈现（optional；模型按 TS 习惯传别名可命中）
             if (param.Aliases is { Length: > 0 } schemaAliases) {
                 foreach (var alias in schemaAliases) {
-                    sb.AppendLine($"                    [\"{EscapeString(alias)}\"] = new ToolSchemaProperty");
+                    sb.AppendLine($"                    [\"{GeneratorStringEscaper.EscapeString(alias)}\"] = new ToolSchemaProperty");
                     sb.AppendLine("                    {");
                     sb.AppendLine($"                        Type = \"{(isArray ? "array" : actualType)}\",");
-                    sb.AppendLine($"                        Description = \"alias of {ToSnakeCase(param.Name)} — {EscapeString(param.Description)}\",");
+                    sb.AppendLine($"                        Description = \"alias of {ToSnakeCase(param.Name)} — {GeneratorStringEscaper.EscapeString(param.Description)}\",");
                     if (isArray) {
                         sb.AppendLine($"                        Items = new ToolSchemaProperty {{ Type = \"{actualType}\" }},");
                     }
@@ -535,20 +535,17 @@ public sealed partial class McpToolDispatchGenerator {
             argsList = string.IsNullOrEmpty(argsList) ? "onProgress" : argsList + ", onProgress";
         }
 
-        sb.AppendLine($"            handlers.Add(new DelegateToolHandler(\"{tool.Name}\", \"{EscapeString(tool.Description)}\", __schema,");
+        sb.AppendLine($"            handlers.Add(new DelegateToolHandler(\"{tool.Name}\", \"{GeneratorStringEscaper.EscapeString(tool.Description)}\", __schema,");
         sb.AppendLine($"                async (__name, args, ct, onProgress) => await {handlerExpr}.{tool.MethodName}({argsList}),");
         var effectiveKind = tool.Kind ?? handler.Kind;
         var effectiveGroupName = tool.GroupName ?? handler.GroupName;
-        var groupNameArg = effectiveGroupName is not null ? $"\"{EscapeString(effectiveGroupName)}\"" : "null";
+        var groupNameArg = effectiveGroupName is not null ? $"\"{GeneratorStringEscaper.EscapeString(effectiveGroupName)}\"" : "null";
         var effectiveCategory = tool.Category ?? handler.DisplayName;
         var timeoutPolicyArg = handler.TimeoutPolicy;
-        sb.AppendLine($"                ToolKindExtensions.FromValue(\"{EscapeString(effectiveKind)}\") ?? ToolKind.System, {groupNameArg}, ToolTimeoutPolicy.{timeoutPolicyArg}, \"{EscapeString(effectiveCategory)}\"));");
+        sb.AppendLine($"                ToolKindExtensions.FromValue(\"{GeneratorStringEscaper.EscapeString(effectiveKind)}\") ?? ToolKind.System, {groupNameArg}, ToolTimeoutPolicy.{timeoutPolicyArg}, \"{GeneratorStringEscaper.EscapeString(effectiveCategory)}\"));");
         sb.AppendLine("        }");
     }
 
-    private static string EscapeString(string s) {
-        return s.Replace("\\", "\\\\").Replace("\"", "\\\"");
-    }
 
     /// <summary>
     /// 转义为 JSON 字符串字面量内容（不含两侧引号）。
@@ -585,17 +582,17 @@ public sealed partial class McpToolDispatchGenerator {
         foreach (var handler in handlers) {
             if (handler.Tools.Count == 0) continue;
 
-            var displayName = EscapeString(handler.DisplayName);
-            var handlerKind = EscapeString(handler.Kind);
+            var displayName = GeneratorStringEscaper.EscapeString(handler.DisplayName);
+            var handlerKind = GeneratorStringEscaper.EscapeString(handler.Kind);
 
             foreach (var tool in handler.Tools) {
-                var toolName = EscapeString(tool.Name);
-                var toolDesc = EscapeString(tool.Description);
+                var toolName = GeneratorStringEscaper.EscapeString(tool.Name);
+                var toolDesc = GeneratorStringEscaper.EscapeString(tool.Description);
                 var effectiveKind = tool.Kind ?? handlerKind;
                 var effectiveGroupName = tool.GroupName ?? handler.GroupName;
-                var groupNameStr = effectiveGroupName is not null ? $"\"{EscapeString(effectiveGroupName)}\"" : "null";
-                var kindExpr = $"ToolKindExtensions.FromValue(\"{EscapeString(effectiveKind)}\") ?? ToolKind.System";
-                var effectiveCategory = EscapeString(tool.Category ?? handler.DisplayName);
+                var groupNameStr = effectiveGroupName is not null ? $"\"{GeneratorStringEscaper.EscapeString(effectiveGroupName)}\"" : "null";
+                var kindExpr = $"ToolKindExtensions.FromValue(\"{GeneratorStringEscaper.EscapeString(effectiveKind)}\") ?? ToolKind.System";
+                var effectiveCategory = GeneratorStringEscaper.EscapeString(tool.Category ?? handler.DisplayName);
                 sb.AppendLine($"        if (!categories.ContainsKey(\"{effectiveCategory}\")) categories[\"{effectiveCategory}\"] = new List<ToolCategoryEntry>();");
                 sb.AppendLine($"        categories[\"{effectiveCategory}\"].Add(new ToolCategoryEntry {{ Name = \"{toolName}\", Description = \"{toolDesc}\", Kind = {kindExpr}, GroupName = {groupNameStr} }});");
             }
@@ -637,7 +634,7 @@ public sealed partial class McpToolDispatchGenerator {
             sb.AppendLine("        System.StringComparer.OrdinalIgnoreCase,");
             sb.AppendLine("        [");
             foreach (var name in safeTools) {
-                sb.AppendLine($"            \"{EscapeString(name)}\",");
+                sb.AppendLine($"            \"{GeneratorStringEscaper.EscapeString(name)}\",");
             }
             sb.AppendLine("        ]);");
         } else {

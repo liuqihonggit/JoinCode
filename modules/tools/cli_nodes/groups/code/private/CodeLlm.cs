@@ -103,16 +103,4 @@ internal static class CodeLlm {
         return text;
     }
 
-    /// <summary>宽容解析 LLM 返回的 JSON（去 markdown 代码围栏后 Deserialize）。</summary>
-    public static T? ParseLoose<T>(string text, JsonTypeInfo<T> typeInfo) {
-        var cleaned = text.Trim();
-        if (cleaned.StartsWith("```")) {
-            var nl = cleaned.IndexOf('\n');
-            if (nl >= 0) cleaned = cleaned[(nl + 1)..];
-            var fence = cleaned.LastIndexOf("```");
-            if (fence >= 0) cleaned = cleaned[..fence];
-        }
-        try { return JsonSerializer.Deserialize(cleaned, typeInfo); }
-        catch (JsonException) { return default; }
-    }
 }

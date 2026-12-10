@@ -185,7 +185,7 @@ public sealed class CommandRegistrationGenerator : IIncrementalGenerator {
 
             // 生成 SetCategory 调用 — 特性解耦，源码生成器自动提取
             if (cmd.CategoryEnumName is not null) {
-                sb.AppendLine($"        registry.SetCategory(\"{EscapeString(cmd.Name)}\", JoinCode.Abstractions.Utils.ChatCommandCategory.{cmd.CategoryEnumName});");
+                sb.AppendLine($"        registry.SetCategory(\"{GeneratorStringEscaper.EscapeString(cmd.Name)}\", JoinCode.Abstractions.Utils.ChatCommandCategory.{cmd.CategoryEnumName});");
             }
         }
 
@@ -224,12 +224,12 @@ public sealed class CommandRegistrationGenerator : IIncrementalGenerator {
         foreach (var grp in byCategory) {
             var catName = grp.Key;
             var orderedCmds = grp.OrderBy(c => c.Name).ToList();
-            sb.AppendLine($"            [\"{EscapeString(catName)}\"] = [");
+            sb.AppendLine($"            [\"{GeneratorStringEscaper.EscapeString(catName)}\"] = [");
             foreach (var cmd in orderedCmds) {
-                var aliases = string.Join(", ", cmd.Aliases.Select(a => $"\"{EscapeString(a)}\""));
+                var aliases = string.Join(", ", cmd.Aliases.Select(a => $"\"{GeneratorStringEscaper.EscapeString(a)}\""));
                 var arguments = string.Join(", ", (cmd.Args.FirstOrDefault(a => a.Enum is { Length: > 0 })?.Enum ?? [])
-                    .Select(v => $"\"{EscapeString(v)}\""));
-                sb.AppendLine($"                new SlashCommandMetadata {{ Name = \"/{EscapeString(cmd.Name)}\", Description = \"{EscapeString(cmd.Description)}\", Usage = \"{EscapeString(cmd.Usage)}\", Aliases = [{aliases}], ArgumentHint = \"{EscapeString(cmd.ArgumentHint)}\", Arguments = [{arguments}], IsHidden = {cmd.IsHidden.ToString().ToLowerInvariant()}, IsEnabled = {cmd.IsEnabled.ToString().ToLowerInvariant()}, IsAvailableWithoutLogin = {cmd.IsAvailableWithoutLogin.ToString().ToLowerInvariant()}, Category = \"{EscapeString(catName)}\" }},");
+                    .Select(v => $"\"{GeneratorStringEscaper.EscapeString(v)}\""));
+                sb.AppendLine($"                new SlashCommandMetadata {{ Name = \"/{GeneratorStringEscaper.EscapeString(cmd.Name)}\", Description = \"{GeneratorStringEscaper.EscapeString(cmd.Description)}\", Usage = \"{GeneratorStringEscaper.EscapeString(cmd.Usage)}\", Aliases = [{aliases}], ArgumentHint = \"{GeneratorStringEscaper.EscapeString(cmd.ArgumentHint)}\", Arguments = [{arguments}], IsHidden = {cmd.IsHidden.ToString().ToLowerInvariant()}, IsEnabled = {cmd.IsEnabled.ToString().ToLowerInvariant()}, IsAvailableWithoutLogin = {cmd.IsAvailableWithoutLogin.ToString().ToLowerInvariant()}, Category = \"{GeneratorStringEscaper.EscapeString(catName)}\" }},");
             }
             sb.AppendLine("            ],");
         }
@@ -273,10 +273,10 @@ public sealed class CommandRegistrationGenerator : IIncrementalGenerator {
 
         foreach (var cmd in chatCommands) {
             if (cmd.Args.Length > 0) {
-                sb.AppendLine($"            [\"{EscapeString(cmd.Name)}\"] = new SlashCommandSchemaEntry {{ CommandName = \"{EscapeString(cmd.Name)}\", Schema = {GenerateToolSchemaLiteral(cmd.Args)} }},");
+                sb.AppendLine($"            [\"{GeneratorStringEscaper.EscapeString(cmd.Name)}\"] = new SlashCommandSchemaEntry {{ CommandName = \"{GeneratorStringEscaper.EscapeString(cmd.Name)}\", Schema = {GenerateToolSchemaLiteral(cmd.Args)} }},");
             } else {
-                var hint = string.IsNullOrEmpty(cmd.ArgumentHint) ? "null" : $"\"{EscapeString(cmd.ArgumentHint)}\"";
-                sb.AppendLine($"            [\"{EscapeString(cmd.Name)}\"] = new SlashCommandSchemaEntry {{ CommandName = \"{EscapeString(cmd.Name)}\", Schema = null, ArgumentHint = {hint} }},");
+                var hint = string.IsNullOrEmpty(cmd.ArgumentHint) ? "null" : $"\"{GeneratorStringEscaper.EscapeString(cmd.ArgumentHint)}\"";
+                sb.AppendLine($"            [\"{GeneratorStringEscaper.EscapeString(cmd.Name)}\"] = new SlashCommandSchemaEntry {{ CommandName = \"{GeneratorStringEscaper.EscapeString(cmd.Name)}\", Schema = null, ArgumentHint = {hint} }},");
             }
         }
 
@@ -313,20 +313,20 @@ public sealed class CommandRegistrationGenerator : IIncrementalGenerator {
             if (!first) sb.Append(",");
             first = false;
 
-            sb.Append($" [\"{EscapeString(arg.Name)}\"] = new ToolSchemaProperty {{ Type = \"{EscapeString(arg.Type)}\", Description = \"{EscapeString(arg.Description)}\"");
+            sb.Append($" [\"{GeneratorStringEscaper.EscapeString(arg.Name)}\"] = new ToolSchemaProperty {{ Type = \"{GeneratorStringEscaper.EscapeString(arg.Type)}\", Description = \"{GeneratorStringEscaper.EscapeString(arg.Description)}\"");
 
             if (arg.Enum is not null && arg.Enum.Length > 0) {
-                var enumItems = string.Join(", ", arg.Enum.Select(e => $"\"{EscapeString(e)}\""));
+                var enumItems = string.Join(", ", arg.Enum.Select(e => $"\"{GeneratorStringEscaper.EscapeString(e)}\""));
                 sb.Append($", Enum = [{enumItems}]");
             }
 
             if (arg.Default is not null)
-                sb.Append($", Default = \"{EscapeString(arg.Default)}\"");
+                sb.Append($", Default = \"{GeneratorStringEscaper.EscapeString(arg.Default)}\"");
 
             if (arg.ItemsType is not null) {
-                sb.Append($", Items = new ToolSchemaProperty {{ Type = \"{EscapeString(arg.ItemsType)}\"");
+                sb.Append($", Items = new ToolSchemaProperty {{ Type = \"{GeneratorStringEscaper.EscapeString(arg.ItemsType)}\"");
                 if (arg.ItemsDescription is not null)
-                    sb.Append($", Description = \"{EscapeString(arg.ItemsDescription)}\"");
+                    sb.Append($", Description = \"{GeneratorStringEscaper.EscapeString(arg.ItemsDescription)}\"");
                 sb.Append(" }");
             }
 
@@ -339,7 +339,7 @@ public sealed class CommandRegistrationGenerator : IIncrementalGenerator {
         sb.Append(" }");
 
         if (required.Count > 0) {
-            var reqList = string.Join(", ", required.Select(r => $"\"{EscapeString(r)}\""));
+            var reqList = string.Join(", ", required.Select(r => $"\"{GeneratorStringEscaper.EscapeString(r)}\""));
             sb.Append($", Required = [{reqList}]");
         }
 
@@ -347,7 +347,6 @@ public sealed class CommandRegistrationGenerator : IIncrementalGenerator {
         return sb.ToString();
     }
 
-    private static string EscapeString(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     private enum CommandType {
         ChatCommand

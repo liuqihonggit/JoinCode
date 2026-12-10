@@ -215,8 +215,8 @@ public sealed partial class McpToolDispatchGenerator {
         var parts = new List<string>();
         for (var i = 0; i < keys.Count; i++) {
             parts.Add(i == 0
-                ? "args.TryGetValue(\"" + EscapeString(keys[i]) + "\", out var " + tempVar + ")"
-                : "args.TryGetValue(\"" + EscapeString(keys[i]) + "\", out " + tempVar + ")");
+                ? "args.TryGetValue(\"" + GeneratorStringEscaper.EscapeString(keys[i]) + "\", out var " + tempVar + ")"
+                : "args.TryGetValue(\"" + GeneratorStringEscaper.EscapeString(keys[i]) + "\", out " + tempVar + ")");
         }
 
         return string.Join(" || ", parts);
@@ -274,7 +274,7 @@ public sealed partial class McpToolDispatchGenerator {
             if (isNullableType)
                 return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} : null";
             if (param.HasDefaultValue && param.DefaultValue is not null)
-                return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"{EscapeString(param.DefaultValue)}\" : \"{EscapeString(param.DefaultValue)}\"";
+                return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"{GeneratorStringEscaper.EscapeString(param.DefaultValue)}\" : \"{GeneratorStringEscaper.EscapeString(param.DefaultValue)}\"";
             if (!param.Required)
                 return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"\" : \"\"";
             return $"{BuildLookupExpr(param, "__" + name + "El")} ? {elExpr} ?? \"\" : throw new System.ArgumentException(\"Missing required parameter: {snakeName}\")";

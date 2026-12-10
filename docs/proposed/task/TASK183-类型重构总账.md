@@ -474,3 +474,14 @@
 
 > 另完成 rebase 冲突修复（6 文件保留 main 新文案）+ stash 走查改进合入（CostCommand scope 校验/TabPanel/测试命名）。
 > 未融合：MeasureHeight（数值巧合）、cli_nodes 参数解析（语义差异）、跨项目契约 DTO（CI 增量风险）。
+
+### 批次二十九执行记录（2026-12-10，共同类统一 4 项）
+
+| 项 | 重复情况 | 融合方式 | 验收 |
+|---|---|---|---|
+| GeneratorStringEscaper.EscapeString | 5 个 generator 项目 6 处逐字重复 | generators/shared 源链接（param_metadata 的不同实现保留） | generators 模块 0 错误 / 327 测试通过 |
+| CliNodeLlmShared.ParseLoose | CodeLlm/MediaLlm 2 处逐字重复 | cli_nodes/shared 源链接，两独立 exe 零依赖 | 两 exe 0 错误、真机 -h 正常 |
+| 冗余空 OnConsumerError override | 4 处（基类 ActorBase/PriorityMailbox 已有空默认） | 删除子类空覆写 + 残留 XML 注释 | Brain.Query/Vault 0 错误、680+488 测试通过 |
+| 冗余空 OnUnload override | McpInitPlugin 1 处（基类 WorkflowPluginBase 已有空默认） | 删除 | Mcp.ToolHandlers 0 错误 |
+
+> 未统一（语义差异）：ToCamelCase/ToPascalCase（分词/关键字处理各异）、GetStdHandle（DllImport 特性/常量不同）、Entity.Dispose（文本相同但绑定各自静态 Registry）、MeasureHeight（数值巧合）。

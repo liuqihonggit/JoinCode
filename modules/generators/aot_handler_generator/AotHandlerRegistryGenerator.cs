@@ -171,7 +171,7 @@ public sealed class AotHandlerRegistryGenerator : IIncrementalGenerator {
         foreach (var handler in handlers) {
             foreach (var tool in handler.Tools) {
                 var paramArray = string.Join(", ", tool.Parameters.Select((p, i) => $"({p.TypeFullName})args[{i}]!"));
-                sb.AppendLine($"        builder.AddHandler(\"{EscapeString(handler.NodeId)}\", \"{EscapeString(tool.ToolName)}\",");
+                sb.AppendLine($"        builder.AddHandler(\"{GeneratorStringEscaper.EscapeString(handler.NodeId)}\", \"{GeneratorStringEscaper.EscapeString(tool.ToolName)}\",");
                 sb.AppendLine($"            (sp, args) => sp.GetRequiredService<{handler.FullyQualifiedName}>().{tool.MethodName}({paramArray}).GetAwaiter().GetResult());");
             }
         }
@@ -197,9 +197,9 @@ public sealed class AotHandlerRegistryGenerator : IIncrementalGenerator {
         foreach (var handler in handlers) {
             foreach (var tool in handler.Tools) {
                 var paramArray = string.Join(", ", tool.Parameters.Select((p, i) => $"({p.TypeFullName})args[{i}]!"));
-                sb.AppendLine($"            if (!outer.TryGetValue(\"{EscapeString(handler.NodeId)}\", out var inner_{handler.NodeId}_{tool.ToolName}))");
-                sb.AppendLine($"                inner_{handler.NodeId}_{tool.ToolName} = outer[\"{EscapeString(handler.NodeId)}\"] = new(global::System.StringComparer.Ordinal);");
-                sb.AppendLine($"            inner_{handler.NodeId}_{tool.ToolName}[\"{EscapeString(tool.ToolName)}\"] = args => sp.GetRequiredService<{handler.FullyQualifiedName}>().{tool.MethodName}({paramArray}).GetAwaiter().GetResult();");
+                sb.AppendLine($"            if (!outer.TryGetValue(\"{GeneratorStringEscaper.EscapeString(handler.NodeId)}\", out var inner_{handler.NodeId}_{tool.ToolName}))");
+                sb.AppendLine($"                inner_{handler.NodeId}_{tool.ToolName} = outer[\"{GeneratorStringEscaper.EscapeString(handler.NodeId)}\"] = new(global::System.StringComparer.Ordinal);");
+                sb.AppendLine($"            inner_{handler.NodeId}_{tool.ToolName}[\"{GeneratorStringEscaper.EscapeString(tool.ToolName)}\"] = args => sp.GetRequiredService<{handler.FullyQualifiedName}>().{tool.MethodName}({paramArray}).GetAwaiter().GetResult();");
             }
         }
 
@@ -237,9 +237,6 @@ public sealed class AotHandlerRegistryGenerator : IIncrementalGenerator {
         ctx.AddSource($"AotHandlerRegistrations_{safeAssemblyName}.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
     }
 
-    private static string EscapeString(string s) {
-        return s.Replace("\\", "\\\\").Replace("\"", "\\\"");
-    }
 
     private sealed class HandlerInfo {
         public string FullyQualifiedName { get; }

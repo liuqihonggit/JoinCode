@@ -151,10 +151,10 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("{");
         foreach (var member in enumInfo.Members) {
             sb.AppendLine("    /// <summary>枚举成员的字符串值</summary>");
-            sb.AppendLine($"    public const string {member.Name} = \"{EscapeString(member.Value)}\";");
+            sb.AppendLine($"    public const string {member.Name} = \"{GeneratorStringEscaper.EscapeString(member.Value)}\";");
             foreach (var alias in member.Aliases) {
                 sb.AppendLine("    /// <summary>枚举成员的别名常量</summary>");
-                sb.AppendLine($"    public const string {member.Name}Alias_{EscapeIdentifier(alias)} = \"{EscapeString(alias)}\";");
+                sb.AppendLine($"    public const string {member.Name}Alias_{EscapeIdentifier(alias)} = \"{GeneratorStringEscaper.EscapeString(alias)}\";");
             }
         }
         sb.AppendLine("}");
@@ -171,7 +171,7 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine($"    private static readonly FrozenDictionary<{enumInfo.FullyQualifiedName}, string> __valueMap = new Dictionary<{enumInfo.FullyQualifiedName}, string>");
         sb.AppendLine("    {");
         foreach (var member in enumInfo.Members) {
-            sb.AppendLine($"        [{enumInfo.FullyQualifiedName}.{member.Name}] = \"{EscapeString(member.Value)}\",");
+            sb.AppendLine($"        [{enumInfo.FullyQualifiedName}.{member.Name}] = \"{GeneratorStringEscaper.EscapeString(member.Value)}\",");
         }
         sb.AppendLine("    }.ToFrozenDictionary();");
         sb.AppendLine();
@@ -180,9 +180,9 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine($"    private static readonly FrozenDictionary<string, {enumInfo.FullyQualifiedName}> __reverseMap = new Dictionary<string, {enumInfo.FullyQualifiedName}>");
         sb.AppendLine("    {");
         foreach (var member in enumInfo.Members) {
-            sb.AppendLine($"        [\"{EscapeString(member.Value)}\"] = {enumInfo.FullyQualifiedName}.{member.Name},");
+            sb.AppendLine($"        [\"{GeneratorStringEscaper.EscapeString(member.Value)}\"] = {enumInfo.FullyQualifiedName}.{member.Name},");
             foreach (var alias in member.Aliases) {
-                sb.AppendLine($"        [\"{EscapeString(alias)}\"] = {enumInfo.FullyQualifiedName}.{member.Name},");
+                sb.AppendLine($"        [\"{GeneratorStringEscaper.EscapeString(alias)}\"] = {enumInfo.FullyQualifiedName}.{member.Name},");
             }
         }
         sb.AppendLine("    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);");
@@ -244,7 +244,7 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("    {");
         foreach (var m in subCmdMembers) {
             if (m.SubCommandInfo is not { } info) continue;
-            sb.AppendLine($"        new(\"{EscapeString(m.Value)}\", \"{EscapeString(info.Description)}\", \"{EscapeString(info.Category)}\", {NullableString(info.Example)}, {(info.IsAlias ? "true" : "false")}, {NullableString(info.AliasOf)}, {(info.IsDeprecated ? "true" : "false")}),");
+            sb.AppendLine($"        new(\"{GeneratorStringEscaper.EscapeString(m.Value)}\", \"{GeneratorStringEscaper.EscapeString(info.Description)}\", \"{GeneratorStringEscaper.EscapeString(info.Category)}\", {NullableString(info.Example)}, {(info.IsAlias ? "true" : "false")}, {NullableString(info.AliasOf)}, {(info.IsDeprecated ? "true" : "false")}),");
         }
         sb.AppendLine("    };");
         sb.AppendLine();
@@ -254,7 +254,7 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine();
 
         // 生成 SelfHelpCommands set — 标记了 SelfHelp = true 的子命令名集合
-        var selfHelpValues = subCmdMembers.Where(m => m.SubCommandInfo is { SelfHelp: true }).Select(m => $"\"{EscapeString(m.Value)}\"").ToList();
+        var selfHelpValues = subCmdMembers.Where(m => m.SubCommandInfo is { SelfHelp: true }).Select(m => $"\"{GeneratorStringEscaper.EscapeString(m.Value)}\"").ToList();
         sb.AppendLine("    /// <summary>自行处理 --help 的子命令名集合 — 标记了 [SubCommandInfo(SelfHelp = true)] 的子命令, --help 时由子命令自身渲染帮助</summary>");
         sb.AppendLine($"    public static readonly FrozenSet<string> SelfHelpCommands = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, new string[] {{ {string.Join(", ", selfHelpValues)} }});");
         sb.AppendLine();
@@ -354,9 +354,8 @@ public sealed class EnumMetadataGenerator : IIncrementalGenerator {
         sb.AppendLine("}");
     }
 
-    private static string NullableString(string? s) => s is null ? "null" : $"\"{EscapeString(s)}\"";
+    private static string NullableString(string? s) => s is null ? "null" : $"\"{GeneratorStringEscaper.EscapeString(s)}\"";
 
-    private static string EscapeString(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     private static string EscapeIdentifier(string s) {
         var sb = new StringBuilder(s.Length);

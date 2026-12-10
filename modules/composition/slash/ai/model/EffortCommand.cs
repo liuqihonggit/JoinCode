@@ -49,7 +49,7 @@ public sealed class EffortCommand : ChatCommandBase {
 
         if (effort is null) {
             // 对齐 TS: 无效参数提示
-            TerminalHelper.WriteLine($"{TerminalColors.Error}无效参数: {args}。有效选项: low, medium, high, max, auto{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Error}无效参数: {args}。有效选项: low, medium, high, max, auto, unset{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
 
@@ -121,7 +121,7 @@ public sealed class EffortCommand : ChatCommandBase {
         if (!string.IsNullOrEmpty(envWarning))
             TerminalHelper.WriteLine(envWarning);
 
-        TerminalHelper.WriteLine("使用 /effort low|medium|high|max|auto 调整");
+        TerminalHelper.WriteLine("使用 /effort low|medium|high|max|auto|unset 调整");
     }
 
     /// <summary>

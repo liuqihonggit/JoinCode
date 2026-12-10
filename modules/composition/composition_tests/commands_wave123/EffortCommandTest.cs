@@ -54,7 +54,7 @@ public sealed class EffortCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("当前推理力度: auto (模型默认级别)");
-        output.Should().Contain("使用 /effort low|medium|high|max|auto 调整");
+        output.Should().Contain("使用 /effort low|medium|high|max|auto|unset 调整");
     }
 
     [Fact]
@@ -96,8 +96,8 @@ public sealed class EffortCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("无效参数: bogus。有效选项: low, medium, high, max, auto",
-            "错误提示应列出全部有效选项引导用户");
+        output.Should().Contain("无效参数: bogus。有效选项: low, medium, high, max, auto, unset",
+            "错误提示应列出全部有效选项引导用户（unset 也是合法值）");
     }
 
     [Fact]

@@ -314,15 +314,16 @@ public sealed class CliSession {
         if (input.Length > 0 && input[0] == '\uFEFF')
             input = input[1..];
 
+        var isCommandInput = JoinCode.ChatCommands.SlashCommandInput.IsCommandInput(input);
         var telemetry = _deps.OptionalServices?.Core.ServiceProvider?.GetService<ITelemetryService>();
         var span = telemetry?.StartSpan(
-            input.StartsWith('/') ? $"cli.command{input.Split(' ')[0]}" : "cli.chat",
+            isCommandInput ? $"cli.command{input.Split(' ')[0]}" : "cli.chat",
             TelemetrySpanKind.Server);
         span?.SetTag("input.length", input.Length);
         span?.SetTag("session.id", _run.SessionId);
 
         try {
-            if (input.StartsWith('/')) {
+            if (isCommandInput) {
                 await HandleCommandAsync(input, cancellationToken).ConfigureAwait(false);
             } else if (Cli.Commands.Prefix.PrefixCommandRouter.IsPrefixCommand(input)) {
                 await HandlePrefixCommandAsync(input, cancellationToken).ConfigureAwait(false);

@@ -120,6 +120,7 @@ public sealed class SkillsCommand : IChatCommand {
 
         if (match is null) {
             TerminalHelper.WriteLine($"未知技能: {skillName}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /skills 查看全部可用技能{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

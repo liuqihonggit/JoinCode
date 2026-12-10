@@ -90,8 +90,15 @@ partial class Program {
             // 3. 子命令只识别第一个真正的位置参数；-p/--model 等选项值绝不能被当成命令。
             //    --help 时标记了 [SubCommandInfo(SelfHelp = true)] 的子命令自行处理，其余走全局帮助。
             var subCmdIndex = CliCommands.FlatSubCommandRouter.FindSubCommandIndex(args);
-            if (subCmdIndex is int idx && (!hasHelp || CliSubCommandHelpText.SelfHelpCommands.Contains(args[idx])))
-                return await App.Builder.ApplicationBuilder.RunSubCommandAsync(ReorderSubCommandToFront(args, idx)).ConfigureAwait(false);
+            if (subCmdIndex is int idx) {
+                if (!hasHelp || CliSubCommandHelpText.SelfHelpCommands.Contains(args[idx]))
+                    return await App.Builder.ApplicationBuilder.RunSubCommandAsync(ReorderSubCommandToFront(args, idx)).ConfigureAwait(false);
+
+                // 非 SelfHelp 子命令的 --help（如 `jcc mcp_call --help`）应展示该命令自己的用法，
+                // 不能落到全局概览——那等于让用户再猜一次命令名。
+                App.Builder.ApplicationBuilder.ShowHelp(args[idx]);
+                return 0;
+            }
 
             // 4. 参数解析 → CommandLineOptions（后续全部使用 options，不再传递原始 args）
             // TASK100: --dump-nodes 是纯诊断命令，先于参数解析处理 —— --json / --verify 是它私有的

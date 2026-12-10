@@ -157,11 +157,19 @@ public sealed class McpCliCommand {
             var registry = services.GetRequiredService<IMcpToolRegistry>();
             var tools = await registry.GetAllToolsAsync(ct).ConfigureAwait(false);
             var boundaryNote = BuildRegistryBoundaryNote(category);
+            var filtered = tools.Values
+                .Where(t => string.IsNullOrEmpty(category) || string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (!string.IsNullOrEmpty(category) && filtered.Count == 0) {
+                var available = tools.Values
+                    .Select(t => t.Category)
+                    .OfType<string>()
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(c => c, StringComparer.OrdinalIgnoreCase);
+                return OutputError($"未知分类: {category}。可用分类: {string.Join(", ", available)}", json);
+            }
 
             if (json) {
-                var filtered = tools.Values
-                    .Where(t => string.IsNullOrEmpty(category) || string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
                 var count = filtered.Count;
                 var items = filtered
                     .Select(t => new Cli.Output.CliToolListItem(
@@ -175,8 +183,7 @@ public sealed class McpCliCommand {
                     items, new Cli.Output.CliOutputMeta { TotalCount = count, Note = boundaryNote });
                 System.Console.WriteLine(envelope.ToJsonString());
             } else {
-                var grouped = tools.Values
-                    .Where(t => string.IsNullOrEmpty(category) || string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase))
+                var grouped = filtered
                     .GroupBy(t => t.Category ?? "(无分类)")
                     .OrderBy(g => g.Key);
 
@@ -185,7 +192,7 @@ public sealed class McpCliCommand {
                 }
                 TerminalHelper.NewLine();
                 if (boundaryNote is not null) TerminalHelper.WriteLine($"提示: {boundaryNote}");
-                TerminalHelper.WriteLine($"总计: {tools.Count} 个工具（用 jcc mcp_schema <工具名> 查看参数详情）");
+                TerminalHelper.WriteLine($"总计: {filtered.Count} 个工具（用 jcc mcp_schema <工具名> 查看参数详情）");
             }
             return 0;
         }, ct: ct, skipToolFilter: true);

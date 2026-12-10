@@ -126,12 +126,9 @@ public sealed class McpCommand : ChatCommandBase {
 
         var services = context.GetCommandServices();
         if (services.ToolRegistry is not null) {
-            TerminalHelper.WriteLine("已注册工具:");
+            // 工具全量清单归 /tools —— /mcp status 只报数量，避免 300+ 行刷屏
             var tools = await services.ToolRegistry.GetAllToolsAsync(context.CancellationToken).ConfigureAwait(false);
-            foreach (var tool in tools) {
-                TerminalHelper.WriteLine($"  - {tool.Key}");
-            }
-            TerminalHelper.WriteLine($"  总计: {tools.Count} 个工具");
+            TerminalHelper.WriteLine($"已注册工具: {tools.Count} 个（输入 /tools 查看完整列表）");
         } else {
             TerminalHelper.WriteLine("工具注册表不可用。");
         }

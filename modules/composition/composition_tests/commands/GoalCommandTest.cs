@@ -129,7 +129,7 @@ public sealed class GoalCommandTest {
 
     [Fact]
     public async Task Execute_Pause_PausesGoal() {
-        var engine = CreateEngine();
+        var engine = CreateEngine(currentState: Goal(status: GoalStatus.Pursuing));
         var (cmd, context) = Arrange(arguments: "pause", engine: engine);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -140,8 +140,26 @@ public sealed class GoalCommandTest {
     }
 
     [Fact]
-    public async Task Execute_Resume_RehydratesThenResumes() {
+    public async Task Execute_Pause_WithoutGoal_ShowsNoGoalMessage() {
         var engine = CreateEngine(currentState: null);
+        var (cmd, context) = Arrange(arguments: "pause", engine: engine);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前没有进行中的目标，无法暂停", "无目标不能报「已暂停」假回执");
+        engine.Verify(e => e.PauseAsync(It.IsAny<CancellationToken>()), Times.Never, "无目标不应调用暂停");
+    }
+
+    [Fact]
+    public async Task Execute_Resume_RehydratesThenResumes() {
+        // rehydrate 把持久化状态装回运行态 —— mock 用可变状态模拟
+        GoalState? state = null;
+        var engine = new Mock<IGoalEngine>();
+        engine.Setup(e => e.CurrentState).Returns(() => state);
+        engine.Setup(e => e.RehydrateAsync(It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Callback(() => state = Goal(status: GoalStatus.Paused))
+            .Returns(Task.CompletedTask);
+        engine.Setup(e => e.ResumeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var (cmd, context) = Arrange(arguments: "resume", engine: engine);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -151,6 +169,28 @@ public sealed class GoalCommandTest {
             "无当前目标时 resume 应先恢复持久化状态");
         engine.Verify(e => e.ResumeAsync(It.IsAny<CancellationToken>()), Times.Once, "resume 应恢复目标");
         output.Should().Contain("◎ /goal 已恢复");
+    }
+
+    [Fact]
+    public async Task Execute_Resume_WithoutGoal_ShowsNoGoalMessage() {
+        var engine = CreateEngine(currentState: null);
+        var (cmd, context) = Arrange(arguments: "resume", engine: engine);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前没有进行中的目标，无法恢复");
+        engine.Verify(e => e.ResumeAsync(It.IsAny<CancellationToken>()), Times.Never, "无目标不应调用恢复");
+    }
+
+    [Fact]
+    public async Task Execute_Resume_WhenRunning_DoesNotClaimResumed() {
+        var engine = CreateEngine(currentState: Goal(status: GoalStatus.Pursuing));
+        var (cmd, context) = Arrange(arguments: "resume", engine: engine);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无需恢复", "未暂停的目标不报「已恢复」");
+        engine.Verify(e => e.ResumeAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]
@@ -339,6 +379,8 @@ public sealed class GoalCommandTest {
     [Fact]
     public async Task Execute_RegistryPause_PausesViaRegistry() {
         var registry = new Mock<IGoalRegistry>();
+        registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Goal()]);
         registry.Setup(r => r.PauseAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var (cmd, context) = Arrange(arguments: "pause", registry: registry);
 
@@ -348,6 +390,20 @@ public sealed class GoalCommandTest {
         registry.Verify(r => r.PauseAsync(It.IsAny<CancellationToken>()), Times.Once,
             "registry 模式 pause 应委托注册表");
         output.Should().Contain("◎ /goal 已暂停");
+    }
+
+    [Fact]
+    public async Task Execute_RegistryPause_WithoutGoals_ShowsNoGoalMessage() {
+        var registry = new Mock<IGoalRegistry>();
+        registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        registry.Setup(r => r.PauseAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        var (cmd, context) = Arrange(arguments: "pause", registry: registry);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前没有进行中的目标，无法暂停");
+        registry.Verify(r => r.PauseAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>生产 bug 登记(TASK065 brain 域,第五波已修复): usage 提示 "/goal [初始提示] [--constraint '约束'] [--budget N]"

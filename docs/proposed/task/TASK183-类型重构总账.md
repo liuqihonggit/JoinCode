@@ -449,3 +449,18 @@
 
 > 本轮发现 8+ 类型的多类型文件已基本拆完（剩余均为序列化上下文不可拆），后续主战场转为长类型逐个提取。
 > Abstractions.Interfaces/Eyes/Clock/Slash/JoinCode 全部 0 错误；Clock 530 + Eyes 78 + InstallGitHubApp 20 通过；真机正常。
+
+### 批次二十七执行记录（2026-12-09，4 项：1 长类型提取 + 3 多类型拆分）
+
+| 类型 | 行数变化 | 提取类 | 验收 |
+|---|---|---|---|
+| KeyPressParser | 717→500 | KeyPressMouseParser（SGR 鼠标）+ KeyPressKittyParser（Kitty/modifyOtherKeys） | KeyPress/Kitty/Mouse 203 通过 |
+
+| 文件（类型数） | 目录文件数 | 验收 |
+|---|---|---|
+| HookCommand.cs（7） | 13→19 | Abstractions.Primitives.Pipeline 0 错误 |
+| FileHistoryService.cs（7） | 6→12 | Brain.ContextCore 0 错误 / 979 通过 |
+| AwaySummaryService.cs（7） | 5→11 | Brain.Summary 0 错误 / 680 通过 |
+
+> 修复 extract_methods.py 表达式体 + switch 块边界误判（用临时文件验证）。
+> NativeTui.Core/Primitives.Pipeline/Brain.ContextCore/Brain.Summary/JoinCode 全部 0 错误；测试 203+979+680 通过；真机正常。

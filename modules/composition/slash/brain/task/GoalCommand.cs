@@ -54,6 +54,13 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
         switch (subCommand) {
             case ResumeLifecycleEnumConstants.Pause:
+            if (goalEngine.CurrentState is null) {
+                await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
+            }
+            if (goalEngine.CurrentState is null) {
+                WriteNoGoalToControl("暂停");
+                break;
+            }
             await goalEngine.PauseAsync(context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine($"{TerminalColors.Warning}◎ /goal 已暂停{AnsiStyleEnumConstants.Reset}");
             break;
@@ -61,6 +68,15 @@ public sealed partial class GoalCommand : ChatCommandBase {
             case ResumeLifecycleEnumConstants.Resume:
             if (goalEngine.CurrentState is null) {
                 await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
+            }
+            if (goalEngine.CurrentState is not { } resumeState) {
+                WriteNoGoalToControl("恢复");
+                break;
+            }
+            // ResumeAsync 只在 Paused 时生效；非暂停状态报「已恢复」是假回执
+            if (resumeState.Status != GoalStatus.Paused) {
+                TerminalHelper.WriteLine($"目标当前状态: {FormatStatus(resumeState.Status)}，无需恢复");
+                break;
             }
             await goalEngine.ResumeAsync(context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
@@ -111,11 +127,19 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
         switch (subCommand) {
             case ResumeLifecycleEnumConstants.Pause:
+            if ((await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false)).Count == 0) {
+                WriteNoGoalToControl("暂停");
+                break;
+            }
             await registry.PauseAsync(context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine($"{TerminalColors.Warning}◎ /goal 已暂停{AnsiStyleEnumConstants.Reset}");
             break;
 
             case ResumeLifecycleEnumConstants.Resume:
+            if ((await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false)).Count == 0) {
+                WriteNoGoalToControl("恢复");
+                break;
+            }
             await registry.ResumeAsync(context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine($"{TerminalColors.Success}◎ /goal 已恢复{AnsiStyleEnumConstants.Reset}");
             break;
@@ -437,6 +461,12 @@ public sealed partial class GoalCommand : ChatCommandBase {
             text = span[..firstLineBreak].ToString();
         const int maxLength = 80;
         return text.Length <= maxLength ? text : string.Concat(text.AsSpan(0, maxLength), "…");
+    }
+
+    /// <summary>暂停/恢复无目标时的诚实回执 — 引擎与注册表路径共用。</summary>
+    private static void WriteNoGoalToControl(string action) {
+        TerminalHelper.WriteLine(
+            $"{TerminalColors.Warning}当前没有进行中的目标，无法{action}（/goal <描述> 启动新目标）{AnsiStyleEnumConstants.Reset}");
     }
 
     private static string FormatStatus(GoalStatus status) => status switch {

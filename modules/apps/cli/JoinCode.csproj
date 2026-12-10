@@ -27,8 +27,9 @@
     <ProjectReference Include="$(RepoRoot)modules/apps/native_tui_host/NativeTui.Host.csproj" />
     <!-- 仅参与构建以产出 jcchub.exe；不引用 Hub 程序集，保持客户端进程隔离。 -->
     <ProjectReference Include="$(RepoRoot)modules/services/hub/Hub.csproj" ReferenceOutputAssembly="false" />
-    <!-- jcc-gh 是独立卫星 exe；只参与构建，不成为 jcc 的程序集依赖。 -->
+    <!-- jcc-gh / jcc-rg 是独立卫星 exe；参与构建，不成为 jcc 的程序集依赖。 -->
     <ProjectReference Include="$(RepoRoot)modules/tools/gh/gh.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(RepoRoot)modules/tools/rg/rg.csproj" ReferenceOutputAssembly="false" />
 </ItemGroup>
 
   <ItemGroup>
@@ -162,9 +163,56 @@
           SkipUnchangedFiles="true" />
   </Target>
 
+  <!-- rg 与 gh 同为独立卫星 exe。只拷其自有文件，不能用卫星输出覆盖主程序的共享 DLL。 -->
+  <Target Name="CopyJccRgRuntimeFiles" AfterTargets="Build">
+    <MSBuild Projects="$(RepoRoot)modules/tools/rg/rg.csproj"
+             Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)">
+      <Output TaskParameter="TargetOutputs" ItemName="RgTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <RgOutputDir>@(RgTargetPath->'%(RootDir)%(Directory)')</RgOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <JccRgRuntimeFiles Include="$(RgOutputDir)jcc-rg.*" />
+      <JccRgSupportFiles Include="$(RgOutputDir)*.dll;$(RgOutputDir)*.pdb;$(RgOutputDir)*.xml"
+                         Exclude="$(RgOutputDir)jcc-rg.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(JccRgRuntimeFiles)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(JccRgSupportFiles)"
+          DestinationFolder="$(TargetDir)"
+          Condition="!Exists('$(TargetDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
   <!-- publish 阶段补齐 jcc-gh 独立运行时：Build 阶段复制进 TargetDir 的外来文件不会被 RTR publish
        完整收集（jcc-gh.dll/deps.json 与部分共享程序集缺失），发布包内 jcc-gh.exe 将找不到应用程序集。
        仅 ReadyToRun 自包含发布需要补齐；NativeAOT 发布目录没有 CoreCLR 运行时，复制 jcc-gh 也无法启动。 -->
+  <Target Name="CopyJccRgRuntimeFilesToPublish" AfterTargets="Publish" Condition="'$(PublishReadyToRun)' == 'true'">
+    <MSBuild Projects="$(RepoRoot)modules/tools/rg/rg.csproj"
+             Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)">
+      <Output TaskParameter="TargetOutputs" ItemName="JccRgPublishTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <JccRgPublishOutputDir>@(JccRgPublishTargetPath->'%(RootDir)%(Directory)')</JccRgPublishOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <JccRgPublishRuntimeFiles Include="$(JccRgPublishOutputDir)jcc-rg.*" />
+      <JccRgPublishSupportFiles Include="$(JccRgPublishOutputDir)*.dll"
+                                Exclude="$(JccRgPublishOutputDir)jcc-rg.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(JccRgPublishRuntimeFiles)"
+          DestinationFolder="$(PublishDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(JccRgPublishSupportFiles)"
+          DestinationFolder="$(PublishDir)"
+          Condition="!Exists('$(PublishDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
   <Target Name="CopyJccGhRuntimeFilesToPublish" AfterTargets="Publish" Condition="'$(PublishReadyToRun)' == 'true'">
     <MSBuild Projects="$(RepoRoot)modules/tools/gh/gh.csproj"
              Targets="GetTargetPath"

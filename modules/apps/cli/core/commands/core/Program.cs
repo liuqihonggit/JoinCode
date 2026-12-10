@@ -87,9 +87,9 @@ partial class Program {
             // 2. 帮助优先 — -h/--help 在 args 中时跳过子命令路由, 直接进入帮助系统
             var hasHelp = Array.IndexOf(args, "-h") >= 0 || Array.IndexOf(args, "--help") >= 0;
 
-            // 3. 子命令路由 — 扫描第一个子命令（允许全局选项在前，如 jcc --trust mcp_search read）
-            //    --help 时标记了 [SubCommandInfo(SelfHelp = true)] 的子命令自行处理（如 gh pr view --help 显示动态工具帮助），其余走全局帮助
-            var subCmdIndex = FindSubCommandIndex(args);
+            // 3. 子命令只识别第一个真正的位置参数；-p/--model 等选项值绝不能被当成命令。
+            //    --help 时标记了 [SubCommandInfo(SelfHelp = true)] 的子命令自行处理，其余走全局帮助。
+            var subCmdIndex = CliCommands.FlatSubCommandRouter.FindSubCommandIndex(args);
             if (subCmdIndex is int idx && (!hasHelp || CliSubCommandHelpText.SelfHelpCommands.Contains(args[idx])))
                 return await App.Builder.ApplicationBuilder.RunSubCommandAsync(ReorderSubCommandToFront(args, idx)).ConfigureAwait(false);
 
@@ -273,28 +273,33 @@ partial class Program {
     private static string? _hubAgentId;
 
     /// <summary>
-    /// 扫描 args 找第一个子命令的索引（允许全局选项在前，如 --trust --model &lt;model-id&gt; mcp_search read）。
+    /// 将首个位置参数的子命令移到 args[0]。共享参数解析器接收前置全局选项；
+    /// 卫星工具（rg/gh）只接收其认识的输出选项；tool 的本地动作仍保持原来的参数形状。
+    /// 原始命令行仍供主进程的超时/profile/权限闸读取，绝不把 --trust 误传给外部搜索器。
     /// </summary>
-    private static int? FindSubCommandIndex(string[] args) {
-        for (var i = 0; i < args.Length; i++) {
-            if (App.Builder.ApplicationBuilder.IsSubCommand(args[i]))
-                return i;
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// 将子命令移到 args[0]，丢弃子命令前的全局选项（子命令执行器内部自行设置 TrustWorkspace 等）。
-    /// 保留子命令及其后的所有参数（子命令专属选项如 --json --args-file 不受影响）。
-    /// </summary>
-    private static string[] ReorderSubCommandToFront(string[] args, int subCmdIndex) {
+    internal static string[] ReorderSubCommandToFront(string[] args, int subCmdIndex) {
         if (subCmdIndex == 0)
             return args;
-        var newArgs = new string[args.Length - subCmdIndex];
-        newArgs[0] = args[subCmdIndex];
-        if (subCmdIndex + 1 < args.Length)
-            Array.Copy(args, subCmdIndex + 1, newArgs, 1, args.Length - subCmdIndex - 1);
-        return newArgs;
+        var command = args[subCmdIndex];
+        var tail = args[(subCmdIndex + 1)..];
+        if (command == "tool")
+            return [command, .. tail];
+
+        var prefix = args[..subCmdIndex];
+        if (command is "rg" or "gh") {
+            var outputOptions = new List<string>();
+            for (var i = 0; i < prefix.Length; i++) {
+                if (prefix[i] == "--json")
+                    outputOptions.Add(prefix[i]);
+                else if (prefix[i] == "--format" && i + 1 < prefix.Length) {
+                    outputOptions.Add(prefix[i]);
+                    outputOptions.Add(prefix[++i]);
+                }
+            }
+            return [command, .. outputOptions, .. tail];
+        }
+
+        return [command, .. prefix, .. tail];
     }
 
     /// <summary>

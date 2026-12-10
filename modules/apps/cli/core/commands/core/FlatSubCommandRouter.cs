@@ -10,6 +10,26 @@ namespace JoinCode.CliCommands;
 /// </summary>
 internal static class FlatSubCommandRouter {
 
+    /// <summary>
+    /// 只将第一个位置参数解释为入口级子命令。全局选项的值即使与命令同名，
+    /// 也必须先被选项消费；未知选项和裸位置参数交给常规解析器报错或处理。
+    /// </summary>
+    internal static int? FindSubCommandIndex(string[] args) {
+        for (var i = 0; i < args.Length; i++) {
+            var token = args[i];
+            if (CliArgCliOptionConstants.AllOptionNames.Contains(token)) {
+                if (!CliArgCliOptionConstants.BooleanFlags.Contains(token) && i + 1 < args.Length)
+                    i++;
+                continue;
+            }
+            // 未知选项可能带值，不能猜它后面的命令名；让参数解析器给出原始错误。
+            if (token.StartsWith('-'))
+                return null;
+            return CliSubCommandExtensions.FromValue(token) is not null ? i : null;
+        }
+        return null;
+    }
+
     internal static string? GetPositional(string[] args, int index) {
         var positionalIndex = 0;
         for (var i = 1; i < args.Length; i++) {

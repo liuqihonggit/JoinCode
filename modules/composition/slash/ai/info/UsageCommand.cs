@@ -93,9 +93,8 @@ public sealed class UsageCommand : ChatCommandBase {
         long inputTokens, long outputTokens, int requests,
         long cacheRead, long cacheCreation, decimal costUsd) {
         var total = inputTokens + outputTokens;
+        // 标签页名由 TabPanel 统一渲染，内容不再重复标题
         var sb = new StringBuilder();
-        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}Token Usage (Today){AnsiStyleEnumConstants.Reset}");
-        sb.AppendLine();
 
         RenderTokenBar(sb, "Input", inputTokens, total);
         RenderTokenBar(sb, "Output", outputTokens, total);

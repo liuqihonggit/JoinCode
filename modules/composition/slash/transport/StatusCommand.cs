@@ -133,11 +133,8 @@ public sealed class StatusCommand : ChatCommandBase {
     }
 
     private static string RenderTokenUsage(string tokenInfo) {
-        var sb = new StringBuilder();
-        sb.AppendLine($"{TerminalColors.Accent}Token 用量{AnsiStyleEnumConstants.Reset}");
-        sb.AppendLine();
-        sb.AppendLine(tokenInfo);
-        return sb.ToString();
+        // 标签页名（Token用量）由 TabPanel 统一渲染，内容不再重复标题
+        return tokenInfo;
     }
 
     private static IProviderDefinition? ResolveProviderDefinition(ChatCommandContext context, string provider) {

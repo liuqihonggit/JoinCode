@@ -218,10 +218,8 @@ public sealed class StatsCommand : ChatCommandBase {
             overviewContent.AppendLine($"{TerminalColors.Accent}  {factoid}{AnsiStyleEnumConstants.Reset}");
         }
 
-        // Token 用量 Tab
+        // Token 用量 Tab — 标题由 TabPanel 统一渲染
         var tokenContent = new StringBuilder();
-        tokenContent.AppendLine($"{AnsiStyleEnumConstants.Bold}Token Usage{AnsiStyleEnumConstants.Reset}");
-        tokenContent.AppendLine();
         var totalTokens = data.TotalInputTokens + data.TotalOutputTokens;
         tokenContent.Append(TerminalColors.Muted);
         tokenContent.Append("  Total: ");

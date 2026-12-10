@@ -84,6 +84,13 @@ internal static class McpToolArgumentBinder {
     }
 
     /// <summary>
+    /// 按工具参数表做别名修复（如 path → file_path），返回与校验同一份参数字典。
+    /// </summary>
+    internal static Dictionary<string, JsonElement> RepairAgainstSchema(
+        Dictionary<string, JsonElement> args, ToolSchema schema, string toolName)
+        => LlmJsonHelper.RepairArguments(toolName, args, schema).RepairedArguments;
+
+    /// <summary>
     /// 按工具参数表校验参数名与必填项 — 返回错误描述，通过则返回 null。
     /// <para>参数名先经 <see cref="LlmJsonHelper.RepairArguments"/> 归一化（与工具分发中间件
     /// 同一套别名表），归一化后仍不在参数表里的才算未知参数。</para>

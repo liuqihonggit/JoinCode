@@ -61,10 +61,10 @@ public sealed class McpCliCommand {
                     : $"未找到工具: {toolName}（用 jcc mcp_list 查看已注册工具）";
                 return OutputError(msg, json);
             }
-            var schemaError = await ValidateArgumentsAsync(registry, toolName, argDict, ct).ConfigureAwait(false);
+            var (schemaError, effectiveArgs) = await ValidateArgumentsAsync(registry, toolName, argDict, ct).ConfigureAwait(false);
             if (schemaError is not null) return OutputError(schemaError, json);
             EnsureShellCapabilityInitialized(services, toolName);
-            var result = await registry.ExecuteToolAsync(toolName, argDict, ct).ConfigureAwait(false);
+            var result = await registry.ExecuteToolAsync(toolName, effectiveArgs, ct).ConfigureAwait(false);
             return OutputResult(result, json);
         }, vendor, model, ct,
             skipToolFilter: RequiresWholeRegistry(toolName),
@@ -76,11 +76,15 @@ public sealed class McpCliCommand {
     /// 对照工具参数表校验参数名与必填项 — 未知参数给出真实参数名与相近建议。
     /// <para>取不到参数表时放行（不因 schema 缺失而拦住调用，工具自己会报缺参）。</para>
     /// </summary>
-    private static async Task<string?> ValidateArgumentsAsync(
+    private static async Task<(string? Error, Dictionary<string, JsonElement> EffectiveArguments)> ValidateArgumentsAsync(
         IMcpToolRegistry registry, string toolName, Dictionary<string, JsonElement> argDict, CancellationToken ct) {
         var info = await registry.GetToolInfoAsync(toolName, ct).ConfigureAwait(false);
-        if (info?.InputSchema is null) return null;
-        return McpToolArgumentBinder.ValidateAgainstSchema(argDict, info.InputSchema, toolName);
+        if (info?.InputSchema is null) return (null, argDict);
+
+        // 参数别名（如 path → file_path）在校验阶段修复后，执行也必须使用同一份结果；
+        // 否则会出现「校验通过、工具仍报 Missing required parameter」的假通过。
+        var effectiveArgs = McpToolArgumentBinder.RepairAgainstSchema(argDict, info.InputSchema, toolName);
+        return (McpToolArgumentBinder.ValidateAgainstSchema(effectiveArgs, info.InputSchema, toolName), effectiveArgs);
     }
 
     /// <summary>把原始字符串参数转成 JsonElement 字典（按值形态推断类型）。</summary>

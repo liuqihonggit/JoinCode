@@ -97,6 +97,17 @@ public sealed class McpToolArgumentBinderTests {
         error.Should().BeNull();
     }
 
+    [Fact]
+    public void RepairAgainstSchema_ReturnsNormalizedArgsForExecution() {
+        var schema = BuildSchema(required: "file_path");
+
+        var repaired = McpToolArgumentBinder.RepairAgainstSchema(
+            BuildArgs(("path", "a.cs")), schema, "read");
+
+        repaired.Should().ContainKey("file_path");
+        repaired.Should().NotContainKey("path");
+    }
+
     private static (Dictionary<string, string> FlagArgs, string[] Remaining) Extract(
         params string[] args) =>
         McpToolArgumentBinder.ExtractFlagArguments(args, 1, NoReserved, NoBooleanFlags);

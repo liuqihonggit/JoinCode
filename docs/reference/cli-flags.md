@@ -64,7 +64,7 @@ jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短
 | `--include-partial-messages` | — | 开关 | 启用部分消息流式输出（仅在 --format ndjson 模式下生效） | — | — |
 | `--input-format` | — | `<值>` | 输入格式（stream-json = stdin 逐行读 NDJSON 用户消息） | — | — |
 | `--json` | — | 开关 | 结构化 JSON 输出模式（子命令和非交互模式生效，交互模式保持彩色输出） | — | jcc mcp_list --json |
-| `--json-schema` | — | `<值>` | JSON Schema for structured output (creates a StructuredOutput tool) | — | — |
+| `--json-schema` | — | `<值>` | 结构化输出的 JSON Schema（会创建 StructuredOutput 工具） | — | — |
 | `--non-interactive` | — | 开关 | 强制非交互模式 | — | — |
 | `--output-format` | — | `<值>` | 输出格式（SDK 方言别名，等价 --format；stream-json = ndjson） | — | — |
 | `--quiet` | -q | 开关 | 静默模式：只输出错误信息，抑制正常输出 | — | — |

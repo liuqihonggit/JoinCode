@@ -307,7 +307,13 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
                     : $"    {opt.ShortName}, {opt.LongName}";
                 if (opt.AcceptsValue) label += " <值>";
                 label = label.PadRight(40);
-                var riskTag = !string.IsNullOrEmpty(opt.RiskLevel) ? $" [{opt.RiskLevel}]" : "";
+                var riskLabel = opt.RiskLevel switch {
+                    "read" => "只读",
+                    "write" => "写",
+                    "dangerous" => "危险",
+                    _ => opt.RiskLevel
+                };
+                var riskTag = string.IsNullOrEmpty(riskLabel) ? "" : $" [{riskLabel}]";
                 catSb.AppendLine($"{label}{opt.Description}{riskTag}");
             }
             catSb.AppendLine();

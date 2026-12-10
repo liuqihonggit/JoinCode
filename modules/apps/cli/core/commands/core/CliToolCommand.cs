@@ -78,7 +78,7 @@ internal static class CliToolCommand {
 
     private static int RunBase() {
         var registry = BaseToolRegistry.LoadDefault();
-        Console.Out.WriteLine($"基础工具（来自 base.yaml，共 {registry.Count} 个 — 首轮 tools 字段唯一来源）:");
+        Console.Out.WriteLine($"基础工具（来自 base.yaml，共 {registry.Count} 个）:");
         foreach (var tool in registry.All)
             Console.Out.WriteLine($"  {tool.Id,-18} {tool.Name,-16} {tool.Summary}");
         return 0;

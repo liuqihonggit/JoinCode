@@ -1,76 +1,6 @@
 namespace JoinCode.Transport.Bridge;
 
 /// <summary>
-/// 刷新门控选项 - 控制消息批处理的参数
-/// </summary>
-public sealed class FlushGateOptions {
-    /// <summary>每批最大条目数</summary>
-    public const int DefaultMaxBatchSize = 100;
-
-    /// <summary>定时刷新间隔（毫秒）</summary>
-    public const int DefaultFlushIntervalMs = 1000;
-
-    /// <summary>最大等待时间（毫秒），超过此时间强制刷新</summary>
-    public const int DefaultMaxWaitMs = 5000;
-
-    private int _maxBatchSize = DefaultMaxBatchSize;
-    /// <summary>每批最大条目数</summary>
-    [JsonPropertyName("maxBatchSize")]
-    public int MaxBatchSize {
-        get => _maxBatchSize;
-        init {
-            if (value <= 0) throw new ArgumentOutOfRangeException(nameof(MaxBatchSize), value, "MaxBatchSize must be positive");
-            _maxBatchSize = value;
-        }
-    }
-
-    private int _flushIntervalMs = DefaultFlushIntervalMs;
-    /// <summary>定时刷新间隔（毫秒）</summary>
-    [JsonPropertyName("flushIntervalMs")]
-    public int FlushIntervalMs {
-        get => _flushIntervalMs;
-        init {
-            if (value <= 0) throw new ArgumentOutOfRangeException(nameof(FlushIntervalMs), value, "FlushIntervalMs must be positive");
-            _flushIntervalMs = value;
-        }
-    }
-
-    private int _maxWaitMs = DefaultMaxWaitMs;
-    /// <summary>最大等待时间（毫秒）</summary>
-    [JsonPropertyName("maxWaitMs")]
-    public int MaxWaitMs {
-        get => _maxWaitMs;
-        init {
-            if (value <= 0) throw new ArgumentOutOfRangeException(nameof(MaxWaitMs), value, "MaxWaitMs must be positive");
-            _maxWaitMs = value;
-        }
-    }
-
-    /// <summary>
-    /// 创建默认配置的选项实例
-    /// </summary>
-    public static FlushGateOptions CreateDefault() => new();
-}
-
-/// <summary>
-/// 刷新门控命令 — Actor 消息类型
-/// </summary>
-public interface IFlushGateCommand<T>;
-
-/// <summary>添加条目到批次命令</summary>
-public sealed record FlushAddCmd<T>(T Item, TaskCompletionSource Tcs) : IFlushGateCommand<T>;
-/// <summary>手动触发刷新命令</summary>
-public sealed record FlushManualCmd<T>(TaskCompletionSource Tcs) : IFlushGateCommand<T>;
-/// <summary>启动定时刷新循环命令</summary>
-public sealed record FlushStartCmd<T>(TaskCompletionSource Tcs) : IFlushGateCommand<T>;
-/// <summary>停止定时刷新循环命令</summary>
-public sealed record FlushStopCmd<T>(TaskCompletionSource Tcs) : IFlushGateCommand<T>;
-/// <summary>定时刷新触发命令</summary>
-public sealed record FlushTickCmd<T> : IFlushGateCommand<T>;
-/// <summary>获取当前批次大小命令</summary>
-public sealed record FlushGetSizeCmd<T>(TaskCompletionSource<int> Tcs) : IFlushGateCommand<T>;
-
-/// <summary>
 /// 刷新门控 - Actor 化：Consumer 线程独占 _currentBatch/_batchAgeStopwatch，消除 AsyncLock。
 /// <para>定时刷新循环改为 Timer + TrySend(FlushTickCmd) 自消息，Consumer 串行处理。</para>
 /// <para>发送方通过 TaskCompletionSource 等待 Consumer 处理完成，保证命令语义同步。</para>
@@ -264,5 +194,3 @@ public sealed class FlushGate<T> : ActorBase<IFlushGateCommand<T>, Unit>, IFlush
         await base.DisposeAsync().ConfigureAwait(false);
     }
 }
-
-// BatchFlushedEventArgs<T> 已迁移到 JoinCode.Transport.Bridge 命名空间 (Transport.Contracts)

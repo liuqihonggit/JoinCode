@@ -377,3 +377,25 @@
 
 > 整批一次改完统一编译：14 个受影响项目 + 主 JoinCode 全部 0 警告 0 错误；测试合计 3418 全通过。
 > 真机 jcc --version/--help 正常；jcc-rg.exe 实际搜索 EXIT=0。
+
+### 批次二十三执行记录（2026-12-09，激进整批 11 项：1 零件化 + 10 文件拆分）
+
+| 类型 | 行数变化 | 拆分出的零件类 | 验收 |
+|---|---|---|---|
+| JsonRepairPipeline | 804→107 | JsonQuoteRepair/JsonUnquotedRepair/JsonNumberRepair/JsonStructureRepair | 反射 6 用例通过 |
+
+| 文件（类型数） | 目录文件数 | 验收 |
+|---|---|---|
+| GitHubIds.cs（23） | 13→35 | gh 0 错误 / 831 通过 |
+| BridgeApiClient.cs（10） | 12→21 | Bridge 0 错误 / 639 通过 |
+| TeamMemorySyncService.cs（10） | 7→16 | Vault 0 错误 / 488 通过 |
+| PlanModeCommands.cs（10） | 7→16 | Primitives.Commands 0 错误 |
+| GitHubRunPoller.cs（10） | 6→15 | gh 0 错误 |
+| CapabilityNodes.cs（10） | 2→11 | Composition 0 错误 / 1204 通过 |
+| SkillDefinition.cs（10） | 2→11 | Abstractions.Models 0 错误 |
+| BridgeMessaging.cs（9） | 29→37 | Bridge 0 错误 |
+| TeamCommands.cs（9） | 18→26 | Agents.Team 0 错误 / 658 通过 |
+| FlushGate.cs（9） | 4→12 | Transport.Impl 0 错误 / 218 通过 |
+
+> 整批一次改完统一编译：8 受影响项目 + JsonRepair utils + 主 JoinCode 全部 0 警告 0 错误；测试合计 4038 全通过。
+> 真机 jcc --version/--help、jcc-rg.exe 搜索 EXIT=0；JsonRepair 反射验证 6 用例通过。

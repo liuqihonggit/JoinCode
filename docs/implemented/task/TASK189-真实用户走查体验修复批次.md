@@ -53,7 +53,7 @@
 | 12 | `ContextVisualizer` / `ContextCommand` / `DiffCommand` / `DiffComponents` 全中文化；内置代理 Description 中文化（Provider + RoleProfile 两处同源）；/status 页签空格、/mcp 措辞修正 | 延续双语收口 |
 | 13 | 探测进程 `StandardInput=""`（FIX005 同型）；Windows 经 `where` 解析并优先 `.exe`，`.cmd` 走 `ComSpec /c`；`FindExecutableAsync` 优先返回可直接启动的形态 | 一次性探测不得继承父 stdin |
 | 14 | 删除 `BriefCommand` 三个 handler 内的 `PrintStatusAsync`；基类契约显式化，回归测试断言状态只出现一次 | 状态打印单一出口 |
-| 15 | `MemoryCommand` 标签/「新建」、`SamplingCommand` 最大 Token、`ThinkbackCommand` 扩展思考、`DoctorCommand` 路由（直连/VPN/代理）中文化 | 延续双语收口 |
+| 15 | `MemoryCommand` 标签/「新建」、`SamplingCommand` 最大 Token、`ThinkbackCommand` 扩展思考、`DoctorCommand` 路由（直连/VPN/代理）、`BuddyCommand` 稀有度（普通/罕见/稀有/史诗/传说）中文化 | 延续双语收口 |
 | 16 | `EnvCommand` 按名称识别 KEY/SECRET/TOKEN/PASSWORD/PASSWD/CREDENTIAL/AUTH，值保留首尾 4 位 + `***`；页脚提示脱敏数量 | 凭据不出明文 |
 
 ## 4. 验收表（四列）
@@ -76,7 +76,7 @@
 | 代理与细节文案 | /agents /status /mcp | ✅ | `/agents`：协调代理 — 管理 Goal 生命周期与完整工具集…（9 个内置全中文）；`/status` 页签 `Token 用量`；`/mcp` [已连接]「当前无已连接的 MCP 服务器」 |
 | 环境诊断 | /doctor Git、npm 探测 | ✅ | `/doctor`：`git version 2.55.0.windows.2`、`npm: 11.17.0`（修复前分别为「未安装」「未找到」） |
 | 简要模式去重 | /brief on/off | ✅ | bridge `/brief off`：`简要消息模式已禁用 - LLM 将使用普通文本回复` 仅一行（修复前两行） |
-| 剩余文案 | /memory /sampling /thinkback /doctor | ✅ | `/memory`：用户记忆（新建）/项目 AGENTS 规则…；`/sampling`：温度 默认, 最大 Token 默认；`/thinkback`：当 AI 启用扩展思考时将自动记录；`/doctor`：路由: 直连 |
+| 剩余文案 | /memory /sampling /thinkback /doctor /buddy | ✅ | `/memory`：用户记忆（新建）/项目 AGENTS 规则…；`/sampling`：温度 默认, 最大 Token 默认；`/thinkback`：当 AI 启用扩展思考时将自动记录；`/doctor`：路由: 直连；`/buddy`：稀有度: 普通 |
 | 环境变量脱敏 | /env | ✅ | bridge `/env KEY`：`DEEPSEEK_API_KEY=sk-3***5856`、`OPENAI_API_KEY=***`，页脚「2 个敏感值已脱敏」；`/env JCC` 非敏感值原样 |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
@@ -106,3 +106,4 @@
 - `04b954562` fix: 简要模式状态输出不再打印两遍
 - `097e6487b` refactor: 记忆标签/采样/思考回放/网络路由文案中文化
 - `8cdd7cabe` fix: /env 输出对密钥类环境变量脱敏
+- `6327121f6` refactor: 伙伴精灵稀有度显示中文化

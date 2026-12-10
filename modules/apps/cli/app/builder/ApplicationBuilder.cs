@@ -340,6 +340,7 @@ public static class ApplicationBuilder {
             default:
             // 先试整串：分类名可能自带空格（如「CLI 节点」），按第一个词截断会永远查不到。
             // 再试首词：兼容 `-h gh pr` 这种「命令 + 子参数」的写法。
+            if (TryShowSlashCommandHelp(t)) break;
             if (TryShowSubCommandHelp(t)) break;
             if (TryShowSubCommandHelp(firstWord)) break;
             Cli.TerminalHelper.WriteLine($"未知主题: {t}");
@@ -370,6 +371,25 @@ public static class ApplicationBuilder {
         Cli.TerminalHelper.WriteLine("快捷方式:");
         Cli.TerminalHelper.WriteLine("  jcc -h <分类名>    直接查看子命令分类(如 jcc -h GitHub)");
         Cli.TerminalHelper.WriteLine("  jcc -h <命令名>    直接查看命令详情(如 jcc -h gh)");
+    }
+
+    /// <summary>
+    /// 帮助主题命中斜杠命令时给出正确入口 — `jcc -h doctor` 不应落成“未知主题”。
+    /// </summary>
+    private static bool TryShowSlashCommandHelp(string topic) {
+        var name = topic.Trim().TrimStart('/');
+        if (name.Length == 0) return false;
+
+        var catalog = new JoinCode.ChatCommands.GeneratedSlashCommandCatalog();
+        var match = catalog.ByCategory.Values
+            .SelectMany(static list => list)
+            .FirstOrDefault(entry => string.Equals(entry.Name.TrimStart('/'), name, StringComparison.OrdinalIgnoreCase)
+                || entry.Aliases.Any(alias => string.Equals(alias.TrimStart('/'), name, StringComparison.OrdinalIgnoreCase)));
+        if (match is null) return false;
+
+        Cli.TerminalHelper.WriteLine($"{match.Name} 是斜杠命令：{match.Description}");
+        Cli.TerminalHelper.WriteLine($"在 jcc 交互界面输入 {match.Name}；查看参数: jcc slash_schema {match.Name}");
+        return true;
     }
 
     /// <summary>

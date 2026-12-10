@@ -20,7 +20,7 @@ internal static class SlashCallExecutor {
             return 1;
         }
 
-        cmdName = cmdName.TrimStart('/');
+        cmdName = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(cmdName);
 
         // --resume 会让斜杠命令跨会话执行；agent 会话内必须先过 base 策略（手工终端 Base.Manual 放行）。
         if (FlatSubCommandRouter.GetOptionValue(args, "--resume") is not null
@@ -49,7 +49,11 @@ internal static class SlashCallExecutor {
 
             var command = registry.GetCommand(cmdName);
             if (command is null) {
-                TerminalHelper.WriteError($"未找到斜杠命令: /{cmdName}（用 jcc slash_list 查看所有命令）");
+                var suggestions = LlmJsonHelper.SuggestToolNames(cmdName, registry.GetAllCommands().Keys);
+                var hint = suggestions.Count > 0
+                    ? $"未找到斜杠命令: /{cmdName}。是否想用: {string.Join(", ", suggestions.Select(static s => "/" + s))}?（用 jcc slash_list 查看所有命令）"
+                    : $"未找到斜杠命令: /{cmdName}（用 jcc slash_list 查看所有命令）";
+                TerminalHelper.WriteError(hint);
                 return 1;
             }
 
@@ -254,7 +258,7 @@ internal static class SlashSchemaExecutor {
             return Task.FromResult<int?>(1);
         }
 
-        cmdName = cmdName.TrimStart('/');
+        cmdName = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(cmdName);
         var json = FlatSubCommandRouter.ShouldOutputJson(args);
 
         var catalog = new GeneratedSlashCommandSchemaCatalog();

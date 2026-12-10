@@ -109,6 +109,18 @@ public static class TerminalHelper {
     /// </summary>
     public static bool NoColor => _noColor;
 
+    /// <summary>需要剥离 ANSI 时返回纯文本；交互终端且未设 NO_COLOR 时原样返回。</summary>
+    private static string? NormalizeAnsi(string? text) =>
+        text is not null && (NoColor || IsOutputRedirected)
+            ? JoinCode.Abstractions.Utils.AnsiStripper.Strip(text)
+            : text;
+
+    /// <summary>stderr 同样遵循 NO_COLOR / 重定向零着色。</summary>
+    private static string NormalizeErrorAnsi(string text) =>
+        NoColor || System.Console.IsErrorRedirected
+            ? JoinCode.Abstractions.Utils.AnsiStripper.Strip(text)
+            : text;
+
     /// <summary>
     /// 获取终端宽度（列数）— 优先 WindowWidth，失败回退 BufferWidth，再失败回退 80
     /// </summary>
@@ -155,6 +167,7 @@ public static class TerminalHelper {
             return;
         }
 
+        text = NormalizeAnsi(text);
         if (_consoleActor is not null)
             _consoleActor.WriteLine(text);
         else {
@@ -191,6 +204,7 @@ public static class TerminalHelper {
             return;
         }
 
+        text = NormalizeAnsi(text) ?? string.Empty;
         if (_consoleActor is not null)
             _consoleActor.WriteRaw(text);
         else {
@@ -227,10 +241,11 @@ public static class TerminalHelper {
             return;
         }
 
+        var text = NormalizeAnsi(sb.ToString()) ?? string.Empty;
         if (_consoleActor is not null)
-            _consoleActor.WriteRaw(sb.ToString());
+            _consoleActor.WriteRaw(text);
         else {
-            System.Console.Write(sb);
+            System.Console.Write(text);
             if (System.Console.IsOutputRedirected) System.Console.Out.Flush();
         }
     }
@@ -246,10 +261,11 @@ public static class TerminalHelper {
             return;
         }
 
+        text = NormalizeAnsi(text) ?? string.Empty;
         if (_consoleActor is not null)
             _consoleActor.WriteRaw(text);
         else {
-            System.Console.Write(span);
+            System.Console.Write(text);
             if (System.Console.IsOutputRedirected) System.Console.Out.Flush();
         }
     }
@@ -510,6 +526,7 @@ public static class TerminalHelper {
     /// </summary>
     /// <param name="text">要写入的错误文本，null 时仅换行</param>
     public static void WriteError(string? text = null) {
+        text = text is null ? null : NormalizeErrorAnsi(text);
         if (text is null) System.Console.Error.WriteLine();
         else System.Console.Error.WriteLine(text);
     }
@@ -518,7 +535,7 @@ public static class TerminalHelper {
     /// 原始写入错误流（不换行）
     /// </summary>
     /// <param name="text">要写入的错误文本</param>
-    public static void WriteErrorRaw(string text) => System.Console.Error.Write(text);
+    public static void WriteErrorRaw(string text) => System.Console.Error.Write(NormalizeErrorAnsi(text));
 
     /// <summary>
     /// 控制台输出编码

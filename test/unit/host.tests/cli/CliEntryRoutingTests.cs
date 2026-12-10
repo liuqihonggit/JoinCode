@@ -29,6 +29,24 @@ public sealed class CliEntryRoutingTests {
     }
 
     [Theory]
+    [InlineData("hello", "hello")]
+    [InlineData("-p hi extra", "extra")]
+    [InlineData("--model gpt-4o hello world", "hello")]
+    [InlineData("--trust -p hello extra", "extra")]
+    public void UnexpectedPositional_IsReported(string input, string expected) {
+        FlatSubCommandRouter.FindUnexpectedPositional(input.Split(' ')).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("-p hello")]
+    [InlineData("--model gpt-4o -p hello")]
+    [InlineData("--trust -m gpt-4o")]
+    [InlineData("--format json --await 5")]
+    public void ConsumedOptionsAndValues_AreNotReported(string input) {
+        FlatSubCommandRouter.FindUnexpectedPositional(input.Split(' ')).Should().BeNull();
+    }
+
+    [Theory]
     [InlineData("--format text mcp_search query", "mcp_search --format text query")]
     [InlineData("--model gpt-4o mcp_search query", "mcp_search --model gpt-4o query")]
     [InlineData("--trust tool base", "tool base")]

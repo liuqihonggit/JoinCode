@@ -109,6 +109,19 @@ partial class Program {
             // --dump-profile: 诊断命令 — 输出后直接退出
             if (options.DumpProfile is not null) return DumpProfileInfo(options.DumpProfile);
 
+            // 4b. 解析成功后仍有裸位置参数 = 没有任何合法语义（子命令已在上面路由）。
+            // 静默忽略会让人以为参数生效，实际进入 TUI 或丢掉附加内容 —— 明确报错。
+            var unexpectedPositional = CliCommands.FlatSubCommandRouter.FindUnexpectedPositional(args);
+            if (unexpectedPositional is not null) {
+                var message = $"未识别的参数: {unexpectedPositional}（子命令或提示词请放在对应位置，如 jcc -p \"问题\"；用 jcc --help 查看用法）";
+                Cli.TerminalHelper.Init();
+                if (options.IsStructuredOutputMode)
+                    WriteStructuredErrorToStdout(Cli.Output.CliErrorCatalog.ArgParseError(message), options.IsNdjsonMode);
+                else
+                    App.ErrorConsole.Warning(message);
+                return (int)ExitCode.ArgumentParseError;
+            }
+
             // 阶段 3 launcher：agent shell 里启动新的 jcc 会话会自建全量权限 broker，
             // 绕过父 agent 的工具域。子命令（tool/mcp_call/slash_call/gh…）在路由层已返回，
             // 这里只剩 TUI / -p 两种启动形态，默认拒绝；JCC_ALLOW_NESTED_LAUNCH=1 可显式放开。

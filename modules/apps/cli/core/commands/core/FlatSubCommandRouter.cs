@@ -30,6 +30,26 @@ internal static class FlatSubCommandRouter {
         return null;
     }
 
+    /// <summary>
+    /// 解析成功后检查是否还有未被任何选项消费的裸位置参数 — 子命令已在入口路由，
+    /// 这里剩下的裸值没有合法语义（如 `jcc hello`、`-p hi extra`）。静默忽略会让用户
+    /// 以为输入已生效，实际却进入 TUI 或丢掉附加参数，因此必须在主流程前明确失败。
+    /// </summary>
+    internal static string? FindUnexpectedPositional(string[] args) {
+        for (var i = 0; i < args.Length; i++) {
+            var token = args[i];
+            if (CliArgCliOptionConstants.AllOptionNames.Contains(token)) {
+                if (!CliArgCliOptionConstants.BooleanFlags.Contains(token) && i + 1 < args.Length)
+                    i++;
+                continue;
+            }
+            if (token.StartsWith('-'))
+                continue;
+            return token;
+        }
+        return null;
+    }
+
     internal static string? GetPositional(string[] args, int index) {
         var positionalIndex = 0;
         for (var i = 1; i < args.Length; i++) {

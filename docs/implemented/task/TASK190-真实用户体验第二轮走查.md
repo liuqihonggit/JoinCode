@@ -25,6 +25,8 @@
 | 6 | `jcc --trust tool help` 等价 `jcc tool help --trust` | 初步透传全部选项会把 `--trust` 当 tool 动作、stderr `未知动作 '--trust'`，exit=2（修入口过程发现） | P1 | 已修按子命令消费契约保留原形状；真机输出工具用法、exit=0 |
 | 7 | 非交互多标签输出和中英混排 | TASK189 #9/#10 曾记为待修；用户 rebase 带来 `01b922c64`，TASK189 续批已记载真机验收：/help 表头去重、/cost 等中文化 | P2/P3 | 已由新版主干解决；本轮保留主干实现，不重复提交同类修改 |
 
+| 8 | `jcc hello`、`jcc -p hi extra` 应说明参数写错 | 修复前 `hello` 静默进入 TUI（等到 `--await` 超时 210），`extra` 被直接丢弃 | P1 | 解析成功后仍有裸位置参数即 `ARG_PARSE_ERROR`、exit=3；结构化模式返回 JSON 错误 |
+
 ## 拟议实现面（以调用链实测为准）
 
 ```text
@@ -46,6 +48,7 @@ test/unit/host.tests/cli/CliEntryRoutingTests.cs           # 已出 bug 的路�
 | 全局参数前后位置一致 | `--format text mcp_search` / `mcp_search --format text` | ✅ 前置选项给共享子命令透传；tool/卫星保持原位 | ✅ 两种位置均输出 `搜索 'nonexistentquery' 结果 (0/373):`、exit=0；`--trust tool help` 输出用法 exit=0 |
 | `jcc-rg` 卫星复制 | `jcc rg` 真正搜索 | ✅ csproj 增项目依赖与 Debug/发布复制 | ✅ 正常 `dotnet build` 后目标目录存在 `jcc-rg.exe/.dll/.deps.json/.runtimeconfig.json`；`jcc rg 'public enum CliArg' ... -n --content` 返回 `...CliArg.cs:7:public enum CliArg {`、exit=0 |
 | 已出缺陷处回归守卫 | Host.Tests 中 CLI 路由 | ✅ CliEntryRoutingTests | ✅ Host 聚焦 57/57（含旧 CostCommandFormatTests 兼容新版主干）；`mcp_search query --bad-flag` exit=1；`--bad-option schema` exit=3 |
+| 多余位置参数明确失败 | `jcc hello` / `-p hi extra` | ✅ 解析成功后检查残留裸位置参数 | ✅ 均 exit=3；`--json hello` 返回 `ARG_PARSE_ERROR` JSON；`--version` 与 `mcp_search --format text` 零回归 |
 | 可用性与输出结构准绳 | 下一轮走查排序/证据 | ✅ ADR 0201 | ✅ 输入—预期—实际—修复—复验台账齐备；未验收路径独立列出 |
 
 ## 真机命令与原始关键输出（Debug / Windows / 受控超时）

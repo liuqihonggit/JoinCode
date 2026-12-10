@@ -57,8 +57,11 @@ public static class SlashCommandRunner {
 
         var commandRegistry = new ChatCommandRegistry();
         foreach (var node in categoryNodes) {
-            foreach (var cmd in node.Commands)
+            foreach (var cmd in node.Commands) {
                 commandRegistry.Register(cmd);
+                // 节点自带分类；不回填会让 /help 把全部命令塞进"其他"（TUI/GUI 实测）
+                commandRegistry.SetCategory(cmd.Name, node.Category);
+            }
         }
 
         var toolRegistry = services.GetService<IToolRegistry>();

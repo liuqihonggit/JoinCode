@@ -19,4 +19,7 @@
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)..\shared\GeneratorStringEscaper.cs" Link="shared\GeneratorStringEscaper.cs" />
+  </ItemGroup>
 </Project>

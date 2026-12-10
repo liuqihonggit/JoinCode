@@ -4,4 +4,7 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(MicrosoftCodeAnalysisVersion)" PrivateAssets="all" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)..\shared\GeneratorStringEscaper.cs" Link="shared\GeneratorStringEscaper.cs" />
+  </ItemGroup>
 </Project>

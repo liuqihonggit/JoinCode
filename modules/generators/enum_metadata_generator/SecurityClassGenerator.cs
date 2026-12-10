@@ -135,7 +135,7 @@ public sealed class SecurityClassGenerator : IIncrementalGenerator {
         sb.AppendLine("    {");
         for (var i = 0; i < matching.Count; i++) {
             var comma = i < matching.Count - 1 ? "," : ",";
-            sb.AppendLine($"        \"{EscapeString(matching[i].ToolName)}\"{comma}");
+            sb.AppendLine($"        \"{GeneratorStringEscaper.EscapeString(matching[i].ToolName)}\"{comma}");
         }
         sb.AppendLine("    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);");
         sb.AppendLine();
@@ -154,13 +154,12 @@ public sealed class SecurityClassGenerator : IIncrementalGenerator {
         sb.AppendLine($"    public static readonly FrozenSet<string> {setName} = new HashSet<string>(StringComparer.OrdinalIgnoreCase)");
         sb.AppendLine("    {");
         for (var i = 0; i < matching.Count; i++) {
-            sb.AppendLine($"        \"{EscapeString(matching[i].ToolName)}\",");
+            sb.AppendLine($"        \"{GeneratorStringEscaper.EscapeString(matching[i].ToolName)}\",");
         }
         sb.AppendLine("    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);");
         sb.AppendLine();
     }
 
-    private static string EscapeString(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     private sealed class ToolSecurityInfo {
         public string ToolName { get; }

@@ -159,9 +159,9 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine($"    private static readonly FrozenDictionary<string, {enumInfo.FullyQualifiedName}> __argMap = new Dictionary<string, {enumInfo.FullyQualifiedName}>");
         sb.AppendLine("    {");
         foreach (var opt in enumInfo.Options) {
-            sb.AppendLine($"        [\"{EscapeString(opt.LongName)}\"] = {enumInfo.FullyQualifiedName}.{opt.Name},");
+            sb.AppendLine($"        [\"{GeneratorStringEscaper.EscapeString(opt.LongName)}\"] = {enumInfo.FullyQualifiedName}.{opt.Name},");
             if (!string.IsNullOrEmpty(opt.ShortName)) {
-                sb.AppendLine($"        [\"{EscapeString(opt.ShortName)}\"] = {enumInfo.FullyQualifiedName}.{opt.Name},");
+                sb.AppendLine($"        [\"{GeneratorStringEscaper.EscapeString(opt.ShortName)}\"] = {enumInfo.FullyQualifiedName}.{opt.Name},");
             }
         }
         sb.AppendLine("    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);");
@@ -359,7 +359,7 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
                 sb.AppendLine($"        if ({sourceCamel}) {targetCamel} = true;");
             } else {
                 // bool→string 别名: if (source && target is null) target = "value";
-                sb.AppendLine($"        if ({sourceCamel} && {targetCamel} is null) {targetCamel} = \"{EscapeString(opt.AliasValue!)}\";");
+                sb.AppendLine($"        if ({sourceCamel} && {targetCamel} is null) {targetCamel} = \"{GeneratorStringEscaper.EscapeString(opt.AliasValue!)}\";");
             }
         }
         sb.AppendLine();
@@ -389,10 +389,10 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
             var fieldName = ToFieldName(opt.Name);
             if (opt.AcceptsValue) {
                 sb.AppendLine($"        if (!string.IsNullOrEmpty(result.{fieldName}))");
-                sb.AppendLine($"            System.Environment.SetEnvironmentVariable(\"{EscapeString(opt.EnvVar!)}\", result.{fieldName});");
+                sb.AppendLine($"            System.Environment.SetEnvironmentVariable(\"{GeneratorStringEscaper.EscapeString(opt.EnvVar!)}\", result.{fieldName});");
             } else {
                 sb.AppendLine($"        if (result.{fieldName})");
-                sb.AppendLine($"            System.Environment.SetEnvironmentVariable(\"{EscapeString(opt.EnvVar!)}\", \"1\");");
+                sb.AppendLine($"            System.Environment.SetEnvironmentVariable(\"{GeneratorStringEscaper.EscapeString(opt.EnvVar!)}\", \"1\");");
             }
         }
         sb.AppendLine("    }");
@@ -405,7 +405,7 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         foreach (var line in lines) {
             var trimmed = line.TrimEnd('\r');
             if (trimmed.Length > 0) {
-                sb.AppendLine($"            {(isFirst ? "" : "+ ")}\"{EscapeString(trimmed)}\\n\"");
+                sb.AppendLine($"            {(isFirst ? "" : "+ ")}\"{GeneratorStringEscaper.EscapeString(trimmed)}\\n\"");
                 isFirst = false;
             }
         }
@@ -519,7 +519,6 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         return sb2.ToString();
     }
 
-    private static string EscapeString(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     /// <summary>
     /// 生成 Schema 类 — 自动从 [CliOption] 特性生成 CLI 参数定义
@@ -558,12 +557,12 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine("    {");
         foreach (var opt in enumInfo.Options.Where(o => !o.IsNegation)) {
             var type = opt.AcceptsValue ? "\"string\"" : "\"boolean\"";
-            var riskLevelStr = !string.IsNullOrEmpty(opt.RiskLevel) ? $"\"{EscapeString(opt.RiskLevel!)}\"" : "null";
-            var categoryStr = !string.IsNullOrEmpty(opt.Category) ? $"\"{EscapeString(opt.Category!)}\"" : "null";
-            var exampleStr = !string.IsNullOrEmpty(opt.Example) ? $"\"{EscapeString(opt.Example!)}\"" : "null";
-            var shortNameStr = !string.IsNullOrEmpty(opt.ShortName) ? $"\"{EscapeString(opt.ShortName!)}\"" : "\"\"";
+            var riskLevelStr = !string.IsNullOrEmpty(opt.RiskLevel) ? $"\"{GeneratorStringEscaper.EscapeString(opt.RiskLevel!)}\"" : "null";
+            var categoryStr = !string.IsNullOrEmpty(opt.Category) ? $"\"{GeneratorStringEscaper.EscapeString(opt.Category!)}\"" : "null";
+            var exampleStr = !string.IsNullOrEmpty(opt.Example) ? $"\"{GeneratorStringEscaper.EscapeString(opt.Example!)}\"" : "null";
+            var shortNameStr = !string.IsNullOrEmpty(opt.ShortName) ? $"\"{GeneratorStringEscaper.EscapeString(opt.ShortName!)}\"" : "\"\"";
 
-            sb.AppendLine($"        new() {{ Name = \"{EscapeString(opt.LongName)}\", ShortName = {shortNameStr}, Description = \"{EscapeString(opt.Description)}\", Type = {type}, AcceptsValue = {opt.AcceptsValue.ToString().ToLowerInvariant()}, RiskLevel = {riskLevelStr}, Category = {categoryStr}, Example = {exampleStr} }},");
+            sb.AppendLine($"        new() {{ Name = \"{GeneratorStringEscaper.EscapeString(opt.LongName)}\", ShortName = {shortNameStr}, Description = \"{GeneratorStringEscaper.EscapeString(opt.Description)}\", Type = {type}, AcceptsValue = {opt.AcceptsValue.ToString().ToLowerInvariant()}, RiskLevel = {riskLevelStr}, Category = {categoryStr}, Example = {exampleStr} }},");
         }
         sb.AppendLine("    };");
         sb.AppendLine();
@@ -609,12 +608,12 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         foreach (var opt in enumInfo.Options) {
             var constName = opt.Name + "LongName";
             sb.AppendLine($"    /// <summary>{opt.Description} 长选项名</summary>");
-            sb.AppendLine($"    public const string {constName} = \"{EscapeString(opt.LongName)}\";");
+            sb.AppendLine($"    public const string {constName} = \"{GeneratorStringEscaper.EscapeString(opt.LongName)}\";");
 
             if (!string.IsNullOrEmpty(opt.ShortName)) {
                 var shortConstName = opt.Name + "ShortName";
                 sb.AppendLine($"    /// <summary>{opt.Description} 短选项名</summary>");
-                sb.AppendLine($"    public const string {shortConstName} = \"{EscapeString(opt.ShortName)}\";");
+                sb.AppendLine($"    public const string {shortConstName} = \"{GeneratorStringEscaper.EscapeString(opt.ShortName)}\";");
             }
         }
 
@@ -639,9 +638,9 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine($"    public static readonly FrozenSet<string> BooleanFlags = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, new string[]");
         sb.AppendLine("    {");
         foreach (var opt in booleanFlags) {
-            sb.AppendLine($"        \"{EscapeString(opt.LongName)}\",");
+            sb.AppendLine($"        \"{GeneratorStringEscaper.EscapeString(opt.LongName)}\",");
             if (!string.IsNullOrEmpty(opt.ShortName))
-                sb.AppendLine($"        \"{EscapeString(opt.ShortName)}\",");
+                sb.AppendLine($"        \"{GeneratorStringEscaper.EscapeString(opt.ShortName)}\",");
         }
         sb.AppendLine("    });");
     }
@@ -658,9 +657,9 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         sb.AppendLine($"    public static readonly FrozenSet<string> AllOptionNames = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, new string[]");
         sb.AppendLine("    {");
         foreach (var opt in enumInfo.Options) {
-            sb.AppendLine($"        \"{EscapeString(opt.LongName)}\",");
+            sb.AppendLine($"        \"{GeneratorStringEscaper.EscapeString(opt.LongName)}\",");
             if (!string.IsNullOrEmpty(opt.ShortName))
-                sb.AppendLine($"        \"{EscapeString(opt.ShortName)}\",");
+                sb.AppendLine($"        \"{GeneratorStringEscaper.EscapeString(opt.ShortName)}\",");
         }
         sb.AppendLine("    });");
     }

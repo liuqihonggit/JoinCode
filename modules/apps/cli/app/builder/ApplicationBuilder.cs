@@ -353,6 +353,10 @@ public static class ApplicationBuilder {
     private static void ShowHelpOverview() {
         Cli.TerminalHelper.WriteLine("用法: jcc [选项] [子命令] [参数]");
         Cli.TerminalHelper.NewLine();
+        Cli.TerminalHelper.WriteLine("首次使用:");
+        Cli.TerminalHelper.WriteLine("  jcc                      打开 TUI；先输入 /login 选择供应商并粘贴 API Key");
+        Cli.TerminalHelper.WriteLine("  jcc -p \"解释这个项目\"     单次提问，不进入界面");
+        Cli.TerminalHelper.NewLine();
         Cli.TerminalHelper.WriteLine("帮助主题:");
         Cli.TerminalHelper.WriteLine("  jcc -h scenario    情景模式(工具集+编排流程)");
         Cli.TerminalHelper.WriteLine("  jcc -h options     参数选项(按分类分组)");

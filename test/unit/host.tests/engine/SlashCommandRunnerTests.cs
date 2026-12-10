@@ -87,6 +87,21 @@ public sealed class SlashCommandRunnerTests {
         Assert.False(result.Handled);
     }
 
+    /// <summary>未知命令存在拼写近邻 → 提示附带最近命令建议（与 CLI 宿主同口径）。</summary>
+    [Fact]
+    public async Task RunAsync_UnknownCommandWithNearMiss_SuggestsClosest() {
+        var probe = new ProbeCommand();
+        using var provider = MinimalServices()
+            .AddSingleton(BuildNodeRegistryWithProbe(probe))
+            .AddSingleton(BuildProfileManager())
+            .BuildServiceProvider();
+
+        var result = await SlashCommandRunner.RunAsync("/probe-d", provider);
+
+        Assert.False(result.Handled);
+        Assert.Contains("是否想输入 /probe-di", result.Output);
+    }
+
     /// <summary>
     /// TASK100 S10 / §25.7 D6 — command-dispatch 是实例型消费点：节点解析不到必须 fail-fast。
     /// <para>这里用<b>真实</b> NodeRegistry（不是 mock）：幽灵节点没有任何工厂。修复前

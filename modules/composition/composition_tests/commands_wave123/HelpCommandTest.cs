@@ -68,6 +68,20 @@ public sealed class HelpCommandTest {
     }
 
     [Fact]
+    public async Task Execute_HiddenCommand_ShouldNotBeListed() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new ExitCommand());
+        registry.Register(new BuddyCommand());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(CreateContext(registry)));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("/exit");
+        output.Should().NotContain("/buddy", "IsHidden 命令不应出现在帮助列表");
+    }
+
+    [Fact]
     public async Task Execute_IgnoresArguments() {
         var registry = new ChatCommandRegistry();
         registry.Register(new ExitCommand());

@@ -26,6 +26,9 @@ public sealed class LogoutCommand : ChatCommandBase {
             // 对齐 TS: Dialog 确认框 — 登出前确认
             if (await ConfirmLogoutAllAsync(context).ConfigureAwait(false))
                 return await PerformLogoutAllAsync(context).ConfigureAwait(false);
+
+            // 拒绝后必须留回执 —— 否则终端只剩一个悬空的确认提问，用户不知道是否已登出
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}已取消登出{AnsiStyleEnumConstants.Reset}");
         } else {
             // 清除指定 Provider 的 OAuth Token
             if (services.TokenStorage is not null && await services.TokenStorage.HasTokenAsync(provider, context.CancellationToken).ConfigureAwait(false)) {

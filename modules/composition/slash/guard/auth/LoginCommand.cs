@@ -137,6 +137,10 @@ public sealed class LoginCommand : ChatCommandBase {
 
         if (string.IsNullOrWhiteSpace(apiKey)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}API Key 不能为空{AnsiStyleEnumConstants.Reset}");
+            // 非交互宿主没有输入通道：给出凭据文件位置与格式，避免停在「不能为空」无从下手
+            if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}非交互模式无法输入密钥：可直接编辑 {AppDataConstants.Paths.AuthFilePath}（格式: {definition.ProviderName}: <api-key>），或在交互式终端运行 jcc 后执行 /login{AnsiStyleEnumConstants.Reset}");
+            }
             return false;
         }
 

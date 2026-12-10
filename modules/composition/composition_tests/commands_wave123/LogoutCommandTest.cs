@@ -66,11 +66,12 @@ public sealed class LogoutCommandTest {
         var context = CommandTestHarness.CreateContext(
             services, arguments: "all", confirm: msg => { confirmedMessages.Add(msg); return false; });
 
-        var (result, _) = await CommandTestHarness.CaptureOutputAsync(
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
             () => new LogoutCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue("确认回调拒绝后应继续会话");
         confirmedMessages.Should().ContainSingle("确认回调应被调用一次");
+        output.Should().Contain("已取消登出", "拒绝后要留回执，不能只剩悬空的确认提问");
         fs.FileExists(AuthPath).Should().BeTrue("确认回调拒绝后不应删除 auth.json");
     }
 

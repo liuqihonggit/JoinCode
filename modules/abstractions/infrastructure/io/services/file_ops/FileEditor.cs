@@ -294,4 +294,5 @@ public sealed class FileEditor {
     internal static (int ActualEndLine, int ReplacedLinesCount) ComputeActualEndLine(int startLine, int endLine, int totalLines) => FileEditTextOps.ComputeActualEndLine(startLine, endLine, totalLines);
     internal static string ExtractOriginalContent(List<string> allLines, int startLine, int replacedLinesCount) => FileEditTextOps.ExtractOriginalContent(allLines, startLine, replacedLinesCount);
     internal static string BuildUpdatedFileContent(List<string> allLines, int startLine, int actualEndLine, int totalLines, string newContent) => FileEditTextOps.BuildUpdatedFileContent(allLines, startLine, actualEndLine, totalLines, newContent);
+    internal static string StripLineNumberPrefixes(string text) => FileEditTextOps.StripLineNumberPrefixes(text);
 }

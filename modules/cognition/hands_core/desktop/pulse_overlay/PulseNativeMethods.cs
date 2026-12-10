@@ -196,8 +196,4 @@ internal struct RECT {
     public int Bottom;
 }
 
-[StructLayout(LayoutKind.Sequential)]
-internal struct POINT {
-    public int X;
-    public int Y;
-}
+

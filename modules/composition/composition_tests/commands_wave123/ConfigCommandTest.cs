@@ -82,12 +82,57 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
-    public async Task Execute_SetWithSpacesInValue_JoinsRemainingArgs() {        var (cmd, config, context) = Arrange(arguments: "set theme dark mode");
+    public async Task Execute_SetWithSpacesInValue_JoinsRemainingArgs() {
+        var (cmd, config, context) = Arrange(arguments: "set custom.note dark mode");
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        output.Should().Contain("已设置: theme = dark mode", "value 应合并空格后的全部参数");
-        config.Verify(c => c.SetAsync("theme", "dark mode", It.IsAny<CancellationToken>()), Times.Once);
+        output.Should().Contain("已设置: custom.note = dark mode", "value 应合并空格后的全部参数");
+        config.Verify(c => c.SetAsync("custom.note", "dark mode", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_SetInvalidOptionValue_RejectsWithoutPersisting() {
+        var (cmd, config, context) = Arrange(arguments: "set effortLevel bogus");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无效取值: effortLevel = bogus");
+        output.Should().Contain("low/medium/high/max/xhigh/auto/unset", "应给出可选值，用户能立即改正");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法枚举值不得写盘");
+    }
+
+    [Fact]
+    public async Task Execute_SetInvalidBooleanValue_RejectsWithoutPersisting() {
+        var (cmd, config, context) = Arrange(arguments: "set autoCompactEnabled maybe");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无效取值: autoCompactEnabled = maybe");
+        output.Should().Contain("true/false");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法布尔值不得写盘");
+    }
+
+    [Fact]
+    public async Task Execute_SetBooleanValueWithDifferentCase_NormalizesToLower() {
+        var (cmd, config, context) = Arrange(arguments: "set autoCompactEnabled TRUE");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("已设置: autoCompactEnabled = true");
+        config.Verify(c => c.SetAsync("autoCompactEnabled", "true", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_SetOptionValueWithDifferentCase_NormalizesToCanonical() {
+        var (cmd, config, context) = Arrange(arguments: "set effortLevel HIGH");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("已设置: effortLevel = high", "大小写不敏感并写入规范值");
+        config.Verify(c => c.SetAsync("effortLevel", "high", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

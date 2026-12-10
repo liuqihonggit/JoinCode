@@ -17,7 +17,8 @@ public sealed class HelpCommand : ChatCommandBase {
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
-        var commands = services.CommandRegistry.GetCommandInfos().ToList();
+        // IsHidden 命令（/buddy /chrome /mobile 等）只登记不公开，帮助列表不展示
+        var commands = services.CommandRegistry.GetCommandInfos().Where(c => !c.IsHidden).ToList();
 
         // 按分类分组 — 直接使用 ChatCommandInfo.Category（特性解耦，无需中央映射表）
         var categories = CategorizeCommands(commands);

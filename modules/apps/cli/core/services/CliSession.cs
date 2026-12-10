@@ -374,7 +374,7 @@ public sealed class CliSession {
         if (command == null) {
             var allCommands = _deps.CommandRegistry.GetAllCommands().Keys.OrderBy(k => k).ToArray();
             Diag.WriteLifecycle($"[DIAG-CLI] Command NOT FOUND: '{parseResult.CommandName}', registeredCount={allCommands.Length}, registered=[{string.Join(", ", allCommands)}]");
-            ShowUnknownCommandHelp();
+            ShowUnknownCommandHelp(parseResult.CommandName ?? string.Empty);
             return;
         }
 
@@ -486,15 +486,12 @@ public sealed class CliSession {
         }
     }
 
-    private void ShowUnknownCommandHelp() {
-        var sb = new StringBuilder();
-        sb.AppendLine();
-        sb.AppendLine("未知命令。可用命令:");
-        foreach (var info in _deps.CommandRegistry.GetCommandInfos()) {
-            sb.AppendLine($"  {info.Usage,-24} {info.Description}");
-        }
-        sb.AppendLine();
-        TerminalHelper.WriteLine(sb.ToString().TrimEnd());
+    private void ShowUnknownCommandHelp(string commandName) {
+        // 与 TUI/桥接宿主同一口径：单行提示 + 拼写近邻建议，不再把全部命令灌进终端
+        var message = _deps.CommandRegistry.TrySuggestClosestCommandName(commandName, out var suggestion)
+            ? $"未知命令: /{commandName}（是否想输入 /{suggestion}？输入 /help 查看可用命令）"
+            : $"未知命令: /{commandName}（输入 /help 查看可用命令）";
+        TerminalHelper.WriteLine(message);
     }
 
     private async Task StreamResponseAsync(string input, CancellationToken cancellationToken) {

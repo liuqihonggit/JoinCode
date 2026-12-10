@@ -9,10 +9,12 @@ namespace JoinCode.Cli.Commands;
 /// <param name="Data">命令数据载荷透传（TASK070 C6/DSG046 — ChatCommandResult.Data 原样透传，
 /// 宿主投影层据此发结构化事件；CLI 路径忽略。默认 null 不破坏既有位置构造调用）。</param>
 public sealed record SlashCommandResult(bool Handled, bool ShouldContinue, string Output, object? Data = null) {
-    /// <summary>未知命令的快捷构造。</summary>
-    public static SlashCommandResult Unknown(string commandName) =>
+    /// <summary>未知命令的快捷构造 — 有拼写近邻时附带建议。</summary>
+    public static SlashCommandResult Unknown(string commandName, string? suggestion = null) =>
         new(Handled: false, ShouldContinue: true,
-            Output: $"未知命令: /{commandName}（输入 /help 查看可用命令）");
+            Output: suggestion is null
+                ? $"未知命令: /{commandName}（输入 /help 查看可用命令）"
+                : $"未知命令: /{commandName}（是否想输入 /{suggestion}？输入 /help 查看可用命令）");
 }
 
 /// <summary>
@@ -91,7 +93,8 @@ public static class SlashCommandRunner {
 
         var command = descriptor?.SlashCommand;
         if (command is null)
-            return SlashCommandResult.Unknown(commandName);
+            return SlashCommandResult.Unknown(commandName,
+                commandRegistry.TrySuggestClosestCommandName(commandName, out var suggestion) ? suggestion : null);
 
         var context = new ChatCommandContext {
             Arguments = parseResult.Arguments,

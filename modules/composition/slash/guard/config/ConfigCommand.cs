@@ -81,6 +81,27 @@ public sealed class ConfigCommand : ChatCommandBase {
                 $"{AnsiStyleEnumConstants.Reset}");
         }
 
+        // 已知布尔键：非 true/false 写入后运行时解析失败只能静默回落（与 config_set 工具同口径）
+        if (ConfigKeyRegistry.Get(key) is { Type: "boolean" }) {
+            var lower = value.ToLowerInvariant();
+            if (lower is not ("true" or "false")) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（可选: true/false）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+            value = lower;
+        }
+
+        // 已知键且声明了可选值：非法值写进配置后运行时只能静默回落，用户以为改成功了。
+        // 大小写不敏感，写入规范值。
+        if (ConfigKeyRegistry.OptionsOf(key) is { Length: > 0 } options) {
+            var canonical = options.FirstOrDefault(o => string.Equals(o, value, StringComparison.OrdinalIgnoreCase));
+            if (canonical is null) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（可选: {string.Join("/", options)}）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+            value = canonical;
+        }
+
         var configService = ResolveConfigService(context);
         var saved = await configService.SetAsync(key, value, context.CancellationToken).ConfigureAwait(false);
         if (!saved) {

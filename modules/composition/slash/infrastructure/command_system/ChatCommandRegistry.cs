@@ -105,8 +105,9 @@ public sealed partial class ChatCommandRegistry : JoinCode.Abstractions.Interfac
             return ChatCommandParseResult.Failed("输入为空");
         }
 
-        var trimmed = input.TrimStart('/');
-        if (string.IsNullOrWhiteSpace(trimmed)) {
+        // 管道输入（echo "/help" | jcc）带尾随换行；不裁剪会让命令名含 \r\n 解析失败
+        var trimmed = input.Trim().TrimStart('/').Trim();
+        if (trimmed.Length == 0) {
             return ChatCommandParseResult.Failed("命令名称为空");
         }
 
@@ -123,6 +124,58 @@ public sealed partial class ChatCommandRegistry : JoinCode.Abstractions.Interfac
         }
 
         return ChatCommandParseResult.Success(commandName, arguments);
+    }
+
+    /// <summary>
+    /// 查找最接近的命令名（含别名，大小写不敏感）— 供未知命令提示给出拼写建议
+    /// </summary>
+    /// <param name="commandName">用户输入的命令名（可带前导 / 与空白）</param>
+    /// <param name="suggestion">最近的命令名或别名；无足够接近的候选时为 null</param>
+    /// <returns>找到足够接近的候选返回 true</returns>
+    public bool TrySuggestClosestCommandName(string commandName, [NotNullWhen(true)] out string? suggestion) {
+        suggestion = null;
+        var target = commandName.Trim().TrimStart('/').Trim();
+        if (target.Length == 0) return false;
+
+        string? best = null;
+        var bestDistance = int.MaxValue;
+        foreach (var command in GetAllCommands().Values) {
+            foreach (var candidate in command.Aliases.Prepend(command.Name)) {
+                if (candidate.Length == 0 || string.Equals(candidate, target, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var distance = LevenshteinDistance(target, candidate);
+                // 前缀命中（如 /his → /history）视为近邻，避免短输入因距离过大漏建议
+                if (candidate.StartsWith(target, StringComparison.OrdinalIgnoreCase))
+                    distance = 1;
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = candidate;
+                }
+            }
+        }
+
+        var threshold = target.Length <= 3 ? 1 : 2;
+        if (best is null || bestDistance > threshold) return false;
+        suggestion = best;
+        return true;
+    }
+
+    private static int LevenshteinDistance(string source, string target) {
+        var previous = new int[target.Length + 1];
+        var current = new int[target.Length + 1];
+        for (var j = 0; j <= target.Length; j++)
+            previous[j] = j;
+
+        for (var i = 1; i <= source.Length; i++) {
+            current[0] = i;
+            for (var j = 1; j <= target.Length; j++) {
+                var cost = char.ToLowerInvariant(source[i - 1]) == char.ToLowerInvariant(target[j - 1]) ? 0 : 1;
+                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+            }
+            (previous, current) = (current, previous);
+        }
+
+        return previous[target.Length];
     }
 
     /// <summary>

@@ -82,6 +82,53 @@ public class CommandRegistryTests {
     }
 
     [Fact]
+    public void Parse_TrailingNewlineFromPipe_ShouldResolveCommand() {
+        // 回归：echo "/help" | jcc 的命令名带尾随换行，未裁剪会被判未知命令
+        _registry.Register(new TestChatCommand("help", "帮助"));
+
+        var result = _registry.Parse("/help\n");
+
+        result.IsSuccess.Should().BeTrue();
+        result.CommandName.Should().Be("help");
+    }
+
+    [Fact]
+    public void Parse_TrailingWhitespaceInArguments_ShouldTrim() {
+        _registry.Register(new TestChatCommand("env", "环境变量"));
+
+        var result = _registry.Parse("  /env KEY\r\n");
+
+        result.IsSuccess.Should().BeTrue();
+        result.CommandName.Should().Be("env");
+        result.Arguments.Should().Be("KEY");
+    }
+
+    [Fact]
+    public void TrySuggestClosestCommandName_Typo_ShouldSuggestNearest() {
+        _registry.Register(new TestChatCommand("history", "历史"));
+
+        _registry.TrySuggestClosestCommandName("hystory", out var suggestion).Should().BeTrue();
+
+        suggestion.Should().Be("history");
+    }
+
+    [Fact]
+    public void TrySuggestClosestCommandName_Alias_ShouldSuggestAlias() {
+        _registry.Register(new TestChatCommand("history", "历史", aliases: ["hist"]));
+
+        _registry.TrySuggestClosestCommandName("hits", out var suggestion).Should().BeTrue();
+
+        suggestion.Should().Be("hist");
+    }
+
+    [Fact]
+    public void TrySuggestClosestCommandName_NoCloseMatch_ShouldReturnFalse() {
+        _registry.Register(new TestChatCommand("history", "历史"));
+
+        _registry.TrySuggestClosestCommandName("zzz-unknown", out _).Should().BeFalse();
+    }
+
+    [Fact]
     public void Parse_CommandOnly_ShouldHaveEmptyArguments() {
         _registry.Register(new TestChatCommand("test", "Test command"));
 

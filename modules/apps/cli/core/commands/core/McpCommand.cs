@@ -191,7 +191,7 @@ public sealed class McpCliCommand {
                 var envelope = Cli.Output.CliOutputEnvelope<System.Collections.Generic.List<Cli.Output.CliToolSearchItem>>.Success(items, new Cli.Output.CliOutputMeta { TotalCount = count });
                 System.Console.WriteLine(envelope.ToJsonString());
             } else {
-                TerminalHelper.WriteLine($"搜索 '{query}' 结果 ({result.MatchedToolNames.Count}/{allTools.Count}):");
+                TerminalHelper.WriteLine($"搜索 '{query}'：匹配 {result.MatchedToolNames.Count} 个，共 {allTools.Count} 个工具");
                 foreach (var name in result.MatchedToolNames) {
                     if (allTools.TryGetValue(name, out var t))
                         TerminalHelper.WriteLine($"  [{t.Category ?? "?"}] {name}: {t.Description}");

@@ -126,7 +126,7 @@ public enum CliArg {
     IncludePartialMessages,
 
     /// <summary>JSON Schema for structured output — 动态创建 StructuredOutput 合成工具</summary>
-    [CliOption(JccCliArgEnumConstants.JsonSchema, "", "JSON Schema for structured output (creates a StructuredOutput tool)", AcceptsValue = true, Category = "输出")]
+    [CliOption(JccCliArgEnumConstants.JsonSchema, "", "结构化输出的 JSON Schema（会创建 StructuredOutput 工具）", AcceptsValue = true, Category = "输出")]
     JsonSchema,
 
     /// <summary>从文件或内联 JSON 加载 flag settings（优先级高于项目/本地设置，低于 managed policy）</summary>

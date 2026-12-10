@@ -241,8 +241,8 @@ public sealed class EngineSession : IAsyncDisposable {
             var client = new EngineTurnClient(
                 (input, consumer, turnCt) => {
                     EnsureWakeTarget();
-                    // TASK064 斜杠命令分流（对齐 CliSession.ProcessInputAsync：/ 开头走命令执行不进 LLM）
-                    if (input.StartsWith('/')) {
+                    // TASK064 斜杠命令分流（对齐 CliSession.ProcessInputAsync：/ 开头或帮助别名 ? 走命令执行不进 LLM）
+                    if (JoinCode.ChatCommands.SlashCommandInput.IsCommandInput(input)) {
                         return DispatchSlashCommandAsync(engine.Services, input, consumer, commandCallbacks, turnCt);
                     }
 

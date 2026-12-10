@@ -36,6 +36,8 @@
 | 16 | `/env` 明文打印 API Key / Secret / Token（屏幕共享或贴日志即泄露） | P1 安全 | 原样输出全部环境变量 —— 续批已修（敏感名脱敏） |
 | 17 | `/help` 用法列中英混排宽度不齐（CJK 占 2 列而按字符补空格） | P3 观感 | `PadRight` 按字符数计宽 —— 续批已修（显示宽度对齐） |
 | 18 | `/env <关键字>` 同时匹配值，`/env JCC` 会把因含 `.jcc` 路径的 `PATH` 带出来 | P3 语义 | 参数声明是「按名称过滤」而实现按名称或值 —— 续批已修（仅名称） |
+| 19 | 输入裸 `?`（/help 声明的别名）被当普通消息发给模型，AI 开始回答而非打开帮助 | P2 功能误导 | 各宿主派发只认 `/` 开头 —— 续批已修（共享判定 `SlashCommandInput`） |
+| 20 | `/version` 运行时行重复括号：`.NET 10.0.9 (.NET 10.0.9)` | P3 观感 | `FrameworkDescription` 已含版本仍再拼一次 —— 续批已修 |
 
 ## 3. 修复映射
 
@@ -59,6 +61,8 @@
 | 16 | `EnvCommand` 按名称识别 KEY/SECRET/TOKEN/PASSWORD/PASSWD/CREDENTIAL/AUTH，值保留首尾 4 位 + `***`；页脚提示脱敏数量 | 凭据不出明文 |
 | 17 | `HelpCommand` 计算显示宽度（CJK=2）全局对齐用法列，超长用法单空格接描述；空注册表守卫（`Max` 空序列异常归零） | 输出宽度按终端列口径 |
 | 18 | `EnvCommand` 过滤只匹配变量名 | 语义与 `[ChatCommandArg]` 声明一致 |
+| 19 | 新增 `SlashCommandInput.IsCommandInput`（`/` 开头或 `?`/`? 参数`），BridgeServeCommand / CliSession / EngineSession 三宿主统一接入 | 派发口径单一入口，别名不再形同虚设 |
+| 20 | `VersionCommand` 仅当 `FrameworkDescription` 不含版本号时才补括号 | 重复信息不重复渲染 |
 
 ## 4. 验收表（四列）
 
@@ -83,6 +87,7 @@
 | 剩余文案 | /memory /sampling /thinkback /doctor /buddy | ✅ | `/memory`：用户记忆（新建）/项目 AGENTS 规则…；`/sampling`：温度 默认, 最大 Token 默认；`/thinkback`：当 AI 启用扩展思考时将自动记录；`/doctor`：路由: 直连；`/buddy`：稀有度: 普通 |
 | 环境变量脱敏 | /env | ✅ | bridge `/env KEY`：`DEEPSEEK_API_KEY=sk-3***5856`、`OPENAI_API_KEY=***`，页脚「2 个敏感值已脱敏」；`/env JCC` 非敏感值原样 |
 | 帮助对齐/过滤语义 | /help /env | ✅ | bridge `/help`：`/compact [自定义摘要指令]` 与 `/session [list|resume|delete] [id]` 两列描述起始对齐；`/env JCC` 仅 6 个 JCC_* 变量（修复前含 PATH）；HelpCommandTest 6/6、EnvCommandTests 15/15 |
+| 帮助别名派发 | 裸 `?` 输入（bridge/CLI/TUI 三宿主） | ✅ | bridge `?`：返回 `/help` 分类列表（修复前 mock AI 回复需求澄清）；`/version`：`运行时: .NET 10.0.9`（无重复括号）；SlashCommandInputTests 8 项、VersionCommandTest 通过 |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
@@ -113,3 +118,4 @@
 - `8cdd7cabe` fix: /env 输出对密钥类环境变量脱敏
 - `6327121f6` refactor: 伙伴精灵稀有度显示中文化
 - `242fcf56a` refactor: /help 按显示宽度对齐且 /env 仅按名称过滤
+- `dcd0287aa` fix: 裸问号帮助别名在三宿主可用且版本运行时去重

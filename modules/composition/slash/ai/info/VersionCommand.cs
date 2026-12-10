@@ -20,7 +20,11 @@ public sealed class VersionCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine($"{TerminalColors.Primary}JoinCode{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"  版本: {appVersion}");
-        TerminalHelper.WriteLine($"  运行时: {snapshot.FrameworkDescription} (.NET {snapshot.RuntimeVersion})");
+        // FrameworkDescription 通常已含版本（如 ".NET 10.0.9"），避免再拼一次括号造成重复
+        var runtimeText = snapshot.FrameworkDescription.Contains(snapshot.RuntimeVersion, StringComparison.OrdinalIgnoreCase)
+            ? snapshot.FrameworkDescription
+            : $"{snapshot.FrameworkDescription} ({snapshot.RuntimeVersion})";
+        TerminalHelper.WriteLine($"  运行时: {runtimeText}");
         TerminalHelper.WriteLine($"  架构: {snapshot.ProcessArchitecture}");
         TerminalHelper.WriteLine($"  OS: {snapshot.OsDescription}");
 

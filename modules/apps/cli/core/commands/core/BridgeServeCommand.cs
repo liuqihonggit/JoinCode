@@ -81,7 +81,7 @@ internal static class BridgeServeCommand {
                 // 斜杠命令不进 LLM：走引擎共享 SlashCommandRunner（与 TUI/GUI 同链路），
                 // 输出经 consumer 上屏后由 loop 发 turn_completed。此前 bridge 把 /falv 等
                 // 直接当聊天 prompt，命令侧无输出 → 多轮 E2E 表现为空回合。
-                if (input.TrimStart().StartsWith('/'))
+                if (JoinCode.ChatCommands.SlashCommandInput.IsCommandInput(input))
                     return RunSlashCommandAsync(engine.Services, input, consumer, turnCt);
 
                 var controller = new SessionController(

@@ -38,6 +38,8 @@
 | 18 | `/env <关键字>` 同时匹配值，`/env JCC` 会把因含 `.jcc` 路径的 `PATH` 带出来 | P3 语义 | 参数声明是「按名称过滤」而实现按名称或值 —— 续批已修（仅名称） |
 | 19 | 输入裸 `?`（/help 声明的别名）被当普通消息发给模型，AI 开始回答而非打开帮助 | P2 功能误导 | 各宿主派发只认 `/` 开头 —— 续批已修（共享判定 `SlashCommandInput`） |
 | 20 | `/version` 运行时行重复括号：`.NET 10.0.9 (.NET 10.0.9)` | P3 观感 | `FrameworkDescription` 已含版本仍再拼一次 —— 续批已修 |
+| 21 | `/bridge status` 末行只显示「○ 未知」：Idle 枚举未渲染且整行无标签 | P2 状态误导 | `BridgeStatusIndicator` 缺 Idle 分支落到 default；调用处未加字段名 —— 续批已修（状态: ○ 空闲） |
+| 22 | `/status` `/doctor` `/model info` `/oauth-refresh` 的 Provider / Endpoint / API Key 标签中英混排；`/vim` 描述含「toggle」、`/profile` 描述含「Profile」 | P3 观感 | 技术名词未收口 —— 续批已修（供应商/端点/API 密钥/配置档） |
 
 ## 3. 修复映射
 
@@ -63,6 +65,8 @@
 | 18 | `EnvCommand` 过滤只匹配变量名 | 语义与 `[ChatCommandArg]` 声明一致 |
 | 19 | 新增 `SlashCommandInput.IsCommandInput`（`/` 开头或 `?`/`? 参数`），BridgeServeCommand / CliSession / EngineSession 三宿主统一接入 | 派发口径单一入口，别名不再形同虚设 |
 | 20 | `VersionCommand` 仅当 `FrameworkDescription` 不含版本号时才补括号 | 重复信息不重复渲染 |
+| 21 | `BridgeStatusIndicator` 补 Idle → 「○ 空闲」；`BridgeCommand` 输出加「状态: 」标签 | 枚举全集渲染，字段自描述 |
+| 22 | `/status /doctor /model /oauth-refresh` 统一为供应商/端点/API 密钥；`/vim` 无参描述改「切换」；`/profile` 改「运行时配置档」；同步生成 help.txt 与参考页 | 标签口径统一 |
 
 ## 4. 验收表（四列）
 
@@ -88,6 +92,7 @@
 | 环境变量脱敏 | /env | ✅ | bridge `/env KEY`：`DEEPSEEK_API_KEY=sk-3***5856`、`OPENAI_API_KEY=***`，页脚「2 个敏感值已脱敏」；`/env JCC` 非敏感值原样 |
 | 帮助对齐/过滤语义 | /help /env | ✅ | bridge `/help`：`/compact [自定义摘要指令]` 与 `/session [list|resume|delete] [id]` 两列描述起始对齐；`/env JCC` 仅 6 个 JCC_* 变量（修复前含 PATH）；HelpCommandTest 6/6、EnvCommandTests 15/15 |
 | 帮助别名派发 | 裸 `?` 输入（bridge/CLI/TUI 三宿主） | ✅ | bridge `?`：返回 `/help` 分类列表（修复前 mock AI 回复需求澄清）；`/version`：`运行时: .NET 10.0.9`（无重复括号）；SlashCommandInputTests 8 项、VersionCommandTest 通过 |
+| 桥状态与标签口径 | /bridge status /status /doctor /model /oauth-refresh | ✅ | bridge：`状态: ○ 空闲`（修复前「○ 未知」）；`/status`：`供应商: openai`；`/doctor`：供应商/端点/API 密钥三行；`/help`：`/vim …（无参数时切换）`、`/profile …运行时配置档`；受影响测试组 40 项通过 |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
@@ -119,3 +124,4 @@
 - `6327121f6` refactor: 伙伴精灵稀有度显示中文化
 - `242fcf56a` refactor: /help 按显示宽度对齐且 /env 仅按名称过滤
 - `dcd0287aa` fix: 裸问号帮助别名在三宿主可用且版本运行时去重
+- `6b930c55f` fix: 桥状态不再显示未知且供应商/端点/密钥标签中文化

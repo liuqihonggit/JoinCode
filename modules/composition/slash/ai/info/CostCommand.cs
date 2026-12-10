@@ -47,20 +47,21 @@ public sealed class CostCommand(IModelConfigLoader? modelConfigLoader = null) : 
     internal string FormatTotalCost(CostStatistics stats) {
         var costDisplay = FormatCost(stats.TotalCostUsd);
         if (stats.HasUnknownModelCost) {
-            costDisplay += " (costs may be inaccurate due to usage of unknown models)";
+            costDisplay += "（部分模型无定价，费用可能不准）";
         }
 
+        // 与 /status 一致：中文标签 + 中文时长单位
         var sb = new StringBuilder();
         sb.Append($"{TerminalColors.Inactive}");
-        sb.AppendLine($"Total cost:            {costDisplay}");
-        sb.AppendLine($"Total duration (API):  {DurationFormatter.Format(stats.ApiDuration)}");
-        sb.AppendLine($"Total duration (wall): {DurationFormatter.Format(stats.WallDuration)}");
-        sb.AppendLine($"Total code changes:    {stats.LinesAdded} {(stats.LinesAdded == 1 ? "line" : "lines")} added, {stats.LinesRemoved} {(stats.LinesRemoved == 1 ? "line" : "lines")} removed");
+        sb.AppendLine($"总费用:            {costDisplay}");
+        sb.AppendLine($"API 总耗时:        {DurationFormatter.Format(stats.ApiDuration, new DurationFormatOptions { UseAbbreviations = false })}");
+        sb.AppendLine($"总耗时(墙钟):      {DurationFormatter.Format(stats.WallDuration, new DurationFormatOptions { UseAbbreviations = false })}");
+        sb.AppendLine($"代码变更:          新增 {stats.LinesAdded} 行, 删除 {stats.LinesRemoved} 行");
 
         if (stats.ModelBreakdown.Count > 0) {
             sb.AppendLine(FormatModelUsage(stats.ModelBreakdown));
         } else {
-            sb.AppendLine("Usage:                 0 input, 0 output, 0 cache read, 0 cache write");
+            sb.AppendLine("用量:              输入 0, 输出 0, 缓存读取 0, 缓存写入 0");
         }
 
         sb.Append(AnsiStyleEnumConstants.Reset);
@@ -99,16 +100,16 @@ public sealed class CostCommand(IModelConfigLoader? modelConfigLoader = null) : 
         }
 
         var sb = new StringBuilder();
-        sb.AppendLine("Usage by model:");
+        sb.AppendLine("按模型用量:");
         foreach (var kvp in usageByShortName) {
             var usage = kvp.Value;
             var usageString =
-                $"{usage.PromptTokens:N0} input, " +
-                $"{usage.CompletionTokens:N0} output, " +
-                $"{usage.CacheReadTokens:N0} cache read, " +
-                $"{usage.CacheCreationTokens:N0} cache write" +
+                $"{usage.PromptTokens:N0} 输入, " +
+                $"{usage.CompletionTokens:N0} 输出, " +
+                $"{usage.CacheReadTokens:N0} 缓存读取, " +
+                $"{usage.CacheCreationTokens:N0} 缓存写入" +
                 $" ({FormatCost(usage.TotalCost)})";
-            sb.AppendLine($"{kvp.Key,-22}{usageString}");
+            sb.AppendLine($"{kvp.Key,-22} {usageString}");
         }
         return sb.ToString();
     }

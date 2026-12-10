@@ -27,8 +27,7 @@ public sealed class HelpCommand : ChatCommandBase {
         var panel = new TabPanel(tabs, tabIndex => {
             var cat = categories[tabIndex];
             var sb = new StringBuilder();
-            sb.AppendLine($"{AnsiStyleEnumConstants.Bold}{cat.Category.ToValue()}{AnsiStyleEnumConstants.Reset}");
-            sb.AppendLine();
+            // 标签页名由 TabPanel 统一渲染，内容不再重复分类表头（无交互宿主拍平输出时会出现双表头）
             foreach (var cmd in cat.Commands) {
                 sb.AppendLine($"  {cmd.Usage,-24} {cmd.Description}");
             }

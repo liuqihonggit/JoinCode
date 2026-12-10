@@ -23,7 +23,7 @@ public sealed class UsageCommand : ChatCommandBase {
         var tokenUsageContent = BuildTokenUsageContent(services.CostTracker, services.UsageTracker);
 
         var panel = new TabPanel(
-            ["Rate Limits", "Token Usage"],
+            ["速率限制", "Token 用量"],
             tabIndex => tabIndex switch {
                 0 => rateLimitsContent,
                 1 => tokenUsageContent,
@@ -52,14 +52,14 @@ public sealed class UsageCommand : ChatCommandBase {
             var usedRequests = snapshot.RequestLimit.Value - snapshot.RequestRemaining.Value;
             var percentage = Math.Round((double)usedRequests / snapshot.RequestLimit.Value * 100, 1);
             var resetsAt = snapshot.RequestResetsAt ?? clock.GetUtcNow().AddHours(5);
-            RenderLimitBar(sb, "Current session", percentage, resetsAt, clock);
+            RenderLimitBar(sb, "当前会话", percentage, resetsAt, clock);
         }
 
         if (snapshot.TokenLimit.HasValue && snapshot.TokenRemaining.HasValue && snapshot.TokenLimit.Value > 0) {
             var usedTokens = snapshot.TokenLimit.Value - snapshot.TokenRemaining.Value;
             var percentage = Math.Round((double)usedTokens / snapshot.TokenLimit.Value * 100, 1);
             var resetsAt = snapshot.TokenResetsAt ?? clock.GetUtcNow().AddDays(7);
-            RenderLimitBar(sb, "Current week (all models)", percentage, resetsAt, clock);
+            RenderLimitBar(sb, "本周（全部模型）", percentage, resetsAt, clock);
         }
 
         return sb.ToString();
@@ -93,26 +93,25 @@ public sealed class UsageCommand : ChatCommandBase {
         long inputTokens, long outputTokens, int requests,
         long cacheRead, long cacheCreation, decimal costUsd) {
         var total = inputTokens + outputTokens;
+        // 标签页名由 TabPanel 统一渲染，内容不再重复标题
         var sb = new StringBuilder();
-        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}Token Usage (Today){AnsiStyleEnumConstants.Reset}");
-        sb.AppendLine();
 
-        RenderTokenBar(sb, "Input", inputTokens, total);
-        RenderTokenBar(sb, "Output", outputTokens, total);
+        RenderTokenBar(sb, "输入", inputTokens, total);
+        RenderTokenBar(sb, "输出", outputTokens, total);
 
         sb.Append(TerminalColors.Muted);
-        sb.Append($"  Total: {total:N0} tokens");
-        sb.Append($" · Requests: {requests}");
+        sb.Append($"  总计: {total:N0} tokens");
+        sb.Append($" · 请求数: {requests}");
         sb.AppendLine(AnsiStyleEnumConstants.Reset);
 
         if (cacheRead > 0)
-            sb.AppendLine($"{TerminalColors.Muted}  Cache read: {cacheRead:N0} tokens{AnsiStyleEnumConstants.Reset}");
+            sb.AppendLine($"{TerminalColors.Muted}  缓存读取: {cacheRead:N0} tokens{AnsiStyleEnumConstants.Reset}");
 
         if (cacheCreation > 0)
-            sb.AppendLine($"{TerminalColors.Muted}  Cache creation: {cacheCreation:N0} tokens{AnsiStyleEnumConstants.Reset}");
+            sb.AppendLine($"{TerminalColors.Muted}  缓存创建: {cacheCreation:N0} tokens{AnsiStyleEnumConstants.Reset}");
 
         if (costUsd > 0)
-            sb.AppendLine($"{TerminalColors.Muted}  Cost: ${costUsd:F4} USD{AnsiStyleEnumConstants.Reset}");
+            sb.AppendLine($"{TerminalColors.Muted}  费用: ${costUsd:F4} USD{AnsiStyleEnumConstants.Reset}");
 
         return sb.ToString();
     }
@@ -134,14 +133,14 @@ public sealed class UsageCommand : ChatCommandBase {
 
         sb.Append(' ');
         sb.Append(color);
-        sb.Append($"{(int)percentage}% used");
+        sb.Append($"已用 {(int)percentage}%");
         sb.Append(AnsiStyleEnumConstants.Reset);
 
         // 重置时间 — 对齐 TS "Resets in X"
         var remaining = resetsAt - clock.GetUtcNow();
         if (remaining > TimeSpan.Zero) {
             sb.Append(TerminalColors.Muted);
-            sb.Append($" · resets in {FormatRemaining(remaining)}");
+            sb.Append($" · {FormatRemaining(remaining)} 后重置");
             sb.Append(AnsiStyleEnumConstants.Reset);
         }
 
@@ -156,7 +155,7 @@ public sealed class UsageCommand : ChatCommandBase {
         if (total <= 0) return;
 
         var percentage = (double)count / total * 100;
-        var color = label == "Input" ? TerminalColors.Primary : TerminalColors.Success;
+        var color = label == "输入" ? TerminalColors.Primary : TerminalColors.Success;
         var bar = new UsageBar(percentage / 100.0, 30, color, TerminalColors.Muted);
 
         sb.Append(TerminalColors.Muted);
@@ -182,9 +181,9 @@ public sealed class UsageCommand : ChatCommandBase {
 
     private static string FormatRemaining(TimeSpan remaining) {
         if (remaining.TotalDays >= 1)
-            return $"{(int)remaining.TotalDays}d {(int)remaining.Hours}h";
+            return $"{(int)remaining.TotalDays}天 {(int)remaining.Hours}小时";
         if (remaining.TotalHours >= 1)
-            return $"{(int)remaining.TotalHours}h {remaining.Minutes}m";
-        return $"{remaining.Minutes}m";
+            return $"{(int)remaining.TotalHours}小时 {remaining.Minutes}分钟";
+        return $"{remaining.Minutes}分钟";
     }
 }

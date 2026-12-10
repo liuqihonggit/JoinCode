@@ -1,6 +1,6 @@
 # TASK189 真实用户走查体验修复批次
 
-> 状态：已实施（2026-12-10）
+> 状态：已实施（2026-12-10，含续批）
 > 背景：以真实用户身份走查 jcc（CLI 首跑 / 正常对话 / bridge TUI 链路 / 斜杠命令全集），
 > 记录体验不佳项，按重要性排序后逐个修复。所有结论以真机输出为准（MockServer + bridge_serve NDJSON）。
 
@@ -26,7 +26,11 @@
 | 6 | `/help` 所有命令落入"其他"分类 | P2 可用性 | 共享链路从分类节点重建注册表时未回填 `Category` |
 | 7 | `/status` 持续时间恒 0 秒 | P2 数据错误 | 命令上下文默认 `SessionStartedAt=Now`，共享链路未传引擎会话开始时间 |
 | 8 | 每次启动两条 deepseek 401 警告（预设共用同一失效凭据） | P2 噪音 | 逐供应商各发一条 Warning |
-| 9 | TabPanel 双标签在无交互宿主被拍平（`[概览]`+`概览` 重复表头）、/cost /stats /model 中英混排 | P3 观感 | 设计如此 + 渐进式双语未收口 —— 本批**未修**，记录待后续 |
+| 9 | TabPanel 双标签在无交互宿主被拍平（`[概览]`+`概览` 重复表头） | P3 观感 | 内容提供者自行渲染标签名 —— 续批已修 |
+| 10 | /cost /stats /usage /model /extra-usage 中英混排，extra-usage 读无生产者的 UsageTracker | P3 观感/数据 | 渐进式双语未收口；记账真相已收敛到 CostTracker —— 续批已修 |
+| 11 | /session 列表条目全部显示相同 `20261210...` 前缀无法区分；刚结束的会话显示「8 小时前」 | P2 功能误导 | 时间戳型 ID 截断到 8 位（前 8 位是日期）；UTC 时间戳与本地 Now 直接相减叠加时区偏移 —— 续批已修 |
+| 12 | /context 英文表头（Context Window / Model / Tokens）与 SYSTEM/USER 角色名；/diff 英文标签；/agents 内置代理描述全英文；/status 页签 `Token用量` 少空格；/mcp 已连接页措辞含「已配置」 | P3 观感 | 双语收口未覆盖 —— 续批已修 |
+| 13 | /doctor 误报「Git 未安装」、npm 恒「未找到」 | P2 信任 | 探测进程继承 bridge 的 stdin 管道挂到 10s 超时；npm 在 Windows 只有 .cmd 垫片（CreateProcess 不补扩展名）—— 续批已修 |
 
 ## 3. 修复映射
 
@@ -40,6 +44,11 @@
 | 6 | `SlashCommandRunner` 注册命令时按节点分类回填 | 分类元数据随节点同源 |
 | 7 | `IChatContextManager.SessionStartedAtUtc`（SwitchSession 重置），宿主透传 | 会话计时归会话上下文 |
 | 8 | `ModelListFetcher` 失败汇总为单条 Warning，明细降 debug | 保留"配了但用不了"告知，消除刷屏 |
+| 9 | `TabPanel` 统一渲染表头，`/help` 内容提供者去重 | 标签名单一渲染源 |
+| 10 | Cost/Stats/Usage/Model/ExtraUsage 全中文化；时长走中文 `DurationFormatter`；extra-usage 改读 `CostTracker` | 记账真相与文案口径一致 |
+| 11 | `ResumeCommand.GetTimeAgo` 统一 UTC 换算；列表回退显示完整会话 ID | 可区分优先于简短 |
+| 12 | `ContextVisualizer` / `ContextCommand` / `DiffCommand` / `DiffComponents` 全中文化；内置代理 Description 中文化（Provider + RoleProfile 两处同源）；/status 页签空格、/mcp 措辞修正 | 延续双语收口 |
+| 13 | 探测进程 `StandardInput=""`（FIX005 同型）；Windows 经 `where` 解析并优先 `.exe`，`.cmd` 走 `ComSpec /c`；`FindExecutableAsync` 优先返回可直接启动的形态 | 一次性探测不得继承父 stdin |
 
 ## 4. 验收表（四列）
 
@@ -54,12 +63,19 @@
 | /help 分类 | 共享链路命令注册表 | ✅ | bridge `/help`：按 `[会话]/[模型]/[代码]...` 分组 |
 | 模型拉取告警 | ModelListFetcher | ✅ | `-p` 启动：单条 `[ModelListFetcher] 3 个供应商模型列表拉取失败（openai(...)、deepseek(401 凭据无效或已过期)、deepseek-anthropic(401 ...)）` |
 | 单元测试 | GoalCommandTest / AskClarifyCommandTest / Status/Usage/Cost/SlashCommandRunner / ChatContextManager / ChatUsageProcessor / ModelListFetcher | ✅ | Composition 36 通过；Host 41+8 通过；Brain.Context 38 通过；Guard.Config 10 通过；全仓分域编译绿 |
+| TabPanel 去重 | /help 等 TabPanel 消费命令 | ✅ | bridge `/help`：分类表头仅 `[分类]` 一处，无重复标签 |
+| 成本类命令中文化 | /cost /stats /usage /model /extra-usage | ✅ | 真机输出全中文（会话费用/推理力度/按模型用量）；`/extra-usage` 显示 CostTracker 今日/累计 |
+| 会话列表 | /session 非交互列表 | ✅ | 显示 `20261210-1208-w3-w3-parent-2` 等完整可区分 ID；相对时间 `12 分钟前`（修复前同日会话均显示「8 小时前」） |
+| 上下文/差异中文化 | /context /diff | ✅ | `/context`：上下文窗口/模型/已用 Token/用户；`/diff`：差异（列表）/`变更文件: 8, +57/-24`/未暂存修改 |
+| 代理与细节文案 | /agents /status /mcp | ✅ | `/agents`：协调代理 — 管理 Goal 生命周期与完整工具集…（9 个内置全中文）；`/status` 页签 `Token 用量`；`/mcp` [已连接]「当前无已连接的 MCP 服务器」 |
+| 环境诊断 | /doctor Git、npm 探测 | ✅ | `/doctor`：`git version 2.55.0.windows.2`、`npm: 11.17.0`（修复前分别为「未安装」「未找到」） |
+| 续批单元测试 | ResumeCommandTests | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退） |
 
 ## 5. 未验证路径 / 残余风险
 
 - 真实交互式 TTY 下 `/??` 多轮循环未在本轮重测（逻辑未改，仅新增 headless 分支；单测以 Pipe 输入覆盖带参单轮）。
 - native TUI（Rust 桥客户端）渲染未直接目测，以 bridge_serve NDJSON 事件流等价验证。
-- TabPanel 拍平与中英混排（问题 9）未修，留待后续批次。
+- `/diff` 交互式（TTY 方向键/详情视图）未在本轮重测：逻辑未改，仅文案本地化，非交互路径已真机验证。
 - `/cost` 中 gpt-4o 定价不在用户模型配置内，走默认价并提示可能有偏差 —— 属定价配置面，非本批范围。
 
 ## 6. 提交记录
@@ -72,3 +88,9 @@
 - `15950eeb9` fix: 模型拉取失败警告合并为单条摘要
 - `2504367b6` feat: 会话启动时间随上下文管理器暴露，/status 持续时间不再恒为 0
 - `812e21245` fix: TUI/GUI 帮助命令分类恢复
+- `636c3afde` fix: 无交互宿主拍平输出不再重复标签页表头
+- `82f3e3a6a` refactor: 成本/统计/用量/模型命令输出统一为中文
+- `6ddd7c4ce` fix: 会话列表相对时间不再叠加时区偏移并显示完整 ID
+- `30b357203` fix: 环境诊断不再误报 Git 未安装与 npm 未找到
+- `2aef837d0` refactor: 上下文与差异命令输出统一为中文
+- `be2ec7834` refactor: 内置代理描述与状态/MCP 细节文案中文化

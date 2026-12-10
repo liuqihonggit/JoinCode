@@ -196,7 +196,7 @@ public sealed class ResumeCommand : ChatCommandBase {
                 e => e.Preview,
                 e => $"{e.Preview} {e.Metadata}",
                 enableSearch: true,
-                detailSelector: e => $"[{e.SessionId[..Math.Min(8, e.SessionId.Length)]}...] {e.Metadata}");
+                detailSelector: BuildSessionDetail);
 
             var result = await selector.ShowAsync(context.CancellationToken).ConfigureAwait(false);
 
@@ -210,12 +210,12 @@ public sealed class ResumeCommand : ChatCommandBase {
             return;
         }
 
-        // 非交互模式回退：纯文本列表（标题主行 + ID/元数据副行 — 与 TUI 选择器同源同信息量）
+        // 非交互模式回退：纯文本列表（标题主行 + 元数据副行 — 与 TUI 选择器同源同信息量）
         var projectHint = showAllProjects ? " [所有项目]" : "";
         for (var i = 0; i < entries.Count; i++) {
             var entry = entries[i];
             TerminalHelper.WriteLine($"  {TerminalColors.Muted}{i + 1}.{AnsiStyleEnumConstants.Reset} {entry.Preview}{projectHint}");
-            TerminalHelper.WriteLine($"     {TerminalColors.Muted}[{entry.SessionId[..Math.Min(8, entry.SessionId.Length)]}...] {entry.Metadata}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"     {TerminalColors.Muted}{BuildSessionDetail(entry)}{AnsiStyleEnumConstants.Reset}");
         }
 
         TerminalHelper.NewLine();
@@ -481,7 +481,9 @@ public sealed class ResumeCommand : ChatCommandBase {
     }
 
     /// <summary>
-    /// 会话标题 — customTitle 优先，缺省退 ID 前 8 位（对齐基准 getLogDisplayTitle 的 sessionId.slice(0,8) 兜底）。
+    /// 会话标题 — customTitle 优先，缺省显示完整会话 ID。
+    /// 基准 getLogDisplayTitle 用 slice(0,8) 兜底（UUID 前 8 位唯一）；本仓库时间戳型 ID
+    /// 前 8 位是日期（同日全相同），截断反而无法区分，故保留完整 ID（也便于复制给 /session resume）。
     /// 基准另有 agentName / summary / firstPrompt 三级回退：前两项本仓库会话元数据无对应字段，
     /// 第三项要读 messages（与 Lite 加载「只读 stat」的前提冲突），均未移植。
     /// </summary>
@@ -489,8 +491,17 @@ public sealed class ResumeCommand : ChatCommandBase {
     /// <returns>用于列表主行的标题文本。</returns>
     internal static string BuildSessionPreview(SessionLiteData lite) =>
         string.IsNullOrEmpty(lite.CustomTitle)
-            ? lite.Id[..Math.Min(8, lite.Id.Length)] + "..."
+            ? lite.Id
             : lite.CustomTitle;
+
+    /// <summary>
+    /// 列表副行 — 无标题会话的完整 ID 已在主行，副行只放元数据；
+    /// 有标题时补完整 ID（可直接用于 /session resume 指定）。
+    /// </summary>
+    private static string BuildSessionDetail(SessionEntry entry) =>
+        string.IsNullOrEmpty(entry.LiteData.CustomTitle)
+            ? entry.Metadata
+            : $"[{entry.SessionId}] {entry.Metadata}";
 
     /// <summary>
     /// 会话元数据行 — 对齐 TS <c>formatLogMetadata</c>（utils/format.ts:203）：
@@ -511,7 +522,9 @@ public sealed class ResumeCommand : ChatCommandBase {
     }
 
     private static string GetTimeAgo(DateTime dateTime) {
-        var span = DateTime.Now - dateTime;
+        // Transcript 摘要的 LastModified 来自 GetLastWriteTimeUtc（Kind=Utc）；
+        // 直接和本地 Now 相减会叠加时区偏移（东八区刚结束的会话显示「8 小时前」）
+        var span = DateTime.UtcNow - (dateTime.Kind == DateTimeKind.Utc ? dateTime : dateTime.ToUniversalTime());
 
         if (span.TotalMinutes < 1)
             return "刚刚";

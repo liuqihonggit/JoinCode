@@ -403,7 +403,9 @@ def main() -> int:
             if not path.exists() or path.read_text(encoding="utf-8") != body:
                 stale.append(name)
         else:
-            path.write_text(body, encoding="utf-8", newline=chr(10))
+            # .gitattributes 把 docs/reference 钉为 eol=crlf，按 LF 落盘会让工作区显示「假 modified」；
+            # --check 的 read_text 走通用换行，CRLF/LF 都能与 body 比对一致
+            path.write_text(body, encoding="utf-8", newline="\r\n")
             print(f"[OK] {path.relative_to(REPO_ROOT).as_posix()}")
     if args.check:
         if stale:

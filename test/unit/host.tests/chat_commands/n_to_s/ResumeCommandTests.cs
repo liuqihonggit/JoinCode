@@ -144,12 +144,26 @@ public sealed class ResumeCommandTests {
     }
 
     [Fact]
-    public void BuildSessionPreview_Should_FallBackToTruncatedId_WhenTitleMissing() {
-        // 基准 getLogDisplayTitle 兜底 sessionId.slice(0,8)；本仓库保持既有「+...」后缀
-        var lite = new SessionLiteData { Id = "abcdefghijkl", CustomTitle = "" };
+    public void BuildSessionPreview_Should_FallBackToFullId_WhenTitleMissing() {
+        // 时间戳型 ID 前 8 位是同一天共享的日期，截断后无法区分，回退到完整 ID
+        var lite = new SessionLiteData { Id = "20261210-1429-w3-w3-parent-1", CustomTitle = "" };
 
-        ResumeCommand.BuildSessionPreview(lite).Should().Be("abcdefgh...");
+        ResumeCommand.BuildSessionPreview(lite).Should().Be("20261210-1429-w3-w3-parent-1");
     }
+
+    [Fact]
+    public void BuildSessionMetadata_UtcTimestamp_Should_Not_Add_TimezoneOffset() {
+        // 回归：Transcript 摘要 LastModified 为 UTC；与本地 Now 直接相减曾把刚结束的会话显示成「8 小时前」
+        var lite = new SessionLiteData {
+            Id = "abc12345",
+            LastModified = DateTime.UtcNow.AddMinutes(-3),
+            MessageCount = 2,
+        };
+
+        ResumeCommand.BuildSessionMetadata(lite).Should().Be("3 分钟前 · 2 条消息");
+    }
+
+
 
     // ─── TASK069-C3 交互冲突：TUI 宿主注入选择器时必须走原生对话框，不得落到 CLI Selector ───
 

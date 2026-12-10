@@ -58,7 +58,7 @@ public sealed class ModelCommand : ChatCommandBase {
                 TerminalHelper.WriteLine($"  {i + 1}. {models[i].DisplayName}{marker}");
             }
             TerminalHelper.WriteLine($"当前模型: {currentModelId}");
-            TerminalHelper.WriteLine($"Effort: {effortLevel.ToValue()} | Fast mode: {(isFastModeActive ? "ON" : "OFF")}");
+            TerminalHelper.WriteLine($"推理力度: {effortLevel.ToValue()} | 快速模式: {(isFastModeActive ? "开启" : "关闭")}");
             return ChatCommandResult.Continue();
         }
 
@@ -120,7 +120,7 @@ public sealed class ModelCommand : ChatCommandBase {
                     await ApplyModelSwitchAsync(context, models[selectedIndex].Id).ConfigureAwait(false);
                     TerminalHelper.WriteLine($"{TerminalColors.Primary}已切换模型: {models[selectedIndex].DisplayName}{AnsiStyleEnumConstants.Reset}");
                     if (effortLevel != EffortLevel.Auto) {
-                        TerminalHelper.WriteLine($"  Effort: {effortLevel.ToValue()}");
+                        TerminalHelper.WriteLine($"  推理力度: {effortLevel.ToValue()}");
                         // 持久化 Picker 中调节的 effort — 对齐 TS resolvePickerEffortPersistence
                         await PersistPickerEffortAsync(context, effortLevel).ConfigureAwait(false);
                     }
@@ -161,7 +161,7 @@ public sealed class ModelCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"  主模型: {primaryDisplayName}");
         TerminalHelper.WriteLine($"  快速模型: {fastDisplayName}");
         TerminalHelper.WriteLine($"  快速模式: {(fastModeService?.IsFastModeActive == true ? "开启" : "关闭")}");
-        TerminalHelper.WriteLine($"  Effort 等级: {(executionSettings?.EffortLevel ?? EffortLevel.Auto).ToValue()}");
+        TerminalHelper.WriteLine($"  推理力度: {(executionSettings?.EffortLevel ?? EffortLevel.Auto).ToValue()}");
 
         TerminalHelper.WriteLine($"  可用模型数: {(catalog is null ? "未知（目录不可用）" : catalog.GetModelsForProvider(provider).Length.ToString())}");
 

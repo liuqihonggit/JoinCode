@@ -111,9 +111,14 @@ public sealed class DoctorCommand : ChatCommandBase {
     private static async Task<(bool success, string output)> RunCommandAsync(string command, string[] args, CancellationToken cancellationToken, IProcessService? processService = null) {
         try {
             var effectiveProcessService = processService ?? IO.ProcessService.ProcessServiceFactory.Create();
+            var (fileName, argumentList, skipValidation) = await ResolveProbeCommandAsync(command, args, effectiveProcessService, cancellationToken).ConfigureAwait(false);
             var options = new ProcessOptions {
-                FileName = command,
-                ArgumentList = args,
+                FileName = fileName,
+                ArgumentList = argumentList,
+                // 一次性探测禁止继承父 stdin：bridge/TUI 下父 stdin 是永不 EOF 的输入管道，
+                // git 拿到可读句柄后会阻塞到超时（曾误报「Git 未安装」，见 FIX005 同型问题）。
+                StandardInput = string.Empty,
+                SkipArgumentValidation = skipValidation,
                 TimeoutMs = 10000
             };
 
@@ -122,6 +127,31 @@ public sealed class DoctorCommand : ChatCommandBase {
         } catch {
             return (false, string.Empty);
         }
+    }
+
+    /// <summary>
+    /// 探测命令形态归一 — Windows 下先解析真实入口：
+    /// exe 直接启动；npm 这类只有 .cmd 的（CreateProcess 不会补 .cmd）交给 ComSpec /c。
+    /// </summary>
+    private static async Task<(string FileName, IReadOnlyList<string> ArgumentList, bool SkipValidation)> ResolveProbeCommandAsync(
+        string command, string[] args, IProcessService processService, CancellationToken cancellationToken) {
+        if (!OperatingSystem.IsWindows()) {
+            return (command, args, false);
+        }
+
+        var resolved = await processService.FindExecutableAsync(command, cancellationToken).ConfigureAwait(false);
+        if (resolved is null) {
+            return (command, args, false);
+        }
+
+        if (resolved.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) ||
+            resolved.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)) {
+            var comSpec = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
+            return (comSpec, ["/c", resolved, .. args], true);
+        }
+
+        // 解析出的绝对路径可能含括号（Program Files (x86)），且不经过 shell，跳过元字符校验
+        return (resolved, args, true);
     }
 
     private static IProviderDefinition? ResolveProviderDefinition(ChatCommandContext context, string provider) {

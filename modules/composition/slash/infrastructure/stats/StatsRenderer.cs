@@ -36,10 +36,10 @@ public sealed class StatsRenderer {
             range = $" ({data.DateRangeStart.Value:MMM d} - {data.DateRangeEnd.Value:MMM d})";
         }
 
-        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}Stats{range}{AnsiStyleEnumConstants.Reset}");
+        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}统计{range}{AnsiStyleEnumConstants.Reset}");
         sb.AppendLine();
 
-        var tabs = new[] { ("Overview", StatsTab.Overview), ("Models", StatsTab.Models), ("Daily", StatsTab.Daily) };
+        var tabs = new[] { ("概览", StatsTab.Overview), ("模型", StatsTab.Models), ("每日", StatsTab.Daily) };
         var tabParts = new List<string>();
         foreach (var (label, t) in tabs) {
             if (t == activeTab) {
@@ -57,39 +57,39 @@ public sealed class StatsRenderer {
 
     private static void RenderOverview(StringBuilder sb, StatsData data) {
         sb.Append(TerminalColors.Muted);
-        sb.Append("  Sessions: ");
+        sb.Append("  会话数: ");
         sb.Append(AnsiStyleEnumConstants.Reset);
         sb.AppendLine($"{data.TotalSessions}");
 
         sb.Append(TerminalColors.Muted);
-        sb.Append("  Total Tokens: ");
+        sb.Append("  总 Token: ");
         sb.Append(AnsiStyleEnumConstants.Reset);
         sb.AppendLine($"{NumberFormatter.FormatCompact(data.TotalTokens)}");
 
         sb.Append(TerminalColors.Muted);
-        sb.Append("  Input Tokens: ");
+        sb.Append("  输入 Token: ");
         sb.Append(AnsiStyleEnumConstants.Reset);
         sb.AppendLine($"{NumberFormatter.FormatCompact(data.TotalInputTokens)}");
 
         sb.Append(TerminalColors.Muted);
-        sb.Append("  Output Tokens: ");
+        sb.Append("  输出 Token: ");
         sb.Append(AnsiStyleEnumConstants.Reset);
         sb.AppendLine($"{NumberFormatter.FormatCompact(data.TotalOutputTokens)}");
 
         sb.Append(TerminalColors.Muted);
-        sb.Append("  Total Cost: ");
+        sb.Append("  总费用: ");
         sb.Append(AnsiStyleEnumConstants.Reset);
         sb.AppendLine($"${data.TotalCostUsd:F2}");
 
         sb.Append(TerminalColors.Muted);
-        sb.Append("  Active Days: ");
+        sb.Append("  活跃天数: ");
         sb.Append(AnsiStyleEnumConstants.Reset);
         sb.AppendLine($"{data.ActiveDays}");
 
         sb.Append(TerminalColors.Muted);
-        sb.Append("  Longest Session: ");
+        sb.Append("  最长会话: ");
         sb.Append(AnsiStyleEnumConstants.Reset);
-        sb.AppendLine($"{data.LongestSessionMinutes}m");
+        sb.AppendLine($"{data.LongestSessionMinutes} 分钟");
 
         if (data.DailyUsage.Count > 0) {
             sb.AppendLine();
@@ -99,7 +99,7 @@ public sealed class StatsRenderer {
 
     private static void RenderModels(StringBuilder sb, StatsData data) {
         if (data.ModelBreakdown.Count == 0) {
-            sb.Append($"  {AnsiStyleEnumConstants.Dim}No model data available{AnsiStyleEnumConstants.Reset}");
+            sb.Append($"  {AnsiStyleEnumConstants.Dim}暂无模型数据{AnsiStyleEnumConstants.Reset}");
             sb.AppendLine();
             return;
         }
@@ -109,7 +109,7 @@ public sealed class StatsRenderer {
 
     private static void RenderDaily(StringBuilder sb, StatsData data) {
         if (data.DailyUsage.Count == 0) {
-            sb.Append($"  {AnsiStyleEnumConstants.Dim}No daily usage data available{AnsiStyleEnumConstants.Reset}");
+            sb.Append($"  {AnsiStyleEnumConstants.Dim}暂无每日用量数据{AnsiStyleEnumConstants.Reset}");
             sb.AppendLine();
             return;
         }
@@ -132,7 +132,7 @@ public sealed class StatsRenderer {
     }
 
     private static void RenderSparkline(StringBuilder sb, List<DailyUsage> daily) {
-        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}Last 14 days{AnsiStyleEnumConstants.Reset}");
+        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}最近 14 天{AnsiStyleEnumConstants.Reset}");
         sb.AppendLine();
 
         var recent = daily.TakeLast(14).ToList();
@@ -169,10 +169,10 @@ public sealed class StatsRenderer {
 
         sb.AppendLine($"  {TerminalColors.Muted}{separator}{AnsiStyleEnumConstants.Reset}");
 
-        var headerModel = "Model".PadRight(modelWidth);
-        var headerInput = "Input".PadLeft(inputWidth);
-        var headerOutput = "Output".PadLeft(outputWidth);
-        var headerCost = "Cost".PadLeft(costWidth);
+        var headerModel = "模型".PadRight(modelWidth);
+        var headerInput = "输入".PadLeft(inputWidth);
+        var headerOutput = "输出".PadLeft(outputWidth);
+        var headerCost = "费用".PadLeft(costWidth);
         var headerPct = "%".PadLeft(pctWidth);
         sb.AppendLine($"  {TerminalColors.Muted}{headerModel}{headerInput}{headerOutput}{headerCost}{headerPct}{AnsiStyleEnumConstants.Reset}");
 

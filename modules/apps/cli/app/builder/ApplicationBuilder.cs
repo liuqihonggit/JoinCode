@@ -400,10 +400,9 @@ public static class ApplicationBuilder {
     /// 显示退出码 — 从 JccExitCode 枚举 + [SubCommandInfo] 特性源码生成
     /// </summary>
     private static void ShowExitCodes() {
-        Cli.TerminalHelper.WriteLine("退出码:");
-        Cli.TerminalHelper.NewLine();
-        foreach (var line in JccExitCodeHelpText.GetHelp().Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            Cli.TerminalHelper.WriteLine(line);
+        Cli.TerminalHelper.WriteLine(JccExitCodeHelpText.GetByCategory(
+            "退出码",
+            hint: "退出码用于脚本判断：0=成功，非 0 按上方含义处理"));
     }
 
     /// <summary>

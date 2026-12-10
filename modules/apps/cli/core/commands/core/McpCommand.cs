@@ -54,8 +54,7 @@ public sealed class McpCliCommand {
         return await WithHostAsync(async services => {
             var registry = services.GetRequiredService<IMcpToolRegistry>();
             if (!await registry.ContainsToolAsync(toolName, ct).ConfigureAwait(false)) {
-                var allTools = await registry.GetAllToolsAsync(ct).ConfigureAwait(false);
-                var suggestions = LlmJsonHelper.SuggestToolNames(toolName, allTools.Keys);
+                var suggestions = await SuggestMissingToolNamesAsync(registry, toolName, ct).ConfigureAwait(false);
                 var msg = suggestions.Count > 0
                     ? $"未找到工具: {toolName}。是否想用: {string.Join(", ", suggestions)}?（用 jcc mcp_schema <工具名> 查看参数）"
                     : $"未找到工具: {toolName}（用 jcc mcp_list 查看已注册工具）";
@@ -70,6 +69,22 @@ public sealed class McpCliCommand {
             skipToolFilter: RequiresWholeRegistry(toolName),
             toolFilter: name => string.Equals(name, toolName, StringComparison.Ordinal),
             requiredTool: toolName).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 未命中工具名的建议 — 过滤宿主在目标不存在时注册表为空，此时补一次全量工具表。
+    /// <para>仅在错误路径发生，正常调用仍走工具过滤，不增加日常开销。</para>
+    /// </summary>
+    private static async Task<IReadOnlyList<string>> SuggestMissingToolNamesAsync(
+        IMcpToolRegistry registry, string toolName, CancellationToken ct) {
+        var available = await registry.GetAllToolsAsync(ct).ConfigureAwait(false);
+        if (available.Count > 0)
+            return LlmJsonHelper.SuggestToolNames(toolName, available.Keys);
+
+        await using var fullHost = await BuildHostAsync(ct: ct, skipToolFilter: true).ConfigureAwait(false);
+        var fullRegistry = fullHost.Services.GetRequiredService<IMcpToolRegistry>();
+        var allTools = await fullRegistry.GetAllToolsAsync(ct).ConfigureAwait(false);
+        return LlmJsonHelper.SuggestToolNames(toolName, allTools.Keys);
     }
 
     /// <summary>

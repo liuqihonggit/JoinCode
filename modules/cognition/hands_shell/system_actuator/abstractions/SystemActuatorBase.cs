@@ -202,10 +202,10 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
                 : null;
 
             await using var context = await SystemActuatorCommandContext.StartAsync(
-                command, cwd, _fs, this, timeout,
-                shouldAutoBackground: false, useSandbox, sandboxTmpDir, _logger,
-                toolMap: ToolMap, agentId: CurrentAgentId ?? SubAgentContext.Current?.AgentId,
-                clock: ToolMap?.Clock).ConfigureAwait(false);
+                new SystemActuatorStartRequest(
+                    new SystemActuatorLaunchTarget(command, cwd, _fs, this),
+                    new SystemActuatorExecControl(timeout, ShouldAutoBackground: false, UseSandbox: useSandbox, SandboxTmpDir: sandboxTmpDir),
+                    new SystemActuatorRuntimeDeps(_logger, ToolMap, CurrentAgentId ?? SubAgentContext.Current?.AgentId, ToolMap?.Clock))).ConfigureAwait(false);
 
             var result = await context.ResultTask.ConfigureAwait(false);
 
@@ -250,10 +250,10 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
             : null;
 
         var context = await SystemActuatorCommandContext.StartAsync(
-            command, cwd, _fs, this, timeout,
-            shouldAutoBackground, useSandbox, sandboxTmpDir, _logger,
-            toolMap: ToolMap, agentId: CurrentAgentId ?? SubAgentContext.Current?.AgentId,
-            clock: ToolMap?.Clock).ConfigureAwait(false);
+            new SystemActuatorStartRequest(
+                new SystemActuatorLaunchTarget(command, cwd, _fs, this),
+                new SystemActuatorExecControl(timeout, ShouldAutoBackground: shouldAutoBackground, UseSandbox: useSandbox, SandboxTmpDir: sandboxTmpDir),
+                new SystemActuatorRuntimeDeps(_logger, ToolMap, CurrentAgentId ?? SubAgentContext.Current?.AgentId, ToolMap?.Clock))).ConfigureAwait(false);
 
         sleepScope.DetachTo(context.ResultTask);
 

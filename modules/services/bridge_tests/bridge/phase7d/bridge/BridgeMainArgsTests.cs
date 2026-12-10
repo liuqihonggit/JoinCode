@@ -296,7 +296,7 @@ public sealed class BridgeMainArgsTests {
     [Fact]
     public void GetHelpText_ContainsUsage() {
         var help = BridgeMainArgsParser.GetHelpText();
-        Assert.Contains("Usage:", help);
+        Assert.Contains("用法:", help);
         Assert.Contains("remote-control", help);
         Assert.Contains(JccCliArg.DebugLog.ToValue(), help);
         Assert.Contains(JccCliArg.Spawn.ToValue(), help);

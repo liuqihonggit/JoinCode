@@ -329,7 +329,7 @@ public partial class ConfigLoader {
 
         // 元命令模式跳过模型注册检查 — slash_call/mcp_list 等不需要 LLM 服务
         if (SkipProviderValidation) {
-            Diag.WriteLifecycle($"[WARN] 跳过模型注册检查 — 模型 '{modelId}' 未在 vendor.{profile}.models 中注册。元命令模式降级运行。");
+            Diag.WriteNotice($"[WARN] 跳过模型注册检查 — 模型 '{modelId}' 未在 vendor.{profile}.models 中注册。元命令模式降级运行。");
             return;
         }
 

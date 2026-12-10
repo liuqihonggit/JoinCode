@@ -104,12 +104,15 @@ public sealed partial class ChatUsageProcessor : ServiceEntity, IChatUsageProces
         }
 
         if (_costTracker is not null) {
+            // 会话标识必须随用量落库：缺省会落到进程级 DefaultSessionId，导致 /cost session 恒为 0、
+            // /status 会话费用只能退化为累计值
             _costTracker.RecordUsage(
                 modelId,
                 usage.PromptTokens,
                 usage.CompletionTokens,
                 usage.CacheCreationInputTokens,
-                usage.CacheReadInputTokens);
+                usage.CacheReadInputTokens,
+                sessionId: _contextManager.SessionId);
         }
 
         var promptCostPer1K = _pricingTable.GetPromptCostPer1K(modelId);

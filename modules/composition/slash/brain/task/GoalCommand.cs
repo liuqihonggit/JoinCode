@@ -174,7 +174,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
                 prompt,
                 tokenBudget: tokenBudget,
                 cancellationToken: context.CancellationToken).ConfigureAwait(false);
-            ShowGoalState(state);
+            ShowCollectionStarted(state);
         } catch (InvalidOperationException ex) {
             ChatCommandBase.HandleError("目标执行", ex);
         }
@@ -220,7 +220,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
                 prompt,
                 tokenBudget: tokenBudget,
                 cancellationToken: context.CancellationToken).ConfigureAwait(false);
-            ShowGoalState(state);
+            ShowCollectionStarted(state);
         } catch (InvalidOperationException ex) {
             ChatCommandBase.HandleError("目标执行", ex);
         }
@@ -397,7 +397,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
     private static void ShowGoalState(GoalState state) {
         TerminalHelper.NewLine();
         TerminalHelper.WriteLine($"{TerminalColors.Info}◎ /goal {FormatStatus(state.Status)}{AnsiStyleEnumConstants.Reset}");
-        TerminalHelper.WriteLine($"  目标: {state.Objective}");
+        TerminalHelper.WriteLine($"  目标: {FormatObjectiveForDisplay(state.Objective)}");
         TerminalHelper.WriteLine($"  ID: {state.GoalId}");
         TerminalHelper.WriteLine($"  状态: {FormatStatus(state.Status)}");
         TerminalHelper.WriteLine($"  轮数: {state.TurnsCompleted}");
@@ -414,6 +414,29 @@ public sealed partial class GoalCommand : ChatCommandBase {
         }
 
         TerminalHelper.NewLine();
+    }
+
+    /// <summary>
+    /// GoalSpec 收集模式启动回执 — 此时 objective 是内部收集提示词，不能当"目标"整段展示；
+    /// 只渲染用户需要记住的 ID 与状态（提问内容由 LLM 在对话里给出）。
+    /// </summary>
+    private static void ShowCollectionStarted(GoalState state) {
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine($"{TerminalColors.Info}◎ /goal 已启动{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"  ID: {state.GoalId}");
+        TerminalHelper.WriteLine($"  状态: {FormatStatus(state.Status)}");
+        TerminalHelper.NewLine();
+    }
+
+    /// <summary>目标展示摘要 — 只取首行并限长，避免多行内部提示词整段灌屏</summary>
+    private static string FormatObjectiveForDisplay(string objective) {
+        var text = objective.Trim();
+        var span = text.AsSpan();
+        var firstLineBreak = span.IndexOfAny('\r', '\n');
+        if (firstLineBreak >= 0)
+            text = span[..firstLineBreak].ToString();
+        const int maxLength = 80;
+        return text.Length <= maxLength ? text : string.Concat(text.AsSpan(0, maxLength), "…");
     }
 
     private static string FormatStatus(GoalStatus status) => status switch {

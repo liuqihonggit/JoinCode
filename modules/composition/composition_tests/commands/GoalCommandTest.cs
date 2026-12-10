@@ -90,7 +90,8 @@ public sealed class GoalCommandTest {
             "无当前目标应启动 GoalSpec 收集流程");
         output.Should().Contain("◎ /goal active — GoalSpec 收集模式");
         output.Should().Contain("  LLM 将逐个询问目标规格字段，收集完成后开始自主工作。");
-        output.Should().Contain("  目标: 优化启动性能", "StartAsync 返回的状态应被渲染");
+        output.Should().Contain("◎ /goal 已启动");
+        output.Should().Contain("  ID: goal-1", "收集模式启动只渲染紧凑状态，不把内部收集提示词当目标展示");
     }
 
     [Fact]
@@ -111,6 +112,19 @@ public sealed class GoalCommandTest {
         output.Should().Contain("  轮数: 3");
         output.Should().Contain("  Token: 500 / 1000", "状态应渲染目标全貌");
         output.Should().Contain("  约束: 不许改公共 API");
+    }
+
+    [Fact]
+    public async Task Execute_StatusDisplay_TruncatesMultilineObjectiveToFirstLine() {
+        var longObjective = "你需要向用户收集目标规格（GoalSpec），逐个询问以下 6 个字段。\n## 字段说明\n1. **目标 (Outcome)**";
+        var engine = CreateEngine(currentState: Goal(objective: longObjective));
+        var (cmd, context) = Arrange(arguments: "", engine: engine);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("  目标: 你需要向用户收集目标规格（GoalSpec），逐个询问以下 6 个字段。");
+        output.Should().NotContain("## 字段说明", "多行内部收集提示词只展示首行，不得整段灌屏");
     }
 
     [Fact]

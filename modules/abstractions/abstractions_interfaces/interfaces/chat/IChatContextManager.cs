@@ -8,6 +8,11 @@ public interface IChatContextManager {
     string SessionId { get; }
 
     /// <summary>
+    /// 当前会话开始时间（UTC）— SwitchSession 时重置；命令宿主据此展示会话持续时间
+    /// </summary>
+    DateTime SessionStartedAtUtc { get; }
+
+    /// <summary>
     /// 当前对话日志条目数 — 供 transcript 增量持久化取快照差量（进入轮次时记录，结束时取 [start..]）
     /// </summary>
     int CurrentMessageCount { get; }

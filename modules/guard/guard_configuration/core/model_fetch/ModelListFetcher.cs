@@ -33,7 +33,7 @@ public sealed class ModelListFetcher : IModelListFetcher {
         CancellationToken cancellationToken = default) {
         var authKeys = await LoadAuthKeysAsync(cancellationToken).ConfigureAwait(false);
 
-        var tasks = new List<Task<(string Profile, IReadOnlyList<RemoteModelInfo>? Models)>>(vendor.Count);
+        var tasks = new List<Task<(string Profile, IReadOnlyList<RemoteModelInfo>? Models, string? Failure)>>(vendor.Count);
 
         foreach (var (profile, settings) in vendor) {
             if (string.IsNullOrEmpty(settings.Endpoint) || string.IsNullOrEmpty(settings.ModelsEndpoint))
@@ -59,14 +59,26 @@ public sealed class ModelListFetcher : IModelListFetcher {
         var results = await Task.WhenAll(tasks).ConfigureAwait(false);
 
         var dict = new Dictionary<string, IReadOnlyList<RemoteModelInfo>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (profile, models) in results) {
+        var failures = new List<string>();
+        foreach (var (profile, models, failure) in results) {
             if (models is not null && models.Count > 0)
                 dict[profile] = models;
+            else if (failure is not null)
+                failures.Add(failure);
         }
+
+        // 汇总成一条：多个预设共用同一失效凭据（如 deepseek / deepseek-anthropic）时，
+        // 每个供应商各刷一条 Warning 会淹没启动信息；细节仍在 debug 级别保留
+        if (failures.Count > 0) {
+            _logger?.LogWarning(
+                "[ModelListFetcher] {Count} 个供应商模型列表拉取失败（{Failures}），本次跳过更新",
+                failures.Count, string.Join("、", failures));
+        }
+
         return dict;
     }
 
-    private async Task<(string Profile, IReadOnlyList<RemoteModelInfo>? Models)> FetchOneAsync(
+    private async Task<(string Profile, IReadOnlyList<RemoteModelInfo>? Models, string? Failure)> FetchOneAsync(
         string profile, string endpoint, string modelsEndpoint, string apiKey, string? protocol,
         CancellationToken cancellationToken) {
         try {
@@ -79,21 +91,21 @@ public sealed class ModelListFetcher : IModelListFetcher {
             if (!response.IsSuccessStatusCode) {
                 // 走到这里说明 auth.json（或环境变量）里确实有这个供应商的凭据 —— 属于「配了但用不了」，
                 // 必须让用户知道，但要把话说清楚：401/403 是凭据问题，不是网络问题。
-                _logger?.LogWarning(
-                    (int)response.StatusCode is 401 or 403
-                        ? "[ModelListFetcher] {Profile} 拒绝访问（{Status}）：凭据无效或已过期，本次不拉取模型列表"
-                        : "[ModelListFetcher] {Profile} 返回 {Status}，本次不拉取模型列表",
-                    profile, (int)response.StatusCode);
-                return (profile, null);
+                var status = (int)response.StatusCode;
+                var failure = status is 401 or 403
+                    ? $"{profile}({status} 凭据无效或已过期)"
+                    : $"{profile}({status})";
+                _logger?.LogDebug("[ModelListFetcher] {Profile} 返回 {Status}，本次不拉取模型列表", profile, status);
+                return (profile, null, failure);
             }
 
             var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             var models = ParseModels(json);
             _logger?.LogInformation("[ModelListFetcher] {Profile} 拉取到 {Count} 个模型", profile, models.Count);
-            return (profile, models);
+            return (profile, models, null);
         } catch (Exception ex) {
-            _logger?.LogWarning("[ModelListFetcher] 拉取 {Profile} 失败，跳过: {Error}", profile, ex.Message);
-            return (profile, null);
+            _logger?.LogDebug("[ModelListFetcher] 拉取 {Profile} 失败，跳过: {Error}", profile, ex.Message);
+            return (profile, null, $"{profile}({ex.GetType().Name})");
         }
     }
 

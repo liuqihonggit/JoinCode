@@ -28,9 +28,25 @@ public sealed class AskClarifyCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var chatService = context.GetCommandServices().ChatService;
 
+        // 无交互输入通道的宿主（TUI/bridge/sdk：stdin 是协议流）不能走多轮 ReadLine 循环 —
+        // 读不到输入会立刻空退出，且物理 stdout 可能是 NDJSON 协议管道，直写裸文本会污染协议。
+        if (TerminalHelper.IsInputRedirected && !TerminalHelper.ForceInteractive) {
+            try {
+                await RunClarifyHeadlessAsync(chatService, context).ConfigureAwait(false);
+            } catch (OperationCanceledException) {
+            } catch (Exception ex) {
+                HandleError("需求澄清", ex);
+            }
+
+            return ChatCommandResult.Continue();
+        }
+
         var bufferedOut = TerminalHelper.Out;
         await using var realStdout = new StreamWriter(Console.OpenStandardOutput(), Console.OutputEncoding, leaveOpen: true) { AutoFlush = true };
-        TerminalHelper.SetOut(realStdout);
+        // 输出被重定向时物理 stdout 不是用户终端（可能是协议管道），保持捕获写入器
+        if (!TerminalHelper.IsOutputRedirected) {
+            TerminalHelper.SetOut(realStdout);
+        }
 
         try {
             await RunClarifyLoopAsync(chatService, context.Arguments, context.CancellationToken).ConfigureAwait(false);
@@ -42,6 +58,53 @@ public sealed class AskClarifyCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>
+    /// 无交互通道宿主的单轮澄清 — 无参数时给出用法引导；带需求时把「澄清提示词 + 需求」
+    /// 作为唯一一轮请求发出去，回答经捕获写入器回到宿主消息流（后续问答走正常对话）。
+    /// </summary>
+    private static async Task RunClarifyHeadlessAsync(IChatService chatService, ChatCommandContext context) {
+        TerminalHelper.WriteLine();
+        TerminalHelper.WriteLine($"{TerminalColors.Accent}{AnsiStyleEnumConstants.Bold}╔══ 需求澄清模式 ══╗{AnsiStyleEnumConstants.Reset}");
+
+        var requirement = context.Arguments.Trim();
+        if (string.IsNullOrEmpty(requirement)) {
+            TerminalHelper.WriteLine("当前终端无法进行多轮交互输入，请带上需求描述使用，例如：");
+            TerminalHelper.WriteLine("  /?? 我想做一个登录页面");
+            TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}（交互式 CLI 中可直接输入 /?? 进入多轮澄清）{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        TerminalHelper.WriteLine();
+        TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}━━ AI 分析中 ━━{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine();
+
+        var message = $"{AskClarifyPrompts.SystemPrompt}\n\n---\n\n用户需求: {requirement}";
+
+        await foreach (var evt in chatService.StreamWithEventsAsync(message, context.CancellationToken).ConfigureAwait(false)) {
+            evt.Switch(
+                onText: content => {
+                    if (content.Length > 0) {
+                        TerminalHelper.WriteRaw(content);
+                    }
+                },
+                onThinking: _ => { },
+                onToolStart: (toolName, _, _) => {
+                    TerminalHelper.WriteLine();
+                    TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}  [工具] {toolName}{AnsiStyleEnumConstants.Reset}");
+                },
+                onToolEnd: (toolName, resultText, _, isToolError, _) => {
+                    if (isToolError)
+                        TerminalHelper.WriteLine($"  {TerminalColors.Error}工具错误: {Truncate(resultText, 200)}{AnsiStyleEnumConstants.Reset}");
+                },
+                onToolProgress: (_, _, _) => { },
+                onLoopDetected: (_, _, _) => { },
+                onTimingSummary: _ => { },
+                onDone: (_, _) => { });
+        }
+
+        TerminalHelper.NewLine();
     }
 
     /// <summary>

@@ -57,12 +57,19 @@ public static class SlashCommandRunner {
 
         var commandRegistry = new ChatCommandRegistry();
         foreach (var node in categoryNodes) {
-            foreach (var cmd in node.Commands)
+            foreach (var cmd in node.Commands) {
                 commandRegistry.Register(cmd);
+                // 节点自带分类；不回填会让 /help 把全部命令塞进"其他"（TUI/GUI 实测）
+                commandRegistry.SetCategory(cmd.Name, node.Category);
+            }
         }
 
         var toolRegistry = services.GetService<IToolRegistry>();
         var cmdMap = toolRegistry is not null ? new CmdMap(commandRegistry, toolRegistry) : null;
+        // TUI/GUI 共享链路没有 CLI 的会话运行态，会话标识唯一来源是引擎 IChatContextManager —
+        // 不填会让 /cost 会话费用恒 0、/status 会话ID为空、/rename /fork /resume /thinkback 拿空 ID 落盘
+        var chatContext = services.GetService<IChatContextManager>();
+        var sessionId = chatContext?.SessionId ?? string.Empty;
 
         var parseResult = commandRegistry.Parse(input);
         if (!parseResult.IsSuccess)
@@ -89,6 +96,8 @@ public static class SlashCommandRunner {
         var context = new ChatCommandContext {
             Arguments = parseResult.Arguments,
             CancellationToken = cancellationToken,
+            SessionId = sessionId,
+            SessionStartedAt = chatContext?.SessionStartedAtUtc ?? DateTime.UtcNow,
             Services = BuildCommandServiceProvider(services, commandRegistry, toolRegistry, eventConsumer),
             ClearScreen = clearScreen,
             Confirm = confirm,

@@ -18,7 +18,7 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
 
         try {
             Diag.WriteLine("[STEP] ExecuteStep calling ProcessUserInputAsync...");
-            Diag.WriteLifecycle("[AI助手] 开始处理");
+            Diag.WriteNotice("[AI助手] 开始处理");
             var p = context.Config.Provider;
             using (Cli.TerminalHelper.SetColor(ConsoleColor.DarkGray)) {
                 // 流式: LLM 请求流式（jcc 默认用 StreamingFallbackDecorator 先尝试流式，失败降级非流式）
@@ -86,7 +86,7 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
                 : null;
             await Console.Out.FlushAsync().ConfigureAwait(false);
             context.FullResponse = session.LastResponse;
-            Diag.WriteLifecycle("[AI对话结束]");
+            Diag.WriteNotice("[AI对话结束]");
             Diag.WriteLine("[STEP] ExecuteStep ProcessUserInputAsync returned, stdout flushed");
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             Diag.WriteLine("[STEP] ExecuteStep cancelled");
@@ -117,7 +117,7 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
         }
 
         Diag.WriteLine("[STEP] ExecuteStep done, calling next");
-        Diag.WriteLifecycle("[EXIT]");
+        Diag.WriteNotice("[EXIT]");
         await next(context, ct).ConfigureAwait(false);
     }
 

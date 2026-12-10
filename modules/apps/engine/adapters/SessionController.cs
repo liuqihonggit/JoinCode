@@ -475,6 +475,7 @@ public sealed partial class SessionController {
                 EmitContextUsage(usage);
                 if (usage is { PromptTokens: > 0 })
                     _run.LastDoneUsage = usage;
+                RecordUsageForSession(usage, mid);
                 _run.LastStopReason = evt.StopReason;
                 if (_run.TurnToolCalls.Count > 0) {
                     var summary = string.Join(", ", _run.TurnToolCalls.Select(tc => tc.ToolName));
@@ -491,6 +492,29 @@ public sealed partial class SessionController {
             // 此前未传该回调 → Switch 静默丢弃，hook systemMessage 即便产出也到不了用户。
             onSystemNotice: notice => _deps.Consumer.OnSystemNotice(notice));
         return modelId;
+    }
+
+    /// <summary>
+    /// 会话用量记账 — 主代理路径绕过 QueryLoopMiddleware/ProcessUsageMiddleware，
+    /// 若不在此补齐，CostTracker 无任何记录（/cost 会话值恒 0、/status Token 用量恒空）。
+    /// 非主代理路径由中间件记账，此处不重复。
+    /// </summary>
+    private void RecordUsageForSession(TokenUsage? usage, string? modelId) {
+        if (_deps.MainAgent is null || usage is not { PromptTokens: > 0 })
+            return;
+        // 部分供应商流式 chunk 不带 model → 主代理 Done 的 ModelId 为空；用运行态模型配置兜底，
+        // 否则记账会被打成空模型（成本无法定价，/cost 会话会显示不准）
+        if (string.IsNullOrEmpty(modelId)) {
+            var fastMode = _deps.ServiceProvider?.GetService<IFastModeService>();
+            modelId = fastMode is { IsFastModeActive: true } ? fastMode.FastModelId : fastMode?.PrimaryModelId;
+        }
+        _deps.ServiceProvider?.GetService<ICostTracker>()?.RecordUsage(
+            modelId ?? string.Empty,
+            usage.PromptTokens,
+            usage.CompletionTokens,
+            usage.CacheCreationInputTokens,
+            usage.CacheReadInputTokens,
+            sessionId: _sessionId);
     }
 
 }

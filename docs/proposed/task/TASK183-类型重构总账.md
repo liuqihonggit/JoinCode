@@ -339,3 +339,17 @@
 
 > 纯重组：同命名空间搬迁；目录文件数均 ≤40。前两个原文件无同名类型→归档，后两个保留同名类型。
 > 受影响域测试 NativeTui.Markdown 38 / Scheduling 287 / AsyncLock 546 / Primitives.Tools 169 全通过。
+
+### 批次二十一执行记录（2026-12-09，多参数函数治理 4 项）
+
+| 项 | 原参数 | 现参数 | 承载对象 | 验收 |
+|---|---|---|---|---|
+| AgentFactory.Create | 16 | 6 | AgentCreateContext（下移 Abstractions.Interfaces） | Agents 658 / Scheduling 287 / Clock 530 |
+| CollectCallsAndDeps | 15 | 3 | CSharpCollectContext（符号/索引/输出三组） | CodeIndex 795 |
+| StreamAndFilterAsync（实现+委托） | 15×2 | 2 | RunLogStreamRequest（目标/过滤/分页三组） | Gh 831 |
+| SystemActuatorCommandContext.StartAsync | 12 | 1 | SystemActuatorStartRequest（目标/控制/依赖三组） | Hands.Shell 587 |
+
+> AgentCreateContext 从 llm/agents_fork 下移 abstractions_interfaces/interfaces/agent（命名空间 JoinCode.Abstractions.Interfaces），接口层可直接消费。
+> StreamAndFilterAsync 同时消除 RunView 中 15 参纯委托重复签名；实现体 record 解构零侵入。
+> 新增参数对象均语义分组，单类字段 ≤5；未纳入 WebFetchResult/BashSecurityData/InitReplBridgeAsync（收益低/单例/无生产调用）。
+> 相关 9 工程 0 警告 0 错误；测试合计 3688 全通过；真机 jcc --version/--help 正常。

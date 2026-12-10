@@ -53,7 +53,7 @@ public sealed class CompactCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("正在压缩上下文...");
+        output.Should().NotContain("正在压缩上下文...", "空会话不应先宣告进行中再告知无事可做");
         output.Should().Contain("没有对话内容可压缩");
         chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
             "空历史不应调用摘要生成");

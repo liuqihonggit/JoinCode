@@ -81,10 +81,15 @@ public sealed class ExportCommand : ChatCommandBase {
                 : filename + ".txt";
         }
 
+        var filePath = Path.GetFullPath(filename);
         try {
-            var filePath = Path.GetFullPath(filename);
             await fs.WriteAllTextAsync(filePath, content, ct).ConfigureAwait(false);
             TerminalHelper.WriteLine($"{TerminalColors.Success}已导出到: {filePath}{AnsiStyleEnumConstants.Reset}");
+        } catch (DirectoryNotFoundException) {
+            // 别把 .NET 英文异常原文丢给用户；说清楚是哪一级目录不存在
+            TerminalHelper.WriteLine($"{TerminalColors.Error}导出失败: 目录不存在 —— {Path.GetDirectoryName(filePath)}{AnsiStyleEnumConstants.Reset}");
+        } catch (UnauthorizedAccessException) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}导出失败: 没有写入权限 —— {filePath}{AnsiStyleEnumConstants.Reset}");
         } catch (Exception ex) {
             ChatCommandBase.HandleError("导出", ex);
         }

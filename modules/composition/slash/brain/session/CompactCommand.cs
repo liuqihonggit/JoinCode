@@ -29,15 +29,16 @@ public sealed class CompactCommand : ChatCommandBase {
         var customInstructions = GetNormalizedArgs(context);
         var eventConsumer = context.GetCommandServices().EventConsumer;
 
-        TerminalHelper.WriteLine("正在压缩上下文...");
-
         var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
         var (messageCount, originalTokens) = CalculateOriginalMetrics(history);
 
+        // 先判断再宣告进行中 —— 空会话不应先喊「正在压缩」再立刻告知无事可做
         if (messageCount == 0) {
             TerminalHelper.WriteLine("没有对话内容可压缩");
             return ChatCommandResult.Continue();
         }
+
+        TerminalHelper.WriteLine("正在压缩上下文...");
 
         // 对齐 TS: truncateHeadForPTLRetry — compact 自身 PTL 时丢弃最旧消息重试（最多 3 次）
         const int maxPtRetries = 3;

@@ -392,9 +392,9 @@ public sealed class CliSession {
             Confirm = msg => {
                 // 非交互也打印提示（对齐 Dialog.ConfirmAsync 非交互行为 — TASK065 CI 913 修复：
                 // LogoutCommand 迁移消费 context.Confirm 后，E2E 断言"/logout 应输出登出确认"
-                // 依赖提示文案；静默拒绝使命令零输出。单一语义：确认前提示总是打印，非交互自动拒绝）
+                // 非交互下没有可回答的输入通道：不使用 (y/N) 伪提示，明确告知自动拒绝
                 if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-                    TerminalHelper.WriteLine($"{msg} (y/N): ");
+                    TerminalHelper.WriteLine($"{msg}（非交互模式自动拒绝）");
                     return false;
                 }
 

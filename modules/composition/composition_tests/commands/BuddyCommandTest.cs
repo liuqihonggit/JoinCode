@@ -41,7 +41,7 @@ public sealed class BuddyCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain(@"  /\_/\", "ASCII 艺术图应原样渲染");
         output.Should().Contain("  Pikachu (electric-mouse)", "名称与物种应成对渲染");
-        output.Should().Contain("  稀有度: Rare");
+        output.Should().Contain("  稀有度: 稀有");
         output.Should().Contain("  眼睛: happy  帽子: wizard", "眼睛与帽子应在同一行渲染");
         service.Verify(s => s.GetBuddy("test-session"), Times.Once, "应按会话 ID 查询伙伴");
     }
@@ -55,7 +55,7 @@ public sealed class BuddyCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("稀有度: Rare ✨闪亮!", "闪光形态应在稀有度后追加徽记");
+        output.Should().Contain("稀有度: 稀有 ✨闪亮!", "闪光形态应在稀有度后追加徽记");
     }
 
     [Fact]

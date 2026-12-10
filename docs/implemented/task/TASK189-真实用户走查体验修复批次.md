@@ -42,6 +42,7 @@
 | 22 | `/status` `/doctor` `/model info` `/oauth-refresh` 的 Provider / Endpoint / API Key 标签中英混排；`/vim` 描述含「toggle」、`/profile` 描述含「Profile」 | P3 观感 | 技术名词未收口 —— 续批已修（供应商/端点/API 密钥/配置档） |
 | 23 | `/status` 最后活动括号里显示英文 role：`18:25:47 (assistant)` | P3 观感 | role 原样透传 —— 续批已修（用户/AI/工具/系统） |
 | 24 | `/config list` 的 `effortLevel` 候选只列 `[low/medium/high/xhigh]`，而 `/effort` 实际使用并持久化 `max`，`auto/unset` 也可用 | P3 文档误导 | 候选值与 EffortLevel 规范值/别名未对齐 —— 续批已修 |
+| 25 | `/history` 把整段系统提示词与工具原始载荷原样打印（`[System]: 您是一位交互式AI助手…` 刷屏并暴露内部上下文），角色名英文 | P2 观感/信息暴露 | 消息列表未过滤内部角色、未本地化 —— 续批已修（仅用户/AI） |
 
 ## 3. 修复映射
 
@@ -71,6 +72,7 @@
 | 22 | `/status /doctor /model /oauth-refresh` 统一为供应商/端点/API 密钥；`/vim` 无参描述改「切换」；`/profile` 改「运行时配置档」；同步生成 help.txt 与参考页 | 标签口径统一 |
 | 23 | `StatusCommand` 最后活动按 role 映射中文名 | 用户可见角色不露内部枚举 |
 | 24 | `ConfigKeyRegistry` effortLevel Options 收敛为 `low/medium/high/max/xhigh/auto/unset`（规范值 + 别名） | 候选与 /effort 实际接受值一致 |
+| 25 | `HistoryCommand` 过滤 system/tool 消息，角色映射 用户/AI；仅内部消息时回落占位提示 | 聊天历史只呈现对话本身 |
 
 ## 4. 验收表（四列）
 
@@ -98,6 +100,7 @@
 | 帮助别名派发 | 裸 `?` 输入（bridge/CLI/TUI 三宿主） | ✅ | bridge `?`：返回 `/help` 分类列表（修复前 mock AI 回复需求澄清）；`/version`：`运行时: .NET 10.0.9`（无重复括号）；SlashCommandInputTests 8 项、VersionCommandTest 通过 |
 | 桥状态与标签口径 | /bridge status /status /doctor /model /oauth-refresh | ✅ | bridge：`状态: ○ 空闲`（修复前「○ 未知」）；`/status`：`供应商: openai`；`/doctor`：供应商/端点/API 密钥三行；`/help`：`/vim …（无参数时切换）`、`/profile …运行时配置档`；受影响测试组 40 项通过 |
 | 最后活动与配置候选 | /status /config list | ✅ | 真机一轮对话后 `/status`：`最后活动: 18:25:47 (AI)`（修复前 `(assistant)`）；`/config list`：`effortLevel - [low/medium/high/max/xhigh/auto/unset]`（修复前缺 max/auto/unset） |
+| 聊天历史过滤 | /history | ✅ | bridge 一轮对话后 `/history`：仅 `[用户]/[AI]` 两条，系统提示词与工具载荷不再出现（修复前整段系统提示词刷屏）；HistoryCommandTest 通过 |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
@@ -131,3 +134,4 @@
 - `dcd0287aa` fix: 裸问号帮助别名在三宿主可用且版本运行时去重
 - `6b930c55f` fix: 桥状态不再显示未知且供应商/端点/密钥标签中文化
 - `c05116c7c` fix: 状态最后活动角色中文化且推理力度配置候选对齐
+- `208641d03` fix: 聊天历史只展示对话消息并本地化角色名

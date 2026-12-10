@@ -60,7 +60,9 @@ public sealed class HistoryCommandTest {
         var chat = new Mock<IChatService>();
         chat.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ApiMessageRecord> {
+                new() { Role = "system", Content = "整段系统提示词不应展示" },
                 new() { Role = "user", Content = "你好，帮我写个冒泡排序" },
+                new() { Role = "tool", Content = "工具原始载荷不应展示" },
                 new() { Role = "assistant", Content = "好的，这是冒泡排序实现" },
             });
         var (cmd, context) = Arrange(chat);
@@ -70,8 +72,25 @@ public sealed class HistoryCommandTest {
         result.ShouldContinue.Should().BeTrue();
         chat.Verify(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()), Times.Once,
             "应查询一次消息列表");
-        output.Should().Contain("[user]: 你好，帮我写个冒泡排序");
-        output.Should().Contain("[assistant]: 好的，这是冒泡排序实现", "消息应按角色: 内容格式渲染");
+        output.Should().Contain("[用户]: 你好，帮我写个冒泡排序");
+        output.Should().Contain("[AI]: 好的，这是冒泡排序实现", "消息应按角色: 内容格式渲染");
+        output.Should().NotContain("系统提示词", "system 消息属内部上下文，不得刷屏");
+        output.Should().NotContain("工具原始载荷", "tool 消息属内部载荷，不得刷屏");
+    }
+
+    [Fact]
+    public async Task Execute_OnlyInternalMessages_ShowsPlaceholder() {
+        var chat = new Mock<IChatService>();
+        chat.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ApiMessageRecord> {
+                new() { Role = "system", Content = "系统提示词" },
+            });
+        var (cmd, context) = Arrange(chat);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("(暂无聊天历史)", "仅内部消息时等价于尚未开始对话");
+        output.Should().NotContain("系统提示词");
     }
 
     [Fact]

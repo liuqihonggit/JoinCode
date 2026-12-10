@@ -65,11 +65,11 @@ public sealed class ContextCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("Context Window");
-        output.Should().Contain("Model: test-model");
-        output.Should().Contain("Tokens: 4 / 200,000", "16 字符 / 4 = 4 Token,窗口来自 catalog");
-        output.Should().Contain("USER", "角色分类条目应大写渲染");
-        output.Should().Contain("ASSISTANT");
+        output.Should().Contain("上下文窗口");
+        output.Should().Contain("模型: test-model");
+        output.Should().Contain("已用 Token: 4 / 200,000", "16 字符 / 4 = 4 Token,窗口来自 catalog");
+        output.Should().Contain("用户", "角色分类条目应渲染中文名");
+        output.Should().Contain("助手");
         output.Should().Contain("会话开始:");
         output.Should().Contain("会话时长:");
         output.Should().Contain("消息数量: 3");
@@ -86,7 +86,7 @@ public sealed class ContextCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("Model: fast-model", "FastMode 激活时上下文统计应显示快速模型");
+        output.Should().Contain("模型: fast-model", "FastMode 激活时上下文统计应显示快速模型");
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class ContextCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("Tokens: 4 / 128,000", "catalog 未收录模型时应回退 128k 默认窗口");
+        output.Should().Contain("已用 Token: 4 / 128,000", "catalog 未收录模型时应回退 128k 默认窗口");
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class ContextCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("Tokens: 0 / 200,000");
+        output.Should().Contain("已用 Token: 0 / 200,000");
         output.Should().Contain("消息数量: 0");
     }
 
@@ -123,8 +123,8 @@ public sealed class ContextCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue("FastModeService 缺失应降级为 unknown 模型名而非崩溃");
-        output.Should().Contain("Model: unknown");
-        output.Should().Contain("Tokens: 4 / 200,000");
+        output.Should().Contain("模型: unknown");
+        output.Should().Contain("已用 Token: 4 / 200,000");
     }
 
     /// <summary>生产 bug 已修复(主代理): ModelCatalog 缺失(精简启动形态)降级 128k 默认窗口渲染

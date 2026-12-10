@@ -35,7 +35,7 @@ jcc-tool-slash — 斜杠命令节点（96 个命令）
   /analyze                        分析代码
   /code-index                     构建或重建代码索引（符号/调用/依赖图）
   /commit                         创建 Git 提交
-  /diff                           View uncommitted changes and per-turn diffs
+  /diff                           查看未提交变更与逐轮差异
   /execute                        执行代码
   /files                          列出当前上下文中的文件
   /review                         审查 Pull Request 或代码变更
@@ -230,7 +230,7 @@ jcc-tool-slash — 斜杠命令节点（96 个命令）
     用法: /commit [message]
     --message                  string    可选   提交消息
 
-  /diff — View uncommitted changes and per-turn diffs
+  /diff — 查看未提交变更与逐轮差异
     用法: /diff [files|cached]
     --scope                    string    可选   差异范围  取值: files/cached
 

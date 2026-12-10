@@ -45,9 +45,14 @@
        SkipUnchangedFiles=true：共享组件 dll 与 E2E 自身编译产物字节一致，实际只搬 CLI 独有文件（jcc.exe 等）。 -->
   <Target Name="CopyJccHostOutput"
           AfterTargets="Build"
-          Condition="'$(SkipJccHostSync)' != 'true' and Exists('$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0')">
+          Condition="'$(SkipJccHostSync)' != 'true' and Exists('$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/jcc.exe')">
     <ItemGroup>
-      <_JccHostFiles Include="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/**/*" />
+      <!-- tree-sitter-*.dll 由 CLI 的 UnusedTreeSitterGrammar 目标在构建后删除未用语法；
+           这里必须排除通配捕获，否则与 CLI 清理并发时会枚举到已删除文件而 MSB3030。
+           只保留 CLI 真正嵌入/运行需要的 3 个。 -->
+      <_JccHostFiles Include="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/**/*"
+                     Exclude="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-*.dll" />
+      <_JccHostFiles Include="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter.dll;$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-c-sharp.dll;$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-bash.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(_JccHostFiles)"
           DestinationFolder="$(OutDir)%(RecursiveDir)"

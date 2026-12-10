@@ -212,7 +212,8 @@ public static class ConfigKeyRegistry {
                 Key = ConfigKeys.EffortLevel,
                 Type = "string",
                 Description = "推理力度（思考预算分配）",
-                Options = ["low", "medium", "high", "xhigh"],
+                // 与 EffortLevel 规范值 + /effort 接受值的并集保持一致（max 为持久化规范值，xhigh/unset 为别名）
+                Options = ["low", "medium", "high", "max", "xhigh", "auto", "unset"],
                 Source = SettingSource.UserSettings,
             },
             [ConfigKeys.FastMode] = new() {

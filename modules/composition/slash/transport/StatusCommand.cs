@@ -54,8 +54,17 @@ public sealed class StatusCommand : ChatCommandBase {
                 string.Equals(m.Role, MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase));
             var assistantCount = history.Count(m =>
                 string.Equals(m.Role, MessageRoleEnumConstants.Assistant, StringComparison.OrdinalIgnoreCase));
+            var lastRole = history.Count > 0
+                ? history[^1].Role.ToLowerInvariant() switch {
+                    MessageRoleEnumConstants.User => "用户",
+                    MessageRoleEnumConstants.Assistant => "AI",
+                    MessageRoleEnumConstants.Tool => "工具",
+                    MessageRoleEnumConstants.System => "系统",
+                    _ => history[^1].Role
+                }
+                : "";
             var lastMsg = history.Count > 0
-                ? $"{history[^1].Timestamp:HH:mm:ss} ({history[^1].Role})"
+                ? $"{history[^1].Timestamp:HH:mm:ss} ({lastRole})"
                 : "无";
 
             messageInfo = $"  总消息数:   {history.Count}\n  用户输入:   {userCount}\n  AI回复:     {assistantCount}\n  最后活动:   {lastMsg}";

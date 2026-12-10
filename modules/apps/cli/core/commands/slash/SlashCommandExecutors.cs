@@ -208,9 +208,12 @@ internal static class SlashListExecutor {
 
         KeyValuePair<string, IReadOnlyList<SlashCommandMetadata>>[] selectedGroups;
         if (!string.IsNullOrEmpty(category)) {
-            selectedGroups = byCat.TryGetValue(category, out var catList)
-                ? [new(category, catList)]
-                : [];
+            if (!byCat.TryGetValue(category, out var catList)) {
+                var available = byCat.Keys.OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
+                TerminalHelper.WriteError($"未知分类: {category}。可用分类: {string.Join(", ", available)}");
+                return Task.FromResult<int?>(1);
+            }
+            selectedGroups = [new(category, catList)];
         } else {
             selectedGroups = byCat.OrderBy(g => g.Key).ToArray();
         }

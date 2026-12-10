@@ -1,47 +1,4 @@
-
 namespace Core.Summary;
-
-/// <summary>
-/// 离开摘要模板替换所需的数据
-/// </summary>
-internal sealed record SummaryTemplateData(
-    DateTime AwayTime,
-    DateTime ReturnTime,
-    TimeSpan Duration,
-    int ToolCallCount,
-    int MessageCount,
-    int ErrorCount,
-    string KeyEventsText,
-    string ErrorDetailsText,
-    string PendingText);
-
-/// <summary>
-/// 离开摘要命令 — Actor 消息类型
-/// </summary>
-public interface IAwaySummaryCommand;
-
-/// <summary>
-/// 标记用户离开命令
-/// </summary>
-/// <param name="Tcs">完成信号源，用于异步等待命令处理完成。</param>
-public sealed record MarkAwayCmd(TaskCompletionSource Tcs) : IAwaySummaryCommand;
-
-/// <summary>
-/// 生成离开摘要命令
-/// </summary>
-/// <param name="Tcs">完成信号源，携带生成的离开摘要结果。</param>
-public sealed record GenerateSummaryCmd(TaskCompletionSource<AwaySummaryResult> Tcs) : IAwaySummaryCommand;
-
-/// <summary>
-/// 跟踪事件命令
-/// </summary>
-/// <param name="Event">要跟踪的离开事件。</param>
-public sealed record TrackEventCmd(AwayEvent Event) : IAwaySummaryCommand;
-
-/// <summary>
-/// 自动保存定时触发命令
-/// </summary>
-public sealed record AutoSaveTickCmd : IAwaySummaryCommand;
 
 /// <summary>
 /// 离开摘要服务 — 基于 Actor 模型管理用户离开期间的摘要生成与事件跟踪

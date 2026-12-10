@@ -1,26 +1,6 @@
 namespace JoinCode.Abstractions.LLM.Chat;
 
 /// <summary>
-/// 文件快照，记录某一时刻的文件内容
-/// </summary>
-public sealed class FileSnapshot {
-    /// <summary>
-    /// 快照内容
-    /// </summary>
-    public required string Content { get; init; }
-
-    /// <summary>
-    /// 快照生成时间戳
-    /// </summary>
-    public required DateTime Timestamp { get; init; }
-
-    /// <summary>
-    /// 文件路径（已规范化）
-    /// </summary>
-    public required string FilePath { get; init; }
-}
-
-/// <summary>
 /// 文件历史服务，按文件路径维护内容快照列表，支持回滚到历史版本
 /// <para>使用 Actor 邮箱管道串行化所有操作，消除显式锁 — TASK001</para>
 /// </summary>
@@ -208,30 +188,3 @@ public sealed class FileHistoryService : IAsyncDisposable {
         }
     }
 }
-
-/// <summary>
-/// 文件历史 Actor 命令类型 — 每个命令对应一个 FileHistoryService 操作，由 FileHistoryActor Consumer 串行处理。
-/// <para>TASK001: AsyncLock 迁移到 Actor 邮箱管道，消除显式锁。</para>
-/// </summary>
-public abstract record FileHistoryCommand;
-
-/// <summary>跟踪文件编辑 — 对应 TrackEditAsync</summary>
-public sealed record TrackEditCmd(
-    string FilePath,
-    string Content,
-    TaskCompletionSource<bool> Reply) : FileHistoryCommand;
-
-/// <summary>获取文件快照列表 — 对应 GetSnapshotsAsync</summary>
-public sealed record GetSnapshotsCmd(
-    string FilePath,
-    TaskCompletionSource<IReadOnlyList<FileSnapshot>> Reply) : FileHistoryCommand;
-
-/// <summary>回滚文件到指定快照 — 对应 RestoreAsync</summary>
-public sealed record RestoreCmd(
-    string FilePath,
-    int SnapshotIndex,
-    TaskCompletionSource<bool> Reply) : FileHistoryCommand;
-
-/// <summary>清除所有历史快照 — 对应 ClearAsync</summary>
-public sealed record ClearCmd(
-    TaskCompletionSource Reply) : FileHistoryCommand;

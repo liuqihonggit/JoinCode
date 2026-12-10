@@ -45,6 +45,26 @@ public sealed class EnvCommandTests {
         result.IsHandled.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("DEEPSEEK_API_KEY", true)]
+    [InlineData("OPENAI_API_KEY", true)]
+    [InlineData("MY_SECRET", true)]
+    [InlineData("GH_TOKEN", true)]
+    [InlineData("DB_PASSWORD", true)]
+    [InlineData("SSH_AUTH_SOCK", true)]
+    [InlineData("PATH", false)]
+    [InlineData("JCC_MODEL_ID", false)]
+    public void IsSensitiveName_Should_Classify_Credentials(string name, bool expected) {
+        EnvCommand.IsSensitiveName(name).Should().Be(expected, "凭据类变量必须识别并脱敏");
+    }
+
+    [Fact]
+    public void MaskSensitiveValue_Should_Keep_Prefix_Suffix_Only() {
+        EnvCommand.MaskSensitiveValue("sk-3b4da4db0bf647638e6ef5c3d80a5856")
+            .Should().Be("sk-3***5856", "保留首尾 4 位便于识别密钥，中段必须隐藏");
+        EnvCommand.MaskSensitiveValue("short").Should().Be("***", "过短的值整体隐藏");
+    }
+
     [Fact]
     public async Task Execute_WithFilter_Should_Filter_Vars() {
         var cmd = new EnvCommand();

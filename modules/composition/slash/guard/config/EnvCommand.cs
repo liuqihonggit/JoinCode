@@ -3,8 +3,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /env 命令 — 对齐 TS env/index.js
 /// TS 中此命令为 stub（isEnabled: false），C# 实现了完整的环境变量查看
-/// 对齐内容：环境变量列表+过滤
-/// 架构差异：TS 未实现，C# 扩展实现了过滤和格式化
+/// 对齐内容：环境变量列表+过滤+敏感值脱敏
+/// 架构差异：TS 未实现，C# 扩展实现了过滤、格式化与密钥脱敏
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Env, Description = "显示环境变量", Usage = "/env [filter]", Category = ChatCommandCategory.Config, ArgumentHint = "[filter]")]
 [ChatCommandArg("filter", Type = "string", Description = "环境变量名过滤关键词")]
@@ -36,11 +36,16 @@ public sealed class EnvCommand : ChatCommandBase {
         }
 
         var shown = 0;
+        var masked = 0;
         foreach (var entry in filtered) {
             var name = entry.Key.ToString() ?? "";
             var value = entry.Value?.ToString() ?? "";
-            if (value.Length > 120)
+            if (IsSensitiveName(name) && value.Length > 0) {
+                value = MaskSensitiveValue(value);
+                masked++;
+            } else if (value.Length > 120) {
                 value = value.SafeTruncate(117);
+            }
 
             TerminalHelper.WriteLine($"  {TerminalColors.Accent}{name}{AnsiStyleEnumConstants.Reset}={value}");
             shown++;
@@ -50,9 +55,24 @@ public sealed class EnvCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  {TerminalColors.Muted}没有匹配的环境变量{AnsiStyleEnumConstants.Reset}");
         } else {
             TerminalHelper.NewLine();
-            TerminalHelper.WriteLine($"{TerminalColors.Muted}共 {shown} 个环境变量{AnsiStyleEnumConstants.Reset}");
+            var maskedNote = masked > 0 ? $"（{masked} 个敏感值已脱敏）" : "";
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}共 {shown} 个环境变量{maskedNote}{AnsiStyleEnumConstants.Reset}");
         }
 
         return Task.FromResult(ChatCommandResult.Continue());
     }
+
+    private static readonly string[] SensitiveNameFragments = ["KEY", "SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL", "AUTH"];
+
+    /// <summary>
+    /// 变量名是否指向敏感凭据（API Key / Token / 密码等）— 输出前必须脱敏，避免 /env 泄露明文密钥。
+    /// </summary>
+    internal static bool IsSensitiveName(string name) =>
+        SensitiveNameFragments.Any(fragment => name.Contains(fragment, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// 脱敏值 — 保留首尾 4 字符便于识别是哪个密钥，中间以 *** 替代；过短的值整体隐藏。
+    /// </summary>
+    internal static string MaskSensitiveValue(string value) =>
+        value.Length <= 12 ? "***" : string.Concat(value.AsSpan(0, 4), "***", value.AsSpan(value.Length - 4));
 }

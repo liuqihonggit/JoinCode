@@ -145,7 +145,6 @@ internal sealed class TaskExecutor {
         return new SubAgentOptions {
             AdditionalInstructions = L.T(StringKey.AgentTaskInstructions, agentIndex + 1, task.RequiredAgents, task.Name, taskContext.Description),
             MaxIterations = 50,
-            EnableThinking = options.VerboseLogging,
             ContentReplacementState = _subAgentContextAccessor.Current?.ContentReplacementState?.Clone(),
             SessionId = _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
         };

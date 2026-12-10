@@ -9,8 +9,6 @@ public sealed class SubAgentOptions {
     public string? AdditionalInstructions { get; init; }
     /// <summary>获取最大迭代次数。</summary>
     public int MaxIterations { get; init; } = 50;
-    /// <summary>获取是否启用思考模式。</summary>
-    public bool EnableThinking { get; init; } = false;
     /// <summary>获取模型名称。</summary>
     public string? ModelName { get; init; }
     /// <summary>获取采样温度。</summary>

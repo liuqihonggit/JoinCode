@@ -253,8 +253,8 @@ public partial class ConfigLoader {
         var overridden = sources[..^1];
 
         var overriddenDesc = string.Join(", ", overridden.Select(s => $"{s.Source}({MaskKey(s.Key)})"));
-        Diag.WriteLifecycle($"[WARN] API Key 来源冲突 | provider={provider} | 已设置 {sources.Count} 个来源: {overriddenDesc} → 最终使用 {used.Source}({maskedKey})");
-        Diag.WriteLifecycle($"[WARN] 若遇到 401 认证失败，请检查 {used.Source} 是否有效，或清除冲突的环境变量");
+        Diag.WriteNotice($"[WARN] API Key 来源冲突 | provider={provider} | 已设置 {sources.Count} 个来源: {overriddenDesc} → 最终使用 {used.Source}({maskedKey})");
+        Diag.WriteNotice($"[WARN] 若遇到 401 认证失败，请检查 {used.Source} 是否有效，或清除冲突的环境变量");
     }
 
     /// <summary>

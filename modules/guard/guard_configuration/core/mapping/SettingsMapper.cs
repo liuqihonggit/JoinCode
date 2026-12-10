@@ -68,7 +68,7 @@ public sealed partial class SettingsMapper : ServiceEntity {
             if (newDefinition is not null) {
                 config = await ApplyProviderDefinitionDefaultsAsync(config, newDefinition, envProvider, settings).ConfigureAwait(false);
             } else {
-                Diag.WriteLifecycle($"[WARN] 跳过 Provider 验证 — 未知 Provider '{envProvider}'，可用值: {string.Join(", ", _registry.GetRegisteredProviders())}。元命令模式降级运行。");
+                Diag.WriteNotice($"[WARN] 跳过 Provider 验证 — 未知 Provider '{envProvider}'，可用值: {string.Join(", ", _registry.GetRegisteredProviders())}。元命令模式降级运行。");
             }
         }
 
@@ -178,11 +178,11 @@ public sealed partial class SettingsMapper : ServiceEntity {
             else
                 provider = provider with { Protocol = definition.Protocol.ToValue() };
         } else if (string.IsNullOrEmpty(provider.Vendor)) {
-            Diag.WriteLifecycle("[WARN] Provider Vendor 为空 — Hub 模式下配置尚未从 Hub 加载，跳过 Provider 验证");
+            Diag.WriteNotice("[WARN] Provider Vendor 为空 — Hub 模式下配置尚未从 Hub 加载，跳过 Provider 验证");
         } else if (SkipProviderValidation) {
-            Diag.WriteLifecycle($"[WARN] 跳过 Provider 验证 — 未知 Provider '{provider.Vendor}'，可用值: {string.Join(", ", _registry.GetRegisteredProviders())}。元命令模式降级运行。");
+            Diag.WriteNotice($"[WARN] 跳过 Provider 验证 — 未知 Provider '{provider.Vendor}'，可用值: {string.Join(", ", _registry.GetRegisteredProviders())}。元命令模式降级运行。");
         } else if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(JccEnvVar.Endpoint.ToValue()))) {
-            Diag.WriteLifecycle($"[WARN] 未知 Provider '{provider.Vendor}' 但 JCC_ENDPOINT 已显式设置，使用自定义端点降级运行。");
+            Diag.WriteNotice($"[WARN] 未知 Provider '{provider.Vendor}' 但 JCC_ENDPOINT 已显式设置，使用自定义端点降级运行。");
         } else {
             throw new ConfigurationException(
                 $"未知的 Provider '{provider.Vendor}'，可用值: {string.Join(", ", _registry.GetRegisteredProviders())}。" +

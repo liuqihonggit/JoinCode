@@ -34,9 +34,19 @@ public static class Diag {
     /// <summary>重置运行时调试日志标志 — 仅供测试隔离（对齐 CooldownService.Reset 先例）。</summary>
     public static void ResetRuntimeDebugLogForTest() => _runtimeEnabled = false;
 
-    /// <summary>输出生命周期诊断消息。</summary>
+    /// <summary>输出生命周期诊断消息 — 受 JCC_DEBUGLOG 控制，默认不落地（诊断探针不得污染用户 stderr）。</summary>
     /// <param name="message">消息内容。</param>
     public static void WriteLifecycle(string message) {
+        if (IsDebugLog) WriteToTargets(message);
+        DiagnosticLineWritten?.Invoke(null, message);
+    }
+
+    /// <summary>
+    /// 输出用户可见通知 — 不受 JCC_DEBUGLOG 控制（配置警告/非交互进度行等必须始终显示）。
+    /// 注意：诊断探针请用 <see cref="WriteLifecycle"/>，不要用本方法。
+    /// </summary>
+    /// <param name="message">消息内容。</param>
+    public static void WriteNotice(string message) {
         WriteToTargets(message);
         DiagnosticLineWritten?.Invoke(null, message);
     }

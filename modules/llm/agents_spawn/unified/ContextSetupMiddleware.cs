@@ -11,12 +11,10 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
     /// </summary>
     public ContextSetupMiddleware(ISubAgentContextAccessor subAgentContextAccessor, IFileStateCache? fileStateCache = null, IServiceProvider? serviceProvider = null, IModelConfigLoader? modelConfigLoader = null, ILogger<ContextSetupMiddleware>? logger = null) {
         _subAgentContextAccessor = subAgentContextAccessor;
-        _fileStateCache = fileStateCache;
         _serviceProvider = serviceProvider;
         _modelConfigLoader = modelConfigLoader;
         _logger = logger;
     }
-    private readonly IFileStateCache? _fileStateCache;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;
     private readonly IServiceProvider? _serviceProvider;
     private readonly IModelConfigLoader? _modelConfigLoader;
@@ -81,7 +79,6 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
             IsBuiltIn = !string.IsNullOrEmpty(context.Definition?.SourcePath),
             ProgressTracker = context.ProgressTracker,
             CacheSafeParams = cacheSafeParams,
-            ReadFileState = _fileStateCache?.Clone(),
             Effort = context.SpawnOptions.Effort,
             GoalId = context.SpawnOptions.GoalId,
             GraphNodeId = context.SpawnOptions.GraphNodeId,

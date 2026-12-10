@@ -8,7 +8,6 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
     private readonly IMailbox _messageBroker;
     private readonly IAgentWorktreeManager? _worktreeManager;
     private readonly IMailboxPoller? _mailboxPoller;
-    private readonly JoinCode.Abstractions.Interfaces.IFileStateCache? _fileStateCache;
     private readonly IHotSpotSpawnIntegration? _hotSpotIntegration;
     private readonly JoinCode.Abstractions.Interfaces.IDeferredMailService? _deferredMailService;
     private readonly ILogger<ForkSpawnMiddleware>? _logger;
@@ -43,7 +42,6 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
         _messageBroker = messageBroker ?? throw new ArgumentNullException(nameof(messageBroker));
         _worktreeManager = worktreeManager;
         _mailboxPoller = mailboxPoller;
-        _fileStateCache = fileStateCache;
         _hotSpotIntegration = hotSpotIntegration;
         _deferredMailService = deferredMailService;
         _logger = logger;
@@ -108,9 +106,6 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
             CacheSafeParams = cacheSafeParams,
             InitialMessageList = initialMessageList,
             ProgressTracker = forkTracker,
-            ReadFileState = initialMessageList is not null
-                ? _fileStateCache?.Clone()
-                : null,
         };
         context.AgentOptions = agentOptions;
 

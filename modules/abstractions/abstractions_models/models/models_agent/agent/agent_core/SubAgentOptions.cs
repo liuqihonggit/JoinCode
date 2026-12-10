@@ -52,8 +52,6 @@ public sealed class SubAgentOptions {
     public JoinCode.Abstractions.LLM.Chat.ContentReplacementState? ContentReplacementState { get; init; }
     /// <summary>获取会话标识。</summary>
     public string? SessionId { get; init; }
-    /// <summary>获取文件状态缓存。</summary>
-    public JoinCode.Abstractions.Interfaces.IFileStateCache? ReadFileState { get; init; }
     /// <summary>获取努力级别。</summary>
     public string? Effort { get; init; }
     /// <summary>获取目标标识。</summary>

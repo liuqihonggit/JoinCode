@@ -50,6 +50,8 @@
 | 30 | `jcc -h exit` 只显示「退出码 (10 个)」分类标题，10 个退出码本身不可见，页脚还是命令口径 | P2 文档误导 | `ShowExitCodes` 调用无 topic 的 `GetHelp()` 只拿到分类概览 —— 主干并行改动（#954）已修；本批补回归测试 `CliHelpTopicsTests` 防回退 |
 | 31 | `/effort bogus` 的「有效选项」漏掉合法值 `unset`（用法行/帮助里有）；当前级别页脚同样漏 `unset` | P3 文档误导 | 两处提示文案未随 Options 收敛更新 —— 续批已修 |
 | 32 | 管道模式下 `/session list` 列出会话后打印「输入编号恢复会话…」再立刻「已取消恢复（非交互模式）」——提示了一个不可能输入的交互 | P3 功能误导 | 非交互回退分支无条件打印输出型提示 —— 续批已修（真实非交互改为「使用 /session resume <id> 恢复指定会话」） |
+| 33 | `/logout` 确认被拒（非交互自动拒绝）后没有任何回执，终端只剩悬空的「(y/N):」 | P3 观感 | 拒绝分支直接 return —— 续批已修（输出「已取消登出」） |
+| 34 | 非交互 `/login` 只报「API Key 不能为空」，没有告诉用户凭据文件在哪、格式是什么 | P3 可用性 | 空密钥分支只报错 —— 续批已修（非交互附 auth.yml 路径与格式指引） |
 
 ## 3. 修复映射
 
@@ -87,6 +89,8 @@
 | 30 | 复用生成器第二级展开（主干 #954 已把 `ShowExitCodes` 切到 `GetByCategory("退出码", hint)`）；本批新增 `CliHelpTopicsTests` | 修复已在上游，测试锁行为 |
 | 31 | `EffortCommand` 无效参数提示与当前级别页脚补 `unset`；单测断言同步 | 提示集合与用法/ArgumentHint 同源 |
 | 32 | `ResumeCommand` 非交互回退：真实非交互（非测试环境）直接给 `/session resume <id>` 提示；测试注入 Prompt 的编号选择流程保留 | 不向无输入通道的宿主输出交互提问 |
+| 33 | `LogoutCommand` 确认拒绝分支输出「已取消登出」 | 每个用户动作都要有回执 |
+| 34 | `LoginCommand` 空密钥且非交互时追加 auth.yml 路径与 `provider: <api-key>` 格式指引 | 失败提示附可执行的下一步 |
 
 ## 4. 验收表（四列）
 
@@ -119,6 +123,7 @@
 | 配置取值校验 | /config set | ✅ | `/config set effortLevel bogus`：`无效取值: effortLevel = bogus（可选: low/medium/high/max/xhigh/auto/unset）` 且未写盘；`/config set effortLevel HIGH`：规范化为 `high` 后写入并已验证可读回；`/config set autoCompactEnabled maybe`：拒绝（true/false）；ConfigCommandTest 32 项通过 |
 | 退出码帮助 | jcc -h exit | ✅ | `jcc -h exit`：10 条退出码全部可见（0 成功 … 1234 --await 超时）；页脚「退出码用于脚本判断：0=成功，非 0 按上方含义处理」（主干 #954 并行修复，本批回归测试锁行为：CliHelpTopicsTests 通过） |
 | 命令提示口径 | /effort、/session list | ✅ | `/effort bogus`：`无效参数: bogus。有效选项: low, medium, high, max, auto, unset`；管道 `/session list`：列表后直接 `使用 /session resume <id> 恢复指定会话`（修复前先提示输入编号再取消）；Host 1518、Composition 命令组 860 全绿 |
+| 认证命令回执 | /logout、/login | ✅ | 管道 `/logout`：确认提问后 `已取消登出`（修复前无回执）；管道 `/login`：`API Key 不能为空` + `非交互模式无法输入密钥：可直接编辑 C:\Users\54076\.jcc\auth.yml（格式: openai: <api-key>），或在交互式终端运行 jcc 后执行 /login`；Login/Logout 测试 23 项通过 |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
@@ -155,3 +160,4 @@
 - `208641d03` fix: 聊天历史只展示对话消息并本地化角色名
 - `80052466a` fix: 斜杠命令管道解析容错并补拼写建议与隐藏命令过滤
 - `7a61a0123` fix: 推理力度提示补齐合法选项且会话列表不再输出无法回答的交互提问
+- `fd6f84782` fix: 登出取消留回执且非交互登录失败给出凭据文件指引

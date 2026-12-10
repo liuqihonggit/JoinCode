@@ -8,3 +8,4 @@ global using System.Runtime.InteropServices;
 global using System.Text.Json.Serialization;
 global using System.Text.Json;
 global using System.Text;
+global using JoinCode.CliNode.Llm;

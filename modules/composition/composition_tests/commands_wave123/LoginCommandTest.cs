@@ -198,6 +198,7 @@ public sealed class LoginCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("API Key 不能为空", "ReadPassword 回调缺失(非交互环境)应等价空密钥降级");
+        output.Should().Contain("非交互模式无法输入密钥", "非交互失败要给凭据文件位置与格式，而不是停在报错上");
         fs.FileExists(AuthPath).Should().BeFalse();
     }
 

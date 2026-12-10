@@ -7,16 +7,12 @@ public static class LlmProviderNodes {
     /// <summary>协议实现节点在 profile 中的消费点 ID（contract: provider）。</summary>
     public const string ConsumerId = "llm-providers";
 
-    /// <summary>全部协议实现节点（顺序仅用于稳定输出，注册表按协议查找，与顺序无关）。</summary>
-    public static IReadOnlyList<IProtocolQueryServiceNode> All { get; } = [
-        new OpenAiCompatibleProviderNode(),
-        new AnthropicProviderNode(),
-        new AzureProviderNode(),
-        new AgnesProviderNode(),
-        new ResponsesProviderNode(),
-        new JevProviderNode(),
-        new HubProviderNode()
-    ];
+    /// <summary>
+    /// 全部协议实现节点（清单由各节点上的 <c>[NodeFactory]</c> 经源码生成器汇总，
+    /// 新增供应商只需标注节点类，不再维护第二份 <c>new</c> 清单；顺序为稳定的节点键序）。
+    /// </summary>
+    public static IReadOnlyList<IProtocolQueryServiceNode> All { get; } =
+        [.. Core.DependencyInjection.NodeFactoryCatalog_JoinCodeLlm.CreateInstances(ConsumerId).Cast<IProtocolQueryServiceNode>()];
 
     /// <summary>全部节点 ID。</summary>
     public static IReadOnlyList<string> AllNodeIds { get; } =

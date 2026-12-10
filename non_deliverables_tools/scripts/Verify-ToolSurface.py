@@ -131,11 +131,15 @@ def enum_members() -> tuple[list[str], list[str]]:
 
 def command_node_ids() -> list[str]:
     text = read(COMMAND_NODES)
-    block = text.split("All { get; } = [", 1)
-    if len(block) != 2:
-        raise SystemExit("[FAIL] CliCommandNodes.All 结构变化，脚本需更新")
-    return [kebab(ctor[:-len("CliCommandNode")])
-            for ctor in re.findall(r"new\s+(\w+CliCommandNode)\(\)", block[1].split("];", 1)[0])]
+    # 节点清单已由 [NodeFactory] 源生成器汇总到 CliCommandNodes.All；
+    # 脚本扫描节点类定义本身，不再依赖已删除的手写 new 清单。
+    classes = re.findall(
+        r"\[NodeFactory\(CliCommandNodes\.ConsumerId,\s*Id\)\]\s*\n\s*public\s+sealed\s+class\s+(\w+CliCommandNode)\s*:\s*CliCommandNodeBase",
+        text,
+    )
+    if not classes:
+        raise SystemExit("[FAIL] 未找到 [NodeFactory] 标注的 CliCommandNode 类，脚本需更新")
+    return [kebab(name[:-len("CliCommandNode")]) for name in classes]
 
 
 def live_tool_names(exe_dir: Path) -> list[str]:

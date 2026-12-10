@@ -46,6 +46,8 @@
     <AdditionalFiles Include="$(RepoRoot)resources/app/modules.yaml" />
     <!-- 服务装配清单（ADR 0180）：本程序集的服务注册由 services/*.yaml 的 id+type+lifetime 生成。 -->
     <AdditionalFiles Include="$(RepoRoot)resources/composition/services/**/*.yaml" />
+    <!-- 插件目录由 plugins.yaml 生成（PluginCatalog.Generator）—— 手写 id→工厂映射已删除 -->
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/plugins.yaml" />
   </ItemGroup>
 
   <!-- 能力/插件清单（TASK169 P4）— 装配数据进 YAML，McpInitModule/EngineServiceContext 只按清单执行 -->

@@ -1,30 +1,14 @@
 namespace Core.Agents;
 
 /// <summary>
-/// 内置角色节点清单与档案索引 — 节点 ID 由枚举的 <c>[EnumValue]</c> 派生（单一命名来源）。
+/// 内置角色档案索引 — 节点 ID 由枚举的 <c>[EnumValue]</c> 派生（单一命名来源）。
+/// <para>角色节点实例由 <c>resources/composition/services/agents.yaml</c> 声明（ADR 0180），不在此手写。</para>
 /// </summary>
 public static class AgentRoleNodes {
     /// <summary>角色节点在 profile 中的消费点 ID（contract: role）。</summary>
     public const string ConsumerId = AgentRoleDeclaration.ConsumerId;
 
     private static readonly Dictionary<string, AgentRoleProfile> s_profileByNodeId = BuildIndex();
-
-    /// <summary>全部角色节点。</summary>
-    public static IReadOnlyList<IAgentRoleNode> All { get; } = [
-        new CoordinatorRoleNode(),
-        new ExecutorCodeRoleNode(),
-        new ExecutorSearchRoleNode(),
-        new ExecutorExploreRoleNode(),
-        new ExecutorPlanRoleNode(),
-        new ExecutorDoctorRoleNode(),
-        new ExecutorVerificationRoleNode(),
-        new ExecutorJoinCodeGuideRoleNode(),
-        new ExecutorContextCompressionRoleNode()
-    ];
-
-    /// <summary>全部节点 ID。</summary>
-    public static IReadOnlyList<string> AllNodeIds { get; } =
-        [.. All.Select(static node => node.NodeId)];
 
     /// <summary>节点 ID → 角色档案。</summary>
     /// <param name="nodeId">节点 ID（kebab-case）。</param>

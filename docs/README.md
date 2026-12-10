@@ -25,7 +25,7 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 182 / design 7 / refactor 8 / task 54 / fix 3） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 183 / design 7 / refactor 8 / task 54 / fix 3） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 14 / design 21 / task 142） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
@@ -74,7 +74,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 |------|------|------|--------|----------|
 | [`architecture/`](implemented/adr/architecture/) | 40 | 总体架构、设计理念、宿主、TUI/GUI、Agent Hub、轮次闸门 | 动宿主/进程模型/前后端协议/组织与验证理念 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 · 0197 内置供应商预设 · 0198 后台现状投影 · 0199 设计理念 · 0201 真实用户体验 |
 | [`cli_jcc/`](implemented/adr/cli_jcc/) | 5 | jcc CLI 参数、搜索、工具暴露、NDJSON 输出 | 动命令行入口/参数解析/输出格式 | 0069 参数重构 · 0070 rg 引擎 · 0155 NDJSON 对齐 · 0157 工具节点 CLI |
-| [`component_strategy/`](implemented/adr/component_strategy/) | 24 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 |
+| [`component_strategy/`](implemented/adr/component_strategy/) | 25 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 · 0202 声明式组织推广 |
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
 | [`data_core_selection/`](implemented/adr/data_core_selection/) | 25 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
 | [`endpoint_update/`](implemented/adr/endpoint_update/) | 2 | 对外端点、自动更新 | 动网络地址/更新源 | 0063 统一端点 · 0064 可插拔更新源 |
@@ -176,6 +176,7 @@ modules/<domain>/docs/
 
 | 日期 | 变更 |
 |------|------|
+| 2026-12-11 | 新增 ADR 0202：节点实例清单 / 插件目录 / Bridge 管道顺序统一由 YAML+源生成器展开，禁止手写第二份组织关系。 |
 | 2026-12-10 | 新增 ADR 0201：真实用户走查按可用性/结构/易用性排序，要求实际复现与真机复验；TASK190 记录本批结果。 |
 | 2026-12-08 | 文档治理重组（ADR 0193）：AGENTS.md 瘦身为"铁律+导航"；ADR 状态归位/降级/归档；新增阅读协议、目录地图、场景索引、编号登记；任务型 ADR 降级 8 个；全站 677 处历史坏链清零；代码内 ADR 编号引用核对（0018/0125 纠正、0046 改指 0180、0142 按实现证据转正、0178 保持 proposed）；补记 ADR 0196（安全 fail-closed 统收 SSRF/拦截器两条不变量） |
 | 2026-10-11 | DSH 四状态分类；域级文档就近迁移到 modules/<domain>/docs/ |

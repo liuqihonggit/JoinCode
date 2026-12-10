@@ -3,31 +3,15 @@ namespace JoinCode.App.Modules;
 /// <summary>
 /// 插件工厂目录 — 插件 id → 编译期固定的加载委托（TASK169 P4）。
 /// <para>
+/// 加载清单的唯一真相是 <c>resources/composition/plugins.yaml</c>：本类的 <c>Factories</c>
+/// 由源生成器 <c>PluginCatalogGenerator</c> 从 YAML 生成，代码里不再手写第二份 id/type 映射。
+/// </para>
+/// <para>
 /// 为什么不是反射：插件类型与 <see cref="PluginManifest"/> 的 <c>type</c> 字段只做声明式对账，
 /// 真正加载走这里的泛型委托，NativeAOT 剪裁后仍可解析；字符串反射构造泛型插件在 AOT 下会失效。
 /// </para>
-/// <para>
-/// 新增插件 = 在 <c>resources/composition/plugins.yaml</c> 加一条 + 本目录加一个 entry；
-/// 门禁 <c>Verify-Capabilities.py</c> 校验两边双向一致（YAML 声明未登记 / 登记未声明都会红）。
-/// </para>
 /// </summary>
-internal static class CapabilityPluginCatalog {
-    private static readonly FrozenDictionary<string, PluginFactory> Factories =
-        new Dictionary<string, PluginFactory>(StringComparer.Ordinal) {
-            ["telemetry"] = new("telemetry", "Core.Telemetry.TelemetryPlugin",
-                static (services, ct) => LoadAsync<Core.Telemetry.TelemetryPlugin>(services, ct)),
-            ["agent-roles"] = new("agent-roles", "Core.Agents.AgentRolesPlugin",
-                static (services, ct) => LoadAsync<Core.Agents.AgentRolesPlugin>(services, ct)),
-            ["llm-providers"] = new("llm-providers", "JoinCode.Llm.Plugins.LlmProvidersPlugin",
-                static (services, ct) => LoadAsync<JoinCode.Llm.Plugins.LlmProvidersPlugin>(services, ct)),
-            ["mcp-init"] = new("mcp-init", "JoinCode.Mcp.Plugins.McpInitPlugin",
-                static (services, ct) => LoadAsync<JoinCode.Mcp.Plugins.McpInitPlugin>(services, ct)),
-            ["dream"] = new("dream", "JoinCode.Dream.DreamPlugin",
-                static (services, ct) => LoadAsync<JoinCode.Dream.DreamPlugin>(services, ct)),
-            ["code-index"] = new("code-index", "JoinCode.CodeIndex.CSharpLanguagePlugin",
-                static (services, ct) => LoadAsync<JoinCode.CodeIndex.CSharpLanguagePlugin>(services, ct))
-        }.ToFrozenDictionary(StringComparer.Ordinal);
-
+internal static partial class CapabilityPluginCatalog {
     /// <summary>全部已登记工厂（门禁与诊断用）。</summary>
     internal static IReadOnlyCollection<PluginFactory> All => Factories.Values;
 

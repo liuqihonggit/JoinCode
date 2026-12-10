@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)..\shared\OrderYaml.cs" Link="shared\OrderYaml.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\shared\GeneratorStringEscaper.cs" Link="shared\GeneratorStringEscaper.cs" />
   </ItemGroup>
 
 </Project>

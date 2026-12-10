@@ -14,6 +14,7 @@
   <Project Path="fsm_generator/Fsm.Generator.csproj" />
   <Project Path="fsm_generator_tests/Fsm.Generator.Tests.csproj" />
   <Project Path="mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj" />
+  <Project Path="node_factory_generator/NodeFactory.Generator.csproj" />
   <Project Path="param_metadata_generator/ParamMetadata.Generator.csproj" />
   <Project Path="part_catalog_generator/PartCatalog.Generator.csproj" />
   <Project Path="prompt_section_generator/PromptSection.Generator.csproj" />

@@ -5,12 +5,10 @@ namespace NativeTui.Host;
 /// TuiPermissionBridge（shell 绑定桥，构造注入保证引擎容器与宿主同一实例）+
 /// TuiPermissionConfirmationHandler（IPermissionConfirmationHandler 引擎确认入口）+
 /// TuiAskBridge + TuiInteractiveService（ask_user_question 原生 TUI 问答对话框，替代 Core 自动首选项占位）。
-/// Order=80 与 GuiInteractionModule 同级（CoreModule=30 之后覆盖 — 本模块未覆盖项时引擎走自身默认）。
+/// 模块顺序由 <c>resources/app/modules.yaml</c> 的 profile 声明决定；本模块因宿主构造参数由
+/// <c>extraModules</c> 注入，排在生成目录之后（覆盖 CoreModule 的自动应答实现）。
 /// </summary>
 public sealed class TuiInteractionModule(TuiPermissionBridge bridge, TuiAskBridge askBridge) : IAppModule {
-    /// <summary>模块注册顺序（80 与 GuiInteractionModule/CliModule 同级）。</summary>
-    public int Order => 80;
-
     /// <summary>交互桥（宿主构造，引擎容器与 Program 共享同一实例）。</summary>
     public TuiPermissionBridge Bridge { get; } = bridge;
 

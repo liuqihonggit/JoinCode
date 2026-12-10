@@ -1,24 +1,30 @@
-# Build-AllDomains.ps1 — 全仓编译检查（防复发 B，TASK070 CI #959 事故）
+﻿# Build-AllDomains.ps1 — 全仓编译检查（防复发 B，TASK070 CI #959 事故）
 # 用途: 跨域契约变更（接口新增成员/协议扩展/共享 DTO 变更）后，本地全量编译 16 域 + 卫星项目，
 #       不等 CI 就暴露其他域的实现遗漏（如 fake 实现漏 CS0535）。
+#
+# 性能约定（对齐 CI）:
+#   - 一次 MSBuild 调用构建「临时总解决方案」，共享依赖只编一次；不再逐项目 foreach dotnet build。
+#   - 默认 Fast 模式：JccAnalyzers 开、内置 NET 分析器关、生成文件不落盘（EmitCompilerGeneratedFiles=false）。
+#     生成文件落盘是本机最大的隐藏成本（实测 62s → 16s），只有调试源生成器时才需要打开。
+#   - -Full 恢复全部分析器与生成文件落盘（提交前/发布前用）。
+#   - 默认多进程 -m；构建日志写到 .xxx/logs/build，失败可回看。
 #
 # 用法（日常优先按需，别动不动跑全量）:
 #   pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed
 #       只编译 git 改动涉及的 csproj，秒级。AI 助手日常改代码后用这个。
-#       *** 契约面改动（interfaces/ models/ Directory.Build.*）会自动升级为全仓编译 ***：
-#       按需模式只编「改动文件所在的 csproj」，看不到实现方/消费方（测试 fake 尤甚），
-#       IEventConsumer 加一个可选参数 → 接口项目绿、4 个测试 fake CS0535、CI 9 个 job 同时红（PR #723）就是这条路。
+#       *** 契约面改动（interfaces/ models/ Directory.Build.*）会自动升级为全仓编译 ***。
 #   pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed -LastCommit
 #       连同最近一次提交一起算改动范围（刚提交完想复核时用）。
 #   pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed -Since HEAD~3
 #       把最近 N 次提交纳入改动范围，复核刚做完的一批改动。
 #   pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed -NoAnalyzers
-#       按需编译且关闭 JCC/NET 分析器与生成文件落盘，最快。
+#       按需编译且关闭 JCC/NET 分析器，最快。
 #   pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1
-#       完整全仓（分钟级）：JoinCode.slnx + native_tui/native_gui（UI 域不在 JoinCode.slnx 内，默认一并编译）。
-#       跨域契约变更 / CI 前才用。
-#   pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -NoAnalyzers
-#       全仓但关分析器，明显提速；编译器错误（CS0535 等）仍会暴露。
+#       完整全仓（默认 Fast）：JoinCode.slnx + native_tui/native_gui（UI 域不在 JoinCode.slnx 内）。
+#   pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Full
+#       完整全仓 + 全部分析器 + 生成文件落盘（提交前/发布前）。
+#   pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Dev
+#       完整全仓的瘦身版（JoinCode.Dev.slnx），用于日常迭代。
 #   pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Domains a,b,c
 #       按域编译（16 域 slnx + 卫星项目）。
 # 退出码: 0=全部成功; 1=存在失败
@@ -29,6 +35,8 @@ param(
     [switch]$Changed,
     [switch]$LastCommit,
     [switch]$NoAnalyzers,
+    [switch]$Full,
+    [switch]$Dev,
     [switch]$IncludeUntracked
 )
 
@@ -61,19 +69,44 @@ if ($Changed -and $null -eq $script:gitExe) {
     exit 1
 }
 
-$analyzerArgs = @()
-if ($NoAnalyzers) {
+# === 模式 → MSBuild 属性（对齐 build/build.ps1 与 CI contract-compile） ===
+if ($Full) {
+    $modeName = "Full"
+    $analyzerArgs = @(
+        "/p:JccAnalyzers=true",
+        "/p:EnableNETAnalyzers=true",
+        "/p:AnalysisLevel=latest",
+        "/p:EmitCompilerGeneratedFiles=true"
+    )
+} elseif ($NoAnalyzers) {
+    $modeName = "Fast(no-analyzers)"
     $analyzerArgs = @(
         "/p:JccAnalyzers=false",
         "/p:EnableNETAnalyzers=false",
-        "/p:EnforceCodeStyleInBuild=false",
+        "/p:AnalysisLevel=none",
+        "/p:EmitCompilerGeneratedFiles=false"
+    )
+} else {
+    $modeName = "Fast"
+    $analyzerArgs = @(
+        "/p:JccAnalyzers=true",
+        "/p:EnableNETAnalyzers=false",
+        "/p:AnalysisLevel=none",
         "/p:EmitCompilerGeneratedFiles=false"
     )
 }
 
-# 契约面路径 — 命中即代表「别人怎么实现/消费我」变了，按需编译不构成验证：
-# 只编接口项目永远绿，断裂发生在实现方（含 test/ 下的 fake），只有编实现方才报 CS0535。
-$script:ContractSurfacePattern = '[./](interfaces|models)/|Directory\.Build\.(props|targets)$'
+# 构建期公共参数:
+#   -m                多进程（CI 同款）
+#   SkipJccHostSync   编译检查不搬运 jcc.exe，避免与 CLI 清理 tree-sitter 临时 DLL 的 Copy 竞态
+# 不传 -nodeReuse:false：保留 MSBuild 节点复用，实测同一改动集 17.5s → 9s。
+$commonBuildArgs = @("-m", "/p:SkipJccHostSync=true")
+
+# 契约面/资源面路径 — 命中即代表「别人怎么实现/消费我」或「生成器输入」变了，按需编译不构成验证：
+#   - 接口/模型层：只编接口项目永远绿，断裂发生在实现方（含 test/ 下的 fake），只有编实现方才报 CS0535；
+#   - resources/**/*.yaml|json：服务/节点/插件/提示词等生成器 AdditionalFiles，改 YAML 不编就等于没验；
+#   - *.slnx：方案结构变化可能引入新项目依赖边。
+$script:ContractSurfacePattern = '[./](interfaces|models)/|Directory\.Build\.(props|targets)$|^resources/.*\.(ya?ml|json)$|\.slnx$'
 
 function Get-ChangedFiles {
     param([string]$Root)
@@ -116,34 +149,94 @@ function Get-ChangedProjectPaths {
     return @($projects | Sort-Object -Unique)
 }
 
-function Invoke-BuildTarget {
-    param([string]$Target, [string[]]$ExtraArgs, [string[]]$AnalyzerArgs)
+function Get-ProjectsFromSolution {
+    param([string]$SolutionPath)
+    if (-not (Test-Path $SolutionPath)) { return @() }
+    $fullPath = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $SolutionPath))
+    $solutionDir = Split-Path -Parent $fullPath
+    $xml = [xml](Get-Content -LiteralPath $fullPath -Raw)
+    $projects = @()
+    foreach ($node in $xml.SelectNodes("//Project")) {
+        if ($null -eq $node.Path) { continue }
+        $projects += [System.IO.Path]::GetFullPath((Join-Path $solutionDir $node.Path))
+    }
+    return $projects
+}
 
-    Write-Host ">>> dotnet build $Target ..." -ForegroundColor Cyan
-    $buildArgs = @("build", $Target, "-c", $Configuration, "--nologo", "-v", "q") + $ExtraArgs + $AnalyzerArgs
-    $log = Join-Path $env:TEMP ("jcc_build_" + [guid]::NewGuid().ToString("N") + ".log")
-    & $script:dotnetExe @buildArgs 2>&1 | Tee-Object -FilePath $log | Out-Null
-    $code = $LASTEXITCODE
+function New-TempSolution {
+    param([string[]]$Projects, [string]$Name)
 
-    # NETSDK1004「缺少 project.assets.json」= 只是没 restore 过(--no-restore / 新加项目),
-    # 不是编译错误。旧行为: 整仓 20+ 项目一起红、刷 30 行报错、Deploy 中途退出把 dev/ 留成半残。
-    # 现在: 检测到就自动 restore 一次再重试,不让「没还原」冒充「代码坏了」。
-    if ($code -ne 0 -and (Select-String -Path $log -Pattern "NETSDK1004" -Quiet)) {
-        Write-Host "    检测到 NETSDK1004(缺 project.assets.json),自动 restore 后重试一次..." -ForegroundColor Yellow
-        & $script:dotnetExe restore $Target --nologo -v q 2>&1 | Out-Null
-        & $script:dotnetExe @buildArgs 2>&1 | Tee-Object -FilePath $log | Out-Null
-        $code = $LASTEXITCODE
+    $buildDir = Join-Path $repoRoot ".xxx/build"
+    New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
+    $slnxPath = Join-Path $buildDir ($Name + ".slnx")
+    $lines = @("<Solution>")
+    foreach ($project in ($Projects | Sort-Object -Unique)) {
+        $relative = [System.IO.Path]::GetRelativePath($buildDir, $project).Replace("\", "/")
+        $lines += "  <Project Path=`"$relative`" />"
+    }
+    $lines += "</Solution>"
+    Set-Content -LiteralPath $slnxPath -Value $lines -Encoding utf8
+    return $slnxPath
+}
+
+function Invoke-BuildProjects {
+    param([string[]]$Projects, [string]$Name)
+
+    $projects = @($Projects | Where-Object { $_ } | Sort-Object -Unique)
+    if ($projects.Count -eq 0) {
+        Write-Host "无项目需要编译。" -ForegroundColor Green
+        return 0
     }
 
-    if ($code -ne 0) {
+    $slnx = New-TempSolution -Projects $projects -Name $Name
+    $logDir = Join-Path $repoRoot ".xxx/logs/build"
+    New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+    $log = Join-Path $logDir ("{0}-{1}.log" -f (Get-Date -Format "yyyyMMdd-HHmmss"), $Name)
+
+    Write-Host ""
+    Write-Host "[build] 模式=$modeName 项目=$($projects.Count) 配置=$Configuration" -ForegroundColor Cyan
+    Write-Host "[build] 临时解决方案: $slnx" -ForegroundColor DarkGray
+
+    $buildSw = [System.Diagnostics.Stopwatch]::StartNew()
+    # -v m 让 226 个项目的编译过程持续有输出（避免看起来「卡住」），日志同时落盘。
+    & $script:dotnetExe build $slnx -c $Configuration --no-restore --nologo -v m @commonBuildArgs @analyzerArgs 2>&1 |
+        Tee-Object -FilePath $log | Out-Null
+    $buildCode = $LASTEXITCODE
+    $buildSw.Stop()
+
+    # 缺 project.assets.json 只说明没 restore 过（新工程/干净树），不是代码坏了：
+    # 自动 restore 一次再重试，不把「没还原」冒充「编译失败」，也不让每次日常编译都付 restore 税。
+    if ($buildCode -ne 0 -and (Select-String -Path $log -Pattern "NETSDK1004|project.assets.json" -Quiet)) {
+        Write-Host "[build] 检测到未还原项目，自动 restore 后重试一次..." -ForegroundColor Yellow
+        $restoreSw = [System.Diagnostics.Stopwatch]::StartNew()
+        & $script:dotnetExe restore $slnx --nologo -v q 2>&1 | Tee-Object -FilePath ($log + ".restore.log") | Out-Null
+        $restoreCode = $LASTEXITCODE
+        $restoreSw.Stop()
+        if ($restoreCode -ne 0) {
+            Write-Host "[build] restore 失败（$($restoreSw.Elapsed.ToString('mm\:ss\.ff'))），日志: $log.restore.log" -ForegroundColor Red
+            return $restoreCode
+        }
+        $buildSw = [System.Diagnostics.Stopwatch]::StartNew()
+        & $script:dotnetExe build $slnx -c $Configuration --no-restore --nologo -v m @commonBuildArgs @analyzerArgs 2>&1 |
+            Tee-Object -FilePath $log | Out-Null
+        $buildCode = $LASTEXITCODE
+        $buildSw.Stop()
+        Write-Host "[build] restore $($restoreSw.Elapsed.ToString('mm\:ss\.ff')) + build $($buildSw.Elapsed.ToString('mm\:ss\.ff'))" -ForegroundColor DarkGray
+    }
+
+    if ($buildCode -ne 0) {
+        Write-Host "[build] 编译失败（$($buildSw.Elapsed.ToString('mm\:ss\.ff'))），日志: $log" -ForegroundColor Red
         $errors = @(Select-String -Path $log -Pattern "error" | Select-Object -First 30)
         if ($errors.Count -eq 0) {
             Write-Host "    无直接 error 行（可能被 MSB4181/级联失败掩盖），请查看日志" -ForegroundColor Yellow
         }
         $errors | ForEach-Object { Write-Host "    $_" -ForegroundColor Yellow }
-        Write-Host "    日志: $log" -ForegroundColor Yellow
+        return $buildCode
     }
-    return $code
+
+    Write-Host "[build] 通过：$($projects.Count) 个项目，用时 $($buildSw.Elapsed.ToString('mm\:ss\.ff'))" -ForegroundColor Green
+    Write-Host "[build] 日志: $log" -ForegroundColor DarkGray
+    return 0
 }
 
 # 按需编译 — 日常默认推荐路径
@@ -151,7 +244,7 @@ if ($Changed) {
     $changedFiles = @(Get-ChangedFiles -Root $repoRoot)
     $contractHits = @($changedFiles | Where-Object { $_ -match $script:ContractSurfacePattern })
     if ($contractHits.Count -gt 0) {
-        Write-Host "[契约面] 改动命中接口/模型层 $($contractHits.Count) 个文件 — 按需模式看不到实现方（fake/消费方），自动升级全仓编译。" -ForegroundColor Yellow
+        Write-Host "[全仓] 改动命中契约面/资源生成输入 $($contractHits.Count) 个文件 — 自动升级全仓编译。" -ForegroundColor Yellow
         $contractHits | Select-Object -First 5 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkYellow }
         $Changed = $false
         $Domains = ""
@@ -166,52 +259,29 @@ if ($Changed) {
         exit 0
     }
     Write-Host "按需编译 $($projects.Count) 个项目:" -ForegroundColor Cyan
-    $failed = @()
-    foreach ($project in $projects) {
-        $code = Invoke-BuildTarget -Target $project -ExtraArgs @() -AnalyzerArgs $analyzerArgs
-        if ($code -ne 0) { $failed += $project }
-    }
-    if ($failed.Count -gt 0) {
-        Write-Host "失败项目: $($failed -join ', ')" -ForegroundColor Red
-        Pop-Location
-        exit 1
-    }
-    Write-Host "按需编译全部通过 ($($projects.Count) 个项目)" -ForegroundColor Green
+    $projects | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+    $code = Invoke-BuildProjects -Projects $projects -Name "changed"
     Pop-Location
-    exit 0
+    exit $code
 }
 
 # 完整全仓 — 默认覆盖 JoinCode.slnx + native_tui/native_gui（这两个域不在 JoinCode.slnx 内，
 # 遗漏会放过跨域契约漂移：TASK099 B7 实测 GoalEngine/INodeRegistry 成员变更只被 UI 域编译暴露）
 if ($Domains -eq "") {
-    $fullTargets = @(
-        # 工具节点(13 组 exe)以 Analyzer 形式引用 CliPermission.Analyzer,但它不在 JoinCode.slnx 里,
-        # 干净树上先编一遍,否则装配工具节点时 CS0006「找不到 CliPermission.Analyzer.dll」整组失败。
-        @{ Domain = "generators"; Target = "modules/generators/cli_permission_analyzer/CliPermission.Analyzer.csproj"; Extra = @() },
-        @{ Domain = "solution";   Target = "build/sln/JoinCode.slnx"; Extra = @("--no-restore") },
-        @{ Domain = "native_tui"; Target = "native_tui/native_tui.slnx"; Extra = @() },
-        @{ Domain = "native_gui"; Target = "native_gui/tests/native_gui.core.tests/NativeGui.Core.Tests.csproj"; Extra = @() },
-        @{ Domain = "native_gui"; Target = "native_gui/tests/native_gui.host.tests/NativeGui.Host.Tests.csproj"; Extra = @() }
-    )
-    $fullResults = @()
-    $fullFailed = @()
-    foreach ($t in $fullTargets) {
-        $code = Invoke-BuildTarget -Target $t.Target -ExtraArgs $t.Extra -AnalyzerArgs $analyzerArgs
-        $ok = $code -eq 0
-        $fullResults += [pscustomobject]@{ Domain = $t.Domain; Target = $t.Target; Ok = $ok }
-        if (-not $ok) { $fullFailed += $t.Target }
-    }
-    Write-Host ""
-    Write-Host "===== 编译结果 =====" -ForegroundColor Cyan
-    $fullResults | Format-Table Domain, Ok -AutoSize | Out-String | Write-Host
-    if ($fullFailed.Count -gt 0) {
-        Write-Host "失败 target: $($fullFailed -join ', ')" -ForegroundColor Red
-        Pop-Location
-        exit 1
-    }
-    Write-Host "全部通过" -ForegroundColor Green
+    $mainSolution = if ($Dev) { "build/sln/JoinCode.Dev.slnx" } else { "build/sln/JoinCode.slnx" }
+    $projects = @()
+    $projects += Get-ProjectsFromSolution -SolutionPath $mainSolution
+    $projects += Get-ProjectsFromSolution -SolutionPath "native_tui/native_tui.slnx"
+    # 工具节点(13 组 exe)以 Analyzer 形式引用 CliPermission.Analyzer，但它不在 JoinCode.slnx 里，
+    # 加入临时解决方案作为项目依赖，避免干净树 CS0006。
+    $projects += (Join-Path $repoRoot "modules/generators/cli_permission_analyzer/CliPermission.Analyzer.csproj")
+    # GUI 测试域不在 JoinCode.slnx 内。
+    $projects += (Join-Path $repoRoot "native_gui/tests/native_gui.core.tests/NativeGui.Core.Tests.csproj")
+    $projects += (Join-Path $repoRoot "native_gui/tests/native_gui.host.tests/NativeGui.Host.Tests.csproj")
+
+    $code = Invoke-BuildProjects -Projects $projects -Name "full"
     Pop-Location
-    exit 0
+    exit $code
 }
 
 # 按域编译模式
@@ -242,31 +312,26 @@ $csprojTargets = @(
 )
 
 $wanted = $Domains.Split(",") | ForEach-Object { $_.Trim() }
-$targets = @()
+$projects = @()
 foreach ($sln in $allSolutions) {
-    if ((Test-Path $sln) -and ($wanted -contains ($sln -split "/")[0])) {
-        $targets += @{ Domain = ($sln -split "/")[0]; Target = $sln }
+    # modules/<domain>/module.slnx 的域在第二段；native_tui/native_tui.slnx 在第一段。
+    $domain = if ($sln -like "modules/*") { ($sln -split "/")[1] } else { ($sln -split "/")[0] }
+    if ((Test-Path $sln) -and ($wanted -contains $domain)) {
+        $projects += Get-ProjectsFromSolution -SolutionPath $sln
     }
 }
-$targets += $csprojTargets | Where-Object { (Test-Path $_.Target) -and ($wanted -contains $_.Domain) }
-
-$results = @()
-$failed = @()
-foreach ($t in $targets) {
-    $code = Invoke-BuildTarget -Target $t.Target -ExtraArgs @() -AnalyzerArgs $analyzerArgs
-    $ok = $code -eq 0
-    $results += [pscustomobject]@{ Domain = $t.Domain; Target = $t.Target; Ok = $ok }
-    if (-not $ok) { $failed += $t.Target }
+foreach ($t in $csprojTargets) {
+    if ((Test-Path $t.Target) -and ($wanted -contains $t.Domain)) {
+        $projects += (Join-Path $repoRoot $t.Target)
+    }
 }
 
-Write-Host ""
-Write-Host "===== 编译结果 =====" -ForegroundColor Cyan
-$results | Format-Table Domain, Ok -AutoSize | Out-String | Write-Host
-if ($failed.Count -gt 0) {
-    Write-Host "失败 solution: $($failed -join ', ')" -ForegroundColor Red
+if ($projects.Count -eq 0) {
+    Write-Host "指定的域没有可编译项目: $Domains" -ForegroundColor Red
     Pop-Location
     exit 1
 }
-Write-Host "全部通过" -ForegroundColor Green
+
+$code = Invoke-BuildProjects -Projects $projects -Name ("domains-" + ($wanted -join "_"))
 Pop-Location
-exit 0
+exit $code

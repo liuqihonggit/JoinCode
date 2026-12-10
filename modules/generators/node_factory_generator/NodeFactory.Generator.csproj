@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ProjectType>generator</ProjectType>
+    <!-- RS2007：AnalyzerReleases 元数据滞后不影响功能；本仓既有生成器同样放行。 -->
+    <NoWarn>$(NoWarn);RS2007</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(MicrosoftCodeAnalysisVersion)" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 字符串字面量转义 — 与 McpToolDispatch.Generator 共用同一实现。 -->
+    <Compile Include="$(MSBuildThisFileDirectory)..\shared\GeneratorStringEscaper.cs" Link="shared\GeneratorStringEscaper.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+
+</Project>

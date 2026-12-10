@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   编译脚本 - 支持Fast/Full模式、组件独立编译、串行/并行、计时
 
@@ -91,10 +91,10 @@ $modeProps = if ($Mode -eq 'Fast') {
 }
 
 # ── 并行度 ──
-$parallelArg = if ($Serial) { '/m:1' } elseif ($MaxCpuCount -gt 0) { "/m:$MaxCpuCount" } else { '' }
+$parallelArg = if ($Serial) { '/m:1' } elseif ($MaxCpuCount -gt 0) { "/m:$MaxCpuCount" } else { '/m' }
 
 # ── 通用 MSBuild 参数 ──
-$commonBuildArgs = @('/nodeReuse:false')
+$commonBuildArgs = @()  # 保留 MSBuild 节点复用（增量编译关键）
 
 # ── 显示配置 ──
 Write-Host ''
@@ -110,17 +110,8 @@ Write-Host ''
 if ($CI) {
     Write-Host '=== Step 0: Skip (CI mode) ===' -ForegroundColor DarkGray
 } else {
-# 检测残留MSBuild进程数量
-$msbuildCount = (Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object {
-    $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).CommandLine
-    $cmd -and $cmd -match 'MSBuild\.dll'
-}).Count
-
-if ($KillAll -or ($msbuildCount -gt 5 -and -not $NoShutdown)) {
-    $action = if ($KillAll) { 'KillAll' } else { "Auto-cleanup ($msbuildCount processes detected)" }
-    Write-Host "=== Step 0: Kill processes [$action] ===" -ForegroundColor Yellow
-
-    # 杀 MSBuild Server 进程
+# 默认保留 MSBuild 节点复用（增量编译 9s vs 17s 的关键）；只有 -KillAll 才重置。
+if ($KillAll) {
     $msbuildProcs = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object {
         $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).CommandLine
         $cmd -and $cmd -match 'MSBuild\.dll'
@@ -132,29 +123,19 @@ if ($KillAll -or ($msbuildCount -gt 5 -and -not $NoShutdown)) {
         $msbuildProcs | Stop-Process -Force
     }
 
-    # KillAll 时同时杀 testhost/vstest 进程（避免 DLL 锁定）
-    if ($KillAll) {
-        $testProcs = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object {
-            $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).CommandLine
-            $cmd -and $cmd -match 'testhost|vstest'
-        }
-        if ($testProcs) {
-            $tCount = $testProcs.Count
-            $tMemMB = [math]::Round(($testProcs | Measure-Object -Property WorkingSet64 -Sum).Sum / 1MB)
-            Write-Host "  Killing $tCount testhost/vstest processes (${tMemMB}MB)" -ForegroundColor Yellow
-            $testProcs | Stop-Process -Force
-        }
+    $testProcs = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object {
+        $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).CommandLine
+        $cmd -and $cmd -match 'testhost|vstest'
     }
-
-    Start-Sleep -Milliseconds 500
-    if (-not $msbuildProcs -and -not $testProcs) {
-        Write-Host '  No processes found' -ForegroundColor DarkGray
+    if ($testProcs) {
+        $tCount = $testProcs.Count
+        $tMemMB = [math]::Round(($testProcs | Measure-Object -Property WorkingSet64 -Sum).Sum / 1MB)
+        Write-Host "  Killing $tCount testhost/vstest processes (${tMemMB}MB)" -ForegroundColor Yellow
+        $testProcs | Stop-Process -Force
     }
-} elseif (-not $NoShutdown) {
-    Write-Host '=== Step 0: Shutdown MSBuild Build Server ===' -ForegroundColor Cyan
-    dotnet build-server shutdown 2>&1 | Out-Null
+    Start-Sleep -Milliseconds 300
 } else {
-    Write-Host '=== Step 0: Skip MSBuild shutdown (NoShutdown) ===' -ForegroundColor DarkGray
+    Write-Host '=== Step 0: Skip (MSBuild node reuse on; -KillAll 才重置) ===' -ForegroundColor DarkGray
 }
 } # end CI else block
 
@@ -271,29 +252,37 @@ if ($Subsystem) {
 # ── Step 1: Build ──
 # Full 和 Fast 模式均先编译 components 再编译 JoinCode
 # components 是 JoinCode 的 NuGet 依赖，必须先编译
-Write-Host "=== Step 1a: Build Components ($Mode) ===" -ForegroundColor Cyan
+if ($compSlnx -eq $slnx) {
+    # 当前仓库没有独立的 Components.slnx，compSlnx 与 host slnx 相同；
+    # 此前这里会把同一份 226 项目解决方案编两遍，白白翻倍。合并为一次。
+    Write-Host "=== Step 1a: Skip (Components == Host solution) ===" -ForegroundColor DarkGray
+    $buildSw = [System.Diagnostics.Stopwatch]::StartNew()
+} else {
+    Write-Host "=== Step 1a: Build Components ($Mode) ===" -ForegroundColor Cyan
 
-$compBuildArgs = @('build', $compSlnx, '-c', $Configuration, '--nologo') + $commonBuildArgs
-if ($parallelArg) { $compBuildArgs += $parallelArg }
-$compBuildArgs += $modeProps
-if ($CI) { $compBuildArgs += '--no-restore'; $compBuildArgs += '/p:SkipLocalPack=true' }
+    $compBuildArgs = @('build', $compSlnx, '-c', $Configuration, '--nologo') + $commonBuildArgs
+    if ($parallelArg) { $compBuildArgs += $parallelArg }
+    $compBuildArgs += $modeProps
+    if ($CI) { $compBuildArgs += '--no-restore'; $compBuildArgs += '/p:SkipLocalPack=true' }
 
-$buildSw = [System.Diagnostics.Stopwatch]::StartNew()
-& dotnet @compBuildArgs
-$compExit = $LASTEXITCODE
+    $buildSw = [System.Diagnostics.Stopwatch]::StartNew()
+    & dotnet @compBuildArgs
+    $compExit = $LASTEXITCODE
 
-if ($compExit -ne 0) {
-    Write-Host "FAILED: components build ($($buildSw.Elapsed.ToString('mm\:ss')))" -ForegroundColor Red
-    exit 1
+    if ($compExit -ne 0) {
+        Write-Host "FAILED: components build ($($buildSw.Elapsed.ToString('mm\:ss')))" -ForegroundColor Red
+        exit 1
+    }
+    $buildSw.Stop()
+    Write-Host "Components OK: $($buildSw.Elapsed.ToString('mm\:ss\.ff'))" -ForegroundColor Green
 }
-$buildSw.Stop()
-Write-Host "Components OK: $($buildSw.Elapsed.ToString('mm\:ss\.ff'))" -ForegroundColor Green
 
 Write-Host "=== Step 1b: Build Host ($Mode) ===" -ForegroundColor Cyan
 
 $buildArgs = @('build', $slnx, '-c', $Configuration, '--nologo') + $commonBuildArgs
 if ($parallelArg) { $buildArgs += $parallelArg }
 $buildArgs += $modeProps
+if ($SkipTests) { $buildArgs += '/p:SkipJccHostSync=true' }
 if ($CI) { $buildArgs += '--no-restore'; $buildArgs += '/p:SkipLocalPack=true' }
 
 $buildSw2 = [System.Diagnostics.Stopwatch]::StartNew()

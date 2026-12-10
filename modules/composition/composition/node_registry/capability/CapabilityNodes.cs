@@ -33,18 +33,8 @@ public static class CapabilityNodes {
     public const string CodeIndex = "code-index";
 
     /// <summary>全部能力节点 ID（声明顺序无关，仅用于诊断与遍历）。</summary>
+    /// <remarks>节点实例由 <c>resources/composition/services/composition.yaml</c> 声明（ADR 0180），不在此手写。</remarks>
     public static IReadOnlyList<string> AllNodeIds { get; } = [Todo, Task, Cron, Goal, Memdir, Dream, CodeIndex];
-
-    /// <summary>全部能力节点实例。</summary>
-    public static IReadOnlyList<ICapabilityNode> All { get; } = [
-        new TodoCapabilityNode(),
-        new TaskCapabilityNode(),
-        new CronCapabilityNode(),
-        new GoalCapabilityNode(),
-        new MemdirCapabilityNode(),
-        new DreamCapabilityNode(),
-        new CodeIndexCapabilityNode()
-    ];
 
     /// <summary>
     /// 判断某能力在当前 profile 是否启用（语义见 <see cref="ConsumerDeclaration"/>）。

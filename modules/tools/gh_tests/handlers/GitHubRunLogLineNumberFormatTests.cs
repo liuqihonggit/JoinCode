@@ -17,9 +17,11 @@ public sealed class GitHubRunLogLineNumberFormatTests {
         var runner = new GitHubRunLogFilterRunner(api, true);
 
         var result = await runner.StreamAndFilterAsync(
-            "owner", "repo", "123", "123", failedOnly: false,
-            "test", markers: null, filterLevel: null,
-            maxLines: 10, CancellationToken.None);
+            new RunLogStreamRequest(
+                new RunLogTarget("owner", "repo", "123", "123", false),
+                new RunLogFilterSpec("test", null, null),
+                new RunLogPageSpec(10)),
+            CancellationToken.None);
 
         result.IsError.Should().BeFalse();
         var text = result.GetFirstText()!;
@@ -36,9 +38,11 @@ public sealed class GitHubRunLogLineNumberFormatTests {
         var runner = new GitHubRunLogFilterRunner(api, false);
 
         var result = await runner.StreamAndFilterAsync(
-            "owner", "repo", "123", "123", failedOnly: false,
-            "test", markers: null, filterLevel: null,
-            maxLines: 10, CancellationToken.None);
+            new RunLogStreamRequest(
+                new RunLogTarget("owner", "repo", "123", "123", false),
+                new RunLogFilterSpec("test", null, null),
+                new RunLogPageSpec(10)),
+            CancellationToken.None);
 
         result.IsError.Should().BeFalse();
         var text = result.GetFirstText()!;
@@ -55,9 +59,11 @@ public sealed class GitHubRunLogLineNumberFormatTests {
         var runner = new GitHubRunLogFilterRunner(api, true);
 
         var result = await runner.StreamAndFilterAsync(
-            "owner", "repo", "123", "123", failedOnly: false,
-            "test", markers: null, filterLevel: null,
-            maxLines: 10, CancellationToken.None);
+            new RunLogStreamRequest(
+                new RunLogTarget("owner", "repo", "123", "123", false),
+                new RunLogFilterSpec("test", null, null),
+                new RunLogPageSpec(10)),
+            CancellationToken.None);
 
         result.IsError.Should().BeFalse();
         var text = result.GetFirstText()!;

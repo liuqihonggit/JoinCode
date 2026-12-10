@@ -19,10 +19,11 @@ public sealed class GitHubRunLogParallelTest {
         var runner = new GitHubRunLogFilterRunner(fake, true);
 
         var result = await runner.StreamAndFilterAsync(
-            owner: "foo", repo: "bar", runId: "999",
-            jobId: "123,456", failedOnly: false,
-            scope: "test", markers: null, filterLevel: null,
-            maxLines: 100, ct: default);
+            new RunLogStreamRequest(
+                new RunLogTarget("foo", "bar", "999", "123,456", false),
+                new RunLogFilterSpec("test", null, null),
+                new RunLogPageSpec(100)),
+            default);
 
         result.IsError.Should().BeFalse("逗号分隔 job_id 应成功解析");
         var text = result.Content.FirstOrDefault(c => c.Text is not null)?.Text ?? "";

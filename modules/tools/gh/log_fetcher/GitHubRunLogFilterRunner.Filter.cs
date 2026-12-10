@@ -182,11 +182,10 @@ internal sealed partial class GitHubRunLogFilterRunner {
     /// 流式拉取 + 过滤 + 分页跳过 — 全部日志源走 LSM 缓存,wantRefresh=true 跳过缓存读
     /// <para>日志源: failedOnly=true → 失败 job 日志; jobId 有值 → 单 job 日志; 否则 → 整个 run 日志</para>
     /// </summary>
-    public async Task<ToolResult> StreamAndFilterAsync(
-        string owner, string repo, string runId, string? jobId, bool failedOnly,
-        string scope, FrozenSet<string>? markers, GitHubLogFilter? filterLevel,
-        int maxLines, CancellationToken ct, string? hint = null, int skipLines = 0, bool wantRefresh = false,
-        bool forceSmartStart = false, int? contextOverride = null) {
+    public async Task<ToolResult> StreamAndFilterAsync(RunLogStreamRequest request, CancellationToken ct) {
+        var (owner, repo, runId, jobId, failedOnly) = request.Target;
+        var (scope, markers, filterLevel) = request.Filter;
+        var (maxLines, hint, skipLines, wantRefresh, forceSmartStart, contextOverride) = request.Page;
         var matched = new List<string>(maxLines);
         var skipped = 0;
         var lineNumber = 0;

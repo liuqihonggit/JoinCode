@@ -2,43 +2,36 @@ namespace JoinCode.CodeIndex.Ast;
 
 public sealed partial class CSharpSymbolExtractor {
     /// <summary>联合主遍历 — 单次 AST 遍历同时收集调用边、依赖边、类型引用（合并 CollectCalls + CollectDependencies + CollectTypeReferences）</summary>
-    private static void CollectCallsAndDeps(
-        Node node, string filePath,
-        HashSet<string> classNameSet, HashSet<string> interfaceNameSet,
-        Dictionary<string, string> variableTypeMap, List<MethodLookupEntry> methodLookup,
-        SymbolIndex symbols, Dictionary<string, string> extensionMethodMap,
-        List<CallEdge> calls,
-        string fileFqn, List<DependencyEdge> deps, HashSet<string> interfaceNames,
-        Dictionary<string, string> typeFqnMap,
-        string? currentTypeFqn, Dictionary<string, HashSet<string>> typeUsageMap) {
+    private static void CollectCallsAndDeps(Node node, CSharpCollectContext context, string? currentTypeFqn) {
         if (node.IsError) return;
 
         var nodeType = node.Type;
+        var symbolsCtx = context.Symbols;
+        var indexes = context.Indexes;
+        var outputs = context.Outputs;
 
-        CSharpCallExtractor.ProcessCallNode(node, nodeType, filePath, classNameSet, interfaceNameSet, variableTypeMap,
-            methodLookup, symbols, extensionMethodMap, calls);
-        CSharpDependencyExtractor.ProcessDepNode(node, nodeType, fileFqn, filePath, deps, interfaceNames, typeFqnMap);
+        CSharpCallExtractor.ProcessCallNode(node, nodeType, symbolsCtx.FilePath, symbolsCtx.ClassNameSet, symbolsCtx.InterfaceNameSet, indexes.VariableTypeMap,
+            indexes.MethodLookup, indexes.Symbols, indexes.ExtensionMethodMap, outputs.Calls);
+        CSharpDependencyExtractor.ProcessDepNode(node, nodeType, symbolsCtx.FileFqn, symbolsCtx.FilePath, outputs.Deps, symbolsCtx.InterfaceNames, indexes.TypeFqnMap);
 
         if (currentTypeFqn is not null) {
-            if (!typeUsageMap.TryGetValue(currentTypeFqn, out var usedTypes)) {
+            if (!outputs.TypeUsageMap.TryGetValue(currentTypeFqn, out var usedTypes)) {
                 usedTypes = new HashSet<string>(StringComparer.Ordinal);
-                typeUsageMap[currentTypeFqn] = usedTypes;
+                outputs.TypeUsageMap[currentTypeFqn] = usedTypes;
             }
             CSharpDependencyExtractor.ProcessTypeReferenceNode(node, nodeType, usedTypes);
         }
 
         var newTypeFqn = currentTypeFqn;
         if (CSharpDependencyExtractor.TypeDeclNodeTypes.Contains(nodeType)) {
-            newTypeFqn = CSharpDependencyExtractor.TryGetTypeDeclSourceFqn(node, typeFqnMap);
+            newTypeFqn = CSharpDependencyExtractor.TryGetTypeDeclSourceFqn(node, indexes.TypeFqnMap);
         }
 
         var children = node.NamedChildren;
         var childCount = children.Count;
         for (var ci = 0; ci < childCount; ci++) {
             var child = children[ci];
-            CollectCallsAndDeps(child, filePath, classNameSet, interfaceNameSet, variableTypeMap,
-                methodLookup, symbols, extensionMethodMap, calls, fileFqn, deps, interfaceNames, typeFqnMap,
-                newTypeFqn, typeUsageMap);
+            CollectCallsAndDeps(child, context, newTypeFqn);
         }
     }
 

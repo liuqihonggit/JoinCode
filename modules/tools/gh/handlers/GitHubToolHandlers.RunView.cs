@@ -172,9 +172,11 @@ public partial class GitHubToolHandlers {
                 if (index >= failedJobs.Count) return;
                 var job = failedJobs[index];
                 var jobResult = await StreamAndFilterAsync(
-                    repo.Owner, repo.Repo, runId, job.Id.ToString(),
-                    false, $"失败步骤({job.Name})", markers, filterLevel,
-                    perJobMaxLines, repo.Ct, null, skip, wantRefresh, forceSmartStart: true, contextOverride: contextOverride).ConfigureAwait(false);
+                    new RunLogStreamRequest(
+                        new RunLogTarget(repo.Owner, repo.Repo, runId, job.Id.ToString(), false),
+                        new RunLogFilterSpec($"失败步骤({job.Name})", markers, filterLevel),
+                        new RunLogPageSpec(perJobMaxLines, SkipLines: skip, WantRefresh: wantRefresh, ForceSmartStart: true, ContextOverride: contextOverride)),
+                    repo.Ct).ConfigureAwait(false);
                 jobResults[index] = (job, jobResult.Content.FirstOrDefault(c => !string.IsNullOrEmpty(c.Text))?.Text ?? "");
             }
         }
@@ -201,7 +203,12 @@ public partial class GitHubToolHandlers {
     /// <summary>log=true 模式 — REST API 日志流 + 过滤/分页</summary>
     private async Task<ToolResult?> LogModeAsync(GhRepoCtx repo, GhRunTarget target, GhLogOpts opts, string? job_id, int maxLines, int skip, bool wantRefresh, GitHubLogFilter filterLevel, FrozenSet<string>? markers) {
         if (opts.Log != true) return null;
-        return await StreamAndFilterAsync(repo.Owner, repo.Repo, target.RunId, job_id, false, "日志", markers, filterLevel, maxLines, repo.Ct, GitHubRunLogHints.LogHint, skip, wantRefresh, contextOverride: opts.Context).ConfigureAwait(false);
+        return await StreamAndFilterAsync(
+            new RunLogStreamRequest(
+                new RunLogTarget(repo.Owner, repo.Repo, target.RunId, job_id, false),
+                new RunLogFilterSpec("日志", markers, filterLevel),
+                new RunLogPageSpec(maxLines, GitHubRunLogHints.LogHint, skip, wantRefresh, false, opts.Context)),
+            repo.Ct).ConfigureAwait(false);
     }
 
     /// <summary>log=false 详情模式 — 获取 run 详情,根据 verbosity 选择输出格式</summary>
@@ -612,12 +619,8 @@ public partial class GitHubToolHandlers {
     /// 流式拉取 + 过滤 + 分页跳过 — 全部日志源走 LSM 缓存,wantRefresh=true 跳过缓存读
     /// <para>日志源: failedOnly=true → 失败 job 日志; jobId 有值 → 单 job 日志; 否则 → 整个 run 日志</para>
     /// </summary>
-    private Task<ToolResult> StreamAndFilterAsync(
-        string owner, string repo, string runId, string? jobId, bool failedOnly,
-        string scope, FrozenSet<string>? markers, GitHubLogFilter? filterLevel,
-        int maxLines, CancellationToken ct, string? hint = null, int skipLines = 0, bool wantRefresh = false,
-        bool forceSmartStart = false, int? contextOverride = null)
-        => LogFilterRunner.StreamAndFilterAsync(owner, repo, runId, jobId, failedOnly, scope, markers, filterLevel, maxLines, ct, hint, skipLines, wantRefresh, forceSmartStart, contextOverride);
+    private Task<ToolResult> StreamAndFilterAsync(RunLogStreamRequest request, CancellationToken ct)
+        => LogFilterRunner.StreamAndFilterAsync(request, ct);
 
     /// <summary>
     /// 统一日志流入口 — 委托给 LogFilterRunner.GetLogStreamAsync(架构统一: 先入库 LSM 缓存再 yield)

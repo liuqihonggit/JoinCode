@@ -156,9 +156,12 @@ public sealed partial class CSharpSymbolExtractor : ILanguagePlugin, IDisposable
             var typeUsageMap = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
             // 联合主遍历：同时收集 calls、deps、类型引用
-            CollectCallsAndDeps(tree.RootNode, filePath, structures.ClassNameSet, structures.InterfaceNameSet, variableTypeMap,
-                structures.MethodLookup, structures.SymbolIndex, structures.ExtensionMethodMap, calls, fileFqn, deps, interfaceNames, structures.TypeFqnMap,
-                null, typeUsageMap);
+            var collectContext = new CSharpCollectContext(
+                new CSharpCollectSymbols(filePath, fileFqn, structures.ClassNameSet, structures.InterfaceNameSet, interfaceNames),
+                new CSharpCollectIndexes(variableTypeMap, structures.MethodLookup, structures.SymbolIndex, structures.ExtensionMethodMap, structures.TypeFqnMap),
+                new CSharpCollectOutputs(calls, deps, typeUsageMap));
+
+            CollectCallsAndDeps(tree.RootNode, collectContext, null);
 
             // 从累积的类型引用创建 DependencyEdge
             foreach (var (sourceFqn, usedTypes) in typeUsageMap) {

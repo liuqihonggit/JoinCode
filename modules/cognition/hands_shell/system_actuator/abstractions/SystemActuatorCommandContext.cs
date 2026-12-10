@@ -90,32 +90,13 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <summary>
     /// 异步启动一个命令上下文 — 构建命令、注入环境变量、启动进程并开始输出收集
     /// </summary>
-    /// <param name="command">要执行的命令字符串</param>
-    /// <param name="workingDirectory">工作目录</param>
-    /// <param name="fs">文件系统抽象</param>
-    /// <param name="actuator">系统执行器实例</param>
-    /// <param name="timeoutMs">超时毫秒数（null 或 ≤0 表示不超时）</param>
-    /// <param name="shouldAutoBackground">是否允许超时自动后台化</param>
-    /// <param name="useSandbox">是否使用沙箱</param>
-    /// <param name="sandboxTmpDir">沙箱临时目录路径</param>
-    /// <param name="logger">日志记录器</param>
-    /// <param name="toolMap">session 级别工具生命周期 map（ADR 0152，null 不注册）</param>
-    /// <param name="agentId">启动此工具的子代理 ID（ADR 0152）</param>
-    /// <param name="clock">活跃时钟 — 超时预算按活跃时长消耗，睡眠/挂起不计（ADR 0177）</param>
+    /// <param name="request">启动请求 — 目标（命令/目录/fs/执行器）、执行控制（超时/后台化/沙箱）、运行时依赖（日志/map/代理/时钟）三组。</param>
     /// <returns>已启动的命令上下文</returns>
-    public static async Task<SystemActuatorCommandContext> StartAsync(
-        string command,
-        string workingDirectory,
-        IFileSystem fs,
-        ISystemActuator actuator,
-        int? timeoutMs = null,
-        bool shouldAutoBackground = true,
-        bool useSandbox = false,
-        string? sandboxTmpDir = null,
-        ILogger? logger = null,
-        SessionToolMap? toolMap = null,
-        string? agentId = null,
-        IActiveRuntimeClock? clock = null) {
+    public static async Task<SystemActuatorCommandContext> StartAsync(SystemActuatorStartRequest request) {
+        ArgumentNullException.ThrowIfNull(request);
+        var (command, workingDirectory, fs, actuator) = request.Target;
+        var (timeoutMs, shouldAutoBackground, useSandbox, sandboxTmpDir) = request.Control;
+        var (logger, toolMap, agentId, clock) = request.Deps;
         var sessionId = global::Core.Utils.SessionIdFactory.DefaultSessionId;
         var options = new SystemActuatorExecOptions {
             SessionId = sessionId,

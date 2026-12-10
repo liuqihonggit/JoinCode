@@ -42,8 +42,18 @@ internal static class GhHost {
         var processService = IO.ProcessService.ProcessServiceFactory.Create();
         var git = new IO.ProcessService.GitCommandRunner(processService);
         var kvDir = System.IO.Path.Combine(JoinCode.Abstractions.Configuration.AppData.AppDataConstants.Paths.GhCacheDirectory, "kvstore");
-        System.IO.Directory.CreateDirectory(kvDir);
-        s_kvStore = new JoinCode.Persistence.KvStore.PithosKvStore(kvDir);
+        try {
+            System.IO.Directory.CreateDirectory(kvDir);
+            s_kvStore = new JoinCode.Persistence.KvStore.PithosKvStore(kvDir);
+        } catch (Exception ex) {
+            // 缓存不可用（用户目录只读/沙箱写保护/磁盘满等）时降级为无缓存运行：
+            // gh 主功能不依赖缓存，不能因缓存初始化失败让 GhDispatcher 静态构造整体崩溃。
+            s_kvStore = null;
+            if (GhDebugLogger.IsEnabled)
+                Console.Error.WriteLine(
+                    "[gh] 缓存目录不可用，已降级为无缓存运行: "
+                    + $"{kvDir} | {ex.GetType().Name}: {ex.Message}");
+        }
         if (!s_exitHookRegistered) {
             s_exitHookRegistered = true;
             // 兜底: 异常路径可能没走到 GhSubCommand 的 finally,ProcessExit 再补一次

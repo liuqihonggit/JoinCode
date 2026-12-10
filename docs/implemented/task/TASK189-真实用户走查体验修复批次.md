@@ -40,6 +40,8 @@
 | 20 | `/version` 运行时行重复括号：`.NET 10.0.9 (.NET 10.0.9)` | P3 观感 | `FrameworkDescription` 已含版本仍再拼一次 —— 续批已修 |
 | 21 | `/bridge status` 末行只显示「○ 未知」：Idle 枚举未渲染且整行无标签 | P2 状态误导 | `BridgeStatusIndicator` 缺 Idle 分支落到 default；调用处未加字段名 —— 续批已修（状态: ○ 空闲） |
 | 22 | `/status` `/doctor` `/model info` `/oauth-refresh` 的 Provider / Endpoint / API Key 标签中英混排；`/vim` 描述含「toggle」、`/profile` 描述含「Profile」 | P3 观感 | 技术名词未收口 —— 续批已修（供应商/端点/API 密钥/配置档） |
+| 23 | `/status` 最后活动括号里显示英文 role：`18:25:47 (assistant)` | P3 观感 | role 原样透传 —— 续批已修（用户/AI/工具/系统） |
+| 24 | `/config list` 的 `effortLevel` 候选只列 `[low/medium/high/xhigh]`，而 `/effort` 实际使用并持久化 `max`，`auto/unset` 也可用 | P3 文档误导 | 候选值与 EffortLevel 规范值/别名未对齐 —— 续批已修 |
 
 ## 3. 修复映射
 
@@ -67,6 +69,8 @@
 | 20 | `VersionCommand` 仅当 `FrameworkDescription` 不含版本号时才补括号 | 重复信息不重复渲染 |
 | 21 | `BridgeStatusIndicator` 补 Idle → 「○ 空闲」；`BridgeCommand` 输出加「状态: 」标签 | 枚举全集渲染，字段自描述 |
 | 22 | `/status /doctor /model /oauth-refresh` 统一为供应商/端点/API 密钥；`/vim` 无参描述改「切换」；`/profile` 改「运行时配置档」；同步生成 help.txt 与参考页 | 标签口径统一 |
+| 23 | `StatusCommand` 最后活动按 role 映射中文名 | 用户可见角色不露内部枚举 |
+| 24 | `ConfigKeyRegistry` effortLevel Options 收敛为 `low/medium/high/max/xhigh/auto/unset`（规范值 + 别名） | 候选与 /effort 实际接受值一致 |
 
 ## 4. 验收表（四列）
 
@@ -93,6 +97,7 @@
 | 帮助对齐/过滤语义 | /help /env | ✅ | bridge `/help`：`/compact [自定义摘要指令]` 与 `/session [list|resume|delete] [id]` 两列描述起始对齐；`/env JCC` 仅 6 个 JCC_* 变量（修复前含 PATH）；HelpCommandTest 6/6、EnvCommandTests 15/15 |
 | 帮助别名派发 | 裸 `?` 输入（bridge/CLI/TUI 三宿主） | ✅ | bridge `?`：返回 `/help` 分类列表（修复前 mock AI 回复需求澄清）；`/version`：`运行时: .NET 10.0.9`（无重复括号）；SlashCommandInputTests 8 项、VersionCommandTest 通过 |
 | 桥状态与标签口径 | /bridge status /status /doctor /model /oauth-refresh | ✅ | bridge：`状态: ○ 空闲`（修复前「○ 未知」）；`/status`：`供应商: openai`；`/doctor`：供应商/端点/API 密钥三行；`/help`：`/vim …（无参数时切换）`、`/profile …运行时配置档`；受影响测试组 40 项通过 |
+| 最后活动与配置候选 | /status /config list | ✅ | 真机一轮对话后 `/status`：`最后活动: 18:25:47 (AI)`（修复前 `(assistant)`）；`/config list`：`effortLevel - [low/medium/high/max/xhigh/auto/unset]`（修复前缺 max/auto/unset） |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
 
 ## 5. 未验证路径 / 残余风险
@@ -125,3 +130,4 @@
 - `242fcf56a` refactor: /help 按显示宽度对齐且 /env 仅按名称过滤
 - `dcd0287aa` fix: 裸问号帮助别名在三宿主可用且版本运行时去重
 - `6b930c55f` fix: 桥状态不再显示未知且供应商/端点/密钥标签中文化
+- `c05116c7c` fix: 状态最后活动角色中文化且推理力度配置候选对齐

@@ -418,3 +418,19 @@
 
 > GlobalBuildQueue 拆分时发现 split_types.py 正则遗漏 public delegate，已补回 GlobalBuildExecutor.cs 并增强工具支持 delegate。
 > 8 受影响项目 + 主 JoinCode 全部 0 警告 0 错误；测试合计 1539 全通过；真机 jcc/rg 正常。
+
+### 批次二十五执行记录（2026-12-09，5 项：1 长类型提取 + 4 多类型拆分）
+
+| 类型 | 行数变化 | 提取类 | 验收 |
+|---|---|---|---|
+| FileEditor | 707→297 | FileEditTextOps（20 个纯文本/行编辑工具方法） | Infra.IO 338 通过 |
+
+| 文件（类型数） | 目录文件数 | 验收 |
+|---|---|---|
+| SearchToolHandlers.cs（8） | 25→32 | Hands.Core 0 错误 |
+| ResiliencePolicy.cs（8） | 8→15 | Infrastructure.Resilience 0 错误 |
+| SessionRunner.cs（8） | 7→14 | Bridge 0 错误 / 639 通过 |
+| UsdBudgetManager.cs（8） | 1→8 | Brain.Query 0 错误 |
+
+> FileEditor 提取时同步迁移弯引号常量与 DesanitizationMap 字段，并为 test/ 直接调用的 10 个方法补单行委派（先扫全仓 test/）。
+> Infra/Resilience/Hands.Core/Bridge/Brain.Query/JoinCode 全部 0 错误；Infra.IO 338 + Bridge 639 通过；真机 jcc 正常。

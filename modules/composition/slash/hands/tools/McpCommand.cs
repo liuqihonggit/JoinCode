@@ -355,7 +355,7 @@ public sealed class McpCommand : ChatCommandBase {
                 await AppendConnectedClientAsync(connectedContent, clientId, client, ct).ConfigureAwait(false);
             }
         } else if (!hasConfiguredServers) {
-            connectedContent.AppendLine("  当前无已配置或已连接的 MCP 服务器");
+            connectedContent.AppendLine("  当前无已连接的 MCP 服务器");
         }
 
         var localCount = await mcpRegistry.GetLocalToolCountAsync(ct).ConfigureAwait(false);

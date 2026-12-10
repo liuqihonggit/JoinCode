@@ -138,7 +138,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
             {
                 Role = AgentRole.Coordinator,
                 WhenToUse = "General tasks with full toolset",
-                Description = "Coordinator agent — manages Goal lifecycle, full toolset",
+                Description = "协调代理 — 管理 Goal 生命周期与完整工具集",
                 Tools = [],
                 DisallowedTools = subAgentDisallowedTools
             },
@@ -147,7 +147,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Code,
                 WhenToUse = "Code reading, writing, editing and refactoring",
-                Description = "Code agent focused on code reading, writing and editing",
+                Description = "代码代理 — 专注代码阅读、编写与编辑",
                 Tools = [FileToolNameEnumConstants.FileRead, FileToolNameEnumConstants.FileWrite, FileToolNameEnumConstants.FileEdit, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, ShellToolNameEnumConstants.Bash, SearchToolNameEnumConstants.SearchCodebase],
                 DisallowedTools = subAgentDisallowedTools
             },
@@ -156,7 +156,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Search,
                 WhenToUse = "Code search, navigation and exploration",
-                Description = "Search agent focused on code search and navigation",
+                Description = "搜索代理 — 专注代码搜索与导航",
                 Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
                 DisallowedTools = [FileToolNameEnumConstants.FileWrite, FileToolNameEnumConstants.FileEdit, ShellToolNameEnumConstants.Bash]
             },
@@ -165,7 +165,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Explore,
                 WhenToUse = "Quick codebase exploration agent for file pattern search, keyword search, and codebase Q&A. Supports thoroughness levels: quick/medium/very thorough",
-                Description = "Explore agent — strictly read-only, for searching and understanding code",
+                Description = "探索代理 — 严格只读，用于搜索与理解代码",
                 Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
                 DisallowedTools = readOnlyDisallowedTools,
                 IsBackground = false,
@@ -177,7 +177,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Plan,
                 WhenToUse = "Software architect agent that designs implementation plans, returns step-by-step plans, key files, and architectural trade-offs",
-                Description = "Plan agent — strictly read-only, for designing implementation plans",
+                Description = "计划代理 — 严格只读，用于设计实现方案",
                 Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
                 DisallowedTools = readOnlyDisallowedTools,
                 IsBackground = false,
@@ -189,7 +189,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Doctor,
                 WhenToUse = "自举复盘与修复 — 分析链路日志，发现缺陷，生成修复 patch",
-                Description = "Doctor agent — 自举修复，后台运行，Cron 调度每12h复盘",
+                Description = "Doctor 代理 — 自举修复，后台运行，Cron 调度每12h复盘",
                 Tools = [FileToolNameEnumConstants.FileRead, FileToolNameEnumConstants.FileEdit, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, ShellToolNameEnumConstants.Bash],
                 DisallowedTools = [AgentToolNameEnumConstants.Agent],
                 IsBackground = true,
@@ -200,7 +200,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Verification,
                 WhenToUse = "Verify code correctness, quality and security",
-                Description = "Verification agent — checks code for errors, vulnerabilities and best practice violations",
+                Description = "验证代理 — 检查代码错误、安全漏洞与最佳实践偏差",
                 Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
                 DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite]
             },
@@ -209,7 +209,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.JoinCodeGuide,
                 WhenToUse = $"Guide users on how to use {BrandConstants.ProductName} features and best practices",
-                Description = $"{BrandConstants.ProductName} Guide agent — helps users understand and use {BrandConstants.ProductName}",
+                Description = $"{BrandConstants.ProductName} 指南代理 — 帮助用户了解与使用 {BrandConstants.ProductName}",
                 Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
                 DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash]
             },
@@ -218,7 +218,7 @@ public sealed partial class AgentDefinitionProvider : ServiceEntity, JoinCode.Ab
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.ContextCompression,
                 WhenToUse = "Intelligently compress and manage conversation context to optimize Token usage",
-                Description = "Context Compression agent — compresses context while preserving key information",
+                Description = "上下文压缩代理 — 压缩上下文并保留关键信息",
                 Tools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep],
                 DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash]
             }

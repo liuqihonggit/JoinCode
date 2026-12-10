@@ -98,7 +98,7 @@ public sealed class StatusCommand : ChatCommandBase {
         var mcpStatus = hasMcpTools ? $"{TerminalColors.Muted}已注册{AnsiStyleEnumConstants.Reset}" : $"{TerminalColors.Muted}未连接{AnsiStyleEnumConstants.Reset}";
 
         var panel = new TabPanel(
-            ["概览", "Token用量"],
+            ["概览", "Token 用量"],
             tabIndex => tabIndex switch {
                 0 => RenderOverview(new RenderOverviewContext(version, cwd, context.SessionId, context.SessionStartedAt, duration, providerName, currentModel, isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
                 1 => RenderTokenUsage(tokenInfo),
@@ -133,7 +133,7 @@ public sealed class StatusCommand : ChatCommandBase {
     }
 
     private static string RenderTokenUsage(string tokenInfo) {
-        // 标签页名（Token用量）由 TabPanel 统一渲染，内容不再重复标题
+        // 标签页名（Token 用量）由 TabPanel 统一渲染，内容不再重复标题
         return tokenInfo;
     }
 

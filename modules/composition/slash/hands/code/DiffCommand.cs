@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /diff 命令 - 交互式 diff 浏览器 — 对齐 TS DiffDialog
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Diff, Description = "View uncommitted changes and per-turn diffs", Usage = "/diff [files|cached]", Category = ChatCommandCategory.Code, ArgumentHint = "[files|cached]", ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Diff, Description = "查看未提交变更与逐轮差异", Usage = "/diff [files|cached]", Category = ChatCommandCategory.Code, ArgumentHint = "[files|cached]", ExposeToMcp = true)]
 [ChatCommandArg("scope", Type = "string", Description = "差异范围", Enum = [DiffModeEnumConstants.Files, DiffModeEnumConstants.Cached])]
 public sealed class DiffCommand : ChatCommandBase {
     /// <summary>
@@ -196,12 +196,12 @@ public sealed class DiffCommand : ChatCommandBase {
     }
 
     private static async Task ShowStagedDiffAsync(CancellationToken cancellationToken, IFileSystem fs, IGitCommandRunner gitRunner) {
-        TerminalHelper.WriteLine("=== Staged Changes ===\n");
+        TerminalHelper.WriteLine("=== 已暂存变更 ===\n");
 
         var result = await RunGitCommandAsync($"{GitSubCommand.Diff.ToValue()} --cached", cancellationToken, fs, gitRunner).ConfigureAwait(false);
 
         if (string.IsNullOrWhiteSpace(result)) {
-            TerminalHelper.WriteLine("No staged changes");
+            TerminalHelper.WriteLine("无已暂存变更");
         } else {
             var diffLines = DiffParser.Parse(result);
             var renderer = new DiffViewRenderer();
@@ -210,14 +210,14 @@ public sealed class DiffCommand : ChatCommandBase {
     }
 
     private static async Task ShowChangedFilesAsync(CancellationToken cancellationToken, IFileSystem fs, IGitCommandRunner gitRunner) {
-        TerminalHelper.WriteLine("=== Changed Files ===\n");
+        TerminalHelper.WriteLine("=== 变更文件 ===\n");
 
         Diag.WriteLifecycle("[DIAG-DIFF] git diff --name-only start");
         var modified = await RunGitCommandAsync("diff --name-only", cancellationToken, fs, gitRunner).ConfigureAwait(false);
         Diag.WriteLifecycle($"[DIAG-DIFF] git diff --name-only end, len={modified.Length}");
 
         if (!string.IsNullOrWhiteSpace(modified)) {
-            TerminalHelper.WriteLine("[Modified but not staged]");
+            TerminalHelper.WriteLine("[未暂存修改]");
             foreach (var file in modified.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}  M {file}{AnsiStyleEnumConstants.Reset}");
             }
@@ -228,7 +228,7 @@ public sealed class DiffCommand : ChatCommandBase {
         Diag.WriteLifecycle($"[DIAG-DIFF] git diff --cached --name-only end, len={staged.Length}");
 
         if (!string.IsNullOrWhiteSpace(staged)) {
-            TerminalHelper.WriteLine("\n[Staged]");
+            TerminalHelper.WriteLine("\n[已暂存]");
             foreach (var file in staged.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
                 TerminalHelper.WriteLine($"{TerminalColors.Success}  A {file}{AnsiStyleEnumConstants.Reset}");
             }
@@ -239,14 +239,14 @@ public sealed class DiffCommand : ChatCommandBase {
         Diag.WriteLifecycle($"[DIAG-DIFF] git ls-files --others --exclude-standard end, len={untracked.Length}");
 
         if (!string.IsNullOrWhiteSpace(untracked)) {
-            TerminalHelper.WriteLine("\n[Untracked]");
+            TerminalHelper.WriteLine("\n[未跟踪]");
             foreach (var file in untracked.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}  ? {file}{AnsiStyleEnumConstants.Reset}");
             }
         }
 
         if (string.IsNullOrWhiteSpace(modified) && string.IsNullOrWhiteSpace(staged) && string.IsNullOrWhiteSpace(untracked)) {
-            TerminalHelper.WriteLine("Working tree is clean");
+            TerminalHelper.WriteLine("工作区干净");
         }
     }
 

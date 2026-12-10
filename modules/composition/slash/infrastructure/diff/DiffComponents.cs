@@ -178,10 +178,11 @@ public sealed class DiffDialogRenderer {
     /// <returns>渲染后的文本</returns>
     public string Render(DiffDialogState state) {
         var sb = new StringBuilder();
-        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}Diff{AnsiStyleEnumConstants.Reset} ({state.ViewMode})");
+        var viewModeText = state.ViewMode == DiffViewMode.Detail ? "详情" : "列表";
+        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}差异{AnsiStyleEnumConstants.Reset}（{viewModeText}）");
 
         if (state.DiffData.Stats is not null) {
-            sb.AppendLine($"  Files: {state.DiffData.Stats.FilesCount}, +{state.DiffData.Stats.LinesAdded}/-{state.DiffData.Stats.LinesRemoved}");
+            sb.AppendLine($"  变更文件: {state.DiffData.Stats.FilesCount}, +{state.DiffData.Stats.LinesAdded}/-{state.DiffData.Stats.LinesRemoved}");
         }
 
         if (state.ViewMode == DiffViewMode.List && state.DiffData.Files.Count > 0) {
@@ -208,7 +209,7 @@ public sealed class DiffFileListRenderer {
     /// <returns>渲染后的文本</returns>
     public string Render(DiffData data) {
         var sb = new StringBuilder();
-        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}Changed Files{AnsiStyleEnumConstants.Reset}");
+        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}变更文件{AnsiStyleEnumConstants.Reset}");
         foreach (var file in data.Files) {
             sb.AppendLine($"  {TerminalColors.Success}+{file.LinesAdded}{AnsiStyleEnumConstants.Reset} {TerminalColors.Error}-{file.LinesRemoved}{AnsiStyleEnumConstants.Reset} {file.Path}");
         }

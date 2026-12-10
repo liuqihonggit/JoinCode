@@ -47,7 +47,13 @@ public sealed class ContextCommand : ChatCommandBase {
         foreach (var (role, count) in roleCounts) {
             var tokens = EstimateTokensForRole(role, count);
             contextData.Categories.Add(new ContextCategory(
-                role.ToUpperInvariant(),
+                role.ToLower() switch {
+                    MessageRoleEnumConstants.System => "系统",
+                    MessageRoleEnumConstants.User => "用户",
+                    MessageRoleEnumConstants.Assistant => "助手",
+                    MessageRoleEnumConstants.Tool => "工具",
+                    _ => role
+                },
                 tokens,
                 role.ToLower() switch {
                     MessageRoleEnumConstants.System => 0,

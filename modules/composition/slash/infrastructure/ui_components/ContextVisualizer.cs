@@ -90,9 +90,9 @@ public sealed class ContextVisualizer {
     /// <returns>渲染后的文本</returns>
     public string Render(ContextData data) {
         var sb = new StringBuilder();
-        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}Context Window{AnsiStyleEnumConstants.Reset}");
-        sb.AppendLine($"  Model: {data.Model}");
-        sb.AppendLine($"  Tokens: {data.TotalTokens:N0} / {data.MaxTokens:N0}");
+        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}上下文窗口{AnsiStyleEnumConstants.Reset}");
+        sb.AppendLine($"  模型: {data.Model}");
+        sb.AppendLine($"  已用 Token: {data.TotalTokens:N0} / {data.MaxTokens:N0}");
 
         if (data.Categories.Count > 0) {
             sb.AppendLine();
@@ -113,7 +113,7 @@ public sealed class ContextVisualizer {
     /// <returns>渲染后的文本</returns>
     public static string Render(IReadOnlyList<ContextData> data) {
         var sb = new StringBuilder();
-        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}Context Window{AnsiStyleEnumConstants.Reset}");
+        sb.AppendLine($"{AnsiStyleEnumConstants.Bold}上下文窗口{AnsiStyleEnumConstants.Reset}");
         sb.AppendLine();
 
         foreach (var d in data.OrderByDescending(d => d.TokenCount)) {

@@ -105,4 +105,10 @@ internal static class JsonRepairPipeline {
         return $"{text[..(maxLength / 2)]}...{text[^(maxLength / 2)..]}";
     }
 
+    // 兼容委派：历史测试（test/unit/abs.core.tests）直接调用这些修复零件；实现已迁至独立类。
+    internal static string StripOuterQuotes(string json) => JsonStructureRepair.StripOuterQuotes(json);
+    internal static string FixUnquotedKeys(string json, List<string> hints) => JsonUnquotedRepair.FixUnquotedKeys(json, hints);
+    internal static string FixUnquotedValues(string json, List<string> hints) => JsonUnquotedRepair.FixUnquotedValues(json, hints);
+    internal static void AppendQuotedValue(StringBuilder sb, string s, int start, int end) => JsonUnquotedRepair.AppendQuotedValue(sb, s, start, end);
+    internal static bool ShouldQuoteValueStart(char c, string json, int i) => JsonUnquotedRepair.ShouldQuoteValueStart(c, json, i);
 }

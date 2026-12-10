@@ -40,6 +40,4 @@ public sealed partial class McpInitPlugin : WorkflowPluginBase {
         }
     }
 
-    /// <summary>插件特定清理 — 无特殊清理</summary>
-    protected override void OnUnload() { }
 }

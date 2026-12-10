@@ -208,9 +208,12 @@ internal static class SlashListExecutor {
 
         KeyValuePair<string, IReadOnlyList<SlashCommandMetadata>>[] selectedGroups;
         if (!string.IsNullOrEmpty(category)) {
-            selectedGroups = byCat.TryGetValue(category, out var catList)
-                ? [new(category, catList)]
-                : [];
+            if (!byCat.TryGetValue(category, out var catList)) {
+                var available = byCat.Keys.OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
+                TerminalHelper.WriteError($"未知分类: {category}。可用分类: {string.Join(", ", available)}");
+                return Task.FromResult<int?>(1);
+            }
+            selectedGroups = [new(category, catList)];
         } else {
             selectedGroups = byCat.OrderBy(g => g.Key).ToArray();
         }
@@ -265,7 +268,16 @@ internal static class SlashSchemaExecutor {
         var entry = catalog.GetEntry(cmdName);
 
         if (entry is null) {
-            TerminalHelper.WriteError($"未找到斜杠命令: /{cmdName}");
+            var commandCatalog = new GeneratedSlashCommandCatalog();
+            var names = commandCatalog.ByCategory.Values
+                .SelectMany(static list => list)
+                .Select(static metadata => metadata.Name.TrimStart('/'))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            var suggestions = LlmJsonHelper.SuggestToolNames(cmdName, names);
+            var hint = suggestions.Count > 0
+                ? $"未找到斜杠命令: /{cmdName}。是否想用: {string.Join(", ", suggestions.Select(static suggestion => "/" + suggestion))}?（用 jcc slash_list 查看所有命令）"
+                : $"未找到斜杠命令: /{cmdName}（用 jcc slash_list 查看所有命令）";
+            TerminalHelper.WriteError(hint);
             return Task.FromResult<int?>(1);
         }
 

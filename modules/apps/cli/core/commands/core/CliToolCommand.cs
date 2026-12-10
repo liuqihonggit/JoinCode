@@ -78,7 +78,7 @@ internal static class CliToolCommand {
 
     private static int RunBase() {
         var registry = BaseToolRegistry.LoadDefault();
-        Console.Out.WriteLine($"基础工具（来自 base.yaml，共 {registry.Count} 个 — 首轮 tools 字段唯一来源）:");
+        Console.Out.WriteLine($"基础工具（来自 base.yaml，共 {registry.Count} 个）:");
         foreach (var tool in registry.All)
             Console.Out.WriteLine($"  {tool.Id,-18} {tool.Name,-16} {tool.Summary}");
         return 0;
@@ -100,7 +100,11 @@ internal static class CliToolCommand {
                 return WriteGroupOutsideScope(id);
             if (all.Any(candidate => string.Equals(candidate.Id, id, StringComparison.OrdinalIgnoreCase)))
                 return WriteGroupDisabled(id);
-            Console.Error.WriteLine($"未找到节点 '{id}'（由 jcc tool help 的参数触发，CliToolCommand 节点查找层拦截）。");
+            var close = LlmJsonHelper.SuggestToolNames(id, enabled.Select(candidate => candidate.Id));
+            var head = close.Count > 0
+                ? $"未找到节点 '{id}'。是否想用: {string.Join(", ", close)}?（由 jcc tool help 的参数触发，CliToolCommand 节点查找层拦截）。"
+                : $"未找到节点 '{id}'（由 jcc tool help 的参数触发，CliToolCommand 节点查找层拦截）。";
+            Console.Error.WriteLine(head);
             Console.Error.WriteLine("正确写法: 先用 jcc tool find <关键词> 找到节点 ID，再 jcc tool help <ID>。");
             return 1;
         }

@@ -63,11 +63,11 @@ public sealed class MemoryCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("── 记忆文件 ──", "非交互(测试环境)回退纯文本列表");
-        output.Should().Contain("User memory");
-        output.Should().Contain("Project memory");
-        output.Should().Contain("Project AGENTS");
-        output.Should().Contain("Project CLAUDE");
-        output.Should().Contain("Auto-memory folder");
+        output.Should().Contain("用户记忆");
+        output.Should().Contain("项目记忆");
+        output.Should().Contain("项目 AGENTS 规则");
+        output.Should().Contain("项目 CLAUDE 规则");
+        output.Should().Contain("自动记忆目录");
         output.Should().Contain("使用 /memory edit <编号> 打开编辑");
     }
 

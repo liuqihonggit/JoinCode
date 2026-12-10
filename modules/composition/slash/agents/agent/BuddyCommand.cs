@@ -22,8 +22,15 @@ public sealed class BuddyCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine(buddy.AsciiArt);
         TerminalHelper.NewLine();
+        var rarityText = buddy.Rarity switch {
+            BuddyRarity.Legendary => "传说",
+            BuddyRarity.Epic => "史诗",
+            BuddyRarity.Rare => "稀有",
+            BuddyRarity.Uncommon => "罕见",
+            _ => "普通",
+        };
         TerminalHelper.WriteLine($"  {buddy.Name} ({buddy.Species})");
-        TerminalHelper.WriteLine($"  稀有度: {buddy.Rarity}{(buddy.Shiny ? " ✨闪亮!" : "")}");
+        TerminalHelper.WriteLine($"  稀有度: {rarityText}{(buddy.Shiny ? " ✨闪亮!" : "")}");
         TerminalHelper.WriteLine($"  眼睛: {buddy.Eye}  帽子: {(string.IsNullOrEmpty(buddy.Hat) ? "无" : buddy.Hat)}");
 
         return Task.FromResult(ChatCommandResult.Continue());

@@ -120,7 +120,7 @@ public sealed class ThinkbackCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("  当前会话暂无思考过程记录");
-        output.Should().Contain("  当 AI 使用 extended thinking 时将自动记录", "空记录应引导用户了解记录来源");
+        output.Should().Contain("  当 AI 启用扩展思考时将自动记录", "空记录应引导用户了解记录来源");
     }
 
     [Fact]

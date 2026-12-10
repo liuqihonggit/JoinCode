@@ -44,7 +44,6 @@ public sealed class BriefCommand : ToggleCommandBase {
 
         var previousState = briefModeService.IsEnabled;
         briefModeService.Enable();
-        await PrintStatusAsync(context).ConfigureAwait(false);
 
         if (previousState != briefModeService.IsEnabled) {
             await InjectBriefStateReminderAsync(context, briefModeService.IsEnabled).ConfigureAwait(false);
@@ -62,7 +61,6 @@ public sealed class BriefCommand : ToggleCommandBase {
 
         var previousState = briefModeService.IsEnabled;
         briefModeService.Disable();
-        await PrintStatusAsync(context).ConfigureAwait(false);
 
         if (previousState != briefModeService.IsEnabled) {
             await InjectBriefStateReminderAsync(context, briefModeService.IsEnabled).ConfigureAwait(false);
@@ -89,7 +87,6 @@ public sealed class BriefCommand : ToggleCommandBase {
 
         var previousState = briefModeService.IsEnabled;
         briefModeService.Toggle();
-        await PrintStatusAsync(context).ConfigureAwait(false);
 
         if (previousState != briefModeService.IsEnabled) {
             await InjectBriefStateReminderAsync(context, briefModeService.IsEnabled).ConfigureAwait(false);

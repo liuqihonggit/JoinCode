@@ -177,7 +177,12 @@ public sealed class DoctorCommand : ChatCommandBase {
         sb.AppendLine($"  VPN: {(networkService.IsVpnActive() ? "活跃" : "未检测到")}");
 
         var route = networkService.GetCurrentRoute();
-        sb.AppendLine($"  路由: {route.Type}");
+        var routeText = route.Type switch {
+            NetworkRouteType.Vpn => "VPN",
+            NetworkRouteType.Proxy => "代理",
+            _ => "直连",
+        };
+        sb.AppendLine($"  路由: {routeText}");
 
         var interfaces = networkService.GetActiveInterfaces();
         if (interfaces.Count > 0) {

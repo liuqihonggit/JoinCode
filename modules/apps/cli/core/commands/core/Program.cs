@@ -135,7 +135,7 @@ partial class Program {
                 if (options.IsStructuredOutputMode)
                     WriteStructuredErrorToStdout(Cli.Output.CliErrorCatalog.ArgParseError(message), options.IsNdjsonMode);
                 else
-                    App.ErrorConsole.Warning(message);
+                    App.ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(message));
                 return (int)ExitCode.ArgumentParseError;
             }
 
@@ -150,7 +150,7 @@ partial class Program {
                 if (options.IsStructuredOutputMode)
                     WriteStructuredErrorToStdout(CliErrorCatalog.ConflictPermissionDenied($"{reason}；{next}"), options.IsNdjsonMode);
                 else
-                    App.ErrorConsole.Warning($"[CLI-AUTH] denied | launcher: jcc | layer: Host.Launcher | reason: {reason} | 正确写法: {next}");
+                    App.ErrorConsole.StructuredError(CliErrorCatalog.ConflictPermissionDenied($"{reason}；{next}"));
                 return CliNodeRunner.ExitAuthorizationRequired;
             }
 

@@ -126,7 +126,7 @@ public static class CliErrorCatalog {
     public static CliStructuredError ConflictPermissionDenied(string operation) =>
         new("CONFLICT_PERMISSION_DENIED",
             $"操作被权限拒绝: {operation}",
-            "请使用 --permission-mode 调整权限模式，或使用 --allowed-tools 添加工具白名单",
+            "确认需要启动新会话时，设置 JCC_ALLOW_NESTED_LAUNCH=1 后重试",
             retryable: false);
 
     // ── 参数类 (ARG_) ──

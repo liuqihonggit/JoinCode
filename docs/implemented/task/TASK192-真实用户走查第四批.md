@@ -1,0 +1,39 @@
+# TASK192 真实用户走查第四批（参数边界与首跑一致性）
+
+- 状态：进行中（2026-12-12）
+- 起点基线：`382cd2496`（PR #978 合并后的 main），分支 `w2` 与 `origin/main` 同步。
+- 规矩继承 [TASK191](./TASK191-真实用户走查第三批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、三路径复验、P1→P3 排序、不删文件、不自动 pull、不并行提交。
+- 范围：参数非法值、未知子命令、帮助与实现的默认值一致性、首跑引导；不重复 TASK189/190/191 已修项。
+
+## 1. 本批额外约束
+
+1. 每条问题先写「输入—预期—实际—证据」，再改代码。
+2. 同一命令族的同类问题合并成一个 commit；不同根因分开。
+3. 修复后至少跑「成功 / 失败 / 边界」三条路径，并在 §4 记录四元组。
+4. 触碰生成器必须 `--no-incremental` 重建；改 CLI 帮助/描述必须重跑 `Gen-UserReferenceDocs.py`。
+
+## 2. 问题台账
+
+| # | 真实输入 / 预期 | 修复前实际 | 级别 | 处置 |
+|---|-----------------|------------|------|------|
+| 1 | `jcc bogus` 应显示为参数错误 | exit 3，但输出「⚠ 警告: 未识别的参数…」，把致命错误降级成警告 | P2 | 已修：文本模式改走 `ErrorConsole.StructuredError` |
+| 2 | agent shell 内嵌套启动应给出可执行指引 | exit 126，输出「⚠ 警告: [CLI-AUTH] denied \| launcher: jcc \| layer: Host.Launcher \| reason…」，内部层名直出；hint 还误导到 `--permission-mode` | P2 | 已修：结构化 `CONFLICT_PERMISSION_DENIED`，hint 改为 `JCC_ALLOW_NESTED_LAUNCH=1` |
+
+## 3. 修复映射
+
+| 问题 | 落点 | 决策 |
+|------|------|------|
+| 1 | `Program` 未知位置参数分支 | 与空值/JSON 分支同源，统一 `StructuredError(ArgParseError(...))` |
+| 2 | `Program` 授权拒绝分支 + `CliErrorCatalog.ConflictPermissionDenied` | 文本/JSON 同源；删内部 `[CLI-AUTH]` 行；hint 指向真实开关 |
+
+## 4. 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机验收记录） |
+|----------|--------|--------|------------------------|
+| 未知位置参数结构化 | `jcc bogus` | ✅ | `jcc bogus` → stderr `✖ [ARG_PARSE_ERROR] 未识别的参数: bogus（…）；💡 使用 --help 查看可用选项`，exit 3；`jcc --json bogus` → stdout `{"ok":false,"error":{"code":"ARG_PARSE_ERROR","message":"未识别的参数: bogus…"}}`，exit 3，stderr 空 |
+| 嵌套启动拒绝结构化 | `JCC_CLI_AUTH_PIPE` 已设置时的 `jcc -p` | ✅ | `JCC_CLI_AUTH_PIPE=fake-pipe jcc -p hi --await 3` → stderr `✖ [CONFLICT_PERMISSION_DENIED] 操作被权限拒绝: 当前 agent shell 不允许启动新的 jcc 会话…；💡 确认需要启动新会话时，设置 JCC_ALLOW_NESTED_LAUNCH=1 后重试`，exit 126，无 `[CLI-AUTH]`/`layer:` 字样 |
+
+## 5. 未验证路径与残余风险
+
+- 交互式 TUI 与 GUI 未在本批实操。
+- 需要真实模型的对话回合不列为验收条件。

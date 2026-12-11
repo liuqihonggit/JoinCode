@@ -49,6 +49,10 @@ public sealed class McpInitModule : IAppModule {
         var logger = services.GetService<ILogger<McpInitModule>>();
         var options = services.GetService<CommandLineOptions>();
 
+        // --json-schema 是启动期契约：非法 Schema 必须在这里终止。
+        // 后台加载链（McpPluginBootstrap）按设计吞掉所有异常，放到钩子里只会留一条 stderr 后继续请求模型。
+        ValidateSyntheticOutputSchema(services, options);
+
         var skipChat = options?.Skip.ChatServices ?? false;
 
         // 事件挂载后台化 — RemoteClientManager/McpToolSyncBridge/WirePluginSkillBridge 的 DI 解析
@@ -200,6 +204,20 @@ public sealed class McpInitModule : IAppModule {
     }
 
     /// <summary>
+    /// 启动期校验 --json-schema — 非法时直接失败，不进入请求模型阶段。
+    /// </summary>
+    private static void ValidateSyntheticOutputSchema(IServiceProvider services, CommandLineOptions? options) {
+        if (string.IsNullOrEmpty(options?.JsonSchema))
+            return;
+        var validator = services.GetRequiredService<IJsonSchemaValidator>();
+        var result = validator.ValidateSchema(options.JsonSchema);
+        if (result.IsValid)
+            return;
+        var errors = string.Join("; ", result.Errors.Select(e => $"{e.Path}: {e.Message}"));
+        throw ConfigurationException.Invalid("json-schema", options.JsonSchema, $"JSON Schema 无效（{errors}）");
+    }
+
+    /// <summary>
     /// 当 --json-schema 参数存在时，动态注册 StructuredOutput 合成工具到 IToolRegistry
     /// 对齐 TS: createSyntheticOutputTool(jsonSchema) → tools = [...tools, syntheticOutputTool]
     /// </summary>
@@ -214,8 +232,9 @@ public sealed class McpInitModule : IAppModule {
             var schemaValidation = validator.ValidateSchema(options.JsonSchema);
             if (!schemaValidation.IsValid) {
                 var errors = string.Join("; ", schemaValidation.Errors.Select(e => $"{e.Path}: {e.Message}"));
-                logger?.LogError("[StructuredOutput] JSON Schema 验证失败: {Errors}", errors);
-                return;
+                // 非法 Schema 不能只写日志后继续：用户会以为结构化输出已生效，实际拿到自由文本。
+                throw ConfigurationException.Invalid("json-schema", options.JsonSchema,
+                    $"JSON Schema 无效（{errors}）");
             }
 
             var handler = new SyntheticOutputToolHandler(validator, options.JsonSchema);
@@ -231,6 +250,8 @@ public sealed class McpInitModule : IAppModule {
                 ToolGroupNameConstants.StructuredOutput).ConfigureAwait(false);
 
             logger?.LogInformation("[StructuredOutput] 合成工具已注册 (--json-schema 验证通过)");
+        } catch (ConfigurationException) {
+            throw;
         } catch (Exception ex) {
             logger?.LogError(ex, "[StructuredOutput] 合成工具注册失败");
         }

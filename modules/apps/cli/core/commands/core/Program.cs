@@ -96,9 +96,7 @@ partial class Program {
 
                 // 非 SelfHelp 子命令的 --help（如 `jcc mcp_call --help`）应展示该命令自己的用法，
                 // 不能落到全局概览——那等于让用户再猜一次命令名。
-                App.Builder.ApplicationBuilder.ShowHelp(args[idx]);
-                return 0;
-            }
+                return App.Builder.ApplicationBuilder.ShowHelp(args[idx]) ? 0 : 3;            }
 
             // 4. 参数解析 → CommandLineOptions（后续全部使用 options，不再传递原始 args）
             // TASK100: --dump-nodes 是纯诊断命令，先于参数解析处理 —— --json / --verify 是它私有的
@@ -110,11 +108,23 @@ partial class Program {
             var swParse = PerfTimer.Start("ParseArgs");
             options = App.Builder.ApplicationBuilder.ParseArgs(args);
             swParse?.Stop();
-            if (options.ShowHelp) { App.Builder.ApplicationBuilder.ShowHelp(GetHelpTopic(args)); return 0; }
+            if (options.ShowHelp) return App.Builder.ApplicationBuilder.ShowHelp(GetHelpTopic(args)) ? 0 : 3;
             if (options.ShowVersion) { App.Builder.ApplicationBuilder.ShowVersion(); return 0; }
 
             // --dump-profile: 诊断命令 — 输出后直接退出
             if (options.DumpProfile is not null) return DumpProfileInfo(options.DumpProfile);
+
+            // 4a. 显式空值 — `-p ""` 会让 IsNonInteractiveMode 为 false 并进入全屏交互，
+            // 无 TTY 时无限等待（真机曾把执行端卡死）。空提示词/空会话标识在启动前直接失败。
+            var emptyValueError = DetectExplicitEmptyValue(args, options);
+            if (emptyValueError is not null) {
+                Cli.TerminalHelper.Init();
+                if (options.IsStructuredOutputMode)
+                    WriteStructuredErrorToStdout(Cli.Output.CliErrorCatalog.ArgParseError(emptyValueError), options.IsNdjsonMode);
+                else
+                    App.ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(emptyValueError));
+                return (int)ExitCode.ArgumentParseError;
+            }
 
             // 4b. 解析成功后仍有裸位置参数 = 没有任何合法语义（子命令已在上面路由）。
             // 静默忽略会让人以为参数生效，实际进入 TUI 或丢掉附加内容 —— 明确报错。
@@ -208,47 +218,42 @@ partial class Program {
             // P2-7: 配置问题 — 友好提示，不写入 error.log（非程序 bug，用户可自行修复）
             // 退出码 2 = 配置错误专用，便于 CI/脚本区分配置问题与运行时错误
             Cli.TerminalHelper.Init();
+            var hint = string.IsNullOrEmpty(ex.ConfigurationFilePath)
+                ? "请检查配置文件或环境变量后重试"
+                : $"配置文件: {ex.ConfigurationFilePath}；请检查后重试";
+            var error = Cli.Output.CliErrorCatalog.ConfigInvalid(
+                ex.Message,
+                hint);
             if (options?.IsStructuredOutputMode == true) {
-                var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
-                    ex.ConfigurationKey ?? "unknown",
-                    ex.Message,
-                    "请检查配置文件或环境变量后重试");
                 WriteStructuredErrorToStdout(error, options.IsNdjsonMode);
             } else {
-            App.ErrorConsole.Warning(ex.Message);
-            if (!string.IsNullOrEmpty(ex.ConfigurationKey))
-                    Cli.TerminalHelper.WriteError($"  配置项: {ex.ConfigurationKey}");
-                if (!string.IsNullOrEmpty(ex.ConfigurationFilePath))
-                    Cli.TerminalHelper.WriteError($"  配置文件: {ex.ConfigurationFilePath}");
-                Cli.TerminalHelper.WriteError("  请检查配置文件或环境变量后重试。");
+                App.ErrorConsole.StructuredError(error);
             }
             return (int)ExitCode.ConfigurationError;
         } catch (UriFormatException ex) {
             // 无效 endpoint URI 格式 — 配置错误，友好提示
             Cli.TerminalHelper.Init();
+            var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
+                "endpoint",
+                ex.Message,
+                "请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（如 http://localhost:8091/v1）");
             if (options?.IsStructuredOutputMode == true) {
-                var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
-                    "endpoint",
-                    ex.Message,
-                    "请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（如 http://localhost:8091/v1）");
                 WriteStructuredErrorToStdout(error, options.IsNdjsonMode);
             } else {
-                App.ErrorConsole.Warning($"端点格式无效: {ex.Message}");
-                Cli.TerminalHelper.WriteError("  请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式。");
+                App.ErrorConsole.StructuredError(error);
             }
             return (int)ExitCode.ConfigurationError;
         } catch (NotSupportedException ex) when (ex.Message.Contains("scheme", StringComparison.OrdinalIgnoreCase)) {
             // 不支持的 URI scheme（如 ftp://）— 配置错误，友好提示
             Cli.TerminalHelper.Init();
+            var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
+                "endpoint",
+                ex.Message,
+                "请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（仅支持 http/https）");
             if (options?.IsStructuredOutputMode == true) {
-                var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
-                    "endpoint",
-                    ex.Message,
-                    "请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（仅支持 http/https）");
                 WriteStructuredErrorToStdout(error, options.IsNdjsonMode);
             } else {
-                App.ErrorConsole.Warning($"端点协议不支持: {ex.Message}");
-                Cli.TerminalHelper.WriteError("  请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（仅支持 http/https）。");
+                App.ErrorConsole.StructuredError(error);
             }
             return (int)ExitCode.ConfigurationError;
         } catch (Exception ex) when (ex is OutOfMemoryException or TypeInitializationException) {
@@ -340,6 +345,26 @@ partial class Program {
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// 区分「没写 -p/-r」与「写了但值为空」：后者会被解析成未提供，随后落入交互模式。
+    /// 只检查紧邻的 token，避免把其他选项的字符串值（如 --system-prompt "-p"）误判成选项。
+    /// </summary>
+    private static string? DetectExplicitEmptyValue(string[] args, CommandLineOptions options) {
+        if (HasEmptyValueFor(args, "-p", "--prompt") && string.IsNullOrWhiteSpace(options.Prompt))
+            return "-p/--prompt 需要一个非空值：请写 jcc -p \"你的问题\"；只想进入界面请直接运行 jcc";
+        if (HasEmptyValueFor(args, "-r", "--resume") && string.IsNullOrWhiteSpace(options.ResumeSessionId))
+            return "-r/--resume 需要一个非空会话标识：用 /session list 查看可恢复会话";
+        return null;
+    }
+
+    private static bool HasEmptyValueFor(string[] args, params string[] optionNames) {
+        for (var i = 0; i < args.Length - 1; i++) {
+            if (Array.IndexOf(optionNames, args[i]) >= 0 && string.IsNullOrWhiteSpace(args[i + 1]))
+                return true;
+        }
+        return false;
     }
 
 

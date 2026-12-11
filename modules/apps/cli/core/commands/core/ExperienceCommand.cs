@@ -54,7 +54,7 @@ internal static class ExperienceCommand {
         McpCliCommand.WithHostAsync(services => {
             var profileManager = services.GetService<Abstractions.Composition.IProfileManager>();
             if (profileManager is null) {
-                TerminalHelper.WriteError("IProfileManager 未注册（experience effective 宿主装配层拦截）：宿主没有加载 profile 服务。");
+                TerminalHelper.WriteError("当前宿主没有加载配置档服务，无法执行 experience effective。");
                 return Task.FromResult(1);
             }
             var current = profileManager.Current;
@@ -83,7 +83,7 @@ internal static class ExperienceCommand {
         try {
             Composition.Improvement.ImprovementLibrary.Validate(entry);
         } catch (ArgumentException ex) {
-            TerminalHelper.WriteError($"经验条目无效（experience reflect 校验层拦截）：{ex.Message}");
+            TerminalHelper.WriteError($"经验条目无效：{ex.Message}");
             TerminalHelper.WriteError("正确写法: jcc experience reflect --cue rate-limit --lesson '调大阈值' --evidence '压测无 429' [--patch chat-pipeline/stream-rate-limit-mw/max-requests=50]");
             return 1;
         }
@@ -98,12 +98,12 @@ internal static class ExperienceCommand {
                 Composition.NodeRegistry.NodeProfileLoader.LoadFromResources(fileSystem: new IO.FileSystem.PhysicalFileSystem()), "base", []);
             if (!h0.Consumers.TryGetValue(patch.Consumer, out var cc)
                 || cc.Nodes.FirstOrDefault(n => n.Id == patch.Node) is not { } target) {
-                TerminalHelper.WriteError($"patch 目标 consumer/node 在 H₀ 中不存在（experience reflect patch 校验层拦截）：{patch.Consumer}/{patch.Node}。");
+                TerminalHelper.WriteError($"patch 目标 consumer/node 在 H₀ 中不存在：{patch.Consumer}/{patch.Node}。");
                 TerminalHelper.WriteError("正确写法: 指向 base.yaml 中已有的节点，例 chat-pipeline/stream-rate-limit-mw/max-requests=50");
                 return 1;
             }
             if (!target.Config.ContainsKey(patch.ConfigKey)) {
-                TerminalHelper.WriteError($"patch 的 config 键 '{patch.ConfigKey}' 在 H₀ 节点 '{patch.Node}' 中不存在（experience reflect patch 校验层拦截）。");
+                TerminalHelper.WriteError($"patch 的 config 键 '{patch.ConfigKey}' 在 H₀ 节点 '{patch.Node}' 中不存在。");
                 TerminalHelper.WriteError($"可用键: {string.Join(", ", target.Config.Keys.Order())}。正确写法: 选一个 H₀ 已有的键；经验只覆写、不凭空新增配置。");
                 return 1;
             }
@@ -121,7 +121,7 @@ internal static class ExperienceCommand {
     private static int Propose(string[] args) {
         var cue = FlatSubCommandRouter.GetOptionValue(args, CueOption);
         if (string.IsNullOrWhiteSpace(cue)) {
-            TerminalHelper.WriteError("propose 缺少 --cue（experience propose 参数层拦截）。");
+            TerminalHelper.WriteError("propose 缺少 --cue。");
             TerminalHelper.WriteError("正确写法: jcc experience propose --cue rate-limit");
             return 1;
         }
@@ -161,7 +161,7 @@ internal static class ExperienceCommand {
                 applied = Composition.Improvement.HarnessComposer.Compose(profiles, "base", patches);
                 adopted = patches.Length;
             } catch (InvalidOperationException ex) {
-                TerminalHelper.WriteError($"采纳经验失败（experience round 组装层拦截）：{ex.Message}");
+                TerminalHelper.WriteError($"采纳经验失败：{ex.Message}");
                 return 1;
             }
         }
@@ -190,7 +190,7 @@ internal static class ExperienceCommand {
         var value = eq >= 0 && eq < raw.Length - 1 ? raw[(eq + 1)..] : "";
         if (string.IsNullOrWhiteSpace(consumer) || string.IsNullOrWhiteSpace(node)
             || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value)) {
-            error = $"--patch 格式或取值不完整（experience reflect 参数层拦截）：收到 '{raw}'。" +
+            error = $"--patch 格式或取值不完整：收到 '{raw}'。" +
                 "触发参数: consumer/node/key/value 均须非空。" +
                 "正确写法: consumer/node/configKey=value，例 chat-pipeline/stream-rate-limit-mw/max-requests=50";
             return false;
@@ -206,7 +206,7 @@ internal static class ExperienceCommand {
         JsonSerializer.Serialize(entry, Composition.Improvement.ImprovementJsonContext.Default.ImprovementEntry);
 
     private static int Usage(string error) {
-        TerminalHelper.WriteError($"{error}（experience 参数层拦截）。");
+        TerminalHelper.WriteError($"{error}。");
         TerminalHelper.WriteError("用法: jcc experience reflect --cue C --lesson L --evidence E [--patch consumer/node/key=value] | propose --cue C | round [--adopt C] | effective（需 JCC_EXPERIENCE_ADOPT）");
         return 1;
     }

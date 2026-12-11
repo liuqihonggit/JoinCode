@@ -59,7 +59,7 @@ internal static class CliToolCommand {
     private static async Task<int> RunFindAsync(string[] args, CancellationToken ct) {
         var query = ExtractQuery(args);
         if (string.IsNullOrWhiteSpace(query)) {
-            Console.Error.WriteLine("缺少查询关键词（由 jcc tool find 的参数触发，CliToolCommand 参数校验层拦截）。");
+            Console.Error.WriteLine("缺少查询关键词。");
             Console.Error.WriteLine("正确写法: jcc tool find pr check --dir <工具目录>");
             return 2;
         }
@@ -109,8 +109,8 @@ internal static class CliToolCommand {
                 return WriteGroupDisabled(id);
             var close = LlmJsonHelper.SuggestToolNames(id, enabled.Select(candidate => candidate.Id));
             var head = close.Count > 0
-                ? $"未找到节点 '{id}'。是否想用: {string.Join(", ", close)}?（由 jcc tool help 的参数触发，CliToolCommand 节点查找层拦截）。"
-                : $"未找到节点 '{id}'（由 jcc tool help 的参数触发，CliToolCommand 节点查找层拦截）。";
+                ? $"未找到节点 '{id}'。是否想用: {string.Join(", ", close)}？"
+                : $"未找到节点 '{id}'。";
             Console.Error.WriteLine(head);
             Console.Error.WriteLine("正确写法: 先用 jcc tool find <关键词> 找到节点 ID，再 jcc tool help <ID>。");
             return 1;
@@ -126,7 +126,7 @@ internal static class CliToolCommand {
     }
 
     private static int WriteGroupOutsideScope(string id) {
-        Console.Error.WriteLine($"分组 '{id}' 的工具不在当前 agent 的工具域内（由 jcc tool help 的工具域裁剪层拦截）。");
+        Console.Error.WriteLine($"分组 '{id}' 的工具不在当前 agent 的工具域内。");
         Console.Error.WriteLine("正确写法: 调用当前职责范围内的工具；需要该能力时交由具备对应职责的子代理执行。");
         return 1;
     }
@@ -339,7 +339,7 @@ internal static class CliToolCommand {
             }
             if (token == "--timeout" && i + 1 < args.Length) {
                 if (!int.TryParse(args[i + 1], out timeoutSeconds) || timeoutSeconds < 0) {
-                    Console.Error.WriteLine($"--timeout 的值 '{args[i + 1]}' 无效（由 jcc tool call 参数校验层拦截）。");
+                    Console.Error.WriteLine($"--timeout 的值 '{args[i + 1]}' 无效。");
                     Console.Error.WriteLine("正确写法: --timeout 180（秒）；0 表示不设超时。");
                     timeoutSeconds = defaultTimeoutSeconds;
                 }
@@ -412,7 +412,7 @@ internal static class CliToolCommand {
         }
         if (owners.Count == 1) return new CallTarget(owners[0].Group, owners[0].Entry.Id);
         if (owners.Count > 1) {
-            Console.Error.WriteLine($"工具名 '{toolName}' 同时出现在多个分组（由 jcc tool call 的分组反查层拦截）：{string.Join(", ", owners.Select(owner => owner.Group))}");
+            Console.Error.WriteLine($"工具名 '{toolName}' 同时出现在多个分组：{string.Join(", ", owners.Select(owner => owner.Group))}");
             Console.Error.WriteLine("正确写法: jcc tool call <分组> <工具名> —— 显式指定分组消除歧义。");
             failureExitCode = 2;
             return null;
@@ -421,7 +421,7 @@ internal static class CliToolCommand {
         // 名称可能是分组本身（想列出该组工具）
         var directNode = FindNode(nodes, toolName);
         if (directNode is not null) {
-            Console.Error.WriteLine($"'{toolName}' 是分组名，缺少工具名（由 jcc tool call 的参数校验层拦截）。");
+            Console.Error.WriteLine($"'{toolName}' 是分组名，缺少工具名。");
             Console.Error.WriteLine($"该分组共 {directNode.Tools.Length} 个工具，用 jcc tool help {directNode.Id} 查看全部。");
             Console.Error.WriteLine($"正确写法: jcc tool call {directNode.Id} <工具名> [--参数 值]");
             failureExitCode = 2;
@@ -444,8 +444,8 @@ internal static class CliToolCommand {
             .Select(candidate => candidate.Id)
             .Take(8)
             .ToArray();
-        Console.Error.WriteLine($"分组 '{node.Id}' 内没有工具 '{toolName}'（由 jcc tool call 的工具校验层拦截）。");
-        Console.Error.WriteLine($"该分组共 {node.Tools.Length} 个工具，进程隔离 {node.LocalToolCount} 个（local 本 exe 内实现 + delegate 独立 exe）。");
+        Console.Error.WriteLine($"分组 '{node.Id}' 内没有工具 '{toolName}'。");
+        Console.Error.WriteLine($"该分组共 {node.Tools.Length} 个工具（其中 {node.LocalToolCount} 个以独立进程运行）。");
         if (close.Length > 0) Console.Error.WriteLine($"相近工具: {string.Join(", ", close)}");
         Console.Error.WriteLine($"正确写法: jcc tool help {node.Id} 查看全部工具，或 jcc tool find <关键词> 搜索。");
         failureExitCode = 2;
@@ -457,7 +457,7 @@ internal static class CliToolCommand {
 
     private static int WriteUnknownTool(string toolName, IReadOnlyList<CliToolDescriptor> nodes) {
         var groups = string.Join(", ", nodes.Select(node => node.Id).OrderBy(id => id, StringComparer.Ordinal));
-        Console.Error.WriteLine($"未找到工具 '{toolName}'（由 jcc tool call 的分组反查层拦截）。");
+        Console.Error.WriteLine($"未找到工具 '{toolName}'。");
         Console.Error.WriteLine($"当前工具目录的可用分组: {groups}");
         Console.Error.WriteLine("正确写法: jcc tool find <关键词> 先搜索，再 jcc tool call <分组> <工具名> [--参数 值]。");
         return 2;
@@ -465,14 +465,14 @@ internal static class CliToolCommand {
 
     private static int WriteUnknownGroup(string group, IReadOnlyList<CliToolDescriptor> nodes) {
         var groups = string.Join(", ", nodes.Select(node => node.Id).OrderBy(id => id, StringComparer.Ordinal));
-        Console.Error.WriteLine($"未找到分组 '{group}'（由 jcc tool call 的分组解析层拦截）。");
+        Console.Error.WriteLine($"未找到分组 '{group}'。");
         Console.Error.WriteLine($"可用分组: {(groups.Length == 0 ? "(未加载到任何 node.yaml，请用 --dir 指定工具目录)" : groups)}");
         Console.Error.WriteLine("正确写法: jcc tool call <分组> <工具名> [--参数 值]；或省略分组只给工具名自动反查。");
         return 2;
     }
 
     private static int WriteExeMissing(string group, string? exe) {
-        Console.Error.WriteLine($"分组 '{group}' 的独立 exe 不存在（由 jcc tool call 的 exe 定位层拦截）：{exe ?? "(未解析出路径)"}");
+        Console.Error.WriteLine($"分组 '{group}' 的独立 exe 不存在：{exe ?? "(未解析出路径)"}");
         Console.Error.WriteLine("原因: 该分组 exe 尚未编译，或不在默认查找路径。");
         Console.Error.WriteLine("正确写法: 先 dotnet build 该分组 csproj，或用 --exe <path> 显式指定 exe 路径。");
         Console.Error.WriteLine($"查找顺序: --exe > {ExeDirEnvVar} > {ToolsDirEnvVar}/<组> > <jcc目录>/tools/<组> > 仓库 artifacts/bin");
@@ -480,7 +480,7 @@ internal static class CliToolCommand {
     }
 
     private static int WriteCallUsage() {
-        Console.Error.WriteLine("缺少分组或工具名（由 jcc tool call 的参数触发，CliToolCommand 参数校验层拦截）。");
+        Console.Error.WriteLine("缺少分组或工具名。");
         Console.Error.WriteLine("正确写法: jcc tool call [<分组>] <工具名> [--参数 值 ...] [--timeout <秒>]");
         Console.Error.WriteLine("示例: jcc tool call file_read --file_path D:/tmp/a.txt");
         Console.Error.WriteLine("示例: jcc tool call file file_read --file_path D:/tmp/a.txt");
@@ -541,7 +541,7 @@ internal static class CliToolCommand {
         } catch (Exception ex) when (ex is global::System.ComponentModel.Win32Exception
                                        or InvalidOperationException
                                        or OperationCanceledException) {
-            Console.Error.WriteLine($"分组 exe 启动/执行失败（进程隔离层拦截）：{ex.Message}");
+            Console.Error.WriteLine($"分组 exe 启动/执行失败：{ex.Message}");
             Console.Error.WriteLine($"exe: {exe}");
             Console.Error.WriteLine("正确写法: 确认 exe 已编译且可执行，或用 --exe <path> 显式指定。");
             return 4;
@@ -570,7 +570,7 @@ internal static class CliToolCommand {
     }
 
     private static void WriteTimeout(string exe, CallTarget target, CallArguments call) {
-        Console.Error.WriteLine($"工具执行超时（由 jcc tool call 的进程隔离层拦截）：{target.Group}/{target.Tool} 超过 {call.TimeoutSeconds} 秒未结束，已终止进程树。");
+        Console.Error.WriteLine($"工具执行超时：{target.Group}/{target.Tool} 超过 {call.TimeoutSeconds} 秒未结束，已终止进程树。");
         Console.Error.WriteLine($"exe: {exe}");
         Console.Error.WriteLine("原因: 工具本身在等待外部输入/网络/长命令，或陷入了死循环。");
         Console.Error.WriteLine("正确写法: 缩短命令范围后重试，或用 --timeout <秒> 显式放宽；确实需要长跑请后台执行。");
@@ -640,7 +640,7 @@ internal static class CliToolCommand {
     }
 
     private static int WriteUnknownAction(string action) {
-        Console.Error.WriteLine($"未知动作 '{action}'（由 jcc tool 的第二个参数触发，CliToolCommand 动作分发层拦截）。");
+        Console.Error.WriteLine($"未知动作 '{action}'。");
         Console.Error.WriteLine("可用动作: tree | find | base | help | call");
         Console.Error.WriteLine("正确写法: jcc tool call <分组> <工具名> [--参数 值]");
         return 2;

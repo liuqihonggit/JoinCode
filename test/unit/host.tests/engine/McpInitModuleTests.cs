@@ -69,7 +69,7 @@ public class McpInitModuleTests
         Assert.Empty(logger.ErrorCalls);
     }
 
-    /// <summary>Schema 验证失败时不注册工具，记 Error 日志。</summary>
+    /// <summary>Schema 验证失败时抛配置错误，不注册工具（不能静默继续）。</summary>
     [Fact]
     public async Task RegisterSyntheticOutputToolAsync_SchemaValidationFails_DoesNotRegister()
     {
@@ -86,10 +86,11 @@ public class McpInitModuleTests
             .AddSingleton(toolRegistry.Object)
             .AddSingleton(validator.Object)
             .BuildServiceProvider();
-        var logger = new SpyLogger();
 
-        await McpInitModule.RegisterSyntheticOutputToolAsync(services, logger, CancellationToken.None);
+        var ex = await Assert.ThrowsAsync<JoinCode.Abstractions.Exceptions.ConfigurationException>(
+            () => McpInitModule.RegisterSyntheticOutputToolAsync(services, null, CancellationToken.None));
 
+        Assert.Contains("json-schema", ex.Message, StringComparison.Ordinal);
         toolRegistry.Verify(
             r => r.RegisterToolAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ToolSchema>(),
@@ -97,7 +98,6 @@ public class McpInitModuleTests
                 It.IsAny<ToolKind>(), It.IsAny<string?>(), It.IsAny<ToolTimeoutPolicy?>(), It.IsAny<string?>()),
             Times.Never,
             "Schema 验证失败时不应注册工具");
-        Assert.Contains(logger.ErrorCalls, c => c.Contains("JSON Schema 验证失败"));
     }
 
     /// <summary>Schema 验证通过时注册工具到 IToolRegistry。</summary>

@@ -11,15 +11,11 @@ internal static class McpSchemaCommand {
 
     public static async Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {
         var unknownError = FlatSubCommandRouter.DetectUnknownOptions(args, CliArgCliOptionConstants.AllOptionNames);
-        if (unknownError is not null) {
-            TerminalHelper.WriteError(unknownError);
-            return 1;
-        }
+        if (unknownError is not null)
+            return FlatSubCommandRouter.WriteUsageError(args, unknownError);
         var toolName = FlatSubCommandRouter.GetPositional(args, 0);
-        if (string.IsNullOrEmpty(toolName)) {
-            TerminalHelper.WriteError("用法: jcc mcp_schema <tool> [--json]");
-            return 1;
-        }
+        if (string.IsNullOrEmpty(toolName))
+            return FlatSubCommandRouter.WriteUsageError(args, "用法: jcc mcp_schema <tool> [--json]");
         var json = FlatSubCommandRouter.ShouldOutputJson(args);
         return await McpCliCommand.ExecuteSchemaAsync(toolName, json, ct).ConfigureAwait(false);
     }

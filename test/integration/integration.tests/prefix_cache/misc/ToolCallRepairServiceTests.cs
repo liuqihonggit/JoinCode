@@ -1042,6 +1042,17 @@ public sealed class ToolCallRepairServiceTests {
     }
 
     /// <summary>
+    /// 4 字名字改 3 个字（echo→edit）是另一个名字，不应作为拼写建议
+    /// </summary>
+    [Fact]
+    public void SuggestToolNames_FourCharNameDistanceThree_NotSuggested() {
+        var available = new[] { "edit", "read" };
+        var suggestions = ToolCallRepairService.SuggestToolNames("echo", available);
+
+        suggestions.Should().NotContain("edit");
+    }
+
+    /// <summary>
     /// 建议数量应限制(最多 5 个),避免输出过长
     /// </summary>
     [Fact]
@@ -1064,7 +1075,8 @@ public sealed class ToolCallRepairServiceTests {
         examples.Should().Contain("Bash");
         examples.Should().Contain("Cmd");
         examples.Should().Contain("agent");
-        examples.Should().Contain("--%");
+        examples.Should().Contain("'{\"key\":\"value\"}'");
+        examples.Should().NotContain("--%");
     }
 
     [Fact]
@@ -1087,7 +1099,7 @@ public sealed class ToolCallRepairServiceTests {
 
         hint.Should().NotBeNull();
         hint.Should().Contain("PowerShell");
-        hint.Should().Contain("--%");
+        hint.Should().Contain("'{\"key\":\"value\"}'");
     }
 
     /// <summary>

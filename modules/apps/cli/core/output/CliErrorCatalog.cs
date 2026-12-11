@@ -44,11 +44,16 @@ public static class CliErrorCatalog {
             retryable: false);
 
     /// <summary>配置项无效</summary>
-    public static CliStructuredError ConfigInvalidValue(string key, string value, string? expected = null) =>
+    /// <summary>配置无效 — 异常消息已自带上下文时使用，不再二次拼配置项</summary>
+    public static CliStructuredError ConfigInvalid(string message, string? hint = null) =>
         new("CONFIG_INVALID_VALUE",
-            $"配置项 '{key}' 的值无效: {value}",
-            expected is not null ? $"期望值: {expected}" : "请检查配置文件或环境变量",
+            message,
+            hint ?? "请检查配置文件或环境变量",
             retryable: false);
+
+    /// <summary>配置项取值无效</summary>
+    public static CliStructuredError ConfigInvalidValue(string key, string value, string? hint = null) =>
+        ConfigInvalid($"配置项 '{key}' 的值无效: {value}", hint);
 
     /// <summary>模型不可用</summary>
     public static CliStructuredError ConfigModelUnavailable(string modelId) =>
@@ -95,7 +100,7 @@ public static class CliErrorCatalog {
     public static CliStructuredError ResourceSessionNotFound(string sessionId) =>
         new("RESOURCE_SESSION_NOT_FOUND",
             $"会话 '{sessionId}' 不存在",
-            "请使用 /history 查看可用会话列表",
+            "在 jcc 交互界面输入 /session list 查看可恢复会话",
             retryable: false);
 
     // ── 超时类 (TIMEOUT_) ──

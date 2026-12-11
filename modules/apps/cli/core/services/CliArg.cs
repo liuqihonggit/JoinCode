@@ -89,8 +89,8 @@ public enum CliArg {
     [CliOption(JccCliArgEnumConstants.Json, "", "结构化 JSON 输出模式（子命令和非交互模式生效，交互模式保持彩色输出）", Category = "输出", Example = "jcc mcp_list --json", AliasOf = JccCliArgEnumConstants.Format, AliasValue = "json")]
     Json,
 
-    /// <summary>输出格式 (text/json/ndjson)，默认 text</summary>
-    [CliOption(JccCliArgEnumConstants.Format, "", "输出格式 (text/json/ndjson)，默认 text", AcceptsValue = true, Category = "输出")]
+    /// <summary>输出格式 (text/json/ndjson)；默认由各命令决定（对话 text，mcp_*/slash_* 子命令 json）</summary>
+    [CliOption(JccCliArgEnumConstants.Format, "", "输出格式 (text/json/ndjson)；默认由各命令决定", AcceptsValue = true, Category = "输出", Example = "jcc mcp_list --format text")]
     Format,
 
     /// <summary>输出格式（SDK 方言别名，等价 --format；stream-json 归一为 ndjson）</summary>

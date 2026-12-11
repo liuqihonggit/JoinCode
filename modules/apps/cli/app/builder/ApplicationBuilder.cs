@@ -288,13 +288,14 @@ public static class ApplicationBuilder {
     /// <para>jcc -h exit        → 退出码</para>
     /// <para>jcc -h examples    → 使用示例</para>
     /// </summary>
-    public static void ShowHelp(string? topic = null) {
+    /// <returns>主题命中返回 true；未知主题（含仅给出拼写建议）返回 false，调用方据此设置退出码。</returns>
+    public static bool ShowHelp(string? topic = null) {
         Cli.TerminalHelper.WriteLine("JoinCode - AI 智能体命令行工具");
         Cli.TerminalHelper.NewLine();
 
         if (string.IsNullOrWhiteSpace(topic)) {
             ShowHelpOverview();
-            return;
+            return true;
         }
 
         var t = topic.Trim();
@@ -303,13 +304,13 @@ public static class ApplicationBuilder {
         // scenario 支持两级主题: scenario / scenario <name>
         if (lower is "scenario" or "scenarios" or "scene") {
             ShowScenarios();
-            return;
+            return true;
         }
         if (lower.StartsWith("scenario ", StringComparison.Ordinal)
             || lower.StartsWith("scenarios ", StringComparison.Ordinal)
             || lower.StartsWith("scene ", StringComparison.Ordinal)) {
             ShowScenarioDetail(t.Substring(t.IndexOf(' ') + 1).Trim());
-            return;
+            return true;
         }
 
         // 其他主题取第一个 word（兼容多参数输入如 "gh pr" → "gh"）
@@ -342,13 +343,14 @@ public static class ApplicationBuilder {
             if (TryShowSlashCommandHelp(t)) break;
             if (TryShowSubCommandHelp(t)) break;
             if (TryShowSubCommandHelp(firstWord)) break;
-            if (TryShowSubCommandSuggestion(t)) break;
-            if (TryShowSubCommandSuggestion(firstWord)) break;
+            if (TryShowSubCommandSuggestion(t)) return false;
+            if (TryShowSubCommandSuggestion(firstWord)) return false;
             Cli.TerminalHelper.WriteLine($"未知主题: {t}");
             Cli.TerminalHelper.NewLine();
             ShowHelpOverview();
-            break;
+            return false;
         }
+        return true;
     }
 
     /// <summary>

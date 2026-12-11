@@ -152,9 +152,16 @@ public sealed class EffortCommand : ChatCommandBase {
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
         if (configService is null) return true;
 
-        return effort is null or EffortLevel.Auto
-            ? await configService.RemoveAsync(ConfigKeys.EffortLevel, context.CancellationToken).ConfigureAwait(false)
-            : await configService.SetAsync(ConfigKeys.EffortLevel, effort.Value.ToValue(), context.CancellationToken).ConfigureAwait(false);
+        if (effort is null or EffortLevel.Auto) {
+            // RemoveAsync 的 false 表示「键不存在」是正常态（用户本就没有自定义级别），
+            // 只有删除后回读仍存在才是真的没删掉
+            if (await configService.RemoveAsync(ConfigKeys.EffortLevel, context.CancellationToken).ConfigureAwait(false)) {
+                return true;
+            }
+            return await configService.GetAsync(ConfigKeys.EffortLevel, context.CancellationToken).ConfigureAwait(false) is null;
+        }
+
+        return await configService.SetAsync(ConfigKeys.EffortLevel, effort.Value.ToValue(), context.CancellationToken).ConfigureAwait(false);
     }
 
     private static void UpdateEffort(StatusBarData? statusBar, IExecutionSettingsProvider? settingsProvider, EffortLevel? level) {

@@ -269,12 +269,12 @@ public static class RoundGatePrompts {
         builder.AppendLine("原因: 挂起只能等真实存在的句柄；写错 id 会等一个永远不来的信号。");
         builder.AppendLine("当前运行中（按目标分组）：");
         foreach (var handle in running) {
-            var duplicate = handle.SameTargetCount > 1 ? $"（同目标 {handle.SameTargetCount} 路，只留一路）" : string.Empty;
+            var duplicate = handle.SameTargetCount > 1 ? $"（同目标 {handle.SameTargetCount} 路，可关/替/留）" : string.Empty;
             builder.AppendLine($"- {handle.Subject}：{handle.Handle} 已等 {handle.ElapsedText}{duplicate}");
         }
         if (running.Count == 0)
             builder.AppendLine("-（无）");
-        builder.AppendLine("正确写法: 从上表复制一个真实句柄重试；同一目标只需一个句柄；确实没有可等任务时改选 0 / 7 / 1。");
+        builder.AppendLine("正确写法: 从上表复制一个真实句柄重试；同一目标多路＝重复观测（结果相同），可关掉多余、用较晚发起的一路顶替旧的、或都留；确实没有可等任务时改选 0 / 7 / 1。");
         return builder.ToString();
     }
 }

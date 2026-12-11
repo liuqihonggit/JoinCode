@@ -142,6 +142,9 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             var toolName = SessionToolMap.BuildToolName(command);
             var attributionSessionId = SubAgentContext.Current?.SessionId;
             var instanceKey = $"{toolName}#{process.Id}";
+            // DSG058：等待对象只在注册时提取一次 —— 摘要分组、闸门回执、完成通知共用同一份身份。
+            // 提取失败返回 null 键，该条目在摘要里单独成行（宁可多一行，也不把两个目标错误合并）。
+            var (waitSubject, waitKey) = WaitTarget.FromCommand(command, workingDirectory);
             toolMap.Register(new ToolLifecycleInfo(
                 ToolName: toolName,
                 ProcessId: process.Id,
@@ -153,6 +156,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
                 SessionId = attributionSessionId,
                 InstanceId = instanceKey,
                 CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command, workingDirectory),
+                Subject = waitSubject,
+                WaitKey = waitKey,
             });
             registeredInstanceKey = instanceKey;
 

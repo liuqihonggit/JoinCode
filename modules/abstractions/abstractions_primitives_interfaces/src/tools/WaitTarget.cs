@@ -25,8 +25,8 @@ public static partial class WaitTarget {
     [GeneratedRegex(@"gh\s+run\s+wait\s+#?(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RunWaitCommand();
 
-    /// <summary>睡眠命令（sleep 90 / Start-Sleep -Seconds 90）。</summary>
-    [GeneratedRegex(@"(?:^|[\s;&|])(?:sleep|start-sleep)(?:\s+-seconds)?\s+(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>睡眠命令（sleep 90 / Start-Sleep -Seconds 90 / powershell -c "Start-Sleep -Seconds 90"）。</summary>
+    [GeneratedRegex(@"\b(?:sleep|start-sleep)\b(?:\s+-seconds)?\s+(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SleepCommand();
 
     /// <summary>

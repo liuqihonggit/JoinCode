@@ -341,6 +341,9 @@ public sealed class EngineApplicationBuilder {
         var swModels = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchModels(HTTP)");
         try {
             config = await FetchHubModelsAsync(config, configuredModel, modelConfigLoader, options.Vendor).ConfigureAwait(false);
+        } catch (ArgumentException ex) {
+            // 参数问题（如 --vendor 不存在）不是端点故障，报原文即可
+            throw new InvalidOperationException(ex.Message, ex);
         } catch (Exception ex) {
             throw new InvalidOperationException($"Hub /v1/models 端点不可达: {ex.Message}", ex);
         }
@@ -432,6 +435,16 @@ public sealed class EngineApplicationBuilder {
         if (modelsData?.Data is null || modelsData.Data.Count == 0) {
             Diag.WriteLine($"[HUB] /v1/models 目录为空（body={modelsJsonRaw.Length}B）—— Hub 侧还没有任何供应商拉到模型");
             return config;
+        }
+
+        // 无效 --vendor 不允许静默回退到别的供应商 —— 请求可能被发往用户没选的供应商
+        if (!string.IsNullOrWhiteSpace(vendorFilter)
+            && !modelsData.Data.Any(m => string.Equals(m.Provider, vendorFilter, StringComparison.OrdinalIgnoreCase))) {
+            var available = string.Join(", ", modelsData.Data
+                .Select(m => m.Provider)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase));
+            throw new ArgumentException($"--vendor '{vendorFilter}' 不在 Hub 可用供应商中（可用: {available}）");
         }
 
         var selectedModel = SelectHubModel(modelsData.Data, configuredModel, vendorFilter);

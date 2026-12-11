@@ -168,8 +168,16 @@ public sealed class McpCliCommand {
                     .Select(t => t.Category)
                     .OfType<string>()
                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(c => c, StringComparer.OrdinalIgnoreCase);
-                return OutputError($"未知分类: {category}。可用分类: {string.Join(", ", available)}", json);
+                    .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                var message = $"未知分类: {category}。可用分类: {string.Join(", ", available)}";
+                if (!json) {
+                    TerminalHelper.WriteError($"未知分类: {category}。可用分类:");
+                    foreach (var name in available)
+                        TerminalHelper.WriteError($"  {name}");
+                    return 1;
+                }
+                return OutputError(message, true);
             }
 
             if (json) {

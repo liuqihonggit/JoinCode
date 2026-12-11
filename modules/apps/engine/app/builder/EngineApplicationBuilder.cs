@@ -336,11 +336,15 @@ public sealed class EngineApplicationBuilder {
             config, fs, options.Settings).ConfigureAwait(false);
         swSandbox?.Stop();
 
-        // 从服务端 /v1/models 获取可用模型列表，优先使用 --vendor 筛选和用户配置的模型
-        var configuredModel = settings is not null && settings.TryGetActiveProfile(out var activeProfile) ? activeProfile.Model : null;
+        // 从服务端 /v1/models 获取可用模型列表：CLI 显式 --model 优先于 settings 里的历史模型，
+        // 且显式指定必须命中 —— 静默回退会让请求发往用户没选的模型
+        var explicitModel = !string.IsNullOrWhiteSpace(options.Model);
+        var configuredModel = explicitModel
+            ? options.Model
+            : settings is not null && settings.TryGetActiveProfile(out var activeProfile) ? activeProfile.Model : null;
         var swModels = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchModels(HTTP)");
         try {
-            config = await FetchHubModelsAsync(config, configuredModel, modelConfigLoader, options.Vendor).ConfigureAwait(false);
+            config = await FetchHubModelsAsync(config, configuredModel, modelConfigLoader, options.Vendor, explicitModel).ConfigureAwait(false);
         } catch (ArgumentException ex) {
             // 参数问题（如 --vendor 不存在）不是端点故障，报原文即可
             throw new InvalidOperationException(ex.Message, ex);
@@ -390,6 +394,33 @@ public sealed class EngineApplicationBuilder {
     }
 
     /// <summary>
+    /// 校验 CLI 显式 --model 是否命中 Hub 可用模型（含 --vendor 筛选范围）— 不命中即参数错误，
+    /// 不允许静默回退到别的模型（请求会发往用户没选的模型）。
+    /// </summary>
+    /// <param name="availableModels">Hub /v1/models 返回的模型。</param>
+    /// <param name="configuredModel">CLI 显式指定的模型名。</param>
+    /// <param name="vendorFilter">--vendor 筛选（null/空 = 不限供应商）。</param>
+    /// <exception cref="ArgumentException">指定的模型不在可用列表中。</exception>
+    internal static void ValidateExplicitModel(IReadOnlyList<HubModelInfo> availableModels, string? configuredModel, string? vendorFilter) {
+        if (string.IsNullOrWhiteSpace(configuredModel)) return;
+
+        var candidates = string.IsNullOrWhiteSpace(vendorFilter)
+            ? availableModels
+            : availableModels.Where(m => string.Equals(m.Provider, vendorFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (candidates.Any(m => string.Equals(m.Name, configuredModel, StringComparison.OrdinalIgnoreCase))) return;
+
+        var names = candidates
+            .Select(m => m.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var preview = string.Join(", ", names.Take(20));
+        var suffix = names.Count > 20 ? $" 等 {names.Count} 个" : "";
+        var scope = string.IsNullOrWhiteSpace(vendorFilter) ? "不在 Hub 可用模型中" : $"不在供应商 {vendorFilter} 的可用模型中";
+        throw new ArgumentException($"--model '{configuredModel}' {scope}（可用: {preview}{suffix}）");
+    }
+
+    /// <summary>
     /// 从服务端返回的模型列表中选择模型 — 优先使用 --vendor 筛选，再匹配配置的模型。
     /// 启动装配与 TUI 登录后刷新共用同一选择规则（TASK188）。
     /// </summary>
@@ -422,7 +453,7 @@ public sealed class EngineApplicationBuilder {
     /// <summary>
     /// 从 Hub /v1/models 获取模型列表并灌入 ModelConfigLoader
     /// </summary>
-    private static async Task<WorkflowConfig> FetchHubModelsAsync(WorkflowConfig config, string? configuredModel, IModelConfigLoader? modelConfigLoader, string? vendorFilter = null) {
+    private static async Task<WorkflowConfig> FetchHubModelsAsync(WorkflowConfig config, string? configuredModel, IModelConfigLoader? modelConfigLoader, string? vendorFilter = null, bool requireConfiguredModel = false) {
         using var modelClient = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
         var modelsResponse = await modelClient.GetAsync("http://localhost:3457/v1/models").ConfigureAwait(false);
         if (!modelsResponse.IsSuccessStatusCode) {
@@ -446,6 +477,8 @@ public sealed class EngineApplicationBuilder {
                 .Order(StringComparer.OrdinalIgnoreCase));
             throw new ArgumentException($"--vendor '{vendorFilter}' 不在 Hub 可用供应商中（可用: {available}）");
         }
+
+        if (requireConfiguredModel) ValidateExplicitModel(modelsData.Data, configuredModel, vendorFilter);
 
         var selectedModel = SelectHubModel(modelsData.Data, configuredModel, vendorFilter);
         config = config with { Provider = config.Provider with {

@@ -25,7 +25,7 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 183 / design 7 / refactor 8 / task 54 / fix 3） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 183 / design 7 / refactor 8 / task 54 / fix 5） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 14 / design 21 / task 142） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
@@ -176,6 +176,7 @@ modules/<domain>/docs/
 
 | 日期 | 变更 |
 |------|------|
+| 2026-12-11 | 新增 FIX008：gh 缓存把可变 PR/CI 状态当不可变事实——PR/check-runs/actions runs 改为直连，API/GraphQL 改绝对 TTL 不续期，日志长缓存保留；附四列验收表与真机记录。 |
 | 2026-12-11 | 新增 DSG058：后台投影统一设计（等待目标分组 + 通知断言/事实压实），含四列验收表与真机验收计划；当日施工完成，文档归档至 `implemented/design/`；模型级 `jcc -p` + Mock 模型验证"完成事实仅注入一次"，告警压实的模型级路径受 `-p` 宿主启动缺口限制（见文档 §9.4）。 |
 | 2026-12-11 | 新增 ADR 0202：节点实例清单 / 插件目录 / Bridge 管道顺序统一由 YAML+源生成器展开，禁止手写第二份组织关系。 |
 | 2026-12-10 | 新增 ADR 0201：真实用户走查按可用性/结构/易用性排序，要求实际复现与真机复验；TASK190 记录本批结果。 |

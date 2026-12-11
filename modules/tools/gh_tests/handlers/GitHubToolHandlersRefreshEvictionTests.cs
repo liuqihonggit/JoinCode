@@ -1,10 +1,9 @@
 namespace Gh.Tests;
 
 /// <summary>
-/// gh 工具 refresh 强制刷新测试 — 缺陷修复守卫：
-/// pr checks / pr view 此前无 refresh 参数（CLI --refresh 报未知选项），且 watch 轮询与普通查询
-/// 均命中 API 缓存（detail 10min）导致状态冻结（PR 已合并仍 open / run 已 cancelled 仍 pending）。
-/// 修复 = refresh=true 时 evict API 缓存 key 后重拉。
+/// gh 工具 refresh/缓存新鲜度测试 — 缺陷修复守卫：
+/// pr checks / pr view 此前均命中 API 缓存（detail 10min + 滑续期）导致状态冻结（PR 已合并仍 open / run 已 cancelled 仍 pending）。
+/// 修复 = PR/CI 端点默认不缓存；refresh 保留用于清理旧版本残留 key。
 /// </summary>
 public sealed partial class GitHubToolHandlersTests {
     /// <summary>构造带内存 KV 缓存的 handler（真实走 GhCacheService 路径，非 NoOp）</summary>
@@ -17,18 +16,18 @@ public sealed partial class GitHubToolHandlersTests {
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言取首个文本非空")]
     [Fact]
-    public async Task PrChecks_WithoutRefresh_HitsApiCache() {
+    public async Task PrChecks_WithoutRefresh_AlwaysRefetches() {
         var (handler, api) = CreateCachedHandler();
         api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"head":{"sha":"abc1"}}""" });
         api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"check_runs":[{"name":"build","conclusion":"success"}]}""" });
         var first = await handler.GhPrChecksAsync("42", common: new GitHubCommonOptions { Repo = "owner/repo" });
         first.GetFirstText()!.Should().Contain("1 通过");
 
-        // 换新响应但缓存 TTL 内 — 不带 refresh 应命中缓存不消费队列
+        // PR/check-runs 状态不缓存 — 不带 refresh 也必须消费新响应，不得返回 TTL 内的旧状态
         api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"head":{"sha":"abc1"}}""" });
         api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"check_runs":[{"name":"build","conclusion":"failure"}]}""" });
         var second = await handler.GhPrChecksAsync("42", common: new GitHubCommonOptions { Repo = "owner/repo" });
-        second.GetFirstText()!.Should().Contain("1 通过", "缓存命中返回旧状态（TTL 内）");
+        second.GetFirstText()!.Should().Contain("1 失败", "无 refresh 也必须拿到最新 check-runs");
     }
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言取首个文本非空")]
@@ -56,6 +55,20 @@ public sealed partial class GitHubToolHandlersTests {
         api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"number":42,"state":"closed","title":"t"}""" });
         var refreshed = await handler.GhPrViewAsync("42", refresh: true, common: new GitHubCommonOptions { Repo = "owner/repo" });
         refreshed.GetFirstText()!.Should().Contain("closed", "refresh=true 应 evict 缓存并重拉最新 PR 状态");
+    }
+
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言取首个文本非空")]
+    [Fact]
+    public async Task PrView_WithoutRefresh_AlwaysRefetches() {
+        // PR 状态不缓存 — 已合并 PR 不能因为旧缓存继续显示 open
+        var (handler, api) = CreateCachedHandler();
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"number":42,"state":"open","title":"t"}""" });
+        var first = await handler.GhPrViewAsync("42", common: new GitHubCommonOptions { Repo = "owner/repo" });
+        first.GetFirstText()!.Should().Contain("open");
+
+        api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = """{"number":42,"state":"closed","merged":true,"title":"t"}""" });
+        var second = await handler.GhPrViewAsync("42", common: new GitHubCommonOptions { Repo = "owner/repo" });
+        second.GetFirstText()!.Should().Contain("状态: merged", "无 refresh 也必须拿到最新 PR 状态，且 merged 不能显示成 closed");
     }
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言取首个文本非空")]

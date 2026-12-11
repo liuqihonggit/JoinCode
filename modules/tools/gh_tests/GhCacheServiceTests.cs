@@ -120,23 +120,72 @@ public sealed class GhCacheServiceTest {
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
-    public async Task WriteApiAsync_DetailEndpoint_Ttl10Minutes() {
+    public async Task WriteApiAsync_SearchEndpointWithoutLeadingSlash_Ttl2Minutes() {
+        var (svc, kv) = CreateService();
+        // handler 实际传入 search/issues（无前导斜杠），TTL 判定必须同样命中
+        await svc.WriteApiAsync("search/issues", null, "search-result", CancellationToken.None);
+        var raw = await kv.GetAsync(Encoding.UTF8.GetBytes("gh:api:search/issues"), CancellationToken.None);
+        raw.Should().NotBeNull();
+        AssertTtl(raw!, TimeSpan.FromMinutes(2));
+    }
+
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
+    [Fact]
+    public async Task WriteApiAsync_DetailEndpoint_Ttl30Seconds() {
         var (svc, kv) = CreateService();
         // 末段是数字 → detail 端点
         await svc.WriteApiAsync("/repos/x/y/issues/123", null, "detail", CancellationToken.None);
         var raw = await kv.GetAsync(Encoding.UTF8.GetBytes("gh:api:/repos/x/y/issues/123"), CancellationToken.None);
         raw.Should().NotBeNull();
-        AssertTtl(raw!, TimeSpan.FromMinutes(10));
+        AssertTtl(raw!, TimeSpan.FromSeconds(30));
     }
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
-    public async Task WriteApiAsync_DefaultEndpoint_Ttl5Minutes() {
+    public async Task WriteApiAsync_DefaultEndpoint_Ttl15Seconds() {
         var (svc, kv) = CreateService();
         await svc.WriteApiAsync("/repos/x/y/issues", null, "list", CancellationToken.None);
         var raw = await kv.GetAsync(Encoding.UTF8.GetBytes("gh:api:/repos/x/y/issues"), CancellationToken.None);
         raw.Should().NotBeNull();
-        AssertTtl(raw!, TimeSpan.FromMinutes(5));
+        AssertTtl(raw!, TimeSpan.FromSeconds(15));
+    }
+
+    [Theory]
+    [InlineData("/repos/x/y/pulls")]
+    [InlineData("/repos/x/y/pulls/977")]
+    [InlineData("/repos/x/y/commits/abc123/check-runs")]
+    [InlineData("/repos/x/y/commits/abc123/status")]
+    [InlineData("/repos/x/y/actions/runs/123")]
+    public async Task WriteApiAsync_VolatilePrCiState_IsNotCached(string path) {
+        var (svc, kv) = CreateService();
+        await svc.WriteApiAsync(path, null, "open", CancellationToken.None);
+
+        (await svc.TryGetApiAsync(path, null, CancellationToken.None)).Should().BeNull("PR/CI 状态必须每次读实时值");
+        (await kv.GetAsync(Encoding.UTF8.GetBytes($"gh:api:{path}"), CancellationToken.None)).Should().BeNull("可变状态不应落盘");
+    }
+
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
+    [Fact]
+    public async Task TryGetApiAsync_DoesNotRenewTtl() {
+        var (svc, kv) = CreateService();
+        const string key = "gh:api:/search/issues?q=bug";
+        await svc.WriteApiAsync("/search/issues?q=bug", null, "result", CancellationToken.None);
+        var before = ExtractExpiry((await kv.GetAsync(Encoding.UTF8.GetBytes(key), CancellationToken.None))!);
+
+        await Task.Delay(20);
+        (await svc.TryGetApiAsync("/search/issues?q=bug", null, CancellationToken.None)).Should().Be("result");
+        var after = ExtractExpiry((await kv.GetAsync(Encoding.UTF8.GetBytes(key), CancellationToken.None))!);
+
+        after.Should().Be(before, "可变 API 缓存读取不得滑动续期，否则热点 key 永不自然过期");
+    }
+
+    [Fact]
+    public async Task AutoMergeGraphql_IsNotCached() {
+        var (svc, _) = CreateService();
+        const string query = """{"query":"query { repository { pullRequest { autoMergeRequest { enabledAt } } } }"}""";
+        await svc.WriteGraphqlAsync(query, """{"data":{"repository":{"pullRequest":{"autoMergeRequest":null}}}}""", CancellationToken.None);
+
+        (await svc.TryGetGraphqlAsync(query, CancellationToken.None)).Should().BeNull("auto-merge 状态可变，不得缓存");
     }
 
     [Fact]

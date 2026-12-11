@@ -3,7 +3,7 @@ namespace McpToolDispatch;
 /// <summary>GitHub PR 工具 — view/list/diff。</summary>
 public partial class GitHubToolHandlers {
     /// <summary>
-    /// 查看 PR 详情 — 调 REST API 获取 PR 信息，verbose=true 返回完整 JSON（从缓存读），默认精简输出
+    /// 查看 PR 详情 — 调 REST API 获取 PR 信息，verbose=true 返回完整 JSON，默认精简输出（PR 状态不缓存）
     /// </summary>
     [McpTool(GitHubToolNameEnumConstants.GhPrView, "查看 PR 详情(号/标题/状态/URL/body/变更统计)", "github", ConcurrencySafe = true)]
     public async Task<ToolResult> GhPrViewAsync(
@@ -11,7 +11,7 @@ public partial class GitHubToolHandlers {
         [McpToolOptions] GitHubCommonOptions common,
         [McpToolParameter("comments=true 附带评论列表", Required = false)] bool? comments = null,
         [McpToolParameter("web=true 只返回 PR 浏览器 URL", Required = false)] bool? web = null,
-        [McpToolParameter("强制刷新缓存(默认 false,绕过 detail 10min TTL 直拉最新 state — 已知误导案例: PR 已合并仍显示 open)", Required = false)] bool? refresh = null,
+        [McpToolParameter("兼容参数(默认 false)：PR 状态已不缓存；true 会清掉旧版本残留的 detail 缓存 key", Required = false)] bool? refresh = null,
         CancellationToken cancellationToken = default)
         => await ExecuteGhAsync(common.Repo, common.WorkingDir, cancellationToken, async (client, owner, repoName) => {
             var number = ParseNumberFromRef(pr_number);

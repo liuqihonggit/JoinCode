@@ -14,7 +14,7 @@ public partial class GitHubToolHandlers {
         [McpToolParameter("轮询间隔秒数(可选,默认 10)", Required = false)] int? interval = null,
         [McpToolParameter("有失败立即标记(可选)", Required = false)] bool? fail_fast = null,
         [McpToolParameter("最大显示 check 数量(可选,默认全部,pass 最多 5)", Required = false)] int? limit = null,
-        [McpToolParameter("强制刷新缓存(默认 false,绕过 detail TTL 直拉最新 check-runs — 状态冻结/已 rerun 时用)", Required = false)] bool? refresh = null,
+        [McpToolParameter("兼容参数(默认 false)：check-runs 已不缓存；true 会清掉旧版本残留的缓存 key", Required = false)] bool? refresh = null,
         [McpToolParameter("显示全部 check(含全部 pass,默认 false 时 pass 最多显示 5 个)", Required = false)] bool? all = null,
         [McpToolOptions] GitHubCommonOptions? common = null,
         CancellationToken cancellationToken = default)
@@ -254,7 +254,7 @@ public partial class GitHubToolHandlers {
         if (failCount > 0 && !string.IsNullOrEmpty(headRef))
             sb.Append($"\n\n💡 排障建议:\njcc gh run list --branch {headRef} --limit 1  → 找到最新 run ID\njcc gh run view <run_id> --log_failed  → 直接拉失败步骤日志(智能定位错误行)");
         if (pendingCount > 0 && failCount == 0)
-            sb.Append($"\n\n⏳ {pendingCount} 个 check 仍在运行,建议过 30s 后用 --refresh 再查: jcc gh pr checks {prNumber} --refresh");
+            sb.Append($"\n\n⏳ {pendingCount} 个 check 仍在运行,建议过 30s 后直接再查: jcc gh pr checks {prNumber}");
         return sb.ToString();
     }
 

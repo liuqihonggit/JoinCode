@@ -1,6 +1,6 @@
 # TASK191 真实用户走查第三批（CLI 契约与错误路径）
 
-- 状态：进行中（2026-12-11）
+- 状态：待合并（2026-12-11；17 个提交，分支 `w2`，目标 `main`）
 - 起点基线：`353add092`；开始时 `git status --short --branch` 为 `## w2...origin/w2`，无未提交变更；备份 `.xxx/ux-20261211-baseline.bundle` 已 `git bundle verify`。
 - 依据：[ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)（可用性 → 统一结构 → 易用性/审美）、[ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md)、[ADR 0185](../adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md)、[ADR 0194](../adr/engineering_ci_test/0194-test-only-key-points-policy.md)。
 - 范围：CLI 首跑、参数解析边界、子命令输出契约（JSON/错误/退出码）、工具与经验库命令的错误文案；不把未实操的 TUI 视觉、GUI 与未触达工具标为通过。
@@ -61,7 +61,7 @@
 | 生成器缺值判定（末尾或下一个 token 是已知选项） | 全部 `AcceptsValue` 选项：`-p/-r/--model/--await/--format` 等 | ✅ | `jcc -p --await 5` → `✖ [ARG_PARSE_ERROR] -p 需要一个值（下一个参数 --await 是选项）`，exit 3；`jcc -r --json` → `-r 需要一个值（下一个参数 --json 是选项）`，exit 3；`jcc --model --version` → `--model 需要一个值（下一个参数 --version 是选项）`，exit 3；正常路径 `jcc --version` exit 0、`jcc rg "enum CliArg" ... -n` 命中 `CliArg.cs:7` exit 0 |
 | 显式空值快速失败 | `-p/--prompt`、`-r/--resume` | ✅ | `jcc -p ""` 与 `jcc -p "   "` 均立刻 exit 3：`-p/--prompt 需要一个非空值…`；`jcc --json -p ""` stdout 输出 `{"ok":false,"error":{"code":"ARG_PARSE_ERROR"…}}`，stderr 空；`jcc -r ""` → `-r/--resume 需要一个非空会话标识：用 /session list 查看可恢复会话`，exit 3 |
 | 子命令错误结构化 | `mcp_search` / `mcp_schema` / `mcp_list` / `mcp_call` / `slash_list` / `slash_schema` | ✅ | `jcc mcp_search git --json --bad-flag` → stdout `{"ok":false,"error":{"code":"ARG_PARSE_ERROR","message":"未知选项 '--bad-flag'"…}}`，exit 1，stderr 空；`jcc mcp_schema --json` → `message":"用法: jcc mcp_schema <tool> [--json]"`；`jcc mcp_list --json --bad`、`jcc slash_list --json --bad`、`jcc slash_schema --json` 同样结构化；文本模式 `jcc mcp_search --format text` 仍把用法写 stderr、stdout 空 |
-| 非法 `--json-schema` 启动期拒绝 | 引擎启动 `McpInitModule.ConfigureAsync` | ✅ | `jcc -p hi --json-schema "{not json" --await 20` → stderr `配置项 'json-schema' 的值无效: JSON Schema 无效（$: 无效的JSON Schema…）` + `配置项: json-schema`，exit 2；stdout 空；未进入 `[AI助手] 开始处理`（修复前只打一条后台日志后继续请求模型） |
+| 非法 `--json-schema` 启动期拒绝 | 引擎启动 `McpInitModule.ConfigureAsync` | ✅ | `jcc -p hi --json-schema "{not json" --await 20` → stderr `✖ [CONFIG_INVALID_VALUE] 配置项 'json-schema' 的值无效: JSON Schema 无效（$: 无效的JSON Schema…）` + `💡 请检查配置文件或环境变量后重试`，exit 2；stdout 空；未进入 `[AI助手] 开始处理`（修复前只打一条后台日志后继续请求模型） |
 | 会话恢复失败提示 | `-r/--resume` → `RESOURCE_SESSION_NOT_FOUND` | ✅ | `jcc --json -r definitely-no-such-session --await 10` → `{"ok":false,"error":{"code":"RESOURCE_SESSION_NOT_FOUND","message":"会话 'definitely-no-such-session' 不存在","hint":"在 jcc 交互界面输入 /session list 查看可恢复会话"…}}`，exit 5 |
 | 错误文案去内部层名 | `CliToolCommand` 全部错误出口、`ExperienceCommand` 全部错误出口 | ✅ | `jcc tool find` → `缺少查询关键词。` + 正确写法，exit 2；`jcc tool bogus` → `未知动作 'bogus'。` + 可用动作 + 正确写法，exit 2；`jcc tool help bogus` → `未找到节点 'bogus'。是否想用: tools？`，exit 1；`jcc tool call tools nope` → `分组 'tools' 内没有工具 'nope'。` + `该分组共 18 个工具（其中 9 个以独立进程运行）。`，exit 2；`jcc experience` → `缺少动作（experience reflect|propose|round|effective）。`，exit 1；`jcc experience propose` → `propose 缺少 --cue。`，exit 1。全文 `rg "拦截"` 仅剩一处代码注释 |
 | `--format` 帮助如实描述 | `-h options` 输出 | ✅ | 修复前 `--format` 行写「默认 text」，但 `jcc mcp_list` 首行即 `{"ok":true,...}`（JSON）、`jcc tool tree` 首行 `CLI 工具节点目录:`（文本）；修复后 `jcc -h options` → `--format <值> 输出格式 (text/json/ndjson)；默认由各命令决定`，exit 0；`jcc mcp_list --format text` → `agent (15):` 首行，exit 0 |
@@ -80,3 +80,32 @@
 - 需要真实模型的完整对话回合未在本批作为验收条件（本机凭据/上游状态不可控）。
 - `Program` 的 `UriFormatException` / 不支持的 scheme 两个配置错误分支：`JCC_ENDPOINT="http://[bad"` 与 `ftp://example.com/v1` 都先被 Provider 校验拦下（输出「未知的 Provider ''」），未走到这两个 catch；代码改动与 `ConfigurationException` 分支同源，但未取得独立真机证据。
 - 首次运行空供应商文案：本机 3457 端口由另一会话的 Hub 占用，`jcc -p hi` 会从 Hub 取到凭据并进入真实请求（exit 1234），空供应商路径无法复现；改动仅涉及提示文案与日志级别，编译 0 警告 0 错误，`Guard.Config.Tests` 1524 通过，但缺目标路径真机证据。
+
+## 6. 提交清单（17 个，基线上已合并的 main 提交不在列）
+
+1. `c19b1696c` docs: 走查第三批硬规矩与问题台账
+2. `0dd27447c` fix: 选项缺值不再吞掉后续选项
+3. `d59e86f26` fix: 空提示词与空会话标识快速失败
+4. `558aec83b` fix: 子命令 JSON 模式错误统一结构化输出
+5. `20a30983a` fix: 非法 JSON Schema 在请求模型前终止
+6. `0bd9014be` fix: 会话恢复失败指向会话列表而非对话历史
+7. `9f24b554c` fix: 工具与经验命令错误文案去掉内部层名
+8. `5be68efd5` fix: format 帮助不再声称统一默认 text
+9. `e89c057b6` fix: schema 子命令不再静默忽略未知选项
+10. `3dc983a66` fix: 工具名建议不再把远距离名字当拼写错误
+11. `1c39f22ab` fix: tool find 提示不再带 Markdown 反引号
+12. `7fe5d38fb` fix: shell 调用示例改为可直接复制的引号写法
+13. `57a999c01` fix: 帮助主题不存在时返回参数错误退出码
+14. `86332d28f` fix: mcp_search 无参时给出可执行的下一步
+15. `152e8ba03` fix: 致命配置错误按结构化错误呈现
+16. `2f10e3ff6` test: 非法 schema 用例改为期望配置错误
+17. `ab98ac5bb` fix: 首次运行缺少供应商时给出登录指引
+
+## 7. 验证汇总
+
+- 编译：`dotnet build modules/apps/cli/JoinCode.csproj -c Debug --no-restore` → 0 警告 0 错误（改生成器 `CliOptionGenerator` 时用 `--no-incremental` 全量重建）。
+- `Integration.Tests --filter ToolCallRepairServiceTests`：104 通过 0 失败。
+- `Host.Tests`：1534 通过 0 失败（含修正后的 `McpInitModuleTests`）。
+- `Guard.Config.Tests`：1524 通过 0 失败。
+- `Composition.Tests`：1229 通过 0 失败。
+- 真机验收均按「命令 / stdout / stderr / 退出码」四元组记录在 §4；未取得证据的路径单列在 §5。

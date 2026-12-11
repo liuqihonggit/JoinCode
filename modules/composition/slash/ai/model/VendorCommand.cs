@@ -48,6 +48,9 @@ public sealed class VendorCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        // Hub 托管下供应商由 Hub 按模型调度；本地切换会把协议/端点改回直连 —— 必须明说已脱离托管
+        var wasHubManaged = string.Equals(config.Provider?.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase);
+
         var switchService = ChatCommandBase.GetService<IProviderSwitchService>(context, typeof(IProviderSwitchService));
         if (switchService is not null) {
             var switched = switchService.SwitchTo(targetValue);
@@ -65,6 +68,9 @@ public sealed class VendorCommand : ChatCommandBase {
             // 端点是切换后唯一直观可见的「请求到底发去哪」凭据：此前只在单测里验过，
             // 用户与探针都只能猜（TASK151 §8.1）。
             TerminalHelper.WriteLine($"  端点: {DescribeEndpoint(config)}");
+            if (wasHubManaged) {
+                TerminalHelper.WriteLine($"  {TerminalColors.Warning}已退出 Hub 托管：后续请求直连 {switched.Vendor}，不再经本机 Hub 路由；如需回到托管请重启 jcc{AnsiStyleEnumConstants.Reset}");
+            }
             return ChatCommandResult.Continue();
         }
 

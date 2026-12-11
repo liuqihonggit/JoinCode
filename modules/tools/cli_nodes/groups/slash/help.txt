@@ -484,8 +484,8 @@ jcc-tool-slash — 斜杠命令节点（96 个命令）
     --flags                    string    可选   显示标志（可组合）  取值: -a/--all/-e/--error/-w/--warn/-i/--init/-p/--prompt/-l/--log/-c/--clear
 
   /diag — 查看崩溃快照和诊断信息
-    用法: /diag [recent|fence <name>|ack <id>|clear]
-    --action                   string    可选   诊断操作  取值: recent/fence/ack/detail/clear
+    用法: /diag [recent|fence <name>|ack <id>|detail <id>]
+    --action                   string    可选   诊断操作  取值: recent/fence/ack/detail
     --name                     string    可选   fence 围栏名 / ack|detail 快照 ID
 
   /export — 导出对话到文件或剪贴板

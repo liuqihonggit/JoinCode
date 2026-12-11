@@ -173,7 +173,7 @@ public sealed class DiagCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new DiagCommand();
         cmd.Name.Should().Be("diag");
-        cmd.Usage.Should().Be("/diag [recent|fence <name>|ack <id>|clear]");
+        cmd.Usage.Should().Be("/diag [recent|fence <name>|ack <id>|detail <id>]");
         cmd.IsHidden.Should().BeTrue();
     }
 }

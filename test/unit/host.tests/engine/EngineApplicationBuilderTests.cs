@@ -46,6 +46,37 @@ public sealed class EngineApplicationBuilderTests {
         Assert.Equal("hello-from-engine", entry.Message);
     }
 
+    [Theory]
+    [InlineData("gpt-4o", null)]
+    [InlineData("GPT-4O", "openai")]
+    public void ValidateExplicitModel_KnownModel_DoesNotThrow(string model, string? vendor) {
+        EngineApplicationBuilder.ValidateExplicitModel(HubModels(), model, vendor);
+    }
+
+    [Fact]
+    public void ValidateExplicitModel_UnknownModel_ThrowsWithAvailableList() {
+        var ex = Assert.Throws<ArgumentException>(
+            () => EngineApplicationBuilder.ValidateExplicitModel(HubModels(), "bogus-model", null));
+
+        Assert.Contains("bogus-model", ex.Message);
+        Assert.Contains("gpt-4o", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("claude-sonnet", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ValidateExplicitModel_ModelOutsideVendorScope_Throws() {
+        var ex = Assert.Throws<ArgumentException>(
+            () => EngineApplicationBuilder.ValidateExplicitModel(HubModels(), "claude-sonnet", "openai"));
+
+        Assert.Contains("供应商 openai", ex.Message);
+        Assert.DoesNotContain("claude-sonnet,", ex.Message);
+    }
+
+    private static List<HubModelInfo> HubModels() => [
+        new() { Name = "gpt-4o", Provider = "openai" },
+        new() { Name = "claude-sonnet", Provider = "anthropic" },
+    ];
+
     private sealed class RecordingModule(string name, List<string> calls) : IAppModule {
 
         public void ConfigureServices(IServiceCollection services, AppModuleContext context) {

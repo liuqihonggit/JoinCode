@@ -8,6 +8,9 @@ namespace JoinCode.ChatCommands;
 [ChatCommandArg("action", Type = "string", Description = "Hook 操作", Enum = new[] { "list", "add", "remove", "test" })]
 [ChatCommandArg("args", Type = "string", Description = "操作特定参数,如 add 的 Hook 配置")]
 public sealed class HooksCommand : ChatCommandBase {
+    /// <summary>支持的 Hook 事件清单（错误提示与列表页脚共用）。</summary>
+    private const string SupportedEvents = "PreToolUse, PostToolUse, Notification, Stop, SessionStart, SubagentStart, SubagentStop, PreCompact, PostCompact";
+
     /// <summary>
     /// 异步执行 /hooks 命令
     /// </summary>
@@ -56,7 +59,7 @@ public sealed class HooksCommand : ChatCommandBase {
                 TerminalHelper.WriteLine("  当前无已配置的 Hook");
                 TerminalHelper.NewLine();
                 TerminalHelper.WriteLine("使用 /hooks add <event> <command> 添加 Hook");
-                TerminalHelper.WriteLine("支持的事件: PreToolUse, PostToolUse, Notification, Stop, SessionStart");
+                TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
                 return ChatCommandResult.Continue();
             }
 
@@ -88,7 +91,7 @@ public sealed class HooksCommand : ChatCommandBase {
 
             TerminalHelper.NewLine();
             TerminalHelper.WriteLine("使用 /hooks add <event> <command> 添加 Hook");
-            TerminalHelper.WriteLine("支持的事件: PreToolUse, PostToolUse, Notification, Stop, SessionStart");
+            TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
         } catch (Exception ex) {
             ChatCommandBase.HandleError("加载Hook配置", ex);
         }
@@ -117,7 +120,7 @@ public sealed class HooksCommand : ChatCommandBase {
         var hookEvent = HookEventExtensions.FromValue(parts[1]);
         if (hookEvent is not { } evt) {
             TerminalHelper.WriteLine($"未知事件: {parts[1]}");
-            TerminalHelper.WriteLine("支持的事件: PreToolUse, PostToolUse, Notification, Stop, SessionStart, SubagentStart, SubagentStop, PreCompact, PostCompact");
+            TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
             return ChatCommandResult.Continue();
         }
 
@@ -158,6 +161,7 @@ public sealed class HooksCommand : ChatCommandBase {
         var hookEvent = HookEventExtensions.FromValue(removeParts[0]);
         if (hookEvent is not { } evt) {
             TerminalHelper.WriteLine($"未知事件: {removeParts[0]}");
+            TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
             return ChatCommandResult.Continue();
         }
 
@@ -183,6 +187,7 @@ public sealed class HooksCommand : ChatCommandBase {
         var hookEvent = HookEventExtensions.FromValue(parts[1]);
         if (hookEvent is null) {
             TerminalHelper.WriteLine($"未知事件: {parts[1]}");
+            TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
             return ChatCommandResult.Continue();
         }
 

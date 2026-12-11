@@ -74,6 +74,27 @@ public sealed class BridgeServeMultiQueryTests {
         Assert.Contains("interrupt", errorLines[0]);
     }
 
+    /// <summary>空提交（缺 text 且无附件）在协议层结构化拒绝：不执行回合、不冒 NRE 英文原文。</summary>
+    [Fact]
+    public async Task Submit_WithoutTextOrImages_ReturnsStructuredError() {
+        using var stdin = new StringReader(WriteRequest(new CliBridge.BridgeRequest.Submit(" ") { QueryId = "q-empty" }));
+        await using var stdout = new StringWriter();
+        var executed = false;
+
+        var exitCode = await BridgeServeLoop.RunAsync(stdin, stdout, new StringWriter(),
+            (input, consumer, ct) => { executed = true; return Task.CompletedTask; },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(0, exitCode);
+        Assert.False(executed);
+        var lines = stdout.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var errorLines = lines.Where(line => line.Contains("\"type\":\"error\"", StringComparison.Ordinal)).ToArray();
+        Assert.Single(errorLines);
+        Assert.Contains("submit 缺少 text 字段", errorLines[0]);
+        Assert.DoesNotContain(lines, line => line.Contains("Object reference", StringComparison.Ordinal));
+        Assert.Single(lines, line => line.Contains("\"type\":\"turn_completed\"", StringComparison.Ordinal));
+    }
+
     /// <summary>定向中断只杀自己：q-slow 被中断，q-fast 正常完成。</summary>
     [Fact]
     public async Task Interrupt_TargetsOnlyMatchingQuery() {

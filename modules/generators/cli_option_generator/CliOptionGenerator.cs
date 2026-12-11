@@ -196,7 +196,7 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
         // 解析循环
         sb.AppendLine("        for (var i = 0; i < args.Length; i++)");
         sb.AppendLine("        {");
-        sb.AppendLine($"            if (!__argMap.TryGetValue(args[i], out var cliArg)) {{ if (args[i].StartsWith('-')) {{ error = $\"Unknown option: {{args[i]}}\"; break; }} continue; }}");
+        sb.AppendLine($"            if (!__argMap.TryGetValue(args[i], out var cliArg)) {{ if (args[i].StartsWith('-')) {{ error = $\"未知选项: {{args[i]}}\"; break; }} continue; }}");
         sb.AppendLine();
         sb.AppendLine("            switch (cliArg)");
         sb.AppendLine("            {");

@@ -56,10 +56,33 @@ public sealed class SessionCommand : ChatCommandBase {
         await ResumeCommand.ResumeSessionAsync(id, context, ResumeEntrypoint.SlashCommandSessionId).ConfigureAwait(false);
     }
 
+    /// <summary>交互宿主（TUI 选择器 / 非管道终端）才需要二次确认；与 ResumeCommand 的宿主判定同源。</summary>
+    private static bool ShouldConfirmDelete(ChatCommandContext context) =>
+        context.Confirm is not null
+        && (context.BeginSessionPicker is not null || !Core.Utils.TestEnvironmentDetector.IsNonInteractive);
+
     private static async Task DeleteSession(ChatCommandContext context, string? id) {
         if (string.IsNullOrEmpty(id)) {
             TerminalHelper.WriteLine("用法: /session delete <id>");
             return;
+        }
+
+        // 删除的是整份会话目录（不可恢复），且当前会话边写边删会破坏 transcript
+        if (string.Equals(id, context.SessionId, StringComparison.OrdinalIgnoreCase)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}不能删除当前正在使用的会话，请切换/退出后再删除{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        // 交互宿主（TUI 注入选择器 / 终端非管道）删除前确认；管道脚本保持显式 ID 直删
+        if (ShouldConfirmDelete(context)) {
+            const string prompt = "该会话记录将被永久删除，确定继续吗？";
+            var confirmed = context.Confirm is { } confirm
+                ? confirm(prompt)
+                : await Confirmation.ConfirmAsync(prompt, context.CancellationToken).ConfigureAwait(false);
+            if (!confirmed) {
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}已取消删除{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
         }
 
         var transcriptService = ChatCommandBase.GetService<ITranscriptService>(context, typeof(ITranscriptService));

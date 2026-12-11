@@ -1,7 +1,7 @@
 namespace Composition.Tests.Commands;
 
 /// <summary>
-/// /version 命令单元测试 — 输出版本号/运行时/架构/OS 四要素,始终 Continue
+/// /version 命令单元测试 — 输出版本号/运行时/架构/系统四要素,始终 Continue
 /// </summary>
 [Collection("command-output")]
 public sealed class VersionCommandTest {
@@ -19,7 +19,7 @@ public sealed class VersionCommandTest {
         output.Should().Contain("  版本: ", "应输出版本号行");
         output.Should().Contain("  运行时: ", "应输出运行时信息行");
         output.Should().Contain("  架构: ", "应输出进程架构行");
-        output.Should().Contain("  OS: ", "应输出操作系统行");
+        output.Should().Contain("  系统: ", "应输出操作系统行");
     }
 
     [Fact]

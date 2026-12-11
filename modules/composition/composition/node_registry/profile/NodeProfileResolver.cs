@@ -64,15 +64,15 @@ public sealed class NodeProfileResolver {
 
     private ResolvedProfile Resolve(string profileName, HashSet<string> visited, int depth) {
         if (!_profiles.TryGetValue(profileName, out var profile))
-            throw new ArgumentException($"Profile '{profileName}' not found. Available: {string.Join(", ", _profiles.Keys.Order())}");
+            throw new ArgumentException($"Profile '{profileName}' 不存在。可用 Profile: {string.Join(", ", _profiles.Keys.Order())}");
 
         if (depth > MaxInheritanceDepth)
-            throw new InvalidOperationException($"Profile '{profileName}' inheritance chain exceeds max depth {MaxInheritanceDepth}");
+            throw new InvalidOperationException($"Profile '{profileName}' 继承链超过最大深度 {MaxInheritanceDepth}");
 
         if (profile.Inherits is null) return ResolveSelf(profile);
 
         if (visited.Contains(profileName))
-            throw new InvalidOperationException($"Circular inheritance detected: '{profileName}' is already in the chain [{string.Join(" → ", visited.Append(profileName))}]");
+            throw new InvalidOperationException($"Profile 继承成环: '{profileName}' 已出现在链中 [{string.Join(" → ", visited.Append(profileName))}]");
 
         visited.Add(profileName);
         var parent = Resolve(profile.Inherits, visited, depth + 1);

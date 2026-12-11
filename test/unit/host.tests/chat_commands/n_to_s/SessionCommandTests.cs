@@ -305,6 +305,69 @@ public sealed class SessionCommandTests {
         }
     }
 
+    /// <summary>在 TerminalHelper 重定向下执行命令并返回文本输出。</summary>
+    private static async Task<string> ExecuteWithCaptureAsync(ChatCommandContext context) {
+        TerminalHelper.Init();
+        var sb = new StringBuilder();
+        var originalOut = Console.Out;
+        await using var stringWriter = new StringWriter(sb);
+        try {
+            TerminalHelper.SetOut(stringWriter);
+            await new SessionCommand().ExecuteAsync(context).ConfigureAwait(true);
+        } finally {
+            TerminalHelper.SetOut(originalOut);
+        }
+        return sb.ToString();
+    }
+
+    [Fact]
+    public async Task Execute_Delete_CurrentSession_IsRejectedWithoutDeleting() {
+        var transcriptMock = new Mock<ITranscriptService>();
+        var fallbackProvider = new ServiceCollection().AddSingleton(transcriptMock.Object).BuildServiceProvider();
+        var context = new ChatCommandContext {
+            Arguments = "delete current-session-id",
+            CancellationToken = CancellationToken.None,
+            SessionId = "current-session-id",
+            Services = new CommandServiceProvider(new CommandServices {
+                ChatService = Mock.Of<IChatService>(),
+                CodeService = Mock.Of<ICodeService>(),
+                PlanService = Mock.Of<IPlanService>(),
+                FileSystem = TestFileSystem.Current,
+            }, fallbackProvider),
+        };
+
+        var output = await ExecuteWithCaptureAsync(context);
+
+        output.Should().Contain("不能删除当前正在使用的会话");
+        transcriptMock.Verify(s => s.DeleteTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "当前会话删除必须被拦截");
+    }
+
+    [Fact]
+    public async Task Execute_Delete_InteractiveHostDeclined_KeepsSession() {
+        var transcriptMock = new Mock<ITranscriptService>();
+        var fallbackProvider = new ServiceCollection().AddSingleton(transcriptMock.Object).BuildServiceProvider();
+        var context = new ChatCommandContext {
+            Arguments = "delete sess-other",
+            CancellationToken = CancellationToken.None,
+            SessionId = "current-session-id",
+            Services = new CommandServiceProvider(new CommandServices {
+                ChatService = Mock.Of<IChatService>(),
+                CodeService = Mock.Of<ICodeService>(),
+                PlanService = Mock.Of<IPlanService>(),
+                FileSystem = TestFileSystem.Current,
+            }, fallbackProvider),
+            Confirm = _ => false,
+            BeginSessionPicker = (_, _) => Task.FromResult<string?>(null),
+        };
+
+        var output = await ExecuteWithCaptureAsync(context);
+
+        output.Should().Contain("已取消删除");
+        transcriptMock.Verify(s => s.DeleteTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "确认拒绝后不得删除");
+    }
+
     private static ChatCommandContext CreateContext(string arguments) {
         return new ChatCommandContext {
             Arguments = arguments,

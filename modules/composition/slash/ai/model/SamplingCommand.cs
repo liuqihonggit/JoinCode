@@ -46,16 +46,20 @@ public sealed class SamplingCommand : ChatCommandBase {
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
-        settingsProvider.Temperature = temperature;
-
-        // 第二个可选参数 = MaxTokens；只给温度时保持原值（对齐 GUI 只动对应滑块语义）
+        // 第二个可选参数 = MaxTokens；只给温度时保持原值（对齐 GUI 只动对应滑块语义）。
+        // 先完成全部校验再写入 —— 顺序写入会在 MaxTokens 非法时留下半截温度修改。
+        int? parsedMaxTokens = null;
         if (args.Length >= 2) {
             if (!int.TryParse(args[1], out var maxTokens) || maxTokens <= 0) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}无效最大 Token 数: {args[1]}。须为正整数{AnsiStyleEnumConstants.Reset}");
                 return Task.FromResult(ChatCommandResult.Continue());
             }
-            settingsProvider.MaxTokens = maxTokens;
+            parsedMaxTokens = maxTokens;
         }
+
+        settingsProvider.Temperature = temperature;
+        if (parsedMaxTokens is { } newMaxTokens)
+            settingsProvider.MaxTokens = newMaxTokens;
 
         var newTemp = settingsProvider.Temperature?.ToString("0.00") ?? "默认";
         var newMax = settingsProvider.MaxTokens?.ToString() ?? "默认";

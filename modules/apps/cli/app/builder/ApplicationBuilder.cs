@@ -181,8 +181,7 @@ public static class ApplicationBuilder {
     public static CommandLineOptions ParseArgs(string[] args) {
         var result = CliArgParser.Parse(args);
         if (result.HasError) {
-            Cli.TerminalHelper.WriteLine($"错误: {result.Error}");
-            Cli.TerminalHelper.WriteLine("使用 --help 查看可用选项。");
+            ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(result.Error));
             Environment.Exit((int)ExitCode.ArgumentParseError);
         }
 

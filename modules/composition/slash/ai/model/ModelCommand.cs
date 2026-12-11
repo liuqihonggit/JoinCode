@@ -196,6 +196,16 @@ public sealed class ModelCommand : ChatCommandBase {
         var provider = GetCurrentProvider(context);
         var resolvedModelId = ResolveModelId(context, modelArg, provider);
         var catalog = ResolveModelCatalog(context);
+
+        // 目录可用时必须命中 —— 否则会把拼错的模型名持久化进 settings，下次启动静默换成别的模型
+        // （目录不可用属精简启动降级，保持原样透传）
+        if (catalog is not null
+            && !catalog.GetModelsForProvider(provider)
+                .Any(m => m.Id.Equals(resolvedModelId, StringComparison.OrdinalIgnoreCase))) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知模型: {modelArg}（输入 /model 查看 {catalog.GetProviderDisplayName(provider)} 可用模型）{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         var displayName = ResolveModelDisplayName(catalog, provider, resolvedModelId);
 
         await ApplyModelSwitchAsync(context, resolvedModelId).ConfigureAwait(false);

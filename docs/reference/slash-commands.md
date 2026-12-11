@@ -148,7 +148,7 @@
 |---|---|---|---|---|---|
 | `/copy` | 复制最近的 AI 回复到剪贴板（/copy N 复制第N条） | target=code\|c\|1\|2\|3 | — | — | — |
 | `/debuglog` | 显示运行流程全貌（初始化\|警告\|错误\|日志\|系统提示词） | flags=-a\|--all\|-e\|--error\|-w\|--warn\|-i\|--init\|-p\|--prompt\|-l\|--log\|-c\|--clear | — | — | — |
-| `/diag` | 查看崩溃快照和诊断信息 | action=recent\|fence\|ack\|detail\|clear, name | — | — | 是 |
+| `/diag` | 查看崩溃快照和诊断信息 | action=recent\|fence\|ack\|detail, name | — | — | 是 |
 | `/export` | 导出对话到文件或剪贴板 | target=--clipboard | — | — | — |
 | `/heapdump` | 生成堆转储用于诊断 | — | — | — | 是 |
 | `/statusline` | 切换状态栏显示 | action=on\|enable\|off\|disable\|format, template | — | — | — |

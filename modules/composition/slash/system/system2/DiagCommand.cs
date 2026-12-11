@@ -3,10 +3,10 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /diag 命令 — 查看崩溃快照和诊断信息
 /// 通过 ICrashSnapshotStore 查询最近崩溃、按围栏过滤、确认快照、查看详情
-/// 支持子操作：recent、fence、ack、detail、clear
+/// 支持子操作：recent、fence、ack、detail
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Diag, Description = "查看崩溃快照和诊断信息", Usage = "/diag [recent|fence <name>|ack <id>|clear]", Category = ChatCommandCategory.System, IsHidden = true)]
-[ChatCommandArg("action", Type = "string", Description = "诊断操作", Enum = new[] { "recent", "fence", "ack", "detail", "clear" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Diag, Description = "查看崩溃快照和诊断信息", Usage = "/diag [recent|fence <name>|ack <id>|detail <id>]", Category = ChatCommandCategory.System, IsHidden = true)]
+[ChatCommandArg("action", Type = "string", Description = "诊断操作", Enum = new[] { "recent", "fence", "ack", "detail" })]
 [ChatCommandArg("name", Type = "string", Description = "fence 围栏名 / ack|detail 快照 ID")]
 public sealed class DiagCommand : ChatCommandBase {
     /// <summary>

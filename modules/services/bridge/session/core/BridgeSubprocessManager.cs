@@ -543,7 +543,7 @@ public sealed class BridgeSubprocessSpawner {
     /// 构建子进程命令行参数 — 使用 ArgumentList 消除字符串拼接注入风险。
     /// <para>TASK138：**只拼本仓 <c>jcc</c> 真实解析的选项**。此前照 TS 端拼了 <c>--print</c> /
     /// <c>--sdk-url</c> / <c>--session-id</c> / <c>--replay-user-messages</c> / <c>--debug-file</c>，
-    /// 这五个在 CLI 的 <c>CliArg</c> 里都没有登记，子进程第一个 token 就倒（<c>Unknown option</c>），
+    /// 这五个在 CLI 的 <c>CliArg</c> 里都没有登记，子进程第一个 token 就倒（<c>未知选项</c>），
     /// 也就是说该路径从未真实跑通过。逐项取舍见 <c>docs/proposed/task/TASK138-*.md</c> §4。
     /// TASK142-A：<c>--replay-user-messages</c> 已补上真实消费方（回显用户消息供父进程派生会话标题），
     /// 因此恢复该参数；其余四个仍因无消费方/语义不兼容而保持不拼。</para>

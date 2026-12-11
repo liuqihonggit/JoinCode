@@ -107,6 +107,18 @@ public sealed class ReviewCommandTest {
     }
 
     [Fact]
+    public async Task Execute_NonNumericArg_ShowsUsageWithoutCallingChat() {
+        var (cmd, chat, context) = Arrange(arguments: "bogus");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("无效 PR 编号: bogus。用法: /review [pr-number]");
+        output.Should().NotContain("正在审查...", "参数非法时不能退化成无 PR 号审查");
+        chat.Verify(c => c.SendMessageStreamAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ReviewCommand();
         cmd.Name.Should().Be("review");

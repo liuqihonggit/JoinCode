@@ -14,6 +14,12 @@ public sealed class ReviewCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context);
 
+        // 非数字参数不能退化成「无 PR 号」模板 —— 否则拼错会直接发起一轮 LLM 审查
+        if (!string.IsNullOrEmpty(args) && (!int.TryParse(args, out var prNumber) || prNumber <= 0)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}无效 PR 编号: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         // 无参数时：交互式选择审查方式
         // 对齐 TS: UltrareviewOverageDialog — 审查选项选择
         if (string.IsNullOrEmpty(args) && !Core.Utils.TestEnvironmentDetector.IsNonInteractive && context.TryGetCommandServices()?.ChatService is not null) {

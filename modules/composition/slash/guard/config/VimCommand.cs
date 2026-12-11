@@ -43,10 +43,20 @@ public sealed class VimCommand : ToggleCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <param name="args">原始参数字符串</param>
     /// <returns>表示异步操作完成的任务</returns>
-    protected override Task OnDefaultAsync(ChatCommandContext context, string args)
-        => ResolveToggleAction(args) == ToggleAction.Status
-            ? ShowCurrentModeAsync(context)
-            : base.OnDefaultAsync(context, args);
+    protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
+        var action = ResolveToggleAction(args);
+        if (action == ToggleAction.Status)
+            return ShowCurrentModeAsync(context);
+
+        // 拼错参数不能静默当成 toggle —— 无参才切换，未知参数给用法
+        if (action is null && !string.IsNullOrWhiteSpace(args)) {
+            TerminalHelper.WriteLine($"未知参数: {args}");
+            TerminalHelper.WriteLine($"用法: {Usage}，或不带参数切换");
+            return Task.CompletedTask;
+        }
+
+        return base.OnDefaultAsync(context, args);
+    }
 
     /// <summary>
     /// 显示当前编辑模式 — 读取 IEditorModeService 当前模式并输出,不触发引擎启停与模式切换

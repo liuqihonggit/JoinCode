@@ -25,7 +25,7 @@ public static partial class LocalizerInitializer {
 
         // === AgentsCommand ===
         defaultEntries[StringKey.HostAgentsUnknownAction] = "Unknown action: {0}";
-        defaultEntries[StringKey.HostAgentsAvailableActions] = "Available actions: list, info";
+        defaultEntries[StringKey.HostAgentsAvailableActions] = "Available actions: list, info, resume-all";
         defaultEntries[StringKey.HostAgentsProviderUnavailable] = "Agent definition provider unavailable";
         defaultEntries[StringKey.HostAgentsNoAgents] = "  No agents available";
         defaultEntries[StringKey.HostAgentsCancelled] = "Cancelled";
@@ -48,7 +48,7 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostAgentsMcServersLabel] = "MCP servers:";
 
         zhEntries[StringKey.HostAgentsUnknownAction] = "未知操作：{0}";
-        zhEntries[StringKey.HostAgentsAvailableActions] = "可用操作：list, info";
+        zhEntries[StringKey.HostAgentsAvailableActions] = "可用操作：list, info, resume-all";
         zhEntries[StringKey.HostAgentsProviderUnavailable] = "代理定义提供者不可用";
         zhEntries[StringKey.HostAgentsNoAgents] = "当前无可用代理";
         zhEntries[StringKey.HostAgentsCancelled] = "已取消";

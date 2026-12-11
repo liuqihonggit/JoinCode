@@ -160,7 +160,7 @@ public sealed class AgentsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作：bogus");
-        output.Should().Contain("可用操作：list, info");
+        output.Should().Contain("可用操作：list, info, resume-all");
     }
 
     [Fact]

@@ -303,20 +303,22 @@
 
 ### 7.4 提交记录（续批三）
 
-- `b61b5330d` fix: /config remove 对不存在的键不再报已移除
-- `6667a7952` fix: /agents info 接受列表展示的内置代理 DisplayId
-- `e0e1de6ff` refactor: 内置代理使用场景文案中文化
-- `c235e893a` fix: 参数缺值与配置文件缺失错误中文化并按错误呈现
-- `d9d64b189` fix: 隐私设置保存失败不再报已启用且标签中文化
-- `fd0395d6f` fix: /add-dir --remember 保存失败不再报已保存
-- `756c54545` fix: /statusline 保存失败不再报已启用/已禁用
-- `3d2515b65` fix: 注册命令面配置键并杜绝写入失败后的假读回
-- `72f1737cc` test: 对齐 --settings 缺失错误的本地化断言
-- `94d78fe7f` fix: /vim 未知参数不再静默切换模式
-- `c72f9aa97` fix: /worktree remove 按帮助文档路由到移除分支
-- `d32a4cbf2` fix: 权限规则命令只开放提示中的 allow/ask/plan 模式并展示用户模式名
-- `b4d99f816` fix: /brief 未知参数不再静默切换模式
-- `05832471f` fix: /export 未知选项不再静默导出默认文件
+- `6fd61cb6f` fix: /config remove 对不存在的键不再报已移除
+- `1a4fec035` fix: /agents info 接受列表展示的内置代理 DisplayId
+- `4376995a1` refactor: 内置代理使用场景文案中文化
+- `ed34aeb3a` fix: --settings 配置文件缺失错误中文化
+- `5e2c00624` fix: 隐私设置保存失败不再报已启用且标签中文化
+- `8bba36046` fix: /add-dir --remember 保存失败不再报已保存
+- `5ffc72780` fix: /statusline 保存失败不再报已启用/已禁用
+- `a348b0183` fix: 注册命令面配置键并杜绝写入失败后的假读回
+- `d69c12585` test: 对齐 --settings 缺失错误的本地化断言
+- `03664e549` fix: /vim 未知参数不再静默切换模式
+- `4f317c8b3` fix: /worktree remove 按帮助文档路由到移除分支
+- `3d8ead701` fix: 权限规则命令只开放提示中的 allow/ask/plan 模式并展示用户模式名
+- `55d413792` fix: /brief 未知参数不再静默切换模式
+- `a5ca899d5` fix: /export 未知选项不再静默导出默认文件
+- `7926b85dc` docs: 补记续批三随机走查问题与真机验收
+- `e70d598d2` test: GUI 模型持久化测试先建立当前 profile
 
 ### 7.5 未验证路径 / 残余风险
 

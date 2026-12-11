@@ -168,6 +168,15 @@ public sealed class HooksCommand : ChatCommandBase {
         var hook = new BashCommandHook { Command = removeParts[1] };
 
         try {
+            // 移除不存在的 Hook 时 provider 静默 no-op —— 先查再删，避免假报「已移除」
+            var group = await hookManager.LoadAllHooksAsync(ct).ConfigureAwait(false);
+            var exists = group.GetAllHooksForEvent(evt)
+                .Any(h => h.Source == HookSource.UserSettings && h.Command.IsEqualTo(hook));
+            if (!exists) {
+                TerminalHelper.WriteLine($"未找到 Hook: 事件={evt}, 命令={removeParts[1]}");
+                return ChatCommandResult.Continue();
+            }
+
             await hookManager.RemoveHookAsync(HookSource.UserSettings, evt, null, hook, ct).ConfigureAwait(false);
             TerminalHelper.WriteLine($"已移除 Hook: 事件={evt}, 命令={removeParts[1]}");
         } catch (Exception ex) {

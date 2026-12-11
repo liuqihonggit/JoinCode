@@ -140,7 +140,14 @@ public sealed class HooksCommandTest {
 
     [Fact]
     public async Task Execute_RemoveValidHook_PersistsRemoval() {
-        var (cmd, manager, context) = Arrange(arguments: "remove PreToolUse echo 检查权限");
+        var group = new HookConfigurationGroup();
+        group.Add(new SourcedHookConfig {
+            Event = HookEvent.PreToolUse,
+            Command = new BashCommandHook { Command = "echo 检查权限" },
+            Matcher = null,
+            Source = HookSource.UserSettings,
+        });
+        var (cmd, manager, context) = Arrange(arguments: "remove PreToolUse echo 检查权限", group: group);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
@@ -152,6 +159,25 @@ public sealed class HooksCommandTest {
             null,
             It.Is<BashCommandHook>(h => h.Command == "echo 检查权限"),
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_RemoveMissingHook_DoesNotClaimRemoved() {
+        var group = new HookConfigurationGroup();
+        group.Add(new SourcedHookConfig {
+            Event = HookEvent.PreToolUse,
+            Command = new BashCommandHook { Command = "echo other" },
+            Matcher = null,
+            Source = HookSource.UserSettings,
+        });
+        var (cmd, manager, context) = Arrange(arguments: "remove PreToolUse echo 检查权限", group: group);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未找到 Hook: 事件=PreToolUse, 命令=echo 检查权限");
+        output.Should().NotContain("已移除 Hook", "不存在的 Hook 不能假报移除成功");
+        manager.Verify(m => m.RemoveHookAsync(It.IsAny<HookSource>(), It.IsAny<HookEvent>(), It.IsAny<string>(), It.IsAny<HookCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

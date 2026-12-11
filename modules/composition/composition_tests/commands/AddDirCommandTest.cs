@@ -32,6 +32,8 @@ public sealed class AddDirCommandTest {
         if (configOverride is null) {
             config.Setup(c => c.GetAsync("permissions.additionalDirectories", It.IsAny<CancellationToken>()))
                 .ReturnsAsync((string?)null);
+            config.Setup(c => c.SetAsync("permissions.additionalDirectories", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
         }
 
         var fs = TestFileSystem.Current;
@@ -112,6 +114,23 @@ public sealed class AddDirCommandTest {
         config.Verify(c => c.SetAsync("permissions.additionalDirectories", fullPath, It.IsAny<CancellationToken>()),
             Times.Once, "--remember 应把目录追加持久化到本地设置");
         output.Should().Contain($"已添加工作目录: {fullPath} (已保存到本地设置)");
+    }
+
+    [Fact]
+    public async Task Execute_WithRemember_PersistFailure_DoesNotClaimSaved() {
+        var dir = Path.Combine(Path.GetTempPath(), "adddir-remember-fail");
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.GetAsync("permissions.additionalDirectories", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string?)null);
+        config.Setup(c => c.SetAsync("permissions.additionalDirectories", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var (cmd, _, _, _, context, fs) = Arrange(arguments: $"{dir} --remember", configOverride: config);
+        fs.CreateDirectory(dir);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("本次生效，但保存设置失败");
+        output.Should().NotContain("已保存到本地设置", "写盘失败不得回报已保存");
     }
 
     [Fact]

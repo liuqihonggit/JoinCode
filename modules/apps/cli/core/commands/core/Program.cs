@@ -96,9 +96,7 @@ partial class Program {
 
                 // 非 SelfHelp 子命令的 --help（如 `jcc mcp_call --help`）应展示该命令自己的用法，
                 // 不能落到全局概览——那等于让用户再猜一次命令名。
-                App.Builder.ApplicationBuilder.ShowHelp(args[idx]);
-                return 0;
-            }
+                return App.Builder.ApplicationBuilder.ShowHelp(args[idx]) ? 0 : 3;            }
 
             // 4. 参数解析 → CommandLineOptions（后续全部使用 options，不再传递原始 args）
             // TASK100: --dump-nodes 是纯诊断命令，先于参数解析处理 —— --json / --verify 是它私有的
@@ -110,7 +108,7 @@ partial class Program {
             var swParse = PerfTimer.Start("ParseArgs");
             options = App.Builder.ApplicationBuilder.ParseArgs(args);
             swParse?.Stop();
-            if (options.ShowHelp) { App.Builder.ApplicationBuilder.ShowHelp(GetHelpTopic(args)); return 0; }
+            if (options.ShowHelp) return App.Builder.ApplicationBuilder.ShowHelp(GetHelpTopic(args)) ? 0 : 3;
             if (options.ShowVersion) { App.Builder.ApplicationBuilder.ShowVersion(); return 0; }
 
             // --dump-profile: 诊断命令 — 输出后直接退出

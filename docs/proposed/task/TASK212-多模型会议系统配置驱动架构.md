@@ -35,10 +35,12 @@
 - [x] P3.5 单测 6/6 + 全仓 239 项目编译 + 真机验预算简报/准入通过拒绝/掉线跳过/独立进程持久化 → commit
 
 ### P4 装配与傻瓜化配置
-- [ ] P4.1 meeting.json schema + 校验（fail-closed 错误诱导四要素）
-- [ ] P4.2 YAML profile 追加 `meeting-runtime` consumer + 零件 id 登记
-- [ ] P4.3 `JCC_MEETING_CONFIG` 环境变量接配置路径 + 启动诊断
-- [ ] P4.4 全量编译 → 完整真机验收（成功/失败/边界）→ commit
+- [x] P4.1 `MeetingConfig` DTO + `MeetingConfigValidator`（零 IO 纯静态）+ `MeetingConfigLoader`（IO 经注入的 `IFileSystem`，禁止 `File.*`）+ 源生成 JsonContext；单测 12/12
+- [ ] P4.2 YAML profile 追加 `meeting-runtime` consumer + 零件 id 登记 —— **未做（阻塞）**：`connection-profile` / `budget-ledger` / `presence-policy` 目前是普通静态类，不是 `[NodeFactory]` 登记的零件；直接写进 profile 会命中 `NodeProfileLoader` 的节点校验而启动失败。需先把三个零件做成可登记节点，属装配层改造，另开任务。
+- [x] P4.3 `JCC_MEETING_CONFIG` 环境变量（`JccEnvVar.MeetingConfig` + `SubCommandInfo`）+ 加载诊断 `[MEETING-CONFIG]`；未设置时明确报错而非静默走默认
+- [x] P4.4 编译（测试项目链路 0 警告 0 错误、CLI 0 警告 0 错误）→ 真机验收 5 条路径全过 → commit
+
+> P4 范围收缩的诚实说明：`meeting_apply` 已让「一份 JSON → 会议」真机可跑；但 `provider` 是否命中已启用节点这一项**尚未接入校验**（`MeetingConfigLoader` 的 `isProviderKnown` 形参传 `null`，即只做语法校验）。原因：供应商目录 `ProviderCatalog` 是实例对象、工具层未持有；接入需装配层注入。这是已知缺口，不是已完成项。
 
 ## 四列验收表
 
@@ -49,8 +51,8 @@
 | A3 双层额度账本（默认 200 USD） | `BudgetLedger` 纯逻辑 + `MeetingBudgetData` | 发言前/后（P4 接工具） | ✅ | ✅ 单测 10/10 + 真机 49 房间账本落盘 totalUsd=200 / 独立进程读回 |
 | A4 额度不足掉线 | `PresencePolicy` + `MemberOfflineRecord` | team_mark_offline → IsActive=false → 轮盘跳过 | ✅ | ✅ 单测 6/6 + 真机标记 bob 掉线后连续 4 轮只点 carol/alice（跳过 bob） |
 | A5 开会提示预算/成员状态 | `MeetingBrief.Build` | team_get_budget | ✅ | ✅ 真机简报显示总池 200 + 3 成员额度状态 + bob 离线原因（独立进程读回） |
-| A6 傻瓜化 JSON 配置 | meeting.json schema + 校验 | 编排层加载 | ☐ | ☐ |
-| A7 YML 零件组装可替换 | YAML profile + PartKind | NodeProfileLoader | ☐ | ☐ |
+| A6 傻瓜化 JSON 配置 | `MeetingConfig` + `MeetingConfigValidator` + `MeetingConfigLoader` | meeting_apply 工具 | ✅ | ✅ 单测 12/12 + 真机：合规配置一键装配（团队/模式/预算/成员画像全落盘）；违规配置 fail-closed 逐字段四要素 |
+| A7 YML 零件组装可替换 | YAML profile + PartKind | NodeProfileLoader | ☐ | ☐ 阻塞：零件尚未登记为 `[NodeFactory]` 节点，写进 profile 会启动失败（见 P4.2 说明） |
 | A8 公平轮盘（复用） | RoundRobinScheduler | meeting-runtime | ✅ | ✅ DSG060 真机 9 路径 |
 
 ## 真机验收命令记录（施工逐条回填真实输出）
@@ -67,6 +69,14 @@
 | `mcp_call team_budget_check`（alice, 0.05 / bob, 300） | `准入通过·alice` / `准入拒绝·bob 层级 Meeting` | 成功-小额准入；失败-超额拒绝 |
 | `mcp_call team_mark_offline`（bob, quota_exhausted）→ advance ×4 | `成员 bob 已掉线`；4 轮依次为 carol/alice/carol/alice（无 bob） | 成功-掉线后轮盘跳过 |
 | `mcp_call team_get_budget`（独立进程） | `· bob：离线（额度耗尽）` | 成功-掉线状态跨进程持久化 |
+| `mcp_call meeting_apply {config_path: meeting-bad.json}` | 6 条字段错误一次列出：`speaking_mode` 非法 / `waterline 0` / `budget_usd 0` / `model 空` / `endpoint` 缺 scheme / `api_key_env` 疑似明文（打码 `sk***4a`） | 失败-配置违规 fail-closed 且四要素齐全 |
+| `JCC_TEAM_ROUND_ROBIN=1 mcp_call meeting_apply {config_path: meeting-ok.json}` | `团队: team_0051_…` `模式: 轮盘辩论 (round_robin) · 主持人: alice` `总池: 150.00 USD` + 成员逐行列出 | 成功-一份 JSON 装配会议（成员端点 `:8001`/`:8002` 各自保留） |
+| 核对 `state.json`（meeting 团队） | `mode=1`（RoundRobin）；`budget={"totalUsd":150,…}`；memberDetails 两条各带 `model{provider,modelId,endpoint,apiKeyEnv,quotaUsd}`，无明文密钥 | 成功-装配结果跨进程落盘 |
+| `mcp_call team_get_budget`（team_0051，独立进程） | `总池 150.00 USD，剩余 150.00 USD`；`alice：在线，成员额度 50.00 USD`；`bob：成员额度 未单设（用总池）` | 成功-预算与成员额度读回一致 |
+| `JCC_TEAM_WATERLINE=4 mcp_call team_advance_round` ×2（team_0051） | `被点名者: alice` `水位线: 0/4` → `被点名者: bob` | 成功-装配后的会议可直接轮盘发言 |
+| `mcp_call meeting_apply {config_path: meeting-noflag.json}`（开关 off） | `轮盘辩论模式未启用：请设置 JCC_TEAM_ROUND_ROBIN=1…`；state.json 中 `p4-noflag-1212` 计数 0 | 边界-开关预检在建团队之前，不留孤儿团队 |
+| `JCC_MEETING_CONFIG=… mcp_call meeting_apply '{}'` | `团队: team_0053_…` `模式: 轮盘辩论` | 成功-路径只给环境变量即可装配 |
+| `mcp_call meeting_apply '{}'`（未设环境变量、未传路径） | `未设置 JCC_MEETING_CONFIG（环境变量名: JCC_MEETING_CONFIG）。处置: 设置…或改用路径参数` | 失败-缺配置明确报错，不静默走默认 |
 
 ### P1 编译/单测记录
 - `dotnet build Abstractions.Models.csproj`：0 警告 0 错误
@@ -77,3 +87,4 @@
 <!-- 🤖 Auto Decision: P1 连接画像做成零 IO 纯静态零件（ConnectionProfile.Project），密钥经注入的 apiKeyResolver 解析而非直读 Environment；原因: 纯函数可确定性单测钉死"密钥只取环境变量值不落名字"红线，直读环境会让单测依赖外部状态违背 ADR 0186；替代方案: 构造函数注入 IConfiguration（需起 DI 容器，高频环超预算，已否决）；验证: 8/8 单测含密钥不落明文断言，全仓 239 项目编译通过，真机 49 个旧团队无新字段正常读出。 -->
 <!-- 🤖 Auto Decision: P2 账本采用「预占+冲正」两阶段（Reserve 锁估值 / Settle 按实际 token 记账），准入是硬门槛但已在飞的发言不追回超估值；原因: 会议预算是硬上限，纯事后结算会让"额度不足掉线"滞后失效，而强行截断已生成的回复不合理；替代方案: 仅事后结算允许透支（否决，破坏硬上限语义）/ 预占即扣死不冲正（否决，实际 token 常低于乐观估值会误扣）；验证: 10/10 单测含双层顺序/预占挤占/冲正按实际/成员隔离，真机 49 房间账本落盘 totalUsd=200 且独立进程读回无回归。 -->
 <!-- 🤖 Auto Decision: P3 掉线不塞进 TeamManager 的 AdvanceRound 判额度（通讯层不感知额度，DSG061 分层红线），改为 PresencePolicy 纯零件产出判定、team_mark_offline 工具落到账本 Offline 记录 + IsActive=false，轮盘跳过复用 GetOrderedActiveMembers 既有 IsActive 过滤；原因: 保通讯层纯净且零改调度器；替代方案: TeamManager 内判额度直接跳过（否决，领域层耦合编排逻辑且难单测）；发现并修复: 源生成器只接受 string 工具参数，budget_check 的 decimal 参数改 string+TryParse；验证: 单测 6/6，真机标记 bob 掉线后连续 4 轮跳过 bob，独立进程简报读到离线原因。 -->
+<!-- 🤖 Auto Decision: P4 配置读取改「注入 IFileSystem 的实例加载器 + 零 IO 纯校验器」两层，而不是静态类直读 File；原因: JCC9001 明令禁止直连 File.*（测试要 0 磁盘），且校验规则必须能在不起文件系统的前提下确定性单测；替代方案: 静态 Loader 内读文件（否决，编译期即被 JCC9001 拦下，且规则与 IO 混在一起）；开关预检前移到 CreateTeamAsync 之前（原因: 否则开关关闭时已建团队才发现切模式失败，留下半配置孤儿团队，真机验证 state.json 中 noflag 团队计数为 0）；范围收缩: YAML meeting-runtime consumer 未做（零件未登记为 NodeFactory 节点，写入 profile 会启动失败），provider 已启用校验未接（ProviderCatalog 为实例对象、工具层未持有），两项均如实标注为缺口；验证: 单测 12/12，真机 5 类路径（违规拒绝/一键装配/跨进程读回/开关边界/缺配置报错）全过。 -->

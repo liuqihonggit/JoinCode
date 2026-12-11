@@ -118,6 +118,9 @@ public enum JccEnvVar {
     [EnumValue("JCC_TEAM_WATERLINE")]
     [SubCommandInfo("轮盘水位线阈值 (默认 3，新消息累积达标提示需发言)", "运行时配置")]
     TeamWaterline,
+    [EnumValue("JCC_MEETING_CONFIG")]
+    [SubCommandInfo("会议配置文件 meeting.json 路径 (未设置时 meeting_apply 需显式传路径)", "运行时配置")]
+    MeetingConfig,
     // 新增: Brief 模式环境变量绕过（对齐 TS CLAUDE_CODE_BRIEF）
     [EnumValue("JCC_BRIEF")] Brief,
 

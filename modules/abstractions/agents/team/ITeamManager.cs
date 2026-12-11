@@ -201,6 +201,16 @@ public interface ITeamManager : IAsyncDisposable {
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 设置成员的模型画像（模型/端点/密钥环境变量/成员额度）— DSG061 / ADR 0204。
+    /// <para>模型为 null 表示清空画像，回落全局供应商配置。</para>
+    /// </summary>
+    Task<OperationResult<TeamInfo?>> SetMemberModelAsync(
+        string teamId,
+        string agentId,
+        ModelRef? model,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 获取团队允许路径
     /// </summary>
     Task<IReadOnlyCollection<TeamAllowedPath>> GetTeamAllowedPathsAsync(

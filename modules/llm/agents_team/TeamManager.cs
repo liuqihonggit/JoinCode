@@ -713,6 +713,48 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// 设置成员模型画像 — DSG061 / ADR 0204。
+    /// </summary>
+    /// <param name="teamId">团队 ID</param>
+    /// <param name="agentId">成员 ID</param>
+    /// <param name="model">模型画像；null 表示清空并回落全局供应商</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>设置结果（成功包含更新后的团队信息）</returns>
+    public async Task<OperationResult<TeamInfo?>> SetMemberModelAsync(
+        string teamId,
+        string agentId,
+        ModelRef? model,
+        CancellationToken cancellationToken = default) {
+        var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
+        _actor.Tell(new SetMemberModelCmd(teamId, agentId, model, reply));
+        return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<OperationResult<TeamInfo?>> SetMemberModelInternalAsync(
+        string teamId, string agentId, ModelRef? model, CancellationToken cancellationToken) {
+        if (!_registry.TryGetRoom(teamId, out var room)) {
+            return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
+        }
+
+        if (!room.MemberDetails.TryGetValue(agentId, out var existing)) {
+            return OperationResult<TeamInfo?>.Fail($"代理 {agentId} 不是团队成员");
+        }
+
+        var newMemberDetails = room.MemberDetails.SetItem(agentId, existing with { Model = model });
+        room = room with {
+            MemberDetails = newMemberDetails,
+            Info = room.Info with {
+                MemberDetails = [.. newMemberDetails.Values],
+                LastActivityAt = _clock.GetUtcNow()
+            }
+        };
+        _registry.UpdateRoom(teamId, room);
+
+        await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+        return OperationResult<TeamInfo?>.Ok(room.Info);
+    }
+
     private async Task<OperationResult<TeamInfo?>> SetMemberActiveInternalAsync(
         string teamId, string agentId, bool isActive, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
@@ -932,6 +974,9 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
                 break;
                 case SetMemberActiveCmd(var teamId, var agentId, var isActive, var reply):
                 reply.SetResult(await _owner.SetMemberActiveInternalAsync(teamId, agentId, isActive, ct).ConfigureAwait(false));
+                break;
+                case SetMemberModelCmd(var teamId, var agentId, var model, var reply):
+                reply.SetResult(await _owner.SetMemberModelInternalAsync(teamId, agentId, model, ct).ConfigureAwait(false));
                 break;
                 case SetSpeakingModeCmd(var teamId, var mode, var moderatorId, var reply):
                 reply.SetResult(await _owner.SetSpeakingModeInternalAsync(teamId, mode, moderatorId, ct).ConfigureAwait(false));

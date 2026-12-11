@@ -71,4 +71,8 @@ public enum TeamToolName {
     [EnumValue("team_mark_offline")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     TeamMarkOffline,
+
+    [EnumValue("meeting_apply")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    MeetingApply,
 }

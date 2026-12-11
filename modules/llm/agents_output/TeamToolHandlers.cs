@@ -9,15 +9,18 @@ namespace Core.Agents.ToolHandlers;
 public class TeamToolHandlers {
     private readonly ITeamManager _teamManager;
     private readonly ITelemetryService? _telemetryService;
+    private readonly IFileSystem? _fileSystem;
 
     /// <summary>
     /// 构造团队工具处理器
     /// </summary>
     /// <param name="teamManager">团队管理器</param>
     /// <param name="telemetryService">遥测服务（可选）</param>
-    public TeamToolHandlers(ITeamManager teamManager, ITelemetryService? telemetryService = null) {
+    /// <param name="fileSystem">文件系统抽象（会议配置读取用；未注入时 meeting_apply 明确报错）</param>
+    public TeamToolHandlers(ITeamManager teamManager, ITelemetryService? telemetryService = null, IFileSystem? fileSystem = null) {
         _teamManager = teamManager ?? throw new ArgumentNullException(nameof(teamManager));
         _telemetryService = telemetryService;
+        _fileSystem = fileSystem;
     }
 
     /// <summary>
@@ -492,6 +495,112 @@ public class TeamToolHandlers {
                 status = PresenceStatus.Active;
                 return false;
         }
+    }
+
+    /// <summary>
+    /// 一键装配会议：读 meeting.json → 建团队 + 挂成员模型画像 + 设发言模式 + 设会议总池 — DSG061 / ADR 0204。
+    /// </summary>
+    [McpTool(TeamToolNameEnumConstants.MeetingApply, "Bootstrap a meeting from meeting.json (members, models, budget, speaking mode)", "team")]
+    public async Task<ToolResult> MeetingApplyAsync(
+        [McpToolParameter("Path to meeting.json (optional; falls back to JCC_MEETING_CONFIG)", Required = false)] string? config_path = null,
+        CancellationToken cancellationToken = default) {
+        if (_fileSystem is not { } fileSystem) {
+            var diag = BuildOperationFailedDiagnostic("meeting_apply", "文件系统未注入，无法读取 meeting.json（装配层需注册 service/IFileSystem）");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+
+        var loader = new MeetingConfigLoader(fileSystem);
+        var load = string.IsNullOrWhiteSpace(config_path)
+            ? await loader.LoadFromEnvironmentAsync(cancellationToken: cancellationToken).ConfigureAwait(false)
+            : await loader.LoadAsync(config_path, cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        if (!load.Success || load.Config is not { } config) {
+            var message = load.Validation.IsValid
+                ? $"{load.ErrorMessage}（路径: {load.Path}）"
+                : $"配置校验未通过（路径: {load.Path}）：\n{load.Validation.FormattedErrors}";
+            var diag = BuildValidationDiagnostic("meeting_apply", message);
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+
+        var memberIds = config.Members
+            .Select(m => m.Id?.Trim())
+            .OfType<string>()
+            .Where(id => id.Length > 0)
+            .ToList();
+
+        if (config.MeetingName is not { } meetingName || memberIds.Count == 0) {
+            var diag = BuildValidationDiagnostic("meeting_apply", "缺少会议名称或成员（校验器未拦截，属内部缺陷）");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+
+        // 开关预检必须在建团队之前：先失败，不留半配置的孤儿团队。
+        var mode = TryParseSpeakingMode(config.SpeakingMode, out var parsedMode) ? parsedMode : SpeakingMode.FreeChat;
+        if (mode == SpeakingMode.RoundRobin && !JccFeatureFlags.TeamRoundRobinEnabled) {
+            var diag = BuildOperationFailedDiagnostic("meeting_apply", "轮盘辩论模式未启用：请设置环境变量 JCC_TEAM_ROUND_ROBIN=1，或把 speaking_mode 改为 free_chat");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+
+        var created = await _teamManager.CreateTeamAsync(
+            meetingName.Trim(),
+            $"meeting.json: {load.Path}",
+            memberIds,
+            cancellationToken).ConfigureAwait(false);
+        if (!created.Success || created.Data is not { } team) {
+            var errorMessage = created.ErrorMessage ?? "创建团队失败";
+            var diag = BuildOperationFailedDiagnostic("meeting_apply", errorMessage);
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+
+        foreach (var member in config.Members) {
+            if (member.Id is not { } memberId || member.Provider is not { } provider || member.Model is not { } modelId || member.ApiKeyEnv is not { } apiKeyEnv) {
+                var diag = BuildValidationDiagnostic("meeting_apply", $"成员 {member.Id} 缺必填字段（校验器未拦截，属内部缺陷）");
+                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+            }
+            var modelRef = new ModelRef {
+                Provider = provider.Trim(),
+                ModelId = modelId.Trim(),
+                Endpoint = member.Endpoint?.Trim(),
+                ApiKeyEnv = apiKeyEnv.Trim(),
+                QuotaUsd = member.QuotaUsd,
+            };
+            var attached = await _teamManager.SetMemberModelAsync(team.TeamId, memberId.Trim(), modelRef, cancellationToken).ConfigureAwait(false);
+            if (!attached.Success) {
+                var diag = BuildOperationFailedDiagnostic("meeting_apply", $"成员 {memberId} 挂模型失败: {attached.ErrorMessage}");
+                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+            }
+        }
+
+        var moderator = config.Members.FirstOrDefault(m => m.Role?.Contains("moderator", StringComparison.OrdinalIgnoreCase) == true)?.Id?.Trim()
+            ?? memberIds[0];
+        var modeResult = await _teamManager.SetSpeakingModeAsync(team.TeamId, mode, moderator, cancellationToken).ConfigureAwait(false);
+        if (!modeResult.Success) {
+            var diag = BuildOperationFailedDiagnostic("meeting_apply", modeResult.ErrorMessage ?? "设置发言模式失败");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+
+        var budgetUsd = config.BudgetUsd ?? MeetingConfigValidator.DefaultBudgetUsd;
+        var budget = await _teamManager.GetBudgetAsync(team.TeamId, cancellationToken).ConfigureAwait(false);
+        var budgetResult = await _teamManager.UpdateBudgetAsync(
+            team.TeamId, budget with { TotalUsd = budgetUsd }, null, cancellationToken).ConfigureAwait(false);
+        if (!budgetResult.Success) {
+            var diag = BuildOperationFailedDiagnostic("meeting_apply", budgetResult.ErrorMessage ?? "设置会议预算失败");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+
+        var lines = new List<string> {
+            $"会议已装配 · {config.MeetingName}",
+            $"团队: {team.TeamId}",
+            $"模式: {(mode == SpeakingMode.RoundRobin ? "轮盘辩论 (round_robin)" : "自由聊天 (free_chat)")} · 主持人: {moderator}",
+            $"总池: {budgetUsd:F2} USD · 成员级额度按配置各自约束",
+            $"水位线: {config.Waterline ?? MeetingConfigValidator.DefaultWaterline}（建议 export JCC_TEAM_WATERLINE={config.Waterline ?? MeetingConfigValidator.DefaultWaterline} 保持一致）",
+            "成员:",
+        };
+        foreach (var member in config.Members) {
+            var quota = member.QuotaUsd is { } q ? $"{q:F2} USD" : "仅用总池";
+            lines.Add($"  · {member.Id} — {member.Model} @ {member.Endpoint}（额度 {quota}，密钥环境变量 {member.ApiKeyEnv}）");
+        }
+        lines.Add("密钥只存环境变量名，未落明文。");
+        return ToolResultBuilder.Success().WithText(string.Join("\n", lines)).Build();
     }
 
     private static bool TryParseSpeakingMode(string? raw, out SpeakingMode mode) {

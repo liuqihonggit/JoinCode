@@ -45,6 +45,8 @@ public sealed class ModelCommandTest {
         var settings = new Mock<IExecutionSettingsProvider>();
         settings.SetupProperty(p => p.EffortLevel, EffortLevel.Auto);
         var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         var services = CommandTestHarness.CreateServices(
             executionSettingsProvider: settings.Object,
             workflowConfig: workflowConfig,
@@ -129,6 +131,20 @@ public sealed class ModelCommandTest {
         fastMode.Verify(f => f.SetPrimaryModel(It.IsAny<string>()), Times.Never,
             "空默认模型不能写进运行态");
         config.Verify(c => c.SetAsync("model", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_ModelId_PersistFailure_WarnsButSwitchesRuntime() {
+        var fastMode = CreateFastMode();
+        var (cmd, context, _, config) = Arrange("my-model", catalog: CreateCatalog(aliasResolution: null, extraModels: ["my-model"]), fastMode: fastMode);
+        config.Setup(c => c.SetAsync("model", "my-model", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已切换模型");
+        output.Should().Contain("保存设置失败");
+        fastMode.Verify(f => f.SetPrimaryModel("my-model"), Times.Once, "运行态切换仍然生效");
     }
 
     [Fact]

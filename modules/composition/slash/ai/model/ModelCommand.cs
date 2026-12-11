@@ -117,8 +117,10 @@ public sealed class ModelCommand : ChatCommandBase {
                         cmdServices.ExecutionSettingsProvider.EffortLevel = effortLevel;
                     break;
                     case ConsoleKey.Enter:
-                    await ApplyModelSwitchAsync(context, models[selectedIndex].Id).ConfigureAwait(false);
+                    var pickerSaved = await ApplyModelSwitchAsync(context, models[selectedIndex].Id).ConfigureAwait(false);
                     TerminalHelper.WriteLine($"{TerminalColors.Primary}已切换模型: {models[selectedIndex].DisplayName}{AnsiStyleEnumConstants.Reset}");
+                    if (!pickerSaved)
+                        TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
                     if (effortLevel != EffortLevel.Auto) {
                         TerminalHelper.WriteLine($"  推理力度: {effortLevel.ToValue()}");
                         // 持久化 Picker 中调节的 effort — 对齐 TS resolvePickerEffortPersistence
@@ -188,8 +190,10 @@ public sealed class ModelCommand : ChatCommandBase {
         }
 
         var displayName = ResolveModelDisplayName(catalog, provider, defaultModel);
-        await ApplyModelSwitchAsync(context, defaultModel).ConfigureAwait(false);
+        var defaultSaved = await ApplyModelSwitchAsync(context, defaultModel).ConfigureAwait(false);
         TerminalHelper.WriteLine($"{TerminalColors.Primary}已恢复默认模型: {displayName}{AnsiStyleEnumConstants.Reset}");
+        if (!defaultSaved)
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
 
         return ChatCommandResult.Continue();
     }
@@ -210,8 +214,10 @@ public sealed class ModelCommand : ChatCommandBase {
 
         var displayName = ResolveModelDisplayName(catalog, provider, resolvedModelId);
 
-        await ApplyModelSwitchAsync(context, resolvedModelId).ConfigureAwait(false);
+        var saved = await ApplyModelSwitchAsync(context, resolvedModelId).ConfigureAwait(false);
         TerminalHelper.WriteLine($"{TerminalColors.Primary}已切换模型: {displayName}{AnsiStyleEnumConstants.Reset}");
+        if (!saved)
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
 
         return ChatCommandResult.Continue();
     }
@@ -236,7 +242,8 @@ public sealed class ModelCommand : ChatCommandBase {
             ?? VendorKind.OpenAi.ToValue();
     }
 
-    private static async Task ApplyModelSwitchAsync(ChatCommandContext context, string modelId) {
+    /// <returns>是否已成功持久化；无配置服务视为成功（精简启动）。</returns>
+    private static async Task<bool> ApplyModelSwitchAsync(ChatCommandContext context, string modelId) {
         // 1. 更新内存中的模型
         var fastModeService = ChatCommandBase.GetService<IFastModeService>(context, typeof(IFastModeService));
         if (fastModeService is not null) {
@@ -249,8 +256,9 @@ public sealed class ModelCommand : ChatCommandBase {
         // 2. 持久化到 settings.json — 对齐 TS userSettings
         // 键 "model" 与 SettingsJson 生成器 jsonName 一致（"modelId" 会落 UpdateSettingByKey 默认分支不生效）
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
+        var saved = true;
         if (configService is not null) {
-            await configService.SetAsync("model", modelId, context.CancellationToken).ConfigureAwait(false);
+            saved = await configService.SetAsync("model", modelId, context.CancellationToken).ConfigureAwait(false);
         }
 
         // 3. Fast Mode 自动关闭检查 — 对齐 TS handleFastModeAutoOff
@@ -286,6 +294,8 @@ public sealed class ModelCommand : ChatCommandBase {
         // 6. 诚实提示 — 换模型后必须复述哪些能力已完成/可能遗漏，由用户决定下一步。
         //    只读清单、不执行任何后续动作：方向未确认前不得自作主张推进任务。
         await HonestyNotice.PrintAfterModelSwitchAsync(context, modelId).ConfigureAwait(false);
+
+        return saved;
     }
 
     private static async Task RecordModelHistoryAsync(IConfigurationService configService, string modelId, CancellationToken ct) {

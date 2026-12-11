@@ -3,7 +3,12 @@ namespace Services.Build;
 /// <summary>
 /// 多 Worker 编译队列 — 用 RouterActor 管理多个 BuildWorker 并行编译。
 /// <para>与 <see cref="BuildQueueService"/> 串行模式互补:多 Worker 模式适用于多仓库并行编译场景。</para>
-/// <para>不修改现有 BuildQueueService,通过 DI 手动注册替换:services.AddSingleton&lt;IBuildQueueService, BuildQueueRouter&gt;()。</para>
+/// <para>
+/// 生产<b>不装配</b>（<c>resources/composition/services/misc_services.yaml</c> 只注册 <see cref="BuildQueueService"/>）：
+/// 编译是单一执行通道，同仓库并行会被 <c>CrossProcessBuildLock</c> 串回去，多 Worker 只在"同时编多个仓库"时才有收益，
+/// 而那个需求还不存在。启用前提是先证明多仓库并发成立，并让 workerCount 与锁粒度对齐；
+/// 不要照旧注释手工改容器注册 —— 那等于绕过单一通道的保证（DSG059 §3.5）。
+/// </para>
 /// <para>Worker 崩溃时 RouterActor 自动重启(OneForOne 策略),不影响其他 Worker。</para>
 /// </summary>
 public sealed class BuildQueueRouter : BuildQueueBase {

@@ -72,6 +72,11 @@ internal static class CliToolCommand {
         var matches = CliToolSearch.Find(nodes, query);
         Console.Out.WriteLine($"查询: {query}  |  目录: {dir}");
         Console.Out.WriteLine(CliToolSearch.RenderResults(matches, query));
+        if (matches.Count == 0) {
+            var suggestions = LlmJsonHelper.SuggestToolNames(query, nodes.Select(static node => node.Id));
+            if (suggestions.Count > 0)
+                Console.Out.WriteLine($"  是否想用节点: {string.Join(", ", suggestions)}?（用 jcc tool help <ID> 查看）");
+        }
         // 搜不到时最容易误判成「工具不存在」—— 被 profile / 工具域裁掉的组必须先说清楚。
         if (scope is not null) WriteScopeTrimSummary();
         WriteProfileTrimSummary(disabled);

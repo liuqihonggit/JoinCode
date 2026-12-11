@@ -343,6 +343,8 @@ public static class ApplicationBuilder {
             if (TryShowSlashCommandHelp(t)) break;
             if (TryShowSubCommandHelp(t)) break;
             if (TryShowSubCommandHelp(firstWord)) break;
+            if (TryShowSubCommandSuggestion(t)) break;
+            if (TryShowSubCommandSuggestion(firstWord)) break;
             Cli.TerminalHelper.WriteLine($"未知主题: {t}");
             Cli.TerminalHelper.NewLine();
             ShowHelpOverview();
@@ -371,6 +373,24 @@ public static class ApplicationBuilder {
         Cli.TerminalHelper.WriteLine("快捷方式:");
         Cli.TerminalHelper.WriteLine("  jcc -h <分类名>    直接查看子命令分类(如 jcc -h GitHub)");
         Cli.TerminalHelper.WriteLine("  jcc -h <命令名>    直接查看命令详情(如 jcc -h gh)");
+    }
+
+    /// <summary>
+    /// 帮助主题疑似子命令拼写错误时给出相近命令 — `jcc -h schem` 不应直接落成未知主题。
+    /// </summary>
+    private static bool TryShowSubCommandSuggestion(string topic) {
+        var name = topic.Trim();
+        if (name.Length == 0) return false;
+
+        var commands = Enum.GetValues<CliSubCommand>()
+            .Select(static command => command.ToValue())
+            .Where(static command => JoinCode.CliCommands.CliCommandGate.IsEnabledLiteral(command))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        var suggestions = LlmJsonHelper.SuggestToolNames(name, commands);
+        if (suggestions.Count == 0) return false;
+
+        Cli.TerminalHelper.WriteLine($"未知主题: {name}。是否想用: {string.Join(", ", suggestions)}?（用 jcc -h <命令名> 查看）");
+        return true;
     }
 
     /// <summary>

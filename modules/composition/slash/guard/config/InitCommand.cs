@@ -8,6 +8,15 @@ namespace JoinCode.ChatCommands;
 [ChatCommand(Name = ChatCommandNameEnumConstants.Init, Description = "AI驱动初始化项目配置文件", Usage = "/init [quick]", Category = ChatCommandCategory.Config, ArgumentHint = "[quick]")]
 [ChatCommandArg("mode", Type = "string", Description = "初始化模式: quick=快速模式", Enum = new[] { "quick" })]
 public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : ChatCommandBase {
+    /// <summary>项目规则文件的相对路径 — 与 ProjectRulesLoader / 自动记忆保持一致。</summary>
+    private static readonly string RulesRelativePath = Path.Combine(
+        AppDataConstants.AppDataFolder,
+        AppDataConstants.RulesFolderName,
+        AppDataConstants.ProjectRulesFileName);
+
+    /// <summary>展示给用户的规则文件位置（统一正斜杠）。</summary>
+    private static string RulesDisplayPath => RulesRelativePath.Replace('\\', '/');
+
     private readonly IModelConfigLoader? _modelConfigLoader = modelConfigLoader;
 
     /// <summary>
@@ -44,10 +53,12 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
     private static async Task AiDrivenInitAsync(ChatCommandContext context) {
         var fs = context.GetCommandServices().FileSystem;
         var cwd = fs.GetCurrentDirectory();
-        // 修复: 统一使用 AppDataConstants.AppDataFolder,避免硬编码 ".jcc" 与 EnsureJccDirectory 路径不一致
-        var rulesFile = Path.Combine(cwd, AppDataConstants.AppDataFolder, "project_rules.md");
+        // 规则文件必须落在 ProjectRulesLoader 真正会扫描的目录（.jcc/rules/），
+        // 旧实现写到 .jcc/project_rules.md，生成完永远不会被加载
+        var rulesFile = Path.Combine(cwd, RulesRelativePath);
 
         EnsureJccDirectory(cwd, fs);
+        EnsureRulesDirectory(cwd, fs);
 
         TerminalHelper.WriteLine("正在分析代码库以生成项目规则...");
         TerminalHelper.NewLine();
@@ -63,7 +74,12 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
 
         if (result is not null) {
             TerminalHelper.NewLine();
-            TerminalHelper.WriteLine("项目规则已生成，请检查 .jcc/project_rules.md");
+            if (fs.FileExists(rulesFile)) {
+                TerminalHelper.WriteLine($"项目规则已生成，请检查 {RulesDisplayPath}");
+            } else {
+                // 模型答复 ≠ 文件已写入：旧实现无论有没有落盘都报成功，用户以为规则生效了
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}模型没有写入 {RulesDisplayPath}，请重试或手动创建该文件{AnsiStyleEnumConstants.Reset}");
+            }
         }
 
         await RegisterProjectConfigAsync(context, cwd).ConfigureAwait(false);
@@ -73,19 +89,20 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
         var fs = context.GetCommandServices().FileSystem;
         var cwd = fs.GetCurrentDirectory();
         var projectJccDir = Path.Combine(cwd, AppDataConstants.AppDataFolder);
-        var rulesFile = Path.Combine(projectJccDir, "project_rules.md");
+        var rulesFile = Path.Combine(cwd, RulesRelativePath);
         var projectSettingsFile = Path.Combine(projectJccDir, "settings.json");
 
         TerminalHelper.WriteLine($"快速初始化项目配置: {cwd}");
         TerminalHelper.NewLine();
 
         EnsureJccDirectory(cwd, fs);
+        EnsureRulesDirectory(cwd, fs);
 
         if (!fs.FileExists(rulesFile)) {
             await fs.WriteAllTextAsync(rulesFile, "# 项目规则\n\n在此添加项目特定的规则和指导\n", context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine("  ✓ 创建 project_rules.md");
+            TerminalHelper.WriteLine($"  ✓ 创建 {RulesDisplayPath}");
         } else {
-            TerminalHelper.WriteLine("  · project_rules.md 已存在");
+            TerminalHelper.WriteLine($"  · {RulesDisplayPath} 已存在");
         }
 
         await EnsureUserSettingsFromHubAsync(fs, context.CancellationToken).ConfigureAwait(false);
@@ -173,6 +190,13 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
         }
     }
 
+    private static void EnsureRulesDirectory(string cwd, IFileSystem fs) {
+        var rulesDir = Path.GetDirectoryName(Path.Combine(cwd, RulesRelativePath));
+        if (rulesDir is not null && !fs.DirectoryExists(rulesDir)) {
+            DirectoryHelper.EnsureDirectoryExists(fs, rulesDir);
+        }
+    }
+
     private static async Task RegisterProjectConfigAsync(ChatCommandContext context, string cwd) {
         var configService = context.Services.GetService<IConfigurationService>();
         if (configService is not null) {
@@ -213,7 +237,7 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
             - Do NOT fabricate sections like "Common Development Tasks" unless they contain non-obvious information
             - Be concise and specific to THIS project
 
-            {(hasExisting ? $"## Existing project_rules.md content\n\nThe file already exists. Suggest improvements based on the codebase analysis:\n\n{existingContent}" : "Write the new file to .jcc/project_rules.md")}
+            {(hasExisting ? $"## Existing project_rules.md content\n\nThe file already exists. Suggest improvements based on the codebase analysis:\n\n{existingContent}" : $"Write the new file to {RulesRelativePath.Replace('\\', '/')}")}
 
             After analysis, write the complete project_rules.md file.
             """;

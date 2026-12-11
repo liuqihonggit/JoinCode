@@ -58,7 +58,8 @@ public sealed class InitCommandTests {
         fs.SetCurrentDirectory(cwd);
 
         var expectedJccDir = Path.Combine(cwd, AppDataConstants.AppDataFolder);
-        var expectedRulesFile = Path.Combine(expectedJccDir, "project_rules.md");
+        // 规则文件必须落在 ProjectRulesLoader 扫描的 rules/ 子目录，否则生成完不会被加载
+        var expectedRulesFile = Path.Combine(expectedJccDir, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName);
         var expectedSettingsFile = Path.Combine(expectedJccDir, AppDataConstants.SettingsFileName);
 
         var cmd = new InitCommand();
@@ -69,7 +70,7 @@ public sealed class InitCommandTests {
 
         // Assert — 文件应写入 AppDataConstants.AppDataFolder 路径
         fs.FileExists(expectedRulesFile).Should().BeTrue(
-            "project_rules.md 应写入 AppDataConstants.AppDataFolder 路径");
+            "project_rules.md 应写入 .jcc/rules/ 路径（规则加载器扫描点）");
         fs.FileExists(expectedSettingsFile).Should().BeTrue(
             "settings.yml 应写入 AppDataConstants.AppDataFolder 路径");
 

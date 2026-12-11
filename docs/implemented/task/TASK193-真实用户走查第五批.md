@@ -24,6 +24,7 @@
 | 6 | `/config sett theme dark` 该告诉我子命令拼错了 | `switch` 的 `default` 直接落到 list：拼错的子命令静默变成「看一眼配置」，用户以为设置成功了 | P3 | 已修：未知子命令输出 `未知操作: sett。用法: /config [get|set|list|remove]…`，不再渲染列表；原「未知 action 回退 list」测试改为反向断言 |
 | 7 | `/memory` 该告诉我记忆文件到底在哪 | 自动记忆目录显示 `~/.jcc/memories/`，实际拼成 `~/.jcc/.jcc/memories`（又叠了一次 `.jcc`）；把 `JCC_APP_DATA_FOLDER` 设成绝对路径后，所有描述变成 `~/D:\…`、`./D:\…` | P2 | 已修：目录取 `JccDirectory + memories`（与 `MemoryPaths` 一致）；描述统一由真实路径推导（用户目录→`~/`、项目内→`./`、其余原样） |
 | 8 | `/export` 在没有对话时该说「没内容」 | 先写文件再报成功：往当前工作目录落一个只含 `(暂无对话记录)` 的 `conversation-*.txt`，用户点一次仓库就多一个垃圾文件 | P2 | 已修：过滤后无用户/助手消息时只打印 `暂无可导出的对话内容`，不落盘（含 `--clipboard` 与显式文件名） |
+| 9 | `/init` 生成的规则该真的被加载 | 写到 `.jcc/project_rules.md`，而 `ProjectRulesLoader` 只扫 `.jcc/rules/`——规则生成完永远不生效；而且模型没写文件也照报「项目规则已生成」 | P1 | 已修：路径统一到 `.jcc/rules/project_rules.md`（与加载器、`/memory` 一致），prompt 与提示语同步；落盘后才报成功，否则提示模型未写入 |
 
 ## 3. 修复落点映射
 
@@ -37,6 +38,7 @@
 | 6 | `ConfigCommand.ExecuteAsync` 的 `default` 分支、`ConfigCommandTest` | 只让 list/ls/空参走列表；其余未知 action 给用法；测试从「回退 list」改为「不再读列表」 |
 | 7 | `MemoryCommand.GetMemoryFilePaths` / 新增 `DisplayPath` | 目录常量只叠一次；五行描述全部由真实路径推导，不再手写前缀 |
 | 8 | `ExportCommand.ExecuteAsync` / `FilterDialogue`、`ExportCommandTest` | 先算对话再决定导出；空对话直接返回 Warning；占位文案测试改为「不落盘」反向断言 |
+| 9 | `InitCommand` 的 `RulesRelativePath` / `EnsureRulesDirectory` / `BuildInitPrompt` | 规则路径与加载器同源；成功提示前用 `fs.FileExists` 校验，未落盘给出 Warning |
 
 ## 4. 四列验收表
 
@@ -50,6 +52,7 @@
 | config 未知操作 | `/config bogus` / `/config list` | ✅ | `bogus` → `未知操作: bogus。用法: /config [get|set|list|remove] [key] [value]`，exit 0，不再渲染列表；`list` → 仍输出 `当前配置`；`ConfigCommandTest` 32 passed |
 | 记忆文件路径可见且可信 | `/memory` | ✅ | 默认：`~/.jcc/rules/project_rules.md`、`./.jcc/rules/project_rules.md`、`./AGENTS.md`、`./CLAUDE.md`、`~/.jcc/memories/`；绝对 `JCC_APP_DATA_FOLDER`：用户/项目记忆与自动记忆都显示真实位置 `./.xxx/ux7/jccdata/...`（不再是 `~/D:\…`）；`MemoryCommandTest` 24 passed |
 | 空对话不产出垃圾文件 | `/export`、`/export demo.md` | ✅ | 两者均输出 `暂无可导出的对话内容`，exit 0；执行前后 `conversation-*.txt` 数量 0 → 0；`ExportCommandTest` 13 passed |
+| init 规则落在被加载的目录 | `/init quick`、`/init` | ✅ | 隔离项目 `.xxx/ux9/proj`：`/init quick` 报 `✓ 创建 …/rules/project_rules.md`（此前是 `.jcc/project_rules.md`）；`ProjectRulesLoaderTests.LoadRulesAsync_DotJccRules_Should_Load` 固定 `.jcc/rules/project_rules.md` 可被加载；`/init` 全量模式因共享 Hub 无可用模型超时，走到新分支前已由 `fs.FileExists` 兜底（未落盘不报成功） |
 
 ## 5. 未验证路径与残余风险
 

@@ -196,10 +196,8 @@ internal static class SlashListExecutor {
     /// <summary>列出所有斜杠命令：按分类分组输出，支持 --category 过滤和 --json 结构化输出。</summary>
     public static Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {
         var unknownError = FlatSubCommandRouter.DetectUnknownOptions(args, CliArgCliOptionConstants.AllOptionNames, McpListArgCliOptionConstants.AllOptionNames);
-        if (unknownError is not null) {
-            TerminalHelper.WriteError(unknownError);
-            return Task.FromResult<int?>(1);
-        }
+        if (unknownError is not null)
+            return Task.FromResult<int?>(FlatSubCommandRouter.WriteUsageError(args, unknownError));
         var category = FlatSubCommandRouter.GetOptionValue(args, JccCliArgEnumConstants.Category);
         var json = FlatSubCommandRouter.ShouldOutputJson(args);
 
@@ -277,15 +275,11 @@ internal static class SlashSchemaExecutor {
     /// <summary>查询指定斜杠命令的参数 schema：输出结构化参数声明或降级参数提示。</summary>
     public static Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {
         var unknownError = FlatSubCommandRouter.DetectUnknownOptions(args, CliArgCliOptionConstants.AllOptionNames);
-        if (unknownError is not null) {
-            TerminalHelper.WriteError(unknownError);
-            return Task.FromResult<int?>(1);
-        }
+        if (unknownError is not null)
+            return Task.FromResult<int?>(FlatSubCommandRouter.WriteUsageError(args, unknownError));
         var cmdName = FlatSubCommandRouter.GetPositional(args, 0);
-        if (string.IsNullOrEmpty(cmdName)) {
-            TerminalHelper.WriteError("用法: jcc slash_schema <cmd> [--json]");
-            return Task.FromResult<int?>(1);
-        }
+        if (string.IsNullOrEmpty(cmdName))
+            return Task.FromResult<int?>(FlatSubCommandRouter.WriteUsageError(args, "用法: jcc slash_schema <cmd> [--json]"));
 
         cmdName = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(cmdName);
         var json = FlatSubCommandRouter.ShouldOutputJson(args);

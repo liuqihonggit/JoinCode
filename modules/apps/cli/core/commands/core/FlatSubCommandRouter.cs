@@ -145,6 +145,30 @@ internal static class FlatSubCommandRouter {
         => Array.IndexOf(args, flagName) >= 0;
 
     /// <summary>
+    /// 子命令用法/选项错误 — JSON 模式写 stdout 统一错误包，文本模式写 stderr。
+    /// <para>子命令都声明了 `--json`，错误也必须是可解析的同一结构；否则脚本只能看到空 stdout。</para>
+    /// </summary>
+    internal static int WriteUsageError(string[] args, string message) {
+        if (!ShouldOutputJson(args)) {
+            TerminalHelper.WriteError(message);
+            return 1;
+        }
+        // 文本模式用 Rust 风格多行诊断；结构化模式只保留首行结论，避免 message 里再嵌一段终端排版。
+        var envelope = Cli.Output.CliOutputEnvelope.Fail(CliErrorCatalog.ArgParseError(ToStructuredMessage(message)));
+        System.Console.WriteLine(envelope.ToString());
+        return 1;
+    }
+
+    private static string ToStructuredMessage(string message) {
+        var lineBreak = message.IndexOf('\n');
+        if (lineBreak < 0)
+            return message;
+        var firstLine = message[..lineBreak].TrimEnd('\r');
+        const string prefix = "error: ";
+        return firstLine.StartsWith(prefix, StringComparison.Ordinal) ? firstLine[prefix.Length..] : firstLine;
+    }
+
+    /// <summary>
     /// 统一判断是否输出 JSON — 默认 JSON 输出,--format text 显式请求彩色文本。
     /// <para>ADR 0069 决策6 + 统一返回结构: 所有子命令默认输出 JSON(结构化),
     /// --format text 显式请求彩色文本,--json 保持作为别名(默认即 JSON)。</para>

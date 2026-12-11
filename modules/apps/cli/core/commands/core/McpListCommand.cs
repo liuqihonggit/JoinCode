@@ -10,10 +10,8 @@ internal static class McpListCommand {
     /// </summary>
     public static async Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {
         var unknownError = FlatSubCommandRouter.DetectUnknownOptions(args, CliArgCliOptionConstants.AllOptionNames, McpListArgCliOptionConstants.AllOptionNames);
-        if (unknownError is not null) {
-            TerminalHelper.WriteError(unknownError);
-            return 1;
-        }
+        if (unknownError is not null)
+            return FlatSubCommandRouter.WriteUsageError(args, unknownError);
         var category = FlatSubCommandRouter.GetOptionValue(args, McpListArgCliOptionConstants.CategoryLongName);
         var json = FlatSubCommandRouter.ShouldOutputJson(args);
         return await McpCliCommand.ExecuteListAsync(category, json, ct).ConfigureAwait(false);

@@ -24,10 +24,8 @@ internal static class McpCallCommand {
             args, startIndex: 1, reservedOptions, reservedBooleanFlags);
 
         var toolName = FlatSubCommandRouter.GetPositional(remaining, 0);
-        if (string.IsNullOrEmpty(toolName)) {
-            TerminalHelper.WriteError("用法: jcc mcp_call <tool> [key=value ... | --参数 值 ... | <argsJson> | --args-file <path> | --args-stdin] [--json]");
-            return 1;
-        }
+        if (string.IsNullOrEmpty(toolName))
+            return FlatSubCommandRouter.WriteUsageError(remaining, "用法: jcc mcp_call <tool> [key=value ... | --参数 值 ... | <argsJson> | --args-file <path> | --args-stdin] [--json]");
         var json = FlatSubCommandRouter.ShouldOutputJson(remaining);
         var argsFile = FlatSubCommandRouter.GetOptionValue(remaining, ToolCallArgCliOptionConstants.ArgsFileLongName);
         var argsStdin = FlatSubCommandRouter.HasFlag(remaining, ToolCallArgCliOptionConstants.ArgsStdinLongName);

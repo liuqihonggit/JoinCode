@@ -11,15 +11,11 @@ internal static class McpSearchCommand {
 
     public static async Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {
         var unknownError = FlatSubCommandRouter.DetectUnknownOptions(args, CliArgCliOptionConstants.AllOptionNames);
-        if (unknownError is not null) {
-            TerminalHelper.WriteError(unknownError);
-            return 1;
-        }
+        if (unknownError is not null)
+            return FlatSubCommandRouter.WriteUsageError(args, unknownError);
         var query = FlatSubCommandRouter.GetPositional(args, 0);
-        if (string.IsNullOrEmpty(query)) {
-            TerminalHelper.WriteError("用法: jcc mcp_search <query> [--json]");
-            return 1;
-        }
+        if (string.IsNullOrEmpty(query))
+            return FlatSubCommandRouter.WriteUsageError(args, "用法: jcc mcp_search <query> [--json]");
         var json = FlatSubCommandRouter.ShouldOutputJson(args);
         return await McpCliCommand.ExecuteSearchAsync(query, json, ct).ConfigureAwait(false);
     }

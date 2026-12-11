@@ -12,6 +12,9 @@ public sealed class ThemeCommandTest {
         Mock<IConfigurationService>? configOverride = null,
         string? currentTheme = null) {
         var config = configOverride ?? new Mock<IConfigurationService>();
+        if (configOverride is null) {
+            config.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        }
         if (currentTheme is not null) {
             config.Setup(c => c.GetAsync(ConfigKeys.Theme, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(currentTheme);
@@ -84,6 +87,18 @@ public sealed class ThemeCommandTest {
 
         output.Should().Contain("当前主题：深色模式");
         output.Should().Contain("深色模式 *", "当前激活主题应带 * 标记");
+    }
+
+    [Fact]
+    public async Task Execute_PersistFailure_ShowsWarning() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync(ConfigKeys.Theme, "dark", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var (cmd, _, context) = Arrange(arguments: "dark", configOverride: config);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("本次生效，但保存设置失败：重启后可能回退");
     }
 
     [Fact]

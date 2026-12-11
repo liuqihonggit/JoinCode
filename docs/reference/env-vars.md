@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **152** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **154** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 | 变量 | 读取点 |
 |---|---|
@@ -23,6 +23,7 @@
 | `JCC_AUTO_MODE_GATE_ENABLED` | `modules/cognition/brain_planning/planning/planning2/PlanModeManager.Steps.cs` |
 | `JCC_BACKGROUND_DRAIN_MS` | `modules/apps/cli/entry/runners/NonInteractiveModeRunner.cs` |
 | `JCC_BASH_AST_ESCALATE` | `modules/guard/guard_security/services/bash_validation/BashAstRiskEscalator.cs`, `modules/guard/guard_security_tests/defense/BashAstEscalationTests.cs` |
+| `JCC_BG_WAIT_TARGET` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_BRIDGE_MIN_VERSION` | `modules/services/bridge_config/V2BridgeConfig.cs` |
 | `JCC_BRIDGE_MODE` | `modules/composition/slash/transport/BridgeMainCommand.cs` |
 | `JCC_BRIDGE_SESSION_INGRESS_URL` | `modules/services/bridge/session/main/core/BridgeMain.Helpers.cs`, `modules/services/bridge/session/main/core/BridgeRunOrchestrator.cs`, `modules/services/bridge/transport/shared/BridgeInit.cs` |
@@ -93,6 +94,7 @@
 | `JCC_MODEL_ID` | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 8 处 |
 | `JCC_NODE_PROFILE` | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
+| `JCC_NOTIFY_COMPACT` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_NO_MOUSE_TRACKING` | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_ONNX_MAX_SEQ_LEN` | `modules/composition/slash/guard/config/DoctorCommand.cs` |
 | `JCC_ORGANIZATION_ID` | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |

@@ -109,7 +109,15 @@ partial class Program {
             var swParse = PerfTimer.Start("ParseArgs");
             options = App.Builder.ApplicationBuilder.ParseArgs(args);
             swParse?.Stop();
-            if (options.ShowHelp) return App.Builder.ApplicationBuilder.ShowHelp(GetHelpTopic(args)) ? 0 : 3;
+            if (options.ShowHelp) {
+                var helpTopic = GetHelpTopic(args);
+                // `jcc bridge --help`：-h 在末尾，topic 为空，但前面那个裸位置参数是拼错的命令。
+                // 直接回落到总览会把它藏起来（还 exit 0），与 `jcc bridge` 的 exit 3 自相矛盾；
+                // 这里改走未知主题路径，给出诊断再退出 3。
+                if (helpTopic is null && CliCommands.FlatSubCommandRouter.FindUnexpectedPositional(args) is { } unknownToken)
+                    helpTopic = unknownToken;
+                return App.Builder.ApplicationBuilder.ShowHelp(helpTopic) ? 0 : 3;
+            }
             if (options.ShowVersion) { App.Builder.ApplicationBuilder.ShowVersion(); return 0; }
 
             // --dump-profile: 诊断命令 — 输出后直接退出

@@ -21,6 +21,7 @@
 | 3 | `jcc -h exit` 应列出脚本能碰到的全部退出码 | 只列 0/1/2/3/4/10/11/12/130/1234，漏 5（会话恢复失败）、13（子进程异常退出）、1240-1244（各类超时）；`ExitCode` 枚举里都有，脚本作者只能翻源码 | P2 | 已修：`JccExitCode` 补 7 个成员 + 一条覆盖测试 |
 | 4 | `jcc --dump-profile <错值>` 应报参数错误 | exit 3，但输出「⚠ 警告: Profile 'not-a-profile' 不存在…」；警告读起来像「程序照常运行」，实际紧接着就退出了 | P3 | 已修：改 `StructuredError(ArgParseError(...))` |
 | 5 | `jcc --json tool find read` 应输出 JSON（`--json` 帮助承诺「子命令生效」） | 输出人类文本、exit 0；脚本直到 jq 解析失败才发现。`experience`/`slash_call` 同样；反向的 `jcc --format text schema` 仍输出 JSON | P2 | 已修：固定格式命令在子命令分发前提示「该选项不生效」，退出码不变 |
+| 6 | `jcc bridge --help` 应说明 bridge 是否可用 | 直接落成全局总览、exit 0；前面那个拼错/不存在的裸位置参数被静默丢掉，和 `jcc bridge`（exit 3）自相矛盾 | P2 | 已修：`--help` 无主题时取首个裸位置参数当主题 → 未知主题/斜杠命令提示 + 建议 |
 
 ## 3. 修复映射
 
@@ -31,6 +32,7 @@
 | 3 | `JccExitCode`（帮助镜像枚举）+ `Host.Tests` | 帮助清单是手写镜像，靠测试守同步；不改成运行时反射枚举，避免启动期反射与 NativeAOT 剪裁风险 |
 | 4 | `Program.Diagnostics.DumpProfileInfo` | 致命错误统一走 `StructuredError`，保留可用 Profile 清单 |
 | 5 | 新增 `CliCommands.FixedOutputContract` + `Program.ExecuteSubCommandAsync` | 不改成报错：命令本身能跑，只是格式不符预期，报错会把「能用」变「不能用」；改为先提示再照常执行。只检测子命令**之前**的前置参数，避免把 `jcc tool call <tool> --json` 里的工具参数误判成全局选项 |
+| 6 | `Program` 帮助分支 | 复用既有 `ShowHelp` 主题通道（已内含斜杠命令提示与近名建议）；复用 `FindUnexpectedPositional` 精确跳过选项值，避免 `-p hi --help` 误报 |
 
 ## 4. 四列验收表
 
@@ -41,6 +43,7 @@
 | 退出码帮助补全 | `jcc -h exit` | ✅ | 修复前 10 行 → 修复后 17 行，`5/13/1240/1241/1242/1243/1244` 全部在列，exit 0；`ExitCodeHelpCoverageTests` 1 passed |
 | dump-profile 错误结构化 | `jcc --dump-profile` | ✅ | `--dump-profile not-a-profile` → stderr `✖ [ARG_PARSE_ERROR] 未知 Profile 'not-a-profile'。可用 Profile: base, ci, headless, sdk；💡 使用 --help 查看可用选项`，exit 3；`--dump-profile base` → 首行 `═══ Profile: base ═══`，exit 0 |
 | 固定格式命令不再静默忽略选项 | `tool`/`experience`/`slash_call`/`schema` 的前置 `--json`/`--format` | ✅ | `--json tool find read` → stderr `⚠ 警告: tool 固定输出文本（供人和 agent 直接阅读），--json/--format 对它不生效…` + 正常文本，exit 0；`--format text schema` → 同类提示 + JSON，exit 0；`--json schema`、`--json mcp_list` 无提示（未误报）；`FixedOutputContractTests` 9 passed |
+| 未知命令 + `--help` 不再静默回总览 | `jcc <拼错命令> --help` | ✅ | `jcc schem --help` → `未知主题: schem。是否想用: schema?…`，exit 3；`jcc bogus --help` → `未知主题: bogus` + 总览，exit 3；`jcc bridge --help` → `/bridge 是斜杠命令：Bridge 远程控制管理 / 在 jcc 交互界面输入 /bridge；查看参数: jcc slash_schema /bridge`，exit 0；`jcc -p hi --help` 仍只显示总览（未误报） |
 
 ## 5. 未验证路径与残余风险
 

@@ -472,7 +472,7 @@ internal static class CliToolCommand {
     }
 
     private static int WriteExeMissing(string group, string? exe) {
-        Console.Error.WriteLine($"未找到分组 '{group}' 的独立 exe（由 jcc tool call 的 exe 定位层拦截）：{exe ?? "(未解析出路径)"}");
+        Console.Error.WriteLine($"分组 '{group}' 的独立 exe 不存在（由 jcc tool call 的 exe 定位层拦截）：{exe ?? "(未解析出路径)"}");
         Console.Error.WriteLine("原因: 该分组 exe 尚未编译，或不在默认查找路径。");
         Console.Error.WriteLine("正确写法: 先 dotnet build 该分组 csproj，或用 --exe <path> 显式指定 exe 路径。");
         Console.Error.WriteLine($"查找顺序: --exe > {ExeDirEnvVar} > {ToolsDirEnvVar}/<组> > <jcc目录>/tools/<组> > 仓库 artifacts/bin");

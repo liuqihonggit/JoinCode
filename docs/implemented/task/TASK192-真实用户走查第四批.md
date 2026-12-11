@@ -26,7 +26,8 @@
 | 8 | 未知斜杠命令的拼写建议应可信 | `slash_schema bogus` 建议 `/logout`（5 字改 3 个，正好半个词）；`slash_schema zg` 建议 `/??`、`/tag`（2 字全错） | P3 | 已修：距离 3 改为严格要求小于半个词；≤3 字输入的距离 2 只接受同字母换序 |
 | 9 | `jcc rg` 参数错误应与「没有匹配」区分 | 缺 pattern / 未知选项 / 路径非法全部 exit 1，与「无匹配」同码；帮助里还把超时写成 2（实际 124），`jcc-rg --help` 也是 1 | P3 | 已修：用法错误统一 2，帮助/退出码说明对齐实际（0/1/2/124） |
 | 10 | `jcc -h env （未知分类）`、`jcc -h scenario （未知名）` 应与 `-h bogus` 同口径 | 打印「未知分类/未知情景模式」但 exit 0，脚本以为帮助查到了 | P3 | 已修：未知子页返回 false → exit 3；合法子页仍 0 |
-| 11 | `jcc prompt --section <拼错>` 应给近邻 | 只打印「未找到」+ 49 个段落全量清单，用户要自己肉眼找 | P3 | 已修：先给 `是否想用: tools, tone?` 再列全量 |
+| 11 | `jcc prompt --section`（拼错段落名）应给近邻 | 只打印「未找到」+ 49 个段落全量清单，用户要自己肉眼找 | P3 | 已修：先给 `是否想用: tools, tone?` 再列全量 |
+| 12 | `jcc -h options` 各列应对齐 | 带值选项的描述比不带值的多缩进一列（「值」全角占两列，`PadRight` 按字符数补），整页参差 | P3 | 已修：生成器按显示宽度补齐（CJK 计两列） |
 
 ## 3. 修复映射
 
@@ -43,6 +44,7 @@
 | 9 | `modules/tools/rg/RgSubCommand.cs` | 不引入新枚举：沿用 rg 约定 0/1/2，超时保持既有 124；`ParseArgs` 的 null 用 `-h/--help` 区分成功与用法错误 |
 | 10 | `ApplicationBuilder.ShowEnvironmentVariables` / `ShowScenarioDetail` 返回 bool | 帮助子页沿用主题层的 bool 协议（false → exit 3），与 `-h bogus` 一致；同时删掉 `ShowVersion` 上方重复的 `<summary>` |
 | 11 | `PromptPrintCommand` 未知段落分支 | 复用 `LlmJsonHelper.SuggestToolNames`（与斜杠/工具建议同一套阈值），不新增第二套相似度实现 |
+| 12 | `CliOptionGenerator` 短帮助/分类帮助 | 生成期就补好空格，运行期零成本；宽字符判定用常用区段近似，不做完整 Unicode East Asian Width 依赖 |
 
 ## 4. 四列验收表
 
@@ -59,6 +61,7 @@
 | rg 退出码语义 | `jcc rg` 各路径 | ✅ | 无参数 → 2；无匹配 → 1；有匹配 → 0；未知选项 → 2；`jcc-rg.exe --help` → 0；帮助文本退出码段改为 0/1/2/124 |
 | 帮助子页未知值非零退出 | `jcc -h env （分类）` / `jcc -h scenario （名称）` | ✅ | `-h env 不存在的分类` → `未知分类: 不存在的分类` + 可用分类，exit 3；`-h env 认证` → 列出 `JCC_ENABLE_OAUTH`，exit 0；`-h scenario nope` → `未知情景模式: nope`，exit 3；`-h scenario desktop`、`-h scenario`、`-h env`、`-h exit` 均 exit 0 |
 | prompt 段落拼写建议 | `jcc prompt --section`（拼错） | ✅ | `--section tols` → `是否想用: tools, tone?` + 现有段落清单，exit 1；`--section bogus` → 无建议、仅清单；`--section TOOLS` 仍正常打印全文，exit 0 |
+| 选项帮助列对齐 | `jcc -h options` | ✅ | 重建后 `-r, --resume <值>` 与 `--pipe <值>`、`-c, --continue` 描述列一致（4+40 显示列），全页不再参差 |
 
 ## 5. 未验证路径与残余风险
 

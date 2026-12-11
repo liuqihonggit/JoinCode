@@ -355,7 +355,8 @@ public partial class JsonFileHookConfigurationProvider : IHookConfigurationProvi
         }
 
         try {
-            var json = await _fs.ReadAllText(_filePath).ConfigureAwait(false);
+            var text = await _fs.ReadAllText(_filePath).ConfigureAwait(false);
+            var json = ConfigTextFormat.ToJson(_filePath, text);
             var normalized = NormalizeHookTypeDiscriminator(json);
             var settings = RelaxedJsonSerializer.Deserialize(normalized, HooksJsonContext.Default.HookSettingsFile);
 
@@ -518,18 +519,30 @@ public partial class JsonFileHookConfigurationProvider : IHookConfigurationProvi
         try {
             await _fs.EditFileAsync<bool>(_filePath, async (bytes, ct) => {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-                var settings = RelaxedJsonSerializer.Deserialize(content, HooksJsonContext.Default.HookSettingsFile)
-                    ?? new HookSettingsFile { Hooks = new Dictionary<string, List<HookMatcher>>() };
+                var json = ConfigTextFormat.ToJson(_filePath, content);
+                var root = JsonNode.Parse(json) as JsonObject ?? new JsonObject();
+                var normalized = NormalizeHookTypeDiscriminator(json);
+                var settings = RelaxedJsonSerializer.Deserialize(normalized, HooksJsonContext.Default.HookSettingsFile);
+                if (settings?.Hooks is null) {
+                    settings = new HookSettingsFile { Hooks = new Dictionary<string, List<HookMatcher>>() };
+                }
                 transform(settings);
-                var json = RelaxedJsonSerializer.Serialize(settings, HooksJsonContext.Default);
-                var newBytes = FileEncodingDetector.EncodeString(json, encoding);
+
+                // 只替换 hooks 子树，保留 settings.yml 其余顶层配置（vendor/current/statusline 等）
+                var merged = new HookSettingsFile { Hooks = settings.Hooks };
+                var hooksJson = RelaxedJsonSerializer.Serialize(merged, HooksJsonContext.Default);
+                root["hooks"] = JsonNode.Parse(hooksJson)?["hooks"]?.DeepClone();
+
+                var output = ConfigTextFormat.FromJson(_filePath, root.ToJsonString());
+                var newBytes = FileEncodingDetector.EncodeString(output, encoding);
                 return new EditFileTransformResult<bool>(newBytes, true);
             }, cancellationToken).ConfigureAwait(false);
         } catch (FileNotFoundException) {
             var settings = new HookSettingsFile { Hooks = new Dictionary<string, List<HookMatcher>>() };
             transform(settings);
             var json = RelaxedJsonSerializer.Serialize(settings, HooksJsonContext.Default);
-            await _fs.WriteAllTextAsync(_filePath, json, cancellationToken).ConfigureAwait(false);
+            var output = ConfigTextFormat.FromJson(_filePath, json);
+            await _fs.WriteAllTextAsync(_filePath, output, cancellationToken).ConfigureAwait(false);
         }
     }
 }

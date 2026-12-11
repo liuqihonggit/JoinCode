@@ -26,6 +26,12 @@ public sealed class DiffCommand : ChatCommandBase {
                 : "default";
             Diag.WriteLifecycle($"[DIAG-DIFF] subCommand={subCommand}");
 
+            // 拼错的范围不能静默落到交互式全量差异：用户以为只看 cached，实际看到全部工作区
+            if (subCommand is not (DiffModeEnumConstants.Files or DiffModeEnumConstants.Cached or DiffModeEnumConstants.Staged or "default")) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知差异范围: {subCommand}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+
             switch (subCommand) {
                 case DiffModeEnumConstants.Files:
                 Diag.WriteLifecycle("[DIAG-DIFF] ShowChangedFilesAsync start");

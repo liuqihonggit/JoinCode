@@ -118,7 +118,7 @@ partial class Program {
                     helpTopic = unknownToken;
                 return App.Builder.ApplicationBuilder.ShowHelp(helpTopic) ? 0 : 3;
             }
-            if (options.ShowVersion) { App.Builder.ApplicationBuilder.ShowVersion(); return 0; }
+            if (options.ShowVersion) { App.Builder.ApplicationBuilder.ShowVersion(options.IsStructuredOutputMode); return 0; }
 
             // --dump-profile: 诊断命令 — 输出后直接退出
             if (options.DumpProfile is not null) return DumpProfileInfo(options.DumpProfile);

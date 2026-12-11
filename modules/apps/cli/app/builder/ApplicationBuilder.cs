@@ -481,10 +481,20 @@ public static class ApplicationBuilder {
     /// <summary>
     /// 显示版本信息
     /// </summary>
-    public static void ShowVersion() {
+    /// <summary>
+    /// 显示版本 — <paramref name="json"/> 为 <see langword="true"/> 时输出结构化信封。
+    /// <para>`jcc --version --json` 曾被静默降级成人类文本；脚本要判断版本只能正则抓字符串。</para>
+    /// </summary>
+    /// <param name="json">是否输出结构化 JSON（<c>--json</c> / <c>--format json</c>）。</param>
+    public static void ShowVersion(bool json = false) {
         var assemblyVersion = typeof(ApplicationBuilder).Assembly.GetName().Version;
         var appVersion = assemblyVersion?.ToString() ?? "1.0.0";
         var runtimeVersion = Environment.Version.ToString();
+        if (json) {
+            Cli.TerminalHelper.WriteLine(Cli.Output.CliOutputEnvelope<Cli.Output.CliVersionResult>
+                .Success(new Cli.Output.CliVersionResult(appVersion, runtimeVersion)).ToJsonString());
+            return;
+        }
         Cli.TerminalHelper.WriteLine($"JoinCode v{appVersion}");
         Cli.TerminalHelper.WriteLine($"运行时: .NET {runtimeVersion}");
     }

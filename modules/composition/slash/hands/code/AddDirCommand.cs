@@ -28,12 +28,21 @@ public sealed class AddDirCommand : ChatCommandBase {
             pathPart = args[..^11].Trim();
         }
 
-        if (!context.GetCommandServices().FileSystem.DirectoryExists(pathPart)) {
-            TerminalHelper.WriteLine($"目录不存在: {pathPart}");
+        var fs = context.GetCommandServices().FileSystem;
+        if (!fs.DirectoryExists(pathPart)) {
+            // 文件也存在时不能报「目录不存在」：用户看到的是自己明明有的路径
+            TerminalHelper.WriteLine(fs.FileExists(pathPart) ? $"路径不是目录: {pathPart}" : $"目录不存在: {pathPart}");
             return ChatCommandResult.Continue();
         }
 
         var fullPath = Path.GetFullPath(pathPart);
+        if (string.Equals(
+                Path.TrimEndingDirectorySeparator(fullPath),
+                Path.TrimEndingDirectorySeparator(fs.GetCurrentDirectory()),
+                StringComparison.OrdinalIgnoreCase)) {
+            TerminalHelper.WriteLine($"当前目录已在工作区中: {fullPath}");
+            return ChatCommandResult.Continue();
+        }
 
         var workspaceService = context.GetCommandServices().WorkspaceService;
         if (workspaceService is null) {

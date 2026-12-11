@@ -62,6 +62,38 @@ public sealed class AddDirCommandTest {
     }
 
     [Fact]
+    public async Task Execute_FilePath_ShowsNotDirectoryWithoutAdding() {
+        var (cmd, workspace, _, _, context, fs) = Arrange(arguments: "");
+        var filePath = Path.Combine(fs.GetCurrentDirectory(), "probe-file.md");
+        fs.CreateDirectory(fs.GetCurrentDirectory());
+        await fs.WriteAllTextAsync(filePath, "x", CancellationToken.None);
+        var fileContext = CommandTestHarness.CreateContext(
+            context.GetCommandServices(), arguments: filePath);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(fileContext));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain($"路径不是目录: {filePath}");
+        output.Should().NotContain("目录不存在");
+        workspace.Verify(w => w.AddDirectory(It.IsAny<string>()), Times.Never, "文件路径不能当工作目录");
+    }
+
+    [Fact]
+    public async Task Execute_CurrentDirectory_RejectedAsAlreadyInWorkspace() {
+        var (cmd, workspace, _, _, context, fs) = Arrange(arguments: "");
+        var cwd = fs.GetCurrentDirectory();
+        fs.CreateDirectory(cwd);
+        var cwdContext = CommandTestHarness.CreateContext(
+            context.GetCommandServices(), arguments: cwd);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(cwdContext));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain($"当前目录已在工作区中: {cwd}");
+        workspace.Verify(w => w.AddDirectory(It.IsAny<string>()), Times.Never, "当前目录无需加入额外目录");
+    }
+
+    [Fact]
     public async Task Execute_MissingDirectory_ShowsErrorWithoutAdding() {
         var (cmd, workspace, _, _, context, _) = Arrange(arguments: @"C:\no-such-dir");
 

@@ -22,8 +22,11 @@ public sealed class InsightsCommand : ChatCommandBase {
             await DeepInsightsAsync(context).ConfigureAwait(false);
         } else if (args is "report" or "r") {
             await GenerateReportAsync(context).ConfigureAwait(false);
-        } else {
+        } else if (string.IsNullOrEmpty(args)) {
             await AiInsightsAsync(context).ConfigureAwait(false);
+        } else {
+            // 拼错模式不能直接发起一次 AI 洞察：那会消耗请求且回答的不是用户要的模式
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知模式: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
         }
 
         return ChatCommandResult.Continue();

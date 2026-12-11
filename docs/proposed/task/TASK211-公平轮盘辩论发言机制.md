@@ -2,13 +2,13 @@
 
 > 状态：completed（功能与真机验收全部完成；PR 按用户 2026-12-12 决定暂缓，代码留本地 w4 分支）
 > 日期：2026-12-11
-> 方案：[DSG059](../design/DSG059-公平轮盘辩论发言机制.md) · 决策：[ADR 0203](../adr/architecture/0203-fair-round-robin-speaking-scheduling.md)
+> 方案：[DSG060](../design/DSG060-公平轮盘辩论发言机制.md) · 决策：[ADR 0203](../adr/architecture/0203-fair-round-robin-speaking-scheduling.md)
 > 节奏：**每个功能点 → 编译 → 真机功能验收 → git commit**，任何时刻中断都能从最近 commit 恢复。
 
 ## 任务清单（完成即打勾）
 
 ### P1 纯逻辑层（L0，确定性单测）
-- [x] T1.1 落文档：DSG059 设计 + ADR 0203 决策 + TASK211 清单
+- [x] T1.1 落文档：DSG060 设计 + ADR 0203 决策 + TASK211 清单
 - [x] T1.2 `SpeakingMode` 枚举（FreeChat/RoundRobin）
 - [x] T1.3 `RoundRobinState` record（cursor/round/spoken/waterline）
 - [x] T1.4 `SpeechChoice` + `SpeechOption` + `RoundTurn` + `AdvanceResult` DTO

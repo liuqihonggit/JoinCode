@@ -2,14 +2,14 @@
 
 > 状态：in_progress（P0 方案 + P1 成员模型字段/连接画像已实现验收）
 > 日期：2026-12-12
-> 方案：[DSG060](../design/DSG060-多模型会议系统配置驱动架构.md) · 决策：[ADR 0204](../adr/architecture/0204-meeting-orchestration-separation.md)
+> 方案：[DSG061](../design/DSG061-多模型会议系统配置驱动架构.md) · 决策：[ADR 0204](../adr/architecture/0204-meeting-orchestration-separation.md)
 > 节奏：**每个零件 → 纯逻辑单测 → 编译 → 真机验收 → commit**；PR 按用户决定暂缓，代码留本地 w4 分支。
 
 ## 任务清单（完成即打勾）
 
 ### P0 方案文档（本轮已完成）
 - [x] P0.1 调研模型接入点/额度/零件化现状（源码坐实）
-- [x] P0.2 落 DSG060 设计（两层边界 + 三层组装 + JSON 样例 + 双层额度 + 零件清单）
+- [x] P0.2 落 DSG061 设计（两层边界 + 三层组装 + JSON 样例 + 双层额度 + 零件清单）
 - [x] P0.3 落 ADR 0204 架构决策（两层分离 + 零件化 + 成员级连接画像）
 - [x] P0.4 落 TASK212 清单与四列验收表
 
@@ -51,7 +51,7 @@
 | A5 开会提示预算/成员状态 | `MeetingBrief.Build` | team_get_budget | ✅ | ✅ 真机简报显示总池 200 + 3 成员额度状态 + bob 离线原因（独立进程读回） |
 | A6 傻瓜化 JSON 配置 | meeting.json schema + 校验 | 编排层加载 | ☐ | ☐ |
 | A7 YML 零件组装可替换 | YAML profile + PartKind | NodeProfileLoader | ☐ | ☐ |
-| A8 公平轮盘（复用） | RoundRobinScheduler | meeting-runtime | ✅ | ✅ DSG059 真机 9 路径 |
+| A8 公平轮盘（复用） | RoundRobinScheduler | meeting-runtime | ✅ | ✅ DSG060 真机 9 路径 |
 
 ## 真机验收命令记录（施工逐条回填真实输出）
 
@@ -76,4 +76,4 @@
 
 <!-- 🤖 Auto Decision: P1 连接画像做成零 IO 纯静态零件（ConnectionProfile.Project），密钥经注入的 apiKeyResolver 解析而非直读 Environment；原因: 纯函数可确定性单测钉死"密钥只取环境变量值不落名字"红线，直读环境会让单测依赖外部状态违背 ADR 0186；替代方案: 构造函数注入 IConfiguration（需起 DI 容器，高频环超预算，已否决）；验证: 8/8 单测含密钥不落明文断言，全仓 239 项目编译通过，真机 49 个旧团队无新字段正常读出。 -->
 <!-- 🤖 Auto Decision: P2 账本采用「预占+冲正」两阶段（Reserve 锁估值 / Settle 按实际 token 记账），准入是硬门槛但已在飞的发言不追回超估值；原因: 会议预算是硬上限，纯事后结算会让"额度不足掉线"滞后失效，而强行截断已生成的回复不合理；替代方案: 仅事后结算允许透支（否决，破坏硬上限语义）/ 预占即扣死不冲正（否决，实际 token 常低于乐观估值会误扣）；验证: 10/10 单测含双层顺序/预占挤占/冲正按实际/成员隔离，真机 49 房间账本落盘 totalUsd=200 且独立进程读回无回归。 -->
-<!-- 🤖 Auto Decision: P3 掉线不塞进 TeamManager 的 AdvanceRound 判额度（通讯层不感知额度，DSG060 分层红线），改为 PresencePolicy 纯零件产出判定、team_mark_offline 工具落到账本 Offline 记录 + IsActive=false，轮盘跳过复用 GetOrderedActiveMembers 既有 IsActive 过滤；原因: 保通讯层纯净且零改调度器；替代方案: TeamManager 内判额度直接跳过（否决，领域层耦合编排逻辑且难单测）；发现并修复: 源生成器只接受 string 工具参数，budget_check 的 decimal 参数改 string+TryParse；验证: 单测 6/6，真机标记 bob 掉线后连续 4 轮跳过 bob，独立进程简报读到离线原因。 -->
+<!-- 🤖 Auto Decision: P3 掉线不塞进 TeamManager 的 AdvanceRound 判额度（通讯层不感知额度，DSG061 分层红线），改为 PresencePolicy 纯零件产出判定、team_mark_offline 工具落到账本 Offline 记录 + IsActive=false，轮盘跳过复用 GetOrderedActiveMembers 既有 IsActive 过滤；原因: 保通讯层纯净且零改调度器；替代方案: TeamManager 内判额度直接跳过（否决，领域层耦合编排逻辑且难单测）；发现并修复: 源生成器只接受 string 工具参数，budget_check 的 decimal 参数改 string+TryParse；验证: 单测 6/6，真机标记 bob 掉线后连续 4 轮跳过 bob，独立进程简报读到离线原因。 -->

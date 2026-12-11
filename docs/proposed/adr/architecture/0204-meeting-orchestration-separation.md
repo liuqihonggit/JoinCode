@@ -5,7 +5,7 @@
 - 状态：proposed
 - 日期：2026-12-12
 - 决策者：用户 + 项目架构组
-- 关联：[DSG060](../../design/DSG060-多模型会议系统配置驱动架构.md) · [ADR 0178](../../../implemented/adr/component_strategy/0178-parts-catalog-and-yaml-single-composition.md) · [ADR 0203](0203-fair-round-robin-speaking-scheduling.md)
+- 关联：[DSG061](../../design/DSG061-多模型会议系统配置驱动架构.md) · [ADR 0178](../../../implemented/adr/component_strategy/0178-parts-catalog-and-yaml-single-composition.md) · [ADR 0203](0203-fair-round-robin-speaking-scheduling.md)
 
 ## 背景
 
@@ -33,4 +33,4 @@
 - 正面：通讯层保持纯净；编排策略可插拔替换；每成员不同端点/模型成为自然结果；反向代理/多端口场景零引擎改造。
 - 正面：复用已验真的零件化与端点工厂，新增代码主要是零 IO 纯逻辑零件 + DTO，可确定性单测。
 - 负面：多一层编排层与数据同步（配置 → 连接画像 → 通讯层字段）；JSON schema 与 YAML profile 需要同时维护（配置与装配分离是刻意代价）。
-- 中性：额度双层规则（成员级先扣、会议池后扣）与掉线语义写在 DSG060，属于业务规则，不进 ADR。
+- 中性：额度双层规则（成员级先扣、会议池后扣）与掉线语义写在 DSG061，属于业务规则，不进 ADR。

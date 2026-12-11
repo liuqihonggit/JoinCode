@@ -3,7 +3,7 @@ namespace JoinCode.Abstractions.Models.Agent;
 /// <summary>
 /// 聊天室发言模式 — 决定成员如何获得发言权。
 /// <para>FreeChat=事件驱动自由广播（兼容现有行为）；RoundRobin=公平轮盘点名。</para>
-/// <para>模式是房间级配置，仅群主/管理员可切换 — DSG059 / ADR 0203。</para>
+/// <para>模式是房间级配置，仅群主/管理员可切换 — DSG060 / ADR 0203。</para>
 /// </summary>
 public enum SpeakingMode {
     /// <summary>自由聊天：任何成员随时可发言，无调度（默认）。</summary>

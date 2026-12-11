@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Models.Agent;
 
 /// <summary>
-/// 成员掉线原因 — 编排层判定结果，驱动轮盘跳过（DSG060 / ADR 0204）。
+/// 成员掉线原因 — 编排层判定结果，驱动轮盘跳过（DSG061 / ADR 0204）。
 /// <para>Active=在线；QuotaExhausted=额度耗尽；TooManyErrors=连续错误超限；Manual=主持人手动停权。</para>
 /// </summary>
 public enum PresenceStatus {
@@ -28,7 +28,7 @@ public sealed record PresenceVerdict {
 }
 
 /// <summary>
-/// 成员在场策略零件（DSG060 / ADR 0204）— 纯静态逻辑，零 IO，可确定性单测。
+/// 成员在场策略零件（DSG061 / ADR 0204）— 纯静态逻辑，零 IO，可确定性单测。
 /// <para>规则：预算准入被拒（任一层额度不足）→ QuotaExhausted；连续错误达阈值 → TooManyErrors；否则在线。</para>
 /// <para>本零件只产出判定，不改状态；调用方把判定落到 IsActive + 掉线原因，轮盘自然跳过离线成员。</para>
 /// </summary>
@@ -99,7 +99,7 @@ public sealed record MeetingBriefInfo {
 }
 
 /// <summary>
-/// 开会提示零件（DSG060 / ADR 0204）— 纯静态逻辑，把预算与成员状态投影为开会上下文。
+/// 开会提示零件（DSG061 / ADR 0204）— 纯静态逻辑，把预算与成员状态投影为开会上下文。
 /// </summary>
 public static class MeetingBrief {
     /// <summary>

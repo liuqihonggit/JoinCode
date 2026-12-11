@@ -328,7 +328,7 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Success().WithText(response.ToString()).Build();
     }
 
-    /// <summary>设置发言模式（仅群主/管理员）— DSG059 / ADR 0203。</summary>
+    /// <summary>设置发言模式（仅群主/管理员）— DSG060 / ADR 0203。</summary>
     [McpTool(TeamToolNameEnumConstants.TeamSetSpeakingMode, "Set room speaking mode (free_chat/round_robin)", "team")]
     public async Task<ToolResult> TeamSetSpeakingModeAsync(
         [McpToolParameter("Team ID")] string team_id,
@@ -348,7 +348,7 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Success().WithText(text).Build();
     }
 
-    /// <summary>查询发言模式 — DSG059 / ADR 0203。</summary>
+    /// <summary>查询发言模式 — DSG060 / ADR 0203。</summary>
     [McpTool(TeamToolNameEnumConstants.TeamGetSpeakingMode, "Get room speaking mode", "team")]
     public async Task<ToolResult> TeamGetSpeakingModeAsync(
         [McpToolParameter("Team ID")] string team_id,
@@ -362,7 +362,7 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Success().WithText(text).Build();
     }
 
-    /// <summary>推进一轮轮盘，返回被点名者上下文+水位+选项 — DSG059 / ADR 0203。</summary>
+    /// <summary>推进一轮轮盘，返回被点名者上下文+水位+选项 — DSG060 / ADR 0203。</summary>
     [McpTool(TeamToolNameEnumConstants.TeamAdvanceRound, "Advance fair round-robin and get speaker context", "team")]
     public async Task<ToolResult> TeamAdvanceRoundAsync(
         [McpToolParameter("Team ID")] string team_id,
@@ -376,7 +376,7 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Success().WithText(text).Build();
     }
 
-    /// <summary>提交发言选择（发言/沉默/让贤）— DSG059 / ADR 0203。</summary>
+    /// <summary>提交发言选择（发言/沉默/让贤）— DSG060 / ADR 0203。</summary>
     [McpTool(TeamToolNameEnumConstants.TeamSpeechChoice, "Submit speech choice: speak/silent/yield", "team")]
     public async Task<ToolResult> TeamSpeechChoiceAsync(
         [McpToolParameter("Team ID")] string team_id,
@@ -402,7 +402,7 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Success().WithText(text).Build();
     }
 
-    /// <summary>查看会议预算与成员额度/在线状态（meeting-brief）— DSG060 / ADR 0204。</summary>
+    /// <summary>查看会议预算与成员额度/在线状态（meeting-brief）— DSG061 / ADR 0204。</summary>
     [McpTool(TeamToolNameEnumConstants.TeamGetBudget, "Get meeting budget brief with member quota and presence", "team")]
     public async Task<ToolResult> TeamGetBudgetAsync(
         [McpToolParameter("Team ID")] string team_id,
@@ -421,7 +421,7 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Success().WithText(text).Build();
     }
 
-    /// <summary>发言前预算准入检查（BudgetLedger.Check + PresencePolicy.Decide，不落状态）— DSG060 / ADR 0204。</summary>
+    /// <summary>发言前预算准入检查（BudgetLedger.Check + PresencePolicy.Decide，不落状态）— DSG061 / ADR 0204。</summary>
     [McpTool(TeamToolNameEnumConstants.TeamBudgetCheck, "Preflight budget check for a member speech", "team")]
     public async Task<ToolResult> TeamBudgetCheckAsync(
         [McpToolParameter("Team ID")] string team_id,
@@ -445,7 +445,7 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Success().WithText(text).Build();
     }
 
-    /// <summary>标记成员掉线并落账本（释放预占 + 置 is_active=false）— DSG060 / ADR 0204。</summary>
+    /// <summary>标记成员掉线并落账本（释放预占 + 置 is_active=false）— DSG061 / ADR 0204。</summary>
     [McpTool(TeamToolNameEnumConstants.TeamMarkOffline, "Mark a member offline with reason", "team")]
     public async Task<ToolResult> TeamMarkOfflineAsync(
         [McpToolParameter("Team ID")] string team_id,

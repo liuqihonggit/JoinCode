@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Models.Agent;
 
 /// <summary>
-/// 额度不足层级 — 双层账本指出是哪一层拦住了发言（DSG060 / ADR 0204）。
+/// 额度不足层级 — 双层账本指出是哪一层拦住了发言（DSG061 / ADR 0204）。
 /// <para>Member=成员级额度不足（该成员掉线，会议可继续）；Meeting=会议总池耗尽（会议结束）。</para>
 /// </summary>
 public enum BudgetShortfall {
@@ -37,7 +37,7 @@ public sealed record MeetingBudget {
     /// <summary>成员已结算花费（memberId → USD）。</summary>
     public ImmutableDictionary<string, decimal> MemberSpent { get; init; } = ImmutableDictionary<string, decimal>.Empty;
 
-    /// <summary>成员在场状态（memberId → 掉线记录）；缺席表示在场 — DSG060 / ADR 0204。</summary>
+    /// <summary>成员在场状态（memberId → 掉线记录）；缺席表示在场 — DSG061 / ADR 0204。</summary>
     public ImmutableDictionary<string, MemberOfflineRecord> Offline { get; init; } = ImmutableDictionary<string, MemberOfflineRecord>.Empty;
 
     /// <summary>当前预占总额（USD）。</summary>
@@ -53,7 +53,7 @@ public sealed record MeetingBudget {
     public decimal ReservedOf(string memberId) => Reserved.TryGetValue(memberId, out var value) ? value : 0m;
 }
 
-/// <summary>成员掉线记录 — 状态 + 原因 + 发生时间，随账本持久化（DSG060 / ADR 0204）。</summary>
+/// <summary>成员掉线记录 — 状态 + 原因 + 发生时间，随账本持久化（DSG061 / ADR 0204）。</summary>
 public sealed record MemberOfflineRecord {
     /// <summary>掉线原因状态。</summary>
     public required PresenceStatus Status { get; init; }
@@ -87,7 +87,7 @@ public sealed record BudgetDecision {
 }
 
 /// <summary>
-/// 会议额度账本零件（DSG060 / ADR 0204）— 纯静态逻辑，零 IO、零外部依赖，可确定性单测。
+/// 会议额度账本零件（DSG061 / ADR 0204）— 纯静态逻辑，零 IO、零外部依赖，可确定性单测。
 /// <para>预估单位沿用 ModelPricingTable 的每 1K token 单价（PromptCostPer1K / CompletionCostPer1K）。</para>
 /// <para>扣减顺序：先校验成员级、再校验会议总池；两层都充足才放行（ADR 0204 决策3）。</para>
 /// </summary>

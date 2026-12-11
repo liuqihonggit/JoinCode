@@ -1,7 +1,7 @@
 namespace Core.Tests.Agents.Coordinator;
 
 /// <summary>
-/// 会议额度账本关键点单测（DSG060 / ADR 0204）— 只守核心规则（ADR 0194）：
+/// 会议额度账本关键点单测（DSG061 / ADR 0204）— 只守核心规则（ADR 0194）：
 /// 默认总池 200 / 双层扣减顺序 / 超限分层判定 / 成员无额度只用会议池 / 预占冲正 / 成员级隔离。
 /// </summary>
 public sealed class BudgetLedgerTests {

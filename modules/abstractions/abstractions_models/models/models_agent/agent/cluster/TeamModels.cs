@@ -19,14 +19,14 @@ public sealed record TeamMemberInfo {
     /// <summary>获取颜色标识。</summary>
     public string? Color { get; init; }
     /// <summary>
-    /// 成员模型连接画像 — DSG060 / ADR 0204：每成员可接不同模型/端点。
+    /// 成员模型连接画像 — DSG061 / ADR 0204：每成员可接不同模型/端点。
     /// <para>null 表示沿用全局 ProviderConfig.Current（向后兼容自由聊天成员）。</para>
     /// </summary>
     public ModelRef? Model { get; init; }
 }
 
 /// <summary>
-/// 成员模型连接画像（DSG060 / ADR 0204）— 纯数据，零 IO。
+/// 成员模型连接画像（DSG061 / ADR 0204）— 纯数据，零 IO。
 /// <para>
 /// 由 meeting.json 的成员项投影而来，connection-profile 零件把它转成 ProviderConfig 交给
 /// <c>IQueryServiceFactory.Create</c>。<see cref="ApiKeyEnv"/> 只存环境变量名，绝不落明文密钥；

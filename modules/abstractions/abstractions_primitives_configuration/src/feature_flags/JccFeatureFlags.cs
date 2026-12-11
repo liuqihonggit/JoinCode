@@ -50,7 +50,7 @@ public static class JccFeatureFlags {
     /// <summary>编译单一入口启用（DSG059）。</summary>
     public static bool BuildSingleEntryEnabled => IsEnabled(JccFeatureFlag.BuildSingleEntry);
 
-    /// <summary>轮盘辩论发言模式总开关启用（DSG061；默认关闭）。</summary>
+    /// <summary>轮盘辩论发言模式总开关启用（DSG060；默认关闭）。</summary>
     public static bool TeamRoundRobinEnabled => IsEnabled(JccFeatureFlag.TeamRoundRobin);
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
@@ -77,7 +77,7 @@ public static class JccFeatureFlags {
         JccFeatureFlag.NotifyCompaction => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.NotifyCompaction.ToValue())),
         // 编译单一入口（DSG059）：默认启用，显式假值回到改造前（后台绕过 + 包装命令放行 + 不合并）
         JccFeatureFlag.BuildSingleEntry => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.BuildSingleEntry.ToValue())),
-        // 轮盘辩论（DSG061）：默认关闭，显式真值才启用（保守灰度）
+        // 轮盘辩论（DSG060）：默认关闭，显式真值才启用（保守灰度）
         JccFeatureFlag.TeamRoundRobin => IsExplicitlyEnabled(Environment.GetEnvironmentVariable(JccEnvVar.TeamRoundRobin.ToValue())),
         _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "未登记的功能开关"),
     };

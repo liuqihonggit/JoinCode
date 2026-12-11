@@ -1,7 +1,7 @@
 namespace Core.Tests.Agents.Coordinator;
 
 /// <summary>
-/// 连接画像零件关键点单测（DSG060 / ADR 0204）— 只守核心规则（ADR 0194）：
+/// 连接画像零件关键点单测（DSG061 / ADR 0204）— 只守核心规则（ADR 0194）：
 /// 成员级 endpoint（含端口/反向代理）/ 密钥只走环境变量名不落明文 / provider 缺失 fail-closed。
 /// </summary>
 public sealed class ConnectionProfileTests {

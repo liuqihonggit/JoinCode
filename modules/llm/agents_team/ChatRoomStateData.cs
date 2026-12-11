@@ -26,13 +26,13 @@ public sealed class ChatRoomStateData {
     /// <summary>最大消息保留数</summary>
     public int MaxMessageCount { get; set; } = 1000;
 
-    /// <summary>发言模式（自由聊天/轮盘辩论）— DSG059 / ADR 0203。</summary>
+    /// <summary>发言模式（自由聊天/轮盘辩论）— DSG060 / ADR 0203。</summary>
     public SpeakingMode SpeakingMode { get; set; } = SpeakingMode.FreeChat;
 
-    /// <summary>轮盘状态快照（null 表示未开局或未启用轮盘）— DSG059 / ADR 0203。</summary>
+    /// <summary>轮盘状态快照（null 表示未开局或未启用轮盘）— DSG060 / ADR 0203。</summary>
     public RoundRobinStateData? RoundRobin { get; set; }
 
-    /// <summary>会议双层额度账本快照 — DSG060 / ADR 0204。</summary>
+    /// <summary>会议双层额度账本快照 — DSG061 / ADR 0204。</summary>
     public MeetingBudgetData Budget { get; set; } = new();
 
     /// <summary>从 ChatRoomState 创建可序列化 DTO — 消息列表从 MessagesByTime 读取(已按时间排序)</summary>
@@ -67,7 +67,7 @@ public sealed class ChatRoomStateData {
 }
 
 /// <summary>
-/// 轮盘状态序列化 DTO — Spoken 用 List 承载（不可变集合不直接序列化）— DSG059 / ADR 0203。
+/// 轮盘状态序列化 DTO — Spoken 用 List 承载（不可变集合不直接序列化）— DSG060 / ADR 0203。
 /// </summary>
 public sealed class RoundRobinStateData {
     /// <summary>下一发言者在有序活跃成员表中的下标。</summary>
@@ -97,7 +97,7 @@ public sealed class RoundRobinStateData {
 }
 
 /// <summary>
-/// 会议额度账本序列化 DTO — 不可变字典转 Dictionary 承载 — DSG060 / ADR 0204。
+/// 会议额度账本序列化 DTO — 不可变字典转 Dictionary 承载 — DSG061 / ADR 0204。
 /// </summary>
 public sealed class MeetingBudgetData {
     /// <summary>会议总池上限（USD）。</summary>
@@ -112,7 +112,7 @@ public sealed class MeetingBudgetData {
     /// <summary>成员已结算花费（memberId → USD）。</summary>
     public Dictionary<string, decimal> MemberSpent { get; set; } = [];
 
-    /// <summary>成员掉线记录（memberId → 原因快照）— DSG060 / ADR 0204。</summary>
+    /// <summary>成员掉线记录（memberId → 原因快照）— DSG061 / ADR 0204。</summary>
     public Dictionary<string, MemberOfflineRecordData> Offline { get; set; } = [];
 
     /// <summary>从不可变账本创建 DTO。</summary>
@@ -134,7 +134,7 @@ public sealed class MeetingBudgetData {
     };
 }
 
-/// <summary>成员掉线记录序列化 DTO — DSG060 / ADR 0204。</summary>
+/// <summary>成员掉线记录序列化 DTO — DSG061 / ADR 0204。</summary>
 public sealed class MemberOfflineRecordData {
     /// <summary>掉线原因状态。</summary>
     public PresenceStatus Status { get; set; }

@@ -1,7 +1,7 @@
 namespace Core.Agents.Coordinator;
 
 /// <summary>
-/// 连接画像零件（DSG060 / ADR 0204）— 把成员的 <see cref="ModelRef"/> 投影成 <see cref="ProviderConfig"/>，
+/// 连接画像零件（DSG061 / ADR 0204）— 把成员的 <see cref="ModelRef"/> 投影成 <see cref="ProviderConfig"/>，
 /// 交给 <c>IQueryServiceFactory.Create</c> 生成该成员专属的查询服务。
 /// <para>
 /// 零 IO 纯逻辑（ADR 0186）：环境变量通过方法的 apiKeyResolver 参数注入，

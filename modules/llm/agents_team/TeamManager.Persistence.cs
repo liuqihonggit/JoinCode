@@ -52,7 +52,7 @@ public sealed partial class TeamManager {
                         room = room with { MemberDetails = detailList.ToImmutableHamT(m => m.AgentId) };
                     }
 
-                    // 恢复发言模式与轮盘状态（DSG059 / ADR 0203）
+                    // 恢复发言模式与轮盘状态（DSG060 / ADR 0203）
                     if (data.SpeakingModes is not null && data.SpeakingModes.TryGetValue(team.TeamId, out var mode)) {
                         room = room with { SpeakingMode = mode };
                     }
@@ -60,7 +60,7 @@ public sealed partial class TeamManager {
                         room = room with { RoundRobin = rr.ToState() };
                     }
 
-                    // 恢复会议额度账本（DSG060 / ADR 0204）；旧数据无此字段时保留默认总池 200 USD
+                    // 恢复会议额度账本（DSG061 / ADR 0204）；旧数据无此字段时保留默认总池 200 USD
                     if (data.MeetingBudgets is not null && data.MeetingBudgets.TryGetValue(team.TeamId, out var budget)) {
                         room = room with { Budget = budget.ToState() };
                     }

@@ -1,7 +1,7 @@
 namespace Core.Tests.Agents.Coordinator;
 
 /// <summary>
-/// 在场策略与开会提示关键点单测（DSG060 / ADR 0204）— 只守核心规则（ADR 0194）：
+/// 在场策略与开会提示关键点单测（DSG061 / ADR 0204）— 只守核心规则（ADR 0194）：
 /// 额度不足→掉线 / 连续错误阈值 / 准入通过在线 / brief 反映在线离线数与额度。
 /// </summary>
 public sealed class PresencePolicyTests {

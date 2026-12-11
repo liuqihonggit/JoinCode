@@ -442,7 +442,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     /// <summary>
-    /// 设置聊天室发言模式（仅群主/管理员）— DSG059 / ADR 0203。
+    /// 设置聊天室发言模式（仅群主/管理员）— DSG060 / ADR 0203。
     /// </summary>
     public async Task<OperationResult<TeamInfo?>> SetSpeakingModeAsync(
         string teamId, SpeakingMode mode, string moderatorId, CancellationToken cancellationToken = default) {
@@ -452,18 +452,18 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     /// <summary>
-    /// 获取聊天室发言模式（读操作，直读 Registry）— DSG059 / ADR 0203。
+    /// 获取聊天室发言模式（读操作，直读 Registry）— DSG060 / ADR 0203。
     /// </summary>
     public Task<SpeakingMode> GetSpeakingModeAsync(string teamId, CancellationToken cancellationToken = default) {
         return Task.FromResult(_registry.TryGetRoom(teamId, out var room) ? room.SpeakingMode : SpeakingMode.FreeChat);
     }
 
-    /// <summary>获取房间会议额度账本 — DSG060 / ADR 0204。</summary>
+    /// <summary>获取房间会议额度账本 — DSG061 / ADR 0204。</summary>
     public Task<MeetingBudget> GetBudgetAsync(string teamId, CancellationToken cancellationToken = default) {
         return Task.FromResult(_registry.TryGetRoom(teamId, out var room) ? room.Budget : new MeetingBudget());
     }
 
-    /// <summary>提交会议额度账本变更（写操作进 Actor 串行）— DSG060 / ADR 0204。</summary>
+    /// <summary>提交会议额度账本变更（写操作进 Actor 串行）— DSG061 / ADR 0204。</summary>
     public async Task<OperationResult<MeetingBudget?>> UpdateBudgetAsync(
         string teamId,
         MeetingBudget budget,
@@ -503,7 +503,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     /// <summary>
-    /// 推进一轮轮盘，点名下一发言者 — DSG059 / ADR 0203。
+    /// 推进一轮轮盘，点名下一发言者 — DSG060 / ADR 0203。
     /// </summary>
     public async Task<OperationResult<RoundTurn?>> AdvanceRoundAsync(string teamId, CancellationToken cancellationToken = default, int waterlineThreshold = 0) {
         var reply = TcsFactory.Create<OperationResult<RoundTurn?>>();
@@ -512,7 +512,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     /// <summary>
-    /// 提交被点名者的发言选择 — DSG059 / ADR 0203。
+    /// 提交被点名者的发言选择 — DSG060 / ADR 0203。
     /// </summary>
     public async Task<OperationResult<RoundTurn?>> SubmitSpeechAsync(
         string teamId, string speakerId, SpeechChoice choice, string? content, CancellationToken cancellationToken = default) {

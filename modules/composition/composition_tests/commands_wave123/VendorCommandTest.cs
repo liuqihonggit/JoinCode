@@ -61,6 +61,27 @@ public sealed class VendorCommandTest {
             "切换服务只改内存配置，profile 持久化仍由命令负责");
     }
 
+    /// <summary>Hub 托管下切换供应商会改回直连协议/端点 —— 必须明说已脱离 Hub 路由。</summary>
+    [Fact]
+    public async Task Execute_FromHubManaged_NotesLeavingHubRouting() {
+        var switchService = new Mock<IProviderSwitchService>();
+        switchService.Setup(s => s.SwitchTo("anthropic"))
+            .Returns(ProviderSwitchResult.Switched("anthropic", "claude-x", []));
+        var workflowConfig = new WorkflowConfig {
+            Provider = new ProviderConfig {
+                Vendor = "openai",
+                Protocol = ProtocolKind.Hub.ToValue(),
+                ModelId = "test-model",
+            },
+        };
+        var (cmd, context, _) = Arrange("anthropic", switchService: switchService, workflowConfig: workflowConfig);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已退出 Hub 托管");
+    }
+
     /// <summary>
     /// 端点可观测（TASK151 §8.1）— 切换后到底把请求发去哪，用户要能看见。
     /// <para>空端点不是缺陷：openai/anthropic 的定义默认端点就是 null（走协议内置地址），

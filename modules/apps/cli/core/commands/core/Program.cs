@@ -218,47 +218,42 @@ partial class Program {
             // P2-7: 配置问题 — 友好提示，不写入 error.log（非程序 bug，用户可自行修复）
             // 退出码 2 = 配置错误专用，便于 CI/脚本区分配置问题与运行时错误
             Cli.TerminalHelper.Init();
+            var hint = string.IsNullOrEmpty(ex.ConfigurationFilePath)
+                ? "请检查配置文件或环境变量后重试"
+                : $"配置文件: {ex.ConfigurationFilePath}；请检查后重试";
+            var error = Cli.Output.CliErrorCatalog.ConfigInvalid(
+                ex.Message,
+                hint);
             if (options?.IsStructuredOutputMode == true) {
-                var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
-                    ex.ConfigurationKey ?? "unknown",
-                    ex.Message,
-                    "请检查配置文件或环境变量后重试");
                 WriteStructuredErrorToStdout(error, options.IsNdjsonMode);
             } else {
-            App.ErrorConsole.Warning(ex.Message);
-            if (!string.IsNullOrEmpty(ex.ConfigurationKey))
-                    Cli.TerminalHelper.WriteError($"  配置项: {ex.ConfigurationKey}");
-                if (!string.IsNullOrEmpty(ex.ConfigurationFilePath))
-                    Cli.TerminalHelper.WriteError($"  配置文件: {ex.ConfigurationFilePath}");
-                Cli.TerminalHelper.WriteError("  请检查配置文件或环境变量后重试。");
+                App.ErrorConsole.StructuredError(error);
             }
             return (int)ExitCode.ConfigurationError;
         } catch (UriFormatException ex) {
             // 无效 endpoint URI 格式 — 配置错误，友好提示
             Cli.TerminalHelper.Init();
+            var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
+                "endpoint",
+                ex.Message,
+                "请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（如 http://localhost:8091/v1）");
             if (options?.IsStructuredOutputMode == true) {
-                var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
-                    "endpoint",
-                    ex.Message,
-                    "请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（如 http://localhost:8091/v1）");
                 WriteStructuredErrorToStdout(error, options.IsNdjsonMode);
             } else {
-                App.ErrorConsole.Warning($"端点格式无效: {ex.Message}");
-                Cli.TerminalHelper.WriteError("  请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式。");
+                App.ErrorConsole.StructuredError(error);
             }
             return (int)ExitCode.ConfigurationError;
         } catch (NotSupportedException ex) when (ex.Message.Contains("scheme", StringComparison.OrdinalIgnoreCase)) {
             // 不支持的 URI scheme（如 ftp://）— 配置错误，友好提示
             Cli.TerminalHelper.Init();
+            var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
+                "endpoint",
+                ex.Message,
+                "请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（仅支持 http/https）");
             if (options?.IsStructuredOutputMode == true) {
-                var error = Cli.Output.CliErrorCatalog.ConfigInvalidValue(
-                    "endpoint",
-                    ex.Message,
-                    "请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（仅支持 http/https）");
                 WriteStructuredErrorToStdout(error, options.IsNdjsonMode);
             } else {
-                App.ErrorConsole.Warning($"端点协议不支持: {ex.Message}");
-                Cli.TerminalHelper.WriteError("  请检查 JCC_ENDPOINT 环境变量或配置文件中的端点格式（仅支持 http/https）。");
+                App.ErrorConsole.StructuredError(error);
             }
             return (int)ExitCode.ConfigurationError;
         } catch (Exception ex) when (ex is OutOfMemoryException or TypeInitializationException) {

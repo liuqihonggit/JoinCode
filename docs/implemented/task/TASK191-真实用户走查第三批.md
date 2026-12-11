@@ -31,6 +31,7 @@
 | 11 | `jcc mcp_schema git_status --format text` 的示例应能直接复制执行 | PowerShell 行 `--% "{"working_dir":"<string>"}"` 内层引号未转义；实测该写法报「缺少 '=' 分隔符」。Cmd 行同样未转义 | P3 | 已修：PowerShell/Bash 用单引号包整段 JSON，Cmd 用 `\"`，三种写法均已实测 |
 | 12 | `jcc -h bogus` 应让脚本识别帮助主题不存在 | 打印「未知主题: bogus」后 exit 0；`jcc -h schem` 只给拼写建议也 exit 0 | P2 | 已修：未知主题与仅拼写建议均返回 3 |
 | 13 | `jcc mcp_search` 无参应给出搜索/列表两条下一步 | 只有一行 `用法: jcc mcp_search <query> [--json]`；默认 JSON 模式下提示也仅有这一句 | P3 | 已修：用法行内补示例与 `mcp_list`，JSON/文本两种模式都能看到 |
+| 14 | 致命配置错误应显示为错误而非警告 | `jcc -p hi --json-schema "{not json"` exit 2，却打印「⚠ 警告: 配置项 …」，随后才写「请检查配置」；JSON 模式 hint 变成「期望值: 请检查…」 | P2 | 已修：统一 `✖ [CONFIG_INVALID_VALUE]` 结构化块，文本/JSON 同源，去掉「期望值」误用 |
 
 ## 3. 修复映射（随提交填写）
 
@@ -49,6 +50,7 @@
 | 11 | `ShellCallExampleBuilder` | PowerShell/Bash 单引号、Cmd 反斜杠转义；引号提示同步改正 |
 | 12 | `ApplicationBuilder.ShowHelp` + `Program` | `ShowHelp` 返回是否命中；未命中/仅建议 → 退出码 3 |
 | 13 | `McpSearchCommand` 用法 | 单行用法内补示例与 `mcp_list`，不依赖文本模式 |
+| 14 | `Program` 配置异常捕获 + `CliErrorCatalog` | 文本模式改用 `ErrorConsole.StructuredError`；新增 `ConfigInvalid(message, hint)` 避免二次拼「配置项」；`ConfigInvalidValue` 委派 |
 
 ## 4. 四列验收表（真机结果，随修复填写）
 
@@ -67,8 +69,10 @@
 | shell 调用示例可直接复制 | `ShellCallExampleBuilder` → `mcp_schema --format text` | ✅ | 修复后输出 `PowerShell: jcc mcp_call git_status '{"working_dir":"<string>"}'`、`Cmd: ... "{\"working_dir\":\"<string>\"}"`；实测 PowerShell 单引号写法 `jcc mcp_call git_status '{"working_dir":"D:/project/w2"}'` → `{"ok":true...}` exit 0；cmd 脚本同款转义 → `{"ok":true...}` exit 0；修复前 `--% "{"..."}"` 写法实测 → `{"ok":false,...缺少 '=' 分隔符}` exit 1。`ToolCallRepairServiceTests` 104 通过 |
 | 帮助未知主题退出码 | `ApplicationBuilder.ShowHelp` / `Program` | ✅ | `jcc -h bogus` → 打印 `未知主题: bogus` + 概览，exit 3；`jcc -h schem` → 拼写建议，exit 3；`jcc -h`、`jcc -h options`、`jcc -h gh`、`jcc mcp_call --help` 均 exit 0，stdout 正常 |
 | `mcp_search` 无参给出下一步 | `McpSearchCommand` | ✅ | `jcc mcp_search`（默认 JSON）→ `{"ok":false,..."message":"用法: jcc mcp_search <query> [--json]；示例: jcc mcp_search git；列出全部工具: jcc mcp_list"...}`，exit 1；`jcc mcp_search --format text` → stderr 同一句，exit 1；`jcc mcp_search git --format text` 正常返回 14 条匹配，exit 0 |
+| 配置错误按错误呈现 | `Program` 三处配置异常 + `CliErrorCatalog` | ✅（部分路径未触发） | 文本：`jcc -p hi --json-schema "{not json" --await 20` → stderr `✖ [CONFIG_INVALID_VALUE]  配置项 'json-schema' 的值无效: JSON Schema 无效（…）` + `💡 请检查配置文件或环境变量后重试`，无「⚠ 警告」，exit 2；JSON：`jcc --json -p hi --json-schema "{not json"` → stdout `{"ok":false,"error":{"code":"CONFIG_INVALID_VALUE","message":"配置项 'json-schema' 的值无效: …","hint":"请检查…"}}`，exit 2，stderr 空。URI/协议两个分支被 Provider 校验先行拦截，未取得真机证据（见 §5） |
 
 ## 5. 未验证路径与残余风险
 
 - 真实交互式 TUI 全屏渲染、GUI 未在本批实操；相关结论不外推。
 - 需要真实模型的完整对话回合未在本批作为验收条件（本机凭据/上游状态不可控）。
+- `Program` 的 `UriFormatException` / 不支持的 scheme 两个配置错误分支：`JCC_ENDPOINT="http://[bad"` 与 `ftp://example.com/v1` 都先被 Provider 校验拦下（输出「未知的 Provider ''」），未走到这两个 catch；代码改动与 `ConfigurationException` 分支同源，但未取得独立真机证据。

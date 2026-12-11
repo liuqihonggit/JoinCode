@@ -217,6 +217,18 @@ public sealed class BriefCommandTest {
         output.Should().NotContain("简要消息模式已启用");
     }
 
+    [Fact]
+    public async Task Execute_UnknownArg_DoesNotToggleAndShowsUsage() {
+        var (cmd, context, state) = Arrange(arguments: "bogus");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        state.Enabled.Should().BeFalse("拼错的参数不应触发 toggle");
+        output.Should().Contain("未知参数: bogus");
+        output.Should().Contain("/brief [on|off]");
+    }
+
     [Theory]
     [InlineData("0", false)]
     [InlineData("false", false)]

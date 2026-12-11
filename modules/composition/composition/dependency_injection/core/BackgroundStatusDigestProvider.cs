@@ -14,6 +14,9 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// <summary>摘要最多列出的目标组数 — 注入面是"现状提醒"不是审计视图，超出部分折叠。</summary>
     internal const int MaxEntries = 5;
 
+    /// <summary>编译队列条目的分组键前缀 — 唯一真相，构造与识别都必须走它（两处字面量漂移会让尾行分叉失效）。</summary>
+    internal const string BuildGroupKeyPrefix = "build:";
+
     /// <summary>同一目标最多列出的句柄数 — 重复发起不该把一行写成句柄墙，其余折叠成计数。</summary>
     internal const int MaxHandlesPerGroup = 4;
 
@@ -87,14 +90,20 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         var shared = groups.Where(g => g.Count > 1).ToList();
         var duplicateExtra = shared.Sum(g => g.Count - 1);
 
+        // 编译任务的身份在编译队列（build_queue_status / build_output），shell_background_list 看不到它；
+        // 尾行必须按"本轮有没有编译"分叉，否则提示把模型指向查不到东西的工具，白烧一个回合。
+        var hasBuild = entries.Any(e => e.GroupKey.StartsWith(BuildGroupKeyPrefix, StringComparison.Ordinal));
+
         var builder = new StringBuilder();
         builder.AppendLine(IBackgroundStatusDigest.MessageOpenTag);
-        builder.AppendLine(BuildGroupedHeader(entries.Count, shared, duplicateExtra));
+        builder.AppendLine(BuildGroupedHeader(entries.Count, shared, duplicateExtra, hasBuild));
         foreach (var group in groups.Take(MaxEntries))
             builder.AppendLine(FormatGroup(group));
         if (groups.Count > MaxEntries)
             builder.AppendLine($"…其余 {groups.Count - MaxEntries} 组省略");
-        builder.AppendLine("等待完成选 round_gate=6 等候后台；短期阻塞用 shell_background_output。");
+        builder.AppendLine(hasBuild
+            ? "等待完成选 round_gate=6 等候后台；编译任务用 build_queue_status / build_output，其它用 shell_background_output。"
+            : "等待完成选 round_gate=6 等候后台；短期阻塞用 shell_background_output。");
         if (duplicateExtra > 0)
             builder.AppendLine(DuplicateDecisionHint);
         builder.Append("</background-status>");
@@ -105,16 +114,17 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// 分组口径的首行 — 提示的读法是"一个目标 + 多次观测"，所以必须直接说清有几路在等同一件事。
     /// 旧文案"其中 N 路与其它路同目标"（N = 路数减组数）在两路同目标时会说成"1 路"，正好把"多个"说少。
     /// </summary>
-    private static string BuildGroupedHeader(int total, List<List<DigestEntry>> shared, int duplicateExtra) {
-        const string suffix = "；查看：shell_background_list / tool_task_list）";
+    private static string BuildGroupedHeader(int total, List<List<DigestEntry>> shared, int duplicateExtra, bool hasBuild) {
+        // 首行是模型最先扫到的"去哪看"，编译在跑时 shell_background_list 里查不到它 —— 入口必须跟着来源换。
+        var targets = hasBuild ? "shell_background_list / build_queue_status" : "shell_background_list / tool_task_list";
         if (shared.Count == 0)
-            return $"后台还有 {total} 项在跑（查看：shell_background_list / tool_task_list）";
+            return $"后台还有 {total} 项在跑（查看：{targets}）";
 
         // 只有一组重复时把"几路在等同一目标"说全（最常见的形态就是两路同命令）
         var detail = shared.Count == 1
             ? $"其中 {shared[0].Count} 路在等同一目标"
             : $"其中 {shared.Count} 个目标各有多路等待，共 {duplicateExtra} 路重复";
-        return $"后台还有 {total} 项在跑（{detail}{suffix}";
+        return $"后台还有 {total} 项在跑（{detail}；查看：{targets}）";
     }
 
     /// <summary>开关关闭时的旧渲染 — 逐条句柄 + 命令前缀，保持与改造前逐字一致（回滚腿）。</summary>
@@ -245,7 +255,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                     ? TimeSpan.FromSeconds(Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds))
                     : TimeSpan.Zero;
                 entries.Add(new DigestEntry(
-                    $"build:{build.Request.WorkingDirectory}|{build.Request.Command}",
+                    $"{BuildGroupKeyPrefix}{build.Request.WorkingDirectory}|{build.Request.Command}",
                     BuildSubject(build.Request.Command),
                     build.BuildId,
                     build.Request.Command,

@@ -303,6 +303,41 @@ public sealed class BackgroundStatusDigestProviderTests {
             "排队中的编译要显示'排队'，否则模型会以为两个都在吃 CPU");
     }
 
+    [Fact]
+    public async Task BuildDigestAsync_WithBuildEntry_PointsToBuildQueueTools() {
+        var buildQueue = new Mock<IBuildQueueService>();
+        buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
+            PendingCount = 0,
+            IsBuilding = true,
+            CurrentBuildId = "b-0001",
+            RecentBuilds = [QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
+        });
+        var provider = new BackgroundStatusDigestProvider(buildQueue: buildQueue.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        var text = digest ?? string.Empty;
+        text.Should().Contain("build_queue_status").And.Contain("build_output",
+            "编译任务的身份在编译队列，shell_background_list 看不到它 —— 尾行必须指到能查到东西的工具");
+        text.Split('\n').Should().Contain(line => line.Contains("后台还有") && line.Contains("build_queue_status"),
+            "首行是模型最先扫到的查看入口，也必须指向编译队列 —— 只断言全文包含会被尾行掩盖");
+    }
+
+    [Fact]
+    public async Task BuildDigestAsync_WithoutBuildEntry_KeepsLegacyTail() {
+        var toolMap = new SessionToolMap();
+        toolMap.Register(Lifecycle("Bash", 777));
+        var provider = new BackgroundStatusDigestProvider(toolMap: toolMap);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        digest.Should().NotContain("build_queue_status",
+            "没有编译在跑时不该把模型引向编译队列");
+        digest.Should().Contain("shell_background_output");
+    }
+
     /// <summary>构造一条编译队列条目 — 只填摘要关心的字段。</summary>
     private static BuildQueueEntry QueueEntry(string buildId, string command, BuildQueueEntryStatus status) => new() {
         BuildId = buildId,

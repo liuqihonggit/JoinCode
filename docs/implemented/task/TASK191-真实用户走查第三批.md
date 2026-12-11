@@ -27,8 +27,8 @@
 | 7 | `jcc -h options` 的 `--format` 说明应能预测实际输出 | 写「默认 text」，但 `mcp_search`/`mcp_schema`/`mcp_call`/`mcp_list`/`slash_list` 默认输出 JSON（ADR 0069 决策 6），`tool tree` 又是纯文本 | P2 | 已修：改为「默认由各命令决定」，不再给错误默认值 |
 | 8 | `jcc schema --json --bad` 应拒绝未知选项 | 静默忽略 `--bad`，仍输出 6796 字节 schema，exit 0 | P2 | 已修：未知选项按统一错误包拒绝，exit 1 |
 | 9 | `jcc mcp_call echo` 的「是否想用」应只给真正相近的工具 | 建议 `edit`（4 字名改 3 个字），误导用户；`jcc tool help bogus` 还建议 `tools` | P2 | 已修：距离 3 仅当名字足够长（改动≤一半）才建议 |
-| 10 | `jcc tool find git` 的输出应可直接阅读 | 提示文字原样带 Markdown 反引号：`（\`-h\` 看该组完整参数）` | P3 | 去掉反引号 |
-| 11 | `jcc mcp_schema git_status --format text` 的示例应能直接复制执行 | 生成 `jcc mcp_call git_status --% "{"working_dir":"<string>"}"`，内层引号未转义，照抄即语法错误 | P3 | 生成合法 JSON 示例并说明占位符 |
+| 10 | `jcc tool find git` 的输出应可直接阅读 | 提示文字原样带 Markdown 反引号：`命中 4 个节点（\`-h\` 看该组完整参数）:` | P3 | 已修：改为「节点 exe 加 -h 看完整参数」 |
+| 11 | `jcc mcp_schema git_status --format text` 的示例应能直接复制执行 | PowerShell 行 `--% "{"working_dir":"<string>"}"` 内层引号未转义；实测该写法报「缺少 '=' 分隔符」。Cmd 行同样未转义 | P3 | 已修：PowerShell/Bash 用单引号包整段 JSON，Cmd 用 `\"`，三种写法均已实测 |
 | 12 | `jcc -h bogus` 应让脚本识别帮助主题不存在 | 打印「未知主题: bogus」后 exit 0 | P2 | 未知主题返回参数错误退出码 |
 | 13 | `jcc mcp_search` 无参应给出搜索/列表两条下一步 | 只有一行 `用法: jcc mcp_search <query> [--json]` | P3 | 补示例与 `mcp_list` 指引 |
 
@@ -46,7 +46,7 @@
 | 8 | `SchemaCliCommandNode` | 接入 `DetectUnknownOptions`，未知选项不再静默 |
 | 9 | `ToolNameResolver.ComputeNameSimilarity` | 距离 3 且改动超过名字一半时不再算建议；距离 1–2 保留 |
 | 10 | `CliToolCommand` find 文案 | 去反引号 |
-| 11 | `McpCommand` 文本 schema 示例 | 合法 PowerShell 引号 |
+| 11 | `ShellCallExampleBuilder` | PowerShell/Bash 单引号、Cmd 反斜杠转义；引号提示同步改正 |
 | 12 | 帮助入口 | 未知主题 exit 3 |
 | 13 | `McpSearchCommand` 用法 | 补示例与 `mcp_list` |
 
@@ -63,6 +63,8 @@
 | `--format` 帮助如实描述 | `-h options` 输出 | ✅ | 修复前 `--format` 行写「默认 text」，但 `jcc mcp_list` 首行即 `{"ok":true,...}`（JSON）、`jcc tool tree` 首行 `CLI 工具节点目录:`（文本）；修复后 `jcc -h options` → `--format <值> 输出格式 (text/json/ndjson)；默认由各命令决定`，exit 0；`jcc mcp_list --format text` → `agent (15):` 首行，exit 0 |
 | `schema` 拒绝未知选项 | `SchemaCliCommandNode` / `jcc schema` | ✅ | `jcc schema --json --bad` → stdout `{"ok":false,"error":{"code":"ARG_PARSE_ERROR","message":"未知选项 '--bad'"…}}`，exit 1，stderr 空；`jcc schema --format text --bad` → stderr `error: 未知选项 '--bad'` + 命令回显，exit 1；成功路径 `jcc schema --json` 与 `jcc schema` 仍输出 6796 字节 schema，exit 0 |
 | 工具名建议去噪 | `ToolNameResolver` → `mcp_call` / `tool help` 建议 | ✅ | `jcc mcp_call echo` → `未找到工具: echo（用 jcc mcp_list 查看已注册工具）`，不再建议 edit；`jcc mcp_call eidt` → 仍建议 `edit`；`jcc tool help bogus` → 不再建议 tools；`jcc tool help toolz` → 仍建议 tools。`dotnet test --filter ToolCallRepairServiceTests`：104 通过 0 失败（含新增 echo→edit 回归用例） |
+| `tool find` 文案去 Markdown 记号 | `CliToolSearch` | ✅ | `jcc tool find git` → `命中 4 个节点（节点 exe 加 -h 看完整参数）:`，退出码 0，全文不再出现反引号 |
+| shell 调用示例可直接复制 | `ShellCallExampleBuilder` → `mcp_schema --format text` | ✅ | 修复后输出 `PowerShell: jcc mcp_call git_status '{"working_dir":"<string>"}'`、`Cmd: ... "{\"working_dir\":\"<string>\"}"`；实测 PowerShell 单引号写法 `jcc mcp_call git_status '{"working_dir":"D:/project/w2"}'` → `{"ok":true...}` exit 0；cmd 脚本同款转义 → `{"ok":true...}` exit 0；修复前 `--% "{"..."}"` 写法实测 → `{"ok":false,...缺少 '=' 分隔符}` exit 1。`ToolCallRepairServiceTests` 104 通过 |
 
 ## 5. 未验证路径与残余风险
 

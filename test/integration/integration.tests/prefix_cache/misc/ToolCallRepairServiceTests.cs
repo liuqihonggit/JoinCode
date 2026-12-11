@@ -1075,7 +1075,8 @@ public sealed class ToolCallRepairServiceTests {
         examples.Should().Contain("Bash");
         examples.Should().Contain("Cmd");
         examples.Should().Contain("agent");
-        examples.Should().Contain("--%");
+        examples.Should().Contain("'{\"key\":\"value\"}'");
+        examples.Should().NotContain("--%");
     }
 
     [Fact]
@@ -1098,7 +1099,7 @@ public sealed class ToolCallRepairServiceTests {
 
         hint.Should().NotBeNull();
         hint.Should().Contain("PowerShell");
-        hint.Should().Contain("--%");
+        hint.Should().Contain("'{\"key\":\"value\"}'");
     }
 
     /// <summary>

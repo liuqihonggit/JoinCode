@@ -7,17 +7,18 @@ namespace JoinCode.Abstractions.Utils;
 internal static class ShellCallExampleBuilder {
     /// <summary>
     /// 生成跨 shell 调用示例文本 — 帮助 AI/用户正确传递 JSON 参数
-    /// <para>覆盖 PowerShell(--%)、Bash(单引号)、Cmd(转义引号)三种 shell</para>
+    /// <para>覆盖 PowerShell/Bash(单引号原样保留)、Cmd(反斜杠转义内层引号)三种 shell</para>
     /// <para>若提供 schema 则按 required/properties 生成具体参数示例，否则用通用示例</para>
     /// </summary>
     internal static string BuildShellCallExamples(string toolName, ToolSchema? schema = null) {
         var exampleJson = BuildExampleJson(schema);
         var exampleKv = BuildExampleKeyValue(schema, toolName);
+        var cmdJson = exampleJson.Replace("\"", "\\\"", StringComparison.Ordinal);
         return $$"""
 调用示例 (JSON):
-  PowerShell: jcc mcp_call {{toolName}} --% "{{exampleJson}}"
+  PowerShell: jcc mcp_call {{toolName}} '{{exampleJson}}'
   Bash:       jcc mcp_call {{toolName}} '{{exampleJson}}'
-  Cmd:        jcc mcp_call {{toolName}} "{{exampleJson}}"
+  Cmd:        jcc mcp_call {{toolName}} "{{cmdJson}}"
 调用示例 (key=value):
   All shells: jcc mcp_call {{exampleKv}}
 """;
@@ -107,8 +108,8 @@ internal static class ShellCallExampleBuilder {
         if (json.Length > 0 && json[0] == '{' && json.Contains(':') && !json.Contains('"')) {
             return """
 提示: 输入看起来像被 shell 剥掉了引号。
-  PowerShell: 用 --% 停止解析,或用 \" 转义双引号
-  示例: jcc mcp_call <tool> --% "{\"key\":\"value\"}"
+  PowerShell/Bash: 用单引号把整段 JSON 包起来
+  示例: jcc mcp_call <tool> '{"key":"value"}'
 """;
         }
         return null;

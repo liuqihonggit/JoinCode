@@ -113,6 +113,25 @@ public sealed class AgentsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_InfoWithBuiltinDisplayId_ResolvesFromDefinitionList() {
+        var coordinator = new AgentDefinition {
+            Role = AgentRole.Coordinator,
+            WhenToUse = "协调多代理任务",
+            Description = "协调代理",
+        };
+        var provider = new Mock<IAgentDefinitionProvider>();
+        provider.Setup(p => p.GetAgentDefinitionsAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([coordinator]);
+        var (cmd, _, context) = Arrange(arguments: "info coordinator", providerOverride: provider);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("=== 代理：coordinator ===", "info 必须接受列表展示的 DisplayId");
+        output.Should().Contain("描述：协调代理");
+    }
+
+    [Fact]
     public async Task Execute_InfoWithUnknownAgent_ShowsNotFound() {
         var (cmd, _, context) = Arrange(arguments: "info ghost");
 

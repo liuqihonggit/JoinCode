@@ -290,6 +290,64 @@ public static class ConfigKeyRegistry {
                 // PermissionChecker 读的是 settings.Current.Permissions.DefaultMode —— 扁平键写了没人读
                 Path = ["current", "permissions", "defaultMode"],
             },
+            // 命令面直读的键：原先未登记，SetAsync 走强类型未知分支会“回 true 但没写盘”，
+            // 状态栏/隐私/插件/模型历史重启后全部丢失。登记为 JSON 路径读写，落盘与回读同源。
+            ["statusline.enabled"] = new() {
+                Key = "statusline.enabled",
+                Type = "boolean",
+                Description = "是否显示状态栏",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "statusline", "enabled"],
+            },
+            ["statusline.format"] = new() {
+                Key = "statusline.format",
+                Type = "string",
+                Description = "状态栏模板（{model}/{tokens}/{cost}/{mode}/{time}）",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "statusline", "format"],
+            },
+            ["privacy.telemetry"] = new() {
+                Key = "privacy.telemetry",
+                Type = "string",
+                Description = "遥测开关（on/off）",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "privacy", "telemetry"],
+            },
+            ["privacy.analytics"] = new() {
+                Key = "privacy.analytics",
+                Type = "string",
+                Description = "分析开关（on/off）",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "privacy", "analytics"],
+            },
+            ["privacy.crashReports"] = new() {
+                Key = "privacy.crashReports",
+                Type = "string",
+                Description = "崩溃报告开关（on/off）",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "privacy", "crashReports"],
+            },
+            ["modelHistory"] = new() {
+                Key = "modelHistory",
+                Type = "string",
+                Description = "模型选择历史（LRU 逗号串，最新在前）",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "modelHistory"],
+            },
+            ["plugins.autoLoadExternalPlugins"] = new() {
+                Key = "plugins.autoLoadExternalPlugins",
+                Type = "string",
+                Description = "启动时自动加载的外部插件（JSON 数组字符串）",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "plugins", "autoLoadExternalPlugins"],
+            },
+            ["plugins.disabledPlugins"] = new() {
+                Key = "plugins.disabledPlugins",
+                Type = "string",
+                Description = "已禁用的插件（JSON 数组字符串）",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "plugins", "disabledPlugins"],
+            },
             [ConfigKeys.Language] = new() {
                 Key = ConfigKeys.Language,
                 Type = "string",

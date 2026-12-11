@@ -142,12 +142,6 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
         var cacheKey = CacheKey(key, source);
         var oldValue = _configurations.TryGetValue(cacheKey, out var existing) ? existing : null;
 
-        while (true) {
-            var current = _configurations;
-            var updated = current.SetItem(cacheKey, value);
-            if (Interlocked.CompareExchange(ref _configurations, updated, current) == current) break;
-        }
-
         // 按存储源分流持久化 — 对齐 TS: global → saveGlobalConfig, settings → updateSettingsForSource
         try {
             // 对齐 TS markInternalWrite — 写入前标记内部写，防止 FileSystemWatcher 回声
@@ -168,6 +162,27 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
             // 原先无论如何都返回 true —— 磁盘写失败（含「路径无法解析，什么都没写」）也报成功，
             // 用户以为设置生效、实际下次启动还是旧值（TASK090 的 model 就是这样被吞掉的）
             return false;
+        }
+
+        // 落盘后回读核对：注册表外的键旧实现会「不写但回 true」，只信写入调用会让缓存装作已保存
+        try {
+            var persisted = source == SettingSource.GlobalConfig
+                ? await ConfigLoader.LoadSettingFromGlobalConfigAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false)
+                : await ConfigLoader.LoadSettingFromSettingsJsonAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false);
+            if (!string.Equals(persisted, value, StringComparison.OrdinalIgnoreCase)) {
+                _logger?.LogWarning("设置写入后回读不一致: {Key}（期望 {Value}，实际 {Persisted}）", key, value, persisted ?? "<null>");
+                return false;
+            }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "设置写入后回读失败: {Key}", key);
+            return false;
+        }
+
+        // 只有确认落盘后才进缓存 —— 否则 SetAsync 返回失败，GetAsync 却能在本进程读回“新值”
+        while (true) {
+            var current = _configurations;
+            var updated = current.SetItem(cacheKey, value);
+            if (Interlocked.CompareExchange(ref _configurations, updated, current) == current) break;
         }
 
         // 触发变更通知（对齐 TS 版 appStateKey 热更新同步）

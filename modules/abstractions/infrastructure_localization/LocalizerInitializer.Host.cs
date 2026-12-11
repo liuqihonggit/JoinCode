@@ -377,7 +377,6 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostResumeNonInteractiveCancelled] = "Resume cancelled (non-interactive mode)";
         defaultEntries[StringKey.HostResumeInvalidChoice] = "Invalid choice";
         defaultEntries[StringKey.HostResumeSessionNotFound] = "Session '{0}' does not exist";
-        defaultEntries[StringKey.HostResumeEntrypoint] = "[resume] Entrypoint: {0}";
         defaultEntries[StringKey.HostResumeParseError] = "Failed to parse session data";
         defaultEntries[StringKey.HostResumeNoMessages] = "Session has no message history";
         defaultEntries[StringKey.HostResumeCrossProjectNotice] = "This session is from a different project directory.";
@@ -402,7 +401,6 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostResumeNonInteractiveCancelled] = "已取消恢复（非交互模式）";
         zhEntries[StringKey.HostResumeInvalidChoice] = "无效选择";
         zhEntries[StringKey.HostResumeSessionNotFound] = "会话 '{0}' 不存在";
-        zhEntries[StringKey.HostResumeEntrypoint] = "[resume] 入口: {0}";
         zhEntries[StringKey.HostResumeParseError] = "无法解析会话数据";
         zhEntries[StringKey.HostResumeNoMessages] = "会话无消息记录";
         zhEntries[StringKey.HostResumeCrossProjectNotice] = "此会话来自不同的项目目录。";
@@ -496,6 +494,8 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.PermissionsModeAllowLabel] = "[Allow]";
         defaultEntries[StringKey.PermissionsModeAskLabel] = "[Ask]";
         defaultEntries[StringKey.PermissionsModeDenyLabel] = "[Deny]";
+        defaultEntries[StringKey.PermissionsModeBypassLabel] = "[Bypass]";
+        defaultEntries[StringKey.PermissionsModeUnattendedLabel] = "[Unattended]";
         defaultEntries[StringKey.PermissionsModePlanLabel] = "[Plan]";
         defaultEntries[StringKey.PermissionsRulePriorityLabel] = "Priority: {0}, Level: {1}";
         defaultEntries[StringKey.PermissionsTabRules] = "Rules";
@@ -503,6 +503,8 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.PermissionsModeAllowLabel] = "[允许]";
         zhEntries[StringKey.PermissionsModeAskLabel] = "[询问]";
         zhEntries[StringKey.PermissionsModeDenyLabel] = "[拒绝]";
+        zhEntries[StringKey.PermissionsModeBypassLabel] = "[全部放行]";
+        zhEntries[StringKey.PermissionsModeUnattendedLabel] = "[无人值守]";
         zhEntries[StringKey.PermissionsModePlanLabel] = "[计划]";
         zhEntries[StringKey.PermissionsRulePriorityLabel] = "优先级: {0}, 级别: {1}";
         zhEntries[StringKey.PermissionsTabRules] = "规则";

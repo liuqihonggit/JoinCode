@@ -221,7 +221,6 @@ public static partial class StringKey {
     public const string HostResumeNonInteractiveCancelled = "HostResumeNonInteractiveCancelled";
     public const string HostResumeInvalidChoice = "HostResumeInvalidChoice";
     public const string HostResumeSessionNotFound = "HostResumeSessionNotFound";
-    public const string HostResumeEntrypoint = "HostResumeEntrypoint";
     public const string HostResumeParseError = "HostResumeParseError";
     public const string HostResumeNoMessages = "HostResumeNoMessages";
     public const string HostResumeCrossProjectNotice = "HostResumeCrossProjectNotice";
@@ -276,6 +275,8 @@ public static partial class StringKey {
     public const string PermissionsModeAllowLabel = "PermissionsModeAllowLabel";
     public const string PermissionsModeAskLabel = "PermissionsModeAskLabel";
     public const string PermissionsModeDenyLabel = "PermissionsModeDenyLabel";
+    public const string PermissionsModeBypassLabel = "PermissionsModeBypassLabel";
+    public const string PermissionsModeUnattendedLabel = "PermissionsModeUnattendedLabel";
     public const string PermissionsModePlanLabel = "PermissionsModePlanLabel";
     public const string PermissionsRulePriorityLabel = "PermissionsRulePriorityLabel";
     public const string PermissionsRuleLevelLabel = "PermissionsRuleLevelLabel";

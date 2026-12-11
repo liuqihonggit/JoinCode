@@ -54,6 +54,20 @@ public sealed class DebugLogCommandTest {
 
     #endregion
 
+    [Fact]
+    public async Task UnknownFlag_ErrorsWithoutRenderingAll() {
+        var context = CreateContext("--bogus");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => _command.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: --bogus");
+        output.Should().Contain("/debuglog");
+        _debugLogBuffer.Verify(b => b.GetByLevel(It.IsAny<DebugLogLevel>(), It.IsAny<int>()), Times.Never,
+            "拼错标志不能静默回退成全部诊断");
+        _debugLogBuffer.Verify(b => b.GetRecent(It.IsAny<int>()), Times.Never);
+    }
+
     #region ParseFlags — -a / --all
 
     [Fact]

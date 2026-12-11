@@ -43,6 +43,18 @@ public sealed class YamlJsonBridgeTests {
 
     [Fact]
     [Trait("Category", "Deterministic")]
+    public void JsonToYaml_FlowIndicatorsAndTemplates_Should_RoundTripAsStrings() {
+        const string json = """{"statusline":{"format":"{model} {tokens}"},"brace":"{bogus}","bracket":"[a]","angle":"> cmd"}""";
+        var yaml = JoinCode.Abstractions.Tools.YamlJsonBridge.JsonToYaml(json);
+        var roundTrip = JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson(yaml, "flow.yml");
+
+        System.Text.Json.Nodes.JsonNode.DeepEquals(
+            System.Text.Json.Nodes.JsonNode.Parse(roundTrip),
+            System.Text.Json.Nodes.JsonNode.Parse(json)).Should().BeTrue("以流式指示符开头的字符串必须加引号，不能被 YAML 重新解析");
+    }
+
+    [Fact]
+    [Trait("Category", "Deterministic")]
     public void YamlToJson_Should_Keep_Quoted_Scalars_As_Strings() {
         var json = JoinCode.Abstractions.Tools.YamlJsonBridge.YamlToJson(
             """

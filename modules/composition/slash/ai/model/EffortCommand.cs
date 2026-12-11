@@ -41,7 +41,7 @@ public sealed class EffortCommand : ChatCommandBase {
                 ? "推理力度: auto (使用模型默认级别)"
                 : $"推理力度: auto (使用模型默认级别)\n{envWarning}");
 
-            await PersistEffortAsync(context, null).ConfigureAwait(false);
+            await PersistEffortWithWarningAsync(context, null).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
 
@@ -70,7 +70,7 @@ public sealed class EffortCommand : ChatCommandBase {
                 // 自动降级为 high — 对齐 TS effortAutoDowngrade
                 UpdateEffort(statusBar, settingsProvider, EffortLevel.High);
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}模型 {currentModel} 不支持 max effort，已降级为 high{AnsiStyleEnumConstants.Reset}");
-                await PersistEffortAsync(context, EffortLevel.High).ConfigureAwait(false);
+                await PersistEffortWithWarningAsync(context, EffortLevel.High).ConfigureAwait(false);
                 return ChatCommandResult.Continue();
             }
         }
@@ -85,7 +85,7 @@ public sealed class EffortCommand : ChatCommandBase {
         if (!string.IsNullOrEmpty(envWarn))
             TerminalHelper.WriteLine(envWarn);
 
-        await PersistEffortAsync(context, effort).ConfigureAwait(false);
+        await PersistEffortWithWarningAsync(context, effort).ConfigureAwait(false);
         return ChatCommandResult.Continue();
     }
 
@@ -142,15 +142,26 @@ public sealed class EffortCommand : ChatCommandBase {
         return configService is null;
     }
 
-    private static async Task PersistEffortAsync(ChatCommandContext context, EffortLevel? effort) {
+    /// <summary>持久化 effort；失败时如实提示本次仅内存生效（与 /model 一致的持久化诚实语义）。</summary>
+    private static async Task PersistEffortWithWarningAsync(ChatCommandContext context, EffortLevel? effort) {
+        if (await PersistEffortAsync(context, effort).ConfigureAwait(false)) return;
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static async Task<bool> PersistEffortAsync(ChatCommandContext context, EffortLevel? effort) {
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
-        if (configService is null) return;
+        if (configService is null) return true;
 
         if (effort is null or EffortLevel.Auto) {
-            await configService.RemoveAsync(ConfigKeys.EffortLevel, context.CancellationToken).ConfigureAwait(false);
-        } else {
-            await configService.SetAsync(ConfigKeys.EffortLevel, effort.Value.ToValue(), context.CancellationToken).ConfigureAwait(false);
+            // RemoveAsync 的 false 表示「键不存在」是正常态（用户本就没有自定义级别），
+            // 只有删除后回读仍存在才是真的没删掉
+            if (await configService.RemoveAsync(ConfigKeys.EffortLevel, context.CancellationToken).ConfigureAwait(false)) {
+                return true;
+            }
+            return await configService.GetAsync(ConfigKeys.EffortLevel, context.CancellationToken).ConfigureAwait(false) is null;
         }
+
+        return await configService.SetAsync(ConfigKeys.EffortLevel, effort.Value.ToValue(), context.CancellationToken).ConfigureAwait(false);
     }
 
     private static void UpdateEffort(StatusBarData? statusBar, IExecutionSettingsProvider? settingsProvider, EffortLevel? level) {

@@ -28,8 +28,12 @@ public sealed class StatuslineCommand : ChatCommandBase {
             if (!await TrySaveAsync(configService, "statusline.enabled", "false", "禁用", context.CancellationToken).ConfigureAwait(false))
                 return ChatCommandResult.Continue();
             TerminalHelper.WriteLine("状态栏: 已禁用");
-        } else if (args.StartsWith("format")) {
+        } else if (args == "format" || args.StartsWith("format ", StringComparison.Ordinal)) {
             await HandleFormatAsync(configService, args["format".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
+        } else if (!string.IsNullOrEmpty(args)) {
+            // 拼错的子命令不能静默显示状态（例如 formatting 曾被当成 format + 模板）
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
         } else {
             var enabled = await GetSettingAsync(configService, "statusline.enabled", "true", context.CancellationToken).ConfigureAwait(false);
             var format = configService is not null

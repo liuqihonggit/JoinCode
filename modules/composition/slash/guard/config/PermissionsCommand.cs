@@ -85,6 +85,8 @@ public sealed class PermissionsCommand : ChatCommandBase {
             var allowRules = rules.Where(r => r.Mode == PermissionMode.Auto).ToList();
             var askRules = rules.Where(r => r.Mode == PermissionMode.Ask).ToList();
             var planRules = rules.Where(r => r.Mode == PermissionMode.Plan).ToList();
+            var bypassRules = rules.Where(r => r.Mode == PermissionMode.Bypass).ToList();
+            var unattendedRules = rules.Where(r => r.Mode == PermissionMode.Unattended).ToList();
 
             if (allowRules.Count > 0) {
                 sb.AppendLine($"  {L.T(StringKey.PermissionsModeAllowLabel)} ({allowRules.Count})");
@@ -99,6 +101,16 @@ public sealed class PermissionsCommand : ChatCommandBase {
             if (planRules.Count > 0) {
                 sb.AppendLine($"\n  {L.T(StringKey.PermissionsModePlanLabel)} ({planRules.Count})");
                 foreach (var rule in planRules) RenderRule(sb, rule);
+            }
+
+            if (bypassRules.Count > 0) {
+                sb.AppendLine($"\n  {L.T(StringKey.PermissionsModeBypassLabel)} ({bypassRules.Count})");
+                foreach (var rule in bypassRules) RenderRule(sb, rule);
+            }
+
+            if (unattendedRules.Count > 0) {
+                sb.AppendLine($"\n  {L.T(StringKey.PermissionsModeUnattendedLabel)} ({unattendedRules.Count})");
+                foreach (var rule in unattendedRules) RenderRule(sb, rule);
             }
         }
 

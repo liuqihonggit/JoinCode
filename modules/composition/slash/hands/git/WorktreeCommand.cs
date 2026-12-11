@@ -67,7 +67,8 @@ public sealed class WorktreeCommand : ChatCommandBase {
         var sessionByPath = sessions.ToLookup(s => s.WorktreePath, StringComparer.OrdinalIgnoreCase);
 
         foreach (var worktreePath in worktrees) {
-            var isCurrent = worktreePath.Equals(currentDir, StringComparison.OrdinalIgnoreCase);
+            // git worktree 清单用正斜杠，其他命令用平台分隔符 —— 归一后再比较，当前项才会带 *
+            var isCurrent = NormalizeSeparators(worktreePath).Equals(NormalizeSeparators(currentDir), StringComparison.OrdinalIgnoreCase);
             var session = sessionByPath[worktreePath].FirstOrDefault();
 
             var prefix = isCurrent ? "* " : "  ";
@@ -94,6 +95,9 @@ public sealed class WorktreeCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine($"总计: {worktrees.Count} 个 worktree");
     }
+
+    private static string NormalizeSeparators(string path) =>
+        Path.TrimEndingDirectorySeparator(path.Replace('\\', '/'));
 
     private async Task CleanupWorktreesAsync(ChatCommandContext context, IAgentWorktreeService worktreeService, string[] args) {
         TerminalHelper.WriteLine("=== 清理过期 Worktree ===\n");

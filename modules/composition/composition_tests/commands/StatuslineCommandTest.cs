@@ -29,6 +29,18 @@ public sealed class StatuslineCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Formatting_UnknownArgDoesNotBecomeTemplate() {
+        var (cmd, config, context) = Arrange(arguments: "formatting");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: formatting");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "formatting 不能被当成 format + 模板 ting");
+    }
+
+    [Fact]
     public async Task Execute_On_PersistFailure_DoesNotClaimEnabled() {
         var config = new Mock<IConfigurationService>();
         config.Setup(c => c.SetAsync("statusline.enabled", "true", It.IsAny<CancellationToken>())).ReturnsAsync(false);

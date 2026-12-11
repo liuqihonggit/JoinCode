@@ -410,6 +410,92 @@ public sealed class JsonFileHookConfigurationProviderTest {
         hooks.Should().HaveCount(2);
     }
 
+    // ── settings.yml 是用户默认格式：hooks 读写都必须经过 YAML↔JSON 桥 ──
+
+    [Fact]
+    public async Task LoadHooksAsync_YamlSettings_解析顶层hooks() {
+        var fs = new InMemoryFileSystem();
+        var filePath = "/test/settings.yml";
+        await fs.WriteAllTextAsync(filePath, """
+        vendor:
+          openai:
+            model: "gpt"
+        hooks:
+          preToolUse:
+            - matcher: Bash
+              hooks:
+                - type: command
+                  command: echo hello
+        current:
+          vendor: openai
+        """);
+
+        var provider = new JsonFileHookConfigurationProvider(filePath, HookSource.UserSettings, fs);
+        var hooks = await provider.LoadHooksAsync();
+
+        hooks.Should().ContainSingle("settings.yml 是用户默认格式，hooks 必须从 YAML 读取");
+        hooks[0].Event.Should().Be(HookEvent.PreToolUse);
+        hooks[0].Matcher.Should().Be("Bash");
+    }
+
+    [Fact]
+    public async Task AddHookAsync_YamlSettings_保留其他顶层配置并可回读() {
+        var fs = new InMemoryFileSystem();
+        var filePath = "/test/settings.yml";
+        await fs.WriteAllTextAsync(filePath, """
+        vendor:
+          openai:
+            model: "gpt-x"
+        hooks:
+          sessionStart:
+            - hooks:
+                - type: command
+                  command: echo old
+        """);
+
+        var provider = new JsonFileHookConfigurationProvider(filePath, HookSource.UserSettings, fs);
+        await provider.AddHookAsync(HookEvent.PreToolUse, "Bash", new BashCommandHook { Command = "echo new" });
+
+        var text = await fs.ReadAllTextAsync(filePath);
+        text.Should().Contain("vendor:", "写回只替换 hooks 子树，不得覆盖 settings.yml 其余配置");
+        text.Should().Contain("gpt-x");
+
+        var hooks = await provider.LoadHooksAsync();
+        hooks.Select(h => h.Event).Should().Contain(HookEvent.PreToolUse).And.Contain(HookEvent.SessionStart);
+    }
+
+    [Fact]
+    public async Task AddHookAsync_YamlSettingsWithoutHooksKey_可新增并保留其他配置() {
+        var fs = new InMemoryFileSystem();
+        var filePath = "/test/settings.yml";
+        await fs.WriteAllTextAsync(filePath, """
+vendor:
+  openai:
+    provider: openai
+    protocol: openai-compatible
+    model: ""
+    endpoint: "https://api.openai.com/v1"
+    apiKeyEnvVar: OPENAI_API_KEY
+    models: []
+current:
+  profile: ""
+  debuglog: false
+  autoCompactEnabled: true
+  env: {}
+  mcpServers: {}
+  enabledPlugins: {}
+  availableModels: []
+  modelHistory: []
+  statusline:
+autoFetchModels: true
+searchProviders: {}
+""");
+        var provider = new JsonFileHookConfigurationProvider(filePath, HookSource.UserSettings, fs);
+        await provider.AddHookAsync(HookEvent.PreToolUse, "Bash", new BashCommandHook { Command = "echo new" });
+        var text = await fs.ReadAllTextAsync(filePath);
+        text.Should().Contain("vendor:");
+    }
+
     [Fact]
     public void DiscriminatorProperty_应与HookCommand多态特性一致() {
         var attribute = typeof(HookCommand).GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPolymorphicAttribute), inherit: false)

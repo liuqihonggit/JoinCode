@@ -71,7 +71,13 @@ public sealed class DebugLogCommand : ChatCommandBase {
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = GetSplitArgs(context);
-        var (sectionFlags, clear) = ParseFlags(args);
+        var (sectionFlags, clear, unknown) = ParseFlags(args);
+
+        // 拼错标志不能静默回退成「全部显示」：用户以为只看错误，实际刷出全部诊断
+        if (unknown is not null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {unknown}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
 
         if (clear) {
             var buffer = GetService<IDebugLogBuffer>(context);
@@ -120,13 +126,14 @@ public sealed class DebugLogCommand : ChatCommandBase {
         return await DebugLogRenderer.RenderAllAsync(services, ct).ConfigureAwait(false);
     }
 
-    private static (DebugSection Flags, bool Clear) ParseFlags(string[] args) {
+    private static (DebugSection Flags, bool Clear, string? Unknown) ParseFlags(string[] args) {
         var flags = DebugSection.None;
         var clear = false;
 
         foreach (var arg in args) {
             var flag = DebugLogFlagExtensions.FromValue(arg);
-            switch (flag) {
+            if (flag is null) return (flags, clear, arg);
+            switch (flag.Value) {
                 case DebugLogFlag.Error: flags |= DebugSection.Error; break;
                 case DebugLogFlag.Warn: flags |= DebugSection.Warn; break;
                 case DebugLogFlag.Init: flags |= DebugSection.Init; break;
@@ -140,7 +147,7 @@ public sealed class DebugLogCommand : ChatCommandBase {
         if (flags == DebugSection.None && !clear)
             flags = DebugSection.All;
 
-        return (flags, clear);
+        return (flags, clear, null);
     }
 
     [Flags]

@@ -18,6 +18,8 @@ public sealed class EffortCommandTest {
         settings.SetupProperty(p => p.EffortLevel, initialLevel);
         var statusBar = new StatusBarData();
         var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        config.Setup(c => c.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var fastModeMock = fastMode ?? new Mock<IFastModeService>();
         var services = CommandTestHarness.CreateServices(
             statusBarData: statusBar,
@@ -134,6 +136,42 @@ public sealed class EffortCommandTest {
             "auto 清除自定义级别时应移除配置项而非写入");
         config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_PersistFailure_ShowsWarning() {
+        var (cmd, context, _, _, config) = Arrange("medium");
+        config.Setup(c => c.SetAsync("effortLevel", "medium", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("本次生效，但保存设置失败：重启后可能回退", "持久化失败必须如实提示，不能只改内存");
+    }
+
+    [Fact]
+    public async Task Execute_Auto_NoPersistedKey_NoFalseWarning() {
+        var (cmd, context, _, _, config) = Arrange("auto");
+        config.Setup(c => c.RemoveAsync("effortLevel", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        config.Setup(c => c.GetAsync("effortLevel", It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("推理力度: auto", "删除不存在的键是正常态");
+        output.Should().NotContain("保存设置失败", "键本来就不存在时不能误报持久化失败");
+    }
+
+    [Fact]
+    public async Task Execute_Auto_RemoveFailed_ShowsWarning() {
+        var (cmd, context, _, _, config) = Arrange("auto");
+        config.Setup(c => c.RemoveAsync("effortLevel", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        config.Setup(c => c.GetAsync("effortLevel", It.IsAny<CancellationToken>())).ReturnsAsync("high");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("本次生效，但保存设置失败：重启后可能回退", "删除后回读仍在才算持久化失败");
     }
 
     [Fact]

@@ -359,8 +359,8 @@ public sealed class ResumeCommand : ChatCommandBase {
             return;
         }
 
-        // L3.5: 记录恢复入口
-        TerminalHelper.WriteLine($"{TerminalColors.Muted}{string.Format(L.T(StringKey.HostResumeEntrypoint), entrypoint.ToValue())}{AnsiStyleEnumConstants.Reset}");
+        // L3.5: 记录恢复入口（内部诊断，不进入用户输出）
+        Diag.WriteLifecycle($"[resume] entrypoint={entrypoint.ToValue()}");
 
         try {
             var entries = await transcriptService.LoadTranscriptAsync(sessionId, context.CancellationToken).ConfigureAwait(false);

@@ -18,7 +18,8 @@ public sealed class CodeIndexCommandTest {
     private static (CodeIndexCommand Command, Mock<ICodeIndexer> Indexer, ChatCommandContext Context) Arrange(
         bool withIndexer = true,
         IndexStats? stats = null,
-        Exception? rebuildError = null) {
+        Exception? rebuildError = null,
+        string arguments = "") {
         var indexer = new Mock<ICodeIndexer>();
         if (rebuildError is not null) {
             indexer.Setup(i => i.RebuildIndexAsync(It.IsAny<CancellationToken>())).ThrowsAsync(rebuildError);
@@ -31,7 +32,7 @@ public sealed class CodeIndexCommandTest {
             configureDi: di => {
                 if (withIndexer) di.AddSingleton(indexer.Object);
             });
-        var context = CommandTestHarness.CreateContext(services);
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments);
         return (new CodeIndexCommand(), indexer, context);
     }
 
@@ -76,6 +77,18 @@ public sealed class CodeIndexCommandTest {
         output.Should().Contain("parse failed");
         indexer.Verify(i => i.GetStatsAsync(It.IsAny<CancellationToken>()), Times.Never,
             "重建失败后不应继续读取统计");
+    }
+
+    [Fact]
+    public async Task Execute_WithUnknownArgs_ShowsUsageWithoutRebuild() {
+        var (cmd, indexer, context) = Arrange(arguments: "bogus");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: bogus。用法: /code-index");
+        indexer.Verify(i => i.RebuildIndexAsync(It.IsAny<CancellationToken>()), Times.Never,
+            "拼错参数不能触发全量索引重建");
     }
 
     [Fact]

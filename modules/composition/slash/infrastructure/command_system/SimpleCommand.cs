@@ -42,6 +42,19 @@ public sealed class SimpleCommand : ToggleCommandBase {
     }
 
     /// <summary>
+    /// 无法识别的参数不再静默 toggle —— 只有无参数才切换，拼错参数给出用法。
+    /// </summary>
+    /// <param name="context">命令执行上下文</param>
+    /// <param name="args">原始参数</param>
+    protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
+        if (string.IsNullOrWhiteSpace(args)) return OnToggleAsync(context);
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"用法: {Usage}，或不带参数切换");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// 打印当前精简模式状态
     /// </summary>
     /// <param name="context">命令执行上下文</param>

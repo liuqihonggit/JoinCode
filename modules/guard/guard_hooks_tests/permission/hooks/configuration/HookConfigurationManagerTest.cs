@@ -497,8 +497,7 @@ searchProviders: {}
     }
 
     [Fact]
-    public void DiscriminatorProperty_应与HookCommand多态特性一致() {
-        var attribute = typeof(HookCommand).GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPolymorphicAttribute), inherit: false)
+    public void DiscriminatorProperty_应与HookCommand多态特性一致() {        var attribute = typeof(HookCommand).GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPolymorphicAttribute), inherit: false)
             .Cast<System.Text.Json.Serialization.JsonPolymorphicAttribute>()
             .Single();
 
@@ -550,5 +549,41 @@ searchProviders: {}
         // 未知事件被跳过,只解析已知事件
         hooks.Should().HaveCount(1);
         hooks[0].Event.Should().Be(HookEvent.PreToolUse);
+    }
+
+    [Fact]
+    public async Task LoadHooksAsync_YamlSettings_解析hooks段() {
+        var fs = new InMemoryFileSystem();
+        var filePath = "/test/settings.yml";
+        await fs.WriteAllTextAsync(filePath, """
+        theme: dark
+        hooks:
+          preToolUse:
+            - hooks:
+                - type: command
+                  command: echo yaml
+        """);
+
+        var hooks = await new JsonFileHookConfigurationProvider(filePath, HookSource.UserSettings, fs).LoadHooksAsync();
+
+        hooks.Should().ContainSingle();
+        hooks[0].Event.Should().Be(HookEvent.PreToolUse);
+        ((BashCommandHook)hooks[0].Command).Command.Should().Be("echo yaml");
+    }
+
+    [Fact]
+    public async Task AddHookAsync_YamlSettings_保留其它键且写回官方格式() {
+        var fs = new InMemoryFileSystem();
+        var filePath = "/test/settings.yml";
+        await fs.WriteAllTextAsync(filePath, "theme: dark\n");
+
+        var provider = new JsonFileHookConfigurationProvider(filePath, HookSource.UserSettings, fs);
+        await provider.AddHookAsync(HookEvent.Stop, null, new BashCommandHook { Command = "echo stop" });
+
+        var text = await fs.ReadAllText(filePath);
+        text.Should().Contain("theme: dark");
+        text.Should().Contain("type: command");
+        text.Should().NotContain("$hook_type");
+        (await provider.LoadHooksAsync()).Should().ContainSingle();
     }
 }

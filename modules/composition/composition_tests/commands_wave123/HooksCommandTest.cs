@@ -9,10 +9,12 @@ namespace Composition.Tests.Commands;
 public sealed class HooksCommandTest {
     private static (HooksCommand Command, Mock<IHookConfigurationManager> Manager, ChatCommandContext Context) Arrange(
         string arguments = "",
-        HookConfigurationGroup? group = null) {
+        HookConfigurationGroup? group = null,
+        IReadOnlyList<string>? diagnostics = null) {
         var manager = new Mock<IHookConfigurationManager>();
         manager.Setup(m => m.LoadAllHooksAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(group ?? new HookConfigurationGroup());
+        manager.Setup(m => m.GetLoadDiagnostics()).Returns(diagnostics ?? Array.Empty<string>());
         var commandServices = new CommandServices {
             ChatService = Mock.Of<IChatService>(),
             CodeService = Mock.Of<ICodeService>(),
@@ -54,6 +56,17 @@ public sealed class HooksCommandTest {
         output.Should().Contain("当前无已配置的 Hook");
         output.Should().Contain("使用 /hooks add <event> <command> 添加 Hook");
         output.Should().Contain("支持的事件: PreToolUse, PostToolUse, Notification, Stop, SessionStart");
+    }
+
+    [Fact]
+    public async Task Execute_ListEmptyConfig_ShowsLoadDiagnostics() {
+        var (cmd, _, context) = Arrange(arguments: "", diagnostics: ["x/settings.yml:3 语法错误: boom"]);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        // 配置写错时不能只显示「当前无已配置的 Hook」——用户会以为配置没生效是正常现象。
+        output.Should().Contain("1 个 Hook 配置文件读取失败");
+        output.Should().Contain("settings.yml:3 语法错误: boom");
     }
 
     [Fact]

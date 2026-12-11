@@ -57,7 +57,9 @@ public sealed class HooksCommand : ChatCommandBase {
                 TerminalHelper.WriteLine("Hook 配置列表:");
                 TerminalHelper.NewLine();
                 TerminalHelper.WriteLine("  当前无已配置的 Hook");
-                TerminalHelper.NewLine();
+                if (!WriteLoadDiagnostics(hookManager)) {
+                    TerminalHelper.NewLine();
+                }
                 TerminalHelper.WriteLine("使用 /hooks add <event> <command> 添加 Hook");
                 TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
                 return ChatCommandResult.Continue();
@@ -90,6 +92,7 @@ public sealed class HooksCommand : ChatCommandBase {
             }
 
             TerminalHelper.NewLine();
+            WriteLoadDiagnostics(hookManager);
             TerminalHelper.WriteLine("使用 /hooks add <event> <command> 添加 Hook");
             TerminalHelper.WriteLine($"支持的事件: {SupportedEvents}");
         } catch (Exception ex) {
@@ -97,6 +100,19 @@ public sealed class HooksCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>配置文件写错时给出可定位的一行说明——静默「当前无 Hook」是最难查的失败形态。</summary>
+    private static bool WriteLoadDiagnostics(IHookConfigurationManager hookManager) {
+        var diagnostics = hookManager.GetLoadDiagnostics();
+        if (diagnostics.Count == 0) return false;
+
+        TerminalHelper.WriteLine($"  ⚠ {diagnostics.Count} 个 Hook 配置文件读取失败（已跳过）:");
+        foreach (var line in diagnostics) {
+            TerminalHelper.WriteLine($"    {line}");
+        }
+        TerminalHelper.NewLine();
+        return true;
     }
 
     private sealed record HookEntry(string Source, string Event, string Matcher, string Command);

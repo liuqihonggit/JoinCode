@@ -156,6 +156,13 @@ internal static class BridgeServeLoop {
         BackgroundTaskEventPump? backgroundPump) {
         switch (request) {
             case Cli.Bridge.BridgeRequest.Submit(var text, var images): {
+                // 缺 text 的提交在引擎侧会以空输入触发 NRE（英文原文上屏），协议层先拒绝并给可行动错误
+                if (string.IsNullOrWhiteSpace(text) && (images is null || images.Length == 0)) {
+                    WriteEvent(stdout, new Cli.Bridge.BridgeEvent.Error("submit 缺少 text 字段，已忽略本次提交。") { AckSeq = request.Seq, QueryId = request.QueryId });
+                    WriteEvent(stdout, new Cli.Bridge.BridgeEvent.TurnCompleted() { AckSeq = request.Seq, QueryId = request.QueryId });
+                    return false;
+                }
+
                 // ADR 0165：旧请求无 queryId 时生成一个，保证本查询所有事件归因一致
                 var queryId = string.IsNullOrWhiteSpace(request.QueryId)
                     ? $"q-{Guid.NewGuid():N}"

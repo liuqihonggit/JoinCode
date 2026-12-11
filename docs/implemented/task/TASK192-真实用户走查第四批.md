@@ -23,6 +23,7 @@
 | 5 | `jcc --json tool find read` 应输出 JSON（`--json` 帮助承诺「子命令生效」） | 输出人类文本、exit 0；脚本直到 jq 解析失败才发现。`experience`/`slash_call` 同样；反向的 `jcc --format text schema` 仍输出 JSON | P2 | 已修：固定格式命令在子命令分发前提示「该选项不生效」，退出码不变 |
 | 6 | `jcc bridge --help` 应说明 bridge 是否可用 | 直接落成全局总览、exit 0；前面那个拼错/不存在的裸位置参数被静默丢掉，和 `jcc bridge`（exit 3）自相矛盾 | P2 | 已修：`--help` 无主题时取首个裸位置参数当主题 → 未知主题/斜杠命令提示 + 建议 |
 | 7 | `jcc --json --version` 应输出 JSON（`--json` 覆盖子命令与非交互模式） | 仍输出两行人类文本，脚本要判断版本只能正则抓字符串 | P3 | 已修：结构化信封 `{"ok":true,"data":{"version","runtime"}}` |
+| 8 | 未知斜杠命令的拼写建议应可信 | `slash_schema bogus` 建议 `/logout`（5 字改 3 个，正好半个词）；`slash_schema zg` 建议 `/??`、`/tag`（2 字全错） | P3 | 已修：距离 3 改为严格要求小于半个词；≤3 字输入的距离 2 只接受同字母换序 |
 
 ## 3. 修复映射
 
@@ -35,6 +36,7 @@
 | 5 | 新增 `CliCommands.FixedOutputContract` + `Program.ExecuteSubCommandAsync` | 不改成报错：命令本身能跑，只是格式不符预期，报错会把「能用」变「不能用」；改为先提示再照常执行。只检测子命令**之前**的前置参数，避免把 `jcc tool call <tool> --json` 里的工具参数误判成全局选项 |
 | 6 | `Program` 帮助分支 | 复用既有 `ShowHelp` 主题通道（已内含斜杠命令提示与近名建议）；复用 `FindUnexpectedPositional` 精确跳过选项值，避免 `-p hi --help` 误报 |
 | 7 | `ApplicationBuilder.ShowVersion(bool)` + `CliVersionResult` + `CliOutputJsonContext` | 走泛型信封而不是手拼字符串；DTO 必须注册进 JSON 上下文（AOT 剪裁），由序列化测试守 |
+| 8 | `ToolNameResolver.ComputeNameSimilarity` | 一处修两类噪声：距离 3 的「半个词」判定改为严格小于；短名距离 2 只认同字母换序（`gti→git` 保住，`zg→tag` 去掉） |
 
 ## 4. 四列验收表
 
@@ -47,6 +49,7 @@
 | 固定格式命令不再静默忽略选项 | `tool`/`experience`/`slash_call`/`schema` 的前置 `--json`/`--format` | ✅ | `--json tool find read` → stderr `⚠ 警告: tool 固定输出文本（供人和 agent 直接阅读），--json/--format 对它不生效…` + 正常文本，exit 0；`--format text schema` → 同类提示 + JSON，exit 0；`--json schema`、`--json mcp_list` 无提示（未误报）；`FixedOutputContractTests` 9 passed |
 | 未知命令 + `--help` 不再静默回总览 | `jcc <拼错命令> --help` | ✅ | `jcc schem --help` → `未知主题: schem。是否想用: schema?…`，exit 3；`jcc bogus --help` → `未知主题: bogus` + 总览，exit 3；`jcc bridge --help` → `/bridge 是斜杠命令：Bridge 远程控制管理 / 在 jcc 交互界面输入 /bridge；查看参数: jcc slash_schema /bridge`，exit 0；`jcc -p hi --help` 仍只显示总览（未误报） |
 | 版本支持结构化输出 | `jcc --json --version` | ✅ | `--json --version` → `{"ok":true,"data":{"version":"1.0.0.0","runtime":"10.0.9"},"schema_version":"1"}`，exit 0；`--format ndjson --version` 同样结构化；裸 `--version` 仍是两行文本；`CliOutputEnvelopeTests` 34 passed |
+| 斜杠命令建议去噪 | `jcc slash_schema`（错名） | ✅ | `bogus` → 无建议；`zg` → 无建议；`/comapct` → `是否想用: /compact, /commit?`；`/comap` → `/compact`；`/hepl` → `/help`；`ToolCallRepairServiceTests` 105 passed（含既有 `gti→git` 用例） |
 
 ## 5. 未验证路径与残余风险
 

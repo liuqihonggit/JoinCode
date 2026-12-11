@@ -151,11 +151,22 @@ public abstract class ChatCommandBase : IChatCommand {
             try {
                 using var doc = JsonDocument.Parse(raw);
                 var values = new List<string>();
+                string? rawArgsText = null;
+                var fieldCount = 0;
                 foreach (var property in doc.RootElement.EnumerateObject()) {
+                    fieldCount++;
                     var value = property.Value.ValueKind == JsonValueKind.String
                         ? property.Value.GetString()
                         : property.Value.ToString();
+                    if (property.NameEquals("args") && property.Value.ValueKind == JsonValueKind.String) {
+                        rawArgsText = value;
+                    }
                     if (!string.IsNullOrEmpty(value)) values.Add(value);
+                }
+                // slash_call 的裸文本参数只有一个 args 字段；不给它拆词的话，
+                // /tasks detail 9999 之类的多段命令会把整串当子命令，报「未知操作: detail 9999」
+                if (values.Count == 1 && fieldCount == 1 && rawArgsText is not null) {
+                    return rawArgsText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 }
                 if (values.Count > 0) return values.ToArray();
             } catch (JsonException ex) {

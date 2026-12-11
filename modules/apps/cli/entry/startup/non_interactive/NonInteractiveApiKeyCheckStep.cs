@@ -18,10 +18,16 @@ internal sealed partial class NonInteractiveApiKeyCheckStep : ServiceEntity, IMi
         if (string.IsNullOrWhiteSpace(context.Config.Provider.ApiKey)) {
             var definition = context.Config.Provider.Definition;
             if (definition is null) {
+                var vendor = context.Config.Provider.Vendor;
+                var error = string.IsNullOrWhiteSpace(vendor)
+                    ? Cli.Output.CliErrorCatalog.ConfigInvalid(
+                        "尚未选择模型供应商，无法发起对话",
+                        "请先在 jcc 交互界面输入 /login 完成登录，或设置 JCC_VENDOR 环境变量（如 JCC_VENDOR=openai）")
+                    : Cli.Output.CliErrorCatalog.ConfigInvalid(
+                        $"未知的 Provider '{vendor}'，请通过 JCC_VENDOR 环境变量指定正确的 Provider",
+                        "如需使用自定义端点，请指定已知 Provider（如 openai）并设置 JCC_ENDPOINT");
+                App.ErrorConsole.StructuredError(error);
                 context.ExitCode = (int)ExitCode.ConfigurationError;
-                App.ErrorConsole.Fatal(
-                    $"未知的 Provider '{context.Config.Provider.Vendor}'，请通过 JCC_VENDOR 环境变量指定正确的 Provider。" +
-                    $"如需使用自定义端点，请指定已知 Provider（如 openai）并设置 JCC_ENDPOINT。");
             } else {
                 // 统一走 CliErrorCatalog 渲染（/login + 真实 auth.yml 路径 + 该供应商的环境变量名），禁止就地拼提示文案
                 var error = Cli.Output.CliErrorCatalog.AuthApiKeyMissing(

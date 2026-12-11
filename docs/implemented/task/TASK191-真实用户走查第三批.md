@@ -32,6 +32,7 @@
 | 12 | `jcc -h bogus` 应让脚本识别帮助主题不存在 | 打印「未知主题: bogus」后 exit 0；`jcc -h schem` 只给拼写建议也 exit 0 | P2 | 已修：未知主题与仅拼写建议均返回 3 |
 | 13 | `jcc mcp_search` 无参应给出搜索/列表两条下一步 | 只有一行 `用法: jcc mcp_search <query> [--json]`；默认 JSON 模式下提示也仅有这一句 | P3 | 已修：用法行内补示例与 `mcp_list`，JSON/文本两种模式都能看到 |
 | 14 | 致命配置错误应显示为错误而非警告 | `jcc -p hi --json-schema "{not json"` exit 2，却打印「⚠ 警告: 配置项 …」，随后才写「请检查配置」；JSON 模式 hint 变成「期望值: 请检查…」 | P2 | 已修：统一 `✖ [CONFIG_INVALID_VALUE]` 结构化块，文本/JSON 同源，去掉「期望值」误用 |
+| 15 | 首次运行未选供应商时应给出可执行指引 | `jcc -p hi` 先出内部英文行 `[WARN] Provider Vendor 为空 — Hub 模式下配置尚未从 Hub 加载…`，再出 `✖ 致命错误 未知的 Provider ''…`（空引号），用户不知道该登录 | P2 | 已改：空供应商→结构化错误 + `/login`／`JCC_VENDOR` 指引；内部通知降为调试日志。Hub 接管配置后该路径未复验 |
 
 ## 3. 修复映射（随提交填写）
 
@@ -51,6 +52,7 @@
 | 12 | `ApplicationBuilder.ShowHelp` + `Program` | `ShowHelp` 返回是否命中；未命中/仅建议 → 退出码 3 |
 | 13 | `McpSearchCommand` 用法 | 单行用法内补示例与 `mcp_list`，不依赖文本模式 |
 | 14 | `Program` 配置异常捕获 + `CliErrorCatalog` | 文本模式改用 `ErrorConsole.StructuredError`；新增 `ConfigInvalid(message, hint)` 避免二次拼「配置项」；`ConfigInvalidValue` 委派 |
+| 15 | `NonInteractiveApiKeyCheckStep` / `SettingsMapper` | 空供应商区分文案并指向 `/login`；内部 `WriteNotice` 降 `WriteLine` |
 
 ## 4. 四列验收表（真机结果，随修复填写）
 
@@ -70,9 +72,11 @@
 | 帮助未知主题退出码 | `ApplicationBuilder.ShowHelp` / `Program` | ✅ | `jcc -h bogus` → 打印 `未知主题: bogus` + 概览，exit 3；`jcc -h schem` → 拼写建议，exit 3；`jcc -h`、`jcc -h options`、`jcc -h gh`、`jcc mcp_call --help` 均 exit 0，stdout 正常 |
 | `mcp_search` 无参给出下一步 | `McpSearchCommand` | ✅ | `jcc mcp_search`（默认 JSON）→ `{"ok":false,..."message":"用法: jcc mcp_search <query> [--json]；示例: jcc mcp_search git；列出全部工具: jcc mcp_list"...}`，exit 1；`jcc mcp_search --format text` → stderr 同一句，exit 1；`jcc mcp_search git --format text` 正常返回 14 条匹配，exit 0 |
 | 配置错误按错误呈现 | `Program` 三处配置异常 + `CliErrorCatalog` | ✅（部分路径未触发） | 文本：`jcc -p hi --json-schema "{not json" --await 20` → stderr `✖ [CONFIG_INVALID_VALUE]  配置项 'json-schema' 的值无效: JSON Schema 无效（…）` + `💡 请检查配置文件或环境变量后重试`，无「⚠ 警告」，exit 2；JSON：`jcc --json -p hi --json-schema "{not json"` → stdout `{"ok":false,"error":{"code":"CONFIG_INVALID_VALUE","message":"配置项 'json-schema' 的值无效: …","hint":"请检查…"}}`，exit 2，stderr 空。URI/协议两个分支被 Provider 校验先行拦截，未取得真机证据（见 §5） |
+| 首次运行供应商指引 | `NonInteractiveApiKeyCheckStep` / `SettingsMapper` | ⚠ 代码完成，未验收 | 修复前实测（本机 Hub 尚未接管配置时）：`jcc -p hi` → stderr `[WARN] Provider Vendor 为空 — Hub 模式下配置尚未从 Hub 加载，跳过 Provider 验证` + `✖ 致命错误 未知的 Provider ''…`。修复后同环境被共享 Hub 的配置/凭据接管（输出 `[HUB] AgentHubServer 已启动`，exit 1234 超时），无法再触发空供应商路径；`Guard.Config.Tests` 1524 通过 |
 
 ## 5. 未验证路径与残余风险
 
 - 真实交互式 TUI 全屏渲染、GUI 未在本批实操；相关结论不外推。
 - 需要真实模型的完整对话回合未在本批作为验收条件（本机凭据/上游状态不可控）。
 - `Program` 的 `UriFormatException` / 不支持的 scheme 两个配置错误分支：`JCC_ENDPOINT="http://[bad"` 与 `ftp://example.com/v1` 都先被 Provider 校验拦下（输出「未知的 Provider ''」），未走到这两个 catch；代码改动与 `ConfigurationException` 分支同源，但未取得独立真机证据。
+- 首次运行空供应商文案：本机 3457 端口由另一会话的 Hub 占用，`jcc -p hi` 会从 Hub 取到凭据并进入真实请求（exit 1234），空供应商路径无法复现；改动仅涉及提示文案与日志级别，编译 0 警告 0 错误，`Guard.Config.Tests` 1524 通过，但缺目标路径真机证据。

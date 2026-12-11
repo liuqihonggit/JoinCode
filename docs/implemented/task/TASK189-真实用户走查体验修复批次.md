@@ -400,3 +400,63 @@
 - `/permissions list` 只按 allow/ask/plan 分组；外部配置写入的 bypass/unattended 规则仍不展示。
 - `additionalDirectories` 数组持久化仍未实现（`/add-dir --remember` 如实报保存失败）。
 - 真实交互式 TTY 的确认/选择弹层未目测，以 bridge_serve NDJSON 与单测等价验证。
+
+## 9. 续批五（模型/推理力度持久化诚实 + hooks 配置链路）
+
+### 9.1 问题清单（81–92）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 81 | `/permissions list` 不展示外部写入的 bypass/unattended 规则 | 列表补 `[全部放行]`/`[无人值守]` 分组 |
+| 82 | YAML 值以 `{` `[` `#` 等流式指示符开头时未加引号，`{model} {tokens}` 模板被重解析 | `QuoteString` 覆盖流式指示符 |
+| 83 | `/add-dir README.md` 报「目录不存在」；`/add-dir <当前目录>` 无意义写入 | 区分文件/目录，拒绝当前目录 |
+| 84 | `/debuglog bogus` 静默按「全部」显示 | 未知标志报错并列用法 |
+| 85 | `/statusline formatting` 被拆成 `format` + 模板 `ting` | 子命令严格匹配，未知参数报错 |
+| 86 | `/resume` 把内部入口标记打印到用户输出 | 改为 Diag 生命周期诊断 |
+| 87 | `/worktree list` 因分隔符差异漏标当前工作树 | 归一正反斜杠后比较 |
+| 88 | `/model` 持久化失败仍只报「已切换」 | 回执追加「本次生效，但保存设置失败：重启后可能回退」 |
+| 89 | `/effort` 持久化失败同样静默 | 与 /model 同一诚实口径，提取统一辅助方法 |
+| 90 | hooks 配置把 settings.yml 当 JSON 读，启动 stderr 堆栈、`/hooks add` 直接失败 | 读写走 `ConfigTextFormat`（YAML↔JSON），写回只替换 hooks 子树 |
+| 91 | `/effort auto` 在无自定义值时把 `RemoveAsync=false`（键不存在）误判为保存失败 | 删除后回读判定，仅回读仍存在才提示 |
+| 92 | `/hooks remove` 对未配置命令无条件报「已移除」 | 先查存在性，未命中报「未找到 Hook」 |
+
+### 9.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出） |
+|----------|--------|--------|--------------------|
+| 权限分组补全 | /permissions list | ✅ | 注入 mode:3/4 规则后显示 `[全部放行] (1)`、`[无人值守] (1)`（探针后 rules.json 还原为 `[]`） |
+| YAML 引号 | /statusline format | ✅ | `/statusline format {model} {tokens}` 落盘为带引号字符串，回读显示模板；hooks stderr 堆栈消失 |
+| 路径校验 | /add-dir | ✅ | `/add-dir README.md` → `路径不是目录: README.md`；`/add-dir D:\project\w3` → `当前目录已在工作区中` |
+| 调试标志校验 | /debuglog | ✅ | `/debuglog bogus` → `未知参数: bogus。用法: /debuglog [all|mcp|hook|...]`，不再刷全部日志 |
+| 状态栏子命令 | /statusline | ✅ | `/statusline formatting` → 用法提示，不再把 `ting` 当模板 |
+| 入口标记降噪 | /resume | ✅ | 输出不再含 `[resume] 入口:`，恢复流程正常 |
+| 工作树当前标记 | /worktree list | ✅ | 输出 `* D:/project/w3`（git 正斜杠与平台反斜杠混用场景） |
+| 持久化诚实 | /model /effort | ✅ | 正常路径实测 `/effort medium` → `推理力度: medium (平衡，标准测试)`，`/effort` 回读一致；失败路径由单测覆盖（mock 配置服务返回 false） |
+| effort auto 不误报 | /effort auto | ✅ | 无 effortLevel 键时 `/effort auto` 仅输出 `推理力度: auto (使用模型默认级别)`，无保存失败警告；有旧值时删除后回读仍在才警告 |
+| hooks YAML 读写 | /hooks list/add/remove | ✅ | `/hooks list` 无 stderr 堆栈；`add` → `已添加 Hook: 事件=PreToolUse...`；`list` 显示 `[UserSettings] PreToolUse matcher=* → ...`；`remove` 后列表为空；settings.yml 的 `vendor/current/autoFetchModels/searchProviders` 全部保留 |
+| hooks 移除存在性 | /hooks remove | ✅ | `remove PreToolUse not-exist-probe` → `未找到 Hook: 事件=PreToolUse, 命令=not-exist-probe`；不存在的命令不再假报已移除 |
+| 回归测试 | 本批全部 | ✅ | EffortCommandTest 20/20；HooksCommandTest 16/16；Guard.Hooks.Tests 657/657；YamlJsonBridge 往返用例通过；JoinCode 与 Composition/Guard.Hooks 测试项目增量编译 0 警告 0 错误 |
+
+> 说明：按用户指示，本批收口未再执行 Build-AllDomains 全量构建；以各提交点的增量编译 + 定向测试 + bridge_serve 真机验收为准。
+
+### 9.3 提交记录（续批五）
+
+- `7d1483754` fix: /permissions list 展示 bypass 与 unattended 规则
+- `4c8b4a4a7` fix: YAML 字符串以流式指示符开头时强制加引号
+- `e53fbc71c` fix: /add-dir 区分文件路径与当前目录
+- `36290b5a2` fix: /debuglog 未知标志不再静默显示全部诊断
+- `16b3b5782` fix: /statusline 子命令严格匹配 format
+- `67ab91a89` fix: /resume 内部入口标记不再打印到用户输出
+- `8cfc5b836` fix: /worktree 列表正确标记当前工作树
+- `fc9803159` fix: /model 切换回执区分持久化失败
+- `6e5210af3` fix: /effort 持久化失败时如实提示重启可能回退
+- `0f072315f` fix: hooks 配置读写兼容 YAML settings 并保留其他顶层设置
+- `292945a55` fix: /effort auto 删除后回读判定，键本就不存在时不误报保存失败
+- `92baa4e7f` fix: /hooks remove 先查存在性，不再对未配置命令假报已移除
+
+### 9.4 未验证路径 / 残余风险
+
+- `/model` 持久化失败只在单测覆盖，真实 mock 供应商下无法稳定制造写盘失败。
+- hooks 写回会经 YAML↔JSON 桥整文件重写：语义保留，但注释/空值写法会被规范化（如 `statusline:` → `statusline: null`），用户手写注释可能丢失。
+- 真实交互式 TTY 的选择器/确认弹层未目测，仍以 bridge_serve NDJSON 与单测等价验证。
+- `/context` `/doctor` 对多余参数不报错（状态展示类命令，按现状保留）。

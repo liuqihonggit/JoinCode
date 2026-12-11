@@ -33,8 +33,11 @@ public sealed class ConfigCommand : ChatCommandBase {
             break;
             case CrudActionEnumConstants.List:
             case CrudActionEnumConstants.Ls:
-            default:
             await ListConfigAsync(context).ConfigureAwait(false);
+            break;
+            // 拼错的子命令不能静默退化成列表：/config sett 看起来「执行成功」，实际什么也没改
+            default:
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知操作: {args[0]}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             break;
         }
 

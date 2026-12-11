@@ -21,6 +21,7 @@
 | 3 | `/hooks add` 写回的内容该是用户能看懂的官方格式 | 写回的 hook 带框架内部判别名 `$hook_type`，用户照官方文档改成 `type` 后下次写回又冒出来 | P3 | 已修：`RestoreOfficialDiscriminator` 在写回前把 `$hook_type` 还原成 `type` |
 | 4 | `/hooks` 配置写错时要能解释「为什么是空的」 | 读取失败只在 debug 日志里刷栈帧，终端只显示「当前无已配置的 Hook」，用户以为正常 | P2 | 已修：管理器暴露 `GetLoadDiagnostics()`，列表页追加 `⚠ N 个 Hook 配置文件读取失败` + 文件:行号原因；日记载体降为一行 |
 | 5 | `jcc slash_call /statusline off` 该按斜杠命令的参数用 | 第二个位置参数被当成 key=value 解析，报「缺少 '=' 分隔符」；`/hooks add X Y`、`/statusline on` 这类整串参数的命令全走不通，只能猜 `args=...` 写法 | P2 | 已修：裸文本（不含 `=`、不以 `{` 开头）原样作为命令参数；`"/statusline on"` 这种连命令带参数粘一起的也按首个空格切开 |
+| 6 | `/config sett theme dark` 该告诉我子命令拼错了 | `switch` 的 `default` 直接落到 list：拼错的子命令静默变成「看一眼配置」，用户以为设置成功了 | P3 | 已修：未知子命令输出 `未知操作: sett。用法: /config [get|set|list|remove]…`，不再渲染列表；原「未知 action 回退 list」测试改为反向断言 |
 
 ## 3. 修复落点映射
 
@@ -31,6 +32,7 @@
 | 3 | `JsonFileHookConfigurationProvider.RestoreOfficialDiscriminator` | 写回前遍历 `hooks` 子树，删 `$hook_type`、补 `type`；`EditHooksFileAsync` 两条写路径都调用 |
 | 4 | `IHookConfigurationManager.GetLoadDiagnostics`、`HooksCommand.WriteLoadDiagnostics`、`LoadHooksAsync` 的 catch | 管理器汇总各 provider 的 `LastLoadError`；命令只在有诊断时打印，空行由它统一收尾 |
 | 5 | `SlashCallExecutor.ResolveArgsJsonAsync` / `BuildRawArgsJson` / 内联参数切分、`SlashCommandJsonContext` | 裸文本包成 `{"args":"..."}`（`ChatCommandBase` 取值后还原整串）；JSON 序列化走 source-gen |
+| 6 | `ConfigCommand.ExecuteAsync` 的 `default` 分支、`ConfigCommandTest` | 只让 list/ls/空参走列表；其余未知 action 给用法；测试从「回退 list」改为「不再读列表」 |
 
 ## 4. 四列验收表
 
@@ -41,6 +43,7 @@
 | hooks 写入保留其它设置且是官方格式 | `/hooks add` / `remove` | ✅ | `jcc slash_call /hooks add PreToolUse echo-hi` → `theme: dark`、`model: x` 保留，hook 内为 `type: command`（无 `$hook_type`）；`JsonFileHookConfigurationProviderTest` 11 passed、`Guard.Hooks.Tests` 659 passed |
 | 配置写错可见 | `/hooks`（坏 YAML） | ✅ | 坏 `settings.yml` → `当前无已配置的 Hook` 后紧跟 `⚠ 1 个 Hook 配置文件读取失败（已跳过）:` + `…settings.yml:3 语法错误: While parsing a node…`，exit 0；`HooksCommandTest` 17 passed（新增诊断用例） |
 | 斜杠命令裸参数 | `jcc slash_call /statusline off` / `/hooks add X Y` / `"/statusline on"` | ✅ | 三者均按斜杠命令语义执行：`/statusline` → `状态栏: 已启用` exit 0；`/hooks add PreToolUse echo-hi` → `已添加 Hook…` 并落盘 exit 0；`"/statusline on"` → `状态栏: 已启用` exit 0 |
+| config 未知操作 | `/config bogus` / `/config list` | ✅ | `bogus` → `未知操作: bogus。用法: /config [get|set|list|remove] [key] [value]`，exit 0，不再渲染列表；`list` → 仍输出 `当前配置`；`ConfigCommandTest` 32 passed |
 
 ## 5. 未验证路径与残余风险
 

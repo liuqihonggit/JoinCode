@@ -22,6 +22,14 @@ internal static class SlashCallExecutor {
 
         cmdName = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(cmdName);
 
+        // 用户会连参数一起粘进来（jcc slash_call "/statusline off"）：命令名不含空格，按首个空格切开。
+        string? inlineArgs = null;
+        var spaceIndex = cmdName.IndexOf(' ', StringComparison.Ordinal);
+        if (spaceIndex > 0) {
+            inlineArgs = cmdName[(spaceIndex + 1)..].Trim();
+            cmdName = cmdName[..spaceIndex];
+        }
+
         // --resume 会让斜杠命令跨会话执行；agent 会话内必须先过 base 策略（手工终端 Base.Manual 放行）。
         if (FlatSubCommandRouter.GetOptionValue(args, "--resume") is not null
             || FlatSubCommandRouter.GetOptionValue(args, "-r") is not null) {
@@ -36,7 +44,7 @@ internal static class SlashCallExecutor {
             }
         }
 
-        var argsJson = await ResolveArgsJsonAsync(args, ct).ConfigureAwait(false);
+        var argsJson = await ResolveArgsJsonAsync(args, inlineArgs, ct).ConfigureAwait(false);
         if (argsJson is null)
             return 1;
 
@@ -126,12 +134,13 @@ internal static class SlashCallExecutor {
     }
 
     /// <summary>
-    /// 解析 slash_call 参数为 JSON 字符串 — 支持 key=value / JSON 字符串 / --args-file / --args-stdin 多种格式。
+    /// 解析 slash_call 参数为 JSON 字符串 — 支持 key=value / JSON 字符串 / 裸文本 / --args-file / --args-stdin。
     /// <para>仿 mcp_call 的 ExecuteMcpCallAsync 参数分发: 位置参数第二个以 { 开头视为 JSON,否则视为 key=value 数组。</para>
-    /// <para>key=value 通过 BuildArgsJsonFromKeyValueAsync 组装成 JSON 对象字符串,传给 ChatCommandContext.Arguments。</para>
-    /// <para>优先级: key=value / argsJson(位置) > argsFile > argsStdin(与 mcp_call 一致)。</para>
+    /// <para>裸文本（不含 '='、不以 { 开头）按斜杠命令的原始参数原样传入——<c>/statusline off</c>、<c>/hooks add X Y</c>
+    /// 这类命令的参数本来就是整串文本，强行要求 key=value 会把最自然的写法变成报错。</para>
+    /// <para>优先级: key=value / argsJson(位置) > 命令行内联参数 > argsFile > argsStdin(与 mcp_call 一致)。</para>
     /// </summary>
-    private static async Task<string?> ResolveArgsJsonAsync(string[] args, CancellationToken ct) {
+    private static async Task<string?> ResolveArgsJsonAsync(string[] args, string? inlineArgs, CancellationToken ct) {
         var argsFile = FlatSubCommandRouter.GetOptionValue(args, ToolCallArgCliOptionConstants.ArgsFileLongName);
         var argsStdin = FlatSubCommandRouter.HasFlag(args, ToolCallArgCliOptionConstants.ArgsStdinLongName);
 
@@ -149,6 +158,9 @@ internal static class SlashCallExecutor {
         if (!string.IsNullOrEmpty(argsFile))
             return await System.IO.File.ReadAllTextAsync(argsFile, ct).ConfigureAwait(false);
 
+        if (!string.IsNullOrEmpty(inlineArgs))
+            return BuildRawArgsJson(inlineArgs);
+
         var allPositional = FlatSubCommandRouter.GetAllPositional(args, 0);
         if (allPositional is null or { Length: <= 1 })
             return string.Empty;
@@ -156,7 +168,19 @@ internal static class SlashCallExecutor {
         if (allPositional[1].StartsWith("{"))
             return allPositional[1];
 
+        // 斜杠命令的参数是整串原始文本：不含 '=' 就按原样传，不逼用户写 key=value。
+        if (!allPositional[1].Contains('=', StringComparison.Ordinal))
+            return BuildRawArgsJson(string.Join(" ", allPositional[1..]));
+
         return await BuildArgsJsonFromKeyValueAsync(allPositional[1..]).ConfigureAwait(false);
+    }
+
+    /// <summary>把裸文本参数包成 <c>{"args": "..."}</c>，让 ChatCommandBase 取值后还原成与 TUI 手输一致的整串。</summary>
+    private static string BuildRawArgsJson(string text) {
+        var dict = new Dictionary<string, JsonElement> {
+            ["args"] = JsonSerializer.SerializeToElement(text, SlashCommandJsonContext.Default.String)
+        };
+        return JsonSerializer.Serialize(dict, SlashCommandJsonContext.Default.DictionaryStringJsonElement);
     }
 
     /// <summary>
@@ -186,6 +210,7 @@ internal static class SlashCallExecutor {
 /// <summary>斜杠命令 JSON 序列化上下文</summary>
 [JsonSourceGenerationOptions(WriteIndented = false)]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
+[JsonSerializable(typeof(string))]
 internal sealed partial class SlashCommandJsonContext : JsonSerializerContext;
 
 /// <summary>

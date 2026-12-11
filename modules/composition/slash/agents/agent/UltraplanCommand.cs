@@ -29,12 +29,28 @@ public sealed class UltraplanCommand : ChatCommandBase {
         var steps = 5;
         var autoExecute = false;
 
-        foreach (var arg in args) {
-            if (arg.StartsWith("--steps", StringComparison.OrdinalIgnoreCase) && int.TryParse(arg["--steps".Length..].TrimStart('='), out var s)) {
-                steps = s;
+        for (var i = 0; i < args.Length; i++) {
+            var arg = args[i];
+            if (arg.Equals("--steps", StringComparison.OrdinalIgnoreCase)) {
+                if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out var parsedSteps) || parsedSteps <= 0) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}--steps 需要正整数。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+                    return ChatCommandResult.Continue();
+                }
+                steps = parsedSteps;
+                i++;
+            } else if (arg.StartsWith("--steps=", StringComparison.OrdinalIgnoreCase)) {
+                if (!int.TryParse(arg["--steps=".Length..], out var parsedSteps) || parsedSteps <= 0) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}--steps 需要正整数。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+                    return ChatCommandResult.Continue();
+                }
+                steps = parsedSteps;
             } else if (arg is "--execute" or "-e") {
                 autoExecute = true;
-            } else if (!arg.StartsWith("-")) {
+            } else if (arg.StartsWith("-", StringComparison.Ordinal)) {
+                // 拼错的选项不能静默落进目标文本，否则计划会按默认参数生成
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {arg}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            } else {
                 goal = string.IsNullOrEmpty(goal) ? arg : $"{goal} {arg}";
             }
         }

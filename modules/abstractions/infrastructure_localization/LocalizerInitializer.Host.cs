@@ -377,7 +377,6 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostResumeNonInteractiveCancelled] = "Resume cancelled (non-interactive mode)";
         defaultEntries[StringKey.HostResumeInvalidChoice] = "Invalid choice";
         defaultEntries[StringKey.HostResumeSessionNotFound] = "Session '{0}' does not exist";
-        defaultEntries[StringKey.HostResumeEntrypoint] = "[resume] Entrypoint: {0}";
         defaultEntries[StringKey.HostResumeParseError] = "Failed to parse session data";
         defaultEntries[StringKey.HostResumeNoMessages] = "Session has no message history";
         defaultEntries[StringKey.HostResumeCrossProjectNotice] = "This session is from a different project directory.";
@@ -402,7 +401,6 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostResumeNonInteractiveCancelled] = "已取消恢复（非交互模式）";
         zhEntries[StringKey.HostResumeInvalidChoice] = "无效选择";
         zhEntries[StringKey.HostResumeSessionNotFound] = "会话 '{0}' 不存在";
-        zhEntries[StringKey.HostResumeEntrypoint] = "[resume] 入口: {0}";
         zhEntries[StringKey.HostResumeParseError] = "无法解析会话数据";
         zhEntries[StringKey.HostResumeNoMessages] = "会话无消息记录";
         zhEntries[StringKey.HostResumeCrossProjectNotice] = "此会话来自不同的项目目录。";

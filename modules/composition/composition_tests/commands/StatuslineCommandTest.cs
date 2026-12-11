@@ -103,6 +103,18 @@ public sealed class StatuslineCommandTest {
     }
 
     [Fact]
+    public async Task Execute_FormatTemplate_PreservesCaseAndLiterals() {
+        var (cmd, config, context) = Arrange(arguments: "format M: {Model} {Tokens}");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        config.Verify(c => c.SetAsync("statusline.format", "M: {Model} {Tokens}", It.IsAny<CancellationToken>()), Times.Once,
+            "模板是用户字面文本，不能被整体小写化");
+        output.Should().Contain("状态栏格式: M: {Model} {Tokens}");
+    }
+
+    [Fact]
     public async Task Execute_Format_WithoutTemplate_ShowsCurrentFormatAndUsage() {
         var (cmd, config, context) = Arrange(arguments: "format", formatValue: "{model} | {tokens}");
 

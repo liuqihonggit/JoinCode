@@ -18,7 +18,9 @@ public sealed class StatuslineCommand : ChatCommandBase {
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var configService = ChatCommandBase.GetService<IConfigurationService>(context);
-        var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
+        var rawArgs = ChatCommandBase.GetNormalizedArgs(context);
+        // 只归一子命令用于匹配 —— 模板是用户字面文本，不能随 ToLowerInvariant 被改写
+        var args = rawArgs.ToLowerInvariant();
 
         if (args is "on" or "enable") {
             if (!await TrySaveAsync(configService, "statusline.enabled", "true", "启用", context.CancellationToken).ConfigureAwait(false))
@@ -29,7 +31,7 @@ public sealed class StatuslineCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             TerminalHelper.WriteLine("状态栏: 已禁用");
         } else if (args == "format" || args.StartsWith("format ", StringComparison.Ordinal)) {
-            await HandleFormatAsync(configService, args["format".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
+            await HandleFormatAsync(configService, rawArgs["format".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
         } else if (!string.IsNullOrEmpty(args)) {
             // 拼错的子命令不能静默显示状态（例如 formatting 曾被当成 format + 模板）
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");

@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
@@ -23,8 +24,28 @@ EOL_LINE = re.compile(r"^i/(\S+)\s+w/(\S+)\s+attr/(.*?)\s*\t(.+)$")
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="仓库行尾门禁：索引中的文本文件必须存 LF")
+    parser.add_argument("--staged", action="store_true", help="只检查暂存区（pre-commit 用）")
+    args = parser.parse_args()
+
+    command = ["git", "-C", str(ROOT), "ls-files", "--eol"]
+    if args.staged:
+        staged = subprocess.run(
+            ["git", "-C", str(ROOT), "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        paths = [line for line in staged.stdout.splitlines() if line.strip()]
+        if not paths:
+            print("[OK] 暂存区没有文件")
+            return 0
+        command += ["--", *paths]
+
     proc = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-files", "--eol"],
+        command,
         capture_output=True,
         text=True,
         encoding="utf-8",

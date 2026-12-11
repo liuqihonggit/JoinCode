@@ -102,6 +102,42 @@ public sealed class ReleaseNotesCommandTest {
     }
 
     [Fact]
+    public async Task Execute_WithVersion_FiltersMatchingRelease() {
+        var service = new Mock<IReleaseNotesService>();
+        service.Setup(s => s.GetRecentReleasesAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ReleaseInfo> {
+                Release("1.1.0", "新增 /falv 命令"),
+                Release("1.0.0", "首个稳定版本"),
+            });
+        var (cmd, context, _) = Arrange(arguments: "v1.0.0", service: service);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("版本 1.0.0:");
+        output.Should().Contain("  · 首个稳定版本");
+        output.Should().NotContain("版本 1.1.0:", "指定版本后不应渲染其他版本");
+    }
+
+    [Fact]
+    public async Task Execute_WithUnknownVersion_ShowsNotFoundAndAvailableVersions() {
+        var service = new Mock<IReleaseNotesService>();
+        service.Setup(s => s.GetRecentReleasesAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ReleaseInfo> {
+                Release("1.1.0", "新增 /falv 命令"),
+                Release("1.0.0", "首个稳定版本"),
+            });
+        var (cmd, context, _) = Arrange(arguments: "9.9.9", service: service);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未找到版本 9.9.9 的发布说明");
+        output.Should().Contain("可用版本: 1.1.0, 1.0.0");
+        output.Should().NotContain("版本 1.1.0:", "版本未命中时不能展示无关版本的正文");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ReleaseNotesCommand();
         cmd.Name.Should().Be("release-notes");

@@ -207,6 +207,12 @@ public sealed class McpCliCommand {
                 .ToList();
             var engine = new ToolSearchEngine(deferredTools);
             var result = engine.Search(query, 20);
+            var suggestions = result.MatchedToolNames.Count == 0
+                ? LlmJsonHelper.SuggestToolNames(query, allTools.Keys)
+                : [];
+            var suggestionNote = suggestions.Count > 0
+                ? $"是否想用: {string.Join(", ", suggestions)}?（用 jcc mcp_schema <工具名> 查看参数）"
+                : null;
 
             if (json) {
                 var count = result.MatchedToolNames.Count;
@@ -214,10 +220,12 @@ public sealed class McpCliCommand {
                     name,
                     allTools.TryGetValue(name, out var t) ? t.Description : null,
                     allTools.TryGetValue(name, out var t2) ? t2.Category : null)).ToList();
-                var envelope = Cli.Output.CliOutputEnvelope<System.Collections.Generic.List<Cli.Output.CliToolSearchItem>>.Success(items, new Cli.Output.CliOutputMeta { TotalCount = count });
+                var envelope = Cli.Output.CliOutputEnvelope<System.Collections.Generic.List<Cli.Output.CliToolSearchItem>>.Success(items, new Cli.Output.CliOutputMeta { TotalCount = count, Note = suggestionNote });
                 System.Console.WriteLine(envelope.ToJsonString());
             } else {
                 TerminalHelper.WriteLine($"搜索 '{query}'：匹配 {result.MatchedToolNames.Count} 个，共 {allTools.Count} 个工具");
+                if (suggestionNote is not null)
+                    TerminalHelper.WriteLine($"  {suggestionNote}");
                 foreach (var name in result.MatchedToolNames) {
                     if (allTools.TryGetValue(name, out var t))
                         TerminalHelper.WriteLine($"  [{t.Category ?? "?"}] {name}: {t.Description}");

@@ -84,6 +84,13 @@ public sealed class DoctorCommand : ChatCommandBase {
         sb.AppendLine("\n[ONNX 嵌入模型]");
         AppendOnnxEmbeddingStatus(sb, context);
 
+        // 非交互（管道 / slash_call / CI）场景没有按键可用，Dialog 只会往输出里留下一行「1. 关闭」
+        if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+            TerminalHelper.WriteLine($"{TerminalColors.Primary}环境诊断{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine(sb.ToString().TrimEnd());
+            return ChatCommandResult.Continue();
+        }
+
         var dialog = new Dialog("环境诊断", sb.ToString(), ["关闭"]);
         await dialog.ShowAsync(context.CancellationToken).ConfigureAwait(false);
 

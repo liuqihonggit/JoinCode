@@ -26,6 +26,7 @@
 | 8 | `/export` 在没有对话时该说「没内容」 | 先写文件再报成功：往当前工作目录落一个只含 `(暂无对话记录)` 的 `conversation-*.txt`，用户点一次仓库就多一个垃圾文件 | P2 | 已修：过滤后无用户/助手消息时只打印 `暂无可导出的对话内容`，不落盘（含 `--clipboard` 与显式文件名） |
 | 9 | `/init` 生成的规则该真的被加载 | 写到 `.jcc/project_rules.md`，而 `ProjectRulesLoader` 只扫 `.jcc/rules/`——规则生成完永远不生效；而且模型没写文件也照报「项目规则已生成」 | P1 | 已修：路径统一到 `.jcc/rules/project_rules.md`（与加载器、`/memory` 一致），prompt 与提示语同步；落盘后才报成功，否则提示模型未写入 |
 | 10 | `/memory` 里的「用户记忆」该真的进上下文 | `~/.jcc/rules/` 只被 `/memory` 宣传和 `MemoryFreshnessNote` 引用，两个规则加载器都只扫 `~/.codex/rules`——用户按提示写进去的规则永远不生效 | P1 | 已修：`ProjectRulesLoader` 用户规则目录增加 `JccDirectory/rules`（绝对路径，尊重 appdata 覆盖）；新增契约测试 |
+| 11 | `/doctor` 在管道里不该吐出一行「1. 关闭」 | 诊断报告套在交互 `Dialog` 里，非交互执行时正文后残留一个空菜单项，像是命令没跑完 | P3 | 已修：非交互直接打印 `环境诊断` + 报告正文，不再创建 Dialog |
 
 ## 3. 修复落点映射
 
@@ -41,6 +42,7 @@
 | 8 | `ExportCommand.ExecuteAsync` / `FilterDialogue`、`ExportCommandTest` | 先算对话再决定导出；空对话直接返回 Warning；占位文案测试改为「不落盘」反向断言 |
 | 9 | `InitCommand` 的 `RulesRelativePath` / `EnsureRulesDirectory` / `BuildInitPrompt` | 规则路径与加载器同源；成功提示前用 `fs.FileExists` 校验，未落盘给出 Warning |
 | 10 | `ProjectRulesLoader.GetUserRulesDirectoryPaths` 及三处扫描点、`ProjectRulesLoaderTests` | 用户规则目录改绝对路径，加入 `JccDirectory/rules`；`LoadRulesAsync`/`HasRulesFile`/`TryGetRulesFilePath` 共用同一来源 |
+| 11 | `DoctorCommand.ExecuteAsync` | 非交互分支直接 `TerminalHelper.WriteLine`（标题 + 正文），仅有 TTY 时才走 Dialog |
 
 ## 4. 四列验收表
 
@@ -56,6 +58,7 @@
 | 空对话不产出垃圾文件 | `/export`、`/export demo.md` | ✅ | 两者均输出 `暂无可导出的对话内容`，exit 0；执行前后 `conversation-*.txt` 数量 0 → 0；`ExportCommandTest` 13 passed |
 | init 规则落在被加载的目录 | `/init quick`、`/init` | ✅ | 隔离项目 `.xxx/ux9/proj`：`/init quick` 报 `✓ 创建 …/rules/project_rules.md`（此前是 `.jcc/project_rules.md`）；`ProjectRulesLoaderTests.LoadRulesAsync_DotJccRules_Should_Load` 固定 `.jcc/rules/project_rules.md` 可被加载；`/init` 全量模式因共享 Hub 无可用模型超时，走到新分支前已由 `fs.FileExists` 兜底（未落盘不报成功） |
 | 用户级 `.jcc/rules` 进上下文 | `/memory` 宣传的用户记忆、规则加载器 | ✅ | `ProjectRulesLoaderTests` 22 passed（新增 `LoadRulesAsync_UserJccRulesDir_Should_Load`：mock 命中 `JccDirectory/rules/user_rules.md` 时返回其内容） |
+| doctor 非交互无残留菜单 | `/doctor` | ✅ | `jcc slash_call /doctor --format text` 首行 `环境诊断`、末行 `并行实例: 8 (自动, CPU/2)`，exit 0；`^\s*1\. 关闭` 匹配数 0（修复前为 1）；`DoctorCommandTest` 7 passed |
 
 ## 5. 未验证路径与残余风险
 

@@ -60,7 +60,7 @@ jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短
 
 | 参数 | 别名 | 取值 | 说明 | 环境变量 | 示例 |
 |---|---|---|---|---|---|
-| `--format` | — | `<值>` | 输出格式 (text/json/ndjson)，默认 text | — | — |
+| `--format` | — | `<值>` | 输出格式 (text/json/ndjson)；默认由各命令决定 | — | jcc mcp_list --format text |
 | `--include-partial-messages` | — | 开关 | 启用部分消息流式输出（仅在 --format ndjson 模式下生效） | — | — |
 | `--input-format` | — | `<值>` | 输入格式（stream-json = stdin 逐行读 NDJSON 用户消息） | — | — |
 | `--json` | — | 开关 | 结构化 JSON 输出模式（子命令和非交互模式生效，交互模式保持彩色输出） | — | jcc mcp_list --json |

@@ -275,7 +275,10 @@ partial class Program {
         var resolver = new Composition.NodeRegistry.NodeProfileResolver(profiles);
 
         if (!profiles.ContainsKey(profileName)) {
-            App.ErrorConsole.Warning($"Profile '{profileName}' 不存在。可用 Profile: {string.Join(", ", profiles.Keys.Order())}");
+            // 诊断参数写错是致命错误（exit 3），不能用「⚠ 警告」：警告意味着「程序继续正常跑」，
+            // 而这里接着就返回了。文案保留可用清单，用户可直接抄一个正确值重试。
+            App.ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(
+                $"未知 Profile '{profileName}'。可用 Profile: {string.Join(", ", profiles.Keys.Order())}"));
             return (int)ExitCode.ArgumentParseError;
         }
 

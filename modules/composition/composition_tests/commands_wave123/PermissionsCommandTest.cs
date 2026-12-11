@@ -82,6 +82,7 @@ public sealed class PermissionsCommandTest {
         captured.Level.Should().Be(PermissionLevel.Execute, "Auto 模式默认 Level=Execute");
         captured.AgentPattern.Should().Be("build-agent");
         output.Should().Contain("build-agent", "成功提示应含规则模式");
+        output.Should().Contain("→ allow", "对外展示用户模式名而非内部枚举名 Auto");
     }
 
     [Fact]
@@ -127,6 +128,21 @@ public sealed class PermissionsCommandTest {
         manager.Verify(m => m.AddRuleAsync(It.IsAny<AgentPermissionRule>(), It.IsAny<CancellationToken>()),
             Times.Never, "无效模式不应添加规则");
         output.Should().Contain("bogus", "错误提示应包含无效的模式名");
+    }
+
+    [Fact]
+    public async Task Execute_Add_DenyMode_RejectedWithSupportedList() {
+        var manager = new Mock<IAgentPermissionManager>();
+        var (cmd, context, _) = Arrange("add agent-x deny", manager: manager);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        manager.Verify(m => m.AddRuleAsync(It.IsAny<AgentPermissionRule>(), It.IsAny<CancellationToken>()),
+            Times.Never, "PermissionMode 没有 deny，不能创建无法展示的规则");
+        output.Should().Contain("deny");
+        output.Should().Contain("allow, ask, plan", "错误提示列出的支持模式必须与实际一致");
+        output.Should().NotContain("deny, plan");
     }
 
     [Fact]

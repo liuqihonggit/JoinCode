@@ -17,6 +17,12 @@ public interface IBackgroundNotificationHandler {
     IReadOnlyList<string> DrainPendingNotificationTexts();
 
     /// <summary>
+    /// 排空并返回待处理通知条目（保留键/类别/句柄）— 供轮内注入方先压实再格式化（DSG058）。
+    /// </summary>
+    /// <returns>待注入的通知条目。</returns>
+    IReadOnlyList<QueuedNotification> DrainPendingNotifications();
+
+    /// <summary>
     /// 是否存在待处理通知（供循环判定是否继续一轮以注入通知）
     /// </summary>
     bool HasPendingNotifications { get; }
@@ -63,7 +69,10 @@ public sealed partial class BackgroundNotificationHandler : ServiceEntity, IBack
     public bool HasPendingNotifications => _notificationQueue?.HasPendingNotifications == true;
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> DrainPendingNotificationTexts() {
-        return _notificationQueue?.DrainFormatted(SubAgentContext.Current?.AgentId) ?? [];
-    }
+    public IReadOnlyList<string> DrainPendingNotificationTexts() =>
+        DrainPendingNotifications().Select(AgentNotificationQueueExtensions.Format).ToList();
+
+    /// <inheritdoc/>
+    public IReadOnlyList<QueuedNotification> DrainPendingNotifications() =>
+        _notificationQueue?.DequeueAll(SubAgentContext.Current?.AgentId) ?? [];
 }

@@ -178,7 +178,18 @@ public sealed partial class SessionController {
         // ADR 0165 — 按顶层消费者排空（null = 所有目标桶），不再按 _deps.MainAgent.UniqueId：
         // 主代理改为每查询新建后 UniqueId 每回合都变，用它做桶键会让「上一回合启动的
         // 后台 agent 完成通知」落进无人消费的桶；主代理本就是唯一的顶层消费者。
-        foreach (var text in notificationQueue.DrainFormatted()) {
+        var pending = notificationQueue.DequeueAll();
+
+        // DSG058 — 注入前复核断言是否仍为真：任务已结束的「还在跑」提示不得投递。
+        // 探测失败（null）时 fail-open，宁可多一条不可漏一条。
+        if (JccFeatureFlags.NotifyCompactionEnabled && _backgroundDigest is not null) {
+            var running = await _backgroundDigest.GetRunningHandlesAsync(ct).ConfigureAwait(false);
+            pending = NotificationCompaction.DropStaleAssertions(pending, running,
+                stale => Diag.WriteLine($"[NOTIFY-COMPACT] drop assertion key={stale.Key ?? "-"} handle={stale.Handle ?? "-"} kind={stale.Kind}"));
+        }
+
+        foreach (var notification in pending) {
+            var text = AgentNotificationQueueExtensions.Format(notification);
             history.AddUserMessage(text);
             Diag.WriteLine($"[BACKGROUND-NOTIFY] 轮内注入进入主代理历史 长度={text.Length}");
         }

@@ -1,11 +1,11 @@
 namespace JoinCode.Abstractions.Interfaces;
 
 /// <summary>
-/// 后台现状投影 — 每轮注入的"后台有什么"摘要与轮次闸门 6 的句柄校验（ADR 0198）。
+/// 后台现状投影 — 每轮注入的"后台有什么"摘要与轮次闸门 6 的句柄校验（ADR 0198 / DSG058）。
 /// <para>
 /// 数据面与 <c>shell_background_list</c> 同一口径：shell 后台注册表 + 前台进程生命周期表 +
-/// 托管工具任务 + 后台子代理。只回答"现在有没有东西在跑"，不复用列表的完整审计视图 ——
-/// 每轮注入必须保持紧凑，零句柄时零注入。
+/// 托管工具任务 + 后台子代理。摘要按"等待目标"分组而不是按句柄罗列 ——
+/// 同一目标的多路等待只占一行，句柄退到行内（DSG058 §3）。
 /// </para>
 /// </summary>
 public interface IBackgroundStatusDigest {
@@ -24,4 +24,46 @@ public interface IBackgroundStatusDigest {
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>存在任意运行中句柄返回 true。</returns>
     Task<bool> HasRunningHandleAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 校验闸门 6 点名的句柄（DSG058 §3.5）— 写了句柄就必须真实存在且在运行中；
+    /// 未写句柄时只回报"是否还有任意句柄"，不扩大行为变更面。
+    /// </summary>
+    /// <param name="evidence">本轮证据文本（可含句柄）。</param>
+    /// <param name="note">下一步说明（可含句柄）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>校验结果：运行中句柄、命中项与未命中项。</returns>
+    Task<AwaitHandleCheck> CheckAwaitHandlesAsync(
+        string? evidence, string? note, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 当前运行中的句柄令牌集合（任务 id / PID / 子代理 id）— 供通知压实判断"断言是否仍为真"。
+    /// <para>查询失败返回 null（未知），调用方必须 fail-open：未知不等于"全死了"。</para>
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>运行中句柄令牌集合；null 表示探测失败。</returns>
+    Task<IReadOnlySet<string>?> GetRunningHandlesAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// 一条运行中的后台句柄 — 闸门回执与拒绝文案共用，避免两处各拼一套文本。
+/// </summary>
+/// <param name="Handle">可直接复制进工具的句柄（task_id / PID / agent id）。</param>
+/// <param name="Subject">等待对象主题（如 <c>等 CI PR#738</c>）。</param>
+/// <param name="ElapsedText">已等时长（已格式化）。</param>
+/// <param name="SameTargetCount">同一目标的并行等待数（1 表示没有重复）。</param>
+public sealed record RunningHandle(
+    string Handle, string Subject, string ElapsedText, int SameTargetCount);
+
+/// <summary>
+/// 闸门 6 的句柄校验结果。
+/// </summary>
+/// <param name="AnyRunning">是否存在任意运行中句柄（未写句柄时的放行依据）。</param>
+/// <param name="Matched">证据中点名且在运行的句柄。</param>
+/// <param name="Unmatched">证据中点名但不在运行的句柄（非空即拒绝）。</param>
+/// <param name="Running">当前全部运行中句柄（按目标分组顺序，供拒绝时列出改选对象）。</param>
+public sealed record AwaitHandleCheck(
+    bool AnyRunning,
+    IReadOnlyList<RunningHandle> Matched,
+    IReadOnlyList<string> Unmatched,
+    IReadOnlyList<RunningHandle> Running);

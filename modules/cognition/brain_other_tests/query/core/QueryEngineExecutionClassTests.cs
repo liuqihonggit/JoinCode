@@ -69,6 +69,10 @@ public sealed class QueryEngineExecutionClassTests {
 
         public void Enqueue(string? parentAgentId, string notificationXml) => _items.Enqueue((parentAgentId, notificationXml));
 
+        public void EnqueueNotice(
+            string? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) =>
+            _items.Enqueue((parentAgentId, notificationXml));
+
         public IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null) => [];
     }
 

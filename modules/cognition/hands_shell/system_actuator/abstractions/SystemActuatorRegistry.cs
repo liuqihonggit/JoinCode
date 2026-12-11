@@ -390,7 +390,8 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             </task-notification>
             """;
 
-        _notificationQueue?.Enqueue(entry.AgentId, xml);
+        // DSG058：完成是事实 —— 带任务键入队；同键的进度/告警断言在入队时就地作废。
+        _notificationQueue?.EnqueueNotice(entry.AgentId, xml, $"task:{entry.TaskId}", NoticeKind.Fact, entry.TaskId);
 
         // ADR 0172: 到期交权后会话可能已经没有在途轮次，光入队等于没人看 —— 空闲时直接开轮叫醒主代理
         if (_agentWaker is { } waker && entry.SessionId is { Length: > 0 } sessionId) {

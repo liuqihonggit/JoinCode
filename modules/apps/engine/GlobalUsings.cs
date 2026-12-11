@@ -36,6 +36,7 @@ global using Infrastructure.Http;
 global using Infrastructure.Pipeline;
 global using Infrastructure.Utils.Cpu;
 global using Infrastructure.Pipeline.Middlewares;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using Infrastructure.Time;
 global using Infrastructure.Utils.IO;
 global using Infrastructure.Utils.Text;

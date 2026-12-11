@@ -81,14 +81,13 @@ public class RoundGateToolHandlers {
                 .Build();
         }
 
-        // ADR 0198 — 闸门 6 必须有真实后台句柄：无句柄的空等会变成无人叫醒的悬空轮
-        if (parsed == RoundGateChoice.AwaitBackground
-            && _backgroundDigest is not null
-            && !await _backgroundDigest.HasRunningHandleAsync(cancellationToken).ConfigureAwait(false)) {
-            return ToolResultBuilder.Error()
-                .WithText(RoundGatePrompts.BuildAwaitWithoutHandleMessage())
-                .Build();
-        }
+        // ADR 0198 / DSG058 — 闸门 6 必须有真实后台句柄：
+        // 无句柄的空等会变成无人叫醒的悬空轮；点名了句柄则必须真实在跑（写错 id 同样等不到信号）。
+        var (awaitError, awaitCheck) = parsed == RoundGateChoice.AwaitBackground && _backgroundDigest is not null
+            ? await ValidateAwaitAsync(evidence, note, cancellationToken).ConfigureAwait(false)
+            : (null, null);
+        if (awaitError is not null)
+            return awaitError;
 
         var text = RoundGatePrompts.ForChoice(parsed);
         if (parsed == RoundGateChoice.NextTodo)
@@ -98,15 +97,45 @@ public class RoundGateToolHandlers {
         if (string.IsNullOrWhiteSpace(evidence))
             text = $"{text}\n\n{RoundGatePrompts.EvidenceGuardrail}";
 
-        text = AppendInvocationEcho(text, note, evidence, subject, parsedVerdict);
+        text = AppendInvocationEcho(text, note, evidence, subject, parsedVerdict, awaitCheck?.Matched);
 
         _logger?.LogInformation("[RoundGate] choice={Choice} verdict={Verdict} subject={Subject} evidence={HasEvidence}",
             choice, parsedVerdict.ToValue(), subject ?? "-", string.IsNullOrWhiteSpace(evidence) ? "no" : "yes");
         return ToolResultBuilder.Success().WithText(text).Build();
     }
 
+    /// <summary>
+    /// 闸门 6 句柄校验 — 返回错误结果或命中的句柄；扁平卫语句，避免三层嵌套（JCC1009）。
+    /// </summary>
+    private async Task<(ToolResult? Error, AwaitHandleCheck? Check)> ValidateAwaitAsync(
+        string? evidence, string? note, CancellationToken cancellationToken) {
+        var digest = _backgroundDigest;
+        if (digest is null)
+            return (null, null);
+
+        if (!JccFeatureFlags.BackgroundWaitTargetEnabled) {
+            var hasRunning = await digest.HasRunningHandleAsync(cancellationToken).ConfigureAwait(false);
+            return hasRunning
+                ? (null, null)
+                : (ToolResultBuilder.Error().WithText(RoundGatePrompts.BuildAwaitWithoutHandleMessage()).Build(), null);
+        }
+
+        var check = await digest
+            .CheckAwaitHandlesAsync(evidence, note, cancellationToken)
+            .ConfigureAwait(false);
+        if (!check.AnyRunning)
+            return (ToolResultBuilder.Error().WithText(RoundGatePrompts.BuildAwaitWithoutHandleMessage()).Build(), null);
+        if (check.Unmatched.Count > 0) {
+            return (ToolResultBuilder.Error()
+                .WithText(RoundGatePrompts.BuildAwaitHandleMismatchMessage(check.Unmatched, check.Running))
+                .Build(), null);
+        }
+        return (null, check);
+    }
+
     private static string AppendInvocationEcho(
-        string text, string? note, string? evidence, string? subject, RoundGateVerdict verdict) {
+        string text, string? note, string? evidence, string? subject, RoundGateVerdict verdict,
+        IReadOnlyList<RunningHandle>? awaiting = null) {
         var lines = new List<string>();
         if (!string.IsNullOrWhiteSpace(note))
             lines.Add($"（你的下一步说明：{note}）");
@@ -116,8 +145,23 @@ public class RoundGateToolHandlers {
             lines.Add($"（缺陷标识：{subject}）");
         if (verdict != RoundGateVerdict.None)
             lines.Add($"（自验结论：{verdict.ToValue()}）");
+        if (awaiting is { Count: > 0 })
+            lines.Add($"（本轮挂起：{FormatAwaiting(awaiting)}）");
 
         return lines.Count == 0 ? text : $"{text}\n\n{string.Join("\n", lines)}";
+    }
+
+    /// <summary>挂起回执 — 目标 + 句柄 + 已等时长；同一目标的重复句柄只提示一次"只留一路"。</summary>
+    private static string FormatAwaiting(IReadOnlyList<RunningHandle> awaiting) {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var parts = new List<string>();
+        foreach (var handle in awaiting) {
+            if (!seen.Add(handle.Handle))
+                continue;
+            var duplicate = handle.SameTargetCount > 1 ? $"（同目标 {handle.SameTargetCount} 路，只留一路）" : string.Empty;
+            parts.Add($"{handle.Subject} · {handle.Handle} 已等 {handle.ElapsedText}{duplicate}");
+        }
+        return string.Join("；", parts);
     }
 
     private async Task<string> AppendReadyTodosAsync(string text, CancellationToken cancellationToken) {

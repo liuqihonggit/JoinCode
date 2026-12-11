@@ -232,15 +232,15 @@
 - `f987e6c6f` fix: 成本记账补 API 耗时且状态视图不再刷全量工具清单
 - `dc053ffc5` fix: 目标暂停恢复不再对无目标报假回执
 - `d7664db6c` fix: 诊断口径与洞察报告收口
-- `d942ef80f` fix: 会话删除增加交互确认并拦截当前会话
-- `ae40e058d` fix: 无效 vendor 与 Profile 报错中文化且不再静默回退
-- `63744df03` fix: bridge 空提交在协议层结构化拒绝，避免 NRE 英文原文冒烟
-- `1dcccc8ff` fix: /env 脱敏 _AK/_SK 结尾的云凭据变量
-- `fa61fcf7e` fix: 版本与发布说明输出英文标签中文化
-- `1c4218614` fix: Hub 模式下 --model 生效且未命中即报错
-- `b7008f4fe` fix: /model 拒绝目录外的未知模型，不再污染持久化配置
-- `be23daafa` fix: /sampling 先校验后写入，非法 MaxTokens 不再留下半截温度
-- `c6a1e1b90` fix: 参数错误统一结构化呈现并中文化未知选项
-- `1529b3ca9` fix: /diag 用法与实际支持的 detail 对齐，/hooks 未知事件补可用清单
-- `9f548233f` fix: Hub 托管下切换供应商时明示已脱离 Hub 路由
+- `db6094030` fix: 会话删除增加交互确认并拦截当前会话
+- `f5bb4ea88` fix: 无效 vendor 与 Profile 报错中文化且不再静默回退
+- `28e01b1ce` fix: bridge 空提交在协议层结构化拒绝，避免 NRE 英文原文冒烟
+- `b9d5cf585` fix: /env 脱敏 _AK/_SK 结尾的云凭据变量
+- `fa0d9348f` fix: 版本与发布说明输出英文标签中文化
+- `565aebbdf` fix: Hub 模式下 --model 生效且未命中即报错
+- `37b90bf84` fix: /model 拒绝目录外的未知模型，不再污染持久化配置
+- `1b8375da2` fix: /sampling 先校验后写入，非法 MaxTokens 不再留下半截温度
+- `e478a9822` fix: 参数错误统一结构化呈现并中文化未知选项
+- `44912d279` fix: /diag 用法与实际支持的 detail 对齐，/hooks 未知事件补可用清单
+- `0ed23dd8c` fix: Hub 托管下切换供应商时明示已脱离 Hub 路由
 - `0ed23dd8c` test: 对齐版本/发布说明/diag 文案断言

@@ -95,7 +95,7 @@ public static class CliErrorCatalog {
     public static CliStructuredError ResourceSessionNotFound(string sessionId) =>
         new("RESOURCE_SESSION_NOT_FOUND",
             $"会话 '{sessionId}' 不存在",
-            "请使用 /history 查看可用会话列表",
+            "在 jcc 交互界面输入 /session list 查看可恢复会话",
             retryable: false);
 
     // ── 超时类 (TIMEOUT_) ──

@@ -1117,8 +1117,8 @@ public static partial class ChatCommandConversationScripts {
     // ============================================================
 
     /// <summary>
-    /// /export 命令 — 导出对话到文件
-    /// 非交互模式自动走 fallback 分支,输出 "已导出到: {filePath}"
+    /// /export 命令 — 空会话时不产出文件
+    /// 非交互模式且没有用户/助手消息时输出 "暂无可导出的对话内容"，不再往工作目录落占位 txt
     /// </summary>
     public static ConversationScript ExportCommand => new() {
         Name = "/export 命令",
@@ -1134,7 +1134,7 @@ public static partial class ChatCommandConversationScripts {
                 },
                 Asserts =
                 [
-                    new OutputAssert { Type = AssertType.ContainsText, Expected = "已导出", Description = "/export 应输出导出路径" },
+                    new OutputAssert { Type = AssertType.ContainsText, Expected = "暂无可导出", Description = "/export 空会话应明确提示没有内容可导出" },
                     new OutputAssert { Type = AssertType.NoErrors, Expected = "", Description = "不应有错误" },
                 ]
             }

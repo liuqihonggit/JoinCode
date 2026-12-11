@@ -23,6 +23,7 @@
 | 5 | `jcc slash_call /statusline off` 该按斜杠命令的参数用 | 第二个位置参数被当成 key=value 解析，报「缺少 '=' 分隔符」；`/hooks add X Y`、`/statusline on` 这类整串参数的命令全走不通，只能猜 `args=...` 写法 | P2 | 已修：裸文本（不含 `=`、不以 `{` 开头）原样作为命令参数；`"/statusline on"` 这种连命令带参数粘一起的也按首个空格切开 |
 | 6 | `/config sett theme dark` 该告诉我子命令拼错了 | `switch` 的 `default` 直接落到 list：拼错的子命令静默变成「看一眼配置」，用户以为设置成功了 | P3 | 已修：未知子命令输出 `未知操作: sett。用法: /config [get|set|list|remove]…`，不再渲染列表；原「未知 action 回退 list」测试改为反向断言 |
 | 7 | `/memory` 该告诉我记忆文件到底在哪 | 自动记忆目录显示 `~/.jcc/memories/`，实际拼成 `~/.jcc/.jcc/memories`（又叠了一次 `.jcc`）；把 `JCC_APP_DATA_FOLDER` 设成绝对路径后，所有描述变成 `~/D:\…`、`./D:\…` | P2 | 已修：目录取 `JccDirectory + memories`（与 `MemoryPaths` 一致）；描述统一由真实路径推导（用户目录→`~/`、项目内→`./`、其余原样） |
+| 8 | `/export` 在没有对话时该说「没内容」 | 先写文件再报成功：往当前工作目录落一个只含 `(暂无对话记录)` 的 `conversation-*.txt`，用户点一次仓库就多一个垃圾文件 | P2 | 已修：过滤后无用户/助手消息时只打印 `暂无可导出的对话内容`，不落盘（含 `--clipboard` 与显式文件名） |
 
 ## 3. 修复落点映射
 
@@ -35,6 +36,7 @@
 | 5 | `SlashCallExecutor.ResolveArgsJsonAsync` / `BuildRawArgsJson` / 内联参数切分、`SlashCommandJsonContext` | 裸文本包成 `{"args":"..."}`（`ChatCommandBase` 取值后还原整串）；JSON 序列化走 source-gen |
 | 6 | `ConfigCommand.ExecuteAsync` 的 `default` 分支、`ConfigCommandTest` | 只让 list/ls/空参走列表；其余未知 action 给用法；测试从「回退 list」改为「不再读列表」 |
 | 7 | `MemoryCommand.GetMemoryFilePaths` / 新增 `DisplayPath` | 目录常量只叠一次；五行描述全部由真实路径推导，不再手写前缀 |
+| 8 | `ExportCommand.ExecuteAsync` / `FilterDialogue`、`ExportCommandTest` | 先算对话再决定导出；空对话直接返回 Warning；占位文案测试改为「不落盘」反向断言 |
 
 ## 4. 四列验收表
 
@@ -47,6 +49,7 @@
 | 斜杠命令裸参数 | `jcc slash_call /statusline off` / `/hooks add X Y` / `"/statusline on"` | ✅ | 三者均按斜杠命令语义执行：`/statusline` → `状态栏: 已启用` exit 0；`/hooks add PreToolUse echo-hi` → `已添加 Hook…` 并落盘 exit 0；`"/statusline on"` → `状态栏: 已启用` exit 0 |
 | config 未知操作 | `/config bogus` / `/config list` | ✅ | `bogus` → `未知操作: bogus。用法: /config [get|set|list|remove] [key] [value]`，exit 0，不再渲染列表；`list` → 仍输出 `当前配置`；`ConfigCommandTest` 32 passed |
 | 记忆文件路径可见且可信 | `/memory` | ✅ | 默认：`~/.jcc/rules/project_rules.md`、`./.jcc/rules/project_rules.md`、`./AGENTS.md`、`./CLAUDE.md`、`~/.jcc/memories/`；绝对 `JCC_APP_DATA_FOLDER`：用户/项目记忆与自动记忆都显示真实位置 `./.xxx/ux7/jccdata/...`（不再是 `~/D:\…`）；`MemoryCommandTest` 24 passed |
+| 空对话不产出垃圾文件 | `/export`、`/export demo.md` | ✅ | 两者均输出 `暂无可导出的对话内容`，exit 0；执行前后 `conversation-*.txt` 数量 0 → 0；`ExportCommandTest` 13 passed |
 
 ## 5. 未验证路径与残余风险
 

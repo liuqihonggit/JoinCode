@@ -66,9 +66,13 @@ public sealed class EnvCommand : ChatCommandBase {
 
     /// <summary>
     /// 变量名是否指向敏感凭据（API Key / Token / 密码等）— 输出前必须脱敏，避免 /env 泄露明文密钥。
+    /// <para>AK/SK（云厂商 Access Key / Secret Key）常以 <c>_AK</c>/<c>_SK</c> 结尾且不含 Key 字样，
+    /// 按后缀单独识别；不能按裸子串匹配 —— <c>TASK</c>/<c>DISK</c> 会被误伤。</para>
     /// </summary>
     internal static bool IsSensitiveName(string name) =>
-        SensitiveNameFragments.Any(fragment => name.Contains(fragment, StringComparison.OrdinalIgnoreCase));
+        SensitiveNameFragments.Any(fragment => name.Contains(fragment, StringComparison.OrdinalIgnoreCase))
+        || name.EndsWith("_AK", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith("_SK", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// 脱敏值 — 保留首尾 4 字符便于识别是哪个密钥，中间以 *** 替代；过短的值整体隐藏。

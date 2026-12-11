@@ -52,6 +52,10 @@ public sealed class EnvCommandTests {
     [InlineData("GH_TOKEN", true)]
     [InlineData("DB_PASSWORD", true)]
     [InlineData("SSH_AUTH_SOCK", true)]
+    [InlineData("CODEARTS_CLI_AK", true)]
+    [InlineData("CODEARTS_CLI_SK", true)]
+    [InlineData("TASK", false)]
+    [InlineData("DISK", false)]
     [InlineData("PATH", false)]
     [InlineData("JCC_MODEL_ID", false)]
     public void IsSensitiveName_Should_Classify_Credentials(string name, bool expected) {

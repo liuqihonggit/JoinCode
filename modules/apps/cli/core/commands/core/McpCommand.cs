@@ -199,7 +199,9 @@ public sealed class McpCliCommand {
                     .OrderBy(g => g.Key);
 
                 foreach (var g in grouped) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Info}{g.Key}{AnsiStyleEnumConstants.Reset} ({g.Count()}): {string.Join(", ", g.OrderBy(t => t.Name).Select(t => t.Name))}");
+                    var names = g.OrderBy(t => t.Name).Select(t => t.Name).ToList();
+                    TerminalHelper.WriteLine($"{TerminalColors.Info}{g.Key}{AnsiStyleEnumConstants.Reset} ({names.Count}):");
+                    WriteToolNames(names);
                 }
                 TerminalHelper.NewLine();
                 if (boundaryNote is not null) TerminalHelper.WriteLine($"提示: {boundaryNote}");
@@ -207,6 +209,20 @@ public sealed class McpCliCommand {
             }
             return 0;
         }, ct: ct, skipToolFilter: true);
+
+    /// <summary>工具名列表按显示宽度换行 — 避免长分类单行数百字符。</summary>
+    private static void WriteToolNames(IReadOnlyList<string> names, int width = 100) {
+        var line = new StringBuilder("  ");
+        foreach (var name in names) {
+            if (line.Length > 2 && line.Length + name.Length + 2 > width) {
+                TerminalHelper.WriteLine(line.ToString());
+                line.Clear().Append("  ");
+            }
+            if (line.Length > 2) line.Append(", ");
+            line.Append(name);
+        }
+        if (line.Length > 2) TerminalHelper.WriteLine(line.ToString());
+    }
 
     internal static Task<int> ExecuteSearchAsync(string query, bool json, CancellationToken ct = default)
         => WithHostAsync(async services => {

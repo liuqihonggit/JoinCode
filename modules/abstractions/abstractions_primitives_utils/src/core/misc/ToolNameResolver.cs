@@ -143,8 +143,12 @@ internal static class ToolNameResolver {
             return 40;
 
         var dist = LevenshteinIgnoreCase(input, candidate);
-        if (dist <= 3)
+        if (dist <= 3) {
+            // 三字符名称的距离 3 几乎等于全替换，属于噪声（gti ≠ mcp/web）。
+            if (dist >= 3 && (input.Length <= 3 || candidate.Length <= 3))
+                return 0;
             return 30 - dist;
+        }
 
         return 0;
     }

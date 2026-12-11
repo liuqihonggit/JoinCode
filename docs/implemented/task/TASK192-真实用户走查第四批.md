@@ -18,6 +18,7 @@
 |---|-----------------|------------|------|------|
 | 1 | `jcc bogus` 应显示为参数错误 | exit 3，但输出「⚠ 警告: 未识别的参数…」，把致命错误降级成警告 | P2 | 已修：文本模式改走 `ErrorConsole.StructuredError` |
 | 2 | agent shell 内嵌套启动应给出可执行指引 | exit 126，输出「⚠ 警告: [CLI-AUTH] denied \| launcher: jcc \| layer: Host.Launcher \| reason…」，内部层名直出；hint 还误导到 `--permission-mode` | P2 | 已修：结构化 `CONFLICT_PERMISSION_DENIED`，hint 改为 `JCC_ALLOW_NESTED_LAUNCH=1` |
+| 3 | `jcc -h exit` 应列出脚本能碰到的全部退出码 | 只列 0/1/2/3/4/10/11/12/130/1234，漏 5（会话恢复失败）、13（子进程异常退出）、1240-1244（各类超时）；`ExitCode` 枚举里都有，脚本作者只能翻源码 | P2 | 已修：`JccExitCode` 补 7 个成员 + 一条覆盖测试 |
 
 ## 3. 修复映射
 
@@ -25,6 +26,7 @@
 |------|------|------|
 | 1 | `Program` 未知位置参数分支 | 与空值/JSON 分支同源，统一 `StructuredError(ArgParseError(...))` |
 | 2 | `Program` 授权拒绝分支 + `CliErrorCatalog.ConflictPermissionDenied` | 文本/JSON 同源；删内部 `[CLI-AUTH]` 行；hint 指向真实开关 |
+| 3 | `JccExitCode`（帮助镜像枚举）+ `Host.Tests` | 帮助清单是手写镜像，靠测试守同步；不改成运行时反射枚举，避免启动期反射与 NativeAOT 剪裁风险 |
 
 ## 4. 四列验收表
 
@@ -32,6 +34,7 @@
 |----------|--------|--------|------------------------|
 | 未知位置参数结构化 | `jcc bogus` | ✅ | `jcc bogus` → stderr `✖ [ARG_PARSE_ERROR] 未识别的参数: bogus（…）；💡 使用 --help 查看可用选项`，exit 3；`jcc --json bogus` → stdout `{"ok":false,"error":{"code":"ARG_PARSE_ERROR","message":"未识别的参数: bogus…"}}`，exit 3，stderr 空 |
 | 嵌套启动拒绝结构化 | `JCC_CLI_AUTH_PIPE` 已设置时的 `jcc -p` | ✅ | `JCC_CLI_AUTH_PIPE=fake-pipe jcc -p hi --await 3` → stderr `✖ [CONFLICT_PERMISSION_DENIED] 操作被权限拒绝: 当前 agent shell 不允许启动新的 jcc 会话…；💡 确认需要启动新会话时，设置 JCC_ALLOW_NESTED_LAUNCH=1 后重试`，exit 126，无 `[CLI-AUTH]`/`layer:` 字样 |
+| 退出码帮助补全 | `jcc -h exit` | ✅ | 修复前 10 行 → 修复后 17 行，`5/13/1240/1241/1242/1243/1244` 全部在列，exit 0；`ExitCodeHelpCoverageTests` 1 passed |
 
 ## 5. 未验证路径与残余风险
 

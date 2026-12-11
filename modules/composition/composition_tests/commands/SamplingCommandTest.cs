@@ -131,6 +131,7 @@ public sealed class SamplingCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("无效最大 Token 数");
         provider.Object.MaxTokens.Should().Be(256, "无效最大 Token 不应覆盖原值");
+        provider.Object.Temperature.Should().BeNull("任一段非法时不应部分写入温度");
     }
 
     [Fact]

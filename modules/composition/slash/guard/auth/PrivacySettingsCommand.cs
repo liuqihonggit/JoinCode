@@ -29,11 +29,11 @@ public sealed class PrivacySettingsCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  分析:     {(analytics == "on" ? "已启用" : "未启用")}");
             TerminalHelper.WriteLine($"  崩溃报告: {(crashReports == "on" ? "已启用" : "未启用")}");
         } else if (args.StartsWith("telemetry")) {
-            await SetPrivacySettingAsync(configService, "privacy.telemetry", args["telemetry".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
+            await SetPrivacySettingAsync(configService, "privacy.telemetry", "遥测", args["telemetry".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
         } else if (args.StartsWith("analytics")) {
-            await SetPrivacySettingAsync(configService, "privacy.analytics", args["analytics".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
+            await SetPrivacySettingAsync(configService, "privacy.analytics", "分析", args["analytics".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
         } else if (args.StartsWith("crash-reports")) {
-            await SetPrivacySettingAsync(configService, "privacy.crashReports", args["crash-reports".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
+            await SetPrivacySettingAsync(configService, "privacy.crashReports", "崩溃报告", args["crash-reports".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
         } else {
             TerminalHelper.WriteLine($"未知设置: {args}");
             TerminalHelper.WriteLine("支持: telemetry, analytics, crash-reports");
@@ -48,17 +48,21 @@ public sealed class PrivacySettingsCommand : ChatCommandBase {
         return value ?? defaultValue;
     }
 
-    private static async Task SetPrivacySettingAsync(IConfigurationService? configService, string key, string subArgs, CancellationToken ct) {
-        if (subArgs is "on") {
-            if (configService is not null)
-                await configService.SetAsync(key, "on", ct).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"{key}: 已启用");
-        } else if (subArgs is "off") {
-            if (configService is not null)
-                await configService.SetAsync(key, "off", ct).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"{key}: 已禁用");
-        } else {
+    private static async Task SetPrivacySettingAsync(IConfigurationService? configService, string key, string label, string subArgs, CancellationToken ct) {
+        if (subArgs is not ("on" or "off")) {
             TerminalHelper.WriteLine($"用法: /privacy-settings {key.Split('.')[1]} on|off");
+            return;
         }
+
+        var saved = true;
+        if (configService is not null)
+            saved = await configService.SetAsync(key, subArgs, ct).ConfigureAwait(false);
+
+        if (!saved) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}隐私设置保存失败: {label}{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        TerminalHelper.WriteLine($"{label}: {(subArgs == "on" ? "已启用" : "已禁用")}");
     }
 }

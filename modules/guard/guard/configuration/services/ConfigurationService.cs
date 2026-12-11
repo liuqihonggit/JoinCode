@@ -187,8 +187,12 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
     public async Task<bool> RemoveAsync(string key, SettingSource source, CancellationToken cancellationToken = default) {
         await EnsureMigratedAsync().ConfigureAwait(false);
 
+        // 条目是否存在必须以落盘为准：缓存只装本进程读过的键，直接查缓存会把未加载的键当成不存在
+        var existingValue = await GetAsync(key, source, cancellationToken).ConfigureAwait(false);
+        if (existingValue is null) return false;
+
         var cacheKey = CacheKey(key, source);
-        var oldValue = _configurations.TryGetValue(cacheKey, out var existing) ? existing : null;
+        var oldValue = _configurations.TryGetValue(cacheKey, out var existing) ? existing : existingValue;
 
         while (true) {
             var current = _configurations;
@@ -213,6 +217,8 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
             }
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "从 {Source} 删除设置失败: {Key}", source.ToValue(), key);
+            // 与 SetAsync 同一诚实口径：没写进磁盘就不能回报成功
+            return false;
         }
 
         // 触发变更通知

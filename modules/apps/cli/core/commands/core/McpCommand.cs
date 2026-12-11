@@ -11,6 +11,9 @@ public sealed class McpCliCommand {
         string toolName, string? args, string[]? kvArgs, Dictionary<string, string>? flagArgs,
         string? argsFile, bool argsStdin, bool json,
         string? vendor = null, string? model = null, CancellationToken ct = default) {
+        if (!string.IsNullOrEmpty(argsFile) && !System.IO.File.Exists(argsFile))
+            return OutputError($"参数文件不存在: {argsFile}。正确写法: jcc mcp_call <工具> --args-file <存在的 JSON 文件>", json);
+
         var argDict = await ParseArgsAsync(args, kvArgs, flagArgs, argsFile, argsStdin).ConfigureAwait(false);
         if (argDict is null)
             return OutputError("参数解析失败", json);

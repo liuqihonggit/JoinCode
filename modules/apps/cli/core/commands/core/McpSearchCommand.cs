@@ -16,7 +16,7 @@ internal static class McpSearchCommand {
         var query = FlatSubCommandRouter.GetPositional(args, 0);
         if (string.IsNullOrEmpty(query))
             return FlatSubCommandRouter.WriteUsageError(args,
-                "用法: jcc mcp_search <query> [--json]；示例: jcc mcp_search git；列出全部工具: jcc mcp_list");
+                "用法: jcc mcp_search <query> [--format text]（默认输出 JSON）；示例: jcc mcp_search git；列出全部工具: jcc mcp_list");
         var json = FlatSubCommandRouter.ShouldOutputJson(args);
         return await McpCliCommand.ExecuteSearchAsync(query, json, ct).ConfigureAwait(false);
     }

@@ -279,7 +279,7 @@ internal static class SlashSchemaExecutor {
             return Task.FromResult<int?>(FlatSubCommandRouter.WriteUsageError(args, unknownError));
         var cmdName = FlatSubCommandRouter.GetPositional(args, 0);
         if (string.IsNullOrEmpty(cmdName))
-            return Task.FromResult<int?>(FlatSubCommandRouter.WriteUsageError(args, "用法: jcc slash_schema <cmd> [--json]"));
+            return Task.FromResult<int?>(FlatSubCommandRouter.WriteUsageError(args, "用法: jcc slash_schema <cmd> [--format text]（默认输出 JSON）"));
 
         cmdName = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(cmdName);
         var json = FlatSubCommandRouter.ShouldOutputJson(args);

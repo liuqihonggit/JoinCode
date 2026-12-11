@@ -28,6 +28,7 @@
 | 10 | `jcc -h env （未知分类）`、`jcc -h scenario （未知名）` 应与 `-h bogus` 同口径 | 打印「未知分类/未知情景模式」但 exit 0，脚本以为帮助查到了 | P3 | 已修：未知子页返回 false → exit 3；合法子页仍 0 |
 | 11 | `jcc prompt --section`（拼错段落名）应给近邻 | 只打印「未找到」+ 49 个段落全量清单，用户要自己肉眼找 | P3 | 已修：先给 `是否想用: tools, tone?` 再列全量 |
 | 12 | `jcc -h options` 各列应对齐 | 带值选项的描述比不带值的多缩进一列（「值」全角占两列，`PadRight` 按字符数补），整页参差 | P3 | 已修：生成器按显示宽度补齐（CJK 计两列） |
+| 13 | JSON 默认命令的用法文案应说明怎么要文本 | `mcp_search`/`mcp_schema`/`slash_schema` 缺参提示写 `[--json]`，但默认就是 JSON；用户想读文本不知道要加 `--format text` | P3 | 已修：三处用法改为 `[--format text]（默认输出 JSON）` |
 
 ## 3. 修复映射
 
@@ -45,6 +46,7 @@
 | 10 | `ApplicationBuilder.ShowEnvironmentVariables` / `ShowScenarioDetail` 返回 bool | 帮助子页沿用主题层的 bool 协议（false → exit 3），与 `-h bogus` 一致；同时删掉 `ShowVersion` 上方重复的 `<summary>` |
 | 11 | `PromptPrintCommand` 未知段落分支 | 复用 `LlmJsonHelper.SuggestToolNames`（与斜杠/工具建议同一套阈值），不新增第二套相似度实现 |
 | 12 | `CliOptionGenerator` 短帮助/分类帮助 | 生成期就补好空格，运行期零成本；宽字符判定用常用区段近似，不做完整 Unicode East Asian Width 依赖 |
+| 13 | `McpSearchCommand` / `McpSchemaCommand` / `SlashCommandExecutors` 用法串 | 命令本身已支持 `--format text`，只改提示，不动行为 |
 
 ## 4. 四列验收表
 
@@ -62,6 +64,7 @@
 | 帮助子页未知值非零退出 | `jcc -h env （分类）` / `jcc -h scenario （名称）` | ✅ | `-h env 不存在的分类` → `未知分类: 不存在的分类` + 可用分类，exit 3；`-h env 认证` → 列出 `JCC_ENABLE_OAUTH`，exit 0；`-h scenario nope` → `未知情景模式: nope`，exit 3；`-h scenario desktop`、`-h scenario`、`-h env`、`-h exit` 均 exit 0 |
 | prompt 段落拼写建议 | `jcc prompt --section`（拼错） | ✅ | `--section tols` → `是否想用: tools, tone?` + 现有段落清单，exit 1；`--section bogus` → 无建议、仅清单；`--section TOOLS` 仍正常打印全文，exit 0 |
 | 选项帮助列对齐 | `jcc -h options` | ✅ | 重建后 `-r, --resume <值>` 与 `--pipe <值>`、`-c, --continue` 描述列一致（4+40 显示列），全页不再参差 |
+| JSON 默认命令用法文案 | `jcc mcp_search` / `mcp_schema` / `slash_schema` 缺参 | ✅ | 三者均输出 `用法: … [--format text]（默认输出 JSON）`，exit 1；`mcp_search git --format text` 输出 `搜索 'git'：匹配 14 个…` 文本；`mcp_list --format text` 输出 `agent (15): …` |
 
 ## 5. 未验证路径与残余风险
 

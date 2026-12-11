@@ -668,7 +668,7 @@ public class SettingsLoaderTests : IDisposable {
 
         var act = () => SettingsLoader.LoadFlagSettingsAsync(_fs, missing);
 
-        await act.Should().ThrowAsync<ConfigurationException>().WithMessage("*not found*");
+        await act.Should().ThrowAsync<ConfigurationException>().WithMessage("*未找到*");
     }
 
     [Fact]
@@ -685,7 +685,7 @@ public class SettingsLoaderTests : IDisposable {
         var act = () => SettingsLoader.LoadAllSourcesAsync(
             _fs, projectDir: _tempDir, flagSettingsSource: missing);
 
-        await act.Should().ThrowAsync<ConfigurationException>().WithMessage("*not found*");
+        await act.Should().ThrowAsync<ConfigurationException>().WithMessage("*未找到*");
     }
 
     #endregion

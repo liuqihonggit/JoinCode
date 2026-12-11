@@ -67,6 +67,20 @@
 - [x] P6.6 复会语义定稿并写进 DSG061 §6.7：冻结不踢出、不自动重试、钱/座位/模型三动作正交、水位线不当已读游标、复会不插队。
 - [x] P6.7 单测 +3（顺序保序、小额金额格式、复会清离线+清错误）；相关集 56/56 通过。
 
+### P7 TUI 入口（`/room`）— 修正「只有 AI 能用」的定位错误
+
+P6 的验收方式全错在定位上：全程用 `jcc mcp_call meeting_apply …` 这类**给 AI 用的工具调用**在验证，而真实用户是打开 TUI 敲 `/` 命令。用户一句「你这个是面向 AI 的启动参数测试方式」直接点破——功能当时对人是不可达的（`/room` 根本不存在，`slash-commands.md` 里没有聊天室任何入口）。
+
+- [x] P7.1 新增 `/room` 斜杠命令（`ChatCommandName.Room`，别名 `chatroom`/`cr`，`Category=Agent`），12 个子命令：`init` / `new` / `ls` / `in` / `out` / `say` / `log` / `who` / `topup` / `rejoin` / `model` / `help`
+- [x] P7.2 会话状态：`~/.jcc/teams/current-room` 记住「当前房间」，进过一次之后 `/room` 就是「推进一回合」，不用每次重复团队 ID；房间被删时自动清指针
+- [x] P7.3 **装配逻辑下沉**：`TeamToolHandlers.meeting_apply` 里那套建团队/挂模型/设模式/设预算抽成 `MeetingAssembler`（`Core.Agents.Meeting`），工具层与命令层共用一份；`MeetingControl`（充值/复会/换模型）同理。不让命令层再抄一遍
+- [x] P7.4 `/room init` 生成 `.jcc/meeting.json` 模板（已存在则拒绝覆盖，避免冲掉用户配置）
+- [x] P7.5 文案转向用户：额度不足的处置从 `team_rejoin_member(add_quota_usd)` 改为 `/room rejoin <成员> 2`
+- [x] P7.6 金额格式二次修正：`5 - 0.0023 = 4.9977` 在两位小数下显示 `5.00`（像没花钱）。改为「最多 4 位、至少 2 位、去尾零」
+- [x] P7.7 真机 TUI 验收（不是 `mcp_call`）：终端开 `jcc` → `/room` → bob 沉默计费 0.0024 → `/room who` 显示两人额度与花费 → `/room model alice deepseek-chat --quota 2` 参数解析正确
+- [x] P7.8 单测 +14（命令层 6：help 无服务可达 / 模板幂等 / 未知子命令 / 参数不足用法 / 无房间引导；装配器 8：开关预检不建团队 / 同名冲突不重建 / 缺成员 / 模式别名）
+- [x] P7.9 手册重写为 TUI 优先（[manual-chat-room.md](../../manual-chat-room.md)），MCP 工具降为附录对照表
+
 ## 四列验收表
 
 | 功能点 | 基建实现 | 消费点 | 已实现 | 已验收（真机） |
@@ -163,3 +177,4 @@
 <!-- 🤖 Auto Decision: P5 真实发言链路做成「MeetingTurnRunner 编排器 + Prompt/Parser 两个纯函数零件」，执行器只调 ITeamManager 既有方法、不进 TeamManager；原因: ADR 0204 红线要求通讯层不感知额度与模型，若把真实请求塞进 AdvanceRoundInternal 会让通讯层同时背通信与计费两职责，且无法确定性单测；替代方案: 在 TeamManager.AdvanceRound 内直接发请求（否决，破坏分层且 Actor 邮箱会被网络等待阻塞）/ 让外部 agent 自己调 LLM 再把文本塞进 team_speech_choice（否决，那就没验到 ModelRef 驱动请求，A2/A3 永远悬空）；在途互斥改用 ConcurrentDictionary CAS 令牌而非 SemaphoreSlim（JCC4008 禁显式锁）；usage 从 metadata["Usage"] 读并兼容 prompt_tokens/input_tokens 两种命名（第一版读 ApiMessage.TokenUsage 导致真机记账 0.0000，属真机发现的缺陷已修）；不守格式降级为整段发言而非报错（真机 plain 模式验证，丢格式比丢内容轻）；验证: 单测 22/22，真机 6 类路径（发言计费 0.0021 USD / 沉默 / 让贤 / 不守格式 / 端点不通连续 3 次掉线 / 成员额度不足立即掉线），mock 端点落盘坐实两成员分别打到 8001/8002 且模型名各自正确。 -->
 <!-- 🤖 Auto Decision: P4.2 原标注「YAML 写 meeting-runtime 会启动失败」经实测证伪，改判为「不做」而非「阻塞待办」；原因: 用 JCC_PROFILE_DIR 指向含该 consumer 的 profile 后 CLI 正常启动，真实后果只是 --dump-nodes --verify 报 declaredWithoutFactory（死声明、isConsistent=false）；把 5 个零 IO 纯静态零件声明成可替换节点，要在没有任何第二实现前先抽象 5 个接口，造出「换一行 YAML 换实现」的假选择，违背 ADR 0194「零件化只覆盖真有替换价值处」；替代方案: 造 5 个 ICapabilityNode 薄壳把 verification 刷绿（否决，为指标造死声明）/ 真接消费点让工具从 registry 取 meeting-runtime（否决，单一实现下只是把 new 换成查表，抽象成本换不来能力）；会议的可替换性由 meeting.json 承担且已真机验证；验证: team_list 在外部 profile 下正常返回 60 团队，--dump-nodes 输出 verification 明细。 -->
 <!-- 🤖 Auto Decision: P6 额度耗尽定为「冻结不踢出」，恢复拆成三个正交动作（team_top_up 加钱 / team_rejoin_member 回座 / team_set_member_model 换模型），且不做自动重试；原因: 成员身份、历史、账本是长期资产，踢出等于为了「暂时没钱」销毁上下文；而钱、座位、模型混在一个命令里会让「我只想修端点」误触发扣费或「我只想加钱」误让人回座；不自动重试是因为端点故障叠加额度回滚会形成无界重试，且用户无法表达「先别说话」；替代方案: 额度恢复自动复会（否决，同上）/ 复用 team_add_member 把冻结者重新加入（否决，会重建成员、丢 JoinedAt 与历史归属）/ 用改 meeting.json 重装配恢复（否决，会议已装配后改文件无效，正是 dogfood 撞到的死路）；历史续接不改任何存储：房间消息全留、复会按离线时间点报遗漏条数、下一轮上下文现算最近 10 条，水位线明确不当已读游标（邮箱 IsRead 才是未读）；同名装配改「四选一处置」而非静默复用/重建（原因: 一个改历史、一个丢历史，都不能替用户决定）；金额显示抽 MeetingBudget.FormatUsd 统一小额 4 位小数（原因: 真机上 0.0023 USD 全显示 0.00，用户以为没扣钱）；验证: 单测 +3 全过（顺序保序/小额格式/复会清离线清错误），真机顺序 alice→bob→carol、0.001→2.00 复会、改模型后 mock 收到 qwen-max-2026、同名冲突四选一文案。 -->
+<!-- 🤖 Auto Decision: P7 把「装配/充值/复会/换模型」从 MCP 工具层下沉成 MeetingAssembler / MeetingControl 两个服务层零件，工具层与 /room 命令层共用；原因: 原先这些逻辑只活在 TeamToolHandlers 里，TUI 用户完全不可达（用户实测时点破「这是面向 AI 的启动参数测试方式」），而让命令层再抄一份必然与工具层漂移；替代方案: (a) 让命令层直接调 MCP 工具（否决，命令层拿不到工具返回值语义，报错只能整串文本）/ (b) 命令层复制一份装配逻辑（否决，两份实现注定不一致）/ (c) 只做文档说「用 mcp_call」（否决，那就是用户批评的原罪）；会话状态存 ~/.jcc/teams/current-room 而非进程静态（原因: slash_call 与 TUI 是不同进程，纯静态会丢「当前房间」）；help/init/out 三个子命令刻意放在团队服务检查之前（原因: 容器没起来时用户至少还能看用法和生成模板）；参数解析加 ExpandArgs 兼容「整串塞进一个字段」的宿主（原因: slash_call 会把 `alice qwen-max --quota 1` 当一个参数，按位置取会误报参数不足）；验证: 真 TUI 界面敲 /room、/room who、/room model --quota 2 全部生效，命令层单测 6/6、装配器单测 8/8。 -->

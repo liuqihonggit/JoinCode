@@ -233,15 +233,25 @@ scope the toolset, `--dry-run` shows operations without executing, `--force` ski
 
 ### Multi-Model Chat Room (fair round-robin)
 
+Open the TUI and type `/room` — that is the whole entry point:
+
+```
+/room init          # generate .jcc/meeting.json template
+/room new           # bootstrap the meeting and enter it
+/room               # advance one turn (asks whoever is up next)
+/room who           # members, quotas, spend, pool
+```
+
 - **One room, many models** — every member carries its own `model` / `endpoint` /
   `api_key_env`, so reverse proxies and different ports (`:8001`, `:8002`) work side by side.
 - **Fair round-robin** — each member gets exactly one chance per round; **silence is
   first-class** (`SPEAK:` / `PASS` / `YIELD:`). The waterline only decides whether speaking
   is worth it, never who is next.
 - **Double-layer budget ledger** — per-member quota + meeting pool (default 200 USD), settled
-  by real token usage. Exhausted or failing members are **frozen, not kicked**, and rejoin
-  with `team_rejoin_member`.
-- **Config-driven** — one `meeting.json` → `meeting_apply` → `team_run_turn`.
+  by real token usage. Exhausted or failing members are **frozen, not kicked**; `/room rejoin`
+  brings them back with history intact.
+- **Config-driven** — one `meeting.json`; the same engine is reachable from slash commands
+  (human) and MCP tools (automation), sharing one implementation.
 
 > 📖 [聊天室 / 多模型会议使用手册](docs/manual-chat-room.md) — 3 分钟上手、额度与复会、故障排查
 

@@ -3,3 +3,14 @@ global using System.Text.Json;
 global using System.Diagnostics.CodeAnalysis;
 global using Core.Agents.Coordinator;
 global using YamlDotNet.RepresentationModel;
+
+// /room 命令（多模型聊天室）需要的命名空间 — DSG061 / TASK212 P7
+global using Core.Agents;
+global using Core.Agents.Meeting;
+global using JoinCode.Abstractions.Configuration.Providers;
+global using JoinCode.Abstractions.Interfaces;
+global using JoinCode.Abstractions.LLM;
+global using JoinCode.Abstractions.Models.Agent;
+global using JoinCode.Abstractions.Utils;
+global using JoinCode.Cli;
+global using System.Globalization;

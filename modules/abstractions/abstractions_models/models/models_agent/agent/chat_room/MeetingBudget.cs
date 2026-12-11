@@ -65,15 +65,23 @@ public sealed record MeetingBudget {
     public MemberOfflineRecord? OfflineOf(string memberId) => Offline.TryGetValue(memberId, out var value) ? value : null;
 
     /// <summary>
-    /// 金额显示：小额保 4 位小数，避免「一次发言 0.002 USD」在两位小数下全显示 0.00（真机反馈）。
+    /// 金额显示：最多 4 位小数、至少 2 位，去掉无意义的尾零。
+    /// <para>两次真机反馈逼出这个规则：<c>0.0023</c> 在两位小数下显示成 <c>0.00</c>（像没扣钱），
+    /// 而 <c>5 - 0.0023 = 4.9977</c> 又显示成 <c>5.00</c>（像没花钱）。固定 4 位会让 <c>150.0000</c> 太丑，
+    /// 所以按「有效位」自适应：4.9977 保留 4 位，5.00 仍是 5.00。</para>
     /// </summary>
     /// <param name="value">金额（USD）。</param>
     /// <returns>便于阅读的金额文本（不含单位）。</returns>
     public static string FormatUsd(decimal value) {
-        var abs = Math.Abs(value);
-        if (abs == 0m) return "0.00";
-        if (abs < 0.01m) return value.ToString("F4", CultureInfo.InvariantCulture);
-        return value.ToString("F2", CultureInfo.InvariantCulture);
+        if (value == 0m) return "0.00";
+
+        var text = value.ToString("F4", CultureInfo.InvariantCulture);
+        var trimmed = text.TrimEnd('0');
+        var dotIndex = trimmed.IndexOf('.', StringComparison.Ordinal);
+        if (dotIndex < 0) return text;
+
+        var decimals = trimmed.Length - dotIndex - 1;
+        return decimals >= 2 ? trimmed : trimmed.PadRight(dotIndex + 3, '0');
     }
 }
 
@@ -162,8 +170,8 @@ public static class BudgetLedger {
                 EstimatedCostUsd = estimatedCostUsd,
                 MeetingRemainingUsd = meetingRemaining,
                 MemberRemainingUsd = memberRemaining,
-                Reason = $"成员 {memberId} 的额度不足：本次需 {estimatedCostUsd:F4} USD，剩余 {available:F4} USD。" +
-                         $"处置: 用 team_rejoin_member（add_quota_usd 充值并复会）给它加额度，或用 team_top_up（member_id={memberId}）充值后再复会。",
+                Reason = $"成员 {memberId} 的额度不足：本次需 {estimatedCostUsd:F4} USD，可用 {available:F4} USD。" +
+                         $"处置: /room rejoin {memberId} 2（充值并回座），或 /room topup 5 {memberId}（只加钱，再 /room rejoin {memberId}）。",
             };
         }
 
@@ -174,7 +182,7 @@ public static class BudgetLedger {
                 MeetingRemainingUsd = meetingRemaining,
                 MemberRemainingUsd = memberRemaining,
                 Reason = $"会议总池额度不足：本次需 {estimatedCostUsd:F4} USD，剩余 {meetingRemaining:F4} USD。" +
-                         "处置: 用 team_top_up（不传 member_id）给会议总池充值，再让冻结成员复会。",
+                         "处置: /room topup 5 给会议总池充值，再 /room rejoin <成员> 让冻结成员回座。",
             };
         }
 

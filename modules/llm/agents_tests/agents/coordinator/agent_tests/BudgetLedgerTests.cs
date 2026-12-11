@@ -129,8 +129,13 @@ public sealed class BudgetLedgerTests {
     [InlineData(0.5, "0.50")]
     [InlineData(5, "5.00")]
     [InlineData(0, "0.00")]
+    // 第二次真机反馈：5 - 0.0023 = 4.9977 在两位小数下显示 5.00，用户以为没花钱。
+    [InlineData(4.9977, "4.9977")]
+    [InlineData(4.986, "4.986")]
+    [InlineData(150.25, "150.25")]
+    [InlineData(200, "200.00")]
     public void FormatUsd_KeepsMicroCostsVisible(decimal value, string expected) {
-        // 真机反馈：一次发言 0.002 USD 在两位小数下显示 0.00，用户以为没扣钱。
+        // 规则：最多 4 位、至少 2 位小数，去掉无意义尾零 — 小额不被抹平，大额不变成 150.0000。
         MeetingBudget.FormatUsd(value).Should().Be(expected);
     }
 

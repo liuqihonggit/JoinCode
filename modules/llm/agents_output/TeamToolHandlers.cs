@@ -518,61 +518,18 @@ public class TeamToolHandlers {
         [McpToolParameter("Member agent ID (optional; omit to top up the meeting pool)", Required = false)] string? member_id = null,
         CancellationToken cancellationToken = default) {
         if (!decimal.TryParse(amount_usd, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) || amount <= 0m) {
-            var diag = BuildValidationDiagnostic("team_top_up", $"充值金额非法: {amount_usd}（应为正数，如 5 或 0.5）");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+            var invalidDiag = BuildValidationDiagnostic("team_top_up", $"充值金额非法: {amount_usd}（应为正数，如 5 或 0.5）");
+            return ToolResultBuilder.Error().WithText(invalidDiag.FormattedMessage).WithDiagnostic(invalidDiag).Build();
         }
 
-        var team = await _teamManager.GetTeamAsync(team_id, cancellationToken).ConfigureAwait(false);
-        if (team is null) {
-            var diag = BuildOperationFailedDiagnostic("team_top_up", $"团队 {team_id} 不存在（team_list 可查）");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        var budget = await _teamManager.GetBudgetAsync(team_id, cancellationToken).ConfigureAwait(false);
-
-        if (string.IsNullOrWhiteSpace(member_id)) {
-            var newTotal = budget.TotalUsd + amount;
-            var updated = await _teamManager.UpdateBudgetAsync(
-                team_id, budget with { TotalUsd = newTotal }, null, cancellationToken).ConfigureAwait(false);
-            if (!updated.Success) {
-                var diag = BuildOperationFailedDiagnostic("team_top_up", updated.ErrorMessage ?? "总池充值失败");
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-            var text = $"会议总池已充值 +{MeetingBudget.FormatUsd(amount)} USD\n" +
-                       $"总池: {MeetingBudget.FormatUsd(budget.TotalUsd)} → {MeetingBudget.FormatUsd(newTotal)} USD · " +
-                       $"剩余 {MeetingBudget.FormatUsd(newTotal - budget.SpentUsd - budget.ReservedTotal)} USD\n" +
-                       "注意: 充值不改变在线状态。若成员仍处于冻结，请再调 team_rejoin_member 让它回到座位。";
-            return ToolResultBuilder.Success().WithText(text).Build();
-        }
-
-        var member = team.MemberDetails.FirstOrDefault(m => string.Equals(m.AgentId, member_id, StringComparison.Ordinal));
-        if (member?.Model is not { } modelRef) {
-            var diag = BuildOperationFailedDiagnostic("team_top_up", $"成员 {member_id} 不存在或未挂模型（meeting_apply 装配才带模型）");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-        if (modelRef.QuotaUsd is not { } quota) {
-            var diag = BuildOperationFailedDiagnostic("team_top_up",
-                $"成员 {member_id} 未设成员级额度（只受总池约束），无法单独充值。处置: 不传 member_id 给会议总池充值，或改 meeting.json 设 quota_usd 后重新装配。");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        var newQuota = quota + amount;
-        var modelResult = await _teamManager
-            .SetMemberModelAsync(team_id, member_id, modelRef with { QuotaUsd = newQuota }, cancellationToken)
+        var outcome = await MeetingControl
+            .TopUpAsync(_teamManager, team_id, amount, member_id, cancellationToken)
             .ConfigureAwait(false);
-        if (!modelResult.Success) {
-            var diag = BuildOperationFailedDiagnostic("team_top_up", modelResult.ErrorMessage ?? "成员额度充值失败");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        if (outcome.Success) {
+            return ToolResultBuilder.Success().WithText(string.Join("\n", outcome.Lines)).Build();
         }
-
-        var spent = budget.SpentOf(member_id);
-        var text2 = $"成员 {member_id} 额度已充值 +{MeetingBudget.FormatUsd(amount)} USD\n" +
-                    $"成员额度: {MeetingBudget.FormatUsd(quota)} → {MeetingBudget.FormatUsd(newQuota)} USD · " +
-                    $"已花 {MeetingBudget.FormatUsd(spent)} · 可用 {MeetingBudget.FormatUsd(Math.Max(0m, newQuota - spent))} USD\n" +
-                    (member.IsActive
-                        ? "该成员在线，下一回合轮盘照常点名。"
-                        : "该成员当前冻结，请再调 team_rejoin_member 让它重新入座（充值不会自动复会）。");
-        return ToolResultBuilder.Success().WithText(text2).Build();
+        var diag = BuildOperationFailedDiagnostic("team_top_up", JoinFailure(outcome));
+        return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
     }
 
     /// <summary>
@@ -585,19 +542,6 @@ public class TeamToolHandlers {
         [McpToolParameter("Member agent ID")] string member_id,
         [McpToolParameter("Quota to add in USD before rejoining (optional, e.g. 5)", Required = false)] string? add_quota_usd = null,
         CancellationToken cancellationToken = default) {
-        var team = await _teamManager.GetTeamAsync(team_id, cancellationToken).ConfigureAwait(false);
-        if (team is null) {
-            var diag = BuildOperationFailedDiagnostic("team_rejoin_member", $"团队 {team_id} 不存在（team_list 可查）");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        var member = team.MemberDetails.FirstOrDefault(m => string.Equals(m.AgentId, member_id, StringComparison.Ordinal));
-        if (member is null) {
-            var diag = BuildOperationFailedDiagnostic("team_rejoin_member",
-                $"代理 {member_id} 不是团队 {team_id} 的成员。请核对成员 id（team_get 可查成员表）。");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
         var addQuota = 0m;
         if (!string.IsNullOrWhiteSpace(add_quota_usd)
             && (!decimal.TryParse(add_quota_usd, NumberStyles.Number, CultureInfo.InvariantCulture, out addQuota) || addQuota < 0m)) {
@@ -605,63 +549,14 @@ public class TeamToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var quotaLine = string.Empty;
-        if (addQuota > 0m) {
-            if (member.Model is not { } modelRef) {
-                var diag = BuildOperationFailedDiagnostic("team_rejoin_member",
-                    $"成员 {member_id} 未挂模型，无法加额度。请用 meeting_apply 或 team_add_member 挂上模型后重试。");
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-            var oldQuota = modelRef.QuotaUsd;
-            var newQuota = (oldQuota ?? 0m) + addQuota;
-            var modelResult = await _teamManager
-                .SetMemberModelAsync(team_id, member_id, modelRef with { QuotaUsd = newQuota }, cancellationToken)
-                .ConfigureAwait(false);
-            if (!modelResult.Success) {
-                var diag = BuildOperationFailedDiagnostic("team_rejoin_member", modelResult.ErrorMessage ?? "加额度失败");
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-            quotaLine = oldQuota is { } before
-                ? $"成员额度: {MeetingBudget.FormatUsd(before)} → {MeetingBudget.FormatUsd(newQuota)} USD\n"
-                : $"成员额度: 未单设 → {MeetingBudget.FormatUsd(newQuota)} USD（本次起该成员受成员级额度约束）\n";
+        var outcome = await MeetingControl
+            .RejoinAsync(_teamManager, team_id, member_id, addQuota, cancellationToken)
+            .ConfigureAwait(false);
+        if (outcome.Success) {
+            return ToolResultBuilder.Success().WithText(string.Join("\n", outcome.Lines)).Build();
         }
-
-        var budget = await _teamManager.GetBudgetAsync(team_id, cancellationToken).ConfigureAwait(false);
-        var offlineRecord = budget.OfflineOf(member_id);
-        var restored = BudgetLedger.MarkOnline(budget, member_id);
-        var budgetResult = await _teamManager.UpdateBudgetAsync(team_id, restored, null, cancellationToken).ConfigureAwait(false);
-        if (!budgetResult.Success) {
-            var diag = BuildOperationFailedDiagnostic("team_rejoin_member", budgetResult.ErrorMessage ?? "清除离线条目失败");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        var activeResult = await _teamManager.SetMemberActiveAsync(team_id, member_id, true, cancellationToken).ConfigureAwait(false);
-        if (!activeResult.Success) {
-            var diag = BuildOperationFailedDiagnostic("team_rejoin_member", activeResult.ErrorMessage ?? "重新激活成员失败");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        // 离线期间错过了什么：按离线时间点之后的房间消息计数（水位线不承担「已读游标」职责）。
-        var missed = 0;
-        if (offlineRecord is { } record) {
-            var messages = await _teamManager.GetTeamMessagesAsync(team_id, 200, cancellationToken).ConfigureAwait(false);
-            missed = messages.Count(m => m.Timestamp > record.AtUtc);
-        }
-
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine($"成员 {member_id} 已复会（重新入座）");
-        sb.AppendLine(quotaLine.TrimEnd('\n'));
-        if (offlineRecord is { } r0) {
-            sb.AppendLine($"冻结原因: {r0.Status} · {r0.Reason}");
-            sb.AppendLine($"离线期间新消息: {missed} 条（自 {r0.AtUtc.ToLocalTime():MM-dd HH:mm}）");
-        } else if (member.IsActive) {
-            sb.AppendLine("该成员本就在线；连续错误计数已清零。");
-        } else {
-            sb.AppendLine("此前无冻结记录（可能被手动停权），已重新激活。");
-        }
-        sb.AppendLine($"下线期间的上下文不会丢：轮盘下一轮会把最近 {MeetingTurnRunner.ContextMessageLimit} 条消息带进提示词。");
-        sb.AppendLine("下一步: team_run_turn 继续开会。注意轮盘不插队——复会只是回到队列，具体这一回合轮到谁由当前游标决定。");
-        return ToolResultBuilder.Success().WithText(sb.ToString().TrimEnd()).Build();
+        var failDiag = BuildOperationFailedDiagnostic("team_rejoin_member", JoinFailure(outcome));
+        return ToolResultBuilder.Error().WithText(failDiag.FormattedMessage).WithDiagnostic(failDiag).Build();
     }
 
     /// <summary>
@@ -716,36 +611,37 @@ public class TeamToolHandlers {
         }
 
         var nextQuota = current?.QuotaUsd;
+        var patchQuota = false;
         if (!string.IsNullOrWhiteSpace(quota_usd)) {
             if (!decimal.TryParse(quota_usd, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) || parsed < 0m) {
                 var diag = BuildValidationDiagnostic("team_set_member_model", $"quota_usd 非法: {quota_usd}（应为非负数字）");
                 return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
             }
             nextQuota = parsed;
+            patchQuota = true;
         }
 
-        var nextRef = new ModelRef {
-            Provider = nextProvider,
-            ModelId = nextModelId,
-            Endpoint = string.IsNullOrWhiteSpace(endpoint) ? current?.Endpoint : endpoint.Trim(),
-            ApiKeyEnv = api_key_env is null ? (current?.ApiKeyEnv ?? string.Empty) : api_key_env.Trim(),
-            QuotaUsd = nextQuota,
-        };
-        var result = await _teamManager.SetMemberModelAsync(team_id, member_id, nextRef, cancellationToken).ConfigureAwait(false);
-        if (!result.Success) {
-            var diag = BuildOperationFailedDiagnostic("team_set_member_model", result.ErrorMessage ?? "更新成员模型失败");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
+        var outcome = await MeetingControl.SetModelAsync(
+            _teamManager,
+            team_id,
+            member_id,
+            new MemberModelPatch {
+                ModelId = model,
+                Provider = provider,
+                Endpoint = endpoint,
+                ApiKeyEnv = api_key_env,
+                PatchApiKeyEnv = api_key_env is not null,
+                QuotaUsd = nextQuota,
+                PatchQuota = patchQuota,
+            },
+            _isProtocolEnabled,
+            cancellationToken).ConfigureAwait(false);
 
-        var lines = new List<string> {
-            $"成员 {member_id} 的模型画像已更新",
-            $"  provider: {nextRef.Provider} · model: {nextRef.ModelId}",
-            $"  endpoint: {(string.IsNullOrWhiteSpace(nextRef.Endpoint) ? "全局端点" : nextRef.Endpoint)}",
-            $"  密钥环境变量: {(string.IsNullOrWhiteSpace(nextRef.ApiKeyEnv) ? "未设置（免密钥反代）" : nextRef.ApiKeyEnv)}",
-            $"  成员额度: {(nextRef.QuotaUsd is { } q ? $"{MeetingBudget.FormatUsd(q)} USD" : "仅用总池")}",
-            "改动下一回合生效；该成员的在线状态与历史记录不受影响。",
-        };
-        return ToolResultBuilder.Success().WithText(string.Join("\n", lines)).Build();
+        if (outcome.Success) {
+            return ToolResultBuilder.Success().WithText(string.Join("\n", outcome.Lines)).Build();
+        }
+        var failDiag = BuildOperationFailedDiagnostic("team_set_member_model", JoinFailure(outcome));
+        return ToolResultBuilder.Error().WithText(failDiag.FormattedMessage).WithDiagnostic(failDiag).Build();
     }
 
     private static bool TryParsePresenceStatus(string? raw, out PresenceStatus status) {        switch (raw?.Trim().ToLowerInvariant()) {
@@ -791,100 +687,21 @@ public class TeamToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var memberIds = config.Members
-            .Select(m => m.Id?.Trim())
-            .OfType<string>()
-            .Where(id => id.Length > 0)
-            .ToList();
+        // 装配逻辑下沉到 MeetingAssembler（命令层 /room new 与工具层共用一份，避免两套实现漂移）。
+        var assembled = await MeetingAssembler.AssembleAsync(
+            _teamManager, config, $"meeting.json: {load.Path}", cancellationToken).ConfigureAwait(false);
 
-        if (config.MeetingName is not { } meetingName || memberIds.Count == 0) {
-            var diag = BuildValidationDiagnostic("meeting_apply", "缺少会议名称或成员（校验器未拦截，属内部缺陷）");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        // 开关预检必须在建团队之前：先失败，不留半配置的孤儿团队。
-        var mode = TryParseSpeakingMode(config.SpeakingMode, out var parsedMode) ? parsedMode : SpeakingMode.FreeChat;
-        if (mode == SpeakingMode.RoundRobin && !JccFeatureFlags.TeamRoundRobinEnabled) {
-            var diag = BuildOperationFailedDiagnostic("meeting_apply", "轮盘辩论模式未启用：请设置环境变量 JCC_TEAM_ROUND_ROBIN=1，或把 speaking_mode 改为 free_chat");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        // 同名会议不能静默复用：复用会改写既有团队的历史与账本，重建又会丢历史，两条都不能替用户决定。
-        var conflict = await _teamManager.GetTeamByNameAsync(meetingName.Trim(), cancellationToken).ConfigureAwait(false);
-        if (conflict is not null) {
-            var message =
-                $"会议名 '{meetingName}' 已被团队 {conflict.TeamId} 占用（团队名唯一）。\n" +
-                "处置任选其一:\n" +
-                $"  · 只改额度/复会: 不用重装，用 team_top_up / team_rejoin_member 改团队 {conflict.TeamId}\n" +
-                $"  · 改成员模型或端点: 用 team_set_member_model 改团队 {conflict.TeamId}\n" +
-                "  · 要换一套成员/配置: 改 meeting.json 的 meeting_name 再装配（新团队，历史从零开始）\n" +
-                $"  · 要清空重来: 先 team_delete {{team_id:'{conflict.TeamId}'}} 再装配（历史与账本一并删除）";
+        if (!assembled.Success) {
+            var message = assembled.Hints.Count == 0
+                ? assembled.Error ?? "装配失败"
+                : $"{assembled.Error}\n处置任选其一:\n" + string.Join("\n", assembled.Hints.Select(h => $"  · {h}"));
             var diag = BuildOperationFailedDiagnostic("meeting_apply", message);
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var created = await _teamManager.CreateTeamAsync(
-            meetingName.Trim(),
-            $"meeting.json: {load.Path}",
-            memberIds,
-            cancellationToken).ConfigureAwait(false);
-        if (!created.Success || created.Data is not { } team) {
-            var errorMessage = created.ErrorMessage ?? "创建团队失败";
-            var diag = BuildOperationFailedDiagnostic("meeting_apply", errorMessage);
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        foreach (var member in config.Members) {
-            if (member.Id is not { } memberId || member.Provider is not { } provider || member.Model is not { } modelId || member.ApiKeyEnv is not { } apiKeyEnv) {
-                var diag = BuildValidationDiagnostic("meeting_apply", $"成员 {member.Id} 缺必填字段（校验器未拦截，属内部缺陷）");
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-            var modelRef = new ModelRef {
-                Provider = provider.Trim(),
-                ModelId = modelId.Trim(),
-                Endpoint = member.Endpoint?.Trim(),
-                ApiKeyEnv = apiKeyEnv.Trim(),
-                QuotaUsd = member.QuotaUsd,
-            };
-            var attached = await _teamManager.SetMemberModelAsync(team.TeamId, memberId.Trim(), modelRef, cancellationToken).ConfigureAwait(false);
-            if (!attached.Success) {
-                var diag = BuildOperationFailedDiagnostic("meeting_apply", $"成员 {memberId} 挂模型失败: {attached.ErrorMessage}");
-                return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-            }
-        }
-
-        var moderator = config.Members.FirstOrDefault(m => m.Role?.Contains("moderator", StringComparison.OrdinalIgnoreCase) == true)?.Id?.Trim()
-            ?? memberIds[0];
-        var modeResult = await _teamManager.SetSpeakingModeAsync(team.TeamId, mode, moderator, cancellationToken).ConfigureAwait(false);
-        if (!modeResult.Success) {
-            var diag = BuildOperationFailedDiagnostic("meeting_apply", modeResult.ErrorMessage ?? "设置发言模式失败");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        var budgetUsd = config.BudgetUsd ?? MeetingConfigValidator.DefaultBudgetUsd;
-        var budget = await _teamManager.GetBudgetAsync(team.TeamId, cancellationToken).ConfigureAwait(false);
-        var budgetResult = await _teamManager.UpdateBudgetAsync(
-            team.TeamId, budget with { TotalUsd = budgetUsd }, null, cancellationToken).ConfigureAwait(false);
-        if (!budgetResult.Success) {
-            var diag = BuildOperationFailedDiagnostic("meeting_apply", budgetResult.ErrorMessage ?? "设置会议预算失败");
-            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
-        }
-
-        var lines = new List<string> {
-            $"会议已装配 · {config.MeetingName}",
-            $"团队: {team.TeamId}  ← 后续 team_run_turn / team_get_messages 都用这个 ID",
-            $"模式: {(mode == SpeakingMode.RoundRobin ? "轮盘辩论 (round_robin)" : "自由聊天 (free_chat)")} · 主持人: {moderator}",
-            $"总池: {MeetingBudget.FormatUsd(budgetUsd)} USD · 成员级额度按配置各自约束",
-            $"轮转发言顺序（按此配置文件顺序）: {string.Join(" → ", memberIds)}",
-            $"水位线: {config.Waterline ?? MeetingConfigValidator.DefaultWaterline}（建议 export JCC_TEAM_WATERLINE={config.Waterline ?? MeetingConfigValidator.DefaultWaterline} 保持一致）",
-            "成员:",
+        var lines = new List<string>(assembled.Lines) {
+            "下一步: team_run_turn（跑一回合）→ team_get_messages（看记录）→ team_get_budget（看钱）",
         };
-        foreach (var member in config.Members) {
-            var quota = member.QuotaUsd is { } q ? $"{MeetingBudget.FormatUsd(q)} USD" : "仅用总池";
-            lines.Add($"  · {member.Id} — {member.Model} @ {member.Endpoint}（额度 {quota}，密钥环境变量 {member.ApiKeyEnv}）");
-        }
-        lines.Add("密钥只存环境变量名，未落明文。");
-        lines.Add("下一步: team_run_turn（跑一回合）→ team_get_messages（看记录）→ team_get_budget（看钱）");
         return ToolResultBuilder.Success().WithText(string.Join("\n", lines)).Build();
     }
 
@@ -1033,6 +850,18 @@ public class TeamToolHandlers {
             [
                 "Check the input parameters and try again"
             ]);
+    }
+
+    /// <summary>
+    /// 把领域动作失败结果拼成一段可读错误（错误原因 + 处置建议），供工具层诊断使用。
+    /// </summary>
+    /// <param name="outcome">领域动作结果。</param>
+    /// <returns>错误文本。</returns>
+    internal static string JoinFailure(MeetingActionResult outcome) {
+        if (outcome.Lines.Count == 0) {
+            return outcome.Error ?? "操作失败";
+        }
+        return $"{outcome.Error}\n处置:\n" + string.Join("\n", outcome.Lines.Select(hint => $"  · {hint}"));
     }
 
     /// <summary>

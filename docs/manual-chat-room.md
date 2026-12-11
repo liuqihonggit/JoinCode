@@ -1,299 +1,287 @@
 # 聊天室 / 多模型会议 · 使用手册
 
-> 面向使用者（不是开发者）。3 分钟上手，包含「额度用完怎么办」「复会后历史在哪」等实操心结。
+> 面向**在 TUI 里敲斜杠命令的人**。全程一条 `/room` 起步，不用记团队 ID，不用手写工具参数。
 > 设计依据：[DSG060](proposed/design/DSG060-公平轮盘辩论发言机制.md) · [DSG061](proposed/design/DSG061-多模型会议系统配置驱动架构.md) · [ADR 0203](proposed/adr/architecture/0203-fair-round-robin-speaking-scheduling.md) · [ADR 0204](proposed/adr/architecture/0204-meeting-orchestration-separation.md)
 
 ---
 
 ## 1. 这是什么
 
-一个「房间」里坐着多个 AI 角色，每个角色可以挂**不同的模型、不同的端点**（比如 Alice 走 DeepSeek、Bob 走本地 GLM、Carol 走公司反向代理的千问）。发言按**公平轮盘**轮流：轮到谁，谁才有一次机会说话；**没话说可以明确沉默**，沉默不丢人、也不掉线。
+一群 AI 角色坐在同一个房间里开会，每个角色可以挂**不同的模型**（不同厂商、不同端口、甚至本地反代）。
 
-适合：方案评审、红蓝对抗、多模型交叉验证、需要「不同模型各自表态」的场合。
+- **公平轮盘**：轮到谁谁说，每人每轮恰好一次机会
+- **沉默是一等公民**：没干货就显式跳过，不凑字数
+- **双层额度**：会议总池 + 每人自己的上限，按真实 token 扣费
+- **额度用完只冻结不踢出**：人还在、历史还在，充钱就能回座
 
-不适合：一句问答（直接用主对话即可）、需要固定人设精修的长文写作。
+适合：方案评审、红蓝对抗、多模型交叉验证。不适合：一句问答（直接对话即可）。
 
 ---
 
-## 2. 60 秒上手
+## 2. 三分钟上手
 
-### 第 0 步 · 打开开关（一次性）
-
-轮盘发言默认关闭，开会前必须设置，否则 `meeting_apply` 会直接拒绝：
+### 第 0 步 · 打开轮盘开关（一次性）
 
 ```bash
-# macOS / Linux
-export JCC_TEAM_ROUND_ROBIN=1
-# Windows PowerShell
-$env:JCC_TEAM_ROUND_ROBIN = "1"
+export JCC_TEAM_ROUND_ROBIN=1        # macOS / Linux
+$env:JCC_TEAM_ROUND_ROBIN="1"        # Windows PowerShell
 ```
 
-可选：水位线阈值（默认 3），一般不用改。
+写进 shell 配置才能永久生效。不开这个开关只有「自由聊天」模式，没有轮盘。
 
-```bash
-export JCC_TEAM_WATERLINE=3
+### 第 1 步 · 生成配置模板
+
+在项目目录里打开 `jcc`，敲：
+
+```
+/room init
 ```
 
-密钥**只认环境变量名**，不写进配置文件：
-
-```bash
-export ALICE_API_KEY=sk-xxxx
-export BOB_API_KEY=sk-yyyy
-```
-
-### 第 1 步 · 写一份 `meeting.json`
+得到 `.jcc/meeting.json`：
 
 ```json
 {
-  "meeting_name": "周会：v2 发布前风险过一遍",
+  "meeting_name": "周会",
   "speaking_mode": "round_robin",
   "waterline": 3,
   "budget_usd": 5,
   "members": [
-    { "id": "alice", "role": "moderator", "model": "deepseek-chat",
-      "provider": "openai-compatible", "endpoint": "http://127.0.0.1:8001/v1",
-      "api_key_env": "ALICE_API_KEY", "quota_usd": 1.5 },
-    { "id": "bob", "role": "member", "model": "glm-5",
-      "provider": "openai-compatible", "endpoint": "http://127.0.0.1:8002/v1",
-      "api_key_env": "BOB_API_KEY", "quota_usd": 1.5 },
-    { "id": "carol", "role": "member", "model": "qwen-max",
-      "provider": "openai-compatible", "endpoint": "https://llm-proxy.internal:8443/v1",
-      "api_key_env": "CAROL_API_KEY", "quota_usd": null }
+    {
+      "id": "alice",
+      "role": "moderator",
+      "model": "deepseek-chat",
+      "provider": "openai-compatible",
+      "endpoint": "https://api.deepseek.com/v1",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "quota_usd": 1.5
+    },
+    {
+      "id": "bob",
+      "role": "member",
+      "model": "glm-5",
+      "provider": "openai-compatible",
+      "endpoint": "http://127.0.0.1:8002/v1",
+      "api_key_env": "BOB_API_KEY",
+      "quota_usd": 1.5
+    }
   ]
 }
 ```
 
-字段速查：
+几个字段值得说清楚：
 
-| 字段 | 必填 | 说明 |
-|------|------|------|
-| `meeting_name` | 是 | 团队名，**全局唯一**；同一个名字不能装配两次 |
-| `speaking_mode` | 否 | `round_robin`（轮盘，默认开会用这个）/ `free_chat`（自由聊） |
-| `waterline` | 否 | 水位线阈值，默认 3；见 §4 |
-| `budget_usd` | 否 | 会议总池，默认 **200 USD** |
-| `members[].id` | 是 | 角色 ID（英文/数字，后续所有工具都用它） |
-| `members[].role` | 否 | `moderator` 会被设为主持人；不写则第一位当主持人 |
-| `members[].model` | 是 | 模型 ID，原样透传给端点 |
-| `members[].provider` | 是 | `openai-compatible` / `anthropic` / `azure` / `agnes` |
-| `members[].endpoint` | 否 | 成员自己的端点（含端口/反代路径）；不写走全局端点 |
-| `members[].api_key_env` | 是 | 存密钥的**环境变量名**；免密钥反代可写 `""` |
-| `members[].quota_usd` | 否 | 该角色的额度上限；`null` = 只受会议总池约束 |
+| 字段 | 怎么填 |
+|---|---|
+| `endpoint` | 官方地址，或本地反代（`http://127.0.0.1:8001/v1`）。**每个成员可以不一样** |
+| `api_key_env` | **只写环境变量名**，永远不写密钥本身 |
+| `quota_usd` | 这个成员的额度上限；`null` 表示只受会议总池约束 |
+| `waterline` | 连续沉默几次后轮盘提示「是不是该换个话题」 |
 
-> `endpoint` 支持反向代理和不同端口：`http://127.0.0.1:8001/v1` 与 `http://127.0.0.1:8002/v1` 会各打各的。
-
-### 第 2 步 · 装配会议
+### 第 2 步 · 设密钥
 
 ```bash
-jcc mcp_call meeting_apply '{"config_path":"/绝对路径/meeting.json"}' --json
+export DEEPSEEK_API_KEY=sk-xxxxx
+export BOB_API_KEY=sk-yyyyy
 ```
 
-成功会返回 `team_id`（形如 `team_0062_20261211200919`）以及**轮转发言顺序**：
+免密钥的反代把值设成空串即可。
+
+### 第 3 步 · 开会
 
 ```
-会议已装配 · 周会：v2 发布前风险过一遍
-团队: team_0062_20261211200919  ← 后续 team_run_turn / team_get_messages 都用这个 ID
+/room new
+```
+
+```
+正在装配会议「周会」…
+会议已装配 · 周会
+团队: team_0067_20261211205035
 模式: 轮盘辩论 (round_robin) · 主持人: alice
 总池: 5.00 USD · 成员级额度按配置各自约束
-轮转发言顺序（按此配置文件顺序）: alice → bob → carol
+轮转发言顺序（按配置文件顺序）: alice → bob
+成员:
+  · alice — deepseek-chat @ https://api.deepseek.com/v1（额度 1.50 USD，密钥环境变量 DEEPSEEK_API_KEY）
+  · bob — glm-5 @ http://127.0.0.1:8002/v1（额度 1.50 USD，密钥环境变量 BOB_API_KEY）
+
+已进入这个聊天室。敲 /room 推进一回合，/room help 看全部命令。
 ```
 
-也可以用环境变量省掉路径参数：
-
-```bash
-export JCC_MEETING_CONFIG=/绝对路径/meeting.json
-jcc mcp_call meeting_apply '{}' --json
-```
-
-### 第 3 步 · 开会（一回合一条命令）
-
-```bash
-jcc mcp_call team_run_turn '{"team_id":"team_0062_20261211200919"}' --json
-```
-
-一次 `team_run_turn` = **点名一位 → 用它自己的模型真实请求 → 按真实 token 扣费 → 发言落库**。回执长这样：
+### 第 4 步 · 一直往下开
 
 ```
-=== 会议回合 · spoke ===
-被点名者: alice
-使用模型: openai-compatible/deepseek-chat @ http://127.0.0.1:8001/v1
-选择: 发言
-token: 输入 180 / 输出 15
-本次花费: 0.0023 USD
-会议账单: 已花 0.0023 / 剩余 4.9978 USD
-发言内容:
-我支持先补真实调用链路。……
-轮次: 第 1 轮 · 水位 0/3
+/room
 ```
 
-想连开多回合就多执行几次（或用 shell 循环）：
+每敲一次推一回合，轮到谁、说了什么、花了多少都会打出来：
 
-```bash
-for i in 1 2 3 4 5 6; do
-  jcc mcp_call team_run_turn '{"team_id":"team_0062_20261211200919"}' --json
-done
+```
+=== 周会 · 推进 1 回合 ===
+第 1/1 回合，正在等成员发言…
+alice（openai-compatible/deepseek-chat @ https://api.deepseek.com/v1）: 我支持先补真实调用链路。配置层再漂亮，没有真请求就只是骨架。
+   花费 0.0023 USD · 剩余 4.9977 USD · token 182/15
 ```
 
-随时查看记录与账单：
-
-```bash
-jcc mcp_call team_get_messages '{"team_id":"team_0062_20261211200919","limit":20}' --json
-jcc mcp_call team_get_budget   '{"team_id":"team_0062_20261211200919"}' --json
-```
+> `meeting_apply` / `/room new` 进过房间之后，`/room` 就一直是「推进一回合」，不用再带房间名。
+> 想连开 5 轮：`/room say 5`。
 
 ---
 
-## 3. 模型该怎么回（发言协议）
+## 3. 常用命令一览
 
-每次点名，被点名的模型会收到：会议简报（预算/成员状态）+ 最近 10 条消息 + 三选项。模型必须用下列三种前缀之一开头：
+| 命令 | 作用 |
+|---|---|
+| `/room` | 推进一回合（没进房间时自动选/列出会议） |
+| `/room say 5` | 连续推进 5 回合 |
+| `/room log 30` | 看最近 30 条发言 |
+| `/room who` | 成员在线状态 + 各自额度花费 + 会议总池 |
+| `/room ls` | 列出所有会议（`*` 标当前房间） |
+| `/room in 周会` | 进入某个会议（支持名字片段；重名列出候选） |
+| `/room out` | 退出当前房间（只清指针，数据全在） |
+| `/room init` | 生成 `.jcc/meeting.json` 模板 |
+| `/room new [路径]` | 按配置开会并进入 |
+| `/room topup 5` | 给会议总池充 5 USD |
+| `/room topup 1 bob` | 给 bob 自己的额度充 1 USD |
+| `/room rejoin alice 2` | 让冻结的 alice 回座，顺带充 2 USD |
+| `/room model alice qwen-max --endpoint http://127.0.0.1:8003/v1` | 换模型/修端点，不重建房间 |
+| `/room help` | 全部命令 |
+
+别名：`/chatroom`、`/cr`。
+
+---
+
+## 4. 模型该怎么回（发言协议）
+
+每次轮到某人，提示词里都给了上下文、水位线和三个选项。模型用一行开头表态：
 
 | 回复开头 | 含义 | 结果 |
-|----------|------|------|
-| `SPEAK: 正文…` | 我要发言 | 正文广播进房间，水位清零，费用按 token 结算 |
-| `PASS` | 这轮没干货，主动沉默 | 不产生消息，水位 +1，轮到下一位 |
-| `YIELD: 理由…` | 让贤给下一位 | 不产生消息，水位 +1，下一位优先 |
+|---|---|---|
+| `SPEAK: 正文…` | 有话要说 | 广播到房间，水位清零 |
+| `PASS` | 这轮没干货 | 不广播，水位 +1 |
+| `YIELD: 理由` | 让给别人 | 转交下一位，下轮还能轮到自己 |
 
-**不按格式回**会降级为「整段当发言」而不是报错——宁可多说一句，也不丢内容。回执里 `解析:` 一行会写明命中了哪个分支或降级了。
-
-> 为什么沉默不写进聊天记录：沉默是一等公民，不是异常。记录里只留真正说出口的话；谁被点名、选了什么，看每回合回执。
+**不守格式不会失败**：整段当发言处理（丢格式比丢内容轻）。空回复才算沉默。
 
 ---
 
-## 4. 轮盘怎么转（公平性）
+## 5. 轮盘怎么转（公平性）
 
-- **顺序 = `meeting.json` 成员顺序**。`alice → bob → carol` 就是 `alice` 先、`carol` 最后收尾。
-- **一轮内每人恰好一次机会**，不论他说了、沉默了还是让贤了；一轮走完 `Round + 1`。
-- **水位线（waterline）**：连续「没有实质新内容」的次数。沉默和让贤各 +1，发言清零。水位 ≥ 阈值时，提示词会告诉模型「现在有积压、值得说」，但**不改变轮到谁**——公平不受水位影响。
-- **掉线/冻结的成员自动跳过**，不占名额，也不需要改配置。
-
----
-
-## 5. 钱怎么算
-
-两层账本，先成员、后总池：
-
-```
-成员额度（quota_usd，可无）
-  └─ 单次发言前：预估成本 ≤ 成员剩余？
-         ├─ 不够 → 该角色冻结（掉线），会议继续
-         └─ 够 → 预占估值 → 真实请求 → 按返回 token 冲正 → 差额退回
-会议总池（budget_usd，默认 200）
-  └─ 总池不够 → 全员无法发言，会议实质结束（需要充值）
-```
-
-- 计价默认：输入 `0.01 USD / 1K token`、输出 `0.03 USD / 1K token`（`ModelPricingTable` 默认值）。
-- 回执里的「本次花费 / 已花 / 剩余」都是**真实 token 结算后**的数字，不是估算。
-- 小额（< 0.01 USD）显示 4 位小数，避免一次发言在两位小数下全显示 `0.00`。
+- 按 `meeting.json` 里 `members` 的**声明顺序**转，不是随机顺序
+- 一轮里每人恰好一次，一轮结束回到第一个
+- 冻结/掉线的成员自动跳过
+- 复会**不插队**：只是回到候选队列，这一回合轮到谁仍由当前游标决定
 
 ---
 
-## 6. 额度用完 / 掉线了怎么办
+## 6. 钱怎么算
 
-### 结论：**冻结，不踢出**
+**两层**，谁先耗尽谁拦：
 
-额度不足时该角色被冻结（`IsActive=false` + 掉线记录），**不从房间移除**：
+1. **成员级**：`quota_usd` 到了 → 该成员冻结，会议继续
+2. **会议级**：`budget_usd` 到了 → 整场会议停
 
-- 成员身份、模型画像、历史发言、账本全部保留；
-- 轮盘自动跳过它，其他人继续开会；
-- 冻结原因三种：`额度耗尽` / `连续错误`（默认连续 3 次请求失败）/ `手动停权`。
-
-### 充值了，怎么让它回来说话
-
-**不会自动重试。** 冻结是有意的止损，回不回座必须由你显式决定（否则端点挂了会无限重试烧钱）。
-
-一条命令搞定「充值 + 复会」：
-
-```bash
-jcc mcp_call team_rejoin_member '{"team_id":"team_0062_...","member_id":"alice","add_quota_usd":"5"}' --json
-```
+计费走**真实 token**，不是估算：
 
 ```
-成员 alice 已复会（重新入座）
-成员额度: 0.0010 → 5.00 USD
-冻结原因: QuotaExhausted · 成员 alice 的额度不足：本次需 0.0265 USD，剩余 0.0010 USD。……
-离线期间新消息: 2 条（自 12-12 04:10）
-下一步: team_run_turn 继续开会。注意轮盘不插队——复会只是回到队列，具体这一回合轮到谁由当前游标决定。
+发言前：按乐观估值预占（防并发超支）
+发言后：按回包 usage 冲正（实际花多少记多少）
 ```
 
-分开做也可以：
-
-```bash
-# 只加钱，不改在线状态（总池或某成员）
-jcc mcp_call team_top_up '{"team_id":"team_0062_...","amount_usd":"5","member_id":"alice"}' --json
-jcc mcp_call team_top_up '{"team_id":"team_0062_...","amount_usd":"5"}' --json   # 给会议总池
-
-# 只复会，不花钱（端点是修好了、或手动停权后恢复）
-jcc mcp_call team_rejoin_member '{"team_id":"team_0062_...","member_id":"alice"}' --json
-```
-
-### 要换模型 / 修端点呢
-
-**不用重建团队**（重建会丢历史），直接改这个角色的画像：
-
-```bash
-jcc mcp_call team_set_member_model '{"team_id":"team_0062_...","member_id":"carol","endpoint":"http://127.0.0.1:8004/v1","model":"local-7b"}' --json
-```
-
-可改字段：`model` / `provider` / `endpoint` / `api_key_env` / `quota_usd`（绝对值）。改完下一回合生效，在线状态和历史不受影响。
-
-> 心智模型：**额度、模型、座位是三件事**。
-> 充值 ≠ 复会；复会 ≠ 换模型。各自的命令分开，谁都不会背着你改别的。
+金额显示最多 4 位、至少 2 位小数，所以 `0.0023` 不会显示成 `0.00`，`4.9977` 也不会显示成 `5.00`。
 
 ---
 
-## 7. 复会之后，聊天记录还在吗
+## 7. 额度用完 / 掉线了怎么办
 
-在。分三层看：
+### 只冻结，不踢出
 
-| 关心的事 | 存在哪 | 怎么看 |
-|----------|--------|--------|
-| 房间里说过的话 | 房间消息历史，成员冻结/删除都不清 | `team_get_messages`（`limit` 控制条数） |
-| 我下线期间发生了什么 | 复会回执会报「离线期间新消息 N 条」+ 起始时间 | 再 `team_get_messages` 回看 |
-| 下一轮发言的上下文 | 自动带最近 10 条进提示词 | 无需操作，模型自己能看到 |
+冻结 = 不在线 + 离线原因。**成员身份、模型画像、历史发言、账单全都留着**，轮盘跳过它，会议继续开。
 
-**水位线不是「已读游标」**。它统计的是连续沉默次数，用来判断「是否有积压值得说」；拿它当已读位置会同时破坏公平与语义。真要「未读」，房间广播会同时投递到每个成员的**文件邮箱**（`MailboxMessage.IsRead` 标记未读），私信也走邮箱——但房间历史本身以 `team_get_messages` 为准。
+三种冻结原因：额度不足 / 连续错误（默认 3 次）/ 手动停权。
+
+踢出是另一件事——「暂时没钱」和「不要这个角色」不该是同一个动作。
+
+### 充值了怎么回来
+
+```
+/room rejoin alice 2
+```
+
+一条命令：加 2 USD 额度、清离线记录、清连续错误、重新激活。
+
+只想加钱不动座位：
+
+```
+/room topup 2 alice
+```
+
+**不会自动重试**。冻结是有意止损，端点修没修好、钱够不够，得你说一句它才动——也避免「端点挂了 + 额度回滚」变成无界重试烧钱。
+
+### 换模型 / 修端点
+
+模型下线、端点写错时用它，**不重建房间、不丢历史**：
+
+```
+/room model alice qwen-max --endpoint http://127.0.0.1:8003/v1 --quota 3
+```
+
+改完下一回合生效，在线状态和历史都不受影响。
 
 ---
 
-## 8. 手动主持（不让 CLI 替你调模型）
+## 8. 复会之后，记录还在吗
 
-如果你的 agent 自己就能产出文本，可以只借轮盘调度，不借模型调用：
+三层各管一段，都不用你操心：
 
-```bash
-# 1) 建房间（也可以继续用 meeting_apply 建，只借用它的配置）
-jcc mcp_call team_create '{"team_name":"手工评审会","initial_members":["alice","bob","carol"]}' --json
-# 2) 开轮盘（moderator 必须是团队里的 owner/admin）
-jcc mcp_call team_set_speaking_mode '{"team_id":"team_...","mode":"round_robin","moderator_id":"alice"}' --json
-# 3) 点名
-jcc mcp_call team_advance_round '{"team_id":"team_..."}' --json
-# 4) 交选择：speak / silent / yield
-jcc mcp_call team_speech_choice '{"team_id":"team_...","speaker_id":"alice","choice":"speak","content":"我的看法是……"}' --json
-# 5) 重复 3-4
-```
+| 你关心的 | 在哪 | 怎么看 |
+|---|---|---|
+| 房间里说过的话 | 房间消息全量保留 | `/room log 50` |
+| 我离线期间发生了什么 | 复会回执按离线时间点报条数 | 再 `/room log` |
+| 下一轮发言的上下文 | 每次现算最近 10 条 | 自动带进提示词 |
 
-`team_run_turn` = 3+4 自动版，并额外负责「真实请求 + 计费 + 掉线判定」。
+> **水位线不是已读游标**。它统计连续沉默次数，当已读位置用会同时破坏公平性和水位语义。
 
 ---
 
 ## 9. 常见问题
 
-| 现象 | 原因 | 处置 |
-|------|------|------|
-| `轮盘辩论模式未启用` | 没设开关 | `export JCC_TEAM_ROUND_ROBIN=1` |
-| `团队名称 '…' 已存在` | 团队名唯一，同名不能装两次 | 只改额度/复会 → `team_top_up` / `team_rejoin_member`；换配置 → 改 `meeting_name`；清空重来 → `team_delete` |
-| `成员 X 的 provider '…' 未命中已启用的 llm-providers 节点` | profile 没启用该协议 | 改用已启用协议，或在 profile 启用 |
-| `请求成员 X 的模型失败（HTTP …）` | 端点不通 / 密钥环境变量没设 | 查 `endpoint` 可达性、`api_key_env` 是否已 export；修好端点后不用重建，`team_set_member_model` 改即可 |
-| `成员 X 已掉线（额度耗尽）` | 成员额度低于单次预估 | `team_rejoin_member add_quota_usd=…`，或 `team_top_up` 后复会 |
-| `会议总池额度不足` | 总池见底 | `team_top_up`（不传 `member_id`）再复会冻结成员 |
-| `no_speaker` | 全员被冻结 | `team_get_budget` 看状态，逐个充值/复会 |
-| `busy` | 同进程另一个回合还在等模型 | 等上一次 `team_run_turn` 返回再调 |
-| 回执 `解析: 未命中格式，整段按发言处理` | 模型没按 `SPEAK:/PASS/YIELD:` 回 | 可在提示词里强调格式；不影响内容落库 |
+| 现象 | 原因与处置 |
+|---|---|
+| `/room` 报「未知子命令」 | 子命令拼错，`/room help` 核对 |
+| `/room new` 报「轮盘模式未启用」 | 没设 `JCC_TEAM_ROUND_ROBIN=1`，或配置里写了 `free_chat` |
+| `/room new` 报「会议名已被占用」 | 团队名唯一。改名开会（历史从零），或对现有团队用 `/room topup`、`/room model` |
+| 回合失败「额度不足」 | 提示里已经是 `/room rejoin` / `/room topup` 写法，照抄 |
+| 回合失败「端点不通」 | 连续 3 次自动冻结该成员。修好端点后 `/room rejoin <成员>` |
+| 金额显示 `0.00` | 已修：小额按 4 位显示。若仍见到，说明不是同一条账单路径 |
+| 找不到会议了 | `/room ls`；`/room` 会自动清掉指向已删除房间的指针 |
+| 想换一套成员 | 改 `meeting.json` 的 `meeting_name` 再 `/room new`（新房间，历史另起） |
 
 ---
 
 ## 10. 已知边界
 
-- **一场会议同一时刻只应有一个驱动者**。跨进程并发调 `team_run_turn` 时，CAS 占位只在同进程生效：可能两人被点名、账本少记一笔（见 DSG061 §6.6）。串行开会即可规避。
-- **团队名单次装配后顺序固定**为首次装配顺序；改顺序要重建团队（历史会丢）。
-- **同名会议不能重复装配**：这是有意的，避免静默改写既有历史/账本。
-- **单会话单团队**限制沿用原有团队机制（同一 session 已存在团队时不允许再创建）。
-- 沉默/让贤不产生房间消息，这是设计选择，不是缺陷。
+- **一场会议同一时刻只应有一个驱动者**。两个进程同时 `/room` 会双双点名且账本丢记账（跨进程读改写竞态，见 DSG061 §6.6）。TUI 单窗口不会遇到。
+- **`/room` 不会自动持续开**。一次一回合，节奏由你控制——刻意的：自动连开会在你离开时把钱烧完。
+- **密钥只在环境变量里**。`api_key_env` 写变量名，任何时候都不落明文。
+
+---
+
+## 附录 · 给 AI / 自动化用的等价工具
+
+TUI 命令与 MCP 工具**共用同一份底层实现**（`MeetingAssembler` / `MeetingControl` / `MeetingTurnRunner`），行为一致。需要脚本化时用这些：
+
+| 斜杠命令 | MCP 工具 |
+|---|---|
+| `/room new` | `meeting_apply` |
+| `/room` / `/room say n` | `team_run_turn`（每次一回合） |
+| `/room log n` | `team_get_messages` |
+| `/room who` | `team_get_budget` |
+| `/room topup` | `team_top_up` |
+| `/room rejoin` | `team_rejoin_member` |
+| `/room model` | `team_set_member_model` |
+
+命令行直调：
+
+```bash
+jcc slash_call room '{"action":"say","args":"3"}'
+jcc mcp_call team_get_budget '{"team_id":"team_0067_20261211205035"}'
+```

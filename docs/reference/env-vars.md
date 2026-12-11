@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **155** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **158** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 | 变量 | 读取点 |
 |---|---|
@@ -92,6 +92,7 @@
 | `JCC_LSP_REQUEST_TIMEOUT_SECONDS` | `modules/tools/cli_nodes/groups/code/private/LspConnection.cs` |
 | `JCC_MAX_OUTPUT_CHARS` | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_MCP_REGISTRY_URL` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
+| `JCC_MEETING_CONFIG` | `modules/llm/agents_configuration/MeetingConfigLoader.cs` |
 | `JCC_MODEL_ID` | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 8 处 |
 | `JCC_NODE_PROFILE` | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
@@ -139,6 +140,8 @@
 | `JCC_STREAM_IDLE_TIMEOUT_MS` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_SUBAGENT_MODEL` | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_spawn/unified/ContextSetupMiddleware.cs` |
 | `JCC_SUBPROCESS_ENV_SCRUB` | `modules/cognition/hands_shell/shell/services/SubprocessEnvCleaner.cs` |
+| `JCC_TEAM_ROUND_ROBIN` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs`, `modules/llm/agents_tests/agents/coordinator/agent_tests/MeetingAssemblerTests.cs` |
+| `JCC_TEAM_WATERLINE` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_TELEMETRY_ENABLED` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TELEMETRY_EXPORT` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TELEMETRY_METRICS` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |

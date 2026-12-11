@@ -1,7 +1,8 @@
 # TASK193 真实用户走查第五批（日常命令与自我诊断）
 
-- 状态：进行中（2026-12-12）
-- 起点基线：`21d4b1b38`（#986 合入后的 main；本批前 4 条真机发现与上游 #986 有重叠，rebase 时已按上游实现为准合并）。
+- 状态：已完成（2026-12-12）
+- 起点基线：`0c7d5982a`（#986、#987 合入后的 main）。前 4 条真机发现与 #986 重叠，rebase 时按上游实现为准合并；`/code-index` 参数守卫与 #987 完全重叠，本批去重，不重复提交。
+- 本轮做过的两次上游 rebase 已全部对齐上游实现；最终提交 11 个，每个都经过编译 + 真机复验。
 - 规矩继承 [TASK191](./TASK191-真实用户走查第三批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、三路径复验、P1→P3 排序、不删文件、不自动 pull、不并行提交。
 
 ## 1. 本批额外约束
@@ -60,7 +61,7 @@
 | 斜杠命令裸参数 | `jcc slash_call /statusline off` / `/hooks add X Y` / `"/statusline on"` | ✅ | 三者均按斜杠命令语义执行：`/statusline` → `状态栏: 已启用` exit 0；`/hooks add PreToolUse echo-hi` → `已添加 Hook…` 并落盘 exit 0；`"/statusline on"` → `状态栏: 已启用` exit 0 |
 | config 未知操作 | `/config bogus` / `/config list` | ✅ | `bogus` → `未知操作: bogus。用法: /config [get|set|list|remove] [key] [value]`，exit 0，不再渲染列表；`list` → 仍输出 `当前配置`；`ConfigCommandTest` 32 passed |
 | 记忆文件路径可见且可信 | `/memory` | ✅ | 默认：`~/.jcc/rules/project_rules.md`、`./.jcc/rules/project_rules.md`、`./AGENTS.md`、`./CLAUDE.md`、`~/.jcc/memories/`；绝对 `JCC_APP_DATA_FOLDER`：用户/项目记忆与自动记忆都显示真实位置 `./.xxx/ux7/jccdata/...`（不再是 `~/D:\…`）；`MemoryCommandTest` 24 passed |
-| 空对话不产出垃圾文件 | `/export`、`/export demo.md` | ✅ | 两者均输出 `暂无可导出的对话内容`，exit 0；执行前后 `conversation-*.txt` 数量 0 → 0；`ExportCommandTest` 13 passed |
+| 空对话不产出垃圾文件 | `/export`、`/export demo.md` | ✅ | 两者均输出 `暂无可导出的对话内容`，exit 0；执行前后 `conversation-*.txt` 数量 0 → 0；`ExportCommandTest` 13 passed；E2E 脚本断言同步为「暂无可导出」，`ExportCommand_ShouldExportConversation` 本地通过 |
 | init 规则落在被加载的目录 | `/init quick`、`/init` | ✅ | 隔离项目 `.xxx/ux9/proj`：`/init quick` 报 `✓ 创建 …/rules/project_rules.md`（此前是 `.jcc/project_rules.md`）；`ProjectRulesLoaderTests.LoadRulesAsync_DotJccRules_Should_Load` 固定 `.jcc/rules/project_rules.md` 可被加载；`/init` 全量模式因共享 Hub 无可用模型超时，走到新分支前已由 `fs.FileExists` 兜底（未落盘不报成功） |
 | 用户级 `.jcc/rules` 进上下文 | `/memory` 宣传的用户记忆、规则加载器 | ✅ | `ProjectRulesLoaderTests` 22 passed（新增 `LoadRulesAsync_UserJccRulesDir_Should_Load`：mock 命中 `JccDirectory/rules/user_rules.md` 时返回其内容） |
 | doctor 非交互无残留菜单 | `/doctor` | ✅ | `jcc slash_call /doctor --format text` 首行 `环境诊断`、末行 `并行实例: 8 (自动, CPU/2)`，exit 0；`^\s*1\. 关闭` 匹配数 0（修复前为 1）；`DoctorCommandTest` 7 passed |
@@ -70,4 +71,5 @@
 ## 5. 未验证路径与残余风险
 
 - 交互式 TUI 与 GUI 未在本批实操。
-- 需要真实模型的对话回合不列为验收条件。
+- 需要真实模型的对话回合不列为验收条件（`/init` 全量模式因此在共享 Hub 上只能验到超时分支）。
+- rebase 到 `0c7d5982a` 后复验：`/memory`、`/doctor`、`/tasks detail 9999`、`/code-index bogus`、`/export` 输出与表中一致；Host.Tests 1549、Composition.Tests 1289、Guard.Config.Tests 1527、Guard.Hooks.Tests 659、Integration.Tests 524（跳过 1）全绿。

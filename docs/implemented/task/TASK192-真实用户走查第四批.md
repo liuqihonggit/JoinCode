@@ -74,3 +74,37 @@
 - 交互式 TUI 与 GUI 未在本批实操。
 - 需要真实模型的对话回合不列为验收条件。
 - `--dump-profile` 是纯文本诊断命令：`--json --dump-profile <错值>` 时 stderr 仍是文本、stdout 为空（错误契约与其它命令不一致）。诊断场景不面向脚本，暂列为观察项。
+- `jcc tool help read` 的死路已修（见 §2 第 14 条）；`read_file` 等别名仍只给节点建议，不指向基础工具——基础工具清单以 `jcc tool base` 为准，不做别名映射。
+
+## 6. 提交清单与收尾验证
+
+相对 `origin/main` 共 13 个提交，一个体验问题一个提交，提交前都跑过编译与真机复验：
+
+```text
+fix: 启动期参数与授权错误不再显示为警告
+fix: 补全 -h exit 退出码清单并加覆盖测试
+fix: --dump-profile 错值改为参数错误而非警告
+fix: 固定输出格式命令不再静默忽略 --json/--format
+fix: 未知命令带 --help 时不再静默回落到总览
+feat: --version 支持 --json 结构化输出
+fix: 收紧命令名建议阈值，去掉半词匹配噪声
+fix: rg 参数错误退出码改为 2，与无匹配区分
+fix: 帮助子页未知分类/情景模式非零退出
+fix: prompt 未知段落给出近邻建议
+fix: 选项帮助按显示宽度对齐，去掉全角错列
+docs: JSON 默认命令的用法提示改为 --format text
+fix: tool help 对基础工具给出可用入口而非未找到节点
+```
+
+收尾验证（真实输出）：
+
+```text
+dotnet build modules\apps\cli\JoinCode.csproj -c Debug --no-incremental
+已成功生成。 0 个警告 0 个错误
+Host.Tests         已通过! 失败: 0，通过: 1548
+Integration.Tests  已通过! 失败: 0，通过: 105（ToolCallRepairServiceTests + McpInitModuleTests）
+Composition.Tests  已通过! 失败: 0，通过: 1244
+Guard.Config.Tests 已通过! 失败: 0，通过: 1524
+Gen-UserReferenceDocs.py  96 命令 / 35 CLI 参数 / 154 环境变量，docs/reference 无差异
+```
+

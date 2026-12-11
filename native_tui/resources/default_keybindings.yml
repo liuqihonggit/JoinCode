@@ -1,0 +1,376 @@
+# 默认键位表 — 基准 defaultBindings.ts 全量转录（数据唯一真相）。
+#
+# 消费方：KeybindingProfile.Default -> KeybindingDefaultData（YamlDotNet RepresentationModel，AOT 安全）。
+# 约定：
+#   - context: KeybindingContext 枚举名；action: KeybindingAction 枚举名；
+#   - keys: 基准键位串（KeyChord.Parse 语义）；
+#   - keys_windows / keys_other: 平台分支键（仅 ChatImagePaste：Windows alt+v，其他平台 ctrl+v）。
+# 条件键不启用：KAIROS(ctrl+shift+b)/QUICK_SEARCH(ctrl+shift+f 等 4 键)/TERMINAL_PANEL(meta+j)/
+# MESSAGE_ACTIONS(Chat shift+up + MessageActions 块)/VOICE_MODE(space) — feature gate 基准默认关闭。
+# w2 键模型无法表达的转录跳过：wheelup/wheeldown（无 wheel KeyKind）、cmd+c（无 Super 修饰）。
+default_bindings:
+  # Global
+  - context: Global
+    action: AppInterrupt
+    keys: ctrl+c
+  - context: Global
+    action: AppExit
+    keys: ctrl+d
+  - context: Global
+    action: AppRedraw
+    keys: ctrl+l
+  - context: Global
+    action: AppToggleTodos
+    keys: ctrl+t
+  - context: Global
+    action: AppToggleTranscript
+    keys: ctrl+o
+  - context: Global
+    action: AppToggleTeammatePreview
+    keys: ctrl+shift+o
+  - context: Global
+    action: HistorySearch
+    keys: ctrl+r
+  # Chat
+  - context: Chat
+    action: ChatCancel
+    keys: escape
+  - context: Chat
+    action: ChatKillAgents
+    keys: ctrl+x ctrl+k
+  - context: Chat
+    action: ChatCycleMode
+    keys: shift+tab
+  - context: Chat
+    action: ChatModelPicker
+    keys: meta+p
+  - context: Chat
+    action: ChatFastMode
+    keys: meta+o
+  - context: Chat
+    action: ChatThinkingToggle
+    keys: meta+t
+  - context: Chat
+    action: ChatSubmit
+    keys: enter
+  - context: Chat
+    action: HistoryPrevious
+    keys: up
+  - context: Chat
+    action: HistoryNext
+    keys: down
+  - context: Chat
+    action: ChatUndo
+    keys: ctrl+_
+  - context: Chat
+    action: ChatUndo
+    keys: ctrl+shift+-
+  - context: Chat
+    action: ChatExternalEditor
+    keys: ctrl+x ctrl+e
+  - context: Chat
+    action: ChatExternalEditor
+    keys: ctrl+g
+  - context: Chat
+    action: ChatStash
+    keys: ctrl+s
+  - context: Chat
+    action: ChatImagePaste
+    keys_windows: alt+v
+    keys_other: ctrl+v
+  # Autocomplete
+  - context: Autocomplete
+    action: AutocompleteAccept
+    keys: tab
+  - context: Autocomplete
+    action: AutocompleteDismiss
+    keys: escape
+  - context: Autocomplete
+    action: AutocompletePrevious
+    keys: up
+  - context: Autocomplete
+    action: AutocompleteNext
+    keys: down
+  # Settings
+  - context: Settings
+    action: ConfirmNo
+    keys: escape
+  - context: Settings
+    action: SelectPrevious
+    keys: up
+  - context: Settings
+    action: SelectNext
+    keys: down
+  - context: Settings
+    action: SelectPrevious
+    keys: k
+  - context: Settings
+    action: SelectNext
+    keys: j
+  - context: Settings
+    action: SelectPrevious
+    keys: ctrl+p
+  - context: Settings
+    action: SelectNext
+    keys: ctrl+n
+  - context: Settings
+    action: SelectAccept
+    keys: space
+  - context: Settings
+    action: SettingsClose
+    keys: enter
+  - context: Settings
+    action: SettingsSearch
+    keys: /
+  - context: Settings
+    action: SettingsRetry
+    keys: r
+  # Confirmation
+  - context: Confirmation
+    action: ConfirmYes
+    keys: y
+  - context: Confirmation
+    action: ConfirmNo
+    keys: n
+  - context: Confirmation
+    action: ConfirmYes
+    keys: enter
+  - context: Confirmation
+    action: ConfirmNo
+    keys: escape
+  - context: Confirmation
+    action: ConfirmPrevious
+    keys: up
+  - context: Confirmation
+    action: ConfirmNext
+    keys: down
+  - context: Confirmation
+    action: ConfirmNextField
+    keys: tab
+  - context: Confirmation
+    action: ConfirmToggle
+    keys: space
+  - context: Confirmation
+    action: ConfirmCycleMode
+    keys: shift+tab
+  - context: Confirmation
+    action: ConfirmToggleExplanation
+    keys: ctrl+e
+  - context: Confirmation
+    action: PermissionToggleDebug
+    keys: ctrl+d
+  # Tabs
+  - context: Tabs
+    action: TabsNext
+    keys: tab
+  - context: Tabs
+    action: TabsPrevious
+    keys: shift+tab
+  - context: Tabs
+    action: TabsNext
+    keys: right
+  - context: Tabs
+    action: TabsPrevious
+    keys: left
+  # Transcript
+  - context: Transcript
+    action: TranscriptExit
+    keys: ctrl+c
+  - context: Transcript
+    action: TranscriptExit
+    keys: escape
+  - context: Transcript
+    action: TranscriptExit
+    keys: q
+  # HistorySearch
+  - context: HistorySearch
+    action: HistorySearchNext
+    keys: ctrl+r
+  - context: HistorySearch
+    action: HistorySearchAccept
+    keys: escape
+  - context: HistorySearch
+    action: HistorySearchAccept
+    keys: tab
+  - context: HistorySearch
+    action: HistorySearchCancel
+    keys: ctrl+c
+  - context: HistorySearch
+    action: HistorySearchExecute
+    keys: enter
+  # Task
+  - context: Task
+    action: TaskBackground
+    keys: ctrl+b
+  # ThemePicker
+  - context: ThemePicker
+    action: ThemeToggleSyntaxHighlighting
+    keys: ctrl+t
+  # Scroll
+  - context: Scroll
+    action: ScrollPageUp
+    keys: pageup
+  - context: Scroll
+    action: ScrollPageDown
+    keys: pagedown
+  - context: Scroll
+    action: ScrollTop
+    keys: ctrl+home
+  - context: Scroll
+    action: ScrollBottom
+    keys: ctrl+end
+  - context: Scroll
+    action: SelectionCopy
+    keys: ctrl+shift+c
+  # Help
+  - context: Help
+    action: HelpDismiss
+    keys: escape
+  # Attachments
+  - context: Attachments
+    action: AttachmentsNext
+    keys: right
+  - context: Attachments
+    action: AttachmentsPrevious
+    keys: left
+  - context: Attachments
+    action: AttachmentsRemove
+    keys: backspace
+  - context: Attachments
+    action: AttachmentsRemove
+    keys: delete
+  - context: Attachments
+    action: AttachmentsExit
+    keys: down
+  - context: Attachments
+    action: AttachmentsExit
+    keys: escape
+  # Footer
+  - context: Footer
+    action: FooterUp
+    keys: up
+  - context: Footer
+    action: FooterUp
+    keys: ctrl+p
+  - context: Footer
+    action: FooterDown
+    keys: down
+  - context: Footer
+    action: FooterDown
+    keys: ctrl+n
+  - context: Footer
+    action: FooterNext
+    keys: right
+  - context: Footer
+    action: FooterPrevious
+    keys: left
+  - context: Footer
+    action: FooterOpenSelected
+    keys: enter
+  - context: Footer
+    action: FooterClearSelection
+    keys: escape
+  # MessageSelector
+  - context: MessageSelector
+    action: MessageSelectorUp
+    keys: up
+  - context: MessageSelector
+    action: MessageSelectorDown
+    keys: down
+  - context: MessageSelector
+    action: MessageSelectorUp
+    keys: k
+  - context: MessageSelector
+    action: MessageSelectorDown
+    keys: j
+  - context: MessageSelector
+    action: MessageSelectorUp
+    keys: ctrl+p
+  - context: MessageSelector
+    action: MessageSelectorDown
+    keys: ctrl+n
+  - context: MessageSelector
+    action: MessageSelectorTop
+    keys: ctrl+up
+  - context: MessageSelector
+    action: MessageSelectorTop
+    keys: shift+up
+  - context: MessageSelector
+    action: MessageSelectorTop
+    keys: meta+up
+  - context: MessageSelector
+    action: MessageSelectorTop
+    keys: shift+k
+  - context: MessageSelector
+    action: MessageSelectorBottom
+    keys: ctrl+down
+  - context: MessageSelector
+    action: MessageSelectorBottom
+    keys: shift+down
+  - context: MessageSelector
+    action: MessageSelectorBottom
+    keys: meta+down
+  - context: MessageSelector
+    action: MessageSelectorBottom
+    keys: shift+j
+  - context: MessageSelector
+    action: MessageSelectorSelect
+    keys: enter
+  # DiffDialog
+  - context: DiffDialog
+    action: DiffDismiss
+    keys: escape
+  - context: DiffDialog
+    action: DiffPreviousSource
+    keys: left
+  - context: DiffDialog
+    action: DiffNextSource
+    keys: right
+  - context: DiffDialog
+    action: DiffPreviousFile
+    keys: up
+  - context: DiffDialog
+    action: DiffNextFile
+    keys: down
+  - context: DiffDialog
+    action: DiffViewDetails
+    keys: enter
+  # ModelPicker
+  - context: ModelPicker
+    action: ModelPickerDecreaseEffort
+    keys: left
+  - context: ModelPicker
+    action: ModelPickerIncreaseEffort
+    keys: right
+  # Select
+  - context: Select
+    action: SelectPrevious
+    keys: up
+  - context: Select
+    action: SelectNext
+    keys: down
+  - context: Select
+    action: SelectNext
+    keys: j
+  - context: Select
+    action: SelectPrevious
+    keys: k
+  - context: Select
+    action: SelectNext
+    keys: ctrl+n
+  - context: Select
+    action: SelectPrevious
+    keys: ctrl+p
+  - context: Select
+    action: SelectAccept
+    keys: enter
+  - context: Select
+    action: SelectCancel
+    keys: escape
+  # Plugin
+  - context: Plugin
+    action: PluginToggle
+    keys: space
+  - context: Plugin
+    action: PluginInstall
+    keys: i

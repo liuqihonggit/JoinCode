@@ -116,6 +116,18 @@ partial class Program {
             // --dump-profile: 诊断命令 — 输出后直接退出
             if (options.DumpProfile is not null) return DumpProfileInfo(options.DumpProfile);
 
+            // 4a. 显式空值 — `-p ""` 会让 IsNonInteractiveMode 为 false 并进入全屏交互，
+            // 无 TTY 时无限等待（真机曾把执行端卡死）。空提示词/空会话标识在启动前直接失败。
+            var emptyValueError = DetectExplicitEmptyValue(args, options);
+            if (emptyValueError is not null) {
+                Cli.TerminalHelper.Init();
+                if (options.IsStructuredOutputMode)
+                    WriteStructuredErrorToStdout(Cli.Output.CliErrorCatalog.ArgParseError(emptyValueError), options.IsNdjsonMode);
+                else
+                    App.ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(emptyValueError));
+                return (int)ExitCode.ArgumentParseError;
+            }
+
             // 4b. 解析成功后仍有裸位置参数 = 没有任何合法语义（子命令已在上面路由）。
             // 静默忽略会让人以为参数生效，实际进入 TUI 或丢掉附加内容 —— 明确报错。
             var unexpectedPositional = CliCommands.FlatSubCommandRouter.FindUnexpectedPositional(args);
@@ -340,6 +352,26 @@ partial class Program {
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// 区分「没写 -p/-r」与「写了但值为空」：后者会被解析成未提供，随后落入交互模式。
+    /// 只检查紧邻的 token，避免把其他选项的字符串值（如 --system-prompt "-p"）误判成选项。
+    /// </summary>
+    private static string? DetectExplicitEmptyValue(string[] args, CommandLineOptions options) {
+        if (HasEmptyValueFor(args, "-p", "--prompt") && string.IsNullOrWhiteSpace(options.Prompt))
+            return "-p/--prompt 需要一个非空值：请写 jcc -p \"你的问题\"；只想进入界面请直接运行 jcc";
+        if (HasEmptyValueFor(args, "-r", "--resume") && string.IsNullOrWhiteSpace(options.ResumeSessionId))
+            return "-r/--resume 需要一个非空会话标识：用 /session list 查看可恢复会话";
+        return null;
+    }
+
+    private static bool HasEmptyValueFor(string[] args, params string[] optionNames) {
+        for (var i = 0; i < args.Length - 1; i++) {
+            if (Array.IndexOf(optionNames, args[i]) >= 0 && string.IsNullOrWhiteSpace(args[i + 1]))
+                return true;
+        }
+        return false;
     }
 
 

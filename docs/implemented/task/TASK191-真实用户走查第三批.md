@@ -19,7 +19,7 @@
 | # | 真实输入 / 预期 | 修复前实际 | 级别 | 处置 |
 |---|-----------------|------------|------|------|
 | 1 | `jcc -p --await 5` 应报「-p 缺值」，不能把 `--await` 当提示词 | 提示词被赋成 `--await`，随后 `5` 被判「未识别的参数」，报错指向错误位置；`-r`/`--model` 同 | P1 | 已修：生成器取值遇到已知选项即报缺值 |
-| 2 | `jcc -p ""` 应快速报空提示词 | 空提示词使 `IsNonInteractiveMode=false`，进入全屏交互并无限等待（曾把执行端卡掉线）；`--await` 下只能等到 1234 | P1 | 显式 `-p/--prompt` 空值在启动前报 `ARG_PROMPT_EMPTY` |
+| 2 | `jcc -p ""` 应快速报空提示词 | 空提示词使 `IsNonInteractiveMode=false`，进入全屏交互并无限等待（曾把执行端卡掉线）；`--await` 下只能等到 1234 | P1 | 已修：显式 `-p/--prompt` 空值在启动前报 `ARG_PROMPT_EMPTY` |
 | 3 | `jcc mcp_search --json`、`jcc mcp_search git --json --bad-flag` 应输出结构化错误 | stderr 纯文本「用法…」「error: 未知选项…」，stdout 为空；`slash_list --json --bad` 同 | P1 | 子命令用法/未知选项错误在 JSON 模式走统一错误包 |
 | 4 | `jcc -p hi --json-schema "{not json"` 应拒绝非法 Schema | 只打一条 `fail: [StructuredOutput] JSON Schema 验证失败` 日志，随后照常请求模型 | P1 | 非法 Schema 启动期终止并给可执行提示 |
 | 5 | `jcc -r 不存在 --json` 的下一步应是会话列表 | `hint: 请使用 /history 查看可用会话列表`；`/history` 是当前对话历史，不是可恢复会话列表 | P2 | 改为 `/session list` |
@@ -55,6 +55,7 @@
 | 基建实现 | 消费点 | 已实现 | 已验收（真机验收记录） |
 |----------|--------|--------|------------------------|
 | 生成器缺值判定（末尾或下一个 token 是已知选项） | 全部 `AcceptsValue` 选项：`-p/-r/--model/--await/--format` 等 | ✅ | `jcc -p --await 5` → `✖ [ARG_PARSE_ERROR] -p 需要一个值（下一个参数 --await 是选项）`，exit 3；`jcc -r --json` → `-r 需要一个值（下一个参数 --json 是选项）`，exit 3；`jcc --model --version` → `--model 需要一个值（下一个参数 --version 是选项）`，exit 3；正常路径 `jcc --version` exit 0、`jcc rg "enum CliArg" ... -n` 命中 `CliArg.cs:7` exit 0 |
+| 显式空值快速失败 | `-p/--prompt`、`-r/--resume` | ✅ | `jcc -p ""` 与 `jcc -p "   "` 均立刻 exit 3：`-p/--prompt 需要一个非空值…`；`jcc --json -p ""` stdout 输出 `{"ok":false,"error":{"code":"ARG_PARSE_ERROR"…}}`，stderr 空；`jcc -r ""` → `-r/--resume 需要一个非空会话标识：用 /session list 查看可恢复会话`，exit 3 |
 
 ## 5. 未验证路径与残余风险
 

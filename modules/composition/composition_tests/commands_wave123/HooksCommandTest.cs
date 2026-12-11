@@ -99,6 +99,7 @@ public sealed class HooksCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("未知事件: bogus");
+        output.Should().Contain("支持的事件: PreToolUse", "未知事件应给出可用清单");
         output.Should().Contain("PreToolUse, PostToolUse, Notification, Stop, SessionStart, SubagentStart, SubagentStop, PreCompact, PostCompact");
     }
 
@@ -160,6 +161,7 @@ public sealed class HooksCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("未知事件: bogus");
+        output.Should().Contain("支持的事件: PreToolUse", "未知事件应给出可用清单");
         manager.Verify(m => m.RemoveHookAsync(It.IsAny<HookSource>(), It.IsAny<HookEvent>(), It.IsAny<string>(), It.IsAny<HookCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -180,6 +182,7 @@ public sealed class HooksCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("未知事件: bogus");
+        output.Should().Contain("支持的事件: PreToolUse", "未知事件应给出可用清单");
     }
 
     [Fact]

@@ -87,7 +87,7 @@ public sealed class VimCommand : ToggleCommandBase {
     /// </summary>
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>表示异步操作完成的任务</returns>
-    protected override Task OnEnabledAsync(ChatCommandContext context) {
+    protected override async Task OnEnabledAsync(ChatCommandContext context) {
         var vimEngine = GetService<IVimEngine>(context);
         var editorModeService = GetService<IEditorModeService>(context);
 
@@ -96,7 +96,7 @@ public sealed class VimCommand : ToggleCommandBase {
         TerminalHelper.WriteLine("Vim 模式: 已启用");
         TerminalHelper.WriteLine("使用 hjkl 移动，i 进入插入模式，Esc 返回普通模式");
 
-        return Task.CompletedTask;
+        await PersistEditorModeAsync(context, EditorMode.Vim).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -104,7 +104,7 @@ public sealed class VimCommand : ToggleCommandBase {
     /// </summary>
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>表示异步操作完成的任务</returns>
-    protected override Task OnDisabledAsync(ChatCommandContext context) {
+    protected override async Task OnDisabledAsync(ChatCommandContext context) {
         var vimEngine = GetService<IVimEngine>(context);
         var editorModeService = GetService<IEditorModeService>(context);
 
@@ -112,7 +112,7 @@ public sealed class VimCommand : ToggleCommandBase {
         editorModeService?.SetMode(EditorMode.Normal);
         TerminalHelper.WriteLine("Vim 模式: 已禁用");
 
-        return Task.CompletedTask;
+        await PersistEditorModeAsync(context, EditorMode.Normal).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -138,7 +138,19 @@ public sealed class VimCommand : ToggleCommandBase {
             TerminalHelper.WriteLine("编辑模式: Normal (标准 readline 键绑定)");
         }
 
-        return;
+        await PersistEditorModeAsync(context, newMode).ConfigureAwait(false);
+    }
+
+    /// <summary>持久化 editorMode —— 启动时 native TUI 读该键，只改内存会导致重启丢失。</summary>
+    private static async Task PersistEditorModeAsync(ChatCommandContext context, EditorMode mode) {
+        var configService = GetService<IConfigurationService>(context, typeof(IConfigurationService));
+        if (configService is null) return;
+
+        var value = mode == EditorMode.Vim ? "vim" : "default";
+        if (await configService.SetAsync(ConfigKeys.EditorMode, value, context.CancellationToken).ConfigureAwait(false)) {
+            return;
+        }
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
     }
 
     /// <summary>

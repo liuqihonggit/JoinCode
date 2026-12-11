@@ -207,13 +207,12 @@ internal static class SlashListExecutor {
         var byCat = catalog.ByCategory;
 
         KeyValuePair<string, IReadOnlyList<SlashCommandMetadata>>[] selectedGroups;
+        if (!string.IsNullOrEmpty(category) && !byCat.ContainsKey(category)) {
+            WriteUnknownCategory(category, byCat.Keys, json);
+            return Task.FromResult<int?>(1);
+        }
         if (!string.IsNullOrEmpty(category)) {
-            if (!byCat.TryGetValue(category, out var catList)) {
-                var available = byCat.Keys.OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
-                TerminalHelper.WriteError($"未知分类: {category}。可用分类: {string.Join(", ", available)}");
-                return Task.FromResult<int?>(1);
-            }
-            selectedGroups = [new(category, catList)];
+            selectedGroups = [new(category, byCat[category])];
         } else {
             selectedGroups = byCat.OrderBy(g => g.Key).ToArray();
         }
@@ -239,6 +238,18 @@ internal static class SlashListExecutor {
         }
 
         return Task.FromResult<int?>(0);
+    }
+
+    /// <summary>未知分类 — JSON 模式返回结构化错误，文本模式写 stderr。</summary>
+    private static void WriteUnknownCategory(string category, IEnumerable<string> availableKeys, bool json) {
+        var available = availableKeys.OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
+        var message = $"未知分类: {category}。可用分类: {string.Join(", ", available)}";
+        if (json) {
+            System.Console.WriteLine(Cli.Output.CliOutputEnvelope.Fail(
+                new Cli.Output.CliStructuredError("TOOL_ERROR", message, "用 jcc slash_list 查看全部命令分类")).ToString());
+            return;
+        }
+        TerminalHelper.WriteError(message);
     }
 }
 
@@ -302,5 +313,17 @@ internal static class SlashSchemaExecutor {
         }
 
         return Task.FromResult<int?>(0);
+    }
+
+    /// <summary>未知分类 — JSON 模式返回结构化错误，文本模式写 stderr。</summary>
+    private static void WriteUnknownCategory(string category, IEnumerable<string> availableKeys, bool json) {
+        var available = availableKeys.OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
+        var message = $"未知分类: {category}。可用分类: {string.Join(", ", available)}";
+        if (json) {
+            System.Console.WriteLine(Cli.Output.CliOutputEnvelope.Fail(
+                new Cli.Output.CliStructuredError("TOOL_ERROR", message, "用 jcc slash_list 查看全部命令分类")).ToString());
+            return;
+        }
+        TerminalHelper.WriteError(message);
     }
 }

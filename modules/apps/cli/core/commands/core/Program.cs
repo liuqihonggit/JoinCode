@@ -302,12 +302,15 @@ partial class Program {
             return args;
         var command = args[subCmdIndex];
         var tail = args[(subCmdIndex + 1)..];
-        if (command == "tool")
-            return [command, .. tail];
-
         var prefix = args[..subCmdIndex];
+        var wantsHelp = prefix.Any(static token => token is "-h" or "--help");
+        if (command == "tool")
+            return wantsHelp ? [command, "--help", .. tail] : [command, .. tail];
+
         if (command is "rg" or "gh") {
             var outputOptions = new List<string>();
+            if (wantsHelp)
+                outputOptions.Add("--help");
             for (var i = 0; i < prefix.Length; i++) {
                 if (prefix[i] == "--json")
                     outputOptions.Add(prefix[i]);

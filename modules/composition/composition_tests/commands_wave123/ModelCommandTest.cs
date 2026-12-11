@@ -12,11 +12,13 @@ public sealed class ModelCommandTest {
         string defaultModel = "default-model",
         string? aliasResolution = null,
         bool supportsFastMode = true,
-        bool supportsMaxEffort = true) {
+        bool supportsMaxEffort = true,
+        params string[] extraModels) {
         var catalog = new Mock<IModelCatalog>();
         catalog.Setup(c => c.GetProviderDisplayName(It.IsAny<string>())).Returns(providerDisplayName);
-        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>()))
-            .Returns([new ModelEntry("model-a", "Model A", 200_000), new ModelEntry("model-b", "Model B", 128_000)]);
+        var models = new List<ModelEntry> { new("model-a", "Model A", 200_000), new("model-b", "Model B", 128_000) };
+        models.AddRange(extraModels.Select(id => new ModelEntry(id, id, 128_000)));
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>())).Returns(models.ToArray());
         catalog.Setup(c => c.EnsureCurrentModelInList(It.IsAny<ModelEntry[]>(), It.IsAny<string>()))
             .Returns((ModelEntry[] models, string _) => models);
         catalog.Setup(c => c.GetDefaultModelForProvider(It.IsAny<string>())).Returns(defaultModel);
@@ -117,7 +119,7 @@ public sealed class ModelCommandTest {
     [Fact]
     public async Task Execute_ModelId_SwitchesAndPersists() {
         var fastMode = CreateFastMode();
-        var (cmd, context, _, config) = Arrange("my-model", catalog: CreateCatalog(aliasResolution: null), fastMode: fastMode);
+        var (cmd, context, _, config) = Arrange("my-model", catalog: CreateCatalog(aliasResolution: null, extraModels: ["my-model"]), fastMode: fastMode);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
@@ -128,8 +130,23 @@ public sealed class ModelCommandTest {
     }
 
     [Fact]
+    public async Task Execute_UnknownModel_IsRejectedWithoutPersisting() {
+        var fastMode = CreateFastMode();
+        var (cmd, context, _, config) = Arrange("gpt-bogus", catalog: CreateCatalog(), fastMode: fastMode);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知模型: gpt-bogus");
+        fastMode.Verify(f => f.SetPrimaryModel(It.IsAny<string>()), Times.Never,
+            "拼错的模型名不得切换运行时主模型");
+        config.Verify(c => c.SetAsync("model", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "拼错的模型名不得持久化进 settings");
+    }
+
+    [Fact]
     public async Task Execute_Alias_ResolvesToCanonicalModelId() {
-        var catalog = CreateCatalog(aliasResolution: "claude-opus-4");
+        var catalog = CreateCatalog(aliasResolution: "claude-opus-4", extraModels: ["claude-opus-4"]);
         var fastMode = CreateFastMode();
         var (cmd, context, _, _) = Arrange("opus", catalog: catalog, fastMode: fastMode);
 
@@ -144,7 +161,7 @@ public sealed class ModelCommandTest {
     public async Task Execute_WithoutFastModeService_SetsModelIdEnvVar() {
         var prevEnv = Environment.GetEnvironmentVariable(JccEnvVar.ModelId.ToValue());
         try {
-            var (cmd, context, _, _) = Arrange("env-model", catalog: CreateCatalog(), fastMode: null, withConfigService: false);
+            var (cmd, context, _, _) = Arrange("env-model", catalog: CreateCatalog(extraModels: ["env-model"]), fastMode: null, withConfigService: false);
 
             var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
@@ -159,7 +176,7 @@ public sealed class ModelCommandTest {
 
     [Fact]
     public async Task Execute_FastModeUnsupportedModel_DeactivatesFastMode() {
-        var catalog = CreateCatalog(supportsFastMode: false);
+        var catalog = CreateCatalog(supportsFastMode: false, extraModels: ["model-x"]);
         var fastMode = CreateFastMode(primaryModel: "model-a", fastActive: true);
         var (cmd, context, _, _) = Arrange("model-x", catalog: catalog, fastMode: fastMode);
 
@@ -173,7 +190,7 @@ public sealed class ModelCommandTest {
 
     [Fact]
     public async Task Execute_MaxEffortUnsupportedModel_DowngradesToHigh() {
-        var catalog = CreateCatalog(supportsMaxEffort: false);
+        var catalog = CreateCatalog(supportsMaxEffort: false, extraModels: ["model-x"]);
         var fastMode = CreateFastMode();
         var (cmd, context, settings, _) = Arrange("model-x", catalog: catalog, fastMode: fastMode);
         settings.Object.EffortLevel = EffortLevel.Max;
@@ -188,7 +205,7 @@ public sealed class ModelCommandTest {
 
     [Fact]
     public async Task Execute_ModelHistory_DeduplicatesAndMovesToFront() {
-        var catalog = CreateCatalog();
+        var catalog = CreateCatalog(extraModels: ["a", "b", "c"]);
         var fastMode = CreateFastMode();
         var (cmd, context, _, config) = Arrange("b", catalog: catalog, fastMode: fastMode);
         config.Setup(c => c.GetAsync("modelHistory", It.IsAny<CancellationToken>()))

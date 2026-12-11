@@ -309,8 +309,7 @@ public static class ApplicationBuilder {
         if (lower.StartsWith("scenario ", StringComparison.Ordinal)
             || lower.StartsWith("scenarios ", StringComparison.Ordinal)
             || lower.StartsWith("scene ", StringComparison.Ordinal)) {
-            ShowScenarioDetail(t.Substring(t.IndexOf(' ') + 1).Trim());
-            return true;
+            return ShowScenarioDetail(t.Substring(t.IndexOf(' ') + 1).Trim());
         }
 
         // 其他主题取第一个 word（兼容多参数输入如 "gh pr" → "gh"）
@@ -328,7 +327,7 @@ public static class ApplicationBuilder {
             break;
             case "env" or "environment": {
                 var envCategory = t.Length > firstWord.Length ? t[firstWord.Length..].Trim() : null;
-                ShowEnvironmentVariables(envCategory);
+                if (!ShowEnvironmentVariables(envCategory)) return false;
                 break;
             }
             case "exit" or "exitcode" or "exitcodes":
@@ -426,15 +425,20 @@ public static class ApplicationBuilder {
     /// <summary>
     /// 显示环境变量 — 从 JccEnvVar 枚举 + [SubCommandInfo] 特性源码生成
     /// </summary>
-    private static void ShowEnvironmentVariables(string? category = null) {
+    /// <param name="category">可选分类名；为空时列分类总览。</param>
+    /// <returns>分类存在（或未指定分类）返回 true；未知分类返回 false，让 `-h env 未知` 以非 0 退出。</returns>
+    private static bool ShowEnvironmentVariables(string? category = null) {
         var hint = "用 jcc -h env <分类> 查看该分类的环境变量";
         if (!string.IsNullOrWhiteSpace(category)) {
-            Cli.TerminalHelper.WriteLine(JccEnvVarHelpText.GetByCategory(category, hint: hint));
-            return;
+            var text = JccEnvVarHelpText.GetByCategory(category, hint: hint);
+            Cli.TerminalHelper.WriteLine(text);
+            // 生成器对未知分类返回「未知分类: …」整段；它没有 TryGet 形态，只能按首行判定。
+            return !text.StartsWith("未知分类", StringComparison.Ordinal);
         }
         Cli.TerminalHelper.WriteLine("环境变量:");
         Cli.TerminalHelper.NewLine();
         Cli.TerminalHelper.WriteLine(JccEnvVarHelpText.GetCategories(hint: hint));
+        return true;
     }
 
     /// <summary>
@@ -467,20 +471,20 @@ public static class ApplicationBuilder {
     /// <summary>
     /// 显示特定情景模式详情 — jcc -h scenario &lt;name&gt;，经 ToolMenuRenderer 统一渲染
     /// </summary>
-    private static void ShowScenarioDetail(string name) {
+    /// <param name="name">情景模式名。</param>
+    /// <returns>名称存在返回 true；未知名称返回 false，让 `-h scenario 未知` 以非 0 退出。</returns>
+    private static bool ShowScenarioDetail(string name) {
         var scenario = ScenarioRegistry.Find(name);
         if (scenario is null) {
             Cli.TerminalHelper.WriteLine($"未知情景模式: {name}");
             Cli.TerminalHelper.NewLine();
             ShowScenarios();
-            return;
+            return false;
         }
         Cli.TerminalHelper.WriteLine(ToolMenuRenderer.ToText(scenario).TrimEnd());
+        return true;
     }
 
-    /// <summary>
-    /// 显示版本信息
-    /// </summary>
     /// <summary>
     /// 显示版本 — <paramref name="json"/> 为 <see langword="true"/> 时输出结构化信封。
     /// <para>`jcc --version --json` 曾被静默降级成人类文本；脚本要判断版本只能正则抓字符串。</para>

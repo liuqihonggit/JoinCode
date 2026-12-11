@@ -64,6 +64,18 @@
 | 44 | `/skills info <未知>` 只说「未知技能」，不告诉用户去哪看列表 | P3 可用性 | 缺下一步指引 —— 续批已修（附 /skills 提示） |
 | 45 | `/insights` 生成的 HTML 报告全英文（Sessions/Messages/…），AI 文本未做 HTML 转义 | P3 观感/正确性 | 模板未本地化、直接插值 —— 续批已修（中文化 + WebUtility.HtmlEncode） |
 
+| 46 | `/session delete <id>` 无二次确认直接删整份会话目录，且可删除当前正在写入的会话 | P1 数据丢失 | 删除前未校验当前会话、交互宿主未确认 —— 续批二已修 |
+| 47 | `--vendor bogus` 静默改用别的供应商；`--profile bogus` 报英文 `Profile 'x' does not exist` | P1 请求路由/信任 | Hub 模型选择对未知 vendor 回退全部模型；Profile 解析器消息英文 —— 续批二已修 |
+| 48 | bridge `submit` 缺 `text` 时收到 `回合执行失败：Object reference not set...` 英文冒烟 | P2 协议/脚本 | 协议层未校验空输入，直接进引擎触发 NRE —— 续批二已修 |
+| 49 | `/env` 明文打印 `CODEARTS_CLI_AK/SK` 等 `_AK/_SK` 云凭据 | P1 安全 | 敏感名清单只有 KEY/SECRET/TOKEN 等，缺 AK/SK 后缀 —— 续批二已修 |
+| 50 | `/version` 输出 `OS: ...`、`/release-notes` 输出 `Version 1.1.0:` 英文标签 | P3 观感 | 两处标签未随中文化收口 —— 续批二已修 |
+| 51 | Hub 模式下 `--model gpt-4.1` 不生效且仍显示 gpt-4o-mini；`--model bogus` 静默回退 | P1 请求路由 | Hub 配置只读 settings 模型，CLI 模型未参与选择且未校验 —— 续批二已修 |
+| 52 | `/model bogus` 报「已切换模型」并把拼错的名字持久化，下次启动静默换模型 | P2 数据错误 | 目录可用时未校验命中 —— 续批二已修 |
+| 53 | `/sampling 0.7 abc` 报 MaxTokens 非法，但温度已被写成 0.7 | P3 部分写入 | 先写温度再校验 MaxTokens —— 续批二已修 |
+| 54 | `--permission-mode bogus` 以「⚠ 警告」呈现后退出，`--quiet` 下完全静默；未知选项报英文 `Unknown option` | P2 诚实呈现 | 参数终止错误走 Warning 通道；生成器文案英文 —— 续批二已修（结构化 ARG_PARSE_ERROR） |
+| 55 | `/diag` 用法列着不存在的 `clear`、漏掉实际支持的 `detail`；`/hooks remove/test` 未知事件不给可用清单 | P3 文档误导 | 用法未跟随分支维护 —— 续批二已修 |
+| 56 | Hub 托管下 `/vendor anthropic` 报「已切换」却不说明已改回直连协议/端点、不再经 Hub | P2 状态误导 | 切换只打印端点与缺失密钥，未提示托管关系已断开 —— 续批二已修 |
+
 ## 3. 修复映射
 
 | 问题 | 落点 | 决策 |
@@ -114,6 +126,18 @@
 | 44 | `SkillsCommand` 未知技能补「使用 /skills 查看全部可用技能」 | 错误附下一步 |
 | 45 | `InsightHtmlReport` 模板中文化，AI 文本 `WebUtility.HtmlEncode` 后插入 | 报告可读且不被标记注入 |
 
+| 46 | `SessionCommand.DeleteSession`：拦截当前会话；交互宿主（Confirm 且 TUI 选择器/真实终端）二次确认，显式 ID 管道保持直删；Host 测试补当前会话/拒绝确认两例 | 整会话目录不可恢复，交互宿主必确认 |
+| 47 | `EngineApplicationBuilder.FetchHubModelsAsync` 对未知 vendor 抛参数错误并列出可用供应商；`NodeProfileResolver` 不存在/超深/成环消息中文化 | 请求不得发往用户未选的供应商 |
+| 48 | `BridgeServeLoop.DispatchRequest`：缺 text 且无附件 → `error` + `turn_completed`，不执行回合 | 协议层先拒绝可行动错误 |
+| 49 | `EnvCommand.IsSensitiveName` 增加 `_AK`/`_SK` 后缀识别（不放宽到裸子串，避免 TASK/DISK 误伤） | 云凭据同样不许明文 |
+| 50 | `VersionCommand` 改「系统:」；`ReleaseNotesCommand` 改「版本 x:」 | 标签与中文界面一致 |
+| 51 | `LoadHubConfigAsync`：显式 `--model` 优先于 settings 模型；`ValidateExplicitModel` 未命中（含 vendor 范围）抛参数错误并列出前 20 个可用模型 | 显式模型必须生效，静默换模型不可接受 |
+| 52 | `ModelCommand.SwitchToModelAsync`：目录可用时必须命中，否则拒绝且不持久化；目录缺失保持降级透传 | 不污染持久化配置 |
+| 53 | `SamplingCommand` 先完成温度与 MaxTokens 全部校验，再一次性写入 | 报错不留下半截修改 |
+| 54 | `Program` 三处参数校验改 `StructuredError(ArgParseError)`；生成器未知选项中文化为「未知选项」 | 终止性参数错误不是警告，--quiet 不得吞掉 |
+| 55 | `DiagCommand` 用法/枚举对齐 recent/fence/ack/detail；`HooksCommand` 事件清单收敛为 `SupportedEvents` 常量并用于 add/remove/test/list 全部提示 | 帮助文案以真实分支为准 |
+| 56 | `VendorCommand`：切换前记录 Protocol 是否 Hub，切换成功且原为 Hub 时追加「已退出 Hub 托管…重启可回到托管」 | 协议被改写必须显式告知 |
+
 ## 4. 验收表（四列）
 
 | 基建实现 | 消费点 | 已实现 | 已验收（真机输出） |
@@ -151,6 +175,23 @@
 | 目标生命周期回执 | /goal pause、/goal resume | ✅ | 无目标：`当前没有进行中的目标，无法暂停（/goal <描述> 启动新目标）`、`…无法恢复…`（修复前「已暂停」「已恢复」假回执）；运行中 resume：`目标当前状态: 运行中，无需恢复`；GoalCommandTest 40 项通过 |
 | 诊断与报告口径 | /doctor、/skills info、/insights | ✅ | `/doctor`：`活跃接口 (5)`（修复前 30+ 条含 WFP/QoS 伪接口）、`供应商: openai（凭据与端点由本机 Hub 管理: C:\Users\54076\.jcc\auth.yml）`（修复前 anthropic + API 密钥未设置）；`/skills info bogus` 附列表指引；洞察 HTML 全中文且 AI 文本已转义；Doctor/Skills 测试 17 项通过 |
 | 续批单元测试 | ResumeCommandTests / ContextCommandTest / 本批命令组 | ✅ | Host 18 通过（含 UTC 时间戳回归、完整 ID 回退）；Composition 51+7+68 通过（Status/Agents/Skills/Mcp、Context、Brief/Memory/Sampling/Thinkback，含 brief 单次输出回归） |
+
+| 会话删除安全 | /session delete | ✅ | Host SessionCommandTests：22/22（当前会话拒绝、交互拒绝不删、显式 ID 直删）；bridge 管道 `delete <other>` 直删并回执「已删除会话」 |
+| 启动参数校验 | --vendor / --profile / --model | ✅ | `--vendor bogus` → `--vendor 'bogus' 不在 Hub 可用供应商中（可用: agnes, anthropic, deepseek, openai, sensenova, zhipu）`，exit 1；`--profile bogus` → `Profile 'bogus' 不存在。可用 Profile: base, ci, headless, sdk`；`--model bogus-model` → `--model 'bogus-model' 不在 Hub 可用模型中（… 等 54 个）`；`--model gpt-4.1 --vendor openai` → session_info `model: gpt-4.1` |
+| bridge 空提交 | bridge submit | ✅ | `{"type":"submit","seq":2}` → `{"type":"error","message":"submit 缺少 text 字段，已忽略本次提交。","ackSeq":2}` + `turn_completed`；后续 `/status` 正常；BridgeServeMultiQueryTests 5/5 |
+| 环境变量凭据 | /env | ✅ | `/env CODEARTS` → `CODEARTS_CLI_AK=HPUA***POY8`、`CODEARTS_CLI_SK=pGj9***FsWr`、`共 2 个环境变量（2 个敏感值已脱敏）`；EnvCommandTests 19/19 |
+| 版本与说明标签 | /version /release-notes | ✅ | `/version`：`系统: Microsoft Windows 10.0.19045`；发布说明标签改「版本 x:」（ReleaseNotesCommandTest 6/6） |
+| 模型切换校验 | /model | ✅ | `/model bogus-xyz` → `未知模型: bogus-xyz（输入 /model 查看 openai 可用模型）` 且 `model = gpt-4o-mini` 未变；`/model gpt-4.1` 后 `model = gpt-4.1`；再切回 gpt-4o-mini 验证恢复；ModelCommandTest 13/13 |
+| 采样参数原子性 | /sampling | ✅ | `/sampling 0.7 abc` → `无效最大 Token 数: abc。须为正整数`，紧接 `/sampling` 仍为 `温度 默认, 最大 Token 默认`；SamplingCommandTest 15/15 |
+| 参数错误呈现 | CLI 参数 | ✅ | `--output-style bogus` → `✖ [ARG_PARSE_ERROR] 未知选项: --output-style` + `💡 使用 --help 查看可用选项`，exit 3；`--quiet --permission-mode bogus` 仍显示错误（修复前被静默） |
+| 提示与用法对齐 | /diag /hooks | ✅ | bridge `/hooks test BogusEvent` 与 `/hooks remove BogusEvent echo hi` 均附 `支持的事件: PreToolUse, … PostCompact`；DiagCommandTest 用法断言对齐 detail |
+| Hub 托管退出提示 | /vendor | ✅ | Hub 下 `/vendor anthropic`：原有端点/缺密钥提示后新增 `已退出 Hub 托管：后续请求直连 anthropic，不再经本机 Hub 路由；如需回到托管请重启 jcc`（探针前后 settings.json sha256 一致） |
+| 回归与全仓编译 | 本批全部 | ✅ | Build-AllDomains：239 个项目通过（2m01s）；Host.Tests 1534/1534；Composition.Tests 1224/1224 |
+
+- `/session delete` 的真实 TUI 二次确认弹层未目测：以注入 `Confirm` 的宿主判定与单测覆盖，真实 TTY 行为待 TUI 回归。
+- Hub 托管下 `/vendor` 切回托管需重启（设计如此，已在回执中说明）；重启后的 Hub 重新选择模型未在本轮重测。
+- `--model` 严格校验仅覆盖 Hub 模式：非 Hub 自定义模型仍按 `JCC_MODEL_ID` 语义放行（不在本批范围）。
+- bridge 图片附件-only 提交（images 无 text）未在本批重测；空 text 且无附件已拒绝。
 
 ## 5. 未验证路径 / 残余风险
 
@@ -191,3 +232,15 @@
 - `f987e6c6f` fix: 成本记账补 API 耗时且状态视图不再刷全量工具清单
 - `dc053ffc5` fix: 目标暂停恢复不再对无目标报假回执
 - `d7664db6c` fix: 诊断口径与洞察报告收口
+- `d942ef80f` fix: 会话删除增加交互确认并拦截当前会话
+- `ae40e058d` fix: 无效 vendor 与 Profile 报错中文化且不再静默回退
+- `63744df03` fix: bridge 空提交在协议层结构化拒绝，避免 NRE 英文原文冒烟
+- `1dcccc8ff` fix: /env 脱敏 _AK/_SK 结尾的云凭据变量
+- `fa61fcf7e` fix: 版本与发布说明输出英文标签中文化
+- `1c4218614` fix: Hub 模式下 --model 生效且未命中即报错
+- `b7008f4fe` fix: /model 拒绝目录外的未知模型，不再污染持久化配置
+- `be23daafa` fix: /sampling 先校验后写入，非法 MaxTokens 不再留下半截温度
+- `c6a1e1b90` fix: 参数错误统一结构化呈现并中文化未知选项
+- `1529b3ca9` fix: /diag 用法与实际支持的 detail 对齐，/hooks 未知事件补可用清单
+- `9f548233f` fix: Hub 托管下切换供应商时明示已脱离 Hub 路由
+- `0ed23dd8c` test: 对齐版本/发布说明/diag 文案断言

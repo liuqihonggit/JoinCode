@@ -112,12 +112,16 @@ public sealed class MeetingBudgetData {
     /// <summary>成员已结算花费（memberId → USD）。</summary>
     public Dictionary<string, decimal> MemberSpent { get; set; } = [];
 
+    /// <summary>成员掉线记录（memberId → 原因快照）— DSG060 / ADR 0204。</summary>
+    public Dictionary<string, MemberOfflineRecordData> Offline { get; set; } = [];
+
     /// <summary>从不可变账本创建 DTO。</summary>
     public static MeetingBudgetData FromState(MeetingBudget budget) => new() {
         TotalUsd = budget.TotalUsd,
         SpentUsd = budget.SpentUsd,
         Reserved = budget.Reserved.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
         MemberSpent = budget.MemberSpent.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
+        Offline = budget.Offline.ToDictionary(kvp => kvp.Key, kvp => MemberOfflineRecordData.FromRecord(kvp.Value)),
     };
 
     /// <summary>还原为不可变账本状态。</summary>
@@ -126,5 +130,30 @@ public sealed class MeetingBudgetData {
         SpentUsd = SpentUsd,
         Reserved = Reserved.ToImmutableDictionary(),
         MemberSpent = MemberSpent.ToImmutableDictionary(),
+        Offline = Offline.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.ToRecord()).ToImmutableDictionary(),
+    };
+}
+
+/// <summary>成员掉线记录序列化 DTO — DSG060 / ADR 0204。</summary>
+public sealed class MemberOfflineRecordData {
+    /// <summary>掉线原因状态。</summary>
+    public PresenceStatus Status { get; set; }
+    /// <summary>原因说明。</summary>
+    public string Reason { get; set; } = string.Empty;
+    /// <summary>掉线发生时间（UTC）。</summary>
+    public DateTime AtUtc { get; set; }
+
+    /// <summary>从不可变记录创建 DTO。</summary>
+    public static MemberOfflineRecordData FromRecord(MemberOfflineRecord record) => new() {
+        Status = record.Status,
+        Reason = record.Reason,
+        AtUtc = record.AtUtc,
+    };
+
+    /// <summary>还原为不可变记录。</summary>
+    public MemberOfflineRecord ToRecord() => new() {
+        Status = Status,
+        Reason = Reason,
+        AtUtc = AtUtc,
     };
 }

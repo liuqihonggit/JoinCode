@@ -458,6 +458,50 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         return Task.FromResult(_registry.TryGetRoom(teamId, out var room) ? room.SpeakingMode : SpeakingMode.FreeChat);
     }
 
+    /// <summary>获取房间会议额度账本 — DSG060 / ADR 0204。</summary>
+    public Task<MeetingBudget> GetBudgetAsync(string teamId, CancellationToken cancellationToken = default) {
+        return Task.FromResult(_registry.TryGetRoom(teamId, out var room) ? room.Budget : new MeetingBudget());
+    }
+
+    /// <summary>提交会议额度账本变更（写操作进 Actor 串行）— DSG060 / ADR 0204。</summary>
+    public async Task<OperationResult<MeetingBudget?>> UpdateBudgetAsync(
+        string teamId,
+        MeetingBudget budget,
+        IReadOnlyList<string>? offlineMemberIds = null,
+        CancellationToken cancellationToken = default) {
+        var reply = TcsFactory.Create<OperationResult<MeetingBudget?>>();
+        _actor.Tell(new UpdateBudgetCmd(teamId, budget, offlineMemberIds, reply));
+        return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<OperationResult<MeetingBudget?>> UpdateBudgetInternalAsync(
+        string teamId,
+        MeetingBudget budget,
+        IReadOnlyList<string>? offlineMemberIds,
+        CancellationToken cancellationToken) {
+        if (!_registry.TryGetRoom(teamId, out var room)) {
+            return OperationResult<MeetingBudget?>.Fail($"团队 {teamId} 不存在");
+        }
+
+        var newDetails = room.MemberDetails;
+        if (offlineMemberIds is not null) {
+            foreach (var memberId in offlineMemberIds) {
+                if (newDetails.TryGetValue(memberId, out var member) && member.IsActive) {
+                    newDetails = newDetails.SetItem(memberId, member with { IsActive = false });
+                }
+            }
+        }
+
+        room = room with {
+            Budget = budget,
+            MemberDetails = newDetails,
+            Info = room.Info with { MemberDetails = [.. newDetails.Values] },
+        };
+        _registry.UpdateRoom(teamId, room);
+        await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+        return OperationResult<MeetingBudget?>.Ok(budget);
+    }
+
     /// <summary>
     /// 推进一轮轮盘，点名下一发言者 — DSG059 / ADR 0203。
     /// </summary>
@@ -891,6 +935,9 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
                 break;
                 case SetSpeakingModeCmd(var teamId, var mode, var moderatorId, var reply):
                 reply.SetResult(await _owner.SetSpeakingModeInternalAsync(teamId, mode, moderatorId, ct).ConfigureAwait(false));
+                break;
+                case UpdateBudgetCmd(var teamId, var budget, var offlineMemberIds, var reply):
+                reply.SetResult(await _owner.UpdateBudgetInternalAsync(teamId, budget, offlineMemberIds, ct).ConfigureAwait(false));
                 break;
                 case AdvanceRoundCmd(var teamId, var waterlineThreshold, var reply):
                 reply.SetResult(await _owner.AdvanceRoundInternalAsync(teamId, waterlineThreshold, ct).ConfigureAwait(false));

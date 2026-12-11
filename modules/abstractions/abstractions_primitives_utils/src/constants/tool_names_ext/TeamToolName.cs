@@ -59,4 +59,16 @@ public enum TeamToolName {
     [EnumValue("team_speech_choice")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     TeamSpeechChoice,
+
+    [EnumValue("team_get_budget")]
+    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
+    TeamGetBudget,
+
+    [EnumValue("team_budget_check")]
+    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
+    TeamBudgetCheck,
+
+    [EnumValue("team_mark_offline")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    TeamMarkOffline,
 }

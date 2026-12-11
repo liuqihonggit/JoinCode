@@ -402,6 +402,98 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Success().WithText(text).Build();
     }
 
+    /// <summary>查看会议预算与成员额度/在线状态（meeting-brief）— DSG060 / ADR 0204。</summary>
+    [McpTool(TeamToolNameEnumConstants.TeamGetBudget, "Get meeting budget brief with member quota and presence", "team")]
+    public async Task<ToolResult> TeamGetBudgetAsync(
+        [McpToolParameter("Team ID")] string team_id,
+        CancellationToken cancellationToken = default) {
+        var budget = await _teamManager.GetBudgetAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var team = await _teamManager.GetTeamAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var members = (team?.MemberDetails ?? []).Select(m => new BriefMember {
+            AgentId = m.AgentId,
+            Role = m.Role,
+            QuotaUsd = m.Model?.QuotaUsd,
+            IsActive = m.IsActive,
+            Status = budget.Offline.TryGetValue(m.AgentId, out var offline) ? offline.Status : PresenceStatus.Active,
+        }).ToList();
+        var brief = MeetingBrief.Build(budget, members);
+        var text = "会议预算简报\n" + string.Join("\n", brief.Lines);
+        return ToolResultBuilder.Success().WithText(text).Build();
+    }
+
+    /// <summary>发言前预算准入检查（BudgetLedger.Check + PresencePolicy.Decide，不落状态）— DSG060 / ADR 0204。</summary>
+    [McpTool(TeamToolNameEnumConstants.TeamBudgetCheck, "Preflight budget check for a member speech", "team")]
+    public async Task<ToolResult> TeamBudgetCheckAsync(
+        [McpToolParameter("Team ID")] string team_id,
+        [McpToolParameter("Speaker agent ID")] string member_id,
+        [McpToolParameter("Estimated cost in USD")] string estimated_cost_usd,
+        CancellationToken cancellationToken = default) {
+        if (!decimal.TryParse(estimated_cost_usd, out var cost) || cost < 0m) {
+            var diag = BuildValidationDiagnostic("team_budget_check", $"预估成本非法: {estimated_cost_usd}（应为非负数字，如 0.05）");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var team = await _teamManager.GetTeamAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var member = team?.MemberDetails.FirstOrDefault(m => m.AgentId == member_id);
+        var quota = member?.Model?.QuotaUsd;
+        var budget = await _teamManager.GetBudgetAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var decision = BudgetLedger.Check(budget, member_id, quota, cost);
+        var verdict = PresencePolicy.Decide(decision, 0);
+        var text = decision.Allowed
+            ? $"准入通过 · 成员: {member_id}\n预估: {cost:F4} USD\n" +
+              $"成员剩余: {(decision.MemberRemainingUsd is { } r ? $"{r:F4} USD" : "未单设")}\n会议池剩余: {decision.MeetingRemainingUsd:F4} USD"
+            : $"准入拒绝 · 成员: {member_id}\n层级: {decision.Shortfall}\n{verdict.Reason}";
+        return ToolResultBuilder.Success().WithText(text).Build();
+    }
+
+    /// <summary>标记成员掉线并落账本（释放预占 + 置 is_active=false）— DSG060 / ADR 0204。</summary>
+    [McpTool(TeamToolNameEnumConstants.TeamMarkOffline, "Mark a member offline with reason", "team")]
+    public async Task<ToolResult> TeamMarkOfflineAsync(
+        [McpToolParameter("Team ID")] string team_id,
+        [McpToolParameter("Member agent ID")] string member_id,
+        [McpToolParameter("Reason status: quota_exhausted / too_many_errors / manual")] string status,
+        [McpToolParameter("Reason detail", Required = false)] string? reason = null,
+        CancellationToken cancellationToken = default) {
+        if (!TryParsePresenceStatus(status, out var parsed)) {
+            var diag = BuildValidationDiagnostic("team_mark_offline", $"未知状态: {status}（可选: quota_exhausted / too_many_errors / manual）");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var budget = await _teamManager.GetBudgetAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var record = new MemberOfflineRecord {
+            Status = parsed,
+            Reason = string.IsNullOrWhiteSpace(reason) ? $"成员被标记掉线：{parsed}" : reason,
+            AtUtc = DateTime.UtcNow,
+        };
+        var newBudget = BudgetLedger.Cancel(budget with {
+            Offline = budget.Offline.SetItem(member_id, record),
+        }, member_id);
+        var result = await _teamManager.UpdateBudgetAsync(team_id, newBudget, [member_id], cancellationToken).ConfigureAwait(false);
+        if (!result.Success) {
+            var diag = BuildOperationFailedDiagnostic("team_mark_offline", result.ErrorMessage ?? "标记失败");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var text = $"成员 {member_id} 已掉线（{parsed}）· 轮盘将自动跳过\n原因: {record.Reason}";
+        return ToolResultBuilder.Success().WithText(text).Build();
+    }
+
+    private static bool TryParsePresenceStatus(string? raw, out PresenceStatus status) {
+        switch (raw?.Trim().ToLowerInvariant()) {
+            case "quota_exhausted":
+            case "quota":
+                status = PresenceStatus.QuotaExhausted;
+                return true;
+            case "too_many_errors":
+            case "errors":
+                status = PresenceStatus.TooManyErrors;
+                return true;
+            case "manual":
+                status = PresenceStatus.Manual;
+                return true;
+            default:
+                status = PresenceStatus.Active;
+                return false;
+        }
+    }
+
     private static bool TryParseSpeakingMode(string? raw, out SpeakingMode mode) {
         switch (raw?.Trim().ToLowerInvariant()) {
             case "round_robin":

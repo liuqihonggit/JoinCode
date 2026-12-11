@@ -37,6 +37,9 @@ public sealed record MeetingBudget {
     /// <summary>成员已结算花费（memberId → USD）。</summary>
     public ImmutableDictionary<string, decimal> MemberSpent { get; init; } = ImmutableDictionary<string, decimal>.Empty;
 
+    /// <summary>成员在场状态（memberId → 掉线记录）；缺席表示在场 — DSG060 / ADR 0204。</summary>
+    public ImmutableDictionary<string, MemberOfflineRecord> Offline { get; init; } = ImmutableDictionary<string, MemberOfflineRecord>.Empty;
+
     /// <summary>当前预占总额（USD）。</summary>
     public decimal ReservedTotal => Reserved.Values.Sum();
 
@@ -48,6 +51,16 @@ public sealed record MeetingBudget {
 
     /// <summary>取成员在途预占；未记录按 0。</summary>
     public decimal ReservedOf(string memberId) => Reserved.TryGetValue(memberId, out var value) ? value : 0m;
+}
+
+/// <summary>成员掉线记录 — 状态 + 原因 + 发生时间，随账本持久化（DSG060 / ADR 0204）。</summary>
+public sealed record MemberOfflineRecord {
+    /// <summary>掉线原因状态。</summary>
+    public required PresenceStatus Status { get; init; }
+    /// <summary>面向提示/日志的原因说明。</summary>
+    public required string Reason { get; init; }
+    /// <summary>掉线发生时间（UTC）。</summary>
+    public DateTime AtUtc { get; init; }
 }
 
 /// <summary>

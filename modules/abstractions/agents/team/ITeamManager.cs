@@ -176,6 +176,22 @@ public interface ITeamManager : IAsyncDisposable {
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 获取房间会议额度账本（不存在时返回默认总池 200 USD）— DSG060 / ADR 0204。
+    /// </summary>
+    Task<MeetingBudget> GetBudgetAsync(
+        string teamId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 提交额度账本变更（预占/冲正/掉线记录由编排层纯逻辑算好后写回）— DSG060 / ADR 0204。
+    /// </summary>
+    Task<OperationResult<MeetingBudget?>> UpdateBudgetAsync(
+        string teamId,
+        MeetingBudget budget,
+        IReadOnlyList<string>? offlineMemberIds = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 设置成员活跃状态
     /// </summary>
     Task<OperationResult<TeamInfo?>> SetMemberActiveAsync(

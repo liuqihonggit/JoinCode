@@ -1,4 +1,4 @@
-; Unshipped analyzer release
+﻿; Unshipped analyzer release
 ; https://github.com/dotnet/roslyn-analyzers/blob/main/src/Microsoft.CodeAnalysis.Analyzers/ReleaseTrackingAnalyzers.Help.md
 
 ### New Rules
@@ -14,3 +14,5 @@ JCC4027 | PartCatalog | Error | 节点绑定键重复
 JCC4028 | PartCatalog | Error | 绑定键的消费点未在 root.yaml 登记
 JCC4038 | PartCatalog | Error | 管道装配计划不完整
 JCC4039 | PartCatalog | Error | 管道步骤缺少 new/resolve
+JCC4040 | CapabilityNodes | Error | 能力 id 重复
+JCC4041 | CapabilityNodes | Error | 能力条目缺少 id

@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
         <ProjectType>library</ProjectType>
@@ -86,6 +86,8 @@
     <AdditionalFiles Include="$(RepoRoot)resources/composition/services/**/*.yaml" />
     <!-- Bridge 管道内部中间件顺序（BridgePipelineGenerator 展开为 BridgePipelineParts） -->
     <AdditionalFiles Include="$(RepoRoot)resources/composition/pipelines/**/*.yaml" />
+    <!-- 能力节点常量（CapabilityNodesGenerator） -->
+    <AdditionalFiles Include="$(RepoRoot)resources/composition/capabilities.yaml" />
     <!-- 零件目录（属性扫描）只在本程序集产出：它是唯一拥有最宽编译闭包的宿主。 -->
     <CompilerVisibleProperty Include="JccPartCatalogScan" />
   </ItemGroup>

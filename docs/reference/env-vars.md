@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **154** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **155** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 | 变量 | 读取点 |
 |---|---|
@@ -30,6 +30,7 @@
 | `JCC_BRIDGE_USE_CCR_V2` | `modules/services/bridge/core/runtime/BridgeRuntimeGate.cs`, `modules/services/bridge/session/main/pipeline/middleware/WorkCcrV2RegisterMiddleware.cs` |
 | `JCC_BRIEF` | `modules/composition/composition_tests/commands/BriefCommandTest.cs` |
 | `JCC_BROWSER_AUTOMATION` | `modules/composition/composition/dependency_injection/core/ServiceRegistration.CoreServices.cs` |
+| `JCC_BUILD_SINGLE_ENTRY` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_CAPABILITIES_DIR` | `modules/apps/engine/app/modules/CapabilityManifest.cs` |
 | `JCC_CLI_AUDIT_LOG` | `modules/abstractions/abstractions_primitives_tools_tests/CliAuthorizationBrokerTests.cs` |
 | `JCC_CLI_AUTH_PIPE` | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 8 处 |

@@ -32,6 +32,9 @@ public sealed class ChatRoomStateData {
     /// <summary>轮盘状态快照（null 表示未开局或未启用轮盘）— DSG059 / ADR 0203。</summary>
     public RoundRobinStateData? RoundRobin { get; set; }
 
+    /// <summary>会议双层额度账本快照 — DSG060 / ADR 0204。</summary>
+    public MeetingBudgetData Budget { get; set; } = new();
+
     /// <summary>从 ChatRoomState 创建可序列化 DTO — 消息列表从 MessagesByTime 读取(已按时间排序)</summary>
     public static ChatRoomStateData FromState(ChatRoomState state) => new() {
         Info = state.Info,
@@ -43,6 +46,7 @@ public sealed class ChatRoomStateData {
         MaxMessageCount = state.MaxMessageCount,
         SpeakingMode = state.SpeakingMode,
         RoundRobin = state.RoundRobin is null ? null : RoundRobinStateData.FromState(state.RoundRobin),
+        Budget = MeetingBudgetData.FromState(state.Budget),
     };
 
     /// <summary>从 DTO 恢复 ChatRoomState（不可变集合 + WithMessages 构建双索引）</summary>
@@ -56,6 +60,7 @@ public sealed class ChatRoomStateData {
             MaxMessageCount = MaxMessageCount,
             SpeakingMode = SpeakingMode,
             RoundRobin = RoundRobin?.ToState(),
+            Budget = Budget.ToState(),
         };
         return state.WithMessages(Messages);
     }
@@ -88,5 +93,38 @@ public sealed class RoundRobinStateData {
         Round = Round,
         Spoken = Spoken.ToImmutableHashSet(),
         Waterline = Waterline,
+    };
+}
+
+/// <summary>
+/// 会议额度账本序列化 DTO — 不可变字典转 Dictionary 承载 — DSG060 / ADR 0204。
+/// </summary>
+public sealed class MeetingBudgetData {
+    /// <summary>会议总池上限（USD）。</summary>
+    public decimal TotalUsd { get; set; } = MeetingBudget.DefaultTotalUsd;
+
+    /// <summary>已结算的会议累计花费（USD）。</summary>
+    public decimal SpentUsd { get; set; }
+
+    /// <summary>在途预占（memberId → 估值 USD）。</summary>
+    public Dictionary<string, decimal> Reserved { get; set; } = [];
+
+    /// <summary>成员已结算花费（memberId → USD）。</summary>
+    public Dictionary<string, decimal> MemberSpent { get; set; } = [];
+
+    /// <summary>从不可变账本创建 DTO。</summary>
+    public static MeetingBudgetData FromState(MeetingBudget budget) => new() {
+        TotalUsd = budget.TotalUsd,
+        SpentUsd = budget.SpentUsd,
+        Reserved = budget.Reserved.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
+        MemberSpent = budget.MemberSpent.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
+    };
+
+    /// <summary>还原为不可变账本状态。</summary>
+    public MeetingBudget ToState() => new() {
+        TotalUsd = TotalUsd,
+        SpentUsd = SpentUsd,
+        Reserved = Reserved.ToImmutableDictionary(),
+        MemberSpent = MemberSpent.ToImmutableDictionary(),
     };
 }

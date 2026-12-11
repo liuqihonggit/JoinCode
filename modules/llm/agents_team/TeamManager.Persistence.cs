@@ -60,6 +60,11 @@ public sealed partial class TeamManager {
                         room = room with { RoundRobin = rr.ToState() };
                     }
 
+                    // 恢复会议额度账本（DSG060 / ADR 0204）；旧数据无此字段时保留默认总池 200 USD
+                    if (data.MeetingBudgets is not null && data.MeetingBudgets.TryGetValue(team.TeamId, out var budget)) {
+                        room = room with { Budget = budget.ToState() };
+                    }
+
                     _registry.AddRoom(team.TeamId, room);
                 }
             }
@@ -102,7 +107,10 @@ public sealed partial class TeamManager {
                     .ToDictionary(kvp => kvp.Key, kvp => kvp.Value.SpeakingMode),
                 RoundRobins = roomsSnapshot
                     .Where(kvp => kvp.Value.RoundRobin is not null)
-                    .ToDictionary(kvp => kvp.Key, kvp => RoundRobinStateData.FromState(kvp.Value.RoundRobin ?? new RoundRobinState()))
+                    .ToDictionary(kvp => kvp.Key, kvp => RoundRobinStateData.FromState(kvp.Value.RoundRobin ?? new RoundRobinState())),
+                MeetingBudgets = roomsSnapshot.ToDictionary(
+                    kvp => kvp.Key,
+                    kvp => MeetingBudgetData.FromState(kvp.Value.Budget))
             };
 
             var dir = Path.GetDirectoryName(_stateFilePath);

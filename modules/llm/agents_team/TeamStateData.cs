@@ -31,4 +31,7 @@ public sealed class TeamStateData {
 
     /// <summary>各房间轮盘状态映射（teamId → 轮盘快照）— DSG059 / ADR 0203。</summary>
     public Dictionary<string, RoundRobinStateData> RoundRobins { get; set; } = [];
+
+    /// <summary>各房间会议额度账本映射（teamId → 账本快照）— DSG060 / ADR 0204。</summary>
+    public Dictionary<string, MeetingBudgetData> MeetingBudgets { get; set; } = [];
 }

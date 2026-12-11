@@ -21,10 +21,11 @@
 - 说明：端点投影真机链路（连接画像 → IQueryServiceFactory.Create → 实际发请求）在 P4 装配层接入后验收；P1 真机聚焦数据契约兼容性与纯函数单测。
 
 ### P2 双层额度账本
-- [ ] P2.1 `budget-ledger` 零件：双层记账纯逻辑（发言前预估 / 发言后结算 / 先成员后会议池）
-- [ ] P2.2 `MeetingBudget` DTO + 持久化（默认 200 USD / 成员扣减明细）
-- [ ] P2.3 关键点单测：默认 200 / 双层扣减顺序 / 超限判定 / 成员无额度时只用会议池
-- [ ] P2.4 编译 → 真机验额度扣减与开会提示 → commit
+- [x] P2.1 `BudgetLedger` 零件：双层记账纯逻辑（EstimateCost / Check 双层准入 / Reserve 预占 / Settle 按实际 token 冲正 / Cancel 回滚）
+- [x] P2.2 `MeetingBudget` 不可变状态 + `MeetingBudgetData` DTO 双向转换 + 挂 `ChatRoomState.Budget` + `TeamStateData.MeetingBudgets` 持久化载体 + JsonContext 注册
+- [x] P2.3 关键点单测 10/10（默认 200 / 双层顺序 / 超限分层 / 无成员额度只用会议池 / 预占挤占 / 冲正按实际 / 成员隔离 / Cancel / DTO 往返 / 成本公式）
+- [x] P2.4 全仓 239 项目编译通过 → 重编 CLI → 真机 49 房间账本落盘含默认 200 + 独立进程读回无回归 → commit
+- 说明：账本是纯逻辑零件，真实 token 扣减链路（连接画像 → 查询服务 → usage → Settle）在 P4 装配层接工具入口后验收；P2 真机覆盖 save/load 往返与旧数据兼容。
 
 ### P3 掉线判定与开会提示
 - [ ] P3.1 `presence-policy` 零件：额度不足/连续错误 → 成员掉线 + 原因
@@ -44,7 +45,7 @@
 |--------|----------|--------|--------|----------------|
 | A1 成员模型字段 + 每成员不同模型 | `ModelRef` DTO | connection-profile | ✅ | ✅ 单测 8/8（每成员不同 modelId/endpoint）+ 真机 49 旧团队兼容 |
 | A2 成员级 endpoint（反向代理/不同端口） | `ProviderConfig.Endpoint` 复用 | IQueryServiceFactory.Create | ✅ | ✅ 单测含端口 URL 原样保留；真机发请求链路待 P4 装配 |
-| A3 双层额度账本（默认 200 USD） | `budget-ledger` 零件 | 发言前/后 | ☐ | ☐ |
+| A3 双层额度账本（默认 200 USD） | `BudgetLedger` 纯逻辑 + `MeetingBudgetData` | 发言前/后（P4 接工具） | ✅ | ✅ 单测 10/10 + 真机 49 房间账本落盘 totalUsd=200 / 独立进程读回 |
 | A4 额度不足掉线 | `presence-policy` 零件 | 轮盘点名跳过 | ☐ | ☐ |
 | A5 开会提示预算/成员状态 | `meeting-brief` 零件 | 会议启动 | ☐ | ☐ |
 | A6 傻瓜化 JSON 配置 | meeting.json schema + 校验 | 编排层加载 | ☐ | ☐ |
@@ -58,6 +59,9 @@
 | `dotnet test ... --filter ConnectionProfileTests` | 通过 8/8，64ms | 成功-端口URL/密钥环境变量/每成员不同模型；失败-非法endpoint/缺provider/缺key_env/空ref |
 | `mcp_call team_list '{}' --json`（新 exe） | `ok:true` 共 49 个旧团队全部列出 | 边界-旧数据无 ModelRef 字段向后兼容 |
 | `mcp_call team_get_speaking_mode`（team_0048，新 exe） | `ok:true` 模式读回正常 | 边界-轮盘状态含新 DTO 序列化不崩 |
+| `mcp_call team_list '{}' --json`（P2 新 exe） | `ok:true` 49 个旧团队全部列出 | 边界-旧数据无 MeetingBudgets 字段向后兼容 |
+| `mcp_call team_set_speaking_mode`（team_0049）→ 读 state.json | `meetingBudgets 房间数: 49`；`team_0049 账本: {"totalUsd": 200, "spentUsd": 0, "reserved": {}, "memberSpent": {}}` | 成功-账本随 save 落盘且默认 200 USD |
+| `mcp_call team_get_speaking_mode`（team_0049，独立进程） | `ok:true` `发言模式: 轮盘辩论 (round_robin)` | 成功-LoadStateAsync 解析含 MeetingBudgets 的 state.json 无回归 |
 
 ### P1 编译/单测记录
 - `dotnet build Abstractions.Models.csproj`：0 警告 0 错误
@@ -66,3 +70,4 @@
 - `dotnet test --filter ConnectionProfileTests`：8/8 通过 64ms
 
 <!-- 🤖 Auto Decision: P1 连接画像做成零 IO 纯静态零件（ConnectionProfile.Project），密钥经注入的 apiKeyResolver 解析而非直读 Environment；原因: 纯函数可确定性单测钉死"密钥只取环境变量值不落名字"红线，直读环境会让单测依赖外部状态违背 ADR 0186；替代方案: 构造函数注入 IConfiguration（需起 DI 容器，高频环超预算，已否决）；验证: 8/8 单测含密钥不落明文断言，全仓 239 项目编译通过，真机 49 个旧团队无新字段正常读出。 -->
+<!-- 🤖 Auto Decision: P2 账本采用「预占+冲正」两阶段（Reserve 锁估值 / Settle 按实际 token 记账），准入是硬门槛但已在飞的发言不追回超估值；原因: 会议预算是硬上限，纯事后结算会让"额度不足掉线"滞后失效，而强行截断已生成的回复不合理；替代方案: 仅事后结算允许透支（否决，破坏硬上限语义）/ 预占即扣死不冲正（否决，实际 token 常低于乐观估值会误扣）；验证: 10/10 单测含双层顺序/预占挤占/冲正按实际/成员隔离，真机 49 房间账本落盘 totalUsd=200 且独立进程读回无回归。 -->

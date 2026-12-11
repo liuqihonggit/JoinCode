@@ -41,6 +41,9 @@ public sealed record ChatRoomState {
     /// <summary>轮盘状态（仅 RoundRobin 模式有意义；null 表示尚未开局）— DSG059 / ADR 0203。</summary>
     public RoundRobinState? RoundRobin { get; init; }
 
+    /// <summary>会议双层额度账本（默认总池 200 USD）— DSG060 / ADR 0204。</summary>
+    public MeetingBudget Budget { get; init; } = new();
+
     /// <summary>是否需要清理（消息数超过 MaxMessageCount）— 不强制删除，提示用户清理。</summary>
     public bool NeedsCleanup => Messages.Count > MaxMessageCount;
 

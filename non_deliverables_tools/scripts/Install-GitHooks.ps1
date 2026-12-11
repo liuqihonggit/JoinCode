@@ -1,11 +1,13 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    安装仓库级 git hooks（当前为 post-checkout 上游自动修复）。
+    安装仓库级 git hooks（post-checkout 上游自动修复 + pre-commit 行尾门禁）。
 
 .DESCRIPTION
     把 non_deliverables_tools/git-hooks/ 下的 hook 复制到 git common dir 的 hooks 目录
-    （所有 worktree 共享）。可重复执行；同名 hook 内容不同时先备份到 .xxx/ 再覆盖。
+    （所有 worktree 共享）。hook 脚本本身不在 .git 里追踪，源头始终是仓库内的
+    non_deliverables_tools/git-hooks/；新克隆/新 worktree 执行本脚本一次即可。
+    可重复执行；同名 hook 内容不同时先备份到 .xxx/ 再覆盖。
 
 .EXAMPLE
     pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1

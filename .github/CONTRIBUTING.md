@@ -33,7 +33,15 @@ dotnet build build/sln/JoinCode.slnx -c Debug
 
 # Day-to-day: only what the working tree touched, seconds instead of minutes
 pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed
+
+# One-time per clone/machine: install repo git hooks (pre-commit line-ending gate, post-checkout upstream fix)
+pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1
 ```
+
+Git never clones `.git/hooks`, so hooks must always come from the tracked
+`non_deliverables_tools/git-hooks/` sources via the installer above. CI also runs
+`Verify-LineEndings.py` in `static-gates`, so contributors who forget the hook still
+get a red PR instead of silently committing CRLF blobs.
 
 Build output lands in `artifacts/bin/`; the main executable is
 `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`.

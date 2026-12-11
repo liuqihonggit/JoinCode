@@ -38,6 +38,24 @@ if (-not (Test-Path $deployDir)) {
     New-Item -ItemType Directory -Force -Path $deployDir | Out-Null
 }
 
+# 辅助函数: 带重试的单文件拷贝。
+# 部署时 jcc/JCC Hub 可能仍在运行，Copy-Item 会因目标 DLL 被占用直接失败；
+# 以前只能人工重跑整个脚本（2026-12-11 实测两次）。这里做短退避重试，仍失败才抛。
+function Copy-FileWithRetry {
+    param([string]$Source, [string]$Destination, [int]$MaxAttempts = 3)
+    for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+        try {
+            Copy-Item -LiteralPath $Source -Destination $Destination -Force -ErrorAction Stop
+            return
+        } catch {
+            if ($attempt -eq $MaxAttempts) {
+                throw ("复制失败（目标可能被占用，已重试 {0} 次）: {1} -> {2}；{3}" -f $MaxAttempts, $Source, $Destination, $_.Exception.Message)
+            }
+            Start-Sleep -Seconds 2
+        }
+    }
+}
+
 # 辅助函数: 拷贝项目产物(exe/dll/json/pdb/xml)到部署目录
 # RequiredProject 非空表示「这个卫星项目必须已编译」：缺产物时直接失败，不再静默跳过。
 # 跳过是会隐藏事故的：部署目录里留着上一次的旧 exe，跑起来才 TypeLoadException
@@ -60,7 +78,7 @@ function Copy-ProjectArtifacts {
     }
     $copied = 0
     foreach ($f in $files) {
-        Copy-Item $f.FullName $DstDir -Force
+        Copy-FileWithRetry -Source $f.FullName -Destination $DstDir
         $copied++
     }
     Write-Host "  ${Label}: $copied 个文件" -ForegroundColor Green

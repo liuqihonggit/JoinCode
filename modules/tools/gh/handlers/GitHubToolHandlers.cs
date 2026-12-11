@@ -380,6 +380,14 @@ public partial class GitHubToolHandlers {
         resolution.Objects++;
         for (var i = 0; i < fields.Length; i++) {
             var field = fields[i];
+            // PR 的 REST state 对 merged/closed 都返回 closed；系统 gh 的 --json state 返回 MERGED。
+            // 不归一化会让 `--json state` 与摘要/实际状态互相矛盾。
+            if (field.Equals("state", StringComparison.OrdinalIgnoreCase) && IsMergedPr(element)) {
+                writer.WritePropertyName(field);
+                writer.WriteStringValue("MERGED");
+                resolution.Fields[i] = true;
+                continue;
+            }
             if (element.TryGetProperty(field, out var value)) {
                 writer.WritePropertyName(field);
                 value.WriteTo(writer);
@@ -466,6 +474,15 @@ public partial class GitHubToolHandlers {
             sb.Append(char.ToLowerInvariant(c));
         }
         return sb.ToString();
+    }
+
+    /// <summary>判断 PR 对象是否已合并 — detail 用 merged，list/search 用 merged_at</summary>
+    private static bool IsMergedPr(JsonElement element) {
+        if (element.ValueKind != JsonValueKind.Object) return false;
+        if (element.TryGetProperty("merged", out var merged) && merged.ValueKind == JsonValueKind.True) return true;
+        return element.TryGetProperty("merged_at", out var mergedAt)
+            && mergedAt.ValueKind == JsonValueKind.String
+            && !string.IsNullOrEmpty(mergedAt.GetString());
     }
 
     /// <summary>

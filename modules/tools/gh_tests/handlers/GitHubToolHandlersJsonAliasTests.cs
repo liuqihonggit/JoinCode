@@ -28,6 +28,21 @@ public sealed partial class GitHubToolHandlersTests {
         text.Should().Contain("\"createdAt\":\"2026-12-07T10:00:00Z\"");
     }
 
+    /// <summary>REST 对 merged/closed 都返回 state=closed；--json state 必须像系统 gh 一样返回 MERGED</summary>
+    [Fact]
+    public async Task PrView_WithJson_State_MergedMapsToMerged() {
+        _api.NextResponse = new GitHubApiResponse {
+            Success = true,
+            StatusCode = 200,
+            Body = """{"number":903,"state":"closed","merged":true,"merged_at":"2026-12-07T15:17:12Z"}""",
+        };
+
+        var result = await _handler.GhPrViewAsync("903", common: new GitHubCommonOptions { JsonFields = "state", Repo = "owner/repo" });
+
+        result.IsError.Should().BeFalse();
+        result.GetFirstText()!.Should().Contain("\"state\":\"MERGED\"");
+    }
+
     /// <summary>系统 gh 的 mergeCommit 是对象 {oid}，REST 只有 merge_commit_sha 字符串 — 形状要对齐，脚本才不用改</summary>
     [Fact]
     public async Task PrView_WithJson_MergeCommit_WrappedAsOidObject() {
@@ -132,6 +147,21 @@ public sealed partial class GitHubToolHandlersTests {
         text.Should().Contain("merged one");
         text.Should().NotContain("closed but not merged");
         text.Should().Contain("merged\t", "已合并的 PR 状态列应显示 merged 而非 closed");
+    }
+
+    /// <summary>列表项没有 merged 布尔字段，但有 merged_at；--json state 同样归一化为 MERGED</summary>
+    [Fact]
+    public async Task PrList_WithJson_State_MergedAtMapsToMerged() {
+        _api.NextResponse = new GitHubApiResponse {
+            Success = true,
+            StatusCode = 200,
+            Body = """[{"number":10,"title":"merged one","state":"closed","merged_at":"2026-12-07T15:17:12Z"}]""",
+        };
+
+        var result = await _handler.GhPrListAsync(common: new GitHubCommonOptions { JsonFields = "state", Repo = "owner/repo" });
+
+        result.IsError.Should().BeFalse();
+        result.GetFirstText()!.Should().Contain("\"state\":\"MERGED\"");
     }
 
     /// <summary>走 search API 时"已合并"的限定词是 is:merged，state:merged 不成立</summary>

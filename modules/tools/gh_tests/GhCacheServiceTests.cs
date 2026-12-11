@@ -166,6 +166,18 @@ public sealed class GhCacheServiceTest {
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
+    public async Task WriteApiAsync_RepoNamedPulls_IsNotMistakenForPrState() {
+        var (svc, kv) = CreateService();
+        // owner 叫 pulls 时，整串 Contains("/pulls") 会把该仓库所有端点误判成 PR 状态并关闭缓存。
+        await svc.WriteApiAsync("/repos/pulls/repo/issues", null, "list", CancellationToken.None);
+        var raw = await kv.GetAsync(Encoding.UTF8.GetBytes("gh:api:/repos/pulls/repo/issues"), CancellationToken.None);
+        raw.Should().NotBeNull("路径段 repos/pulls/repo/issues 不是 PR 端点，应正常缓存");
+        AssertTtl(raw!, TimeSpan.FromSeconds(15));
+        (await svc.TryGetApiAsync("/repos/pulls/repo/issues", null, CancellationToken.None)).Should().Be("list");
+    }
+
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
+    [Fact]
     public async Task TryGetApiAsync_DoesNotRenewTtl() {
         var (svc, kv) = CreateService();
         const string key = "gh:api:/search/issues?q=bug";

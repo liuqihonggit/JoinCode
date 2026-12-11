@@ -53,6 +53,8 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         _chatRoomViewBuilder = new ChatRoomViewBuilder(_registry, _teammateStatusBuilder.GetTeammateStatusesAsync);
         _persistenceFs = fileSystem;
         _stateFilePath = fileSystem is not null ? GetStateFilePath() : null;
+        // 启动诊断：轮盘开关必须有据可查（AGENTS.md §3.2-10）；构造发生在装配期，只打一次。
+        Diag.WriteLine($"[CHAT-ROUND] roundRobin={JccFeatureFlags.TeamRoundRobinEnabled} waterline={JccFeatureFlags.TeamWaterline}");
         _actor = new TeamActor(this, logger);
         _loadTask = FireAndForgetTask<Unit>.FromExistingTask(LoadStateAsync(), "TeamManager init");
     }
@@ -459,9 +461,9 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// <summary>
     /// 推进一轮轮盘，点名下一发言者 — DSG059 / ADR 0203。
     /// </summary>
-    public async Task<OperationResult<RoundTurn?>> AdvanceRoundAsync(string teamId, CancellationToken cancellationToken = default) {
+    public async Task<OperationResult<RoundTurn?>> AdvanceRoundAsync(string teamId, CancellationToken cancellationToken = default, int waterlineThreshold = 0) {
         var reply = TcsFactory.Create<OperationResult<RoundTurn?>>();
-        _actor.Tell(new AdvanceRoundCmd(teamId, reply));
+        _actor.Tell(new AdvanceRoundCmd(teamId, waterlineThreshold, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
 
@@ -483,6 +485,10 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         if (!TeamMessageDispatcher.IsAdminOrOwner(moderatorId, room.MemberDetails, room.Info)) {
             return OperationResult<TeamInfo?>.Fail($"成员 {moderatorId} 无权切换发言模式（仅群主/管理员）");
         }
+        // 开关守卫（领域层，挡住所有调用路径）：轮盘模式需 JCC_TEAM_ROUND_ROBIN=1；切回自由聊天永远允许。
+        if (mode == SpeakingMode.RoundRobin && !JccFeatureFlags.TeamRoundRobinEnabled) {
+            return OperationResult<TeamInfo?>.Fail("轮盘辩论模式未启用：请设置环境变量 JCC_TEAM_ROUND_ROBIN=1");
+        }
 
         var newRoundRobin = mode == SpeakingMode.RoundRobin
             ? (room.RoundRobin ?? new RoundRobinState())
@@ -493,7 +499,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         return OperationResult<TeamInfo?>.Ok(room.Info);
     }
 
-    private async Task<OperationResult<RoundTurn?>> AdvanceRoundInternalAsync(string teamId, CancellationToken cancellationToken) {
+    private async Task<OperationResult<RoundTurn?>> AdvanceRoundInternalAsync(string teamId, int waterlineThreshold, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<RoundTurn?>.Fail($"团队 {teamId} 不存在");
         }
@@ -504,7 +510,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         var orderedActive = GetOrderedActiveMembers(room);
         var current = room.RoundRobin ?? new RoundRobinState();
         var context = room.GetMessages(AdvanceContextLimit);
-        var result = RoundRobinScheduler.Advance(current, orderedActive, context);
+        var result = RoundRobinScheduler.Advance(current, orderedActive, context, waterlineThreshold);
 
         room = room with { RoundRobin = result.State };
         _registry.UpdateRoom(teamId, room);
@@ -886,8 +892,8 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
                 case SetSpeakingModeCmd(var teamId, var mode, var moderatorId, var reply):
                 reply.SetResult(await _owner.SetSpeakingModeInternalAsync(teamId, mode, moderatorId, ct).ConfigureAwait(false));
                 break;
-                case AdvanceRoundCmd(var teamId, var reply):
-                reply.SetResult(await _owner.AdvanceRoundInternalAsync(teamId, ct).ConfigureAwait(false));
+                case AdvanceRoundCmd(var teamId, var waterlineThreshold, var reply):
+                reply.SetResult(await _owner.AdvanceRoundInternalAsync(teamId, waterlineThreshold, ct).ConfigureAwait(false));
                 break;
                 case SubmitSpeechCmd(var teamId, var speakerId, var choice, var content, var reply):
                 reply.SetResult(await _owner.SubmitSpeechInternalAsync(teamId, speakerId, choice, content, ct).ConfigureAwait(false));

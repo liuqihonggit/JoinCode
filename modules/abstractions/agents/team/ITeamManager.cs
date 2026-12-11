@@ -162,7 +162,8 @@ public interface ITeamManager : IAsyncDisposable {
     /// </summary>
     Task<OperationResult<RoundTurn?>> AdvanceRoundAsync(
         string teamId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        int waterlineThreshold = 0);
 
     /// <summary>
     /// 提交被点名者的发言选择（发言/沉默/让贤）；发言走现有广播管道 — DSG059 / ADR 0203。

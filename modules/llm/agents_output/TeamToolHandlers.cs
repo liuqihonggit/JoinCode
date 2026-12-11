@@ -367,7 +367,7 @@ public class TeamToolHandlers {
     public async Task<ToolResult> TeamAdvanceRoundAsync(
         [McpToolParameter("Team ID")] string team_id,
         CancellationToken cancellationToken = default) {
-        var result = await _teamManager.AdvanceRoundAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var result = await _teamManager.AdvanceRoundAsync(team_id, cancellationToken, JccFeatureFlags.TeamWaterline).ConfigureAwait(false);
         if (!result.Success) {
             var diag = BuildOperationFailedDiagnostic("team_advance_round", result.ErrorMessage ?? "推进失败");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();

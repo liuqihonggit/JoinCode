@@ -112,6 +112,12 @@ public enum JccEnvVar {
     [EnumValue("JCC_COORDINATOR_ID")] CoordinatorId,
     [EnumValue("JCC_LEAD_AGENT_ID")] LeadAgentId,
     [EnumValue("JCC_TEAM_ALLOWED_PATHS")] TeamAllowedPaths,
+    [EnumValue("JCC_TEAM_ROUND_ROBIN")]
+    [SubCommandInfo("轮盘辩论发言模式总开关 (未设置=关闭, 1/true/yes=启用；关闭时仅禁用切换为轮盘)", "运行时配置")]
+    TeamRoundRobin,
+    [EnumValue("JCC_TEAM_WATERLINE")]
+    [SubCommandInfo("轮盘水位线阈值 (默认 3，新消息累积达标提示需发言)", "运行时配置")]
+    TeamWaterline,
     // 新增: Brief 模式环境变量绕过（对齐 TS CLAUDE_CODE_BRIEF）
     [EnumValue("JCC_BRIEF")] Brief,
 

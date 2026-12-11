@@ -1,4 +1,4 @@
-namespace JoinCode.Adapters;
+﻿namespace JoinCode.Adapters;
 
 public sealed partial class SessionController {
     /// <summary>缺省上下文窗口兜底（对齐 ChatContextManager.DefaultContextWindowResolver 的 200K）。</summary>
@@ -358,7 +358,7 @@ public sealed partial class SessionController {
     }
 
     private static int ParseApiTimeoutMs() {
-        var env = Environment.GetEnvironmentVariable("JCC_API_TIMEOUT_MS");
+        var env = EnvHelper.Get(JccEnvVar.ApiTimeoutMs);
         if (int.TryParse(env, out var ms) && ms > 0)
             return ms;
         // 默认 120s（修复：原 10s 对慢推理模型过短 — 巨型请求时代曾在重试后被掐致空回复；
@@ -370,7 +370,7 @@ public sealed partial class SessionController {
     private void LogApiTimeoutOnce(int apiTimeoutMs) {
         if (Interlocked.Exchange(ref _run.ApiTimeoutLogged, 1) != 0) return;
         var logger = _deps.ServiceProvider?.GetService<ILogger<SessionController>>();
-        logger?.LogDebug("[SessionController] API timeout: {Ms}ms (JCC_API_TIMEOUT_MS={Env})", apiTimeoutMs, Environment.GetEnvironmentVariable("JCC_API_TIMEOUT_MS") ?? "(未设置)");
+        logger?.LogDebug("[SessionController] API timeout: {Ms}ms (JCC_API_TIMEOUT_MS={Env})", apiTimeoutMs, EnvHelper.Get(JccEnvVar.ApiTimeoutMs) ?? "(未设置)");
     }
 
     private void RecordToolCallForTurnDiff(string toolName, string? resultText, StructuredPatchHunk[]? structuredPatch) {

@@ -1,4 +1,4 @@
-namespace Api.LLM.Fallback;
+﻿namespace Api.LLM.Fallback;
 
 /// <summary>
 /// 流式→非流式 fallback 配置 — 对齐 TS claude.ts 的 fallback 机制
@@ -57,21 +57,21 @@ public sealed record StreamingFallbackConfig {
     public static StreamingFallbackConfig FromEnvironment() {
         var config = new StreamingFallbackConfig();
 
-        var disableFallback = Environment.GetEnvironmentVariable("JCC_DISABLE_STREAMING_FALLBACK");
+        var disableFallback = EnvHelper.Get(JccEnvVar.DisableStreamingFallback);
         if (disableFallback is "1" or "true" or "yes")
             config = config with { Enabled = false };
 
         System.Diagnostics.Debug.WriteLine($"[DIAG-FromEnv] JCC_DISABLE_STREAMING_FALLBACK={disableFallback ?? "(null)"}, Enabled={config.Enabled}");
 
-        var idleTimeout = Environment.GetEnvironmentVariable("JCC_STREAM_IDLE_TIMEOUT_MS");
+        var idleTimeout = EnvHelper.Get(JccEnvVar.StreamIdleTimeoutMs);
         if (int.TryParse(idleTimeout, out var timeoutMs) && timeoutMs > 0)
             config = config with { StreamIdleTimeoutMs = timeoutMs };
 
-        var enableWatchdog = Environment.GetEnvironmentVariable("JCC_ENABLE_STREAM_WATCHDOG");
+        var enableWatchdog = EnvHelper.Get(JccEnvVar.EnableStreamWatchdog);
         if (enableWatchdog is "0" or "false" or "no")
             config = config with { StreamWatchdogEnabled = false };
 
-        var nonStreamingTimeout = Environment.GetEnvironmentVariable("JCC_NON_STREAMING_TIMEOUT_MS");
+        var nonStreamingTimeout = EnvHelper.Get(JccEnvVar.NonStreamingTimeoutMs);
         if (int.TryParse(nonStreamingTimeout, out var nsTimeoutMs) && nsTimeoutMs > 0)
             config = config with { NonStreamingTimeoutMs = nsTimeoutMs };
 

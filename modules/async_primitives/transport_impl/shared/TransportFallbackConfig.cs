@@ -1,4 +1,4 @@
-namespace JoinCode.Transport;
+﻿namespace JoinCode.Transport;
 
 /// <summary>
 /// 传输回退配置 — 控制传输层故障转移、健康检查和熔断器的参数
@@ -34,13 +34,13 @@ public sealed class TransportFallbackConfig {
     /// </summary>
     /// <returns>从环境变量填充的配置实例</returns>
     public static TransportFallbackConfig FromEnvironment() {
-        var envDisable = Environment.GetEnvironmentVariable("JCC_TRANSPORT_FALLBACK");
-        var envCircuitDisable = Environment.GetEnvironmentVariable("JCC_TRANSPORT_CIRCUIT_BREAKER");
-        var envTimeout = Environment.GetEnvironmentVariable("JCC_TRANSPORT_CONNECT_TIMEOUT_MS");
-        var envChainTimeout = Environment.GetEnvironmentVariable("JCC_TRANSPORT_CHAIN_TIMEOUT_MS");
-        var envHealthCheck = Environment.GetEnvironmentVariable("JCC_TRANSPORT_HEALTH_CHECK");
-        var envCbThreshold = Environment.GetEnvironmentVariable("JCC_TRANSPORT_CB_THRESHOLD");
-        var envCbCooldown = Environment.GetEnvironmentVariable("JCC_TRANSPORT_CB_COOLDOWN_MS");
+        var envDisable = JccEnvVar.TransportFallback.ToValue();
+        var envCircuitDisable = JccEnvVar.TransportCircuitBreaker.ToValue();
+        var envTimeout = JccEnvVar.TransportConnectTimeoutMs.ToValue();
+        var envChainTimeout = JccEnvVar.TransportChainTimeoutMs.ToValue();
+        var envHealthCheck = JccEnvVar.TransportHealthCheck.ToValue();
+        var envCbThreshold = JccEnvVar.TransportCbThreshold.ToValue();
+        var envCbCooldown = JccEnvVar.TransportCbCooldownMs.ToValue();
 
         return new TransportFallbackConfig {
             Enabled = envDisable != "0",

@@ -113,6 +113,14 @@ def load_env_vars() -> dict[str, list[str]]:
 
     literal = re.compile(r'GetEnvironmentVariable\(\s*"([A-Z][A-Z0-9_]+)"')
     const_def = re.compile(r'const string (\w+)\s*=\s*"([A-Z][A-Z0-9_]+)"')
+    enum_def = re.compile(r'\[EnumValue\("([^"]+)"\)\](?:\s*\[[^\]]*\])?\s*(\w+),', re.MULTILINE)
+    enum_map: dict[str, str] = {}
+    enum_path = REPO_ROOT / "modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs"
+    try:
+        for value, member in enum_def.findall(enum_path.read_text(encoding="utf-8", errors="replace")):
+            enum_map[member] = value
+    except OSError:
+        enum_map = {}
     consts: dict[str, str] = {}
     # 必须排序：glob 返回的是文件系统枚举顺序（Windows NTFS 与 Linux ext4 不同），
     # 而常量表是「边扫边建」的——A 文件里的 GetEnvironmentVariable(常量) 能否解析
@@ -133,6 +141,13 @@ def load_env_vars() -> dict[str, list[str]]:
             sym = m.group(1).split(".")[-1]
             if sym in consts:
                 add(consts[sym], rel)
+        # 统一枚举读取：只认真正的读取入口，避免把配置映射/测试里的枚举引用算成环境变量读取。
+        for m in re.finditer(r"GetEnvironmentVariable\(\s*(?:[\w.]+\.)?JccEnvVar\.(\w+)\.ToValue\(\)", text):
+            if m.group(1) in enum_map:
+                add(enum_map[m.group(1)], rel)
+        for m in re.finditer(r"EnvHelper\.(?:Get|GetOr|IsTruthy)\(JccEnvVar\.(\w+)", text):
+            if m.group(1) in enum_map:
+                add(enum_map[m.group(1)], rel)
     for opt in load_cli_options(load_flag_names())[0]:
         if opt["env_var"]:
             add(opt["env_var"], CLI_ARG_PATH.relative_to(REPO_ROOT).as_posix())

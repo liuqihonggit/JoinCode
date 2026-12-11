@@ -1,4 +1,4 @@
-namespace JoinCode.Abstractions.Utils;
+﻿namespace JoinCode.Abstractions.Utils;
 
 /// <summary>
 /// 性能计时工具 — 统一启动打点，受 <c>JCC_DEBUG_TIMING</c> 环境变量开关控制（默认关）。
@@ -10,7 +10,7 @@ namespace JoinCode.Abstractions.Utils;
 /// </summary>
 public static class PerfTimer {
     private static readonly bool _enabled =
-        System.Environment.GetEnvironmentVariable("JCC_DEBUG_TIMING") is "1" or "true";
+        JccEnvVar.DebugTiming.ToValue() is "1" or "true";
 
     /// <summary>
     /// 计时作用域 — <c>using var s = PerfTimer.Scope("xxx");</c> 自动在 Dispose 时输出 <c>[TIMING] xxx: Nms</c>。

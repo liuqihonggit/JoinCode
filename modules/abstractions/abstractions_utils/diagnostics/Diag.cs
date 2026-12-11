@@ -1,4 +1,4 @@
-namespace JoinCode.Abstractions.Utils.Diagnostics;
+﻿namespace JoinCode.Abstractions.Utils.Diagnostics;
 
 /// <summary>
 /// 诊断日志统一入口 — 控制启动/运行时诊断输出（[WIRE] [STEP] [MAIN] [BRIDGE-CTOR] [SKILL-CTOR] [DI] [READY] [CliSession] [TokenBudget] [RUN] 等）
@@ -17,7 +17,7 @@ public static class Diag {
     /// 默认 stderr，debug 阶段可设为 stdout 或 both 避免管道缓冲问题
     /// </summary>
     private static readonly string _diagTarget =
-        (Environment.GetEnvironmentVariable("JCC_DIAG_TARGET") ?? TaskOutputType.Stderr.ToValue()).ToLowerInvariant();
+        (JccEnvVar.DiagTarget.ToValue() ?? TaskOutputType.Stderr.ToValue()).ToLowerInvariant();
 
     /// <summary>
     /// 诊断行输出事件 — 每次 WriteLine/WriteLifecycle 输出时触发

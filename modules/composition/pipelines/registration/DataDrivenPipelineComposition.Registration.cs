@@ -1,4 +1,4 @@
-namespace JoinCode.Pipelines;
+﻿namespace JoinCode.Pipelines;
 
 /// <summary>DataDrivenPipelineComposition — Registration。</summary>
 public static partial class DataDrivenPipelineComposition {
@@ -9,29 +9,6 @@ public static partial class DataDrivenPipelineComposition {
         // 基础聊天中间件由 services/pipelines.yaml 声明（场景 pipelines，ADR 0182），
         // 装配入口只取场景子集，不再逐行 AddSingleton。
         services.AddJoinCodePipelinesScenarioServices("pipelines");
-
-        services.AddSingleton(sp => new MetricsMiddleware<WebContext>(sp.GetService<ITelemetryService>()));
-        services.AddSingleton(sp => new MetricsMiddleware<SkillContext>(sp.GetService<ITelemetryService>()));
-        services.AddSingleton(sp => new MetricsMiddleware<CodeContext>(sp.GetService<ITelemetryService>()));
-
-        // TASK126（#40）：dream 是回合结束事件，挂在 StopHookMiddleware 消费的 query_stop_hooks，
-        // 不单独增加一层包裹整个查询的中间件。
-        //
-        // 依赖必须**延迟解析**：McpInitModule 把插件加载后台化（「启动不阻塞等待加载墙钟」），
-        // 而本 hook 在首次查询构建管道时就被构造。构造期抓 IDreamFeature 的写法实测稳定失败
-        // —— 真机 `jcc -p hi` 打出 [DREAM-AUTO] hook disabled: dream subsystem not registered，
-        // 尽管同一份日志里 [CAPS-PLUGIN] dream=load。短会话（单回合 -p）会永久降级。
-        // 改为每次 OnStop 尝试解析，成功即缓存（AutoDreamTrigger 持有扫描节流状态，不能每回合新建）。
-        //
-        // TASK159 — 同一个实例注册两个身份：钩子被宿主当 IQueryStopHook 执行，又要在退出前被当
-        // IStopHookBackgroundWork 排空。原来是两个工厂各自 new 一个，排空时看到的是另一个没有
-        // 在途任务的对象（等于没排空，-p 的整合照样被掐断）。
-        services.AddSingleton(sp => new AutoDreamStopHook(
-            () => ResolveAutoDreamTrigger(sp),
-            sp.GetService<ILogger<AutoDreamStopHook>>()));
-        services.AddSingleton<Core.Query.StopHooks.IQueryStopHook>(sp => sp.GetRequiredService<AutoDreamStopHook>());
-        services.AddSingleton<Core.Query.StopHooks.IStopHookBackgroundWork>(sp => sp.GetRequiredService<AutoDreamStopHook>());
-
         return services;
     }
     /// <summary>

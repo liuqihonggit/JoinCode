@@ -1,4 +1,4 @@
-namespace JoinCode.Pipelines.Middlewares;
+﻿namespace JoinCode.Pipelines.Middlewares;
 
 /// <summary>
 /// 回合结束钩子 — 把「查询完成」这件事转成一次自动记忆整合的投递（TASK126 / TASK103 §2.3 #40）。
@@ -36,7 +36,7 @@ namespace JoinCode.Pipelines.Middlewares;
 /// （JCC1005 又禁止文件内 using）。
 /// </para>
 /// </summary>
-internal sealed class AutoDreamStopHook : Core.Query.StopHooks.IQueryStopHook, Core.Query.StopHooks.IStopHookBackgroundWork, IAsyncDisposable {
+public sealed class AutoDreamStopHook : Core.Query.StopHooks.IQueryStopHook, Core.Query.StopHooks.IStopHookBackgroundWork, IAsyncDisposable {
     private readonly Func<JoinCode.Dream.AutoDreamTrigger?>? _resolveTrigger;
     private readonly ILogger<AutoDreamStopHook>? _logger;
 

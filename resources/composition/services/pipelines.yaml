@@ -19,3 +19,24 @@ parts:
   - id: service/ModalityValidationMiddleware
     type: Core.Context.Modality.ModalityValidationMiddleware
     scenarios: [pipelines]
+
+  - id: service/MetricsMiddleware<WebContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateWebMetrics
+    scenarios: [pipelines]
+  - id: service/MetricsMiddleware<SkillContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateSkillMetrics
+    scenarios: [pipelines]
+  - id: service/MetricsMiddleware<CodeContext>
+    factory: JoinCode.Pipelines.PipelineParts.CreateCodeMetrics
+    scenarios: [pipelines]
+  - id: service/AutoDreamStopHook
+    factory: JoinCode.Pipelines.DataDrivenPipelineComposition.CreateAutoDreamStopHook
+    scenarios: [pipelines]
+  - id: service/IQueryStopHook
+    service: Core.Query.StopHooks.IQueryStopHook
+    factory: JoinCode.Pipelines.DataDrivenPipelineComposition.ResolveQueryStopHook
+    scenarios: [pipelines]
+  - id: service/IStopHookBackgroundWork
+    service: Core.Query.StopHooks.IStopHookBackgroundWork
+    factory: JoinCode.Pipelines.DataDrivenPipelineComposition.ResolveStopHookBackgroundWork
+    scenarios: [pipelines]

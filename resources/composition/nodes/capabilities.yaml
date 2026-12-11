@@ -1,0 +1,22 @@
+# 节点零件绑定 — capabilities 域。
+# 能力节点此前用 [NodeFactory] 标注，但节点 ID 常量现在由 CapabilityNodesGenerator 从
+# capabilities.yaml 生成：Roslyn 生成器之间看不到彼此输出，NodeFactoryCatalogGenerator
+# 无法解析「Id = CapabilityNodes.Todo」这类生成常量作特性实参。
+# 因此能力节点改走本 YAML 绑定（ADR 0178 D2/D4），capabilities.yaml 仍是能力 ID 的唯一真相。
+namespace: JoinCode.Composition.NodeRegistry
+assembly: JoinCode.Composition
+parts:
+  - key: capabilities:todo
+    type: TodoCapabilityNode
+  - key: capabilities:task
+    type: TaskCapabilityNode
+  - key: capabilities:cron
+    type: CronCapabilityNode
+  - key: capabilities:goal
+    type: GoalCapabilityNode
+  - key: capabilities:memdir
+    type: MemdirCapabilityNode
+  - key: capabilities:dream
+    type: DreamCapabilityNode
+  - key: capabilities:code-index
+    type: CodeIndexCapabilityNode

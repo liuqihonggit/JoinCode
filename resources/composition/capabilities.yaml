@@ -10,11 +10,6 @@
 #   - services 绑定 P2 服务零件 partId；P2 目录未启用时门禁只打 [SKIP]，不得当成已校验（不静默）。
 schema: 1
 capabilities:
-  - id: goal
-    summary: "目标分解与执行调度"
-    # IGoalEngine/IGoalRegistry 属手写 DI 注册（见 manual-services.yaml 台账），没有 [Register] 零件 ID 可绑。
-    services: []
-    context: [GoalEngine, GoalRegistry]
   - id: todo
     summary: "待办事项增删改查与进度跟踪"
     services: ["service/ITodoService"]
@@ -27,6 +22,11 @@ capabilities:
     summary: "cron 定时任务存储与 CronGoalBridge"
     services: ["service/ICronTaskStore"]
     context: [CronTaskStore]
+  - id: goal
+    summary: "目标分解与执行调度"
+    # IGoalEngine/IGoalRegistry 属手写 DI 注册（见 manual-services.yaml 台账），没有 [Register] 零件 ID 可绑。
+    services: []
+    context: [GoalEngine, GoalRegistry]
   - id: memdir
     summary: "记忆目录与上下文压缩"
     services: ["service/IMemoryManagementService"]

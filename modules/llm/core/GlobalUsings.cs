@@ -1,4 +1,4 @@
-global using Api;
+﻿global using Api;
 global using Api.Chat;
 global using Api.LLM;
 global using Api.LLM.CacheProtocol;
@@ -16,6 +16,7 @@ global using Infrastructure.Http;
 global using Infrastructure.Utils.Resilience;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Configuration;
+global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Configuration.Llm;
 global using JoinCode.Abstractions.Configuration.Providers;
 global using JoinCode.Abstractions.Decision;

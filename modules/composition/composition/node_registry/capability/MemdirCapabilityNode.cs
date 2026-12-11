@@ -1,7 +1,6 @@
-namespace JoinCode.Composition.NodeRegistry;
+﻿namespace JoinCode.Composition.NodeRegistry;
 
 /// <summary>记忆目录能力节点。</summary>
-[NodeFactory(CapabilityNodes.ConsumerId, Id)]
 public sealed class MemdirCapabilityNode : ICapabilityNode {
     /// <summary>节点 ID。</summary>
     public const string Id = CapabilityNodes.Memdir;

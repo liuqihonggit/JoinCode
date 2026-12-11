@@ -1,4 +1,4 @@
-namespace JoinCode.Abstractions.Configuration.AppData;
+﻿namespace JoinCode.Abstractions.Configuration.AppData;
 
 /// <summary>
 /// JCC 专属环境变量名枚举 — 替代原 AppDataConstants.JccEnvVars 静态常量类
@@ -263,6 +263,22 @@ public enum JccEnvVar {
     [EnumValue("JCC_MAX_STOP_HOOK_REPLY_ROUNDS")]
     [SubCommandInfo("Stop hook 回灌最大轮次 (默认 5)", "运行时配置")]
     MaxStopHookReplyRounds,
+
+    // 配置面补充（分批迁移：先纳入单一枚举，读取点逐步替换为 JccEnvVar.X）
+    [EnumValue("JCC_TRANSPORT_FALLBACK")] TransportFallback,
+    [EnumValue("JCC_TRANSPORT_CIRCUIT_BREAKER")] TransportCircuitBreaker,
+    [EnumValue("JCC_TRANSPORT_CONNECT_TIMEOUT_MS")] TransportConnectTimeoutMs,
+    [EnumValue("JCC_TRANSPORT_CHAIN_TIMEOUT_MS")] TransportChainTimeoutMs,
+    [EnumValue("JCC_TRANSPORT_HEALTH_CHECK")] TransportHealthCheck,
+    [EnumValue("JCC_TRANSPORT_CB_THRESHOLD")] TransportCbThreshold,
+    [EnumValue("JCC_TRANSPORT_CB_COOLDOWN_MS")] TransportCbCooldownMs,
+    [EnumValue("JCC_DISABLE_STREAMING_FALLBACK")] DisableStreamingFallback,
+    [EnumValue("JCC_STREAM_IDLE_TIMEOUT_MS")] StreamIdleTimeoutMs,
+    [EnumValue("JCC_ENABLE_STREAM_WATCHDOG")] EnableStreamWatchdog,
+    [EnumValue("JCC_NON_STREAMING_TIMEOUT_MS")] NonStreamingTimeoutMs,
+    [EnumValue("JCC_API_TIMEOUT_MS")] ApiTimeoutMs,
+    [EnumValue("JCC_DIAG_TARGET")] DiagTarget,
+    [EnumValue("JCC_DEBUG_TIMING")] DebugTiming,
 
 }
 

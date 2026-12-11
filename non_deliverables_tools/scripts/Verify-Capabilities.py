@@ -3,7 +3,7 @@
 
 校验四份事实必须互相闭合，任何一处单边修改都要红：
   1. resources/composition/capabilities.yaml 的能力 id
-     ↔ CapabilityNodes.cs 常量 ↔ profile base.yaml 的 capabilities 消费点
+     ↔ CapabilityNodes 生成常量 ↔ profile base.yaml 的 capabilities 消费点
   2. capabilities.yaml 的 context 字段必须是 EngineServiceContext 的真实属性
   3. capabilities.yaml 的 plugin 字段必须指向 plugins.yaml 已登记的插件
   4. plugins.yaml 的插件 id/type ↔ CapabilityPluginCatalog.cs 的静态工厂（双向）
@@ -47,8 +47,20 @@ def load_yaml(path: pathlib.Path) -> dict:
 
 
 def parse_capability_nodes() -> set[str]:
-    """从 CapabilityNodes.cs 提取能力节点常量值（排除消费点 ID 'capabilities'）。"""
-    text = CAPABILITY_NODES.read_text(encoding="utf-8")
+    """从生成的 CapabilityNodes.g.cs 提取能力节点常量值（YAML 是唯一真相）。
+
+    生成物存在时做第二重对账；尚未构建时退化为 YAML 自身并打印 SKIP。
+    """
+    generated = sorted(
+        REPO.glob("artifacts/obj/Composition/*/net10.0/generated/**/GeneratedCapabilityNodes.g.cs"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    if not generated:
+        print("[SKIP] 未找到 GeneratedCapabilityNodes.g.cs（先构建 Composition）；能力常量由编译期生成器保证")
+        return {p.get("id") for p in load_yaml(CAPABILITY_YAML).get("capabilities") or []}
+
+    text = generated[0].read_text(encoding="utf-8-sig")
     values = set(re.findall(r'public const string \w+ = "([^"]+)";', text))
     values.discard("capabilities")
     return values

@@ -19,6 +19,7 @@ namespace JoinCode.Cli.Output;
 [System.Text.Json.Serialization.JsonSerializable(typeof(CliOutputEnvelope<System.Collections.Generic.List<CliSlashCommandListItem>>))]
 [System.Text.Json.Serialization.JsonSerializable(typeof(CliOutputEnvelope<CliNonInteractiveResult>))]
 [System.Text.Json.Serialization.JsonSerializable(typeof(CliOutputEnvelope<CliSchemaResult>))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(CliOutputEnvelope<CliVersionResult>))]
 [System.Text.Json.Serialization.JsonSerializable(typeof(CliOutputEnvelope<JoinCode.CliCommands.McpServeExitReport>))]
 [System.Text.Json.Serialization.JsonSerializable(typeof(CliOutputEnvelope<JoinCode.Abstractions.Tools.ToolSchema>))]
 [System.Text.Json.Serialization.JsonSerializable(typeof(CliOutputEnvelope<CliSlashSchemaHintResult>))]

@@ -87,6 +87,10 @@ internal static class PromptPrintCommand {
             string.Equals(candidate.Name, requested, StringComparison.OrdinalIgnoreCase));
         if (target is null) {
             TerminalHelper.WriteError($"未找到提示词段落 '{requested}'（prompt 命令的段落查找层拦截）。");
+            // 段落名多为英文单词，拼错一位很常见；先给近邻再列全量，避免用户在一长串名字里找。
+            var suggestions = LlmJsonHelper.SuggestToolNames(requested, sections.Select(section => section.Name));
+            if (suggestions.Count > 0)
+                TerminalHelper.WriteError($"是否想用: {string.Join(", ", suggestions)}?");
             TerminalHelper.WriteError($"现有段落: {string.Join(", ", sections.Select(section => section.Name))}");
             TerminalHelper.WriteError("正确写法: jcc prompt --section tools");
             return 1;

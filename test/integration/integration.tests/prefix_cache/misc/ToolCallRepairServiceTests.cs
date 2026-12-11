@@ -1009,6 +1009,17 @@ public sealed class ToolCallRepairServiceTests {
     }
 
     /// <summary>
+    /// 短名改掉 3 个字符（正好半个词）不应给建议 — bogus→logout 只会让人困惑。
+    /// </summary>
+    [Fact]
+    public void SuggestToolNames_ShortNameThreeEdits_NoSuggestion() {
+        var available = new[] { "logout", "compact", "commit", "status" };
+        var suggestions = ToolCallRepairService.SuggestToolNames("bogus", available);
+
+        suggestions.Should().NotContain("logout");
+    }
+
+    /// <summary>
     /// 空输入或空工具列表应返回空
     /// </summary>
     [Fact]

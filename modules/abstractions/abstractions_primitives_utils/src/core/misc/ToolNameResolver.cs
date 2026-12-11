@@ -143,15 +143,41 @@ internal static class ToolNameResolver {
             return 40;
 
         var dist = LevenshteinIgnoreCase(input, candidate);
-        // 距离 1–2 的拼写错误直接收；距离 3 只在名字足够长（改动不超过一半）时才算建议，
+        // 距离 1–2 的拼写错误直接收；距离 3 只在名字足够长（改动严格小于一半）时才算建议，
         // 否则 echo→edit 这种换掉大半名字的候选会误导用户。
-        if (dist <= 3 && (dist < 3 || dist * 2 <= Math.Max(input.Length, candidate.Length)))
+        // 用「严格小于」：bogus→logout 正好 3/6，改掉了半个词，用户看到只会困惑。
+        if (dist > 3)
+            return 0;
+        // 极短输入（≤3 字符）的距离 2 只接受「同一组字母换序」：gti→git 是手滑，
+        // zg→tag 这种换了两个字符的匹配只是噪声。
+        if (dist == 2 && input.Length <= 3 && !IsSameLetters(input, candidate))
+            return 0;
+        if (dist < 3 || dist * 2 < Math.Max(input.Length, candidate.Length))
             return 30 - dist;
 
         return 0;
     }
 
-    /// <summary>Levenshtein 编辑距离(大小写不敏感)</summary>
+    /// <summary>两个名字是否只是字母顺序不同（忽略大小写）— 用于区分「手滑换序」与「另一个词」。</summary>
+    private static bool IsSameLetters(string a, string b) {
+        if (a.Length != b.Length) return false;
+        var counts = new Dictionary<char, int>(a.Length);
+        foreach (var c in a) {
+            var key = char.ToLowerInvariant(c);
+            counts[key] = counts.GetValueOrDefault(key) + 1;
+        }
+        foreach (var c in b) {
+            var key = char.ToLowerInvariant(c);
+            if (!counts.TryGetValue(key, out var left) || left == 0)
+                return false;
+            counts[key] = left - 1;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Levenshtein 编辑距离(大小写不敏感)
+    /// </summary>
     private static int LevenshteinIgnoreCase(string a, string b) {
         if (a.Length == 0) return b.Length;
         if (b.Length == 0) return a.Length;

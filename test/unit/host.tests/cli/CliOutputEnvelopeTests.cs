@@ -20,6 +20,15 @@ public sealed class CliOutputEnvelopeTests {
     }
 
     [Fact]
+    public void Success_Generic_ShouldSerializeCliVersionResult() {
+        var json = CliOutputEnvelope<CliVersionResult>.Success(new CliVersionResult("1.0.0.0", "10.0.9")).ToJsonString();
+
+        json.Should().Contain("\"ok\":true");
+        json.Should().Contain("\"version\":\"1.0.0.0\"");
+        json.Should().Contain("\"runtime\":\"10.0.9\"");
+    }
+
+    [Fact]
     public void Success_Generic_ShouldSerializeCliSchemaResult() {
         var props = new[] {
             new CliSchemaPropertyDto("--help", "-h", "帮助", "boolean", false, null, "基础", null),

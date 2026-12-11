@@ -92,11 +92,12 @@ partial class Program {
             var subCmdIndex = CliCommands.FlatSubCommandRouter.FindSubCommandIndex(args);
             if (subCmdIndex is int idx) {
                 if (!hasHelp || CliSubCommandHelpText.SelfHelpCommands.Contains(args[idx]))
-                    return await App.Builder.ApplicationBuilder.RunSubCommandAsync(ReorderSubCommandToFront(args, idx)).ConfigureAwait(false);
+                    return await ExecuteSubCommandAsync(args, idx).ConfigureAwait(false);
 
                 // 非 SelfHelp 子命令的 --help（如 `jcc mcp_call --help`）应展示该命令自己的用法，
                 // 不能落到全局概览——那等于让用户再猜一次命令名。
-                return App.Builder.ApplicationBuilder.ShowHelp(args[idx]) ? 0 : 3;            }
+                return App.Builder.ApplicationBuilder.ShowHelp(args[idx]) ? 0 : 3;
+            }
 
             // 4. 参数解析 → CommandLineOptions（后续全部使用 options，不再传递原始 args）
             // TASK100: --dump-nodes 是纯诊断命令，先于参数解析处理 —— --json / --verify 是它私有的
@@ -108,8 +109,16 @@ partial class Program {
             var swParse = PerfTimer.Start("ParseArgs");
             options = App.Builder.ApplicationBuilder.ParseArgs(args);
             swParse?.Stop();
-            if (options.ShowHelp) return App.Builder.ApplicationBuilder.ShowHelp(GetHelpTopic(args)) ? 0 : 3;
-            if (options.ShowVersion) { App.Builder.ApplicationBuilder.ShowVersion(); return 0; }
+            if (options.ShowHelp) {
+                var helpTopic = GetHelpTopic(args);
+                // `jcc bridge --help`：-h 在末尾，topic 为空，但前面那个裸位置参数是拼错的命令。
+                // 直接回落到总览会把它藏起来（还 exit 0），与 `jcc bridge` 的 exit 3 自相矛盾；
+                // 这里改走未知主题路径，给出诊断再退出 3。
+                if (helpTopic is null && CliCommands.FlatSubCommandRouter.FindUnexpectedPositional(args) is { } unknownToken)
+                    helpTopic = unknownToken;
+                return App.Builder.ApplicationBuilder.ShowHelp(helpTopic) ? 0 : 3;
+            }
+            if (options.ShowVersion) { App.Builder.ApplicationBuilder.ShowVersion(options.IsStructuredOutputMode); return 0; }
 
             // --dump-profile: 诊断命令 — 输出后直接退出
             if (options.DumpProfile is not null) return DumpProfileInfo(options.DumpProfile);
@@ -135,7 +144,7 @@ partial class Program {
                 if (options.IsStructuredOutputMode)
                     WriteStructuredErrorToStdout(Cli.Output.CliErrorCatalog.ArgParseError(message), options.IsNdjsonMode);
                 else
-                    App.ErrorConsole.Warning(message);
+                    App.ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(message));
                 return (int)ExitCode.ArgumentParseError;
             }
 
@@ -150,7 +159,7 @@ partial class Program {
                 if (options.IsStructuredOutputMode)
                     WriteStructuredErrorToStdout(CliErrorCatalog.ConflictPermissionDenied($"{reason}；{next}"), options.IsNdjsonMode);
                 else
-                    App.ErrorConsole.Warning($"[CLI-AUTH] denied | launcher: jcc | layer: Host.Launcher | reason: {reason} | 正确写法: {next}");
+                    App.ErrorConsole.StructuredError(CliErrorCatalog.ConflictPermissionDenied($"{reason}；{next}"));
                 return CliNodeRunner.ExitAuthorizationRequired;
             }
 
@@ -296,6 +305,18 @@ partial class Program {
     }
 
     private static string? _hubAgentId;
+
+    /// <summary>
+    /// 执行子命令 — 先给「输出格式被忽略」的提示，再路由到节点。
+    /// <para>抽成方法只为满足分析器的嵌套深度上限；行为与内联分支一致。</para>
+    /// </summary>
+    private static async Task<int> ExecuteSubCommandAsync(string[] args, int subCommandIndex) {
+        // 固定输出格式的命令会把 --json/--format 静默丢掉：先提示，再照常执行（退出码不变）。
+        if (FixedOutputContract.DescribeIgnoredMode(args[subCommandIndex], args[..subCommandIndex]) is { } ignoredOutputMode)
+            App.ErrorConsole.Warning(ignoredOutputMode);
+        return await App.Builder.ApplicationBuilder.RunSubCommandAsync(
+            ReorderSubCommandToFront(args, subCommandIndex)).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// 将首个位置参数的子命令移到 args[0]。共享参数解析器接收前置全局选项；

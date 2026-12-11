@@ -284,7 +284,7 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
                 ? $"{opt.LongName}"
                 : $"{opt.ShortName}/{opt.LongName}";
             if (opt.AcceptsValue) label += " <值>";
-            shortSb.AppendLine($"  {label,-24} {opt.Description.Split('。')[0].Split(',')[0]}");
+            shortSb.AppendLine($"  {PadDisplayWidth(label, 24)} {opt.Description.Split('。')[0].Split(',')[0]}");
         }
         WriteReturnString(sb, shortSb.ToString());
         sb.AppendLine("    }");
@@ -309,7 +309,9 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
                     ? $"    {opt.LongName}"
                     : $"    {opt.ShortName}, {opt.LongName}";
                 if (opt.AcceptsValue) label += " <值>";
-                label = label.PadRight(40);
+                // 按显示宽度补齐：`<值>` 里的全角字符占两列，用 string.PadRight 会少补一格，
+                // 导致同一分类里「带值 / 不带值」两行描述列错开，长帮助页看起来是乱的。
+                label = PadDisplayWidth(label, 40);
                 var riskLabel = opt.RiskLevel switch {
                     "read" => "只读",
                     "write" => "写",
@@ -686,6 +688,24 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
             Options = options;
         }
     }
+
+    /// <summary>按终端显示宽度右补空格 — 全角字符（CJK、全角标点）按两列计。</summary>
+    private static string PadDisplayWidth(string text, int width) {
+        var actual = 0;
+        foreach (var c in text)
+            actual += IsWideChar(c) ? 2 : 1;
+        return actual >= width ? text : text + new string(' ', width - actual);
+    }
+
+    /// <summary>是否为双宽字符（终端占两列）— 覆盖 CJK、谚文、全角形式等常用区段。</summary>
+    private static bool IsWideChar(char c) =>
+        c is >= (char)0x1100 and <= (char)0x115F   // 谚文字母
+            or >= (char)0x2E80 and <= (char)0xA4CF // CJK 部首/汉字/日文假名等
+            or >= (char)0xAC00 and <= (char)0xD7A3 // 谚文音节
+            or >= (char)0xF900 and <= (char)0xFAFF // CJK 兼容汉字
+            or >= (char)0xFE30 and <= (char)0xFE6F // CJK 兼容形式
+            or >= (char)0xFF00 and <= (char)0xFF60 // 全角 ASCII/标点
+            or >= (char)0xFFE0 and <= (char)0xFFE6;
 
     private sealed class CliOptionInfo {
         public string Name { get; }

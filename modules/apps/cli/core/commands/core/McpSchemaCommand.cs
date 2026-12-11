@@ -15,7 +15,7 @@ internal static class McpSchemaCommand {
             return FlatSubCommandRouter.WriteUsageError(args, unknownError);
         var toolName = FlatSubCommandRouter.GetPositional(args, 0);
         if (string.IsNullOrEmpty(toolName))
-            return FlatSubCommandRouter.WriteUsageError(args, "用法: jcc mcp_schema <tool> [--json]");
+            return FlatSubCommandRouter.WriteUsageError(args, "用法: jcc mcp_schema <tool> [--format text]（默认输出 JSON）");
         var json = FlatSubCommandRouter.ShouldOutputJson(args);
         return await McpCliCommand.ExecuteSchemaAsync(toolName, json, ct).ConfigureAwait(false);
     }

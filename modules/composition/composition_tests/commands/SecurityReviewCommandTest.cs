@@ -32,7 +32,8 @@ public sealed class SecurityReviewCommandTest {
         Mock<IGitCommandRunner>? runner = null,
         bool withRunner = true,
         string? llmResult = "SEC-1: 注入风险",
-        Exception? llmError = null) {
+        Exception? llmError = null,
+        string arguments = "") {
         var chat = new Mock<IChatService>();
         if (llmError is not null) {
             chat.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -52,8 +53,20 @@ public sealed class SecurityReviewCommandTest {
             FileSystem = TestFileSystem.Current,
             ServiceProvider = services.BuildServiceProvider(),
         };
-        var context = CommandTestHarness.CreateContext(commandServices);
+        var context = CommandTestHarness.CreateContext(commandServices, arguments: arguments);
         return (new SecurityReviewCommand(), effectiveRunner, chat, context);
+    }
+
+    [Fact]
+    public async Task Execute_WithUnknownArgs_ShowsUsageWithoutGitOrLlm() {
+        var (cmd, runner, chat, context) = Arrange(arguments: "bogus");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: bogus。用法: /security-review");
+        runner.Verify(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

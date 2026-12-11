@@ -11,6 +11,12 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetNormalizedArgs(context);
+        if (!string.IsNullOrEmpty(args)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         Diag.WriteLifecycle("[DIAG-SEC-REVIEW] ExecuteAsync entry");
         var fs = context.GetCommandServices().FileSystem;
         var gitRunner = ChatCommandBase.GetService<IGitCommandRunner>(context);

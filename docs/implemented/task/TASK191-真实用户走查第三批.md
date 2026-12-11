@@ -30,7 +30,7 @@
 | 10 | `jcc tool find git` 的输出应可直接阅读 | 提示文字原样带 Markdown 反引号：`命中 4 个节点（\`-h\` 看该组完整参数）:` | P3 | 已修：改为「节点 exe 加 -h 看完整参数」 |
 | 11 | `jcc mcp_schema git_status --format text` 的示例应能直接复制执行 | PowerShell 行 `--% "{"working_dir":"<string>"}"` 内层引号未转义；实测该写法报「缺少 '=' 分隔符」。Cmd 行同样未转义 | P3 | 已修：PowerShell/Bash 用单引号包整段 JSON，Cmd 用 `\"`，三种写法均已实测 |
 | 12 | `jcc -h bogus` 应让脚本识别帮助主题不存在 | 打印「未知主题: bogus」后 exit 0；`jcc -h schem` 只给拼写建议也 exit 0 | P2 | 已修：未知主题与仅拼写建议均返回 3 |
-| 13 | `jcc mcp_search` 无参应给出搜索/列表两条下一步 | 只有一行 `用法: jcc mcp_search <query> [--json]` | P3 | 补示例与 `mcp_list` 指引 |
+| 13 | `jcc mcp_search` 无参应给出搜索/列表两条下一步 | 只有一行 `用法: jcc mcp_search <query> [--json]`；默认 JSON 模式下提示也仅有这一句 | P3 | 已修：用法行内补示例与 `mcp_list`，JSON/文本两种模式都能看到 |
 
 ## 3. 修复映射（随提交填写）
 
@@ -48,7 +48,7 @@
 | 10 | `CliToolCommand` find 文案 | 去反引号 |
 | 11 | `ShellCallExampleBuilder` | PowerShell/Bash 单引号、Cmd 反斜杠转义；引号提示同步改正 |
 | 12 | `ApplicationBuilder.ShowHelp` + `Program` | `ShowHelp` 返回是否命中；未命中/仅建议 → 退出码 3 |
-| 13 | `McpSearchCommand` 用法 | 补示例与 `mcp_list` |
+| 13 | `McpSearchCommand` 用法 | 单行用法内补示例与 `mcp_list`，不依赖文本模式 |
 
 ## 4. 四列验收表（真机结果，随修复填写）
 
@@ -66,6 +66,7 @@
 | `tool find` 文案去 Markdown 记号 | `CliToolSearch` | ✅ | `jcc tool find git` → `命中 4 个节点（节点 exe 加 -h 看完整参数）:`，退出码 0，全文不再出现反引号 |
 | shell 调用示例可直接复制 | `ShellCallExampleBuilder` → `mcp_schema --format text` | ✅ | 修复后输出 `PowerShell: jcc mcp_call git_status '{"working_dir":"<string>"}'`、`Cmd: ... "{\"working_dir\":\"<string>\"}"`；实测 PowerShell 单引号写法 `jcc mcp_call git_status '{"working_dir":"D:/project/w2"}'` → `{"ok":true...}` exit 0；cmd 脚本同款转义 → `{"ok":true...}` exit 0；修复前 `--% "{"..."}"` 写法实测 → `{"ok":false,...缺少 '=' 分隔符}` exit 1。`ToolCallRepairServiceTests` 104 通过 |
 | 帮助未知主题退出码 | `ApplicationBuilder.ShowHelp` / `Program` | ✅ | `jcc -h bogus` → 打印 `未知主题: bogus` + 概览，exit 3；`jcc -h schem` → 拼写建议，exit 3；`jcc -h`、`jcc -h options`、`jcc -h gh`、`jcc mcp_call --help` 均 exit 0，stdout 正常 |
+| `mcp_search` 无参给出下一步 | `McpSearchCommand` | ✅ | `jcc mcp_search`（默认 JSON）→ `{"ok":false,..."message":"用法: jcc mcp_search <query> [--json]；示例: jcc mcp_search git；列出全部工具: jcc mcp_list"...}`，exit 1；`jcc mcp_search --format text` → stderr 同一句，exit 1；`jcc mcp_search git --format text` 正常返回 14 条匹配，exit 0 |
 
 ## 5. 未验证路径与残余风险
 

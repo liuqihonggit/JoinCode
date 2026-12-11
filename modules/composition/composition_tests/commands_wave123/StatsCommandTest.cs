@@ -4,7 +4,7 @@
 namespace Composition.Tests.Commands;
 
 /// <summary>
-/// /stats 命令单元测试 — 覆盖 scope 分发(today/--today 去横线/total/session/无效回退)/
+/// /stats 命令单元测试 — 覆盖 scope 分发(today/--today 去横线/total/session/无效范围报错)/
 /// UsageTracker 缺失降级默认数据/空统计(全零)渲染面板/缓存 Token 明细/
 /// 跨会话模式(7d)三级:扫描器缺失/空会话/有会话渲染概览
 /// <para>桩对齐 IUsageTracker 非空契约 — 实现方无记录时返回全零统计而非 null,无需 pragma 模拟 null</para>
@@ -108,15 +108,15 @@ public sealed class StatsCommandTest {
     }
 
     [Fact]
-    public async Task Execute_InvalidScope_FallsBackToToday() {
+    public async Task Execute_InvalidScope_ErrorsWithoutQuerying() {
         var tracker = new Mock<IUsageTracker>();
-        tracker.Setup(t => t.GetTodayStatistics()).Returns(CreateEmptyStats());
-        var (cmd, context, _) = Arrange("bogus", tracker: tracker);
+        var (cmd, context, _) = Arrange("--bogus", tracker: tracker);
 
-        var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        tracker.Verify(t => t.GetTodayStatistics(), Times.Once, "无效 scope 应回退 today 范围");
+        output.Should().Contain("未知统计范围: --bogus");
+        tracker.Verify(t => t.GetTodayStatistics(), Times.Never, "未知范围不能静默回退 today");
         tracker.Verify(t => t.GetTotalStatistics(), Times.Never);
     }
 

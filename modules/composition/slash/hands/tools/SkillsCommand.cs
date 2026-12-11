@@ -33,6 +33,12 @@ public sealed class SkillsCommand : IChatCommand {
             return ChatCommandResult.Continue();
         }
 
+        // 拼错的子命令不能静默回退成列表：/skills infoo 会看起来执行成功，实际什么也没说明
+        if (args.Length > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知操作: {args[0]}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         await ListSkillsAsync(context).ConfigureAwait(false);
         return ChatCommandResult.Continue();
     }

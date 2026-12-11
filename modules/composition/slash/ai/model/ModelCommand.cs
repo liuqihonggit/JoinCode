@@ -180,7 +180,9 @@ public sealed class ModelCommand : ChatCommandBase {
         var provider = GetCurrentProvider(context);
         var catalog = ResolveModelCatalog(context);
         var defaultModel = catalog?.GetDefaultModelForProvider(provider);
-        if (defaultModel is null) {
+        // 目录存在但默认模型为空串（供应商条目缺省配置）时不能把空模型写进运行态：
+        // 旧实现只判 null，空串一路传到 SetPrimaryModel 抛英文 ArgumentException
+        if (string.IsNullOrWhiteSpace(defaultModel)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}模型目录不可用 — 无法解析默认模型，请显式指定模型 id{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }

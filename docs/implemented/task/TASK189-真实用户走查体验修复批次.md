@@ -303,20 +303,22 @@
 
 ### 7.4 提交记录（续批三）
 
-- `b61b5330d` fix: /config remove 对不存在的键不再报已移除
-- `6667a7952` fix: /agents info 接受列表展示的内置代理 DisplayId
-- `e0e1de6ff` refactor: 内置代理使用场景文案中文化
-- `c235e893a` fix: 参数缺值与配置文件缺失错误中文化并按错误呈现
-- `d9d64b189` fix: 隐私设置保存失败不再报已启用且标签中文化
-- `fd0395d6f` fix: /add-dir --remember 保存失败不再报已保存
-- `756c54545` fix: /statusline 保存失败不再报已启用/已禁用
-- `3d2515b65` fix: 注册命令面配置键并杜绝写入失败后的假读回
-- `72f1737cc` test: 对齐 --settings 缺失错误的本地化断言
-- `94d78fe7f` fix: /vim 未知参数不再静默切换模式
-- `c72f9aa97` fix: /worktree remove 按帮助文档路由到移除分支
-- `d32a4cbf2` fix: 权限规则命令只开放提示中的 allow/ask/plan 模式并展示用户模式名
-- `b4d99f816` fix: /brief 未知参数不再静默切换模式
-- `05832471f` fix: /export 未知选项不再静默导出默认文件
+- `6fd61cb6f` fix: /config remove 对不存在的键不再报已移除
+- `1a4fec035` fix: /agents info 接受列表展示的内置代理 DisplayId
+- `4376995a1` refactor: 内置代理使用场景文案中文化
+- `ed34aeb3a` fix: --settings 配置文件缺失错误中文化
+- `5e2c00624` fix: 隐私设置保存失败不再报已启用且标签中文化
+- `8bba36046` fix: /add-dir --remember 保存失败不再报已保存
+- `5ffc72780` fix: /statusline 保存失败不再报已启用/已禁用
+- `a348b0183` fix: 注册命令面配置键并杜绝写入失败后的假读回
+- `d69c12585` test: 对齐 --settings 缺失错误的本地化断言
+- `03664e549` fix: /vim 未知参数不再静默切换模式
+- `4f317c8b3` fix: /worktree remove 按帮助文档路由到移除分支
+- `3d8ead701` fix: 权限规则命令只开放提示中的 allow/ask/plan 模式并展示用户模式名
+- `55d413792` fix: /brief 未知参数不再静默切换模式
+- `a5ca899d5` fix: /export 未知选项不再静默导出默认文件
+- `7926b85dc` docs: 补记续批三随机走查问题与真机验收
+- `e70d598d2` test: GUI 模型持久化测试先建立当前 profile
 
 ### 7.5 未验证路径 / 残余风险
 
@@ -324,3 +326,77 @@
 - `/permissions list` 只按 allow/ask/plan 分组渲染；外部配置写入的 bypass/unattended 规则仍不会出现在列表（本批只阻止从命令面创建）。
 - `/brief <未知参数>` 在报错和用法之后仍会打印当前状态（ToggleCommandBase 的统一出口），状态本身真实但多一行；未改基类契约。
 - 真实交互式 TTY 的确认/选择弹层未目测，以 bridge_serve NDJSON 与注入 Confirm 的单测等价验证。
+
+## 8. 续批四（2026-12-12 随机走查，合并后第二批）
+
+> 走查面：bridge_serve NDJSON 斜杠命令（正常/拼错子命令、未知范围、未知 ID）+ 配置副作用核对 + 模型/顾问校验。
+> 每条先真机复现；修复后同路径复验。用户配置探针均先备份，结束后已还原（trusted_folders、plugins.disabledPlugins）。
+
+### 8.1 问题清单（70 起）
+
+| # | 问题（真实用户视角） | 重要性 | 根因 |
+|---|----------------------|--------|------|
+| 70 | `/simple bogus` 不报错，直接启用精简模式 | P2 功能误导 | Toggle 基类把无法识别的参数当无参 toggle |
+| 71 | `/model default` 抛英文 `The value cannot be an empty string...` 并显示为命令失败 | P2 观感/诚实 | 目录返回空默认模型时只判 null 未判空白，空串传进 SetPrimaryModel |
+| 72 | `/stats --bogus` 静默展示今日统计，看起来执行成功 | P2 功能误导 | scope 只做 TrimStart('-')，未知值落入 today 默认分支 |
+| 73 | `/share` 与 `/export` 把系统提示词当助手消息导出，分享文件包含全部内部指令 | P1 隐私/上下文外泄 | 未过滤 system/tool 消息，非 user 一律渲染为 Assistant |
+| 74 | `/advisor bogus` 警告后仍然启用；生产路径模型清单恒空，警告列不出任何模型 | P2 数据误导 | 命令由反射创建，构造函数注入不生效；警告分支不拦截 |
+| 75 | `/plugin disable ghost` 报「已禁用插件」并把 ghost 写进 disabledPlugins | P2 配置污染 | 启停只读写配置，不校验插件是否已加载；写盘结果未进回执 |
+| 76 | `/skills bogus` 静默回退成技能列表 | P3 功能误导 | 只识别 info，其余参数直接落入列表分支 |
+| 77 | `/diff bogus` 静默展示全量交互式差异 | P2 功能误导 | default 分支同时承接无参和未知范围 |
+| 78 | `/insights bogus` 直接发起 AI 洞察请求（消耗请求且答非所问） | P2 请求/信任 | else 分支无差别回退 AI 基础洞察 |
+| 79 | `/workflows status ghost` 显示「状态：Failed、进度 0/0」 | P2 数据误导 | 执行器对未知 id 返回 Failed 占位对象，命令直接渲染 |
+| 80 | `/agents bogus` 的「可用操作」漏掉已实现的 resume-all | P3 文档误导 | 本地化清单未随分支更新 |
+
+### 8.2 修复映射
+
+| 问题 | 落点 | 决策 |
+|------|------|------|
+| 70 | `SimpleCommand.OnDefaultAsync`：无参才 toggle，未知参数给用法 | 拼错参数不得改精简模式 |
+| 71 | `ModelCommand.SwitchToDefaultModelAsync` 用 `IsNullOrWhiteSpace` 拦截空默认模型 | 空串与目录缺失同口径提示，不写运行态 |
+| 72 | `StatsCommand` 先校验范围（today/total/session/7d/30d/all），未知直接报错 | 统计范围拼错不得静默回退 |
+| 73 | `ShareCommand` / `ExportCommand.BuildExportContent` 只保留 user/assistant 消息，标签改「用户/助手」 | 系统提示词与工具载荷属于内部上下文 |
+| 74 | `AdvisorCommand`：模型清单从配置加载器或运行态 `IModelCatalog` 解析；清单非空时未知模型列出候选并拒绝 | 有清单必须命中，警告不再等同于放行 |
+| 75 | `PluginCommand.TogglePluginAsync`：校验已加载列表；`SetAsync` 返回值决定成功/失败回执 | 不存在的插件不写配置，保存失败不报生效 |
+| 76 | `SkillsCommand`：args 非空且不是 info → 未知操作 + 用法 | 只有无参才列技能 |
+| 77 | `DiffCommand`：files/cached/staged 之外的范围报错 | 未知范围不得落到全量差异 |
+| 78 | `InsightsCommand`：未知模式报错，仅无参走 AI 基础洞察 | 拼错模式不发起请求 |
+| 79 | `WorkflowsCommand.GetWorkflowStatusAsync`：TotalSteps=0 且无步骤明细 → 未找到执行记录 + /workflows list | 占位状态不等于真实执行记录 |
+| 80 | Localizer `HostAgentsAvailableActions` 补 resume-all | 帮助清单覆盖全部实际分支 |
+
+### 8.3 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出） |
+|----------|--------|--------|--------------------|
+| 精简模式参数校验 | /simple | ✅ | `/simple bogus` → `未知参数: bogus` + `用法: /simple，或不带参数切换`，随后 `/simple` 才启用；状态未在报错时切换 |
+| 默认模型空值 | /model default | ✅ | 修复前 `命令执行失败: The value cannot be an empty string...`；修复后 `模型目录不可用 — 无法解析默认模型，请显式指定模型 id` |
+| 统计范围校验 | /stats | ✅ | `/stats --bogus` → `未知统计范围: --bogus。用法: /stats [--today|--total|--7d|--30d|--all|--session]` |
+| 导出/分享脱敏 | /share /export | ✅ | 仅有系统消息的会话 `/share` → `暂无对话内容可分享`；`/export` 文件内容 `(暂无对话记录)`，不再出现系统提示词 |
+| 顾问模型校验 | /advisor | ✅ | `/advisor bogus` → 警告 + 54 个可用模型清单 + `未设置顾问模型：请从上述模型中选择`（修复前警告后仍显示已启用） |
+| 插件启停校验 | /plugin | ✅ | `/plugin disable ghost` 与 `/plugin enable ghost` → `插件 'ghost' 未加载`；settings.yml 无 ghost/plugins 节点（探针后已还原） |
+| 子命令范围校验 | /skills /diff /insights | ✅ | `/skills bogus` → `未知操作: bogus。用法: /skills [info <skill-name>]`；`/diff bogus` → `未知差异范围: bogus。用法: /diff [files|cached]`；`/insights bogus` → `未知模式: bogus。用法: /insights [stats|deep|report]` |
+| 工作流状态空判 | /workflows status | ✅ | `/workflows status ghost` → `未找到工作流执行记录：ghost` + `使用 /workflows list 查看已加载的工作流`（修复前 `状态：Failed`） |
+| 代理操作清单 | /agents | ✅ | `/agents bogus` → `可用操作：list, info, resume-all` |
+| 回归测试 | 本批全部 | ✅ | Build-AllDomains：239 个项目通过（4m28s）；Composition.Tests 1244/1244；Host.Tests 1537/1537；Guard.Config.Tests 1524/1524；NativeGui.Host.Tests 68/68；参考页与斜杠策略门禁通过 |
+
+### 8.4 提交记录（续批四）
+
+- `d74ec2767` docs: 同步续批三提交哈希到 rebase 后记录
+- `cf7046255` fix: /simple 未知参数不再静默切换精简模式
+- `32f37c590` fix: /model default 空默认模型不再抛英文异常
+- `ea96f0980` fix: /stats 未知范围不再静默回退今日
+- `5055d9f6e` fix: /share 与 /export 不再外泄系统提示词和工具载荷
+- `05dd878c0` fix: /advisor 有模型清单时拒绝未知顾问模型
+- `988979be1` fix: /plugin 启停未知插件不再写配置并报成功
+- `cdd653a59` fix: /skills 未知子命令不再静默回退列表
+- `582270151` fix: /diff 未知范围不再静默展示全量差异
+- `cd452c63e` fix: /insights 未知模式不再发起 AI 洞察
+- `a04eff473` fix: /workflows status 未知 ID 不再伪报 Failed
+- `1c9944f16` fix: /agents 可用操作清单补上已实现的 resume-all
+
+### 8.5 未验证路径 / 残余风险
+
+- `/fast` `/voice` `/assistant` 对未知参数仍按设计显示当前状态（Status 模式），未改为报错。
+- `/permissions list` 只按 allow/ask/plan 分组；外部配置写入的 bypass/unattended 规则仍不展示。
+- `additionalDirectories` 数组持久化仍未实现（`/add-dir --remember` 如实报保存失败）。
+- 真实交互式 TTY 的确认/选择弹层未目测，以 bridge_serve NDJSON 与单测等价验证。

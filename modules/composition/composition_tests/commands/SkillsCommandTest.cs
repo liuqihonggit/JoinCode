@@ -66,6 +66,18 @@ public sealed class SkillsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_UnknownAction_ShowsUsageWithoutListing() {
+        var (cmd, context) = Arrange(arguments: "bogus");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知操作: bogus");
+        output.Should().Contain("/skills [info <skill-name>]");
+        output.Should().NotContain("可用技能");
+    }
+
+    [Fact]
     public async Task Execute_Info_WithoutName_ShowsUsage() {
         var (cmd, context) = Arrange(arguments: "info");
 

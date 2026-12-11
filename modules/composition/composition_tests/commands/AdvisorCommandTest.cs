@@ -83,7 +83,7 @@ public sealed class AdvisorCommandTest {
     }
 
     [Fact]
-    public async Task Execute_UnknownModel_WarnsButStillSets() {
+    public async Task Execute_UnknownModel_RejectedWithSupportedList() {
         var service = new Mock<IAdvisorService>();
         var loader = LoaderWithModels("test-model", "test-model");
         var (cmd, context, _) = Arrange(arguments: "llama-x", service: service, loader: loader);
@@ -93,11 +93,11 @@ public sealed class AdvisorCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("模型 'llama-x' 可能不支持顾问功能", "未知模型应给出警告");
         output.Should().Contain("已知支持模型：");
-        output.Should().Contain("  test-model");
         output.Should().Contain("  test-model", "警告应列出全部已知模型辅助选择");
-        output.Should().Contain("确定设置？输入 /advisor <model> 确认");
-        service.Verify(s => s.SetAdvisorModel("llama-x"), Times.Once,
-            "未知模型仍执行设置(警告不拦截,交由用户确认)");
+        output.Should().Contain("未设置顾问模型");
+        output.Should().NotContain("顾问将审查主模型的工作", "拒绝后不能显示启用成功");
+        service.Verify(s => s.SetAdvisorModel(It.IsAny<string>()), Times.Never,
+            "有模型清单时拼错的模型不能启用");
     }
 
     [Fact]

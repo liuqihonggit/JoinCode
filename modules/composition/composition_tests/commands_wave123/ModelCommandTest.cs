@@ -117,6 +117,21 @@ public sealed class ModelCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Default_EmptyDefaultModel_ShowsWarningWithoutSwitch() {
+        var catalog = CreateCatalog(defaultModel: "");
+        var fastMode = CreateFastMode();
+        var (cmd, context, _, config) = Arrange("default", catalog: catalog, fastMode: fastMode);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("无法解析默认模型");
+        fastMode.Verify(f => f.SetPrimaryModel(It.IsAny<string>()), Times.Never,
+            "空默认模型不能写进运行态");
+        config.Verify(c => c.SetAsync("model", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Execute_ModelId_SwitchesAndPersists() {
         var fastMode = CreateFastMode();
         var (cmd, context, _, config) = Arrange("my-model", catalog: CreateCatalog(aliasResolution: null, extraModels: ["my-model"]), fastMode: fastMode);

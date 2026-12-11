@@ -16,7 +16,14 @@ public sealed class StatsCommand : ChatCommandBase {
     /// <returns>表示命令执行结果的任务,始终返回 Continue 以继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
-        var scope = args.Length > 0 ? args[0].ToLowerInvariant().TrimStart('-') : "today";
+        var rawScope = args.Length > 0 ? args[0] : "today";
+        var scope = rawScope.ToLowerInvariant().TrimStart('-');
+
+        // 未知范围不能静默回退 today：/stats --bogus 会看起来统计成功，实际答非所问
+        if (scope is not ("today" or "total" or "session" or "7d" or "30d" or "all")) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知统计范围: {rawScope}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
 
         // 跨会话统计模式 — 对齐 TS Stats.tsx aggregateJoinCodeStatsForRange
         if (scope is "7d" or "30d" or "all") {

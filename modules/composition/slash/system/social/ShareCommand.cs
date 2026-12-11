@@ -20,7 +20,12 @@ public sealed class ShareCommand : ChatCommandBase {
         try {
             var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
 
-            if (history.Count == 0) {
+            // 只分享用户与助手的对话 —— 系统提示词/工具载荷属于内部上下文，不能出现在分享文件里
+            var dialogue = history.Where(m =>
+                string.Equals(m.Role, MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(m.Role, MessageRoleEnumConstants.Assistant, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (dialogue.Count == 0) {
                 TerminalHelper.WriteLine($"  {TerminalColors.Muted}暂无对话内容可分享{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();
             }
@@ -29,12 +34,12 @@ public sealed class ShareCommand : ChatCommandBase {
             sb.AppendLine($"# JoinCode 对话分享");
             sb.AppendLine($"> 会话ID: {context.SessionId}");
             sb.AppendLine($"> 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            sb.AppendLine($"> 消息数: {history.Count}");
+            sb.AppendLine($"> 消息数: {dialogue.Count}");
             sb.AppendLine();
 
-            foreach (var msg in history) {
+            foreach (var msg in dialogue) {
                 var roleLabel = string.Equals(msg.Role, MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase)
-                    ? "👤 User" : "🤖 Assistant";
+                    ? "👤 用户" : "🤖 助手";
 
                 sb.AppendLine($"## {roleLabel}");
                 sb.AppendLine(msg.Content);

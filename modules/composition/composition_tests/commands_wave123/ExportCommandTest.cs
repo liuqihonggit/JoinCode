@@ -176,6 +176,24 @@ public sealed class ExportCommandTest {
     }
 
     [Fact]
+    public async Task Execute_WithSystemMessage_ExportsOnlyDialogue() {
+        var chat = new Mock<IChatService>();
+        chat.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new List<ApiMessageRecord> {
+            new() { Role = "system", Content = "内部系统提示词不要外泄" },
+            new() { Role = "user", Content = "用户问题" },
+            new() { Role = "assistant", Content = "助手回答" },
+        });
+        var (cmd, _, fs, context) = Arrange(arguments: "export-dialogue.txt", chatService: chat);
+
+        await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        var content = await fs.ReadAllTextAsync(Path.GetFullPath("export-dialogue.txt"));
+        content.Should().Contain("用户问题").And.Contain("助手回答");
+        content.Should().NotContain("内部系统提示词不要外泄", "系统提示词属于内部上下文");
+        content.Should().NotContain("⚙️ 系统");
+    }
+
+    [Fact]
     public async Task Execute_UnknownOption_RejectedWithoutExporting() {
         var clipboard = new Mock<IClipboardService>();
         var (cmd, _, _, context) = Arrange(arguments: "--clipbord", chatService: CreateHistoryChat(), clipboard: clipboard);

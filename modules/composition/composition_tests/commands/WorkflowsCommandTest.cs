@@ -221,6 +221,25 @@ public sealed class WorkflowsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Status_UnknownWorkflow_ShowsNotFoundInsteadOfFakeFailed() {
+        var status = new WorkflowStatus {
+            WorkflowId = "ghost",
+            State = TaskState.Failed,
+            CompletedSteps = 0,
+            TotalSteps = 0,
+        };
+        var executor = CreateExecutor(status: status);
+        var (cmd, _, _, context) = Arrange(arguments: "status ghost", executor: executor);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未找到工作流执行记录：ghost");
+        output.Should().Contain("使用 /workflows list");
+        output.Should().NotContain("状态：Failed", "未知 id 不能展示成真实失败");
+    }
+
+    [Fact]
     public async Task Execute_UnknownAction_ShowsSupportedActions() {
         var (cmd, _, _, context) = Arrange(arguments: "bogus");
 

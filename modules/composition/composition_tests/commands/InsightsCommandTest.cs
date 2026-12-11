@@ -227,14 +227,16 @@ public sealed class InsightsCommandTest {
     }
 
     [Fact]
-    public async Task Execute_UnrecognizedMode_FallsBackToAiInsights() {
+    public async Task Execute_UnrecognizedMode_RejectedWithoutAiInsights() {
         var (cmd, context, chat) = Arrange(arguments: "bogus", scanner: null);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("正在生成会话洞察...", "未识别参数应回退基础 AI 洞察模式");
-        chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        output.Should().Contain("未知模式: bogus");
+        output.Should().Contain("/insights [stats|deep|report]");
+        chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "拼错模式不能发起 AI 请求");
     }
 
     [Fact]

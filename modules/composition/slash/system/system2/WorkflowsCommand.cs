@@ -142,6 +142,13 @@ public sealed class WorkflowsCommand : ChatCommandBase {
         try {
             var status = await executor.GetWorkflowStatusAsync(workflowId, context.CancellationToken).ConfigureAwait(false);
 
+            // 执行器对未知 id 返回 Failed/0 步骤的占位对象，不能直接展示成真实失败
+            if (status.TotalSteps == 0 && status.StepStatuses.Count == 0) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}{L.T(StringKey.HostWorkflowsStatusNotFound, workflowId)}{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsListHint));
+                return ChatCommandResult.Continue();
+            }
+
             TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsStatusHeader, workflowId));
             TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsStateLabel, status.State));
             TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsProgress, status.CompletedSteps, status.TotalSteps));

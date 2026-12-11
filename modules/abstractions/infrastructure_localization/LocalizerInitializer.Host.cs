@@ -11,6 +11,7 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostAdvisorModelNotSupported] = "Warning: Model '{0}' may not support advisor functionality";
         defaultEntries[StringKey.HostAdvisorSupportedModelsLabel] = "Known supported models:";
         defaultEntries[StringKey.HostAdvisorConfirmSet] = "Still set? Type /advisor <model> to confirm";
+        defaultEntries[StringKey.HostAdvisorModelNotSet] = "Advisor model not set: choose one of the models above";
 
         zhEntries[StringKey.HostAdvisorModelLabel] = "顾问模型: {0}";
         zhEntries[StringKey.HostAdvisorReviewMsg] = "顾问将审查主模型的工作";
@@ -20,10 +21,11 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostAdvisorModelNotSupported] = "警告：模型 '{0}' 可能不支持顾问功能";
         zhEntries[StringKey.HostAdvisorSupportedModelsLabel] = "已知支持模型：";
         zhEntries[StringKey.HostAdvisorConfirmSet] = "确定设置？输入 /advisor <model> 确认";
+        zhEntries[StringKey.HostAdvisorModelNotSet] = "未设置顾问模型：请从上述模型中选择";
 
         // === AgentsCommand ===
         defaultEntries[StringKey.HostAgentsUnknownAction] = "Unknown action: {0}";
-        defaultEntries[StringKey.HostAgentsAvailableActions] = "Available actions: list, info";
+        defaultEntries[StringKey.HostAgentsAvailableActions] = "Available actions: list, info, resume-all";
         defaultEntries[StringKey.HostAgentsProviderUnavailable] = "Agent definition provider unavailable";
         defaultEntries[StringKey.HostAgentsNoAgents] = "  No agents available";
         defaultEntries[StringKey.HostAgentsCancelled] = "Cancelled";
@@ -46,7 +48,7 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostAgentsMcServersLabel] = "MCP servers:";
 
         zhEntries[StringKey.HostAgentsUnknownAction] = "未知操作：{0}";
-        zhEntries[StringKey.HostAgentsAvailableActions] = "可用操作：list, info";
+        zhEntries[StringKey.HostAgentsAvailableActions] = "可用操作：list, info, resume-all";
         zhEntries[StringKey.HostAgentsProviderUnavailable] = "代理定义提供者不可用";
         zhEntries[StringKey.HostAgentsNoAgents] = "当前无可用代理";
         zhEntries[StringKey.HostAgentsCancelled] = "已取消";
@@ -231,6 +233,7 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostWorkflowsProgress] = "  Progress: {0}/{1} steps complete";
         defaultEntries[StringKey.HostWorkflowsStepDetails] = "  Step details:";
         defaultEntries[StringKey.HostWorkflowsStepStatusDetail] = "    {0}: {1}{2}{3}";
+        defaultEntries[StringKey.HostWorkflowsStatusNotFound] = "No workflow execution record: {0}";
 
         zhEntries[StringKey.HostWorkflowsRunUsage] = "用法：/workflows run <name>";
         zhEntries[StringKey.HostWorkflowsStatusUsage] = "用法：/workflows status <workflow_id>";
@@ -262,6 +265,7 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostWorkflowsProgress] = "  进度：{0}/{1} 步骤完成";
         zhEntries[StringKey.HostWorkflowsStepDetails] = "  步骤详情：";
         zhEntries[StringKey.HostWorkflowsStepStatusDetail] = "    {0}：{1}{2}{3}";
+        zhEntries[StringKey.HostWorkflowsStatusNotFound] = "未找到工作流执行记录：{0}";
 
         // === KeybindingsCommand ===
         defaultEntries[StringKey.HostKeybindingsUnknownAction] = "Unknown action: {0}";

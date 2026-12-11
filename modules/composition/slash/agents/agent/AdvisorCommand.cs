@@ -33,14 +33,28 @@ public sealed class AdvisorCommand(IModelConfigLoader? modelConfigLoader = null)
             advisorService.ClearAdvisorModel();
             TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorModeDisabled));
         } else {
-            var allModelIds = _modelConfigLoader?.GetAllModelIds() ?? [];
-            if (!allModelIds.Any(m => string.Equals(m, args, StringComparison.OrdinalIgnoreCase))) {
+            // 命令由注册表反射创建，构造函数参数不会被 DI 注入 —— 生产路径必须从服务提供者解析，
+            // 否则模型清单恒为空，任何拼错的顾问模型都会被静默启用
+            var modelConfigLoader = _modelConfigLoader ?? ChatCommandBase.GetService<IModelConfigLoader>(context);
+            var allModelIds = modelConfigLoader?.GetAllModelIds() ?? [];
+            // Hub/精简启动下配置加载器可能为空，模型目录才是运行态真清单（/model 同源）
+            if (allModelIds.Count == 0
+                && ChatCommandBase.GetService<IModelCatalog>(context) is { } catalog) {
+                allModelIds = catalog.GetProviders()
+                    .SelectMany(p => p.Models.Select(m => m.Id))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+            // 有模型清单时必须命中；旧实现警告后仍然设置，拼错的模型会被启用并在下一次请求时失败
+            if (allModelIds.Count > 0
+                && !allModelIds.Any(m => string.Equals(m, args, StringComparison.OrdinalIgnoreCase))) {
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}{L.T(StringKey.HostAdvisorModelNotSupported, args)}{AnsiStyleEnumConstants.Reset}");
                 TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorSupportedModelsLabel));
                 foreach (var model in allModelIds) {
                     TerminalHelper.WriteLine($"  {model}");
                 }
-                TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorConfirmSet));
+                TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorModelNotSet));
+                return ChatCommandResult.Continue();
             }
 
             advisorService.SetAdvisorModel(args);

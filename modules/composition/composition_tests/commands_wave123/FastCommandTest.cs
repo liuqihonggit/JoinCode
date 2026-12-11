@@ -17,11 +17,13 @@ public sealed class FastCommandTest {
     private static (FastCommand Command, ChatCommandContext Context) Arrange(
         string arguments,
         Mock<IFastModeService>? fastMode = null,
-        WorkflowConfig? workflowConfig = null) {
+        WorkflowConfig? workflowConfig = null,
+        Mock<IConfigurationService>? configService = null) {
         var services = CommandTestHarness.CreateServices(
             workflowConfig: workflowConfig,
             configureDi: di => {
                 if (fastMode is not null) di.AddSingleton(fastMode.Object);
+                if (configService is not null) di.AddSingleton(configService.Object);
             });
         var context = CommandTestHarness.CreateContext(services, arguments: arguments);
         return (new FastCommand(), context);
@@ -77,6 +79,34 @@ public sealed class FastCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         fastMode.Verify(f => f.Deactivate(), Times.Once, $"{arguments} 应作为 off 的别名停用快速模式");
+    }
+
+    [Fact]
+    public async Task Execute_On_PersistsFastModeConfig() {
+        var fastMode = CreateFastModeService();
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync("fastMode", "true", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var (cmd, context) = Arrange("on", fastMode: fastMode, configService: config);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        config.Verify(c => c.SetAsync("fastMode", "true", It.IsAny<CancellationToken>()), Times.Once,
+            "启动装配读 settings.Current.FastMode，/fast on 必须持久化");
+        output.Should().NotContain("保存设置失败");
+    }
+
+    [Fact]
+    public async Task Execute_Off_PersistFailure_ShowsWarning() {
+        var fastMode = CreateFastModeService(active: true);
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync("fastMode", "false", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var (cmd, context) = Arrange("off", fastMode: fastMode, configService: config);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("本次生效，但保存设置失败：重启后可能回退");
     }
 
     [Fact]

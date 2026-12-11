@@ -36,7 +36,7 @@ public sealed class FastCommand : ToggleCommandBase {
     /// </summary>
     /// <param name="context">命令执行上下文</param>
     /// <returns>表示启用操作的任务</returns>
-    protected override Task OnEnabledAsync(ChatCommandContext context) {
+    protected override async Task OnEnabledAsync(ChatCommandContext context) {
         var fastModeService = GetService<IFastModeService>(context, typeof(IFastModeService));
         var config = context.GetCommandServices().WorkflowConfig;
 
@@ -51,7 +51,7 @@ public sealed class FastCommand : ToggleCommandBase {
         var fastModel = fastModeService?.FastModelId ?? "fast model";
         TerminalHelper.WriteLine($"快速模式: 已启用 (使用 {fastModel})");
 
-        return Task.CompletedTask;
+        await PersistFastModeAsync(context, enabled: true).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -59,7 +59,7 @@ public sealed class FastCommand : ToggleCommandBase {
     /// </summary>
     /// <param name="context">命令执行上下文</param>
     /// <returns>表示禁用操作的任务</returns>
-    protected override Task OnDisabledAsync(ChatCommandContext context) {
+    protected override async Task OnDisabledAsync(ChatCommandContext context) {
         var fastModeService = GetService<IFastModeService>(context, typeof(IFastModeService));
         var config = context.GetCommandServices().WorkflowConfig;
 
@@ -72,7 +72,18 @@ public sealed class FastCommand : ToggleCommandBase {
         var primaryModel = fastModeService?.PrimaryModelId ?? "primary model";
         TerminalHelper.WriteLine($"快速模式: 已禁用 (使用 {primaryModel})");
 
-        return Task.CompletedTask;
+        await PersistFastModeAsync(context, enabled: false).ConfigureAwait(false);
+    }
+
+    /// <summary>持久化 fastMode —— 启动装配会读 settings.Current.FastMode，只改内存会导致重启丢失。</summary>
+    private static async Task PersistFastModeAsync(ChatCommandContext context, bool enabled) {
+        var configService = GetService<IConfigurationService>(context, typeof(IConfigurationService));
+        if (configService is null) return;
+
+        if (await configService.SetAsync(ConfigKeys.FastMode, enabled ? "true" : "false", context.CancellationToken).ConfigureAwait(false)) {
+            return;
+        }
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
     }
 
     /// <summary>

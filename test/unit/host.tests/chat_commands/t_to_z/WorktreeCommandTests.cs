@@ -67,6 +67,37 @@ public sealed class WorktreeCommandTests {
     }
 
     [Fact]
+    public async Task Execute_List_MarksCurrentWorktreeDespiteSeparatorStyle() {
+        var fs = TestFileSystem.Current;
+        var cwd = fs.GetCurrentDirectory();
+        var worktreeService = Mock.Get(CreateMockWorktreeService());
+        worktreeService.Setup(s => s.ListWorktreesAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string>)[cwd.Replace('\\', '/')]);
+        var context = new ChatCommandContext {
+            Arguments = "list",
+            CancellationToken = CancellationToken.None,
+            Services = new CommandServiceProvider(new CommandServices {
+                ChatService = Mock.Of<IChatService>(),
+                CodeService = Mock.Of<ICodeService>(),
+                PlanService = Mock.Of<IPlanService>(),
+                WorktreeService = worktreeService.Object,
+                FileSystem = fs,
+            }),
+        };
+        var originalOut = Console.Out;
+        using var writer = new StringWriter();
+        try {
+            JoinCode.Cli.TerminalHelper.SetOut(writer);
+            var result = await new WorktreeCommand().ExecuteAsync(context).ConfigureAwait(true);
+            result.ShouldContinue.Should().BeTrue();
+        } finally {
+            JoinCode.Cli.TerminalHelper.SetOut(originalOut);
+        }
+
+        writer.ToString().Should().Contain("* " + cwd.Replace('\\', '/'), "当前 worktree 必须带 * 标记，不能因分隔符不同而漏标");
+    }
+
+    [Fact]
     public async Task Execute_WithLsAlias_Should_Return_Continue() {
         // CrudActionEnumConstants.Ls("ls") → ListWorktreesAsync (走 List 相同分支)
         var worktreeService = CreateMockWorktreeService();

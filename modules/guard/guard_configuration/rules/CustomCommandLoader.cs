@@ -8,6 +8,7 @@ public sealed partial class CustomCommandLoader {
     private readonly ILogger<CustomCommandLoader>? _logger;
 
     private static readonly string[] ProjectCommandDirs = new[] {
+        Path.Combine(AppDataConstants.AppDataFolder, AppDataConstants.CommandsFolderName),
         Path.Combine(".trae", "commands"),
         Path.Combine(".claude", "commands"),
         Path.Combine(".codex", "commands")

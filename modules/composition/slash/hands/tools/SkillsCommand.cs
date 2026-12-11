@@ -54,8 +54,9 @@ public sealed class SkillsCommand : IChatCommand {
             TerminalHelper.WriteLine("  当前无自定义技能");
             TerminalHelper.NewLine();
             TerminalHelper.WriteLine("  创建技能:");
-            TerminalHelper.WriteLine("    项目级: .trae/commands/<skill-name>.md");
+            TerminalHelper.WriteLine("    项目级: .jcc/commands/<skill-name>.md");
             TerminalHelper.WriteLine("    用户级: ~/.jcc/commands/<skill-name>.md");
+            TerminalHelper.WriteLine("    兼容: .claude/commands、.codex/commands、.trae/commands 同样会被加载");
             return;
         }
 

@@ -105,4 +105,17 @@ public sealed class CustomCommandLoaderTests {
         var cmd = new CustomCommand { Name = "staging", Content = "test", Namespace = "deploy" };
         Assert.Equal("deploy:staging", cmd.FullName);
     }
+
+    [Fact]
+    public async Task LoadProjectCommandsAsync_JccCommandsDir_Should_LoadCommand() {
+        // 契约：本产品自有的 <项目>/.jcc/commands 必须被扫描，否则 /skills 的宣传路径形同虚设。
+        var root = Path.Combine(Path.GetTempPath(), "jcc-cmds-" + Guid.NewGuid().ToString("N"));
+        var fs = new InMemoryFileSystem();
+        fs.CreateDirectory(Path.Combine(root, ".jcc", "commands"));
+        await fs.WriteAllText(Path.Combine(root, ".jcc", "commands", "hello.md"), "你好");
+
+        var commands = await new CustomCommandLoader(fs).LoadProjectCommandsAsync(root);
+
+        Assert.Contains(commands, command => command.Name == "hello");
+    }
 }

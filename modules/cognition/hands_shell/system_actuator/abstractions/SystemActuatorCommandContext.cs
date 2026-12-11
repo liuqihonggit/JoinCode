@@ -158,6 +158,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
                 CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command, workingDirectory),
                 Subject = waitSubject,
                 WaitKey = waitKey,
+                Command = command,
             });
             registeredInstanceKey = instanceKey;
 

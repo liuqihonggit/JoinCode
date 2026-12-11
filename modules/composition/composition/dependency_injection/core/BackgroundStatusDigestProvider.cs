@@ -34,6 +34,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private readonly SessionToolMap? _toolMap;
     private readonly IToolTaskHost? _toolTaskHost;
     private readonly IAgentLifecycleManager? _agents;
+    private readonly IBuildQueueService? _buildQueue;
     private readonly ILogger<BackgroundStatusDigestProvider>? _logger;
 
     /// <summary>构造函数 — 所有来源可选，缺省表示该宿主未装配对应能力。</summary>
@@ -41,21 +42,24 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// <param name="toolMap">会话工具生命周期表（可选）。</param>
     /// <param name="toolTaskHost">托管工具任务宿主（可选）。</param>
     /// <param name="agents">子代理生命周期管理器（可选）。</param>
+    /// <param name="buildQueue">编译队列（可选 — 编译是第五类在跑的东西，DSG059）。</param>
     /// <param name="logger">日志记录器（可选）。</param>
     public BackgroundStatusDigestProvider(
         ISystemActuatorRegistry? shellRegistry = null,
         SessionToolMap? toolMap = null,
         IToolTaskHost? toolTaskHost = null,
         IAgentLifecycleManager? agents = null,
+        IBuildQueueService? buildQueue = null,
         ILogger<BackgroundStatusDigestProvider>? logger = null) {
         _shellRegistry = shellRegistry;
         _toolMap = toolMap;
         _toolTaskHost = toolTaskHost;
         _agents = agents;
+        _buildQueue = buildQueue;
         _logger = logger;
 
-        // 启动诊断：两个投影开关必须有据可查（AGENTS.md §3.2-10）；构造发生在容器装配期，只打一次。
-        Diag.WriteLine($"[BG-PROJECTION] waitTarget={JccFeatureFlags.BackgroundWaitTargetEnabled} notifyCompact={JccFeatureFlags.NotifyCompactionEnabled}");
+        // 启动诊断：投影开关必须有据可查（AGENTS.md §3.2-10）；构造发生在容器装配期，只打一次。
+        Diag.WriteLine($"[BG-PROJECTION] waitTarget={JccFeatureFlags.BackgroundWaitTargetEnabled} notifyCompact={JccFeatureFlags.NotifyCompactionEnabled} singleEntry={JccFeatureFlags.BuildSingleEntryEnabled}");
     }
 
     /// <inheritdoc />
@@ -216,6 +220,9 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 // 已转后台的进程由 registry 那条覆盖，避免同一进程出现两行
                 if (info.BackgroundTaskId is { Length: > 0 } taskId && shellTaskIds.Contains(taskId))
                     continue;
+                // 编译进程的身份由编译队列那条承载（DSG059）：同一进程既报"队列 b-0001"又报"PID 1234"是重复
+                if (JccFeatureFlags.BuildSingleEntryEnabled && BuildCommandDetector.IsBuildCommand(info.Command))
+                    continue;
                 entries.Add(new DigestEntry(
                     KeyOrFallback(info.WaitKey, $"process:{info.ProcessId}"),
                     string.IsNullOrWhiteSpace(info.Subject) ? WaitTarget.TruncateTail(info.ToolName) : info.Subject,
@@ -225,6 +232,27 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                     "活跃",
                     _toolMap.ActiveElapsed(info),
                     ToOffset(info.StartTime),
+                    seq++));
+            }
+        }
+
+        if (_buildQueue is not null) {
+            foreach (var build in _buildQueue.GetStatus().RecentBuilds
+                .Where(b => b.Status is BuildQueueEntryStatus.Building or BuildQueueEntryStatus.Queued)
+                .OrderBy(b => b.Request.SubmittedAt)) {
+                var building = build.Status == BuildQueueEntryStatus.Building;
+                var elapsed = building && build.StartedAt is { } started
+                    ? TimeSpan.FromSeconds(Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds))
+                    : TimeSpan.Zero;
+                entries.Add(new DigestEntry(
+                    $"build:{build.Request.WorkingDirectory}|{build.Request.Command}",
+                    BuildSubject(build.Request.Command),
+                    build.BuildId,
+                    build.Request.Command,
+                    build.BuildId,
+                    building ? "活跃" : "排队",
+                    elapsed,
+                    ToOffset(build.StartedAt),
                     seq++));
             }
         }
@@ -307,6 +335,28 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         return normalized.Length <= MaxCommandChars
             ? normalized
             : string.Concat(normalized.AsSpan(0, MaxCommandChars - 1), "…");
+    }
+
+    /// <summary>编译目标 — 取命令里第一个项目/解决方案/脚本文件名；取不到时回退命令尾（DSG059）。</summary>
+    private static string BuildSubject(string? command) {
+        if (string.IsNullOrWhiteSpace(command))
+            return "编译";
+
+        foreach (var token in command.Split([' ', '\t', '"', '\''], StringSplitOptions.RemoveEmptyEntries)) {
+            if (token.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
+                || token.EndsWith(".sln", StringComparison.OrdinalIgnoreCase)
+                || token.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase)
+                || token.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
+                return WaitTarget.TruncateTail(LastPathSegment(token));
+        }
+
+        return WaitTarget.TruncateTail(command);
+    }
+
+    /// <summary>路径尾段 — 同时认 <c>\</c> 与 <c>/</c>。</summary>
+    private static string LastPathSegment(string path) {
+        var slash = path.LastIndexOfAny(['\\', '/']);
+        return slash >= 0 ? path[(slash + 1)..] : path;
     }
 
     /// <summary>构造闸门拒绝/回执用的运行中句柄清单（按目标分组顺序）。</summary>

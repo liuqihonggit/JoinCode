@@ -28,9 +28,17 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
 
     /// <inheritdoc />
     public async Task InvokeAsync(ShellPipelineContext context, MiddlewareDelegate<ShellPipelineContext> next, CancellationToken ct) {
-        if (IsBuildCommand(context.Command)) {
+        // 开关打开时用识别器（拆包装器/分段/变量前缀，DSG059）；关闭时保留首 token 旧判定，保证回滚逐字一致。
+        var coreCommand = context.Command;
+        var matched = JccFeatureFlags.BuildSingleEntryEnabled
+            ? BuildCommandDetector.TryMatch(context.Command, out coreCommand)
+            : IsBuildCommand(context.Command);
+        if (matched) {
+            if (string.IsNullOrWhiteSpace(coreCommand))
+                coreCommand = context.Command;
+
             var agentId = _subAgentContextAccessor.Current?.AgentId ?? "main";
-            var request = BuildRequest.Parse(context.Command, context.WorkingDirectory) with { AgentId = agentId };
+            var request = BuildRequest.Parse(coreCommand, context.WorkingDirectory) with { AgentId = agentId };
             var buildId = await _buildQueueService.SubmitAsync(request, ct).ConfigureAwait(false);
 
             var entry = _buildQueueService.GetBuild(buildId);
@@ -69,9 +77,14 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
                         : 0;
                     var statusText = currentEntry?.Status == BuildQueueEntryStatus.Queued ? "queued" : "compiling";
 
-                    context.Result = ToolResultBuilder.Success()
-                        .WithText($"Build {buildId} is {statusText} ({elapsed}s elapsed). Run the same build command again to wait for the result, or cancel it.")
-                        .Build();
+                    // 同目标合并后，"再跑一次"不再能等到结果（会复用同一 buildId），提示必须改成看队列/看输出。
+                    var text = JccFeatureFlags.BuildSingleEntryEnabled
+                        ? currentEntry?.StartedAt.HasValue == true
+                            ? $"Build {buildId} is {statusText} ({elapsed}s elapsed). 同一目标再提交会复用这个 build_id；看进度 build_queue_status，看输出 build_output build_id=\"{buildId}\"，放弃 build_cancel。"
+                            : $"Build {buildId} is {statusText}. 同一目标再提交会复用这个 build_id；看进度 build_queue_status，看输出 build_output build_id=\"{buildId}\"，放弃 build_cancel。"
+                        : $"Build {buildId} is {statusText} ({elapsed}s elapsed). Run the same build command again to wait for the result, or cancel it.";
+
+                    context.Result = ToolResultBuilder.Success().WithText(text).Build();
                 }
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
                 throw;

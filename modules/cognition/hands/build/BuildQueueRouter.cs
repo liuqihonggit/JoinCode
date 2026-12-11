@@ -15,11 +15,13 @@ public sealed class BuildQueueRouter : BuildQueueBase {
     /// 创建多 Worker 编译队列。
     /// </summary>
     /// <param name="actuatorRegistry">系统执行器注册表(获取 Bash 执行编译)</param>
+    /// <param name="fs">文件系统抽象（跨进程构建锁定位 .git）</param>
     /// <param name="workerCount">Worker 数量(默认 2,建议等于 CPU 核心数)</param>
     /// <param name="preventSleepService">防睡眠服务(可选)</param>
     /// <param name="logger">日志(可选)</param>
     public static async Task<BuildQueueRouter> CreateAsync(
         ISystemActuatorRegistry actuatorRegistry,
+        IFileSystem fs,
         int workerCount = 2,
         IPreventSleepService? preventSleepService = null,
         ILogger<BuildQueueRouter>? logger = null) {
@@ -30,7 +32,7 @@ public sealed class BuildQueueRouter : BuildQueueBase {
             var workerId = $"build-worker-{i}";
             await router.AddWorkerAsync(workerId, _ => {
                 var worker = new BuildWorker(
-                    workerId, actuatorRegistry, preventSleepService,
+                    workerId, actuatorRegistry, fs, preventSleepService,
                     logger as ILogger);
                 return new ValueTask<IAsyncDisposable>(worker);
             }).ConfigureAwait(false);
@@ -168,22 +170,26 @@ internal sealed class BuildWorker : ActorBase<BuildWorker.ICommand, BuildEvent> 
 
     private readonly string _workerId;
     private readonly ISystemActuatorRegistry _actuatorRegistry;
+    private readonly IFileSystem _fs;
     private readonly IPreventSleepService? _preventSleepService;
     private readonly ILogger? _logger;
 
     /// <summary>构造构建工作器。</summary>
     /// <param name="workerId">工作器 ID。</param>
     /// <param name="actuatorRegistry">系统执行器注册表。</param>
+    /// <param name="fs">文件系统抽象（跨进程构建锁）。</param>
     /// <param name="preventSleepService">防止休眠服务（可选）。</param>
     /// <param name="logger">日志记录器（可选）。</param>
     public BuildWorker(
         string workerId,
         ISystemActuatorRegistry actuatorRegistry,
+        IFileSystem fs,
         IPreventSleepService? preventSleepService = null,
         ILogger? logger = null)
         : base(ActorBackpressure.Build) {
         _workerId = workerId;
         _actuatorRegistry = actuatorRegistry;
+        _fs = fs;
         _preventSleepService = preventSleepService;
         _logger = logger;
     }
@@ -246,9 +252,14 @@ internal sealed class BuildWorker : ActorBase<BuildWorker.ICommand, BuildEvent> 
         }
     }
 
-    private Task<BuildQueueResult> ExecuteBuildAsync(BuildQueueEntry entry, CancellationToken buildCt) {
-        return BuildQueueBase.ExecuteBuildCoreAsync(
+    private async Task<BuildQueueResult> ExecuteBuildAsync(BuildQueueEntry entry, CancellationToken buildCt) {
+        // 跨进程串行是编译队列的核心不变量（ADR 0025 决策 4）：串行模式在 BuildQueueService 里拿锁，
+        // 多 Worker 模式若只在进程内串行，两个 jcc 进程照样并发全量编译 —— 互相清 artifacts/obj。
+        await using var buildLock = new CrossProcessBuildLock(_fs, _logger);
+        await buildLock.AcquireAsync(buildCt).ConfigureAwait(false);
+
+        return await BuildQueueBase.ExecuteBuildCoreAsync(
             entry, _actuatorRegistry, _preventSleepService, _logger, buildCt,
-            preferResultExecutionTime: true);
+            preferResultExecutionTime: true).ConfigureAwait(false);
     }
 }

@@ -64,6 +64,12 @@ public sealed record ToolLifecycleInfo(
     public string? WaitKey { get; init; }
 
     /// <summary>
+    /// 注册时的原始命令（DSG059）— 摘要用它判断"这条进程是不是编译"，编译身份由编译队列承载，
+    /// 避免同一进程在摘要里既出现"队列 b-0001"又出现"PID 1234"两行。
+    /// </summary>
+    public string? Command { get; init; }
+
+    /// <summary>
     /// 注册时的活跃时长锚点（毫秒）— 条目 elapsed 一律按 <c>clock.Active - 锚点</c> 计算（ADR 0177）
     /// <para>睡眠/休眠期间活跃时钟不推进，因此唤醒后不会凭空产生"已运行 3 小时"。</para>
     /// </summary>

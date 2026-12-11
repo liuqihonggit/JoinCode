@@ -81,6 +81,7 @@ global using JoinCode.Abstractions.Localization;
 global using JoinCode.Abstractions.Mcp.Registry;
 global using JoinCode.Abstractions.Models;
 global using JoinCode.Abstractions.Models.Agent;
+global using JoinCode.Abstractions.Models.Build;
 global using JoinCode.Abstractions.Models.Chat;
 global using JoinCode.Abstractions.Models.Diff;
 global using JoinCode.Abstractions.Models.ErrorRecovery;

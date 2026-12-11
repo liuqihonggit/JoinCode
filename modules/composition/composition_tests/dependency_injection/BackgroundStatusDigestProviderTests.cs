@@ -231,6 +231,86 @@ public sealed class BackgroundStatusDigestProviderTests {
         BackgroundStatusDigestProvider.FormatDuration(TimeSpan.FromSeconds(seconds)).Should().Be(expected);
     }
 
+    [Fact]
+    public async Task BuildDigestAsync_IncludesRunningBuildFromQueue() {
+        var buildQueue = new Mock<IBuildQueueService>();
+        buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
+            PendingCount = 0,
+            IsBuilding = true,
+            CurrentBuildId = "b-0001",
+            RecentBuilds = [QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
+        });
+        var provider = new BackgroundStatusDigestProvider(buildQueue: buildQueue.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        digest.Should().Contain("b-0001").And.Contain("mcp.csproj",
+            "编译也是后台在跑的东西（DSG059）：提示里必须能看出在编什么、句柄是什么");
+        (await provider.HasRunningHandleAsync()).Should().BeTrue("闸门 6 必须能等编译");
+    }
+
+    [Fact]
+    public async Task BuildDigestAsync_SkipsProcessTableEntryForBuildCommand() {
+        var toolMap = new SessionToolMap();
+        toolMap.Register(new ToolLifecycleInfo(
+            ToolName: "Bash",
+            ProcessId: 4242,
+            StartTime: DateTime.UtcNow.AddSeconds(-30),
+            TimeoutDuration: TimeSpan.FromMinutes(10),
+            WarningThreshold: TimeSpan.FromSeconds(30),
+            KillThreshold: TimeSpan.FromMinutes(5)) {
+            InstanceId = "Bash#4242",
+            Command = "dotnet build modules/mcp/mcp/mcp.csproj",
+        });
+        var buildQueue = new Mock<IBuildQueueService>();
+        buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
+            PendingCount = 0,
+            IsBuilding = true,
+            CurrentBuildId = "b-0001",
+            RecentBuilds = [QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
+        });
+        var provider = new BackgroundStatusDigestProvider(toolMap: toolMap, buildQueue: buildQueue.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        digest.Should().Contain("b-0001");
+        digest.Should().NotContain("PID 4242",
+            "编译进程的身份由队列那条承载，同一进程出现'队列 b-0001'+'PID 4242'两行就是重复观测");
+    }
+
+    [Fact]
+    public async Task BuildDigestAsync_QueuedBuild_ShowsQueueLabel() {
+        var buildQueue = new Mock<IBuildQueueService>();
+        buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
+            PendingCount = 1,
+            IsBuilding = true,
+            CurrentBuildId = "b-0001",
+            RecentBuilds = [
+                QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building),
+                QueueEntry("b-0002", "dotnet build modules/composition/composition/composition.csproj", BuildQueueEntryStatus.Queued),
+            ],
+        });
+        var provider = new BackgroundStatusDigestProvider(buildQueue: buildQueue.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        var text = digest ?? string.Empty;
+        text.Should().Contain("b-0001").And.Contain("b-0002");
+        text.Split('\n').Should().Contain(line => line.Contains("b-0002") && line.Contains("排队"),
+            "排队中的编译要显示'排队'，否则模型会以为两个都在吃 CPU");
+    }
+
+    /// <summary>构造一条编译队列条目 — 只填摘要关心的字段。</summary>
+    private static BuildQueueEntry QueueEntry(string buildId, string command, BuildQueueEntryStatus status) => new() {
+        BuildId = buildId,
+        Request = new BuildRequest { Command = command, WorkingDirectory = Path.Combine(Path.GetTempPath(), "repo") },
+        Status = status,
+        StartedAt = status == BuildQueueEntryStatus.Building ? DateTimeOffset.UtcNow.AddSeconds(-30) : null,
+    };
+
     /// <summary>构造一条 shell 后台任务信息 — 只填摘要关心的字段。</summary>
     private static SystemActuatorBackgroundTaskInfo ShellTask(
         string taskId, string command, TaskState status, DateTime createdAt) => new() {

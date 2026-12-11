@@ -97,7 +97,7 @@ internal static class ToolNameResolver {
 
     /// <summary>
     /// 工具名模糊匹配 — 当用户/AI 调用不存在的工具名时,推荐相似工具名
-    /// <para>匹配策略: 精确(大小写不同) > 前缀 > 子串 > 编辑距离≤3</para>
+    /// <para>匹配策略: 精确(大小写不同) > 前缀 > 子串 > 编辑距离≤3 且不超过名字长度一半</para>
     /// <para>返回按相似度降序排列的工具名,最多 5 个</para>
     /// </summary>
     public static IReadOnlyList<string> SuggestToolNames(string input, IEnumerable<string> availableTools) {
@@ -143,12 +143,10 @@ internal static class ToolNameResolver {
             return 40;
 
         var dist = LevenshteinIgnoreCase(input, candidate);
-        if (dist <= 3) {
-            // 三字符名称的距离 3 几乎等于全替换，属于噪声（gti ≠ mcp/web）。
-            if (dist >= 3 && (input.Length <= 3 || candidate.Length <= 3))
-                return 0;
+        // 距离 1–2 的拼写错误直接收；距离 3 只在名字足够长（改动不超过一半）时才算建议，
+        // 否则 echo→edit 这种换掉大半名字的候选会误导用户。
+        if (dist <= 3 && (dist < 3 || dist * 2 <= Math.Max(input.Length, candidate.Length)))
             return 30 - dist;
-        }
 
         return 0;
     }

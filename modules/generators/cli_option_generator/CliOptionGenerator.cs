@@ -213,7 +213,10 @@ public sealed class CliOptionGenerator : IIncrementalGenerator {
                 var positiveCamel = positiveOpt != null ? ToCamelCase(positiveOpt.Name) : ToCamelCase(ToPascalCaseFromKebab(opt.LongName.Substring(5)));
                 sb.AppendLine($"                    {positiveCamel} = false;");
             } else if (opt.AcceptsValue) {
-                sb.AppendLine($"                    if (i + 1 >= args.Length) {{ error = $\"{{args[i]}} requires a value\"; break; }}");
+                // 缺值判定：末尾、或下一个 token 本身是已注册选项。
+                // 后者防止 `-p --await 5` 把 `--await` 当成提示词，错误位置指向真正的缺值选项。
+                sb.AppendLine($"                    if (i + 1 >= args.Length) {{ error = $\"{{args[i]}} 需要一个值\"; break; }}");
+                sb.AppendLine($"                    if (__argMap.ContainsKey(args[i + 1])) {{ error = $\"{{args[i]}} 需要一个值（下一个参数 {{args[i + 1]}} 是选项）\"; break; }}");
                 sb.AppendLine($"                    {camelName} = args[++i];");
             } else {
                 sb.AppendLine($"                    {camelName} = true;");

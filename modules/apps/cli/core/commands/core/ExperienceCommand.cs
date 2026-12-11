@@ -22,7 +22,7 @@ internal static class ExperienceCommand {
 
     /// <summary>经验库默认路径 — 相对当前工作目录，可用 JCC_IMPROVEMENT_FILE 覆盖。</summary>
     private static string LibraryPath =>
-        Environment.GetEnvironmentVariable("JCC_IMPROVEMENT_FILE")
+        Environment.GetEnvironmentVariable(JccEnvVar.ImprovementFile.ToValue())
         ?? System.IO.Path.Combine("improvement", "EXPERIENCE.jsonl");
 
     /// <summary>执行 experience 子命令。</summary>

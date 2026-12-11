@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <RootNamespace>NativeTui.Core</RootNamespace>
@@ -25,6 +25,7 @@
   <ItemGroup>
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../resources/primary_input.yml" LogicalName="NativeTui.Core.primary_input.yml" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../resources/default_keybindings.yml" LogicalName="NativeTui.Core.default_keybindings.yml" />
   </ItemGroup>
 
 </Project>

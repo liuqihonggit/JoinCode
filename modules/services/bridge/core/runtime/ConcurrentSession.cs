@@ -117,7 +117,7 @@ public sealed class ConcurrentSessionService {
     /// ~/.jcc/sessions/
     /// </summary>
     public static string GetSessionsDir() {
-        var appData = Environment.GetEnvironmentVariable("JCC_APP_DATA_FOLDER")
+        var appData = Environment.GetEnvironmentVariable(JccEnvVar.AppDataFolder.ToValue())
                    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppDataConstants.AppDataFolder);
         return Path.Combine(appData, "sessions");
     }
@@ -131,7 +131,7 @@ public sealed class ConcurrentSessionService {
     /// 注册当前会话 — 对齐 TS 端 registerSession()
     /// </summary>
     public async Task<bool> RegisterAsync(string? sessionId = null, CancellationToken ct = default) {
-        var kind = Environment.GetEnvironmentVariable("JCC_SESSION_KIND") switch {
+        var kind = Environment.GetEnvironmentVariable(JccEnvVar.SessionKind.ToValue()) switch {
             "bg" => SessionKind.Background.ToValue(),
             "daemon" => SessionKind.Daemon.ToValue(),
             "daemon-worker" => SessionKind.DaemonWorker.ToValue(),
@@ -144,7 +144,7 @@ public sealed class ConcurrentSessionService {
             Cwd = _fs.GetCurrentDirectory(),
             StartedAt = _clock.GetUtcNowOffset().ToUnixTimeMilliseconds(),
             Kind = kind,
-            Entrypoint = Environment.GetEnvironmentVariable("JCC_ENTRYPOINT"),
+            Entrypoint = Environment.GetEnvironmentVariable(JccEnvVar.Entrypoint.ToValue()),
         };
 
         try {

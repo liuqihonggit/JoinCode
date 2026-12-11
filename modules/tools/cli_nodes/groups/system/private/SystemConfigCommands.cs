@@ -1,4 +1,4 @@
-// system 组下沉 handler — 错误诊断/permission 读写/model_search/policy_list/通知交互/brief。
+﻿// system 组下沉 handler — 错误诊断/permission 读写/model_search/policy_list/通知交互/brief。
 // config 读写一律在宿主（键清单与存储源映射都在宿主侧，见下方 config 段落说明）。
 // 全部只用 BCL + Win32 + HttpClient。注意分界：
 // - permission 写类已下沉：规则文件 {gitRoot}/.jcc/permission/rules.json 是唯一真相源，

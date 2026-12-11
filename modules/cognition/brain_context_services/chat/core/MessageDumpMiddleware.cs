@@ -27,7 +27,7 @@ public sealed partial class MessageDumpMiddleware : ServiceEntity, IQueryMiddlew
 
     private async Task DumpAsync(QueryMiddlewareContext context, CancellationToken ct) {
         // 开关在服务内部已判一次；这里再判一次是为了关闭时连钩子调用栈都不进。
-        if (Environment.GetEnvironmentVariable("JCC_DUMP_MESSAGES") != "1") return;
+        if (Environment.GetEnvironmentVariable(JccEnvVar.DumpMessages.ToValue()) != "1") return;
 
         var sessionId = context.Options?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
         Diag.WriteLine($"[DUMP] 转储 {context.ChatHistory.Count} 条消息, session={sessionId}");

@@ -34,9 +34,9 @@ public static class JccFeatureFlags {
     /// <returns>启用时返回 <see langword="true"/>。</returns>
     public static bool IsEnabled(JccFeatureFlag flag) => flag switch {
         // D-ToT：默认启用，显式假值才关闭（fail-open）
-        JccFeatureFlag.DToT => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable("JCC_DTOT")),
+        JccFeatureFlag.DToT => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.DToTEnabled.ToValue())),
         // 调试日志：默认关闭，显式真值才开启
-        JccFeatureFlag.DebugLog => IsExplicitlyEnabled(Environment.GetEnvironmentVariable("JCC_DEBUGLOG")),
+        JccFeatureFlag.DebugLog => IsExplicitlyEnabled(Environment.GetEnvironmentVariable(JccEnvVar.DebugLog.ToValue())),
         _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "未登记的功能开关"),
     };
 

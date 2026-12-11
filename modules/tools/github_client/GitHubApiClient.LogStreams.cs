@@ -343,7 +343,7 @@ public sealed partial class GitHubApiClient {
     /// <para>用 JCC_GH_LOG_SHARDS 覆盖。</para>
     /// </summary>
     private static int ResolveLogShardThreads() {
-        var env = Environment.GetEnvironmentVariable("JCC_GH_LOG_SHARDS");
+        var env = Environment.GetEnvironmentVariable(JccEnvVar.GhLogShards.ToValue());
         if (int.TryParse(env, out var n) && n > 0) return n;
         return 8;
     }

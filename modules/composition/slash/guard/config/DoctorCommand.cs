@@ -356,7 +356,7 @@ public sealed class DoctorCommand : ChatCommandBase {
             sb.AppendLine($"  {TerminalColors.Warning}词表: 未下载{AnsiStyleEnumConstants.Reset}");
         }
 
-        var maxSeqLen = Environment.GetEnvironmentVariable("JCC_ONNX_MAX_SEQ_LEN");
+        var maxSeqLen = Environment.GetEnvironmentVariable(JccEnvVar.OnnxMaxSeqLen.ToValue());
         sb.AppendLine($"  最大序列长度: {(string.IsNullOrEmpty(maxSeqLen) ? "32 (默认)" : maxSeqLen)}");
         var degree = Math.Max(1, Environment.ProcessorCount / 2);
         sb.AppendLine($"  并行实例: {degree} (自动, CPU/2)");

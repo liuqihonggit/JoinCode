@@ -1,4 +1,4 @@
-// LSP JSON-RPC 连接 —— exe 自持服务器进程，Content-Length 分帧，纯 BCL。
+﻿// LSP JSON-RPC 连接 —— exe 自持服务器进程，Content-Length 分帧，纯 BCL。
 
 
 

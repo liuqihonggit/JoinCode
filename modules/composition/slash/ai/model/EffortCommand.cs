@@ -128,7 +128,7 @@ public sealed class EffortCommand : ChatCommandBase {
     /// 对齐 TS: getEffortEnvOverride — 检查 JCC_EFFORT_LEVEL 环境变量覆盖
     /// </summary>
     private static string GetEnvOverrideWarning() {
-        var envValue = Environment.GetEnvironmentVariable("JCC_EFFORT_LEVEL");
+        var envValue = Environment.GetEnvironmentVariable(JccEnvVar.EffortLevel.ToValue());
         if (string.IsNullOrEmpty(envValue)) return "";
 
         return $"{TerminalColors.Warning}环境变量 JCC_EFFORT_LEVEL={envValue} 将覆盖本次会话的 effort 设置{AnsiStyleEnumConstants.Reset}";

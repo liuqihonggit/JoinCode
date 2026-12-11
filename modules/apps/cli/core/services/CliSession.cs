@@ -136,7 +136,7 @@ public sealed class CliSession {
             }
         }
         var modelId = optionalServices?.Core.WorkflowConfig?.Provider.ModelId
-            ?? System.Environment.GetEnvironmentVariable("JCC_MODEL_ID")
+            ?? System.Environment.GetEnvironmentVariable(JccEnvVar.ModelId.ToValue())
             ?? "unknown";
 
         // TASK073: 提取 system/init 新增字段数据
@@ -279,8 +279,8 @@ public sealed class CliSession {
                 await transcriptSvc.EnsureSessionAsync(_run.SessionId, new SessionInfo {
                     Id = _run.SessionId,
                     ProjectPath = workingDir,
-                    ModelId = Environment.GetEnvironmentVariable("JCC_MODEL_ID") ?? string.Empty,
-                    Vendor = Environment.GetEnvironmentVariable("JCC_VENDOR") ?? string.Empty,
+                    ModelId = Environment.GetEnvironmentVariable(JccEnvVar.ModelId.ToValue()) ?? string.Empty,
+                    Vendor = Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue()) ?? string.Empty,
                     CreatedAt = _run.SessionStartedAt
                 }, cancellationToken).ConfigureAwait(false);
             } catch (Exception ex) when (ex is not OperationCanceledException) {

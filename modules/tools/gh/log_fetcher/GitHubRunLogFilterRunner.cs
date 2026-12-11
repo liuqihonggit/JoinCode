@@ -17,7 +17,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
     /// <para>用户可通过环境变量调整并发度,如 JCC_GH_MAX_CONCURRENCY=64</para>
     /// </summary>
     internal static int GetMaxConcurrency() {
-        var env = Environment.GetEnvironmentVariable("JCC_GH_MAX_CONCURRENCY");
+        var env = Environment.GetEnvironmentVariable(JccEnvVar.GhMaxConcurrency.ToValue());
         if (int.TryParse(env, out var n) && n > 0) return n;
         return Math.Max(16, Environment.ProcessorCount * 4);
     }
@@ -42,7 +42,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
 
     /// <summary>根据 JCC_RUN_LOG_FETCHER 环境变量创建日志下载策略 — 默认并行,zip=备选</summary>
     private IRunLogFetcher CreateLogFetcher() {
-        var env = Environment.GetEnvironmentVariable("JCC_RUN_LOG_FETCHER");
+        var env = Environment.GetEnvironmentVariable(JccEnvVar.RunLogFetcher.ToValue());
         return string.Equals(env, "zip", StringComparison.OrdinalIgnoreCase)
             ? new ZipRunLogFetcher(this)
             : new ParallelJobLogFetcher(this);

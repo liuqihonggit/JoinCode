@@ -1,3 +1,4 @@
+global using JoinCode.Abstractions.Configuration.AppData;
 global using System.Collections.Frozen;
 global using Core.Agents;
 global using Core.Agents.Coordinator;

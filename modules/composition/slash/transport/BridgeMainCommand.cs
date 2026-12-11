@@ -128,7 +128,7 @@ public sealed class BridgeMainCommand {
     /// 环境变量 JCC_BRIDGE_MODE=1 启用
     /// </summary>
     private static bool IsBridgeEnabled() {
-        var envValue = Environment.GetEnvironmentVariable("JCC_BRIDGE_MODE");
+        var envValue = Environment.GetEnvironmentVariable(JccEnvVar.BridgeMode.ToValue());
         return !string.IsNullOrEmpty(envValue)
             && !envValue.Equals("0", StringComparison.OrdinalIgnoreCase)
             && !envValue.Equals("false", StringComparison.OrdinalIgnoreCase);
@@ -257,7 +257,7 @@ public sealed class BridgeMainCommand {
     /// 获取可执行文件路径 — 对齐 TS 端: process.execPath
     /// </summary>
     private static string GetExecPath() {
-        return Environment.GetEnvironmentVariable("JCC_EXEC_PATH")
+        return Environment.GetEnvironmentVariable(JccEnvVar.ExecPath.ToValue())
             ?? System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName
             ?? BrandConstants.CliCommandName; // P1-⑦ 委托统一数据源
     }

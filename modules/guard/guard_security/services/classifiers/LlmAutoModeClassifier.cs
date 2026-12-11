@@ -616,7 +616,7 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
 
     /// <summary>审计文件路径 — 测试/运维可用 JCC_PERMISSION_AUDIT_PATH 覆盖，默认 ~/.jcc/audit/permission_judge.jsonl。</summary>
     private static string ResolveAuditPath() {
-        var overridePath = Environment.GetEnvironmentVariable("JCC_PERMISSION_AUDIT_PATH");
+        var overridePath = Environment.GetEnvironmentVariable(JccEnvVar.PermissionAuditPath.ToValue());
         return !string.IsNullOrWhiteSpace(overridePath)
             ? overridePath
             : Path.Combine(AppDataPaths.Default.JccDirectory, "audit", "permission_judge.jsonl");

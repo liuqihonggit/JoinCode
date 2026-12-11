@@ -215,7 +215,7 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
     }
 
     private static bool IsCoordinatorModeEnabledFromEnv() {
-        var value = Environment.GetEnvironmentVariable("JCC_COORDINATOR_MODE");
+        var value = Environment.GetEnvironmentVariable(JccEnvVar.CoordinatorMode.ToValue());
         return value is "1" or "true" or "True" or "TRUE";
     }
 

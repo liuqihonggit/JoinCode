@@ -22,7 +22,7 @@ public sealed class PluginNodeBridge {
         _logger = logger;
     }
 
-    private static bool DebugLog => Environment.GetEnvironmentVariable("JCC_DEBUGLOG") == "1";
+    private static bool DebugLog => Environment.GetEnvironmentVariable(JccEnvVar.DebugLog.ToValue()) == "1";
 
     /// <summary>插件加载：注册插件节点并保存回滚句柄。</summary>
     /// <param name="pluginName">插件名（事件参数）。</param>

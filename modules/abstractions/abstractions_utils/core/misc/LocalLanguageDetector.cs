@@ -11,7 +11,7 @@ public static class LocalLanguageDetector {
     /// 检测当前本地语言，返回两字母ISO代码（如 "zh", "en", "ja"）
     /// </summary>
     public static string Detect() {
-        var envLang = Environment.GetEnvironmentVariable("JCC_LANGUAGE");
+        var envLang = Environment.GetEnvironmentVariable(JccEnvVar.Language.ToValue());
         if (!string.IsNullOrWhiteSpace(envLang))
             return NormalizeIsoCode(envLang);
 

@@ -136,7 +136,7 @@ public sealed class V2BridgeConfig {
             TeardownArchiveTimeoutMs = TryGetEnvInt("JCC_BRIDGE_TEARDOWN_MS", out var p7) ? p7 : 1500,
             ConnectTimeoutMs = TryGetEnvInt("JCC_BRIDGE_CONNECT_TIMEOUT_MS", out var p8) ? p8 : 15000,
             SessionKeepaliveIntervalV2Ms = TryGetEnvInt("JCC_BRIDGE_KEEPALIVE_MS", out var p9) ? p9 : 120_000,
-            MinVersion = Environment.GetEnvironmentVariable("JCC_BRIDGE_MIN_VERSION") ?? "0.0.0",
+            MinVersion = Environment.GetEnvironmentVariable(JccEnvVar.BridgeMinVersion.ToValue()) ?? "0.0.0",
         };
     }
 

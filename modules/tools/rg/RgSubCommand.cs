@@ -361,7 +361,7 @@ internal static class RgSubCommand {
         }
 
         if (!formatExplicitlySet) {
-            var envFormat = Environment.GetEnvironmentVariable("JCC_OUTPUT_FORMAT");
+            var envFormat = Environment.GetEnvironmentVariable(JccEnvVar.OutputFormat.ToValue());
             if (string.Equals(envFormat, "json", StringComparison.OrdinalIgnoreCase))
                 state.Json = true;
             else if (string.Equals(envFormat, "text", StringComparison.OrdinalIgnoreCase))

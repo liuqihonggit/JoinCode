@@ -99,7 +99,7 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
     /// <para>Bedrock 跨区域前缀继承: 若父模型有区域前缀且 provider 是 Bedrock,子代理模型继承相同前缀</para>
     /// </summary>
     private string? ResolveSubagentModel(UnifiedSpawnContext context) {
-        var envModel = Environment.GetEnvironmentVariable("JCC_SUBAGENT_MODEL");
+        var envModel = Environment.GetEnvironmentVariable(JccEnvVar.SubagentModel.ToValue());
         if (!string.IsNullOrEmpty(envModel))
             return envModel;
 

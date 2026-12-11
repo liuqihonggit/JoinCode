@@ -31,7 +31,7 @@ public sealed class NodeRegistry : INodeRegistry {
         _logger = logger;
     }
 
-    private static bool DebugLog => Environment.GetEnvironmentVariable("JCC_DEBUGLOG") == "1";
+    private static bool DebugLog => Environment.GetEnvironmentVariable(JccEnvVar.DebugLog.ToValue()) == "1";
 
     /// <summary>已归纳的节点数（诊断用）</summary>
     public int NodeCount => Volatile.Read(ref _state).Nodes.Count;

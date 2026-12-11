@@ -12,7 +12,7 @@ public sealed partial class GitHubApiClient {
         Stream fileStream,
         CancellationToken ct = default) {
         var token = ResolveToken();
-        var uploadsBase = Environment.GetEnvironmentVariable("JCC_GITHUB_UPLOADS_URL") ?? "https://uploads.github.com/";
+        var uploadsBase = Environment.GetEnvironmentVariable(JccEnvVar.GithubUploadsUrl.ToValue()) ?? "https://uploads.github.com/";
         uploadsBase = EnsureTrailingSlash(uploadsBase);
         var uploadUrl = $"{uploadsBase}repos/{owner}/{repo}/releases/{releaseId}/assets?name={Uri.EscapeDataString(fileName)}";
 
@@ -46,7 +46,7 @@ public sealed partial class GitHubApiClient {
         Stream fileStream,
         CancellationToken ct = default) {
         var token = ResolveToken();
-        var host = Environment.GetEnvironmentVariable("JCC_GITHUB_HOST") ?? "https://github.com";
+        var host = Environment.GetEnvironmentVariable(JccEnvVar.GithubHost.ToValue()) ?? "https://github.com";
         var uploadUrl = $"{host}/user-attachments/assets?name={Uri.EscapeDataString(fileName)}&content_type=application/octet-stream&repository_id={repositoryId}";
 
         using var request = new HttpRequestMessage(HttpMethod.Post, uploadUrl);

@@ -1,3 +1,4 @@
+global using JoinCode.Abstractions.Configuration.AppData;
 global using System.Text.Json.Serialization;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Entity;

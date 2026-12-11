@@ -79,8 +79,8 @@ public abstract class ShellToolBase : OneShotCommandGroup {
     private static bool IsWindowsSandboxPolicyViolation() {
         if (!OperatingSystem.IsWindows()) return false;
 
-        var sandboxEnabled = Environment.GetEnvironmentVariable("JCC_SANDBOX_ENABLED");
-        var unsandboxedAllowed = Environment.GetEnvironmentVariable("JCC_ALLOW_UNSANDBOXED");
+        var sandboxEnabled = Environment.GetEnvironmentVariable(JccEnvVar.SandboxEnabled.ToValue());
+        var unsandboxedAllowed = Environment.GetEnvironmentVariable(JccEnvVar.AllowUnsandboxed.ToValue());
 
         return sandboxEnabled?.Equals("true", StringComparison.OrdinalIgnoreCase) == true
             && unsandboxedAllowed?.Equals("true", StringComparison.OrdinalIgnoreCase) != true;

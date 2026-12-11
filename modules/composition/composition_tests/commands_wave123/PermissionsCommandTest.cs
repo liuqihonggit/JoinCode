@@ -53,6 +53,25 @@ public sealed class PermissionsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_List_ShowsBypassAndUnattendedGroups() {
+        var manager = new Mock<IAgentPermissionManager>();
+        manager.Setup(m => m.ListRulesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<AgentPermissionRule> {
+                CreateRule("bypass-agent", PermissionMode.Bypass),
+                CreateRule("auto-agent", PermissionMode.Unattended),
+            });
+        var (cmd, context, _) = Arrange("list", manager: manager);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("bypass-agent", "外部配置写入的 bypass 规则不能从列表消失");
+        output.Should().Contain("auto-agent", "外部配置写入的 unattended 规则不能从列表消失");
+        output.Should().Contain("[全部放行] (1)");
+        output.Should().Contain("[无人值守] (1)");
+    }
+
+    [Fact]
     public async Task Execute_List_WithoutManager_ShowsWarningWithoutThrow() {
         var (cmd, context, _) = Arrange("list", manager: null);
 

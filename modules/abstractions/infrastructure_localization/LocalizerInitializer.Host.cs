@@ -496,6 +496,8 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.PermissionsModeAllowLabel] = "[Allow]";
         defaultEntries[StringKey.PermissionsModeAskLabel] = "[Ask]";
         defaultEntries[StringKey.PermissionsModeDenyLabel] = "[Deny]";
+        defaultEntries[StringKey.PermissionsModeBypassLabel] = "[Bypass]";
+        defaultEntries[StringKey.PermissionsModeUnattendedLabel] = "[Unattended]";
         defaultEntries[StringKey.PermissionsModePlanLabel] = "[Plan]";
         defaultEntries[StringKey.PermissionsRulePriorityLabel] = "Priority: {0}, Level: {1}";
         defaultEntries[StringKey.PermissionsTabRules] = "Rules";
@@ -503,6 +505,8 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.PermissionsModeAllowLabel] = "[允许]";
         zhEntries[StringKey.PermissionsModeAskLabel] = "[询问]";
         zhEntries[StringKey.PermissionsModeDenyLabel] = "[拒绝]";
+        zhEntries[StringKey.PermissionsModeBypassLabel] = "[全部放行]";
+        zhEntries[StringKey.PermissionsModeUnattendedLabel] = "[无人值守]";
         zhEntries[StringKey.PermissionsModePlanLabel] = "[计划]";
         zhEntries[StringKey.PermissionsRulePriorityLabel] = "优先级: {0}, 级别: {1}";
         zhEntries[StringKey.PermissionsTabRules] = "规则";

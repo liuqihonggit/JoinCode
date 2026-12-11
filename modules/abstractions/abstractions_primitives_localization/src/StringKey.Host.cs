@@ -276,6 +276,8 @@ public static partial class StringKey {
     public const string PermissionsModeAllowLabel = "PermissionsModeAllowLabel";
     public const string PermissionsModeAskLabel = "PermissionsModeAskLabel";
     public const string PermissionsModeDenyLabel = "PermissionsModeDenyLabel";
+    public const string PermissionsModeBypassLabel = "PermissionsModeBypassLabel";
+    public const string PermissionsModeUnattendedLabel = "PermissionsModeUnattendedLabel";
     public const string PermissionsModePlanLabel = "PermissionsModePlanLabel";
     public const string PermissionsRulePriorityLabel = "PermissionsRulePriorityLabel";
     public const string PermissionsRuleLevelLabel = "PermissionsRuleLevelLabel";

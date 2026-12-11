@@ -82,8 +82,63 @@ public sealed class BackgroundStatusDigestProviderTests {
         var digest = await provider.BuildDigestAsync();
 
         digest.Should().NotBeNull();
-        digest.Should().Contain($"其余 2 项省略");
+        digest.Should().Contain($"其余 2 组省略");
         digest.Should().Contain($"后台还有 {BackgroundStatusDigestProvider.MaxEntries + 2} 项在跑");
+    }
+
+    [Fact]
+    public async Task BuildDigestAsync_GroupsSameTargetWaitsIntoOneLine() {
+        var toolTaskHost = new Mock<IToolTaskHost>();
+        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
+            new ToolTaskSnapshot("tooltask-1a2b", "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-12), ToolTaskStatus.Running, TimeSpan.FromMinutes(12), null, null) {
+                Subject = "等 CI PR#738", WaitKey = "gh_pr_wait:acme/repo#738",
+            },
+            new ToolTaskSnapshot("tooltask-5e6f", "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-3), ToolTaskStatus.Running, TimeSpan.FromMinutes(3), null, null) {
+                Subject = "等 CI PR#738", WaitKey = "gh_pr_wait:acme/repo#738",
+            },
+        ]);
+        var provider = new BackgroundStatusDigestProvider(toolTaskHost: toolTaskHost.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        var text = digest ?? string.Empty;
+        var waitLines = text.Split('\n').Where(line => line.Contains("PR#738")).ToList();
+        waitLines.Should().ContainSingle("同一目标的两路等待必须合并成一行，不能出现两份同文拷贝");
+        waitLines[0].Should().Contain("tooltask-1a2b").And.Contain("tooltask-5e6f").And.Contain("同目标 2 路");
+        text.Should().Contain("其中 1 路与其它路同目标");
+    }
+
+    [Fact]
+    public async Task CheckAwaitHandlesAsync_RejectsNamedHandleThatIsNotRunning() {
+        var toolTaskHost = new Mock<IToolTaskHost>();
+        toolTaskHost.Setup(h => h.List(It.IsAny<string?>())).Returns([
+            new ToolTaskSnapshot("tooltask-1a2b", "gh_pr_wait", "github", null, DateTimeOffset.UtcNow.AddMinutes(-12), ToolTaskStatus.Running, TimeSpan.FromMinutes(12), null, null) {
+                Subject = "等 CI PR#738", WaitKey = "gh_pr_wait:acme/repo#738",
+            },
+        ]);
+        var provider = new BackgroundStatusDigestProvider(toolTaskHost: toolTaskHost.Object);
+
+        var check = await provider.CheckAwaitHandlesAsync("等待 tooltask-00000000 完成", null);
+
+        check.AnyRunning.Should().BeTrue();
+        check.Unmatched.Should().ContainSingle().Which.Should().Be("tooltask-00000000");
+        check.Matched.Should().BeEmpty();
+        check.Running.Should().ContainSingle().Which.Handle.Should().Be("tooltask-1a2b");
+    }
+
+    [Fact]
+    public async Task CheckAwaitHandlesAsync_WithoutNamedHandle_DoesNotReject() {
+        var registry = new Mock<ISystemActuatorRegistry>();
+        registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
+            ShellTask("local_bash_run01", "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-3)),
+        ]);
+        var provider = new BackgroundStatusDigestProvider(shellRegistry: registry.Object);
+
+        var check = await provider.CheckAwaitHandlesAsync("等构建完成", null);
+
+        check.AnyRunning.Should().BeTrue();
+        check.Unmatched.Should().BeEmpty("没写句柄时保持旧行为，只校验是否存在任意句柄");
     }
 
     [Theory]

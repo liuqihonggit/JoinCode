@@ -27,7 +27,10 @@ public enum ToolTaskStatus {
 /// <param name="ToolName">工具名，用于回灌文本与列表展示。</param>
 /// <param name="GroupId">工具所属组，用于按执行位统计。</param>
 /// <param name="SessionId">目标会话；null 表示无会话归属（独立宿主/CLI 直调），完成后不回灌。</param>
-public sealed record ToolTaskStartOptions(string ToolName, string GroupId, string? SessionId);
+/// <param name="Subject">等待对象的人读主题（如 <c>等 CI PR#738</c>）；null 表示未提取，展示回退工具名。</param>
+/// <param name="WaitKey">等待对象的机读键；同一目标的多路等待共享同一键，null 表示不参与分组。</param>
+public sealed record ToolTaskStartOptions(
+    string ToolName, string GroupId, string? SessionId, string? Subject = null, string? WaitKey = null);
 
 /// <summary>
 /// 托管调用的句柄：<see cref="TaskId"/> 给模型/用户看，<see cref="Completion"/> 给调用方决定"等不等"。
@@ -54,6 +57,17 @@ public sealed record ToolTaskSnapshot(
     /// <para>空值（零）表示宿主未接入活跃时钟或本次没有检测到睡眠。</para>
     /// </summary>
     public TimeSpan Suspended { get; init; }
+
+    /// <summary>
+    /// 等待对象的人读主题（DSG058）— 摘要/列表/完成回执统一用它回答"在等什么"。
+    /// <para>空值表示启动时未提取；展示层回退 <see cref="ToolName"/>。</para>
+    /// </summary>
+    public string? Subject { get; init; }
+
+    /// <summary>
+    /// 等待对象的机读键（DSG058）— 同一目标的多路等待共享同一键；空值表示不参与跨来源分组。
+    /// </summary>
+    public string? WaitKey { get; init; }
 }
 
 /// <summary>

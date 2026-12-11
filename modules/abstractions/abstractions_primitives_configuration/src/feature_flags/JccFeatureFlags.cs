@@ -13,6 +13,12 @@ public enum JccFeatureFlag {
 
     /// <summary>调试日志（<c>JCC_DEBUGLOG</c>，未设置=关闭）。</summary>
     DebugLog,
+
+    /// <summary>后台等待目标身份与摘要分组（<c>JCC_BG_WAIT_TARGET</c>，未设置=启用）。</summary>
+    BackgroundWaitTarget,
+
+    /// <summary>后台通知断言/事实压实（<c>JCC_NOTIFY_COMPACT</c>，未设置=启用）。</summary>
+    NotifyCompaction,
 }
 
 /// <summary>
@@ -29,6 +35,12 @@ public static class JccFeatureFlags {
     /// <summary>调试日志启用。</summary>
     public static bool DebugLogEnabled => IsEnabled(JccFeatureFlag.DebugLog);
 
+    /// <summary>后台等待目标身份与摘要分组启用（DSG058）。</summary>
+    public static bool BackgroundWaitTargetEnabled => IsEnabled(JccFeatureFlag.BackgroundWaitTarget);
+
+    /// <summary>后台通知断言/事实压实启用（DSG058）。</summary>
+    public static bool NotifyCompactionEnabled => IsEnabled(JccFeatureFlag.NotifyCompaction);
+
     /// <summary>判定指定开关是否启用。</summary>
     /// <param name="flag">开关标识。</param>
     /// <returns>启用时返回 <see langword="true"/>。</returns>
@@ -37,6 +49,9 @@ public static class JccFeatureFlags {
         JccFeatureFlag.DToT => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.DToTEnabled.ToValue())),
         // 调试日志：默认关闭，显式真值才开启
         JccFeatureFlag.DebugLog => IsExplicitlyEnabled(Environment.GetEnvironmentVariable(JccEnvVar.DebugLog.ToValue())),
+        // 后台投影（DSG058）：默认启用，显式假值才关闭（灰度期由环境变量回滚）
+        JccFeatureFlag.BackgroundWaitTarget => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.BackgroundWaitTarget.ToValue())),
+        JccFeatureFlag.NotifyCompaction => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.NotifyCompaction.ToValue())),
         _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "未登记的功能开关"),
     };
 

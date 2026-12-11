@@ -1,34 +1,42 @@
 namespace Core.DependencyInjection;
 
 /// <summary>
-/// 工具超时通知器实现 — 把超时事件投递给宿主 AI 决策（ADR 0153 + ADR 0171）
+/// 工具超时通知器实现 — 把超时事件投递给宿主 AI 决策（ADR 0153 + ADR 0171 + DSG058）
 /// <para>
-/// 投递按会话状态分档：轮次在跑 → steer 邮箱（下一个步首消费）；会话空闲 → 直接开一轮 wakeup turn；
-/// 没有唤醒目标 → 回退到邮箱（历史通道，不丢告警）。同一句提示不会既进邮箱又进新轮，避免双投递。
+/// 投递按会话状态分档：轮次在跑 → 通知队列（下一个步首消费）；会话空闲 → 直接开一轮 wakeup turn；
+/// 没有唤醒目标 → 回退到通知队列（历史通道，不丢告警）。同一句提示不会既进队列又进新轮，避免双投递。
+/// </para>
+/// <para>
+/// DSG058：超时提示是**断言**（"它现在还在跑"），入队列时带 <c>pid</c> 键与句柄；
+/// 同一任务的完成事实到达后，断言在 drain 时被作废 —— 模型只看到"已完成"，不会对死任务做决定。
 /// </para>
 /// </summary>
 public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     private readonly ISteerInputMailbox _mailbox;
     private readonly JoinCode.Abstractions.Interfaces.IAgentWaker? _waker;
     private readonly JoinCode.Abstractions.Interfaces.IToolDurationHistory? _durations;
+    private readonly JoinCode.Abstractions.Interfaces.IAgentNotificationQueue? _notifications;
     private readonly ILogger<ToolTimeoutNotifier>? _logger;
 
     /// <summary>
     /// 构造工具超时通知器
     /// </summary>
-    /// <param name="mailbox">steer 轮内注入邮箱（ADR 0146）</param>
+    /// <param name="mailbox">steer 轮内注入邮箱（ADR 0146）；通知队列未装配时的回退通道</param>
     /// <param name="logger">日志记录器</param>
     /// <param name="waker">后台事件唤醒器（ADR 0171）；未装配时始终走邮箱</param>
     /// <param name="durations">命令历史耗时（ADR 0172）；未装配时提示里不给数字</param>
+    /// <param name="notifications">通知队列（DSG058）；装配后断言带键入队，可被完成事实压实</param>
     public ToolTimeoutNotifier(
         ISteerInputMailbox mailbox,
         ILogger<ToolTimeoutNotifier>? logger = null,
         JoinCode.Abstractions.Interfaces.IAgentWaker? waker = null,
-        JoinCode.Abstractions.Interfaces.IToolDurationHistory? durations = null) {
+        JoinCode.Abstractions.Interfaces.IToolDurationHistory? durations = null,
+        JoinCode.Abstractions.Interfaces.IAgentNotificationQueue? notifications = null) {
         _mailbox = mailbox ?? throw new ArgumentNullException(nameof(mailbox));
         _logger = logger;
         _waker = waker;
         _durations = durations;
+        _notifications = notifications;
     }
 
     /// <inheritdoc />
@@ -44,7 +52,9 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         }
 
         var prompt = BuildWarningPrompt(info);
-        var receipt = await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolWarning, prompt, ct).ConfigureAwait(false);
+        var receipt = await DeliverAsync(
+            sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolWarning, prompt,
+            NoticeKind.Warning, NoticeKey(info), info.ProcessId.ToString(), info.AgentId, ct).ConfigureAwait(false);
         _logger?.LogInformation("[ToolTimeoutNotifier] 工具超时已投递（{Receipt}）: {ToolName} 已运行 {Elapsed}s PID={Pid} Session={Session} Agent={Agent}",
             receipt, info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, sessionId, info.AgentId ?? "main");
         return receipt;
@@ -61,7 +71,9 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         if (string.IsNullOrEmpty(sessionId))
             return ToolNoticeReceipt.Undeliverable;
 
-        return await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolKilled, BuildKilledPrompt(info), ct).ConfigureAwait(false);
+        return await DeliverAsync(
+            sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolKilled, BuildKilledPrompt(info),
+            NoticeKind.Expired, NoticeKey(info), info.ProcessId.ToString(), info.AgentId, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -74,38 +86,55 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         if (string.IsNullOrEmpty(sessionId))
             return ToolNoticeReceipt.Undeliverable;
 
-        return await DeliverAsync(sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolHardLimit, BuildHardLimitPrompt(info), ct).ConfigureAwait(false);
+        return await DeliverAsync(
+            sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolHardLimit, BuildHardLimitPrompt(info),
+            NoticeKind.HardLimit, NoticeKey(info), info.ProcessId.ToString(), info.AgentId, ct).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// 按会话状态投递：空闲开轮 / 运行中进邮箱 / 无目标回退邮箱 / 冷却中丢弃（ADR 0171）
+    /// 按会话状态投递：空闲开轮 / 运行中入通知队列 / 无目标回退队列 / 冷却中仍入队（ADR 0171 + DSG058）
     /// <para>ADR 0177：只有主代理一定会看到的两条路径返回 Delivered，其余一律 Undeliverable —— 未送达不处决。</para>
     /// </summary>
-    private async Task<ToolNoticeReceipt> DeliverAsync(string sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason, string prompt, CancellationToken ct) {
+    private async Task<ToolNoticeReceipt> DeliverAsync(
+        string sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason, string prompt,
+        NoticeKind kind, string key, string handle, string? agentId, CancellationToken ct) {
         if (_waker is null) {
-            _mailbox.Enqueue(sessionId, prompt);
+            Enqueue(sessionId, kind, key, handle, agentId, prompt);
             return ToolNoticeReceipt.Undeliverable;
         }
 
         var outcome = await _waker.WakeAsync(sessionId, reason, prompt, ct).ConfigureAwait(false);
         switch (outcome) {
             case JoinCode.Abstractions.Interfaces.WakeOutcome.StartedTurn:
-                // 文本已经是新轮的输入，再进邮箱会在下一步重复出现
+                // 文本已经是新轮的输入，再入队会在下一步重复出现
                 return ToolNoticeReceipt.Delivered;
             case JoinCode.Abstractions.Interfaces.WakeOutcome.RunningNoop:
-                // 会话正在跑：文本进了邮箱，会在当前轮的下一个 step 被消费
-                _mailbox.Enqueue(sessionId, prompt);
+                // 会话正在跑：带键入队，当前轮的下一个 step 消费；完成事实到达时本条会被作废
+                Enqueue(sessionId, kind, key, handle, agentId, prompt);
                 return ToolNoticeReceipt.Delivered;
             case JoinCode.Abstractions.Interfaces.WakeOutcome.Throttled:
-                // 冷却窗口内已有同类投递，丢弃即去重；但不把它当作"本轮决策已送达"
-                _logger?.LogDebug("[ToolTimeoutNotifier] 冷却中丢弃同类事件 session={Session} reason={Reason}", sessionId, reason);
-                return ToolNoticeReceipt.Undeliverable;
+                // DSG058：冷却只压"开新轮"，不能吞掉断言 —— 入队后由压实决定是否还值得投递
+                _logger?.LogDebug("[ToolTimeoutNotifier] 冷却窗口内仍入队 session={Session} reason={Reason}", sessionId, reason);
+                Enqueue(sessionId, kind, key, handle, agentId, prompt);
+                return ToolNoticeReceipt.Delivered;
             default:
-                // NoTarget / Rejected：邮箱是唯一的保底通道，但没人消费 → 不能据此终止任务
-                _mailbox.Enqueue(sessionId, prompt);
+                // NoTarget / Rejected：队列是保底通道，但没人消费 → 不能据此终止任务
+                Enqueue(sessionId, kind, key, handle, agentId, prompt);
                 return ToolNoticeReceipt.Undeliverable;
         }
     }
+
+    /// <summary>把断言放进通知队列；未装配队列时回退 steer 邮箱（旧行为）。</summary>
+    private void Enqueue(string sessionId, NoticeKind kind, string key, string handle, string? agentId, string prompt) {
+        if (_notifications is not null && JccFeatureFlags.NotifyCompactionEnabled) {
+            _notifications.EnqueueNotice(agentId, prompt, key, kind, handle);
+            return;
+        }
+        _mailbox.Enqueue(sessionId, prompt);
+    }
+
+    /// <summary>断言身份 — 同一进程的 warning/expired/hard-limit 落在同一个键上，只留最新一条。</summary>
+    private static string NoticeKey(ToolTimeoutInfo info) => $"pid:{info.ProcessId}";
 
     private string BuildKilledPrompt(ToolTimeoutInfo info) {
         var elapsed = (int)info.Elapsed.TotalSeconds;

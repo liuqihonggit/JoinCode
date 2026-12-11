@@ -137,6 +137,8 @@ internal sealed class ToolTaskEntry {
         ToolName = options.ToolName;
         GroupId = options.GroupId;
         SessionId = options.SessionId;
+        Subject = options.Subject;
+        WaitKey = options.WaitKey;
         StartedAt = startedAt;
         _runtimeClock = runtimeClock;
         _activeAnchorMs = runtimeClock is null ? 0 : (long)runtimeClock.Active.TotalMilliseconds;
@@ -154,6 +156,12 @@ internal sealed class ToolTaskEntry {
 
     /// <summary>目标会话；null 表示无会话归属。</summary>
     public string? SessionId { get; }
+
+    /// <summary>等待对象主题（DSG058）；null 表示未提取。</summary>
+    public string? Subject { get; }
+
+    /// <summary>等待对象键（DSG058）；null 表示不参与分组。</summary>
+    public string? WaitKey { get; }
 
     /// <summary>开始时间。</summary>
     public DateTimeOffset StartedAt { get; }
@@ -244,6 +252,8 @@ internal sealed class ToolTaskEntry {
             terminal?.Result,
             terminal?.Error) {
             Suspended = suspended,
+            Subject = Subject,
+            WaitKey = WaitKey,
         };
     }
 

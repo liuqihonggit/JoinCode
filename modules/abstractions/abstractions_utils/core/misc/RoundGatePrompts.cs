@@ -253,4 +253,28 @@ public static class RoundGatePrompts {
         改选建议: 0 阻塞上报（需要用户给信息）/ 7 重新规划（路线要调整）/ 1 直接继续（还有可做的事）；
         或者先用 run_in_background / agent 启动后台任务，再选 6。
         """;
+
+    /// <summary>
+    /// 构建"点名句柄不存在"的报错（DSG058 §3.5）— 点名了就必须真实在跑；
+    /// 拒绝文本同时是"多个后台等候"的正确答案：列出当前在跑句柄与目标，让模型改选而不是猜。
+    /// </summary>
+    /// <param name="unmatched">证据中点名但不在运行的句柄。</param>
+    /// <param name="running">当前全部运行中句柄（按目标分组顺序）。</param>
+    /// <returns>报错文本。</returns>
+    public static string BuildAwaitHandleMismatchMessage(
+        IReadOnlyList<string> unmatched, IReadOnlyList<RunningHandle> running) {
+        var named = string.Join("、", unmatched);
+        var builder = new StringBuilder();
+        builder.AppendLine($"{RoundGatePolicy.ToolName} 参数错误: choice=6 点名的后台句柄不在运行中 —— {named}");
+        builder.AppendLine("原因: 挂起只能等真实存在的句柄；写错 id 会等一个永远不来的信号。");
+        builder.AppendLine("当前运行中（按目标分组）：");
+        foreach (var handle in running) {
+            var duplicate = handle.SameTargetCount > 1 ? $"（同目标 {handle.SameTargetCount} 路，只留一路）" : string.Empty;
+            builder.AppendLine($"- {handle.Subject}：{handle.Handle} 已等 {handle.ElapsedText}{duplicate}");
+        }
+        if (running.Count == 0)
+            builder.AppendLine("-（无）");
+        builder.AppendLine("正确写法: 从上表复制一个真实句柄重试；同一目标只需一个句柄；确实没有可等任务时改选 0 / 7 / 1。");
+        return builder.ToString();
+    }
 }

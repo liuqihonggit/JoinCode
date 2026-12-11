@@ -1,5 +1,6 @@
 extern alias composition;
 global using System.Collections.Frozen;
+global using System.Diagnostics;
 global using System.Diagnostics.CodeAnalysis;
 
 global using CompositionServiceRegistration = composition::Core.DependencyInjection.ServiceRegistration;

@@ -204,7 +204,12 @@ public sealed class McpCliCommand {
                     WriteToolNames(names);
                 }
                 TerminalHelper.NewLine();
-                if (boundaryNote is not null) TerminalHelper.WriteLine($"提示: {boundaryNote}");
+                if (boundaryNote is not null) {
+                    var parts = boundaryNote.Split(": ", 2, StringSplitOptions.None);
+                    TerminalHelper.WriteLine($"提示: {parts[0]}");
+                    if (parts.Length > 1)
+                        TerminalHelper.WriteLine($"  {parts[1]}");
+                }
                 TerminalHelper.WriteLine($"总计: {filtered.Count} 个工具（用 jcc mcp_schema <工具名> 查看参数详情）");
             }
             return 0;
@@ -263,6 +268,16 @@ public sealed class McpCliCommand {
             return 0;
         }, ct: ct, skipToolFilter: true);
 
+    /// <summary>文本模式把 schema 输出为缩进 JSON — 单行 500+ 字符不可读。</summary>
+    private static string FormatSchemaIndented(Abstractions.Tools.ToolSchema schema) {
+        var json = RelaxedJsonSerializer.Serialize(schema, ContractsJsonContext.Default);
+        using var document = JsonDocument.Parse(json);
+        using var stream = new System.IO.MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+            document.WriteTo(writer);
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+    }
+
     /// <summary>
     /// gh_* 工具的 schema 查询引导 — 这类工具由独立 jcc-gh.exe 提供, MCP 注册表里查不到, 直接报"未找到"会让调用方换命令瞎试。
     /// </summary>
@@ -294,7 +309,7 @@ public sealed class McpCliCommand {
                 TerminalHelper.WriteLine($"描述: {info.Description}");
                 TerminalHelper.WriteLine($"分类: {info.Category ?? "(无)"}");
                 TerminalHelper.WriteLine($"参数 Schema:");
-                System.Console.WriteLine(RelaxedJsonSerializer.Serialize(info.InputSchema, ContractsJsonContext.Default));
+                System.Console.WriteLine(FormatSchemaIndented(info.InputSchema));
                 TerminalHelper.NewLine();
                 TerminalHelper.WriteLine(LlmJsonHelper.BuildShellCallExamples(info.Name, info.InputSchema));
             }

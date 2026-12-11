@@ -24,6 +24,11 @@ public sealed class TuiAskInteractionTests {
         public void Enqueue(string? parentAgentId, string notificationXml) {
         }
 
+        /// <summary>带身份入队同样不参与本测试链路。</summary>
+        public void EnqueueNotice(
+            string? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) {
+        }
+
         /// <summary>无出队需求。</summary>
         public IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null) => [];
 

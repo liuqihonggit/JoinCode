@@ -97,7 +97,7 @@ public sealed class ToolTaskToolHandlers {
         foreach (var task in tasks) {
             text.AppendLine()
                 .Append("- ").Append(task.TaskId)
-                .Append("  ").Append(task.ToolName)
+                .Append("  ").Append(Label(task))
                 .Append("  ").Append(ToolTaskStatusWords.Panel(task.Status))
                 .Append("  ").Append(ToolTaskStatusWords.Elapsed(task.Elapsed));
             if (task.Status == ToolTaskStatus.Failed && task.Error is not null)
@@ -108,27 +108,33 @@ public sealed class ToolTaskToolHandlers {
 
     private ToolResult Describe(ToolTaskSnapshot snapshot) => snapshot.Status switch {
         ToolTaskStatus.Completed => Success(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已完成，用时 {FormatElapsed(snapshot)}：\n" +
+            $"任务 {snapshot.TaskId}（{Label(snapshot)}）已完成，用时 {FormatElapsed(snapshot)}：\n" +
             (snapshot.Result?.GetTextContent() ?? "(无文本输出)")),
         ToolTaskStatus.Failed => Error(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）失败（{FormatElapsed(snapshot)}）：{snapshot.Error}\n" +
+            $"任务 {snapshot.TaskId}（{Label(snapshot)}）失败（{FormatElapsed(snapshot)}）：{snapshot.Error}\n" +
             (snapshot.Result?.GetTextContent() ?? string.Empty)),
         ToolTaskStatus.Cancelled => Error(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已取消（{FormatElapsed(snapshot)}）"),
+            $"任务 {snapshot.TaskId}（{Label(snapshot)}）已取消（{FormatElapsed(snapshot)}）"),
         // Abandoned 必须单独说清"不会再有结果"：落进下面的 Running 分支会让模型以为还能等，
         // 于是一直 tool_task_output 轮询一个永远不会完成的句柄。
         ToolTaskStatus.Abandoned => Error(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）已放弃（{FormatElapsed(snapshot)}）：" +
+            $"任务 {snapshot.TaskId}（{Label(snapshot)}）已放弃（{FormatElapsed(snapshot)}）：" +
             "接收结果的宿主已退出，不会再产生结果。需要这个结果请重新发起调用。"),
         _ => Running(snapshot, 0)
     };
+
+    /// <summary>任务标签 — 工具名 + 等待目标（DSG058）；没有目标时只显示工具名。</summary>
+    private static string Label(ToolTaskSnapshot snapshot) =>
+        string.IsNullOrWhiteSpace(snapshot.Subject)
+            ? snapshot.ToolName
+            : $"{snapshot.ToolName} · {snapshot.Subject}";
 
     private ToolResult Running(ToolTaskSnapshot snapshot, int waitedMilliseconds) {
         var waited = waitedMilliseconds > 0
             ? $"，已等待 {FormatDuration(TimeSpan.FromMilliseconds(waitedMilliseconds))}"
             : string.Empty;
         return Success(
-            $"任务 {snapshot.TaskId}（{snapshot.ToolName}）仍在运行（已运行 {FormatElapsed(snapshot)}{waited}）。\n" +
+            $"任务 {snapshot.TaskId}（{Label(snapshot)}）仍在运行（已运行 {FormatElapsed(snapshot)}{waited}）。\n" +
             $"稍后用 tool_task_output task_id=\"{snapshot.TaskId}\" 取结果，或 tool_task_cancel 取消。");
     }
 

@@ -30,6 +30,12 @@ public enum JccEnvVar {
     [EnumValue("JCC_DTOT")]
     [SubCommandInfo("D-ToT 前置检查开关 (未设置=启用, 1/true/yes=启用, 0/false/no=禁用)", "运行时配置")]
     DToTEnabled,
+    [EnumValue("JCC_BG_WAIT_TARGET")]
+    [SubCommandInfo("后台等待目标身份与摘要分组开关 (未设置=启用, 0/false/no=禁用)", "运行时配置")]
+    BackgroundWaitTarget,
+    [EnumValue("JCC_NOTIFY_COMPACT")]
+    [SubCommandInfo("后台通知断言/事实压实开关 (未设置=启用, 0/false/no=禁用)", "运行时配置")]
+    NotifyCompaction,
     [EnumValue("JCC_DTOT_STATE_DIR")]
     [SubCommandInfo("D-ToT 状态快照目录覆盖 (默认会话目录下 dtot/)", "运行时配置")]
     DToTStateDir,

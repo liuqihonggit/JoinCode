@@ -116,8 +116,11 @@ public sealed partial class QueryEngine {
         if (host is null)
             return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
 
+        // DSG058：启动时一次性提取等待对象，后续摘要/列表/完成回执共用同一个身份；
+        // 提取失败返回 null 键，展示回退工具名，绝不跨来源错误合并。
+        var (subject, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
         var handle = host.Start(
-            new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId),
+            new ToolTaskStartOptions(request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey),
             innerToken => InvokeToolAsync(request, innerToken));
 
         if (resolution.Execution is ToolExecutionClass.Backend) {
@@ -182,7 +185,7 @@ public sealed partial class QueryEngine {
             if (snapshot?.Status is ToolTaskStatus.Cancelled or ToolTaskStatus.Abandoned)
                 return;
             var text = BackgroundEventTexts.ToolTaskCompleted(
-                toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError, agentId);
+                toolName, handle.TaskId, snapshot?.Elapsed ?? TimeSpan.Zero, result.GetTextContent(), result.IsError, agentId, snapshot?.Subject);
             var outcome = await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text, CancellationToken.None).ConfigureAwait(false);
             if (outcome is WakeOutcome.StartedTurn) {
                 BackgroundEventMetrics.RecordToolTaskCompleted();
@@ -191,7 +194,7 @@ public sealed partial class QueryEngine {
             // 没开出新一轮就必须入队 —— 否则这条最终结果没有第二个去处。最常见的恰恰就是这里：
             // 预算到期转托管后本回合还在继续，完成时 WakeAsync 按设计返回 RunningNoop 且文本不入任何通道，
             // 模型手里只有那条 Pending，它并不知道该来取，于是同一件事要么被重发、要么永远悬着。
-            if (EnqueueCompletion(text, agentId))
+            if (EnqueueCompletion(text, agentId, handle.TaskId))
                 BackgroundEventMetrics.RecordToolTaskCompleted();
             else
                 _logger?.LogWarning("[QueryEngine] 工具任务结果无人接收: {Tool} {TaskId} session={Session} outcome={Outcome}",
@@ -210,12 +213,13 @@ public sealed partial class QueryEngine {
     /// </summary>
     /// <param name="text">完成文本</param>
     /// <param name="agentId">发起这次调用的子代理 ID（主代理为 null）</param>
+    /// <param name="taskId">托管任务句柄 — 完成是事实，带键入队以便作废同任务的过期告警（DSG058）</param>
     /// <returns>队列可用并入队成功返回 true</returns>
-    private bool EnqueueCompletion(string text, string? agentId) {
+    private bool EnqueueCompletion(string text, string? agentId, string taskId) {
         var queue = _serviceProvider?.GetService<IAgentNotificationQueue>();
         if (queue is null)
             return false;
-        queue.Enqueue(agentId, text);
+        queue.EnqueueNotice(agentId, text, $"task:{taskId}", NoticeKind.Fact, taskId);
         return true;
     }
 

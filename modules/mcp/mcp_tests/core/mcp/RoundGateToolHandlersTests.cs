@@ -192,6 +192,9 @@ public sealed class RoundGateToolHandlersTests {
     public async Task RoundGateAsync_AwaitBackgroundWithoutHandle_IsRejectedWithAlternatives() {
         var digest = new Mock<JoinCode.Abstractions.Interfaces.IBackgroundStatusDigest>();
         digest.Setup(d => d.HasRunningHandleAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        digest.Setup(d => d.CheckAwaitHandlesAsync(
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new JoinCode.Abstractions.Interfaces.AwaitHandleCheck(false, [], [], []));
         var handler = new RoundGateToolHandlers(backgroundDigest: digest.Object);
 
         var result = await handler.RoundGateAsync(6).ConfigureAwait(true);
@@ -206,12 +209,41 @@ public sealed class RoundGateToolHandlersTests {
     public async Task RoundGateAsync_AwaitBackgroundWithHandle_PassesWithAwaitPrompt() {
         var digest = new Mock<JoinCode.Abstractions.Interfaces.IBackgroundStatusDigest>();
         digest.Setup(d => d.HasRunningHandleAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        digest.Setup(d => d.CheckAwaitHandlesAsync(
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new JoinCode.Abstractions.Interfaces.AwaitHandleCheck(
+                true,
+                [new JoinCode.Abstractions.Interfaces.RunningHandle("tooltask-1a2b3c4d", "PR#738", "12m34s", 1)],
+                [],
+                [new JoinCode.Abstractions.Interfaces.RunningHandle("tooltask-1a2b3c4d", "PR#738", "12m34s", 1)]));
         var handler = new RoundGateToolHandlers(backgroundDigest: digest.Object);
 
-        var result = await handler.RoundGateAsync(6).ConfigureAwait(true);
+        var result = await handler.RoundGateAsync(6, evidence: "等 tooltask-1a2b3c4d").ConfigureAwait(true);
 
         result.IsError.Should().BeFalse();
-        result.GetFirstText().Should().Contain("等候后台");
+        var text = result.GetFirstText();
+        text.Should().Contain("等候后台");
+        text.Should().Contain("本轮挂起").And.Contain("tooltask-1a2b3c4d");
+    }
+
+    [Fact]
+    public async Task RoundGateAsync_AwaitBackgroundWithWrongHandle_IsRejectedWithRunningList() {
+        var digest = new Mock<JoinCode.Abstractions.Interfaces.IBackgroundStatusDigest>();
+        var running = new JoinCode.Abstractions.Interfaces.RunningHandle("tooltask-1a2b3c4d", "等 CI PR#738", "12m34s", 2);
+        digest.Setup(d => d.CheckAwaitHandlesAsync(
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new JoinCode.Abstractions.Interfaces.AwaitHandleCheck(
+                true, [], ["tooltask-00000000"], [running]));
+        var handler = new RoundGateToolHandlers(backgroundDigest: digest.Object);
+
+        var result = await handler.RoundGateAsync(
+            6, evidence: "等待 tooltask-00000000 完成").ConfigureAwait(true);
+
+        result.IsError.Should().BeTrue("点名一个不存在的句柄等于等一个永远不来的信号");
+        var text = result.GetFirstText();
+        text.Should().Contain("不在运行中");
+        text.Should().Contain("tooltask-1a2b3c4d");
+        text.Should().Contain("同目标 2 路");
     }
 
     [Fact]
@@ -222,5 +254,7 @@ public sealed class RoundGateToolHandlersTests {
         await handler.RoundGateAsync(1).ConfigureAwait(true);
 
         digest.Verify(d => d.HasRunningHandleAsync(It.IsAny<CancellationToken>()), Times.Never);
+        digest.Verify(d => d.CheckAwaitHandlesAsync(
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

@@ -13,13 +13,23 @@ public static class AgentNotificationQueueExtensions {
 
         var pending = queue.DequeueAll(currentAgentId);
         var texts = new List<string>(pending.Count);
-        foreach (var notification in pending) {
-            var isShellNotification = notification.Xml.Contains("<task-notification>", StringComparison.OrdinalIgnoreCase);
-            texts.Add(isShellNotification
-                ? notification.Xml
-                : $"A background agent completed a task:\n{notification.Xml}");
-        }
+        foreach (var notification in pending)
+            texts.Add(Format(notification));
 
         return texts;
+    }
+
+    /// <summary>
+    /// 单条通知格式化 — drain 后可能先经过压实（DSG058），再逐条转文本，故单独暴露。
+    /// </summary>
+    /// <param name="notification">通知条目。</param>
+    /// <returns>可注入模型的文本。</returns>
+    public static string Format(QueuedNotification notification) {
+        ArgumentNullException.ThrowIfNull(notification);
+
+        var isShellNotification = notification.Xml.Contains("<task-notification>", StringComparison.OrdinalIgnoreCase);
+        return isShellNotification
+            ? notification.Xml
+            : $"A background agent completed a task:\n{notification.Xml}";
     }
 }

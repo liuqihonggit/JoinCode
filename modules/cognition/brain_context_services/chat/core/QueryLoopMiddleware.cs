@@ -178,17 +178,17 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
         ExecutionOverrides = context.ExecutionSettings,
         ModelId = context.ToolUseContext.ModelOverride,
         EffortLevel = EffortLevelHelper.ParseEffortLevel(context.ToolUseContext.Effort),
-        OnIterationStart = (history, _) => InjectIterationInputsAsync(context, history, steerEvents),
+        OnIterationStart = (history, token) => InjectIterationInputsAsync(context, history, steerEvents, token),
         HasPendingIterationInput = () => _steerMailbox?.HasPending(context.SessionId) == true
             || _notificationHandler.HasPendingNotifications,
     };
 
     /// <summary>步首注入轮内输入 — steer 输入与后台任务通知同时进入查询实时历史，保证 ask 被回调打断后模型能立即看到结果。</summary>
-    private Task InjectIterationInputsAsync(
-        ChatMiddlewareContext context, MessageList history, ConcurrentQueue<ChatStreamEvent> steerEvents) {
+    private async Task InjectIterationInputsAsync(
+        ChatMiddlewareContext context, MessageList history, ConcurrentQueue<ChatStreamEvent> steerEvents,
+        CancellationToken ct) {
         DrainSteerIntoQueryHistory(context, history, steerEvents);
-        InjectPendingBackgroundNotifications(history);
-        return Task.CompletedTask;
+        await InjectPendingBackgroundNotificationsAsync(history, ct).ConfigureAwait(false);
     }
 
     /// <summary>步首注入 steer — 写入查询实时历史并排队 SteerInput 事件，供消费循环上屏。</summary>
@@ -205,11 +205,23 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
         }
     }
 
-    /// <summary>步首注入后台任务通知 — 从通知队列排空并写入查询实时历史。</summary>
-    private void InjectPendingBackgroundNotifications(MessageList history) {
-        foreach (var notification in _notificationHandler.DrainPendingNotificationTexts()) {
-            history.AddUserMessage(notification);
-            Diag.WriteLine($"[BACKGROUND-NOTIFY] 轮内注入进入查询历史 长度={notification.Length}");
+    /// <summary>步首注入后台任务通知 — 先压实（断言是否仍为真），再写入查询实时历史（DSG058）。</summary>
+    private async Task InjectPendingBackgroundNotificationsAsync(MessageList history, CancellationToken ct) {
+        var pending = _notificationHandler.DrainPendingNotifications();
+        if (pending.Count == 0)
+            return;
+
+        // 探测失败（null）时 fail-open：宁可多投一条过期断言，也不漏掉真实结果
+        if (JccFeatureFlags.NotifyCompactionEnabled && _backgroundDigest is not null) {
+            var running = await _backgroundDigest.GetRunningHandlesAsync(ct).ConfigureAwait(false);
+            pending = NotificationCompaction.DropStaleAssertions(pending, running,
+                stale => Diag.WriteLine($"[NOTIFY-COMPACT] drop assertion key={stale.Key ?? "-"} handle={stale.Handle ?? "-"} kind={stale.Kind}"));
+        }
+
+        foreach (var notification in pending) {
+            var text = AgentNotificationQueueExtensions.Format(notification);
+            history.AddUserMessage(text);
+            Diag.WriteLine($"[BACKGROUND-NOTIFY] 轮内注入进入查询历史 长度={text.Length}");
         }
     }
 

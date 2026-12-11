@@ -95,4 +95,75 @@ public sealed class AgentNotificationQueueTests {
         results[0].EnqueuedAt.Should().BeOnOrAfter(before);
         results[0].EnqueuedAt.Should().BeOnOrBefore(after);
     }
+
+    [Fact]
+    public async Task EnqueueNotice_AssertionThenFact_DeliversOnlyFact() {
+        await using var queue = new AgentNotificationQueue();
+        queue.EnqueueNotice(null, "warning", "task:x", NoticeKind.Warning, "x");
+        queue.EnqueueNotice(null, "completed", "task:x", NoticeKind.Fact, "x");
+
+        var results = queue.DequeueAll();
+
+        results.Should().ContainSingle("完成事实到达后，同键断言不得再作为一封邮件出现（DSG058）");
+        results[0].Xml.Should().Be("completed");
+        results[0].Kind.Should().Be(NoticeKind.Fact);
+    }
+
+    [Fact]
+    public async Task EnqueueNotice_LowerAssertionAfterHigher_IsDropped() {
+        await using var queue = new AgentNotificationQueue();
+        queue.EnqueueNotice(null, "expired", "pid:42", NoticeKind.Expired, "42");
+        queue.EnqueueNotice(null, "warning", "pid:42", NoticeKind.Warning, "42");
+
+        var results = queue.DequeueAll();
+
+        results.Should().ContainSingle();
+        results[0].Xml.Should().Be("expired", "同级/低级的迟到告警没有新信息");
+    }
+
+    [Fact]
+    public async Task EnqueueNotice_FactThenAssertion_DropsLateAssertion() {
+        await using var queue = new AgentNotificationQueue();
+        queue.EnqueueNotice(null, "completed", "pid:42", NoticeKind.Fact, "42");
+        queue.EnqueueNotice(null, "warning", "pid:42", NoticeKind.Warning, "42");
+
+        var results = queue.DequeueAll();
+
+        results.Should().ContainSingle();
+        results[0].Xml.Should().Be("completed");
+    }
+
+    [Fact]
+    public async Task EnqueueNotice_TwoFactsForSameKey_BothKept() {
+        await using var queue = new AgentNotificationQueue();
+        queue.EnqueueNotice(null, "killed", "task:x", NoticeKind.Fact, "x");
+        queue.EnqueueNotice(null, "completed", "task:x", NoticeKind.Fact, "x");
+
+        var results = queue.DequeueAll();
+
+        results.Should().HaveCount(2, "killed 后 completed 是两条事实，不能吞");
+    }
+
+    [Fact]
+    public void NotificationCompaction_DropsAssertionWhoseHandleIsGone() {
+        var items = new List<QueuedNotification> {
+            new() { Xml = "warning", Kind = NoticeKind.Warning, Key = "pid:42", Handle = "42" },
+            new() { Xml = "completed", Kind = NoticeKind.Fact, Key = "task:x", Handle = "x" },
+        };
+
+        var kept = NotificationCompaction.DropStaleAssertions(
+            items, new HashSet<string>(["x"], StringComparer.OrdinalIgnoreCase));
+
+        kept.Should().ContainSingle().Which.Xml.Should().Be("completed");
+    }
+
+    [Fact]
+    public void NotificationCompaction_UnknownRunningSet_FailsOpen() {
+        var items = new List<QueuedNotification> {
+            new() { Xml = "warning", Kind = NoticeKind.Warning, Key = "pid:42", Handle = "42" },
+        };
+
+        NotificationCompaction.DropStaleAssertions(items, runningHandles: null)
+            .Should().ContainSingle("探测失败时宁可多投一条，不可漏掉真实结果");
+    }
 }

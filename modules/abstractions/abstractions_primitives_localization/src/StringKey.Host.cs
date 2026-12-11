@@ -13,6 +13,7 @@ public static partial class StringKey {
     public const string HostAdvisorModelNotSupported = "HostAdvisorModelNotSupported";
     public const string HostAdvisorSupportedModelsLabel = "HostAdvisorSupportedModelsLabel";
     public const string HostAdvisorConfirmSet = "HostAdvisorConfirmSet";
+    public const string HostAdvisorModelNotSet = "HostAdvisorModelNotSet";
 
     // === AgentsCommand ===
     public const string HostAgentsUnknownAction = "HostAgentsUnknownAction";

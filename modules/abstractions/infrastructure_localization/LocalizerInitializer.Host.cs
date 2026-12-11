@@ -11,6 +11,7 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostAdvisorModelNotSupported] = "Warning: Model '{0}' may not support advisor functionality";
         defaultEntries[StringKey.HostAdvisorSupportedModelsLabel] = "Known supported models:";
         defaultEntries[StringKey.HostAdvisorConfirmSet] = "Still set? Type /advisor <model> to confirm";
+        defaultEntries[StringKey.HostAdvisorModelNotSet] = "Advisor model not set: choose one of the models above";
 
         zhEntries[StringKey.HostAdvisorModelLabel] = "顾问模型: {0}";
         zhEntries[StringKey.HostAdvisorReviewMsg] = "顾问将审查主模型的工作";
@@ -20,6 +21,7 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostAdvisorModelNotSupported] = "警告：模型 '{0}' 可能不支持顾问功能";
         zhEntries[StringKey.HostAdvisorSupportedModelsLabel] = "已知支持模型：";
         zhEntries[StringKey.HostAdvisorConfirmSet] = "确定设置？输入 /advisor <model> 确认";
+        zhEntries[StringKey.HostAdvisorModelNotSet] = "未设置顾问模型：请从上述模型中选择";
 
         // === AgentsCommand ===
         defaultEntries[StringKey.HostAgentsUnknownAction] = "Unknown action: {0}";

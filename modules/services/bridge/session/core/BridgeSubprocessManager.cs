@@ -103,7 +103,7 @@ public sealed class BridgeSubprocessHandle : PluginResourceBase {
         var process = await processService.StartInteractiveAsync(interactiveOptions, ct).ConfigureAwait(false);
 
         ResilientSubprocess? resilientSubprocess = null;
-        var resilienceEnabled = Environment.GetEnvironmentVariable("JCC_RESILIENCE_ENABLED") is not "0";
+        var resilienceEnabled = Environment.GetEnvironmentVariable(JccEnvVar.ResilienceEnabled.ToValue()) is not "0";
         if (resilienceEnabled) {
             var policy = SubprocessResiliencePolicy.BridgeDefault;
             Func<CancellationToken, Task<IInteractiveProcess>> spawnFunc = async spawnCt =>

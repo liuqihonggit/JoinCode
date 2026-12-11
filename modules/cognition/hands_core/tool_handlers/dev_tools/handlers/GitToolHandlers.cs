@@ -496,7 +496,7 @@ public partial class GitToolHandlers {
     private async Task<ToolResult> UpdateAdaptiveAsync(string? workingDir, int jobs, CancellationToken ct) {
         var cwd = !string.IsNullOrWhiteSpace(workingDir) ? workingDir : (_currentWorkingDirectory ?? _fs.GetCurrentDirectory());
         using var http = new HttpClient { BaseAddress = new Uri("https://api.github.com/") };
-        var token = Environment.GetEnvironmentVariable("JCC_GITHUB_TOKEN") ?? Environment.GetEnvironmentVariable("GITHUB_TOKEN") ?? string.Empty;
+        var token = Environment.GetEnvironmentVariable(JccEnvVar.GithubToken.ToValue()) ?? Environment.GetEnvironmentVariable("GITHUB_TOKEN") ?? string.Empty;
         var downloader = new SubmoduleParallelDownloader(http, token, _fs, _gitRunner, logger: null);
         var result = await downloader.UpdateAsync(cwd, jobs, ct).ConfigureAwait(false);
 

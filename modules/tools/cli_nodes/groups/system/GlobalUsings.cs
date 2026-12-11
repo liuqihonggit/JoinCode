@@ -1,3 +1,4 @@
+global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Tools;
 global using System.Collections.Frozen;
 global using System.Diagnostics;

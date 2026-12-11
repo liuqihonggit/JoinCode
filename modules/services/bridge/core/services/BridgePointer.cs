@@ -78,7 +78,7 @@ public sealed class BridgePointerService {
     /// <returns>指针文件路径</returns>
     public static string GetPointerPath(string dir) {
         ArgumentNullException.ThrowIfNull(dir);
-        var appData = Environment.GetEnvironmentVariable("JCC_APP_DATA_FOLDER")
+        var appData = Environment.GetEnvironmentVariable(JccEnvVar.AppDataFolder.ToValue())
                    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppDataConstants.AppDataFolder);
         var safeDir = dir.Replace(Path.DirectorySeparatorChar, '_').Replace(Path.AltDirectorySeparatorChar, '_');
         var projectsDir = Path.Combine(appData, "projects", safeDir);

@@ -25,7 +25,7 @@ public partial class SystemPromptProviderOptions {
     /// <para>支持值: 1, true, TRUE(不区分大小写)</para>
     /// </summary>
     public static bool IsCoordinatorModeEnabledFromEnv() {
-        var value = Environment.GetEnvironmentVariable("JCC_COORDINATOR_MODE");
+        var value = Environment.GetEnvironmentVariable(JccEnvVar.CoordinatorMode.ToValue());
         return value is "1" or "true" or "TRUE";
     }
 
@@ -35,7 +35,7 @@ public partial class SystemPromptProviderOptions {
     /// <para>设置后全局覆盖所有 subagent 模型,用于测试/调试</para>
     /// </summary>
     public static string? GetSubagentModelFromEnv() {
-        return Environment.GetEnvironmentVariable("JCC_SUBAGENT_MODEL");
+        return Environment.GetEnvironmentVariable(JccEnvVar.SubagentModel.ToValue());
     }
 
     /// <summary>

@@ -14,7 +14,7 @@ public sealed partial class GitHubApiClient {
     /// 解析备用 URL 列表 — 从 JCC_GITHUB_API_FALLBACK_URLS 环境变量读取(逗号分隔)
     /// </summary>
     private static string[] ParseFallbackUrls() {
-        var env = Environment.GetEnvironmentVariable("JCC_GITHUB_API_FALLBACK_URLS");
+        var env = Environment.GetEnvironmentVariable(JccEnvVar.GithubApiFallbackUrls.ToValue());
         if (string.IsNullOrWhiteSpace(env)) return [];
         return env.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }

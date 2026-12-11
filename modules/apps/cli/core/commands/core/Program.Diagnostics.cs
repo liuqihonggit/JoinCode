@@ -52,7 +52,7 @@ partial class Program {
         }
 
         // G1 + TASK098 自检只在文本模式的 debug 日志下跑，避免污染 --json 输出。
-        if (!json && Environment.GetEnvironmentVariable("JCC_DEBUGLOG") == "1") {
+        if (!json && Environment.GetEnvironmentVariable(JccEnvVar.DebugLog.ToValue()) == "1") {
             var probe = Composition.NodeRegistry.NodeRegistry.BuildFromCatalog(emptySp, []);
             var h1 = probe.Register("probe", (_, _) => new ProbeNode("first"));
             var h2 = probe.Register("probe", (_, _) => new ProbeNode("second"));

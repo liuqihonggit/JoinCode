@@ -450,10 +450,10 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
         WriteSdkJson(Cli.Output.SdkSystemInitMessage.Create(_session.SessionId) with {
             ClaudeCodeVersion = _session.Version ?? System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? string.Empty,
             Cwd = System.IO.Directory.GetCurrentDirectory(),
-            Model = _session.Model ?? System.Environment.GetEnvironmentVariable("JCC_MODEL_ID") ?? "unknown",
+            Model = _session.Model ?? System.Environment.GetEnvironmentVariable(JccEnvVar.ModelId.ToValue()) ?? "unknown",
             Tools = _session.Tools.Count > 0 ? new System.Collections.Generic.List<string>(_session.Tools) : [],
             McpServers = _session.McpServers.Count > 0 ? new System.Collections.Generic.List<Cli.Output.SdkMcpServer>(_session.McpServers) : [],
-            PermissionMode = System.Environment.GetEnvironmentVariable("JCC_PERMISSION_MODE") ?? Cli.Output.SdkProtocolDefaults.PermissionModeDefault,
+            PermissionMode = System.Environment.GetEnvironmentVariable(JccEnvVar.PermissionMode.ToValue()) ?? Cli.Output.SdkProtocolDefaults.PermissionModeDefault,
             Skills = _session.Skills.Count > 0 ? new System.Collections.Generic.List<string>(_session.Skills) : [],
             Agents = _session.Agents.Count > 0 ? new System.Collections.Generic.List<string>(_session.Agents) : [],
             ApiKeySource = _session.ApiKeySource,

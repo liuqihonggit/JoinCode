@@ -61,12 +61,12 @@ internal static class WebLlm {
     /// 少了这一步，<c>JCC_APP_DATA_FOLDER</c> 指向别处的多配置环境就会读到错的那份。
     /// </summary>
     public static string SettingsPath() {
-        var folder = Environment.GetEnvironmentVariable("JCC_APP_DATA_FOLDER");
+        var folder = Environment.GetEnvironmentVariable(JccEnvVar.AppDataFolder.ToValue());
         if (string.IsNullOrWhiteSpace(folder)) folder = ".jcc";
         var directory = Path.IsPathRooted(folder)
             ? folder
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder);
-        var fileName = Environment.GetEnvironmentVariable("JCC_SETTINGS_FILE_NAME");
+        var fileName = Environment.GetEnvironmentVariable(JccEnvVar.SettingsFileName.ToValue());
         if (string.IsNullOrWhiteSpace(fileName)) fileName = "settings.yml";
         return Path.Combine(directory, fileName);
     }

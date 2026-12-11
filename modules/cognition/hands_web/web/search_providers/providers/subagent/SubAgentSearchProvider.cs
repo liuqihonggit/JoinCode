@@ -46,7 +46,7 @@ public sealed partial class SubAgentSearchProvider : SearchProviderBase {
     /// 否则每个 web_search 用例都要等公网往返（实测单条 31s），既慢又把 CI 绑在第三方可用性上。
     /// </remarks>
     public override bool IsAvailable =>
-        !string.Equals(Environment.GetEnvironmentVariable("JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK"), "0", StringComparison.Ordinal);
+        !string.Equals(Environment.GetEnvironmentVariable(JccEnvVar.WebSearchAllowPublicFallback.ToValue()), "0", StringComparison.Ordinal);
 
     /// <inheritdoc />
     protected override async Task<SearchProviderResult> SearchCoreAsync(SearchRequest request, CancellationToken cancellationToken) {

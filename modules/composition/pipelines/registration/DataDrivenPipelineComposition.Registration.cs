@@ -61,7 +61,7 @@ public static partial class DataDrivenPipelineComposition {
 
             // TASK098：默认仍走 HarnessComposer（内部已收敛到统一 DeltaComposer 入口），保持 TASK097 零回归。
             ResolvedProfile initial;
-            if (Environment.GetEnvironmentVariable("JCC_PROBE") == "1" && adopted.Count > 0) {
+            if (Environment.GetEnvironmentVariable(JccEnvVar.Probe.ToValue()) == "1" && adopted.Count > 0) {
                 // Probe 门禁显式开启：把经验 patch 包装成 Round delta，用生产限流器跑真实行为对比。
                 // FAIL → fail-closed 回 H₀（经验不进生产消费端），绝不因为"检索命中"就信任经验。
                 var resolver0 = new NodeProfileResolver(profiles);

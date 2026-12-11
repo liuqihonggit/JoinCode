@@ -42,7 +42,7 @@ public sealed partial class ChatFileContextService : ServiceEntity, IChatFileCon
     /// turn=用户对话轮次, iter=工具调用迭代次数
     /// </summary>
     public async Task DumpMessageListAsync(IList<ApiMessage> messages, string sessionId, int conversationTurn, int toolCallIteration) {
-        if (Environment.GetEnvironmentVariable("JCC_DUMP_MESSAGES") != "1") return;
+        if (Environment.GetEnvironmentVariable(JccEnvVar.DumpMessages.ToValue()) != "1") return;
 
         try {
             var dir = AppDataConstants.Paths.DumpsDirectory;

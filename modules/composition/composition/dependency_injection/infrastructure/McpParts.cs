@@ -37,7 +37,7 @@ public static class McpParts {
                 await registry.RegisterToolsBatchAsync(tools, ct).ConfigureAwait(false);
                 result = registry;
 
-                if (string.Equals(Environment.GetEnvironmentVariable("JCC_TOOL_SELFTEST"), "1", StringComparison.Ordinal)) {
+                if (string.Equals(Environment.GetEnvironmentVariable(JccEnvVar.ToolSelftest.ToValue()), "1", StringComparison.Ordinal)) {
                     // 惰性化把「handler 依赖缺失」推迟到调用期，排障时需要一次可见的全量探测。
                     // 先记程序集数（此时 handler 均未激活），再激活 —— 两个数字之差就是「被推迟加载」的规模。
                     Console.Error.WriteLine($"[TOOL-SELFTEST] 工具表构建后已加载程序集 {AppDomain.CurrentDomain.GetAssemblies().Length} 个");
@@ -121,7 +121,7 @@ public static class McpParts {
             return true;
 
         return string.Equals(
-            Environment.GetEnvironmentVariable("JCC_EAGER_TOOL_REGISTRATION"),
+            Environment.GetEnvironmentVariable(JccEnvVar.EagerToolRegistration.ToValue()),
             "1",
             StringComparison.Ordinal);
     }

@@ -1,3 +1,4 @@
+global using JoinCode.Abstractions.Configuration.AppData;
 global using System;
 global using System.Collections.Concurrent;
 global using System.Threading.Channels;

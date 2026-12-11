@@ -151,7 +151,7 @@ public partial class GitHubToolHandlers {
     /// <para>与 JCC_MAX_OUTPUT_CHARS 字符安全阀取交集,防极端长行撑爆token预算</para>
     /// </summary>
     private static int GetPageSize() {
-        var env = Environment.GetEnvironmentVariable("JCC_PAGE_SIZE");
+        var env = Environment.GetEnvironmentVariable(JccEnvVar.PageSize.ToValue());
         return int.TryParse(env, out var size) && size > 0 ? size : 20;
     }
 
@@ -163,7 +163,7 @@ public partial class GitHubToolHandlers {
     /// <para>full_json: 完整JSON,不截断不加行号</para>
     /// </summary>
     private static int GetVerbosityFromEnv() {
-        var env = Environment.GetEnvironmentVariable("JCC_OUTPUT_FORMAT");
+        var env = Environment.GetEnvironmentVariable(JccEnvVar.OutputFormat.ToValue());
         if (string.Equals(env, "compact_json", StringComparison.OrdinalIgnoreCase)) return 1;
         if (string.Equals(env, "full_json", StringComparison.OrdinalIgnoreCase)) return 2;
         return 0; // gh_style / read_offset / 未设置

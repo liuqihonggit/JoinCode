@@ -240,7 +240,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
 
             // 接收消息循环（带读超时保护，防对端挂死）
             var wsReadTimeout = TimeSpan.FromSeconds(30);
-            var wsReadTimeoutMs = Environment.GetEnvironmentVariable("JCC_RESILIENCE_WS_READ_TIMEOUT_MS");
+            var wsReadTimeoutMs = Environment.GetEnvironmentVariable(JccEnvVar.ResilienceWsReadTimeoutMs.ToValue());
             if (wsReadTimeoutMs is not null && int.TryParse(wsReadTimeoutMs, out var ms) && ms > 0)
                 wsReadTimeout = TimeSpan.FromMilliseconds(ms);
 

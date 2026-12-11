@@ -397,7 +397,7 @@ internal static partial class SystemCommands {
     private static async Task<int> RunTriggerRequestAsync(string url, string method, CancellationToken ct) {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         using var req = new HttpRequestMessage(new HttpMethod(method.ToUpperInvariant()), url);
-        var token = Environment.GetEnvironmentVariable("JCC_REMOTE_TRIGGER_TOKEN");
+        var token = Environment.GetEnvironmentVariable(JccEnvVar.RemoteTriggerToken.ToValue());
         if (!string.IsNullOrEmpty(token)) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
         try {
             using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);

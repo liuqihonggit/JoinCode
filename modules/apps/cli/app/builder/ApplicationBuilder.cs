@@ -106,8 +106,8 @@ public static class ApplicationBuilder {
         // 决策: 与 TelemetryConfig.FromEnvironment() 模式一致（环境变量优先）
         // 环境变量: JCC_REMOTE_POLICY_ENDPOINT / JCC_REMOTE_POLICY_KEY / JCC_REMOTE_POLICY_REFRESH_SECONDS / JCC_REMOTE_POLICY_CACHE_SECONDS
         var policyOptions = new Core.Policy.RemotePolicyOptions {
-            ApiEndpoint = Environment.GetEnvironmentVariable("JCC_REMOTE_POLICY_ENDPOINT") ?? string.Empty,
-            ClientKey = Environment.GetEnvironmentVariable("JCC_REMOTE_POLICY_KEY") ?? string.Empty,
+            ApiEndpoint = Environment.GetEnvironmentVariable(JccEnvVar.RemotePolicyEndpoint.ToValue()) ?? string.Empty,
+            ClientKey = Environment.GetEnvironmentVariable(JccEnvVar.RemotePolicyKey.ToValue()) ?? string.Empty,
             RefreshInterval = ParseTimeSpanSeconds("JCC_REMOTE_POLICY_REFRESH_SECONDS", TimeSpan.FromMinutes(10)),
             CacheExpiration = ParseTimeSpanSeconds("JCC_REMOTE_POLICY_CACHE_SECONDS", TimeSpan.FromMinutes(15)),
         };

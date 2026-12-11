@@ -154,7 +154,7 @@ internal static class FlatSubCommandRouter {
         var formatValue = GetOptionValue(args, CliArgCliOptionConstants.FormatLongName);
         if (!string.IsNullOrEmpty(formatValue))
             return !string.Equals(formatValue, "text", StringComparison.OrdinalIgnoreCase);
-        var envFormat = Environment.GetEnvironmentVariable("JCC_OUTPUT_FORMAT");
+        var envFormat = Environment.GetEnvironmentVariable(JccEnvVar.OutputFormat.ToValue());
         if (string.Equals(envFormat, "text", StringComparison.OrdinalIgnoreCase))
             return false;
         return true;

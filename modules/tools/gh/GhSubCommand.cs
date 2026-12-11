@@ -106,7 +106,7 @@ internal static class GhSubCommand {
     /// </summary>
     private static IDisposable? StartHeartbeat() {
         var interactive = !Console.IsErrorRedirected;
-        var forced = string.Equals(Environment.GetEnvironmentVariable("JCC_GH_PROGRESS"), "1", StringComparison.Ordinal);
+        var forced = string.Equals(Environment.GetEnvironmentVariable(JccEnvVar.GhProgress.ToValue()), "1", StringComparison.Ordinal);
         if (!interactive && !forced) return null;
 
         var cts = new CancellationTokenSource();

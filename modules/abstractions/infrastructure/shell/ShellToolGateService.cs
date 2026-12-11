@@ -27,8 +27,8 @@ public sealed class ShellToolGateService : ServiceEntity, IShellToolGateService 
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             return false;
 
-        var env = Environment.GetEnvironmentVariable("JCC_USE_POWERSHELL_TOOL");
-        var isAntUser = Environment.GetEnvironmentVariable("JCC_USER_TYPE")
+        var env = Environment.GetEnvironmentVariable(JccEnvVar.UsePowershellTool.ToValue());
+        var isAntUser = Environment.GetEnvironmentVariable(JccEnvVar.UserType.ToValue())
             ?.Equals("ant", StringComparison.OrdinalIgnoreCase) == true;
 
         if (isAntUser) {

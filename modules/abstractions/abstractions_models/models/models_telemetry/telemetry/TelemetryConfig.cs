@@ -4,7 +4,7 @@ namespace JoinCode.Abstractions.Models.Telemetry;
 public sealed class TelemetryConfig {
     /// <summary>从环境变量创建配置。</summary>
     public static TelemetryConfig FromEnvironment() {
-        var exportFormatStr = Environment.GetEnvironmentVariable("JCC_TELEMETRY_EXPORT");
+        var exportFormatStr = Environment.GetEnvironmentVariable(JccEnvVar.TelemetryExport.ToValue());
         var exportFormat = exportFormatStr switch {
             "Console" => TelemetryExportFormat.Console,
             "Otlp" => TelemetryExportFormat.Otlp,
@@ -14,12 +14,12 @@ public sealed class TelemetryConfig {
 
         return new TelemetryConfig(skipInit: true) {
             ExportFormat = exportFormat,
-            TracingEnabled = Environment.GetEnvironmentVariable("JCC_TELEMETRY_ENABLED") is "false"
+            TracingEnabled = Environment.GetEnvironmentVariable(JccEnvVar.TelemetryEnabled.ToValue()) is "false"
                 ? false
-                : Environment.GetEnvironmentVariable("JCC_TELEMETRY_TRACING") is not "false",
-            MetricsEnabled = Environment.GetEnvironmentVariable("JCC_TELEMETRY_ENABLED") is "false"
+                : Environment.GetEnvironmentVariable(JccEnvVar.TelemetryTracing.ToValue()) is not "false",
+            MetricsEnabled = Environment.GetEnvironmentVariable(JccEnvVar.TelemetryEnabled.ToValue()) is "false"
                 ? false
-                : Environment.GetEnvironmentVariable("JCC_TELEMETRY_METRICS") is not "false"
+                : Environment.GetEnvironmentVariable(JccEnvVar.TelemetryMetrics.ToValue()) is not "false"
         };
     }
 

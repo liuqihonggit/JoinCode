@@ -137,7 +137,7 @@ public static partial class ServiceRegistration {
     /// <para>无人值守模式（CLAUDE_CODE_UNATTENDED_RETRY=1）：启用 6h 单次 cap + 30s 心跳 + 仅 429/529 无限重试</para>
     /// </summary>
     private static ResilientHttpExecutor? CreateLlmResilientExecutor(IServiceProvider sp) {
-        var resilienceEnabled = Environment.GetEnvironmentVariable("JCC_RESILIENCE_ENABLED") is not "0";
+        var resilienceEnabled = Environment.GetEnvironmentVariable(JccEnvVar.ResilienceEnabled.ToValue()) is not "0";
         if (!resilienceEnabled) return null;
 
         var logger = sp.GetService<ILogger<ResilientHttpExecutor>>();
@@ -151,7 +151,7 @@ public static partial class ServiceRegistration {
 
         // JCC_DISABLE_RETRY=true 时禁用 ResilientHttpExecutor 层重试（QueryEngine.IsRetryable 已检查此开关，
         // 但 ResilientHttpExecutor 有独立重试循环，需在此设置 ShouldRetry 委托才能生效）
-        if (Environment.GetEnvironmentVariable("JCC_DISABLE_RETRY") is { } disableRetryVal
+        if (Environment.GetEnvironmentVariable(JccEnvVar.DisableRetry.ToValue()) is { } disableRetryVal
             && (disableRetryVal.Equals("true", StringComparison.OrdinalIgnoreCase) || disableRetryVal == "1")) {
             retryConfig = new RetryConfig {
                 MaxRetries = 0,
@@ -260,7 +260,7 @@ public static partial class ServiceRegistration {
         var config = StreamingFallbackConfig.FromEnvironment();
         var logger = sp.GetService<ILogger<StreamingFallbackDecorator>>();
 
-        var envVal = Environment.GetEnvironmentVariable("JCC_DISABLE_STREAMING_FALLBACK");
+        var envVal = Environment.GetEnvironmentVariable(JccEnvVar.DisableStreamingFallback.ToValue());
         logger?.LogInformation("[FALLBACK] 流式回退配置: 已启用={Enabled}, JCC_DISABLE_STREAMING_FALLBACK={EnvVal}", config.Enabled, envVal ?? "(未设置)");
 
         var withFallback = new StreamingFallbackDecorator(inner, config, logger);

@@ -56,7 +56,7 @@ internal static class FlatSubCommandRouter {
         var formatValue = GetOptionValue(args, CliArgCliOptionConstants.FormatLongName);
         if (!string.IsNullOrEmpty(formatValue))
             return !string.Equals(formatValue, "text", StringComparison.OrdinalIgnoreCase);
-        var envFormat = Environment.GetEnvironmentVariable("JCC_OUTPUT_FORMAT");
+        var envFormat = Environment.GetEnvironmentVariable(JccEnvVar.OutputFormat.ToValue());
         if (string.Equals(envFormat, "full_json", StringComparison.OrdinalIgnoreCase)) return true;
         if (string.Equals(envFormat, "compact_json", StringComparison.OrdinalIgnoreCase)) return true;
         return false;

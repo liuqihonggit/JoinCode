@@ -103,7 +103,7 @@ public sealed class EngineApplicationBuilder {
                         consoleOptions.LogToStandardErrorThreshold = LogLevel.Trace;
                     });
 
-                var minLevelStr = Environment.GetEnvironmentVariable("JCC_LOG_LEVEL");
+                var minLevelStr = Environment.GetEnvironmentVariable(JccEnvVar.LogLevel.ToValue());
                 var minLevel = minLevelStr switch {
                     "Trace" => LogLevel.Trace,
                     "Debug" => LogLevel.Debug,
@@ -181,7 +181,7 @@ public sealed class EngineApplicationBuilder {
     /// <para>显式端点表示调用方自行选定供应商，必须跳过 Hub 代理与自动拉起（否则端点/API Key 会被 Hub 覆盖）。</para>
     /// </summary>
     public static async Task<bool> HasExplicitEndpointAsync(CommandLineOptions options, IFileSystem fs) {
-        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("JCC_ENDPOINT"))) return true;
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(JccEnvVar.Endpoint.ToValue()))) return true;
         if (string.IsNullOrWhiteSpace(options.Settings)) return false;
 
         SettingsJson? flagSettings;
@@ -212,7 +212,7 @@ public sealed class EngineApplicationBuilder {
     /// 检查是否允许 Hub 不可达时回退到直接连接模式 — 默认禁止，JCC_ALLOW_DIRECT_FALLBACK=1 启用
     /// </summary>
     private static bool IsDirectFallbackAllowed() {
-        var value = Environment.GetEnvironmentVariable("JCC_ALLOW_DIRECT_FALLBACK");
+        var value = Environment.GetEnvironmentVariable(JccEnvVar.AllowDirectFallback.ToValue());
         if (string.IsNullOrEmpty(value)) return false;
         return value.Equals("1", StringComparison.Ordinal)
             || value.Equals("true", StringComparison.OrdinalIgnoreCase)

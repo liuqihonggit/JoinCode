@@ -261,13 +261,13 @@ public static class Program {
     /// ADR 0149：改为 public 供 jcc 宿主默认调用（NativeTui.Host 已改为 Library）。</summary>
     public static async Task<int> RunInteractiveAsync(bool useRawStdinPump = false) {
 
-        if (Environment.GetEnvironmentVariable("JCC_FORCE_TTY") != "1" && (Console.IsInputRedirected || Console.IsOutputRedirected)) {
+        if (Environment.GetEnvironmentVariable(JccEnvVar.ForceTty.ToValue()) != "1" && (Console.IsInputRedirected || Console.IsOutputRedirected)) {
             Console.Error.WriteLine("交互模式需要真实终端（stdin/stdout 被重定向）。请直接在终端运行 jcc，或用 --selftest 跑非交互冒烟。");
             return 1;
         }
 
         Console.OutputEncoding = Encoding.UTF8;
-        using var raw = (Environment.GetEnvironmentVariable("JCC_FORCE_TTY") == "1" ? (IDisposable?)null : new RawConsoleMode());
+        using var raw = (Environment.GetEnvironmentVariable(JccEnvVar.ForceTty.ToValue()) == "1" ? (IDisposable?)null : new RawConsoleMode());
         // TASK077 — 启动诊断行保存（纫入 TUI 渲染 — 应用内选区覆盖，不写 Console.Error 避免 scrollback 重复）
         // TASK108 P12 — 携带语义：状态行 dim、诊断行 Warning（首帧「引擎启动中…」不再画成错误红）
         var startupLines = new List<(string Text, StartupLineKind Kind)>();
@@ -290,7 +290,7 @@ public static class Program {
         {
             WriteStartupLine(HyperlinkEmitter.FormatDiagnostic(), StartupLineKind.Diagnostic);
             WriteStartupLine($"[diag] 字形: Unicode={!Figures.AsciiFallback} 提示符={Figures.Pointer}", StartupLineKind.Diagnostic);
-            WriteStartupLine($"[diag] 开关: MouseTracking={TuiDisplayFlags.MouseTrackingEnabled} Hover={TuiDisplayFlags.HoverHighlightEnabled} ClickExpand={TuiDisplayFlags.ClickExpandEnabled} (JCC_NO_MOUSE_TRACKING={Environment.GetEnvironmentVariable("JCC_NO_MOUSE_TRACKING") ?? "(未设置)"})", StartupLineKind.Diagnostic);
+            WriteStartupLine($"[diag] 开关: MouseTracking={TuiDisplayFlags.MouseTrackingEnabled} Hover={TuiDisplayFlags.HoverHighlightEnabled} ClickExpand={TuiDisplayFlags.ClickExpandEnabled} (JCC_NO_MOUSE_TRACKING={Environment.GetEnvironmentVariable(JccEnvVar.NoMouseTracking.ToValue()) ?? "(未设置)"})", StartupLineKind.Diagnostic);
         }
         using var logLevelScope = EnvVarScope.Set("JCC_LOG_LEVEL", "Error");
         TestEnvironmentDetector.ForceNonInteractive = true;
@@ -311,7 +311,7 @@ public static class Program {
         using var restoreGuard = new TerminalRestoreGuard(tuiOutput, kittyKeyboard ? KittyKeyboardProtocol.Disable : null);
         // earlyInput — 引擎组装窗口期按键捕获（基准 earlyInput.ts:29-67 — 启动期输入不丢失，
         // 就绪后回填输入框；非阻塞 KeyAvailable 轮询，无按键零耗时）
-        var earlyKeys = Environment.GetEnvironmentVariable("JCC_FORCE_TTY") == "1"
+        var earlyKeys = Environment.GetEnvironmentVariable(JccEnvVar.ForceTty.ToValue()) == "1"
             ? new List<ConsoleKeyInfo>()
             : EarlyInputBuffer.CaptureAvailable(() => Console.KeyAvailable, Console.ReadKey);
         // 终端查询路由器（TASK067 批4 — 探测链路地基：DA1/DECRPM/kitty flags/DSR/XTVERSION
@@ -338,7 +338,7 @@ public static class Program {
                 : title => tuiOutput.Write(Osc.SetTitle(title)),
             disabled: Environment.GetEnvironmentVariable("CLAUDE_CODE_DISABLE_TERMINAL_TITLE") is not null
                 and not ("0" or "false"));
-        var tabStatusEnabled = Environment.GetEnvironmentVariable("JCC_TUI_TAB_STATUS") != "0";
+        var tabStatusEnabled = Environment.GetEnvironmentVariable(JccEnvVar.TuiTabStatus.ToValue()) != "0";
         var terminalStatus = new TerminalStatusCoordinator(
             tuiOutput, titleTracker, tabStatusEnabled,
             progressEnabled: TerminalCapabilities.IsProgressReportingAvailable());

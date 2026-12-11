@@ -115,7 +115,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
             return;
         }
 
-        var skipCodeIndex = Environment.GetEnvironmentVariable("JCC_SKIP_CODE_INDEX");
+        var skipCodeIndex = Environment.GetEnvironmentVariable(JccEnvVar.SkipCodeIndex.ToValue());
         if (skipCodeIndex is "1" or "true" or "yes") {
             Diag.WriteLine("[STEP] CodeIndex 跳过（JCC_SKIP_CODE_INDEX=1）");
             return;

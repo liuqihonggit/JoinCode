@@ -33,7 +33,7 @@ internal static class GhHost {
 
         // 真实分片下载器(Range+PLINQ/真异步并发) — 日志 302 到 Azure blob,支持 Accept-Ranges
         // 被 JCC_GH_NO_RANGE=1 关闭时回退单流,便于对比排查
-        var useRange = !string.Equals(Environment.GetEnvironmentVariable("JCC_GH_NO_RANGE"), "1", StringComparison.Ordinal);
+        var useRange = !string.Equals(Environment.GetEnvironmentVariable(JccEnvVar.GhNoRange.ToValue()), "1", StringComparison.Ordinal);
         IDownloader downloader = useRange
             ? new Infrastructure.Network.Downloader.Coordinator.RangeDownloader(HttpClientProviderFactory.Create(), fs)
             : new SimpleDownloader(httpClient);
@@ -81,7 +81,7 @@ internal sealed class GhDebugLogger<T> : ILogger<T> {
 }
 
 internal static class GhDebugLogger {
-    internal static bool IsEnabled => string.Equals(Environment.GetEnvironmentVariable("JCC_GH_DEBUG"), "1", StringComparison.Ordinal);
+    internal static bool IsEnabled => string.Equals(Environment.GetEnvironmentVariable(JccEnvVar.GhDebug.ToValue()), "1", StringComparison.Ordinal);
 }
 
 /// <summary>单流顺序下载器 — 仅作 JCC_GH_NO_RANGE=1 时的对照/兜底路径</summary>

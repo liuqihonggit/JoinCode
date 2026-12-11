@@ -200,10 +200,12 @@ internal sealed class GhCacheService : IGhCacheService {
     private readonly ILogger? _logger;
 
     // === TTL 常量(集中定义) ===
+    //  GitHub GET 大多是"可变状态"：PR 是否合并、check-runs 是否跑完、run 是否取消都会在 TTL 内变化。
+    //  因此 API 级缓存只做"极短绝对 TTL + 不续期"，PR/CI 状态直接不缓存；只有日志类不可变数据才长缓存。
     private static readonly TimeSpan SearchTtl = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan DetailTtl = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan DefaultTtl = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan GraphqlTtl = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan DetailTtl = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ListTtl = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan GraphqlTtl = TimeSpan.FromSeconds(15);
     internal static readonly TimeSpan LogTtl = TimeSpan.FromDays(7);
     internal static readonly TimeSpan RunIdReverseLookupTtl = TimeSpan.FromMinutes(5);
 
@@ -217,10 +219,12 @@ internal sealed class GhCacheService : IGhCacheService {
     /// <inheritdoc/>
     public async Task<string?> TryGetApiAsync(string path, IReadOnlyDictionary<string, string>? query, CancellationToken ct) {
         if (_kvStore is null) return null;
-        var ttl = GetApiTtl(path);
+        var policy = GetApiCachePolicy(path);
+        if (!policy.Enabled) return null;
         var keyBytes = BuildApiCacheKey(path, query);
         try {
-            var cached = await _kvStore.GetWithTtlAndRenewAsync(keyBytes, ttl, ct).ConfigureAwait(false);
+            // 可变状态禁止滑动续期：热点 key 只要一直被读就永不自然过期，会把旧 PR/CI 状态冻结。
+            var cached = await _kvStore.GetWithTtlAsync(keyBytes, ct).ConfigureAwait(false);
             return cached is null ? null : Encoding.UTF8.GetString(cached);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "gh API 缓存读取失败 path={Path}", path);
@@ -234,12 +238,13 @@ internal sealed class GhCacheService : IGhCacheService {
             _logger?.LogWarning("gh 缓存未生效: IKvStore 为 null(path={Path}) — 本次结果不会落盘,下次仍要重新请求", path);
             return;
         }
-        var ttl = GetApiTtl(path);
+        var policy = GetApiCachePolicy(path);
+        if (!policy.Enabled) return;
         var keyBytes = BuildApiCacheKey(path, query);
         try {
             var bytes = Encoding.UTF8.GetBytes(body);
-            await _kvStore.PutWithTtlAsync(keyBytes, bytes, ttl, ct).ConfigureAwait(false);
-            _logger?.LogWarning("gh 缓存已写入 path={Path} bytes={Bytes}", path, bytes.Length);
+            await _kvStore.PutWithTtlAsync(keyBytes, bytes, policy.Ttl, ct).ConfigureAwait(false);
+            _logger?.LogWarning("gh 缓存已写入 path={Path} bytes={Bytes} ttl={Ttl}", path, bytes.Length, policy.Ttl);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "gh API 缓存写入失败 path={Path}", path);
         }
@@ -259,9 +264,10 @@ internal sealed class GhCacheService : IGhCacheService {
     /// <inheritdoc/>
     public async Task<string?> TryGetGraphqlAsync(string body, CancellationToken ct) {
         if (_kvStore is null) return null;
+        if (IsVolatileGraphql(body)) return null;
         var keyBytes = BuildGraphqlCacheKey(body);
         try {
-            var cached = await _kvStore.GetWithTtlAndRenewAsync(keyBytes, GraphqlTtl, ct).ConfigureAwait(false);
+            var cached = await _kvStore.GetWithTtlAsync(keyBytes, ct).ConfigureAwait(false);
             return cached is null ? null : Encoding.UTF8.GetString(cached);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "gh GraphQL 缓存读取失败");
@@ -272,6 +278,7 @@ internal sealed class GhCacheService : IGhCacheService {
     /// <inheritdoc/>
     public async Task WriteGraphqlAsync(string body, string responseBody, CancellationToken ct) {
         if (_kvStore is null) return;
+        if (IsVolatileGraphql(body)) return;
         var keyBytes = BuildGraphqlCacheKey(body);
         try {
             var bytes = Encoding.UTF8.GetBytes(responseBody);
@@ -496,13 +503,39 @@ internal sealed class GhCacheService : IGhCacheService {
         }
     }
 
-    // === 私有辅助: API 级 TTL + key 构造 ===
-    private static TimeSpan GetApiTtl(string path) {
-        if (path.Contains("/search/", StringComparison.Ordinal)) return SearchTtl;
-        var lastSlash = path.LastIndexOf('/');
-        if (lastSlash >= 0 && long.TryParse(path.AsSpan(lastSlash + 1), out _)) return DetailTtl;
-        return DefaultTtl;
+    // === 私有辅助: API 级缓存策略 + key 构造 ===
+    /// <summary>
+    /// API 缓存策略：Enabled=false 表示直连网络（不读也不写）。
+    /// PR/CI/run 状态属于高频可变事实，缓存只会制造"已合并仍 open"这类陈旧结论，故直接关闭。
+    /// </summary>
+    private readonly record struct ApiCachePolicy(bool Enabled, TimeSpan Ttl) {
+        public static ApiCachePolicy Disabled => new(false, TimeSpan.Zero);
     }
+
+    private static ApiCachePolicy GetApiCachePolicy(string path) {
+        if (IsVolatileGitHubState(path)) return ApiCachePolicy.Disabled;
+        if (path.Contains("/search/", StringComparison.Ordinal)
+            || path.StartsWith("search/", StringComparison.Ordinal))
+            return new ApiCachePolicy(true, SearchTtl);
+        var lastSlash = path.LastIndexOf('/');
+        if (lastSlash >= 0 && long.TryParse(path.AsSpan(lastSlash + 1), out _))
+            return new ApiCachePolicy(true, DetailTtl);
+        return new ApiCachePolicy(true, ListTtl);
+    }
+
+    /// <summary>PR/CI/run 的可变状态端点 — 必须每次读实时值</summary>
+    private static bool IsVolatileGitHubState(string path) =>
+        path.Contains("/pulls", StringComparison.OrdinalIgnoreCase)
+        || path.Contains("/check-runs", StringComparison.OrdinalIgnoreCase)
+        || path.Contains("/check-suites", StringComparison.OrdinalIgnoreCase)
+        || path.Contains("/statuses", StringComparison.OrdinalIgnoreCase)
+        || path.Contains("/actions/runs", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith("/status", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>auto-merge / CI rollup 等 GraphQL 可变字段不缓存</summary>
+    private static bool IsVolatileGraphql(string? body) =>
+        body?.Contains("autoMergeRequest", StringComparison.OrdinalIgnoreCase) == true
+        || body?.Contains("statusCheckRollup", StringComparison.OrdinalIgnoreCase) == true;
 
     private static byte[] BuildApiCacheKey(string path, IReadOnlyDictionary<string, string>? query) {
         if (query is null || query.Count == 0) return Encoding.UTF8.GetBytes($"gh:api:{path}");

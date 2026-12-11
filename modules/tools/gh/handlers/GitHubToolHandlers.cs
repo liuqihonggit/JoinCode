@@ -477,8 +477,9 @@ public partial class GitHubToolHandlers {
             if (pr is null) return json;
             var sb = new StringBuilder(512);
             var mergeable = pr.Mergeable?.ToString() ?? "unknown";
+            var state = pr.Merged ? "merged" : pr.State;
             sb.AppendLine($"PR #{pr.Number}: {pr.Title}");
-            sb.AppendLine($"状态: {pr.State}{(pr.Draft ? " (draft)" : "")} (mergeable: {mergeable}, mergeable_state: {pr.MergeableState ?? ""})");
+            sb.AppendLine($"状态: {state}{(pr.Draft ? " (draft)" : "")} (mergeable: {mergeable}, mergeable_state: {pr.MergeableState ?? ""})");
             sb.AppendLine($"作者: {pr.User?.Login ?? ""}");
             sb.AppendLine($"分支: {pr.Head?.Ref ?? ""} → {pr.Base?.Ref ?? ""}");
             sb.AppendLine($"变更: +{pr.Additions} -{pr.Deletions} ({pr.ChangedFiles} files)");

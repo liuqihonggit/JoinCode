@@ -68,6 +68,12 @@ internal sealed class PrDetailResponse {
     /// <summary>状态</summary>
     [JsonPropertyName("state")]
     public string State { get; init; } = "";
+    /// <summary>是否已合并（REST 的 state 对 merged/closed 都返回 closed，必须看 merged 字段）</summary>
+    [JsonPropertyName("merged")]
+    public bool Merged { get; init; }
+    /// <summary>合并时间（null=未合并）</summary>
+    [JsonPropertyName("merged_at")]
+    public string? MergedAt { get; init; }
     /// <summary>是否 draft</summary>
     [JsonPropertyName("draft")]
     public bool Draft { get; init; }

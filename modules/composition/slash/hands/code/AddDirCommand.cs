@@ -49,8 +49,10 @@ public sealed class AddDirCommand : ChatCommandBase {
             TrustDirectory(context, fullPath);
 
             if (remember) {
-                await PersistDirectoryAsync(context, fullPath).ConfigureAwait(false);
-                TerminalHelper.WriteLine($"已添加工作目录: {fullPath} (已保存到本地设置)");
+                var saved = await PersistDirectoryAsync(context, fullPath).ConfigureAwait(false);
+                TerminalHelper.WriteLine(saved
+                    ? $"已添加工作目录: {fullPath} (已保存到本地设置)"
+                    : $"{TerminalColors.Error}已添加工作目录: {fullPath}（本次生效，但保存设置失败）{AnsiStyleEnumConstants.Reset}");
             } else {
                 TerminalHelper.WriteLine($"已添加工作目录: {fullPath} (仅本次会话)");
             }
@@ -73,23 +75,24 @@ public sealed class AddDirCommand : ChatCommandBase {
         }
     }
 
-    private static async Task PersistDirectoryAsync(ChatCommandContext context, string fullPath, ILogger? logger = null) {
+    /// <summary>持久化额外目录；返回是否真的写盘成功（无变更视为成功）。</summary>
+    private static async Task<bool> PersistDirectoryAsync(ChatCommandContext context, string fullPath, ILogger? logger = null) {
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
-        if (configService is null) return;
+        if (configService is null) return false;
 
         try {
             var existing = await configService.GetAsync("permissions.additionalDirectories",
                 context.CancellationToken).ConfigureAwait(false);
             var dirs = string.IsNullOrEmpty(existing) ? [] : existing.Split(';', StringSplitOptions.RemoveEmptyEntries);
             var dirSet = new HashSet<string>(dirs, StringComparer.OrdinalIgnoreCase);
-            if (!dirSet.Contains(fullPath)) {
-                dirs = [.. dirs, fullPath];
-                await configService.SetAsync("permissions.additionalDirectories",
-                    string.Join(";", dirs), context.CancellationToken).ConfigureAwait(false);
-            }
+            if (dirSet.Contains(fullPath)) return true;
+            dirs = [.. dirs, fullPath];
+            return await configService.SetAsync("permissions.additionalDirectories",
+                string.Join(";", dirs), context.CancellationToken).ConfigureAwait(false);
         } catch (Exception ex) {
-            // 持久化失败不影响主流程
+            // 持久化失败不影响本次会话生效，但调用方必须按失败告知
             logger?.LogWarning(ex, "持久化目录设置失败");
+            return false;
         }
     }
 

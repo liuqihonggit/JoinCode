@@ -415,9 +415,9 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.PermissionsAvailableActions] = "Available actions: list, add, remove, clear, workspace";
         defaultEntries[StringKey.PermissionsManagerUnavailable] = "Permission manager unavailable";
         defaultEntries[StringKey.PermissionsAddUsage] = "Usage: /permissions add <agent-pattern> <mode> [description]";
-        defaultEntries[StringKey.PermissionsModeHint] = "  mode: allow | ask | deny | plan";
+        defaultEntries[StringKey.PermissionsModeHint] = "  mode: allow | ask | plan";
         defaultEntries[StringKey.PermissionsAddExample] = "  Example: /permissions add my-agent ask \"Requires confirmation\"";
-        defaultEntries[StringKey.PermissionsUnknownMode] = "Unknown mode: {0}. Supported: allow, ask, deny, plan";
+        defaultEntries[StringKey.PermissionsUnknownMode] = "Unknown mode: {0}. Supported: allow, ask, plan";
         defaultEntries[StringKey.PermissionsAdded] = "Permission rule added: {0} → {1}";
         defaultEntries[StringKey.PermissionsRemoveUsage] = "Usage: /permissions remove <agent-pattern>";
         defaultEntries[StringKey.PermissionsRemoved] = "Permission rule removed: {0}";
@@ -440,9 +440,9 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.PermissionsAvailableActions] = "可用操作：list, add, remove, clear, workspace";
         zhEntries[StringKey.PermissionsManagerUnavailable] = "权限管理器不可用";
         zhEntries[StringKey.PermissionsAddUsage] = "用法：/permissions add <agent-pattern> <mode> [description]";
-        zhEntries[StringKey.PermissionsModeHint] = "  模式：allow | ask | deny | plan";
+        zhEntries[StringKey.PermissionsModeHint] = "  模式：allow | ask | plan";
         zhEntries[StringKey.PermissionsAddExample] = "  示例：/permissions add my-agent ask \"需要确认\"";
-        zhEntries[StringKey.PermissionsUnknownMode] = "未知模式：{0}。支持：allow, ask, deny, plan";
+        zhEntries[StringKey.PermissionsUnknownMode] = "未知模式：{0}。支持：allow, ask, plan";
         zhEntries[StringKey.PermissionsAdded] = "已添加权限规则：{0} → {1}";
         zhEntries[StringKey.PermissionsRemoveUsage] = "用法：/permissions remove <agent-pattern>";
         zhEntries[StringKey.PermissionsRemoved] = "已移除权限规则：{0}";

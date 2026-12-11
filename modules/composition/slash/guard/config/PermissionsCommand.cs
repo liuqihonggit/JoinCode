@@ -195,11 +195,15 @@ public sealed class PermissionsCommand : ChatCommandBase {
         var agentPattern = args[1];
         var modeStr = args[2].ToLowerInvariant();
 
-        // "allow" 是 CLI 别名，语义等同于 "auto"（PermissionMode.Auto）
-        var permBehavior = PermissionBehaviorExtensions.FromValue(modeStr);
-        var mode = permBehavior is PermissionBehavior.Allow
-            ? PermissionMode.Auto
-            : PermissionModeExtensions.FromValue(modeStr);
+        // 只开放提示里列出的三种用户模式：allow(等价 Auto)/ask/plan。
+        // deny 在 PermissionMode 中没有对应值（历史 Deny 已迁移为 Ask），
+        // bypass/unattended 也不能从普通命令写规则，否则 list 无法展示这些分组。
+        var mode = modeStr switch {
+            PermissionBehaviorEnumConstants.Allow => PermissionMode.Auto,
+            PermissionModeEnumConstants.Ask => PermissionMode.Ask,
+            PermissionModeEnumConstants.Plan => PermissionMode.Plan,
+            _ => (PermissionMode?)null
+        };
 
         if (mode is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{string.Format(L.T(StringKey.PermissionsUnknownMode), modeStr)}{AnsiStyleEnumConstants.Reset}");
@@ -216,7 +220,8 @@ public sealed class PermissionsCommand : ChatCommandBase {
         };
 
         await manager.AddRuleAsync(rule, context.CancellationToken).ConfigureAwait(false);
-        TerminalHelper.WriteLine($"{TerminalColors.Success}{string.Format(L.T(StringKey.PermissionsAdded), agentPattern, mode.Value)}{AnsiStyleEnumConstants.Reset}");
+        var modeLabel = mode.Value == PermissionMode.Auto ? PermissionBehaviorEnumConstants.Allow : mode.Value.ToValue();
+        TerminalHelper.WriteLine($"{TerminalColors.Success}{string.Format(L.T(StringKey.PermissionsAdded), agentPattern, modeLabel)}{AnsiStyleEnumConstants.Reset}");
     }
 
     private static async Task RemoveRuleAsync(ChatCommandContext context, string[] args) {

@@ -34,6 +34,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
             break;
             case CrudActionEnumConstants.Delete:
             case CrudActionEnumConstants.Rm:
+            case CrudActionEnumConstants.Remove:
             await RemoveWorktreeAsync(context, worktreeService, args).ConfigureAwait(false);
             break;
             case CrudActionEnumConstants.Create:

@@ -21,25 +21,15 @@ public sealed class StatuslineCommand : ChatCommandBase {
         var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
 
         if (args is "on" or "enable") {
-            if (configService is not null)
-                await configService.SetAsync("statusline.enabled", "true", context.CancellationToken).ConfigureAwait(false);
+            if (!await TrySaveAsync(configService, "statusline.enabled", "true", "启用", context.CancellationToken).ConfigureAwait(false))
+                return ChatCommandResult.Continue();
             TerminalHelper.WriteLine("状态栏: 已启用");
         } else if (args is "off" or "disable") {
-            if (configService is not null)
-                await configService.SetAsync("statusline.enabled", "false", context.CancellationToken).ConfigureAwait(false);
+            if (!await TrySaveAsync(configService, "statusline.enabled", "false", "禁用", context.CancellationToken).ConfigureAwait(false))
+                return ChatCommandResult.Continue();
             TerminalHelper.WriteLine("状态栏: 已禁用");
         } else if (args.StartsWith("format")) {
-            var formatValue = args["format".Length..].Trim();
-            if (string.IsNullOrEmpty(formatValue)) {
-                var currentFormat = configService is not null
-                    ? await configService.GetAsync("statusline.format", context.CancellationToken).ConfigureAwait(false)
-                    : null;
-                TerminalHelper.WriteLine($"当前状态栏格式: {currentFormat ?? "(默认)"}");
-                TerminalHelper.WriteLine("用法: /statusline format <template>");
-                TerminalHelper.WriteLine("  可用变量: {model}, {tokens}, {cost}, {mode}, {time}");
-            } else {
-                await ApplyFormatTemplateAsync(configService, formatValue, context.CancellationToken).ConfigureAwait(false);
-            }
+            await HandleFormatAsync(configService, args["format".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
         } else {
             var enabled = await GetSettingAsync(configService, "statusline.enabled", "true", context.CancellationToken).ConfigureAwait(false);
             var format = configService is not null
@@ -56,13 +46,30 @@ public sealed class StatuslineCommand : ChatCommandBase {
         return ChatCommandResult.Continue();
     }
 
-    /// <summary>
-    /// 应用状态栏格式模板并输出结果提示
-    /// </summary>
-    private static async Task ApplyFormatTemplateAsync(IConfigurationService? configService, string formatValue, CancellationToken ct) {
+    private static async Task HandleFormatAsync(IConfigurationService? configService, string formatValue, CancellationToken ct) {
+        if (string.IsNullOrEmpty(formatValue)) {
+            var currentFormat = configService is not null
+                ? await configService.GetAsync("statusline.format", ct).ConfigureAwait(false)
+                : null;
+            TerminalHelper.WriteLine($"当前状态栏格式: {currentFormat ?? "(默认)"}");
+            TerminalHelper.WriteLine("用法: /statusline format <template>");
+            TerminalHelper.WriteLine("  可用变量: {model}, {tokens}, {cost}, {mode}, {time}");
+            return;
+        }
+
+        if (await TrySaveAsync(configService, "statusline.format", formatValue, "格式", ct).ConfigureAwait(false))
+            TerminalHelper.WriteLine($"状态栏格式: {formatValue}");
+    }
+
+    /// <summary>写入并确认结果 — 保存失败必须告知，不能只看内存态就报已生效。</summary>
+    private static async Task<bool> TrySaveAsync(IConfigurationService? configService, string key, string value, string action, CancellationToken ct) {
+        var saved = true;
         if (configService is not null)
-            await configService.SetAsync("statusline.format", formatValue, ct).ConfigureAwait(false);
-        TerminalHelper.WriteLine($"状态栏格式: {formatValue}");
+            saved = await configService.SetAsync(key, value, ct).ConfigureAwait(false);
+        if (saved) return true;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}状态栏{action}保存失败{AnsiStyleEnumConstants.Reset}");
+        return false;
     }
 
     private static async Task<string> GetSettingAsync(IConfigurationService? configService, string key, string defaultValue, CancellationToken ct) {

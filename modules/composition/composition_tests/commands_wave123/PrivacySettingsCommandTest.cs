@@ -10,6 +10,8 @@ public sealed class PrivacySettingsCommandTest {
         string arguments,
         Mock<IConfigurationService>? configService = null) {
         var config = configService ?? new Mock<IConfigurationService>();
+        if (configService is null)
+            config.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var services = CommandTestHarness.CreateServices(
             configureDi: di => di.AddSingleton(config.Object));
         var context = CommandTestHarness.CreateContext(services, arguments: arguments);
@@ -57,7 +59,7 @@ public sealed class PrivacySettingsCommandTest {
         result.ShouldContinue.Should().BeTrue();
         config.Verify(c => c.SetAsync("privacy.telemetry", "on", It.IsAny<CancellationToken>()), Times.Once,
             "telemetry on 应写入配置服务");
-        output.Should().Contain("privacy.telemetry: 已启用");
+        output.Should().Contain("遥测: 已启用");
     }
 
     [Fact]
@@ -68,7 +70,7 @@ public sealed class PrivacySettingsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         config.Verify(c => c.SetAsync("privacy.analytics", "off", It.IsAny<CancellationToken>()), Times.Once);
-        output.Should().Contain("privacy.analytics: 已禁用");
+        output.Should().Contain("分析: 已禁用");
     }
 
     [Fact]
@@ -79,7 +81,19 @@ public sealed class PrivacySettingsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         config.Verify(c => c.SetAsync("privacy.crashReports", "on", It.IsAny<CancellationToken>()), Times.Once);
-        output.Should().Contain("privacy.crashReports: 已启用");
+        output.Should().Contain("崩溃报告: 已启用");
+    }
+
+    [Fact]
+    public async Task Execute_PersistFailure_DoesNotClaimEnabled() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync("privacy.telemetry", "on", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var (cmd, context, _) = Arrange("telemetry on", config);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("隐私设置保存失败: 遥测");
+        output.Should().NotContain("遥测: 已启用", "写盘失败不得回报已启用");
     }
 
     [Fact]

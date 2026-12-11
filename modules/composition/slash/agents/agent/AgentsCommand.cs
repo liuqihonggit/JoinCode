@@ -180,6 +180,15 @@ public sealed class AgentsCommand : ChatCommandBase {
         }
 
         var agent = await provider.GetAgentDefinitionAsync(JoinCode.Abstractions.Models.Agent.AgentRole.Executor, ExecutorVariantExtensions.FromValue(agentType), cancellationToken: context.CancellationToken).ConfigureAwait(false);
+
+        // 列表按 DisplayId 展示（coordinator / executor:code …），info 必须接受同一个名字 —
+        // 旧实现只按 Executor 变体解析，列表里点名的内置代理反而「未找到」
+        if (agent is null) {
+            var allTask = provider.GetAgentDefinitionsAsync(cancellationToken: context.CancellationToken);
+            var all = allTask is null ? null : await allTask.ConfigureAwait(false);
+            agent = all?.FirstOrDefault(a => string.Equals(a.DisplayId, agentType, StringComparison.OrdinalIgnoreCase));
+        }
+
         if (agent is null) {
             TerminalHelper.WriteLine(L.T(StringKey.HostAgentsNotFound, agentType));
             return;

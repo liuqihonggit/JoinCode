@@ -142,12 +142,6 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
         var cacheKey = CacheKey(key, source);
         var oldValue = _configurations.TryGetValue(cacheKey, out var existing) ? existing : null;
 
-        while (true) {
-            var current = _configurations;
-            var updated = current.SetItem(cacheKey, value);
-            if (Interlocked.CompareExchange(ref _configurations, updated, current) == current) break;
-        }
-
         // 按存储源分流持久化 — 对齐 TS: global → saveGlobalConfig, settings → updateSettingsForSource
         try {
             // 对齐 TS markInternalWrite — 写入前标记内部写，防止 FileSystemWatcher 回声
@@ -170,6 +164,27 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
             return false;
         }
 
+        // 落盘后回读核对：注册表外的键旧实现会「不写但回 true」，只信写入调用会让缓存装作已保存
+        try {
+            var persisted = source == SettingSource.GlobalConfig
+                ? await ConfigLoader.LoadSettingFromGlobalConfigAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false)
+                : await ConfigLoader.LoadSettingFromSettingsJsonAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false);
+            if (!string.Equals(persisted, value, StringComparison.OrdinalIgnoreCase)) {
+                _logger?.LogWarning("设置写入后回读不一致: {Key}（期望 {Value}，实际 {Persisted}）", key, value, persisted ?? "<null>");
+                return false;
+            }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "设置写入后回读失败: {Key}", key);
+            return false;
+        }
+
+        // 只有确认落盘后才进缓存 —— 否则 SetAsync 返回失败，GetAsync 却能在本进程读回“新值”
+        while (true) {
+            var current = _configurations;
+            var updated = current.SetItem(cacheKey, value);
+            if (Interlocked.CompareExchange(ref _configurations, updated, current) == current) break;
+        }
+
         // 触发变更通知（对齐 TS 版 appStateKey 热更新同步）
         OnSettingChanged(key, oldValue, value, source, appStateKey);
 
@@ -187,8 +202,12 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
     public async Task<bool> RemoveAsync(string key, SettingSource source, CancellationToken cancellationToken = default) {
         await EnsureMigratedAsync().ConfigureAwait(false);
 
+        // 条目是否存在必须以落盘为准：缓存只装本进程读过的键，直接查缓存会把未加载的键当成不存在
+        var existingValue = await GetAsync(key, source, cancellationToken).ConfigureAwait(false);
+        if (existingValue is null) return false;
+
         var cacheKey = CacheKey(key, source);
-        var oldValue = _configurations.TryGetValue(cacheKey, out var existing) ? existing : null;
+        var oldValue = _configurations.TryGetValue(cacheKey, out var existing) ? existing : existingValue;
 
         while (true) {
             var current = _configurations;
@@ -213,6 +232,8 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
             }
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "从 {Source} 删除设置失败: {Key}", source.ToValue(), key);
+            // 与 SetAsync 同一诚实口径：没写进磁盘就不能回报成功
+            return false;
         }
 
         // 触发变更通知

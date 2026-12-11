@@ -76,7 +76,7 @@ public sealed class ConfigCommand : ChatCommandBase {
             // 建议来自唯一清单 —— 与 config_get 的 UnknownSetting 诊断同一份算法
             var hint = string.Join(", ", ConfigKeyRegistry.Suggest(key));
             TerminalHelper.WriteLine(
-                $"{TerminalColors.Warning}注意: '{key}' 不在已知配置项里，仍会写入。" +
+                $"{TerminalColors.Warning}注意: '{key}' 不在已知配置项里，写入可能失败。" +
                 (hint.Length > 0 ? $" 你是不是想用: {hint}？" : " 已知项见 /config list。") +
                 $"{AnsiStyleEnumConstants.Reset}");
         }

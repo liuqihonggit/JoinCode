@@ -156,6 +156,7 @@ public sealed class WorktreeCommandTests {
     [InlineData("CREATE")]
     [InlineData("DELETE")]
     [InlineData("RM")]
+    [InlineData("REMOVE")]
     public async Task Execute_WithUppercaseSubcommand_Should_Be_CaseInsensitive(string subCommand) {
         var worktreeService = CreateMockWorktreeService();
         var cmd = new WorktreeCommand();

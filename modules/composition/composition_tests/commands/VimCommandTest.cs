@@ -27,6 +27,18 @@ public sealed class VimCommandTest {
     }
 
     [Fact]
+    public async Task Execute_UnknownArg_ShowsUsageWithoutToggling() {
+        var (cmd, engine, modeService, context) = Arrange(arguments: "bogus");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: bogus");
+        engine.Verify(e => e.Enable(), Times.Never, "未知参数不得静默切换");
+        engine.Verify(e => e.Disable(), Times.Never);
+        modeService.Verify(m => m.SetMode(It.IsAny<EditorMode>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Execute_On_EnablesVimEngineAndSetsMode() {
         var (cmd, engine, modeService, context) = Arrange(arguments: "on");
 

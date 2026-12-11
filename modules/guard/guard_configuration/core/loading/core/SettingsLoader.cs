@@ -280,7 +280,7 @@ public static class SettingsLoader {
         }
 
         if (!fs.FileExists(source)) {
-            throw new ConfigurationException($"Settings file not found for --settings: {source}");
+            throw new ConfigurationException($"未找到 --settings 指定的配置文件: {source}");
         }
 
         var result = await LoadSettingsFileAsync(fs, source, cancellationToken, logger).ConfigureAwait(false);

@@ -176,6 +176,20 @@ public sealed class ExportCommandTest {
     }
 
     [Fact]
+    public async Task Execute_UnknownOption_RejectedWithoutExporting() {
+        var clipboard = new Mock<IClipboardService>();
+        var (cmd, _, _, context) = Arrange(arguments: "--clipbord", chatService: CreateHistoryChat(), clipboard: clipboard);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知选项: --clipbord");
+        output.Should().Contain("/export [filename|--clipboard]");
+        output.Should().NotContain("已导出到: ", "拼错的选项不能静默落到默认文件导出");
+        clipboard.Verify(c => c.SetTextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ExportCommand();
         cmd.Name.Should().Be("export");

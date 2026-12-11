@@ -17,6 +17,8 @@ public sealed class StatuslineCommandTest {
             .ReturnsAsync(enabledValue);
         config.Setup(c => c.GetAsync("statusline.format", It.IsAny<CancellationToken>()))
             .ReturnsAsync(formatValue);
+        config.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         var services = CommandTestHarness.CreateServices(
             configureDi: di => {
@@ -24,6 +26,21 @@ public sealed class StatuslineCommandTest {
             });
         var context = CommandTestHarness.CreateContext(services, arguments: arguments);
         return (new StatuslineCommand(), config, context);
+    }
+
+    [Fact]
+    public async Task Execute_On_PersistFailure_DoesNotClaimEnabled() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync("statusline.enabled", "true", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var services = CommandTestHarness.CreateServices(
+            configureDi: di => di.AddSingleton(config.Object));
+        var context = CommandTestHarness.CreateContext(services, arguments: "on");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new StatuslineCommand().ExecuteAsync(context));
+
+        output.Should().Contain("状态栏启用保存失败");
+        output.Should().NotContain("状态栏: 已启用", "写盘失败不得回报已启用");
     }
 
     [Fact]

@@ -94,6 +94,20 @@ public sealed class BriefCommand : ToggleCommandBase {
     }
 
     /// <summary>
+    /// 无法识别的参数不再静默 toggle —— 只有无参数才切换，拼错参数给出用法。
+    /// </summary>
+    /// <param name="context">命令执行上下文。</param>
+    /// <param name="args">原始参数。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
+        if (string.IsNullOrWhiteSpace(args)) return OnToggleAsync(context);
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"用法: {Usage}");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// 输出简要消息模式当前启用状态及提示信息。
     /// </summary>
     /// <param name="context">命令执行上下文。</param>

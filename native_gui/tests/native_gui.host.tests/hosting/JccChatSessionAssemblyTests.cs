@@ -396,6 +396,10 @@ public class JccChatSessionAssemblyTests {
         services.AddSingleton<IConfigurationService, Core.Configuration.ConfigurationService>();
         var sp = services.BuildServiceProvider();
 
+        // model 存于 vendor.{current.profile}.model；没有当前 profile 就无法解析写入路径，
+        // 先建立 GUI 正常流程里必然存在的 profile，再验证模型落盘
+        await sp.GetRequiredService<IConfigurationService>().SetAsync("profile", "openai");
+
         var config = new WorkflowConfig {
             Provider = new ProviderConfig {
                 Vendor = "openai",

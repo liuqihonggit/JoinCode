@@ -239,7 +239,7 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
             new()
             {
                 Role = AgentRole.Coordinator,
-                WhenToUse = "General tasks with full toolset",
+                WhenToUse = "通用任务 — 拥有完整工具集",
                 Description = "协调代理 — 管理 Goal 生命周期与完整工具集",
                 AllowedTools = IsCoordinatorModeEnabledFromEnv()
                     ? [AgentToolNameEnumConstants.Agent, AgentToolNameEnumConstants.AgentSendMessage, TaskToolNameEnumConstants.TaskStop]
@@ -250,7 +250,7 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
             {
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Code,
-                WhenToUse = "Code reading, writing, editing and refactoring",
+                WhenToUse = "代码阅读、编写、编辑与重构",
                 Description = "代码代理 — 专注代码阅读、编写与编辑",
                 AllowedTools = [FileToolNameEnumConstants.FileRead, FileToolNameEnumConstants.FileWrite, FileToolNameEnumConstants.FileEdit, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, ShellToolNameEnumConstants.Bash, SearchToolNameEnumConstants.SearchCodebase],
                 DisallowedTools = subAgentDisallowedTools,
@@ -259,7 +259,7 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
             {
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Search,
-                WhenToUse = "Code search, navigation and exploration",
+                WhenToUse = "代码搜索、导航与探索",
                 Description = "搜索代理 — 专注代码搜索与导航",
                 AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
                 DisallowedTools = [FileToolNameEnumConstants.FileWrite, FileToolNameEnumConstants.FileEdit, ShellToolNameEnumConstants.Bash],
@@ -268,7 +268,7 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
             {
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Explore,
-                WhenToUse = "Quick codebase exploration agent for file pattern search, keyword search, and codebase Q&A. Supports thoroughness levels: quick/medium/very thorough",
+                WhenToUse = "快速代码库探索代理 — 文件模式搜索、关键词搜索与代码库问答；彻底程度支持: quick/medium/very thorough",
                 Description = "探索代理 — 严格只读，用于搜索与理解代码",
                 AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
                 DisallowedTools = readOnlyDisallowedTools,
@@ -280,7 +280,7 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
             {
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Plan,
-                WhenToUse = "Software architect agent that designs implementation plans, returns step-by-step plans, key files, and architectural trade-offs",
+                WhenToUse = "软件架构代理 — 设计实现方案，产出分步计划、关键文件与架构取舍",
                 Description = "计划代理 — 严格只读，用于设计实现方案",
                 AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
                 DisallowedTools = readOnlyDisallowedTools,
@@ -303,7 +303,7 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
             {
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.Verification,
-                WhenToUse = "Verify code correctness, quality and security",
+                WhenToUse = "验证代码正确性、质量与安全性",
                 Description = "验证代理 — 检查代码错误、安全漏洞与最佳实践偏差",
                 AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase, ShellToolNameEnumConstants.Bash],
                 DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite],
@@ -335,7 +335,7 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
             {
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.JoinCodeGuide,
-                WhenToUse = $"Guide users on how to use {BrandConstants.ProductName} features and best practices",
+                WhenToUse = $"指导用户使用 {BrandConstants.ProductName} 功能与最佳实践",
                 Description = $"{BrandConstants.ProductName} 指南代理 — 帮助用户了解与使用 {BrandConstants.ProductName}",
                 AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.SearchCodebase],
                 DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash],
@@ -365,7 +365,7 @@ public sealed class AgentRoleProfileRegistry : ServiceEntity, IAgentRoleRegistry
             {
                 Role = AgentRole.Executor,
                 Variant = ExecutorVariant.ContextCompression,
-                WhenToUse = "Intelligently compress and manage conversation context to optimize Token usage",
+                WhenToUse = "智能压缩与管理对话上下文，优化 Token 用量",
                 Description = "上下文压缩代理 — 压缩上下文并保留关键信息",
                 AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Glob, SearchToolNameEnumConstants.Grep],
                 DisallowedTools = [AgentToolNameEnumConstants.Agent, FileToolNameEnumConstants.FileEdit, FileToolNameEnumConstants.FileWrite, ShellToolNameEnumConstants.Bash],

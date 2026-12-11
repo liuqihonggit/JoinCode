@@ -34,13 +34,13 @@ public sealed class TransportFallbackConfig {
     /// </summary>
     /// <returns>从环境变量填充的配置实例</returns>
     public static TransportFallbackConfig FromEnvironment() {
-        var envDisable = JccEnvVar.TransportFallback.ToValue();
-        var envCircuitDisable = JccEnvVar.TransportCircuitBreaker.ToValue();
-        var envTimeout = JccEnvVar.TransportConnectTimeoutMs.ToValue();
-        var envChainTimeout = JccEnvVar.TransportChainTimeoutMs.ToValue();
-        var envHealthCheck = JccEnvVar.TransportHealthCheck.ToValue();
-        var envCbThreshold = JccEnvVar.TransportCbThreshold.ToValue();
-        var envCbCooldown = JccEnvVar.TransportCbCooldownMs.ToValue();
+        var envDisable = Environment.GetEnvironmentVariable(JccEnvVar.TransportFallback.ToValue());
+        var envCircuitDisable = Environment.GetEnvironmentVariable(JccEnvVar.TransportCircuitBreaker.ToValue());
+        var envTimeout = Environment.GetEnvironmentVariable(JccEnvVar.TransportConnectTimeoutMs.ToValue());
+        var envChainTimeout = Environment.GetEnvironmentVariable(JccEnvVar.TransportChainTimeoutMs.ToValue());
+        var envHealthCheck = Environment.GetEnvironmentVariable(JccEnvVar.TransportHealthCheck.ToValue());
+        var envCbThreshold = Environment.GetEnvironmentVariable(JccEnvVar.TransportCbThreshold.ToValue());
+        var envCbCooldown = Environment.GetEnvironmentVariable(JccEnvVar.TransportCbCooldownMs.ToValue());
 
         return new TransportFallbackConfig {
             Enabled = envDisable != "0",

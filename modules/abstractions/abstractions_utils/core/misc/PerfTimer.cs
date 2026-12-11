@@ -10,7 +10,7 @@
 /// </summary>
 public static class PerfTimer {
     private static readonly bool _enabled =
-        JccEnvVar.DebugTiming.ToValue() is "1" or "true";
+        System.Environment.GetEnvironmentVariable(JccEnvVar.DebugTiming.ToValue()) is "1" or "true";
 
     /// <summary>
     /// 计时作用域 — <c>using var s = PerfTimer.Scope("xxx");</c> 自动在 Dispose 时输出 <c>[TIMING] xxx: Nms</c>。

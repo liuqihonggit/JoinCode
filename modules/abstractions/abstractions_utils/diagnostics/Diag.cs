@@ -17,7 +17,7 @@ public static class Diag {
     /// 默认 stderr，debug 阶段可设为 stdout 或 both 避免管道缓冲问题
     /// </summary>
     private static readonly string _diagTarget =
-        (JccEnvVar.DiagTarget.ToValue() ?? TaskOutputType.Stderr.ToValue()).ToLowerInvariant();
+        (Environment.GetEnvironmentVariable(JccEnvVar.DiagTarget.ToValue()) ?? TaskOutputType.Stderr.ToValue()).ToLowerInvariant();
 
     /// <summary>
     /// 诊断行输出事件 — 每次 WriteLine/WriteLifecycle 输出时触发

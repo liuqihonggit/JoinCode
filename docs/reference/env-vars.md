@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **145** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **152** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 | 变量 | 读取点 |
 |---|---|
@@ -47,6 +47,8 @@
 | `JCC_CUSTOM_MODEL_OPTION_DESCRIPTION` | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
 | `JCC_CUSTOM_MODEL_OPTION_NAME` | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
 | `JCC_DEBUGLOG` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs`, `modules/abstractions/abstractions_utils/diagnostics/Diag.cs`, `modules/apps/cli/core/commands/core/Program.Diagnostics.cs` 等 6 处 |
+| `JCC_DEBUG_TIMING` | `modules/abstractions/abstractions_utils/core/misc/PerfTimer.cs` |
+| `JCC_DIAG_TARGET` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
 | `JCC_DISABLE_RETRY` | `modules/cognition/brain_other_tests/query/core/QueryEngineTests.cs`, `modules/cognition/brain_query/query2/token_budget/core/QueryEngine.ExecutionSettings.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
 | `JCC_DISABLE_STREAMING_FALLBACK` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
 | `JCC_DI_TRACE` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
@@ -140,8 +142,13 @@
 | `JCC_TELEMETRY_TRACING` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TOOL_EXE_DIR` | `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
 | `JCC_TOOL_SELFTEST` | `modules/composition/composition/dependency_injection/infrastructure/McpParts.cs` |
-| `JCC_TRANSPORT_CONNECT_TIMEOUT_MS` | `modules/mcp/mcp_tests/core/a_to_t/TransportFallbackConfigTests.cs` |
-| `JCC_TRANSPORT_FALLBACK` | `modules/mcp/mcp_tests/core/a_to_t/TransportFallbackConfigTests.cs` |
+| `JCC_TRANSPORT_CB_COOLDOWN_MS` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
+| `JCC_TRANSPORT_CB_THRESHOLD` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
+| `JCC_TRANSPORT_CHAIN_TIMEOUT_MS` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
+| `JCC_TRANSPORT_CIRCUIT_BREAKER` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
+| `JCC_TRANSPORT_CONNECT_TIMEOUT_MS` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs`, `modules/mcp/mcp_tests/core/a_to_t/TransportFallbackConfigTests.cs` |
+| `JCC_TRANSPORT_FALLBACK` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs`, `modules/mcp/mcp_tests/core/a_to_t/TransportFallbackConfigTests.cs` |
+| `JCC_TRANSPORT_HEALTH_CHECK` | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
 | `JCC_TRUSTED_DEVICE_TOKEN` | `modules/services/bridge_tests/bridge/core/bridge/BridgeDeviceTokenServiceTests.cs` |
 | `JCC_TUI_TAB_STATUS` | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_UPDATE_CHANNEL` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/cognition/hands/integration/core/UpgradeService.cs` |

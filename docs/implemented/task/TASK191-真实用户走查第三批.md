@@ -1,0 +1,62 @@
+# TASK191 真实用户走查第三批（CLI 契约与错误路径）
+
+- 状态：进行中（2026-12-11）
+- 起点基线：`353add092`；开始时 `git status --short --branch` 为 `## w2...origin/w2`，无未提交变更；备份 `.xxx/ux-20261211-baseline.bundle` 已 `git bundle verify`。
+- 依据：[ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)（可用性 → 统一结构 → 易用性/审美）、[ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md)、[ADR 0185](../adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md)、[ADR 0194](../adr/engineering_ci_test/0194-test-only-key-points-policy.md)。
+- 范围：CLI 首跑、参数解析边界、子命令输出契约（JSON/错误/退出码）、工具与经验库命令的错误文案；不把未实操的 TUI 视觉、GUI 与未触达工具标为通过。
+
+## 1. 本批硬规矩
+
+1. **只认真实入口**：每条结论必须有 `jcc.exe` 的命令、stdout/stderr 分离、退出码；单测通过不算验收。
+2. **无复现不修**：先在台账写「输入—预期—实际—证据」，同一根因合并成一个 commit；修不动的记「待观察」。
+3. **一次一个根因**：提交信息写清症状、根因、修法，不夹带无关重构。
+4. **三路径复验**：成功、失败、边界（空参/缺值/未知选项）各跑一次；未测路径单列，不冒充已验收。
+5. **排序只看用户损失**：P0 任务不可完成/假成功/数据或凭据风险 → P1 契约不一致（退出码、JSON、默认格式）→ P2 误导或多一步 → P3 文案审美。
+6. **安全与纪律**：不删文件（归档 `.xxx`）、不 `git pull`、不并行提交；每个 commit 前编译，推送前跑受影响测试组。
+
+## 2. 走查事实与问题台账
+
+| # | 真实输入 / 预期 | 修复前实际 | 级别 | 处置 |
+|---|-----------------|------------|------|------|
+| 1 | `jcc -p --await 5` 应报「-p 缺值」，不能把 `--await` 当提示词 | 提示词被赋成 `--await`，随后 `5` 被判「未识别的参数」，报错指向错误位置；`-r`/`--model` 同 | P1 | 生成器取值遇到已知选项即报缺值 |
+| 2 | `jcc -p ""` 应快速报空提示词 | 空提示词使 `IsNonInteractiveMode=false`，进入全屏交互并无限等待（曾把执行端卡掉线）；`--await` 下只能等到 1234 | P1 | 显式 `-p/--prompt` 空值在启动前报 `ARG_PROMPT_EMPTY` |
+| 3 | `jcc mcp_search --json`、`jcc mcp_search git --json --bad-flag` 应输出结构化错误 | stderr 纯文本「用法…」「error: 未知选项…」，stdout 为空；`slash_list --json --bad` 同 | P1 | 子命令用法/未知选项错误在 JSON 模式走统一错误包 |
+| 4 | `jcc -p hi --json-schema "{not json"` 应拒绝非法 Schema | 只打一条 `fail: [StructuredOutput] JSON Schema 验证失败` 日志，随后照常请求模型 | P1 | 非法 Schema 启动期终止并给可执行提示 |
+| 5 | `jcc -r 不存在 --json` 的下一步应是会话列表 | `hint: 请使用 /history 查看可用会话列表`；`/history` 是当前对话历史，不是可恢复会话列表 | P2 | 改为 `/session list` |
+| 6 | `jcc tool bogus`、`jcc tool help bogus`、`jcc experience` 的错误应只讲用户动作 | 文案泄漏「CliToolCommand 动作分发层拦截」「节点查找层拦截」「experience 参数层拦截」等内部层名，共 20+ 处 | P2 | 统一去掉内部层名，保留正确写法 |
+| 7 | `jcc -h options` 的 `--format` 说明应能预测实际输出 | 写「默认 text」，但 `mcp_search`/`mcp_schema`/`mcp_call` 默认输出 JSON（ADR 0069 决策 6） | P2 | 说明改为「子命令默认 json，对话默认 text」 |
+| 8 | `jcc schema --json --bad` 应拒绝未知选项 | 静默忽略 `--bad`，仍输出 5476 字节 schema，exit 0 | P2 | 与其他子命令一致：未知选项即报错 |
+| 9 | `jcc mcp_call echo` 的「是否想用」应只给真正相近的工具 | 建议 `edit`（与 `echo` 相差 3 个字符），误导用户 | P2 | 建议按编辑距离阈值 + 长度约束 |
+| 10 | `jcc tool find git` 的输出应可直接阅读 | 提示文字原样带 Markdown 反引号：`（\`-h\` 看该组完整参数）` | P3 | 去掉反引号 |
+| 11 | `jcc mcp_schema git_status --format text` 的示例应能直接复制执行 | 生成 `jcc mcp_call git_status --% "{"working_dir":"<string>"}"`，内层引号未转义，照抄即语法错误 | P3 | 生成合法 JSON 示例并说明占位符 |
+| 12 | `jcc -h bogus` 应让脚本识别帮助主题不存在 | 打印「未知主题: bogus」后 exit 0 | P2 | 未知主题返回参数错误退出码 |
+| 13 | `jcc mcp_search` 无参应给出搜索/列表两条下一步 | 只有一行 `用法: jcc mcp_search <query> [--json]` | P3 | 补示例与 `mcp_list` 指引 |
+
+## 3. 修复映射（随提交填写）
+
+| 问题 | 落点 | 决策 |
+|------|------|------|
+| 1 | `modules/generators/cli_option_generator/CliOptionGenerator.cs` | 取值前检查下一个 token 是否为已知选项；已知选项即报「需要一个值」，错误文案中文化 |
+| 2 | `modules/apps/cli/core/commands/core/Program.cs` | 显式 `-p/--prompt` 且值为空白 → `ARG_PROMPT_EMPTY`，结构化模式输出 JSON |
+| 3 | `FlatSubCommandRouter` + MCP/Slash/Tool 子命令 | 新增统一 `WriteUsageError(args, ...)`，按 JSON 模式输出统一错误包 |
+| 4 | `McpInitModule` / 启动参数校验 | 非法 Schema 抛配置错误，不再静默降级 |
+| 5 | 会话恢复错误提示 | 指到 `/session list` |
+| 6 | `CliToolCommand` / `ExperienceCommand` | 删除内部层名，保留用户可执行的下一步 |
+| 7 | `CliArg.cs` `--format` 描述 | 如实描述两种默认 |
+| 8 | `SchemaCommand` | 接入未知选项检测 |
+| 9 | 工具名建议 | 阈值收紧，避免远距离误报 |
+| 10 | `CliToolCommand` find 文案 | 去反引号 |
+| 11 | `McpCommand` 文本 schema 示例 | 合法 PowerShell 引号 |
+| 12 | 帮助入口 | 未知主题 exit 3 |
+| 13 | `McpSearchCommand` 用法 | 补示例与 `mcp_list` |
+
+## 4. 四列验收表（真机结果，随修复填写）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机验收记录） |
+|----------|--------|--------|------------------------|
+| 待填 | 待填 | 待填 | 待填 |
+
+## 5. 未验证路径与残余风险
+
+- 真实交互式 TUI 全屏渲染、GUI 未在本批实操；相关结论不外推。
+- 需要真实模型的完整对话回合未在本批作为验收条件（本机凭据/上游状态不可控）。

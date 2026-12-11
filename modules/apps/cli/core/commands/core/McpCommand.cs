@@ -537,6 +537,7 @@ public sealed class McpCliCommand {
                 var shellHint = LlmJsonHelper.BuildShellQuoteHint(json);
                 if (shellHint is not null)
                     TerminalHelper.WriteError(shellHint);
+                TerminalHelper.WriteError("正确写法: jcc mcp_call <工具> \"{\\\"参数\\\":\\\"值\\\"}\" 或 --args-file <合法 JSON 文件>");
             }
             return null;
         }

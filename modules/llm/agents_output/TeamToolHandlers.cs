@@ -10,6 +10,8 @@ public class TeamToolHandlers {
     private readonly ITeamManager _teamManager;
     private readonly ITelemetryService? _telemetryService;
     private readonly IFileSystem? _fileSystem;
+    private readonly MeetingTurnRunner? _meetingTurnRunner;
+    private readonly Func<string, bool>? _isProtocolEnabled;
 
     /// <summary>
     /// 构造团队工具处理器
@@ -17,10 +19,33 @@ public class TeamToolHandlers {
     /// <param name="teamManager">团队管理器</param>
     /// <param name="telemetryService">遥测服务（可选）</param>
     /// <param name="fileSystem">文件系统抽象（会议配置读取用；未注入时 meeting_apply 明确报错）</param>
-    public TeamToolHandlers(ITeamManager teamManager, ITelemetryService? telemetryService = null, IFileSystem? fileSystem = null) {
+    /// <param name="queryServiceFactory">查询服务工厂（team_run_turn 真实发请求用；未注入时该工具明确报错）</param>
+    /// <param name="providerDeclaration">LLM 供应商启用声明（profile 的 llm-providers 契约）；未注入时不做「已启用」校验</param>
+    public TeamToolHandlers(
+        ITeamManager teamManager,
+        ITelemetryService? telemetryService = null,
+        IFileSystem? fileSystem = null,
+        IQueryServiceFactory? queryServiceFactory = null,
+        LlmProviderDeclaration? providerDeclaration = null) {
         _teamManager = teamManager ?? throw new ArgumentNullException(nameof(teamManager));
         _telemetryService = telemetryService;
         _fileSystem = fileSystem;
+        _isProtocolEnabled = BuildProtocolGate(providerDeclaration);
+        // 回合执行器随处理器常驻：同团队在途占位（CAS 令牌）要跨调用生效，不能每次新建。
+        _meetingTurnRunner = queryServiceFactory is null
+            ? null
+            : new MeetingTurnRunner(teamManager, queryServiceFactory, isProtocolEnabled: _isProtocolEnabled);
+    }
+
+    /// <summary>
+    /// 把「已启用声明」投影成字符串判定委托；未知协议返回 true（由执行器单独报「不是已知协议」，避免两处给不同结论）。
+    /// </summary>
+    private static Func<string, bool>? BuildProtocolGate(LlmProviderDeclaration? declaration) {
+        if (declaration is null) return null;
+        return protocol => {
+            var kind = ProtocolKindExtensions.FromValue(protocol);
+            return kind is null || declaration.IsEnabled(kind.Value);
+        };
     }
 
     /// <summary>
@@ -511,8 +536,8 @@ public class TeamToolHandlers {
 
         var loader = new MeetingConfigLoader(fileSystem);
         var load = string.IsNullOrWhiteSpace(config_path)
-            ? await loader.LoadFromEnvironmentAsync(cancellationToken: cancellationToken).ConfigureAwait(false)
-            : await loader.LoadAsync(config_path, cancellationToken: cancellationToken).ConfigureAwait(false);
+            ? await loader.LoadFromEnvironmentAsync(_isProtocolEnabled, cancellationToken).ConfigureAwait(false)
+            : await loader.LoadAsync(config_path, _isProtocolEnabled, cancellationToken).ConfigureAwait(false);
 
         if (!load.Success || load.Config is not { } config) {
             var message = load.Validation.IsValid
@@ -601,6 +626,69 @@ public class TeamToolHandlers {
         }
         lines.Add("密钥只存环境变量名，未落明文。");
         return ToolResultBuilder.Success().WithText(string.Join("\n", lines)).Build();
+    }
+
+    /// <summary>
+    /// 执行一次会议回合 — 点名 → 用该成员自己的模型真实发请求 → 按实际 token 结算 → 发言落库。
+    /// <para>这是 ModelRef 真正驱动 LLM 请求的入口（DSG061 A2/A3 的真实链路）。</para>
+    /// </summary>
+    [McpTool(TeamToolNameEnumConstants.TeamRunTurn, "Run one meeting turn: pick speaker, call that member's own model, settle cost by real tokens, post the speech", "team")]
+    public async Task<ToolResult> TeamRunTurnAsync(
+        [McpToolParameter("Team ID")] string team_id,
+        CancellationToken cancellationToken = default) {
+        if (string.IsNullOrWhiteSpace(team_id)) {
+            var diag = BuildValidationDiagnostic("team_run_turn", "team_id 不能为空");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        if (_meetingTurnRunner is null) {
+            var diag = BuildOperationFailedDiagnostic("team_run_turn",
+                "查询服务工厂未注入，无法真实调用成员模型（装配层需注册 IQueryServiceFactory）。" +
+                "处置: 确认 Llm 服务已注册到容器；此工具会真实发起外部模型请求并计费。");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+
+        var result = await _meetingTurnRunner.RunTurnAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var text = FormatMeetingTurn(result);
+        if (!result.Success) {
+            var diag = BuildOperationFailedDiagnostic("team_run_turn", result.Error ?? "回合失败");
+            return ToolResultBuilder.Error().WithText(string.Concat(text, "\n\n", diag.FormattedMessage))
+                .WithDiagnostic(diag).Build();
+        }
+        return ToolResultBuilder.Success().WithText(text).Build();
+    }
+
+    /// <summary>把回合结果格式化成可读回执（含模型/端点、token、花费、余额）。</summary>
+    private static string FormatMeetingTurn(MeetingTurnResult result) {
+        var sb = new System.Text.StringBuilder();
+        var choiceLabel = result.Choice switch {
+            SpeechChoice.Speak => "发言",
+            SpeechChoice.Yield => "让贤",
+            _ => "沉默",
+        };
+        sb.AppendLine($"=== 会议回合 · {result.Status} ===");
+        if (result.SpeakerId is not null) sb.AppendLine($"被点名者: {result.SpeakerId}");
+        if (result.ModelLabel is not null) sb.AppendLine($"使用模型: {result.ModelLabel}");
+        var requestHappened = result.Status is "spoke" or "silent" or "yield";
+        // 只在真的拿到模型回复时才谈「选择」；掉线/无人可点/请求失败都没有选择可言。
+        if (requestHappened) sb.AppendLine($"选择: {choiceLabel}");
+        if (requestHappened) {
+            sb.AppendLine($"token: 输入 {result.PromptTokens} / 输出 {result.CompletionTokens}");
+            sb.AppendLine($"本次花费: {result.ActualCostUsd:F4} USD");
+        }
+        if (result.SpentUsd > 0m || result.RemainingUsd > 0m) {
+            sb.AppendLine($"会议账单: 已花 {result.SpentUsd:F4} / 剩余 {result.RemainingUsd:F4} USD");
+        }
+        if (result.Note is not null) sb.AppendLine($"解析: {result.Note}");
+        if (result.MemberWentOffline) sb.AppendLine($"⚠ 成员已掉线: {result.OfflineReason}");
+        if (result.Content is not null) {
+            sb.AppendLine(result.Choice == SpeechChoice.Yield ? "转交理由:" : "发言内容:");
+            sb.AppendLine(result.Content);
+        }
+        if (result.Turn is not null) {
+            sb.AppendLine($"轮次: 第 {result.Turn.Round} 轮 · 水位 {result.Turn.Waterline}/{result.Turn.WaterlineThreshold}" +
+                          (result.Turn.RoundCompleted ? " · 本轮已遍历完成" : string.Empty));
+        }
+        return sb.ToString();
     }
 
     private static bool TryParseSpeakingMode(string? raw, out SpeakingMode mode) {

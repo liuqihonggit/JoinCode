@@ -115,6 +115,9 @@ public sealed class MeetingBudgetData {
     /// <summary>成员掉线记录（memberId → 原因快照）— DSG061 / ADR 0204。</summary>
     public Dictionary<string, MemberOfflineRecordData> Offline { get; set; } = [];
 
+    /// <summary>成员连续错误次数（memberId → 次数）— 真实发言链路累计失败用。</summary>
+    public Dictionary<string, int> MemberErrors { get; set; } = [];
+
     /// <summary>从不可变账本创建 DTO。</summary>
     public static MeetingBudgetData FromState(MeetingBudget budget) => new() {
         TotalUsd = budget.TotalUsd,
@@ -122,6 +125,7 @@ public sealed class MeetingBudgetData {
         Reserved = budget.Reserved.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
         MemberSpent = budget.MemberSpent.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
         Offline = budget.Offline.ToDictionary(kvp => kvp.Key, kvp => MemberOfflineRecordData.FromRecord(kvp.Value)),
+        MemberErrors = budget.MemberErrors.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
     };
 
     /// <summary>还原为不可变账本状态。</summary>
@@ -131,6 +135,7 @@ public sealed class MeetingBudgetData {
         Reserved = Reserved.ToImmutableDictionary(),
         MemberSpent = MemberSpent.ToImmutableDictionary(),
         Offline = Offline.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.ToRecord()).ToImmutableDictionary(),
+        MemberErrors = MemberErrors.ToImmutableDictionary(),
     };
 }
 

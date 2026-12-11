@@ -36,6 +36,18 @@
     <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Agents.Configuration" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
+  <!-- 会议回合执行器（DSG061 编排层零件）在 Agents.Team；单向引用，Agents.Team 不反向引用本程序集。 -->
+  <ItemGroup>
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/llm/agents_team/Agents.Team.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Agents.Team" Version="$(JccComponentPackageVersion)" />
+  </ItemGroup>
+
+  <!-- LlmProviderDeclaration：meeting.json 的 provider 要校验「是否命中已启用节点」（DSG061 P4.2 缺口）。 -->
+  <ItemGroup>
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/llm/core/Llm.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Llm" Version="$(JccComponentPackageVersion)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging" Version="$(MicrosoftExtensionsVersion)" />
   </ItemGroup>

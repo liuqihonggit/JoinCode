@@ -75,4 +75,12 @@ public enum TeamToolName {
     [EnumValue("meeting_apply")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     MeetingApply,
+
+    /// <summary>
+    /// 执行一次会议回合：点名 + 用该成员自己的模型真实发请求 + 按 token 结算。
+    /// <para>会真实花钱（外部模型调用），故 AutoAllowed=false，须用户确认。</para>
+    /// </summary>
+    [EnumValue("team_run_turn")]
+    [SecurityClass("safe-write", AutoAllowed = false, PlanAllowed = false, AskAllowed = true)]
+    TeamRunTurn,
 }

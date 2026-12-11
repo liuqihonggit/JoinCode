@@ -10,6 +10,8 @@ global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Hooks;
 global using JoinCode.Abstractions.Hooks.Session;
 global using JoinCode.Abstractions.Interfaces;
+global using JoinCode.Abstractions.LLM;
+global using JoinCode.Abstractions.LLM.Chat;
 global using JoinCode.Abstractions.Models;
 global using JoinCode.Abstractions.Models.Agent;
 global using JoinCode.Abstractions.State;

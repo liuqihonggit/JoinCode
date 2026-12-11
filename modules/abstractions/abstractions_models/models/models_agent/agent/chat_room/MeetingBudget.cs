@@ -40,6 +40,12 @@ public sealed record MeetingBudget {
     /// <summary>成员在场状态（memberId → 掉线记录）；缺席表示在场 — DSG061 / ADR 0204。</summary>
     public ImmutableDictionary<string, MemberOfflineRecord> Offline { get; init; } = ImmutableDictionary<string, MemberOfflineRecord>.Empty;
 
+    /// <summary>
+    /// 成员连续错误次数（memberId → 次数）— 真实发言链路用于累计失败，
+    /// 达 <see cref="PresencePolicy.DefaultErrorThreshold"/> 即掉线；成功发言后清零。
+    /// </summary>
+    public ImmutableDictionary<string, int> MemberErrors { get; init; } = ImmutableDictionary<string, int>.Empty;
+
     /// <summary>当前预占总额（USD）。</summary>
     public decimal ReservedTotal => Reserved.Values.Sum();
 
@@ -51,6 +57,12 @@ public sealed record MeetingBudget {
 
     /// <summary>取成员在途预占；未记录按 0。</summary>
     public decimal ReservedOf(string memberId) => Reserved.TryGetValue(memberId, out var value) ? value : 0m;
+
+    /// <summary>取成员连续错误次数；未记录按 0。</summary>
+    public int ErrorsOf(string memberId) => MemberErrors.TryGetValue(memberId, out var value) ? value : 0;
+
+    /// <summary>取成员掉线记录；在线返回 null。</summary>
+    public MemberOfflineRecord? OfflineOf(string memberId) => Offline.TryGetValue(memberId, out var value) ? value : null;
 }
 
 /// <summary>成员掉线记录 — 状态 + 原因 + 发生时间，随账本持久化（DSG061 / ADR 0204）。</summary>
@@ -209,4 +221,55 @@ public static class BudgetLedger {
     /// <returns>释放预占后的新账本。</returns>
     public static MeetingBudget Cancel(MeetingBudget budget, string memberId) =>
         budget with { Reserved = budget.Reserved.Remove(memberId) };
+
+    /// <summary>
+    /// 累计一次连续错误（真实请求失败时调用），返回计数已被累加的账本。
+    /// <para>成功发言后必须调用 <see cref="ResetErrors"/> 清零，否则偶发错误会被误判为「连续」。</para>
+    /// </summary>
+    /// <param name="budget">当前账本。</param>
+    /// <param name="memberId">成员 ID。</param>
+    /// <returns>计数 +1 后的账本。</returns>
+    public static MeetingBudget RegisterError(MeetingBudget budget, string memberId) =>
+        budget with { MemberErrors = budget.MemberErrors.SetItem(memberId, budget.ErrorsOf(memberId) + 1) };
+
+    /// <summary>清零成员连续错误计数（发言成功后调用）。</summary>
+    /// <param name="budget">当前账本。</param>
+    /// <param name="memberId">成员 ID。</param>
+    /// <returns>计数清零后的账本；无记录时原样返回。</returns>
+    public static MeetingBudget ResetErrors(MeetingBudget budget, string memberId) =>
+        budget.MemberErrors.ContainsKey(memberId)
+            ? budget with { MemberErrors = budget.MemberErrors.Remove(memberId) }
+            : budget;
+
+    /// <summary>
+    /// 把掉线判定落到账本：释放该成员预占 + 写掉线记录。
+    /// <para>纯逻辑，不改成员 IsActive；调用方需把 memberId 作为 offlineMemberIds 传给
+    /// <c>UpdateBudgetAsync</c>，通讯层据此置 IsActive=false（分层红线：账本不碰成员状态）。</para>
+    /// </summary>
+    /// <param name="budget">当前账本。</param>
+    /// <param name="memberId">成员 ID。</param>
+    /// <param name="status">掉线原因状态。</param>
+    /// <param name="reason">面向提示的说明。</param>
+    /// <param name="atUtc">发生时间（UTC）。</param>
+    /// <returns>落好掉线记录的账本。</returns>
+    public static MeetingBudget MarkOffline(
+        MeetingBudget budget,
+        string memberId,
+        PresenceStatus status,
+        string reason,
+        DateTime atUtc) {
+        var record = new MemberOfflineRecord { Status = status, Reason = reason, AtUtc = atUtc };
+        return Cancel(budget with { Offline = budget.Offline.SetItem(memberId, record) }, memberId);
+    }
+
+    /// <summary>恢复成员在线：移除掉线记录并清零连续错误（主持人恢复 / 充值后恢复）。</summary>
+    /// <param name="budget">当前账本。</param>
+    /// <param name="memberId">成员 ID。</param>
+    /// <returns>恢复后的账本。</returns>
+    public static MeetingBudget MarkOnline(MeetingBudget budget, string memberId) =>
+        ResetErrors(
+            budget.Offline.ContainsKey(memberId)
+                ? budget with { Offline = budget.Offline.Remove(memberId) }
+                : budget,
+            memberId);
 }

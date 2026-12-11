@@ -8,6 +8,7 @@ global using Core.Agents.Coordinator;
 global using Core.Agents.Coordinator.Liveness;
 global using Core.Agents.DualModel;
 global using Core.Agents.Interfaces;
+global using Core.Agents.Meeting;
 global using Core.Agents.ToolHandlers;
 global using Core.Agents.Worktree;
 global using Core.Configuration;

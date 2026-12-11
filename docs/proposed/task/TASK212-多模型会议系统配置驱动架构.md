@@ -1,6 +1,6 @@
 # TASK212 — 多模型会议系统配置驱动架构实现清单
 
-> 状态：in_progress（P0 方案 + P1 成员模型字段/连接画像已实现验收）
+> 状态：done（P0 方案 / P1 成员模型字段 / P2 双层账本 / P3 掉线提示 / P4 配置驱动 / P5 真实调用链路 全部落地并真机验收；A7 YAML 零件登记实测后判定不做，理由见 P4.2）
 > 日期：2026-12-12
 > 方案：[DSG061](../design/DSG061-多模型会议系统配置驱动架构.md) · 决策：[ADR 0204](../adr/architecture/0204-meeting-orchestration-separation.md)
 > 节奏：**每个零件 → 纯逻辑单测 → 编译 → 真机验收 → commit**；PR 按用户决定暂缓，代码留本地 w4 分支。
@@ -36,24 +36,35 @@
 
 ### P4 装配与傻瓜化配置
 - [x] P4.1 `MeetingConfig` DTO + `MeetingConfigValidator`（零 IO 纯静态）+ `MeetingConfigLoader`（IO 经注入的 `IFileSystem`，禁止 `File.*`）+ 源生成 JsonContext；单测 12/12
-- [ ] P4.2 YAML profile 追加 `meeting-runtime` consumer + 零件 id 登记 —— **未做（阻塞）**：`connection-profile` / `budget-ledger` / `presence-policy` 目前是普通静态类，不是 `[NodeFactory]` 登记的零件；直接写进 profile 会命中 `NodeProfileLoader` 的节点校验而启动失败。需先把三个零件做成可登记节点，属装配层改造，另开任务。
+- [x] P4.2 ~~YAML profile 追加 `meeting-runtime` consumer~~ → **改为「实测后决定不做」**：实测证明**不会启动失败**（`JCC_PROFILE_DIR` 指向含该 consumer 的 profile，`team_list` 正常返回），真实后果是 `--dump-nodes --verify` 报 `declaredWithoutFactory`（5 条死声明、`isConsistent:false`）。不做理由：5 个零件是零 IO 纯静态函数、各自只有一种实现，声明成可替换节点是假选择，且要在没有第二种实现前先抽象 5 个接口（违背 ADR 0194「零件只覆盖真有替换价值处」）。**原标注「写进 profile 会启动失败」是推测，已证伪。**
 - [x] P4.3 `JCC_MEETING_CONFIG` 环境变量（`JccEnvVar.MeetingConfig` + `SubCommandInfo`）+ 加载诊断 `[MEETING-CONFIG]`；未设置时明确报错而非静默走默认
 - [x] P4.4 编译（测试项目链路 0 警告 0 错误、CLI 0 警告 0 错误）→ 真机验收 5 条路径全过 → commit
 
-> P4 范围收缩的诚实说明：`meeting_apply` 已让「一份 JSON → 会议」真机可跑；但 `provider` 是否命中已启用节点这一项**尚未接入校验**（`MeetingConfigLoader` 的 `isProviderKnown` 形参传 `null`，即只做语法校验）。原因：供应商目录 `ProviderCatalog` 是实例对象、工具层未持有；接入需装配层注入。这是已知缺口，不是已完成项。
+### P5 真实调用链路（A2/A3 闭合 —— 原「最要紧的缺口」）
+- [x] P5.1 `MeetingTurnPrompt` 零件：上下文+水位+预算+三选项 → 提示词（纯函数，超长发言截断）
+- [x] P5.2 `SpeechReplyParser` 零件：`SPEAK:/PASS/YIELD:` → `SpeechChoice`+正文；不守格式降级整段发言；空内容降级沉默
+- [x] P5.3 `MeetingTurnRunner`（编排层）：点名→连接画像→双层准入→预占→真实请求→按实际 token 冲正→发言落库；异常回滚预占并累计连续错误
+- [x] P5.4 `MemberErrors` 连续错误计数进账本 + DTO + JsonContext（跨进程生效）
+- [x] P5.5 `IQueryServiceFactory` 注册进容器（`AddKernelWithPlugins` / `AddLlmServices` 两处，CLI 走前者）
+- [x] P5.6 `team_run_turn` 工具（`SecurityClass` AutoAllowed=false，会真实花钱须确认）+ 工具名常量
+- [x] P5.7 单测 22/22（解析 13 + 用量/账本 9）
+- [x] P5.8 真机 6 类路径：发言计费 / 沉默 / 让贤 / 不守格式降级 / 端点不通连续 3 次掉线 / 成员额度不足立即掉线
+
+> P4 范围收缩的诚实说明（已闭合）：`provider` 是否命中已启用节点这一项**已接入**——`TeamToolHandlers` 注入 `LlmProviderDeclaration`，投影为 `isProtocolEnabled` 委托，同时喂给 `MeetingConfigLoader`（配置期）与 `MeetingTurnRunner`（运行期）；未注入时不做该项校验并如实标注。
 
 ## 四列验收表
 
 | 功能点 | 基建实现 | 消费点 | 已实现 | 已验收（真机） |
 |--------|----------|--------|--------|----------------|
-| A1 成员模型字段 + 每成员不同模型 | `ModelRef` DTO | connection-profile | ✅ | ✅ 单测 8/8（每成员不同 modelId/endpoint）+ 真机 49 旧团队兼容 |
-| A2 成员级 endpoint（反向代理/不同端口） | `ProviderConfig.Endpoint` 复用 | IQueryServiceFactory.Create | ✅ | ✅ 单测含端口 URL 原样保留；真机发请求链路待 P4 装配 |
-| A3 双层额度账本（默认 200 USD） | `BudgetLedger` 纯逻辑 + `MeetingBudgetData` | 发言前/后（P4 接工具） | ✅ | ✅ 单测 10/10 + 真机 49 房间账本落盘 totalUsd=200 / 独立进程读回 |
-| A4 额度不足掉线 | `PresencePolicy` + `MemberOfflineRecord` | team_mark_offline → IsActive=false → 轮盘跳过 | ✅ | ✅ 单测 6/6 + 真机标记 bob 掉线后连续 4 轮只点 carol/alice（跳过 bob） |
-| A5 开会提示预算/成员状态 | `MeetingBrief.Build` | team_get_budget | ✅ | ✅ 真机简报显示总池 200 + 3 成员额度状态 + bob 离线原因（独立进程读回） |
-| A6 傻瓜化 JSON 配置 | `MeetingConfig` + `MeetingConfigValidator` + `MeetingConfigLoader` | meeting_apply 工具 | ✅ | ✅ 单测 12/12 + 真机：合规配置一键装配（团队/模式/预算/成员画像全落盘）；违规配置 fail-closed 逐字段四要素 |
-| A7 YML 零件组装可替换 | YAML profile + PartKind | NodeProfileLoader | ☐ | ☐ 阻塞：零件尚未登记为 `[NodeFactory]` 节点，写进 profile 会启动失败（见 P4.2 说明） |
+| A1 成员模型字段 + 每成员不同模型 | `ModelRef` DTO | connection-profile | ✅ | ✅ 单测 8/8 + 真机两成员各自模型名进请求体 |
+| A2 成员级 endpoint（反向代理/不同端口） | `ProviderConfig.Endpoint` 复用 | IQueryServiceFactory.Create | ✅ | ✅ 真机 alice→`:8001`、bob→`:8002`，mock 侧逐条落盘（含 model 名） |
+| A3 双层额度账本（默认 200 USD）+ 真实 token 结算 | `BudgetLedger` 纯逻辑 + `MeetingBudgetData` | `team_run_turn` 前后 | ✅ | ✅ 真机按 165/15 真实 token 结算 0.0021 USD，预占释放，跨进程读回 |
+| A4 额度不足掉线 | `PresencePolicy` + `MemberErrors` | team_mark_offline / 回合执行器 → IsActive=false → 轮盘跳过 | ✅ | ✅ 真机：成员额度不足立即掉线；连续 3 次请求失败掉线；掉线后 `no_speaker` |
+| A5 开会提示预算/成员状态 | `MeetingBrief.Build` | team_get_budget + 提示词预算段 | ✅ | ✅ 真机简报 + 真机 prompt 含预算行 |
+| A6 傻瓜化 JSON 配置 | `MeetingConfig` + `MeetingConfigValidator` + `MeetingConfigLoader` | meeting_apply 工具 | ✅ | ✅ 单测 12/12 + 真机一键装配 + provider 已启用校验已接 |
+| A7 YML 零件组装可替换 | YAML profile + PartKind | NodeProfileLoader | ☐ 不做 | ☐ 实测不启动失败但 `isConsistent:false`；决定不造假选择（见 P4.2） |
 | A8 公平轮盘（复用） | RoundRobinScheduler | meeting-runtime | ✅ | ✅ DSG060 真机 9 路径 |
+| A9 真实回合（点名→成员模型→结算→发言） | `MeetingTurnRunner` + Prompt + Parser | team_run_turn | ✅ | ✅ 真机 6 类路径全过 |
 
 ## 真机验收命令记录（施工逐条回填真实输出）
 
@@ -78,6 +89,30 @@
 | `JCC_MEETING_CONFIG=… mcp_call meeting_apply '{}'` | `团队: team_0053_…` `模式: 轮盘辩论` | 成功-路径只给环境变量即可装配 |
 | `mcp_call meeting_apply '{}'`（未设环境变量、未传路径） | `未设置 JCC_MEETING_CONFIG（环境变量名: JCC_MEETING_CONFIG）。处置: 设置…或改用路径参数` | 失败-缺配置明确报错，不静默走默认 |
 
+### P5 真实链路真机验收（本地 mock OpenAI 端点，端口 8001/8002/8003/8004/8006）
+
+> 验收环境：自建 `mock_llm.py` 按端口模拟不同模型，回包带 `usage`，请求逐条落盘（端口/模型/Authorization/prompt 字符数），用于坐实「每成员真的打到自己那个端点」。
+
+| `meeting_apply`（alice→:8001 quota 2, bob→:8002） | `团队: team_0057_…` 总池 5.00 USD，两成员端点各自保留 | 成功-装配 |
+| `team_run_turn`（bob） | `被点名者 bob / glm-5 @ :8002 / 沉默（命中 PASS）/ token 183-1 / 0.0019 USD` | 成功-真实请求+沉默+计费 |
+| `team_run_turn`（alice） | `deepseek-chat @ :8001 / 发言（命中 SPEAK）/ token 165-15 / 0.0021 USD / 余额 4.9979` | 成功-真实请求+发言+计费 |
+| mock 落盘 `/d/tmp/mock-llm-8001.log`、`8002.log` | `{"port":8001,"model":"deepseek-chat","prompt_chars":495}` / `{"port":8002,"model":"glm-5","prompt_chars":491}` | 成功-**每成员不同端点与模型真生效**（不是全局单例） |
+| 读 `state.json` 账本 | `{"totalUsd":5,"spentUsd":0.0021,"reserved":{},"memberSpent":{"bob":0,"alice":0.0021},"offline":{},"memberErrors":{}}` | 成功-按真实 token 结算、预占已释放、错误已清零、跨进程读回 |
+| YIELD 端点（:8003） | `选择 让贤 / 命中 YIELD / 转交理由已提取 / 0.0020 USD` | 成功-三选项之让贤 |
+| 不守格式端点（:8004） | `选择 发言 / 未命中约定前缀，整段按发言处理（不丢内容）` | 边界-模型不守格式 |
+| 端点不通（:8006）×3 | 第 1、2 次 `failed`（HttpRequestException 目标计算机积极拒绝）；第 3 次 `offline`：连续 3 次错误（阈值 3） | 失败→掉线-错误计数跨进程累计 |
+| 成员额度 0.001 × 总池 3.00 | `offline`：本次需 0.0263 USD，剩余 0.0010 USD，附「提高 quota_usd 或设 null」处置 | 失败-成员层额度不足立即掉线 |
+| 掉线后再 `team_run_turn` | `no_speaker`：没有可点名的在线成员 | 边界-轮盘正确跳过离线成员 |
+
+### P5.9 已知边界（实测，未修，不掩盖）
+
+| 两个进程同时对 team_0061 调 `team_run_turn`（端点延迟 4s） | A: spoke 0.0020 / B: spoke 0.0020，账本只显示已花 0.0020（实际 0.0040） | 边界-**跨进程并发会双双点名且丢记账**；CAS 占位仅同进程有效；根治需会议级跨进程租约 + 账本 RMW 收进 Actor，另开任务 |
+
+### P4.2 实测记录（纠正原结论）
+
+| `JCC_PROFILE_DIR=<含 meeting-runtime 的外部 profile> jcc mcp_call team_list` | 正常返回 60 个团队，**未启动失败** | 证伪「写进 profile 会启动失败」 |
+| `jcc --dump-nodes --json` | `verification.declaredWithoutFactory` 列出 5 条 `meeting-runtime:*`，`isConsistent:false` | 真实后果是一致性门禁红（死声明），非启动崩 |
+
 ### P1 编译/单测记录
 - `dotnet build Abstractions.Models.csproj`：0 警告 0 错误
 - `Build-AllDomains.ps1 -Changed -IncludeUntracked`：全仓 239 项目通过（契约面命中 TeamModels.cs 自动升级全仓）
@@ -88,3 +123,5 @@
 <!-- 🤖 Auto Decision: P2 账本采用「预占+冲正」两阶段（Reserve 锁估值 / Settle 按实际 token 记账），准入是硬门槛但已在飞的发言不追回超估值；原因: 会议预算是硬上限，纯事后结算会让"额度不足掉线"滞后失效，而强行截断已生成的回复不合理；替代方案: 仅事后结算允许透支（否决，破坏硬上限语义）/ 预占即扣死不冲正（否决，实际 token 常低于乐观估值会误扣）；验证: 10/10 单测含双层顺序/预占挤占/冲正按实际/成员隔离，真机 49 房间账本落盘 totalUsd=200 且独立进程读回无回归。 -->
 <!-- 🤖 Auto Decision: P3 掉线不塞进 TeamManager 的 AdvanceRound 判额度（通讯层不感知额度，DSG061 分层红线），改为 PresencePolicy 纯零件产出判定、team_mark_offline 工具落到账本 Offline 记录 + IsActive=false，轮盘跳过复用 GetOrderedActiveMembers 既有 IsActive 过滤；原因: 保通讯层纯净且零改调度器；替代方案: TeamManager 内判额度直接跳过（否决，领域层耦合编排逻辑且难单测）；发现并修复: 源生成器只接受 string 工具参数，budget_check 的 decimal 参数改 string+TryParse；验证: 单测 6/6，真机标记 bob 掉线后连续 4 轮跳过 bob，独立进程简报读到离线原因。 -->
 <!-- 🤖 Auto Decision: P4 配置读取改「注入 IFileSystem 的实例加载器 + 零 IO 纯校验器」两层，而不是静态类直读 File；原因: JCC9001 明令禁止直连 File.*（测试要 0 磁盘），且校验规则必须能在不起文件系统的前提下确定性单测；替代方案: 静态 Loader 内读文件（否决，编译期即被 JCC9001 拦下，且规则与 IO 混在一起）；开关预检前移到 CreateTeamAsync 之前（原因: 否则开关关闭时已建团队才发现切模式失败，留下半配置孤儿团队，真机验证 state.json 中 noflag 团队计数为 0）；范围收缩: YAML meeting-runtime consumer 未做（零件未登记为 NodeFactory 节点，写入 profile 会启动失败），provider 已启用校验未接（ProviderCatalog 为实例对象、工具层未持有），两项均如实标注为缺口；验证: 单测 12/12，真机 5 类路径（违规拒绝/一键装配/跨进程读回/开关边界/缺配置报错）全过。 -->
+<!-- 🤖 Auto Decision: P5 真实发言链路做成「MeetingTurnRunner 编排器 + Prompt/Parser 两个纯函数零件」，执行器只调 ITeamManager 既有方法、不进 TeamManager；原因: ADR 0204 红线要求通讯层不感知额度与模型，若把真实请求塞进 AdvanceRoundInternal 会让通讯层同时背通信与计费两职责，且无法确定性单测；替代方案: 在 TeamManager.AdvanceRound 内直接发请求（否决，破坏分层且 Actor 邮箱会被网络等待阻塞）/ 让外部 agent 自己调 LLM 再把文本塞进 team_speech_choice（否决，那就没验到 ModelRef 驱动请求，A2/A3 永远悬空）；在途互斥改用 ConcurrentDictionary CAS 令牌而非 SemaphoreSlim（JCC4008 禁显式锁）；usage 从 metadata["Usage"] 读并兼容 prompt_tokens/input_tokens 两种命名（第一版读 ApiMessage.TokenUsage 导致真机记账 0.0000，属真机发现的缺陷已修）；不守格式降级为整段发言而非报错（真机 plain 模式验证，丢格式比丢内容轻）；验证: 单测 22/22，真机 6 类路径（发言计费 0.0021 USD / 沉默 / 让贤 / 不守格式 / 端点不通连续 3 次掉线 / 成员额度不足立即掉线），mock 端点落盘坐实两成员分别打到 8001/8002 且模型名各自正确。 -->
+<!-- 🤖 Auto Decision: P4.2 原标注「YAML 写 meeting-runtime 会启动失败」经实测证伪，改判为「不做」而非「阻塞待办」；原因: 用 JCC_PROFILE_DIR 指向含该 consumer 的 profile 后 CLI 正常启动，真实后果只是 --dump-nodes --verify 报 declaredWithoutFactory（死声明、isConsistent=false）；把 5 个零 IO 纯静态零件声明成可替换节点，要在没有任何第二实现前先抽象 5 个接口，造出「换一行 YAML 换实现」的假选择，违背 ADR 0194「零件化只覆盖真有替换价值处」；替代方案: 造 5 个 ICapabilityNode 薄壳把 verification 刷绿（否决，为指标造死声明）/ 真接消费点让工具从 registry 取 meeting-runtime（否决，单一实现下只是把 new 换成查表，抽象成本换不来能力）；会议的可替换性由 meeting.json 承担且已真机验证；验证: team_list 在外部 profile 下正常返回 60 团队，--dump-nodes 输出 verification 明细。 -->

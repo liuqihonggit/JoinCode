@@ -31,6 +31,14 @@ public sealed class ExportCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        // 其余 - 开头参数视为未知选项：旧实现会落入无参分支静默导出到默认文件，
+        // 用户把 --clipboard 拼错时拿不到剪贴板内容也看不到任何错误
+        if (args.StartsWith("-", StringComparison.Ordinal)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {args}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            return ChatCommandResult.Continue();
+        }
+
         // 无参数：交互式选择导出方式
         // 对齐 TS: ExportDialog — 选择导出格式和目标
         if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {

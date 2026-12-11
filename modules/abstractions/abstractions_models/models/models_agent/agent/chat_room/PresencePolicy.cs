@@ -82,6 +82,8 @@ public sealed record BriefMember {
     public bool IsActive { get; init; }
     /// <summary>掉线原因状态；在线时为 Active。</summary>
     public PresenceStatus Status { get; init; } = PresenceStatus.Active;
+    /// <summary>掉线原因文本（可空，用于让用户知道「怎么才能恢复」）。</summary>
+    public string? OfflineReason { get; init; }
 }
 
 /// <summary>开会提示产出 — 供工具层投影为提示词文本（JCC10011：公开签名禁元组）。</summary>
@@ -109,23 +111,32 @@ public static class MeetingBrief {
     /// <param name="members">成员状态快照。</param>
     /// <returns>开会提示产出。</returns>
     public static MeetingBriefInfo Build(MeetingBudget budget, IReadOnlyList<BriefMember> members) {
-        var lines = new List<string>(members.Count + 1) {
-            $"会议预算：总池 {budget.TotalUsd:F2} USD，剩余 {budget.RemainingUsd:F2} USD" +
-            (budget.ReservedTotal > 0m ? $"（含在途预占 {budget.ReservedTotal:F2}）" : string.Empty),
+        var lines = new List<string>(members.Count + 2) {
+            $"会议预算：总池 {MeetingBudget.FormatUsd(budget.TotalUsd)} USD，剩余 {MeetingBudget.FormatUsd(budget.RemainingUsd)} USD" +
+            (budget.ReservedTotal > 0m ? $"（含在途预占 {MeetingBudget.FormatUsd(budget.ReservedTotal)}）" : string.Empty),
         };
 
         var active = 0;
-        var offline = 0;
-        foreach (var member in members) {
+        var offline = 0;        foreach (var member in members) {
+            var spent = MeetingBudget.FormatUsd(budget.SpentOf(member.AgentId));
             if (member.IsActive) {
                 active++;
-                var quota = member.QuotaUsd is { } q ? $"{q:F2} USD" : "未单设（用总池）";
-                lines.Add($"· {member.AgentId}{(member.Role is null ? string.Empty : $"（{member.Role}）")}：在线，成员额度 {quota}，已花 {budget.SpentOf(member.AgentId):F2} USD");
+                var quota = member.QuotaUsd is { } q ? $"{MeetingBudget.FormatUsd(q)} USD" : "未单设（用总池）";
+                var remaining = member.QuotaUsd is { } cap
+                    ? $"，剩余 {MeetingBudget.FormatUsd(Math.Max(0m, cap - budget.SpentOf(member.AgentId)))} USD"
+                    : string.Empty;
+                lines.Add($"· {member.AgentId}{(member.Role is null ? string.Empty : $"（{member.Role}）")}：在线，成员额度 {quota}，已花 {spent} USD{remaining}");
             } else {
                 offline++;
-                lines.Add($"· {member.AgentId}：离线（{FormatStatus(member.Status)}），已花 {budget.SpentOf(member.AgentId):F2} USD");
+                var reason = string.IsNullOrWhiteSpace(member.OfflineReason)
+                    ? string.Empty
+                    : $"：{Truncate(member.OfflineReason, 90)}";
+                lines.Add($"· {member.AgentId}：离线（{FormatStatus(member.Status)}）{reason}，已花 {spent} USD");
             }
         }
+
+        lines.Add($"成员：在线 {active} / 共 {members.Count}" +
+                  (offline > 0 ? $"（离线 {offline}，轮盘自动跳过；充值或修好端点后用 team_rejoin_member 复会）" : string.Empty));
 
         return new MeetingBriefInfo {
             RemainingUsd = budget.RemainingUsd,
@@ -135,6 +146,9 @@ public static class MeetingBrief {
             Lines = lines,
         };
     }
+
+    private static string Truncate(string text, int max) =>
+        text.Length <= max ? text : string.Concat(text.AsSpan(0, max), "…");
 
     private static string FormatStatus(PresenceStatus status) => status switch {
         PresenceStatus.QuotaExhausted => "额度耗尽",

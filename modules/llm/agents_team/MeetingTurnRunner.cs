@@ -311,6 +311,7 @@ public sealed class MeetingTurnRunner {
                 QuotaUsd = m.Model?.QuotaUsd,
                 IsActive = m.IsActive,
                 Status = budget.OfflineOf(m.AgentId)?.Status ?? PresenceStatus.Active,
+                OfflineReason = budget.OfflineOf(m.AgentId)?.Reason,
             })
             .ToArray();
         var brief = MeetingBrief.Build(budget, briefMembers);

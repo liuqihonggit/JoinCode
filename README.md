@@ -231,6 +231,20 @@ scope the toolset, `--dry-run` shows operations without executing, `--force` ski
 - 22 new components + 4 integration tasks + 7 breakpoint fixes, 3300+ tests
   zero breakage
 
+### Multi-Model Chat Room (fair round-robin)
+
+- **One room, many models** — every member carries its own `model` / `endpoint` /
+  `api_key_env`, so reverse proxies and different ports (`:8001`, `:8002`) work side by side.
+- **Fair round-robin** — each member gets exactly one chance per round; **silence is
+  first-class** (`SPEAK:` / `PASS` / `YIELD:`). The waterline only decides whether speaking
+  is worth it, never who is next.
+- **Double-layer budget ledger** — per-member quota + meeting pool (default 200 USD), settled
+  by real token usage. Exhausted or failing members are **frozen, not kicked**, and rejoin
+  with `team_rejoin_member`.
+- **Config-driven** — one `meeting.json` → `meeting_apply` → `team_run_turn`.
+
+> 📖 [聊天室 / 多模型会议使用手册](docs/manual-chat-room.md) — 3 分钟上手、额度与复会、故障排查
+
 ### Native Performance
 
 - NativeAOT single-file native binary, zero runtime dependencies
@@ -430,6 +444,7 @@ The Hub and the CLI read the same `auth.yml`, so one `/login` covers both (TASK1
 
 | Document | Description |
 |----------|-------------|
+| [Chat room / meeting manual](docs/manual-chat-room.md) | 聊天室与多模型会议：上手、轮盘规则、额度/掉线/复会、排查（中文） |
 | [Slash commands](docs/reference/slash-commands.md) | All 96 commands with arguments, aliases, hidden flags (generated) |
 | [CLI flags](docs/reference/cli-flags.md) | All 35 flags and the tokens `jcc` actually parses (generated) |
 | [Environment variables](docs/reference/env-vars.md) | All 104 variables read in code (generated) |

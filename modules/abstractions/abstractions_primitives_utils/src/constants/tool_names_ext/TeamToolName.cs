@@ -72,6 +72,28 @@ public enum TeamToolName {
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     TeamMarkOffline,
 
+    /// <summary>
+    /// 解除成员冻结让它重新入座（清离线记录 + 清连续错误 + 重新激活）。
+    /// <para>可选同时充值成员额度；不自动重试，须显式调用（避免无限重试烧钱）。</para>
+    /// </summary>
+    [EnumValue("team_rejoin_member")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    TeamRejoinMember,
+
+    /// <summary>
+    /// 充值：给会议总池或某成员额度加钱；不改变在线状态。
+    /// </summary>
+    [EnumValue("team_top_up")]
+    [SecurityClass("safe-write", AutoAllowed = false, PlanAllowed = false, AskAllowed = true)]
+    TeamTopUp,
+
+    /// <summary>
+    /// 改成员模型画像（换模型 / 修端点 / 改密钥变量名 / 直接设额度），不重建团队。
+    /// </summary>
+    [EnumValue("team_set_member_model")]
+    [SecurityClass("safe-write", AutoAllowed = false, PlanAllowed = false, AskAllowed = true)]
+    TeamSetMemberModel,
+
     [EnumValue("meeting_apply")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     MeetingApply,

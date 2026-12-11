@@ -123,4 +123,26 @@ public sealed class BudgetLedgerTests {
         roundTrip.Reserved["alice"].Should().Be(3m, "DTO → 状态 → DTO 往返不丢预占");
         roundTrip.MemberSpent["alice"].Should().Be(12.5m, "往返不丢成员花费");
     }
+
+    [Theory]
+    [InlineData(0.0021, "0.0021")]
+    [InlineData(0.5, "0.50")]
+    [InlineData(5, "5.00")]
+    [InlineData(0, "0.00")]
+    public void FormatUsd_KeepsMicroCostsVisible(decimal value, string expected) {
+        // 真机反馈：一次发言 0.002 USD 在两位小数下显示 0.00，用户以为没扣钱。
+        MeetingBudget.FormatUsd(value).Should().Be(expected);
+    }
+
+    [Fact]
+    public void MarkOnline_ClearsOfflineRecordAndErrorCount() {
+        var budget = BudgetLedger.MarkOffline(
+            BudgetLedger.RegisterError(BudgetLedger.RegisterError(new MeetingBudget(), "alice"), "alice"),
+            "alice", PresenceStatus.TooManyErrors, "连续 2 次错误", DateTime.UtcNow);
+
+        var restored = BudgetLedger.MarkOnline(budget, "alice");
+
+        restored.OfflineOf("alice").Should().BeNull("复会后不应残留离线条目");
+        restored.ErrorsOf("alice").Should().Be(0, "复会应清零连续错误，否则下一回合立刻又被判掉线");
+    }
 }

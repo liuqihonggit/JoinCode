@@ -90,10 +90,17 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         }
 
         var teamId = GenerateTeamId();
-        var members = initialMembers?.ToImmutableHamTSet() ?? ImmutableHamTSet<string>.Empty;
-        var memberDetails = members.ToImmutableHamT(
-            m => m,
-            m => new TeamMemberInfo { AgentId = m, JoinedAt = _clock.GetUtcNow() });
+        // 加入时间必须按声明顺序单调递增：轮盘公平性以 JoinedAt 为稳定序（ADR 0203）。
+        // 早先在无序集合上逐成员取时钟，微秒抖动会把顺序打乱（真机实测 alice→carol→bob），
+        // 故这里先固定顺序快照，再用 +1 tick 保序（tick=100ns，显示精度不受影响）。
+        var orderedMembers = initialMembers is null ? new List<string>() : new List<string>(initialMembers);
+        var joinedBase = _clock.GetUtcNow();
+        var members = orderedMembers.ToImmutableHamTSet();
+        var memberDetails = orderedMembers
+            .Select((id, index) => (Id: id, JoinedAt: joinedBase.AddTicks(index)))
+            .ToImmutableHamT(
+                x => x.Id,
+                x => new TeamMemberInfo { AgentId = x.Id, JoinedAt = x.JoinedAt });
 
         var leadAgentId = initialMembers?.FirstOrDefault();
 

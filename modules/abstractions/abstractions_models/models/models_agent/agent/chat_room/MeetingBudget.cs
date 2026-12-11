@@ -63,6 +63,18 @@ public sealed record MeetingBudget {
 
     /// <summary>取成员掉线记录；在线返回 null。</summary>
     public MemberOfflineRecord? OfflineOf(string memberId) => Offline.TryGetValue(memberId, out var value) ? value : null;
+
+    /// <summary>
+    /// 金额显示：小额保 4 位小数，避免「一次发言 0.002 USD」在两位小数下全显示 0.00（真机反馈）。
+    /// </summary>
+    /// <param name="value">金额（USD）。</param>
+    /// <returns>便于阅读的金额文本（不含单位）。</returns>
+    public static string FormatUsd(decimal value) {
+        var abs = Math.Abs(value);
+        if (abs == 0m) return "0.00";
+        if (abs < 0.01m) return value.ToString("F4", CultureInfo.InvariantCulture);
+        return value.ToString("F2", CultureInfo.InvariantCulture);
+    }
 }
 
 /// <summary>成员掉线记录 — 状态 + 原因 + 发生时间，随账本持久化（DSG061 / ADR 0204）。</summary>
@@ -151,7 +163,7 @@ public static class BudgetLedger {
                 MeetingRemainingUsd = meetingRemaining,
                 MemberRemainingUsd = memberRemaining,
                 Reason = $"成员 {memberId} 的额度不足：本次需 {estimatedCostUsd:F4} USD，剩余 {available:F4} USD。" +
-                         "请在 meeting.json 提高该成员 quota_usd，或设为 null 只用会议总池。",
+                         $"处置: 用 team_rejoin_member（add_quota_usd 充值并复会）给它加额度，或用 team_top_up（member_id={memberId}）充值后再复会。",
             };
         }
 
@@ -162,7 +174,7 @@ public static class BudgetLedger {
                 MeetingRemainingUsd = meetingRemaining,
                 MemberRemainingUsd = memberRemaining,
                 Reason = $"会议总池额度不足：本次需 {estimatedCostUsd:F4} USD，剩余 {meetingRemaining:F4} USD。" +
-                         "请提高 meeting.json 的 budget_usd，或结束会议另开一场。",
+                         "处置: 用 team_top_up（不传 member_id）给会议总池充值，再让冻结成员复会。",
             };
         }
 

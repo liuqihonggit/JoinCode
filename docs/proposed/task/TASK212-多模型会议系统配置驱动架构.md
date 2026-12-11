@@ -52,6 +52,21 @@
 
 > P4 范围收缩的诚实说明（已闭合）：`provider` 是否命中已启用节点这一项**已接入**——`TeamToolHandlers` 注入 `LlmProviderDeclaration`，投影为 `isProtocolEnabled` 委托，同时喂给 `MeetingConfigLoader`（配置期）与 `MeetingTurnRunner`（运行期）；未注入时不做该项校验并如实标注。
 
+### P6 用户视角真机走查（dogfood）与可用性修复
+
+自己按用户路径从零走一遍：写 `meeting.json` → `meeting_apply` → 连跑 3 回合 → 看记录/账单 → 配额耗尽 → 想恢复。**走查本身暴露了 5 个真问题**，全部修复并复验：
+
+- [x] P6.1 用户手册 [manual-chat-room.md](../../manual-chat-room.md)（README / docs/README / manual 三处入口）
+- [x] P6.2 顺序缺陷：配置写 `alice→bob→carol`，实际点名 `alice→carol→bob`。根因是 `CreateTeamAsync` 在无序集合上逐成员 `GetUtcNow()`，微秒抖动打乱 `JoinedAt`（轮盘稳定序的键）。修复：先固定顺序快照，再按 `+1 tick` 单调赋值。
+- [x] P6.3 金额显示缺陷：一次发言 0.0023 USD，账单/成员花费全显示 `0.00`；`quota_usd: 0.001` 显示成 `0.00`（看起来像配额为 0）。修复：`MeetingBudget.FormatUsd`（<0.01 保 4 位，其余 2 位），账单/简报/装配回执统一用它。
+- [x] P6.4 恢复路径缺失：额度耗尽的提示写着「请在 meeting.json 提高 quota_usd」——但会议已装配，改文件不会生效，用户被指到死路。修复：文案改为指向运行时命令，并新增三个工具：
+  - `team_rejoin_member`（解冻复会；可 `add_quota_usd` 同时充值）
+  - `team_top_up`（总池 / 成员额度充值；不动在线状态）
+  - `team_set_member_model`（换模型 / 修端点 / 改密钥变量名 / 改额度上限，不重建团队）
+- [x] P6.5 同名装配死路：同名会议第二次 `meeting_apply` 只报「名称已存在」。改为给出四选一处置（改额度用 top_up、改模型用 set_member_model、换配置改 `meeting_name`、清空重来先 `team_delete`），**不静默复用**（会改历史）、**不静默重建**（会丢历史）。
+- [x] P6.6 复会语义定稿并写进 DSG061 §6.7：冻结不踢出、不自动重试、钱/座位/模型三动作正交、水位线不当已读游标、复会不插队。
+- [x] P6.7 单测 +3（顺序保序、小额金额格式、复会清离线+清错误）；相关集 56/56 通过。
+
 ## 四列验收表
 
 | 功能点 | 基建实现 | 消费点 | 已实现 | 已验收（真机） |
@@ -59,12 +74,14 @@
 | A1 成员模型字段 + 每成员不同模型 | `ModelRef` DTO | connection-profile | ✅ | ✅ 单测 8/8 + 真机两成员各自模型名进请求体 |
 | A2 成员级 endpoint（反向代理/不同端口） | `ProviderConfig.Endpoint` 复用 | IQueryServiceFactory.Create | ✅ | ✅ 真机 alice→`:8001`、bob→`:8002`，mock 侧逐条落盘（含 model 名） |
 | A3 双层额度账本（默认 200 USD）+ 真实 token 结算 | `BudgetLedger` 纯逻辑 + `MeetingBudgetData` | `team_run_turn` 前后 | ✅ | ✅ 真机按 165/15 真实 token 结算 0.0021 USD，预占释放，跨进程读回 |
-| A4 额度不足掉线 | `PresencePolicy` + `MemberErrors` | team_mark_offline / 回合执行器 → IsActive=false → 轮盘跳过 | ✅ | ✅ 真机：成员额度不足立即掉线；连续 3 次请求失败掉线；掉线后 `no_speaker` |
+| A4 额度不足冻结（不踢出） | `PresencePolicy` + `MemberErrors` + `Offline` 记录 | team_mark_offline / 回合执行器 → IsActive=false → 轮盘跳过 | ✅ | ✅ 真机：成员额度不足立即冻结；连续 3 次失败冻结；冻结后 `no_speaker`；房间历史与成员身份保留 |
 | A5 开会提示预算/成员状态 | `MeetingBrief.Build` | team_get_budget + 提示词预算段 | ✅ | ✅ 真机简报 + 真机 prompt 含预算行 |
 | A6 傻瓜化 JSON 配置 | `MeetingConfig` + `MeetingConfigValidator` + `MeetingConfigLoader` | meeting_apply 工具 | ✅ | ✅ 单测 12/12 + 真机一键装配 + provider 已启用校验已接 |
 | A7 YML 零件组装可替换 | YAML profile + PartKind | NodeProfileLoader | ☐ 不做 | ☐ 实测不启动失败但 `isConsistent:false`；决定不造假选择（见 P4.2） |
 | A8 公平轮盘（复用） | RoundRobinScheduler | meeting-runtime | ✅ | ✅ DSG060 真机 9 路径 |
 | A9 真实回合（点名→成员模型→结算→发言） | `MeetingTurnRunner` + Prompt + Parser | team_run_turn | ✅ | ✅ 真机 6 类路径全过 |
+| A10 运行时恢复（充值 / 复会 / 换模型） | `BudgetLedger.MarkOnline` + `SetMemberModelAsync` | team_top_up / team_rejoin_member / team_set_member_model | ✅ | ✅ 真机：0.001→1.00 充值复会、离线原因与错过条数、改模型后 mock 收到 `qwen-max-2026` |
+| A11 用户手册 | `docs/manual-chat-room.md` | README / docs/README / manual 三处入口 | ✅ | ✅ 按手册从零走通全流程（dogfood） |
 
 ## 真机验收命令记录（施工逐条回填真实输出）
 
@@ -108,6 +125,26 @@
 
 | 两个进程同时对 team_0061 调 `team_run_turn`（端点延迟 4s） | A: spoke 0.0020 / B: spoke 0.0020，账本只显示已花 0.0020（实际 0.0040） | 边界-**跨进程并发会双双点名且丢记账**；CAS 占位仅同进程有效；根治需会议级跨进程租约 + 账本 RMW 收进 Actor，另开任务 |
 
+### P6 dogfood 真机记录（按用户路径从零走）
+
+| 场景 | 真实输出 | 判定 |
+|------|----------|------|
+| 不加开关直接 `meeting_apply` | `轮盘辩论模式未启用：请设置环境变量 JCC_TEAM_ROUND_ROBIN=1` | 失败-门禁清晰（但外层 `ok:true`，见下） |
+| 装配 3 人（alice/bob/carol） | 回执新增 `轮转发言顺序: alice → bob → carol` | 装配回执自证顺序 |
+| 连跑 3 回合（修复前） | `alice → carol → bob` | **缺陷**：声明顺序被时钟抖动打乱 |
+| 连跑 3 回合（修复后） | `alice → bob → carol`，第 3 回合 `本轮已遍历完成` | 顺序=声明顺序 |
+| 一次发言 0.0023 USD 后看简报（修复前） | `已花 0.00 USD` / `剩余 5.00 USD` | **缺陷**：小额全被四舍五入成 0 |
+| 同上（修复后） | `已花 0.0023 USD` / `剩余 4.9978 USD` | 金额可读 |
+| `quota_usd: 0.001` 装配（修复前） | `额度 0.00 USD` | **缺陷**：看起来像配额为 0 |
+| 同上（修复后） | `额度 0.0010 USD` | 金额可读 |
+| 额度耗尽（新文案） | `⚠ 成员已掉线: …本次需 0.0267 USD，剩余 0.0010 USD。处置: 用 team_rejoin_member（add_quota_usd 充值并复会）…` | 指向可执行命令 |
+| `team_rejoin_member add_quota_usd=2` | `成员额度: 0.0010 → 2.00 USD` / `冻结原因 QuotaExhausted` / `离线期间新消息 0 条` | 解冻+充值一步完成 |
+| 复会后连续两回合 | `bob → alice` | 复会不插队（游标不变） |
+| `team_top_up` 总池 5 | `5.00 → 10.00 USD · 剩余 9.99` | 只加钱，不动座位 |
+| `team_top_up` 成员 0.5 | `1.50 → 2.00 USD · 已花 0.0024` | 成员级充值 |
+| `team_set_member_model` 改 carol 模型 | mock 端点日志出现 `"model": "qwen-max-2026"` | 改模型真实驱动请求 |
+| 同名 `meeting_name` 再装配 | 四选一处置（top_up/set_member_model/改 meeting_name/先 team_delete） | 不静默复用、不静默重建 |
+
 ### P4.2 实测记录（纠正原结论）
 
 | `JCC_PROFILE_DIR=<含 meeting-runtime 的外部 profile> jcc mcp_call team_list` | 正常返回 60 个团队，**未启动失败** | 证伪「写进 profile 会启动失败」 |
@@ -125,3 +162,4 @@
 <!-- 🤖 Auto Decision: P4 配置读取改「注入 IFileSystem 的实例加载器 + 零 IO 纯校验器」两层，而不是静态类直读 File；原因: JCC9001 明令禁止直连 File.*（测试要 0 磁盘），且校验规则必须能在不起文件系统的前提下确定性单测；替代方案: 静态 Loader 内读文件（否决，编译期即被 JCC9001 拦下，且规则与 IO 混在一起）；开关预检前移到 CreateTeamAsync 之前（原因: 否则开关关闭时已建团队才发现切模式失败，留下半配置孤儿团队，真机验证 state.json 中 noflag 团队计数为 0）；范围收缩: YAML meeting-runtime consumer 未做（零件未登记为 NodeFactory 节点，写入 profile 会启动失败），provider 已启用校验未接（ProviderCatalog 为实例对象、工具层未持有），两项均如实标注为缺口；验证: 单测 12/12，真机 5 类路径（违规拒绝/一键装配/跨进程读回/开关边界/缺配置报错）全过。 -->
 <!-- 🤖 Auto Decision: P5 真实发言链路做成「MeetingTurnRunner 编排器 + Prompt/Parser 两个纯函数零件」，执行器只调 ITeamManager 既有方法、不进 TeamManager；原因: ADR 0204 红线要求通讯层不感知额度与模型，若把真实请求塞进 AdvanceRoundInternal 会让通讯层同时背通信与计费两职责，且无法确定性单测；替代方案: 在 TeamManager.AdvanceRound 内直接发请求（否决，破坏分层且 Actor 邮箱会被网络等待阻塞）/ 让外部 agent 自己调 LLM 再把文本塞进 team_speech_choice（否决，那就没验到 ModelRef 驱动请求，A2/A3 永远悬空）；在途互斥改用 ConcurrentDictionary CAS 令牌而非 SemaphoreSlim（JCC4008 禁显式锁）；usage 从 metadata["Usage"] 读并兼容 prompt_tokens/input_tokens 两种命名（第一版读 ApiMessage.TokenUsage 导致真机记账 0.0000，属真机发现的缺陷已修）；不守格式降级为整段发言而非报错（真机 plain 模式验证，丢格式比丢内容轻）；验证: 单测 22/22，真机 6 类路径（发言计费 0.0021 USD / 沉默 / 让贤 / 不守格式 / 端点不通连续 3 次掉线 / 成员额度不足立即掉线），mock 端点落盘坐实两成员分别打到 8001/8002 且模型名各自正确。 -->
 <!-- 🤖 Auto Decision: P4.2 原标注「YAML 写 meeting-runtime 会启动失败」经实测证伪，改判为「不做」而非「阻塞待办」；原因: 用 JCC_PROFILE_DIR 指向含该 consumer 的 profile 后 CLI 正常启动，真实后果只是 --dump-nodes --verify 报 declaredWithoutFactory（死声明、isConsistent=false）；把 5 个零 IO 纯静态零件声明成可替换节点，要在没有任何第二实现前先抽象 5 个接口，造出「换一行 YAML 换实现」的假选择，违背 ADR 0194「零件化只覆盖真有替换价值处」；替代方案: 造 5 个 ICapabilityNode 薄壳把 verification 刷绿（否决，为指标造死声明）/ 真接消费点让工具从 registry 取 meeting-runtime（否决，单一实现下只是把 new 换成查表，抽象成本换不来能力）；会议的可替换性由 meeting.json 承担且已真机验证；验证: team_list 在外部 profile 下正常返回 60 团队，--dump-nodes 输出 verification 明细。 -->
+<!-- 🤖 Auto Decision: P6 额度耗尽定为「冻结不踢出」，恢复拆成三个正交动作（team_top_up 加钱 / team_rejoin_member 回座 / team_set_member_model 换模型），且不做自动重试；原因: 成员身份、历史、账本是长期资产，踢出等于为了「暂时没钱」销毁上下文；而钱、座位、模型混在一个命令里会让「我只想修端点」误触发扣费或「我只想加钱」误让人回座；不自动重试是因为端点故障叠加额度回滚会形成无界重试，且用户无法表达「先别说话」；替代方案: 额度恢复自动复会（否决，同上）/ 复用 team_add_member 把冻结者重新加入（否决，会重建成员、丢 JoinedAt 与历史归属）/ 用改 meeting.json 重装配恢复（否决，会议已装配后改文件无效，正是 dogfood 撞到的死路）；历史续接不改任何存储：房间消息全留、复会按离线时间点报遗漏条数、下一轮上下文现算最近 10 条，水位线明确不当已读游标（邮箱 IsRead 才是未读）；同名装配改「四选一处置」而非静默复用/重建（原因: 一个改历史、一个丢历史，都不能替用户决定）；金额显示抽 MeetingBudget.FormatUsd 统一小额 4 位小数（原因: 真机上 0.0023 USD 全显示 0.00，用户以为没扣钱）；验证: 单测 +3 全过（顺序保序/小额格式/复会清离线清错误），真机顺序 alice→bob→carol、0.001→2.00 复会、改模型后 mock 收到 qwen-max-2026、同名冲突四选一文案。 -->

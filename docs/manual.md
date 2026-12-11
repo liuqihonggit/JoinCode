@@ -80,6 +80,7 @@ jcc --json -p "..."          # 输出结构化 JSON
 
 ## 6. 手册之外
 
+- 聊天室 / 多模型会议（轮盘发言、额度与复会）：[manual-chat-room.md](manual-chat-room.md)。
 - 项目级配置：`.jcc/settings.yml`（团队共享，可提交）、`.jcc/settings.local.yml`（个人覆盖，勿提交）。
 - 全部命令 / 参数 / 环境变量 / 配置文件：[docs/reference/](reference/)（由源码生成）。
 - 扩展能力：`/mcp` 接入 MCP 服务器、`/skills` 自定义技能、`/plugin` 插件。

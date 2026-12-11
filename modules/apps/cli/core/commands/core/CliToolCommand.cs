@@ -19,11 +19,13 @@ internal static class CliToolCommand {
     public static async Task<int> ExecuteAsync(string[] args, CancellationToken ct) {
         ct.ThrowIfCancellationRequested();
         var action = args.Length > 1 ? args[1] : "tree";
+        // call 的 --help 属于被调工具，不能吞；其余动作的 -h/--help 应显示用法而不是执行默认动作。
+        var wantsHelp = action != "call" && args.Any(static arg => arg is "-h" or "--help");
         switch (action) {
-            case "tree": return await RunTreeAsync(args, ct).ConfigureAwait(false);
-            case "find": return await RunFindAsync(args, ct).ConfigureAwait(false);
-            case "base": return RunBase();
-            case "help": return await RunHelpAsync(args, ct).ConfigureAwait(false);
+            case "tree": return wantsHelp ? WriteUsage() : await RunTreeAsync(args, ct).ConfigureAwait(false);
+            case "find": return wantsHelp ? WriteUsage() : await RunFindAsync(args, ct).ConfigureAwait(false);
+            case "base": return wantsHelp ? WriteUsage() : RunBase();
+            case "help": return wantsHelp ? WriteUsage() : await RunHelpAsync(args, ct).ConfigureAwait(false);
             case "call": return await RunCallAsync(args, ct).ConfigureAwait(false);
             case "-h":
             case "--help": return WriteUsage();

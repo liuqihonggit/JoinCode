@@ -1030,6 +1030,18 @@ public sealed class ToolCallRepairServiceTests {
     }
 
     /// <summary>
+    /// 短名称的距离 3 属噪声，不应混入建议
+    /// </summary>
+    [Fact]
+    public void SuggestToolNames_ShortNameDistanceThree_NotSuggested() {
+        var available = new[] { "git", "mcp", "web" };
+        var suggestions = ToolCallRepairService.SuggestToolNames("gti", available);
+
+        suggestions.Should().Contain("git");
+        suggestions.Should().NotContain(new[] { "mcp", "web" });
+    }
+
+    /// <summary>
     /// 建议数量应限制(最多 5 个),避免输出过长
     /// </summary>
     [Fact]

@@ -52,6 +52,9 @@ public sealed class CliEntryRoutingTests {
     [InlineData("--trust tool base", "tool base")]
     [InlineData("--trust rg pattern file", "rg pattern file")]
     [InlineData("--format json rg pattern file", "rg --format json pattern file")]
+    [InlineData("-h gh", "gh --help")]
+    [InlineData("-h rg", "rg --help")]
+    [InlineData("-h tool", "tool --help")]
     public void PrefixOptions_RespectEachCommandShape(string input, string reordered) {
         var args = input.Split(' ');
         var index = FlatSubCommandRouter.FindSubCommandIndex(args);

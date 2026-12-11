@@ -207,13 +207,13 @@ internal static class SlashListExecutor {
         var byCat = catalog.ByCategory;
 
         KeyValuePair<string, IReadOnlyList<SlashCommandMetadata>>[] selectedGroups;
-        if (!string.IsNullOrEmpty(category)) {
-            if (!byCat.TryGetValue(category, out var catList)) {
-                var available = byCat.Keys.OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
-                TerminalHelper.WriteError($"未知分类: {category}。可用分类: {string.Join(", ", available)}");
-                return Task.FromResult<int?>(1);
-            }
-            selectedGroups = [new(category, catList)];
+        var categoryKey = string.IsNullOrEmpty(category) ? null : ResolveCategoryKey(category, byCat.Keys);
+        if (!string.IsNullOrEmpty(category) && categoryKey is null) {
+            WriteUnknownCategory(category, byCat.Keys, json);
+            return Task.FromResult<int?>(1);
+        }
+        if (categoryKey is not null) {
+            selectedGroups = [new(categoryKey, byCat[categoryKey])];
         } else {
             selectedGroups = byCat.OrderBy(g => g.Key).ToArray();
         }
@@ -230,7 +230,7 @@ internal static class SlashListExecutor {
             foreach (var g in selectedGroups) {
                 var visible = g.Value.Where(c => !c.IsHidden).OrderBy(c => c.Name).ToList();
                 if (visible.Count == 0) continue;
-                TerminalHelper.WriteLine($"{TerminalColors.Info}{g.Key}{AnsiStyleEnumConstants.Reset} ({visible.Count} 个):");
+                TerminalHelper.WriteLine($"{TerminalColors.Info}{DisplayCategory(g.Key)}{AnsiStyleEnumConstants.Reset} ({visible.Count} 个):");
                 foreach (var cmd in visible)
                     TerminalHelper.WriteLine($"  {cmd.Name,-30} {cmd.Description}");
                 TerminalHelper.NewLine();
@@ -239,6 +239,32 @@ internal static class SlashListExecutor {
         }
 
         return Task.FromResult<int?>(0);
+    }
+
+    /// <summary>分类显示名 — 目录里存英文键，展示统一用枚举中文值。</summary>
+    private static string DisplayCategory(string key) =>
+        Enum.TryParse<ChatCommandCategory>(key, ignoreCase: true, out var category) ? category.ToValue() : key;
+
+    /// <summary>分类过滤解析 — 同时接受英文键（Agent）与中文显示名（智能体）。</summary>
+    private static string? ResolveCategoryKey(string category, IEnumerable<string> keys) {
+        var direct = keys.FirstOrDefault(key => string.Equals(key, category, StringComparison.OrdinalIgnoreCase));
+        if (direct is not null) return direct;
+        var parsed = ChatCommandCategoryExtensions.FromValue(category);
+        if (parsed is null) return null;
+        var english = parsed.Value.ToString();
+        return keys.FirstOrDefault(key => string.Equals(key, english, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>未知分类 — JSON 模式返回结构化错误，文本模式写 stderr。</summary>
+    private static void WriteUnknownCategory(string category, IEnumerable<string> availableKeys, bool json) {
+        var available = availableKeys.Select(DisplayCategory).OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
+        var message = $"未知分类: {category}。可用分类: {string.Join(", ", available)}";
+        if (json) {
+            System.Console.WriteLine(Cli.Output.CliOutputEnvelope.Fail(
+                new Cli.Output.CliStructuredError("TOOL_ERROR", message, "用 jcc slash_list 查看全部命令分类")).ToString());
+            return;
+        }
+        TerminalHelper.WriteError(message);
     }
 }
 
@@ -274,10 +300,18 @@ internal static class SlashSchemaExecutor {
                 .Select(static metadata => metadata.Name.TrimStart('/'))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             var suggestions = LlmJsonHelper.SuggestToolNames(cmdName, names);
-            var hint = suggestions.Count > 0
-                ? $"未找到斜杠命令: /{cmdName}。是否想用: {string.Join(", ", suggestions.Select(static suggestion => "/" + suggestion))}?（用 jcc slash_list 查看所有命令）"
-                : $"未找到斜杠命令: /{cmdName}（用 jcc slash_list 查看所有命令）";
-            TerminalHelper.WriteError(hint);
+            var suggestionText = suggestions.Count > 0
+                ? $"是否想用: {string.Join(", ", suggestions.Select(static suggestion => "/" + suggestion))}?"
+                : null;
+            var message = suggestionText is null
+                ? $"未找到斜杠命令: /{cmdName}"
+                : $"未找到斜杠命令: /{cmdName}。{suggestionText}";
+            if (json) {
+                System.Console.WriteLine(Cli.Output.CliOutputEnvelope.Fail(
+                    new Cli.Output.CliStructuredError("TOOL_ERROR", message, "用 jcc slash_list 查看所有命令")).ToString());
+            } else {
+                TerminalHelper.WriteError($"{message}（用 jcc slash_list 查看所有命令）");
+            }
             return Task.FromResult<int?>(1);
         }
 
@@ -302,5 +336,31 @@ internal static class SlashSchemaExecutor {
         }
 
         return Task.FromResult<int?>(0);
+    }
+
+    /// <summary>分类显示名 — 目录里存英文键，展示统一用枚举中文值。</summary>
+    private static string DisplayCategory(string key) =>
+        Enum.TryParse<ChatCommandCategory>(key, ignoreCase: true, out var category) ? category.ToValue() : key;
+
+    /// <summary>分类过滤解析 — 同时接受英文键（Agent）与中文显示名（智能体）。</summary>
+    private static string? ResolveCategoryKey(string category, IEnumerable<string> keys) {
+        var direct = keys.FirstOrDefault(key => string.Equals(key, category, StringComparison.OrdinalIgnoreCase));
+        if (direct is not null) return direct;
+        var parsed = ChatCommandCategoryExtensions.FromValue(category);
+        if (parsed is null) return null;
+        var english = parsed.Value.ToString();
+        return keys.FirstOrDefault(key => string.Equals(key, english, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>未知分类 — JSON 模式返回结构化错误，文本模式写 stderr。</summary>
+    private static void WriteUnknownCategory(string category, IEnumerable<string> availableKeys, bool json) {
+        var available = availableKeys.Select(DisplayCategory).OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
+        var message = $"未知分类: {category}。可用分类: {string.Join(", ", available)}";
+        if (json) {
+            System.Console.WriteLine(Cli.Output.CliOutputEnvelope.Fail(
+                new Cli.Output.CliStructuredError("TOOL_ERROR", message, "用 jcc slash_list 查看全部命令分类")).ToString());
+            return;
+        }
+        TerminalHelper.WriteError(message);
     }
 }

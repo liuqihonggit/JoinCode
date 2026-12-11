@@ -377,7 +377,7 @@ public static class ApplicationBuilder {
     /// 帮助主题命中斜杠命令时给出正确入口 — `jcc -h doctor` 不应落成“未知主题”。
     /// </summary>
     private static bool TryShowSlashCommandHelp(string topic) {
-        var name = topic.Trim().TrimStart('/');
+        var name = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(topic);
         if (name.Length == 0) return false;
 
         var catalog = new JoinCode.ChatCommands.GeneratedSlashCommandCatalog();

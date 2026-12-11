@@ -38,7 +38,7 @@ partial class Program {
         var secretWarning = Cli.Output.ApiKeyRedLine.CheckArgsForSecrets(args);
         if (secretWarning is not null) {
             Cli.TerminalHelper.Init();
-            App.ErrorConsole.Warning(secretWarning);
+            App.ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(secretWarning));
             return (int)ExitCode.ArgumentParseError;
         }
 
@@ -53,7 +53,7 @@ partial class Program {
             if (IsStructuredOutputFromArgs(args))
                 WriteStructuredErrorToStdout(Cli.Output.CliErrorCatalog.ArgParseError(awaitError), IsNdjsonFromArgs(args));
             else
-                App.ErrorConsole.Warning(awaitError);
+                App.ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(awaitError));
             return (int)ExitCode.ArgumentParseError;
         }
 
@@ -64,7 +64,7 @@ partial class Program {
             if (IsStructuredOutputFromArgs(args))
                 WriteStructuredErrorToStdout(Cli.Output.CliErrorCatalog.ArgParseError(enumError), IsNdjsonFromArgs(args));
             else
-                App.ErrorConsole.Warning(enumError);
+                App.ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(enumError));
             return (int)ExitCode.ArgumentParseError;
         }
 

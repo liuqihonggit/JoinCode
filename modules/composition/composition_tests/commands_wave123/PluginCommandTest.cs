@@ -188,12 +188,35 @@ public sealed class PluginCommandTest {
         output.Should().Contain("用法: /plugin enable <name>");
     }
 
+    private static Mock<IPluginManager> ManagerWithLoaded(params string[] names) {
+        var manager = new Mock<IPluginManager>();
+        manager.Setup(m => m.LoadedWorkflowPluginNames).Returns([]);
+        manager.Setup(m => m.LoadedExternalPluginNames).Returns(names);
+        return manager;
+    }
+
+    [Fact]
+    public async Task Execute_DisableUnknownPlugin_RejectedWithoutPersisting() {
+        var config = new Mock<IConfigurationService>();
+        var (cmd, _, configMock, _, context) = Arrange(arguments: "disable ghost", configOverride: config);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("插件 'ghost' 未加载");
+        output.Should().NotContain("已禁用插件");
+        configMock.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "不存在的插件不能写进 disabledPlugins");
+    }
+
     [Fact]
     public async Task Execute_DisableNewPlugin_PersistsDisabledList() {
         var config = new Mock<IConfigurationService>();
         config.Setup(c => c.GetAsync("plugins.disabledPlugins", It.IsAny<CancellationToken>()))
             .ReturnsAsync((string?)null);
-        var (cmd, _, configMock, _, context) = Arrange(arguments: "disable tool-x", configOverride: config);
+        config.Setup(c => c.SetAsync("plugins.disabledPlugins", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var (cmd, _, configMock, _, context) = Arrange(arguments: "disable tool-x", configOverride: config, managerOverride: ManagerWithLoaded("tool-x"));
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
@@ -210,7 +233,7 @@ public sealed class PluginCommandTest {
         var config = new Mock<IConfigurationService>();
         config.Setup(c => c.GetAsync("plugins.disabledPlugins", It.IsAny<CancellationToken>()))
             .ReturnsAsync("""["tool-x"]""");
-        var (cmd, _, configMock, _, context) = Arrange(arguments: "disable tool-x", configOverride: config);
+        var (cmd, _, configMock, _, context) = Arrange(arguments: "disable tool-x", configOverride: config, managerOverride: ManagerWithLoaded("tool-x"));
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
@@ -224,7 +247,9 @@ public sealed class PluginCommandTest {
         var config = new Mock<IConfigurationService>();
         config.Setup(c => c.GetAsync("plugins.disabledPlugins", It.IsAny<CancellationToken>()))
             .ReturnsAsync("""["tool-x"]""");
-        var (cmd, _, configMock, _, context) = Arrange(arguments: "enable tool-x", configOverride: config);
+        config.Setup(c => c.SetAsync("plugins.disabledPlugins", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var (cmd, _, configMock, _, context) = Arrange(arguments: "enable tool-x", configOverride: config, managerOverride: ManagerWithLoaded("tool-x"));
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
@@ -241,7 +266,7 @@ public sealed class PluginCommandTest {
         var config = new Mock<IConfigurationService>();
         config.Setup(c => c.GetAsync("plugins.disabledPlugins", It.IsAny<CancellationToken>()))
             .ReturnsAsync((string?)null);
-        var (cmd, _, _, _, context) = Arrange(arguments: "enable tool-x", configOverride: config);
+        var (cmd, _, _, _, context) = Arrange(arguments: "enable tool-x", configOverride: config, managerOverride: ManagerWithLoaded("tool-x"));
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
@@ -256,6 +281,7 @@ public sealed class PluginCommandTest {
             PlanService = Mock.Of<IPlanService>(),
             FileSystem = TestFileSystem.Current,
             ServiceProvider = new ServiceCollection().BuildServiceProvider(),
+            PluginManager = ManagerWithLoaded("tool-x").Object,
         };
         var context = CommandTestHarness.CreateContext(commandServices, arguments: "enable tool-x");
 

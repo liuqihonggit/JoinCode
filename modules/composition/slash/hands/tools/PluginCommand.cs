@@ -45,7 +45,7 @@ public sealed class PluginCommand : ChatCommandBase {
                 TerminalHelper.WriteLine("用法: /plugin enable <name>");
                 return ChatCommandResult.Continue();
             }
-            return await TogglePluginAsync(enableTarget, enable: true, context).ConfigureAwait(false);
+            return await TogglePluginAsync(pluginManager, enableTarget, enable: true, context).ConfigureAwait(false);
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "disable", out var disableTarget)) {
@@ -53,7 +53,7 @@ public sealed class PluginCommand : ChatCommandBase {
                 TerminalHelper.WriteLine("用法: /plugin disable <name>");
                 return ChatCommandResult.Continue();
             }
-            return await TogglePluginAsync(disableTarget, enable: false, context).ConfigureAwait(false);
+            return await TogglePluginAsync(pluginManager, disableTarget, enable: false, context).ConfigureAwait(false);
         }
 
         TerminalHelper.WriteLine($"未知操作: {args}");
@@ -145,7 +145,21 @@ public sealed class PluginCommand : ChatCommandBase {
         return ChatCommandResult.Continue();
     }
 
-    private static async Task<ChatCommandResult> TogglePluginAsync(string name, bool enable, ChatCommandContext context) {
+    private static async Task<ChatCommandResult> TogglePluginAsync(IPluginManager? pluginManager, string name, bool enable, ChatCommandContext context) {
+        if (pluginManager is null) {
+            TerminalHelper.WriteLine("插件管理器未初始化");
+            return ChatCommandResult.Continue();
+        }
+
+        // 只有已加载的插件才可启用/禁用 —— 旧实现会把任意拼错的名字写进 disabledPlugins，
+        // 回执还报「已禁用」，配置里从此多出一个不存在的插件
+        var known = pluginManager.LoadedWorkflowPluginNames.Contains(name, StringComparer.OrdinalIgnoreCase)
+            || pluginManager.LoadedExternalPluginNames.Contains(name, StringComparer.OrdinalIgnoreCase);
+        if (!known) {
+            TerminalHelper.WriteLine($"插件 '{name}' 未加载");
+            return ChatCommandResult.Continue();
+        }
+
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
         if (configService is null) {
             if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
@@ -163,8 +177,10 @@ public sealed class PluginCommand : ChatCommandBase {
             if (enable) {
                 if (disabled.Remove(name)) {
                     var updatedJson = RelaxedJsonSerializer.Serialize(disabled, CliJsonContext.Default);
-                    await configService.SetAsync("plugins.disabledPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
-                    TerminalHelper.WriteLine($"{TerminalColors.Success}已启用插件: {name}（重启后生效）{AnsiStyleEnumConstants.Reset}");
+                    var saved = await configService.SetAsync("plugins.disabledPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
+                    TerminalHelper.WriteLine(saved
+                        ? $"{TerminalColors.Success}已启用插件: {name}（重启后生效）{AnsiStyleEnumConstants.Reset}"
+                        : $"{TerminalColors.Error}启用插件失败: {name}（配置保存失败）{AnsiStyleEnumConstants.Reset}");
                 } else {
                     TerminalHelper.WriteLine($"插件 '{name}' 未被禁用");
                 }
@@ -173,8 +189,10 @@ public sealed class PluginCommand : ChatCommandBase {
                 if (!disabledSet.Contains(name)) {
                     disabled.Add(name);
                     var updatedJson = RelaxedJsonSerializer.Serialize(disabled, CliJsonContext.Default);
-                    await configService.SetAsync("plugins.disabledPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
-                    TerminalHelper.WriteLine($"{TerminalColors.Success}已禁用插件: {name}（重启后生效）{AnsiStyleEnumConstants.Reset}");
+                    var saved = await configService.SetAsync("plugins.disabledPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
+                    TerminalHelper.WriteLine(saved
+                        ? $"{TerminalColors.Success}已禁用插件: {name}（重启后生效）{AnsiStyleEnumConstants.Reset}"
+                        : $"{TerminalColors.Error}禁用插件失败: {name}（配置保存失败）{AnsiStyleEnumConstants.Reset}");
                 } else {
                     TerminalHelper.WriteLine($"插件 '{name}' 已被禁用");
                 }

@@ -1,0 +1,15 @@
+#!/bin/sh
+# JCC pre-commit: 阻止 CRLF/混合行尾的文本文件进入 Git 索引。
+# 历史问题：CRLF 文本 blob 会让每个分支 checkout 后永久显示 modified（git checkout -- 也删不掉）。
+# 修复：git add --renormalize -- <文件>；安装：pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1
+
+PYTHON=python
+command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python3
+command -v "$PYTHON" >/dev/null 2>&1 || exit 0
+
+"$PYTHON" non_deliverables_tools/scripts/Verify-LineEndings.py --staged
+status=$?
+if [ "$status" -ne 0 ]; then
+    echo "[pre-commit] 行尾门禁失败：请按上方提示 renormalize 后重新提交。" >&2
+fi
+exit "$status"

@@ -23,7 +23,7 @@
 | 3 | `jcc mcp_search --json`、`jcc mcp_search git --json --bad-flag` 应输出结构化错误 | stderr 纯文本「用法…」「error: 未知选项…」，stdout 为空；`slash_list --json --bad` 同 | P1 | 已修：子命令用法/未知选项错误在 JSON 模式走统一错误包 |
 | 4 | `jcc -p hi --json-schema "{not json"` 应拒绝非法 Schema | 只打一条 `fail: [StructuredOutput] JSON Schema 验证失败` 日志，随后照常请求模型 | P1 | 已修：启动期校验，非法 Schema 在请求模型前终止（exit 2） |
 | 5 | `jcc -r 不存在 --json` 的下一步应是会话列表 | `hint: 请使用 /history 查看可用会话列表`；`/history` 是当前对话历史，不是可恢复会话列表 | P2 | 已修：改为 `/session list` |
-| 6 | `jcc tool bogus`、`jcc tool help bogus`、`jcc experience` 的错误应只讲用户动作 | 文案泄漏「CliToolCommand 动作分发层拦截」「节点查找层拦截」「experience 参数层拦截」等内部层名，共 20+ 处 | P2 | 统一去掉内部层名，保留正确写法 |
+| 6 | `jcc tool bogus`、`jcc tool help bogus`、`jcc experience` 的错误应只讲用户动作 | 文案泄漏「CliToolCommand 动作分发层拦截」「节点查找层拦截」「experience 参数层拦截」等内部层名，共 20+ 处 | P2 | 已修：统一去掉内部层名与实现术语，保留正确写法 |
 | 7 | `jcc -h options` 的 `--format` 说明应能预测实际输出 | 写「默认 text」，但 `mcp_search`/`mcp_schema`/`mcp_call` 默认输出 JSON（ADR 0069 决策 6） | P2 | 说明改为「子命令默认 json，对话默认 text」 |
 | 8 | `jcc schema --json --bad` 应拒绝未知选项 | 静默忽略 `--bad`，仍输出 5476 字节 schema，exit 0 | P2 | 与其他子命令一致：未知选项即报错 |
 | 9 | `jcc mcp_call echo` 的「是否想用」应只给真正相近的工具 | 建议 `edit`（与 `echo` 相差 3 个字符），误导用户 | P2 | 建议按编辑距离阈值 + 长度约束 |
@@ -59,6 +59,7 @@
 | 子命令错误结构化 | `mcp_search` / `mcp_schema` / `mcp_list` / `mcp_call` / `slash_list` / `slash_schema` | ✅ | `jcc mcp_search git --json --bad-flag` → stdout `{"ok":false,"error":{"code":"ARG_PARSE_ERROR","message":"未知选项 '--bad-flag'"…}}`，exit 1，stderr 空；`jcc mcp_schema --json` → `message":"用法: jcc mcp_schema <tool> [--json]"`；`jcc mcp_list --json --bad`、`jcc slash_list --json --bad`、`jcc slash_schema --json` 同样结构化；文本模式 `jcc mcp_search --format text` 仍把用法写 stderr、stdout 空 |
 | 非法 `--json-schema` 启动期拒绝 | 引擎启动 `McpInitModule.ConfigureAsync` | ✅ | `jcc -p hi --json-schema "{not json" --await 20` → stderr `配置项 'json-schema' 的值无效: JSON Schema 无效（$: 无效的JSON Schema…）` + `配置项: json-schema`，exit 2；stdout 空；未进入 `[AI助手] 开始处理`（修复前只打一条后台日志后继续请求模型） |
 | 会话恢复失败提示 | `-r/--resume` → `RESOURCE_SESSION_NOT_FOUND` | ✅ | `jcc --json -r definitely-no-such-session --await 10` → `{"ok":false,"error":{"code":"RESOURCE_SESSION_NOT_FOUND","message":"会话 'definitely-no-such-session' 不存在","hint":"在 jcc 交互界面输入 /session list 查看可恢复会话"…}}`，exit 5 |
+| 错误文案去内部层名 | `CliToolCommand` 全部错误出口、`ExperienceCommand` 全部错误出口 | ✅ | `jcc tool find` → `缺少查询关键词。` + 正确写法，exit 2；`jcc tool bogus` → `未知动作 'bogus'。` + 可用动作 + 正确写法，exit 2；`jcc tool help bogus` → `未找到节点 'bogus'。是否想用: tools？`，exit 1；`jcc tool call tools nope` → `分组 'tools' 内没有工具 'nope'。` + `该分组共 18 个工具（其中 9 个以独立进程运行）。`，exit 2；`jcc experience` → `缺少动作（experience reflect|propose|round|effective）。`，exit 1；`jcc experience propose` → `propose 缺少 --cue。`，exit 1。全文 `rg "拦截"` 仅剩一处代码注释 |
 
 ## 5. 未验证路径与残余风险
 

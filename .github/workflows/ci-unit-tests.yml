@@ -188,6 +188,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      # 行尾防线：索引里的文本文件必须是 LF（CRLF blob 会让每个分支永久显示 modified）。
+      - name: Verify tracked text files store LF in index
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-LineEndings.py
       # ADR 0157：13 份 node.yaml 各自自洽 + 与 group_map.yaml 双向一致。
       # 声明侧秒级失败，定位比等 13 个 exe 编完快得多（tool-node-reality 才管 exe）。
       - name: Verify node.yaml and group_map.yaml consistency

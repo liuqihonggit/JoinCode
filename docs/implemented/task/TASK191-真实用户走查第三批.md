@@ -25,7 +25,7 @@
 | 5 | `jcc -r 不存在 --json` 的下一步应是会话列表 | `hint: 请使用 /history 查看可用会话列表`；`/history` 是当前对话历史，不是可恢复会话列表 | P2 | 已修：改为 `/session list` |
 | 6 | `jcc tool bogus`、`jcc tool help bogus`、`jcc experience` 的错误应只讲用户动作 | 文案泄漏「CliToolCommand 动作分发层拦截」「节点查找层拦截」「experience 参数层拦截」等内部层名，共 20+ 处 | P2 | 已修：统一去掉内部层名与实现术语，保留正确写法 |
 | 7 | `jcc -h options` 的 `--format` 说明应能预测实际输出 | 写「默认 text」，但 `mcp_search`/`mcp_schema`/`mcp_call`/`mcp_list`/`slash_list` 默认输出 JSON（ADR 0069 决策 6），`tool tree` 又是纯文本 | P2 | 已修：改为「默认由各命令决定」，不再给错误默认值 |
-| 8 | `jcc schema --json --bad` 应拒绝未知选项 | 静默忽略 `--bad`，仍输出 5476 字节 schema，exit 0 | P2 | 与其他子命令一致：未知选项即报错 |
+| 8 | `jcc schema --json --bad` 应拒绝未知选项 | 静默忽略 `--bad`，仍输出 6796 字节 schema，exit 0 | P2 | 已修：未知选项按统一错误包拒绝，exit 1 |
 | 9 | `jcc mcp_call echo` 的「是否想用」应只给真正相近的工具 | 建议 `edit`（与 `echo` 相差 3 个字符），误导用户 | P2 | 建议按编辑距离阈值 + 长度约束 |
 | 10 | `jcc tool find git` 的输出应可直接阅读 | 提示文字原样带 Markdown 反引号：`（\`-h\` 看该组完整参数）` | P3 | 去掉反引号 |
 | 11 | `jcc mcp_schema git_status --format text` 的示例应能直接复制执行 | 生成 `jcc mcp_call git_status --% "{"working_dir":"<string>"}"`，内层引号未转义，照抄即语法错误 | P3 | 生成合法 JSON 示例并说明占位符 |
@@ -43,7 +43,7 @@
 | 5 | 会话恢复错误提示 | 指到 `/session list` |
 | 6 | `CliToolCommand` / `ExperienceCommand` | 删除内部层名，保留用户可执行的下一步 |
 | 7 | `CliArg.cs` `--format` 描述 | 不再声称统一默认值，改由各命令说明 |
-| 8 | `SchemaCommand` | 接入未知选项检测 |
+| 8 | `SchemaCliCommandNode` | 接入 `DetectUnknownOptions`，未知选项不再静默 |
 | 9 | 工具名建议 | 阈值收紧，避免远距离误报 |
 | 10 | `CliToolCommand` find 文案 | 去反引号 |
 | 11 | `McpCommand` 文本 schema 示例 | 合法 PowerShell 引号 |
@@ -61,6 +61,7 @@
 | 会话恢复失败提示 | `-r/--resume` → `RESOURCE_SESSION_NOT_FOUND` | ✅ | `jcc --json -r definitely-no-such-session --await 10` → `{"ok":false,"error":{"code":"RESOURCE_SESSION_NOT_FOUND","message":"会话 'definitely-no-such-session' 不存在","hint":"在 jcc 交互界面输入 /session list 查看可恢复会话"…}}`，exit 5 |
 | 错误文案去内部层名 | `CliToolCommand` 全部错误出口、`ExperienceCommand` 全部错误出口 | ✅ | `jcc tool find` → `缺少查询关键词。` + 正确写法，exit 2；`jcc tool bogus` → `未知动作 'bogus'。` + 可用动作 + 正确写法，exit 2；`jcc tool help bogus` → `未找到节点 'bogus'。是否想用: tools？`，exit 1；`jcc tool call tools nope` → `分组 'tools' 内没有工具 'nope'。` + `该分组共 18 个工具（其中 9 个以独立进程运行）。`，exit 2；`jcc experience` → `缺少动作（experience reflect|propose|round|effective）。`，exit 1；`jcc experience propose` → `propose 缺少 --cue。`，exit 1。全文 `rg "拦截"` 仅剩一处代码注释 |
 | `--format` 帮助如实描述 | `-h options` 输出 | ✅ | 修复前 `--format` 行写「默认 text」，但 `jcc mcp_list` 首行即 `{"ok":true,...}`（JSON）、`jcc tool tree` 首行 `CLI 工具节点目录:`（文本）；修复后 `jcc -h options` → `--format <值> 输出格式 (text/json/ndjson)；默认由各命令决定`，exit 0；`jcc mcp_list --format text` → `agent (15):` 首行，exit 0 |
+| `schema` 拒绝未知选项 | `SchemaCliCommandNode` / `jcc schema` | ✅ | `jcc schema --json --bad` → stdout `{"ok":false,"error":{"code":"ARG_PARSE_ERROR","message":"未知选项 '--bad'"…}}`，exit 1，stderr 空；`jcc schema --format text --bad` → stderr `error: 未知选项 '--bad'` + 命令回显，exit 1；成功路径 `jcc schema --json` 与 `jcc schema` 仍输出 6796 字节 schema，exit 0 |
 
 ## 5. 未验证路径与残余风险
 

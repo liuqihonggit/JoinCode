@@ -126,8 +126,12 @@ public sealed class SchemaCliCommandNode : CliCommandNodeBase {
     public override CliSubCommand Command => CliSubCommand.Schema;
 
     /// <inheritdoc />
-    public override ValueTask<int> ExecuteAsync(string[] args, CancellationToken ct) =>
-        new(ApplicationBuilder.ExecuteSchemaCommand());
+    public override ValueTask<int> ExecuteAsync(string[] args, CancellationToken ct) {
+        var unknownError = FlatSubCommandRouter.DetectUnknownOptions(args, CliArgCliOptionConstants.AllOptionNames);
+        if (unknownError is not null)
+            return new(FlatSubCommandRouter.WriteUsageError(args, unknownError));
+        return new(ApplicationBuilder.ExecuteSchemaCommand());
+    }
 }
 
 /// <summary>config-print — 打印合并后的完整配置树。</summary>

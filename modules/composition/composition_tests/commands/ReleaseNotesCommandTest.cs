@@ -79,11 +79,11 @@ public sealed class ReleaseNotesCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("Version 1.1.0:");
+        output.Should().Contain("版本 1.1.0:");
         output.Should().Contain("  · 新增 /falv 命令", "多行 Notes 应去空行逐条以 · 前缀渲染");
         output.Should().Contain("  · 修复启动崩溃");
         output.Should().Contain("  发布于: 2026-01-15", "发布时间应 yyyy-MM-dd 格式化");
-        output.Should().Contain("Version 1.0.0:");
+        output.Should().Contain("版本 1.0.0:");
         output.Should().Contain("  · 首个稳定版本");
     }
 

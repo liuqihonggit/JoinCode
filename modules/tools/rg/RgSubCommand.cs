@@ -12,8 +12,11 @@ internal static class RgSubCommand {
     /// <summary>执行 ripgrep 兼容搜索子命令：解析参数、修复转义、校验路径并调用 RgEngine 输出结果。</summary>
     public static async Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {
         var parsed = ParseArgs(args);
-        if (parsed is null)
-            return 1;
+        if (parsed is null) {
+            // ParseArgs 返回 null 有两种含义：打印帮助（成功）与用法错误（失败）。
+            // 之前统一返回 1，脚本无法把「没有匹配」与「参数写错」区分开（rg 约定错误是 2）。
+            return args.Any(static arg => arg is "-h" or "--help") ? 0 : 2;
+        }
 
         if (parsed.Output.ListFiles)
             return await ExecuteListFilesAsync(parsed, ct).ConfigureAwait(false);
@@ -30,13 +33,13 @@ internal static class RgSubCommand {
             if (pattern == "-") {
                 if (paths.Any(p => p == "-")) {
                     Console.Error.WriteLine("错误: pattern 和 path 不能同时为 '-'（stdin 只能读一次）。");
-                    return 1;
+                    return 2;
                 }
                 var stdinPattern = await Console.In.ReadToEndAsync(ct).ConfigureAwait(false);
                 pattern = stdinPattern.TrimEnd('\r', '\n');
                 if (string.IsNullOrEmpty(pattern)) {
                     Console.Error.WriteLine("错误: 从 stdin 读取的 pattern 为空。");
-                    return 1;
+                    return 2;
                 }
             }
 
@@ -49,11 +52,11 @@ internal static class RgSubCommand {
                 if (stdinContent is null) {
                     Console.Error.WriteLine($"错误: 没有指定搜索路径，且 {RgStreamRunner.InferredStdinTimeout.TotalSeconds:0} 秒内没有从 stdin 读到内容。");
                     Console.Error.WriteLine("      请显式传路径（jcc rg <pattern> <path>），或用 '-' 明确表示从 stdin 读取。");
-                    return 1;
+                    return 2;
                 }
                 if (string.IsNullOrEmpty(stdinContent)) {
                     Console.Error.WriteLine("错误: stdin 内容为空。请指定搜索路径，或通过管道提供搜索目标。");
-                    return 1;
+                    return 2;
                 }
                 var tempFile = Path.Combine(Path.GetTempPath(), $"jcc-rg-stdin-{Guid.NewGuid():N}.txt").Replace('\\', '/');
                 await File.WriteAllTextAsync(tempFile, stdinContent, ct).ConfigureAwait(false);
@@ -71,11 +74,11 @@ internal static class RgSubCommand {
 
             if (string.IsNullOrEmpty(pattern)) {
                 Console.Error.WriteLine("错误: pattern 为空");
-                return 1;
+                return 2;
             }
 
             if (!ValidatePaths(paths))
-                return 1;
+                return 2;
 
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(TimeSpan.FromSeconds(parsed.Output.TimeoutSeconds));
@@ -134,7 +137,7 @@ internal static class RgSubCommand {
     /// </summary>
     private static async Task<int?> ExecuteListFilesAsync(RgOptions opts, CancellationToken ct) {
         if (!ValidatePaths(opts.Search.Paths))
-            return 1;
+            return 2;
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(opts.Output.TimeoutSeconds));
@@ -595,15 +598,16 @@ internal static class RgSubCommand {
               1. PowerShell 把 \s 传成 \\s → 自动修复为 \s
               2. 缺少 path → stdin 被重定向时按 '-' 读（限 3 秒）；否则立即报错退出（禁止无路径扫盘）
               3. 根目录（C:\ / /）→ 拒绝扫盘
-              4. 超时 → 硬终止返回退出码 2
+              4. 超时 → 硬终止返回退出码 124
               5. 无匹配 → 退出码 1（对齐 rg）
               6. 二进制文件自动跳过，遵守 .gitignore
               7. mmap 零拷贝读取大文件（>64KB），PLINQ 并行，Span 零 GC 行遍历
 
             退出码:
               0 = 有匹配
-              1 = 无匹配或参数错误
-              2 = 超时
+              1 = 无匹配（与 ripgrep 一致）
+              2 = 参数/用法错误（路径非法、pattern 与 path 同时为 '-' 等）
+              124 = 搜索超时（已硬终止）
             """);
     }
 

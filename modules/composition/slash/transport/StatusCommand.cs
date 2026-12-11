@@ -109,7 +109,8 @@ public sealed class StatusCommand : ChatCommandBase {
         var panel = new TabPanel(
             ["概览", "Token 用量"],
             tabIndex => tabIndex switch {
-                0 => RenderOverview(new RenderOverviewContext(version, cwd, context.SessionId, context.SessionStartedAt, duration, providerName, currentModel, isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
+                // slash_call / MCP 等无会话上下文时这些字段是空串，直接渲染会变成「会话ID:     」这种断行
+                0 => RenderOverview(new RenderOverviewContext(version, cwd, OrDash(context.SessionId), context.SessionStartedAt, duration, OrDash(providerName), OrDash(currentModel), isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
                 1 => RenderTokenUsage(tokenInfo),
                 _ => string.Empty
             });
@@ -118,6 +119,8 @@ public sealed class StatusCommand : ChatCommandBase {
 
         return ChatCommandResult.Continue();
     }
+
+    private static string OrDash(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
 
     private static string RenderOverview(RenderOverviewContext ctx) {
         var sb = new StringBuilder();

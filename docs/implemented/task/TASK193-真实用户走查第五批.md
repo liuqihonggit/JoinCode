@@ -29,6 +29,7 @@
 | 11 | `/doctor` 在管道里不该吐出一行「1. 关闭」 | 诊断报告套在交互 `Dialog` 里，非交互执行时正文后残留一个空菜单项，像是命令没跑完 | P3 | 已修：非交互直接打印 `环境诊断` + 报告正文，不再创建 Dialog |
 | 12 | `/code-index bogus` 打错字不该全量重建索引 | 参数被完全忽略，直接跑 20 多秒的扫描/嵌入；用户以为查了个状态，实际在烧 CPU | P2 | 上游 #987（第六批）已用同一思路修掉：`未知参数 + 用法` 且不重建；本批去重，不再重复提交 |
 | 13 | `/tasks detail 9999` 该按「任务不存在」回话 | 裸文本参数被包成单个 `args` 字段后没有再拆词，`detail 9999` 整串被当成子命令 → `未知操作: detail 9999`，同时下面还列着「detail 可用」 | P2 | 已修：`GetSplitArgs` 对「只有一个 args 字符串字段」的裸文本再按空格拆词；新增 4 条拆分契约测试 |
+| 14 | `/status`、`/context` 在无会话上下文时该显示占位而非空白 | `会话ID:`、`供应商:`、`当前模型:`、`模型:` 后面直接跟换行，像字段丢了；`slash_call`/MCP 调用必然命中 | P3 | 已修：空值统一渲染为 `-` |
 
 ## 3. 修复落点映射
 
@@ -46,6 +47,7 @@
 | 10 | `ProjectRulesLoader.GetUserRulesDirectoryPaths` 及三处扫描点、`ProjectRulesLoaderTests` | 用户规则目录改绝对路径，加入 `JccDirectory/rules`；`LoadRulesAsync`/`HasRulesFile`/`TryGetRulesFilePath` 共用同一来源 |
 | 11 | `DoctorCommand.ExecuteAsync` | 非交互分支直接 `TerminalHelper.WriteLine`（标题 + 正文），仅有 TTY 时才走 Dialog |
 | 13 | `ChatCommandBase.GetSplitArgs`、新增 `SlashArgSplitTests` | 仅当 JSON 只有一个 `args` 字符串字段时拆词；键值字段值保持原样；`GetNormalizedArgs` 仍拼回整串 |
+| 14 | `StatusCommand.OrDash`、`ContextVisualizer.Render` | 字段值为空白时统一输出 `-`，不改真实数据 |
 
 ## 4. 四列验收表
 
@@ -63,6 +65,7 @@
 | 用户级 `.jcc/rules` 进上下文 | `/memory` 宣传的用户记忆、规则加载器 | ✅ | `ProjectRulesLoaderTests` 22 passed（新增 `LoadRulesAsync_UserJccRulesDir_Should_Load`：mock 命中 `JccDirectory/rules/user_rules.md` 时返回其内容） |
 | doctor 非交互无残留菜单 | `/doctor` | ✅ | `jcc slash_call /doctor --format text` 首行 `环境诊断`、末行 `并行实例: 8 (自动, CPU/2)`，exit 0；`^\s*1\. 关闭` 匹配数 0（修复前为 1）；`DoctorCommandTest` 7 passed |
 | 多段裸参数正确拆分 | `/tasks detail 9999`、`/tasks kill 9999`、`/tasks bogus`、`/model gpt-4o-mini` | ✅ | 前两者 `未找到任务: 9999`；`bogus` → `未知操作: bogus` + 可用操作；`/model` 仍按模型名解析；`SlashArgSplitTests` 4 passed |
+| 空字段有占位 | `/status`、`/context` | ✅ | `/status`：`会话ID: -`、`供应商: -`、`当前模型: -`（其余字段不变）；`/context`：`模型: -`；`StatusCommandTest`/`ContextVisualizer`/`ContextCommand` 共 17 passed |
 
 ## 5. 未验证路径与残余风险
 

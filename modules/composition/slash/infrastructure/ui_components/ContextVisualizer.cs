@@ -91,7 +91,7 @@ public sealed class ContextVisualizer {
     public string Render(ContextData data) {
         var sb = new StringBuilder();
         sb.AppendLine($"{AnsiStyleEnumConstants.Bold}上下文窗口{AnsiStyleEnumConstants.Reset}");
-        sb.AppendLine($"  模型: {data.Model}");
+        sb.AppendLine($"  模型: {(string.IsNullOrWhiteSpace(data.Model) ? "-" : data.Model)}");
         sb.AppendLine($"  已用 Token: {data.TotalTokens:N0} / {data.MaxTokens:N0}");
 
         if (data.Categories.Count > 0) {

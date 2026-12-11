@@ -1,4 +1,4 @@
-// LSP JSON-RPC 连接 —— exe 自持服务器进程，Content-Length 分帧，纯 BCL。
+﻿// LSP JSON-RPC 连接 —— exe 自持服务器进程，Content-Length 分帧，纯 BCL。
 
 
 
@@ -16,7 +16,7 @@ namespace JoinCode.CliNode.Code;
 /// </summary>
 internal sealed class LspConnection : IAsyncDisposable {
     private static readonly TimeSpan DefaultRequestTimeout = TimeSpan.FromSeconds(
-        int.TryParse(Environment.GetEnvironmentVariable(JccEnvVar.LspRequestTimeoutSeconds.ToValue()), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds : 180);
+        int.TryParse(Environment.GetEnvironmentVariable("JCC_LSP_REQUEST_TIMEOUT_SECONDS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds : 180);
 
     private readonly Process _process;
     private readonly Stream _toServer;

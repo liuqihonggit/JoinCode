@@ -1,4 +1,4 @@
-// web_fetch 的二级模型调用 —— 纯 BCL HttpClient 直调 OpenAI-compatible /chat/completions。
+﻿// web_fetch 的二级模型调用 —— 纯 BCL HttpClient 直调 OpenAI-compatible /chat/completions。
 // 与 code 组 CodeLlm、media 组 MediaLlm 同一套做法；三处重复是依赖墙的代价（每个 exe 只引契约层，
 // 不共享 Infrastructure），改这里时请同步那两处（有测试覆盖的部分在宿主侧）。
 
@@ -61,12 +61,12 @@ internal static class WebLlm {
     /// 少了这一步，<c>JCC_APP_DATA_FOLDER</c> 指向别处的多配置环境就会读到错的那份。
     /// </summary>
     public static string SettingsPath() {
-        var folder = Environment.GetEnvironmentVariable(JccEnvVar.AppDataFolder.ToValue());
+        var folder = Environment.GetEnvironmentVariable("JCC_APP_DATA_FOLDER");
         if (string.IsNullOrWhiteSpace(folder)) folder = ".jcc";
         var directory = Path.IsPathRooted(folder)
             ? folder
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder);
-        var fileName = Environment.GetEnvironmentVariable(JccEnvVar.SettingsFileName.ToValue());
+        var fileName = Environment.GetEnvironmentVariable("JCC_SETTINGS_FILE_NAME");
         if (string.IsNullOrWhiteSpace(fileName)) fileName = "settings.yml";
         return Path.Combine(directory, fileName);
     }

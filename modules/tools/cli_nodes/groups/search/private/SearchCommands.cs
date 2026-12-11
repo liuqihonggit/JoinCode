@@ -1,4 +1,4 @@
-
+﻿
 
 
 
@@ -262,7 +262,7 @@ internal static class SearchCommands {
     // ── ripgrep 通道 ─────────────────────────────────────────────────────────
 
     private static string? FindRipgrep() {
-        var configured = Environment.GetEnvironmentVariable(JccEnvVar.RgExe.ToValue());
+        var configured = Environment.GetEnvironmentVariable("JCC_RG_EXE");
         if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured)) return configured;
         var name = OperatingSystem.IsWindows() ? "rg.exe" : "rg";
         foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)

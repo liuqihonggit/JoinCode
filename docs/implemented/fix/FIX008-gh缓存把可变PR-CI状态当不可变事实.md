@@ -3,7 +3,7 @@
 > 📍 导航: [docs/README.md](../../README.md)（唯一入口）
 
 - 状态：fixed（代码修复 + ADR 0132 部署 + 真机验收，见 §4）
-- 日期：2026-12-11
+- 日期：2026-12-11（初版）、2026-12-12（补 `--json state` 语义与路径段判定）
 - 关联：`modules/tools/gh/api/CacheGitHubApiClient.cs`、`GitHubToolHandlers.Pr*.cs`、ADR 0132
 
 ## 1. 复现
@@ -51,6 +51,26 @@ PR #977: docs: 补记 DSG058 模型级验收与宿主启动缺口
 - API 与 GraphQL 读取改用 `GetWithTtlAsync`（只判过期，不续期），日志类继续用 `GetWithTtlAndRenewAsync`。
 - `pr view`/`pr checks` 的 `--refresh` 保留为兼容参数，仍可清除旧版本残留的缓存 key；默认查询不再依赖它。
 - `PrDetailResponse` 增加 `merged`/`merged_at`，摘要优先显示 `merged`，不再把已合并 PR 误报成 `closed`。
+
+### 3.1 补充修复（2026-12-12）：摘要修好了，`--json state` 还是 closed
+
+第一轮只修了人类可读摘要，脚本消费方仍会踩同一个坑：部署版执行
+
+```
+jcc gh pr view 977 --json state,merged,merged_at
+{"state":"closed","merged":true,"merged_at":"2026-12-11T15:38:42Z"}
+```
+
+`state` 仍是 REST 原值 `closed`，与系统 `gh` 的 `MERGED` 语义不一致；只看 `state` 的脚本依旧会被误导。同时发现第一轮缓存判定用整串 `path.Contains("/pulls")`：如果 owner 或 repo 恰好叫 `pulls`，该仓库的所有端点都会被误判为 PR 状态并关闭缓存。
+
+补充实现：
+
+- `GitHubToolHandlers.IsMergedPr(JsonElement)` 统一判定：`merged=true` 或 `merged_at` 非空即已合并。
+- `WriteFilteredObject` 在请求字段为 `state` 且 `IsMergedPr` 为真时输出 `"MERGED"`（对齐系统 gh 的大写枚举）；`SummarizePr` 仍输出小写 `merged`。
+- `GetPrViewWithRollupAsync` 的增强 JSON 路径（`--json state,statusCheckRollup`）同样归一化，避免绕过过滤逻辑。
+- `CacheGitHubApiClient.IsVolatileGitHubState` 改为按 REST 路径段解析：`repos/{owner}/{repo}/pulls...`、`actions/runs...`、`commits/{sha}/check-runs|check-suites|status|statuses...`、顶层 `check-runs|check-suites|statuses`；先剥离 query 再分段，`owner/repo` 名字不会误伤。
+- `search` 判定补上无前导斜杠的 `search/...`，真实 handler 路径 `search/issues` 能命中 2 分钟 TTL。
+- 部署脚本 `Copy-Item` 增加 3 次短退避重试：`NativeTui.Host.dll` / `Infrastructure.dll` 被占用时不再要求人工重跑整个部署。
 
 ## 4. 验收
 
@@ -165,10 +185,52 @@ PR #977: docs: 补记 DSG058 模型级验收与宿主启动缺口
 | 日志/反查索引保留长缓存与续期 | `gh run view --log` | ✅ | 第二次日志查询 `命中1 未命中1` |
 | PR DTO 增加 `merged`，摘要显示 merged | `gh pr view` | ✅ | 真机输出 `状态: merged` |
 | `--refresh` 兼容清旧 key | `gh pr view --refresh`、`gh pr checks --refresh` | ✅ | `PrView_WithRefresh_EvictsCacheAndRefetches`、`PrChecks_WithRefresh_EvictsCacheAndRefetches` 通过 |
+| `--json state` 对已合并 PR 输出 `MERGED` | `gh pr view/list --json state` | ✅ | 真机 `{"state":"MERGED"}`；`--jq .state` 输出 `MERGED` |
+| 缓存路径按 REST 段判定，不误伤 owner/repo 名 `pulls` | 所有 `gh api` 缓存读写 | ✅ | `WriteApiAsync_RepoNamedPulls_IsNotMistakenForPrState` 通过 |
+| 部署脚本单文件拷贝重试 3 次 | `Deploy-JccDev.ps1` | ✅ | 本次 `-SkipBuild` 部署通过；占用路径单测无（脚本级） |
+
+### 4.7 补充修复真机验收（2026-12-12）
+
+单测：`GhCacheServiceTest|GitHubToolHandlersTests` 过滤集 **498 通过，0 失败**（新增 3 条：repo 名 `pulls`、`pr view --json state`、`pr list --json state`）。
+
+编译：`JoinCode.csproj` 0 警告 0 错误（05:13.90）。
+
+部署：`Deploy-JccDev.ps1 -SkipBuild` 通过，`主项目 206 个文件与产物逐项一致`，`工具节点 13 组 / 635 工具`，委托链路命中 `dev/tools/jcc-gh.exe`。
+
+部署版真机（`C:\Users\54076\bin\jcc.d\dev\jcc.exe`）：
+
+```
+--- pr view json state ---
+{"state":"MERGED","merged":true,"merged_at":"2026-12-11T15:38:42Z"}
+<gh-meta>⏱ 3541ms | ... | 缓存 命中0 未命中1</gh-meta>
+
+--- pr view enhanced json state ---
+MERGED
+<gh-meta>⏱ 3692ms | ... | 缓存 命中0 未命中2</gh-meta>
+
+--- pr list merged json state ---
+[{"state":"MERGED","number":979,...},{"state":"MERGED","number":978,...},{"state":"MERGED","number":977,...}]
+<gh-meta>⏱ 2403ms | ... | 缓存 命中0 未命中1</gh-meta>
+```
+
+缓存策略回归：
+
+```
+--- issue list run1 ---
+缓存 命中0 未命中1
+--- issue list run2 ---
+缓存 命中1 未命中0
+--- pr view run2 ---
+缓存 命中0 未命中1，状态: merged
+```
+
+普通列表仍命中缓存、PR 详情仍直连，证明路径段判定没有把非 PR 端点误关。
 
 ## 5. 风险与未验证
 
 - **API 调用量上升**：PR/CI 状态不再缓存，连续查询会真实消耗 rate limit；这是用成本换正确性，日志/不可变数据仍有长缓存。
 - **issue 等其他可变 detail 仍有 30 秒窗口**：本次只把 PR/CI/run 状态设为直连；issue 标题/状态变化在 30 秒内仍可能读到旧值，后续若出现同类投诉再按同一策略收紧。
 - **旧缓存 key 不主动全量清理**：新代码不再读取它们，自然过期后由清理服务回收；需要立即清时用 `--refresh`。
+- **`state` 大写 `MERGED`**：对齐系统 gh 的 JSON 枚举；如有旧脚本按小写 `merged` 匹配，需要改为大小写不敏感。
+- **部署重试只验证了正常路径**：本次部署未复现文件占用，3 次退避的失败分支没有真实占用场景覆盖。
 - **未验证**：GitHub Enterprise/自定义 base URL 的路径大小写变体；当前 `IsVolatileGitHubState` 使用 OrdinalIgnoreCase，预期不受影响，但未在 GHE 实例实测。

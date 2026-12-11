@@ -116,6 +116,11 @@ public partial class GitHubToolHandlers {
             foreach (var field in fieldList) {
                 if (string.Equals(field, "statusCheckRollup", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(field, "autoMergeRequest", StringComparison.OrdinalIgnoreCase)) continue;
+                if (field.Equals("state", StringComparison.OrdinalIgnoreCase) && IsMergedPr(prDoc.RootElement)) {
+                    writer.WritePropertyName(field);
+                    writer.WriteStringValue("MERGED");
+                    continue;
+                }
                 if (prDoc.RootElement.TryGetProperty(field, out var value)) {
                     writer.WritePropertyName(field);
                     value.WriteTo(writer);

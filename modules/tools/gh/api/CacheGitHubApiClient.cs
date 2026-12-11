@@ -524,13 +524,31 @@ internal sealed class GhCacheService : IGhCacheService {
     }
 
     /// <summary>PR/CI/run 的可变状态端点 — 必须每次读实时值</summary>
-    private static bool IsVolatileGitHubState(string path) =>
-        path.Contains("/pulls", StringComparison.OrdinalIgnoreCase)
-        || path.Contains("/check-runs", StringComparison.OrdinalIgnoreCase)
-        || path.Contains("/check-suites", StringComparison.OrdinalIgnoreCase)
-        || path.Contains("/statuses", StringComparison.OrdinalIgnoreCase)
-        || path.Contains("/actions/runs", StringComparison.OrdinalIgnoreCase)
-        || path.EndsWith("/status", StringComparison.OrdinalIgnoreCase);
+    private static bool IsVolatileGitHubState(string path) {
+        // 按 REST 路径段判定，不能对整串做 Contains：owner/repo 恰叫 pulls 时会把整个仓库误判为可变状态。
+        var pathOnly = path.Split('?', 2)[0].TrimStart('/');
+        var segments = pathOnly.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var repoRelative = segments.Length >= 3 && segments[0].Equals("repos", StringComparison.OrdinalIgnoreCase)
+            ? segments[3..]
+            : segments;
+        if (repoRelative.Length == 0) return false;
+        if (repoRelative[0].Equals("pulls", StringComparison.OrdinalIgnoreCase)) return true;
+        if (repoRelative[0].Equals("check-runs", StringComparison.OrdinalIgnoreCase)
+            || repoRelative[0].Equals("check-suites", StringComparison.OrdinalIgnoreCase)
+            || repoRelative[0].Equals("statuses", StringComparison.OrdinalIgnoreCase)) return true;
+        if (repoRelative[0].Equals("actions", StringComparison.OrdinalIgnoreCase)
+            && repoRelative.Length >= 2
+            && repoRelative[1].Equals("runs", StringComparison.OrdinalIgnoreCase)) return true;
+        if (repoRelative[0].Equals("commits", StringComparison.OrdinalIgnoreCase)) {
+            for (var i = 2; i < repoRelative.Length; i++) {
+                if (repoRelative[i].Equals("check-runs", StringComparison.OrdinalIgnoreCase)
+                    || repoRelative[i].Equals("check-suites", StringComparison.OrdinalIgnoreCase)
+                    || repoRelative[i].Equals("status", StringComparison.OrdinalIgnoreCase)
+                    || repoRelative[i].Equals("statuses", StringComparison.OrdinalIgnoreCase)) return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>auto-merge / CI rollup 等 GraphQL 可变字段不缓存</summary>
     private static bool IsVolatileGraphql(string? body) =>

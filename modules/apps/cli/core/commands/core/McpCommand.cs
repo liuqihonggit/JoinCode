@@ -204,7 +204,12 @@ public sealed class McpCliCommand {
                     WriteToolNames(names);
                 }
                 TerminalHelper.NewLine();
-                if (boundaryNote is not null) TerminalHelper.WriteLine($"提示: {boundaryNote}");
+                if (boundaryNote is not null) {
+                    var parts = boundaryNote.Split(": ", 2, StringSplitOptions.None);
+                    TerminalHelper.WriteLine($"提示: {parts[0]}");
+                    if (parts.Length > 1)
+                        TerminalHelper.WriteLine($"  {parts[1]}");
+                }
                 TerminalHelper.WriteLine($"总计: {filtered.Count} 个工具（用 jcc mcp_schema <工具名> 查看参数详情）");
             }
             return 0;

@@ -1,4 +1,4 @@
-
+﻿
 namespace Core.DependencyInjection;
 
 /// <summary>
@@ -21,6 +21,14 @@ public static class NodeFactoryContribution {
     /// <returns>键为 <c>consumer:nodeId</c> 的工厂序列。</returns>
     public static IEnumerable<KeyValuePair<string, Func<IServiceProvider, object>>> Create() {
         // 生成物类名带程序集后缀，避免 InternalsVisibleTo 下的跨程序集同名冲突（CS0436）。
-        return NodeFactoryCatalog_JoinCodeComposition.Create();
+        foreach (var pair in NodeFactoryCatalog_JoinCodeComposition.Create()) {
+            yield return pair;
+        }
+
+        // 能力节点走 YAML 绑定：其节点 ID 常量由 CapabilityNodesGenerator 生成，
+        // 无法作为另一个生成器可见的 Attribute 实参。
+        foreach (var pair in global::JoinCode.Composition.NodeRegistry.NodeBindingCatalog_JoinCode_Composition.CreateFactories()) {
+            yield return pair;
+        }
     }
 }

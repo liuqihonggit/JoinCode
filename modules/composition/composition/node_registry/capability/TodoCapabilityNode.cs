@@ -1,7 +1,6 @@
-namespace JoinCode.Composition.NodeRegistry;
+﻿namespace JoinCode.Composition.NodeRegistry;
 
 /// <summary>待办能力节点。</summary>
-[NodeFactory(CapabilityNodes.ConsumerId, Id)]
 public sealed class TodoCapabilityNode : ICapabilityNode {
     /// <summary>节点 ID。</summary>
     public const string Id = CapabilityNodes.Todo;

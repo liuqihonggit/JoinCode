@@ -1,4 +1,4 @@
-namespace JoinCode.Pipelines;
+﻿namespace JoinCode.Pipelines;
 
 /// <summary>
 /// 管道组装的工厂零件（ADR 0182）——装配由 <c>services/pipelines-flows.yaml</c> 声明，这里只负责「怎么造」。
@@ -12,19 +12,19 @@ public static class PipelineParts {
     /// <summary>Web 上下文指标中间件（遥测服务可选）。</summary>
     /// <param name="sp">DI 容器。</param>
     /// <returns>Web 指标中间件。</returns>
-    internal static MetricsMiddleware<WebContext> CreateWebMetrics(IServiceProvider sp) =>
+    public static MetricsMiddleware<WebContext> CreateWebMetrics(IServiceProvider sp) =>
         new(sp.GetService<ITelemetryService>());
 
     /// <summary>Skill 上下文指标中间件（遥测服务可选）。</summary>
     /// <param name="sp">DI 容器。</param>
     /// <returns>Skill 指标中间件。</returns>
-    internal static MetricsMiddleware<SkillContext> CreateSkillMetrics(IServiceProvider sp) =>
+    public static MetricsMiddleware<SkillContext> CreateSkillMetrics(IServiceProvider sp) =>
         new(sp.GetService<ITelemetryService>());
 
     /// <summary>Code 上下文指标中间件（遥测服务可选）。</summary>
     /// <param name="sp">DI 容器。</param>
     /// <returns>Code 指标中间件。</returns>
-    internal static MetricsMiddleware<CodeContext> CreateCodeMetrics(IServiceProvider sp) =>
+    public static MetricsMiddleware<CodeContext> CreateCodeMetrics(IServiceProvider sp) =>
         new(sp.GetService<ITelemetryService>());
 
     /// <summary>Chat 聊天管道（Stream），装配后随 profile 切换重建。</summary>

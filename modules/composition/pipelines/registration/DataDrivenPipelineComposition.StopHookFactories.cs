@@ -15,18 +15,18 @@ public static partial class DataDrivenPipelineComposition {
     /// <summary>创建 AutoDream StopHook 主实例。</summary>
     /// <param name="sp">DI 容器。</param>
     /// <returns>AutoDream 停止钩子。</returns>
-    internal static AutoDreamStopHook CreateAutoDreamStopHook(IServiceProvider sp) =>
+    public static AutoDreamStopHook CreateAutoDreamStopHook(IServiceProvider sp) =>
         new(() => ResolveAutoDreamTrigger(sp), sp.GetService<ILogger<AutoDreamStopHook>>());
 
     /// <summary>转发到已注册的 AutoDream StopHook 单例。</summary>
     /// <param name="sp">DI 容器。</param>
     /// <returns>查询停止钩子接口。</returns>
-    internal static Core.Query.StopHooks.IQueryStopHook ResolveQueryStopHook(IServiceProvider sp) =>
+    public static Core.Query.StopHooks.IQueryStopHook ResolveQueryStopHook(IServiceProvider sp) =>
         sp.GetRequiredService<AutoDreamStopHook>();
 
     /// <summary>转发到已注册的 AutoDream StopHook 单例。</summary>
     /// <param name="sp">DI 容器。</param>
     /// <returns>停止钩子后台排空接口。</returns>
-    internal static Core.Query.StopHooks.IStopHookBackgroundWork ResolveStopHookBackgroundWork(IServiceProvider sp) =>
+    public static Core.Query.StopHooks.IStopHookBackgroundWork ResolveStopHookBackgroundWork(IServiceProvider sp) =>
         sp.GetRequiredService<AutoDreamStopHook>();
 }

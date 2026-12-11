@@ -168,8 +168,16 @@ public sealed class McpCliCommand {
                     .Select(t => t.Category)
                     .OfType<string>()
                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(c => c, StringComparer.OrdinalIgnoreCase);
-                return OutputError($"未知分类: {category}。可用分类: {string.Join(", ", available)}", json);
+                    .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                var message = $"未知分类: {category}。可用分类: {string.Join(", ", available)}";
+                if (!json) {
+                    TerminalHelper.WriteError($"未知分类: {category}。可用分类:");
+                    foreach (var name in available)
+                        TerminalHelper.WriteError($"  {name}");
+                    return 1;
+                }
+                return OutputError(message, true);
             }
 
             if (json) {
@@ -191,7 +199,9 @@ public sealed class McpCliCommand {
                     .OrderBy(g => g.Key);
 
                 foreach (var g in grouped) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Info}{g.Key}{AnsiStyleEnumConstants.Reset} ({g.Count()}): {string.Join(", ", g.OrderBy(t => t.Name).Select(t => t.Name))}");
+                    var names = g.OrderBy(t => t.Name).Select(t => t.Name).ToList();
+                    TerminalHelper.WriteLine($"{TerminalColors.Info}{g.Key}{AnsiStyleEnumConstants.Reset} ({names.Count}):");
+                    WriteToolNames(names);
                 }
                 TerminalHelper.NewLine();
                 if (boundaryNote is not null) TerminalHelper.WriteLine($"提示: {boundaryNote}");
@@ -199,6 +209,20 @@ public sealed class McpCliCommand {
             }
             return 0;
         }, ct: ct, skipToolFilter: true);
+
+    /// <summary>工具名列表按显示宽度换行 — 避免长分类单行数百字符。</summary>
+    private static void WriteToolNames(IReadOnlyList<string> names, int width = 100) {
+        var line = new StringBuilder("  ");
+        foreach (var name in names) {
+            if (line.Length > 2 && line.Length + name.Length + 2 > width) {
+                TerminalHelper.WriteLine(line.ToString());
+                line.Clear().Append("  ");
+            }
+            if (line.Length > 2) line.Append(", ");
+            line.Append(name);
+        }
+        if (line.Length > 2) TerminalHelper.WriteLine(line.ToString());
+    }
 
     internal static Task<int> ExecuteSearchAsync(string query, bool json, CancellationToken ct = default)
         => WithHostAsync(async services => {
@@ -529,6 +553,7 @@ public sealed class McpCliCommand {
                 var shellHint = LlmJsonHelper.BuildShellQuoteHint(json);
                 if (shellHint is not null)
                     TerminalHelper.WriteError(shellHint);
+                TerminalHelper.WriteError("正确写法: jcc mcp_call <工具> \"{\\\"参数\\\":\\\"值\\\"}\" 或 --args-file <合法 JSON 文件>");
             }
             return null;
         }

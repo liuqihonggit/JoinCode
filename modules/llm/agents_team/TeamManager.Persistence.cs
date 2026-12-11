@@ -52,6 +52,14 @@ public sealed partial class TeamManager {
                         room = room with { MemberDetails = detailList.ToImmutableHamT(m => m.AgentId) };
                     }
 
+                    // 恢复发言模式与轮盘状态（DSG059 / ADR 0203）
+                    if (data.SpeakingModes is not null && data.SpeakingModes.TryGetValue(team.TeamId, out var mode)) {
+                        room = room with { SpeakingMode = mode };
+                    }
+                    if (data.RoundRobins is not null && data.RoundRobins.TryGetValue(team.TeamId, out var rr)) {
+                        room = room with { RoundRobin = rr.ToState() };
+                    }
+
                     _registry.AddRoom(team.TeamId, room);
                 }
             }
@@ -88,7 +96,13 @@ public sealed partial class TeamManager {
                 TeamMemberDetails = roomsSnapshot.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.MemberDetails.Values.ToList()),
                 AgentToTeam = new Dictionary<string, string>(_registry.SnapshotAgentToTeam()),
                 TeamCounter = _teamCounter,
-                MessageCounter = _messageCounter
+                MessageCounter = _messageCounter,
+                SpeakingModes = roomsSnapshot
+                    .Where(kvp => kvp.Value.SpeakingMode != SpeakingMode.FreeChat)
+                    .ToDictionary(kvp => kvp.Key, kvp => kvp.Value.SpeakingMode),
+                RoundRobins = roomsSnapshot
+                    .Where(kvp => kvp.Value.RoundRobin is not null)
+                    .ToDictionary(kvp => kvp.Key, kvp => RoundRobinStateData.FromState(kvp.Value.RoundRobin ?? new RoundRobinState()))
             };
 
             var dir = Path.GetDirectoryName(_stateFilePath);

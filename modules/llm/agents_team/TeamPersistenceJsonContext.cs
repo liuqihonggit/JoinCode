@@ -7,6 +7,8 @@ namespace Core.Agents.Coordinator;
 [JsonSerializable(typeof(TeamStateData))]
 [JsonSerializable(typeof(ChatRoomStateData))]
 [JsonSerializable(typeof(RoundRobinStateData))]
+[JsonSerializable(typeof(Dictionary<string, SpeakingMode>))]
+[JsonSerializable(typeof(Dictionary<string, RoundRobinStateData>))]
 [JsonSerializable(typeof(List<TeamInfo>))]
 [JsonSerializable(typeof(List<TeamMessage>))]
 [JsonSerializable(typeof(List<TeamAllowedPath>))]

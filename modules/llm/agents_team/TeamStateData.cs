@@ -25,4 +25,10 @@ public sealed class TeamStateData {
 
     /// <summary>消息 ID 计数器</summary>
     public int MessageCounter { get; set; }
+
+    /// <summary>各房间发言模式映射（teamId → mode）— DSG059 / ADR 0203。</summary>
+    public Dictionary<string, SpeakingMode> SpeakingModes { get; set; } = [];
+
+    /// <summary>各房间轮盘状态映射（teamId → 轮盘快照）— DSG059 / ADR 0203。</summary>
+    public Dictionary<string, RoundRobinStateData> RoundRobins { get; set; } = [];
 }

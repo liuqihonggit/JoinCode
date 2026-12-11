@@ -25,10 +25,11 @@
 - [x] T2.6 全仓编译（239 项目通过）→ 真机 mcp_call team_list 探活无回归 → commit（模式切换闭环在 P3 工具层验）
 
 ### P3 工具层
-- [ ] T3.1 `TeamToolName` 增 4 工具 + 安全类
-- [ ] T3.2 `TeamToolHandlers` 四工具实现 + 诊断
-- [ ] T3.3 提示词 section / 本地化 key
-- [ ] T3.4 编译 → 真机 mcp_call 验一轮闭环（发言/沉默/让贤）→ commit
+- [x] T3.1 `TeamToolName` 增 4 工具 + 安全类
+- [x] T3.2 `TeamToolHandlers` 四工具实现 + 诊断
+- [x] T3.3 RoundTurn 文本投影（上下文+水位+选项）；提示词 section 复用工具描述（本期不改独立 section）
+- [x] T3.4 编译 → 真机 mcp_call 验一轮闭环（发言/沉默/让贤/公平轮转）→ commit
+- [x] T3.5 修复真机发现的持久化 bug：模式/轮盘状态须存 `TeamStateData` 而非 `ChatRoomStateData`
 
 ### P4 开关与验收
 - [ ] T4.1 `JccEnvVar` + `JccFeatureFlag` + `JccFeatureFlags` + XML 注释
@@ -41,19 +42,32 @@
 
 | 功能点 | 基建实现 | 消费点 | 已实现 | 已验收（真机） |
 |--------|----------|--------|--------|----------------|
-| F1 公平轮转（每人每轮一次，沉默计入） | RoundRobinScheduler | P1 单测 | ☐ | ☐ |
-| F2 水位线（累积达标 → NeedsSpeak） | RoundRobinState.Waterline | P1 单测 | ☐ | ☐ |
-| F3 三选项（发言/沉默/让贤） | SpeechChoice + RoundTurn | P3 工具 | ☐ | ☐ |
-| F4 主持人切模式（自由/轮盘） | SpeakingMode + 权限校验 | P2/P3 | ☐ | ☐ |
-| F5 乱序发言（沉默不广播但轮盘前进） | SubmitSpeechAsync | P2/P3 | ☐ | ☐ |
+| F1 公平轮转（每人每轮一次，沉默计入） | RoundRobinScheduler | P1 单测 | ✅ | ✅ 单测 10/10 + 真机 alice→bob→carol→第2轮alice |
+| F2 水位线（累积达标 → NeedsSpeak） | RoundRobinState.Waterline | P1 单测 | ✅ | ✅ 真机沉默后水位 0→1、发言后 1→0 |
+| F3 三选项（发言/沉默/让贤） | SpeechChoice + RoundTurn | P3 工具 | ✅ | ✅ 真机 RoundTurn 呈现三选项 |
+| F4 主持人切模式（自由/轮盘） | SpeakingMode + 权限校验 | P2/P3 | ✅ | ✅ 真机 set/get 模式 round_robin 成功 |
+| F5 乱序发言（沉默不广播但轮盘前进） | SubmitSpeechAsync | P2/P3 | ✅ | ✅ 真机 alice 沉默→下一轮 bob（不重复点） |
 | F6 开关回滚（off 回自由聊天） | JccFeatureFlag + 诊断 | P4 | ☐ | ☐ |
-| F7 持久化重启不丢模式状态 | ChatRoomStateData 双向 | P2 | ☐ | ☐ |
+| F7 持久化重启不丢模式状态 | TeamStateData 双向 | P2/P3 | ✅ | ✅ 真机跨进程读回 round_robin（修复后） |
 
 ## 真机验收命令记录（施工逐条回填真实输出）
 
 > 格式：`命令` → `真实输出摘要` → 覆盖路径（成功/失败/边界）
 
-施工后回填。
+以下均为真实执行输出摘要（exe: `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`，团队 `team_0048_20261211170557`）：
+
+| 命令 | 真实输出摘要 | 覆盖路径 |
+|------|--------------|----------|
+| `mcp_call team_set_speaking_mode {"team_id":..,"mode":"round_robin","moderator_id":"alice"} --json` | `ok:true`「发言模式已切换为 轮盘辩论 (round_robin)」 | 成功-主持人切换 |
+| `mcp_call team_get_speaking_mode {"team_id":..} --json`（独立进程） | 「发言模式: 轮盘辩论 (round_robin)」 | 成功-持久化跨进程 |
+| `mcp_call team_advance_round` ×4 | alice→bob→carol(本轮遍历完成)→第2轮 alice | 成功-公平轮转 |
+| `mcp_call team_speech_choice {choice:"silent"}` + advance | 「已沉默」；下次点 bob，水位 1/3 | 成功-沉默乱序+水位累加 |
+| `mcp_call team_speech_choice {choice:"yield"}` + advance | 「已让贤」；立即推进到 carol（非自己） | 成功-让贤 |
+| `mcp_call team_speech_choice {choice:"speak",content:"轮盘第一轮的真机发言"}` | 「已发言并广播」；水位 0/3；消息历史读到该内容 | 成功-发言广播+水位清零 |
+| `mcp_call team_advance_round`（free_chat 团队） | `execution_failed`「当前为自由聊天模式，无需推进轮盘」 | 失败-模式守卫 |
+
+修复记录：首轮验收发现 set 成功但独立进程读回 `free_chat`。根因——`TeamManager.SaveStateAsync` 序列化 `TeamStateData`，而初版只改了 `ChatRoomStateData`。修复后 `TeamStateData` 增 `SpeakingModes`/`RoundRobins` 映射并双向转换，真机复验通过（见上表第2行）。
 
 <!-- 🤖 Auto Decision: P1 公平轮转做成零 IO 纯静态调度器（RoundRobinScheduler），而非塞进 TeamActor；原因: 公平不变量需确定性单测钉死，起 Actor 管道违背 ADR 0186/0194；替代方案: TeamActor 内联轮转（测试需起管道，已否决）；验证: dotnet test --filter RoundRobinSchedulerTests 10/10 通过 235ms，Abstractions.Models.csproj 0 警告 0 错误。 -->
 <!-- 🤖 Auto Decision: P2 发言模式/轮盘状态挂进 ChatRoomState 并随房间持久化，写操作走 TeamActor 串行；原因: 复用现有去重/持久化/串行化，避免 cursor 并发错乱；替代方案: 独立内存字典（重启丢失、与房间状态割裂，已否决）；验证: 全仓 239 项目编译通过；真机 jcc.exe mcp_call team_list '{}' --json 返回 ok:true 且 47 个旧团队正常读出（新增字段默认值向后兼容）。 -->
+<!-- 🤖 Auto Decision: P3 真机发现模式切换跨进程丢失，根因是持久化载体误判为 ChatRoomStateData，实为 TeamStateData；原因: SaveStateAsync 序列化 TeamStateData；替代方案: 双写两份 DTO（状态源分裂，已否决）；验证: TeamStateData 增 SpeakingModes/RoundRobins 双向转换后，真机独立进程读回 round_robin 成功，四工具闭环全通过。 -->

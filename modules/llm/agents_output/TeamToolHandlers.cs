@@ -328,6 +328,141 @@ public class TeamToolHandlers {
         return ToolResultBuilder.Success().WithText(response.ToString()).Build();
     }
 
+    /// <summary>设置发言模式（仅群主/管理员）— DSG059 / ADR 0203。</summary>
+    [McpTool(TeamToolNameEnumConstants.TeamSetSpeakingMode, "Set room speaking mode (free_chat/round_robin)", "team")]
+    public async Task<ToolResult> TeamSetSpeakingModeAsync(
+        [McpToolParameter("Team ID")] string team_id,
+        [McpToolParameter("Speaking mode: free_chat or round_robin")] string mode,
+        [McpToolParameter("Moderator agent ID (owner/admin)")] string moderator_id,
+        CancellationToken cancellationToken = default) {
+        if (!TryParseSpeakingMode(mode, out var parsed)) {
+            var diag = BuildValidationDiagnostic("team_set_speaking_mode", $"未知发言模式: {mode}（可选: free_chat / round_robin）");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var result = await _teamManager.SetSpeakingModeAsync(team_id, parsed, moderator_id, cancellationToken).ConfigureAwait(false);
+        if (!result.Success) {
+            var diag = BuildOperationFailedDiagnostic("team_set_speaking_mode", result.ErrorMessage ?? "设置失败");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var text = $"发言模式已切换为 {FormatSpeakingMode(parsed)}\n房间: {team_id}";
+        return ToolResultBuilder.Success().WithText(text).Build();
+    }
+
+    /// <summary>查询发言模式 — DSG059 / ADR 0203。</summary>
+    [McpTool(TeamToolNameEnumConstants.TeamGetSpeakingMode, "Get room speaking mode", "team")]
+    public async Task<ToolResult> TeamGetSpeakingModeAsync(
+        [McpToolParameter("Team ID")] string team_id,
+        CancellationToken cancellationToken = default) {
+        if (string.IsNullOrWhiteSpace(team_id)) {
+            var diag = BuildValidationDiagnostic("team_get_speaking_mode", "team_id 不能为空");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var mode = await _teamManager.GetSpeakingModeAsync(team_id, cancellationToken).ConfigureAwait(false);
+        var text = $"房间 {team_id} 发言模式: {FormatSpeakingMode(mode)}";
+        return ToolResultBuilder.Success().WithText(text).Build();
+    }
+
+    /// <summary>推进一轮轮盘，返回被点名者上下文+水位+选项 — DSG059 / ADR 0203。</summary>
+    [McpTool(TeamToolNameEnumConstants.TeamAdvanceRound, "Advance fair round-robin and get speaker context", "team")]
+    public async Task<ToolResult> TeamAdvanceRoundAsync(
+        [McpToolParameter("Team ID")] string team_id,
+        CancellationToken cancellationToken = default) {
+        var result = await _teamManager.AdvanceRoundAsync(team_id, cancellationToken).ConfigureAwait(false);
+        if (!result.Success) {
+            var diag = BuildOperationFailedDiagnostic("team_advance_round", result.ErrorMessage ?? "推进失败");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var text = result.Data is null ? "无可推进的轮次（成员为空）" : FormatRoundTurn(result.Data);
+        return ToolResultBuilder.Success().WithText(text).Build();
+    }
+
+    /// <summary>提交发言选择（发言/沉默/让贤）— DSG059 / ADR 0203。</summary>
+    [McpTool(TeamToolNameEnumConstants.TeamSpeechChoice, "Submit speech choice: speak/silent/yield", "team")]
+    public async Task<ToolResult> TeamSpeechChoiceAsync(
+        [McpToolParameter("Team ID")] string team_id,
+        [McpToolParameter("Speaker agent ID")] string speaker_id,
+        [McpToolParameter("Choice: speak / silent / yield")] string choice,
+        [McpToolParameter("Content (required when choice=speak)", Required = false)] string? content = null,
+        CancellationToken cancellationToken = default) {
+        if (!TryParseSpeechChoice(choice, out var parsed)) {
+            var diag = BuildValidationDiagnostic("team_speech_choice", $"未知选择: {choice}（可选: speak / silent / yield）");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var result = await _teamManager.SubmitSpeechAsync(team_id, speaker_id, parsed, content, cancellationToken).ConfigureAwait(false);
+        if (!result.Success) {
+            var diag = BuildOperationFailedDiagnostic("team_speech_choice", result.ErrorMessage ?? "提交失败");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        var action = parsed switch {
+            SpeechChoice.Speak => "已发言并广播",
+            SpeechChoice.StaySilent => "已沉默（轮盘前进，形成乱序）",
+            _ => "已让贤（转下一位）",
+        };
+        var text = $"{action} · 成员: {speaker_id}\n房间: {team_id}";
+        return ToolResultBuilder.Success().WithText(text).Build();
+    }
+
+    private static bool TryParseSpeakingMode(string? raw, out SpeakingMode mode) {
+        switch (raw?.Trim().ToLowerInvariant()) {
+            case "round_robin":
+            case "roundrobin":
+            case "debate":
+                mode = SpeakingMode.RoundRobin;
+                return true;
+            case "free_chat":
+            case "freechat":
+            case "free":
+                mode = SpeakingMode.FreeChat;
+                return true;
+            default:
+                mode = SpeakingMode.FreeChat;
+                return false;
+        }
+    }
+
+    private static bool TryParseSpeechChoice(string? raw, out SpeechChoice choice) {
+        switch (raw?.Trim().ToLowerInvariant()) {
+            case "speak":
+            case "1":
+                choice = SpeechChoice.Speak;
+                return true;
+            case "silent":
+            case "stay_silent":
+            case "2":
+                choice = SpeechChoice.StaySilent;
+                return true;
+            case "yield":
+            case "3":
+                choice = SpeechChoice.Yield;
+                return true;
+            default:
+                choice = SpeechChoice.Speak;
+                return false;
+        }
+    }
+
+    private static string FormatSpeakingMode(SpeakingMode mode) =>
+        mode == SpeakingMode.RoundRobin ? "轮盘辩论 (round_robin)" : "自由聊天 (free_chat)";
+
+    private static string FormatRoundTurn(RoundTurn turn) {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"=== 第 {turn.Round} 轮 · 轮盘点名 ===");
+        sb.AppendLine($"被点名者: {turn.SpeakerId ?? "(无)"}");
+        sb.AppendLine($"水位线: {turn.Waterline}/{turn.WaterlineThreshold} → {(turn.NeedsSpeak ? "有实质内容待回应" : "暂无迫切发言需求")}");
+        if (turn.RoundCompleted) sb.AppendLine("(本轮遍历完成，下次将进入新一轮)");
+        sb.AppendLine("选项:");
+        foreach (var opt in turn.Options) {
+            sb.AppendLine($"  {(int)opt.Choice} {opt.Label}{(opt.Recommended ? " [推荐]" : "")}");
+        }
+        if (turn.Context.Count > 0) {
+            sb.AppendLine($"最近上下文 ({turn.Context.Count} 条):");
+            foreach (var msg in turn.Context) {
+                sb.AppendLine($"  [{msg.Timestamp:HH:mm:ss}] {msg.SenderId}: {msg.Content}");
+            }
+        }
+        return sb.ToString();
+    }
+
     #region Diagnostics
 
     /// <summary>

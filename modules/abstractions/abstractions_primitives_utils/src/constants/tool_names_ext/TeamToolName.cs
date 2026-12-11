@@ -43,4 +43,20 @@ public enum TeamToolName {
     [EnumValue("team_get_messages")]
     [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
     TeamGetMessages,
+
+    [EnumValue("team_set_speaking_mode")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    TeamSetSpeakingMode,
+
+    [EnumValue("team_get_speaking_mode")]
+    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
+    TeamGetSpeakingMode,
+
+    [EnumValue("team_advance_round")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    TeamAdvanceRound,
+
+    [EnumValue("team_speech_choice")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    TeamSpeechChoice,
 }

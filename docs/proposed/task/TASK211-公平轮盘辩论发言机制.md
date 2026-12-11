@@ -17,12 +17,12 @@
 - [x] T1.7 编译单测项目通过（10/10，235ms）→ commit
 
 ### P2 状态接入（消费点）
-- [ ] T2.1 `ChatRoomState` 增 `SpeakingMode` + `RoundRobin`
-- [ ] T2.2 `ChatRoomStateData` 双向转换（List ↔ ImmutableHashSet）
-- [ ] T2.3 `TeamPersistenceJsonContext` 补 `[JsonSerializable]`
-- [ ] T2.4 `ITeamManager` 增 4 方法（唯一实现者）
-- [ ] T2.5 `TeamManager` + `TeamActor` 命令实现（复用串行管道）
-- [ ] T2.6 全仓编译（契约变更）→ 真机 mcp_call 验模式切换 → commit
+- [x] T2.1 `ChatRoomState` 增 `SpeakingMode` + `RoundRobin`
+- [x] T2.2 `ChatRoomStateData` 双向转换（List ↔ ImmutableHashSet）
+- [x] T2.3 `TeamPersistenceJsonContext` 补 `[JsonSerializable]`
+- [x] T2.4 `ITeamManager` 增 4 方法（唯一实现者）
+- [x] T2.5 `TeamManager` + `TeamActor` 命令实现（复用串行管道）
+- [x] T2.6 全仓编译（239 项目通过）→ 真机 mcp_call team_list 探活无回归 → commit（模式切换闭环在 P3 工具层验）
 
 ### P3 工具层
 - [ ] T3.1 `TeamToolName` 增 4 工具 + 安全类
@@ -56,3 +56,4 @@
 施工后回填。
 
 <!-- 🤖 Auto Decision: P1 公平轮转做成零 IO 纯静态调度器（RoundRobinScheduler），而非塞进 TeamActor；原因: 公平不变量需确定性单测钉死，起 Actor 管道违背 ADR 0186/0194；替代方案: TeamActor 内联轮转（测试需起管道，已否决）；验证: dotnet test --filter RoundRobinSchedulerTests 10/10 通过 235ms，Abstractions.Models.csproj 0 警告 0 错误。 -->
+<!-- 🤖 Auto Decision: P2 发言模式/轮盘状态挂进 ChatRoomState 并随房间持久化，写操作走 TeamActor 串行；原因: 复用现有去重/持久化/串行化，避免 cursor 并发错乱；替代方案: 独立内存字典（重启丢失、与房间状态割裂，已否决）；验证: 全仓 239 项目编译通过；真机 jcc.exe mcp_call team_list '{}' --json 返回 ok:true 且 47 个旧团队正常读出（新增字段默认值向后兼容）。 -->

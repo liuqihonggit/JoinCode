@@ -6,6 +6,7 @@ namespace Core.Agents.Coordinator;
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = false, AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip, PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(TeamStateData))]
 [JsonSerializable(typeof(ChatRoomStateData))]
+[JsonSerializable(typeof(RoundRobinStateData))]
 [JsonSerializable(typeof(List<TeamInfo>))]
 [JsonSerializable(typeof(List<TeamMessage>))]
 [JsonSerializable(typeof(List<TeamAllowedPath>))]

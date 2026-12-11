@@ -35,6 +35,12 @@ public sealed record ChatRoomState {
     /// <summary>最大消息保留数（默认 1000，对标 QQ 本地缓存）— ADR 0109 决策13。</summary>
     public int MaxMessageCount { get; init; } = 1000;
 
+    /// <summary>发言模式：自由聊天（默认）或轮盘辩论 — DSG059 / ADR 0203。</summary>
+    public SpeakingMode SpeakingMode { get; init; } = SpeakingMode.FreeChat;
+
+    /// <summary>轮盘状态（仅 RoundRobin 模式有意义；null 表示尚未开局）— DSG059 / ADR 0203。</summary>
+    public RoundRobinState? RoundRobin { get; init; }
+
     /// <summary>是否需要清理（消息数超过 MaxMessageCount）— 不强制删除，提示用户清理。</summary>
     public bool NeedsCleanup => Messages.Count > MaxMessageCount;
 

@@ -439,6 +439,142 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// 设置聊天室发言模式（仅群主/管理员）— DSG059 / ADR 0203。
+    /// </summary>
+    public async Task<OperationResult<TeamInfo?>> SetSpeakingModeAsync(
+        string teamId, SpeakingMode mode, string moderatorId, CancellationToken cancellationToken = default) {
+        var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
+        _actor.Tell(new SetSpeakingModeCmd(teamId, mode, moderatorId, reply));
+        return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 获取聊天室发言模式（读操作，直读 Registry）— DSG059 / ADR 0203。
+    /// </summary>
+    public Task<SpeakingMode> GetSpeakingModeAsync(string teamId, CancellationToken cancellationToken = default) {
+        return Task.FromResult(_registry.TryGetRoom(teamId, out var room) ? room.SpeakingMode : SpeakingMode.FreeChat);
+    }
+
+    /// <summary>
+    /// 推进一轮轮盘，点名下一发言者 — DSG059 / ADR 0203。
+    /// </summary>
+    public async Task<OperationResult<RoundTurn?>> AdvanceRoundAsync(string teamId, CancellationToken cancellationToken = default) {
+        var reply = TcsFactory.Create<OperationResult<RoundTurn?>>();
+        _actor.Tell(new AdvanceRoundCmd(teamId, reply));
+        return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 提交被点名者的发言选择 — DSG059 / ADR 0203。
+    /// </summary>
+    public async Task<OperationResult<RoundTurn?>> SubmitSpeechAsync(
+        string teamId, string speakerId, SpeechChoice choice, string? content, CancellationToken cancellationToken = default) {
+        var reply = TcsFactory.Create<OperationResult<RoundTurn?>>();
+        _actor.Tell(new SubmitSpeechCmd(teamId, speakerId, choice, content, reply));
+        return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<OperationResult<TeamInfo?>> SetSpeakingModeInternalAsync(
+        string teamId, SpeakingMode mode, string moderatorId, CancellationToken cancellationToken) {
+        if (!_registry.TryGetRoom(teamId, out var room)) {
+            return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
+        }
+        if (!TeamMessageDispatcher.IsAdminOrOwner(moderatorId, room.MemberDetails, room.Info)) {
+            return OperationResult<TeamInfo?>.Fail($"成员 {moderatorId} 无权切换发言模式（仅群主/管理员）");
+        }
+
+        var newRoundRobin = mode == SpeakingMode.RoundRobin
+            ? (room.RoundRobin ?? new RoundRobinState())
+            : null;
+        room = room with { SpeakingMode = mode, RoundRobin = newRoundRobin };
+        _registry.UpdateRoom(teamId, room);
+        await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+        return OperationResult<TeamInfo?>.Ok(room.Info);
+    }
+
+    private async Task<OperationResult<RoundTurn?>> AdvanceRoundInternalAsync(string teamId, CancellationToken cancellationToken) {
+        if (!_registry.TryGetRoom(teamId, out var room)) {
+            return OperationResult<RoundTurn?>.Fail($"团队 {teamId} 不存在");
+        }
+        if (room.SpeakingMode != SpeakingMode.RoundRobin) {
+            return OperationResult<RoundTurn?>.Fail("当前为自由聊天模式，无需推进轮盘");
+        }
+
+        var orderedActive = GetOrderedActiveMembers(room);
+        var current = room.RoundRobin ?? new RoundRobinState();
+        var context = room.GetMessages(AdvanceContextLimit);
+        var result = RoundRobinScheduler.Advance(current, orderedActive, context);
+
+        room = room with { RoundRobin = result.State };
+        _registry.UpdateRoom(teamId, room);
+        await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+        return OperationResult<RoundTurn?>.Ok(result.Turn);
+    }
+
+    private async Task<OperationResult<RoundTurn?>> SubmitSpeechInternalAsync(
+        string teamId, string speakerId, SpeechChoice choice, string? content, CancellationToken cancellationToken) {
+        if (!_registry.TryGetRoom(teamId, out var room)) {
+            return OperationResult<RoundTurn?>.Fail($"团队 {teamId} 不存在");
+        }
+        if (room.SpeakingMode != SpeakingMode.RoundRobin) {
+            return OperationResult<RoundTurn?>.Fail("当前非轮盘辩论模式");
+        }
+        var current = room.RoundRobin ?? new RoundRobinState();
+        var orderedActive = GetOrderedActiveMembers(room);
+        // 主持人可代提交，故不强制 speakerId 必须等于被点名者；但必须是在线成员。
+        if (!room.Members.Contains(speakerId)) {
+            return OperationResult<RoundTurn?>.Fail($"成员 {speakerId} 不在团队中");
+        }
+
+        var updated = RoundRobinScheduler.ApplyChoice(current, orderedActive, speakerId, choice);
+        room = room with { RoundRobin = updated };
+
+        // 发言：走现有广播管道真实投递。
+        if (choice == SpeechChoice.Speak) {
+            if (string.IsNullOrWhiteSpace(content)) {
+                return OperationResult<RoundTurn?>.Fail("发言内容不能为空");
+            }
+            var message = new TeamMessage {
+                MessageId = GenerateMessageId(),
+                TeamId = teamId,
+                SenderId = speakerId,
+                Content = content,
+                MessageType = "broadcast",
+                Timestamp = _clock.GetUtcNow()
+            };
+            if (!room.Messages.ContainsKey(message.MessageId)) {
+                room = room.TryAddMessage(message).State;
+                await _messageDispatcher.PersistTeamMessageToMailboxAsync(teamId, message, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        room = TouchRoomActivity(teamId, room);
+        await SaveStateAsync(cancellationToken).ConfigureAwait(false);
+
+        // 让贤：立即推进到下一位；沉默/发言：返回空 Turn（由调用方再 Advance）。
+        var nextTurn = choice == SpeechChoice.Yield
+            ? RoundRobinScheduler.Advance(room.RoundRobin ?? updated, orderedActive, room.GetMessages(AdvanceContextLimit)).Turn
+            : new RoundTurn { Round = updated.Round, Waterline = updated.Waterline };
+        return OperationResult<RoundTurn?>.Ok(nextTurn);
+    }
+
+    /// <summary>上下文消息条数上限（避免全量注入）。</summary>
+    private const int AdvanceContextLimit = 10;
+
+    /// <summary>
+    /// 生成有序活跃成员表：按 MemberDetails.JoinedAt 稳定排序，取活跃成员。
+    /// <para>稳定序是公平轮转的基础；成员增减后每轮重算，cursor 由调度器取模收缩。</para>
+    /// </summary>
+    private static IReadOnlyList<string> GetOrderedActiveMembers(ChatRoomState room) {
+        return room.MemberDetails.Values
+            .Where(m => m.IsActive)
+            .OrderBy(m => m.JoinedAt)
+            .ThenBy(m => m.AgentId, StringComparer.Ordinal)
+            .Select(m => m.AgentId)
+            .ToList();
+    }
+
     private async Task<OperationResult<TeamInfo?>> BroadcastMsgInternalAsync(
         string teamId, string senderId, string content, string? messageType, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
@@ -746,6 +882,15 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
                 break;
                 case SetMemberActiveCmd(var teamId, var agentId, var isActive, var reply):
                 reply.SetResult(await _owner.SetMemberActiveInternalAsync(teamId, agentId, isActive, ct).ConfigureAwait(false));
+                break;
+                case SetSpeakingModeCmd(var teamId, var mode, var moderatorId, var reply):
+                reply.SetResult(await _owner.SetSpeakingModeInternalAsync(teamId, mode, moderatorId, ct).ConfigureAwait(false));
+                break;
+                case AdvanceRoundCmd(var teamId, var reply):
+                reply.SetResult(await _owner.AdvanceRoundInternalAsync(teamId, ct).ConfigureAwait(false));
+                break;
+                case SubmitSpeechCmd(var teamId, var speakerId, var choice, var content, var reply):
+                reply.SetResult(await _owner.SubmitSpeechInternalAsync(teamId, speakerId, choice, content, ct).ConfigureAwait(false));
                 break;
                 case AddAllowedPathCmd(var teamId, var path, var accessLevel, var reply):
                 reply.SetResult(await _owner.AddAllowedPathInternalAsync(teamId, path, accessLevel, ct).ConfigureAwait(false));

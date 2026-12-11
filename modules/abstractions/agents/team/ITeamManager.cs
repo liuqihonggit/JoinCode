@@ -142,6 +142,39 @@ public interface ITeamManager : IAsyncDisposable {
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 设置聊天室发言模式（仅群主/管理员）— DSG059 / ADR 0203。
+    /// </summary>
+    Task<OperationResult<TeamInfo?>> SetSpeakingModeAsync(
+        string teamId,
+        SpeakingMode mode,
+        string moderatorId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取聊天室发言模式 — DSG059 / ADR 0203。
+    /// </summary>
+    Task<SpeakingMode> GetSpeakingModeAsync(
+        string teamId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 推进一轮轮盘，点名下一发言者并返回上下文+水位线+选项；非 RoundRobin 模式返回失败 — DSG059 / ADR 0203。
+    /// </summary>
+    Task<OperationResult<RoundTurn?>> AdvanceRoundAsync(
+        string teamId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 提交被点名者的发言选择（发言/沉默/让贤）；发言走现有广播管道 — DSG059 / ADR 0203。
+    /// </summary>
+    Task<OperationResult<RoundTurn?>> SubmitSpeechAsync(
+        string teamId,
+        string speakerId,
+        SpeechChoice choice,
+        string? content,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 设置成员活跃状态
     /// </summary>
     Task<OperationResult<TeamInfo?>> SetMemberActiveAsync(

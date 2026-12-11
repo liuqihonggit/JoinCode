@@ -233,6 +233,7 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.HostWorkflowsProgress] = "  Progress: {0}/{1} steps complete";
         defaultEntries[StringKey.HostWorkflowsStepDetails] = "  Step details:";
         defaultEntries[StringKey.HostWorkflowsStepStatusDetail] = "    {0}: {1}{2}{3}";
+        defaultEntries[StringKey.HostWorkflowsStatusNotFound] = "No workflow execution record: {0}";
 
         zhEntries[StringKey.HostWorkflowsRunUsage] = "用法：/workflows run <name>";
         zhEntries[StringKey.HostWorkflowsStatusUsage] = "用法：/workflows status <workflow_id>";
@@ -264,6 +265,7 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.HostWorkflowsProgress] = "  进度：{0}/{1} 步骤完成";
         zhEntries[StringKey.HostWorkflowsStepDetails] = "  步骤详情：";
         zhEntries[StringKey.HostWorkflowsStepStatusDetail] = "    {0}：{1}{2}{3}";
+        zhEntries[StringKey.HostWorkflowsStatusNotFound] = "未找到工作流执行记录：{0}";
 
         // === KeybindingsCommand ===
         defaultEntries[StringKey.HostKeybindingsUnknownAction] = "Unknown action: {0}";

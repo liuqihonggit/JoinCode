@@ -13,6 +13,7 @@ namespace Core.Agents.Coordinator;
 [JsonSerializable(typeof(List<TeamMessage>))]
 [JsonSerializable(typeof(List<TeamAllowedPath>))]
 [JsonSerializable(typeof(List<TeamMemberInfo>))]
+[JsonSerializable(typeof(ModelRef))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(Dictionary<string, List<string>>))]
 [JsonSerializable(typeof(Dictionary<string, List<TeamMessage>>))]

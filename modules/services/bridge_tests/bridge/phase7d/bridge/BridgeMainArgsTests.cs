@@ -286,7 +286,7 @@ public sealed class BridgeMainArgsTests {
     public void Parse_UnknownArgs_ReportsError() {
         var result = BridgeMainArgsParser.Parse(["--unknown-arg", "value"]);
         Assert.True(result.HasError);
-        Assert.Contains("Unknown option", result.Error);
+        Assert.Contains("未知选项", result.Error);
     }
 
     #endregion

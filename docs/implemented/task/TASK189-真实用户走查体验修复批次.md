@@ -1,6 +1,6 @@
 # TASK189 真实用户走查体验修复批次
 
-> 状态：已实施（2026-12-10，含续批）
+> 状态：已实施（2026-12-10，含续批一/二；续批三 2026-12-12）
 > 背景：以真实用户身份走查 jcc（CLI 首跑 / 正常对话 / bridge TUI 链路 / 斜杠命令全集），
 > 记录体验不佳项，按重要性排序后逐个修复。所有结论以真机输出为准（MockServer + bridge_serve NDJSON）。
 
@@ -244,3 +244,83 @@
 - `e478a9822` fix: /diag 用法与实际支持的 detail 对齐，/hooks 未知事件补可用清单
 - `44912d279` fix: Hub 托管下切换供应商时明示已脱离 Hub 路由
 - `0ed23dd8c` test: 对齐版本/发布说明/diag 文案断言
+
+## 7. 续批三（2026-12-12 随机走查）
+
+> 走查面：bridge_serve NDJSON 多轮斜杠命令（正常参/错误参/持久化读回）+ 配置文件核对 + CLI 参数错误。
+> 全部问题先真机复现，修复后同一路径复验；涉及用户配置的探针先备份并在结束后还原（sha256 一致）。
+
+### 7.1 问题清单（57 起）
+
+| # | 问题（真实用户视角） | 重要性 | 根因 |
+|---|----------------------|--------|------|
+| 57 | `/config remove no.such.key` 报「已移除」，磁盘上本来就没有这个键 | P2 数据误导 | `RemoveAsync` 未先确认键存在，删缓存 + 写 null 即回 true |
+| 58 | 列表里明确展示的 `coordinator`，`/agents info coordinator` 却说「未找到代理」 | P2 功能失效 | info 只按 executor 变体解析，未回退列表 DisplayId |
+| 59 | `/agents info` 的「使用场景」仍是英文（General tasks — full toolset…），详情页中英混排 | P3 观感 | 内置代理 WhenToUse 两处定义未随中文化收口 |
+| 60 | `--settings missing.yml` 报英文 `Configuration file not found`；选项缺值报英文 `requires a value`；终止错误只给警告样式 | P2 诚实呈现 | 加载器与生成器文案未中文化，配置异常走 Warning 通道 |
+| 61 | `/privacy-settings telemetry on` 保存失败仍报「已启用」；回执显示英文键名 `telemetry:` | P2 诚实呈现 | 写盘返回值未进回执，标签直接拼接配置键 |
+| 62 | `/add-dir <path> --remember` 保存失败仍报「已保存到本地设置」 | P2 诚实呈现 | 持久化方法返回 void，调用方无法区分成败 |
+| 63 | `/statusline on/off/format <t>` 保存失败仍显示新状态 | P2 诚实呈现 | 三条写路径都未校验 SetAsync 结果 |
+| 64 | `statusline.*`、`privacy.*`、`plugins.*`、`modelHistory` 写入静默失效；且 SetAsync 写盘失败仍进缓存，本进程能读回「新值」 | P1 数据/信任 | 这些键未注册进 ConfigKeyRegistry；旧实现先写缓存后落盘且不回读 |
+| 65 | `/vim bogus` 不报错，直接切换了编辑模式 | P2 功能误导 | Toggle 基类把无法识别的参数当无参 toggle |
+| 66 | 用法承诺支持 `/worktree remove`，实际执行报「未知子命令: remove」 | P2 文档误导 | 分发 switch 只有 delete/rm，漏 remove |
+| 67 | `/permissions add x deny` 报「未知模式: deny。支持: allow, ask, deny, plan」自相矛盾；`allow` 成功回执显示内部枚举名 `→ Auto` | P2 语义/观感 | 提示文案含不存在的 deny；成功回执直接打印 `PermissionMode.Auto` |
+| 68 | `/brief bogus` 不报错，直接启用简要模式（回复通道被误改） | P2 功能误导 | BriefCommand 未覆盖未知参数的默认 toggle 分支 |
+| 69 | `/export --clipbord`（拼错）不报错，静默导出到默认文件；`--bogus` 同样落回无参分支 | P3 功能误导 | 未知 `-` 开头选项未被拒绝 |
+
+### 7.2 修复映射
+
+| 问题 | 落点 | 决策 |
+|------|------|------|
+| 57 | `ConfigurationService.RemoveAsync` 先按源读盘确认存在，写盘失败同样回 false | 删除成功必须以真实存在且落盘成功为前提 |
+| 58 | `AgentsCommand.ShowAgentInfoAsync` 变体解析为空时回退全量定义按 DisplayId 匹配 | 列表与详情必须使用同一个名字 |
+| 59 | `AgentDefinitionProvider` / `AgentRoleProfileRegistry` 八条 WhenToUse 中文化 | 该字段直接进入用户详情与工具清单 |
+| 60 | `SettingsLoader` 中文异常文案；`CliOptionGenerator` 未知选项/缺值中文化；Program 配置异常改结构化 `CONFIG_ERROR` | 终止性错误按错误呈现，--quiet 不得吞掉 |
+| 61 | `PrivacySettingsCommand.SetPrivacySettingAsync` 校验 on/off、检查落盘结果；标签改遥测/分析/崩溃报告 | 写盘返回值进回执，内部键名不上屏 |
+| 62 | `AddDirCommand.PersistDirectoryAsync` 返回 bool，回执区分「已保存」与「本次生效但保存失败」 | 会话内变更与持久化结果分开说 |
+| 63 | `StatuslineCommand` 抽出 `TrySaveAsync`，三条写路径统一检查返回值 | 保存失败不显示新状态 |
+| 64 | `ConfigKeyRegistry` 增补 statusline.enabled/format、privacy.telemetry/analytics/crashReports、modelHistory、plugins.autoLoadExternalPlugins/disabledPlugins；`SetAsync` 先落盘、回读核对后再进缓存 | 未注册键不假装成功；缓存只装已确认落盘的值 |
+| 65 | `VimCommand.OnDefaultAsync`：无参才 toggle，未知参数给用法 | 拼错参数不得改编辑模式 |
+| 66 | `WorktreeCommand` 分发补 `CrudActionEnumConstants.Remove` 分支 | 用法承诺的子命令必须可执行 |
+| 67 | `PermissionsCommand` 只接受提示列出的 allow/ask/plan（allow 等价 Auto）；回执展示用户模式名 | deny 无对应 PermissionMode，拒绝而非映射为 ask 以免误导 |
+| 68 | `BriefCommand.OnDefaultAsync`：无参才 toggle，未知参数给用法 | 拼错参数不得改回复通道 |
+| 69 | `ExportCommand` 对未知 `-` 开头选项报错 + 用法，不再落入无参导出 | 拼错 `--clipboard` 不能静默写出文件 |
+
+### 7.3 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出） |
+|----------|--------|--------|--------------------|
+| 删除诚实回执 | /config remove | ✅ | bridge `/config remove no.such.key` → `配置项 'no.such.key' 不存在` |
+| 代理详情名字一致 | /agents info | ✅ | bridge `/agents info coordinator` → `=== 代理：coordinator ===`、`使用场景：通用任务 — 拥有完整工具集`、`禁止工具 (2): - agent - agent_spawn` |
+| Worktree 子命令 | /worktree remove | ✅ | bridge `/worktree remove ghost-agent` → 进入「=== 移除 Worktree ===」并报 `未找到智能体 'ghost-agent' 的 worktree`（修复前「未知子命令: remove」） |
+| Vim 参数校验 | /vim | ✅ | bridge `/vim bogus` → `未知参数: bogus` + `用法: /vim [on|off]，或不带参数切换` |
+| 权限模式自洽 | /permissions add | ✅ | `/permissions add probe-agent deny` → `未知模式：deny。支持：allow, ask, plan`；`allow` → `已添加权限规则：probe-agent → allow`；`remove` 后回执 `已移除权限规则：probe-agent` |
+| 简要模式参数校验 | /brief | ✅ | bridge `/brief bogus` → `未知参数: bogus` + `用法: /brief [on|off]`，未发生 toggle；随后 `/brief off` → `简要消息模式已禁用 - LLM 将使用普通文本回复` |
+| 导出选项校验 | /export | ✅ | bridge `/export --clipbord` → `未知选项: --clipbord` + `用法: /export [filename|--clipboard]`；工作区无新增 `conversation-*.txt`（修复前会静默落盘） |
+| 配置键注册与读回 | /statusline /privacy-settings /config | ✅ | 真机 `/statusline off` 后 settings.yml `statusline.enabled: false`；`/privacy-settings telemetry on` 后 `telemetry: on`；`/config set statusline.enabled true` 可读回；`/config list` 已列出 statusline/plugins/modelHistory/privacy 各键；`/config set bogus.key value` → 未知键提示 + `设置失败: bogus.key`（探针前备份、结束后还原，settings.json sha256 一致） |
+| 保存失败回执 | /privacy-settings /statusline /add-dir | ✅ | 单测注入 SetAsync=false：隐私/状态栏/添加目录均出现「保存失败」字样且不显示新状态（AddDirCommandTest、StatuslineCommandTest、PrivacySettingsCommandTest） |
+| 回归测试 | 本批全部 | ✅ | Build-AllDomains：239 个项目通过（2m20s）；Composition.Tests 1237/1237；Host.Tests 1537/1537；Guard.Config.Tests 1524/1524 |
+
+### 7.4 提交记录（续批三）
+
+- `b61b5330d` fix: /config remove 对不存在的键不再报已移除
+- `6667a7952` fix: /agents info 接受列表展示的内置代理 DisplayId
+- `e0e1de6ff` refactor: 内置代理使用场景文案中文化
+- `c235e893a` fix: 参数缺值与配置文件缺失错误中文化并按错误呈现
+- `d9d64b189` fix: 隐私设置保存失败不再报已启用且标签中文化
+- `fd0395d6f` fix: /add-dir --remember 保存失败不再报已保存
+- `756c54545` fix: /statusline 保存失败不再报已启用/已禁用
+- `3d2515b65` fix: 注册命令面配置键并杜绝写入失败后的假读回
+- `72f1737cc` test: 对齐 --settings 缺失错误的本地化断言
+- `94d78fe7f` fix: /vim 未知参数不再静默切换模式
+- `c72f9aa97` fix: /worktree remove 按帮助文档路由到移除分支
+- `d32a4cbf2` fix: 权限规则命令只开放提示中的 allow/ask/plan 模式并展示用户模式名
+- `b4d99f816` fix: /brief 未知参数不再静默切换模式
+- `05832471f` fix: /export 未知选项不再静默导出默认文件
+
+### 7.5 未验证路径 / 残余风险
+
+- `additionalDirectories` 仍是未注册的数组型配置：`/add-dir --remember` 现在会如实报「保存失败」，但数组持久化尚未实现。
+- `/permissions list` 只按 allow/ask/plan 分组渲染；外部配置写入的 bypass/unattended 规则仍不会出现在列表（本批只阻止从命令面创建）。
+- `/brief <未知参数>` 在报错和用法之后仍会打印当前状态（ToggleCommandBase 的统一出口），状态本身真实但多一行；未改基类契约。
+- 真实交互式 TTY 的确认/选择弹层未目测，以 bridge_serve NDJSON 与注入 Confirm 的单测等价验证。

@@ -42,17 +42,27 @@
          1) artifacts/bin/JoinCode/Debug/net10.0 —— CI 的 build job 上传 e2e-exes，setup-test-env 已下载到此处；
             本地则来自 `dotnet build modules/apps/cli/JoinCode.csproj`。
          2) 该目录不存在时不报错（cosmetic 跳过）：ResolveJccPath 仍有 artifacts/bin 兜底，只影响这 3 个用例。
-       SkipUnchangedFiles=true：共享组件 dll 与 E2E 自身编译产物字节一致，实际只搬 CLI 独有文件（jcc.exe 等）。 -->
+       SkipUnchangedFiles=true：共享组件 dll 与 E2E 自身编译产物字节一致，实际只搬 CLI 独有文件（jcc.exe 等）。
+
+       条件必须同时认两种 apphost 形态：Windows 产出 `jcc.exe`，Linux（CI 的 ubuntu-24.04）产出无后缀 `jcc`。
+       只判 `.exe` 会让 Linux CI 的目标永远跳过 —— 4 个 shard 各打一条
+       "jcc not found in shard output — CopyJccHostOutput 未生效" 警告，而测试靠 artifacts/bin 兜底才没红。 -->
   <Target Name="CopyJccHostOutput"
           AfterTargets="Build"
-          Condition="'$(SkipJccHostSync)' != 'true' and Exists('$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/jcc.exe')">
+          Condition="'$(SkipJccHostSync)' != 'true' and (Exists('$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/jcc.exe') or Exists('$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/jcc'))">
     <ItemGroup>
       <!-- tree-sitter-*.dll 由 CLI 的 UnusedTreeSitterGrammar 目标在构建后删除未用语法；
            这里必须排除通配捕获，否则与 CLI 清理并发时会枚举到已删除文件而 MSB3030。
-           只保留 CLI 真正嵌入/运行需要的 3 个。 -->
+           于是只补回被排除的两个运行期语法（tree-sitter.dll 不含 `-`，不匹配该模式，通配已含 —— 再显式列一次
+           会产生同一文件两种 spec（/ 与 \），Copy 搬两遍、消息计数虚高）。
+           每条都用 Exists 守卫：Linux CI 是这段逻辑第一次真正执行（此前只认 jcc.exe，条件恒 false），
+           产物形态一变就会把整步炸成 MSB3030。 -->
       <_JccHostFiles Include="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/**/*"
                      Exclude="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-*.dll" />
-      <_JccHostFiles Include="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter.dll;$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-c-sharp.dll;$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-bash.dll" />
+      <_JccHostFiles Include="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-c-sharp.dll"
+                     Condition="Exists('$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-c-sharp.dll')" />
+      <_JccHostFiles Include="$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-bash.dll"
+                     Condition="Exists('$(RepoRoot)artifacts/bin/JoinCode/Debug/net10.0/tree-sitter-bash.dll')" />
     </ItemGroup>
     <Copy SourceFiles="@(_JccHostFiles)"
           DestinationFolder="$(OutDir)%(RecursiveDir)"

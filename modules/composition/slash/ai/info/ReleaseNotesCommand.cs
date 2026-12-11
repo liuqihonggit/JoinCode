@@ -41,7 +41,7 @@ public sealed class ReleaseNotesCommand : ChatCommandBase {
             }
 
             foreach (var release in releases) {
-                TerminalHelper.WriteLine($"Version {release.Version}:");
+                TerminalHelper.WriteLine($"版本 {release.Version}:");
                 var lines = release.Notes.Split('\n');
                 foreach (var line in lines) {
                     var trimmed = line.Trim();

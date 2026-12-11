@@ -26,7 +26,7 @@ public sealed class VersionCommand : ChatCommandBase {
             : $"{snapshot.FrameworkDescription} ({snapshot.RuntimeVersion})";
         TerminalHelper.WriteLine($"  运行时: {runtimeText}");
         TerminalHelper.WriteLine($"  架构: {snapshot.ProcessArchitecture}");
-        TerminalHelper.WriteLine($"  OS: {snapshot.OsDescription}");
+        TerminalHelper.WriteLine($"  系统: {snapshot.OsDescription}");
 
         return Task.FromResult(ChatCommandResult.Continue());
     }

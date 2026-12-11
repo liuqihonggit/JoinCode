@@ -460,3 +460,59 @@
 - hooks 写回会经 YAML↔JSON 桥整文件重写：语义保留，但注释/空值写法会被规范化（如 `statusline:` → `statusline: null`），用户手写注释可能丢失。
 - 真实交互式 TTY 的选择器/确认弹层未目测，仍以 bridge_serve NDJSON 与单测等价验证。
 - `/context` `/doctor` 对多余参数不报错（状态展示类命令，按现状保留）。
+
+## 10. 续批六（参数守卫 + 开关持久化）
+
+### 10.1 问题清单（93–104）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 93 | `/code-index bogus` 静默触发约 40 秒全量索引 | 无参数命令直接报未知参数 + 用法 |
+| 94 | `/review bogus` 退化成「无 PR 号」模板并直接发起 LLM 审查 | 非正整数 PR 号报用法，不再调用模型 |
+| 95 | `/security-review bogus` 忽略参数并执行 git 采集 + LLM 审查 | 未知参数先报用法 |
+| 96 | `/stickers bogus` 忽略参数并直接打开浏览器 | 未知参数报用法，不产生浏览器副作用 |
+| 97 | `/copy cdoe` 退化为复制最新整段回复 | 非 code/c/正整数参数报用法 |
+| 98 | `/release-notes [version]` 参数被静默忽略 | 按最近发布过滤指定版本；未命中列出可用版本 |
+| 99 | `/ultraplan --steps abc` 静默回退默认 5 步，未知选项被吞 | 严格解析 `--steps` 与未知选项 |
+| 100 | `/fast on/off` 只改内存，重启后回退 | 持久化 `fastMode` 并对保存失败如实提示 |
+| 101 | `/vim on/off` 只改内存，启动读取的 `editorMode` 永不写入 | 持久化 `editorMode`（vim/default） |
+| 102 | `/theme` 持久化失败仍报设置成功 | 保存失败提示「重启后可能回退」 |
+| 103 | `/statusline format` 把模板整体转小写后落盘 | 只归一子命令，模板字面文本原样保存 |
+| 104 | `/share bogus` 忽略参数并直接生成分享文件 | 未知参数报用法，不落盘 |
+
+### 10.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出） |
+|----------|--------|--------|--------------------|
+| 昂贵/副作用命令参数守卫 | /code-index /review /security-review /stickers /share | ✅ | `/code-index bogus` → `未知参数: bogus。用法: /code-index`（未触发扫描）；`/review bogus`、`/review 0` → `无效 PR 编号: ...`；`/security-review bogus` → `未知参数: bogus。用法: /security-review`；`/stickers bogus` → `未知参数: bogus。用法: /stickers`；`/share bogus` → `未知参数: bogus。用法: /share`（shares 目录未新增文件） |
+| 复制参数守卫 | /copy | ✅ | `/copy cdoe`、`/copy 0` → `未知参数: ... 用法: /copy [N|code]`，不再复制整段回复 |
+| 版本过滤 | /release-notes | ✅ | 当前 Hub Mock 无发布数据，真机路径无回归（`暂无发布说明数据`）；过滤与未命中提示由单测覆盖 |
+| 选项解析 | /ultraplan | ✅ | `/ultraplan 目标 --steps abc` → `--steps 需要正整数`；`--bogus` → `未知选项: --bogus`；合法路径由单测断言 `maximum 10 steps` |
+| fast 持久化 | /fast | ✅ | `/fast on` 后 settings.yml `current.fastMode: true`；`/fast off` 后为 `false`；探针后已还原 |
+| vim 持久化 | /vim | ✅ | `/vim on` 后 global.yml `editorMode: vim`；`/vim off` 后 `default`；探针后已还原 |
+| theme 持久化诚实 | /theme | ✅ | `/theme light` → 输出浅色模式且 global.yml `theme: light`；失败分支单测覆盖 |
+| 模板大小写 | /statusline format | ✅ | `/statusline format M: {Model} {Tokens}` → settings.yml 保存 `"M: {Model} {Tokens}"`（原样大小写） |
+| 回归测试 | 本批全部 | ✅ | Composition.Tests 1284/1284；斜杠策略门禁 96 命令/98 参数通过；参考页与 CliArgParser 分派表一致；JoinCode 增量编译 0 警告 0 错误 |
+
+> 说明：按用户指示未再执行 Build-AllDomains 全量构建；以增量编译、Composition 全量测试与 bridge_serve 真机验收为准。
+
+### 10.3 提交记录（续批六）
+
+- `0ae7960ca` fix: /code-index 未知参数不再触发全量索引重建
+- `723e309e0` fix: /review 非数字 PR 号不再退化成无参数审查
+- `89be2b75c` fix: /security-review 未知参数不再执行 git 采集与 LLM 审查
+- `b2dd83763` fix: /stickers 未知参数不再直接打开浏览器
+- `7d39a027e` fix: /copy 未知参数不再退化为复制最新回复
+- `870cac3d8` fix: /release-notes 指定版本按最近发布过滤并如实提示未命中
+- `3d2ffb0f3` fix: /ultraplan 严格校验 --steps 与未知选项
+- `afc2661ed` fix: /fast 开关持久化到 fastMode 配置
+- `6485c15c7` fix: /vim 开关持久化到 editorMode 全局配置
+- `7e9aa78bc` fix: /theme 持久化失败时如实提示重启可能回退
+- `1823b08f9` fix: /statusline format 不再把模板整体转小写
+- `1a7b6db1a` fix: /share 未知参数不再直接生成分享文件
+
+### 10.4 未验证路径 / 残余风险
+
+- `/release-notes` 的版本过滤与 `/ultraplan` 合法步数路径未在真机命中数据（Hub Mock 无发布数据/模型响应慢），以单测为准。
+- 走查产生的 `~/.jcc/shares/share-*.md` 已归档到 `.xxx/`；settings.yml 与 global.yml 均从探针前备份还原。
+- 其余无参只读命令（/context、/history、/files、/tools、/usage 等）对多余参数仍按现状忽略，不视为缺陷。

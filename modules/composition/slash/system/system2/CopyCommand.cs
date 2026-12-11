@@ -15,6 +15,17 @@ public sealed class CopyCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，包含参数、会话 ID、取消令牌等</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetNormalizedArgs(context);
+
+        // 未知参数不能退化为「复制最新回复」—— /copy cdoe 会静默复制整段响应而不是代码块
+        if (!string.IsNullOrEmpty(args)
+            && !args.Equals("code", StringComparison.OrdinalIgnoreCase)
+            && !args.Equals("c", StringComparison.OrdinalIgnoreCase)
+            && (!int.TryParse(args, out var parsedIndex) || parsedIndex < 1)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         var clipboardService = context.GetCommandServices().ClipboardService;
         if (clipboardService is null) {
             if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
@@ -22,8 +33,6 @@ public sealed class CopyCommand : ChatCommandBase {
             }
             return ChatCommandResult.Continue();
         }
-
-        var args = ChatCommandBase.GetNormalizedArgs(context);
 
         try {
             var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);

@@ -40,7 +40,22 @@ public sealed class ReleaseNotesCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            foreach (var release in releases) {
+            // 指定版本时按可用数据过滤 —— 旧实现直接忽略参数，/release-notes 9.9.9 会展示无关版本
+            var visible = releases;
+            if (!string.IsNullOrEmpty(version)) {
+                var normalized = version.TrimStart('v', 'V');
+                visible = releases
+                    .Where(r => string.Equals(r.Version.TrimStart('v', 'V'), normalized, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (visible.Count == 0) {
+                    TerminalHelper.WriteLine($"未找到版本 {version} 的发布说明（仅能查询最近 {releases.Count} 个版本）");
+                    TerminalHelper.WriteLine($"可用版本: {string.Join(", ", releases.Select(r => r.Version))}");
+                    TerminalHelper.WriteLine("请访问 GitHub Releases 页面查看完整发布说明");
+                    return ChatCommandResult.Continue();
+                }
+            }
+
+            foreach (var release in visible) {
                 TerminalHelper.WriteLine($"版本 {release.Version}:");
                 var lines = release.Notes.Split('\n');
                 foreach (var line in lines) {

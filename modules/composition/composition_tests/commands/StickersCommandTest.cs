@@ -9,7 +9,8 @@ public sealed class StickersCommandTest {
     private static (StickersCommand Command, Mock<IStickerService> Sticker, ChatCommandContext Context) Arrange(
         bool withService = true,
         bool openResult = true,
-        string pageUrl = "https://stickers.example.com") {
+        string pageUrl = "https://stickers.example.com",
+        string arguments = "") {
         var sticker = new Mock<IStickerService>();
         sticker.Setup(s => s.OpenStickerPageAsync(It.IsAny<CancellationToken>())).ReturnsAsync(openResult);
         sticker.Setup(s => s.GetStickerPageUrl()).Returns(pageUrl);
@@ -18,7 +19,7 @@ public sealed class StickersCommandTest {
             configureDi: di => {
                 if (withService) di.AddSingleton(sticker.Object);
             });
-        var context = CommandTestHarness.CreateContext(services);
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments);
         return (new StickersCommand(), sticker, context);
     }
 
@@ -55,6 +56,18 @@ public sealed class StickersCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("打开浏览器失败，请手动访问: https://stickers.example.com");
         sticker.Verify(s => s.GetStickerPageUrl(), Times.Once, "失败分支应回退获取手动访问 URL");
+    }
+
+    [Fact]
+    public async Task Execute_WithUnknownArgs_ShowsUsageWithoutOpeningBrowser() {
+        var (cmd, sticker, context) = Arrange(arguments: "bogus");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: bogus。用法: /stickers");
+        sticker.Verify(s => s.OpenStickerPageAsync(It.IsAny<CancellationToken>()), Times.Never,
+            "拼错参数不能弹出浏览器");
     }
 
     [Fact]

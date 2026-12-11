@@ -56,8 +56,10 @@ public sealed class ThemeCommand : ChatCommandBase {
         var matchedKind = ThemeKindExtensions.FromValue(theme);
         if (matchedKind is not null && ThemeLabels.TryGetValue(matchedKind.Value, out var label)) {
             var themeValue = matchedKind.Value.ToValue();
-            await SetThemeAsync(configService, themeValue, context.CancellationToken).ConfigureAwait(false);
+            var saved = await SetThemeAsync(configService, themeValue, context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine($"{TerminalColors.Success}{string.Format(L.T(StringKey.ThemeSetTo), label)}{AnsiStyleEnumConstants.Reset}");
+            if (!saved)
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
         } else if (theme == "show") {
             await ShowThemePickerAsync(configService, context.CancellationToken).ConfigureAwait(false);
         } else {
@@ -92,8 +94,10 @@ public sealed class ThemeCommand : ChatCommandBase {
                 return;
             }
 
-            await SetThemeAsync(configService, result.Selected.Value, ct).ConfigureAwait(false);
+            var pickerSaved = await SetThemeAsync(configService, result.Selected.Value, ct).ConfigureAwait(false);
             TerminalHelper.WriteLine($"{TerminalColors.Success}{string.Format(L.T(StringKey.ThemeSetTo), result.Selected.Label)}{AnsiStyleEnumConstants.Reset}");
+            if (!pickerSaved)
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
             return;
         }
 
@@ -116,13 +120,15 @@ public sealed class ThemeCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"{TerminalColors.Muted}{L.T(StringKey.ThemeUsageHint)}{AnsiStyleEnumConstants.Reset}");
     }
 
-    private async Task SetThemeAsync(IConfigurationService? configService, string theme, CancellationToken ct) {
+    private async Task<bool> SetThemeAsync(IConfigurationService? configService, string theme, CancellationToken ct) {
+        var saved = true;
         if (configService is not null) {
             // 存储源由配置服务按 ConfigKeyRegistry 决定（theme → ~/.jcc/global.json，对齐 TS ThemeProvider）
-            await configService.SetAsync(ConfigKeys.Theme, theme, ct).ConfigureAwait(false);
+            saved = await configService.SetAsync(ConfigKeys.Theme, theme, ct).ConfigureAwait(false);
         }
 
         ApplyTheme(theme);
+        return saved;
     }
 
     private static async Task<string> GetCurrentThemeAsync(IConfigurationService? configService) {

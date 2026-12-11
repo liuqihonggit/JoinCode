@@ -215,3 +215,35 @@ public sealed class ExportCommandTest {
         cmd.Aliases.Should().BeEmpty();
     }
 }
+
+/// <summary>
+/// /copy 命令参数守卫测试 — 拼错参数不得退化为复制最新回复
+/// </summary>
+[Collection("command-output")]
+public sealed class CopyCommandTest {
+    [Fact]
+    public async Task Execute_UnknownArg_ShowsUsageWithoutCopying() {
+        var chat = new Mock<IChatService>();
+        chat.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new List<ApiMessageRecord> {
+            new() { Role = "assistant", Content = "var x = 1;" },
+        });
+        var clipboard = new Mock<IClipboardService>();
+        var commandServices = new CommandServices {
+            ChatService = chat.Object,
+            CodeService = Mock.Of<ICodeService>(),
+            PlanService = Mock.Of<IPlanService>(),
+            FileSystem = TestFileSystem.Current,
+            ServiceProvider = new ServiceCollection().BuildServiceProvider(),
+            ClipboardService = clipboard.Object,
+        };
+        var context = CommandTestHarness.CreateContext(commandServices, arguments: "cdoe");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new CopyCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: cdoe。用法: /copy [N|code]");
+        output.Should().NotContain("已复制", "拼错 code 不能退化成复制整段回复");
+        clipboard.Verify(c => c.SetTextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+}

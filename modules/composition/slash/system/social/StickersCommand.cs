@@ -13,6 +13,12 @@ public sealed class StickersCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，包含取消令牌</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetNormalizedArgs(context);
+        if (!string.IsNullOrEmpty(args)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         var stickerService = ChatCommandBase.GetService<IStickerService>(context);
 
         if (stickerService is null)

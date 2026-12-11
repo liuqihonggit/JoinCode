@@ -13,7 +13,8 @@ public sealed class VimCommandTest {
         string arguments = "",
         bool withEngine = true,
         bool withModeService = true,
-        EditorMode currentMode = EditorMode.Normal) {
+        EditorMode currentMode = EditorMode.Normal,
+        Mock<IConfigurationService>? configService = null) {
         var engine = new Mock<IVimEngine>();
         var modeService = new Mock<IEditorModeService>();
         modeService.Setup(m => m.GetCurrentModeAsync()).ReturnsAsync(currentMode);
@@ -21,6 +22,7 @@ public sealed class VimCommandTest {
             configureDi: di => {
                 if (withEngine) di.AddSingleton(engine.Object);
                 if (withModeService) di.AddSingleton(modeService.Object);
+                if (configService is not null) di.AddSingleton(configService.Object);
             });
         var context = CommandTestHarness.CreateContext(services, arguments: arguments);
         return (new VimCommand(), engine, modeService, context);
@@ -169,6 +171,45 @@ public sealed class VimCommandTest {
         engine.Verify(e => e.Enable(), Times.Never, "STATUS 不应启用 Vim 引擎");
         modeService.Verify(m => m.SetMode(It.IsAny<EditorMode>()), Times.Never, "STATUS 不应切换编辑模式");
         output.Should().Contain("编辑模式: Normal (标准 readline 键绑定)", "STATUS 应显示当前编辑模式");
+    }
+
+    [Fact]
+    public async Task Execute_On_PersistsEditorModeVim() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync("editorMode", "vim", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var (cmd, _, _, context) = Arrange(arguments: "on", configService: config);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        config.Verify(c => c.SetAsync("editorMode", "vim", It.IsAny<CancellationToken>()), Times.Once,
+            "启动时 native TUI 读 editorMode，/vim on 必须持久化");
+        output.Should().NotContain("保存设置失败");
+    }
+
+    [Fact]
+    public async Task Execute_Toggle_PersistsNewModeWithFailureWarning() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync("editorMode", "vim", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var (cmd, _, _, context) = Arrange(arguments: "", currentMode: EditorMode.Normal, configService: config);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        config.Verify(c => c.SetAsync("editorMode", "vim", It.IsAny<CancellationToken>()), Times.Once);
+        output.Should().Contain("本次生效，但保存设置失败：重启后可能回退");
+    }
+
+    [Fact]
+    public async Task Execute_Off_PersistsEditorModeDefault() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync("editorMode", "default", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var (cmd, _, _, context) = Arrange(arguments: "off", configService: config);
+
+        var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        config.Verify(c => c.SetAsync("editorMode", "default", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

@@ -285,10 +285,18 @@ internal static class SlashSchemaExecutor {
                 .Select(static metadata => metadata.Name.TrimStart('/'))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             var suggestions = LlmJsonHelper.SuggestToolNames(cmdName, names);
-            var hint = suggestions.Count > 0
-                ? $"未找到斜杠命令: /{cmdName}。是否想用: {string.Join(", ", suggestions.Select(static suggestion => "/" + suggestion))}?（用 jcc slash_list 查看所有命令）"
-                : $"未找到斜杠命令: /{cmdName}（用 jcc slash_list 查看所有命令）";
-            TerminalHelper.WriteError(hint);
+            var suggestionText = suggestions.Count > 0
+                ? $"是否想用: {string.Join(", ", suggestions.Select(static suggestion => "/" + suggestion))}?"
+                : null;
+            var message = suggestionText is null
+                ? $"未找到斜杠命令: /{cmdName}"
+                : $"未找到斜杠命令: /{cmdName}。{suggestionText}";
+            if (json) {
+                System.Console.WriteLine(Cli.Output.CliOutputEnvelope.Fail(
+                    new Cli.Output.CliStructuredError("TOOL_ERROR", message, "用 jcc slash_list 查看所有命令")).ToString());
+            } else {
+                TerminalHelper.WriteError($"{message}（用 jcc slash_list 查看所有命令）");
+            }
             return Task.FromResult<int?>(1);
         }
 

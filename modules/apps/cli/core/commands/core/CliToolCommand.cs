@@ -107,6 +107,13 @@ internal static class CliToolCommand {
                 return WriteGroupOutsideScope(id);
             if (all.Any(candidate => string.Equals(candidate.Id, id, StringComparison.OrdinalIgnoreCase)))
                 return WriteGroupDisabled(id);
+            // base.yaml 里的基础工具不是 CLI 工具节点：照实说，并给真正能查参数的入口，
+            // 否则用户从 `jcc tool base` 抄一个名字过来只会看到「未找到节点」。
+            if (BaseToolRegistry.LoadDefault().All.Any(tool => string.Equals(tool.Id, id, StringComparison.OrdinalIgnoreCase))) {
+                Console.Error.WriteLine($"'{id}' 是基础工具（base.yaml），不是 CLI 工具节点。");
+                Console.Error.WriteLine($"查看参数: jcc tool call {id} --help（或 jcc mcp_schema {id} --format text）");
+                return 1;
+            }
             var close = LlmJsonHelper.SuggestToolNames(id, enabled.Select(candidate => candidate.Id));
             var head = close.Count > 0
                 ? $"未找到节点 '{id}'。是否想用: {string.Join(", ", close)}？"

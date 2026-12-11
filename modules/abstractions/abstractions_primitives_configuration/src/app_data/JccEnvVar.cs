@@ -36,6 +36,9 @@ public enum JccEnvVar {
     [EnumValue("JCC_NOTIFY_COMPACT")]
     [SubCommandInfo("后台通知断言/事实压实开关 (未设置=启用, 0/false/no=禁用)", "运行时配置")]
     NotifyCompaction,
+    [EnumValue("JCC_BUILD_SINGLE_ENTRY")]
+    [SubCommandInfo("编译单一入口开关 (未设置=启用, 0/false/no=禁用；关闭回到后台绕过+包装放行)", "运行时配置")]
+    BuildSingleEntry,
     [EnumValue("JCC_DTOT_STATE_DIR")]
     [SubCommandInfo("D-ToT 状态快照目录覆盖 (默认会话目录下 dtot/)", "运行时配置")]
     DToTStateDir,

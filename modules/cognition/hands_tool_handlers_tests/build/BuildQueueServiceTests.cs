@@ -351,6 +351,48 @@ public class BuildQueueServiceTests {
         result.Should().NotContain("\nline1\n");
     }
 
+    [Fact]
+    public async Task SubmitAsync_SameCommandWhileRunning_ReusesSameBuildId() {
+        var gate = new TaskCompletionSource<SystemActuatorExecutionResult>();
+        var shellMock = new Mock<ISystemActuator>();
+        shellMock.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<int?>(),
+                It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Returns(async () => await gate.Task.ConfigureAwait(true));
+
+        await using var sut = CreateSut(actuator: shellMock.Object);
+
+        var id1 = await sut.SubmitAsync(
+            CreateRequest(command: "dotnet build Same.csproj"), CancellationToken.None).ConfigureAwait(true);
+        var id2 = await sut.SubmitAsync(
+            CreateRequest(command: "dotnet build Same.csproj"), CancellationToken.None).ConfigureAwait(true);
+
+        id2.Should().Be(id1,
+            "同一目标在跑/在排队时重复提交必须复用同一 buildId —— 真机上它会在前一个完成后把同一项目再全量编一遍");
+
+        gate.SetResult(SystemActuatorExecutionResult.SuccessResult("ok", ""));
+        (await sut.WaitAsync(id1, CancellationToken.None).ConfigureAwait(true)).ExitCode.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SubmitAsync_DifferentCommands_KeepSeparateBuildIds() {
+        var gate = new TaskCompletionSource<SystemActuatorExecutionResult>();
+        var shellMock = new Mock<ISystemActuator>();
+        shellMock.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<int?>(),
+                It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Returns(async () => await gate.Task.ConfigureAwait(true));
+
+        await using var sut = CreateSut(actuator: shellMock.Object);
+
+        var id1 = await sut.SubmitAsync(
+            CreateRequest(command: "dotnet build modules/mcp/mcp/mcp.csproj"), CancellationToken.None).ConfigureAwait(true);
+        var id2 = await sut.SubmitAsync(
+            CreateRequest(command: "dotnet build modules/composition/composition/composition.csproj"), CancellationToken.None).ConfigureAwait(true);
+
+        id2.Should().NotBe(id1, "目标不同就是两个编译请求，合并会把其中一个项目的结果悄悄换成另一个的");
+
+        gate.SetResult(SystemActuatorExecutionResult.SuccessResult("ok", ""));
+    }
+
     private static BuildQueueService CreateSut(
         ISystemActuator? actuator = null,
         IPreventSleepService? preventSleepService = null,

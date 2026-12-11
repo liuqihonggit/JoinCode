@@ -14,13 +14,30 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// <summary>摘要最多列出的目标组数 — 注入面是"现状提醒"不是审计视图，超出部分折叠。</summary>
     internal const int MaxEntries = 5;
 
+    /// <summary>编译队列条目的分组键前缀 — 唯一真相，构造与识别都必须走它（两处字面量漂移会让尾行分叉失效）。</summary>
+    internal const string BuildGroupKeyPrefix = "build:";
+
+    /// <summary>同一目标最多列出的句柄数 — 重复发起不该把一行写成句柄墙，其余折叠成计数。</summary>
+    internal const int MaxHandlesPerGroup = 4;
+
     /// <summary>单条命令/描述的截断长度 — 一行一条，避免长命令撑爆摘要。</summary>
     internal const int MaxCommandChars = 40;
+
+    /// <summary>
+    /// 同目标多路的决策提示（DSG058 §3.4）— 摘要的用途是让模型**做决策**，不是替它做决策。
+    /// <para>
+    /// 纯等待是"观测"不是"执行"：同一目标两路的结果完全相同，所以关掉一路、用较晚发起的一路顶替旧的、
+    /// 或两路都留（各自用途/冗余）都成立；提示只给依据与动作入口，选哪条由模型判断。
+    /// </para>
+    /// </summary>
+    internal const string DuplicateDecisionHint =
+        "同目标多路＝重复观测（结果相同），由你取舍：关掉多余（tool_task_cancel / shell_background_cancel 按句柄类型）、用较晚发起的一路顶替旧的（先取消再等）、或都留（各有用途/冗余）。";
 
     private readonly ISystemActuatorRegistry? _shellRegistry;
     private readonly SessionToolMap? _toolMap;
     private readonly IToolTaskHost? _toolTaskHost;
     private readonly IAgentLifecycleManager? _agents;
+    private readonly IBuildQueueService? _buildQueue;
     private readonly ILogger<BackgroundStatusDigestProvider>? _logger;
 
     /// <summary>构造函数 — 所有来源可选，缺省表示该宿主未装配对应能力。</summary>
@@ -28,21 +45,24 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// <param name="toolMap">会话工具生命周期表（可选）。</param>
     /// <param name="toolTaskHost">托管工具任务宿主（可选）。</param>
     /// <param name="agents">子代理生命周期管理器（可选）。</param>
+    /// <param name="buildQueue">编译队列（可选 — 编译是第五类在跑的东西，DSG059）。</param>
     /// <param name="logger">日志记录器（可选）。</param>
     public BackgroundStatusDigestProvider(
         ISystemActuatorRegistry? shellRegistry = null,
         SessionToolMap? toolMap = null,
         IToolTaskHost? toolTaskHost = null,
         IAgentLifecycleManager? agents = null,
+        IBuildQueueService? buildQueue = null,
         ILogger<BackgroundStatusDigestProvider>? logger = null) {
         _shellRegistry = shellRegistry;
         _toolMap = toolMap;
         _toolTaskHost = toolTaskHost;
         _agents = agents;
+        _buildQueue = buildQueue;
         _logger = logger;
 
-        // 启动诊断：两个投影开关必须有据可查（AGENTS.md §3.2-10）；构造发生在容器装配期，只打一次。
-        Diag.WriteLine($"[BG-PROJECTION] waitTarget={JccFeatureFlags.BackgroundWaitTargetEnabled} notifyCompact={JccFeatureFlags.NotifyCompactionEnabled}");
+        // 启动诊断：投影开关必须有据可查（AGENTS.md §3.2-10）；构造发生在容器装配期，只打一次。
+        Diag.WriteLine($"[BG-PROJECTION] waitTarget={JccFeatureFlags.BackgroundWaitTargetEnabled} notifyCompact={JccFeatureFlags.NotifyCompactionEnabled} singleEntry={JccFeatureFlags.BuildSingleEntryEnabled}");
     }
 
     /// <inheritdoc />
@@ -52,28 +72,73 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
             if (entries.Count == 0)
                 return null;
 
-            var groups = GroupEntries(entries);
-            var duplicateExtra = groups.Sum(g => Math.Max(0, g.Count - 1));
-
-            var builder = new StringBuilder();
-            builder.AppendLine(IBackgroundStatusDigest.MessageOpenTag);
-            builder.AppendLine(duplicateExtra > 0
-                ? $"后台还有 {entries.Count} 项在跑（其中 {duplicateExtra} 路与其它路同目标；查看：shell_background_list / tool_task_list）"
-                : $"后台还有 {entries.Count} 项在跑（查看：shell_background_list / tool_task_list）");
-            foreach (var group in groups.Take(MaxEntries))
-                builder.AppendLine(FormatGroup(group));
-            if (groups.Count > MaxEntries)
-                builder.AppendLine($"…其余 {groups.Count - MaxEntries} 组省略");
-            builder.AppendLine(duplicateExtra > 0
-                ? "等待完成选 round_gate=6 等候后台；同目标只留一路（多余句柄用 tool_task_cancel / shell_background_cancel）。"
-                : "等待完成选 round_gate=6 等候后台；短期阻塞用 shell_background_output。");
-            builder.Append("</background-status>");
-            return builder.ToString();
+            // 开关只关一半等于没开关：关闭 BackgroundWaitTarget 时摘要必须逐条回到旧渲染，
+            // 否则 A/B 对比与回滚只有闸门那一半生效。
+            return JccFeatureFlags.BackgroundWaitTargetEnabled
+                ? BuildGroupedDigest(entries)
+                : BuildLegacyDigest(entries);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             // 摘要只是提醒，构建失败不得影响回合（ADR 0198 失败降级）
             _logger?.LogWarning(ex, "[BackgroundStatusDigest] 摘要构建失败，本轮跳过注入");
             return null;
         }
+    }
+
+    /// <summary>按目标分组的现状投影 — 一个目标一行，句柄退到行内（DSG058 默认口径）。</summary>
+    private static string BuildGroupedDigest(List<DigestEntry> entries) {
+        var groups = GroupEntries(entries);
+        var shared = groups.Where(g => g.Count > 1).ToList();
+        var duplicateExtra = shared.Sum(g => g.Count - 1);
+
+        // 编译任务的身份在编译队列（build_queue_status / build_output），shell_background_list 看不到它；
+        // 尾行必须按"本轮有没有编译"分叉，否则提示把模型指向查不到东西的工具，白烧一个回合。
+        var hasBuild = entries.Any(e => e.GroupKey.StartsWith(BuildGroupKeyPrefix, StringComparison.Ordinal));
+
+        var builder = new StringBuilder();
+        builder.AppendLine(IBackgroundStatusDigest.MessageOpenTag);
+        builder.AppendLine(BuildGroupedHeader(entries.Count, shared, duplicateExtra, hasBuild));
+        foreach (var group in groups.Take(MaxEntries))
+            builder.AppendLine(FormatGroup(group));
+        if (groups.Count > MaxEntries)
+            builder.AppendLine($"…其余 {groups.Count - MaxEntries} 组省略");
+        builder.AppendLine(hasBuild
+            ? "等待完成选 round_gate=6 等候后台；编译任务用 build_queue_status / build_output，其它用 shell_background_output。"
+            : "等待完成选 round_gate=6 等候后台；短期阻塞用 shell_background_output。");
+        if (duplicateExtra > 0)
+            builder.AppendLine(DuplicateDecisionHint);
+        builder.Append("</background-status>");
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// 分组口径的首行 — 提示的读法是"一个目标 + 多次观测"，所以必须直接说清有几路在等同一件事。
+    /// 旧文案"其中 N 路与其它路同目标"（N = 路数减组数）在两路同目标时会说成"1 路"，正好把"多个"说少。
+    /// </summary>
+    private static string BuildGroupedHeader(int total, List<List<DigestEntry>> shared, int duplicateExtra, bool hasBuild) {
+        // 首行是模型最先扫到的"去哪看"，编译在跑时 shell_background_list 里查不到它 —— 入口必须跟着来源换。
+        var targets = hasBuild ? "shell_background_list / build_queue_status" : "shell_background_list / tool_task_list";
+        if (shared.Count == 0)
+            return $"后台还有 {total} 项在跑（查看：{targets}）";
+
+        // 只有一组重复时把"几路在等同一目标"说全（最常见的形态就是两路同命令）
+        var detail = shared.Count == 1
+            ? $"其中 {shared[0].Count} 路在等同一目标"
+            : $"其中 {shared.Count} 个目标各有多路等待，共 {duplicateExtra} 路重复";
+        return $"后台还有 {total} 项在跑（{detail}；查看：{targets}）";
+    }
+
+    /// <summary>开关关闭时的旧渲染 — 逐条句柄 + 命令前缀，保持与改造前逐字一致（回滚腿）。</summary>
+    private static string BuildLegacyDigest(List<DigestEntry> entries) {
+        var builder = new StringBuilder();
+        builder.AppendLine(IBackgroundStatusDigest.MessageOpenTag);
+        builder.AppendLine($"后台还有 {entries.Count} 项在跑（查看：shell_background_list / tool_task_list）");
+        foreach (var entry in entries.Take(MaxEntries))
+            builder.AppendLine($"- [{entry.Display}] {TruncatePrefix(entry.RawLabel)}（{entry.TimeLabel} {FormatDuration(entry.Elapsed)}）");
+        if (entries.Count > MaxEntries)
+            builder.AppendLine($"…其余 {entries.Count - MaxEntries} 项省略");
+        builder.AppendLine("等待完成选 round_gate=6 等候后台；短期阻塞用 shell_background_output。");
+        builder.Append("</background-status>");
+        return builder.ToString();
     }
 
     /// <inheritdoc />
@@ -93,23 +158,26 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         try {
             var entries = await CollectEntriesAsync(cancellationToken).ConfigureAwait(false);
             var running = BuildRunningHandles(entries);
-            var tokens = ExtractHandleTokens($"{evidence} {note}");
-            if (tokens.Count == 0)
-                return new AwaitHandleCheck(entries.Count > 0, [], [], running);
+            var text = $"{evidence} {note}";
 
-            var matched = new List<RunningHandle>();
-            var unmatched = new List<string>();
-            foreach (var token in tokens) {
-                var hits = entries.Where(e => e.Token.Equals(token, StringComparison.OrdinalIgnoreCase)).ToList();
-                if (hits.Count == 0) {
-                    unmatched.Add(token);
-                    continue;
-                }
-                foreach (var hit in hits) {
-                    matched.Add(new RunningHandle(
-                        hit.Token, hit.Subject, FormatDuration(hit.Elapsed), GroupSize(entries, hit.GroupKey)));
-                }
-            }
+            // 第一层：运行句柄原文命中。shell 后台的 TaskId 是裸 base36（如 bll9azupt），
+            // 没有可猜的前缀 —— 只要 evidence 里原样抄了句柄就算点名成功；正则只能覆盖有前缀的形态。
+            var matched = entries
+                .Where(e => !string.IsNullOrWhiteSpace(e.Token)
+                            && text.Contains(e.Token, StringComparison.OrdinalIgnoreCase))
+                .Select(e => new RunningHandle(
+                    e.Token, e.Subject, FormatDuration(e.Elapsed), GroupSize(entries, e.GroupKey)))
+                .ToList();
+
+            // 第二层：强形态句柄（tooltask-* / local_bash_* / PID n）—— 只用于发现"点名了但不在运行"。
+            // 裸 token 不参与这一层：把普通英文词误判成句柄会让闸门 fail-closed 卡死主路径。
+            var tokens = ExtractHandleTokens(text);
+            var unmatched = tokens
+                .Where(t => !entries.Any(e => e.Token.Equals(t, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+            if (matched.Count == 0 && unmatched.Count == 0)
+                return new AwaitHandleCheck(entries.Count > 0, [], [], running);
 
             return new AwaitHandleCheck(entries.Count > 0, matched, unmatched, running);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
@@ -145,9 +213,10 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 shellTaskIds.Add(task.TaskId);
                 var (subject, waitKey) = WaitTarget.FromCommand(task.Command);
                 entries.Add(new DigestEntry(
-                    waitKey ?? $"shell:{task.TaskId}",
+                    KeyOrFallback(waitKey, $"shell:{task.TaskId}"),
                     subject,
                     task.TaskId,
+                    task.Command,
                     task.TaskId,
                     "活跃",
                     task.ActiveElapsed,
@@ -161,14 +230,39 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 // 已转后台的进程由 registry 那条覆盖，避免同一进程出现两行
                 if (info.BackgroundTaskId is { Length: > 0 } taskId && shellTaskIds.Contains(taskId))
                     continue;
+                // 编译进程的身份由编译队列那条承载（DSG059）：同一进程既报"队列 b-0001"又报"PID 1234"是重复
+                if (JccFeatureFlags.BuildSingleEntryEnabled && BuildCommandDetector.IsBuildCommand(info.Command))
+                    continue;
                 entries.Add(new DigestEntry(
-                    $"process:{info.ProcessId}",
-                    WaitTarget.TruncateTail(info.ToolName),
+                    KeyOrFallback(info.WaitKey, $"process:{info.ProcessId}"),
+                    string.IsNullOrWhiteSpace(info.Subject) ? WaitTarget.TruncateTail(info.ToolName) : info.Subject,
                     $"PID {info.ProcessId}",
+                    info.ToolName,
                     info.ProcessId.ToString(),
                     "活跃",
                     _toolMap.ActiveElapsed(info),
-                    null,
+                    ToOffset(info.StartTime),
+                    seq++));
+            }
+        }
+
+        if (_buildQueue is not null) {
+            foreach (var build in _buildQueue.GetStatus().RecentBuilds
+                .Where(b => b.Status is BuildQueueEntryStatus.Building or BuildQueueEntryStatus.Queued)
+                .OrderBy(b => b.Request.SubmittedAt)) {
+                var building = build.Status == BuildQueueEntryStatus.Building;
+                var elapsed = building && build.StartedAt is { } started
+                    ? TimeSpan.FromSeconds(Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds))
+                    : TimeSpan.Zero;
+                entries.Add(new DigestEntry(
+                    $"{BuildGroupKeyPrefix}{build.Request.WorkingDirectory}|{build.Request.Command}",
+                    BuildSubject(build.Request.Command),
+                    build.BuildId,
+                    build.Request.Command,
+                    build.BuildId,
+                    building ? "活跃" : "排队",
+                    elapsed,
+                    ToOffset(build.StartedAt),
                     seq++));
             }
         }
@@ -178,9 +272,10 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 .Where(t => t.Status == ToolTaskStatus.Running)
                 .OrderBy(t => t.StartedAt)) {
                 entries.Add(new DigestEntry(
-                    task.WaitKey ?? $"task:{task.TaskId}",
+                    KeyOrFallback(task.WaitKey, $"task:{task.TaskId}"),
                     string.IsNullOrWhiteSpace(task.Subject) ? task.ToolName : task.Subject,
                     task.TaskId,
+                    task.ToolName,
                     task.TaskId,
                     "活跃",
                     task.Elapsed,
@@ -200,6 +295,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                     $"agent:{agent.Id}",
                     WaitTarget.TruncateTail(agent.Description),
                     agent.Id,
+                    agent.Description ?? string.Empty,
                     agent.Id,
                     "子代理，已跑",
                     elapsed,
@@ -220,12 +316,57 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
             .ThenBy(g => g[0].Seq)
             .ToList();
 
-    /// <summary>渲染一组同目标等待 — 行首是目标，句柄退到行内。</summary>
+    /// <summary>渲染一组同目标等待 — 行首是目标，句柄退到行内；句柄过多时只列前几个。</summary>
     private static string FormatGroup(List<DigestEntry> group) {
-        var members = string.Join("｜", group.Select(e =>
+        var shown = group.Count > MaxHandlesPerGroup ? group.Take(MaxHandlesPerGroup).ToList() : group;
+        var members = string.Join("｜", shown.Select(e =>
             $"{e.Display} {e.TimeLabel} {FormatDuration(e.Elapsed)}{StartSuffix(e.StartedAt)}"));
-        var duplicate = group.Count > 1 ? $"（同目标 {group.Count} 路）" : string.Empty;
-        return $"- {WaitTarget.TruncateTail(group[0].Subject)}：{members}{duplicate}";
+        var overflow = group.Count - shown.Count;
+        var duplicate = group.Count <= 1
+            ? string.Empty
+            : overflow > 0
+                ? $"（同目标共 {group.Count} 路，可关/替/留，其余 {overflow} 路省略）"
+                : $"（同目标 {group.Count} 路，可关/替/留）";
+        // 主题为空时用句柄兜底：行首留空会变成"- ：…"，读不出在等什么
+        var subject = string.IsNullOrWhiteSpace(group[0].Subject) ? group[0].Display : group[0].Subject;
+        return $"- {WaitTarget.TruncateTail(subject)}：{members}{duplicate}";
+    }
+
+    /// <summary>
+    /// 目标键归一 — 空白键一律回退到句柄键。
+    /// 若把空串当成合法键，所有"未提取到目标"的条目会合并成同一组，把不同目标显示成一个 —— 这比多一行危险得多。
+    /// </summary>
+    private static string KeyOrFallback(string? waitKey, string fallback) =>
+        string.IsNullOrWhiteSpace(waitKey) ? fallback : waitKey;
+
+    /// <summary>旧渲染的前缀截断 — 只在开关关闭时使用，保持与改造前逐字一致。</summary>
+    private static string TruncatePrefix(string? text) {
+        var normalized = (text ?? string.Empty).ReplaceLineEndings(" ").Trim();
+        return normalized.Length <= MaxCommandChars
+            ? normalized
+            : string.Concat(normalized.AsSpan(0, MaxCommandChars - 1), "…");
+    }
+
+    /// <summary>编译目标 — 取命令里第一个项目/解决方案/脚本文件名；取不到时回退命令尾（DSG059）。</summary>
+    private static string BuildSubject(string? command) {
+        if (string.IsNullOrWhiteSpace(command))
+            return "编译";
+
+        foreach (var token in command.Split([' ', '\t', '"', '\''], StringSplitOptions.RemoveEmptyEntries)) {
+            if (token.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
+                || token.EndsWith(".sln", StringComparison.OrdinalIgnoreCase)
+                || token.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase)
+                || token.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
+                return WaitTarget.TruncateTail(LastPathSegment(token));
+        }
+
+        return WaitTarget.TruncateTail(command);
+    }
+
+    /// <summary>路径尾段 — 同时认 <c>\</c> 与 <c>/</c>。</summary>
+    private static string LastPathSegment(string path) {
+        var slash = path.LastIndexOfAny(['\\', '/']);
+        return slash >= 0 ? path[(slash + 1)..] : path;
     }
 
     /// <summary>构造闸门拒绝/回执用的运行中句柄清单（按目标分组顺序）。</summary>
@@ -305,10 +446,11 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         return $"{seconds / 3600}h{seconds % 3600 / 60:00}m";
     }
 
-    /// <summary>一条运行中句柄的投影 — 分组、展示、闸门校验共用同一份身份。</summary>
+    /// <summary>一条运行中句柄的投影 — 分组、展示、闸门校验、旧渲染共用同一份身份。</summary>
     /// <param name="GroupKey">目标键（同键合并成一行）。</param>
     /// <param name="Subject">人读主题。</param>
-    /// <param name="Display">展示用句柄（<c>PID 4242</c>）。</param>
+    /// <param name="Display">展示用句柄（<c>PID 4242</c> / <c>tooltask-1a2b</c>）。</param>
+    /// <param name="RawLabel">旧渲染用的原始文本（命令 / 工具名 / 子代理描述）。</param>
     /// <param name="Token">可复制/可比对的句柄令牌（<c>4242</c>）。</param>
     /// <param name="TimeLabel">时长口径（活跃 / 子代理，已跑）。</param>
     /// <param name="Elapsed">已等时长。</param>
@@ -318,6 +460,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         string GroupKey,
         string Subject,
         string Display,
+        string RawLabel,
         string Token,
         string TimeLabel,
         TimeSpan Elapsed,

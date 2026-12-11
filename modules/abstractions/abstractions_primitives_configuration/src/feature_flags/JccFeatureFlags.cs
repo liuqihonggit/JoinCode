@@ -19,6 +19,9 @@ public enum JccFeatureFlag {
 
     /// <summary>后台通知断言/事实压实（<c>JCC_NOTIFY_COMPACT</c>，未设置=启用）。</summary>
     NotifyCompaction,
+
+    /// <summary>编译单一入口：识别下沉 + 后台编译入队 + 同目标合并（<c>JCC_BUILD_SINGLE_ENTRY</c>，未设置=启用）。</summary>
+    BuildSingleEntry,
 }
 
 /// <summary>
@@ -41,6 +44,9 @@ public static class JccFeatureFlags {
     /// <summary>后台通知断言/事实压实启用（DSG058）。</summary>
     public static bool NotifyCompactionEnabled => IsEnabled(JccFeatureFlag.NotifyCompaction);
 
+    /// <summary>编译单一入口启用（DSG059）。</summary>
+    public static bool BuildSingleEntryEnabled => IsEnabled(JccFeatureFlag.BuildSingleEntry);
+
     /// <summary>判定指定开关是否启用。</summary>
     /// <param name="flag">开关标识。</param>
     /// <returns>启用时返回 <see langword="true"/>。</returns>
@@ -52,6 +58,8 @@ public static class JccFeatureFlags {
         // 后台投影（DSG058）：默认启用，显式假值才关闭（灰度期由环境变量回滚）
         JccFeatureFlag.BackgroundWaitTarget => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.BackgroundWaitTarget.ToValue())),
         JccFeatureFlag.NotifyCompaction => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.NotifyCompaction.ToValue())),
+        // 编译单一入口（DSG059）：默认启用，显式假值回到改造前（后台绕过 + 包装命令放行 + 不合并）
+        JccFeatureFlag.BuildSingleEntry => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.BuildSingleEntry.ToValue())),
         _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "未登记的功能开关"),
     };
 

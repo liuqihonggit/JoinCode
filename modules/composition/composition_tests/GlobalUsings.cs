@@ -60,6 +60,7 @@ global using JoinCode.Abstractions.LLM.Execution;
 global using JoinCode.Abstractions.Mcp.Registry;
 global using JoinCode.Abstractions.Models;
 global using JoinCode.Abstractions.Models.Agent;
+global using JoinCode.Abstractions.Models.Build;
 global using JoinCode.Abstractions.Models.ErrorRecovery;
 global using JoinCode.Abstractions.Models.Git;
 global using JoinCode.Abstractions.Models.Goal;

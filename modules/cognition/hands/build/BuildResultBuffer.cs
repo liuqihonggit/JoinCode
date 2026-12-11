@@ -11,7 +11,51 @@ internal sealed class BuildResultBuffer {
     }
 
     internal static string BuildBufferKey(string command, string? workingDirectory) {
-        return $"{workingDirectory ?? ""}|{command}";
+        return $"{NormalizeForKey(workingDirectory ?? "")}|{NormalizeForKey(command)}";
+    }
+
+    /// <summary>
+    /// 归一化键片段：折叠引号外的连续空白、引号外的反斜杠统一为正斜杠、去首尾空白。
+    /// 目的：同一目标的等价写法（<c>modules\a\a.csproj</c> 与 <c>modules/a/a.csproj</c>）落到同一键，
+    /// 否则一次重复提交会被当成两个目标各编一遍。引号内保持原样 —— 含空格的路径改空白会变语义。
+    /// </summary>
+    internal static string NormalizeForKey(string value) {
+        if (string.IsNullOrEmpty(value))
+            return "";
+
+        var builder = new StringBuilder(value.Length);
+        var quote = '\0';
+        var pendingSpace = false;
+
+        foreach (var ch in value.Trim()) {
+            if (quote != '\0') {
+                builder.Append(ch);
+                if (ch == quote)
+                    quote = '\0';
+                continue;
+            }
+
+            if (ch is '"' or '\'') {
+                if (pendingSpace && builder.Length > 0)
+                    builder.Append(' ');
+                pendingSpace = false;
+                quote = ch;
+                builder.Append(ch);
+                continue;
+            }
+
+            if (char.IsWhiteSpace(ch)) {
+                pendingSpace = true;
+                continue;
+            }
+
+            if (pendingSpace && builder.Length > 0)
+                builder.Append(' ');
+            pendingSpace = false;
+            builder.Append(ch == '\\' ? '/' : ch);
+        }
+
+        return builder.ToString();
     }
 
     internal bool TryGet(string bufferKey, [NotNullWhen(true)] out BuildQueueResult? result) {

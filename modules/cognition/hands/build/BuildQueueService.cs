@@ -28,6 +28,12 @@ public sealed partial class BuildQueueService : BuildQueueBase {
     private readonly BuildResultBuffer _resultBuffer;
     private readonly BuildQueueActor _actor;
 
+    /// <summary>
+    /// 同目标 in-flight 映射（bufferKey → buildId，DSG059）— 同一命令同一目录在跑/在排队时，
+    /// 再次提交复用同一个 buildId 与等待句柄，而不是再排一个重复任务（真机实测会白编一遍）。
+    /// </summary>
+    private readonly ConcurrentDictionary<string, string> _inflight = new(StringComparer.Ordinal);
+
     private BuildQueueEntry? _currentBuild;
     private CancellationTokenSource? _currentBuildCts;
 
@@ -70,12 +76,45 @@ public sealed partial class BuildQueueService : BuildQueueBase {
             return Task.FromResult(buildId);
         }
 
+        // 同一目标已在跑/在排队 → 复用同一个 buildId（两路共享同一等待句柄）
+        if (JccFeatureFlags.BuildSingleEntryEnabled) {
+            if (TryGetInflight(bufferKey, out var runningId)) {
+                _logger?.LogInformation("Build inflight merged: {BufferKey} -> {BuildId}", bufferKey, runningId);
+                return Task.FromResult(runningId);
+            }
+        }
+
         var (newEntry, _) = CreateQueuedEntry(request);
+        if (JccFeatureFlags.BuildSingleEntryEnabled)
+            _inflight[bufferKey] = newEntry.BuildId;
         _actor.Tell(new SubmitCmd(newEntry));
 
         _logger?.LogInformation("Build submitted: {BuildId}, command: {Command}", newEntry.BuildId, request.Command);
 
         return Task.FromResult(newEntry.BuildId);
+    }
+
+    /// <summary>取出仍在跑/在排队的同目标 buildId；条目已终结时顺手清掉映射。</summary>
+    private bool TryGetInflight(string bufferKey, out string buildId) {
+        buildId = string.Empty;
+        if (!_inflight.TryGetValue(bufferKey, out var candidate) || string.IsNullOrEmpty(candidate))
+            return false;
+
+        if (!_store.TryGetEntry(candidate, out var entry)
+            || entry.Status is not (BuildQueueEntryStatus.Queued or BuildQueueEntryStatus.Building or BuildQueueEntryStatus.Cancelling)) {
+            _inflight.TryRemove(bufferKey, out _);
+            return false;
+        }
+
+        buildId = candidate;
+        return true;
+    }
+
+    /// <summary>条目终结后移除 in-flight 映射 — 只在值仍是自己时移除，避免误删下一代。</summary>
+    private void RemoveInflight(BuildQueueEntry entry) {
+        var bufferKey = BuildResultBuffer.BuildBufferKey(entry.Request.Command, entry.Request.WorkingDirectory);
+        if (_inflight.TryGetValue(bufferKey, out var current) && current.Equals(entry.BuildId, StringComparison.Ordinal))
+            _inflight.TryRemove(bufferKey, out _);
     }
 
     /// <inheritdoc />
@@ -266,6 +305,7 @@ public sealed partial class BuildQueueService : BuildQueueBase {
                     entry.Status = BuildQueueEntryStatus.Cancelled;
                     entry.CompletedAt = DateTimeOffset.UtcNow;
                     _owner.CompleteWithCancellation(cancel.BuildId, entry);
+                    _owner.RemoveInflight(entry);
                     _owner._logger?.LogInformation("Build cancelled (was queued): {BuildId}", cancel.BuildId);
                     cancel.Tcs.TrySetResult(true);
                     break;
@@ -324,6 +364,7 @@ public sealed partial class BuildQueueService : BuildQueueBase {
             }
 
             Volatile.Write(ref _owner._currentBuild, null);
+            _owner.RemoveInflight(entry);
 
             _owner._logger?.LogDebug("Build {BuildId} checkpoint: status={Status}, remaining={Remaining}",
                 entry.BuildId, entry.Status, _owner._store.GetAllEntries().Count(e => e.Status == BuildQueueEntryStatus.Queued));

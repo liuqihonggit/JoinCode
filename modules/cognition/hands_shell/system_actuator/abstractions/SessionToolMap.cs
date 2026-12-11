@@ -52,6 +52,24 @@ public sealed record ToolLifecycleInfo(
     public string? CommandSignature { get; init; }
 
     /// <summary>
+    /// 等待对象的人读主题（DSG058）— 前台进程没有工具参数可查，只能在注册时从命令提取一次；
+    /// null 表示未提取，摘要回退工具名（宁多一行，不错误合并）。
+    /// </summary>
+    public string? Subject { get; init; }
+
+    /// <summary>
+    /// 等待对象的目标键（DSG058）— 同命令多路等待共享同一个键，摘要据此合并成一行；
+    /// null 表示提取失败，该条目单独成行。
+    /// </summary>
+    public string? WaitKey { get; init; }
+
+    /// <summary>
+    /// 注册时的原始命令（DSG059）— 摘要用它判断"这条进程是不是编译"，编译身份由编译队列承载，
+    /// 避免同一进程在摘要里既出现"队列 b-0001"又出现"PID 1234"两行。
+    /// </summary>
+    public string? Command { get; init; }
+
+    /// <summary>
     /// 注册时的活跃时长锚点（毫秒）— 条目 elapsed 一律按 <c>clock.Active - 锚点</c> 计算（ADR 0177）
     /// <para>睡眠/休眠期间活跃时钟不推进，因此唤醒后不会凭空产生"已运行 3 小时"。</para>
     /// </summary>

@@ -190,9 +190,25 @@ public class BuildQueueRouterTests {
         registryMock.Setup(r => r.Get(It.IsAny<SystemActuatorKind>())).Returns(actuatorMock);
         return await BuildQueueRouter.CreateAsync(
             actuatorRegistry: registryMock.Object,
+            fs: CreateLockFreeFileSystem(),
             workerCount: workerCount,
             preventSleepService: preventSleepService ?? Mock.Of<IPreventSleepService>(),
             logger: logger).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// 每次 CreateStream 都给新的内存流 —— 单测验证的是 Worker 调度并行，不是跨进程锁语义；
+    /// 让锁永远"拿到"才能断言 3 个 Worker 并行（同仓库串行由真机与锁测试覆盖）。
+    /// </summary>
+    private static IFileSystem CreateLockFreeFileSystem() {
+        var fs = new Mock<IFileSystem>();
+        fs.Setup(f => f.GetCurrentDirectory()).Returns(Path.GetTempPath());
+        fs.Setup(f => f.CombinePath(It.IsAny<string[]>()))
+            .Returns((string[] paths) => string.Join(Path.DirectorySeparatorChar, paths.Where(p => !string.IsNullOrEmpty(p))));
+        fs.Setup(f => f.GetParentPath(It.IsAny<string>())).Returns((string?)null);
+        fs.Setup(f => f.CreateStream(It.IsAny<string>(), It.IsAny<FileMode>(), It.IsAny<FileAccess>(), It.IsAny<FileShare>()))
+            .Returns(() => new MemoryStream());
+        return fs.Object;
     }
 
     [Fact]

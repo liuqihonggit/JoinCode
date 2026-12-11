@@ -151,14 +151,14 @@ public class RoundGateToolHandlers {
         return lines.Count == 0 ? text : $"{text}\n\n{string.Join("\n", lines)}";
     }
 
-    /// <summary>挂起回执 — 目标 + 句柄 + 已等时长；同一目标的重复句柄只提示一次"只留一路"。</summary>
+    /// <summary>挂起回执 — 目标 + 句柄 + 已等时长；同一目标的重复句柄只提示一次"可关/替/留"。</summary>
     private static string FormatAwaiting(IReadOnlyList<RunningHandle> awaiting) {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var parts = new List<string>();
         foreach (var handle in awaiting) {
             if (!seen.Add(handle.Handle))
                 continue;
-            var duplicate = handle.SameTargetCount > 1 ? $"（同目标 {handle.SameTargetCount} 路，只留一路）" : string.Empty;
+            var duplicate = handle.SameTargetCount > 1 ? $"（同目标 {handle.SameTargetCount} 路，可关/替/留）" : string.Empty;
             parts.Add($"{handle.Subject} · {handle.Handle} 已等 {handle.ElapsedText}{duplicate}");
         }
         return string.Join("；", parts);

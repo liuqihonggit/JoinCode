@@ -18,28 +18,33 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
 
         try {
             Diag.WriteLine("[STEP] ExecuteStep calling ProcessUserInputAsync...");
-            Diag.WriteNotice("[AI助手] 开始处理");
+            var prompt = context.NonInteractivePrompt;
             var p = context.Config.Provider;
-            using (Cli.TerminalHelper.SetColor(ConsoleColor.DarkGray)) {
-                // 流式: LLM 请求流式（jcc 默认用 StreamingFallbackDecorator 先尝试流式，失败降级非流式）
-                Cli.TerminalHelper.WriteLine($"供应商: {p.Vendor} | 模型: {p.ModelId} | 流式: 是" +
-                    (context.Config.CurrentProfile is not null ? $" | 预设: {context.Config.CurrentProfile}" : ""));
-                // TASK188 — Hub 模式下本地 ApiKey 恒为空（凭据由 Hub 持有），此前这里写「API Key: 未配置」
-                // 与紧随其后的成功回答自相矛盾（真机验收：聊得通却显示未配置）。
-                if (string.Equals(p.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase)) {
-                    // TASK211 — 不点名 auth.yml：Hub 的凭据也可能来自供应商环境变量（真机 auth.yml 全空、只有 DEEPSEEK_API_KEY 有值）。
-                    // 不写「/login 即生效」：环境变量优先于登录写入，唯一 Key 被上游拒绝时 /login 并不是有效下一步；
-                    // 具体原因由紧随其后的 Hub 错误提示说明。
-                    Cli.TerminalHelper.WriteLine("  凭据与端点由本机 Hub 管理（客户端不可见；不可用时以 Hub 错误提示为准）");
-                } else {
-                    Cli.TerminalHelper.WriteLine($"  端点: {p.Endpoint ?? "(默认)"} | API Key: {(string.IsNullOrEmpty(p.ApiKey) ? "未配置" : "已配置（未验证）")}");
-                }
-                if (string.IsNullOrEmpty(p.ModelId)) {
-                    using (Cli.TerminalHelper.SetColor(ConsoleColor.Yellow))
-                        Cli.TerminalHelper.WriteLine("  提示: 尚未选择模型 — 先运行 /login <供应商> 配置凭据，Hub 拉取模型后自动选择");
+            // TASK214：斜杠命令不进 LLM，供应商/模型/凭据横幅只对真实模型回合有意义。
+            // 此前 `echo "/help" | jcc` 的 stdout 首两行是「供应商: … | 流式: 是 / 凭据与端点由本机 Hub 管理」，
+            // 把命令结果挤出可视区并误导用户以为命令走了模型。
+            if (!JoinCode.ChatCommands.SlashCommandInput.IsCommandInput(prompt ?? string.Empty)) {
+                Diag.WriteNotice("[AI助手] 开始处理");
+                using (Cli.TerminalHelper.SetColor(ConsoleColor.DarkGray)) {
+                    // 流式: LLM 请求流式（jcc 默认用 StreamingFallbackDecorator 先尝试流式，失败降级非流式）
+                    Cli.TerminalHelper.WriteLine($"供应商: {p.Vendor} | 模型: {p.ModelId} | 流式: 是" +
+                        (context.Config.CurrentProfile is not null ? $" | 预设: {context.Config.CurrentProfile}" : ""));
+                    // TASK188 — Hub 模式下本地 ApiKey 恒为空（凭据由 Hub 持有），此前这里写「API Key: 未配置」
+                    // 与紧随其后的成功回答自相矛盾（真机验收：聊得通却显示未配置）。
+                    if (string.Equals(p.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase)) {
+                        // TASK211 — 不点名 auth.yml：Hub 的凭据也可能来自供应商环境变量（真机 auth.yml 全空、只有 DEEPSEEK_API_KEY 有值）。
+                        // 不写「/login 即生效」：环境变量优先于登录写入，唯一 Key 被上游拒绝时 /login 并不是有效下一步；
+                        // 具体原因由紧随其后的 Hub 错误提示说明。
+                        Cli.TerminalHelper.WriteLine("  凭据与端点由本机 Hub 管理（客户端不可见；不可用时以 Hub 错误提示为准）");
+                    } else {
+                        Cli.TerminalHelper.WriteLine($"  端点: {p.Endpoint ?? "(默认)"} | API Key: {(string.IsNullOrEmpty(p.ApiKey) ? "未配置" : "已配置（未验证）")}");
+                    }
+                    if (string.IsNullOrEmpty(p.ModelId)) {
+                        using (Cli.TerminalHelper.SetColor(ConsoleColor.Yellow))
+                            Cli.TerminalHelper.WriteLine("  提示: 尚未选择模型 — 先运行 /login <供应商> 配置凭据，Hub 拉取模型后自动选择");
+                    }
                 }
             }
-            var prompt = context.NonInteractivePrompt;
             if (string.IsNullOrEmpty(prompt)) {
                 Diag.WriteLine("[STEP] ExecuteStep ERROR: NonInteractivePrompt is null/empty!");
                 context.ExitCode = (int)ExitCode.GeneralError;

@@ -27,7 +27,7 @@
 |---|-----------------|------------------------|------|------|
 | 1 | `/help model` 应给出该命令的帮助（CLI 已有 `jcc -h /model`） | 参数**被静默忽略**，仍渲染 97 条全量分类列表；同一意图两个入口行为不同 | P1 一致性/可发现性 | 待修：`/help <命令>` 单命令详情 |
 | 2 | `/help` 列表里长 Usage 应可读 | `/goal`、`/falv`、`/privacy-settings` 的 Usage 超出 44 列上限后按终端宽度硬折行，描述被挤到续行末尾（`| /falv --budget … --reset 结构化推理引擎`），表格错位 | P1 结构统一 | 待修：超长 Usage 独占行 |
-| 3 | `jcc` 非交互管道里跑斜杠命令应只显示命令结果 | 每条命令都先打 `[AI助手] 开始处理` / `供应商: … | 模型: … | 流式: 是` / `凭据与端点由本机 Hub 管理`，命令本身不进 LLM 却伪装成一个模型回合 | P2 表述误导 | 待修：命令输入不打印回合头 |
+| 3 | `jcc` 非交互管道里跑斜杠命令应只显示命令结果 | 每条命令的 **stdout** 首两行是 `供应商: … | 模型: … | 流式: 是` / `  凭据与端点由本机 Hub 管理`，把命令结果挤出可视区；命令本身不进 LLM 却伪装成一个模型回合 | P2 表述误导 | 已修：命令输入跳过回合横幅（见 §4） |
 | 4 | 未登录用户应能先用本地命令（诊断/配置/查看） | 登录门只放行 `/help /status /doctor /version /session /resume`；`/clear`、`/tools`、`/config`、`/env`、`/vim`、`/brief`、`/statusline`、`/mcp list`、`/skills`、`/plugin`、`/permissions`、`/history`、`/files`、`/summary`、`/export`、`/tag`、`/workflows`、`/trust`、`/privacy-settings`、`/debuglog`、`/diag`、`/heapdump`、`/cost`、`/stats`、`/context`、`/usage`、`/peers`、`/diff`、`/worktree`、`/agents`、`/tasks` 全部回 `未登录 · 运行 /login 配置凭据后重试` | P1 可发现性（新用户连"有哪些能力"都看不到） | 已修：46 条纯本地命令放行（`/reset-config` 等破坏性命令仍守门）；见 §4 |
 | 5 | TUI 里 `/theme bogus` 的错误应完整可读 | 宿主本地实现用 `ToolResultItem` 单行渲染 + `frame.Right` 硬裁，尾句 `（大小写敏感，如 /theme dark）` 只剩 `（大小写敏感，如 /t` | P1 错误提示（可操作建议丢失） | 已修：摘要按帧宽折行（见 §4） |
 | 6 | 输入 `/` 应能知道"还有多少命令、怎么翻" | 建议框固定 6 行、无溢出提示；`/` 空查询走"最近使用 top5 + 1"，用户无法判断是否还有更多命令 | P2 补全可发现性 | 已修：溢出提示行（见 §4） |
@@ -35,7 +35,7 @@
 | 8 | 输入 `/he` 应只命中相关命令 | `/tasks`（别名 `bashes`）、`/rewind` 等因**别名子序列**匹配混入结果 | P3 建议噪声 | 待修：短查询不参与别名字序列 |
 | 9 | 命令输出前缀应统一 | 宿主本地反馈用 `⎿`，引擎命令输出用 `●`，同一 `/theme` 在两种路径下形态不同 | P3 视觉一致 | 待修（随 #5 一并） |
 | 10 | 命令输出里不该出现内部服务名 | `/clear` 输出首行 `IFileSuggestionCache 服务未初始化`；`/vim` 输出首行 `IVimEngine 服务未初始化` —— 内部 DI 缺失诊断泄漏到用户可见输出，且用户无从处理 | P2 错误提示噪声 | 已修：新增可选依赖通道（见 §4） |
-| 11 | 斜杠命令不应显示"模型正在思考" | TUI 里每条命令都先渲染 `✻ Doodling… (thinking)` / `Spelunking…` / `Newspapering…` 等英文随机动词 + 中文界面里混英文；命令本身不进 LLM | P2 表述误导 | 待修：命令回合不渲染 thinking 行（与 #3 同源） |
+| 11 | 斜杠命令不应显示"模型正在思考" | TUI 里每条命令都先渲染 `✻ Doodling… (thinking)` / `Spelunking…` / `Newspapering…` 等英文随机动词 + 中文界面里混英文；命令本身不进 LLM | P2 表述误导 | 已修：命令回合不挂 thinking（见 §4） |
 | 12 | 无参数调用 `/proactive` 不该报"未知参数" | 输出 `未知参数:`（冒号后为空）+ 用法，随后才显示状态 —— 先报错再出正确结果 | P3 表述 | 待修：空参数走状态分支 |
 | 13 | 破坏性命令应先确认 | `/reset-config`（清空 auth.yml + 删 onboarding 标记 + 重写 settings.yml）在 TUI 里无确认直接执行，且未登录态被放行时更危险 | P1 安全/一致性 | 暂用门禁兜底（保留 `IsAvailableWithoutLogin=false`）；确认交互列入后续批次（需同时兼容非交互/MCP 调用，避免挂起等输入） |
 | 14 | 用户主动 Esc 打断后不该报英文异常 | `/worktree` 被 Esc 打断后输出 `命令执行失败: A task was canceled.` | P3 错误提示 | 已修：取消态不报错、异常保留半截输出（见 §4） |
@@ -60,6 +60,7 @@
 | `SlashCommandRunner`：取消不报错 + 异常保留半截输出（`OperationCanceledException` 分流） | TUI/管道所有斜杠命令执行（`SlashCommandRunner.RunAsync`） | ✅ | `SlashCommandRunnerTests` 6 passed（新增 `RunAsync_Canceled_KeepsPartialOutputWithoutEnglishException`、`RunAsync_Throws_KeepsPartialOutputAndAppendsFailure`：断言半截输出保留、无 `命令执行失败`、无 `canceled`）；真机 `/worktree` 正常出 `=== Worktree 列表 ===`（打断时序不可稳定复现，以单测锁定） |
 | `SuggestionBox.MeasureHeight/Render` 溢出提示行（`还有 N 条 · ↑↓ 浏览 · Tab 补全`） | 斜杠命令建议、参数建议、`@` 文件补全、shell 补全（共用同一渲染器） | ✅ | TUI 120 列真实帧：输入 `/` → 6 行命令 + 第 7 行 `还有 77 条 · ↑↓ 浏览 · Tab 补全`（未登录态 83 条可见）；`SuggestionBoxTests`/`ReplShellSuggestionsTests` 40 passed（新增 `Render_Overflow_ShowsRemainingCountAndKeyHints`、`Render_NoOverflow_NoHintRow`） |
 | `/tools [关键词]` 过滤（名称/描述大小写不敏感命中 + 命中数与总数 + 无命中指引） | `/tools`（TUI、管道、MCP `tools`） | ✅ | 管道：`/tools git` → `=== 匹配「git」的工具 (14 / 400) ===` 并列出 `git_log`/`git_branch`；`/tools zzzqq` → `没有名称或描述匹配「zzzqq」的工具。/ 共 400 个工具，输入 /tools 查看全部。`；未带关键词时尾部追加 `提示: /tools <关键词> 可按名称或描述过滤（如 /tools git）` |
+| 命令回合不伪装模型回合：`NonInteractiveExecuteStep` 跳过供应商横幅、`ReplBridgeDriver.SuppressTurnSpinner` 命令回合不挂 thinking | `jcc` 非交互管道（stdout）、TUI 回合起点 | ✅ | 管道 `echo "/help model" \| jcc` stdout 首行即为 `/model  切换或查看模型`（修复前是 `供应商: deepseek …`）；`-p "hi" --dry-run` 仍打印供应商横幅（真实回合零影响）；TUI `/statusline`、`/tools git` 帧内 `(thinking)` 出现次数 0（修复前每条命令一次 `✻ Doodling… (thinking)`） |
 
 ## 5. 未验证路径
 

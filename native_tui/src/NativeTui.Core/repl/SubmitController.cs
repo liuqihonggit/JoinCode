@@ -155,8 +155,7 @@ internal sealed class SubmitController(ReplShell host) {
     }
 
     public void SubmitToEngine(string expanded, IReadOnlyList<ImageAttachment> attachments)
-    {
-        // TASK211 — 前台身份的陈旧自愈：/model /vendor 由 CommandPickerEngine 本地消费，只返回 queryId
+    {        // TASK211 — 前台身份的陈旧自愈：/model /vendor 由 CommandPickerEngine 本地消费，只返回 queryId
         // 而不产生 TurnStarted/TurnCompleted，于是 ForegroundQueryId 永不释放（它只在终态事件里清空）。
         // 真机：切完供应商再提问，界面打出「新查询已提交到后台（…）— 前台仍在跟踪 …」，而回答/报错
         // 全被 BufferIfBackgroundQuery 缓冲进后台 —— 用户眼里就是「发了消息毫无反应」，ctrl+b 也切不回来
@@ -165,6 +164,11 @@ internal sealed class SubmitController(ReplShell host) {
         {
             host._background.ForegroundQueryId = null;
         }
+
+        // TASK214 — 斜杠命令不进 LLM：让引擎回来的 TurnStarted 不要挂上 thinking 动画
+        //（否则中文界面先闪一行「✻ Doodling… (thinking)」英文随机动词再出命令结果）。
+        // 必须在 Submit 之前置位：事件泵可能在 Submit 返回后立刻投递 TurnStarted。
+        host._driver.SuppressTurnSpinner = IsCommandText(expanded);
 
         var queryId = attachments.Count == 0
             ? host._engine.Submit(expanded)
@@ -184,6 +188,16 @@ internal sealed class SubmitController(ReplShell host) {
         TrackBackgroundQuery(queryId);
         host.AddMessage(new SystemNoticeItem(
             $"新查询已提交到后台（{queryId}）— 前台仍在跟踪 {host._background.ForegroundQueryId}；ctrl+b 切换。"));
+    }
+
+    /// <summary>
+    /// 斜杠命令输入判定 — 与引擎侧 <c>SlashCommandInput</c> 同口径：以 / 开头，或 /help 的唯一无斜杠别名 "?"。
+    /// NativeTui.Core 不引用斜杠命令模块，故本地保留这份最小判定。
+    /// </summary>
+    private static bool IsCommandText(string text)
+    {
+        var trimmed = text.TrimStart();
+        return trimmed.StartsWith('/') || trimmed == "?" || trimmed.StartsWith("? ", StringComparison.Ordinal);
     }
 
     public void TrackBackgroundQuery(string queryId)

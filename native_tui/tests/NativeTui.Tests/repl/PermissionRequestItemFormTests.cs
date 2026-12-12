@@ -3,7 +3,7 @@ namespace NativeTui.Tests.Repl;
 /// <summary>
 /// S8 权限对话框形态渲染测试 — PermissionRequestItem 的形态分支消费：
 /// Bash 形态（"Bash command" 标题 + 命令折行 dim + 危险警告 warning 色 + ctrl+e Esc 变体）/
-/// File 形态（"Read|Write|Edit file" 标题 + 路径行 + patch 摘要 +N Success/-M Error）/
+/// File 形态（"Read|Write|Edit file" 标题 + 描述行承载路径（TASK221：不再重复单列）+ patch 摘要 +N Success/-M Error）/
 /// Fallback 零变化回归（("Bash","run tests") 行布局与 M7-3 单一形态完全一致 — 既有测试零破坏锚点）。
 /// </summary>
 public sealed class PermissionRequestItemFormTests
@@ -94,7 +94,7 @@ public sealed class PermissionRequestItemFormTests
 
     // ---- File 形态 ----
 
-    /// <summary>File 形态全布局 — 标题/路径行/patch 摘要（+N Success / -M Error）。</summary>
+    /// <summary>File 形态全布局 — 标题/描述行含路径（不再单列）/patch 摘要（+N Success / -M Error）。</summary>
     [Fact]
     public void Render_FileForm_FullLayout()
     {
@@ -105,33 +105,33 @@ public sealed class PermissionRequestItemFormTests
         Assert.Equal(" Edit file", RowText.Of(screen, 2, 0, 10));
         Assert.Equal(titleStyle, screen[2, 1].StyleId);
 
-        // row6 路径行 — 3 缩进默认样式
-        Assert.Equal("   src/a.cs", RowText.Of(screen, 6, 0, 11));
-        Assert.Equal(0, screen[6, 3].StyleId);
+        // row5 描述行已含路径；TASK221 — 不再有独立路径行，路径只出现一次
+        Assert.Equal("   编辑 'src/a.cs' (+3 -1)", RowText.Of(screen, 5, 0, 26));
 
-        // row7 patch 摘要 — "+3" Success + " -1" Error
+        // row6 patch 摘要上移一行 — "+3" Success + " -1" Error
         var success = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Success });
         var error = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Error });
-        Assert.Equal("   +3 -1", RowText.Of(screen, 7, 0, 8));
-        Assert.Equal(success, screen[7, 3].StyleId);
-        Assert.Equal(error, screen[7, 6].StyleId);
+        Assert.Equal("   +3 -1", RowText.Of(screen, 6, 0, 8));
+        Assert.Equal(success, screen[6, 3].StyleId);
+        Assert.Equal(error, screen[6, 6].StyleId);
 
-        // row9 问题行 + row14 基准 Esc 行（File 无 ctrl+e 变体）
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 9, 0, 24));
-        Assert.Equal(" Esc to cancel", RowText.Of(screen, 14, 0, 14));
+        // row8 问题行 + row13 基准 Esc 行（File 无 ctrl+e 变体）
+        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 8, 0, 24));
+        Assert.Equal(" Esc to cancel", RowText.Of(screen, 13, 0, 14));
+        Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Edit", "编辑 'src/a.cs' (+3 -1)")).MeasureHeight(width: 40));
     }
 
-    /// <summary>File 形态无 patch 统计 — patch 行折叠（路径行后直接空行+问题行）。</summary>
+    /// <summary>File 形态无 patch 统计 — patch 行折叠（描述行含路径后直接空行+问题行）。</summary>
     [Fact]
     public void Render_FileForm_WithoutPatch_PatchRowHidden()
     {
         using var screen = RenderForm("Read", "读取 'docs/readme.md'", rows: 14);
 
         Assert.Equal(" Read file", RowText.Of(screen, 2, 0, 10));
-        Assert.Equal("   docs/readme.md", RowText.Of(screen, 6, 0, 17));
-        // row7 空行、row8 问题行（无 patch 行占位）
-        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 8, 0, 24));
-        Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Read", "读取 'docs/readme.md'")).MeasureHeight(width: 40));
+        Assert.Equal("   读取 'docs/readme.md'", RowText.Of(screen, 5, 0, 24));
+        // row6 空行、row7 问题行（无独立路径行、无 patch 行占位）
+        Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 7, 0, 24));
+        Assert.Equal(13, new PermissionRequestItem(BeginCoordinator("Read", "读取 'docs/readme.md'")).MeasureHeight(width: 40));
     }
 
     /// <summary>File 形态新增行统计 — patch 只增不删（-M=0 时仅 +N）。</summary>
@@ -142,8 +142,9 @@ public sealed class PermissionRequestItemFormTests
 
         var success = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Success });
         Assert.Equal(" Write file", RowText.Of(screen, 2, 0, 11));
-        Assert.Equal("   +7", RowText.Of(screen, 7, 0, 5));
-        Assert.Equal(success, screen[7, 3].StyleId);
+        // TASK221 — 路径已在描述行，patch 摘要上移到 row6
+        Assert.Equal("   +7", RowText.Of(screen, 6, 0, 5));
+        Assert.Equal(success, screen[6, 3].StyleId);
     }
 
     // ---- Fallback 零变化回归 ----

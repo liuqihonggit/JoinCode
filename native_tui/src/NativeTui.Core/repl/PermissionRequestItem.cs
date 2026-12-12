@@ -5,7 +5,8 @@ namespace NativeTui.Core.Repl;
 ///（PermissionDialog 顶边框 + PermissionRequestTitle 标题 + 工具/描述行 + PermissionPrompt 问题与选项 + Esc 提示）：
 /// margin 1 + 顶边框（permission 色全宽，仅 top 无角）+ 标题（1 缩进 bold permission）
 /// + paddingY 空行 + 工具行（3 缩进 bold 名 + (描述)）+ 描述行（3 缩进 dim，空描述折叠）
-/// + S8 形态区（Bash：命令全文折行 dim + 危险警告 warning 色 / File：路径 + patch 摘要 +N/-M）
+/// + S8 形态区（Bash：命令全文折行 dim + 危险警告 warning 色 / File：路径 + patch 摘要 +N/-M；
+///   路径已出现在描述行时省略独立路径行，避免同一路径上下相邻重复 — TASK221）
 /// + paddingY 空行 + 问题行（"Do you want to proceed?"）+ 三档数字前缀选项（焦点 ❯ suggestion）
 /// + Esc 提示 margin + "Esc to cancel" dim（Bash 形态附 ctrl+e 展开详情提示）。
 /// 状态源 = PermissionCoordinator（焦点/请求），Begin 时插入 Messages，Complete 时移除；
@@ -25,7 +26,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     public PermissionCoordinator Coordinator { get; } = coordinator;
 
     /// <summary>内容高度 = Fallback 骨架 12（margin1+边框1+标题1+空1+工具1+空1+问题1+选项3+Esc空1+Esc1）
-    /// + 描述(空则 0) + 形态区行数（Bash：命令折行 + 警告 0/1 / File：路径 1 + patch 0/1）
+    /// + 描述(空则 0) + 形态区行数（Bash：命令折行 + 警告 0/1 / File：独立路径 0/1 + patch 0/1）
     /// + 反馈输入行（P3 — Tab 展开时 1 行）+ 触发原因区（P5 — 规则内容非空时 2 行）。</summary>
     public int MeasureHeight(int width) =>
         12 + DescriptionRows + FormRows(width) + FeedbackRows + ReasonRows + ExplanationRows(width);
@@ -72,13 +73,22 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     /// <summary>描述行数（空描述折叠为 0）。</summary>
     private int DescriptionRows => string.IsNullOrEmpty(Coordinator.Request?.Description) ? 0 : 1;
 
-    /// <summary>形态区行数 — 按派生形态（Bash 命令折行数 + 警告行 / File 路径 + patch / Fallback 0）。</summary>
+    /// <summary>形态区行数 — 按派生形态（Bash 命令折行数 + 警告行 / File 独立路径 0/1 + patch / Fallback 0）。</summary>
     private int FormRows(int width) => Form(width) switch
     {
         { Kind: PermissionFormKind.Bash } form => form.CommandLines.Length + (form.DangerWarning is null ? 0 : 1),
-        { Kind: PermissionFormKind.File } form => 1 + (form.HasPatchSummary ? 1 : 0),
+        { Kind: PermissionFormKind.File } form => (NeedsSeparatePathRow(form) ? 1 : 0) + (form.HasPatchSummary ? 1 : 0),
         _ => 0,
     };
+
+    /// <summary>
+    /// TASK221 — 独立路径行只在描述尚未包含该路径时出现。文件类提示由 PathPermissionChecker
+    /// 生成「读取路径 {path} 需要用户确认。」，DeriveFile 又从同一句抽路径；两者必然重复。
+    /// </summary>
+    private bool NeedsSeparatePathRow(ToolPermissionForm form) =>
+        form.FilePath is { } path
+        && Coordinator.Request?.Description is { } description
+        && !description.Contains(path, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>派生形态数据（Request 就地派生 — 生命周期内不变；null 安全空串降级 Fallback）。</summary>
     private ToolPermissionForm Form(int width) =>
@@ -110,7 +120,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
             MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, request.Description);
         }
 
-        RenderFormRegion(screen, frame, theme, ref row, form);
+        RenderFormRegion(screen, frame, theme, ref row, form, NeedsSeparatePathRow(form));
         RenderReasonRegion(screen, frame, ref row, request);
         RenderExplanationRegion(screen, frame, theme, ref row);
 
@@ -129,8 +139,8 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         RenderEscHint(screen, DialogLayout.RowFrame(frame, row), theme, form.Kind);
     }
 
-    /// <summary>形态区渲染（S8）— Bash：命令折行 dim + 危险警告 warning 色 / File：路径 + patch 摘要；Fallback 跳过。</summary>
-    private static void RenderFormRegion(Screen screen, Rect frame, Theme theme, ref int row, ToolPermissionForm form)
+    /// <summary>形态区渲染（S8）— Bash：命令折行 dim + 危险警告 warning 色 / File：独立路径（描述已含则省）+ patch 摘要；Fallback 跳过。</summary>
+    private static void RenderFormRegion(Screen screen, Rect frame, Theme theme, ref int row, ToolPermissionForm form, bool renderFilePath)
     {
         if (form.Kind == PermissionFormKind.Bash)
         {
@@ -147,7 +157,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
         }
         else if (form.Kind == PermissionFormKind.File)
         {
-            if (form.FilePath is { } filePath)
+            if (renderFilePath && form.FilePath is { } filePath)
             {
                 RenderIndentedLine(screen, DialogLayout.RowFrame(frame, row++), 0, filePath);
             }

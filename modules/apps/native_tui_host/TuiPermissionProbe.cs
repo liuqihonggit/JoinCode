@@ -15,7 +15,8 @@ internal static class TuiPermissionProbe {
     private const int BetweenCasesMs = 350;
 
     private static readonly (string Tool, string Prompt, string? Rule)[] Cases = [
-        ("Read", "读取示例文件 C:\\jcc-probe\\sample.txt？", null),
+        // TASK221 — 用 PathPermissionChecker 的真实 ask 句式复现路径重复（不是自造文案）。
+        ("Read", "读取路径 C:\\jcc-probe\\sample.txt 需要用户确认。", null),
         ("Bash", "执行 git status --short？", null),
         ("Write", "写入示例文件 C:\\jcc-probe\\out.txt？", "path:C:\\jcc-probe\\out.txt"),
     ];

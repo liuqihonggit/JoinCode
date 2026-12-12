@@ -207,7 +207,7 @@ public sealed class ModelPickerTests
         Assert.Equal(dim, screen[8, 5].StyleId);
     }
 
-    /// <summary>渲染溢出行 — 超出 10 条可见折叠 "and N more…"。</summary>
+    /// <summary>渲染溢出行 — 超出 10 条可见折叠 "还有 N 条…"。</summary>
     [Fact]
     public void Render_OverflowRowWhenHidden()
     {
@@ -221,10 +221,10 @@ public sealed class ModelPickerTests
 
         // 13 项无描述：margin1 + 边框1 + 标题1 + 副标题1 + 空行1 + 可见10行 → 溢出行在 row15
         var overflow = RowText.Of(screen, 15, 0, 60);
-        Assert.StartsWith(" and 3 more…", overflow);
+        Assert.StartsWith(" 还有 3 条…", overflow);
     }
 
-    /// <summary>渲染快捷键行 — 尾行 "Enter confirm · Esc exit" dim。</summary>
+    /// <summary>渲染快捷键行 — 尾行 "Enter 确认 · Esc 退出" dim。</summary>
     [Fact]
     public void Render_ShortcutHintRow()
     {
@@ -234,7 +234,7 @@ public sealed class ModelPickerTests
         dialog.Render(screen, new Rect(0, 0, 60, 16), Theme.Dark);
 
         var hintRow = dialog.MeasureHeight(60) - 1;
-        Assert.StartsWith(" Enter confirm · Esc exit", RowText.Of(screen, hintRow, 0, 60));
+        Assert.StartsWith(" Enter 确认 · Esc 退出", RowText.Of(screen, hintRow, 0, 60));
     }
 
     /// <summary>MeasureHeight — 3 项带描述 = margin1 + 边框1 + 标题1 + 副标题1 + 空行1 + 3×2 + 空行1 + 快捷键1 = 13。</summary>
@@ -385,6 +385,26 @@ public sealed class ModelPickerTests
 
         Assert.Empty(inner.Submits);
         Assert.True(shell.ModelPicker.IsPending);
+    }
+
+    /// <summary>清单为空（供应商无可用模型）— 引导反馈上屏，不打开选择器、不透传内层、不抛宿主契约断言
+    /// （真机 /model 曾因 ModelPickerCoordinator.Begin 断言把整个 TUI 进程带走）。</summary>
+    [Fact]
+    public void Engine_EmptyItems_PostsGuidanceInsteadOfCrashing()
+    {
+        var inner = new FakeModelEngine();
+        var (shell, _) = CreateShell();
+        var pickerEngine = new CommandPickerEngine(inner, "/model", "模型", () => [],
+            _ => Assert.Fail("空清单不应触发切换回调"),
+            emptyHint: "用 /vendor 切换供应商");
+        pickerEngine.Attach(shell);
+
+        pickerEngine.Submit("/model");
+
+        Assert.False(shell.ModelPicker.IsPending);
+        Assert.Empty(inner.Submits);
+        Assert.Contains(shell.View.Messages.Items,
+            m => m is AssistantMessageItem { } a && a.Text.Contains("没有可切换的模型") && a.Text.Contains("/vendor"));
     }
 
     /// <summary>Submit 其他输入 — 透传内层。</summary>

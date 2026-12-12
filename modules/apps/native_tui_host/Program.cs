@@ -408,7 +408,8 @@ public static class Program {
                             session.RefreshSessionInfo();
                         },
                         () => ModelPickerAssembly.LoadEffortConfig(session.Services),
-                        level => ModelPickerAssembly.ApplyEffort(session.Services, level)),
+                        level => ModelPickerAssembly.ApplyEffort(session.Services, level),
+                        emptyHint: "当前供应商没有可用模型清单 — 用 /vendor 切换供应商，或用 /model <模型ID> 直接指定"),
                     "/vendor",
                     "供应商",
                     () => VendorPickerAssembly.LoadItems(session.Services),

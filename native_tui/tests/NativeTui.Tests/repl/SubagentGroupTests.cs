@@ -310,7 +310,7 @@ public sealed class SubagentGroupTests
         Assert.StartsWith("   ⎿ Initializing…", RowText.Of(screen, 7, 0, 60));
     }
 
-    /// <summary>渲染溢出行 — 超出 10 条可见折叠 "and N more…"（复用模型选择器溢出形态）。</summary>
+    /// <summary>渲染溢出行 — 超出 10 条可见折叠 "还有 N 条…"（复用模型选择器溢出形态）。</summary>
     [Fact]
     public void Render_OverflowRowWhenHidden()
     {
@@ -324,7 +324,7 @@ public sealed class SubagentGroupTests
         new SubagentGroupItem(coordinator).Render(screen, new Rect(0, 0, 60, 30), Theme.Dark);
 
         // margin1 + 组头1 + 可见10×2 = 溢出行在 row22
-        Assert.StartsWith(" and 3 more…", RowText.Of(screen, 22, 0, 60));
+        Assert.StartsWith(" 还有 3 条…", RowText.Of(screen, 22, 0, 60));
     }
 
     /// <summary>MeasureHeight — margin 1 + 组头 1 + 可见 N×2 + 溢出 0/1。</summary>

@@ -9,6 +9,7 @@ namespace NativeTui.Core.Repl;
 /// TASK066 D5 — effortConfigProvider/applyEffort 可选注入（/model 专属，vendor 默认 null 不启用）：
 /// 打开选择器时投影会话 effort 配置（引擎 IExecutionSettingsProvider.EffortLevel 种子），
 /// 确认时切换档位回调宿主直调引擎执行设置 + 持久化（对齐 ModelCommand.PersistPickerEffortAsync 先例）。
+/// emptyHint 可选注入（清单为空时的引导文案 — 空清单走 PostInfo 反馈，不触发选择器宿主契约断言）。
 /// </summary>
 public sealed class CommandPickerEngine(
     IReplEngine inner,
@@ -17,16 +18,17 @@ public sealed class CommandPickerEngine(
     Func<IReadOnlyList<ModelPickerItem>> listProvider,
     Action<string> applyItem,
     Func<PickerEffortConfig?>? effortConfigProvider = null,
-    Action<PickerEffortLevel>? applyEffort = null) : IReplEngine, IShellAttachable
+    Action<PickerEffortLevel>? applyEffort = null,
+    string? emptyHint = null) : IReplEngine, IShellAttachable
 {
     /// <summary>外壳（延迟绑定 — Attach 注入）。</summary>
     private ReplShell? _shell;
 
-    /// <summary>选择器标题（"Select {noun}" — Dialog 标题）。</summary>
-    private string Title => $"Select {switchedNoun}";
+    /// <summary>选择器标题（"选择{noun}" — Dialog 标题；真机曾是 "Select 供应商" 中英混排）。</summary>
+    private string Title => $"选择{switchedNoun}";
 
-    /// <summary>选择器副标题（Dialog 副标题 — 会话级生效语义）。</summary>
-    private string Subtitle => $"Switch between {switchedNoun}s. Applies to this session and future sessions.";
+    /// <summary>选择器副标题（Dialog 副标题 — 会话级生效语义；原英文模板拼中文名词会出现 "供应商s" 破词）。</summary>
+    private string Subtitle => $"切换本次会话使用的{switchedNoun}（后续会话沿用）";
 
     /// <summary>绑定外壳（new ReplShell(装饰器) 之后调用一次）— 叠层装饰时递归传播内层同族
     ///（组装方只 Attach 最外层，内层拦截依赖 shell 引用；同文件同族互知，类型耦合可接受）。</summary>
@@ -46,6 +48,15 @@ public sealed class CommandPickerEngine(
         if (_shell is not null && text.Trim() == command)
         {
             var items = listProvider();
+            if (items.Count == 0)
+            {
+                // 空清单不是异常，是"当前没有可选内容"（真机：未配置模型的供应商下 /model 得到空列表，
+                // ModelPickerCoordinator.Begin 的宿主契约断言直接抛 ArgumentException → 整个 TUI 进程退出，
+                // jcc_error.log 记「模型清单不能为空」）。用户要的是原因 + 下一步，而不是崩溃。
+                _shell.PostInfo($"没有可切换的{switchedNoun} — {emptyHint ?? "请先完成配置后重试（/help 查看相关命令）"}");
+                return effective;
+            }
+
             Action<PickerEffortLevel?>? onEffortApplied = applyEffort is null
                 ? null
                 : effort =>

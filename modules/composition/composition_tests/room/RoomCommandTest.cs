@@ -40,6 +40,39 @@ public sealed class RoomCommandTest {
     }
 
     [Fact]
+    public async Task Init_WithExtraArgs_RejectsBeforeWritingTemplate() {
+        await using var fs = new IO.FileSystem.InMemoryFileSystem();
+        var expected = System.IO.Path.GetFullPath(System.IO.Path.Combine(".jcc", "meeting.json"));
+        var (cmd, context) = Arrange("init extra", fileSystem: fs);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("多余参数: extra");
+        output.Should().Contain("用法: /room init");
+        fs.FileExists(expected).Should().BeFalse("参数不合法时不能顺手写模板");
+    }
+
+    [Fact]
+    public async Task Out_WithExtraArgs_RejectsWithUsage() {
+        var (cmd, context) = Arrange("out extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("多余参数: extra");
+        output.Should().Contain("用法: /room out");
+    }
+
+    [Fact]
+    public async Task New_WithExtraArgs_RejectsBeforeReadingConfig() {
+        var (cmd, context) = Arrange("new a b", teamManager: new Mock<ITeamManager>().Object);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("多余参数: b");
+        output.Should().Contain("用法: /room new [路径]");
+    }
+
+    [Fact]
     public async Task Init_WritesTemplateWithMeetingName() {
         await using var fs = new IO.FileSystem.InMemoryFileSystem();
         var expected = System.IO.Path.GetFullPath(System.IO.Path.Combine(".jcc", "meeting.json"));
@@ -52,6 +85,8 @@ public sealed class RoomCommandTest {
         text.Should().Contain("\"meeting_name\"");
         text.Should().Contain("api_key_env", "模板必须示范「只写环境变量名」");
         output.Should().Contain("已生成模板");
+        output.Should().Contain("JCC_TEAM_ROUND_ROBIN=1", "模板默认 round_robin，下一步必须交代这个开关");
+        output.Should().Contain("free_chat", "不想设开关的用户要知道可以换成自由聊天");
     }
 
     [Fact]

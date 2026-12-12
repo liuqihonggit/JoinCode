@@ -48,11 +48,11 @@ public sealed class RoomCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
             if (action is "init") {
-                await InitAsync(context).ConfigureAwait(false);
+                await InitAsync(context, rest).ConfigureAwait(false);
                 return ChatCommandResult.Continue();
             }
             if (action is "out" or "leave") {
-                await LeaveAsync(context).ConfigureAwait(false);
+                await LeaveAsync(context, rest).ConfigureAwait(false);
                 return ChatCommandResult.Continue();
             }
 
@@ -71,7 +71,7 @@ public sealed class RoomCommand : ChatCommandBase {
                     break;
                 case "ls":
                 case "list":
-                    await ListAsync(context, teamManager).ConfigureAwait(false);
+                    await ListAsync(context, teamManager, rest).ConfigureAwait(false);
                     break;
                 case "in":
                 case "enter":
@@ -87,7 +87,7 @@ public sealed class RoomCommand : ChatCommandBase {
                     break;
                 case "who":
                 case "status":
-                    await WhoAsync(context, teamManager).ConfigureAwait(false);
+                    await WhoAsync(context, teamManager, rest).ConfigureAwait(false);
                     break;
                 case "topup":
                     await TopUpAsync(context, teamManager, ExpandArgs(rest)).ConfigureAwait(false);
@@ -154,7 +154,9 @@ public sealed class RoomCommand : ChatCommandBase {
     /// <summary>
     /// <c>/room init</c> — 写一份带注释的 meeting.json 模板（已存在则拒绝覆盖，避免冲掉用户的配置）。
     /// </summary>
-    private static async Task InitAsync(ChatCommandContext context) {
+    private static async Task InitAsync(ChatCommandContext context, string[] rest) {
+        if (RejectExtraArgs(rest, 0, "/room init")) return;
+
         var fs = ResolveFileSystem(context);
         if (fs is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}文件系统不可用，无法写模板{AnsiStyleEnumConstants.Reset}");
@@ -179,13 +181,18 @@ public sealed class RoomCommand : ChatCommandBase {
         TerminalHelper.WriteLine("接下来:");
         TerminalHelper.WriteLine("  1) 编辑它：把 members 里的模型/端点改成你要用的（api_key_env 只写环境变量名）");
         TerminalHelper.WriteLine("  2) 设置密钥: export DEEPSEEK_API_KEY=sk-xxx   （Windows: $env:DEEPSEEK_API_KEY=\"sk-xxx\"）");
-        TerminalHelper.WriteLine("  3) /room new   开会");
+        // 模板默认 round_robin，而轮盘模式有独立开关；不提前说，用户会在 /room new 才撞门禁。
+        TerminalHelper.WriteLine("  3) 选发言模式：模板默认 round_robin，需要先 export JCC_TEAM_ROUND_ROBIN=1；");
+        TerminalHelper.WriteLine("     不想设置就把 speaking_mode 改成 free_chat（自由聊天，无额外开关）");
+        TerminalHelper.WriteLine("  4) /room new   开会");
     }
 
     /// <summary>
     /// <c>/room new</c> — 从 meeting.json 装配会议并进入。
     /// </summary>
     private static async Task NewAsync(ChatCommandContext context, ITeamManager teamManager, string[] rest) {
+        if (RejectExtraArgs(rest, 1, "/room new [路径]")) return;
+
         var fs = ResolveFileSystem(context);
         if (fs is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}文件系统不可用，无法读 meeting.json{AnsiStyleEnumConstants.Reset}");
@@ -198,15 +205,16 @@ public sealed class RoomCommand : ChatCommandBase {
 
         if (!load.Success || load.Config is not { } config) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}会议配置没通过检查: {load.Path}{AnsiStyleEnumConstants.Reset}");
-            if (load.ErrorMessage is { } loadError) {
-                TerminalHelper.WriteLine($"  {loadError}");
-            }
+            // 加载错误已经在 Validation 的四要素行里（字段/实际/处置）；
+            // 再单独打印一次 ErrorMessage 只会重复同一句话。
             if (!load.Validation.IsValid) {
                 foreach (var line in load.Validation.FormattedErrors.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
                     TerminalHelper.WriteLine($"  {line}");
                 }
+            } else if (load.ErrorMessage is { } loadError) {
+                TerminalHelper.WriteLine($"  {loadError}");
             }
-            if (!fs.FileExists(load.Path)) {
+            if (!fs.FileExists(load.Path) && !fs.DirectoryExists(load.Path)) {
                 TerminalHelper.WriteLine("提示: 先 /room init 生成模板");
             }
             return;
@@ -236,7 +244,9 @@ public sealed class RoomCommand : ChatCommandBase {
     /// <summary>
     /// <c>/room ls</c> — 列出所有会议及其当前状态。
     /// </summary>
-    private static async Task ListAsync(ChatCommandContext context, ITeamManager teamManager) {
+    private static async Task ListAsync(ChatCommandContext context, ITeamManager teamManager, string[] rest) {
+        if (RejectExtraArgs(rest, 0, "/room ls")) return;
+
         var fs = ResolveFileSystem(context);
         var current = await RoomSession.LoadAsync(fs, context.CancellationToken).ConfigureAwait(false);
         var teams = await teamManager.ListTeamsAsync(context.CancellationToken).ConfigureAwait(false);
@@ -255,6 +265,7 @@ public sealed class RoomCommand : ChatCommandBase {
     /// <c>/room in</c> — 按名称或 ID 进入会议。
     /// </summary>
     private static async Task EnterAsync(ChatCommandContext context, ITeamManager teamManager, string[] rest) {
+        if (RejectExtraArgs(rest, 1, "/room in <会议名或团队ID>")) return;
         if (rest.Length == 0) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /room in <会议名或团队ID>{AnsiStyleEnumConstants.Reset}");
             return;
@@ -297,7 +308,9 @@ public sealed class RoomCommand : ChatCommandBase {
     /// <summary>
     /// <c>/room out</c> — 退出当前房间（只清指针，不动数据）。
     /// </summary>
-    private static async Task LeaveAsync(ChatCommandContext context) {
+    private static async Task LeaveAsync(ChatCommandContext context, string[] rest) {
+        if (RejectExtraArgs(rest, 0, "/room out")) return;
+
         var fs = ResolveFileSystem(context);
         var current = await RoomSession.LoadAsync(fs, context.CancellationToken).ConfigureAwait(false);
         if (current is null) {
@@ -312,6 +325,8 @@ public sealed class RoomCommand : ChatCommandBase {
     /// <c>/room say [n]</c> — 在当前房间连续推进 n 个回合（默认 1）。
     /// </summary>
     private static async Task SayAsync(ChatCommandContext context, ITeamManager teamManager, string[] rest) {
+        if (RejectExtraArgs(rest, 1, "/room say [n]")) return;
+
         var team = await ResolveCurrentTeamAsync(context, teamManager).ConfigureAwait(false);
         if (team is null) {
             return;
@@ -330,6 +345,8 @@ public sealed class RoomCommand : ChatCommandBase {
     /// <c>/room log [n]</c> — 打印最近 n 条房间消息（默认 20）。
     /// </summary>
     private static async Task LogAsync(ChatCommandContext context, ITeamManager teamManager, string[] rest) {
+        if (RejectExtraArgs(rest, 1, "/room log [n]")) return;
+
         var team = await ResolveCurrentTeamAsync(context, teamManager).ConfigureAwait(false);
         if (team is null) {
             return;
@@ -357,7 +374,9 @@ public sealed class RoomCommand : ChatCommandBase {
     /// <summary>
     /// <c>/room who</c> — 成员在线状态、各自额度与花费、会议总池。
     /// </summary>
-    private static async Task WhoAsync(ChatCommandContext context, ITeamManager teamManager) {
+    private static async Task WhoAsync(ChatCommandContext context, ITeamManager teamManager, string[] rest) {
+        if (RejectExtraArgs(rest, 0, "/room who")) return;
+
         var team = await ResolveCurrentTeamAsync(context, teamManager).ConfigureAwait(false);
         if (team is null) {
             return;
@@ -401,6 +420,7 @@ public sealed class RoomCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /room topup <金额> [成员]　例: /room topup 5 / /room topup 2 alice{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (RejectExtraArgs(rest, 2, "/room topup <金额> [成员]")) return;
 
         var team = await PickTeamForBareActionAsync(context, teamManager).ConfigureAwait(false);
         if (team is null) {
@@ -426,6 +446,7 @@ public sealed class RoomCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /room rejoin <成员> [追加额度]　例: /room rejoin alice 2{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (RejectExtraArgs(rest, 2, "/room rejoin <成员> [追加额度]")) return;
 
         var team = await PickTeamForBareActionAsync(context, teamManager).ConfigureAwait(false);
         if (team is null) {
@@ -611,6 +632,18 @@ public sealed class RoomCommand : ChatCommandBase {
             return rest;
         }
         return rest[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    /// <summary>
+    /// 多余位置参数统一拒绝 — 静默忽略会让用户以为命令按他的意思执行了。
+    /// </summary>
+    /// <returns>true 表示已报错，调用方应立即返回。</returns>
+    private static bool RejectExtraArgs(string[] rest, int allowed, string usage) {
+        if (rest.Length <= allowed) return false;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}多余参数: {string.Join(" ", rest[allowed..])}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"用法: {usage}");
+        return true;
     }
 
     private static void PrintOutcome(MeetingActionResult outcome) {

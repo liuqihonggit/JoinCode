@@ -31,6 +31,7 @@ public sealed class VendorCommandTest {
         WorkflowConfig? workflowConfig = null,
         Mock<IProviderSwitchService>? switchService = null) {
         var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var services = CommandTestHarness.CreateServices(
             workflowConfig: workflowConfig,
             configureDi: di => {
@@ -59,6 +60,21 @@ public sealed class VendorCommandTest {
         output.Should().NotContain("重启后完全生效", "走切换服务时协议与端点已即时生效，不该再提示重启");
         config.Verify(c => c.SetAsync(ConfigKeys.Profile, "deepseek", It.IsAny<CancellationToken>()), Times.Once,
             "切换服务只改内存配置，profile 持久化仍由命令负责");
+    }
+
+    [Fact]
+    public async Task Execute_PersistFailure_ShowsRestartWarning() {
+        var switchService = new Mock<IProviderSwitchService>();
+        switchService.Setup(s => s.SwitchTo("deepseek"))
+            .Returns(ProviderSwitchResult.Switched("deepseek", "ds-model", []));
+        var (cmd, context, config) = Arrange("deepseek", switchService: switchService, workflowConfig: CreateConfig());
+        config.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("本次生效，但保存设置失败：重启后可能回退",
+            "profile 写盘失败时不能只报切换成功");
     }
 
     /// <summary>Hub 托管下切换供应商会改回直连协议/端点 —— 必须明说已脱离 Hub 路由。</summary>

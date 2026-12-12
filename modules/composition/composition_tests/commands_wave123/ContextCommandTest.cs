@@ -65,6 +65,7 @@ public sealed class ContextCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
+        output.Should().NotStartWith("\n", "面板自带标题，命令入口不应先打空行");
         output.Should().Contain("上下文窗口");
         output.Should().Contain("模型: test-model");
         output.Should().Contain("已用 Token: 4 / 200,000", "16 字符 / 4 = 4 Token,窗口来自 catalog");

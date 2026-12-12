@@ -16,7 +16,7 @@ public sealed class ContextCommand : ChatCommandBase {
         var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
         var sessionDuration = _clock.GetUtcNow() - context.SessionStartedAt;
 
-        TerminalHelper.NewLine();
+        // 面板自己带标题与缩进；命令入口再打一个空行会在真机上变成首行空行。
 
         var fastModeService = ChatCommandBase.GetService<IFastModeService>(context, typeof(IFastModeService));
         var currentModel = fastModeService?.PrimaryModelId ?? "unknown";

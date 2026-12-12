@@ -336,15 +336,27 @@ public sealed class EngineApplicationBuilder {
             config, fs, options.Settings).ConfigureAwait(false);
         swSandbox?.Stop();
 
+        // 先从 /config/default 获取供应商配置与当前 profile：Hub 的 currentProfile 是用户选择，
+        // /v1/models 的第一个模型只是注册表顺序 —— 用后者会显示 openai/gpt-4o-mini，而 Hub 实际在 deepseek。
+        var swCfgDefault = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchConfigDefault(HTTP)");
+        HubConfigDefaultResponse? hubConfig = null;
+        try {
+            hubConfig = await FetchHubConfigDefaultAsync().ConfigureAwait(false);
+        } catch (Exception ex) {
+            Diag.WriteLine($"[HUB] 从服务端获取供应商配置失败: {ex.Message}");
+        }
+        swCfgDefault?.Stop();
+
         // 从服务端 /v1/models 获取可用模型列表：CLI 显式 --model 优先于 settings 里的历史模型，
         // 且显式指定必须命中 —— 静默回退会让请求发往用户没选的模型
         var explicitModel = !string.IsNullOrWhiteSpace(options.Model);
         var configuredModel = explicitModel
             ? options.Model
             : settings is not null && settings.TryGetActiveProfile(out var activeProfile) ? activeProfile.Model : null;
+        var preferredProvider = string.IsNullOrWhiteSpace(options.Vendor) ? hubConfig?.CurrentProfile : null;
         var swModels = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchModels(HTTP)");
         try {
-            config = await FetchHubModelsAsync(config, configuredModel, modelConfigLoader, options.Vendor, explicitModel).ConfigureAwait(false);
+            config = await FetchHubModelsAsync(config, configuredModel, modelConfigLoader, options.Vendor, explicitModel, preferredProvider).ConfigureAwait(false);
         } catch (ArgumentException ex) {
             // 参数问题（如 --vendor 不存在）不是端点故障，报原文即可
             throw new InvalidOperationException(ex.Message, ex);
@@ -353,14 +365,11 @@ public sealed class EngineApplicationBuilder {
         }
         swModels?.Stop();
 
-        // 从服务端 /config/default 获取供应商配置，写入本地 settings.json（首次启动时）
-        var swCfgDefault = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchConfigDefault(HTTP)");
-        try {
-            await FetchHubConfigDefaultAsync(fs, settings).ConfigureAwait(false);
-        } catch (Exception ex) {
-            Diag.WriteLine($"[HUB] 从服务端获取供应商配置失败: {ex.Message}");
+        // 首次启动写本地 vendor 配置 — 必须在模型拉取之后：/config/default 的 vendor.models 来自 Hub 目录，
+        // 早于拉取会写进空模型列表。
+        if (hubConfig is not null) {
+            await WriteHubConfigDefaultAsync(fs, settings, hubConfig).ConfigureAwait(false);
         }
-        swCfgDefault?.Stop();
 
         // 加载规则文件
         var swRules = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.LoadRules");
@@ -453,7 +462,9 @@ public sealed class EngineApplicationBuilder {
     /// <summary>
     /// 从 Hub /v1/models 获取模型列表并灌入 ModelConfigLoader
     /// </summary>
-    private static async Task<WorkflowConfig> FetchHubModelsAsync(WorkflowConfig config, string? configuredModel, IModelConfigLoader? modelConfigLoader, string? vendorFilter = null, bool requireConfiguredModel = false) {
+    private static async Task<WorkflowConfig> FetchHubModelsAsync(
+        WorkflowConfig config, string? configuredModel, IModelConfigLoader? modelConfigLoader,
+        string? vendorFilter = null, bool requireConfiguredModel = false, string? preferredProvider = null) {
         using var modelClient = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
         var modelsResponse = await modelClient.GetAsync("http://localhost:3457/v1/models").ConfigureAwait(false);
         if (!modelsResponse.IsSuccessStatusCode) {
@@ -480,7 +491,7 @@ public sealed class EngineApplicationBuilder {
 
         if (requireConfiguredModel) ValidateExplicitModel(modelsData.Data, configuredModel, vendorFilter);
 
-        var selectedModel = SelectHubModel(modelsData.Data, configuredModel, vendorFilter);
+        var selectedModel = SelectHubModel(modelsData.Data, configuredModel, vendorFilter ?? preferredProvider);
         config = config with { Provider = config.Provider with {
             ModelId = selectedModel.Name,
             Vendor = selectedModel.Provider,
@@ -529,24 +540,28 @@ public sealed class EngineApplicationBuilder {
     /// <summary>
     /// 从 Hub /config/default 获取供应商配置，首次启动时写入本地 settings.json
     /// </summary>
-    private static async Task FetchHubConfigDefaultAsync(IFileSystem fs, SettingsJson? existingSettings) {
+    private static async Task<HubConfigDefaultResponse?> FetchHubConfigDefaultAsync() {
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
         var response = await client.GetAsync("http://localhost:3457/config/default").ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) {
             Diag.WriteLine($"[HUB] /config/default 返回 {response.StatusCode}");
-            return;
+            return null;
         }
 
         var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         var configDefault = RelaxedJsonSerializer.Deserialize(json, HubConfigJsonContext.Default.HubConfigDefaultResponse);
         if (configDefault is null || configDefault.Vendor.Count == 0) {
             Diag.WriteLine("[HUB] /config/default 返回空配置");
-            return;
+            return null;
         }
 
         Diag.WriteLine($"[HUB] /config/default 获取 {configDefault.Vendor.Count} 个供应商配置，currentProfile={configDefault.CurrentProfile}");
+        return configDefault;
+    }
 
-        // 本地已有 vendor 配置时不覆盖
+    /// <summary>首次启动写入本地 vendor 配置（已有配置不覆盖）— 调用点必须在模型拉取之后。</summary>
+    private static async Task WriteHubConfigDefaultAsync(
+        IFileSystem fs, SettingsJson? existingSettings, HubConfigDefaultResponse configDefault) {
         if (existingSettings is not null && existingSettings.Vendor is { Count: > 0 }) {
             Diag.WriteLine("[HUB] 本地已有 vendor 配置，跳过写入");
             return;

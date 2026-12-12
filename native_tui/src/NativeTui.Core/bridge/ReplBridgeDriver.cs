@@ -138,8 +138,8 @@ public sealed class ReplBridgeDriver
     {
         switch (bridgeEvent)
         {
-            case BridgeEvent.SessionInfo(var version, var model, var permissionMode, var bypassAvailable, var cwd, var vendor, var loggedIn):
-                ApplySessionInfo(version, model, permissionMode, bypassAvailable, cwd, vendor, loggedIn);
+            case BridgeEvent.SessionInfo(var version, var model, var permissionMode, var bypassAvailable, var cwd, var vendor, var loggedIn, var loginHint):
+                ApplySessionInfo(version, model, permissionMode, bypassAvailable, cwd, vendor, loggedIn, loginHint);
                 break;
             case BridgeEvent.AuthStatusChanged(var success, _):
                 // TASK188 — 认证命令结束：宿主据此重拉 Hub 模型并刷新 session_info
@@ -522,7 +522,7 @@ public sealed class ReplBridgeDriver
 
     /// <summary>应用会话握手：banner 换引擎真实数据（模型 null → "当前模型未设置"；供应商 null → 空，banner 退化无前缀）
     /// + footer 初始模式 + bypass 可用性 + 登录门禁态（footer 未登录提示真实化 — TASK060）。</summary>
-    private void ApplySessionInfo(string version, string? model, string permissionMode, bool bypassAvailable, string cwd, string? vendor, bool loggedIn)
+    private void ApplySessionInfo(string version, string? model, string permissionMode, bool bypassAvailable, string cwd, string? vendor, bool loggedIn, string? loginHint)
     {
         _deps.Banner.Version = version;
         _deps.Banner.Model = string.IsNullOrWhiteSpace(model) ? "当前模型未设置" : model;
@@ -530,7 +530,9 @@ public sealed class ReplBridgeDriver
         _deps.Banner.Cwd = cwd;
         BypassAvailable = bypassAvailable;
         IsLoggedIn = loggedIn;
-        _deps.View.Footer = _deps.View.Footer with { LoginError = loggedIn ? null : "未登录 · 运行 /login" };
+        // 未登录原因优先用引擎下发的真实原因（Hub：环境变量 Key 被拒 / 未配置），没有才回退固定文案。
+        var loginError = string.IsNullOrWhiteSpace(loginHint) ? "未登录 · 运行 /login" : loginHint;
+        _deps.View.Footer = _deps.View.Footer with { LoginError = loggedIn ? null : loginError };
         if (PermissionModeInfo.TryFromValue(permissionMode, out var parsed))
         {
             _deps.View.Footer = _deps.View.Footer with { Mode = parsed };

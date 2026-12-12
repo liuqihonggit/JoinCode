@@ -44,6 +44,11 @@ public sealed class StatusCommand : ChatCommandBase {
         // 多态：凭据真相由 CredentialStatus 判定（与 /doctor 共用 — Hub 托管时本地没有 Key 也不算「未配置」）
         var providerDefinition = ResolveProviderDefinition(context, provider);
         var credential = CredentialStatus.Resolve(services.WorkflowConfig?.Provider, providerDefinition);
+        // Hub 托管时本地看不到 Key，CredentialStatus 只能报「由 Hub 管理」— 再问一次 Hub：
+        // 唯一 Key 被上游 401 时，这里必须显示警告，而不是绿色正常。
+        var hubIssue = credential.Source == CredentialSource.Hub
+            ? await HubCredentialProbe.TryGetIssueAsync(context.CancellationToken).ConfigureAwait(false)
+            : null;
 
         var executionSettings = services.ExecutionSettingsProvider;
         var effortLevel = executionSettings?.EffortLevel.ToValue() ?? "";
@@ -109,9 +114,11 @@ public sealed class StatusCommand : ChatCommandBase {
             }
         }
 
-        var apiStatus = credential.IsWarning
-            ? $"{TerminalColors.Warning}{credential.Display}{AnsiStyleEnumConstants.Reset}"
-            : $"{TerminalColors.Success}{credential.Display}{AnsiStyleEnumConstants.Reset}";
+        var apiStatus = hubIssue is not null
+            ? $"{TerminalColors.Warning}{hubIssue}{AnsiStyleEnumConstants.Reset}"
+            : credential.IsWarning
+                ? $"{TerminalColors.Warning}{credential.Display}{AnsiStyleEnumConstants.Reset}"
+                : $"{TerminalColors.Success}{credential.Display}{AnsiStyleEnumConstants.Reset}";
         // 注册表存在 ≠ 有工具：只说「已注册」会和 /tools 的「没有注册的工具」互相打脸
         var mcpStatus = mcpToolCount switch {
             < 0 => $"{TerminalColors.Muted}未注册{AnsiStyleEnumConstants.Reset}",

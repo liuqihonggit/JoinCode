@@ -51,12 +51,13 @@ public abstract record BridgeEvent
     public string? QueryId { get; init; }
 
     /// <summary>
-    /// 会话握手（引擎启动后首条事件）— 版本/当前模型/权限模式/bypass 可用性/cwd/供应商/登录态。
+    /// 会话握手（引擎启动后首条事件）— 版本/当前模型/权限模式/bypass 可用性/cwd/供应商/登录态/未登录原因。
     /// Model 为 null 表示引擎未设置模型（banner 显示"当前模型未设置"）；
     /// Vendor 为 null 表示引擎未上报（banner 退化为不带供应商前缀，旧引擎兼容）；
-    /// LoggedIn 默认 true（旧引擎未上报登录态不拦截 — 仅新引擎显式 false 时 TUI 门禁关闭）。
+    /// LoggedIn 默认 true（旧引擎未上报登录态不拦截 — 仅新引擎显式 false 时 TUI 门禁关闭）；
+    /// LoginHint 为 Hub 下发的未登录原因（如「环境变量 DEEPSEEK_API_KEY 被上游拒绝」），null 时回退固定文案。
     /// </summary>
-    public sealed record SessionInfo(string Version, string? Model, string PermissionMode, bool BypassAvailable, string Cwd, string? Vendor = null, bool LoggedIn = true) : BridgeEvent;
+    public sealed record SessionInfo(string Version, string? Model, string PermissionMode, bool BypassAvailable, string Cwd, string? Vendor = null, bool LoggedIn = true, string? LoginHint = null) : BridgeEvent;
 
     /// <summary>
     /// 认证结算（TASK188 — 来自 IEventConsumer.OnAuthStatus 的结束回调）：

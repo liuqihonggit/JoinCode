@@ -241,6 +241,13 @@ public sealed class DoctorCommand : ChatCommandBase {
         // 凭据真相与 /status 同源（CredentialStatus）：Hub 托管时本地没有 Key —— 不能说「未设置」
         var credential = CredentialStatus.Resolve(providerConfig, ResolveProviderDefinition(context, provider));
         if (credential.Source == CredentialSource.Hub) {
+            // Hub 托管时本地看不到 Key — 问 Hub 要真实状态：唯一 Key 被上游 401 时不能报「由本机 Hub 管理」了事。
+            var hubIssue = await HubCredentialProbe.TryGetIssueAsync(context.CancellationToken).ConfigureAwait(false);
+            if (hubIssue is not null) {
+                sb.AppendLine($"  {TerminalColors.Warning}供应商: {provider} — {hubIssue}{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
             // TASK211 — 不点名 auth.yml：Hub 的凭据也可能来自供应商环境变量（真机 auth.yml 全空、只有 DEEPSEEK_API_KEY 有值）。
             sb.AppendLine($"  供应商: {provider}（凭据与端点由本机 Hub 管理 — 客户端不可见，Hub 未启动时 jcc 会自动拉起）");
             return;

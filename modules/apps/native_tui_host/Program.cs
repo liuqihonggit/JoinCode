@@ -460,10 +460,12 @@ public static class Program {
                         request.Title));
                 await HistorySeeder.SeedAsync(shell, session.Services, session.SessionId).ConfigureAwait(false);
 
-                // TASK188 — 首跑未登录给一条可照做的步骤说明（footer 的「未登录」只是状态）
+                // TASK188 — 首跑未登录给一条可照做的步骤说明（footer 的「未登录」只是状态）；
+                // Hub 已给出具体原因（环境变量 Key 被拒等）时直接用，避免用户去 /login 后仍被环境变量覆盖。
                 if (session.NeedsFirstRunHint) {
-                    session.Client.Enqueue(new BridgeEvent.SystemNotice(
-                        "首次使用：输入 /login 选择供应商并粘贴 API Key（密钥只存本机 ~/.jcc/auth.yml，无需环境变量）"));
+                    session.Client.Enqueue(new BridgeEvent.SystemNotice(string.IsNullOrWhiteSpace(session.CredentialHint)
+                        ? "首次使用：输入 /login 选择供应商并粘贴 API Key（登录凭据保存在本机，仅当前用户可读）"
+                        : session.CredentialHint));
                 }
 
                 // TASK188 — Hub 已登录但启动时目录还没模型（Hub 拉取慢/网络抖动）：后台补拉，避免必须重启

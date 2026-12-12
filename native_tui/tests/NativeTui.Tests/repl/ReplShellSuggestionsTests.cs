@@ -334,4 +334,60 @@ public sealed class ReplShellSuggestionsTests
         Press(shell, ConsoleKey.RightArrow);
         Assert.Equal("run /compact", shell.Input.Text);
     }
+    /// <summary>裸 @ 必须立刻列出文件候选：空 token 与「未抑制」哨兵同值会把刚键入的 @ 判成已抑制 —
+    /// 真机表现为「输入 @ 毫无反应，再打一个字才出列表」。</summary>
+    [Fact]
+    public void BareAt_ImmediatelyShowsFileSuggestions()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "nativetui-at-bare-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "readme.md"), "x");
+        try
+        {
+            var (shell, _) = CreateShellWithWorkspace(root);
+            Type(shell, "@");
+
+            Assert.NotNull(shell._atState.Items);
+            Assert.Contains(shell._atState.Items!, item => item.Name == "readme.md");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>Esc 抑制同一 token（不重弹）；token 变化后重新建议。</summary>
+    [Fact]
+    public void EscapeSuppressesCurrentToken_NewTokenSuggestsAgain()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "nativetui-at-esc-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "readme.md"), "x");
+        try
+        {
+            var (shell, _) = CreateShellWithWorkspace(root);
+            Type(shell, "@");
+            Assert.NotNull(shell._atState.Items);
+
+            Press(shell, ConsoleKey.Escape);
+            Assert.Null(shell._atState.Items);
+
+            Type(shell, "r");
+            Assert.NotNull(shell._atState.Items);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>构造带工作区根的测试 shell（@ 文件补全接线）。</summary>
+    private static (ReplShell Shell, FakeReplEngine Engine) CreateShellWithWorkspace(string workspaceRoot)
+    {
+        var engine = new FakeReplEngine();
+        var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", workspaceRoot);
+        var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions { Commands = Commands, WorkspaceRoot = workspaceRoot });
+        shell.SeedContent();
+        return (shell, engine);
+    }
 }

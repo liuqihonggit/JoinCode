@@ -475,7 +475,7 @@ public sealed class RoomCommand : ChatCommandBase {
     private static async Task ModelAsync(ChatCommandContext context, ITeamManager teamManager, string[] rest) {
         var cancellationToken = context.CancellationToken;
         if (rest.Length < 2) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /room model <成员> <模型> [--endpoint URL] [--provider 协议] [--quota 金额]{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /room model <成员> <模型> [--endpoint URL] [--provider 协议/供应商] [--quota 金额]{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine("  例: /room model alice qwen-max --endpoint http://127.0.0.1:8003/v1");
             return;
         }
@@ -505,7 +505,7 @@ public sealed class RoomCommand : ChatCommandBase {
                 case "--provider":
                 case "-p":
                     if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
-                        TerminalHelper.WriteLine($"{TerminalColors.Error}--provider 需要一个协议名（如 openai-compatible）{AnsiStyleEnumConstants.Reset}");
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}--provider 需要一个协议名或供应商标识（如 openai-compatible / deepseek）{AnsiStyleEnumConstants.Reset}");
                         return;
                     }
                     provider = value;
@@ -715,7 +715,7 @@ public sealed class RoomCommand : ChatCommandBase {
         TerminalHelper.WriteLine("额度与成员:");
         TerminalHelper.WriteLine("  /room topup <金额> [成员]      给总池或某成员加钱");
         TerminalHelper.WriteLine("  /room rejoin <成员> [金额]     让冻结成员回座（可顺便加钱）");
-        TerminalHelper.WriteLine("  /room model <成员> <模型> [--endpoint URL] [--provider 协议] [--quota 金额]");
+        TerminalHelper.WriteLine("  /room model <成员> <模型> [--endpoint URL] [--provider 协议/供应商] [--quota 金额]");
         TerminalHelper.WriteLine("  例: /room model alice qwen-max --endpoint http://127.0.0.1:8003/v1");
         TerminalHelper.NewLine();
         TerminalHelper.WriteLine($"{TerminalColors.Muted}轮盘模式需要 JCC_TEAM_ROUND_ROBIN=1；成员密钥只放环境变量（api_key_env 写变量名）。{AnsiStyleEnumConstants.Reset}");

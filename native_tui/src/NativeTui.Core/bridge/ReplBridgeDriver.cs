@@ -527,6 +527,7 @@ public sealed class ReplBridgeDriver
         _deps.Banner.Version = version;
         _deps.Banner.Model = string.IsNullOrWhiteSpace(model) ? "当前模型未设置" : model;
         _deps.Banner.Vendor = vendor ?? string.Empty;
+        _deps.Banner.LoggedIn = loggedIn;
         _deps.Banner.Cwd = cwd;
         BypassAvailable = bypassAvailable;
         IsLoggedIn = loggedIn;

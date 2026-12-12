@@ -34,7 +34,7 @@ public sealed class DoctorCommand : ChatCommandBase {
         sb.AppendLine("\n[Git]");
         var gitCheck = await RunCommandAsync("git", ["--version"], context.CancellationToken).ConfigureAwait(false);
         if (gitCheck.success) {
-            sb.AppendLine($"{TerminalColors.Success}  {gitCheck.output}{AnsiStyleEnumConstants.Reset}");
+            sb.AppendLine($"{TerminalColors.Success}  {FirstLine(gitCheck.output)}{AnsiStyleEnumConstants.Reset}");
         } else {
             sb.AppendLine($"{TerminalColors.Error}  Git 未安装或不在 PATH 中{AnsiStyleEnumConstants.Reset}");
         }
@@ -100,10 +100,20 @@ public sealed class DoctorCommand : ChatCommandBase {
     private async Task AppendToolCheckAsync(StringBuilder sb, string command, string[] args, string name, CancellationToken cancellationToken) {
         var result = await RunCommandAsync(command, args, cancellationToken).ConfigureAwait(false);
         if (result.success) {
-            sb.AppendLine($"{TerminalColors.Success}  {name}: {result.output.Trim()}{AnsiStyleEnumConstants.Reset}");
+            sb.AppendLine($"{TerminalColors.Success}  {name}: {FirstLine(result.output)}{AnsiStyleEnumConstants.Reset}");
         } else {
             sb.AppendLine($"  {name}: 未找到");
         }
+    }
+
+    /// <summary>
+    /// 版本探测只取首行 — rg --version 等命令会输出特性矩阵，直接拼进诊断面板会把多行内容
+    /// 顶到左边界、打乱分节排版（用户看到的是一段没有缩进的杂项）。
+    /// </summary>
+    private static string FirstLine(string output) {
+        var trimmed = output.Trim();
+        var lineBreak = trimmed.IndexOfAny(['\r', '\n']);
+        return lineBreak < 0 ? trimmed : trimmed[..lineBreak].TrimEnd();
     }
 
     private static void AppendEnvironmentVariable(StringBuilder sb, string variableName, string displayName) {

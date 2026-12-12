@@ -133,6 +133,23 @@ public sealed class TasksCommandTest {
     }
 
     [Fact]
+    public async Task Detail_ShowsCanonicalLowercasePriority() {
+        var (cmd, context, taskService) = Arrange("detail task-1");
+        taskService.Setup(s => s.GetTaskAsync("task-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TaskItem {
+                Id = "task-1",
+                Title = "详情任务",
+                Status = TodoStatusEnumConstants.Pending,
+                Priority = TodoPriority.Critical,
+            });
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("优先级: critical", "详情与 create/update 同一口径用小写枚举值");
+        output.Should().NotContain("优先级: Critical");
+    }
+
+    [Fact]
     public async Task Update_MultipleFields_EchoesActualChanges() {
         var (cmd, context, taskService) = Arrange("update task-1 --title 新标题 --status in_progress --priority critical");
         taskService.Setup(s => s.UpdateTaskAsync(It.IsAny<UpdateTaskRequest>(), It.IsAny<CancellationToken>()))

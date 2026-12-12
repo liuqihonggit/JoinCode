@@ -229,7 +229,7 @@ public sealed class TasksCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"  ID: {task.Id}");
         TerminalHelper.WriteLine($"  标题: {task.Title}");
         TerminalHelper.WriteLine($"  状态: {task.Status}");
-        TerminalHelper.WriteLine($"  优先级: {task.Priority}");
+        TerminalHelper.WriteLine($"  优先级: {task.Priority.ToValue()}");
         if (task.Assignee is not null)
             TerminalHelper.WriteLine($"  负责人: {task.Assignee}");
     }

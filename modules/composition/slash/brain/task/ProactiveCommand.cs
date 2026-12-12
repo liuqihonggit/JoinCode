@@ -89,6 +89,12 @@ public sealed class ProactiveCommand : ToggleCommandBase {
 
         var lower = args.ToLowerInvariant();
         switch (lower) {
+            // 空参 / status 走「只查状态」：PrintStatusAsync 会统一输出。
+            // 此前落到 default 打印「未知参数: 」（冒号后为空）再打状态，先报错后给结果的观感很差
+            case "":
+            case "s":
+            case "status":
+            break;
             case ResumeLifecycleEnumConstants.Pause:
             case "p":
             proactiveService.Pause();

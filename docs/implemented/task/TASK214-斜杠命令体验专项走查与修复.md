@@ -36,8 +36,8 @@
 | 9 | 命令输出前缀应统一 | 宿主本地反馈用 `⎿`，引擎命令输出用 `●`，同一 `/theme` 在两种路径下形态不同 | P3 视觉一致 | 待修（随 #5 一并） |
 | 10 | 命令输出里不该出现内部服务名 | `/clear` 输出首行 `IFileSuggestionCache 服务未初始化`；`/vim` 输出首行 `IVimEngine 服务未初始化` —— 内部 DI 缺失诊断泄漏到用户可见输出，且用户无从处理 | P2 错误提示噪声 | 已修：新增可选依赖通道（见 §4） |
 | 11 | 斜杠命令不应显示"模型正在思考" | TUI 里每条命令都先渲染 `✻ Doodling… (thinking)` / `Spelunking…` / `Newspapering…` 等英文随机动词 + 中文界面里混英文；命令本身不进 LLM | P2 表述误导 | 已修：命令回合不挂 thinking（见 §4） |
-| 12 | 无参数调用 `/proactive` 不该报"未知参数" | 输出 `未知参数:`（冒号后为空）+ 用法，随后才显示状态 —— 先报错再出正确结果 | P3 表述 | 待修：空参数走状态分支 |
-| 13 | 破坏性命令应先确认 | `/reset-config`（清空 auth.yml + 删 onboarding 标记 + 重写 settings.yml）在 TUI 里无确认直接执行，且未登录态被放行时更危险 | P1 安全/一致性 | 暂用门禁兜底（保留 `IsAvailableWithoutLogin=false`）；确认交互列入后续批次（需同时兼容非交互/MCP 调用，避免挂起等输入） |
+| 12 | 无参数调用 `/proactive` 不该报"未知参数" | 输出 `未知参数:`（冒号后为空）+ 用法，随后才显示状态 —— 先报错再出正确结果 | P3 表述 | 已修：空参/`status` 走查询分支（见 §4） |
+| 13 | 破坏性命令应先确认 | `/reset-config`（清空 auth.yml + 删 onboarding 标记 + 重写 settings.yml）在 TUI/管道里无确认直接执行 | P1 安全/一致性 | 已修：交互确认 + 非交互需 `--yes`（见 §4）；门禁仍保留 |
 | 14 | 用户主动 Esc 打断后不该报英文异常 | `/worktree` 被 Esc 打断后输出 `命令执行失败: A task was canceled.` | P3 错误提示 | 已修：取消态不报错、异常保留半截输出（见 §4） |
 
 ### 排除项（先当缺陷，核实后不成立）
@@ -61,6 +61,8 @@
 | `SuggestionBox.MeasureHeight/Render` 溢出提示行（`还有 N 条 · ↑↓ 浏览 · Tab 补全`） | 斜杠命令建议、参数建议、`@` 文件补全、shell 补全（共用同一渲染器） | ✅ | TUI 120 列真实帧：输入 `/` → 6 行命令 + 第 7 行 `还有 77 条 · ↑↓ 浏览 · Tab 补全`（未登录态 83 条可见）；`SuggestionBoxTests`/`ReplShellSuggestionsTests` 40 passed（新增 `Render_Overflow_ShowsRemainingCountAndKeyHints`、`Render_NoOverflow_NoHintRow`） |
 | `/tools [关键词]` 过滤（名称/描述大小写不敏感命中 + 命中数与总数 + 无命中指引） | `/tools`（TUI、管道、MCP `tools`） | ✅ | 管道：`/tools git` → `=== 匹配「git」的工具 (14 / 400) ===` 并列出 `git_log`/`git_branch`；`/tools zzzqq` → `没有名称或描述匹配「zzzqq」的工具。/ 共 400 个工具，输入 /tools 查看全部。`；未带关键词时尾部追加 `提示: /tools <关键词> 可按名称或描述过滤（如 /tools git）` |
 | 命令回合不伪装模型回合：`NonInteractiveExecuteStep` 跳过供应商横幅、`ReplBridgeDriver.SuppressTurnSpinner` 命令回合不挂 thinking | `jcc` 非交互管道（stdout）、TUI 回合起点 | ✅ | 管道 `echo "/help model" \| jcc` stdout 首行即为 `/model  切换或查看模型`（修复前是 `供应商: deepseek …`）；`-p "hi" --dry-run` 仍打印供应商横幅（真实回合零影响）；TUI `/statusline`、`/tools git` 帧内 `(thinking)` 出现次数 0（修复前每条命令一次 `✻ Doodling… (thinking)`） |
+| `ResetConfigCommand` 确认闸门（`context.Confirm` 交互确认；无通道默认拒绝；`--yes` 显式确认） | `/reset-config`（TUI 确认框、交互 CLI y/N、管道/MCP） | ✅ | 管道 `echo "/reset-config" \| jcc` → `确认重置 全部配置（auth / settings / trust / onboarding）？此操作不可撤销。（非交互模式自动拒绝）` + `已取消 — 配置未改动。非交互场景需显式确认: /reset-config all --yes`；`/reset-config trust --yes` 才真正执行；`ResetConfigCommandTest` 13 passed（新增确认拒绝/无通道拒绝/确认接受 3 例） |
+| `ProactiveCommand` 空参/`status` 走纯查询分支 | `/proactive`、`/proactive status` | ✅ | 管道 `echo "/proactive" \| jcc` → 直接 `主动执行模式: 激活: 否 …`（修复前先输出 `未知参数:`） |
 
 ## 5. 未验证路径
 

@@ -110,8 +110,8 @@ public sealed partial class AgentHubServer {
             var configured = UsableProviderNames();
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
                 Error = configured.Length > 0
-                    ? $"Provider '{providerName}' API Key 未配置 —— 可直接切到有可用凭据的供应商：/model（{string.Join(", ", configured)}），或在 jcc 里运行 /login {providerName}（Hub 即时生效）"
-                    : BuildCredentialHint() ?? $"Provider '{providerName}' API Key 未配置 —— 在 jcc 里运行 /login {providerName}（Hub 即时生效）",
+                    ? $"供应商 '{providerName}' 的 API Key 未配置 —— 可直接切到有可用凭据的供应商：/model（{string.Join(", ", configured)}），或在 jcc 里运行 /login {providerName}（Hub 即时生效）"
+                    : BuildCredentialHint() ?? $"供应商 '{providerName}' 的 API Key 未配置 —— 在 jcc 里运行 /login {providerName}（Hub 即时生效）",
             }).ConfigureAwait(false);
             return;
         }
@@ -326,11 +326,11 @@ public sealed partial class AgentHubServer {
         }
 
         if (configuredCount == 0) {
-            return "尚未配置任何供应商凭据 —— 在 jcc 里运行 /login <供应商>";
+            return $"尚未配置任何供应商凭据 —— 在 jcc 里运行 /login <供应商>（可用：{string.Join(", ", currentCatalog.GetProviderNames())}）";
         }
 
         return anyEnvironment
-            ? $"凭据已被上游拒绝：{string.Join("、", rejected)} —— 请更新对应环境变量后重启 jcc / jcchub，或运行 /login 重新配置"
+            ? $"凭据已被上游拒绝：{string.Join("、", rejected)} —— 请更新对应环境变量后重启 jcchub（或结束 Hub 让 jcc 自动拉起）"
             : $"凭据已被上游拒绝：{string.Join("、", rejected)} —— 在 jcc 里运行 /login 重新配置";
     }
 
@@ -351,9 +351,9 @@ public sealed partial class AgentHubServer {
         }
 
         var nextStep = resolvedKey.FromEnvironment
-            ? $"该 Key 来自环境变量 {resolvedKey.EnvironmentVariableName}（优先级高于登录写入）：更新该环境变量后重启 jcc / jcchub"
+            ? $"该 Key 来自环境变量 {resolvedKey.EnvironmentVariableName}（优先级高于登录写入）：更新该环境变量后重启 jcchub（或结束 Hub 让 jcc 自动拉起）"
             : $"在 jcc 里运行 /login {providerName} 更新凭据";
-        return $"Provider '{providerName}' 的 API Key 被上游拒绝（可能已失效、欠费或被封禁）：{detail} —— {nextStep}，或运行 /model 换供应商";
+        return $"供应商 '{providerName}' 的 API Key 被上游拒绝（可能已失效、欠费或被封禁）：{detail} —— {nextStep}，或运行 /model 换供应商";
     }
 
     /// <summary>从上游错误体取一句可读的话（JSON error.message 优先；非 JSON 截断原文）。</summary>

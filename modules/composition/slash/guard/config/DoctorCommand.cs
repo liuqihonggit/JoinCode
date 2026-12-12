@@ -224,17 +224,16 @@ public sealed class DoctorCommand : ChatCommandBase {
             ?? await configService.GetAsync("profile", context.CancellationToken).ConfigureAwait(false)
             ?? VendorKind.OpenAi.ToValue();
 
-        // Hub 协议：凭据由本机 Hub 持有（auth.yml），本地没有 API Key —— 不能说「未设置」
-        if (string.Equals(providerConfig?.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase)) {
+        // 凭据真相与 /status 同源（CredentialStatus）：Hub 托管时本地没有 Key —— 不能说「未设置」
+        var credential = CredentialStatus.Resolve(providerConfig, ResolveProviderDefinition(context, provider));
+        if (credential.Source == CredentialSource.Hub) {
             sb.AppendLine($"  供应商: {provider}（凭据与端点由本机 Hub 管理: {AppDataConstants.Paths.AuthFilePath}）");
             return;
         }
 
         var endpoint = Environment.GetEnvironmentVariable(JccEnvVarEnumConstants.Endpoint);
 
-        var apiKey = ResolveProviderDefinition(context, provider)?.ResolveApiKeyFromEnv();
-
-        if (string.IsNullOrEmpty(apiKey)) {
+        if (credential.Source == CredentialSource.Missing) {
             sb.AppendLine($"  {TerminalColors.Warning}供应商: {provider} — API 密钥未设置{AnsiStyleEnumConstants.Reset}");
             return;
         }

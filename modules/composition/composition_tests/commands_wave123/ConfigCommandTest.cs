@@ -59,6 +59,30 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_GetWithExtraArgs_RejectedWithoutReading() {
+        var (cmd, config, context) = Arrange(arguments: "get theme extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /config get <key>");
+        config.Verify(c => c.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "多余参数不能在无提示的情况下被忽略");
+    }
+
+    [Fact]
+    public async Task Execute_RemoveWithExtraArgs_RejectedWithoutRemoving() {
+        var (cmd, config, context) = Arrange(arguments: "remove theme extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /config remove <key>");
+        config.Verify(c => c.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "多余参数不能触发删除");
+    }
+
+    [Fact]
     public async Task Execute_SetKnownKey_PersistsAndShowsDescription() {
         var (cmd, config, context) = Arrange(arguments: "set theme dark");
 

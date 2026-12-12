@@ -49,6 +49,10 @@ public sealed class ConfigCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /config get <key>{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (args.Length > 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}。用法: /config get <key>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
 
         var key = args[1];
         var configService = ResolveConfigService(context);
@@ -159,6 +163,10 @@ public sealed class ConfigCommand : ChatCommandBase {
     private static async Task RemoveConfigAsync(ChatCommandContext context, string[] args) {
         if (args.Length < 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /config remove <key>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        if (args.Length > 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}。用法: /config remove <key>{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

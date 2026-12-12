@@ -97,6 +97,20 @@ public sealed class ConfigCommand : ChatCommandBase {
             value = target.Value.ToValue();
         }
 
+        // 插件清单是 JSON 字符串数组：写进 not-json 后 /plugin 读取会抛错，
+        // 用户却只看到「已设置」。这里先按同一份源码生成上下文验一遍。
+        if (key is "plugins.disabledPlugins" or "plugins.autoLoadExternalPlugins") {
+            try {
+                if (RelaxedJsonSerializer.Deserialize(value, CliJsonContext.Default.ListString) is null) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（需要 JSON 字符串数组，如 [\"plugin-name\"]）{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
+            } catch (System.Text.Json.JsonException) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（需要 JSON 字符串数组，如 [\"plugin-name\"]）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+        }
+
         // 已知布尔键：非 true/false 写入后运行时解析失败只能静默回落（与 config_set 工具同口径）
         if (ConfigKeyRegistry.Get(key) is { Type: "boolean" }) {
             var lower = value.ToLowerInvariant();

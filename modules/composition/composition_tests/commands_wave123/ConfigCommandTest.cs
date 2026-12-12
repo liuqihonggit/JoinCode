@@ -155,6 +155,18 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_SetPluginListInvalidJson_RejectsWithoutPersisting() {
+        var (cmd, config, context) = Arrange(arguments: "set plugins.disabledPlugins not-json");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无效取值: plugins.disabledPlugins = not-json");
+        output.Should().Contain("JSON 字符串数组");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法插件清单不得写盘，否则 /plugin 读取会失败");
+    }
+
+    [Fact]
     public async Task Execute_SetInvalidBooleanValue_RejectsWithoutPersisting() {
         var (cmd, config, context) = Arrange(arguments: "set autoCompactEnabled maybe");
 

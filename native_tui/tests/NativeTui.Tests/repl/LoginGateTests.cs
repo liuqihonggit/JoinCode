@@ -91,6 +91,19 @@ public sealed class LoginGateTests
         Assert.Contains(shell.View.Messages.Items, m => m is ToolResultItem t && t.Text.Contains("未登录"));
     }
 
+    /// <summary>未登录提交被拦截后保留输入，用户修好凭据可直接重发，不必从历史里翻回。</summary>
+    [Fact]
+    public void NotLoggedInSubmit_RestoresInputForRetry()
+    {
+        var (shell, engine) = CreateShell();
+        ApplyLoginState(shell, engine, loggedIn: false);
+        TypeText(shell, "112");
+
+        shell.Submit();
+
+        Assert.Equal("112", shell.Input.Text);
+    }
+
     /// <summary>未登录提交 /exit — 门禁前本地拦截退出（TASK106：退出命令与登录状态无关，
     /// 落进门禁会变成"提示运行 /login 却出不去"的死锁）。</summary>
     [Fact]

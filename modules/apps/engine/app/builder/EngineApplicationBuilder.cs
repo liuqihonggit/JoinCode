@@ -535,6 +535,7 @@ public sealed class EngineApplicationBuilder {
                 Id = model.Name,
                 DisplayName = model.Name,
                 ContextWindow = model.ContextWindow,
+                Description = model.Available ? string.Empty : "无可用凭据（Key 未配置或已被上游拒绝）",
             };
 
             if (isDefault) {

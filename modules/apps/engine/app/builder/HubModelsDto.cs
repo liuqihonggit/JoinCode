@@ -20,6 +20,10 @@ public sealed class HubModelInfo {
     /// <summary>上下文窗口大小。</summary>
     [JsonPropertyName("context_window")]
     public int ContextWindow { get; init; }
+
+    /// <summary>该模型所属供应商当前是否有可用凭据（旧版 Hub 缺省 true）。</summary>
+    [JsonPropertyName("available")]
+    public bool Available { get; init; } = true;
 }
 
 /// <summary>Agent 注册请求 DTO。</summary>

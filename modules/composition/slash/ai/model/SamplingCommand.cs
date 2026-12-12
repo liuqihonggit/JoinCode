@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Sampling, Description = "查看或设置采样参数（温度/最大Token）", Usage = "/sampling [温度] [最大Token|unset]", Category = ChatCommandCategory.Model, ArgumentHint = "[温度 0-2] [最大Token]|unset")]
 [ChatCommandArg("temperature", Type = "number", Description = "采样温度,范围 0-2;单独传 unset 则重置温度与最大Token为引擎默认")]
-[ChatCommandArg("maxTokens", Type = "number", Description = "最大输出 Token 数,须为正整数;仅在 temperature 之后位置传入")]
+[ChatCommandArg("maxTokens", Type = "number", Description = "最大输出 Token 数,须为正整数;传 unset 则只清除最大Token覆盖;仅在 temperature 之后位置传入")]
 public sealed class SamplingCommand : ChatCommandBase {
     /// <summary>温度合法上界 — 主流 LLM API 约定 0-2</summary>
     private const float MaxTemperature = 2f;
@@ -51,25 +51,31 @@ public sealed class SamplingCommand : ChatCommandBase {
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
-        // 第二个可选参数 = MaxTokens；只给温度时保持原值（对齐 GUI 只动对应滑块语义）。
+        // 第二个可选参数 = MaxTokens；unset 表示只清除 MaxTokens 覆盖，温度仍按第一个参数更新。
         // 先完成全部校验再写入 —— 顺序写入会在 MaxTokens 非法时留下半截温度修改。
         int? parsedMaxTokens = null;
+        var resetMaxTokens = false;
         if (args.Length >= 2) {
-            if (!int.TryParse(args[1], out var maxTokens) || maxTokens <= 0) {
-                TerminalHelper.WriteLine($"{TerminalColors.Error}无效最大 Token 数: {args[1]}。须为正整数{AnsiStyleEnumConstants.Reset}");
+            if (args[1].Equals("unset", StringComparison.OrdinalIgnoreCase)) {
+                resetMaxTokens = true;
+            } else if (!int.TryParse(args[1], out var maxTokens) || maxTokens <= 0) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效最大 Token 数: {args[1]}。须为正整数或 unset{AnsiStyleEnumConstants.Reset}");
                 return Task.FromResult(ChatCommandResult.Continue());
+            } else {
+                parsedMaxTokens = maxTokens;
             }
-            parsedMaxTokens = maxTokens;
         }
 
-        // 只接受「温度 [最大Token]」两个位置参数：多出来的 token 说明用户以为有第三项能力
+        // 只接受「温度 [最大Token|unset]」两个位置参数：多出来的 token 说明用户以为有第三项能力
         if (args.Length > 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
         settingsProvider.Temperature = temperature;
-        if (parsedMaxTokens is { } newMaxTokens)
+        if (resetMaxTokens)
+            settingsProvider.MaxTokens = null;
+        else if (parsedMaxTokens is { } newMaxTokens)
             settingsProvider.MaxTokens = newMaxTokens;
 
         var newTemp = settingsProvider.Temperature?.ToString("0.00") ?? "默认";

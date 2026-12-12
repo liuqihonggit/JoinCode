@@ -62,7 +62,7 @@ public sealed class StatusCommandTest {
         output.Should().Contain("API密钥:");
         output.Should().Contain("未配置", "无 ProviderDefinitionRegistry 时 API Key 应显示未配置");
         output.Should().Contain("MCP工具:");
-        output.Should().Contain("未连接", "ToolRegistry 缺失时显示未连接");
+        output.Should().Contain("未注册", "ToolRegistry 缺失时应说明未注册");
         output.Should().Contain("总消息数:   3");
         output.Should().Contain("用户输入:   2");
         output.Should().Contain("AI回复:     1");
@@ -146,13 +146,32 @@ public sealed class StatusCommandTest {
     }
 
     [Fact]
-    public async Task Execute_WithToolRegistry_ShowsMcpRegistered() {
-        var (cmd, context) = Arrange(toolRegistry: new Mock<IToolRegistry>().Object);
+    public async Task Execute_WithToolRegistry_ShowsMcpToolCount() {
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.GetAllToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, IToolHandler>(StringComparer.Ordinal) {
+                ["a"] = Mock.Of<IToolHandler>(),
+                ["b"] = Mock.Of<IToolHandler>(),
+            });
+        var (cmd, context) = Arrange(toolRegistry: registry.Object);
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("MCP工具:");
-        output.Should().Contain("已注册");
+        output.Should().Contain("2 个", "注册表存在但没有工具时不能说「已注册」，要报真实数量");
+    }
+
+    [Fact]
+    public async Task Execute_WithEmptyToolRegistry_ShowsZeroInsteadOfRegistered() {
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.GetAllToolsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, IToolHandler>(StringComparer.Ordinal));
+        var (cmd, context) = Arrange(toolRegistry: registry.Object);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("0 个");
+        output.Should().NotContain("已注册", "空注册表与 /tools 的「没有注册的工具」必须一致");
     }
 
     [Fact]

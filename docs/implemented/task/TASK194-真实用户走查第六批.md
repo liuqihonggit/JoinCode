@@ -19,6 +19,7 @@
 | 8 | `/feedback`、`/bug` 无参或 `--help` | 非交互下打印「请输入您的反馈内容:」就结束，没有任何可输入通道；`/feedback --help` 把 `--help` 当正文存了一份垃圾反馈文件 | P2 | 已修：非交互给用法，`--help`/`-h`/`help` 只打印用法不落盘 |
 | 9 | `/clear` 成功（聊天历史已清空） | 紧跟着打印 6 行 `fail: IO.FileOperationService` 堆栈（TaskCanceledException / thinking_store.json），看起来像命令失败 | P2 | 已修：文件写入把取消按正常路径处理，不再打错误栈 |
 | 10 | `/init --bad` 该拒绝；`/init`（AI 模式）失败该说原因 | `--bad` 被忽略直接开跑 AI，白等模型调用并注册项目配置；模型无返回时一行不说，只留「项目配置已注册」像成功 | P2 | 已修：未知参数直接拒绝并给用法；AI 无返回时说明原因并指向 `/init quick` |
+| 11 | `/status` 与 `/tools` 该说同一件事 | `/status` 写 `MCP工具: 已注册`，`/tools` 同时说「没有注册的工具」；只判注册表非 null，0 个工具也报已注册 | P2 | 已修：`/status` 输出真实工具数量（0 个 / N 个 / 未注册） |
 
 ## 2. 修复落点映射
 
@@ -34,6 +35,7 @@
 | 8 | `FeedbackCommand.ExecuteAsync` | 非交互空参给用法；`--help`/`-h`/`help` 早退且不写反馈文件 |
 | 9 | `FileWriter.WriteAsync` 的 catch | `OperationCanceledException` 原样上抛，不再按「写入失败」记错误日志 |
 | 10 | `InitCommand.ExecuteAsync` / `AiDrivenInitAsync` | 未知参数拒绝并给用法；模型无返回时输出原因与 `/init quick` 退路 |
+| 11 | `StatusCommand.ExecuteAsync` | 统计 `ToolRegistry.GetAllToolsAsync` 真实数量，替代 `is not null` 的「已注册」 |
 
 ## 3. 四列验收表
 
@@ -49,6 +51,7 @@
 | `/feedback` 空参与 `--help` | `/feedback`、`/feedback --help`、`/bug -h` | ✅ | 三者都输出 `用法: /feedback [反馈内容]` + 示例，不再出现「请输入您的反馈内容:」死提示，也不再生成反馈文件；`Composition.Tests` 6 项通过（新增 2 个用例） |
 | `/clear` 不再打错误栈 | `/clear` 连续 3 次 | ✅ | 每次只有 `聊天历史已清空，上下文已释放`，无 `fail:` 堆栈（修复前每次都跟 6 行 TaskCanceledException） |
 | `/init` 参数与失败提示 | `/init --bad`、`/init quick` | ✅ | `--bad` → `未知参数: --bad` + `用法: /init [quick]`，不再开跑 AI；`/init quick` → 正常生成骨架与规则文件；`Host.Tests` 10 项通过（新增 1 个未知参数用例） |
+| `/status` 工具数一致 | `/status` 与 `/tools` | ✅ | `/status` → `MCP工具:    0 个`，与 `/tools` 的「没有注册的工具」一致；`Composition.Tests` 11 项通过（新增/改写 2 个用例） |
 
 ## 4. 未验证路径与残余风险
 

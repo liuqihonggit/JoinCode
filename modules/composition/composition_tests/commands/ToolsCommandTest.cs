@@ -114,7 +114,7 @@ public sealed class ToolsCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ToolsCommand();
         cmd.Name.Should().Be("tools");
-        cmd.Usage.Should().Be("/tools");
+        cmd.Usage.Should().Be("/tools [关键词]");
         cmd.ExposeToMcp.Should().BeTrue();
     }
 }

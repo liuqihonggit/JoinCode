@@ -9,9 +9,6 @@ tool_count: 97
 local_tool_count: 4
 parameters: []
 tools:
-  - id: "??"
-    mode: host
-    aliases: [ask]
   - id: add-dir
     mode: host
   - id: advisor
@@ -20,6 +17,9 @@ tools:
     mode: host
   - id: analyze
     mode: host
+  - id: ask
+    mode: host
+    aliases: ["??"]
   - id: assistant
     mode: host
   - id: bridge

@@ -58,12 +58,13 @@ public sealed partial class AgentHubServer {
             };
         }
 
-        var credentialHint = BuildCredentialHint();
+        var credentialHints = BuildCredentialHints();
         var response = new HubConfigDefaultResponse {
             Vendor = vendors,
             CurrentProfile = currentCatalog.CurrentProviderName,
-            LoggedIn = credentialHint is null,
-            CredentialHint = credentialHint,
+            LoggedIn = credentialHints.Full is null,
+            CredentialHint = credentialHints.Full,
+            CredentialShortHint = credentialHints.Short,
         };
 
         await WriteJsonResponseAsync(context.Response, response).ConfigureAwait(false);
@@ -90,7 +91,7 @@ public sealed partial class AgentHubServer {
             // 404 之前先分清三种情况：「没登录」「有凭据但没拉到模型」「没选模型」，
             // 引导错了就是死胡同：全新安装指引 /model（模型目录为空）、通用网络故障指引 /model（选择器无内容）。
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
-                Error = BuildCredentialHint()
+                Error = BuildCredentialHints().Full
                     ?? (!HasAnyModel()
                         ? "已检测到可用凭据，但 Hub 还没从上游拉到任何模型 —— 检查网络与凭据是否有效，或运行 /login 重新登录后再试"
                         : string.IsNullOrEmpty(model)
@@ -111,7 +112,7 @@ public sealed partial class AgentHubServer {
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
                 Error = configured.Length > 0
                     ? $"供应商 '{providerName}' 的 API Key 未配置 —— 可直接切到有可用凭据的供应商：/model（{string.Join(", ", configured)}），或在 jcc 里运行 /login {providerName}（Hub 即时生效）"
-                    : BuildCredentialHint() ?? $"供应商 '{providerName}' 的 API Key 未配置 —— 在 jcc 里运行 /login {providerName}（Hub 即时生效）",
+                    : BuildCredentialHints().Full ?? $"供应商 '{providerName}' 的 API Key 未配置 —— 在 jcc 里运行 /login {providerName}（Hub 即时生效）",
             }).ConfigureAwait(false);
             return;
         }
@@ -309,29 +310,42 @@ public sealed partial class AgentHubServer {
             })];
     }
 
-    /// <summary>无可用凭据时的可执行提示（null = 至少一个供应商可用）。
+    /// <summary>无可用凭据时的完整提示与状态栏短文案（Full 为 null = 至少一个供应商可用）。
     /// 只报「未配置」会把失效 Key 说成没登录；只报「已配置」又会把失效 Key 说成已登录 —— 必须按来源给下一步。</summary>
-    private string? BuildCredentialHint() {
+    private (string? Full, string? Short) BuildCredentialHints() {
         var currentCatalog = _catalog;
         var rejected = new List<string>();
+        var rejectedEnvVars = new List<string>();
         var configuredCount = 0;
         var anyEnvironment = false;
         foreach (var name in currentCatalog.GetProviderNames()) {
             var resolved = ResolveApiKeyForEntry(currentCatalog[name]);
             if (resolved.IsEmpty) continue;
             configuredCount++;
-            if (!IsKeyRejected(name, resolved.Key)) return null;
-            anyEnvironment |= resolved.FromEnvironment;
-            rejected.Add(resolved.FromEnvironment ? $"{name}（环境变量 {resolved.EnvironmentVariableName}）" : name);
+            if (!IsKeyRejected(name, resolved.Key)) return (null, null);
+            var envVarName = resolved.EnvironmentVariableName;
+            if (!string.IsNullOrEmpty(envVarName)) {
+                anyEnvironment = true;
+                rejectedEnvVars.Add(envVarName);
+                rejected.Add($"{name}（环境变量 {envVarName}）");
+            } else {
+                rejected.Add(name);
+            }
         }
 
         if (configuredCount == 0) {
-            return $"尚未配置任何供应商凭据 —— 在 jcc 里运行 /login <供应商>（可用：{string.Join(", ", currentCatalog.GetProviderNames())}）";
+            var providers = string.Join(", ", currentCatalog.GetProviderNames());
+            return ($"尚未配置任何供应商凭据 —— 在 jcc 里运行 /login <供应商>（可用：{providers}）",
+                "未登录 · 未配置凭据，运行 /login");
         }
 
-        return anyEnvironment
-            ? $"凭据已被上游拒绝：{string.Join("、", rejected)} —— 请更新对应环境变量后重启 jcchub（或结束 Hub 让 jcc 自动拉起）"
-            : $"凭据已被上游拒绝：{string.Join("、", rejected)} —— 在 jcc 里运行 /login 重新配置";
+        if (anyEnvironment) {
+            return ($"凭据已被上游拒绝：{string.Join("、", rejected)} —— 请更新对应环境变量后重启 jcchub（或结束 Hub 让 jcc 自动拉起）",
+                $"未登录 · 更新 {string.Join("、", rejectedEnvVars)} 后重启 jcchub");
+        }
+
+        return ($"凭据已被上游拒绝：{string.Join("、", rejected)} —— 在 jcc 里运行 /login 重新配置",
+            "未登录 · 运行 /login 更新凭据");
     }
 
     /// <summary>这把 Key 是否已被上游拒绝（只认同一个 Key 值 — /login 换新 Key 后自动解除）。</summary>

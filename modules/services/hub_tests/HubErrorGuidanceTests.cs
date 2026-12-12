@@ -268,6 +268,7 @@ public class HubErrorGuidanceTests : IAsyncDisposable {
             var configJson = await client.GetStringAsync($"http://localhost:{_port}/config/default");
             configJson.Should().Contain("\"loggedIn\":false", "唯一有 Key 的供应商已被上游拒绝，不能再报已登录");
             configJson.Should().Contain("credentialHint");
+            configJson.Should().Contain("credentialShortHint", "TUI footer 要用短状态，避免同一长错误在多处重复");
             configJson.Should().Contain("JCC_TEST_GUIDANCE_KEY_B");
         } finally {
             Environment.SetEnvironmentVariable(KeyBEnvName, null);

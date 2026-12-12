@@ -8,30 +8,30 @@ namespace NativeTui.Host;
 internal static class HubSessionProbe {
     private const string HubBaseUrl = "http://localhost:3457";
 
-    /// <summary>读取 Hub 登录态与不可用原因（无可用凭据时 Hub 下发 credentialHint）；失败返回 (null, null)。</summary>
-    internal static async Task<(bool? LoggedIn, string? CredentialHint)> TryGetCredentialAsync(CancellationToken cancellationToken) {
+    /// <summary>读取 Hub 登录态、完整原因与状态栏短文案；失败返回 (null, null, null)。</summary>
+    internal static async Task<(bool? LoggedIn, string? CredentialHint, string? CredentialShortHint)> TryGetCredentialAsync(CancellationToken cancellationToken) {
         var status = await FetchAsync(cancellationToken).ConfigureAwait(false);
-        return (status.LoggedIn, status.CredentialHint);
+        return (status.LoggedIn, status.CredentialHint, status.CredentialShortHint);
     }
 
-    /// <summary>一次取回登录态、不可用原因与模型目录；任一失败该项为 null。</summary>
-    internal static async Task<(bool? LoggedIn, string? CredentialHint, List<HubModelInfo>? Models)> FetchAsync(CancellationToken cancellationToken) {
+    /// <summary>一次取回登录态、完整原因、状态栏短文案与模型目录；任一失败该项为 null。</summary>
+    internal static async Task<(bool? LoggedIn, string? CredentialHint, string? CredentialShortHint, List<HubModelInfo>? Models)> FetchAsync(CancellationToken cancellationToken) {
         var credential = await TryFetchCredentialAsync(cancellationToken).ConfigureAwait(false);
         var models = await TryFetchModelsAsync(cancellationToken).ConfigureAwait(false);
-        return (credential.LoggedIn, credential.CredentialHint, models);
+        return (credential.LoggedIn, credential.CredentialHint, credential.CredentialShortHint, models);
     }
 
-    private static async Task<(bool? LoggedIn, string? CredentialHint)> TryFetchCredentialAsync(CancellationToken cancellationToken) {
+    private static async Task<(bool? LoggedIn, string? CredentialHint, string? CredentialShortHint)> TryFetchCredentialAsync(CancellationToken cancellationToken) {
         try {
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
             using var response = await client.GetAsync($"{HubBaseUrl}/config/default", cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) return (null, null);
+            if (!response.IsSuccessStatusCode) return (null, null, null);
             var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             var dto = RelaxedJsonSerializer.Deserialize(json, HubConfigJsonContext.Default.HubConfigDefaultResponse);
-            return (dto?.LoggedIn, dto?.CredentialHint);
+            return (dto?.LoggedIn, dto?.CredentialHint, dto?.CredentialShortHint);
         } catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException) {
             Diag.WriteLine($"[HUB] /config/default 探测失败: {ex.Message}");
-            return (null, null);
+            return (null, null, null);
         }
     }
 

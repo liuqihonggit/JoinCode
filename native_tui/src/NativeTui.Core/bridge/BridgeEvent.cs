@@ -57,7 +57,7 @@ public abstract record BridgeEvent
     /// LoggedIn 默认 true（旧引擎未上报登录态不拦截 — 仅新引擎显式 false 时 TUI 门禁关闭）；
     /// LoginHint 为 Hub 下发的未登录原因（如「环境变量 DEEPSEEK_API_KEY 被上游拒绝」），null 时回退固定文案。
     /// </summary>
-    public sealed record SessionInfo(string Version, string? Model, string PermissionMode, bool BypassAvailable, string Cwd, string? Vendor = null, bool LoggedIn = true, string? LoginHint = null) : BridgeEvent;
+    public sealed record SessionInfo(string Version, string? Model, string PermissionMode, bool BypassAvailable, string Cwd, string? Vendor = null, bool LoggedIn = true, string? LoginHint = null, string? LoginShortHint = null) : BridgeEvent;
 
     /// <summary>
     /// 认证结算（TASK188 — 来自 IEventConsumer.OnAuthStatus 的结束回调）：

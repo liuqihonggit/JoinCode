@@ -2,6 +2,7 @@
 
 > 📍 导航: [docs/README.md](README.md)（唯一入口；目录地图与场景索引见该文件）
 > 📘 用户手册（3 屏上手 + 常见问题）：[manual.md](manual.md)
+> 🗣️ 聊天室 / 多模型会议手册：[manual-chat-room.md](manual-chat-room.md)
 > 治理决策见 [ADR 0193](implemented/adr/architecture/0193-docs-governance-and-reading-protocol.md)。
 
 ---

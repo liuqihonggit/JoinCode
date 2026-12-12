@@ -1,4 +1,6 @@
+global using Api.LLM.QueryServices.Nodes;
 global using Core.Agents;
+global using Core.Agents.Meeting;
 global using System.Globalization;
 global using Core.Agents.ToolHandlers;
 global using Core.Utils;
@@ -7,6 +9,8 @@ global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Clock;
 global using JoinCode.Abstractions.Commands;
 global using JoinCode.Abstractions.Configuration;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
+global using JoinCode.Abstractions.Configuration.Providers;
 global using JoinCode.Abstractions.Configuration.Execution;
 global using JoinCode.Abstractions.Configuration.Llm;
 global using JoinCode.Abstractions.Constants;

@@ -242,9 +242,47 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         }
     }
 
+    [Fact]
+    public async Task CreateTeamAsync_PreservesDeclaredMemberOrder() {
+        // 真机缺陷：按声明顺序加入，但逐成员取时钟的微秒抖动会把顺序打乱（实测 alice→carol→bob），
+        // 而轮盘公平性以 JoinedAt 为稳定序，顺序错乱等于公平性不可预期。
+        var declared = new List<string> { "zeta", "alpha", "mike" };
+
+        var createResult = await _teamManager.CreateTeamAsync("顺序验证群", initialMembers: declared);
+        var created = createResult.Data;
+        created.Should().NotBeNull("团队应创建成功");
+        if (created is null) return;
+
+        var team = await _teamManager.GetTeamAsync(created.TeamId);
+        team.Should().NotBeNull("团队创建后应能读回");
+        if (team is null) return;
+
+        // TeamInfo.MemberDetails 是展示用快照（字典枚举序，不承诺有序），排序保证在调度器取值处，
+        // 所以这里不看 Info 的顺序，只看点名结果。
+        SetSpeakingModeDirect(created.TeamId, SpeakingMode.RoundRobin);
+
+        var picked = new List<string>();
+        for (var i = 0; i < declared.Count; i++) {
+            var advance = await _teamManager.AdvanceRoundAsync(created.TeamId);
+            advance.Success.Should().BeTrue($"第 {i + 1} 次点名应成功: {advance.ErrorMessage}");
+            picked.Add(advance.Data?.SpeakerId ?? string.Empty);
+        }
+        picked.Should().Equal(declared, "轮盘顺序必须等于装配声明顺序");
+    }
+
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
-    private void SetMemberRole(string teamId, string agentId, string role) {
+    private void SetSpeakingModeDirect(string teamId, SpeakingMode mode) {
         var registryField = typeof(TeamManager).GetField("_registry",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var registry = (TeamRegistry)registryField!.GetValue(_teamManager)!;
+        var rooms = registry.SnapshotRooms();
+        if (rooms.TryGetValue(teamId, out var room)) {
+            registry.UpdateRoom(teamId, room with { SpeakingMode = mode });
+        }
+    }
+
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
+    private void SetMemberRole(string teamId, string agentId, string role) {        var registryField = typeof(TeamManager).GetField("_registry",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var registry = (TeamRegistry)registryField!.GetValue(_teamManager)!;
         var rooms = registry.SnapshotRooms();

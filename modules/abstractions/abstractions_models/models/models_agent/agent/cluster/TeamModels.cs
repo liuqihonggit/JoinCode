@@ -18,6 +18,35 @@ public sealed record TeamMemberInfo {
     public DateTime JoinedAt { get; init; } = DateTime.UtcNow;
     /// <summary>获取颜色标识。</summary>
     public string? Color { get; init; }
+    /// <summary>
+    /// 成员模型连接画像 — DSG061 / ADR 0204：每成员可接不同模型/端点。
+    /// <para>null 表示沿用全局 ProviderConfig.Current（向后兼容自由聊天成员）。</para>
+    /// </summary>
+    public ModelRef? Model { get; init; }
+}
+
+/// <summary>
+/// 成员模型连接画像（DSG061 / ADR 0204）— 纯数据，零 IO。
+/// <para>
+/// 由 meeting.json 的成员项投影而来，connection-profile 零件把它转成 ProviderConfig 交给
+/// <c>IQueryServiceFactory.Create</c>。<see cref="ApiKeyEnv"/> 只存环境变量名，绝不落明文密钥；
+/// 免校验的反向代理也填名字，其值允许为空串。
+/// </para>
+/// </summary>
+public sealed record ModelRef {
+    /// <summary>供应商协议标识（如 openai-compatible），必须命中 llm-providers 契约的已启用节点。</summary>
+    public required string Provider { get; init; }
+    /// <summary>模型 ID（如 deepseek-chat / glm-5），投影到 QueryOptions.ModelId。</summary>
+    public required string ModelId { get; init; }
+    /// <summary>
+    /// API 端点 — 任意 http(s)://host[:port]/path（含端口，反向代理天然可用）。
+    /// null 时回落全局配置的 Endpoint。
+    /// </summary>
+    public string? Endpoint { get; init; }
+    /// <summary>存放 API Key 的环境变量名（必填；只存名字，不存密钥明文）。</summary>
+    public required string ApiKeyEnv { get; init; }
+    /// <summary>成员级额度上限（USD）；null 表示不设成员额度，只用会议总池。</summary>
+    public decimal? QuotaUsd { get; init; }
 }
 
 /// <summary>

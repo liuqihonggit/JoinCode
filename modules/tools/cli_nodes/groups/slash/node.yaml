@@ -1,11 +1,11 @@
 # 由 generate_slash_cli_node.py 从现有 [ChatCommand] / [ChatCommandArg] 特性生成
 id: slash
 name: jcc-tool-slash
-summary: "斜杠命令节点 — 96 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
+summary: "斜杠命令节点 — 97 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
 category: slash
 exe: jcc-tool-slash.exe
 tags: [Agent, Auth, Bridge, Code, Config, Info, Law, Model]
-tool_count: 96
+tool_count: 97
 local_tool_count: 4
 parameters: []
 tools:
@@ -162,6 +162,9 @@ tools:
   - id: rewind
     mode: host
     aliases: [checkpoint]
+  - id: room
+    mode: host
+    aliases: [chatroom, cr]
   - id: sampling
     mode: host
   - id: sandbox-toggle

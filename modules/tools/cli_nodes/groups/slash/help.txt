@@ -1,4 +1,4 @@
-jcc-tool-slash — 斜杠命令节点（96 个命令）
+jcc-tool-slash — 斜杠命令节点（97 个命令）
 
 用法:
   jcc-tool-slash.exe <命令名> [--参数 值 ...]
@@ -7,7 +7,7 @@ jcc-tool-slash — 斜杠命令节点（96 个命令）
 
 命令列表（说明复用自 [ChatCommand] 特性，按分类分组）:
 
-[Agent] (9 个)
+[Agent] (10 个)
   /advisor                        配置顾问模型
   /agents                         查看和管理代理
   /assistant                      长期助手模式
@@ -15,6 +15,7 @@ jcc-tool-slash — 斜杠命令节点（96 个命令）
   /generate                       生成代码
   /memory                         编辑记忆文件
   /plan                           计划模式管理
+  /room                           多模型聊天室：开场 / 发言 / 看记录 / 看账单 / 管额度
   /switch                         切换查看指定子代理输出
   /ultraplan                      超级计划模式：深度规划+执行
 
@@ -165,6 +166,12 @@ jcc-tool-slash — 斜杠命令节点（96 个命令）
     用法: /plan [on|off|status|open] [描述]
     --action                   string    可选   计划操作  取值: on/off/status/open
     --description              string    可选   计划描述（on/open 时可选）
+
+  /room — 多模型聊天室：开场 / 发言 / 看记录 / 看账单 / 管额度
+    用法: /room [init|new|ls|in|out|say|log|who|topup|rejoin|model|help]
+    别名: /chatroom, /cr
+    --action                   string    可选   子命令：init 生成模板 / new 装配会议 / ls 列会议 / in 进入 / out 退出 / say 推进回合 / log 看记录 / who 看成员与账单 / topup 充值 / rejoin 复会 / model 换模型 / help 帮助  取值: init/new/ls/in/out/say/log/who/topup/rejoin/model/help
+    --args                     string    可选   子命令参数，如 /room in 周会、/room say 3、/room topup 5 alice
 
   /switch — 切换查看指定子代理输出
     用法: /switch [agentName|all]

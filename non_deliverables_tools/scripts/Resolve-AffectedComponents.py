@@ -43,8 +43,8 @@
 
 | 指纹 | 覆盖 | 变化时 |
 |------|------|--------|
-| `c` 代码 | 工程目录内 `*.cs` / `*.csproj` | 加反向闭包 |
-| `a` 生成器输入 | `AdditionalFiles` 声明的 `resources/**` | 加反向闭包 |
+| `c` 代码 | 工程目录内 `*.cs` / `*.csproj` | 有引用方 → **全量**；无引用方（叶）→ 只编自己 |
+| `a` 生成器输入 | `AdditionalFiles` 声明的 `resources/**` | 同上 |
 | `e` 嵌入资源 | `EmbeddedResource` 声明的 `resources/**` + 工程目录内其它文件 | **只重编自己** |
 | `h` 聚合 | 上述三者 | 判定「是否受影响」 |
 
@@ -53,6 +53,21 @@
 C 可能引用到已不存在的生成成员 —— 那会在编译期红（不是假绿），但保守起见仍按签名风险处理。
 
 `EmbeddedResource` 则确定安全：MSBuild 把文件塞进程序集的资源流，与类型系统无关。
+
+### 为什么签名风险变化不能「把引用方一起编」（2026-12-12 收紧）
+
+packed 模式下引用走的是**组件包**（`PackageReference` + `UsePackedComponents=true`），
+包版本恒 `1.0.0`，restore 在编译开始前就锁定了本阶段还没打包的旧程序集。
+于是「被引用方 + 引用方」塞进同一个编译集时，引用方实际是按**旧签名**编译：
+
+- 用到新成员 → 假红（实测 PR #989：`Slash` 报 `IHookConfigurationManager` 无 `GetLoadDiagnostics`，
+  而该接口就在同一编译集里刚改过）；
+- 没用到新成员 → 更糟，假绿：打包出去的引用方仍是旧 DLL，运行期 `MissingMethodException`。
+
+两阶段打包（编 → 打 → 清 `.nuget` 里的同版本包 → 再 restore → 再编引用方）能保住增量，
+但要在中途做包淘汰，脆弱且与「版本恒 1.0.0」的既有约束互斥。按本文件开篇原则
+「宁可全量，不要假绿」，签名风险变化一律全量：代价是一次 ≈90s 的编译，换的是缓存内容
+与这版源码逐字节一致。嵌入资源变化不受影响，「改一句提示词不付编译税」的收益仍在。
 
 ## resources 为什么要按归属算，而不是整体当全局输入
 
@@ -500,17 +515,33 @@ def resolve(
         # 纯嵌入资源变化只重编自己（理由见文件头「反向闭包为什么要分级」）。
         signature_risky = {rel_to_proj[r] for r in affected_rel if kind_by_rel.get(r) != "embed"}
         rev = reverse_closure(graph, signature_risky)
-        compile_set = affected | rev
-        if len(affected) >= FULL_IF_AFFECTED:
-            mode, reason = "full", f"受影响工程过多（{len(affected)} 个）：{reason}"
-        elif len(compile_set) >= FULL_IF_COMPILE:
-            mode, reason = "full", f"编译集接近全量（{len(compile_set)}/{len(projects)} 个工程）"
-        else:
-            kinds = {k: sum(1 for v in kind_by_rel.values() if v == k) for k in ("code", "additional", "embed")}
-            reason = (
-                f"{reason}（代码 {kinds['code']} / 生成器输入 {kinds['additional']} / 嵌入资源 {kinds['embed']}）；"
-                f"反向引用方 {len(rev - affected)} 个 → 编译集 {len(compile_set)}/{len(projects)}"
+        callers = rev - signature_risky
+        if signature_risky and callers:
+            # packed 模式下引用方拿到的是**组件包**，而包版本恒 1.0.0：本阶段新编出来的
+            # 程序集还没打包，restore 早已按旧包锁定，于是「引用方 + 被引用方」塞进同一个
+            # 编译集时，引用方实际是按旧签名编译的。签名一变就成了假红（实测 PR #989：
+            # Slash 报 IHookConfigurationManager 无 GetLoadDiagnostics，而该接口就在本集里
+            # 刚改过），若恰好没用到新成员则更糟 —— 假绿，打包出去的引用方仍是旧 DLL。
+            # 与其两阶段打包（要在中途清 .nuget 里的同版本包），不如按本文件的开篇原则
+            # 「宁可全量，不要假绿」退回全量。嵌入资源变化不受影响，仍然只重编自己。
+            mode, reason = (
+                "full",
+                f"签名风险变化需要引用方重编，但首个编译集里引用方只能按旧包编译"
+                f"（引用方 {len(callers)} 个）",
             )
+            rev = set()
+        compile_set = affected | rev
+        if mode == "incremental":
+            if len(affected) >= FULL_IF_AFFECTED:
+                mode, reason = "full", f"受影响工程过多（{len(affected)} 个）：{reason}"
+            elif len(compile_set) >= FULL_IF_COMPILE:
+                mode, reason = "full", f"编译集接近全量（{len(compile_set)}/{len(projects)} 个工程）"
+            else:
+                kinds = {k: sum(1 for v in kind_by_rel.values() if v == k) for k in ("code", "additional", "embed")}
+                reason = (
+                    f"{reason}（代码 {kinds['code']} / 生成器输入 {kinds['additional']} / 嵌入资源 {kinds['embed']}）；"
+                    f"反向引用方 {len(rev - affected)} 个 → 编译集 {len(compile_set)}/{len(projects)}"
+                )
         if mode == "full":
             compile_set = set()
 
@@ -656,7 +687,9 @@ def verify(
     if resolve(projects, graph, current, current_global, None, "", unowned, current_extra, "", None)["mode"] != "full":
         failures.append("无上一版清单时未触发全量")
 
-    # 7. 代码变化 → incremental，且必须把引用方拉进编译集
+    # 7. 代码变化且**存在引用方** → full。引用方在 packed 模式下拿到的是组件包（版本恒
+    #    1.0.0，restore 不会重取本阶段刚编出来的程序集），把它塞进同一个编译集只会按旧签名
+    #    编译 —— 假红（实测 PR #989 的 CS1061）或假绿（没用到新成员，包里仍是旧 DLL）。
     if rev_map:
         target = max(rev_map, key=lambda p: len(rev_map[p]))
         rel = projects[target]
@@ -664,15 +697,30 @@ def verify(
         mutated[rel]["c"] = "deadbeef"
         mutated[rel]["h"] = "deadbeef"
         verdict = run(mutated, global_now)
-        if verdict["mode"] != "incremental":
-            failures.append(f"单项代码变化未判成 incremental（{rel}）")
+        if verdict["mode"] != "full":
+            failures.append(f"有引用方的代码变化未触发全量（{rel}）：引用方只能按旧包编译")
         elif rel not in verdict["affected"]:
             failures.append(f"单项代码变化未计入受影响（{rel}）")
         else:
             callers = {projects[p] for p in rev_map[target] if p in projects}
-            missing = callers - set(verdict["compile_set"])
-            if missing:
-                failures.append(f"代码变化后反向闭包漏了 {len(missing)} 个引用方（探针 {rel}）")
+            leaked = callers & set(verdict["compile_set"])
+            if leaked:
+                failures.append(f"全量模式下仍把 {len(leaked)} 个引用方留在编译集（探针 {rel}）")
+
+    # 7b. 无引用方的代码变化（叶组件）→ 仍 incremental：只打包自己，没有人在本阶段按旧签名编译
+    leaf = next((p for p in sorted(projects) if not rev_map.get(p)), None)
+    if leaf is not None:
+        rel = projects[leaf]
+        mutated = json.loads(json.dumps(current))
+        mutated[rel]["c"] = "deadbeef"
+        mutated[rel]["h"] = "deadbeef"
+        verdict = run(mutated, global_now)
+        if verdict["mode"] != "incremental":
+            failures.append(f"无引用方的代码变化未判成 incremental（{rel}）")
+        elif verdict["compile_set"] != [rel]:
+            failures.append(
+                f"无引用方的代码变化应只重编 {rel}，实际编译集 {len(verdict['compile_set'])} 个"
+            )
 
     # 8. 纯嵌入资源变化 → incremental，且**不得**把引用方拉进来（这正是本次收紧的收益点）
     embed_only = [r for r, w in owners.items() if w["embed"] and not w["additional"]]
@@ -691,7 +739,7 @@ def verify(
                 f"纯嵌入资源变化应只重编 {rel}，实际编译集 {len(verdict['compile_set'])} 个"
             )
 
-    # 9. AdditionalFiles（生成器输入）变化 → 必须仍走反向闭包
+    # 9. AdditionalFiles（生成器输入）变化：可能生成公开成员，引用方同样只能按旧包编译 → 有引用方即全量
     additional_only = [r for r, w in owners.items() if w["additional"]]
     if additional_only and rev_map:
         res_rel = additional_only[0]
@@ -701,8 +749,8 @@ def verify(
         mutated[rel]["a"] = "deadbeef"
         mutated[rel]["h"] = "deadbeef"
         verdict = run(mutated, global_now)
-        if verdict["mode"] == "incremental" and len(verdict["compile_set"]) <= 1 and rev_map.get(target):
-            failures.append(f"生成器输入变化未把引用方拉进编译集（{res_rel}）")
+        if rev_map.get(target) and verdict["mode"] != "full":
+            failures.append(f"生成器输入变化且存在引用方时未触发全量（{res_rel}）")
 
     if failures:
         for f in failures:

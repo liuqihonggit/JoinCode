@@ -142,12 +142,72 @@ public interface ITeamManager : IAsyncDisposable {
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 设置聊天室发言模式（仅群主/管理员）— DSG060 / ADR 0203。
+    /// </summary>
+    Task<OperationResult<TeamInfo?>> SetSpeakingModeAsync(
+        string teamId,
+        SpeakingMode mode,
+        string moderatorId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取聊天室发言模式 — DSG060 / ADR 0203。
+    /// </summary>
+    Task<SpeakingMode> GetSpeakingModeAsync(
+        string teamId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 推进一轮轮盘，点名下一发言者并返回上下文+水位线+选项；非 RoundRobin 模式返回失败 — DSG060 / ADR 0203。
+    /// </summary>
+    Task<OperationResult<RoundTurn?>> AdvanceRoundAsync(
+        string teamId,
+        CancellationToken cancellationToken = default,
+        int waterlineThreshold = 0);
+
+    /// <summary>
+    /// 提交被点名者的发言选择（发言/沉默/让贤）；发言走现有广播管道 — DSG060 / ADR 0203。
+    /// </summary>
+    Task<OperationResult<RoundTurn?>> SubmitSpeechAsync(
+        string teamId,
+        string speakerId,
+        SpeechChoice choice,
+        string? content,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取房间会议额度账本（不存在时返回默认总池 200 USD）— DSG061 / ADR 0204。
+    /// </summary>
+    Task<MeetingBudget> GetBudgetAsync(
+        string teamId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 提交额度账本变更（预占/冲正/掉线记录由编排层纯逻辑算好后写回）— DSG061 / ADR 0204。
+    /// </summary>
+    Task<OperationResult<MeetingBudget?>> UpdateBudgetAsync(
+        string teamId,
+        MeetingBudget budget,
+        IReadOnlyList<string>? offlineMemberIds = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 设置成员活跃状态
     /// </summary>
     Task<OperationResult<TeamInfo?>> SetMemberActiveAsync(
         string teamId,
         string agentId,
         bool isActive,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 设置成员的模型画像（模型/端点/密钥环境变量/成员额度）— DSG061 / ADR 0204。
+    /// <para>模型为 null 表示清空画像，回落全局供应商配置。</para>
+    /// </summary>
+    Task<OperationResult<TeamInfo?>> SetMemberModelAsync(
+        string teamId,
+        string agentId,
+        ModelRef? model,
         CancellationToken cancellationToken = default);
 
     /// <summary>

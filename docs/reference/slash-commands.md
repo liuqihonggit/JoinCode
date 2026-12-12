@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码特性 `[ChatCommand]` 共注册 **96** 个命令，其中 `/help` 可见 **82** 个，隐藏 **14** 个（别名与诊断用途）。
+源码特性 `[ChatCommand]` 共注册 **97** 个命令，其中 `/help` 可见 **83** 个，隐藏 **14** 个（别名与诊断用途）。
 
 分类口径与 `/help` 一致。`参数` 列为 `[ChatCommandArg]` 声明；`MCP` 表示该命令同时暴露为 MCP 工具。
 
@@ -17,6 +17,7 @@
 | `/generate` | 生成代码 | description* | — | — | — |
 | `/memory` | 编辑记忆文件 | action=edit\|open\|add\|search\|db\|stats\|health\|cleanup | mem | — | — |
 | `/plan` | 计划模式管理 | action=on\|off\|status\|open, description | — | 是 | — |
+| `/room` | 多模型聊天室：开场 / 发言 / 看记录 / 看账单 / 管额度 | action=init\|new\|ls\|in\|out\|say\|log\|who\|topup\|rejoin\|model\|help, args | chatroom, cr | — | — |
 | `/switch` | 切换查看指定子代理输出 | target | — | — | — |
 | `/ultraplan` | 超级计划模式：深度规划+执行 | goal, steps, execute | up | — | — |
 

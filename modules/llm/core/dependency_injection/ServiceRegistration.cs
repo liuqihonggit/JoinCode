@@ -41,6 +41,9 @@ public static partial class ServiceRegistration {
         ProviderConfig providerConfig) {
         EnsureDefaultProvidersRegistered();
         services.AddSingleton<IQueryService>(sp => CreateRoutedQueryService(sp, providerConfig));
+        // 工厂本身也注册：成员级连接画像（DSG061）要按每成员自己的 ProviderConfig 创建服务，
+        // 全局单例 IQueryService 满足不了「每成员不同端点」。
+        services.AddSingleton<IQueryServiceFactory>(s_factory);
 
         return services;
     }
@@ -86,6 +89,9 @@ public static partial class ServiceRegistration {
         ProviderConfig providerConfig,
         PipeTransportConfig? pipeEndpoint = null) {
         EnsureDefaultProvidersRegistered();
+        // 工厂本身也要进容器：成员级连接画像（DSG061）按每成员自己的 ProviderConfig 创建服务，
+        // 全局单例 IQueryService 满足不了「每成员不同端点」。重复注册无害（解析取最后一个）。
+        services.AddSingleton<IQueryServiceFactory>(s_factory);
         if (pipeEndpoint != null) {
             services.AddPipeQueryService(pipeEndpoint, providerConfig.ApiKey);
         } else {

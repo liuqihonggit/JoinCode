@@ -100,6 +100,7 @@ public enum ChatCommandName {
     [EnumValue("generate")] Generate,
     [EnumValue("assistant")] Assistant,
     [EnumValue("switch")] Switch,
+    [EnumValue("room")] Room,
 
     // 任务
     [EnumValue("tasks")] Tasks,

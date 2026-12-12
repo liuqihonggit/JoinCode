@@ -152,6 +152,7 @@ public sealed class ModelCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("无法解析默认模型");
+        output.Should().Contain("供应商 openai 没有默认模型", "目录存在但没有默认模型时，不能误报成目录不可用");
         fastMode.Verify(f => f.SetPrimaryModel(It.IsAny<string>()), Times.Never,
             "空默认模型不能写进运行态");
         config.Verify(c => c.SetAsync("model", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);

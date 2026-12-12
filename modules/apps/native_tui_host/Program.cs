@@ -395,7 +395,15 @@ public static class Program {
             try {
                 loadedSession = await EngineSession.CreateAsync().ConfigureAwait(false);
                 var session = loadedSession;
-                var commands = ApplyPickerHints(SlashCommandSource.Load(session.Services));
+                var commands = ApplyPickerHints(
+                    SlashCommandSource.Load(session.Services),
+                    ModelPickerAssembly.LoadModelArgumentValues(session.Services));
+                // TASK214 — /model 参数值域随供应商/模型切换刷新（否则补全停留在启动时清单）
+                void RefreshModelArguments() => shell.AttachEngineServices(
+                    ApplyPickerHints(SlashCommandSource.Load(session.Services), ModelPickerAssembly.LoadModelArgumentValues(session.Services)),
+                    themeName: null,
+                    commandUsage: null,
+                    statusLineTemplate: null);
                 // M7-6 模型选择器 + TASK058 供应商选择器
                 var pickerEngine = new CommandPickerEngine(
                     new CommandPickerEngine(
@@ -406,6 +414,7 @@ public static class Program {
                         id => {
                             ModelPickerAssembly.ApplyModel(session.Services, id);
                             session.RefreshSessionInfo();
+                            RefreshModelArguments();
                         },
                         () => ModelPickerAssembly.LoadEffortConfig(session.Services),
                         level => ModelPickerAssembly.ApplyEffort(session.Services, level),
@@ -416,6 +425,7 @@ public static class Program {
                     vendor => {
                         VendorPickerAssembly.ApplyVendor(session.Services, vendor);
                         session.RefreshSessionInfo();
+                        RefreshModelArguments();
                     });
                 var clipboardService = session.Services.GetService<IClipboardService>();
                 var themeName = await LoadThemeNameAsync(session.Services).ConfigureAwait(false);
@@ -899,7 +909,17 @@ public static class Program {
     /// <summary>TASK065 F7 — 无参选择器拦截命令的参数提示对齐：/model 无参被下方 CommandPickerEngine
     /// 拦截走选择器模态，静态 ArgumentHint "[model-id|default|info]" 诱导用户走带参路径与拦截行为失配 →
     /// 装配 commands 清单时改写为无参选择器诱导（与拦截声明同点维护；GUI 宿主不拦截 /model，
-    /// 其 hint 保持引擎真值不受影响）。record with 纯投影 — 源清单不可变。internal — 装配策略测试面。</summary>
-    internal static IReadOnlyList<CommandSuggestion> ApplyPickerHints(IReadOnlyList<CommandSuggestion> commands) =>
-        commands.Select(c => c.Name is "model" ? c with { ArgumentHint = "（无参打开选择器）" } : c).ToList();
+    /// 其 hint 保持引擎真值不受影响）。record with 纯投影 — 源清单不可变。internal — 装配策略测试面。
+    /// TASK214 — modelArguments 非空时同时注入参数值域（引擎目录实时模型 ID + default/info）：
+    /// 有真实值清单时参数模式列出可选模型 ID（ArgumentValues 优先于 ArgumentHint），
+    /// 缺省保持原 hint 提示（目录缺失不伪装成「无可选值」）。</summary>
+    internal static IReadOnlyList<CommandSuggestion> ApplyPickerHints(
+        IReadOnlyList<CommandSuggestion> commands, string[]? modelArguments = null) =>
+        commands.Select(c => c.Name is "model"
+            ? c with
+            {
+                ArgumentHint = "（无参打开选择器）",
+                Arguments = modelArguments is { Length: > 0 } ? modelArguments : c.Arguments,
+            }
+            : c).ToList();
 }

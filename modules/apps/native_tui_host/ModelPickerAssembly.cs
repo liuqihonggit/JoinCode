@@ -41,7 +41,23 @@ internal static class ModelPickerAssembly
             .ToArray();
     }
 
-    /// <summary>自研切换链 — 内存主模型 + settings.json 持久化 + fast mode 自关（不支持新模型时）
+    /// <summary>/model 参数补全值域（TASK214）— 语义值 default/info 在前 + 当前供应商模型 ID（目录序，
+    /// 当前模型经 EnsureCurrentModelInList 保证在列）。目录缺失时仅 default/info：补全仍给出可用语义值，
+    /// 不因模型拉取失败退化成无补全。</summary>
+    internal static string[] LoadModelArgumentValues(IServiceProvider services)
+    {
+        var catalog = services.GetService<IModelCatalog>();
+        if (catalog is null)
+        {
+            return ["default", "info"];
+        }
+
+        var current = services.GetService<IFastModeService>()?.PrimaryModelId ?? string.Empty;
+        var models = catalog.EnsureCurrentModelInList(catalog.GetModelsForProvider(CurrentProvider(services)), current);
+        return ["default", "info", .. models.Select(m => m.Id)];
+    }
+
+    /// <summary>自研切换链 — 内存主模型 + settings.json 持久化 + fast mode 自关（不支持新模型时）</summary>
     /// + modelHistory 记录（头插去重 20 条上限，对齐 ModelCommand.RecordModelHistoryAsync LRU 语义）。</summary>
     internal static void ApplyModel(IServiceProvider services, string modelId)
     {

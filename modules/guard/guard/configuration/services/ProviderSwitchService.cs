@@ -147,6 +147,9 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
     /// <summary>快速模式：新模型不支持就关掉（请求侧只读 config.FastMode，只关台账等于没关），最后同步主模型台账。</summary>
     private void ApplyFastMode(IProviderDefinition definition, string modelId, List<string> notes) {
         if (_fastMode is null) return;
+        // 首次启动/模型目录缺失时没有主模型可同步；FastModeService.SetPrimaryModel 明确拒绝空串，
+        // 继续调用会让 `/vendor <name>` 直接抛致命错误（真机：全新配置切供应商 exit 1）。
+        if (string.IsNullOrWhiteSpace(modelId)) return;
 
         var active = _fastMode.IsFastModeActive || (_config?.FastMode ?? false);
         if (active && !definition.SupportsFastMode(modelId)) {

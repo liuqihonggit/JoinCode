@@ -114,7 +114,10 @@ public sealed class LoginCommand : ChatCommandBase {
     /// </summary>
     private static string PickProviderName(ChatCommandContext context) {
         var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
-        var defaultProvider = VendorKind.OpenAi.ToValue();
+        // 默认供应商取当前生效的供应商：硬编码 openai 时 deepseek 用户会把 key 贴进 openai 项，
+        // 登录成功但请求仍无凭据（真机：标题显示 deepseek、/login 却提示输入 openai API Key）
+        var configured = context.GetCommandServices().WorkflowConfig?.Provider?.Vendor;
+        var defaultProvider = string.IsNullOrWhiteSpace(configured) ? VendorKind.OpenAi.ToValue() : configured;
         if (registry is null || context.Prompt is null) return defaultProvider;
 
         var providers = registry.GetRegisteredProviders();

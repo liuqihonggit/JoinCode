@@ -45,6 +45,20 @@ public sealed class MeetingControlTests {
     }
 
     [Fact]
+    public async Task SetModel_InvalidEndpoint_RejectsBeforeSaving() {
+        var manager = ArrangeTeam("deepseek");
+
+        var outcome = await MeetingControl.SetModelAsync(
+            manager.Object, "team-1", "alice",
+            new MemberModelPatch { ModelId = "qwen-max", Endpoint = "not-a-url" }, null);
+
+        outcome.Success.Should().BeFalse("非法端点不能先保存，等下一回合才炸");
+        outcome.Error.Should().Contain("endpoint 非法");
+        manager.Verify(m => m.SetMemberModelAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task SetModel_ExplicitUnknownProvider_StillRejects() {
         var manager = ArrangeTeam("deepseek");
 

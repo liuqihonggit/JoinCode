@@ -610,6 +610,11 @@ public class TeamToolHandlers {
                 $"provider '{nextProvider}' 未命中已启用的 llm-providers 节点。请改用已启用的协议，或在 profile 里启用它。");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
+        if (!string.IsNullOrWhiteSpace(endpoint) && !Core.Agents.Coordinator.ConnectionProfile.IsValidEndpoint(endpoint)) {
+            var diag = BuildValidationDiagnostic("team_set_member_model",
+                $"endpoint 非法: {endpoint}。请填 http(s)://host[:port]/path 形式的完整 URL，端口可任意。");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
 
         var nextModelId = string.IsNullOrWhiteSpace(model) ? current?.ModelId : model.Trim();
         if (string.IsNullOrWhiteSpace(nextModelId)) {

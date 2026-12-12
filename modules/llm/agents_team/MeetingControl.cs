@@ -261,6 +261,9 @@ public static class MeetingControl {
         if (providerPatched && isProtocolEnabled is not null && !isProtocolEnabled(nextProvider)) {
             return Fail($"provider '{nextProvider}' 未命中已启用的 llm-providers 节点", "在 profile 的 llm-providers 里启用该协议，或换成已启用的协议");
         }
+        if (!string.IsNullOrWhiteSpace(patch.Endpoint) && !ConnectionProfile.IsValidEndpoint(patch.Endpoint)) {
+            return Fail($"endpoint 非法: {patch.Endpoint}", "填 http(s)://host[:port]/path 形式的完整 URL，端口可任意");
+        }
 
         var nextModelId = string.IsNullOrWhiteSpace(patch.ModelId) ? current?.ModelId : patch.ModelId.Trim();
         if (string.IsNullOrWhiteSpace(nextModelId)) {

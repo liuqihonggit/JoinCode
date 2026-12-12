@@ -65,7 +65,7 @@ public sealed class UpgradeCommand : ChatCommandBase {
                     TerminalHelper.WriteLine("已是最新版本");
                 }
             } else {
-                TerminalHelper.WriteLine("无法获取最新版本信息");
+                TerminalHelper.WriteLine("无法获取最新版本信息（未配置更新源，且仓库无公开 Release）");
                 TerminalHelper.WriteLine($"请手动访问发布页: {JccEndpointsResolver.ReleasesPageUrl}");
             }
         } catch (Exception ex) {

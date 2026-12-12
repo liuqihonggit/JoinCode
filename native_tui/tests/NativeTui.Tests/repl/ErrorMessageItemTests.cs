@@ -61,7 +61,28 @@ public sealed class ErrorMessageItemTests
         var item = new ErrorMessageItem(LongText(1000));
 
         Assert.False(item.IsTruncated);
-        Assert.Equal(2, item.MeasureHeight(40));
+        Assert.Equal(2, item.MeasureHeight(1010));
+    }
+
+    [Fact]
+    public void LongError_WrapsByFrameWidth_KeepingActionableTail()
+    {
+        // TASK211 — 真机复现：Hub 400 的完整文案在 120 列里只渲染到「检查网络与」，
+        // 后半句「凭据是否有效，或运行 /login 重新登录后再试」被 frame.Right 硬裁。
+        const string text = "查询执行失败: [Hub.StreamingChatCompletion] HTTP 400: 已检测到供应商凭据，"
+            + "但 Hub 还没从上游拉到任何模型 —— 检查网络与凭据是否有效，或运行 /login 重新登录后再试";
+        using var screen = new Screen(cols: 60, rows: 12);
+        var item = new ErrorMessageItem(text);
+
+        var height = item.MeasureHeight(60);
+        Assert.True(height > 2, "长错文必须按帧宽折行，不能只占一行");
+        item.Render(screen, new Rect(0, 0, 60, height), Theme.Dark);
+
+        Assert.StartsWith("● 查询执行失败", RowText.Of(screen, 1, 0, 60), StringComparison.Ordinal);
+
+        // 正文全部上屏（折行处无空格，去掉缩进空格后仍应连续包含可操作建议）
+        var body = string.Concat(Enumerable.Range(1, height - 1).Select(row => RowText.Of(screen, row, 0, 60)));
+        Assert.Contains("重新登录后再试", body.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
     [Fact]

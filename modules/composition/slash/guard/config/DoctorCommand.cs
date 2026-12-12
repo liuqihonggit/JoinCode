@@ -57,6 +57,10 @@ public sealed class DoctorCommand : ChatCommandBase {
         AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.OpenAiApiKey, "OpenAI API Key");
         AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.AzureOpenAiApiKey, "Azure OpenAI API Key");
         AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.AnthropicApiKey, "Anthropic API Key");
+        AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.DeepSeekApiKey, "DeepSeek API Key");
+        AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.SenseNovaApiKey, "SenseNova API Key");
+        AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.ZhipuApiKey, "Zhipu API Key");
+        AppendEnvironmentVariable(sb, ProviderEnvVarEnumConstants.AgnesApiKey, "Agnes API Key");
 
         sb.AppendLine("\n[磁盘空间]");
         var drives = DriveInfo.GetDrives().Where(d => d.IsReady);

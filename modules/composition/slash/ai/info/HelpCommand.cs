@@ -11,11 +11,11 @@ public sealed class HelpCommand : ChatCommandBase {
     /// </summary>
     /// <param name="context">命令执行上下文</param>
     /// <returns>表示命令执行完成的任务,结果为继续会话</returns>
-    public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+    public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var services = context.GetCommandServices();
         if (services.CommandRegistry is null) {
             TerminalHelper.WriteLine("命令注册表不可用。");
-            return Task.FromResult(ChatCommandResult.Continue());
+            return ChatCommandResult.Continue();
         }
 
         var registry = services.CommandRegistry;
@@ -24,7 +24,7 @@ public sealed class HelpCommand : ChatCommandBase {
         var topic = GetNormalizedArgs(context);
         if (topic.Length > 0) {
             ShowCommandDetail(topic, registry.GetCommandInfos().ToList(), registry);
-            return Task.FromResult(ChatCommandResult.Continue());
+            return ChatCommandResult.Continue();
         }
 
         // IsHidden 命令（/buddy /chrome /mobile 等）只登记不公开，帮助列表不展示
@@ -35,22 +35,61 @@ public sealed class HelpCommand : ChatCommandBase {
 
         var tabs = categories.Select(c => c.Category.ToValue()).ToArray();
 
-        // 使用列宽按显示宽度（CJK 占 2 列）全局对齐；超长用法（如 /session [...]）独占一列后单空格接描述
+        // 列宽按显示宽度（CJK 占 2 列）全局对齐；两端都夹住 —— 上限 44 防长用法把描述挤出屏，
+        // 上限「终端宽 - 2」防整行超过终端宽度被硬折行（/goal /falv 的用法曾把描述挤到续行尾）
+        var contentLimit = Math.Max(40, TerminalHelper.GetWidth() - 2);
         var maxUsageWidth = commands.Count == 0 ? 0 : commands.Max(c => DisplayWidth(c.Usage ?? string.Empty));
-        var usageColumnWidth = Math.Min(Math.Max(24, maxUsageWidth + 2), 44);
+        var usageColumnWidth = Math.Min(Math.Max(24, maxUsageWidth + 2), Math.Min(44, Math.Max(24, contentLimit - 12)));
 
         var panel = new TabPanel(tabs, tabIndex => {
             var cat = categories[tabIndex];
             var sb = new StringBuilder();
             // 标签页名由 TabPanel 统一渲染，内容不再重复分类表头（无交互宿主拍平输出时会出现双表头）
             foreach (var cmd in cat.Commands) {
-                sb.AppendLine($"  {PadToDisplayWidth(cmd.Usage ?? string.Empty, usageColumnWidth)}{cmd.Description}");
+                var usage = string.IsNullOrEmpty(cmd.Usage) ? $"/{cmd.Name}" : cmd.Usage;
+                var description = cmd.Description ?? string.Empty;
+                if (DisplayWidth(usage) > usageColumnWidth - 2) {
+                    // 超长用法独占一行，描述另起缩进行 — 否则终端按宽度硬折，描述被粘到续行尾部
+                    sb.AppendLine($"  {Elide(usage, contentLimit - 2)}");
+                    if (description.Length > 0) {
+                        sb.AppendLine($"      {description}");
+                    }
+
+                    continue;
+                }
+
+                sb.AppendLine($"  {PadToDisplayWidth(usage, usageColumnWidth)}{description}");
             }
-            return sb.ToString();
+
+            // TabPanel 会在内容后补空行 → 这里去掉尾部换行，避免两段之间出现两个空行
+            return sb.ToString().TrimEnd();
         });
 
-        return panel.ShowAsync(context.CancellationToken)
-            .ContinueWith(_ => ChatCommandResult.Continue(), TaskContinuationOptions.ExecuteSynchronously);
+        await panel.ShowAsync(context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.WriteLine();
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}查看单条命令详情: /help <命令>（含别名与参数格式）{AnsiStyleEnumConstants.Reset}");
+        return ChatCommandResult.Continue();
+    }
+
+    /// <summary>按显示宽度截断并加省略号（保留前缀语义 — 未截断时原样返回）。</summary>
+    private static string Elide(string text, int maxWidth) {
+        if (maxWidth <= 1 || DisplayWidth(text) <= maxWidth) {
+            return text;
+        }
+
+        var sb = new StringBuilder();
+        var width = 0;
+        foreach (var ch in text) {
+            var charWidth = CharWidth(ch);
+            if (width + charWidth > maxWidth - 1) {
+                break;
+            }
+
+            sb.Append(ch);
+            width += charWidth;
+        }
+
+        return sb.Append('…').ToString();
     }
 
     /// <summary>

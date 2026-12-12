@@ -48,7 +48,8 @@
 
 | 基建实现 | 消费点 | 已实现 | 已验收（真机记录） |
 |----------|--------|--------|--------------------|
-| （待填） | | | |
+| `HelpCommand.ShowCommandDetail`（名/别名解析 + 拼写近邻 + 用法/别名/参数/分类） | `/help <命令>`（TUI、非交互管道、MCP `help`） | ✅ | TUI：`/help model` → `● /model  切换或查看模型 / 分类: 模型 / 用法: /model [model-id|default|info] / 参数: …`；`/help mem` → `/memory … 别名: /mem`；`/help exi` → `未找到命令: /exi（是否想输入 /exit？）`；`/help ?` 管道 → `/help … 别名: /?`；`HelpCommandTest` 9 passed |
+| `/help` 列表排版（长用法独占行 + 描述缩进、终端宽度夹住列宽、去双空行、尾部详情入口） | `/help` 列表（TUI 120 列 / 管道） | ✅ | TUI 120 列帧：`/falv` 用法独占一行 + 描述缩进 6 空格；分类间仅 1 空行；末尾 `查看单条命令详情: /help <命令>`；管道输出同样形态 |
 
 ## 5. 未验证路径
 

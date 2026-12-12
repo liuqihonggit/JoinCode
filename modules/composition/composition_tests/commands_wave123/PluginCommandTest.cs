@@ -79,6 +79,22 @@ public sealed class PluginCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ListWithPlugins_SortsNamesDeterministically() {
+        var manager = new Mock<IPluginManager>();
+        manager.Setup(m => m.LoadedWorkflowPluginNames).Returns(new List<string> { "zeta", "alpha" });
+        manager.Setup(m => m.LoadedExternalPluginNames).Returns([]);
+        var (cmd, _, _, _, context) = Arrange(arguments: "list", managerOverride: manager);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        var alphaIndex = output.IndexOf("alpha", StringComparison.Ordinal);
+        var zetaIndex = output.IndexOf("zeta", StringComparison.Ordinal);
+        alphaIndex.Should().BeGreaterThanOrEqualTo(0);
+        zetaIndex.Should().BeGreaterThanOrEqualTo(0);
+        alphaIndex.Should().BeLessThan(zetaIndex, "插件列表要按名字稳定排序，字典枚举顺序每次启动都不同");
+    }
+
+    [Fact]
     public async Task Execute_InstallWithoutPath_ShowsUsage() {
         var (cmd, _, _, _, context) = Arrange(arguments: "install");
 

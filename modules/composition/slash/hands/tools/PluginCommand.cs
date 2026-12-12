@@ -84,6 +84,11 @@ public sealed class PluginCommand : ChatCommandBase {
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
+        // 插件名来自字典枚举，顺序每次启动都可能不同；列成稳定顺序才好对比
+        allPlugins = [.. allPlugins
+            .OrderBy(p => p.Type, StringComparer.Ordinal)
+            .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)];
+
         // 交互模式：PaginatedList
         if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
             var list = new PaginatedList<(string Name, string Type, string Status)>(

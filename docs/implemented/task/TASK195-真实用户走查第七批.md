@@ -12,6 +12,7 @@
 | 1 | `jcc slash_call /model --args-file .xxx/nope.json` 该说「文件不存在」 | 抛 .NET 原文 `Could not find file '…'` 并套「✖ 致命错误」+ 日志路径，像程序崩溃 | P2 | 已修：先判存在性，输出 `参数文件不存在: <path>` exit 1 |
 | 2 | `jcc slash_call /model --args-file`（缺值）该报错 | 静默忽略尾随选项，直接按空参执行命令（本次输出模型列表） | P2 | 已修：`--args-file 缺少参数值` + 用法，exit 1 |
 | 3 | 同一 `/hooks add <event> <command>` 连写两次 | 两次都报「已添加 Hook」，列表出现两条相同记录，每次工具调用会重复执行 | P2 | 已修：同来源同事件同命令判重，输出「该 Hook 已存在，未重复添加」 |
+| 4 | `/plugins` 每次启动顺序不同 | 同一台机器两次运行，工作流插件顺序变化（CSharpLanguage 在首位/末位之间跳），没法对照 | P3 | 已修：按类型 + 名称稳定排序 |
 
 ## 2. 修复落点映射
 
@@ -20,6 +21,7 @@
 | 1 | `SlashCommandExecutors.ResolveArgsJsonAsync` | 读取前 `File.Exists` 判定，IO/权限异常转一句可读错误 |
 | 2 | 同上 | `HasFlag` + 空值判定尾随 `--args-file`，直接报用法 |
 | 3 | `HooksCommand.AddHookAsync`（命令侧） | 加之前查 `GetHooksForEventAsync`，同来源同命令直接返回 |
+| 4 | `PluginCommand.ListPluginsAsync` | 汇总后按类型 + 名称排序再渲染 |
 
 ## 3. 四列验收表
 
@@ -28,6 +30,7 @@
 | `--args-file` 文件缺失可读错误 | `jcc slash_call /model --args-file …` | ✅ | `参数文件不存在: .xxx/nope.json` exit 1（修复前 `✖ 致命错误 / Could not find file …`） |
 | `--args-file` 缺值报用法 | 同上，选项在末尾 | ✅ | `--args-file 缺少参数值` + `用法: jcc slash_call <cmd> --args-file <path>` exit 1（修复前照常执行 `/model`） |
 | `/hooks add` 幂等 | `/hooks add Stop echo once` 连写两次 | ✅ | 第一次 `已添加 Hook: 事件=Stop, 命令=echo once`；第二次 `该 Hook 已存在，未重复添加: 事件=Stop, 命令=echo once`，列表保持一条；`Composition.Tests` 18 项通过（新增 1 个用例） |
+| `/plugins` 排序稳定 | `/plugins` 连续运行 | ✅ | 两次输出均为 `AgentRoles → CSharpLanguage → Dream → LlmProviders → McpInit → Telemetry`（修复前顺序随机）；`Composition.Tests` 21 项通过（新增 1 个用例） |
 
 ## 4. 未验证路径与残余风险
 

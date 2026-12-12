@@ -464,13 +464,24 @@ public sealed class MemoryCommand : ChatCommandBase {
         int? deleteDays = null;
 
         for (var i = 1; i < args.Length; i++) {
-            if (args[i] == "--archive-days" && i + 1 < args.Length && int.TryParse(args[i + 1], out var ad)) {
-                archiveDays = ad;
-                i++;
-            } else if (args[i] == "--delete-days" && i + 1 < args.Length && int.TryParse(args[i + 1], out var dd)) {
-                deleteDays = dd;
-                i++;
+            var option = args[i];
+            if (option is not ("--archive-days" or "--delete-days")) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {option}。用法: /memory cleanup [--archive-days N] [--delete-days N]{AnsiStyleEnumConstants.Reset}");
+                return;
             }
+
+            if (i + 1 >= args.Length) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}{option} 缺少天数。用法: /memory cleanup [--archive-days N] [--delete-days N]{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
+            if (!int.TryParse(args[++i], out var days) || days <= 0) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}{option} 需要一个正整数天数（实际: {args[i]}）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
+            if (option == "--archive-days") archiveDays = days;
+            else deleteDays = days;
         }
 
         TerminalHelper.WriteLine(L.T(StringKey.HostMemoryCleaning));

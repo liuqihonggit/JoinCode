@@ -289,6 +289,25 @@ public sealed class MemoryCommandTest {
         output.Should().Contain("  保留：7");
     }
 
+    [Theory]
+    [InlineData("cleanup abc")]
+    [InlineData("cleanup --archive-days abc")]
+    [InlineData("cleanup --delete-days -5")]
+    [InlineData("cleanup --archive-days")]
+    [InlineData("cleanup --bogus 30")]
+    public async Task Execute_Cleanup_InvalidArguments_DoesNotCallService(string arguments) {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange(arguments, memoryService: memoryService);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().NotContain("清理完成", "参数非法时不能按默认天数执行有破坏性的清理");
+        memoryService.Verify(s => s.CleanupOldMemoriesAsync(
+            It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "参数非法时不应调用清理服务");
+    }
+
     [Fact]
     public async Task Execute_Open_NonInteractive_ShowsDirectoryPath() {
         var (cmd, context) = Arrange("open");

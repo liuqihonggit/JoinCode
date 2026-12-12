@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// /code-index 命令 — 显式构建/重建代码索引
 /// 用法: /code-index          构建或重建当前工作区的代码索引
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.CodeIndex, Description = "构建或重建代码索引（符号/调用/依赖图）", Usage = "/code-index", Category = ChatCommandCategory.Code, ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.CodeIndex, Description = "构建或重建代码索引（符号/调用/依赖图）", Usage = "/code-index", Category = ChatCommandCategory.Code, ExposeToMcp = true, IsAvailableWithoutLogin = true)]
 public sealed class CodeIndexCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /code-index 命令，显式触发索引重建

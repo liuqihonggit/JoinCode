@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /history 命令 - 查看聊天历史
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.History, Description = "查看聊天历史", Usage = "/history", Category = ChatCommandCategory.Session, Aliases = ["hist"], ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.History, Description = "查看聊天历史", Usage = "/history", Category = ChatCommandCategory.Session, Aliases = ["hist"], ExposeToMcp = true, IsAvailableWithoutLogin = true)]
 public sealed class HistoryCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /history 命令，输出当前会话的聊天历史消息列表。

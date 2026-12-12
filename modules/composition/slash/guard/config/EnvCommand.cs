@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：环境变量列表+过滤+敏感值脱敏
 /// 架构差异：TS 未实现，C# 扩展实现了过滤、格式化与密钥脱敏
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Env, Description = "显示环境变量", Usage = "/env [filter]", Category = ChatCommandCategory.Config, ArgumentHint = "[filter]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Env, Description = "显示环境变量", Usage = "/env [filter]", Category = ChatCommandCategory.Config, ArgumentHint = "[filter]", IsAvailableWithoutLogin = true)]
 [ChatCommandArg("filter", Type = "string", Description = "环境变量名过滤关键词")]
 public sealed class EnvCommand : ChatCommandBase {
     /// <summary>

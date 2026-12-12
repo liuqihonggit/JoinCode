@@ -5,7 +5,7 @@ namespace JoinCode.ChatCommands;
 /// /peers 命令 — 列出当前已连接的对等节点
 /// 别名: /remote
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Peers, Description = "列出对等节点", Usage = "/peers", Category = ChatCommandCategory.Bridge, Aliases = ["remote"], IsHidden = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Peers, Description = "列出对等节点", Usage = "/peers", Category = ChatCommandCategory.Bridge, Aliases = ["remote"], IsHidden = true, IsAvailableWithoutLogin = true)]
 public sealed class PeersCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /peers 命令，输出已连接对等节点列表

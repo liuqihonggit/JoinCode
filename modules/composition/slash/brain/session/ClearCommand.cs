@@ -5,7 +5,7 @@ namespace JoinCode.ChatCommands;
 /// /clear 命令 - 清空聊天历史并清屏
 /// 对齐 TS: src/commands/clear/clear.ts + conversation.ts + caches.ts
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Clear, Description = "清空聊天历史并释放上下文", Usage = "/clear", Aliases = ["reset", "new", "cls"], Category = ChatCommandCategory.Session)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Clear, Description = "清空聊天历史并释放上下文", Usage = "/clear", Aliases = ["reset", "new", "cls"], Category = ChatCommandCategory.Session, IsAvailableWithoutLogin = true)]
 public sealed partial class ClearCommand : ChatCommandBase {
     private readonly ILogger<ClearCommand>? _logger;
 

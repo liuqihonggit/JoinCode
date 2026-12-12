@@ -13,6 +13,7 @@
 | 2 | 同上，参数应当被当作该命令的位置参数 | 原始参数包成 `{"args":"D:/…"}` 后，`[ChatCommandArg(Required=true)]` 的 schema 守卫仍要求 `--path`，报「缺少必填参数」 | P2 | 已修：识别裸文本信封后放行 |
 | 3 | `/add-dir`（无参、无额外目录）该给出用法 | 什么都不输出，exit 0，像命令没执行 | P3 | 已修：补空态与用法提示 |
 | 4 | `/model`、`/model info`、`/fast` 该说清「没有模型」 | 空模型 id 只挡 null 不挡空串：`=== 模型列表 () ===`、`当前模型: `、`供应商: ` 三处空白；空 vendor 还让列表查不到任何模型 | P2 | 已修：空值显示「未设置」、空 vendor 回退默认供应商、空列表给提示 |
+| 5 | `/permissions workspace add <path>` 后应知道作用域；`remove` 空列表该说现状 | add 只说「已添加工作目录」，没说是会话级，新进程 remove 报「目录不在工作区中」像添加失败；空列表也报同一句，像路径写错 | P3 | 已修：add 补作用域与持久化入口，remove 空列表改说「当前没有额外工作目录」 |
 
 ## 2. 修复落点映射
 
@@ -22,6 +23,7 @@
 | 2 | `SlashCommandArgValidator.Validate` | 裸文本信封（仅一个 `args` 字段）跳过 required/enum/type 校验，交给命令自身解析 |
 | 3 | `AddDirCommand.ShowCurrentDirectories` | 无额外目录时打印「当前没有额外工作目录」+ 用法 |
 | 4 | `ModelCommand` 的 `ShowModelPickerAsync` / `ShowModelInfoAsync` / `GetCurrentProvider`、`FastCommand` | 空/空白模型 id 显示「未设置」；空 vendor 回退默认供应商；空列表打印「该供应商没有可用模型」+ 选择提示 |
+| 5 | `PermissionsCommand.AddWorkspaceDirectoryAsync` / `RemoveWorkspaceDirectoryAsync` | add 成功追加作用域与 `--remember` 入口；remove 在空列表时改说现状与用法 |
 
 ## 3. 四列验收表
 
@@ -31,6 +33,7 @@
 | 裸文本信封跳过 schema required | 同上命令的 `{"args":"D:/…"}` 路径 | ✅ | `/add-dir D:/project/w2/.xxx/ux9/proj` 直接添加成功，未再出现「缺少必填参数: --path」；`Host.Tests` 19 项通过（新增 2 个信封用例） |
 | `/add-dir` 空态提示 | 无参、无额外目录、工作区服务缺失 | ✅ | `/add-dir` → `当前没有额外工作目录` + `用法: /add-dir <path> [--remember]` exit 0；`Composition.Tests` 14 项通过（新增 2 个空态用例） |
 | `/model` 空值不再空白 | `/model`、`/model info`、`/fast`、空 vendor | ✅ | `/model` → `=== 模型列表 (openai) ===` + `（该供应商没有可用模型）` + `当前模型: 未设置` + 选择提示；`/model info` → `供应商: openai`、`主模型: 未设置`；`/fast` → `(当前模型: 未设置)`；`Composition.Tests` 17 项通过（新增 2 个空值用例） |
+| `/permissions workspace` 作用域与空态 | add / remove | ✅ | `add D:/project/w2/.xxx/ux9/proj` → `已添加工作目录：…` + `作用域: 仅本次会话；要跨会话保留请用 /add-dir <path> --remember`；随后 `remove` → `当前没有额外工作目录` + `用法: /permissions workspace add <path>`；`Composition.Tests` 28 项通过（新增 2 个用例） |
 
 ## 4. 未验证路径与残余风险
 

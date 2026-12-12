@@ -324,6 +324,34 @@ public sealed class PermissionsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Workspace_Remove_WhenEmpty_ExplainsNoExtraDirectories() {
+        var workspace = new Mock<IWorkspaceService>();
+        workspace.Setup(w => w.RemoveDirectory(It.IsAny<string>())).Returns(false);
+        workspace.Setup(w => w.GetAdditionalDirectories()).Returns([]);
+        var dir = Path.Combine(Path.GetTempPath(), "perm-ws-empty");
+        var (cmd, context, _) = Arrange($"workspace remove {dir}", workspace: workspace);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前没有额外工作目录");
+        output.Should().NotContain("目录不在工作区中", "空列表时应说明现状，而不是让用户怀疑路径写错");
+    }
+
+    [Fact]
+    public async Task Execute_Workspace_Add_TellsUserScopeIsSessionOnly() {
+        var workspace = new Mock<IWorkspaceService>();
+        workspace.Setup(w => w.AddDirectory(It.IsAny<string>())).Returns(true);
+        var dir = Path.Combine(Path.GetTempPath(), "perm-ws-scope");
+        var (cmd, context, fs) = Arrange($"workspace add {dir}", workspace: workspace);
+        fs.CreateDirectory(dir);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("仅本次会话");
+        output.Should().Contain("--remember", "要让目录跨会话保留，必须告诉用户用哪个入口");
+    }
+
+    [Fact]
     public async Task Execute_Workspace_Clear_ClearsDirectories() {
         var workspace = new Mock<IWorkspaceService>();
         var (cmd, context, _) = Arrange("workspace clear", workspace: workspace);

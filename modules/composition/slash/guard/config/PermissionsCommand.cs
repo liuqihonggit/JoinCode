@@ -450,6 +450,8 @@ public sealed class PermissionsCommand : ChatCommandBase {
             trustManager?.Trust(fullPath);
 
             TerminalHelper.WriteLine($"{TerminalColors.Success}{string.Format(L.T(StringKey.PermissionsWorkspaceDirAdded), fullPath)}{AnsiStyleEnumConstants.Reset}");
+            // 会话级 vs 持久化必须说清：用户在新进程里 remove 会「目录不在工作区中」，看起来像添加失败
+            TerminalHelper.WriteLine("  作用域: 仅本次会话；要跨会话保留请用 /add-dir <path> --remember");
         } else {
             TerminalHelper.WriteLine(string.Format(L.T(StringKey.PermissionsWorkspaceDirAlreadyExists), fullPath));
         }
@@ -474,6 +476,10 @@ public sealed class PermissionsCommand : ChatCommandBase {
         var removed = workspaceService.RemoveDirectory(path);
         if (removed) {
             TerminalHelper.WriteLine($"{TerminalColors.Success}{string.Format(L.T(StringKey.PermissionsWorkspaceDirRemoved), path)}{AnsiStyleEnumConstants.Reset}");
+        } else if (!workspaceService.GetAdditionalDirectories().Any()) {
+            // 空列表时「目录不在工作区中」会被误读成路径写错，先说明现状
+            TerminalHelper.WriteLine("当前没有额外工作目录");
+            TerminalHelper.WriteLine("用法: /permissions workspace add <path>");
         } else {
             TerminalHelper.WriteLine(string.Format(L.T(StringKey.PermissionsWorkspaceDirNotInWorkspace), path));
         }

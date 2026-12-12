@@ -220,9 +220,11 @@ public sealed class SlashSuggester
 
         if (command.ArgumentValues.Length > 0)
         {
+            // 参数值项不带描述 — 6 行都重复同一句命令描述（真机 /mcp → list/status/add/remove 全部写
+            // 「管理 MCP 服务器」）既是噪声又占掉整行；参数名的语义由值本身表达
             return command.ArgumentValues
                 .Where(a => a.StartsWith(argumentPrefix, StringComparison.OrdinalIgnoreCase))
-                .Select(a => new CommandSuggestion(a, command.Description, [], IsHidden: false))
+                .Select(a => new CommandSuggestion(a, string.Empty, [], IsHidden: false))
                 .ToList();
         }
 

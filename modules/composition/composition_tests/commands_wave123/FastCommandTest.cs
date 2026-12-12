@@ -135,7 +135,7 @@ public sealed class FastCommandTest {
     }
 
     [Fact]
-    public async Task Execute_UnrecognizedArgument_ShowsStatusOnly() {
+    public async Task Execute_UnrecognizedArgument_WarnsAndShowsStatus() {
         var fastMode = CreateFastModeService();
         var (cmd, context) = Arrange("bogus", fastMode: fastMode);
 
@@ -144,7 +144,9 @@ public sealed class FastCommandTest {
         result.ShouldContinue.Should().BeTrue();
         fastMode.Verify(f => f.Activate(), Times.Never, "未识别参数不应触发任何切换");
         fastMode.Verify(f => f.Deactivate(), Times.Never);
-        output.Should().Contain("使用 /fast on 启用，/fast off 禁用", "未识别参数应回退显示状态与用法提示");
+        output.Should().Contain("未知参数: bogus", "拼错的参数不能被静默吞掉");
+        output.Should().Contain("用法: /fast [on|off]");
+        output.Should().Contain("使用 /fast on 启用，/fast off 禁用", "提示后仍回显状态与用法");
     }
 
     [Fact]

@@ -32,6 +32,17 @@ public sealed class FastCommand : ToggleCommandBase {
     protected override ToggleNullAction NullAction => ToggleNullAction.Status;
 
     /// <summary>
+    /// 未知参数（/fast bogus）不能静默当成「查看状态」——用户会以为快速模式已切换。
+    /// </summary>
+    protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
+        if (!string.IsNullOrWhiteSpace(args)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"用法: {Usage}");
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// 启用快速模式,激活 FastModeService 或设置 WorkflowConfig.FastMode 标志
     /// </summary>
     /// <param name="context">命令执行上下文</param>

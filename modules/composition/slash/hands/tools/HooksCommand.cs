@@ -154,6 +154,15 @@ public sealed class HooksCommand : ChatCommandBase {
         var hook = new BashCommandHook { Command = commandText };
 
         try {
+            // 重复添加同一 event+command 会在每次工具调用时执行两遍（列表里也重复显示）
+            var existing = await hookManager.GetHooksForEventAsync(evt, null, ct).ConfigureAwait(false);
+            if (existing.Any(h => h.Source == HookSource.UserSettings
+                && h.Command is BashCommandHook bash
+                && string.Equals(bash.Command, commandText, StringComparison.Ordinal))) {
+                TerminalHelper.WriteLine($"该 Hook 已存在，未重复添加: 事件={evt}, 命令={commandText}");
+                return ChatCommandResult.Continue();
+            }
+
             await hookManager.AddHookAsync(HookSource.UserSettings, evt, null, hook, ct).ConfigureAwait(false);
             TerminalHelper.WriteLine($"已添加 Hook: 事件={evt}, 命令={commandText}");
         } catch (Exception ex) {

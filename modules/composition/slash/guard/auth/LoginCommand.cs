@@ -60,6 +60,7 @@ public sealed class LoginCommand : ChatCommandBase {
         if (loginSuccess) {
             eventConsumer?.OnAuthStatus(isAuthenticating: false);
             await PostLoginRefreshAsync(context).ConfigureAwait(false);
+            WarnWhenEnvironmentVariableOverridesLogin(definition);
         } else {
             eventConsumer?.OnAuthStatus(isAuthenticating: false, error: "登录失败");
         }
@@ -90,12 +91,20 @@ public sealed class LoginCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine($"{TerminalColors.Muted}  已重置成本和速率限制数据{AnsiStyleEnumConstants.Reset}");
 
-        // Hub 形态（ADR 0155）：凭据落在本机 auth.yml，Hub 每次请求都按名读同一份文件，
+        // Hub 形态（ADR 0155）：凭据落在本机登录存储，Hub 每次请求都按名读同一份凭据，
         // 所以登录即生效，不需要重启 jcchub —— 这句提示是给「以为要重启守护进程」的用户看的。
+        // TASK211 — 不点名具体文件：Hub 的凭据也可能来自供应商环境变量，点名文件会把用户引到错的地方。
         if (string.Equals(context.GetCommandServices().WorkflowConfig?.Provider?.Vendor, "hub", StringComparison.OrdinalIgnoreCase))
-            TerminalHelper.WriteLine($"{TerminalColors.Muted}  Hub 与 jcc 共用 {AppDataConstants.Paths.AuthFilePath}，凭据即时生效{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}  Hub 与 jcc 共用同一份登录凭据，凭据即时生效{AnsiStyleEnumConstants.Reset}");
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>环境变量优先级高于登录写入 — 不提醒的话，用户 /login 成功但请求仍用旧 Key，表现为「登录没生效」。</summary>
+    private static void WarnWhenEnvironmentVariableOverridesLogin(IProviderDefinition definition) {
+        if (string.IsNullOrWhiteSpace(definition.ResolveApiKeyFromEnv())) return;
+        TerminalHelper.WriteLine(
+            $"{TerminalColors.Warning}注意：环境变量 {definition.ApiKeyEnvironmentVariable} 优先于登录凭据；若它已失效，请更新该环境变量后重启 jcc{AnsiStyleEnumConstants.Reset}");
     }
 
     /// <summary>

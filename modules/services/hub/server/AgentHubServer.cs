@@ -14,6 +14,11 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
     private volatile bool _running;
     private int _disposed;
 
+    /// <summary>上游拒绝过的 Key（供应商 → 那把被拒的 Key）：记住具体值，Key 一换（/login）即自动失效 ——
+    /// 「已配置」不等于「能用」，不区分就会把用户从一条 401 指向另一条 401。</summary>
+    private readonly ConcurrentDictionary<string, string> _rejectedKeys =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>TCP 消息推送端口（SSE 降级备用）。</summary>
     public int TcpPort { get; }
 
@@ -228,18 +233,17 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
         _logger?.LogInformation("[AgentHubServer] 热重载完成 — Providers: {Count}", _catalog.GetProviderNames().Count);
     }
 
-    /// <summary>从 ProviderEntry 解析 API Key — 环境变量 > auth.json。</summary>
-    private static string ResolveApiKeyForEntry(ProviderEntry entry) {
+    /// <summary>从 ProviderEntry 解析 API Key 及其来源 — 环境变量 > auth.json。
+    /// 返回来源是为了在 Key 被上游拒绝时给出走得通的下一步：环境变量只能改环境变量，/login 写 auth.yml 会被覆盖。</summary>
+    private static ResolvedApiKey ResolveApiKeyForEntry(ProviderEntry entry) {
         if (!string.IsNullOrEmpty(entry.ApiKeyEnvVar)) {
             var envKey = Environment.GetEnvironmentVariable(entry.ApiKeyEnvVar);
-            if (!string.IsNullOrEmpty(envKey)) return envKey;
+            if (!string.IsNullOrEmpty(envKey)) return new ResolvedApiKey(envKey, entry.ApiKeyEnvVar);
         }
 
         var authKey = ConfigLoader.LoadStoredApiKeyAsync(entry.Name, FileSystemFactory.Create())
             .GetAwaiter().GetResult();  // style-allow: sync-block — 同步 HTTP 处理契约: Hub 同步处理器等待异步结果
-        if (!string.IsNullOrEmpty(authKey)) return authKey;
-
-        return string.Empty;
+        return new ResolvedApiKey(authKey ?? string.Empty, null);
     }
 
     /// <summary>从 ProfileSettings + IProviderDefinition 解析 API Key — 环境变量 > auth.json。</summary>

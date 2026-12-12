@@ -11,8 +11,9 @@ internal sealed class SuggestionState<T> {
     /// <summary>当前选中索引。</summary>
     public int Index { get; set; }
 
-    /// <summary>已抑制的 At token（避免同一 token 反复弹出）。</summary>
-    public string SuppressedToken { get; set; } = string.Empty;
+    /// <summary>已抑制的 At token（避免同一 token 反复弹出）；null = 未抑制 —
+    /// 裸 @ 的 token 是空串，用空串当哨兵会把「未抑制」和「刚键入 @」判成同一状态。</summary>
+    public string? SuppressedToken { get; set; }
 }
 
 /// <summary>

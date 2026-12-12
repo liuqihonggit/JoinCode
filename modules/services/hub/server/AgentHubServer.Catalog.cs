@@ -17,15 +17,15 @@ public sealed partial class AgentHubServer {
             var entry = currentCatalog[name];
             if (string.IsNullOrEmpty(entry.Endpoint)) continue;
 
-            var apiKey = ResolveApiKeyForEntry(entry);
-            if (string.IsNullOrEmpty(apiKey)) {
+            var resolvedKey = ResolveApiKeyForEntry(entry);
+            if (resolvedKey.IsEmpty) {
                 // 与 jcc 侧 ModelListFetcher 同一口径：目录里带的是供应商预设，用户通常只启用其中一个。
                 // 对未启用的供应商逐个 Warning，只会把真正的问题埋掉 —— 静默按「未启用」处理。
-                _logger?.LogDebug("[AgentHubServer] 拉取 {Name} 跳过：auth.json 中没有该供应商的凭据，按未启用处理", name);
+                _logger?.LogDebug("[AgentHubServer] 拉取 {Name} 跳过：没有该供应商的凭据，按未启用处理", name);
                 continue;
             }
 
-            tasks.Add(FetchModelsForProviderAsync(name, entry.Endpoint, entry.Protocol, apiKey));
+            tasks.Add(FetchModelsForProviderAsync(name, entry.Endpoint, entry.Protocol, resolvedKey.Key));
         }
 
         if (tasks.Count == 0) {
@@ -42,12 +42,12 @@ public sealed partial class AgentHubServer {
             var models = fetchResult.Models ?? existing.Models;
             var currentModel = existing.CurrentModel;
 
-            if (currentModel is null && models.Count > 0) {
-                currentModel = models[0];
-            } else if (currentModel is not null) {
-                var match = models.FirstOrDefault(m =>
-                    string.Equals(m.Id, currentModel.Id, StringComparison.OrdinalIgnoreCase));
-                currentModel = match ?? (models.Count > 0 ? models[0] : null);
+            // 没有拉到模型（无凭据/网络失败）时保留配置里的当前模型：把它清空会让「模型名未变」的请求
+            // 突然解析不到供应商，错误从「Key 未配置」变成「模型不属于任何供应商」，把用户引向错误方向。
+            if (models.Count > 0) {
+                currentModel = currentModel is null
+                    ? models[0]
+                    : models.FirstOrDefault(m => string.Equals(m.Id, currentModel.Id, StringComparison.OrdinalIgnoreCase)) ?? models[0];
             }
 
             updatedEntries[name] = new ProviderEntry(
@@ -98,11 +98,20 @@ public sealed partial class AgentHubServer {
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
             using var response = await client.SendAsync(request, _cts.Token).ConfigureAwait(false);
 
+            if (response.StatusCode is HttpStatusCode.Unauthorized) {
+                // 模型列表 401 = Key 被上游拒绝，和聊天请求同一真相 — 登录门/状态提示必须据此显示「未登录」。
+                // 403 不在此登记：部分供应商的模型列表有额外权限要求，403 可能只是目录不可读，聊天仍可用。
+                MarkKeyRejected(name, apiKey);
+                _logger?.LogWarning("[AgentHubServer] 拉取 {Name} 的模型列表返回 401 — Key 被上游拒绝", name);
+                return (name, null);
+            }
+
             if (!response.IsSuccessStatusCode) {
                 _logger?.LogWarning("[AgentHubServer] 拉取 {Name} 返回 {Status}", name, (int)response.StatusCode);
                 return (name, null);
             }
 
+            _rejectedKeys.TryRemove(name, out _);
             var json = await response.Content.ReadAsStringAsync(_cts.Token).ConfigureAwait(false);
             var dto = JsonSerializer.Deserialize(json, ModelFetchJsonContext.Default.ModelListResponseDto);
 
@@ -137,15 +146,17 @@ public sealed partial class AgentHubServer {
             var entry = currentCatalog[name];
 
             var networkOk = await CheckEndpointConnectivityAsync(entry.Endpoint).ConfigureAwait(false);
-            var apiKey = ResolveApiKeyForEntry(entry);
-            var apiKeyOk = !string.IsNullOrEmpty(apiKey);
+            var resolvedKey = ResolveApiKeyForEntry(entry);
+            var keyStatus = resolvedKey.IsEmpty
+                ? "未配置"
+                : IsKeyRejected(name, resolvedKey.Key) ? "已拒绝" : "已配置";
             var modelCount = entry.Models.Count;
             var modelStatus = modelCount > 0 ? $"{modelCount} 个模型" : "空(等待拉取)";
 
             _logger?.LogInformation("[AgentHubServer] {Name}: 网络={Net} | API Key={Key} | 模型={Models}",
                 name,
                 networkOk ? "OK" : "不可达",
-                apiKeyOk ? "已配置" : "未配置",
+                keyStatus,
                 modelStatus);
         }
 

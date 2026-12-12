@@ -115,7 +115,13 @@ internal sealed class SubmitController(ReplShell host) {
             host.AddAttachmentItems(attachments);
             // TASK211 — 不点名 auth.yml：Hub 模式下凭据也可能来自供应商环境变量（真机 auth.yml 五个供应商全空、
             // 只有 DEEPSEEK_API_KEY 有值），把用户引到某个文件比只说「运行 /login」更容易走错。
-            host.AddMessage(new ToolResultItem("未登录 · 运行 /login 配置凭据后重试"));
+            // 未登录原因优先用 footer 的真实原因（Hub 下发的「环境变量 Key 被拒」等），避免登录门说「未登录」而状态栏说清原因。
+            var loginError = host._collab.View.Footer.LoginError;
+            if (string.IsNullOrWhiteSpace(loginError)) {
+                loginError = "未登录 · 运行 /login 配置凭据后重试";
+            }
+
+            host.AddMessage(new ToolResultItem(loginError));
             return;
         }
 

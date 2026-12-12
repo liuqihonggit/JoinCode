@@ -51,7 +51,7 @@ internal sealed partial class InteractionController {
                     AcceptAtSuggestion();
                     return true;
                 case KeyKind.Escape:
-                    host._atState.SuppressedToken = CurrentAtToken(host._inputState.Input.Text, host._inputState.Input.CursorCol) ?? string.Empty;
+                    host._atState.SuppressedToken = CurrentAtToken(host._inputState.Input.Text, host._inputState.Input.CursorCol);
                     host._atState.Items = null;
                     return true;
                 default:
@@ -217,6 +217,13 @@ internal sealed partial class InteractionController {
         UpdateShellSuggestions();
     }
 
+    /// <summary>At 建议是否已被 Esc 抑制 — 只对「已存在的 token」生效：
+    /// 裸 @ 的 token 是空串，若把空串当「未抑制」哨兵，刚键入的 @ 会被判成已抑制而弹不出候选。</summary>
+    /// <param name="token">光标前 @ 之后的片段（裸 @ 为空串）。</param>
+    /// <param name="suppressedToken">上次 Esc 抑制的 token；null = 未抑制。</param>
+    public static bool IsAtTokenSuppressed(string token, string? suppressedToken) =>
+        suppressedToken is not null && string.Equals(token, suppressedToken, StringComparison.Ordinal);
+
     /// <summary>@ 文件补全刷新（S10 接线 — 基准 useTypeahead fileSuggestions 分支）：
     /// 光标处前最近 @token（token 内无空白）且斜杠建议未激活时投影建议清单
     ///（CommandSuggestion 形态：Name=相对路径，喂 SuggestionBox 复用渲染）；
@@ -224,13 +231,13 @@ internal sealed partial class InteractionController {
     public void UpdateAtSuggestions()
     {
         var token = CurrentAtToken(host._inputState.Input.Text, host._inputState.Input.CursorCol);
-        if (token is null || token == host._atState.SuppressedToken || host._inputState.Suggester is { IsActive: true } || host._inputState.AtFileSuggester is null)
+        if (token is null || IsAtTokenSuppressed(token, host._atState.SuppressedToken) || host._inputState.Suggester is { IsActive: true } || host._inputState.AtFileSuggester is null)
         {
             host._atState.Items = null;
             host._atState.Index = 0;
             if (token is null || token != host._atState.SuppressedToken)
             {
-                host._atState.SuppressedToken = string.Empty;
+                host._atState.SuppressedToken = null;
             }
 
             return;

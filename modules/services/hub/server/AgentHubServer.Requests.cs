@@ -58,10 +58,12 @@ public sealed partial class AgentHubServer {
             };
         }
 
+        var credentialHint = BuildCredentialHint();
         var response = new HubConfigDefaultResponse {
             Vendor = vendors,
             CurrentProfile = currentCatalog.CurrentProviderName,
-            LoggedIn = HasAnyConfiguredApiKey(),
+            LoggedIn = credentialHint is null,
+            CredentialHint = credentialHint,
         };
 
         await WriteJsonResponseAsync(context.Response, response).ConfigureAwait(false);
@@ -88,28 +90,28 @@ public sealed partial class AgentHubServer {
             // 404 之前先分清三种情况：「没登录」「有凭据但没拉到模型」「没选模型」，
             // 引导错了就是死胡同：全新安装指引 /model（模型目录为空）、通用网络故障指引 /model（选择器无内容）。
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
-                Error = !HasAnyConfiguredApiKey()
-                    ? $"尚未配置任何供应商凭据 —— 请在 jcc 里运行 /login <供应商>（可用：{known}）"
-                    : !HasAnyModel()
-                        ? "已检测到供应商凭据，但 Hub 还没从上游拉到任何模型 —— 检查网络与凭据是否有效，或运行 /login 重新登录后再试"
+                Error = BuildCredentialHint()
+                    ?? (!HasAnyModel()
+                        ? "已检测到可用凭据，但 Hub 还没从上游拉到任何模型 —— 检查网络与凭据是否有效，或运行 /login 重新登录后再试"
                         : string.IsNullOrEmpty(model)
                             ? $"请求未指定模型，且 Hub 侧有多个供应商（{known}）无法判定 —— 请在 jcc 里运行 /model 选择模型"
-                            : $"模型 '{model}' 不属于任何已配置供应商（{known}）—— 请在 jcc 里运行 /model 重新选择",
+                            : $"模型 '{model}' 不属于任何已配置供应商（{known}）—— 请在 jcc 里运行 /model 重新选择"),
             }).ConfigureAwait(false);
             return;
         }
 
-        var apiKey = ResolveApiKeyForEntry(entry);
-        if (string.IsNullOrEmpty(apiKey)) {
+        var resolvedKey = ResolveApiKeyForEntry(entry);
+        var apiKey = resolvedKey.Key;
+        if (resolvedKey.IsEmpty) {
             context.Response.StatusCode = 401;
-            // 客户端原样转发这句，所以可执行指引要写在这里：jcc 里 /login 写的就是 Hub 读的同一份 auth.yml。
+            // 客户端原样转发这句，所以可执行指引要写在这里。
             // TASK211 — 只报「去 /login 这个供应商」是死胡同：真机上 5 个供应商里只有 deepseek 有凭据，
             // 而默认供应商恰好是没凭据的 openai —— 用户被指去配一个他不需要的 key，手边可用的却没提。
-            var configured = ConfiguredProviderNames();
+            var configured = UsableProviderNames();
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
                 Error = configured.Length > 0
-                    ? $"Provider '{providerName}' API Key 未配置 —— 可直接切到已配置的供应商：/model（{string.Join(", ", configured)}），或在 jcc 里运行 /login {providerName}（凭据写入 {AppDataConstants.Paths.AuthFilePath}，Hub 即时生效）"
-                    : $"Provider '{providerName}' API Key 未配置 —— 在 jcc 里运行 /login {providerName}（凭据写入 {AppDataConstants.Paths.AuthFilePath}，Hub 即时生效）",
+                    ? $"Provider '{providerName}' API Key 未配置 —— 可直接切到有可用凭据的供应商：/model（{string.Join(", ", configured)}），或在 jcc 里运行 /login {providerName}（Hub 即时生效）"
+                    : BuildCredentialHint() ?? $"Provider '{providerName}' API Key 未配置 —— 在 jcc 里运行 /login {providerName}（Hub 即时生效）",
             }).ConfigureAwait(false);
             return;
         }
@@ -127,7 +129,7 @@ public sealed partial class AgentHubServer {
             if (isAnthropic) {
                 client.DefaultRequestHeaders.Add("x-api-key", apiKey);
                 client.DefaultRequestHeaders.Add("anthropic-version", "2024-10-22");
-                await ForwardAnthropicAsync(context, client, entry.Endpoint, requestBody, cancellationToken).ConfigureAwait(false);
+                await ForwardAnthropicAsync(context, client, entry, requestBody, resolvedKey, cancellationToken).ConfigureAwait(false);
                 return;
             }
 
@@ -140,6 +142,21 @@ public sealed partial class AgentHubServer {
                 upstreamRequest,
                 isStream ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
                 cancellationToken).ConfigureAwait(false);
+
+            // 上游 401/403 = 这把 Key 被拒绝（失效/欠费/封禁）。以往原样透传：用户看到的是供应商原文
+            //（连 Key 末四位都带着），既不知道是哪个供应商、也不知道下一步 —— 那正是「换个姿势再撞一次」的死胡同。
+            if (upstreamResponse.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) {
+                var rejectedBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                MarkKeyRejected(providerName, apiKey);
+                context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+                await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+                    Error = BuildKeyRejectedMessage(providerName, rejectedBody, resolvedKey),
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            // 打通过一次就洗掉拒绝记录（配额恢复/供应商侧解封不需要用户再动 key）
+            _rejectedKeys.TryRemove(providerName, out _);
 
             context.Response.StatusCode = (int)upstreamResponse.StatusCode;
 
@@ -179,11 +196,12 @@ public sealed partial class AgentHubServer {
     /// 请求体先翻译（system/tool_calls/tool_result/tools/thinking），响应再翻回 OpenAI（JSON 或 SSE）。
     /// 非 2xx 时把 Anthropic 错误体翻成 OpenAI error 形状，客户端排障看到的仍是标准结构。
     /// </summary>
-    private static async Task ForwardAnthropicAsync(
+    private async Task ForwardAnthropicAsync(
         HttpListenerContext context,
         HttpClient client,
-        string endpoint,
+        ProviderEntry entry,
         string requestBody,
+        ResolvedApiKey resolvedKey,
         CancellationToken cancellationToken) {
         using var doc = JsonDocument.Parse(requestBody);
         var isStream = AnthropicProtocolTranslator.IsStream(doc.RootElement);
@@ -191,12 +209,23 @@ public sealed partial class AgentHubServer {
 
         using var content = new StringContent(anthropicBody, Encoding.UTF8, "application/json");
         using var upstreamRequest = new HttpRequestMessage(
-            HttpMethod.Post, $"{endpoint.TrimEnd('/')}/v1/messages") { Content = content };
+            HttpMethod.Post, $"{entry.Endpoint.TrimEnd('/')}/v1/messages") { Content = content };
 
         var upstreamResponse = await client.SendAsync(
             upstreamRequest,
             isStream ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
             cancellationToken).ConfigureAwait(false);
+
+        // Anthropic 上游的 Key 拒绝与 OpenAI 兼容路径同一套用户体验：点明供应商、保留上游原句、按 Key 来源给下一步。
+        if (upstreamResponse.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) {
+            var rejectedBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            MarkKeyRejected(entry.Name, resolvedKey.Key);
+            context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+                Error = BuildKeyRejectedMessage(entry.Name, rejectedBody, resolvedKey),
+            }).ConfigureAwait(false);
+            return;
+        }
 
         context.Response.StatusCode = (int)upstreamResponse.StatusCode;
 
@@ -211,6 +240,8 @@ public sealed partial class AgentHubServer {
             context.Response.Close();
             return;
         }
+
+        _rejectedKeys.TryRemove(entry.Name, out _);
 
         if (isStream) {
             context.Response.ContentType = "text/event-stream";
@@ -267,21 +298,87 @@ public sealed partial class AgentHubServer {
         await Task.WhenAny(running, Task.Delay(FirstModelFetchBudget)).ConfigureAwait(false);
     }
 
-    /// <summary>目录里是否有任意供应商已配置凭据（环境变量或 auth.yml）——用于区分「没登录」与「没选模型」。</summary>
-    private bool HasAnyConfiguredApiKey() {
-        var currentCatalog = _catalog;
-        foreach (var name in currentCatalog.GetProviderNames()) {
-            if (!string.IsNullOrEmpty(ResolveApiKeyForEntry(currentCatalog[name])))
-                return true;
-        }
-        return false;
-    }
-
-    /// <summary>有凭据的供应商名 — 401 时给出「切到哪个就能用」的出路，而不是只让用户去配一个用不上的供应商。</summary>
-    private string[] ConfiguredProviderNames() {
+    /// <summary>有凭据且未被上游拒绝的供应商 —— 401 建议只应指向这些：
+    /// 指向「有 Key 但 Key 已失效」的供应商，等于把用户从一条 401 引到另一条 401。</summary>
+    private string[] UsableProviderNames() {
         var currentCatalog = _catalog;
         return [.. currentCatalog.GetProviderNames()
-            .Where(name => !string.IsNullOrEmpty(ResolveApiKeyForEntry(currentCatalog[name])))];
+            .Where(name => {
+                var resolved = ResolveApiKeyForEntry(currentCatalog[name]);
+                return !resolved.IsEmpty && !IsKeyRejected(name, resolved.Key);
+            })];
+    }
+
+    /// <summary>无可用凭据时的可执行提示（null = 至少一个供应商可用）。
+    /// 只报「未配置」会把失效 Key 说成没登录；只报「已配置」又会把失效 Key 说成已登录 —— 必须按来源给下一步。</summary>
+    private string? BuildCredentialHint() {
+        var currentCatalog = _catalog;
+        var rejected = new List<string>();
+        var configuredCount = 0;
+        var anyEnvironment = false;
+        foreach (var name in currentCatalog.GetProviderNames()) {
+            var resolved = ResolveApiKeyForEntry(currentCatalog[name]);
+            if (resolved.IsEmpty) continue;
+            configuredCount++;
+            if (!IsKeyRejected(name, resolved.Key)) return null;
+            anyEnvironment |= resolved.FromEnvironment;
+            rejected.Add(resolved.FromEnvironment ? $"{name}（环境变量 {resolved.EnvironmentVariableName}）" : name);
+        }
+
+        if (configuredCount == 0) {
+            return "尚未配置任何供应商凭据 —— 在 jcc 里运行 /login <供应商>";
+        }
+
+        return anyEnvironment
+            ? $"凭据已被上游拒绝：{string.Join("、", rejected)} —— 请更新对应环境变量后重启 jcc / jcchub，或运行 /login 重新配置"
+            : $"凭据已被上游拒绝：{string.Join("、", rejected)} —— 在 jcc 里运行 /login 重新配置";
+    }
+
+    /// <summary>这把 Key 是否已被上游拒绝（只认同一个 Key 值 — /login 换新 Key 后自动解除）。</summary>
+    private bool IsKeyRejected(string providerName, string apiKey) =>
+        _rejectedKeys.TryGetValue(providerName, out var rejected)
+        && string.Equals(rejected, apiKey, StringComparison.Ordinal);
+
+    /// <summary>登记被上游拒绝的 Key（不落盘：会话内有效，Hub 重启即重试）。</summary>
+    private void MarkKeyRejected(string providerName, string apiKey) => _rejectedKeys[providerName] = apiKey;
+
+    /// <summary>上游拒绝 Key 的错误文案 —— 保留上游原句（便于核对），补上供应商名与下一步。
+    /// 下一步按 Key 来源分叉：环境变量优先级高于 auth.yml，此时让用户 /login 是死胡同。</summary>
+    private static string BuildKeyRejectedMessage(string providerName, string upstreamBody, ResolvedApiKey resolvedKey) {
+        var detail = ExtractUpstreamMessage(upstreamBody);
+        if (string.IsNullOrWhiteSpace(detail)) {
+            detail = "上游未返回详情";
+        }
+
+        var nextStep = resolvedKey.FromEnvironment
+            ? $"该 Key 来自环境变量 {resolvedKey.EnvironmentVariableName}（优先级高于登录写入）：更新该环境变量后重启 jcc / jcchub"
+            : $"在 jcc 里运行 /login {providerName} 更新凭据";
+        return $"Provider '{providerName}' 的 API Key 被上游拒绝（可能已失效、欠费或被封禁）：{detail} —— {nextStep}，或运行 /model 换供应商";
+    }
+
+    /// <summary>从上游错误体取一句可读的话（JSON error.message 优先；非 JSON 截断原文）。</summary>
+    private static string ExtractUpstreamMessage(string body) {
+        string? fromJson = null;
+        try {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("error", out var error)) {
+                if (error.ValueKind == JsonValueKind.String) {
+                    fromJson = error.GetString();
+                } else if (error.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String) {
+                    fromJson = message.GetString();
+                }
+            }
+        } catch (JsonException) {
+            // 非 JSON（HTML 错误页 / 纯文本）—— 退到单行截断，不让解析失败吞掉上游信息
+            fromJson = null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(fromJson)) {
+            return fromJson;
+        }
+
+        var singleLine = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return singleLine.Length > 160 ? string.Concat(singleLine.AsSpan(0, 160), "…") : singleLine;
     }
 
     /// <summary>目录里是否有任意供应商拉到了模型 —— 有凭据但零模型时指引 /model 同样是死胡同。</summary>

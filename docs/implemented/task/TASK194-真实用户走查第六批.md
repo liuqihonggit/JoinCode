@@ -11,7 +11,7 @@
 |---|-----------------|------------|------|------|
 | 1 | `jcc slash_call "/add-dir D:/project/other"` 该添加该目录 | 命令名在切分内联参数之前就被 `NormalizeNodeName` 取了末段：整串被当成路径，命令变成 `/other` → `未找到斜杠命令: /other` | P2 | 已修：先切内联参数，再归一化命令名 |
 | 2 | 同上，参数应当被当作该命令的位置参数 | 原始参数包成 `{"args":"D:/…"}` 后，`[ChatCommandArg(Required=true)]` 的 schema 守卫仍要求 `--path`，报「缺少必填参数」 | P2 | 已修：识别裸文本信封后放行 |
-| 3 | `/add-dir`（无参、无额外目录）该给出用法 | 什么都不输出，exit 0，像命令没执行 | P3 | 待修 |
+| 3 | `/add-dir`（无参、无额外目录）该给出用法 | 什么都不输出，exit 0，像命令没执行 | P3 | 已修：补空态与用法提示 |
 
 ## 2. 修复落点映射
 
@@ -27,6 +27,7 @@
 |----------|--------|--------|------------------------|
 | 内联参数先切分再归一化 | `jcc slash_call "/add-dir D:/…"`、`"/statusline off"` | ✅ | `/add-dir D:/project/w2/.xxx/ux9/proj` → `已添加工作目录: D:\project\w2\.xxx\ux9\proj (仅本次会话)` exit 0（修复前 `未找到斜杠命令: /proj`）；`/statusline off` → `状态栏: 已禁用` exit 0；`/tasks detail 9999` → `未找到任务: 9999` exit 0 |
 | 裸文本信封跳过 schema required | 同上命令的 `{"args":"D:/…"}` 路径 | ✅ | `/add-dir D:/project/w2/.xxx/ux9/proj` 直接添加成功，未再出现「缺少必填参数: --path」；`Host.Tests` 19 项通过（新增 2 个信封用例） |
+| `/add-dir` 空态提示 | 无参、无额外目录、工作区服务缺失 | ✅ | `/add-dir` → `当前没有额外工作目录` + `用法: /add-dir <path> [--remember]` exit 0；`Composition.Tests` 14 项通过（新增 2 个空态用例） |
 
 ## 4. 未验证路径与残余风险
 

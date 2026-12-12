@@ -44,6 +44,7 @@
 | 17 | `/model` 在无可用模型时应给引导，不能崩 | 已登录态（供应商无模型清单）输入 `/model` + Enter：界面**毫无反应**、随后进程退出（`.xxx/.../runtime/jcc_error.log`：`System.ArgumentException: 模型清单不能为空（宿主保证 — IModelCatalog.GetModelsForProvider + EnsureCurrentModelInList）` at `ModelPickerCoordinator.Begin`） | P0 崩溃 | 已修：空清单走引导反馈（见 §4） |
 | 18 | 选择器标题/快捷键不该中英混排 | `/vendor` 帧：`Select 供应商` / `Switch between 供应商s. Applies to this session and future sessions.`（英文模板拼中文名词，复数 s 破词）/ `Enter confirm · Esc exit` / 溢出 `and 3 more…` | P2 表述一致性 | 已修：标题/副标题/快捷键/溢出中文（见 §4） |
 | 19 | Usage 里声明的 `status` 不该被判未知参数 | 已登录态真机：`/assistant status` → `● 未知参数: status / 用法: /assistant [on|off|status]` 再打状态；`/voice status` 同（`未知参数: status` + `用法: /voice [on|off|status]`）—— 声明可用的值自己报错 | P2 参数校验一致性 | 已修：`ToggleAction.Status` 视为已知值（见 §4） |
+| 20 | 参数补全提示应是中文 | `/compact ` 唯一建议项写 `<optional custom summarization instructions>`、`/resume ` 写 `[conversation id or search term]`（其余命令已是中文） | P3 表述一致性 | 已修：两条 ArgumentHint 汉化（见 §4） |
 
 ### 排除项（先当缺陷，核实后不成立）
 | 现象 | 核实结论 |
@@ -52,6 +53,8 @@
 | `/tools` 后 PageUp 看不到前面内容 | pyte 无 scrollback 的采集局限（同 TASK211 结论），真实终端在滚动缓冲区。非缺陷 |
 | `/theme light` 未登录态也能切换 | 宿主本地拦截（`SubmitController` 先于登录门判定），行为符合"本地命令不依赖凭据"。非缺陷（但见 #4） |
 | `/exit` 未登录可用 | `SubmitController` 在登录门前拦 `/exit /quit`（TASK106 死锁修复）。非缺陷 |
+| `/config get` 帧里滚动区出现 `✳ JoinCode6m──────` 残渣 | 采集器局限：jcc 用 OSC 写终端标题（`\x1b]0;✳ JoinCode\x1b\\`），pyte 不解析 OSC 会把载荷当普通文本画到当前行。原始 `stream.bin` 里该串紧跟 `\x1b]0;` 可证；真实终端标题栏不占屏。非缺陷 |
+| `/mobile status` 报 `未知参数: status` | 引擎元数据只声明 `start|stop|url`（`Arguments`/`Usage` 同源），反馈与目录一致。非缺陷（若要支持 status 应先改元数据） |
 
 ## 4. 四列验收表
 
@@ -73,11 +76,17 @@
 | `CommandPickerEngine` 空清单分支（`emptyHint` 可选注入 → `PostInfo` 引导，不触发 `ModelPickerCoordinator.Begin` 宿主契约断言） | `/model`、`/vendor`（TUI 选择器装饰引擎；`Program.cs` 注入 `/model` 专用引导文案） | ✅ | 已登录态隔离 appdata 真机：`/model` + Enter → `● 没有可切换的模型 — 当前供应商没有可用模型清单 — 用 /vendor 切换供应商，或用 /model <模型ID> 直接指定`，随后 Esc 与下一条 `/vendor` 均正常（修复前进程直接退出，`jcc_error.log` 记 `ArgumentException: 模型清单不能为空`）；`ModelPickerTests` 52 passed（新增 `Engine_EmptyItems_PostsGuidanceInsteadOfCrashing`） |
 | 选择器文案汉化（`选择{名词}` / `切换本次会话使用的{名词}（后续会话沿用）` / `Enter 确认 · Esc 退出` / 溢出 `还有 N 条…`） | `/model`、`/vendor` 选择器；子代理组溢出沿用同一渲染器 | ✅ | 真机帧：`选择供应商` / `切换本次会话使用的供应商（后续会话沿用）` / `Enter 确认 · Esc 退出`（修复前 `Select 供应商`、`Switch between 供应商s.`、`Enter confirm · Esc exit`）；`NativeTui.Tests` 3460 passed（断言同步为中文形态） |
 | `AssistantCommand`/`VoiceCommand` 的 `OnDefaultAsync` 认 `ToggleAction.Status` 为已知值（仍对 `bogus` 报未知参数） | `/assistant status`、`/voice status`（`ToggleCommandBase` 派生命令） | ✅ | 已登录态真机：`/assistant status` → `● 长期助手模式：/ 状态：已停用 / 环境变量：…`（无「未知参数」行）；`/voice status` → `● 语音服务状态: Idle / 录制中: 否`；`/assistant bogus` 仍 `● 未知参数: bogus / 用法: /assistant [on|off|status]` 后附状态 |
+| `/compact`、`/resume` 的 `ArgumentHint` 汉化（`<可选：自定义摘要指令>` / `[会话ID 或标题关键词]`，特性与属性双改，元数据随生成器重扫） | 参数补全唯一建议项、`/help <命令>` 的「参数」行、MCP 目录 | ✅ | TUI 真机帧：`/compact ` → `<可选：自定义摘要指令>   压缩对话上下文以节省 Token，可选自定义摘要指令`；`/resume ` → `[会话ID 或标题关键词]   恢复之前的会话`；`Composition.Tests` 受影响命令测试 32 passed（`CompactCommandTest` 断言同步） |
 
 ## 5. 未验证路径
 
 - GUI（NativeGui.Host）斜杠命令补全/反馈未走查（本批只覆盖 TUI + 非交互管道）。
 - 权限确认对话框、`/room` 会议链、`/goal` 自主循环（会消耗模型额度）未逐项实操。
+- **已登录态取证方法**（本批新增）：把真实 `~/.jcc` 的 `auth.yml/settings.yml/global.yml` 等拷进 `.xxx/ux-tui/appdata-live`，
+  再以 `JCC_ENDPOINT=http://127.0.0.1:1` + `JCC_ALLOW_DIRECT_FALLBACK=1` + `DEEPSEEK_API_KEY=sk-probe-local-only` 启动，
+  即得"已登录 + 无网络"环境（`loggedin` 帧无 `未登录` 文案）；可安全实跑需要登录、又不打模型的命令。
+- 该环境下仍未跑：`/compact`、`/init`、`/insights deep`、`/ask`、`/goal`（都会真实调用模型）、`/login`（会弹密码框写凭据）、
+  `/reset-config`（破坏性，仅用隔离 appdata 验证过确认闸门）、`/upgrade check`（外网）。
 
 ## 6. 事故与自述（必须让用户知道）
 

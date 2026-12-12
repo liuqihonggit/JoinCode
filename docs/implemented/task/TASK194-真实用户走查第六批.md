@@ -61,4 +61,14 @@
 
 ## 4. 未验证路径与残余风险
 
-- 交互式 TUI 未实操。
+- 交互式 TUI 未实操：`/model` 选择器、`/theme` 选择器、`/feedback` 的「请输入」交互分支均走非交互回退，未在真实 TTY 验证。
+- `/worktree` 只验证了无 session 明细的仓库；带「智能体/分支/创建时间/[恢复现有]」多行明细的排版未复验。
+- `/init` 的 AI 成功路径需要可用模型，本次只验证了拒绝未知参数、`quick` 与「AI 无返回」提示。
+- `/clear` 已验证空会话连续三次；真实长对话（大量消息 + 并行后台落盘）下的取消噪声未压测。
+
+## 5. 收尾验收数据（2026-12-12）
+
+- `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → 通过 239 个项目。
+- `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` → 无差异（97 命令 / 35 CLI 参数 / 158 环境变量）。
+- 测试：Host.Tests 1552、Composition.Tests 1306、Guard.Config.Tests 1527、Guard.Hooks.Tests 659、Integration.Tests 524（跳过 1）全部通过。
+- 本批 13 个提交，逐条对应 §1 的 13 行台账。

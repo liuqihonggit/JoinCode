@@ -23,7 +23,7 @@ public sealed class UpgradeCommand : ChatCommandBase {
             if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
                 TerminalHelper.WriteLine("升级服务未初始化");
             }
-            TerminalHelper.WriteLine("请手动访问 GitHub Releases 获取最新版本");
+            TerminalHelper.WriteLine($"请手动访问发布页: {JccEndpointsResolver.ReleasesPageUrl}");
             return ChatCommandResult.Continue();
         }
 
@@ -66,7 +66,7 @@ public sealed class UpgradeCommand : ChatCommandBase {
                 }
             } else {
                 TerminalHelper.WriteLine("无法获取最新版本信息");
-                TerminalHelper.WriteLine("请手动访问 GitHub Releases 获取最新版本");
+                TerminalHelper.WriteLine($"请手动访问发布页: {JccEndpointsResolver.ReleasesPageUrl}");
             }
         } catch (Exception ex) {
             ChatCommandBase.HandleError("检查更新", ex);

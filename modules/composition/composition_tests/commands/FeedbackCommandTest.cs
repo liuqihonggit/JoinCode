@@ -15,16 +15,31 @@ public sealed class FeedbackCommandTest {
     }
 
     [Fact]
-    public async Task Execute_EmptyArgs_ShowsInputGuide() {
+    public async Task Execute_EmptyArgs_ShowsUsageInNonInteractive() {
         var (cmd, context, _) = Arrange(arguments: "");
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
         result.IsHandled.Should().BeTrue();
-        output.Should().Contain("反馈");
-        output.Should().Contain("请输入您的反馈内容:");
+        output.Should().Contain("用法: /feedback [反馈内容]", "非交互环境没有后续输入通道，不能停在「请输入」");
         output.Should().NotContain("已保存到:");
+    }
+
+    [Fact]
+    public async Task Execute_HelpFlag_ShowsUsageWithoutSavingFile() {
+        var (cmd, context, fs) = Arrange(arguments: "--help");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /feedback [反馈内容]");
+        output.Should().NotContain("反馈已提交");
+        var feedbackDir = Path.Combine(AppDataConstants.Paths.JccDirectory, "feedback");
+        if (fs.DirectoryExists(feedbackDir)) {
+            fs.GetFiles(feedbackDir, "feedback_*.md", System.IO.SearchOption.TopDirectoryOnly)
+                .Should().BeEmpty("--help 不能当正文写出反馈文件");
+        }
     }
 
     [Fact]

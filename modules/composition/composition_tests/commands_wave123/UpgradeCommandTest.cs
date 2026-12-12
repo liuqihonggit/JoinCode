@@ -36,7 +36,7 @@ public sealed class UpgradeCommandTest {
         result.ShouldContinue.Should().BeTrue();
         result.IsHandled.Should().BeTrue();
         output.Should().Contain("当前版本: ");
-        output.Should().Contain("请手动访问 GitHub Releases 获取最新版本",
+        output.Should().Contain("请手动访问发布页",
             "升级服务缺失时应降级引导用户手动获取而非抛异常");
     }
 
@@ -76,7 +76,7 @@ public sealed class UpgradeCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("无法获取最新版本信息");
-        output.Should().Contain("请手动访问 GitHub Releases 获取最新版本");
+        output.Should().Contain("请手动访问发布页");
     }
 
     [Fact]

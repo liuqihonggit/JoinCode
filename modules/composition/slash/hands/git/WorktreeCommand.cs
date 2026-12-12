@@ -89,10 +89,9 @@ public sealed class WorktreeCommand : ChatCommandBase {
                     TerminalHelper.WriteLine($"{TerminalColors.Warning}    [有未提交更改]{AnsiStyleEnumConstants.Reset}");
                 }
             }
-
-            TerminalHelper.NewLine();
         }
 
+        TerminalHelper.NewLine();
         TerminalHelper.WriteLine($"总计: {worktrees.Count} 个 worktree");
     }
 

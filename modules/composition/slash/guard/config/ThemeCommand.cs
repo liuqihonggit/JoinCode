@@ -50,6 +50,12 @@ public sealed class ThemeCommand : ChatCommandBase {
         var args = ChatCommandBase.GetSplitArgs(context);
         var theme = args.Length > 0 ? args[0].ToLowerInvariant() : "show";
 
+        // `/theme auto extra` 旧实现静默忽略多余参数：用户以为设成了 auto extra
+        if (args.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}多余参数已忽略: {string.Join(' ', args[1..])}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"用法: {Usage}");
+        }
+
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
 
         // 查找匹配的主题 — 使用 FromValue 解析

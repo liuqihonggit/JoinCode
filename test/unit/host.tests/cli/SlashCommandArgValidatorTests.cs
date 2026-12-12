@@ -113,6 +113,24 @@ public sealed class SlashCommandArgValidatorTests {
     }
 
     [Fact]
+    public void RawArgsEnvelope_SkipsRequiredCheckForPositionalCommands() {
+        // slash_call "/add-dir D:/other" 会把整串文本包成 {"args":"D:/other"}；
+        // 命令自己按位置参数解析，schema 不应再要求 --path
+        var schema = BuildSchema([("path", Prop())], required: ["path"]);
+
+        SlashCommandArgValidator.Validate("add-dir", """{"args":"some-dir"}""", schema).Should().BeNull();
+    }
+
+    [Fact]
+    public void SingleNonArgsField_StillRequiresDeclaredArguments() {
+        var schema = BuildSchema([("path", Prop())], required: ["path"]);
+
+        var error = SlashCommandArgValidator.Validate("add-dir", """{"name":"x"}""", schema);
+
+        error.Should().NotBeNull("只有裸文本信封才放行，普通字段仍要按 schema 校验");
+    }
+
+    [Fact]
     public void NullSchema_IsSkippedForLegacyCommands() {
         SlashCommandArgValidator.Validate("legacy", """{"anything":"x"}""", schema: null).Should().BeNull();
     }

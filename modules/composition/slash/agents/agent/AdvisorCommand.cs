@@ -32,6 +32,11 @@ public sealed class AdvisorCommand(IModelConfigLoader? modelConfigLoader = null)
         } else if (args.Equals("off", StringComparison.OrdinalIgnoreCase) || args.Equals("unset", StringComparison.OrdinalIgnoreCase)) {
             advisorService.ClearAdvisorModel();
             TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorModeDisabled));
+        } else if (args.Equals("on", StringComparison.OrdinalIgnoreCase) || args.Equals("enable", StringComparison.OrdinalIgnoreCase)) {
+            // /advisor on 不是模型名：旧实现会原样 SetAdvisorModel("on")，输出「顾问模型: on」看起来像已启用
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}/advisor 需要指定顾问模型 id，不能只写 {args}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("用法: /advisor <model-id>（/advisor off 关闭）");
+            return ChatCommandResult.Continue();
         } else {
             // 命令由注册表反射创建，构造函数参数不会被 DI 注入 —— 生产路径必须从服务提供者解析，
             // 否则模型清单恒为空，任何拼错的顾问模型都会被静默启用

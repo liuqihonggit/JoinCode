@@ -160,6 +160,20 @@ public sealed class InitCommandTests {
         content.Should().Be(existingContent, "已存在的 project_rules.md 不应被覆盖");
     }
 
+    [Fact]
+    public async Task Execute_WithUnknownArg_Should_Not_StartInit() {
+        // `/init --bad` 曾直接进入 AI 模式：白等一轮模型调用，还注册了项目配置
+        await using var fs = new InMemoryFileSystem();
+        var cwd = "/test/init-unknown-arg";
+        fs.SetCurrentDirectory(cwd);
+
+        var result = await new InitCommand().ExecuteAsync(BuildContext("--bad", fs)).ConfigureAwait(true);
+
+        result.ShouldContinue.Should().BeTrue();
+        fs.DirectoryExists(Path.Combine(cwd, AppDataConstants.AppDataFolder))
+            .Should().BeFalse("未知参数应直接拒绝，不能开始初始化");
+    }
+
     private static ChatCommandContext BuildContext(string arguments, IFileSystem fs) {
         return new ChatCommandContext {
             Arguments = arguments,

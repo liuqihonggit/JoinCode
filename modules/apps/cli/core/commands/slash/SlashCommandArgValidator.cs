@@ -31,6 +31,10 @@ internal static class SlashCommandArgValidator {
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return null;
 
+            // 裸文本信封 {"args":"..."}：用户按斜杠命令的原生写法传位置参数（/add-dir D:/other），
+            // 命令自己会解析这串文本；这里按 opaque 放行，否则会被 required 误判成「缺少 --path」。
+            if (IsRawArgsEnvelope(root)) return null;
+
             var provided = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
             foreach (var property in root.EnumerateObject()) provided[property.Name] = property.Value;
 
@@ -65,8 +69,18 @@ internal static class SlashCommandArgValidator {
         }
     }
 
-    private static string? CheckType(string declaredType, JsonElement value) => declaredType switch {
-        "string" => null,
+    /// <summary>是否只有一个字符串字段 <c>args</c> — slash_call 的裸文本信封。</summary>
+    private static bool IsRawArgsEnvelope(JsonElement root) {
+        var count = 0;
+        var onlyArgs = false;
+        foreach (var property in root.EnumerateObject()) {
+            count++;
+            onlyArgs = property.NameEquals("args") && property.Value.ValueKind == JsonValueKind.String;
+        }
+        return count == 1 && onlyArgs;
+    }
+
+    private static string? CheckType(string declaredType, JsonElement value) => declaredType switch {        "string" => null,
         "number" => value.ValueKind == JsonValueKind.Number
             || (value.ValueKind == JsonValueKind.String
                 && double.TryParse(value.GetString(), System.Globalization.NumberStyles.Float,

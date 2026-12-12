@@ -16,7 +16,21 @@ public sealed class FeedbackCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var feedbackText = ChatCommandBase.GetNormalizedArgs(context);
 
+        // --help/-h 不能被当成反馈正文存盘（会写出 feedback_*_*.md 垃圾文件）
+        if (feedbackText is "--help" or "-h" or "help") {
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            TerminalHelper.WriteLine("示例: /feedback 侧边栏在小终端下会折行");
+            return ChatCommandResult.Continue();
+        }
+
         if (string.IsNullOrWhiteSpace(feedbackText)) {
+            // 非交互（管道/脚本）里没有「请输入」的后续输入通道，必须直接给用法
+            if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+                TerminalHelper.WriteLine($"用法: {Usage}");
+                TerminalHelper.WriteLine("示例: /feedback 侧边栏在小终端下会折行");
+                return ChatCommandResult.Continue();
+            }
+
             var userInputState = new FeedbackState {
                 Step = FeedbackStep.UserInput,
                 Description = "",

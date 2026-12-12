@@ -62,6 +62,27 @@ public sealed class AddDirCommandTest {
     }
 
     [Fact]
+    public async Task Execute_EmptyArgs_NoExtraDirectories_ShowsUsageInsteadOfSilence() {
+        var (cmd, _, _, _, context, _) = Arrange(arguments: "");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.IsHandled.Should().BeTrue();
+        output.Should().Contain("当前没有额外工作目录");
+        output.Should().Contain("/add-dir <path>");
+    }
+
+    [Fact]
+    public async Task Execute_EmptyArgs_WithoutWorkspaceService_ShowsUsage() {
+        var (cmd, _, _, _, context, _) = Arrange(arguments: "", withWorkspace: false);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("工作区服务不可用");
+        output.Should().Contain("/add-dir <path>");
+    }
+
+    [Fact]
     public async Task Execute_FilePath_ShowsNotDirectoryWithoutAdding() {
         var (cmd, workspace, _, _, context, fs) = Arrange(arguments: "");
         var filePath = Path.Combine(fs.GetCurrentDirectory(), "probe-file.md");

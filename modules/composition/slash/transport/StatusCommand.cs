@@ -44,7 +44,9 @@ public sealed class StatusCommand : ChatCommandBase {
         var executionSettings = services.ExecutionSettingsProvider;
         var effortLevel = executionSettings?.EffortLevel.ToValue() ?? "";
 
-        var hasMcpTools = services.ToolRegistry is not null;
+        var mcpToolCount = services.ToolRegistry is null
+            ? -1
+            : (await services.ToolRegistry.GetAllToolsAsync(context.CancellationToken).ConfigureAwait(false)).Count;
 
         // 获取消息历史
         string messageInfo;
@@ -104,7 +106,12 @@ public sealed class StatusCommand : ChatCommandBase {
         }
 
         var apiStatus = string.IsNullOrEmpty(apiKey) ? $"{TerminalColors.Warning}未配置{AnsiStyleEnumConstants.Reset}" : $"{TerminalColors.Success}已配置{AnsiStyleEnumConstants.Reset}";
-        var mcpStatus = hasMcpTools ? $"{TerminalColors.Muted}已注册{AnsiStyleEnumConstants.Reset}" : $"{TerminalColors.Muted}未连接{AnsiStyleEnumConstants.Reset}";
+        // 注册表存在 ≠ 有工具：只说「已注册」会和 /tools 的「没有注册的工具」互相打脸
+        var mcpStatus = mcpToolCount switch {
+            < 0 => $"{TerminalColors.Muted}未注册{AnsiStyleEnumConstants.Reset}",
+            0 => $"{TerminalColors.Muted}0 个{AnsiStyleEnumConstants.Reset}",
+            _ => $"{TerminalColors.Muted}{mcpToolCount} 个{AnsiStyleEnumConstants.Reset}"
+        };
 
         var panel = new TabPanel(
             ["概览", "Token 用量"],

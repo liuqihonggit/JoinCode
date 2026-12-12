@@ -107,7 +107,11 @@ public sealed class AddDirCommand : ChatCommandBase {
 
     private static void ShowCurrentDirectories(ChatCommandContext context) {
         var workspaceService = context.GetCommandServices().WorkspaceService;
-        if (workspaceService is null) return;
+        if (workspaceService is null) {
+            // 服务缺失（如非 TUI 宿主）时也必须给用户可执行的信息，而不是一行空白
+            TerminalHelper.WriteLine("工作区服务不可用。用法: /add-dir <path> [--remember]");
+            return;
+        }
 
         var dirs = workspaceService.GetAdditionalDirectories();
         if (dirs.Any()) {
@@ -116,6 +120,10 @@ public sealed class AddDirCommand : ChatCommandBase {
             foreach (var dir in dirs) {
                 TerminalHelper.WriteLine($"  {dir}");
             }
+            return;
         }
+
+        TerminalHelper.WriteLine("当前没有额外工作目录");
+        TerminalHelper.WriteLine("用法: /add-dir <path> [--remember]");
     }
 }

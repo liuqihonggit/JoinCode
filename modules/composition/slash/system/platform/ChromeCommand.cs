@@ -21,7 +21,7 @@ public sealed class ChromeCommand : ChatCommandBase {
         if (chromeService is null)
             return ChatCommandResult.Continue();
 
-        var arg = context.Arguments?.Trim().ToLowerInvariant();
+        var arg = GetNormalizedArgs(context).Trim().ToLowerInvariant();
 
         switch (arg) {
             case PlatformActionEnumConstants.Connect:
@@ -47,7 +47,7 @@ public sealed class ChromeCommand : ChatCommandBase {
             HandleStatus(chromeService);
             break;
             default:
-            TerminalHelper.WriteLine($"未知参数: {context.Arguments}");
+            TerminalHelper.WriteLine($"未知参数: {arg}");
             TerminalHelper.WriteLine("用法: /chrome [connect|disconnect|install|toggle|status]");
             break;
         }

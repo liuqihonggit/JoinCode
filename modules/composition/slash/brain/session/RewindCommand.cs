@@ -38,7 +38,7 @@ public sealed class RewindCommand : ChatCommandBase {
             result = await context.GetCommandServices().ChatService.RewindToMessageIndexAsync(index, context.CancellationToken).ConfigureAwait(false);
             PrintResult($"消息索引 {index}", result);
         } else {
-            TerminalHelper.WriteLine($"未知参数: {context.Arguments}");
+            TerminalHelper.WriteLine($"未知参数: {arg}");
             TerminalHelper.WriteLine("用法: /rewind [last|<n>|all]");
             TerminalHelper.WriteLine("  last — 撤回最后一轮对话（默认）");
             TerminalHelper.WriteLine("  <n>  — 撤回到第 n 条消息");

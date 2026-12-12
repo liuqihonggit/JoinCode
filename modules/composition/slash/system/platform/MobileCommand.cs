@@ -20,7 +20,7 @@ public sealed class MobileCommand : ChatCommandBase {
         if (mobileService is null)
             return ChatCommandResult.Continue();
 
-        var arg = context.Arguments?.Trim().ToLowerInvariant();
+        var arg = GetNormalizedArgs(context).Trim().ToLowerInvariant();
 
         switch (arg) {
             case PlatformActionEnumConstants.Start:
@@ -40,7 +40,7 @@ public sealed class MobileCommand : ChatCommandBase {
             HandleStatus(mobileService);
             break;
             default:
-            TerminalHelper.WriteLine($"未知参数: {context.Arguments}");
+            TerminalHelper.WriteLine($"未知参数: {arg}");
             TerminalHelper.WriteLine("用法: /mobile [start|stop|url]");
             break;
         }

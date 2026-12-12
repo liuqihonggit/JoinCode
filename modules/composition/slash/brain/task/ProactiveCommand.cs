@@ -100,7 +100,7 @@ public sealed class ProactiveCommand : ToggleCommandBase {
             TerminalHelper.WriteLine("主动模式已恢复");
             break;
             default:
-            TerminalHelper.WriteLine($"未知参数: {context.Arguments}");
+            TerminalHelper.WriteLine($"未知参数: {args}");
             TerminalHelper.WriteLine("用法: /proactive [on|off|pause|resume|status]");
             break;
         }

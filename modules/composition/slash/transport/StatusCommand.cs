@@ -32,10 +32,14 @@ public sealed class StatusCommand : ChatCommandBase {
             currentModel = fastModeService.FastModelId;
         }
 
-        var provider = services.WorkflowConfig?.Provider?.Vendor
-            ?? Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue())
-            ?? VendorKind.OpenAi.ToValue();
+        // 空串不是「已配置的供应商」：配置里 Vendor 为空时继续走环境变量与默认值，
+        // 否则 /status 会显示「供应商: -」而运行时其实跑在 openai 上
+        var provider = FirstNonBlank(
+            services.WorkflowConfig?.Provider?.Vendor,
+            Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue()),
+            VendorKind.OpenAi.ToValue());
         var providerName = ResolveModelCatalog(context).GetProviderDisplayName(provider);
+        if (string.IsNullOrWhiteSpace(providerName)) providerName = provider;
 
         // 多态：凭据真相由 CredentialStatus 判定（与 /doctor 共用 — Hub 托管时本地没有 Key 也不算「未配置」）
         var providerDefinition = ResolveProviderDefinition(context, provider);
@@ -130,6 +134,15 @@ public sealed class StatusCommand : ChatCommandBase {
     }
 
     private static string OrDash(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
+
+    /// <summary>按顺序取第一个非空白值 — 空串配置项不能挡住环境变量与默认值。</summary>
+    private static string FirstNonBlank(params string?[] values) {
+        foreach (var value in values) {
+            if (!string.IsNullOrWhiteSpace(value)) return value.Trim();
+        }
+
+        return string.Empty;
+    }
 
     private static string RenderOverview(RenderOverviewContext ctx) {
         var sb = new StringBuilder();

@@ -69,6 +69,19 @@ public sealed class StatusCommandTest {
     }
 
     [Fact]
+    public async Task Execute_EmptyVendor_ShouldFallbackToOpenAi() {
+        // 真机（空配置）：配置里 Vendor 是空串，/status 显示「供应商: -」，
+        // 但运行时实际回落到 openai；空串必须继续走默认值而不是当成供应商名。
+        var (cmd, context) = Arrange(
+            workflowConfig: new WorkflowConfig { Provider = new ProviderConfig { Vendor = "" } });
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("供应商:     OpenAI");
+        output.Should().NotContain("供应商:     -");
+    }
+
+    [Fact]
     public async Task Execute_WithoutUsageTracker_ShowsTrackerUnavailable() {
         var (cmd, context) = Arrange(usageTracker: null);
 

@@ -137,3 +137,55 @@ public sealed class CommitCommandTests {
             "60s 窗口内二次调用应执行 git");
     }
 }
+
+/// <summary>
+/// /worktree 命令参数防御 — 拼错的 --force 不能被当成「非强制」静默执行，未知 token 必须报错。
+/// </summary>
+[Collection("command-output")]
+public sealed class WorktreeCommandTest {
+    private static (WorktreeCommand Command, ChatCommandContext Context, Mock<IAgentWorktreeService> Worktree) Arrange(string arguments) {
+        var worktree = new Mock<IAgentWorktreeService>();
+        var services = new CommandServices {
+            ChatService = Mock.Of<IChatService>(),
+            CodeService = Mock.Of<ICodeService>(),
+            PlanService = Mock.Of<IPlanService>(),
+            FileSystem = TestFileSystem.Current,
+            ServiceProvider = new ServiceCollection().BuildServiceProvider(),
+            WorktreeService = worktree.Object,
+        };
+        return (new WorktreeCommand(), CommandTestHarness.CreateContext(services, arguments: arguments), worktree);
+    }
+
+    [Fact]
+    public async Task Execute_RemoveWithUnknownExtra_DoesNotRemove() {
+        var (cmd, context, worktree) = Arrange("remove agent-1 --forc");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: --forc");
+        worktree.Verify(w => w.RemoveAgentWorktreeAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
+            Times.Never, "拼错的 --force 不能被当成非强制移除直接执行");
+    }
+
+    [Fact]
+    public async Task Execute_CreateWithFlagLikeId_ShowsUnknownOption() {
+        var (cmd, context, worktree) = Arrange("create --force");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知选项: --force");
+        worktree.Verify(w => w.CreateAgentWorktreeAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<WorktreeOptions?>(), It.IsAny<CancellationToken>()),
+            Times.Never, "伪选项不能被当成 Agent ID 去创建 worktree");
+    }
+
+    [Fact]
+    public async Task Execute_StatusWithExtra_ShowsUnknownArguments() {
+        var (cmd, context, _) = Arrange("status agent-1 extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("/worktree status");
+    }
+}

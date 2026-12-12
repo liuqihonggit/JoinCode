@@ -27,9 +27,11 @@ public sealed class WorktreeCommand : ChatCommandBase {
         switch (subCommand) {
             case CrudActionEnumConstants.List:
             case CrudActionEnumConstants.Ls:
+            if (RejectExtraArguments(args, 1, "用法: /worktree list")) break;
             await ListWorktreesAsync(context, worktreeService, args).ConfigureAwait(false);
             break;
             case "cleanup" or "clean":
+            if (RejectExtraArguments(args, 1, "用法: /worktree cleanup")) break;
             await CleanupWorktreesAsync(context, worktreeService, args).ConfigureAwait(false);
             break;
             case CrudActionEnumConstants.Delete:
@@ -98,6 +100,15 @@ public sealed class WorktreeCommand : ChatCommandBase {
     private static string NormalizeSeparators(string path) =>
         Path.TrimEndingDirectorySeparator(path.Replace('\\', '/'));
 
+    /// <summary>多余参数直接报错 — 静默忽略会让用户以为只读操作带了生效的过滤条件。</summary>
+    private static bool RejectExtraArguments(string[] args, int consumed, string usage) {
+        if (args.Length <= consumed) return false;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[consumed..])}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine(usage);
+        return true;
+    }
+
     private async Task CleanupWorktreesAsync(ChatCommandContext context, IAgentWorktreeService worktreeService, string[] args) {
         TerminalHelper.WriteLine("=== 清理过期 Worktree ===\n");
 
@@ -158,6 +169,22 @@ public sealed class WorktreeCommand : ChatCommandBase {
         }
 
         var agentId = args[1];
+        if (agentId.StartsWith('-')) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {agentId}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("用法: /worktree remove <agent-id> [--force]");
+            return;
+        }
+
+        // 只认 --force/-f；其余多余 token 报错，避免 /worktree remove id --forc 静默按非强制执行
+        var unknown = args.Skip(2)
+            .Where(a => a is not (JccCliArgEnumConstants.Force or JccCliArgEnumConstants.ForceAlias__f))
+            .ToArray();
+        if (unknown.Length > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', unknown)}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("用法: /worktree remove <agent-id> [--force]");
+            return;
+        }
+
         var force = args.Contains(JccCliArgEnumConstants.Force) || args.Contains(JccCliArgEnumConstants.ForceAlias__f);
 
         TerminalHelper.WriteLine("=== 移除 Worktree ===");
@@ -223,6 +250,12 @@ public sealed class WorktreeCommand : ChatCommandBase {
         }
 
         var agentId = args[1];
+        if (agentId.StartsWith('-')) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {agentId}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("用法: /worktree create <agent-id>");
+            return;
+        }
+        if (RejectExtraArguments(args, 2, "用法: /worktree create <agent-id>")) return;
 
         TerminalHelper.WriteLine("=== 创建 Worktree ===");
         TerminalHelper.WriteLine($"智能体: {agentId}\n");
@@ -252,6 +285,12 @@ public sealed class WorktreeCommand : ChatCommandBase {
 
     private async Task ShowWorktreeStatusAsync(ChatCommandContext context, IAgentWorktreeService worktreeService, string[] args) {
         var agentId = args.Length > 1 ? args[1] : null;
+        if (agentId is not null && agentId.StartsWith('-')) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {agentId}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("用法: /worktree status [agent-id]");
+            return;
+        }
+        if (RejectExtraArguments(args, 2, "用法: /worktree status [agent-id]")) return;
 
         TerminalHelper.WriteLine("=== Worktree 状态 ===\n");
 

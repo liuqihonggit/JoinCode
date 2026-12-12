@@ -28,6 +28,14 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
         var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
         var isQuick = args is "quick" or "q" || IsQuickModeFromJson(args);
 
+        // 只有 quick/q（或 JSON mode=quick）与空参是合法入口；`/init --bad` 这类拼错参数
+        // 不能直接开跑 AI（会白等一轮模型调用，还注册了项目配置）
+        if (!string.IsNullOrEmpty(args) && !isQuick) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"用法: {Usage}");
+            return ChatCommandResult.Continue();
+        }
+
         if (isQuick) {
             await QuickInitAsync(context).ConfigureAwait(false);
         } else {
@@ -80,6 +88,9 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
                 // 模型答复 ≠ 文件已写入：旧实现无论有没有落盘都报成功，用户以为规则生效了
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}模型没有写入 {RulesDisplayPath}，请重试或手动创建该文件{AnsiStyleEnumConstants.Reset}");
             }
+        } else {
+            // 未配置模型/网络不可用时 SendMessage 返回 null，旧实现什么都不说
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}AI 未返回内容（模型或网络不可用），项目规则未生成；可先用 /init quick 生成骨架{AnsiStyleEnumConstants.Reset}");
         }
 
         await RegisterProjectConfigAsync(context, cwd).ConfigureAwait(false);

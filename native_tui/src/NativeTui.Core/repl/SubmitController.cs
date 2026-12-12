@@ -113,15 +113,10 @@ internal sealed class SubmitController(ReplShell host) {
         {
             host.AddMessage(new UserMessageItem(text));
             host.AddAttachmentItems(attachments);
-            // TASK211 — 不点名 auth.yml：Hub 模式下凭据也可能来自供应商环境变量（真机 auth.yml 五个供应商全空、
-            // 只有 DEEPSEEK_API_KEY 有值），把用户引到某个文件比只说「运行 /login」更容易走错。
-            // 未登录原因优先用 footer 的真实原因（Hub 下发的「环境变量 Key 被拒」等），避免登录门说「未登录」而状态栏说清原因。
-            var loginError = host._collab.View.Footer.LoginError;
-            if (string.IsNullOrWhiteSpace(loginError)) {
-                loginError = "未登录 · 运行 /login 配置凭据后重试";
-            }
-
-            host.AddMessage(new ToolResultItem(loginError));
+            // 拦截反馈只说明「没发出去」，具体原因留在 footer（避免同一条长原因在首屏、状态栏、提交结果三处重复）。
+            host.AddMessage(new ToolResultItem(string.IsNullOrWhiteSpace(host._collab.View.Footer.LoginError)
+                ? "消息未发送：未登录 · 运行 /login 配置凭据后重试"
+                : "消息未发送：未登录，请先处理下方状态栏提示"));
             return;
         }
 

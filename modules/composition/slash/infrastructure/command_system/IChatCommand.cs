@@ -116,6 +116,17 @@ public abstract class ChatCommandBase : IChatCommand {
     }
 
     /// <summary>
+    /// 剥离整串外层成对引号 — 用户按 shell 习惯给带空格路径/命令加引号时，引号不应进入实际取值
+    /// （<c>/add-dir "C:\my dir"</c> 的引号只是手输分隔符）。
+    /// </summary>
+    internal static string Unquote(string value) {
+        if (value.Length >= 2 && ((value[0] == '\'' && value[^1] == '\'') || (value[0] == '"' && value[^1] == '"'))) {
+            return value[1..^1];
+        }
+        return value;
+    }
+
+    /// <summary>
     /// 子命令词边界匹配 — 整串取参时按前缀分派会误命中：<c>/tag address</c> 命中 <c>add</c> 后
     /// 把 <c>ress</c> 当标签名、<c>/workflows runner</c> 命中 <c>run</c> 后把 <c>ner</c> 当工作流名，
     /// 结果是「静默操作了另一个名字」。这里要求子命令后必须是串尾或空白。

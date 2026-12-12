@@ -338,6 +338,21 @@ public sealed class PermissionsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Workspace_Add_QuotedPathWithSpaces_RecognizesDirectory() {
+        var workspace = new Mock<IWorkspaceService>();
+        workspace.Setup(w => w.AddDirectory(It.IsAny<string>())).Returns(true);
+        var dir = Path.Combine(Path.GetTempPath(), "perm ws space");
+        var (cmd, context, fs) = Arrange($"workspace add \"{dir}\"", workspace: workspace);
+        fs.CreateDirectory(dir);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        workspace.Verify(w => w.AddDirectory(Path.GetFullPath(dir)), Times.Once,
+            "外层引号不能进入路径，否则已存在目录会报不存在");
+        output.Should().NotContain("目录不存在");
+    }
+
+    [Fact]
     public async Task Execute_Workspace_Add_TellsUserScopeIsSessionOnly() {
         var workspace = new Mock<IWorkspaceService>();
         workspace.Setup(w => w.AddDirectory(It.IsAny<string>())).Returns(true);

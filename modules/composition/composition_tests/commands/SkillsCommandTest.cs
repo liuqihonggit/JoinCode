@@ -45,8 +45,9 @@ public sealed class SkillsCommandTest {
         result.ShouldContinue.Should().BeTrue();
         result.IsHandled.Should().BeTrue();
         output.Should().Contain("当前无自定义技能");
-        output.Should().Contain("项目级: .trae/commands/<skill-name>.md");
+        output.Should().Contain("项目级: .jcc/commands/<skill-name>.md");
         output.Should().Contain("用户级: ~/.jcc/commands/<skill-name>.md");
+        output.Should().Contain("兼容: .claude/commands、.codex/commands、.trae/commands 同样会被加载");
     }
 
     [Fact]

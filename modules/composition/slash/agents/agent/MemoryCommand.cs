@@ -209,21 +209,37 @@ public sealed class MemoryCommand : ChatCommandBase {
         var files = new List<(string Label, string Path, string Description, bool Exists)>();
 
         var userRulesPath = Path.Combine(homeDir, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName);
-        files.Add(("用户记忆", userRulesPath, $"~/{AppDataConstants.AppDataFolder}/{AppDataConstants.RulesFolderName}/{AppDataConstants.ProjectRulesFileName}", fs.FileExists(userRulesPath)));
+        files.Add(("用户记忆", userRulesPath, DisplayPath(userRulesPath), fs.FileExists(userRulesPath)));
 
         var projectRulesPath = Path.Combine(cwd, AppDataConstants.AppDataFolder, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName);
-        files.Add(("项目记忆", projectRulesPath, $"./{AppDataConstants.AppDataFolder}/{AppDataConstants.RulesFolderName}/{AppDataConstants.ProjectRulesFileName}", fs.FileExists(projectRulesPath)));
+        files.Add(("项目记忆", projectRulesPath, DisplayPath(projectRulesPath), fs.FileExists(projectRulesPath)));
 
         var agentsPath = Path.Combine(cwd, "AGENTS.md");
-        files.Add(("项目 AGENTS 规则", agentsPath, "./AGENTS.md", fs.FileExists(agentsPath)));
+        files.Add(("项目 AGENTS 规则", agentsPath, DisplayPath(agentsPath), fs.FileExists(agentsPath)));
 
         var claudePath = Path.Combine(cwd, ClaudeCompatConstants.ProjectRulesFileName);
-        files.Add(("项目 CLAUDE 规则", claudePath, $"./{ClaudeCompatConstants.ProjectRulesFileName}", fs.FileExists(claudePath)));
+        files.Add(("项目 CLAUDE 规则", claudePath, DisplayPath(claudePath), fs.FileExists(claudePath)));
 
-        var autoMemDir = Path.Combine(homeDir, AppDataConstants.AppDataFolder, "memories");
-        files.Add(("自动记忆目录", autoMemDir, $"~/{AppDataConstants.AppDataFolder}/memories/", fs.DirectoryExists(autoMemDir)));
+        // 自动记忆目录的唯一真相是 MemoryPaths：<用户目录>/<appData>/memories。
+        // 旧写法在 JccDirectory 后面又拼了一次 AppDataFolder，实际指向 ~/.jcc/.jcc/memories。
+        var autoMemDir = Path.Combine(AppDataConstants.Paths.JccDirectory, "memories");
+        files.Add(("自动记忆目录", autoMemDir, DisplayPath(autoMemDir) + "/", fs.DirectoryExists(autoMemDir)));
 
         return files;
+    }
+
+    /// <summary>把绝对路径显示成人能读的形式：用户目录下用 <c>~</c>，项目内用 <c>./</c>，其余原样（斜杠统一）。</summary>
+    private static string DisplayPath(string path) {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var cwd = Environment.CurrentDirectory;
+
+        if (path.StartsWith(home + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) {
+            return "~/" + path[(home.Length + 1)..].Replace('\\', '/');
+        }
+        if (path.StartsWith(cwd + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) {
+            return "./" + path[(cwd.Length + 1)..].Replace('\\', '/');
+        }
+        return path.Replace('\\', '/');
     }
 
     private static async Task EnsureFileExistsAsync(string path, IFileSystem fs) {

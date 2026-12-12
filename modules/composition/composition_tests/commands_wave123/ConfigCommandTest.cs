@@ -225,13 +225,15 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
-    public async Task Execute_UnknownAction_FallsBackToList() {
+    public async Task Execute_UnknownAction_ShowsUsageInsteadOfList() {
         var (cmd, config, context) = Arrange(arguments: "bogus");
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        config.Verify(c => c.GetAllAsync(It.IsAny<CancellationToken>()), Times.Once, "未知 action 应回退 list 分支");
-        output.Should().Contain("当前没有配置项");
+        // 拼错的子命令不能静默回退成列表：/config sett 会看起来执行成功，实际什么都没改
+        config.Verify(c => c.GetAllAsync(It.IsAny<CancellationToken>()), Times.Never);
+        output.Should().Contain("未知操作: bogus");
+        output.Should().Contain("用法: /config");
     }
 
     [Fact]

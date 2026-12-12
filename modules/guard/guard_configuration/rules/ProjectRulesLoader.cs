@@ -33,9 +33,14 @@ public sealed partial class ProjectRulesLoader : ServiceEntity {
         Path.Combine(".codex", "AGENTS.md")
      };
 
-    private static readonly string[] UserRulesDirectoryPaths = new[] {
-        Path.Combine(".codex", "rules")
-     };
+    /// <summary>
+    /// 用户级规则目录（绝对路径）— 除 .codex 兼容目录外，必须包含 ~/.jcc/rules：
+    /// /memory 明确把它当作「用户记忆」入口，不加载的话用户写进去的规则永远不生效
+    /// </summary>
+    private static string[] GetUserRulesDirectoryPaths() => [
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex", "rules"),
+        Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.RulesFolderName)
+    ];
 
     /// <summary>
     /// 构造项目规则加载器
@@ -117,10 +122,9 @@ public sealed partial class ProjectRulesLoader : ServiceEntity {
             }
         }
 
-        // 并行扫描用户规则目录
+        // 并行扫描用户规则目录（绝对路径）
         var userDirTasks = new List<Task<List<(string Path, string Content)>>>();
-        foreach (var rulesDir in UserRulesDirectoryPaths) {
-            var fullDirPath = Path.Combine(appDataRoot, rulesDir);
+        foreach (var fullDirPath in GetUserRulesDirectoryPaths()) {
             if (_fs.DirectoryExists(fullDirPath)) {
                 userDirTasks.Add(LoadRulesFromDirectoryRecursiveAsync(fullDirPath, fullDirPath, cancellationToken));
             }
@@ -244,8 +248,7 @@ public sealed partial class ProjectRulesLoader : ServiceEntity {
             }
         }
 
-        foreach (var rulesDir in UserRulesDirectoryPaths) {
-            var fullDirPath = Path.Combine(appDataRoot, rulesDir);
+        foreach (var fullDirPath in GetUserRulesDirectoryPaths()) {
             if (_fs.DirectoryExists(fullDirPath) && _fs.GetFiles(fullDirPath, "*.md", SearchOption.AllDirectories).Length > 0) {
                 return true;
             }
@@ -296,8 +299,7 @@ public sealed partial class ProjectRulesLoader : ServiceEntity {
             }
         }
 
-        foreach (var rulesDir in UserRulesDirectoryPaths) {
-            var fullDirPath = Path.Combine(appDataRoot, rulesDir);
+        foreach (var fullDirPath in GetUserRulesDirectoryPaths()) {
             if (_fs.DirectoryExists(fullDirPath)) {
                 var mdFiles = _fs.GetFiles(fullDirPath, "*.md", SearchOption.AllDirectories);
                 if (mdFiles.Length > 0) {

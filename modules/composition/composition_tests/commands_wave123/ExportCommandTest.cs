@@ -2,7 +2,7 @@ namespace Composition.Tests.Commands;
 
 /// <summary>
 /// /export 命令单元测试 — 覆盖 --clipboard(服务可用复制内容/服务缺失降级)/指定文件名导出(.txt 后缀强制/
-/// 内容渲染用户与助手角色)/无参非交互自动保存(智能文件名 sanitize)/空历史占位文案
+/// 内容渲染用户与助手角色)/无参非交互自动保存(智能文件名 sanitize)/空历史不落盘
 /// <para>ChatService/ClipboardService 经本地构造 CommandServices 注入;文件写入经 InMemoryFileSystem 验证(0磁盘IO)</para>
 /// </summary>
 [Collection("command-output")]
@@ -56,7 +56,7 @@ public sealed class ExportCommandTest {
 
     [Fact]
     public async Task Execute_ClipboardFlagWithoutService_ShowsUnavailable() {
-        var (cmd, _, _, context) = Arrange(arguments: "--clipboard", clipboard: null);
+        var (cmd, _, _, context) = Arrange(arguments: "--clipboard", chatService: CreateHistoryChat(), clipboard: null);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
@@ -165,14 +165,14 @@ public sealed class ExportCommandTest {
     }
 
     [Fact]
-    public async Task Execute_EmptyHistory_WritesPlaceholderContent() {
+    public async Task Execute_EmptyHistory_DoesNotWriteFile() {
         var (cmd, _, fs, context) = Arrange(arguments: "export-empty.txt", chatService: new Mock<IChatService>());
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        output.Should().Contain("已导出到: ");
-        var content = await fs.ReadAllTextAsync(Path.GetFullPath("export-empty.txt"));
-        content.Should().Contain("(暂无对话记录)", "空历史导出应包含占位文案");
+        output.Should().Contain("暂无可导出的对话内容", "空历史应明确告知没有内容可导出");
+        output.Should().NotContain("已导出到: ", "空历史不应产出文件");
+        fs.FileExists(Path.GetFullPath("export-empty.txt")).Should().BeFalse("空历史不应在工作目录留下垃圾文件");
     }
 
     [Fact]

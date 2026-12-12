@@ -49,6 +49,12 @@ public interface IHookConfigurationManager {
     /// 清除缓存
     /// </summary>
     Task InvalidateCacheAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 最近一次加载失败的配置文件说明（每条一行，含路径与原因）。
+    /// <para>终端界面直接展示给用户：配置写错时不能静默变成「当前无 Hook」。</para>
+    /// </summary>
+    IReadOnlyList<string> GetLoadDiagnostics();
 }
 
 /// <summary>
@@ -160,6 +166,17 @@ public sealed partial record HookConfigurationManager : IHookConfigurationManage
         }
 
         return group;
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> GetLoadDiagnostics() {
+        var diagnostics = new List<string>();
+        foreach (var provider in _providers.Values.OfType<JsonFileHookConfigurationProvider>()) {
+            if (provider.LastLoadError is { Length: > 0 } error) {
+                diagnostics.Add(error);
+            }
+        }
+        return diagnostics;
     }
 
     /// <inheritdoc />
@@ -329,6 +346,11 @@ public partial class JsonFileHookConfigurationProvider : IHookConfigurationProvi
     private readonly ILogger? _logger;
 
     /// <summary>
+    /// 最近一次加载失败的一行说明（成功或文件不存在时为 null）— 由 <c>/hooks</c> 直接展示给用户。
+    /// </summary>
+    public string? LastLoadError { get; private set; }
+
+    /// <summary>
     /// 构造函数 — 注入文件路径、配置来源、文件系统与可选的日志记录器
     /// </summary>
     /// <param name="filePath">钩子配置 JSON 文件路径</param>
@@ -349,6 +371,7 @@ public partial class JsonFileHookConfigurationProvider : IHookConfigurationProvi
     /// <inheritdoc />
     public async Task<List<SourcedHookConfig>> LoadHooksAsync(CancellationToken cancellationToken = default) {
         var hooks = new List<SourcedHookConfig>();
+        LastLoadError = null;
 
         if (!_fs.FileExists(_filePath)) {
             return hooks;
@@ -394,7 +417,13 @@ public partial class JsonFileHookConfigurationProvider : IHookConfigurationProvi
                     declaredCount);
             }
         } catch (Exception ex) {
-            _logger?.LogError(ex, "Failed to load hooks from {FilePath}", _filePath);
+            // 用户命令的终端里不该出现 .NET 栈帧：一行说清哪个文件、为什么跳过，细节留给 debug 日志。
+            var reason = FirstLine(ex.Message);
+            LastLoadError = reason.Contains(_filePath, StringComparison.OrdinalIgnoreCase)
+                ? reason
+                : $"{_filePath}: {reason}";
+            _logger?.LogWarning("Hook 配置读取失败，已跳过: {FilePath} — {Reason}", _filePath, ex.Message);
+            _logger?.LogDebug(ex, "Hook 配置读取失败明细: {FilePath}", _filePath);
         }
 
         return hooks;
@@ -514,10 +543,14 @@ public partial class JsonFileHookConfigurationProvider : IHookConfigurationProvi
 
     /// <summary>
     /// 原子编辑钩子配置文件 — per-file AsyncLock 串行执行 read→transform→write，消除并发竞态
+    /// <para>
+    /// 用户设置是 YAML（ADR 0176）：写入只替换顶层 <c>hooks</c> 段，其余键原样保留；
+    /// 旧实现整份文件按 <see cref="HookSettingsFile"/> 反序列化再序列化，会把主题/模型等所有设置抹掉。
+    /// </para>
     /// </summary>
     private async Task EditHooksFileAsync(Action<HookSettingsFile> transform, CancellationToken cancellationToken) {
         try {
-            await _fs.EditFileAsync<bool>(_filePath, async (bytes, ct) => {
+            await _fs.EditFileAsync<bool>(_filePath, async (bytes, _) => {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
                 var json = ConfigTextFormat.ToJson(_filePath, content);
                 var root = JsonNode.Parse(json) as JsonObject ?? new JsonObject();
@@ -531,7 +564,9 @@ public partial class JsonFileHookConfigurationProvider : IHookConfigurationProvi
                 // 只替换 hooks 子树，保留 settings.yml 其余顶层配置（vendor/current/statusline 等）
                 var merged = new HookSettingsFile { Hooks = settings.Hooks };
                 var hooksJson = RelaxedJsonSerializer.Serialize(merged, HooksJsonContext.Default);
-                root["hooks"] = JsonNode.Parse(hooksJson)?["hooks"]?.DeepClone();
+                var hooksNode = JsonNode.Parse(hooksJson)?["hooks"]?.DeepClone();
+                RestoreOfficialDiscriminator(hooksNode);
+                root["hooks"] = hooksNode;
 
                 var output = ConfigTextFormat.FromJson(_filePath, root.ToJsonString());
                 var newBytes = FileEncodingDetector.EncodeString(output, encoding);
@@ -541,9 +576,41 @@ public partial class JsonFileHookConfigurationProvider : IHookConfigurationProvi
             var settings = new HookSettingsFile { Hooks = new Dictionary<string, List<HookMatcher>>() };
             transform(settings);
             var json = RelaxedJsonSerializer.Serialize(settings, HooksJsonContext.Default);
-            var output = ConfigTextFormat.FromJson(_filePath, json);
+            var root = JsonNode.Parse(json) as JsonObject ?? new JsonObject();
+            RestoreOfficialDiscriminator(root["hooks"]);
+            var output = ConfigTextFormat.FromJson(_filePath, root.ToJsonString());
             await _fs.WriteAllTextAsync(_filePath, output, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// 写回时把内部判别名 <c>$hook_type</c> 还原成官方写法 <c>type</c>——
+    /// 用户改的是自己的设置文件，不该看到框架内部字段。
+    /// </summary>
+    private static void RestoreOfficialDiscriminator(JsonNode? hooksNode) {
+        if (hooksNode is not JsonObject events) return;
+
+        foreach (var eventEntry in events) {
+            if (eventEntry.Value is not JsonArray matchers) continue;
+            foreach (var matcher in matchers) {
+                if (matcher is not JsonObject matcherObject || matcherObject["hooks"] is not JsonArray hookList) continue;
+                foreach (var hook in hookList) {
+                    if (hook is not JsonObject hookObject) continue;
+                    if (!hookObject.TryGetPropertyValue(DiscriminatorProperty, out var discriminator)) continue;
+
+                    hookObject.Remove(DiscriminatorProperty);
+                    if (!hookObject.ContainsKey("type")) {
+                        hookObject["type"] = discriminator?.DeepClone();
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>错误信息可能多行（YAML 语法错会带上下文），诊断行只保留第一行。</summary>
+    private static string FirstLine(string message) {
+        var index = message.IndexOfAny(['\r', '\n']);
+        return index < 0 ? message : message[..index].TrimEnd();
     }
 }
 

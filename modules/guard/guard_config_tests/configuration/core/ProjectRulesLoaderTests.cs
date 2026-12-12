@@ -109,6 +109,30 @@ public sealed class ProjectRulesLoaderTests {
     }
 
     [Fact]
+    public async Task LoadRulesAsync_UserJccRulesDir_Should_Load() {
+        // /memory 把 ~/.jcc/rules 宣传成「用户记忆」入口，加载器必须真的读它
+        var userRulesDir = Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.RulesFolderName);
+        var userRulesFile = Path.Combine(userRulesDir, "user_rules.md");
+        _fs.Setup(x => x.GetCurrentDirectory()).Returns(BaseDir);
+        _fs.Setup(x => x.DirectoryExists(userRulesDir)).Returns(true);
+        _fs.Setup(x => x.DirectoryExists(It.Is<string>(p => p != userRulesDir))).Returns(false);
+        _fs.Setup(x => x.GetFiles(userRulesDir, "*.md", It.IsAny<SearchOption>())).Returns([userRulesFile]);
+        _fs.Setup(x => x.GetFiles(It.Is<string>(p => p != userRulesDir), It.IsAny<string>(), It.IsAny<SearchOption>()))
+            .Returns(Array.Empty<string>());
+        _fs.Setup(x => x.GetDirectories(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<SearchOption>()))
+            .Returns(Array.Empty<string>());
+        _fs.Setup(x => x.FileExists(userRulesFile)).Returns(true);
+        _fs.Setup(x => x.ReadAllTextAsync(userRulesFile, It.IsAny<CancellationToken>())).ReturnsAsync("user level rules");
+        _fs.Setup(x => x.GetFullPath(It.IsAny<string>())).Returns<string>(p => Path.GetFullPath(p));
+        _fs.Setup(x => x.GetParentPath(It.IsAny<string>())).Returns((string?)null);
+        await using var loader = new ProjectRulesLoader(_fs.Object);
+
+        var result = await loader.LoadRulesAsync(BaseDir).ConfigureAwait(true);
+
+        Assert.Equal("user level rules", result);
+    }
+
+    [Fact]
     public async Task HasRulesFile_WhenFileExists_Should_Return_True() {
         SetupFile("AGENTS.md", "content");
         await using var loader = CreateLoader();

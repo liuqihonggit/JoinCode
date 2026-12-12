@@ -16,8 +16,17 @@ public sealed class ExportCommand : ChatCommandBase {
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
-        var content = BuildExportContent(history);
+        var dialogue = FilterDialogue(history);
         var args = ChatCommandBase.GetNormalizedArgs(context);
+
+        // 没有对话时不要产出文件：旧实现会往当前工作目录落一个只含「(暂无对话记录)」的 txt，
+        // 用户既没拿到内容，仓库里还多出一个垃圾文件
+        if (dialogue.Count == 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}暂无可导出的对话内容{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        var content = BuildExportContent(dialogue);
 
         // 对齐 TS: --clipboard 参数 → 复制到剪贴板
         if (args.Equals("--clipboard", StringComparison.OrdinalIgnoreCase)) {
@@ -103,21 +112,20 @@ public sealed class ExportCommand : ChatCommandBase {
         }
     }
 
-    private static string BuildExportContent(IReadOnlyList<ApiMessageRecord> history) {
+    /// <summary>只保留用户与助手的对话 —— 系统提示词/工具载荷属于内部上下文，不能随分享或导出外泄。</summary>
+    private static List<ApiMessageRecord> FilterDialogue(IReadOnlyList<ApiMessageRecord>? history) {
+        if (history is null)
+            return [];
+        return history.Where(m =>
+            m.Role.Equals(MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase)
+            || m.Role.Equals(MessageRoleEnumConstants.Assistant, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private static string BuildExportContent(IReadOnlyList<ApiMessageRecord> dialogue) {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("# 对话导出");
         sb.AppendLine($"导出时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine();
-
-        // 只导出用户与助手的对话 —— 系统提示词/工具载荷属于内部上下文，不能随分享或导出外泄
-        var dialogue = history?.Where(m =>
-            m.Role.Equals(MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase)
-            || m.Role.Equals(MessageRoleEnumConstants.Assistant, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        if (dialogue is null || dialogue.Count == 0) {
-            sb.AppendLine("(暂无对话记录)");
-            return sb.ToString();
-        }
 
         foreach (var message in dialogue) {
             var role = message.Role.Equals(MessageRoleEnumConstants.User, StringComparison.OrdinalIgnoreCase) ? "👤 用户" : "🤖 助手";

@@ -38,6 +38,17 @@ public sealed class ThemeCommandTest {
             "dark 主题应写入 theme 配置键");
     }
 
+    [Fact]
+    public async Task Execute_ExtraArguments_WarnsAndKeepsFirstTheme() {
+        var (cmd, config, context) = Arrange(arguments: "auto extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("多余参数已忽略: extra", "多写的参数不能静默吞掉");
+        output.Should().Contain("主题已设置为：自动（匹配终端）");
+        config.Verify(c => c.SetAsync(ConfigKeys.Theme, "auto", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Theory]
     [InlineData("auto", "自动（匹配终端）")]
     [InlineData("light", "浅色模式")]

@@ -21,6 +21,7 @@
 | 10 | `/init --bad` 该拒绝；`/init`（AI 模式）失败该说原因 | `--bad` 被忽略直接开跑 AI，白等模型调用并注册项目配置；模型无返回时一行不说，只留「项目配置已注册」像成功 | P2 | 已修：未知参数直接拒绝并给用法；AI 无返回时说明原因并指向 `/init quick` |
 | 11 | `/status` 与 `/tools` 该说同一件事 | `/status` 写 `MCP工具: 已注册`，`/tools` 同时说「没有注册的工具」；只判注册表非 null，0 个工具也报已注册 | P2 | 已修：`/status` 输出真实工具数量（0 个 / N 个 / 未注册） |
 | 12 | `/advisor on` 该被当成开关而不是模型名 | 原样执行 `SetAdvisorModel("on")`，输出「顾问模型: on」+「顾问将审查主模型的工作」，用户以为已启用，实际下次请求才会失败 | P2 | 已修：`on`/`enable` 明确拒绝并给 `/advisor <model-id>` 用法 |
+| 13 | `/theme auto extra` 多写的参数该被告知 | 静默忽略多余参数，输出「主题已设置为：自动」，用户以为 `auto extra` 生效 | P3 | 已修：提示「多余参数已忽略」+ 用法，仍按首个参数设置 |
 
 ## 2. 修复落点映射
 
@@ -38,6 +39,7 @@
 | 10 | `InitCommand.ExecuteAsync` / `AiDrivenInitAsync` | 未知参数拒绝并给用法；模型无返回时输出原因与 `/init quick` 退路 |
 | 11 | `StatusCommand.ExecuteAsync` | 统计 `ToolRegistry.GetAllToolsAsync` 真实数量，替代 `is not null` 的「已注册」 |
 | 12 | `AdvisorCommand.ExecuteAsync` | `on`/`enable` 不再当模型 id 写入，改报用法 |
+| 13 | `ThemeCommand.ExecuteAsync` | 参数多于 1 个时提示已忽略的多余参数并给用法 |
 
 ## 3. 四列验收表
 
@@ -55,6 +57,7 @@
 | `/init` 参数与失败提示 | `/init --bad`、`/init quick` | ✅ | `--bad` → `未知参数: --bad` + `用法: /init [quick]`，不再开跑 AI；`/init quick` → 正常生成骨架与规则文件；`Host.Tests` 10 项通过（新增 1 个未知参数用例） |
 | `/status` 工具数一致 | `/status` 与 `/tools` | ✅ | `/status` → `MCP工具:    0 个`，与 `/tools` 的「没有注册的工具」一致；`Composition.Tests` 11 项通过（新增/改写 2 个用例） |
 | `/advisor` 开关词 | `/advisor on`、`/advisor`、`/advisor off` | ✅ | `on` → 拒绝 + `用法: /advisor <model-id>（/advisor off 关闭）`；空参仍显示未启用；`off` → `顾问模式：已禁用`；`Composition.Tests` 13 项通过（新增 2 个开关词用例） |
+| `/theme` 多余参数 | `/theme auto extra`、`/theme dark` | ✅ | `auto extra` → `多余参数已忽略: extra` + 用法 + `主题已设置为：自动（匹配终端）`；`/theme dark` 行为不变；`Composition.Tests` 15 项通过（新增 1 个用例） |
 
 ## 4. 未验证路径与残余风险
 

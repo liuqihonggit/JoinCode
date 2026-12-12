@@ -109,22 +109,21 @@ public sealed class MemoryCommand : ChatCommandBase {
     private static async Task EditMemoryFileAsync(string[] args, ChatCommandContext context) {
         var files = GetMemoryFilePaths(context.GetCommandServices().FileSystem);
 
-        // 有明确参数时直接打开
-        if (args.Length >= 2 && int.TryParse(args[1], out var index) && index >= 1 && index <= files.Count) {
+        // 有明确参数时只接受编号：把任意路径当记忆文件打开会静默创建/编辑错文件
+        if (args.Length >= 2) {
+            if (args.Length > 2) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /memory edit <编号>{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
+            if (!int.TryParse(args[1], out var index) || index < 1 || index > files.Count) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效编号: {args[1]}。可用范围 1-{files.Count}（先运行 /memory 查看列表）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
             var file = files[index - 1];
             await EnsureFileExistsAsync(file.Path, context.GetCommandServices().FileSystem).ConfigureAwait(false);
             await OpenInEditorAsync(file.Path, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
-            return;
-        }
-
-        // 有路径参数时直接打开
-        if (args.Length >= 2 && !int.TryParse(args[1], out _)) {
-            var cwd = Environment.CurrentDirectory;
-            var path = args[1];
-            if (!Path.IsPathRooted(path))
-                path = Path.Combine(cwd, path);
-            await EnsureFileExistsAsync(path, context.GetCommandServices().FileSystem).ConfigureAwait(false);
-            await OpenInEditorAsync(path, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
             return;
         }
 
@@ -149,10 +148,8 @@ public sealed class MemoryCommand : ChatCommandBase {
             return;
         }
 
-        // 非交互模式回退：打开第一个
-        var userPath = files[0].Path;
-        await EnsureFileExistsAsync(userPath, context.GetCommandServices().FileSystem).ConfigureAwait(false);
-        await OpenInEditorAsync(userPath, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
+        // 非交互模式：没有编号就不猜用户想编辑哪个文件，先展示编号列表
+        await ListMemoryFilesAsync(context).ConfigureAwait(false);
     }
 
     private static async Task OpenMemoryDirectoryAsync(IFileSystem fs, IProcessService? processService) {

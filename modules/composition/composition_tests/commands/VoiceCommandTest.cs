@@ -126,6 +126,20 @@ public sealed class VoiceCommandTest {
     }
 
     [Fact]
+    public async Task Execute_UnrecognizedArg_WarnsAndShowsStatus() {
+        var (cmd, voice, context) = Arrange(arguments: "bogus");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        voice.Verify(v => v.StartRecordingAsync(It.IsAny<CancellationToken>()), Times.Never, "拼错参数不应开始录音");
+        voice.Verify(v => v.StopRecordingAsync(It.IsAny<CancellationToken>()), Times.Never);
+        output.Should().Contain("未知参数: bogus", "拼错的参数不能被静默吞掉");
+        output.Should().Contain("用法: /voice [on|off|status]");
+        output.Should().Contain("语音服务状态:", "提示后仍回显状态");
+    }
+
+    [Fact]
     public async Task Execute_StopThrows_ShowsErrorWithoutCrash() {
         var (cmd, voice, context) = Arrange(arguments: "off", stopError: new InvalidOperationException("mic busy"));
 

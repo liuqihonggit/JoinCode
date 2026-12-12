@@ -93,7 +93,9 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
             default:
             var parsed = ParseGoalArgs(args);
-            if (parsed.IsCron) {
+            if (parsed.Error is { } parseError) {
+                WriteParseError(parseError);
+            } else if (parsed.IsCron) {
                 await ExecuteCronGoalAsync(goalEngine, context, parsed).ConfigureAwait(false);
             } else {
                 await StartGoalSpecCollectionAsync(
@@ -155,7 +157,9 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
             default:
             var parsed = ParseGoalArgs(args);
-            if (parsed.IsCron) {
+            if (parsed.Error is { } registryParseError) {
+                WriteParseError(registryParseError);
+            } else if (parsed.IsCron) {
                 var goalEngine = context.GetCommandServices().GoalEngine;
                 if (goalEngine is not null)
                     await ExecuteCronGoalAsync(goalEngine, context, parsed).ConfigureAwait(false);
@@ -318,6 +322,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
     private static GoalParseResult ParsePositionIndependentOptions(string args) {
         var constraints = new List<string>();
         int? tokenBudget = null;
+        string? error = null;
         var objectiveParts = new List<string>();
         var remaining = args;
 
@@ -328,13 +333,18 @@ public sealed partial class GoalCommand : ChatCommandBase {
             }
 
             if (TryExtractOptionValue(remaining, "--constraint", out var constraint, out var afterOption)) {
-                if (!string.IsNullOrWhiteSpace(constraint)) {
+                if (string.IsNullOrWhiteSpace(constraint)) {
+                    error ??= "--constraint 需要一个值（如 --constraint '不许改公共 API'）";
+                } else {
                     constraints.Add(constraint);
                 }
                 remaining = afterOption;
             } else if (TryExtractOptionValue(remaining, "--budget", out var budget, out afterOption)) {
-                if (int.TryParse(budget, out var parsed)) {
+                // 显式给了预算却解析失败不能静默变成「无限制」—— 用户以为有成本上限
+                if (int.TryParse(budget, out var parsed) && parsed > 0) {
                     tokenBudget = parsed;
+                } else {
+                    error ??= $"无效的 --budget 值: {(budget.Length == 0 ? "(空)" : budget)}（需要正整数 token 数）";
                 }
                 remaining = afterOption;
             } else {
@@ -343,7 +353,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
             }
         }
 
-        return new GoalParseResult(string.Join(' ', objectiveParts).Trim(), constraints, tokenBudget, null, false);
+        return new GoalParseResult(string.Join(' ', objectiveParts).Trim(), constraints, tokenBudget, null, false, error);
     }
 
     /// <summary>
@@ -463,6 +473,12 @@ public sealed partial class GoalCommand : ChatCommandBase {
         return text.Length <= maxLength ? text : string.Concat(text.AsSpan(0, maxLength), "…");
     }
 
+    /// <summary>选项解析失败时的统一回执 — 引擎与注册表路径共用，避免带着错误配置静默启动。</summary>
+    private static void WriteParseError(string message) {
+        TerminalHelper.WriteLine($"{TerminalColors.Error}{message}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine("用法: /goal [初始提示] [--constraint '约束'] [--budget <token数>]");
+    }
+
     /// <summary>暂停/恢复无目标时的诚实回执 — 引擎与注册表路径共用。</summary>
     private static void WriteNoGoalToControl(string action) {
         TerminalHelper.WriteLine(
@@ -484,4 +500,5 @@ internal sealed record GoalParseResult(
     List<string> Constraints,
     int? TokenBudget,
     string? CronExpression,
-    bool IsCron);
+    bool IsCron,
+    string? Error = null);

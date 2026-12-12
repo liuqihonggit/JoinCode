@@ -440,12 +440,36 @@ public sealed class GoalCommandTest {
         parsed.IsCron.Should().BeFalse();
     }
 
-    [Fact]
-    public void ParseGoalArgs_InvalidBudget_Ignored() {
-        var parsed = GoalCommand.ParseGoalArgs("--budget abc 目标");
+    [Theory]
+    [InlineData("--budget abc 目标", "abc")]
+    [InlineData("--budget 0 目标", "0")]
+    [InlineData("--budget -5 目标", "-5")]
+    public void ParseGoalArgs_InvalidBudget_ReportsError(string args, string badValue) {
+        var parsed = GoalCommand.ParseGoalArgs(args);
 
-        parsed.TokenBudget.Should().BeNull("非数字预算应被忽略而非崩溃");
-        parsed.Objective.Should().Be("目标");
+        parsed.TokenBudget.Should().BeNull("非法预算不能当作有效上限");
+        parsed.Error.Should().Contain($"无效的 --budget 值: {badValue}", "显式预算解析失败必须报错，不能静默变成无限制");
+    }
+
+    [Fact]
+    public void ParseGoalArgs_ConstraintWithoutValue_ReportsError() {
+        var parsed = GoalCommand.ParseGoalArgs("目标 --constraint");
+
+        parsed.Error.Should().Contain("--constraint 需要一个值");
+    }
+
+    [Fact]
+    public async Task Execute_InvalidBudget_DoesNotStartGoal() {
+        var engine = CreateEngine();
+        var (cmd, context) = Arrange(arguments: "--budget abc 优化性能", engine: engine);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("无效的 --budget 值: abc");
+        output.Should().Contain("用法: /goal");
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "预算解析失败时不能带着「无限制」启动目标");
     }
 
     /// <summary>生产 bug 修复(TASK065 第五波): 目标在前的文档形态 — 选项剥离应位置无关,

@@ -56,8 +56,7 @@ public sealed class StatsCommand : ChatCommandBase {
                     ActiveDays = 1,
                 };
                 TerminalHelper.WriteLine(new StatsRenderer().Render(fallbackData));
-                TerminalHelper.WriteLine($"{TerminalColors.Muted}  (使用量追踪服务不可用，显示默认数据){AnsiStyleEnumConstants.Reset}");
-                return ChatCommandResult.Continue();
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}  (使用量追踪服务不可用，显示默认数据){AnsiStyleEnumConstants.Reset}");                return ChatCommandResult.Continue();
             }
 
             var stats = scope switch {
@@ -321,7 +320,7 @@ public sealed class StatsCommand : ChatCommandBase {
             TotalInputTokens = stats.PromptTokens,
             TotalOutputTokens = stats.CompletionTokens,
             TotalCostUsd = stats.TotalCostUsd,
-            ActiveDays = 1,
+            ActiveDays = stats.RequestCount > 0 ? 1 : 0,
             LongestSessionMinutes = (int)(_clock.GetUtcNow() - context.SessionStartedAt).TotalMinutes
         };
 
@@ -338,7 +337,7 @@ public sealed class StatsCommand : ChatCommandBase {
             TotalInputTokens = (int)Math.Min(stats.TotalInputTokens, int.MaxValue),
             TotalOutputTokens = (int)Math.Min(stats.TotalOutputTokens, int.MaxValue),
             TotalCostUsd = stats.TotalCostUsd,
-            ActiveDays = 1,
+            ActiveDays = stats.TotalRequests > 0 ? 1 : 0,
             LongestSessionMinutes = (int)(_clock.GetUtcNow() - context.SessionStartedAt).TotalMinutes
         };
 

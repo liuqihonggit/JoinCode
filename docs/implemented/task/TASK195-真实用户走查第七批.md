@@ -16,6 +16,7 @@
 | 5 | `/assistant bogus` 静默显示状态 | 参数拼错也不提示，用户以为切换成功 | P3 | 已修：未知参数提示 + 用法，随后仍回显状态 |
 | 6 | `/rewind`、`/mobile`、`/chrome` 的未知参数提示回显 `{"args":"…"}` | 用户输入 `list`，提示里出现 JSON 参数包，像内部错误 | P2 | 已修：统一走归一化参数，提示用户原始输入 |
 | 7 | `/workflows list` 顺序每次启动不同 | 与 `/plugins` 同源（字典枚举），对照两次输出无法确认工作流是否变化 | P3 | 已修：按名称排序，与 `/plugins` 一致 |
+| 8 | `/stats` 无记录时「会话数 0」却「活跃天数 1」 | 两个数字互相矛盾，用户会怀疑统计坏了 | P2 | 已修：无请求时活跃天数按 0 计 |
 
 ## 2. 修复落点映射
 
@@ -28,6 +29,7 @@
 | 5 | `AssistantCommand.OnDefaultAsync` | 非空未知参数先提示再走状态分支 |
 | 6 | `RewindCommand` / `MobileCommand` / `ChromeCommand` / `ProactiveCommand` | 提示改用归一化后的参数，不再回显原始 JSON |
 | 7 | `WorkflowsCommand.ListWorkflows` | 列表按名称排序 |
+| 8 | `StatsCommand.MapToStatsData`（两个重载） | 零请求时 `ActiveDays=0`，与 `TotalSessions` 一致 |
 
 ## 3. 四列验收表
 
@@ -40,6 +42,7 @@
 | `/assistant` 未知参数 | `/assistant bogus` | ✅ | 输出 `未知参数: bogus` + `用法: /assistant [on|off|status]` + 当前状态；`AssistantCommandTest` 10 项通过 |
 | 未知参数不泄漏 JSON | `/rewind list`、`/mobile bogus`、`/chrome bogus`、`/proactive bogus` | ✅ | 四条均为 `未知参数: <原始输入>`；修复前三条显示 `{"args":"…"}` |
 | `/workflows` 排序稳定 | `/workflows list` 连续运行 | ✅ | `AgentRoles → CSharpLanguage → Dream → LlmProviders → McpInit → Telemetry`；`WorkflowsCommandTest` 15 项通过（新增 1 个用例） |
+| `/stats` 数字自洽 | `/stats`（隔离目录、无任何会话记录） | ✅ | 修复前 `会话数: 0` + `活跃天数: 1`；修复后 `活跃天数: 0` |
 
 ## 4. 未验证路径与残余风险
 

@@ -1,0 +1,32 @@
+# TASK195 真实用户走查第七批（CLI 参数与信息面板）
+
+- 状态：进行中（2026-12-12）
+- 起点基线：`4144393dd`（#990 合入后的 main，分支 `w2` 与其同步）。
+- 规矩继承 [TASK194](./TASK194-真实用户走查第六批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、P1→P3 排序、不删文件、不自动 pull、不并行提交。
+- 本批边界：CLI 入口参数错误路径（`slash_call --args-file` 等）与信息面板（`/context`、`/plugins`、`/stats`、`/agents`）的排版/文案；不重复 #986–#990 已修项。
+
+## 1. 问题台账
+
+| # | 真实输入 / 预期 | 修复前实际 | 级别 | 处置 |
+|---|-----------------|------------|------|------|
+| 1 | `jcc slash_call /model --args-file .xxx/nope.json` 该说「文件不存在」 | 抛 .NET 原文 `Could not find file '…'` 并套「✖ 致命错误」+ 日志路径，像程序崩溃 | P2 | 已修：先判存在性，输出 `参数文件不存在: <path>` exit 1 |
+| 2 | `jcc slash_call /model --args-file`（缺值）该报错 | 静默忽略尾随选项，直接按空参执行命令（本次输出模型列表） | P2 | 已修：`--args-file 缺少参数值` + 用法，exit 1 |
+
+## 2. 修复落点映射
+
+| # | 落点（文件 / 组件） | 说明 |
+|---|---------------------|------|
+| 1 | `SlashCommandExecutors.ResolveArgsJsonAsync` | 读取前 `File.Exists` 判定，IO/权限异常转一句可读错误 |
+| 2 | 同上 | `HasFlag` + 空值判定尾随 `--args-file`，直接报用法 |
+
+## 3. 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机验收记录） |
+|----------|--------|--------|------------------------|
+| `--args-file` 文件缺失可读错误 | `jcc slash_call /model --args-file …` | ✅ | `参数文件不存在: .xxx/nope.json` exit 1（修复前 `✖ 致命错误 / Could not find file …`） |
+| `--args-file` 缺值报用法 | 同上，选项在末尾 | ✅ | `--args-file 缺少参数值` + `用法: jcc slash_call <cmd> --args-file <path>` exit 1（修复前照常执行 `/model`） |
+
+## 4. 未验证路径与残余风险
+
+- 文件存在但内容非法 JSON 的提示仍由后续授权层统一报（未单独验证）。
+- `--args-stdin` 空输入未验证。

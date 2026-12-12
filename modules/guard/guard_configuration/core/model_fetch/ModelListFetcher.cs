@@ -68,11 +68,20 @@ public sealed class ModelListFetcher : IModelListFetcher {
         }
 
         // 汇总成一条：多个预设共用同一失效凭据（如 deepseek / deepseek-anthropic）时，
-        // 每个供应商各刷一条 Warning 会淹没启动信息；细节仍在 debug 级别保留
+        // 每个供应商各刷一条 Warning 会淹没启动信息；细节仍在 debug 级别保留。
+        // 纯 401/403 是「Key 无效」而不是网络故障：真正的聊天请求会给出可操作错误，命令启动阶段不刷 Warning。
         if (failures.Count > 0) {
-            _logger?.LogWarning(
-                "[ModelListFetcher] {Count} 个供应商模型列表拉取失败（{Failures}），本次跳过更新",
-                failures.Count, string.Join("、", failures));
+            var onlyCredentialFailures = failures.All(f =>
+                f.Contains("(401 ", StringComparison.Ordinal) || f.Contains("(403 ", StringComparison.Ordinal));
+            if (onlyCredentialFailures) {
+                _logger?.LogInformation(
+                    "[ModelListFetcher] {Count} 个供应商模型列表因凭据不可用跳过（{Failures}）",
+                    failures.Count, string.Join("、", failures));
+            } else {
+                _logger?.LogWarning(
+                    "[ModelListFetcher] {Count} 个供应商模型列表拉取失败（{Failures}），本次跳过更新",
+                    failures.Count, string.Join("、", failures));
+            }
         }
 
         return dict;

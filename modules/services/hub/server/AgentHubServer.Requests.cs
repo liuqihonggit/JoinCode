@@ -75,6 +75,11 @@ public sealed partial class AgentHubServer {
             return;
         }
 
+        // TASK211 — 冷启动抢跑：Start() 里模型目录是异步拉的，Hub 刚起来时用户第一个请求会撞上
+        // 「有凭据但没拉到模型」，被诊断成网络/凭据问题（真机：每次重启 Hub 后第一条消息必报 400）。
+        // 真相是内部时序还没走完 —— 等它（有上限），而不是把内部时序说成用户的网络故障。
+        await AwaitFirstModelFetchAsync().ConfigureAwait(false);
+
         var providerName = ResolveProvider(requestBody);
         if (string.IsNullOrEmpty(providerName) || !_catalog.TryGet(providerName, out var entry)) {
             var known = string.Join(", ", _catalog.GetProviderNames());
@@ -98,8 +103,13 @@ public sealed partial class AgentHubServer {
         if (string.IsNullOrEmpty(apiKey)) {
             context.Response.StatusCode = 401;
             // 客户端原样转发这句，所以可执行指引要写在这里：jcc 里 /login 写的就是 Hub 读的同一份 auth.yml。
+            // TASK211 — 只报「去 /login 这个供应商」是死胡同：真机上 5 个供应商里只有 deepseek 有凭据，
+            // 而默认供应商恰好是没凭据的 openai —— 用户被指去配一个他不需要的 key，手边可用的却没提。
+            var configured = ConfiguredProviderNames();
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
-                Error = $"Provider '{providerName}' API Key 未配置 —— 在 jcc 里运行 /login {providerName}（凭据写入 {AppDataConstants.Paths.AuthFilePath}，Hub 即时生效）",
+                Error = configured.Length > 0
+                    ? $"Provider '{providerName}' API Key 未配置 —— 可直接切到已配置的供应商：/model（{string.Join(", ", configured)}），或在 jcc 里运行 /login {providerName}（凭据写入 {AppDataConstants.Paths.AuthFilePath}，Hub 即时生效）"
+                    : $"Provider '{providerName}' API Key 未配置 —— 在 jcc 里运行 /login {providerName}（凭据写入 {AppDataConstants.Paths.AuthFilePath}，Hub 即时生效）",
             }).ConfigureAwait(false);
             return;
         }
@@ -237,6 +247,26 @@ public sealed partial class AgentHubServer {
         }
     }
 
+    /// <summary>冷启动等首次模型拉取的预算 — 超出后照常返回「没拉到模型」，不把请求挂死。</summary>
+    private static readonly TimeSpan FirstModelFetchBudget = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// 等待首次模型拉取（仅当它还在进行中）— 已有模型或拉取已结束则立即返回。
+    /// <para>只在「目录空 + 拉取未完成」时等待：拉取已结束仍为空，说明确实拉不到（网络/凭据问题），
+    /// 那时让请求走错误分支给出准确文案，比继续挂着更有用。</para>
+    /// </summary>
+    private async Task AwaitFirstModelFetchAsync() {
+        if (HasAnyModel()) {
+            return;
+        }
+
+        if (_modelFetchTask is not { IsCompleted: false } running) {
+            return;
+        }
+
+        await Task.WhenAny(running, Task.Delay(FirstModelFetchBudget)).ConfigureAwait(false);
+    }
+
     /// <summary>目录里是否有任意供应商已配置凭据（环境变量或 auth.yml）——用于区分「没登录」与「没选模型」。</summary>
     private bool HasAnyConfiguredApiKey() {
         var currentCatalog = _catalog;
@@ -245,6 +275,13 @@ public sealed partial class AgentHubServer {
                 return true;
         }
         return false;
+    }
+
+    /// <summary>有凭据的供应商名 — 401 时给出「切到哪个就能用」的出路，而不是只让用户去配一个用不上的供应商。</summary>
+    private string[] ConfiguredProviderNames() {
+        var currentCatalog = _catalog;
+        return [.. currentCatalog.GetProviderNames()
+            .Where(name => !string.IsNullOrEmpty(ResolveApiKeyForEntry(currentCatalog[name])))];
     }
 
     /// <summary>目录里是否有任意供应商拉到了模型 —— 有凭据但零模型时指引 /model 同样是死胡同。</summary>

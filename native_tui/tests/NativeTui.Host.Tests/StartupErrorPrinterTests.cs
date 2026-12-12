@@ -60,6 +60,18 @@ public sealed class StartupErrorPrinterTests
         Assert.Contains("current.profile", text);
     }
 
+    /// <summary>除了文件路径，给 TUI 内可直接执行的恢复命令。</summary>
+    [Fact]
+    public void Format_ContainsInAppRecoveryCommands()
+    {
+        var ex = new ConfigurationException("Provider 'openai' 配置无效: 缺少 API Key");
+
+        var text = StartupErrorPrinter.Format(ex, FakeProbe());
+
+        Assert.Contains("/login openai", text);
+        Assert.Contains("/vendor", text);
+    }
+
     /// <summary>key 有效时 — 不误导用户补 key（auth 有值场景提示指向检查）。</summary>
     [Fact]
     public void Format_WithValidAuthKey_PointsToPointer()

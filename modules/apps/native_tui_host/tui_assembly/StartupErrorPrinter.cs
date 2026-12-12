@@ -66,6 +66,7 @@ internal static class StartupErrorPrinter
 
         builder.AppendLine("│   C. 切换到已有 key 的供应商: 编辑 settings.yml 的 current.profile");
         builder.AppendLine("│      （指向 auth.yml 中已有非空键的供应商，或用 /vendor 切换后重启）");
+        builder.AppendLine($"│   D. 也可在 jcc 内直接输入 /login {probe.AuthVendor} 补 key；或用 /vendor 切换供应商（无需手动改文件）");
         builder.Append("╰─");
         return builder.ToString();
     }

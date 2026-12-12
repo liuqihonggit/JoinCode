@@ -150,6 +150,16 @@ internal sealed class SubmitController(ReplShell host) {
 
     public void SubmitToEngine(string expanded, IReadOnlyList<ImageAttachment> attachments)
     {
+        // TASK211 — 前台身份的陈旧自愈：/model /vendor 由 CommandPickerEngine 本地消费，只返回 queryId
+        // 而不产生 TurnStarted/TurnCompleted，于是 ForegroundQueryId 永不释放（它只在终态事件里清空）。
+        // 真机：切完供应商再提问，界面打出「新查询已提交到后台（…）— 前台仍在跟踪 …」，而回答/报错
+        // 全被 BufferIfBackgroundQuery 缓冲进后台 —— 用户眼里就是「发了消息毫无反应」，ctrl+b 也切不回来
+        //（转后台要求 IsBusy，本地命令从未置忙）。引擎已空闲 = 无在途回合 = 这个身份必然陈旧。
+        if (!host.IsBusy)
+        {
+            host._background.ForegroundQueryId = null;
+        }
+
         var queryId = attachments.Count == 0
             ? host._engine.Submit(expanded)
             : host._engine.Submit(ReplShell.StripImagePlaceholders(expanded, attachments),

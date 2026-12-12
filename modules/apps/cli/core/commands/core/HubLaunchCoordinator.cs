@@ -389,7 +389,8 @@ internal static class HubLaunchCoordinator {
             for (var i = 0; i < 150; i++) {
                 await Task.Delay(i < 40 ? 25 : 100).ConfigureAwait(false);
                 if (await IsHubServerRunningAsync(hubEndpoint).ConfigureAwait(false)) {
-                    Console.Error.WriteLine($"[HUB] AgentHubServer 已启动 — {hubEndpoint}");
+                    // 内部生命周期日志不写 stderr：TUI 的 stderr 会落进首屏，用户看到「AgentHubServer 已启动」这种内部行。
+                    Diag.WriteLine($"[HUB] AgentHubServer 已启动 — {hubEndpoint}");
                     return;
                 }
             }

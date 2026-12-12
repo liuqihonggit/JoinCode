@@ -350,10 +350,12 @@ public sealed class EngineApplicationBuilder {
         // 从服务端 /v1/models 获取可用模型列表：CLI 显式 --model 优先于 settings 里的历史模型，
         // 且显式指定必须命中 —— 静默回退会让请求发往用户没选的模型
         var explicitModel = !string.IsNullOrWhiteSpace(options.Model);
+        var preferredProvider = string.IsNullOrWhiteSpace(options.Vendor) ? hubConfig?.CurrentProfile : null;
         var configuredModel = explicitModel
             ? options.Model
-            : settings is not null && settings.TryGetActiveProfile(out var activeProfile) ? activeProfile.Model : null;
-        var preferredProvider = string.IsNullOrWhiteSpace(options.Vendor) ? hubConfig?.CurrentProfile : null;
+            : settings is not null && settings.TryGetActiveProfile(out var activeProfile) && !string.IsNullOrWhiteSpace(activeProfile.Model)
+                ? activeProfile.Model
+                : GetHubCurrentModel(hubConfig, preferredProvider);
         var swModels = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.FetchModels(HTTP)");
         try {
             config = await FetchHubModelsAsync(config, configuredModel, modelConfigLoader, options.Vendor, explicitModel, preferredProvider).ConfigureAwait(false);
@@ -457,6 +459,14 @@ public sealed class EngineApplicationBuilder {
             Diag.WriteLine($"[HUB] 配置的模型 {configuredModel} 不在可用列表中，使用第一个可用模型: {candidates[0].Name}");
         }
         return candidates[0];
+    }
+
+    /// <summary>Hub 当前 profile 的已选模型 — 本地 settings 的模型为空时以 Hub 为准，避免 banner 与 Hub 的当前模型不一致。</summary>
+    private static string? GetHubCurrentModel(HubConfigDefaultResponse? configDefault, string? providerName) {
+        if (configDefault is null || string.IsNullOrWhiteSpace(providerName)) return null;
+        return configDefault.Vendor.TryGetValue(providerName, out var vendor) && !string.IsNullOrWhiteSpace(vendor.Model)
+            ? vendor.Model
+            : null;
     }
 
     /// <summary>

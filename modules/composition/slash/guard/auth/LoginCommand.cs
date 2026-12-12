@@ -104,7 +104,7 @@ public sealed class LoginCommand : ChatCommandBase {
     private static void WarnWhenEnvironmentVariableOverridesLogin(IProviderDefinition definition) {
         if (string.IsNullOrWhiteSpace(definition.ResolveApiKeyFromEnv())) return;
         TerminalHelper.WriteLine(
-            $"{TerminalColors.Warning}注意：环境变量 {definition.ApiKeyEnvironmentVariable} 优先于登录凭据；若它已失效，请更新该环境变量后重启 jcc{AnsiStyleEnumConstants.Reset}");
+            $"{TerminalColors.Warning}注意：环境变量 {definition.ApiKeyEnvironmentVariable} 优先于登录凭据；若它已失效，请更新该环境变量后重启 jcchub（jcc 只在 Hub 未运行时自动拉起新 Hub）{AnsiStyleEnumConstants.Reset}");
     }
 
     /// <summary>

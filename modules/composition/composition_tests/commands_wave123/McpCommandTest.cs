@@ -212,6 +212,18 @@ public sealed class McpCommandTest {
     }
 
     [Fact]
+    public async Task Execute_RemoveWithInvalidScope_RejectsInsteadOfLookingInBogusPartition() {
+        var (cmd, store, context) = Arrange(arguments: "remove srv -s bogus");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("不支持的作用域: bogus");
+        output.Should().NotContain("在 bogus 配置中未找到");
+        store.Verify(s => s.RemoveServerAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法作用域不应去读配置");
+    }
+
+    [Fact]
     public async Task Execute_RemoveMissingServer_ShowsNotFound() {
         var (cmd, store, context) = Arrange(arguments: "remove ghost");
         store.Setup(s => s.RemoveServerAsync("ghost", "project", It.IsAny<CancellationToken>())).ReturnsAsync(false);

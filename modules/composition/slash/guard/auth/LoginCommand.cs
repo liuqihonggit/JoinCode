@@ -133,14 +133,26 @@ public sealed class LoginCommand : ChatCommandBase {
 
     private async Task<bool> LoginWithApiKeyAsync(ChatCommandContext context, IProviderDefinition definition) {
         var fs = context.GetCommandServices().FileSystem;
+        var hasInputChannel = context.ReadPassword is not null;
         var apiKey = context.ReadPassword?.Invoke($"请输入 {definition.DisplayName} API Key:");
+
+        // 无输入通道（脚本/管道）：给凭据文件位置与格式，避免停在「不能为空」无从下手。
+        // 判定只看回调是否存在 —— TUI 恒置 ForceNonInteractive=true（命令侧禁止自读 stdin），
+        // 用 IsNonInteractive 判断会在交互式 TUI 里谎报「非交互模式」（真机：ESC 取消后照此打印）。
+        if (!hasInputChannel) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}API Key 不能为空{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}当前宿主没有密钥输入通道：可直接编辑 {AppDataConstants.Paths.AuthFilePath}（格式: {definition.ProviderName}: <api-key>），或在交互式终端运行 jcc 后执行 /login{AnsiStyleEnumConstants.Reset}");
+            return false;
+        }
+
+        // 取消（ESC）与「空提交」是两件事：前者是用户决定，不能报成输入错误
+        if (apiKey is null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}已取消登录{AnsiStyleEnumConstants.Reset}");
+            return false;
+        }
 
         if (string.IsNullOrWhiteSpace(apiKey)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}API Key 不能为空{AnsiStyleEnumConstants.Reset}");
-            // 非交互宿主没有输入通道：给出凭据文件位置与格式，避免停在「不能为空」无从下手
-            if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-                TerminalHelper.WriteLine($"{TerminalColors.Muted}非交互模式无法输入密钥：可直接编辑 {AppDataConstants.Paths.AuthFilePath}（格式: {definition.ProviderName}: <api-key>），或在交互式终端运行 jcc 后执行 /login{AnsiStyleEnumConstants.Reset}");
-            }
             return false;
         }
 

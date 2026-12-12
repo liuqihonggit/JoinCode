@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /help 命令 - 显示所有可用命令帮助
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Help, Description = "显示可用命令帮助", Usage = "/help", Category = ChatCommandCategory.Info, Aliases = ["?"], ExposeToMcp = true, IsAvailableWithoutLogin = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Help, Description = "显示可用命令帮助", Usage = "/help [命令]", Category = ChatCommandCategory.Info, Aliases = ["?"], ExposeToMcp = true, IsAvailableWithoutLogin = true)]
 public sealed class HelpCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /help 命令 — 按分类分组展示所有可用命令的用法和描述,通过 TabPanel 提供分类切换
@@ -15,6 +15,12 @@ public sealed class HelpCommand : ChatCommandBase {
         if (services.CommandRegistry is null) {
             TerminalHelper.WriteLine("命令注册表不可用。");
             return Task.FromResult(ChatCommandResult.Continue());
+        }
+
+        // 指定命令时只展示该命令详情，避免用户查 /help tasks 却从会话分类开始翻整页
+        var query = GetNormalizedArgs(context).TrimStart('/').Trim();
+        if (query.Length > 0) {
+            return Task.FromResult(ShowCommandHelp(services.CommandRegistry, query));
         }
 
         // IsHidden 命令（/buddy /chrome /mobile 等）只登记不公开，帮助列表不展示
@@ -41,6 +47,47 @@ public sealed class HelpCommand : ChatCommandBase {
 
         return panel.ShowAsync(context.CancellationToken)
             .ContinueWith(_ => ChatCommandResult.Continue(), TaskContinuationOptions.ExecuteSynchronously);
+    }
+
+    /// <summary>
+    /// 展示单个命令详情；未命中时给出最接近的命令建议，不打印整页帮助。
+    /// </summary>
+    private static ChatCommandResult ShowCommandHelp(ChatCommandRegistry registry, string query) {
+        var parts = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /help [命令]{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        var name = parts[0];
+        var info = registry.GetCommandInfos()
+            .Where(c => !c.IsHidden)
+            .FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)
+                || c.Aliases.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase)));
+        if (info is null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未找到命令: {name}{AnsiStyleEnumConstants.Reset}");
+            if (registry.TrySuggestClosestCommandName(name, out var suggestion)) {
+                TerminalHelper.WriteLine($"你是不是要找 /{suggestion}？输入 /help {suggestion} 查看用法。");
+            } else {
+                TerminalHelper.WriteLine("输入 /help 查看全部命令。");
+            }
+
+            return ChatCommandResult.Continue();
+        }
+
+        TerminalHelper.WriteLine($"命令: /{info.Name}");
+        TerminalHelper.WriteLine($"分类: {info.Category.ToValue()}");
+        TerminalHelper.WriteLine($"描述: {info.Description}");
+        TerminalHelper.WriteLine($"用法: {info.Usage}");
+        if (!string.IsNullOrWhiteSpace(info.ArgumentHint)) {
+            TerminalHelper.WriteLine($"参数: {info.ArgumentHint}");
+        }
+
+        if (info.Aliases.Length > 0) {
+            TerminalHelper.WriteLine($"别名: {string.Join("、", info.Aliases.Select(a => "/" + a))}");
+        }
+
+        return ChatCommandResult.Continue();
     }
 
     /// <summary>按显示宽度右侧补空格 — C# PadRight 按字符数计宽，中文宽字符会错位。</summary>

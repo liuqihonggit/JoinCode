@@ -82,24 +82,60 @@ public sealed class HelpCommandTest {
     }
 
     [Fact]
-    public async Task Execute_IgnoresArguments() {
+    public async Task Execute_WithCommandArgument_ShowsOnlyThatCommand() {
         var registry = new ChatCommandRegistry();
         registry.Register(new ExitCommand());
+        registry.Register(new VersionCommand());
+        registry.SetCategory("version", ChatCommandCategory.Info);
         var services = CommandTestHarness.CreateServices(commandRegistry: registry);
-        var context = CommandTestHarness.CreateContext(services, arguments: "anything");
+        var context = CommandTestHarness.CreateContext(services, arguments: "/version");
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(
             () => new HelpCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("/exit", "/help 不消费参数,仍渲染全部命令");
+        output.Should().Contain("命令: /version");
+        output.Should().Contain("显示版本信息");
+        output.Should().Contain("分类: 信息");
+        output.Should().NotContain("/exit", "指定命令时不应回落到整页帮助");
+    }
+
+    [Fact]
+    public async Task Execute_WithUnknownCommand_SuggestsClosestWithoutFullList() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new ExitCommand());
+        registry.Register(new VersionCommand());
+        var services = CommandTestHarness.CreateServices(commandRegistry: registry);
+        var context = CommandTestHarness.CreateContext(services, arguments: "versio");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未找到命令: versio");
+        output.Should().Contain("你是不是要找 /version");
+        output.Should().NotContain("/exit", "未命中时不应打印整页列表");
+    }
+
+    [Fact]
+    public async Task Execute_WithExtraArguments_ShowsUsage() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new VersionCommand());
+        var services = CommandTestHarness.CreateServices(commandRegistry: registry);
+        var context = CommandTestHarness.CreateContext(services, arguments: "version extra");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /help [命令]");
     }
 
     [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new HelpCommand();
         cmd.Name.Should().Be("help");
-        cmd.Usage.Should().Be("/help");
+        cmd.Usage.Should().Be("/help [命令]");
         cmd.Aliases.Should().Contain("?", "? 为 /help 的别名");
         cmd.ExposeToMcp.Should().BeTrue("help 应暴露给 MCP");
     }

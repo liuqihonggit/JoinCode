@@ -354,12 +354,27 @@ public sealed class PermissionsCommandTest {
     [Fact]
     public async Task Execute_Workspace_Clear_ClearsDirectories() {
         var workspace = new Mock<IWorkspaceService>();
+        workspace.Setup(w => w.GetAdditionalDirectories()).Returns([Path.Combine(Path.GetTempPath(), "perm-ws-clear")]);
         var (cmd, context, _) = Arrange("workspace clear", workspace: workspace);
 
-        var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
         workspace.Verify(w => w.Clear(), Times.Once, "clear 应清空额外工作区目录");
+        output.Should().Contain("已清除所有额外工作目录");
+    }
+
+    [Fact]
+    public async Task Execute_Workspace_Clear_EmptyList_ShowsNothingToClear() {
+        var workspace = new Mock<IWorkspaceService>();
+        workspace.Setup(w => w.GetAdditionalDirectories()).Returns([]);
+        var (cmd, context, _) = Arrange("workspace clear", workspace: workspace);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前没有额外工作目录");
+        output.Should().NotContain("已清除所有额外工作目录", "空清单不能假报清理成功");
+        workspace.Verify(w => w.Clear(), Times.Never, "空清单不需要调用 Clear");
     }
 
     [Fact]

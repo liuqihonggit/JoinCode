@@ -494,6 +494,13 @@ public sealed class PermissionsCommand : ChatCommandBase {
             return Task.CompletedTask;
         }
 
+        // 空清单时 Clear 是 no-op —— 直接报「已清除」会让用户误以为清理掉了什么
+        var existing = workspaceService.GetAdditionalDirectories() ?? [];
+        if (!existing.Any()) {
+            TerminalHelper.WriteLine("当前没有额外工作目录");
+            return Task.CompletedTask;
+        }
+
         workspaceService.Clear();
         TerminalHelper.WriteLine($"{TerminalColors.Success}{L.T(StringKey.PermissionsWorkspaceCleared)}{AnsiStyleEnumConstants.Reset}");
 

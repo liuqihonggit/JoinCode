@@ -66,6 +66,7 @@ public sealed class ModelCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"=== 模型列表 ({providerName}) ===");
             if (models.Length == 0) {
                 TerminalHelper.WriteLine("  （该供应商没有可用模型）");
+                WriteMissingCredentialHint(context);
             }
             for (var i = 0; i < models.Length; i++) {
                 var marker = models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase) ? " *" : "";
@@ -83,6 +84,7 @@ public sealed class ModelCommand : ChatCommandBase {
         if (models.Length == 0) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}该供应商没有可用模型，无法打开选择器。{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
+            WriteMissingCredentialHint(context);
             return ChatCommandResult.Continue();
         }
 
@@ -191,12 +193,23 @@ public sealed class ModelCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"  推理力度: {(executionSettings?.EffortLevel ?? EffortLevel.Auto).ToValue()}");
 
         TerminalHelper.WriteLine($"  可用模型数: {(catalog is null ? "未知（目录不可用）" : catalog.GetModelsForProvider(provider).Length.ToString())}");
+        WriteMissingCredentialHint(context);
 
         return Task.FromResult(ChatCommandResult.Continue());
     }
 
     /// <summary>模型 id 的展示名 — 空/空白（未配置）不能原样打印成空白行。</summary>
     private static string ModelLabel(string? modelId) => string.IsNullOrWhiteSpace(modelId) ? "未设置" : modelId;
+
+    /// <summary>
+    /// 模型目录为空或模型名未命中时，若根因是没登录，补一句可执行的下一步；
+    /// 不能只说「该供应商没有可用模型」，那会把凭据缺失误导成供应商能力问题。
+    /// </summary>
+    private static void WriteMissingCredentialHint(ChatCommandContext context) {
+        if (!ModelCredentialGuard.HasUsableCredential(context, out var status) && status.IsWarning) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}未配置模型凭据 — 运行 /login 后可选择模型{AnsiStyleEnumConstants.Reset}");
+        }
+    }
 
     private static string ResolveModelDisplayName(IModelCatalog? catalog, string provider, string modelId) {
         if (catalog is null || string.IsNullOrEmpty(modelId) || modelId == "未设置")
@@ -218,6 +231,7 @@ public sealed class ModelCommand : ChatCommandBase {
                 ? "模型目录不可用 — 无法解析默认模型"
                 : $"供应商 {provider} 没有默认模型 — 无法解析默认模型";
             TerminalHelper.WriteLine($"{TerminalColors.Warning}{reason}，请显式指定模型 id（/model <id>）{AnsiStyleEnumConstants.Reset}");
+            WriteMissingCredentialHint(context);
             return ChatCommandResult.Continue();
         }
 
@@ -241,6 +255,7 @@ public sealed class ModelCommand : ChatCommandBase {
             && !catalog.GetModelsForProvider(provider)
                 .Any(m => m.Id.Equals(resolvedModelId, StringComparison.OrdinalIgnoreCase))) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知模型: {modelArg}（输入 /model 查看 {catalog.GetProviderDisplayName(provider)} 可用模型）{AnsiStyleEnumConstants.Reset}");
+            WriteMissingCredentialHint(context);
             return ChatCommandResult.Continue();
         }
 

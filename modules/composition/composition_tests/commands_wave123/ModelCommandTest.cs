@@ -73,6 +73,50 @@ public sealed class ModelCommandTest {
     }
 
     [Fact]
+    public async Task Execute_NoArgs_NoCredentialAndEmptyCatalog_ExplainsLogin() {
+        var catalog = CreateCatalog();
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>())).Returns([]);
+        var workflowConfig = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "openai", Protocol = "openai" }
+        };
+        var (cmd, context, _, _) = Arrange("", catalog: catalog, fastMode: CreateFastMode(primaryModel: ""), workflowConfig: workflowConfig);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("该供应商没有可用模型");
+        output.Should().Contain("未配置模型凭据", "空模型列表且没有凭据时，不能把根因归到供应商能力");
+        output.Should().Contain("/login", "应给出可执行的下一步");
+    }
+
+    [Fact]
+    public async Task Execute_Info_NoCredential_ExplainsLogin() {
+        var workflowConfig = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "openai", Protocol = "openai" }
+        };
+        var (cmd, context, _, _) = Arrange("info", catalog: CreateCatalog(), fastMode: CreateFastMode(), workflowConfig: workflowConfig);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("可用模型数: 2");
+        output.Should().Contain("未配置模型凭据");
+        output.Should().Contain("/login");
+    }
+
+    [Fact]
+    public async Task Execute_Default_NoCredential_ExplainsLoginInsteadOfOnlyNoDefaultModel() {
+        var workflowConfig = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "openai", Protocol = "openai" }
+        };
+        var (cmd, context, _, _) = Arrange("default", catalog: CreateCatalog(defaultModel: ""), fastMode: CreateFastMode(), workflowConfig: workflowConfig);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("没有默认模型");
+        output.Should().Contain("未配置模型凭据");
+        output.Should().Contain("/login");
+    }
+
+    [Fact]
     public async Task Execute_NoArgs_BlankVendor_FallsBackToDefaultProvider() {
         var workflowConfig = new WorkflowConfig { Provider = new ProviderConfig { Vendor = "" } };
         var (cmd, context, _, _) = Arrange("", catalog: CreateCatalog(), fastMode: CreateFastMode(), workflowConfig: workflowConfig);

@@ -14,6 +14,8 @@
 | 3 | `/add-dir`（无参、无额外目录）该给出用法 | 什么都不输出，exit 0，像命令没执行 | P3 | 已修：补空态与用法提示 |
 | 4 | `/model`、`/model info`、`/fast` 该说清「没有模型」 | 空模型 id 只挡 null 不挡空串：`=== 模型列表 () ===`、`当前模型: `、`供应商: ` 三处空白；空 vendor 还让列表查不到任何模型 | P2 | 已修：空值显示「未设置」、空 vendor 回退默认供应商、空列表给提示 |
 | 5 | `/permissions workspace add <path>` 后应知道作用域；`remove` 空列表该说现状 | add 只说「已添加工作目录」，没说是会话级，新进程 remove 报「目录不在工作区中」像添加失败；空列表也报同一句，像路径写错 | P3 | 已修：add 补作用域与持久化入口，remove 空列表改说「当前没有额外工作目录」 |
+| 6 | `/worktree` 该一眼看完 5 个 worktree | 每个条目后无条件空行，5 个目录被拉成十几行，未提交标记也飘在空行里 | P3 | 已修：条目紧凑输出，仅末尾留一个空行接总计 |
+| 7 | `/release-notes`、`/upgrade` 让用户「自己去看 GitHub Releases」 | 只说「请访问/请手动访问 GitHub Releases」，不给地址；用户还得自己搜仓库 | P3 | 已修：统一给出 `https://github.com/jcc/JoinCode/releases`（可由 JCC_REPO_OWNER/NAME 覆盖） |
 
 ## 2. 修复落点映射
 
@@ -24,6 +26,8 @@
 | 3 | `AddDirCommand.ShowCurrentDirectories` | 无额外目录时打印「当前没有额外工作目录」+ 用法 |
 | 4 | `ModelCommand` 的 `ShowModelPickerAsync` / `ShowModelInfoAsync` / `GetCurrentProvider`、`FastCommand` | 空/空白模型 id 显示「未设置」；空 vendor 回退默认供应商；空列表打印「该供应商没有可用模型」+ 选择提示 |
 | 5 | `PermissionsCommand.AddWorkspaceDirectoryAsync` / `RemoveWorkspaceDirectoryAsync` | add 成功追加作用域与 `--remember` 入口；remove 在空列表时改说现状与用法 |
+| 6 | `WorktreeCommand.ListWorktreesAsync` | 去掉每条目后的无条件空行 |
+| 7 | `JccEndpointsResolver.ReleasesPageUrl` + `ReleaseNotesCommand` / `UpgradeCommand` | 新增发布页地址常量，两处提示输出可点链接 |
 
 ## 3. 四列验收表
 
@@ -34,6 +38,8 @@
 | `/add-dir` 空态提示 | 无参、无额外目录、工作区服务缺失 | ✅ | `/add-dir` → `当前没有额外工作目录` + `用法: /add-dir <path> [--remember]` exit 0；`Composition.Tests` 14 项通过（新增 2 个空态用例） |
 | `/model` 空值不再空白 | `/model`、`/model info`、`/fast`、空 vendor | ✅ | `/model` → `=== 模型列表 (openai) ===` + `（该供应商没有可用模型）` + `当前模型: 未设置` + 选择提示；`/model info` → `供应商: openai`、`主模型: 未设置`；`/fast` → `(当前模型: 未设置)`；`Composition.Tests` 17 项通过（新增 2 个空值用例） |
 | `/permissions workspace` 作用域与空态 | add / remove | ✅ | `add D:/project/w2/.xxx/ux9/proj` → `已添加工作目录：…` + `作用域: 仅本次会话；要跨会话保留请用 /add-dir <path> --remember`；随后 `remove` → `当前没有额外工作目录` + `用法: /permissions workspace add <path>`；`Composition.Tests` 28 项通过（新增 2 个用例） |
+| `/worktree` 紧凑列表 | 5 个 worktree 的仓库 | ✅ | 输出为 7 行：标题 + 5 条目录（当前项 `*`、有改动项紧随 `[有未提交更改]`）+ 空行 + `总计: 5 个 worktree`（修复前每条之间都有空行） |
+| 发布页地址 | `/release-notes`、`/upgrade` | ✅ | `/release-notes` → `请访问发布说明页面: https://github.com/jcc/JoinCode/releases`；`/upgrade` → `请手动访问发布页: https://github.com/jcc/JoinCode/releases`；`Composition.Tests` 23 项通过（Worktree/ReleaseNotes/Upgrade） |
 
 ## 4. 未验证路径与残余风险
 

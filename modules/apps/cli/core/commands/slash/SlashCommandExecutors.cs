@@ -20,15 +20,17 @@ internal static class SlashCallExecutor {
             return 1;
         }
 
-        cmdName = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(cmdName);
-
-        // 用户会连参数一起粘进来（jcc slash_call "/statusline off"）：命令名不含空格，按首个空格切开。
+        // 用户会连参数一起粘进来（jcc slash_call "/statusline off" / "/add-dir D:/other"）：
+        // 必须先按首个空格切出内联参数，再归一化命令名——否则 NormalizeNodeName 会把整串当路径取末段，
+        // "/add-dir D:/project/other" 会变成命令 /other。
         string? inlineArgs = null;
         var spaceIndex = cmdName.IndexOf(' ', StringComparison.Ordinal);
         if (spaceIndex > 0) {
             inlineArgs = cmdName[(spaceIndex + 1)..].Trim();
             cmdName = cmdName[..spaceIndex];
         }
+
+        cmdName = JoinCode.Abstractions.Tools.CliArgNormalizer.NormalizeNodeName(cmdName);
 
         // --resume 会让斜杠命令跨会话执行；agent 会话内必须先过 base 策略（手工终端 Base.Manual 放行）。
         if (FlatSubCommandRouter.GetOptionValue(args, "--resume") is not null

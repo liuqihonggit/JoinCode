@@ -1,0 +1,32 @@
+# TASK194 真实用户走查第六批（工作区与参数入口）
+
+- 状态：进行中（2026-12-12）
+- 起点基线：`00dca19f9`（#988 合入后的 main，分支 `w2` 与其同步）。
+- 规矩继承 [TASK193](./TASK193-真实用户走查第五批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、三路径复验、P1→P3 排序、不删文件、不自动 pull、不并行提交。
+- 本批边界：延续上一批「日常命令」，但转向**工作区 / 参数入口**——`slash_call` 内联参数、`/add-dir`、`/permissions workspace`、`/model`、`/session` 等；不重复 #986–#988 已修项。
+
+## 1. 问题台账
+
+| # | 真实输入 / 预期 | 修复前实际 | 级别 | 处置 |
+|---|-----------------|------------|------|------|
+| 1 | `jcc slash_call "/add-dir D:/project/other"` 该添加该目录 | 命令名在切分内联参数之前就被 `NormalizeNodeName` 取了末段：整串被当成路径，命令变成 `/other` → `未找到斜杠命令: /other` | P2 | 已修：先切内联参数，再归一化命令名 |
+| 2 | 同上，参数应当被当作该命令的位置参数 | 原始参数包成 `{"args":"D:/…"}` 后，`[ChatCommandArg(Required=true)]` 的 schema 守卫仍要求 `--path`，报「缺少必填参数」 | P2 | 待修 |
+| 3 | `/add-dir`（无参、无额外目录）该给出用法 | 什么都不输出，exit 0，像命令没执行 | P3 | 待修 |
+
+## 2. 修复落点映射
+
+| # | 落点（文件 / 组件） | 说明 |
+|---|---------------------|------|
+| 1 | `SlashCommandExecutors.ExecuteAsync` | 先按首个空格切出内联参数，再对命令名归一化 |
+| 2 | `SlashCommandArgValidator.Validate` | 裸文本信封（仅一个 `args` 字段）跳过 required/enum/type 校验，交给命令自身解析 |
+| 3 | `AddDirCommand.ShowCurrentDirectories` | 无额外目录时打印「当前没有额外工作目录」+ 用法 |
+
+## 3. 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机验收记录） |
+|----------|--------|--------|------------------------|
+| 内联参数先切分再归一化 | `jcc slash_call "/add-dir D:/…"`、`"/statusline off"` | ✅ | `/add-dir D:/project/w2/.xxx/ux9/proj` → `已添加工作目录: D:\project\w2\.xxx\ux9\proj (仅本次会话)` exit 0（修复前 `未找到斜杠命令: /proj`）；`/statusline off` → `状态栏: 已禁用` exit 0；`/tasks detail 9999` → `未找到任务: 9999` exit 0 |
+
+## 4. 未验证路径与残余风险
+
+- 交互式 TUI 未实操。

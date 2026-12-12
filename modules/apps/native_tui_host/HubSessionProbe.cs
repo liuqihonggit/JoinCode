@@ -10,8 +10,8 @@ internal static class HubSessionProbe {
 
     /// <summary>读取 Hub 登录态、完整原因与状态栏短文案；失败返回 (null, null, null)。</summary>
     internal static async Task<(bool? LoggedIn, string? CredentialHint, string? CredentialShortHint)> TryGetCredentialAsync(CancellationToken cancellationToken) {
-        var status = await FetchAsync(cancellationToken).ConfigureAwait(false);
-        return (status.LoggedIn, status.CredentialHint, status.CredentialShortHint);
+        // 启动只等凭据态；模型目录由 EngineApplicationBuilder 的 /v1/models 请求负责，别在这里重复拉 56 个模型。
+        return await TryFetchCredentialAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>一次取回登录态、完整原因、状态栏短文案与模型目录；任一失败该项为 null。</summary>

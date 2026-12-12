@@ -144,6 +144,28 @@ public sealed class McpCommandTest {
     }
 
     [Fact]
+    public async Task Execute_AddWithOptionMissingValue_RejectsBeforeWrite() {
+        var (cmd, store, context) = Arrange(arguments: "create srv npx foo -t");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("选项 -t 缺少取值");
+        store.Verify(s => s.AddServerAsync(It.IsAny<string>(), It.IsAny<McpServerConfigEntry>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "选项缺值不能把 -t 当服务器参数写进配置");
+    }
+
+    [Fact]
+    public async Task Execute_AddWithMalformedEnv_RejectsBeforeWrite() {
+        var (cmd, store, context) = Arrange(arguments: "create srv npx foo -e API_KEY");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("环境变量需 KEY=VALUE 形式: API_KEY");
+        store.Verify(s => s.AddServerAsync(It.IsAny<string>(), It.IsAny<McpServerConfigEntry>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "没有等号的环境变量不能静默丢弃");
+    }
+
+    [Fact]
     public async Task Execute_AddStdioServer_PersistsEntryWithCommandAndArgs() {
         var (cmd, store, context) = Arrange(arguments: "create myserver npx -y my-mcp -t stdio -s user -e API_KEY=secret");
 
@@ -187,6 +209,18 @@ public sealed class McpCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("用法: /mcp remove <name> [-s user|project]");
+    }
+
+    [Fact]
+    public async Task Execute_RemoveWithInvalidScope_RejectsInsteadOfLookingInBogusPartition() {
+        var (cmd, store, context) = Arrange(arguments: "remove srv -s bogus");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("不支持的作用域: bogus");
+        output.Should().NotContain("在 bogus 配置中未找到");
+        store.Verify(s => s.RemoveServerAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法作用域不应去读配置");
     }
 
     [Fact]

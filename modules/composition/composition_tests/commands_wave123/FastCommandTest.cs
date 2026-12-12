@@ -150,6 +150,20 @@ public sealed class FastCommandTest {
     }
 
     [Fact]
+    public async Task Execute_On_WithoutPrimaryModel_RefusesAndShowsHint() {
+        var fastMode = CreateFastModeService();
+        fastMode.Setup(f => f.PrimaryModelId).Returns(string.Empty);
+        var config = new WorkflowConfig { FastMode = false };
+        var (cmd, context) = Arrange("on", fastMode: fastMode, workflowConfig: config);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        fastMode.Verify(f => f.Activate(), Times.Never, "没有主模型时启用只是假状态");
+        config.FastMode.Should().BeFalse("拒绝启用时不能改请求侧开关");
+        output.Should().Contain("快速模式需要先设置主模型：/model <model-id>");
+    }
+
+    [Fact]
     public async Task Execute_On_WithoutService_SetsWorkflowConfigFastMode() {
         var config = new WorkflowConfig();
         var (cmd, context) = Arrange("on", fastMode: null, workflowConfig: config);

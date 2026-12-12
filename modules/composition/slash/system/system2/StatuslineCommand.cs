@@ -63,8 +63,34 @@ public sealed class StatuslineCommand : ChatCommandBase {
             return;
         }
 
+        // 拼错的 {bogus} 会被原样写进配置，运行时只能显示成字面量或空 —— 用户以为模板生效了
+        if (FindUnsupportedPlaceholder(formatValue) is { } unsupported) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知变量: {unsupported}。可用变量: {FormatVariableList}{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
         if (await TrySaveAsync(configService, "statusline.format", formatValue, "格式", ct).ConfigureAwait(false))
             TerminalHelper.WriteLine($"状态栏格式: {formatValue}");
+    }
+
+    private const string FormatVariableList = "{model}, {tokens}, {cost}, {mode}, {time}";
+
+    private static readonly string[] AllowedFormatVariables = ["model", "tokens", "cost", "mode", "time"];
+
+    /// <summary>找出模板里第一个不受支持的占位符；未闭合的 `{` 同样算错误。</summary>
+    private static string? FindUnsupportedPlaceholder(string format) {
+        var index = 0;
+        while ((index = format.IndexOf('{', index)) >= 0) {
+            var end = format.IndexOf('}', index + 1);
+            if (end < 0) return format[index..];
+
+            var name = format[(index + 1)..end];
+            if (!AllowedFormatVariables.Contains(name, StringComparer.OrdinalIgnoreCase))
+                return "{" + name + "}";
+
+            index = end + 1;
+        }
+        return null;
     }
 
     /// <summary>写入并确认结果 — 保存失败必须告知，不能只看内存态就报已生效。</summary>

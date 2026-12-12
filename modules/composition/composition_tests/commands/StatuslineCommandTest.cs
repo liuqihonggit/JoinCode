@@ -141,6 +141,19 @@ public sealed class StatuslineCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Format_UnknownPlaceholder_RejectedWithoutWrite() {
+        var (cmd, config, context) = Arrange(arguments: "format {bogus}");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知变量: {bogus}");
+        output.Should().Contain("可用变量: {model}, {tokens}, {cost}, {mode}, {time}");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "未知占位符不能写进配置，否则状态栏只会显示字面量");
+    }
+
+    [Fact]
     public async Task Execute_Format_WithTemplate_PersistsTemplate() {
         var (cmd, config, context) = Arrange(arguments: "format {tokens} used");
 

@@ -227,12 +227,16 @@ public sealed class DoctorCommand : ChatCommandBase {
             return;
         }
 
-        // 取值顺序与 /status 一致：运行态 Provider 才是真相，其次环境变量、持久化 profile
+        // 取值顺序与 /status 一致：运行态 Provider 才是真相，其次环境变量、持久化 profile。
+        // 全新配置里 Vendor 可能是空串，不能让它把后面的兜底全部短路成空白供应商。
         var providerConfig = context.GetCommandServices().WorkflowConfig?.Provider;
-        var provider = providerConfig?.Vendor
-            ?? Environment.GetEnvironmentVariable(JccEnvVarEnumConstants.Vendor)
-            ?? await configService.GetAsync("profile", context.CancellationToken).ConfigureAwait(false)
-            ?? VendorKind.OpenAi.ToValue();
+        var provider = providerConfig?.Vendor;
+        if (string.IsNullOrWhiteSpace(provider))
+            provider = Environment.GetEnvironmentVariable(JccEnvVarEnumConstants.Vendor);
+        if (string.IsNullOrWhiteSpace(provider))
+            provider = await configService.GetAsync("profile", context.CancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(provider))
+            provider = VendorKind.OpenAi.ToValue();
 
         // 凭据真相与 /status 同源（CredentialStatus）：Hub 托管时本地没有 Key —— 不能说「未设置」
         var credential = CredentialStatus.Resolve(providerConfig, ResolveProviderDefinition(context, provider));

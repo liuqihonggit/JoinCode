@@ -51,6 +51,12 @@ public sealed class FastCommand : ToggleCommandBase {
         var fastModeService = GetService<IFastModeService>(context, typeof(IFastModeService));
         var config = context.GetCommandServices().WorkflowConfig;
 
+        // 没有主模型时打开快速模式只会得到「已启用 (使用 )」—— 请求侧仍然没有模型可用
+        if (fastModeService is not null && string.IsNullOrWhiteSpace(fastModeService.PrimaryModelId)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}快速模式需要先设置主模型：/model <model-id>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
         // 请求侧每轮读 WorkflowConfig.FastMode（ChatOptionsFactory → ExecutionSettingsProvider.FastMode），
         // 所以必须原地改这个实例：`config with { FastMode = true }` 只是换了命令上下文里的拷贝，
         // 请求层拿的还是旧值（与 /model、/vendor 同一个坑，TASK150）。
@@ -60,7 +66,7 @@ public sealed class FastCommand : ToggleCommandBase {
         fastModeService?.Activate();
 
         var fastModel = fastModeService?.FastModelId ?? "fast model";
-        TerminalHelper.WriteLine($"快速模式: 已启用 (使用 {fastModel})");
+        TerminalHelper.WriteLine($"快速模式: 已启用 (使用 {FastModeLabel(fastModel)})");
 
         await PersistFastModeAsync(context, enabled: true).ConfigureAwait(false);
     }

@@ -108,8 +108,12 @@ public sealed class ConfigCommand : ChatCommandBase {
         var configService = ResolveConfigService(context);
         var saved = await configService.SetAsync(key, value, context.CancellationToken).ConfigureAwait(false);
         if (!saved) {
-            // 写盘失败（含「路径无法解析，什么都没写」）不能报成功 —— 否则用户以为改了，下次启动还是旧值
-            TerminalHelper.WriteLine($"{TerminalColors.Error}设置失败: {key}（未能写入配置文件，原因见上方日志）{AnsiStyleEnumConstants.Reset}");
+            // 写盘失败（含「路径无法解析，什么都没写」）不能报成功 —— 否则用户以为改了，下次启动还是旧值。
+            // 原因不能写「见上方日志」：CLI 里上方什么都没有，用户只能干瞪眼。
+            var reason = ConfigKeyRegistry.Get(key) is null
+                ? "该键不在已知配置项清单，未写入；用 /config list 查看可写键"
+                : "未能写入配置文件；设 JCC_DEBUGLOG=1 重跑可看详细日志";
+            TerminalHelper.WriteLine($"{TerminalColors.Error}设置失败: {key}（{reason}）{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

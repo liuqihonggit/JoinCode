@@ -292,6 +292,19 @@ public class ProviderSwitchServiceTests {
     }
 
     [Fact]
+    public async Task SwitchTo_WithoutAnyModelConfigured_Should_NotCallFastModeWithEmptyId() {
+        var config = Config();
+        config.Provider.ModelId = string.Empty;
+        var fastMode = new RecordingFastModeService();
+        await using var service = new ProviderSwitchService(config, Registry(), fastMode);
+
+        var result = service.SwitchTo("no-model");
+
+        result.Applied.Should().BeTrue("全新配置还没有主模型时也必须能切供应商");
+        fastMode.PrimaryModelId.Should().BeEmpty("没有模型就不该写空模型台账");
+    }
+
+    [Fact]
     public async Task SwitchTo_WithoutEffortChannel_Should_NotThrow() {
         var config = Config();
         await using var service = new ProviderSwitchService(config, Registry());
@@ -326,6 +339,7 @@ public class ProviderSwitchServiceTests {
                 ["openai"] = new OpenAiCompatibleProviderDefinition(new ModelConfigLoader(), "openai", "OPENAI_API_KEY"),
                 ["anthropic"] = new AnthropicCompatibleProviderDefinition(new ModelConfigLoader(), "anthropic", "ANTHROPIC_API_KEY"),
                 ["no-fast"] = new NoFastDefinition(),
+                ["no-model"] = new NoDefaultModelDefinition(),
                 ["no-max"] = new CapabilityDefinition("no-max", supportsMax: false),
                 ["max-ok"] = new CapabilityDefinition("max-ok", supportsMax: true),
             };
@@ -353,6 +367,25 @@ public class ProviderSwitchServiceTests {
         public string GetChatEndpoint(ProviderConfig config) => "chat/completions";
         public void ConfigureHttpClient(HttpClient client, ProviderConfig config) { }
         public bool SupportsFastMode(string modelId) => false;
+    }
+
+    /// <summary>没有默认模型的供应商定义 — 模拟全新配置 / 模型目录缺失。</summary>
+    private sealed class NoDefaultModelDefinition : IProviderDefinition {
+        public VendorKind Vendor => VendorKind.OpenAi;
+        public ProtocolKind Protocol => ProtocolKind.OpenAiCompatible;
+        public string ProviderName => "no-model";
+        public string DisplayName => "No Model";
+        public string DefaultModelId => string.Empty;
+        public string DefaultFastModelId => string.Empty;
+        public string? DefaultEndpoint => "https://no-model.example/v1";
+        public IEnumerable<ModelEntry> AvailableModels => [];
+        public string? ResolveApiKeyFromEnv() => "sk-no-model";
+        public string? ApiKeyEnvironmentVariable => "NO_MODEL_API_KEY";
+        public string? EndpointEnvironmentVariable => null;
+        public bool IsValid(ProviderConfig config) => true;
+        public string GetBaseUrl(ProviderConfig config) => config.Endpoint ?? string.Empty;
+        public string GetChatEndpoint(ProviderConfig config) => "chat/completions";
+        public void ConfigureHttpClient(HttpClient client, ProviderConfig config) { }
     }
 
     /// <summary>能力可配的定义 — 只用来锁「max effort 降级」的判据。</summary>
@@ -438,6 +471,10 @@ public class ProviderSwitchServiceTests {
 
         public void Toggle() => IsFastModeActive = !IsFastModeActive;
         public void SetFastModel(string modelId) => FastModelId = modelId;
-        public void SetPrimaryModel(string modelId) => PrimaryModelId = modelId;
+        public void SetPrimaryModel(string modelId) {
+            // 与真实 FastModeService 同口径：空模型直接拒绝，防止调用方把空串写进台账
+            ArgumentException.ThrowIfNullOrWhiteSpace(modelId);
+            PrimaryModelId = modelId;
+        }
     }
 }

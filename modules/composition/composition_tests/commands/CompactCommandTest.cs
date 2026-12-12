@@ -206,7 +206,7 @@ public sealed class CompactCommandTest {
         cmd.Name.Should().Be("compact");
         cmd.Usage.Should().StartWith("/compact");
         cmd.Aliases.Should().Contain("comp");
-        cmd.ArgumentHint.Should().Be("<optional custom summarization instructions>");
+        cmd.ArgumentHint.Should().Be("<可选：自定义摘要指令>");
         cmd.ExposeToMcp.Should().BeTrue("compact 声明 ExposeToMcp 供 MCP 调用");
     }
 }

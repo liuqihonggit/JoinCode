@@ -38,6 +38,7 @@
 | 11 | 斜杠命令不应显示"模型正在思考" | TUI 里每条命令都先渲染 `✻ Doodling… (thinking)` / `Spelunking…` / `Newspapering…` 等英文随机动词 + 中文界面里混英文；命令本身不进 LLM | P2 表述误导 | 已修：命令回合不挂 thinking（见 §4） |
 | 12 | 无参数调用 `/proactive` 不该报"未知参数" | 输出 `未知参数:`（冒号后为空）+ 用法，随后才显示状态 —— 先报错再出正确结果 | P3 表述 | 已修：空参/`status` 走查询分支（见 §4） |
 | 13 | 破坏性命令应先确认 | `/reset-config`（清空 auth.yml + 删 onboarding 标记 + 重写 settings.yml）在 TUI/管道里无确认直接执行 | P1 安全/一致性 | 已修：交互确认 + 非交互需 `--yes`（见 §4）；门禁仍保留 |
+| 15 | 建议列表里不该出现 `/??` 这种命令名 | `/` 建议列表与 `/help` 里命令名是 `??`（`/help` 用法行写 `/?? [需求描述] 或 /ask [需求描述]`），像 bug 而非功能 | P2 可发现性 | 已修：规范名改 `ask`，`??` 降为别名（见 §4） |
 | 14 | 用户主动 Esc 打断后不该报英文异常 | `/worktree` 被 Esc 打断后输出 `命令执行失败: A task was canceled.` | P3 错误提示 | 已修：取消态不报错、异常保留半截输出（见 §4） |
 
 ### 排除项（先当缺陷，核实后不成立）
@@ -63,6 +64,7 @@
 | 命令回合不伪装模型回合：`NonInteractiveExecuteStep` 跳过供应商横幅、`ReplBridgeDriver.SuppressTurnSpinner` 命令回合不挂 thinking | `jcc` 非交互管道（stdout）、TUI 回合起点 | ✅ | 管道 `echo "/help model" \| jcc` stdout 首行即为 `/model  切换或查看模型`（修复前是 `供应商: deepseek …`）；`-p "hi" --dry-run` 仍打印供应商横幅（真实回合零影响）；TUI `/statusline`、`/tools git` 帧内 `(thinking)` 出现次数 0（修复前每条命令一次 `✻ Doodling… (thinking)`） |
 | `ResetConfigCommand` 确认闸门（`context.Confirm` 交互确认；无通道默认拒绝；`--yes` 显式确认） | `/reset-config`（TUI 确认框、交互 CLI y/N、管道/MCP） | ✅ | 管道 `echo "/reset-config" \| jcc` → `确认重置 全部配置（auth / settings / trust / onboarding）？此操作不可撤销。（非交互模式自动拒绝）` + `已取消 — 配置未改动。非交互场景需显式确认: /reset-config all --yes`；`/reset-config trust --yes` 才真正执行；`ResetConfigCommandTest` 13 passed（新增确认拒绝/无通道拒绝/确认接受 3 例） |
 | `ProactiveCommand` 空参/`status` 走纯查询分支 | `/proactive`、`/proactive status` | ✅ | 管道 `echo "/proactive" \| jcc` → 直接 `主动执行模式: 激活: 否 …`（修复前先输出 `未知参数:`） |
+| 需求澄清命令规范名 `ask`（原 `??`）+ `??` 保留别名（`ChatCommandName.AskClarify`、`slash.yaml` 策略键、命令内引导文案同步） | `/ask`、`/??`、`/help ask`、建议列表、MCP `ask` | ✅ | 全仓编译 239 项目通过；管道 `/help ask` → `/ask  需求澄清模式… / 用法: /ask [需求描述] / 别名: /??`；管道 `/??` 仍进澄清模式（别名生效）；TUI 输入 `/ask` 建议框首行 `/ask 需求澄清模式 — AI 多轮提问帮你明确需求`；`AskClarifyCommandTests`(24)+`AskClarifyCommandTest`(14) passed |
 
 ## 5. 未验证路径
 

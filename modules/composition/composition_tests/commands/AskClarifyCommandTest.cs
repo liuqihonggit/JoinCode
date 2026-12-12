@@ -151,9 +151,9 @@ public sealed class AskClarifyCommandTest {
     [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new AskClarifyCommand();
-        cmd.Name.Should().Be("??");
-        cmd.Aliases.Should().Contain("ask", "ask 为 /?? 的别名");
-        cmd.Usage.Should().Contain("/??").And.Contain("/ask");
+        cmd.Name.Should().Be("ask", "规范名用可发现的 ask（TASK214），?? 降为兼容别名");
+        cmd.Aliases.Should().Contain("??", "?? 为兼容别名（老文档/老习惯仍可用）");
+        cmd.Usage.Should().Contain("/ask");
         cmd.Description.Should().Contain("需求澄清");
         cmd.ArgumentHint.Should().Be("[需求描述]");
     }

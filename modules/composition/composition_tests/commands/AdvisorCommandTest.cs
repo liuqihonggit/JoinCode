@@ -67,6 +67,20 @@ public sealed class AdvisorCommandTest {
         output.Should().Contain("顾问模式：已禁用");
     }
 
+    [Theory]
+    [InlineData("on")]
+    [InlineData("enable")]
+    public async Task Execute_OnKeyword_IsNotTreatedAsModelId(string arguments) {
+        var service = new Mock<IAdvisorService>();
+        var (cmd, context, _) = Arrange(arguments: arguments, service: service);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        service.Verify(s => s.SetAdvisorModel(It.IsAny<string>()), Times.Never,
+            "on/enable 不是模型 id，不能被原样写进顾问配置");
+        output.Should().Contain("用法: /advisor <model-id>");
+    }
+
     [Fact]
     public async Task Execute_KnownModel_SetsAdvisorModelDirectly() {
         var service = new Mock<IAdvisorService>();

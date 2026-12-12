@@ -17,6 +17,7 @@
 | 6 | 全新配置切换后回执 `已切换供应商:  → anthropic` | 当前供应商位置是空白，像配置坏了 | P3 | 已修：空值显示「未设置」 |
 | 7 | `/fast on`（尚无主模型） | 回执 `已启用 (使用 )`，实际没有模型可用，用户以为快速模式生效 | P3 | 已修：无主模型拒绝启用并提示先 `/model` |
 | 8 | `/effort max`（尚无主模型） | 提示 `模型  不支持 max effort`，模型名位置空白 | P3 | 已修：空模型名显示「未设置」 |
+| 9 | `/doctor` 的 `供应商:  — API 密钥未设置`（全新配置 Vendor 为空串） | 供应商名空白，诊断面板像坏了 | P3 | 已修：空 Vendor 依次回退环境变量 → profile → openai |
 
 ## 2. 修复落点映射
 
@@ -30,6 +31,7 @@
 | 6 | `VendorCommand.ExecuteAsync` | 当前供应商为空时回执显示「未设置」 |
 | 7 | `FastCommand.OnEnabledAsync` | 主模型为空时拒绝启用并提示 `/model` |
 | 8 | `EffortCommand.ExecuteAsync` | 空主模型名归一为「未设置」再拼提示 |
+| 9 | `DoctorCommand.AppendApiConnectionAsync` | 空 Vendor 逐级回退，不再短路成空白 |
 
 ## 3. 四列验收表
 
@@ -43,4 +45,5 @@
 | 空供应商回执 | `/vendor anthropic`（`.xxx\ux20` 全新 appdata） | ✅ | 输出 `已切换供应商: 未设置 → anthropic`；`VendorCommandTest` 17 项通过（新增 1 个用例） |
 | 无主模型拒绝快速模式 | `/fast on`（无模型） | ✅ | 输出 `快速模式需要先设置主模型：/model <model-id>`，随后状态仍为已禁用；`FastCommandTest` 18 项通过（新增 1 个用例） |
 | 空模型名提示 | `/effort max`（无模型） | ✅ | 输出 `模型 未设置 不支持 max effort，已降级为 high`；`EffortCommandTest` 21 项通过（新增 1 个用例） |
+| doctor 供应商回退 | `/doctor`（`.xxx\ux21` 全新 appdata） | ✅ | 修复前 `供应商:  — API 密钥未设置`；修复后 `供应商: openai — API 密钥未设置` |
 

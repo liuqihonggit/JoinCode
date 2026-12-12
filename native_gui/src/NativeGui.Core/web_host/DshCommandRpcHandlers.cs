@@ -12,12 +12,11 @@ internal sealed class DshCommandRpcHandlers {
         _services = services;
     }
 
-    /// <summary>commands/list：引擎斜杠命令目录投影（TASK058 B5 — 引擎 [ChatCommand] 特性为唯一数据源）</summary>
+    /// <summary>commands/list：引擎斜杠命令目录投影（TASK058 B5 — 引擎 [ChatCommand] 特性为唯一数据源；
+    /// 前端自带贡献的同名命令剔除，见 <see cref="DshCommandsProjection.ClientContributedNames"/>）</summary>
     public DshRpcResult CommandsList(JsonElement args) => DshRpcResults.Ok(
         JsonSerializer.SerializeToElement(
-            (_services.Engine?.GetAvailableSlashCommands() ?? [])
-                .Select(DshCommandsProjection.Project)
-                .ToList(),
+            DshCommandsProjection.ProjectAll(_services.Engine?.GetAvailableSlashCommands() ?? []),
             DshJsonContext.Default.ListDshCommandInfo));
 
     /// <summary>

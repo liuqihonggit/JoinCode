@@ -69,4 +69,16 @@ public sealed class DshCommandsTests {
 
         info.Input.Should().BeNull();
     }
+
+    /// <summary>前端自带 /model 贡献：宿主目录同名项必须剔除，否则前端合并时抛冲突异常吞掉整个「指令」分组。</summary>
+    [Fact]
+    public void ProjectAll_DropsClientContributedCommands() {
+        var commands = DshCommandsProjection.ProjectAll([
+            new SlashCommandMetadata { Name = "/model", Description = "切换或查看模型" },
+            new SlashCommandMetadata { Name = "/help", Description = "显示帮助" },
+            new SlashCommandMetadata { Name = "/plan", Description = "计划模式管理" },
+        ]);
+
+        commands.Select(c => c.Name).Should().Equal(["help", "plan"]);
+    }
 }

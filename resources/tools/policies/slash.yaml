@@ -46,6 +46,13 @@ tools:
         effect: allow
       description:
         effect: allow
+  "/room":
+    effect: allow
+    parameters:
+      action:
+        effect: allow
+      args:
+        effect: allow
   "/switch":
     effect: allow
     parameters:

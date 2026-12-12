@@ -31,7 +31,7 @@
 | 4 | 未登录用户应能先用本地命令（诊断/配置/查看） | 登录门只放行 `/help /status /doctor /version /session /resume`；`/clear`、`/tools`、`/config`、`/env`、`/vim`、`/brief`、`/statusline`、`/mcp list`、`/skills`、`/plugin`、`/permissions`、`/history`、`/files`、`/summary`、`/export`、`/tag`、`/workflows`、`/trust`、`/privacy-settings`、`/debuglog`、`/diag`、`/heapdump`、`/cost`、`/stats`、`/context`、`/usage`、`/peers`、`/diff`、`/worktree`、`/agents`、`/tasks` 全部回 `未登录 · 运行 /login 配置凭据后重试` | P1 可发现性（新用户连"有哪些能力"都看不到） | 已修：46 条纯本地命令放行（`/reset-config` 等破坏性命令仍守门）；见 §4 |
 | 5 | TUI 里 `/theme bogus` 的错误应完整可读 | 宿主本地实现用 `ToolResultItem` 单行渲染 + `frame.Right` 硬裁，尾句 `（大小写敏感，如 /theme dark）` 只剩 `（大小写敏感，如 /t` | P1 错误提示（可操作建议丢失） | 已修：摘要按帧宽折行（见 §4） |
 | 6 | 输入 `/` 应能知道"还有多少命令、怎么翻" | 建议框固定 6 行、无溢出提示；`/` 空查询走"最近使用 top5 + 1"，用户无法判断是否还有更多命令 | P2 补全可发现性 | 已修：溢出提示行（见 §4） |
-| 7 | `/tools` 应可用于找工具 | 一次性打印 385 个工具（65,116 字符），无过滤、无分页、无"如何缩小范围"提示 | P2 输出可用性 | 待修：`/tools <关键词>` 过滤 |
+| 7 | `/tools` 应可用于找工具 | 一次性打印 385 个工具（65,116 字符），无过滤、无分页、无"如何缩小范围"提示 | P2 输出可用性 | 已修：关键词过滤 + 尾部提示（见 §4） |
 | 8 | 输入 `/he` 应只命中相关命令 | `/tasks`（别名 `bashes`）、`/rewind` 等因**别名子序列**匹配混入结果 | P3 建议噪声 | 待修：短查询不参与别名字序列 |
 | 9 | 命令输出前缀应统一 | 宿主本地反馈用 `⎿`，引擎命令输出用 `●`，同一 `/theme` 在两种路径下形态不同 | P3 视觉一致 | 待修（随 #5 一并） |
 | 10 | 命令输出里不该出现内部服务名 | `/clear` 输出首行 `IFileSuggestionCache 服务未初始化`；`/vim` 输出首行 `IVimEngine 服务未初始化` —— 内部 DI 缺失诊断泄漏到用户可见输出，且用户无从处理 | P2 错误提示噪声 | 已修：新增可选依赖通道（见 §4） |
@@ -59,6 +59,7 @@
 | `ChatCommandBase.GetOptionalService<T>`（可选依赖缺失即静默，两种重载）+ `ClearCommand` 19 处、`VimCommand` 8 处改用 | `/clear`、`/vim`（以及将来任何"缺失即降级"的依赖） | ✅ | 未登录态 TUI：`/clear` 首行内部诊断消失，直接 `聊天历史已清空，上下文已释放`；`/vim` 直接 `编辑模式: Vim`，无 `IVimEngine 服务未初始化`；流内 `IFileSuggestionCache`/`IVimEngine` 出现次数 0 |
 | `SlashCommandRunner`：取消不报错 + 异常保留半截输出（`OperationCanceledException` 分流） | TUI/管道所有斜杠命令执行（`SlashCommandRunner.RunAsync`） | ✅ | `SlashCommandRunnerTests` 6 passed（新增 `RunAsync_Canceled_KeepsPartialOutputWithoutEnglishException`、`RunAsync_Throws_KeepsPartialOutputAndAppendsFailure`：断言半截输出保留、无 `命令执行失败`、无 `canceled`）；真机 `/worktree` 正常出 `=== Worktree 列表 ===`（打断时序不可稳定复现，以单测锁定） |
 | `SuggestionBox.MeasureHeight/Render` 溢出提示行（`还有 N 条 · ↑↓ 浏览 · Tab 补全`） | 斜杠命令建议、参数建议、`@` 文件补全、shell 补全（共用同一渲染器） | ✅ | TUI 120 列真实帧：输入 `/` → 6 行命令 + 第 7 行 `还有 77 条 · ↑↓ 浏览 · Tab 补全`（未登录态 83 条可见）；`SuggestionBoxTests`/`ReplShellSuggestionsTests` 40 passed（新增 `Render_Overflow_ShowsRemainingCountAndKeyHints`、`Render_NoOverflow_NoHintRow`） |
+| `/tools [关键词]` 过滤（名称/描述大小写不敏感命中 + 命中数与总数 + 无命中指引） | `/tools`（TUI、管道、MCP `tools`） | ✅ | 管道：`/tools git` → `=== 匹配「git」的工具 (14 / 400) ===` 并列出 `git_log`/`git_branch`；`/tools zzzqq` → `没有名称或描述匹配「zzzqq」的工具。/ 共 400 个工具，输入 /tools 查看全部。`；未带关键词时尾部追加 `提示: /tools <关键词> 可按名称或描述过滤（如 /tools git）` |
 
 ## 5. 未验证路径
 

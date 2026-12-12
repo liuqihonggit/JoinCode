@@ -179,6 +179,34 @@ public sealed class DshPermissionPlanProjectionTests {
             "run/done 必须按同一 commandId 配对，前端才能折叠成一个节点");
     }
 
+    /// <summary>
+    /// 模型切换必须推 <c>modelSelection</c> 投影帧：前端模型按钮读 <c>projection.modelSelection.next</c>，
+    /// 只回 RPC 结果时按钮一直显示旧模型（真机现象：选 claude-sonnet-4-5 后仍显示 deepseek-v4-pro）。
+    /// </summary>
+    [Fact]
+    public async Task PublishModelSelectionProjection_CarriesNextSelection() {
+        var (services, transcripts, _) = await CreateAsync();
+        await using var _transcripts = transcripts;
+        var frames = new List<DshSessionControlProjection>();
+        using var control = services.Control.Attach(frame => {
+            frames.Add(frame);
+            return Task.CompletedTask;
+        });
+        services.Sessions.SetCurrentModelSelection("anthropic", "claude-sonnet-4-5");
+
+        await services.PublishModelSelectionProjectionAsync(SessionId, CancellationToken.None);
+
+        var frame = frames.SingleOrDefault(f => f.Key == "modelSelection")
+            ?? throw new Xunit.Sdk.XunitException("期望推送 modelSelection 投影帧");
+        frame.SessionId.Should().Be(SessionId);
+        frame.Value.GetProperty("next").GetProperty("provider").GetString().Should().Be("anthropic");
+        frame.Value.GetProperty("next").GetProperty("model").GetString().Should().Be("claude-sonnet-4-5");
+
+        var snapshot = await services.Sessions.ProjectionsAsync(SessionId, CancellationToken.None)
+            ?? throw new Xunit.Sdk.XunitException("期望会话投影存在");
+        snapshot.Values.ModelSelection?.Next?.Model.Should().Be("claude-sonnet-4-5", "重开会话也要回显切换后的模型");
+    }
+
     [Fact]
     public async Task ControlHub_Publish_DeliversToAttachedListeners_AndDetachStops() {
         var hub = new DshSessionControlHub();

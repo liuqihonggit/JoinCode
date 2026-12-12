@@ -151,6 +151,12 @@ internal sealed class DshSessionRpcHandlers {
         if (request.ReasoningEffort is { } effort && EffortLevelExtensions.FromValue(effort) is { } level) {
             await engine.SetEffortLevelAsync(level, cancellationToken);
         }
+        // 模型是应用级状态：目录 default 与会话投影 next 都要刷新，否则模型按钮仍显示旧值
+        _services.Models.AttachEngine(engine.CurrentVendor, engine.CurrentModelId, engine.VendorModelMap);
+        _services.Sessions.SetCurrentModelSelection(engine.CurrentVendor, engine.CurrentModelId);
+        foreach (var openSessionId in _services.Streams.OpenSessionIds()) {
+            await _services.PublishModelSelectionProjectionAsync(openSessionId, cancellationToken).ConfigureAwait(false);
+        }
         return Ok(new DshSessionSelectModelResult {
             Selected = new DshModelChoice {
                 Provider = engine.CurrentVendor,

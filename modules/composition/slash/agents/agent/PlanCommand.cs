@@ -34,6 +34,12 @@ public sealed class PlanCommand : ChatCommandBase {
             break;
             case PlanSubCommandEnumConstants.Toggle:
             default:
+            // 拼错的选项不能被当成计划描述：/plan --force 会静默进入计划模式并把 "--force" 写成目标
+            if (args.StartsWith('-')) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {args}{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine($"用法: {Usage}");
+                break;
+            }
             await TogglePlanModeAsync(context, args).ConfigureAwait(false);
             break;
         }
@@ -88,6 +94,12 @@ public sealed class PlanCommand : ChatCommandBase {
         var planModeManager = ResolvePlanModeManager(context);
         if (planModeManager is null) {
             TerminalHelper.WriteLine("计划模式管理器不可用");
+            return;
+        }
+
+        // 没进入计划模式时引擎会抛英文 "Not currently in plan mode" — 这不是错误，直接说明现状
+        if (!planModeManager.IsInPlanMode) {
+            TerminalHelper.WriteLine("当前不在计划模式");
             return;
         }
 

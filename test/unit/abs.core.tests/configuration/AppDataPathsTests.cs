@@ -27,6 +27,15 @@ public sealed class AppDataPathsTests {
     }
 
     [Fact]
+    public void ProjectConfigFolderName_StaysLocalWhenAppDataFolderIsRooted() {
+        var p = Make(Path.Combine(Path.GetTempPath(), "jcc-appdata-override"));
+
+        p.ProjectConfigFolderName.Should().Be(".jcc",
+            "JCC_APP_DATA_FOLDER 允许绝对路径，项目级 .jcc 不能被带到用户数据目录");
+        p.LocalSettingsRelativePath.Should().Be(".jcc/settings.local.json");
+    }
+
+    [Fact]
     public void LocalSettingsRelativePath_UsesAppDataFolder() {
         var p = Make(".jcc");
         p.LocalSettingsRelativePath.Should().Be(".jcc/settings.local.json");

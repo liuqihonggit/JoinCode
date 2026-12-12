@@ -66,8 +66,12 @@ public sealed class FalvCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        if (args.StartsWith(JccCliArgEnumConstants.Continue)) {
-            var refillArg = args.Length > JccCliArgEnumConstants.Continue.Length ? args[JccCliArgEnumConstants.Continue.Length..].Trim() : string.Empty;
+        // 选项必须整词匹配：旧 StartsWith 会把 --continuex 当成 --continue + x，把 --continue bogus 静默按 default 续费
+        if (ChatCommandBase.TryTakeSubCommand(args, JccCliArgEnumConstants.Continue, out var refillArg)) {
+            if (refillArg.Length > 0 && refillArg.ToLowerInvariant() is not ("rounds" or "tokens" or "both" or "default")) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知续费方式: {refillArg}。用法: /falv --continue [rounds|tokens|both|default]{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
             await ContinueReasoningAsync(engine, refillArg, context.CancellationToken).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
@@ -98,6 +102,12 @@ public sealed class FalvCommand : ChatCommandBase {
             TerminalHelper.WriteLine("推理引擎已重置 — DAG清空，预算恢复，视锥重置");
             break;
             default:
+            // 拼错的 --xxx 不能当假定内容塞进推理引擎（--judgex 曾会静默加入一条假假定）
+            if (args.StartsWith("--", StringComparison.Ordinal)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {args}{AnsiStyleEnumConstants.Reset}");
+                ShowHelp();
+                break;
+            }
             await AddAssumptionAsync(engine, args, context.CancellationToken).ConfigureAwait(false);
             ShowBudgetIfExhausted(engine);
             break;

@@ -258,6 +258,34 @@ public sealed class FalvCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ContinueInvalidMode_ShowsErrorWithoutRefilling() {
+        var engine = CreateEngine(budget: new BudgetStatus { RoundsUsed = 5, RoundsBudget = 5 });
+        var (cmd, context, _) = Arrange(arguments: "--continue bogus", engine: engine);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知续费方式: bogus");
+        output.Should().Contain("用法: /falv --continue [rounds|tokens|both|default]");
+        engine.Verify(e => e.ContinueAsync(It.IsAny<BudgetRefillMode?>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法续费方式不能静默按 default 续费");
+    }
+
+    [Fact]
+    public async Task Execute_ContinuePrefixTypo_IsUnknownOptionNotAssumption() {
+        var engine = CreateEngine();
+        var (cmd, context, _) = Arrange(arguments: "--continuex", engine: engine);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知选项: --continuex");
+        engine.Verify(e => e.AddAssumptionsAsync(It.IsAny<IReadOnlyList<DataItem>>(), It.IsAny<CancellationToken>()), Times.Never,
+            "拼错的选项不能被当成假定内容加入引擎");
+        engine.Verify(e => e.ContinueAsync(It.IsAny<BudgetRefillMode?>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Execute_Continue_Exhausted_RefillsAndContinues() {
         var engine = CreateEngine(budget: new BudgetStatus {
             RoundsUsed = 5,

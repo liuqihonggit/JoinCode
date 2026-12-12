@@ -1,5 +1,7 @@
 ﻿namespace Host.Tests.ChatCommands;
 
+/// <summary>Console/TerminalHelper 输出是进程全局态，含捕获的用例必须串行执行。</summary>
+[Collection("ConsoleOutput")]
 public sealed class StatusCommandTests {
     [Fact]
     public void Name_Should_Be_status() {

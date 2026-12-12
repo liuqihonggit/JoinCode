@@ -26,6 +26,17 @@ public sealed class LoginCommand : ChatCommandBase {
             : PickProviderName(context);
         var useOAuth = args.Contains("--oauth") || args.Contains("-o");
 
+        // 登录会写入/覆盖凭据：拼错的旗标（如 --oauth2）不能被静默忽略后走 API Key 登录。
+        var unexpected = args
+            .Skip(1)
+            .Where(a => !a.Equals("--oauth", StringComparison.OrdinalIgnoreCase)
+                && !a.Equals("-o", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (unexpected.Length > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', unexpected)}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         var definition = ResolveProviderDefinition(context, providerName);
         if (definition is null) {
             var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));

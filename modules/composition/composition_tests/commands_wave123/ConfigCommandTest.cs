@@ -83,6 +83,20 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_SetModelWithoutProfile_ExplainsChooseVendorFirst() {
+        var (cmd, config, context) = Arrange(arguments: "set model gpt-4o");
+        config.Setup(c => c.GetAsync("profile", It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("设置失败: model");
+        output.Should().Contain("尚未选择供应商");
+        output.Should().Contain("/vendor", "缺少供应商时应给出真正的下一步，而不是只让用户开 debug 日志");
+        config.Verify(c => c.SetAsync("model", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "没有 profile 时写入必然失败，不应先写再报错");
+    }
+
+    [Fact]
     public async Task Execute_SetUnknownKeyWhenPersistFails_ExplainsKeyIsNotWritable() {
         var (cmd, config, context) = Arrange(arguments: "set bogus.key 1");
         config.Setup(c => c.SetAsync("bogus.key", "1", It.IsAny<CancellationToken>())).ReturnsAsync(false);

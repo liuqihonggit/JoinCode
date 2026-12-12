@@ -106,6 +106,15 @@ public sealed class ConfigCommand : ChatCommandBase {
         }
 
         var configService = ResolveConfigService(context);
+
+        // model 落在 vendor.{当前供应商}.model：没有 current.profile 时底层只能报「未能写入」，
+        // 用户看不出缺的是供应商选择。这里先判一次，把可执行的下一步直接说出来。
+        if (string.Equals(key, ConfigKeys.Model, StringComparison.OrdinalIgnoreCase)
+            && string.IsNullOrWhiteSpace(await configService.GetAsync(ConfigKeys.Profile, context.CancellationToken).ConfigureAwait(false))) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}设置失败: model（尚未选择供应商 — 先运行 /vendor <名称> 或 /config set profile <名称>，再设置模型）{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
         var saved = await configService.SetAsync(key, value, context.CancellationToken).ConfigureAwait(false);
         if (!saved) {
             // 写盘失败（含「路径无法解析，什么都没写」）不能报成功 —— 否则用户以为改了，下次启动还是旧值。

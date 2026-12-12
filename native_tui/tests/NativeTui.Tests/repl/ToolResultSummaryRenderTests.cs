@@ -60,6 +60,28 @@ public sealed class ToolResultSummaryRenderTests
     }
 
     [Fact]
+    public void Render_LongSingleLineSummary_WrapsSoTailStaysVisible()
+    {
+        // 真机现象（TASK214）：宿主本地命令反馈走纯摘要形态，长句被 frame.Right 硬裁 —
+        // `/theme bogus` 的「（大小写敏感，如 /theme dark）」在 120 列里只剩「（大小写敏感，如 /t」，
+        // 可操作建议恰好被裁掉。门禁锁：超宽摘要在正文列宽内折行，尾句可见，高度与渲染行数一致。
+        const string tail = "（大小写敏感，如 /theme dark）";
+        var text = "未知主题「bogus」— 合法值: auto dark light light-daltonized dark-daltonized light-ansi dark-ansi" + tail;
+        using var screen = new Screen(cols: 60, rows: 12);
+        var item = new ToolResultItem(text);
+
+        var height = item.MeasureHeight(60);
+        Assert.True(height > 2, "超宽摘要应折行（margin + 多行），实际 " + height);
+
+        item.Render(screen, new Rect(0, 0, 60, 12), Theme.Dark);
+
+        var all = string.Concat(Enumerable.Range(0, 12).Select(row => RowText.Of(screen, row, 0, 60) + "\n"));
+        Assert.Contains("大小写敏感", all);
+        Assert.Contains("/theme dark", all);
+        Assert.True(CountOccurrences(all, "未知主题") == 1, "摘要只渲染一次");
+    }
+
+    [Fact]
     public void Summary_RawTextPreservedForSearch()
     {
         var item = new ToolResultItem("首行\n第二行内容");

@@ -29,7 +29,7 @@
 | 2 | `/help` 列表里长 Usage 应可读 | `/goal`、`/falv`、`/privacy-settings` 的 Usage 超出 44 列上限后按终端宽度硬折行，描述被挤到续行末尾（`| /falv --budget … --reset 结构化推理引擎`），表格错位 | P1 结构统一 | 待修：超长 Usage 独占行 |
 | 3 | `jcc` 非交互管道里跑斜杠命令应只显示命令结果 | 每条命令都先打 `[AI助手] 开始处理` / `供应商: … | 模型: … | 流式: 是` / `凭据与端点由本机 Hub 管理`，命令本身不进 LLM 却伪装成一个模型回合 | P2 表述误导 | 待修：命令输入不打印回合头 |
 | 4 | 未登录用户应能先用本地命令（诊断/配置/查看） | 登录门只放行 `/help /status /doctor /version /session /resume`；`/clear`、`/tools`、`/config`、`/env`、`/vim`、`/brief`、`/statusline`、`/mcp list`、`/skills`、`/plugin`、`/permissions`、`/history`、`/files`、`/summary`、`/export`、`/tag`、`/workflows`、`/trust`、`/privacy-settings`、`/debuglog`、`/diag`、`/heapdump`、`/cost`、`/stats`、`/context`、`/usage`、`/peers`、`/diff`、`/worktree`、`/agents`、`/tasks` 全部回 `未登录 · 运行 /login 配置凭据后重试` | P1 可发现性（新用户连"有哪些能力"都看不到） | 待修：按"纯本地只读/本地状态"逐条放行并真机复验 |
-| 5 | TUI 里 `/theme bogus` 的错误应完整可读 | 宿主本地实现用 `ToolResultItem` 单行渲染 + `frame.Right` 硬裁，尾句 `（大小写敏感，如 /theme dark）` 只剩 `（大小写敏感，如 /t` | P1 错误提示（可操作建议丢失） | 待修：本地反馈折行 |
+| 5 | TUI 里 `/theme bogus` 的错误应完整可读 | 宿主本地实现用 `ToolResultItem` 单行渲染 + `frame.Right` 硬裁，尾句 `（大小写敏感，如 /theme dark）` 只剩 `（大小写敏感，如 /t` | P1 错误提示（可操作建议丢失） | 已修：摘要按帧宽折行（见 §4） |
 | 6 | 输入 `/` 应能知道"还有多少命令、怎么翻" | 建议框固定 6 行、无溢出提示；`/` 空查询走"最近使用 top5 + 1"，用户无法判断是否还有更多命令 | P2 补全可发现性 | 待修：溢出提示行 |
 | 7 | `/tools` 应可用于找工具 | 一次性打印 385 个工具（65,116 字符），无过滤、无分页、无"如何缩小范围"提示 | P2 输出可用性 | 待修：`/tools <关键词>` 过滤 |
 | 8 | 输入 `/he` 应只命中相关命令 | `/tasks`（别名 `bashes`）、`/rewind` 等因**别名子序列**匹配混入结果 | P3 建议噪声 | 待修：短查询不参与别名字序列 |
@@ -50,6 +50,7 @@
 |----------|--------|--------|--------------------|
 | `HelpCommand.ShowCommandDetail`（名/别名解析 + 拼写近邻 + 用法/别名/参数/分类） | `/help <命令>`（TUI、非交互管道、MCP `help`） | ✅ | TUI：`/help model` → `● /model  切换或查看模型 / 分类: 模型 / 用法: /model [model-id|default|info] / 参数: …`；`/help mem` → `/memory … 别名: /mem`；`/help exi` → `未找到命令: /exi（是否想输入 /exit？）`；`/help ?` 管道 → `/help … 别名: /?`；`HelpCommandTest` 9 passed |
 | `/help` 列表排版（长用法独占行 + 描述缩进、终端宽度夹住列宽、去双空行、尾部详情入口） | `/help` 列表（TUI 120 列 / 管道） | ✅ | TUI 120 列帧：`/falv` 用法独占一行 + 描述缩进 6 空格；分类间仅 1 空行；末尾 `查看单条命令详情: /help <命令>`；管道输出同样形态 |
+| `MessageRenderer.RenderToolResultLine` + `ToolResultItem.SummaryLines`（摘要按帧宽折行、续行 5 列缩进） | 所有 `ToolResultItem` 纯摘要（`/theme`、`/export`、登录门、排队反馈、工具结果摘要） | ✅ | TUI 120 列：`/theme bogus` 从「…（大小写敏感，如 /t」变为两行「…（大小写敏感，如 /」+「     /theme dark）」；`/export x` 单行仍单行；`NativeTui.Tests` 3451 passed（新增 `Render_LongSingleLineSummary_WrapsSoTailStaysVisible`） |
 
 ## 5. 未验证路径
 

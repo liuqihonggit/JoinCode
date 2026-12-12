@@ -331,9 +331,32 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
         }
     }
 
-    /// <summary>摘要是否占一行（diff 统计优先；否则取首个非空行非空且未被前缀重复抑制 —
-    /// TASK107 多行摘要单行化 + D 阶段摘要/首输出行去重）。</summary>
-    private bool HasSummaryRow => Stats is { IsEmpty: false } || DisplaySummary.Length > 0;
+    /// <summary>摘要折行缓存 — 按帧宽缓存，<see cref="MeasureHeight"/> 与 <see cref="Render"/> 必须同行数。</summary>
+    private string[]? _summaryLines;
+
+    /// <summary>摘要折行缓存对应帧宽（-1 = 未计算）。</summary>
+    private int _summaryLinesWidth = -1;
+
+    /// <summary>摘要行数（diff 统计恒 1 行；纯文本按帧宽折行 — 长反馈此前被硬裁丢尾句）。</summary>
+    private int SummaryRowCount(int width) => Stats is { IsEmpty: false } ? 1 : SummaryLines(width).Length;
+
+    /// <summary>按帧宽折行后的摘要行（空摘要 = 0 行）。</summary>
+    private string[] SummaryLines(int width)
+    {
+        if (DisplaySummary.Length == 0)
+        {
+            return [];
+        }
+
+        if (_summaryLines is not null && _summaryLinesWidth == width)
+        {
+            return _summaryLines;
+        }
+
+        _summaryLinesWidth = width;
+        _summaryLines = MessageRenderer.WrapToolResultLines(DisplaySummary, width);
+        return _summaryLines;
+    }
 
     /// <summary>原始终端输出全量（null = 无输出块；展开态消费完整数据 — ctrl+o）。</summary>
     public string? RawOutput { get; }
@@ -426,7 +449,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
             + RenderedErrorRows + (ShowsErrorHint ? 1 : 0)
             + RenderedPatchRows + (ShowsPatchHint ? 1 : 0)
         : 1
-            + (HasSummaryRow ? 1 : 0)
+            + SummaryRowCount(width)
             + RenderedPatchRows + (ShowsPatchHint ? 1 : 0)
             + VisibleOutputRowCount + (ShowsOutputHint ? 1 : 0);
 
@@ -488,8 +511,13 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
             return row;
         }
 
-        MessageRenderer.RenderToolResult(screen, DialogLayout.RowFrame(frame, row), theme, DisplaySummary);
-        return row + 1;
+        var lines = SummaryLines(frame.Width);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            MessageRenderer.RenderToolResultLine(screen, DialogLayout.RowFrame(frame, row + i), theme, lines[i], i == 0);
+        }
+
+        return row + lines.Length;
     }
 
     /// <summary>patch 块渲染 — hunk 预览（header dim / 行按 Kind 着色 + gutter 行号 + 语法色段）+ 超限折叠提示。</summary>

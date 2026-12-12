@@ -166,7 +166,7 @@ public sealed class RoomCommand : ChatCommandBase {
         var path = System.IO.Path.GetFullPath(DefaultConfigRelativePath);
         if (fs.FileExists(path)) {
             TerminalHelper.WriteLine($"模板已存在: {path}");
-            TerminalHelper.WriteLine($"{TerminalColors.Muted}要重新生成请先删掉它（里面的成员与密钥变量名是你自己的配置，不覆盖）{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}不会覆盖你的配置。要重新生成，先把旧文件改名备份（如 meeting.json.bak）再执行 /room init；也可以直接编辑现有文件{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

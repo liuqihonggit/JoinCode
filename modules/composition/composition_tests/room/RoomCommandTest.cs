@@ -103,6 +103,8 @@ public sealed class RoomCommandTest {
         var text = await fs.ReadAllTextAsync(path);
         text.Should().Contain("我自己的配置", "已存在时不得覆盖");
         output.Should().Contain("模板已存在");
+        output.Should().Contain("改名备份", "建议重生成时应引导备份，而不是让用户直接删除配置");
+        output.Should().NotContain("请先删掉");
     }
 
     [Fact]

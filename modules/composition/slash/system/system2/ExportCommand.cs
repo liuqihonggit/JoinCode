@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 /// 支持参数：文件名直接写文件，--clipboard 复制到剪贴板，无参数进入交互选择
 /// 对齐 TS ExportDialog 实现，自动从首条用户消息提取智能文件名
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Export, Description = "导出对话到文件或剪贴板", Usage = "/export [filename|--clipboard]", Category = ChatCommandCategory.System, ArgumentHint = "[filename|--clipboard]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Export, Description = "导出对话到文件或剪贴板", Usage = "/export [filename|--clipboard]", Category = ChatCommandCategory.System, ArgumentHint = "[filename|--clipboard]", IsAvailableWithoutLogin = true)]
 [ChatCommandArg("target", Type = "string", Description = "导出目标：文件名或 --clipboard", Enum = new[] { "--clipboard" })]
 public sealed class ExportCommand : ChatCommandBase {
     /// <summary>

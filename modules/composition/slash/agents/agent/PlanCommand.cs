@@ -24,12 +24,15 @@ public sealed class PlanCommand : ChatCommandBase {
             break;
             case PlanSubCommandEnumConstants.Off:
             case PlanSubCommandEnumConstants.Exit:
+            if (RejectExtraArgs(parts)) break;
             await ExitPlanModeAsync(context).ConfigureAwait(false);
             break;
             case PlanSubCommandEnumConstants.Status:
+            if (RejectExtraArgs(parts)) break;
             await ShowPlanStatusAsync(context).ConfigureAwait(false);
             break;
             case PlanSubCommandEnumConstants.Open:
+            if (RejectExtraArgs(parts)) break;
             await OpenPlanFileAsync(context, context.GetCommandServices().FileSystem).ConfigureAwait(false);
             break;
             case PlanSubCommandEnumConstants.Toggle:
@@ -45,6 +48,16 @@ public sealed class PlanCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>
+    /// status/off/open 不接受描述参数：多余词会被静默忽略，用户以为筛选条件生效。
+    /// </summary>
+    private static bool RejectExtraArgs(string[] parts) {
+        if (parts.Length <= 1) return false;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', parts[1..])}。用法: /plan {parts[0].ToLowerInvariant()}{AnsiStyleEnumConstants.Reset}");
+        return true;
     }
 
     private static async Task TogglePlanModeAsync(ChatCommandContext context, string args) {

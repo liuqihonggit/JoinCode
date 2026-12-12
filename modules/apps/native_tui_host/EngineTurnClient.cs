@@ -274,8 +274,15 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
         // ADR 0165 — 每条查询独立 consumer，_fullResponse/_thinkingContent/_messageId 绝不跨查询共享
         var consumer = new InProcessEventConsumer(_events, queryId: submit.QueryId, messageIds: _messageIds);
         _events.Enqueue(new BridgeEvent.TurnStarted { QueryId = submit.QueryId });
-        var task = RunTurnAsync(ProjectImageAttachments(submit.Input, submit.Images), consumer,
-            cts.Token, newConversationTask, submit.QueryId);
+        // 回合不得在 Actor 线程内联执行：斜杠命令的同步交互（/login 密码框、/hooks 确认）
+        // 会在命令体内阻塞等对话框结果，而 Actor 回执后才能解除 Post 的同步等待 ——
+        // 内联执行时 Actor 卡在命令里，UI 线程卡在 Post 里，两侧互等人：对话框不渲染、按键全吞、
+        // 连 /exit 都退不出去（真机复现：/login 后 50ms 内主循环停摆）。
+        // 与 ADR 0142 同一条结论：同步确认不得落在 UI/ Actor 线程。放线程池执行，Actor 只做状态簿记。
+        var input = ProjectImageAttachments(submit.Input, submit.Images);
+        var task = Task.Run(
+            () => RunTurnAsync(input, consumer, cts.Token, newConversationTask, submit.QueryId),
+            CancellationToken.None);
         var run = new QueryRun(cts, task);
         _runs[submit.QueryId] = run;
         _ = task.ContinueWith(static (_, state) => (state as QueryRun)?.Dispose(), run,

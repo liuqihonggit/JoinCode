@@ -288,6 +288,18 @@ public sealed class ModelCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ExtraTokens_ShowsUnknownArgumentsWithoutSwitching() {
+        var (cmd, context, _, _) = Arrange("model-b extra", catalog: CreateCatalog(), fastMode: CreateFastMode());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("/model [model-id|default|info]");
+        output.Should().NotContain("已切换模型", "多余 token 时输入有误，不能按第一个词静默切换");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ModelCommand();
         cmd.Name.Should().Be("model");

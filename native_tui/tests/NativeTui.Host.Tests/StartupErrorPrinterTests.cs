@@ -25,6 +25,14 @@ public sealed class StartupErrorPrinterTests
         Assert.Contains("缺少 API Key", text);
     }
 
+    /// <summary>中文错误文案（TASK214 起）也要能提取供应商，不能退回「未知」。</summary>
+    [Fact]
+    public void ExtractVendor_SupportsChineseSupplierMessage()
+    {
+        Assert.Equal("deepseek", StartupErrorPrinter.ExtractVendor("供应商 'deepseek' 的 API Key 被上游拒绝"));
+        Assert.Equal("openai", StartupErrorPrinter.ExtractVendor("Provider 'openai' 配置无效"));
+    }
+
     /// <summary>检查点 — 两级 profile 覆盖链可见（项目级覆盖用户级是闪退根因，必须暴露）。</summary>
     [Fact]
     public void Format_ShowsProfileOverrideChain()

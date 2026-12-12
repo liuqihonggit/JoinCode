@@ -37,7 +37,8 @@ public sealed class ResumeCommand : ChatCommandBase {
 
         var args = GetNormalizedArgs(context);
         if (!string.IsNullOrWhiteSpace(args)) {
-            var searchTerm = args.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? args;
+            // 标题搜索词可含空格：只取第一个词会让 /resume my project 搜 "my"，永远匹配不到真实标题
+            var searchTerm = args.Trim();
             await ResumeWithArgumentAsync(searchTerm, context).ConfigureAwait(false);
         } else {
             await ListSessionsAsync(context, showAllProjects: false).ConfigureAwait(false);
@@ -61,7 +62,9 @@ public sealed class ResumeCommand : ChatCommandBase {
                     return;
                 }
             } catch (ArgumentException) {
-                TerminalHelper.WriteLine($"[ResumeCommand] '{searchTerm}' 含非法字符，跳过精确匹配");
+                // 带空格的标题搜索词不是合法 sessionId，但这只是回退到标题搜索的正常路径，
+                // 不该把内部诊断打印给用户（否则每次按标题搜索都先报一次「含非法字符」）
+                Diag.WriteLine($"[ResumeCommand] '{searchTerm}' 不是合法 sessionId，回退标题搜索");
             }
         }
 

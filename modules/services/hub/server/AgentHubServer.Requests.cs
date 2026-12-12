@@ -5,16 +5,19 @@ public sealed partial class AgentHubServer {
     private async Task HandleModelsAsync(HttpListenerContext context) {
         var models = new List<HubModelInfo>();
         var currentCatalog = _catalog;
+        var usableProviders = UsableProviderNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var name in currentCatalog.GetProviderNames()) {
             var entry = currentCatalog[name];
+            var available = usableProviders.Contains(name);
 
             foreach (var model in entry.Models) {
                 models.Add(new HubModelInfo {
                     Name = model.Id,
                     Provider = name,
                     OwnedBy = name,
-                    ContextWindow = model.ContextWindow
+                    ContextWindow = model.ContextWindow,
+                    Available = available
                 });
             }
 
@@ -26,7 +29,8 @@ public sealed partial class AgentHubServer {
                         Name = currentId,
                         Provider = name,
                         OwnedBy = name,
-                        ContextWindow = entry.CurrentModel.ContextWindow
+                        ContextWindow = entry.CurrentModel.ContextWindow,
+                        Available = available
                     });
                 }
             }

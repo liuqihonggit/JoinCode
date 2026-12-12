@@ -75,6 +75,9 @@ public sealed partial class ModelCatalog(IProviderDefinitionRegistry registry, I
                 baseModels = baseModels.Where(m => whitelist.Contains(m.Id, StringComparer.OrdinalIgnoreCase)).ToArray();
             }
 
+            // 合并 IModelConfigLoader 的描述：Hub /v1/models 用 Description 标注「无可用凭据」，模型选择器才能看见。
+            baseModels = MergeLoaderDescriptions(baseModels, provider);
+
             var customModelId = Environment.GetEnvironmentVariable(JccEnvVar.CustomModelOption.ToValue());
             if (string.IsNullOrWhiteSpace(customModelId))
                 return baseModels.ToArray();
@@ -101,6 +104,21 @@ public sealed partial class ModelCatalog(IProviderDefinitionRegistry registry, I
         }
 
         return [];
+    }
+
+    /// <summary>把模型配置加载器里的描述合并到目录条目 — Hub /v1/models 用 Description 标注「无可用凭据」。</summary>
+    private IEnumerable<ModelEntry> MergeLoaderDescriptions(IEnumerable<ModelEntry> baseModels, string provider) {
+        var loaderModels = _modelConfigLoader?.GetModels(provider);
+        if (loaderModels is not { Length: > 0 }) return baseModels;
+
+        var descriptions = loaderModels
+            .Where(m => !string.IsNullOrWhiteSpace(m.Description))
+            .ToDictionary(m => m.Id, m => m.Description, StringComparer.OrdinalIgnoreCase);
+        if (descriptions.Count == 0) return baseModels;
+
+        return baseModels.Select(m => descriptions.TryGetValue(m.Id, out var description)
+            ? new ModelEntry(m.Id, m.DisplayName, m.ContextWindow, description)
+            : m).ToArray();
     }
 
     /// <summary>

@@ -275,6 +275,32 @@ public class HubErrorGuidanceTests : IAsyncDisposable {
         }
     }
 
+    /// <summary>模型目录要告诉客户端哪些供应商当前没有可用凭据 — 56 个模型全标成可用会继续骗人。</summary>
+    [Fact]
+    public async Task Models_MarksProvidersWithoutUsableCredential() {
+        Environment.SetEnvironmentVariable(KeyAEnvName, null);
+        Environment.SetEnvironmentVariable(KeyBEnvName, "key-b");
+        try {
+            await StartHubAsync(
+                BuildSettings(("http://localhost:9997/v1", "model-a"), ("http://localhost:9998/v1", "model-b")),
+                ProviderDefinitionRegistry.CreateEmpty());
+
+            using var client = new HttpClient();
+            var json = await client.GetStringAsync($"http://localhost:{_port}/v1/models");
+            using var doc = JsonDocument.Parse(json);
+            var data = doc.RootElement.GetProperty("data");
+
+            data.EnumerateArray().Should().Contain(item =>
+                item.GetProperty("provider").GetString() == "provider-a"
+                && !item.GetProperty("available").GetBoolean(), "provider-a 没有 Key");
+            data.EnumerateArray().Should().Contain(item =>
+                item.GetProperty("provider").GetString() == "provider-b"
+                && item.GetProperty("available").GetBoolean(), "provider-b 有 Key");
+        } finally {
+            Environment.SetEnvironmentVariable(KeyBEnvName, null);
+        }
+    }
+
     /// <summary>错误体里取可执行的那句话（Hub 输出 JSON，非 ASCII 会被转义 — 不能直接对原文断言）。</summary>
     private static async Task<string> ReadErrorAsync(HttpResponseMessage response) {
         var body = await response.Content.ReadAsStringAsync();

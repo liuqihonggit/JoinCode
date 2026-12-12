@@ -109,6 +109,17 @@ public sealed class PrivacySettingsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_CrashReportsWithoutValue_UsageUsesRunnableCommandName() {
+        var (cmd, context, config) = Arrange("crash-reports");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        output.Should().Contain("用法: /privacy-settings crash-reports on|off");
+        output.Should().NotContain("crashReports", "crashReports 只是配置键名，不能当成可执行命令教给用户");
+    }
+
+    [Fact]
     public async Task Execute_PrefixTypo_DoesNotToggleSetting() {
         var (cmd, context, config) = Arrange("telemetryon");
 

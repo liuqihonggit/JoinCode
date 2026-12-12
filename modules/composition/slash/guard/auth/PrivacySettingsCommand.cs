@@ -30,11 +30,11 @@ public sealed class PrivacySettingsCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  崩溃报告: {(crashReports == "on" ? "已启用" : "未启用")}");
         } else if (ChatCommandBase.TryTakeSubCommand(args, "telemetry", out var telemetryValue)) {
             // 边界匹配：旧 StartsWith 让 /privacy-settings telemetryon 命中 telemetry + on，拼错也把遥测打开
-            await SetPrivacySettingAsync(configService, "privacy.telemetry", "遥测", telemetryValue, context.CancellationToken).ConfigureAwait(false);
+            await SetPrivacySettingAsync(configService, "privacy.telemetry", "遥测", "telemetry", telemetryValue, context.CancellationToken).ConfigureAwait(false);
         } else if (ChatCommandBase.TryTakeSubCommand(args, "analytics", out var analyticsValue)) {
-            await SetPrivacySettingAsync(configService, "privacy.analytics", "分析", analyticsValue, context.CancellationToken).ConfigureAwait(false);
+            await SetPrivacySettingAsync(configService, "privacy.analytics", "分析", "analytics", analyticsValue, context.CancellationToken).ConfigureAwait(false);
         } else if (ChatCommandBase.TryTakeSubCommand(args, "crash-reports", out var crashValue)) {
-            await SetPrivacySettingAsync(configService, "privacy.crashReports", "崩溃报告", crashValue, context.CancellationToken).ConfigureAwait(false);
+            await SetPrivacySettingAsync(configService, "privacy.crashReports", "崩溃报告", "crash-reports", crashValue, context.CancellationToken).ConfigureAwait(false);
         } else {
             TerminalHelper.WriteLine($"未知设置: {args}");
             TerminalHelper.WriteLine("支持: telemetry, analytics, crash-reports");
@@ -49,9 +49,11 @@ public sealed class PrivacySettingsCommand : ChatCommandBase {
         return value ?? defaultValue;
     }
 
-    private static async Task SetPrivacySettingAsync(IConfigurationService? configService, string key, string label, string subArgs, CancellationToken ct) {
+    private static async Task SetPrivacySettingAsync(IConfigurationService? configService, string key, string label, string commandName, string subArgs, CancellationToken ct) {
         if (subArgs is not ("on" or "off")) {
-            TerminalHelper.WriteLine($"用法: /privacy-settings {key.Split('.')[1]} on|off");
+            // 用法里的设置名必须是用户实际能敲的命令名：crashReports 只存在于配置键里，
+            // 用户照抄会得到「未知设置」。
+            TerminalHelper.WriteLine($"用法: /privacy-settings {commandName} on|off");
             return;
         }
 

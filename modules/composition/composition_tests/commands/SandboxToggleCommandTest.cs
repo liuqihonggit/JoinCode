@@ -268,6 +268,36 @@ public sealed class SandboxToggleCommandTest {
         manager.Verify(m => m.EnterSandboxAsync(It.IsAny<SandboxOptions>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData("on bogus")]
+    [InlineData("enable extra")]
+    [InlineData("off bogus")]
+    [InlineData("disable extra")]
+    [InlineData("status extra")]
+    public async Task Execute_FixedArgSubcommandWithExtraTokens_ShowsErrorWithoutAction(string arguments) {
+        var (cmd, manager, _, context, _) = Arrange(arguments: arguments);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数:", "多余 token 不能被静默丢弃");
+        output.Should().Contain("不接受额外参数");
+        manager.Verify(m => m.EnterSandboxAsync(It.IsAny<SandboxOptions>(), It.IsAny<CancellationToken>()), Times.Never);
+        manager.Verify(m => m.ExitSandboxAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_SwitchWithExtraTokens_ShowsErrorWithoutSwitching() {
+        var (cmd, manager, _, context, _) = Arrange(arguments: "switch docker bogus");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: docker bogus");
+        manager.Verify(m => m.SwitchProviderAsync(It.IsAny<SandboxType>(), It.IsAny<CancellationToken>()), Times.Never,
+            "多余参数不应仍按首个 token 切换");
+    }
+
     [Fact]
     public async Task Execute_UnknownSubcommand_ShowsErrorAndHelp() {
         var (cmd, manager, _, context, _) = Arrange(arguments: "bogus");

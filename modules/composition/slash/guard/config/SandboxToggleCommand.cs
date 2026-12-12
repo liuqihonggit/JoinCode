@@ -33,6 +33,13 @@ public sealed class SandboxToggleCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        if (HasStrayArguments(subCommand, parts)) {
+            // on/off/status/switch 的参数个数固定；静默丢弃多余 token 会让 /sandbox on bogus 看起来「执行成功」
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', parts[1..])}（子命令 {subCommand} 不接受额外参数）{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"用法: /sandbox-toggle {subCommand}；子命令清单见 /sandbox-toggle help");
+            return ChatCommandResult.Continue();
+        }
+
         if (subCommand is "exclude") {
             HandleExclude(context, args);
         } else if (subCommand is "switch") {
@@ -68,6 +75,15 @@ public sealed class SandboxToggleCommand : ChatCommandBase {
 
         return ChatCommandResult.Continue();
     }
+
+    /// <summary>子命令是否收到多余参数 — exclude/switch 之外的分支参数个数固定，多余 token 必须报错而不是静默丢弃。</summary>
+    /// <param name="subCommand">小写化的子命令词。</param>
+    /// <param name="parts">空白切分后的全部参数。</param>
+    private static bool HasStrayArguments(string subCommand, string[] parts) => subCommand switch {
+        "on" or "enable" or "off" or "disable" or "status" => parts.Length > 1,
+        "switch" => parts.Length > 2,
+        _ => false,
+    };
 
     /// <summary>是否为会被企业策略锁定的本地修改 — 只读子命令（status/help/无参数/exclude 无模式）不拦。</summary>
     private static bool IsPolicyLockedMutation(string subCommand, bool hasArgument) => subCommand switch {

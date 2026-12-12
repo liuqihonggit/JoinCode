@@ -19,9 +19,18 @@ public sealed class McpCommand : ChatCommandBase {
         switch (actionStr) {
             case CrudActionEnumConstants.List:
             case CrudActionEnumConstants.Ls:
+            if (args.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: /mcp list{AnsiStyleEnumConstants.Reset}");
+                break;
+            }
             await ListServersAsync(context).ConfigureAwait(false);
             break;
             case McpActionEnumConstants.Status:
+            // status 是全局视图，不接受服务器名：静默忽略会让用户以为看到的是该服务器状态
+            if (args.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: /mcp status{AnsiStyleEnumConstants.Reset}");
+                break;
+            }
             await ShowStatusAsync(context).ConfigureAwait(false);
             break;
             case CrudActionEnumConstants.Create:

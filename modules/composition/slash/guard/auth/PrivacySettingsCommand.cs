@@ -28,12 +28,13 @@ public sealed class PrivacySettingsCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  遥测:     {(telemetry == "on" ? "已启用" : "未启用")}");
             TerminalHelper.WriteLine($"  分析:     {(analytics == "on" ? "已启用" : "未启用")}");
             TerminalHelper.WriteLine($"  崩溃报告: {(crashReports == "on" ? "已启用" : "未启用")}");
-        } else if (args.StartsWith("telemetry")) {
-            await SetPrivacySettingAsync(configService, "privacy.telemetry", "遥测", args["telemetry".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
-        } else if (args.StartsWith("analytics")) {
-            await SetPrivacySettingAsync(configService, "privacy.analytics", "分析", args["analytics".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
-        } else if (args.StartsWith("crash-reports")) {
-            await SetPrivacySettingAsync(configService, "privacy.crashReports", "崩溃报告", args["crash-reports".Length..].Trim(), context.CancellationToken).ConfigureAwait(false);
+        } else if (ChatCommandBase.TryTakeSubCommand(args, "telemetry", out var telemetryValue)) {
+            // 边界匹配：旧 StartsWith 让 /privacy-settings telemetryon 命中 telemetry + on，拼错也把遥测打开
+            await SetPrivacySettingAsync(configService, "privacy.telemetry", "遥测", telemetryValue, context.CancellationToken).ConfigureAwait(false);
+        } else if (ChatCommandBase.TryTakeSubCommand(args, "analytics", out var analyticsValue)) {
+            await SetPrivacySettingAsync(configService, "privacy.analytics", "分析", analyticsValue, context.CancellationToken).ConfigureAwait(false);
+        } else if (ChatCommandBase.TryTakeSubCommand(args, "crash-reports", out var crashValue)) {
+            await SetPrivacySettingAsync(configService, "privacy.crashReports", "崩溃报告", crashValue, context.CancellationToken).ConfigureAwait(false);
         } else {
             TerminalHelper.WriteLine($"未知设置: {args}");
             TerminalHelper.WriteLine("支持: telemetry, analytics, crash-reports");

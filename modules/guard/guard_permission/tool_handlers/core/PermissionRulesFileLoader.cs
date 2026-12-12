@@ -26,6 +26,10 @@ public static class PermissionRulesFileLoader {
         }
 
         var permissions = settings?.Current?.Permissions;
+        // additionalDirectories 与 allow/deny 同源：删除即撤回，否则 /add-dir --remember 保存的目录永不生效、移除后也继续放行
+        options.AdditionalDirectories = permissions?.AdditionalDirectories is { Count: > 0 } directories
+            ? [.. directories]
+            : [];
         var allowRules = ParseSettingsRules(permissions?.Allow);
         var denyRules = ParseSettingsRules(permissions?.Deny);
         var askRules = ParseSettingsRules(permissions?.Ask);

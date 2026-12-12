@@ -35,6 +35,11 @@ public sealed class SamplingCommand : ChatCommandBase {
 
         // unset → 清除覆盖，回退引擎默认
         if (args[0].Equals("unset", StringComparison.OrdinalIgnoreCase)) {
+            if (args.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}unset 不接受额外参数（收到 {string.Join(' ', args[1..])}）{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine($"用法: {Usage}");
+                return Task.FromResult(ChatCommandResult.Continue());
+            }
             settingsProvider.Temperature = null;
             settingsProvider.MaxTokens = null;
             TerminalHelper.WriteLine("采样参数已重置为引擎默认值");
@@ -55,6 +60,12 @@ public sealed class SamplingCommand : ChatCommandBase {
                 return Task.FromResult(ChatCommandResult.Continue());
             }
             parsedMaxTokens = maxTokens;
+        }
+
+        // 只接受「温度 [最大Token]」两个位置参数：多出来的 token 说明用户以为有第三项能力
+        if (args.Length > 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return Task.FromResult(ChatCommandResult.Continue());
         }
 
         settingsProvider.Temperature = temperature;

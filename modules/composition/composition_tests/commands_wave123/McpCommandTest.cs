@@ -57,6 +57,20 @@ public sealed class McpCommandTest {
         output.Should().Contain("使用 /mcp add <name> <command|url> 添加服务器");
     }
 
+    [Theory]
+    [InlineData("list extra", "未知参数: extra。用法: /mcp list")]
+    [InlineData("status nosuch", "未知参数: nosuch。用法: /mcp status")]
+    public async Task Execute_ListOrStatusWithExtraArgs_ShowsError(string arguments, string expected) {
+        var (cmd, store, context) = Arrange(arguments: arguments);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain(expected, "全局视图子命令不接受额外参数");
+        store.Verify(s => s.GetAllServersAsync(It.IsAny<CancellationToken>()), Times.Never,
+            "参数错误时不应读取配置");
+    }
+
     [Fact]
     public async Task Execute_ListWithServers_RendersTransportDetails() {
         var servers = new Dictionary<string, McpServerScopedEntry> {

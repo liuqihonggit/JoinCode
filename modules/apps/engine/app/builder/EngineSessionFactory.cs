@@ -148,9 +148,11 @@ public sealed class EngineSessionFactory {
 
         SyncModelConfigToDi(host.Services, modelConfigLoader);
 
-        if (!options.Skip.ChatServices)
+        if (!options.Skip.ChatServices) {
+            await SeedWorkspaceDirectoriesAsync(host.Services, fs, cancellationToken).ConfigureAwait(false);
             Core.DependencyInjection.ShellCapabilityInitializer.Initialize(
                 fs, host.Services.GetService<ILogger<EngineSessionFactory>>());
+        }
 
         if (!options.Skip.ModelFetch && !IsEnvSkipModelFetch())
             StartModelFetchBackground(fs, host.Services, cancellationToken);
@@ -184,6 +186,30 @@ public sealed class EngineSessionFactory {
     /// <para>DI 容器构建后 IModelConfigLoader 单例为空，需将 providers 数据灌入 DI 单例</para>
     /// <para>否则 SessionController.DetectModalityMismatch 从 DI 获取空实例，导致模态校验误报</para>
     /// </summary>
+    /// <summary>
+    /// 启动时把 settings 中持久化的额外工作目录（/add-dir --remember）灌入会话工作区。
+    /// <para>WorkspaceService 只持有会话内集合：不加载的话，保存成功的新目录在下一个会话里
+    /// /add-dir 与 /permissions workspace 都看不到，用户会认为 --remember 没生效。</para>
+    /// </summary>
+    private static async Task SeedWorkspaceDirectoriesAsync(IServiceProvider services, IFileSystem fs, CancellationToken cancellationToken) {
+        if (services.GetService<IWorkspaceService>() is not { } workspace) return;
+
+        try {
+            var settings = await SettingsLoader.LoadUserSettingsAsync(fs, cancellationToken).ConfigureAwait(false);
+            var directories = settings?.Current?.Permissions?.AdditionalDirectories;
+            if (directories is not { Count: > 0 }) return;
+
+            foreach (var directory in directories) {
+                if (string.IsNullOrWhiteSpace(directory)) continue;
+                // 已失效的持久化目录不进入会话，避免列表里出现不存在的路径
+                if (!fs.DirectoryExists(directory)) continue;
+                workspace.AddDirectory(directory);
+            }
+        } catch (Exception ex) {
+            services.GetService<ILogger<EngineSessionFactory>>()?.LogWarning(ex, "[EngineSessionFactory] 加载持久化工作目录失败，不影响启动");
+        }
+    }
+
     private static void SyncModelConfigToDi(IServiceProvider services, IModelConfigLoader source) {
         var diModelConfigLoader = services.GetService<IModelConfigLoader>();
         if (diModelConfigLoader is null || diModelConfigLoader == source) return;

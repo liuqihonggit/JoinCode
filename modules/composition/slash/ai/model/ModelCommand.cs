@@ -18,6 +18,12 @@ public sealed class ModelCommand : ChatCommandBase {
         var split = ChatCommandBase.GetSplitArgs(context);
         var args = split.Length > 0 ? split[0] : string.Empty;
 
+        // 模型 ID 不含空格：多余 token 说明输入有误，静默忽略会让 /model opus extra 看起来切换成功
+        if (split.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', split[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
         if (string.IsNullOrEmpty(args)) {
             return ShowModelPickerAsync(context);
         }

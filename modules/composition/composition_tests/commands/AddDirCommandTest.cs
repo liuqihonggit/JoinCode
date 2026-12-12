@@ -5,9 +5,9 @@ namespace Composition.Tests.Commands;
 
 /// <summary>
 /// /add-dir 命令单元测试 — 覆盖空参列目录/目录不存在/成功添加(信任联动+会话提示)/
-/// 重复添加/--remember 持久化(含重复幂等)/工作区服务缺失降级/已信任不重复信任
-/// <para>IWorkspaceService 经 CommandServices 字段注入;ITrustFolderManager 与 IConfigurationService 经 DI 注入;
-/// 目录存在性经 InMemoryFileSystem 验证</para>
+/// 重复添加/--remember 持久化(设置文件 JSON 数组,含重复幂等与写盘失败)/工作区服务缺失降级/已信任不重复信任
+/// <para>IWorkspaceService 经 CommandServices 字段注入;ITrustFolderManager 经 DI 注入;
+/// 目录存在性与设置文件经 InMemoryFileSystem 验证</para>
 /// </summary>
 [Collection("command-output")]
 public sealed class AddDirCommandTest {
@@ -18,7 +18,8 @@ public sealed class AddDirCommandTest {
         Mock<ITrustFolderManager>? trustOverride = null,
         Mock<IConfigurationService>? configOverride = null,
         bool addReturns = true,
-        IReadOnlyList<string>? additionalDirs = null) {
+        IReadOnlyList<string>? additionalDirs = null,
+        IFileSystem? fileSystem = null) {
         var workspace = workspaceOverride ?? new Mock<IWorkspaceService>();
         workspace.Setup(w => w.AddDirectory(It.IsAny<string>())).Returns(addReturns);
         workspace.Setup(w => w.GetAdditionalDirectories()).Returns(additionalDirs ?? []);
@@ -36,7 +37,7 @@ public sealed class AddDirCommandTest {
                 .ReturnsAsync(true);
         }
 
-        var fs = TestFileSystem.Current;
+        var fs = fileSystem ?? TestFileSystem.Current;
         var services = CommandTestHarness.CreateServices(
             fileSystem: fs,
             workspaceService: withWorkspace ? workspace.Object : null,
@@ -155,30 +156,47 @@ public sealed class AddDirCommandTest {
     }
 
     [Fact]
+    public async Task Execute_QuotedPathWithSpaces_AddsDirectory() {
+        var dir = Path.Combine(Path.GetTempPath(), "adddir space");
+        var (cmd, workspace, _, _, context, fs) = Arrange(arguments: $"\"{dir}\"");
+        fs.CreateDirectory(dir);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        workspace.Verify(w => w.AddDirectory(Path.GetFullPath(dir)), Times.Once,
+            "外层引号是手输分隔符，不能留在路径里导致「目录不存在」");
+        output.Should().Contain("已添加工作目录:");
+    }
+
+    [Fact]
     public async Task Execute_WithRemember_PersistsToLocalSettings() {
         var dir = Path.Combine(Path.GetTempPath(), "adddir-remember");
-        var (cmd, _, _, config, context, fs) = Arrange(arguments: $"{dir} --remember");
+        var (cmd, _, _, _, context, fs) = Arrange(arguments: $"{dir} --remember");
         fs.CreateDirectory(dir);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
         var fullPath = Path.GetFullPath(dir);
-        config.Verify(c => c.SetAsync("permissions.additionalDirectories", fullPath, It.IsAny<CancellationToken>()),
-            Times.Once, "--remember 应把目录追加持久化到本地设置");
         output.Should().Contain($"已添加工作目录: {fullPath} (已保存到本地设置)");
+        (await ReadPersistedDirectoriesAsync(fs)).Should().Equal([fullPath], "--remember 应把目录写入设置文件的 additionalDirectories 数组");
     }
 
     [Fact]
     public async Task Execute_WithRemember_PersistFailure_DoesNotClaimSaved() {
         var dir = Path.Combine(Path.GetTempPath(), "adddir-remember-fail");
-        var config = new Mock<IConfigurationService>();
-        config.Setup(c => c.GetAsync("permissions.additionalDirectories", It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string?)null);
-        config.Setup(c => c.SetAsync("permissions.additionalDirectories", It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-        var (cmd, _, _, _, context, fs) = Arrange(arguments: $"{dir} --remember", configOverride: config);
-        fs.CreateDirectory(dir);
+        var inner = TestFileSystem.Current;
+        inner.CreateDirectory(dir);
+        var failingFs = new Mock<IFileSystem>();
+        failingFs.Setup(f => f.DirectoryExists(It.IsAny<string>())).Returns<string>(inner.DirectoryExists);
+        failingFs.Setup(f => f.FileExists(It.IsAny<string>())).Returns<string>(inner.FileExists);
+        failingFs.Setup(f => f.GetCurrentDirectory()).Returns(inner.GetCurrentDirectory());
+        failingFs.Setup(f => f.EditFileAsync(It.IsAny<string>(),
+                It.IsAny<Func<byte[], CancellationToken, Task<EditFileTransformResult<bool>>>>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("磁盘不可写"));
+        var (cmd, _, _, _, context, _) = Arrange(arguments: $"{dir} --remember", fileSystem: failingFs.Object);
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
@@ -189,18 +207,36 @@ public sealed class AddDirCommandTest {
     [Fact]
     public async Task Execute_RememberAlreadyPersisted_DoesNotDuplicate() {
         var dir = Path.Combine(Path.GetTempPath(), "adddir-remember-dup");
-        var fullPath = Path.GetFullPath(dir);
-        var config = new Mock<IConfigurationService>();
-        config.Setup(c => c.GetAsync("permissions.additionalDirectories", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(fullPath);
-        var (cmd, _, _, _, context, fs) = Arrange(arguments: $"{dir} --remember", configOverride: config);
+        var (cmd, _, _, _, context, fs) = Arrange(arguments: $"{dir} --remember");
         fs.CreateDirectory(dir);
+        var fullPath = Path.GetFullPath(dir);
+        await SeedPersistedDirectoryAsync(fs, fullPath);
 
         var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
-            Times.Never, "目录已在持久化列表时不应重复写入相同目录");
+        (await ReadPersistedDirectoriesAsync(fs)).Should().Equal([fullPath], "目录已在持久化列表时不应重复写入相同目录");
+    }
+
+    private static async Task SeedPersistedDirectoryAsync(IFileSystem fs, string directory) {
+        var root = new System.Text.Json.Nodes.JsonObject {
+            ["current"] = new System.Text.Json.Nodes.JsonObject {
+                ["permissions"] = new System.Text.Json.Nodes.JsonObject {
+                    ["additionalDirectories"] = new System.Text.Json.Nodes.JsonArray(directory),
+                },
+            },
+        };
+        var settingsPath = AppDataConstants.Paths.SettingsFilePath;
+        await fs.WriteAllTextAsync(settingsPath, ConfigTextFormat.FromJson(settingsPath, root.ToJsonString()));
+    }
+
+    private static async Task<string[]> ReadPersistedDirectoriesAsync(IFileSystem fs) {
+        var settingsPath = AppDataConstants.Paths.SettingsFilePath;
+        var json = ConfigTextFormat.ToJson(settingsPath, await fs.ReadAllTextAsync(settingsPath));
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        return doc.RootElement.GetProperty("current").GetProperty("permissions")
+            .GetProperty("additionalDirectories").EnumerateArray()
+            .Select(e => e.GetString() ?? string.Empty).ToArray();
     }
 
     [Fact]

@@ -58,3 +58,48 @@ public sealed class UltraplanCommandTest {
             It.Is<string>(p => p.Contains("maximum 10 steps")), It.IsAny<CancellationToken>()), Times.Once);
     }
 }
+
+/// <summary>
+/// /plan 参数守卫 — 拼错的选项不能被当成计划描述直接进入计划模式。
+/// </summary>
+[Collection("command-output")]
+public sealed class PlanCommandTest {
+    private static (ChatCommandContext Context, Mock<IPlanModeManager> PlanMode) Arrange(string arguments) {
+        var planMode = new Mock<IPlanModeManager>();
+        var di = new ServiceCollection();
+        di.AddSingleton(planMode.Object);
+        var commandServices = new CommandServices {
+            ChatService = Mock.Of<IChatService>(),
+            CodeService = Mock.Of<ICodeService>(),
+            PlanService = Mock.Of<IPlanService>(),
+            FileSystem = TestFileSystem.Current,
+            ServiceProvider = di.BuildServiceProvider(),
+        };
+        return (CommandTestHarness.CreateContext(commandServices, arguments: arguments), planMode);
+    }
+
+    [Theory]
+    [InlineData("--force")]
+    [InlineData("-x")]
+    public async Task Execute_FlagLikeToggle_ShowsUnknownOptionWithoutEnteringPlanMode(string arguments) {
+        var (context, planMode) = Arrange(arguments);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new PlanCommand().ExecuteAsync(context));
+
+        output.Should().Contain("未知选项:");
+        output.Should().Contain("/plan");
+        planMode.Verify(m => m.EnterPlanModeAsync(It.IsAny<string?>(), It.IsAny<List<JoinCode.Abstractions.Models.Plan.PlanStepInput>?>(), It.IsAny<CancellationToken>()),
+            Times.Never, "伪选项不能被写成计划目标");
+    }
+
+    [Fact]
+    public async Task Execute_OffWhenNotInPlanMode_ShowsFriendlyStateWithoutEngineError() {
+        var (context, planMode) = Arrange("off");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new PlanCommand().ExecuteAsync(context));
+
+        output.Should().Contain("当前不在计划模式");
+        output.Should().NotContain("Not currently in plan mode", "引擎英文内部错误不应直出给用户");
+        planMode.Verify(m => m.ExitPlanModeAsync(It.IsAny<bool>(), It.IsAny<JoinCode.Abstractions.Models.Plan.AllowedPrompt[]?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+}

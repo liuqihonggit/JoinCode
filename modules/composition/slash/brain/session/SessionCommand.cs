@@ -23,15 +23,29 @@ public sealed class SessionCommand : ChatCommandBase {
         switch (action) {
             case CrudActionEnumConstants.List:
             case CrudActionEnumConstants.Ls:
+            if (RejectExtraArguments(args, 1, "用法: /session list")) break;
             await ShowSessionList(context).ConfigureAwait(false);
             break;
             case "resume" or "open":
             var resumeId = args.Length > 1 ? args[1] : null;
+            if (resumeId is not null && resumeId.StartsWith('-')) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {resumeId}{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine("用法: /session resume <id>");
+                break;
+            }
+            if (RejectExtraArguments(args, 2, "用法: /session resume <id>")) break;
             await ResumeSession(context, resumeId).ConfigureAwait(false);
             break;
             case CrudActionEnumConstants.Delete:
             case CrudActionEnumConstants.Rm:
             var deleteId = args.Length > 1 ? args[1] : null;
+            // 删除不可恢复：多写的 token 不能被静默忽略，否则用户以为删的是整段描述
+            if (deleteId is not null && deleteId.StartsWith('-')) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {deleteId}{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine("用法: /session delete <id>");
+                break;
+            }
+            if (RejectExtraArguments(args, 2, "用法: /session delete <id>")) break;
             await DeleteSession(context, deleteId).ConfigureAwait(false);
             break;
             default:
@@ -41,6 +55,15 @@ public sealed class SessionCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>多余参数直接报错 — 静默忽略会让 /session delete a b 看起来删对了对象。</summary>
+    private static bool RejectExtraArguments(string[] args, int consumed, string usage) {
+        if (args.Length <= consumed) return false;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[consumed..])}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine(usage);
+        return true;
     }
 
     private static async Task ShowSessionList(ChatCommandContext context) {

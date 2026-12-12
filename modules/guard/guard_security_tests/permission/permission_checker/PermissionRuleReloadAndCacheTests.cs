@@ -164,4 +164,28 @@ public sealed class PermissionRuleReloadAndCacheTests {
             await SessionRouter.RemoveScopeAsync(sessionId);
         }
     }
+
+    /// <summary>/add-dir --remember 写入的 additionalDirectories 必须在启动/热加载时进入权限配置，删除即撤回。</summary>
+    [Fact]
+    public async Task LoadAsync_SettingsAdditionalDirectories_ApplyAndRevoke() {
+        await using var fs = new InMemoryFileSystem();
+        var config = CreateConfig();
+        var extra = Path.Combine(Path.GetTempPath(), "perm-extra-dir");
+        var root = new System.Text.Json.Nodes.JsonObject {
+            ["current"] = new System.Text.Json.Nodes.JsonObject {
+                ["permissions"] = new System.Text.Json.Nodes.JsonObject {
+                    ["additionalDirectories"] = new System.Text.Json.Nodes.JsonArray(extra),
+                },
+            },
+        };
+        await WriteSettingsAsync(fs, root.ToJsonString());
+
+        (await PermissionRulesFileLoader.LoadAsync(config, fs)).Should().BeTrue();
+        config.AdditionalDirectories.Should().ContainSingle().Which.Should().Be(extra,
+            "--remember 保存的目录必须进入权限配置，否则持久化后永远不生效");
+
+        await WriteSettingsAsync(fs, "{\"current\": {\"permissions\": {}}}");
+        (await PermissionRulesFileLoader.LoadAsync(config, fs)).Should().BeTrue();
+        config.AdditionalDirectories.Should().BeEmpty("删除 additionalDirectories 后必须撤回，不能沿用旧目录");
+    }
 }

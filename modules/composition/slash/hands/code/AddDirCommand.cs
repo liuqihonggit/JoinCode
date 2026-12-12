@@ -27,6 +27,8 @@ public sealed class AddDirCommand : ChatCommandBase {
             remember = true;
             pathPart = args[..^11].Trim();
         }
+        // 带空格路径通常会被引号包住；引号留在路径里会让 DirectoryExists 必然失败
+        pathPart = ChatCommandBase.Unquote(pathPart);
 
         var fs = context.GetCommandServices().FileSystem;
         if (!fs.DirectoryExists(pathPart)) {
@@ -84,25 +86,66 @@ public sealed class AddDirCommand : ChatCommandBase {
         }
     }
 
-    /// <summary>持久化额外目录；返回是否真的写盘成功（无变更视为成功）。</summary>
+    /// <summary>
+    /// 持久化额外目录到 <c>current.permissions.additionalDirectories</c>（字符串数组）。
+    /// <para>不能走 IConfigurationService：它只写标量，旧实现把分号串写进一个未注册的键，
+    /// 写入回读恒为空 → <c>--remember</c> 永远报「保存设置失败」。数组字段必须直接定点改 JSON 树。</para>
+    /// </summary>
+    /// <returns>写入成功（含已存在）返回 true；异常返回 false。</returns>
     private static async Task<bool> PersistDirectoryAsync(ChatCommandContext context, string fullPath, ILogger? logger = null) {
-        var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
-        if (configService is null) return false;
+        var fs = context.GetCommandServices().FileSystem;
+        var settingsPath = AppDataConstants.Paths.SettingsFilePath;
 
         try {
-            var existing = await configService.GetAsync("permissions.additionalDirectories",
-                context.CancellationToken).ConfigureAwait(false);
-            var dirs = string.IsNullOrEmpty(existing) ? [] : existing.Split(';', StringSplitOptions.RemoveEmptyEntries);
-            var dirSet = new HashSet<string>(dirs, StringComparer.OrdinalIgnoreCase);
-            if (dirSet.Contains(fullPath)) return true;
-            dirs = [.. dirs, fullPath];
-            return await configService.SetAsync("permissions.additionalDirectories",
-                string.Join(";", dirs), context.CancellationToken).ConfigureAwait(false);
+            await fs.EditFileAsync<bool>(settingsPath, (bytes, _) => {
+                var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
+                var root = JsonNode.Parse(ConfigTextFormat.ToJson(settingsPath, content)) as JsonObject ?? new JsonObject();
+                var current = root["current"] as JsonObject ?? new JsonObject();
+                root["current"] = current;
+                var permissions = current["permissions"] as JsonObject ?? new JsonObject();
+                current["permissions"] = permissions;
+                var dirs = permissions["additionalDirectories"] as JsonArray ?? new JsonArray();
+                permissions["additionalDirectories"] = dirs;
+
+                if (!ContainsDirectory(dirs, fullPath)) {
+                    dirs.Add(fullPath);
+                }
+
+                var output = ConfigTextFormat.FromJson(settingsPath, root.ToJsonString());
+                return Task.FromResult(new EditFileTransformResult<bool>(
+                    FileEncodingDetector.EncodeString(output, encoding), true));
+            }, context.CancellationToken).ConfigureAwait(false);
+            return true;
+        } catch (FileNotFoundException) {
+            var root = new JsonObject {
+                ["current"] = new JsonObject {
+                    ["permissions"] = new JsonObject {
+                        ["additionalDirectories"] = new JsonArray(fullPath),
+                    },
+                },
+            };
+            var settingsDir = Path.GetDirectoryName(settingsPath);
+            if (!string.IsNullOrEmpty(settingsDir)) {
+                fs.CreateDirectory(settingsDir);
+            }
+            var output = ConfigTextFormat.FromJson(settingsPath, root.ToJsonString());
+            await fs.WriteAllTextAsync(settingsPath, output, context.CancellationToken).ConfigureAwait(false);
+            return true;
         } catch (Exception ex) {
             // 持久化失败不影响本次会话生效，但调用方必须按失败告知
             logger?.LogWarning(ex, "持久化目录设置失败");
             return false;
         }
+    }
+
+    private static bool ContainsDirectory(JsonArray dirs, string fullPath) {
+        foreach (var node in dirs) {
+            if (node is JsonValue value && value.TryGetValue<string>(out var existing)
+                && string.Equals(existing, fullPath, StringComparison.OrdinalIgnoreCase)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void ShowCurrentDirectories(ChatCommandContext context) {

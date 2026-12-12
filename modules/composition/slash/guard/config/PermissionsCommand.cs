@@ -430,7 +430,8 @@ public sealed class PermissionsCommand : ChatCommandBase {
             return Task.CompletedTask;
         }
 
-        var path = args[2];
+        // 带空格路径会被 GetSplitArgs 拆成多个 token：整段拼回再剥引号，否则目录必然「不存在」
+        var path = ChatCommandBase.Unquote(string.Join(' ', args[2..]));
         if (!context.GetCommandServices().FileSystem.DirectoryExists(path)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{string.Format(L.T(StringKey.PermissionsDirNotFound), path)}{AnsiStyleEnumConstants.Reset}");
             return Task.CompletedTask;
@@ -465,7 +466,7 @@ public sealed class PermissionsCommand : ChatCommandBase {
             return Task.CompletedTask;
         }
 
-        var path = Path.GetFullPath(args[2]);
+        var path = Path.GetFullPath(ChatCommandBase.Unquote(string.Join(' ', args[2..])));
 
         var workspaceService = context.GetCommandServices().WorkspaceService;
         if (workspaceService is null) {
@@ -491,6 +492,13 @@ public sealed class PermissionsCommand : ChatCommandBase {
         var workspaceService = context.GetCommandServices().WorkspaceService;
         if (workspaceService is null) {
             TerminalHelper.WriteLine(L.T(StringKey.PermissionsWorkspaceServiceUnavailable));
+            return Task.CompletedTask;
+        }
+
+        // 空清单时 Clear 是 no-op —— 直接报「已清除」会让用户误以为清理掉了什么
+        var existing = workspaceService.GetAdditionalDirectories() ?? [];
+        if (!existing.Any()) {
+            TerminalHelper.WriteLine("当前没有额外工作目录");
             return Task.CompletedTask;
         }
 

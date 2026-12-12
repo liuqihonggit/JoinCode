@@ -174,3 +174,51 @@ public sealed class ForkCommandTest {
         cmd.Aliases.Should().BeEmpty("/branch 是已下线的死命令，不再作为别名兜住 /fork 的分支语义");
     }
 }
+
+/// <summary>
+/// /session 命令参数防御测试 — 删除不可恢复，多余 token 与伪选项不得被静默忽略。
+/// </summary>
+[Collection("command-output")]
+public sealed class SessionCommandTest {
+    private static (SessionCommand Command, ChatCommandContext Context, Mock<ITranscriptService> Transcript) Arrange(
+        string arguments,
+        string sessionId = "current-session") {
+        var transcript = new Mock<ITranscriptService>();
+        var services = CommandTestHarness.CreateServices(configureDi: di => di.AddSingleton(transcript.Object));
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments, sessionId: sessionId);
+        return (new SessionCommand(), context, transcript);
+    }
+
+    [Fact]
+    public async Task Execute_DeleteWithExtraTokens_DoesNotDelete() {
+        var (cmd, context, transcript) = Arrange("delete other-session extra");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: extra");
+        transcript.Verify(t => t.DeleteTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never, "多写了 token 说明用户意图不明确，不能照删第一个 ID");
+    }
+
+    [Fact]
+    public async Task Execute_DeleteWithFlagLikeId_ShowsUnknownOption() {
+        var (cmd, context, transcript) = Arrange("delete --force");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知选项: --force");
+        transcript.Verify(t => t.DeleteTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never, "伪选项不能被当成会话 ID 去删除");
+    }
+
+    [Fact]
+    public async Task Execute_ListWithExtraTokens_ShowsUnknownArguments() {
+        var (cmd, context, _) = Arrange("list extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("/session list");
+    }
+}

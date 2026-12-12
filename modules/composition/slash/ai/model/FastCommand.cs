@@ -69,7 +69,7 @@ public sealed class FastCommand : ToggleCommandBase {
         }
         fastModeService?.Deactivate();
 
-        var primaryModel = fastModeService?.PrimaryModelId ?? "primary model";
+        var primaryModel = string.IsNullOrWhiteSpace(fastModeService?.PrimaryModelId) ? "primary model" : fastModeService.PrimaryModelId;
         TerminalHelper.WriteLine($"快速模式: 已禁用 (使用 {primaryModel})");
 
         await PersistFastModeAsync(context, enabled: false).ConfigureAwait(false);
@@ -96,11 +96,14 @@ public sealed class FastCommand : ToggleCommandBase {
         var config = context.GetCommandServices().WorkflowConfig;
         var isFast = fastModeService?.IsFastModeActive ?? config?.FastMode ?? false;
         var currentModel = isFast
-            ? fastModeService?.FastModelId ?? "unknown"
-            : fastModeService?.PrimaryModelId ?? "unknown";
+            ? FastModeLabel(fastModeService?.FastModelId)
+            : FastModeLabel(fastModeService?.PrimaryModelId);
         TerminalHelper.WriteLine($"快速模式: {(isFast ? "已启用" : "已禁用")} (当前模型: {currentModel})");
         TerminalHelper.WriteLine("使用 /fast on 启用，/fast off 禁用");
 
         return Task.CompletedTask;
     }
+
+    /// <summary>空模型 id（未配置）不能打印成空白括号。</summary>
+    private static string FastModeLabel(string? modelId) => string.IsNullOrWhiteSpace(modelId) ? "未设置" : modelId;
 }

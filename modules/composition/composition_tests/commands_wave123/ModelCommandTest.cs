@@ -60,6 +60,30 @@ public sealed class ModelCommandTest {
     }
 
     [Fact]
+    public async Task Execute_NoArgs_EmptyPrimaryModel_ShowsUnsetInsteadOfBlank() {
+        var catalog = CreateCatalog();
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>())).Returns([]);
+        var (cmd, context, _, _) = Arrange("", catalog: catalog, fastMode: CreateFastMode(primaryModel: ""));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前模型: 未设置");
+        output.Should().Contain("该供应商没有可用模型");
+        output.Should().NotContain("1. 未设置");
+    }
+
+    [Fact]
+    public async Task Execute_NoArgs_BlankVendor_FallsBackToDefaultProvider() {
+        var workflowConfig = new WorkflowConfig { Provider = new ProviderConfig { Vendor = "" } };
+        var (cmd, context, _, _) = Arrange("", catalog: CreateCatalog(), fastMode: CreateFastMode(), workflowConfig: workflowConfig);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 模型列表 (OpenAI) ===");
+        output.Should().NotContain("模型列表 ()");
+    }
+
+    [Fact]
     public async Task Execute_NoArgs_NonInteractive_ShowsTextModelList() {
         var (cmd, context, _, _) = Arrange("", catalog: CreateCatalog(), fastMode: CreateFastMode());
 

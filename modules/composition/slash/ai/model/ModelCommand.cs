@@ -35,17 +35,22 @@ public sealed class ModelCommand : ChatCommandBase {
 
     private async Task<ChatCommandResult> ShowModelPickerAsync(ChatCommandContext context) {
         var fastModeService = ChatCommandBase.GetService<IFastModeService>(context, typeof(IFastModeService));
-        var currentModelId = fastModeService?.PrimaryModelId ?? "unknown";
+        var rawCurrentModelId = fastModeService?.PrimaryModelId;
+        var currentModelId = string.IsNullOrWhiteSpace(rawCurrentModelId) ? string.Empty : rawCurrentModelId;
+        var hasCurrentModel = currentModelId.Length > 0;
         var provider = GetCurrentProvider(context);
         var catalog = ResolveModelCatalog(context);
         if (catalog is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}模型目录不可用 — 无法列出模型。请检查引擎装配（IModelCatalog 未注册）。{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine($"当前模型: {currentModelId}");
+            TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
             return ChatCommandResult.Continue();
         }
 
         var models = catalog.GetModelsForProvider(provider);
-        models = catalog.EnsureCurrentModelInList(models, currentModelId);
+        // 未配置模型时不要把占位文字塞进列表（会变成「1. 未设置 *」这种假模型）
+        if (hasCurrentModel) {
+            models = catalog.EnsureCurrentModelInList(models, currentModelId);
+        }
         var providerName = catalog.GetProviderDisplayName(provider);
         var effortLevel = context.GetCommandServices().ExecutionSettingsProvider?.EffortLevel ?? EffortLevel.Auto;
         var isFastModeActive = fastModeService?.IsFastModeActive ?? false;
@@ -53,12 +58,24 @@ public sealed class ModelCommand : ChatCommandBase {
         // 非交互模式或测试环境回退到文本列表模式
         if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
             TerminalHelper.WriteLine($"=== 模型列表 ({providerName}) ===");
+            if (models.Length == 0) {
+                TerminalHelper.WriteLine("  （该供应商没有可用模型）");
+            }
             for (var i = 0; i < models.Length; i++) {
                 var marker = models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase) ? " *" : "";
                 TerminalHelper.WriteLine($"  {i + 1}. {models[i].DisplayName}{marker}");
             }
-            TerminalHelper.WriteLine($"当前模型: {currentModelId}");
+            TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
+            if (!hasCurrentModel) {
+                TerminalHelper.WriteLine("提示: 用 /model <model-id> 选择模型，或 /model default 恢复默认");
+            }
             TerminalHelper.WriteLine($"推理力度: {effortLevel.ToValue()} | 快速模式: {(isFastModeActive ? "开启" : "关闭")}");
+            return ChatCommandResult.Continue();
+        }
+
+        if (models.Length == 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}该供应商没有可用模型，无法打开选择器。{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
             return ChatCommandResult.Continue();
         }
 
@@ -151,10 +168,11 @@ public sealed class ModelCommand : ChatCommandBase {
         var executionSettings = context.GetCommandServices().ExecutionSettingsProvider;
         var provider = GetCurrentProvider(context);
         var catalog = ResolveModelCatalog(context);
-        var providerName = catalog?.GetProviderDisplayName(provider) ?? provider;
+        var providerName = catalog?.GetProviderDisplayName(provider);
+        if (string.IsNullOrWhiteSpace(providerName)) providerName = provider;
 
-        var primaryModelId = fastModeService?.PrimaryModelId ?? "unknown";
-        var fastModelId = fastModeService?.FastModelId ?? "unknown";
+        var primaryModelId = ModelLabel(fastModeService?.PrimaryModelId);
+        var fastModelId = ModelLabel(fastModeService?.FastModelId);
         var primaryDisplayName = ResolveModelDisplayName(catalog, provider, primaryModelId);
         var fastDisplayName = ResolveModelDisplayName(catalog, provider, fastModelId);
 
@@ -170,8 +188,11 @@ public sealed class ModelCommand : ChatCommandBase {
         return Task.FromResult(ChatCommandResult.Continue());
     }
 
+    /// <summary>模型 id 的展示名 — 空/空白（未配置）不能原样打印成空白行。</summary>
+    private static string ModelLabel(string? modelId) => string.IsNullOrWhiteSpace(modelId) ? "未设置" : modelId;
+
     private static string ResolveModelDisplayName(IModelCatalog? catalog, string provider, string modelId) {
-        if (catalog is null || string.IsNullOrEmpty(modelId) || modelId == "unknown")
+        if (catalog is null || string.IsNullOrEmpty(modelId) || modelId == "未设置")
             return modelId;
         var models = catalog.GetModelsForProvider(provider);
         var match = Array.Find(models, m => m.Id.Equals(modelId, StringComparison.OrdinalIgnoreCase));
@@ -237,9 +258,11 @@ public sealed class ModelCommand : ChatCommandBase {
     }
 
     private static string GetCurrentProvider(ChatCommandContext context) {
-        return context.GetCommandServices().WorkflowConfig?.Provider?.Vendor
-            ?? Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue())
-            ?? VendorKind.OpenAi.ToValue();
+        // 空白 vendor（配置里写了 key 但没值）不能当有效供应商透传：会让模型列表变成「()」且查不到任何模型
+        var configured = context.GetCommandServices().WorkflowConfig?.Provider?.Vendor;
+        if (!string.IsNullOrWhiteSpace(configured)) return configured;
+        var fromEnv = Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue());
+        return string.IsNullOrWhiteSpace(fromEnv) ? VendorKind.OpenAi.ToValue() : fromEnv;
     }
 
     /// <returns>是否已成功持久化；无配置服务视为成功（精简启动）。</returns>

@@ -27,18 +27,32 @@ public sealed class TrustCommand : ChatCommandBase {
                 ShowStatus(manager, workspacePath);
                 break;
             case "add":
-                manager.Trust(workspacePath);
-                TerminalHelper.WriteLine($"{TerminalColors.Success}已信任当前工作区: {workspacePath}{AnsiStyleEnumConstants.Reset}");
+                // 已在信任清单时 Trust 是 no-op，回执不能说成刚完成一次添加
+                if (manager.IsTrusted(workspacePath)) {
+                    TerminalHelper.WriteLine($"当前工作区已信任: {workspacePath}");
+                } else {
+                    manager.Trust(workspacePath);
+                    TerminalHelper.WriteLine($"{TerminalColors.Success}已信任当前工作区: {workspacePath}{AnsiStyleEnumConstants.Reset}");
+                }
                 break;
             case "remove":
-                manager.Untrust(workspacePath);
-                TerminalHelper.WriteLine($"已移除工作区信任: {workspacePath}");
+                // Untrust 对未信任路径静默 no-op —— 不查就报「已移除」会让用户以为撤销了信任
+                if (!manager.IsTrusted(workspacePath)) {
+                    TerminalHelper.WriteLine($"当前工作区未信任: {workspacePath}");
+                } else {
+                    manager.Untrust(workspacePath);
+                    TerminalHelper.WriteLine($"已移除工作区信任: {workspacePath}");
+                }
                 break;
             case "list":
                 ListAll(manager, context.GetCommandServices().FileSystem);
                 break;
             case "clear":
                 var count = manager.GetAllTrustedFolders().Count;
+                if (count == 0) {
+                    TerminalHelper.WriteLine("当前没有信任目录");
+                    break;
+                }
                 manager.ClearAll();
                 TerminalHelper.WriteLine($"已清除所有信任目录 ({count} 个)");
                 break;

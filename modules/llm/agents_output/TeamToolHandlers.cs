@@ -600,12 +600,17 @@ public class TeamToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
         // 只校验显式切换的协议：已有 provider 是装配时认可的，换模型不该被旧 provider 挡死。
-        if (providerPatched && ProtocolKindExtensions.FromValue(nextProvider) is null) {
+        if (providerPatched
+            && VendorKindExtensions.FromValue(nextProvider) is null
+            && ProtocolKindExtensions.FromValue(nextProvider) is null) {
             var diag = BuildValidationDiagnostic("team_set_member_model",
-                $"未知 provider: {nextProvider}（可选: openai-compatible / anthropic / azure / agnes）");
+                $"未知 provider: {nextProvider}（可用: deepseek/openai 等供应商，或 openai-compatible / anthropic / azure / agnes 协议）");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
-        if (providerPatched && _isProtocolEnabled is not null && !_isProtocolEnabled(nextProvider)) {
+        if (providerPatched
+            && ProtocolKindExtensions.FromValue(nextProvider) is not null
+            && _isProtocolEnabled is not null
+            && !_isProtocolEnabled(nextProvider)) {
             var diag = BuildValidationDiagnostic("team_set_member_model",
                 $"provider '{nextProvider}' 未命中已启用的 llm-providers 节点。请改用已启用的协议，或在 profile 里启用它。");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();

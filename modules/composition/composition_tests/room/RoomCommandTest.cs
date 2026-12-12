@@ -73,6 +73,39 @@ public sealed class RoomCommandTest {
     }
 
     [Fact]
+    public async Task New_UnknownProvider_RejectedBeforeAssembling() {
+        await using var fs = new IO.FileSystem.InMemoryFileSystem();
+        var path = System.IO.Path.GetFullPath(System.IO.Path.Combine(".jcc", "meeting.json"));
+        fs.CreateDirectory(System.IO.Path.GetDirectoryName(path) ?? ".jcc");
+        await fs.WriteAllTextAsync(path, """
+            {
+              "meeting_name": "坏供应商会议",
+              "speaking_mode": "free_chat",
+              "budget_usd": 1,
+              "members": [
+                {
+                  "id": "alice",
+                  "provider": "bogus",
+                  "model": "some-model",
+                  "endpoint": "https://example.com/v1",
+                  "api_key_env": "DEEPSEEK_API_KEY"
+                }
+              ]
+            }
+            """);
+        var teamManager = new Mock<ITeamManager>();
+        var (cmd, context) = Arrange("new", teamManager: teamManager.Object, fileSystem: fs);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("members[0].provider");
+        output.Should().Contain("bogus");
+        teamManager.Verify(m => m.CreateTeamAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<CancellationToken>()), Times.Never,
+            "未知供应商不能先建团队再等下一回合炸");
+    }
+
+    [Fact]
     public async Task Init_WritesTemplateWithMeetingName() {
         await using var fs = new IO.FileSystem.InMemoryFileSystem();
         var expected = System.IO.Path.GetFullPath(System.IO.Path.Combine(".jcc", "meeting.json"));

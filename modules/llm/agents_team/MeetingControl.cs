@@ -255,10 +255,15 @@ public static class MeetingControl {
         }
         // 只校验本次显式切换的协议：成员已有 provider 是装配时认可的（如 deepseek），
         // 用户只想换模型时不该被「未知 provider」挡住。
-        if (providerPatched && ProtocolKindExtensions.FromValue(nextProvider) is null) {
-            return Fail($"未知 provider: {nextProvider}（可选: openai-compatible / anthropic / azure / agnes）");
+        if (providerPatched
+            && VendorKindExtensions.FromValue(nextProvider) is null
+            && ProtocolKindExtensions.FromValue(nextProvider) is null) {
+            return Fail($"未知 provider: {nextProvider}（可用: deepseek/openai 等供应商，或 openai-compatible / anthropic / azure / agnes 协议）");
         }
-        if (providerPatched && isProtocolEnabled is not null && !isProtocolEnabled(nextProvider)) {
+        if (providerPatched
+            && ProtocolKindExtensions.FromValue(nextProvider) is not null
+            && isProtocolEnabled is not null
+            && !isProtocolEnabled(nextProvider)) {
             return Fail($"provider '{nextProvider}' 未命中已启用的 llm-providers 节点", "在 profile 的 llm-providers 里启用该协议，或换成已启用的协议");
         }
         if (!string.IsNullOrWhiteSpace(patch.Endpoint) && !ConnectionProfile.IsValidEndpoint(patch.Endpoint)) {

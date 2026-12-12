@@ -201,7 +201,13 @@ public sealed class RoomCommand : ChatCommandBase {
 
         var path = rest.Length > 0 ? rest[0] : DefaultConfigRelativePath;
         var loader = new MeetingConfigLoader(fs);
-        var load = await loader.LoadAsync(path, null, context.CancellationToken).ConfigureAwait(false);
+        // meeting.json 的 provider 既可能是供应商（deepseek/openai），也可能是协议
+        // （openai-compatible/anthropic）；两类都算已知，拼错的才拦。
+        var load = await loader.LoadAsync(
+            path,
+            provider => VendorKindExtensions.FromValue(provider) is not null
+                || ProtocolKindExtensions.FromValue(provider) is not null,
+            context.CancellationToken).ConfigureAwait(false);
 
         if (!load.Success || load.Config is not { } config) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}会议配置没通过检查: {load.Path}{AnsiStyleEnumConstants.Reset}");

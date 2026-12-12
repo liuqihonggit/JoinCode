@@ -19,8 +19,9 @@ public sealed class EngineSession : IAsyncDisposable {
     private readonly bool _isHubSession;
     private volatile bool _loggedIn;
     private volatile string? _credentialHint;
+    private volatile string? _credentialShortHint;
 
-    private EngineSession(EngineSessionFactory.Result engine, EngineTurnClient client, TuiPermissionBridge permissionBridge, TuiAskBridge askBridge, PermissionChecker? checker, IFastModeService? fastMode, TuiCommandCallbacks commandCallbacks, BackgroundTaskEventPump? backgroundPump, bool loggedIn, string? credentialHint) {
+    private EngineSession(EngineSessionFactory.Result engine, EngineTurnClient client, TuiPermissionBridge permissionBridge, TuiAskBridge askBridge, PermissionChecker? checker, IFastModeService? fastMode, TuiCommandCallbacks commandCallbacks, BackgroundTaskEventPump? backgroundPump, bool loggedIn, string? credentialHint, string? credentialShortHint) {
         _engine = engine;
         _client = client;
         _permissionBridge = permissionBridge;
@@ -32,6 +33,7 @@ public sealed class EngineSession : IAsyncDisposable {
         _isHubSession = IsHubConfig(engine.Config);
         _loggedIn = loggedIn;
         _credentialHint = credentialHint;
+        _credentialShortHint = credentialShortHint;
     }
 
     /// <summary>回合客户端 — 主循环消费面（Submit/Interrupt/SetPermissionMode/DrainEvents）。</summary>
@@ -58,7 +60,8 @@ public sealed class EngineSession : IAsyncDisposable {
     /// <summary>重发 session_info 事件 — 模型/供应商切换等运行时状态变化后刷新 banner（ReplBridgeDriver.ApplySessionInfo 差分上屏）。
     /// Hub 模式的登录态来自 <see cref="_loggedIn"/>（/config/default 探测 + 登录后刷新），不能用本地空 ApiKey 判定（TASK188）。</summary>
     public void RefreshSessionInfo() => _client.Enqueue(BuildSessionInfoEvent(
-        _checker, _fastMode, _engine.Config, _isHubSession ? _loggedIn : null, _isHubSession ? _credentialHint : null));
+        _checker, _fastMode, _engine.Config, _isHubSession ? _loggedIn : null,
+        _isHubSession ? _credentialHint : null, _isHubSession ? _credentialShortHint : null));
 
     /// <summary>是否 Hub 会话（凭据与模型都在 Hub 侧，本地 Provider.ApiKey 恒为空）。</summary>
     public bool IsHubSession => _isHubSession;
@@ -68,6 +71,9 @@ public sealed class EngineSession : IAsyncDisposable {
 
     /// <summary>Hub 下发的未登录原因（如环境变量 Key 被拒）— 首跑引导优先用它，避免一律说 /login。</summary>
     public string? CredentialHint => _isHubSession ? _credentialHint : null;
+
+    /// <summary>Hub 下发的短状态栏文案 — 非空时不重复输出首启长提示（footer 已可见）。</summary>
+    public string? CredentialShortHint => _isHubSession ? _credentialShortHint : null;
 
     /// <summary>启动时 Hub 已登录但目录还没模型（Hub 启动拉取慢/网络抖动）— 宿主后台补拉，避免"必须重启"。</summary>
     public bool ShouldRefreshModelsAtStartup =>
@@ -90,9 +96,10 @@ public sealed class EngineSession : IAsyncDisposable {
             HubModelInfo? selected = null;
             var deadlineMs = Environment.TickCount64 + (waitForModels ? 10_000 : 2_500);
             while (true) {
-                var (loggedIn, credentialHint, models) = await HubSessionProbe.FetchAsync(cancellationToken).ConfigureAwait(false);
+                var (loggedIn, credentialHint, credentialShortHint, models) = await HubSessionProbe.FetchAsync(cancellationToken).ConfigureAwait(false);
                 if (loggedIn is { } state) _loggedIn = state;
                 _credentialHint = credentialHint;
+                _credentialShortHint = credentialShortHint;
                 if (models is { Count: > 0 }) {
                     selected = await ApplyHubModelsAsync(models, cancellationToken).ConfigureAwait(false);
                     break;
@@ -285,17 +292,20 @@ public sealed class EngineSession : IAsyncDisposable {
             // loggedIn；探测失败（Hub 瞬时无响应）默认 true — 宁可让请求自己报 400 引导，也不能误拦已配置用户。
             bool loggedIn;
             string? credentialHint = null;
+            string? credentialShortHint = null;
             if (IsHubConfig(engine.Config)) {
                 var credential = await HubSessionProbe.TryGetCredentialAsync(cancellationToken).ConfigureAwait(false);
                 loggedIn = credential.LoggedIn ?? true;
                 credentialHint = credential.CredentialHint;
+                credentialShortHint = credential.CredentialShortHint;
             } else {
                 loggedIn = !string.IsNullOrWhiteSpace(engine.Config?.Provider?.ApiKey);
             }
 
             var session = new EngineSession(
-                engine, client, permissionBridge, askBridge, checker, fastMode, commandCallbacks, backgroundPump, loggedIn, credentialHint);
-            client.Enqueue(BuildSessionInfoEvent(checker, fastMode, engine.Config, loggedIn, credentialHint));
+                engine, client, permissionBridge, askBridge, checker, fastMode, commandCallbacks, backgroundPump,
+                loggedIn, credentialHint, credentialShortHint);
+            client.Enqueue(BuildSessionInfoEvent(checker, fastMode, engine.Config, loggedIn, credentialHint, credentialShortHint));
             return session;
         } catch {
             await engine.Host.DisposeAsync().ConfigureAwait(false);
@@ -316,7 +326,8 @@ public sealed class EngineSession : IAsyncDisposable {
     /// 权限模式（安全闸后的实际值）/bypass 可用性（!DisableBypassGate）/cwd/供应商（WorkflowConfig.Provider.Vendor，TASK058 banner 显示）/
     /// 登录态（TASK188 — Hub 模式由 /config/default 探测传入；直连模式仍以本地 ApiKey 非空判定）/ 未登录原因（Hub credentialHint）。</summary>
     internal static BridgeEvent.SessionInfo BuildSessionInfoEvent(
-        PermissionChecker? checker, IFastModeService? fastMode, WorkflowConfig? config = null, bool? loggedIn = null, string? loginHint = null) {
+        PermissionChecker? checker, IFastModeService? fastMode, WorkflowConfig? config = null,
+        bool? loggedIn = null, string? loginHint = null, string? loginShortHint = null) {
         var version = typeof(EngineSessionFactory).Assembly.GetName().Version is { } v ? v.ToString(3) : "0.0.0";
         var mode = checker?.CurrentMode ?? EnginePermissionMode.Auto;
         var vendor = config?.Provider?.Vendor;
@@ -332,7 +343,8 @@ public sealed class EngineSession : IAsyncDisposable {
             Cwd: Environment.CurrentDirectory,
             Vendor: string.IsNullOrWhiteSpace(vendor) ? null : vendor,
             LoggedIn: logged,
-            LoginHint: loginHint);
+            LoginHint: loginHint,
+            LoginShortHint: loginShortHint);
     }
 
     /// <summary>构造权限模式应用器 — 解析字符串（FromValue）→ 应用（CurrentMode setter 含 bypass 安全闸）→

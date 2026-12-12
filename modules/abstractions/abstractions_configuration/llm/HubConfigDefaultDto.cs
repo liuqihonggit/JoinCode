@@ -17,6 +17,10 @@ public sealed class HubConfigDefaultResponse {
     /// <summary>无可用凭据时的用户可执行提示（null = 至少一个供应商可用；旧 Hub 不下发时默认 null）。</summary>
     [JsonPropertyName("credentialHint")]
     public string? CredentialHint { get; init; }
+
+    /// <summary>无可用凭据时的短状态栏文案（TUI footer 用；null = 旧 Hub 不下发或凭据可用）。</summary>
+    [JsonPropertyName("credentialShortHint")]
+    public string? CredentialShortHint { get; init; }
 }
 
 /// <summary>供应商配置条目 — /config/default 端点返回的供应商信息。</summary>

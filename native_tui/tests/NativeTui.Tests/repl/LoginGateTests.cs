@@ -38,6 +38,20 @@ public sealed class LoginGateTests
         Assert.Contains("未登录", shell.View.Footer.LoginError);
     }
 
+    /// <summary>footer 优先用短状态 — 完整原因只留在启动 SystemNotice，避免同一长错误三处重复。</summary>
+    [Fact]
+    public void SessionInfo_WithShortLoginHint_UsesShortHintInFooter()
+    {
+        var (shell, engine) = CreateShell();
+        engine.Events.Enqueue(new BridgeEvent.SessionInfo(
+            "1.0.0", "m", "auto", BypassAvailable: true, "C:\\", LoggedIn: false,
+            LoginHint: "完整原因：环境变量 DEEPSEEK_API_KEY 被上游拒绝，请更新后重启 jcchub",
+            LoginShortHint: "未登录 · 更新 DEEPSEEK_API_KEY 后重启 jcchub"));
+        shell.DrainEngine();
+
+        Assert.Equal("未登录 · 更新 DEEPSEEK_API_KEY 后重启 jcchub", shell.View.Footer.LoginError);
+    }
+
     /// <summary>已登录事件 — 门禁开 + footer 未登录提示清除。</summary>
     [Fact]
     public void SessionInfo_LoggedIn_OpensGateAndClearsFooterHint()

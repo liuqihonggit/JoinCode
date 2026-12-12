@@ -24,6 +24,8 @@
 | 3 | 环境变量 Key 失效时，重启指引要真正生效 | 提示写「重启 jcc / jcchub」，但仅重启 jcc 不会重建已运行的 Hub，旧环境变量仍被读取 | P1（按提示操作仍失败） | 已修 §3-3 |
 | 4 | 错误文案统一中文 | 错误体以 `Provider 'deepseek'` 开头，与产品中文文案不一致 | P3（措辞） | 已修 §3-4 |
 | 5 | 未配置任何凭据时应给出可登录列表 | 原提示只有 `/login <供应商>` 占位符，新手不知道供应商名 | P3（可操作性） | 已修 §3-4 |
+| 6 | 未登录原因不应在首屏、状态栏、提交结果重复三次 | 真机 TUI：同一条长文案同时出现在 SystemNotice、footer、登录门 ToolResult；footer 还被截断 | P1（噪音/可读性） | 已修 §3-5 |
+| 7 | 启动凭据探测不应额外拉模型目录 | `EngineSession.CreateAsync` 调 `TryGetCredentialAsync` 时内部走 `FetchAsync`，额外请求 56 个模型 | P3（启动开销） | 已修 §3-6 |
 
 ## 3. 修复明细
 
@@ -43,6 +45,17 @@
 
 `Provider '{name}'` 用户可见文案改为 `供应商 '{name}'`；无任何凭据时的提示补上「可用：openai, anthropic, …」实际供应商列表。
 
+### 3-5 未登录提示分层：完整原因一次、状态栏短文案、提交结果只说未发送
+
+- Hub `/config/default` 新增 `credentialShortHint`（如「未登录 · 更新 DEEPSEEK_API_KEY 后重启 jcchub」）。
+- TUI `SessionInfo` 透传 `LoginShortHint`；`ReplBridgeDriver` 的 footer 用短文案。
+- `Program` 在已有短文案时不再输出首启 SystemNotice（完整原因仍可从 `/status` / `/doctor` 查看）。
+- 登录门拦截的 ToolResult 只显示「消息未发送：未登录，请先处理下方状态栏提示」，具体原因留在 footer，避免三处长文案重复。
+
+### 3-6 启动凭据探测不再重复拉模型目录
+
+`EngineSession.CreateAsync` 只需要凭据态；`HubSessionProbe.TryGetCredentialAsync` 直接走 `TryFetchCredentialAsync`，不再经 `FetchAsync` 额外请求 `/v1/models`。模型目录仍由 `EngineApplicationBuilder` 的启动请求负责。
+
 ## 4. 验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收（真机记录） |
@@ -51,7 +64,10 @@
 | `GetHubCurrentModel` 补充 configuredModel | Hub 模式 banner/`/status` | ✅ | ✅ TUI banner `deepseek/deepseek-v4-pro`；`jcc -p "/status"` 当前模型 `deepseek-v4-pro` |
 | 重启指引改为 jcchub | 401 错误、credentialHint、/login 警告 | ✅ | ✅ `jcc -p "你好"` 错误体：`…更新该环境变量后重启 jcchub（或结束 Hub 让 jcc 自动拉起）…` |
 | 中文供应商文案 + 可用供应商列表 | Hub 401/凭据提示 | ✅ | ✅ 同一真机输出：`供应商 'deepseek' 的 API Key 被上游拒绝…` |
-| 编译 | JoinCode / Engine / Hub | ✅ | ✅ 均 0 警告 0 错误 |
+| `NonInteractiveExecuteStep` 启动行 | `jcc -p` 输出 | ✅ | ✅ `jcc -p "/status"`：启动行显示「不可用时以 Hub 错误提示为准」，不再承诺 `/login 即生效` |
+| `credentialShortHint` + footer 短文案 | TUI 首屏 / 登录门 | ✅ | ✅ 真机 TUI：第一屏无长 SystemNotice，footer 显示 `未登录 · 更新 DEEPSEEK_API_KEY 后重启 jcchub`；提交后 ToolResult 显示 `消息未发送：未登录，请先处理下方状态栏提示` |
+| `TryGetCredentialAsync` 探测收敛 | TUI 启动 | ✅ | ✅ `NativeTui.Tests` 119 项通过；启动只请求 `/config/default`，模型目录由启动模型拉取负责 |
+| 编译 | JoinCode / Engine / Hub / NativeTui.Host | ✅ | ✅ 均 0 警告 0 错误 |
 
 ## 5. 未验证与残余风险
 

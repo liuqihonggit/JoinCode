@@ -16,6 +16,12 @@ public sealed class InsightsCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
 
+        var needsModel = string.IsNullOrEmpty(args) || args is "deep" or "d" or "report" or "r";
+        if (needsModel && !ModelCredentialGuard.HasUsableCredential(context, out var credential)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}未配置模型凭据 — {credential.Display}。/insights 需要模型生成分析；可先运行 /login，或用 /insights stats 查看本地统计{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         if (args is "stats" or "s") {
             await ShowStatsAsync(context).ConfigureAwait(false);
         } else if (args is "deep" or "d") {
@@ -132,7 +138,10 @@ public sealed class InsightsCommand : ChatCommandBase {
         TerminalHelper.WriteLine("正在生成会话洞察...");
         TerminalHelper.NewLine();
 
-        await context.GetCommandServices().ChatService.SendMessageAsync(dataContext, context.CancellationToken).ConfigureAwait(false);
+        var result = await context.GetCommandServices().ChatService.SendMessageAsync(dataContext, context.CancellationToken).ConfigureAwait(false);
+        if (result is null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成洞察（模型或网络不可用）；可用 /insights stats 查看本地统计{AnsiStyleEnumConstants.Reset}");
+        }
     }
 
     /// <summary>
@@ -182,7 +191,10 @@ public sealed class InsightsCommand : ChatCommandBase {
             TerminalHelper.NewLine();
 
             var deepPrompt = BuildDeepInsightPrompt(dataContext, aggregated, facetSummary, multiClauding);
-            await context.GetCommandServices().ChatService.SendMessageAsync(deepPrompt, context.CancellationToken).ConfigureAwait(false);
+            var result = await context.GetCommandServices().ChatService.SendMessageAsync(deepPrompt, context.CancellationToken).ConfigureAwait(false);
+            if (result is null) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成深度洞察（模型或网络不可用）；可用 /insights stats 查看本地统计{AnsiStyleEnumConstants.Reset}");
+            }
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("深度洞察生成已取消。");
         } catch (Exception ex) {

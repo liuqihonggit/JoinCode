@@ -62,6 +62,13 @@ public sealed class AdvisorCommand(IModelConfigLoader? modelConfigLoader = null)
                 return ChatCommandResult.Continue();
             }
 
+            // 没有模型清单时不能把任意字符串当成已验证的模型：Hub 刚启动时 /model 可能尚未拉到清单，
+            // 此时直接拒绝会误伤合法模型；至少明确告知「无法校验」，避免用户把拼错当成已生效。
+            if (allModelIds.Count == 0) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}当前没有可用模型清单，无法校验顾问模型 {args}；已保存。{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine("运行 /model 查看当前可用的模型 ID。");
+            }
+
             advisorService.SetAdvisorModel(args);
             TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorModelLabel, args));
             TerminalHelper.WriteLine(L.T(StringKey.HostAdvisorReviewMsg));

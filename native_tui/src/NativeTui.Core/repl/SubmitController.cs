@@ -113,10 +113,12 @@ internal sealed class SubmitController(ReplShell host) {
         {
             host.AddMessage(new UserMessageItem(text));
             host.AddAttachmentItems(attachments);
-            // 拦截反馈只说明「没发出去」，具体原因留在 footer（避免同一条长原因在首屏、状态栏、提交结果三处重复）。
+            // 拦截反馈只说明「没发出去/没执行」，具体原因留在 footer（避免同一条长原因三处重复）。
+            // 斜杠命令被登录门拦住时说「消息未发送」会让人误以为输入的是聊天文本。
+            var blockedAction = text.StartsWith('/') ? "命令未执行" : "消息未发送";
             host.AddMessage(new ToolResultItem(string.IsNullOrWhiteSpace(host._collab.View.Footer.LoginError)
-                ? "消息未发送：未登录 · 运行 /login 配置凭据后重试"
-                : "消息未发送：未登录，请先处理下方状态栏提示"));
+                ? $"{blockedAction}：未登录 · 运行 /login 配置凭据后重试"
+                : $"{blockedAction}：未登录，请先处理下方状态栏提示"));
             // 凭据修好后用户最想重发同一条：文本回填输入框，不要求从历史里翻回来。
             host.FillInput(text, cursorToStart: false);
             host.UpdateSuggestions();

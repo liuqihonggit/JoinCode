@@ -74,9 +74,9 @@ internal static class StartupErrorPrinter
     private static void AppendProfileLine(StringBuilder builder, string label, string? profile, string path) =>
         builder.AppendLine($"│   {label} current.profile = {profile ?? "（未设置/文件不存在）"} ← {path}");
 
-    /// <summary>从异常消息提取供应商名（"Provider 'xxx' …" 模式；无匹配返回 null → 探测降级）。</summary>
+    /// <summary>从异常消息提取供应商名（兼容英文 Provider 与中文「供应商」；无匹配返回 null → 探测降级）。</summary>
     internal static string? ExtractVendor(string message) =>
-        System.Text.RegularExpressions.Regex.Match(message, "Provider '([^']+)'") is { Success: true } m ? m.Groups[1].Value : null;
+        System.Text.RegularExpressions.Regex.Match(message, "(?:Provider|供应商) '([^']+)'") is { Success: true } m ? m.Groups[1].Value : null;
 
     /// <summary>探测（纯函数 — 注入两级 settings / auth 的 JSON 文本 / env 值，测试友好；不碰文件系统）。</summary>
     /// <param name="vendor">目标供应商（auth 键与 env 变量名探测对象）。</param>

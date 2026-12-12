@@ -69,7 +69,8 @@ public sealed class ModelCommand : ChatCommandBase {
             }
             for (var i = 0; i < models.Length; i++) {
                 var marker = models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase) ? " *" : "";
-                TerminalHelper.WriteLine($"  {i + 1}. {models[i].DisplayName}{marker}");
+                var description = string.IsNullOrWhiteSpace(models[i].Description) ? string.Empty : $" — {models[i].Description}";
+                TerminalHelper.WriteLine($"  {i + 1}. {models[i].DisplayName}{description}{marker}");
             }
             TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
             if (!hasCurrentModel) {

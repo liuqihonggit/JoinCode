@@ -117,6 +117,9 @@ internal sealed class SubmitController(ReplShell host) {
             host.AddMessage(new ToolResultItem(string.IsNullOrWhiteSpace(host._collab.View.Footer.LoginError)
                 ? "消息未发送：未登录 · 运行 /login 配置凭据后重试"
                 : "消息未发送：未登录，请先处理下方状态栏提示"));
+            // 凭据修好后用户最想重发同一条：文本回填输入框，不要求从历史里翻回来。
+            host.FillInput(text, cursorToStart: false);
+            host.UpdateSuggestions();
             return;
         }
 

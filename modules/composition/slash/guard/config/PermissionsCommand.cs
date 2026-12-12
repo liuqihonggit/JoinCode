@@ -478,9 +478,10 @@ public sealed class PermissionsCommand : ChatCommandBase {
         if (removed) {
             TerminalHelper.WriteLine($"{TerminalColors.Success}{string.Format(L.T(StringKey.PermissionsWorkspaceDirRemoved), path)}{AnsiStyleEnumConstants.Reset}");
         } else if (!workspaceService.GetAdditionalDirectories().Any()) {
-            // 空列表时「目录不在工作区中」会被误读成路径写错，先说明现状
-            TerminalHelper.WriteLine("当前没有额外工作目录");
-            TerminalHelper.WriteLine("用法: /permissions workspace add <path>");
+            // 空列表时「目录不在工作区中」会被误读成路径写错，先说明现状；
+            // 用户刚输入的是 remove，引导也必须给 remove，不能反手指向 add。
+            TerminalHelper.WriteLine($"当前没有额外工作目录，无法移除: {path}");
+            TerminalHelper.WriteLine("用法: /permissions workspace remove <path>");
         } else {
             TerminalHelper.WriteLine(string.Format(L.T(StringKey.PermissionsWorkspaceDirNotInWorkspace), path));
         }

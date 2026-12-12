@@ -334,6 +334,7 @@ public sealed class PermissionsCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("当前没有额外工作目录");
+        output.Should().Contain("/permissions workspace remove <path>", "remove 失败时引导应继续指向 remove");
         output.Should().NotContain("目录不在工作区中", "空列表时应说明现状，而不是让用户怀疑路径写错");
     }
 

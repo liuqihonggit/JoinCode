@@ -592,15 +592,32 @@ public class TeamToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var nextProvider = string.IsNullOrWhiteSpace(provider) ? current?.Provider : provider.Trim();
-        if (nextProvider is null || ProtocolKindExtensions.FromValue(nextProvider) is null) {
+        var providerPatched = !string.IsNullOrWhiteSpace(provider);
+        var nextProvider = providerPatched ? provider?.Trim() : current?.Provider;
+        if (string.IsNullOrWhiteSpace(nextProvider)) {
             var diag = BuildValidationDiagnostic("team_set_member_model",
-                $"未知 provider: {nextProvider}（可选: openai-compatible / anthropic / azure / agnes）");
+                "成员没有可沿用的 provider，请显式给 provider（如 openai-compatible）");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
-        if (_isProtocolEnabled is not null && !_isProtocolEnabled(nextProvider)) {
+        // 只校验显式切换的协议：已有 provider 是装配时认可的，换模型不该被旧 provider 挡死。
+        if (providerPatched
+            && VendorKindExtensions.FromValue(nextProvider) is null
+            && ProtocolKindExtensions.FromValue(nextProvider) is null) {
+            var diag = BuildValidationDiagnostic("team_set_member_model",
+                $"未知 provider: {nextProvider}（可用: deepseek/openai 等供应商，或 openai-compatible / anthropic / azure / agnes 协议）");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        if (providerPatched
+            && ProtocolKindExtensions.FromValue(nextProvider) is not null
+            && _isProtocolEnabled is not null
+            && !_isProtocolEnabled(nextProvider)) {
             var diag = BuildValidationDiagnostic("team_set_member_model",
                 $"provider '{nextProvider}' 未命中已启用的 llm-providers 节点。请改用已启用的协议，或在 profile 里启用它。");
+            return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
+        }
+        if (!string.IsNullOrWhiteSpace(endpoint) && !Core.Agents.Coordinator.ConnectionProfile.IsValidEndpoint(endpoint)) {
+            var diag = BuildValidationDiagnostic("team_set_member_model",
+                $"endpoint 非法: {endpoint}。请填 http(s)://host[:port]/path 形式的完整 URL，端口可任意。");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 

@@ -40,7 +40,7 @@ public static class ConnectionProfile {
         if (string.IsNullOrWhiteSpace(modelRef.ApiKeyEnv)) {
             return Failed("成员模型画像缺少 api_key_env。请填一个环境变量名（只存名字，不存密钥明文）；免校验的反向代理可让其值为空串。");
         }
-        if (modelRef.Endpoint is { } endpoint && !IsValidHttpUrl(endpoint)) {
+        if (modelRef.Endpoint is { } endpoint && !IsValidEndpoint(endpoint)) {
             return Failed($"成员模型画像的 endpoint 非法（{endpoint}）。请填 http(s)://host[:port]/path 形式的完整 URL，端口可任意（支持反向代理）。");
         }
 
@@ -56,7 +56,7 @@ public static class ConnectionProfile {
     }
 
     /// <summary>endpoint 必须是合法 http(s) 绝对 URL；端口任意（含反向代理 :8001 等）。</summary>
-    private static bool IsValidHttpUrl(string value) {
+    public static bool IsValidEndpoint(string value) {
         return Uri.TryCreate(value, UriKind.Absolute, out var uri)
                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
                && !string.IsNullOrWhiteSpace(uri.Host);

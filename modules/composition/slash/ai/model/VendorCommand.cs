@@ -23,6 +23,8 @@ public sealed class VendorCommand : ChatCommandBase {
         }
 
         var currentVendor = config.Provider?.Vendor ?? VendorKind.OpenAi.ToValue();
+        // 全新配置里 Vendor 可能是空串：切换回执里显示 " → anthropic" 会让用户以为当前供应商丢了
+        var currentVendorDisplay = string.IsNullOrWhiteSpace(currentVendor) ? "未设置" : currentVendor;
 
         // 无参 / list → 列出全部供应商（VendorKind 枚举为唯一数据源，规则7）并标记当前
         if (string.IsNullOrEmpty(args) || args is "list" or "ls") {
@@ -60,7 +62,7 @@ public sealed class VendorCommand : ChatCommandBase {
             }
 
             var saved = await PersistProfileAsync(context, targetValue).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"已切换供应商: {currentVendor} → {switched.Vendor}" +
+            TerminalHelper.WriteLine($"已切换供应商: {currentVendorDisplay} → {switched.Vendor}" +
                 (string.IsNullOrEmpty(switched.ModelId) ? string.Empty : $"（默认模型: {switched.ModelId}）"));
             foreach (var note in switched.Notes) {
                 TerminalHelper.WriteLine($"  {note}");
@@ -96,7 +98,7 @@ public sealed class VendorCommand : ChatCommandBase {
 
         var fallbackSaved = await PersistProfileAsync(context, targetValue).ConfigureAwait(false);
 
-        TerminalHelper.WriteLine($"已切换供应商: {currentVendor} → {targetValue}" +
+        TerminalHelper.WriteLine($"已切换供应商: {currentVendorDisplay} → {targetValue}" +
             (string.IsNullOrEmpty(defaultModelId) ? string.Empty : $"（默认模型: {defaultModelId}）"));
         // 说清哪一半已生效、哪一半要重启：这条降级路径不换协议实现。
         TerminalHelper.WriteLine("  协议与端点仍按启动时的配置发请求，重启后完全生效。");

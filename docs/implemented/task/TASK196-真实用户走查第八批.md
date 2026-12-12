@@ -14,6 +14,7 @@
 | 3 | `/mcp add srv npx foo -e API_KEY`（无等号） | 环境变量被静默丢弃，用户以为服务端拿到了 Key | P3 | 已修：要求 `KEY=VALUE`，不合法直接报错 |
 | 4 | `/mcp remove nope -s bogus` | 去名为 `bogus` 的配置分区查找，回执「在 bogus 配置中未找到」，把人引向错误方向 | P3 | 已修：作用域白名单校验，`-s` 缺值同样报错 |
 | 5 | `/vendor openai`（全新配置、尚无主模型） | 直接致命错误 `The value cannot be an empty string... (Parameter 'modelId')`，exit 1，用户无法切换供应商 | P2 | 已修：无主模型时不同步快速模式台账 |
+| 6 | 全新配置切换后回执 `已切换供应商:  → anthropic` | 当前供应商位置是空白，像配置坏了 | P3 | 已修：空值显示「未设置」 |
 
 ## 2. 修复落点映射
 
@@ -24,6 +25,7 @@
 | 3 | 同上 | `-e` 要求 `KEY=VALUE`，无等号报错返回 |
 | 4 | `McpCommand.RemoveServerAsync` | 作用域白名单校验 + `-s` 缺值提前返回 |
 | 5 | `ProviderSwitchService.ApplyFastMode` | 空 modelId 直接返回，不调用 `SetPrimaryModel("")` |
+| 6 | `VendorCommand.ExecuteAsync` | 当前供应商为空时回执显示「未设置」 |
 
 ## 3. 四列验收表
 
@@ -33,5 +35,6 @@
 | MCP 选项缺值校验 | `/mcp add srv npx foo -t` | ✅ | 输出 `选项 -t 缺少取值（可选: stdio, http, websocket）`，仓库根未生成 `.mcp.json`；`McpCommandTest` 24 项通过（新增 2 个用例） |
 | MCP 环境变量格式校验 | `/mcp add srv npx foo -e API_KEY` | ✅ | 输出 `环境变量需 KEY=VALUE 形式: API_KEY`，不写配置 |
 | MCP remove 作用域校验 | `/mcp remove nope -s bogus` | ✅ | 输出 `不支持的作用域: bogus，支持: user, project, local`；`-s` 缺值输出 `选项 -s 缺少取值（可选: user, project, local）`；`McpCommandTest` 25 项通过（新增 1 个用例） |
-| 无主模型切换供应商不崩 | `/vendor anthropic`（全新隔离配置、无任何模型） | ✅ | 修复前 `✖ 致命错误 … (Parameter 'modelId')` exit 1；修复后 `已切换供应商:  → anthropic` + API Key 缺失提示 + 端点描述，exit 0；`ProviderSwitchServiceTests` 22 项通过（新增 1 个用例，桩改为空串即抛） |
+| 无主模型切换供应商不崩 | `/vendor anthropic`（全新隔离配置、无任何模型） | ✅ | 修复前 `✖ 致命错误 … (Parameter 'modelId')` exit 1；修复后成功切换 + API Key 缺失提示 + 端点描述，exit 0；`ProviderSwitchServiceTests` 22 项通过（新增 1 个用例，桩改为空串即抛） |
+| 空供应商回执 | `/vendor anthropic`（`.xxx\ux20` 全新 appdata） | ✅ | 输出 `已切换供应商: 未设置 → anthropic`；`VendorCommandTest` 17 项通过（新增 1 个用例） |
 

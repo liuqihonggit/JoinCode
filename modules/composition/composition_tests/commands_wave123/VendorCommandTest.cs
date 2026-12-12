@@ -63,6 +63,19 @@ public sealed class VendorCommandTest {
     }
 
     [Fact]
+    public async Task Execute_SwitchWhenVendorUnset_ShowsUnsetInsteadOfBlank() {
+        var switchService = new Mock<IProviderSwitchService>();
+        switchService.Setup(s => s.SwitchTo("deepseek"))
+            .Returns(ProviderSwitchResult.Switched("deepseek", "ds-model", []));
+        var (cmd, context, _) = Arrange("deepseek", switchService: switchService,
+            workflowConfig: CreateConfig(vendor: "", modelId: ""));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("已切换供应商: 未设置 → deepseek", "全新配置 Vendor 为空串时不能显示成空白");
+    }
+
+    [Fact]
     public async Task Execute_PersistFailure_ShowsRestartWarning() {
         var switchService = new Mock<IProviderSwitchService>();
         switchService.Setup(s => s.SwitchTo("deepseek"))

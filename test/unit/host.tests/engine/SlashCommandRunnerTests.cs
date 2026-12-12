@@ -129,6 +129,75 @@ public sealed class SlashCommandRunnerTests {
         assertion.Which.Message.Should().Contain("command-dispatch").And.Contain("ghost-command");
     }
 
+    /// <summary>半途失败命令 — 先产出部分输出，再抛异常或取消。</summary>
+    private sealed class HalfDoneCommand : IChatCommand {
+        private readonly bool _cancel;
+
+        public HalfDoneCommand(bool cancel) => _cancel = cancel;
+
+        public string Name => "half-done";
+        public string Description => "半途失败探测";
+        public string Usage => "/half-done";
+        public string[] Aliases => [];
+        public string ArgumentHint => string.Empty;
+        public bool IsHidden => false;
+
+        public Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+            System.Console.WriteLine("进度: 已完成一半");
+            if (_cancel) {
+                throw new OperationCanceledException("A task was canceled.");
+            }
+
+            throw new InvalidOperationException("boom");
+        }
+    }
+
+    /// <summary>构造 mock INodeRegistry — 返回单个命令节点（category 无关，非空即可）。</summary>
+    private static INodeRegistry BuildNodeRegistry(IChatCommand command) {
+        var node = new CommandCategoryNode($"{ChatCommandCategory.Other.ToValue()}-command", ChatCommandCategory.Other, new[] { command });
+        var mock = new Mock<INodeRegistry>();
+        mock.Setup(r => r.GetServicesForConsumerAsync<CommandCategoryNode>(
+            "command-dispatch", It.IsAny<ResolvedProfile>(), It.IsAny<CancellationToken>(), It.IsAny<bool>()))
+            .ReturnsAsync(new[] { node });
+        return mock.Object;
+    }
+
+    /// <summary>
+    /// TASK214：用户 Esc 打断（OperationCanceledException）不是失败 —— 不补英文异常文案，
+    /// 已产出的部分输出必须保留。修复前 `/worktree` 被打断输出「命令执行失败: A task was canceled.」。
+    /// </summary>
+    [Fact]
+    public async Task RunAsync_Canceled_KeepsPartialOutputWithoutEnglishException() {
+        using var provider = MinimalServices()
+            .AddSingleton(BuildNodeRegistry(new HalfDoneCommand(cancel: true)))
+            .AddSingleton(BuildProfileManager())
+            .BuildServiceProvider();
+
+        var result = await SlashCommandRunner.RunAsync("/half-done", provider);
+
+        Assert.True(result.Handled);
+        Assert.Contains("进度: 已完成一半", result.Output);
+        Assert.DoesNotContain("命令执行失败", result.Output);
+        Assert.DoesNotContain("canceled", result.Output);
+    }
+
+    /// <summary>
+    /// TASK214：命令抛异常时不能把已经打印的输出整段替换成一句错误 —— 旧实现只回
+    /// 「命令执行失败: {ex.Message}」，用户既看不到进度也看不到上下文。
+    /// </summary>
+    [Fact]
+    public async Task RunAsync_Throws_KeepsPartialOutputAndAppendsFailure() {
+        using var provider = MinimalServices()
+            .AddSingleton(BuildNodeRegistry(new HalfDoneCommand(cancel: false)))
+            .AddSingleton(BuildProfileManager())
+            .BuildServiceProvider();
+
+        var result = await SlashCommandRunner.RunAsync("/half-done", provider);
+
+        Assert.Contains("进度: 已完成一半", result.Output);
+        Assert.Contains("命令执行失败: boom", result.Output);
+    }
+
     private sealed class EmptyServiceProvider : IServiceProvider {
         public object? GetService(Type serviceType) => null;
     }

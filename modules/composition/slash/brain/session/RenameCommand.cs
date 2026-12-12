@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /rename 命令 — 重命名当前会话，通过 TranscriptService 追加 custom-title 元数据。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Rename, Description = "重命名当前会话", Usage = "/rename <new-name>", Category = ChatCommandCategory.Session, ArgumentHint = "<new-name>")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Rename, Description = "重命名当前会话", Usage = "/rename <new-name>", Category = ChatCommandCategory.Session, ArgumentHint = "<new-name>", IsAvailableWithoutLogin = true)]
 [ChatCommandArg("new_name", Type = "string", Description = "新的会话名称", Required = true)]
 public sealed class RenameCommand : ChatCommandBase {
     /// <summary>
@@ -12,11 +12,16 @@ public sealed class RenameCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var newName = ChatCommandBase.GetNormalizedArgs(context);
+        var newName = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context)).Trim();
 
         if (string.IsNullOrEmpty(newName)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}用法: /rename <new-name>{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine("为当前会话设置一个新的名称");
+            return ChatCommandResult.Continue();
+        }
+
+        if (string.IsNullOrWhiteSpace(context.SessionId)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}当前无活跃会话，无法重命名；请先开始对话或运行 /resume 恢复会话{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
 

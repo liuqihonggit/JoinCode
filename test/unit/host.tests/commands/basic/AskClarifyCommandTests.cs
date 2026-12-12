@@ -10,14 +10,14 @@ public class AskClarifyCommandTests {
         var command = new AskClarifyCommand();
 
         command.Name.Should().Be(ChatCommandNameEnumConstants.AskClarify);
-        command.Name.Should().Be("??");
+        command.Name.Should().Be("ask", "规范名改为可发现的 ask（TASK214），?? 降为兼容别名");
     }
 
     [Fact]
     public void Command_ShouldHaveAskAlias() {
         var command = new AskClarifyCommand();
 
-        command.Aliases.Should().Contain("ask");
+        command.Aliases.Should().Contain("??", "?? 保留为兼容别名");
     }
 
     [Fact]
@@ -99,11 +99,22 @@ public class AskClarifyCommandTests {
 
         var parseResult = registry.Parse("/??");
         parseResult.IsSuccess.Should().BeTrue();
-        parseResult.CommandName.Should().Be("??");
+        parseResult.CommandName.Should().Be("??", "Parse 返回输入名本身，别名解析交给 GetCommand");
 
         var command = registry.GetCommand(parseResult.CommandName!);
         command.Should().NotBeNull();
         command.Should().BeOfType<AskClarifyCommand>();
+    }
+
+    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
+    [Fact]
+    public void Parse_Ask_ShouldRouteToAskClarify() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new AskClarifyCommand());
+
+        var parseResult = registry.Parse("/ask 需求描述");
+        parseResult.IsSuccess.Should().BeTrue();
+        parseResult.CommandName.Should().Be("ask");
     }
 
     [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]

@@ -1367,13 +1367,15 @@ public sealed partial class ReplShell
             : string.Empty;
         if (argument.Length > 0)
         {
-            AddMessage(new ToolResultItem($"未知参数「{argument}」— /export 不接受参数（直接运行 /export 打开导出目标对话框：剪贴板/文件）"));
+            // TASK214 — 宿主本地命令反馈与引擎命令输出同形（正文 ● 行），不再用工具结果的 ⎿ 前缀：
+            // 同一条 /theme 在两条路径下长相不同，用户会以为是两种东西
+            AddMessage(new AssistantMessageItem($"未知参数「{argument}」— /export 不接受参数（直接运行 /export 打开导出目标对话框：剪贴板/文件）"));
             return;
         }
 
         if (exportText.Length == 0)
         {
-            AddMessage(new ToolResultItem("无可导出的对话内容 — 先进行对话后再运行 /export"));
+            AddMessage(new AssistantMessageItem("无可导出的对话内容 — 先进行对话后再运行 /export"));
             return;
         }
 
@@ -1393,13 +1395,13 @@ public sealed partial class ReplShell
             : string.Empty;
         if (argument.Length == 0)
         {
-            AddMessage(new ToolResultItem($"/theme 可用主题: {names}（用法 /theme &lt;名称&gt;）"));
+            AddMessage(new AssistantMessageItem($"/theme 可用主题: {names}（用法 /theme <名称>）"));
             return;
         }
 
         if (!ThemeSelection.Names.Contains(argument))
         {
-            AddMessage(new ToolResultItem($"未知主题「{argument}」— 合法值: {names}（大小写敏感，如 /theme dark）"));
+            AddMessage(new AssistantMessageItem($"未知主题「{argument}」— 合法值: {names}（大小写敏感，如 /theme dark）"));
             return;
         }
 

@@ -68,6 +68,12 @@ public sealed class SlashSuggester
     /// 未知命令名不记账防污染 recently-used 分组）。</summary>
     public bool IsKnownCommand(string name) => _commands.Any(c => c.Name == name);
 
+    /// <summary>命令名或别名是否在注入清单中（大小写不敏感）— 未登录门判定用：拼错的命令名放行给引擎，
+    /// 由引擎回「未知命令 + 拼写建议」，不要用「命令未执行：未登录」掩盖真正的拼写错误。</summary>
+    public bool IsKnownCommandOrAlias(string name) => _commands.Any(command =>
+        command.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+        || command.Aliases.Any(alias => alias.Equals(name, StringComparison.OrdinalIgnoreCase)));
+
     /// <summary>命令名或别名是否声明为无需登录即可执行。</summary>
     public bool IsAvailableWithoutLogin(string name) => _commands.Any(command =>
         command.IsAvailableWithoutLogin
@@ -220,9 +226,11 @@ public sealed class SlashSuggester
 
         if (command.ArgumentValues.Length > 0)
         {
+            // 参数值项不带描述 — 6 行都重复同一句命令描述（真机 /mcp → list/status/add/remove 全部写
+            // 「管理 MCP 服务器」）既是噪声又占掉整行；参数名的语义由值本身表达
             return command.ArgumentValues
                 .Where(a => a.StartsWith(argumentPrefix, StringComparison.OrdinalIgnoreCase))
-                .Select(a => new CommandSuggestion(a, command.Description, [], IsHidden: false))
+                .Select(a => new CommandSuggestion(a, string.Empty, [], IsHidden: false))
                 .ToList();
         }
 
@@ -265,7 +273,9 @@ public sealed class SlashSuggester
             return 4;
         }
 
-        if (command.Aliases.Any(a => IsSubsequence(query, a)))
+        // 别名字序列只在 3 字符起启用：1~2 字符几乎命中所有别名（真机 `/he` 由别名命中 /tasks(bashes)、
+        // /rewind(checkpoint)，把 /help 淹在无关项里），命令名子序列保留（/share、/theme 仍属有价值近邻）。
+        if (query.Length >= AliasSubsequenceMinQueryLength && command.Aliases.Any(a => IsSubsequence(query, a)))
         {
             return 5;
         }
@@ -287,4 +297,11 @@ public sealed class SlashSuggester
 
         return matched == query.Length;
     }
+
+    /// <summary>
+    /// 别名字序列匹配的最短查询长度 — 1~2 字符的别名字序列几乎命中所有命令
+    /// （TASK214 真机：输入 `/he` 由别名带出 /tasks（bashes）、/rewind（checkpoint）等无关项）。
+    /// 命令名子序列不受此限（名字本身是强相关信号）。
+    /// </summary>
+    private const int AliasSubsequenceMinQueryLength = 3;
 }

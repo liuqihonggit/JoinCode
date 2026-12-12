@@ -39,6 +39,11 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
         if (isQuick) {
             await QuickInitAsync(context).ConfigureAwait(false);
         } else {
+            if (!ModelCredentialGuard.HasUsableCredential(context, out var credential)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未配置模型凭据 — {credential.Display}。AI 初始化需要模型分析代码库；可先运行 /init quick 生成骨架，登录后再运行 /init{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+
             await AiDrivenInitAsync(context).ConfigureAwait(false);
         }
 

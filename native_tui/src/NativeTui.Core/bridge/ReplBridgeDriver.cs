@@ -541,6 +541,14 @@ public sealed class ReplBridgeDriver
         }
     }
 
+    /// <summary>
+    /// 本回合是否隐藏 thinking 动画（斜杠命令 — TASK214）。
+    /// 命令不进 LLM，却会走同一条 TurnStarted → BeginTurn 链路：真机上 `/statusline` 先闪一行
+    /// 「✻ Doodling… (thinking)」英文随机动词再出结果，中文界面里既误导又违和。
+    /// 由宿主在提交时置位（Consume 语义：BeginTurn 读后即复位，不影响后续真实回合）。
+    /// </summary>
+    public bool SuppressTurnSpinner { get; set; }
+
     /// <summary>开始回合：busy + spinner 挂载（Thinking 乐观模式，动词重采样，停滞计时重置）；防御性脱离子代理组与流式项（引擎漏发回合收尾时不串组/不残留）。
     /// spinner 显示（对齐基准 REPL.tsx showSpinner：isLoading 期等待/思考/工具运行的反馈 — 流式正文到达前 M8-1 前为唯一反馈）。
     /// lastToolInfo/pending 清零（TASK066 F4 — 新回合重新记录，上回合工具信息不跨回合残留）。</summary>
@@ -556,13 +564,19 @@ public sealed class ReplBridgeDriver
         _state.PendingToolInfo = null;
         _deps.View.Footer = _deps.View.Footer with { Busy = true };
         _deps.Spinner.Message = string.Empty;
-        _deps.Spinner.ResetVerb();
-        _deps.Spinner.Mode = SpinnerMode.Thinking;
-        _deps.Spinner.LoadingStartMs = Environment.TickCount64;
         _deps.Spinner.ResponseLength = 0;
         _deps.Spinner.HasActiveTools = false;
-        _deps.Spinner.Hidden = false;
         _deps.Spinner.LastToolInfo = null;
+        var commandTurn = SuppressTurnSpinner;
+        SuppressTurnSpinner = false;
+        if (!commandTurn)
+        {
+            _deps.Spinner.ResetVerb();
+            _deps.Spinner.Mode = SpinnerMode.Thinking;
+            _deps.Spinner.LoadingStartMs = Environment.TickCount64;
+        }
+
+        _deps.Spinner.Hidden = commandTurn;
     }
 
     /// <summary>结束回合：idle + spinner 复位（消息由事件驱动，interrupted 不额外追加）；子代理组定格脱离（未完成条目定格为非错误完成）；

@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// /workflows 命令 — 管理工作流
 /// 通过 IPluginManager 与 IWorkflowTaskExecutor 执行 list、run、status 操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Workflows, Description = "管理工作流", Usage = "/workflows [list|run|status] [name]", Category = ChatCommandCategory.System, ArgumentHint = "[list|run|status]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Workflows, Description = "管理工作流", Usage = "/workflows [list|run|status] [name]", Category = ChatCommandCategory.System, ArgumentHint = "[list|run|status]", IsAvailableWithoutLogin = true)]
 [ChatCommandArg("action", Type = "string", Description = "工作流操作", Enum = new[] { "list", "run", "status" })]
 [ChatCommandArg("name", Type = "string", Description = "run 工作流名 / status 工作流 ID")]
 public sealed class WorkflowsCommand : ChatCommandBase {

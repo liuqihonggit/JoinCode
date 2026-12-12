@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /memory 命令 — 编辑和管理记忆文件，支持编辑、打开、添加、搜索、列表、统计、健康检查和清理操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Memory, Description = "编辑记忆文件", Usage = "/memory [edit|open|add|search|db|stats|health|cleanup]", Category = ChatCommandCategory.Agent, Aliases = ["mem"])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Memory, Description = "编辑记忆文件", Usage = "/memory [edit|open|add|search|db|stats|health|cleanup]", Category = ChatCommandCategory.Agent, Aliases = ["mem"], IsAvailableWithoutLogin = true)]
 [ChatCommandArg("action", Type = "string", Description = "记忆操作", Enum = [MemorySubCommandEnumConstants.Edit, MemorySubCommandEnumConstants.Open, MemorySubCommandEnumConstants.Add, MemorySubCommandEnumConstants.Search, MemorySubCommandEnumConstants.Db, MemorySubCommandEnumConstants.Stats, MemorySubCommandEnumConstants.Health, MemorySubCommandEnumConstants.Cleanup])]
 public sealed class MemoryCommand : ChatCommandBase {
     /// <summary>
@@ -109,22 +109,21 @@ public sealed class MemoryCommand : ChatCommandBase {
     private static async Task EditMemoryFileAsync(string[] args, ChatCommandContext context) {
         var files = GetMemoryFilePaths(context.GetCommandServices().FileSystem);
 
-        // 有明确参数时直接打开
-        if (args.Length >= 2 && int.TryParse(args[1], out var index) && index >= 1 && index <= files.Count) {
+        // 有明确参数时只接受编号：把任意路径当记忆文件打开会静默创建/编辑错文件
+        if (args.Length >= 2) {
+            if (args.Length > 2) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /memory edit <编号>{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
+            if (!int.TryParse(args[1], out var index) || index < 1 || index > files.Count) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效编号: {args[1]}。可用范围 1-{files.Count}（先运行 /memory 查看列表）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
             var file = files[index - 1];
             await EnsureFileExistsAsync(file.Path, context.GetCommandServices().FileSystem).ConfigureAwait(false);
             await OpenInEditorAsync(file.Path, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
-            return;
-        }
-
-        // 有路径参数时直接打开
-        if (args.Length >= 2 && !int.TryParse(args[1], out _)) {
-            var cwd = Environment.CurrentDirectory;
-            var path = args[1];
-            if (!Path.IsPathRooted(path))
-                path = Path.Combine(cwd, path);
-            await EnsureFileExistsAsync(path, context.GetCommandServices().FileSystem).ConfigureAwait(false);
-            await OpenInEditorAsync(path, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
             return;
         }
 
@@ -149,10 +148,8 @@ public sealed class MemoryCommand : ChatCommandBase {
             return;
         }
 
-        // 非交互模式回退：打开第一个
-        var userPath = files[0].Path;
-        await EnsureFileExistsAsync(userPath, context.GetCommandServices().FileSystem).ConfigureAwait(false);
-        await OpenInEditorAsync(userPath, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
+        // 非交互模式：没有编号就不猜用户想编辑哪个文件，先展示编号列表
+        await ListMemoryFilesAsync(context).ConfigureAwait(false);
     }
 
     private static async Task OpenMemoryDirectoryAsync(IFileSystem fs, IProcessService? processService) {
@@ -467,13 +464,24 @@ public sealed class MemoryCommand : ChatCommandBase {
         int? deleteDays = null;
 
         for (var i = 1; i < args.Length; i++) {
-            if (args[i] == "--archive-days" && i + 1 < args.Length && int.TryParse(args[i + 1], out var ad)) {
-                archiveDays = ad;
-                i++;
-            } else if (args[i] == "--delete-days" && i + 1 < args.Length && int.TryParse(args[i + 1], out var dd)) {
-                deleteDays = dd;
-                i++;
+            var option = args[i];
+            if (option is not ("--archive-days" or "--delete-days")) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {option}。用法: /memory cleanup [--archive-days N] [--delete-days N]{AnsiStyleEnumConstants.Reset}");
+                return;
             }
+
+            if (i + 1 >= args.Length) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}{option} 缺少天数。用法: /memory cleanup [--archive-days N] [--delete-days N]{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
+            if (!int.TryParse(args[++i], out var days) || days <= 0) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}{option} 需要一个正整数天数（实际: {args[i]}）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
+            if (option == "--archive-days") archiveDays = days;
+            else deleteDays = days;
         }
 
         TerminalHelper.WriteLine(L.T(StringKey.HostMemoryCleaning));

@@ -16,7 +16,8 @@ public sealed class InsightsCommandTest {
         string arguments = "",
         Mock<IInsightSessionScanner>? scanner = null,
         Mock<IFacetCacheService>? facetCache = null,
-        Mock<IChatService>? chat = null) {
+        Mock<IChatService>? chat = null,
+        WorkflowConfig? workflowConfig = null) {
         var chatService = chat ?? new Mock<IChatService>();
         chatService.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(string.Empty);
@@ -29,6 +30,7 @@ public sealed class InsightsCommandTest {
             PlanService = Mock.Of<IPlanService>(),
             FileSystem = TestFileSystem.Current,
             ServiceProvider = di.BuildServiceProvider(),
+            WorkflowConfig = workflowConfig,
         };
         var context = new ChatCommandContext {
             Arguments = arguments,
@@ -237,6 +239,22 @@ public sealed class InsightsCommandTest {
         output.Should().Contain("/insights [stats|deep|report]");
         chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
             "拼错模式不能发起 AI 请求");
+    }
+
+    [Fact]
+    public async Task Execute_WithoutCredential_StopsBeforeAiCall() {
+        var config = new WorkflowConfig {
+            Provider = new ProviderConfig { Protocol = "bogus", ApiKey = "" },
+        };
+        var (cmd, context, chat) = Arrange(arguments: "", scanner: null, workflowConfig: config);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未配置模型凭据");
+        output.Should().Contain("/insights stats");
+        chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "没有可用凭据时不应发起注定超时的模型请求");
     }
 
     [Fact]

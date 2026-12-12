@@ -253,8 +253,31 @@ public sealed class LoginGateTests
     /// <summary>未登录时未声明免登录的斜杠命令仍被拦，不能被名称猜测放行。</summary>
     [Theory]
     [InlineData("/model")]
-    [InlineData("/versionfoo")]
+    [InlineData("/config")]
     public void NotLoggedIn_NonLocalSlashCommand_StillGated(string command)
+    {
+        CommandSuggestion[] commands =
+        [
+            new("version", "版本", [], IsHidden: false, IsAvailableWithoutLogin: true),
+            new("model", "模型", [], IsHidden: false),
+            new("config", "配置", [], IsHidden: false),
+        ];
+        var (shell, engine) = CreateShell(commands);
+        ApplyLoginState(shell, engine, loggedIn: false);
+        TypeText(shell, command);
+
+        shell.Submit();
+
+        Assert.Empty(engine.Submits);
+        Assert.Contains(shell.View.Messages.Items, m => m is ToolResultItem t && t.Text.Contains("未登录"));
+    }
+
+    /// <summary>未登录时拼错的命令名透传引擎 — 反馈必须是「未知命令」（引擎回拼写建议），
+    /// 而不是「未登录」把拼写错误伪装成凭据问题（TASK214 真机：/help mcp 双斜杠曾被吞）。</summary>
+    [Theory]
+    [InlineData("/versionfoo")]
+    [InlineData("//help mcp")]
+    public void NotLoggedIn_UnknownCommand_ForwardedForSpellingHint(string command)
     {
         CommandSuggestion[] commands =
         [
@@ -267,8 +290,8 @@ public sealed class LoginGateTests
 
         shell.Submit();
 
-        Assert.Empty(engine.Submits);
-        Assert.Contains(shell.View.Messages.Items, m => m is ToolResultItem t && t.Text.Contains("未登录"));
+        Assert.Equal([command], engine.Submits);
+        Assert.DoesNotContain(shell.View.Messages.Items, m => m is ToolResultItem t && t.Text.Contains("未登录"));
     }
 
     /// <summary>未登录普通提示词仍被拦（零回归 — 登录门对非命令文本照旧）。</summary>

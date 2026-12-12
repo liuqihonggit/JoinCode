@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /profile 命令 — 查看或切换运行时 NodeProfile
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Profile, Description = "查看或切换运行时配置档", Usage = "/profile [名称|list]", Category = ChatCommandCategory.Config, ArgumentHint = "[profile|list]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Profile, Description = "查看或切换运行时配置档", Usage = "/profile [名称|list]", Category = ChatCommandCategory.Config, ArgumentHint = "[profile|list]", IsAvailableWithoutLogin = true)]
 public sealed class ProfileCommand : ChatCommandBase {
     /// <summary>
     /// 执行 Profile 命令 — 无参/list 时列出全部 Profile 并标记当前，否则切换到目标 Profile

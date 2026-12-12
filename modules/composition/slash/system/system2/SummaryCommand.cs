@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// /summary 命令 — 显示当前会话摘要
 /// 输出会话 ID、持续时间、消息统计及最近 6 条对话预览
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Summary, Description = "显示当前会话摘要", Usage = "/summary", Category = ChatCommandCategory.System)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Summary, Description = "显示当前会话摘要", Usage = "/summary", Category = ChatCommandCategory.System, IsAvailableWithoutLogin = true)]
 public sealed class SummaryCommand : ChatCommandBase {
     private readonly IClockService _clock = SystemClockService.Instance;
     /// <summary>

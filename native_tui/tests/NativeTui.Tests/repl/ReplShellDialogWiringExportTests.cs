@@ -57,8 +57,8 @@ public sealed class ReplShellDialogWiringExportTests
         shell.Submit();
 
         Assert.False(shell.IsExportDialogOpen);
-        var feedback = shell.View.Messages.Items.OfType<ToolResultItem>().Single();
-        Assert.Contains("无可导出", feedback.Summary);
+        var feedback = shell.View.Messages.Items.OfType<AssistantMessageItem>().Last();
+        Assert.Contains("无可导出", feedback.Text);
     }
 
     /// <summary>/export 带参：参数诱导提示（正确写法）不挂载。</summary>
@@ -72,8 +72,8 @@ public sealed class ReplShellDialogWiringExportTests
 
         Assert.Empty(engine.Submits);
         Assert.False(shell.IsExportDialogOpen);
-        var feedback = shell.View.Messages.Items.OfType<ToolResultItem>().Single();
-        Assert.Contains("/export", feedback.Summary);
+        var feedback = shell.View.Messages.Items.OfType<AssistantMessageItem>().Last();
+        Assert.Contains("/export", feedback.Text);
     }
 
     /// <summary>模态吞键：对话框激活期间字符不进输入缓冲。</summary>
@@ -157,7 +157,7 @@ public sealed class ReplShellDialogWiringExportTests
         shell.HandleKey(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false));
 
         Assert.False(shell.IsExportDialogOpen);
-        var feedback = shell.View.Messages.Items.OfType<ToolResultItem>().Single();
+        var feedback = shell.View.Messages.Items.OfType<ToolResultItem>().Last();
         Assert.Contains("剪贴板", feedback.Summary);
     }
 

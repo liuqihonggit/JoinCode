@@ -4,7 +4,7 @@ namespace Composition.Tests.Commands;
 /// /memory 命令单元测试 — 覆盖无参非交互文件列表/未知操作错误引导/add 无参与服务缺失降级/
 /// add 主路径(查重+落库)/相似记忆拦截/类型与标签选项解析/search 无参用法与结果渲染/
 /// db 列表/stats 统计/health 健康报告与建议/cleanup 天数选项解析/open 非交互目录提示/
-/// edit 索引与越界回退
+/// edit 索引/非法编号拒绝/无编号非交互列表
 /// <para>MemoryManagementService 用 Moq 桩经 CommandServices.MemoryManagementService 注入,FileSystem 用内存实现</para>
 /// </summary>
 [Collection("command-output")]
@@ -289,6 +289,25 @@ public sealed class MemoryCommandTest {
         output.Should().Contain("  保留：7");
     }
 
+    [Theory]
+    [InlineData("cleanup abc")]
+    [InlineData("cleanup --archive-days abc")]
+    [InlineData("cleanup --delete-days -5")]
+    [InlineData("cleanup --archive-days")]
+    [InlineData("cleanup --bogus 30")]
+    public async Task Execute_Cleanup_InvalidArguments_DoesNotCallService(string arguments) {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange(arguments, memoryService: memoryService);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().NotContain("清理完成", "参数非法时不能按默认天数执行有破坏性的清理");
+        memoryService.Verify(s => s.CleanupOldMemoriesAsync(
+            It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "参数非法时不应调用清理服务");
+    }
+
     [Fact]
     public async Task Execute_Open_NonInteractive_ShowsDirectoryPath() {
         var (cmd, context) = Arrange("open");
@@ -314,7 +333,7 @@ public sealed class MemoryCommandTest {
     }
 
     [Fact]
-    public async Task Execute_Edit_WithOutOfRangeIndex_FallsBackToFirstFile() {
+    public async Task Execute_Edit_WithOutOfRangeIndex_ShowsRangeErrorWithoutOpening() {
         var fs = TestFileSystem.Current;
         var userRulesPath = Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName);
         var (cmd, context) = Arrange("edit 99", fileSystem: fs);
@@ -322,8 +341,35 @@ public sealed class MemoryCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("打开：");
-        fs.FileExists(userRulesPath).Should().BeTrue("越界索引应回退打开第一个记忆文件");
+        output.Should().Contain("无效编号: 99");
+        output.Should().Contain("可用范围 1-");
+        output.Should().NotContain("打开：", "越界编号不应静默打开第一个文件");
+        fs.FileExists(userRulesPath).Should().BeFalse("越界编号不应创建任何记忆文件");
+    }
+
+    [Fact]
+    public async Task Execute_Edit_WithNonNumericTarget_ShowsInvalidIndexWithoutCreatingPath() {
+        var fs = TestFileSystem.Current;
+        var (cmd, context) = Arrange("edit notes.md", fileSystem: fs);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("无效编号: notes.md");
+        output.Should().NotContain("打开：", "记忆编辑只接受编号，不能把任意路径当记忆文件打开");
+        fs.FileExists(Path.Combine(Environment.CurrentDirectory, "notes.md")).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Execute_Edit_WithoutIndex_NonInteractive_ShowsList() {
+        var (cmd, context) = Arrange("edit");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("── 记忆文件 ──");
+        output.Should().Contain("使用 /memory edit <编号> 打开编辑");
+        output.Should().NotContain("打开：", "无编号时不应猜测并打开第一个文件");
     }
 
     [Fact]

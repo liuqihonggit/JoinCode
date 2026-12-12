@@ -120,8 +120,16 @@ public static class SlashCommandRunner {
             var result = await command.ExecuteAsync(context).ConfigureAwait(false);
             shouldContinue = result.ShouldContinue;
             commandData = result.Data;
+        } catch (OperationCanceledException) {
+            // 用户主动打断（TUI Esc / Ctrl+C）不是失败：保留已产出的部分输出，不补英文异常文案
+            return new SlashCommandResult(true, true, commandOutput.ToString().TrimEnd());
         } catch (Exception ex) {
-            return new SlashCommandResult(true, true, $"命令执行失败: {ex.Message}");
+            // 半截输出不能丢 —— 旧实现整段替换成「命令执行失败: {ex.Message}」，
+            // 已经打印的进度/表格全被抹掉，且 ex.Message 常是英文 .NET 文案（如 A task was canceled.）
+            var partial = commandOutput.ToString().TrimEnd();
+            var failure = $"命令执行失败: {ex.Message}";
+            return new SlashCommandResult(true, true,
+                partial.Length == 0 ? failure : $"{partial}{Environment.NewLine}{failure}");
         } finally {
             System.Console.SetOut(originalOut);
             commandWriter.Flush();

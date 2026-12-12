@@ -50,13 +50,13 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
   /init                           AI驱动初始化项目配置文件
   /permissions                    管理权限规则和工作区目录
   /profile                        查看或切换运行时配置档
-  /reset-config                   重置配置文件到默认状态
+  /reset-config                   重置配置文件到默认状态（需确认；非交互加 --yes）
   /sandbox-toggle                 切换沙箱模式 (隐藏)
   /theme                          切换控制台主题
   /vim                            切换 Vim 输入模式（无参数时切换）
 
 [Info] (9 个)
-  /??                             需求澄清模式 — AI 多轮提问帮你明确需求
+  /ask                            需求澄清模式 — AI 多轮提问帮你明确需求
   /context                        显示当前会话上下文统计
   /help                           显示可用命令帮助
   /insights                       AI生成会话洞察分析
@@ -132,7 +132,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
   /mcp                            管理 MCP 服务器
   /plugin                         管理插件
   /skills                         查看可用技能（自定义命令）
-  /tools                          显示可用工具列表
+  /tools                          显示可用工具列表（/tools <关键词> 过滤）
 
 单个命令的参数说明:
 
@@ -291,8 +291,8 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     用法: /profile [名称|list]
     (无结构化参数)  参数提示: [profile|list]
 
-  /reset-config — 重置配置文件到默认状态
-    用法: /reset-config [all|auth|settings|trust|onboarding]
+  /reset-config — 重置配置文件到默认状态（需确认；非交互加 --yes）
+    用法: /reset-config [all|auth|settings|trust|onboarding] [--yes]
     --scope                    string    可选   重置范围  取值: all/auth/settings/trust/onboarding  默认=all
 
   /sandbox-toggle — 切换沙箱模式
@@ -309,9 +309,9 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     用法: /vim [on|off]
     --action                   string    可选   Vim 模式动作，省略时切换  取值: on/off
 
-  /?? — 需求澄清模式 — AI 多轮提问帮你明确需求
-    用法: /?? [需求描述]  或  /ask [需求描述]
-    别名: /ask
+  /ask — 需求澄清模式 — AI 多轮提问帮你明确需求
+    用法: /ask [需求描述]
+    别名: /??
     --description              string    可选   需求描述文本,作为澄清循环的初始输入
 
   /context — 显示当前会话上下文统计
@@ -319,7 +319,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     (无结构化参数)
 
   /help — 显示可用命令帮助
-    用法: /help
+    用法: /help [命令]
     别名: /?
     (无结构化参数)
 
@@ -380,7 +380,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
   /sampling — 查看或设置采样参数（温度/最大Token）
     用法: /sampling [温度] [最大Token|unset]
     --temperature              number    可选   采样温度,范围 0-2;单独传 unset 则重置温度与最大Token为引擎默认
-    --maxTokens                number    可选   最大输出 Token 数,须为正整数;仅在 temperature 之后位置传入
+    --maxTokens                number    可选   最大输出 Token 数,须为正整数;传 unset 则只清除最大Token覆盖;仅在 temperature 之后位置传入
 
   /thinkback — 回放 AI 的思考过程
     用法: /thinkback [count]
@@ -572,8 +572,8 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --action                   string    可选   操作,目前仅支持 info(查看技能详情)  取值: info
     --skill-name               string    可选   技能名称,仅在 action=info 时使用
 
-  /tools — 显示可用工具列表
-    用法: /tools
-    (无结构化参数)
+  /tools — 显示可用工具列表（/tools <关键词> 过滤）
+    用法: /tools [关键词]
+    (无结构化参数)  参数提示: [关键词]
 
 描述来源: 现有 [ChatCommand] / [ChatCommandArg] 特性，由本脚本在编译期提取。

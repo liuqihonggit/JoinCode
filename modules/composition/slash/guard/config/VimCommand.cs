@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// /vim 命令 — 切换 Vim 输入模式
 /// 支持显式 on/off、无参数时的 toggle 切换以及 status 查询当前编辑模式
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Vim, Description = "切换 Vim 输入模式（无参数时切换）", Usage = "/vim [on|off]", Category = ChatCommandCategory.Config)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Vim, Description = "切换 Vim 输入模式（无参数时切换）", Usage = "/vim [on|off]", Category = ChatCommandCategory.Config, IsAvailableWithoutLogin = true)]
 [ChatCommandArg("action", Type = "string", Description = "Vim 模式动作，省略时切换", Enum = new[] { "on", "off" })]
 public sealed class VimCommand : ToggleCommandBase {
     /// <summary>
@@ -76,7 +76,7 @@ public sealed class VimCommand : ToggleCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>当前编辑模式</returns>
     private async Task<EditorMode> GetCurrentModeAsync(ChatCommandContext context) {
-        var editorModeService = GetService<IEditorModeService>(context);
+        var editorModeService = GetOptionalService<IEditorModeService>(context);
         return editorModeService is not null
             ? await editorModeService.GetCurrentModeAsync().ConfigureAwait(false)
             : EditorMode.Normal;
@@ -88,8 +88,8 @@ public sealed class VimCommand : ToggleCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>表示异步操作完成的任务</returns>
     protected override async Task OnEnabledAsync(ChatCommandContext context) {
-        var vimEngine = GetService<IVimEngine>(context);
-        var editorModeService = GetService<IEditorModeService>(context);
+        var vimEngine = GetOptionalService<IVimEngine>(context);
+        var editorModeService = GetOptionalService<IEditorModeService>(context);
 
         vimEngine?.Enable();
         editorModeService?.SetMode(EditorMode.Vim);
@@ -105,8 +105,8 @@ public sealed class VimCommand : ToggleCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>表示异步操作完成的任务</returns>
     protected override async Task OnDisabledAsync(ChatCommandContext context) {
-        var vimEngine = GetService<IVimEngine>(context);
-        var editorModeService = GetService<IEditorModeService>(context);
+        var vimEngine = GetOptionalService<IVimEngine>(context);
+        var editorModeService = GetOptionalService<IEditorModeService>(context);
 
         vimEngine?.Disable();
         editorModeService?.SetMode(EditorMode.Normal);
@@ -121,8 +121,8 @@ public sealed class VimCommand : ToggleCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>表示异步操作完成的任务</returns>
     protected override async Task OnToggleAsync(ChatCommandContext context) {
-        var vimEngine = GetService<IVimEngine>(context);
-        var editorModeService = GetService<IEditorModeService>(context);
+        var vimEngine = GetOptionalService<IVimEngine>(context);
+        var editorModeService = GetOptionalService<IEditorModeService>(context);
 
         var currentMode = await GetCurrentModeAsync(context).ConfigureAwait(false);
         var newMode = currentMode == EditorMode.Vim ? EditorMode.Normal : EditorMode.Vim;
@@ -143,7 +143,7 @@ public sealed class VimCommand : ToggleCommandBase {
 
     /// <summary>持久化 editorMode —— 启动时 native TUI 读该键，只改内存会导致重启丢失。</summary>
     private static async Task PersistEditorModeAsync(ChatCommandContext context, EditorMode mode) {
-        var configService = GetService<IConfigurationService>(context, typeof(IConfigurationService));
+        var configService = GetOptionalService<IConfigurationService>(context, typeof(IConfigurationService));
         if (configService is null) return;
 
         var value = mode == EditorMode.Vim ? "vim" : "default";

@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /agents 命令 — 查看和管理代理，支持列出代理列表和查看代理详情
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Agents, Description = "查看和管理代理", Usage = "/agents [list|info <name>|resume-all]", Category = ChatCommandCategory.Agent, ArgumentHint = "[list|info <name>|resume-all]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Agents, Description = "查看和管理代理", Usage = "/agents [list|info <name>|resume-all]", Category = ChatCommandCategory.Agent, ArgumentHint = "[list|info <name>|resume-all]", IsAvailableWithoutLogin = true)]
 [ChatCommandArg("action", Type = "string", Description = "操作: list=列出代理, info=查看详情, resume-all=从历史恢复所有被中断的子代理", Enum = new[] { "list", "info", "resume-all" }, Default = "list")]
 [ChatCommandArg("name", Type = "string", Description = "代理名称,仅在 action=info 时使用")]
 public sealed class AgentsCommand : ChatCommandBase {

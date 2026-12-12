@@ -409,3 +409,30 @@ dotnet build（4 路并发，packed 模式，清空 4 个测试工程的 obj 后
 所以排队只能靠**提高并发槽位**（GitHub 计划的并发上限，当前 20），这条路不动 job 结构、
 也不动分支保护。若将来要合并域，前置条件是先把 `Testing.Common` 也纳入组件包，
 让它走 nupkg 而不是源码引用 —— 那是一次独立的结构调整。
+
+## 修正（2026-12-12）：签名风险变化不再「把引用方一起编」，直接全量
+
+前面「编译集 = 受影响 ∪ 反向闭包」这条规则**在 packed 模式下不成立**，实测被 PR #989 打红。
+
+`UsePackedComponents=true` 时引用走 `PackageReference`，而组件包版本恒 `1.0.0`：restore 在编译
+开始前就把旧包锁进 assets，本阶段新编出来的程序集还没打包。于是「被引用方 + 引用方」放进同一个
+编译集时，引用方实际按**旧签名**编译：
+
+- 用到新成员 → 假红。实测 `Slash` 报 `CS1061: IHookConfigurationManager 不含 GetLoadDiagnostics`，
+  而该接口就在同一编译集里（`Guard.Hooks`）刚被改过。
+- 没用到新成员 → 更糟，假绿：打包出去的引用方仍是旧 DLL，运行期 `MissingMethodException`。
+
+两阶段打包（编 → 打 → 清 `.nuget` 里同版本包 → 再 restore → 再编引用方）能保住增量，但要在
+中途做包淘汰，与上面「Purge Stale … 不能删」同一根因，脆弱。
+
+改判：
+
+| 变化类别 | 判定 |
+|---|---|
+| `e` 嵌入资源（`EmbeddedResource`） | 仍 `incremental`，只重编自己 —— 「改一句提示词不付编译税」的收益保留 |
+| `c` 代码 / `a` 生成器输入，**有**引用方 | **全量**（代价 ≈90s，换缓存内容 == 这版源码） |
+| `c` 代码，**无**引用方（叶组件） | 仍 `incremental`，只编自己 |
+
+`Resolve-AffectedComponents.py --verify` 的断言 7 / 7b / 9 已按此改写（原断言 7 断言「代码变化必须
+incremental 且带引用方」，正是这条错规则）。要恢复真正的增量，前置条件是把组件包改成
+内容寻址版本，见上一节末尾。

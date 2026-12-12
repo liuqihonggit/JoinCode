@@ -5,7 +5,7 @@ namespace JoinCode.ChatCommands;
 /// /compact 命令 - 上下文压缩
 /// 对齐 TS: src/commands/compact/compact.ts
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Compact, Description = "压缩对话上下文以节省 Token，可选自定义摘要指令", Usage = "/compact [自定义摘要指令]", Aliases = ["comp"], ArgumentHint = "<optional custom summarization instructions>", Category = ChatCommandCategory.Session, ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Compact, Description = "压缩对话上下文以节省 Token，可选自定义摘要指令", Usage = "/compact [自定义摘要指令]", Aliases = ["comp"], ArgumentHint = "<可选：自定义摘要指令>", Category = ChatCommandCategory.Session, ExposeToMcp = true)]
 [ChatCommandArg("instructions", Type = "string", Description = "自定义压缩摘要指令")]
 public sealed class CompactCommand : ChatCommandBase {
     /// <summary>命令名称。</summary>
@@ -17,7 +17,7 @@ public sealed class CompactCommand : ChatCommandBase {
     /// <summary>命令别名列表。</summary>
     public override string[] Aliases => new[] { "comp" };
     /// <summary>命令参数提示文本。</summary>
-    public override string ArgumentHint => "<optional custom summarization instructions>";
+    public override string ArgumentHint => "<可选：自定义摘要指令>";
 
     /// <summary>
     /// 执行 /compact 命令，生成对话摘要并压缩上下文，遇到 prompt_too_long 自动回滚重试。

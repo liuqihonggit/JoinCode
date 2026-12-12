@@ -50,9 +50,10 @@ public sealed class VoiceCommand : ToggleCommandBase {
 
     /// <summary>
     /// 未知参数（/voice bogus）不能静默当成「查看状态」——用户会以为已经开始或停止录音。
+    /// 但 status 是 Usage 声明的合法值（真机 /voice status 先打「未知参数」再打状态）。
     /// </summary>
     protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
-        if (!string.IsNullOrWhiteSpace(args)) {
+        if (!string.IsNullOrWhiteSpace(args) && ToggleActionExtensions.FromValue(args) != ToggleAction.Status) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"用法: {Usage}");
         }

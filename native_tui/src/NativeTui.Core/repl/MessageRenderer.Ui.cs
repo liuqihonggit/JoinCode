@@ -123,11 +123,11 @@ public static partial class MessageRenderer
         screen.WriteText(frame.Y, frame.X, $"     {description}", dim, frame.Right);
     }
 
-    /// <summary>渲染模型溢出行 — 1 空格缩进 dim "and N more…"（基准 hiddenCount 折叠提示）。</summary>
+    /// <summary>渲染模型溢出行 — 1 空格缩进 dim "还有 N 条…"（基准 hiddenCount 折叠提示，中文界面不混英文）。</summary>
     public static void RenderModelOverflow(Screen screen, Rect frame, Theme theme, int hiddenCount)
     {
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, $" and {hiddenCount} more…", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X, $" 还有 {hiddenCount} 条…", dim, frame.Right);
     }
 
     /// <summary>渲染模型选择器快捷键行 — 1 空格缩进 dim（基准 Byline "Enter confirm · Esc exit"）。</summary>

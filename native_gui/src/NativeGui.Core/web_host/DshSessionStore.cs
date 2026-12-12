@@ -16,6 +16,12 @@ internal sealed class DshSessionStore {
     /// <summary>引擎当前权限预设（应用级状态；供 plan/permissions 投影在无历史事件时兜底）</summary>
     private volatile string _permissionPreset = PermissionMode.Auto.ToValue();
 
+    /// <summary>
+    /// 引擎当前模型选择（应用级状态）：<c>session/selectModel</c> 切换后写入，
+    /// 供 modelSelection 投影回显 <c>next</c>；null 时前端回落到模型目录的 default。
+    /// </summary>
+    private volatile DshModelSelectionRef? _modelSelection;
+
     /// <summary>会话目标来源（TASK066 C7：goal 投影面；未注入时恒 null）</summary>
     private Func<string, DshGoal?>? _goalSource;
 
@@ -40,6 +46,17 @@ internal sealed class DshSessionStore {
     /// <summary>记录引擎当前权限预设（权限路由 / 引擎 attach / 轮次起点校正时调用）</summary>
     /// <param name="preset">引擎枚举词汇（plan/auto/ask/bypass/unattended）</param>
     internal void SetCurrentPermissionPreset(string preset) => _permissionPreset = preset;
+
+    /// <summary>
+    /// 记录引擎当前模型选择（<c>session/selectModel</c> 成功后调用）。
+    /// 前端模型按钮读 <c>projection.modelSelection.next</c>，缺这一个投影就会一直显示旧模型。
+    /// </summary>
+    /// <param name="provider">供应商</param>
+    /// <param name="model">模型 ID</param>
+    internal void SetCurrentModelSelection(string? provider, string? model) =>
+        _modelSelection = string.IsNullOrEmpty(provider) || string.IsNullOrEmpty(model)
+            ? null
+            : new DshModelSelectionRef { Provider = provider, Model = model };
 
     /// <summary>列出会话（投影 id / 更新时间 / 空白标记 / 工作目录 / 标题投影）</summary>
     /// <param name="limit">最多返回条数</param>
@@ -466,7 +483,7 @@ internal sealed class DshSessionStore {
                 AgentPreset = DefaultAgentPreset,
                 ModelSelection = new DshSessionModelSelectionProjection {
                     LastUsed = ToModelRef(info),
-                    Next = null,
+                    Next = _modelSelection,
                 },
                 SessionListMetadata = new DshSessionListMetadata {
                     Blank = entries.Count == 0,

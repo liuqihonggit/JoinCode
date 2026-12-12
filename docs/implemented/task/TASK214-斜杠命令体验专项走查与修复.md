@@ -41,6 +41,18 @@
 | 15 | 建议列表里不该出现 `/??` 这种命令名 | `/` 建议列表与 `/help` 里命令名是 `??`（`/help` 用法行写 `/?? [需求描述] 或 /ask [需求描述]`），像 bug 而非功能 | P2 可发现性 | 已修：规范名改 `ask`，`??` 降为别名（见 §4） |
 | 14 | 用户主动 Esc 打断后不该报英文异常 | `/worktree` 被 Esc 打断后输出 `命令执行失败: A task was canceled.` | P3 错误提示 | 已修：取消态不报错、异常保留半截输出（见 §4） |
 | 16 | 未登录态拼错命令应提示"未知命令 + 拼写建议" | 输入 `/hlep`（或 `//help mcp`）被登录门拦成 `命令未执行：未登录，请先处理下方状态栏提示` —— 用户会去查凭据，真正原因是拼写；且同一输入在已登录态会给正确建议（同一意图两套反馈） | P1 错误提示/一致性 | 已修：登录门只管纯文本与"已知但需登录"的命令，未知命令名透传引擎（见 §4） |
+| 17 | `/model` 在无可用模型时应给引导，不能崩 | 已登录态（供应商无模型清单）输入 `/model` + Enter：界面**毫无反应**、随后进程退出（`.xxx/.../runtime/jcc_error.log`：`System.ArgumentException: 模型清单不能为空（宿主保证 — IModelCatalog.GetModelsForProvider + EnsureCurrentModelInList）` at `ModelPickerCoordinator.Begin`） | P0 崩溃 | 已修：空清单走引导反馈（见 §4） |
+| 18 | 选择器标题/快捷键不该中英混排 | `/vendor` 帧：`Select 供应商` / `Switch between 供应商s. Applies to this session and future sessions.`（英文模板拼中文名词，复数 s 破词）/ `Enter confirm · Esc exit` / 溢出 `and 3 more…` | P2 表述一致性 | 已修：标题/副标题/快捷键/溢出中文（见 §4） |
+| 19 | Usage 里声明的 `status` 不该被判未知参数 | 已登录态真机：`/assistant status` → `● 未知参数: status / 用法: /assistant [on|off|status]` 再打状态；`/voice status` 同（`未知参数: status` + `用法: /voice [on|off|status]`）—— 声明可用的值自己报错 | P2 参数校验一致性 | 已修：`ToggleAction.Status` 视为已知值（见 §4） |
+| 20 | 参数补全提示应是中文 | `/compact ` 唯一建议项写 `<optional custom summarization instructions>`、`/resume ` 写 `[conversation id or search term]`（其余命令已是中文） | P3 表述一致性 | 已修：两条 ArgumentHint 汉化（见 §4） |
+| 21 | GUI（NativeGui.Host）输入 `/` 应列出「指令」分组 | 只剩「技能」分组 11 条；控制台 `[ui-input-trigger] source "command" candidates failed: Error: ui-commands: contribution /model collides with a host command` —— 前端合并宿主目录与自带贡献时同名抛异常，整组静默消失 | P1 可发现性 | 已修：宿主目录剔除前端自带 `/model`（见 §4） |
+| 22 | GUI 里斜杠命令回车后应看到结果 | `/help`、`/plan status` 回车后对话区**毫无输出**（浏览器网络面板有 `POST /api/commands/execute`，宿主只回 RPC 结果） | P1 功能缺失 | 已修：结果写 `command/run` + `command/done` 会话事件（见 §4） |
+| 23 | GUI 命令节点文本不该有控制码 | `/help` 节点首行是 `[1m会话[0m`（ANSI SGR 原样进纯文本渲染） | P2 表述 | 已修：入流前 `AnsiStripper.Strip`（见 §4） |
+| 24 | GUI `/model` 选择器应能列出可切换模型 | 选择器空态「没有可用的模型。」，宿主日志 `model catalog from settings: 0 groups`、`engine model catalog: vendor= model= groups=0` | P1 功能 | 已核：**探针 appdata 的 `settings.yml`/`providers_llm` 被前几轮探针写坏**；换成真实 `~/.jcc` 全量副本后 `供应商=6 有模型清单的供应商=6`，选择器列出 anthropic 7 + deepseek 2 共 9 条。非代码缺陷，另补 `[DSH-MODELS] 目录来源 …` 诊断行便于下次定位 |
+| 25 | GUI 选模型后按钮应变成新模型 | 点 `claude-sonnet-4-5` 后选择器关闭，按钮仍 `deepseek-v4-pro`（`aria-label` 同），无任何反馈 | P1 一致性 | 已修：`selectModel` 成功后刷新目录 default + 广播 `modelSelection` 投影帧（见 §4） |
+| 26 | `/login` 默认供应商应跟随当前 profile | 标题栏 deepseek、`/login` 却打印 `请输入 openai API Key:`；defaultProvider 硬编码 `openai` | P2 正确性 | 已修：默认取 `WorkflowConfig.Provider.Vendor`（见 §4） |
+| 27 | `/upgrade check` 给的发布页应可达 | 失败提示给 `https://github.com/jcc/JoinCode/releases`（owner `jcc` 不存在，404），且只说「无法获取最新版本信息」不说原因 | P2 表述/正确性 | 已修：默认 owner 改 `liuqihonggit`，失败文案补「未配置更新源，且仓库无公开 Release」（见 §4） |
+| 28 | `/login` 成功后应被识别为已登录 | 隔离 appdata 写入 `auth.yml`（`openai: sk-probe-isolated-only`）并提示「openai 登录成功！」，但**同一 appdata 的新进程** `/status` 仍 `未登录 · 运行 /login`、`/login` 又要求重新输入密钥 | P1 凭据链路 | **未修**：已留证待查（见 §5 与 §6-6），当前只能用环境变量供凭据 |
 
 ### 排除项（先当缺陷，核实后不成立）
 | 现象 | 核实结论 |
@@ -49,6 +61,8 @@
 | `/tools` 后 PageUp 看不到前面内容 | pyte 无 scrollback 的采集局限（同 TASK211 结论），真实终端在滚动缓冲区。非缺陷 |
 | `/theme light` 未登录态也能切换 | 宿主本地拦截（`SubmitController` 先于登录门判定），行为符合"本地命令不依赖凭据"。非缺陷（但见 #4） |
 | `/exit` 未登录可用 | `SubmitController` 在登录门前拦 `/exit /quit`（TASK106 死锁修复）。非缺陷 |
+| `/config get` 帧里滚动区出现 `✳ JoinCode6m──────` 残渣 | 采集器局限：jcc 用 OSC 写终端标题（`\x1b]0;✳ JoinCode\x1b\\`），pyte 不解析 OSC 会把载荷当普通文本画到当前行。原始 `stream.bin` 里该串紧跟 `\x1b]0;` 可证；真实终端标题栏不占屏。非缺陷 |
+| `/mobile status` 报 `未知参数: status` | 引擎元数据只声明 `start|stop|url`（`Arguments`/`Usage` 同源），反馈与目录一致。非缺陷（若要支持 status 应先改元数据） |
 
 ## 4. 四列验收表
 
@@ -67,11 +81,29 @@
 | `ProactiveCommand` 空参/`status` 走纯查询分支 | `/proactive`、`/proactive status` | ✅ | 管道 `echo "/proactive" \| jcc` → 直接 `主动执行模式: 激活: 否 …`（修复前先输出 `未知参数:`） |
 | 需求澄清命令规范名 `ask`（原 `??`）+ `??` 保留别名（`ChatCommandName.AskClarify`、`slash.yaml` 策略键、命令内引导文案同步） | `/ask`、`/??`、`/help ask`、建议列表、MCP `ask` | ✅ | 全仓编译 239 项目通过；管道 `/help ask` → `/ask  需求澄清模式… / 用法: /ask [需求描述] / 别名: /??`；管道 `/??` 仍进澄清模式（别名生效）；TUI 输入 `/ask` 建议框首行 `/ask 需求澄清模式 — AI 多轮提问帮你明确需求`；`AskClarifyCommandTests`(24)+`AskClarifyCommandTest`(14) passed |
 | 登录门只拦「纯文本 + 已知且需登录的命令」（`SlashSuggester.IsKnownCommandOrAlias` 大小写不敏感名/别名判定；未知命令名透传引擎） | 未登录态 TUI 提交（`SubmitController.SubmitCore` 登录门） | ✅ | 未登录态（`JCC_ENDPOINT=http://127.0.0.1:1` + 隔离 appdata）TUI 真机帧：`/nosuch` → `● 未知命令: /nosuch（输入 /help 查看可用命令）`；`/hlep` → `● 未知命令: /hlep（是否想输入 /help？输入 /help 查看可用命令）`；`//help mcp` → `● 命令: /mcp / 分类: 工具 / 描述: 管理 MCP 服务器 / 用法: /mcp [list|status|…]`（双斜杠归一后按 `/help mcp` 详情处理）；`/tools` 照常出全量工具清单 + 尾部过滤提示；`/model` 仍被拦 `⎿ 命令未执行：未登录，请先处理下方状态栏提示`；`LoginGateTests` 25 passed（新增 `NotLoggedIn_UnknownCommand_ForwardedForSpellingHint` 2 例数据、`/config` 归入仍被拦项）；`NativeTui.Tests` 3459 passed |
+| `CommandPickerEngine` 空清单分支（`emptyHint` 可选注入 → `PostInfo` 引导，不触发 `ModelPickerCoordinator.Begin` 宿主契约断言） | `/model`、`/vendor`（TUI 选择器装饰引擎；`Program.cs` 注入 `/model` 专用引导文案） | ✅ | 已登录态隔离 appdata 真机：`/model` + Enter → `● 没有可切换的模型 — 当前供应商没有可用模型清单 — 用 /vendor 切换供应商，或用 /model <模型ID> 直接指定`，随后 Esc 与下一条 `/vendor` 均正常（修复前进程直接退出，`jcc_error.log` 记 `ArgumentException: 模型清单不能为空`）；`ModelPickerTests` 52 passed（新增 `Engine_EmptyItems_PostsGuidanceInsteadOfCrashing`） |
+| 选择器文案汉化（`选择{名词}` / `切换本次会话使用的{名词}（后续会话沿用）` / `Enter 确认 · Esc 退出` / 溢出 `还有 N 条…`） | `/model`、`/vendor` 选择器；子代理组溢出沿用同一渲染器 | ✅ | 真机帧：`选择供应商` / `切换本次会话使用的供应商（后续会话沿用）` / `Enter 确认 · Esc 退出`（修复前 `Select 供应商`、`Switch between 供应商s.`、`Enter confirm · Esc exit`）；`NativeTui.Tests` 3460 passed（断言同步为中文形态） |
+| `AssistantCommand`/`VoiceCommand` 的 `OnDefaultAsync` 认 `ToggleAction.Status` 为已知值（仍对 `bogus` 报未知参数） | `/assistant status`、`/voice status`（`ToggleCommandBase` 派生命令） | ✅ | 已登录态真机：`/assistant status` → `● 长期助手模式：/ 状态：已停用 / 环境变量：…`（无「未知参数」行）；`/voice status` → `● 语音服务状态: Idle / 录制中: 否`；`/assistant bogus` 仍 `● 未知参数: bogus / 用法: /assistant [on|off|status]` 后附状态 |
+| `/compact`、`/resume` 的 `ArgumentHint` 汉化（`<可选：自定义摘要指令>` / `[会话ID 或标题关键词]`，特性与属性双改，元数据随生成器重扫） | 参数补全唯一建议项、`/help <命令>` 的「参数」行、MCP 目录 | ✅ | TUI 真机帧：`/compact ` → `<可选：自定义摘要指令>   压缩对话上下文以节省 Token，可选自定义摘要指令`；`/resume ` → `[会话ID 或标题关键词]   恢复之前的会话`；`Composition.Tests` 受影响命令测试 32 passed（`CompactCommandTest` 断言同步） |
+| `DshCommandsProjection.ClientContributedNames`（`FrozenSet`，宿主目录剔除前端自带贡献的同名命令） | GUI `commands/list`（`DshCommandRpcHandlers.CommandsList` → `ProjectAll`） | ✅ | 真机（回环页 + WebView 同源）：输入 `/` → 面板出现「添加 / 指令」两组，「指令」首屏 `compact、模型 model、export、advisor、agents、assistant、generate、switch`，输入 `/mode` 只留 `模型 model 选择本会话使用的模型`；未再出现整组消失 |
+| `CommandsExecute` 事件化（`DshCommandRunData` / `DshCommandDoneData` + `DshJsonContext` 注册 + `Streams.PublishAsync("command/run"/"command/done")`，run/done 同 `commandId`） | GUI `commands/execute`（引擎路径 + `/plan on|off|status` 拦截路径） | ✅ | 真机：`/help` 回车 → 对话区出现命令节点（帮助全文）；`/plan status` → `plan 计划模式：已关闭（当前权限预设 auto）`；**刷新页面后节点仍在**（journal 持久化 + transcript 投影）；`NativeGui.Core.Tests` 437 passed（新增 `CommandsExecute_PublishesCommandLifecycleEvents` 断言 run/done 配对与 text） |
+| 命令输出 ANSI 清洗（`AnsiStripper.Strip(output).TrimEnd()`，与 TUI 宿主同一工具） | GUI 命令节点文本（RPC 结果 + 事件两路都清洗） | ✅ | 真机：修复前节点首行 `[1m会话[0m`；修复后新节点首行 `help会话`，`hasESC=false, has1m=false, has0m=false`（页面 DOM 与 journal 双向核对）；旧节点保留历史原始文本（已写入不再改写） |
+| `SetCurrentModelSelection` + `PublishModelSelectionProjectionAsync`（`modelSelection` 投影帧，`next={provider,model}`）+ `selectModel` 成功后刷新 `Models.AttachEngine` 并向所有打开会话广播 | GUI 模型按钮（`useProjection("modelSelection").next`）、模型选择器选中态 | ✅ | 真机：切换前按钮 `claude-sonnet-5` → `/model` 选 `deepseek-v4-pro` → 按钮 `aria-label`/`textContent` 均变 `deepseek-v4-pro`（修复前不动）；`NativeGui.Core.Tests` 438 passed（新增 `PublishModelSelectionProjection_CarriesNextSelection`） |
+| `LoginCommand.PickProviderName` 默认供应商取 `WorkflowConfig.Provider.Vendor`（缺失才回落 `openai`） | 裸 `/login`（TUI、管道、MCP `login`） | ✅ | TUI 真机帧：修复前 `请输入 openai API Key:`；修复后 `请输入供应商序号 (1-7，直接回车默认 deepseek):`（当前 profile=deepseek） |
+| `JccEndpoints.DefaultRepoOwner = "liuqihonggit"` + `/upgrade check` 失败文案补原因 | `/upgrade`、`/release-notes` 的发布页地址与失败提示 | ✅ | TUI 真机帧：`● 当前版本: 1.0.0.0` / `正在检查更新...` / `无法获取最新版本信息（未配置更新源，且仓库无公开 Release）` / `请手动访问发布页: https://github.com/liuqihonggit/JoinCode/releases`（修复前 `.../jcc/JoinCode/releases`，owner 不存在） |
 
 ## 5. 未验证路径
 
-- GUI（NativeGui.Host）斜杠命令补全/反馈未走查（本批只覆盖 TUI + 非交互管道）。
-- 权限确认对话框、`/room` 会议链、`/goal` 自主循环（会消耗模型额度）未逐项实操。
+- GUI（NativeGui.Host）斜杠命令补全/反馈走查手段：桌面窗口 UIA 语义树（只读）+ 宿主自带回环 HTTP 页面（同一 WebView 同源，浏览器侧可截图/取 DOM）。**本会话桌面截图不可用**（`capture_unavailable: window changed size during capture`；换其它应用报 `CU_SCREENSHOT_PROCESSING_FAILED`），桌面元素操作被拒（`INVALID_TARGET: conflicting provider identity`，窗口 UIA 暴露两份 `DeepSeek Harness` 文档树），故 GUI 侧验收以回环页 + UIA 只读 + 宿主日志三方交叉。
+- GUI 首次启动（全新 appdata）会进入「必须选择工作区」空态：`workspace/list` 为空时输入框 disabled（`edit "选择工作区"` + `发送消息 (disabled)`），需先在侧栏选目录；本批探针 appdata 是从真实 `~/.jcc` 复制，漏拷 `dsh-workspaces.json` / `providers_llm/` 时才出现该空态与「没有可用的模型」。
+- 权限确认对话框（`TuiPermissionBridge`/`PermissionDialog`）、`/room` 会议链、`/goal` 自主循环（会消耗模型额度）未逐项实操。
+- **已登录态取证方法**（本批新增）：把真实 `~/.jcc` 的 `auth.yml/settings.yml/global.yml` 等拷进 `.xxx/ux-tui/appdata-live`，
+  再以 `JCC_ENDPOINT=http://127.0.0.1:1` + `JCC_ALLOW_DIRECT_FALLBACK=1` + `DEEPSEEK_API_KEY=sk-probe-local-only` 启动，
+  即得"已登录 + 无网络"环境（`loggedin` 帧无 `未登录` 文案）；可安全实跑需要登录、又不打模型的命令。
+- 该环境下仍未跑：`/compact`、`/init`、`/insights deep`、`/ask`、`/goal`（都会真实调用模型）。
+- `/login` 凭据回读链路未查清（见 §3 #28）：已用全新隔离 appdata（`.xxx/ux-tui/appdata-login`）走完
+  「选供应商 → 输入密钥 → `openai 登录成功！`」，`auth.yml` 落盘为 `openai: sk-probe-isolated-only`；但同一 appdata 的新进程
+  `/status` 仍判 `未登录`、`/login` 仍要求输入密钥。`/upgrade check`（外网）已真跑。
 
 ## 6. 事故与自述（必须让用户知道）
 
@@ -82,10 +114,51 @@
 2. **并行会话改写历史**：走查期间另一会话对同一分支做了 rebase/合并，`HelpCommand.cs` 变成"主干 `ShowCommandHelp` + 本轮列表排版"的合并版，
    残留 `return Task.FromResult(ShowCommandHelp(...))` 在 `async` 方法里触发 CS0029，已改为 `return ShowCommandHelp(...)` 并单独提交。
 3. **偶发 flaky**：`NativeTui.Tests` 中 `RawStdinPumpTests.Dispose_QueuedCommand_CompletesWaiter` 首轮整套跑失败、单跑与二轮整套均通过（时序敏感，与本批改动无关）。
+4. **桌面自动化在本会话不可用**：`NativeGui.Host` 窗口截图失败（`capture_unavailable: The window changed size during capture`），
+   换其它应用验证为 `CU_SCREENSHOT_PROCESSING_FAILED`；对网页元素执行 invoke/expand 被拒
+   （`INVALID_TARGET: The observed element or an ancestor has a conflicting provider identity`），原因是该窗口 UIA 下暴露了两份
+   `pane "DeepSeek Harness" → document` 树。因此 GUI 侧只能靠回环页 + UIA 只读取证，**没有像素级截图证据**。
+5. **我误判过一次 GUI 模型目录为空**：第一次用 `.xxx/ux-gui-appdata` 探针启动时看到 `model catalog from settings: 0 groups`，
+   差点当成代码缺陷；实测该 appdata 的 `settings.yml` 已被前几轮探针写坏、`providers_llm/` 未拷全。换成真实 `~/.jcc` 全量副本
+   （`.xxx/ux-gui-appdata-2`）后立刻是 `供应商=6`。已补 `[DSH-MODELS]` 诊断行，后续先看这行再判缺陷。
+6. **`/login` 写盘成功但运行时仍判未登录（未解决）**：见 §3 #28。已确认不是"没写文件"（`auth.yml` 有值、时间戳对得上），
+   也未确认真伪链路归属，暂记为待查 P1；期间需要凭据时一律用环境变量。
+7. **`Composition.Tests` 有 1 项环境相关失败**：`StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing`
+   （期望 `由本机 Hub 管理`，实得 `凭据已被上游拒绝：deepseek（环境变量 DEEPSEEK_API_KEY）`）。该用例读本机 Hub/凭据实时状态，
+   与本批改动（只动 `LoginCommand` 默认供应商）无关；`--filter` 单跑同样失败，隔离 appdata 也失败，属本机凭据状态左右结果。
+   同批其余 116 项通过；`NativeTui.Tests` 二轮 3463 全通过（首轮 1 项为已知 flaky，见上条）。
 
 <!-- 🤖 Auto Decision:
 决策: 未登录门的拦截对象改为「纯文本 + 已知且需登录的命令」，未知命令名放行给引擎。
 原因: 登录门是凭据闸门，不是拼写校验器；用它拦未知命令把拼写错误伪装成"未登录"，与已登录态反馈不一致（真机 /hlep 两态结论相反）。
 替代方案: ①在 TUI 侧复制引擎的 Levenshtein 建议逻辑（否决：两处算法两套阈值，必然漂移）；②把未知命令统一改写为"未知命令"本地反馈（否决：丢别名与近邻建议、与引擎文案分裂）。
 验证: 未登录态 TUI 真机帧 /nosuch、/hlep、//help mcp 全部得到引擎的未知命令/详情反馈，/tools 照常执行，/model 仍被拦；LoginGateTests 25 passed；NativeTui.Tests 3459 passed。
+-->
+
+<!-- 🤖 Auto Decision:
+决策: 宿主接管的斜杠命令结果同时写会话事件（command/run + command/done），不再只回 RPC 结果。
+原因: 前端契约把命令节点建模为「流事件折叠」——只回 RPC 结果时对话区一条都不显示（/help、/plan status 真机零输出），用户以为命令没执行。
+替代方案: ①前端侧加"显示 RPC 结果"的临时节点（否决：改前端 bundle，升级即被覆盖，且与条目约定冲突）；②把结果当系统消息注入（否决：污染 transcript，模型下轮会读到）。
+验证: 真机 /help 出帮助节点、/plan status 出「计划模式：已关闭（当前权限预设 auto）」；刷新后节点仍在；NativeGui.Core.Tests 437 passed。
+-->
+
+<!-- 🤖 Auto Decision:
+决策: 命令输出入流前用 AnsiStripper 清洗，RPC 结果与事件文本共用同一份清洗后文本。
+原因: GUI 命令节点是纯文本渲染，SGR 序列会显示成 [1m/[0m 乱码（/help 真机证据）；TUI 侧同一工具已在用，保持单一实现。
+替代方案: ①前端按 ANSI 渲染（否决：GUI 节点不支持富文本着色，且要改前端）；②只清洗 RPC 结果不清洗事件（否决：节点显示的就是事件文本，漏一路等于没修）。
+验证: 新节点首行 `help会话`，DOM 与 journal 均无 ESC；旧节点保留原始文本不改写。
+-->
+
+<!-- 🤖 Auto Decision:
+决策: modelSelection 投影帧承载「当前选中的模型」，selectModel 成功后广播 + 同步刷新模型目录 default。
+原因: 前端模型按钮读 projection.next，宿主从不推该帧时按钮永远显示旧模型（真机 claude-sonnet-5 切到 deepseek-v4-pro 后不动）；模型目录 default 不刷新会让其他会话也显示旧值。
+替代方案: ①只在 RPC 结果里回 selected（否决：前端该字段当前未消费，实测无效）；②每次切换让前端重新拉 modelCatalog（否决：需要前端暴露事件，且按钮仍读投影）。
+验证: 真机切换后按钮 aria-label/textContent 均变为 deepseek-v4-pro；NativeGui.Core.Tests 438 passed。
+-->
+
+<!-- 🤖 Auto Decision:
+决策: 裸 /login 的默认供应商取 WorkflowConfig.Provider.Vendor，缺失才回落 openai；/upgrade 默认仓库 owner 改为真实仓库。
+原因: 供应商硬编码 openai 会让 deepseek 用户把密钥贴进 openai 项（登录"成功"但请求仍无凭据）；owner=jcc 的发布页是 404 死链。
+替代方案: ①/login 无参时强制要求输入序号（否决：破坏"直接回车默认"的快速路径）；②只改文案不改默认值（否决：真问题在写错键位）。
+验证: TUI 真机「请输入供应商序号 (1-7，直接回车默认 deepseek)」；/upgrade check 给出 https://github.com/liuqihonggit/JoinCode/releases + 失败原因。
 -->

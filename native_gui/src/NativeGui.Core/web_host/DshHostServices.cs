@@ -239,6 +239,28 @@ internal sealed class DshHostServices {
         });
     }
 
+    /// <summary>
+    /// 向一个会话推送 <c>modelSelection</c> 投影帧 — 前端模型按钮读
+    /// <c>useProjection("modelSelection").next</c>；<c>session/selectModel</c> 成功后不推这一帧，
+    /// 按钮会一直停留在旧模型（真机现象：切到 claude-sonnet-4-5 后仍显示 deepseek-v4-pro）。
+    /// </summary>
+    /// <param name="sessionId">会话 ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    internal async Task PublishModelSelectionProjectionAsync(string sessionId, CancellationToken cancellationToken) {
+        var snapshot = await Sessions.ProjectionsAsync(sessionId, cancellationToken);
+        if (snapshot?.Values.ModelSelection is not { } selection) {
+            return;
+        }
+        await Control.PublishAsync(new DshSessionControlProjection {
+            SessionId = sessionId,
+            Key = "modelSelection",
+            Value = JsonSerializer.SerializeToElement(
+                selection,
+                DshJsonContext.Default.DshSessionModelSelectionProjection),
+            Seq = NextControlSeq(sessionId, snapshot.AsOfSeq),
+        });
+    }
+
     /// <summary>分配控制帧序号（单调递增，且不低于投影快照水位）</summary>
     private long NextControlSeq(string sessionId, long floor) {
         while (true) {

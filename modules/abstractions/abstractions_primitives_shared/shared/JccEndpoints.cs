@@ -42,9 +42,11 @@ public static class JccEndpoints {
     public const string GiteaApiBase = "https://gitea.com/api/v1";
 
     /// <summary>
-    /// 默认仓库 owner（可通过 JCC_REPO_OWNER 环境变量覆盖）
+    /// 默认仓库 owner（可通过 JCC_REPO_OWNER 环境变量覆盖）。
+    /// 真实仓库是 liuqihonggit/JoinCode：写成 jcc 时 /upgrade、/release-notes 给出的发布页
+    /// 是 404 地址，用户点了也拿不到版本（真机现象：/upgrade check 报无法获取 + 给死链）。
     /// </summary>
-    public const string DefaultRepoOwner = "jcc";
+    public const string DefaultRepoOwner = "liuqihonggit";
 
     /// <summary>
     /// 默认仓库名（可通过 JCC_REPO_NAME 环境变量覆盖）

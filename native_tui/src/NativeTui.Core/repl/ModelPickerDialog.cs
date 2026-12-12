@@ -16,8 +16,8 @@ namespace NativeTui.Core.Repl;
 /// </summary>
 public sealed class ModelPickerDialog(ModelPickerCoordinator coordinator, string title = "Select model", string subtitle = "Switch between models. Applies to this session and future sessions.") : IScrollItem
 {
-    /// <summary>固定快捷键行（基准 Byline "Enter confirm · Esc exit"）。</summary>
-    private const string Shortcuts = "Enter confirm · Esc exit";
+    /// <summary>固定快捷键行（基准 Byline "Enter confirm · Esc exit" — 中文界面同步汉化）。</summary>
+    private const string Shortcuts = "Enter 确认 · Esc 退出";
 
     /// <summary>溢出行前缀+后缀（基准 "and {hiddenCount} more…"）。</summary>
     private const string OverflowPrefix = " and ";

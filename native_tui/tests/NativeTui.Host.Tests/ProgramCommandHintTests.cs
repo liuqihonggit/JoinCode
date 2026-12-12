@@ -45,4 +45,15 @@ public sealed class ProgramCommandHintTests
 
         Assert.Equal("[model-id|default|info]", source.Single(c => c.Name == "model").ArgumentHint);
     }
+
+    /// <summary>TASK214 — 注入实时模型 ID 后 /model 参数模式走真实值清单（ArgumentValues 优先于 ArgumentHint），
+    /// 未注入命令的值域不受影响。</summary>
+    [Fact]
+    public void ApplyPickerHints_InjectsDynamicModelArguments()
+    {
+        var result = Program.ApplyPickerHints(Catalog(), ["default", "info", "gpt-4o", "claude-sonnet-4"]);
+
+        Assert.Equal(["default", "info", "gpt-4o", "claude-sonnet-4"], result.Single(c => c.Name == "model").ArgumentValues);
+        Assert.Equal(["dark", "light", "auto"], result.Single(c => c.Name == "theme").ArgumentValues);
+    }
 }

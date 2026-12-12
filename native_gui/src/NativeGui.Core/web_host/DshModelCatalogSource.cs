@@ -32,6 +32,7 @@ internal sealed class DshModelCatalogSource {
             && settings.Vendor.TryGetValue(profile, out var preset)
             ? preset.Model
             : null;
+        GuiDiag.Log($"[DSH-MODELS] 目录来源 baseDir={baseDir} settings={(settings is null ? "读取失败" : "已读取")} profile={profile ?? "(空)"} 供应商={settings?.Vendor?.Count ?? 0} 有模型清单的供应商={models.Count} 默认模型={defaultModel ?? "(空)"}");
         _catalog = Build(profile, defaultModel, models);
     }
 

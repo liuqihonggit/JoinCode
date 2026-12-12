@@ -243,7 +243,7 @@ public sealed class ModelPickerEffortTests
         dialog.Render(screen, new Rect(0, 0, 60, 20), Theme.Dark);
 
         Assert.DoesNotContain("effort", RowText.Of(screen, 11, 0, 60));
-        Assert.StartsWith(" Enter confirm · Esc exit", RowText.Of(screen, dialog.MeasureHeight(60) - 1, 0, 60));
+        Assert.StartsWith(" Enter 确认 · Esc 退出", RowText.Of(screen, dialog.MeasureHeight(60) - 1, 0, 60));
     }
 
     /// <summary>MeasureHeight — effort 行 +1（启用 14 / 未启用 13 — 3 项带描述）。</summary>

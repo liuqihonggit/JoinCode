@@ -53,6 +53,8 @@ public sealed class ConfigKeyRegistryTests {
         ConfigKeyRegistry.PathOf(ConfigKeys.Model).Should().Equal("vendor", "{profile}", "model");
         ConfigKeyRegistry.PathOf(ConfigKeys.PermissionsDefaultMode)
             .Should().Equal("current", "permissions", "defaultMode");
+        ConfigKeyRegistry.PathOf("advisor.model")
+            .Should().Equal("current", "advisorModel");
         ConfigKeyRegistry.PathOf(ConfigKeys.Theme).Should().BeNull("扁平键不声明路径");
     }
 

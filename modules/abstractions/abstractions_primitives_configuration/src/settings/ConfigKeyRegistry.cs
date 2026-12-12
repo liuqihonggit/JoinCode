@@ -208,6 +208,13 @@ public static class ConfigKeyRegistry {
                 FormatOnRead = v => v ?? "default",
                 ValidateOnWrite = ValidateModelId,
             },
+            ["advisor.model"] = new() {
+                Key = "advisor.model",
+                Type = "string",
+                Description = "顾问模型 ID（空=关闭顾问审查）",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "advisorModel"],
+            },
             [ConfigKeys.EffortLevel] = new() {
                 Key = ConfigKeys.EffortLevel,
                 Type = "string",

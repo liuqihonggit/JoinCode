@@ -446,6 +446,9 @@ public static class Program {
                 session.AskBridge.Bind(shell);
                 shell.AskQuestionInterruptProbe = () => session.AskBridge.HasPendingNotification;
 
+                // TASK220 — 权限确认对话框真机诊断（默认关闭；走真实桥/渲染/按键链路，不调 LLM）
+                TuiPermissionProbe.Start(session);
+
                 // P4 — 权限解释接线（侧查询能力由引擎 DI 提供，映射在宿主侧做）
                 PermissionExplainerAssembly.Attach(shell, session.Services);
                 session.CommandCallbacks.Bind(

@@ -891,8 +891,10 @@ public sealed partial class ReplShell
             _renderState.Running = false;
         }
 
-        // 回合结束（完成/打断/异常）时挂起中的权限对话框自动收尾 — 引擎不会再等用户，Deny 关闭避免对话框残留
-        if (!_driver.IsBusy && _hostState.Permission.IsPending)
+        // 回合结束（完成/打断/异常）时挂起中的权限对话框自动收尾 — 引擎不会再等用户，Deny 关闭避免对话框残留。
+        // 仅清理「回合内发起」的请求：回合外请求（诊断探针/后台收件箱）没有会结束的回合，
+        // 按当前不忙一律 Deny 会让用户永远看不到对话框（TASK220 真机复现）。
+        if (!_driver.IsBusy && _hostState.Permission.IsPending && _hostState.Permission.StartedDuringTurn)
         {
             CompletePermission(PermissionChoice.Deny);
         }

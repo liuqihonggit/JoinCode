@@ -168,6 +168,13 @@ public sealed class PermissionCoordinator
     /// <summary>是否挂起中（对话框模态路由依据）。</summary>
     public bool IsPending => _pending is not null;
 
+    /// <summary>
+    /// 发起请求时是否处于回合中 — 主循环「回合结束自动 Deny」只对该类请求生效。
+    /// 回合外请求（诊断探针 / 后台收件箱）若也按「当前不忙」清理，会在下一帧被静默拒绝，
+    /// 用户看不到对话框、等待方直接收到 Deny（TASK220 真机复现）。
+    /// </summary>
+    public bool StartedDuringTurn { get; private set; }
+
     /// <summary>等待用户选择（Host handler 同步阻塞 GetAwaiter().GetResult()；无挂起时为已完成 Deny 的占位任务）。</summary>
     public Task<PermissionChoice> Wait() =>
         (_pending ?? CompletedDeny).Task;
@@ -176,10 +183,13 @@ public sealed class PermissionCoordinator
     private static readonly TaskCompletionSource<PermissionChoice> CompletedDeny = CreateCompleted(PermissionChoice.Deny);
 
     /// <summary>Begin 挂起请求 — 取消旧等待者 + 焦点/选中/解释态重置。</summary>
-    public void Begin(PermissionRequest request)
+    /// <param name="request">请求数据。</param>
+    /// <param name="startedDuringTurn">发起时是否处于回合中；默认 true 兼容既有调用方。</param>
+    public void Begin(PermissionRequest request, bool startedDuringTurn = true)
     {
         _pending?.TrySetCanceled();
         _pending = new TaskCompletionSource<PermissionChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        StartedDuringTurn = startedDuringTurn;
         Request = request;
         FocusIndex = 0;
         SelectionToggled = false;

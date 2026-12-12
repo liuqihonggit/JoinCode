@@ -63,4 +63,16 @@ public sealed class BannerItemTests
         Assert.Equal("▝▜█████▛▘", RowText.Of(screen, 1, 0, 9));
         Assert.Equal("jcc v2.1.", RowText.Of(screen, 0, 11, 9));
     }
+
+    /// <summary>未登录时首屏不得给出「按量计费」的可用性暗示 — 中性显示「未登录」，模型名保留。</summary>
+    [Fact]
+    public void Render_NotLoggedIn_ShowsNeutralStatus()
+    {
+        using var screen = new Screen(cols: 60, rows: 3);
+        var banner = new BannerItem("2.1.303", "deepseek-v4-pro", "API 按量计费", @"C:\Users\54076") { LoggedIn = false };
+        banner.Render(screen, new Rect(0, 0, 60, 3), Theme.Dark);
+
+        Assert.Equal("deepseek-v4-pro · 未登录", RowText.Of(screen, 1, 11, 25).TrimEnd());
+        Assert.DoesNotContain("按量计费", RowText.Of(screen, 1, 11, 30));
+    }
 }

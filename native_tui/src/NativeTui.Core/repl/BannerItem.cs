@@ -28,8 +28,11 @@ public sealed class BannerItem(string version, string model, string billing, str
     /// <summary>供应商（引擎上报时 banner 第二行显示 "{vendor}/{model}"；空退化无前缀）。</summary>
     public string Vendor { get; set; } = string.Empty;
 
-    /// <summary>计费方式（无真实登录态可查，模拟配置）。</summary>
+    /// <summary>计费方式（登录态可用时展示；未登录时由 <see cref="LoggedIn"/> 切换为中性状态）。</summary>
     public string Billing { get; set; } = billing;
+
+    /// <summary>登录态（bridge 模式由 session_info 更新 — 未登录时首屏不再给出「按量计费」的可用性暗示）。</summary>
+    public bool LoggedIn { get; set; } = true;
 
     /// <summary>引擎工作目录（bridge 模式由 session_info 更新）。</summary>
     public string Cwd { get; set; } = cwd;
@@ -63,7 +66,10 @@ public sealed class BannerItem(string version, string model, string billing, str
         col = screen.WriteText(row, col, " ", 0, infoRight);
         screen.WriteText(row, col, $"v{Version}", dim, infoRight);
         var vendorPrefix = Vendor.Length > 0 ? $"{Vendor}/" : string.Empty;
-        screen.WriteText(row + 1, right, $"{vendorPrefix}{Model} · {Billing}", dim, infoRight);
+        // 未登录时不可显示「按量计费」——同一屏 footer 已提示未登录，两句相反信号会让用户误以为能用。
+        // 完整原因在启动 SystemNotice、短提示在 footer，这里只做中性状态陈述，不重复长文案。
+        var availability = LoggedIn ? Billing : "未登录";
+        screen.WriteText(row + 1, right, $"{vendorPrefix}{Model} · {availability}", dim, infoRight);
         screen.WriteText(row + 2, right, Cwd, dim, infoRight);
     }
 }

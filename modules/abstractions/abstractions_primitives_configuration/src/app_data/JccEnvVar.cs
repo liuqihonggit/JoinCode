@@ -74,6 +74,9 @@ public enum JccEnvVar {
     [EnumValue("JCC_SKIP_MODEL_FETCH")]
     [SubCommandInfo("跳过启动时 model list 拉取 (1/true/yes)", "调试/诊断")]
     SkipModelFetch,
+    [EnumValue("JCC_TUI_PERMISSION_PROBE")]
+    [SubCommandInfo("权限确认对话框真机诊断探针 (1=启用，仅交互 TUI；不调 LLM)", "调试/诊断")]
+    TuiPermissionProbe,
 
     // 新增: 运行时配置
     [EnumValue("JCC_SANDBOX_MODE")]

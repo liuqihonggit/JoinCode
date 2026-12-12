@@ -8,7 +8,9 @@ internal sealed class CommandFlowController(ReplShell host) {
     public void BeginPermissionRequest(string toolName, string description, string? ruleContent)
     {
         CancelExplanationRequest();
-        host._hostState.Permission.Begin(new PermissionRequest(toolName, description, ruleContent ?? string.Empty));
+        // 记录发起时是否在回合中：回合外请求（诊断探针/后台收件箱）不得被主循环的
+        // 「回合结束自动 Deny」误收尾（TASK220 真机复现：三次 Confirm 瞬间 Deny、对话框不渲染）。
+        host._hostState.Permission.Begin(new PermissionRequest(toolName, description, ruleContent ?? string.Empty), host.IsBusy);
         host.AddMessage(new PermissionRequestItem(host._hostState.Permission));
     }
 

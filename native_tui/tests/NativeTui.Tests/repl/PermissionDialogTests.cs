@@ -228,6 +228,31 @@ public sealed class PermissionDialogTests
         Assert.Equal(12, new PermissionRequestItem(coordinator).MeasureHeight(width: 40));
     }
 
+    /// <summary>
+    /// TASK221 — PathPermissionChecker 的真实 ask 句式已含路径：只画一次路径，高度少一行。
+    /// </summary>
+    [Fact]
+    public void Render_RealAskPrompt_DoesNotDuplicatePath()
+    {
+        const string path = "C:\\jcc-probe\\sample.txt";
+        var coordinator = BeginCoordinator("Read", $"读取路径 {path} 需要用户确认。");
+        using var screen = new Screen(cols: 80, rows: 20);
+        var item = new PermissionRequestItem(coordinator);
+
+        Assert.Equal(13, item.MeasureHeight(width: 80));
+        item.Render(screen, new Rect(0, 0, 80, 20), Theme.Dark);
+
+        var hits = 0;
+        for (var row = 0; row < 20; row++)
+        {
+            if (RowText.Of(screen, row, 0, 80).Contains(path, StringComparison.Ordinal))
+            {
+                hits++;
+            }
+        }
+        Assert.Equal(1, hits);
+    }
+
     // ---- TASK069-P3 反馈输入行 ----
 
     /// <summary>未展开输入框时 Esc 提示行附「Tab 修改说明」（对齐基准 "Esc to cancel · Tab to amend"）。</summary>

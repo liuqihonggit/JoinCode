@@ -572,3 +572,67 @@
 - `/vendor` 失败分支通过临时只读 settings.yml 真机验证，覆盖「保存失败」路径；正常切换未在本批重复真机执行（避免改用户供应商）。
 - `/hooks` 探针写入的临时 Hook 已通过 `/hooks remove` 清理并还原 settings.yml；`/trust`、`/theme` 探针改动的配置均已从备份还原。
 - 走查遗留的计划模式状态（目标 `bogus`）已用 `/plan off` 真实退出，避免污染用户环境。
+
+## 12. 续批八（2026-12-12 随机走查，rebase #994 后）
+
+> 本批基于 `origin/main` 的 #994（真实用户走查第八批）rebase。原 `/mcp add/remove` 旗标缺值提交与 #994 等价，rebase 时整体丢弃（以 main 方案与测试为准），其余 11 项保留。
+
+### 12.1 问题清单（114–124）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 114 | `/permissions workspace clear` 空清单也回执「已清除」 | 先查现状，空清单如实报「当前没有额外工作目录」 |
+| 115 | `/sampling high bogus`、`unset extra` 静默丢弃多余 token | 第三 token 与非 unset 附加参数均报错 |
+| 116 | `/mcp list|status extra` 静默忽略多余参数（status 是全局视图） | 固定参数子命令拒绝多余 token 并给用法 |
+| 117 | `/privacy-settings telemetryon` 被前缀匹配成 telemetry+on，误开遥测 | 子命令改词边界匹配 |
+| 118 | `/falv --continuex` 被当成假定内容；`--continue bogus` 静默按 default 续费 | `--continue` 整词匹配，非法续费方式报「未知续费方式」 |
+| 119 | `/add-dir "带空格路径"` 引号留在路径里必然「目录不存在」 | 统一剥离外层成对引号（/permissions workspace add/remove 同步） |
+| 120 | `/add-dir <path> --remember` 永远报「保存设置失败」；且保存成功后续会话也读不到 | 数组键直改设置 JSON 树；启动时回灌权限配置与会话工作区 |
+| 121 | `/resume my title` 只搜首词 `my`，带空格标题永远匹配不到；且先打印「含非法字符」内部诊断 | 全文作为搜索词；诊断降级到 Diag |
+| 122 | `/session delete a b` 静默只删 a；`/session delete --force` 把伪选项当会话 ID | 多余参数与伪选项直接报错，不触达 transcript |
+| 123 | `/worktree remove id --forc` 静默按非强制移除；create/status/list 忽略多余 token | 只认 `--force/-f`，未知参数与伪选项报错 |
+| 124 | `/plan --force` 把伪选项写成计划目标；`/plan off` 未进入模式时漏出英文内部错误 | 伪选项报错；未进入模式回执「当前不在计划模式」 |
+| 125 | `/model opus extra` 静默按首个词切换模型 | 模型 ID 不含空格，多余 token 报错不切换 |
+
+### 12.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出） |
+|----------|--------|--------|--------------------|
+| 空态回执 | /permissions workspace clear | ✅ | 空清单 → `当前没有额外工作目录`，不再假报已清除；单测断言 Clear 未调用 |
+| 参数守卫 | /sampling | ✅ | `unset extra`、三 token 输入 → `未知参数: ...`；单测 18/18 |
+| 参数守卫 | /mcp list/status | ✅ | `list extra` / `status extra` → `未知参数: extra。用法: /mcp list|status` |
+| 词边界匹配 | /privacy-settings | ✅ | `telemetryon` → `未知子命令: telemetryon`，遥测状态不变 |
+| 词边界匹配 | /falv | ✅ | `--continuex` 不再当假定内容；`--continue bogus` → `未知续费方式: bogus` |
+| 引号剥离 + JSON 树写入 | /add-dir、/permissions workspace | ✅ | `/add-dir "D:\...\walk dir space" --remember` → `已保存到本地设置`；settings.yml 写入 `current.permissions.additionalDirectories: ["D:\...\walk dir space"]`；新进程 `/add-dir` 列出该目录；settings.yml/trusted_folders.json 已还原 |
+| 启动回灌 | 权限配置 + 工作区 | ✅ | `PermissionRulesFileLoader` 热加载单测：写入目录进入 `PermissionConfig.AdditionalDirectories`，删除 settings 段即撤回（7/7 通过） |
+| 搜索词完整传递 | /resume | ✅ | 隔离 appdata：`/rename my space title` 后新进程 `/resume my space title` → 命中（多个匹配列表），不再报「含非法字符」；不存在的标题 → `未找到匹配的会话：'does not exist title'` |
+| 参数守卫 | /session | ✅ | `list extra` → `未知参数: extra` + 用法；`delete someid extra` 不触达删除；`delete --force` → `未知选项: --force` |
+| 参数守卫 | /worktree | ✅ | `create --force` → `未知选项`；`remove agent-1 --forc` → `未知参数: --forc`；`status agent-1 extra` / `list extra` 同；单测 3/3 |
+| 伪选项与状态收口 | /plan | ✅ | `/plan --force` → `未知选项: --force` + 用法，`/plan status` 仍为已关闭；`/plan off`（未进入）→ `当前不在计划模式`，不再出现英文 `Not currently in plan mode` |
+| 参数守卫 | /model | ✅ | `model-a extra` / `info extra` → `未知参数: extra。用法: /model [model-id|default|info]` |
+| 回归测试 | 本批全部 | ✅ | Composition.Tests 1363/1363；Guard 权限热加载 7/7；斜杠策略门禁 97 命令/100 参数；参考页与 CliArgParser 一致；JoinCode 编译 0 警告 0 错误 |
+
+### 12.3 提交记录（续批八，rebase #994 后）
+
+- `f8a437a90` fix: /permissions workspace clear 空清单不再假报清理成功
+- `7f574e508` fix: /sampling 拒绝多余与 unset 附加参数
+- `0e9b680cf` fix: /mcp list|status 拒绝多余参数
+- `726f04ee1` fix: /privacy-settings 子命令改用边界匹配
+- `2b03e5701` fix: /falv 选项整词匹配且拒绝未知续费方式
+- `16bfa6866` fix: 打通 /add-dir --remember 持久化读写链并支持带空格路径
+- `7ccd091ab` fix: /resume 标题搜索保留完整搜索词并移除诊断噪音
+- `d3a6f59bc` fix: /session 拒绝多余参数与伪选项
+- `89918ebb3` fix: /worktree 拒绝未知参数与伪选项
+- `b54e611a7` fix: /plan 拒绝伪选项并将未进入模式时的 off 收口为中文提示
+- `ca5f5b51c` fix: /model 拒绝多余参数
+
+rebase 中丢弃：`312756047`（/mcp add/remove 旗标缺值）— #994 已含等价实现与测试。
+
+### 12.4 未验证路径 / 残余风险
+
+- `/add-dir --remember` 的权限生效链路以 `PermissionRuleReloadAndCacheTests` 单测为准（`PermissionConfig.AdditionalDirectories` 写入/撤回）；未构造真实工具调用验证目录内读取被自动放行。
+- `/resume` 真机使用隔离 `JCC_APP_DATA_FOLDER`，未触碰用户真实会话；恢复后的消息回放路径未在本批重验（引用既有测试覆盖）。
+- `/worktree` 真机只验证参数守卫，未真实创建/移除 worktree（避免改动仓库 worktree 状态）。
+- `/plan` 探针使用隔离 appdata；`on/status/open` 成功路径沿用既有行为。
+- 探针备份：settings.yml、trusted_folders.json 已从 `.xxx/*.pre-adddir-remember.bak` 还原；隔离 appdata 位于 `.xxx/probe-appdata-resume`。
+- 其余无参只读命令（/cost、/usage、/stats 等）对多余参数仍按现状忽略，不视为缺陷。

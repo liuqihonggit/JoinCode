@@ -58,7 +58,14 @@ jobs:
             artifacts/bin/Mcp.MockServer
             artifacts/bin/JoinCode
             artifacts/bin/Hub
-          key: component-pkgs-v2-${{ runner.os }}-${{ hashFiles('modules/**/*.cs', 'modules/**/*.csproj', 'Directory.Build.props', 'Directory.Build.targets', 'global.json', 'build/sln/JoinCode.Pack.slnx') }}
+          # key 必须包含 resources/**：大量 resources 文件被各组件以 EmbeddedResource /
+          # AdditionalFiles 嵌进程序集（三份斜杠派生物 help.txt/node.yaml/cli_groups.yaml、
+          # policies/*.yaml、prompts/sections/**）。它们不产生 IL，key 里没有它们时
+          # 「只改资源」的 PR 会命中旧缓存 → Build 整段跳过 → 下游拿到旧 DLL：
+          # 实测 PR #989 只补了 /room 的策略与工具索引，tool tree 报 636 而提示词头部仍报 635、
+          # 策略信任哈希对不上导致 CliToolPolicyTrustTests 红。加这一项后改资源即全量重打，
+          # 代价是这类 PR 多花一次全量编译（实测 ≈140s），换的是「缓存内容 == 这版源码」。
+          key: component-pkgs-v2-${{ runner.os }}-${{ hashFiles('modules/**/*.cs', 'modules/**/*.csproj', 'resources/**', 'Directory.Build.props', 'Directory.Build.targets', 'global.json', 'build/sln/JoinCode.Pack.slnx') }}
           restore-keys: |
             component-pkgs-v2-${{ runner.os }}-
             component-pkgs-${{ runner.os }}-

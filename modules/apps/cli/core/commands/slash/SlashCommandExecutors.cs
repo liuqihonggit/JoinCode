@@ -146,6 +146,14 @@ internal static class SlashCallExecutor {
         var argsFile = FlatSubCommandRouter.GetOptionValue(args, ToolCallArgCliOptionConstants.ArgsFileLongName);
         var argsStdin = FlatSubCommandRouter.HasFlag(args, ToolCallArgCliOptionConstants.ArgsStdinLongName);
 
+        // `--args-file` 写在最后时 GetOptionValue 取不到值，旧实现静默忽略、命令照常空参执行
+        if (FlatSubCommandRouter.HasFlag(args, ToolCallArgCliOptionConstants.ArgsFileLongName)
+            && string.IsNullOrEmpty(argsFile)) {
+            TerminalHelper.WriteError("--args-file 缺少参数值");
+            TerminalHelper.WriteError("用法: jcc slash_call <cmd> --args-file <path>");
+            return null;
+        }
+
         if (argsStdin) {
             await using var stream = System.Console.OpenStandardInput();
             await using var ms = new System.IO.MemoryStream();
@@ -157,8 +165,20 @@ internal static class SlashCallExecutor {
             return System.Text.Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset);
         }
 
-        if (!string.IsNullOrEmpty(argsFile))
-            return await System.IO.File.ReadAllTextAsync(argsFile, ct).ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(argsFile)) {
+            // 直接把 File.ReadAllTextAsync 的异常抛到顶层会显示 .NET 原文
+            // （Could not find file …）+「致命错误」，脚本与人都读不懂
+            if (!System.IO.File.Exists(argsFile)) {
+                TerminalHelper.WriteError($"参数文件不存在: {argsFile}");
+                return null;
+            }
+            try {
+                return await System.IO.File.ReadAllTextAsync(argsFile, ct).ConfigureAwait(false);
+            } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) {
+                TerminalHelper.WriteError($"无法读取参数文件: {argsFile}（{ex.Message}）");
+                return null;
+            }
+        }
 
         if (!string.IsNullOrEmpty(inlineArgs))
             return BuildRawArgsJson(inlineArgs);

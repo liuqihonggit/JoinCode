@@ -104,7 +104,7 @@ public sealed class AssistantCommandTest {
     }
 
     [Fact]
-    public async Task Execute_UnrecognizedArg_FallsBackToStatus() {
+    public async Task Execute_UnrecognizedArg_WarnsAndFallsBackToStatus() {
         var service = new Mock<IAssistantModeService>();
         service.Setup(s => s.IsAssistantModeEnabled).Returns(false);
         var (cmd, context) = Arrange(arguments: "bogus", service: service);
@@ -112,7 +112,9 @@ public sealed class AssistantCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("长期助手模式：", "未识别参数应回退显示状态而非报错");
+        output.Should().Contain("未知参数: bogus", "拼错的参数不能被静默吞掉");
+        output.Should().Contain("用法: /assistant [on|off|status]");
+        output.Should().Contain("长期助手模式：", "提示后仍回显状态");
     }
 
     [Fact]

@@ -49,7 +49,8 @@ public sealed class WorkflowsCommand : ChatCommandBase {
             var workflowPlugins = pluginManager.LoadedWorkflowPluginNames;
 
             if (workflowPlugins.Count > 0) {
-                foreach (var name in workflowPlugins) {
+                // 插件名来自字典枚举，顺序每次启动都可能不同；与 /plugins 保持一致按名称排序
+                foreach (var name in workflowPlugins.OrderBy(static n => n, StringComparer.OrdinalIgnoreCase)) {
                     TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsLoadedWorkflow, name));
                 }
             } else {

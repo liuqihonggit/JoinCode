@@ -49,6 +49,17 @@ public sealed class VoiceCommand : ToggleCommandBase {
     protected override ToggleNullAction NullAction => ToggleNullAction.Status;
 
     /// <summary>
+    /// 未知参数（/voice bogus）不能静默当成「查看状态」——用户会以为已经开始或停止录音。
+    /// </summary>
+    protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
+        if (!string.IsNullOrWhiteSpace(args)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"用法: {Usage}");
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// 启用语音录制 — 调用 IVoiceService.StartRecordingAsync 开始录音
     /// </summary>
     /// <param name="context">命令执行上下文，包含取消令牌</param>

@@ -76,8 +76,20 @@ public sealed class WorkflowsCommandTest {
     }
 
     [Fact]
-    public async Task Execute_ListArg_NoLoadedWorkflows_ShowsEmptyHint() {
-        var (cmd, _, _, context) = Arrange(arguments: "list", loadedWorkflows: []);
+    public async Task Execute_ListArg_SortsWorkflowNamesDeterministically() {
+        var (cmd, _, _, context) = Arrange(arguments: "list", loadedWorkflows: ["zeta-wf", "alpha-wf"]);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        var alphaIndex = output.IndexOf("alpha-wf", StringComparison.Ordinal);
+        var zetaIndex = output.IndexOf("zeta-wf", StringComparison.Ordinal);
+        alphaIndex.Should().BeGreaterThanOrEqualTo(0);
+        zetaIndex.Should().BeGreaterThanOrEqualTo(0);
+        alphaIndex.Should().BeLessThan(zetaIndex, "工作流列表要按名称稳定排序，字典枚举顺序每次启动都不同");
+    }
+
+    [Fact]
+    public async Task Execute_ListArg_NoLoadedWorkflows_ShowsEmptyHint() {        var (cmd, _, _, context) = Arrange(arguments: "list", loadedWorkflows: []);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 

@@ -10,10 +10,13 @@ public sealed class HooksCommandTest {
     private static (HooksCommand Command, Mock<IHookConfigurationManager> Manager, ChatCommandContext Context) Arrange(
         string arguments = "",
         HookConfigurationGroup? group = null,
-        IReadOnlyList<string>? diagnostics = null) {
+        IReadOnlyList<string>? diagnostics = null,
+        IReadOnlyList<SourcedHookConfig>? eventHooks = null) {
         var manager = new Mock<IHookConfigurationManager>();
         manager.Setup(m => m.LoadAllHooksAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(group ?? new HookConfigurationGroup());
+        manager.Setup(m => m.GetHooksForEventAsync(It.IsAny<HookEvent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(eventHooks ?? []);
         manager.Setup(m => m.GetLoadDiagnostics()).Returns(diagnostics ?? Array.Empty<string>());
         var commandServices = new CommandServices {
             ChatService = Mock.Of<IChatService>(),
@@ -170,6 +173,23 @@ public sealed class HooksCommandTest {
             null,
             It.Is<BashCommandHook>(h => h.Command == "echo 检查权限"),
             It.IsAny<CancellationToken>()), Times.Once, "带引号输入应匹配到裸命令存量的 Hook");
+    }
+
+    [Fact]
+    public async Task Execute_AddDuplicateHook_DoesNotAddTwice() {
+        var existing = new SourcedHookConfig {
+            Event = HookEvent.Stop,
+            Command = new BashCommandHook { Command = "echo once" },
+            Source = HookSource.UserSettings,
+        };
+        var (cmd, manager, context) = Arrange(arguments: "add Stop echo once", eventHooks: [existing]);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("该 Hook 已存在，未重复添加");
+        manager.Verify(m => m.AddHookAsync(
+            It.IsAny<HookSource>(), It.IsAny<HookEvent>(), It.IsAny<string>(), It.IsAny<HookCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never, "重复添加会让同一命令在每次工具调用时执行两遍");
     }
 
     [Fact]

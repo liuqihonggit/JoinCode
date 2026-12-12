@@ -72,6 +72,9 @@ public sealed class EngineSession : IAsyncDisposable {
     /// <summary>Hub 下发的未登录原因（如环境变量 Key 被拒）— 首跑引导优先用它，避免一律说 /login。</summary>
     public string? CredentialHint => _isHubSession ? _credentialHint : null;
 
+    /// <summary>Hub 下发的短状态栏文案 — 非空时不重复输出首启长提示（footer 已可见）。</summary>
+    public string? CredentialShortHint => _isHubSession ? _credentialShortHint : null;
+
     /// <summary>启动时 Hub 已登录但目录还没模型（Hub 启动拉取慢/网络抖动）— 宿主后台补拉，避免"必须重启"。</summary>
     public bool ShouldRefreshModelsAtStartup =>
         _isHubSession && _loggedIn && string.IsNullOrWhiteSpace(_engine.Config?.Provider?.ModelId);

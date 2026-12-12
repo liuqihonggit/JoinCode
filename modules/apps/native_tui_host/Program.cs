@@ -461,8 +461,8 @@ public static class Program {
                 await HistorySeeder.SeedAsync(shell, session.Services, session.SessionId).ConfigureAwait(false);
 
                 // TASK188 — 首跑未登录给一条可照做的步骤说明（footer 的「未登录」只是状态）；
-                // Hub 已给出具体原因（环境变量 Key 被拒等）时直接用，避免用户去 /login 后仍被环境变量覆盖。
-                if (session.NeedsFirstRunHint) {
+                // Hub 已下发短状态时不再重复长提示：footer 已展示短状态，提交拦截也会显示同一短原因。
+                if (session.NeedsFirstRunHint && string.IsNullOrWhiteSpace(session.CredentialShortHint)) {
                     session.Client.Enqueue(new BridgeEvent.SystemNotice(string.IsNullOrWhiteSpace(session.CredentialHint)
                         ? "首次使用：输入 /login 选择供应商并粘贴 API Key（登录凭据保存在本机，仅当前用户可读）"
                         : session.CredentialHint));

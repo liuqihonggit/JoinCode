@@ -66,6 +66,10 @@ public sealed class MeetingConfigLoader {
         }
 
         var fullPath = Path.GetFullPath(path.Trim());
+        // 目录与「文件不存在」是两种错误：用户把目录当配置传进来时，提示拼写只会让他继续猜。
+        if (_fs.DirectoryExists(fullPath)) {
+            return Failure(fullPath, "路径是目录，不是 meeting.json 文件", "传入具体文件路径，如 .jcc/meeting.json");
+        }
         if (!_fs.FileExists(fullPath)) {
             return Failure(fullPath, "配置文件不存在", "确认路径拼写；相对路径按当前工作目录解析");
         }
@@ -75,7 +79,9 @@ public sealed class MeetingConfigLoader {
             var text = await _fs.ReadAllTextAsync(fullPath, cancellationToken).ConfigureAwait(false);
             config = JsonSerializer.Deserialize(text, MeetingConfigJsonContext.Default.MeetingConfig);
         } catch (JsonException ex) {
-            return Failure(fullPath, $"JSON 解析失败: {ex.Message}", "检查逗号/引号/括号是否配对，字段名用 snake_case");
+            // 用户看的是中文、能照着改的定位；英文原文只留给诊断日志。
+            Diag.WriteLine($"[MEETING-CONFIG] JSON 解析失败: {ex.Message}");
+            return Failure(fullPath, DescribeJsonError(ex), "检查逗号/引号/括号是否配对，字段名用 snake_case，值类型与模板一致");
         }
 
         if (config is null) {
@@ -90,6 +96,19 @@ public sealed class MeetingConfigLoader {
             Validation = validation,
             ErrorMessage = validation.IsValid ? null : "配置校验未通过",
         };
+    }
+
+    /// <summary>把 System.Text.Json 的英文异常压成用户能照着改的中文定位。</summary>
+    private static string DescribeJsonError(JsonException ex) {
+        var line = ex.LineNumber is { } lineNumber ? $"第 {lineNumber + 1} 行" : string.Empty;
+        var column = ex.BytePositionInLine is { } position ? $"第 {position + 1} 列" : string.Empty;
+        var location = (line, column) switch {
+            ("", "") => string.Empty,
+            ("", _) => $"（{column}）",
+            (_, "") => $"（{line}）",
+            _ => $"（{line}{column}）",
+        };
+        return $"JSON 语法错误{location}：逗号、引号或花括号可能不配对，或字段值类型与模板不一致";
     }
 
     private static MeetingConfigLoadResult Failure(string path, string error, string fix) {

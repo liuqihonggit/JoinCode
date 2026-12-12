@@ -17,6 +17,8 @@
 | 6 | `/worktree` 该一眼看完 5 个 worktree | 每个条目后无条件空行，5 个目录被拉成十几行，未提交标记也飘在空行里 | P3 | 已修：条目紧凑输出，仅末尾留一个空行接总计 |
 | 7 | `/release-notes`、`/upgrade` 让用户「自己去看 GitHub Releases」 | 只说「请访问/请手动访问 GitHub Releases」，不给地址；用户还得自己搜仓库 | P3 | 已修：统一给出 `https://github.com/jcc/JoinCode/releases`（可由 JCC_REPO_OWNER/NAME 覆盖） |
 | 8 | `/feedback`、`/bug` 无参或 `--help` | 非交互下打印「请输入您的反馈内容:」就结束，没有任何可输入通道；`/feedback --help` 把 `--help` 当正文存了一份垃圾反馈文件 | P2 | 已修：非交互给用法，`--help`/`-h`/`help` 只打印用法不落盘 |
+| 9 | `/clear` 成功（聊天历史已清空） | 紧跟着打印 6 行 `fail: IO.FileOperationService` 堆栈（TaskCanceledException / thinking_store.json），看起来像命令失败 | P2 | 已修：文件写入把取消按正常路径处理，不再打错误栈 |
+| 10 | `/init --bad` 该拒绝；`/init`（AI 模式）失败该说原因 | `--bad` 被忽略直接开跑 AI，白等模型调用并注册项目配置；模型无返回时一行不说，只留「项目配置已注册」像成功 | P2 | 已修：未知参数直接拒绝并给用法；AI 无返回时说明原因并指向 `/init quick` |
 
 ## 2. 修复落点映射
 
@@ -30,6 +32,8 @@
 | 6 | `WorktreeCommand.ListWorktreesAsync` | 去掉每条目后的无条件空行 |
 | 7 | `JccEndpointsResolver.ReleasesPageUrl` + `ReleaseNotesCommand` / `UpgradeCommand` | 新增发布页地址常量，两处提示输出可点链接 |
 | 8 | `FeedbackCommand.ExecuteAsync` | 非交互空参给用法；`--help`/`-h`/`help` 早退且不写反馈文件 |
+| 9 | `FileWriter.WriteAsync` 的 catch | `OperationCanceledException` 原样上抛，不再按「写入失败」记错误日志 |
+| 10 | `InitCommand.ExecuteAsync` / `AiDrivenInitAsync` | 未知参数拒绝并给用法；模型无返回时输出原因与 `/init quick` 退路 |
 
 ## 3. 四列验收表
 
@@ -43,6 +47,8 @@
 | `/worktree` 紧凑列表 | 5 个 worktree 的仓库 | ✅ | 输出为 7 行：标题 + 5 条目录（当前项 `*`、有改动项紧随 `[有未提交更改]`）+ 空行 + `总计: 5 个 worktree`（修复前每条之间都有空行） |
 | 发布页地址 | `/release-notes`、`/upgrade` | ✅ | `/release-notes` → `请访问发布说明页面: https://github.com/jcc/JoinCode/releases`；`/upgrade` → `请手动访问发布页: https://github.com/jcc/JoinCode/releases`；`Composition.Tests` 23 项通过（Worktree/ReleaseNotes/Upgrade） |
 | `/feedback` 空参与 `--help` | `/feedback`、`/feedback --help`、`/bug -h` | ✅ | 三者都输出 `用法: /feedback [反馈内容]` + 示例，不再出现「请输入您的反馈内容:」死提示，也不再生成反馈文件；`Composition.Tests` 6 项通过（新增 2 个用例） |
+| `/clear` 不再打错误栈 | `/clear` 连续 3 次 | ✅ | 每次只有 `聊天历史已清空，上下文已释放`，无 `fail:` 堆栈（修复前每次都跟 6 行 TaskCanceledException） |
+| `/init` 参数与失败提示 | `/init --bad`、`/init quick` | ✅ | `--bad` → `未知参数: --bad` + `用法: /init [quick]`，不再开跑 AI；`/init quick` → 正常生成骨架与规则文件；`Host.Tests` 10 项通过（新增 1 个未知参数用例） |
 
 ## 4. 未验证路径与残余风险
 

@@ -63,6 +63,10 @@ public sealed class FileWriter {
                 : [];
 
             return FileWriteResult.SuccessResult(normalizedPath, content, operation, originalContent, patch);
+        } catch (OperationCanceledException) {
+            // 取消是正常路径（/clear 释放上下文、进程退出时的后台落盘），
+            // 不能按「写入失败」打错误栈——用户会以为命令坏了
+            throw;
         } catch (Exception ex) {
             _logger?.LogError(ex, "写入文件失败: {FilePath}", normalizedPath);
             var diagnostic = ToolDiagnostic.Create("WriteFailed",

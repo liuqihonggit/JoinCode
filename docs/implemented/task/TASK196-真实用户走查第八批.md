@@ -16,6 +16,7 @@
 | 5 | `/vendor openai`（全新配置、尚无主模型） | 直接致命错误 `The value cannot be an empty string... (Parameter 'modelId')`，exit 1，用户无法切换供应商 | P2 | 已修：无主模型时不同步快速模式台账 |
 | 6 | 全新配置切换后回执 `已切换供应商:  → anthropic` | 当前供应商位置是空白，像配置坏了 | P3 | 已修：空值显示「未设置」 |
 | 7 | `/fast on`（尚无主模型） | 回执 `已启用 (使用 )`，实际没有模型可用，用户以为快速模式生效 | P3 | 已修：无主模型拒绝启用并提示先 `/model` |
+| 8 | `/effort max`（尚无主模型） | 提示 `模型  不支持 max effort`，模型名位置空白 | P3 | 已修：空模型名显示「未设置」 |
 
 ## 2. 修复落点映射
 
@@ -28,6 +29,7 @@
 | 5 | `ProviderSwitchService.ApplyFastMode` | 空 modelId 直接返回，不调用 `SetPrimaryModel("")` |
 | 6 | `VendorCommand.ExecuteAsync` | 当前供应商为空时回执显示「未设置」 |
 | 7 | `FastCommand.OnEnabledAsync` | 主模型为空时拒绝启用并提示 `/model` |
+| 8 | `EffortCommand.ExecuteAsync` | 空主模型名归一为「未设置」再拼提示 |
 
 ## 3. 四列验收表
 
@@ -40,4 +42,5 @@
 | 无主模型切换供应商不崩 | `/vendor anthropic`（全新隔离配置、无任何模型） | ✅ | 修复前 `✖ 致命错误 … (Parameter 'modelId')` exit 1；修复后成功切换 + API Key 缺失提示 + 端点描述，exit 0；`ProviderSwitchServiceTests` 22 项通过（新增 1 个用例，桩改为空串即抛） |
 | 空供应商回执 | `/vendor anthropic`（`.xxx\ux20` 全新 appdata） | ✅ | 输出 `已切换供应商: 未设置 → anthropic`；`VendorCommandTest` 17 项通过（新增 1 个用例） |
 | 无主模型拒绝快速模式 | `/fast on`（无模型） | ✅ | 输出 `快速模式需要先设置主模型：/model <model-id>`，随后状态仍为已禁用；`FastCommandTest` 18 项通过（新增 1 个用例） |
+| 空模型名提示 | `/effort max`（无模型） | ✅ | 输出 `模型 未设置 不支持 max effort，已降级为 high`；`EffortCommandTest` 21 项通过（新增 1 个用例） |
 

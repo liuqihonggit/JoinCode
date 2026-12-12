@@ -216,6 +216,20 @@ public sealed class EffortCommandTest {
         settings.Object.EffortLevel.Should().Be(EffortLevel.High, "降级后执行设置应为 high");
     }
 
+    [Fact]
+    public async Task Execute_MaxWithoutPrimaryModel_ShowsUnsetInsteadOfBlank() {
+        var catalog = new Mock<IModelCatalog>();
+        catalog.Setup(c => c.SupportsMaxEffort(It.IsAny<string>(), It.IsAny<string>())).Returns(false);
+        var fastMode = new Mock<IFastModeService>();
+        fastMode.Setup(f => f.PrimaryModelId).Returns(string.Empty);
+        var (cmd, context, _, _, _) = Arrange("max", modelCatalog: catalog, fastMode: fastMode);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("模型 未设置 不支持 max effort", "空模型名不能渲染成两个空格");
+        output.Should().NotContain("模型  不支持");
+    }
+
     /// <summary>生产 bug 修复（TASK065 代理 C 登记）：max + ModelCatalog 未注册（精简启动形态）时
     /// ResolveModelCatalog 抛 [APP002] 未捕获异常传播 REPL — 修复为保守降级 high 不抛
     ///（对齐"无法验证 max 支持性即不给 max"的降级语义，而非命令崩溃）。</summary>

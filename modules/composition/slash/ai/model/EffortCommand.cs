@@ -60,6 +60,8 @@ public sealed class EffortCommand : ChatCommandBase {
             var currentModel = fastModeService?.PrimaryModelId
                 ?? Environment.GetEnvironmentVariable(JccEnvVar.ModelId.ToValue())
                 ?? "unknown";
+            // 全新配置里主模型可能是空串：提示「模型  不支持」会让人以为模型名丢失
+            if (string.IsNullOrWhiteSpace(currentModel)) currentModel = "未设置";
             var provider = context.GetCommandServices().WorkflowConfig?.Provider?.Vendor
                 ?? Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue())
                 ?? VendorKind.OpenAi.ToValue();

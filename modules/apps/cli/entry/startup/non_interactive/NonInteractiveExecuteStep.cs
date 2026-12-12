@@ -23,7 +23,8 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
             // TASK214：斜杠命令不进 LLM，供应商/模型/凭据横幅只对真实模型回合有意义。
             // 此前 `echo "/help" | jcc` 的 stdout 首两行是「供应商: … | 流式: 是 / 凭据与端点由本机 Hub 管理」，
             // 把命令结果挤出可视区并误导用户以为命令走了模型。
-            if (!JoinCode.ChatCommands.SlashCommandInput.IsCommandInput(prompt ?? string.Empty)) {
+            var isCommandInput = JoinCode.ChatCommands.SlashCommandInput.IsCommandInput(prompt ?? string.Empty);
+            if (!isCommandInput) {
                 Diag.WriteNotice("[AI助手] 开始处理");
                 using (Cli.TerminalHelper.SetColor(ConsoleColor.DarkGray)) {
                     // 流式: LLM 请求流式（jcc 默认用 StreamingFallbackDecorator 先尝试流式，失败降级非流式）
@@ -94,7 +95,11 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
                 : null;
             await Console.Out.FlushAsync().ConfigureAwait(false);
             context.FullResponse = session.LastResponse;
-            Diag.WriteNotice("[AI对话结束]");
+            // 斜杠命令不是 AI 回合：不打印「AI 对话结束」生命周期行，命令结果不被尾部噪声包住。
+            if (!isCommandInput) {
+                Diag.WriteNotice("[AI对话结束]");
+            }
+
             Diag.WriteLine("[STEP] ExecuteStep ProcessUserInputAsync returned, stdout flushed");
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             Diag.WriteLine("[STEP] ExecuteStep cancelled");
@@ -125,7 +130,10 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
         }
 
         Diag.WriteLine("[STEP] ExecuteStep done, calling next");
-        Diag.WriteNotice("[EXIT]");
+        if (!JoinCode.ChatCommands.SlashCommandInput.IsCommandInput(context.NonInteractivePrompt ?? string.Empty)) {
+            Diag.WriteNotice("[EXIT]");
+        }
+
         await next(context, ct).ConfigureAwait(false);
     }
 

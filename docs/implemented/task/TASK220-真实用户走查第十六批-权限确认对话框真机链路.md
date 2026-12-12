@@ -48,7 +48,7 @@
 | `TuiPermissionProbe` 三次 Confirm（Allow/AlwaysAllow/Deny）+ 结果回显 | 真实 `TuiPermissionBridge` → `PermissionCoordinator` → `PermissionRequestItem` | `TuiPermissionProbe.cs`（warmup 2.5s，后台线程） | run55：`Read file` / `Tool use` / `Write file` 三帧；结果 `[probe] Read → Allow`、`Bash → AlwaysAllow`、`Write → Deny` |
 | 回合外请求不被主循环误 Deny | `StartedDuringTurn` + `ReplShell.DrainEngine` 清理条件 | `PermissionCoordinator` / `CommandFlowController` / `ReplShell` | run54（修复前）三帧瞬间 Deny 可复现；run55（修复后）对话框停留等按键，逐帧对比成立 |
 | 主循环不锁死 | 按键解除 TCS 后提交 `/status` | 既有链路，无改动 | run55 `05-alive.txt`：`/status` 概览完整上屏（供应商 hub、MCP 工具 385 个、错误提示折行正常）；收尾 `/exit` 生效，进程正常退出 |
-| 编译 + 单测 | `dotnet build build/sln/JoinCode.slnx`、`PermissionDialogTests` | 修复 + 新增 1 项回归测试 | 编译 0 警告 0 错误；`PermissionDialogTests` 24/24 通过（含新增 `Shell_OutsideTurn_PermissionStaysPendingUntilKey`，并修正旧测试的回合内前提） |
+| 编译 + 单测 | `dotnet build build/sln/JoinCode.slnx`、`PermissionDialogTests` + 全量回归 | 修复 + 新增 1 项回归测试 | 编译 0 警告 0 错误；`PermissionDialogTests` 24/24 通过（含新增 `Shell_OutsideTurn_PermissionStaysPendingUntilKey`，并修正旧测试的回合内前提）；全量 `NativeTui.Tests` 3460/3460、`NativeTui.Host.Tests` 193/193 通过 |
 
 证据目录：`.xxx/ux-tui/run54-permission/`（修复前反例）、`.xxx/ux-tui/run55-permission/`（修复后正例）；日志 `.xxx/logs/build-task220b.log`、`.xxx/logs/test-task220-permission.log`、`.xxx/logs/tui-run55.log`。
 

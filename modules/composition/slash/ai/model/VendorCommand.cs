@@ -59,7 +59,7 @@ public sealed class VendorCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            await PersistProfileAsync(context, targetValue).ConfigureAwait(false);
+            var saved = await PersistProfileAsync(context, targetValue).ConfigureAwait(false);
             TerminalHelper.WriteLine($"已切换供应商: {currentVendor} → {switched.Vendor}" +
                 (string.IsNullOrEmpty(switched.ModelId) ? string.Empty : $"（默认模型: {switched.ModelId}）"));
             foreach (var note in switched.Notes) {
@@ -70,6 +70,9 @@ public sealed class VendorCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  端点: {DescribeEndpoint(config)}");
             if (wasHubManaged) {
                 TerminalHelper.WriteLine($"  {TerminalColors.Warning}已退出 Hub 托管：后续请求直连 {switched.Vendor}，不再经本机 Hub 路由；如需回到托管请重启 jcc{AnsiStyleEnumConstants.Reset}");
+            }
+            if (!saved) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
             }
             return ChatCommandResult.Continue();
         }
@@ -91,21 +94,24 @@ public sealed class VendorCommand : ChatCommandBase {
             fastModeService?.SetPrimaryModel(defaultModelId);
         }
 
-        await PersistProfileAsync(context, targetValue).ConfigureAwait(false);
+        var fallbackSaved = await PersistProfileAsync(context, targetValue).ConfigureAwait(false);
 
         TerminalHelper.WriteLine($"已切换供应商: {currentVendor} → {targetValue}" +
             (string.IsNullOrEmpty(defaultModelId) ? string.Empty : $"（默认模型: {defaultModelId}）"));
         // 说清哪一半已生效、哪一半要重启：这条降级路径不换协议实现。
         TerminalHelper.WriteLine("  协议与端点仍按启动时的配置发请求，重启后完全生效。");
+        if (!fallbackSaved) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
+        }
         return ChatCommandResult.Continue();
     }
 
-    /// <summary>持久化 profile — 与 TUI 选择器同一键（<see cref="ConfigKeys.Profile"/>）。</summary>
-    private static async Task PersistProfileAsync(ChatCommandContext context, string vendor) {
+    /// <summary>持久化 profile — 与 TUI 选择器同一键（<see cref="ConfigKeys.Profile"/>）；无配置服务视为成功（精简启动）。</summary>
+    private static async Task<bool> PersistProfileAsync(ChatCommandContext context, string vendor) {
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
-        if (configService is not null) {
-            await configService.SetAsync(ConfigKeys.Profile, vendor, context.CancellationToken).ConfigureAwait(false);
-        }
+        if (configService is null) return true;
+
+        return await configService.SetAsync(ConfigKeys.Profile, vendor, context.CancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

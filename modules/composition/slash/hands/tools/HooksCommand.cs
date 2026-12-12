@@ -115,6 +115,14 @@ public sealed class HooksCommand : ChatCommandBase {
         return true;
     }
 
+    /// <summary>剥离整串外层引号 — 帮助示例与 shell 习惯都会给带空格的命令加引号，配置里应存裸命令。</summary>
+    private static string StripWrappingQuotes(string value) {
+        if (value.Length >= 2 && ((value[0] == '\'' && value[^1] == '\'') || (value[0] == '"' && value[^1] == '"'))) {
+            return value[1..^1];
+        }
+        return value;
+    }
+
     private sealed record HookEntry(string Source, string Event, string Matcher, string Command);
 
     private static async Task<ChatCommandResult> AddHookAsync(
@@ -140,11 +148,14 @@ public sealed class HooksCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var hook = new BashCommandHook { Command = parts[2] };
+        // 帮助示例写作 /hooks add PreToolUse 'echo 检查权限'：引号是手输分隔符，写进配置后会变成
+        // 名为「echo 检查权限」的可执行文件，hook 必然执行失败
+        var commandText = StripWrappingQuotes(parts[2]);
+        var hook = new BashCommandHook { Command = commandText };
 
         try {
             await hookManager.AddHookAsync(HookSource.UserSettings, evt, null, hook, ct).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"已添加 Hook: 事件={evt}, 命令={parts[2]}");
+            TerminalHelper.WriteLine($"已添加 Hook: 事件={evt}, 命令={commandText}");
         } catch (Exception ex) {
             ChatCommandBase.HandleError("添加Hook", ex);
         }
@@ -181,20 +192,23 @@ public sealed class HooksCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var hook = new BashCommandHook { Command = removeParts[1] };
+        // 与 add 同口径剥引号；已存在配置里带引号的旧条目也按剥离后比较，避免「明明有却删不掉」
+        var commandText = StripWrappingQuotes(removeParts[1]);
 
         try {
             // 移除不存在的 Hook 时 provider 静默 no-op —— 先查再删，避免假报「已移除」
             var group = await hookManager.LoadAllHooksAsync(ct).ConfigureAwait(false);
-            var exists = group.GetAllHooksForEvent(evt)
-                .Any(h => h.Source == HookSource.UserSettings && h.Command.IsEqualTo(hook));
-            if (!exists) {
-                TerminalHelper.WriteLine($"未找到 Hook: 事件={evt}, 命令={removeParts[1]}");
+            var existing = group.GetAllHooksForEvent(evt)
+                .FirstOrDefault(h => h.Source == HookSource.UserSettings
+                    && h.Command is BashCommandHook bash
+                    && StripWrappingQuotes(bash.Command) == commandText);
+            if (existing is null) {
+                TerminalHelper.WriteLine($"未找到 Hook: 事件={evt}, 命令={commandText}");
                 return ChatCommandResult.Continue();
             }
 
-            await hookManager.RemoveHookAsync(HookSource.UserSettings, evt, null, hook, ct).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"已移除 Hook: 事件={evt}, 命令={removeParts[1]}");
+            await hookManager.RemoveHookAsync(HookSource.UserSettings, evt, null, existing.Command, ct).ConfigureAwait(false);
+            TerminalHelper.WriteLine($"已移除 Hook: 事件={evt}, 命令={commandText}");
         } catch (Exception ex) {
             ChatCommandBase.HandleError("移除Hook", ex);
         }

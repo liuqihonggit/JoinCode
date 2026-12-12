@@ -69,14 +69,40 @@ public sealed class TrustCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Add_AlreadyTrusted_DoesNotRetrust() {
+        var (cmd, manager, context) = Arrange(arguments: "add");
+        manager.Setup(m => m.IsTrusted(It.IsAny<string>())).Returns(true);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("当前工作区已信任");
+        manager.Verify(m => m.Trust(It.IsAny<string>()), Times.Never, "已信任时不应重复 Trust");
+    }
+
+    [Fact]
     public async Task Execute_Remove_UntrustsCurrentWorkspace() {
         var (cmd, manager, context) = Arrange(arguments: "remove");
+        manager.Setup(m => m.IsTrusted(It.IsAny<string>())).Returns(true);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
         manager.Verify(m => m.Untrust(It.IsAny<string>()), Times.Once, "remove 应调用 Untrust(当前工作区)");
         output.Should().Contain("已移除工作区信任: ");
+    }
+
+    [Fact]
+    public async Task Execute_Remove_UntrustedWorkspace_DoesNotClaimRemoved() {
+        var (cmd, manager, context) = Arrange(arguments: "remove");
+        manager.Setup(m => m.IsTrusted(It.IsAny<string>())).Returns(false);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("当前工作区未信任");
+        output.Should().NotContain("已移除工作区信任", "未信任时不能假报撤销成功");
+        manager.Verify(m => m.Untrust(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -119,6 +145,17 @@ public sealed class TrustCommandTest {
         result.ShouldContinue.Should().BeTrue();
         manager.Verify(m => m.ClearAll(), Times.Once, "clear 应调用 ClearAll");
         output.Should().Contain("已清除所有信任目录 (2 个)", "清除提示应包含被清除的目录计数");
+    }
+
+    [Fact]
+    public async Task Execute_Clear_NoFolders_ShowsNothingToClear() {
+        var (cmd, manager, context) = Arrange(arguments: "clear", trustedFolders: []);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("当前没有信任目录");
+        manager.Verify(m => m.ClearAll(), Times.Never, "空清单不需要调用 ClearAll");
     }
 
     [Fact]

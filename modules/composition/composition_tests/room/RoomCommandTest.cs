@@ -90,6 +90,30 @@ public sealed class RoomCommandTest {
         output.Should().Contain("--endpoint", "用法里要带可选参数写法，否则用户不知道端点怎么改");
     }
 
+    [Theory]
+    [InlineData("--endpoint", "--endpoint 需要一个 URL")]
+    [InlineData("--provider", "--provider 需要一个协议名")]
+    public async Task Model_FlagWithoutValue_ShowsErrorWithoutApplying(string flag, string expected) {
+        await using var fs = new IO.FileSystem.InMemoryFileSystem();
+        var manager = new Mock<ITeamManager>();
+        manager.Setup(m => m.GetTeamAsync("team_x", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TeamInfo { TeamId = "team_x", TeamName = "测试会" });
+        await RoomSession.SaveAsync(fs, "team_x", CancellationToken.None);
+        try {
+            var (cmd, context) = Arrange($"model alice deepseek-chat {flag}", teamManager: manager.Object, fileSystem: fs);
+
+            var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            result.ShouldContinue.Should().BeTrue();
+            output.Should().Contain(expected);
+            manager.Verify(m => m.SetMemberModelAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ModelRef?>(), It.IsAny<CancellationToken>()), Times.Never,
+                "缺值的旗标不能当「不修改」继续提交并报成功");
+        } finally {
+            await RoomSession.ClearAsync(null, CancellationToken.None);
+        }
+    }
+
     [Fact]
     public async Task Who_WithoutCurrentRoom_GivesGuide() {
         await RoomSession.ClearAsync(null, CancellationToken.None);

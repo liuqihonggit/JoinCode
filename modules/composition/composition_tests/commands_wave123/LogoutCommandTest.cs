@@ -76,6 +76,22 @@ public sealed class LogoutCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ExtraTokens_RejectedWithoutTouchingCredentials() {
+        var fs = TestFileSystem.Current;
+        await fs.WriteAllTextAsync(AuthPath, "{\"openai\":\"sk-key\"}");
+        var services = CreateServices(fs);
+        var context = CommandTestHarness.CreateContext(services, arguments: "openai --force");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LogoutCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: --force");
+        output.Should().Contain("用法: /logout [provider]");
+        fs.FileExists(AuthPath).Should().BeTrue("不支持的旗标不能被忽略后真删凭据");
+    }
+
+    [Fact]
     public async Task Execute_EmptyArgs_DefaultsToAllProvider() {
         var fs = TestFileSystem.Current;
         await fs.WriteAllTextAsync(AuthPath, "{\"openai\":\"sk-key\"}");

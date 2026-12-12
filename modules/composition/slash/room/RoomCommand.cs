@@ -468,11 +468,19 @@ public sealed class RoomCommand : ChatCommandBase {
             switch (flag) {
                 case "--endpoint":
                 case "-e":
+                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}--endpoint 需要一个 URL{AnsiStyleEnumConstants.Reset}");
+                        return;
+                    }
                     endpoint = value;
                     i++;
                     break;
                 case "--provider":
                 case "-p":
+                    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("-", StringComparison.Ordinal)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}--provider 需要一个协议名（如 openai-compatible）{AnsiStyleEnumConstants.Reset}");
+                        return;
+                    }
                     provider = value;
                     i++;
                     break;

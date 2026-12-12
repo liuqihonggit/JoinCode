@@ -20,6 +20,12 @@ public sealed class LogoutCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var services = context.GetCommandServices();
         var args = ChatCommandBase.GetSplitArgs(context);
+        // /logout 只接受一个供应商名：多出来的 token（如 --force/--dry-run）若是拼错的旗标，
+        // 静默忽略会真的删凭据，必须先拒绝
+        if (args.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
         var provider = args.Length > 0 ? args[0].ToLowerInvariant() : "all";
 
         if (provider == "all") {

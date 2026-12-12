@@ -133,6 +133,46 @@ public sealed class HooksCommandTest {
     }
 
     [Fact]
+    public async Task Execute_AddQuotedCommand_StoresCommandWithoutQuotes() {
+        var (cmd, manager, context) = Arrange(arguments: "add PreToolUse 'echo 检查权限'");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已添加 Hook: 事件=PreToolUse, 命令=echo 检查权限");
+        manager.Verify(m => m.AddHookAsync(
+            HookSource.UserSettings,
+            HookEvent.PreToolUse,
+            null,
+            It.Is<BashCommandHook>(h => h.Command == "echo 检查权限"),
+            It.IsAny<CancellationToken>()), Times.Once,
+            "帮助示例里的引号只是手输分隔符，不能写进 hook 命令");
+    }
+
+    [Fact]
+    public async Task Execute_RemoveQuotedCommand_MatchesStoredCommand() {
+        var group = new HookConfigurationGroup();
+        group.Add(new SourcedHookConfig {
+            Event = HookEvent.PreToolUse,
+            Command = new BashCommandHook { Command = "echo 检查权限" },
+            Matcher = null,
+            Source = HookSource.UserSettings,
+        });
+        var (cmd, manager, context) = Arrange(arguments: "remove PreToolUse 'echo 检查权限'", group: group);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已移除 Hook: 事件=PreToolUse, 命令=echo 检查权限");
+        manager.Verify(m => m.RemoveHookAsync(
+            HookSource.UserSettings,
+            HookEvent.PreToolUse,
+            null,
+            It.Is<BashCommandHook>(h => h.Command == "echo 检查权限"),
+            It.IsAny<CancellationToken>()), Times.Once, "带引号输入应匹配到裸命令存量的 Hook");
+    }
+
+    [Fact]
     public async Task Execute_RemoveWithoutEnoughArgs_ShowsUsage() {
         var (cmd, _, context) = Arrange(arguments: "remove");
 

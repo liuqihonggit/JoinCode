@@ -47,6 +47,17 @@ public sealed class AssistantCommand : ToggleCommandBase {
     protected override ToggleNullAction NullAction => ToggleNullAction.Status;
 
     /// <summary>
+    /// 未知参数（/assistant bogus）不能静默当成「查看状态」，用户会以为自己切换成功
+    /// </summary>
+    protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
+        if (!string.IsNullOrWhiteSpace(args)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"用法: {Usage}");
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// 启用长期助手模式时执行，设置环境变量并提示持久化方式
     /// </summary>
     /// <param name="context">命令执行上下文</param>

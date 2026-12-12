@@ -13,6 +13,7 @@
 | 2 | `jcc slash_call /model --args-file`（缺值）该报错 | 静默忽略尾随选项，直接按空参执行命令（本次输出模型列表） | P2 | 已修：`--args-file 缺少参数值` + 用法，exit 1 |
 | 3 | 同一 `/hooks add <event> <command>` 连写两次 | 两次都报「已添加 Hook」，列表出现两条相同记录，每次工具调用会重复执行 | P2 | 已修：同来源同事件同命令判重，输出「该 Hook 已存在，未重复添加」 |
 | 4 | `/plugins` 每次启动顺序不同 | 同一台机器两次运行，工作流插件顺序变化（CSharpLanguage 在首位/末位之间跳），没法对照 | P3 | 已修：按类型 + 名称稳定排序 |
+| 5 | `/assistant bogus` 静默显示状态 | 参数拼错也不提示，用户以为切换成功 | P3 | 已修：未知参数提示 + 用法，随后仍回显状态 |
 
 ## 2. 修复落点映射
 
@@ -22,6 +23,7 @@
 | 2 | 同上 | `HasFlag` + 空值判定尾随 `--args-file`，直接报用法 |
 | 3 | `HooksCommand.AddHookAsync`（命令侧） | 加之前查 `GetHooksForEventAsync`，同来源同命令直接返回 |
 | 4 | `PluginCommand.ListPluginsAsync` | 汇总后按类型 + 名称排序再渲染 |
+| 5 | `AssistantCommand.OnDefaultAsync` | 非空未知参数先提示再走状态分支 |
 
 ## 3. 四列验收表
 
@@ -31,6 +33,7 @@
 | `--args-file` 缺值报用法 | 同上，选项在末尾 | ✅ | `--args-file 缺少参数值` + `用法: jcc slash_call <cmd> --args-file <path>` exit 1（修复前照常执行 `/model`） |
 | `/hooks add` 幂等 | `/hooks add Stop echo once` 连写两次 | ✅ | 第一次 `已添加 Hook: 事件=Stop, 命令=echo once`；第二次 `该 Hook 已存在，未重复添加: 事件=Stop, 命令=echo once`，列表保持一条；`Composition.Tests` 18 项通过（新增 1 个用例） |
 | `/plugins` 排序稳定 | `/plugins` 连续运行 | ✅ | 两次输出均为 `AgentRoles → CSharpLanguage → Dream → LlmProviders → McpInit → Telemetry`（修复前顺序随机）；`Composition.Tests` 21 项通过（新增 1 个用例） |
+| `/assistant` 未知参数 | `/assistant bogus` | ✅ | 输出 `未知参数: bogus` + `用法: /assistant [on|off|status]` + 当前状态；`AssistantCommandTest` 10 项通过 |
 
 ## 4. 未验证路径与残余风险
 

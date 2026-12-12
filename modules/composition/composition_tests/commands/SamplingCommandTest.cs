@@ -148,6 +148,18 @@ public sealed class SamplingCommandTest {
     }
 
     [Fact]
+    public async Task Execute_TemperatureWithUnsetMax_ClearsOnlyMaxTokens() {
+        var (cmd, provider, context) = Arrange(arguments: "0.7 unset", temperature: 0.4f, maxTokens: 512);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        provider.Object.Temperature.Should().Be(0.7f, "温度仍应按第一个参数更新");
+        provider.Object.MaxTokens.Should().BeNull("第二个参数 unset 应只清除最大 Token 覆盖");
+        output.Should().Contain("采样参数已更新: 温度 0.70, 最大 Token 默认");
+    }
+
+    [Fact]
     public async Task Execute_UnsetWithExtraToken_DoesNotReset() {
         var (cmd, provider, context) = Arrange(arguments: "unset 100", temperature: 0.7f, maxTokens: 512);
 

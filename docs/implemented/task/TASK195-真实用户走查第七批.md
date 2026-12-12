@@ -14,6 +14,8 @@
 | 3 | 同一 `/hooks add <event> <command>` 连写两次 | 两次都报「已添加 Hook」，列表出现两条相同记录，每次工具调用会重复执行 | P2 | 已修：同来源同事件同命令判重，输出「该 Hook 已存在，未重复添加」 |
 | 4 | `/plugins` 每次启动顺序不同 | 同一台机器两次运行，工作流插件顺序变化（CSharpLanguage 在首位/末位之间跳），没法对照 | P3 | 已修：按类型 + 名称稳定排序 |
 | 5 | `/assistant bogus` 静默显示状态 | 参数拼错也不提示，用户以为切换成功 | P3 | 已修：未知参数提示 + 用法，随后仍回显状态 |
+| 6 | `/rewind`、`/mobile`、`/chrome` 的未知参数提示回显 `{"args":"…"}` | 用户输入 `list`，提示里出现 JSON 参数包，像内部错误 | P2 | 已修：统一走归一化参数，提示用户原始输入 |
+| 7 | `/workflows list` 顺序每次启动不同 | 与 `/plugins` 同源（字典枚举），对照两次输出无法确认工作流是否变化 | P3 | 已修：按名称排序，与 `/plugins` 一致 |
 
 ## 2. 修复落点映射
 
@@ -24,6 +26,8 @@
 | 3 | `HooksCommand.AddHookAsync`（命令侧） | 加之前查 `GetHooksForEventAsync`，同来源同命令直接返回 |
 | 4 | `PluginCommand.ListPluginsAsync` | 汇总后按类型 + 名称排序再渲染 |
 | 5 | `AssistantCommand.OnDefaultAsync` | 非空未知参数先提示再走状态分支 |
+| 6 | `RewindCommand` / `MobileCommand` / `ChromeCommand` / `ProactiveCommand` | 提示改用归一化后的参数，不再回显原始 JSON |
+| 7 | `WorkflowsCommand.ListWorkflows` | 列表按名称排序 |
 
 ## 3. 四列验收表
 
@@ -34,6 +38,8 @@
 | `/hooks add` 幂等 | `/hooks add Stop echo once` 连写两次 | ✅ | 第一次 `已添加 Hook: 事件=Stop, 命令=echo once`；第二次 `该 Hook 已存在，未重复添加: 事件=Stop, 命令=echo once`，列表保持一条；`Composition.Tests` 18 项通过（新增 1 个用例） |
 | `/plugins` 排序稳定 | `/plugins` 连续运行 | ✅ | 两次输出均为 `AgentRoles → CSharpLanguage → Dream → LlmProviders → McpInit → Telemetry`（修复前顺序随机）；`Composition.Tests` 21 项通过（新增 1 个用例） |
 | `/assistant` 未知参数 | `/assistant bogus` | ✅ | 输出 `未知参数: bogus` + `用法: /assistant [on|off|status]` + 当前状态；`AssistantCommandTest` 10 项通过 |
+| 未知参数不泄漏 JSON | `/rewind list`、`/mobile bogus`、`/chrome bogus`、`/proactive bogus` | ✅ | 四条均为 `未知参数: <原始输入>`；修复前三条显示 `{"args":"…"}` |
+| `/workflows` 排序稳定 | `/workflows list` 连续运行 | ✅ | `AgentRoles → CSharpLanguage → Dream → LlmProviders → McpInit → Telemetry`；`WorkflowsCommandTest` 15 项通过（新增 1 个用例） |
 
 ## 4. 未验证路径与残余风险
 

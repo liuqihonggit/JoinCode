@@ -216,8 +216,11 @@ public static partial class MessageRenderer
     public static void RenderError(Screen screen, Rect frame, Theme theme, string text) =>
         RenderErrorLine(screen, frame, theme, text, isFirst: true);
 
+    /// <summary>错误正文起始列 — 首行 "● " 与续行缩进同为 2 列，折行可用宽度 = 内容宽 - 此值。</summary>
+    public const int ErrorBodyIndent = 2;
+
     /// <summary>
-    /// 渲染错误消息的一行（TASK069-E4）：首行 "● " + error 色正文；续行 2 列缩进（对齐 ● 后正文列）。
+    /// 渲染错误消息的一行（TASK069-E4）：首行 "● " + error 色正文；续行 <see cref="ErrorBodyIndent"/> 列缩进（对齐 ● 后正文列）。
     /// </summary>
     public static void RenderErrorLine(Screen screen, Rect frame, Theme theme, string text, bool isFirst)
     {
@@ -226,12 +229,12 @@ public static partial class MessageRenderer
         if (!isFirst)
         {
             screen.WriteText(frame.Y, frame.X, "  ", 0, frame.Right);
-            screen.WriteText(frame.Y, frame.X + 2, errorText, style, frame.Right);
+            screen.WriteText(frame.Y, frame.X + ErrorBodyIndent, errorText, style, frame.Right);
             return;
         }
 
         screen.WriteText(frame.Y, frame.X, $"{Figures.MessageBullet} ", style, frame.Right);
-        screen.WriteText(frame.Y, frame.X + 2, errorText, style, frame.Right);
+        screen.WriteText(frame.Y, frame.X + ErrorBodyIndent, errorText, style, frame.Right);
     }
 
     /// <summary>渲染错误正文截断的展开引导（dim，2 列缩进 — 基准 CtrlOToExpand）。</summary>

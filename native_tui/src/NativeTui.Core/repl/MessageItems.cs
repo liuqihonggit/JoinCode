@@ -700,11 +700,20 @@ public sealed class DiffResultItem(string summary, DiffHunk[] patch, ICodeHighli
 /// <summary>错误消息项（● theme.Error 红色 + 正文，bridge error 事件载体）。
 /// TASK069-E4 — 正文超 <see cref="ToolFoldingPolicy.MaxApiErrorChars"/> 时截断并追加 dim
 /// `(ctrl+o 展开)` 引导（ctrl+o 进 transcript 看全文，对齐基准 MAX_API_ERROR_CHARS 语义）；
-/// 含换行时逐行渲染（续行 2 列缩进）— 此前 '\n' 被 WriteText 零宽规则吞掉挤成一行。</summary>
+/// 含换行时逐行渲染（续行 2 列缩进）— 此前 '\n' 被 WriteText 零宽规则吞掉挤成一行。
+/// TASK211 — 正文按帧宽折行（此前只按 '\n' 拆，长错文被 frame.Right 硬裁：Hub 400 的
+/// 「检查网络与凭据是否有效，或运行 /login 重新登录后再试」在 120 列里只剩「检查网络与」，
+/// 可操作建议恰好被裁掉）。折行宽度 = 内容宽 - <see cref="MessageRenderer.ErrorBodyIndent"/>。</summary>
 public sealed class ErrorMessageItem(string text) : IScrollItem, ICursorNavigable, ITextMatchable
 {
-    /// <summary>正文行缓存（截断后按 \n 拆分；构造期算好，渲染帧拍零重复处理）。</summary>
-    private readonly string[] _lines = MessageRenderer.ExpandTabs(Truncate(text)).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+    /// <summary>待折行正文（截断 + 制表符展开 + CRLF 归一一次算好）。</summary>
+    private readonly string _body = MessageRenderer.ExpandTabs(Truncate(text)).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+    /// <summary>折行结果缓存（按内容宽度；渲染帧拍与 MeasureHeight 共用，保证行数一致）。</summary>
+    private string[]? _lines;
+
+    /// <summary>缓存对应宽度（-1 = 未计算）。</summary>
+    private int _linesWidth = -1;
 
     /// <summary>错误正文全文（搜索/transcript 投影用 — 渲染按行截断）。</summary>
     public string Text { get; } = text;
@@ -712,16 +721,16 @@ public sealed class ErrorMessageItem(string text) : IScrollItem, ICursorNavigabl
     /// <summary>是否已截断（渲染展开引导依据）。</summary>
     public bool IsTruncated => Text.Length > ToolFoldingPolicy.MaxApiErrorChars;
 
-    /// <summary>内容高度 = margin 1 + 正文行数 + 截断引导 0/1。</summary>
-    public int MeasureHeight(int width) => 2 + (_lines.Length - 1) + (IsTruncated ? 1 : 0);
+    /// <summary>内容高度 = margin 1 + 折行后正文行数 + 截断引导 0/1。</summary>
+    public int MeasureHeight(int width) => 1 + Lines(width).Length + (IsTruncated ? 1 : 0);
 
     /// <summary>margin 行留空，正文从 frame.Y+1 起逐行渲染，截断时末行加 dim 引导。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
     {
         var row = frame.Y + 1;
-        for (var i = 0; i < _lines.Length; i++)
+        foreach (var line in Lines(frame.Width))
         {
-            MessageRenderer.RenderErrorLine(screen, frame with { Y = row, Height = 1 }, theme, _lines[i], i == 0);
+            MessageRenderer.RenderErrorLine(screen, frame with { Y = row, Height = 1 }, theme, line, row == frame.Y + 1);
             row++;
         }
 
@@ -733,6 +742,19 @@ public sealed class ErrorMessageItem(string text) : IScrollItem, ICursorNavigabl
 
     /// <summary>错误正文匹配（全文 — 截断不影响搜索）。</summary>
     public bool ContainsText(string query) => Text.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>按内容宽度折行（同宽度复用缓存 — MeasureHeight 与 Render 必须同行数）。</summary>
+    private string[] Lines(int width)
+    {
+        if (_lines is not null && _linesWidth == width)
+        {
+            return _lines;
+        }
+
+        _linesWidth = width;
+        _lines = PermissionTextWrap.Wrap(_body, Math.Max(1, width - MessageRenderer.ErrorBodyIndent));
+        return _lines;
+    }
 
     /// <summary>按字符上限截断（超限加省略号 — 对齐基准 `slice(0, MAX) + "…"`）。</summary>
     private static string Truncate(string text) =>

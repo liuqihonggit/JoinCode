@@ -113,7 +113,9 @@ internal sealed class SubmitController(ReplShell host) {
         {
             host.AddMessage(new UserMessageItem(text));
             host.AddAttachmentItems(attachments);
-            host.AddMessage(new ToolResultItem("未登录 · 请在 auth.yml 配置有效 API key 或运行 /login 后重试"));
+            // TASK211 — 不点名 auth.yml：Hub 模式下凭据也可能来自供应商环境变量（真机 auth.yml 五个供应商全空、
+            // 只有 DEEPSEEK_API_KEY 有值），把用户引到某个文件比只说「运行 /login」更容易走错。
+            host.AddMessage(new ToolResultItem("未登录 · 运行 /login 配置凭据后重试"));
             return;
         }
 
@@ -148,6 +150,16 @@ internal sealed class SubmitController(ReplShell host) {
 
     public void SubmitToEngine(string expanded, IReadOnlyList<ImageAttachment> attachments)
     {
+        // TASK211 — 前台身份的陈旧自愈：/model /vendor 由 CommandPickerEngine 本地消费，只返回 queryId
+        // 而不产生 TurnStarted/TurnCompleted，于是 ForegroundQueryId 永不释放（它只在终态事件里清空）。
+        // 真机：切完供应商再提问，界面打出「新查询已提交到后台（…）— 前台仍在跟踪 …」，而回答/报错
+        // 全被 BufferIfBackgroundQuery 缓冲进后台 —— 用户眼里就是「发了消息毫无反应」，ctrl+b 也切不回来
+        //（转后台要求 IsBusy，本地命令从未置忙）。引擎已空闲 = 无在途回合 = 这个身份必然陈旧。
+        if (!host.IsBusy)
+        {
+            host._background.ForegroundQueryId = null;
+        }
+
         var queryId = attachments.Count == 0
             ? host._engine.Submit(expanded)
             : host._engine.Submit(ReplShell.StripImagePlaceholders(expanded, attachments),

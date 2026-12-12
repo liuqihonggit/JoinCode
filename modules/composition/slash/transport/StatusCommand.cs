@@ -10,7 +10,7 @@ internal record class RenderOverviewContext(
 /// /status 命令 — 显示当前会话状态概览与 Token 用量
 /// 渲染包含版本、工作目录、会话信息、Provider、模型、API 密钥、MCP 工具等信息的双标签面板
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Status, Description = "显示版本、模型、账户、API连接和工具状态", Usage = "/status", Category = ChatCommandCategory.Info, ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Status, Description = "显示版本、模型、账户、API连接和工具状态", Usage = "/status", Category = ChatCommandCategory.Info, ExposeToMcp = true, IsAvailableWithoutLogin = true)]
 public sealed class StatusCommand : ChatCommandBase {
     private readonly IClockService _clock = SystemClockService.Instance;
     /// <summary>
@@ -37,9 +37,9 @@ public sealed class StatusCommand : ChatCommandBase {
             ?? VendorKind.OpenAi.ToValue();
         var providerName = ResolveModelCatalog(context).GetProviderDisplayName(provider);
 
-        // 多态：通过 IProviderDefinition.ResolveApiKeyFromEnv 获取供应商专属 API Key
+        // 多态：凭据真相由 CredentialStatus 判定（与 /doctor 共用 — Hub 托管时本地没有 Key 也不算「未配置」）
         var providerDefinition = ResolveProviderDefinition(context, provider);
-        var apiKey = providerDefinition?.ResolveApiKeyFromEnv();
+        var credential = CredentialStatus.Resolve(services.WorkflowConfig?.Provider, providerDefinition);
 
         var executionSettings = services.ExecutionSettingsProvider;
         var effortLevel = executionSettings?.EffortLevel.ToValue() ?? "";
@@ -105,7 +105,9 @@ public sealed class StatusCommand : ChatCommandBase {
             }
         }
 
-        var apiStatus = string.IsNullOrEmpty(apiKey) ? $"{TerminalColors.Warning}未配置{AnsiStyleEnumConstants.Reset}" : $"{TerminalColors.Success}已配置{AnsiStyleEnumConstants.Reset}";
+        var apiStatus = credential.IsWarning
+            ? $"{TerminalColors.Warning}{credential.Display}{AnsiStyleEnumConstants.Reset}"
+            : $"{TerminalColors.Success}{credential.Display}{AnsiStyleEnumConstants.Reset}";
         // 注册表存在 ≠ 有工具：只说「已注册」会和 /tools 的「没有注册的工具」互相打脸
         var mcpStatus = mcpToolCount switch {
             < 0 => $"{TerminalColors.Muted}未注册{AnsiStyleEnumConstants.Reset}",

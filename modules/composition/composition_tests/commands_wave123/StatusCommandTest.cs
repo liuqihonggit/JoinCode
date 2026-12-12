@@ -192,6 +192,34 @@ public sealed class StatusCommandTest {
     }
 
     [Fact]
+    public async Task Execute_HubProtocol_ShouldReportHubManagedNotMissing() {
+        // 回归（真机：banner 显示 openai/gpt-4o-mini，/status 却告警「未配置」）——
+        // Hub 托管时本地不存 Key，凭据真相在 auth.yml，不能落成「未配置」。
+        var (cmd, context) = Arrange(
+            workflowConfig: new WorkflowConfig {
+                Provider = new ProviderConfig { Vendor = "openai", Protocol = ProtocolKind.Hub.ToValue(), ModelId = "gpt-4o-mini" },
+            });
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("由本机 Hub 管理");
+        output.Should().NotContain("未配置");
+    }
+
+    [Fact]
+    public async Task Execute_LocalApiKey_ShouldReportConfigured() {
+        var (cmd, context) = Arrange(
+            workflowConfig: new WorkflowConfig {
+                Provider = new ProviderConfig { Vendor = "openai", Protocol = ProtocolKind.OpenAiCompatible.ToValue(), ApiKey = "sk-test" },
+            });
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("已配置");
+        output.Should().NotContain("未配置");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new StatusCommand();
         cmd.Name.Should().Be("status");

@@ -197,8 +197,30 @@ public sealed class LoginCommandTest {
             () => new LoginCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("API Key 不能为空", "ReadPassword 回调缺失(非交互环境)应等价空密钥降级");
-        output.Should().Contain("非交互模式无法输入密钥", "非交互失败要给凭据文件位置与格式，而不是停在报错上");
+        output.Should().Contain("API Key 不能为空", "ReadPassword 回调缺失(无输入通道)应等价空密钥降级");
+        output.Should().Contain("没有密钥输入通道", "无输入通道要给凭据文件位置与格式，而不是停在报错上");
+        output.Should().NotContain("非交互模式", "TUI 恒置 ForceNonInteractive，不能据此谎报非交互");
+        fs.FileExists(AuthPath).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Execute_CancelledPasswordPrompt_ShouldReportCancelledNotEmpty() {
+        var definition = new FakeProviderDefinition();
+        var registry = CreateRegistry(_ => definition, "openai");
+        var fs = TestFileSystem.Current;
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: fs,
+            configureDi: di => di.AddSingleton(registry.Object));
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "openai",
+            readPassword: _ => null);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已取消登录", "ESC 取消是用户决定，不能报成输入错误");
+        output.Should().NotContain("API Key 不能为空");
         fs.FileExists(AuthPath).Should().BeFalse();
     }
 

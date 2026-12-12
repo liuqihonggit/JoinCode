@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：运行时版本+安装路径+工具检查+环境变量+API连接+权限+MCP+搜索工具状态
 /// 架构差异：TS 有 npm/native/package-manager 安装类型检测，C# 为 NativeAOT 单文件发布
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Doctor, Description = "诊断环境配置和依赖", Usage = "/doctor", Category = ChatCommandCategory.Config, Aliases = ["dr"])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Doctor, Description = "诊断环境配置和依赖", Usage = "/doctor", Category = ChatCommandCategory.Config, Aliases = ["dr"], IsAvailableWithoutLogin = true)]
 public sealed class DoctorCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /doctor 命令 — 收集并展示环境诊断信息
@@ -224,17 +224,17 @@ public sealed class DoctorCommand : ChatCommandBase {
             ?? await configService.GetAsync("profile", context.CancellationToken).ConfigureAwait(false)
             ?? VendorKind.OpenAi.ToValue();
 
-        // Hub 协议：凭据由本机 Hub 持有（auth.yml），本地没有 API Key —— 不能说「未设置」
-        if (string.Equals(providerConfig?.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase)) {
-            sb.AppendLine($"  供应商: {provider}（凭据与端点由本机 Hub 管理: {AppDataConstants.Paths.AuthFilePath}）");
+        // 凭据真相与 /status 同源（CredentialStatus）：Hub 托管时本地没有 Key —— 不能说「未设置」
+        var credential = CredentialStatus.Resolve(providerConfig, ResolveProviderDefinition(context, provider));
+        if (credential.Source == CredentialSource.Hub) {
+            // TASK211 — 不点名 auth.yml：Hub 的凭据也可能来自供应商环境变量（真机 auth.yml 全空、只有 DEEPSEEK_API_KEY 有值）。
+            sb.AppendLine($"  供应商: {provider}（凭据与端点由本机 Hub 管理 — 客户端不可见，Hub 未启动时 jcc 会自动拉起）");
             return;
         }
 
         var endpoint = Environment.GetEnvironmentVariable(JccEnvVarEnumConstants.Endpoint);
 
-        var apiKey = ResolveProviderDefinition(context, provider)?.ResolveApiKeyFromEnv();
-
-        if (string.IsNullOrEmpty(apiKey)) {
+        if (credential.Source == CredentialSource.Missing) {
             sb.AppendLine($"  {TerminalColors.Warning}供应商: {provider} — API 密钥未设置{AnsiStyleEnumConstants.Reset}");
             return;
         }

@@ -84,6 +84,19 @@ public sealed class ConfigCommand : ChatCommandBase {
                 $"{AnsiStyleEnumConstants.Reset}");
         }
 
+        // profile 指向 vendor 预设名；写进未知名后 /vendor 无法切换、运行态也没有对应端点。
+        // 与 /vendor 共用 VendorKind 唯一真相，避免 config 入口绕过校验。
+        if (string.Equals(key, ConfigKeys.Profile, StringComparison.OrdinalIgnoreCase)) {
+            var target = VendorKindExtensions.FromValue(value.ToLowerInvariant());
+            if (target is null) {
+                var available = string.Join("/", Enum.GetValues<VendorKind>().Select(static kind => kind.ToValue()));
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知供应商: {value}（可选: {available}；用 /vendor 查看当前供应商）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
+            value = target.Value.ToValue();
+        }
+
         // 已知布尔键：非 true/false 写入后运行时解析失败只能静默回落（与 config_set 工具同口径）
         if (ConfigKeyRegistry.Get(key) is { Type: "boolean" }) {
             var lower = value.ToLowerInvariant();

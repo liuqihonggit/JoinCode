@@ -97,6 +97,18 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_SetProfileUnknownVendor_RejectedWithoutWriting() {
+        var (cmd, config, context) = Arrange(arguments: "set profile bogus");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知供应商: bogus");
+        output.Should().Contain("/vendor");
+        config.Verify(c => c.SetAsync("profile", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "未知供应商写进 profile 后 /vendor 无法切换，必须在写入前拦截");
+    }
+
+    [Fact]
     public async Task Execute_SetUnknownKeyWhenPersistFails_ExplainsKeyIsNotWritable() {
         var (cmd, config, context) = Arrange(arguments: "set bogus.key 1");
         config.Setup(c => c.SetAsync("bogus.key", "1", It.IsAny<CancellationToken>())).ReturnsAsync(false);

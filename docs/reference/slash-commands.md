@@ -64,7 +64,7 @@
 | `/init` | AI驱动初始化项目配置文件 | mode=quick | — | — | — |
 | `/permissions` | 管理权限规则和工作区目录 | action=list\|add\|remove\|clear\|workspace\|pending, args | perm | — | — |
 | `/profile` | 查看或切换运行时配置档 | — | — | — | — |
-| `/reset-config` | 重置配置文件到默认状态 | scope=all\|auth\|settings\|trust\|onboarding | — | — | — |
+| `/reset-config` | 重置配置文件到默认状态（需确认；非交互加 --yes） | scope=all\|auth\|settings\|trust\|onboarding | — | — | — |
 | `/sandbox-toggle` | 切换沙箱模式 | action=on\|off\|status\|exclude\|switch | sandbox | — | 是 |
 | `/theme` | 切换控制台主题 | theme=dark\|light\|auto\|dark-daltonized\|light-daltonized\|dark-ansi\|light-ansi | color | — | — |
 | `/vim` | 切换 Vim 输入模式（无参数时切换） | action=on\|off | — | — | — |
@@ -73,7 +73,7 @@
 
 | 命令 | 说明 | 参数 | 别名 | MCP | 隐藏 |
 |---|---|---|---|---|---|
-| `/??` | 需求澄清模式 — AI 多轮提问帮你明确需求 | description | ask | — | — |
+| `/ask` | 需求澄清模式 — AI 多轮提问帮你明确需求 | description | ?? | — | — |
 | `/context` | 显示当前会话上下文统计 | — | — | — | — |
 | `/help` | 显示可用命令帮助 | — | ? | 是 | — |
 | `/insights` | AI生成会话洞察分析 | mode=stats\|deep\|report | — | — | — |
@@ -176,7 +176,7 @@
 | `/mcp` | 管理 MCP 服务器 | action=list\|status\|add\|remove\|reconnect\|enable\|disable, args | — | — | — |
 | `/plugin` | 管理插件 | action=list\|install\|uninstall\|enable\|disable, name | plugins, marketplace | — | — |
 | `/skills` | 查看可用技能（自定义命令） | action=info, skill-name | — | — | — |
-| `/tools` | 显示可用工具列表 | — | — | 是 | — |
+| `/tools` | 显示可用工具列表（/tools <关键词> 过滤） | — | — | 是 | — |
 
 ---
 

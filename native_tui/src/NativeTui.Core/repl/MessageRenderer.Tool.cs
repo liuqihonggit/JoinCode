@@ -50,6 +50,30 @@ public static partial class MessageRenderer
         screen.WriteText(frame.Y, frame.X + Figures.ToolResultIndent.Length, text, 0, frame.Right);
     }
 
+    /// <summary>
+    /// 渲染工具结果摘要的一行（首行带 "  ⎿  " dim 前缀，续行用等宽空格缩进对齐正文列）：
+    /// 此前摘要恒单行 + <c>frame.Right</c> 硬裁，宿主本地命令反馈（/theme 未知名、/export 参数错）
+    /// 的尾句「（大小写敏感，如 /theme dark）」在 120 列里只剩「（大小写敏感，如 /t」—— 可操作建议被裁掉。
+    /// </summary>
+    public static void RenderToolResultLine(Screen screen, Rect frame, Theme theme, string text, bool isFirst)
+    {
+        if (!isFirst)
+        {
+            var indent = new string(' ', Figures.ToolResultIndent.Length);
+            screen.WriteText(frame.Y, frame.X, indent, 0, frame.Right);
+            screen.WriteText(frame.Y, frame.X + indent.Length, text, 0, frame.Right);
+            return;
+        }
+
+        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        screen.WriteText(frame.Y, frame.X, Figures.ToolResultIndent, dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X + Figures.ToolResultIndent.Length, text, 0, frame.Right);
+    }
+
+    /// <summary>摘要按帧宽折行（正文列宽 = 帧宽 - "  ⎿  " 前缀宽）— 与 <see cref="RenderToolResultLine"/> 同行数。</summary>
+    internal static string[] WrapToolResultLines(string text, int width) =>
+        PermissionTextWrap.Wrap(ExpandTabs(text), Math.Max(1, width - Figures.ToolResultIndent.Length));
+
     /// <summary>渲染工具结果首行「展开态」— 满行展开块背景 + dim 前缀 + 正文（ctrl+o 展开后调用）。</summary>
     public static void RenderExpandedToolResult(Screen screen, Rect frame, Theme theme, string text)
     {

@@ -82,6 +82,19 @@ public abstract class ChatCommandBase : IChatCommand {
     }
 
     /// <summary>
+    /// 可选依赖 — 未注册即返回 null 且**不输出**。
+    /// 用于缺失属于受支持路径的依赖（可选缓存、编辑器引擎、建议源等）：调用点本就用 <c>?.</c> 降级，
+    /// 再打一行「IXxx 服务未初始化」只会把内部接口名泄漏到命令结果里（如 /clear 首行
+    /// 「IFileSuggestionCache 服务未初始化」、/vim 首行「IVimEngine 服务未初始化」），用户无从处理。
+    /// </summary>
+    internal static T? GetOptionalService<T>(ChatCommandContext context) where T : class =>
+        context.Services.GetService<T>();
+
+    /// <summary>可选依赖（非泛型接口类型）— 同 <see cref="GetOptionalService{T}(ChatCommandContext)"/>，缺失即静默。</summary>
+    internal static T? GetOptionalService<T>(ChatCommandContext context, Type serviceType) where T : class =>
+        context.Services.GetService(serviceType) as T;
+
+    /// <summary>
     /// 从 ServiceProvider 获取服务（非泛型版本），未注册时输出错误并返回 null
     /// </summary>
     internal static T? GetService<T>(ChatCommandContext context, Type serviceType) where T : class {

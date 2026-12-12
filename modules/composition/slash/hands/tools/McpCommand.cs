@@ -167,16 +167,31 @@ public sealed class McpCommand : ChatCommandBase {
         var envVars = new Dictionary<string, string>();
 
         for (var i = 3; i < args.Length; i++) {
-            if (args[i] is "-t" or "--transport" && i + 1 < args.Length) {
+            if (args[i] is "-t" or "--transport") {
+                if (i + 1 >= args.Length) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: stdio, http, websocket）{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
                 transport = args[++i].ToLowerInvariant();
-            } else if (args[i] is "-s" or "--scope" && i + 1 < args.Length) {
+            } else if (args[i] is "-s" or "--scope") {
+                if (i + 1 >= args.Length) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: user, project, local）{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
                 scope = args[++i].ToLowerInvariant();
-            } else if (args[i] is "-e" or "--env" && i + 1 < args.Length) {
+            } else if (args[i] is "-e" or "--env") {
+                if (i + 1 >= args.Length) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（格式: KEY=VALUE）{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
                 var envPair = args[++i];
                 var eqIdx = envPair.IndexOf('=');
-                if (eqIdx > 0) {
-                    envVars[envPair[..eqIdx]] = envPair[(eqIdx + 1)..];
+                // 没有 '=' 的环境变量写进去也没人读，用户会以为服务端拿到了配置
+                if (eqIdx <= 0) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}环境变量需 KEY=VALUE 形式: {envPair}{AnsiStyleEnumConstants.Reset}");
+                    return;
                 }
+                envVars[envPair[..eqIdx]] = envPair[(eqIdx + 1)..];
             } else {
                 remainingArgs.Add(args[i]);
             }

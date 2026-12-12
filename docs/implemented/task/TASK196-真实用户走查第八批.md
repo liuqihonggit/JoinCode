@@ -10,16 +10,22 @@
 | # | 真实输入 / 预期 | 修复前实际 | 级别 | 处置 |
 |---|-----------------|------------|------|------|
 | 1 | `/statusline format "{bogus}"` 该拒绝未知占位符 | 静默写入，状态栏最终只显示字面量，用户以为模板生效 | P3 | 已修：未知变量报错并列出可用变量，不覆盖原模板 |
+| 2 | `/mcp add srv npx foo -t`（选项缺值） | 把 `-t` 当服务器参数写进配置，命令变成 `npx foo -t`，且回执说添加成功 | P3 | 已修：`-t/-s/-e` 缺值直接报错不写配置 |
+| 3 | `/mcp add srv npx foo -e API_KEY`（无等号） | 环境变量被静默丢弃，用户以为服务端拿到了 Key | P3 | 已修：要求 `KEY=VALUE`，不合法直接报错 |
 
 ## 2. 修复落点映射
 
 | # | 落点（文件 / 组件） | 说明 |
 |---|---------------------|------|
 | 1 | `StatuslineCommand.HandleFormatAsync` / `FindUnsupportedPlaceholder` | 保存前扫描 `{…}`，只接受 model/tokens/cost/mode/time |
+| 2 | `McpCommand.AddServerAsync`（选项循环） | `-t/-s/-e` 缺值分支直接返回，不进入写入 |
+| 3 | 同上 | `-e` 要求 `KEY=VALUE`，无等号报错返回 |
 
 ## 3. 四列验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收（真机验收记录） |
 |----------|--------|--------|------------------------|
 | 状态栏模板变量校验 | `/statusline format "{bogus}"` | ✅ | 输出 `未知变量: {bogus}。可用变量: {model}, {tokens}, {cost}, {mode}, {time}`；随后 `format` 查询仍为上一个合法值 `{model}`；`StatuslineCommandTest` 15 项通过（新增 1 个用例） |
+| MCP 选项缺值校验 | `/mcp add srv npx foo -t` | ✅ | 输出 `选项 -t 缺少取值（可选: stdio, http, websocket）`，仓库根未生成 `.mcp.json`；`McpCommandTest` 24 项通过（新增 2 个用例） |
+| MCP 环境变量格式校验 | `/mcp add srv npx foo -e API_KEY` | ✅ | 输出 `环境变量需 KEY=VALUE 形式: API_KEY`，不写配置 |
 

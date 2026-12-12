@@ -221,9 +221,9 @@ public sealed class ReplShellWiringPermissionThemeTests
         shell.Submit();
 
         Assert.Empty(engine.Submits);
-        var feedback = shell.View.Messages.Items.OfType<ToolResultItem>().Single();
-        Assert.Contains("未知主题", feedback.Summary);
-        Assert.Contains("dark", feedback.Summary);
+        var feedback = shell.View.Messages.Items.OfType<AssistantMessageItem>().Last();
+        Assert.Contains("未知主题", feedback.Text);
+        Assert.Contains("dark", feedback.Text);
     }
 
     /// <summary>接线点8 — /theme 无参：显示可用主题清单。</summary>
@@ -238,8 +238,8 @@ public sealed class ReplShellWiringPermissionThemeTests
         shell.Submit();
 
         Assert.Empty(engine.Submits);
-        var feedback = shell.View.Messages.Items.OfType<ToolResultItem>().Single();
-        Assert.Contains("可用主题", feedback.Summary);
+        var feedback = shell.View.Messages.Items.OfType<AssistantMessageItem>().Last();
+        Assert.Contains("可用主题", feedback.Text);
     }
 
     /// <summary>接线点9 — WriteExit 尾部恢复硬件光标（DEC 25 show — inline 与视口两模式对称）。</summary>

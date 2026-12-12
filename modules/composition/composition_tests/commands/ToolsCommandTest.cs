@@ -114,7 +114,7 @@ public sealed class ToolsCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ToolsCommand();
         cmd.Name.Should().Be("tools");
-        cmd.Usage.Should().Be("/tools [关键词]");
+        cmd.Usage.Should().Be("/tools [关键词]", "TASK214 起支持关键词过滤，用法需写进元数据");
         cmd.ExposeToMcp.Should().BeTrue();
     }
 }

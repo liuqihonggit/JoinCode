@@ -59,6 +59,30 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_GetWithExtraArgs_RejectedWithoutReading() {
+        var (cmd, config, context) = Arrange(arguments: "get theme extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /config get <key>");
+        config.Verify(c => c.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "多余参数不能在无提示的情况下被忽略");
+    }
+
+    [Fact]
+    public async Task Execute_RemoveWithExtraArgs_RejectedWithoutRemoving() {
+        var (cmd, config, context) = Arrange(arguments: "remove theme extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /config remove <key>");
+        config.Verify(c => c.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "多余参数不能触发删除");
+    }
+
+    [Fact]
     public async Task Execute_SetKnownKey_PersistsAndShowsDescription() {
         var (cmd, config, context) = Arrange(arguments: "set theme dark");
 
@@ -80,6 +104,32 @@ public sealed class ConfigCommandTest {
         output.Should().Contain("设置失败: theme", "写盘失败不能报「已设置」—— 用户会以为改动生效了");
         output.Should().NotContain("原因见上方日志", "CLI 上方没有日志，这句话等于没给原因");
         output.Should().NotContain("已设置: theme = dark");
+    }
+
+    [Fact]
+    public async Task Execute_SetModelWithoutProfile_ExplainsChooseVendorFirst() {
+        var (cmd, config, context) = Arrange(arguments: "set model gpt-4o");
+        config.Setup(c => c.GetAsync("profile", It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("设置失败: model");
+        output.Should().Contain("尚未选择供应商");
+        output.Should().Contain("/vendor", "缺少供应商时应给出真正的下一步，而不是只让用户开 debug 日志");
+        config.Verify(c => c.SetAsync("model", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "没有 profile 时写入必然失败，不应先写再报错");
+    }
+
+    [Fact]
+    public async Task Execute_SetProfileUnknownVendor_RejectedWithoutWriting() {
+        var (cmd, config, context) = Arrange(arguments: "set profile bogus");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知供应商: bogus");
+        output.Should().Contain("/vendor");
+        config.Verify(c => c.SetAsync("profile", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "未知供应商写进 profile 后 /vendor 无法切换，必须在写入前拦截");
     }
 
     [Fact]
@@ -114,6 +164,30 @@ public sealed class ConfigCommandTest {
         output.Should().Contain("low/medium/high/max/xhigh/auto/unset", "应给出可选值，用户能立即改正");
         config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
             "非法枚举值不得写盘");
+    }
+
+    [Fact]
+    public async Task Execute_SetInvalidPrivacySwitch_RejectsWithoutPersisting() {
+        var (cmd, config, context) = Arrange(arguments: "set privacy.telemetry maybe");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无效取值: privacy.telemetry = maybe");
+        output.Should().Contain("on/off", "隐私开关只接受 on/off，非法值不得静默写入");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法隐私开关不得写盘");
+    }
+
+    [Fact]
+    public async Task Execute_SetPluginListInvalidJson_RejectsWithoutPersisting() {
+        var (cmd, config, context) = Arrange(arguments: "set plugins.disabledPlugins not-json");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无效取值: plugins.disabledPlugins = not-json");
+        output.Should().Contain("JSON 字符串数组");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法插件清单不得写盘，否则 /plugin 读取会失败");
     }
 
     [Fact]

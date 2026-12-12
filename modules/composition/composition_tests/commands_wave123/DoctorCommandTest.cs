@@ -142,6 +142,7 @@ public sealed class DoctorCommandTest {
 
         output.Should().Contain("供应商: openai");
         output.Should().Contain("API 密钥未设置", "无 ProviderDefinitionRegistry 时无法解析密钥应明确提示");
+        output.Should().Contain("/login openai", "缺凭据时应给出可直接执行的下一步");
     }
 
     [Fact]

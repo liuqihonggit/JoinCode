@@ -261,6 +261,7 @@ public sealed class DoctorCommand : ChatCommandBase {
 
         if (credential.Source == CredentialSource.Missing) {
             sb.AppendLine($"  {TerminalColors.Warning}供应商: {provider} — API 密钥未设置{AnsiStyleEnumConstants.Reset}");
+            sb.AppendLine($"  {TerminalColors.Muted}提示: 运行 /login {provider} 配置凭据，或设置对应的供应商环境变量{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

@@ -114,11 +114,16 @@ public sealed class SessionCommand : ChatCommandBase {
             return;
         }
 
+        if (!await transcriptService.TranscriptExistsAsync(id, context.CancellationToken).ConfigureAwait(false)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}会话不存在: {id}（运行 /session list 查看可用会话）{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
         var deleted = await transcriptService.DeleteTranscriptAsync(id, context.CancellationToken).ConfigureAwait(false);
         if (deleted) {
             TerminalHelper.WriteLine($"{TerminalColors.Success}已删除会话: {id}{AnsiStyleEnumConstants.Reset}");
         } else {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}会话不存在或删除失败: {id}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Error}删除失败: {id}（会话存在但未删除；设 JCC_DEBUGLOG=1 重跑可看详细日志）{AnsiStyleEnumConstants.Reset}");
         }
     }
 }

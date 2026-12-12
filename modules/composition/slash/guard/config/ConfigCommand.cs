@@ -49,6 +49,10 @@ public sealed class ConfigCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /config get <key>{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (args.Length > 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}。用法: /config get <key>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
 
         var key = args[1];
         var configService = ResolveConfigService(context);
@@ -84,6 +88,33 @@ public sealed class ConfigCommand : ChatCommandBase {
                 $"{AnsiStyleEnumConstants.Reset}");
         }
 
+        // profile 指向 vendor 预设名；写进未知名后 /vendor 无法切换、运行态也没有对应端点。
+        // 与 /vendor 共用 VendorKind 唯一真相，避免 config 入口绕过校验。
+        if (string.Equals(key, ConfigKeys.Profile, StringComparison.OrdinalIgnoreCase)) {
+            var target = VendorKindExtensions.FromValue(value.ToLowerInvariant());
+            if (target is null) {
+                var available = string.Join("/", Enum.GetValues<VendorKind>().Select(static kind => kind.ToValue()));
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知供应商: {value}（可选: {available}；用 /vendor 查看当前供应商）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
+            value = target.Value.ToValue();
+        }
+
+        // 插件清单是 JSON 字符串数组：写进 not-json 后 /plugin 读取会抛错，
+        // 用户却只看到「已设置」。这里先按同一份源码生成上下文验一遍。
+        if (key is "plugins.disabledPlugins" or "plugins.autoLoadExternalPlugins") {
+            try {
+                if (RelaxedJsonSerializer.Deserialize(value, CliJsonContext.Default.ListString) is null) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（需要 JSON 字符串数组，如 [\"plugin-name\"]）{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
+            } catch (System.Text.Json.JsonException) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（需要 JSON 字符串数组，如 [\"plugin-name\"]）{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+        }
+
         // 已知布尔键：非 true/false 写入后运行时解析失败只能静默回落（与 config_set 工具同口径）
         if (ConfigKeyRegistry.Get(key) is { Type: "boolean" }) {
             var lower = value.ToLowerInvariant();
@@ -106,6 +137,15 @@ public sealed class ConfigCommand : ChatCommandBase {
         }
 
         var configService = ResolveConfigService(context);
+
+        // model 落在 vendor.{当前供应商}.model：没有 current.profile 时底层只能报「未能写入」，
+        // 用户看不出缺的是供应商选择。这里先判一次，把可执行的下一步直接说出来。
+        if (string.Equals(key, ConfigKeys.Model, StringComparison.OrdinalIgnoreCase)
+            && string.IsNullOrWhiteSpace(await configService.GetAsync(ConfigKeys.Profile, context.CancellationToken).ConfigureAwait(false))) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}设置失败: model（尚未选择供应商 — 先运行 /vendor <名称> 或 /config set profile <名称>，再设置模型）{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
         var saved = await configService.SetAsync(key, value, context.CancellationToken).ConfigureAwait(false);
         if (!saved) {
             // 写盘失败（含「路径无法解析，什么都没写」）不能报成功 —— 否则用户以为改了，下次启动还是旧值。
@@ -123,6 +163,10 @@ public sealed class ConfigCommand : ChatCommandBase {
     private static async Task RemoveConfigAsync(ChatCommandContext context, string[] args) {
         if (args.Length < 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /config remove <key>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        if (args.Length > 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}。用法: /config remove <key>{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

@@ -15,7 +15,16 @@ public sealed class ProfileCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
+        var rawArgs = ChatCommandBase.GetNormalizedArgs(context).Trim();
+        var tokens = rawArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // Profile 名不含空格：多出来的 token 不能被拼成一个「未知 Profile」，
+        // 否则 /profile base extra 看起来像名字写错，实际是多打了参数。
+        if (tokens.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', tokens[1..])}。用法: /profile [名称|list]{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        var args = rawArgs.ToLowerInvariant();
 
         if (string.IsNullOrEmpty(args) || args is "list" or "ls") {
             ListProfiles(profileManager);

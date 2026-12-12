@@ -26,6 +26,35 @@ public sealed class StatusCommandTests {
     }
 
     [Fact]
+    public async Task ExecuteAsync_WithUnexpectedArgument_ShouldRejectBeforeRendering() {
+        var cmd = new StatusCommand();
+        var context = new ChatCommandContext {
+            Arguments = "extra",
+            CancellationToken = CancellationToken.None,
+            Services = new CommandServiceProvider(new CommandServices {
+                ChatService = Mock.Of<IChatService>(),
+                CodeService = Mock.Of<ICodeService>(),
+                PlanService = Mock.Of<IPlanService>(),
+                FileSystem = TestFileSystem.Current,
+            }),
+        };
+        var originalOut = Console.Out;
+        using var writer = new StringWriter();
+        try {
+            JoinCode.Cli.TerminalHelper.SetOut(writer);
+            var result = await cmd.ExecuteAsync(context).ConfigureAwait(true);
+            result.ShouldContinue.Should().BeTrue();
+        } finally {
+            JoinCode.Cli.TerminalHelper.SetOut(originalOut);
+        }
+
+        var output = writer.ToString();
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("/status（不接受参数）");
+        output.Should().NotContain("概览", "拒绝参数后不应再渲染整页状态");
+    }
+
+    [Fact]
     public async Task ExecuteAsync_Should_Return_Continue() {
         var cmd = new StatusCommand();
         var catalog = new ModelCatalog(Core.Configuration.Providers.ProviderDefinitionRegistry.Create(new JoinCode.Abstractions.Configuration.Llm.ModelConfigLoader()));

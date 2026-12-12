@@ -129,6 +129,18 @@ public abstract class ChatCommandBase : IChatCommand {
     }
 
     /// <summary>
+    /// 无参命令统一拒绝多余参数 — 静默忽略会让 <c>/status foo</c> 看起来像带过滤条件生效。
+    /// 返回 true 表示已经提示错误，调用方应立即结束命令。
+    /// </summary>
+    protected bool RejectUnexpectedArguments(ChatCommandContext context) {
+        var args = GetNormalizedArgs(context);
+        if (string.IsNullOrWhiteSpace(args)) return false;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}（不接受参数）{AnsiStyleEnumConstants.Reset}");
+        return true;
+    }
+
+    /// <summary>
     /// 剥离整串外层成对引号 — 用户按 shell 习惯给带空格路径/命令加引号时，引号不应进入实际取值
     /// （<c>/add-dir "C:\my dir"</c> 的引号只是手输分隔符）。
     /// </summary>
@@ -169,8 +181,7 @@ public abstract class ChatCommandBase : IChatCommand {
     /// 这里对「以 { 开头的动态参数对象」提取各字段值（ADR 0133 允许 JsonDocument 做动态字段提取），
     /// 其他形态仍走原来的空格拆分，避免影响既有位置参数命令。</para>
     /// </summary>
-    internal static string[] GetSplitArgs(ChatCommandContext context) {
-        var raw = context.Arguments.Trim();
+    internal static string[] GetSplitArgs(ChatCommandContext context) {        var raw = context.Arguments.Trim();
         if (raw.StartsWith('{') && raw.EndsWith('}')) {
             try {
                 using var doc = JsonDocument.Parse(raw);

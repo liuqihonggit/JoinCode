@@ -14,6 +14,8 @@ public sealed class VersionCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>表示命令执行结果的任务,始终返回 Continue 以继续会话</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (RejectUnexpectedArguments(context)) return Task.FromResult(ChatCommandResult.Continue());
+
         var assemblyVersion = typeof(VersionCommand).Assembly.GetName().Version;
         var appVersion = assemblyVersion?.ToString() ?? "1.0.0";
         var snapshot = JoinCode.Abstractions.Utils.EnvironmentSnapshot.CaptureQuick();

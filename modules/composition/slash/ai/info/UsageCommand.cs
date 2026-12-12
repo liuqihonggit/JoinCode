@@ -15,6 +15,8 @@ public sealed class UsageCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>表示命令执行完成的任务,结果为继续会话</returns>
     public override Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (RejectUnexpectedArguments(context)) return Task.FromResult(ChatCommandResult.Continue());
+
         var services = context.GetCommandServices();
         // 预收集 Rate Limits 数据
         var rateLimitsContent = BuildRateLimitsContent(services.RateLimitTracker, _clock);

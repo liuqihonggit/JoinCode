@@ -134,8 +134,10 @@ public sealed class PluginCommand : ChatCommandBase {
                 if (!autoLoadSet.Contains(pluginName)) {
                     autoLoad.Add(pluginName);
                     var updatedJson = RelaxedJsonSerializer.Serialize(autoLoad, CliJsonContext.Default);
-                    await configService.SetAsync("plugins.autoLoadExternalPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
-                    TerminalHelper.WriteLine($"已添加到自动加载列表: {pluginName}");
+                    var saved = await configService.SetAsync("plugins.autoLoadExternalPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
+                    TerminalHelper.WriteLine(saved
+                        ? $"已添加到自动加载列表: {pluginName}"
+                        : $"{TerminalColors.Error}插件已加载，但自动加载列表保存失败：重启后需要重新 /plugin install{AnsiStyleEnumConstants.Reset}");
                 }
             }
         } catch (Exception ex) {

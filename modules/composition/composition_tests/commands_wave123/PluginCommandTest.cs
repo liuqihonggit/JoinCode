@@ -119,6 +119,8 @@ public sealed class PluginCommandTest {
         var config = new Mock<IConfigurationService>();
         config.Setup(c => c.GetAsync("plugins.autoLoadExternalPlugins", It.IsAny<CancellationToken>()))
             .ReturnsAsync((string?)null);
+        config.Setup(c => c.SetAsync("plugins.autoLoadExternalPlugins", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         var (cmd, _, configMock, _, context) = Arrange(
             arguments: "install /plugins/tool-y.exe", configOverride: config, fileSystem: fs);
 
@@ -130,6 +132,25 @@ public sealed class PluginCommandTest {
             "plugins.autoLoadExternalPlugins",
             It.Is<string>(json => json.Contains("tool-y")),
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_InstallAutoLoadPersistFailure_DoesNotClaimAdded() {
+        var fs = TestFileSystem.Current;
+        await fs.WriteAllTextAsync("/plugins/tool-z.exe", "bin");
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.GetAsync("plugins.autoLoadExternalPlugins", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string?)null);
+        config.Setup(c => c.SetAsync("plugins.autoLoadExternalPlugins", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var (cmd, _, _, _, context) = Arrange(
+            arguments: "install /plugins/tool-z.exe", configOverride: config, fileSystem: fs);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("已安装并加载插件: tool-z");
+        output.Should().Contain("自动加载列表保存失败");
+        output.Should().NotContain("已添加到自动加载列表", "写盘失败不能报已加入自动加载");
     }
 
     [Fact]

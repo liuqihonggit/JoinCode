@@ -33,7 +33,7 @@ public sealed class ReleaseNotesCommandTest {
 
         result.ShouldContinue.Should().BeTrue("服务缺失应降级提示而非崩溃");
         output.Should().Contain("发布说明 (当前版本:");
-        output.Should().Contain("请访问 GitHub Releases 页面查看完整发布说明",
+        output.Should().Contain("请访问发布说明页面",
             "服务缺失应引导用户去 GitHub 查看而非空输出");
     }
 
@@ -47,7 +47,7 @@ public sealed class ReleaseNotesCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("查看版本 1.2.3 的发布说明", "指定版本但服务缺失时应回显版本");
-        output.Should().Contain("请访问 GitHub Releases 页面查看完整发布说明");
+        output.Should().Contain("请访问发布说明页面");
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class ReleaseNotesCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("暂无发布说明数据");
-        output.Should().Contain("请访问 GitHub Releases 页面查看完整发布说明");
+        output.Should().Contain("请访问发布说明页面");
         service.Verify(s => s.GetRecentReleasesAsync(5, It.IsAny<CancellationToken>()), Times.Once,
             "应请求最近 5 个版本");
     }
@@ -98,7 +98,7 @@ public sealed class ReleaseNotesCommandTest {
 
         result.ShouldContinue.Should().BeTrue("服务异常应收敛为错误提示而非向上抛出");
         output.Should().Contain("获取发布说明失败: network down");
-        output.Should().Contain("请访问 GitHub Releases 页面查看完整发布说明", "异常后仍应引导 GitHub 回退");
+        output.Should().Contain("请访问发布说明页面", "异常后仍应引导 GitHub 回退");
     }
 
     [Fact]

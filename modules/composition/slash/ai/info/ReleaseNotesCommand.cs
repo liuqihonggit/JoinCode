@@ -27,7 +27,7 @@ public sealed class ReleaseNotesCommand : ChatCommandBase {
             if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
                 TerminalHelper.WriteLine("发布说明服务未初始化");
             }
-            TerminalHelper.WriteLine("请访问 GitHub Releases 页面查看完整发布说明");
+            TerminalHelper.WriteLine($"请访问发布说明页面: {JccEndpointsResolver.ReleasesPageUrl}");
             return ChatCommandResult.Continue();
         }
 
@@ -36,7 +36,7 @@ public sealed class ReleaseNotesCommand : ChatCommandBase {
 
             if (releases.Count == 0) {
                 TerminalHelper.WriteLine("暂无发布说明数据");
-                TerminalHelper.WriteLine("请访问 GitHub Releases 页面查看完整发布说明");
+                TerminalHelper.WriteLine($"请访问发布说明页面: {JccEndpointsResolver.ReleasesPageUrl}");
                 return ChatCommandResult.Continue();
             }
 
@@ -50,7 +50,7 @@ public sealed class ReleaseNotesCommand : ChatCommandBase {
                 if (visible.Count == 0) {
                     TerminalHelper.WriteLine($"未找到版本 {version} 的发布说明（仅能查询最近 {releases.Count} 个版本）");
                     TerminalHelper.WriteLine($"可用版本: {string.Join(", ", releases.Select(r => r.Version))}");
-                    TerminalHelper.WriteLine("请访问 GitHub Releases 页面查看完整发布说明");
+                    TerminalHelper.WriteLine($"请访问发布说明页面: {JccEndpointsResolver.ReleasesPageUrl}");
                     return ChatCommandResult.Continue();
                 }
             }
@@ -68,7 +68,7 @@ public sealed class ReleaseNotesCommand : ChatCommandBase {
             }
         } catch (Exception ex) {
             ChatCommandBase.HandleError("获取发布说明", ex);
-            TerminalHelper.WriteLine("请访问 GitHub Releases 页面查看完整发布说明");
+            TerminalHelper.WriteLine($"请访问发布说明页面: {JccEndpointsResolver.ReleasesPageUrl}");
         }
 
         return ChatCommandResult.Continue();

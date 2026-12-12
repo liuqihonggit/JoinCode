@@ -43,6 +43,11 @@ public static class JccEndpointsResolver {
         ?? JccEndpoints.DefaultRepoName;
 
     /// <summary>
+    /// GitHub Releases 页面地址（由仓库 owner/name 拼出）— 供「请手动访问」类提示直接给出可点链接
+    /// </summary>
+    public static string ReleasesPageUrl => $"https://github.com/{RepoOwner}/{RepoName}/releases";
+
+    /// <summary>
     /// MCP 官方注册表地址（JCC_MCP_REGISTRY_URL 覆盖）
     /// </summary>
     public static string McpOfficialRegistry =>

@@ -32,6 +32,17 @@ public sealed class DiffCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
+            // 非 Git 目录里 `git status --porcelain` 失败后会被当成「没有变更」，
+            // /diff 报「工作区干净」是假象；先明确仓库边界，再决定要不要读差异。
+            var repoProbe = await gitRunner.ExecuteAsync(
+                "rev-parse --is-inside-work-tree",
+                context.GetCommandServices().FileSystem.GetCurrentDirectory(),
+                context.CancellationToken).ConfigureAwait(false);
+            if (!repoProbe.Success || !string.Equals(repoProbe.Output.Trim(), "true", StringComparison.OrdinalIgnoreCase)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}当前目录不是 Git 仓库或工作区，无法查看差异。请先运行 git init，或切换到仓库目录后重试。{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+
             switch (subCommand) {
                 case DiffModeEnumConstants.Files:
                 Diag.WriteLifecycle("[DIAG-DIFF] ShowChangedFilesAsync start");

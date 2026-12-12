@@ -1,0 +1,148 @@
+namespace Composition.Tests.Commands;
+
+/// <summary>
+/// /tasks 命令单元测试 — 覆盖 create/update 的选项解析与校验边界。
+/// <para>重点守住三类曾出现的问题：非法枚举被回执成成功、选项缺值被拼进标题、无有效变更却报更新成功。</para>
+/// </summary>
+[Collection("command-output")]
+public sealed class TasksCommandTest {
+    private static (TasksCommand Command, ChatCommandContext Context, Mock<ITaskService> TaskService) Arrange(string arguments) {
+        var taskService = new Mock<ITaskService>();
+        var services = new CommandServices {
+            ChatService = Mock.Of<IChatService>(),
+            CodeService = Mock.Of<ICodeService>(),
+            PlanService = Mock.Of<IPlanService>(),
+            FileSystem = TestFileSystem.Current,
+            ServiceProvider = new ServiceCollection().BuildServiceProvider(),
+            TaskService = taskService.Object,
+        };
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments);
+        return (new TasksCommand(), context, taskService);
+    }
+
+    [Fact]
+    public async Task Create_InvalidPriority_RejectsWithoutCallingService() {
+        var (cmd, context, taskService) = Arrange("create 体验测试 --priority bogus");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无效优先级: bogus");
+        output.Should().Contain("critical", "候选值必须含实际支持的 critical");
+        taskService.Verify(s => s.CreateTaskAsync(
+            It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTime?>(),
+            It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法优先级不能创建任务");
+    }
+
+    [Fact]
+    public async Task Create_MissingOptionValue_RejectsInsteadOfFoldingIntoTitle() {
+        var (cmd, context, taskService) = Arrange("create 缺值测试 --priority");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("选项 --priority 缺少取值");
+        output.Should().NotContain("创建任务成功");
+        taskService.Verify(s => s.CreateTaskAsync(
+            It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTime?>(),
+            It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Create_UnknownOption_RejectsInsteadOfFoldingIntoTitle() {
+        var (cmd, context, taskService) = Arrange("create 测试任务 --bogus x");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知选项: --bogus");
+        taskService.Verify(s => s.CreateTaskAsync(
+            It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTime?>(),
+            It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Create_WithAssignee_EchoesOwnerAndCanonicalPriority() {
+        var (cmd, context, taskService) = Arrange("create 正常任务 --priority HIGH --assignee 小王");
+        taskService.Setup(s => s.CreateTaskAsync(
+                "正常任务", null, "小王", null, TodoPriorityEnumConstants.High, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OperationResult<TaskItem?>.Ok(new TaskItem {
+                Id = "task-1",
+                Title = "正常任务",
+                Assignee = "小王",
+                Priority = TodoPriority.High,
+            }));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("创建任务成功");
+        output.Should().Contain("负责人: 小王", "成功回执要能让用户确认负责人已记下");
+        output.Should().Contain("优先级: high", "大小写归一后再展示");
+    }
+
+    [Fact]
+    public async Task Update_InvalidStatus_RejectsWithoutCallingService() {
+        var (cmd, context, taskService) = Arrange("update task-1 --status bogus");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无效状态: bogus");
+        output.Should().Contain("in_progress", "候选状态必须完整列出");
+        taskService.Verify(s => s.UpdateTaskAsync(It.IsAny<UpdateTaskRequest>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法状态不能写入任务");
+    }
+
+    [Fact]
+    public async Task Update_MissingOptionValue_RejectsInsteadOfReportingSuccess() {
+        var (cmd, context, taskService) = Arrange("update task-1 --priority");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("选项 --priority 缺少取值");
+        output.Should().NotContain("更新任务 task-1 成功");
+        taskService.Verify(s => s.UpdateTaskAsync(It.IsAny<UpdateTaskRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Update_UnknownOption_RejectsInsteadOfReportingSuccess() {
+        var (cmd, context, taskService) = Arrange("update task-1 --bogus x");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: --bogus");
+        taskService.Verify(s => s.UpdateTaskAsync(It.IsAny<UpdateTaskRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Kill_WithExtraArgs_RejectsBeforeStoppingAnything() {
+        var (cmd, context, taskService) = Arrange("kill task-1 extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("多余参数: extra");
+        output.Should().Contain("用法: /tasks kill <id>");
+        taskService.Verify(s => s.StopTaskAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Todo_WithExtraArgs_RejectsWithUsage() {
+        var (cmd, context, _) = Arrange("todo extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("多余参数: extra");
+        output.Should().Contain("用法: /tasks todo");
+    }
+
+    [Fact]
+    public async Task Update_MultipleFields_EchoesActualChanges() {
+        var (cmd, context, taskService) = Arrange("update task-1 --title 新标题 --status in_progress --priority critical");
+        taskService.Setup(s => s.UpdateTaskAsync(It.IsAny<UpdateTaskRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OperationResult<TaskItem?>.Ok(new TaskItem { Id = "task-1", Title = "新标题" }));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("更新任务 task-1 成功");
+        output.Should().Contain("标题: 新标题");
+        output.Should().Contain("状态: in_progress");
+        output.Should().Contain("优先级: critical");
+    }
+}

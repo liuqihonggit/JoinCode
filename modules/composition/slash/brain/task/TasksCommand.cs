@@ -98,6 +98,7 @@ public sealed class TasksCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /tasks kill <id>{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (RejectExtraArgs(args, 2, "/tasks kill <id>")) return;
 
         var taskId = args[1];
 
@@ -169,6 +170,7 @@ public sealed class TasksCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /tasks detail <id>{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (RejectExtraArgs(args, 2, "/tasks detail <id>")) return;
 
         var taskId = args[1];
 
@@ -232,6 +234,20 @@ public sealed class TasksCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  负责人: {task.Assignee}");
     }
 
+    private static readonly string[] PriorityValues = [
+        TodoPriorityEnumConstants.Low,
+        TodoPriorityEnumConstants.Medium,
+        TodoPriorityEnumConstants.High,
+        TodoPriorityEnumConstants.Critical,
+    ];
+
+    private static readonly string[] StatusValues = [
+        TodoStatusEnumConstants.Pending,
+        TodoStatusEnumConstants.InProgress,
+        TodoStatusEnumConstants.Completed,
+        TodoStatusEnumConstants.Cancelled,
+    ];
+
     private static async Task CreateTaskAsync(ChatCommandContext context, string[] args) {
         var taskService = context.GetCommandServices().TaskService;
         if (taskService is null) {
@@ -240,28 +256,49 @@ public sealed class TasksCommand : ChatCommandBase {
         }
 
         if (args.Length < 2) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /tasks create <标题> [--priority <high|medium|low>] [--assignee <负责人>]{AnsiStyleEnumConstants.Reset}");
+            PrintCreateUsage();
             return;
         }
 
-        var title = string.Join(" ", args[1..]);
-        var priority = "medium";
+        var titleParts = new List<string>();
+        var priority = TodoPriorityEnumConstants.Medium;
         string? assignee = null;
 
+        // 选项只认 --priority/--assignee；缺值和未知选项必须立即失败，
+        // 不能像旧实现那样把 "--priority" 原样拼进标题、再回执一条假成功。
         for (var i = 1; i < args.Length; i++) {
-            if (args[i] == "--priority" && i + 1 < args.Length) {
-                priority = args[i + 1];
-                i++;
-            } else if (args[i] == "--assignee" && i + 1 < args.Length) {
-                assignee = args[i + 1];
-                i++;
+            var token = args[i];
+            if (token is "--priority") {
+                if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --priority 缺少取值（可选: {string.Join(", ", PriorityValues)}）{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
+                if (!TryNormalizePriority(args[++i], out priority)) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}无效优先级: {args[i]}（可选: {string.Join(", ", PriorityValues)}）{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
+            } else if (token is "--assignee") {
+                if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --assignee 缺少取值{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
+                assignee = args[++i];
+            } else if (token.StartsWith("--", StringComparison.Ordinal)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {token}{AnsiStyleEnumConstants.Reset}");
+                PrintCreateUsage();
+                return;
+            } else {
+                titleParts.Add(token);
             }
         }
 
-        title = title.Replace($"--priority {priority}", "").Replace($"--assignee {assignee}", "").Trim();
-
+        var title = string.Join(" ", titleParts).Trim();
         if (string.IsNullOrWhiteSpace(title)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}标题不能为空{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        if (assignee is not null && string.IsNullOrWhiteSpace(assignee)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --assignee 缺少取值{AnsiStyleEnumConstants.Reset}");
             return;
         }
 
@@ -279,9 +316,49 @@ public sealed class TasksCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  ID: {result.Data?.Id}");
             TerminalHelper.WriteLine($"  标题: {result.Data?.Title}");
             TerminalHelper.WriteLine($"  优先级: {priority}");
+            if (assignee is not null) {
+                TerminalHelper.WriteLine($"  负责人: {assignee}");
+            }
         } else {
             TerminalHelper.WriteLine($"{TerminalColors.Error}创建任务失败: {result.ErrorMessage}{AnsiStyleEnumConstants.Reset}");
         }
+    }
+
+    /// <summary>多余位置参数统一拒绝 — 静默忽略会让用户以为额外参数生效了。</summary>
+    private static bool RejectExtraArgs(string[] args, int allowed, string usage) {
+        if (args.Length <= allowed) return false;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}多余参数: {string.Join(" ", args[allowed..])}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"用法: {usage}");
+        return true;
+    }
+
+    private static void PrintCreateUsage() {
+        TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /tasks create <标题> [--priority <{string.Join("|", PriorityValues)}>] [--assignee <负责人>]{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static bool TryNormalizePriority(string? raw, out string normalized) {
+        foreach (var value in PriorityValues) {
+            if (string.Equals(value, raw?.Trim(), StringComparison.OrdinalIgnoreCase)) {
+                normalized = value;
+                return true;
+            }
+        }
+
+        normalized = string.Empty;
+        return false;
+    }
+
+    private static bool TryNormalizeStatus(string? raw, out string normalized) {
+        foreach (var value in StatusValues) {
+            if (string.Equals(value, raw?.Trim(), StringComparison.OrdinalIgnoreCase)) {
+                normalized = value;
+                return true;
+            }
+        }
+
+        normalized = string.Empty;
+        return false;
     }
 
     private static async Task UpdateTaskAsync(ChatCommandContext context, string[] args) {
@@ -292,7 +369,7 @@ public sealed class TasksCommand : ChatCommandBase {
         }
 
         if (args.Length < 3) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /tasks update <id> [--title <新标题>] [--status <新状态>] [--priority <新优先级>]{AnsiStyleEnumConstants.Reset}");
+            PrintUpdateUsage();
             return;
         }
 
@@ -300,18 +377,57 @@ public sealed class TasksCommand : ChatCommandBase {
         string? newTitle = null;
         string? newStatus = null;
         string? newPriority = null;
+        var hasChange = false;
 
         for (var i = 2; i < args.Length; i++) {
-            if (args[i] == "--title" && i + 1 < args.Length) {
-                newTitle = args[i + 1];
-                i++;
-            } else if (args[i] == "--status" && i + 1 < args.Length) {
-                newStatus = args[i + 1];
-                i++;
-            } else if (args[i] == "--priority" && i + 1 < args.Length) {
-                newPriority = args[i + 1];
-                i++;
+            var token = args[i];
+            switch (token) {
+                case "--title":
+                    if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --title 缺少取值{AnsiStyleEnumConstants.Reset}");
+                        return;
+                    }
+                    newTitle = args[++i].Trim();
+                    if (newTitle.Length == 0) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --title 缺少取值{AnsiStyleEnumConstants.Reset}");
+                        return;
+                    }
+                    hasChange = true;
+                    break;
+                case "--status":
+                    if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --status 缺少取值（可选: {string.Join(", ", StatusValues)}）{AnsiStyleEnumConstants.Reset}");
+                        return;
+                    }
+                    if (!TryNormalizeStatus(args[++i], out newStatus)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}无效状态: {args[i]}（可选: {string.Join(", ", StatusValues)}）{AnsiStyleEnumConstants.Reset}");
+                        return;
+                    }
+                    hasChange = true;
+                    break;
+                case "--priority":
+                    if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --priority 缺少取值（可选: {string.Join(", ", PriorityValues)}）{AnsiStyleEnumConstants.Reset}");
+                        return;
+                    }
+                    if (!TryNormalizePriority(args[++i], out newPriority)) {
+                        TerminalHelper.WriteLine($"{TerminalColors.Error}无效优先级: {args[i]}（可选: {string.Join(", ", PriorityValues)}）{AnsiStyleEnumConstants.Reset}");
+                        return;
+                    }
+                    hasChange = true;
+                    break;
+                default:
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {token}{AnsiStyleEnumConstants.Reset}");
+                    PrintUpdateUsage();
+                    return;
             }
+        }
+
+        // 全部字段为空时服务端仍返回成功，用户会以为改过；没有有效变更就不发请求。
+        if (!hasChange) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}没有要更新的字段{AnsiStyleEnumConstants.Reset}");
+            PrintUpdateUsage();
+            return;
         }
 
         var result = await taskService.UpdateTaskAsync(
@@ -325,9 +441,16 @@ public sealed class TasksCommand : ChatCommandBase {
 
         if (result.Success) {
             TerminalHelper.WriteLine($"{TerminalColors.Success}更新任务 {taskId} 成功{AnsiStyleEnumConstants.Reset}");
+            if (newTitle is not null) TerminalHelper.WriteLine($"  标题: {newTitle}");
+            if (newStatus is not null) TerminalHelper.WriteLine($"  状态: {newStatus}");
+            if (newPriority is not null) TerminalHelper.WriteLine($"  优先级: {newPriority}");
         } else {
             TerminalHelper.WriteLine($"{TerminalColors.Error}更新任务失败: {result.ErrorMessage}{AnsiStyleEnumConstants.Reset}");
         }
+    }
+
+    private static void PrintUpdateUsage() {
+        TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /tasks update <id> [--title <新标题>] [--status <{string.Join("|", StatusValues)}>] [--priority <{string.Join("|", PriorityValues)}>]{AnsiStyleEnumConstants.Reset}");
     }
 
     private static async Task CompleteTaskAsync(ChatCommandContext context, string[] args) {
@@ -341,6 +464,7 @@ public sealed class TasksCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /tasks complete <id>{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (RejectExtraArgs(args, 2, "/tasks complete <id>")) return;
 
         var taskId = args[1];
 
@@ -359,6 +483,8 @@ public sealed class TasksCommand : ChatCommandBase {
     }
 
     private static async Task ListTodosAsync(ChatCommandContext context, string[] args) {
+        if (RejectExtraArgs(args, 1, "/tasks todo")) return;
+
         var todoService = context.GetCommandServices().TodoService;
         if (todoService is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}待办服务不可用{AnsiStyleEnumConstants.Reset}");

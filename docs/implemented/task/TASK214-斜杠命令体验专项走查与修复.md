@@ -43,6 +43,7 @@
 | 16 | 未登录态拼错命令应提示"未知命令 + 拼写建议" | 输入 `/hlep`（或 `//help mcp`）被登录门拦成 `命令未执行：未登录，请先处理下方状态栏提示` —— 用户会去查凭据，真正原因是拼写；且同一输入在已登录态会给正确建议（同一意图两套反馈） | P1 错误提示/一致性 | 已修：登录门只管纯文本与"已知但需登录"的命令，未知命令名透传引擎（见 §4） |
 | 17 | `/model` 在无可用模型时应给引导，不能崩 | 已登录态（供应商无模型清单）输入 `/model` + Enter：界面**毫无反应**、随后进程退出（`.xxx/.../runtime/jcc_error.log`：`System.ArgumentException: 模型清单不能为空（宿主保证 — IModelCatalog.GetModelsForProvider + EnsureCurrentModelInList）` at `ModelPickerCoordinator.Begin`） | P0 崩溃 | 已修：空清单走引导反馈（见 §4） |
 | 18 | 选择器标题/快捷键不该中英混排 | `/vendor` 帧：`Select 供应商` / `Switch between 供应商s. Applies to this session and future sessions.`（英文模板拼中文名词，复数 s 破词）/ `Enter confirm · Esc exit` / 溢出 `and 3 more…` | P2 表述一致性 | 已修：标题/副标题/快捷键/溢出中文（见 §4） |
+| 19 | Usage 里声明的 `status` 不该被判未知参数 | 已登录态真机：`/assistant status` → `● 未知参数: status / 用法: /assistant [on|off|status]` 再打状态；`/voice status` 同（`未知参数: status` + `用法: /voice [on|off|status]`）—— 声明可用的值自己报错 | P2 参数校验一致性 | 已修：`ToggleAction.Status` 视为已知值（见 §4） |
 
 ### 排除项（先当缺陷，核实后不成立）
 | 现象 | 核实结论 |
@@ -71,6 +72,7 @@
 | 登录门只拦「纯文本 + 已知且需登录的命令」（`SlashSuggester.IsKnownCommandOrAlias` 大小写不敏感名/别名判定；未知命令名透传引擎） | 未登录态 TUI 提交（`SubmitController.SubmitCore` 登录门） | ✅ | 未登录态（`JCC_ENDPOINT=http://127.0.0.1:1` + 隔离 appdata）TUI 真机帧：`/nosuch` → `● 未知命令: /nosuch（输入 /help 查看可用命令）`；`/hlep` → `● 未知命令: /hlep（是否想输入 /help？输入 /help 查看可用命令）`；`//help mcp` → `● 命令: /mcp / 分类: 工具 / 描述: 管理 MCP 服务器 / 用法: /mcp [list|status|…]`（双斜杠归一后按 `/help mcp` 详情处理）；`/tools` 照常出全量工具清单 + 尾部过滤提示；`/model` 仍被拦 `⎿ 命令未执行：未登录，请先处理下方状态栏提示`；`LoginGateTests` 25 passed（新增 `NotLoggedIn_UnknownCommand_ForwardedForSpellingHint` 2 例数据、`/config` 归入仍被拦项）；`NativeTui.Tests` 3459 passed |
 | `CommandPickerEngine` 空清单分支（`emptyHint` 可选注入 → `PostInfo` 引导，不触发 `ModelPickerCoordinator.Begin` 宿主契约断言） | `/model`、`/vendor`（TUI 选择器装饰引擎；`Program.cs` 注入 `/model` 专用引导文案） | ✅ | 已登录态隔离 appdata 真机：`/model` + Enter → `● 没有可切换的模型 — 当前供应商没有可用模型清单 — 用 /vendor 切换供应商，或用 /model <模型ID> 直接指定`，随后 Esc 与下一条 `/vendor` 均正常（修复前进程直接退出，`jcc_error.log` 记 `ArgumentException: 模型清单不能为空`）；`ModelPickerTests` 52 passed（新增 `Engine_EmptyItems_PostsGuidanceInsteadOfCrashing`） |
 | 选择器文案汉化（`选择{名词}` / `切换本次会话使用的{名词}（后续会话沿用）` / `Enter 确认 · Esc 退出` / 溢出 `还有 N 条…`） | `/model`、`/vendor` 选择器；子代理组溢出沿用同一渲染器 | ✅ | 真机帧：`选择供应商` / `切换本次会话使用的供应商（后续会话沿用）` / `Enter 确认 · Esc 退出`（修复前 `Select 供应商`、`Switch between 供应商s.`、`Enter confirm · Esc exit`）；`NativeTui.Tests` 3460 passed（断言同步为中文形态） |
+| `AssistantCommand`/`VoiceCommand` 的 `OnDefaultAsync` 认 `ToggleAction.Status` 为已知值（仍对 `bogus` 报未知参数） | `/assistant status`、`/voice status`（`ToggleCommandBase` 派生命令） | ✅ | 已登录态真机：`/assistant status` → `● 长期助手模式：/ 状态：已停用 / 环境变量：…`（无「未知参数」行）；`/voice status` → `● 语音服务状态: Idle / 录制中: 否`；`/assistant bogus` 仍 `● 未知参数: bogus / 用法: /assistant [on|off|status]` 后附状态 |
 
 ## 5. 未验证路径
 

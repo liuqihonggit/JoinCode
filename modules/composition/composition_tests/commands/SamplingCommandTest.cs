@@ -135,6 +135,31 @@ public sealed class SamplingCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ExtraThirdToken_ShowsErrorWithoutWriting() {
+        var (cmd, provider, context) = Arrange(arguments: "0.5 100 extra", temperature: 0.4f, maxTokens: 256);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /sampling");
+        provider.Object.Temperature.Should().Be(0.4f, "多余参数时不能部分写入温度");
+        provider.Object.MaxTokens.Should().Be(256);
+    }
+
+    [Fact]
+    public async Task Execute_UnsetWithExtraToken_DoesNotReset() {
+        var (cmd, provider, context) = Arrange(arguments: "unset 100", temperature: 0.7f, maxTokens: 512);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("unset 不接受额外参数");
+        provider.Object.Temperature.Should().Be(0.7f, "非法 unset 不应清空温度");
+        provider.Object.MaxTokens.Should().Be(512);
+    }
+
+    [Fact]
     public async Task Execute_BoundaryTemperatures_AreValid() {
         var (cmd, provider, context) = Arrange(arguments: "0 100");
         var (cmd2, provider2, context2) = Arrange(arguments: "2 100");

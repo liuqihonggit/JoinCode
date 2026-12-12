@@ -143,6 +143,18 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_SetInvalidPrivacySwitch_RejectsWithoutPersisting() {
+        var (cmd, config, context) = Arrange(arguments: "set privacy.telemetry maybe");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无效取值: privacy.telemetry = maybe");
+        output.Should().Contain("on/off", "隐私开关只接受 on/off，非法值不得静默写入");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法隐私开关不得写盘");
+    }
+
+    [Fact]
     public async Task Execute_SetInvalidBooleanValue_RejectsWithoutPersisting() {
         var (cmd, config, context) = Arrange(arguments: "set autoCompactEnabled maybe");
 

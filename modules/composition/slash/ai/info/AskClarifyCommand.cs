@@ -1,16 +1,16 @@
 namespace JoinCode.ChatCommands;
 
 /// <summary>
-/// /?? 命令 (别名 /ask) — 需求澄清模式
+/// /ask 命令 (别名 /??) — 需求澄清模式
 /// 进入子循环，AI 以产品经理思维用 AskUserQuestion 工具多轮提问，直到需求明确
 /// 提示词硬编码在本命令内，不进入 PromptSection 体系
 /// </summary>
 [ChatCommand(
     Name = ChatCommandNameEnumConstants.AskClarify,
     Description = "需求澄清模式 — AI 多轮提问帮你明确需求",
-    Usage = "/?? [需求描述]  或  /ask [需求描述]",
+    Usage = "/ask [需求描述]",
     Category = ChatCommandCategory.Info,
-    Aliases = ["ask"],
+    Aliases = ["??"],
     ArgumentHint = "[需求描述]")]
 [ChatCommandArg("description", Type = "string", Description = "需求描述文本,作为澄清循环的初始输入")]
 public sealed class AskClarifyCommand : ChatCommandBase {
@@ -71,8 +71,8 @@ public sealed class AskClarifyCommand : ChatCommandBase {
         var requirement = context.Arguments.Trim();
         if (string.IsNullOrEmpty(requirement)) {
             TerminalHelper.WriteLine("当前终端无法进行多轮交互输入，请带上需求描述使用，例如：");
-            TerminalHelper.WriteLine("  /?? 我想做一个登录页面");
-            TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}（交互式 CLI 中可直接输入 /?? 进入多轮澄清）{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("  /ask 我想做一个登录页面");
+            TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Dim}（交互式 CLI/TUI 中可直接输入 /ask 进入多轮澄清；/?? 为兼容别名）{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

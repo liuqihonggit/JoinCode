@@ -21,9 +21,14 @@ public sealed class DiffCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            var subCommand = !string.IsNullOrWhiteSpace(context.Arguments)
-                ? ChatCommandBase.GetSplitArgs(context).FirstOrDefault()?.ToLowerInvariant() ?? "default"
-                : "default";
+            var splitArgs = string.IsNullOrWhiteSpace(context.Arguments)
+                ? Array.Empty<string>()
+                : ChatCommandBase.GetSplitArgs(context);
+            var subCommand = splitArgs.Length > 0 ? splitArgs[0].ToLowerInvariant() : "default";
+            if (splitArgs.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', splitArgs[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
             Diag.WriteLifecycle($"[DIAG-DIFF] subCommand={subCommand}");
 
             // 拼错的范围不能静默落到交互式全量差异：用户以为只看 cached，实际看到全部工作区

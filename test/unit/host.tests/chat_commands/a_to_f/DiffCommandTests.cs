@@ -122,6 +122,24 @@ public sealed class DiffCommandTests {
     }
 
     [Fact]
+    public async Task Execute_WithExtraArguments_StopsBeforeReadingDiff() {
+        var gitRunner = new Mock<IGitCommandRunner>();
+        var context = new ChatCommandContext {
+            Arguments = "files extra",
+            CancellationToken = CancellationToken.None,
+            Services = new CommandServiceProvider(CreateCommandServices(gitRunner.Object)),
+        };
+
+        var result = await new DiffCommand().ExecuteAsync(context).ConfigureAwait(true);
+
+        result.ShouldContinue.Should().BeTrue();
+        gitRunner.Verify(
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "/diff files extra 必须先拒绝多余参数，不能按 files 静默执行");
+    }
+
+    [Fact]
     public async Task Execute_OutsideGitRepository_StopsBeforeReadingDiff() {
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner.Setup(r => r.ExecuteAsync("rev-parse --is-inside-work-tree", It.IsAny<string?>(), It.IsAny<CancellationToken>()))

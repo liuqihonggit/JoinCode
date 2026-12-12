@@ -108,8 +108,16 @@ internal sealed class SubmitController(ReplShell host) {
         // 由宿主命令自己处理（宿主侧无 auth 门槛）。精确名 + 空白边界，防 /loginfoo 误放行。
         var loginRequested = ReplShell.IsLoginCommand(text);
         var availableWithoutLogin = host._inputState.Suggester?.IsAvailableWithoutLogin(commandName) == true;
+        // TASK214 — 拼错的命令名不归登录门管：未登录态把 /hlep 拦成「命令未执行：未登录」，用户会去查凭据，
+        // 而真正原因是拼写（真机 /help mcp 双斜杠也被这条吞掉）。放行给引擎，由它回
+        // 「未知命令: /hlep（是否想输入 /help？）」—— 与已登录态同口径，且未知命令不落 LLM。
+        // 仍被拦的只有两类：纯聊天文本（无命令名）、已知但需要登录的命令（如 /model）。
+        // 命令目录缺席（Suggester 为 null）时保持旧行为拦截，不猜。
+        var unknownCommand = commandName.Length > 0
+            && host._inputState.Suggester is not null
+            && !host._inputState.Suggester.IsKnownCommandOrAlias(commandName);
 
-        if (!host.LoginGateOpen && !loginRequested && !availableWithoutLogin)
+        if (!host.LoginGateOpen && !loginRequested && !availableWithoutLogin && !unknownCommand)
         {
             host.AddMessage(new UserMessageItem(text));
             host.AddAttachmentItems(attachments);

@@ -40,6 +40,7 @@
 | 13 | 破坏性命令应先确认 | `/reset-config`（清空 auth.yml + 删 onboarding 标记 + 重写 settings.yml）在 TUI/管道里无确认直接执行 | P1 安全/一致性 | 已修：交互确认 + 非交互需 `--yes`（见 §4）；门禁仍保留 |
 | 15 | 建议列表里不该出现 `/??` 这种命令名 | `/` 建议列表与 `/help` 里命令名是 `??`（`/help` 用法行写 `/?? [需求描述] 或 /ask [需求描述]`），像 bug 而非功能 | P2 可发现性 | 已修：规范名改 `ask`，`??` 降为别名（见 §4） |
 | 14 | 用户主动 Esc 打断后不该报英文异常 | `/worktree` 被 Esc 打断后输出 `命令执行失败: A task was canceled.` | P3 错误提示 | 已修：取消态不报错、异常保留半截输出（见 §4） |
+| 16 | 未登录态拼错命令应提示"未知命令 + 拼写建议" | 输入 `/hlep`（或 `//help mcp`）被登录门拦成 `命令未执行：未登录，请先处理下方状态栏提示` —— 用户会去查凭据，真正原因是拼写；且同一输入在已登录态会给正确建议（同一意图两套反馈） | P1 错误提示/一致性 | 已修：登录门只管纯文本与"已知但需登录"的命令，未知命令名透传引擎（见 §4） |
 
 ### 排除项（先当缺陷，核实后不成立）
 | 现象 | 核实结论 |
@@ -65,8 +66,26 @@
 | `ResetConfigCommand` 确认闸门（`context.Confirm` 交互确认；无通道默认拒绝；`--yes` 显式确认） | `/reset-config`（TUI 确认框、交互 CLI y/N、管道/MCP） | ✅ | 管道 `echo "/reset-config" \| jcc` → `确认重置 全部配置（auth / settings / trust / onboarding）？此操作不可撤销。（非交互模式自动拒绝）` + `已取消 — 配置未改动。非交互场景需显式确认: /reset-config all --yes`；`/reset-config trust --yes` 才真正执行；`ResetConfigCommandTest` 13 passed（新增确认拒绝/无通道拒绝/确认接受 3 例） |
 | `ProactiveCommand` 空参/`status` 走纯查询分支 | `/proactive`、`/proactive status` | ✅ | 管道 `echo "/proactive" \| jcc` → 直接 `主动执行模式: 激活: 否 …`（修复前先输出 `未知参数:`） |
 | 需求澄清命令规范名 `ask`（原 `??`）+ `??` 保留别名（`ChatCommandName.AskClarify`、`slash.yaml` 策略键、命令内引导文案同步） | `/ask`、`/??`、`/help ask`、建议列表、MCP `ask` | ✅ | 全仓编译 239 项目通过；管道 `/help ask` → `/ask  需求澄清模式… / 用法: /ask [需求描述] / 别名: /??`；管道 `/??` 仍进澄清模式（别名生效）；TUI 输入 `/ask` 建议框首行 `/ask 需求澄清模式 — AI 多轮提问帮你明确需求`；`AskClarifyCommandTests`(24)+`AskClarifyCommandTest`(14) passed |
+| 登录门只拦「纯文本 + 已知且需登录的命令」（`SlashSuggester.IsKnownCommandOrAlias` 大小写不敏感名/别名判定；未知命令名透传引擎） | 未登录态 TUI 提交（`SubmitController.SubmitCore` 登录门） | ✅ | 未登录态（`JCC_ENDPOINT=http://127.0.0.1:1` + 隔离 appdata）TUI 真机帧：`/nosuch` → `● 未知命令: /nosuch（输入 /help 查看可用命令）`；`/hlep` → `● 未知命令: /hlep（是否想输入 /help？输入 /help 查看可用命令）`；`//help mcp` → `● 命令: /mcp / 分类: 工具 / 描述: 管理 MCP 服务器 / 用法: /mcp [list|status|…]`（双斜杠归一后按 `/help mcp` 详情处理）；`/tools` 照常出全量工具清单 + 尾部过滤提示；`/model` 仍被拦 `⎿ 命令未执行：未登录，请先处理下方状态栏提示`；`LoginGateTests` 25 passed（新增 `NotLoggedIn_UnknownCommand_ForwardedForSpellingHint` 2 例数据、`/config` 归入仍被拦项）；`NativeTui.Tests` 3459 passed |
 
 ## 5. 未验证路径
 
 - GUI（NativeGui.Host）斜杠命令补全/反馈未走查（本批只覆盖 TUI + 非交互管道）。
 - 权限确认对话框、`/room` 会议链、`/goal` 自主循环（会消耗模型额度）未逐项实操。
+
+## 6. 事故与自述（必须让用户知道）
+
+1. **真实信任目录被清空（我的操作失误）**：验证 `/reset-config --yes` 时在**未隔离** `JCC_APP_DATA_FOLDER` 的情况下跑了
+   `echo "/reset-config trust --yes" | jcc`，清空了真实的 `C:\Users\54076\.jcc\trusted_folders.json`。
+   当前文件内容为 `{"folders":[]}`（14 字节，等价于空列表），原内容无法还原；`/trust` 的信任条目需用户按需重加。
+   后续所有破坏性命令验证一律加隔离 appdata（`.xxx/ux-tui/appdata*`）。
+2. **并行会话改写历史**：走查期间另一会话对同一分支做了 rebase/合并，`HelpCommand.cs` 变成"主干 `ShowCommandHelp` + 本轮列表排版"的合并版，
+   残留 `return Task.FromResult(ShowCommandHelp(...))` 在 `async` 方法里触发 CS0029，已改为 `return ShowCommandHelp(...)` 并单独提交。
+3. **偶发 flaky**：`NativeTui.Tests` 中 `RawStdinPumpTests.Dispose_QueuedCommand_CompletesWaiter` 首轮整套跑失败、单跑与二轮整套均通过（时序敏感，与本批改动无关）。
+
+<!-- 🤖 Auto Decision:
+决策: 未登录门的拦截对象改为「纯文本 + 已知且需登录的命令」，未知命令名放行给引擎。
+原因: 登录门是凭据闸门，不是拼写校验器；用它拦未知命令把拼写错误伪装成"未登录"，与已登录态反馈不一致（真机 /hlep 两态结论相反）。
+替代方案: ①在 TUI 侧复制引擎的 Levenshtein 建议逻辑（否决：两处算法两套阈值，必然漂移）；②把未知命令统一改写为"未知命令"本地反馈（否决：丢别名与近邻建议、与引擎文案分裂）。
+验证: 未登录态 TUI 真机帧 /nosuch、/hlep、//help mcp 全部得到引擎的未知命令/详情反馈，/tools 照常执行，/model 仍被拦；LoginGateTests 25 passed；NativeTui.Tests 3459 passed。
+-->

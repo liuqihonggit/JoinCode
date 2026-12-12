@@ -68,6 +68,12 @@ public sealed class SlashSuggester
     /// 未知命令名不记账防污染 recently-used 分组）。</summary>
     public bool IsKnownCommand(string name) => _commands.Any(c => c.Name == name);
 
+    /// <summary>命令名或别名是否在注入清单中（大小写不敏感）— 未登录门判定用：拼错的命令名放行给引擎，
+    /// 由引擎回「未知命令 + 拼写建议」，不要用「命令未执行：未登录」掩盖真正的拼写错误。</summary>
+    public bool IsKnownCommandOrAlias(string name) => _commands.Any(command =>
+        command.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+        || command.Aliases.Any(alias => alias.Equals(name, StringComparison.OrdinalIgnoreCase)));
+
     /// <summary>命令名或别名是否声明为无需登录即可执行。</summary>
     public bool IsAvailableWithoutLogin(string name) => _commands.Any(command =>
         command.IsAvailableWithoutLogin

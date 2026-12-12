@@ -27,7 +27,8 @@ internal sealed partial class NonInteractiveExecuteStep : ServiceEntity, IMiddle
                 // TASK188 — Hub 模式下本地 ApiKey 恒为空（凭据由 Hub 持有），此前这里写「API Key: 未配置」
                 // 与紧随其后的成功回答自相矛盾（真机验收：聊得通却显示未配置）。
                 if (string.Equals(p.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase)) {
-                    Cli.TerminalHelper.WriteLine("  凭据与端点由本机 Hub 管理（~/.jcc/auth.yml，/login 即生效）");
+                    // TASK211 — 不点名 auth.yml：Hub 的凭据也可能来自供应商环境变量（真机 auth.yml 全空、只有 DEEPSEEK_API_KEY 有值）。
+                    Cli.TerminalHelper.WriteLine("  凭据与端点由本机 Hub 管理（客户端不可见，/login 即生效）");
                 } else {
                     Cli.TerminalHelper.WriteLine($"  端点: {p.Endpoint ?? "(默认)"} | API Key: {(string.IsNullOrEmpty(p.ApiKey) ? "未配置" : "已配置（未验证）")}");
                 }

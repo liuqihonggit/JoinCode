@@ -35,7 +35,9 @@ public readonly record struct CredentialStatus(CredentialSource Source, string D
     /// <param name="definition">供应商定义（仅用于兜底读环境变量；可空）。</param>
     public static CredentialStatus Resolve(ProviderConfig? providerConfig, IProviderDefinition? definition) {
         if (string.Equals(providerConfig?.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase)) {
-            return new CredentialStatus(CredentialSource.Hub, "由本机 Hub 管理（auth.yml）");
+            // TASK211 — 不写「auth.yml」：Hub 的凭据可能来自 auth.yml 也可能来自供应商环境变量
+            // （真机：auth.yml 五个供应商全空，只有 DEEPSEEK_API_KEY 有值），点名文件会把用户引到错的地方。
+            return new CredentialStatus(CredentialSource.Hub, "由本机 Hub 管理（客户端不可见）");
         }
 
         if (!string.IsNullOrWhiteSpace(providerConfig?.ApiKey)

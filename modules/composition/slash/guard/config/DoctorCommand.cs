@@ -227,7 +227,8 @@ public sealed class DoctorCommand : ChatCommandBase {
         // 凭据真相与 /status 同源（CredentialStatus）：Hub 托管时本地没有 Key —— 不能说「未设置」
         var credential = CredentialStatus.Resolve(providerConfig, ResolveProviderDefinition(context, provider));
         if (credential.Source == CredentialSource.Hub) {
-            sb.AppendLine($"  供应商: {provider}（凭据与端点由本机 Hub 管理: {AppDataConstants.Paths.AuthFilePath}）");
+            // TASK211 — 不点名 auth.yml：Hub 的凭据也可能来自供应商环境变量（真机 auth.yml 全空、只有 DEEPSEEK_API_KEY 有值）。
+            sb.AppendLine($"  供应商: {provider}（凭据与端点由本机 Hub 管理 — 客户端不可见，Hub 未启动时 jcc 会自动拉起）");
             return;
         }
 

@@ -1,0 +1,56 @@
+# TASK214 斜杠命令体验专项走查与修复
+
+- 状态：进行中（2026-12-12）
+- 走查面：斜杠命令**全链路**——定义/注册 → 解析 → 参数校验 → 提示与补全 → 错误反馈 → 执行结果展示；宿主含交互式 TUI（默认宿主）与 `jcc` 非交互管道。
+- 基线：`w3` 分支工作区干净（起点见本笔提交前的 `git log`）。
+- 规矩继承 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（ConPTY 帧 + 原始字节流）、无复现不修、一次一个根因、P0→P3 排序、不删文件（归档到 `.xxx`）、不自动 pull、只本地 commit 不 push/不建 PR。
+
+## 1. 走查工具
+
+| 工具 | 位置 | 作用 |
+|------|------|------|
+| TUI 逐帧驱动器 | `.xxx/ux-tui/tui_drive.py`（gitignore 区，未入库） | ConPTY（pywinpty）承载真实 `jcc.exe` + 脚本化发键（`send`/`key`）+ pyte 全量重放 → 每步一帧 txt + `stream.bin` 原始流；`settle:` 步骤量输出静默耗时 |
+| 命令批量探针 | `jcc --selftest-tui-commands` | 52 条只读/查询命令走 TUI 真实链路逐条实测（真实引擎 + 真实注册表） |
+| 元数据对账 | 生成物 `GeneratedSlashCommandCatalog.g.cs` + `/help` 实际渲染 | 97 条命令的 Name/Aliases/Usage/ArgumentHint/Arguments/IsHidden/IsAvailableWithoutLogin 逐条比对 |
+
+## 2. 环境真值
+
+- `jcc.exe` = `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`（2026-12-12 20:19 构建）。
+- Hub 常驻 `localhost:3457`（`openai/gpt-4o-mini`，凭据由 Hub 托管），`/status` 显示 `API密钥: 由本机 Hub 管理`。
+- 未登录态复现条件（沿用 TASK211 §2）：`JCC_ENDPOINT=http://127.0.0.1:1` + `JCC_ALLOW_DIRECT_FALLBACK=1` + 隔离 `JCC_APP_DATA_FOLDER`。该条件是"端点不可达 + 无本地凭据"，不等于全新安装。
+- 单条斜杠命令在 TUI 的端到端耗时：实测 `version/status/help/cost` 均 ≈360ms（`settle` 静默阈值 500ms 计入，总 860ms）。
+- 批量探针基线：`总数=52 OK=52 EMPTY=0 ERROR=0 TIMEOUT=0`（无回归起点）。
+
+## 3. 问题台账（按 ADR 0201 排序）
+
+| # | 真实输入 / 预期 | 修复前实际（真机证据） | 级别 | 处置 |
+|---|-----------------|------------------------|------|------|
+| 1 | `/help model` 应给出该命令的帮助（CLI 已有 `jcc -h /model`） | 参数**被静默忽略**，仍渲染 97 条全量分类列表；同一意图两个入口行为不同 | P1 一致性/可发现性 | 待修：`/help <命令>` 单命令详情 |
+| 2 | `/help` 列表里长 Usage 应可读 | `/goal`、`/falv`、`/privacy-settings` 的 Usage 超出 44 列上限后按终端宽度硬折行，描述被挤到续行末尾（`| /falv --budget … --reset 结构化推理引擎`），表格错位 | P1 结构统一 | 待修：超长 Usage 独占行 |
+| 3 | `jcc` 非交互管道里跑斜杠命令应只显示命令结果 | 每条命令都先打 `[AI助手] 开始处理` / `供应商: … | 模型: … | 流式: 是` / `凭据与端点由本机 Hub 管理`，命令本身不进 LLM 却伪装成一个模型回合 | P2 表述误导 | 待修：命令输入不打印回合头 |
+| 4 | 未登录用户应能先用本地命令（诊断/配置/查看） | 登录门只放行 `/help /status /doctor /version /session /resume`；`/clear`、`/tools`、`/config`、`/env`、`/vim`、`/brief`、`/statusline`、`/mcp list`、`/skills`、`/plugin`、`/permissions`、`/history`、`/files`、`/summary`、`/export`、`/tag`、`/workflows`、`/trust`、`/privacy-settings`、`/debuglog`、`/diag`、`/heapdump`、`/cost`、`/stats`、`/context`、`/usage`、`/peers`、`/diff`、`/worktree`、`/agents`、`/tasks` 全部回 `未登录 · 运行 /login 配置凭据后重试` | P1 可发现性（新用户连"有哪些能力"都看不到） | 待修：按"纯本地只读/本地状态"逐条放行并真机复验 |
+| 5 | TUI 里 `/theme bogus` 的错误应完整可读 | 宿主本地实现用 `ToolResultItem` 单行渲染 + `frame.Right` 硬裁，尾句 `（大小写敏感，如 /theme dark）` 只剩 `（大小写敏感，如 /t` | P1 错误提示（可操作建议丢失） | 待修：本地反馈折行 |
+| 6 | 输入 `/` 应能知道"还有多少命令、怎么翻" | 建议框固定 6 行、无溢出提示；`/` 空查询走"最近使用 top5 + 1"，用户无法判断是否还有更多命令 | P2 补全可发现性 | 待修：溢出提示行 |
+| 7 | `/tools` 应可用于找工具 | 一次性打印 385 个工具（65,116 字符），无过滤、无分页、无"如何缩小范围"提示 | P2 输出可用性 | 待修：`/tools <关键词>` 过滤 |
+| 8 | 输入 `/he` 应只命中相关命令 | `/tasks`（别名 `bashes`）、`/rewind` 等因**别名子序列**匹配混入结果 | P3 建议噪声 | 待修：短查询不参与别名字序列 |
+| 9 | 命令输出前缀应统一 | 宿主本地反馈用 `⎿`，引擎命令输出用 `●`，同一 `/theme` 在两种路径下形态不同 | P3 视觉一致 | 待修（随 #5 一并） |
+
+### 排除项（先当缺陷，核实后不成立）
+
+| 现象 | 核实结论 |
+|------|----------|
+| `/theme `（带空格）后建议框仍显示 `/theme` 而非参数值 | 驱动脚本首个 `dump` 早于空格帧到达（PTY 分帧）；单独 `key:Space` + 稳定等待后规范显示 `dark/light/auto/…` 且 `/theme d` 正确过滤。非缺陷 |
+| `/tools` 后 PageUp 看不到前面内容 | pyte 无 scrollback 的采集局限（同 TASK211 结论），真实终端在滚动缓冲区。非缺陷 |
+| `/theme light` 未登录态也能切换 | 宿主本地拦截（`SubmitController` 先于登录门判定），行为符合"本地命令不依赖凭据"。非缺陷（但见 #4） |
+| `/exit` 未登录可用 | `SubmitController` 在登录门前拦 `/exit /quit`（TASK106 死锁修复）。非缺陷 |
+
+## 4. 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机记录） |
+|----------|--------|--------|--------------------|
+| （待填） | | | |
+
+## 5. 未验证路径
+
+- GUI（NativeGui.Host）斜杠命令补全/反馈未走查（本批只覆盖 TUI + 非交互管道）。
+- 权限确认对话框、`/room` 会议链、`/goal` 自主循环（会消耗模型额度）未逐项实操。

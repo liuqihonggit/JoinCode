@@ -71,6 +71,20 @@ public sealed class StatsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_MultipleScopes_RejectedWithoutQuerying() {
+        var tracker = new Mock<IUsageTracker>();
+        var (cmd, context, _) = Arrange("--today --total", tracker: tracker);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: --total");
+        output.Should().Contain("一次只能指定一个范围");
+        tracker.Verify(t => t.GetTodayStatistics(), Times.Never);
+        tracker.Verify(t => t.GetTotalStatistics(), Times.Never);
+    }
+
+    [Fact]
     public async Task Execute_TodayFlag_StripsLeadingDashes() {
         var tracker = new Mock<IUsageTracker>();
         tracker.Setup(t => t.GetTodayStatistics()).Returns(CreateEmptyStats());

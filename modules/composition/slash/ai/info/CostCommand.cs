@@ -21,6 +21,11 @@ public sealed class CostCommand(IModelConfigLoader? modelConfigLoader = null) : 
         }
 
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: /cost [today|session|total]{AnsiStyleEnumConstants.Reset}");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
         var scope = args.Length > 0 ? args[0].ToLowerInvariant() : "session";
         if (scope is not (CostScopeEnumConstants.Today or CostScopeEnumConstants.Session or CostScopeEnumConstants.Total)) {
             TerminalHelper.WriteLine($"未知统计范围: {scope}。用法: /cost [today|session|total]");

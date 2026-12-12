@@ -82,24 +82,61 @@ public sealed class HelpCommandTest {
     }
 
     [Fact]
-    public async Task Execute_IgnoresArguments() {
+    public async Task Execute_WithCommandArgument_ShowsThatCommandDetail() {
         var registry = new ChatCommandRegistry();
         registry.Register(new ExitCommand());
+        registry.Register(new VersionCommand());
+        registry.SetCategory("exit", ChatCommandCategory.Session);
         var services = CommandTestHarness.CreateServices(commandRegistry: registry);
-        var context = CommandTestHarness.CreateContext(services, arguments: "anything");
+        var context = CommandTestHarness.CreateContext(services, arguments: "exit");
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(
             () => new HelpCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("/exit", "/help 不消费参数,仍渲染全部命令");
+        output.Should().Contain("/exit", "应命中 /exit 详情");
+        output.Should().Contain("用法:", "详情应给用法");
+        output.Should().Contain("分类: 会话", "详情应给分类");
+        output.Should().Contain("别名: /x", "详情应给别名（此前 /exit 的别名在 /help 里完全不可见）");
+        output.Should().NotContain("/version", "带参数时不再渲染全量列表");
+    }
+
+    [Fact]
+    public async Task Execute_WithAliasArgument_ResolvesToCanonicalCommand() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new HelpCommand());
+        var services = CommandTestHarness.CreateServices(commandRegistry: registry);
+        var context = CommandTestHarness.CreateContext(services, arguments: "/?");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("/help", "别名（含前导 /）应解析到规范命令名");
+    }
+
+    [Fact]
+    public async Task Execute_WithUnknownArgument_GivesSuggestionInsteadOfFullList() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new ExitCommand());
+        registry.Register(new VersionCommand());
+        var services = CommandTestHarness.CreateServices(commandRegistry: registry);
+        var context = CommandTestHarness.CreateContext(services, arguments: "exi");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未找到命令: /exi");
+        output.Should().Contain("/exit", "拼写近邻应给出最接近的命令");
+        output.Should().Contain("输入 /help 查看全部命令", "未知主题要给总入口");
     }
 
     [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new HelpCommand();
         cmd.Name.Should().Be("help");
-        cmd.Usage.Should().Be("/help");
+        cmd.Usage.Should().Be("/help [命令]", "带参数形态要写进用法，否则没人知道能查单条命令");
         cmd.Aliases.Should().Contain("?", "? 为 /help 的别名");
         cmd.ExposeToMcp.Should().BeTrue("help 应暴露给 MCP");
     }

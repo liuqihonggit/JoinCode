@@ -1,12 +1,13 @@
 namespace JoinCode.ChatCommands;
 
 /// <summary>
-/// /help 命令 - 显示所有可用命令帮助
+/// /help 命令 - 显示所有可用命令帮助；带参数时显示单条命令详情
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Help, Description = "显示可用命令帮助", Usage = "/help", Category = ChatCommandCategory.Info, Aliases = ["?"], ExposeToMcp = true, IsAvailableWithoutLogin = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Help, Description = "显示可用命令帮助（/help <命令> 查看单条）", Usage = "/help [命令]", Category = ChatCommandCategory.Info, ArgumentHint = "[命令]", Aliases = ["?"], ExposeToMcp = true, IsAvailableWithoutLogin = true)]
 public sealed class HelpCommand : ChatCommandBase {
     /// <summary>
-    /// 执行 /help 命令 — 按分类分组展示所有可用命令的用法和描述,通过 TabPanel 提供分类切换
+    /// 执行 /help 命令 — 带参数时展示该命令详情（用法/别名/参数提示/分类），
+    /// 无参数时按分类分组展示所有可用命令的用法和描述,通过 TabPanel 提供分类切换
     /// </summary>
     /// <param name="context">命令执行上下文</param>
     /// <returns>表示命令执行完成的任务,结果为继续会话</returns>
@@ -17,8 +18,17 @@ public sealed class HelpCommand : ChatCommandBase {
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
+        var registry = services.CommandRegistry;
+
+        // /help <命令> — 与 CLI 的 `jcc -h /<命令>` 同一意图，此前参数被静默忽略只能翻全量列表
+        var topic = GetNormalizedArgs(context);
+        if (topic.Length > 0) {
+            ShowCommandDetail(topic, registry.GetCommandInfos().ToList(), registry);
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
         // IsHidden 命令（/buddy /chrome /mobile 等）只登记不公开，帮助列表不展示
-        var commands = services.CommandRegistry.GetCommandInfos().Where(c => !c.IsHidden).ToList();
+        var commands = registry.GetCommandInfos().Where(c => !c.IsHidden).ToList();
 
         // 按分类分组 — 直接使用 ChatCommandInfo.Category（特性解耦，无需中央映射表）
         var categories = CategorizeCommands(commands);
@@ -41,6 +51,43 @@ public sealed class HelpCommand : ChatCommandBase {
 
         return panel.ShowAsync(context.CancellationToken)
             .ContinueWith(_ => ChatCommandResult.Continue(), TaskContinuationOptions.ExecuteSynchronously);
+    }
+
+    /// <summary>
+    /// 单命令详情 — <c>/help &lt;命令&gt;</c>（与 CLI 的 <c>jcc -h /&lt;命令&gt;</c> 同一意图）：
+    /// 名/别名均可命中（<c>/help mem</c> → /memory），未知命令给拼写近邻与总入口，不留"参数被忽略"的黑洞。
+    /// </summary>
+    private static void ShowCommandDetail(string topic, List<ChatCommandInfo> commands, ChatCommandRegistry registry) {
+        var name = topic.Trim().TrimStart('/').Trim();
+        if (name.Length == 0) {
+            TerminalHelper.WriteLine("用法: /help [命令] — 例如 /help model");
+            return;
+        }
+
+        var info = commands.FirstOrDefault(c =>
+            c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+            || c.Aliases.Any(alias => alias.Equals(name, StringComparison.OrdinalIgnoreCase)));
+        if (info is null) {
+            var hint = registry.TrySuggestClosestCommandName(name, out var suggestion)
+                ? $"（是否想输入 /{suggestion}？）"
+                : string.Empty;
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未找到命令: /{name}{hint}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("输入 /help 查看全部命令");
+            return;
+        }
+
+        TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Bold}/{info.Name}{AnsiStyleEnumConstants.Reset}  {info.Description}");
+        TerminalHelper.WriteLine($"  分类: {info.Category.ToValue()}");
+        TerminalHelper.WriteLine($"  用法: {(string.IsNullOrEmpty(info.Usage) ? $"/{info.Name}" : info.Usage)}");
+        if (info.Aliases.Length > 0) {
+            TerminalHelper.WriteLine($"  别名: {string.Join("  ", info.Aliases.Select(static alias => $"/{alias}"))}");
+        }
+
+        if (!string.IsNullOrEmpty(info.ArgumentHint)) {
+            TerminalHelper.WriteLine($"  参数: {info.ArgumentHint}");
+        }
+
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}输入 /help 查看全部命令{AnsiStyleEnumConstants.Reset}");
     }
 
     /// <summary>按显示宽度右侧补空格 — C# PadRight 按字符数计宽，中文宽字符会错位。</summary>

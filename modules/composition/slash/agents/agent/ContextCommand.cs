@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /context 命令 — 显示当前会话上下文统计信息
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Context, Description = "显示当前会话上下文统计", Usage = "/context", Category = ChatCommandCategory.Info)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Context, Description = "显示当前会话上下文统计", Usage = "/context", Category = ChatCommandCategory.Info, IsAvailableWithoutLogin = true)]
 public sealed class ContextCommand : ChatCommandBase {
     private readonly IClockService _clock = SystemClockService.Instance;
     /// <summary>

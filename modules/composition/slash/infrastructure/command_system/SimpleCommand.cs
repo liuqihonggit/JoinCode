@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// 精简模式切换命令 — 启用/禁用 SimpleModeService，简化提示词、减少工具集、最小化 UI、自动确认
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Simple, Description = "切换精简模式", Usage = "/simple", Category = ChatCommandCategory.Other)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Simple, Description = "切换精简模式", Usage = "/simple", Category = ChatCommandCategory.Other, IsAvailableWithoutLogin = true)]
 public sealed class SimpleCommand : ToggleCommandBase {
     /// <summary>命令名称</summary>
     public override string Name => ChatCommandNameEnumConstants.Simple;

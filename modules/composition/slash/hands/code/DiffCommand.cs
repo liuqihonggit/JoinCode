@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /diff 命令 - 交互式 diff 浏览器 — 对齐 TS DiffDialog
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Diff, Description = "查看未提交变更与逐轮差异", Usage = "/diff [files|cached]", Category = ChatCommandCategory.Code, ArgumentHint = "[files|cached]", ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Diff, Description = "查看未提交变更与逐轮差异", Usage = "/diff [files|cached]", Category = ChatCommandCategory.Code, ArgumentHint = "[files|cached]", ExposeToMcp = true, IsAvailableWithoutLogin = true)]
 [ChatCommandArg("scope", Type = "string", Description = "差异范围", Enum = [DiffModeEnumConstants.Files, DiffModeEnumConstants.Cached])]
 public sealed class DiffCommand : ChatCommandBase {
     /// <summary>

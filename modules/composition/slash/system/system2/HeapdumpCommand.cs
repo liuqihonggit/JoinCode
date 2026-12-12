@@ -5,7 +5,7 @@ namespace JoinCode.ChatCommands;
 /// /heapdump 命令 — 生成堆转储用于诊断
 /// 输出当前托管内存、GC 集合次数、线程池、进程内存与句柄数等运行时诊断信息
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Heapdump, Description = "生成堆转储用于诊断", Usage = "/heapdump", Category = ChatCommandCategory.System, IsHidden = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Heapdump, Description = "生成堆转储用于诊断", Usage = "/heapdump", Category = ChatCommandCategory.System, IsHidden = true, IsAvailableWithoutLogin = true)]
 public sealed class HeapdumpCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /heapdump 命令 — 输出 GC 内存、集合次数、线程池、进程内存等运行时诊断信息

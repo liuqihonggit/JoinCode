@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /thinkback 命令 — 回放 AI 的思考过程记录
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Thinkback, Description = "回放 AI 的思考过程", Usage = "/thinkback [count]", Category = ChatCommandCategory.Model, ArgumentHint = "[count]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Thinkback, Description = "回放 AI 的思考过程", Usage = "/thinkback [count]", Category = ChatCommandCategory.Model, ArgumentHint = "[count]", IsAvailableWithoutLogin = true)]
 [ChatCommandArg("count", Type = "number", Description = "回放最近 N 条思考记录,省略或非法时默认 1", Default = "1")]
 public sealed class ThinkbackCommand : ChatCommandBase {
     /// <summary>

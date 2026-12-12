@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：Current session/Current week 限制条+重置时间+Sonnet-only占位+ExtraUsage占位
 /// 架构差异：TS 从 Anthropic API 获取 utilization，C# 从本地 RateLimitTracker 获取
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Usage, Description = "查看速率限制用量", Usage = "/usage", Category = ChatCommandCategory.Info, Aliases = ["rate-limit"])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Usage, Description = "查看速率限制用量", Usage = "/usage", Category = ChatCommandCategory.Info, Aliases = ["rate-limit"], IsAvailableWithoutLogin = true)]
 public sealed class UsageCommand : ChatCommandBase {
     private readonly IClockService _clock = SystemClockService.Instance;
     /// <summary>

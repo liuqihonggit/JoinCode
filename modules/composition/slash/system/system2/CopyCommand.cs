@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 /// 支持参数：N=复制第 N 条助手消息（1=最新），code/c=复制最近代码块
 /// 对齐 TS clipboard/ 实现，同时写入临时文件作为 OSC52 回退
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Copy, Description = "复制最近的 AI 回复到剪贴板（/copy N 复制第N条）", Usage = "/copy [N|code]", Category = ChatCommandCategory.System, ArgumentHint = "[N|code]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Copy, Description = "复制最近的 AI 回复到剪贴板（/copy N 复制第N条）", Usage = "/copy [N|code]", Category = ChatCommandCategory.System, ArgumentHint = "[N|code]", IsAvailableWithoutLogin = true)]
 [ChatCommandArg("target", Type = "string", Description = "复制目标：N=第N条助手消息(1=最新)，code=最近代码块", Enum = new[] { "code", "c", "1", "2", "3" })]
 public sealed class CopyCommand : ChatCommandBase {
     /// <summary>

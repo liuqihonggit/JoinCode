@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// /vim 命令 — 切换 Vim 输入模式
 /// 支持显式 on/off、无参数时的 toggle 切换以及 status 查询当前编辑模式
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Vim, Description = "切换 Vim 输入模式（无参数时切换）", Usage = "/vim [on|off]", Category = ChatCommandCategory.Config)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Vim, Description = "切换 Vim 输入模式（无参数时切换）", Usage = "/vim [on|off]", Category = ChatCommandCategory.Config, IsAvailableWithoutLogin = true)]
 [ChatCommandArg("action", Type = "string", Description = "Vim 模式动作，省略时切换", Enum = new[] { "on", "off" })]
 public sealed class VimCommand : ToggleCommandBase {
     /// <summary>

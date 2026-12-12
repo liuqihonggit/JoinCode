@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /brief 命令 — 切换简要消息模式，启用后 LLM 通过 SendUserMessage 工具回复用户。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Brief, Description = "切换简要消息模式", Usage = "/brief [on|off]", Category = ChatCommandCategory.Session)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Brief, Description = "切换简要消息模式", Usage = "/brief [on|off]", Category = ChatCommandCategory.Session, IsAvailableWithoutLogin = true)]
 [ChatCommandArg("state", Type = "string", Description = "开关状态", Enum = new[] { "on", "off" })]
 public sealed class BriefCommand : ToggleCommandBase {
     /// <summary>命令名称。</summary>

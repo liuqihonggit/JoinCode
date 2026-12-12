@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /proactive 命令 — 主动执行模式切换，控制 LLM 是否在用户未输入时自主推进任务。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Proactive, Description = "主动执行模式", Usage = "/proactive [on|off|pause|resume|status]", Category = ChatCommandCategory.Task)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Proactive, Description = "主动执行模式", Usage = "/proactive [on|off|pause|resume|status]", Category = ChatCommandCategory.Task, IsAvailableWithoutLogin = true)]
 [ChatCommandArg("action", Type = "string", Description = "主动模式动作(别名: on=activate/1, off=deactivate/0, status=s, pause=p, resume=r),省略时等同 status", Default = "status", Enum = new[] { "on", "off", "pause", "resume", "status" })]
 public sealed class ProactiveCommand : ToggleCommandBase {
     /// <summary>命令名称。</summary>

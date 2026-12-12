@@ -30,7 +30,7 @@
 | 3 | `jcc` 非交互管道里跑斜杠命令应只显示命令结果 | 每条命令都先打 `[AI助手] 开始处理` / `供应商: … | 模型: … | 流式: 是` / `凭据与端点由本机 Hub 管理`，命令本身不进 LLM 却伪装成一个模型回合 | P2 表述误导 | 待修：命令输入不打印回合头 |
 | 4 | 未登录用户应能先用本地命令（诊断/配置/查看） | 登录门只放行 `/help /status /doctor /version /session /resume`；`/clear`、`/tools`、`/config`、`/env`、`/vim`、`/brief`、`/statusline`、`/mcp list`、`/skills`、`/plugin`、`/permissions`、`/history`、`/files`、`/summary`、`/export`、`/tag`、`/workflows`、`/trust`、`/privacy-settings`、`/debuglog`、`/diag`、`/heapdump`、`/cost`、`/stats`、`/context`、`/usage`、`/peers`、`/diff`、`/worktree`、`/agents`、`/tasks` 全部回 `未登录 · 运行 /login 配置凭据后重试` | P1 可发现性（新用户连"有哪些能力"都看不到） | 已修：46 条纯本地命令放行（`/reset-config` 等破坏性命令仍守门）；见 §4 |
 | 5 | TUI 里 `/theme bogus` 的错误应完整可读 | 宿主本地实现用 `ToolResultItem` 单行渲染 + `frame.Right` 硬裁，尾句 `（大小写敏感，如 /theme dark）` 只剩 `（大小写敏感，如 /t` | P1 错误提示（可操作建议丢失） | 已修：摘要按帧宽折行（见 §4） |
-| 6 | 输入 `/` 应能知道"还有多少命令、怎么翻" | 建议框固定 6 行、无溢出提示；`/` 空查询走"最近使用 top5 + 1"，用户无法判断是否还有更多命令 | P2 补全可发现性 | 待修：溢出提示行 |
+| 6 | 输入 `/` 应能知道"还有多少命令、怎么翻" | 建议框固定 6 行、无溢出提示；`/` 空查询走"最近使用 top5 + 1"，用户无法判断是否还有更多命令 | P2 补全可发现性 | 已修：溢出提示行（见 §4） |
 | 7 | `/tools` 应可用于找工具 | 一次性打印 385 个工具（65,116 字符），无过滤、无分页、无"如何缩小范围"提示 | P2 输出可用性 | 待修：`/tools <关键词>` 过滤 |
 | 8 | 输入 `/he` 应只命中相关命令 | `/tasks`（别名 `bashes`）、`/rewind` 等因**别名子序列**匹配混入结果 | P3 建议噪声 | 待修：短查询不参与别名字序列 |
 | 9 | 命令输出前缀应统一 | 宿主本地反馈用 `⎿`，引擎命令输出用 `●`，同一 `/theme` 在两种路径下形态不同 | P3 视觉一致 | 待修（随 #5 一并） |
@@ -58,6 +58,7 @@
 | 46 条纯本地命令 `IsAvailableWithoutLogin = true`（会话/配置/工具/诊断/本地统计五类，`/reset-config` 等破坏性命令保留门禁） | 未登录态 TUI 的斜杠命令入口；`SubmitController` 登录门读同一标志 | ✅ | 未登录态（`JCC_ENDPOINT=http://127.0.0.1:1` + 隔离 appdata）逐条实跑 46 条：`/brief`→`简要消息模式已启用`、`/clear`→`聊天历史已清空，上下文已释放`、`/history`→`=== 聊天历史 ===`、`/rename`→用法、`/fork`→`当前会话没有消息，无法创建分支`、`/rewind`→`当前没有可撤回的对话`、`/thinkback`/`/summary`/`/copy`/`/tag`/`/statusline`/`/debuglog`/`/workflows`/`/heapdump`/`/diff`(46 变更文件)/`/add-dir`/`/tools`(385 工具)/`/skills`/`/plugin`/`/mcp`/`/hooks`/`/config`/`/env`(121)/`/permissions`/`/trust`/`/privacy-settings`/`/context`/`/agents`/`/memory`/`/stats`/`/usage`/`/cost`/`/peers`/`/diag`/`/simple`/`/proactive`/`/sandbox-toggle`/`/profile`/`/theme dark` 全部正常出结果；`/reset-config` 未登录仍回门禁（未执行重置） |
 | `ChatCommandBase.GetOptionalService<T>`（可选依赖缺失即静默，两种重载）+ `ClearCommand` 19 处、`VimCommand` 8 处改用 | `/clear`、`/vim`（以及将来任何"缺失即降级"的依赖） | ✅ | 未登录态 TUI：`/clear` 首行内部诊断消失，直接 `聊天历史已清空，上下文已释放`；`/vim` 直接 `编辑模式: Vim`，无 `IVimEngine 服务未初始化`；流内 `IFileSuggestionCache`/`IVimEngine` 出现次数 0 |
 | `SlashCommandRunner`：取消不报错 + 异常保留半截输出（`OperationCanceledException` 分流） | TUI/管道所有斜杠命令执行（`SlashCommandRunner.RunAsync`） | ✅ | `SlashCommandRunnerTests` 6 passed（新增 `RunAsync_Canceled_KeepsPartialOutputWithoutEnglishException`、`RunAsync_Throws_KeepsPartialOutputAndAppendsFailure`：断言半截输出保留、无 `命令执行失败`、无 `canceled`）；真机 `/worktree` 正常出 `=== Worktree 列表 ===`（打断时序不可稳定复现，以单测锁定） |
+| `SuggestionBox.MeasureHeight/Render` 溢出提示行（`还有 N 条 · ↑↓ 浏览 · Tab 补全`） | 斜杠命令建议、参数建议、`@` 文件补全、shell 补全（共用同一渲染器） | ✅ | TUI 120 列真实帧：输入 `/` → 6 行命令 + 第 7 行 `还有 77 条 · ↑↓ 浏览 · Tab 补全`（未登录态 83 条可见）；`SuggestionBoxTests`/`ReplShellSuggestionsTests` 40 passed（新增 `Render_Overflow_ShowsRemainingCountAndKeyHints`、`Render_NoOverflow_NoHintRow`） |
 
 ## 5. 未验证路径
 

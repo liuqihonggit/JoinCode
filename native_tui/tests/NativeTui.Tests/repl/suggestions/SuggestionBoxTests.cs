@@ -11,16 +11,49 @@ public sealed class SuggestionBoxTests
     private static List<CommandSuggestion> Items(int count, string description = "desc") =>
         Enumerable.Range(0, count).Select(i => new CommandSuggestion($"cmd{i}", description, [], IsHidden: false)).ToList();
 
-    /// <summary>可见高度 = min(条数, 6)。</summary>
+    /// <summary>可见高度 = min(条数, 6)，超出上限时多一行溢出提示。</summary>
     [Theory]
     [InlineData(0, 0)]
     [InlineData(3, 3)]
     [InlineData(6, 6)]
-    [InlineData(10, 6)]
+    [InlineData(10, 7)]
     public void MeasureHeight_MinOfCountAndSix(int count, int expected)
     {
         var box = new SuggestionBox();
         Assert.Equal(expected, box.MeasureHeight(count));
+    }
+
+    /// <summary>
+    /// TASK214：条数超过 6 时必须给出「还有 N 条 + 按键」提示。
+    /// 修复前输入 `/` 只画 6 条、无任何溢出指示，用户以为可用命令只有 6 个。
+    /// </summary>
+    [Fact]
+    public void Render_Overflow_ShowsRemainingCountAndKeyHints()
+    {
+        using var screen = new Screen(cols: 60, rows: 8);
+        var box = new SuggestionBox();
+
+        box.Render(screen, new Rect(0, 0, 60, 7), Theme.Dark, Items(10), selectedIndex: 0, nameColumnWidth: 12);
+
+        var hint = RowText.Of(screen, 6, 0, 60);
+        Assert.Contains("还有 4 条", hint);
+        Assert.Contains("↑↓", hint);
+        Assert.Contains("Tab", hint);
+        // 列表本身仍只占 6 行
+        Assert.Equal("/cmd0", RowText.Of(screen, 0, 0, 5).TrimEnd());
+        Assert.Equal("/cmd5", RowText.Of(screen, 5, 0, 5).TrimEnd());
+    }
+
+    /// <summary>不溢出时不多渲染提示行（布局零变化）。</summary>
+    [Fact]
+    public void Render_NoOverflow_NoHintRow()
+    {
+        using var screen = new Screen(cols: 60, rows: 8);
+        var box = new SuggestionBox();
+
+        box.Render(screen, new Rect(0, 0, 60, 6), Theme.Dark, Items(6), selectedIndex: 0, nameColumnWidth: 12);
+
+        Assert.Equal(string.Empty, RowText.Of(screen, 6, 0, 60).TrimEnd());
     }
 
     /// <summary>基础渲染：每行 "/命令名" + 描述（固定列宽），选中首项。</summary>

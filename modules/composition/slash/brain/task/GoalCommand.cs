@@ -273,7 +273,16 @@ public sealed partial class GoalCommand : ChatCommandBase {
             IsDurable = true
         };
 
-        var cronTask = await cronTaskStore.AddTaskAsync(request, context.CancellationToken).ConfigureAwait(false);
+        CronTask cronTask;
+        try {
+            cronTask = await cronTaskStore.AddTaskAsync(request, context.CancellationToken).ConfigureAwait(false);
+        } catch (ArgumentException) {
+            // 存储层校验失败抛的是英文 ArgumentException，直接冒泡会变成「命令执行失败: Invalid cron expression」
+            TerminalHelper.WriteLine($"{TerminalColors.Error}无效的 Cron 表达式: {parsed.CronExpression}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("格式: 分 时 日 月 周（5 段空白分隔），例如 */5 * * * * 表示每 5 分钟");
+            return;
+        }
+
         TerminalHelper.WriteLine($"{TerminalColors.Success}定时目标已注册{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"  Cron: {parsed.CronExpression}");
         TerminalHelper.WriteLine($"  目标: {parsed.Objective}");

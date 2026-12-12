@@ -336,6 +336,25 @@ public sealed class GoalCommandTest {
     }
 
     [Fact]
+    public async Task Execute_CronGoal_InvalidExpression_ShowsFriendlyError() {
+        var cronStore = new Mock<ICronTaskStore>();
+        cronStore.Setup(s => s.AddTaskAsync(It.IsAny<CreateCronTaskRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ArgumentException("Invalid cron expression", "request"));
+        var (cmd, context) = Arrange(
+            arguments: "--cron abc def ghi jkl mno 测试目标",
+            engine: CreateEngine(),
+            cronStore: cronStore);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("无效的 Cron 表达式: abc def ghi jkl mno");
+        output.Should().Contain("格式: 分 时 日 月 周");
+        output.Should().NotContain("Invalid cron expression", "存储层的英文异常不能直接漏给用户");
+        output.Should().NotContain("定时目标已注册", "非法表达式不能报注册成功");
+    }
+
+    [Fact]
     public async Task Execute_RegistryPreferred_EmptyGoals_StartsCollectionViaRegistry() {
         var registry = new Mock<IGoalRegistry>();
         registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>()))

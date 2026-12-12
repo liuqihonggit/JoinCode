@@ -248,11 +248,17 @@ public static class MeetingControl {
                 "/room model alice deepseek-chat --provider openai-compatible");
         }
 
-        var nextProvider = string.IsNullOrWhiteSpace(patch.Provider) ? current?.Provider : patch.Provider.Trim();
-        if (nextProvider is null || ProtocolKindExtensions.FromValue(nextProvider) is null) {
+        var providerPatched = !string.IsNullOrWhiteSpace(patch.Provider);
+        var nextProvider = providerPatched ? patch.Provider?.Trim() : current?.Provider;
+        if (string.IsNullOrWhiteSpace(nextProvider)) {
+            return Fail("成员没有可沿用的 provider", "/room model alice deepseek-chat --provider openai-compatible");
+        }
+        // 只校验本次显式切换的协议：成员已有 provider 是装配时认可的（如 deepseek），
+        // 用户只想换模型时不该被「未知 provider」挡住。
+        if (providerPatched && ProtocolKindExtensions.FromValue(nextProvider) is null) {
             return Fail($"未知 provider: {nextProvider}（可选: openai-compatible / anthropic / azure / agnes）");
         }
-        if (isProtocolEnabled is not null && !isProtocolEnabled(nextProvider)) {
+        if (providerPatched && isProtocolEnabled is not null && !isProtocolEnabled(nextProvider)) {
             return Fail($"provider '{nextProvider}' 未命中已启用的 llm-providers 节点", "在 profile 的 llm-providers 里启用该协议，或换成已启用的协议");
         }
 

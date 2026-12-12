@@ -20,7 +20,7 @@ public sealed class HelpCommand : ChatCommandBase {
         // 指定命令时只展示该命令详情，避免用户查 /help tasks 却从会话分类开始翻整页
         var query = GetNormalizedArgs(context).TrimStart('/').Trim();
         if (query.Length > 0) {
-            return Task.FromResult(ShowCommandHelp(services.CommandRegistry, query));
+            return ShowCommandHelp(services.CommandRegistry, query);
         }
 
         // IsHidden 命令（/buddy /chrome /mobile 等）只登记不公开，帮助列表不展示

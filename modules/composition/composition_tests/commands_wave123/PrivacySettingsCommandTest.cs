@@ -109,6 +109,18 @@ public sealed class PrivacySettingsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_PrefixTypo_DoesNotToggleSetting() {
+        var (cmd, context, config) = Arrange("telemetryon");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never, "拼错的 telemetryon 不能被前缀匹配成 telemetry + on 并打开遥测");
+        output.Should().Contain("未知设置: telemetryon");
+    }
+
+    [Fact]
     public async Task Execute_UnknownSetting_ShowsSupportedKeys() {
         var (cmd, context, _) = Arrange("bogus on");
 

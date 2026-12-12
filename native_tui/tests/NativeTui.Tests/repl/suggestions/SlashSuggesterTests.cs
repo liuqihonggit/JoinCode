@@ -99,6 +99,30 @@ public sealed class SlashSuggesterTests
         Assert.Equal(["alphabet", "gamma"], suggester.Items.Select(i => i.Name).ToArray());
     }
 
+    /// <summary>
+    /// TASK214：短查询（&lt;3 字符）不做**别名**子序列模糊 —— 真机 `/he` 曾把 /tasks（bashes）、
+    /// /rewind（checkpoint）混进列表；命令名子序列保留（/theme 仍是有效近邻），3 字符起别名模糊恢复。
+    /// </summary>
+    [Fact]
+    public void Update_ShortQuery_NoAliasSubsequenceNoise()
+    {
+        var commands = new List<CommandSuggestion>
+        {
+            new("help", "帮助", [], IsHidden: false),
+            new("tasks", "任务", ["bashes"], IsHidden: false),
+            new("rewind", "撤回", ["checkpoint"], IsHidden: false),
+            new("theme", "主题", [], IsHidden: false),
+        };
+        var suggester = new SlashSuggester(commands);
+
+        suggester.Update("/he");
+        Assert.Equal(["help", "theme"], suggester.Items.Select(i => i.Name).ToArray());
+
+        // 3 字符起别名子序列恢复（/che 命中 checkpoint → rewind）
+        suggester.Update("/che");
+        Assert.Contains("rewind", suggester.Items.Select(i => i.Name).ToArray());
+    }
+
     /// <summary>无匹配：Items 空且不激活。</summary>
     [Fact]
     public void Update_NoMatch_Inactive()

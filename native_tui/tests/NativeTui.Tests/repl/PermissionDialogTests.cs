@@ -395,11 +395,13 @@ public sealed class PermissionDialogTests
         Assert.True(shell.Permission.IsPending);
     }
 
-    /// <summary>回合结束（完成/打断）— 自动 Deny 收尾 + 对话框移除。</summary>
+    /// <summary>回合内发起 + 回合结束（完成/打断）— 自动 Deny 收尾 + 对话框移除（生产主路径保持原语义）。</summary>
     [Fact]
     public async Task Shell_TurnEnd_AutoCompletesPendingAsDeny()
     {
         var (shell, engine) = CreateShell();
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted());
+        shell.DrainEngine();
         shell.BeginPermissionRequest("Bash", "x");
         var task = shell.Permission.Wait();
 
@@ -408,6 +410,27 @@ public sealed class PermissionDialogTests
 
         Assert.Equal(PermissionChoice.Deny, await task);
         Assert.DoesNotContain(shell.View.Messages.Items, m => m is PermissionRequestItem);
+    }
+
+    /// <summary>
+    /// 回合外发起（诊断探针/后台收件箱）— 主循环不得按「当前不忙」自动 Deny；
+    /// 对话框保留到用户按键（TASK220 真机复现的回归点）。
+    /// </summary>
+    [Fact]
+    public async Task Shell_OutsideTurn_PermissionStaysPendingUntilKey()
+    {
+        var (shell, _) = CreateShell();
+        shell.BeginPermissionRequest("Bash", "x");
+        var task = shell.Permission.Wait();
+
+        shell.DrainEngine();
+
+        Assert.True(shell.Permission.IsPending);
+        Assert.False(task.IsCompleted);
+        Assert.Contains(shell.View.Messages.Items, m => m is PermissionRequestItem);
+
+        shell.HandleKey(new ConsoleKeyInfo('1', ConsoleKey.D1, false, false, false));
+        Assert.Equal(PermissionChoice.Allow, await task);
     }
 
     /// <summary>记录型假引擎（ReplShellTests.FakeEngine 同构）。</summary>

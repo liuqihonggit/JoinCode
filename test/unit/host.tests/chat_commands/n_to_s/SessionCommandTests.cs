@@ -268,6 +268,7 @@ public sealed class SessionCommandTests {
     [Fact]
     public async Task Execute_Delete_WithId_Should_Call_DeleteTranscriptAsync() {
         var transcriptMock = new Mock<ITranscriptService>();
+        transcriptMock.Setup(s => s.TranscriptExistsAsync("sess-del", It.IsAny<CancellationToken>())).ReturnsAsync(true);
         transcriptMock.Setup(s => s.DeleteTranscriptAsync("sess-del", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         var fallbackProvider = new ServiceCollection().AddSingleton(transcriptMock.Object).BuildServiceProvider();
@@ -303,6 +304,30 @@ public sealed class SessionCommandTests {
             TerminalHelper.SetOut(originalOut);
             TestEnvironmentDetector.ForceNonInteractive = originalForce;
         }
+    }
+
+    [Fact]
+    public async Task Execute_Delete_NonexistentSession_ReportsMissingWithoutClaimingFailure() {
+        var transcriptMock = new Mock<ITranscriptService>();
+        transcriptMock.Setup(s => s.TranscriptExistsAsync("sess-missing", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var fallbackProvider = new ServiceCollection().AddSingleton(transcriptMock.Object).BuildServiceProvider();
+        var context = new ChatCommandContext {
+            Arguments = "delete sess-missing",
+            CancellationToken = CancellationToken.None,
+            SessionId = "current-session-id",
+            Services = new CommandServiceProvider(new CommandServices {
+                ChatService = Mock.Of<IChatService>(),
+                CodeService = Mock.Of<ICodeService>(),
+                PlanService = Mock.Of<IPlanService>(),
+                FileSystem = TestFileSystem.Current,
+            }, fallbackProvider),
+        };
+
+        var output = await ExecuteWithCaptureAsync(context);
+
+        output.Should().Contain("会话不存在: sess-missing");
+        output.Should().NotContain("删除失败", "不存在与存在但删除失败是两种事实，不能混为一谈");
+        transcriptMock.Verify(s => s.DeleteTranscriptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>在 TerminalHelper 重定向下执行命令并返回文本输出。</summary>

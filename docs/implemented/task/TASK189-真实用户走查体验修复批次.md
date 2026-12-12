@@ -516,3 +516,59 @@
 - `/release-notes` 的版本过滤与 `/ultraplan` 合法步数路径未在真机命中数据（Hub Mock 无发布数据/模型响应慢），以单测为准。
 - 走查产生的 `~/.jcc/shares/share-*.md` 已归档到 `.xxx/`；settings.yml 与 global.yml 均从探针前备份还原。
 - 其余无参只读命令（/context、/history、/files、/tools、/usage 等）对多余参数仍按现状忽略，不视为缺陷。
+
+## 11. 续批七（2026-12-12 随机走查，rebase #990 后）
+
+> 本批基于 `origin/main` 的 #990（真实用户走查第六批）rebase。走查中发现的 `/add-dir` 无参静默、`/init` 未知模式落 AI、`/theme` 多余参数三项已被 #990 以等价方案修复（`/theme` 采用「警告多余参数 + 保留首个主题」），本批不再重复提交，冲突处以 main 方案为准。
+
+### 11.1 问题清单（105–113）
+
+| # | 问题 | 处理 |
+|---|------|------|
+| 105 | `/room model alice x --endpoint` 缺值被当成「未修改」继续提交 | 旗标缺值直接报错，不调用 SetMemberModel |
+| 106 | `/sandbox on bogus`、`status extra`、`switch docker bogus` 静默丢弃多余 token | 固定参数子命令拒绝多余参数并给用法 |
+| 107 | `/goal --budget abc` 静默变成无限制；`--constraint` 缺值静默忽略 | 选项非法值报错且不启动目标 |
+| 108 | `/hooks add PreToolUse 'echo 检查权限'` 把引号写进配置，hook 必然执行失败 | 添加/移除统一剥离外层成对引号 |
+| 109 | `/trust remove` 对未信任目录也报「已移除」；`clear` 空清单报「已清除 (0 个)」 | 增删清先查现状再回执 |
+| 110 | `/goal --cron abc def ghi jkl mno ...` 漏出英文 `Invalid cron expression` | 存储层校验异常转中文格式提示 |
+| 111 | `/vendor` 持久化失败仍报「重启后完全生效」 | 成功回执后追加「保存失败：重启后可能回退」 |
+| 112 | `/plugin install` 自动加载列表写盘失败仍报「已添加」 | 按 SetAsync 结果如实回执 |
+| 113 | `/logout openai --force` 忽略非法旗标并真的删除凭据 | 多余参数直接拒绝，不触达凭据文件 |
+
+### 11.2 验收（真实输出）
+
+| 基建实现 | 消费点 | 已实现 | 已验收（真机输出） |
+|----------|--------|--------|--------------------|
+| 旗标缺值校验 | /room model | ✅ | `/room model alice x --endpoint` → `--endpoint 需要一个 URL`，team 状态未变 |
+| 固定参数子命令守卫 | /sandbox | ✅ | `/sandbox on bogus` → `未知参数: bogus（子命令 on 不接受额外参数）`；`status extra`、`switch docker bogus` 同；`on --help` 仍出帮助 |
+| 选项错误传播 | /goal budget | ✅ | `/goal --budget abc 目标` → `无效的 --budget 值: abc`；`--budget 0/-5` 同；`--constraint` 缺值 → `--constraint 需要一个值` |
+| 引号剥离 | /hooks add/remove | ✅ | `add PreToolUse 'echo 检查权限'` → 配置存 `echo 检查权限`；`list` 显示无引号；`remove 'echo 检查权限'` 命中并移除；settings.yml 已从备份还原 |
+| 状态回读 | /trust add/remove/clear | ✅ | `add`（已信任）→ `当前工作区已信任`；`remove` → 已移除；再次 `remove` → `当前工作区未信任`；trusted_folders.json 已还原 |
+| cron 异常收敛 | /goal cron | ✅ | `--cron abc def ghi jkl mno 测试目标` → `无效的 Cron 表达式: abc def ghi jkl mno` + 格式提示，不再出现英文异常 |
+| 持久化诚实 | /vendor | ✅ | 只读 settings.yml 下 `/vendor deepseek` → 成功回执后输出 `本次生效，但保存设置失败：重启后可能回退`；settings.yml/global.yml 已还原 |
+| 持久化诚实 | /plugin install | ✅ | 写盘失败分支单测断言不再输出「已添加到自动加载列表」；真机 `/plugin` 列表回归正常 |
+| 凭据安全 | /logout | ✅ | `/logout openai --force` → `未知参数: --force。用法: /logout [provider]`；auth.yml/auth.json MD5 前后一致 |
+| 回归测试 | 本批全部 | ✅ | Composition.Tests 1327/1327；斜杠策略门禁 97 命令/100 参数；参考页与 CliArgParser 一致；JoinCode 增量编译 0 警告 0 错误；rebase 后真机冒烟 7 条命令输出符合预期 |
+
+> 说明：按用户指示未执行 Build-AllDomains 全量构建；以增量编译、Composition 全量测试与 bridge_serve 真机验收为准。rebase 后 `/add-dir`、`/theme` 真机输出已切换为 #990 方案（`当前没有额外工作目录` / `多余参数已忽略: extra` + 应用 auto）。
+
+### 11.3 提交记录（续批七，rebase 后）
+
+- `1aa5483e1` fix: /room model 的 --endpoint/--provider 缺值不再静默按未修改处理
+- `db093252f` fix: /sandbox 固定参数子命令拒绝多余 token
+- `f781fc398` fix: /goal 预算/约束选项非法值报错不启动
+- `b5ec0a4db` fix: /hooks 添加/移除时剥离命令外层引号
+- `9fb212115` fix: /trust 增删清先查现状再回执
+- `0fd6eac16` fix: /goal 非法 cron 表达式给中文格式提示
+- `23a677626` fix: /vendor 持久化失败给出回退警告
+- `c41a4695d` fix: /plugin install 自动加载列表写盘失败不再报已添加
+- `5b1d7974c` fix: /logout 拒绝多余参数避免忽略非法旗标后删凭据
+
+因与 #990 重复而在 rebase 中丢弃：`/add-dir` 无参用法、`/init` 未知模式守卫、`/theme` 多余参数（改用 main 的警告+首 token 语义）。
+
+### 11.4 未验证路径 / 残余风险
+
+- `/plugin install` 需要真实外部插件 exe 才能真机触发自动加载写盘失败，失败分支以单测为准；成功路径 `/plugin` 列表已真机回归。
+- `/vendor` 失败分支通过临时只读 settings.yml 真机验证，覆盖「保存失败」路径；正常切换未在本批重复真机执行（避免改用户供应商）。
+- `/hooks` 探针写入的临时 Hook 已通过 `/hooks remove` 清理并还原 settings.yml；`/trust`、`/theme` 探针改动的配置均已从备份还原。
+- 走查遗留的计划模式状态（目标 `bogus`）已用 `/plan off` 真实退出，避免污染用户环境。

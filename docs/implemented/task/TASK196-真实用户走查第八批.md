@@ -19,6 +19,7 @@
 | 8 | `/effort max`（尚无主模型） | 提示 `模型  不支持 max effort`，模型名位置空白 | P3 | 已修：空模型名显示「未设置」 |
 | 9 | `/doctor` 的 `供应商:  — API 密钥未设置`（全新配置 Vendor 为空串） | 供应商名空白，诊断面板像坏了 | P3 | 已修：空 Vendor 依次回退环境变量 → profile → openai |
 | 10 | `/status` 概览的 `供应商:     -`（全新配置 Vendor 为空串） | 运行时实际回落到 openai，面板却只给一个破折号，用户不知道在用谁 | P3 | 已修：空 Vendor 继续走环境变量与默认 openai，显示真实供应商 |
+| 11 | `/config set bogus.key 1` 的失败原因 | 回执「未能写入配置文件，原因见上方日志」，但 CLI 上方没有任何日志，用户拿不到原因 | P3 | 已修：未知键直接说明「不在已知配置项清单，未写入」并指向 `/config list` |
 
 ## 2. 修复落点映射
 
@@ -34,6 +35,7 @@
 | 8 | `EffortCommand.ExecuteAsync` | 空主模型名归一为「未设置」再拼提示 |
 | 9 | `DoctorCommand.AppendApiConnectionAsync` | 空 Vendor 逐级回退，不再短路成空白 |
 | 10 | `StatusCommand.ExecuteAsync` / `FirstNonBlank` | 空 Vendor 不再挡住环境变量与默认 openai；显示名空白时回退原始标识 |
+| 11 | `ConfigCommand.SetConfigAsync`（失败分支） | 未知键给出「不在已知配置项清单」；已知键给 `JCC_DEBUGLOG=1` 可操作提示 |
 
 ## 3. 四列验收表
 
@@ -49,4 +51,5 @@
 | 空模型名提示 | `/effort max`（无模型） | ✅ | 输出 `模型 未设置 不支持 max effort，已降级为 high`；`EffortCommandTest` 21 项通过（新增 1 个用例） |
 | doctor 供应商回退 | `/doctor`（`.xxx\ux21` 全新 appdata） | ✅ | 修复前 `供应商:  — API 密钥未设置`；修复后 `供应商: openai — API 密钥未设置` |
 | status 供应商回退 | `/status`（`.xxx\ux21` 全新 appdata） | ✅ | 修复前 `供应商:     -`；修复后 `供应商:     openai`；`StatusCommandTest` 14 项通过（新增 1 个用例） |
+| config 未知键失败原因 | `/config set bogus.key 1`（`.xxx\ux21`） | ✅ | 修复后 `设置失败: bogus.key（该键不在已知配置项清单，未写入；用 /config list 查看可写键）`；`ConfigCommandTest` 33 项通过（新增 1 个用例） |
 

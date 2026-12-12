@@ -78,7 +78,20 @@ public sealed class ConfigCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("设置失败: theme", "写盘失败不能报「已设置」—— 用户会以为改动生效了");
+        output.Should().NotContain("原因见上方日志", "CLI 上方没有日志，这句话等于没给原因");
         output.Should().NotContain("已设置: theme = dark");
+    }
+
+    [Fact]
+    public async Task Execute_SetUnknownKeyWhenPersistFails_ExplainsKeyIsNotWritable() {
+        var (cmd, config, context) = Arrange(arguments: "set bogus.key 1");
+        config.Setup(c => c.SetAsync("bogus.key", "1", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("设置失败: bogus.key");
+        output.Should().Contain("该键不在已知配置项清单", "未知键的失败原因要指向可写键清单，而不是虚指「上方日志」");
+        output.Should().NotContain("原因见上方日志");
     }
 
     [Fact]

@@ -10,7 +10,7 @@ internal record class RenderOverviewContext(
 /// /status 命令 — 显示当前会话状态概览与 Token 用量
 /// 渲染包含版本、工作目录、会话信息、Provider、模型、API 密钥、MCP 工具等信息的双标签面板
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Status, Description = "显示版本、模型、账户、API连接和工具状态", Usage = "/status", Category = ChatCommandCategory.Info, ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Status, Description = "显示版本、模型、账户、API连接和工具状态", Usage = "/status", Category = ChatCommandCategory.Info, ExposeToMcp = true, IsAvailableWithoutLogin = true)]
 public sealed class StatusCommand : ChatCommandBase {
     private readonly IClockService _clock = SystemClockService.Instance;
     /// <summary>

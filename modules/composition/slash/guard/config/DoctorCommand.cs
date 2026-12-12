@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：运行时版本+安装路径+工具检查+环境变量+API连接+权限+MCP+搜索工具状态
 /// 架构差异：TS 有 npm/native/package-manager 安装类型检测，C# 为 NativeAOT 单文件发布
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Doctor, Description = "诊断环境配置和依赖", Usage = "/doctor", Category = ChatCommandCategory.Config, Aliases = ["dr"])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Doctor, Description = "诊断环境配置和依赖", Usage = "/doctor", Category = ChatCommandCategory.Config, Aliases = ["dr"], IsAvailableWithoutLogin = true)]
 public sealed class DoctorCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /doctor 命令 — 收集并展示环境诊断信息

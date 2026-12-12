@@ -5,7 +5,7 @@ namespace JoinCode.ChatCommands;
 /// /reset-config 命令 — 重置配置文件到默认状态
 /// 支持按范围重置:all(全部)、auth(认证)、settings(设置)、trust(信任)、onboarding(引导)
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.ResetConfig, Description = "重置配置文件到默认状态", Usage = "/reset-config [all|auth|settings|trust|onboarding]", Category = ChatCommandCategory.Config, ArgumentHint = "[all|auth|settings|trust|onboarding]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.ResetConfig, Description = "重置配置文件到默认状态（需确认；非交互加 --yes）", Usage = "/reset-config [all|auth|settings|trust|onboarding] [--yes]", Category = ChatCommandCategory.Config, ArgumentHint = "[all|auth|settings|trust|onboarding] [--yes]")]
 [ChatCommandArg("scope", Type = "string", Description = "重置范围", Enum = new[] { "all", "auth", "settings", "trust", "onboarding" }, Default = "all")]
 public sealed class ResetConfigCommand : ChatCommandBase {
     /// <summary>
@@ -15,7 +15,24 @@ public sealed class ResetConfigCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
+        var rawArgs = ChatCommandBase.GetNormalizedArgs(context).Trim();
+        // TASK214 — 破坏性操作先确认：TUI/交互 CLI 走 context.Confirm；非交互（管道/MCP）无回答通道时
+        // 明确拒绝并给 --yes 逃逸口，不再"一条命令静默清空 auth.yml + 删 onboarding 标记"。
+        var force = rawArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Any(token => token.Equals("--yes", StringComparison.OrdinalIgnoreCase));
+        var args = string.Join(' ', rawArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(token => !token.Equals("--yes", StringComparison.OrdinalIgnoreCase))).ToLowerInvariant();
+        if (!force) {
+            var scopeText = args.Length == 0 || args == "all"
+                ? "全部配置（auth / settings / trust / onboarding）"
+                : $"{args} 配置";
+            var confirmed = context.Confirm?.Invoke($"确认重置 {scopeText}？此操作不可撤销。") ?? false;
+            if (!confirmed) {
+                TerminalHelper.WriteLine("已取消 — 配置未改动。非交互场景需显式确认: /reset-config all --yes");
+                return ChatCommandResult.Continue();
+            }
+        }
+
         var fs = context.GetCommandServices().FileSystem;
         // 路径走 AppDataPaths 唯一数据源 — 尊重 JCC_APP_DATA_FOLDER 覆盖（E2E 隔离目录），
         // 不再硬编码 UserProfile/.jcc（否则测试会重置真实用户配置）。

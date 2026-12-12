@@ -123,6 +123,10 @@
    （`.xxx/ux-gui-appdata-2`）后立刻是 `供应商=6`。已补 `[DSH-MODELS]` 诊断行，后续先看这行再判缺陷。
 6. **`/login` 写盘成功但运行时仍判未登录（未解决）**：见 §3 #28。已确认不是"没写文件"（`auth.yml` 有值、时间戳对得上），
    也未确认真伪链路归属，暂记为待查 P1；期间需要凭据时一律用环境变量。
+7. **`Composition.Tests` 有 1 项环境相关失败**：`StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing`
+   （期望 `由本机 Hub 管理`，实得 `凭据已被上游拒绝：deepseek（环境变量 DEEPSEEK_API_KEY）`）。该用例读本机 Hub/凭据实时状态，
+   与本批改动（只动 `LoginCommand` 默认供应商）无关；`--filter` 单跑同样失败，隔离 appdata 也失败，属本机凭据状态左右结果。
+   同批其余 116 项通过；`NativeTui.Tests` 二轮 3463 全通过（首轮 1 项为已知 flaky，见上条）。
 
 <!-- 🤖 Auto Decision:
 决策: 未登录门的拦截对象改为「纯文本 + 已知且需登录的命令」，未知命令名放行给引擎。

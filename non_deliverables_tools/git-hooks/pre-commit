@@ -1,7 +1,14 @@
 #!/bin/sh
-# JCC pre-commit: 阻止 CRLF/混合行尾的文本文件进入 Git 索引。
-# 历史问题：CRLF 文本 blob 会让每个分支 checkout 后永久显示 modified（git checkout -- 也删不掉）。
-# 修复：git add --renormalize -- <文件>；安装：pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1
+# JCC pre-commit 门禁（安装：pwsh non_deliverables_tools/scripts/Install-GitHooks.ps1）
+#
+#   1. 行尾：阻止 CRLF/混合行尾的文本文件进入索引。历史问题：CRLF 文本 blob 会让每个
+#      分支 checkout 后永久显示 modified（git checkout -- 也删不掉）。
+#      修复：git add --renormalize -- <文件>
+#   2. 豁免登记表：任何 csproj 出现 NoWarn 即拒绝（ADR 0210 —— 唯一来源是
+#      build/Suppressions.props）。
+#   3. 构建覆盖：任何 csproj 不属于任何 .slnx 且未在白名单登记即拒绝。
+#      没有这一条，被删掉豁免的工程可能从不被编译，「0 警告」就是假绿。
+#   2、3 是纯静态扫描，合计约 1s。
 
 PYTHON=python
 command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python3
@@ -10,9 +17,19 @@ command -v "$PYTHON" >/dev/null 2>&1 || exit 0
 # hooks 里的脚本不在仓库内；通过 git 根目录定位仓库里的唯一源文件，
 # 保证 .git/hooks 在任意 worktree、任意 cwd 下执行都指向 tracked 版本。
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+
 "$PYTHON" "$ROOT/non_deliverables_tools/scripts/Verify-LineEndings.py" --staged
 status=$?
 if [ "$status" -ne 0 ]; then
     echo "[pre-commit] 行尾门禁失败：请按上方提示 renormalize 后重新提交。" >&2
+    exit "$status"
 fi
-exit "$status"
+
+for gate in Verify-NoWarnCentralized.py Verify-BuildCoverage.py; do
+    "$PYTHON" "$ROOT/non_deliverables_tools/scripts/$gate" || {
+        echo "[pre-commit] $gate 失败：按上方提示修正后重新提交。" >&2
+        exit 1
+    }
+done
+
+exit 0

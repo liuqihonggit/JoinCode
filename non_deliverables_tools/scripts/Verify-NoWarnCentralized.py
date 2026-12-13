@@ -11,6 +11,11 @@
   4. 登记表不得出现 NU 开头的码 —— restore 不导入 Directory.Build.targets，
      写在那里是静默无效的，只能进 Directory.Build.props。
   5. 同一路径前缀不得被两条登记命中（避免重复登记导致规则码分散）。
+  6. 不得出现 TreatWarningsAsErrors=false。它比 NoWarn 更彻底：NoWarn 只关掉指名的码，
+     而它把整个项目的编译器警告一起放过（包括 CS86xx 可空性），且从来没写理由。
+     2026-12-13 归零实验里清出的 8 处中 7 处是僵尸（删掉后 0 错误），
+     第 8 处（WebView2 SDK 的 IL2104/IL3000/IL3002）改成 WarningsNotAsErrors 精确降级。
+     需要豁免个别码时用 WarningsNotAsErrors 指名，不要整体关门。
 """
 
 from __future__ import annotations
@@ -40,6 +45,7 @@ ALLOWED_NOWARN_PROPS = {
 TABLE = "build/Suppressions.props"
 
 NOWARN_RE = re.compile(r"<NoWarn>(.*?)</NoWarn>", re.DOTALL)
+TWAE_OFF_RE = re.compile(r"<TreatWarningsAsErrors>\s*false\s*</TreatWarningsAsErrors>", re.IGNORECASE)
 CODE_RE = re.compile(r"\b(?:CS|JCC|NU|IL|VSTHRD|RS|IDE|CA|NETSDK|xUnit)\d+[A-Za-z]*\b")
 
 # 登记表的块格式（与 Suppressions.props 的写法绑定）。
@@ -84,6 +90,13 @@ def check_scattered() -> list[str]:
                 f"{relpath}:{line} 出现 NoWarn: {value}\n"
                 f"    → 项目级豁免只能写进 {TABLE}；{hint}"
             )
+        for match in TWAE_OFF_RE.finditer(text):
+            line = text[: match.start()].count("\n") + 1
+            errors.append(
+                f"{relpath}:{line} 出现 TreatWarningsAsErrors=false\n"
+                f"    → 它关闭的是整个项目的编译器警告（含可空性），不只是某个码\n"
+                f"    → 要豁免个别码请用 <WarningsNotAsErrors>，并说明为什么必须降级"
+            )
     return errors
 
 
@@ -94,7 +107,6 @@ def check_table() -> list[str]:
 
     errors: list[str] = []
     text = open(table_path, "r", encoding="utf-8-sig").read()
-    lines = text.split("\n")
 
     blocks = list(BLOCK_RE.finditer(text))
     if not blocks:
@@ -123,10 +135,10 @@ def check_table() -> list[str]:
         else:
             seen_prefixes[prefix] = line_no
 
-        # 2) 必须有理由注释
-        start = max(0, line_no - 11)
-        window = "\n".join(lines[start:line_no - 1])
-        if "<!--" not in window:
+        # 2) 必须有理由注释 —— 检查块内（PropertyGroup 与 NoWarn 之间）。
+        # 原实现看的是 PropertyGroup 之前 10 行，于是靠近区块标题的条目能「借用」
+        # 上一条的注释蒙过去（2026-12-13 实际发生：native_gui.host 那条无理由却通过）。
+        if "<!--" not in match.group(0):
             errors.append(f"{TABLE}:{line_no} 缺少理由注释 → {prefix}")
 
         # 4) 不得登记 restore 阶段码
@@ -151,7 +163,7 @@ def main() -> int:
     table_path = os.path.join(ROOT, TABLE)
     text = open(table_path, "r", encoding="utf-8-sig").read()
     count = len(BLOCK_RE.findall(text))
-    print(f"[OK] 豁免归零门禁通过：项目文件零 NoWarn，登记表 {count} 条（均有理由、路径有效、无 restore 码）")
+    print(f"[OK] 豁免归零门禁通过：项目文件零 NoWarn、零 TreatWarningsAsErrors=false，登记表 {count} 条（均有理由、路径有效、无 restore 码）")
     return 0
 
 

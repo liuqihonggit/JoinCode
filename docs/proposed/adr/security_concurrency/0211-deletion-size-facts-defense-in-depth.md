@@ -74,11 +74,11 @@ DeletionFacts {
 }
 ```
 
-- 实现放在 `guard_security`，**只依赖 `IFileSystem`**（不引 DI 容器、不引 LLM）。
-- 计算规则：文件取 `GetFileLength`；目录递归 `EnumerateFiles("*", AllDirectories)` + `GetFileLength` 累加；跳过 `ReparsePoint`（junction/symlink）防环与防越界计数；路径先用 `PathNormalizer.Normalize` 归一化（ADR 0095）。
+- 实现放在 `guard_hooks`，**只依赖 `IFileSystem`**（不引 DI 容器、不引 LLM）。
+- 计算规则：文件取 `GetFileLength`；目录逐层 `EnumerateFiles` / `EnumerateDirectories` 累加；跳过 `ReparsePoint`（junction/symlink）防环与防越界计数；路径先用 `PathNormalizer.Normalize` 归一化（ADR 0095），相对路径按命令工作目录解析。
 - **扫描预算**：`JCC_DELETION_SCAN_MAX_FILES`（默认 200,000）与 `JCC_DELETION_SCAN_BUDGET_MS`（默认 1500ms）双上限；任一触顶即停止并置 `IsLowerBound=true`，消息显示 `≥ 下界`。这是"实际容量"与"可用性"的折中：下界仍足以越过 0.5G 硬闸。
-- **fail-closed**（ADR 0196）：`AccessDenied` / `Unknown` → `Truncation=CannotDetermine` 且**按超阈值处理**（视为不可核验的大删除，走硬闸）；`NotFound` → 大小 0，正常放行（无可删之物）。
-- 同一删除命令在一次判定中**只算一次**；`CommandRiskContext` 增加 `DeletionFacts? Facts` 字段承载结果，供各消息构建器消费（对齐 ADR 0139"唯一数据源"）。
+- **fail-closed**（ADR 0196）：`AccessDenied` / `Unknown` → `IsUnverifiable=true` 且**按超阈值处理**（视为不可核验的大删除，走确认/硬闸）；`NotFound` → 大小 0，正常放行（无可删之物）；通配符目标无法核验 → `Unknown`。
+- 同一删除命令在一次判定中**只算一次**；`CommandRiskContext` 增加 `DeletionFacts? Facts` 字段承载结果，供各消息构建器消费（对齐 ADR 0139"唯一数据源"）。当前切片先由 shell 防御链 `DeletionConfirmNode` 消费，权限管道接入列入下一切片。
 
 ### 2.2 事实注入消息（用户第 1、2 点：三思 + 路径是否截断）
 
@@ -116,7 +116,9 @@ DeletionFacts {
 
 新增 `DeletionTwoPhaseConfirmNode`，插入 `BashDefenseService` 链（`dangerous-command` 之后、`argv-hash` 之前），新增 `GuardConfirmMode.DeletionConfirm` 以在审计中区分触发源：
 
-- 触发条件（满足任一，**用户 2026-12-14 明确「任何嫌疑都触发」**）：`Recurse` + `Force` 组合 / `Facts.TotalBytes > JCC_DELETION_CAUTION_BYTES`（默认 1 MiB）/ `Facts.IsNonEmpty` / `Truncation != NotSuspected`（含 `CannotDetermine`，fail-closed）/ `IsAncestorOfSessionCreatedPath=true`；
+- 触发条件（满足任一，**用户 2026-12-14 明确「任何嫌疑都触发」**）：`Facts.IsNonEmpty` / `Facts.TotalBytes > JCC_DELETION_CAUTION_BYTES`（默认 1 MiB）/ `Facts.IsLowerBound` / `Truncation != NotSuspected`（含 `CannotDetermine`，fail-closed）/ `IsAncestorOfSessionCreatedPath=true` / `Facts.IsUnverifiable`；
+  - `Recurse + Force` 本身不单独触发：空目录 `rm -rf ./build` 按验收表放行，避免误报让用户关防护（用户 §2.3 修正的边界）；
+  - 一条命令含多个删除目标时逐个统计并合并，禁止只看 `ReferencedPaths.FirstOrDefault()`；
 - 第一轮：返回拒绝，含 §2.2 事实块 + `ArgvHashNode.ComputeArgvHash` 算出的 `#xxxxxx`，要求 AI **原样重发命令并附带 hash**；
 - 第二轮：`ConfirmedCommand` 与当前命令逐字相等且 hash 匹配才放行到后续权限管道；任一不符 → 拒绝并提示完整重生成（不在错误串上局部修补，ADR 0113 约束 1/5）；
 - 与 ADR 0171 的关系：本节点在 shell 防御链，**不受单次执行票据短路**；Ask 模式用户确认后的 retry 仍需满足本节点的 hash 要求。二者是串联而非替代。
@@ -142,20 +144,20 @@ DeletionFacts {
 
 | 项 | 环境变量 | 默认 | 语义 |
 |---|---|---|---|
-| 总开关 | `JCC_DELETION_FACTS_GUARD` | 启用（显式 false 才关） | fail-safe：拼错值不关防护 |
-| 硬阈 | `JCC_DELETION_WARN_BYTES` | 536870912 | ≤0 或非法回退默认 |
+| 总开关 | `JCC_DELETION_CONFIRM` | 启用（显式 false 才关） | fail-safe：拼错值不关防护 |
+| 硬阈 | `JCC_DELETION_WARN_BYTES` | 536870912 | 下一切片（容量硬闸） |
 | 两阶段软阈 | `JCC_DELETION_CAUTION_BYTES` | 1048576 | 低于此值且无其他信号则跳过 |
 | 扫描上限 | `JCC_DELETION_SCAN_MAX_FILES` | 200000 | 触顶置 `IsLowerBound` |
 | 扫描时限 | `JCC_DELETION_SCAN_BUDGET_MS` | 1500 | 触顶置 `IsLowerBound` |
 
-`JccFeatureFlag` 枚举新增 `DeletionFactsGuard`，同步 XML 注释与 `IsEnabled` 分支；启动诊断打印开关与阈值。所有删除**无论开关状态都计算容量**（用户第 2 点"任何删除都要做实际容量大小计算"），开关只控制拦截动作：关闭时仍计算并把事实写入审计/工具结果，仅不执行两阶段确认与硬闸。
+`JccFeatureFlag` 枚举新增 `DeletionConfirm`，同步 XML 注释与 `IsEnabled` 分支；启动诊断打印开关与阈值。当前切片开关只控制 `DeletionConfirmNode` 的拦截动作；关闭时不做容量扫描（避免为已关闭的防护付出 IO），审计/权限管道消费与"无论开关都算容量"在下一切片统一。
 
 ### 2.7 `IFileSystem` 与消费点
 
-- 计算：`IDeletionFactsProvider`（`guard_security`）→ `IFileSystem`。
-- Shell 消费：`DeletionFactsNode`（算事实）+ `DeletionTwoPhaseConfirmNode` + `DeletionSizeGuardNode`，注册进 `bash-defense-chain` profile 消费点（ADR 0113 的 node 化链，不改调用方拼链代码）。
-- 权限管道消费：`DangerousCommandProtectionMiddleware`（Bypass 前 + delete detector 分支）、`DeletionRiskHandlerBase`（消息拼接）。
-- 事实回显：成功删除的工具结果追加一行容量诊断（新增 shell 结果中间件；若实施成本过高则降为审计日志 + 失败/确认路径回显，在 TASK 中定）。
+- 计算：`IDeletionFactsProvider`（`guard_hooks`）→ `IFileSystem`。
+- Shell 消费：`DeletionConfirmNode`（算事实 + 两阶段确认）注册进 `bash-defense-chain` profile 消费点（ADR 0113 的 node 化链，不改调用方拼链代码）。`DeletionFactsNode` / `DeletionSizeGuardNode` / `IWrittenPathRegistry` 为下一切片。
+- 权限管道消费：`DangerousCommandProtectionMiddleware`（Bypass 前 + delete detector 分支）、`DeletionRiskHandlerBase`（消息拼接）— 下一切片。
+- 事实回显：成功删除的工具结果追加一行容量诊断（新增 shell 结果中间件；若实施成本过高则降为审计日志 + 失败/确认路径回显，在 TASK 中定）— 下一切片。
 - 服务装配：唯一真相仍是 `resources/composition/services/*.yaml`（ADR 0180），不新增 `[Register]` 声明。
 
 ## 3. 四列验收表
@@ -164,7 +166,7 @@ DeletionFacts {
 |---|---|---|---|---|
 | 任何删除计算容量并得到 `DeletionFacts` | `IDeletionFactsProvider` + `DeletionFactsProvider`（`guard_hooks`） | Shell 防御链 | ✅ | ✅ 单测 `DeletionFactsProvider` 递归累计 |
 | 事实注入拒绝/确认消息（含截断结论） | `DeletionConfirmNode` 事实块 | 删除确认第一轮拒绝 | ✅ | ✅ `NonEmptyDelete_FirstRound` 断言路径/非空/截断 |
-| 任何嫌疑触发两阶段确认（原样重发 + hash） | `DeletionConfirmNode` + `ArgvHashNode` | `bash-defense-chain:deletion-confirm` (priority 150) | ✅ | ✅ 10/10 单测 + 端到端防御链拦截 |
+| 任何嫌疑触发两阶段确认（原样重发 + hash） | `DeletionConfirmNode` + `ArgvHashNode` | `bash-defense-chain:deletion-confirm` (priority 150) | ✅ | ✅ 17/17 单测 + 端到端防御链拦截 |
 | ≥0.5G 容量硬闸全模式拒绝 | 本切片未实施（下一切片） | Bypass/Unattended 收口 | ☐ | ☐ |
 | 截断嫌疑识别为触发信号 | `DeletionFactsProvider.DetectTruncation` | 事实块 + 触发 | ✅ | ✅ `TruncatedPath_Suspected` + `ChangedCommand` 拒绝 |
 | 祖先删除识别 | `IWrittenPathRegistry` 未实施，DTO 字段预留 | — | ☐ | ☐ |
@@ -207,4 +209,4 @@ DeletionFacts {
 - "≥0.5G 全模式拒绝且不可覆盖"会阻断个别合法大目录清理；刻意选择保守（用户明确"宁可停止这一轮对话"），并提供显式提示让用户手动执行。
 - NativeAOT 下需避免反射序列化 `DeletionFacts`；用手工结构或 JsonContext DTO。
 
-<!-- 本 ADR 尚未实施：状态保持 proposed；编译与真机验收完成后按 ADR 0193 状态转换迁至 implemented，并补齐 Auto Decision 注释 -->
+<!-- 本 ADR 部分实施（切片一：事实层 + 两阶段确认已落地并验收；容量硬闸、祖先登记、权限管道消费为下一切片）。整体仍保持 proposed，待全部切片完成按 ADR 0193 迁移至 implemented。 -->

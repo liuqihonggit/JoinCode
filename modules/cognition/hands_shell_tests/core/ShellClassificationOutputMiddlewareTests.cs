@@ -99,6 +99,19 @@ public class ShellClassificationMiddlewareTests {
         context.Result.Should().NotBeNull("错误 hash 不得退让");
         context.Result!.IsError.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task InvokeAsync_NonDeletionDestructive_ValidSecondRound_StillBlocked() {
+        await using var sut = CreateDestructiveMiddleware();
+        var command = "git reset --hard HEAD";
+        var hash = new ArgvHashNode().ComputeArgvHash(command);
+        var context = CreateContext(command, command, hash);
+
+        await sut.InvokeAsync(context, static (_, _) => Task.CompletedTask, CancellationToken.None);
+
+        context.Result.Should().NotBeNull("非删除命令不得借删除确认码绕过 Destructive 分类");
+        context.Result!.IsError.Should().BeTrue();
+    }
 }
 
 /// <summary>

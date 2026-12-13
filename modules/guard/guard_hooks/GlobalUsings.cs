@@ -12,6 +12,7 @@ global using Core.Security.DangerClassification;
 global using Core.Security.Scanners;
 global using Core.Security.Services;
 global using Core.Utils;
+global using Infrastructure.Configuration;
 global using Infrastructure.IO.Services.FileOps;
 global using Infrastructure.Pipeline;
 global using Infrastructure.Shell;

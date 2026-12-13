@@ -24,10 +24,11 @@ public sealed partial class ShellClassificationMiddleware : ServiceEntity, IShel
 
     /// <inheritdoc />
     public Task InvokeAsync(ShellPipelineContext context, MiddlewareDelegate<ShellPipelineContext> next, CancellationToken ct) {
-        // 二阶段确认第二轮：命令逐字回传 + argv hash 匹配时，Destructive 分类须退让，
-        // 否则外层分类会把已通过 DeletionConfirmNode 确认的合法二次调用再次短路（真机缺陷）。
-        // 条件与 DeletionConfirmNode 第二轮完全一致；PathViolation 等其他分类不受影响。
+        // 二阶段确认第二轮：仅删除命令 + 命令逐字回传 + argv hash 匹配时，Destructive 分类才退让。
+        // 限定删除命令是防止该分支被当成任意 Destructive 命令的自助放行口；PathViolation 等分类不受影响。
         var confirmedSecondRound =
+            JccFeatureFlags.DeletionConfirmEnabled &&
+            DeletionConfirmNode.IsDeletionCommand(context.Command) &&
             context.ConfirmedCommand is not null &&
             string.Equals(context.ConfirmedCommand, context.Command, StringComparison.Ordinal) &&
             ConfirmHashNode.ValidateArgvHash(context.Command, context.ArgvHash);

@@ -257,7 +257,12 @@ public sealed class BashDefenseService {
         if (_deletionConfirmNode is null)
             return ValueTask.FromResult<ToolResult?>(null);
 
-        if (!_deletionConfirmNode.TryEvaluate(ctx.CurrentCommand, ctx.ConfirmedCommand, ctx.ArgvHash, out var rejection))
+        if (!_deletionConfirmNode.TryEvaluate(
+                ctx.CurrentCommand,
+                ctx.WorkingDirectory,
+                ctx.ConfirmedCommand,
+                ctx.ArgvHash,
+                out var rejection))
             return ValueTask.FromResult<ToolResult?>(null);
 
         var diag = ToolDiagnostic.Create(

@@ -31,9 +31,9 @@ public sealed class DeletionConfirmNode {
     /// </summary>
     public DeletionConfirmNode(IDeletionFactsProvider facts, ArgvHashNode argvHash)
         : this(facts, argvHash, static () => JccFeatureFlags.DeletionConfirmEnabled,
-               ReadLong(JccEnvVar.DeletionCautionBytes.ToValue(), DefaultCautionBytes),
-               ReadInt(JccEnvVar.DeletionScanMaxFiles.ToValue(), DefaultMaxFiles),
-               ReadInt(JccEnvVar.DeletionScanBudgetMs.ToValue(), DefaultBudgetMs)) {
+               ReadLong(EnvHelper.Get(JccEnvVar.DeletionCautionBytes), DefaultCautionBytes),
+               ReadInt(EnvHelper.Get(JccEnvVar.DeletionScanMaxFiles), DefaultMaxFiles),
+               ReadInt(EnvHelper.Get(JccEnvVar.DeletionScanBudgetMs), DefaultBudgetMs)) {
     }
 
     /// <summary>
@@ -60,56 +60,69 @@ public sealed class DeletionConfirmNode {
         _budgetMs = budgetMs > 0 ? budgetMs : DefaultBudgetMs;
     }
 
-    private static long ReadLong(string name, long fallback) =>
-        long.TryParse(Environment.GetEnvironmentVariable(name), out var v) && v > 0 ? v : fallback;
+    private static long ReadLong(string? rawValue, long fallback) =>
+        long.TryParse(rawValue, out var v) && v > 0 ? v : fallback;
 
-    private static int ReadInt(string name, int fallback) =>
-        int.TryParse(Environment.GetEnvironmentVariable(name), out var v) && v > 0 ? v : fallback;
+    private static int ReadInt(string? rawValue, int fallback) =>
+        int.TryParse(rawValue, out var v) && v > 0 ? v : fallback;
+
+    /// <summary>
+    /// 判断命令中是否包含删除动作（含管道右侧、<c>;</c> / <c>&amp;&amp;</c> 子命令）。
+    /// <para>与 <see cref="TryEvaluate"/> 共用同一识别口径；外层分类中间件用它限定退让范围。</para>
+    /// </summary>
+    /// <param name="command">原始命令字符串。</param>
+    /// <returns>包含删除命令返回 true。</returns>
+    public static bool IsDeletionCommand(string command) {
+        if (string.IsNullOrWhiteSpace(command)) return false;
+
+        foreach (var stage in ShellCommand.SplitPipelineStages(command)) {
+            if (string.IsNullOrWhiteSpace(stage)) continue;
+            try {
+                if (IsDeletionCommand(ShellCommand.Parse(stage))) return true;
+            } catch {
+                // 无法解析时不在识别层扩大范围；TryEvaluate 同样跳过该段，后续防御步骤仍按 fail-closed 处理。
+                continue;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsDeletionCommand(ShellCommand parsed) =>
+        DangerousCommandCatalog.AllDeletionCommands.Contains(parsed.CommandName);
 
     /// <summary>
     /// 评估删除命令是否需要二阶段确认。
     /// </summary>
     /// <param name="command">当前命令。</param>
+    /// <param name="workingDirectory">命令的工作目录（用于解析相对路径；null 用进程当前目录）。</param>
     /// <param name="confirmedCommand">第二轮回传的已确认命令（null 表示第一轮）。</param>
     /// <param name="argvHash">第二轮回传的确认码。</param>
     /// <param name="rejection">需拦截时返回给 AI 的拒绝消息（含事实块与确认码）；放行时为 null。</param>
     /// <returns>需要拦截返回 true（<paramref name="rejection"/> 有效）；放行返回 false。</returns>
-    public bool TryEvaluate(string command, string? confirmedCommand, string? argvHash, [NotNullWhen(true)] out string? rejection) {
+    public bool TryEvaluate(
+        string command,
+        string? workingDirectory,
+        string? confirmedCommand,
+        string? argvHash,
+        [NotNullWhen(true)] out string? rejection) {
         rejection = null;
         if (!_isEnabled()) return false;
 
-        // 首词（含 ; / && / 管道拆分取最严）判断是否为删除命令
-        var subcommands = ShellCommand.SplitSubcommands(command);
-        var deleteTargets = new List<(ShellCommand Parsed, DeletionFacts Facts)>();
-        foreach (var sub in subcommands) {
+        // 按「最小执行单元」拆段（含管道右侧）：Get-ChildItem | Remove-Item 也必须能命中。
+        var suspects = new List<DeletionFacts>();
+        foreach (var sub in ShellCommand.SplitPipelineStages(command)) {
             if (string.IsNullOrWhiteSpace(sub)) continue;
             ShellCommand parsed;
             try { parsed = ShellCommand.Parse(sub); }
             catch { continue; }
-            if (!DangerousCommandCatalog.AllDeletionCommands.Contains(parsed.CommandName))
-                continue;
+            if (!IsDeletionCommand(parsed)) continue;
 
-            var target = parsed.ReferencedPaths.FirstOrDefault();
-            var facts = target is not null
-                ? _facts.Compute(target, _maxFiles, _budgetMs)
-                : BuildNoTargetFacts(sub, parsed);
-
-            // 截断检测须针对原始子命令串（解析后的 target 已丢失"路径后接裸词"上下文）
-            var truncation = DeletionFactsProvider.DetectTruncation(sub);
-            if (truncation != DeletionTruncationVerdict.NotSuspected || facts.Truncation == DeletionTruncationVerdict.NotSuspected)
-                facts = facts with { Truncation = truncation };
-
-            deleteTargets.Add((parsed, facts));
+            var facts = ComputeFacts(parsed, sub, workingDirectory);
+            if (HasSuspicions(facts)) suspects.Add(facts);
         }
 
-        if (deleteTargets.Count == 0) return false; // 非删除命令
-
-        // 任一删除目标有嫌疑 → 需要二阶段确认；取嫌疑最大者作为事实代表
-        DeletionFacts? suspect = null;
-        foreach (var (_, facts) in deleteTargets) {
-            if (HasSuspicions(facts)) { suspect = facts; break; }
-        }
-        if (suspect is null) return false; // 全部无嫌疑，放行
+        if (suspects.Count == 0) return false; // 非删除命令，或全部无嫌疑
+        var suspect = SelectRepresentative(suspects);
 
         // ── 第二轮：逐字相等 + hash 匹配才放行 ──
         if (confirmedCommand is not null) {
@@ -129,16 +142,143 @@ public sealed class DeletionConfirmNode {
         return true;
     }
 
+    /// <summary>计算一条删除子命令的全部目标事实 — 多目标逐个统计后合并，避免只看第一个而漏掉后面的非空目录。</summary>
+    private DeletionFacts ComputeFacts(ShellCommand parsed, string subcommand, string? workingDirectory) {
+        var truncation = DeletionFactsProvider.DetectTruncation(subcommand);
+        var targets = ExtractDeleteTargets(parsed);
+        if (targets.Count == 0)
+            return BuildNoTargetFacts(parsed, truncation);
+
+        var facts = new List<DeletionFacts>(targets.Count);
+        foreach (var target in targets) {
+            if (target.IndexOf('*') >= 0 || target.IndexOf('?') >= 0) {
+                facts.Add(new DeletionFacts {
+                    TargetPath = target,
+                    Status = DeletionPathStatus.Unknown,
+                    Truncation = truncation,
+                });
+                continue;
+            }
+
+            var resolved = ResolveTargetPath(target, workingDirectory);
+            facts.Add(_facts.Compute(resolved, _maxFiles, _budgetMs) with { Truncation = truncation });
+        }
+
+        return CombineFacts(facts, truncation);
+    }
+
     /// <summary>
-    /// 事实层无法解析目标路径时 — 构造不可核验事实（fail-closed：按有嫌疑处理）。
+    /// 提取删除目标 — 从 <see cref="ShellCommand.ReferencedPaths"/> 出发并剔除开关式 token。
+    /// <para>
+    /// 不能直接用 <c>ReferencedPaths.FirstOrDefault()</c>：<c>del /f /s /q C:\dir</c> 的
+    /// <c>/f</c> / <c>/s</c> / <c>/q</c> 会被 <see cref="ShellCommand"/> 识别成 Unix 路径，
+    /// 只看第一个等于不检查真正的 <c>C:\dir</c>。
+    /// </para>
     /// </summary>
-    private static DeletionFacts BuildNoTargetFacts(string subcommand, ShellCommand parsed) {
+    internal static IReadOnlyList<string> ExtractDeleteTargets(ShellCommand parsed) {
+        var result = new List<string>();
+        foreach (var path in parsed.ReferencedPaths) {
+            var token = path.Trim().Trim('"', '\'').TrimEnd(',');
+            if (token.Length == 0) continue;
+            if (IsFlagToken(parsed.CommandName, token)) continue;
+            result.Add(token);
+        }
+        return result;
+    }
+
+    private static bool IsFlagToken(string commandName, string token) {
+        if (token[0] == '-') return true; // -Recurse / -rf 等（ReferencedPaths 通常已排除，这里再兜底）
+        if (token[0] != '/') return false;
+
+        // cmd 删除命令的 /s /q /f /a /p、/a:r 等单字母开关；Unix 绝对路径（/tmp/foo）保留。
+        if (!IsCmdDeletionCommand(commandName)) return false;
+        return token.Length <= 3 || token.Contains(':');
+    }
+
+    private static bool IsCmdDeletionCommand(string commandName) =>
+        commandName.Equals("del", StringComparison.OrdinalIgnoreCase)
+        || commandName.Equals("erase", StringComparison.OrdinalIgnoreCase)
+        || commandName.Equals("rmdir", StringComparison.OrdinalIgnoreCase)
+        || commandName.Equals("rd", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>相对路径按命令的工作目录解析成绝对路径 — 不能依赖进程 cwd（工作目录可由工具参数指定）。</summary>
+    internal static string ResolveTargetPath(string target, string? workingDirectory) {
+        var trimmed = target.Trim();
+        var normalized = PathNormalizer.Normalize(trimmed);
+        if (normalized.Length == 0) return trimmed; // "/" / "\" 等根路径被 PathNormalizer 去尾后为空，原样保留
+        if (Path.IsPathRooted(normalized)) {
+            // "C:\" 会被归一化成 "C:"，补回分隔符避免 DirectoryExists 落到盘符当前目录。
+            if (normalized.Length == 2 && normalized[1] == ':'
+                && (trimmed.EndsWith('\\') || trimmed.EndsWith('/')))
+                return normalized + Path.DirectorySeparatorChar;
+            return normalized;
+        }
+
+        var baseDirectory = string.IsNullOrWhiteSpace(workingDirectory)
+            ? Environment.CurrentDirectory
+            : workingDirectory;
+        try {
+            return Path.GetFullPath(Path.Combine(baseDirectory, normalized));
+        } catch {
+            return Path.Combine(baseDirectory, normalized);
+        }
+    }
+
+    /// <summary>合并多个目标的事实 — 容量/数量求和；任一目标不可核验时整体按 fail-closed 保留。</summary>
+    private static DeletionFacts CombineFacts(
+        IReadOnlyList<DeletionFacts> facts,
+        DeletionTruncationVerdict truncation) {
+        if (facts.Count == 1) return facts[0];
+
+        var status = facts.Any(static f => f.Status == DeletionPathStatus.AccessDenied)
+            ? DeletionPathStatus.AccessDenied
+            : facts.Any(static f => f.Status == DeletionPathStatus.Unknown)
+                ? DeletionPathStatus.Unknown
+                : facts.Any(static f => f.Status == DeletionPathStatus.Found)
+                    ? DeletionPathStatus.Found
+                    : DeletionPathStatus.NotFound;
+
+        return new DeletionFacts {
+            TargetPath = string.Join(
+                " | ",
+                facts.Select(static f => f.TargetPath).Distinct(StringComparer.OrdinalIgnoreCase)),
+            TotalBytes = facts.Sum(static f => f.TotalBytes),
+            FileCount = facts.Sum(static f => f.FileCount),
+            DirectoryCount = facts.Sum(static f => f.DirectoryCount),
+            IsLowerBound = facts.Any(static f => f.IsLowerBound),
+            Status = status,
+            Truncation = truncation,
+        };
+    }
+
+    /// <summary>事实层无法解析目标路径时 — 构造不可核验事实（fail-closed：按有嫌疑处理）。</summary>
+    private static DeletionFacts BuildNoTargetFacts(ShellCommand parsed, DeletionTruncationVerdict truncation) {
         return new DeletionFacts {
             TargetPath = $"(无法从命令解析目标: {parsed.CommandName})",
             TotalBytes = 0,
             Status = DeletionPathStatus.Unknown,
-            Truncation = DeletionTruncationVerdict.CannotDetermine,
+            Truncation = truncation,
         };
+    }
+
+    /// <summary>
+    /// 选取代表性嫌疑事实 — 不可核验 / 下界 / 截断优先，其次容量最大。
+    /// </summary>
+    private static DeletionFacts SelectRepresentative(IReadOnlyList<DeletionFacts> suspects) {
+        var best = suspects[0];
+        foreach (var candidate in suspects.Skip(1)) {
+            var candidateRank = SuspectRank(candidate);
+            var bestRank = SuspectRank(best);
+            if (candidateRank > bestRank || (candidateRank == bestRank && candidate.TotalBytes > best.TotalBytes))
+                best = candidate;
+        }
+        return best;
+    }
+
+    private static int SuspectRank(DeletionFacts facts) {
+        if (facts.IsUnverifiable) return 3;
+        if (facts.IsLowerBound) return 2;
+        return facts.Truncation != DeletionTruncationVerdict.NotSuspected ? 1 : 0;
     }
 
     /// <summary>
@@ -157,33 +297,30 @@ public sealed class DeletionConfirmNode {
     // ════════════════════════════════════════════════════════════════════
 
     private static string BuildFirstRoundMessage(string command, DeletionFacts f, string hash) {
-        var truncationText = f.Truncation switch {
-            DeletionTruncationVerdict.Suspected => "疑似 — 命令中出现 path-like token 后接裸词或引号失配",
-            DeletionTruncationVerdict.CannotDetermine => "无法判定（按有嫌疑处理）",
-            _ => "未发现",
-        };
         return $"""
             删除操作需要二阶段确认（第一轮）。系统实测事实如下，非推测：
 
-            {BuildFactBlock(f, truncationText)}
+            {BuildFactBlock(f)}
 
             原始命令：{command}
             确认码：#{hash}
 
-            ✅ 确认执行：原样重发完全相同的命令，并附参数 confirmed_command='{Escape(command)}'、argv_hash='#{hash}'
+            ✅ 确认执行：原样重发上面完全相同的命令，并附参数 confirmed_command 与 argv_hash='#{hash}'
             ✅ 作废重发：直接输入新命令即可（视为新一轮第一轮，无需额外作废指令）
             ✅ 更安全做法：只删本次创建的子目录，或 Move-Item 到 .xxx/ 归档目录
-            ❌ 禁止：改写成 rmdir/cmd /c/del 别名、拆成多次小删除、切 Bypass — 全部仍会命中本闸
+            ❌ 禁止：改写成 rmdir/cmd /c/del 别名、拆成多次小删除、切 Bypass — 其他防护层仍会审查
             ⚠️ 确认码由命令解析结果计算，无法从意图反推；两轮命令必须逐字一致。
             """;
     }
 
-    private static string BuildFactBlock(DeletionFacts f, string truncationText) =>
+    private static string BuildFactBlock(DeletionFacts f) =>
         $"""
         - 路径：{f.TargetPath}
-        - 容量：{(f.IsLowerBound ? "≥ " : "")}{DeletionFacts.FormatBytes(f.TotalBytes)} / {f.FileCount} 文件 / {f.DirectoryCount} 子目录
-        - 是否非空：{f.IsNonEmpty}
-        - 路径截断：{truncationText}
+        - 状态：{StatusText(f.Status)}
+        - 容量：{(f.IsLowerBound ? "≥ " : "")}{DeletionFacts.FormatBytes(f.TotalBytes)}
+          / {f.FileCount} 文件 / {f.DirectoryCount} 子目录
+        - 是否非空：{(f.IsNonEmpty ? "是" : "否")}
+        - 路径截断：{TruncationText(f.Truncation)}
         - 祖先关系：{(f.IsAncestorOfSessionCreatedPath ? "是 — 该路径是本次会话已写入路径的祖先" : "未命中")}
         """;
 
@@ -194,7 +331,7 @@ public sealed class DeletionConfirmNode {
         第一轮命令：{confirmed}
         第二轮命令：{current}
 
-        {BuildFactBlock(f, f.Truncation.ToString())}
+        {BuildFactBlock(f)}
 
         ✅ 作废重发：直接输入新命令即可（视为新一轮第一轮）
         ⚠️ 不要在错误字符串上局部修补；请完整重新生成命令。
@@ -207,11 +344,22 @@ public sealed class DeletionConfirmNode {
         提供的确认码：{provided ?? "(未提供)"}
         期望的确认码：#{expected}
 
-        {BuildFactBlock(f, f.Truncation.ToString())}
+        {BuildFactBlock(f)}
 
         ✅ 作废重发：直接输入新命令即可（视为新一轮第一轮，重新计算确认码）
         ⚠️ 确认码由命令解析结果计算；不匹配说明命令或确认码被扰动。
         """;
 
-    private static string Escape(string s) => s.Replace("'", "''", StringComparison.Ordinal);
+    private static string StatusText(DeletionPathStatus status) => status switch {
+        DeletionPathStatus.NotFound => "目标不存在",
+        DeletionPathStatus.AccessDenied => "访问被拒绝（容量不可核验，按超大删除处理）",
+        DeletionPathStatus.Unknown => "无法核验（按有嫌疑处理）",
+        _ => "存在",
+    };
+
+    private static string TruncationText(DeletionTruncationVerdict verdict) => verdict switch {
+        DeletionTruncationVerdict.Suspected => "疑似 — 命令中出现 path-like token 后接裸词或引号失配",
+        DeletionTruncationVerdict.CannotDetermine => "无法判定（按有嫌疑处理）",
+        _ => "未发现",
+    };
 }

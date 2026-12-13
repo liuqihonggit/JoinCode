@@ -3,7 +3,7 @@ namespace Core.Hooks.Execution.Interception.Defense;
 /// <summary>
 /// 删除事实提供者 — 递归累加目标容量，检测路径截断嫌疑，fail-closed（ADR 0211 §2.1/§2.3）。
 /// <para>
-/// 只依赖 <see cref="IFileSystem"/>；跳过 ReparsePoint（junction/symlink）防环与防越界计数；
+/// 只依赖 <see cref="IFileSystem"/>；递归时跳过 ReparsePoint（junction/symlink）防环与防越界计数；
 /// 双预算（文件数 + 时限）触顶即停并置 <see cref="DeletionFacts.IsLowerBound"/>。
 /// </para>
 /// </summary>
@@ -77,42 +77,43 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
     /// <summary>目录容量统计结果。</summary>
     private readonly record struct DirectoryScanResult(long TotalBytes, int FileCount, int DirCount, bool IsLowerBound);
 
-    /// <summary>递归统计目录容量 — 双预算（文件数 + 时限）触顶即停。</summary>
+    /// <summary>
+    /// 递归统计目录容量 — 双预算（文件数 + 时限）触顶即停。
+    /// <para>逐层枚举而非 <see cref="SearchOption.AllDirectories"/>：目录重解析点必须跳过，
+    /// 否则 junction 指向上级目录会把容量放大甚至耗尽预算。</para>
+    /// </summary>
     private DirectoryScanResult ComputeDirectory(string dir, int maxFiles, int budgetMs) {
         var limit = Math.Max(1, maxFiles);
         var deadline = DateTime.UtcNow.AddMilliseconds(Math.Max(1, budgetMs));
         long totalBytes = 0;
         var fileCount = 0;
+        var dirCount = 0;
+        var pending = new Stack<string>();
+        pending.Push(dir);
 
-        foreach (var file in EnumerateFilesSafe(dir)) {
-            if (fileCount >= limit || DateTime.UtcNow >= deadline)
-                return new DirectoryScanResult(totalBytes, fileCount, CountDirs(dir, limit), true);
-            if (IsReparsePoint(file)) continue;
-            totalBytes += SafeFileLength(file);
-            fileCount++;
+        while (pending.Count > 0) {
+            if (fileCount >= limit || dirCount >= limit || DateTime.UtcNow >= deadline)
+                return new DirectoryScanResult(totalBytes, fileCount, dirCount, true);
+
+            var current = pending.Pop();
+            foreach (var subDirectory in _fs.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly)) {
+                if (IsReparsePoint(subDirectory)) continue;
+                dirCount++;
+                if (dirCount >= limit || DateTime.UtcNow >= deadline)
+                    return new DirectoryScanResult(totalBytes, fileCount, dirCount, true);
+                pending.Push(subDirectory);
+            }
+
+            foreach (var file in _fs.EnumerateFiles(current, "*", SearchOption.TopDirectoryOnly)) {
+                if (fileCount >= limit || DateTime.UtcNow >= deadline)
+                    return new DirectoryScanResult(totalBytes, fileCount, dirCount, true);
+                if (IsReparsePoint(file)) continue;
+                totalBytes += SafeFileLength(file);
+                fileCount++;
+            }
         }
 
-        return new DirectoryScanResult(totalBytes, fileCount, CountDirs(dir, limit), false);
-    }
-
-    /// <summary>轻量统计子目录数（上限触顶返回上限，调用方据此置下界）。</summary>
-    private int CountDirs(string dir, int limit) {
-        var count = 0;
-        foreach (var _ in EnumerateDirsSafe(dir)) {
-            count++;
-            if (count >= limit) return count;
-        }
-        return count;
-    }
-
-    private IEnumerable<string> EnumerateFilesSafe(string dir) {
-        foreach (var f in _fs.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
-            yield return f;
-    }
-
-    private IEnumerable<string> EnumerateDirsSafe(string dir) {
-        foreach (var d in _fs.EnumerateDirectories(dir, "*", SearchOption.AllDirectories))
-            yield return d;
+        return new DirectoryScanResult(totalBytes, fileCount, dirCount, false);
     }
 
     private long SafeFileLength(string path) {
@@ -128,8 +129,16 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
 
     private static string NormalizePath(string path) {
         if (string.IsNullOrWhiteSpace(path)) return path;
-        try { return PathNormalizer.Normalize(path); }
-        catch { return path; }
+        try {
+            var normalized = PathNormalizer.Normalize(path);
+            if (normalized.Length == 0) return path.Trim(); // 根路径 "/" / "\" 不能被去尾成空串
+            if (normalized.Length == 2 && normalized[1] == ':'
+                && (path.Trim().EndsWith('\\') || path.Trim().EndsWith('/')))
+                return normalized + Path.DirectorySeparatorChar;
+            return normalized;
+        } catch {
+            return path;
+        }
     }
 
     /// <summary>
@@ -166,21 +175,30 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
     private static bool LooksLikePath(string token) {
         if (token.Length < 2) return false;
         // 盘符路径 C:\ / C:/ 或 UNC \\ 或 Unix 绝对 / 或相对 .\ ../
-        return (token.Length >= 3 && char.IsLetter(token[0]) && token[1] == ':' && (token[2] == '\\' || token[2] == '/'))
+        return (token.Length >= 3 && char.IsLetter(token[0]) && token[1] == ':'
+                && (token[2] == '\\' || token[2] == '/'))
             || token.StartsWith("\\\\", StringComparison.Ordinal)
             || token.StartsWith('/')
             || token.StartsWith(".\\", StringComparison.Ordinal)
             || token.StartsWith("../", StringComparison.Ordinal);
     }
 
-    /// <summary>轻量分词：按空白切分，保留双引号包裹为单个 token。</summary>
+    /// <summary>轻量分词：按空白切分，保留引号包裹为单个 token。</summary>
     private static IReadOnlyList<string> Tokenize(string input) {
         var result = new List<string>();
         var current = new System.Text.StringBuilder();
-        var inQuotes = false;
+        var quoteChar = '\0';
         foreach (var c in input) {
-            if (c == '"') { inQuotes = !inQuotes; continue; }
-            if (char.IsWhiteSpace(c) && !inQuotes) {
+            if (quoteChar != '\0') {
+                if (c == quoteChar) quoteChar = '\0';
+                else current.Append(c);
+                continue;
+            }
+            if (c is '"' or '\'') {
+                quoteChar = c;
+                continue;
+            }
+            if (char.IsWhiteSpace(c)) {
                 if (current.Length > 0) { result.Add(current.ToString()); current.Clear(); }
                 continue;
             }

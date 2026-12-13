@@ -185,11 +185,13 @@ StartsWith('%(Item.Identity)', $([System.StringComparison]::OrdinalIgnoreCase))
 
 门禁加了第 6 项检查：不得出现 `TreatWarningsAsErrors=false`。
 
-### 8.3 门禁自己也有一个「借用注释」的漏洞
+### 8.3 门禁自己的两个漏洞 —— 它们都验证不出自己
 
-`Verify-NoWarnCentralized.py` 的「每条登记必须有理由」原本检查 `PropertyGroup` **之前 10 行**内有没有 `<!--`。于是紧邻区块标题或上一条登记的条目，可以**借用别人的注释**通过 —— 新加的 `native_gui.host` 那条就无理由过了闸。
+**① 可以借用邻居的注释。** 「每条登记必须有理由」原本检查 `PropertyGroup` **之前 10 行**内有没有 `<!--`。于是紧邻区块标题或上一条登记的条目，可以**借用别人的注释**通过 —— 新加的 `native_gui.host` 那条就无理由过了闸。改为检查**块内**（`PropertyGroup` 与 `NoWarn` 之间），标准同时提高一档：每条必须自己写理由。
 
-改为检查**块内**（`PropertyGroup` 与 `NoWarn` 之间）。这同时把标准提高了一档：每条必须自己写理由，不能靠邻居。
+**② 在 Windows 上跑不出「大小写敏感」的 bug。** 门禁接入 CI 后第一次跑，**16 条登记全部被判成僵尸**。原因：登记表路径强制全小写（`Directory.Build.targets` 里统一 `ToLowerInvariant()`），而 `os.path.exists(小写路径)` 在 Windows/macOS 上会通过、在 Linux 上不会。
+
+这两条合起来说明一件事：**门禁自己也必须跑在「与本地有差异」的环境里才算数**。第一版门禁在本地全绿、在 CI 全红，和 §8 开头那次假绿是同一个病 —— 本地环境的宽容会掩盖问题，无论被掩盖的是代码还是检查代码的脚本。
 
 ### 8.4 修正后的事实
 

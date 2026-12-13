@@ -28,6 +28,9 @@ public enum JccFeatureFlag {
 
     /// <summary>仓库大小写体检（<c>JCC_REPO_CASE_AUDIT</c>，未设置=启用；只读检测，显式 false 才关闭）。</summary>
     RepoCaseAudit,
+
+    /// <summary>删除二阶段确认（<c>JCC_DELETION_CONFIRM</c>，未设置=启用；显式 false 才关闭，fail-safe）。</summary>
+    DeletionConfirm,
 }
 
 /// <summary>
@@ -59,6 +62,9 @@ public static class JccFeatureFlags {
     /// <summary>仓库大小写体检启用（默认启用，显式假值才关闭）。</summary>
     public static bool RepoCaseAuditEnabled => IsEnabled(JccFeatureFlag.RepoCaseAudit);
 
+    /// <summary>删除二阶段确认启用（默认启用，显式假值才关闭；fail-safe）。</summary>
+    public static bool DeletionConfirmEnabled => IsEnabled(JccFeatureFlag.DeletionConfirm);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private const int DefaultTeamWaterline = 3;
 
@@ -87,6 +93,8 @@ public static class JccFeatureFlags {
         JccFeatureFlag.TeamRoundRobin => IsExplicitlyEnabled(Environment.GetEnvironmentVariable(JccEnvVar.TeamRoundRobin.ToValue())),
         // 仓库大小写体检：默认启用，显式假值才关闭（只读检测，关闭不影响建仓主流程）
         JccFeatureFlag.RepoCaseAudit => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.RepoCaseAuditEnabled.ToValue())),
+        // 删除二阶段确认：默认启用，显式假值才关闭（fail-safe：拼错开关名不会关掉防护）
+        JccFeatureFlag.DeletionConfirm => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.DeletionConfirmEnabled.ToValue())),
         _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "未登记的功能开关"),
     };
 

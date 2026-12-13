@@ -22,6 +22,7 @@ public sealed class BashDefenseService {
     private readonly RedirectWhitelistNode _redirectWhitelistNode;
     private readonly StrictParseNode _strictParseNode;
     private readonly GitPushCiGuardNode _gitPushCiGuardNode;
+    private readonly DeletionConfirmNode? _deletionConfirmNode;
     private readonly Dictionary<string, BashDefenseStepAsync> _stepById;
     private readonly BashDefenseStepAsync[] _chain;
 
@@ -37,6 +38,7 @@ public sealed class BashDefenseService {
         "retained-device",
         "redirect-whitelist",
         "git-push-ci-guard",
+        "deletion-confirm",
         "argv-hash"
     ];
 
@@ -49,6 +51,7 @@ public sealed class BashDefenseService {
     /// <param name="redirectWhitelistNode">重定向白名单 node</param>
     /// <param name="strictParseNode">严格解析检测 node</param>
     /// <param name="gitPushCiGuardNode">git push CI 守卫 node（push 前查 CI 是否在跑）</param>
+    /// <param name="deletionConfirmNode">删除二阶段确认 node（null 时本步骤降级为放行，测试/旧装配兼容）</param>
     /// <param name="profiles">Profile 管理器；顺序与开关的唯一来源，为 null 时用 <see cref="DefaultStepOrder"/></param>
     public BashDefenseService(
         DangerousCommandNode dangerousCommandNode,
@@ -57,6 +60,7 @@ public sealed class BashDefenseService {
         RedirectWhitelistNode redirectWhitelistNode,
         StrictParseNode strictParseNode,
         GitPushCiGuardNode gitPushCiGuardNode,
+        DeletionConfirmNode? deletionConfirmNode = null,
         JoinCode.Abstractions.Composition.IProfileManager? profiles = null) {
         _dangerousCommandNode = dangerousCommandNode ?? throw new ArgumentNullException(nameof(dangerousCommandNode));
         _retainedDeviceNode = retainedDeviceNode ?? throw new ArgumentNullException(nameof(retainedDeviceNode));
@@ -64,6 +68,7 @@ public sealed class BashDefenseService {
         _redirectWhitelistNode = redirectWhitelistNode ?? throw new ArgumentNullException(nameof(redirectWhitelistNode));
         _strictParseNode = strictParseNode ?? throw new ArgumentNullException(nameof(strictParseNode));
         _gitPushCiGuardNode = gitPushCiGuardNode ?? throw new ArgumentNullException(nameof(gitPushCiGuardNode));
+        _deletionConfirmNode = deletionConfirmNode;
 
         _stepById = new Dictionary<string, BashDefenseStepAsync>(StringComparer.Ordinal) {
             ["dangerous-command"] = CheckDangerousCommand,
@@ -71,6 +76,7 @@ public sealed class BashDefenseService {
             ["retained-device"] = CheckRetainedDevice,
             ["redirect-whitelist"] = CheckRedirectWhitelist,
             ["git-push-ci-guard"] = CheckGitPushCiGuard,
+            ["deletion-confirm"] = CheckDeletionConfirm,
             ["argv-hash"] = RequireArgvHash
         };
         _chain = OrderChain(_stepById, profiles);
@@ -237,6 +243,30 @@ public sealed class BashDefenseService {
         var diag = BuildRetainedDeviceRejectedDiagnostic(deviceName);
         return ValueTask.FromResult<ToolResult?>(
             ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
+    }
+
+    /// <summary>
+    /// 删除二阶段确认 — 委托 <see cref="DeletionConfirmNode"/>。
+    /// <para>
+    /// 任何删除命令带嫌疑（非空 / 容量超阈 / 递归强制 / 路径截断 / 祖先 / 不可核验）时，
+    /// 第一轮拒绝并回显容量事实 + 确认码，第二轮须原样重发 + hash 匹配才放行（ADR 0211 §2.4）。
+    /// node 未注入（旧装配/测试）时直接放行。
+    /// </para>
+    /// </summary>
+    public ValueTask<ToolResult?> CheckDeletionConfirm(BashDefenseContext ctx, CancellationToken ct) {
+        if (_deletionConfirmNode is null)
+            return ValueTask.FromResult<ToolResult?>(null);
+
+        if (!_deletionConfirmNode.TryEvaluate(ctx.CurrentCommand, ctx.ConfirmedCommand, ctx.ArgvHash, out var rejection))
+            return ValueTask.FromResult<ToolResult?>(null);
+
+        var diag = ToolDiagnostic.Create(
+            "JCC9012",
+            rejection,
+            "删除确认", DeletionConfirmNode.ConfirmReason,
+            "按提示原样重发命令并附 confirmed_command 与 argv_hash，或输入新命令作废重来。");
+        return ValueTask.FromResult<ToolResult?>(
+            ToolResultBuilder.Error().WithText(rejection).WithDiagnostic(diag).Build());
     }
 
     /// <summary>

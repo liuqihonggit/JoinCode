@@ -33,6 +33,18 @@ public enum JccEnvVar {
     [EnumValue("JCC_REPO_CASE_AUDIT")]
     [SubCommandInfo("仓库大小写体检开关 (未设置=启用, 0/false/no=禁用；只读检测，不自动改 Git 配置)", "运行时配置")]
     RepoCaseAuditEnabled,
+    [EnumValue("JCC_DELETION_CONFIRM")]
+    [SubCommandInfo("删除二阶段确认开关 (未设置=启用, 0/false/no=禁用；有嫌疑的删除须回显容量并原样重发+hash)", "运行时配置")]
+    DeletionConfirmEnabled,
+    [EnumValue("JCC_DELETION_CAUTION_BYTES")]
+    [SubCommandInfo("删除容量软阈值字节数 (默认 1048576=1MiB，超过即触发二阶段确认)", "运行时配置")]
+    DeletionCautionBytes,
+    [EnumValue("JCC_DELETION_SCAN_MAX_FILES")]
+    [SubCommandInfo("删除容量扫描文件数上限 (默认 200000，触顶按容量下界处理)", "运行时配置")]
+    DeletionScanMaxFiles,
+    [EnumValue("JCC_DELETION_SCAN_BUDGET_MS")]
+    [SubCommandInfo("删除容量扫描时限毫秒 (默认 1500，触顶按容量下界处理)", "运行时配置")]
+    DeletionScanBudgetMs,
     [EnumValue("JCC_BG_WAIT_TARGET")]
     [SubCommandInfo("后台等待目标身份与摘要分组开关 (未设置=启用, 0/false/no=禁用)", "运行时配置")]
     BackgroundWaitTarget,

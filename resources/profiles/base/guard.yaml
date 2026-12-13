@@ -51,6 +51,8 @@ consumers:
         priority: 300
       - id: git-push-ci-guard
         priority: 200
+      - id: deletion-confirm
+        priority: 150
       - id: argv-hash
         priority: 100
 

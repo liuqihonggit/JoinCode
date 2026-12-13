@@ -16,7 +16,7 @@ public sealed class ModelCommandTests {
     [Fact]
     public void Usage_Should_Be_exact() {
         var cmd = new ModelCommand();
-        cmd.Usage.Should().Be("/model [model-id|default|info]");
+        cmd.Usage.Should().Be("/model [list|model-id|default|info]");
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 # TASK229 — 仓库大小写体检与新建仓库提示
 
-- 状态：已完成（有一项真机副作用待用户处理，见 §5）
+- 状态：已完成
 - 日期：2026-12-14
 - 关联：ADR 0212
 
@@ -48,17 +48,10 @@
 - `gh repo create` 的 MockServer 隔离测试未跑通：`jcc gh repo create` 使用了宿主真实 GitHub 凭据，未读取 `JCC_GITHUB_API_URL`（详见 §5），因此只能以真实 API 路径做一次真机验证。
 - 未在 macOS 真机验证（当前环境 Windows）。
 
-## 5. 已知副作用（必须处理）
+## 5. 真机副作用记录（已处理）
 
 真机执行 `jcc gh repo create myrepo --source .` 时，命令实际命中真实 GitHub API，在账号 `liuqihonggit` 下创建了私有空仓库 `liuqihonggit/myrepo`（2026-12-13T21:08:14Z，size 0）。
 
-当前 gh token scopes 为 `gist, repo, workflow`，缺少 `delete_repo`，`jcc gh repo delete liuqihonggit/myrepo --yes` 返回 `Must have admin rights to Repository.`，无法由 Agent 删除。
+因 gh token scopes 为 `gist, repo, workflow`，缺少 `delete_repo`，Agent 删除失败；用户已手动删除该仓库，副作用已消除。
 
-处理方式（需用户执行）：
-
-```bash
-gh auth refresh -s delete_repo
-gh repo delete liuqihonggit/myrepo --yes
-```
-
-在删除前不要再次执行任何真实 `gh repo create`。
+后续独立修复项：`jcc gh repo create` 未读取 `JCC_GITHUB_API_URL`，MockServer 隔离不生效，应单独立项修正测试环境注入。

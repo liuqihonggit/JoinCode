@@ -247,6 +247,33 @@ public sealed class MemoryCommandTest {
         output.Should().Contain("未找到相关记忆");
     }
 
+    [Theory]
+    [InlineData("search query --type bogus")]
+    [InlineData("search query --type")]
+    [InlineData("search query extra")]
+    public async Task Execute_Search_InvalidOptions_RejectWithoutScanning(string arguments) {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange(arguments, memoryService: memoryService);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().NotContain("=== 搜索记忆");
+        memoryService.Verify(s => s.ScanMemoriesAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never,
+            "参数非法时不应执行搜索");
+    }
+
+    [Fact]
+    public async Task Execute_Search_WithType_FiltersByCanonicalName() {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange("search query --type feedback", memoryService: memoryService);
+
+        var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        memoryService.Verify(s => s.ScanMemoriesAsync("query", "Feedback", 10, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task Execute_Search_WithResults_ShowsScoreAndContent() {
         var memoryService = CreateMemoryService();

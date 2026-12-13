@@ -365,7 +365,27 @@ public sealed class MemoryCommand : ChatCommandBase {
         }
 
         var query = args[1];
-        var category = args.Length > 3 && args[2] == "--type" ? args[3] : null;
+        string? category = null;
+
+        for (var i = 2; i < args.Length; i++) {
+            switch (args[i]) {
+                case "--type":
+                if (i + 1 >= args.Length) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --type 缺少取值。用法: /memory search <关键词> [--type <类型>]{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
+                var parsedType = MemoryTypeExtensions.FromValue(args[++i]);
+                if (parsedType is null) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的类型: {args[i]}。支持: User, Feedback, Project, Reference{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
+                category = parsedType.Value.GetName();
+                break;
+                default:
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[i]}。用法: /memory search <关键词> [--type <类型>]{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+        }
 
         TerminalHelper.WriteLine(L.T(StringKey.HostMemorySearchHeader, query));
 

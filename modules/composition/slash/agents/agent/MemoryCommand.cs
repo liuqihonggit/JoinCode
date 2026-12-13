@@ -26,6 +26,7 @@ public sealed class MemoryCommand : ChatCommandBase {
             await EditMemoryFileAsync(args, context).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Open:
+            if (RejectExtraArgs(args, "/memory open")) return ChatCommandResult.Continue();
             await OpenMemoryDirectoryAsync(context.GetCommandServices().FileSystem, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Add:
@@ -43,9 +44,11 @@ public sealed class MemoryCommand : ChatCommandBase {
             await ListMemoriesAsync(context, args).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Stats:
+            if (RejectExtraArgs(args, "/memory stats")) return ChatCommandResult.Continue();
             await ShowStatsAsync(context).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Health:
+            if (RejectExtraArgs(args, "/memory health")) return ChatCommandResult.Continue();
             await ShowHealthAsync(context).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Cleanup:
@@ -502,6 +505,12 @@ public sealed class MemoryCommand : ChatCommandBase {
                 TerminalHelper.WriteLine(L.T(StringKey.HostMemoryActiveInfo, info.MemoryId, info.AccessCount, info.HealthScore));
             }
         }
+    }
+
+    private static bool RejectExtraArgs(string[] args, string usage) {
+        if (args.Length <= 1) return false;
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: {usage}{AnsiStyleEnumConstants.Reset}");
+        return true;
     }
 
     private static async Task CleanupAsync(ChatCommandContext context, string[] args) {

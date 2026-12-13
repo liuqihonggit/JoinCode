@@ -54,6 +54,19 @@ public sealed class MemoryCommandTest {
         MatchReason = "关键词命中",
     };
 
+    [Theory]
+    [InlineData("open extra", "/memory open")]
+    [InlineData("stats extra", "/memory stats")]
+    [InlineData("health extra", "/memory health")]
+    public async Task Execute_NoArgActions_RejectExtraArguments(string arguments, string usage) {
+        var (cmd, context) = Arrange(arguments, memoryService: CreateMemoryService());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain($"未知参数: extra。用法: {usage}");
+    }
+
     [Fact]
     public async Task Execute_NoArgs_NonInteractive_ShowsFileList() {
         var fs = TestFileSystem.Current;

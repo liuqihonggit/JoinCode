@@ -45,9 +45,11 @@ public static class ModelListMerger {
     /// <para>其余字段（Capabilities/DisplayName/Aliases 等）保留用户手动值，不被覆盖</para>
     /// </summary>
     private static ModelItemConfig SupplementLocal(ModelItemConfig local, RemoteModelInfo remote) {
-        var contextWindow = local.ContextWindow == 0 && remote.ContextLength > 0
-            ? remote.ContextLength
-            : local.ContextWindow;
+        var contextWindow = local.ContextWindow > 0
+            ? local.ContextWindow
+            : remote.ContextLength > 0
+                ? remote.ContextLength
+                : ModelInfo.DefaultContextWindow;
         var description = string.IsNullOrEmpty(local.Description) && !string.IsNullOrEmpty(remote.Description)
             ? remote.Description
             : local.Description;
@@ -57,13 +59,16 @@ public static class ModelListMerger {
     /// <summary>
     /// 从远程模型信息构建本地配置 — 新增模型，用远程元数据填充 Description/ContextWindow
     /// <para>Capabilities 留默认（模态由用户在 settings.json 显式配置，不从 API 或 ID 推断）</para>
+    /// <para>远程未上报 context_length（OpenAI 官方 /v1/models 即如此）时回落
+    /// <see cref="ModelInfo.DefaultContextWindow"/>：把「未知」写成 0 会让下游
+    /// <see cref="ModelInfo.ValidateOrThrow"/> 判成用户配置错误，而这份文件是机器生成的、用户无从修。</para>
     /// </summary>
     private static ModelItemConfig BuildFromRemote(RemoteModelInfo remote) {
         return new ModelItemConfig {
             Id = remote.Id,
             CanonicalId = remote.Id,
             DisplayName = GenerateDisplayName(remote.Id),
-            ContextWindow = remote.ContextLength,
+            ContextWindow = remote.ContextLength > 0 ? remote.ContextLength : ModelInfo.DefaultContextWindow,
             Description = remote.Description,
             Capabilities = new ModelCapabilitiesConfig(),
         };

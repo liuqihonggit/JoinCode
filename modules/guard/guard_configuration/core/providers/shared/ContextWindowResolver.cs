@@ -10,8 +10,6 @@ public sealed partial class ContextWindowResolver : ServiceEntity, IContextWindo
     private readonly IModelConfigLoader? _modelConfigLoader;
     private readonly WorkflowConfig? _config;
 
-    private const int DefaultContextWindow = 200_000;
-
     /// <summary>
     /// 构造上下文窗口解析器
     /// </summary>
@@ -61,7 +59,7 @@ public sealed partial class ContextWindowResolver : ServiceEntity, IContextWindo
         }
 
         // 3. 默认值（模型未注册两源皆未命中 — 未知模型不阻断启动，保守兜底）
-        return DefaultContextWindow;
+        return ModelInfo.DefaultContextWindow;
     }
 
     private string ResolveCurrentModelId() {

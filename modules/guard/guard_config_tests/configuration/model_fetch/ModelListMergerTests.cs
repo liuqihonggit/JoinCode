@@ -180,8 +180,7 @@ public class ModelListMergerTests {
     }
 
     [Fact]
-    public void Merge_ExistingModelWithEmptyDescription_SupplementsFromRemote() {
-        var local = new List<ModelItemConfig>
+    public void Merge_ExistingModelWithEmptyDescription_SupplementsFromRemote() {        var local = new List<ModelItemConfig>
         {
             new() { Id = "test-model", DisplayName = "Glm 5.2", ContextWindow = 200000, Description = "" }
         };
@@ -195,5 +194,36 @@ public class ModelListMergerTests {
         result.Should().HaveCount(1);
         result[0].Description.Should().Be("远程描述", "本地 Description 为空应被远程补全");
         result[0].ContextWindow.Should().Be(200000, "本地已有 ContextWindow 应保留，不被远程覆盖");
+    }
+
+    /// <summary>
+    /// 远程清单未上报 context_length（OpenAI 官方 /v1/models 即如此）时，新增模型不能把「未知」写成 0 —
+    /// 机器生成的 models.yml 里的 0 会被 ContextWindowResolver 判成用户配置错误，用户无从修（真机：拉取后每个回合
+    /// 抛 CFG001 并退出）。应回落与「未注册模型」相同的保守默认窗口。
+    /// </summary>
+    [Fact]
+    public void Merge_RemoteWithoutContextLength_NewModelFallsBackToConservativeDefault() {
+        IReadOnlyList<RemoteModelInfo> remote = [Remote("gpt-4o")];
+
+        var result = ModelListMerger.Merge(null, remote);
+
+        result.Should().HaveCount(1);
+        result[0].ContextWindow.Should().Be(ModelInfo.DefaultContextWindow,
+            "远程未上报窗口时回落保守默认，不得写 0");
+    }
+
+    /// <summary>历史轮次已把 0 写进 models.yml（旧版本生成物）：再次合并且远程仍未上报时应被修正为保守默认值。</summary>
+    [Fact]
+    public void Merge_BothSidesMissingContextLength_RepairsLocalZero() {
+        var local = new List<ModelItemConfig>
+        {
+            new() { Id = "gpt-4o", DisplayName = "Gpt 4o", ContextWindow = 0 }
+        };
+        IReadOnlyList<RemoteModelInfo> remote = [Remote("gpt-4o")];
+
+        var result = ModelListMerger.Merge(local, remote);
+
+        result.Should().HaveCount(1);
+        result[0].ContextWindow.Should().Be(ModelInfo.DefaultContextWindow, "旧生成物里的 0 应在下次合并时被修正");
     }
 }

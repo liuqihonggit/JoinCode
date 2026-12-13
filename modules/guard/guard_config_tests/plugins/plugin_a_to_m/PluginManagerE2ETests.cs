@@ -51,8 +51,11 @@ public sealed class PluginManagerE2ETests {
         await using var pm = CreatePluginManager();
         var tasks = new List<Task>();
         for (var i = 0; i < 5; i++) {
+            // 必须快照：Task.Run 是延迟执行，lambda 直接捕获 i 会让 5 个任务全部卸载 "plugin-5"，
+            // 测试就变成了「同一插件并发卸载」而非「不同插件并发卸载」（JCC6801 抓到的真实缺陷）。
+            var pluginIndex = i;
             tasks.Add(Task.Run(async () => {
-                try { await pm.UnloadPluginAsync($"plugin-{i}"); } catch (Exception ex) { Console.WriteLine($"卸载失败: {ex.Message}"); }
+                try { await pm.UnloadPluginAsync($"plugin-{pluginIndex}"); } catch (Exception ex) { Console.WriteLine($"卸载失败: {ex.Message}"); }
             }));
         }
         await Task.WhenAll(tasks);

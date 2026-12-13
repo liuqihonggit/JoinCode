@@ -5,7 +5,7 @@
   <RootNamespace>Abs.Guard.Tests</RootNamespace>
     <AssemblyName>JoinCode.Abs.Guard.Tests</AssemblyName>
     <Description>JoinCode Abstractions Guard 库单元测试（security）</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

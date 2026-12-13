@@ -13,6 +13,8 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!-- 分析器加载器使用反射，抑制 trim 警告和反射 API 规则 -->
     <NoWarn>$(NoWarn);IL2026;IL2072;IL2075;JCC9001;JCC9002;JCC1007;JCC1013;JCC1014;JCC1015;JCC1016</NoWarn>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

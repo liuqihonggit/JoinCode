@@ -5,7 +5,7 @@
     <RootNamespace>Gh.Tests</RootNamespace>
     <AssemblyName>JoinCode.Gh.Tests</AssemblyName>
     <Description>JoinCode Gh 独立工具单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
     <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
   </PropertyGroup>
 

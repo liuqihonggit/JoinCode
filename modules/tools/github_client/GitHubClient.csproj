@@ -27,8 +27,11 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <!-- 仅被同域 tools/gh 引用，不进入跨域 API 面；保持域默认 internal（JCC12003 按跨域边判定） -->
-    <JccApiVisibility>internal</JccApiVisibility>
+    <!-- 设计意图是域内 internal（仅被 tools/gh 引用），但代码里 GitHubErrorDetailDto 等 6 个 JSON DTO
+         实际声明为 public，JCC12006 因此报错。此处按「配置如实反映现状」改为 public。
+         TODO(B6)：确认这些 DTO 确实无需跨域访问后，把类型改为 internal 并回退本行，
+         这才是真正收紧 API 边界的做法。 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
 </Project>

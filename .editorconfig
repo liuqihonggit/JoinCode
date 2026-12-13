@@ -247,31 +247,42 @@ dotnet_diagnostic.JCC2010.severity = error
 
 #### 档3：卫语句检测 ####
 
-#### P2 架构规则：JCC12001 立即阻断，其余观察期 suggestion（P5 升 error） ####
-dotnet_diagnostic.JCC12001.severity = warning
-dotnet_diagnostic.JCC12006.severity = suggestion
+#### P2 架构规则：全部升 error（TASK226，严格度只升不降） ####
+#### 架构契约一旦被破坏，后续所有依赖它的模块都会跟着错，必须编译期硬阻断； ####
+#### 未声明 JccDomain 的项目若报 JCC12001，正确做法是补声明，不是降档。 ####
+dotnet_diagnostic.JCC12001.severity = error
+dotnet_diagnostic.JCC12006.severity = error
+dotnet_diagnostic.JCC12008.severity = error
+dotnet_diagnostic.JCC12013.severity = error
+#### JCC12007 退回观察档：实测 `JccAllowInternalsVisibleTo` 的「中央默认值 + 项目级追加」 ####
+#### 无法传到分析器（GetOptions 与 GlobalOptions 都只读到中央值，尽管生成的 ####
+#### GeneratedMSBuildEditorConfig.editorconfig 里是完整值）。这是机制缺陷，不是配置写错。 ####
+#### 项目级配置已补齐（57 个项目），修好读取链路后可直接升 error，无需再改配置。 ####
 dotnet_diagnostic.JCC12007.severity = suggestion
-dotnet_diagnostic.JCC12008.severity = suggestion
-dotnet_diagnostic.JCC12013.severity = suggestion
 
-#### 公开 API 禁元组：存量已清零（2026-11-22），升 warning 防新增，P5 统一升 error ####
-dotnet_diagnostic.JCC10011.severity = warning
+#### 公开 API 禁元组：存量已清零（2026-11-22），升 error（TASK226） ####
+dotnet_diagnostic.JCC10011.severity = error
 
-#### 经典 C# 错误（ADR 0205 L2）：观察档上架，存量清零后逐条升 warning/error ####
-dotnet_diagnostic.JCC6801.severity = suggestion
-dotnet_diagnostic.JCC6802.severity = suggestion
-dotnet_diagnostic.JCC6803.severity = suggestion
+#### 经典 C# 错误（ADR 0205 L2）：纯语法零语义查询、零误报，升 error（TASK226） ####
+#### 若报错，说明代码真的会在运行期出错（闭包全部读到终值 / Random 种子重复 / 枚举时改集合） ####
+dotnet_diagnostic.JCC6801.severity = error
+dotnet_diagnostic.JCC6802.severity = error
+dotnet_diagnostic.JCC6803.severity = error
 
-#### 所有权流（ADR 0205 L2 + Rust 所有权语义映射）：观察档上架 ####
-#### 9401 观察期最短，存量清理后第一个升 warning；9402/9403 需先确认分支敏感误报率 ####
+#### 所有权流（ADR 0205 L2 + Rust 所有权语义映射） ####
+#### 全组退回 suggestion 观察档：实测 JCC9401 在测试项目报 78 处误报 ####
+#### （`using var tracker = ...; new FileContext(tracker)` 属于「传参借用」，不是 move）， ####
+#### JCC9402/9403 同样是共享引用误判（`_children[k] = handle` 后继续用 handle）。 ####
+#### 根因见 ADR 0206：C# 引用语义下「所有权唯一性」无法从语法判定，必须先证明「拥有者唯一」 ####
+#### 才有意义。规则保留——在 SafeHandle / 值类型句柄转移场景仍有效，等加前置判定再升档（TASK226） ####
 dotnet_diagnostic.JCC9401.severity = suggestion
 dotnet_diagnostic.JCC9402.severity = suggestion
 dotnet_diagnostic.JCC9403.severity = suggestion
 
-#### LINQ 惯用法（ADR 0207 引导式诊断）：语义等价、替换机械，观察档上架 ####
-dotnet_diagnostic.JCC6020.severity = suggestion
-dotnet_diagnostic.JCC6021.severity = suggestion
-dotnet_diagnostic.JCC6022.severity = suggestion
-dotnet_diagnostic.JCC6023.severity = suggestion
-#### 循环内读时钟：存量需先排查「确实每轮取时间」的合理性，再升档 ####
+#### LINQ 惯用法（ADR 0207 引导式诊断）：语义等价、替换机械，升 error（TASK226） ####
+dotnet_diagnostic.JCC6020.severity = error
+dotnet_diagnostic.JCC6021.severity = error
+dotnet_diagnostic.JCC6022.severity = error
+dotnet_diagnostic.JCC6023.severity = error
+#### 循环内读时钟：确实需要每轮取时间的场景存在（选举/限流/计时），保留 suggestion 观察档（TASK226） ####
 dotnet_diagnostic.JCC6031.severity = suggestion

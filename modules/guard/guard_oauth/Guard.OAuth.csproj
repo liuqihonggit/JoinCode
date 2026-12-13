@@ -6,6 +6,8 @@
     <AssemblyName>JoinCode.Guard.OAuth</AssemblyName>
     <PackageId>JoinCode.Guard.OAuth</PackageId>
     <Description>JoinCode Guard OAuth 子系统 — OAuth 2.0 客户端、PKCE 生成、Token 存储与刷新调度</Description>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <PropertyGroup>

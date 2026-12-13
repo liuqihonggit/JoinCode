@@ -4,7 +4,7 @@
   <RootNamespace>MockServer.Core.Tests</RootNamespace>
     <AssemblyName>JoinCode.MockServer.Core.Tests</AssemblyName>
     <Description>MockServer.Core 单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012;NU1510</NoWarn>
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
     <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
   </PropertyGroup>
   <ItemGroup>
@@ -18,7 +18,7 @@
     <RootNamespace>MockServer.Core.Tests</RootNamespace>
     <AssemblyName>JoinCode.MockServer.Core.Tests</AssemblyName>
     <Description>MockServer.Core 单元测试 — 流式分片、脚本响应、配置加载等</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

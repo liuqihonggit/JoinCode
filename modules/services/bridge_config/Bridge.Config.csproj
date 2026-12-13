@@ -7,6 +7,10 @@
     <PackageId>JoinCode.Bridge.Config</PackageId>
     <Description>JoinCode Bridge 配置 — 轮询配置、V2 桥配置</Description>
     <NoWarn>$(NoWarn);NU5104</NoWarn>
+    <!-- 对外暴露契约/实现（被跨域引用），JCC12006 事实声明 -->
+    <JccApiVisibility>public</JccApiVisibility>
+    <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Bridge</JccAllowInternalsVisibleTo>
   </PropertyGroup>
 
   <!-- 强制 XML 文档注释完整:开启文档生成 + CS1591(缺少公开成员注释)升为错误 -->

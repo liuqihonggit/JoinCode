@@ -12,6 +12,8 @@
     <TrimMode></TrimMode>
     <NoWarn>$(NoWarn);VSTHRD200;JCC9001;JCC9104</NoWarn>
     <ExcludeStructura>true</ExcludeStructura>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

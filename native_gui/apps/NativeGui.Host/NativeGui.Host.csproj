@@ -18,6 +18,8 @@
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <WebView2EnableCsWinRTProjection>true</WebView2EnableCsWinRTProjection>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

@@ -34,7 +34,14 @@
     <PublishAot>false</PublishAot>
     <TrimMode />
     <DisableParallelization Condition="'$(DisableParallelization)' == ''">false</DisableParallelization>
-    <BuildInParallel Condition="'$(BuildInParallel)' == ''">false</BuildInParallel>
+    <!-- 注：此处原先有 <BuildInParallel>false</BuildInParallel>，已删除。那是 MSBuild 任务参数，
+         不是项目属性，作为项目属性零消费点、不会关闭任何并行（项目级并行由 -m 控制）。
+         保留只会让人误以为并行被关掉了。文件锁问题由上面的 DisableParallelization 负责。 -->
+    <!-- 测试项目的统一规则豁免（存量欠账，见 TASK226）：Task.Delay 盲等类规则
+         JCC3007 循环内串行 await / JCC3010~3012 Task.Delay 真实等待。
+         原先在 52 个 csproj 里各自重复写一遍，现收拢于此，只此一处。
+         处理方向：改用 FakeTimeProvider.Advance() 或 SemaphoreSlim 信号，清完一个项目就从这里摘一个。 -->
+    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
     <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
   </PropertyGroup>
@@ -53,11 +60,24 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="$(MicrosoftExtensionsLoggingAbstractionsVersion)" />
   </ItemGroup>
 
+  <!-- 插件基础设施读取各模块 internal 细节的 IVT，由生成器统一注入，属全局架构约定。
+       JCC12007 要求「生产程序集不得默认互开内部可见性」，因此在中央显式登记一次，
+       而不是让每个 modules 项目各写一遍（那样会随项目增加持续漏配）。 -->
+  <PropertyGroup>
+    <JccAllowInternalsVisibleTo>JoinCode.Plugins.Infrastructure</JccAllowInternalsVisibleTo>
+  </PropertyGroup>
+
   <!-- === 全局 Using === -->
   <ItemGroup>
     <Using Include="Microsoft.Extensions.Logging" />
     <Using Include="System.Linq" />
   </ItemGroup>
+
+  <!-- 非 .Tests 命名的测试辅助项目（如 Vault.Testing.Common，ProjectType=test）同样继承测试豁免。
+       主条件只认名字含 .TESTS 的项目，这里补上 .Testing. 命名，避免这些项目被漏掉后突然报错。 -->
+  <PropertyGroup Condition="$(MSBuildProjectName.ToUpperInvariant().Contains('.TESTING.'))">
+    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+  </PropertyGroup>
 
   <ItemGroup Condition="$(MSBuildProjectName.ToUpperInvariant().Contains('.TESTS'))">
     <Using Include="Xunit" />

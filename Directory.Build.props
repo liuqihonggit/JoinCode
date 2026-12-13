@@ -12,9 +12,10 @@
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- 所有警告一律视为错误（TASK226）：不留「先 warning 后再说」的逃逸口。
+         原先这里有 <WarningsNotAsErrors>JCC3021</WarningsNotAsErrors>，已删除——
+         JCC3021 是裸 _ = Task.Run（无 Dispose 守卫、异常静默丢失），属于必须当场修的问题。 -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <WarningsAsErrors />
-    <WarningsNotAsErrors>JCC3021</WarningsNotAsErrors>
     <!-- CA2255 全局豁免由 JCC9312 接管治理: 非测试程序集必须显式声明 <JccAllowModuleInitializer>true</JccAllowModuleInitializer>,
          测试程序集默认放行(UTF-8/本地化引导惯例)。禁止再散落 #pragma warning disable CA2255 -->
     <NoWarn>$(NoWarn);CS1591;VSTHRD002;VSTHRD100;VSTHRD101;VSTHRD103;VSTHRD105;VSTHRD110;VSTHRD200;CA2255</NoWarn>
@@ -30,8 +31,11 @@
     <EnableNETAnalyzers Condition="'$(EnableNETAnalyzers)' == ''">true</EnableNETAnalyzers>
     <AnalysisLevel Condition="'$(AnalysisLevel)' == ''">latest</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <!-- 生成文件输出开关：/p:EmitCompilerGeneratedFiles=false 禁用生成文件写磁盘，节省IO -->
-    <EmitCompilerGeneratedFiles Condition="'$(EmitCompilerGeneratedFiles)' == ''">true</EmitCompilerGeneratedFiles>
+    <!-- 生成文件输出开关：默认不落盘。全仓 259 项目每次编译会写出 1.2 万个 .cs 文件，
+         近 400 个 obj/generated 目录，纯粹是 IO 浪费；且曾导致 native_tui 报 CS0111 假错误
+         （docs/proposed/task/交接-服务装配迁移剩余任务.md）。需要看生成代码时显式
+         /p:EmitCompilerGeneratedFiles=true 开启，用完关闭。 -->
+    <EmitCompilerGeneratedFiles Condition="'$(EmitCompilerGeneratedFiles)' == ''">false</EmitCompilerGeneratedFiles>
     <Company>JoinCode</Company>
     <Product>JoinCode</Product>
     <Copyright>Copyright © JoinCode 2025</Copyright>

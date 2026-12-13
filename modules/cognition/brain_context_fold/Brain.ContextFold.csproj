@@ -7,6 +7,10 @@
     <PackageId>JoinCode.Brain.ContextFold</PackageId>
     <Description>JoinCode Brain 上下文折叠 — 决策器与执行器</Description>
     <NoWarn>$(NoWarn);NU5104</NoWarn>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
+    <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Brain</JccAllowInternalsVisibleTo>
   </PropertyGroup>
 
   <PropertyGroup>

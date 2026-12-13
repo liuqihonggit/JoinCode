@@ -154,7 +154,10 @@ public sealed class MeshTransport : ITransportTopology {
             }
 
             // 退避重试 — 穿透对端 accept 循环的实例创建间隙（仅失败分支）
-            TransportDiagnostics.Log("MESH", () => $"connect retry {attempt}/{ConnectRetryLimit}: peer={peerPid}");
+            // 快照 attempt 后再进 lambda：TransportDiagnostics.Log 当前是同步调用，但捕获循环变量
+            // 属于「靠被调方实现保证正确」的脆弱写法，一旦 Log 改为异步队列就会全部读到终值（JCC6801）。
+            var attemptSnapshot = attempt;
+            TransportDiagnostics.Log("MESH", () => $"connect retry {attemptSnapshot}/{ConnectRetryLimit}: peer={peerPid}");
             await Task.Delay(ConnectRetryBackoffMs * attempt, ct).ConfigureAwait(false);
         }
     }

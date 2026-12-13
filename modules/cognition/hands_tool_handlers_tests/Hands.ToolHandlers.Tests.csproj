@@ -4,7 +4,7 @@
   <RootNamespace>Hands.ToolHandlers.Tests</RootNamespace>
     <AssemblyName>JoinCode.Hands.ToolHandlers.Tests</AssemblyName>
     <Description>JoinCode Hands ToolHandlers 单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/cognition/hands/Hands.csproj" />

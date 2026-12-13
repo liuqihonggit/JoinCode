@@ -106,8 +106,11 @@ public sealed class FileWatcherIntegrationRegistryTests : IAsyncDisposable {
         for (var round = 0; round < 16; round++) {
             var registry = new CodeIndexerRegistry(_fs, _defaultIndexer);
             var watcherRegistry = new FileWatcherIntegrationRegistry(registry, _fs);
+            // 快照 round：当前 .ToArray() 会立即求值所以安全，但捕获 for 变量的写法依赖
+            // 「下游必须即时求值」这个隐含前提，改用快照可避免将来改成延迟 LINQ 时静默出错（JCC6801）。
+            var currentRound = round;
             var registrations = Enumerable.Range(0, 4)
-                .Select(i => registry.RegisterAsync($"race_{round}_{i}", $"/workspace/{round}_{i}", CancellationToken.None))
+                .Select(i => registry.RegisterAsync($"race_{currentRound}_{i}", $"/workspace/{currentRound}_{i}", CancellationToken.None))
                 .ToArray();
 
             await watcherRegistry.DisposeAsync();

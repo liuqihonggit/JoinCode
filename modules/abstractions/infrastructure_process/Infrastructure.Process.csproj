@@ -4,6 +4,8 @@
         <ProjectType>library</ProjectType>
   <AllowPack>true</AllowPack>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 对外暴露契约/实现（被跨域引用），JCC12006 事实声明 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <PropertyGroup>

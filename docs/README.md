@@ -26,7 +26,7 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 186 / design 9 / refactor 8 / task 97 / fix 5） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 187 / design 9 / refactor 8 / task 99 / fix 5） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 14 / design 21 / task 142） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
@@ -67,7 +67,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ---
 
-## ADR 目录地图（implemented/adr，14 个主题，186 个）
+## ADR 目录地图（implemented/adr，14 个主题，187 个）
 
 > 数量以目录实测为准；新增 ADR 后请同步本表钩子。
 
@@ -79,7 +79,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
 | [`data_core_selection/`](implemented/adr/data_core_selection/) | 25 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
 | [`endpoint_update/`](implemented/adr/endpoint_update/) | 2 | 对外端点、自动更新 | 动网络地址/更新源 | 0063 统一端点 · 0064 可插拔更新源 |
-| [`engineering_ci_test/`](implemented/adr/engineering_ci_test/) | 23 | 测试、验收、CI 拓扑、分析器 | 写测试/动 CI/排红/动分析器开关/加规则 | 0080 真机验收 · 0134 分层 CI · 0185 纵深防御验收 · 0186 启动预算 · 0187~0191 CI 拓扑 · 0194 只守关键点 · 0205 分析器开关与严格度棘轮 · 0206 Rust 所有权可迁移子集 · 0207 AI 引导式诊断契约 |
+| [`engineering_ci_test/`](implemented/adr/engineering_ci_test/) | 24 | 测试、验收、CI 拓扑、分析器 | 写测试/动 CI/排红/动分析器开关/加规则/调严格度 | 0080 真机验收 · 0134 分层 CI · 0185 纵深防御验收 · 0186 启动预算 · 0187~0191 CI 拓扑 · 0194 只守关键点 · 0205 分析器开关与严格度棘轮 · 0206 Rust 所有权可迁移子集 · 0207 AI 引导式诊断契约 · 0208 抑制治理与编译成本归因 |
 | [`file_io_span/`](implemented/adr/file_io_span/) | 2 | 文件 IO、mmap/Span | 动文件读写底层 | 0071 EditFileAsync · 0072 mmap+PLINQ |
 | [`interaction/`](implemented/adr/interaction/) | 10 | Git/PR 流程、gh 工具、AI 交互纪律、权限确认 | 动 GitHub/合并/push/工具链 | 0003 rebase · 0026 PR 两段式 · 0073 gh REST · 0078 合并同义词 · 0142 权限确认异步 · 0195 工具回退链 |
 | [`persistence_actor/`](implemented/adr/persistence_actor/) | 10 | Actor 邮箱、持久化管道、文件监控、CI 日志下钻 | 动持久化/消息/监控 | 0025 邮箱基类 · 0068 持久化管道 · 0074 监督树 · 0101 文件监控 · 0118 同步 Handle |
@@ -178,6 +178,7 @@ modules/<domain>/docs/
 | 日期 | 变更 |
 |------|------|
 | 2026-12-13 | 新增 TASK225：真实用户走查第二十一批（斜杠命令体验补全）——无真实凭据用 OpenAI MockServer 造流式/补全响应，跑通 `/model` 动态补全、`/compact`、`/init`、`/insights deep`、`/ask`、`/goal status`、`/upgrade check` 与真实 `bash` 权限对话框（允许/拒绝两条路径）；修 4 处 P1/P2（模型清单窗口写 0 致每回合 CFG001、`/init` 在隔离 appdata 下写进用户目录、`/insights` 丢模型正文、`/goal status` 误启动新目标）；GUI 宿主交互标为未验证。 |
+| 2026-12-13 | 新增 ADR 0208 + TASK226：抑制治理与严格度升档。① 抑制审计按载体分层（NoWarn=项目级欠账 / pragma 与 SuppressMessage=规则设计出口），2513 处中 DEBT 仅 271 处，`JCC11003` 的 1745 处点豁免属合规而非欠账；62 个 csproj 重复的 `JCC3007/3010/3011/3012` 收拢为 2 处中央声明。② 15 条软档规则升 error，实测 290 个错误里 94% 是配置缺失（89 个项目补 `JccApiVisibility=public`、57 个补 IVT 登记），最终 0 警告 0 错误。③ **两处原判断被实测推翻**：`JCC9401` 并非「判定明确」，与 9402/9403 一样在 C# 引用语义下大量误报（104 处），整组退回 suggestion；`JCC12007` 是属性传递机制缺陷而非配置错误，同样退档。④ 升档抓到两个真 bug：`PluginManagerE2ETests` 的 `Task.Run` 捕获循环变量导致 5 个任务全卸载 `plugin-5`（测试形同虚设）、`MeshTransport` 的脆弱闭包。⑤ 编译耗时实验三轮 13 次全量：**本机噪声底（同配置波动达一个数量级）大于待测量，无法定量**，改用结构性判断——自研分析器非瓶颈，成本在 IO（`EmitCompilerGeneratedFiles` 默认改 false，全仓曾写 12,878 个生成文件）与项目图。⑥ 删除 `BuildInParallel=false` 死配置（MSBuild 任务参数误当项目属性，零消费点）与 `WarningsNotAsErrors` 逃逸口；落地 `Verify-WarningSuppression.py` 与 `Verify-AnalyzerRuleIds.py` 两个门禁脚本。全量编译 0/0，分析器测试 328/328。 |
 | 2026-12-13 | 新增 ADR 0207 + TASK225：确立「AI 引导式诊断契约」——分析器首要服务对象是 AI，只阻止不引导等于废规则，要求诊断必须含根因 + 可执行替换 + 豁免出口，能拼出替换代码就必须拼。新增 `LinqIdioms` 组 JCC6020~6023（Where 折叠 / Count 比较 / 恒等 Select / 物化取数）与 JCC6031（循环内读时钟），均纯语法零语义。顺带修复 **JCC9305 重号**（与局部泄漏规则冲突，fire-and-forget 改 JCC9309，同步 pragma 与 3 处测试断言），补 8 条高频规则的修复引导，落地审计脚本 `Verify-AnalyzerGuidance.py`。全量编译 0 警告 0 错误，分析器测试 328/328。 |
 | 2026-12-13 | 新增 ADR 0206 + TASK224：把 Rust 所有权语义的可判定子集映射到 C# 分析器，新增 `OwnershipFlow` 功能组与 JCC9401/9402/9403（using 变量外泄双重释放 / 多所有者 / use-after-move），沿用 0205 三级开关与 suggestion 观察档；明确拒绝借用检查与生命周期推演（C# 无生命周期标注，只能启发式猜测）。真机复现四类错误修复前零诊断，修复后全部命中且合规写法零误报，`-OwnershipFlow` 整组可摘；319/319 通过。附带修正 README 决策记录统计与仓库实际不一致（task 54→96、design 7→9）。 |
 | 2026-12-13 | 新增 ADR 0205 + TASK223：分析器三级开关（JccAnalyzers 总开关 / JccAnalyzerFeatures 功能组 / .editorconfig 逐规则档位），关闭即不注册节点动作；新增 ClassicPitfalls 组与 JCC6801/6802/6803 三条经典 C# 错误规则（suggestion 观察档）。真机验证 L0 零诊断、L1 排除/白名单分叉、L2 升档红→回退绿；312/312 分析器测试通过；记录 CompilerVisibleProperty 漏登记导致开关静默失效的踩坑。 |

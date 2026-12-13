@@ -5,7 +5,7 @@
   <RootNamespace>JoinCode.McpToolDispatch.Tests</RootNamespace>
     <AssemblyName>JoinCode.McpToolDispatch.Tests</AssemblyName>
     <Description>JoinCode McpToolDispatch 子系统单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

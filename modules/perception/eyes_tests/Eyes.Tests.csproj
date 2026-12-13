@@ -5,7 +5,7 @@
   <RootNamespace>Eyes.Tests</RootNamespace>
     <AssemblyName>JoinCode.Eyes.Tests</AssemblyName>
     <Description>JoinCode.Eyes 单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

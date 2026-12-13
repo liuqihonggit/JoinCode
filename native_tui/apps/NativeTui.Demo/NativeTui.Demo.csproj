@@ -7,6 +7,8 @@
     <Description>NativeTui 手动验收 demo — REPL 全链路（raw mode + 50ms 动画 + diff 输出），ADR 0080</Description>
     <AllowPack>false</AllowPack>
     <IsPackable>false</IsPackable>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

@@ -11,7 +11,9 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>false</IsTestProject>
     <GenerateProgramFile>false</GenerateProgramFile>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012;JCC9001;NU1510</NoWarn>
+    <NoWarn>$(NoWarn);JCC9001;NU1510</NoWarn>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

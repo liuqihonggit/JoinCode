@@ -5,7 +5,7 @@
     <AssemblyName>JoinCode.Vault.Other.Tests</AssemblyName>
     <Description>JoinCode Vault Other(State+LLM+Services+Todo) 单元测试</Description>
     <RunSettingsFilePath>$(MSBuildProjectDirectory)\.runsettings</RunSettingsFilePath>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/vault/Vault.csproj" />

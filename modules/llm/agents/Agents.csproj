@@ -10,6 +10,8 @@
     <!-- 强制 XML 文档注释完整：从继承的 NoWarn 中移除 CS1591，并升级为错误 -->
     <NoWarn>$(NoWarn.Replace(';CS1591', '').Replace('CS1591;', '').Replace('CS1591', ''))</NoWarn>
     <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
+    <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Composition</JccAllowInternalsVisibleTo>
   </PropertyGroup>
 
   <ItemGroup>

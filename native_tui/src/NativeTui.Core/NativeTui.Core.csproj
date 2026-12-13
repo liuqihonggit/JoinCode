@@ -6,6 +6,8 @@
     <Description>NativeTui 自研终端渲染框架 — 像素级对齐 Claude Code（ADR 0140）</Description>
     <AllowPack>false</AllowPack>
     <IsPackable>false</IsPackable>
+    <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);NativeTui.Demo;NativeTui.Host</JccAllowInternalsVisibleTo>
   </PropertyGroup>
 
   <PropertyGroup>

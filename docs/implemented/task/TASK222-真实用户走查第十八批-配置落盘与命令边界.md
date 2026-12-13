@@ -44,7 +44,7 @@
 | `/code-index` 空统计分支 | `CodeIndexCommand` 非交互与后台两条路径 | `FileCount == 0` 时输出“未生成代码索引”并保留原因 | 非 Git 临时目录 `/code-index` → “未生成代码索引：当前目录不是 Git 仓库，或没有可索引的源码。” |
 | `ToggleCommandBase` 子类 status 查询放行 | `/assistant`、`/voice` | `OnDefaultAsync` 识别 `status`，不再走未知参数 | `/assistant status` → “长期助手模式：状态：已停用”；`/voice status` → “语音服务状态”；`bogus` 仍提示未知参数 |
 | `/login` 只接受 provider 与 `--oauth`/`-o` | `LoginCommand` 参数解析 | 未知旗标在解析供应商前拒绝 | `/login openai extra`、`/login openai --oauth2`、`/login openai --oauth extra` 均输出 `未知参数`，不再进入登录流程 |
-| 无参命令统一 `RejectUnexpectedArguments` | `/status`、`/version`、`/usage`、`/context`、`/summary`、`/files`、`/doctor`、`/heapdump`、`/history` | 提示 `未知参数: ...。用法: ...（不接受参数）` 后立即返回 | 9 条命令带 `extra` 全部只输出用法；无参路径 `/status`、`/version`、`/files`、`/history` 正常 |
+| 无参命令统一 `RejectUnexpectedArguments` | `/status`、`/version`、`/usage`、`/context`、`/summary`、`/files`、`/doctor`、`/history` | 提示 `未知参数: ...。用法: ...（不接受参数）` 后立即返回 | 8 条命令带 `extra` 全部只输出用法；无参路径 `/status`、`/version`、`/files`、`/history` 正常。`/heapdump` 保留既有“忽略参数、始终渲染诊断”的测试契约 |
 | `/trust` 子命令作用域守卫 | `TrustCommand` 所有子命令 | 额外参数提示“只操作当前工作区”，不调用 `Untrust` | `/trust remove other-project`、`/trust add other-project` 均拒绝；`/trust`、`/trust list` 正常 |
 | `/advisor` 空模型清单警告 | `AdvisorCommand` 空清单分支 | 仍允许保存自定义模型，但明确“无法校验”并提示 `/model` | `/advisor bogus` → “当前没有可用模型清单，无法校验顾问模型 bogus；已保存。” |
 | 输出捕获测试归入 `ConsoleOutput` collection | 6 个新/改测试类 | 进程级 `TerminalHelper.SetOut` 不再并发切换 | Host 全量连续两次 1564/1564 通过（修复前首次并行出现 112 项失败，重跑仅 1 项，确认竞态） |

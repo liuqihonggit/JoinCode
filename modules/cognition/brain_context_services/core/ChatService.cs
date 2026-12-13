@@ -143,10 +143,9 @@ public partial class ChatService : IChatService {
             aiResponse = "抱歉，我无法生成回复。";
         }
 
-        var injectionInfo = context.PreprocessResult?.PromptInjectionInfo;
-        return !string.IsNullOrEmpty(injectionInfo)
-            ? $"{injectionInfo}\n\n{aiResponse}"
-            : aiResponse;
+        // 注入提示已经由 PreChatMiddleware 作为 Content 事件流进 responseBuilder（交互流同样只出现一次），
+        // 这里再拼一次会让命令输出里出现两条一模一样的 [系统提示: ...]（真机 /insights 复现）
+        return aiResponse;
     }
 
     /// <summary>分配下一个会话轮次序号（0 起）— 并发安全，每个查询拿唯一序号。</summary>

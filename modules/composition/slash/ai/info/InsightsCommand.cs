@@ -139,8 +139,11 @@ public sealed class InsightsCommand : ChatCommandBase {
         TerminalHelper.NewLine();
 
         var result = await context.GetCommandServices().ChatService.SendMessageAsync(dataContext, context.CancellationToken).ConfigureAwait(false);
-        if (result is null) {
+        if (string.IsNullOrWhiteSpace(result)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成洞察（模型或网络不可用）；可用 /insights stats 查看本地统计{AnsiStyleEnumConstants.Reset}");
+        } else {
+            // SendMessageAsync 只把流聚合后返回，不会自己渲染（真机：TUI 里只剩两行进度，洞察正文被丢掉）
+            TerminalHelper.WriteLine(result);
         }
     }
 
@@ -192,8 +195,10 @@ public sealed class InsightsCommand : ChatCommandBase {
 
             var deepPrompt = BuildDeepInsightPrompt(dataContext, aggregated, facetSummary, multiClauding);
             var result = await context.GetCommandServices().ChatService.SendMessageAsync(deepPrompt, context.CancellationToken).ConfigureAwait(false);
-            if (result is null) {
+            if (string.IsNullOrWhiteSpace(result)) {
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成深度洞察（模型或网络不可用）；可用 /insights stats 查看本地统计{AnsiStyleEnumConstants.Reset}");
+            } else {
+                TerminalHelper.WriteLine(result);
             }
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("深度洞察生成已取消。");

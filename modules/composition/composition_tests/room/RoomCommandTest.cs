@@ -40,6 +40,18 @@ public sealed class RoomCommandTest {
     }
 
     [Fact]
+    public async Task Help_WithExtraArgs_RejectsInsteadOfSilentlyIgnoring() {
+        var (cmd, context) = Arrange("help extra");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("多余参数: extra");
+        output.Should().Contain("用法: /room help");
+        output.Should().NotContain("/room init", "参数不合法时不应继续打印整页帮助");
+    }
+
+    [Fact]
     public async Task Init_WithExtraArgs_RejectsBeforeWritingTemplate() {
         await using var fs = new IO.FileSystem.InMemoryFileSystem();
         var expected = System.IO.Path.GetFullPath(System.IO.Path.Combine(".jcc", "meeting.json"));

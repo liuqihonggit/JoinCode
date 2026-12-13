@@ -107,6 +107,7 @@ PR 建好后 CI 红了：`unit-tests / Unit - gui-core` 与 `gui-host` 失败，
 | 序列化上下文 | `DshJsonContext.Default.GetTypeInfo` 的 4 处调用收敛为 `TypeInfoOf`，未注册类型显式失败并指名 |
 | 既存缺陷 | `modules/async_primitives/module.slnx` 有重复条目，**整个文件无法解析** —— 该模块此前从未被构建 |
 | 门禁自身缺陷 | 「理由注释」原看 `PropertyGroup` 前 10 行，可借用邻居注释；改为检查块内 |
+| 门禁在 CI 全红 | 接入 gate job 后 16 条登记**全被判成僵尸** —— 登记表路径强制全小写（MSBuild 不支持 `OrdinalIgnoreCase`），而 `os.path.exists(小写路径)` 在 Windows 通过、Linux 不通过；改为先建全仓小写路径索引再比对 |
 | CI 接入 | `ci-architecture.yml` 的 gate job 增加两个静态门禁；`pre-commit` 钩子同步（1s） |
 
 ### 8.3 修正后的验收

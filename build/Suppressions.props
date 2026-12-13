@@ -160,8 +160,9 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="$([System.String]::Copy('$(JccProjectRel)').StartsWith('native_gui/tests/native_gui.host.tests/nativegui.host.tests.csproj'))">
-    <!-- 【欠账】同 NativeGui.Core.Tests 的 xUnit1051，本文件先随 Core 一并登记；
-         它的实际数量以 Gui.slnx 构建实测为准（Core 修完后重新统计，勿沿用 365 这个数）。 -->
+    <!-- 【欠账】同 NativeGui.Core.Tests 的 xUnit1051，本项目 36 处（Gui.slnx 构建实测）。
+         两处分开登记而不是合并成目录前缀，是因为数字要能各自下降：
+         合并后就分不清是哪一个测试工程在还债。 -->
     <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
 

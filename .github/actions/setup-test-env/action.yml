@@ -72,6 +72,13 @@ runs:
       shell: pwsh
       run: |
         $feedPath = Join-Path $env:GITHUB_WORKSPACE "artifacts" "nuget"
+        # 目录必须先存在。NuGet 对「nuget.config 里声明了但磁盘上不存在的本地源」是直接报
+        # NU1301 而不是跳过；Cache Warm 又故意不下载 nuget-packages artifact（它本身就是来
+        # 暖缓存的），于是这一步会把一个空路径写进 nuget.config，紧接着全仓 restore 失败
+        # —— 2026-12-13 合并后首次触发 CI Cache Warm，两个 OS 都红在这里。
+        # 空目录是合法的源：真需要自家组件包的 job 一定已经下载了 artifact，
+        # 其余项目靠 ProjectReference 与 nuget.org 就能还原（本地按空目录实测全量 restore 通过）。
+        New-Item -ItemType Directory -Path $feedPath -Force | Out-Null
         $nugetConfig = Join-Path $env:GITHUB_WORKSPACE "nuget.config"
         [xml]$config = Get-Content $nugetConfig
         $sources = $config.configuration.packageSources

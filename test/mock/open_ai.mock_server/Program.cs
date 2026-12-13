@@ -30,6 +30,7 @@ public sealed class Program {
                 TokenEstimator.EstimateFromMessages);
 
             await using var server = new KestrelMockServer(strategy, cacheSimulator, port, serverName: "OpenAI");
+            server.Models = config.Models;
             server.ShutdownRequested += () => {
                 LogMain("[OpenAI.MockServer] Shutdown requested");
                 ShutdownEvent.Set();

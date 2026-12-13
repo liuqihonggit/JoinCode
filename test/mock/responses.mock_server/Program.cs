@@ -20,6 +20,7 @@ public sealed class Program {
             TokenEstimator.EstimateFromMessages);
 
         await using var server = new KestrelMockServer(strategy, cacheSimulator, port, serverName: "Responses");
+        server.Models = config.Models;
         server.ShutdownRequested += () => ShutdownEvent.Set();
         await server.StartAsync().ConfigureAwait(true);
 

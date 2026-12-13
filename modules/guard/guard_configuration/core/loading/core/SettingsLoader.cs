@@ -308,9 +308,11 @@ public static class SettingsLoader {
     /// <param name="baseDir">jcc 基础目录（如 ~/.jcc/）</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <param name="logger">可选日志</param>
+    /// <param name="inlineVendors">settings.yml 内联的供应商（config.yml 缺失时用它补身份字段，仅对已声明供应商生效）</param>
     /// <returns>供应商名 → ProfileSettings 映射（空字典表示无子文件）</returns>
     public static async Task<Dictionary<string, ProfileSettings>> LoadVendorSubConfigsAsync(
-        IFileSystem fs, string baseDir, CancellationToken cancellationToken = default, ILogger? logger = null) {
+        IFileSystem fs, string baseDir, CancellationToken cancellationToken = default, ILogger? logger = null,
+        IReadOnlyDictionary<string, ProfileSettings>? inlineVendors = null) {
         var result = new Dictionary<string, ProfileSettings>(StringComparer.OrdinalIgnoreCase);
         var vendorsDir = Path.Combine(baseDir, "providers_llm");
         if (!fs.DirectoryExists(vendorsDir))
@@ -328,8 +330,13 @@ public static class SettingsLoader {
                 logger,
                 cancellationToken).ConfigureAwait(false);
 
-            if (profile is null)
-                continue;
+            if (profile is null) {
+                // config.yml 缺失（启动拉取先落模型清单、用户只写了 models.yml）：只在 settings.yml 内联已声明该
+                // 供应商时补身份字段，否则 models.yml 单独存在不足以定义一个供应商（provider/endpoint 会空）
+                if (inlineVendors is null || !inlineVendors.TryGetValue(vendorName, out var inlineProfile))
+                    continue;
+                profile = inlineProfile;
+            }
 
             if (profile.Models is null)
                 profile = WithModels(profile, []);
@@ -366,7 +373,7 @@ public static class SettingsLoader {
         IFileSystem fs, SettingsJson? settings, string baseDir,
         CancellationToken cancellationToken, ILogger? logger) {
         if (settings is null) return null;
-        var subConfigs = await LoadVendorSubConfigsAsync(fs, baseDir, cancellationToken, logger).ConfigureAwait(false);
+        var subConfigs = await LoadVendorSubConfigsAsync(fs, baseDir, cancellationToken, logger, settings.Vendor).ConfigureAwait(false);
         if (subConfigs.Count == 0) return settings;
         return SettingsJson.Merge(settings, new SettingsJson { Vendor = subConfigs });
     }

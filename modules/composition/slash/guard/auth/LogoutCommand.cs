@@ -41,7 +41,7 @@ public sealed class LogoutCommand : ChatCommandBase {
                 await services.TokenStorage.DeleteTokenAsync(provider, context.CancellationToken).ConfigureAwait(false);
                 TerminalHelper.WriteLine($"{TerminalColors.Success}已登出 {provider} (OAuth){AnsiStyleEnumConstants.Reset}");
 
-                await PostLogoutRefreshAsync(context).ConfigureAwait(false);
+                await PostLogoutRefreshAsync(context, provider).ConfigureAwait(false);
                 return ChatCommandResult.Continue();
             }
 
@@ -57,7 +57,7 @@ public sealed class LogoutCommand : ChatCommandBase {
 
             if (removed) {
                 TerminalHelper.WriteLine($"{TerminalColors.Success}已登出 {provider}{AnsiStyleEnumConstants.Reset}");
-                await PostLogoutRefreshAsync(context).ConfigureAwait(false);
+                await PostLogoutRefreshAsync(context, provider).ConfigureAwait(false);
                 return ChatCommandResult.Continue();
             }
 
@@ -137,7 +137,10 @@ public sealed class LogoutCommand : ChatCommandBase {
     ///     + resetUserCache + refreshGrowthBook + clearRemoteManagedSettings + clearPolicyLimitsCache
     /// C#: 成本重置 + 速率限制清除（多 Provider 架构下的等价操作）
     /// </summary>
-    private static Task PostLogoutRefreshAsync(ChatCommandContext context, ILogger? logger = null) {
+    /// <param name="context">命令执行上下文</param>
+    /// <param name="provider">要清运行态凭据的供应商；null 表示全部（登出全部）</param>
+    /// <param name="logger">可选日志器</param>
+    private static Task PostLogoutRefreshAsync(ChatCommandContext context, string? provider = null, ILogger? logger = null) {
         // 重置成本追踪 — 对齐 TS clearAuthRelatedCaches 中的成本相关缓存
         var costTracker = context.GetCommandServices().CostTracker;
         if (costTracker is not null) {
@@ -152,6 +155,14 @@ public sealed class LogoutCommand : ChatCommandBase {
         // 清除速率限制缓存 — 对齐 TS clearPolicyLimitsCache
         var rateLimitTracker = context.GetCommandServices().RateLimitTracker;
         rateLimitTracker?.Clear();
+
+        // 清运行态凭据 — auth.yml 删掉后 Provider.ApiKey 仍是旧值：同进程 /status 继续显示「已配置」，
+        // 下一轮请求还夹带已登出的 Key。环境变量仍提供 Key 时以环境值为准（登出只清文件凭据）。
+        var runtime = context.GetCommandServices().WorkflowConfig?.Provider;
+        if (runtime is not null
+            && (provider is null || string.Equals(runtime.Vendor, provider, StringComparison.OrdinalIgnoreCase))) {
+            runtime.ApiKey = runtime.Definition?.ResolveApiKeyFromEnv() ?? string.Empty;
+        }
 
         TerminalHelper.WriteLine($"{TerminalColors.Muted}  已清除认证相关缓存{AnsiStyleEnumConstants.Reset}");
 

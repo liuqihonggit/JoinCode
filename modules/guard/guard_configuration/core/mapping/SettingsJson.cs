@@ -103,7 +103,9 @@ public sealed class SettingsJson {
             Model = overrideProfile.Model ?? baseProfile.Model,
             Endpoint = overrideProfile.Endpoint ?? baseProfile.Endpoint,
             ApiKeyEnvVar = overrideProfile.ApiKeyEnvVar ?? baseProfile.ApiKeyEnvVar,
-            Models = overrideProfile.Models.Count > 0 ? overrideProfile.Models : baseProfile.Models,
+            // 空/缺失都视为「不覆盖」：override 若显式写了 models: null，.Count 会抛 NullReferenceException，
+            // 整个 settings 加载退化为空层（真机上表现为配置全丢 + 一条 Failed to load settings 警告）
+            Models = overrideProfile.Models is { Count: > 0 } ? overrideProfile.Models : baseProfile.Models,
             ModelsEndpoint = overrideProfile.ModelsEndpoint ?? baseProfile.ModelsEndpoint,
         };
     }

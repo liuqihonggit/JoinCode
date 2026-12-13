@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **159** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **160** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 | 变量 | 读取点 |
 |---|---|
@@ -117,6 +117,7 @@
 | `JCC_REMOTE_POLICY_ENDPOINT` | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
 | `JCC_REMOTE_POLICY_KEY` | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
 | `JCC_REMOTE_TRIGGER_TOKEN` | `modules/tools/cli_nodes/groups/system/private/SystemConfigCommands.cs` |
+| `JCC_REPO_CASE_AUDIT` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_REPO_NAME` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_REPO_OWNER` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_RESILIENCE_ENABLED` | `modules/llm/core/dependency_injection/ServiceRegistration.cs`, `modules/services/bridge/session/core/BridgeSubprocessManager.cs` |

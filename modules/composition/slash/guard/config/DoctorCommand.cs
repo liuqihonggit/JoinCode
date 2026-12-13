@@ -41,6 +41,8 @@ public sealed class DoctorCommand : ChatCommandBase {
             sb.AppendLine($"{TerminalColors.Error}  Git 未安装或不在 PATH 中{AnsiStyleEnumConstants.Reset}");
         }
 
+        await AppendRepoCaseStatusAsync(sb, context).ConfigureAwait(false);
+
         sb.AppendLine("\n[常用工具]");
         var toolResults = new StringBuilder();
         await AppendToolCheckAsync(toolResults, "dotnet", ["--version"], "dotnet CLI", context.CancellationToken).ConfigureAwait(false);
@@ -102,6 +104,54 @@ public sealed class DoctorCommand : ChatCommandBase {
 
         return ChatCommandResult.Continue();
     }
+
+    /// <summary>
+    /// 仓库大小写诊断 — 只读展示文件系统敏感性、core.ignorecase 与仅大小写差异路径
+    /// </summary>
+    /// <param name="sb">诊断输出缓冲</param>
+    /// <param name="context">命令上下文</param>
+    private static async Task AppendRepoCaseStatusAsync(StringBuilder sb, ChatCommandContext context) {
+        sb.AppendLine("\n[仓库大小写]");
+        if (!JccFeatureFlags.RepoCaseAuditEnabled) {
+            sb.AppendLine("  开关: 已关闭 (JCC_REPO_CASE_AUDIT)");
+            return;
+        }
+
+        var cwd = context.GetCommandServices().FileSystem.GetCurrentDirectory();
+        try {
+            var processService = IO.ProcessService.ProcessServiceFactory.Create();
+            var probe = new IO.ProcessService.RepositoryCaseProbe(
+                new IO.ProcessService.GitCommandRunner(processService),
+                context.GetCommandServices().FileSystem);
+            var audit = await probe.ProbeAsync(cwd, context.CancellationToken).ConfigureAwait(false);
+            if (audit is null) {
+                sb.AppendLine("  当前目录不是 Git 仓库（或 git 不可用）");
+                return;
+            }
+
+            sb.AppendLine($"  文件系统: {(audit.FileSystemCaseInsensitive ? "不敏感（Windows/macOS 默认）" : "敏感")}");
+            sb.AppendLine($"  core.ignorecase: {FormatIgnoreCase(audit.CoreIgnoreCase)}");
+            if (!audit.HasConflicts) {
+                sb.AppendLine($"  {TerminalColors.Success}仅大小写差异: 无{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+
+            sb.AppendLine(
+                $"  {TerminalColors.Warning}仅大小写差异: {audit.Conflicts.Count} 组（Linux/CI 检出会失败）{AnsiStyleEnumConstants.Reset}");
+            foreach (var conflict in audit.Conflicts) {
+                sb.AppendLine($"    - {string.Join(" ↔ ", conflict.Paths)}");
+            }
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            sb.AppendLine($"  检测失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>格式化 core.ignorecase 展示值</summary>
+    private static string FormatIgnoreCase(bool? value) => value switch {
+        true => "true",
+        false => "false",
+        null => "未设置（按 Git 默认）",
+    };
 
     private async Task AppendToolCheckAsync(StringBuilder sb, string command, string[] args, string name, CancellationToken cancellationToken) {
         var result = await RunCommandAsync(command, args, cancellationToken).ConfigureAwait(false);

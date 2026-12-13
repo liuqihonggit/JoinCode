@@ -25,6 +25,9 @@ public enum JccFeatureFlag {
 
     /// <summary>轮盘辩论发言模式总开关（<c>JCC_TEAM_ROUND_ROBIN</c>，未设置=关闭）。</summary>
     TeamRoundRobin,
+
+    /// <summary>仓库大小写体检（<c>JCC_REPO_CASE_AUDIT</c>，未设置=启用；只读检测，显式 false 才关闭）。</summary>
+    RepoCaseAudit,
 }
 
 /// <summary>
@@ -53,6 +56,9 @@ public static class JccFeatureFlags {
     /// <summary>轮盘辩论发言模式总开关启用（DSG060；默认关闭）。</summary>
     public static bool TeamRoundRobinEnabled => IsEnabled(JccFeatureFlag.TeamRoundRobin);
 
+    /// <summary>仓库大小写体检启用（默认启用，显式假值才关闭）。</summary>
+    public static bool RepoCaseAuditEnabled => IsEnabled(JccFeatureFlag.RepoCaseAudit);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private const int DefaultTeamWaterline = 3;
 
@@ -79,6 +85,8 @@ public static class JccFeatureFlags {
         JccFeatureFlag.BuildSingleEntry => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.BuildSingleEntry.ToValue())),
         // 轮盘辩论（DSG060）：默认关闭，显式真值才启用（保守灰度）
         JccFeatureFlag.TeamRoundRobin => IsExplicitlyEnabled(Environment.GetEnvironmentVariable(JccEnvVar.TeamRoundRobin.ToValue())),
+        // 仓库大小写体检：默认启用，显式假值才关闭（只读检测，关闭不影响建仓主流程）
+        JccFeatureFlag.RepoCaseAudit => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.RepoCaseAuditEnabled.ToValue())),
         _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "未登记的功能开关"),
     };
 

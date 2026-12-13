@@ -83,7 +83,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | [`file_io_span/`](implemented/adr/file_io_span/) | 2 | 文件 IO、mmap/Span | 动文件读写底层 | 0071 EditFileAsync · 0072 mmap+PLINQ |
 | [`interaction/`](implemented/adr/interaction/) | 10 | Git/PR 流程、gh 工具、AI 交互纪律、权限确认 | 动 GitHub/合并/push/工具链 | 0003 rebase · 0026 PR 两段式 · 0073 gh REST · 0078 合并同义词 · 0142 权限确认异步 · 0195 工具回退链 |
 | [`persistence_actor/`](implemented/adr/persistence_actor/) | 10 | Actor 邮箱、持久化管道、文件监控、CI 日志下钻 | 动持久化/消息/监控 | 0025 邮箱基类 · 0068 持久化管道 · 0074 监督树 · 0101 文件监控 · 0118 同步 Handle |
-| [`platform_transport/`](implemented/adr/platform_transport/) | 7 | 平台环境规则、传输回退、纵深防御、Sandbox | 动 Windows 环境/传输/Sandbox | 0033 回退链 · 0036 纵深防御 · 0084 Windows 规则 · 0161 Sandbox 真值 |
+| [`platform_transport/`](implemented/adr/platform_transport/) | 8 | 平台环境规则、传输回退、纵深防御、Sandbox | 动 Windows 环境/传输/Sandbox | 0033 回退链 · 0036 纵深防御 · 0084 Windows 规则 · 0161 Sandbox 真值 · 0212 仓库大小写 |
 | [`script_path_validation/`](implemented/adr/script_path_validation/) | 5 | 路径归一化、Shell 超时、错误自愈 | 动路径/Shell 执行 | 0061 超时捕获 · 0095 PathNormalizer · 0096 失败重试 |
 | [`security_concurrency/`](implemented/adr/security_concurrency/) | 16 | 锁、并发、权限、危险分级、fire-and-forget、fail-closed、TCS 续体 | 动锁/权限/并发/安全边界/异步信号 | 0047 危险分级 · 0052 AsyncLock · 0155 fire-and-forget · 0168 CLI 鉴权 · 0171 执行票据 · 0196 安全 fail-closed · 0200 TCS 续体 |
 | [`state_machine_serialization/`](implemented/adr/state_machine_serialization/) | 10 | 状态机、JSON 序列化、DI 模式（0046 已废）、配置 YAML 化、错误码 | 写状态机/序列化/配置/错误码 | 0040 FSM · 0042 RelaxedJson · 0045 ConfigureAwait · 0133 JSON DTO · 0176 配置 YAML |
@@ -103,7 +103,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | 动 GUI / TUI / 渲染 | architecture/0138、0141、0143、0145、0149；platform_transport/0032 |
 | 写测试 / 动 CI | engineering_ci_test/0080、0185、0186、0194、0134、0187~0191 |
 | 动 GitHub / gh / PR 流程 | interaction/0003、0026、0073、0075、0078、0090、0195 |
-| 动路径 / Shell / 脚本 | platform_transport/0084；script_path_validation/0061、0062、0095、0096 |
+| 动路径 / Shell / 脚本 | platform_transport/0084、0212；script_path_validation/0061、0062、0095、0096 |
 | 文档 / 归档 / 删文件 | architecture/0008、0192、0193 |
 | 写提示词 / 上下文 | context_prompt/0053、0054、0156、0169；architecture/0175 |
 | 代码索引 / 向量搜索 | data_core_selection/0123、0124、0126、0127；cli_jcc/0070 |
@@ -177,6 +177,7 @@ modules/<domain>/docs/
 
 | 日期 | 变更 |
 |------|------|
+| 2026-12-14 | 新增 ADR 0212 + TASK229：**Windows 大小写不敏感仓库体检**。新建仓库（`gh repo create --source`）后只读检测 `core.ignorecase`、文件系统敏感性与仅大小写差异路径，输出处置选项但不自动改配置、不自动全小写；`/doctor` 增加 `[仓库大小写]` 诊断节；开关 `JCC_REPO_CASE_AUDIT` 默认启用。 |
 | 2026-12-13 | 新增 TASK225：真实用户走查第二十一批（斜杠命令体验补全）——无真实凭据用 OpenAI MockServer 造流式/补全响应，跑通 `/model` 动态补全、`/compact`、`/init`、`/insights deep`、`/ask`、`/goal status`、`/upgrade check` 与真实 `bash` 权限对话框（允许/拒绝两条路径）；修 4 处 P1/P2（模型清单窗口写 0 致每回合 CFG001、`/init` 在隔离 appdata 下写进用户目录、`/insights` 丢模型正文、`/goal status` 误启动新目标）；GUI 宿主交互标为未验证。 |
 | 2026-12-13 | 新增 ADR 0210 + TASK228：**配置层豁免归零**。延续 ADR 0209 的思路对 `NoWarn` 做归零实验——把 118 处项目级 `NoWarn` 全部删除后重新构建，让编译器报出真实诊断。发现三类问题：① **41 处 `NU5104` 是僵尸**（清 obj 重建后一次都没出现，全仓无显式预发布引用）；② **上一轮漏账**：`modules/llm/**` 19 个项目用的是三连 `.Replace` 变体，迁移脚本只认单次变体而静默跳过；③ 关掉的警告掩盖了 8 类真实缺陷（`CS8603` 18 处、AOT 反射 10 处、`CS1573` 5 处等），已全部修复。处置：项目级豁免收敛为 `build/Suppressions.props` **唯一登记表（11 条：9 结构性 + 2 欠账）**，csproj 里 `NoWarn` 归零，配 `Verify-NoWarnCentralized.py` 门禁（散落 / 僵尸条目 / restore 码 / 重复前缀）。三个机制性发现写入 ADR：**restore 阶段不导入 `Directory.Build.targets`**（`NU*` 码写登记表静默无效）、**属性值里 `@(Item)` 在求值阶段不展开**（会变成字面量）、**属性函数不支持枚举参数**（`OrdinalIgnoreCase` 报 MSB4185）。另显式关闭 Roslyn 发布跟踪（两份规则清单已实际漂移：`Unshipped` 32 条含不存在的规则，`Shipped` 42 条 vs 实际 116 条），删除 10 个 `AnalyzerReleases.*.md`（按 ADR 0008 归档到 `.xxx/`）而非关警告。**随后修正「假绿」**：此前说的「全量」只构建了 `JoinCode.slnx`（226 个工程），仓库实有 274 个，漏掉的 48 个里 `NativeGui.Core` 带着 6 个 `CS8604` 与 60 个分析器错误一路进了 PR，到 CI 的独立 GUI job 才炸 —— 删除豁免这个动作**只在项目被编译时才有验证价值**。新增 `Verify-BuildCoverage.py` 把「有没有工程从不被编译」变成可失败断言（23 个 `.slnx` 并集覆盖 268 个，其余 6 个探针白名单登记），补清第二种逃逸口 `TreatWarningsAsErrors=false`（8 处，**7 处是僵尸**，第 8 处 `WebView2 SDK` 改为 `WarningsNotAsErrors` 精确降级三个码），顺带修掉 22 处真实可空缺陷（`OfType<T>` 取代 `Where+Select`、目录单列属性取代 `Path.GetDirectoryName` 的可空返回、out 参数加 `[NotNullWhen(true)]`、首次调用提到循环外）。**23 个 `.slnx` 全部 0 警告 0 错误**，分析器测试 333/333。 |
 | 2026-12-13 | 新增 ADR 0209 + TASK227：**豁免归零**。推翻 ADR 0208 对 JCC11003 的判断——1745 处 `[SuppressMessage]` 的 Justification 是脚本批量插入的模板空话，1732 处集中在测试（生产仅 13 处），实为「测试整体豁免」伪装的点豁免，外加 540 行「JCC11003 抑制」借口注释。改为**让规则认识合法模式**：① 实参/赋值/强转位置的 `null!`；② 断言守卫后的提取（含 `out var` + bool 断言）；③ 字段延迟初始化 `= null!`（C# 缺 lateinit）。豁免标记清零（SuppressMessage 1745→0、pragma 10→0、注释 540→0），52 处真违规改 `?? throw`/`Is` 模式/`[NotNullWhen]` 修复。测试侧 699 处 `!` 经实测为**承重**（删 26 个立刻 26 个 CS8602），按 Rust `clippy::unwrap_used` 在 `#[cfg(test)]` 放行的先例，用 `.editorconfig` 一处声明（生产 error / 测试 suggestion）+ `Verify-NullForgivingBudget.py` 棘轮（1909 处 / 529 文件，只减不增）。顺带把 CS1591 的「配置层例外」一并收敛：58 个 csproj 的字符串手术 `.Replace('CS1591;','')` 改为一处 `<RequireXmlDocs>true</RequireXmlDocs>` 语义开关。另发现规则自身三个 bug（语句尾分号、带参断言、跨语句 out var）与一个构建盲区（`jcc_tool_agent.csproj` 不在 slnx 内）。全量 0 警告 0 错误，分析器测试 333/333。 |

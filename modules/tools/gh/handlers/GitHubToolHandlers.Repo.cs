@@ -173,9 +173,37 @@ public partial class GitHubToolHandlers {
         var remoteResult = await _git.ExecuteAsync($"remote add origin {remoteUrl}", sourceDir, cancellationToken).ConfigureAwait(false);
         if (!remoteResult.Success && !remoteResult.Error.Contains("already exists", StringComparison.OrdinalIgnoreCase))
             return $"（但添加 remote 失败: {remoteResult.Error}）";
-        if (!push) return "（已初始化本地 git 并添加 remote）";
-        var pushResult = await _git.ExecuteAsync("push -u origin HEAD", sourceDir, cancellationToken).ConfigureAwait(false);
+
+        var resultMessage = !push
+            ? "（已初始化本地 git 并添加 remote）"
+            : await PushInitialCommitAsync(sourceDir, cancellationToken).ConfigureAwait(false);
+        var caseAdvisory = await BuildCaseAuditAdvisoryAsync(sourceDir, cancellationToken).ConfigureAwait(false);
+        return caseAdvisory.Length == 0 ? resultMessage : $"{resultMessage}\n\n{caseAdvisory}";
+    }
+
+    /// <summary>推送首次提交并返回结果描述</summary>
+    private async Task<string> PushInitialCommitAsync(string sourceDir, CancellationToken cancellationToken) {
+        var pushResult = await _git!.ExecuteAsync("push -u origin HEAD", sourceDir, cancellationToken).ConfigureAwait(false);
         return pushResult.Success ? "（已推送本地提交）" : $"（但推送失败: {pushResult.Error}）";
+    }
+
+    /// <summary>
+    /// 新建仓库后做一次只读大小写体检 — 失败静默，不影响建仓主结果
+    /// </summary>
+    /// <param name="sourceDir">本地源目录</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>体检建议；开关关闭或探测失败时返回空串</returns>
+    private async Task<string> BuildCaseAuditAdvisoryAsync(string sourceDir, CancellationToken cancellationToken) {
+        if (!JccFeatureFlags.RepoCaseAuditEnabled || _git is null)
+            return string.Empty;
+
+        try {
+            var audit = await new RepositoryCaseProbe(_git, _fs).ProbeAsync(sourceDir, cancellationToken).ConfigureAwait(false);
+            return audit is null ? string.Empty : CaseSensitivityAudit.BuildAdvisory(audit);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            _logger?.LogDebug(ex, "仓库大小写体检失败，已跳过");
+            return string.Empty;
+        }
     }
 
     /// <summary>

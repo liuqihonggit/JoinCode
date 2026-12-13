@@ -109,6 +109,25 @@ public sealed class ProjectRulesLoaderTests {
     }
 
     [Fact]
+    public async Task LoadRulesAsync_WhenAppDataFolderIsAbsolute_StillLoadsProjectDotJccRules() {
+        // 真机：JCC_APP_DATA_FOLDER 设成绝对路径时，加载器与 /init 写入路径原本都跟着跑到用户数据目录，
+        // 项目 .jcc/rules/project_rules.md 永远读不到。项目级目录唯一真相是 ProjectConfigFolderName。
+        var previous = AppDataConstants.AppDataFolder;
+        try {
+            AppDataConstants.AppDataFolder = "/user/home/.jcc";
+            SetupFile(Path.Combine(".jcc", AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName),
+                "project rules content");
+
+            await using var loader = CreateLoader();
+            var result = await loader.LoadRulesAsync(BaseDir).ConfigureAwait(true);
+
+            Assert.Equal("project rules content", result);
+        } finally {
+            AppDataConstants.AppDataFolder = previous;
+        }
+    }
+
+    [Fact]
     public async Task LoadRulesAsync_UserJccRulesDir_Should_Load() {
         // /memory 把 ~/.jcc/rules 宣传成「用户记忆」入口，加载器必须真的读它
         var userRulesDir = Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.RulesFolderName);

@@ -161,8 +161,7 @@ public sealed class InitCommandTests {
     }
 
     [Fact]
-    public async Task Execute_WithUnknownArg_Should_Not_StartInit() {
-        // `/init --bad` 曾直接进入 AI 模式：白等一轮模型调用，还注册了项目配置
+    public async Task Execute_WithUnknownArg_Should_Not_StartInit() {        // `/init --bad` 曾直接进入 AI 模式：白等一轮模型调用，还注册了项目配置
         await using var fs = new InMemoryFileSystem();
         var cwd = "/test/init-unknown-arg";
         fs.SetCurrentDirectory(cwd);
@@ -174,8 +173,37 @@ public sealed class InitCommandTests {
             .Should().BeFalse("未知参数应直接拒绝，不能开始初始化");
     }
 
-    private static ChatCommandContext BuildContext(string arguments, IFileSystem fs) {
-        return new ChatCommandContext {
+    /// <summary>
+    /// JCC_APP_DATA_FOLDER 为绝对路径时，项目级目录不能跟着变成用户数据目录：
+    /// 真机隔离 appdata 下 /init quick 把规则/设置写进了 appdata，项目里一个文件都没建（P1）。
+    /// 项目级目录的唯一真相是 ProjectConfigFolderName（固定 ".jcc"）。
+    /// </summary>
+    [Fact]
+    public async Task Execute_WithQuick_WhenAppDataFolderIsAbsolute_KeepsProjectFilesInProject() {
+        await using var fs = new InMemoryFileSystem();
+        var cwd = "/test/init-absolute";
+        fs.SetCurrentDirectory(cwd);
+        var previous = AppDataConstants.AppDataFolder;
+        try {
+            AppDataConstants.AppDataFolder = "/user/home/.jcc";
+
+            var result = await new InitCommand().ExecuteAsync(BuildContext("quick", fs)).ConfigureAwait(true);
+
+            result.ShouldContinue.Should().BeTrue();
+            var projectRules = Path.Combine(
+                cwd,
+                AppDataConstants.Paths.ProjectConfigFolderName,
+                AppDataConstants.RulesFolderName,
+                AppDataConstants.ProjectRulesFileName);
+            fs.FileExists(projectRules).Should().BeTrue("项目规则必须落在项目 .jcc/rules/");
+            fs.FileExists("/user/home/.jcc/rules/project_rules.md")
+                .Should().BeFalse("项目级文件不能跟着 JCC_APP_DATA_FOLDER 跑进用户数据目录");
+        } finally {
+            AppDataConstants.AppDataFolder = previous;
+        }
+    }
+
+    private static ChatCommandContext BuildContext(string arguments, IFileSystem fs) {        return new ChatCommandContext {
             Arguments = arguments,
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(new CommandServices {

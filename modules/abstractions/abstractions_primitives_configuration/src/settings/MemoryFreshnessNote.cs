@@ -64,22 +64,21 @@ public static class MemoryFreshnessNote {
     public static bool IsMemoryFile(string filePath) {
         if (string.IsNullOrWhiteSpace(filePath)) return false;
 
-        var homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var normalizedPath = Path.GetFullPath(filePath);
 
         // ~/.jcc/memories/ 目录下的文件
-        var autoMemDir = Path.Combine(homeDir, AppDataConstants.AppDataFolder, "memories");
+        var autoMemDir = Path.Combine(AppDataConstants.Paths.JccDirectory, "memories");
         if (normalizedPath.StartsWith(autoMemDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             return true;
 
         // ~/.jcc/rules/ 目录下的文件
-        var rulesDir = Path.Combine(homeDir, AppDataConstants.AppDataFolder, AppDataConstants.RulesFolderName);
+        var rulesDir = Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.RulesFolderName);
         if (normalizedPath.StartsWith(rulesDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             return true;
 
-        // 项目下的 .jcc/rules/ 目录
+        // 项目下的 .jcc/rules/ 目录 — 项目级目录固定 ".jcc"（AppDataFolder 可能是绝对路径）
         var cwd = Environment.CurrentDirectory;
-        var projectRulesDir = Path.Combine(cwd, AppDataConstants.AppDataFolder, AppDataConstants.RulesFolderName);
+        var projectRulesDir = Path.Combine(cwd, AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.RulesFolderName);
         if (normalizedPath.StartsWith(projectRulesDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             return true;
 

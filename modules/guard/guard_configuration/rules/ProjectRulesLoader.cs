@@ -10,7 +10,9 @@ public sealed partial class ProjectRulesLoader : ServiceEntity {
     private readonly ITelemetryService? _telemetryService;
 
     private static string[] GetRulesFilePaths() => [
-        Path.Combine(AppDataConstants.AppDataFolder, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName),
+        // 项目级目录固定 ".jcc"（ProjectConfigFolderName）：AppDataFolder 可被 JCC_APP_DATA_FOLDER 设成绝对路径，
+        // 拼进来会让「项目规则」只从用户数据目录找，/init 写进项目 .jcc/rules 的规则永远加载不到
+        Path.Combine(AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName),
         "AGENTS.md",
         "agents.md",
         ClaudeCompatConstants.ProjectRulesFileName,
@@ -25,7 +27,7 @@ public sealed partial class ProjectRulesLoader : ServiceEntity {
         Path.Combine(".trae", "rules"),
         Path.Combine(ClaudeCompatConstants.ConfigDirectory, "rules"),
         Path.Combine(".codex", "rules"),
-        Path.Combine(AppDataConstants.AppDataFolder, AppDataConstants.RulesFolderName)
+        Path.Combine(AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.RulesFolderName)
     ];
 
     private static readonly string[] UserRulesFilePaths = new[] {

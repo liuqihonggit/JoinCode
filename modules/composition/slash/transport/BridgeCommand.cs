@@ -19,6 +19,12 @@ public sealed class BridgeCommand : ChatCommandBase {
         var args = ChatCommandBase.GetSplitArgs(context);
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : "status";
 
+        // 所有子命令都是无参视图/开关，额外参数被忽略会让用户以为过滤条件生效
+        if (args.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: /bridge [qr|sessions|status|connect|disconnect]{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         switch (action) {
             case BridgeActionEnumConstants.Qr:
             await ShowQrCodeAsync(context).ConfigureAwait(false);

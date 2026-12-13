@@ -182,6 +182,25 @@ public sealed class LogoutCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ProviderLogout_ClearsRuntimeApiKey() {
+        var fs = TestFileSystem.Current;
+        await fs.WriteAllTextAsync(AuthPath, "{\"openai\":\"sk-1\"}");
+        var tokenStorage = new Mock<ITokenStorage>();
+        tokenStorage.Setup(t => t.HasTokenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var config = new WorkflowConfig { Provider = new ProviderConfig { Vendor = "openai", ApiKey = "sk-1" } };
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: fs, tokenStorage: tokenStorage.Object, workflowConfig: config);
+        var context = CommandTestHarness.CreateContext(services, arguments: "openai");
+
+        await CommandTestHarness.CaptureOutputAsync(
+            () => new LogoutCommand().ExecuteAsync(context));
+
+        // 只删 auth.yml 时运行态仍拿着旧 Key：同进程 /status 继续显示「已配置」，下一轮请求还带已登出的 Key
+        config.Provider.ApiKey.Should().BeEmpty("登出后必须清运行态凭据");
+    }
+
+    [Fact]
     public async Task Execute_NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new LogoutCommand();
         cmd.Name.Should().Be("logout");

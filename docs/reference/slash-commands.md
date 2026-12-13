@@ -48,7 +48,7 @@
 | `/code-index` | 构建或重建代码索引（符号/调用/依赖图） | — | — | 是 | — |
 | `/commit` | 创建 Git 提交 | message | — | — | — |
 | `/diff` | 查看未提交变更与逐轮差异 | scope=files\|cached | — | 是 | — |
-| `/execute` | 执行代码 | code | — | — | — |
+| `/execute` | 在沙箱中编译并执行 C# 代码 | code | — | — | — |
 | `/files` | 列出当前上下文中的文件 | — | — | 是 | — |
 | `/review` | 审查 Pull Request 或代码变更 | pr_number | — | 是 | — |
 | `/security-review` | 对当前分支变更进行安全审查 | — | — | 是 | — |

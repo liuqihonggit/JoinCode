@@ -18,7 +18,17 @@ public sealed class TagCommand : ChatCommandBase {
         var args = ChatCommandBase.GetNormalizedArgs(context);
         var tagService = context.GetCommandServices().SessionTagService;
 
-        if (string.IsNullOrEmpty(args) || args.Equals("list", StringComparison.OrdinalIgnoreCase)) {
+        if (string.IsNullOrEmpty(args)) {
+            return ListTagsAsync(context, tagService);
+        }
+
+        // /tag list 是只读子命令，必须先把 list 摘出来，避免 "list extra" 被当作
+        // 未知操作，也避免后续 add/remove 整串吞参。
+        if (ChatCommandBase.TryTakeSubCommand(args, "list", out var listArgs)) {
+            if (!string.IsNullOrEmpty(listArgs)) {
+                TerminalHelper.WriteLine("用法: /tag list");
+                return Task.FromResult(ChatCommandResult.Continue());
+            }
             return ListTagsAsync(context, tagService);
         }
 

@@ -68,6 +68,19 @@ public sealed class TagCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ListExtraArg_RejectsInsteadOfTreatingAsUnknownOperation() {
+        var (cmd, tagService, context) = Arrange(arguments: "list extra", tags: ["alpha"]);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /tag list");
+        output.Should().NotContain("未知操作: list extra");
+        tagService.Verify(t => t.GetTags(It.IsAny<string>()), Times.Never,
+            "带多余参数的 list 不应静默按列表执行");
+    }
+
+    [Fact]
     public async Task Execute_Add_NewTag_ShowsAdded() {
         var (cmd, tagService, context) = Arrange(arguments: "add alpha");
 

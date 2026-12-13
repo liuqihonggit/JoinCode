@@ -11,7 +11,7 @@
 | 命令 | 说明 | 参数 | 别名 | MCP | 隐藏 |
 |---|---|---|---|---|---|
 | `/advisor` | 配置顾问模型 | model=off | — | — | — |
-| `/agents` | 查看和管理代理 | action=list\|info\|resume-all, name | — | — | — |
+| `/agents` | 查看和管理代理 | action=list\|info\|resume-all, name | agent | — | — |
 | `/assistant` | 长期助手模式 | action=on\|off\|status | — | — | — |
 | `/buddy` | 查看你的伙伴精灵 | — | — | — | 是 |
 | `/generate` | 生成代码 | description* | — | — | — |

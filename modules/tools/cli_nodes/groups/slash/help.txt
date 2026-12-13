@@ -142,6 +142,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
 
   /agents — 查看和管理代理
     用法: /agents [list|info <name>|resume-all]
+    别名: /agent
     --action                   string    可选   操作: list=列出代理, info=查看详情, resume-all=从历史恢复所有被中断的子代理  取值: list/info/resume-all  默认=list
     --name                     string    可选   代理名称,仅在 action=info 时使用
 

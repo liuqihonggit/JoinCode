@@ -10,9 +10,10 @@ name: CI Cache Warm
 # 这不是「优化到更快」，而是把本来就该存在的缓存补上：main 的包集合一旦写进缓存，
 # 后续 PR 的 setup-test-env 直接命中，所有 Post Run 步骤归零。
 #
-# 触发面故意很窄：只有「决定 nuget-v2 key」的那 4 个文件变化时才会重暖。它们不常变，
-# 所以成本接近一次性。模块源码变化**不**触发本工作流——组件缓存按 modules/** 哈希，
-# 暖它只能帮到「不动 modules」的 PR，却要在每次产品合并后重编一遍，不划算。
+# 触发面故意很窄：只有「决定 nuget-v2 key 的那 4 个文件」以及「决定 restore 行为的
+# setup-test-env」变化时才会重暖。它们不常变，所以成本接近一次性。模块源码变化**不**触发
+# 本工作流——组件缓存按 modules/** 哈希，暖它只能帮到「不动 modules」的 PR，却要在每次
+# 产品合并后重编一遍，不划算。
 on:
   push:
     branches: [main]
@@ -21,6 +22,12 @@ on:
       - Directory.Build.targets
       - global.json
       - nuget.config
+      # 决定「restore 到底往哪里找包」的还有 setup-test-env —— 它会往 nuget.config 注入
+      # 本地 feed、并 purge 缓存里的自家组件包。key 里不含它，但行为全由它决定：
+      # 2026-12-13 就是它把不存在的 artifacts/nuget 写成源，导致 main 上首次运行即红。
+      # 少了这一条，修好之后也没有任何 push 会重新验证。
+      - .github/actions/setup-test-env/action.yml
+      - .github/workflows/ci-cache-warm.yml
   workflow_dispatch:
 
 concurrency:

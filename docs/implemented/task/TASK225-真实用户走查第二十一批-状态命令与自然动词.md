@@ -49,7 +49,7 @@
 ## 4. 统一验证
 
 - 统一编译：`dotnet build modules/apps/cli/JoinCode.csproj -m:1 -v:q --nologo` → **0 警告 0 错误**。
-- 相关测试：`dotnet test modules/composition/composition_tests/Composition.Tests.csproj --filter "GoalCommandTest|TagCommandTest|ModelCommandTest|VendorCommandTest|RoomCommandTest"` → **119/119 通过**。
+- 相关测试：`dotnet test modules/composition/composition_tests/Composition.Tests.csproj --filter "GoalCommandTest|TagCommandTest|ModelCommandTest|VendorCommandTest|RoomCommandTest"` → **120/120 通过**。
 - 全量 Composition 首轮：1450 通过、3 失败；其中 2 条是本轮元数据断言未同步（已修正），另 1 条 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing` 是本机常驻 Hub 返回失效凭据提示导致的环境相关失败，与本轮改动无关。
 - 文档门禁：
   - `python scripts/generate_slash_cli_node.py` → 97 命令。
@@ -68,6 +68,8 @@
 8. `/room help extra` 参数守卫。
 9. 刷新 help/node 与 slash 参考页。
 10. 本台账。
+11. 同步 Host 侧模型参数提示断言。
+12. 修正台账测试计数。
 
 ## 6. 残余
 

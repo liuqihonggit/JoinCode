@@ -194,7 +194,30 @@ public sealed class LoginCommand : ChatCommandBase {
         await SaveAuthAsync(definition.ProviderName, credentials, fs).ConfigureAwait(false);
 
         TerminalHelper.WriteLine($"{TerminalColors.Success}{definition.DisplayName} 登录成功！{AnsiStyleEnumConstants.Reset}");
+        ApplyLoginToActiveSession(context, definition, apiKey);
         return true;
+    }
+
+    /// <summary>
+    /// 登录结果写回运行态 — /login 只落盘 auth.yml 时，同一进程的 /status、banner、登录门仍读启动时加载的
+    /// <see cref="ProviderConfig.ApiKey"/>（空），出现「登录成功」与「未登录 · 运行 /login」同屏，
+    /// 且 /model 等需登录命令继续被拦（真机隔离 appdata 复现）。ProviderConfig.ApiKey 本就声明可运行时更新
+    /// （GUI 模型页同款就地写），这里补齐直连模式的等价行为。
+    /// <para>登录的供应商与当前会话供应商不一致时只提示不改路由：用户没要求切供应商，静默切换会让下一轮请求
+    /// 换供应商却不换模型（更容易出 401）。</para>
+    /// </summary>
+    private static void ApplyLoginToActiveSession(ChatCommandContext context, IProviderDefinition definition, string apiKey) {
+        var provider = context.GetCommandServices().WorkflowConfig?.Provider;
+        if (provider is null) return;
+
+        if (!string.Equals(provider.Vendor, definition.ProviderName, StringComparison.OrdinalIgnoreCase)) {
+            var active = string.IsNullOrWhiteSpace(provider.Vendor) ? "（未设置）" : provider.Vendor;
+            TerminalHelper.WriteLine(
+                $"{TerminalColors.Warning}注意：当前会话供应商是 {active}，刚登录的是 {definition.DisplayName}；凭据已保存，但本次会话不会使用。运行 /vendor {definition.ProviderName} 切换供应商后生效{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        provider.ApiKey = apiKey;
     }
 
     private async Task<bool> LoginWithOAuthAsync(ChatCommandContext context, IProviderDefinition definition) {

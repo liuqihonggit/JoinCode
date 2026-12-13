@@ -253,6 +253,48 @@ public sealed class LoginCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ValidApiKey_UpdatesActiveProviderApiKey() {
+        var definition = new FakeProviderDefinition();
+        var registry = CreateRegistry(_ => definition, "openai");
+        var config = new WorkflowConfig { Provider = new ProviderConfig { Vendor = "openai" } };
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: TestFileSystem.Current,
+            workflowConfig: config,
+            configureDi: di => di.AddSingleton(registry.Object));
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "openai",
+            readPassword: _ => "sk-mock-login-only");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        // 同一进程的 /status、banner、登录门都读运行态 ApiKey：只落盘不写回会「登录成功」与「未登录」同屏
+        config.Provider.ApiKey.Should().Be("sk-mock-login-only", "登录后必须刷新运行态凭据，否则本进程仍判未登录");
+        output.Should().NotContain("本次会话不会使用", "供应商与当前会话一致时不该出现错位告警");
+    }
+
+    [Fact]
+    public async Task Execute_OtherProviderThanActive_KeepsActiveKeyAndWarns() {
+        var definition = new FakeProviderDefinition();
+        var registry = CreateRegistry(_ => definition, "openai");
+        var config = new WorkflowConfig { Provider = new ProviderConfig { Vendor = "deepseek" } };
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: TestFileSystem.Current,
+            workflowConfig: config,
+            configureDi: di => di.AddSingleton(registry.Object));
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "openai",
+            readPassword: _ => "sk-mock-login-only");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        config.Provider.ApiKey.Should().BeEmpty("登录别的供应商不得把当前会话凭据写成另一个供应商的 Key");
+        output.Should().Contain("当前会话供应商是 deepseek", "登录错位必须给出可操作提示（否则表现为登录成功但请求仍无凭据）");
+        output.Should().Contain("/vendor openai");
+    }
+
+    [Fact]
     public async Task Execute_EndpointProvider_EmptyEndpoint_ShowsError() {
         var definition = new FakeProviderDefinition(requiresEndpoint: true);
         var registry = CreateRegistry(_ => definition, "openai");

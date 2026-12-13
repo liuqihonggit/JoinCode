@@ -28,8 +28,15 @@ public sealed partial class CodeSandboxMiddleware : ServiceEntity, ICodeMiddlewa
         }
 
         var timeoutMs = _config.CodeExecution.ExecutionTimeoutSeconds * 1000;
-        var result = await _sandboxService.ExecuteAsync(context.Input, timeoutMs, ct).ConfigureAwait(false);
-        context.Result = L.T(StringKey.CodeServiceExecutionResult, result);
+        try {
+            var result = await _sandboxService.ExecuteAsync(context.Input, timeoutMs, ct).ConfigureAwait(false);
+            context.Result = L.T(StringKey.CodeServiceExecutionResult, result);
+        } catch (InvalidOperationException ex) {
+            // 编译失败是用户代码问题，不是管道故障：若让异常冒泡，管道会打一行 fail + 内部堆栈，
+            // CodeService 还会用「代码不能为空」兜底，误导用户。转成结果由命令层统一裁剪展示。
+            context.Result = $"{L.T(StringKey.CodeServiceExecuteFailed)}: {ex.Message}";
+            return;
+        }
 
         await next(context, ct).ConfigureAwait(false);
     }

@@ -81,6 +81,24 @@ public sealed class AdvisorCommandTest {
         output.Should().Contain("用法: /advisor <model-id>");
     }
 
+    [Theory]
+    [InlineData("off extra")]
+    [InlineData("on extra")]
+    [InlineData("unset extra")]
+    public async Task Execute_MultipleTokens_RejectedInsteadOfSavedAsModel(string arguments) {
+        var service = new Mock<IAdvisorService>();
+        var (cmd, context, _) = Arrange(arguments: arguments, service: service);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        service.Verify(s => s.SetAdvisorModel(It.IsAny<string>()), Times.Never,
+            "off/on 是无参开关，模型 id 也不含空格，整串不能落成顾问模型");
+        service.Verify(s => s.ClearAdvisorModel(), Times.Never, "带多余 token 的 off 不应被当作合法关闭");
+        output.Should().Contain("未知参数: " + arguments);
+        output.Should().Contain("用法: /advisor <model-id>");
+    }
+
     [Fact]
     public async Task Execute_KnownModel_SetsAdvisorModelDirectly() {
         var service = new Mock<IAdvisorService>();

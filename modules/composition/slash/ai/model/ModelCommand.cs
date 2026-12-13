@@ -83,6 +83,7 @@ public sealed class ModelCommand : ChatCommandBase {
             if (models.Length == 0) {
                 TerminalHelper.WriteLine("  （该供应商没有可用模型）");
                 WriteMissingCredentialHint(context);
+                WriteEmptyModelsHint();
             }
             for (var i = 0; i < models.Length; i++) {
                 var marker = models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase) ? " *" : "";
@@ -101,6 +102,7 @@ public sealed class ModelCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}该供应商没有可用模型，无法打开选择器。{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
             WriteMissingCredentialHint(context);
+            WriteEmptyModelsHint();
             return ChatCommandResult.Continue();
         }
 
@@ -225,6 +227,14 @@ public sealed class ModelCommand : ChatCommandBase {
         if (!ModelCredentialGuard.HasUsableCredential(context, out var status) && status.IsWarning) {
             TerminalHelper.WriteLine($"{TerminalColors.Muted}未配置模型凭据 — 运行 /login 后可选择模型{AnsiStyleEnumConstants.Reset}");
         }
+    }
+
+    /// <summary>
+    /// 空模型清单的可执行排查路径 — 只写「该供应商没有可用模型」会让用户卡住：
+    /// 既可能是没登录，也可能是 Hub 尚未拉到目录或 /vendor 选错。
+    /// </summary>
+    private static void WriteEmptyModelsHint() {
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}可运行 /status 查看 API 密钥状态，或 /vendor 切换供应商后重试{AnsiStyleEnumConstants.Reset}");
     }
 
     private static string ResolveModelDisplayName(IModelCatalog? catalog, string provider, string modelId) {

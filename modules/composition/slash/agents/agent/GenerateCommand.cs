@@ -33,10 +33,23 @@ public sealed partial class GenerateCommand : ChatCommandBase {
 
         _logger?.LogInformation("正在生成代码...");
         TerminalHelper.WriteLine("正在生成代码...");
-        var result = await context.GetCommandServices().CodeService.GenerateCodeAsync(context.Arguments, context.CancellationToken).ConfigureAwait(false);
 
-        _logger?.LogInformation("生成的代码:\n==============\n{Result}", result);
-        TerminalHelper.WriteLine($"生成的代码:\n==============\n{result}");
+        try {
+            var result = await context.GetCommandServices().CodeService.GenerateCodeAsync(context.Arguments, context.CancellationToken).ConfigureAwait(false);
+
+            // 与 /analyze 同一类空响应：不要只让用户看到「生成代码失败」而无从排查。
+            if (string.IsNullOrWhiteSpace(result)
+                || result.StartsWith(L.T(StringKey.CodeServiceGenerateCodeFailed), StringComparison.Ordinal)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成代码（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
+            } else {
+                _logger?.LogInformation("生成的代码:\n==============\n{Result}", result);
+                TerminalHelper.WriteLine($"生成的代码:\n==============\n{result}");
+            }
+        } catch (OperationCanceledException) {
+            TerminalHelper.WriteLine("代码生成已取消");
+        } catch (Exception ex) {
+            ChatCommandBase.HandleError("生成代码", ex);
+        }
 
         return ChatCommandResult.Continue();
     }

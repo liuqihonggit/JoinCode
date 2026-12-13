@@ -37,7 +37,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
   /code-index                     构建或重建代码索引（符号/调用/依赖图）
   /commit                         创建 Git 提交
   /diff                           查看未提交变更与逐轮差异
-  /execute                        执行代码
+  /execute                        在沙箱中编译并执行 C# 代码
   /files                          列出当前上下文中的文件
   /review                         审查 Pull Request 或代码变更
   /security-review                对当前分支变更进行安全审查
@@ -242,9 +242,9 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     用法: /diff [files|cached]
     --scope                    string    可选   差异范围  取值: files/cached
 
-  /execute — 执行代码
-    用法: /execute <代码>
-    --code                     string    可选   要执行的代码
+  /execute — 在沙箱中编译并执行 C# 代码
+    用法: /execute <C# 代码>
+    --code                     string    可选   要执行的 C# 代码
 
   /files — 列出当前上下文中的文件
     用法: /files

@@ -128,6 +128,18 @@ public sealed class SecurityReviewCommandTest {
     }
 
     [Fact]
+    public async Task Execute_LlmReturnsGenericFallback_ShowsActionableUnavailableHint() {
+        var (cmd, _, chat, context) = Arrange(llmResult: "抱歉，我无法生成回复。");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未生成安全审查（模型或网络不可用）");
+        output.Should().Contain("/status", "兜底文案必须给出可执行的排查入口");
+        output.Should().NotContain("抱歉，我无法生成回复", "通用兜底不能伪装成安全审查结论");
+    }
+
+    [Fact]
     public async Task Execute_LlmThrows_ShowsErrorWithExceptionMessage() {
         var (cmd, _, chat, context) = Arrange(llmError: new InvalidOperationException("model timeout"));
 

@@ -495,7 +495,9 @@ public sealed partial class CodeIndexer : ServiceEntity, ICodeIndexer, IDisposab
     public async Task RebuildIndexAsync(CancellationToken ct) {
         var root = _autoLoad.WorkspaceRoot ?? GitWorkspaceResolver.FindGitWorkspaceDir(null, _fs);
         if (root is null) {
-            _logger?.LogWarning("CodeIndexer: 未发现 .git 工作区根,无法重建索引");
+            // 非 Git 目录是 /code-index 的预期失败，命令本身会给出面向用户的提示；
+            // 这里用 Warning 会额外刷一行内部日志，用户看到的是重复噪音。
+            _logger?.LogDebug("CodeIndexer: 未发现 .git 工作区根,无法重建索引");
             return;
         }
 

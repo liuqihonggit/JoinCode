@@ -28,9 +28,22 @@ public sealed partial class AnalyzeCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine("正在分析代码...");
-        var result = await context.GetCommandServices().CodeService.AnalyzeCodeAsync(context.Arguments, context.CancellationToken).ConfigureAwait(false);
+        try {
+            var result = await context.GetCommandServices().CodeService.AnalyzeCodeAsync(context.Arguments, context.CancellationToken).ConfigureAwait(false);
 
-        TerminalHelper.WriteLine($"分析结果:\n{result}");
+            // 上游没有返回内容时 CodeService 会回落到通用失败文案；直接原样打印会让用户
+            // 只看到「分析代码失败」却不知道下一步做什么。
+            if (string.IsNullOrWhiteSpace(result)
+                || result.StartsWith(L.T(StringKey.CodeServiceAnalyzeCodeFailed), StringComparison.Ordinal)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成分析结果（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
+            } else {
+                TerminalHelper.WriteLine($"分析结果:\n{result}");
+            }
+        } catch (OperationCanceledException) {
+            TerminalHelper.WriteLine("代码分析已取消");
+        } catch (Exception ex) {
+            ChatCommandBase.HandleError("分析代码", ex);
+        }
 
         return ChatCommandResult.Continue();
     }

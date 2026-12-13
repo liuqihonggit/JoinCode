@@ -170,7 +170,9 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
                 ? await ConfigLoader.LoadSettingFromGlobalConfigAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false)
                 : await ConfigLoader.LoadSettingFromSettingsJsonAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false);
             if (!string.Equals(persisted, value, StringComparison.OrdinalIgnoreCase)) {
-                _logger?.LogWarning("设置写入后回读不一致: {Key}（期望 {Value}，实际 {Persisted}）", key, value, persisted ?? "<null>");
+                // 未知键/不可写路径是命令层已经会明确报告的预期失败；用 Warning 会再刷一行
+                // 「设置写入后回读不一致」的内部日志，用户在 /config set 里只看到重复噪音。
+                _logger?.LogDebug("设置写入后回读不一致: {Key}（期望 {Value}，实际 {Persisted}）", key, value, persisted ?? "<null>");
                 return false;
             }
         } catch (Exception ex) {

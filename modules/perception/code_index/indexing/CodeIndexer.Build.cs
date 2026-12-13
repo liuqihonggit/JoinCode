@@ -22,7 +22,7 @@ public sealed partial class CodeIndexer {
         // Phase B: 扫描 .cs 文件(跳过 bin/obj)
         var csFiles = _scanner.CollectCsFiles(options.WorkspaceRoot, options.ExcludePatterns);
         var trackedFiles = _scanner.GetTrackedFilesInWorkspace(options.WorkspaceRoot);
-        Console.Error.WriteLine($"[code-index] 扫描: {csFiles.Count} 文件 ({phaseSw.ElapsedMilliseconds}ms)");
+        LogPhase($"[code-index] 扫描: {csFiles.Count} 文件 ({phaseSw.ElapsedMilliseconds}ms)");
         phaseSw.Restart();
 
         // Phase C: 并行读文件+哈希(Task.WhenAll,对齐 IncrementalUpdater 模式)
@@ -64,13 +64,13 @@ public sealed partial class CodeIndexer {
 
         progress?.Report(new IndexProgress { Current = total, Total = total });
         phaseCSw.Stop();
-        Console.Error.WriteLine($"[code-index] Phase C 读+哈希: {csFiles.Count} 文件 ({phaseCSw.ElapsedMilliseconds}ms)");
+        LogPhase($"[code-index] Phase C 读+哈希: {csFiles.Count} 文件 ({phaseCSw.ElapsedMilliseconds}ms)");
 
         // Phase D: 并行提取符号
         var phaseDSw = Stopwatch.StartNew();
         var extractionResults = await ParallelExtractAllAsync(filesToIndex, ct).ConfigureAwait(false);
         phaseDSw.Stop();
-        Console.Error.WriteLine($"[code-index] Phase D 提取: {filesToIndex.Count} 文件 ({phaseDSw.ElapsedMilliseconds}ms)");
+        LogPhase($"[code-index] Phase D 提取: {filesToIndex.Count} 文件 ({phaseDSw.ElapsedMilliseconds}ms)");
 
         // Phase E: 批量索引写入
         var phaseESw = Stopwatch.StartNew();
@@ -82,7 +82,7 @@ public sealed partial class CodeIndexer {
         await _components.SymbolIndex.IndexFilesBatchAsync(batch, ct).ConfigureAwait(false);
         phaseESw.Stop();
         updatedCount = batch.Count;
-        Console.Error.WriteLine($"[code-index] Phase E 写入: {updatedCount} 文件 ({phaseESw.ElapsedMilliseconds}ms)");
+        LogPhase($"[code-index] Phase E 写入: {updatedCount} 文件 ({phaseESw.ElapsedMilliseconds}ms)");
         phaseSw.Restart();
 
         // Phase E2: 向量嵌入
@@ -103,7 +103,7 @@ public sealed partial class CodeIndexer {
             if (allChunks.Count > 0) {
                 await _embedding.Index.IndexChunksAsync(allChunks, ct).ConfigureAwait(false);
             }
-            Console.Error.WriteLine($"[code-index] Phase E2 嵌入: {allChunks.Count} 块 ({phaseSw.ElapsedMilliseconds}ms)");
+            LogPhase($"[code-index] Phase E2 嵌入: {allChunks.Count} 块 ({phaseSw.ElapsedMilliseconds}ms)");
         }
         phaseSw.Restart();
 
@@ -119,13 +119,13 @@ public sealed partial class CodeIndexer {
             }
         }
         phaseFSw.Stop();
-        Console.Error.WriteLine($"[code-index] Phase F 删除: {deletedCount} 文件 ({phaseFSw.ElapsedMilliseconds}ms)");
+        LogPhase($"[code-index] Phase F 删除: {deletedCount} 文件 ({phaseFSw.ElapsedMilliseconds}ms)");
 
         // Phase G: 失效图缓存
         var phaseGSw = Stopwatch.StartNew();
         InvalidateGraphCaches();
         phaseGSw.Stop();
-        Console.Error.WriteLine($"[code-index] Phase G 失效缓存: ({phaseGSw.ElapsedMilliseconds}ms)");
+        LogPhase($"[code-index] Phase G 失效缓存: ({phaseGSw.ElapsedMilliseconds}ms)");
 
         // Phase H: 统一持久化所有 IIndexStore — 并行保存（CLI 单次调用模式跨进程恢复）
         _embedding.LastVectorIndexDir = Path.Combine(options.WorkspaceRoot, ".jcc", "code-index");
@@ -137,11 +137,11 @@ public sealed partial class CodeIndexer {
             }
         }).ToArray();
         await Task.WhenAll(saveTasks).ConfigureAwait(false);
-        Console.Error.WriteLine($"[code-index] 持久化: {phaseSw.ElapsedMilliseconds}ms");
+        LogPhase($"[code-index] 持久化: {phaseSw.ElapsedMilliseconds}ms");
         phaseSw.Restart();
 
         totalSw.Stop();
-        Console.Error.WriteLine($"[code-index] 总计: {totalSw.ElapsedMilliseconds}ms");
+        LogPhase($"[code-index] 总计: {totalSw.ElapsedMilliseconds}ms");
 
         return new BuildIndexResult {
             UpdatedCount = updatedCount,
@@ -150,6 +150,13 @@ public sealed partial class CodeIndexer {
             VectorChunkCount = _embedding.Index?.ChunkCount ?? 0
         };
     }
+
+    /// <summary>
+    /// 输出分阶段耗时 — 属于实现诊断，默认不写入终端；JCC_DEBUGLOG=1 时由 Debug 日志承接。
+    /// 直接 Console.Error.WriteLine 会在 /code-index 的友好摘要前刷出 9 行内部 Phase。
+    /// </summary>
+    /// <param name="message">已格式化的一行阶段信息。</param>
+    private void LogPhase(string message) => _logger?.LogDebug("{CodeIndexPhase}", message);
 
     private async Task IndexProjectsAsync(string workspaceRoot, CancellationToken ct) {
         var solutionFiles = _scanner.CollectFiles(workspaceRoot, "*.slnx")
@@ -197,7 +204,7 @@ public sealed partial class CodeIndexer {
         for (var start = 0; start < files.Count; start += 64)
             ranges.Add((start, Math.Min(start + 64, files.Count)));
 
-        Console.Error.WriteLine($"[code-index] Phase D 并行: degree={parallelism}, ranges={ranges.Count}, cpu={Environment.ProcessorCount}");
+        LogPhase($"[code-index] Phase D 并行: degree={parallelism}, ranges={ranges.Count}, cpu={Environment.ProcessorCount}");
 
         // 每线程一套 parser/extractor,工作窃取跨 range 复用
         // 原: 98 ranges 各创建一套(98 套 parser+extractor+cache)

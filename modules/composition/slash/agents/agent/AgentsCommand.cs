@@ -16,6 +16,12 @@ public sealed class AgentsCommand : ChatCommandBase {
         var args = ChatCommandBase.GetSplitArgs(context);
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
 
+        if ((action is CrudActionEnumConstants.List or CrudActionEnumConstants.Ls) && args.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("用法: /agents list");
+            return ChatCommandResult.Continue();
+        }
+
         switch (action) {
             case CrudActionEnumConstants.List:
             case CrudActionEnumConstants.Ls:
@@ -169,6 +175,11 @@ public sealed class AgentsCommand : ChatCommandBase {
     private static async Task ShowAgentInfoAsync(ChatCommandContext context, string[] args) {
         if (args.Length < 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{L.T(StringKey.HostAgentsUsageHint)}{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        if (args.Length > 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("用法: /agents info <name>");
             return;
         }
 

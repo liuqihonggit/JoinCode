@@ -36,6 +36,19 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_GetKnownButUnsetKey_ShowsUnsetWithOptions() {
+        var (cmd, config, context) = Arrange(arguments: "get editorMode");
+        config.Setup(c => c.GetAsync("editorMode", It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("editorMode = (未设置)");
+        output.Should().Contain("按键绑定模式");
+        output.Should().Contain("default/vim");
+        output.Should().NotContain("不存在", "已注册键只是没值，不应被说成拼错");
+    }
+
+    [Fact]
     public async Task Execute_GetMissingKey_ShowsNotExistMessage() {
         var (cmd, config, context) = Arrange(arguments: "get nope");
         config.Setup(c => c.GetAsync("nope", It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
@@ -279,6 +292,17 @@ public sealed class ConfigCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("已移除: theme", $"别名 {alias} 应归一到 remove 语义");
+    }
+
+    [Fact]
+    public async Task Execute_RemoveKnownButUnsetKey_ShowsUnsetNotMissing() {
+        var (cmd, config, context) = Arrange(arguments: "remove editorMode");
+        config.Setup(c => c.RemoveAsync("editorMode", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前未设置，无需移除");
+        output.Should().NotContain("不存在");
     }
 
     [Fact]

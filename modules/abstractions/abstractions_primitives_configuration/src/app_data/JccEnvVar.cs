@@ -30,6 +30,9 @@ public enum JccEnvVar {
     [EnumValue("JCC_DTOT")]
     [SubCommandInfo("D-ToT 前置检查开关 (未设置=启用, 1/true/yes=启用, 0/false/no=禁用)", "运行时配置")]
     DToTEnabled,
+    [EnumValue("JCC_REPO_CASE_AUDIT")]
+    [SubCommandInfo("仓库大小写体检开关 (未设置=启用, 0/false/no=禁用；只读检测，不自动改 Git 配置)", "运行时配置")]
+    RepoCaseAuditEnabled,
     [EnumValue("JCC_BG_WAIT_TARGET")]
     [SubCommandInfo("后台等待目标身份与摘要分组开关 (未设置=启用, 0/false/no=禁用)", "运行时配置")]
     BackgroundWaitTarget,

@@ -13,6 +13,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
     /// <param name="ct">取消令牌</param>
     public async Task InvokeAsync(StartupContext context, MiddlewareDelegate<StartupContext> next, CancellationToken ct) {
         var host = context.Host;
+        Diag.WriteLine($"[REPO-CASE] audit={JccFeatureFlags.RepoCaseAuditEnabled}");
 
         host.Services.GetRequiredService<IPlanModeManager>().CleanupOldPlanFiles();
 

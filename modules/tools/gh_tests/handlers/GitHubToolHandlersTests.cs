@@ -2018,10 +2018,13 @@ internal sealed class FakeDownloader : IDownloader {
 
 internal sealed class FakeGitCommandRunner : IGitCommandRunner {
     public List<string> ExecutedCommands { get; } = new();
+    public Dictionary<string, GitCommandResult> Results { get; } = new(StringComparer.Ordinal);
     public bool NextSuccess { get; set; } = true;
     public string NextOutput { get; set; } = "";
     public Task<GitCommandResult> ExecuteAsync(string arguments, string? workingDirectory = null, CancellationToken ct = default) {
         ExecutedCommands.Add(arguments);
+        if (Results.TryGetValue(arguments, out var mapped))
+            return Task.FromResult(mapped);
         return Task.FromResult(new GitCommandResult { Success = NextSuccess, Output = NextOutput, ExitCode = NextSuccess ? 0 : 1 });
     }
     public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, string? workingDirectory = null, CancellationToken ct = default)

@@ -68,11 +68,23 @@ jobs:
       - name: Report the warmed cache
         shell: bash
         run: |
+          pkgs=$(ls .nuget/packages 2>/dev/null | wc -l)
           size=$(du -sh .nuget/packages 2>/dev/null | cut -f1)
-          count=$(ls .nuget/packages 2>/dev/null | wc -l)
-          echo "::notice::NuGet 缓存已就绪：${count} 个包目录 / ${size}（${{ runner.os }}）"
-          # 低于这个量级说明还原没真正发生，缓存写下去也是空的 —— 宁可在 main 上红一次。
-          if [ "$count" -lt 200 ]; then
-            echo "::error::包目录只有 ${count} 个，还原可能未生效"
+          assets=$(find artifacts/obj -name project.assets.json 2>/dev/null | wc -l)
+          projects=$(grep -c '\.csproj' build/sln/JoinCode.slnx || true)
+          echo "::notice::NuGet 缓存 ${pkgs} 个包目录 / ${size}；已还原 ${assets}/${projects} 个工程（${{ runner.os }}）"
+          # 这里原本是「包目录 < 200 就红」。那个 200 是照着开发者本地的累积态（209 个）拍的，
+          # 而 CI 每次都是干净目录：2026-12-14 实测干净还原 Linux 154 / Windows 178
+          # （各 3.1G / 4.5G，还原明明生效），于是本地永远过、CI 必然红两次。
+          # 包目录数由依赖图决定，是个会随依赖增减的变量，不能当阈值。
+          # 改为数 project.assets.json —— obj 重定向到 artifacts/obj/<工程名>（见 Directory.Build.props），
+          # 它的数量由「还原了几个工程」决定，与包数量无关。
+          # 完整性不用这里断言：任一工程还原失败都会让 dotnet restore 非 0，根本走不到这一步；
+          # 这里只需排除「exit 0 但什么都没做」这一种残留可能，即一个 assets 都没有。
+          if [ "$assets" -eq 0 ]; then
+            echo "::error::没有任何 project.assets.json，还原未生效，缓存写下去是空的"
             exit 1
+          fi
+          if [ "$assets" -lt "$((projects / 2))" ]; then
+            echo "::warning::只还原了 ${assets}/${projects} 个工程，缓存可能不完整（不阻断：restore 退出码为 0）"
           fi

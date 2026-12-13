@@ -34,7 +34,7 @@ public sealed class ModelCommandTests {
     [Fact]
     public void ArgumentHint_Should_Be_set() {
         var cmd = new ModelCommand();
-        cmd.ArgumentHint.Should().Be("[model-id|default|info]");
+        cmd.ArgumentHint.Should().Be("[list|model-id|default|info]");
     }
 
     [Fact]

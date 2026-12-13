@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Abs.Tests;
 
 /// <summary>
@@ -93,7 +92,6 @@ public sealed class KvStoreTtlExtensionsTests {
         result.Should().Equal(Encoding.UTF8.GetBytes("hello"));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task GetWithTtlAndRenewAsync_StaleEntry_RenewsTtl() {
         await using var store = new InMemoryKvStore();
@@ -119,7 +117,6 @@ public sealed class KvStoreTtlExtensionsTests {
 
     /// <summary>续期抑制窗口 — 写入后 1 分钟内的重复查询零写回（新鲜条目无需续期，
     /// 抑制 gh CLI 高频轮询的 LSM 写放大；过期时间戳保持不变）。</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: rawBefore/rawAfter 已 NotBeNull 断言后取时间戳")]
     [Fact]
     public async Task GetWithTtlAndRenewAsync_FreshEntry_SuppressesRenew() {
         await using var store = new InMemoryKvStore();

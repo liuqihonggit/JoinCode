@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Llm.Tests.Adapters.QueryServices;
 
 public sealed class FallbackProviderDefinitionTests {
@@ -44,7 +43,6 @@ public sealed class FallbackProviderDefinitionTests {
         definition.GetChatEndpoint(config).Should().BeEmpty();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void OpenAI_ConfigureHttpClient_AddsBearerAuthorization() {
         var definition = new FallbackProviderDefinition(ProtocolKind.OpenAiCompatible);
@@ -155,7 +153,6 @@ public sealed class FallbackProviderDefinitionTests {
         definition.GetChatEndpoint(config).Should().Be("chat/completions");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void DeepSeek_ConfigureHttpClient_AddsBearerAuthorization() {
         var definition = new FallbackProviderDefinition(ProtocolKind.OpenAiCompatible);

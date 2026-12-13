@@ -1,7 +1,6 @@
 // JCC1018 豁免: 本测试以 Windows 路径字面量为被测数据（Windows 形态行为/守护判定/端点解析等），
 // 被测对象即 Windows 路径语义，非跨平台误用 — 新增跨平台匹配测试请用 Path.Combine(GetTempPath()) 构造。
 #pragma warning disable JCC1018
-// JCC11003 抑制: 反射 Invoke 返回值需要 null-forgiving
 namespace Host.Tests.Cli;
 
 /// <summary>
@@ -21,7 +20,6 @@ public sealed class MsysPathExpansionTests {
     /// <summary>
     /// 调用 CliArgNormalizer.RestoreMsysPathExpansion(string[]) → string[]
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static string[] RestoreMsysPathExpansion(string[] args) {
         return CliArgNormalizer.RestoreMsysPathExpansion(args);
     }

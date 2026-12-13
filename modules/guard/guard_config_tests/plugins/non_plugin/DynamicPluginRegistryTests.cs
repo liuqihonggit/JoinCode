@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Tests.Plugins;
 
 public sealed class DynamicPluginRegistryTests {
@@ -132,7 +131,6 @@ public sealed class DynamicPluginRegistryTests {
         Assert.False(reg.UndefinePlugin("ghost"));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void UpdatePlugin_ReplacesVersion() {
         var reg = CreateRegistry();
@@ -161,7 +159,6 @@ public sealed class DynamicPluginRegistryTests {
         Assert.Equal(DynamicPluginState.Stopped, reg.GetState("alpha"));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void InspectPlugin_ReturnsPackage() {
         var reg = CreateRegistry();

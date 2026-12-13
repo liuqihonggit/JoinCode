@@ -1,5 +1,4 @@
 
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Bridge.Tests;
 
 /// <summary>
@@ -38,7 +37,6 @@ public sealed class BridgeJwtServiceTests {
         act.Should().Throw<ArgumentException>();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task ValidateToken_ShouldReturnValid_WhenTokenIsValid() {
         // Arrange
@@ -107,7 +105,6 @@ public sealed class BridgeJwtServiceTests {
         result.Error.Should().Be("Invalid token format: expected 3 segments");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task RefreshToken_ShouldReturnNewToken_WhenTokenIsInRefreshWindow() {
         // Arrange

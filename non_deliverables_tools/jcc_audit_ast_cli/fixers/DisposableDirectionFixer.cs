@@ -3,7 +3,6 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.MSBuild;
 
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JccAuditCli;
 
 /// <summary>
@@ -265,9 +264,8 @@ internal class DisposableDirectionRewriter : CSharpSyntaxRewriter {
     /// <summary>
     /// 检测是否是 void Dispose() 方法（同步释放）
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
-    private static bool IsSyncDisposeMethod(MemberDeclarationSyntax member, out MethodDeclarationSyntax method) {
-        method = null!;
+    private static bool IsSyncDisposeMethod(MemberDeclarationSyntax member, [NotNullWhen(true)] out MethodDeclarationSyntax? method) {
+        method = null;
         if (member is not MethodDeclarationSyntax m) return false;
         if (m.Identifier.ValueText != "Dispose") return false;
         if (m.ReturnType is not PredefinedTypeSyntax ret || !ret.Keyword.IsKind(SyntaxKind.VoidKeyword)) return false;
@@ -279,9 +277,8 @@ internal class DisposableDirectionRewriter : CSharpSyntaxRewriter {
     /// <summary>
     /// 检测是否是 ValueTask DisposeAsync() 方法（异步释放）
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
-    private static bool IsAsyncDisposeMethod(MemberDeclarationSyntax member, out MethodDeclarationSyntax method) {
-        method = null!;
+    private static bool IsAsyncDisposeMethod(MemberDeclarationSyntax member, [NotNullWhen(true)] out MethodDeclarationSyntax? method) {
+        method = null;
         if (member is not MethodDeclarationSyntax m) return false;
         if (m.Identifier.ValueText != "DisposeAsync") return false;
         if (m.ReturnType.ToString() != "ValueTask") return false;
@@ -400,9 +397,8 @@ internal class DisposableDirectionRewriter : CSharpSyntaxRewriter {
     }
 
     /// <summary>检测 await expr.DisposeAsync() 模式，返回内层 DisposeAsync 调用</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
-    private static bool IsAwaitDisposeAsyncCall(InvocationExpressionSyntax node, out InvocationExpressionSyntax disposeAsyncCall) {
-        disposeAsyncCall = node!;
+    private static bool IsAwaitDisposeAsyncCall(InvocationExpressionSyntax node, [NotNullWhen(true)] out InvocationExpressionSyntax? disposeAsyncCall) {
+        disposeAsyncCall = null;
 
         // node 可能是 expr.DisposeAsync() 或 expr.DisposeAsync().ConfigureAwait(false)
         // 先检查 ConfigureAwait 包装

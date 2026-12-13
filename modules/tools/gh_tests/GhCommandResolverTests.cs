@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Gh.Tests;
 
 /// <summary>
@@ -7,7 +6,6 @@ namespace Gh.Tests;
 /// </summary>
 public sealed class GhCommandResolverTests {
     /// <summary>jcc gh pr view 123 → gh_pr_view，位置参数 123</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_PrView_ShouldMapToolNameAndTail() {
         var resolved = GhCommandResolver.Resolve(new[] { "gh", "pr", "view", "123" }, out var error);
@@ -22,7 +20,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>jcc gh api &lt;path&gt; 是单级命令 → gh_api，无 action</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_Api_ShouldMapToGhApiWithoutAction() {
         var resolved = GhCommandResolver.Resolve(new[] { "gh", "api", "repos/o/r/issues" }, out var error);
@@ -34,7 +31,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>jcc gh run wait --timeout/--interval 映射到 timeout_seconds/poll_interval_seconds（系统 gh 习惯）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_RunWait_TimeoutAndIntervalAliases_BindToSecondsParams() {
         var resolved = GhCommandResolver.Resolve(
@@ -58,7 +54,6 @@ public sealed class GhCommandResolverTests {
 
     /// <summary>系统 gh CLI 的 --raw-field state=open 应映射到 jcc 的 --fields 参数</summary>
     /// <para>AI 习惯用系统 gh 的 --raw-field, jcc 应宽容接受</para>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_Api_RawField_ShouldMapToFields() {
         var tail = new[] { "repos/o/r/pulls/403", "--method", "PATCH", "--raw-field", "state=open" };
@@ -82,7 +77,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --field state=open 也应映射到 jcc 的 --fields 参数</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_Api_Field_ShouldMapToFields() {
         var tail = new[] { "repos/o/r/pulls/403", "--method", "PATCH", "--field", "state=open" };
@@ -105,7 +99,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--json 可在任意位置出现，且不进入待绑定参数</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_JsonFlag_ShouldBeStrippedFromTail() {
         var resolved = GhCommandResolver.Resolve(new[] { "gh", "pr", "list", "--json", "--limit", "3" }, out var error);
@@ -117,7 +110,6 @@ public sealed class GhCommandResolverTests {
 
     /// <summary>系统 gh CLI 的 --json field1,field2 应转为 --json_fields=field1,field2(不设 json 标志)</summary>
     /// <para>缺陷1a: AI习惯写 --json statusCheckRollup（系统gh语法），jcc要求 --json_fields</para>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_JsonFollowedByFields_ShouldConvertToJsonFields() {
         var resolved = GhCommandResolver.Resolve(
@@ -129,7 +121,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--json 多字段逗号分隔也应正确转换</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_JsonFollowedByMultipleFields_ShouldConvertToJsonFields() {
         var resolved = GhCommandResolver.Resolve(
@@ -140,7 +131,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--json 后跟 --option 时不消费选项（保持原有行为）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_JsonFollowedByOption_ShouldNotConsumeOption() {
         var resolved = GhCommandResolver.Resolve(
@@ -170,7 +160,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>未知分组应列出可用分组</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_UnknownGroup_ShouldListKnownGroups() {
         var resolved = GhCommandResolver.Resolve(new[] { "gh", "bogus", "view" }, out var error);
@@ -181,7 +170,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>位置参数按 required 声明顺序绑定（issue_number, body）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_Positionals_ShouldFillRequiredInOrder() {
         var parameters = new List<GhParam>
@@ -199,7 +187,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>布尔参数支持无值 flag 形式（--log → true）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_BooleanFlag_ShouldSetTrueWithoutValue() {
         var parameters = new List<GhParam>
@@ -218,7 +205,6 @@ public sealed class GhCommandResolverTests {
 
     /// <summary>布尔参数宽容接受显式 true/false 值（--log true / --log false / --log=1 / --log=0）</summary>
     /// <para>缺陷2: AI 习惯写 --log true，不应报"多余的位置参数: true"</para>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("--log", "true", "true")]
     [InlineData("--log", "false", "false")]
@@ -248,7 +234,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>布尔参数 --log true 后不应把 true 当位置参数，后续选项应正常绑定</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_BooleanFlag_WithTrueThenMoreOptions_ShouldNotBreakSubsequent() {
         var parameters = new List<GhParam>
@@ -266,7 +251,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--key value 与 --key=value 两种形式都应支持</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("--limit", "3")]
     [InlineData("--limit=3", null)]
@@ -331,7 +315,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 缩写 --auto 应映射到 auto_merge=true（AI 习惯用真实 gh CLI 语法）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_Auto_ShouldMapToAutoMerge() {
         var parameters = new List<GhParam> {
@@ -347,7 +330,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 缩写 --squash 应映射到 merge_method=squash</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_Squash_ShouldMapToMergeMethod() {
         var parameters = new List<GhParam> {
@@ -363,7 +345,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--auto --squash 组合应同时映射（对应文件中 #4 的 jcc gh pr merge 382 --auto --squash）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_AutoAndSquash_ShouldMapBoth() {
         var parameters = new List<GhParam> {
@@ -380,7 +361,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 缩写 --failed 应映射到 failed_only=true（gh run rerun --failed）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_Failed_ShouldMapToFailedOnly() {
         var parameters = new List<GhParam> {
@@ -395,7 +375,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --job 应映射到 job_id（gh run view --job）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_Job_ShouldMapToJobId() {
         var parameters = new List<GhParam> {
@@ -412,7 +391,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --private/--public/--internal 应映射到 visibility（gh repo create）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("private", "private")]
     [InlineData("public", "public")]
@@ -430,7 +408,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --duplicate 应映射到 duplicate_of（gh issue close --duplicate 42）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_Duplicate_ShouldMapToDuplicateOf() {
         var parameters = new List<GhParam> {
@@ -445,7 +422,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --completed/--not-planned 应映射到 reason（gh issue close）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("completed", "completed")]
     [InlineData("not-planned", "not_planned")]
@@ -462,7 +438,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --approve/--request-changes/--comment 应映射到 action（gh pr review）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("approve", "approve")]
     [InlineData("request-changes", "request_changes")]
@@ -481,7 +456,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 缩写 --merge/--rebase 也应映射到 merge_method</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("merge", "merge")]
     [InlineData("rebase", "rebase")]
@@ -551,7 +525,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --enable-issues 应映射到 has_issues=true（gh repo edit --enable-issues）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_EnableIssues_ShouldMapToHasIssuesTrue() {
         var parameters = new List<GhParam> {
@@ -566,7 +539,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --enable-issues=false 应映射到 has_issues=false（带值形式）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_EnableIssuesFalse_ShouldMapToHasIssuesFalse() {
         var parameters = new List<GhParam> {
@@ -581,7 +553,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --enable-wiki 应映射到 has_wiki=true（gh repo edit --enable-wiki）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_EnableWiki_ShouldMapToHasWikiTrue() {
         var parameters = new List<GhParam> {
@@ -596,7 +567,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --enable-projects 应映射到 has_projects=true</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_EnableProjects_ShouldMapToHasProjectsTrue() {
         var parameters = new List<GhParam> {
@@ -611,7 +581,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --latest 应映射到 make_latest=true（gh release create --latest）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_Latest_ShouldMapToMakeLatestTrue() {
         var parameters = new List<GhParam> {
@@ -626,7 +595,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --latest=false 应映射到 make_latest=false</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_LatestFalse_ShouldMapToMakeLatestFalse() {
         var parameters = new List<GhParam> {
@@ -641,7 +609,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --event 应映射到 event_type（gh run list --event push）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_Event_ShouldMapToEventType() {
         var parameters = new List<GhParam> {
@@ -657,7 +624,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh release edit --latest 无值应映射到 make_latest=true（RenameOnly 别名）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_ReleaseEditLatest_ShouldMapToLatestTrue() {
         var parameters = new List<GhParam> {
@@ -692,7 +658,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh ssh-key list → gh_ssh_key_list，连字符分组名转下划线</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_SshKeyGroup_ShouldConvertHyphenToUnderscore() {
         var resolved = GhCommandResolver.Resolve(new[] { "gh", "ssh-key", "list" }, out var error);
@@ -703,7 +668,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh gpg-key list → gh_gpg_key_list，连字符分组名转下划线</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_GpgKeyGroup_ShouldConvertHyphenToUnderscore() {
         var resolved = GhCommandResolver.Resolve(new[] { "gh", "gpg-key", "list" }, out var error);
@@ -713,7 +677,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh browse → gh_browse，单级命令无需 action</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_Browse_ShouldMapToSingleLevelCommand() {
         var resolved = GhCommandResolver.Resolve(new[] { "gh", "browse" }, out var error);
@@ -724,7 +687,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh status → gh_status，单级命令无需 action</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_Status_ShouldMapToSingleLevelCommand() {
         var resolved = GhCommandResolver.Resolve(new[] { "gh", "status" }, out var error);
@@ -735,7 +697,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh licenses → gh_licenses，单级命令无需 action</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_Licenses_ShouldMapToSingleLevelCommand() {
         var resolved = GhCommandResolver.Resolve(new[] { "gh", "licenses" }, out var error);
@@ -757,7 +718,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-L 短选项映射到 limit（gh pr list -L 5）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_L_ShouldMapToLimit() {
         var parameters = new List<GhParam> {
@@ -772,7 +732,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-s 短选项在 pr list 映射到 state</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_s_PrList_ShouldMapToState() {
         var parameters = new List<GhParam> {
@@ -787,7 +746,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-s 短选项在 run list 映射到 status（per-command 覆盖）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_s_RunList_ShouldMapToStatus() {
         var parameters = new List<GhParam> {
@@ -802,7 +760,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-d 短选项映射到 draft bool flag（gh pr create -d）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_d_ShouldMapToDraftTrue() {
         var parameters = new List<GhParam> {
@@ -817,7 +774,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-L5 内联值形式（gh pr list -L5）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_InlineValue_ShouldMapCorrectly() {
         var parameters = new List<GhParam> {
@@ -831,7 +787,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-F 短选项在 release create 映射到 notes_file（per-command 覆盖）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_F_ReleaseCreate_ShouldMapToNotesFile() {
         var parameters = new List<GhParam> {
@@ -846,7 +801,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh repo clone 的 dir 是可选位置参数, 应接受位置传递（gh repo clone owner/repo target-dir）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_OptionalPositional_RepoClone_ShouldAcceptTargetDir() {
         var parameters = new List<GhParam> {
@@ -862,7 +816,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh repo clone 不传 dir 时, 只传 required 位置参数应成功</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_OptionalPositional_RepoClone_WithoutTargetDir_ShouldSucceed() {
         var parameters = new List<GhParam> {
@@ -878,7 +831,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh pr checkout 的 branch 是可选位置参数, 应接受位置传递</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_OptionalPositional_PrCheckout_ShouldAcceptBranch() {
         var parameters = new List<GhParam> {
@@ -908,7 +860,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-f 短选项在 gh api 映射到 fields（gh api repos/.../labels -f name=test）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_f_Api_ShouldMapToFields() {
         var parameters = new List<GhParam> {
@@ -926,7 +877,6 @@ public sealed class GhCommandResolverTests {
     /// -q 短选项映射到 jq（gh api user -q .login）— 系统 gh CLI 的 <c>api</c> 子命令同样支持 -q，
     /// 复现 bug: 旧规则只对 view/list 生效，<c>jcc gh api user -q .login</c> 报「多余的位置参数: .login」。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_q_Api_ShouldMapToJq() {
         var parameters = new List<GhParam> {
@@ -942,7 +892,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-q 短选项映射到 jq（gh repo view -q '.name'）— 系统 gh CLI 兼容，复现 bug: 原报"多余的位置参数: -q"</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_q_RepoView_ShouldMapToJq() {
         var parameters = new List<GhParam> {
@@ -957,7 +906,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-q 短选项映射到 jq（gh pr list -q '.[].number'）— 系统 gh CLI 兼容，list 命令也支持 -q</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_q_PrList_ShouldMapToJq() {
         var parameters = new List<GhParam> {
@@ -972,7 +920,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>-q 内联值形式（gh repo view -q.name）— 短选项内联值兼容</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_q_InlineValue_ShouldMapToJq() {
         var parameters = new List<GhParam> {
@@ -986,7 +933,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>重复 -f 短选项追加(逗号分隔): -f name=test -f color=ff0000 → fields="name=test,color=ff0000"</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_ShortOption_f_Repeated_ShouldAppend() {
         var parameters = new List<GhParam> {
@@ -1001,7 +947,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh_api 第二个位置参数自动绑定到 body — 支持 jcc gh api graphql '{"query":...}' 自然写法</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhApi_SecondPositional_ShouldBindToBody() {
         var parameters = new List<GhParam> {
@@ -1018,7 +963,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>AI 习惯写 key=value(不带 -- 前缀),应宽容解析为命名参数而非"多余的位置参数"</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_BareKeyEqualsValue_ShouldParseAsNamedParam() {
         var parameters = new List<GhParam> {
@@ -1036,7 +980,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>key=value 连字符参数名应宽容匹配下划线(如 expand-steps → expand_steps)</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_BareKeyEqualsValue_HyphenKey_ShouldMatchUnderscoreParam() {
         var parameters = new List<GhParam> {
@@ -1052,7 +995,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--dry-run（连字符）应映射到 dry_run（下划线）bool flag</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_HyphenOption_DryRun_ShouldMapToUnderscoreBoolParam() {
         var parameters = new List<GhParam> {
@@ -1067,7 +1009,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--dry-run 是全局选项但也是工具参数,CollectTail 不应剥离(洋葱穿透:中间层不消费参数)</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_DryRunFlag_ShouldNotBeStrippedFromTail() {
         var resolved = GhCommandResolver.Resolve(
@@ -1078,7 +1019,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>全局选项(非工具参数)在 Bind 时应跳过不报错(工具参数优先级 > 全局选项)</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GlobalOption_NotInToolSchema_ShouldSkipWithoutError() {
         var parameters = new List<GhParam> {
@@ -1157,7 +1097,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --enable-auto-merge 应映射到 auto_merge=true（gh pr merge --enable-auto-merge）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_EnableAutoMerge_PrMerge_ShouldMapToAutoMergeTrue() {
         var parameters = new List<GhParam> {
@@ -1173,7 +1112,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --auto-merge-method squash 应映射到 merge_method=squash（gh pr merge）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_AutoMergeMethod_PrMerge_ShouldMapToMergeMethod() {
         var parameters = new List<GhParam> {
@@ -1189,7 +1127,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --enable-auto-merge 在 gh pr create 也应映射到 auto_merge=true</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_EnableAutoMerge_PrCreate_ShouldMapToAutoMergeTrue() {
         var parameters = new List<GhParam> {
@@ -1208,7 +1145,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --auto-merge-method squash 在 gh pr create 也应映射到 merge_method=squash</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_AutoMergeMethod_PrCreate_ShouldMapToMergeMethod() {
         var parameters = new List<GhParam> {
@@ -1227,7 +1163,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>gh pr create --enable-auto-merge --auto-merge-method squash 组合应同时映射两个参数</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_PrCreate_EnableAutoMergeAndMethod_ShouldMapBoth() {
         var parameters = new List<GhParam> {
@@ -1249,7 +1184,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--auto-merge-method=squash 内联值形式也应正确映射（TakeNextToken 优先用 inlineValue）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_GhCliAlias_AutoMergeMethod_InlineValue_ShouldMapToMergeMethod() {
         var parameters = new List<GhParam> {
@@ -1269,7 +1203,6 @@ public sealed class GhCommandResolverTests {
     /// <para>复现 bug: --auto-merge 匹配 boolean 参数 auto_merge 设 true 但不消费 squash，squash 游离成位置参数绑定到 title slot（已被 --title 填充）→ 误报"参数重复指定"。</para>
     /// <para>系统 gh CLI 习惯 --auto --squash 两个 flag，AI 常写 --auto-merge squash 省略第二个 --，应宽容接受。</para>
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_PrCreate_AutoMergeBareSquash_ShouldMapToAutoMergeAndMethod() {
         var parameters = new List<GhParam> {
@@ -1292,7 +1225,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--auto-merge --squash（带 -- 前缀）也应映射到 auto_merge=true + merge_method=squash</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_PrCreate_AutoMergeFlagSquash_ShouldMapToAutoMergeAndMethod() {
         var parameters = new List<GhParam> {
@@ -1319,7 +1251,6 @@ public sealed class GhCommandResolverTests {
     /// <para>复现 bug: AI 首次使用时习惯写 --enable-merge 而非 --enable-auto-merge，报"未知选项"。</para>
     /// <para>用户准则: 首次使用出错即不舒服，必须添加宽容别名。</para>
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_PrCreate_EnableMerge_ShouldMapToAutoMergeTrue() {
         var parameters = new List<GhParam> {
@@ -1343,7 +1274,6 @@ public sealed class GhCommandResolverTests {
     /// <summary>
     /// --enable-merge（省略 auto- 前缀）在 gh pr merge 也应映射到 auto_merge=true。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_PrMerge_EnableMerge_ShouldMapToAutoMergeTrue() {
         var parameters = new List<GhParam> {
@@ -1363,7 +1293,6 @@ public sealed class GhCommandResolverTests {
     /// --auto 在 gh pr create 应映射到 auto_merge=true（与 gh pr merge --auto 对称）。
     /// <para>系统 gh CLI 的 gh pr create --auto 是常用写法，jcc 侧 gh_pr_create 别名组缺失 --auto。</para>
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_PrCreate_Auto_ShouldMapToAutoMergeTrue() {
         var parameters = new List<GhParam> {
@@ -1387,7 +1316,6 @@ public sealed class GhCommandResolverTests {
     /// <summary>
     /// --enable-merge --squash 组合应同时映射 auto_merge=true + merge_method=squash。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_PrCreate_EnableMergeAndSquash_ShouldMapBoth() {
         var parameters = new List<GhParam> {
@@ -1413,7 +1341,6 @@ public sealed class GhCommandResolverTests {
     /// gh pr ready [PR号] 应支持位置参数 — pr_number 是 optional 但用户习惯用位置参数传递。
     /// <para>复现 bug: gh pr ready 565 报"多余的位置参数: 565"，因为 pr_number 不在位置参数槽位中。</para>
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_PrReady_PositionalPrNumber_ShouldBind() {
         var parameters = new List<GhParam> {
@@ -1431,7 +1358,6 @@ public sealed class GhCommandResolverTests {
     /// <summary>
     /// gh pr update-branch [PR号] 应支持位置参数 — pr_number 是 optional 但用户习惯用位置参数传递。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Bind_PrUpdateBranch_PositionalPrNumber_ShouldBind() {
         var parameters = new List<GhParam> {
@@ -1448,7 +1374,6 @@ public sealed class GhCommandResolverTests {
 
     /// <summary>BUG 修复: 默认输出应为文本(表格)模式,与系统 gh CLI 一致。--json 才切换到 JSON。</summary>
     /// <para>根因: ShouldOutputJson 默认返回 true → 所有命令默认输出完整 JSON,人类不可读。</para>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_DefaultFormat_ShouldBeText_NotJson() {
         using var env = EnvVarScope.Set("JCC_OUTPUT_FORMAT", null);
@@ -1457,7 +1382,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--json 标志应切换到 JSON 输出模式</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_JsonFlag_ShouldEnableJsonOutput() {
         using var env = EnvVarScope.Set("JCC_OUTPUT_FORMAT", null);
@@ -1466,7 +1390,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--format json 应切换到 JSON 输出模式</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_FormatJson_ShouldEnableJsonOutput() {
         using var env = EnvVarScope.Set("JCC_OUTPUT_FORMAT", null);
@@ -1475,7 +1398,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>--format text 应切换到文本输出模式(即使 JCC_OUTPUT_FORMAT=full_json)</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_FormatText_ShouldOverrideEnvToText() {
         using var env = EnvVarScope.Set("JCC_OUTPUT_FORMAT", "full_json");
@@ -1484,7 +1406,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>JCC_OUTPUT_FORMAT=full_json 应使默认输出为 JSON</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_EnvFullJson_ShouldEnableJsonOutput() {
         using var env = EnvVarScope.Set("JCC_OUTPUT_FORMAT", "full_json");
@@ -1493,7 +1414,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>JCC_OUTPUT_FORMAT=compact_json 应使默认输出为 JSON</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_EnvCompactJson_ShouldEnableJsonOutput() {
         using var env = EnvVarScope.Set("JCC_OUTPUT_FORMAT", "compact_json");
@@ -1502,7 +1422,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>JCC_OUTPUT_FORMAT=gh_style 应使默认输出为文本(表格)</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_EnvGhStyle_ShouldBeTextOutput() {
         using var env = EnvVarScope.Set("JCC_OUTPUT_FORMAT", "gh_style");
@@ -1511,7 +1430,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --desc 应映射到 jcc 的 --description 参数（gh gist create）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_GistCreate_Desc_ShouldMapToDescription() {
         var tail = new[] { "file.txt", "content", "--desc", "my gist desc" };
@@ -1529,7 +1447,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 -d 短选项应映射到 jcc 的 --description 参数（gh gist create）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_GistCreate_ShortD_ShouldMapToDescription() {
         var tail = new[] { "file.txt", "content", "-d", "my gist desc" };
@@ -1547,7 +1464,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --desc 应映射到 jcc 的 --description 参数（gh gist edit）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_GistEdit_Desc_ShouldMapToDescription() {
         var tail = new[] { "gist123", "--desc", "updated desc" };
@@ -1565,7 +1481,6 @@ public sealed class GhCommandResolverTests {
     }
 
     /// <summary>系统 gh CLI 的 --remote-name 应映射到 jcc 的 --remote 参数（gh repo fork）</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Resolve_RepoFork_RemoteName_ShouldMapToRemote() {
         var tail = new[] { "cli/cli", "--remote-name", "upstream" };

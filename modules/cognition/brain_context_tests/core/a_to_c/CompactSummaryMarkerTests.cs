@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Context;
 
 public sealed class CompactSummaryMarkerTests {
@@ -8,7 +7,6 @@ public sealed class CompactSummaryMarkerTests {
         return new ChatContextManager(_stateService.Object, NullLogger<ChatContextManager>.Instance);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task AddCompactSummaryMessageAsync_CreatesMessageWithMarker() {
         await using var sut = CreateSut();
@@ -24,7 +22,6 @@ public sealed class CompactSummaryMarkerTests {
         summaryMsg.Metadata!["isCompactSummary"].GetBoolean().Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task AddCompactSummaryMessageAsync_ContentPreserved() {
         await using var sut = CreateSut();
@@ -37,7 +34,6 @@ public sealed class CompactSummaryMarkerTests {
         summaryMsg!.Content.Should().Contain("[上下文压缩摘要]");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task AddUserMessageAsync_NoMarker() {
         await using var sut = CreateSut();

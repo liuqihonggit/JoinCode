@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Gh.Tests;
 
 /// <summary>
@@ -21,7 +20,6 @@ public sealed partial class GitHubToolHandlersTests {
         """;
 
     /// <summary>默认视图: 超时 cancelled job 应显示"超时"分组(⏱)+超时诱导文案,而非误导性的"取消"分组</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task RunView_Default_TimeoutCancelledJob_ShowsTimeoutGroupAndHint() {
         _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = TimeoutRunDetail });
@@ -40,7 +38,6 @@ public sealed partial class GitHubToolHandlersTests {
     }
 
     /// <summary>默认视图: cancelled job 无超时注解时保持"取消"分组(不误判)</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task RunView_Default_ManualCancelledJob_StillShowsCancelledGroup() {
         var emptyAnnotations = "[]";
@@ -58,7 +55,6 @@ public sealed partial class GitHubToolHandlersTests {
     }
 
     /// <summary>expand=jobs: 超时 job 行尾应标注超时(cancelled→超时)而非裸 cancelled</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task RunView_ExpandJobs_TimeoutCancelledJob_MarkedAsTimeout() {
         _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = TimeoutRunDetail });
@@ -76,7 +72,6 @@ public sealed partial class GitHubToolHandlersTests {
     }
 
     /// <summary>expand=failed: 超时 job 应进失败列表且标记为超时(而非 🚫 cancelled)</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task RunView_ExpandFailed_TimeoutCancelledJob_ListedAsTimeout() {
         _api.EnqueueResponse(new GitHubApiResponse { Success = true, StatusCode = 200, Body = TimeoutRunDetail });

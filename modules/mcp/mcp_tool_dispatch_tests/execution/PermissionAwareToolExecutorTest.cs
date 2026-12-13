@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace McpToolRegistry.Tests;
 
 /// <summary>
@@ -176,7 +175,6 @@ public class PermissionAwareToolExecutorTest {
         result.GetFirstText().Should().Contain("no result");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task ExecuteAsync_SuccessResult_RaisesToolExecutionCompletedEvent() {
         var handler = CreateStubHandler();
@@ -490,7 +488,6 @@ public class PermissionAwareToolExecutorTest {
         permissionManager.Verify(p => p.ApproveToolTemporarily(It.IsAny<string>(), It.IsAny<TimeSpan>()), Times.Never);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task HandlePendingConfirmation_UserAllows_RaisesCompletionEvent() {
         var handler = CreateStubHandler();

@@ -1,8 +1,6 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Llm.Tests.Adapters;
 
 public sealed class ChatClientTests {
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Constructor_NullService_ThrowsArgumentNullException() {
         var act = () => new ChatClient(null!);

@@ -4,9 +4,7 @@
     <ProjectType>library</ProjectType>
     <RootNamespace>IO.ProcessService</RootNamespace>
     <AssemblyName>JoinCode.GitHub.Client</AssemblyName>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <DocumentationFile>$(OutputPath)$(AssemblyName).xml</DocumentationFile>
-    <NoWarn>$(NoWarn.Replace('CS1591;', '').Replace(';CS1591', '').Replace('CS1591', ''))</NoWarn>
+    <RequireXmlDocs>true</RequireXmlDocs>
   </PropertyGroup>
 
   <ItemGroup>

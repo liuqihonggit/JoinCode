@@ -9,7 +9,6 @@ public sealed class SyntheticOutputToolHandlerTests {
 
     #region Constructor
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "测试 null 参数: 构造函数 null 校验需要传入 null")]
     [Fact]
     public void Constructor_NullValidator_ShouldThrowArgumentNullException() {
         IJsonSchemaValidator? nullValidator = null;
@@ -18,7 +17,6 @@ public sealed class SyntheticOutputToolHandlerTests {
             .WithParameterName("validator");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "测试 null 参数: 构造函数 null 校验需要传入 null")]
     [Fact]
     public void Constructor_NullSchemaJson_ShouldThrowArgumentNullException() {
         string? nullSchema = null;

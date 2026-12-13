@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Utils;
 
 /// <summary>
@@ -27,7 +26,6 @@ public class TransportE2ETest {
         }
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     [Trait("Category", "Flaky")]
     public async Task BusTransport_HostSlave_MessageRoundTrip() {
@@ -35,7 +33,6 @@ public class TransportE2ETest {
             totalTimeout: TimeSpan.FromSeconds(120));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static async Task BusTransport_HostSlave_MessageRoundTrip_Core(int attempt) {
         var pipeName = $"e2e-bus-{attempt}-{Guid.NewGuid():N}";
         var hostPid = "100001";
@@ -81,7 +78,6 @@ public class TransportE2ETest {
         transport2.HostProcessId.Should().Be(lowPid, "从机应知道主机 PID");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     [Trait("Category", "Flaky")]
     public async Task MeshTransport_TwoPeers_PointToPointMessage() {
@@ -89,7 +85,6 @@ public class TransportE2ETest {
             totalTimeout: TimeSpan.FromSeconds(120));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static async Task MeshTransport_TwoPeers_PointToPointMessage_Core(int attempt) {
         TransportDiagnostics.Enabled = true;
         try {
@@ -119,7 +114,6 @@ public class TransportE2ETest {
         }
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     [Trait("Category", "Flaky")]
     public async Task MeshTransport_Bidirectional_BothDirectionsWork() {
@@ -127,7 +121,6 @@ public class TransportE2ETest {
             totalTimeout: TimeSpan.FromSeconds(120));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static async Task MeshTransport_Bidirectional_BothDirectionsWork_Core(int attempt) {
         var baseName = $"e2e-mesh-bi-{attempt}-{Guid.NewGuid():N}";
         var pid1 = "400001";
@@ -160,7 +153,6 @@ public class TransportE2ETest {
         Encoding.UTF8.GetString(recv1.Data.Span).Should().Be("2->1");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     [Trait("Category", "Flaky")]
     public async Task NamedPipeTransport_HostSlave_MessageRoundTrip() {
@@ -168,7 +160,6 @@ public class TransportE2ETest {
             totalTimeout: TimeSpan.FromSeconds(120));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static async Task NamedPipeTransport_HostSlave_MessageRoundTrip_Core(int attempt) {
         var pipeName = $"e2e-np-{attempt}-{Guid.NewGuid():N}";
         var hostPid = "500001";
@@ -201,7 +192,6 @@ public class TransportE2ETest {
         received.SourceProcessId.Should().Be(hostPid);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     [Trait("Category", "Flaky")]
     public async Task BusTransport_Broadcast_MultipleSlavesReceive() {
@@ -209,7 +199,6 @@ public class TransportE2ETest {
             totalTimeout: TimeSpan.FromSeconds(180));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static async Task BusTransport_Broadcast_MultipleSlavesReceive_Core(int attempt) {
         var pipeName = $"e2e-bus-multi-{attempt}-{Guid.NewGuid():N}";
         var hostPid = "600001";

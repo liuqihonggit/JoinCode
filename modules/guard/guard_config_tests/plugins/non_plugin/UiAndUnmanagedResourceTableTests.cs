@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Tests.Plugins;
 
 public sealed class UiResourceTableTests {
@@ -101,7 +100,6 @@ public sealed class UnmanagedResourceTableTests {
         table.Count.Should().Be(0);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryGet_ReturnsEntry() {
         var table = new UnmanagedResourceTable();

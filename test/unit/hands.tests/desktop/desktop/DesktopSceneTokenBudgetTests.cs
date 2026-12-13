@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JoinCode.Hands.Desktop.Tests;
 
 /// <summary>
@@ -8,7 +7,6 @@ public sealed class DesktopSceneTokenBudgetTests {
     private static int EstimateTokens(string text) => text.Length / 4;
 
     /// <summary>AC-10: menu 返回的 JSON ≤ 500 token</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task SceneMenu_ReturnsJsonUnder500Tokens() {
         var handler = new DesktopSceneMenuToolHandlers();
@@ -20,7 +18,6 @@ public sealed class DesktopSceneTokenBudgetTests {
     }
 
     /// <summary>AC-10: look 返回的 suggested_next ≤ 100 token</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Look_SuggestedNextUnder100Tokens() {
         var captureMock = new Mock<IDesktopSceneCaptureService>();
@@ -39,7 +36,6 @@ public sealed class DesktopSceneTokenBudgetTests {
     }
 
     /// <summary>AC-10: zoom 返回的 suggested_next ≤ 100 token</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Zoom_SuggestedNextUnder100Tokens() {
         var zoomMock = new Mock<IDesktopSceneZoomService>();

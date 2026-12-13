@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Context;
 
 public sealed class ShannonEntropyDetectorTests {
@@ -221,7 +220,6 @@ public sealed class ShannonEntropyDetectorTests {
         Assert.True(result.CurrentEntropy > 4.0);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Record_NullText_Throws() {
         var sut = CreateDetector();

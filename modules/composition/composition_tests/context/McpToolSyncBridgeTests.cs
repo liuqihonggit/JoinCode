@@ -1,7 +1,6 @@
 // JCC1018 豁免: 本测试以 Windows 路径字面量为被测数据（Windows 形态行为/守护判定/端点解析等），
 // 被测对象即 Windows 路径语义，非跨平台误用 — 新增跨平台匹配测试请用 Path.Combine(GetTempPath()) 构造。
 #pragma warning disable JCC1018
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Tests.Context;
 
 public sealed partial class McpToolSyncBridgeTests {
@@ -81,7 +80,6 @@ public sealed partial class McpToolSyncBridgeTests {
         await act.Should().NotThrowAsync().ConfigureAwait(true);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task OnToolsListChangedAsync_TransformsToolInfoToToolSpec() {
         var toolInfos = new List<ToolInfo>
@@ -208,7 +206,6 @@ public sealed partial class McpToolSyncBridgeTests {
         await act.Should().NotThrowAsync().ConfigureAwait(true);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task OnToolsListChangedAsync_WithSchema_SerializesToJson() {
         var toolInfo = new ToolInfo {
@@ -240,7 +237,6 @@ public sealed partial class McpToolSyncBridgeTests {
         capturedSpecs[0].InputSchemaJson.Should().Contain("\"required\"");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task OnToolsListChangedAsync_DefaultSchema_SerializesEmptyObject() {
         var toolInfo = new ToolInfo { Name = "tool", Description = "desc" };

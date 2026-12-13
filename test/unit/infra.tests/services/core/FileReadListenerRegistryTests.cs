@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Infrastructure.Tests.Services;
 
 public sealed class FileReadListenerRegistryTests {
@@ -88,7 +87,6 @@ public sealed class FileReadListenerRegistryTests {
         act.Should().NotThrow();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Register_NullListener_ThrowsArgumentNullException() {
         var registry = new FileReadListenerRegistry();
@@ -96,7 +94,6 @@ public sealed class FileReadListenerRegistryTests {
         act.Should().Throw<ArgumentNullException>();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Notify_NullArgs_ThrowsArgumentNullException() {
         var registry = new FileReadListenerRegistry();

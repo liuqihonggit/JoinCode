@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JoinCode.Plugins.Tests.Unit;
 
 /// <summary>
@@ -164,7 +163,6 @@ public sealed class ResourceReferenceGraphTest {
 
     // ===== AddReference null 参数守卫 =====
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void AddReference_NullReference_ThrowsArgumentNullException() {
         var graph = new ResourceReferenceGraph();

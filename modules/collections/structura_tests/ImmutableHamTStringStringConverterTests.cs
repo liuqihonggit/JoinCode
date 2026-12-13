@@ -1,4 +1,3 @@
-// JCC11003 抑制: 底层实现/测试代码, ! 用于可空抑制, 是必要用法
 namespace Structura.Tests;
 
 /// <summary>
@@ -17,33 +16,35 @@ public class ImmutableHamTStringStringConverterTests {
         return hamt;
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
+    /// <summary>反序列化并保证非空 — 避免每个测试各自写 ! 或重复断言。</summary>
+    private static ImmutableHamT<string, string> DeserializeOrThrow(string json) {
+        return JsonSerializer.Deserialize<ImmutableHamT<string, string>>(json, Options())
+            ?? throw new InvalidOperationException($"反序列化返回 null, JSON: {json}");
+    }
+
     [Fact]
     public void RoundTrip_Empty() {
         var hamt = Build();
         var json = JsonSerializer.Serialize(hamt, Options());
-        var roundtrip = JsonSerializer.Deserialize<ImmutableHamT<string, string>>(json, Options());
-        roundtrip.Should().NotBeNull();
-        roundtrip!.Count.Should().Be(0);
+        var roundtrip = DeserializeOrThrow(json);
+        roundtrip.Count.Should().Be(0);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void RoundTrip_SingleEntry() {
         var hamt = Build(("a", "1"));
         var json = JsonSerializer.Serialize(hamt, Options());
-        var roundtrip = JsonSerializer.Deserialize<ImmutableHamT<string, string>>(json, Options());
-        roundtrip!.Count.Should().Be(1);
+        var roundtrip = DeserializeOrThrow(json);
+        roundtrip.Count.Should().Be(1);
         roundtrip["a"].Should().Be("1");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void RoundTrip_MultipleEntries() {
         var hamt = Build(("a", "1"), ("b", "2"), ("c", "3"));
         var json = JsonSerializer.Serialize(hamt, Options());
-        var roundtrip = JsonSerializer.Deserialize<ImmutableHamT<string, string>>(json, Options());
-        roundtrip!.Count.Should().Be(3);
+        var roundtrip = DeserializeOrThrow(json);
+        roundtrip.Count.Should().Be(3);
         roundtrip["a"].Should().Be("1");
         roundtrip["b"].Should().Be("2");
         roundtrip["c"].Should().Be("3");
@@ -71,13 +72,12 @@ public class ImmutableHamTStringStringConverterTests {
         act.Should().Throw<JsonException>();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void RoundTrip_PreservesEntries() {
         var hamt = Build(("alpha", "x"), ("beta", "y"), ("gamma", "z"));
         var json = JsonSerializer.Serialize(hamt, Options());
-        var roundtrip = JsonSerializer.Deserialize<ImmutableHamT<string, string>>(json, Options());
-        roundtrip!.TryGetValue("alpha", out var v1).Should().BeTrue();
+        var roundtrip = DeserializeOrThrow(json);
+        roundtrip.TryGetValue("alpha", out var v1).Should().BeTrue();
         v1.Should().Be("x");
         roundtrip.TryGetValue("beta", out var v2).Should().BeTrue();
         v2.Should().Be("y");

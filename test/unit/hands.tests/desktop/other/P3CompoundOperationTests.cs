@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JoinCode.Hands.Desktop.Tests;
 
 /// <summary>
@@ -191,7 +190,6 @@ public sealed class P3CompoundOperationTests {
         result.Content[0].Text.Should().Contain("过滤: notepad");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     [Trait("Category", "Integration")]
     public async Task StartAndKillProcess_Notepad_StartedThenKilled() {

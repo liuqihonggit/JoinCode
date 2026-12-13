@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Tests.FileOps;
 
 public sealed class PdfReaderTests : IDisposable {
@@ -83,7 +82,6 @@ public sealed class PdfReaderTests : IDisposable {
         PdfReader.IsPdfExtension("/path/to/file").Should().BeFalse();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("5", 5, 5)]
     [InlineData("1-10", 1, 10)]

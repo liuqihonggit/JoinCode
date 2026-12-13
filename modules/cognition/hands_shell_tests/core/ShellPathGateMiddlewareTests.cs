@@ -1,7 +1,6 @@
 // JCC1018 豁免: 本测试以 Windows 路径字面量为被测数据（Windows 形态行为/守护判定/端点解析等），
 // 被测对象即 Windows 路径语义，非跨平台误用 — 新增跨平台匹配测试请用 Path.Combine(GetTempPath()) 构造。
 #pragma warning disable JCC1018
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 ﻿namespace Hands.Tests.Shell;
 
 /// <summary>
@@ -9,7 +8,6 @@
 /// 仅保留 UNC 路径警告(只读不改) + next 调用
 /// </summary>
 public class ShellPathGateMiddlewareTests {
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("C:\\Users\\test", "bash")]
     [InlineData("C:\\Users\\test", "powershell")]
@@ -34,7 +32,6 @@ public class ShellPathGateMiddlewareTests {
         context.WorkingDirectory.Should().Be(input);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("echo D:\\a\\b\\c/d", "bash")]
     [InlineData("cat C:\\proj\\src/file.txt", "powershell")]

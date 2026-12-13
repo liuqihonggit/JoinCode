@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Sync.Tests.State;
 
 /// <summary>
@@ -9,7 +8,6 @@ public sealed class StoreAppStateRegistrationTests {
     /// <summary>
     /// 验证手动注册 IStore&lt;AppState&gt; 后可从 DI 容器解析
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task ManualRegistration_StoreAppState_CanBeResolved() {
         // Arrange: 手动模拟 AddCoreServices 中的注册逻辑

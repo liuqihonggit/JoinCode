@@ -1,5 +1,4 @@
 
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Tests.Context;
 
 public partial class ChatContextManagerThreePartTests {
@@ -29,7 +28,6 @@ public partial class ChatContextManagerThreePartTests {
         history[0].Metadata.Should().BeEmpty();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task AddDynamicSystemMessageAsync_ShouldHaveCacheBreakMetadata() {
         await using var sut = CreateSut();
@@ -262,7 +260,6 @@ public partial class ChatContextManagerThreePartTests {
         history[1].Content.Should().Be("user msg");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task MultipleDynamicMessages_AllShouldHaveCacheBreak() {
         await using var sut = CreateSut();

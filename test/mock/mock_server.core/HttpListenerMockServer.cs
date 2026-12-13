@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace MockServer.Core;
 
 public sealed class HttpListenerMockServer : IHttpMockServer {
@@ -75,7 +74,6 @@ public sealed class HttpListenerMockServer : IHttpMockServer {
         return Task.CompletedTask;
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: Headers key 经 Where(not null) 过滤")]
     private async Task ListenLoop(CancellationToken ct) {
         while (!ct.IsCancellationRequested) {
             try {
@@ -106,13 +104,17 @@ public sealed class HttpListenerMockServer : IHttpMockServer {
                 using var reader = ctx.Request.InputStream.AsUtf8Reader();
                 var body = await reader.ReadToEndAsync(ct).ConfigureAwait(true);
 
+                var capturedHeaders = new Dictionary<string, string>();
+                foreach (var key in ctx.Request.Headers.AllKeys) {
+                    if (key is null) continue;
+                    capturedHeaders[key] = ctx.Request.Headers[key] ?? "";
+                }
+
                 var captured = new CapturedRequest {
                     Method = ctx.Request.HttpMethod,
                     Path = path,
                     Body = body,
-                    Headers = ctx.Request.Headers.AllKeys
-                        .Where(k => k is not null)
-                        .ToDictionary(k => k!, k => ctx.Request.Headers[k!] ?? ""),
+                    Headers = capturedHeaders,
                     Index = Interlocked.Increment(ref _requestIndex) - 1
                 };
 
@@ -220,7 +222,6 @@ public sealed class HttpListenerMockServer : IHttpMockServer {
     }
 
     /// <summary>异步释放资源。</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: ContinueWith t.IsFaulted 时 t.Exception 非空")]
     public ValueTask DisposeAsync() {
         _cts.Cancel();
         try { _listener.Stop(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine($"Listener stop failed: {ex.Message}"); }
@@ -229,7 +230,7 @@ public sealed class HttpListenerMockServer : IHttpMockServer {
         if (_listenTask is not null) {
             var listenTask = _listenTask;
             return new ValueTask(listenTask.ContinueWith(t => {
-                if (t.IsFaulted) System.Diagnostics.Trace.WriteLine($"Listen task failed during disposal: {t.Exception!.Message}");
+                if (t.IsFaulted) System.Diagnostics.Trace.WriteLine($"Listen task failed during disposal: {t.Exception?.Message ?? "(无异常对象)"}");
                 _cts.Dispose();
                 _lock.Dispose();
             }, TaskContinuationOptions.ExecuteSynchronously));

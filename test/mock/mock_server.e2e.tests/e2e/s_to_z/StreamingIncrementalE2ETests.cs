@@ -1,5 +1,4 @@
 // JCC1017 抑制: 存量手写 JSON, 后续改为 DTO+JsonContext
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 #pragma warning disable JCC1017
 namespace MockServer.E2E.Tests.E2E;
 
@@ -17,7 +16,6 @@ public sealed class StreamingIncrementalE2ETests {
 
     public StreamingIncrementalE2ETests(ITestOutputHelper output) => _output = output;
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task LongTextStream_ContentArrivesIncrementally_NotBatchedAtEnd() {
         var timings = await RunLongTextScenarioAsync().ConfigureAwait(true);

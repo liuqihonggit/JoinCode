@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Downloader.Tests;
 
 /// <summary>
@@ -100,7 +99,6 @@ public sealed class RangeDownloaderTests {
 
     // === 辅助 ===
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static (RangeDownloader downloader, InMemoryFileSystem fs) CreateDownloader(byte[] data) {
         var handler = new StubHandler(req => {
             if (req.Method == HttpMethod.Head)
@@ -109,7 +107,9 @@ public sealed class RangeDownloaderTests {
                     Content = new ByteArrayContent([]) { Headers = { ContentLength = data.Length } }
                 };
 
-            var range = req.Headers.Range!.Ranges.First();
+            var rangeHeader = req.Headers.Range
+                ?? throw new InvalidOperationException("请求未携带 Range 头");
+            var range = rangeHeader.Ranges.First();
             var start = (int)(range.From ?? 0);
             var end = (int)(range.To ?? data.Length - 1);
             var length = end - start + 1;

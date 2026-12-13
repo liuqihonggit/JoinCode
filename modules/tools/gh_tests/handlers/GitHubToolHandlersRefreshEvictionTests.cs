@@ -14,7 +14,6 @@ public sealed partial class GitHubToolHandlersTests {
         return (handler, api);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言取首个文本非空")]
     [Fact]
     public async Task PrChecks_WithoutRefresh_AlwaysRefetches() {
         var (handler, api) = CreateCachedHandler();
@@ -30,7 +29,6 @@ public sealed partial class GitHubToolHandlersTests {
         second.GetFirstText()!.Should().Contain("1 失败", "无 refresh 也必须拿到最新 check-runs");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言取首个文本非空")]
     [Fact]
     public async Task PrChecks_WithRefresh_EvictsCacheAndRefetches() {
         var (handler, api) = CreateCachedHandler();
@@ -44,7 +42,6 @@ public sealed partial class GitHubToolHandlersTests {
         refreshed.GetFirstText()!.Should().Contain("1 失败", "refresh=true 应 evict 缓存并重拉最新 check-runs");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言取首个文本非空")]
     [Fact]
     public async Task PrView_WithRefresh_EvictsCacheAndRefetches() {
         var (handler, api) = CreateCachedHandler();
@@ -57,7 +54,6 @@ public sealed partial class GitHubToolHandlersTests {
         refreshed.GetFirstText()!.Should().Contain("closed", "refresh=true 应 evict 缓存并重拉最新 PR 状态");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言取首个文本非空")]
     [Fact]
     public async Task PrView_WithoutRefresh_AlwaysRefetches() {
         // PR 状态不缓存 — 已合并 PR 不能因为旧缓存继续显示 open
@@ -71,7 +67,6 @@ public sealed partial class GitHubToolHandlersTests {
         second.GetFirstText()!.Should().Contain("状态: merged", "无 refresh 也必须拿到最新 PR 状态，且 merged 不能显示成 closed");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言取首个文本非空")]
     [Fact]
     public async Task PrChecks_WatchMode_EachRoundBypassesCache() {
         // watch 轮询语义要求看最新状态 — 内层每轮强制 refresh，不得命中缓存冻结状态

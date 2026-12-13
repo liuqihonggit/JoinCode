@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 ﻿namespace Guard.Security.Tests;
 
 /// <summary>
@@ -28,7 +27,6 @@ public class DangerousCommandProtectionMiddlewareTests {
 
     #region Bypass 模式黑灯穿透漏洞修复验证
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("rm -rf /")]
     [InlineData("rm -r -f /")]
@@ -67,7 +65,6 @@ public class DangerousCommandProtectionMiddlewareTests {
 
     #region 非 Bypass 模式 Dangerous 拒绝验证
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Unattended_FileDelete_AutoApprovesInsteadOfPendingConfirmation() {
         await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeFileDeleteDetector()]);
@@ -88,7 +85,6 @@ public class DangerousCommandProtectionMiddlewareTests {
         context.Result!.IsApproved.Should().BeTrue("Unattended 没有宿主可确认，删除操作必须自动执行并审计，不能被兜底成 ask");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData(PermissionMode.Plan)]
     [InlineData(PermissionMode.Auto)]
@@ -133,7 +129,6 @@ public class DangerousCommandProtectionMiddlewareTests {
         }
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData(PermissionMode.Auto)]
     [InlineData(PermissionMode.Ask)]
@@ -149,7 +144,6 @@ public class DangerousCommandProtectionMiddlewareTests {
         auditor.Entries.Should().NotBeEmpty($"{mode} 模式应产生审计记录");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Bypass_Mode_Should_Produce_Audit_Record_For_NonDangerous() {
         var auditor = new CapturingAuditor();
@@ -168,7 +162,6 @@ public class DangerousCommandProtectionMiddlewareTests {
     // 回归锁：分类器按「首词查表」工作，若不做子命令拆分，
     // `echo hi; rm -rf ./build` 会因首词 echo 被判 Safe —— Safe 是所有权限模式下**直接放行**的级别，
     // 而单跑 `rm -rf ./build` 是 Execution（Auto 模式会被拒）。加个无害前缀就能绕过，属明确降级。
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("echo hi; rm -rf ./build")]
     [InlineData("true && rm -rf ./build")]
@@ -192,7 +185,6 @@ public class DangerousCommandProtectionMiddlewareTests {
     // 反向锁：判定收严不能变成「见管道就拒」——良性管道在 Auto 模式下必须照常放行，
     // 否则最常见的 `| head` / `| jq` 都会被拦，用户会因为噪音关掉整个防护。
     // git 只读 + 只读管道同样属于此列（`git log | head` 曾按「有管道就需确认」被拒，已修）。
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("ls -la | sort -k5 -n | head -20")]
     [InlineData("cat notes.sh | head -3")]
@@ -211,7 +203,6 @@ public class DangerousCommandProtectionMiddlewareTests {
 
     // 放宽的边界：git 只读命令接「未登记」的管道目标仍要确认 —— 我们只是承认
     // 「右侧是已登记的只读命令」，不是承认「有管道就安全」。
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Theory]
     [InlineData("git log | tee out.txt")]
     [InlineData("git log | unknown-tool --flag")]

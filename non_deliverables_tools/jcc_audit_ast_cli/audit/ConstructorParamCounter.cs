@@ -1,6 +1,5 @@
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JccAuditCli;
 
 /// <summary>
@@ -34,7 +33,6 @@ public static class ConstructorParamCounter {
         return results;
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static void ExtractFromTree(SyntaxTree syntaxTree, SemanticModel semanticModel,
         string filePath, int threshold, List<ConstructorParamInfo> results) {
         var root = syntaxTree.GetRoot();
@@ -79,7 +77,10 @@ public static class ConstructorParamCounter {
 
             // 提取参数类型列表（过滤基础设施类型）
             var paramTypes = new List<string>();
-            var allParams = fattestCtor.ParameterList!.Parameters;
+            var parameterList = fattestCtor.ParameterList;
+            if (parameterList is null)
+                continue;
+            var allParams = parameterList.Parameters;
             foreach (var param in allParams) {
                 var paramType = param.Type?.ToString() ?? "object";
                 if (!IsInfrastructureType(paramType)) {

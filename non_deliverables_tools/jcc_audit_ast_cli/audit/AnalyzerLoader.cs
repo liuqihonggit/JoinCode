@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JccAuditCli;
 
 /// <summary>
@@ -10,7 +9,6 @@ public static class AnalyzerLoader {
     /// </summary>
     /// <param name="analyzerDirectory">DLL 搜索目录</param>
     /// <param name="filter">可选规则过滤（如 JCC3007），只加载包含该规则的分析器</param>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public static List<DiagnosticAnalyzer> LoadAnalyzers(string analyzerDirectory, string? filter = null) {
         var analyzers = new List<DiagnosticAnalyzer>();
 
@@ -37,7 +35,8 @@ public static class AnalyzerLoader {
                         continue;
 
                     if (typeof(DiagnosticAnalyzer).IsAssignableFrom(type)) {
-                        var analyzer = (DiagnosticAnalyzer)Activator.CreateInstance(type)!;
+                        if (Activator.CreateInstance(type) is not DiagnosticAnalyzer analyzer)
+                            continue;
 
                         // 如果指定了 filter，检查分析器是否包含该规则
                         if (!string.IsNullOrEmpty(filter) &&
@@ -60,7 +59,6 @@ public static class AnalyzerLoader {
     /// <summary>
     /// 从指定目录加载所有 CodeFixProvider DLL
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public static List<CodeFixProvider> LoadCodeFixProviders(string analyzerDirectory) {
         var providers = new List<CodeFixProvider>();
 
@@ -81,7 +79,8 @@ public static class AnalyzerLoader {
                         continue;
 
                     if (typeof(CodeFixProvider).IsAssignableFrom(type)) {
-                        var provider = (CodeFixProvider)Activator.CreateInstance(type)!;
+                        if (Activator.CreateInstance(type) is not CodeFixProvider provider)
+                            continue;
                         providers.Add(provider);
                         Console.WriteLine($"  加载 CodeFix: {type.Name} (来自 {fileName})");
                     }
@@ -97,14 +96,14 @@ public static class AnalyzerLoader {
     /// <summary>
     /// 自动发现分析器 DLL：在项目 obj/bin 目录下搜索
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public static string FindAnalyzerDirectory(string projectRoot) {
         // 优先搜索 .nuget/packages/ 目录（本地打包）
         var nugetDir = Path.Combine(projectRoot, ".nuget", "packages");
         if (Directory.Exists(nugetDir)) {
             var analyzerDlls = Directory.GetFiles(nugetDir, "AotSafety.Generator.dll", SearchOption.AllDirectories);
             if (analyzerDlls.Length > 0) {
-                return Path.GetDirectoryName(analyzerDlls[0])!;
+                return Path.GetDirectoryName(analyzerDlls[0])
+                    ?? throw new InvalidOperationException($"无法定位分析器所在目录: {analyzerDlls[0]}");
             }
         }
 

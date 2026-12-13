@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Dream.Tests;
 
 /// <summary>记忆整合提示词 — 正文与元数据都来自 yml 提示词目录。</summary>

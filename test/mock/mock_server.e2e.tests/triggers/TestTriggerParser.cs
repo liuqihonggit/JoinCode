@@ -1,5 +1,4 @@
 
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace MockServer.E2E.Tests.Triggers;
 
 /// <summary>
@@ -30,7 +29,6 @@ public sealed class TestTrigger {
     /// <summary>
     /// 获取参数值，如果为空则返回默认值
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public string GetParameterOrDefault(string defaultValue) {
         ArgumentNullException.ThrowIfNull(defaultValue);
         return HasParameter ? Parameter! : defaultValue;

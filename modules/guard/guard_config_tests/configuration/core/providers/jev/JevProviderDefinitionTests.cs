@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Guard.Tests.Configuration;
 
 /// <summary>
@@ -99,7 +98,6 @@ public class JevProviderDefinitionTests {
 
     #region ConfigureHttpClient
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ConfigureHttpClient_WithApiKey_ShouldAddBearerAuth() {
         var definition = CreateDefinition();

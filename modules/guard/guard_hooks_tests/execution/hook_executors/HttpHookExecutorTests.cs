@@ -1,6 +1,5 @@
 namespace Guard.Tests.Hooks.Execution.HookExecutors;
 
-#pragma warning disable JCC11003 // 测试代码中 NotBeNull 后访问属性需要 null-forgiving（同 HookOutputParsingTests）
 
 /// <summary>
 /// HTTP 型 hook 执行器测试（TASK130-A7）。

@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 // SYSLIB0050 抑制: 测试中用 FormatterServices 创建未初始化对象验证 dry-run 不调用 session 方法
 #pragma warning disable SYSLIB0050
 namespace JoinCode.Entry.Tests;
@@ -82,11 +81,9 @@ public sealed class NonInteractiveExecuteStepTests {
         await using var step = new NonInteractiveExecuteStep();
         var context = CreateContext(dryRun: false, prompt: "测试提示词");
         // IsRunning=false → ProcessUserInputAsync 直接 return（不触碰 _controller）
-#pragma warning disable JCC11003
         typeof(CliSession).GetProperty("IsRunning")!.SetValue(context.Session, false);
         // 反射预设 LastResponse（模拟 StreamResponseAsync 成功后的赋值）
         typeof(CliSession).GetProperty("LastResponse")!.SetValue(context.Session, "AI 回应内容");
-#pragma warning restore JCC11003
 
         await step.InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
@@ -131,7 +128,6 @@ public sealed class NonInteractiveExecuteStepTests {
         errorCode.Should().Be("LLM_HTTP_ERROR");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static StartupContext CreateContext(bool dryRun, string prompt) {
         var config = new WorkflowConfig {
             Provider = new ProviderConfig {

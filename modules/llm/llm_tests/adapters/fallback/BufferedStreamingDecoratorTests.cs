@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Llm.Tests.Adapters.Fallback;
 
 public class BufferedStreamingDecoratorTests {
@@ -37,7 +36,6 @@ public class BufferedStreamingDecoratorTests {
         events.Should().HaveCount(2);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task GetApiMessageContentsAsync_ExtractsUsageFromMetadata() {
         var usage = new TokenUsage(100, 50);

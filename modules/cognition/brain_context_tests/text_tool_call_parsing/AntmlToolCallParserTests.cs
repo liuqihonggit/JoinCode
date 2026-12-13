@@ -1,10 +1,8 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Context;
 
 public sealed class AntmlToolCallParserTests {
     private static readonly AntmlToolCallParser Sut = new();
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_AntmlInvoke_ReturnsToolCall() {
         var content = """
@@ -26,7 +24,6 @@ public sealed class AntmlToolCallParserTests {
         args.GetProperty("newString").GetString().Should().Be("new");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_ToolUseFormat_ReturnsToolCall() {
         var content = """
@@ -49,7 +46,6 @@ public sealed class AntmlToolCallParserTests {
         args.GetProperty("description").GetString().Should().Be("查看目录");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_FunctionCallsFormat_ReturnsToolCall() {
         var content = """
@@ -69,7 +65,6 @@ public sealed class AntmlToolCallParserTests {
         args.GetProperty("filePath").GetString().Should().Be("/tmp/a.txt");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_MultipleAntmlInvokes_ReturnsAllToolCalls() {
         var content = """
@@ -89,7 +84,6 @@ public sealed class AntmlToolCallParserTests {
         result.ToolCalls[1].Name.Should().Be("Grep");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_AntmlWithSurroundingText_ReturnsToolCallAndRemainingText() {
         var content = """
@@ -126,7 +120,6 @@ public sealed class AntmlToolCallParserTests {
         result.Should().BeNull();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_AntmlInvokeWithoutParameters_ReturnsToolCallWithEmptyArgs() {
         var content = """
@@ -153,7 +146,6 @@ public sealed class AntmlToolCallParserTests {
         result.Should().BeNull();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_ParameterValueZero_ParsesAsStringZero() {
         var content = """
@@ -172,7 +164,6 @@ public sealed class AntmlToolCallParserTests {
         args.GetProperty("newString").GetString().Should().Be("0");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_FunctionCallSingular_ReturnsToolCall() {
         var content = """
@@ -190,7 +181,6 @@ public sealed class AntmlToolCallParserTests {
         args.GetProperty("filePath").GetString().Should().Be("/tmp/a.txt");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_AntmlFunctionCalls_ReturnsToolCall() {
         var content = """
@@ -210,7 +200,6 @@ public sealed class AntmlToolCallParserTests {
         args.GetProperty("command").GetString().Should().Be("ls -la");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_StandaloneInvoke_ReturnsToolCall() {
         var content = """
@@ -230,7 +219,6 @@ public sealed class AntmlToolCallParserTests {
         args.GetProperty("filePath").GetString().Should().Be("/tmp/a.txt");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_FunctionCallSingularWithMultipleParams_ReturnsToolCall() {
         var content = """
@@ -252,7 +240,6 @@ public sealed class AntmlToolCallParserTests {
         args.GetProperty("newString").GetString().Should().Be("new");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_MultipleFunctionCallSingular_ReturnsAllToolCalls() {
         var content = """
@@ -272,7 +259,6 @@ public sealed class AntmlToolCallParserTests {
         result.ToolCalls[1].Name.Should().Be("Grep");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_ParameterWithSpecialChars_ParsesCorrectly() {
         var content = """
@@ -295,7 +281,6 @@ public sealed class AntmlToolCallParserTests {
         args.GetProperty("newString").GetString().Should().Contain("newline");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void TryParse_StandaloneInvokeNotInsideFunctionCalls_ReturnsToolCall() {
         var content = """

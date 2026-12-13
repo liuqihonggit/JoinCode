@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Tests.Services.E2E;
 
 /// <summary>
@@ -44,7 +43,6 @@ public sealed class PluginLifecycleE2ETests {
         _commandRegistry.GetCommand("cleanup-cmd").Should().BeNull();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task PluginLifecycle_MultiplePlugins_ShouldIsolateCommands() {
         await _commandRegistry.RegisterCommandAsync(new PluginCommandDefinition {

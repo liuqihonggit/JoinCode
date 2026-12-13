@@ -1,6 +1,5 @@
 namespace Core.Tests.Hooks.Events;
 
-#pragma warning disable JCC11003 // 测试代码中 NotBeNull 后访问属性需要 null-forgiving
 
 /// <summary>
 /// Hook 协议层输出解析测试（TASK071-D7+D8）— 验证 hookSpecificOutput 节点中

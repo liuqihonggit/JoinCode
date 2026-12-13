@@ -303,7 +303,7 @@ internal static partial class AgentCommands {
         for (var i = 0; i < steps.Count; i++) {
             var p = steps[i] as JsonObject;
             var icon = S(p, "Status") switch { "approved" => "✓", "rejected" => "✗", _ => "○" };
-            sb.AppendLine($"  [{icon}] {i + 1}. {S(p!, "Description")}");
+            sb.AppendLine($"  [{icon}] {i + 1}. {S(p, "Description")}");
         }
         Console.Out.Write(sb.ToString());
         return Task.FromResult(0);

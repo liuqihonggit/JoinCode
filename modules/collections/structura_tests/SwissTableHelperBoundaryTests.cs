@@ -1,4 +1,3 @@
-// JCC11003 抑制: 底层实现/测试代码, ! 用于可空抑制, 是必要用法
 namespace Structura.Tests;
 
 /// <summary>
@@ -162,13 +161,14 @@ public class SwissTableHelperBoundaryTests {
 /// 覆盖 capacity=0/1/最大值/阈值边界。
 /// </summary>
 public class SwissTableCapacityToBucketsBoundaryTests {
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static int InvokeCapacityToBuckets(int cap) {
         var method = typeof(SwissTable<int, int>).GetMethod(
             "capacity_to_buckets",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
             ?? throw new InvalidOperationException("capacity_to_buckets 方法未找到");
-        return (int)method.Invoke(null, [cap])!;
+        var invoked = method.Invoke(null, [cap])
+            ?? throw new InvalidOperationException("capacity_to_buckets 调用返回 null");
+        return (int)invoked;
     }
 
     /// <summary>验证 capacity=1 返回 4(最小桶数,跳过 2 桶)。</summary>

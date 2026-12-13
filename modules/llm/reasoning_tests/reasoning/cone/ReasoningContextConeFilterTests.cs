@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JoinCode.Reasoning.Tests.Cone;
 
 public sealed class ReasoningContextConeFilterTests {
@@ -18,7 +17,6 @@ public sealed class ReasoningContextConeFilterTests {
         result.Should().HaveCount(3);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void GetVisibleItemsForRole_WithCone_ReturnsVisibleAndUnresolved() {
         var cone = new ConeOrchestrator();
@@ -84,7 +82,6 @@ public sealed class ReasoningContextConeFilterTests {
         result.Should().HaveCount(3);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void GetVisibleEvidenceForRole_WithCone_ReturnsOnlyVisibleEvidence() {
         var cone = new ConeOrchestrator();

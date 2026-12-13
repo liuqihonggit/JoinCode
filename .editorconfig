@@ -286,3 +286,30 @@ dotnet_diagnostic.JCC6022.severity = error
 dotnet_diagnostic.JCC6023.severity = error
 #### 循环内读时钟：确实需要每轮取时间的场景存在（选举/限流/计时），保留 suggestion 观察档（TASK226） ####
 dotnet_diagnostic.JCC6031.severity = suggestion
+
+#### 可空性 JCC11003：禁止 null-forgiving `!` — 按作用域一条策略，不散落任何豁免 ####
+#### 生产代码：error，零容忍。这是规则的本意（ADR 0209）。 ####
+#### 测试代码：suggestion（观察档）。三条实测依据： ####
+#### ① 历史 1745 处 [SuppressMessage] 中 1732 处在测试代码，规则事实上只对生产生效； ####
+#### ② 实测删除测试里 26 个 `!` 立刻产生 26 个 CS8602 —— 它们是承重的，不是冗余； ####
+#### ③ 承重原因是语言缺口：断言库（Should().NotBeNull()）不向流分析提供后置条件， ####
+####    C# 也没有 lateinit，测试里没有可替代写法。 ####
+#### 同 Rust：clippy::unwrap_used 在 #[cfg(test)] 下允许，lint 的靶子是库代码。 ####
+#### 棘轮：Verify-NullForgivingBudget.py 记录测试代码存量，只许减少不许增加。 ####
+[*.cs]
+dotnet_diagnostic.JCC11003.severity = error
+
+[**/test/**]
+dotnet_diagnostic.JCC11003.severity = suggestion
+
+[**/*_tests/**]
+dotnet_diagnostic.JCC11003.severity = suggestion
+
+[**/*.tests/**]
+dotnet_diagnostic.JCC11003.severity = suggestion
+
+[**/tests/**]
+dotnet_diagnostic.JCC11003.severity = suggestion
+
+[**/benchmarks/**]
+dotnet_diagnostic.JCC11003.severity = suggestion

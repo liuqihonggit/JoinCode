@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 ﻿
 namespace Core.Tests.Context;
 
@@ -290,7 +289,6 @@ public partial class CacheBreakMonitorTests {
         result.BreakDetected.Should().BeFalse("cache deletion is expected, not a break");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void CheckCacheBreak_McpToolName_SanitizedInToolDrift() {
         var detector = new CacheBreakDetector();

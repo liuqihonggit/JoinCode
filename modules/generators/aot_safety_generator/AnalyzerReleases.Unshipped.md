@@ -17,7 +17,7 @@ New Diagnostics:
 - JCC9303: 非托管资源: IntPtr/UIntPtr字段应改用SafeHandle模式。
 - JCC9304: 释放顺序: base.Dispose()必须在Dispose方法体最后位置。
 - JCC1009: 卫语句: if 嵌套超过2层（3层及以上），建议卫语句扁平化。
-- JCC11003: 可空性: 禁止 null-forgiving 运算符 !，0 容忍策略，例外用 #pragma 显式声明。
+- JCC11003: 可空性: 禁止 null-forgiving 运算符 !。规则自身放行三种模式(实参/赋值/强转位置的 null!、断言守卫后的提取、字段延迟初始化)，因此不需要任何 [SuppressMessage] 或 #pragma；生产代码 error，测试代码 observation（见 ADR 0209）。
 - JCC10009: 代码规范: 禁止元组做字典 key，改用字符串 key + record value。
 - JCC11004: 可空性: 公开 API 禁止返回 null 集合，必须返回空集合。
 - JCC9203: 释放一致性: 释放函数内禁止超时/阻塞等待(.Wait/.WaitAsync/Thread.Join/Task.WhenAny+Delay/GetAwaiter().GetResult)。

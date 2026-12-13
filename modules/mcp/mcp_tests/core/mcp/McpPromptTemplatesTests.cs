@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Mcp.Tests;
 
 /// <summary>MCP 提示词 — 分析类型分支仍由本地化 StringKey 驱动（多语言），此处只锁行为。</summary>

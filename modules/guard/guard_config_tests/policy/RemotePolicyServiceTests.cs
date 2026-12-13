@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 ﻿namespace Core.Tests.Services.Policy;
 
 public sealed class RemotePolicyServiceTests : IAsyncDisposable {
@@ -21,7 +20,6 @@ public sealed class RemotePolicyServiceTests : IAsyncDisposable {
         _httpClient.DisposeSafe();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private sealed class CacheHelper(RemotePolicyService service) {
         private static readonly global::System.Reflection.FieldInfo CacheField =
             typeof(RemotePolicyService).BaseType!.GetField("_cache", global::System.Reflection.BindingFlags.NonPublic | global::System.Reflection.BindingFlags.Instance)!;
@@ -104,7 +102,6 @@ public sealed class RemotePolicyServiceTests : IAsyncDisposable {
         await act.Should().ThrowAsync<ArgumentException>().ConfigureAwait(true);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Constructor_WithNullHttpClient_ThrowsArgumentNullException() {
         var act = () => new RemotePolicyService(null!);

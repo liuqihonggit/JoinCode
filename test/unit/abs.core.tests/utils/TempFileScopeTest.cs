@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Abs.Tests.Utils;
 /// <summary>
 /// TempFileScope 单元测试 — 验证临时文件路径预留与 Dispose 自动删除（含幂等、文件不存在不抛）
@@ -14,7 +13,6 @@ public sealed class TempFileScopeTest {
         scope.Path.Should().EndWith(".cs");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Create_NullFileSystem_ThrowsArgumentNullException() {
         var act = () => TempFileScope.Create(null!);

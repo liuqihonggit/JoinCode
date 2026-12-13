@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Downloader.Tests;
 
 /// <summary>
@@ -16,7 +15,6 @@ public sealed class MetadataStoreTests {
 
     // === 保存/加载 ===
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Save_Load_RoundTrip_PreservesData() {
         var metadata = BuildMetadata(url: "https://example.com/file.zip", totalLength: 1024 * 1024, eTag: "\"abc123\"");

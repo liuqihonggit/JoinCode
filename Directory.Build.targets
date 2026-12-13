@@ -1,5 +1,14 @@
 <Project>
 
+  <!-- 文档注释严格模式（ADR 0209）：项目声明 <RequireXmlDocs>true</RequireXmlDocs> 即表示
+       「公开成员必须有 XML 注释」。CS1591 在 Directory.Build.props 的全局 NoWarn 里（多数项目
+       不要求注释完整），而 MSBuild 没有「从 NoWarn 移除单项」的原语 —— 这段字符串手术因此只允许
+       存在于这一处。禁止在单个 csproj 里重复 .Replace('CS1591;', '')。 -->
+  <PropertyGroup Condition="'$(RequireXmlDocs)' == 'true'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn.Replace('CS1591;', '').Replace(';CS1591', '').Replace('CS1591', ''))</NoWarn>
+  </PropertyGroup>
+
   <!-- 非测试、非生成器项目：默认可打包，除非项目显式设置 <AllowPack>false</AllowPack> -->
   <PropertyGroup Condition="!$(MSBuildProjectName.ToUpperInvariant().EndsWith('.TESTS')) AND !$(MSBuildProjectName.ToUpperInvariant().EndsWith('.TEST')) AND !$(MSBuildProjectName.ToUpperInvariant().Contains('.GENERATOR')) AND '$(AllowPack)' == 'false' AND '$(Configuration)' != 'Release'">
     <IsPackable>false</IsPackable>

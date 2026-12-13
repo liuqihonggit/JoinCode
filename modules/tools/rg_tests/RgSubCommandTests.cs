@@ -2,7 +2,6 @@
 // 被测对象即 Windows 路径语义，非跨平台误用 — 新增跨平台匹配测试请用 Path.Combine(GetTempPath()) 构造。
 #pragma warning disable JCC1018
 
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Rg.Tests;
 public sealed class RgSubCommandTests {
     [Theory]
@@ -98,7 +97,6 @@ public sealed class RgSubCommandTests {
         RgSubCommand.IsRegexMetaChar(c).Should().Be(expected);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_SmartCase_ShouldSetSmartCaseFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-S"]);
@@ -107,7 +105,6 @@ public sealed class RgSubCommandTests {
         opts.Search.CaseInsensitive.Should().BeFalse();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_SmartCaseLongForm_ShouldSetSmartCaseFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--smart-case"]);
@@ -115,7 +112,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.SmartCase.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_WordRegexp_ShouldSetWordRegexpFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-w"]);
@@ -123,7 +119,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.WordRegexp.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_WordRegexpLongForm_ShouldSetWordRegexpFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--word-regexp"]);
@@ -131,7 +126,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.WordRegexp.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_OnlyMatching_ShouldSetOnlyMatchingFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-o"]);
@@ -139,7 +133,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.OnlyMatching.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_OnlyMatchingLongForm_ShouldSetOnlyMatchingFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--only-matching"]);
@@ -147,7 +140,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.OnlyMatching.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_Replace_ShouldSetReplaceValue() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-r", "REPLACEMENT"]);
@@ -155,7 +147,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.Replace.Should().Be("REPLACEMENT");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_ReplaceLongForm_ShouldSetReplaceValue() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--replace", "XYZ"]);
@@ -163,7 +154,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.Replace.Should().Be("XYZ");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_Sort_ShouldSetSortMode() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--sort", "path"]);
@@ -171,7 +161,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.Sort.Should().Be("path");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_SortModified_ShouldSetSortMode() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--sort", "modified"]);
@@ -179,7 +168,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.Sort.Should().Be("modified");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_Hidden_ShouldSetHiddenFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--hidden"]);
@@ -187,7 +175,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.Hidden.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_NoIgnore_ShouldSetNoIgnoreFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--no-ignore"]);
@@ -195,7 +182,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.NoIgnore.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MultiplePaths_ShouldCollectAllPaths() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "app/", "core/"]);
@@ -204,7 +190,6 @@ public sealed class RgSubCommandTests {
         opts.Search.Paths.Should().ContainInOrder("src/", "app/", "core/");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_CombinedShortOptions_ShouldParseAllFlags() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-inSwo"]);
@@ -216,7 +201,6 @@ public sealed class RgSubCommandTests {
         opts.Search.OnlyMatching.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_Timeout_ShouldClampToMax() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--timeout", "999"]);
@@ -224,7 +208,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.TimeoutSeconds.Should().Be(300);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_TimeoutZero_ShouldUseDefault() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--timeout", "0"]);
@@ -232,7 +215,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.TimeoutSeconds.Should().Be(30);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_HeadLimitZero_ShouldAllowUnlimited() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--head-limit", "0"]);
@@ -240,7 +222,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.HeadLimit.Should().Be(0);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_Offset_ShouldSetOffsetValue() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--offset", "10"]);
@@ -261,7 +242,6 @@ public sealed class RgSubCommandTests {
         opts.Should().BeNull();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_DefaultTimeout_ShouldBe30Seconds() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/"]);
@@ -269,7 +249,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.TimeoutSeconds.Should().Be(30);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MultipleGlobs_ShouldCollectAllGlobs() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--glob", "*.cs", "--glob", "!**/tests/**"]);
@@ -278,7 +257,6 @@ public sealed class RgSubCommandTests {
         opts.Search.Globs.Should().ContainInOrder("*.cs", "!**/tests/**");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MultipleShortGlobs_ShouldCollectAllGlobs() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-g", "*.cs", "-g", "!**/obj/**"]);
@@ -287,7 +265,6 @@ public sealed class RgSubCommandTests {
         opts.Search.Globs.Should().ContainInOrder("*.cs", "!**/obj/**");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_NoGlob_ShouldReturnEmptyGlobsList() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/"]);
@@ -295,7 +272,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.Globs.Should().BeEmpty();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MultilineDotall_ShouldSetMultilineFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--multiline-dotall"]);
@@ -303,7 +279,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.Multiline.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_DefaultOutputMode_ShouldBeContent() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/"]);
@@ -311,7 +286,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.OutputMode.Should().Be(SearchOutputMode.Content);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_InvertMatchShort_ShouldSetFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-v"]);
@@ -319,7 +293,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.InvertMatch.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_InvertMatchLong_ShouldSetFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--invert-match"]);
@@ -327,7 +300,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.InvertMatch.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_LineRegexp_ShouldWrapPatternWithAnchors() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-x"]);
@@ -336,7 +308,6 @@ public sealed class RgSubCommandTests {
         opts.Search.LineRegexp.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MaxCountShort_ShouldSetValue() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-m", "5"]);
@@ -344,7 +315,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.MaxCount.Should().Be(5);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MaxCountLong_ShouldSetValue() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--max-count", "10"]);
@@ -352,7 +322,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.MaxCount.Should().Be(10);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_ThreadsShort_ShouldSetValue() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-j", "4"]);
@@ -360,7 +329,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.Threads.Should().Be(4);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_ThreadsLong_ShouldSetValue() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--threads", "8"]);
@@ -368,7 +336,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.Threads.Should().Be(8);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MaxFilesizePlain_ShouldSetValue() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--max-filesize", "1000"]);
@@ -376,7 +343,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.MaxFilesize.Should().Be(1000L);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MaxFilesizeKSuffix_ShouldMultiplyBy1024() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--max-filesize", "1K"]);
@@ -384,7 +350,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.MaxFilesize.Should().Be(1024L);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MaxFilesizeMSuffix_ShouldMultiplyBy1M() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--max-filesize", "1M"]);
@@ -392,7 +357,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.MaxFilesize.Should().Be(1024L * 1024);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MaxFilesizeGSuffix_ShouldMultiplyBy1G() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "--max-filesize", "1G"]);
@@ -400,7 +364,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.MaxFilesize.Should().Be(1024L * 1024 * 1024);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_BareContent_ShouldSetContentMode() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "content"]);
@@ -408,7 +371,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.OutputMode.Should().Be(SearchOutputMode.Content);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_BareCount_ShouldSetCountMode() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "count"]);
@@ -416,7 +378,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.OutputMode.Should().Be(SearchOutputMode.Count);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_BareFilesWithMatches_ShouldSetFilesMode() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "files-with-matches"]);
@@ -424,7 +385,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.OutputMode.Should().Be(SearchOutputMode.Files);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_BareJson_ShouldSetJsonFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "json"]);
@@ -432,7 +392,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.Json.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_BareHidden_ShouldSetHiddenFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "hidden"]);
@@ -440,7 +399,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.Hidden.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_BareNoIgnore_ShouldSetNoIgnoreFlag() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "no-ignore"]);
@@ -448,7 +406,6 @@ public sealed class RgSubCommandTests {
         opts!.Search.NoIgnore.Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_MultipleRegexp_ShouldMergeAsOrPattern() {
         var opts = RgSubCommand.ParseArgs(["rg", "-e", "foo", "-e", "bar", "src/"]);
@@ -457,7 +414,6 @@ public sealed class RgSubCommandTests {
         opts.Search.Paths.Should().ContainSingle().Which.Should().Be("src/");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_RegexpWithPositionalPattern_ShouldTreatPositionalAsPaths() {
         var opts = RgSubCommand.ParseArgs(["rg", "-e", "foo", "bar", "src/"]);
@@ -467,7 +423,6 @@ public sealed class RgSubCommandTests {
         opts.Search.Paths.Should().ContainInOrder("bar", "src/");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_FilesWithMatchesExplicit_ShouldSetFilesMode() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-l"]);
@@ -475,7 +430,6 @@ public sealed class RgSubCommandTests {
         opts!.Output.OutputMode.Should().Be(SearchOutputMode.Files);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_CountExplicit_ShouldSetCountMode() {
         var opts = RgSubCommand.ParseArgs(["rg", "pattern", "src/", "-c"]);
@@ -488,7 +442,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// 单独的 `-` 作为第一个位置参数时，应被识别为 pattern（从 stdin 读取搜索词）。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_连字符作为pattern_应识别为stdinPattern() {
         var opts = RgSubCommand.ParseArgs(["rg", "-", "src/"]);
@@ -500,7 +453,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// `-` 作为第二个位置参数（pattern 已有）时，应被识别为 path（从 stdin 读取搜索内容）。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_连字符作为path_应识别为stdinPath() {
         var opts = RgSubCommand.ParseArgs(["rg", "foo", "-"]);
@@ -513,7 +465,6 @@ public sealed class RgSubCommandTests {
     /// pattern 和 path 同时为 `-` 时，ParseArgs 不报错（返回 Pattern="-", Paths=["-"]），
     /// 由 ExecuteAsync 检测两者同时为 `-` 并报错退出码 1（stdin 只能读一次）。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_pattern和path同时为连字符_解析层不拦截() {
         var opts = RgSubCommand.ParseArgs(["rg", "-", "-"]);
@@ -527,7 +478,6 @@ public sealed class RgSubCommandTests {
     /// <para>这个标记决定读 stdin 要不要设上限。少了它，stdin 是「打开但永不 EOF」的管道
     /// （agent / CI / 包装脚本都长这样）时会静默挂死 —— 实测直跑 <c>jcc-rg id:</c> 挂 15 秒以上。</para>
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_未给path且stdin重定向_猜出的连字符应带推断标记() {
         var opts = RgSubCommand.ParseArgs(["rg", "foo"]);
@@ -539,7 +489,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// 用户显式写 `-` 时不能被当成「猜出来的」：否则慢管道（<c>git diff | jcc rg x -</c>）会被上限误杀。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_显式连字符作为path_不应带推断标记() {
         var opts = RgSubCommand.ParseArgs(["rg", "foo", "-"]);
@@ -550,7 +499,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// 多个 path 中混合 `-` 和普通路径时，`-` 应被加入 paths 列表。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_混合连字符和普通路径_连字符加入paths() {
         var opts = RgSubCommand.ParseArgs(["rg", "foo", "-", "src/"]);
@@ -563,7 +511,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// `-` 作为 pattern 且带选项时，选项应正确解析，pattern 保持为 `-`。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_连字符pattern带选项_选项正确解析() {
         var opts = RgSubCommand.ParseArgs(["rg", "-", "modules/abstractions", "--type", "cs", "-l"]);
@@ -577,7 +524,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// `-` 作为 path 且带行号选项时，选项应正确解析，path 保持为 `-`。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_连字符path带行号选项_选项正确解析() {
         var opts = RgSubCommand.ParseArgs(["rg", "foo", "-", "-n"]);
@@ -592,7 +538,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// --files 时无需 pattern，ListFiles 置位，输出模式为 Files（文件名列表）。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_Files_应设置ListFiles并跳过Pattern校验() {
         var opts = RgSubCommand.ParseArgs(["rg", "--files", "src/"]);
@@ -606,7 +551,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// --files 配合 glob/type 过滤时，过滤参数应正常携带。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_Files配合Glob_应携带过滤参数() {
         var opts = RgSubCommand.ParseArgs(["rg", "--files", "src/", "-g", "*.cs"]);
@@ -627,7 +571,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// --files 时所有位置参数都应归入 paths（列文件模式无 pattern 概念）。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_Files位置参数应全部进路径() {
         var opts = RgSubCommand.ParseArgs(["rg", "--files", "src/", "core/"]);
@@ -640,7 +583,6 @@ public sealed class RgSubCommandTests {
     /// <summary>
     /// --files 出现在位置参数之后时（如 jcc rg src/ --files），位置参数仍应归入 paths 而非 pattern。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ParseArgs_Files出现在位置参数之后_位置参数应归入路径() {
         var opts = RgSubCommand.ParseArgs(["rg", "src/", "--files"]);

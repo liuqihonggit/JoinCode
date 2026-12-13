@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 ﻿
 namespace Core.Tests.Prompts;
 
@@ -14,7 +13,6 @@ public class SynonymAnalyzerTests {
         result.Should().BeEmpty();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Analyze_NullInput_ReturnsEmptyList() {
         await using var map = new SynonymMap(new Dictionary<string, string> {

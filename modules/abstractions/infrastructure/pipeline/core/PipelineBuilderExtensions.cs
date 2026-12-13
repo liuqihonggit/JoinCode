@@ -44,7 +44,7 @@ public static class PipelineBuilderExtensions {
             return;
 
         builder.OnError((ctx, ex) => {
-            logger.LogError(ex, "[Pipeline<{PipeName}>] Continue 中间件异常被捕获", typeof(TContext).Name);
+            LogContinueError(logger, "Pipeline", typeof(TContext).Name, ex);
         });
     }
 
@@ -61,8 +61,22 @@ public static class PipelineBuilderExtensions {
             return;
 
         builder.OnError((ctx, ex) => {
-            logger.LogError(ex, "[StreamPipeline<{PipeName}>] Continue 中间件异常被捕获", typeof(TContext).Name);
+            LogContinueError(logger, "StreamPipeline", typeof(TContext).Name, ex);
         });
+    }
+
+    /// <summary>
+    /// 记录被 Continue 收口的中间件异常。
+    /// <para>模型上游拒绝/超时属于用户可预期的失败：只在 Debug 记录完整堆栈，
+    /// 避免默认 ConsoleLogger 把几十行堆栈打到用户终端；未知异常仍按 Error 记录。</para>
+    /// </summary>
+    private static void LogContinueError(ILogger logger, string pipelineName, string contextName, Exception ex) {
+        if (PipelineErrorClassifier.IsExpectedUpstream(ex)) {
+            logger.LogDebug(ex, "[{Pipeline}<{PipeName}>] Continue 中间件预期失败（已收敛）", pipelineName, contextName);
+            return;
+        }
+
+        logger.LogError(ex, "[{Pipeline}<{PipeName}>] Continue 中间件异常被捕获", pipelineName, contextName);
     }
 
     private static void ApplyHooks<TContext>(

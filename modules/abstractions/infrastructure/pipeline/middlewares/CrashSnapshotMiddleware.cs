@@ -51,7 +51,10 @@ public sealed class CrashSnapshotMiddleware<TContext> : IMiddleware<TContext> {
     public async Task InvokeAsync(TContext context, MiddlewareDelegate<TContext> next, CancellationToken ct) {
         try {
             await next(context, ct).ConfigureAwait(false);
-        } catch (OperationCanceledException) { throw; } catch (Exception ex) {
+        } catch (OperationCanceledException) { throw; } catch (Exception ex) when (PipelineErrorClassifier.IsExpectedUpstream(ex)) {
+            // 上游 HTTP 拒绝/超时是用户可预期的失败，快照留给真正的程序缺陷
+            throw;
+        } catch (Exception ex) {
             RecordSnapshot(context, ex);
             throw;
         }

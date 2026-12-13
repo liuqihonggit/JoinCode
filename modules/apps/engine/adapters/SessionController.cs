@@ -383,7 +383,9 @@ public sealed partial class SessionController {
             await StoreThinkingIfAnyAsync(thinkingContent, lastModelId, turnSessionId, CancellationToken.None).ConfigureAwait(false);
 
             var crashStore = _deps.ServiceProvider?.GetService<ICrashSnapshotStore>();
-            if (crashStore is not null && ex is not OperationCanceledException) {
+            if (crashStore is not null
+                && ex is not OperationCanceledException
+                && !IsExpectedUpstreamFailure(ex)) {
                 try {
                     crashStore.Add(new CrashSnapshot(
                         fenceName: "MainAgent",
@@ -533,6 +535,10 @@ public sealed partial class SessionController {
             _run.LastApiDurationMs,
             sessionId: _sessionId);
     }
+
+    /// <summary>上游模型/网络失败是用户可预期的失败，不写入崩溃快照。</summary>
+    private static bool IsExpectedUpstreamFailure(Exception ex)
+        => ex is HttpRequestException or TimeoutException or TaskCanceledException;
 
 }
 

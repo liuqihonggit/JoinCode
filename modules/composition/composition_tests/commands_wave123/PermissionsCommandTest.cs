@@ -217,6 +217,20 @@ public sealed class PermissionsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Remove_ExtraArgs_RejectsWithoutRemoving() {
+        var manager = new Mock<IAgentPermissionManager>();
+        var (cmd, context, _) = Arrange("remove agent-x extra", manager: manager);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        manager.Verify(m => m.RemoveRuleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never, "多写的 token 不能被静默丢弃后按 agent-x 删除");
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("/permissions remove");
+    }
+
+    [Fact]
     public async Task Execute_Clear_WithoutConfirmation_SkipsClearing() {
         var manager = new Mock<IAgentPermissionManager>();
         var (cmd, context, _) = Arrange("clear", manager: manager);

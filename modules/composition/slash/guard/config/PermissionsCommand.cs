@@ -251,6 +251,12 @@ public sealed class PermissionsCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{L.T(StringKey.PermissionsRemoveUsage)}{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (args.Length > 2) {
+            // 删除权限规则是破坏性操作：多写的 token 不能被当成同一个 pattern 静默丢弃。
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine(L.T(StringKey.PermissionsRemoveUsage));
+            return;
+        }
 
         var manager = context.GetCommandServices().PermissionManager;
         if (manager is null) {

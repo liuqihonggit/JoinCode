@@ -12,9 +12,10 @@ public sealed partial class EditorModeService : ConfigPersistentServiceBase<Edit
         : base(EditorMode.Normal, configService) { }
 
     /// <summary>
-    /// 配置键名 — "editor.mode"
+    /// 配置键名 — 必须与 /vim 及启动读取使用同一个注册键；
+    /// 旧值 "editor.mode" 不在配置注册表中，会写入失败并让重启后模式回退。
     /// </summary>
-    protected override string ConfigKey => "editor.mode";
+    protected override string ConfigKey => ConfigKeys.EditorMode;
     /// <summary>
     /// 尝试将原始配置字符串解析为编辑器模式
     /// </summary>
@@ -30,12 +31,12 @@ public sealed partial class EditorModeService : ConfigPersistentServiceBase<Edit
         return false;
     }
     /// <summary>
-    /// 将编辑器模式格式化为配置字符串（小写）
+    /// 将编辑器模式格式化为配置字符串 — 配置注册表里 Normal 的规范值是 default（不是枚举名 normal）
     /// </summary>
     /// <param name="value">编辑器模式</param>
     /// <returns>格式化后的配置字符串</returns>
     protected override string FormatConfigValue(EditorMode value)
-        => value.ToString().ToLowerInvariant();
+        => value == EditorMode.Vim ? "vim" : "default";
 
     /// <summary>
     /// 当前编辑器模式

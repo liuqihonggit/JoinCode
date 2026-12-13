@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// /model 命令 — 切换或查看模型
 /// 支持通过模型 ID 直接切换、查看当前模型信息、恢复默认模型,无参数时进入交互式选择器
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Model, Description = "切换或查看模型", Usage = "/model [model-id|default|info]", Category = ChatCommandCategory.Model, ArgumentHint = "[model-id|default|info]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Model, Description = "切换或查看模型", Usage = "/model [list|model-id|default|info]", Category = ChatCommandCategory.Model, ArgumentHint = "[list|model-id|default|info]")]
 [ChatCommandArg("model_id", Type = "string", Description = "模型 ID、default 或 info")]
 public sealed class ModelCommand : ChatCommandBase {
     /// <summary>
@@ -18,13 +18,29 @@ public sealed class ModelCommand : ChatCommandBase {
         var split = ChatCommandBase.GetSplitArgs(context);
         var args = split.Length > 0 ? split[0] : string.Empty;
 
-        // 模型 ID 不含空格：多余 token 说明输入有误，静默忽略会让 /model opus extra 看起来切换成功
-        if (split.Length > 1) {
+        // 支持最常见的动词写法 /model set <id>；仍保持模型 ID 不含空格的边界
+        if (args.Equals("set", StringComparison.OrdinalIgnoreCase)) {
+            if (split.Length == 1) {
+                TerminalHelper.WriteLine($"用法: /model set <model-id>{AnsiStyleEnumConstants.Reset}");
+                return Task.FromResult(ChatCommandResult.Continue());
+            }
+            if (split.Length > 2) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', split[2..])}。用法: /model set <model-id>{AnsiStyleEnumConstants.Reset}");
+                return Task.FromResult(ChatCommandResult.Continue());
+            }
+            args = split[1];
+        } else if (split.Length > 1) {
+            // 模型 ID 不含空格：多余 token 说明输入有误，静默忽略会让 /model opus extra 看起来切换成功
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', split[1..])}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
         if (string.IsNullOrEmpty(args)) {
+            return ShowModelPickerAsync(context);
+        }
+
+        // 与 /vendor list 等命令保持一致：显式 list 是用户最自然的查看写法
+        if (args.Equals("list", StringComparison.OrdinalIgnoreCase)) {
             return ShowModelPickerAsync(context);
         }
 

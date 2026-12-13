@@ -3,8 +3,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /memory 命令 — 编辑和管理记忆文件，支持编辑、打开、添加、搜索、列表、统计、健康检查和清理操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Memory, Description = "编辑记忆文件", Usage = "/memory [edit|open|add|search|db|stats|health|cleanup]", Category = ChatCommandCategory.Agent, Aliases = ["mem"], IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "记忆操作", Enum = [MemorySubCommandEnumConstants.Edit, MemorySubCommandEnumConstants.Open, MemorySubCommandEnumConstants.Add, MemorySubCommandEnumConstants.Search, MemorySubCommandEnumConstants.Db, MemorySubCommandEnumConstants.Stats, MemorySubCommandEnumConstants.Health, MemorySubCommandEnumConstants.Cleanup])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Memory, Description = "编辑记忆文件", Usage = "/memory [edit|open|add|search|list|db|stats|health|cleanup]", Category = ChatCommandCategory.Agent, Aliases = ["mem"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "记忆操作", Enum = [MemorySubCommandEnumConstants.Edit, MemorySubCommandEnumConstants.Open, MemorySubCommandEnumConstants.Add, MemorySubCommandEnumConstants.Search, MemorySubCommandEnumConstants.List, MemorySubCommandEnumConstants.Db, MemorySubCommandEnumConstants.Stats, MemorySubCommandEnumConstants.Health, MemorySubCommandEnumConstants.Cleanup])]
 public sealed class MemoryCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /memory 命令，根据子命令分派到对应的记忆管理操作
@@ -26,6 +26,7 @@ public sealed class MemoryCommand : ChatCommandBase {
             await EditMemoryFileAsync(args, context).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Open:
+            if (RejectExtraArgs(args, "/memory open")) return ChatCommandResult.Continue();
             await OpenMemoryDirectoryAsync(context.GetCommandServices().FileSystem, ChatCommandBase.GetService<IProcessService>(context)).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Add:
@@ -34,13 +35,20 @@ public sealed class MemoryCommand : ChatCommandBase {
             case MemorySubCommandEnumConstants.Search:
             await SearchMemoryAsync(context, args).ConfigureAwait(false);
             break;
+            case MemorySubCommandEnumConstants.List:
             case MemorySubCommandEnumConstants.Db:
+            if (args.Length > 2) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[2]}。用法: /memory {action} [类型]{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
             await ListMemoriesAsync(context, args).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Stats:
+            if (RejectExtraArgs(args, "/memory stats")) return ChatCommandResult.Continue();
             await ShowStatsAsync(context).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Health:
+            if (RejectExtraArgs(args, "/memory health")) return ChatCommandResult.Continue();
             await ShowHealthAsync(context).ConfigureAwait(false);
             break;
             case MemorySubCommandEnumConstants.Cleanup:
@@ -248,20 +256,62 @@ public sealed class MemoryCommand : ChatCommandBase {
     }
 
     /// <summary>
-    /// 从内容中大小写不敏感地剥离选项片段 — 解析侧 FromValue 反查表为 OrdinalIgnoreCase,
-    /// 剥离侧必须同样不敏感(如 --type feedback 小写输入),否则选项文本残留进记忆内容与查重 query
+    /// 添加记忆 — 解析 --type/--tags 选项后查重，再落库
     /// </summary>
-    /// <param name="content">原始内容文本</param>
-    /// <param name="optionToken">待剥离的选项片段(如 "--type Feedback")</param>
-    /// <returns>剥离后的内容文本;未命中时原样返回</returns>
-    private static string StripOptionToken(string content, string optionToken) {
-        var index = content.IndexOf(optionToken, StringComparison.OrdinalIgnoreCase);
-        return index < 0 ? content : content.Remove(index, optionToken.Length);
+    /// <summary>
+    /// 解析 /memory add 的内容与选项 — 非法选项必须显式报错，不能静默按默认值落库。
+    /// </summary>
+    /// <param name="args">完整参数（含 add）</param>
+    /// <param name="content">解析出的记忆内容</param>
+    /// <param name="type">记忆类型</param>
+    /// <param name="tags">标签</param>
+    /// <param name="error">解析失败时的用户提示</param>
+    /// <returns>解析成功返回 true</returns>
+    private static bool TryParseAddArguments(string[] args, out string content, out MemoryType type, out List<string> tags, out string? error) {
+        type = MemoryType.User;
+        tags = [];
+        error = null;
+        var contentParts = new List<string>();
+
+        for (var i = 1; i < args.Length; i++) {
+            switch (args[i]) {
+                case "--type":
+                if (i + 1 >= args.Length) {
+                    content = string.Empty;
+                    error = "选项 --type 缺少取值。用法: /memory add <内容> [--type <User|Feedback|Project|Reference>] [--tags <标签1,标签2>]";
+                    return false;
+                }
+                var parsedType = MemoryTypeExtensions.FromValue(args[++i]);
+                if (parsedType is null) {
+                    content = string.Empty;
+                    error = $"不支持的类型: {args[i]}。支持: User, Feedback, Project, Reference";
+                    return false;
+                }
+                type = parsedType.Value;
+                break;
+                case "--tags":
+                if (i + 1 >= args.Length) {
+                    content = string.Empty;
+                    error = "选项 --tags 缺少取值。用法: /memory add <内容> [--type <类型>] [--tags <标签1,标签2>]";
+                    return false;
+                }
+                tags = args[++i].Split(',').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+                break;
+                default:
+                if (args[i].StartsWith("--", StringComparison.Ordinal)) {
+                    content = string.Empty;
+                    error = $"未知选项: {args[i]}。用法: /memory add <内容> [--type <类型>] [--tags <标签1,标签2>]";
+                    return false;
+                }
+                contentParts.Add(args[i]);
+                break;
+            }
+        }
+
+        content = string.Join(" ", contentParts).Trim();
+        return true;
     }
 
-    /// <summary>
-    /// 添加记忆 — 解析 --type/--tags 选项后剥离选项文本,查重拦截相似记忆后落库
-    /// </summary>
     private static async Task AddMemoryAsync(ChatCommandContext context, string[] args) {
         if (args.Length < 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{L.T(StringKey.HostMemoryAddUsage)}{AnsiStyleEnumConstants.Reset}");
@@ -274,26 +324,10 @@ public sealed class MemoryCommand : ChatCommandBase {
             return;
         }
 
-        var content = string.Join(" ", args[1..]);
-        var type = MemoryType.User;
-        var tags = new List<string>();
-
-        for (var i = 1; i < args.Length; i++) {
-            if (args[i] == "--type" && i + 1 < args.Length) {
-                var parsed = MemoryTypeExtensions.FromValue(args[i + 1]);
-                if (parsed is not null)
-                    type = parsed.Value;
-                i++;
-            } else if (args[i] == "--tags" && i + 1 < args.Length) {
-                tags = args[i + 1].Split(',').Select(t => t.Trim()).ToList();
-                i++;
-            }
+        if (!TryParseAddArguments(args, out var content, out var type, out var tags, out var error)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{error}{AnsiStyleEnumConstants.Reset}");
+            return;
         }
-
-        // 剥离 --type/--tags 选项片段 — OrdinalIgnoreCase 与 FromValue 解析语义对齐,小写输入同样干净剥离
-        content = new[] { $"--type {type}", $"--tags {string.Join(",", tags)}" }
-            .Aggregate(content, StripOptionToken)
-            .Trim();
 
         if (string.IsNullOrWhiteSpace(content)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{L.T(StringKey.HostMemoryContentEmpty)}{AnsiStyleEnumConstants.Reset}");
@@ -334,7 +368,27 @@ public sealed class MemoryCommand : ChatCommandBase {
         }
 
         var query = args[1];
-        var category = args.Length > 3 && args[2] == "--type" ? args[3] : null;
+        string? category = null;
+
+        for (var i = 2; i < args.Length; i++) {
+            switch (args[i]) {
+                case "--type":
+                if (i + 1 >= args.Length) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 --type 缺少取值。用法: /memory search <关键词> [--type <类型>]{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
+                var parsedType = MemoryTypeExtensions.FromValue(args[++i]);
+                if (parsedType is null) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的类型: {args[i]}。支持: User, Feedback, Project, Reference{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
+                category = parsedType.Value.GetName();
+                break;
+                default:
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[i]}。用法: /memory search <关键词> [--type <类型>]{AnsiStyleEnumConstants.Reset}");
+                return;
+            }
+        }
 
         TerminalHelper.WriteLine(L.T(StringKey.HostMemorySearchHeader, query));
 
@@ -451,6 +505,12 @@ public sealed class MemoryCommand : ChatCommandBase {
                 TerminalHelper.WriteLine(L.T(StringKey.HostMemoryActiveInfo, info.MemoryId, info.AccessCount, info.HealthScore));
             }
         }
+    }
+
+    private static bool RejectExtraArgs(string[] args, string usage) {
+        if (args.Length <= 1) return false;
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: {usage}{AnsiStyleEnumConstants.Reset}");
+        return true;
     }
 
     private static async Task CleanupAsync(ChatCommandContext context, string[] args) {

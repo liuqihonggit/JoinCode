@@ -54,6 +54,19 @@ public sealed class MemoryCommandTest {
         MatchReason = "关键词命中",
     };
 
+    [Theory]
+    [InlineData("open extra", "/memory open")]
+    [InlineData("stats extra", "/memory stats")]
+    [InlineData("health extra", "/memory health")]
+    public async Task Execute_NoArgActions_RejectExtraArguments(string arguments, string usage) {
+        var (cmd, context) = Arrange(arguments, memoryService: CreateMemoryService());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain($"未知参数: extra。用法: {usage}");
+    }
+
     [Fact]
     public async Task Execute_NoArgs_NonInteractive_ShowsFileList() {
         var fs = TestFileSystem.Current;
@@ -79,8 +92,30 @@ public sealed class MemoryCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作：bogus");
-        output.Should().Contain("可用操作：edit, open, add, search, db, stats, health, cleanup",
+        output.Should().Contain("可用操作：edit, open, add, search, list, db, stats, health, cleanup",
             "错误提示应列出全部有效子命令引导用户");
+    }
+
+    [Fact]
+    public async Task Execute_ListAlias_UsesDatabaseList() {
+        var (cmd, context) = Arrange("list", memoryService: CreateMemoryService());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("=== 数据库记忆 ===");
+        output.Should().Contain("暂无记忆");
+    }
+
+    [Fact]
+    public async Task Execute_ListWithExtraArg_Rejects() {
+        var (cmd, context) = Arrange("list extra extra", memoryService: CreateMemoryService());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: extra");
+        output.Should().NotContain("数据库记忆");
     }
 
     [Fact]
@@ -174,6 +209,23 @@ public sealed class MemoryCommandTest {
     }
 
     [Theory]
+    [InlineData("add 关键结论 --type bogus")]
+    [InlineData("add 关键结论 --type")]
+    [InlineData("add 关键结论 --tags")]
+    [InlineData("add 关键结论 --bogus x")]
+    public async Task Execute_Add_InvalidOptions_RejectWithoutPersisting(string arguments) {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange(arguments, memoryService: memoryService);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().NotContain("记忆已添加");
+        memoryService.Verify(s => s.AddMemoryAsync(It.IsAny<string>(), It.IsAny<MemoryType>(), It.IsAny<string?>(), It.IsAny<List<string>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "选项非法时不能按默认类型落库");
+    }
+
+    [Theory]
     [InlineData("search keyword")]
     [InlineData("db")]
     [InlineData("stats")]
@@ -206,6 +258,33 @@ public sealed class MemoryCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未找到相关记忆");
+    }
+
+    [Theory]
+    [InlineData("search query --type bogus")]
+    [InlineData("search query --type")]
+    [InlineData("search query extra")]
+    public async Task Execute_Search_InvalidOptions_RejectWithoutScanning(string arguments) {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange(arguments, memoryService: memoryService);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().NotContain("=== 搜索记忆");
+        memoryService.Verify(s => s.ScanMemoriesAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never,
+            "参数非法时不应执行搜索");
+    }
+
+    [Fact]
+    public async Task Execute_Search_WithType_FiltersByCanonicalName() {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange("search query --type feedback", memoryService: memoryService);
+
+        var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        memoryService.Verify(s => s.ScanMemoriesAsync("query", "Feedback", 10, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -376,7 +455,7 @@ public sealed class MemoryCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new MemoryCommand();
         cmd.Name.Should().Be("memory");
-        cmd.Usage.Should().Be("/memory [edit|open|add|search|db|stats|health|cleanup]");
+        cmd.Usage.Should().Be("/memory [edit|open|add|search|list|db|stats|health|cleanup]");
         cmd.Aliases.Should().Contain("mem");
         cmd.Description.Should().Contain("记忆");
     }

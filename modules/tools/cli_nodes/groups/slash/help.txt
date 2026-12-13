@@ -158,9 +158,9 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --description              string    必填   要生成的代码描述
 
   /memory — 编辑记忆文件
-    用法: /memory [edit|open|add|search|db|stats|health|cleanup]
+    用法: /memory [edit|open|add|search|list|db|stats|health|cleanup]
     别名: /mem
-    --action                   string    可选   记忆操作  取值: edit/open/add/search/db/stats/health/cleanup
+    --action                   string    可选   记忆操作  取值: edit/open/add/search/list/db/stats/health/cleanup
 
   /plan — 计划模式管理
     用法: /plan [on|off|status|open] [描述]
@@ -539,9 +539,9 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --action                   string    可选   主动模式动作(别名: on=activate/1, off=deactivate/0, status=s, pause=p, resume=r),省略时等同 status  取值: on/off/pause/resume/status  默认=status
 
   /tasks — 列出和管理后台任务
-    用法: /tasks [kill|detail|create|update|complete|todo]
+    用法: /tasks [list|kill|detail|create|update|complete|todo]
     别名: /task, /bashes
-    --action                   string    可选   任务操作  取值: kill/detail/create/update/complete/todo
+    --action                   string    可选   任务操作  取值: list/kill/detail/create/update/complete/todo
 
   /hooks — 管理 Hook 配置
     用法: /hooks [list|add|remove|test] [args]
@@ -568,8 +568,8 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --name                     string    可选   插件名称
 
   /skills — 查看可用技能（自定义命令）
-    用法: /skills [info <skill-name>]
-    --action                   string    可选   操作,目前仅支持 info(查看技能详情)  取值: info
+    用法: /skills [list|info <skill-name>]
+    --action                   string    可选   操作：list(列出技能) 或 info(查看技能详情)  取值: list/info
     --skill-name               string    可选   技能名称,仅在 action=info 时使用
 
   /tools — 显示可用工具列表（/tools <关键词> 过滤）

@@ -3,8 +3,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /skills 命令 — 查看可用技能（自定义命令），支持列表浏览和详情查看
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Skills, Description = "查看可用技能（自定义命令）", Usage = "/skills [info <skill-name>]", Category = ChatCommandCategory.Tools, IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "操作,目前仅支持 info(查看技能详情)", Enum = new[] { "info" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Skills, Description = "查看可用技能（自定义命令）", Usage = "/skills [list|info <skill-name>]", Category = ChatCommandCategory.Tools, IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "操作：list(列出技能) 或 info(查看技能详情)", Enum = new[] { "list", "info" })]
 [ChatCommandArg("skill-name", Type = "string", Description = "技能名称,仅在 action=info 时使用")]
 public sealed class SkillsCommand : IChatCommand {
     /// <summary>命令名称</summary>
@@ -12,11 +12,11 @@ public sealed class SkillsCommand : IChatCommand {
     /// <summary>命令描述</summary>
     public string Description => "查看可用技能（自定义命令）";
     /// <summary>命令用法</summary>
-    public string Usage => "/skills [info <skill-name>]";
+    public string Usage => "/skills [list|info <skill-name>]";
     /// <summary>命令别名</summary>
     public string[] Aliases => new[] { "skill" };
     /// <summary>参数提示</summary>
-    public string ArgumentHint => "[info <skill-name>]";
+    public string ArgumentHint => "[list|info <skill-name>]";
     /// <summary>是否隐藏命令</summary>
     public bool IsHidden => false;
 
@@ -29,7 +29,21 @@ public sealed class SkillsCommand : IChatCommand {
         var args = ChatCommandBase.GetSplitArgs(context);
 
         if (args.Length > 0 && args[0].Equals("info", StringComparison.OrdinalIgnoreCase)) {
+            if (args.Length > 2) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[2]}。用法: /skills info <skill-name>{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
             ShowSkillInfo(context, args);
+            return ChatCommandResult.Continue();
+        }
+
+        // 无参默认就是列表；显式 list 是用户最自然的写法，不能报未知操作
+        if (args.Length > 0 && args[0].Equals("list", StringComparison.OrdinalIgnoreCase)) {
+            if (args.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[1]}。用法: /skills list{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+            await ListSkillsAsync(context).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
 

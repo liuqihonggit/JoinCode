@@ -71,6 +71,31 @@ public class MemoryManagementServiceAddMemoryTests : IDisposable {
     }
 
     [Fact]
+    public async Task AddMemoryAsync_WithScannerServices_WritesScannerVisibleFile() {
+        // Arrange — MemoryScanner 只认按类型分目录的单条 JSON
+        var paths = new Mock<IMemoryPaths>();
+        paths.Setup(p => p.GetMemoryFilePath(It.IsAny<string>(), MemoryType.User, null))
+            .Returns("/test/memdir/users/default/new-memory.json");
+        var fileOp = new Mock<IFileOperationService>();
+        string? writtenPath = null;
+        string? writtenContent = null;
+        fileOp.Setup(f => f.WriteFileAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, CancellationToken>((path, content, _) => { writtenPath = path; writtenContent = content; })
+            .ReturnsAsync((string path, string content, CancellationToken _) => FileWriteResult.SuccessResult(path, content, "create"));
+        await using var sut = new MemoryManagementService(
+            _store,
+            optional: new MemoryOptionalServices(MemoryPaths: paths.Object, FileOperationService: fileOp.Object),
+            logger: NullLogger<MemoryManagementService>.Instance);
+
+        // Act
+        await sut.AddMemoryAsync("scanner visible memory").ConfigureAwait(true);
+
+        // Assert
+        writtenPath.Should().Be("/test/memdir/users/default/new-memory.json");
+        writtenContent.Should().Contain("scanner visible memory");
+    }
+
+    [Fact]
     public async Task AddMemoryAsync_WithEmptyContent_ShouldThrow() {
         var act = async () => await _sut.AddMemoryAsync("").ConfigureAwait(true);
 

@@ -226,7 +226,9 @@ public sealed class HooksCommand : ChatCommandBase {
     }
 
     private static ChatCommandResult TestHook(string args) {
-        var parts = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        // 这里拿到的是完整参数串（含 test），按 3 段拆才能把 event 与可选 matcher 分开；
+        // 旧写法 split 2 会把 "PreToolUse x" 整串当事件，Usage 声明的 matcher 永远无法使用
+        var parts = args.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2) {
             TerminalHelper.WriteLine("用法: /hooks test <event> [matcher]");
             return ChatCommandResult.Continue();
@@ -240,6 +242,9 @@ public sealed class HooksCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine($"测试 Hook 事件: {hookEvent}");
+        if (parts.Length > 2) {
+            TerminalHelper.WriteLine($"匹配器: {StripWrappingQuotes(parts[2])}");
+        }
         TerminalHelper.WriteLine("Hook 测试功能需要通过实际事件触发来验证");
         return ChatCommandResult.Continue();
     }

@@ -2,9 +2,9 @@ namespace JoinCode.Abstractions.ChatCommands;
 
 /// <summary>
 /// /memory 命令子操作集合。
-/// 适用范围: /memory [edit|open|add|search|db|stats|health|cleanup]
-/// 8 个 case 全部 Memory 专属,无与 ToggleAction/CrudAction 重叠的动作,
-/// 创建独立枚举统一管理避免 8 处硬编码字符串扩散。
+/// 适用范围: /memory [edit|open|add|search|list|db|stats|health|cleanup]
+/// 9 个 case 全部 Memory 专属,无与 ToggleAction/CrudAction 重叠的动作,
+/// 创建独立枚举统一管理避免 9 处硬编码字符串扩散。
 ///
 /// 使用示例:
 /// - FromValue("edit")  → MemorySubCommand.Edit
@@ -23,6 +23,9 @@ public enum MemorySubCommand {
 
     /// <summary>按关键词搜索记忆</summary>
     [EnumValue("search")] Search,
+
+    /// <summary>列出已存储的记忆（db 的显式别名）</summary>
+    [EnumValue("list")] List,
 
     /// <summary>列出数据库中存储的记忆</summary>
     [EnumValue("db")] Db,

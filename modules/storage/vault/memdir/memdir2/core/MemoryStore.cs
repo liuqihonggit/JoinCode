@@ -21,7 +21,7 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
     /// <param name="logger">可选的日志记录器</param>
     /// <param name="clock">可选的时钟服务,默认使用系统时钟</param>
     public MemoryStore(IOptions<MemdirOptions> options, IFileOperationService fileOperationService, ILogger<MemoryStore>? logger = null, IClockService? clock = null) {
-        _storagePath = options?.Value?.StoragePath ?? throw new ArgumentNullException(nameof(options));
+        _storagePath = ResolveStoreFilePath(options?.Value?.StoragePath ?? throw new ArgumentNullException(nameof(options)));
         _fileOperationService = fileOperationService ?? throw new ArgumentNullException(nameof(fileOperationService));
         _logger = logger;
         _clock = clock ?? SystemClockService.Instance;
@@ -38,7 +38,7 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
     /// <summary>
     /// 添加记忆
     /// </summary>
-    public void AddMemory(string content, MemoryType type = MemoryType.User, string? title = null, List<string>? tags = null, string? source = null) {
+    public MemoryEntry AddMemory(string content, MemoryType type = MemoryType.User, string? title = null, List<string>? tags = null, string? source = null) {
         ArgumentNullException.ThrowIfNull(content);
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException("记忆内容不能为空或空白", nameof(content));
@@ -54,6 +54,7 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
         _logger?.LogInformation(L.T(StringKey.VaultLogStoreAddMemory), entry.Id, type);
 
         _ = SaveMemoriesAsync(_disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+        return entry;
     }
 
     /// <summary>
@@ -341,6 +342,20 @@ public sealed partial class MemoryStore : ServiceEntity, IDisposable {
         } catch (Exception ex) {
             _logger?.LogError(ex, L.T(StringKey.VaultLogStoreLoadFailed));
         }
+    }
+
+    /// <summary>
+    /// 解析聚合记忆快照的文件路径。
+    /// <para>
+    /// <see cref="MemdirOptions.StoragePath"/> 是 memdir 的存储根目录（团队记忆、用户记忆都在其下），
+    /// 快照文件必须落在根目录内；早期测试/显式覆盖会直接传 `.json` 文件路径，继续按文件处理。
+    /// </para>
+    /// </summary>
+    private static string ResolveStoreFilePath(string storagePath) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(storagePath);
+        return storagePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+            ? storagePath
+            : Path.Combine(storagePath, "memories.json");
     }
 
     /// <summary>

@@ -40,20 +40,27 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
     #region Async Methods Implementation
 
     /// <inheritdoc />
-    public Task<string> AddMemoryAsync(string content, MemoryType type = MemoryType.User, string? title = null, List<string>? tags = null, string? source = null, CancellationToken ct = default) {
+    public async Task<string> AddMemoryAsync(string content, MemoryType type = MemoryType.User, string? title = null, List<string>? tags = null, string? source = null, CancellationToken ct = default) {
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException(L.T(StringKey.VaultContentCannotBeEmptyThrow), nameof(content));
 
         ct.ThrowIfCancellationRequested();
 
-        _memoryStore.AddMemory(content, type, title, tags, source);
+        var entry = _memoryStore.AddMemory(content, type, title, tags, source);
 
-        var entry = _memoryStore.Search(content, type, limit: 1).FirstOrDefault();
-        var memoryId = entry?.Id ?? string.Empty;
+        // MemoryScanner（/memory db、搜索、健康报告）读取的是按类型分目录的单条 JSON，
+        // 只写 MemoryStore 聚合快照会出现「添加成功、列表却查不到」。这里补上扫描器可见的文件。
+        if (_optional?.MemoryPaths is not null && _optional.FileOperationService is not null) {
+            var filePath = _optional.MemoryPaths.GetMemoryFilePath(entry.Id, type);
+            var json = RelaxedJsonSerializer.Serialize(entry, MemdirJsonContext.Default);
+            var write = await _optional.FileOperationService.WriteFileAsync(filePath, json, ct).ConfigureAwait(false);
+            if (!write.Success)
+                throw new InvalidOperationException($"记忆已创建但写入失败: {write.ErrorMessage}");
+        }
 
-        _logger?.LogInformation(L.T(StringKey.VaultLogMemoryAdded), memoryId, type);
+        _logger?.LogInformation(L.T(StringKey.VaultLogMemoryAdded), entry.Id, type);
 
-        return Task.FromResult(memoryId);
+        return entry.Id;
     }
 
     /// <inheritdoc />

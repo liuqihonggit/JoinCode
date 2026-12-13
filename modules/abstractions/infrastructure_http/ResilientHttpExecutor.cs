@@ -182,12 +182,22 @@ public sealed class ResilientHttpExecutor {
                 await DelayWithHeartbeatAsync(delay, retry, ex, attempt, ct).ConfigureAwait(false);
             } catch (Exception ex) {
                 _circuitBreaker?.RecordFailure();
-                _logger?.LogError("[{Policy}:RETRY] {Operation} 最终失败 (尝试 {Attempt}) | {ExType}: {Message}",
-                    _policy.Name, operationName, attempt + 1, ex.GetType().Name, ex.Message);
+                if (IsExpectedUpstreamFailure(ex)) {
+                    // 上游拒绝/超时属于用户可预期的失败：调用方会给出面向用户的错误，
+                    // CLI 默认日志配置下不再额外打印一行 fail 噪音。
+                    _logger?.LogDebug("[{Policy}:RETRY] {Operation} 最终失败 (尝试 {Attempt}) | {ExType}: {Message}",
+                        _policy.Name, operationName, attempt + 1, ex.GetType().Name, ex.Message);
+                } else {
+                    _logger?.LogError("[{Policy}:RETRY] {Operation} 最终失败 (尝试 {Attempt}) | {ExType}: {Message}",
+                        _policy.Name, operationName, attempt + 1, ex.GetType().Name, ex.Message);
+                }
                 throw;
             }
         }
     }
+
+    private static bool IsExpectedUpstreamFailure(Exception ex)
+        => ex is HttpRequestException or TimeoutException or TaskCanceledException;
 
     /// <summary>
     /// 等待网络恢复 — 网络不可用时阻塞等待，恢复后继续

@@ -100,6 +100,17 @@ public sealed class FalvCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Status_EmptyItems_ShowsExplicitNoData() {
+        var (cmd, context, _) = Arrange(arguments: "--status");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+        var clean = StripAnsi(output);
+
+        clean.Should().Contain("=== 所有数据项 ===");
+        clean.Should().Contain("  (暂无数据)", "空表格不能只留一个标题让用户猜是不是渲染失败");
+    }
+
+    [Fact]
     public async Task Execute_Status_RendersSummaryAndItems() {
         var engine = CreateEngine(
             summary: new ReasoningSummary {

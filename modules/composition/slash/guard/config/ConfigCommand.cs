@@ -65,8 +65,16 @@ public sealed class ConfigCommand : ChatCommandBase {
         var value = await configService.GetAsync(key, context.CancellationToken).ConfigureAwait(false);
         if (value is not null) {
             TerminalHelper.WriteLine($"{key} = {value}");
+        } else if (ConfigKeyRegistry.Get(key) is { } setting) {
+            // 已注册但尚未写入：不能报「不存在」——那会让用户以为键名打错了
+            var options = ConfigKeyRegistry.OptionsOf(key) is { Length: > 0 } choices
+                ? $"（可选: {string.Join("/", choices)}）"
+                : "";
+            TerminalHelper.WriteLine($"{key} = (未设置)  {setting.Description}{options}");
         } else {
-            TerminalHelper.WriteLine($"配置项 '{key}' 不存在");
+            var hint = string.Join(", ", ConfigKeyRegistry.Suggest(key));
+            TerminalHelper.WriteLine($"配置项 '{key}' 不存在" +
+                (hint.Length > 0 ? $"；你是不是想用: {hint}？" : "；已知项见 /config list"));
         }
     }
 
@@ -179,7 +187,9 @@ public sealed class ConfigCommand : ChatCommandBase {
         var configService = ResolveConfigService(context);
         var removed = await configService.RemoveAsync(key, context.CancellationToken).ConfigureAwait(false);
         if (!removed) {
-            TerminalHelper.WriteLine($"{TerminalColors.Warning}配置项 '{key}' 不存在{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine(ConfigKeyRegistry.Get(key) is not null
+                ? $"配置项 '{key}' 当前未设置，无需移除"
+                : $"{TerminalColors.Warning}配置项 '{key}' 不存在{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

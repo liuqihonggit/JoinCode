@@ -7,6 +7,7 @@ namespace JoinCode.ChatCommands;
 [ChatCommand(Name = ChatCommandNameEnumConstants.Insights, Description = "AI生成会话洞察分析", Usage = "/insights [stats|deep|report]", Category = ChatCommandCategory.Info, ArgumentHint = "[stats|deep|report]")]
 [ChatCommandArg("mode", Type = "string", Description = "洞察模式: stats=跨会话统计, deep=深度洞察, report=HTML报告; 省略=AI基础洞察", Enum = new[] { "stats", "deep", "report" })]
 public sealed class InsightsCommand : ChatCommandBase {
+    private const string EmptyResponseFallback = "抱歉，我无法生成回复。";
     private readonly IClockService _clock = SystemClockService.Instance;
     /// <summary>
     /// 执行 /insights 命令 — 根据参数分派到 stats/deep/report 或基础 AI 洞察模式
@@ -138,8 +139,19 @@ public sealed class InsightsCommand : ChatCommandBase {
         TerminalHelper.WriteLine("正在生成会话洞察...");
         TerminalHelper.NewLine();
 
-        var result = await context.GetCommandServices().ChatService.SendMessageAsync(dataContext, context.CancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(result)) {
+        string result;
+        try {
+            result = await context.GetCommandServices().ChatService.SendMessageAsync(dataContext, context.CancellationToken).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            return;
+        } catch (Exception ex) {
+            // 凭据失效/网络失败是用户可理解的失败，不应把中间件堆栈直接倒到终端
+            Diag.WriteLine($"[InsightsCommand] AI 洞察失败: {ex}");
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成洞察（模型或网络不可用）；可用 /insights stats 查看本地统计{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(result) || result.StartsWith(EmptyResponseFallback, StringComparison.Ordinal)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成洞察（模型或网络不可用）；可用 /insights stats 查看本地统计{AnsiStyleEnumConstants.Reset}");
         } else {
             // SendMessageAsync 只把流聚合后返回，不会自己渲染（真机：TUI 里只剩两行进度，洞察正文被丢掉）
@@ -469,7 +481,7 @@ public sealed class InsightsCommand : ChatCommandBase {
         sb.AppendLine();
 
         sb.AppendLine("1. PROJECT AREAS: Identify 4-5 main project areas the user worked on");
-        sb.AppendLine("2. INTERACTION STYLE: Analyze the user's interaction patterns with JoinCode");
+        sb.AppendLine("2. INTERACTION STYLE: Review the user's interaction patterns with JoinCode");
         sb.AppendLine("3. WHAT WORKS: Identify 3 impressive workflows that worked well");
         sb.AppendLine("4. FRICTION ANALYSIS: Identify 3 friction categories with examples");
         sb.AppendLine("5. SUGGESTIONS: Provide improvement suggestions (CLAUDE.md additions, features to try, usage patterns)");
@@ -477,7 +489,7 @@ public sealed class InsightsCommand : ChatCommandBase {
         sb.AppendLine("7. FUN ENDING: Find an interesting or amusing moment");
 
         if (multiClauding is not null && multiClauding.OverlapEvents > 0) {
-            sb.AppendLine("8. MULTI-SESSION USAGE: Analyze the parallel session usage patterns");
+            sb.AppendLine("8. MULTI-SESSION USAGE: Review the parallel session usage patterns");
         }
 
         sb.AppendLine();
@@ -505,7 +517,7 @@ public sealed class InsightsCommand : ChatCommandBase {
             .Join("\n");
 
         return $"""
-            Analyze the following JoinCode usage data and provide insights. Data from {sessionCount} sessions:
+            Review the following JoinCode usage data and provide insights. Data from {sessionCount} sessions:
 
             Overview:
             - Sessions: {data.TotalSessions}
@@ -551,7 +563,7 @@ public sealed class InsightsCommand : ChatCommandBase {
         var tokenInfo = GetTokenInfo(context);
 
         return $"""
-            Analyze the current session and provide insights. Session data:
+            Review the current session and provide insights. Session data:
             - Duration: {sessionDuration.TotalMinutes:F1} minutes
             - Session ID: {context.SessionId}
             {tokenInfo}

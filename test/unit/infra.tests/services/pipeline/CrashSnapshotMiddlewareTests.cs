@@ -42,6 +42,18 @@ public sealed class CrashSnapshotMiddlewareTests {
     }
 
     [Fact]
+    public async Task InvokeAsync_HttpRequestException_DoesNotRecordSnapshot() {
+        var store = new CrashSnapshotStore();
+        var middleware = new CrashSnapshotMiddleware<TestCtx>(store, "UpstreamPipe");
+        var pipeline = new MiddlewarePipeline<TestCtx>([middleware, new HttpThrowMiddleware()]);
+
+        var act = async () => await pipeline.ExecuteAsync(new TestCtx(), CancellationToken.None);
+
+        await act.Should().ThrowAsync<HttpRequestException>();
+        store.TotalCount.Should().Be(0, "上游凭据拒绝不是程序崩溃，不应污染崩溃快照");
+    }
+
+    [Fact]
     public async Task InvokeAsync_ContextExtractor_PopulatesExecutionContext() {
         var store = new CrashSnapshotStore();
         var middleware = new CrashSnapshotMiddleware<TestCtx>(store, "CtxPipe",
@@ -135,6 +147,12 @@ public sealed class CrashSnapshotMiddlewareTests {
         public ErrorBehavior OnError => ErrorBehavior.Propagate;
         public Task InvokeAsync(TestCtx context, MiddlewareDelegate<TestCtx> next, CancellationToken ct)
             => throw new InvalidOperationException("boom");
+    }
+
+    private sealed class HttpThrowMiddleware : IMiddleware<TestCtx> {
+        public ErrorBehavior OnError => ErrorBehavior.Propagate;
+        public Task InvokeAsync(TestCtx context, MiddlewareDelegate<TestCtx> next, CancellationToken ct)
+            => throw new HttpRequestException("HTTP 400: 凭据已被上游拒绝");
     }
 
     private sealed class CancelMiddleware : IMiddleware<TestCtx> {

@@ -2,6 +2,7 @@ global using Core.Configuration;
 global using Core.Context;
 global using Core.Context.Modality;
 global using Core.Query.StopHooks;
+global using Infrastructure.Pipeline;
 global using Infrastructure.Pipeline.Middlewares;
 global using JoinCode.Abstractions.Composition;
 global using JoinCode.Abstractions.Composition.Profile;

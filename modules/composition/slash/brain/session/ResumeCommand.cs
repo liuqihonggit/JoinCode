@@ -215,6 +215,9 @@ public sealed class ResumeCommand : ChatCommandBase {
 
         // 非交互模式回退：纯文本列表（标题主行 + 元数据副行 — 与 TUI 选择器同源同信息量）
         var projectHint = showAllProjects ? " [所有项目]" : "";
+        // 纯文本列表也要有标题：只给编号和“xx 分钟前”，首次使用不知道这是哪个项目的会话
+        TerminalHelper.WriteLine(title);
+        TerminalHelper.NewLine();
         for (var i = 0; i < entries.Count; i++) {
             var entry = entries[i];
             TerminalHelper.WriteLine($"  {TerminalColors.Muted}{i + 1}.{AnsiStyleEnumConstants.Reset} {entry.Preview}{projectHint}");

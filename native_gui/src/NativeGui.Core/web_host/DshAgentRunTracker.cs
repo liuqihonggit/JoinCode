@@ -66,6 +66,8 @@ internal sealed class DshAgentRunTracker(string runId) {
             : null;
 
     /// <summary>DTO → data 树（与 DshSessionStreamHub.Allocate 同款 GetTypeInfo 查表）</summary>
+    /// <param name="data">要序列化的 DTO。</param>
+    /// <returns>序列化后的 JSON 元素。</returns>
     private static JsonElement Serialize<T>(T data) =>
-        JsonSerializer.SerializeToElement(data, DshJsonContext.Default.GetTypeInfo(typeof(T)));
+        JsonSerializer.SerializeToElement(data, DshJsonContext.TypeInfoOf(typeof(T)));
 }

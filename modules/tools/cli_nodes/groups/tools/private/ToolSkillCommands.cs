@@ -129,7 +129,10 @@ internal static partial class ToolsCommands {
         var type = Get(o, "verify_type", "all");
         var filter = Get(o, "test_filter", "");
         var checks = new List<(string name, bool ok, string msg)>();
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+        // 目录算一次：下面 RunProcAsync 的 .cs 分支还要用它，重复写一遍
+        // Path.GetDirectoryName(Path.GetFullPath(path)) 既啰嗦又各自面对可空返回值。
+        var skillDir = DirOf(path);
+        Directory.CreateDirectory(skillDir);
         if (type is "syntax" or "all") {
             var ext = Path.GetExtension(path).ToLowerInvariant();
             var (exe, args) = ext switch {
@@ -139,7 +142,7 @@ internal static partial class ToolsCommands {
                 _ => ("", Array.Empty<string>())
             };
             if (exe.Length > 0) {
-                var r = await RunProcAsync(exe, args, ext == ".cs" ? Path.GetDirectoryName(Path.GetFullPath(path)) : Directory.GetCurrentDirectory(), ct).ConfigureAwait(false);
+                var r = await RunProcAsync(exe, args, ext == ".cs" ? skillDir : Directory.GetCurrentDirectory(), ct).ConfigureAwait(false);
                 checks.Add(("syntax", r.exit == 0, r.exit == 0 ? $"{ext} syntax OK" : r.err.Trim()));
             }
         }
@@ -282,6 +285,13 @@ internal static partial class ToolsCommands {
     }
     private static bool Has(string s, params string[] keys) => keys.Any(k => s.Contains(k, StringComparison.OrdinalIgnoreCase));
     private static int CountOf(string s, char c) { var n = 0; foreach (var ch in s) if (ch == c) n++; return n; }
+
+    /// <summary>取上级目录，保证非空。</summary>
+    /// <param name="path">文件路径。</param>
+    /// <returns>绝对路径的上级目录。</returns>
+    /// <remarks>Path.GetDirectoryName 只对根路径返回 null；传入的是文件路径，null 分支不可达。</remarks>
+    private static string DirOf(string path) =>
+        Path.GetDirectoryName(Path.GetFullPath(path)) ?? throw new ArgumentException($"路径没有上级目录：{path}", nameof(path));
     private static string Required(IReadOnlyDictionary<string, string> o, string key, string tool) =>
         o.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v) ? v : throw new ArgumentException($"{tool} 缺少必填参数 --{key}。正确写法: jcc tool call tools {tool} --{key} <值>");
 }

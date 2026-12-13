@@ -287,7 +287,9 @@ internal static class NotebookCommands {
         File.WriteAllText(path, json + "\n", new UTF8Encoding(false));
     }
 
-    private static JsonArray Cells(JsonObject notebook) => (JsonArray)notebook["cells"];
+    // notebook["cells"] 是 JsonNode?；直接强转在键缺失时返回 null，会让每个调用方
+    // 都在遍历一个可能为空的「非空」数组。缺键按空数组处理（新建的 notebook 就是这个状态）。
+    private static JsonArray Cells(JsonObject notebook) => notebook["cells"] as JsonArray ?? [];
 
     private static JsonObject NewCell(string type, string content, string id) {
         var cell = new JsonObject {

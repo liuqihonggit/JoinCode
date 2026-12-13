@@ -1,5 +1,4 @@
 <Solution>
   <Project Path="transport_impl/Transport.Impl.csproj" />
   <Project Path="transport_impl_tests/Transport.Impl.Tests.csproj" />
-  <Project Path="transport_impl_tests/Transport.Impl.Tests.csproj" />
 </Solution>

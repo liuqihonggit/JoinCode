@@ -13,7 +13,16 @@ internal static partial class AgentCommands {
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     private static string Jcc => Path.Combine(Home, ".jcc");
     private static string TasksDir => Path.Combine(Jcc, "tasks");
-    private static string TodoDir => Path.Combine(Directory.GetCurrentDirectory(), ".jcc", "todo");
+    // 优先 git 工作区根：宿主加载 todo 时也按工作区定位，与当前目录无关。
+    // 这里原先是 `Path.Combine(Directory.GetCurrentDirectory(), ...)` 且无人引用 ——
+    // 而 TodoPath 自己算了一份 gitRoot 优先的路径，两套语义只差一个 if，容易读错。
+    private static string TodoDir {
+        get {
+            var gitRoot = FindGitRoot(Directory.GetCurrentDirectory());
+            return Path.Combine(gitRoot ?? Directory.GetCurrentDirectory(), ".jcc", "todo");
+        }
+    }
+    private static string TodoPath => Path.Combine(TodoDir, "todos.json");
     private static string PlansDir => Path.Combine(Jcc, "plans");
     private static string PlanStateFile => Path.Combine(PlansDir, ".active_plan_state.json");
 
@@ -37,7 +46,7 @@ internal static partial class AgentCommands {
         if (!Directory.Exists(TasksDir)) return [];
         return Directory.GetFiles(TasksDir, "task-*.json")
             .Select(f => { try { return JsonNode.Parse(File.ReadAllText(f)) as JsonObject; } catch { return null; } })
-            .Where(t => t is not null).Select(t => t).ToList();
+            .OfType<JsonObject>().ToList();
     }
     private static string S(JsonObject o, string k) => o.TryGetPropertyValue(k, out var v) ? v?.GetValue<string>() ?? "" : "";
 
@@ -199,18 +208,14 @@ internal static partial class AgentCommands {
 
     // ==================== todo（3） ====================
 
-    private static string TodoPath {
-        get {
-            var gitRoot = FindGitRoot(Directory.GetCurrentDirectory());
-            return Path.Combine(gitRoot ?? Directory.GetCurrentDirectory(), ".jcc", "todo", "todos.json");
-        }
-    }
     private static JsonArray LoadTodos() {
         if (!File.Exists(TodoPath)) return new JsonArray();
         try { return JsonNode.Parse(File.ReadAllText(TodoPath)) as JsonArray ?? new JsonArray(); } catch (JsonException) { return new JsonArray(); }
     }
     private static void SaveTodos(JsonArray arr) {
-        Directory.CreateDirectory(Path.GetDirectoryName(TodoPath));
+        // 目录单列一个属性，而不是对 TodoPath 调 GetDirectoryName ——
+        // 后者签名返回 string?（根路径时为 null），会让每个调用点都要处理不可能的 null。
+        Directory.CreateDirectory(TodoDir);
         File.WriteAllText(TodoPath, arr.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
     private static string? FindGitRoot(string start) {
@@ -236,7 +241,7 @@ internal static partial class AgentCommands {
         var status = Get(o, "status", "");
         var priority = Get(o, "priority", "");
         var includeCompleted = Get(o, "include_completed", "false").Equals("true", StringComparison.OrdinalIgnoreCase);
-        var items = arr.Where(n => n is JsonObject).Select(n => (JsonObject)n)
+        var items = arr.OfType<JsonObject>()
             .Where(t => (status.Length == 0 || S(t, "status") == status)
                 && (priority.Length == 0 || S(t, "priority") == priority)
                 && (includeCompleted || status == "completed" || S(t, "status") != "completed"))
@@ -301,7 +306,8 @@ internal static partial class AgentCommands {
         sb.AppendLine($"进度: {done}/{steps.Count}");
         sb.AppendLine("步骤列表:");
         for (var i = 0; i < steps.Count; i++) {
-            var p = steps[i] as JsonObject;
+            // steps 是 JsonArray，元素可能不是对象；跳过而不是「转成 null 再传给 S」
+            if (steps[i] is not JsonObject p) continue;
             var icon = S(p, "Status") switch { "approved" => "✓", "rejected" => "✗", _ => "○" };
             sb.AppendLine($"  [{icon}] {i + 1}. {S(p, "Description")}");
         }

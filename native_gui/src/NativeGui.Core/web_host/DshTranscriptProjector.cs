@@ -98,7 +98,7 @@ internal static class DshTranscriptProjector {
                     Type = type,
                     Seq = _seq,
                     Time = _time,
-                    Data = JsonSerializer.SerializeToElement(data, DshJsonContext.Default.GetTypeInfo(typeof(T))),
+                    Data = JsonSerializer.SerializeToElement(data, DshJsonContext.TypeInfoOf(typeof(T))),
                     SurfaceOp = surfaceOp,
                 },
             });

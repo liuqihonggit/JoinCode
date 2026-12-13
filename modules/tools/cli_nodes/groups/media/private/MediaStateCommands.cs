@@ -242,7 +242,8 @@ internal static partial class MediaCommands {
         var quadrant = RequiredInt(o, "quadrant", "desktop_zoom");
         var back = GetBool(o, "back", false);
         if (quadrant < 1 || quadrant > 4) throw new ArgumentException("desktop_zoom 的 --quadrant 必须是 1-4");
-        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "scenarios", sceneId + ".json");
+        var sceneDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "scenarios");
+        var path = Path.Combine(sceneDir, sceneId + ".json");
         var state = File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), SceneStateJsonContext.Default.SceneState) : null;
         state ??= new SceneState(sceneId, 0, "L0", [], null, null, DateTimeOffset.UtcNow);
         var depth = back ? Math.Max(0, state.CurrentDepth - 1) : state.CurrentDepth + 1;
@@ -250,7 +251,7 @@ internal static partial class MediaCommands {
         var history = state.ZoomHistory.ToList();
         history.Add(new SceneZoomEntry(depth, cell, quadrant - 1, DateTimeOffset.UtcNow));
         var updated = state with { CurrentDepth = depth, CurrentCellCode = cell, ZoomHistory = history, LastAction = back ? "zoom_back" : "zoom" };
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        Directory.CreateDirectory(sceneDir);
         File.WriteAllText(path, JsonSerializer.Serialize(updated, SceneStateJsonContext.Default.SceneState));
         Console.Out.WriteLine($"场景 {sceneId} 缩放到 {cell}（depth={depth}{(back ? ", back" : "")}）");
         return Task.FromResult(0);

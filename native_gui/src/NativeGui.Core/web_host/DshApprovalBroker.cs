@@ -210,7 +210,7 @@ internal sealed class DshApprovalBroker {
             return;
         }
         try {
-            await audit(sessionId, type, JsonSerializer.SerializeToElement(payload, DshJsonContext.Default.GetTypeInfo(typeof(T))));
+            await audit(sessionId, type, JsonSerializer.SerializeToElement(payload, DshJsonContext.TypeInfoOf(typeof(T))));
         } catch (Exception ex) {
             GuiDiag.Log($"[DSH-APPROVAL] audit append failed type={type}: {ex.Message}");
         }

@@ -7,7 +7,6 @@
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RunAnalyzers>false</RunAnalyzers>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <IsPackable>true</IsPackable>
     <AllowPack>true</AllowPack>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

@@ -11,7 +11,6 @@
     <RootNamespace>SimdVectorVerify</RootNamespace>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
 
 </Project>

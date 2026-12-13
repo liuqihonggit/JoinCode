@@ -23,8 +23,10 @@
     <!-- WebView2 包 targets 无条件引用其 WPF 组件（WindowsBase 5.0 vs 10.0 ref 冲突），仅 CS 层使用 Core API，降噪 -->
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
     <!-- spike 验证项：WebView2 SDK 自带 trim 警告（IL2104/IL3000/IL3002，单文件回退分支），
-         提升为错误会阻断 ILC；降级为警告，运行期是否可用由 AOT 冒烟实证 -->
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+         提升为错误会阻断 ILC；运行期是否可用由 AOT 冒烟实证。
+         只降级这三个码，而不是整体 TreatWarningsAsErrors=false —— 后者会把本项目自身的
+         CS86xx 可空性缺陷一起放过（ADR 0210 归零实验里，同类写法在 tools 层掩盖了 22 处真缺陷）。 -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3000;IL3002</WarningsNotAsErrors>
   </PropertyGroup>
 
   <ItemGroup>

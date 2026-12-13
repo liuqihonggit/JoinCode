@@ -160,10 +160,14 @@ internal static partial class MediaCommands {
         var sb = new StringBuilder();
         sb.AppendLine($"图片摘要: {result.Summary}");
         sb.AppendLine($"标签数: {result.Labels?.Count ?? 0}");
-        for (var i = 0; i < (result.Labels?.Count ?? 0); i++) {
-            var label = result.Labels[i];
-            sb.AppendLine($"  [{i + 1}] {label.Label} — {label.Description}");
-            if (label.SuggestedAttributes?.Count > 0) sb.AppendLine($"      可下钻属性: {string.Join(", ", label.SuggestedAttributes)}");
+        // 提取成局部变量再用：原来的写法在循环条件里写 Labels?.Count、循环体里写 Labels[i]，
+        // 条件里的空值检查收窄不到另一处解引用。
+        if (result.Labels is { Count: > 0 } labels) {
+            for (var i = 0; i < labels.Count; i++) {
+                var label = labels[i];
+                sb.AppendLine($"  [{i + 1}] {label.Label} — {label.Description}");
+                if (label.SuggestedAttributes?.Count > 0) sb.AppendLine($"      可下钻属性: {string.Join(", ", label.SuggestedAttributes)}");
+            }
         }
         Console.Out.Write(sb.ToString());
         return 0;

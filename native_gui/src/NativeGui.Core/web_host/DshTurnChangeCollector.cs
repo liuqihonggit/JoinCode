@@ -208,8 +208,10 @@ internal sealed class DshTurnChangeCollector {
                 new DshChangedFile { Path = path, Display = display, Binary = true },
                 new DshChangesDiff { Kind = "binary", Path = path, Display = display });
         }
-        var oldText = before.Exists ? Normalize(before.Text) : "";
-        var newText = after.Exists ? Normalize(after.Text) : "";
+        // 文本用模式提取而非 before.Exists 三元：上面的判空是 (A&&B)||(C&&D)，其 false 分支
+        // 只能推出析取式，流分析不会据此收窄 before.Text，写成三元就得靠 ! 压警告。
+        var oldText = before.Text is { } beforeText ? Normalize(beforeText) : "";
+        var newText = after.Text is { } afterText ? Normalize(afterText) : "";
         var generated = StructuredPatchGenerator.Generate(path, oldText, newText);
         var coarse = false;
         List<DshChangesHunk> hunks;

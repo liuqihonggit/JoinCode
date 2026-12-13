@@ -59,6 +59,14 @@
     <NoWarn>$(NoWarn);JCC9001</NoWarn>
   </PropertyGroup>
 
+  <PropertyGroup Condition="$([System.String]::Copy('$(JccProjectRel)').StartsWith('modules/tools/onnx_embedding_tests/onnxembedding.tests.csproj'))">
+    <!-- 端到端测试：模型（all-MiniLM-L6-v2.onnx）与词表是外部资源，不随仓库分发，
+         测试在静态初始化里判断文件是否存在，不存在就 Skip。这个判断发生在被测逻辑
+         之外，属于「环境是否就绪」而非数据读写，静态字段也没有注入点。
+         与 modules/perception/code_index_e2e_tests 的取舍同源：抽象掉真实文件就不是 E2E 了。 -->
+    <NoWarn>$(NoWarn);JCC9001</NoWarn>
+  </PropertyGroup>
+
   <PropertyGroup Condition="$([System.String]::Copy('$(JccProjectRel)').StartsWith('non_deliverables_tools/inject_migration/injectmigration.csproj'))">
     <!-- 源码迁移工具：批量读写 .cs 文件是唯一职责，无可分离的纯逻辑层。 -->
     <NoWarn>$(NoWarn);JCC9001</NoWarn>
@@ -101,6 +109,33 @@
     <NoWarn>$(NoWarn);JCC9001</NoWarn>
   </PropertyGroup>
 
+  <PropertyGroup Condition="$([System.String]::Copy('$(JccProjectRel)').StartsWith('native_gui/src/nativegui.core/nativegui.core.csproj'))">
+    <!-- 性质分两段，混在一条是因为门禁按项目前缀去重（同项目两处登记会把码表拆散）。
+
+         【JCC9001 结构性接受】54 处直连 IO 集中在 4 个宿主职责文件：
+         · DshWebHost.Static.cs / DshWebAssets.cs —— 把磁盘上的前端产物按 WebView2 虚拟路径
+           供给浏览器。这是宿主进程存在的理由，且 GUI 测试跑的是真实 WebView2，
+           喂一个假文件系统只会让「资源到底找没找到」测不出来
+           （同 test/mock/mock_server.core 的取舍）。
+         · DshTerminalService.cs —— 探测本机装了哪些 shell，是环境探测而非数据读写；
+           IFileSystem 抽象的是数据目录，不覆盖「这台机器有什么可执行文件」。
+         · DshAgentPreset.cs —— 启动期加载内嵌预设清单，早于 DI 容器建立，无注入点。
+
+         【JCC10001 欠账】web_host/ 平铺 342 个文件，超 40 上限 8 倍。
+         修法：按 dsh 协议 / terminal / agent / session 四类职责拆子目录，
+         DTO 与宿主实现分离。偿还路径：拆分完成后删除本条里的 JCC10001，保留 JCC9001。 -->
+    <NoWarn>$(NoWarn);JCC9001;JCC10001</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([System.String]::Copy('$(JccProjectRel)').StartsWith('native_gui/apps/nativegui.host/nativegui.host.csproj'))">
+    <!-- GUI 进程入口程序集，两处 IO 都是「进程最后手段」，没有上层可注入：
+         · core/App.axaml.cs 的 WriteCrashLogAsync —— GUI 进程没有控制台，未处理异常只能落盘，
+           而这条路径本身就在「DI 容器已坏」时才跑，注入 IFileSystem 等于要求坏掉的东西先工作；
+         · web_host/DshSmokeRunner.cs —— 冒烟工具的临时目录，进程外一次性使用。
+         与 modules/apps/engine、modules/apps/cli 的处理同源（见上方两条）。 -->
+    <NoWarn>$(NoWarn);JCC9001</NoWarn>
+  </PropertyGroup>
+
   <!-- ==================== 欠账：已知问题，附偿还路径 ==================== -->
 
   <PropertyGroup Condition="$([System.String]::Copy('$(JccProjectRel)').StartsWith('modules/apps/native_tui_host/nativetui.host.csproj'))">
@@ -111,6 +146,23 @@
          生成器的项目，风险高于当前收益。
          偿还路径：生成器命名改造完成后删除本条。 -->
     <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([System.String]::Copy('$(JccProjectRel)').StartsWith('native_gui/tests/native_gui.core.tests/nativegui.core.tests.csproj'))">
+    <!-- 【欠账】365 处 xUnit1051（测试调用未传 TestContext.Current.CancellationToken）。
+         规则本身是对的：不传 token 的测试无法被 xUnit 的取消/超时机制中断，卡死的
+         测试会一直占着 job 直到全局超时。这批债的成因不是「规则太严」，而是
+         native_gui 长期不在主 slnx 里、只靠本 csproj 的 NoWarn 压着，没人看见。
+         修法：按文件分批补 `TestContext.Current.CancellationToken`，每批跑通该文件再进下一批。
+         偿还路径：365 → 0 后删除本条。数量以 `dotnet build build/sln/Gui.slnx` 实测为准，
+         每还完一批同步改这里的数字，数字不降说明没真还。 -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([System.String]::Copy('$(JccProjectRel)').StartsWith('native_gui/tests/native_gui.host.tests/nativegui.host.tests.csproj'))">
+    <!-- 【欠账】同 NativeGui.Core.Tests 的 xUnit1051，本文件先随 Core 一并登记；
+         它的实际数量以 Gui.slnx 构建实测为准（Core 修完后重新统计，勿沿用 365 这个数）。 -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup Condition="$([System.String]::Copy('$(JccProjectRel)').StartsWith('modules/apps/cli/joincode.csproj'))">

@@ -297,4 +297,19 @@
 [JsonSerializable(typeof(DshPluginVersionExemptions))]
 [JsonSerializable(typeof(DshCordisPanelActionResult))]
 [JsonSerializable(typeof(object))]
-internal sealed partial class DshJsonContext : JsonSerializerContext;
+internal sealed partial class DshJsonContext : JsonSerializerContext {
+    /// <summary>按运行时类型查表；未声明的类型会显式失败并指名，而不是把 null 传下去。</summary>
+    /// <param name="type">要序列化的 DTO 类型。</param>
+    /// <returns>该类型对应的序列化元数据。</returns>
+    /// <exception cref="InvalidOperationException">类型未在 <c>[JsonSerializable]</c> 列表中声明。</exception>
+    /// <remarks>
+    /// 源生成器对未声明的类型只返回 null、不产生编译诊断，直接把 null 传给
+    /// <c>SerializeToElement</c> 会在调用点变成无上下文的空引用。集中在这里失败，
+    /// 错误消息本身就带修复指引（补哪一行的哪个列表）。
+    /// </remarks>
+    internal static JsonTypeInfo TypeInfoOf(Type type) =>
+        Default.GetTypeInfo(type)
+        ?? throw new InvalidOperationException(
+            $"类型 {type.FullName} 未在 DshJsonContext 注册：System.Text.Json 源生成器对未声明的类型返回 null，" +
+            "请在 DshJsonContext 的 [JsonSerializable] 列表补上该类型。");
+}

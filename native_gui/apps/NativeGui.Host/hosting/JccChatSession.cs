@@ -115,7 +115,16 @@ internal sealed partial class JccChatSession : IJccChatSession {
             ? () => ad.DisposeAsync()
             : () => { result.Host.Dispose(); return ValueTask.CompletedTask; };
 
-        return new JccChatSession(result.Services, result.ChatService, result.Config, executionSettings, disposeAsync: disposeAsync);
+        // EngineSessionFactory 的 ChatService 是可空的（SkipFlags.ChatServices 让无聊天场景省掉装配），
+        // 而 GUI 会话的定义就是「有聊天面板」，缺了它后面的每次调用都会在更深处空引用。
+        return new JccChatSession(
+            result.Services,
+            result.ChatService ?? throw new InvalidOperationException(
+                "引擎会话未装配 IChatService：GUI 会话依赖它提供聊天能力，"
+                + "检查 CreateGuiSessionAsync 的 SkipFlags.ChatServices 是否被误开启。"),
+            result.Config,
+            executionSettings,
+            disposeAsync: disposeAsync);
     }
 
     /// <summary>会话是否就绪 — 引擎会话始终返回 true</summary>

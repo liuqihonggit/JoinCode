@@ -37,7 +37,7 @@ public class ExecuteCommandTests {
             x => x.Log(
                 Microsoft.Extensions.Logging.LogLevel.Warning,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("请提供要执行的代码")),
+                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("请提供要执行的 C# 代码")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
@@ -69,7 +69,7 @@ public class ExecuteCommandTests {
 
             // Assert - 验证 Console 输出包含提示信息
             var output = stringWriter.ToString();
-            Assert.Contains("请提供要执行的代码", output);
+            Assert.Contains("请提供要执行的 C# 代码", output);
         } finally {
             System.Console.SetOut(originalOut);
         }

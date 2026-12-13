@@ -285,6 +285,17 @@ public sealed class HooksCommandTest {
     }
 
     [Fact]
+    public async Task Execute_TestWithMatcher_ParsesEventAndMatcherSeparately() {
+        var (cmd, _, context) = Arrange(arguments: "test PreToolUse Bash(git *)");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("测试 Hook 事件: PreToolUse");
+        output.Should().Contain("匹配器: Bash(git *)");
+        output.Should().NotContain("未知事件");
+    }
+
+    [Fact]
     public async Task Execute_TestWithValidEvent_AnnouncesTestMode() {
         var (cmd, _, context) = Arrange(arguments: "test PreToolUse");
 

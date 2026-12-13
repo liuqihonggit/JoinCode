@@ -6,7 +6,6 @@
     <RootNamespace>JoinCode</RootNamespace>
     <AssemblyName>jcc</AssemblyName>
     <Description>JoinCode 命令行工具</Description>
-    <NoWarn>$(NoWarn);JCC9001;CS8604;CS1573;CS1587</NoWarn>
     <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
     <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>

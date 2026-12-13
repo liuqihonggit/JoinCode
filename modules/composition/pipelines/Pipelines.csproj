@@ -8,7 +8,6 @@
     <Description>JoinCode Pipelines — 共享中间件管道注册，供 CLI 与 GUI 宿主统一复用，消除两套管道注册漂移</Description>
     <!-- CS0436：生成的 Core.DependencyInjection.ServiceRegistration 与引用的 Composition 同名类型冲突，
          本程序集使用的是自己生成的那份（只含 pipelines.yaml 的注册）。 -->
-    <NoWarn>$(NoWarn);IL2026;IL3050;NU5104;CS0436</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>

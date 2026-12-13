@@ -10,7 +10,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsAotCompatible>true</IsAotCompatible>
     <ExcludeTestSdk>true</ExcludeTestSdk>
-    <NoWarn>$(NoWarn);JCC1005;JCC9001;IDE0007</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

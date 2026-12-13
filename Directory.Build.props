@@ -19,6 +19,13 @@
     <!-- CA2255 全局豁免由 JCC9312 接管治理: 非测试程序集必须显式声明 <JccAllowModuleInitializer>true</JccAllowModuleInitializer>,
          测试程序集默认放行(UTF-8/本地化引导惯例)。禁止再散落 #pragma warning disable CA2255 -->
     <NoWarn>$(NoWarn);CS1591;VSTHRD002;VSTHRD100;VSTHRD101;VSTHRD103;VSTHRD105;VSTHRD110;VSTHRD200;CA2255</NoWarn>
+    <!-- NU1510 是 restore 阶段诊断（「包会被裁剪，因为已有传递引用」）。它与本仓库的
+         「中央统一注入 Microsoft.Extensions.Logging.Abstractions」策略直接冲突：注入是为了
+         保证任何项目都能用 ILogger，而 NuGet 只看传递依赖是否已满足，判定为冗余。
+         为什么必须在 props 而不能进 build/Suppressions.props —— **restore 阶段不导入
+         Directory.Build.targets**，写在那里完全无效（这一点由 Verify-NoWarnCentralized.py 强制）。
+         全仓仅 4 个项目触发，根因是中央注入策略而非项目特例，故在此一处声明。 -->
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>zh-CN</SatelliteResourceLanguages>
     <!-- 分析器开关 L0：/p:JccAnalyzers=false 卸载自定义分析器(AotSafety+CodeFixes)，加速迭代编译 -->

@@ -8,7 +8,6 @@
     <PackageId>JoinCode.Dream</PackageId>
     <Description>JoinCode Dream 插件 - 记忆整合功能</Description>
     <AllowPack>true</AllowPack>
-    <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

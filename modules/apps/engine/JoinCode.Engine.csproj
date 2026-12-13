@@ -6,7 +6,6 @@
     <AssemblyName>JoinCode.Engine</AssemblyName>
     <Description>JoinCode 引擎库 — 会话/回合驱动/协议层（ADR 0143：GUI/TUI/CLI 多宿主共享，协议层唯一数据源）</Description>
     <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);JCC9001;CS8604;CS1573;CS1587</NoWarn>
     <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
     <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);NativeTui.Host;jcc</JccAllowInternalsVisibleTo>
   </PropertyGroup>

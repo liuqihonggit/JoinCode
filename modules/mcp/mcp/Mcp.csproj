@@ -2,7 +2,6 @@
 
   <PropertyGroup>
         <ProjectType>library</ProjectType>
-  <NoWarn>$(NoWarn);NU5104</NoWarn>
     <PackageId>JoinCode.Mcp</PackageId>
     <AllowPack>true</AllowPack>
   </PropertyGroup>

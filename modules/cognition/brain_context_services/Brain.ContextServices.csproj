@@ -6,7 +6,6 @@
     <AssemblyName>JoinCode.Brain.ContextServices</AssemblyName>
     <PackageId>JoinCode.Brain.ContextServices</PackageId>
     <Description>JoinCode Brain 上下文服务 — 聊天管理、预处理、循环检测、流处理、管理命令</Description>
-    <NoWarn>$(NoWarn);NU5104</NoWarn>
     <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
     <JccApiVisibility>public</JccApiVisibility>
     <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->

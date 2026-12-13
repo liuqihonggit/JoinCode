@@ -120,6 +120,9 @@ public abstract record BridgeEvent
     /// Message 为进度文本（bash_progress 为当前 stdout 最近行快照 — 多行文本）；
     /// TUI 侧流式项原地更新，tool_result 到达时原位替换为终态结果项 — 与 native_tui 侧逐字段镜像。
     /// </summary>
+    /// <param name="ToolName">工具名称 — 与 tool_use 事件中的名称一致，用于 TUI 侧定位流式项</param>
+    /// <param name="ProgressType">进度类型 — 透传引擎侧既有类型（bash_progress/ps_progress/query_update/search_results_received）</param>
+    /// <param name="Message">进度文本 — bash_progress 为当前 stdout 最近行快照，可能为多行</param>
     /// <param name="ElapsedTimeMs">工具已用时间（毫秒）— Bash/PowerShell 执行进度权威值，无则省略（TASK069 #16）</param>
     public sealed record ToolProgress(string ToolName, string ProgressType, string Message,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] long? ElapsedTimeMs = null) : BridgeEvent;

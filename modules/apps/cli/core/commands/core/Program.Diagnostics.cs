@@ -310,6 +310,7 @@ partial class Program {
     /// </summary>
     /// <param name="ex">异常对象</param>
     /// <param name="fatal">是否为致命异常（标记 [FATAL] 前缀）</param>
+    /// <param name="logger">可选日志器；非空时同时写入结构化日志（不传则仅落盘）</param>
     /// <returns>错误日志文件路径</returns>
     private static async Task<string> WriteErrorLogAsync(Exception ex, bool fatal = false, ILogger? logger = null) {
         var errorLog = Cli.Output.XdgPathResolver.GetErrorLogPath();

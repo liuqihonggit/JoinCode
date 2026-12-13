@@ -6,7 +6,6 @@
     <AssemblyName>JoinCode.Scheduling</AssemblyName>
     <PackageId>JoinCode.Scheduling</PackageId>
     <Description>JoinCode Scheduling 子系统 — 任务调度、Cron 管理、文件持久化</Description>
-    <NoWarn>$(NoWarn);IL2026;IL3050;NU5104</NoWarn>
     <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
     <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Composition</JccAllowInternalsVisibleTo>
   </PropertyGroup>

@@ -28,4 +28,13 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <!-- ===================================================================
+       豁免登记表应用（ADR 0210）。放在 targets 末尾，保证是 NoWarn 的最后一次写入，
+       不被任何后置配置覆盖。csproj 里禁止再出现 NoWarn（门禁强制）。
+
+       表本身在被 Import 时就完成条件求值并追加 NoWarn —— 不用「item 清单 + 变换」，
+       因为属性值里的 @(Item) 在求值阶段不展开（实测会变成字面量）。
+       =================================================================== -->
+  <Import Project="$(RepoRoot)build/Suppressions.props" Condition="Exists('$(RepoRoot)build/Suppressions.props')" />
+
 </Project>

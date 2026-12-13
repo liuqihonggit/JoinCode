@@ -6,9 +6,8 @@
     <AssemblyName>JoinCode.Agents.Pipeline</AssemblyName>
     <PackageId>JoinCode.Agents.Pipeline</PackageId>
     <Description>JoinCode Agents Pipeline — Agent 释放管道中间件</Description>
-    <NoWarn>$(NoWarn);IL2026;IL3050;NU5104</NoWarn>
-    <NoWarn>$(NoWarn.Replace(';CS1591', '').Replace('CS1591;', '').Replace('CS1591', ''))</NoWarn>
-    <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
+        <RequireXmlDocs>true</RequireXmlDocs>
+
     <!-- 对外暴露契约/实现（被跨域引用），JCC12006 事实声明 -->
     <JccApiVisibility>public</JccApiVisibility>
     <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->

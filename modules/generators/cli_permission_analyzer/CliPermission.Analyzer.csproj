@@ -3,7 +3,6 @@
   <PropertyGroup>
     <ProjectType>generator</ProjectType>
     <Description>CLI 参数权限对账分析器 — 源码参数与嵌入策略 YAML 双向校验（ADR 0168）</Description>
-    <NoWarn>$(NoWarn);RS2008</NoWarn>
     <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
     <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>

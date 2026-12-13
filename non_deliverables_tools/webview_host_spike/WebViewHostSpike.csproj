@@ -20,7 +20,6 @@
     <JccAnalyzers>false</JccAnalyzers>
     <!-- 独立探针：不引入 Structura 基建依赖（根 Directory.Build.props 平台化条件放宽后需要显式豁免） -->
     <ExcludeStructura>true</ExcludeStructura>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <!-- WebView2 包 targets 无条件引用其 WPF 组件（WindowsBase 5.0 vs 10.0 ref 冲突），仅 CS 层使用 Core API，降噪 -->
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
     <!-- spike 验证项：WebView2 SDK 自带 trim 警告（IL2104/IL3000/IL3002，单文件回退分支），

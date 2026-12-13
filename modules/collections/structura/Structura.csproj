@@ -10,7 +10,6 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <NoWarn>$(NoWarn);IDE0007;IDE0161;JCC1009;JCC1005;JCC11001;JCC3013</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>

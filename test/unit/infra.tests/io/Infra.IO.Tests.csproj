@@ -5,7 +5,6 @@
   <RootNamespace>Infra.IO.Tests</RootNamespace>
     <AssemblyName>JoinCode.Infra.IO.Tests</AssemblyName>
     <Description>JoinCode Infrastructure IO 单元测试</Description>
-    <NoWarn>$(NoWarn);JCC9001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

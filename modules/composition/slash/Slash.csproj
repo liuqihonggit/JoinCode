@@ -6,7 +6,6 @@
     <AssemblyName>JoinCode.Slash</AssemblyName>
     <PackageId>JoinCode.Slash</PackageId>
     <Description>JoinCode 斜杠命令子系统 — 所有 /xxx 命令的实现与注册</Description>
-    <NoWarn>$(NoWarn);IL2026;IL3050;IL2066;IL2075;NU5104</NoWarn>
     <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
     <JccApiVisibility>public</JccApiVisibility>
     <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->

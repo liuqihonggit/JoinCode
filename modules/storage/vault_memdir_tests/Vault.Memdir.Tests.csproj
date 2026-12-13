@@ -5,7 +5,6 @@
     <AssemblyName>JoinCode.Vault.Memdir.Tests</AssemblyName>
     <Description>JoinCode Vault Memdir 单元测试</Description>
     <RunSettingsFilePath>$(MSBuildProjectDirectory)\.runsettings</RunSettingsFilePath>
-    <NoWarn>$(NoWarn);JCC10001;JCC10002</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/vault/Vault.csproj" />

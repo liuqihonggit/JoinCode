@@ -6,7 +6,6 @@
     <AssemblyName>JoinCode.Mcp.Protocol.Contracts</AssemblyName>
     <PackageId>JoinCode.Mcp.Protocol.Contracts</PackageId>
     <Description>JoinCode MCP 协议契约 — JSON-RPC 常量、JSON 序列化上下文、资源模型</Description>
-    <NoWarn>$(NoWarn);NU5104</NoWarn>
     <!-- 对外暴露契约/实现（被跨域引用），JCC12006 事实声明 -->
     <JccApiVisibility>public</JccApiVisibility>
     <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->

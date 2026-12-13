@@ -86,7 +86,7 @@ sealed class InjectMigrationRewriter(
     HashSet<string> diSuffixes,
     HashSet<string> knownDIConcreteTypes,
     HashSet<string> primitiveTypes) : CSharpSyntaxRewriter {
-    public override SyntaxNode VisitClassDeclaration(ClassDeclarationSyntax node) {
+    public override SyntaxNode? VisitClassDeclaration(ClassDeclarationSyntax node) {
         // 只处理有 [Register] 特性的类
         var hasRegister = node.AttributeLists.Any(al => al.Attributes.Any(a => a.Name.ToString() == "Register"));
         if (!hasRegister)

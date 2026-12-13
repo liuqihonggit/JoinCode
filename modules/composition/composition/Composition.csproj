@@ -6,11 +6,13 @@
     <AssemblyName>JoinCode.Composition</AssemblyName>
     <PackageId>JoinCode.Composition</PackageId>
     <Description>JoinCode Composition 子系统 — 系统集成层，负责协调所有组件的依赖注入注册和桥接服务</Description>
-    <NoWarn>$(NoWarn);IL2026;IL3050;NU5104</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>
     <RequireXmlDocs>true</RequireXmlDocs>
+    <!-- 配置绑定源生成器：BindConfiguration 默认走 ConfigurationBinder 的反射路径，
+         AOT 下触发 IL2026/IL3050。开启生成器后由编译期生成强类型绑定代码。 -->
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
   </PropertyGroup>
 
   <ItemGroup>

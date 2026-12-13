@@ -12,7 +12,6 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <NoWarn>$(NoWarn);NU5104</NoWarn>
     <PackageId>JoinCode.Vault</PackageId>
   </PropertyGroup>
 
@@ -31,9 +30,6 @@
     <InternalsVisibleTo Include="JoinCode.Vault.Memdir.Tests" />
     <InternalsVisibleTo Include="JoinCode.Vault.Other.Tests" />
   </ItemGroup>
-
-
-
 
   
   <ItemGroup>

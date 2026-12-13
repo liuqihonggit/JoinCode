@@ -6,9 +6,8 @@
     <AssemblyName>JoinCode.Agents.Coordinator.Backend</AssemblyName>
     <PackageId>JoinCode.Agents.Coordinator.Backend</PackageId>
     <Description>JoinCode Agents 终端面板后端 — Tmux/iTerm2/InProcess Pane 实现</Description>
-    <NoWarn>$(NoWarn);IL2026;IL3050;NU5104</NoWarn>
-    <NoWarn>$(NoWarn.Replace(';CS1591', '').Replace('CS1591;', '').Replace('CS1591', ''))</NoWarn>
-    <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
+        <RequireXmlDocs>true</RequireXmlDocs>
+
     <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
     <JccApiVisibility>public</JccApiVisibility>
     <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->

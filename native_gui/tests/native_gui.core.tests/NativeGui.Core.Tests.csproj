@@ -9,7 +9,6 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
-    <NoWarn>$(NoWarn);NU1903;xUnit1051</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

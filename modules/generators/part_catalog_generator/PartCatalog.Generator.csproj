@@ -2,8 +2,6 @@
 
   <PropertyGroup>
     <ProjectType>generator</ProjectType>
-    <!-- RS2007：AnalyzerReleases 元数据滞后不影响功能；本仓既有生成器同样放行。 -->
-    <NoWarn>$(NoWarn);RS2007</NoWarn>
     <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
     <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>

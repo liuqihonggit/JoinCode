@@ -346,14 +346,14 @@
 1 modules/storage/scheduling_tests/scheduling/tasks/RemoteAgentTaskExecutorTests.cs
 3 modules/storage/scheduling_tests/scheduling/tasks/WorkflowTaskExecutorCheckpointTests.cs
 1 modules/storage/scheduling_tests/scheduling/tasks/WorkflowTaskExecutorTests.cs
-5 modules/storage/vault_memdir_tests/MemoryStoreTests.cs
-2 modules/storage/vault_memdir_tests/MemoryTruncatorTests.cs
-17 modules/storage/vault_memdir_tests/TeamMemorySyncServiceTests.cs
 3 modules/storage/vault_memdir_tests/pure/MemoryRelevanceScorerTests.cs
 6 modules/storage/vault_memdir_tests/pure/MemoryTruncatorPureLogicTests.cs
 4 modules/storage/vault_memdir_tests/pure/SyncFileTransferTests.cs
 1 modules/storage/vault_memdir_tests/pure/SyncStartMiddlewareTests.cs
 2 modules/storage/vault_memdir_tests/pure/TeamMemoryPathStoreTests.cs
+5 modules/storage/vault_memdir_tests/services/MemoryStoreTests.cs
+2 modules/storage/vault_memdir_tests/services/MemoryTruncatorTests.cs
+17 modules/storage/vault_memdir_tests/services/TeamMemorySyncServiceTests.cs
 1 modules/storage/vault_other_tests/llm/FileOperationTrackerTests.cs
 2 modules/storage/vault_other_tests/llm/SessionTagServiceTests.cs
 2 modules/storage/vault_other_tests/llm/ThinkingStoreTests.cs

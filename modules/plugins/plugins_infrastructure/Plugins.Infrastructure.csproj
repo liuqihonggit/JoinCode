@@ -6,7 +6,6 @@
     <AssemblyName>JoinCode.Plugins.Infrastructure</AssemblyName>
     <AllowPack>true</AllowPack>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <NoWarn>$(NoWarn);JCC1015;JCC1016;IL2026;IL2075;IL2072</NoWarn>
     <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
     <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Hands</JccAllowInternalsVisibleTo>
   </PropertyGroup>

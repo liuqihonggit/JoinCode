@@ -52,7 +52,7 @@
 | 25 | GUI 选模型后按钮应变成新模型 | 点 `claude-sonnet-4-5` 后选择器关闭，按钮仍 `deepseek-v4-pro`（`aria-label` 同），无任何反馈 | P1 一致性 | 已修：`selectModel` 成功后刷新目录 default + 广播 `modelSelection` 投影帧（见 §4） |
 | 26 | `/login` 默认供应商应跟随当前 profile | 标题栏 deepseek、`/login` 却打印 `请输入 openai API Key:`；defaultProvider 硬编码 `openai` | P2 正确性 | 已修：默认取 `WorkflowConfig.Provider.Vendor`（见 §4） |
 | 27 | `/upgrade check` 给的发布页应可达 | 失败提示给 `https://github.com/jcc/JoinCode/releases`（owner `jcc` 不存在，404），且只说「无法获取最新版本信息」不说原因 | P2 表述/正确性 | 已修：默认 owner 改 `liuqihonggit`，失败文案补「未配置更新源，且仓库无公开 Release」（见 §4） |
-| 28 | `/login` 成功后应被识别为已登录 | 隔离 appdata 写入 `auth.yml`（`openai: sk-probe-isolated-only`）并提示「openai 登录成功！」，但**同一 appdata 的新进程** `/status` 仍 `未登录 · 运行 /login`、`/login` 又要求重新输入密钥 | P1 凭据链路 | **未修**：已留证待查（见 §5 与 §6-6），当前只能用环境变量供凭据 |
+| 28 | `/login` 成功后应被识别为已登录 | 隔离 appdata 写入 `auth.yml`（`openai: sk-probe-isolated-only`）并提示「openai 登录成功！」，但**同一 appdata 的新进程** `/status` 仍 `未登录 · 运行 /login`、`/login` 又要求重新输入密钥 | P1 凭据链路 | 已修（TASK223）：根因是①`/login` 只落盘不写回运行态（同进程 banner/footer/`/status`/登录门都读启动时的 `Provider.ApiKey`）②登录供应商与当前会话供应商不一致时静默成功。新进程回读实测本来就正常（见 TASK223 §3） |
 
 ### 排除项（先当缺陷，核实后不成立）
 | 现象 | 核实结论 |
@@ -101,9 +101,9 @@
   再以 `JCC_ENDPOINT=http://127.0.0.1:1` + `JCC_ALLOW_DIRECT_FALLBACK=1` + `DEEPSEEK_API_KEY=sk-probe-local-only` 启动，
   即得"已登录 + 无网络"环境（`loggedin` 帧无 `未登录` 文案）；可安全实跑需要登录、又不打模型的命令。
 - 该环境下仍未跑：`/compact`、`/init`、`/insights deep`、`/ask`、`/goal`（都会真实调用模型）。
-- `/login` 凭据回读链路未查清（见 §3 #28）：已用全新隔离 appdata（`.xxx/ux-tui/appdata-login`）走完
-  「选供应商 → 输入密钥 → `openai 登录成功！`」，`auth.yml` 落盘为 `openai: sk-probe-isolated-only`；但同一 appdata 的新进程
-  `/status` 仍判 `未登录`、`/login` 仍要求输入密钥。`/upgrade check`（外网）已真跑。
+- `/login` 凭据回读链路已查清并修复（TASK223）：新进程回读 `auth.yml` 正常，真正的缺陷是**同进程运行态不刷新**
+  （`Provider.ApiKey` 仍是启动时的空值）与**登录供应商错位静默成功**；隔离 appdata 实测登录后 `/status` 立即 `已配置`、
+  footer 不再 `未登录`、`/model` 登录门放行，`/logout` 后立即回到 `未配置`。`/upgrade check`（外网）已真跑。
 
 ## 6. 事故与自述（必须让用户知道）
 
@@ -121,8 +121,10 @@
 5. **我误判过一次 GUI 模型目录为空**：第一次用 `.xxx/ux-gui-appdata` 探针启动时看到 `model catalog from settings: 0 groups`，
    差点当成代码缺陷；实测该 appdata 的 `settings.yml` 已被前几轮探针写坏、`providers_llm/` 未拷全。换成真实 `~/.jcc` 全量副本
    （`.xxx/ux-gui-appdata-2`）后立刻是 `供应商=6`。已补 `[DSH-MODELS]` 诊断行，后续先看这行再判缺陷。
-6. **`/login` 写盘成功但运行时仍判未登录（未解决）**：见 §3 #28。已确认不是"没写文件"（`auth.yml` 有值、时间戳对得上），
-   也未确认真伪链路归属，暂记为待查 P1；期间需要凭据时一律用环境变量。
+6. **`/login` 写盘成功但运行时仍判未登录（已解决 → TASK223）**：见 §3 #28。根因不在落盘，而在运行态：
+   `LoginCommand` 只写 `auth.yml`，`ProviderConfig.ApiKey` 仍是启动时的空值，于是 banner/footer/`/status`/登录门四处
+   与「登录成功」同屏矛盾；登录的供应商与当前会话供应商不一致时也静默成功（表现为"登录了但请求仍无凭据"）。
+   已在 `LoginCommand` 登录后写回运行态并给出供应商错位提示，`/logout` 对称清空运行态凭据。
 7. **`Composition.Tests` 有 1 项环境相关失败**：`StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing`
    （期望 `由本机 Hub 管理`，实得 `凭据已被上游拒绝：deepseek（环境变量 DEEPSEEK_API_KEY）`）。该用例读本机 Hub/凭据实时状态，
    与本批改动（只动 `LoginCommand` 默认供应商）无关；`--filter` 单跑同样失败，隔离 appdata 也失败，属本机凭据状态左右结果。

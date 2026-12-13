@@ -186,8 +186,8 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --execute                  boolean   可选   是否自动执行计划  默认=false
 
   /login — 登录到 AI 服务
-    用法: /login [provider] [--oauth]
-    --provider                 string    可选   AI 服务供应商名称
+    用法: /login [provider] [--oauth] | /login status
+    --provider                 string    可选   AI 服务供应商名称；status 查看当前凭据状态
     --oauth                    boolean   可选   使用 OAuth 登录而非 API Key  默认=false
 
   /logout — 登出 AI 服务

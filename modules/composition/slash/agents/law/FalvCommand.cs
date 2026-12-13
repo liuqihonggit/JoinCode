@@ -199,7 +199,11 @@ public sealed class FalvCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine();
         TerminalHelper.WriteLine("=== 所有数据项 ===");
-        foreach (var item in engine.GetAllItems()) {
+        var items = engine.GetAllItems().ToList();
+        if (items.Count == 0) {
+            TerminalHelper.WriteLine("  (暂无数据)");
+        }
+        foreach (var item in items) {
             var stateLabel = item.State switch {
                 DataState.Fact => $"{TerminalColors.Primary}事实{AnsiStyleEnumConstants.Reset}",
                 DataState.Verified => "已验证",

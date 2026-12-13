@@ -24,3 +24,6 @@ New Diagnostics:
 - JCC1017: AOT/JSON: 禁止手写 JSON 字符串拼接(StringBuilder/$"{}"/EscapeJsonString), 必须用 DTO+JsonContext。
 - JCC1018: 跨平台: 测试项目禁止 Windows 盘符路径字面量(如 @"D:epo")— Linux CI Path.GetFullPath 语义分叉破坏匹配, 用 Path.Combine(GetTempPath()) 构造或 pragma 豁免。
 - JCC11005: 可空性: 公开 API 返回 T? 且有 return null 建议改用 TryGet 模式, 粗筛检测(非集合/非Try开头/无out参数)。
+- JCC6801: 经典错误: for 循环变量被 lambda 捕获，回调可能全部读到终值。
+- JCC6802: 经典错误: 循环内 new Random() 会得到相同种子，随机数不随机。
+- JCC6803: 经典错误: foreach 内修改正在枚举的集合会抛 InvalidOperationException。

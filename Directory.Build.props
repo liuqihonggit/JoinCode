@@ -20,8 +20,12 @@
     <NoWarn>$(NoWarn);CS1591;VSTHRD002;VSTHRD100;VSTHRD101;VSTHRD103;VSTHRD105;VSTHRD110;VSTHRD200;CA2255</NoWarn>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>zh-CN</SatelliteResourceLanguages>
-    <!-- 分析器开关：/p:JccAnalyzers=false 禁用自定义分析器(AotSafety+CodeFixes)，加速迭代编译 -->
+    <!-- 分析器开关 L0：/p:JccAnalyzers=false 卸载自定义分析器(AotSafety+CodeFixes)，加速迭代编译 -->
     <JccAnalyzers Condition="'$(JccAnalyzers)' == ''">true</JccAnalyzers>
+    <!-- 分析器功能开关 L1（ADR 0205）：分号分隔的分析器组 Id，-Id 表示排除，未设置/* = 全部。
+         例：/p:JccAnalyzerFeatures=ClassicPitfalls 只跑经典错误组；/p:JccAnalyzerFeatures=-ClassicPitfalls 只关该组。
+         关闭的组不注册 SyntaxNodeAction，是真正的性能开关。逐规则档位见 .editorconfig 的 dotnet_diagnostic.*.severity（L2）。 -->
+    <JccAnalyzerFeatures Condition="'$(JccAnalyzerFeatures)' == ''"></JccAnalyzerFeatures>
     <!-- NET分析器开关：/p:EnableNETAnalyzers=false 禁用内置Roslyn分析器，节省~10s -->
     <EnableNETAnalyzers Condition="'$(EnableNETAnalyzers)' == ''">true</EnableNETAnalyzers>
     <AnalysisLevel Condition="'$(AnalysisLevel)' == ''">latest</AnalysisLevel>
@@ -148,6 +152,8 @@
     <CompilerVisibleProperty Include="JccNamespaceRoots" />
     <CompilerVisibleProperty Include="JccAllowInternalsVisibleTo" />
     <CompilerVisibleProperty Include="JccSlnxExcluded" />
+    <!-- ADR 0205 L1: 分析器功能开关必须登记才进入 build_property.JccAnalyzerFeatures -->
+    <CompilerVisibleProperty Include="JccAnalyzerFeatures" />
     <Using Include="System.Collections.Concurrent" />
     <Using Include="System.Diagnostics" />
     <Using Include="System.Text.Json" />
@@ -176,5 +182,10 @@
     <!-- JCC4008 存量基线: 逐文件豁免尚未清理的锁原语; 基线只减不增, B6 归档锁生态时清零 -->
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)non_deliverables_tools/lock_gate/lock-primitive-baseline.txt" Visible="false" />
   </ItemGroup>
+
+  <!-- ADR 0205 §2.5 启动诊断：开关生效值写入 binlog（Importance=low，不污染普通编译输出） -->
+  <Target Name="JccReportAnalyzerSwitches" BeforeTargets="CoreCompile" Condition="'$(JccAnalyzers)' == 'true'">
+    <Message Importance="low" Text="[JCC-ANALYZER-SWITCH] JccAnalyzers=$(JccAnalyzers); JccAnalyzerFeatures=$(JccAnalyzerFeatures)" />
+  </Target>
 
 </Project>

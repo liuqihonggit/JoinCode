@@ -23,6 +23,7 @@ public sealed class AotSafetyRules : DiagnosticAnalyzer {
             var projectContext = ProjectContext.From(
                 compilationContext.Compilation,
                 compilationContext.Options.AnalyzerConfigOptionsProvider);
+            if (!projectContext.IsFeatureEnabled(AnalyzerId)) return;
 
             foreach (var rule in Rules) {
                 rule.Register(compilationContext, projectContext);

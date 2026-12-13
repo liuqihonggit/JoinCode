@@ -5,6 +5,9 @@ namespace AotSafety.Generator;
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class UnmanagedResourceRules : DiagnosticAnalyzer {
+    /// <summary>功能组 Id（ADR 0205 L1），可由 JccAnalyzerFeatures 关闭。</summary>
+    private const string AnalyzerId = "UnmanagedResource";
+
     private static readonly DiagnosticDescriptor RuleUnmanagedFieldWithoutSafeHandle = new(
         "JCC9303",
         "非托管资源: IntPtr/UIntPtr 字段应改用 SafeHandle 模式",
@@ -26,7 +29,14 @@ public sealed class UnmanagedResourceRules : DiagnosticAnalyzer {
     public override void Initialize(AnalysisContext context) {
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-        context.RegisterCompilationStartAction(AnalyzeUnmanagedFields);
+        context.RegisterCompilationStartAction(compilationContext => {
+            var projectContext = ProjectContext.From(
+                compilationContext.Compilation,
+                compilationContext.Options.AnalyzerConfigOptionsProvider);
+            if (!projectContext.IsFeatureEnabled(AnalyzerId)) return;
+
+            AnalyzeUnmanagedFields(compilationContext);
+        });
     }
 
     /// <summary>

@@ -26,7 +26,7 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 183 / design 7 / refactor 8 / task 54 / fix 5） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 184 / design 7 / refactor 8 / task 54 / fix 5） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 14 / design 21 / task 142） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
@@ -67,7 +67,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ---
 
-## ADR 目录地图（implemented/adr，14 个主题，182 个）
+## ADR 目录地图（implemented/adr，14 个主题，184 个）
 
 > 数量以目录实测为准；新增 ADR 后请同步本表钩子。
 
@@ -79,7 +79,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
 | [`data_core_selection/`](implemented/adr/data_core_selection/) | 25 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
 | [`endpoint_update/`](implemented/adr/endpoint_update/) | 2 | 对外端点、自动更新 | 动网络地址/更新源 | 0063 统一端点 · 0064 可插拔更新源 |
-| [`engineering_ci_test/`](implemented/adr/engineering_ci_test/) | 20 | 测试、验收、CI 拓扑、分析器 | 写测试/动 CI/排红 | 0080 真机验收 · 0134 分层 CI · 0185 纵深防御验收 · 0186 启动预算 · 0187~0191 CI 拓扑 · 0194 只守关键点 |
+| [`engineering_ci_test/`](implemented/adr/engineering_ci_test/) | 21 | 测试、验收、CI 拓扑、分析器 | 写测试/动 CI/排红/动分析器开关 | 0080 真机验收 · 0134 分层 CI · 0185 纵深防御验收 · 0186 启动预算 · 0187~0191 CI 拓扑 · 0194 只守关键点 · 0205 分析器开关与严格度棘轮 |
 | [`file_io_span/`](implemented/adr/file_io_span/) | 2 | 文件 IO、mmap/Span | 动文件读写底层 | 0071 EditFileAsync · 0072 mmap+PLINQ |
 | [`interaction/`](implemented/adr/interaction/) | 10 | Git/PR 流程、gh 工具、AI 交互纪律、权限确认 | 动 GitHub/合并/push/工具链 | 0003 rebase · 0026 PR 两段式 · 0073 gh REST · 0078 合并同义词 · 0142 权限确认异步 · 0195 工具回退链 |
 | [`persistence_actor/`](implemented/adr/persistence_actor/) | 10 | Actor 邮箱、持久化管道、文件监控、CI 日志下钻 | 动持久化/消息/监控 | 0025 邮箱基类 · 0068 持久化管道 · 0074 监督树 · 0101 文件监控 · 0118 同步 Handle |
@@ -178,6 +178,7 @@ modules/<domain>/docs/
 | 日期 | 变更 |
 |------|------|
 | 2026-12-13 | 新增 TASK225：真实用户走查第二十一批（斜杠命令体验补全）——无真实凭据用 OpenAI MockServer 造流式/补全响应，跑通 `/model` 动态补全、`/compact`、`/init`、`/insights deep`、`/ask`、`/goal status`、`/upgrade check` 与真实 `bash` 权限对话框（允许/拒绝两条路径）；修 4 处 P1/P2（模型清单窗口写 0 致每回合 CFG001、`/init` 在隔离 appdata 下写进用户目录、`/insights` 丢模型正文、`/goal status` 误启动新目标）；GUI 宿主交互标为未验证。 |
+| 2026-12-13 | 新增 ADR 0205 + TASK223：分析器三级开关（JccAnalyzers 总开关 / JccAnalyzerFeatures 功能组 / .editorconfig 逐规则档位），关闭即不注册节点动作；新增 ClassicPitfalls 组与 JCC6801/6802/6803 三条经典 C# 错误规则（suggestion 观察档）。真机验证 L0 零诊断、L1 排除/白名单分叉、L2 升档红→回退绿；312/312 分析器测试通过；记录 CompilerVisibleProperty 漏登记导致开关静默失效的踩坑。 |
 | 2026-12-13 | 新增 TASK221：真实用户走查第十七批（权限对话框路径重复）——追踪到 `PathPermissionChecker` 真实 ask 句式自带路径，而渲染层又从 description 抽路径单列一行；run56 反例 → run57 五帧正例，省略重复路径行并保留 patch 摘要；显式编译测试工程后 TUI 全量 3462 绿（附「主 slnx 不含 UI 测试工程，假绿」避坑）。 |
 | 2026-12-13 | 新增 TASK220：真实用户走查第十六批（权限确认对话框真机链路）——用默认关闭的 `JCC_TUI_PERMISSION_PROBE` 走真实桥/渲染/按键（不调 LLM），真机复现并修复「回合外权限请求被主循环静默 Deny、对话框一帧不出」的 P0；run54 反例→run55 五帧正例，`PermissionDialogTests` 24 绿。 |
 | 2026-12-13 | 新增 TASK219：真实用户走查第十五批（首屏登录态一致性）——修复 banner 恒显「API 按量计费」与 footer「未登录」同屏矛盾（P2，改用 BannerItem.LoggedIn 中性显示「未登录」）；核验合并 #998~#1005 后凭据链路无回归；附四列验收表与排除项（权限对话框/GUI/`/model` 登录门未改）。 |

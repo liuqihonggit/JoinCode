@@ -52,12 +52,23 @@ public sealed class ProjectContext {
     public string AllowInternalsVisibleTo { get; set; } = "";
     /// <summary>允许排除出 module.slnx 的项目（build_property.JccSlnxExcluded，分号分隔）。</summary>
     public string SlnxExcluded { get; set; } = "";
+    /// <summary>
+    /// 分析器功能开关（build_property.JccAnalyzerFeatures，ADR 0205 L1）。
+    /// 未设置 / 空 / * = 全部启用（fail-open）；分号分隔正向白名单；-Id 表示排除。
+    /// 关闭的组不注册任何 SyntaxNodeAction，是真正的性能开关。
+    /// </summary>
+    public AnalyzerFeatureSwitch Features { get; private set; } = AnalyzerFeatureSwitch.AllEnabled;
     public bool IsLibrary => ProjectType == ProjectType.Library;
     public bool IsTest => ProjectType == ProjectType.Test;
     public bool IsUi => ProjectType == ProjectType.Ui;
     public bool IsApp => ProjectType == ProjectType.App;
     public bool IsGenerator => ProjectType == ProjectType.Generator;
     public bool IsTool => ProjectType == ProjectType.Tool;
+
+    /// <summary>判定指定分析器组是否启用（ADR 0205 L1 功能闸）。</summary>
+    /// <param name="analyzerId">分析器组 Id。</param>
+    /// <returns>启用返回 <see langword="true"/>；未知组按开关语义处理。</returns>
+    public bool IsFeatureEnabled(string analyzerId) => Features.IsEnabled(analyzerId);
 
     public static ProjectContext From(Compilation compilation, AnalyzerConfigOptionsProvider optionsProvider) {
         var raw = "";
@@ -69,6 +80,7 @@ public sealed class ProjectContext {
         var namespaceRoots = "";
         var allowInternalsVisibleTo = "";
         var slnxExcluded = "";
+        var analyzerFeatures = "";
 
         foreach (var tree in compilation.SyntaxTrees) {
             var options = optionsProvider.GetOptions(tree);
@@ -80,6 +92,7 @@ public sealed class ProjectContext {
             Capture(options, "build_property.JccNamespaceRoots", ref namespaceRoots);
             Capture(options, "build_property.JccAllowInternalsVisibleTo", ref allowInternalsVisibleTo);
             Capture(options, "build_property.JccSlnxExcluded", ref slnxExcluded);
+            Capture(options, "build_property.JccAnalyzerFeatures", ref analyzerFeatures);
             if (!allowModuleInitializer
                 && options.TryGetValue("build_property.JccAllowModuleInitializer", out var allow)
                 && bool.TryParse(allow, out var parsed)) {
@@ -87,7 +100,7 @@ public sealed class ProjectContext {
             }
         }
 
-        return new ProjectContext {
+        var context = new ProjectContext {
             ProjectType = ParseProjectType(raw),
             AllowModuleInitializer = allowModuleInitializer,
             ProjectDirectory = projectDirectory,
@@ -98,6 +111,8 @@ public sealed class ProjectContext {
             AllowInternalsVisibleTo = allowInternalsVisibleTo,
             SlnxExcluded = slnxExcluded,
         };
+        context.Features = AnalyzerFeatureSwitch.Parse(analyzerFeatures);
+        return context;
     }
 
     private static void Capture(AnalyzerConfigOptions options, string key, ref string target) {

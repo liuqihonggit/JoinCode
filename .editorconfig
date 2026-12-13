@@ -256,3 +256,8 @@ dotnet_diagnostic.JCC12013.severity = suggestion
 
 #### 公开 API 禁元组：存量已清零（2026-11-22），升 warning 防新增，P5 统一升 error ####
 dotnet_diagnostic.JCC10011.severity = warning
+
+#### 经典 C# 错误（ADR 0205 L2）：观察档上架，存量清零后逐条升 warning/error ####
+dotnet_diagnostic.JCC6801.severity = suggestion
+dotnet_diagnostic.JCC6802.severity = suggestion
+dotnet_diagnostic.JCC6803.severity = suggestion

@@ -152,6 +152,42 @@ public sealed class SessionControllerTests {
         Assert.Equal("API error", result.ErrorMessage);
     }
 
+    [Fact]
+    public async Task StreamResponseAsync_HttpRequestException_DoesNotRecordCrashSnapshot() {
+        var chatService = CreateMockChatService(
+            _ => throw new HttpRequestException("HTTP 400: 凭据已被上游拒绝"));
+        var crashStore = new Mock<ICrashSnapshotStore>();
+        var services = new ServiceCollection();
+        services.AddSingleton(crashStore.Object);
+        await using var sp = services.BuildServiceProvider();
+        var controller = new SessionController(
+            chatService, new RecordingEventConsumer(), new TurnDiffService(), "test-session", serviceProvider: sp);
+
+        var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
+
+        Assert.False(result.Succeeded);
+        crashStore.Verify(s => s.Add(It.IsAny<CrashSnapshot>()), Times.Never,
+            "上游凭据拒绝是预期失败，不应污染崩溃快照");
+    }
+
+    [Fact]
+    public async Task StreamResponseAsync_UnknownException_StillRecordsCrashSnapshot() {
+        var chatService = CreateMockChatService(
+            _ => throw new InvalidOperationException("middleware bug"));
+        var crashStore = new Mock<ICrashSnapshotStore>();
+        var services = new ServiceCollection();
+        services.AddSingleton(crashStore.Object);
+        await using var sp = services.BuildServiceProvider();
+        var controller = new SessionController(
+            chatService, new RecordingEventConsumer(), new TurnDiffService(), "test-session", serviceProvider: sp);
+
+        var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
+
+        Assert.False(result.Succeeded);
+        crashStore.Verify(s => s.Add(It.IsAny<CrashSnapshot>()), Times.Once,
+            "未知程序缺陷仍须保留崩溃快照");
+    }
+
     /// <summary>AggregateException（流式+非流式降级均失败）应解包内部异常消息，
     /// 不显示 "Both streaming and non-streaming fallback failed" 原始英文包装消息。</summary>
     [Fact]

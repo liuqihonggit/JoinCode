@@ -51,6 +51,19 @@ public sealed class PrivacySettingsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ShowWithExtraArgs_ShowsUsageWithoutReadingConfig() {
+        var (cmd, context, config) = Arrange("show extra");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /privacy-settings show");
+        output.Should().NotContain("未知设置: show extra");
+        config.Verify(c => c.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "参数不合法时不应读取隐私配置");
+    }
+
+    [Fact]
     public async Task Execute_TelemetryOn_PersistsAndConfirms() {
         var (cmd, context, config) = Arrange("telemetry on");
 

@@ -7,8 +7,8 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：API Key登录+OAuth登录+登录后刷新(成本重置+速率限制重置)
 /// 架构差异：TS 有 trustedDevice/growthbook/policyLimits 等 Anthropic 专有刷新，C# 为多 Provider 架构
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Login, Description = "登录到 AI 服务", Usage = "/login [provider] [--oauth]", Category = ChatCommandCategory.Auth)]
-[ChatCommandArg("provider", Type = "string", Description = "AI 服务供应商名称")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Login, Description = "登录到 AI 服务", Usage = "/login [provider] [--oauth] | /login status", Category = ChatCommandCategory.Auth, ArgumentHint = "[provider|status] [--oauth]")]
+[ChatCommandArg("provider", Type = "string", Description = "AI 服务供应商名称；status 查看当前凭据状态")]
 [ChatCommandArg("oauth", Type = "boolean", Description = "使用 OAuth 登录而非 API Key", Default = "false")]
 public sealed class LoginCommand : ChatCommandBase {
     private static readonly string AuthPath = AppDataConstants.Paths.AuthFilePath;
@@ -21,6 +21,29 @@ public sealed class LoginCommand : ChatCommandBase {
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && args[0].Equals("status", StringComparison.OrdinalIgnoreCase)) {
+            if (args.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}{AnsiStyleEnumConstants.Reset}");
+                TerminalHelper.WriteLine("用法: /login status");
+                return ChatCommandResult.Continue();
+            }
+
+            var providerConfig = context.GetCommandServices().WorkflowConfig?.Provider;
+            if (providerConfig is null || string.IsNullOrWhiteSpace(providerConfig.Vendor)) {
+                TerminalHelper.WriteLine("当前没有已加载的供应商配置；使用 /login <provider> 登录");
+                return ChatCommandResult.Continue();
+            }
+
+            var credential = CredentialStatus.Resolve(providerConfig, providerConfig.Definition);
+            TerminalHelper.WriteLine("登录状态:");
+            TerminalHelper.WriteLine($"  供应商: {providerConfig.Vendor}");
+            TerminalHelper.WriteLine($"  凭据: {credential.Display}");
+            if (!string.IsNullOrWhiteSpace(providerConfig.ModelId)) {
+                TerminalHelper.WriteLine($"  模型: {providerConfig.ModelId}");
+            }
+            return ChatCommandResult.Continue();
+        }
+
         var providerName = args.Length > 0
             ? args[0].ToLowerInvariant()
             : PickProviderName(context);

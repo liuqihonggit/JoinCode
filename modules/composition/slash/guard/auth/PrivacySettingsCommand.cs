@@ -28,6 +28,9 @@ public sealed class PrivacySettingsCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  遥测:     {(telemetry == "on" ? "已启用" : "未启用")}");
             TerminalHelper.WriteLine($"  分析:     {(analytics == "on" ? "已启用" : "未启用")}");
             TerminalHelper.WriteLine($"  崩溃报告: {(crashReports == "on" ? "已启用" : "未启用")}");
+        } else if (args.StartsWith("show ", StringComparison.Ordinal)) {
+            // show 是只读子命令，不能把 "show extra" 当成某个未知设置名
+            TerminalHelper.WriteLine("用法: /privacy-settings show");
         } else if (ChatCommandBase.TryTakeSubCommand(args, "telemetry", out var telemetryValue)) {
             // 边界匹配：旧 StartsWith 让 /privacy-settings telemetryon 命中 telemetry + on，拼错也把遥测打开
             await SetPrivacySettingAsync(configService, "privacy.telemetry", "遥测", "telemetry", telemetryValue, context.CancellationToken).ConfigureAwait(false);

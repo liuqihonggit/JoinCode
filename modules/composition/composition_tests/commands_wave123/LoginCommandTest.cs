@@ -84,6 +84,42 @@ public sealed class LoginCommandTest {
         readPasswordCalled.Should().BeFalse("未知 provider 不应进入密钥输入环节");
     }
 
+    [Fact]
+    public async Task Execute_Status_ShowsCurrentProviderAndCredentialState() {
+        var services = CommandTestHarness.CreateServices(
+            workflowConfig: new WorkflowConfig {
+                Provider = new ProviderConfig { Vendor = "deepseek", ApiKey = "sk-test", ModelId = "deepseek-chat" },
+            });
+        var readPasswordCalled = false;
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "status",
+            readPassword: _ => { readPasswordCalled = true; return "sk-key"; });
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("登录状态:");
+        output.Should().Contain("供应商: deepseek");
+        output.Should().Contain("凭据: 已配置");
+        output.Should().Contain("模型: deepseek-chat");
+        output.Should().NotContain("sk-test", "状态查询不能回显 API Key");
+        readPasswordCalled.Should().BeFalse("/login status 是只读查询，不能进入密钥输入");
+    }
+
+    [Fact]
+    public async Task Execute_StatusWithExtraArgs_ShowsUsageWithoutReadingCredential() {
+        var services = CommandTestHarness.CreateServices();
+        var context = CommandTestHarness.CreateContext(services, arguments: "status extra");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /login status");
+        output.Should().NotContain("不支持的提供商: status");
+    }
+
     /// <summary>
     /// Hub 形态（ADR 0155 默认安装即 Hub 客户端）下 /login 必须照常写 auth.yml ——
     /// Hub 每次请求按名读同一份凭据，此前空注册表让默认安装根本无法录入密钥（TASK185 真机复现）。

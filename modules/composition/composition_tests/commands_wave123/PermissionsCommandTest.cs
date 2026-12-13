@@ -72,6 +72,19 @@ public sealed class PermissionsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ListWithExtraArgs_RejectsWithoutReadingRules() {
+        var manager = new Mock<IAgentPermissionManager>();
+        var (cmd, context, _) = Arrange("list extra", manager: manager);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /permissions list");
+        manager.Verify(m => m.ListRulesAsync(It.IsAny<CancellationToken>()), Times.Never,
+            "带多余参数的 list 不应读取规则");
+    }
+
+    [Fact]
     public async Task Execute_List_WithoutManager_ShowsWarningWithoutThrow() {
         var (cmd, context, _) = Arrange("list", manager: null);
 
@@ -217,6 +230,22 @@ public sealed class PermissionsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ClearWithExtraArgs_RejectsBeforeConfirmation() {
+        var manager = new Mock<IAgentPermissionManager>();
+        var confirmed = false;
+        var (cmd, context, _) = Arrange(
+            "clear extra", manager: manager, confirm: _ => { confirmed = true; return true; });
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /permissions clear");
+        confirmed.Should().BeFalse("参数不合法时不应进入清空确认");
+        manager.Verify(m => m.ClearRulesAsync(It.IsAny<CancellationToken>()), Times.Never,
+            "参数不合法时不应清空规则");
+    }
+
+    [Fact]
     public async Task Execute_Clear_WithConfirmCallbackTrue_ClearsRules() {
         var manager = new Mock<IAgentPermissionManager>();
         manager.Setup(m => m.ClearRulesAsync(It.IsAny<CancellationToken>()))
@@ -258,6 +287,31 @@ public sealed class PermissionsCommandTest {
         result.ShouldContinue.Should().BeTrue();
         var cwd = fs.GetCurrentDirectory();
         output.Should().Contain(cwd, "工作区列表应显示当前工作目录");
+    }
+
+    [Fact]
+    public async Task Execute_WorkspaceListWithExtraArgs_RejectsWithoutRendering() {
+        var workspace = new Mock<IWorkspaceService>();
+        var (cmd, context, _) = Arrange("workspace list extra", workspace: workspace);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /permissions workspace list");
+        output.Should().NotContain("受信任目录", "参数不合法时不应渲染工作区视图");
+    }
+
+    [Fact]
+    public async Task Execute_WorkspaceClearWithExtraArgs_RejectsBeforeClearing() {
+        var workspace = new Mock<IWorkspaceService>();
+        workspace.Setup(w => w.GetAdditionalDirectories()).Returns([Path.GetTempPath()]);
+        var (cmd, context, _) = Arrange("workspace clear extra", workspace: workspace);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /permissions workspace clear");
+        workspace.Verify(w => w.Clear(), Times.Never, "参数不合法时不应清空工作区");
     }
 
     [Fact]
@@ -448,6 +502,31 @@ public sealed class PermissionsCommandTest {
         var (denyCmd, denyContext, _) = Arrange("pending deny ticket-1", pendingResolver: resolver);
         await CommandTestHarness.CaptureOutputAsync(() => denyCmd.ExecuteAsync(denyContext));
         resolver.Verify(r => r.Resolve("ticket-1", PendingConfirmationDecision.Deny), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_PendingListWithExtraArgs_RejectsWithoutListing() {
+        var resolver = new Mock<IPendingConfirmationResolver>();
+        var (cmd, context, _) = Arrange("pending list extra", pendingResolver: resolver);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /permissions pending list");
+        resolver.Verify(r => r.ListPending(), Times.Never, "参数不合法时不应读取待确认列表");
+    }
+
+    [Fact]
+    public async Task Execute_PendingApproveAllWithExtraArgs_RejectsWithoutResolving() {
+        var resolver = new Mock<IPendingConfirmationResolver>();
+        var (cmd, context, _) = Arrange("pending approve-all extra", pendingResolver: resolver);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("/permissions pending");
+        resolver.Verify(r => r.ResolveAll(It.IsAny<PendingConfirmationDecision>()), Times.Never,
+            "参数不合法时不应批量结算");
     }
 
     [Fact]

@@ -90,6 +90,31 @@ public sealed class AgentsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ListWithExtraArgs_RejectsWithoutListing() {
+        var (cmd, provider, context) = Arrange(arguments: "list extra");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /agents list");
+        provider.Verify(p => p.GetAgentDefinitionsAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "带多余参数的列表不应读取代理定义");
+    }
+
+    [Fact]
+    public async Task Execute_InfoWithExtraArgs_RejectsWithoutResolving() {
+        var (cmd, provider, context) = Arrange(arguments: "info code extra");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /agents info <name>");
+        provider.Verify(p => p.GetAgentDefinitionAsync(
+            It.IsAny<AgentRole>(), It.IsAny<ExecutorVariant?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never, "参数不合法时不应查询代理定义");
+    }
+
+    [Fact]
     public async Task Execute_InfoWithAgent_RendersDetailFields() {
         var agent = CreateAgent(ExecutorVariant.Code, "执行编码任务",
             description: "代码执行专家", modelName: "test-model", tools: ["read_file", "write_file"]);

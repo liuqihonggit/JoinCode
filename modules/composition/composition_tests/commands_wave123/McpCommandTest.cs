@@ -72,6 +72,19 @@ public sealed class McpCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ReconnectWithExtraArgs_RejectedWithoutRegistryAccess() {
+        var registry = CreateRegistry();
+        var (cmd, _, context) = Arrange(arguments: "reconnect foo extra", registry: registry);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /mcp reconnect <server-name>");
+        registry.Verify(r => r.GetRemoteClientAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "参数错误时不应触达 MCP 客户端");
+    }
+
+    [Fact]
     public async Task Execute_ListWithServers_RendersTransportDetails() {
         var servers = new Dictionary<string, McpServerScopedEntry> {
             ["srv-stdio"] = new("user", new McpServerConfigEntry {

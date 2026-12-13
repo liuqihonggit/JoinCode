@@ -63,6 +63,25 @@ def rel(path: str) -> str:
     return os.path.relpath(path, ROOT).replace("\\", "/")
 
 
+def build_path_index() -> set[str]:
+    """全仓路径的小写索引（文件与目录都在内）。
+
+    登记表里的路径强制全小写 —— MSBuild 属性函数不支持 OrdinalIgnoreCase，
+    大小写不敏感是靠 Directory.Build.targets 里统一 ToLowerInvariant() 实现的。
+    于是存在性检查必须按「忽略大小写」做：Windows/macOS 默认不区分大小写，
+    直接 os.path.exists(小写路径) 会通过；CI 的 Linux 区分大小写，同一份登记表
+    会全部被判成僵尸条目（2026-12-13 实际发生，16 条全红）。
+    """
+    index: set[str] = set()
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for name in dirnames:
+            index.add(rel(os.path.join(dirpath, name)).lower())
+        for name in filenames:
+            index.add(rel(os.path.join(dirpath, name)).lower())
+    return index
+
+
 def iter_files():
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
@@ -114,6 +133,7 @@ def check_table() -> list[str]:
         return []
 
     seen_prefixes: dict[str, int] = {}
+    path_index = build_path_index()
     for match in blocks:
         prefix, codes_raw = match.group(1), match.group(2)
         line_no = text[: match.start()].count("\n") + 1
@@ -122,10 +142,13 @@ def check_table() -> list[str]:
         if prefix != prefix.lower():
             errors.append(f"{TABLE}:{line_no} 路径必须全小写 → {prefix}")
 
-        # 3) 防僵尸：路径必须存在（前缀可以对应目录或文件）
-        target = os.path.join(ROOT, prefix.replace("/", os.sep))
-        if not os.path.exists(target):
-            errors.append(f"{TABLE}:{line_no} 僵尸条目，路径不存在 → {prefix}")
+        # 3) 防僵尸：路径必须存在（前缀可以对应目录或文件）。
+        # 按小写索引比对，理由见 build_path_index 的注释。
+        if prefix.lower() not in path_index:
+            errors.append(
+                f"{TABLE}:{line_no} 僵尸条目，路径不存在 → {prefix}\n"
+                f"    → 工程被删/改名后这一条就不再守护任何东西"
+            )
 
         # 5) 重复前缀
         if prefix in seen_prefixes:

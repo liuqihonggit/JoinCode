@@ -43,6 +43,23 @@ def rel(path: str) -> str:
     return os.path.relpath(path, ROOT).replace("\\", "/")
 
 
+def build_path_index() -> set[str]:
+    """全仓路径的小写索引（文件与目录）。
+
+    .slnx 里的 Path 与实际磁盘大小写不一定逐字相同，而 Windows 上 os.path.exists
+    不区分大小写、Linux 上区分 —— 直接比原始字符串会在 CI 上误报幽灵条目。
+    集合比统一走小写，与 Verify-NoWarnCentralized 的处理保持一致。
+    """
+    index: set[str] = set()
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for name in dirnames:
+            index.add(rel(os.path.join(dirpath, name)).lower())
+        for name in filenames:
+            index.add(rel(os.path.join(dirpath, name)).lower())
+    return index
+
+
 def walk_files(suffix: str):
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
@@ -51,8 +68,8 @@ def walk_files(suffix: str):
                 yield os.path.join(dirpath, name)
 
 
-def load_solutions() -> tuple[dict[str, set[str]], list[str]]:
-    """返回 (每个 slnx 的项目集合, 幽灵条目错误)。"""
+def load_solutions(path_index: set[str]) -> tuple[dict[str, set[str]], list[str]]:
+    """返回 (每个 slnx 的项目集合, 幽灵条目错误)。集合内的路径一律小写。"""
     per_slnx: dict[str, set[str]] = {}
     ghosts: list[str] = []
     for path in sorted(walk_files(".slnx")):
@@ -61,9 +78,9 @@ def load_solutions() -> tuple[dict[str, set[str]], list[str]]:
         projects = set()
         for match in PROJECT_RE.finditer(text):
             full = os.path.normpath(os.path.join(base, match.group(1).replace("\\", "/")))
-            relpath = rel(full)
+            relpath = rel(full).lower()
             projects.add(relpath)
-            if not os.path.exists(full):
+            if relpath not in path_index:
                 line = text[: match.start()].count("\n") + 1
                 ghosts.append(f"{rel(path)}:{line} 引用的工程不存在 → {match.group(1)}")
         per_slnx[rel(path)] = projects
@@ -73,19 +90,21 @@ def load_solutions() -> tuple[dict[str, set[str]], list[str]]:
 def main() -> int:
     errors: list[str] = []
 
-    per_slnx, ghosts = load_solutions()
+    path_index = build_path_index()
+    per_slnx, ghosts = load_solutions(path_index)
     errors.extend(ghosts)
 
     covered: set[str] = set()
     for projects in per_slnx.values():
         covered |= projects
 
-    actual = {rel(p) for p in walk_files(".csproj")}
+    actual = {rel(p).lower() for p in walk_files(".csproj")}
+    # 白名单按小写比对（键保留原始大小写，方便报错时指回真实路径）
+    allowed = {key.lower(): (key, reason) for key, reason in NO_BUILD_COVERAGE.items()}
 
     # 1) 未覆盖的工程必须显式登记
-    uncovered = sorted(actual - covered)
-    for path in uncovered:
-        if path in NO_BUILD_COVERAGE:
+    for path in sorted(actual - covered):
+        if path in allowed:
             continue
         errors.append(
             f"{path} 不在任何 .slnx 中，也不在 NO_BUILD_COVERAGE 白名单里\n"
@@ -94,13 +113,13 @@ def main() -> int:
         )
 
     # 2) 白名单：理由 + 存在性 + 不冗余
-    for path, reason in NO_BUILD_COVERAGE.items():
+    for key, (path, reason) in allowed.items():
         if not reason.strip():
             errors.append(f"NO_BUILD_COVERAGE 的 {path} 缺少理由注释")
-        if not os.path.exists(os.path.join(ROOT, path)):
+        if key not in path_index:
             errors.append(f"NO_BUILD_COVERAGE 的 {path} 是僵尸条目 —— 工程已不存在，删掉这一行")
-        if path in covered:
-            owners = [name for name, projects in per_slnx.items() if path in projects]
+        if key in covered:
+            owners = [name for name, projects in per_slnx.items() if key in projects]
             errors.append(
                 f"NO_BUILD_COVERAGE 的 {path} 同时属于 {'、'.join(owners)} —— 冗余声明，删掉白名单这一行"
             )

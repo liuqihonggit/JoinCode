@@ -14,7 +14,8 @@ public sealed class PeersCommandTest {
 
     private static (PeersCommand Command, Mock<IPeerDiscoveryService> PeerService, ChatCommandContext Context) Arrange(
         PeerInfo[]? peers = null,
-        bool withService = true) {
+        bool withService = true,
+        string arguments = "") {
         var peerService = new Mock<IPeerDiscoveryService>();
         peerService.Setup(p => p.GetConnectedPeers()).Returns(peers ?? []);
 
@@ -22,8 +23,20 @@ public sealed class PeersCommandTest {
             configureDi: di => {
                 if (withService) di.AddSingleton(peerService.Object);
             });
-        var context = CommandTestHarness.CreateContext(services);
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments);
         return (new PeersCommand(), peerService, context);
+    }
+
+    [Fact]
+    public async Task Execute_WithExtraArguments_RejectsWithoutQueryingPeers() {
+        var (cmd, peerService, context) = Arrange(arguments: "extra");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: extra");
+        output.Should().NotContain("对等节点列表");
+        peerService.Verify(p => p.GetConnectedPeers(), Times.Never, "参数错误时不应查询节点");
     }
 
     [Fact]

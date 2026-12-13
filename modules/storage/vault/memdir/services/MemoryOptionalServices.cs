@@ -11,7 +11,9 @@ public sealed record MemoryOptionalServices(
     IMemoryTruncator? MemoryTruncator = null,
     IMemoryRelevanceSelector? RelevanceSelector = null,
     IMemoryAgeCalculator? AgeCalculator = null,
-    ITelemetryService? TelemetryService = null) {
+    ITelemetryService? TelemetryService = null,
+    IMemoryPaths? MemoryPaths = null,
+    IFileOperationService? FileOperationService = null) {
     /// <summary>
     /// 从 DI 容器解析所有可选服务 — 保持向后兼容
     /// </summary>
@@ -23,5 +25,7 @@ public sealed record MemoryOptionalServices(
         MemoryTruncator: sp.GetService<IMemoryTruncator>(),
         RelevanceSelector: sp.GetService<IMemoryRelevanceSelector>(),
         AgeCalculator: sp.GetService<IMemoryAgeCalculator>(),
-        TelemetryService: sp.GetService<ITelemetryService>());
+        TelemetryService: sp.GetService<ITelemetryService>(),
+        MemoryPaths: sp.GetService<IMemoryPaths>(),
+        FileOperationService: sp.GetService<IFileOperationService>());
 }

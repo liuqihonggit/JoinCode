@@ -407,6 +407,26 @@ public class MemoryStoreTests : IDisposable {
     }
 
     [Fact]
+    public async Task Constructor_DirectoryStoragePath_LoadsSnapshotInsideDirectory() {
+        // Arrange — MemdirOptions.StoragePath 是 memdir 根目录，不是快照文件名
+        var mock = new Mock<IFileOperationService>();
+        string? readPath = null;
+        mock.Setup(s => s.ReadFileAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .Callback<string, int?, int?, CancellationToken>((path, _, _, _) => readPath = path)
+            .ReturnsAsync(FileReadResult.FailureResult("/test/memdir/memories.json", "not found"));
+        await using var store = new MemoryStore(
+            Options.Create(new MemdirOptions { StoragePath = "/test/memdir" }),
+            mock.Object,
+            NullLogger<MemoryStore>.Instance);
+
+        // Act
+        await store.InitializeAsync();
+
+        // Assert
+        readPath.Should().Be(Path.Combine("/test/memdir", "memories.json"));
+    }
+
+    [Fact]
     public void SearchByTags_ReturnsLazyEnumerable() {
         // Arrange - 添加记忆
         _store.AddMemory("延迟求值测试", tags: new List<string> { "lazy" });

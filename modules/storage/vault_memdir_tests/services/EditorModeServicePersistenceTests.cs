@@ -9,6 +9,56 @@ namespace Core.Tests.Memdir;
 /// </summary>
 public sealed class EditorModeServicePersistenceTests {
     [Fact]
+    public async Task Initialize_ReadsRegisteredEditorModeKey_WrittenByVimCommand() {
+        // 回归：旧实现读 "editor.mode"（未注册键），而 /vim 写 "editorMode"，重启后 Vim 模式静默回退
+        var configMock = new Mock<IConfigurationService>();
+        configMock.Setup(c => c.GetAsync(ConfigKeys.EditorMode, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("vim");
+
+        await using var service = new EditorModeService(configMock.Object);
+
+        (await service.GetCurrentModeAsync()).Should().Be(EditorMode.Vim);
+        configMock.Verify(c => c.GetAsync(ConfigKeys.EditorMode, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SetMode_PersistsRegisteredEditorModeKey() {
+        var configMock = new Mock<IConfigurationService>();
+        configMock.Setup(c => c.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string?)null);
+        var persisted = new TaskCompletionSource<(string Key, string Value)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        configMock.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string key, string value, CancellationToken _) => {
+                persisted.TrySetResult((key, value));
+                return Task.FromResult(true);
+            });
+
+        await using var service = new EditorModeService(configMock.Object);
+        service.SetMode(EditorMode.Normal);
+
+        var write = await persisted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        write.Key.Should().Be(ConfigKeys.EditorMode);
+        write.Value.Should().Be("default", "注册表/启动读取认识的 Normal 规范值是 default，不是枚举名 normal");
+    }
+
+    [Fact]
+    public async Task SetMode_Vim_PersistsVimValue() {
+        var configMock = new Mock<IConfigurationService>();
+        configMock.Setup(c => c.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
+        var persisted = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        configMock.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, string value, CancellationToken _) => {
+                persisted.TrySetResult(value);
+                return Task.FromResult(true);
+            });
+
+        await using var service = new EditorModeService(configMock.Object);
+        service.SetMode(EditorMode.Vim);
+
+        (await persisted.Task.WaitAsync(TimeSpan.FromSeconds(5))).Should().Be("vim");
+    }
+
+    [Fact]
     public async Task Dispose_CancelsPendingPersistence() {
         // Arrange: 使用慢速 mock 让 PersistAsync 挂起
         var configMock = new Mock<IConfigurationService>();

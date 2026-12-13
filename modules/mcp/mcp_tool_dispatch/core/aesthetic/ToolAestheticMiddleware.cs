@@ -59,7 +59,10 @@ public sealed partial class ToolAestheticMiddleware : ServiceEntity, IToolExecut
                 _logger.LogInformation("情绪反馈: {Emotion} - {Message}",
                     feedback.Emotion, feedback.Message);
             } catch (Exception ex) {
-                _logger.LogWarning(ex, "美学分析器 {AnalyzerType} 异常，跳过", analyzer.GetType().Name);
+                // 分析器是「锦上添花」，失败不能让用户在屏幕上看到异常堆栈（真机：/init 写入后
+                // 出现 RegexMatchTimeoutException 整段栈帧）；栈保留在 Debug 级，Warning 只给结论。
+                _logger.LogDebug(ex, "美学分析器 {AnalyzerType} 异常", analyzer.GetType().Name);
+                _logger.LogWarning("美学分析器 {AnalyzerType} 异常，跳过: {Error}", analyzer.GetType().Name, ex.Message);
             }
         }
 

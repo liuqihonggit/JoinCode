@@ -15,7 +15,6 @@ public sealed class WebFetchMiddlewareTests {
     /// <summary>
     /// 调用 private static ResolveEncoding(string?) 方法。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "反射 Invoke 返回 object? 需强制转换,边界可空抑制")]
     private static Encoding InvokeResolveEncoding(string? charset) {
         var result = _resolveEncodingMethod.Invoke(null, [charset]);
         return (Encoding)result!;

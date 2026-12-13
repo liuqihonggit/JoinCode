@@ -201,7 +201,6 @@ public sealed partial class AuditEngine {
     /// <summary>
     /// 并行处理项目列表：编译 + 分析
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private async Task<List<ProjectAuditResult>> ProcessProjectsParallelAsync(
         IReadOnlyList<Project> projects, CancellationToken ct) {
         var results = new ProjectAuditResult[projects.Count];
@@ -241,7 +240,7 @@ public sealed partial class AuditEngine {
                 }
             },
             ct).ConfigureAwait(false);
-        return results.Where(r => r is not null).ToList()!;
+        return results.Where(r => r is not null).ToList();
     }
 
     /// <summary>

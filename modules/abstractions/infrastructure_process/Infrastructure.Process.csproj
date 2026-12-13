@@ -4,12 +4,12 @@
         <ProjectType>library</ProjectType>
   <AllowPack>true</AllowPack>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 对外暴露契约/实现（被跨域引用），JCC12006 事实声明 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <PropertyGroup>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <DocumentationFile>$(OutputPath)$(AssemblyName).xml</DocumentationFile>
-    <NoWarn>$(NoWarn.Replace('CS1591;', '').Replace(';CS1591', '').Replace('CS1591', ''))</NoWarn>
+    <RequireXmlDocs>true</RequireXmlDocs>
   </PropertyGroup>
 
   <ItemGroup>

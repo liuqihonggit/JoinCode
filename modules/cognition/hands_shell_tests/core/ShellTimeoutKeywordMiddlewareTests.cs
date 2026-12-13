@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 ﻿namespace Hands.Tests.Shell;
 
 /// <summary>
@@ -42,7 +41,6 @@ public class ShellTimeoutKeywordMiddlewareTests {
         context.Result.Should().BeNull();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Keyword_UserTimeoutInsufficient_ReturnsErrorToAi() {
         await using var sut = new ShellTimeoutKeywordMiddleware(DefaultConfig);
@@ -55,7 +53,6 @@ public class ShellTimeoutKeywordMiddlewareTests {
         context.OverrideTimeout.Should().BeNull();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Keyword_UserTimeoutInsufficient_ErrorContainsWaitAndUserSeconds() {
         await using var sut = new ShellTimeoutKeywordMiddleware(DefaultConfig);

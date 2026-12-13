@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Tests.Services.Voice;
 
 public sealed class VoiceServiceTests : IDisposable {
@@ -120,7 +119,6 @@ public sealed class VoiceServiceTests : IDisposable {
         await act.Should().ThrowAsync<FileNotFoundException>().ConfigureAwait(true);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Constructor_WithNullOptions_ThrowsArgumentNullException() {
         var mockProvider = new Infrastructure.Http.ResilientHttpClientProvider(new Infrastructure.Http.MockHttpClientProvider());

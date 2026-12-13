@@ -110,7 +110,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
             try {
                 var teammates = await _teammateExecutor.GetActiveTeammateSnapshotsAsync(ct).ConfigureAwait(false);
                 foreach (var teammate in teammates) {
-                    consumer.OnBackgroundTask(BackgroundTaskKinds.Teammate, teammate.TeammateId, teammate.Task, BackgroundTaskStates.Running);
+                    consumer.OnBackgroundTask(BackgroundTaskKinds.Teammate, teammate.TeammateId, teammate.Task ?? string.Empty, BackgroundTaskStates.Running);
                     consumer.OnTaskStarted(teammate.TeammateId, teammate.Task ?? string.Empty, taskType: "teammate");
                 }
             } catch (Exception ex) {

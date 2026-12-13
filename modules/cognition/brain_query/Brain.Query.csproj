@@ -6,12 +6,14 @@
     <AssemblyName>JoinCode.Brain.Query</AssemblyName>
     <PackageId>JoinCode.Brain.Query</PackageId>
     <Description>JoinCode Brain Query 子系统 — 查询引擎/Token 预算/状态转换/停止钩子</Description>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
+    <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Brain;JoinCode.Pipelines</JccAllowInternalsVisibleTo>
   </PropertyGroup>
 
   <PropertyGroup>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <DocumentationFile>$(OutputPath)$(AssemblyName).xml</DocumentationFile>
-    <NoWarn>$(NoWarn.Replace('CS1591;', '').Replace(';CS1591', '').Replace('CS1591', ''))</NoWarn>
+    <RequireXmlDocs>true</RequireXmlDocs>
   </PropertyGroup>
 
   <ItemGroup>

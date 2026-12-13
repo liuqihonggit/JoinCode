@@ -6,12 +6,12 @@
     <AssemblyName>JoinCode.Guard.Configuration</AssemblyName>
     <PackageId>JoinCode.Guard.Configuration</PackageId>
     <Description>JoinCode Guard Configuration 子系统 — 配置加载/管线/变更追踪/模型映射/提供者定义</Description>
+    <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Guard</JccAllowInternalsVisibleTo>
   </PropertyGroup>
 
   <PropertyGroup>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <DocumentationFile>$(OutputPath)$(AssemblyName).xml</DocumentationFile>
-    <NoWarn>$(NoWarn.Replace('CS1591;', '').Replace(';CS1591', '').Replace('CS1591', ''))</NoWarn>
+    <RequireXmlDocs>true</RequireXmlDocs>
   </PropertyGroup>
 
   <ItemGroup>

@@ -5,7 +5,7 @@
   <RootNamespace>JoinCode.Agents.Tests</RootNamespace>
     <AssemblyName>JoinCode.Agents.Tests</AssemblyName>
     <Description>JoinCode Agents 子系统单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

@@ -4,6 +4,8 @@
         <ProjectType>library</ProjectType>
   <Description>JoinCode 抽象层 — 异常类型（WorkflowException/ApiException/ConfigurationException 等）</Description>
     <AllowPack>true</AllowPack>
+    <!-- 对外契约层：异常类型被全仓各域捕获/抛出，必须 public（JCC12006） -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

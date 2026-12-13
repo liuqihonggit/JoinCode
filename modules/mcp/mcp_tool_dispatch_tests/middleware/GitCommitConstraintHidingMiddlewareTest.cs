@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace McpToolRegistry.Tests;
 
 /// <summary>
@@ -87,7 +86,6 @@ public class GitCommitConstraintHidingMiddlewareTest {
 
     #region InvokeAsync 行为
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task InvokeAsync_ConstraintEcho_DeniesExecution() {
         await using var middleware = new GitCommitConstraintHidingMiddleware();
@@ -166,7 +164,6 @@ public class GitCommitConstraintHidingMiddlewareTest {
         nextCalled.Should().BeTrue("message 参数缺失不构成约束回显，应放行");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task InvokeAsync_ConstraintEcho_WithinCooldown_DeniesWithShortReason() {
         CooldownService.RecordTrigger("commit-constraint-echo");
@@ -187,7 +184,6 @@ public class GitCommitConstraintHidingMiddlewareTest {
         context.Result.GetFirstText().Should().Contain("\"type\":\"permission_denied\"");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task InvokeAsync_ConstraintEcho_FirstTrigger_DeniesWithFullReason() {
         ResetCooldownState();

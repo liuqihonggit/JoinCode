@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Guard.Tests.Configuration;
 
 /// <summary>
@@ -37,7 +36,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
 
     #region 分派到新通用类验证
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void DeepSeek_WithAnthropicProtocol_ShouldDispatchToAnthropicCompatible_VendorPreserved() {
         var json = """{"vendor":{"deepseek":{"protocol":"anthropic","endpoint":"https://api.deepseek.com/anthropic","apiKeyEnvVar":"DEEPSEEK_API_KEY"}}}""";
@@ -52,7 +50,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
         def.ProviderName.Should().Be("deepseek");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void DeepSeek_WithAnthropicProtocol_EndpointShouldBeFromConfig() {
         var json = """{"vendor":{"deepseek":{"protocol":"anthropic","endpoint":"https://api.deepseek.com/anthropic","apiKeyEnvVar":"DEEPSEEK_API_KEY"}}}""";
@@ -73,7 +70,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
     /// <para>曾经这里是整条替换（endpoint 读不到、defaultEndpoint 传 null），
     /// 于是 settings.yml 里写过的供应商在注册表里失去端点，Hub 目录与 /login 免配置链路一起断掉。</para>
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: TryGet 结果由前置断言保证")]
     [Fact]
     public void UserVendorWithoutEndpoint_KeepsBuiltInPresetEndpoint() {
         var json = """{"vendor":{"deepseek":{"model":"deepseek-chat"}}}""";
@@ -85,7 +81,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
             "用户没写 endpoint 时不该把内置预设抹成空，否则 /login 免配置可用这条规则就失效了");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: TryGet 结果由前置断言保证")]
     [Fact]
     public void UserVendorWithEndpoint_OverridesPresetEndpoint() {
         var json = """{"vendor":{"deepseek":{"endpoint":"https://proxy.internal/v1"}}}""";
@@ -96,7 +91,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
     }
 
     /// <summary>没写 protocol 时沿用内置预设协议 —— 曾经缺省填 openai-compatible，会把 anthropic 预设改成错误协议。</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: TryGet 结果由前置断言保证")]
     [Fact]
     public void UserVendorWithoutProtocol_KeepsBuiltInPresetProtocol() {
         var json = """{"vendor":{"anthropic":{"model":"claude-sonnet-4-5"}}}""";
@@ -110,7 +104,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
     }
 
     /// <summary>未核实端点的供应商（azure）禁止被合并逻辑凭空补出端点。</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: TryGet 结果由前置断言保证")]
     [Fact]
     public void UserVendorForEndpointlessPreset_StillHasNoEndpoint() {
         var json = """{"vendor":{"azure":{"apiKeyEnvVar":"AZURE_OPENAI_API_KEY"}}}""";
@@ -124,7 +117,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
 
     #region anthropic-beta 头可配置验证(配置大于代码)
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void DeepSeek_WithAnthropicProtocol_AndAnthropicBetaConfigured_ShouldSendBetaHeader() {
         var json = """{"vendor":{"deepseek":{"protocol":"anthropic","endpoint":"https://api.deepseek.com/anthropic","apiKeyEnvVar":"DEEPSEEK_API_KEY","anthropicBeta":"prompt-caching-2024-07-31"}}}""";
@@ -139,7 +131,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
             "用户配置的 anthropicBeta 原样发送,配置大于代码");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void DeepSeek_WithAnthropicProtocol_WithoutAnthropicBeta_ShouldNotSendBetaHeader() {
         var json = """{"vendor":{"deepseek":{"protocol":"anthropic","endpoint":"https://api.deepseek.com/anthropic","apiKeyEnvVar":"DEEPSEEK_API_KEY"}}}""";
@@ -153,7 +144,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
             "DeepSeek 未配 beta 时不发,避免不支持的 Anthropic beta 特性导致 400");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Anthropic_WithAnthropicProtocol_WithoutBetaConfig_ShouldSendDefaultBetaHeader() {
         var json = """{"vendor":{"anthropic":{"protocol":"anthropic","apiKeyEnvVar":"ANTHROPIC_API_KEY"}}}""";
@@ -168,7 +158,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
         values!.First().Should().NotBeNullOrEmpty();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Anthropic_WithAnthropicProtocol_AndBetaConfigured_ShouldUseConfiguredBeta() {
         var json = """{"vendor":{"anthropic":{"protocol":"anthropic","apiKeyEnvVar":"ANTHROPIC_API_KEY","anthropicBeta":"custom-beta-feature"}}}""";
@@ -187,7 +176,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
 
     #region OpenAI 兼容协议路径不破坏验证
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void DeepSeek_WithOpenAiCompatibleProtocol_ShouldStillDispatchToOpenAiCompatible() {
         var json = """{"vendor":{"deepseek":{"protocol":"openai-compatible","apiKeyEnvVar":"DEEPSEEK_API_KEY"}}}""";
@@ -200,7 +188,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
             "OpenAI 兼容协议路径不变,不破坏现有行为");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Anthropic_WithOpenAiCompatibleProtocol_ShouldDispatchToOpenAiCompatible() {
         var json = """{"vendor":{"anthropic":{"protocol":"openai-compatible","apiKeyEnvVar":"ANTHROPIC_API_KEY"}}}""";
@@ -233,7 +220,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
         def.DefaultEndpoint.Should().BeNull("Azure 端点是用户资源，禁止内置猜测值");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Azure_WithAzureProtocol_ShouldUseAzureProviderDefinition() {
         var json = """{"vendor":{"azure":{"protocol":"azure","endpoint":"https://my-azure-proxy.com","apiKeyEnvVar":"AZURE_OPENAI_API_KEY"}}}""";
@@ -246,7 +232,6 @@ public class ProviderDefinitionRegistryProtocolDispatchTests {
         def.ProviderName.Should().Be("azure");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Azure_WithResponsesProtocol_ShouldUseOpenAiCompatibleWithResponsesEndpoint() {
         var json = """{"vendor":{"azure":{"protocol":"responses","endpoint":"https://my-azure-proxy.com","apiKeyEnvVar":"AZURE_OPENAI_API_KEY"}}}""";

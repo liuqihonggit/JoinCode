@@ -1,4 +1,5 @@
 ﻿global using IO.FileSystem;
+global using System.Diagnostics.CodeAnalysis;
 global using AotSafety.Shared;
 global using AotSafety.Shared.RuleDetectors;
 global using Microsoft.CodeAnalysis;

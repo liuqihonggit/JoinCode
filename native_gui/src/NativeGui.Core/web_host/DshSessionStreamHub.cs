@@ -512,7 +512,7 @@ internal sealed class DshSessionStreamHub {
             Type = type,
             Seq = state.NextSeq(),
             Time = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            Data = JsonSerializer.SerializeToElement(data, DshJsonContext.Default.GetTypeInfo(typeof(T))),
+            Data = JsonSerializer.SerializeToElement(data, DshJsonContext.TypeInfoOf(typeof(T))),
             SurfaceOp = surfaceOp,
         };
         state.History.Add(sessionEvent);

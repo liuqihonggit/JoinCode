@@ -1,4 +1,3 @@
-// JCC11003 抑制: E2E 测试可空抑制
 namespace MockServer.E2E.Tests.E2E;
 
 #pragma warning disable JCC9002

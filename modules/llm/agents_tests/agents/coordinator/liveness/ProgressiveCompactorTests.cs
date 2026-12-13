@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Sync.Tests.Agents.Coordinator.Liveness;
 
 /// <summary>
@@ -83,7 +82,6 @@ public sealed class ProgressiveCompactorTests {
         result.Summary.Should().Contain("continue");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task CompactProgressiveAsync_NullAgentId_ThrowsArgumentNullException() {
         var compactor = new ProgressiveCompactor(CreateContextMock().Object);

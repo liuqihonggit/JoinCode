@@ -9,7 +9,6 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <NoWarn>$(NoWarn);JCC9001;JCC10001;JCC10002;CS8604;CS1573;CS1587;NU1903;CS0618</NoWarn>
     <!-- WebView2 生产接入四件套（ADR 0138，spike 实测 TASK054）：
          1) windows TFM（CsWinRT 投影消费 net8.0 分支，TPV 与本机 UAP SDK 对齐）
          2) 投影开关（托管 COM 互操作在 NativeAOT 运行时不可用）
@@ -18,6 +17,8 @@
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <WebView2EnableCsWinRTProjection>true</WebView2EnableCsWinRTProjection>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

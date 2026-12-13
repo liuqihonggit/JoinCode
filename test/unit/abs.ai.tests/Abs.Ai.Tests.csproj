@@ -5,7 +5,7 @@
   <RootNamespace>Abs.Ai.Tests</RootNamespace>
     <AssemblyName>JoinCode.Abs.Ai.Tests</AssemblyName>
     <Description>JoinCode Abstractions AI 库单元测试（decision/llm/agents）</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

@@ -68,6 +68,7 @@ public sealed partial class SessionController {
     /// <param name="serviceProvider">服务提供者，可选，用于解析主代理路径依赖</param>
     /// <param name="clock">时钟服务，可选，默认使用系统时钟</param>
     /// <param name="mainAgent">主代理实例，可选，非空时走主代理执行路径</param>
+    /// <param name="sessionStartHookState">会话启动钩子状态，可选；未提供时依次回退到容器解析与默认实现</param>
     public SessionController(
         IChatService chatService,
         IEventConsumer consumer,

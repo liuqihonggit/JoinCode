@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JoinCode.Reasoning.Tests.Compression;
 
 public sealed class DagNodeSummarizerTests {
@@ -147,7 +146,6 @@ public sealed class DagNodeSummarizerTests {
         return dag;
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task SummarizeResolvedNodesAsync_WithCompressor_LowRatio_UsesCompressedContent() {
         var dag = CreateDagWithResolvedNodes(35, 500);
@@ -173,7 +171,6 @@ public sealed class DagNodeSummarizerTests {
         }
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task SummarizeResolvedNodesAsync_WithCompressor_CanCompressFalse_FallsBackToTruncation() {
         var dag = CreateDagWithResolvedNodes(35, 500);

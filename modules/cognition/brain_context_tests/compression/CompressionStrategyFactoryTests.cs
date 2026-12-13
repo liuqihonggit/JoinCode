@@ -150,7 +150,6 @@ method AnotherMethod";
         factory.HasStrategy("Strategy2").Should().BeTrue();
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void GetBestStrategyForType_CodeType_ShouldReturnCodeCompressor() {
         var strategy = _factory.GetBestStrategyForType(ContentType.Code);

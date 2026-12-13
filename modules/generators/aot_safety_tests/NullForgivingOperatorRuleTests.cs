@@ -74,4 +74,109 @@ public class NullForgivingOperatorRuleTests {
         };
         await test.RunAsync().ConfigureAwait(true);
     }
+
+    [Fact]
+    public async Task NullForgivingAsArgument_NoReport() {
+        var test = new CSharpAnalyzerTest<NullableContainerRules, DefaultVerifier> {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            TestCode = """
+                #nullable enable
+                class Foo
+                {
+                    void Bar(string name) { }
+                    void Baz()
+                    {
+                        Bar(null!);
+                        Bar(default!);
+                    }
+                }
+                """,
+        };
+        await test.RunAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task NullForgivingOnLateInitializedField_NoReport() {
+        var test = new CSharpAnalyzerTest<NullableContainerRules, DefaultVerifier> {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            TestCode = """
+                #nullable enable
+                class Foo
+                {
+                    private string _name = null!;
+                    public void Set(string value) { _name = value; }
+                }
+                """,
+        };
+        await test.RunAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task NullForgivingAfterAssertNotNull_NoReport() {
+        var test = new CSharpAnalyzerTest<NullableContainerRules, DefaultVerifier> {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            TestCode = """
+                #nullable enable
+                static class Assert
+                {
+                    public static void NotNull(object? value) { }
+                    public static void True(bool value) { }
+                }
+                class Foo
+                {
+                    void Bar(string? x)
+                    {
+                        Assert.NotNull(x);
+                        int y = x!.Length;
+                    }
+                }
+                """,
+        };
+        await test.RunAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task NullForgivingAfterOutVarTrueAssert_NoReport() {
+        var test = new CSharpAnalyzerTest<NullableContainerRules, DefaultVerifier> {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            TestCode = """
+                #nullable enable
+                static class Assert
+                {
+                    public static void True(bool value) { }
+                }
+                class Foo
+                {
+                    void Bar()
+                    {
+                        Assert.True(int.TryParse("5", out var n));
+                        string s = n!.ToString();
+                    }
+                }
+                """,
+        };
+        await test.RunAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task NullForgivingWithoutGuard_ReportsJCC11003() {
+        var test = new CSharpAnalyzerTest<NullableContainerRules, DefaultVerifier> {
+            ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            TestCode = """
+                #nullable enable
+                class Box
+                {
+                    public string? Value { get; set; }
+                }
+                class Foo
+                {
+                    void Bar(Box box)
+                    {
+                        int len = box.Value{|JCC11003:!|}.Length;
+                    }
+                }
+                """,
+        };
+        await test.RunAsync().ConfigureAwait(true);
+    }
 }

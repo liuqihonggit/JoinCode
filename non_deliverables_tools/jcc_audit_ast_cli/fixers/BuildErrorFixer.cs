@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 // JCC11005 抑制: 存量返回 null 语义, 后续评估改 TryGet
 #pragma warning disable JCC11005
 // JCC11005 抑制: 存量返回 null 语义, 后续评估改 TryGet
@@ -65,7 +64,6 @@ public static class BuildErrorFixer {
     /// <summary>
     /// 运行 dotnet build，解析 CS4014/CS0029/CS1503/CS1061 错误
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static async Task<List<BuildError>> CollectBuildErrorsAsync(string solutionPath, CancellationToken ct) {
         var slnFullPath = Path.GetFullPath(solutionPath);
         var psi = new System.Diagnostics.ProcessStartInfo {
@@ -78,7 +76,8 @@ public static class BuildErrorFixer {
             StandardErrorEncoding = System.Text.Encoding.UTF8
         };
 
-        using var process = System.Diagnostics.Process.Start(psi)!;
+        using var process = System.Diagnostics.Process.Start(psi)
+            ?? throw new InvalidOperationException($"无法启动构建进程: {psi.FileName}");
         var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
         await process.WaitForExitAsync(ct);

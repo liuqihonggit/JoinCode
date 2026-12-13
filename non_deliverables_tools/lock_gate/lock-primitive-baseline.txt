@@ -16,8 +16,8 @@ modules/storage/clock/goal/core/goal_engine/GoalStateUpdater.cs|0
 modules/storage/clock_tests/goal/engine/GoalEnginePipelineTests.cs|4
 modules/storage/clock_tests/goal/engine/GoalEngineTests.cs|5
 modules/storage/scheduling_tests/scheduling/tasks/MonitorMcpTaskExecutorTests.cs|1
-modules/storage/vault_memdir_tests/AdvisorServicePersistenceTests.cs|3
-modules/storage/vault_memdir_tests/EditorModeServicePersistenceTests.cs|3
+modules/storage/vault_memdir_tests/services/AdvisorServicePersistenceTests.cs|3
+modules/storage/vault_memdir_tests/services/EditorModeServicePersistenceTests.cs|3
 modules/storage/vault_other_tests/state/StorePersistenceTests.cs|3
 test/mock/anthropic.mock_server/Program.cs|1
 test/mock/deep_seek.mock_server/Program.cs|1

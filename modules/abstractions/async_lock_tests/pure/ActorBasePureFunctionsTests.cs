@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Utils;
 
 /// <summary>
@@ -33,7 +32,6 @@ internal sealed class PureFuncTestRequestCommand : IRequestCommand<string> {
         OnSuccess = onSuccess ?? (_ => { });
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public bool TryRestoreFromCache(IIdempotencyStore store) {
         if (store.TryGetResult(IdempotencyKey, out string? cached)) {
             Interlocked.Increment(ref _restoreCallCount);

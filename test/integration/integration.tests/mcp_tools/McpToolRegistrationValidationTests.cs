@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 ﻿namespace Integration.Tests.McpTools;
 
 /// <summary>
@@ -31,7 +30,6 @@ public sealed class McpToolRegistrationValidationTests {
         return (host, registry, allTools, registrationFailures);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task All_Tools_Should_Register_Successfully() {
         var (host, _, allTools, registrationErrors) = await BuildAndRegisterAllToolsAsync().ConfigureAwait(true);

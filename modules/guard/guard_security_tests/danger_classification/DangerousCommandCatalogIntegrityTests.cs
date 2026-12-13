@@ -1,7 +1,6 @@
 // JCC1018 豁免: 本测试以 Windows 路径字面量为被测数据（Windows 形态行为/守护判定/端点解析等），
 // 被测对象即 Windows 路径语义，非跨平台误用 — 新增跨平台匹配测试请用 Path.Combine(GetTempPath()) 构造。
 #pragma warning disable JCC1018
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Guard.Security.Tests;
 
 /// <summary>
@@ -87,7 +86,6 @@ public class DangerousCommandCatalogIntegrityTests {
     /// 递归/强制/通配符参数必须带命令作用域 —— 否则 <c>sort -r</c>（逆序）、<c>tail -f</c>（跟随文件）、
     /// <c>ls -R</c>（递归列目录）都会被判成 Execution，Auto 模式直接拒掉这些只读命令。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Flags_RecursiveAndForce_Should_Be_ScopedToDestructiveCommands() {
         foreach (var flag in new[] { "-r", "-R", "-f", "-force", "/s", "/q", "*", "*.*" }) {
@@ -113,7 +111,6 @@ public class DangerousCommandCatalogIntegrityTests {
 
     #region Combinations 完整性
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Combinations_Should_Contain_RmRf_Combination() {
         var rmRf = DangerousCommandCatalog.Combinations.FirstOrDefault(c =>
@@ -122,7 +119,6 @@ public class DangerousCommandCatalogIntegrityTests {
         rmRf!.Level.Should().Be(CommandDangerLevel.Execution);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Combinations_Should_Contain_Format_C_Combination() {
         var formatC = DangerousCommandCatalog.Combinations.FirstOrDefault(c =>

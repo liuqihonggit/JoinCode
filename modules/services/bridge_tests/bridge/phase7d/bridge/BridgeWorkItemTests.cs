@@ -1,5 +1,4 @@
 
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Bridge.Tests.Phase7D;
 
 public sealed partial class BridgeMainTests {
@@ -123,7 +122,6 @@ public sealed partial class BridgeMainTests {
         Assert.Throws<System.Text.Json.JsonException>(() => BridgeWorkSecretDecoder.DecodeWorkSecret(base64url));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void DecodeWorkSecret_NullArgument_Throws() {
         Assert.Throws<ArgumentNullException>(() => BridgeWorkSecretDecoder.DecodeWorkSecret(null!));

@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Tests.Plugins;
 
 public sealed class ServiceInterceptRegistryTests {
@@ -91,21 +90,18 @@ public sealed class ServiceInterceptRegistryTests {
         Assert.False(registry.HasIntercept("svc"));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Intercept_NullServiceName_Throws() {
         var registry = new ServiceInterceptRegistry();
         Assert.Throws<ArgumentNullException>(() => registry.Intercept(null!, _ => { }));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Intercept_NullOverride_Throws() {
         var registry = new ServiceInterceptRegistry();
         Assert.Throws<ArgumentNullException>(() => registry.Intercept("svc", null!));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void ResolveConfig_NullBase_Throws() {
         var registry = new ServiceInterceptRegistry();

@@ -5,7 +5,6 @@
     <AssemblyName>JoinCode.Guard.Config.Tests</AssemblyName>
     <Description>JoinCode Guard Config 子系统单元测试（Configuration + Policy + Plugins + 枚举扩展）</Description>
     <RunSettingsFilePath>$(MSBuildProjectDirectory)\.runsettings</RunSettingsFilePath>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012;CS0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/guard/guard/Guard.csproj" />

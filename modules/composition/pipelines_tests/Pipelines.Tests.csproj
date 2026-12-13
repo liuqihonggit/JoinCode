@@ -5,7 +5,7 @@
     <RootNamespace>Pipelines.Tests</RootNamespace>
     <AssemblyName>JoinCode.Pipelines.Tests</AssemblyName>
     <Description>JoinCode Pipelines 中间件确定性单元测试 — mock 消除 IO/异步依赖，无时序</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

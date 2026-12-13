@@ -34,6 +34,7 @@ public static class SlashCommandRunner {
     /// <param name="confirm">Confirm 回调，返回 true 表示确认（可空，默认拒绝）。</param>
     /// <param name="prompt">Prompt 自由输入回调（可空，默认 null）。</param>
     /// <param name="readPassword">密码输入回调（可空，默认空串）。</param>
+    /// <param name="beginSessionPicker">会话选择器回调（可空）：参数为选择请求与取消令牌，返回所选会话标识。</param>
     /// <param name="onExitRequested">命令要求退出程序时回调（如 /exit；可空）。</param>
     /// <param name="eventConsumer">当前回合事件消费器（TASK188 — /login 等认证命令经它上报 OnAuthStatus；
     /// null 时回退 DI 解析，旧行为不变）。</param>

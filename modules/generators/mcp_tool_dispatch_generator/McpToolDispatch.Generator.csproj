@@ -2,7 +2,8 @@
 
   <PropertyGroup>
         <ProjectType>generator</ProjectType>
-  <NoWarn>$(NoWarn);RS2007</NoWarn>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,8 +16,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
-    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
   </ItemGroup>
 
   <ItemGroup>

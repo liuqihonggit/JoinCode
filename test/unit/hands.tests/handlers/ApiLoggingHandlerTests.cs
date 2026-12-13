@@ -15,7 +15,6 @@ public sealed class ApiLoggingHandlerTests {
     /// <summary>
     /// 调用 private static async ReadContentAsync(HttpContent?, int) 方法。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "反射 Invoke 返回 object? 需强制转换为 Task<string?>,边界可空抑制")]
     private static async Task<string?> InvokeReadContentAsync(HttpContent? content, int maxLength) {
         var task = (Task<string?>)_readContentMethod.Invoke(null, [content, maxLength])!;
         return await task.ConfigureAwait(true);
@@ -108,7 +107,6 @@ public sealed class ApiLoggingHandlerTests {
     /// <summary>
     /// 内容长度超过 maxLength 时应截断并附加 "... (truncated)"。
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "已断言 NotNull 后的 null-forgiving 抑制,边界可空")]
     [Fact]
     public async Task ReadContentAsync_超过最大长度_应截断并附加标记() {
         var text = new string('A', 200);

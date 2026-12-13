@@ -5,7 +5,7 @@
     <RootNamespace>Rg.Tests</RootNamespace>
     <AssemblyName>JoinCode.Rg.Tests</AssemblyName>
     <Description>JoinCode Rg 独立工具单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
     <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
   </PropertyGroup>
 

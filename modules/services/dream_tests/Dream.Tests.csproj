@@ -4,7 +4,7 @@
   <RootNamespace>Dream.Tests</RootNamespace>
     <AssemblyName>JoinCode.Dream.Tests</AssemblyName>
     <Description>JoinCode Dream 插件单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007</NoWarn>
+    
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/services/dream/Dream.csproj" />

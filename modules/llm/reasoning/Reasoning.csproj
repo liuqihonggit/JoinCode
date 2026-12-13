@@ -6,10 +6,11 @@
     <AssemblyName>JoinCode.Reasoning</AssemblyName>
     <PackageId>JoinCode.Reasoning</PackageId>
     <Description>JoinCode Reasoning 子系统 — 结构化推理引擎、三权分立Agent、证据验证</Description>
-    <NoWarn>$(NoWarn);IL2026;IL3050;NU5104</NoWarn>
-    <!-- 强制 XML 文档注释完整：从继承的 NoWarn 中移除 CS1591，并升级为错误 -->
-    <NoWarn>$(NoWarn.Replace(';CS1591', '').Replace('CS1591;', '').Replace('CS1591', ''))</NoWarn>
-    <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
+
+        <RequireXmlDocs>true</RequireXmlDocs>
+
+    <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode</JccAllowInternalsVisibleTo>
   </PropertyGroup>
 
   <ItemGroup>

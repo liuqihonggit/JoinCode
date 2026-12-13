@@ -1,7 +1,5 @@
 namespace Hands.ToolHandlers.Tests;
 
-// JCC11003 豁免: 测试代码中 null-forgiving 运算符常见（Should().NotBeNull() 后访问）
-#pragma warning disable JCC11003
 
 /// <summary>
 /// SessionToolMap 单元测试 — 验证 session 级别工具生命周期管理（ADR 0152）

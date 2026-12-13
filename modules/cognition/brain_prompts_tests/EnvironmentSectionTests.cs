@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Core.Tests.Prompts;
 
 public sealed class EnvironmentSectionTests {
@@ -15,7 +14,6 @@ public sealed class EnvironmentSectionTests {
         content.Should().Contain(DateTime.Now.ToString("yyyy-MM-dd"));
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void GetContent_ShouldContainDateBeforeWorkingDirectory() {
         var fs = new Testing.Common.Services.InMemoryFileSystem();

@@ -9,9 +9,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- AOT 验证项目: 抑制可能与反射相关的 IL 警告 -->
-    <NoWarn>$(NoWarn);IL3000;IL2065;IL2070;IL2075</NoWarn>
     <IsAotCompatible>true</IsAotCompatible>
     <ExcludeTestSdk>true</ExcludeTestSdk>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

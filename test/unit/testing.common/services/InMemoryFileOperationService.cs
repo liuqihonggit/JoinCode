@@ -1,5 +1,4 @@
 
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Testing.Common.Services;
 
 /// <summary>
@@ -172,7 +171,6 @@ public sealed class InMemoryFileOperationService : IFileOperationService, IDispo
     }
 
     /// <summary>异步列出目录内容,支持递归枚举子目录</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public Task<DirectoryListResult> ListDirectoryAsync(string directoryPath, bool recursive = false, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrEmpty(directoryPath);
         try {
@@ -183,7 +181,8 @@ public sealed class InMemoryFileOperationService : IFileOperationService, IDispo
             // 使用 recursive 参数控制搜索范围
             var searchOption = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
             var files = _fileSystem.EnumerateFiles(directoryPath, "*", searchOption)
-                .Select(path => _fileSystem.GetFileInfo(path)!)
+                .Select(path => _fileSystem.GetFileInfo(path)
+                    ?? throw new FileNotFoundException($"枚举返回的文件无法获取信息: {path}", path))
                 .Select(fileInfo => new FileEntry {
                     Name = Path.GetFileName(fileInfo.FullPath),
                     FullPath = fileInfo.FullPath,

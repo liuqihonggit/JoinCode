@@ -1,7 +1,6 @@
 // JCC1018 豁免: 本测试以 Windows 路径字面量为被测数据（Windows 形态行为/守护判定/端点解析等），
 // 被测对象即 Windows 路径语义，非跨平台误用 — 新增跨平台匹配测试请用 Path.Combine(GetTempPath()) 构造。
 #pragma warning disable JCC1018
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Hands.Tests.Shell;
 
 /// <summary>
@@ -39,7 +38,6 @@ public class EnvironmentProbeServicePathGateTests {
         result.Should().Be(expected);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void WindowsPathToPosixPath_NullInput_ReturnsNull() {
         var result = PathConverter.WindowsPathToPosixPath(null!);
@@ -72,7 +70,6 @@ public class EnvironmentProbeServicePathGateTests {
         result.Should().Be(expected);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void PosixPathToWindowsPath_NullInput_ReturnsNull() {
         var result = PathConverter.PosixPathToWindowsPath(null!);
@@ -130,7 +127,6 @@ public class EnvironmentProbeServicePathGateTests {
         result.Should().Be("copy /c/Users/test/a.txt /c/Users/test/b.txt");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void GateCommandPaths_NullOrEmpty_ReturnsAsIs() {
         PathConverter.GateCommandPaths(null!, true).Should().BeNull();

@@ -5,7 +5,7 @@
   <RootNamespace>Abs.Hands.Tests</RootNamespace>
     <AssemblyName>JoinCode.Abs.Hands.Tests</AssemblyName>
     <Description>JoinCode Abstractions Hands 库单元测试（shell/tools/code_index）</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

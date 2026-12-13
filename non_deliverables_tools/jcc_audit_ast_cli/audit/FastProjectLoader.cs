@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JccAuditCli;
 
 /// <summary>
@@ -149,9 +148,9 @@ public static class FastProjectLoader {
     /// <summary>
     /// 从 MSBuild 项目创建 CSharpCompilation
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static CSharpCompilation? CreateCompilation(Microsoft.Build.Evaluation.Project msbuildProject, string projectPath) {
-        var projectDir = Path.GetDirectoryName(projectPath)!;
+        var projectDir = Path.GetDirectoryName(projectPath)
+            ?? throw new ArgumentException($"项目路径没有父目录: {projectPath}", nameof(projectPath));
 
         // 提取源文件
         var sourceFiles = msbuildProject.GetItems("Compile")

@@ -5,7 +5,8 @@
   <RootNamespace>Eyes.Benchmarks</RootNamespace>
     <AssemblyName>JoinCode.Eyes.Benchmarks</AssemblyName>
     <Description>JoinCode.Eyes 评测体系 — 题库、评测引擎、性能基准</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

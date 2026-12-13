@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JccAuditCli;
 
 /// <summary>
@@ -227,7 +226,6 @@ public static partial class Program {
         return null;
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static string FindProjectRoot(string targetPath) {
         var dir = Path.GetDirectoryName(Path.GetFullPath(targetPath));
 
@@ -240,6 +238,7 @@ public static partial class Program {
             dir = Directory.GetParent(dir)?.FullName;
         }
 
-        return Path.GetDirectoryName(Path.GetFullPath(targetPath))!;
+        return Path.GetDirectoryName(Path.GetFullPath(targetPath))
+            ?? throw new ArgumentException($"目标路径没有父目录: {targetPath}", nameof(targetPath));
 }
 }

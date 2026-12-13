@@ -1,6 +1,5 @@
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JccAuditCli;
 
 /// <summary>
@@ -265,7 +264,6 @@ public static class DiRegistrationExtractor {
         }
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private static void ExtractFactoryRegistration(string serviceType, LambdaExpressionSyntax lambda, string lifetime, List<ServiceRegistration> registrations) {
         var body = lambda.Body;
         if (body is InvocationExpressionSyntax inv &&
@@ -293,8 +291,9 @@ public static class DiRegistrationExtractor {
         if (body is BlockSyntax block) {
             foreach (var stmt in block.Statements.OfType<ReturnStatementSyntax>()) {
                 if (stmt.Expression is ObjectCreationExpressionSyntax retObj &&
-                    !string.IsNullOrEmpty(retObj.Type?.ToString())) {
-                    registrations.Add(new ServiceRegistration(serviceType, retObj.Type!.ToString(), lifetime));
+                    retObj.Type is { } retType &&
+                    !string.IsNullOrEmpty(retType.ToString())) {
+                    registrations.Add(new ServiceRegistration(serviceType, retType.ToString(), lifetime));
                     ExtractFactoryDependencies(stmt, registrations);
                     return;
                 }

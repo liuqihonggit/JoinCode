@@ -2,7 +2,6 @@
 
   <PropertyGroup>
         <ProjectType>generator</ProjectType>
-  <NoWarn>$(NoWarn);RS2007</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

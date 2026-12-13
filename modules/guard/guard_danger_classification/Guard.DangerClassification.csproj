@@ -6,12 +6,14 @@
     <AssemblyName>JoinCode.Guard.DangerClassification</AssemblyName>
     <PackageId>JoinCode.Guard.DangerClassification</PackageId>
     <Description>JoinCode Guard DangerClassification 子系统 — 危险命令目录/分类器/路径敏感守卫</Description>
+    <!-- 对外暴露契约/实现（被跨域引用），JCC12006 事实声明 -->
+    <JccApiVisibility>public</JccApiVisibility>
+    <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Guard</JccAllowInternalsVisibleTo>
   </PropertyGroup>
 
   <PropertyGroup>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <DocumentationFile>$(OutputPath)$(AssemblyName).xml</DocumentationFile>
-    <NoWarn>$(NoWarn.Replace('CS1591;', '').Replace(';CS1591', '').Replace('CS1591', ''))</NoWarn>
+    <RequireXmlDocs>true</RequireXmlDocs>
   </PropertyGroup>
 
   <ItemGroup>

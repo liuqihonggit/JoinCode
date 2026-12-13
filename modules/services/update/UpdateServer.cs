@@ -57,9 +57,15 @@ public sealed class UpdateServer {
 
         _app = builder.Build();
 
-        _app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+        // 全部端点显式转成 RequestDelegate，避开 RequestDelegateFactory：
+        // 后者依赖运行期反射做参数绑定与结果序列化，在 NativeAOT 下不可用（IL2026/IL3050）。
+        // 代价是路由参数要自己从 RouteValues 取、JSON 要手写 —— 本服务器只有 4 个端点，代价可忽略。
+        _app.MapGet("/health", (RequestDelegate)(static async ctx => {
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsync("""{"status":"ok"}""").ConfigureAwait(false);
+        }));
 
-        _app.MapGet("/manifest.json", async (HttpContext ctx) => {
+        _app.MapGet("/manifest.json", (RequestDelegate)(async ctx => {
             var manifestPath = _fs.CombinePath(_contentRoot, "manifest.json");
             if (!_fs.FileExists(manifestPath)) {
                 ctx.Response.StatusCode = 404;
@@ -68,9 +74,15 @@ public sealed class UpdateServer {
             ctx.Response.ContentType = "application/json";
             await using var stream = _fs.OpenRead(manifestPath);
             await stream.CopyToAsync(ctx.Response.Body).ConfigureAwait(false);
-        });
+        }));
 
-        _app.MapGet("/releases/{version}/{fileName}", async (string version, string fileName, HttpContext ctx) => {
+        _app.MapGet("/releases/{version}/{fileName}", (RequestDelegate)(async ctx => {
+            var version = ctx.Request.RouteValues["version"]?.ToString() ?? string.Empty;
+            var fileName = ctx.Request.RouteValues["fileName"]?.ToString() ?? string.Empty;
+            if (version.Length == 0 || fileName.Length == 0) {
+                ctx.Response.StatusCode = 400;
+                return;
+            }
             var filePath = _fs.CombinePath(_contentRoot, "releases", version, fileName);
             if (!_fs.FileExists(filePath)) {
                 ctx.Response.StatusCode = 404;
@@ -79,16 +91,16 @@ public sealed class UpdateServer {
             ctx.Response.ContentType = "application/octet-stream";
             await using var stream = _fs.OpenRead(filePath);
             await stream.CopyToAsync(ctx.Response.Body).ConfigureAwait(false);
-        });
+        }));
 
-        _app.MapGet("/shutdown", async (HttpContext ctx) => {
+        _app.MapGet("/shutdown", (RequestDelegate)(async ctx => {
             ctx.Response.ContentType = "application/json";
             await ctx.Response.WriteAsync("""{"status":"shutting_down"}""").ConfigureAwait(false);
             _ = FireAndForgetTask<Unit>.Run(async ct => {
                 await Task.Delay(100).ConfigureAwait(false);
                 await _app.StopAsync().ConfigureAwait(false);
             }, "update-server-shutdown");
-        });
+        }));
 
         _ = _app.RunAsync();
         return Task.CompletedTask;

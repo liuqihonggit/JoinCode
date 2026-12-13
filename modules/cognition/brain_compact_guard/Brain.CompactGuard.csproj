@@ -6,13 +6,14 @@
     <AssemblyName>JoinCode.Brain.CompactGuard</AssemblyName>
     <PackageId>JoinCode.Brain.CompactGuard</PackageId>
     <Description>JoinCode Brain 压缩输出校验 — 乱码检测、重复检测、格式校验</Description>
-    <NoWarn>$(NoWarn);NU5104</NoWarn>
+    <!-- 对外暴露契约/实现（被跨域引用），JCC12006 事实声明 -->
+    <JccApiVisibility>public</JccApiVisibility>
+    <!-- 非默认 IVT 目标（JCC12007）：默认的 JoinCode.Plugins.Infrastructure 已在 modules/Directory.Build.props 中央登记 -->
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Brain</JccAllowInternalsVisibleTo>
   </PropertyGroup>
 
   <PropertyGroup>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <DocumentationFile>$(OutputPath)$(AssemblyName).xml</DocumentationFile>
-    <NoWarn>$(NoWarn.Replace('CS1591;', '').Replace(';CS1591', '').Replace('CS1591', ''))</NoWarn>
+    <RequireXmlDocs>true</RequireXmlDocs>
   </PropertyGroup>
 
   <ItemGroup>

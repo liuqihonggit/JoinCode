@@ -5,7 +5,6 @@
   <RootNamespace>Integration.Desktop.Tests</RootNamespace>
     <AssemblyName>JoinCode.Integration.Desktop.Tests</AssemblyName>
     <Description>JoinCode 桌面集成测试（需要桌面环境，CI 默认不触发，仅 [Desktop] label PR 触发）</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012;CS0618</NoWarn>
   </PropertyGroup>
 
   <!-- 聚合所有子系统的依赖 -->

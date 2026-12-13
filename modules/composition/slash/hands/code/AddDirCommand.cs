@@ -108,7 +108,9 @@ public sealed class AddDirCommand : ChatCommandBase {
                 permissions["additionalDirectories"] = dirs;
 
                 if (!ContainsDirectory(dirs, fullPath)) {
-                    dirs.Add(fullPath);
+                    // 显式转 JsonNode 以选中 Add(JsonNode?) 非泛型重载：
+                    // Add<T>(T) 带 RequiresUnreferencedCode/RequiresDynamicCode，AOT 下不可用。
+                    dirs.Add((JsonNode?)fullPath);
                 }
 
                 var output = ConfigTextFormat.FromJson(settingsPath, root.ToJsonString());

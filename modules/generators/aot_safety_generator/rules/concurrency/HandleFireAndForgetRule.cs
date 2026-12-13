@@ -1,14 +1,18 @@
 namespace AotSafety.Generator.Rules;
 
 /// <summary>
-/// JCC9305: Actor Handle 方法里 fire-and-forget 必须通过 RegisterInFlight 注册。
+/// JCC9309: Actor Handle 方法里 fire-and-forget 必须通过 RegisterInFlight 注册。
 /// <para>RegisterInFlight 内部委托给 FireAndForgetTracker.RegisterExistingTask(ADR 0155)。</para>
 /// <para>DisposeAsync 通过 FireAndForgetTracker 等待所有注册的 in-flight 任务完成,确保资源真正释放。</para>
 /// <para>正确模式: RegisterInFlight(SomeAsync().AsTask()) 或 RegisterInFlight(Task.Run(...))。</para>
+/// <para>
+/// 历史: 本条曾误用 JCC9305, 与 memory_leak 组的「局部 disposable 未释放」重号,
+/// 导致 .editorconfig 里一条 JCC9305 配置同时作用于两条无关规则。2026-12-13 改为 JCC9309。
+/// </para>
 /// </summary>
 [AnalyzerRule(
     AnalyzerId = "Concurrency",
-    Id = "JCC9305",
+    Id = "JCC9309",
     Title = "Actor Handle fire-and-forget: 必须通过 RegisterInFlight 注册",
     Description = "Handle 方法里 fire-and-forget '{0}' 未通过 RegisterInFlight 注册。DisposeAsync 不等待未注册的 in-flight 任务,Dispose 后任务仍可能跑,访问已释放资源或结果丢失。应改为 RegisterInFlight(SomeAsync().AsTask())。",
     Category = "FireAndForgetSafety",

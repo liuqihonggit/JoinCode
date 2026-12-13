@@ -23,7 +23,9 @@ internal static class GitCommandCatalog {
 
     public static IEnumerable<string> ToolIds => Builders.Keys.OrderBy(id => id, StringComparer.Ordinal);
 
-    public static bool TryGet(string toolId, out Func<ArgBag, string> builder) =>
+    // Explicit interface: TryGetValue 的 out 参数标注为 [MaybeNullWhen(false)]，
+    // 直接转发会让调用方在「返回 true」时仍看到可空委托。这里承诺 false 才为 null。
+    public static bool TryGet(string toolId, [NotNullWhen(true)] out Func<ArgBag, string>? builder) =>
         Builders.TryGetValue(toolId, out builder);
 
     private static string StatusArgs(ArgBag a) => "status --porcelain -b";

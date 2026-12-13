@@ -7,6 +7,9 @@ namespace AotSafety.Generator;
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class PithosDbSafetyRules : DiagnosticAnalyzer {
+    /// <summary>功能组 Id（ADR 0205 L1），可由 JccAnalyzerFeatures 关闭。</summary>
+    private const string AnalyzerId = "PithosDbSafety";
+
     private static readonly DiagnosticDescriptor MemoryMappedFileInSSTableReader = new(
         "JCC9310",
         "PithosDB 安全: SSTableReader 中禁止使用 MemoryMappedFile.CreateFromFile",
@@ -25,7 +28,14 @@ public sealed class PithosDbSafetyRules : DiagnosticAnalyzer {
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
 
-        context.RegisterSyntaxNodeAction(AnalyzeMemberAccess, SyntaxKind.SimpleMemberAccessExpression);
+        context.RegisterCompilationStartAction(compilationContext => {
+            var projectContext = ProjectContext.From(
+                compilationContext.Compilation,
+                compilationContext.Options.AnalyzerConfigOptionsProvider);
+            if (!projectContext.IsFeatureEnabled(AnalyzerId)) return;
+
+            compilationContext.RegisterSyntaxNodeAction(AnalyzeMemberAccess, SyntaxKind.SimpleMemberAccessExpression);
+        });
     }
 
     private static void AnalyzeMemberAccess(SyntaxNodeAnalysisContext ctx) {

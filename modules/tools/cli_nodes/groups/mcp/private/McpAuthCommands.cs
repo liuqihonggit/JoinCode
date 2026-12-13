@@ -25,7 +25,8 @@ internal static class McpAuthCommands {
     public static CliNodeHandler? Find(string id) => Handlers.TryGetValue(id, out var h) ? h : null;
     public static IEnumerable<string> LocalToolIds => Handlers.Keys.OrderBy(x => x, StringComparer.Ordinal);
 
-    private static string AuthFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "mcp", "auth.json");
+    private static string AuthDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "mcp");
+    private static string AuthFile => Path.Combine(AuthDir, "auth.json");
 
     private static JsonArray LoadConfigs() {
         if (!File.Exists(AuthFile)) return new JsonArray();
@@ -39,7 +40,7 @@ internal static class McpAuthCommands {
     }
 
     private static void SaveConfigs(JsonArray configs) {
-        Directory.CreateDirectory(Path.GetDirectoryName(AuthFile));
+        Directory.CreateDirectory(AuthDir);
         var root = new JsonObject { ["AuthConfigs"] = configs };
         File.WriteAllText(AuthFile, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }

@@ -1,4 +1,3 @@
-// JCC11003 抑制: 底层实现/测试代码, ! 用于可空抑制, 是必要用法
 namespace Structura.Tests;
 
 public class ImmutableHamTTests {
@@ -165,7 +164,6 @@ public class ImmutableHamTTests {
         hamt.Values.ToHashSet().Should().BeEquivalentTo(new[] { 1, 2, 3 });
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void Remove_CollisionDegrades_ParentBitmapNodeShrinksToLeaf() {
         var cmp = new SplitHashComparer();
@@ -176,7 +174,7 @@ public class ImmutableHamTTests {
         hamt.Count.Should().Be(1);
         hamt["b"].Should().Be(2);
         var root = GetRoot(hamt);
-        root!.GetType().Name.Should().Be("LeafNode",
+        root.GetType().Name.Should().Be("LeafNode",
             "单子节点 BitmapNode 在子节点退化为 Leaf 后应一并退化为 Leaf，消除冗余路由层");
     }
 
@@ -189,11 +187,12 @@ public class ImmutableHamTTests {
         ReferenceEquals(root1, root2).Should().BeTrue("同值 SetItem 不应触发路径复制");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
-    private static object? GetRoot(ImmutableHamT<string, int> hamt) {
-        var f = typeof(ImmutableHamT<string, int>).GetField("_root",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-        return f!.GetValue(hamt);
+    private static object GetRoot(ImmutableHamT<string, int> hamt) {
+        var field = typeof(ImmutableHamT<string, int>).GetField("_root",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            ?? throw new InvalidOperationException("ImmutableHamT 缺少 _root 字段");
+        return field.GetValue(hamt)
+            ?? throw new InvalidOperationException("_root 字段值为 null");
     }
 
     private sealed class ConstHashComparer : IEqualityComparer<string> {

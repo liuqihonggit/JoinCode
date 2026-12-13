@@ -181,7 +181,9 @@ public static class ApplicationBuilder {
     public static CommandLineOptions ParseArgs(string[] args) {
         var result = CliArgParser.Parse(args);
         if (result.HasError) {
-            ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(result.Error));
+            // HasError 为真时 Error 必有值，但 CliArgParser 的返回值没有 [NotNullWhen] 保证，
+            // 因此显式给兜底文案而非用 ! 压制。
+            ErrorConsole.StructuredError(Cli.Output.CliErrorCatalog.ArgParseError(result.Error ?? "命令行参数解析失败"));
             Environment.Exit((int)ExitCode.ArgumentParseError);
         }
 

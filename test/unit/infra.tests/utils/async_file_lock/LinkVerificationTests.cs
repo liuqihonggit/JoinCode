@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace AsyncFileLock;
 
 /// <summary>
@@ -99,7 +98,6 @@ public sealed class LinkVerificationTests : IAsyncLifetime
         _output.WriteLine($"[{linkId}] PASSED: All {lines.Length} lines are complete and properly formatted");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private async Task WriteWithLockAsync(string filePath, int taskId, int writeCount)
     {
         for (var i = 0; i < writeCount; i++)
@@ -224,7 +222,6 @@ public sealed class LinkVerificationTests : IAsyncLifetime
         _output.WriteLine($"[{linkId}] PASSED: All {validCount} lines are valid TranscriptEntry JSON");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     private async Task AppendJsonlWithLockAsync(string filePath, int taskId, int count)
     {
         for (var i = 0; i < count; i++)
@@ -249,7 +246,6 @@ public sealed class LinkVerificationTests : IAsyncLifetime
     // 场景: 两个任务以不同顺序请求相同文件锁，验证不死锁
     // ─────────────────────────────────────────────────────────────
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task LINK_004_MultiLease_DifferentOrder_ShouldNotDeadlock()
     {
@@ -365,7 +361,6 @@ public sealed class LinkVerificationTests : IAsyncLifetime
     // 场景: 一个 async 流持有锁，另一个 async 流请求锁应超时
     // ─────────────────────────────────────────────────────────────
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task LINK_006_FileLease_LockTimeout_ShouldFail()
     {

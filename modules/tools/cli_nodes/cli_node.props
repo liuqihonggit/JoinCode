@@ -18,14 +18,17 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <IsAotCompatible>true</IsAotCompatible>
 
-    <!-- 编译速度：工具节点不需要全仓分析器/代码风格/文档生成 -->
+    <!-- 编译速度：工具节点不需要全仓分析器/代码风格/文档生成。
+         注意：这里曾同时整体关掉「警告升级为错误」，是误伤 —— 省开销靠的是下面四个
+         分析器开关，而警告升级是编译器内建行为，几乎不增加编译时间；关掉它只会让
+         CS86xx 可空性缺陷静默通过（2026-12-13 打开后暴露 22 处真实空引用，
+         全在 groups/*/private 下）。需要豁免个别码请用 WarningsNotAsErrors。 -->
     <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
     <JccAnalyzers>false</JccAnalyzers>
     <EnableNETAnalyzers>false</EnableNETAnalyzers>
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <EmitCompilerGeneratedFiles>false</EmitCompilerGeneratedFiles>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
 
     <!-- 全局 Directory.Build.props 会给所有 net10.0 项目注入 Structura 引用；

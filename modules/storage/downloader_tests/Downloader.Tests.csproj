@@ -5,7 +5,7 @@
   <RootNamespace>Downloader.Tests</RootNamespace>
     <AssemblyName>JoinCode.Downloader.Tests</AssemblyName>
     <Description>JoinCode Downloader 单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

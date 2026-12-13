@@ -30,8 +30,10 @@ for (var w = 0; w < warmup; w++) {
     BruteForceSimd(query, vectors, topK);
 }
 var sw = Stopwatch.StartNew();
-List<(int Id, float Score)> simdResult = default;
-for (var it = 0; it < iterations; it++) {
+// 首次调用放在循环外：编译器不做「循环至少执行一次」的推断，
+// 写成 `= default` 再在循环里赋值就得到可空类型，每次使用都要处理 null。
+var simdResult = BruteForceSimd(query, vectors, topK);
+for (var it = 1; it < iterations; it++) {
     simdResult = BruteForceSimd(query, vectors, topK);
 }
 sw.Stop();
@@ -42,8 +44,8 @@ for (var w = 0; w < warmup; w++) {
     BruteForceScalar(query, vectors, topK);
 }
 sw.Restart();
-List<(int Id, float Score)> scalarResult = default;
-for (var it = 0; it < iterations; it++) {
+var scalarResult = BruteForceScalar(query, vectors, topK);
+for (var it = 1; it < iterations; it++) {
     scalarResult = BruteForceScalar(query, vectors, topK);
 }
 sw.Stop();

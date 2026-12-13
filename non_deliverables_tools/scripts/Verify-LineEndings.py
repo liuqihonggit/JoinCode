@@ -29,6 +29,7 @@ def main() -> int:
     args = parser.parse_args()
 
     command = ["git", "-C", str(ROOT), "ls-files", "--eol"]
+    outputs = []
     if args.staged:
         staged = subprocess.run(
             ["git", "-C", str(ROOT), "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
@@ -42,22 +43,40 @@ def main() -> int:
         if not paths:
             print("[OK] 暂存区没有文件")
             return 0
-        command += ["--", *paths]
-
-    proc = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    if proc.returncode != 0:
-        print(f"[SKIP] 无法读取 git 索引行尾: {proc.stderr.strip()}")
-        return 0
+        # 路径必须分块传参: 大改动（数百文件）塞进一条命令会触发
+        # Windows CreateProcess 的命令行长度上限, 门禁反而把自己弄崩。
+        chunk_size = 100
+        for start in range(0, len(paths), chunk_size):
+            chunk = paths[start:start + chunk_size]
+            proc = subprocess.run(
+                [*command, "--", *chunk],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+            )
+            if proc.returncode != 0:
+                print(f"[SKIP] 无法读取 git 索引行尾: {proc.stderr.strip()}")
+                return 0
+            outputs.append(proc.stdout)
+        combined = "".join(outputs)
+    else:
+        proc = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if proc.returncode != 0:
+            print(f"[SKIP] 无法读取 git 索引行尾: {proc.stderr.strip()}")
+            return 0
+        combined = proc.stdout
 
     offenders: list[tuple[str, str]] = []
-    for line in proc.stdout.splitlines():
+    for line in combined.splitlines():
         match = EOL_LINE.match(line)
         if not match:
             continue

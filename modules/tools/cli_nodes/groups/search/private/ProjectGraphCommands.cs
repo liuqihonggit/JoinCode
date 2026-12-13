@@ -37,6 +37,16 @@ internal static partial class ProjectGraphCommands {
         catch { return (p ?? "").Replace('\\', '/').ToLowerInvariant(); }
     }
 
+    /// <summary>取上级目录，保证非空。</summary>
+    /// <param name="path">文件路径。</param>
+    /// <returns>不含结尾分隔符的目录。</returns>
+    /// <remarks>
+    /// Path.GetDirectoryName 的签名是 string?（只有根路径才返回 null），而这里传入的
+    /// 始终是 .csproj 路径，null 分支不可达。包一层是为了让调用点不必各自处理它。
+    /// </remarks>
+    private static string DirOf(string path) =>
+        Path.GetDirectoryName(path) ?? throw new ArgumentException($"路径没有上级目录：{path}", nameof(path));
+
     private static string FindWorkspaceRoot() {
         var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
         for (var i = 0; i < 32 && dir is not null; i++, dir = dir.Parent) {
@@ -74,7 +84,7 @@ internal static partial class ProjectGraphCommands {
                     if (inc.Contains("$")) continue; // 无法解析的其他变量，跳过（与宿主 ResolvePath 返回 null 一致）
                     var full = Path.IsPathRooted(inc.Replace('/', Path.DirectorySeparatorChar))
                         ? Path.GetFullPath(inc)
-                        : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file), inc.Replace('\\', '/')));
+                        : Path.GetFullPath(Path.Combine(DirOf(file), inc.Replace('\\', '/')));
                     info.Refs.Add(Normalize(full));
                     var key = Normalize(full);
                     if (!refsByTarget.TryGetValue(key, out var list)) refsByTarget[key] = list = [];
@@ -133,9 +143,14 @@ internal static partial class ProjectGraphCommands {
         var file = Required(o, "file_path", "search_affected_projects");
         var projects = BuildGraph(out var byTarget, out _);
         var normalized = Normalize(file);
-        // 找拥有该文件的最深层项目
-        var owner = projects.Where(p => normalized.StartsWith(Normalize(Path.GetDirectoryName(p.Path)) + "/", StringComparison.Ordinal))
-            .OrderByDescending(p => Path.GetDirectoryName(p.Path).Length).FirstOrDefault();
+        // 找拥有该文件的最深层项目。目录只算一次：原来在 StartsWith 与 OrderByDescending
+        // 里各调一次 GetDirectoryName，第二次还要对可空返回值解引用 .Length。
+        var owner = projects
+            .Select(p => (Project: p, Dir: DirOf(p.Path)))
+            .Where(x => normalized.StartsWith(Normalize(x.Dir) + "/", StringComparison.Ordinal))
+            .OrderByDescending(x => x.Dir.Length)
+            .Select(x => x.Project)
+            .FirstOrDefault();
         if (owner is null) { Console.Out.WriteLine($"文件不属于任何已知项目: {file}"); return Task.FromResult(0); }
         var visited = new HashSet<string>(StringComparer.Ordinal) { Normalize(owner.Path) };
         var queue = new Queue<string>(); queue.Enqueue(Normalize(owner.Path));

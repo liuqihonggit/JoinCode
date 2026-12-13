@@ -7,6 +7,8 @@
     <AssemblyName>jcchub</AssemblyName>
     <PackageId>JoinCode.Hub</PackageId>
     <Description>JoinCode Hub — 多 Agent 中央服务器（模型代理网关 + Agent 消息转发中枢）</Description>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

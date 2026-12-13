@@ -43,9 +43,7 @@ public sealed class HistoryCommandTest {
     public async Task Execute_NullHistory_ShowsPlaceholder() {
         var chat = new Mock<IChatService>();
         chat.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()))
-#pragma warning disable JCC11003 // 边界用例：生产代码显式处理 null 历史(is null 分支)，mock 需注入 null 验证该防御路径
             .Returns(Task.FromResult<IReadOnlyList<ApiMessageRecord>>(null!));
-#pragma warning restore JCC11003
         var (cmd, context) = Arrange(chat);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));

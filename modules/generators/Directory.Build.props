@@ -52,9 +52,24 @@
     <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
   </PropertyGroup>
 
+  <!-- Roslyn 发布跟踪（RS2000/2001/2002/2007/2008）在本仓库不适用，在 generators 层级一处关闭。
+
+       该机制是为「以 NuGet 包分发分析器」而设计的：用 AnalyzerReleases.Shipped/Unshipped.md
+       记录每条规则在哪个版本上架、Category 与 Severity 何时变更。本仓库的分析器全部通过
+       ProjectReference 在单仓内消费，没有独立版本线，这套元数据没有消费者。
+
+       更关键的是它会漂移：规则 ID 的唯一真相源是 Verify-AnalyzerRuleIds.py（116 条），
+       再维护一份人工清单必然分叉 —— 实测迁移前 Unshipped 里 32 条含已不存在的规则，
+       Shipped 42 条与实际 116 条不符。两份都对不上时，「校验」只剩噪音。
+
+       注意这不是「关掉警告掩盖问题」：文件已删除（留着才误导），这里是显式声明
+       「本仓库不做发布跟踪」，而不是让 8 个 csproj 各自写一条 NoWarn。 -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);RS2000;RS2001;RS2002;RS2007;RS2008</NoWarn>
+  </PropertyGroup>
+
   <!-- NuGet 打包: 分析器DLL放到 analyzers/dotnet/cs 路径 -->
   <PropertyGroup Condition="'$(IsPackable)' == 'true'">
-    <NoWarn>$(NoWarn);NU5128;NU5100</NoWarn>
   </PropertyGroup>
   <ItemGroup Condition="'$(IsPackable)' == 'true'">
     <None Include="$(OutputPath)\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" />

@@ -4,6 +4,8 @@
         <ProjectType>library</ProjectType>
   <Description>JoinCode 抽象层 — 感知契约（CodeIndex/Eyes/Vision）</Description>
     <AllowPack>true</AllowPack>
+    <!-- 感知契约被 cognition/plugins 等多个域实现与消费，必须 public（JCC12006） -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

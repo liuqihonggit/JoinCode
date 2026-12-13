@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JccAuditCli;
 
 /// <summary>
@@ -9,7 +8,6 @@ public static class SyncAsyncFixer {
     /// <summary>
     /// 同步化解决方案中所有非 UI 项目的 async/await
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public static async Task<SyncFixResult> SyncAllAsync(
         string solutionPath, bool dryRun, string[]? excludeDirs = null, string[]? includeDirs = null, CancellationToken ct = default) {
 
@@ -50,7 +48,9 @@ public static class SyncAsyncFixer {
                 var newSource = newRoot.ToFullString();
                 if (newSource == root.ToFullString()) { skippedFiles++; continue; }
 
-                var relPath = Path.GetRelativePath(Path.GetDirectoryName(solutionFullPath)!, tree.FilePath);
+                var solutionDir = Path.GetDirectoryName(solutionFullPath)
+                    ?? throw new ArgumentException($"解决方案路径没有父目录: {solutionFullPath}", nameof(solutionFullPath));
+                var relPath = Path.GetRelativePath(solutionDir, tree.FilePath);
                 Console.WriteLine($"  {relPath}: {rewriter.FixedMethods} 方法, {rewriter.FixedAwaits} await");
 
                 if (!dryRun)
@@ -101,7 +101,6 @@ internal class SyncAsyncRewriter : CSharpSyntaxRewriter {
         _model = model;
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public override SyntaxNode? VisitMethodDeclaration(MethodDeclarationSyntax node) {
         var wasAsync = node.Modifiers.Any(SyntaxKind.AsyncKeyword);
         if (!wasAsync)
@@ -110,7 +109,7 @@ internal class SyncAsyncRewriter : CSharpSyntaxRewriter {
         var prevInAsync = _inAsyncMethod;
         _inAsyncMethod = true;
 
-        var visited = (MethodDeclarationSyntax)base.VisitMethodDeclaration(node)!;
+        var visited = (MethodDeclarationSyntax)(base.VisitMethodDeclaration(node) ?? node);
 
         _inAsyncMethod = prevInAsync;
 
@@ -123,7 +122,6 @@ internal class SyncAsyncRewriter : CSharpSyntaxRewriter {
         return result;
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public override SyntaxNode? VisitAwaitExpression(AwaitExpressionSyntax node) {
         var innerExpr = node.Expression;
 
@@ -135,7 +133,7 @@ internal class SyncAsyncRewriter : CSharpSyntaxRewriter {
         }
 
         FixedAwaits++;
-        var visitedInner = (ExpressionSyntax)base.VisitAwaitExpression(node)!;
+        var visitedInner = (ExpressionSyntax)(base.VisitAwaitExpression(node) ?? node);
         var getResult = CreateGetAwaiterGetResult(innerExpr);
         return SyntaxHelpers.PreserveTrivia(getResult, node);
     }

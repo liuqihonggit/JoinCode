@@ -84,7 +84,6 @@ public sealed class Wq01Tests : CoverageTestBase {
     }
 
     /// <summary>读 MockServer 控制面请求计数 — <c>GET /__control__/requests</c> 返回已捕获请求列表。</summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试代码解析控制面响应")]
     private async Task<int> GetMockServerRequestCountAsync() {
         ArgumentNullException.ThrowIfNull(SharedFixture);
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };

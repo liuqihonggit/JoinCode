@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Mcp.Tests;
 
 /// <summary>
@@ -131,7 +130,6 @@ public class McpHttpServerE2ETests {
         }
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Get_StatefulMode_SseStream_PushesNotifications() {
         var server = new McpServer("test");

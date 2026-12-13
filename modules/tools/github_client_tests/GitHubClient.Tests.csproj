@@ -5,7 +5,6 @@
     <RootNamespace>GitHubClient.Tests</RootNamespace>
     <AssemblyName>JoinCode.GitHub.Client.Tests</AssemblyName>
     <Description>JoinCode GitHub REST 客户端单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012;JCC9001</NoWarn>
     <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
   </PropertyGroup>
 

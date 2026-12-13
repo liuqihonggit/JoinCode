@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 ﻿namespace Dream.Tests.Client;
 
 /// <summary>
@@ -7,7 +6,6 @@
 /// 旧实现扫顶层 *.json 恒 0 会话（autoDream 门控失效）。
 /// </summary>
 public sealed class DefaultSessionScannerTests {
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Constructor_NullConfig_UsesCurrentDirectory() {
         var fs = new Testing.Common.Services.InMemoryFileSystem();

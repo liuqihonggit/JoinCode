@@ -142,7 +142,6 @@ public sealed class AnthropicSearchProviderTests {
 
     #region SearchAsync - 系统提示词注入
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言已保证非空")]
     [Fact]
     public async Task SearchAsync_IncludesSystemPromptInRequest() {
         MessageList? capturedHistory = null;
@@ -169,7 +168,6 @@ public sealed class AnthropicSearchProviderTests {
 
     #region SearchAsync - ExtensionData 传递
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言已保证非空")]
     [Fact]
     public async Task SearchAsync_PassesWebSearchToolInExtensionData() {
         ChatOptions? capturedOptions = null;
@@ -192,7 +190,6 @@ public sealed class AnthropicSearchProviderTests {
         toolJson.Should().Contain("max_uses");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 测试断言已保证非空")]
     [Fact]
     public async Task SearchAsync_WithAllowedDomains_PassesInExtensionData() {
         ChatOptions? capturedOptions = null;

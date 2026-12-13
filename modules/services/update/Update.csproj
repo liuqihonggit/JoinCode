@@ -8,7 +8,8 @@
     <PackageId>JoinCode.Update</PackageId>
     <Description>JoinCode 虚拟更新服务器 — 托管 manifest.json + exe 二进制，用于自更新测试和本地部署</Description>
     <IsPackable>true</IsPackable>
-    <NoWarn>$(NoWarn);IL2026;IL3050;NU1510</NoWarn>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
 
   <ItemGroup>

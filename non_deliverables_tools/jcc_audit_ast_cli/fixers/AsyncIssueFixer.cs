@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace JccAuditCli;
 
 /// <summary>
@@ -9,7 +8,6 @@ public static class AsyncIssueFixer {
     /// <summary>
     /// 加载解决方案，用语义模型检测并修复所有异步相关问题
     /// </summary>
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public static async Task<AsyncIssueFixResult> FixAllAsync(
         string solutionPath, bool dryRun, CancellationToken ct = default) {
 
@@ -47,7 +45,9 @@ public static class AsyncIssueFixer {
                 var newSource = newRoot.ToFullString();
                 if (newSource == root.ToFullString()) { skippedFiles++; continue; }
 
-                var relPath = Path.GetRelativePath(Path.GetDirectoryName(solutionFullPath)!, tree.FilePath);
+                var solutionDir = Path.GetDirectoryName(solutionFullPath)
+                    ?? throw new ArgumentException($"解决方案路径没有父目录: {solutionFullPath}", nameof(solutionFullPath));
+                var relPath = Path.GetRelativePath(solutionDir, tree.FilePath);
                 Console.WriteLine($"  {relPath}: {rewriter.FixedIssues} 个问题修复");
 
                 if (!dryRun)
@@ -97,27 +97,25 @@ internal class AsyncIssueRewriter : CSharpSyntaxRewriter {
         _isTestFile = normalized.Contains(".tests/") || normalized.Contains("/test/");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public override SyntaxNode? VisitLocalDeclarationStatement(LocalDeclarationStatementSyntax node) {
         // 修复4：using → await using（用原始 node 查询 SemanticModel）
         // 只在 async 方法中加 await using（非 async 方法加 await using 会编译失败）
         if (node.UsingKeyword.IsKind(SyntaxKind.UsingKeyword) && !node.AwaitKeyword.IsKind(SyntaxKind.AwaitKeyword)) {
             if (IsInAsyncMethod(node) && IsAsyncDisposableDeclaration(node)) {
                 FixedIssues++;
-                var visited = (LocalDeclarationStatementSyntax)base.VisitLocalDeclarationStatement(node)!;
+                var visited = (LocalDeclarationStatementSyntax)(base.VisitLocalDeclarationStatement(node) ?? node);
                 return AddAwaitToUsing(visited);
             }
         }
         return base.VisitLocalDeclarationStatement(node);
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     public override SyntaxNode? VisitUsingStatement(UsingStatementSyntax node) {
         // 修复4：using → await using（用原始 node 查询 SemanticModel）
         // 只在 async 方法中加 await using
         if (!node.AwaitKeyword.IsKind(SyntaxKind.AwaitKeyword) && IsInAsyncMethod(node) && IsAsyncDisposableUsing(node)) {
             FixedIssues++;
-            var visited = (UsingStatementSyntax)base.VisitUsingStatement(node)!;
+            var visited = (UsingStatementSyntax)(base.VisitUsingStatement(node) ?? node);
             return AddAwaitToUsing(visited);
         }
         return base.VisitUsingStatement(node);

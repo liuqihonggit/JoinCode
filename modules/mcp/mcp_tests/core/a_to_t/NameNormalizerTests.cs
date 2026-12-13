@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Mcp.Tests;
 
 public sealed class NameNormalizerTests {
@@ -29,7 +28,6 @@ public sealed class NameNormalizerTests {
         NameNormalizer.NormalizeForMcp("abcdefgh", maxLength: 5).Should().Be("abcde");
     }
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public void NormalizeForMcp_ThrowsOnNull() {
         Assert.Throws<ArgumentNullException>(() => NameNormalizer.NormalizeForMcp(null!));

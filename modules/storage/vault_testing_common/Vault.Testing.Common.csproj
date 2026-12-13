@@ -6,7 +6,8 @@
     <Description>JoinCode Vault 测试共享辅助类</Description>
     <IsTestProject>false</IsTestProject>
     <ExcludeTestSdk>true</ExcludeTestSdk>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    <!-- 存在 public 顶层类型（跨域被引用），按事实声明；JCC12006 -->
+    <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/vault/Vault.csproj" />

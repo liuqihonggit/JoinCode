@@ -5,7 +5,7 @@
   <RootNamespace>JoinCode.Reasoning.Tests</RootNamespace>
     <AssemblyName>JoinCode.Reasoning.Tests</AssemblyName>
     <Description>JoinCode Reasoning 子系统单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

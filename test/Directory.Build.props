@@ -17,9 +17,10 @@
     <!-- 禁用并行程序集执行，避免多个测试项目同时编译同一依赖 -->
     <DisableParallelization Condition="'$(DisableParallelization)' == ''">false</DisableParallelization>
 
-    <!-- MSBuild 节点复用配置 -->
-    <!-- 使用独立构建节点，避免文件句柄共享导致的锁定问题 -->
-    <BuildInParallel Condition="'$(BuildInParallel)' == ''">false</BuildInParallel>
+    <!-- 注：此处原先有 <BuildInParallel>false</BuildInParallel>，已删除。那是 MSBuild 任务参数，
+         不是项目属性，作为项目属性零消费点、不会关闭任何并行（项目级并行由 -m 控制）。 -->
+    <!-- 测试项目的统一规则豁免（存量欠账，见 TASK226）：与 modules/Directory.Build.props 保持一致 -->
+    <NoWarn>$(NoWarn);JCC3007;JCC3010;JCC3011;JCC3012</NoWarn>
 
     <!-- 每个测试项目使用独立的输出目录，避免 DLL 冲突 -->
     <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>

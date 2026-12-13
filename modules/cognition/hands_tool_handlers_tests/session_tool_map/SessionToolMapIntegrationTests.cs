@@ -1,6 +1,5 @@
 namespace Hands.ToolHandlers.Tests;
 
-#pragma warning disable JCC11003
 
 /// <summary>
 /// SessionToolMap 集成测试 — 验证 KillByAgent 端到端链路（真实进程，非 mock）（ADR 0152）

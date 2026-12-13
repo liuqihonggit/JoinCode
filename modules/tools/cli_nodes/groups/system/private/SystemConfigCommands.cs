@@ -129,8 +129,16 @@ internal static partial class SystemCommands {
     /// 宿主与 exe 共用的规则文件位置：{gitRoot}/.jcc/permission/rules.json。
     /// 不在 git 工作区内返回 null — 宿主此时同样不加载任何规则，这里保持同一语义。
     /// </summary>
-    private static string? RulesPathOrNull() => FindWorkspaceRoot() is { } root
-        ? Path.Combine(root, ".jcc", "permission", "rules.json")
+    /// <remarks>
+    /// 目录单列一个方法：写入端需要 CreateDirectory，而 Path.GetDirectoryName 的返回类型是
+    /// string?（根路径时为 null），会让每个调用点都去处理一个不可能发生的 null。
+    /// </remarks>
+    private static string? RulesDirOrNull() => FindWorkspaceRoot() is { } root
+        ? Path.Combine(root, ".jcc", "permission")
+        : null;
+
+    private static string? RulesPathOrNull() => RulesDirOrNull() is { } dir
+        ? Path.Combine(dir, "rules.json")
         : null;
 
     private static JsonArray LoadRuleNodes() {
@@ -144,10 +152,10 @@ internal static partial class SystemCommands {
     }
 
     private static void SaveRuleNodes(JsonArray rules) {
-        var path = RulesPathOrNull()
+        var dir = RulesDirOrNull()
             ?? throw new InvalidOperationException("当前目录不在 git 工作区内，规则文件无处落脚（宿主此时也不会加载规则）。请先 git init 或在仓库内执行。");
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
-        File.WriteAllText(path, rules.ToJsonString());
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "rules.json"), rules.ToJsonString());
     }
 
     private static string Str(JsonNode? node) {

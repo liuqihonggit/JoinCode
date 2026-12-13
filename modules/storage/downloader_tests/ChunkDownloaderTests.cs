@@ -1,4 +1,3 @@
-// JCC11003 抑制: 存量代码可空抑制, 后续逐步修复
 namespace Downloader.Tests;
 
 /// <summary>
@@ -9,9 +8,17 @@ public sealed class ChunkDownloaderTests {
     private const string Url = "https://example.com/file.bin";
     private const string PartPath = "/tmp/file.part0";
 
+    /// <summary>取出 StubHandler 记录的唯一一个 Range 头 — 缺失即测试前置条件失败, 直接抛出而非静默。</summary>
+    private static System.Net.Http.Headers.RangeItemHeaderValue FirstRequestedRange(StubHandler handler) {
+        var request = handler.LastRequest
+            ?? throw new InvalidOperationException("StubHandler 未记录到任何请求");
+        var rangeHeader = request.Headers.Range
+            ?? throw new InvalidOperationException("请求未携带 Range 头");
+        return rangeHeader.Ranges.First();
+    }
+
     // === Range 请求头正确 ===
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Download_SendsCorrectRangeHeader() {
         var handler = new StubHandler(_ => OkPartial(new byte[1024]));
@@ -20,14 +27,13 @@ public sealed class ChunkDownloaderTests {
         var chunk = new DownloadChunk { Index = 0, Start = 0, End = 1023 };
         await downloader.DownloadAsync(Url, chunk, PartPath);
 
-        var range = handler.LastRequest!.Headers.Range!.Ranges.First();
+        var range = FirstRequestedRange(handler);
         range.From.Should().Be(0);
         range.To.Should().Be(1023);
     }
 
     // === 续传偏移:Downloaded=500 时 Range 从 500 开始 ===
 
-    [SuppressMessage("AotSafety", "JCC11003", Justification = "边界可空抑制: 反射/延迟初始化/解析保证非空")]
     [Fact]
     public async Task Download_WithExistingDownloaded_RangeStartsFromOffset() {
         var handler = new StubHandler(_ => OkPartial(new byte[524]));
@@ -36,7 +42,7 @@ public sealed class ChunkDownloaderTests {
         var chunk = new DownloadChunk { Index = 0, Start = 0, End = 1023, Downloaded = 500 };
         await downloader.DownloadAsync(Url, chunk, PartPath);
 
-        var range = handler.LastRequest!.Headers.Range!.Ranges.First();
+        var range = FirstRequestedRange(handler);
         range.From.Should().Be(500);
         range.To.Should().Be(1023);
     }

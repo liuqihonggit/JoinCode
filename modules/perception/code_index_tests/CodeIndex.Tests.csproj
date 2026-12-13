@@ -5,7 +5,7 @@
   <RootNamespace>CodeIndex.Tests</RootNamespace>
     <AssemblyName>JoinCode.CodeIndex.Tests</AssemblyName>
     <Description>CodeIndex 组件单元测试</Description>
-    <NoWarn>$(NoWarn);JCC3007</NoWarn>
+    
   </PropertyGroup>
 
   <ItemGroup>

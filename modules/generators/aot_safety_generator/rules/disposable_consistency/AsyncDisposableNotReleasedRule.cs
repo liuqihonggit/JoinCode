@@ -8,7 +8,7 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "DisposableConsistency",
     Id = "JCC9108",
     Title = "资源泄漏: IAsyncDisposable 局部变量创建后未释放",
-    Description = "局部变量 '{0}' 类型实现 IAsyncDisposable，但未用 'await using' 声明，方法内也未手动调用 DisposeAsync()。将导致异步资源泄漏(后台任务/Channel/专用线程不退出)，CI 偶发卡死。",
+    Description = "局部变量 '{0}' 类型实现 IAsyncDisposable，但未用 'await using' 声明，方法内也未手动调用 DisposeAsync()。将导致异步资源泄漏(后台任务/Channel/专用线程不退出)，CI 偶发卡死。修复：改为 `await using var {0} = ...;`（作用域结束自动释放）；确需手动管理时，在 finally 里 `await {0}.DisposeAsync().ConfigureAwait(false);`。若所有权已转移（return / 赋字段 / 传入接管方），加 `// not-owning` 或 `// escapes` 注释说明。",
     Category = "DisposableConsistency",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,

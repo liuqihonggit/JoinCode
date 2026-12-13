@@ -267,3 +267,11 @@ dotnet_diagnostic.JCC6803.severity = suggestion
 dotnet_diagnostic.JCC9401.severity = suggestion
 dotnet_diagnostic.JCC9402.severity = suggestion
 dotnet_diagnostic.JCC9403.severity = suggestion
+
+#### LINQ 惯用法（ADR 0207 引导式诊断）：语义等价、替换机械，观察档上架 ####
+dotnet_diagnostic.JCC6020.severity = suggestion
+dotnet_diagnostic.JCC6021.severity = suggestion
+dotnet_diagnostic.JCC6022.severity = suggestion
+dotnet_diagnostic.JCC6023.severity = suggestion
+#### 循环内读时钟：存量需先排查「确实每轮取时间」的合理性，再升档 ####
+dotnet_diagnostic.JCC6031.severity = suggestion

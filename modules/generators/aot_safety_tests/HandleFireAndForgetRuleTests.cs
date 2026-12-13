@@ -2,7 +2,7 @@ namespace AotSafety.Tests;
 
 public class HandleFireAndForgetRuleTests {
     [Fact]
-    public async Task Handle_FireAndForget_ReportsJCC9305() {
+    public async Task Handle_FireAndForget_ReportsJCC9309() {
         var test = new CSharpAnalyzerTest<ConcurrencyRules, DefaultVerifier> {
             ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
             TestCode = """
@@ -21,7 +21,7 @@ public class HandleFireAndForgetRuleTests {
                 }
                 """,
             ExpectedDiagnostics = {
-                new DiagnosticResult("JCC9305", DiagnosticSeverity.Warning).WithLocation(0).WithArguments("TestActor.DoAsync"),
+                new DiagnosticResult("JCC9309", DiagnosticSeverity.Warning).WithLocation(0).WithArguments("TestActor.DoAsync"),
             },
         };
         await test.RunAsync().ConfigureAwait(true);
@@ -73,7 +73,7 @@ public class HandleFireAndForgetRuleTests {
     }
 
     [Fact]
-    public async Task Handle_BareInvocation_ReportsJCC9305() {
+    public async Task Handle_BareInvocation_ReportsJCC9309() {
         var test = new CSharpAnalyzerTest<ConcurrencyRules, DefaultVerifier> {
             ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
             TestCode = """
@@ -92,14 +92,14 @@ public class HandleFireAndForgetRuleTests {
                 }
                 """,
             ExpectedDiagnostics = {
-                new DiagnosticResult("JCC9305", DiagnosticSeverity.Warning).WithLocation(0).WithArguments("TestActor.DoAsync"),
+                new DiagnosticResult("JCC9309", DiagnosticSeverity.Warning).WithLocation(0).WithArguments("TestActor.DoAsync"),
             },
         };
         await test.RunAsync().ConfigureAwait(true);
     }
 
     [Fact]
-    public async Task Handle_BareTaskRun_ReportsJCC9305() {
+    public async Task Handle_BareTaskRun_ReportsJCC9309() {
         var test = new CSharpAnalyzerTest<ConcurrencyRules, DefaultVerifier> {
             ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
             TestCode = """
@@ -117,7 +117,7 @@ public class HandleFireAndForgetRuleTests {
                 }
                 """,
             ExpectedDiagnostics = {
-                new DiagnosticResult("JCC9305", DiagnosticSeverity.Warning).WithLocation(0).WithArguments("Task.Run"),
+                new DiagnosticResult("JCC9309", DiagnosticSeverity.Warning).WithLocation(0).WithArguments("Task.Run"),
             },
         };
         await test.RunAsync().ConfigureAwait(true);

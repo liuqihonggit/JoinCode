@@ -13,7 +13,7 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "MemoryLeak",
     Id = "JCC9307",
     Title = "内存泄漏: Task 遗忘等待",
-    Description = "类型持有 Task 字段 '{0}',但 Dispose/DisposeAsync 未 await Task.WhenAll 等待集合或未 await 等待单字段完成。后台任务可能持有资源,未等待完成即释放会导致资源泄露。",
+    Description = "类型持有 Task 字段 '{0}',但 Dispose/DisposeAsync 未 await Task.WhenAll 等待集合或未 await 等待单字段完成。后台任务可能持有资源,未等待完成即释放会导致资源泄露。修复：在 DisposeAsync 中 `await Task.WhenAll({0}).ConfigureAwait(false); {0}.Clear();`（单字段用 `await {0}.ConfigureAwait(false);`）；同步 Dispose 无法等待时，改用 IAsyncDisposable 或让任务自己带 CancellationToken 并在 Dispose 里先取消。",
     Category = "ResourceSafety",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,

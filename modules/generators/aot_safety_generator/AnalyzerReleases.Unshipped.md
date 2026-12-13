@@ -30,3 +30,9 @@ New Diagnostics:
 - JCC9401: 所有权流: using 变量被外泄给字段/返回值, 与 using 的释放责任冲突导致双重释放 (Rust: cannot move out of borrowed value)。
 - JCC9402: 所有权流: 同一资源实例被多个所有者持有, 每个拥有者都会释放同一实例 (Rust: use of moved value)。
 - JCC9403: 所有权流: 所有权转移后继续使用原变量 (Rust: use of moved value), 原变量语义上已失效。
+- JCC6020: LINQ 冗余: Where(pred) 后接终结方法, 应把谓词直接传给终结方法, 诊断含替换后完整表达式。
+- JCC6021: LINQ 冗余: Count() 与 0 比较应改用 Any(), 首个元素即可短路。
+- JCC6022: LINQ 冗余: Select(x => x) 恒等投影应删除, 仅多一层迭代器与委托分配。
+- JCC6023: LINQ 冗余: ToList()/ToArray() 仅为取数量应直接 Count(), 避免整份物化拷贝。
+- JCC6031: 性能/可测试性: 循环内反复读取当前时间, 应提到循环外取快照或注入 TimeProvider。
+- JCC9309: Actor Handle fire-and-forget 必须通过 RegisterInFlight 注册 (原误用 JCC9305, 与局部泄漏规则重号, 2026-12-13 改号)。

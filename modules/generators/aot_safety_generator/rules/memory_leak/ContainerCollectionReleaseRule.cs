@@ -11,7 +11,7 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "MemoryLeak",
     Id = "JCC9306",
     Title = "内存泄漏: 容器释放不完备",
-    Description = "类型持有 IDisposable 元素的集合字段 '{0}',但 Dispose/DisposeAsync 未遍历释放所有元素。容器 Dispose 漏掉任一元素将导致资源泄漏。",
+    Description = "类型持有 IDisposable 元素的集合字段 '{0}',但 Dispose/DisposeAsync 未遍历释放所有元素。容器 Dispose 漏掉任一元素将导致资源泄漏。修复：在 Dispose 中遍历释放并清空 —— `foreach (var item in {0}) item?.Dispose(); {0}.Clear();`。若元素有依赖顺序（如后注册的先关），改用倒序 for：`for (var i = {0}.Count - 1; i >= 0; i--) {0}[i]?.Dispose();`。",
     Category = "ResourceSafety",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,

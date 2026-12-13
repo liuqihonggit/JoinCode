@@ -14,7 +14,7 @@ namespace AotSafety.Generator.Rules;
     AnalyzerId = "MemoryLeak",
     Id = "JCC9308",
     Title = "内存泄漏: 事件订阅未取消",
-    Description = "接收者 '{0}' 的事件 '{1}' 订阅了但在 Dispose/DisposeAsync 中未取消订阅,将导致订阅方无法被 GC 回收。",
+    Description = "接收者 '{0}' 的事件 '{1}' 订阅了但在 Dispose/DisposeAsync 中未取消订阅,将导致订阅方无法被 GC 回收。修复：与订阅严格成对地取消 —— 在 Dispose 中写 `{0}.{1} -= On{1};`（处理器必须是同一个方法组或同一个委托实例；写 lambda 会因委托不相等而取消失败）。多处订阅时统一改用 CompositeDisposable 登记，随容器一起释放。",
     Category = "ResourceSafety",
     Severity = DiagnosticSeverity.Warning,
     IsEnabledByDefault = true,

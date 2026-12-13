@@ -20,7 +20,15 @@ public sealed class PluginCommand : ChatCommandBase {
         var pluginManager = context.GetCommandServices().PluginManager;
         var args = ChatCommandBase.GetNormalizedArgs(context);
 
-        if (string.IsNullOrEmpty(args) || args.Equals("list", StringComparison.OrdinalIgnoreCase)) {
+        if (string.IsNullOrEmpty(args)) {
+            return await ListPluginsAsync(pluginManager).ConfigureAwait(false);
+        }
+
+        if (ChatCommandBase.TryTakeSubCommand(args, "list", out var listArgs)) {
+            if (!string.IsNullOrEmpty(listArgs)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {listArgs}。用法: /plugin list{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
             return await ListPluginsAsync(pluginManager).ConfigureAwait(false);
         }
 

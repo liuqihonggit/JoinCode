@@ -49,6 +49,18 @@ public sealed class HooksCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ListWithExtraArgs_RejectedWithoutLoadingHooks() {
+        var (cmd, manager, context) = Arrange(arguments: "list extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /hooks list");
+        manager.Verify(m => m.LoadAllHooksAsync(It.IsAny<CancellationToken>()), Times.Never,
+            "参数错误时不应加载 Hook 配置");
+    }
+
+    [Fact]
     public async Task Execute_ListEmptyConfig_ShowsEmptyHint() {
         var (cmd, _, context) = Arrange(arguments: "");
 

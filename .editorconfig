@@ -261,3 +261,9 @@ dotnet_diagnostic.JCC10011.severity = warning
 dotnet_diagnostic.JCC6801.severity = suggestion
 dotnet_diagnostic.JCC6802.severity = suggestion
 dotnet_diagnostic.JCC6803.severity = suggestion
+
+#### 所有权流（ADR 0205 L2 + Rust 所有权语义映射）：观察档上架 ####
+#### 9401 观察期最短，存量清理后第一个升 warning；9402/9403 需先确认分支敏感误报率 ####
+dotnet_diagnostic.JCC9401.severity = suggestion
+dotnet_diagnostic.JCC9402.severity = suggestion
+dotnet_diagnostic.JCC9403.severity = suggestion

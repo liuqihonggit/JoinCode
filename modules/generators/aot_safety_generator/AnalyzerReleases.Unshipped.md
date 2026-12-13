@@ -27,3 +27,6 @@ New Diagnostics:
 - JCC6801: 经典错误: for 循环变量被 lambda 捕获，回调可能全部读到终值。
 - JCC6802: 经典错误: 循环内 new Random() 会得到相同种子，随机数不随机。
 - JCC6803: 经典错误: foreach 内修改正在枚举的集合会抛 InvalidOperationException。
+- JCC9401: 所有权流: using 变量被外泄给字段/返回值, 与 using 的释放责任冲突导致双重释放 (Rust: cannot move out of borrowed value)。
+- JCC9402: 所有权流: 同一资源实例被多个所有者持有, 每个拥有者都会释放同一实例 (Rust: use of moved value)。
+- JCC9403: 所有权流: 所有权转移后继续使用原变量 (Rust: use of moved value), 原变量语义上已失效。

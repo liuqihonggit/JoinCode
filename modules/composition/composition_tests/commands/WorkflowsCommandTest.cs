@@ -63,6 +63,18 @@ public sealed class WorkflowsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ListWithExtraArgs_RejectedWithoutReadingPlugins() {
+        var (cmd, manager, _, context) = Arrange(arguments: "list extra", loadedWorkflows: ["wf"]);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /workflows list");
+        manager.Verify(m => m.LoadedWorkflowPluginNames, Times.Never,
+            "参数错误时不应读取插件列表");
+    }
+
+    [Fact]
     public async Task Execute_ListArg_WithLoadedWorkflows_RendersNames() {
         var (cmd, manager, _, context) = Arrange(arguments: "list", loadedWorkflows: ["deploy-wf", "test-wf"]);
 

@@ -26,6 +26,12 @@ public sealed class IdeCommand : ChatCommandBase {
         var parts = arg.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         var subCommand = parts.Length > 0 ? parts[0] : "";
 
+        // open 之外的子命令都是无参操作，多余的 token 不能静默丢弃
+        if (parts.Length > 1 && subCommand is not (PlatformActionEnumConstants.Open or "o")) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {parts[1]}。用法: /ide [detect|connect|disconnect|status|open <文件>]{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         switch (subCommand) {
             case PlatformActionEnumConstants.Detect:
             HandleDetect(ideService);

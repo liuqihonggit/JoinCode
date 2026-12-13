@@ -15,6 +15,7 @@ tools:
     mode: host
   - id: agents
     mode: host
+    aliases: [agent]
   - id: analyze
     mode: host
   - id: ask

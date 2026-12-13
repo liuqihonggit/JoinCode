@@ -29,10 +29,15 @@ public sealed class ConfigCommand : ChatCommandBase {
             case CrudActionEnumConstants.Remove:
             case CrudActionEnumConstants.Delete:
             case CrudActionEnumConstants.Rm:
+            case "unset":
             await RemoveConfigAsync(context, args).ConfigureAwait(false);
             break;
             case CrudActionEnumConstants.List:
             case CrudActionEnumConstants.Ls:
+            if (args.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: /config list{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
             await ListConfigAsync(context).ConfigureAwait(false);
             break;
             // 拼错的子命令不能静默退化成列表：/config sett 看起来「执行成功」，实际什么也没改

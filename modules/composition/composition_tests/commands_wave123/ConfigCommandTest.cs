@@ -83,6 +83,29 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ListWithExtraArgs_RejectedWithoutReadingConfig() {
+        var (cmd, config, context) = Arrange(arguments: "list extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /config list");
+        config.Verify(c => c.GetAllAsync(It.IsAny<CancellationToken>()), Times.Never,
+            "参数错误时不应读取配置");
+    }
+
+    [Fact]
+    public async Task Execute_UnsetAlias_RemovesConfig() {
+        var (cmd, config, context) = Arrange(arguments: "unset theme");
+        config.Setup(c => c.RemoveAsync("theme", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("已移除: theme");
+        config.Verify(c => c.RemoveAsync("theme", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Execute_SetKnownKey_PersistsAndShowsDescription() {
         var (cmd, config, context) = Arrange(arguments: "set theme dark");
 

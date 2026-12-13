@@ -34,6 +34,13 @@ public sealed partial class ClearCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>表示异步操作的任务，承载命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        // /clear 会换会话代并清空上下文，任何额外参数都不能被静默忽略
+        var args = GetSplitArgs(context);
+        if (args.Length > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args)}。用法: /clear{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         // 对齐 TS: clearConversation — 直接清除，无需确认
         // TS 没有 --force 标志，直接执行清除
 

@@ -282,6 +282,10 @@ public sealed class McpCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp reconnect <server-name>{AnsiStyleEnumConstants.Reset}");
             return;
         }
+        if (args.Length > 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}。用法: /mcp reconnect <server-name>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
 
         var serverName = args[1];
         if (ResolveMcpRegistry(context) is not { } mcpRegistry) {

@@ -13,6 +13,12 @@ public sealed class DesktopCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文，包含会话 ID 与取消令牌</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        var args = GetSplitArgs(context);
+        if (args.Length > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args)}。用法: /desktop{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
         var handoffService = ChatCommandBase.GetService<IDesktopHandoffService>(context);
 
         if (handoffService is null)

@@ -168,6 +168,6 @@ public sealed class AgentsCommandTest {
         var cmd = new AgentsCommand();
         cmd.Name.Should().Be("agents");
         cmd.Usage.Should().StartWith("/agents");
-        cmd.Aliases.Should().BeEmpty();
+        cmd.Aliases.Should().Contain("agent", "用户很自然会输入 /agent，不能只提示 /agents");
     }
 }

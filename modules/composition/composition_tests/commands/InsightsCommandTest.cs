@@ -220,6 +220,35 @@ public sealed class InsightsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_DefaultMode_ChatFailure_ShowsFriendlyWarningWithoutThrowing() {
+        var chat = new Mock<IChatService>();
+        chat.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("HTTP 400: 凭据已被上游拒绝"));
+        var (cmd, context, _) = Arrange(arguments: "", scanner: null, chat: chat);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未生成洞察（模型或网络不可用）");
+        output.Should().Contain("/insights stats");
+        output.Should().NotContain("at Infrastructure", "普通模型失败不应把中间件堆栈倒给用户");
+    }
+
+    [Fact]
+    public async Task Execute_DefaultMode_ChatFallbackText_ShowsFriendlyWarning() {
+        var chat = new Mock<IChatService>();
+        chat.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("抱歉，我无法生成回复。");
+        var (cmd, context, _) = Arrange(arguments: "", scanner: null, chat: chat);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未生成洞察（模型或网络不可用）");
+        output.Should().NotContain("抱歉，我无法生成回复", "通用兜底文案不能伪装成洞察结果");
+    }
+
+    [Fact]
     public async Task Execute_DefaultMode_WithSessions_SendsCrossSessionPrompt() {
         var scanner = ScannerWithSessions(Session());
         var (cmd, context, chat) = Arrange(arguments: "", scanner: scanner);

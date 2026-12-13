@@ -20,6 +20,16 @@ public sealed class PermissionsCommand : ChatCommandBase {
         var crudAction = CrudActionExtensions.FromValue(action);
         var permAction = PermissionsActionExtensions.FromValue(action);
 
+        // list/clear 不接受额外参数；clear 是破坏性操作，拼错参数不能走到确认后仍清空
+        if ((crudAction is CrudAction.List or CrudAction.Ls)
+            && RejectExtraArgs(args, 1, "/permissions list")) {
+            return ChatCommandResult.Continue();
+        }
+        if (permAction is PermissionsAction.Clear
+            && RejectExtraArgs(args, 1, "/permissions clear")) {
+            return ChatCommandResult.Continue();
+        }
+
         switch (crudAction, permAction) {
             case (CrudAction.List, _):
             case (CrudAction.Ls, _):
@@ -275,22 +285,27 @@ public sealed class PermissionsCommand : ChatCommandBase {
         switch (action) {
             case "approve":
             case "allow":
+                if (RejectExtraArgs(args, 3, "/permissions pending approve <id>")) break;
                 ResolveOne(resolver, args, PendingConfirmationDecision.Approve);
                 break;
             case "deny":
             case "reject":
+                if (RejectExtraArgs(args, 3, "/permissions pending deny <id>")) break;
                 ResolveOne(resolver, args, PendingConfirmationDecision.Deny);
                 break;
             case "approve-all":
             case "allow-all":
+                if (RejectExtraArgs(args, 2, PendingUsage)) break;
                 ResolveBatch(resolver, PendingConfirmationDecision.Approve);
                 break;
             case "deny-all":
             case "reject-all":
+                if (RejectExtraArgs(args, 2, PendingUsage)) break;
                 ResolveBatch(resolver, PendingConfirmationDecision.Deny);
                 break;
             case CrudActionEnumConstants.List:
             case "ls":
+                if (RejectExtraArgs(args, 2, "/permissions pending list")) break;
                 RenderPendingList(resolver);
                 break;
             default:
@@ -397,6 +412,16 @@ public sealed class PermissionsCommand : ChatCommandBase {
         var subAction = args.Length > 1 ? args[1].ToLowerInvariant() : CrudActionEnumConstants.List;
         var subCrudAction = CrudActionExtensions.FromValue(subAction);
         var subPermAction = PermissionsActionExtensions.FromValue(subAction);
+
+        // list/show/clear 不接受路径；只有 add/remove 才允许路径含空格
+        if (((subCrudAction is CrudAction.List or CrudAction.Ls) || subPermAction is PermissionsAction.Show)
+            && RejectExtraArgs(args, 2, "/permissions workspace list")) {
+            return;
+        }
+        if (subPermAction is PermissionsAction.Clear
+            && RejectExtraArgs(args, 2, "/permissions workspace clear")) {
+            return;
+        }
 
         switch (subCrudAction, subPermAction) {
             case (CrudAction.List, _):
@@ -507,6 +532,14 @@ public sealed class PermissionsCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"{TerminalColors.Success}{L.T(StringKey.PermissionsWorkspaceCleared)}{AnsiStyleEnumConstants.Reset}");
 
         return Task.CompletedTask;
+    }
+
+    private static bool RejectExtraArgs(string[] args, int consumed, string usage) {
+        if (args.Length <= consumed) return false;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[consumed..])}{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"用法: {usage}");
+        return true;
     }
 
     private static ITrustFolderManager? ResolveTrustFolderManager(ChatCommandContext context) {

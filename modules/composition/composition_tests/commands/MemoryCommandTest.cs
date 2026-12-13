@@ -196,6 +196,23 @@ public sealed class MemoryCommandTest {
     }
 
     [Theory]
+    [InlineData("add 关键结论 --type bogus")]
+    [InlineData("add 关键结论 --type")]
+    [InlineData("add 关键结论 --tags")]
+    [InlineData("add 关键结论 --bogus x")]
+    public async Task Execute_Add_InvalidOptions_RejectWithoutPersisting(string arguments) {
+        var memoryService = CreateMemoryService();
+        var (cmd, context) = Arrange(arguments, memoryService: memoryService);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().NotContain("记忆已添加");
+        memoryService.Verify(s => s.AddMemoryAsync(It.IsAny<string>(), It.IsAny<MemoryType>(), It.IsAny<string?>(), It.IsAny<List<string>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "选项非法时不能按默认类型落库");
+    }
+
+    [Theory]
     [InlineData("search keyword")]
     [InlineData("db")]
     [InlineData("stats")]

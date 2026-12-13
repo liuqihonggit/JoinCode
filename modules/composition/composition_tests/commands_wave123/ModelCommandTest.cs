@@ -143,6 +143,17 @@ public sealed class ModelCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ListArg_ShowsSamePickerAsNoArgs() {
+        var (cmd, context, _, _) = Arrange("list", catalog: CreateCatalog(), fastMode: CreateFastMode());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("=== 模型列表 (OpenAI) ===", "/model list 应等价于 /model 的查看列表");
+        output.Should().NotContain("未知模型: list");
+    }
+
+    [Fact]
     public async Task Execute_Info_ShowsCurrentModelInfo() {
         var (cmd, context, _, _) = Arrange("info", catalog: CreateCatalog(), fastMode: CreateFastMode());
 
@@ -227,6 +238,19 @@ public sealed class ModelCommandTest {
         output.Should().Contain("已切换模型: my-model");
         fastMode.Verify(f => f.SetPrimaryModel("my-model"), Times.Once);
         config.Verify(c => c.SetAsync("model", "my-model", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_SetVerb_SwitchesLikeBareModelId() {
+        var fastMode = CreateFastMode();
+        var (cmd, context, _, config) = Arrange("set my-model", catalog: CreateCatalog(aliasResolution: null, extraModels: ["my-model"]), fastMode: fastMode);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已切换模型: my-model", "/model set <id> 应与裸模型 ID 等价");
+        output.Should().NotContain("未知模型: set");
+        fastMode.Verify(f => f.SetPrimaryModel("my-model"), Times.Once);
     }
 
     [Fact]
@@ -340,7 +364,7 @@ public sealed class ModelCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知参数: extra");
-        output.Should().Contain("/model [model-id|default|info]");
+        output.Should().Contain("/model [list|model-id|default|info]");
         output.Should().NotContain("已切换模型", "多余 token 时输入有误，不能按第一个词静默切换");
     }
 
@@ -348,8 +372,8 @@ public sealed class ModelCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ModelCommand();
         cmd.Name.Should().Be("model");
-        cmd.Usage.Should().Be("/model [model-id|default|info]");
-        cmd.ArgumentHint.Should().Be("[model-id|default|info]");
+        cmd.Usage.Should().Be("/model [list|model-id|default|info]");
+        cmd.ArgumentHint.Should().Be("[list|model-id|default|info]");
         cmd.Description.Should().Contain("切换或查看模型");
     }
 }

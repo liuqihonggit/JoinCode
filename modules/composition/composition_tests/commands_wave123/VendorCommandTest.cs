@@ -63,6 +63,31 @@ public sealed class VendorCommandTest {
     }
 
     [Fact]
+    public async Task Execute_ListExtraArg_ShowsUsageInsteadOfUnknownVendor() {
+        var (cmd, context, _) = Arrange("list extra", workflowConfig: CreateConfig());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("用法: /vendor list");
+        output.Should().NotContain("未知供应商: list extra");
+    }
+
+    [Fact]
+    public async Task Execute_SetVerb_SwitchesLikeBareProvider() {
+        var switchService = new Mock<IProviderSwitchService>();
+        switchService.Setup(s => s.SwitchTo("deepseek"))
+            .Returns(ProviderSwitchResult.Switched("deepseek", "ds-model", []));
+        var (cmd, context, _) = Arrange("set deepseek", switchService: switchService, workflowConfig: CreateConfig());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已切换供应商: openai → deepseek", "/vendor set <provider> 应与裸供应商名等价");
+        output.Should().NotContain("未知供应商: set");
+    }
+
+    [Fact]
     public async Task Execute_SwitchWhenVendorUnset_ShowsUnsetInsteadOfBlank() {
         var switchService = new Mock<IProviderSwitchService>();
         switchService.Setup(s => s.SwitchTo("deepseek"))
@@ -296,8 +321,8 @@ public sealed class VendorCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new VendorCommand();
         cmd.Name.Should().Be("vendor");
-        cmd.Usage.Should().Be("/vendor [名称|list]");
-        cmd.ArgumentHint.Should().Be("[provider|list]");
+        cmd.Usage.Should().Be("/vendor [list|provider|set provider]");
+        cmd.ArgumentHint.Should().Be("[list|provider|set provider]");
         cmd.Description.Should().Contain("供应商");
     }
 }

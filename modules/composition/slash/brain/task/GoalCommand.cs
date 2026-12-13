@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /goal 命令 — 目标自主循环引擎，支持 GoalSpec 收集模式、生命周期管理（pause/resume/clear）和定时目标模式。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Goal, Description = "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）", Usage = "/goal [初始提示] [--constraint '约束'] [--budget <token数>] | /goal pause | /goal resume | /goal clear | /goal --cron <表达式> <描述>", Category = ChatCommandCategory.Task, ArgumentHint = "[初始提示|子命令]")]
-[ChatCommandArg("subcommand", Type = "string", Description = "生命周期子命令,省略时进入 GoalSpec 收集模式或显示状态", Enum = new[] { "pause", "resume", "clear", "stop", "off", "reset", "cancel" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Goal, Description = "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）", Usage = "/goal [初始提示] [--constraint '约束'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal clear | /goal --cron <表达式> <描述>", Category = ChatCommandCategory.Task, ArgumentHint = "[初始提示|status|list|子命令]")]
+[ChatCommandArg("subcommand", Type = "string", Description = "生命周期/状态子命令,省略时进入 GoalSpec 收集模式或显示状态", Enum = new[] { "status", "list", "pause", "resume", "clear", "stop", "off", "reset", "cancel" })]
 [ChatCommandArg("objective", Type = "string", Description = "目标描述/初始提示,作为自主循环的目标")]
 [ChatCommandArg("constraint", Type = "array", Description = "约束条件,可多次指定 --constraint", ItemsType = "string", ItemsDescription = "单条约束文本")]
 [ChatCommandArg("budget", Type = "number", Description = "Token 预算上限")]
@@ -53,6 +53,13 @@ public sealed partial class GoalCommand : ChatCommandBase {
         var subCommand = parts[0].ToLowerInvariant();
 
         switch (subCommand) {
+            case "status":
+            case "list":
+            if (HasExtraLifecycleArgs(parts, subCommand)) break;
+            await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
+            ShowStatus(goalEngine);
+            break;
+
             case ResumeLifecycleEnumConstants.Pause:
             if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Pause)) break;
             if (goalEngine.CurrentState is null) {
@@ -131,10 +138,27 @@ public sealed partial class GoalCommand : ChatCommandBase {
         var subCommand = parts[0].ToLowerInvariant();
 
         switch (subCommand) {
+            case "status":
+            case "list":
+            if (HasExtraLifecycleArgs(parts, subCommand)) break;
+            await registry.RehydrateAllAsync(context.CancellationToken).ConfigureAwait(false);
+            var statusGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+            if (statusGoals.Count > 0) {
+                ShowGoalsList(statusGoals);
+            } else {
+                ShowNoActiveGoals();
+            }
+            break;
+
             case ResumeLifecycleEnumConstants.Pause:
             if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Pause)) break;
-            if ((await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false)).Count == 0) {
+            var pauseGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+            if (pauseGoals.Count == 0) {
                 WriteNoGoalToControl("暂停");
+                break;
+            }
+            if (pauseGoals.All(g => g.Status == GoalStatus.Paused)) {
+                TerminalHelper.WriteLine("目标已处于暂停状态，无需重复暂停");
                 break;
             }
             await registry.PauseAsync(context.CancellationToken).ConfigureAwait(false);
@@ -143,8 +167,14 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
             case ResumeLifecycleEnumConstants.Resume:
             if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Resume)) break;
-            if ((await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false)).Count == 0) {
+            var resumeGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+            if (resumeGoals.Count == 0) {
                 WriteNoGoalToControl("恢复");
+                break;
+            }
+            if (!resumeGoals.Any(g => g.Status == GoalStatus.Paused)) {
+                TerminalHelper.WriteLine("没有暂停中的目标，无需恢复");
+                ShowGoalsList(resumeGoals);
                 break;
             }
             await registry.ResumeAsync(context.CancellationToken).ConfigureAwait(false);
@@ -431,6 +461,10 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
         remaining = string.Empty;
         return input;
+    }
+
+    private static void ShowNoActiveGoals() {
+        TerminalHelper.WriteLine("当前没有活跃目标");
     }
 
     private static void ShowStatus(IGoalEngine goalEngine) {

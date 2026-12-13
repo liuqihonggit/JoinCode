@@ -4,7 +4,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /vendor 命令 — 查看或切换 LLM 供应商
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Vendor, Description = "查看或切换 LLM 供应商", Usage = "/vendor [名称|list]", Category = ChatCommandCategory.Model, ArgumentHint = "[provider|list]")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Vendor, Description = "查看或切换 LLM 供应商", Usage = "/vendor [list|provider|set provider]", Category = ChatCommandCategory.Model, ArgumentHint = "[list|provider|set provider]")]
 // Enum 列表委托 VendorKindEnumConstants + CrudActionEnumConstants.List,与 VendorKind 枚举保持同步
 [ChatCommandArg("name", Type = "string", Description = "供应商名称或 list", Enum = [VendorKindEnumConstants.OpenAi, VendorKindEnumConstants.Anthropic, VendorKindEnumConstants.DeepSeek, VendorKindEnumConstants.Azure, VendorKindEnumConstants.Agnes, VendorKindEnumConstants.Sensenova, VendorKindEnumConstants.Bedrock, VendorKindEnumConstants.Zhipu, VendorKindEnumConstants.Jev, CrudActionEnumConstants.List])]
 public sealed class VendorCommand : ChatCommandBase {
@@ -35,6 +35,25 @@ public sealed class VendorCommand : ChatCommandBase {
                 TerminalHelper.WriteLine($"  {value}{marker}");
             }
             return ChatCommandResult.Continue();
+        }
+
+        // list/ls 是只读子命令：带多余参数时必须报用法，不能落到「未知供应商: list extra」
+        if (args.StartsWith("list ", StringComparison.Ordinal) || args.StartsWith("ls ", StringComparison.Ordinal)) {
+            TerminalHelper.WriteLine($"用法: /vendor list{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        // 支持 /vendor set <name> 的动词写法；供应商名本身不含空格
+        if (args.Equals("set", StringComparison.OrdinalIgnoreCase)) {
+            TerminalHelper.WriteLine($"用法: /vendor set <provider>{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+        if (args.StartsWith("set ", StringComparison.OrdinalIgnoreCase)) {
+            args = args[4..].Trim();
+            if (args.Length == 0 || args.Contains(' ', StringComparison.Ordinal)) {
+                TerminalHelper.WriteLine($"用法: /vendor set <provider>{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
         }
 
         // 校验目标供应商（FromValue 大小写不敏感由枚举值精确匹配保证）

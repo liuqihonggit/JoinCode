@@ -425,6 +425,75 @@ public sealed class GoalCommandTest {
         registry.Verify(r => r.PauseAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Fact]
+    public async Task Execute_StatusArg_ShowsStatusWithoutStartingGoal() {
+        var engine = CreateEngine(currentState: Goal());
+        var (cmd, context) = Arrange(arguments: "status", engine: engine);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "/goal status 是只读查询，不能启动新的 GoalSpec 收集");
+        output.Should().Contain("  目标: 优化启动性能", "status 应显示当前目标而不是把 status 当初始提示");
+        output.Should().Contain("  ID: goal-1");
+    }
+
+    [Fact]
+    public async Task Execute_StatusArg_NoGoal_DoesNotStartCollection() {
+        var engine = CreateEngine(currentState: null);
+        var (cmd, context) = Arrange(arguments: "status", engine: engine);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前没有活跃目标");
+        engine.Verify(e => e.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "无目标时 /goal status 只能报告空状态");
+    }
+
+    [Fact]
+    public async Task Execute_RegistryStatus_NoGoals_DoesNotStartCollection() {
+        var registry = new Mock<IGoalRegistry>();
+        registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        var (cmd, context) = Arrange(arguments: "list", registry: registry);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前没有活跃目标");
+        registry.Verify(r => r.StartAsync(It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "/goal list 是只读查询，不能把 list 当初始提示启动目标");
+    }
+
+    [Fact]
+    public async Task Execute_RegistryPause_WhenAlreadyPaused_DoesNotClaimPausedAgain() {
+        var registry = new Mock<IGoalRegistry>();
+        registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Goal(status: GoalStatus.Paused)]);
+        registry.Setup(r => r.PauseAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        var (cmd, context) = Arrange(arguments: "pause", registry: registry);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("目标已处于暂停状态，无需重复暂停");
+        output.Should().NotContain("◎ /goal 已暂停");
+        registry.Verify(r => r.PauseAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_RegistryResume_WhenRunning_DoesNotClaimResumed() {
+        var registry = new Mock<IGoalRegistry>();
+        registry.Setup(r => r.ListActiveGoalsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Goal()]);
+        registry.Setup(r => r.ResumeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        var (cmd, context) = Arrange(arguments: "resume", registry: registry);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+        var clean = StripAnsi(output);
+
+        clean.Should().Contain("没有暂停中的目标，无需恢复");
+        clean.Should().NotContain("◎ /goal 已恢复");
+        registry.Verify(r => r.ResumeAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     /// <summary>生产 bug 登记(TASK065 brain 域,第五波已修复): usage 提示 "/goal [初始提示] [--constraint '约束'] [--budget N]"
     /// 的文档形态(目标在前、选项在后)曾不被 ParseGoalArgs 支持 — 选项剥离仅匹配 remaining 开头,
     /// 目标在前时整个字符串(含 --constraint/--budget 原文)作为 objective 传入 GoalSpecPromptBuilder。

@@ -24,6 +24,7 @@ global using Core.Utils;
 global using FluentAssertions;
 global using Infrastructure.Localization;
 global using Infrastructure.Pipeline;
+global using Infrastructure.Shell;
 global using IO.FileSystem;
 global using JoinCode.Abstractions.ChatCommands;
 global using JoinCode.Abstractions.Configuration;

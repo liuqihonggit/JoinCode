@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **160** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **164** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 | 变量 | 读取点 |
 |---|---|
@@ -50,6 +50,10 @@
 | `JCC_CUSTOM_MODEL_OPTION_NAME` | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
 | `JCC_DEBUGLOG` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs`, `modules/abstractions/abstractions_utils/diagnostics/Diag.cs`, `modules/apps/cli/core/commands/core/Program.Diagnostics.cs` 等 6 处 |
 | `JCC_DEBUG_TIMING` | `modules/abstractions/abstractions_utils/core/misc/PerfTimer.cs` |
+| `JCC_DELETION_CAUTION_BYTES` | `modules/guard/guard_hooks/execution/interception/defense/DeletionConfirmNode.cs` |
+| `JCC_DELETION_CONFIRM` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
+| `JCC_DELETION_SCAN_BUDGET_MS` | `modules/guard/guard_hooks/execution/interception/defense/DeletionConfirmNode.cs` |
+| `JCC_DELETION_SCAN_MAX_FILES` | `modules/guard/guard_hooks/execution/interception/defense/DeletionConfirmNode.cs` |
 | `JCC_DIAG_TARGET` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
 | `JCC_DISABLE_RETRY` | `modules/cognition/brain_other_tests/query/core/QueryEngineTests.cs`, `modules/cognition/brain_query/query2/token_budget/core/QueryEngine.ExecutionSettings.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
 | `JCC_DISABLE_STREAMING_FALLBACK` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |

@@ -15,6 +15,10 @@ parts:
     type: Core.Hooks.ToolPermission.Handlers.CoordinatorHandler
   - id: service/DangerousCommandNode
     type: Core.Hooks.Execution.Interception.Defense.DangerousCommandNode
+  - id: service/IDeletionFactsProvider
+    type: Core.Hooks.Execution.Interception.Defense.DeletionFactsProvider
+  - id: service/DeletionConfirmNode
+    type: Core.Hooks.Execution.Interception.Defense.DeletionConfirmNode
   - id: service/GitPushCiGuardNode
     type: Core.Hooks.Execution.Interception.Defense.GitPushCiGuardNode
   - id: service/IAsyncHookRegistry

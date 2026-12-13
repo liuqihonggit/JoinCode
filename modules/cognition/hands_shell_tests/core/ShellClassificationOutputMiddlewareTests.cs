@@ -43,6 +43,75 @@ public class ShellClassificationMiddlewareTests {
         diagnostic.Details.Should().Contain(d => d.Key == "command" && d.Value == "rm -rf /");
         diagnostic.Details.Should().Contain(d => d.Key == "danger_level" && d.Value == "High");
     }
+
+    private static Mock<ISystemActuator> CreateActuator() {
+        var mock = new Mock<ISystemActuator>();
+        mock.SetupGet(x => x.Kind).Returns(SystemActuatorKind.Bash);
+        mock.SetupGet(x => x.ShellPath).Returns("bash");
+        return mock;
+    }
+
+    private static ShellClassificationMiddleware CreateDestructiveMiddleware() {
+        var classifier = new Mock<ICommandClassifier>();
+        classifier.Setup(x => x.Classify(It.IsAny<ShellCommand>(), It.IsAny<string>()))
+            .Returns(new CommandClassification(CommandCategory.Destructive, [CommandRisk.FileDeletion], "recursive delete"));
+        return new ShellClassificationMiddleware(classifier.Object);
+    }
+
+    private static ShellPipelineContext CreateContext(string command, string? confirmed, string? hash) => new() {
+        Command = command,
+        Provider = CreateActuator().Object,
+        ConfirmedCommand = confirmed,
+        ArgvHash = hash,
+    };
+
+    [Fact]
+    public async Task InvokeAsync_Destructive_NoConfirm_StillBlocked() {
+        await using var sut = CreateDestructiveMiddleware();
+        var context = CreateContext("rm -rf ./target", null, null);
+
+        await sut.InvokeAsync(context, static (_, _) => Task.CompletedTask, CancellationToken.None);
+
+        context.Result.Should().NotBeNull("无确认时 Destructive 必须仍被拦截");
+        context.Result!.IsError.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Destructive_ValidSecondRound_Defers() {
+        await using var sut = CreateDestructiveMiddleware();
+        var command = "rm -rf ./target";
+        var hash = new ArgvHashNode().ComputeArgvHash(command);
+        var context = CreateContext(command, command, hash);
+
+        await sut.InvokeAsync(context, static (_, _) => Task.CompletedTask, CancellationToken.None);
+
+        context.Result.Should().BeNull("逐字一致 + hash 匹配的第二轮须退让放行");
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Destructive_WrongHash_StillBlocked() {
+        await using var sut = CreateDestructiveMiddleware();
+        var command = "rm -rf ./target";
+        var context = CreateContext(command, command, "#BADBAD");
+
+        await sut.InvokeAsync(context, static (_, _) => Task.CompletedTask, CancellationToken.None);
+
+        context.Result.Should().NotBeNull("错误 hash 不得退让");
+        context.Result!.IsError.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task InvokeAsync_NonDeletionDestructive_ValidSecondRound_StillBlocked() {
+        await using var sut = CreateDestructiveMiddleware();
+        var command = "git reset --hard HEAD";
+        var hash = new ArgvHashNode().ComputeArgvHash(command);
+        var context = CreateContext(command, command, hash);
+
+        await sut.InvokeAsync(context, static (_, _) => Task.CompletedTask, CancellationToken.None);
+
+        context.Result.Should().NotBeNull("非删除命令不得借删除确认码绕过 Destructive 分类");
+        context.Result!.IsError.Should().BeTrue();
+    }
 }
 
 /// <summary>

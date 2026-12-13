@@ -15,13 +15,25 @@ public sealed partial class ShellClassificationMiddleware : ServiceEntity, IShel
     }
     private readonly ICommandClassifier? _commandClassifier;
 
+    // 与 BashDefenseService/DeletionConfirmNode 共用同一确认码算法（唯一真相源，无状态纯函数）。
+    private static readonly ArgvHashNode ConfirmHashNode = new();
+
     /// <inheritdoc />
 
     /// <inheritdoc />
 
     /// <inheritdoc />
     public Task InvokeAsync(ShellPipelineContext context, MiddlewareDelegate<ShellPipelineContext> next, CancellationToken ct) {
-        var dangerError = ClassifyCommand(context.Command, context.WorkingDirectory);
+        // 二阶段确认第二轮：仅删除命令 + 命令逐字回传 + argv hash 匹配时，Destructive 分类才退让。
+        // 限定删除命令是防止该分支被当成任意 Destructive 命令的自助放行口；PathViolation 等分类不受影响。
+        var confirmedSecondRound =
+            JccFeatureFlags.DeletionConfirmEnabled &&
+            DeletionConfirmNode.IsDeletionCommand(context.Command) &&
+            context.ConfirmedCommand is not null &&
+            string.Equals(context.ConfirmedCommand, context.Command, StringComparison.Ordinal) &&
+            ConfirmHashNode.ValidateArgvHash(context.Command, context.ArgvHash);
+
+        var dangerError = ClassifyCommand(context.Command, context.WorkingDirectory, confirmedSecondRound);
         if (dangerError != null) {
             context.ClassificationError = dangerError;
             context.Result = dangerError;
@@ -35,13 +47,14 @@ public sealed partial class ShellClassificationMiddleware : ServiceEntity, IShel
     /// 使用 ICommandClassifier 对命令进行分类，返回危险命令的错误结果（或 null 表示安全）
     /// 优先使用 Guard 的 ICommandClassifier（AST 解析），回退到 DestructiveCommandAnalyzer（正则）
     /// </summary>
-    private ToolResult? ClassifyCommand(string command, string? workingDirectory) {
-        if (_commandClassifier is null) return ClassifyWithFallbackAnalyzer(command);
+    private ToolResult? ClassifyCommand(string command, string? workingDirectory, bool confirmedSecondRound) {
+        if (_commandClassifier is null) return ClassifyWithFallbackAnalyzer(command, confirmedSecondRound);
 
         var shellCommand = ShellCommand.Parse(command);
         var classification = _commandClassifier.Classify(shellCommand, workingDirectory ?? string.Empty);
 
         if (classification.Category == CommandCategory.Destructive) {
+            if (confirmedSecondRound) return null; // 已通过二阶段确认闸，外层分类退让
             var warning = new StringBuilder();
             warning.AppendLine($"{StatusSymbol.Warning.ToValue()} Potentially dangerous command detected");
             warning.AppendLine();
@@ -90,9 +103,10 @@ public sealed partial class ShellClassificationMiddleware : ServiceEntity, IShel
     /// <summary>
     /// 回退分类器：使用 DestructiveCommandAnalyzer（正则匹配，无 AST 解析）— 提取自 ClassifyCommand,消除嵌套 if
     /// </summary>
-    private ToolResult? ClassifyWithFallbackAnalyzer(string command) {
+    private ToolResult? ClassifyWithFallbackAnalyzer(string command, bool confirmedSecondRound) {
         var dangerAnalysis = DestructiveCommandAnalyzer.Analyze(command);
         if (dangerAnalysis.IsDangerous) {
+            if (confirmedSecondRound) return null; // 已通过二阶段确认闸，外层分类退让
             var warning = new StringBuilder();
             warning.AppendLine($"{StatusSymbol.Warning.ToValue()} Potentially dangerous command detected");
             warning.AppendLine();

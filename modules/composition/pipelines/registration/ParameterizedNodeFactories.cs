@@ -281,6 +281,12 @@ internal sealed class BashGitPushCiGuardStepNodeFactory : BashDefenseStepNodeFac
     public BashGitPushCiGuardStepNodeFactory() : base("git-push-ci-guard") { }
 }
 
+/// <summary>节点 <c>bash-defense-chain:deletion-confirm</c> 的工厂。</summary>
+internal sealed class BashDeletionConfirmStepNodeFactory : BashDefenseStepNodeFactory {
+    /// <summary>绑定 deletion-confirm 步骤。</summary>
+    public BashDeletionConfirmStepNodeFactory() : base("deletion-confirm") { }
+}
+
 /// <summary>节点 <c>bash-defense-chain:argv-hash</c> 的工厂。</summary>
 internal sealed class BashArgvHashStepNodeFactory : BashDefenseStepNodeFactory {
     /// <summary>绑定 argv-hash 步骤。</summary>

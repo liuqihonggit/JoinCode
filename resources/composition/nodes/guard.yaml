@@ -36,5 +36,7 @@ parts:
     factory: BashRedirectWhitelistStepNodeFactory
   - key: bash-defense-chain:git-push-ci-guard
     factory: BashGitPushCiGuardStepNodeFactory
+  - key: bash-defense-chain:deletion-confirm
+    factory: BashDeletionConfirmStepNodeFactory
   - key: bash-defense-chain:argv-hash
     factory: BashArgvHashStepNodeFactory

@@ -19,8 +19,10 @@ public sealed class InsightsCommandTest {
         Mock<IChatService>? chat = null,
         WorkflowConfig? workflowConfig = null) {
         var chatService = chat ?? new Mock<IChatService>();
-        chatService.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(string.Empty);
+        if (chat is null) {
+            chatService.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(string.Empty);
+        }
         var di = new ServiceCollection();
         if (scanner is not null) di.AddSingleton(scanner.Object);
         if (facetCache is not null) di.AddSingleton(facetCache.Object);
@@ -160,6 +162,21 @@ public sealed class InsightsCommandTest {
         output.Should().Contain("正在生成深度洞察...");
         chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce,
             "深度洞察应把数据上下文发给 ChatService 生成");
+    }
+
+    [Fact]
+    public async Task Execute_Deep_PrintsModelInsightText() {
+        // 真机 TUI：/insights deep 只显示两行进度，模型生成的洞察正文被丢弃（SendMessageAsync 只返回不渲染）
+        var scanner = ScannerWithSessions(Session());
+        var chat = new Mock<IChatService>();
+        chat.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("洞察正文：你的会话集中在斜杠命令走查");
+        var (cmd, context, _) = Arrange(arguments: "deep", scanner: scanner, chat: chat);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("洞察正文：你的会话集中在斜杠命令走查", "模型返回的洞察必须显示给用户");
     }
 
     [Theory]

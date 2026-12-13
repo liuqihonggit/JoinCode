@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /goal 命令 — 目标自主循环引擎，支持 GoalSpec 收集模式、生命周期管理（pause/resume/clear）和定时目标模式。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Goal, Description = "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）", Usage = "/goal [初始提示] [--constraint '约束'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal clear | /goal --cron <表达式> <描述>", Category = ChatCommandCategory.Task, ArgumentHint = "[初始提示|status|list|子命令]")]
-[ChatCommandArg("subcommand", Type = "string", Description = "生命周期/状态子命令,省略时进入 GoalSpec 收集模式或显示状态", Enum = new[] { "status", "list", "pause", "resume", "clear", "stop", "off", "reset", "cancel" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Goal, Description = "目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作）", Usage = "/goal [初始提示] [--constraint '约束'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal clear | /goal --cron <表达式> <描述>", Category = ChatCommandCategory.Task, ArgumentHint = "[初始提示|status|list|show|子命令]")]
+[ChatCommandArg("subcommand", Type = "string", Description = "生命周期/状态子命令,省略时进入 GoalSpec 收集模式或显示状态", Enum = new[] { "status", "list", "show", "pause", "resume", "clear", "stop", "off", "reset", "cancel" })]
 [ChatCommandArg("objective", Type = "string", Description = "目标描述/初始提示,作为自主循环的目标")]
 [ChatCommandArg("constraint", Type = "array", Description = "约束条件,可多次指定 --constraint", ItemsType = "string", ItemsDescription = "单条约束文本")]
 [ChatCommandArg("budget", Type = "number", Description = "Token 预算上限")]
@@ -53,8 +53,10 @@ public sealed partial class GoalCommand : ChatCommandBase {
         var subCommand = parts[0].ToLowerInvariant();
 
         switch (subCommand) {
+            // status/list/show 都是只读查看：过去 status 会被当成初始提示直接启动新目标
             case "status":
             case "list":
+            case "show":
             if (HasExtraLifecycleArgs(parts, subCommand)) break;
             await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
             ShowStatus(goalEngine);
@@ -138,8 +140,10 @@ public sealed partial class GoalCommand : ChatCommandBase {
         var subCommand = parts[0].ToLowerInvariant();
 
         switch (subCommand) {
+            // status/list/show 都是只读查看：过去 status 会被当成初始提示启动新目标
             case "status":
             case "list":
+            case "show":
             if (HasExtraLifecycleArgs(parts, subCommand)) break;
             await registry.RehydrateAllAsync(context.CancellationToken).ConfigureAwait(false);
             var statusGoals = await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);

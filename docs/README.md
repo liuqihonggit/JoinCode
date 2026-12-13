@@ -177,6 +177,7 @@ modules/<domain>/docs/
 
 | 日期 | 变更 |
 |------|------|
+| 2026-12-13 | 新增 TASK225：真实用户走查第二十一批（斜杠命令体验补全）——无真实凭据用 OpenAI MockServer 造流式/补全响应，跑通 `/model` 动态补全、`/compact`、`/init`、`/insights deep`、`/ask`、`/goal status`、`/upgrade check` 与真实 `bash` 权限对话框（允许/拒绝两条路径）；修 4 处 P1/P2（模型清单窗口写 0 致每回合 CFG001、`/init` 在隔离 appdata 下写进用户目录、`/insights` 丢模型正文、`/goal status` 误启动新目标）；GUI 宿主交互标为未验证。 |
 | 2026-12-13 | 新增 TASK221：真实用户走查第十七批（权限对话框路径重复）——追踪到 `PathPermissionChecker` 真实 ask 句式自带路径，而渲染层又从 description 抽路径单列一行；run56 反例 → run57 五帧正例，省略重复路径行并保留 patch 摘要；显式编译测试工程后 TUI 全量 3462 绿（附「主 slnx 不含 UI 测试工程，假绿」避坑）。 |
 | 2026-12-13 | 新增 TASK220：真实用户走查第十六批（权限确认对话框真机链路）——用默认关闭的 `JCC_TUI_PERMISSION_PROBE` 走真实桥/渲染/按键（不调 LLM），真机复现并修复「回合外权限请求被主循环静默 Deny、对话框一帧不出」的 P0；run54 反例→run55 五帧正例，`PermissionDialogTests` 24 绿。 |
 | 2026-12-13 | 新增 TASK219：真实用户走查第十五批（首屏登录态一致性）——修复 banner 恒显「API 按量计费」与 footer「未登录」同屏矛盾（P2，改用 BannerItem.LoggedIn 中性显示「未登录」）；核验合并 #998~#1005 后凭据链路无回归；附四列验收表与排除项（权限对话框/GUI/`/model` 登录门未改）。 |

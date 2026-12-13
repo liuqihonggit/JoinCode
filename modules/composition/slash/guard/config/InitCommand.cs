@@ -8,9 +8,12 @@ namespace JoinCode.ChatCommands;
 [ChatCommand(Name = ChatCommandNameEnumConstants.Init, Description = "AI驱动初始化项目配置文件", Usage = "/init [quick]", Category = ChatCommandCategory.Config, ArgumentHint = "[quick]")]
 [ChatCommandArg("mode", Type = "string", Description = "初始化模式: quick=快速模式", Enum = new[] { "quick" })]
 public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : ChatCommandBase {
-    /// <summary>项目规则文件的相对路径 — 与 ProjectRulesLoader / 自动记忆保持一致。</summary>
+    /// <summary>项目规则文件的相对路径 — 与 ProjectRulesLoader / 自动记忆保持一致。
+    /// 项目级目录必须用 <c>ProjectConfigFolderName</c>（固定 ".jcc"）：<c>AppDataFolder</c> 允许被
+    /// JCC_APP_DATA_FOLDER 设成绝对路径，拼到 cwd 下会退化成用户数据目录（真机：/init quick 把规则
+    /// 写进隔离 appdata，项目里一个文件都没建）。</summary>
     private static readonly string RulesRelativePath = Path.Combine(
-        AppDataConstants.AppDataFolder,
+        AppDataConstants.Paths.ProjectConfigFolderName,
         AppDataConstants.RulesFolderName,
         AppDataConstants.ProjectRulesFileName);
 
@@ -97,16 +100,14 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
             // 未配置模型/网络不可用时 SendMessage 返回 null，旧实现什么都不说
             TerminalHelper.WriteLine($"{TerminalColors.Warning}AI 未返回内容（模型或网络不可用），项目规则未生成；可先用 /init quick 生成骨架{AnsiStyleEnumConstants.Reset}");
         }
-
-        await RegisterProjectConfigAsync(context, cwd).ConfigureAwait(false);
     }
 
     private async Task QuickInitAsync(ChatCommandContext context) {
         var fs = context.GetCommandServices().FileSystem;
         var cwd = fs.GetCurrentDirectory();
-        var projectJccDir = Path.Combine(cwd, AppDataConstants.AppDataFolder);
+        var projectJccDir = Path.Combine(cwd, AppDataConstants.Paths.ProjectConfigFolderName);
         var rulesFile = Path.Combine(cwd, RulesRelativePath);
-        var projectSettingsFile = Path.Combine(projectJccDir, "settings.json");
+        var projectSettingsFile = Path.Combine(projectJccDir, AppDataConstants.SettingsFileName);
 
         TerminalHelper.WriteLine($"快速初始化项目配置: {cwd}");
         TerminalHelper.NewLine();
@@ -125,14 +126,12 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
 
         if (!fs.FileExists(projectSettingsFile)) {
             await Core.Configuration.SettingsLoader.BuildDefaultConfigTreeAsync(fs, projectJccDir, context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine("  ✓ 创建项目配置骨架 (.jcc/settings.json + current/)");
+            TerminalHelper.WriteLine("  ✓ 创建项目配置骨架 (.jcc/" + AppDataConstants.SettingsFileName + " + current/)");
         } else {
             TerminalHelper.WriteLine("  · .jcc/settings.json 已存在");
         }
 
         await WriteConfigTemplatesAsync(context, fs, projectJccDir).ConfigureAwait(false);
-
-        await RegisterProjectConfigAsync(context, cwd).ConfigureAwait(false);
 
         TerminalHelper.NewLine();
         TerminalHelper.WriteLine("快速初始化完成");
@@ -145,7 +144,7 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
     private static async Task EnsureUserSettingsFromHubAsync(IFileSystem fs, CancellationToken ct) {
         var userSettingsPath = Core.Configuration.SettingsLoader.GetUserSettingsPath();
         if (fs.FileExists(userSettingsPath)) {
-            TerminalHelper.WriteLine("  · ~/.jcc/settings.json 已存在");
+            TerminalHelper.WriteLine($"  · ~/.jcc/{AppDataConstants.SettingsFileName} 已存在");
             return;
         }
 
@@ -199,7 +198,7 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
     }
 
     private static void EnsureJccDirectory(string cwd, IFileSystem fs) {
-        var jccDir = Path.Combine(cwd, AppDataConstants.AppDataFolder);
+        var jccDir = Path.Combine(cwd, AppDataConstants.Paths.ProjectConfigFolderName);
         if (!fs.DirectoryExists(jccDir)) {
             DirectoryHelper.EnsureDirectoryExists(fs, jccDir);
             TerminalHelper.WriteLine("  ✓ 创建 .jcc/ 目录");
@@ -210,20 +209,6 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
         var rulesDir = Path.GetDirectoryName(Path.Combine(cwd, RulesRelativePath));
         if (rulesDir is not null && !fs.DirectoryExists(rulesDir)) {
             DirectoryHelper.EnsureDirectoryExists(fs, rulesDir);
-        }
-    }
-
-    private static async Task RegisterProjectConfigAsync(ChatCommandContext context, string cwd) {
-        var configService = context.Services.GetService<IConfigurationService>();
-        if (configService is not null) {
-            try {
-                var projectDir = cwd.Replace("\\", "/");
-                await configService.SetAsync("project.directory", projectDir, context.CancellationToken).ConfigureAwait(false);
-                await configService.SetAsync("project.initialized", "true", context.CancellationToken).ConfigureAwait(false);
-                TerminalHelper.WriteLine("  ✓ 项目配置已注册到全局配置");
-            } catch {
-                TerminalHelper.WriteLine("  · 全局配置注册跳过（配置服务不可用）");
-            }
         }
     }
 

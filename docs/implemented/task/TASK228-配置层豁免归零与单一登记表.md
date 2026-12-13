@@ -86,3 +86,38 @@ ADR 0209 曾声称把 58 个 csproj 的 CS1591 字符串手术收敛完毕。自
 - `NativeTui.Host` 的 `CS0436`：需改生成器类型命名（影响全部消费项目），记为欠账。
 - CLI 的 140 处 `JCC9001`：其中约半数来自命令实现未下沉到 Engine，记为欠账。
 - `Verify-WarningSuppression.py` 的 DEBT 从 55 降到 25，剩余为层级策略（测试工程 `Task.Delay` 类）。
+
+## 8. 补充：CI 抓到一次假绿（同日）
+
+PR 建好后 CI 红了：`unit-tests / Unit - gui-core` 与 `gui-host` 失败，`NativeGui.Core` 报 6 个 `CS8604` + 60 个分析器错误 —— 而本地「全量」是 0 警告 0 错误。
+
+### 8.1 根因是漏验，不是漏删
+
+「全量」一直指的是 `build/sln/JoinCode.slnx` 一个解决方案（**226** 个工程）。仓库实际有 **274** 个，差集 48 个：`cli_nodes/groups/**` 13、生成器 5、`native_gui` 4、`native_tui` 10、探针/基准 6 等，各自走自己的 `.slnx`。23 个 `.slnx` 的并集覆盖 **268** 个。
+
+教训：**删除豁免只在项目被编译时才有验证价值**。工程不进构建，删掉它的豁免等于写一条永不执行的断言，而且表格看起来很干净。
+
+### 8.2 补做的工作
+
+| 项 | 内容 |
+|---|---|
+| 构建覆盖门禁 | 新增 `Verify-BuildCoverage.py`：274 个工程必须属于某个 `.slnx` 或进白名单（带理由 / 防僵尸 / 防冗余）；反向检查 `.slnx` 幽灵条目。两个反证均生效 |
+| 第二种逃逸口 | `TreatWarningsAsErrors=false` 共 8 处 → 7 处是僵尸（删掉 0 错误），1 处改 `WarningsNotAsErrors` 精确降级 |
+| 真实缺陷 | 22 处 `CS8600/8601/8602/8603/8604/8619`，全在 `cli_nodes/groups/*/private` 与 `simd_vector_verify` |
+| 序列化上下文 | `DshJsonContext.Default.GetTypeInfo` 的 4 处调用收敛为 `TypeInfoOf`，未注册类型显式失败并指名 |
+| 既存缺陷 | `modules/async_primitives/module.slnx` 有重复条目，**整个文件无法解析** —— 该模块此前从未被构建 |
+| 门禁自身缺陷 | 「理由注释」原看 `PropertyGroup` 前 10 行，可借用邻居注释；改为检查块内 |
+| CI 接入 | `ci-architecture.yml` 的 gate job 增加两个静态门禁；`pre-commit` 钩子同步（1s） |
+
+### 8.3 修正后的验收
+
+- **23 个 `.slnx` 全部 0 警告 0 错误**（这才是「全量」的定义，本地约 5 分钟）
+- 项目级 `NoWarn` **118 → 0**；`TreatWarningsAsErrors=false` **8 → 0**
+- 登记表 **16 条**（10 结构性接受 + 6 欠账）
+- 构建覆盖：274 个工程 / 23 个 `.slnx` 覆盖 268 / 白名单 6 个
+- 分析器测试 333/333
+
+### 8.4 新增欠账
+
+- `NativeGui.Core.Tests` / `NativeGui.Host.Tests`：365 处 `xUnit1051`（测试未传 `TestContext.Current.CancellationToken`），此前被 csproj 的 `NoWarn` 压着。
+- `NativeGui.Core` 的 `web_host/` 平铺 342 个文件，超 40 上限 8 倍，待按 dsh / terminal / agent / session 拆目录。

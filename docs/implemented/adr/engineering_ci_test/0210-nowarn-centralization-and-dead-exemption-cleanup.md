@@ -108,6 +108,9 @@ StartsWith('%(Item.Identity)', $([System.StringComparison]::OrdinalIgnoreCase))
 
 ## 6. 结果
 
+> ⚠️ 本节最后一条的「全量」当时指的是 `build/sln/JoinCode.slnx` 一个解决方案，**不是全仓**。
+> 这个错误定义让 CI 抓到一次假绿，详见 §8。以下数字以 §8.4 为准。
+
 - **项目级 `NoWarn`：118 → 0**（csproj 里一个都没有）
 - **登记表：11 条**，其中 9 条结构性接受、2 条欠账（附偿还路径）
   - 结构性：Structura 的 SIMD 风格、3 个 IO 工具的 `JCC9001`、分析器测试宿主的 `RS1038/1041`、Mock 服务器、E2E 测试、IO 层自测、Engine 入口、CLI 入口
@@ -120,19 +123,84 @@ StartsWith('%(Item.Identity)', $([System.StringComparison]::OrdinalIgnoreCase))
 
 **好处**
 
-- 「仓库关了哪些警告」变成一个问题、一个文件、11 条答案。
+- 「仓库关了哪些警告」变成一个问题、一个文件、16 条答案。
 - 新增项目不需要再想起写 `NoWarn` —— 需要豁免就去登记表，门禁会提醒。
 - 僵尸豁免不可能再积累：门禁检查条目指向的路径是否存在。
-- 归零实验顺带修掉 8 类真实缺陷（见 §3.3），这些在豁免存在时永远不可见。
+- 归零实验顺带修掉 8 类真实缺陷（见 §3.3）与 22 处可空性缺陷（见 §8.2），这些在豁免存在时永远不可见。
 
 **代价**
 
 - 每次构建多一次 props 导入（可忽略）。
 - 登记表用 `Condition` 前缀匹配，路径写错会静默失效 —— 靠门禁的「路径必须存在」兜住。
-- 2 条欠账仍是欠账：`CS0436` 需要改生成器命名，CLI 需要把命令实现下沉。
+- 6 条欠账仍是欠账：`CS0436` 需改生成器命名、CLI 需把命令实现下沉、GUI 测试的 365 处 `xUnit1051`、`web_host/` 目录待拆。
+- 「全量验证」的成本从 1 个解决方案变成 23 个（本地约 5 分钟）。这是必要的代价：只构建一个解决方案时，其余工程的问题不会被任何人看见。
 
 **不要做的事**
 
 - 不要在 csproj 里写 `NoWarn`。门禁会失败。
 - 不要把 `NU*` 码写进登记表。restore 阶段读不到，等于没写。
 - 不要用 `[SuppressMessage]` 或 `#pragma` 替代登记表 —— 那是 ADR 0209 已经清掉的东西。
+
+## 8. 追加（同日）：为什么「全量 0 警告」是假绿
+
+§6 写下「全量 `-t:Rebuild` 0 警告 0 错误」时，这句是**错的**。CI 红了才暴露：`NativeGui.Core` 在同一份源码上报 6 个 `CS8604` + 60 个分析器错误。
+
+**根因不是漏删豁免，而是漏验。** 我一直把 `build/sln/JoinCode.slnx` 当成「全量」，它有 226 个工程；仓库实际有 **274 个**，剩下 48 个分布在本层看不到的地方：
+
+| 盲区 | 数量 | 为什么不在这里 |
+|---|---|---|
+| `modules/tools/cli_nodes/groups/**` | 13 | 工具 exe 走 `cli_node.props`，不在主 slnx |
+| `modules/generators/**`（部分） | 5 | 生成器有自己的 `module.slnx` |
+| `native_gui/**` | 4 | 走独立的 `build/sln/Gui.slnx` |
+| `native_tui/**` | 10 | 走 `native_tui/native_tui.slnx`（完全遮蔽根的独立构建树） |
+| 探针 / 基准 | 6 | 不参与任何解决方案 |
+
+23 个 `.slnx` 的**并集**覆盖 268 个，只有 6 个探针/基准真的没有解决方案。也就是说「全量验证」的正确答案一直是「构建所有 `.slnx`」，而不是某一个。
+
+这一课的分量在于：**删除豁免这个动作只在项目被编译时才有验证价值**。项目不进构建，删掉它的豁免等于把一个永不执行的断言写进配置里 —— 比留着豁免更糟，因为表格看起来很干净。
+
+### 8.1 门禁：把「有没有工程从不被编译」变成可失败的断言
+
+新增 `Verify-BuildCoverage.py`，断言 274 个工程全部属于某个 `.slnx`，或显式出现在 `NO_BUILD_COVERAGE` 白名单（每条必须写理由，路径必须存在，且不得与 `.slnx` 重复声明）。同时反向检查 `.slnx` 指向的工程是否存在，防止路径漂移后静默失效。
+
+反证：从白名单移除一项 → 立刻 FAIL；塞入僵尸路径 → 立刻 FAIL。
+
+### 8.2 第二种逃逸口：`TreatWarningsAsErrors=false`
+
+补验盲区时又发现 **8 处** `TreatWarningsAsErrors=false`。它比 `NoWarn` 更彻底：`NoWarn` 只关掉指名的码，它把整个项目的编译器警告一起放过，**包括 `CS86xx` 可空性**，而从来没有人写过理由。
+
+清理结果：**7 处是僵尸**（`ctor_scanner` / `gh` / `rg` / `onnx_embedding_verify` / `simd_vector_verify` 修完后 / `PithosDB.Core` 删掉后都是 0 错误），第 8 处 `webview_host_spike` 有真实理由（WebView2 SDK 的 `IL2104/IL3000/IL3002` 会阻断 ILC），改成 `WarningsNotAsErrors` **精确降级三个码**，而不是整体关门。
+
+`cli_node.props` 那处的理由写的是「编译速度」——**这个理由是错的**：省开销靠的是同一文件里的四个分析器开关（`ExcludeJccAnalyzers` / `JccAnalyzers` / `EnableNETAnalyzers` / `EnforceCodeStyleInBuild`），而「警告升级为错误」是编译器内建行为，几乎不增加编译时间。关掉它只是让 22 处真实空引用静默通过。
+
+这 22 处（`CS8601/8602/8603/8604/8619/8600`）全部修掉，修法遵循同一条原则：**让类型说实话，而不是用 `!` 压警告**。
+
+| 模式 | 处数 | 修法 |
+|---|---|---|
+| `Where(x => x is not null).Select(x => x)` | 3 | `OfType<T>()` |
+| `x as T` 之后直接解引用 | 3 | `if (x is not T t) continue;` |
+| `Path.GetDirectoryName(p)` 传给非空参数 | 7 | 目录单列一个属性/局部变量，把不存在的 null 分支从类型里去掉 |
+| `TryGet(id, out var v)` 转发字典查询 | 1 | out 参数标注 `[NotNullWhen(true)]` |
+| `T r = default;` 再在循环里赋值 | 2 | 首次调用提到循环外，类型自然非空 |
+
+门禁加了第 6 项检查：不得出现 `TreatWarningsAsErrors=false`。
+
+### 8.3 门禁自己也有一个「借用注释」的漏洞
+
+`Verify-NoWarnCentralized.py` 的「每条登记必须有理由」原本检查 `PropertyGroup` **之前 10 行**内有没有 `<!--`。于是紧邻区块标题或上一条登记的条目，可以**借用别人的注释**通过 —— 新加的 `native_gui.host` 那条就无理由过了闸。
+
+改为检查**块内**（`PropertyGroup` 与 `NoWarn` 之间）。这同时把标准提高了一档：每条必须自己写理由，不能靠邻居。
+
+### 8.4 修正后的事实
+
+- 项目级 `NoWarn`：**118 → 0**；`TreatWarningsAsErrors=false`：**8 → 0**（1 处改为精确的 `WarningsNotAsErrors`）
+- 登记表：**16 条**（10 条结构性接受 + 6 条欠账）
+- 构建覆盖：274 个工程，23 个 `.slnx` 覆盖 268 个，白名单 6 个
+- **23 个 `.slnx` 全部 0 警告 0 错误**（这才是「全量」的定义）
+- 新增欠账并写明偿还路径：`NativeGui.Core.Tests` / `NativeGui.Host.Tests` 的 365 处 `xUnit1051`（测试未传 `TestContext.Current.CancellationToken`）、`NativeGui.Core` 的 `web_host/` 目录 342 文件待拆
+- 顺带修掉 `modules/async_primitives/module.slnx` 的重复条目（该文件此前**整个无法解析**，即该模块从未被构建过）
+
+### 8.5 留给下一次的
+
+- `RunAnalyzers=false`（`PithosDB.Core`）是第三个维度：它关掉的是分析器而非编译器警告。语义上可能成立（外部引入的库），但同样没有记录理由。
+- 6 个白名单工程（探针/基准）不在构建验证范围内 —— 改动它们时必须手动 `dotnet build`。这条写在门禁脚本的注释里，但没有任何机制强制。

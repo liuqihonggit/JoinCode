@@ -109,6 +109,7 @@ public sealed class MemorySubCommandExtensionsTests {
         MemorySubCommandEnumConstants.Open.Should().Be("open");
         MemorySubCommandEnumConstants.Add.Should().Be("add");
         MemorySubCommandEnumConstants.Search.Should().Be("search");
+        MemorySubCommandEnumConstants.List.Should().Be("list");
         MemorySubCommandEnumConstants.Db.Should().Be("db");
         MemorySubCommandEnumConstants.Stats.Should().Be("stats");
         MemorySubCommandEnumConstants.Health.Should().Be("health");
@@ -134,8 +135,8 @@ public sealed class MemorySubCommandExtensionsTests {
     // ===== 数量验证 =====
 
     [Fact]
-    public void AllValues_Should_Be_8() {
+    public void AllValues_Should_Be_9() {
         var values = Enum.GetValues<MemorySubCommand>();
-        values.Should().HaveCount(8);
+        values.Should().HaveCount(9);
     }
 }

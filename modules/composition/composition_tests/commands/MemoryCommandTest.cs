@@ -79,8 +79,30 @@ public sealed class MemoryCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作：bogus");
-        output.Should().Contain("可用操作：edit, open, add, search, db, stats, health, cleanup",
+        output.Should().Contain("可用操作：edit, open, add, search, list, db, stats, health, cleanup",
             "错误提示应列出全部有效子命令引导用户");
+    }
+
+    [Fact]
+    public async Task Execute_ListAlias_UsesDatabaseList() {
+        var (cmd, context) = Arrange("list", memoryService: CreateMemoryService());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("=== 数据库记忆 ===");
+        output.Should().Contain("暂无记忆");
+    }
+
+    [Fact]
+    public async Task Execute_ListWithExtraArg_Rejects() {
+        var (cmd, context) = Arrange("list extra extra", memoryService: CreateMemoryService());
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: extra");
+        output.Should().NotContain("数据库记忆");
     }
 
     [Fact]
@@ -376,7 +398,7 @@ public sealed class MemoryCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new MemoryCommand();
         cmd.Name.Should().Be("memory");
-        cmd.Usage.Should().Be("/memory [edit|open|add|search|db|stats|health|cleanup]");
+        cmd.Usage.Should().Be("/memory [edit|open|add|search|list|db|stats|health|cleanup]");
         cmd.Aliases.Should().Contain("mem");
         cmd.Description.Should().Contain("记忆");
     }

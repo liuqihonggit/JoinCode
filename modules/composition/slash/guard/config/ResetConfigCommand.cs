@@ -22,10 +22,20 @@ public sealed class ResetConfigCommand : ChatCommandBase {
             .Any(token => token.Equals("--yes", StringComparison.OrdinalIgnoreCase));
         var args = string.Join(' ', rawArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Where(token => !token.Equals("--yes", StringComparison.OrdinalIgnoreCase))).ToLowerInvariant();
+
+        // 先校验范围再弹确认：旧实现让 /reset-config bogus 先问「确认重置 bogus 配置？」，
+        // 用户在交互界面确认后才发现选项不存在，破坏性操作不应该走到确认这一步。
+        var scope = string.IsNullOrEmpty(args) ? "all" : args;
+        if (scope is not ("all" or "auth" or "settings" or "trust" or "onboarding")) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知选项: {args}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine("可用选项: all, auth, settings, trust, onboarding");
+            return ChatCommandResult.Continue();
+        }
+
         if (!force) {
-            var scopeText = args.Length == 0 || args == "all"
+            var scopeText = scope == "all"
                 ? "全部配置（auth / settings / trust / onboarding）"
-                : $"{args} 配置";
+                : $"{scope} 配置";
             var confirmed = context.Confirm?.Invoke($"确认重置 {scopeText}？此操作不可撤销。") ?? false;
             if (!confirmed) {
                 TerminalHelper.WriteLine("已取消 — 配置未改动。非交互场景需显式确认: /reset-config all --yes");
@@ -38,10 +48,10 @@ public sealed class ResetConfigCommand : ChatCommandBase {
         // 不再硬编码 UserProfile/.jcc（否则测试会重置真实用户配置）。
         var jccDir = AppDataConstants.Paths.JccDirectory;
 
-        if (args == "all" || string.IsNullOrEmpty(args)) {
+        if (scope == "all") {
             await ResetAllAsync(jccDir, fs, context.CancellationToken).ConfigureAwait(false);
         } else {
-            switch (args) {
+            switch (scope) {
                 case "auth":
                 await ResetAuthAsync(jccDir, fs, context.CancellationToken).ConfigureAwait(false);
                 break;
@@ -53,10 +63,6 @@ public sealed class ResetConfigCommand : ChatCommandBase {
                 break;
                 case "onboarding":
                 await ResetOnboardingAsync(jccDir, fs, context.CancellationToken).ConfigureAwait(false);
-                break;
-                default:
-                TerminalHelper.WriteLine($"未知选项: {args}");
-                TerminalHelper.WriteLine("可用选项: all, auth, settings, trust, onboarding");
                 break;
             }
         }

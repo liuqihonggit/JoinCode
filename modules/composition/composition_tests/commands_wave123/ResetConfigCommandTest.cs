@@ -130,6 +130,23 @@ public sealed class ResetConfigCommandTest {
             "错误提示应引导用户使用正确选项");
     }
 
+    /// <summary>
+    /// 未知范围必须在弹确认框前被拒绝：旧实现先问「确认重置 bogus 配置？」，
+    /// 用户确认后才发现选项不存在，破坏性操作的确认语义被浪费。
+    /// </summary>
+    [Fact]
+    public async Task Execute_UnknownScope_DoesNotAskForConfirmation() {
+        var fs = TestFileSystem.Current;
+        var asked = false;
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new ResetConfigCommand().ExecuteAsync(CreateContext(fs, "bogus", _ => { asked = true; return true; })));
+
+        result.ShouldContinue.Should().BeTrue();
+        asked.Should().BeFalse("非法范围不应进入确认流程");
+        output.Should().Contain("未知选项: bogus");
+    }
+
     [Fact]
     public async Task Execute_ScopeIsCaseInsensitive() {
         var fs = TestFileSystem.Current;

@@ -31,9 +31,9 @@ public sealed class AgentsCommandTests {
     }
 
     [Fact]
-    public void Aliases_Should_Be_Empty() {
+    public void Aliases_Should_Contain_Singular_Agent() {
         var cmd = new AgentsCommand();
-        cmd.Aliases.Should().BeEmpty();
+        cmd.Aliases.Should().Contain("agent", "用户很自然会输入 /agent，不能只提示 /agents");
     }
 
     [Theory]

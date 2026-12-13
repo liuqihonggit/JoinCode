@@ -21,6 +21,25 @@ public sealed class TasksCommandTest {
     }
 
     [Fact]
+    public async Task List_ExplicitAlias_ShowsNoRunningTasks() {
+        var (cmd, context, _) = Arrange("list");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("没有正在运行的后台任务");
+    }
+
+    [Fact]
+    public async Task List_WithExtraArg_RejectsWithoutListing() {
+        var (cmd, context, _) = Arrange("list extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().NotContain("没有正在运行的后台任务");
+    }
+
+    [Fact]
     public async Task Create_InvalidPriority_RejectsWithoutCallingService() {
         var (cmd, context, taskService) = Arrange("create 体验测试 --priority bogus");
 

@@ -3,8 +3,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /tasks 命令 — 列出和管理后台任务，支持 kill/detail/create/update/complete/todo 等操作。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Tasks, Description = "列出和管理后台任务", Usage = "/tasks [kill|detail|create|update|complete|todo]", Category = ChatCommandCategory.Task, Aliases = ["task", "bashes"], ExposeToMcp = true, IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "任务操作", Enum = new[] { "kill", "detail", "create", "update", "complete", "todo" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Tasks, Description = "列出和管理后台任务", Usage = "/tasks [list|kill|detail|create|update|complete|todo]", Category = ChatCommandCategory.Task, Aliases = ["task", "bashes"], ExposeToMcp = true, IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "任务操作", Enum = new[] { "list", "kill", "detail", "create", "update", "complete", "todo" })]
 public sealed class TasksCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /tasks 命令，根据子操作分发到对应的后台任务管理逻辑。
@@ -15,7 +15,11 @@ public sealed class TasksCommand : ChatCommandBase {
         var args = ChatCommandBase.GetSplitArgs(context);
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : null;
 
-        if (action is null) {
+        if (action is null || action == "list") {
+            if (args.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[1]}。用法: /tasks list{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
             await ListBackgroundTasksAsync(context).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
@@ -42,7 +46,7 @@ public sealed class TasksCommand : ChatCommandBase {
             break;
             default:
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知操作: {action}{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine("可用操作: kill, detail, create, update, complete, todo");
+            TerminalHelper.WriteLine("可用操作: list, kill, detail, create, update, complete, todo");
             break;
         }
 

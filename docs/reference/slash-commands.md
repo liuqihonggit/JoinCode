@@ -15,7 +15,7 @@
 | `/assistant` | 长期助手模式 | action=on\|off\|status | — | — | — |
 | `/buddy` | 查看你的伙伴精灵 | — | — | — | 是 |
 | `/generate` | 生成代码 | description* | — | — | — |
-| `/memory` | 编辑记忆文件 | action=edit\|open\|add\|search\|db\|stats\|health\|cleanup | mem | — | — |
+| `/memory` | 编辑记忆文件 | action=edit\|open\|add\|search\|list\|db\|stats\|health\|cleanup | mem | — | — |
 | `/plan` | 计划模式管理 | action=on\|off\|status\|open, description | — | 是 | — |
 | `/room` | 多模型聊天室：开场 / 发言 / 看记录 / 看账单 / 管额度 | action=init\|new\|ls\|in\|out\|say\|log\|who\|topup\|rejoin\|model\|help, args | chatroom, cr | — | — |
 | `/switch` | 切换查看指定子代理输出 | target | — | — | — |
@@ -164,7 +164,7 @@
 |---|---|---|---|---|---|
 | `/goal` | 目标自主循环引擎 — GoalSpec 收集模式（LLM 询问 6 字段后自主工作） | subcommand=pause\|resume\|clear\|stop\|off\|reset\|cancel, objective, constraint, budget, cron | — | — | — |
 | `/proactive` | 主动执行模式 | action=on\|off\|pause\|resume\|status | — | — | — |
-| `/tasks` | 列出和管理后台任务 | action=kill\|detail\|create\|update\|complete\|todo | task, bashes | 是 | — |
+| `/tasks` | 列出和管理后台任务 | action=list\|kill\|detail\|create\|update\|complete\|todo | task, bashes | 是 | — |
 
 ## Tools
 
@@ -175,7 +175,7 @@
 | `/install-github-app` | 设置 JoinCode GitHub Actions 工作流 | — | — | — | — |
 | `/mcp` | 管理 MCP 服务器 | action=list\|status\|add\|remove\|reconnect\|enable\|disable, args | — | — | — |
 | `/plugin` | 管理插件 | action=list\|install\|uninstall\|enable\|disable, name | plugins, marketplace | — | — |
-| `/skills` | 查看可用技能（自定义命令） | action=info, skill-name | — | — | — |
+| `/skills` | 查看可用技能（自定义命令） | action=list\|info, skill-name | — | — | — |
 | `/tools` | 显示可用工具列表（/tools <关键词> 过滤） | — | — | 是 | — |
 
 ---

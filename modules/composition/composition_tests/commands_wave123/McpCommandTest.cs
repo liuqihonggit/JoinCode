@@ -344,6 +344,31 @@ public sealed class McpCommandTest {
         output.Should().Contain("未找到 MCP 服务器: ghost");
     }
 
+    [Theory]
+    [InlineData("enable", "用法: /mcp enable <server-name|all>")]
+    [InlineData("disable", "用法: /mcp disable <server-name|all>")]
+    public async Task Execute_ToggleWithoutTarget_ShowsEnglishSubcommandInUsage(string arguments, string expected) {
+        var (cmd, _, context) = Arrange(arguments: arguments);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain(expected, "提示里的子命令必须是用户能输入的那个");
+    }
+
+    [Theory]
+    [InlineData("enable all extra", "未知参数: extra。用法: /mcp enable <server-name|all>")]
+    [InlineData("disable srv extra", "未知参数: extra。用法: /mcp disable <server-name|all>")]
+    public async Task Execute_ToggleWithExtraArg_RejectsBeforeConnecting(string arguments, string expected) {
+        var registry = CreateRegistry();
+        var (cmd, _, context) = Arrange(arguments: arguments, registry: registry);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain(expected);
+        registry.Verify(r => r.GetRemoteClientAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "参数错误时不应触碰 MCP 客户端");
+    }
+
     [Fact]
     public async Task Execute_UnknownAction_ShowsSupportedActions() {
         var (cmd, _, context) = Arrange(arguments: "bogus");

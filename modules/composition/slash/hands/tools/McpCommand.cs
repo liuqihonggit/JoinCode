@@ -313,9 +313,13 @@ public sealed class McpCommand : ChatCommandBase {
     }
 
     private static async Task ToggleServerAsync(ChatCommandContext context, string[] args, ToggleAction action) {
+        var actionName = action == ToggleAction.On ? "enable" : "disable";
         if (args.Length < 2) {
-            var actionName = action == ToggleAction.On ? "启用" : "禁用";
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp {actionName} <server-name|all>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        if (args.Length > 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[2..])}。用法: /mcp {actionName} <server-name|all>{AnsiStyleEnumConstants.Reset}");
             return;
         }
 

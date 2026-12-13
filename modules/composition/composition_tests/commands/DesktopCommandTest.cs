@@ -11,7 +11,8 @@ public sealed class DesktopCommandTest {
         bool withService = true,
         bool isAvailable = true,
         bool handoffResult = true,
-        string? connectionInfo = "named-pipe://jcc-desktop") {
+        string? connectionInfo = "named-pipe://jcc-desktop",
+        string arguments = "") {
         var handoff = new Mock<IDesktopHandoffService>();
         handoff.Setup(h => h.IsDesktopAvailable).Returns(isAvailable);
         handoff.Setup(h => h.DesktopConnectionInfo).Returns(connectionInfo);
@@ -22,8 +23,20 @@ public sealed class DesktopCommandTest {
             configureDi: di => {
                 if (withService) di.AddSingleton(handoff.Object);
             });
-        var context = CommandTestHarness.CreateContext(services, sessionId: "sess-desktop");
+        var context = CommandTestHarness.CreateContext(services, sessionId: "sess-desktop", arguments: arguments);
         return (new DesktopCommand(), handoff, context);
+    }
+
+    [Fact]
+    public async Task Execute_WithExtraArguments_RejectedWithoutHandoff() {
+        var (cmd, handoff, context) = Arrange(arguments: "extra");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知参数: extra");
+        output.Should().Contain("用法: /desktop");
+        handoff.Verify(h => h.HandoffToDesktopAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "参数错误时不应移交会话");
     }
 
     [Fact]

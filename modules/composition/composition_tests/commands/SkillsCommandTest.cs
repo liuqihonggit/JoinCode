@@ -67,6 +67,30 @@ public sealed class SkillsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_List_WithSkills_ListsGroupedCommands() {
+        var (cmd, context) = Arrange(
+            arguments: "list",
+            CreateSkill("demo", description: "演示技能"));
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("=== 可用技能 ===");
+        output.Should().Contain("/demo - 演示技能");
+    }
+
+    [Fact]
+    public async Task Execute_List_WithExtraArg_RejectsWithoutListing() {
+        var (cmd, context) = Arrange(arguments: "list extra");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: extra");
+        output.Should().NotContain("可用技能");
+    }
+
+    [Fact]
     public async Task Execute_UnknownAction_ShowsUsageWithoutListing() {
         var (cmd, context) = Arrange(arguments: "bogus");
 
@@ -74,7 +98,7 @@ public sealed class SkillsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作: bogus");
-        output.Should().Contain("/skills [info <skill-name>]");
+        output.Should().Contain("/skills [list|info <skill-name>]");
         output.Should().NotContain("可用技能");
     }
 
@@ -86,6 +110,17 @@ public sealed class SkillsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("用法: /skills info <skill-name>");
+    }
+
+    [Fact]
+    public async Task Execute_Info_WithExtraArg_Rejects() {
+        var (cmd, context) = Arrange(arguments: "info demo extra", CreateSkill("demo"));
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知参数: extra");
+        output.Should().NotContain("名称: demo");
     }
 
     [Fact]
@@ -167,7 +202,7 @@ public sealed class SkillsCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new SkillsCommand();
         cmd.Name.Should().Be("skills");
-        cmd.Usage.Should().Be("/skills [info <skill-name>]");
+        cmd.Usage.Should().Be("/skills [list|info <skill-name>]");
         cmd.Aliases.Should().Contain("skill");
     }
 }

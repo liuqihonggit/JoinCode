@@ -13,6 +13,8 @@ public sealed class ContextCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (RejectUnexpectedArguments(context)) return ChatCommandResult.Continue();
+
         var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
         var sessionDuration = _clock.GetUtcNow() - context.SessionStartedAt;
 

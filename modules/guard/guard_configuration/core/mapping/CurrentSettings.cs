@@ -96,6 +96,13 @@ public sealed partial class CurrentSettings {
     public string? DefaultShell { get; init; }
 
     /// <summary>
+    /// 顾问模型 ID — /advisor 设置，空表示关闭顾问审查
+    /// </summary>
+    [JsonPropertyName("advisorModel")]
+    [SettingsProperty(SettingsMergeStrategy.Override)]
+    public string? AdvisorModel { get; init; }
+
+    /// <summary>
     /// 快速模式（使用更小/更快的模型）
     /// </summary>
     [JsonPropertyName("fastMode")]

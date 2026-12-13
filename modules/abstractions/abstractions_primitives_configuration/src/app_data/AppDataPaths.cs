@@ -103,8 +103,10 @@ public sealed record AppDataPaths(
 
     /// <summary>
     /// 项目级配置目录名（如 .jcc）
+    /// <para>不能复用 <see cref="AppDataFolder"/>：它允许被 JCC_APP_DATA_FOLDER 设成绝对路径，
+    /// 直接拼到 cwd 下会把项目 .jcc 指到用户数据目录（/memory、worktree 本地设置都会跟着错）。</para>
     /// </summary>
-    public string ProjectConfigFolderName => AppDataFolder;
+    public string ProjectConfigFolderName => ".jcc";
 
     /// <summary>
     /// 项目级本地设置文件名 — 由 Files.SettingsFileName 派生（settings.yml → settings.local.yml），
@@ -116,7 +118,7 @@ public sealed record AppDataPaths(
     /// <summary>
     /// 项目级本地设置文件相对路径
     /// </summary>
-    public string LocalSettingsRelativePath => $"{AppDataFolder}/{LocalSettingsFileName}";
+    public string LocalSettingsRelativePath => $"{ProjectConfigFolderName}/{LocalSettingsFileName}";
 
     /// <summary>
     /// 项目级 worktree 目录名 — WorktreeFolderName 别名，对齐 WorkflowConstants.Paths.WorktreeFolderName

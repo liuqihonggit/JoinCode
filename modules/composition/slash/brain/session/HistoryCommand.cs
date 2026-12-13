@@ -12,6 +12,8 @@ public sealed class HistoryCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文。</param>
     /// <returns>表示异步操作的任务，承载命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (RejectUnexpectedArguments(context)) return ChatCommandResult.Continue();
+
         await DisplayMessageListAsync(context.GetCommandServices().ChatService).ConfigureAwait(false);
         return ChatCommandResult.Continue();
     }

@@ -21,6 +21,13 @@ public sealed class TrustCommand : ChatCommandBase {
         var workspacePath = context.GetCommandServices().FileSystem.GetCurrentDirectory();
         var args = ChatCommandBase.GetNormalizedArgs(context);
 
+        // 每个子命令只作用于当前工作区；/trust remove /path 里的路径不能被静默忽略。
+        var parts = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length > 1) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {parts[1]}。用法: /trust {parts[0].ToLowerInvariant()}（只操作当前工作区）{AnsiStyleEnumConstants.Reset}");
+            return Task.FromResult(ChatCommandResult.Continue());
+        }
+
         var cmd = string.IsNullOrEmpty(args) ? "status" : args.ToLowerInvariant();
         switch (cmd) {
             case "status":

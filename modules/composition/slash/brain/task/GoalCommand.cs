@@ -54,6 +54,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
         switch (subCommand) {
             case ResumeLifecycleEnumConstants.Pause:
+            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Pause)) break;
             if (goalEngine.CurrentState is null) {
                 await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
             }
@@ -66,6 +67,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
             break;
 
             case ResumeLifecycleEnumConstants.Resume:
+            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Resume)) break;
             if (goalEngine.CurrentState is null) {
                 await goalEngine.RehydrateAsync(context.CancellationToken).ConfigureAwait(false);
             }
@@ -87,6 +89,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
             case ResumeLifecycleEnumConstants.Off:
             case ResumeLifecycleEnumConstants.Reset:
             case ResumeLifecycleEnumConstants.Cancel:
+            if (HasExtraLifecycleArgs(parts, subCommand)) break;
             await goalEngine.ClearAsync(context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine("目标已清除");
             break;
@@ -129,6 +132,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
 
         switch (subCommand) {
             case ResumeLifecycleEnumConstants.Pause:
+            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Pause)) break;
             if ((await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false)).Count == 0) {
                 WriteNoGoalToControl("暂停");
                 break;
@@ -138,6 +142,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
             break;
 
             case ResumeLifecycleEnumConstants.Resume:
+            if (HasExtraLifecycleArgs(parts, ResumeLifecycleEnumConstants.Resume)) break;
             if ((await registry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false)).Count == 0) {
                 WriteNoGoalToControl("恢复");
                 break;
@@ -151,6 +156,7 @@ public sealed partial class GoalCommand : ChatCommandBase {
             case ResumeLifecycleEnumConstants.Off:
             case ResumeLifecycleEnumConstants.Reset:
             case ResumeLifecycleEnumConstants.Cancel:
+            if (HasExtraLifecycleArgs(parts, subCommand)) break;
             await registry.ClearAsync(context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine("目标已清除");
             break;
@@ -489,6 +495,16 @@ public sealed partial class GoalCommand : ChatCommandBase {
     }
 
     /// <summary>暂停/恢复无目标时的诚实回执 — 引擎与注册表路径共用。</summary>
+    /// <summary>
+    /// 生命周期子命令不接受额外参数 — /goal clear extra 以前会静默 clear，拼错也可能清掉目标。
+    /// </summary>
+    private static bool HasExtraLifecycleArgs(string[] parts, string subCommand) {
+        if (parts.Length <= 1 || string.IsNullOrWhiteSpace(parts[1])) return false;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {parts[1]}。用法: /goal {subCommand}{AnsiStyleEnumConstants.Reset}");
+        return true;
+    }
+
     private static void WriteNoGoalToControl(string action) {
         TerminalHelper.WriteLine(
             $"{TerminalColors.Warning}当前没有进行中的目标，无法{action}（/goal <描述> 启动新目标）{AnsiStyleEnumConstants.Reset}");

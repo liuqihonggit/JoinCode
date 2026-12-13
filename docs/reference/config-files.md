@@ -66,8 +66,8 @@
 | `TrustedFoldersFilePath` | 获取信任目录记录文件的完整路径。 | `Path.Combine(JccDirectory, Files.TrustedFoldersFileName)` |
 | `ConfigMigrationsFilePath` | — | `Path.Combine(JccDirectory, "config-migrations.yml")` |
 | `TokensDirectory` | — | `Path.Combine(JccDirectory, "tokens")` |
-| `ProjectConfigFolderName` | — | `AppDataFolder` |
-| `LocalSettingsRelativePath` | — | `$"{AppDataFolder}/{LocalSettingsFileName}"` |
+| `ProjectConfigFolderName` | — | `".jcc"` |
+| `LocalSettingsRelativePath` | — | `$"{ProjectConfigFolderName}/{LocalSettingsFileName}"` |
 | `WorktreeFolderName` | — | `Folders.WorktreesFolderName` |
 | `CronTasksDirectory` | 用户级 cron 定时任务目录: ~/.jcc/cron-tasks/ | `Path.Combine(JccDirectory, "cron-tasks")` |
 | `MemdirDirectory` | 用户级记忆存储目录: ~/.jcc/memdir/ | `Path.Combine(JccDirectory, "memdir")` |

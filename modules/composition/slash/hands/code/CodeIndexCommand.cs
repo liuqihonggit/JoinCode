@@ -32,6 +32,10 @@ public sealed class CodeIndexCommand : ChatCommandBase {
                 await indexer.RebuildIndexAsync(context.CancellationToken).ConfigureAwait(false);
                 sw.Stop();
                 var stats = await indexer.GetStatsAsync(context.CancellationToken).ConfigureAwait(false);
+                if (stats.FileCount == 0) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成代码索引：当前目录不是 Git 仓库，或没有可索引的源码。{AnsiStyleEnumConstants.Reset}");
+                    return ChatCommandResult.Continue();
+                }
                 TerminalHelper.WriteLine($"代码索引构建完成 ({sw.ElapsedMilliseconds}ms)");
                 TerminalHelper.WriteLine($"  文件数: {stats.FileCount}, 符号数: {stats.SymbolCount}, 调用边: {stats.CallEdgeCount}, 依赖边: {stats.DependencyEdgeCount}, 项目数: {stats.ProjectCount}");
             } catch (Exception ex) {
@@ -52,6 +56,10 @@ public sealed class CodeIndexCommand : ChatCommandBase {
                 await indexer.RebuildIndexAsync(CancellationToken.None).ConfigureAwait(false);
                 sw.Stop();
                 var stats = await indexer.GetStatsAsync(CancellationToken.None).ConfigureAwait(false);
+                if (stats.FileCount == 0) {
+                    TerminalHelper.WriteLine($"[后台任务 {taskId}] {TerminalColors.Warning}未生成代码索引：当前目录不是 Git 仓库，或没有可索引的源码。{AnsiStyleEnumConstants.Reset}");
+                    return;
+                }
                 TerminalHelper.WriteLine($"[后台任务 {taskId}] 代码索引构建完成 ({sw.ElapsedMilliseconds}ms)");
                 TerminalHelper.WriteLine($"  文件数: {stats.FileCount}, 符号数: {stats.SymbolCount}, 调用边: {stats.CallEdgeCount}, 依赖边: {stats.DependencyEdgeCount}, 项目数: {stats.ProjectCount}");
             } catch (Exception ex) {

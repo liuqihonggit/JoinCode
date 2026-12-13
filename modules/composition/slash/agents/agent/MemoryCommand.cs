@@ -208,7 +208,7 @@ public sealed class MemoryCommand : ChatCommandBase {
         var userRulesPath = Path.Combine(homeDir, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName);
         files.Add(("用户记忆", userRulesPath, DisplayPath(userRulesPath), fs.FileExists(userRulesPath)));
 
-        var projectRulesPath = Path.Combine(cwd, AppDataConstants.AppDataFolder, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName);
+        var projectRulesPath = Path.Combine(cwd, AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.RulesFolderName, AppDataConstants.ProjectRulesFileName);
         files.Add(("项目记忆", projectRulesPath, DisplayPath(projectRulesPath), fs.FileExists(projectRulesPath)));
 
         var agentsPath = Path.Combine(cwd, "AGENTS.md");

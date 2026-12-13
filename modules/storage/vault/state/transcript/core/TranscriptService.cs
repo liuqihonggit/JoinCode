@@ -163,7 +163,9 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
             try {
                 await _writer.AppendEntryAsync(GetTranscriptPath(sessionId), entry, cancellationToken).ConfigureAwait(false);
                 await DeleteSidecarSafeAsync(streamingPath, sessionId).ConfigureAwait(false);
-                _logger?.LogWarning("[STREAM-PERSIST] 会话 {SessionId} 收编中断回合残稿 {Path}（{Length} 字符）",
+                // 收编成功是自愈路径，不是告警：默认 ConsoleLogger 会把 Warning 打到 /session 列表，
+                // 用户看到 "warn: ... 收编中断回合残稿" 会以为会话损坏。失败分支仍保留 Warning。
+                _logger?.LogDebug("[STREAM-PERSIST] 会话 {SessionId} 收编中断回合残稿 {Path}（{Length} 字符）",
                     sessionId, Path.GetFileName(streamingPath), entry.Content.Length);
             } catch (Exception ex) when (ex is not OperationCanceledException) {
                 _logger?.LogWarning(ex, "[STREAM-PERSIST] 会话 {SessionId} 残稿落盘失败，保留旁路待下次加载",

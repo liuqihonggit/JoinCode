@@ -28,7 +28,26 @@ E2E 测试需要真实启动 MockServer exe 和 jcc exe 进行联合测试，验
 | GET | `/` | 健康检查，返回 `{"status":"ok"}` |
 | GET | `/shutdown` | 优雅关闭，返回 `{"status":"shutting_down"}` |
 | POST | `/v1/chat/completions` | OpenAI 兼容的 chat 接口（stream=true/false） |
+| GET | `/models`、`/v1/models` | OpenAI 兼容模型清单（仅当配置 `models` 非空时注册；空 = 保持 405） |
 | POST | `{**path}` | 通配 POST，匹配任意路径 |
+
+**模型清单端点**（验证客户端启动拉取模型列表：`ModelListFetcher` → `providers_llm/{vendor}/models.yml`）
+
+```json
+{
+  "port": 9901,
+  "models": ["gpt-4o", "gpt-4o-mini", "o3-mock"]
+}
+```
+
+```powershell
+# 返回 {"object":"list","data":[{"id":"gpt-4o","object":"model","owned_by":"mock"}, ...]}
+Invoke-RestMethod -Uri "http://localhost:9901/v1/models" -Method Get
+```
+
+客户端侧需在隔离 appdata 的 `settings.yml` 里声明该供应商的 `modelsEndpoint`（如 `models`）与 `endpoint`（指向 MockServer），
+并在 `auth.yml` 写入同名供应商的任意 Key（MockServer 不校验）；启动后模型 id 会合并写回 `providers_llm/{vendor}/models.yml`。
+
 
 ### 1. 启动 MockServer
 

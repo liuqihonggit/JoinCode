@@ -20,6 +20,13 @@ public sealed class KestrelMockServer : IHttpMockServer {
     public string Url { get; private set; } = string.Empty;
     /// <summary>获取服务器统计信息。</summary>
     public MockServerStats Stats { get; } = new();
+
+    /// <summary>
+    /// 模型清单端点返回的模型 ID — 非空时注册 GET /models 与 GET /v1/models（OpenAI 兼容格式）。
+    /// <para>必须在 <see cref="StartAsync"/> 之前赋值；空列表保持未注册（请求仍落到 POST 通配 → 405）。</para>
+    /// </summary>
+    public IReadOnlyList<string> Models { get; set; } = [];
+
     /// <summary>获取控制面控制器 — 运行时注入响应、录制回放、状态查询。</summary>
     public MockServerController Controller => _controller;
     public event Action? ShutdownRequested;
@@ -95,6 +102,21 @@ public sealed class KestrelMockServer : IHttpMockServer {
         });
 
         RegisterControlEndpoints(_app);
+
+        // 模型清单端点（客户端启动拉取 /models 用）— 未配置模型时不注册，保持既有 405 行为
+        if (Models.Count > 0) {
+            async Task ServeModelsAsync(HttpContext ctx) {
+                var payload = new MockModelsResponse { Data = [.. Models.Select(id => new MockModelItem { Id = id })] };
+                Console.WriteLine($"[{_serverName}]   GET {ctx.Request.Path} → {Models.Count} models (mock catalog)");
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.Body.WriteAsync(
+                    JsonSerializer.SerializeToUtf8Bytes(payload, MockServerJsonContext.Default.MockModelsResponse),
+                    ctx.RequestAborted);
+            }
+
+            _app.MapGet("/models", ServeModelsAsync);
+            _app.MapGet("/v1/models", ServeModelsAsync);
+        }
 
         _app.MapPost("{**path}", async (HttpContext ctx) => {
             using var reader = ctx.Request.Body.AsUtf8Reader();

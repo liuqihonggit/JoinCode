@@ -15,6 +15,15 @@ public sealed class MockServerConfig : MockServerConfigBase<MockServerConfig> {
     public string DefaultResponse { get; set; } = "Mock response (script exhausted).";
 
     /// <summary>
+    /// 模型清单端点返回的模型 ID — GET /models 与 GET /v1/models。
+    /// <para>空列表 = 不注册该端点（保持 405，避免改变既有「只有 POST 通配」的测试预期）；
+    /// 非空时返回 OpenAI 兼容 <c>{"object":"list","data":[{"id":...}]}</c>，
+    /// 用于在无真实凭据时验证客户端启动拉取模型列表的链路。</para>
+    /// </summary>
+    public List<string> Models { get; set; } = [];
+
+
+    /// <summary>
     /// 强制思考链回传校验（Responses 协议）— 模拟真实 DeepSeek 行为:
     /// thinking 模式下请求历史含 assistant 消息但缺失 reasoning item 回传时返回 400。
     /// 仅对 Responses 协议（含 input 字段）生效，默认关闭避免影响现有测试。

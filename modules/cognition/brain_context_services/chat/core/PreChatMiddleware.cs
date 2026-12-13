@@ -48,7 +48,13 @@ public sealed partial class PreChatMiddleware : ServiceEntity, IChatMiddleware {
 
         _fileContextService.UpdateFileContext(context.Message);
 
-        var preprocessResult = await _preprocessor.AnalyzeAndInjectAsync(context.Message, ct).ConfigureAwait(false);
+        // 斜杠命令走 SendMessageAsync（chat.send.sync）时，消息是内部提示词，不是用户输入：
+        // 关键词/同义词工作流会改写提示词并把「已注入 X 提示词」当正文显示（/insights 曾把系统提示当洞察）。
+        // 只对用户发起的流式/事件路径做关键词分析。
+        var isUserInitiated = !string.Equals(context.SpanName, "chat.send.sync", StringComparison.Ordinal);
+        var preprocessResult = isUserInitiated
+            ? await _preprocessor.AnalyzeAndInjectAsync(context.Message, ct).ConfigureAwait(false)
+            : new PreprocessResult { KeywordResult = new(), SynonymInjectionIds = [] };
         await _preprocessor.PrepareContextAsync(context.Message, context.IsDryRun, ct).ConfigureAwait(false);
         context.PreprocessResult = preprocessResult;
 

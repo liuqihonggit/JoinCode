@@ -69,8 +69,14 @@ public sealed class StatuslineCommand : ChatCommandBase {
             return;
         }
 
-        if (await TrySaveAsync(configService, "statusline.format", formatValue, "格式", ct).ConfigureAwait(false))
+        if (await TrySaveAsync(configService, "statusline.format", formatValue, "格式", ct).ConfigureAwait(false)) {
             TerminalHelper.WriteLine($"状态栏格式: {formatValue}");
+
+            // 状态栏关着时改格式，屏幕上不会有任何变化 —— 不说明的话用户会以为模板没生效
+            var enabled = await GetSettingAsync(configService, "statusline.enabled", "true", ct).ConfigureAwait(false);
+            if (enabled != "true")
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}状态栏当前已禁用，格式已保存；/statusline on 后生效{AnsiStyleEnumConstants.Reset}");
+        }
     }
 
     private const string FormatVariableList = "{model}, {tokens}, {cost}, {mode}, {time}";

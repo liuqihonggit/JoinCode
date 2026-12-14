@@ -59,7 +59,13 @@ public sealed class SandboxToggleCommandTest {
         output.Should().Contain("沙箱模式");
         output.Should().Contain("已禁用");
         output.Should().Contain("可用沙箱类型: soft, docker");
-        output.Should().Contain("/sandbox-toggle on");
+        // 平台不支持时还教用户「/sandbox-toggle on 启用沙箱」只会再撞一次墙（TASK231 真机 Windows）
+        if (SandboxPlatformSupport.IsSupported(SandboxGate.CurrentPlatform)) {
+            output.Should().Contain("/sandbox-toggle on");
+        } else {
+            output.Should().Contain("本平台无法启用沙箱");
+            output.Should().NotContain("使用 /sandbox-toggle on 启用沙箱");
+        }
         output.Should().Contain("/sandbox-toggle exclude <path>");
         output.Should().Contain("/sandbox-toggle switch <soft|process|docker|bubblewrap>");
     }

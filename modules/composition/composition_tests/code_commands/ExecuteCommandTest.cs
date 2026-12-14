@@ -77,4 +77,62 @@ public sealed class ExecuteCommandTest {
         output.Should().NotContain("CodeSandboxService", "不能把内部调用栈倒给用户");
         output.Should().NotContain("at Core.Skills", "不能把内部调用栈倒给用户");
     }
+
+    /// <summary>
+    /// 真机（TASK231）：编译失败的正文混着 MSBuild 还原行、沙箱临时目录、重复错误摘要与耗时统计，
+    /// 用户要的那一行 error CSxxxx 被埋在中间。只保留摘要码 + 错误行。
+    /// </summary>
+    [Fact]
+    public async Task Execute_CompilationFailure_DropsMsBuildNoise() {
+        // 沙箱临时目录按平台构造（Linux CI 也要能过 JCC1018）
+        var sandboxDir = Path.Combine(Path.GetTempPath(), "csharp_sandbox_ab12");
+        var programFile = Path.Combine(sandboxDir, "Program.cs");
+        var projectFile = Path.Combine(sandboxDir, "Sandbox.csproj");
+        var compileOutput =
+            "[CMP003] 编译失败:\n" +
+            "  正在确定要还原的项目…\n" +
+            "  所有项目均是最新的，无法还原。\n" +
+            $"{programFile}(1,1): error CS0103: 当前上下文中不存在名称“Console” [{projectFile}]\n" +
+            $"{programFile}(1,1): error CS0103: 当前上下文中不存在名称“Console” [{projectFile}]\n" +
+            "  0 个警告\n" +
+            "  1 个错误\n" +
+            "  已用时间 00:00:02.31\n";
+        var inner = new InvalidOperationException(compileOutput);
+        var (cmd, _, context) = Arrange(error: new JoinCode.Abstractions.Exceptions.CodeExecutionException("执行代码失败", inner));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("Program.cs(1,1): error CS0103: 当前上下文中不存在名称“Console”");
+        output.Should().Contain("[CMP003]");
+        output.Should().NotContain("正在确定要还原的项目", "还原日志对用户没有信息量");
+        output.Should().NotContain("已用时间", "耗时统计不该出现在用户输出里");
+        output.Should().NotContain("csharp_sandbox_ab12", "沙箱临时目录属于内部实现细节");
+    }
+
+    /// <summary>
+    /// 真机（TASK231）：编译失败实际走的是「结果字符串」而不是异常 ——
+    /// CodeSandboxMiddleware 把 InvalidOperationException 折成 `代码执行失败: [CMP003] …` 返回，
+    /// 命令层按普通结果打印，于是整段 MSBuild 输出照样糊到终端。
+    /// </summary>
+    [Fact]
+    public async Task Execute_CompilationFailureReturnedAsResult_StillDropsMsBuildNoise() {
+        var sandboxDir = Path.Combine(Path.GetTempPath(), "csharp_sandbox_cd34");
+        var programFile = Path.Combine(sandboxDir, "Program.cs");
+        var projectFile = Path.Combine(sandboxDir, "Sandbox.csproj");
+        var result = "代码执行失败: [CMP003] 编译失败:\n" +
+            "  正在确定要还原的项目…\n" +
+            $"{programFile}(1,9): error CS0029: 无法将类型“string”隐式转换为“int” [{projectFile}]\n" +
+            "\n生成失败。\n\n" +
+            $"{programFile}(1,9): error CS0029: 无法将类型“string”隐式转换为“int” [{projectFile}]\n" +
+            "    0 个警告\n    1 个错误\n\n已用时间 00:00:01.01\n";
+        var (cmd, _, context) = Arrange(result: result);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("Program.cs(1,9): error CS0029: 无法将类型“string”隐式转换为“int”");
+        output.Should().Contain("[CMP003]", "摘要码在「代码执行失败: [CMP003] …」这一行里，也要保留");
+        output.Should().NotContain("正在确定要还原的项目");
+        output.Should().NotContain("csharp_sandbox_cd34");
+        output.Split("error CS0029").Length.Should().Be(2, "重复的错误摘要要合并成一条");
+    }
 }

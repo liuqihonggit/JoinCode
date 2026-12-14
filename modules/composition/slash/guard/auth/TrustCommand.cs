@@ -24,7 +24,10 @@ public sealed class TrustCommand : ChatCommandBase {
         // 每个子命令只作用于当前工作区；/trust remove /path 里的路径不能被静默忽略。
         var parts = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length > 1) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {parts[1]}。用法: /trust {parts[0].ToLowerInvariant()}（只操作当前工作区）{AnsiStyleEnumConstants.Reset}");
+            // 「未知参数: nope」读起来像拼错子命令，真正的原因是这些子命令不接受参数
+            TerminalHelper.WriteLine(
+                $"{TerminalColors.Error}/trust {parts[0].ToLowerInvariant()} 不接受参数（收到: {parts[1]}）—— 它只操作当前工作区: {workspacePath}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}如需管理其他目录，请先在目标目录里打开 jcc 再执行{AnsiStyleEnumConstants.Reset}");
             return Task.FromResult(ChatCommandResult.Continue());
         }
 

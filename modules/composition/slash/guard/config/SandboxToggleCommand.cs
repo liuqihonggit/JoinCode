@@ -267,8 +267,13 @@ public sealed class SandboxToggleCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"  平台说明: {platformSupport.Reason}");
 
         TerminalHelper.NewLine();
-        TerminalHelper.WriteLine(L.T(StringKey.HostSandboxUsageEnable));
-        TerminalHelper.WriteLine(L.T(StringKey.HostSandboxUsageDisable));
+        if (platformSupport.Supported) {
+            TerminalHelper.WriteLine(L.T(StringKey.HostSandboxUsageEnable));
+            TerminalHelper.WriteLine(L.T(StringKey.HostSandboxUsageDisable));
+        } else {
+            // 平台不支持时仍提示「使用 /sandbox-toggle on 启用沙箱」，用户照做只会再撞一次墙
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}本平台无法启用沙箱（{platformSupport.Reason}）；以下为跨平台保留能力{AnsiStyleEnumConstants.Reset}");
+        }
         TerminalHelper.WriteLine(L.T(StringKey.HostSandboxUsageExclude));
         TerminalHelper.WriteLine("  /sandbox-toggle switch <soft|process|docker|bubblewrap>  — 切换沙箱类型");
         TerminalHelper.WriteLine("  /sandbox-toggle help  — 查看全部子命令与示例");

@@ -44,19 +44,58 @@ public sealed partial class ExecuteCommand : ChatCommandBase {
             if (string.IsNullOrWhiteSpace(result)) {
                 TerminalHelper.WriteLine("执行完成（无输出）");
             } else {
-                TerminalHelper.WriteLine(TrimDetail(result));
+                // 编译失败由 CodeSandboxMiddleware 转成结果字符串返回（不抛异常），同样要裁掉 MSBuild 噪音
+                TerminalHelper.WriteLine(FormatDetail(result));
             }
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("代码执行已取消");
         } catch (CodeExecutionException ex) {
             // 编译失败/运行时异常属于用户代码问题：只展示可行动的错误正文，不把内部调用栈倒到终端。
             var detail = ex.InnerException?.Message ?? ex.Message;
-            TerminalHelper.WriteLine($"{TerminalColors.Error}代码执行失败: {TrimDetail(detail)}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Error}代码执行失败: {FormatDetail(detail)}{AnsiStyleEnumConstants.Reset}");
         } catch (Exception ex) {
             ChatCommandBase.HandleError("执行代码", ex);
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>
+    /// 编译输出只保留可行动部分 —— MSBuild 的还原行、临时沙箱目录、重复的错误摘要与耗时统计
+    /// 对用户没有信息量（TASK230 遗留：真机一屏里 80% 是这些）。
+    /// </summary>
+    private static string FormatDetail(string detail) {
+        var lines = detail.Split('\n').Select(static line => line.TrimEnd('\r')).ToArray();
+
+        var errorLines = lines
+            .Where(static line => line.Contains(": error ", StringComparison.Ordinal))
+            .Select(StripProjectSuffix)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (errorLines.Length == 0)
+            return TrimDetail(detail);
+
+        // 保留首行的 [CMPxxx] 摘要码（用户报障时要贴的就是它），其余只留可行动的错误行
+        var header = lines.Length > 0 && lines[0].Contains("[CMP", StringComparison.Ordinal) ? lines[0].Trim() + "\n" : string.Empty;
+        return header + string.Join('\n', errorLines);
+    }
+
+    /// <summary>去掉 MSBuild 附在错误行尾的 <c>[C:\...\Sandbox.csproj]</c> 与沙箱临时目录前缀。</summary>
+    private static string StripProjectSuffix(string line) {
+        var projectIndex = line.LastIndexOf(" [", StringComparison.Ordinal);
+        if (projectIndex > 0 && line.EndsWith(']'))
+            line = line[..projectIndex];
+
+        // ...\Temp\csharp_sandbox_xxx\Program.cs(1,1): error CS0103: ... → Program.cs(1,1): error CS0103: ...
+        var locationIndex = line.IndexOf('(');
+        if (locationIndex > 0) {
+            var separatorIndex = line.LastIndexOfAny(['\\', '/'], locationIndex);
+            if (separatorIndex >= 0 && separatorIndex < locationIndex)
+                line = line[(separatorIndex + 1)..];
+        }
+
+        return line.Trim();
     }
 
     /// <summary>截断过长的编译/运行输出，避免一次错误刷满整个终端。</summary>

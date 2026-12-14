@@ -184,6 +184,22 @@ public sealed class TrustCommandTest {
     }
 
     [Fact]
+    public async Task Execute_SubCommandWithPathArgument_ExplainsWorkspaceOnlyScope() {
+        var otherProject = Path.Combine(Path.GetTempPath(), "other-project");
+        var (cmd, manager, context) = Arrange(arguments: $"remove {otherProject}");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        // 真机（TASK231）：「未知参数: nope」读起来像子命令拼错，真正原因是不接受参数
+        output.Should().Contain("不接受参数");
+        output.Should().Contain(otherProject);
+        output.Should().Contain("只操作当前工作区");
+        output.Should().NotContain("未知参数");
+        manager.Verify(m => m.Trust(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new TrustCommand();
         cmd.Name.Should().Be("trust");

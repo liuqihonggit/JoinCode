@@ -271,7 +271,12 @@ public sealed class BashDefenseService {
             "删除确认", DeletionConfirmNode.ConfirmReason,
             "按提示原样重发命令并附 confirmed_command 与 argv_hash，或输入新命令作废重来。");
         return ValueTask.FromResult<ToolResult?>(
-            ToolResultBuilder.Error().WithText(rejection).WithDiagnostic(diag).Build());
+            ToolResultBuilder.Error()
+                .WithText(rejection)
+                // 「等待确认」不是失败：标成 permission_required 后，终端渲染与崩溃快照都按预期结果处理
+                .WithErrorType(ToolErrorType.PermissionRequired, ToolErrorCode.PermissionRequiredPendingConfirmation)
+                .WithDiagnostic(diag)
+                .Build());
     }
 
     /// <summary>

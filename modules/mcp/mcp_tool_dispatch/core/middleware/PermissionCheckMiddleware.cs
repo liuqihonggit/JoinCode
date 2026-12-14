@@ -58,7 +58,8 @@ public sealed partial class PermissionCheckMiddleware : ServiceEntity, IToolExec
             break;
 
             case PermissionDecision.Denied:
-            _logger.LogWarning("工具权限被拒绝: Tool={ToolName}, Reason={Reason}", context.ToolName, outcome.DenyReason);
+            // 拒绝是策略的预期结果：原因随工具结果返回即可，终端不重复 Warning（TASK231）
+            _logger.LogDebug("工具权限被拒绝: Tool={ToolName}, Reason={Reason}", context.ToolName, outcome.DenyReason);
             context.Deny(outcome.DenyReason ?? "权限被拒绝");
             break;
 

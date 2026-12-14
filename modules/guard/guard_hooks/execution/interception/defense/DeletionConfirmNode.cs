@@ -298,7 +298,7 @@ public sealed class DeletionConfirmNode {
 
     private static string BuildFirstRoundMessage(string command, DeletionFacts f, string hash) {
         return $"""
-            删除操作需要二阶段确认（第一轮）。系统实测事实如下，非推测：
+            删除操作需要二阶段确认（第一轮）— 命令未执行，目标仍在。系统实测事实如下，非推测：
 
             {BuildFactBlock(f)}
 

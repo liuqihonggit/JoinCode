@@ -65,7 +65,10 @@ public sealed class ToolExecutionContext {
     public void Deny(string reason, ToolErrorType errorType = ToolErrorType.PermissionDenied, ToolErrorCode? errorCode = null) {
         PermissionDecision = PermissionDecision.Denied;
         PermissionDenyReason = reason;
-        Result = ToolErrorJsonBuilder.ToToolResult(errorType, reason, ToolName, errorCode);
+        // 拒绝必须带结构化错误码：消费方（崩溃快照过滤、CLI permission_denials、GUI 拒绝卡片）只认码，
+        // 无码的拒绝会被当成「缺陷」记快照并打断健康评分（TASK231 真机：删除拦截打出一条 [CrashStore]）。
+        var code = errorCode ?? (errorType == ToolErrorType.PermissionDenied ? ToolErrorCode.PermissionDeniedByPolicy : null);
+        Result = ToolErrorJsonBuilder.ToToolResult(errorType, reason, ToolName, code);
         Result.PermissionDecision = PermissionDecision.Denied;
     }
 

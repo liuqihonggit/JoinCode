@@ -255,6 +255,11 @@ public static partial class DataDrivenPipelineComposition {
     }
 
     /// <summary>创建 CrashSnapshotMiddleware 实例用于 ToolExecution 管道 — 含 isErrorSelector 和 errorMsgSelector</summary>
+    /// <remarks>
+    /// 只有真正的缺陷才进崩溃快照：策略拒绝 / 待用户确认 / 用户取消都是预期结果（TASK231 真机：
+    /// 一次正常的删除确认就打出 <c>[CrashStore] 快照已捕获</c> 并把整段 JSON 再刷一遍，
+    /// 用户以为程序崩了，<c>/diag</c> 也被预期结果塞满）。判定收敛在 <c>ToolErrorCodes.IsExpectedOutcome</c>。
+    /// </remarks>
     internal static CrashSnapshotMiddleware<ToolExecutionContext> CreateCrashSnapshotForToolExecution(
         IServiceProvider sp, string consumerId) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
@@ -266,7 +271,8 @@ public static partial class DataDrivenPipelineComposition {
                 ToolName = ctx.ToolName,
                 OperationName = pipelineName,
             },
-            isErrorSelector: ctx => ctx.Result?.IsError == true,
+            isErrorSelector: ctx => ctx.Result?.IsError == true
+                && !JoinCode.Abstractions.Tools.ToolErrorCodes.IsExpectedOutcome(ctx.Result.ErrorCode),
             errorMsgSelector: ctx => ctx.Result?.GetFirstText());
     }
 

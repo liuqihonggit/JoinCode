@@ -250,6 +250,7 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
             IsPermissionApprovedOnce = true,
         };
 
+        using var approvalScope = JoinCode.Abstractions.Security.Permission.PermissionApprovalScope.EnterApprovedOnce();
         await _pipeline.ExecuteAsync(retryContext, cancellationToken).ConfigureAwait(false);
 
         if (retryContext.Result is not null) {

@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **164** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **155** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 | 变量 | 读取点 |
 |---|---|
@@ -23,14 +23,12 @@
 | `JCC_AUTO_MODE_GATE_ENABLED` | `modules/cognition/brain_planning/planning/planning2/PlanModeManager.Steps.cs` |
 | `JCC_BACKGROUND_DRAIN_MS` | `modules/apps/cli/entry/runners/NonInteractiveModeRunner.cs` |
 | `JCC_BASH_AST_ESCALATE` | `modules/guard/guard_security/services/bash_validation/BashAstRiskEscalator.cs`, `modules/guard/guard_security_tests/defense/BashAstEscalationTests.cs` |
-| `JCC_BG_WAIT_TARGET` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_BRIDGE_MIN_VERSION` | `modules/services/bridge_config/V2BridgeConfig.cs` |
 | `JCC_BRIDGE_MODE` | `modules/composition/slash/transport/BridgeMainCommand.cs` |
 | `JCC_BRIDGE_SESSION_INGRESS_URL` | `modules/services/bridge/session/main/core/BridgeMain.Helpers.cs`, `modules/services/bridge/session/main/core/BridgeRunOrchestrator.cs`, `modules/services/bridge/transport/shared/BridgeInit.cs` |
 | `JCC_BRIDGE_USE_CCR_V2` | `modules/services/bridge/core/runtime/BridgeRuntimeGate.cs`, `modules/services/bridge/session/main/pipeline/middleware/WorkCcrV2RegisterMiddleware.cs` |
 | `JCC_BRIEF` | `modules/composition/composition_tests/commands/BriefCommandTest.cs` |
 | `JCC_BROWSER_AUTOMATION` | `modules/composition/composition/dependency_injection/core/ServiceRegistration.CoreServices.cs` |
-| `JCC_BUILD_SINGLE_ENTRY` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_CAPABILITIES_DIR` | `modules/apps/engine/app/modules/CapabilityManifest.cs` |
 | `JCC_CLI_AUDIT_LOG` | `modules/abstractions/abstractions_primitives_tools_tests/CliAuthorizationBrokerTests.cs` |
 | `JCC_CLI_AUTH_PIPE` | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 8 处 |
@@ -48,17 +46,12 @@
 | `JCC_CUSTOM_MODEL_OPTION` | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
 | `JCC_CUSTOM_MODEL_OPTION_DESCRIPTION` | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
 | `JCC_CUSTOM_MODEL_OPTION_NAME` | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
-| `JCC_DEBUGLOG` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs`, `modules/abstractions/abstractions_utils/diagnostics/Diag.cs`, `modules/apps/cli/core/commands/core/Program.Diagnostics.cs` 等 6 处 |
+| `JCC_DEBUGLOG` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs`, `modules/apps/cli/core/commands/core/Program.Diagnostics.cs`, `modules/apps/cli/core/services/CliArg.cs` 等 5 处 |
 | `JCC_DEBUG_TIMING` | `modules/abstractions/abstractions_utils/core/misc/PerfTimer.cs` |
-| `JCC_DELETION_CAUTION_BYTES` | `modules/guard/guard_hooks/execution/interception/defense/DeletionConfirmNode.cs` |
-| `JCC_DELETION_CONFIRM` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
-| `JCC_DELETION_SCAN_BUDGET_MS` | `modules/guard/guard_hooks/execution/interception/defense/DeletionConfirmNode.cs` |
-| `JCC_DELETION_SCAN_MAX_FILES` | `modules/guard/guard_hooks/execution/interception/defense/DeletionConfirmNode.cs` |
 | `JCC_DIAG_TARGET` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
 | `JCC_DISABLE_RETRY` | `modules/cognition/brain_other_tests/query/core/QueryEngineTests.cs`, `modules/cognition/brain_query/query2/token_budget/core/QueryEngine.ExecutionSettings.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
 | `JCC_DISABLE_STREAMING_FALLBACK` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs`, `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
 | `JCC_DI_TRACE` | `modules/abstractions/abstractions_utils/diagnostics/Diag.cs` |
-| `JCC_DTOT` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_DTOT_DIR` | `modules/cognition/brain_query/query2/dtot/DToTGraphLoader.cs`, `modules/storage/clock/goal/core/goal_graph/DToTPolicyProvider.cs` |
 | `JCC_DTOT_STATE_DIR` | `modules/cognition/brain_query/query2/dtot/DToTStateStore.cs` |
 | `JCC_DUMP_MESSAGES` | `modules/cognition/brain_context_services/chat/core/MessageDumpMiddleware.cs`, `modules/cognition/brain_context_services/context/ChatFileContextService.cs`, `modules/cognition/brain_context_tests/context/ChatFileContextServiceDumpTests.cs` |
@@ -100,7 +93,6 @@
 | `JCC_MODEL_ID` | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 8 处 |
 | `JCC_NODE_PROFILE` | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
-| `JCC_NOTIFY_COMPACT` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_NO_MOUSE_TRACKING` | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_ONNX_MAX_SEQ_LEN` | `modules/composition/slash/guard/config/DoctorCommand.cs` |
 | `JCC_ORGANIZATION_ID` | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
@@ -121,7 +113,6 @@
 | `JCC_REMOTE_POLICY_ENDPOINT` | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
 | `JCC_REMOTE_POLICY_KEY` | `modules/apps/cli/app/builder/ApplicationBuilder.cs` |
 | `JCC_REMOTE_TRIGGER_TOKEN` | `modules/tools/cli_nodes/groups/system/private/SystemConfigCommands.cs` |
-| `JCC_REPO_CASE_AUDIT` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_REPO_NAME` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_REPO_OWNER` | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_RESILIENCE_ENABLED` | `modules/llm/core/dependency_injection/ServiceRegistration.cs`, `modules/services/bridge/session/core/BridgeSubprocessManager.cs` |
@@ -145,7 +136,7 @@
 | `JCC_STREAM_IDLE_TIMEOUT_MS` | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_SUBAGENT_MODEL` | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_spawn/unified/ContextSetupMiddleware.cs` |
 | `JCC_SUBPROCESS_ENV_SCRUB` | `modules/cognition/hands_shell/shell/services/SubprocessEnvCleaner.cs` |
-| `JCC_TEAM_ROUND_ROBIN` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs`, `modules/llm/agents_tests/agents/coordinator/agent_tests/MeetingAssemblerTests.cs` |
+| `JCC_TEAM_ROUND_ROBIN` | `modules/llm/agents_tests/agents/coordinator/agent_tests/MeetingAssemblerTests.cs` |
 | `JCC_TEAM_WATERLINE` | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_TELEMETRY_ENABLED` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TELEMETRY_EXPORT` | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |

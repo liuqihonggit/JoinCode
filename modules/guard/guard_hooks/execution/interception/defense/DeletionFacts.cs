@@ -51,6 +51,21 @@ public sealed record DeletionFacts {
     /// <summary>子目录数量。</summary>
     public int DirectoryCount { get; init; }
 
+    /// <summary>子树中命中的 ReparsePoint 数量（符号链接/junction/挂载点；跳过不跟随）。</summary>
+    public int ReparsePointCount { get; init; }
+
+    /// <summary>删除目标本身是否就是 ReparsePoint（链接）。命中即阻断（ADR 0213 / PowerShell #26913）。</summary>
+    public bool IsTargetReparsePoint { get; init; }
+
+    /// <summary>扫描过程是否不完整（权限拒绝、IO 异常、路径过长等）；不完整不得删除。</summary>
+    public bool IsIncomplete { get; init; }
+
+    /// <summary>最大单文件字节数。</summary>
+    public long MaxFileBytes { get; init; }
+
+    /// <summary>排序后完整路径列表的 SHA256 指纹（枚举结果固化，确认绑定该指纹）。</summary>
+    public string? Fingerprint { get; init; }
+
     /// <summary>扫描预算（文件数/时限）耗尽，<see cref="TotalBytes"/> 仅为下界。</summary>
     public bool IsLowerBound { get; init; }
 
@@ -65,6 +80,9 @@ public sealed record DeletionFacts {
 
     /// <summary>容量不可核验（fail-closed：按超阈值处理）。</summary>
     public bool IsUnverifiable => Status is DeletionPathStatus.AccessDenied or DeletionPathStatus.Unknown;
+
+    /// <summary>是否命中 ReparsePoint（目标本身或子树）。命中即按 L3 阻断。</summary>
+    public bool IsReparsePointHit => IsTargetReparsePoint || ReparsePointCount > 0;
 
     /// <summary>截断判定。</summary>
     public DeletionTruncationVerdict Truncation { get; init; } = DeletionTruncationVerdict.NotSuspected;

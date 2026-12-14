@@ -1,10 +1,12 @@
 namespace Core.Hooks.Execution.Interception.Defense;
 
 /// <summary>
-/// 删除事实提供者 — 递归累加目标容量，检测路径截断嫌疑，fail-closed（ADR 0211 §2.1/§2.3）。
+/// 删除事实提供者 — 递归累加目标容量，检测路径截断嫌疑，fail-closed（ADR 0211 §2.1/§2.3、ADR 0213）。
 /// <para>
-/// 只依赖 <see cref="IFileSystem"/>；递归时跳过 ReparsePoint（junction/symlink）防环与防越界计数；
-/// 双预算（文件数 + 时限）触顶即停并置 <see cref="DeletionFacts.IsLowerBound"/>。
+/// 只依赖 <see cref="IFileSystem"/>；递归时跳过 ReparsePoint（junction/symlink）防环与防越界计数，
+/// 但会把命中数记入 <see cref="DeletionFacts.ReparsePointCount"/> 供硬闸阻断；
+/// 双预算（文件数 + 时限）触顶即停并置 <see cref="DeletionFacts.IsLowerBound"/>；
+/// 同时固化排序路径指纹、最大单文件与扫描完整性。
 /// </para>
 /// </summary>
 public sealed class DeletionFactsProvider : IDeletionFactsProvider {
@@ -21,27 +23,49 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
         var normalized = NormalizePath(targetPath);
         var truncation = DetectTruncation(targetPath);
 
+        if (IsReparsePoint(normalized)) {
+            return new DeletionFacts {
+                TargetPath = normalized,
+                Status = DeletionPathStatus.Found,
+                IsTargetReparsePoint = true,
+                Truncation = truncation,
+                Fingerprint = ComputeFingerprint([normalized]),
+            };
+        }
+
         long totalBytes;
         int fileCount;
         int dirCount;
+        var reparsePointCount = 0;
+        var maxFileBytes = 0L;
         DeletionPathStatus status;
         var isLowerBound = false;
+        var isIncomplete = false;
+        string? fingerprint = null;
 
         try {
             var isFile = _fs.FileExists(normalized);
             var isDir = !isFile && _fs.DirectoryExists(normalized);
 
             if (isFile) {
-                totalBytes = SafeFileLength(normalized);
+                var (length, failed) = SafeFileLength(normalized);
+                totalBytes = length;
                 fileCount = 1;
                 dirCount = 0;
+                maxFileBytes = length;
+                isIncomplete = failed;
                 status = DeletionPathStatus.Found;
+                fingerprint = ComputeFingerprint([normalized]);
             } else if (isDir) {
                 var result = ComputeDirectory(normalized, maxFiles, budgetMs);
                 totalBytes = result.TotalBytes;
                 fileCount = result.FileCount;
                 dirCount = result.DirCount;
+                reparsePointCount = result.ReparsePointCount;
+                maxFileBytes = result.MaxFileBytes;
                 isLowerBound = result.IsLowerBound;
+                isIncomplete = result.IsIncomplete;
+                fingerprint = result.Fingerprint;
                 status = DeletionPathStatus.Found;
             } else {
                 totalBytes = 0;
@@ -55,12 +79,14 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
             dirCount = 0;
             status = DeletionPathStatus.AccessDenied;
             isLowerBound = true;
+            isIncomplete = true;
         } catch (IOException) {
             totalBytes = 0;
             fileCount = 0;
             dirCount = 0;
             status = DeletionPathStatus.Unknown;
             isLowerBound = true;
+            isIncomplete = true;
         }
 
         return new DeletionFacts {
@@ -68,14 +94,26 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
             TotalBytes = totalBytes,
             FileCount = fileCount,
             DirectoryCount = dirCount,
+            ReparsePointCount = reparsePointCount,
+            MaxFileBytes = maxFileBytes,
             IsLowerBound = isLowerBound,
+            IsIncomplete = isIncomplete,
             Status = status,
             Truncation = truncation,
+            Fingerprint = fingerprint,
         };
     }
 
     /// <summary>目录容量统计结果。</summary>
-    private readonly record struct DirectoryScanResult(long TotalBytes, int FileCount, int DirCount, bool IsLowerBound);
+    private readonly record struct DirectoryScanResult(
+        long TotalBytes,
+        int FileCount,
+        int DirCount,
+        int ReparsePointCount,
+        long MaxFileBytes,
+        bool IsLowerBound,
+        bool IsIncomplete,
+        string Fingerprint);
 
     /// <summary>
     /// 递归统计目录容量 — 双预算（文件数 + 时限）触顶即停。
@@ -88,38 +126,79 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
         long totalBytes = 0;
         var fileCount = 0;
         var dirCount = 0;
+        var reparsePointCount = 0;
+        var maxFileBytes = 0L;
+        var isIncomplete = false;
+        var paths = new List<string>();
         var pending = new Stack<string>();
         pending.Push(dir);
 
         while (pending.Count > 0) {
             if (fileCount >= limit || dirCount >= limit || DateTime.UtcNow >= deadline)
-                return new DirectoryScanResult(totalBytes, fileCount, dirCount, true);
+                return BuildScanResult(totalBytes, fileCount, dirCount, reparsePointCount, maxFileBytes,
+                    isLowerBound: true, isIncomplete, paths);
 
             var current = pending.Pop();
             foreach (var subDirectory in _fs.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly)) {
-                if (IsReparsePoint(subDirectory)) continue;
+                paths.Add(subDirectory);
+                if (IsReparsePoint(subDirectory)) {
+                    reparsePointCount++;
+                    continue;
+                }
                 dirCount++;
                 if (dirCount >= limit || DateTime.UtcNow >= deadline)
-                    return new DirectoryScanResult(totalBytes, fileCount, dirCount, true);
+                    return BuildScanResult(totalBytes, fileCount, dirCount, reparsePointCount, maxFileBytes,
+                        isLowerBound: true, isIncomplete, paths);
                 pending.Push(subDirectory);
             }
 
             foreach (var file in _fs.EnumerateFiles(current, "*", SearchOption.TopDirectoryOnly)) {
+                paths.Add(file);
                 if (fileCount >= limit || DateTime.UtcNow >= deadline)
-                    return new DirectoryScanResult(totalBytes, fileCount, dirCount, true);
-                if (IsReparsePoint(file)) continue;
-                totalBytes += SafeFileLength(file);
+                    return BuildScanResult(totalBytes, fileCount, dirCount, reparsePointCount, maxFileBytes,
+                        isLowerBound: true, isIncomplete, paths);
+                if (IsReparsePoint(file)) {
+                    reparsePointCount++;
+                    continue;
+                }
+                var (length, failed) = SafeFileLength(file);
+                if (failed) isIncomplete = true;
+                totalBytes += length;
+                if (length > maxFileBytes) maxFileBytes = length;
                 fileCount++;
             }
         }
 
-        return new DirectoryScanResult(totalBytes, fileCount, dirCount, false);
+        return BuildScanResult(totalBytes, fileCount, dirCount, reparsePointCount, maxFileBytes,
+            isLowerBound: false, isIncomplete, paths);
     }
 
-    private long SafeFileLength(string path) {
-        try { return _fs.GetFileLength(path); }
-        catch (UnauthorizedAccessException) { return 0; }
-        catch (IOException) { return 0; }
+    private static DirectoryScanResult BuildScanResult(
+        long totalBytes, int fileCount, int dirCount, int reparsePointCount, long maxFileBytes,
+        bool isLowerBound, bool isIncomplete, List<string> paths) =>
+        new(totalBytes, fileCount, dirCount, reparsePointCount, maxFileBytes,
+            isLowerBound, isIncomplete, ComputeFingerprint(paths));
+
+    /// <summary>计算排序路径列表的 SHA256 指纹 — 确认与审计绑定该指纹，而不是命令字符串。</summary>
+    /// <param name="paths">枚举得到的完整路径。</param>
+    /// <returns><c>sha256:...</c> 格式指纹。</returns>
+    internal static string ComputeFingerprint(IReadOnlyList<string> paths) {
+        if (paths.Count == 0) {
+            return "sha256:" + Convert.ToHexString(SHA256.HashData([])).ToLowerInvariant();
+        }
+        var sorted = paths.OrderBy(static path => path, StringComparer.OrdinalIgnoreCase);
+        var payload = Encoding.UTF8.GetBytes(string.Join('\n', sorted));
+        return "sha256:" + Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
+    }
+
+    private (long Length, bool Failed) SafeFileLength(string path) {
+        try {
+            return (_fs.GetFileLength(path), false);
+        } catch (UnauthorizedAccessException) {
+            return (0, true);
+        } catch (IOException) {
+            return (0, true);
+        }
     }
 
     private bool IsReparsePoint(string path) {

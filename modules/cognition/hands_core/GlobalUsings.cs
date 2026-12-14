@@ -31,6 +31,7 @@ global using JoinCode.Hands.Scenarios;
 global using JoinCode.Abstractions.Configuration.Providers;
 global using JoinCode.Abstractions.Configuration.ConfigRoot;
 global using JoinCode.Abstractions.Configuration.Settings;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using Core.Configuration.Providers;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Exceptions;

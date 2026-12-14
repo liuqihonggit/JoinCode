@@ -7,7 +7,9 @@ namespace Core.Permission;
 public sealed partial class FileDeleteDetector : ServiceEntity, IDeleteOperationDetector {
     /// <inheritdoc />
     public bool TryDetect(string toolName, Dictionary<string, JsonElement>? arguments, [NotNullWhen(true)] out DeleteOperationInfo? info) {
-        if (!string.Equals(toolName, FileToolNameEnumConstants.FileDelete, StringComparison.OrdinalIgnoreCase)) {
+        var isDeleteTool = string.Equals(toolName, FileToolNameEnumConstants.FileDelete, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(toolName, FileToolNameEnumConstants.DeletePath, StringComparison.OrdinalIgnoreCase);
+        if (!isDeleteTool) {
             info = null;
             return false;
         }
@@ -16,7 +18,7 @@ public sealed partial class FileDeleteDetector : ServiceEntity, IDeleteOperation
 
         info = new DeleteOperationInfo {
             TargetPath = filePath,
-            SourceDescription = "file_delete 工具"
+            SourceDescription = $"{toolName} 工具"
         };
         return true;
     }

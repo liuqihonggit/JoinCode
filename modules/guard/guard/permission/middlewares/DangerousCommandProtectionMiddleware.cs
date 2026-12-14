@@ -51,6 +51,21 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
         if (context.CurrentMode == PermissionMode.Bypass) {
             if (TryRejectDangerousInBypass(context))
                 return;
+
+            // Bypass 只应绕过「普通权限」，不应绕过删除红线：file_delete / delete_path 一律拒绝。
+            // Shell 删除仍由 shell 防御链的 DeletionConfirmNode 兜底，这里只拦非 Shell 的专用删除工具。
+            var bypassDelete = DetectDeleteOperation(context);
+            if (bypassDelete is not null) {
+                context.Result = ToolPermissionCheckResult.Rejected(
+                    $"Bypass 模式禁止删除操作（{bypassDelete.SourceDescription}）。请切换到 Ask 模式由用户确认。");
+                await RecordAuditAsync(context, CommandDangerLevel.Execution, new CommandRiskContext {
+                    ToolName = context.ToolName,
+                    Risks = [CommandRisk.FileDeletion],
+                    Details = bypassDelete.SourceDescription,
+                }, "RejectedBypassDelete").ConfigureAwait(false);
+                return;
+            }
+
             if (_auditor is not null) {
                 await _auditor.Record(new CommandExecutionAuditEntry(
                     DateTimeOffset.UtcNow,
@@ -172,6 +187,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
         return false;
     }
 
+
     /// <summary>
     /// 检测非 Shell 工具的删除操作
     /// </summary>
@@ -224,10 +240,13 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             break;
 
             case PermissionMode.Unattended:
-            _logger?.LogInformation("无人值守模式自动执行文件删除: {Tool} ({Details})",
+            // 无人值守没有宿主可确认：删除是不可撤回红线，直接拒绝并审计；
+            // 不允许「自动执行 + 事后审计」把 AI 的参数偏差变成不可恢复的数据丢失。
+            _logger?.LogWarning("无人值守模式拒绝文件删除: {Tool} ({Details})",
                 context.ToolName, deleteInfo.SourceDescription);
-            context.Result = ToolPermissionCheckResult.Approved();
-            await RecordAuditAsync(context, CommandDangerLevel.Execution, riskContext, "AutoExecuted").ConfigureAwait(false);
+            context.Result = ToolPermissionCheckResult.Rejected(
+                $"无人值守模式禁止删除操作（{deleteInfo.SourceDescription}）。请在前台确认后重试。");
+            await RecordAuditAsync(context, CommandDangerLevel.Execution, riskContext, "RejectedUnattended").ConfigureAwait(false);
             break;
 
             default:

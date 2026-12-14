@@ -42,6 +42,8 @@ public sealed class DoctorCommand : ChatCommandBase {
         }
 
         await AppendRepoCaseStatusAsync(sb, context).ConfigureAwait(false);
+        AppendExecutionToolStatus(sb);
+        AppendSafetyFlagStatus(sb);
 
         sb.AppendLine("\n[常用工具]");
         var toolResults = new StringBuilder();
@@ -152,6 +154,34 @@ public sealed class DoctorCommand : ChatCommandBase {
         false => "false",
         null => "未设置（按 Git 默认）",
     };
+
+    /// <summary>执行工具治理现状 — ADR 0213：展示登记数与删除能力防护归属。</summary>
+    private static void AppendExecutionToolStatus(StringBuilder sb) {
+        sb.AppendLine("\n[执行工具]");
+        var registry = ExecutionToolRegistry.Default;
+        var deletionCapable = registry.Tools.Values.Count(static tool => tool.DeletionCapable);
+        sb.AppendLine($"  已登记: {registry.Tools.Count} 个（删除能力 {deletionCapable} 个）");
+        foreach (var tool in registry.Tools.Values
+                     .Where(static tool => tool.DeletionCapable)
+                     .OrderBy(static tool => tool.Id, StringComparer.Ordinal)) {
+            sb.AppendLine($"    - {tool.Id}: {tool.DeletionGuard}");
+        }
+    }
+
+    /// <summary>安全开关与阈值现状 — ADR 0213：默认值来自 feature_flags.yaml。</summary>
+    private static void AppendSafetyFlagStatus(StringBuilder sb) {
+        sb.AppendLine("\n[安全开关]");
+        foreach (var flag in FeatureFlagCatalog.Default.Flags.Values
+                     .OrderBy(static flag => flag.Group, StringComparer.Ordinal)
+                     .ThenBy(static flag => flag.Key, StringComparer.Ordinal)) {
+            sb.AppendLine($"  {flag.Key}: {(FeatureFlagCatalog.GetBool(flag.Key) ? "启用" : "关闭")} ({flag.Env})");
+        }
+        foreach (var threshold in FeatureFlagCatalog.Default.Thresholds.Values
+                     .OrderBy(static threshold => threshold.Key, StringComparer.Ordinal)) {
+            var value = threshold.Type == "long" ? FeatureFlagCatalog.GetLong(threshold.Key) : FeatureFlagCatalog.GetInt(threshold.Key);
+            sb.AppendLine($"  {threshold.Key}: {value.ToString(CultureInfo.InvariantCulture)} ({threshold.Env})");
+        }
+    }
 
     private async Task AppendToolCheckAsync(StringBuilder sb, string command, string[] args, string name, CancellationToken cancellationToken) {
         var result = await RunCommandAsync(command, args, cancellationToken).ConfigureAwait(false);

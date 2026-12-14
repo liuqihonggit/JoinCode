@@ -28,7 +28,7 @@
 |----------|------|----------|
 | [`implemented/`](implemented/) | 当前有效的决策记录（adr 187 / design 9 / refactor 8 / task 99 / fix 5） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
-| [`proposed/`](proposed/) | 提议中、待讨论（adr 14 / design 21 / task 142） | **待转化**：讨论后转 implemented 或 rejected |
+| [`proposed/`](proposed/) | 提议中、待讨论（adr 15 / design 21 / task 143） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
 
 状态转换：
@@ -177,6 +177,7 @@ modules/<domain>/docs/
 
 | 日期 | 变更 |
 |------|------|
+| 2026-12-14 | 新增 ADR 0213 + TASK231：执行工具 YAML 注册（`execution_tools.yaml`）与安全开关 YAML 统一（`feature_flags.yaml`）；新增 `delete_path` 结构化删除工具、0.5GB/1000 文件硬闸、ReparsePoint/枚举不完整阻断、PowerShell 5.1 删除拒绝与 `.ps1` 删除扫描；Bypass/Unattended 删除收口；权限管道人类审批信号（Ask 批准后跳过 AI 自证）；间接删除展开（bash -c/xargs/find -exec）；系统路径黑名单；软删除隔离区（`delete_path` + `file_delete` → `.jcc/trash` + manifest + 惰性到期清理）；`/doctor` 增加 `[执行工具]` / `[安全开关]` 诊断节。 |
 | 2026-12-14 | 新增 ADR 0212 + TASK229：**Windows 大小写不敏感仓库体检**。新建仓库（`gh repo create --source`）后只读检测 `core.ignorecase`、文件系统敏感性与仅大小写差异路径，输出处置选项但不自动改配置、不自动全小写；`/doctor` 增加 `[仓库大小写]` 诊断节；开关 `JCC_REPO_CASE_AUDIT` 默认启用。 |
 | 2026-12-14 | 新增 FIX010：删除确认目标解析与逃逸面收口——cmd `/s /q` 被 `ReferencedPaths` 当路径、多目标只看第一个、相对路径未按工作目录解析、单引号提示死循环、外层分类退让口未限定删除命令、目录 ReparsePoint 未跳过；逐项修复并补 8 个定向回归。 |
 | 2026-12-14 | 新增 FIX009：真机验收（真实 jcc `mcp_call`）发现删除二阶段确认第二轮被 `ShellClassificationMiddleware` 二次短路——该中间件不读 `ConfirmedCommand`/`ArgvHash`，Destructive 分支无脑拦截，致合法删除走不通（单测把 node 单独喂进服务绕开整链，故未发现）。修复为逐字相等+hash 匹配时 Destructive 退让，其他分类照旧拦截；真机两轮闭环 `exit_code:0` + 目录删除，错误 hash/篡改命令仍被拦。附四列验收表。另诚实记录：本切片 LLM 通道不可用（DeepSeek key 上游 401），LLM 真实生成删除命令的 E2E 未验证。 |

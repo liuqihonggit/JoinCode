@@ -61,12 +61,45 @@ public class DangerousCommandProtectionMiddlewareTests {
         context.Result.Should().BeNull("非 Dangerous 命令不应设置拒绝结果");
     }
 
+    [Fact]
+    public async Task Bypass_DedicatedDeleteTool_ShouldReject() {
+        await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeFileDeleteDetector()]);
+        var context = new PermissionCheckContext {
+            ToolName = FileToolNameEnumConstants.FileDelete,
+            Arguments = [],
+            CurrentMode = PermissionMode.Bypass,
+            Config = PermissionConfig.CreateDefault(),
+            AutoApprovedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            AutoRejectedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        };
+        var nextCalled = false;
+
+        await middleware.InvokeAsync(context, (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
+
+        nextCalled.Should().BeFalse();
+        context.Result.Should().NotBeNull();
+        context.Result!.IsApproved.Should().BeFalse("Bypass 不得绕过 file_delete / delete_path 的删除红线");
+    }
+
+    [Fact]
+    public async Task Bypass_ShellDelete_ShouldReject() {
+        await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeShellDeleteDetector()]);
+        var context = CreateContext(PermissionMode.Bypass, "rm -rf ./build");
+        var nextCalled = false;
+
+        await middleware.InvokeAsync(context, (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
+
+        nextCalled.Should().BeFalse();
+        context.Result.Should().NotBeNull();
+        context.Result!.IsApproved.Should().BeFalse("Bypass 不得绕过 shell 删除红线");
+    }
+
     #endregion
 
     #region 非 Bypass 模式 Dangerous 拒绝验证
 
     [Fact]
-    public async Task Unattended_FileDelete_AutoApprovesInsteadOfPendingConfirmation() {
+    public async Task Unattended_FileDelete_ShouldReject() {
         await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeFileDeleteDetector()]);
         var context = new PermissionCheckContext {
             ToolName = FileToolNameEnumConstants.FileDelete,
@@ -82,7 +115,7 @@ public class DangerousCommandProtectionMiddlewareTests {
 
         nextCalled.Should().BeFalse();
         context.Result.Should().NotBeNull();
-        context.Result!.IsApproved.Should().BeTrue("Unattended 没有宿主可确认，删除操作必须自动执行并审计，不能被兜底成 ask");
+        context.Result!.IsApproved.Should().BeFalse("无人值守模式没有用户可确认，删除必须拒绝而不是自动执行");
     }
 
     [Theory]
@@ -105,6 +138,21 @@ public class DangerousCommandProtectionMiddlewareTests {
                 info = new DeleteOperationInfo {
                     SourceDescription = "file_delete 工具",
                     TargetPath = Path.Combine(Path.GetTempPath(), "tmp.txt")
+                };
+                return true;
+            }
+
+            info = null;
+            return false;
+        }
+    }
+
+    private sealed class FakeShellDeleteDetector : IDeleteOperationDetector {
+        public bool TryDetect(string toolName, Dictionary<string, JsonElement>? arguments, [NotNullWhen(true)] out DeleteOperationInfo? info) {
+            if (toolName.Equals("bash", StringComparison.OrdinalIgnoreCase)) {
+                info = new DeleteOperationInfo {
+                    SourceDescription = "bash 删除命令",
+                    TargetPath = "./build"
                 };
                 return true;
             }

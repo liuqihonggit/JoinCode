@@ -1,0 +1,217 @@
+namespace JoinCode.Abstractions.Configuration.FeatureFlags;
+
+/// <summary>
+/// 开关/阈值定义 — ADR 0213。
+/// <para>默认值、环境变量名、分组与说明的唯一来源是 <c>resources/config/feature_flags.yaml</c>。</para>
+/// </summary>
+/// <param name="Key">C# 侧键名（与 <see cref="JccFeatureFlag"/> 成员名一致）。</param>
+/// <param name="Env">环境变量名（部署覆盖）。</param>
+/// <param name="Type">类型：bool/int/long。</param>
+/// <param name="DefaultValue">默认值（字符串，运行时按类型解析）。</param>
+/// <param name="FailSafe">无法解析时是否按默认值处理（true=不因拼错关闭防护）。</param>
+/// <param name="Group">分组：safety/behavior/debug。</param>
+/// <param name="Description">说明。</param>
+public sealed record FeatureFlagDefinition(
+    string Key,
+    string Env,
+    string Type,
+    string DefaultValue,
+    bool FailSafe,
+    string Group,
+    string Description);
+
+/// <summary>
+/// 安全开关与阈值目录 — 从内嵌 <c>resources/config/feature_flags.yaml</c> 读取。
+/// <para>解析失败即抛错（fail-closed）；未知字段直接判非法。</para>
+/// </summary>
+public static class FeatureFlagCatalog {
+    /// <summary>内嵌资源名。</summary>
+    public const string ResourceName = "JoinCode.Configuration.feature_flags.yaml";
+
+    private static readonly Lazy<FeatureFlagCatalogData> SharedLazy =
+        new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>默认目录。</summary>
+    public static FeatureFlagCatalogData Default => SharedLazy.Value;
+
+    /// <summary>解析 YAML 文本（便于单测）。</summary>
+    /// <param name="yaml">YAML 文本。</param>
+    /// <param name="source">来源标识。</param>
+    /// <returns>解析结果。</returns>
+    public static FeatureFlagCatalogData Parse(string yaml, string source) {
+        var root = ParseRoot(yaml, source);
+        var schemaVersion = ReadScalar(root, "schema_version") ?? "1";
+        if (schemaVersion != "1") {
+            throw Fail(source, root, $"schema_version 只支持 '1'，实际为 '{schemaVersion}'");
+        }
+
+        var flags = ParseSection(root, "flags", source);
+        var thresholds = ParseSection(root, "thresholds", source);
+        return new FeatureFlagCatalogData(flags, thresholds);
+    }
+
+    private static FrozenDictionary<string, FeatureFlagDefinition> ParseSection(
+        YamlMappingNode root, string sectionName, string source) {
+        if (!root.Children.TryGetValue(new YamlScalarNode(sectionName), out var node)
+            || node is not YamlSequenceNode sequence || sequence.Children.Count == 0) {
+            throw Fail(source, root, $"缺少必填序列 '{sectionName}'（不允许为空）");
+        }
+
+        var result = new Dictionary<string, FeatureFlagDefinition>(StringComparer.Ordinal);
+        foreach (var child in sequence.Children) {
+            if (child is not YamlMappingNode map) {
+                throw Fail(source, child, $"'{sectionName}' 的元素必须是映射");
+            }
+            ValidateKeys(map, source);
+            var definition = new FeatureFlagDefinition(
+                RequireScalar(map, "key", source),
+                RequireScalar(map, "env", source),
+                RequireScalar(map, "type", source),
+                RequireScalar(map, "default", source),
+                ReadBool(map, "fail_safe", source),
+                RequireScalar(map, "group", source),
+                RequireScalar(map, "description", source));
+            if (!AllowedTypes.Contains(definition.Type)) {
+                throw Fail(source, map, $"'{definition.Key}' 的 type '{definition.Type}' 不是合法值");
+            }
+            if (!result.TryAdd(definition.Key, definition)) {
+                throw Fail(source, map, $"'{sectionName}' 中 key '{definition.Key}' 重复");
+            }
+        }
+        return result.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    private static FeatureFlagCatalogData Load() {
+        var assembly = typeof(FeatureFlagCatalog).Assembly;
+        using var stream = assembly.GetManifestResourceStream(ResourceName)
+            ?? throw new InvalidOperationException(
+                $"[FEATURE-FLAG-RESOURCE-MISSING] 未找到内嵌资源 '{ResourceName}'；检查 Abstractions.Primitives.Configuration.csproj 的 EmbeddedResource 声明");
+        using var reader = new StreamReader(stream);
+        return Parse(reader.ReadToEnd(), "embedded:" + ResourceName);
+    }
+
+    /// <summary>读取布尔开关：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
+    /// <param name="key">开关键名。</param>
+    /// <returns>布尔值。</returns>
+    public static bool GetBool(string key) {
+        var definition = RequireDefinition(Default.Flags, key, "flags");
+        var raw = Environment.GetEnvironmentVariable(definition.Env);
+        if (!string.IsNullOrWhiteSpace(raw)) {
+            var normalized = raw.Trim().ToLowerInvariant();
+            if (normalized is "1" or "true" or "yes" or "on") return true;
+            if (normalized is "0" or "false" or "no" or "off") return false;
+        }
+        return bool.TryParse(definition.DefaultValue, out var fallback) && fallback;
+    }
+
+    /// <summary>读取整型阈值：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
+    /// <param name="key">阈值键名。</param>
+    /// <returns>整数值。</returns>
+    public static int GetInt(string key) {
+        var definition = RequireDefinition(Default.Thresholds, key, "thresholds");
+        var raw = Environment.GetEnvironmentVariable(definition.Env);
+        if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)) {
+            return value;
+        }
+        return int.TryParse(definition.DefaultValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var fallback)
+            ? fallback
+            : 0;
+    }
+
+    /// <summary>读取长整型阈值：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
+    /// <param name="key">阈值键名。</param>
+    /// <returns>长整数值。</returns>
+    public static long GetLong(string key) {
+        var definition = RequireDefinition(Default.Thresholds, key, "thresholds");
+        var raw = Environment.GetEnvironmentVariable(definition.Env);
+        if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)) {
+            return value;
+        }
+        return long.TryParse(definition.DefaultValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var fallback)
+            ? fallback
+            : 0;
+    }
+
+    private static FeatureFlagDefinition RequireDefinition(
+        FrozenDictionary<string, FeatureFlagDefinition> source, string key, string section) {
+        return source.TryGetValue(key, out var definition)
+            ? definition
+            : throw new InvalidOperationException(
+                $"[FEATURE-FLAG-CONFIG] {section} 未登记 '{key}'；请在 resources/config/feature_flags.yaml 补充定义");
+    }
+
+    private static readonly FrozenSet<string> AllowedTypes = new[] { "bool", "int", "long" }
+        .ToFrozenSet(StringComparer.Ordinal);
+
+    private static readonly FrozenSet<string> AllowedKeys = new[] {
+        "key", "env", "type", "default", "fail_safe", "group", "description",
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    private static void ValidateKeys(YamlMappingNode map, string source) {
+        foreach (var pair in map.Children) {
+            if (pair.Key is not YamlScalarNode key || string.IsNullOrWhiteSpace(key.Value)) {
+                throw Fail(source, pair.Key, "字段名必须是非空标量");
+            }
+            if (!AllowedKeys.Contains(key.Value)) {
+                throw Fail(source, pair.Key, $"未知字段 '{key.Value}'（协议外字段直接判非法）");
+            }
+        }
+    }
+
+    private static YamlMappingNode ParseRoot(string yaml, string source) {
+        var stream = new YamlStream();
+        try {
+            stream.Load(new StringReader(yaml ?? string.Empty));
+        } catch (YamlException ex) {
+            throw Fail(source, null, $"YAML 语法错误: {ex.Message}");
+        }
+        if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root) {
+            throw Fail(source, null, "根节点必须是映射");
+        }
+        return root;
+    }
+
+    private static string? ReadScalar(YamlMappingNode map, string key) {
+        if (!map.Children.TryGetValue(new YamlScalarNode(key), out var node) || node is not YamlScalarNode scalar) {
+            return null;
+        }
+        return string.IsNullOrWhiteSpace(scalar.Value) ? null : scalar.Value;
+    }
+
+    private static string RequireScalar(YamlMappingNode map, string key, string source) =>
+        ReadScalar(map, key) ?? throw Fail(source, map, $"缺少必填字段 '{key}'");
+
+    private static bool ReadBool(YamlMappingNode map, string key, string source) {
+        var raw = ReadScalar(map, key);
+        if (raw is null) return false;
+        return raw.Trim().ToLowerInvariant() switch {
+            "true" or "1" or "yes" or "on" => true,
+            "false" or "0" or "no" or "off" => false,
+            _ => throw Fail(source, map, $"字段 '{key}' 必须是布尔值，实际为 '{raw}'"),
+        };
+    }
+
+    private static InvalidOperationException Fail(string source, YamlNode? node, string message) {
+        var location = node?.Start.ToString() ?? "?";
+        return new InvalidOperationException($"[FEATURE-FLAG-CONFIG] {source}:{location}: {message}");
+    }
+}
+
+/// <summary>开关/阈值目录数据（不可变）。</summary>
+public sealed class FeatureFlagCatalogData {
+    /// <summary>创建数据快照。</summary>
+    /// <param name="flags">布尔开关。</param>
+    /// <param name="thresholds">数值阈值。</param>
+    public FeatureFlagCatalogData(
+        FrozenDictionary<string, FeatureFlagDefinition> flags,
+        FrozenDictionary<string, FeatureFlagDefinition> thresholds) {
+        Flags = flags;
+        Thresholds = thresholds;
+    }
+
+    /// <summary>布尔开关。</summary>
+    public FrozenDictionary<string, FeatureFlagDefinition> Flags { get; }
+
+    /// <summary>数值阈值。</summary>
+    public FrozenDictionary<string, FeatureFlagDefinition> Thresholds { get; }
+}

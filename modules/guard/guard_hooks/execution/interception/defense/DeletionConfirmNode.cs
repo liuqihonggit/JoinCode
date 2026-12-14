@@ -17,27 +17,36 @@ public sealed class DeletionConfirmNode {
     private readonly long _cautionBytes;
     private readonly int _maxFiles;
     private readonly int _budgetMs;
+    private readonly long _warnBytes;
+    private readonly int _maxDeleteFiles;
 
     /// <summary>删除确认专用确认模式（审计区分用）。</summary>
     public const string ConfirmReason = "DeletionConfirm";
 
     /// <summary>默认容量软阈：1 MiB（超过即算容量嫌疑）。</summary>
     private const long DefaultCautionBytes = 1024 * 1024;
+
+    /// <summary>默认容量硬阈：512 MiB（0.5GB，达到即阻断）。</summary>
+    private const long DefaultWarnBytes = 512L * 1024 * 1024;
+
     private const int DefaultMaxFiles = 200_000;
     private const int DefaultBudgetMs = 1500;
+    private const int DefaultMaxDeleteFiles = 1000;
 
     /// <summary>
-    /// DI 友好构造 — 开关与阈值统一从 <see cref="JccFeatureFlags"/> / 环境变量读取（AGENTS §3.2-10）。
+    /// DI 友好构造 — 开关与阈值统一从 <see cref="JccFeatureFlags"/> / <see cref="FeatureFlagCatalog"/> 读取（AGENTS §3.2-10）。
     /// </summary>
     public DeletionConfirmNode(IDeletionFactsProvider facts, ArgvHashNode argvHash)
         : this(facts, argvHash, static () => JccFeatureFlags.DeletionConfirmEnabled,
-               ReadLong(EnvHelper.Get(JccEnvVar.DeletionCautionBytes), DefaultCautionBytes),
-               ReadInt(EnvHelper.Get(JccEnvVar.DeletionScanMaxFiles), DefaultMaxFiles),
-               ReadInt(EnvHelper.Get(JccEnvVar.DeletionScanBudgetMs), DefaultBudgetMs)) {
+               FeatureFlagCatalog.GetLong("DeletionCautionBytes"),
+               FeatureFlagCatalog.GetInt("DeletionScanMaxFiles"),
+               FeatureFlagCatalog.GetInt("DeletionScanBudgetMs"),
+               FeatureFlagCatalog.GetLong("DeletionWarnBytes"),
+               FeatureFlagCatalog.GetInt("DeletionMaxFiles")) {
     }
 
     /// <summary>
-    /// 显式注入构造 — 供测试精确控制开关/阈值。
+    /// 显式注入构造 — 供测试精确控制开关/阈值（保留原 6 参签名，硬阈使用默认值）。
     /// </summary>
     /// <param name="facts">删除事实提供者（单一真相源）。</param>
     /// <param name="argvHash">argv hash node（确认码算法）。</param>
@@ -51,20 +60,40 @@ public sealed class DeletionConfirmNode {
         Func<bool> isEnabled,
         long cautionBytes,
         int maxFiles,
-        int budgetMs) {
+        int budgetMs)
+        : this(facts, argvHash, isEnabled, cautionBytes, maxFiles, budgetMs,
+               DefaultWarnBytes, DefaultMaxDeleteFiles) {
+    }
+
+    /// <summary>
+    /// 显式注入构造（完整版） — 供测试同时控制硬闸阈值。
+    /// </summary>
+    /// <param name="facts">删除事实提供者（单一真相源）。</param>
+    /// <param name="argvHash">argv hash node（确认码算法）。</param>
+    /// <param name="isEnabled">开关判定；返回 false 时本 node 直接放行。</param>
+    /// <param name="cautionBytes">触发二阶段确认的容量软阈。</param>
+    /// <param name="maxFiles">容量扫描文件数上限。</param>
+    /// <param name="budgetMs">容量扫描时限毫秒。</param>
+    /// <param name="warnBytes">容量硬阈（达到即阻断）。</param>
+    /// <param name="maxDeleteFiles">文件数硬阈（超过即阻断）。</param>
+    public DeletionConfirmNode(
+        IDeletionFactsProvider facts,
+        ArgvHashNode argvHash,
+        Func<bool> isEnabled,
+        long cautionBytes,
+        int maxFiles,
+        int budgetMs,
+        long warnBytes,
+        int maxDeleteFiles) {
         _facts = facts ?? throw new ArgumentNullException(nameof(facts));
         _argvHash = argvHash ?? throw new ArgumentNullException(nameof(argvHash));
         _isEnabled = isEnabled ?? throw new ArgumentNullException(nameof(isEnabled));
         _cautionBytes = cautionBytes > 0 ? cautionBytes : DefaultCautionBytes;
         _maxFiles = maxFiles > 0 ? maxFiles : DefaultMaxFiles;
         _budgetMs = budgetMs > 0 ? budgetMs : DefaultBudgetMs;
+        _warnBytes = warnBytes > 0 ? warnBytes : DefaultWarnBytes;
+        _maxDeleteFiles = maxDeleteFiles > 0 ? maxDeleteFiles : DefaultMaxDeleteFiles;
     }
-
-    private static long ReadLong(string? rawValue, long fallback) =>
-        long.TryParse(rawValue, out var v) && v > 0 ? v : fallback;
-
-    private static int ReadInt(string? rawValue, int fallback) =>
-        int.TryParse(rawValue, out var v) && v > 0 ? v : fallback;
 
     /// <summary>
     /// 判断命令中是否包含删除动作（含管道右侧、<c>;</c> / <c>&amp;&amp;</c> 子命令）。
@@ -108,6 +137,10 @@ public sealed class DeletionConfirmNode {
         rejection = null;
         if (!_isEnabled()) return false;
 
+        // 权限管道已由人类确认（同一次工具调用重试）——不再要求 AI 二阶段自证。
+        // 该信号由 PermissionAwareToolExecutor 在用户批准后进入，AI 工具参数无法伪造。
+        if (PermissionApprovalScope.IsApprovedOnce) return false;
+
         // 按「最小执行单元」拆段（含管道右侧）：Get-ChildItem | Remove-Item 也必须能命中。
         var suspects = new List<DeletionFacts>();
         foreach (var sub in ShellCommand.SplitPipelineStages(command)) {
@@ -115,13 +148,34 @@ public sealed class DeletionConfirmNode {
             ShellCommand parsed;
             try { parsed = ShellCommand.Parse(sub); }
             catch { continue; }
-            if (!IsDeletionCommand(parsed)) continue;
 
-            var facts = ComputeFacts(parsed, sub, workingDirectory);
-            if (HasSuspicions(facts)) suspects.Add(facts);
+            var candidates = new List<string>();
+            if (IsDeletionCommand(parsed)) {
+                candidates.Add(sub);
+            } else {
+                // 间接删除：bash -c / xargs rm / find -exec rm 等，展开内层命令后按同一套事实闸评估。
+                foreach (var expanded in ExpandIndirectDeletion(parsed)) {
+                    candidates.Add(expanded);
+                }
+            }
+
+            foreach (var candidate in candidates) {
+                ShellCommand candidateParsed;
+                try { candidateParsed = ShellCommand.Parse(candidate); }
+                catch { continue; }
+                if (!IsDeletionCommand(candidateParsed)) continue;
+
+                var facts = ComputeFacts(candidateParsed, candidate, workingDirectory);
+                var gate = DeletionHardGate.Evaluate(facts, _warnBytes, _maxDeleteFiles, _cautionBytes);
+                if (gate.Verdict == DeletionGateVerdict.Block) {
+                    rejection = BuildHardGateMessage(command, facts, gate.Reason);
+                    return true;
+                }
+                if (gate.Verdict == DeletionGateVerdict.RequireConfirm) suspects.Add(facts);
+            }
         }
 
-        if (suspects.Count == 0) return false; // 非删除命令，或全部无嫌疑
+        if (suspects.Count == 0) return false; // 非删除命令，或全部无嫌疑/空目标
         var suspect = SelectRepresentative(suspects);
 
         // ── 第二轮：逐字相等 + hash 匹配才放行 ──
@@ -200,6 +254,87 @@ public sealed class DeletionConfirmNode {
         || commandName.Equals("erase", StringComparison.OrdinalIgnoreCase)
         || commandName.Equals("rmdir", StringComparison.OrdinalIgnoreCase)
         || commandName.Equals("rd", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 展开间接删除命令 — <c>bash -c "rm ..."</c>、<c>xargs rm ...</c>、<c>find ... -exec rm ...</c>、
+    /// <c>cmd /c ...</c>、<c>powershell -Command ...</c> 的内层命令（FIX010 遗留）。
+    /// <para>只做一层展开；无法证明内层的（编码命令/变量拼接）继续由上游守卫/CmdIndirectCallGuard 处理。</para>
+    /// </summary>
+    internal static IReadOnlyList<string> ExpandIndirectDeletion(ShellCommand parsed) {
+        var name = parsed.CommandName;
+        if (IsShellLauncher(name)) {
+            var index = IndexOfFlag(parsed.Arguments, "-c");
+            return index >= 0 && index + 1 < parsed.Arguments.Count
+                ? [parsed.Arguments[index + 1]]
+                : [];
+        }
+
+        if (name.Equals("xargs", StringComparison.OrdinalIgnoreCase)) {
+            var index = IndexOfDeletionCommand(parsed.Arguments);
+            return index >= 0 ? [string.Join(' ', parsed.Arguments.Skip(index))] : [];
+        }
+
+        if (name.Equals("find", StringComparison.OrdinalIgnoreCase)) {
+            var index = IndexOfFlag(parsed.Arguments, "-exec", "-execdir");
+            return index >= 0 ? [ExtractFindExec(parsed.Arguments, index + 1)] : [];
+        }
+
+        if (name.Equals("cmd", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("cmd.exe", StringComparison.OrdinalIgnoreCase)) {
+            var index = IndexOfFlag(parsed.Arguments, "/c", "/k");
+            return index >= 0 && index + 1 < parsed.Arguments.Count
+                ? [string.Join(' ', parsed.Arguments.Skip(index + 1))]
+                : [];
+        }
+
+        if (name.Equals("powershell", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("pwsh", StringComparison.OrdinalIgnoreCase)) {
+            var index = IndexOfFlag(parsed.Arguments, "-command", "-c");
+            return index >= 0 && index + 1 < parsed.Arguments.Count
+                ? [string.Join(' ', parsed.Arguments.Skip(index + 1))]
+                : [];
+        }
+
+        return [];
+    }
+
+    private static bool IsShellLauncher(string commandName) =>
+        commandName.Equals("bash", StringComparison.OrdinalIgnoreCase)
+        || commandName.Equals("sh", StringComparison.OrdinalIgnoreCase)
+        || commandName.Equals("zsh", StringComparison.OrdinalIgnoreCase)
+        || commandName.Equals("dash", StringComparison.OrdinalIgnoreCase)
+        || commandName.Equals("ksh", StringComparison.OrdinalIgnoreCase)
+        || commandName.Equals("fish", StringComparison.OrdinalIgnoreCase);
+
+    private static int IndexOfFlag(IReadOnlyList<string> arguments, params string[] flags) {
+        for (var i = 0; i < arguments.Count; i++) {
+            var token = arguments[i];
+            foreach (var flag in flags) {
+                if (token.Equals(flag, StringComparison.OrdinalIgnoreCase)) return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int IndexOfDeletionCommand(IReadOnlyList<string> arguments) {
+        for (var i = 0; i < arguments.Count; i++) {
+            if (IsDeletionCommandName(arguments[i])) return i;
+        }
+        return -1;
+    }
+
+    private static bool IsDeletionCommandName(string token) =>
+        DangerousCommandCatalog.AllDeletionCommands.Contains(token.Trim('"', '\''));
+
+    private static string ExtractFindExec(IReadOnlyList<string> arguments, int start) {
+        var parts = new List<string>();
+        for (var i = start; i < arguments.Count; i++) {
+            var token = arguments[i];
+            if (token is ";" or "\\;" or "+") break;
+            parts.Add(token);
+        }
+        return string.Join(' ', parts);
+    }
 
     /// <summary>相对路径按命令的工作目录解析成绝对路径 — 不能依赖进程 cwd（工作目录可由工具参数指定）。</summary>
     internal static string ResolveTargetPath(string target, string? workingDirectory) {
@@ -282,15 +417,20 @@ public sealed class DeletionConfirmNode {
     }
 
     /// <summary>
-    /// 是否有任一嫌疑信号（用户 2026-12-14：「任何嫌疑都要触发先提示容量，再二度确认」）。
+    /// 构建硬闸阻断消息 — 0.5GB/1000 文件/ReparsePoint/枚举不完整等不可由 AI 自行确认的场景。
     /// </summary>
-    private bool HasSuspicions(DeletionFacts f) =>
-        f.IsUnverifiable                                   // 容量不可核验 → fail-closed
-        || f.IsNonEmpty                                    // 非空
-        || f.TotalBytes > _cautionBytes                    // 容量超软阈
-        || f.IsLowerBound                                  // 扫描触顶（下界不明）
-        || f.Truncation != DeletionTruncationVerdict.NotSuspected  // 截断嫌疑 / 无法判定
-        || f.IsAncestorOfSessionCreatedPath;               // 祖先关系
+    private static string BuildHardGateMessage(string command, DeletionFacts f, string reason) =>
+        $"""
+        ⛔ 删除被硬闸阻断：{reason}
+
+        {BuildFactBlock(f)}
+
+        原始命令：{command}
+
+        ✅ 正确做法：停止本轮，把以上事实原样报告给用户，由用户手动执行；或改用 delete_path 工具做结构化删除。
+        ❌ 禁止：拆成多次小删除、换用 rmdir/cmd /c/del 别名、切换 Bypass、改用脚本/解释器绕过。
+        ⚠️ 本级别必须人工介入，AI 不得代为确认。
+        """;
 
     // ════════════════════════════════════════════════════════════════════
     //  消息模板 — 对齐 ADR 0207：客观事实 + 可执行替换 + 封死替代路径
@@ -319,10 +459,19 @@ public sealed class DeletionConfirmNode {
         - 状态：{StatusText(f.Status)}
         - 容量：{(f.IsLowerBound ? "≥ " : "")}{DeletionFacts.FormatBytes(f.TotalBytes)}
           / {f.FileCount} 文件 / {f.DirectoryCount} 子目录
+        - 最大单文件：{DeletionFacts.FormatBytes(f.MaxFileBytes)}
+        - 链接命中：{f.ReparsePointCount}（目标本身={f.IsTargetReparsePoint}）
+        - 枚举完整性：{CompletenessText(f)}
+        - 清单指纹：{f.Fingerprint ?? "(不可用)"}
         - 是否非空：{(f.IsNonEmpty ? "是" : "否")}
         - 路径截断：{TruncationText(f.Truncation)}
         - 祖先关系：{(f.IsAncestorOfSessionCreatedPath ? "是 — 该路径是本次会话已写入路径的祖先" : "未命中")}
         """;
+
+    private static string CompletenessText(DeletionFacts facts) {
+        if (facts.IsIncomplete) return "不完整（权限/IO 异常，禁止删除）";
+        return facts.IsLowerBound ? "预算耗尽（容量为下界）" : "完整";
+    }
 
     private static string BuildMismatchMessage(string confirmed, string current, DeletionFacts f) =>
         $"""

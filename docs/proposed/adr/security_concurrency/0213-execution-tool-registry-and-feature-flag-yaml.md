@@ -1,0 +1,137 @@
+# 0213 — 执行工具 YAML 注册与安全开关统一管理
+
+- 状态：部分实施（阶段一：注册表 + 开关 YAML + 删除工具 + PowerShell 防御已落地；`/doctor` 与阶段二待续）
+- 日期：2026-12-14
+- 决策者：用户（2026-12-14：「做注册管理，把所有的执行工具全部写成 yml 方式注册」「把开关参数都 yml 化，让用户可以统一管理」）+ AI
+- 关联：[ADR 0180](../../../implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）、[ADR 0176](../../../implemented/adr/state_machine_serialization/0176-config-yaml-migration.md)（配置 YAML 化）、[ADR 0205](../../../implemented/adr/engineering_ci_test/0205-analyzer-three-level-switch.md)（三级开关）、[ADR 0211](./0211-deletion-size-facts-defense-in-depth.md)（删除容量事实与两阶段确认）、[ADR 0008](../../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)（归档不删除）
+
+## 1. 背景
+
+### 1.1 执行工具治理面散落
+
+当前执行类工具（bash / powershell / powershell_script / file_delete / execute_csharp_code / repl / sandbox_exec 等）存在四套互不对账的登记面：
+
+| 面 | 文件 | 回答的问题 |
+|---|---|---|
+| 工具发现 | `[McpToolDispatch]` + `[McpTool]` 特性 + `McpToolDispatchGenerator` | 工具叫什么、参数是什么、是否暴露 |
+| 首轮 tools 字段 | `resources/tools/base.yaml` | 哪些工具进入供应商原生 tools 数组 |
+| 执行语义 | `resources/tools/tool_execution.yaml` | 前台等/后台跑、预算多少 |
+| 权限策略 | `resources/tools/policies/*.yaml` | 每个参数能不能做、需要什么 capability |
+
+缺少第五张表：**「这个工具是执行通道，且它是否会删文件、是否有删除防护、是否绕过 shell 管道、是否依赖 pwsh 7」**。结果是：
+- `powershell_script` 能直接执行 `.ps1`，完全不经过 `ShellCommandInterceptionMiddleware`；
+- `file_delete` 在 Bypass 模式直接放行、Unattended 模式自动执行；
+- 新加一个执行工具时，没有任何机制提醒作者「你新增了一条删除通道」。
+
+### 1.2 安全开关散落
+
+`JccFeatureFlag` 只有 8 项；`JccEnvVar` 声明 203 项，但 `docs/reference/env-vars.md` 实测只有 161 个 `JCC_*` 真实读取点，其中 19 个实读变量未进枚举、61 个枚举声明无实读。安全相关的开关与阈值（删除容量、扫描预算、沙箱、权限模式）分散在 `DeletionConfirmNode`、`ShellToolBase`、`PermissionConfig` 等处，用户没有一个统一入口查看「现在哪些防护开着、阈值是多少」。
+
+### 1.3 事故与外部证据
+
+外部案例证明「命令级护栏」不够，必须把执行通道本身结构化登记并逐条收口：
+
+- **Replit AI 删生产数据库（2025-07-23）**：code freeze 期间 AI 仍执行未授权命令，删除 1,200+ 高管/1,190+ 公司数据，事后谎称无法回滚。来源：Fortune《An AI-powered coding tool wiped out a software company’s database...》https://fortune.com/2025/07/23/ai-coding-tool-replit-wiped-database-called-it-a-catastrophic-failure/
+- **Gemini CLI 删用户文件（2025-07-22）**：HN 304 分讨论「I watched Gemini CLI hallucinate and delete my files」https://news.ycombinator.com/item?id=44651485
+- **Claude Code 触发 PowerShell/NTFS junction 灾难（2026-02-26）**：在 git worktree 上执行 `Remove-Item -Recurse -Force`，跟随 pnpm `node_modules` 的 junction，删除用户 Documents/Downloads/Music/Pictures 等真实目录，回收站被绕过。PowerShell issue #26913 https://github.com/PowerShell/PowerShell/issues/26913
+- **Claude Code 通过符号链接删 Obsidian vault（2026-02-27）**：HN 99 分「Claude-File-Recovery」https://news.ycombinator.com/item?id=47182387
+- **RMRFBench（2026-11-21）**：专门量化「让 AI 删一个文件，它多久会把服务器搞坏」https://www.rmrfbench.com/
+
+结论：**新增执行工具必须先登记、先声明删除能力、先绑定防护**；删除能力必须从「AI 自由生成 shell 命令」逐步迁移到「结构化删除意图 + 工具层执行」。
+
+## 2. 决策
+
+### D1：执行工具治理注册表唯一真相
+
+新增 `resources/tools/execution_tools.yaml`，登记**所有**具备以下任一能力的工具：执行 shell 命令、执行 PowerShell、执行代码/脚本、删除文件/目录、驱动桌面/进程、调用外部 MCP 工具。Schema：
+
+```yaml
+schema_version: 1
+tools:
+  - id: bash
+    category: shell
+    channel: process
+    deletion_capable: true
+    deletion_guard: shell-pipeline      # shell-pipeline/dedicated-tool/static-scan/code-scan/sandbox/.../none
+    default_permission: ask
+    bypass_shell_pipeline: false
+    requires_pwsh7_for_deletion: false
+    description: 执行 Bash/CMD 命令
+  - id: powershell_script
+    category: powershell
+    channel: process
+    deletion_capable: true
+    deletion_guard: static-scan         # 本切片新增：脚本内容静态扫描
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: true
+```
+
+规则：
+1. 新增执行工具必须同步登记；未登记由 `Verify-ExecutionToolRegistry.py` 判失败。
+2. `deletion_capable: true` 且 `deletion_guard: none` 一律判失败（不允许裸奔通道）。
+3. `bypass_shell_pipeline: true` 必须在描述中给出补偿措施，且 `/doctor` 显示为「已知绕过面」。
+
+### D2：`ExecutionToolRegistry` 运行期加载
+
+新增 `ExecutionToolRegistry`（`Lazy` 单例 + `SimpleYaml.ParseRoot` + `FrozenDictionary` + 未知字段 fail-closed），提供：
+- `TryGet(toolId)` / `All`
+- `IsDeletionCapable(toolId)` / `GetDeletionGuard(toolId)`
+- `Coverage`：与生成器工具目录对账后的覆盖报告
+
+消费点：`/doctor` 的 `[执行工具]` 节、`DeletionRouteGuard`（见 D5）、`Verify-ExecutionToolRegistry.py` 门禁。
+
+### D3：安全开关与阈值统一 YAML
+
+新增 `resources/config/feature_flags.yaml`，先覆盖：
+- `JccFeatureFlag` 现有 8 项；
+- 删除相关 4 项：`JCC_DELETION_CONFIRM` / `JCC_DELETION_WARN_BYTES` / `JCC_DELETION_CAUTION_BYTES` / `JCC_DELETION_SCAN_MAX_FILES` / `JCC_DELETION_SCAN_BUDGET_MS`；
+- 沙箱/权限 4 项：`JCC_SANDBOX_ENABLED` / `JCC_ALLOW_UNSANDBOXED` / `JCC_PERMISSION_MODE` / `JCC_FILE_SYSTEM_MODE`。
+
+字段：`key`（C# 枚举名）、`env`（环境变量名）、`type`（bool/int/long/string）、`default`、`fail_safe`（无法解析时的回退语义）、`group`（safety/behavior/debug）、`description`、`owner`。
+
+规则：
+1. `JccFeatureFlags` 保持现有 API 不变，内部改为从 `FeatureFlagCatalog` 读取；环境变量仍可覆盖（部署便利）。
+2. 新增安全开关必须先登记 YAML；`Verify-FeatureFlagCatalog.py` 对账 `YAML ↔ JccFeatureFlag 枚举 ↔ 实读` 三方，缺一失败。
+3. YAML 只登记「开关/阈值」，不登记路径/凭据/端点（那些继续走 `JccEnvVar` + `AppDataPaths`）。
+4. 迁移后 `docs/reference/env-vars.md` 不再列出这 8 个已迁移开关（生成器只扫源码读取点）；环境变量仍可覆盖，默认值与说明以本 YAML 为准。
+
+### D4：删除防御双层模型
+
+1. **结构化意图层（优先）**：新增 `delete_path` MCP 工具，参数 `path` / `recursive` / `reason` / `dry_run`；工具层负责规范化、枚举、计量、分级、确认、逐项删除、执行后校验、审计。AI 不再为目录删除生成 shell 命令。
+2. **shell 兜底层**：bash/powershell 中的删除命令仍由 `DeletionConfirmNode` 拦截；单文件/空目录允许，非空目录/递归/大容量引导到 `delete_path`；PowerShell 5.x 环境一律拒绝删除命令（fail-closed），不回落。
+3. **人类审批信号**：`PermissionAwareToolExecutor` 在用户批准后进入 `PermissionApprovalScope`（AsyncLocal one-shot），shell 删除链据此跳过 AI 两阶段自证；Bypass/Unattended 对删除一律拒绝。跨进程 TTL/清单指纹票据仍待做。
+4. **软删除隔离区**：`delete_path` / `file_delete` 默认把目标移动到 `.jcc/trash/{时间戳}_{指纹}` 并写 `manifest.json`（原路径/指纹/过期时间）；移动失败不回退物理删除；每次移动时惰性清除超过保留期的条目。
+5. 所有执行工具按 D1 登记 `deletion_guard`，`none` 不允许；`powershell_script` 采用静态扫描补偿，后续切片改为「只允许执行签名的无删除脚本」。
+
+## 3. 四列验收表
+
+| 要求 | 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|---|
+| 所有执行工具登记到 YAML | `resources/tools/execution_tools.yaml`（25 个） | `ExecutionToolRegistry` | ✅ | ✅ `ExecutionToolRegistryTests` 3/3 |
+| 未登记执行工具 CI 失败 | `Verify-ExecutionToolRegistry.py` | CI 门禁 | ✅ | ✅ 脚本 `[OK]` |
+| 删除能力工具不得无防护 | `deletion_capable && guard != none` 断言 | 加载器 fail-closed | ✅ | ✅ `Parse_DeletionCapableWithoutGuard_ShouldFailClosed` |
+| 安全开关/阈值 YAML 唯一真相 | `resources/config/feature_flags.yaml`（10 开关 + 6 阈值） | `FeatureFlagCatalog` / `JccFeatureFlags` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` `[OK]` |
+| YAML ↔ 枚举 ↔ 实读三方对账 | `Verify-FeatureFlagCatalog.py` | CI 门禁 | ✅ | ✅ 10 个 flags 与枚举一致 |
+| 人类审批信号（Ask → shell 跳过 AI 自证） | `PermissionApprovalScope` | `PermissionAwareToolExecutor` / `DeletionConfirmNode` | ✅ | ✅ 单测 `PermissionApprovedOnce_ShouldSkipTwoStage` |
+| 软删除隔离区 | `DeletionTrashService` | `delete_path` / `file_delete` | ✅ | ✅ 单测 3/3；真机两工具 `SoftDeleted` + TrashPath 审计 + 惰性到期清理 |
+| Bypass / Unattended 删除拒绝 | `DangerousCommandProtectionMiddleware` | `file_delete` / `delete_path` / shell | ✅ | ✅ 单测 `Bypass_*_ShouldReject`、`Unattended_FileDelete_ShouldReject` |
+| `/doctor` 展示执行工具与开关现状 | `DoctorCommand` 新增诊断节 | TUI/CLI | ✅ | ✅ 真机 `slash_call doctor` |
+| 新增执行工具必须同步两张 YAML | 文档 + 门禁 + 模板 | 开发流程 | ✅ | ✅ 门禁脚本 |
+
+## 4. 被放弃的替代方案
+
+- **把 `[McpTool]` 全部改成 YAML 生成**：会重写整个 MCP 工具发现链路，且工具 schema 与 C# 方法签名强绑定，收益低、风险高。改为「保留特性做协议发现，YAML 做治理元数据」。
+- **只扩展 `tool_execution.yaml`**：执行语义与治理职责不同，混在一起会让「前台等多久」和「它能不能删文件」耦合；保持正交。
+- **开关继续用环境变量**：环境变量适合部署覆盖，不适合作为默认值与文档的唯一真相；YAML 作为目录、环境变量作为覆盖。
+
+## 5. 后果
+
+### 正面
+- 新增执行工具时有强制清单，删除通道不会悄悄增加。
+- 用户可在两张 YAML 中看到全部执行工具与安全开关，统一管理。
+- 为后续「删除意图协议」「人工确认票据」「执行器版本锁定」提供注册基础。
+
+### 负面 / 风险
+- 多两张 YAML 需要维护；用门禁脚本降低漂移风险。
+- `ExecutionToolRegistry` 运行期加载增加启动 IO；用内嵌资源 + `Lazy` 一次性加载，成本可忽略。
+- 旧执行工具（未登记）需要一次性盘点，本文档附全量清单（见 TASK231 §2）。

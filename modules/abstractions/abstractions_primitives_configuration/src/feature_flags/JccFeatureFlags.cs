@@ -31,13 +31,21 @@ public enum JccFeatureFlag {
 
     /// <summary>删除二阶段确认（<c>JCC_DELETION_CONFIRM</c>，未设置=启用；显式 false 才关闭，fail-safe）。</summary>
     DeletionConfirm,
+
+    /// <summary>删除路径黑名单（<c>JCC_DELETION_PROTECT_SYSTEM_PATHS</c>，未设置=启用；系统盘/Windows/Program Files/用户敏感目录/.git/数据库文件）。</summary>
+    DeletionProtectSystemPaths,
+
+    /// <summary>删除优先移入隔离区（<c>JCC_DELETION_SOFT_DELETE</c>，未设置=启用；保留期后再物理清除）。</summary>
+    DeletionSoftDelete,
 }
 
 /// <summary>
 /// JCC 功能开关门面 — 统一消费布尔型环境变量，禁止散落 ad-hoc <c>GetEnvironmentVariable</c> 判定。
 /// <para>
+/// 默认值/环境变量名/说明的唯一来源是 <c>resources/config/feature_flags.yaml</c>（ADR 0213）；
+/// 本门面只做「枚举 → 目录项」的强类型映射，环境变量仍可覆盖。
 /// 真值集合：<c>1/true/yes/on</c>；假值集合：<c>0/false/no/off</c>。
-/// 未设置时取开关默认值；无法识别的值按默认值处理（fail-open，避免因拼错开关名而禁用功能）。
+/// 未设置或无法识别时按 YAML 默认值处理（fail-safe：拼错开关名不会关掉防护）。
 /// </para>
 /// </summary>
 public static class JccFeatureFlags {
@@ -65,6 +73,12 @@ public static class JccFeatureFlags {
     /// <summary>删除二阶段确认启用（默认启用，显式假值才关闭；fail-safe）。</summary>
     public static bool DeletionConfirmEnabled => IsEnabled(JccFeatureFlag.DeletionConfirm);
 
+    /// <summary>删除路径黑名单启用（默认启用，显式假值才关闭）。</summary>
+    public static bool DeletionProtectSystemPathsEnabled => IsEnabled(JccFeatureFlag.DeletionProtectSystemPaths);
+
+    /// <summary>删除优先移入隔离区启用（默认启用，显式假值才关闭）。</summary>
+    public static bool DeletionSoftDeleteEnabled => IsEnabled(JccFeatureFlag.DeletionSoftDelete);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private const int DefaultTeamWaterline = 3;
 
@@ -79,30 +93,12 @@ public static class JccFeatureFlags {
     /// <summary>判定指定开关是否启用。</summary>
     /// <param name="flag">开关标识。</param>
     /// <returns>启用时返回 <see langword="true"/>。</returns>
-    public static bool IsEnabled(JccFeatureFlag flag) => flag switch {
-        // D-ToT：默认启用，显式假值才关闭（fail-open）
-        JccFeatureFlag.DToT => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.DToTEnabled.ToValue())),
-        // 调试日志：默认关闭，显式真值才开启
-        JccFeatureFlag.DebugLog => IsExplicitlyEnabled(Environment.GetEnvironmentVariable(JccEnvVar.DebugLog.ToValue())),
-        // 后台投影（DSG058）：默认启用，显式假值才关闭（灰度期由环境变量回滚）
-        JccFeatureFlag.BackgroundWaitTarget => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.BackgroundWaitTarget.ToValue())),
-        JccFeatureFlag.NotifyCompaction => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.NotifyCompaction.ToValue())),
-        // 编译单一入口（DSG059）：默认启用，显式假值回到改造前（后台绕过 + 包装命令放行 + 不合并）
-        JccFeatureFlag.BuildSingleEntry => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.BuildSingleEntry.ToValue())),
-        // 轮盘辩论（DSG060）：默认关闭，显式真值才启用（保守灰度）
-        JccFeatureFlag.TeamRoundRobin => IsExplicitlyEnabled(Environment.GetEnvironmentVariable(JccEnvVar.TeamRoundRobin.ToValue())),
-        // 仓库大小写体检：默认启用，显式假值才关闭（只读检测，关闭不影响建仓主流程）
-        JccFeatureFlag.RepoCaseAudit => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.RepoCaseAuditEnabled.ToValue())),
-        // 删除二阶段确认：默认启用，显式假值才关闭（fail-safe：拼错开关名不会关掉防护）
-        JccFeatureFlag.DeletionConfirm => !IsExplicitlyDisabled(Environment.GetEnvironmentVariable(JccEnvVar.DeletionConfirmEnabled.ToValue())),
-        _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "未登记的功能开关"),
-    };
-
-    /// <summary>真值判定（1/true/yes/on）。</summary>
-    private static bool IsExplicitlyEnabled(string? raw) =>
-        !string.IsNullOrWhiteSpace(raw) && raw.Trim().ToLowerInvariant() is "1" or "true" or "yes" or "on";
-
-    /// <summary>假值判定（0/false/no/off）；未设置或无法识别返回 <see langword="false"/>。</summary>
-    private static bool IsExplicitlyDisabled(string? raw) =>
-        !string.IsNullOrWhiteSpace(raw) && raw.Trim().ToLowerInvariant() is "0" or "false" or "no" or "off";
+    public static bool IsEnabled(JccFeatureFlag flag) {
+        var key = flag.ToString();
+        if (!FeatureFlagCatalog.Default.Flags.ContainsKey(key)) {
+            throw new ArgumentOutOfRangeException(nameof(flag), flag,
+                $"未在 resources/config/feature_flags.yaml 登记的功能开关 '{key}'");
+        }
+        return FeatureFlagCatalog.GetBool(key);
+    }
 }

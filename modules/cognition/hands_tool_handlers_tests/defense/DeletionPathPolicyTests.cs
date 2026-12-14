@@ -1,0 +1,54 @@
+namespace Hands.Tests.ToolHandlers;
+
+/// <summary>删除路径黑名单测试 — ADR 0213：系统盘/用户敏感目录/.git/数据库文件。</summary>
+public class DeletionPathPolicyTests {
+    [Fact]
+    public void GitDirectory_ShouldReject() {
+        var path = Path.Combine(Path.GetTempPath(), "repo", ".git", "config");
+
+        var rejection = DeletionPathPolicy.Evaluate(path);
+
+        rejection.Should().NotBeNull();
+        rejection!.Should().Contain(".git");
+    }
+
+    [Fact]
+    public void DriveRoot_ShouldReject() {
+        var root = Path.GetPathRoot(Path.GetTempPath());
+
+        var rejection = DeletionPathPolicy.Evaluate(root!);
+
+        rejection.Should().NotBeNull();
+        rejection!.Should().Contain("盘根");
+    }
+
+    [Fact]
+    public void NormalTempFile_ShouldAllow() {
+        var path = Path.Combine(Path.GetTempPath(), "jcc-delete-ok.txt");
+
+        DeletionPathPolicy.Evaluate(path).Should().BeNull();
+    }
+
+    [Fact]
+    public void DatabaseFile_ShouldReject() {
+        var path = Path.Combine(Path.GetTempPath(), "cache.sqlite");
+
+        var rejection = DeletionPathPolicy.Evaluate(path);
+
+        rejection.Should().NotBeNull();
+        rejection!.Should().Contain("数据库");
+    }
+
+    [Fact]
+    public void DocumentsUnderUserProfile_ShouldReject() {
+        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrWhiteSpace(userProfile)) return;
+
+        var path = Path.Combine(userProfile, "Documents", "important.txt");
+
+        var rejection = DeletionPathPolicy.Evaluate(path);
+
+        rejection.Should().NotBeNull();
+        rejection!.Should().Contain("受保护");
+    }
+}

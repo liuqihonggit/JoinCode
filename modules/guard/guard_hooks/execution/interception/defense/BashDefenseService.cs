@@ -269,7 +269,9 @@ public sealed class BashDefenseService {
             "JCC9012",
             rejection,
             "删除确认", DeletionConfirmNode.ConfirmReason,
-            "按提示原样重发命令并附 confirmed_command 与 argv_hash，或输入新命令作废重来。");
+            rejection.Contains("硬闸阻断", StringComparison.Ordinal)
+                ? "硬闸不可由 AI 确认：请把事实报告给用户，由用户手动执行或改用 delete_path。"
+                : "按提示原样重发命令并附 confirmed_command 与 argv_hash，或输入新命令作废重来。");
         return ValueTask.FromResult<ToolResult?>(
             ToolResultBuilder.Error()
                 .WithText(rejection)

@@ -204,6 +204,149 @@ public class DeletionConfirmNodeTests {
     }
 
     [Fact]
+    public void OverWarnBytes_ShouldBlockInsteadOfConfirm() {
+        _fs.WriteAllText("/test/big.bin", new string('x', 20));
+        var node = new DeletionConfirmNode(new DeletionFactsProvider(_fs), _argvHash,
+            () => true, 1024, 200_000, 1500, warnBytes: 10, maxDeleteFiles: 1000);
+
+        var blocked = node.TryEvaluate("Remove-Item /test/big.bin", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("容量达到硬阈必须阻断，而不是二阶段确认");
+        msg!.Should().Contain("硬闸阻断");
+        msg.Should().Contain("必须由用户手动执行");
+    }
+
+    [Fact]
+    public void OverMaxDeleteFiles_ShouldBlock() {
+        _fs.WriteAllText("/test/many/a.bin", "x");
+        _fs.WriteAllText("/test/many/b.bin", "x");
+        _fs.WriteAllText("/test/many/c.bin", "x");
+        var node = new DeletionConfirmNode(new DeletionFactsProvider(_fs), _argvHash,
+            () => true, 1024, 200_000, 1500, warnBytes: 1024 * 1024, maxDeleteFiles: 2);
+
+        var blocked = node.TryEvaluate("Remove-Item -Recurse /test/many", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("文件数超过硬阈必须阻断");
+        msg!.Should().Contain("文件数");
+        msg.Should().Contain("必须由用户手动执行");
+    }
+
+    [Fact]
+    public void TargetReparsePoint_ShouldBlock() {
+        var facts = new DeletionFacts {
+            TargetPath = "/test/link",
+            Status = DeletionPathStatus.Found,
+            IsTargetReparsePoint = true,
+        };
+        var node = new DeletionConfirmNode(new StubFactsProvider(facts), _argvHash,
+            () => true, 1024, 200_000, 1500, warnBytes: 1024 * 1024, maxDeleteFiles: 1000);
+
+        var blocked = node.TryEvaluate("Remove-Item /test/link", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("目标本身是 ReparsePoint 必须阻断");
+        msg!.Should().Contain("ReparsePoint");
+    }
+
+    [Fact]
+    public void PermissionApprovedOnce_ShouldSkipTwoStage() {
+        _fs.WriteAllText("/test/approved/out.bin", new string('x', 2048));
+        var node = CreateNode();
+
+        using (JoinCode.Abstractions.Security.Permission.PermissionApprovalScope.EnterApprovedOnce()) {
+            var blocked = node.TryEvaluate("Remove-Item -Recurse -Force /test/approved", null, null, null, out var msg);
+
+            blocked.Should().BeFalse("人类已在权限管道确认，不应再要求 AI 两阶段自证");
+            msg.Should().BeNull();
+        }
+    }
+
+    [Fact]
+    public void TargetGitDirectory_ShouldBlock() {
+        var facts = new DeletionFacts {
+            TargetPath = "/repo/.git",
+            Status = DeletionPathStatus.Found,
+        };
+        var node = new DeletionConfirmNode(new StubFactsProvider(facts), _argvHash,
+            () => true, 1024, 200_000, 1500, warnBytes: 1024 * 1024, maxDeleteFiles: 1000);
+
+        var blocked = node.TryEvaluate("Remove-Item -Recurse /repo/.git", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("shell 删除 .git 必须阻断");
+        msg!.Should().Contain("受保护路径");
+    }
+
+    [Fact]
+    public void TargetDriveRoot_ShouldBlock() {
+        var root = Path.GetPathRoot(Path.GetTempPath());
+        root.Should().NotBeNullOrWhiteSpace();
+        var facts = new DeletionFacts {
+            TargetPath = root!,
+            Status = DeletionPathStatus.Found,
+        };
+        var node = new DeletionConfirmNode(new StubFactsProvider(facts), _argvHash,
+            () => true, 1024, 200_000, 1500, warnBytes: 1024 * 1024, maxDeleteFiles: 1000);
+
+        var blocked = node.TryEvaluate($"Remove-Item -Recurse {root}", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("shell 删除盘根必须阻断");
+        msg!.Should().Contain("受保护路径");
+    }
+
+    [Fact]
+    public void IncompleteScan_ShouldBlock() {
+        var facts = new DeletionFacts {
+            TargetPath = "/test/partial",
+            Status = DeletionPathStatus.Found,
+            IsIncomplete = true,
+        };
+        var node = new DeletionConfirmNode(new StubFactsProvider(facts), _argvHash,
+            () => true, 1024, 200_000, 1500, warnBytes: 1024 * 1024, maxDeleteFiles: 1000);
+
+        var blocked = node.TryEvaluate("Remove-Item -Recurse /test/partial", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("枚举不完整必须阻断");
+        msg!.Should().Contain("枚举不完整");
+    }
+
+    [Fact]
+    public void BashCDeletion_ShouldBlock() {
+        _fs.WriteAllText("/test/indirect/out.bin", new string('x', 2048));
+        var node = CreateNode();
+
+        var blocked = node.TryEvaluate("bash -c \"rm -rf /test/indirect\"", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("bash -c 内的删除命令必须被展开识别");
+        msg!.Should().Contain("/test/indirect");
+    }
+
+    [Fact]
+    public void XargsDeletion_ShouldBlock() {
+        _fs.WriteAllText("/test/indirect/out.bin", new string('x', 2048));
+        var node = CreateNode();
+
+        var blocked = node.TryEvaluate("echo hi | xargs rm -rf /test/indirect", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("xargs 后面的删除命令必须被展开识别");
+        msg!.Should().Contain("/test/indirect");
+    }
+
+    [Fact]
+    public void FindExecDeletion_ShouldBlock() {
+        _fs.WriteAllText("/test/indirect/out.bin", new string('x', 2048));
+        var node = CreateNode();
+
+        var blocked = node.TryEvaluate("find /test -name out.bin -exec rm -rf /test/indirect ;", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("find -exec 后面的删除命令必须被展开识别");
+        msg!.Should().Contain("/test/indirect");
+    }
+
+    /// <summary>事实提供者 stub — 返回固定事实，用于硬闸分支测试。</summary>
+    private sealed class StubFactsProvider(DeletionFacts facts) : IDeletionFactsProvider {
+        public DeletionFacts Compute(string targetPath, int maxFiles, int budgetMs) => facts;
+    }
+
+    [Fact]
     public async Task BashDefenseChain_WithDeletionNode_ShouldRejectNonEmptyDelete() {
         // 端到端：删除 node 注入 BashDefenseService，走 ExecuteChainAsync 真机拦截
         _fs.WriteAllText("/test/ai/build/out.bin", new string('x', 4096));

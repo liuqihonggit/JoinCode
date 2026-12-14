@@ -87,7 +87,9 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
                 request.ToolName, request.RequestId, checkResult.Reason);
         } else {
             result = PermissionResult.Denied(checkResult.Reason ?? "权限被拒绝");
-            _logger?.LogWarning("权限被拒绝: Tool={ToolName}, RequestId={RequestId}, Reason={Reason}",
+            // 拒绝是策略的预期结果，不是告警：终端已经通过工具结果给出可行动说明，
+            // 再以 Warning 打一条带 RequestId 的内部日志只是噪音（TASK231 真机 3 条 warn 刷屏）。
+            _logger?.LogDebug("权限被拒绝: Tool={ToolName}, RequestId={RequestId}, Reason={Reason}",
                 request.ToolName, request.RequestId, checkResult.Reason);
         }
 

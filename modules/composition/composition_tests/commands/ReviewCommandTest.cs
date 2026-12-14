@@ -74,14 +74,27 @@ public sealed class ReviewCommandTest {
     }
 
     [Fact]
-    public async Task Execute_StreamEmitsChunks_PassesPromptToChatService() {
+    public async Task Execute_StreamEmitsChunks_PrintsReviewText() {
         var (cmd, chat, context) = Arrange(arguments: "7", streamChunks: ["第一段", "第二段"]);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
         chat.Verify(c => c.SendMessageStreamAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
-        output.Should().Contain("正在审查...", "流式输出由 ChatService 内部处理,命令侧只输出审查中提示");
+        output.Should().Contain("正在审查...");
+        // SendMessageStreamAsync 只 yield Content 事件、不会自己渲染；命令侧必须把结论打出来（TASK231 真机只见提示）
+        output.Should().Contain("第一段第二段");
+    }
+
+    [Fact]
+    public async Task Execute_StreamEmpty_ShowsActionableHint() {
+        var (cmd, _, context) = Arrange(arguments: "7", streamChunks: []);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未生成审查结论");
+        output.Should().Contain("/status");
     }
 
     [Fact]

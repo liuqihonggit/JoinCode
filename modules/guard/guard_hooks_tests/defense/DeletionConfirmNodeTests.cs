@@ -28,6 +28,7 @@ public class DeletionConfirmNodeTests {
         blocked.Should().BeTrue("非空目录删除有嫌疑，第一轮必须拦截");
         msg.Should().NotBeNull();
         msg!.Should().Contain("删除操作需要二阶段确认");
+        msg.Should().Contain("命令未执行", "第一轮只是确认请求，用户/AI 都不能以为目录已经没了");
         msg.Should().Contain("/test/ai", "必须回显客观目标路径");
         msg.Should().Contain("确认码：#", "必须给出确认码供第二轮回传");
         msg.Should().Contain("路径截断", "必须告知路径是否截断");

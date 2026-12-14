@@ -166,6 +166,19 @@ public sealed class StatuslineCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Format_WhileDisabled_ExplainsNothingVisibleChanges() {
+        var (cmd, config, context) = Arrange(arguments: "format {model}", enabledValue: "false");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        config.Verify(c => c.SetAsync("statusline.format", "{model}", It.IsAny<CancellationToken>()), Times.Once);
+        output.Should().Contain("状态栏格式: {model}");
+        output.Should().Contain("状态栏当前已禁用", "关着状态栏改模板，屏幕上没有任何变化，必须说明原因");
+        output.Should().Contain("/statusline on");
+    }
+
+    [Fact]
     public async Task Execute_EmptyArgs_ShowsCurrentStatusWithFormat() {
         var (cmd, _, context) = Arrange(arguments: "", enabledValue: "true", formatValue: "{model}");
 

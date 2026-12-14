@@ -60,10 +60,14 @@ public sealed partial class ToolHealthScoringMiddleware : ServiceEntity, IToolEx
 
         if (context.Result is null) return;
 
-        if (context.Result.IsError) {
+        // 策略拒绝 / 待用户确认 / 取消是预期结果，不是工具坏了：一次正常删除确认就会把健康分打到
+        // 「连续失败 4 次」，既污染评分又给 AI 注入「建议换工具」的错误提示（TASK231 真机）。
+        var isExpectedOutcome = context.Result.IsError && ToolErrorCodes.IsExpectedOutcome(context.Result.ErrorCode);
+
+        if (context.Result.IsError && !isExpectedOutcome) {
             var errorMsg = context.Result.GetFirstText();
             await _monitor.RecordFailureAsync(context.ToolName, errorMsg, ct).ConfigureAwait(false);
-        } else {
+        } else if (!context.Result.IsError) {
             await _monitor.RecordSuccessAsync(context.ToolName, ct).ConfigureAwait(false);
         }
 
@@ -76,7 +80,7 @@ public sealed partial class ToolHealthScoringMiddleware : ServiceEntity, IToolEx
         var allRecords = await _monitor.GetAllRecordsAsync(ct).ConfigureAwait(false);
         _scorer.UpdateSharedScores(allRecords);
 
-        if (consecutiveFailuresBefore >= _monitor.Config.WarningThreshold && context.Result.IsError) {
+        if (consecutiveFailuresBefore >= _monitor.Config.WarningThreshold && context.Result.IsError && !isExpectedOutcome) {
             var healthCooldownKey = $"health-warn-{context.ToolName}";
             if (!CooldownService.ShouldTrigger(healthCooldownKey)) return;
             CooldownService.RecordTrigger(healthCooldownKey);

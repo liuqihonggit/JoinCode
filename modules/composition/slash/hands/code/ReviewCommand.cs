@@ -51,10 +51,20 @@ public sealed class ReviewCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Primary}正在审查...{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.NewLine();
 
-            // 对齐 TS: type='prompt'，结果直接进入对话上下文
-            // 使用 SendMessageStreamAsync 让 LLM 回复流式输出到终端
-            await foreach (var _ in context.GetCommandServices().ChatService.SendMessageStreamAsync(prompt, context.CancellationToken).ConfigureAwait(false)) {
-                // 流式输出由 ChatService 内部处理
+            // SendMessageStreamAsync 只把 Content 事件 yield 出来，不会自己渲染
+            // （TASK231 真机：只打「正在审查...」，模型结论全丢）。这里聚合后一次性输出，
+            // 与 /security-review、/insights 的写法保持一致。
+            var builder = new StringBuilder();
+            await foreach (var chunk in context.GetCommandServices().ChatService.SendMessageStreamAsync(prompt, context.CancellationToken).ConfigureAwait(false)) {
+                if (!string.IsNullOrEmpty(chunk))
+                    builder.Append(chunk);
+            }
+
+            var result = builder.ToString();
+            if (string.IsNullOrWhiteSpace(result) || result.StartsWith(EmptyResponseFallback, StringComparison.Ordinal)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成审查结论（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
+            } else {
+                TerminalHelper.WriteLine(result);
             }
         } catch (OperationCanceledException) {
             TerminalHelper.WriteLine("审查已取消。");
@@ -62,6 +72,9 @@ public sealed class ReviewCommand : ChatCommandBase {
             ChatCommandBase.HandleError("审查", ex);
         }
     }
+
+    /// <summary>模型不可用时的通用兜底正文 — 不是审查结论，必须换成可行动的提示。</summary>
+    private const string EmptyResponseFallback = "抱歉，我无法生成回复。";
 
     /// <summary>
     /// 构建 prompt — 对齐 TS review.ts getPromptForCommand

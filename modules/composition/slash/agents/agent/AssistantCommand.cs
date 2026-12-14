@@ -50,12 +50,14 @@ public sealed class AssistantCommand : ToggleCommandBase {
     /// 未知参数（/assistant bogus）不能静默当成「查看状态」，用户会以为自己切换成功；
     /// 但 status 是 Usage 声明的合法值，不能报「未知参数」（真机 /assistant status 先打错误再打状态）。
     /// </summary>
-    protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
+    /// <returns>true 继续打印状态；参数被拒绝时 false。</returns>
+    protected override Task<bool> OnDefaultAsync(ChatCommandContext context, string args) {
         if (!string.IsNullOrWhiteSpace(args) && ToggleActionExtensions.FromValue(args) != ToggleAction.Status) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"用法: {Usage}");
+            return Task.FromResult(false);
         }
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     /// <summary>

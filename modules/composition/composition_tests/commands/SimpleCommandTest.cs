@@ -29,5 +29,7 @@ public sealed class SimpleCommandTest {
         enabled.Should().BeFalse("拼错的参数不应触发 toggle");
         output.Should().Contain("未知参数: bogus");
         output.Should().Contain("/simple");
+        // 参数被拒绝后继续打印「精简模式已禁用」会被读成动作结果（TASK231 真机）
+        output.Should().NotContain("已禁用", "参数被拒绝时不应再输出状态行");
     }
 }

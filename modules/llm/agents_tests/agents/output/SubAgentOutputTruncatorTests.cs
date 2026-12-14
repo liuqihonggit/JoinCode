@@ -102,8 +102,10 @@ public sealed class SubAgentOutputTruncatorTests {
         fsMock.Setup(x => x.WriteAllTextAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
               .Returns(Task.CompletedTask);
 
-        var expired = Path.Combine(ArchiveDir, "agent-6_20261101000000000.md");
-        var fresh = Path.Combine(ArchiveDir, "agent-7_20261207000000000.md");
+        // 时间戳必须相对当前时间生成：写死日期会在「保留期边界」那天突然从 fresh 变成 expired（真红过一次）
+        var now = DateTime.UtcNow;
+        var expired = Path.Combine(ArchiveDir, $"agent-6_{now.AddDays(-30):yyyyMMddHHmmssfff}.md");
+        var fresh = Path.Combine(ArchiveDir, $"agent-7_{now.AddDays(-1):yyyyMMddHHmmssfff}.md");
         var foreign = Path.Combine(ArchiveDir, "notes.md");                  // 人放进来的，不是本类写的
         var badStamp = Path.Combine(ArchiveDir, "agent-8_2026120700000.md"); // 时间戳位数不对
 

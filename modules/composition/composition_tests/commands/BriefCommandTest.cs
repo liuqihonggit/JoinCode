@@ -227,6 +227,7 @@ public sealed class BriefCommandTest {
         state.Enabled.Should().BeFalse("拼错的参数不应触发 toggle");
         output.Should().Contain("未知参数: bogus");
         output.Should().Contain("/brief [on|off]");
+        output.Should().NotContain("简要消息模式", "参数被拒绝后不能再打状态行，否则用户以为模式已切换（TASK231 真机）");
     }
 
     [Theory]

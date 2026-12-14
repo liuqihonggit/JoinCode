@@ -70,7 +70,8 @@ public sealed partial class PermissionCheckingInterceptor : ServiceEntity, IPerm
             }
 
             var denyReason = result.DenyReason ?? "权限被拒绝";
-            _logger?.LogWarning("工具调用权限被拒绝: Tool={ToolName}, RequestId={RequestId}, Reason={Reason}",
+            // 拒绝原因已经随工具结果返回给 AI/用户，终端不再重复一条带 RequestId 的 Warning（TASK231）
+            _logger?.LogDebug("工具调用权限被拒绝: Tool={ToolName}, RequestId={RequestId}, Reason={Reason}",
                 context.ToolName, context.RequestId, denyReason);
 
             return PermissionInterceptResult.Denied(denyReason);

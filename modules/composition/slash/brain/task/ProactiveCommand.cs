@@ -82,10 +82,10 @@ public sealed class ProactiveCommand : ToggleCommandBase {
     /// </summary>
     /// <param name="context">命令执行上下文。</param>
     /// <param name="args">用户输入的参数字符串。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    protected override async Task OnDefaultAsync(ChatCommandContext context, string args) {
+    /// <returns>true 继续打印状态；参数被拒绝时 false。</returns>
+    protected override Task<bool> OnDefaultAsync(ChatCommandContext context, string args) {
         var proactiveService = GetService<IProactiveStateService>(context);
-        if (proactiveService is null) return;
+        if (proactiveService is null) return Task.FromResult(false);
 
         var lower = args.ToLowerInvariant();
         switch (lower) {
@@ -94,24 +94,22 @@ public sealed class ProactiveCommand : ToggleCommandBase {
             case "":
             case "s":
             case "status":
-            break;
+            return Task.FromResult(true);
             case ResumeLifecycleEnumConstants.Pause:
             case "p":
             proactiveService.Pause();
             TerminalHelper.WriteLine("主动模式已暂停");
-            break;
+            return Task.FromResult(true);
             case ResumeLifecycleEnumConstants.Resume:
             case "r":
             proactiveService.Resume();
             TerminalHelper.WriteLine("主动模式已恢复");
-            break;
+            return Task.FromResult(true);
             default:
             TerminalHelper.WriteLine($"未知参数: {args}");
             TerminalHelper.WriteLine("用法: /proactive [on|off|pause|resume|status]");
-            break;
+            return Task.FromResult(false);
         }
-
-        await Task.CompletedTask.ConfigureAwait(false);
     }
 
     /// <summary>

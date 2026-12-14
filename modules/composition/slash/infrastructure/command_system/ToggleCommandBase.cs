@@ -33,6 +33,7 @@ public abstract class ToggleCommandBase : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = GetNormalizedArgs(context);
         var action = ResolveToggleAction(args);
+        var printStatus = true;
 
         switch (action) {
             case ToggleAction.On:
@@ -42,11 +43,14 @@ public abstract class ToggleCommandBase : ChatCommandBase {
             await OnDisabledAsync(context).ConfigureAwait(false);
             break;
             default:
-            await OnDefaultAsync(context, args).ConfigureAwait(false);
+            printStatus = await OnDefaultAsync(context, args).ConfigureAwait(false);
             break;
         }
 
-        await PrintStatusAsync(context).ConfigureAwait(false);
+        // 参数被拒绝时不能继续打印「已启用/已禁用」：状态行读起来像动作已执行
+        // （TASK231 真机：/brief on extra 先报未知参数，紧接着打「简要消息模式已禁用」）
+        if (printStatus)
+            await PrintStatusAsync(context).ConfigureAwait(false);
 
         return ChatCommandResult.Continue();
     }
@@ -64,16 +68,19 @@ public abstract class ToggleCommandBase : ChatCommandBase {
     protected abstract Task OnDisabledAsync(ChatCommandContext context);
 
     /// <summary>
-    /// 默认分支 — 当参数无法识别为 on/off 时调用，根据 NullAction 决定是否触发切换
+    /// 默认分支 — 参数无法识别为 on/off 时调用，根据 <see cref="NullAction"/> 决定是否触发切换。
     /// </summary>
     /// <param name="context">命令执行上下文</param>
     /// <param name="args">原始参数字符串</param>
-    protected virtual Task OnDefaultAsync(ChatCommandContext context, string args) {
+    /// <returns>
+    /// true = 继续打印当前状态；false = 参数被拒绝（子类已打印用法），调用方不再输出状态。
+    /// </returns>
+    protected virtual async Task<bool> OnDefaultAsync(ChatCommandContext context, string args) {
         if (NullAction == ToggleNullAction.Toggle) {
-            return OnToggleAsync(context);
+            await OnToggleAsync(context).ConfigureAwait(false);
         }
 
-        return Task.CompletedTask;
+        return true;
     }
 
     /// <summary>

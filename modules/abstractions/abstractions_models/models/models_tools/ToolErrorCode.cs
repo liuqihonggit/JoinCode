@@ -44,8 +44,8 @@ public enum ToolErrorCode {
 }
 
 /// <summary>
-/// 工具错误码判定 — 把「哪些码算权限拒绝」收敛到一处（TASK125）。
-/// 消费方（CLI 的 <c>permission_denials</c> 收集、GUI 拒绝卡片等）一律调这里，
+/// 工具错误码判定 — 把「哪些码算权限拒绝」「哪些码算预期结果」收敛到一处（TASK125 / TASK231）。
+/// 消费方（CLI 的 <c>permission_denials</c> 收集、GUI 拒绝卡片、崩溃快照过滤器等）一律调这里，
 /// 禁止各自散落 "PD002" 字面量或对结果文本做关键词匹配。
 /// </summary>
 public static class ToolErrorCodes {
@@ -57,6 +57,18 @@ public static class ToolErrorCodes {
     public static bool IsPermissionDenial(string? errorCode) =>
         errorCode is not null && DenialCodes.Contains(errorCode);
 
+    /// <summary>
+    /// 是否属于「预期结果」而非缺陷 — 权限拒绝、等待用户确认、用户/兄弟任务取消。
+    /// <para>
+    /// 这些结果由策略或用户决定，工具已把可行动的说明交给 AI，不是程序故障；
+    /// 崩溃快照（<c>/diag</c>）只收真正的缺陷，否则一次正常拒绝就会留下红点。
+    /// </para>
+    /// </summary>
+    /// <param name="errorCode">工具结果的 <see cref="ToolResult.ErrorCode"/>。</param>
+    /// <returns>预期结果返回 true。</returns>
+    public static bool IsExpectedOutcome(string? errorCode) =>
+        errorCode is not null && (DenialCodes.Contains(errorCode) || ExpectedOutcomeCodes.Contains(errorCode));
+
     private static readonly FrozenSet<string> DenialCodes = new[] {
         ToolErrorCode.PermissionDeniedByUser,
         ToolErrorCode.PermissionDeniedByPolicy,
@@ -64,5 +76,13 @@ public static class ToolErrorCodes {
         ToolErrorCode.PermissionDeniedByRemotePolicy,
         ToolErrorCode.PermissionDeniedByFeatureFlag,
         ToolErrorCode.PermissionDeniedByHook,
+    }.Select(code => code.ToValue()).ToFrozenSet(StringComparer.Ordinal);
+
+    private static readonly FrozenSet<string> ExpectedOutcomeCodes = new[] {
+        ToolErrorCode.PermissionRequiredNoHandler,
+        ToolErrorCode.PermissionRequiredPendingConfirmation,
+        ToolErrorCode.CancelledByUser,
+        ToolErrorCode.CancelledBySiblingError,
+        ToolErrorCode.CancelledByTimeout,
     }.Select(code => code.ToValue()).ToFrozenSet(StringComparer.Ordinal);
 }

@@ -165,48 +165,6 @@ parameters:
     fail_safe: true
     group: tools
     description: "MaxTimeoutSeconds（tools）"
-  - key: Program.iterations
-    env: JCC_PARAM_PROGRAM_ITERATIONS
-    type: int
-    default: 1000
-    fail_safe: true
-    group: tools
-    description: "iterations（tools）"
-  - key: WebCommands.MinChunkBytes
-    env: JCC_PARAM_WEB_COMMANDS_MIN_CHUNK_BYTES
-    type: int
-    default: 1048576
-    fail_safe: true
-    group: tools
-    description: "MinChunkBytes（tools）"
-  - key: SystemCommands.MaxSleepSeconds
-    env: JCC_PARAM_SYSTEM_COMMANDS_MAX_SLEEP_SECONDS
-    type: int
-    default: 1800
-    fail_safe: true
-    group: tools
-    description: "MaxSleepSeconds（tools）"
-  - key: SearchCommands.MaxOutputChars
-    env: JCC_PARAM_SEARCH_COMMANDS_MAX_OUTPUT_CHARS
-    type: int
-    default: 60000
-    fail_safe: true
-    group: tools
-    description: "与宿主 GlobMaxResultSizeChars 同量级的输出上限，防止一次搜索把上下文灌满。"
-  - key: SearchCommands.DefaultHeadLimit
-    env: JCC_PARAM_SEARCH_COMMANDS_DEFAULT_HEAD_LIMIT
-    type: int
-    default: 250
-    fail_safe: true
-    group: tools
-    description: "DefaultHeadLimit（tools）"
-  - key: LspCommands.MaxLspFileSizeBytes
-    env: JCC_PARAM_LSP_COMMANDS_MAX_LSP_FILE_SIZE_BYTES
-    type: int
-    default: 10000000
-    fail_safe: true
-    group: tools
-    description: "MaxLspFileSizeBytes（tools）"
   - key: SyncEventLog.MaxSyncHistory
     env: JCC_PARAM_SYNC_EVENT_LOG_MAX_SYNC_HISTORY
     type: int

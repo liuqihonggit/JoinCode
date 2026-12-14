@@ -18,7 +18,7 @@ namespace JoinCode.CliNode.System;
 /// 读侧必须问同一张表，不能各写一份。（那张表在 TASK091 已合并成契约层 <c>ConfigKeyRegistry</c>。）</para>
 /// </summary>
 internal static partial class SystemCommands {
-    private static readonly int MaxSleepSeconds = FeatureFlagCatalog.GetInt("SystemCommands.MaxSleepSeconds"); // yaml默认 1800
+    private const int MaxSleepSeconds = 1800;
 
     private static readonly FrozenDictionary<string, CliNodeHandler> Handlers =
         new Dictionary<string, CliNodeHandler>(StringComparer.Ordinal) {

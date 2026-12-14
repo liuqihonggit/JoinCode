@@ -149,7 +149,7 @@ public sealed class DoctorCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new DoctorCommand();
         cmd.Name.Should().Be("doctor");
-        cmd.Usage.Should().Be("/doctor");
+        cmd.Usage.Should().Be("/doctor [params [域] [页码]]", "参数目录分页需要从用法里可见，否则用户不知道怎么看全部参数");
         cmd.Aliases.Should().Contain("dr", "doctor 支持 dr 别名");
     }
 }

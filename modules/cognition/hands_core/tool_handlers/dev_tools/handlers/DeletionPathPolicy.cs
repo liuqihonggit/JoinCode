@@ -44,6 +44,10 @@ internal static class DeletionPathPolicy {
             return $"拒绝删除数据库文件（{extension}）。";
         }
 
+        if (DeletionFacts.IsBuildArtifactPath(fullPath)) {
+            return null; // 编译产物可再生，用户明确允许删除（默认仍走软删除）
+        }
+
         // 系统临时目录是合法清理场景（我们的验收/构建产物也在其下）；只跳过系统目录保护，
         // 盘根/.git/数据库文件的检查仍生效。
         var isUnderTemp = IsUnder(fullPath, Path.GetTempPath());

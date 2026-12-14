@@ -135,7 +135,8 @@ public sealed class DeletionConfirmNode {
         string? argvHash,
         [NotNullWhen(true)] out string? rejection) {
         rejection = null;
-        if (!_isEnabled()) return false;
+        // JCC_DELETION_CONFIRM 只控制「二阶段确认」；硬闸（容量/文件数/ReparsePoint/不完整）必须始终生效。
+        var confirmationEnabled = _isEnabled();
 
         // 权限管道已由人类确认（同一次工具调用重试）——不再要求 AI 二阶段自证。
         // 该信号由 PermissionAwareToolExecutor 在用户批准后进入，AI 工具参数无法伪造。
@@ -171,7 +172,10 @@ public sealed class DeletionConfirmNode {
                     rejection = BuildHardGateMessage(command, facts, gate.Reason);
                     return true;
                 }
-                if (gate.Verdict == DeletionGateVerdict.RequireConfirm) suspects.Add(facts);
+                if (gate.Verdict == DeletionGateVerdict.RequireConfirm) {
+                    if (confirmationEnabled) suspects.Add(facts);
+                    else continue; // 开关关闭：跳过本目标的二阶段确认，但继续检查其它目标/硬闸
+                }
             }
         }
 
@@ -427,7 +431,7 @@ public sealed class DeletionConfirmNode {
 
         原始命令：{command}
 
-        ✅ 正确做法：停止本轮，把以上事实原样报告给用户，由用户手动执行；或改用 delete_path 工具做结构化删除。
+        ✅ 正确做法：停止本轮，把以上解析后事实原样报告给用户；普通路径/命令表述问题可先 dry_run，再改用 delete_path 默认软删除（可恢复）；已超硬阈的目标由用户手动执行。
         ❌ 禁止：拆成多次小删除、换用 rmdir/cmd /c/del 别名、切换 Bypass、改用脚本/解释器绕过。
         ⚠️ 本级别必须人工介入，AI 不得代为确认。
         """;

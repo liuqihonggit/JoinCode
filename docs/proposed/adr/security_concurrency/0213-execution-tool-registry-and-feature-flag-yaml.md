@@ -5,6 +5,136 @@
 - 决策者：用户（2026-12-14：「做注册管理，把所有的执行工具全部写成 yml 方式注册」「把开关参数都 yml 化，让用户可以统一管理」）+ AI
 - 关联：[ADR 0180](../../../implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）、[ADR 0176](../../../implemented/adr/state_machine_serialization/0176-config-yaml-migration.md)（配置 YAML 化）、[ADR 0205](../../../implemented/adr/engineering_ci_test/0205-analyzer-three-level-switch.md)（三级开关）、[ADR 0211](./0211-deletion-size-facts-defense-in-depth.md)（删除容量事实与两阶段确认）、[ADR 0008](../../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)（归档不删除）
 
+## 0. 行为流程图（先读这张图：终点只有真删 / 软删 / 不删）
+
+三个终态先说清楚：
+
+- **真删**：物理删除，不可恢复（仅当 `JCC_DELETION_SOFT_DELETE=false` 且所有闸门通过）。
+- **软删**：移入 `.jcc/trash`，保留期内可恢复（默认）。
+- **不删**：工具不可用、硬闸阻断、权限自动拒绝、人工拒绝/超时，统一落到此终点；细分原因写入审计。
+
+```mermaid
+flowchart TD
+    classDef noDelete fill:#ffebee,stroke:#c62828,color:#b71c1c;
+    classDef softDelete fill:#fff8e1,stroke:#f9a825,color:#795548;
+    classDef hardDelete fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20;
+
+    U["用户触发：清理缓存 / 删除目录 / 整理文件 / 误删恢复"] --> AI["AI 生成删除请求"]
+
+    AI --> TS{"工具状态<br/>execution_tools.yaml 已登记？<br/>工具已启用？"}
+    TS -->|"未登记 / 已禁用 / 不可用"| NO1["不删：工具不可用"]
+    TS -->|"已登记且启用"| CH{"执行通道"}
+
+    CH -->|"delete_path / file_delete"| POL{"路径策略<br/>JCC_DELETION_PROTECT_SYSTEM_PATHS"}
+    CH -->|"bash / powershell"| PRE{"Shell 破坏性预检<br/>rm -rf / Remove-Item？"}
+    CH -->|"powershell_script"| SCAN{"脚本静态扫描<br/>含删除 cmdlet？"}
+    CH -->|"execute_csharp_code / 桌面 / 远程"| NO2["不删：非删除主通道<br/>只登记、不走删除承诺"]
+
+    PRE -->|"命中"| NO3["不删：通用危险预检拒绝<br/>引导 delete_path"]
+    SCAN -->|"命中"| NO4["不删：脚本含删除指令"]
+    PRE -->|"未命中"| POL
+    SCAN -->|"未命中"| POL
+
+    POL -->|"黑名单 / ReparsePoint / 枚举不完整 / ≥512MiB / >1000 文件"| NO5["不删：硬闸阻断<br/>AI 无权确认"]
+    POL -->|"通过"| FACT["解析后事实回显给模型<br/>绝对路径 / 文件数 / 目录数 / 总字节 / 最大单文件 / ReparsePoint / 完整性 / 指纹"]
+    FACT --> GATE{"DeletionHardGate<br/>JCC_DELETION_WARN_BYTES / MAX_FILES"}
+    GATE -->|"ReparsePoint / 枚举不完整 / ≥512MiB / >1000 文件（非编译产物）"| NO5["不删：硬闸阻断<br/>AI 无权确认"]
+    GATE -->|"通过 / 编译产物"| PM{"权限模式<br/>JCC_PERMISSION_MODE"}
+
+    PM -->|"Plan / Auto"| NO6["不删：自动拒绝"]
+    PM -->|"Bypass / Unattended"| NO7["不删：禁止删除"]
+    PM -->|"Ask"| HC{"人类确认<br/>JCC_DELETION_CONFIRM"}
+
+    HC -->|"拒绝 / 超时 / 无宿主"| NO8["不删：人工拒绝或中断"]
+    HC -->|"批准"| ART{"编译产物？"}
+    ART -->|"是"| HARD["真删：物理删除，不进入回收站（编译产物）"]
+    ART -->|"否"| SD{"JCC_DELETION_SOFT_DELETE"}
+
+    SD -->|"true（默认）"| SOFT["软删：移入 .jcc/trash<br/>manifest + JCC_DELETION_TRASH_RETENTION_DAYS"]
+    SD -->|"false"| HARD["真删：逐项物理删除"]
+
+    NO1 --> FINAL_NO
+    NO2 --> FINAL_NO
+    NO3 --> FINAL_NO
+    NO4 --> FINAL_NO
+    NO5 --> FINAL_NO
+    NO6 --> FINAL_NO
+    NO7 --> FINAL_NO
+    NO8 --> FINAL_NO
+
+    FINAL_NO["终点：不删"]
+    SOFT --> FINAL_SOFT["终点：软删（可恢复）"]
+    HARD --> FINAL_HARD["终点：真删（不可恢复）"]
+
+    class NO1,NO2,NO3,NO4,NO5,NO6,NO7,NO8,FINAL_NO noDelete;
+    class SOFT,FINAL_SOFT softDelete;
+    class HARD,FINAL_HARD hardDelete;
+```
+
+> 实测 shell 的 `rm -rf` / `Remove-Item` 即使目标为空也会被通用危险命令预检拦截（提示重新执行）；shell 仅作兜底，删除统一优先 `delete_path`。
+>
+> `mcp_call` 是宿主诊断直调，不经过 `PermissionAwareToolExecutor`；它绕过权限管道，不纳入本流程图的三态承诺，只能用于受控验收。
+
+### 0.1 权限矩阵（谁自动拒绝）
+
+| 通道 / 工具 | Plan | Auto | Ask | Bypass | Unattended | `mcp_call` 直调 |
+|---|---|---|---|---|---|---|
+| `delete_path` | 不删（自动拒绝） | 不删（自动拒绝） | 人类确认 → 软删/真删 | 不删 | 不删 | 绕过权限管道（诊断边界） |
+| `file_delete` | 不删（自动拒绝） | 不删（自动拒绝） | 人类确认 → 软删/真删 | 不删 | 不删 | 绕过权限管道（诊断边界） |
+| `bash` / `powershell` 删除 | 不删 | 不删 | 人类确认 → Shell 预检/硬闸 | 不删 | 不删 | 绕过权限，但预检/硬闸仍生效 |
+| `powershell_script` | 不删 | 不删 | 静态扫描；命中删除 → 不删 | 不删 | 不删 | 静态扫描仍生效 |
+| `execute_csharp_code` | 不删 | 不删 | 代码安全扫描 | 不删 | 不删 | 仅登记，不是删除主通道 |
+| 桌面 / 远程 / 进程工具 | 不删 | 不删 | 按原工具策略 | 不删 | 不删 | 不在删除承诺范围 |
+
+### 0.2 工具状态（登记 / 启用 / 删除能力）
+
+| 工具 | 登记状态 | 默认启用 | 删除能力 | 防护归属 | 流程结果 |
+|---|---|---|---|---|---|
+| `delete_path` | 已登记（host 转发） | 是 | dedicated-tool | 枚举 + 硬闸 + 审计 | 编译产物直删 / 软删 / 真删 / 不删 |
+| `file_delete` | 已登记 | 是 | dedicated-tool | 容量硬闸 + 软删除 | 编译产物直删 / 软删 / 真删 / 不删 |
+| `bash` | 已登记 | 是 | shell-pipeline | 通用预检 + DeletionConfirmNode | `rm -rf` → 不删，引导 `delete_path` |
+| `powershell` | 已登记 | `JCC_USE_POWERSHELL_TOOL=false` | shell-pipeline | 5.1 拒绝 + 递归/Filter 组合拒绝 | 5.1 → 不删；pwsh 7.4+ 才进入确认 |
+| `powershell_script` | 已登记 | 同 PowerShell | static-scan | 脚本删除 cmdlet 扫描 | 命中 → 不删 |
+| `execute_csharp_code` | 已登记 | 是 | code-scan | 代码安全黑名单 | 只登记，不承诺删除安全 |
+| `mcp_call_tool` | 已登记 | 是 | remote-policy | 远端策略 | 远端不可控，不纳入承诺 |
+| 桌面 / 鼠标 / 键盘 | 已登记 | 按宿主配置 | desktop-policy | 桌面自动化策略 | 间接删除，不纳入承诺 |
+
+### 0.3 开关清单（触发点即施工点）
+
+| 开关 | 默认 | 触发点 | 行为 |
+|---|---|---|---|
+| `JCC_DELETION_CONFIRM` | `true` | `DeletionConfirmNode` | 关闭只跳过 L1 二阶段确认；容量/文件数/ReparsePoint 硬闸仍生效 |
+| `JCC_DELETION_WARN_BYTES` | `536870912`（512MiB） | `DeletionHardGate` / `delete_path` / `file_delete` | 达到即阻断，必须用户手动执行 |
+| `JCC_DELETION_MAX_FILES` | `1000` | `DeletionHardGate` / `delete_path` | 超过即阻断，要求分拆或人工执行 |
+| `JCC_DELETION_CAUTION_BYTES` | `1048576`（1MiB） | `DeletionConfirmNode` | 超过软阈触发确认 |
+| `JCC_DELETION_SCAN_MAX_FILES` | `200000` | `DeletionFactsProvider` / `delete_path` | 枚举文件数上限；触顶标记不完整并阻断 |
+| `JCC_DELETION_SCAN_BUDGET_MS` | `1500` | `DeletionFactsProvider` / `delete_path` | 枚举时限；超时标记不完整并阻断 |
+| `JCC_DELETION_PROTECT_SYSTEM_PATHS` | `true` | `DeletionPathPolicy` / `DeletionHardGate` | 关闭后系统路径黑名单不再生效（危险，仅供受控场景） |
+| `JCC_DELETION_SOFT_DELETE` | `true` | `delete_path` / `file_delete` | 默认移入隔离区；显式 `false` 才物理删除 |
+
+| `JCC_DELETION_TRASH_RETENTION_DAYS` | `7` | `DeletionTrashService` | 隔离区保留天数；下次软删除时惰性清理过期条目 |
+| `JCC_PERMISSION_MODE` | 宿主配置 | `DangerousCommandProtectionMiddleware` | Ask 人类确认；Auto/Plan/Bypass/Unattended 对删除拒绝 |
+| `JCC_USE_POWERSHELL_TOOL` | `false` | PowerShell 工具网关 | 未启用时 PowerShell 工具整体不可用 |
+| `JCC_POWERSHELL_PATH` | 自动探测 | `PowerShellSystemActuator` | 删除命令要求 `pwsh` 7.4+；`powershell.exe` 5.1 拒绝 |
+
+> 开关默认值的唯一真相：`resources/config/feature_flags.yaml`；`/doctor` 的 `[安全开关]` 节展示当前生效值。
+
+### 0.4 可直接删除清单（不走回收站）
+
+| 路径段 | 判定 | 行为 |
+|---|---|---|
+| `bin/` | 编译输出 | 直接物理删除，不进入 `.jcc/trash` |
+| `obj/` | 中间产物 | 直接物理删除，不进入 `.jcc/trash` |
+| `build/` | 构建目录 | 直接物理删除，不进入 `.jcc/trash` |
+| `artifacts/` | 构建产物 | 直接物理删除，不进入 `.jcc/trash` |
+| `TestResults/` | 测试输出 | 直接物理删除，不进入 `.jcc/trash` |
+| `coverage/` | 覆盖率输出 | 直接物理删除，不进入 `.jcc/trash` |
+| `dist/` | 分发产物 | 直接物理删除，不进入 `.jcc/trash` |
+
+限制：仍先返回解析后的绝对路径、容量、文件数与指纹；命中 ReparsePoint、枚举不完整或路径黑名单时仍然“不删”。
+
+对应模型提示词：`resources/prompts/sections/tools/tools.yml` 的 `delete_safety` 段；核心要求是“先解析后删除、编译产物直删、拒绝时优先改走软删除”。
+
 ## 1. 背景
 
 ### 1.1 执行工具治理面散落

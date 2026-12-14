@@ -37,6 +37,7 @@ public enum JccFeatureFlag {
 
     /// <summary>删除优先移入隔离区（<c>JCC_DELETION_SOFT_DELETE</c>，未设置=启用；保留期后再物理清除）。</summary>
     DeletionSoftDelete,
+
 }
 
 /// <summary>
@@ -78,6 +79,7 @@ public static class JccFeatureFlags {
 
     /// <summary>删除优先移入隔离区启用（默认启用，显式假值才关闭）。</summary>
     public static bool DeletionSoftDeleteEnabled => IsEnabled(JccFeatureFlag.DeletionSoftDelete);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

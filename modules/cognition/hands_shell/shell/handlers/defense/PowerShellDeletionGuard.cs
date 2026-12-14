@@ -42,11 +42,11 @@ internal static class PowerShellDeletionGuard {
 
         var executable = Path.GetFileName(shellPath);
         if (string.IsNullOrWhiteSpace(executable)) {
-            return "⛔ PowerShell 删除被阻断：执行器路径不可用，无法确认版本。请安装 pwsh 7.4+ 或改用 delete_path 工具。";
+            return "⛔ PowerShell 删除被阻断：执行器路径不可用，无法确认版本。请安装 pwsh 7.4+ 或改用 delete_path（默认软删除到 .jcc/trash）。";
         }
         if (executable.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase)) {
             return "⛔ PowerShell 删除被阻断：当前执行器是 Windows PowerShell 5.1（powershell.exe）。"
-                + "删除命令只允许在 pwsh 7.4+ 下执行；请安装 PowerShell 7 或改用 delete_path 工具。";
+                + "删除命令只允许在 pwsh 7.4+ 下执行；请安装 PowerShell 7 或改用 delete_path（默认软删除到 .jcc/trash）。";
         }
 
         var hasRecursive = tokens.Any(static token => RecursiveFlags.Contains(token));
@@ -58,7 +58,7 @@ internal static class PowerShellDeletionGuard {
 
         if (tokens.Any(static token => token.Contains('*') || token.Contains('?'))) {
             return "⛔ PowerShell 删除被阻断：删除目标含通配符（* 或 ?），无法保证只删预期对象。"
-                + "请提供字面路径并使用 delete_path 工具。";
+                + "请提供字面路径并使用 delete_path（默认软删除到 .jcc/trash）。";
         }
 
         if (!tokens.Any(static token => token.Equals("-LiteralPath", StringComparison.OrdinalIgnoreCase))
@@ -80,7 +80,7 @@ internal static class PowerShellDeletionGuard {
         foreach (var token in ScriptDeletionTokens) {
             if (normalized.Contains(token, StringComparison.OrdinalIgnoreCase)) {
                 return $"⛔ PowerShell 脚本被阻断：脚本 '{scriptPath}' 命中删除指令 '{token.Trim()}'。"
-                    + "脚本内容无法静态证明删除范围；请改用 delete_path 工具。";
+                    + "脚本内容无法静态证明删除范围；请改用 delete_path（默认软删除到 .jcc/trash）。";
             }
         }
         return null;

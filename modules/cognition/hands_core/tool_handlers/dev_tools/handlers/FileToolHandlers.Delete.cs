@@ -16,13 +16,16 @@ public partial class FileToolHandlers {
         }
 
         // ── 统一写入防御链 — 删除是销毁操作：UNC 拒绝 + 沙箱解析 + 删除前备份 ──
-        // 不需要密钥检测（删除不引入内容）、写前读、脏写保护
-        var safety = await _writeDefense
+        // 编译产物（bin/obj/...）不进备份，避免几十 GB 构建产物复制到 file-history。
+        var isBuildArtifactInput = DeletionFacts.IsBuildArtifactPath(file_path);
+        var writeDefense = _writeDefense
             .Begin(file_path, null, FileOperationType.Delete, "deleting")
             .Then(_writeDefense.RejectUncPath)           // UNC 路径拒绝
-            .Then(_writeDefense.ResolveSandboxAsync)     // 沙箱路径解析
-            .Then(_writeDefense.BackupBeforeWriteAsync)  // 删除前备份（支持恢复）
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            .Then(_writeDefense.ResolveSandboxAsync);    // 沙箱路径解析
+        if (!isBuildArtifactInput) {
+            writeDefense = writeDefense.Then(_writeDefense.BackupBeforeWriteAsync); // 普通文件删除前备份
+        }
+        var safety = await writeDefense.ExecuteAsync(cancellationToken).ConfigureAwait(false);
 
         if (safety.Rejection is not null) return safety.Rejection;
         file_path = safety.Context.ResolvedPath;
@@ -39,16 +42,17 @@ public partial class FileToolHandlers {
         }
 
         var fileLength = _fs.GetFileLength(file_path);
+        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(file_path);
         var warnBytes = FeatureFlagCatalog.GetLong("DeletionWarnBytes");
-        if (fileLength >= warnBytes) {
-            var hardGateMessage = $"⛔ 删除被硬闸阻断：文件大小 {DeletionFacts.FormatBytes(fileLength)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行。\n目标：{file_path}";
+        if (!isBuildArtifact && fileLength >= warnBytes) {
+            var hardGateMessage = $"⛔ 删除被硬闸阻断：文件大小 {DeletionFacts.FormatBytes(fileLength)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行。\n目标：{file_path}\n建议：先 dry_run 查看解析后事实；非超阈文件优先改用 delete_path 默认软删除（.jcc/trash）。";
             await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", BuildFilePlan(file_path, fileLength),
                 0, 0, 0, 1, "Blocked:size", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
             return ToolResultBuilder.Error().WithText(hardGateMessage).Build();
         }
 
         // 默认软删除：与 delete_path 共用隔离区；移动失败不回退物理删除。
-        if (FeatureFlagCatalog.GetBool("DeletionSoftDelete")) {
+        if (!isBuildArtifact && FeatureFlagCatalog.GetBool("DeletionSoftDelete")) {
             return await SoftDeleteFileAsync(file_path, fileLength, cancellationToken).ConfigureAwait(false);
         }
 
@@ -76,11 +80,12 @@ public partial class FileToolHandlers {
         }
 
         await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", BuildFilePlan(file_path, fileLength),
-            1, 0, 0, 0, "Success", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
+            1, 0, 0, 0, isBuildArtifact ? "DeletedBuildArtifact" : "Success", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
 
         // ── 统一写入后通知 ──
         _writeDefense.NotifyWriteComplete(file_path, null, "delete", FileOperationType.Delete);
-        return ToolResultBuilder.Success().WithText($"File deleted: {file_path}").Build();
+        return ToolResultBuilder.Success().WithText(
+            isBuildArtifact ? $"Build artifact deleted (no trash): {file_path}" : $"File deleted: {file_path}").Build();
     }
 
     /// <summary>文件软删除 — 移入隔离区并写审计；移动失败不物理删除。</summary>

@@ -52,11 +52,15 @@ public static class DeletionHardGate {
         }
         if (facts.IsIncomplete) {
             return new DeletionGateDecision(DeletionGateVerdict.Block,
-                "枚举不完整（权限/IO 异常/路径过长），无法确认实际删除范围");
+                "枚举不完整（扫描预算耗尽/权限/IO 异常/路径过长），无法确认实际删除范围");
         }
         if (facts.IsUnverifiable) {
             return new DeletionGateDecision(DeletionGateVerdict.Block,
                 $"容量不可核验（{facts.Status}），按超大删除处理");
+        }
+        if (facts.IsBuildArtifact) {
+            return new DeletionGateDecision(DeletionGateVerdict.Allow,
+                "编译产物目录，允许删除（优先软删除）");
         }
         if (facts.TotalBytes >= warnBytes) {
             return new DeletionGateDecision(DeletionGateVerdict.Block,
@@ -87,6 +91,7 @@ public static class DeletionHardGate {
 
     /// <summary>shell 删除侧的系统路径黑名单 — 与 delete_path 的 DeletionPathPolicy 同口径（只覆盖最危险项）。</summary>
     private static bool IsProtectedPath(string targetPath) {
+        if (!FeatureFlagCatalog.GetBool("DeletionProtectSystemPaths")) return false;
         if (string.IsNullOrWhiteSpace(targetPath)) return false;
         foreach (var raw in targetPath.Split(" | ", StringSplitOptions.RemoveEmptyEntries)) {
             if (IsProtectedSinglePath(raw.Trim())) return true;

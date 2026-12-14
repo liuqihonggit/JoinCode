@@ -270,7 +270,7 @@ public sealed class BashDefenseService {
             rejection,
             "删除确认", DeletionConfirmNode.ConfirmReason,
             rejection.Contains("硬闸阻断", StringComparison.Ordinal)
-                ? "硬闸不可由 AI 确认：请把事实报告给用户，由用户手动执行或改用 delete_path。"
+                ? "硬闸不可由 AI 确认：先让用户看解析后事实；未超硬阈的改用 delete_path 默认软删除，已超硬阈由用户手动执行。"
                 : "按提示原样重发命令并附 confirmed_command 与 argv_hash，或输入新命令作废重来。");
         return ValueTask.FromResult<ToolResult?>(
             ToolResultBuilder.Error()

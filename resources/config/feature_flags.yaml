@@ -78,6 +78,7 @@ flags:
     group: safety
     description: 删除优先移入隔离区（.jcc/trash），保留期后再物理清除
 
+
 thresholds:
   - key: DeletionWarnBytes
     env: JCC_DELETION_WARN_BYTES

@@ -152,4 +152,52 @@ public sealed class DoctorCommandTest {
         cmd.Usage.Should().Be("/doctor [params [域] [页码]]", "参数目录分页需要从用法里可见，否则用户不知道怎么看全部参数");
         cmd.Aliases.Should().Contain("dr", "doctor 支持 dr 别名");
     }
+
+    // 面板一百多行，问题埋在中段 → 用户读到第三屏才知道自己有事要做。结论必须前置且指名下一步。
+    [Fact]
+    public async Task Execute_UntrustedCwd_ConclusionListsIssueFirst() {
+        var trustManager = new Mock<ITrustFolderManager>();
+        trustManager.Setup(t => t.IsTrusted(It.IsAny<string>())).Returns(false);
+        var (cmd, context) = Arrange(trustManager: trustManager.Object);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("[结论]");
+        output.Should().Contain("工作目录未信任", "未信任是本机最需要动手的一项");
+        output.IndexOf("[结论]", StringComparison.Ordinal)
+            .Should().BeLessThan(output.IndexOf("[应用版本]", StringComparison.Ordinal), "结论必须排在各节明细之前");
+    }
+
+    [Fact]
+    public async Task Execute_ParamsUnknownGroup_ListsAvailableGroups() {
+        var services = new CommandServices {
+            ChatService = Mock.Of<IChatService>(),
+            CodeService = Mock.Of<ICodeService>(),
+            PlanService = Mock.Of<IPlanService>(),
+            FileSystem = TestFileSystem.Current,
+            ServiceProvider = new ServiceCollection().BuildServiceProvider(),
+        };
+        var context = CommandTestHarness.CreateContext(services, arguments: "params nosuchgroup");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new DoctorCommand().ExecuteAsync(context));
+
+        output.Should().Contain("未知参数域: nosuchgroup");
+        output.Should().Contain("可用域:", "拼错域名时要能直接抄一个合法域名，而不是回头查帮助");
+    }
+
+    [Fact]
+    public async Task Execute_ParamsNonNumericPage_PointsAtPageArgument() {
+        var services = new CommandServices {
+            ChatService = Mock.Of<IChatService>(),
+            CodeService = Mock.Of<ICodeService>(),
+            PlanService = Mock.Of<IPlanService>(),
+            FileSystem = TestFileSystem.Current,
+            ServiceProvider = new ServiceCollection().BuildServiceProvider(),
+        };
+        var context = CommandTestHarness.CreateContext(services, arguments: "params abstractions abc");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new DoctorCommand().ExecuteAsync(context));
+
+        output.Should().Contain("页码需为数字（收到: abc）", "第二个非数字参数只可能是页码写错");
+    }
 }

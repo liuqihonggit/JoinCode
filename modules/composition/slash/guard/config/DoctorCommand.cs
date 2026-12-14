@@ -31,6 +31,9 @@ public sealed class DoctorCommand : ChatCommandBase {
         }
 
         var sb = new StringBuilder();
+        // 结论先在顶部收口：本机面板一百多行，用户真正要处理的问题（目录未信任、凭据缺失、防护被关）
+        // 原本埋在中段，读到第三屏才知道自己有事要做。各节顺手登记问题，最后统一前置。
+        var issues = new List<string>();
 
         // 版本信息 — 对齐 TS DiagnosticInfo.version
         sb.AppendLine("[应用版本]");
@@ -57,8 +60,8 @@ public sealed class DoctorCommand : ChatCommandBase {
         }
 
         await AppendRepoCaseStatusAsync(sb, context).ConfigureAwait(false);
-        AppendExecutionToolStatus(sb);
-        AppendSafetyFlagStatus(sb);
+        AppendExecutionToolStatus(sb, issues);
+        AppendSafetyFlagStatus(sb, issues);
 
         sb.AppendLine("\n[常用工具]");
         var toolResults = new StringBuilder();
@@ -91,6 +94,8 @@ public sealed class DoctorCommand : ChatCommandBase {
             var usedPercent = (1 - (double)drive.AvailableFreeSpace / drive.TotalSize) * 100;
 
             var status = usedPercent > 90 ? "[警告]" : "[正常]";
+            if (usedPercent > 90)
+                issues.Add($"{drive.Name} 已用 {usedPercent:F0}%，可用仅 {freeSpaceGB:F1} GB：清理磁盘后再跑构建");
             sb.AppendLine($"  {drive.Name} {status} - 可用: {freeSpaceGB:F1} GB / 总计: {totalSpaceGB:F1} GB ({usedPercent:F1}% 已用)");
         }
 
@@ -98,16 +103,18 @@ public sealed class DoctorCommand : ChatCommandBase {
         AppendNetworkStatus(sb, context);
 
         sb.AppendLine("\n[API 连接]");
-        await AppendApiConnectionAsync(sb, context).ConfigureAwait(false);
+        await AppendApiConnectionAsync(sb, context, issues).ConfigureAwait(false);
 
         sb.AppendLine("\n[权限配置]");
-        AppendPermissionConfig(sb, context);
+        AppendPermissionConfig(sb, context, issues);
 
         sb.AppendLine("\n[MCP 服务]");
         await AppendMcpServicesAsync(sb, context).ConfigureAwait(false);
 
         sb.AppendLine("\n[ONNX 嵌入模型]");
         AppendOnnxEmbeddingStatus(sb, context);
+
+        sb.Insert(0, BuildConclusion(issues));
 
         // 非交互（管道 / slash_call / CI）场景没有按键可用，Dialog 只会往输出里留下一行「1. 关闭」
         if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
@@ -170,8 +177,26 @@ public sealed class DoctorCommand : ChatCommandBase {
         null => "未设置（按 Git 默认）",
     };
 
+    /// <summary>结论块 — 只列需要用户动手的项；没问题时明说，免得用户在一百多行里找「到底有没有事」。</summary>
+    /// <param name="issues">各节登记的待处理项。</param>
+    /// <returns>置于面板顶部的文本（含末尾空行）。</returns>
+    private static string BuildConclusion(IReadOnlyList<string> issues) {
+        var sb = new StringBuilder();
+        if (issues.Count == 0) {
+            sb.AppendLine("[结论] 未发现需要处理的问题（下面为环境明细）");
+            return sb.AppendLine().ToString();
+        }
+
+        sb.AppendLine($"[结论] {issues.Count} 项需要处理");
+        foreach (var issue in issues)
+            sb.AppendLine($"  - {issue}");
+        // 明细里同一件事还会再出现一次：说明上方是摘要，不是错误列表
+        sb.AppendLine("  （下列各节为对应明细）");
+        return sb.AppendLine().ToString();
+    }
+
     /// <summary>执行工具治理现状 — ADR 0213：按防护归属分组，默认只给摘要。</summary>
-    private static void AppendExecutionToolStatus(StringBuilder sb) {
+    private static void AppendExecutionToolStatus(StringBuilder sb, List<string> issues) {
         sb.AppendLine("\n[执行工具]");
         var registry = ExecutionToolRegistry.Default;
         var deletionTools = registry.Tools.Values
@@ -179,6 +204,8 @@ public sealed class DoctorCommand : ChatCommandBase {
             .OrderBy(static tool => tool.Id, StringComparer.Ordinal)
             .ToList();
         sb.AppendLine($"  已登记 {registry.Tools.Count} 个工具，其中 {deletionTools.Count} 个具备删除能力");
+        if (registry.Tools.Count == 0)
+            issues.Add("执行工具未登记：检查 resources/tools/execution_tools.yaml 是否随包分发");
 
         // 19 个工具逐个列「- id: guard」只有内部人看得懂：按防护归属分组，一行一类，先说这条路靠什么防
         foreach (var group in deletionTools
@@ -215,7 +242,7 @@ public sealed class DoctorCommand : ChatCommandBase {
         string.Equals(Environment.GetEnvironmentVariable("JCC_DOCTOR_VERBOSE"), "1", StringComparison.Ordinal);
 
     /// <summary>安全开关与阈值现状 — ADR 0213：默认值来自 feature_flags.yaml。</summary>
-    private static void AppendSafetyFlagStatus(StringBuilder sb) {
+    private static void AppendSafetyFlagStatus(StringBuilder sb, List<string> issues) {
         // 开关与阈值分开：布尔混在「1024/1000/7」里，用户既看不出单位，也分不清哪些是能关掉的开关
         sb.AppendLine("\n[安全开关]");
         foreach (var flag in FeatureFlagCatalog.Default.Flags.Values
@@ -225,6 +252,10 @@ public sealed class DoctorCommand : ChatCommandBase {
             var env = IsDoctorVerbose() ? $"  [{flag.Key} → {flag.Env}]" : $"  [{flag.Env}]";
             sb.AppendLine($"  {flag.Description}: {state}{env}");
         }
+
+        // 防护被关掉是「静默变弱」，必须进结论；其余关掉的开关属于用户偏好，不打扰。
+        if (!FeatureFlagCatalog.GetBool("DeletionConfirm"))
+            issues.Add("删除二阶段确认已关闭（DeletionConfirm=false）：把它设回 true 恢复删除前确认");
 
         sb.AppendLine("\n[删除阈值]");
         foreach (var threshold in FeatureFlagCatalog.Default.Thresholds.Values
@@ -237,7 +268,7 @@ public sealed class DoctorCommand : ChatCommandBase {
 
         // ADR 0213 扩展：可调参数目录。254 项一次全列会把诊断面板淹掉，默认只给首页 + 域统计，
         // 续页与按域明细走 /doctor params [域] [页码]。
-        AppendParameterCatalog(sb, group: null, page: 1);
+        AppendParameterCatalog(sb, group: null, page: 1, mentionSiblings: true);
     }
 
     /// <summary>
@@ -283,24 +314,40 @@ public sealed class DoctorCommand : ChatCommandBase {
             } else if (group is null) {
                 group = part;
             } else {
-                return (false, null, 1, $"无法识别的参数: {part}");
+                // 第二个非数字参数只能是页码写错了：直接点出来，别让用户以为是域写错
+                return (false, null, 1, $"页码需为数字（收到: {part}），例如 /doctor params {group} 2");
             }
         }
 
         // 域名校验前置：拼错的域名静默返回 0 项会被误读成「该域没有参数」。
         if (group is not null && !FeatureFlagCatalog.Default.Parameters.Values
                 .Any(parameter => string.Equals(parameter.Group, group, StringComparison.OrdinalIgnoreCase))) {
-            return (false, null, 1, $"未知参数域: {group}");
+            return (false, null, 1, $"未知参数域: {group}。可用域: {DescribeParameterGroups()}");
         }
 
         return (true, group, Math.Max(1, page), null);
     }
 
+    /// <summary>描述尾部标点清理 — 「…（性能保护）。: 100」这种双标点是 YAML 描述自带句号造成的。</summary>
+    /// <param name="description">YAML 里的 description。</param>
+    /// <returns>去掉尾部句号/分号/破折号后的描述。</returns>
+    private static string TrimDescriptionTail(string description) =>
+        description.TrimEnd(' ', '。', '.', '；', ';', '—', '-', '：', ':');
+
+    /// <summary>域清单 — 拼错域名时报错要能直接抄一个合法域名。</summary>
+    /// <returns>形如 <c>abstractions / apps / …</c> 的域名串。</returns>
+    private static string DescribeParameterGroups() =>
+        string.Join(" / ", FeatureFlagCatalog.Default.Parameters.Values
+            .Select(static parameter => parameter.Group)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(static group => group, StringComparer.Ordinal));
+
     /// <summary>按页输出参数目录（按域 → 键排序），越界页码钳到末页并提示，不静默返回空。</summary>
     /// <param name="sb">输出缓冲。</param>
     /// <param name="group">域过滤；null 表示全部域。</param>
     /// <param name="page">页码（1 起）。</param>
-    private static void AppendParameterCatalog(StringBuilder sb, string? group, int page) {
+    /// <param name="mentionSiblings">是否提示「另有开关/阈值」——只有长面板里才有那两节，参数视图里提就是空指。</param>
+    private static void AppendParameterCatalog(StringBuilder sb, string? group, int page, bool mentionSiblings = false) {
         var all = FeatureFlagCatalog.Default.Parameters.Values;
         var scope = group is null
             ? all.ToList()
@@ -318,6 +365,11 @@ public sealed class DoctorCommand : ChatCommandBase {
         var currentPage = Math.Clamp(page, 1, pageCount);
         var scopeText = group is null ? "全部域" : group;
         sb.AppendLine($"\n[可调参数] {scopeText} {ordered.Count} 项 — 第 {currentPage}/{pageCount} 页（每页 {ParameterPageSize} 项，默认值/覆盖来自 feature_flags.yaml）");
+        // 表头只说「来自 YAML」用户改不动：给出两条真实可执行的覆盖入口，env 名在 verbose 下逐项露出。
+        sb.AppendLine("  改法: 编辑 resources/config/feature_flags.yaml，或设对应环境变量（JCC_DOCTOR_VERBOSE=1 可看每项的 JCC_PARAM_* 名）");
+        // 同一份 YAML 里还有开关与阈值，只报参数条数会让人以为漏了
+        if (mentionSiblings)
+            sb.AppendLine($"  另有 {FeatureFlagCatalog.Default.Flags.Count} 个安全开关、{FeatureFlagCatalog.Default.Thresholds.Count} 项删除阈值（见上方两节）");
 
         string? lastGroup = null;
         foreach (var parameter in ordered.Skip((currentPage - 1) * ParameterPageSize).Take(ParameterPageSize)) {
@@ -328,7 +380,7 @@ public sealed class DoctorCommand : ChatCommandBase {
             }
             // 与 [安全开关]/[删除阈值] 同一口径：用户看描述和带单位的量，内部 key 只在 verbose 下露出。
             var env = IsDoctorVerbose() ? $"  [{parameter.Key} → {parameter.Env}]" : string.Empty;
-            sb.AppendLine($"    {parameter.Description}: {FormatParameterValue(parameter)}{env}");
+            sb.AppendLine($"    {TrimDescriptionTail(parameter.Description)}: {FormatParameterValue(parameter)}{env}");
         }
 
         var groupScope = group is null ? string.Empty : $" {group}";
@@ -472,10 +524,11 @@ public sealed class DoctorCommand : ChatCommandBase {
         || name.Contains("LightWeight Filter", StringComparison.OrdinalIgnoreCase)
         || name.Contains("QoS", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task AppendApiConnectionAsync(StringBuilder sb, ChatCommandContext context) {
+    private static async Task AppendApiConnectionAsync(StringBuilder sb, ChatCommandContext context, List<string> issues) {
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
         if (configService is null) {
             sb.AppendLine("  配置服务不可用");
+            issues.Add("配置服务不可用：无法读取供应商与凭据，/login 与 /status 也会失效");
             return;
         }
 
@@ -497,6 +550,7 @@ public sealed class DoctorCommand : ChatCommandBase {
             var hubIssue = await HubCredentialProbe.TryGetIssueAsync(context.CancellationToken).ConfigureAwait(false);
             if (hubIssue is not null) {
                 sb.AppendLine($"  {TerminalColors.Warning}供应商: {provider} — {hubIssue}{AnsiStyleEnumConstants.Reset}");
+                issues.Add(hubIssue);
                 return;
             }
 
@@ -510,6 +564,7 @@ public sealed class DoctorCommand : ChatCommandBase {
         if (credential.Source == CredentialSource.Missing) {
             sb.AppendLine($"  {TerminalColors.Warning}供应商: {provider} — API 密钥未设置{AnsiStyleEnumConstants.Reset}");
             sb.AppendLine($"  {TerminalColors.Muted}提示: 运行 /login {provider} 配置凭据，或设置对应的供应商环境变量{AnsiStyleEnumConstants.Reset}");
+            issues.Add($"API 密钥未设置（供应商 {provider}）：运行 /login {provider}");
             return;
         }
 
@@ -536,7 +591,7 @@ public sealed class DoctorCommand : ChatCommandBase {
         sb.AppendLine($"  API 密钥: {TerminalColors.Success}已设置{AnsiStyleEnumConstants.Reset}");
     }
 
-    private static void AppendPermissionConfig(StringBuilder sb, ChatCommandContext context) {
+    private static void AppendPermissionConfig(StringBuilder sb, ChatCommandContext context, List<string> issues) {
         var trustManager = ChatCommandBase.GetService<ITrustFolderManager>(context, typeof(ITrustFolderManager));
         if (trustManager is null) {
             sb.AppendLine("  信任管理器不可用");
@@ -549,6 +604,7 @@ public sealed class DoctorCommand : ChatCommandBase {
         } else {
             sb.AppendLine($"  工作目录: {TerminalColors.Warning}未信任 ({cwd}){AnsiStyleEnumConstants.Reset}");
             sb.AppendLine("    使用 /trust add 添加信任");
+            issues.Add($"工作目录未信任：/trust add 添加后重试（否则每次写入都要确认）");
         }
 
         var workspaceService = context.GetCommandServices().WorkspaceService;
@@ -561,6 +617,10 @@ public sealed class DoctorCommand : ChatCommandBase {
                     var status = trusted ? $"{TerminalColors.Success}已信任{AnsiStyleEnumConstants.Reset}" : $"{TerminalColors.Warning}未信任{AnsiStyleEnumConstants.Reset}";
                     sb.AppendLine($"    {dir} — {status}");
                 }
+                // 结论登记放在循环外：逐项追加里再套一层 if 会撞嵌套深度门禁
+                issues.AddRange(dirs
+                    .Where(dir => !trustManager.IsTrusted(dir))
+                    .Select(dir => $"额外工作目录未信任: {dir}（/trust add 添加）"));
             } else {
                 sb.AppendLine("  额外工作目录: 无");
             }

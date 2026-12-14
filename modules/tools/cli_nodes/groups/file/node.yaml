@@ -7,11 +7,13 @@ summary: "Delete the specified file; Edit file contents by search-and-replace; E
 category: file
 exe: jcc-tool-file.exe
 tags: [apply, directory, edit, file, read, send, write]
-tool_count: 13
-local_tool_count: 13
+tool_count: 14
+local_tool_count: 14
 parameters: []
 tools:
   - id: file_delete
+    mode: local
+  - id: delete_path
     mode: local
   - id: edit
     mode: local

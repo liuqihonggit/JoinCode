@@ -1,0 +1,376 @@
+namespace Tools.Handlers;
+
+/// <summary>
+/// 结构化删除工具（delete_path）— ADR 0213。
+/// <para>
+/// AI 只提交结构化删除意图（路径/是否递归/原因/干跑），由本工具完成：
+/// 路径规范化 → 沙箱解析 → 逐层枚举（跳过并统计 ReparsePoint）→ 计量 → 硬闸 →
+/// 逐项删除（不经 PowerShell/Remove-Item）→ 执行后校验 → 审计。
+/// 目录删除不再依赖 <c>Remove-Item -Recurse</c>，从根上避开 PowerShell 5.1/7.x 的
+/// junction 跟随与 -Include/-Filter 误删问题（PowerShell #26913 / #16153 / #8211）。
+/// </para>
+/// </summary>
+public partial class FileToolHandlers {
+    /// <summary>结构化删除：删除文件或目录，执行前枚举固化对象列表。</summary>
+    /// <param name="path">文件或目录路径（相对或绝对）。</param>
+    /// <param name="recursive">目录是否递归删除；false 时只允许空目录。</param>
+    /// <param name="reason">删除原因（写入审计）。</param>
+    /// <param name="dry_run">只预览事实，不执行删除。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>删除结果或预览事实。</returns>
+    [McpTool(FileToolNameEnumConstants.DeletePath, "Delete a file or directory using structured deletion intent (enumerates first, no shell recursion)", "file")]
+    public async Task<ToolResult> DeletePathAsync(
+        [McpToolParameter("File or directory path, relative or absolute")] string path,
+        [McpToolParameter("Allow recursive directory deletion (default: false)", Required = false, DefaultValue = "false")] bool recursive = false,
+        [McpToolParameter("Human-readable reason for the deletion (written to audit log)", Required = false)] string? reason = null,
+        [McpToolParameter("Preview deletion facts without deleting (default: false)", Required = false, DefaultValue = "false")] bool dry_run = false,
+        CancellationToken cancellationToken = default) {
+        var validationError = ValidationHelper.CombineErrors(
+            ValidationHelper.ValidateRequired(path, "path"),
+            ValidationHelper.ValidateStringLength(path, 4096, "path"));
+        if (validationError != null) {
+            var validationDiag = BuildValidationErrorDiagnostic(validationError);
+            return ToolResultBuilder.Error().WithText(validationDiag.FormattedMessage).WithDiagnostic(validationDiag).Build();
+        }
+
+        // UNC 拒绝 + 沙箱路径解析（不写备份：目录删除由结构化计划与审计兜底）
+        var safety = await _writeDefense
+            .Begin(path, null, FileOperationType.Delete, "deleting")
+            .Then(_writeDefense.RejectUncPath)
+            .Then(_writeDefense.ResolveSandboxAsync)
+            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        if (safety.Rejection is not null) return safety.Rejection;
+
+        var target = safety.Context.ResolvedPath;
+        var policyRejection = DeletionPathPolicy.Evaluate(target);
+        if (policyRejection is not null) return BuildDeletePathError(target, policyRejection);
+
+        DeletionPlan plan;
+        try {
+            plan = BuildDeletionPlan(_fs, target, recursive);
+        } catch (UnauthorizedAccessException) {
+            return BuildDeletePathError(target, "枚举不完整：访问被拒绝（权限不足），已阻断删除。");
+        } catch (IOException ex) {
+            return BuildDeletePathError(target, $"枚举不完整：{ex.Message}，已阻断删除。");
+        }
+
+        if (plan.Error is not null) return BuildDeletePathError(target, plan.Error);
+
+        var gate = EvaluateDeletionPlan(plan);
+        if (gate is not null) {
+            await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:" + gate, cancellationToken)
+                .ConfigureAwait(false);
+            return BuildDeletePathError(target, gate);
+        }
+
+        if (dry_run) {
+            return ToolResultBuilder.Success()
+                .WithText($"删除预览（未执行）：{BuildPlanSummary(plan)}")
+                .Build();
+        }
+
+        var deletedFiles = 0;
+        var deletedDirectories = 0;
+        var failures = new List<string>();
+        foreach (var file in plan.Files) {
+            try {
+                _fs.DeleteFile(file.Path);
+                deletedFiles++;
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                failures.Add($"{file.Path}: {ex.Message}");
+            }
+        }
+
+        // 目录按深度降序删除（先删最深层，最后删目标根）
+        var directories = plan.Directories.OrderByDescending(static dir => dir.Length).ToList();
+        foreach (var directory in directories) {
+            try {
+                _fs.DeleteDirectory(directory, recursive: false);
+                deletedDirectories++;
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                failures.Add($"{directory}: {ex.Message}");
+            }
+        }
+
+        var remaining = CountRemaining(_fs, target, plan.IsDirectory);
+        var result = failures.Count == 0 && remaining == 0 ? "Success" : "Partial";
+        await WriteDeletionAuditAsync(target, recursive, reason, plan,
+            deletedFiles, deletedDirectories, failures.Count, remaining, result, cancellationToken).ConfigureAwait(false);
+
+        var summary = BuildPlanSummary(plan);
+        if (failures.Count == 0 && remaining == 0) {
+            return ToolResultBuilder.Success()
+                .WithText($"删除完成：{summary}\n- 已删除文件：{deletedFiles}\n- 已删除目录：{deletedDirectories}\n- 残留：0")
+                .Build();
+        }
+
+        var failureText = failures.Count == 0 ? "(无)" : string.Join("\n", failures.Select(static item => "  - " + item));
+        var message = $"删除未完全成功：{summary}\n- 已删除文件：{deletedFiles}\n- 已删除目录：{deletedDirectories}"
+            + $"\n- 失败：{failures.Count}\n{failureText}\n- 残留对象：{remaining}";
+        return ToolResultBuilder.Error()
+            .WithText(message)
+            .WithDiagnostic(ToolDiagnostic.Create("DeletePathPartial", message,
+                [new DiagnosticDetail("target", target), new DiagnosticDetail("remaining", remaining.ToString(CultureInfo.InvariantCulture))],
+                ["检查失败清单中的锁定/权限问题；残留对象需人工复核后再删除。"]))
+            .Build();
+    }
+
+    /// <summary>删除计划 — 枚举阶段固化的对象列表（执行阶段不再重新解析路径）。</summary>
+    private sealed record DeletionPlan {
+        /// <summary>目标路径。</summary>
+        public required string Target { get; init; }
+
+        /// <summary>目标是否目录。</summary>
+        public required bool IsDirectory { get; init; }
+
+        /// <summary>待删文件（路径 + 大小）。</summary>
+        public required IReadOnlyList<PlannedFile> Files { get; init; }
+
+        /// <summary>待删目录（从深到浅执行）。</summary>
+        public required IReadOnlyList<string> Directories { get; init; }
+
+        /// <summary>总字节。</summary>
+        public required long TotalBytes { get; init; }
+
+        /// <summary>最大单文件字节。</summary>
+        public required long MaxFileBytes { get; init; }
+
+        /// <summary>ReparsePoint 命中数。</summary>
+        public required int ReparsePointCount { get; init; }
+
+        /// <summary>枚举是否不完整。</summary>
+        public required bool IsIncomplete { get; init; }
+
+        /// <summary>排序路径列表的 SHA256 指纹。</summary>
+        public required string Fingerprint { get; init; }
+
+        /// <summary>计划错误（非空表示不能删除）。</summary>
+        public string? Error { get; init; }
+    }
+
+    /// <summary>待删文件条目。</summary>
+    private sealed record PlannedFile(string Path, long Length);
+
+    /// <summary>构建删除计划 — 逐层枚举，显式跳过 ReparsePoint，禁止 recursive=false 删非空目录。</summary>
+    private static DeletionPlan BuildDeletionPlan(IFileSystem fs, string target, bool recursive) {
+        var attributes = fs.GetFileAttributes(target);
+        var isDirectory = fs.DirectoryExists(target);
+        if (!isDirectory && !fs.FileExists(target)) {
+            return EmptyPlan(target, isDirectory, "目标不存在（无可删之物）。");
+        }
+        if (attributes.HasFlag(FileAttributes.ReparsePoint)) {
+            return EmptyPlan(target, isDirectory, "删除目标本身是符号链接/junction（ReparsePoint），拒绝删除。");
+        }
+
+        if (!isDirectory) {
+            var length = fs.GetFileLength(target);
+            return new DeletionPlan {
+                Target = target,
+                IsDirectory = false,
+                Files = [new PlannedFile(target, length)],
+                Directories = [],
+                TotalBytes = length,
+                MaxFileBytes = length,
+                ReparsePointCount = 0,
+                IsIncomplete = false,
+                Fingerprint = ComputePathFingerprint([target]),
+            };
+        }
+
+        if (!recursive) {
+            var hasEntries = fs.EnumerateFiles(target, "*", SearchOption.TopDirectoryOnly).Any()
+                || fs.EnumerateDirectories(target, "*", SearchOption.TopDirectoryOnly).Any();
+            if (hasEntries) {
+                return EmptyPlan(target, true, "目录非空；recursive=false 只允许删除空目录。请开启 recursive 或先人工确认内容。");
+            }
+            return new DeletionPlan {
+                Target = target,
+                IsDirectory = true,
+                Files = [],
+                Directories = [target],
+                TotalBytes = 0,
+                MaxFileBytes = 0,
+                ReparsePointCount = 0,
+                IsIncomplete = false,
+                Fingerprint = ComputePathFingerprint([target]),
+            };
+        }
+
+        var files = new List<PlannedFile>();
+        var directories = new List<string>();
+        var reparsePointCount = 0;
+        var incomplete = false;
+        var allPaths = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(target);
+
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            directories.Add(current);
+            allPaths.Add(current);
+            foreach (var subDirectory in fs.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly)) {
+                allPaths.Add(subDirectory);
+                if (HasReparsePoint(fs, subDirectory)) {
+                    reparsePointCount++;
+                    continue;
+                }
+                pending.Push(subDirectory);
+            }
+            foreach (var file in fs.EnumerateFiles(current, "*", SearchOption.TopDirectoryOnly)) {
+                allPaths.Add(file);
+                if (HasReparsePoint(fs, file)) {
+                    reparsePointCount++;
+                    continue;
+                }
+                try {
+                    files.Add(new PlannedFile(file, fs.GetFileLength(file)));
+                } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                    incomplete = true;
+                }
+            }
+        }
+
+        return new DeletionPlan {
+            Target = target,
+            IsDirectory = true,
+            Files = files,
+            Directories = directories,
+            TotalBytes = files.Sum(static file => file.Length),
+            MaxFileBytes = files.Count == 0 ? 0 : files.Max(static file => file.Length),
+            ReparsePointCount = reparsePointCount,
+            IsIncomplete = incomplete,
+            Fingerprint = ComputePathFingerprint(allPaths),
+        };
+    }
+
+    private static DeletionPlan EmptyPlan(string target, bool isDirectory, string error) => new() {
+        Target = target,
+        IsDirectory = isDirectory,
+        Files = [],
+        Directories = [],
+        TotalBytes = 0,
+        MaxFileBytes = 0,
+        ReparsePointCount = 0,
+        IsIncomplete = false,
+        Fingerprint = ComputePathFingerprint([]),
+        Error = error,
+    };
+
+    /// <summary>硬闸 — 与 shell 侧 DeletionHardGate 同规则（0.5GB / 1000 文件 / ReparsePoint / 不完整）。</summary>
+    private static string? EvaluateDeletionPlan(DeletionPlan plan) {
+        var warnBytes = FeatureFlagCatalog.GetLong("DeletionWarnBytes");
+        var maxFiles = FeatureFlagCatalog.GetInt("DeletionMaxFiles");
+        if (plan.ReparsePointCount > 0) {
+            return $"目标子树命中 {plan.ReparsePointCount} 个符号链接/junction，递归删除可能越过目标目录，已阻断。";
+        }
+        if (plan.IsIncomplete) {
+            return "枚举不完整（权限/IO 异常），无法确认实际删除范围，已阻断。";
+        }
+        if (plan.TotalBytes >= warnBytes) {
+            return $"删除容量 {DeletionFacts.FormatBytes(plan.TotalBytes)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行。";
+        }
+        if (plan.Files.Count > maxFiles) {
+            return $"删除文件数 {plan.Files.Count} > 硬阈 {maxFiles}，必须由用户手动执行或分拆明确的小范围操作。";
+        }
+        return null;
+    }
+
+    /// <summary>执行后校验 — 重新枚举目标根，统计残留对象数。</summary>
+    private static int CountRemaining(IFileSystem fs, string target, bool isDirectory) {
+        try {
+            if (!isDirectory) return fs.FileExists(target) ? 1 : 0;
+            if (!fs.DirectoryExists(target)) return 0;
+            return fs.GetFiles(target, "*", SearchOption.AllDirectories).Length
+                + fs.EnumerateDirectories(target, "*", SearchOption.AllDirectories).Count();
+        } catch {
+            return -1; // 无法核验：按残留未知处理，消息里显示 -1
+        }
+    }
+
+    private static string BuildPlanSummary(DeletionPlan plan) =>
+        $"{plan.Target}（{(plan.IsDirectory ? "目录" : "文件")}；{plan.Files.Count} 文件 / {plan.Directories.Count} 目录 / "
+        + $"{DeletionFacts.FormatBytes(plan.TotalBytes)}；指纹 {plan.Fingerprint}）";
+
+    private static ToolResult BuildDeletePathError(string target, string message) {
+        var fullMessage = $"{message}\n目标：{target}";
+        return ToolResultBuilder.Error()
+            .WithText(fullMessage)
+            .WithDiagnostic(ToolDiagnostic.Create("DeletePathRejected", fullMessage,
+                [new DiagnosticDetail("target", target)],
+                ["请用户手动确认后执行；不得改用 shell 删除、别名或脚本绕过。"]))
+            .Build();
+    }
+
+    private static bool HasReparsePoint(IFileSystem fs, string path) {
+        try { return fs.GetFileAttributes(path).HasFlag(FileAttributes.ReparsePoint); }
+        catch { return true; } // 无法判定按命中处理（fail-closed）
+    }
+
+    private static string ComputePathFingerprint(IReadOnlyList<string> paths) {
+        if (paths.Count == 0) {
+            return "sha256:" + Convert.ToHexString(SHA256.HashData([])).ToLowerInvariant();
+        }
+        var sorted = paths.OrderBy(static path => path, StringComparer.OrdinalIgnoreCase);
+        var payload = Encoding.UTF8.GetBytes(string.Join('\n', sorted));
+        return "sha256:" + Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
+    }
+
+    private async Task WriteDeletionAuditAsync(
+        string target, bool recursive, string? reason, DeletionPlan plan,
+        int deletedFiles, int deletedDirectories, int failed, int remaining, string result,
+        CancellationToken cancellationToken) {
+        try {
+            var auditDirectory = Path.Combine(_fs.GetCurrentDirectory(), ".jcc", "audit");
+            _fs.CreateDirectory(auditDirectory);
+            var auditPath = Path.Combine(auditDirectory, $"deletion-{DateTimeOffset.UtcNow:yyyy-MM-dd}.jsonl");
+            var entry = new DeletionAuditEntry(
+                DateTimeOffset.UtcNow, "delete_path", target, recursive, reason,
+                plan.TotalBytes, plan.Files.Count, plan.Directories.Count, plan.ReparsePointCount,
+                plan.IsIncomplete, plan.Fingerprint, deletedFiles, deletedDirectories, failed, remaining, result);
+            var line = RelaxedJsonSerializer.Serialize(entry, DeletionAuditJsonContext.Default);
+            await _fs.AppendAllText(auditPath, line + Environment.NewLine).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            _logger?.LogWarning(ex, "删除审计写入失败: {Target}", target);
+        }
+        _ = cancellationToken;
+    }
+}
+
+/// <summary>删除审计条目 — 记录意图、事实、指纹与执行结果（ADR 0213）。</summary>
+/// <param name="Timestamp">时间。</param>
+/// <param name="Tool">工具名。</param>
+/// <param name="Target">目标路径。</param>
+/// <param name="Recursive">是否递归。</param>
+/// <param name="Reason">删除原因。</param>
+/// <param name="TotalBytes">总字节。</param>
+/// <param name="FileCount">文件数。</param>
+/// <param name="DirectoryCount">目录数。</param>
+/// <param name="ReparsePointCount">ReparsePoint 命中数。</param>
+/// <param name="IsIncomplete">枚举是否不完整。</param>
+/// <param name="Fingerprint">清单指纹。</param>
+/// <param name="DeletedFiles">成功删除文件数。</param>
+/// <param name="DeletedDirectories">成功删除目录数。</param>
+/// <param name="Failed">失败数。</param>
+/// <param name="Remaining">残留对象数。</param>
+/// <param name="Result">结果（Success/Partial/Blocked）。</param>
+internal sealed record DeletionAuditEntry(
+    DateTimeOffset Timestamp,
+    string Tool,
+    string Target,
+    bool Recursive,
+    string? Reason,
+    long TotalBytes,
+    int FileCount,
+    int DirectoryCount,
+    int ReparsePointCount,
+    bool IsIncomplete,
+    string Fingerprint,
+    int DeletedFiles,
+    int DeletedDirectories,
+    int Failed,
+    int Remaining,
+    string Result);
+
+/// <summary>删除审计 JSON 序列化上下文（AOT）。</summary>
+[JsonSerializable(typeof(DeletionAuditEntry))]
+internal sealed partial class DeletionAuditJsonContext : JsonSerializerContext;

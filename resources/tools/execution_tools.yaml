@@ -1,0 +1,272 @@
+# 执行工具治理注册表 — ADR 0213
+#
+# 这是「哪些工具会执行命令/代码/删除/桌面操作」的唯一清单。
+# 与以下三张表正交：
+#   base.yaml            首轮 tools 字段（协议暴露）
+#   tool_execution.yaml  前台/后台执行语义（等多久）
+#   policies/*.yaml      参数级权限（能做什么）
+#
+# 本表回答：这条执行通道有没有删除能力、由哪层防护兜底、是否绕过 shell 管道。
+# 规则（Verify-ExecutionToolRegistry.py 强制）：
+#   1. 新增执行类工具必须在此登记，否则门禁失败
+#   2. deletion_capable: true 时 deletion_guard 不允许为 none
+#   3. bypass_shell_pipeline: true 必须在 description 中写明补偿措施
+#
+schema_version: 1
+
+tools:
+  # ── Shell 通道 ────────────────────────────────────────────────────────
+  - id: bash
+    category: shell
+    channel: process
+    deletion_capable: true
+    deletion_guard: shell-pipeline
+    default_permission: ask
+    bypass_shell_pipeline: false
+    requires_pwsh7_for_deletion: false
+    description: 执行 Bash/CMD 命令；删除命令由 DeletionConfirmNode 两阶段确认 + 容量硬闸兜底
+
+  - id: powershell
+    category: powershell
+    channel: process
+    deletion_capable: true
+    deletion_guard: shell-pipeline
+    default_permission: ask
+    bypass_shell_pipeline: false
+    requires_pwsh7_for_deletion: true
+    description: 执行 PowerShell 命令；删除命令要求 pwsh 7.4+，5.1 环境拒绝
+
+  - id: powershell_script
+    category: powershell
+    channel: process
+    deletion_capable: true
+    deletion_guard: static-scan
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: true
+    description: 执行 .ps1 脚本文件；不经过 shell 管道，补偿措施为脚本内容静态扫描删除 cmdlet，命中即拒绝
+
+  - id: powershell_set_execution_policy
+    category: powershell
+    channel: process
+    deletion_capable: false
+    deletion_guard: none
+    default_permission: ask
+    bypass_shell_pipeline: false
+    requires_pwsh7_for_deletion: false
+    description: 修改 PowerShell 执行策略；不直接删除文件，但属于高权限通道
+
+  # ── 代码执行通道 ──────────────────────────────────────────────────────
+  - id: execute_csharp_code
+    category: code_execution
+    channel: process
+    deletion_capable: true
+    deletion_guard: code-scan
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 在临时目录编译执行 C# 代码；可调用 File.Delete/Directory.Delete，由 CodeSecurityValidator 黑名单兜底
+
+  - id: evaluate_expression
+    category: code_execution
+    channel: process
+    deletion_capable: true
+    deletion_guard: code-scan
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 计算 C# 表达式；表达式可触发副作用，由 CodeSecurityValidator 兜底
+
+  - id: test_code_snippet
+    category: code_execution
+    channel: process
+    deletion_capable: true
+    deletion_guard: code-scan
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 执行 C# 代码片段；由 CodeSecurityValidator 兜底
+
+  - id: repl
+    category: terminal
+    channel: process
+    deletion_capable: true
+    deletion_guard: static-scan
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: true
+    description: 交互式 REPL（C#/PowerShell/Python）；脚本内容静态扫描删除 cmdlet
+
+  # ── 文件删除通道 ──────────────────────────────────────────────────────
+  - id: file_delete
+    category: file
+    channel: in-process
+    deletion_capable: true
+    deletion_guard: dedicated-tool
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 单文件删除；写防御链备份 + DeletionFacts 容量硬闸 + 执行后存在性校验
+
+  - id: delete_path
+    category: file
+    channel: in-process
+    deletion_capable: true
+    deletion_guard: dedicated-tool
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 结构化删除意图工具（ADR 0213）；枚举固化 + 计量 + 分级 + 逐项删除 + 执行后校验 + 审计
+
+  # ── 沙箱 / 远程 / 计划执行 ─────────────────────────────────────────────
+  - id: sandbox_exec
+    category: sandbox
+    channel: process
+    deletion_capable: true
+    deletion_guard: sandbox
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 在沙箱内执行命令；删除影响限制在沙箱边界内
+
+  - id: sandbox_exec_continue
+    category: sandbox
+    channel: process
+    deletion_capable: true
+    deletion_guard: sandbox
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 继续沙箱内执行；删除影响限制在沙箱边界内
+
+  - id: mcp_call_tool
+    category: mcp_client
+    channel: remote
+    deletion_capable: true
+    deletion_guard: remote-policy
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 调用外部 MCP 工具；远端是否删除不可控，由远端策略与授权令牌约束
+
+  - id: execute_plan_steps
+    category: agent
+    channel: process
+    deletion_capable: true
+    deletion_guard: plan-policy
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 执行已批准的计划步骤；删除行为仍由各步骤所用工具自身防护
+
+  # ── 进程 / 桌面通道（间接删除能力）──────────────────────────────────────
+  - id: start_process
+    category: desktop_control
+    channel: process
+    deletion_capable: true
+    deletion_guard: process-policy
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 启动任意进程；可间接执行删除，由进程启动策略约束
+
+  - id: kill_process
+    category: desktop_control
+    channel: process
+    deletion_capable: false
+    deletion_guard: none
+    default_permission: ask
+    bypass_shell_pipeline: false
+    requires_pwsh7_for_deletion: false
+    description: 终止进程；不直接删除文件
+
+  - id: desktop_click
+    category: desktop_control
+    channel: gui
+    deletion_capable: true
+    deletion_guard: desktop-policy
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 桌面点击；可操作删除 UI，由桌面自动化策略约束
+
+  - id: mouse_click
+    category: desktop_control
+    channel: gui
+    deletion_capable: true
+    deletion_guard: desktop-policy
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 鼠标点击；可操作删除 UI，由桌面自动化策略约束
+
+  - id: mouse_move
+    category: desktop_control
+    channel: gui
+    deletion_capable: false
+    deletion_guard: none
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 鼠标移动；不直接删除
+
+  - id: mouse_drag
+    category: desktop_control
+    channel: gui
+    deletion_capable: true
+    deletion_guard: desktop-policy
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 鼠标拖拽；可操作删除 UI（拖入回收站），由桌面自动化策略约束
+
+  - id: key_press
+    category: desktop_control
+    channel: gui
+    deletion_capable: true
+    deletion_guard: desktop-policy
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 键盘按键；可触发删除快捷键，由桌面自动化策略约束
+
+  - id: type_text
+    category: desktop_control
+    channel: gui
+    deletion_capable: true
+    deletion_guard: desktop-policy
+    default_permission: ask
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 输入文本；可输入删除命令，由桌面自动化策略约束
+
+  # ── 非删除执行通道（登记 + 明确声明无删除能力）──────────────────────────
+  - id: download_file
+    category: file
+    channel: process
+    deletion_capable: false
+    deletion_guard: none
+    default_permission: allow
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 下载文件到本地；只写不删
+
+  - id: web_browser
+    category: browser
+    channel: browser
+    deletion_capable: false
+    deletion_guard: none
+    default_permission: allow
+    bypass_shell_pipeline: true
+    requires_pwsh7_for_deletion: false
+    description: 浏览器自动化；不直接操作本地文件系统
+
+  - id: build_cancel
+    category: build
+    channel: process
+    deletion_capable: false
+    deletion_guard: none
+    default_permission: allow
+    bypass_shell_pipeline: false
+    requires_pwsh7_for_deletion: false
+    description: 取消构建进程；不删除文件

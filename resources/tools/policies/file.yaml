@@ -41,6 +41,19 @@ tools:
         effect: allow
         capabilities: [filesystem_delete]
 
+  delete_path:
+    effect: allow
+    parameters:
+      path:
+        effect: allow
+        capabilities: [filesystem_delete]
+      recursive:
+        effect: allow
+      reason:
+        effect: allow
+      dry_run:
+        effect: allow
+
   edit:
     effect: allow
     parameters:

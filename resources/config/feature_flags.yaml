@@ -1,0 +1,109 @@
+# 安全开关与阈值统一注册表 — ADR 0213
+#
+# 这是「用户可统一查看/调整的开关与阈值」的唯一默认值来源。
+# 环境变量仍然可用（部署覆盖），但默认值、分组、说明只在这里维护。
+# JccFeatureFlags 从此表读取布尔开关；DeletionConfirmNode 从此表读取删除阈值。
+# 门禁：Verify-FeatureFlagCatalog.py 对账 YAML ↔ JccFeatureFlag 枚举 ↔ 源码实读。
+schema_version: 1
+
+flags:
+  - key: DToT
+    env: JCC_DTOT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: D-ToT 确定性前置检查
+  - key: DebugLog
+    env: JCC_DEBUGLOG
+    type: bool
+    default: false
+    fail_safe: false
+    group: debug
+    description: 调试日志
+  - key: BackgroundWaitTarget
+    env: JCC_BG_WAIT_TARGET
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 后台等待目标身份与摘要分组
+  - key: NotifyCompaction
+    env: JCC_NOTIFY_COMPACT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 后台通知断言/事实压实
+  - key: BuildSingleEntry
+    env: JCC_BUILD_SINGLE_ENTRY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 编译单一入口
+  - key: TeamRoundRobin
+    env: JCC_TEAM_ROUND_ROBIN
+    type: bool
+    default: false
+    fail_safe: false
+    group: behavior
+    description: 轮盘辩论发言模式
+  - key: RepoCaseAudit
+    env: JCC_REPO_CASE_AUDIT
+    type: bool
+    default: true
+    fail_safe: true
+    group: safety
+    description: 仓库大小写体检
+  - key: DeletionConfirm
+    env: JCC_DELETION_CONFIRM
+    type: bool
+    default: true
+    fail_safe: true
+    group: safety
+    description: 删除二阶段确认
+  - key: DeletionProtectSystemPaths
+    env: JCC_DELETION_PROTECT_SYSTEM_PATHS
+    type: bool
+    default: true
+    fail_safe: true
+    group: safety
+    description: 删除路径黑名单（系统盘/Windows/Program Files/用户敏感目录/.git/数据库文件）
+
+thresholds:
+  - key: DeletionWarnBytes
+    env: JCC_DELETION_WARN_BYTES
+    type: long
+    default: 536870912
+    fail_safe: true
+    group: safety
+    description: 删除容量硬闸（0.5GB，达到即强制人工确认/拒绝）
+  - key: DeletionCautionBytes
+    env: JCC_DELETION_CAUTION_BYTES
+    type: long
+    default: 1048576
+    fail_safe: true
+    group: safety
+    description: 删除容量软阈（超过即触发二阶段确认）
+  - key: DeletionScanMaxFiles
+    env: JCC_DELETION_SCAN_MAX_FILES
+    type: int
+    default: 200000
+    fail_safe: true
+    group: safety
+    description: 删除容量扫描文件数上限
+  - key: DeletionScanBudgetMs
+    env: JCC_DELETION_SCAN_BUDGET_MS
+    type: int
+    default: 1500
+    fail_safe: true
+    group: safety
+    description: 删除容量扫描时限（毫秒）
+  - key: DeletionMaxFiles
+    env: JCC_DELETION_MAX_FILES
+    type: int
+    default: 1000
+    fail_safe: true
+    group: safety
+    description: 删除文件数硬阈（超过即强制人工确认/拒绝）

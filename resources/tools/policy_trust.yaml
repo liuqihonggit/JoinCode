@@ -13,7 +13,7 @@ policies:
     executables:
       - jcc-tool-code.exe
   - id: cli.file
-    hash: ad0a97bea1d8507a21129dbcc875f480c8668eb23039c43c9987f341f349664c
+    hash: eb486a1f667fdce427e9e9824a2c4fe3036c06a5122093d552391d3e337dfaf1
     executables:
       - jcc-tool-file.exe
   - id: cli.git

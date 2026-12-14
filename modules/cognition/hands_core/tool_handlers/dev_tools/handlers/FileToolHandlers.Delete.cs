@@ -27,10 +27,24 @@ public partial class FileToolHandlers {
         if (safety.Rejection is not null) return safety.Rejection;
         file_path = safety.Context.ResolvedPath;
 
+        var policyRejection = DeletionPathPolicy.Evaluate(file_path);
+        if (policyRejection is not null) {
+            return ToolResultBuilder.Error().WithText(policyRejection).Build();
+        }
+
         if (!_fs.FileExists(file_path)) {
             RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
             var diagnostic = FileSuggestionHelper.BuildFileNotFoundDiagnostic(file_path, _fs);
             return ToolResultBuilder.Error().WithText(diagnostic.FormattedMessage).WithDiagnostic(diagnostic).Build();
+        }
+
+        var fileLength = _fs.GetFileLength(file_path);
+        var warnBytes = FeatureFlagCatalog.GetLong("DeletionWarnBytes");
+        if (fileLength >= warnBytes) {
+            var hardGateMessage = $"⛔ 删除被硬闸阻断：文件大小 {DeletionFacts.FormatBytes(fileLength)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行。\n目标：{file_path}";
+            await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", BuildFilePlan(file_path, fileLength),
+                0, 0, 0, 1, "Blocked:size", cancellationToken).ConfigureAwait(false);
+            return ToolResultBuilder.Error().WithText(hardGateMessage).Build();
         }
 
         var success = await _fileOperationService.DeleteFileAsync(
@@ -46,8 +60,34 @@ public partial class FileToolHandlers {
                     ["文件可能被其他进程锁定或无删除权限。"])).Build();
         }
 
+        // ── 执行后校验：文件必须真的不存在（ADR 0213）──
+        if (_fs.FileExists(file_path)) {
+            RecordFileMetrics(FileOperationType.Delete, FileOperationResult.Failed);
+            const string stillExistsMessage = "删除命令返回成功，但文件仍然存在（执行后校验失败）。";
+            return ToolResultBuilder.Error().WithText(stillExistsMessage)
+                .WithDiagnostic(ToolDiagnostic.Create("DeleteVerifyFailed", stillExistsMessage,
+                    [new DiagnosticDetail("filePath", file_path)],
+                    ["检查文件是否被其他进程锁定或路径大小写不一致。"])).Build();
+        }
+
+        await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", BuildFilePlan(file_path, fileLength),
+            1, 0, 0, 0, "Success", cancellationToken).ConfigureAwait(false);
+
         // ── 统一写入后通知 ──
         _writeDefense.NotifyWriteComplete(file_path, null, "delete", FileOperationType.Delete);
         return ToolResultBuilder.Success().WithText($"File deleted: {file_path}").Build();
     }
+
+    /// <summary>构造单文件删除计划（仅供 file_delete 审计复用）。</summary>
+    private static DeletionPlan BuildFilePlan(string filePath, long length) => new() {
+        Target = filePath,
+        IsDirectory = false,
+        Files = [new PlannedFile(filePath, length)],
+        Directories = [],
+        TotalBytes = length,
+        MaxFileBytes = length,
+        ReparsePointCount = 0,
+        IsIncomplete = false,
+        Fingerprint = ComputePathFingerprint([filePath]),
+    };
 }

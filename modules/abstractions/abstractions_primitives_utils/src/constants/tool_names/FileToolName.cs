@@ -36,6 +36,10 @@ public enum FileToolName {
     [SecurityClass("sensitive", AutoAllowed = false, PlanDenied = true, AskAllowed = true, AgentDestructive = true)]
     FileDelete,
 
+    [EnumValue("delete_path")]
+    [SecurityClass("sensitive", AutoAllowed = false, PlanDenied = true, AskAllowed = true, AgentDestructive = true)]
+    DeletePath,
+
     [EnumValue("file_move")]
     [SecurityClass("sensitive", AutoAllowed = false, PlanDenied = true, AskAllowed = true, AgentDestructive = true)]
     FileMove,

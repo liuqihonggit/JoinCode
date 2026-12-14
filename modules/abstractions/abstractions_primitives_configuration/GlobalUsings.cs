@@ -14,5 +14,8 @@ global using System.Collections.Frozen;
 global using System.Collections.Immutable;
 global using System.ComponentModel.DataAnnotations;
 global using System.Diagnostics.CodeAnalysis;
+global using System.Globalization;
 global using System.Text.Json;
 global using System.Text.Json.Serialization;
+global using YamlDotNet.Core;
+global using YamlDotNet.RepresentationModel;

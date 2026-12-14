@@ -75,6 +75,15 @@ public class PowerShellToolHandlers : ShellToolBase {
             var gateResult = CheckGate(SystemActuatorKind.PowerShell);
             if (gateResult is not null) return gateResult;
 
+            var actuator = _registry.Get(SystemActuatorKind.PowerShell);
+            var deletionRejection = PowerShellDeletionGuard.Validate(command, actuator.ShellPath);
+            if (deletionRejection is not null) {
+                var deletionDiag = ToolDiagnostic.Create("PowerShellDeletionBlocked", deletionRejection,
+                    [new DiagnosticDetail("command", command)],
+                    ["改用 delete_path 工具；或安装 pwsh 7.4+ 后重试。"]);
+                return ToolResultBuilder.Error().WithText(deletionRejection).WithDiagnostic(deletionDiag).Build();
+            }
+
             if (string.IsNullOrWhiteSpace(command)) {
                 var diag = BuildCommandEmptyDiagnostic();
                 return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
@@ -110,7 +119,6 @@ public class PowerShellToolHandlers : ShellToolBase {
                 }
             }
 
-            var actuator = _registry.Get(SystemActuatorKind.PowerShell);
 
             var context = new ShellPipelineContext {
                 Command = command,
@@ -189,6 +197,14 @@ public class PowerShellToolHandlers : ShellToolBase {
             if (!fileResult.Success) {
                 var nfDiag = BuildScriptNotFoundDiagnostic(script_path);
                 return ToolResultBuilder.Error().WithText(nfDiag.FormattedMessage).WithDiagnostic(nfDiag).Build();
+            }
+
+            var scriptRejection = PowerShellDeletionGuard.ScanScript(fileResult.Content, script_path);
+            if (scriptRejection is not null) {
+                var scriptDiag = ToolDiagnostic.Create("PowerShellScriptDeletionBlocked", scriptRejection,
+                    [new DiagnosticDetail("scriptPath", script_path)],
+                    ["改用 delete_path 工具；脚本中的删除范围无法静态核验。"]);
+                return ToolResultBuilder.Error().WithText(scriptRejection).WithDiagnostic(scriptDiag).Build();
             }
 
             // 构建PowerShell参数

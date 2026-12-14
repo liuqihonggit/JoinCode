@@ -37,7 +37,7 @@ flowchart TD
 
     POL -->|"黑名单 / ReparsePoint / 枚举不完整 / ≥512MiB / >1000 文件"| NO5["不删：硬闸阻断<br/>AI 无权确认"]
     POL -->|"通过"| FACT["解析后事实回显给模型<br/>绝对路径 / 文件数 / 目录数 / 总字节 / 最大单文件 / ReparsePoint / 完整性 / 指纹"]
-    FACT --> GATE{"DeletionHardGate<br/>JCC_DELETION_WARN_BYTES / MAX_FILES<br/>编译产物豁免：JCC_DELETION_ALLOW_BUILD_ARTIFACTS"}
+    FACT --> GATE{"DeletionHardGate<br/>JCC_DELETION_WARN_BYTES / MAX_FILES"}
     GATE -->|"ReparsePoint / 枚举不完整 / ≥512MiB / >1000 文件（非编译产物）"| NO5["不删：硬闸阻断<br/>AI 无权确认"]
     GATE -->|"通过 / 编译产物"| PM{"权限模式<br/>JCC_PERMISSION_MODE"}
 
@@ -46,7 +46,7 @@ flowchart TD
     PM -->|"Ask"| HC{"人类确认<br/>JCC_DELETION_CONFIRM"}
 
     HC -->|"拒绝 / 超时 / 无宿主"| NO8["不删：人工拒绝或中断"]
-    HC -->|"批准"| ART{"编译产物？<br/>JCC_DELETION_ALLOW_BUILD_ARTIFACTS"}
+    HC -->|"批准"| ART{"编译产物？"}
     ART -->|"是"| HARD["真删：物理删除，不进入回收站（编译产物）"]
     ART -->|"否"| SD{"JCC_DELETION_SOFT_DELETE"}
 
@@ -111,7 +111,7 @@ flowchart TD
 | `JCC_DELETION_SCAN_BUDGET_MS` | `1500` | `DeletionFactsProvider` / `delete_path` | 枚举时限；超时标记不完整并阻断 |
 | `JCC_DELETION_PROTECT_SYSTEM_PATHS` | `true` | `DeletionPathPolicy` / `DeletionHardGate` | 关闭后系统路径黑名单不再生效（危险，仅供受控场景） |
 | `JCC_DELETION_SOFT_DELETE` | `true` | `delete_path` / `file_delete` | 默认移入隔离区；显式 `false` 才物理删除 |
-| `JCC_DELETION_ALLOW_BUILD_ARTIFACTS` | `true` | `DeletionHardGate` / `delete_path` / `file_delete` | 编译产物豁免容量与文件数硬闸，直接物理删除，不进入 `.jcc/trash` |
+
 | `JCC_DELETION_TRASH_RETENTION_DAYS` | `7` | `DeletionTrashService` | 隔离区保留天数；下次软删除时惰性清理过期条目 |
 | `JCC_PERMISSION_MODE` | 宿主配置 | `DangerousCommandProtectionMiddleware` | Ask 人类确认；Auto/Plan/Bypass/Unattended 对删除拒绝 |
 | `JCC_USE_POWERSHELL_TOOL` | `false` | PowerShell 工具网关 | 未启用时 PowerShell 工具整体不可用 |
@@ -131,7 +131,7 @@ flowchart TD
 | `coverage/` | 覆盖率输出 | 直接物理删除，不进入 `.jcc/trash` |
 | `dist/` | 分发产物 | 直接物理删除，不进入 `.jcc/trash` |
 
-限制：仍先返回解析后的绝对路径、容量、文件数与指纹；命中 ReparsePoint、枚举不完整或路径黑名单时仍然“不删”。关闭 `JCC_DELETION_ALLOW_BUILD_ARTIFACTS` 后恢复普通硬闸。
+限制：仍先返回解析后的绝对路径、容量、文件数与指纹；命中 ReparsePoint、枚举不完整或路径黑名单时仍然“不删”。
 
 对应模型提示词：`resources/prompts/sections/tools/tools.yml` 的 `delete_safety` 段；核心要求是“先解析后删除、编译产物直删、拒绝时优先改走软删除”。
 
@@ -240,8 +240,8 @@ tools:
 | 所有执行工具登记到 YAML | `resources/tools/execution_tools.yaml`（25 个） | `ExecutionToolRegistry` | ✅ | ✅ `ExecutionToolRegistryTests` 3/3 |
 | 未登记执行工具 CI 失败 | `Verify-ExecutionToolRegistry.py` | CI 门禁 | ✅ | ✅ 脚本 `[OK]` |
 | 删除能力工具不得无防护 | `deletion_capable && guard != none` 断言 | 加载器 fail-closed | ✅ | ✅ `Parse_DeletionCapableWithoutGuard_ShouldFailClosed` |
-| 安全开关/阈值 YAML 唯一真相 | `resources/config/feature_flags.yaml`（11 开关 + 6 阈值） | `FeatureFlagCatalog` / `JccFeatureFlags` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` `[OK]` |
-| YAML ↔ 枚举 ↔ 实读三方对账 | `Verify-FeatureFlagCatalog.py` | CI 门禁 | ✅ | ✅ 11 个 flags 与枚举一致 |
+| 安全开关/阈值 YAML 唯一真相 | `resources/config/feature_flags.yaml`（10 开关 + 6 阈值） | `FeatureFlagCatalog` / `JccFeatureFlags` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` `[OK]` |
+| YAML ↔ 枚举 ↔ 实读三方对账 | `Verify-FeatureFlagCatalog.py` | CI 门禁 | ✅ | ✅ 10 个 flags 与枚举一致 |
 | 人类审批信号（Ask → shell 跳过 AI 自证） | `PermissionApprovalScope` | `PermissionAwareToolExecutor` / `DeletionConfirmNode` | ✅ | ✅ 单测 `PermissionApprovedOnce_ShouldSkipTwoStage` |
 | 软删除隔离区 | `DeletionTrashService` | `delete_path` / `file_delete` | ✅ | ✅ 单测 3/3；真机两工具 `SoftDeleted` + TrashPath 审计 + 惰性到期清理 |
 | Bypass / Unattended 删除拒绝 | `DangerousCommandProtectionMiddleware` | `file_delete` / `delete_path` / shell | ✅ | ✅ 单测 `Bypass_*_ShouldReject`、`Unattended_FileDelete_ShouldReject` |

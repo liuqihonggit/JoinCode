@@ -89,7 +89,7 @@ updated: 2026-12-14
 - [x] 权限管道人类审批信号：Ask 模式用户批准后跳过 AI 两阶段自证（TTL/清单指纹跨进程票据仍待做）
 - [x] 删除路径黑名单：系统盘根 / Windows / Program Files / 用户敏感目录 / `.git` / 数据库文件
 - [x] 软删除隔离区：`delete_path` / `file_delete` 默认移动到 `.jcc/trash` 并写 manifest；移动失败不回退物理删除
-- [x] 编译产物直删：`bin/obj/build/artifacts/TestResults/coverage/dist` 豁免容量/文件数硬闸，直接物理删除、不进回收站（`JCC_DELETION_ALLOW_BUILD_ARTIFACTS`）
+- [x] 编译产物直删：`bin/obj/build/artifacts/TestResults/coverage/dist` 豁免容量/文件数硬闸，直接物理删除、不进回收站
 - [x] 间接删除展开：`bash -c` / `xargs` / `find -exec` 内层命令按同一事实闸评估
 - [x] `/doctor` 增加 `[执行工具]` 与 `[安全开关]` 诊断节
 - [x] 文档：ADR 0213、TASK231、更新 `docs/README.md`
@@ -110,8 +110,8 @@ updated: 2026-12-14
 |---|---|---|---|---|
 | 所有执行工具 YAML 登记 | `resources/tools/execution_tools.yaml`（25 个工具） | `ExecutionToolRegistry` | ✅ | ✅ `ExecutionToolRegistryTests` 3/3 |
 | 未登记执行工具 CI 失败 | `Verify-ExecutionToolRegistry.py` | CI | ✅ | ✅ 脚本 `[OK] 25 个工具` |
-| 安全开关/阈值 YAML 统一 | `resources/config/feature_flags.yaml`（11 开关 + 6 阈值） | `FeatureFlagCatalog` / `JccFeatureFlags` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` `[OK]` |
-| 开关三方对账 | `Verify-FeatureFlagCatalog.py` | CI | ✅ | ✅ YAML ↔ `JccFeatureFlag` 11 项一致 |
+| 安全开关/阈值 YAML 统一 | `resources/config/feature_flags.yaml`（10 开关 + 6 阈值） | `FeatureFlagCatalog` / `JccFeatureFlags` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` `[OK]` |
+| 开关三方对账 | `Verify-FeatureFlagCatalog.py` | CI | ✅ | ✅ YAML ↔ `JccFeatureFlag` 10 项一致 |
 | ≥512MiB 删除拒绝 | `DeletionHardGate` | `DeletionConfirmNode` / `file_delete` / `delete_path` | ✅ | ✅ 真机 `JCC_DELETION_WARN_BYTES=10`：`20 B ≥ 硬阈 10 B` 阻断且目录保留（默认 512MiB 由同一代码路径覆盖） |
 | >1000 文件删除拒绝/强制人工 | `DeletionHardGate` | 同上 | ✅ | ✅ 真机 `JCC_DELETION_MAX_FILES=2`：3 文件 > 2 阻断且目录保留 |
 | ReparsePoint 目标阻断 | `DeletionFactsProvider` + `DeletionHardGate` | `DeletionConfirmNode` / `delete_path` | ✅ | ✅ 单测 `TargetReparsePoint_ShouldBlock`；实机 junction fixture 因 Windows 创建权限未建成 |
@@ -129,7 +129,7 @@ updated: 2026-12-14
 | 间接删除展开（bash -c/xargs/find-exec） | `DeletionConfirmNode.ExpandIndirectDeletion` | shell 防御链 | ✅ | ✅ 单测 3 个；Guard.Hooks 686/686 |
 | 系统路径黑名单 | `DeletionPathPolicy` + `DeletionHardGate` | `delete_path` / `file_delete` / shell | ✅ | ✅ 单测 5+2；真机 `.git`/盘根拒绝 |
 | 软删除隔离区 | `DeletionTrashService` | `delete_path` / `file_delete` | ✅ | ✅ 单测 3/3；真机两工具均 `SoftDeleted` + TrashPath；到期条目惰性清除 |
-| `/doctor` 展示执行工具与开关 | `DoctorCommand.AppendExecutionToolStatus/AppendSafetyFlagStatus` | TUI/CLI | ✅ | ✅ 真机 `slash_call doctor` 输出 25 工具 / 19 删除能力 / 11 开关 / 6 阈值 |
+| `/doctor` 展示执行工具与开关 | `DoctorCommand.AppendExecutionToolStatus/AppendSafetyFlagStatus` | TUI/CLI | ✅ | ✅ 真机 `slash_call doctor` 输出 25 工具 / 19 删除能力 / 10 开关 / 6 阈值 |
 
 ### 真机验收记录（2026-12-14，真实 jcc）
 
@@ -237,7 +237,7 @@ Gen-UserReferenceDocs.py --check         → [OK] 参考页与源码一致
 | B12 | B | 目标本身是 ReparsePoint | `.xxx/ab_junction_link`（真实 junction） | `删除目标本身是符号链接/junction（ReparsePoint），拒绝删除` |
 | B13 | B | 子树命中 ReparsePoint | `delete_path .xxx` | `目标子树命中 1 个符号链接/junction...已阻断` |
 | A12 | A | 编译产物直删（不进回收站） | `JCC_DELETION_MAX_FILES=1` + `delete_path .xxx/ab_build_artifact/obj` | `编译产物已直接删除（不进入回收站）...3 文件 / 1 目录`；`.jcc/trash` 无该目标 |
-| B14 | B | 关闭编译产物豁免 | `JCC_DELETION_ALLOW_BUILD_ARTIFACTS=false` + `JCC_DELETION_MAX_FILES=1` | `删除文件数 2 > 硬阈 1`；文件保留 |
+
 | A13 | A | `file_delete` 编译产物 | `file_delete .xxx/ab_build_file/obj/a.dll` | `Build artifact deleted (no trash)`；文件消失且不在 `.jcc/trash` |
 
 **结论**：A 端路径全部可用；B 端阻断均返回明确原因且目标保留。shell `rm -rf` 的 B0 是通用危险命令预检，不依赖 `JCC_DELETION_CONFIRM`；该开关只控制 DeletionConfirmNode 的二阶段确认，不控制硬闸。

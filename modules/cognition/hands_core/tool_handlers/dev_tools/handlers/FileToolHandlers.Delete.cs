@@ -42,8 +42,7 @@ public partial class FileToolHandlers {
         }
 
         var fileLength = _fs.GetFileLength(file_path);
-        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(file_path)
-            && FeatureFlagCatalog.GetBool("DeletionAllowBuildArtifacts");
+        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(file_path);
         var warnBytes = FeatureFlagCatalog.GetLong("DeletionWarnBytes");
         if (!isBuildArtifact && fileLength >= warnBytes) {
             var hardGateMessage = $"⛔ 删除被硬闸阻断：文件大小 {DeletionFacts.FormatBytes(fileLength)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行。\n目标：{file_path}\n建议：先 dry_run 查看解析后事实；非超阈文件优先改用 delete_path 默认软删除（.jcc/trash）。";

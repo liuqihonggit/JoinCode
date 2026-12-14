@@ -44,8 +44,7 @@ public partial class FileToolHandlers {
         var target = safety.Context.ResolvedPath;
         var policyRejection = DeletionPathPolicy.Evaluate(target);
         if (policyRejection is not null) return BuildDeletePathError(target, policyRejection);
-        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(target)
-            && FeatureFlagCatalog.GetBool("DeletionAllowBuildArtifacts");
+        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(target);
 
         DeletionPlan plan;
         try {
@@ -286,8 +285,7 @@ public partial class FileToolHandlers {
         if (plan.ReparsePointCount > 0) {
             return $"目标子树命中 {plan.ReparsePointCount} 个符号链接/junction，递归删除可能越过目标目录，已阻断。";
         }
-        if (DeletionFacts.IsBuildArtifactPath(plan.Target)
-            && FeatureFlagCatalog.GetBool("DeletionAllowBuildArtifacts")) {
+        if (DeletionFacts.IsBuildArtifactPath(plan.Target)) {
             return null; // 编译产物可再生，用户明确允许直接删除，不走容量/文件数硬闸
         }
         if (plan.IsIncomplete) {

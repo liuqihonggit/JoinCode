@@ -44,7 +44,7 @@ internal static class DeletionPathPolicy {
             return $"拒绝删除数据库文件（{extension}）。";
         }
 
-        if (DeletionFacts.IsBuildArtifactPath(fullPath) && FeatureFlagCatalog.GetBool("DeletionAllowBuildArtifacts")) {
+        if (DeletionFacts.IsBuildArtifactPath(fullPath)) {
             return null; // 编译产物可再生，用户明确允许删除（默认仍走软删除）
         }
 

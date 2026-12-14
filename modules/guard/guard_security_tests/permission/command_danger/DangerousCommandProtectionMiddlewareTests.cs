@@ -267,4 +267,42 @@ public class DangerousCommandProtectionMiddlewareTests {
     }
 
     #endregion
+
+    #region delete_path 只读预览不得被删除防护拦截
+
+    // 预览只枚举与计量、不删除任何目标。拦住它等于让用户连「会删什么」都看不到，
+    // 真正危险的真删除仍在下面那条用例里被拒。
+    [Theory]
+    [InlineData(PermissionMode.Auto)]
+    [InlineData(PermissionMode.Ask)]
+    [InlineData(PermissionMode.Plan)]
+    public async Task DeletePathPreview_ShouldPassThrough_AnyMode(PermissionMode mode) {
+        await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeFileDeleteDetector()]);
+        var nextCalled = false;
+
+        await middleware.InvokeAsync(CreateDeletePathContext(mode, dryRun: true),
+            (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
+
+        nextCalled.Should().BeTrue("删除预览不产生删除，删除防护不得拦截");
+    }
+
+    // delete_path 本身不在本中间件的删除检测面内：真删除由工具内部硬闸 + AutoModeClassifier
+    // 的敏感工具审批兜底（见 AutoModeClassifierDeletePreviewTests）。这里只锁预览不被顺手拦掉。
+    private static PermissionCheckContext CreateDeletePathContext(PermissionMode mode, bool dryRun) {
+        var args = new Dictionary<string, JsonElement> {
+            ["path"] = JsonSerializer.SerializeToElement("./probe-del", HooksJsonContext.Default.String),
+            ["recursive"] = JsonDocument.Parse("true").RootElement,
+            ["dry_run"] = JsonDocument.Parse(dryRun ? "true" : "false").RootElement,
+        };
+        return new PermissionCheckContext {
+            ToolName = FileToolNameEnumConstants.DeletePath,
+            Arguments = args,
+            CurrentMode = mode,
+            Config = PermissionConfig.CreateDefault(),
+            AutoApprovedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            AutoRejectedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        };
+    }
+
+    #endregion
 }

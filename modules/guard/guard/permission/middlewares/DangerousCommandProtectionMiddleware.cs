@@ -80,6 +80,22 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
         }
 
         // 1. 检查非 Shell 工具的删除操作（如 file_delete）
+        // delete_path 的 dry_run 只枚举与计量、不删任何东西：拦掉它等于让用户连「会删什么」都看不到，
+        // 而预览本身不产生破坏，放行才能让用户先看清事实再决定。
+        if (IsDeletePathPreview(context)) {
+            if (_auditor is not null) {
+                await _auditor.Record(new CommandExecutionAuditEntry(
+                    DateTimeOffset.UtcNow,
+                    context.ToolName,
+                    CommandDangerLevel.LightValidation,
+                    context.CurrentMode,
+                    "DeletePreview",
+                    "delete_path 预览放行（未执行删除）")).ConfigureAwait(false);
+            }
+            await next(context, ct).ConfigureAwait(false);
+            return;
+        }
+
         var deleteInfo = DetectDeleteOperation(context);
         if (deleteInfo is not null) {
             await HandleDeleteOperationAsync(context, deleteInfo).ConfigureAwait(false);
@@ -199,6 +215,12 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
 
         return null;
     }
+
+    /// <summary>
+    /// 是否为 delete_path 的只读预览（dry_run=true）—— 枚举与计量，不删除任何目标。
+    /// </summary>
+    private static bool IsDeletePathPreview(PermissionCheckContext context) =>
+        PermissionCheckContext.IsDeletePathPreview(context.ToolName, context.Arguments);
 
     /// <summary>
     /// 处理删除操作 — 复用 FileDeletionRiskHandler 的消息构建逻辑

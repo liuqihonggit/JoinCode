@@ -137,6 +137,17 @@ public sealed class PermissionCheckContext {
         => MatchesOperationType(toolName, Config.ShellOperationPatterns);
 
     /// <summary>
+    /// 是否为 delete_path 的只读预览（<c>dry_run=true</c>）—— 只枚举与计量，不删除任何目标。
+    /// <para>预览被当成危险删除问一遍、或在非交互环境被自动拒绝，用户就永远看不到「会删什么」；
+    /// 判定放在这里，权限链与删除防护链共用同一份口径。</para>
+    /// </summary>
+    public static bool IsDeletePathPreview(string toolName, IReadOnlyDictionary<string, JsonElement>? arguments) =>
+        string.Equals(toolName, FileToolNameEnumConstants.DeletePath, StringComparison.OrdinalIgnoreCase)
+        && arguments is not null
+        && arguments.TryGetValue("dry_run", out var dryRun)
+        && dryRun.ValueKind == JsonValueKind.True;
+
+    /// <summary>
     /// 检查路径是否为敏感路径
     /// </summary>
     public static bool IsSensitivePath(string path, List<SensitivePathPattern> patterns) {

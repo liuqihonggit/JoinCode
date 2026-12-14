@@ -30,11 +30,18 @@ public sealed record PermissionConfirmResult {
     /// <summary>用户补充说明（空白归一为 null — 基准 trim 后为空即视为未填写）。</summary>
     public string? Feedback { get; init; }
 
+    /// <summary>
+    /// 是否为「无法询问」导致的自动拒绝（非交互环境没有 stdin、没有宿主可弹窗）。
+    /// <para>此时不能报「用户拒绝」——用户根本没被问过，说成他拒绝会让他以为是自己按错了。</para>
+    /// </summary>
+    public bool AutomaticDenial { get; init; }
+
     /// <summary>构造确认结果 — 反馈按 trim 归一（空白 → null）。</summary>
     /// <param name="action">确认动作。</param>
     /// <param name="feedback">用户补充说明（可空）。</param>
-    public static PermissionConfirmResult Of(PermissionConfirmAction action, string? feedback = null) =>
-        new() { Action = action, Feedback = string.IsNullOrWhiteSpace(feedback) ? null : feedback.Trim() };
+    /// <param name="automaticDenial">是否为无法询问导致的自动拒绝。</param>
+    public static PermissionConfirmResult Of(PermissionConfirmAction action, string? feedback = null, bool automaticDenial = false) =>
+        new() { Action = action, Feedback = string.IsNullOrWhiteSpace(feedback) ? null : feedback.Trim(), AutomaticDenial = automaticDenial };
 }
 
 /// <summary>

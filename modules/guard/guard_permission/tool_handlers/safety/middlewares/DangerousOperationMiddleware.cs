@@ -26,6 +26,10 @@ public sealed partial class DangerousOperationMiddleware : ServiceEntity, IPermi
     /// </summary>
 
     private static bool IsDangerousOperation(PermissionCheckContext context) {
+        // 只读预览不是危险操作：问「是否允许危险操作」只会让人以为要删了
+        if (PermissionCheckContext.IsDeletePathPreview(context.ToolName, context.Arguments))
+            return false;
+
         if (context.Config.DangerousOperationPatterns.Any(pattern =>
             PermissionCheckContext.MatchesPattern(context.ToolName, pattern.Pattern, pattern.PatternType)))
             return true;

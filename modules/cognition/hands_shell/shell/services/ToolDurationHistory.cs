@@ -12,13 +12,13 @@ public sealed class ToolDurationHistory : JoinCode.Abstractions.Interfaces.ITool
     internal const int MaxSamples = 8;
 
     /// <summary>推荐超时安全上界 — 必须低于 SessionToolMap 硬上限（默认 30 分钟），免得推荐值自己撞到兜底处决</summary>
-    internal const int MaxSuggestMs = 25 * 60 * 1000;
+    internal static readonly int MaxSuggestMs = FeatureFlagCatalog.GetInt("ToolDurationHistory.MaxSuggestMs"); // yaml默认 25 * 60 * 1000
 
     /// <summary>样本下限（毫秒）— 低于此值多半是缓存命中或命令不存在，不进推荐</summary>
-    private const int MinSampleMs = 500;
+    private static readonly int MinSampleMs = FeatureFlagCatalog.GetInt("ToolDurationHistory.MinSampleMs"); // yaml默认 500
 
     /// <summary>样本上限（毫秒）— 超过 4 小时视为异常样本（进程被外部挂住），不进推荐</summary>
-    private const int MaxSampleMs = 4 * 60 * 60 * 1000;
+    private static readonly int MaxSampleMs = FeatureFlagCatalog.GetInt("ToolDurationHistory.MaxSampleMs"); // yaml默认 4 * 60 * 60 * 1000
 
     private readonly IFileSystem _fs;
     private readonly ILogger<ToolDurationHistory>? _logger;

@@ -19,8 +19,8 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
     private const string DefaultBaseUrl = JccEndpoints.GitHubApiBase + "/";
     private const string AcceptHeader = "application/vnd.github+json";
     private const string UserAgent = "jcc/1.0";
-    private const int MaxRateLimitRetries = 3;
-    private const int Max5xxRetries = 3;
+    private static readonly int MaxRateLimitRetries = FeatureFlagCatalog.GetInt("GitHubApiClient.MaxRateLimitRetries"); // yaml默认 3
+    private static readonly int Max5xxRetries = FeatureFlagCatalog.GetInt("GitHubApiClient.Max5xxRetries"); // yaml默认 3
 
     private static bool Is5xxRetryable(int statusCode) => statusCode is >= 500 and < 600;
 

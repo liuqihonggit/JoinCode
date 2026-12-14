@@ -7,7 +7,7 @@ namespace JoinCode.Pipelines.Middlewares;
 /// </summary>
 internal sealed partial class AuditLogMiddleware : ServiceEntity, Core.Context.IChatMiddleware {
     private readonly ILogger<AuditLogMiddleware> _logger;
-    private const int MaxAuditLength = 200;
+    private static readonly int MaxAuditLength = FeatureFlagCatalog.GetInt("AuditLogMiddleware.MaxAuditLength"); // yaml默认 200
 
     /// <summary>构造 AuditLogMiddleware。</summary>
     /// <param name="logger">日志记录器</param>

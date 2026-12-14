@@ -6,13 +6,13 @@ namespace IO.Configuration;
 /// </summary>
 public sealed class IOThrottleOptions {
     /// <summary>默认最大并发读操作数</summary>
-    public const int DefaultMaxConcurrentReads = 10;
+    public static readonly int DefaultMaxConcurrentReads = FeatureFlagCatalog.GetInt("IOThrottleOptions.DefaultMaxConcurrentReads"); // yaml默认 10
     /// <summary>默认最大并发写操作数</summary>
-    public const int DefaultMaxConcurrentWrites = 5;
+    public static readonly int DefaultMaxConcurrentWrites = FeatureFlagCatalog.GetInt("IOThrottleOptions.DefaultMaxConcurrentWrites"); // yaml默认 5
     /// <summary>默认最大并发删除操作数</summary>
-    public const int DefaultMaxConcurrentDeletes = 3;
+    public static readonly int DefaultMaxConcurrentDeletes = FeatureFlagCatalog.GetInt("IOThrottleOptions.DefaultMaxConcurrentDeletes"); // yaml默认 3
     /// <summary>默认令牌桶容量</summary>
-    public const int DefaultTokenBucketCapacity = 100;
+    public static readonly int DefaultTokenBucketCapacity = FeatureFlagCatalog.GetInt("IOThrottleOptions.DefaultTokenBucketCapacity"); // yaml默认 100
     /// <summary>默认令牌填充速率（每秒令牌数）</summary>
     public const double DefaultTokenRefillRatePerSecond = 50;
     /// <summary>默认读操作令牌消耗</summary>

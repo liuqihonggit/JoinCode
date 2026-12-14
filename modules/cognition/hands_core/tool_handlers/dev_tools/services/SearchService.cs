@@ -372,7 +372,7 @@ public sealed partial class SearchService : ServiceEntity, ISearchService {
     }
 
     // Maximum line length for grep content output (aligned with TS --max-columns 500)
-    private const int MaxContentLineLength = 500;
+    private static readonly int MaxContentLineLength = FeatureFlagCatalog.GetInt("SearchService.MaxContentLineLength"); // yaml默认 500
 
     // 二进制检测缓冲区大小（对齐 ripgrep 的 8KB 采样窗口）
     private const int BinaryDetectionBufferSize = 8192;

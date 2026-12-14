@@ -118,7 +118,7 @@ public interface IMemorySearchHistoryService : IAsyncDisposable {
 /// 检索相关的过往对话记忆，构建上下文提示
 /// </summary>
 public sealed partial class MemorySearchHistoryService : ServiceEntity, IMemorySearchHistoryService, IDisposable {
-    private const int MaxHistorySize = 100;
+    private static readonly int MaxHistorySize = FeatureFlagCatalog.GetInt("MemorySearchHistory.MaxHistorySize"); // yaml默认 100
 
     private readonly MemoryStore _memoryStore;
     private readonly ILogger<MemorySearchHistoryService>? _logger;

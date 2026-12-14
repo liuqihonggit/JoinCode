@@ -21,7 +21,7 @@ public enum RetryDecision {
 /// 不修改现有 RetryPolicy（Agent/API 层），仅用于 Goal 图执行。
 /// </summary>
 public sealed class GoalRetryPolicy {
-    private const double AbandonThreshold = 0.3;
+    private static readonly double AbandonThreshold = FeatureFlagCatalog.GetDouble("GoalRetryPolicy.AbandonThreshold"); // yaml默认 0.3
     private const double AcceptThreshold = 0.7;
     private const int MaxRetryWithPatch = 2;
 

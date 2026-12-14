@@ -25,7 +25,7 @@ public static class ConfigMigrationRunner {
     ];
 
     /// <summary>版本标记里最多保留的记录条数 —— 只留最近几步，避免文件随时间无限增长。</summary>
-    private const int HistoryLimit = 10;
+    private static readonly int HistoryLimit = FeatureFlagCatalog.GetInt("ConfigMigrationRunner.HistoryLimit"); // yaml默认 10
 
     /// <summary>当前代码支持的最高迁移版本；没有迁移时为 0。</summary>
     public static int LatestVersion => Migrations.Count == 0 ? 0 : Migrations.Max(m => m.Version);

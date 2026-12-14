@@ -7,12 +7,12 @@ public sealed record SystemActuatorExecutionResult : ICommandExecutionResult {
     /// <summary>
     /// 内联输出上限（30K）
     /// </summary>
-    public const int MaxInlineOutputChars = 30_000;
+    public static readonly int MaxInlineOutputChars = FeatureFlagCatalog.GetInt("SystemActuatorExecutionResult.MaxInlineOutputChars"); // yaml默认 30_000
 
     /// <summary>
     /// 持久化输出硬上限（64MB）
     /// </summary>
-    public const long MaxPersistedSizeBytes = 64 * 1024 * 1024;
+    public static readonly long MaxPersistedSizeBytes = FeatureFlagCatalog.GetLong("SystemActuatorExecutionResult.MaxPersistedSizeBytes"); // yaml默认 64 * 1024 * 1024
 
     /// <summary>
     /// 预览大小（2KB）

@@ -9,7 +9,7 @@ internal sealed class ProcessOutputCollector : IAsyncDisposable {
     private string? _spillFilePath;
     private int _isDisposed;
 
-    private const int SpillThresholdChars = 100_000;
+    private static readonly int SpillThresholdChars = FeatureFlagCatalog.GetInt("ProcessOutputCollector.SpillThresholdChars"); // yaml默认 100_000
 
     internal ProcessOutputCollector(IFileSystem fs, ILogger? logger, string taskId) {
         _fs = fs;

@@ -10,10 +10,10 @@ namespace Core.Permission;
 /// </summary>
 internal static class PermissionExplainerPrompt {
     /// <summary>上下文预算 — 基准 <c>extractConversationContext(messages, maxChars = 1000)</c>。</summary>
-    internal const int ContextMaxChars = 1000;
+    internal static readonly int ContextMaxChars = FeatureFlagCatalog.GetInt("PermissionExplainerPrompt.ContextMaxChars"); // yaml默认 1000
 
     /// <summary>取最近几条 assistant 消息 — 基准 <c>slice(-3)</c>。</summary>
-    internal const int ContextMessageCount = 3;
+    internal static readonly int ContextMessageCount = FeatureFlagCatalog.GetInt("PermissionExplainerPrompt.ContextMessageCount"); // yaml默认 3
 
     /// <summary>
     /// 输出格式示例 — 由 DTO 序列化而来，而不是手写 JSON 字面量：

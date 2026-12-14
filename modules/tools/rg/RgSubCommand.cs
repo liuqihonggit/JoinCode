@@ -6,8 +6,8 @@ namespace JoinCode.Rg;
 /// <para>宽容策略：自动修复 PowerShell 双反斜杠转义、强制路径参数禁止扫盘、超时硬终止。</para>
 /// </summary>
 internal static class RgSubCommand {
-    private const int DefaultTimeoutSeconds = 30;
-    private const int MaxTimeoutSeconds = 300;
+    private static readonly int DefaultTimeoutSeconds = FeatureFlagCatalog.GetInt("RgSubCommand.DefaultTimeoutSeconds"); // yaml默认 30
+    private static readonly int MaxTimeoutSeconds = FeatureFlagCatalog.GetInt("RgSubCommand.MaxTimeoutSeconds"); // yaml默认 300
 
     /// <summary>执行 ripgrep 兼容搜索子命令：解析参数、修复转义、校验路径并调用 RgEngine 输出结果。</summary>
     public static async Task<int?> ExecuteAsync(string[] args, CancellationToken ct) {

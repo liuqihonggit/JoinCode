@@ -6,8 +6,8 @@ namespace Core.Bridge;
 /// TASK001: stdin 写入迁移到 Actor 邮箱管道，消除 AsyncLock
 /// </summary>
 internal sealed class SubprocessIoChannels : IAsyncDisposable {
-    private const int MaxStderrLines = 10;
-    private const int MaxActivities = 10;
+    private static readonly int MaxStderrLines = FeatureFlagCatalog.GetInt("SubprocessIoChannels.MaxStderrLines"); // yaml默认 10
+    private static readonly int MaxActivities = FeatureFlagCatalog.GetInt("SubprocessIoChannels.MaxActivities"); // yaml默认 10
 
     private readonly IInteractiveProcess _process;
     private readonly ResilientSubprocess? _resilientSubprocess;

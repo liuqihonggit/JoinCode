@@ -1,0 +1,40 @@
+namespace Abs.Tests.FeatureFlags;
+
+/// <summary>
+/// 参数目录（ADR 0213 扩展）— parameters 段加载、double/float 解析、两段查找、fail-closed。
+/// </summary>
+[Trait("Category", "Deterministic")]
+public sealed class FeatureFlagCatalogParametersTests {
+    [Fact]
+    public void Default_Parameters_NotEmpty() {
+        FeatureFlagCatalog.Default.Parameters.Should().NotBeEmpty("feature_flags.yaml 应含 parameters 段");
+    }
+
+    [Fact]
+    public void Default_AllSections_LoadWithoutThrow() {
+        var data = FeatureFlagCatalog.Default;
+        data.Flags.Should().HaveCount(10);
+        data.Thresholds.Should().HaveCount(6);
+        data.Parameters.Count.Should().BeGreaterThan(200);
+    }
+
+    [Fact]
+    public void GetDouble_PreRequestBudget_ReadsYamlDefault() {
+        // EmergencyThreshold 在 PreRequestBudgetGuardMiddleware，默认 1.0
+        var value = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.EmergencyThreshold");
+        value.Should().BeApproximately(1.0, 1e-9);
+    }
+
+    [Fact]
+    public void GetInt_FromParameters_ReadsYamlDefault() {
+        // MinVerifierLength 在 PkceGenerator，默认 43
+        var value = FeatureFlagCatalog.GetInt("PkceGenerator.MinVerifierLength");
+        value.Should().Be(43);
+    }
+
+    [Fact]
+    public void GetInt_UnknownKey_Throws() {
+        var act = () => FeatureFlagCatalog.GetInt("NoSuchParam.__missing__");
+        act.Should().Throw<InvalidOperationException>();
+    }
+}

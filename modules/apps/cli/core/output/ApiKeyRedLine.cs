@@ -41,7 +41,7 @@ public static class ApiKeyRedLine {
     // 密钥形态的值前缀表来自 resources/apps/api_key_redline.yml，由 ApiKeyRedLineData 解析并冻结。
 
     /// <summary>不透明密钥形态的最小长度 —— 短于此的基本不是密钥。</summary>
-    private const int OpaqueSecretMinLength = 24;
+    private static readonly int OpaqueSecretMinLength = FeatureFlagCatalog.GetInt("ApiKeyRedLine.OpaqueSecretMinLength"); // yaml默认 24
 
     /// <summary>
     /// 检查命令行参数是否包含 API Key 模式

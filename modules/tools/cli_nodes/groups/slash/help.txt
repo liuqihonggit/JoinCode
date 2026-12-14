@@ -270,7 +270,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --value                    string    可选   配置值（set 操作时需要）
 
   /doctor — 诊断环境配置和依赖
-    用法: /doctor
+    用法: /doctor [params [域] [页码]]
     别名: /dr
     (无结构化参数)
 

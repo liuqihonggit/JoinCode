@@ -47,8 +47,8 @@ public sealed record PkceParameters {
 /// 使用 S256 方法
 /// </summary>
 public sealed partial class PkceGenerator : ServiceEntity, IPkceGenerator {
-    private const int MinVerifierLength = 43;
-    private const int MaxVerifierLength = 128;
+    private static readonly int MinVerifierLength = FeatureFlagCatalog.GetInt("PkceGenerator.MinVerifierLength"); // yaml默认 43
+    private static readonly int MaxVerifierLength = FeatureFlagCatalog.GetInt("PkceGenerator.MaxVerifierLength"); // yaml默认 128
     private const int DefaultVerifierLength = 128;
     private const string CodeChallengeMethod = "S256";
 

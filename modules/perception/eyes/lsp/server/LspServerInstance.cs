@@ -15,9 +15,9 @@ namespace Services.Lsp.Internal;
 [Transition(LspServerState.Stopping, LspServerEvent.StopFailed, LspServerState.Error)]
 public sealed partial class LspServerInstance : ILspServerInstance {
     private const int LspErrorContentModified = -32801;
-    private const int MaxRetriesForTransientErrors = 3;
-    private const int RetryBaseDelayMs = 500;
-    private const int DefaultMaxRestarts = 3;
+    private static readonly int MaxRetriesForTransientErrors = FeatureFlagCatalog.GetInt("LspServerInstance.MaxRetriesForTransientErrors"); // yaml默认 3
+    private static readonly int RetryBaseDelayMs = FeatureFlagCatalog.GetInt("LspServerInstance.RetryBaseDelayMs"); // yaml默认 500
+    private static readonly int DefaultMaxRestarts = FeatureFlagCatalog.GetInt("LspServerInstance.DefaultMaxRestarts"); // yaml默认 3
 
     private readonly LspInstanceConfig _config;
     private readonly ILogger _logger;

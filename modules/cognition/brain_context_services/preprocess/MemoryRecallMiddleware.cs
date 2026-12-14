@@ -16,16 +16,16 @@ public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePrep
     internal const int MaxMemories = 5;
 
     /// <summary>注入文本总字符上限 —— 这是本行为唯一的上下文成本。</summary>
-    internal const int MaxTotalChars = 1500;
+    internal static readonly int MaxTotalChars = FeatureFlagCatalog.GetInt("MemoryRecallMiddleware.MaxTotalChars"); // yaml默认 1500
 
     /// <summary>单条内容截断长度。</summary>
-    internal const int MaxContentChars = 240;
+    internal static readonly int MaxContentChars = FeatureFlagCatalog.GetInt("MemoryRecallMiddleware.MaxContentChars"); // yaml默认 240
 
     /// <summary>最高分低于此值视为「全不相关」，宁可不注入。</summary>
-    internal const double MinTopScore = 0.15;
+    internal static readonly double MinTopScore = FeatureFlagCatalog.GetDouble("MemoryRecallMiddleware.MinTopScore"); // yaml默认 0.15
 
     /// <summary>触发召回的最小输入长度（基准用「含空格」，中文没有词边界，改用字符数）。</summary>
-    internal const int MinQueryLength = 4;
+    internal static readonly int MinQueryLength = FeatureFlagCatalog.GetInt("MemoryRecallMiddleware.MinQueryLength"); // yaml默认 4
 
     private readonly IMemoryManagementService? _memoryService;
     private readonly IChatContextManager? _contextManager;

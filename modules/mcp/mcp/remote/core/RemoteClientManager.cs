@@ -6,7 +6,7 @@ namespace McpToolRegistry;
 public sealed partial class RemoteClientManager : IRemoteClientManager {
     private const int MaxReconnectAttempts = 5;
     private const int InitialBackoffMs = 2000;
-    private const int MaxBackoffMs = 300000;
+    private static readonly int MaxBackoffMs = FeatureFlagCatalog.GetInt("RemoteClientManager.MaxBackoffMs"); // yaml默认 300000
 
     private readonly RemoteClientRegistry _clients;
     private readonly RemoteToolSpecCache _toolSpecCache;

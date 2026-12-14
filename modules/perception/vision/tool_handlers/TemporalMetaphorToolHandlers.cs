@@ -11,7 +11,7 @@ public class TemporalMetaphorToolHandlers {
     private readonly ILogger<TemporalMetaphorToolHandlers>? _logger;
 
     private static readonly ChatOptions TemporalOptions = new() { Temperature = 0.3f, MaxTokens = 4000 };
-    private const int MaxFrames = 10;
+    private static readonly int MaxFrames = FeatureFlagCatalog.GetInt("TemporalMetaphorToolHandlers.MaxFrames"); // yaml默认 10
 
     /// <param name="queryService">LLM 查询服务 — 发送多帧到多模态模型获取时序分析</param>
     /// <param name="logger">可选日志器</param>

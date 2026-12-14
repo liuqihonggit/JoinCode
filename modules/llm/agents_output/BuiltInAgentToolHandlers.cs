@@ -54,7 +54,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
     private readonly IChatContextManager? _contextManager;
     private readonly JoinCode.Abstractions.Interfaces.IAgentPromptBuilder? _promptBuilder;
 
-    private const int DefaultOutputTokenBudget = 50_000;
+    private static readonly int DefaultOutputTokenBudget = FeatureFlagCatalog.GetInt("BuiltInAgentToolHandlers.DefaultOutputTokenBudget"); // yaml默认 50_000
 
     /// <summary>
     /// Plan Agent 工具 — 调用计划智能体为指定目标制定执行计划

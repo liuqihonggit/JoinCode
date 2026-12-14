@@ -25,3 +25,4 @@ global using JoinCode.Abstractions.Utils.Path;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Tools;
 global using System.Reflection;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

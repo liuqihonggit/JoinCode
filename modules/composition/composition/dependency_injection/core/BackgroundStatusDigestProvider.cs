@@ -12,16 +12,16 @@ namespace Core.DependencyInjection;
 /// </summary>
 public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDigest {
     /// <summary>摘要最多列出的目标组数 — 注入面是"现状提醒"不是审计视图，超出部分折叠。</summary>
-    internal const int MaxEntries = 5;
+    internal static readonly int MaxEntries = FeatureFlagCatalog.GetInt("BackgroundStatusDigestProvider.MaxEntries"); // yaml默认 5
 
     /// <summary>编译队列条目的分组键前缀 — 唯一真相，构造与识别都必须走它（两处字面量漂移会让尾行分叉失效）。</summary>
     internal const string BuildGroupKeyPrefix = "build:";
 
     /// <summary>同一目标最多列出的句柄数 — 重复发起不该把一行写成句柄墙，其余折叠成计数。</summary>
-    internal const int MaxHandlesPerGroup = 4;
+    internal static readonly int MaxHandlesPerGroup = FeatureFlagCatalog.GetInt("BackgroundStatusDigestProvider.MaxHandlesPerGroup"); // yaml默认 4
 
     /// <summary>单条命令/描述的截断长度 — 一行一条，避免长命令撑爆摘要。</summary>
-    internal const int MaxCommandChars = 40;
+    internal static readonly int MaxCommandChars = FeatureFlagCatalog.GetInt("BackgroundStatusDigestProvider.MaxCommandChars"); // yaml默认 40
 
     /// <summary>
     /// 同目标多路的决策提示（DSG058 §3.4）— 摘要的用途是让模型**做决策**，不是替它做决策。

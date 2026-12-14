@@ -5,16 +5,16 @@ namespace Core.Bridge;
 /// </summary>
 public sealed partial class BridgeApiOptions : ServiceEntity {
     /// <summary>默认重试次数</summary>
-    public const int DefaultMaxRetries = 3;
+    public static readonly int DefaultMaxRetries = FeatureFlagCatalog.GetInt("BridgeApiOptions.DefaultMaxRetries"); // yaml默认 3
 
     /// <summary>默认重试基础延迟（毫秒）</summary>
-    public const int DefaultRetryBaseDelayMs = 1000;
+    public static readonly int DefaultRetryBaseDelayMs = FeatureFlagCatalog.GetInt("BridgeApiOptions.DefaultRetryBaseDelayMs"); // yaml默认 1000
 
     /// <summary>默认 API 超时（秒）</summary>
-    public const int DefaultTimeoutSeconds = 30;
+    public static readonly int DefaultTimeoutSeconds = FeatureFlagCatalog.GetInt("BridgeApiOptions.DefaultTimeoutSeconds"); // yaml默认 30
 
     /// <summary>默认 OAuth 重试超时（毫秒）</summary>
-    public const int DefaultOAuthRetryTimeoutMs = 30_000;
+    public static readonly int DefaultOAuthRetryTimeoutMs = FeatureFlagCatalog.GetInt("BridgeApiOptions.DefaultOAuthRetryTimeoutMs"); // yaml默认 30_000
 
     /// <summary>API 基础 URL</summary>
     [JsonPropertyName("baseUrl")]

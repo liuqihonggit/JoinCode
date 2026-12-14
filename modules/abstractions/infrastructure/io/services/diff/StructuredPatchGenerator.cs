@@ -13,7 +13,7 @@ public static class StructuredPatchGenerator {
     /// <summary>
     /// Diff 超时时间 — 对齐 TS DIFF_TIMEOUT_MS = 5000
     /// </summary>
-    private const int DiffTimeoutMs = 5000;
+    private static readonly int DiffTimeoutMs = FeatureFlagCatalog.GetInt("StructuredPatchGenerator.DiffTimeoutMs"); // yaml默认 5000
 
     /// <summary>
     /// &amp; 转义 token — 对齐 TS AMPERSAND_TOKEN

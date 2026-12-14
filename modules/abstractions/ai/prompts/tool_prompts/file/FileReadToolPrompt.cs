@@ -5,7 +5,8 @@ namespace JoinCode.Abstractions.Prompts.ToolPrompts;
 /// </summary>
 [ToolPrompt(ToolName = FileToolName.FileRead, Category = ToolPromptCategory.File)]
 public static class FileReadToolPrompt {
-    public const int MaxLinesToRead = 2000;
+    /// <summary>默认从文件开头读取的最大行数（来自 feature_flags.yaml，可被环境变量覆盖）。</summary>
+    public static readonly int MaxLinesToRead = FeatureFlagCatalog.GetInt("FileReadToolPrompt.MaxLinesToRead"); // yaml默认 2000
 
     /// <summary>获取文件读取工具描述。</summary>
     public static string GetDescription() => $"""

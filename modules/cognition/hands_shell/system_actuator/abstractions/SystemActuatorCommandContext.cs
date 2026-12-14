@@ -15,7 +15,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
 
     private readonly ProcessTimers _timers = new();
 
-    private const int SizeWatchdogIntervalMs = 5_000;
+    private static readonly int SizeWatchdogIntervalMs = FeatureFlagCatalog.GetInt("SystemActuatorCommandContext.SizeWatchdogIntervalMs"); // yaml默认 5_000
 
     /// <summary>任务唯一标识（自动生成）</summary>
     public string TaskId { get; } = TaskIdGenerator.GenerateTaskId(TaskType.LocalBash);

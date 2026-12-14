@@ -16,13 +16,13 @@ namespace JoinCode.Transport.Bridge;
 /// - close grace period: 3s 等待优雅关闭
 /// </summary>
 public sealed class V1ReplBridgeTransport : IReplBridgeTransport {
-    private const int BatchFlushIntervalMs = 100;
+    private static readonly int BatchFlushIntervalMs = FeatureFlagCatalog.GetInt("V1ReplBridgeTransport.BatchFlushIntervalMs"); // yaml默认 100
     private const int CloseGraceMs = 3000;
-    private const int DefaultBaseReconnectDelayMs = 1000;
-    private const int DefaultMaxReconnectDelayMs = 30000;
+    private static readonly int DefaultBaseReconnectDelayMs = FeatureFlagCatalog.GetInt("V1ReplBridgeTransport.DefaultBaseReconnectDelayMs"); // yaml默认 1000
+    private static readonly int DefaultMaxReconnectDelayMs = FeatureFlagCatalog.GetInt("V1ReplBridgeTransport.DefaultMaxReconnectDelayMs"); // yaml默认 30000
     private const int DefaultReconnectGiveUpMs = 600_000; // 10 分钟
-    private const int SleepDetectionThresholdMs = 60000;
-    private const int PostTimeoutMs = 15000;
+    private static readonly int SleepDetectionThresholdMs = FeatureFlagCatalog.GetInt("V1ReplBridgeTransport.SleepDetectionThresholdMs"); // yaml默认 60000
+    private static readonly int PostTimeoutMs = FeatureFlagCatalog.GetInt("V1ReplBridgeTransport.PostTimeoutMs"); // yaml默认 15000
 
     private readonly V1TransportOptions _options;
     private readonly ILogger? _logger;

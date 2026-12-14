@@ -49,3 +49,4 @@ global using Infrastructure.Network.Downloader;
 global using Infrastructure.Network.Downloader.Coordinator;
 global using PithosDB.Core;
 global using YamlDotNet.RepresentationModel;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

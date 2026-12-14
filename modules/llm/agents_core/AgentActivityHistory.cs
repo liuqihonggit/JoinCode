@@ -4,7 +4,7 @@ namespace Core.Agents;
 /// 子代理活动历史 — 环形缓冲上限 200 条，无锁 CAS 更新，volatile 读取
 /// </summary>
 public sealed class AgentActivityHistory {
-    private const int MaxEntries = 200;
+    private static readonly int MaxEntries = FeatureFlagCatalog.GetInt("AgentActivityHistory.MaxEntries"); // yaml默认 200
     private readonly IClockService? _clock;
     private volatile ImmutableList<JoinCode.Abstractions.Interfaces.AgentActivityEntry> _entries = ImmutableList<JoinCode.Abstractions.Interfaces.AgentActivityEntry>.Empty;
 

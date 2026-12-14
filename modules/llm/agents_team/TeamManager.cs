@@ -617,7 +617,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     /// <summary>上下文消息条数上限（避免全量注入）。</summary>
-    private const int AdvanceContextLimit = 10;
+    private static readonly int AdvanceContextLimit = FeatureFlagCatalog.GetInt("TeamManager.AdvanceContextLimit"); // yaml默认 10
 
     /// <summary>
     /// 生成有序活跃成员表：按 MemberDetails.JoinedAt 稳定排序，取活跃成员。

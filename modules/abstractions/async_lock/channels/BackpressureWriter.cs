@@ -8,7 +8,7 @@ namespace Core.Utils;
 public static class BackpressureWriter {
 
     /// <summary>最大重试次数</summary>
-    public const int MaxRetries = 16;
+    public static readonly int MaxRetries = FeatureFlagCatalog.GetInt("BackpressureWriter.MaxRetries"); // yaml默认 16
 
     /// <summary>
     /// 射后不理写入 — TryWrite,成功即返回;失败时后台重试(16次+指数退避)

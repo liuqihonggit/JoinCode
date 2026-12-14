@@ -6,7 +6,7 @@ namespace Core.Agents;
 /// <para>对齐 openCode Truncate.output，但去掉半截预览，只给指针，要看就 read 全文。</para>
 /// </summary>
 public sealed partial class SubAgentOutputTruncator : ServiceEntity {
-    private const int CharsPerToken = 4;
+    private static readonly int CharsPerToken = FeatureFlagCatalog.GetInt("SubAgentOutputTruncator.CharsPerToken"); // yaml默认 4
     private const string ArchiveLeaf = "subagent";
     /// <summary>归档文件名里的时间戳格式（UTC）— 清理按它判定归档时间</summary>
     private const string ArchiveTimestampFormat = "yyyyMMddHHmmssfff";

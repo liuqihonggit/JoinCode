@@ -37,3 +37,4 @@ global using AgentRole = JoinCode.Abstractions.Models.Agent.AgentRole;
 global using AgentSpawnOptions = JoinCode.Abstractions.Interfaces.AgentSpawnOptions;
 global using CoordinatorMessage = JoinCode.Abstractions.Models.Agent.CoordinatorMessage;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

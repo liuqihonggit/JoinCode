@@ -7,10 +7,10 @@ namespace JoinCode.Abstractions.Utils;
 /// </summary>
 public static class LoopLimits {
     /// <summary>默认单回合最大工具调用轮次。</summary>
-    public const int DefaultMaxToolCallIterations = 128;
+    public static readonly int DefaultMaxToolCallIterations = FeatureFlagCatalog.GetInt("LoopLimits.DefaultMaxToolCallIterations"); // yaml默认 128
 
     /// <summary>默认 Stop hook 回灌轮次上限。</summary>
-    public const int DefaultMaxStopHookReplyRounds = 5;
+    public static readonly int DefaultMaxStopHookReplyRounds = FeatureFlagCatalog.GetInt("LoopLimits.DefaultMaxStopHookReplyRounds"); // yaml默认 5
 
     /// <summary>单回合最大工具调用轮次 — 未设置或非正数时回退默认值。</summary>
     public static int MaxToolCallIterations => ReadPositive(

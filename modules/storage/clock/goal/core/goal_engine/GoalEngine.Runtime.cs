@@ -34,7 +34,7 @@ public sealed partial class GoalEngine {
         return ValueTask.CompletedTask;
     }
 
-    private const int StagnationElapsedThresholdSeconds = 60;
+    private static readonly int StagnationElapsedThresholdSeconds = FeatureFlagCatalog.GetInt("GoalEngine.Runtime.StagnationElapsedThresholdSeconds"); // yaml默认 60
     private const int StagnationMaxTurnsThreshold = 3;
     private const int StagnationCooldownSeconds = 60;
 

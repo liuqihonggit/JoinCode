@@ -6,8 +6,10 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：运行时版本+安装路径+工具检查+环境变量+API连接+权限+MCP+搜索工具状态
 /// 架构差异：TS 有 npm/native/package-manager 安装类型检测，C# 为 NativeAOT 单文件发布
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Doctor, Description = "诊断环境配置和依赖", Usage = "/doctor", Category = ChatCommandCategory.Config, Aliases = ["dr"], IsAvailableWithoutLogin = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Doctor, Description = "诊断环境配置和依赖", Usage = "/doctor [params [域] [页码]]", Category = ChatCommandCategory.Config, Aliases = ["dr"], IsAvailableWithoutLogin = true)]
 public sealed class DoctorCommand : ChatCommandBase {
+    /// <summary>可调参数每页条数 — 表现层分页大小，不是可调超参数（不进 feature_flags.yaml）。</summary>
+    private const int ParameterPageSize = 20;
     /// <summary>
     /// 执行 /doctor 命令 — 收集并展示环境诊断信息
     /// 检查项包括:应用版本、.NET 运行时、Git、常用工具、搜索工具、环境变量、磁盘空间、网络状态、API 连接、权限配置、MCP 服务
@@ -15,7 +17,18 @@ public sealed class DoctorCommand : ChatCommandBase {
     /// <param name="context">命令执行上下文,提供参数、服务、取消令牌等</param>
     /// <returns>命令执行结果,始终返回 Continue 表示继续会话</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
-        if (RejectUnexpectedArguments(context)) return ChatCommandResult.Continue();
+        var (parameterOnly, parameterGroup, parameterPage, argumentError) = ParseParameterView(GetNormalizedArgs(context));
+        if (argumentError is not null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{argumentError}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+        if (parameterOnly) {
+            // 只查看参数目录时不再打印环境/工具/网络各节：用户的意图是"翻参数"，掺进无关诊断反而更难找。
+            var sbParameters = new StringBuilder();
+            AppendParameterCatalog(sbParameters, parameterGroup, parameterPage);
+            TerminalHelper.WriteLine(sbParameters.ToString());
+            return ChatCommandResult.Continue();
+        }
 
         var sb = new StringBuilder();
 
@@ -221,6 +234,10 @@ public sealed class DoctorCommand : ChatCommandBase {
                 : FeatureFlagCatalog.GetInt(threshold.Key);
             sb.AppendLine($"  {threshold.Description}: {FormatThreshold(threshold.Key, raw)}  [{threshold.Env}]");
         }
+
+        // ADR 0213 扩展：可调参数目录。254 项一次全列会把诊断面板淹掉，默认只给首页 + 域统计，
+        // 续页与按域明细走 /doctor params [域] [页码]。
+        AppendParameterCatalog(sb, group: null, page: 1);
     }
 
     /// <summary>
@@ -245,6 +262,92 @@ public sealed class DoctorCommand : ChatCommandBase {
 
         return value.ToString(CultureInfo.InvariantCulture);
     }
+
+    /// <summary>解析 <c>/doctor params [域] [页码]</c>：首位非 params 视为未知参数，页码/域名位置可互换。</summary>
+    /// <param name="raw">归一化后的参数字符串。</param>
+    /// <returns>是否进入参数视图、域过滤、页码、错误提示（非空即用法错误）。</returns>
+    private static (bool ParameterOnly, string? Group, int Page, string? Error) ParseParameterView(string raw) {
+        if (string.IsNullOrWhiteSpace(raw)) return (false, null, 1, null);
+
+        var parts = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (!string.Equals(parts[0], "params", StringComparison.OrdinalIgnoreCase)) {
+            return (false, null, 1, $"未知参数: {raw}");
+        }
+
+        string? group = null;
+        var page = 1;
+        for (var index = 1; index < parts.Length; index++) {
+            var part = parts[index];
+            if (int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)) {
+                page = parsed;
+            } else if (group is null) {
+                group = part;
+            } else {
+                return (false, null, 1, $"无法识别的参数: {part}");
+            }
+        }
+
+        // 域名校验前置：拼错的域名静默返回 0 项会被误读成「该域没有参数」。
+        if (group is not null && !FeatureFlagCatalog.Default.Parameters.Values
+                .Any(parameter => string.Equals(parameter.Group, group, StringComparison.OrdinalIgnoreCase))) {
+            return (false, null, 1, $"未知参数域: {group}");
+        }
+
+        return (true, group, Math.Max(1, page), null);
+    }
+
+    /// <summary>按页输出参数目录（按域 → 键排序），越界页码钳到末页并提示，不静默返回空。</summary>
+    /// <param name="sb">输出缓冲。</param>
+    /// <param name="group">域过滤；null 表示全部域。</param>
+    /// <param name="page">页码（1 起）。</param>
+    private static void AppendParameterCatalog(StringBuilder sb, string? group, int page) {
+        var all = FeatureFlagCatalog.Default.Parameters.Values;
+        var scope = group is null
+            ? all.ToList()
+            : all.Where(parameter => string.Equals(parameter.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (scope.Count == 0) {
+            sb.AppendLine("\n[可调参数] 0 项（feature_flags.yaml 未登记参数）");
+            return;
+        }
+
+        var ordered = scope
+            .OrderBy(static parameter => parameter.Group, StringComparer.Ordinal)
+            .ThenBy(static parameter => parameter.Key, StringComparer.Ordinal)
+            .ToList();
+        var pageCount = Math.Max(1, (ordered.Count + ParameterPageSize - 1) / ParameterPageSize);
+        var currentPage = Math.Clamp(page, 1, pageCount);
+        var scopeText = group is null ? "全部域" : group;
+        sb.AppendLine($"\n[可调参数] {scopeText} {ordered.Count} 项 — 第 {currentPage}/{pageCount} 页（每页 {ParameterPageSize} 项，默认值/覆盖来自 feature_flags.yaml）");
+
+        string? lastGroup = null;
+        foreach (var parameter in ordered.Skip((currentPage - 1) * ParameterPageSize).Take(ParameterPageSize)) {
+            if (!string.Equals(parameter.Group, lastGroup, StringComparison.Ordinal)) {
+                lastGroup = parameter.Group;
+                var groupCount = ordered.Count(candidate => string.Equals(candidate.Group, lastGroup, StringComparison.Ordinal));
+                sb.AppendLine($"  ── {lastGroup} ({groupCount}) ──");
+            }
+            // 与 [安全开关]/[删除阈值] 同一口径：用户看描述和带单位的量，内部 key 只在 verbose 下露出。
+            var env = IsDoctorVerbose() ? $"  [{parameter.Key} → {parameter.Env}]" : string.Empty;
+            sb.AppendLine($"    {parameter.Description}: {FormatParameterValue(parameter)}{env}");
+        }
+
+        var groupScope = group is null ? string.Empty : $" {group}";
+        var paging = currentPage < pageCount
+            ? $"下一页: /doctor params{groupScope} {currentPage + 1}"
+            : "末页";
+        var groupSummary = string.Join(" / ", ordered
+            .GroupBy(static parameter => parameter.Group, StringComparer.Ordinal)
+            .Select(static grouping => $"{grouping.Key}({grouping.Count()})"));
+        sb.AppendLine($"  ── {paging}；按域查看: /doctor params <域>；域: {groupSummary} ──");
+    }
+
+    /// <summary>按参数类型读取当前值（环境变量已覆盖）：整型走单位化，浮点保留至多 4 位小数。</summary>
+    private static string FormatParameterValue(FeatureFlagDefinition parameter) => parameter.Type switch {
+        "long" => FormatThreshold(parameter.Key, FeatureFlagCatalog.GetLong(parameter.Key)),
+        "double" => FeatureFlagCatalog.GetDouble(parameter.Key).ToString("0.####", CultureInfo.InvariantCulture),
+        "float" => FeatureFlagCatalog.GetFloat(parameter.Key).ToString("0.####", CultureInfo.InvariantCulture),
+        _ => FormatThreshold(parameter.Key, FeatureFlagCatalog.GetInt(parameter.Key)),
+    };
 
     private async Task AppendToolCheckAsync(StringBuilder sb, string command, string[] args, string name, CancellationToken cancellationToken) {
         var result = await RunCommandAsync(command, args, cancellationToken).ConfigureAwait(false);

@@ -16,7 +16,7 @@ namespace JoinCode.Abstractions.Tools;
 /// </summary>
 public static class BuildCommandDetector {
     /// <summary>包装器递归展开深度上限 — 防构造深层嵌套把解析拖成 O(n^depth)。</summary>
-    internal const int MaxDepth = 3;
+    internal static readonly int MaxDepth = FeatureFlagCatalog.GetInt("BuildCommandDetector.MaxDepth"); // yaml默认 3
 
     /// <summary><c>dotnet</c> 下会真正跑编译的子命令 — restore/format/run 不在内。</summary>
     private static readonly HashSet<string> BuildVerbs = new(StringComparer.OrdinalIgnoreCase) {

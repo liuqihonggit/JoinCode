@@ -22,7 +22,7 @@ internal sealed class CrossProcessLock : IDisposable {
     private static readonly TimeSpan ClockSkewTolerance = TimeSpan.FromSeconds(2);
 
     /// <summary>租约文件超过该大小时心跳触发压缩重写。</summary>
-    private const int MaxLeaseFileBytes = 32 * 1024;
+    private static readonly int MaxLeaseFileBytes = FeatureFlagCatalog.GetInt("CrossProcessLock.MaxLeaseFileBytes"); // yaml默认 32 * 1024
 
     private readonly IFileSystem _fs;
     private readonly string _leasePath;

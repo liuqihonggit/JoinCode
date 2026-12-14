@@ -9,7 +9,7 @@ public static class AsyncStderrWriter {
     private static readonly ConcurrentQueue<string> _queue = new();
     private static Timer? _drainTimer;
     private static int _drainStarted;
-    private const int MaxQueueSize = 16384;
+    private static readonly int MaxQueueSize = FeatureFlagCatalog.GetInt("AsyncStderrWriter.MaxQueueSize"); // yaml默认 16384
 
     /// <summary>
     /// 非阻塞入队 — 消息入队后立即返回,后台线程异步写入 stderr。

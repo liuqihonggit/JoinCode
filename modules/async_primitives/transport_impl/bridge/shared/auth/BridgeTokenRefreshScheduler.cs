@@ -14,11 +14,11 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
     private readonly Dictionary<string, long> _generations = new();
     private readonly Dictionary<string, int> _failureCounts = new();
 
-    private const int MaxRefreshFailures = 3;
-    private const int FailureRetryDelayMs = 60_000;
-    private const int FallbackRefreshIntervalMs = 30 * 60 * 1000;
+    private static readonly int MaxRefreshFailures = FeatureFlagCatalog.GetInt("BridgeTokenRefreshScheduler.MaxRefreshFailures"); // yaml默认 3
+    private static readonly int FailureRetryDelayMs = FeatureFlagCatalog.GetInt("BridgeTokenRefreshScheduler.FailureRetryDelayMs"); // yaml默认 60_000
+    private static readonly int FallbackRefreshIntervalMs = FeatureFlagCatalog.GetInt("BridgeTokenRefreshScheduler.FallbackRefreshIntervalMs"); // yaml默认 30 * 60 * 1000
     /// <summary>刷新延迟下限（TASK071 #3 — 对齐 TS jwtUtils.ts:157 clamp 30s：buffer 超过 expires_in 时防紧循环）。</summary>
-    private const int MinRefreshDelayMs = 30_000;
+    private static readonly int MinRefreshDelayMs = FeatureFlagCatalog.GetInt("BridgeTokenRefreshScheduler.MinRefreshDelayMs"); // yaml默认 30_000
     private int _disposed;
 
     /// <summary>

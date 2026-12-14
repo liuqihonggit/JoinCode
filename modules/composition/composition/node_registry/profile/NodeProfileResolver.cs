@@ -6,7 +6,7 @@ namespace JoinCode.Composition.NodeRegistry;
 /// 合并顺序：排除 → 新增 → 覆写
 /// </summary>
 public sealed class NodeProfileResolver {
-    private const int MaxInheritanceDepth = 3;
+    private static readonly int MaxInheritanceDepth = FeatureFlagCatalog.GetInt("NodeProfileResolver.MaxInheritanceDepth"); // yaml默认 3
     private readonly FrozenDictionary<string, NodeProfile> _profiles;
     private readonly ILogger<NodeProfileResolver>? _logger;
 

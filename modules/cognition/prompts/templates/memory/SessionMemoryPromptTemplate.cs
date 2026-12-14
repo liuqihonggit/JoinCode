@@ -5,8 +5,8 @@ namespace Core.Prompts.Templates.Memory;
 /// 会话记忆提示词模板 - 用于更新会话笔记
 /// </summary>
 public static class SessionMemoryPromptTemplate {
-    private const int MaxSectionLength = 2000;
-    private const int MaxTotalSessionMemoryTokens = 12000;
+    private static readonly int MaxSectionLength = FeatureFlagCatalog.GetInt("SessionMemoryPromptTemplate.MaxSectionLength"); // yaml默认 2000
+    private static readonly int MaxTotalSessionMemoryTokens = FeatureFlagCatalog.GetInt("SessionMemoryPromptTemplate.MaxTotalSessionMemoryTokens"); // yaml默认 12000
 
     /// <summary>
     /// 默认会话记忆模板 — 正文来自 <c>resources/prompts/templates/memory/session_memory.yml</c> 的 <c>skeleton</c> 块。

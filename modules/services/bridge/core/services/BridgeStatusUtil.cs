@@ -45,7 +45,7 @@ public static class BridgeStatusUtil {
     public const int ToolDisplayExpiryMs = 30_000;
 
     /// <summary>闪烁动画间隔 (150ms)</summary>
-    public const int ShimmerIntervalMs = 150;
+    public static readonly int ShimmerIntervalMs = FeatureFlagCatalog.GetInt("BridgeStatusUtil.ShimmerIntervalMs"); // yaml默认 150
 
     /// <summary>
     /// 返回 HH:MM:SS 格式时间戳 — 对齐 TS 端 timestamp()

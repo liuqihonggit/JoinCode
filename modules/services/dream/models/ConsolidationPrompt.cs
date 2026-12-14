@@ -7,7 +7,7 @@ public static class ConsolidationPrompt {
     /// <summary>记忆入口文件名</summary>
     public const string EntrypointName = "MEMORY.md";
     /// <summary>入口文件最大行数</summary>
-    public const int MaxEntrypointLines = 200;
+    public static readonly int MaxEntrypointLines = FeatureFlagCatalog.GetInt("ConsolidationPrompt.MaxEntrypointLines"); // yaml默认 200
     /// <summary>目录不存在时的引导提示</summary>
     public const string DirExistsGuidance = "如果目录不存在，请先创建它。";
 

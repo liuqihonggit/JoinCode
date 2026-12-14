@@ -9,7 +9,7 @@ public static partial class McpUnicodeSanitizer {
     /// <summary>
     /// 最大迭代轮次 — 防止恶意构造的深层嵌套 Unicode 字符串导致无限循环
     /// </summary>
-    private const int MaxIterations = 10;
+    private static readonly int MaxIterations = FeatureFlagCatalog.GetInt("McpUnicodeSanitizer.MaxIterations"); // yaml默认 10
 
     /// <summary>
     /// 部分清理 Unicode 字符串 — 对齐 TS partiallySanitizeUnicode

@@ -44,9 +44,9 @@ public sealed class DiminishingReturnsResult {
 /// 一条查询的 Reset 会清掉另一条的计数，造成跨查询污染。计数改由每次调用显式传入/返回。
 /// </summary>
 public sealed partial class DiminishingReturnsDetector : ServiceEntity, IDiminishingReturnsDetector {
-    private const double LowValueThreshold = 0.1;
-    private const int ConsecutiveThreshold = 3;
-    private const int MinimumSampleSize = 2;
+    private static readonly double LowValueThreshold = FeatureFlagCatalog.GetDouble("DiminishingReturnsDetector.LowValueThreshold"); // yaml默认 0.1
+    private static readonly int ConsecutiveThreshold = FeatureFlagCatalog.GetInt("DiminishingReturnsDetector.ConsecutiveThreshold"); // yaml默认 3
+    private static readonly int MinimumSampleSize = FeatureFlagCatalog.GetInt("DiminishingReturnsDetector.MinimumSampleSize"); // yaml默认 2
 
     private readonly ITelemetryService? _telemetryService;
 

@@ -20,13 +20,13 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     private static readonly AsyncLocal<ImmutableDag<string>?> _askWaitGraph = new();
 
     /// <summary>背压重试最大次数</summary>
-    public const int BackpressureMaxRetries = 16;
+    public static readonly int BackpressureMaxRetries = FeatureFlagCatalog.GetInt("ActorBase.BackpressureMaxRetries"); // yaml默认 16
 
     /// <summary>有效重试次数 — 优先用背压配置,无配置时用默认常量(P1-1: 可配置化)</summary>
     private int EffectiveMaxRetries => _runtime.Backpressure?.MaxRetries ?? BackpressureMaxRetries;
 
     /// <summary>默认通道容量 — 无显式背压配置时使用,统一有界防 OOM</summary>
-    public const int DefaultChannelCapacity = 2048;
+    public static readonly int DefaultChannelCapacity = FeatureFlagCatalog.GetInt("ActorBase.DefaultChannelCapacity"); // yaml默认 2048
 
     /// <summary>
     /// 构造 Actor — 有界输入/输出通道(默认容量 DefaultChannelCapacity)。

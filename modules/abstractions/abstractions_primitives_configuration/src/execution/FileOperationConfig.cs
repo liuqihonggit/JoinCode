@@ -71,13 +71,13 @@ public sealed record FileOperationConfig {
     /// 客户端限制稍大以保留质量。
     /// TS: IMAGE_MAX_WIDTH = 2000
     /// </summary>
-    public const int ImageMaxWidth = 2000;
+    public static readonly int ImageMaxWidth = FeatureFlagCatalog.GetInt("FileOperationConfig.ImageMaxWidth"); // yaml默认 2000
 
     /// <summary>
     /// 客户端最大图像高度（像素）。
     /// TS: IMAGE_MAX_HEIGHT = 2000
     /// </summary>
-    public const int ImageMaxHeight = 2000;
+    public static readonly int ImageMaxHeight = FeatureFlagCatalog.GetInt("FileOperationConfig.ImageMaxHeight"); // yaml默认 2000
 
     #endregion
 
@@ -89,27 +89,27 @@ public sealed record FileOperationConfig {
     /// 20MB 原始 → ~27MB base64，留余量给对话上下文。
     /// TS: PDF_TARGET_RAW_SIZE = 20 * 1024 * 1024
     /// </summary>
-    public const int PdfTargetRawSize = 20 * 1024 * 1024;
+    public static readonly int PdfTargetRawSize = FeatureFlagCatalog.GetInt("FileOperationConfig.PdfTargetRawSize"); // yaml默认 20 * 1024 * 1024
 
     /// <summary>
     /// PDF 提取大小阈值（3MB）。
     /// 超过此大小的 PDF 需要提取页面而非整文件发送。
     /// TS: PDF_EXTRACT_SIZE_THRESHOLD = 3 * 1024 * 1024
     /// </summary>
-    public const int PdfExtractSizeThreshold = 3 * 1024 * 1024;
+    public static readonly int PdfExtractSizeThreshold = FeatureFlagCatalog.GetInt("FileOperationConfig.PdfExtractSizeThreshold"); // yaml默认 3 * 1024 * 1024
 
     /// <summary>
     /// PDF 单次读取最大页数。
     /// 对齐 TS: PDF_MAX_PAGES_PER_READ = 20
     /// </summary>
-    public const int PdfMaxPagesPerRead = 20;
+    public static readonly int PdfMaxPagesPerRead = FeatureFlagCatalog.GetInt("FileOperationConfig.PdfMaxPagesPerRead"); // yaml默认 20
 
     /// <summary>
     /// PDF 内联读取最大页数。
     /// 超过此页数的 PDF 必须使用 pages 参数指定范围，不允许一次性读取。
     /// TS: PDF_AT_MENTION_INLINE_THRESHOLD = 10
     /// </summary>
-    public const int PdfMaxInlinePageCount = 10;
+    public static readonly int PdfMaxInlinePageCount = FeatureFlagCatalog.GetInt("FileOperationConfig.PdfMaxInlinePageCount"); // yaml默认 10
 
     #endregion
 }

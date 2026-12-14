@@ -9,7 +9,7 @@ public static partial class PsPathValidation {
     /// <summary>
     /// 错误消息中最多显示的目录数
     /// </summary>
-    private const int MaxDirsToList = 5;
+    private static readonly int MaxDirsToList = FeatureFlagCatalog.GetInt("PsPathValidation.MaxDirsToList"); // yaml默认 5
 
     /// <summary>
     /// 检查路径约束 — 顶层入口

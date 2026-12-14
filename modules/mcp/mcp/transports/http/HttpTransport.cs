@@ -13,7 +13,7 @@ public sealed partial class HttpTransport : TransportBase, IMcpTransport {
     private string? _sessionId;
     private string? _lastEventId;
 
-    private const int PostTimeoutMs = 60000;
+    private static readonly int PostTimeoutMs = FeatureFlagCatalog.GetInt("HttpTransport.PostTimeoutMs"); // yaml默认 60000
     private const string StreamableHttpAccept = "application/json, text/event-stream";
 
     /// <summary>IMcpTransport: 收到 JSON-RPC 消息</summary>

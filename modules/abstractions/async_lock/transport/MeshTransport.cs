@@ -163,10 +163,10 @@ public sealed class MeshTransport : ITransportTopology {
     }
 
     /// <summary>连接重试上限。</summary>
-    private const int ConnectRetryLimit = 3;
+    private static readonly int ConnectRetryLimit = FeatureFlagCatalog.GetInt("MeshTransport.ConnectRetryLimit"); // yaml默认 3
 
     /// <summary>连接重试退避基数（毫秒，按尝试次数线性放大）。</summary>
-    private const int ConnectRetryBackoffMs = 100;
+    private static readonly int ConnectRetryBackoffMs = FeatureFlagCatalog.GetInt("MeshTransport.ConnectRetryBackoffMs"); // yaml默认 100
 
     /// <summary>单次连接尝试 — 建管道 + 写握手 + 注册缓存；失败返回 null（重试由调用方决定）。</summary>
     private async ValueTask<MeshPeerConnection?> TryConnectPeerAsync(string peerPid, string pipeName, CancellationToken ct) {

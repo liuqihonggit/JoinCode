@@ -60,3 +60,4 @@ global using BridgePermissionRequest = JoinCode.Transport.Bridge.NdjsonPermissio
 global using ExecutionContext = JoinCode.Abstractions.Execution.ExecutionContext;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using Structura.Collections;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

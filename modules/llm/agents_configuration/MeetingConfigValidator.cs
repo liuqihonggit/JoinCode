@@ -37,7 +37,7 @@ public static class MeetingConfigValidator {
     public const decimal DefaultBudgetUsd = 200m;
 
     /// <summary>轮盘水位线默认阈值 — 与 RoundRobinScheduler.DefaultWaterlineThreshold 一致。</summary>
-    public const int DefaultWaterline = 3;
+    public static readonly int DefaultWaterline = FeatureFlagCatalog.GetInt("MeetingConfigValidator.DefaultWaterline"); // yaml默认 3
 
     /// <summary>发言模式合法取值。</summary>
     private static readonly string[] s_validModes = ["free_chat", "round_robin"];

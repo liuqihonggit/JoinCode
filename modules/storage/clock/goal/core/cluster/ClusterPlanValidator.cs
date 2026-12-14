@@ -5,7 +5,7 @@ namespace Core.Goal;
 /// 集群计划校验器 — 校验分解计划的子任务数量、依赖关系、文件归属等合法性
 /// </summary>
 public sealed partial class ClusterPlanValidator : ServiceEntity, IClusterPlanValidator {
-    private const int MaxSubTasks = 8;
+    private static readonly int MaxSubTasks = FeatureFlagCatalog.GetInt("ClusterPlanValidator.MaxSubTasks"); // yaml默认 8
     private const int MaxFileOverlap = 2;
 
     /// <inheritdoc />

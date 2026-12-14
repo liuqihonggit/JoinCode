@@ -62,10 +62,10 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
     }
 
     /// <summary>查询后端等待引擎 chunk 的轮询间隔（毫秒）— 期间排空子代理事件。</summary>
-    private const int QueryBackendPollIntervalMs = 50;
+    private static readonly int QueryBackendPollIntervalMs = FeatureFlagCatalog.GetInt("QueryLoopMiddleware.QueryBackendPollIntervalMs"); // yaml默认 50
 
     /// <summary>查询后端 chunk 通道容量 — 有界通道向引擎施加背压，防止消费端停滞时无限堆积。</summary>
-    private const int QueryBackendChannelCapacity = 256;
+    private static readonly int QueryBackendChannelCapacity = FeatureFlagCatalog.GetInt("QueryLoopMiddleware.QueryBackendChannelCapacity"); // yaml默认 256
 
     /// <summary>
     /// 查询后端运行状态 — 跨 chunk 累积的收尾数据。

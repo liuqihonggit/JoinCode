@@ -34,7 +34,7 @@ public static class SdkModelSwitchApplier {
     public const string DefaultModelSentinel = "default";
 
     /// <summary>错误信息里列出的候选上限 —— 模型多的供应商列全了读不动。</summary>
-    private const int MaxListedModels = 8;
+    private static readonly int MaxListedModels = FeatureFlagCatalog.GetInt("SdkModelSwitchApplier.MaxListedModels"); // yaml默认 8
 
     /// <summary>
     /// 构造应用器（从容器解析运行期配置）。

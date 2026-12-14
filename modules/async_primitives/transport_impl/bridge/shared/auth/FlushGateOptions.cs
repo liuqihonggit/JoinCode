@@ -5,13 +5,13 @@ namespace JoinCode.Transport.Bridge;
 /// </summary>
 public sealed class FlushGateOptions {
     /// <summary>每批最大条目数</summary>
-    public const int DefaultMaxBatchSize = 100;
+    public static readonly int DefaultMaxBatchSize = FeatureFlagCatalog.GetInt("FlushGateOptions.DefaultMaxBatchSize"); // yaml默认 100
 
     /// <summary>定时刷新间隔（毫秒）</summary>
-    public const int DefaultFlushIntervalMs = 1000;
+    public static readonly int DefaultFlushIntervalMs = FeatureFlagCatalog.GetInt("FlushGateOptions.DefaultFlushIntervalMs"); // yaml默认 1000
 
     /// <summary>最大等待时间（毫秒），超过此时间强制刷新</summary>
-    public const int DefaultMaxWaitMs = 5000;
+    public static readonly int DefaultMaxWaitMs = FeatureFlagCatalog.GetInt("FlushGateOptions.DefaultMaxWaitMs"); // yaml默认 5000
 
     private int _maxBatchSize = DefaultMaxBatchSize;
     /// <summary>每批最大条目数</summary>

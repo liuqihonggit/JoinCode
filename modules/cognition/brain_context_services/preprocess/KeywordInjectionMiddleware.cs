@@ -26,7 +26,7 @@ public sealed partial class KeywordInjectionMiddleware : ServiceEntity, IAnalyze
     private readonly ILogger<KeywordInjectionMiddleware>? _logger;
 
     private const string MissLogFileName = "keyword-misses.json";
-    private const int MaxMissLogSize = 1024 * 1024;
+    private static readonly int MaxMissLogSize = FeatureFlagCatalog.GetInt("KeywordInjectionMiddleware.MaxMissLogSize"); // yaml默认 1024 * 1024
 
     /// <summary>错误行为策略：继续执行后续中间件</summary>
     public ErrorBehavior OnError => ErrorBehavior.Continue;

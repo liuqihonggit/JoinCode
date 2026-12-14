@@ -120,7 +120,7 @@ public sealed partial class LspManager : ServiceEntity, ILspManager {
         _passiveFeedback = passiveFeedback;
         _initActor = new LspInitActor(this, _logger);
     }
-    private const int MaxLspFileSizeBytes = 10_000_000;
+    private static readonly int MaxLspFileSizeBytes = FeatureFlagCatalog.GetInt("LspManager.MaxLspFileSizeBytes"); // yaml默认 10_000_000
 
     private readonly LspServerRegistry _registry = new();
     private readonly ConcurrentDictionary<string, string> _openedFiles = new();

@@ -10,17 +10,17 @@ public class TransportConfiguration : ServiceEntity {
     /// <summary>默认 SSE 端点</summary>
     public const string DefaultSseEndpoint = "http://localhost:3456/sse";
     /// <summary>默认最大重连次数</summary>
-    public const int DefaultMaxReconnectAttempts = 10;
+    public static readonly int DefaultMaxReconnectAttempts = FeatureFlagCatalog.GetInt("TransportConfiguration.DefaultMaxReconnectAttempts"); // yaml默认 10
     /// <summary>默认重连延迟（毫秒）</summary>
-    public const int DefaultReconnectDelayMs = 1000;
+    public static readonly int DefaultReconnectDelayMs = FeatureFlagCatalog.GetInt("TransportConfiguration.DefaultReconnectDelayMs"); // yaml默认 1000
     /// <summary>默认最大重连延迟（毫秒）</summary>
-    public const int DefaultMaxReconnectDelayMs = 30000;
+    public static readonly int DefaultMaxReconnectDelayMs = FeatureFlagCatalog.GetInt("TransportConfiguration.DefaultMaxReconnectDelayMs"); // yaml默认 30000
     /// <summary>默认消息去重容量</summary>
-    public const int DefaultMessageDeduplicationCapacity = 1000;
+    public static readonly int DefaultMessageDeduplicationCapacity = FeatureFlagCatalog.GetInt("TransportConfiguration.DefaultMessageDeduplicationCapacity"); // yaml默认 1000
     /// <summary>默认缓冲区大小（字节）</summary>
-    public const int DefaultBufferSizeBytes = 8192;
+    public static readonly int DefaultBufferSizeBytes = FeatureFlagCatalog.GetInt("TransportConfiguration.DefaultBufferSizeBytes"); // yaml默认 8192
     /// <summary>默认重试延迟（毫秒）</summary>
-    public const int DefaultRetryDelayMs = 1000;
+    public static readonly int DefaultRetryDelayMs = FeatureFlagCatalog.GetInt("TransportConfiguration.DefaultRetryDelayMs"); // yaml默认 1000
 
     /// <summary>首选传输协议，默认 WebSocket</summary>
     public TransportProtocol PreferredProtocol { get; init; } = TransportProtocol.WebSocket;

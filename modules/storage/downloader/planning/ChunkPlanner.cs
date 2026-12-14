@@ -16,10 +16,10 @@ internal static class ChunkPlanner {
     internal const long AutoChunkTarget = 512 * 1024;
 
     /// <summary>自动并发下限:2(即使小文件也切两片,单流的上限就是一条 TCP 的窗口)</summary>
-    internal const int MinAutoThreads = 2;
+    internal static readonly int MinAutoThreads = FeatureFlagCatalog.GetInt("ChunkPlanner.MinAutoThreads"); // yaml默认 2
 
     /// <summary>自动并发上限:16(再多只是排队,且容易触发服务端二级限速)</summary>
-    internal const int MaxAutoThreads = 16;
+    internal static readonly int MaxAutoThreads = FeatureFlagCatalog.GetInt("ChunkPlanner.MaxAutoThreads"); // yaml默认 16
 
     /// <summary>
     /// 自动并发度 — 按文件大小与可用 CPU 自适应,调用方 MaxThreads=0 时用它

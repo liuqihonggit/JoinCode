@@ -6,19 +6,19 @@ namespace Core.Bridge;
 /// </summary>
 public sealed partial class CapacityWakeOptions {
     /// <summary>默认最小实例数</summary>
-    public const int DefaultMinInstances = 1;
+    public static readonly int DefaultMinInstances = FeatureFlagCatalog.GetInt("CapacityWake.DefaultMinInstances"); // yaml默认 1
 
     /// <summary>默认最大实例数</summary>
-    public const int DefaultMaxInstances = 5;
+    public static readonly int DefaultMaxInstances = FeatureFlagCatalog.GetInt("CapacityWake.DefaultMaxInstances"); // yaml默认 5
 
     /// <summary>默认扩容阈值百分比</summary>
-    public const int DefaultScaleUpThresholdPercent = 80;
+    public static readonly int DefaultScaleUpThresholdPercent = FeatureFlagCatalog.GetInt("CapacityWake.DefaultScaleUpThresholdPercent"); // yaml默认 80
 
     /// <summary>默认缩容阈值百分比</summary>
-    public const int DefaultScaleDownThresholdPercent = 20;
+    public static readonly int DefaultScaleDownThresholdPercent = FeatureFlagCatalog.GetInt("CapacityWake.DefaultScaleDownThresholdPercent"); // yaml默认 20
 
     /// <summary>默认检查间隔（毫秒）</summary>
-    public const int DefaultCheckIntervalMs = 5000;
+    public static readonly int DefaultCheckIntervalMs = FeatureFlagCatalog.GetInt("CapacityWake.DefaultCheckIntervalMs"); // yaml默认 5000
 
     /// <summary>最小实例数</summary>
     [JsonPropertyName("minInstances")]

@@ -7,10 +7,10 @@ namespace Tools.Handlers;
 /// </summary>
 public partial class ShellToolHandlers {
     /// <summary>默认阻塞等待上限（毫秒）— 对齐基准 30000。</summary>
-    internal const int DefaultOutputTimeoutMs = 30_000;
+    internal static readonly int DefaultOutputTimeoutMs = FeatureFlagCatalog.GetInt("ShellToolHandlers.BackgroundOutput.DefaultOutputTimeoutMs"); // yaml默认 30_000
 
     /// <summary>等待上限硬上限（毫秒）— 对齐基准 600000。</summary>
-    internal const int MaxOutputTimeoutMs = 600_000;
+    internal static readonly int MaxOutputTimeoutMs = FeatureFlagCatalog.GetInt("ShellToolHandlers.BackgroundOutput.MaxOutputTimeoutMs"); // yaml默认 600_000
 
     /// <summary>取数状态 — 与基准 retrieval_status 同名同义。</summary>
     internal enum ShellOutputRetrieval {

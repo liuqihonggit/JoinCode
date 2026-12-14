@@ -21,7 +21,7 @@ public sealed partial class AgentMemoryService : ServiceEntity, IAgentMemoryServ
     /// <summary>
     /// MEMORY.md 最大字节数 — 对齐 TS MAX_ENTRYPOINT_BYTES
     /// </summary>
-    private const int MaxEntrypointBytes = 25_000;
+    private static readonly int MaxEntrypointBytes = FeatureFlagCatalog.GetInt("AgentMemoryService.MaxEntrypointBytes"); // yaml默认 25_000
 
     private readonly ILogger<AgentMemoryService> _logger;
     private readonly IFileSystem _fs;

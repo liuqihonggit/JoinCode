@@ -95,7 +95,7 @@ public sealed class BridgeInitOptions {
 /// 6. 选择 v2 (env-less) 路径
 /// </summary>
 public static class BridgeInit {
-    private const int TitleMaxLen = 50;
+    private static readonly int TitleMaxLen = FeatureFlagCatalog.GetInt("BridgeInit.TitleMaxLen"); // yaml默认 50
 
     /// <summary>
     /// 初始化 REPL 桥 — 对齐 TS 端 initReplBridge

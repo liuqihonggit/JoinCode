@@ -25,7 +25,7 @@ public sealed class ConsoleSuppressionScope : IDisposable {
 /// TakeSuppressedLines 供 /debuglog 类消费方排水。嵌套 Begin 引用计数，内层退出不恢复不冲刷。
 /// </summary>
 public static class ConsoleSuppressionGate {
-    private const int RingCap = 1024;
+    private static readonly int RingCap = FeatureFlagCatalog.GetInt("ConsoleSuppressionGate.RingCap"); // yaml默认 1024
     // 并发写者（任意线程 Console 调用）只入队；Begin/End 由 TUI 生命周期单线程持有
     private static readonly ConcurrentQueue<string> Ring = new();
     private static int _ringCount;

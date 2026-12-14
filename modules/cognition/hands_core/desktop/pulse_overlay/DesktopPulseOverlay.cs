@@ -11,7 +11,7 @@ internal sealed class DesktopPulseOverlay : IDisposable {
     private PulseState _state = new();
     private bool _disposed;
 
-    private const int FrameCount = 10;
+    private static readonly int FrameCount = FeatureFlagCatalog.GetInt("DesktopPulseOverlay.FrameCount"); // yaml默认 10
     private const int NullBrush = 5;
 
     /// <summary>启动透明窗口 + 消息循环（阻塞当前线程直到窗口关闭）</summary>

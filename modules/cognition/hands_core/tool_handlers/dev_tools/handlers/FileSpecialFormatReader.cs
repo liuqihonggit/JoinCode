@@ -8,7 +8,7 @@ internal sealed class FileSpecialFormatReader {
     private static readonly FrozenSet<string> ImageExtensions = FrozenSet.ToFrozenSet(
         ImageMediaTypeHelper.Extensions, StringComparer.OrdinalIgnoreCase);
 
-    private const int DefaultMaxReadTokens = 25000;
+    private static readonly int DefaultMaxReadTokens = FeatureFlagCatalog.GetInt("FileSpecialFormatReader.DefaultMaxReadTokens"); // yaml默认 25000
 
     private readonly IFileSystem _fs;
     private readonly FileOperationConfig _config;

@@ -54,3 +54,4 @@ global using System.Text.Json;
 global using System.Text.Json.Serialization;
 global using System.Text.Encodings.Web;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

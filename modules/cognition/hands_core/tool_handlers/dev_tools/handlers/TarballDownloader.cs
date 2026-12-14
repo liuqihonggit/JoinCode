@@ -23,7 +23,7 @@ public sealed class TarballDownloader {
 
     private const string AcceptHeader = "application/vnd.github+json";
     private const string UserAgent = "jcc/1.0";
-    private const int MaxRetries = 3;
+    private static readonly int MaxRetries = FeatureFlagCatalog.GetInt("TarballDownloader.MaxRetries"); // yaml默认 3
 
     /// <summary>
     /// 构造 tarball 下载器。

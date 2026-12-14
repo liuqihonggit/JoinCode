@@ -20,10 +20,10 @@ public sealed partial class MicrocompactService : ServiceEntity, IMicrocompactSe
     private readonly IClockService _clock;
 
     /// <summary>粗略估算：每4字节≈1个token（英文为主时约4字符/token）</summary>
-    private const int BytesPerToken = 4;
+    private static readonly int BytesPerToken = FeatureFlagCatalog.GetInt("MicrocompactService.BytesPerToken"); // yaml默认 4
 
     /// <summary>图片/文档类内容块的固定token估算值 — 对齐 TS 端逻辑</summary>
-    private const int ImageMaxTokenSize = 2000;
+    private static readonly int ImageMaxTokenSize = FeatureFlagCatalog.GetInt("MicrocompactService.ImageMaxTokenSize"); // yaml默认 2000
 
     /// <summary>
     /// 可压缩的工具名集合 — 按分类自动收集，新增工具只需加枚举值即可

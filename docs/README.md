@@ -177,6 +177,7 @@ modules/<domain>/docs/
 
 | 日期 | 变更 |
 |------|------|
+| 2026-12-14 | 新增 TASK232 + ADR 0213 §6：**可调参数全量 YAML 化**。盘点全仓 4126 个 const 分三层，248 个可调参数进 `feature_flags.yaml` 的 `parameters:` 段；`FeatureFlagCatalog` 支持 double/float；消费点 `const` → `static readonly` 从目录读（185 文件、50 工程 GlobalUsings）；门禁去 pyyaml 改零依赖解析；`/doctor` 新增 `[可调参数]` 节展示 248 项。全量编译 0/0，默认值对账 0 漂移，真机环境变量覆盖生效。手写注册 63 处逐类评估后结论：均不适合 YAML 零件化（测试专用/运行时实例/框架 API/独立入口），台账维持不恶化。 |
 | 2026-12-14 | 新增 ADR 0213 + TASK231：执行工具 YAML 注册（`execution_tools.yaml`）与安全开关 YAML 统一（`feature_flags.yaml`）；新增 `delete_path` 结构化删除工具、0.5GB/1000 文件硬闸、ReparsePoint/枚举不完整阻断、PowerShell 5.1 删除拒绝与 `.ps1` 删除扫描；Bypass/Unattended 删除收口；权限管道人类审批信号（Ask 批准后跳过 AI 自证）；间接删除展开（bash -c/xargs/find -exec）；系统路径黑名单；软删除隔离区（`delete_path` + `file_delete` → `.jcc/trash` + manifest + 惰性到期清理）；`/doctor` 增加 `[执行工具]` / `[安全开关]` 诊断节。 |
 | 2026-12-14 | 新增 ADR 0212 + TASK229：**Windows 大小写不敏感仓库体检**。新建仓库（`gh repo create --source`）后只读检测 `core.ignorecase`、文件系统敏感性与仅大小写差异路径，输出处置选项但不自动改配置、不自动全小写；`/doctor` 增加 `[仓库大小写]` 诊断节；开关 `JCC_REPO_CASE_AUDIT` 默认启用。 |
 | 2026-12-14 | 新增 FIX010：删除确认目标解析与逃逸面收口——cmd `/s /q` 被 `ReferencedPaths` 当路径、多目标只看第一个、相对路径未按工作目录解析、单引号提示死循环、外层分类退让口未限定删除命令、目录 ReparsePoint 未跳过；逐项修复并补 8 个定向回归。 |

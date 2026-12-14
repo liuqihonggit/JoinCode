@@ -12,7 +12,7 @@ public sealed partial class PendingConfirmationQueue : ServiceEntity, JoinCode.A
     private static readonly TimeSpan DefaultTtl = TimeSpan.FromMinutes(30);
 
     /// <summary>默认票据上限 — 超过后丢弃最旧票据，避免长时间运行内存无界增长。</summary>
-    private const int DefaultMaxEntries = 200;
+    private static readonly int DefaultMaxEntries = FeatureFlagCatalog.GetInt("PendingConfirmationQueue.DefaultMaxEntries"); // yaml默认 200
 
     /// <summary>单条字符串参数展示上限（字符）。</summary>
     private const int MaxArgumentTextLength = 512;
@@ -21,7 +21,7 @@ public sealed partial class PendingConfirmationQueue : ServiceEntity, JoinCode.A
     private const int MaxArgumentKeys = 32;
 
     /// <summary>参数键名展示上限（字符）。</summary>
-    private const int MaxArgumentKeyLength = 64;
+    private static readonly int MaxArgumentKeyLength = FeatureFlagCatalog.GetInt("PendingConfirmationQueue.MaxArgumentKeyLength"); // yaml默认 64
 
     /// <summary>参数值中的内联密钥模式（<c>token=...</c>、<c>password: ...</c> 等）。</summary>
     private static readonly Regex InlineSecretPattern = new(

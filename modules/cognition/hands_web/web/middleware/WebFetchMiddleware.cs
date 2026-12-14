@@ -15,8 +15,8 @@ public sealed partial class WebFetchMiddleware : ServiceEntity, IWebMiddleware {
         _apiClient = apiClient;
         _dnsResolver = dnsResolver ?? Dns.GetHostAddresses;
     }
-    private const int MaxRedirects = 10;
-    private const int MaxHttpContentLength = 10 * 1024 * 1024;
+    private static readonly int MaxRedirects = FeatureFlagCatalog.GetInt("WebFetchMiddleware.MaxRedirects"); // yaml默认 10
+    private static readonly int MaxHttpContentLength = FeatureFlagCatalog.GetInt("WebFetchMiddleware.MaxHttpContentLength"); // yaml默认 10 * 1024 * 1024
 
     private readonly IApiClient _apiClient;
 

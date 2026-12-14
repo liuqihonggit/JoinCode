@@ -12,7 +12,7 @@ public static class NamedPipeFactory {
     /// <para>足够容纳多条消息,避免写操作因缓冲区满而阻塞。</para>
     /// <para>历史根因: �" 缓冲区大小为0,写操作阻塞直到对端读取,导致死锁。</para>
     /// </summary>
-    public const int PipeBufferSize = 65536;
+    public static readonly int PipeBufferSize = FeatureFlagCatalog.GetInt("NamedPipeFactory.PipeBufferSize"); // yaml默认 65536
 
     /// <summary>
     /// 管道选项 — Asynchronous,支持异步读写。

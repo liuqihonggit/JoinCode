@@ -6,8 +6,8 @@ namespace JoinCode.Cli.Commands.Prefix;
 /// </summary>
 [PrefixCommand(Prefix = "!", Description = "执行 shell 命令，输出发送给 AI 分析", TriggersAi = true)]
 public sealed class ShellPrefixCommandHandler : IPrefixCommandHandler {
-    private const int DefaultTimeoutMs = 30_000;
-    private const int MaxOutputChars = 50_000;
+    private static readonly int DefaultTimeoutMs = FeatureFlagCatalog.GetInt("ShellPrefixCommandHandler.DefaultTimeoutMs"); // yaml默认 30_000
+    private static readonly int MaxOutputChars = FeatureFlagCatalog.GetInt("ShellPrefixCommandHandler.MaxOutputChars"); // yaml默认 50_000
 
     /// <inheritdoc/>
     public string Prefix => "!";

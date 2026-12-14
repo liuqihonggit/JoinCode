@@ -47,7 +47,12 @@ public static class FeatureFlagCatalog {
 
         var flags = ParseSection(root, "flags", source);
         var thresholds = ParseSection(root, "thresholds", source);
-        return new FeatureFlagCatalogData(flags, thresholds);
+        // parameters 段（ADR 0213 扩展）：可选，缺失时为空，兼容旧 YAML。
+        var parameters = root.Children.TryGetValue(new YamlScalarNode("parameters"), out var paramNode)
+            && paramNode is YamlSequenceNode paramSeq && paramSeq.Children.Count > 0
+                ? ParseSection(root, "parameters", source)
+                : FrozenDictionary<string, FeatureFlagDefinition>.Empty;
+        return new FeatureFlagCatalogData(flags, thresholds, parameters);
     }
 
     private static FrozenDictionary<string, FeatureFlagDefinition> ParseSection(
@@ -104,11 +109,11 @@ public static class FeatureFlagCatalog {
         return bool.TryParse(definition.DefaultValue, out var fallback) && fallback;
     }
 
-    /// <summary>读取整型阈值：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
-    /// <param name="key">阈值键名。</param>
+    /// <summary>读取整型参数：环境变量优先，未设置/非法回退 YAML 默认值。同时查 thresholds 与 parameters 段。</summary>
+    /// <param name="key">参数键名。</param>
     /// <returns>整数值。</returns>
     public static int GetInt(string key) {
-        var definition = RequireDefinition(Default.Thresholds, key, "thresholds");
+        var definition = RequireNumber(key, "int");
         var raw = Environment.GetEnvironmentVariable(definition.Env);
         if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)) {
             return value;
@@ -118,11 +123,11 @@ public static class FeatureFlagCatalog {
             : 0;
     }
 
-    /// <summary>读取长整型阈值：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
-    /// <param name="key">阈值键名。</param>
+    /// <summary>读取长整型参数：环境变量优先，未设置/非法回退 YAML 默认值。同时查 thresholds 与 parameters 段。</summary>
+    /// <param name="key">参数键名。</param>
     /// <returns>长整数值。</returns>
     public static long GetLong(string key) {
-        var definition = RequireDefinition(Default.Thresholds, key, "thresholds");
+        var definition = RequireNumber(key, "long");
         var raw = Environment.GetEnvironmentVariable(definition.Env);
         if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)) {
             return value;
@@ -130,6 +135,26 @@ public static class FeatureFlagCatalog {
         return long.TryParse(definition.DefaultValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var fallback)
             ? fallback
             : 0;
+    }
+
+    /// <summary>在 thresholds 与 parameters 两段查找数值定义，按期望类型校验。</summary>
+    /// <param name="key">参数键名。</param>
+    /// <param name="expectedType">期望类型（int/long）。</param>
+    /// <returns>定义。</returns>
+    private static FeatureFlagDefinition RequireNumber(string key, string expectedType) {
+        var data = Default;
+        FeatureFlagDefinition? definition = null;
+        if (data.Thresholds.TryGetValue(key, out var t)) definition = t;
+        else if (data.Parameters.TryGetValue(key, out var p)) definition = p;
+        if (definition is null) {
+            throw new InvalidOperationException(
+                $"[FEATURE-FLAG-CONFIG] thresholds/parameters 均未登记 '{key}'；请在 resources/config/feature_flags.yaml 补充定义");
+        }
+        if (definition.Type != expectedType) {
+            throw new InvalidOperationException(
+                $"[FEATURE-FLAG-CONFIG] 参数 '{key}' 的 type 是 '{definition.Type}'，期望 '{expectedType}'");
+        }
+        return definition;
     }
 
     private static FeatureFlagDefinition RequireDefinition(
@@ -140,7 +165,42 @@ public static class FeatureFlagCatalog {
                 $"[FEATURE-FLAG-CONFIG] {section} 未登记 '{key}'；请在 resources/config/feature_flags.yaml 补充定义");
     }
 
-    private static readonly FrozenSet<string> AllowedTypes = new[] { "bool", "int", "long" }
+    /// <summary>读取浮点参数：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
+    /// <param name="key">参数键名。</param>
+    /// <returns>双精度值。</returns>
+    public static double GetDouble(string key) {
+        var definition = RequireParameter(key, "double");
+        var raw = Environment.GetEnvironmentVariable(definition.Env);
+        if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) {
+            return value;
+        }
+        return double.TryParse(definition.DefaultValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var fallback)
+            ? fallback
+            : 0d;
+    }
+
+    /// <summary>读取单精度参数：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
+    /// <param name="key">参数键名。</param>
+    /// <returns>单精度值。</returns>
+    public static float GetFloat(string key) => (float)GetDouble(key);
+
+    private static FeatureFlagDefinition RequireParameter(string key, string expectedType) {
+        var parameters = Default.Parameters;
+        if (!parameters.TryGetValue(key, out var definition)) {
+            throw new InvalidOperationException(
+                $"[FEATURE-FLAG-CONFIG] parameters 未登记 '{key}'；请在 resources/config/feature_flags.yaml 补充定义");
+        }
+        // double 与 float 在读取侧都用 double 解析，互相兼容。
+        var compatible = expectedType == definition.Type
+            || (expectedType is "double" or "float" && definition.Type is "double" or "float");
+        if (!compatible) {
+            throw new InvalidOperationException(
+                $"[FEATURE-FLAG-CONFIG] 参数 '{key}' 的 type 是 '{definition.Type}'，期望 '{expectedType}'");
+        }
+        return definition;
+    }
+
+    private static readonly FrozenSet<string> AllowedTypes = new[] { "bool", "int", "long", "double", "float" }
         .ToFrozenSet(StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> AllowedKeys = new[] {
@@ -197,16 +257,19 @@ public static class FeatureFlagCatalog {
     }
 }
 
-/// <summary>开关/阈值目录数据（不可变）。</summary>
+/// <summary>开关/阈值/参数目录数据（不可变）。</summary>
 public sealed class FeatureFlagCatalogData {
     /// <summary>创建数据快照。</summary>
     /// <param name="flags">布尔开关。</param>
     /// <param name="thresholds">数值阈值。</param>
+    /// <param name="parameters">可调参数（ADR 0213 扩展）。</param>
     public FeatureFlagCatalogData(
         FrozenDictionary<string, FeatureFlagDefinition> flags,
-        FrozenDictionary<string, FeatureFlagDefinition> thresholds) {
+        FrozenDictionary<string, FeatureFlagDefinition> thresholds,
+        FrozenDictionary<string, FeatureFlagDefinition>? parameters = null) {
         Flags = flags;
         Thresholds = thresholds;
+        Parameters = parameters ?? FrozenDictionary<string, FeatureFlagDefinition>.Empty;
     }
 
     /// <summary>布尔开关。</summary>
@@ -214,4 +277,7 @@ public sealed class FeatureFlagCatalogData {
 
     /// <summary>数值阈值。</summary>
     public FrozenDictionary<string, FeatureFlagDefinition> Thresholds { get; }
+
+    /// <summary>可调参数（含 double/float）。</summary>
+    public FrozenDictionary<string, FeatureFlagDefinition> Parameters { get; }
 }

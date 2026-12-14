@@ -48,10 +48,10 @@ public sealed class BridgePollIntervalConfig {
 /// </summary>
 public static class BridgePollConfig {
     /// <summary>轮询间隔最小值（毫秒）</summary>
-    private const int MinPollIntervalMs = 100;
+    private static readonly int MinPollIntervalMs = FeatureFlagCatalog.GetInt("BridgePollConfig.MinPollIntervalMs"); // yaml默认 100
 
     /// <summary>回收超时最小值（毫秒）— 对齐 TS 端 .min(1)</summary>
-    private const int MinReclaimMs = 1;
+    private static readonly int MinReclaimMs = FeatureFlagCatalog.GetInt("BridgePollConfig.MinReclaimMs"); // yaml默认 1
 
     /// <summary>5分钟缓存刷新窗口 — 对齐 TS 端 getFeatureValue_CACHED_WITH_REFRESH</summary>
     private static readonly TimeSpan _cacheRefreshWindow = TimeSpan.FromMinutes(5);

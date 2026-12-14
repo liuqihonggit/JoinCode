@@ -7,7 +7,7 @@ namespace Core.Planning;
 /// 同一 session 内缓存 slug，保证进出 plan mode 覆盖同一文件
 /// </summary>
 internal static class PlanSlugGenerator {
-    private const int MaxSlugRetries = 10;
+    private static readonly int MaxSlugRetries = FeatureFlagCatalog.GetInt("PlanSlugGenerator.MaxSlugRetries"); // yaml默认 10
 
     private static readonly string[] Adjectives =
     new[] {

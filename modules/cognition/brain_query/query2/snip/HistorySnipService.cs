@@ -116,7 +116,7 @@ public sealed class SnipResult {
 /// 历史裁剪服务实现 — 按策略选择可移除消息并应用裁剪
 /// </summary>
 public sealed partial class HistorySnipService : ServiceEntity, IHistorySnipService {
-    private const int EstimatedCharsPerToken = 4;
+    private static readonly int EstimatedCharsPerToken = FeatureFlagCatalog.GetInt("HistorySnipService.EstimatedCharsPerToken"); // yaml默认 4
     private readonly ITelemetryService? _telemetryService;
 
     /// <summary>

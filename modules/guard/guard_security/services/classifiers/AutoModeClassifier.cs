@@ -140,6 +140,16 @@ public sealed partial class AutoModeClassifier : ServiceEntity, IAutoModeClassif
             };
         }
 
+        // delete_path 的 dry_run 只枚举与计量、不删任何东西：按敏感工具要审批，会让「先看清再决定」这条路走不通
+        if (IsDeletePathPreview(request)) {
+            return new ClassificationResult {
+                Classification = SecurityClassification.Safe,
+                Confidence = 0.95,
+                Reason = "删除预览（只读，不执行删除）",
+                Action = SecurityAction.AutoApprove
+            };
+        }
+
         if (IsDangerousCommand(request)) {
             return new ClassificationResult {
                 Classification = SecurityClassification.Dangerous,
@@ -191,6 +201,14 @@ public sealed partial class AutoModeClassifier : ServiceEntity, IAutoModeClassif
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsWriteOperation(OperationType operationType)
         => BitMask.Contains(WriteOperationMask, operationType);
+
+    /// <summary>
+    /// delete_path 且 <c>dry_run=true</c> —— 只读预览，不删除任何目标。
+    /// </summary>
+    private static bool IsDeletePathPreview(ClassificationRequest request) =>
+        string.Equals(request.ToolName, FileToolNameEnumConstants.DeletePath, StringComparison.OrdinalIgnoreCase)
+        && request.Parameters.TryGetValue("dry_run", out var dryRun)
+        && dryRun.ValueKind == JsonValueKind.True;
 
     private static bool IsDangerousCommand(ClassificationRequest request) {
         if (!request.Parameters.TryGetValue("command", out var commandObj) || commandObj.ValueKind != JsonValueKind.String || commandObj.GetString() is not string command) {

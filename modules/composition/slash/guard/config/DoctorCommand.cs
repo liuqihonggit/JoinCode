@@ -28,7 +28,9 @@ public sealed class DoctorCommand : ChatCommandBase {
 
         sb.AppendLine("\n[.NET 运行时]");
         var snapshot = JoinCode.Abstractions.Utils.EnvironmentSnapshot.CaptureQuick();
-        sb.AppendLine($"  版本: {snapshot.RuntimeVersion}");
+        // 「版本: 10.0.9」+「框架: .NET 10.0.9」是同一件事说两遍：能合并就只留框架描述
+        if (!snapshot.FrameworkDescription.Contains(snapshot.RuntimeVersion, StringComparison.OrdinalIgnoreCase))
+            sb.AppendLine($"  版本: {snapshot.RuntimeVersion}");
         sb.AppendLine($"  框架: {snapshot.FrameworkDescription}");
         sb.AppendLine($"  OS: {snapshot.OsDescription}");
         sb.AppendLine($"  架构: {snapshot.ProcessArchitecture}");
@@ -155,32 +157,93 @@ public sealed class DoctorCommand : ChatCommandBase {
         null => "未设置（按 Git 默认）",
     };
 
-    /// <summary>执行工具治理现状 — ADR 0213：展示登记数与删除能力防护归属。</summary>
+    /// <summary>执行工具治理现状 — ADR 0213：按防护归属分组，默认只给摘要。</summary>
     private static void AppendExecutionToolStatus(StringBuilder sb) {
         sb.AppendLine("\n[执行工具]");
         var registry = ExecutionToolRegistry.Default;
-        var deletionCapable = registry.Tools.Values.Count(static tool => tool.DeletionCapable);
-        sb.AppendLine($"  已登记: {registry.Tools.Count} 个（删除能力 {deletionCapable} 个）");
-        foreach (var tool in registry.Tools.Values
-                     .Where(static tool => tool.DeletionCapable)
-                     .OrderBy(static tool => tool.Id, StringComparer.Ordinal)) {
-            sb.AppendLine($"    - {tool.Id}: {tool.DeletionGuard}");
+        var deletionTools = registry.Tools.Values
+            .Where(static tool => tool.DeletionCapable)
+            .OrderBy(static tool => tool.Id, StringComparer.Ordinal)
+            .ToList();
+        sb.AppendLine($"  已登记 {registry.Tools.Count} 个工具，其中 {deletionTools.Count} 个具备删除能力");
+
+        // 19 个工具逐个列「- id: guard」只有内部人看得懂：按防护归属分组，一行一类，先说这条路靠什么防
+        foreach (var group in deletionTools
+                     .GroupBy(static tool => tool.DeletionGuard, StringComparer.Ordinal)
+                     .OrderBy(static g => g.Key, StringComparer.Ordinal)) {
+            var ids = string.Join(" / ", group.Select(static tool => tool.Id));
+            sb.AppendLine($"    {DescribeDeletionGuard(group.Key)}: {ids}");
+        }
+
+        if (IsDoctorVerbose()) {
+            foreach (var tool in registry.Tools.Values.OrderBy(static tool => tool.Id, StringComparer.Ordinal)) {
+                sb.AppendLine($"    · {tool.Id}: {tool.DeletionGuard}, 删除能力={tool.DeletionCapable}");
+            }
+        } else {
+            sb.AppendLine($"    （完整工具清单: 设置 JCC_DOCTOR_VERBOSE=1 后重跑 /doctor）");
         }
     }
 
+    /// <summary>删除防护归属的中文说明 — 值来自 resources/tools/execution_tools.yaml 的 deletion_guard。</summary>
+    private static string DescribeDeletionGuard(string guard) => guard switch {
+        "shell-pipeline" => "Shell 命令链（二阶段确认 + 容量事实）",
+        "dedicated-tool" => "专用删除工具（先枚举计量，再逐项删，写审计）",
+        "code-scan" => "代码扫描（拦截 File.Delete 一类调用）",
+        "static-scan" => "脚本静态扫描（拦截删除 cmdlet）",
+        "desktop-policy" => "桌面操作策略（可间接操作删除 UI）",
+        "process-policy" => "进程操作策略",
+        "plan-policy" => "计划步骤策略",
+        "sandbox" => "沙箱边界",
+        "remote-policy" => "远端策略（本机不可控）",
+        _ => guard,
+    };
+
+    private static bool IsDoctorVerbose() =>
+        string.Equals(Environment.GetEnvironmentVariable("JCC_DOCTOR_VERBOSE"), "1", StringComparison.Ordinal);
+
     /// <summary>安全开关与阈值现状 — ADR 0213：默认值来自 feature_flags.yaml。</summary>
     private static void AppendSafetyFlagStatus(StringBuilder sb) {
+        // 开关与阈值分开：布尔混在「1024/1000/7」里，用户既看不出单位，也分不清哪些是能关掉的开关
         sb.AppendLine("\n[安全开关]");
         foreach (var flag in FeatureFlagCatalog.Default.Flags.Values
                      .OrderBy(static flag => flag.Group, StringComparer.Ordinal)
                      .ThenBy(static flag => flag.Key, StringComparer.Ordinal)) {
-            sb.AppendLine($"  {flag.Key}: {(FeatureFlagCatalog.GetBool(flag.Key) ? "启用" : "关闭")} ({flag.Env})");
+            var state = FeatureFlagCatalog.GetBool(flag.Key) ? "启用" : "关闭";
+            var env = IsDoctorVerbose() ? $"  [{flag.Key} → {flag.Env}]" : $"  [{flag.Env}]";
+            sb.AppendLine($"  {flag.Description}: {state}{env}");
         }
+
+        sb.AppendLine("\n[删除阈值]");
         foreach (var threshold in FeatureFlagCatalog.Default.Thresholds.Values
                      .OrderBy(static threshold => threshold.Key, StringComparer.Ordinal)) {
-            var value = threshold.Type == "long" ? FeatureFlagCatalog.GetLong(threshold.Key) : FeatureFlagCatalog.GetInt(threshold.Key);
-            sb.AppendLine($"  {threshold.Key}: {value.ToString(CultureInfo.InvariantCulture)} ({threshold.Env})");
+            var raw = threshold.Type == "long"
+                ? FeatureFlagCatalog.GetLong(threshold.Key)
+                : FeatureFlagCatalog.GetInt(threshold.Key);
+            sb.AppendLine($"  {threshold.Description}: {FormatThreshold(threshold.Key, raw)}  [{threshold.Env}]");
         }
+    }
+
+    /// <summary>
+    /// 阈值单位化 — 裸字节/裸毫秒对用户没有刻度感（1048576 到底多大？）。
+    /// </summary>
+    private static string FormatThreshold(string key, long value) {
+        if (key.EndsWith("Bytes", StringComparison.Ordinal)) {
+            const double kib = 1024d, mib = kib * 1024, gib = mib * 1024;
+            var text = value >= gib ? $"{value / gib:0.##} GiB"
+                : value >= mib ? $"{value / mib:0.##} MiB"
+                : value >= kib ? $"{value / kib:0.##} KiB"
+                : $"{value} 字节";
+            return $"{text}（{value.ToString(CultureInfo.InvariantCulture)} 字节）";
+        }
+
+        if (key.EndsWith("Ms", StringComparison.Ordinal))
+            return $"{value.ToString(CultureInfo.InvariantCulture)} ms";
+        if (key.EndsWith("Days", StringComparison.Ordinal))
+            return $"{value.ToString(CultureInfo.InvariantCulture)} 天";
+        if (key.Contains("Files", StringComparison.Ordinal))
+            return $"{value.ToString(CultureInfo.InvariantCulture)} 个文件";
+
+        return value.ToString(CultureInfo.InvariantCulture);
     }
 
     private async Task AppendToolCheckAsync(StringBuilder sb, string command, string[] args, string name, CancellationToken cancellationToken) {

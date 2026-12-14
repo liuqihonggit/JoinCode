@@ -212,12 +212,17 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         });
 
         if (action != PermissionConfirmAction.Allow && action != PermissionConfirmAction.AlwaysAllow) {
-            _logger.LogWarning("用户拒绝工具执行: {ToolName}", toolName);
+            // 预期结果（用户拒绝 / 无法询问）不是故障：降到 Debug，终端只留一条可行动的说明
+            _logger.LogDebug("工具执行未获批准: {ToolName} (automatic={Automatic})", toolName, confirmResult.AutomaticDenial);
             // TASK069-P3 — 拒绝时带上用户按 Tab 填写的说明（对齐基准 REJECT_MESSAGE_WITH_REASON_PREFIX）：
             // 只说「被拒绝」模型只能干等，带上原话它才知道该换哪种做法。无说明时保持原文案（现状零变化）。
-            var deniedReason = confirmResult.Feedback is null
-                ? $"用户拒绝工具执行: {toolName}"
-                : $"用户拒绝工具执行: {toolName}" + Environment.NewLine + $"用户对后续做法的说明: {confirmResult.Feedback}";
+            var deniedReason = confirmResult.AutomaticDenial
+                ? $"当前是非交互环境（-p / 管道输入），无法弹出确认，已自动拒绝: {toolName}。"
+                  + Environment.NewLine
+                  + "请在交互界面重试（会弹确认），或改用不会破坏数据的等价操作。"
+                : confirmResult.Feedback is null
+                    ? $"用户拒绝工具执行: {toolName}"
+                    : $"用户拒绝工具执行: {toolName}" + Environment.NewLine + $"用户对后续做法的说明: {confirmResult.Feedback}";
             var deniedError = ToolErrorJsonBuilder.ToToolResult(ToolErrorType.PermissionDenied, deniedReason, toolName, ToolErrorCode.PermissionDeniedByUser);
             CompleteExecutionEntity(context);
             RaiseToolExecutionCompleted(toolName, deniedError, arguments);

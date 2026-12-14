@@ -65,7 +65,7 @@ public partial class FileToolHandlers {
 
         if (dry_run) {
             return ToolResultBuilder.Success()
-                .WithText($"删除预览（未执行）：{BuildPlanSummary(plan)}")
+                .WithText($"删除预览（未执行，未改动任何文件）\n{BuildPlanSummary(plan)}")
                 .Build();
         }
 
@@ -293,8 +293,10 @@ public partial class FileToolHandlers {
     }
 
     private static string BuildPlanSummary(DeletionPlan plan) =>
-        $"{plan.Target}（{(plan.IsDirectory ? "目录" : "文件")}；{plan.Files.Count} 文件 / {plan.Directories.Count} 目录 / "
-        + $"{DeletionFacts.FormatBytes(plan.TotalBytes)}；指纹 {plan.Fingerprint}）";
+        $"- 目标：{plan.Target}（{(plan.IsDirectory ? "目录" : "文件")}）"
+        + $"\n- 规模：{plan.Files.Count} 文件 / {plan.Directories.Count} 目录 / {DeletionFacts.FormatBytes(plan.TotalBytes)}"
+        + $"\n- 指纹：{plan.Fingerprint}（清单变化即变化，可用来确认前后一致）"
+        + "\n- 下一步：确认无误后去掉 dry_run 重试；默认先移入隔离区（保留 7 天，可回滚）";
 
     private static ToolResult BuildDeletePathError(string target, string message) {
         var fullMessage = $"{message}\n目标：{target}";

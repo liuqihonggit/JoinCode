@@ -189,8 +189,11 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
                 IsError = isError
             });
         } else {
-            using var _ = TerminalHelper.SetColor(isError ? ConsoleColor.Red : ConsoleColor.DarkGray);
-            var status = isError ? ToolExecutionStatus.Fail : ToolExecutionStatus.Ok;
+            using var _ = TerminalHelper.SetColor(
+                isPermissionDenial ? ConsoleColor.Yellow : isError ? ConsoleColor.Red : ConsoleColor.DarkGray);
+            var status = isPermissionDenial
+                ? ToolExecutionStatus.Denied
+                : isError ? ToolExecutionStatus.Fail : ToolExecutionStatus.Ok;
             var glyph = status.ToValue();
             TerminalHelper.WriteLine($"[{glyph}] {toolName}");
             var displayText = ToolErrorFormatter.ExtractMessage(resultText, isError);

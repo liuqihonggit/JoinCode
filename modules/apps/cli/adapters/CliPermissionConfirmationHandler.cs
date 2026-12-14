@@ -24,11 +24,11 @@ public sealed class CliPermissionConfirmationHandler : IPermissionConfirmationHa
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(PermissionConfirmResult.Of(PermissionConfirmAction.Deny));
 
-        return Task.FromResult(PermissionConfirmResult.Of(ConfirmBlocking(toolName, confirmationPrompt, ruleContent)));
+        return Task.FromResult(ConfirmBlocking(toolName, confirmationPrompt, ruleContent));
     }
 
     /// <summary>同步阻塞确认 — 复用 REPL 单通道门控读取 stdin（CLI 专属交互形态）</summary>
-    private PermissionConfirmAction ConfirmBlocking(string toolName, string confirmationPrompt, string? ruleContent) {
+    private PermissionConfirmResult ConfirmBlocking(string toolName, string confirmationPrompt, string? ruleContent) {
         Cli.TerminalHelper.WriteLine();
         using (Cli.TerminalHelper.SetColor(ConsoleColor.Cyan))
             Cli.TerminalHelper.WriteRaw("^ ");
@@ -49,8 +49,8 @@ public sealed class CliPermissionConfirmationHandler : IPermissionConfirmationHa
             Cli.TerminalHelper.WriteRaw("(y)允许 / (a)始终允许 / (n)拒绝 [n]: ");
 
         if (Cli.TerminalHelper.IsInputRedirected || Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
-            Cli.TerminalHelper.WriteLine("非交互环境，自动拒绝");
-            return PermissionConfirmAction.Deny;
+            Cli.TerminalHelper.WriteLine("非交互环境，无法询问，已自动拒绝（交互界面里重试会弹确认）");
+            return PermissionConfirmResult.Of(PermissionConfirmAction.Deny, automaticDenial: true);
         }
 
         try {
@@ -63,14 +63,14 @@ public sealed class CliPermissionConfirmationHandler : IPermissionConfirmationHa
 
             Cli.TerminalHelper.NewLine();
 
-            return input.Trim().ToLowerInvariant() switch {
+            return PermissionConfirmResult.Of(input.Trim().ToLowerInvariant() switch {
                 "y" or "yes" => PermissionConfirmAction.Allow,
                 "a" or "always" => PermissionConfirmAction.AlwaysAllow,
                 _ => PermissionConfirmAction.Deny
-            };
+            });
         } catch {
             _confirmationGate?.Clear();
-            return PermissionConfirmAction.Deny;
+            return PermissionConfirmResult.Of(PermissionConfirmAction.Deny);
         }
     }
 }

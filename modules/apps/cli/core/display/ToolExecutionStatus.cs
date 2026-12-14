@@ -11,4 +11,10 @@ public enum ToolExecutionStatus {
 
     /// <summary>工具执行失败</summary>
     [EnumValue("FAIL")] Fail,
+
+    /// <summary>
+    /// 权限/策略拒绝（用户拒绝、非交互无法确认、危险命令拦截）。
+    /// <para>它是预期结果而不是故障：打 [FAIL] 会让用户以为工具坏了，进而反复重试同一条被拒的路。</para>
+    /// </summary>
+    [EnumValue("DENIED")] Denied,
 }

@@ -70,6 +70,13 @@ flags:
     fail_safe: true
     group: safety
     description: 删除路径黑名单（系统盘/Windows/Program Files/用户敏感目录/.git/数据库文件）
+  - key: DeletionSoftDelete
+    env: JCC_DELETION_SOFT_DELETE
+    type: bool
+    default: true
+    fail_safe: true
+    group: safety
+    description: 删除优先移入隔离区（.jcc/trash），保留期后再物理清除
 
 thresholds:
   - key: DeletionWarnBytes
@@ -107,3 +114,10 @@ thresholds:
     fail_safe: true
     group: safety
     description: 删除文件数硬阈（超过即强制人工确认/拒绝）
+  - key: DeletionTrashRetentionDays
+    env: JCC_DELETION_TRASH_RETENTION_DAYS
+    type: int
+    default: 7
+    fail_safe: true
+    group: safety
+    description: 隔离区保留天数（到期后物理清除）

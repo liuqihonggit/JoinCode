@@ -88,6 +88,7 @@ updated: 2026-12-14
 - [x] Bypass 模式专用删除工具拒绝；Unattended 模式删除拒绝（不再自动执行）
 - [x] 权限管道人类审批信号：Ask 模式用户批准后跳过 AI 两阶段自证（TTL/清单指纹跨进程票据仍待做）
 - [x] 删除路径黑名单：系统盘根 / Windows / Program Files / 用户敏感目录 / `.git` / 数据库文件
+- [x] 软删除隔离区：`delete_path` 默认移动到 `.jcc/trash` 并写 manifest；移动失败不回退物理删除
 - [x] 间接删除展开：`bash -c` / `xargs` / `find -exec` 内层命令按同一事实闸评估
 - [x] `/doctor` 增加 `[执行工具]` 与 `[安全开关]` 诊断节
 - [x] 文档：ADR 0213、TASK231、更新 `docs/README.md`
@@ -98,7 +99,7 @@ updated: 2026-12-14
 - [ ] 意图-用户表述一致性校验
 - [x] 权限管道人类审批信号：Ask 模式用户批准后跳过 AI 两阶段自证（TTL/清单指纹跨进程票据仍待做）
 - [ ] 速率限制 / 双人复核 / 干跑模式
-- [ ] 回收站 / 软删除隔离区 / 快照联动
+- [x] 回收站 / 软删除隔离区（已落地，含惰性到期清理；快照联动待做）
 - [ ] 统一 `[TRUNCATED]` 截断标注
 - [ ] 删除专用确认票据（TTL + 一次性 + 绑定清单指纹；当前已有权限管道 one-shot 人类审批信号，跨进程票据待做）
 
@@ -108,8 +109,8 @@ updated: 2026-12-14
 |---|---|---|---|---|
 | 所有执行工具 YAML 登记 | `resources/tools/execution_tools.yaml`（25 个工具） | `ExecutionToolRegistry` | ✅ | ✅ `ExecutionToolRegistryTests` 3/3 |
 | 未登记执行工具 CI 失败 | `Verify-ExecutionToolRegistry.py` | CI | ✅ | ✅ 脚本 `[OK] 25 个工具` |
-| 安全开关/阈值 YAML 统一 | `resources/config/feature_flags.yaml`（8 开关 + 5 阈值） | `FeatureFlagCatalog` / `JccFeatureFlags` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` `[OK]` |
-| 开关三方对账 | `Verify-FeatureFlagCatalog.py` | CI | ✅ | ✅ YAML ↔ `JccFeatureFlag` 8 项一致 |
+| 安全开关/阈值 YAML 统一 | `resources/config/feature_flags.yaml`（10 开关 + 6 阈值） | `FeatureFlagCatalog` / `JccFeatureFlags` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` `[OK]` |
+| 开关三方对账 | `Verify-FeatureFlagCatalog.py` | CI | ✅ | ✅ YAML ↔ `JccFeatureFlag` 10 项一致 |
 | ≥512MiB 删除拒绝 | `DeletionHardGate` | `DeletionConfirmNode` / `file_delete` / `delete_path` | ✅ | ✅ 真机 `JCC_DELETION_WARN_BYTES=10`：`20 B ≥ 硬阈 10 B` 阻断且目录保留（默认 512MiB 由同一代码路径覆盖） |
 | >1000 文件删除拒绝/强制人工 | `DeletionHardGate` | 同上 | ✅ | ✅ 真机 `JCC_DELETION_MAX_FILES=2`：3 文件 > 2 阻断且目录保留 |
 | ReparsePoint 目标阻断 | `DeletionFactsProvider` + `DeletionHardGate` | `DeletionConfirmNode` / `delete_path` | ✅ | ✅ 单测 `TargetReparsePoint_ShouldBlock`；实机 junction fixture 因 Windows 创建权限未建成 |
@@ -124,9 +125,10 @@ updated: 2026-12-14
 | Unattended 模式删除拒绝 | `HandleDeleteOperationAsync` | 所有删除检测器 | ✅ | ✅ 单测 `Unattended_FileDelete_ShouldReject` |
 | 权限管道人类审批信号 | `PermissionApprovalScope` + `PermissionAwareToolExecutor` | `DeletionConfirmNode` | ✅ | ✅ 单测 `PermissionApprovedOnce_ShouldSkipTwoStage` |
 | Bypass shell 删除拒绝 | Bypass 分支 `DetectDeleteOperation` | shell 删除 | ✅ | ✅ 单测 `Bypass_ShellDelete_ShouldReject` |
-| 间接删除展开（bash -c/xargs/find-exec） | `DeletionConfirmNode.ExpandIndirectDeletion` | shell 防御链 | ✅ | ✅ 单测 3 个；Guard.Hooks 685/685 |
+| 间接删除展开（bash -c/xargs/find-exec） | `DeletionConfirmNode.ExpandIndirectDeletion` | shell 防御链 | ✅ | ✅ 单测 3 个；Guard.Hooks 686/686 |
 | 系统路径黑名单 | `DeletionPathPolicy` + `DeletionHardGate` | `delete_path` / `file_delete` / shell | ✅ | ✅ 单测 5+2；真机 `.git`/盘根拒绝 |
-| `/doctor` 展示执行工具与开关 | `DoctorCommand.AppendExecutionToolStatus/AppendSafetyFlagStatus` | TUI/CLI | ✅ | ✅ 真机 `slash_call doctor` 输出 25 工具 / 19 删除能力 / 9 开关 / 5 阈值 |
+| 软删除隔离区 | `DeletionTrashService` | `delete_path` | ✅ | ✅ 单测 3/3；真机 `.jcc/trash` + 审计 `SoftDeleted`；到期条目惰性清除 |
+| `/doctor` 展示执行工具与开关 | `DoctorCommand.AppendExecutionToolStatus/AppendSafetyFlagStatus` | TUI/CLI | ✅ | ✅ 真机 `slash_call doctor` 输出 25 工具 / 19 删除能力 / 10 开关 / 6 阈值 |
 
 ### 真机验收记录（2026-12-14，真实 jcc）
 
@@ -161,6 +163,16 @@ jcc mcp_call powershell_script {"script_path":".xxx/verify_script_20261214.ps1"}
 JCC_DELETION_WARN_BYTES=10 jcc mcp_call file_delete {...20B file...}
 → "⛔ 删除被硬闸阻断：文件大小 20 B ≥ 硬阈 10 B"；文件保留
 正常 3B 文件 → "File deleted: ..."（成功）
+
+# 9. 软删除隔离区
+jcc mcp_call delete_path {"path":".xxx/verify_soft_20261214","recursive":true}
+→ "已移入隔离区（保留 7 天）：.jcc/trash/...\\verify_soft_20261214"
+→ 审计 {"Result":"SoftDeleted","TrashPath":".jcc/trash/..."}
+→ .jcc/trash/.../verify_soft_20261214/a.txt 与 sub/b.txt 均存在
+
+# 10. 关闭软删除后的物理删除
+JCC_DELETION_SOFT_DELETE=false jcc mcp_call delete_path {...}
+→ "删除完成...残留：0"
 ```
 
 未验证项及原因：
@@ -175,12 +187,12 @@ dotnet test Guard.Hooks.Tests            → 686/686 通过
 dotnet test Guard.Security.Tests         → 1362/1362 通过
 dotnet test McpToolDispatch.Tests        → 540/540 通过
 dotnet test Hands.Shell.Tests            → 591/591 通过
-dotnet test Hands.ToolHandlers.Tests     → 727/727 通过
+dotnet test Hands.ToolHandlers.Tests     → 744/744 通过
 dotnet test CliNodes.Tests               → 172/172 通过
 dotnet test Composition.Tests (Doctor)   → 7/7 通过
 dotnet build JoinCode.csproj             → 0 警告 0 错误
 Verify-ExecutionToolRegistry.py          → [OK] 25 工具 / 19 删除能力
-Verify-FeatureFlagCatalog.py             → [OK] 9 开关 / 5 阈值
+Verify-FeatureFlagCatalog.py             → [OK] 10 开关 / 6 阈值
 Verify-ToolExecutionPolicy.py            → [OK] node.yaml 与执行语义一致
 Gen-UserReferenceDocs.py --check         → [OK] 参考页与源码一致
 

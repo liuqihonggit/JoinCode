@@ -100,7 +100,8 @@ tools:
 1. **结构化意图层（优先）**：新增 `delete_path` MCP 工具，参数 `path` / `recursive` / `reason` / `dry_run`；工具层负责规范化、枚举、计量、分级、确认、逐项删除、执行后校验、审计。AI 不再为目录删除生成 shell 命令。
 2. **shell 兜底层**：bash/powershell 中的删除命令仍由 `DeletionConfirmNode` 拦截；单文件/空目录允许，非空目录/递归/大容量引导到 `delete_path`；PowerShell 5.x 环境一律拒绝删除命令（fail-closed），不回落。
 3. **人类审批信号**：`PermissionAwareToolExecutor` 在用户批准后进入 `PermissionApprovalScope`（AsyncLocal one-shot），shell 删除链据此跳过 AI 两阶段自证；Bypass/Unattended 对删除一律拒绝。跨进程 TTL/清单指纹票据仍待做。
-4. 所有执行工具按 D1 登记 `deletion_guard`，`none` 不允许；`powershell_script` 采用静态扫描补偿，后续切片改为「只允许执行签名的无删除脚本」。
+4. **软删除隔离区**：`delete_path` 默认把目标移动到 `.jcc/trash/{时间戳}_{指纹}` 并写 `manifest.json`（原路径/指纹/过期时间）；移动失败不回退物理删除；每次移动时惰性清除超过保留期的条目。
+5. 所有执行工具按 D1 登记 `deletion_guard`，`none` 不允许；`powershell_script` 采用静态扫描补偿，后续切片改为「只允许执行签名的无删除脚本」。
 
 ## 3. 四列验收表
 
@@ -109,9 +110,10 @@ tools:
 | 所有执行工具登记到 YAML | `resources/tools/execution_tools.yaml`（25 个） | `ExecutionToolRegistry` | ✅ | ✅ `ExecutionToolRegistryTests` 3/3 |
 | 未登记执行工具 CI 失败 | `Verify-ExecutionToolRegistry.py` | CI 门禁 | ✅ | ✅ 脚本 `[OK]` |
 | 删除能力工具不得无防护 | `deletion_capable && guard != none` 断言 | 加载器 fail-closed | ✅ | ✅ `Parse_DeletionCapableWithoutGuard_ShouldFailClosed` |
-| 安全开关/阈值 YAML 唯一真相 | `resources/config/feature_flags.yaml`（9 开关 + 5 阈值） | `FeatureFlagCatalog` / `JccFeatureFlags` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` `[OK]` |
-| YAML ↔ 枚举 ↔ 实读三方对账 | `Verify-FeatureFlagCatalog.py` | CI 门禁 | ✅ | ✅ 9 个 flags 与枚举一致 |
+| 安全开关/阈值 YAML 唯一真相 | `resources/config/feature_flags.yaml`（10 开关 + 6 阈值） | `FeatureFlagCatalog` / `JccFeatureFlags` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` `[OK]` |
+| YAML ↔ 枚举 ↔ 实读三方对账 | `Verify-FeatureFlagCatalog.py` | CI 门禁 | ✅ | ✅ 10 个 flags 与枚举一致 |
 | 人类审批信号（Ask → shell 跳过 AI 自证） | `PermissionApprovalScope` | `PermissionAwareToolExecutor` / `DeletionConfirmNode` | ✅ | ✅ 单测 `PermissionApprovedOnce_ShouldSkipTwoStage` |
+| 软删除隔离区 | `DeletionTrashService` | `delete_path` | ✅ | ✅ 单测 3/3；真机 `.jcc/trash` + `SoftDeleted` 审计 + 惰性到期清理 |
 | Bypass / Unattended 删除拒绝 | `DangerousCommandProtectionMiddleware` | `file_delete` / `delete_path` / shell | ✅ | ✅ 单测 `Bypass_*_ShouldReject`、`Unattended_FileDelete_ShouldReject` |
 | `/doctor` 展示执行工具与开关现状 | `DoctorCommand` 新增诊断节 | TUI/CLI | ✅ | ✅ 真机 `slash_call doctor` |
 | 新增执行工具必须同步两张 YAML | 文档 + 门禁 + 模板 | 开发流程 | ✅ | ✅ 门禁脚本 |

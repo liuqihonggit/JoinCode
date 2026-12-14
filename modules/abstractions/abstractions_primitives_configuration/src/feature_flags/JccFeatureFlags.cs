@@ -34,6 +34,9 @@ public enum JccFeatureFlag {
 
     /// <summary>删除路径黑名单（<c>JCC_DELETION_PROTECT_SYSTEM_PATHS</c>，未设置=启用；系统盘/Windows/Program Files/用户敏感目录/.git/数据库文件）。</summary>
     DeletionProtectSystemPaths,
+
+    /// <summary>删除优先移入隔离区（<c>JCC_DELETION_SOFT_DELETE</c>，未设置=启用；保留期后再物理清除）。</summary>
+    DeletionSoftDelete,
 }
 
 /// <summary>
@@ -72,6 +75,9 @@ public static class JccFeatureFlags {
 
     /// <summary>删除路径黑名单启用（默认启用，显式假值才关闭）。</summary>
     public static bool DeletionProtectSystemPathsEnabled => IsEnabled(JccFeatureFlag.DeletionProtectSystemPaths);
+
+    /// <summary>删除优先移入隔离区启用（默认启用，显式假值才关闭）。</summary>
+    public static bool DeletionSoftDeleteEnabled => IsEnabled(JccFeatureFlag.DeletionSoftDelete);
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private const int DefaultTeamWaterline = 3;

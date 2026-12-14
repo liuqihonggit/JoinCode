@@ -69,6 +69,11 @@ public partial class FileToolHandlers {
                 .Build();
         }
 
+        // 默认软删除：先移入隔离区，保留期后再物理清除；移动失败不回退为物理删除。
+        if (FeatureFlagCatalog.GetBool("DeletionSoftDelete")) {
+            return await SoftDeletePathAsync(target, recursive, reason, plan, cancellationToken).ConfigureAwait(false);
+        }
+
         var deletedFiles = 0;
         var deletedDirectories = 0;
         var failures = new List<string>();
@@ -318,7 +323,7 @@ public partial class FileToolHandlers {
     private async Task WriteDeletionAuditAsync(
         string target, bool recursive, string? reason, DeletionPlan plan,
         int deletedFiles, int deletedDirectories, int failed, int remaining, string result,
-        CancellationToken cancellationToken) {
+        CancellationToken cancellationToken, string? trashPath = null) {
         try {
             var auditDirectory = Path.Combine(_fs.GetCurrentDirectory(), ".jcc", "audit");
             _fs.CreateDirectory(auditDirectory);
@@ -326,13 +331,46 @@ public partial class FileToolHandlers {
             var entry = new DeletionAuditEntry(
                 DateTimeOffset.UtcNow, "delete_path", target, recursive, reason,
                 plan.TotalBytes, plan.Files.Count, plan.Directories.Count, plan.ReparsePointCount,
-                plan.IsIncomplete, plan.Fingerprint, deletedFiles, deletedDirectories, failed, remaining, result);
+                plan.IsIncomplete, plan.Fingerprint, deletedFiles, deletedDirectories, failed, remaining, result,
+                trashPath);
             var line = RelaxedJsonSerializer.Serialize(entry, DeletionAuditJsonContext.Default);
             await _fs.AppendAllText(auditPath, line + Environment.NewLine).ConfigureAwait(false);
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             _logger?.LogWarning(ex, "删除审计写入失败: {Target}", target);
         }
         _ = cancellationToken;
+    }
+
+    /// <summary>软删除 — 移动到隔离区并写审计；移动失败不物理删除。</summary>
+    private async Task<ToolResult> SoftDeletePathAsync(
+        string target, bool recursive, string? reason, DeletionPlan plan, CancellationToken cancellationToken) {
+        var retentionDays = Math.Max(1, FeatureFlagCatalog.GetInt("DeletionTrashRetentionDays"));
+        DeletionTrashService.TrashMoveResult move;
+        try {
+            move = await DeletionTrashService.MoveToTrashAsync(
+                _fs, plan.Target, plan.IsDirectory, plan.Fingerprint, retentionDays).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            var failure = $"移入隔离区失败：{ex.Message}；未执行物理删除。\n目标：{target}";
+            await WriteDeletionAuditAsync(target, recursive, reason, plan,
+                0, 0, 1, 1, "TrashFailed", cancellationToken).ConfigureAwait(false);
+            return ToolResultBuilder.Error().WithText(failure).Build();
+        }
+
+        var remaining = CountRemaining(_fs, target, plan.IsDirectory);
+        await WriteDeletionAuditAsync(target, recursive, reason, plan,
+            0, 0, 0, remaining, "SoftDeleted", cancellationToken, move.TrashPath).ConfigureAwait(false);
+
+        var message = $"已移入隔离区（保留 {retentionDays} 天）：{move.TrashPath}"
+            + $"\n- 原目标：{target}\n- 保留至：{move.ExpiresAt:yyyy-MM-dd}\n- 残留：{remaining}";
+        if (remaining == 0) {
+            return ToolResultBuilder.Success().WithText(message).Build();
+        }
+
+        return ToolResultBuilder.Error().WithText(message + "\n- 隔离区移动后原目标仍存在，需人工复核。")
+            .WithDiagnostic(ToolDiagnostic.Create("DeletePathTrashResidual", message,
+                [new DiagnosticDetail("target", target), new DiagnosticDetail("trashPath", move.TrashPath)],
+                ["检查原目标是否被其他进程占用或移动只完成了一部分。"]))
+            .Build();
     }
 }
 
@@ -352,7 +390,8 @@ public partial class FileToolHandlers {
 /// <param name="DeletedDirectories">成功删除目录数。</param>
 /// <param name="Failed">失败数。</param>
 /// <param name="Remaining">残留对象数。</param>
-/// <param name="Result">结果（Success/Partial/Blocked）。</param>
+/// <param name="Result">结果（Success/Partial/Blocked/SoftDeleted/TrashFailed）。</param>
+/// <param name="TrashPath">软删除隔离区路径（物理删除/阻断时为 null）。</param>
 internal sealed record DeletionAuditEntry(
     DateTimeOffset Timestamp,
     string Tool,
@@ -369,7 +408,8 @@ internal sealed record DeletionAuditEntry(
     int DeletedDirectories,
     int Failed,
     int Remaining,
-    string Result);
+    string Result,
+    string? TrashPath);
 
 /// <summary>删除审计 JSON 序列化上下文（AOT）。</summary>
 [JsonSerializable(typeof(DeletionAuditEntry))]

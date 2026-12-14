@@ -52,7 +52,7 @@ public sealed class ConsolidationLock {
     public const string LockFileName = ".consolidate-lock";
 
     /// <summary>持锁超过此时长即视为过期（即使 pid 还活着）— 对齐 TS HOLDER_STALE_MS，防 pid 复用。</summary>
-    public const long HolderStaleMs = 60 * 60 * 1000;
+    public static readonly long HolderStaleMs = FeatureFlagCatalog.GetLong("ConsolidationLock.HolderStaleMs"); // yaml默认 60 * 60 * 1000
 
     /// <summary>
     /// 构造整合锁 — 锁文件位于 ProjectDir（缺省 SessionsDirectory 根）下的 .consolidate-lock。

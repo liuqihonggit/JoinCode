@@ -42,7 +42,7 @@ public sealed class BridgeStatusInfo {
 /// </summary>
 public static class BridgeStatusUtil {
     /// <summary>工具活动行显示过期时间 (30s)</summary>
-    public const int ToolDisplayExpiryMs = 30_000;
+    public static readonly int ToolDisplayExpiryMs = FeatureFlagCatalog.GetInt("BridgeStatusUtil.ToolDisplayExpiryMs"); // yaml默认 30_000
 
     /// <summary>闪烁动画间隔 (150ms)</summary>
     public static readonly int ShimmerIntervalMs = FeatureFlagCatalog.GetInt("BridgeStatusUtil.ShimmerIntervalMs"); // yaml默认 150

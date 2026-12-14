@@ -72,10 +72,10 @@ public sealed record MeetingTurnResult {
 /// </summary>
 public sealed class MeetingTurnRunner {
     /// <summary>默认输入单价（USD / 1K token），沿用 ModelPricingTable 默认值。</summary>
-    public const decimal DefaultPromptCostPer1K = 0.01m;
+    public static readonly decimal DefaultPromptCostPer1K = FeatureFlagCatalog.GetDecimal("MeetingTurnRunner.DefaultPromptCostPer1K"); // yaml默认 0.01m
 
     /// <summary>默认输出单价（USD / 1K token），沿用 ModelPricingTable 默认值。</summary>
-    public const decimal DefaultCompletionCostPer1K = 0.03m;
+    public static readonly decimal DefaultCompletionCostPer1K = FeatureFlagCatalog.GetDecimal("MeetingTurnRunner.DefaultCompletionCostPer1K"); // yaml默认 0.03m
 
     /// <summary>发言前对输出的乐观 token 估值（预占用）。</summary>
     public static readonly int DefaultOptimisticOutputTokens = FeatureFlagCatalog.GetInt("MeetingTurnRunner.DefaultOptimisticOutputTokens"); // yaml默认 800

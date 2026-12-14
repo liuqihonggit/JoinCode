@@ -12,8 +12,8 @@ public sealed class ModelPricingTable {
         _modelConfigLoader = modelConfigLoader;
     }
 
-    public const decimal DefaultPromptCostPer1K = 0.01m;
-    public const decimal DefaultCompletionCostPer1K = 0.03m;
+    public static readonly decimal DefaultPromptCostPer1K = FeatureFlagCatalog.GetDecimal("ModelPricingTable.DefaultPromptCostPer1K"); // yaml默认 0.01m
+    public static readonly decimal DefaultCompletionCostPer1K = FeatureFlagCatalog.GetDecimal("ModelPricingTable.DefaultCompletionCostPer1K"); // yaml默认 0.03m
 
     /// <summary>获取指定模型的提示词每 1K 令牌成本。</summary>
     /// <param name="modelId">模型标识。</param>

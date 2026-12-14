@@ -1,6 +1,6 @@
 # 0213 — 执行工具 YAML 注册与安全开关统一管理
 
-- 状态：已实施（阶段一：注册表 / 开关 YAML / 删除工具 / PowerShell 防御；阶段二：248 个可调参数 YAML 化 + 类型扩展 + 零依赖门禁 + `/doctor` 参数节，见 TASK232）
+- 状态：已实施（阶段一：注册表 / 开关 YAML / 删除工具 / PowerShell 防御；阶段二：248 个可调参数 YAML 化 + 类型扩展 + 零依赖门禁 + `/doctor` 参数节，见 TASK232；阶段三：口径修正补迁至 322 参数 + decimal 支持 + 数值常量分类台账与 CI 门禁，见 TASK233 / §7）
 - 日期：2026-12-14
 - 决策者：用户（2026-12-14：「做注册管理，把所有的执行工具全部写成 yml 方式注册」「把开关参数都 yml 化，让用户可以统一管理」）+ AI
 - 关联：[ADR 0180](../../../implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）、[ADR 0176](../../../implemented/adr/state_machine_serialization/0176-config-yaml-migration.md)（配置 YAML 化）、[ADR 0205](../../../implemented/adr/engineering_ci_test/0205-analyzer-three-level-switch.md)（三级开关）、[ADR 0211](./0211-deletion-size-facts-defense-in-depth.md)（删除容量事实与两阶段确认）、[ADR 0008](../../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)（归档不删除）
@@ -175,3 +175,49 @@ tools:
 <!-- 原因: 4126 个 const 中 3211 是 string 字面量，混入 YAML 会淹没真正可调项；150 个编译期约束技术上无法运行时化 -->
 <!-- 替代方案: 字面全迁 915 个（工作量/回归面过大，且把内部魔数变成外部契约）；只迁集中常量文件（覆盖不足） -->
 <!-- 验证: 全量编译 0/0；248 参数默认值与代码原值算术求值 0 不一致；门禁 0.43s；真机 /doctor 248 项 + 环境变量覆盖生效 -->
+
+## 7. 阶段三：分类口径修正、decimal 补齐与常量台账门禁（2026-12-15，TASK233）
+
+阶段二收口后复核「所有超参数都写进 YAML」时发现上一轮盘点有两处盲区，导致 248 的口径并不完整：
+
+### D10：分类口径修正（误判 + 漏类型）
+
+1. **漏类型**：旧盘点正则的类型集合为 `int|long|double|float|uint|ulong|short|byte`，**没有 `decimal`**。预算上限（`WorkflowConstants.Budget.DefaultMonthlyLimit/DefaultTotalLimit`）、会议默认预算（`MeetingConfigValidator.DefaultBudgetUsd`、`MeetingBudget.DefaultTotalUsd`）、兜底计费单价（`MeetingTurnRunner` 与 `ModelPricingTable` 的 `DefaultPromptCostPer1K`/`DefaultCompletionCostPer1K`）从未进入候选。
+2. **误判文件**：`classify_params.py` 的 `MAGIC_FILE` 正则含未锚定的 `Native`、`Constants\.cs$` 等片段——`native_tui`/`native_gui` 整目录以及 `WorkflowConstants.cs` 全被当成魔数文件划进只读层。`WorkflowConstants` 里 53 个在用可调项（超时/重试/上限/截断阈值等）因此漏迁。
+
+修正后的可达性划分：
+- **新增迁入 74 项**：`WorkflowConstants` 41（可达且非编译期约束）、其它 modules 误判可调项 25（超时/退避/桌面输入节奏/工具输出上限等）、decimal 8；cognition 的 `ModelPricingTable` 两个别名改为引用 abstractions 同名属性，不重复占 YAML key。
+- `WorkflowConstants` 仍有 12 项是编译期约束（默认参数值 / 模式匹配 / 链式 const 引用），14 项是未被引用的死常量：保留 C# 并进台账。
+- `native_tui`/`native_gui` 核心零依赖、独立 CLI 工具节点、`abstractions_primitives_tools` 上游程序集：仍拿不到参数目录，不强行加依赖，台账登记 `unreachable`。
+- 结果：`feature_flags.yaml` 参数 **248 → 322**（10 开关 / 6 阈值 / 322 参数）。
+
+### D11：decimal 类型
+
+`FeatureFlagCatalog` 的 `AllowedTypes` 增加 `decimal`，新增 `GetDecimal(key)`（`NumberStyles.Float` + InvariantCulture，环境变量优先、非法回退 YAML 默认值）；`DoctorCommand.FormatParameterValue` 增加 decimal 分支（至多 4 位小数）。`Verify-FeatureFlagCatalog.py` 的 `ALLOWED_TYPES` 同步。
+
+### D12：数值常量分类台账 + 门禁
+
+- 提交 `non_deliverables_tools/scripts/const-classification-ledger.json`：614 项在册（`compiletime` 177 / `local` 18 / `unreachable` 197 / `internal` 222），每项带 `[type, category, reason]`。
+- 新增零依赖门禁 `Verify-ConstClassification.py`（约 1.4s）：扫生产代码数值 `const`（含多声明符 `kib = ..., mib = ...`），未登记（新增硬编码）、类型漂移、`unclassified`、台账过期（已迁/已删未清理）全部 `[FAIL]`；`--write` 只清理过期条目、新增一律标 `unclassified` 继续判红，强制人工归类。负向实验：新增临时 `const int MaxProbeRetries = 7` 判红；伪造过期条目判红，清理后恢复 OK。
+- `Verify-FeatureFlagCatalog.py` 增强：消费点检查从 thresholds 扩到 thresholds **+ parameters**，扫描范围扩至全量生产源码（modules/native_tui/native_gui），孤立 YAML 参数（无 `Get*(\"key\")` 消费点）判红；运行时约 3s（<30s 门禁上限），`python -S` 仍可跑。
+
+### D13：CI 接线
+
+此前 `Verify-FeatureFlagCatalog.py` **从未被任何 CI workflow 调用**（三道门禁里只有 PartCatalog/ServiceClassification 在 CI）。本轮在 `ci-unit-tests.yml` 的 module-order job 中接入两道门禁：
+- `Verify feature flag and parameter catalog`
+- `Verify hardcoded const classification ledger`
+
+缺闸后果：**YAML 加了 key 却没人读、删了消费点忘清 YAML、新写硬编码 `const` 绕过 YAML** 三类漂移在编译/单测/启动期都不会报错，只能在门禁里暴露。
+
+### 边界与诚实记录
+
+- 范围仍限定「数值常量」。string/bool/TimeSpan 字面量不在「开关超参数」口径内，维持原状。
+- `native_tui`/`native_gui` 中 93 个疑似可调常量因零依赖架构无法读目录，只登记 `unreachable`，不为此改架构。
+- `WorkflowConstants` 的 14 个死常量只记账未清理（按 ADR 0023 不在本轮删代码）。
+- GUI 宿主的 `/doctor` 仍未实测（CLI/TUI 已验证）；322 项参数未逐项行为回归。
+
+<!-- 🤖 Auto Decision: 2026-12-15 -->
+<!-- 决策: 发现阶段二盘点盲区（漏 decimal 类型 + MAGIC_FILE 正则误判 native 目录/WorkflowConstants）后，不修补口径数字而是重新迁入真实可调项并补台账门禁 -->
+<!-- 原因: 用户诉求是「所有开关超参数进 YAML 方便区分」，口径不完整时 248 是虚假满足；留下未登记的 const 会持续产生新的硬编码超参数 -->
+<!-- 替代方案: 只补台账不补迁移（WorkflowConstants 可调项继续硬编码，YAML 不是唯一真相）；把 native_tui 强接参数目录（破坏零依赖架构，代价过大） -->
+<!-- 验证: 全量编译 0/0；322 参数默认值与原值算术对账 0 漂移、0 孤立消费点；门禁 OK 322；台账门禁 614 项 + 两项负向实验；真机 /doctor 显示 322 项且 decimal 环境变量覆盖 250.5 生效 -->

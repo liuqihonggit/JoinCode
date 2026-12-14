@@ -341,11 +341,12 @@ public sealed class DoctorCommand : ChatCommandBase {
         sb.AppendLine($"  ── {paging}；按域查看: /doctor params <域>；域: {groupSummary} ──");
     }
 
-    /// <summary>按参数类型读取当前值（环境变量已覆盖）：整型走单位化，浮点保留至多 4 位小数。</summary>
+    /// <summary>按参数类型读取当前值（环境变量已覆盖）：整型走单位化，浮点/金额保留至多 4 位小数。</summary>
     private static string FormatParameterValue(FeatureFlagDefinition parameter) => parameter.Type switch {
         "long" => FormatThreshold(parameter.Key, FeatureFlagCatalog.GetLong(parameter.Key)),
         "double" => FeatureFlagCatalog.GetDouble(parameter.Key).ToString("0.####", CultureInfo.InvariantCulture),
         "float" => FeatureFlagCatalog.GetFloat(parameter.Key).ToString("0.####", CultureInfo.InvariantCulture),
+        "decimal" => FeatureFlagCatalog.GetDecimal(parameter.Key).ToString("0.####", CultureInfo.InvariantCulture),
         _ => FormatThreshold(parameter.Key, FeatureFlagCatalog.GetInt(parameter.Key)),
     };
 

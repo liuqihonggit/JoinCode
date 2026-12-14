@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Configuration.FeatureFlags;
 /// </summary>
 /// <param name="Key">C# 侧键名（与 <see cref="JccFeatureFlag"/> 成员名一致）。</param>
 /// <param name="Env">环境变量名（部署覆盖）。</param>
-/// <param name="Type">类型：bool/int/long。</param>
+/// <param name="Type">类型：bool/int/long/double/float/decimal。</param>
 /// <param name="DefaultValue">默认值（字符串，运行时按类型解析）。</param>
 /// <param name="FailSafe">无法解析时是否按默认值处理（true=不因拼错关闭防护）。</param>
 /// <param name="Group">分组：safety/behavior/debug。</param>
@@ -139,7 +139,7 @@ public static class FeatureFlagCatalog {
 
     /// <summary>在 thresholds 与 parameters 两段查找数值定义，按期望类型校验。</summary>
     /// <param name="key">参数键名。</param>
-    /// <param name="expectedType">期望类型（int/long）。</param>
+    /// <param name="expectedType">期望类型（int/long/decimal）。</param>
     /// <returns>定义。</returns>
     private static FeatureFlagDefinition RequireNumber(string key, string expectedType) {
         var data = Default;
@@ -184,6 +184,20 @@ public static class FeatureFlagCatalog {
     /// <returns>单精度值。</returns>
     public static float GetFloat(string key) => (float)GetDouble(key);
 
+    /// <summary>读取十进制参数（金额/费率等）：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
+    /// <param name="key">参数键名。</param>
+    /// <returns>十进制值。</returns>
+    public static decimal GetDecimal(string key) {
+        var definition = RequireNumber(key, "decimal");
+        var raw = Environment.GetEnvironmentVariable(definition.Env);
+        if (decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) {
+            return value;
+        }
+        return decimal.TryParse(definition.DefaultValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var fallback)
+            ? fallback
+            : 0m;
+    }
+
     private static FeatureFlagDefinition RequireParameter(string key, string expectedType) {
         var parameters = Default.Parameters;
         if (!parameters.TryGetValue(key, out var definition)) {
@@ -200,7 +214,7 @@ public static class FeatureFlagCatalog {
         return definition;
     }
 
-    private static readonly FrozenSet<string> AllowedTypes = new[] { "bool", "int", "long", "double", "float" }
+    private static readonly FrozenSet<string> AllowedTypes = new[] { "bool", "int", "long", "double", "float", "decimal" }
         .ToFrozenSet(StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> AllowedKeys = new[] {

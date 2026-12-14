@@ -215,9 +215,9 @@ public sealed partial class Win32DesktopInputService : ServiceEntity, IDesktopIn
 
     // ---------- 常量 ----------
 
-    private const int ClickIntervalMs = 50;
-    private const int DragStepCount = 20;
-    private const int DragStepDelayMs = 10;
+    private static readonly int ClickIntervalMs = FeatureFlagCatalog.GetInt("Win32DesktopInputService.ClickIntervalMs"); // yaml默认 50
+    private static readonly int DragStepCount = FeatureFlagCatalog.GetInt("Win32DesktopInputService.DragStepCount"); // yaml默认 20
+    private static readonly int DragStepDelayMs = FeatureFlagCatalog.GetInt("Win32DesktopInputService.DragStepDelayMs"); // yaml默认 10
     private const ushort VkShift = 0x10;
     private const ushort VkControl = 0x11;
     private const ushort VkMenu = 0x12;

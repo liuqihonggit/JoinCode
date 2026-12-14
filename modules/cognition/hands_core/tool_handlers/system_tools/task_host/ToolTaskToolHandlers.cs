@@ -7,7 +7,7 @@ namespace Tools.Handlers;
 /// </summary>
 [McpToolDispatch(ToolCategory.Task)]
 public sealed class ToolTaskToolHandlers {
-    private const int DefaultWaitMilliseconds = 30_000;
+    private static readonly int DefaultWaitMilliseconds = FeatureFlagCatalog.GetInt("ToolTaskToolHandlers.DefaultWaitMilliseconds"); // yaml默认 30_000
 
     private readonly IToolTaskHost _host;
 

@@ -17,12 +17,12 @@ internal sealed class ModelPricingTable {
     /// <summary>
     /// 默认每 1K Prompt Token 成本 (USD)
     /// </summary>
-    public const decimal DefaultPromptCostPer1K = JoinCode.Abstractions.LLM.Execution.Pricing.ModelPricingTable.DefaultPromptCostPer1K;
+    public static readonly decimal DefaultPromptCostPer1K = JoinCode.Abstractions.LLM.Execution.Pricing.ModelPricingTable.DefaultPromptCostPer1K;
 
     /// <summary>
     /// 默认每 1K Completion Token 成本 (USD)
     /// </summary>
-    public const decimal DefaultCompletionCostPer1K = JoinCode.Abstractions.LLM.Execution.Pricing.ModelPricingTable.DefaultCompletionCostPer1K;
+    public static readonly decimal DefaultCompletionCostPer1K = JoinCode.Abstractions.LLM.Execution.Pricing.ModelPricingTable.DefaultCompletionCostPer1K;
 
     /// <summary>
     /// 获取指定模型的每 1K Prompt Token 成本

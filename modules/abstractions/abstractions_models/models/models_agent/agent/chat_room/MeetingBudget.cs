@@ -23,7 +23,7 @@ public enum BudgetShortfall {
 /// </summary>
 public sealed record MeetingBudget {
     /// <summary>会议总池默认上限（USD）。</summary>
-    public const decimal DefaultTotalUsd = 200m;
+    public static readonly decimal DefaultTotalUsd = FeatureFlagCatalog.GetDecimal("MeetingBudget.DefaultTotalUsd"); // yaml默认 200m
 
     /// <summary>会议总池上限（USD）。</summary>
     public decimal TotalUsd { get; init; } = DefaultTotalUsd;

@@ -10,7 +10,7 @@ namespace Core.DependencyInjection;
 /// </summary>
 public sealed class AgentWaker : JoinCode.Abstractions.Interfaces.IAgentWaker, JoinCode.Abstractions.Interfaces.IAgentWakeTargetRegistry {
     /// <summary>同类事件冷却窗口（毫秒）— 一次投递窗口内的重复事件直接丢弃</summary>
-    private const int WakeCooldownMs = 500;
+    private static readonly int WakeCooldownMs = FeatureFlagCatalog.GetInt("AgentWaker.WakeCooldownMs"); // yaml默认 500
 
     private readonly ConcurrentDictionary<string, JoinCode.Abstractions.Interfaces.IAgentWakeTarget> _targets = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, long> _lastWakeTicks = new(StringComparer.Ordinal);

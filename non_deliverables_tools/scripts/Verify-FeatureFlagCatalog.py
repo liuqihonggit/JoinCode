@@ -6,7 +6,8 @@
   2. flags/thresholds/parameters 的 key 唯一、env 唯一、type 合法；
   3. flags 的 key 集合必须与 JccFeatureFlag 枚举成员一一对应；
   4. 每个 env 必须以 JCC_ 开头（防止写了没人能覆盖的开关）；
-  5. thresholds 的每个 key 必须有字面量消费点（参数段允许暂为台账）。
+  5. thresholds 与 parameters 的每个 key 必须有 FeatureFlagCatalog.Get*("key") 消费点
+     （防止 YAML 写了却没人读的孤孤立项 / 删了消费点没清 YAML）。
 
 零第三方依赖：用极简解析器读取本文件的固定结构（单层 key:value + `- key:` 序列），
 避免 pyyaml 缺失导致门禁静默空转。
@@ -26,11 +27,11 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 CATALOG_FILE = REPO / "resources/config/feature_flags.yaml"
 FEATURE_FLAG_ENUM_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs"
 SOURCE_ROOTS = [
-    REPO / "modules/guard",
-    REPO / "modules/cognition",
-    REPO / "modules/abstractions",
+    REPO / "modules",
+    REPO / "native_tui",
+    REPO / "native_gui",
 ]
-ALLOWED_TYPES = {"bool", "int", "long", "double", "float"}
+ALLOWED_TYPES = {"bool", "int", "long", "double", "float", "decimal"}
 REQUIRED_FIELDS = {"key", "env", "type", "default", "fail_safe", "group", "description"}
 SECTIONS = ("flags", "thresholds", "parameters")
 
@@ -105,20 +106,25 @@ def parse_enum_members(path: pathlib.Path) -> set[str]:
     return set(re.findall(r"^\s{4}([A-Z][A-Za-z0-9]*)\s*,", match.group("body"), re.M))
 
 
-def collect_source_text() -> str:
-    """拼接 guard/cognition/abstractions 的 C# 源码，用于消费点对账。"""
-    chunks: list[str] = []
+CONSUMER_RE = re.compile(r'FeatureFlagCatalog\.Get\w+\("([^"]+)"\)')
+
+
+def collect_consumed_keys() -> set[str]:
+    """扫描全量生产源码，收集所有 FeatureFlagCatalog.Get*("key") 的 key 集合。"""
+    keys: set[str] = set()
     for root in SOURCE_ROOTS:
         if not root.exists():
             continue
         for file in root.rglob("*.cs"):
-            if any(p in str(file) for p in ("/obj/", "\\obj\\", "/bin/", "\\bin\\")):
+            parts = file.as_posix()
+            if any(p in parts for p in ("/obj/", "/bin/", ".g.cs")):
                 continue
             try:
-                chunks.append(file.read_text(encoding="utf-8"))
-            except UnicodeDecodeError:
+                text = file.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
                 continue
-    return "\n".join(chunks)
+            keys.update(CONSUMER_RE.findall(text))
+    return keys
 
 
 def main() -> None:
@@ -126,7 +132,7 @@ def main() -> None:
     if not CATALOG_FILE.exists():
         fail(f"找不到开关目录: {CATALOG_FILE}")
     document = parse_catalog(CATALOG_FILE.read_text(encoding="utf-8"))
-    source_text = collect_source_text()
+    consumed_keys = collect_consumed_keys()
     enum_members = parse_enum_members(FEATURE_FLAG_ENUM_FILE)
 
     all_keys: set[str] = set()
@@ -152,9 +158,9 @@ def main() -> None:
                 fail(f"{section}.{key} 的 env '{env}' 必须以 JCC_ 开头")
             if item["fail_safe"] not in ("true", "false"):
                 fail(f"{section}.{key} 的 fail_safe 必须是 true/false")
-            # thresholds 必须有字面量消费点；parameters 允许暂为台账（迁移进行中）。
-            if section == "thresholds" and f'"{key}"' not in source_text:
-                fail(f"thresholds.{key} 没有 FeatureFlagCatalog.Get*(\"{key}\") 消费点")
+            # thresholds 与 parameters 必须都有 FeatureFlagCatalog.Get*("key") 消费点。
+            if section in ("thresholds", "parameters") and key not in consumed_keys:
+                fail(f"{section}.{key} 没有 FeatureFlagCatalog.Get*(\"{key}\") 消费点（孤立项或消费点被删除）")
 
     declared_flags = {item["key"] for item in document["flags"]}
     if declared_flags != enum_members:

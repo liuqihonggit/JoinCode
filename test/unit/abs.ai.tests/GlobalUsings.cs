@@ -16,6 +16,7 @@ global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Exceptions;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.LLM.Chat;
+global using JoinCode.Abstractions.LLM.Execution;
 global using JoinCode.Abstractions.Security.Scanning;
 global using JoinCode.Abstractions.Security.Shell;
 global using JoinCode.Abstractions.Tools;

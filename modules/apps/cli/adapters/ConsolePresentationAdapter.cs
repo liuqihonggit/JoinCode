@@ -61,16 +61,19 @@ public sealed class ConsolePresentationAdapter : PresentationAdapterBase, IStrea
     /// <inheritdoc />
     public override void ShowToolResult(string toolName, string? result, bool success) {
         var glyph = success ? "OK" : "FAIL";
-        if (string.IsNullOrEmpty(result))
+        // 非交互渲染与 CliEventConsumer 同一口径：机器格式（统一 JSON / tool_use_error 标签）不能糊到终端上。
+        var display = ToolErrorFormatter.ExtractMessage(result, !success);
+        if (string.IsNullOrEmpty(display))
             _output.WriteLine($"[{glyph}] {toolName}");
         else {
-            var lines = result.Split('\n');
-            var displayCount = Math.Min(lines.Length, 10);
+            var lines = display.Split('\n');
+            var maxLines = success ? 10 : 25;
+            var displayCount = Math.Min(lines.Length, maxLines);
             _output.WriteLine($"[{glyph}] {toolName}");
             for (var i = 0; i < displayCount; i++)
                 _output.WriteLine($"  {lines[i].TrimEnd('\r')}");
-            if (lines.Length > 10)
-                _output.WriteLine($"  ... ({lines.Length} lines)");
+            if (lines.Length > maxLines)
+                _output.WriteLine($"  ... ({lines.Length} lines total, showing first {maxLines})");
         }
     }
 

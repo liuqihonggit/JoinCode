@@ -203,7 +203,8 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
 
     private static void WriteToolEndText(string displayText, bool isError) {
         var lines = displayText.Split('\n');
-        var maxLines = isError ? 15 : 20;
+        // 护栏消息（删除二阶段确认等）有 19 行，15 行上限正好砍掉「更安全做法 / 禁止」两段关键指引
+        var maxLines = isError ? 25 : 20;
         var displayCount = Math.Min(lines.Length, maxLines);
         for (var i = 0; i < displayCount; i++)
             TerminalHelper.WriteLine($"  {lines[i].TrimEnd('\r')}");

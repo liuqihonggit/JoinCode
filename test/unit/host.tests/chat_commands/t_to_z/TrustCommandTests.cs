@@ -32,8 +32,10 @@ public sealed class TrustCommandTests {
         }
 
         var output = writer.ToString();
-        output.Should().Contain("未知参数: other-project");
-        output.Should().Contain("/trust remove（只操作当前工作区）");
+        // 文案指向真实原因（子命令不接受参数），而不是「未知参数」——后者读起来像用户拼错了子命令
+        output.Should().Contain("/trust remove 不接受参数（收到: other-project）");
+        output.Should().Contain("它只操作当前工作区");
+        output.Should().Contain("先在目标目录里打开 jcc");
         manager.Verify(m => m.Untrust(It.IsAny<string>()), Times.Never,
             "多余参数不能触发移除当前工作区信任");
     }

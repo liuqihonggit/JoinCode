@@ -6,7 +6,7 @@ namespace JoinCode.Transport;
 public sealed class PipeHttpMessageHandler : HttpMessageHandler {
     private readonly string _pipeName;
     private readonly ILogger? _logger;
-    private const int ConnectTimeoutMs = 5000;
+    private static readonly int ConnectTimeoutMs = FeatureFlagCatalog.GetInt("PipeHttpMessageHandler.ConnectTimeoutMs"); // yaml默认 5000
     private const int ReadBufferSize = 8192;
 
     /// <summary>

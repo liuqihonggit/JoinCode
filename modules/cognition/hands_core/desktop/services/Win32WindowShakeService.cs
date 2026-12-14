@@ -5,8 +5,8 @@ namespace JoinCode.Hands.Desktop;
 /// </summary>
 public sealed class Win32WindowShakeService : ServiceEntity, IWindowShakeService {
     private static readonly int[] s_offsets = { -20, 20, -16, 16, -12, 12, -8, 8, -4, 4, 0 };
-    private const int StepMs = 80;
-    private const int MaxParentTraversal = 16;
+    private static readonly int StepMs = FeatureFlagCatalog.GetInt("Win32WindowShakeService.StepMs"); // yaml默认 80
+    private static readonly int MaxParentTraversal = FeatureFlagCatalog.GetInt("Win32WindowShakeService.MaxParentTraversal"); // yaml默认 16
 
     private static IntPtr s_startupWindow = IntPtr.Zero;
 

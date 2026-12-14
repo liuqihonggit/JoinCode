@@ -11,8 +11,8 @@ namespace NativeTui.Host;
 /// </para>
 /// </summary>
 internal static class TuiPermissionProbe {
-    private const int WarmupMs = 2500;
-    private const int BetweenCasesMs = 350;
+    private static readonly int WarmupMs = FeatureFlagCatalog.GetInt("TuiPermissionProbe.WarmupMs"); // yaml默认 2500
+    private static readonly int BetweenCasesMs = FeatureFlagCatalog.GetInt("TuiPermissionProbe.BetweenCasesMs"); // yaml默认 350
 
     private static readonly (string Tool, string Prompt, string? Rule)[] Cases = [
         // TASK221 — 用 PathPermissionChecker 的真实 ask 句式复现路径重复（不是自造文案）。

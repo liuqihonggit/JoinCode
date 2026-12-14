@@ -7,12 +7,12 @@ public static class SystemActuatorBackgroundConstants {
     /// <summary>
     /// 后台化预算（15s）— Assistant 模式下命令运行超过此时间自动转后台
     /// </summary>
-    public const int AssistantBlockingBudgetMs = 15_000;
+    public static readonly int AssistantBlockingBudgetMs = FeatureFlagCatalog.GetInt("SystemActuatorBackgroundConstants.AssistantBlockingBudgetMs"); // yaml默认 15_000
 
     /// <summary>
     /// 前台注册阈值（2s）— 命令运行超过此时间才注册为前台任务
     /// </summary>
-    public const int ProgressThresholdMs = 2_000;
+    public static readonly int ProgressThresholdMs = FeatureFlagCatalog.GetInt("SystemActuatorBackgroundConstants.ProgressThresholdMs"); // yaml默认 2_000
 
     /// <summary>
     /// 判断命令是否允许自动后台化

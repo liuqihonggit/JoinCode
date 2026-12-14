@@ -1,9 +1,9 @@
 namespace JoinCode.Abstractions.LLM.Chat;
 
 public static class ContentReplacementConstants {
-    public const int DefaultMaxResultSizeChars = 50000;
-    public const int MaxToolResultsPerMessageChars = 200000;
-    public const int PreviewSizeChars = 2000;
+    public static readonly int DefaultMaxResultSizeChars = FeatureFlagCatalog.GetInt("ContentReplacementConstants.DefaultMaxResultSizeChars"); // yaml默认 50000
+    public static readonly int MaxToolResultsPerMessageChars = FeatureFlagCatalog.GetInt("ContentReplacementConstants.MaxToolResultsPerMessageChars"); // yaml默认 200000
+    public static readonly int PreviewSizeChars = FeatureFlagCatalog.GetInt("ContentReplacementConstants.PreviewSizeChars"); // yaml默认 2000
     public const string PersistedOutputOpen = "<persisted-output>";
     public const string PersistedOutputClose = "</persisted-output>";
     public const string NoOutputTemplate = "({0} completed with no output)";

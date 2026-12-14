@@ -1859,3 +1859,521 @@ parameters:
     fail_safe: true
     group: abstractions
     description: "DefaultContextWindow（abstractions）"
+  - key: WorkflowConstants.Timeouts.DefaultTimeoutSeconds
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_TIMEOUTS_DEFAULT_TIMEOUT_SECONDS
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "超时相关常量（秒）"
+  - key: WorkflowConstants.Timeouts.AgentTimeoutSeconds
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_TIMEOUTS_AGENT_TIMEOUT_SECONDS
+    type: int
+    default: 300
+    fail_safe: true
+    group: abstractions
+    description: "超时相关常量（秒）"
+  - key: WorkflowConstants.Timeouts.CodeExecutionTimeoutSeconds
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_TIMEOUTS_CODE_EXECUTION_TIMEOUT_SECONDS
+    type: int
+    default: 10
+    fail_safe: true
+    group: abstractions
+    description: "超时相关常量（秒）"
+  - key: WorkflowConstants.Timeouts.ToolDefaultTimeoutSeconds
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_TIMEOUTS_TOOL_DEFAULT_TIMEOUT_SECONDS
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "超时相关常量（秒）"
+  - key: WorkflowConstants.Retry.DefaultRetryDelayMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_RETRY_DEFAULT_RETRY_DELAY_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "重试相关常量"
+  - key: WorkflowConstants.Retry.MaxDelayMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_RETRY_MAX_DELAY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "重试相关常量"
+  - key: WorkflowConstants.Retry.MaxReconnectAttempts
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_RETRY_MAX_RECONNECT_ATTEMPTS
+    type: int
+    default: 10
+    fail_safe: true
+    group: abstractions
+    description: "重试相关常量"
+  - key: WorkflowConstants.CodeExecution.MaxMemoryMB
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CODE_EXECUTION_MAX_MEMORY_MB
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "代码执行限制常量"
+  - key: WorkflowConstants.CodeExecution.MaxProcesses
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CODE_EXECUTION_MAX_PROCESSES
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "代码执行限制常量"
+  - key: WorkflowConstants.CodeExecution.MaxOpenFiles
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CODE_EXECUTION_MAX_OPEN_FILES
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "代码执行限制常量"
+  - key: WorkflowConstants.Bridge.DefaultPollingIntervalMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_POLLING_INTERVAL_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "Bridge 客户端常量"
+  - key: WorkflowConstants.Bridge.DefaultErrorRetryDelayMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_ERROR_RETRY_DELAY_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "Bridge 客户端常量"
+  - key: WorkflowConstants.Bridge.DefaultHeartbeatIntervalMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_HEARTBEAT_INTERVAL_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "Bridge 客户端常量"
+  - key: WorkflowConstants.Bridge.DefaultMessageDeduplicationCapacity
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_MESSAGE_DEDUPLICATION_CAPACITY
+    type: int
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "Bridge 客户端常量"
+  - key: WorkflowConstants.Bridge.ReconnectDelayMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_RECONNECT_DELAY_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "Bridge 客户端常量"
+  - key: WorkflowConstants.Bridge.MaxReconnectDelayMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_MAX_RECONNECT_DELAY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "Bridge 客户端常量"
+  - key: WorkflowConstants.Cache.ContextCacheExpirationMinutes
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CACHE_CONTEXT_CACHE_EXPIRATION_MINUTES
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "缓存相关常量"
+  - key: WorkflowConstants.Cache.ToolInfoCacheExpirationMinutes
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CACHE_TOOL_INFO_CACHE_EXPIRATION_MINUTES
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "缓存相关常量"
+  - key: WorkflowConstants.ToolExecution.DefaultTimeoutMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "工具执行相关常量"
+  - key: WorkflowConstants.Scheduling.CronCheckIntervalMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_SCHEDULING_CRON_CHECK_INTERVAL_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "调度相关常量"
+  - key: WorkflowConstants.Scheduling.OneShotMinuteMod
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_SCHEDULING_ONE_SHOT_MINUTE_MOD
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "调度相关常量"
+  - key: WorkflowConstants.ContextCompression.DefaultTokenThreshold
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_DEFAULT_TOKEN_THRESHOLD
+    type: int
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "上下文压缩常量"
+  - key: WorkflowConstants.ContextCompression.MaxReferenceEntries
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_MAX_REFERENCE_ENTRIES
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "上下文压缩常量"
+  - key: WorkflowConstants.ContextCompression.MinCompressionThreshold
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_MIN_COMPRESSION_THRESHOLD
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "上下文压缩常量"
+  - key: WorkflowConstants.ContextCompression.MaxHistorySize
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_MAX_HISTORY_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "上下文压缩常量"
+  - key: WorkflowConstants.Analytics.MaxEvents
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_ANALYTICS_MAX_EVENTS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "分析服务常量"
+  - key: WorkflowConstants.Budget.DefaultMonthlyLimit
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_MONTHLY_LIMIT
+    type: decimal
+    default: 100.0
+    fail_safe: true
+    group: abstractions
+    description: "预算相关常量"
+  - key: WorkflowConstants.Budget.DefaultTotalLimit
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_TOTAL_LIMIT
+    type: decimal
+    default: 1000.0
+    fail_safe: true
+    group: abstractions
+    description: "预算相关常量"
+  - key: WorkflowConstants.Limits.CodeLengthMax
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_CODE_LENGTH_MAX
+    type: int
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.OutputTruncateLength
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_OUTPUT_TRUNCATE_LENGTH
+    type: int
+    default: 500
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.JsonTruncateLength
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_JSON_TRUNCATE_LENGTH
+    type: int
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.PreviewTextShortLength
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_PREVIEW_TEXT_SHORT_LENGTH
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.PreviewTextMediumLength
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_PREVIEW_TEXT_MEDIUM_LENGTH
+    type: int
+    default: 150
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.CodeBlockCollapseThreshold
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_CODE_BLOCK_COLLAPSE_THRESHOLD
+    type: int
+    default: 500
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.LineLengthMax
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_LINE_LENGTH_MAX
+    type: int
+    default: 120
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.ExecutionHistoryMax
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_EXECUTION_HISTORY_MAX
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.BufferSizeBytes
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_BUFFER_SIZE_BYTES
+    type: int
+    default: 8192
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.DefaultGrepResultLimit
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_DEFAULT_GREP_RESULT_LIMIT
+    type: int
+    default: 250
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量"
+  - key: WorkflowConstants.Limits.SearchTimeoutSeconds
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_SEARCH_TIMEOUT_SECONDS
+    type: int
+    default: 20
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量 — 搜索操作超时时间（秒），对齐 TS ripgrep 20s 超时"
+  - key: WorkflowConstants.Limits.GrepMaxResultSizeChars
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_GREP_MAX_RESULT_SIZE_CHARS
+    type: int
+    default: 20000
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量 — Grep 搜索结果最大字符数，对齐 TS GrepTool maxResultSizeChars = 20000"
+  - key: WorkflowConstants.Limits.GlobMaxResultSizeChars
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_GLOB_MAX_RESULT_SIZE_CHARS
+    type: int
+    default: 100000
+    fail_safe: true
+    group: abstractions
+    description: "限制和阈值常量 — Glob 搜索结果最大字符数，对齐 TS GlobTool maxResultSizeChars = 100000"
+  - key: GoalEngine.StagnationCooldownSeconds
+    env: JCC_PARAM_GOAL_ENGINE_STAGNATION_COOLDOWN_SECONDS
+    type: int
+    default: 60
+    fail_safe: true
+    group: storage
+    description: "StagnationCooldownSeconds（storage）"
+  - key: ConsolidationLock.HolderStaleMs
+    env: JCC_PARAM_CONSOLIDATION_LOCK_HOLDER_STALE_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "持锁超过此时长即视为过期（即使 pid 还活着）— 对齐 TS HOLDER_STALE_MS，防 pid 复用。"
+  - key: BridgeStatusUtil.ToolDisplayExpiryMs
+    env: JCC_PARAM_BRIDGE_STATUS_UTIL_TOOL_DISPLAY_EXPIRY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "工具活动行显示过期时间 (30s)"
+  - key: RemoteClientManager.InitialBackoffMs
+    env: JCC_PARAM_REMOTE_CLIENT_MANAGER_INITIAL_BACKOFF_MS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: mcp
+    description: "InitialBackoffMs（mcp）"
+  - key: TeammateReconnectService.InitialBackoffMs
+    env: JCC_PARAM_TEAMMATE_RECONNECT_SERVICE_INITIAL_BACKOFF_MS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: llm
+    description: "InitialBackoffMs（llm）"
+  - key: AgentWaker.WakeCooldownMs
+    env: JCC_PARAM_AGENT_WAKER_WAKE_COOLDOWN_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: composition
+    description: "同类事件冷却窗口（毫秒）— 一次投递窗口内的重复事件直接丢弃"
+  - key: ToolTaskToolHandlers.DefaultWaitMilliseconds
+    env: JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_WAIT_MILLISECONDS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "DefaultWaitMilliseconds（cognition）"
+  - key: Win32DesktopInputService.ClickIntervalMs
+    env: JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_CLICK_INTERVAL_MS
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "ClickIntervalMs（cognition）"
+  - key: Win32DesktopInputService.DragStepCount
+    env: JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_DRAG_STEP_COUNT
+    type: int
+    default: 20
+    fail_safe: true
+    group: cognition
+    description: "DragStepCount（cognition）"
+  - key: Win32DesktopInputService.DragStepDelayMs
+    env: JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_DRAG_STEP_DELAY_MS
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "DragStepDelayMs（cognition）"
+  - key: Win32WindowShakeService.StepMs
+    env: JCC_PARAM_WIN32_WINDOW_SHAKE_SERVICE_STEP_MS
+    type: int
+    default: 80
+    fail_safe: true
+    group: cognition
+    description: "StepMs（cognition）"
+  - key: Win32WindowShakeService.MaxParentTraversal
+    env: JCC_PARAM_WIN32_WINDOW_SHAKE_SERVICE_MAX_PARENT_TRAVERSAL
+    type: int
+    default: 16
+    fail_safe: true
+    group: cognition
+    description: "MaxParentTraversal（cognition）"
+  - key: PipeHttpMessageHandler.ConnectTimeoutMs
+    env: JCC_PARAM_PIPE_HTTP_MESSAGE_HANDLER_CONNECT_TIMEOUT_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "ConnectTimeoutMs（async_primitives）"
+  - key: V1ReplBridgeTransport.CloseGraceMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_CLOSE_GRACE_MS
+    type: int
+    default: 3000
+    fail_safe: true
+    group: async_primitives
+    description: "CloseGraceMs（async_primitives）"
+  - key: V1ReplBridgeTransport.DefaultReconnectGiveUpMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_DEFAULT_RECONNECT_GIVE_UP_MS
+    type: int
+    default: 600000
+    fail_safe: true
+    group: async_primitives
+    description: "DefaultReconnectGiveUpMs（async_primitives）"
+  - key: InProcessEventConsumer.ToolResultSummaryLimit
+    env: JCC_PARAM_IN_PROCESS_EVENT_CONSUMER_TOOL_RESULT_SUMMARY_LIMIT
+    type: int
+    default: 200
+    fail_safe: true
+    group: apps
+    description: "工具结果摘要截断上限（对齐 engine BridgeEventConsumer 的 200 字符显示截断）。"
+  - key: InProcessEventConsumer.ToolResultRawOutputLimit
+    env: JCC_PARAM_IN_PROCESS_EVENT_CONSUMER_TOOL_RESULT_RAW_OUTPUT_LIMIT
+    type: int
+    default: 65536
+    fail_safe: true
+    group: apps
+    description: "工具结果原始输出存储上限（字符）— 点击原地展开必须能看全常见输出； 旧值 960（= 基准 renderTruncatedContent 的 3 行渲染前缀预算）把数据本身截掉， 展开零新增行 = 数据丢失。64K 覆盖常见 read/g"
+  - key: TerminalInputProbe.PollMilliseconds
+    env: JCC_PARAM_TERMINAL_INPUT_PROBE_POLL_MILLISECONDS
+    type: int
+    default: 50
+    fail_safe: true
+    group: apps
+    description: "PollMilliseconds（apps）"
+  - key: TerminalInputProbe.SampleWindowMilliseconds
+    env: JCC_PARAM_TERMINAL_INPUT_PROBE_SAMPLE_WINDOW_MILLISECONDS
+    type: int
+    default: 180000
+    fail_safe: true
+    group: apps
+    description: "SampleWindowMilliseconds（apps）"
+  - key: TuiPermissionProbe.WarmupMs
+    env: JCC_PARAM_TUI_PERMISSION_PROBE_WARMUP_MS
+    type: int
+    default: 2500
+    fail_safe: true
+    group: apps
+    description: "WarmupMs（apps）"
+  - key: TuiPermissionProbe.BetweenCasesMs
+    env: JCC_PARAM_TUI_PERMISSION_PROBE_BETWEEN_CASES_MS
+    type: int
+    default: 350
+    fail_safe: true
+    group: apps
+    description: "BetweenCasesMs（apps）"
+  - key: IOThrottleOptions.DefaultTokenRefillRatePerSecond
+    env: JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_TOKEN_REFILL_RATE_PER_SECOND
+    type: double
+    default: 50
+    fail_safe: true
+    group: abstractions
+    description: "默认令牌填充速率（每秒令牌数）"
+  - key: SystemActuatorBackgroundConstants.AssistantBlockingBudgetMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_BACKGROUND_CONSTANTS_ASSISTANT_BLOCKING_BUDGET_MS
+    type: int
+    default: 15000
+    fail_safe: true
+    group: abstractions
+    description: "后台化预算（15s）— Assistant 模式下命令运行超过此时间自动转后台"
+  - key: SystemActuatorBackgroundConstants.ProgressThresholdMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_BACKGROUND_CONSTANTS_PROGRESS_THRESHOLD_MS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "前台注册阈值（2s）— 命令运行超过此时间才注册为前台任务"
+  - key: ContentReplacementConstants.DefaultMaxResultSizeChars
+    env: JCC_PARAM_CONTENT_REPLACEMENT_CONSTANTS_DEFAULT_MAX_RESULT_SIZE_CHARS
+    type: int
+    default: 50000
+    fail_safe: true
+    group: abstractions
+    description: "DefaultMaxResultSizeChars（abstractions）"
+  - key: ContentReplacementConstants.MaxToolResultsPerMessageChars
+    env: JCC_PARAM_CONTENT_REPLACEMENT_CONSTANTS_MAX_TOOL_RESULTS_PER_MESSAGE_CHARS
+    type: int
+    default: 200000
+    fail_safe: true
+    group: abstractions
+    description: "MaxToolResultsPerMessageChars（abstractions）"
+  - key: ContentReplacementConstants.PreviewSizeChars
+    env: JCC_PARAM_CONTENT_REPLACEMENT_CONSTANTS_PREVIEW_SIZE_CHARS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "PreviewSizeChars（abstractions）"
+  - key: MeetingConfigValidator.DefaultBudgetUsd
+    env: JCC_PARAM_MEETING_CONFIG_VALIDATOR_DEFAULT_BUDGET_USD
+    type: decimal
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "会议总池默认预算（USD）— 与 MeetingBudget.TotalUsd 缺省一致。"
+  - key: MeetingBudget.DefaultTotalUsd
+    env: JCC_PARAM_MEETING_BUDGET_DEFAULT_TOTAL_USD
+    type: decimal
+    default: 200
+    fail_safe: true
+    group: abstractions
+    description: "会议总池默认上限（USD）。"
+  - key: MeetingTurnRunner.DefaultPromptCostPer1K
+    env: JCC_PARAM_MEETING_TURN_RUNNER_DEFAULT_PROMPT_COST_PER1_K
+    type: decimal
+    default: 0.01
+    fail_safe: true
+    group: llm
+    description: "默认输入单价（USD / 1K token），沿用 ModelPricingTable 默认值。"
+  - key: MeetingTurnRunner.DefaultCompletionCostPer1K
+    env: JCC_PARAM_MEETING_TURN_RUNNER_DEFAULT_COMPLETION_COST_PER1_K
+    type: decimal
+    default: 0.03
+    fail_safe: true
+    group: llm
+    description: "默认输出单价（USD / 1K token），沿用 ModelPricingTable 默认值。"
+  - key: ModelPricingTable.DefaultPromptCostPer1K
+    env: JCC_PARAM_MODEL_PRICING_TABLE_DEFAULT_PROMPT_COST_PER1_K
+    type: decimal
+    default: 0.01
+    fail_safe: true
+    group: abstractions
+    description: "DefaultPromptCostPer1K（abstractions）"
+  - key: ModelPricingTable.DefaultCompletionCostPer1K
+    env: JCC_PARAM_MODEL_PRICING_TABLE_DEFAULT_COMPLETION_COST_PER1_K
+    type: decimal
+    default: 0.03
+    fail_safe: true
+    group: abstractions
+    description: "DefaultCompletionCostPer1K（abstractions）"

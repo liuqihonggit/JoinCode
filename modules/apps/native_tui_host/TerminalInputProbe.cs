@@ -5,8 +5,8 @@ namespace NativeTui.Host;
 /// 不启动引擎、不提交回合。只记录按键形态，不回显剪贴板内容。
 /// </summary>
 internal static class TerminalInputProbe {
-    private const int PollMilliseconds = 50;
-    private const int SampleWindowMilliseconds = 180_000;
+    private static readonly int PollMilliseconds = FeatureFlagCatalog.GetInt("TerminalInputProbe.PollMilliseconds"); // yaml默认 50
+    private static readonly int SampleWindowMilliseconds = FeatureFlagCatalog.GetInt("TerminalInputProbe.SampleWindowMilliseconds"); // yaml默认 180_000
     private static readonly DecPrivateModeKind[] MouseModes = [
         DecPrivateModeKind.MouseClickTracking,
         DecPrivateModeKind.MouseEventTracking,

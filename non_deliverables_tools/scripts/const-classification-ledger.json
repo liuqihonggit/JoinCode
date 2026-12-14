@@ -1,0 +1,3602 @@
+{
+ "schema_version": 1,
+ "categories": {
+  "compiletime": "C# 编译期约束（默认参数值 / 特性参数 / 数组尺寸 / 模式匹配 / 链式 const 引用）—— 技术上无法改为运行时读取",
+  "local": "方法内局部常量（含生成器内局部常量）—— 作用域局部，不是全局可调参数",
+  "unreachable": "依赖边界 —— 独立工具节点 / 顶层语句程序 / 上游程序集 / native_tui 与 native_gui 零依赖核心，无法引用参数目录程序集",
+  "internal": "内部实现常量 —— 协议码 / Win32 魔数 / 算法与显示参数 / 业务默认值等，不是运行期可调项",
+  "unclassified": "尚未归类（必须人工归类后才能通过）"
+ },
+ "entries": {
+  "modules/abstractions/abstractions_interfaces/interfaces/llm/ContentHash.cs": {
+   "HexLength": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_models/models/models_agent/agent/chat_room/MeetingBudget.cs": {
+   "TokensPerK": [
+    "decimal",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/abstractions/abstractions_models/models/models_agent/agent/chat_room/PresencePolicy.cs": {
+   "DefaultErrorThreshold": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_models/models/models_agent/agent/chat_room/RoundRobinScheduler.cs": {
+   "DefaultWaterlineThreshold": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_models/models/models_system/shell/ShellModels.cs": {
+   "PreviewSizeBytes": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_attributes/src/mcp/McpToolAttribute.cs": {
+   "Mcp": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "OnError": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "System": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "Unset": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_configuration/src/app_data/WorkflowConstants.cs": {
+   "BridgeRequestTimeoutSeconds": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "CodeLinesCollapseThreshold": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "DefaultBarWidth": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "DefaultBridgePort": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "DefaultEventHistoryLimit": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "DefaultQRTokenTtlMs": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "DefaultRetryCount": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "DefaultSearchResultLimit": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ],
+   "DockerExtraTimeoutSeconds": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "FileContentTruncateLength": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "FileLinesWarning": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "FileSizeWarningBytes": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "LineCountThreshold": [
+    "int",
+    "compiletime",
+    "链式 const 引用（被其它 const 声明引用）"
+   ],
+   "ListItemThreshold": [
+    "int",
+    "compiletime",
+    "链式 const 引用（被其它 const 声明引用）"
+   ],
+   "LongTextThreshold": [
+    "int",
+    "compiletime",
+    "链式 const 引用（被其它 const 声明引用）"
+   ],
+   "MaxCacheItems": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxOutputLength": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxRetryDelayMs": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "MaxToolResultLength": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "MaxTurns": [
+    "int",
+    "compiletime",
+    "链式 const 引用（被其它 const 声明引用）"
+   ],
+   "MinRetryDelayMs": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "NotificationDurationMs": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "PowerShellDefaultTimeoutMs": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "ShortTextThreshold": [
+    "int",
+    "compiletime",
+    "链式 const 引用（被其它 const 声明引用）"
+   ],
+   "StaleTimeoutDays": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "SummaryIntervalMs": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_configuration/src/execution/FileOperationConfig.cs": {
+   "ApiImageMaxBase64Size": [
+    "int",
+    "compiletime",
+    "链式 const 引用（与 const 表达式互锁）"
+   ],
+   "ImageTargetRawSize": [
+    "int",
+    "compiletime",
+    "链式 const 引用（与 const 表达式互锁）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_configuration/src/settings/MemoryFreshnessNote.cs": {
+   "MillisecondsPerDay": [
+    "long",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_interfaces/src/tools/WaitTarget.cs": {
+   "MaxSubjectChars": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliArgNormalizer.cs": {
+   "MaxRestorableLength": [
+    "int",
+    "unreachable",
+    "上游程序集（参数目录在其下游，反向引用会成环）"
+   ],
+   "MinRestorableLength": [
+    "int",
+    "unreachable",
+    "上游程序集（参数目录在其下游，反向引用会成环）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliNodeInheritanceResolver.cs": {
+   "MaxDepth": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliNodeRunner.cs": {
+   "ExitAuthorizationRequired": [
+    "int",
+    "unreachable",
+    "上游程序集（参数目录在其下游，反向引用会成环）"
+   ],
+   "ExitHostUnavailable": [
+    "int",
+    "unreachable",
+    "上游程序集（参数目录在其下游，反向引用会成环）"
+   ],
+   "ExitInvalidArguments": [
+    "int",
+    "unreachable",
+    "上游程序集（参数目录在其下游，反向引用会成环）"
+   ],
+   "ExitSuccess": [
+    "int",
+    "unreachable",
+    "上游程序集（参数目录在其下游，反向引用会成环）"
+   ],
+   "FullHelpEntryLimit": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "lineWidth": [
+    "int",
+    "unreachable",
+    "上游程序集（参数目录在其下游，反向引用会成环）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliToolHelp.cs": {
+   "ToolListPreviewLimit": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliToolSearch.cs": {
+   "ResultSummaryLimit": [
+    "int",
+    "unreachable",
+    "上游程序集（参数目录在其下游，反向引用会成环）"
+   ],
+   "TreeSummaryLimit": [
+    "int",
+    "unreachable",
+    "上游程序集（参数目录在其下游，反向引用会成环）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_utils/src/core/misc/AnsiStripper.cs": {
+   "StackAllocThreshold": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_utils/core/misc/OutputInterventionPrompts.cs": {
+   "MaxConsecutiveMalformed": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs": {
+   "MaxChoiceNumber": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ],
+   "MinChoiceNumber": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/abstractions_utils/core/misc/RoundGateSession.cs": {
+   "MaxAppealStreak": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxIdleStreak": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxSelfAcceptFailStreak": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxUserRejectStreak": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/async_lock/fire_and_forget/FireAndForgetTracker.cs": {
+   "CleanupRetain": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/abstractions/async_lock/lock/CasRetry.cs": {
+   "MaxSpinCount": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/async_lock/transport/NamedPipeTransport.cs": {
+   "MaxMessageSize": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/hands/interfaces/scheduling/CronJitterHelper.cs": {
+   "maxIter": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/abstractions/hands/system_actuator/SystemActuatorExecutionResult.cs": {
+   "PreviewSizeBytes": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/infrastructure/io/configuration/IOThrottleOptions.cs": {
+   "DefaultDeleteTokenCost": [
+    "double",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "DefaultReadTokenCost": [
+    "double",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "DefaultWriteTokenCost": [
+    "double",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/abstractions/infrastructure/io/services/diff/StructuredPatchGenerator.cs": {
+   "DefaultContextLines": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/infrastructure/io/services/file_ops/EditDiagnosticBuilder.cs": {
+   "SimilarSnippetContextLines": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/abstractions/infrastructure/io/services/file_ops/FileEditor.cs": {
+   "maxEditFileSize": [
+    "long",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/abstractions/infrastructure/io/services/file_ops/FileStateCache.cs": {
+   "DefaultMaxEntries": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "DefaultMaxSizeBytes": [
+    "long",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/infrastructure/io/services/file_ops/NotebookReader.cs": {
+   "LargeOutputThreshold": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/infrastructure/io/services/terminal/TerminalCaptureService.cs": {
+   "ECHO": [
+    "uint",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "ICANON": [
+    "uint",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "O_RDWR": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "STD_OUTPUT_HANDLE": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "TCSANOW": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/abstractions/infrastructure/pipeline/core/PendingConfirmationQueue.cs": {
+   "MaxArgumentKeys": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxArgumentTextLength": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/infrastructure/utils/generation/TaskIdGenerator.cs": {
+   "IdLength": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/infrastructure/utils/text/FileSizeFormatter.cs": {
+   "GB": [
+    "long",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "KB": [
+    "long",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MB": [
+    "long",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "TB": [
+    "long",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/abstractions/infrastructure/windows/JobObjectNative.cs": {
+   "JOB_OBJECT_CPU_RATE_CONTROL_ENABLE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "JOB_OBJECT_CPU_RATE_CONTROL_INFORMATION": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "JOB_OBJECT_EXTENDED_LIMIT_INFORMATION": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "JOB_OBJECT_LIMIT_ACTIVE_PROCESS": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "JOB_OBJECT_LIMIT_PROCESS_MEMORY": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "PROCESS_SET_QUOTA": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "PROCESS_TERMINATE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/abstractions/memory/file_io/KvStoreTtlExtensions.cs": {
+   "TimestampSize": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/abstractions/perception/code_index/embedding/SearchConfig.cs": {
+   "DefaultTopK": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "OversampleFactor": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/apps/cli/core/commands/core/BridgeServeLoop.cs": {
+   "ExitOk": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/apps/cli/core/commands/core/CliToolCommand.cs": {
+   "defaultTimeoutSeconds": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/apps/cli/core/commands/core/CrossProcessSelftest.cs": {
+   "CompeteSeconds": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "HoldMs": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/apps/cli/core/commands/core/StdinForwarder.cs": {
+   "BrokenPipeExitCode": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/apps/cli/core/display/TerminalHelper.cs": {
+   "ProcessedOutputFlag": [
+    "uint",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "StdOutputHandle": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "VirtualTerminalProcessingFlag": [
+    "uint",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/apps/cli/core/interaction/TerminalInteractiveService.cs": {
+   "DescriptionIndent": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "OptionIndent": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/apps/cli/core/onboarding/OnboardingFlowController.cs": {
+   "TotalStepCount": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/apps/cli/core/services/CliGuardConfig.cs": {
+   "ScanDirNotFoundExitCode": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "Unset": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/apps/engine/adapters/BridgeEventConsumer.cs": {
+   "ToolResultPreviewLines": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/apps/native_tui_host/InProcessEventConsumer.cs": {
+   "ToolResultPreviewLines": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/apps/native_tui_host/tui_assembly/HistorySeeder.cs": {
+   "MaxProjectSessions": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "ScanSessions": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/async_primitives/transport_impl/bridge/shared/auth/BridgeTokenRefreshScheduler.cs": {
+   "maxSafeSeconds": [
+    "long",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/async_primitives/transport_impl/bridge/shared/messaging/BridgeDebugUtils.cs": {
+   "DebugTruncateLimit": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/async_primitives/transport_impl/bridge/shared/messaging/NdjsonParser.cs": {
+   "MaxSummaryLen": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/async_primitives/transport_impl/pipe/PipeHttpMessageHandler.cs": {
+   "ReadBufferSize": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/brain_context_core/hierarchy/ContextLayer.cs": {
+   "DefaultIndexLength": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "DefaultSummaryLength": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/brain_context_services/preprocess/MemoryRecallMiddleware.cs": {
+   "MaxMemories": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/brain_query/healers/MessageHealer.cs": {
+   "DefaultMaxToolResultChars": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/brain_query/query2/token_budget/core/QueryEngine.LoopIntervention.cs": {
+   "MaxLoopWarnings": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxRepeatedToolCalls": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/brain_query/query2/token_budget/middleware/PreRequestBudgetGuardMiddleware.cs": {
+   "PreventiveThreshold": [
+    "double",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_core/desktop/native/CursorNativeMethods.cs": {
+   "CursorShowing": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "IdcAppstarting": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "IdcArrow": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "IdcHelp": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "IdcWait": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_core/desktop/native/Kernel32NativeMethods.cs": {
+   "TH32CS_SNAPPROCESS": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/cognition/hands_core/desktop/native/NativeConstants.cs": {
+   "AbsoluteScale": [
+    "double",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "DIB_RGB_COLORS": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "INPUT_KEYBOARD": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "INPUT_MOUSE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "KEYEVENTF_EXTENDEDKEY": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "KEYEVENTF_KEYUP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "KEYEVENTF_UNICODE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_ABSOLUTE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_LEFTDOWN": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_LEFTUP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_MIDDLEDOWN": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_MIDDLEUP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_MOVE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_RIGHTDOWN": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_RIGHTUP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "NULL_BRUSH": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "PS_SOLID": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SM_CXSCREEN": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SM_CYSCREEN": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SRCCOPY": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "SW_HIDE": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SW_MAXIMIZE": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SW_MINIMIZE": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SW_RESTORE": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SW_SHOW": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_CLOSE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/cognition/hands_core/desktop/native/User32NativeMethods.cs": {
+   "FLASHW_ALL": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "FLASHW_CAPTION": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "FLASHW_STOP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "FLASHW_TIMER": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "FLASHW_TIMERNOFG": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "FLASHW_TRAY": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/cognition/hands_core/desktop/pulse_overlay/DesktopPulseOverlay.cs": {
+   "NullBrush": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "crossColor": [
+    "uint",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "crossSize": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/cognition/hands_core/desktop/pulse_overlay/PulseNativeMethods.cs": {
+   "COLORREF_TRANSPARENT_KEY": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "LWA_ALPHA": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "LWA_COLORKEY": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SW_SHOWNOACTIVATE": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_CLOSE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_DESTROY": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_PAINT": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_TIMER": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_EX_LAYERED": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_EX_NOACTIVATE": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_EX_TOPMOST": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_EX_TRANSPARENT": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_POPUP": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/cognition/hands_core/desktop/quadtree_overlay/QuadtreeSplitOverlay.cs": {
+   "HighlightFill": [
+    "uint",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "HighlightLine": [
+    "uint",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "NormalFill": [
+    "uint",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "NormalLine": [
+    "uint",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "NullBrush": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_core/desktop/services/Win32DesktopInputService.cs": {
+   "VkControl": [
+    "ushort",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "VkLWin": [
+    "ushort",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "VkMenu": [
+    "ushort",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "VkShift": [
+    "ushort",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_core/tool_handlers/dev_tools/services/PdfPageRenderer.cs": {
+   "JpegQuality": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "RenderHeight": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "RenderWidth": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_core/tool_handlers/dev_tools/services/SearchService.cs": {
+   "BinaryDetectionBufferSize": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_core/tool_handlers/system_tools/utils/LongRunningTaskRegistry.cs": {
+   "MaxRetries": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_shell/shell/handlers/middleware/ShellBuildInterceptMiddleware.cs": {
+   "MaxTailLines": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolHandlers.cs": {
+   "DefaultTimeoutMs": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_shell/shell/services/ShellImageOutputDetector.cs": {
+   "MaxImageFileSizeBytes": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_shell/shell/services/ToolDurationHistory.cs": {
+   "MaxSamples": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_shell/system/PreventSleepService.cs": {
+   "ES_AWAYMODE_REQUIRED": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "ES_CONTINUOUS": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "ES_DISPLAY_REQUIRED": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "ES_SYSTEM_REQUIRED": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs": {
+   "MaxSnapshotCount": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_web/web/middleware/WebContentProcessingMiddleware.cs": {
+   "MaxMarkdownLength": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_web/web/search_providers/providers/anthropic/AnthropicSearchProvider.cs": {
+   "DefaultPriority": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_web/web/search_providers/providers/brave/BraveSearchProvider.cs": {
+   "DefaultPriority": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_web/web/search_providers/providers/deepseek/DeepSeekSearchProvider.cs": {
+   "DefaultPriority": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_web/web/search_providers/providers/searxng/SearXngSearchProvider.cs": {
+   "DefaultPriority": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_web/web/search_providers/providers/serper/SerperSearchProvider.cs": {
+   "DefaultPriority": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs": {
+   "DefaultPriority": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "MaxHtmlLength": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/hands_web/web/search_providers/providers/tavily/TavilySearchProvider.cs": {
+   "DefaultPriority": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/cognition/hands_web/web/services/WebFetchCache.cs": {
+   "MaxCacheSizeBytes": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxDomainCheckEntries": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/collections/structura/collections/ImmutableHamT.cs": {
+   "Bits": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "Mask": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "MaxBitmapSize": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "MinArraySize": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "Width": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "modules/collections/structura/collections/SkipList.cs": {
+   "MaxLevel": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "Probability": [
+    "double",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/collections/structura/collections/SwissTable.Avx2Group.cs": {
+   "BITMASK_MASK": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/collections/structura/collections/SwissTable.Enumerators.cs": {
+   "DictEntry": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "KeyValuePair": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/collections/structura/collections/SwissTable.FallbackGroup.cs": {
+   "BITMASK_SHIFT": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/collections/structura/collections/SwissTable.Sse2Group.cs": {
+   "BITMASK_MASK": [
+    "ushort",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/collections/structura/collections/SwissTableHelper.cs": {
+   "DELETED": [
+    "byte",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "EMPTY": [
+    "byte",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/composition/composition/dependency_injection/core/ServicePartsLoader.cs": {
+   "MaxSuggestions": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/composition/composition/improvement/BehaviorProbe.cs": {
+   "DefaultRequests": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/composition/composition/node_registry/capability/ToolCapabilityGate.cs": {
+   "SampleLimit": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/composition/composition/node_registry/core/NodeServiceResolver.cs": {
+   "MaxSuggestions": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/composition/slash/ai/info/InsightsCommand.cs": {
+   "chunkSize": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/composition/slash/ai/model/SamplingCommand.cs": {
+   "MaxTemperature": [
+    "float",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ]
+  },
+  "modules/composition/slash/brain/session/CompactCommand.cs": {
+   "maxPtRetries": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/composition/slash/brain/task/GoalCommand.cs": {
+   "maxLength": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/composition/slash/guard/config/DoctorCommand.cs": {
+   "ParameterPageSize": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "gib": [
+    "double",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "kib": [
+    "double",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "mib": [
+    "double",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/composition/slash/hands/code/ExecuteCommand.cs": {
+   "maxLength": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/composition/slash/infrastructure/stats/StatsRenderer.cs": {
+   "barWidth": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "costWidth": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "inputWidth": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "outputWidth": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "pctWidth": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/generators/aot_safety_generator/rules/guard_clause/NestedIfRule.cs": {
+   "MaxAllowedIfNesting": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/generators/aot_safety_generator/rules/nullable_container/NullForgivingOperatorRule.cs": {
+   "MaxGuardLookback": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/generators/aot_safety_generator/rules/performance/ListContainsToHashSetRule.cs": {
+   "threshold": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/generators/mcp_tool_dispatch_generator/McpToolDispatchGenerator.Generate.cs": {
+   "BatchCount": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/generators/mcp_tool_dispatch_generator/ServiceRegistrationGenerator.CodeEmitter.cs": {
+   "LifetimeScoped": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "LifetimeSingleton": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "LifetimeTransient": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/guard/guard_configuration/core/config_root/ConfigRoot.cs": {
+   "CacheEntrySize": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/guard/guard_danger_classification/CommandDangerClassifier.cs": {
+   "MaxIndirectDepth": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/guard/guard_hooks/execution/interception/defense/ArgvHashNode.cs": {
+   "HashLength": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/guard/guard_hooks/execution/interception/defense/MtpPerturbationNode.cs": {
+   "AnomalyThreshold": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/guard/guard_hooks/tool_permission/InteractiveHandler.cs": {
+   "AutoApproveConfidenceThreshold": [
+    "double",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "GRACE_PERIOD_MS": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/guard/guard_oauth/PkceGenerator.cs": {
+   "DefaultVerifierLength": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "modules/guard/guard_security/power_shell/ast/PsAstParser.cs": {
+   "MaxCacheSize": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs": {
+   "BudgetEntryLimit": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "CacheEntryLimit": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "DefaultMaxCallsPerTask": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ],
+   "DefaultTimeoutMs": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ],
+   "MaxCacheDirectoryLength": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ],
+   "MaxCacheIdentityLength": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ],
+   "MaxCacheParameterBytes": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ],
+   "MaxCacheParameters": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ],
+   "MaxCacheReasonLength": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxOperationFieldLength": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "MaxTimeoutMs": [
+    "int",
+    "compiletime",
+    "模式匹配（C# 要求编译期常量）"
+   ],
+   "frameOverhead": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/llm/agents_output/SubAgentOutputEnvelope.cs": {
+   "MaxSummaryChars": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/llm/agents_output/SubAgentOutputTruncator.cs": {
+   "ArchiveTimestampDigits": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/llm/agents_services_support/AgentMemoryService.cs": {
+   "MaxEntrypointLines": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/llm/core/adapters/chat/services/HubAgentClient.cs": {
+   "HubTcpPort": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/mcp/mcp/remote/core/RemoteClientManager.cs": {
+   "MaxReconnectAttempts": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/mcp/mcp/utils/NameNormalizer.cs": {
+   "DefaultMaxNameLength": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/mcp/mcp_protocol_contracts/JsonRpcConstants.cs": {
+   "InternalError": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "InvalidParams": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "InvalidRequest": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "MethodNotFound": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "ParseError": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/mcp/mcp_tool_dispatch/code_tools/CodeIndexToolHandlers.Explore.cs": {
+   "EdgeLimit": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ],
+   "FqnLimit": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/mcp/mcp_tool_dispatch/code_tools/LspToolHandlers.cs": {
+   "batchSize": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/mcp/mcp_tool_dispatch/code_tools/SemanticSearchReranker.cs": {
+   "CallRelationBonus": [
+    "float",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "SameFileBonus": [
+    "float",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "SameNamespaceBonus": [
+    "float",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/mcp/mcp_tool_dispatch/core/aesthetic/MultiFieldAnalyzer.cs": {
+   "FieldThreshold": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/mcp/mcp_tool_dispatch/core/execution/McpResultCollapseClassifier.cs": {
+   "GB": [
+    "long",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "KB": [
+    "long",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "LineCountThreshold": [
+    "int",
+    "compiletime",
+    "链式 const 引用（引用 WorkflowConstants 的 const）"
+   ],
+   "ListItemThreshold": [
+    "int",
+    "compiletime",
+    "链式 const 引用（引用 WorkflowConstants 的 const）"
+   ],
+   "LongTextThreshold": [
+    "int",
+    "compiletime",
+    "链式 const 引用（引用 WorkflowConstants 的 const）"
+   ],
+   "MB": [
+    "long",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "ShortTextThreshold": [
+    "int",
+    "compiletime",
+    "链式 const 引用（引用 WorkflowConstants 的 const）"
+   ]
+  },
+  "modules/mcp/mcp_tool_dispatch/core/handlers/CronToolHandlers.cs": {
+   "MaxTasks": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/mcp/mcp_tool_handlers/task/core/SleepToolHandlers.cs": {
+   "maxDuration": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ],
+   "maxWaitSeconds": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/perception/code_index/analytics/GraphPersistence.cs": {
+   "CurrentVersion": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/perception/code_index/embedding/EmbeddingIndex.cs": {
+   "maxLines": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/perception/code_index/indexing/CodeIndexer.Build.cs": {
+   "MmapThreshold": [
+    "long",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/perception/eyes/lsp/core/LspDiagnosticRegistry.cs": {
+   "MaxDiagnosticsPerFile": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/perception/eyes/lsp/server/LspServerInstance.cs": {
+   "LspErrorContentModified": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/perception/vision/rendering/QuadtreeRenderer.cs": {
+   "BaseStrokeWidth": [
+    "float",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/persistence/pithosdb/core/LruBlockCache.cs": {
+   "EvictionSampleSize": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxEvictionsPerPut": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/persistence/pithosdb/core/S3FifoBlockCache.cs": {
+   "EvictionSampleSize": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxEvictionsPerPut": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "MaxGhostTrimPerPut": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/persistence/pithosdb/core/ValueCodec.cs": {
+   "FlagPlain": [
+    "byte",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "FlagTtl": [
+    "byte",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/persistence/pithosdb/storage/Manifest.cs": {
+   "Magic": [
+    "uint",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "Version": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/persistence/pithosdb/storage/SSTableWriter.cs": {
+   "BlockSize": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "CompressionLz4": [
+    "byte",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "CompressionNone": [
+    "byte",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/plugins/plugins_contracts/plugin_core/NativePluginAbi.cs": {
+   "DefaultResponseCapacity": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "MaxResponseCapacity": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/plugins/plugins_contracts/session/SessionEvent.cs": {
+   "Current": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/services/bridge/core/services/BridgePointer.cs": {
+   "MaxWorktreeFanout": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/services/bridge/security/core/JwtUtils.cs": {
+   "DefaultExpirationSeconds": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/services/bridge/security/core/WorkSecret.cs": {
+   "KeySizeBytes": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "NonceSizeBytes": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ],
+   "TagSizeBytes": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "modules/services/bridge/session/main/core/BridgeMain.Helpers.cs": {
+   "TitleMaxLen": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/services/bridge_config/PollConfig.cs": {
+   "DefaultBackoffMultiplier": [
+    "double",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/services/dream/task/DreamTaskState.cs": {
+   "MaxTurns": [
+    "int",
+    "compiletime",
+    "链式 const 引用（引用 WorkflowConstants 的 const）"
+   ]
+  },
+  "modules/services/hub/app/Program.cs": {
+   "DefaultPort": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/services/hub/server/AnthropicProtocolTranslator.cs": {
+   "DefaultMaxTokens": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/storage/clock/goal/core/cluster/ClusterPlanValidator.cs": {
+   "MaxFileOverlap": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/storage/clock/goal/core/goal_engine/GoalEngine.Runtime.cs": {
+   "StagnationMaxTurnsThreshold": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/storage/clock/goal/core/goal_engine/GoalRetryPolicy.cs": {
+   "AcceptThreshold": [
+    "double",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxRetryWithPatch": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/storage/downloader/chunk/ChunkDownloader.cs": {
+   "BufferSize": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "modules/storage/downloader/planning/ChunkPlanner.cs": {
+   "AutoChunkTarget": [
+    "long",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "MaxChunkSize": [
+    "long",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "MinChunkSize": [
+    "long",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/storage/vault/state/transcript/core/TranscriptFileWriter.cs": {
+   "MaxPastedContentLength": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/code/private/LspCommands.cs": {
+   "MaxLspFileSizeBytes": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/code/private/NotebookCommands.cs": {
+   "PreviewLength": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/file/private/FilePatchCommands.cs": {
+   "MaxDiagnosticDiffs": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "TruncateAt": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/media/private/MediaCommands.cs": {
+   "steps": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/media/private/MediaNative.cs": {
+   "INPUT_KEYBOARD": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "INPUT_MOUSE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "KEYEVENTF_KEYUP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "KEYEVENTF_UNICODE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_LEFTDOWN": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_LEFTUP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_MIDDLEDOWN": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_MIDDLEUP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_RIGHTDOWN": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "MOUSEEVENTF_RIGHTUP": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SM_CXSCREEN": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "SM_CYSCREEN": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "VK_CONTROL": [
+    "ushort",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "VK_LWIN": [
+    "ushort",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "VK_MENU": [
+    "ushort",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "VK_SHIFT": [
+    "ushort",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_CLOSE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/media/private/MediaStateCommands.cs": {
+   "B": [
+    "byte",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "G": [
+    "byte",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "R": [
+    "byte",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/media/private/PulseOverlay.cs": {
+   "COLORREF_TRANSPARENT_KEY": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "LWA_ALPHA": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "LWA_COLORKEY": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "NullBrush": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ],
+   "SW_SHOWNOACTIVATE": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_CLOSE": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_DESTROY": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_PAINT": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WM_TIMER": [
+    "uint",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_EX_LAYERED": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_EX_NOACTIVATE": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_EX_TOPMOST": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_EX_TRANSPARENT": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "WS_POPUP": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "cross": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/search/private/SearchCommands.cs": {
+   "DefaultHeadLimit": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ],
+   "MaxOutputChars": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/system/private/SystemCommands.cs": {
+   "MaxSleepSeconds": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/web/private/WebCommands.cs": {
+   "FallbackExcerptChars": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "MaxFetchMarkdownChars": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "MinChunkBytes": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ]
+  },
+  "modules/tools/gh/handlers/GitHubToolHandlers.RunWait.cs": {
+   "maxLines": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/tools/gh/log_fetcher/GitHubRunLogFetcher.cs": {
+   "maxNonSuccessDisplay": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ],
+   "maxSuccessDisplay": [
+    "int",
+    "local",
+    "方法内局部常量（作用域局部，非全局可调参数）"
+   ]
+  },
+  "modules/tools/gh/log_fetcher/GitHubRunLogFilterRunner.Fetch.cs": {
+   "LineBatchSize": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/tools/gh/log_fetcher/GitHubRunLogFilterRunner.Filter.cs": {
+   "contextBefore": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ],
+   "tailFallback": [
+    "int",
+    "internal",
+    "内部实现常量（协议码/算法参数/显示或业务默认值）"
+   ]
+  },
+  "modules/tools/github_client/GitHubApiClient.LogStreams.cs": {
+   "LogShardMinChunkSize": [
+    "long",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/tools/rg/RgEngine.cs": {
+   "LineParallelThresholdLines": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MmapThresholdBytes": [
+    "long",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/tools/simd_vector_verify/Program.cs": {
+   "count": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ],
+   "dims": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ],
+   "iterations": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ],
+   "topK": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ],
+   "warmup": [
+    "int",
+    "unreachable",
+    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+   ]
+  },
+  "native_gui/apps/NativeGui.Host/hosting/AvaloniaInteractiveService.cs": {
+   "BackgroundNotificationPollMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/apps/NativeGui.Host/hosting/ShakeAnimationHelper.cs": {
+   "StepMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshConPty.cs": {
+   "ExtendedStartupInfoPresent": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "HandleFlagInherit": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "StartfUseStdHandles": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshDirectoryBrowser.cs": {
+   "DefaultMaxEntries": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshFileReferenceService.cs": {
+   "DefaultMaxEntries": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "DefaultMaxResults": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshGoalStore.cs": {
+   "DefaultMaxGoalRounds": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshMessageFeedbackStore.cs": {
+   "MaxNoteBytes": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshModelDiscoveryService.cs": {
+   "ModelLimit": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshProviderSettingsStore.cs": {
+   "NamespaceRevision": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshRpcDispatcher.cs": {
+   "SessionListLimit": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshSessionFollowSnapshot.cs": {
+   "EmptyCursor": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshSessionRpcHandlers.cs": {
+   "SessionListLimit": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshSessionStore.cs": {
+   "DefaultPageSize": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxSessions": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ReferenceCandidateLimit": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "ReferenceScanLimit": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "SearchResultLimit": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "SnippetLimit": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "SnippetPadding": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshTerminalService.cs": {
+   "MaxCols": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxInputBytes": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxReplayChars": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxRows": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxTerminals": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "Scrollback": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshTranscriptProjector.cs": {
+   "Step": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshTurnChangeCollector.cs": {
+   "BinaryProbeBytes": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "OversizedBytes": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshTurnRunner.cs": {
+   "Step": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_gui/src/NativeGui.Core/web_host/DshUserQuestionBroker.cs": {
+   "BackgroundPollIntervalMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/animation/SpinnerMath.cs": {
+   "GlimmerFastMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "GlimmerMargin": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "GlimmerOff": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "GlimmerSlowMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "GlimmerTrail": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "GlyphFrameMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "StallFadeMs": [
+    "double",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "StallSmoothRate": [
+    "double",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "StallSmoothStepMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "StallThresholdMs": [
+    "double",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/bridge/SimulatedEngine.cs": {
+   "CompletedAtMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "DefaultSubagentCount": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "DemoToolHiddenLines": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "PermissionCompletedAtMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "RespondingAtMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "SubagentFinishBaseMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "SubagentFirstToolAtMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "SubagentStartedAtMs": [
+    "long",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "SubagentToolIntervalMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "SubagentToolUsesPerAgent": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "TokenDeltaPerTick": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ToolUseAtMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/components/ScrollBox.cs": {
+   "DefaultOverscanRows": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/diff/CellDiffer.cs": {
+   "MergeGapThreshold": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/markdown/MarkdownLayout.cs": {
+   "ListIndentCols": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/BackgroundTaskDetailDialog.cs": {
+   "ValueIndent": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/BackgroundTaskPanel.cs": {
+   "EvictAfterMs": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxVisible": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/BannerItem.cs": {
+   "Gap": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "LogoWidth": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/CommandDialogCoordinator.cs": {
+   "ConfirmOptionCount": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/FooterBar.cs": {
+   "NarrowScreenColumns": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/InputBuffer.Edit.cs": {
+   "UndoDebounceMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/InputBuffer.cs": {
+   "UndoCapacity": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/KillRing.cs": {
+   "MaxSize": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/MarkdownMessageItem.cs": {
+   "BodyIndentCols": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "MaxThinkingLines": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/MessageActionsBar.cs": {
+   "ExtractWidth": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/MessageItems.cs": {
+   "MaxThinkingLines": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/MessageRenderer.Tool.cs": {
+   "BlinkIntervalMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ErrorBodyIndent": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/MessageRenderer.cs": {
+   "AssistantContentIndent": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/ModelPicker.cs": {
+   "MaxVisible": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/PermissionCoordinator.cs": {
+   "OptionCount": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/PermissionRequestItem.cs": {
+   "labelColumn": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/PromptInputBox.cs": {
+   "PromptWidth": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/ReferenceScene.cs": {
+   "Height": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "Width": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/ReplShell.Dialogs.cs": {
+   "GlobalSearchDebounceMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/ReplShell.cs": {
+   "EscapeDoubleClickWindowMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ExitConfirmWindowMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxQueuedInputs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "TerminalResumeGapMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "TickMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/ReplView.cs": {
+   "CompactRowsThreshold": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "FoldStep": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "VisibleItemLimit": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/SpinnerItem.cs": {
+   "BtwTipThresholdMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ClearTipThresholdMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ShowTokensAfterMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ThinkingBareWidth": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ThinkingDelayMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ThinkingGlowPeriodS": [
+    "double",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/StreamingTextItem.cs": {
+   "ContentIndentCols": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/SubagentGroup.cs": {
+   "MaxRecentActivities": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxVisible": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/ThinkingLifecycle.cs": {
+   "DurationDisplayMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MinThinkingDisplayMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/ToolStreamingItem.cs": {
+   "LineCharLimit": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/UltrathinkHighlighter.cs": {
+   "RainbowColorCount": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/WheelSpeedTracker.cs": {
+   "AccelMax": [
+    "double",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "AccelStep": [
+    "double",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "AccelWindowMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "BounceGapMaxMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/actions/MessageActionsFooter.cs": {
+   "Height": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/actions/UserMessageTruncator.cs": {
+   "HeadChars": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "MaxDisplayChars": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "TailChars": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/commands_ux/AtFileSuggester.cs": {
+   "IndexTimeToLiveMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxIndexedFiles": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxSuggestions": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/commands_ux/CommandGrouping.cs": {
+   "RecentLimit": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/commands_ux/CommandUsageMemory.cs": {
+   "DefaultCapacity": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/dialogs/ExportDialog.cs": {
+   "OptionCount": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/dialogs/FuzzyMatcher.cs": {
+   "BasePerMatchedChar": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "BasenameBonus": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ConsecutiveBonus": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EmptyQueryScore": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ScoreNoMatch": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ShortPathBonusCap": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "WordStartBonus": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/dialogs/GlobalSearchDialog.cs": {
+   "DefaultVisibleResultCount": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "MaxResults": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/dialogs/IdleReturnDialog.cs": {
+   "FixedRows": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/dialogs/QuickOpenDialog.cs": {
+   "FixedRows": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxResults": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "MaxVisible": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/dialogs/RipgrepSearcher.cs": {
+   "MaxCountPerFile": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/dialogs/SessionPickerDialog.cs": {
+   "FallbackTerminalRows": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "FixedRows": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "RowsPerItem": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/history/HistoryRing.cs": {
+   "Capacity": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/history/HistorySearch.cs": {
+   "Capacity": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/input/EscapeFlushPolicy.cs": {
+   "NormalTimeoutMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "PasteTimeoutMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/input/PastedContentTracker.cs": {
+   "DefaultMaxVisibleLines": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ],
+   "PasteThreshold": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "PreviewLength": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "TruncationThreshold": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/input/RawStdinPump.cs": {
+   "ChannelCapacity": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "CommandCapacity": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ReadBlockSize": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/input/Win32InputPump.cs": {
+   "DoubleClick": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableExtendedFlags": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableMouseInput": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableQuickEditMode": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableWindowInput": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EventTypeKey": [
+    "ushort",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EventTypeMouse": [
+    "ushort",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "LeftAltPressed": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "LeftButtonDown": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "LeftCtrlPressed": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MouseHorizontalWheeled": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MouseMoved": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MouseWheeled": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "RightAltPressed": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "RightButtonDown": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "RightCtrlPressed": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ShiftPressed": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "StdInputHandle": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/notifications/ReplNotifications.cs": {
+   "DefaultTimeoutMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/notifications/TokenUsageTracker.cs": {
+   "AutoCompactBufferTokens": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "WarningBufferTokens": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/permissions/ToolPermissionForms.cs": {
+   "CommandIndent": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/selection/SelectionState.cs": {
+   "MultiClickDistance": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MultiClickTimeoutMs": [
+    "long",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/suggestions/SlashSuggester.cs": {
+   "AliasSubsequenceMinQueryLength": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/suggestions/SuggestionBox.cs": {
+   "MaxVisibleItems": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/terminal_status/TerminalTitleTracker.cs": {
+   "FrameIntervalMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/tool_folding/ToolErrorJsonText.cs": {
+   "MaxDetails": [
+    "int",
+    "compiletime",
+    "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/tool_folding/ToolFoldingPolicy.cs": {
+   "EstimatedLinesPerTool": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxApiErrorChars": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxErrorRenderLines": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxToolOutputLines": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MaxWritePreviewLines": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "MinHintDisplayMs": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "TerminalBufferLines": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/tool_folding/ToolTitleFormatter.cs": {
+   "MaxCommandDisplayChars": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "MaxCommandDisplayLines": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/transcript/TranscriptController.cs": {
+   "DefaultViewportHeight": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/transcript/TranscriptLines.cs": {
+   "MaxThinkingLines": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "UnboundedLayoutWidth": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/transcript/TranscriptRenderer.cs": {
+   "FooterPaddingX": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ],
+   "FooterRows": [
+    "int",
+    "compiletime",
+    "特性参数（C# 要求编译期常量）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/vim/VimTypes.cs": {
+   "MaxCount": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/terminal/ConsoleModeMath.cs": {
+   "EnableEchoInput": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableExtendedFlags": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableLineInput": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableProcessedInput": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableQuickEditMode": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableVirtualTerminalInput": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableVirtualTerminalProcessing": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/terminal/RawConsoleMode.cs": {
+   "StdInputHandle": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "StdOutputHandle": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/terminal/TerminalCapabilities.cs": {
+   "MinimumVteVersion": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/terminal/TerminalViewportProbe.cs": {
+   "StdOutputHandle": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/terminal/Win32ConsoleInput.cs": {
+   "EnableExtendedFlags": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableMouseInput": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableVirtualTerminalInput": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EnableWindowInput": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EventTypeKey": [
+    "ushort",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "EventTypeMouse": [
+    "ushort",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "StdInputHandle": [
+    "int",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "altPressed": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "ctrlPressed": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "doubleClick": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "leftDown": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "mouseHwheeled": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "mouseWheeled": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "rightDown": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ],
+   "shiftPressed": [
+    "uint",
+    "unreachable",
+    "native_tui/native_gui 零依赖核心（不引用参数目录程序集）"
+   ]
+  }
+ }
+}

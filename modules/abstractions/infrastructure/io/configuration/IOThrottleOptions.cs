@@ -14,7 +14,7 @@ public sealed class IOThrottleOptions {
     /// <summary>默认令牌桶容量</summary>
     public static readonly int DefaultTokenBucketCapacity = FeatureFlagCatalog.GetInt("IOThrottleOptions.DefaultTokenBucketCapacity"); // yaml默认 100
     /// <summary>默认令牌填充速率（每秒令牌数）</summary>
-    public const double DefaultTokenRefillRatePerSecond = 50;
+    public static readonly double DefaultTokenRefillRatePerSecond = FeatureFlagCatalog.GetDouble("IOThrottleOptions.DefaultTokenRefillRatePerSecond"); // yaml默认 50
     /// <summary>默认读操作令牌消耗</summary>
     public const double DefaultReadTokenCost = 1;
     /// <summary>默认写操作令牌消耗</summary>

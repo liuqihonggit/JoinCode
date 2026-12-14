@@ -33,6 +33,13 @@ public sealed class FeatureFlagCatalogParametersTests {
     }
 
     [Fact]
+    public void GetDecimal_BudgetAndPricingDefault_ReadsYamlDefault() {
+        // decimal 类型参数（阶段三补齐）：会议预算默认值 / 兜底计费单价
+        FeatureFlagCatalog.GetDecimal("MeetingConfigValidator.DefaultBudgetUsd").Should().Be(200m);
+        FeatureFlagCatalog.GetDecimal("ModelPricingTable.DefaultCompletionCostPer1K").Should().Be(0.03m);
+    }
+
+    [Fact]
     public void GetInt_UnknownKey_Throws() {
         var act = () => FeatureFlagCatalog.GetInt("NoSuchParam.__missing__");
         act.Should().Throw<InvalidOperationException>();

@@ -34,7 +34,7 @@ public sealed record MeetingConfigValidation {
 /// </summary>
 public static class MeetingConfigValidator {
     /// <summary>会议总池默认预算（USD）— 与 MeetingBudget.TotalUsd 缺省一致。</summary>
-    public const decimal DefaultBudgetUsd = 200m;
+    public static readonly decimal DefaultBudgetUsd = FeatureFlagCatalog.GetDecimal("MeetingConfigValidator.DefaultBudgetUsd"); // yaml默认 200m
 
     /// <summary>轮盘水位线默认阈值 — 与 RoundRobinScheduler.DefaultWaterlineThreshold 一致。</summary>
     public static readonly int DefaultWaterline = FeatureFlagCatalog.GetInt("MeetingConfigValidator.DefaultWaterline"); // yaml默认 3

@@ -37,6 +37,9 @@ public enum JccFeatureFlag {
 
     /// <summary>删除优先移入隔离区（<c>JCC_DELETION_SOFT_DELETE</c>，未设置=启用；保留期后再物理清除）。</summary>
     DeletionSoftDelete,
+
+    /// <summary>编译产物可删（<c>JCC_DELETION_ALLOW_BUILD_ARTIFACTS</c>，未设置=启用；bin/obj/build/artifacts 等目录豁免容量与文件数硬闸）。</summary>
+    DeletionAllowBuildArtifacts,
 }
 
 /// <summary>
@@ -78,6 +81,9 @@ public static class JccFeatureFlags {
 
     /// <summary>删除优先移入隔离区启用（默认启用，显式假值才关闭）。</summary>
     public static bool DeletionSoftDeleteEnabled => IsEnabled(JccFeatureFlag.DeletionSoftDelete);
+
+    /// <summary>编译产物可删启用（默认启用，显式假值才关闭）。</summary>
+    public static bool DeletionAllowBuildArtifactsEnabled => IsEnabled(JccFeatureFlag.DeletionAllowBuildArtifacts);
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

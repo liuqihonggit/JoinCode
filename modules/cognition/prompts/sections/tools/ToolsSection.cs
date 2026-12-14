@@ -50,6 +50,7 @@ public static class ToolsSection {
         items.Add(SectionResources.Block("tools", "explore_once"));
         items.Add(SectionResources.Block("tools", "coverage_note"));
         items.Add(SectionResources.Block("tools", "prefer_cli"));
+        items.Add(SectionResources.Block("tools", "delete_safety"));
         items.Add(SectionResources.Block("tools", "parallel_note"));
 
         var result = new System.Text.StringBuilder();

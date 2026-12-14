@@ -101,6 +101,7 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
             Status = status,
             Truncation = truncation,
             Fingerprint = fingerprint,
+            IsBuildArtifact = DeletionFacts.IsBuildArtifactPath(normalized),
         };
     }
 

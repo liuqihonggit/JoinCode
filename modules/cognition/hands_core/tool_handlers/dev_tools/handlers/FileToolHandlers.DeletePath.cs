@@ -44,12 +44,14 @@ public partial class FileToolHandlers {
         var target = safety.Context.ResolvedPath;
         var policyRejection = DeletionPathPolicy.Evaluate(target);
         if (policyRejection is not null) return BuildDeletePathError(target, policyRejection);
+        var isBuildArtifact = DeletionFacts.IsBuildArtifactPath(target)
+            && FeatureFlagCatalog.GetBool("DeletionAllowBuildArtifacts");
 
         DeletionPlan plan;
         try {
             plan = BuildDeletionPlan(_fs, target, recursive,
-                FeatureFlagCatalog.GetInt("DeletionScanMaxFiles"),
-                FeatureFlagCatalog.GetInt("DeletionScanBudgetMs"));
+                isBuildArtifact ? int.MaxValue : FeatureFlagCatalog.GetInt("DeletionScanMaxFiles"),
+                isBuildArtifact ? 120_000 : FeatureFlagCatalog.GetInt("DeletionScanBudgetMs"));
         } catch (UnauthorizedAccessException) {
             return BuildDeletePathError(target, "枚举不完整：访问被拒绝（权限不足），已阻断删除。");
         } catch (IOException ex) {
@@ -69,6 +71,11 @@ public partial class FileToolHandlers {
             return ToolResultBuilder.Success()
                 .WithText($"删除预览（未执行，未改动任何文件）\n{BuildPlanSummary(plan)}")
                 .Build();
+        }
+
+        // 编译产物可再生，用户明确要求直接物理删除，不进入回收站。
+        if (isBuildArtifact) {
+            return await DeleteBuildArtifactAsync(plan, reason, cancellationToken).ConfigureAwait(false);
         }
 
         // 默认软删除：先移入隔离区，保留期后再物理清除；移动失败不回退为物理删除。
@@ -279,6 +286,10 @@ public partial class FileToolHandlers {
         if (plan.ReparsePointCount > 0) {
             return $"目标子树命中 {plan.ReparsePointCount} 个符号链接/junction，递归删除可能越过目标目录，已阻断。";
         }
+        if (DeletionFacts.IsBuildArtifactPath(plan.Target)
+            && FeatureFlagCatalog.GetBool("DeletionAllowBuildArtifacts")) {
+            return null; // 编译产物可再生，用户明确允许直接删除，不走容量/文件数硬闸
+        }
         if (plan.IsIncomplete) {
             return "枚举不完整（扫描预算耗尽或权限/IO 异常），无法确认实际删除范围，已阻断。";
         }
@@ -315,7 +326,7 @@ public partial class FileToolHandlers {
             .WithText(fullMessage)
             .WithDiagnostic(ToolDiagnostic.Create("DeletePathRejected", fullMessage,
                 [new DiagnosticDetail("target", target)],
-                ["请用户手动确认后执行；不得改用 shell 删除、别名或脚本绕过。"]))
+                ["先执行 delete_path dry_run 查看解析后的绝对路径/容量/文件数；能软删除的优先使用默认软删除（.jcc/trash）；已超硬阈的目标由用户手动执行。"]))
             .Build();
     }
 
@@ -383,6 +394,37 @@ public partial class FileToolHandlers {
             .WithDiagnostic(ToolDiagnostic.Create("DeletePathTrashResidual", message,
                 [new DiagnosticDetail("target", target), new DiagnosticDetail("trashPath", move.TrashPath)],
                 ["检查原目标是否被其他进程占用或移动只完成了一部分。"]))
+            .Build();
+    }
+
+    /// <summary>编译产物直删 — 不进入隔离区，直接物理删除。</summary>
+    private async Task<ToolResult> DeleteBuildArtifactAsync(DeletionPlan plan, string? reason, CancellationToken cancellationToken) {
+        try {
+            if (plan.IsDirectory) {
+                _fs.DeleteDirectory(plan.Target, recursive: true);
+            } else {
+                _fs.DeleteFile(plan.Target);
+            }
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            await WriteDeletionAuditAsync(plan.Target, false, reason, plan,
+                0, 0, 1, 1, "BuildArtifactDeleteFailed", cancellationToken).ConfigureAwait(false);
+            return ToolResultBuilder.Error()
+                .WithText($"编译产物直删失败：{ex.Message}\n目标：{plan.Target}") .Build();
+        }
+
+        var remaining = CountRemaining(_fs, plan.Target, plan.IsDirectory);
+        await WriteDeletionAuditAsync(plan.Target, false, reason, plan,
+            plan.Files.Count, plan.Directories.Count, 0, remaining, "DeletedBuildArtifact", cancellationToken)
+            .ConfigureAwait(false);
+        var summary = BuildPlanSummary(plan);
+        if (remaining == 0) {
+            return ToolResultBuilder.Success()
+                .WithText($"编译产物已直接删除（不进入回收站）：{summary}")
+                .Build();
+        }
+
+        return ToolResultBuilder.Error()
+            .WithText($"编译产物直删后仍有残留：{summary}\n- 残留对象：{remaining}")
             .Build();
     }
 }

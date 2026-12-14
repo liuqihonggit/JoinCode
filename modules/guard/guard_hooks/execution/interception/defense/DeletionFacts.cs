@@ -75,8 +75,25 @@ public sealed record DeletionFacts {
     /// <summary>目标是否存在。</summary>
     public bool TargetExists => Status == DeletionPathStatus.Found;
 
+    /// <summary>目标是否位于编译产物目录（bin/obj/build/artifacts/TestResults/coverage/dist）。</summary>
+    public bool IsBuildArtifact { get; init; }
+
     /// <summary>目标非空（文件长度&gt;0 或目录含条目）。</summary>
     public bool IsNonEmpty => FileCount > 0 || DirectoryCount > 0 || TotalBytes > 0;
+
+    /// <summary>判断路径是否属于可再生编译产物目录（用户明确：编译产物可删）。</summary>
+    /// <param name="path">路径。</param>
+    /// <returns>命中返回 true。</returns>
+    public static bool IsBuildArtifactPath(string path) {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var segments = path.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+        return segments.Any(static segment => BuildArtifactSegments.Contains(segment));
+    }
+
+    private static readonly FrozenSet<string> BuildArtifactSegments = new[] {
+        "bin", "obj", "build", "artifacts", "testresults", "coverage", "dist",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>容量不可核验（fail-closed：按超阈值处理）。</summary>
     public bool IsUnverifiable => Status is DeletionPathStatus.AccessDenied or DeletionPathStatus.Unknown;

@@ -174,7 +174,7 @@ public sealed class DeletionConfirmNode {
                 }
                 if (gate.Verdict == DeletionGateVerdict.RequireConfirm) {
                     if (confirmationEnabled) suspects.Add(facts);
-                    else return false; // 开关关闭：只跳过二阶段确认，不放宽硬闸
+                    else continue; // 开关关闭：跳过本目标的二阶段确认，但继续检查其它目标/硬闸
                 }
             }
         }
@@ -431,7 +431,7 @@ public sealed class DeletionConfirmNode {
 
         原始命令：{command}
 
-        ✅ 正确做法：停止本轮，把以上事实原样报告给用户，由用户手动执行；或改用 delete_path 工具做结构化删除。
+        ✅ 正确做法：停止本轮，把以上解析后事实原样报告给用户；普通路径/命令表述问题可先 dry_run，再改用 delete_path 默认软删除（可恢复）；已超硬阈的目标由用户手动执行。
         ❌ 禁止：拆成多次小删除、换用 rmdir/cmd /c/del 别名、切换 Bypass、改用脚本/解释器绕过。
         ⚠️ 本级别必须人工介入，AI 不得代为确认。
         """;

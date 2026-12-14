@@ -77,6 +77,13 @@ flags:
     fail_safe: true
     group: safety
     description: 删除优先移入隔离区（.jcc/trash），保留期后再物理清除
+  - key: DeletionAllowBuildArtifacts
+    env: JCC_DELETION_ALLOW_BUILD_ARTIFACTS
+    type: bool
+    default: true
+    fail_safe: true
+    group: safety
+    description: 编译产物可删（bin/obj/build/artifacts/TestResults/coverage/dist 豁免容量与文件数硬闸）
 
 thresholds:
   - key: DeletionWarnBytes

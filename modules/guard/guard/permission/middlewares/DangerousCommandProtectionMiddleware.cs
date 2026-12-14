@@ -57,7 +57,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             var bypassDelete = DetectDeleteOperation(context);
             if (bypassDelete is not null) {
                 context.Result = ToolPermissionCheckResult.Rejected(
-                    $"Bypass 模式禁止删除操作（{bypassDelete.SourceDescription}）。请切换到 Ask 模式由用户确认。");
+                    $"Bypass 模式禁止删除操作（{bypassDelete.SourceDescription}）。请切换到 Ask，或改用 delete_path 软删除（默认 .jcc/trash）。");
                 await RecordAuditAsync(context, CommandDangerLevel.Execution, new CommandRiskContext {
                     ToolName = context.ToolName,
                     Risks = [CommandRisk.FileDeletion],
@@ -258,7 +258,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
 
             case PermissionMode.Plan:
             context.Result = ToolPermissionCheckResult.Rejected(
-                $"Plan 模式下禁止文件删除操作（{deleteInfo.SourceDescription}）。请使用 Shell 工具将文件移动到 {TrashDirectoryCatalog.Name}/ 目录");
+                $"Plan 模式下禁止文件删除操作（{deleteInfo.SourceDescription}）。请改用 delete_path 软删除（默认 .jcc/trash）。");
             break;
 
             case PermissionMode.Unattended:
@@ -267,7 +267,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             _logger?.LogWarning("无人值守模式拒绝文件删除: {Tool} ({Details})",
                 context.ToolName, deleteInfo.SourceDescription);
             context.Result = ToolPermissionCheckResult.Rejected(
-                $"无人值守模式禁止删除操作（{deleteInfo.SourceDescription}）。请在前台确认后重试。");
+                $"无人值守模式禁止删除操作（{deleteInfo.SourceDescription}）。请在前台确认后改用 delete_path 软删除（默认 .jcc/trash）。");
             await RecordAuditAsync(context, CommandDangerLevel.Execution, riskContext, "RejectedUnattended").ConfigureAwait(false);
             break;
 

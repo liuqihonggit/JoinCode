@@ -58,6 +58,10 @@ public static class DeletionHardGate {
             return new DeletionGateDecision(DeletionGateVerdict.Block,
                 $"容量不可核验（{facts.Status}），按超大删除处理");
         }
+        if (facts.IsBuildArtifact && FeatureFlagCatalog.GetBool("DeletionAllowBuildArtifacts")) {
+            return new DeletionGateDecision(DeletionGateVerdict.Allow,
+                "编译产物目录，允许删除（优先软删除）");
+        }
         if (facts.TotalBytes >= warnBytes) {
             return new DeletionGateDecision(DeletionGateVerdict.Block,
                 $"删除容量 {DeletionFacts.FormatBytes(facts.TotalBytes)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行");

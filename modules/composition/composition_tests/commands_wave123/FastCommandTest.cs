@@ -55,6 +55,23 @@ public sealed class FastCommandTest {
         output.Should().Contain("快速模式: 已禁用 (使用 primary-model)");
     }
 
+    [Fact]
+    public async Task Execute_NoArgs_WithoutPrimaryModel_PointsToModelCommandFirst() {
+        var fastMode = new Mock<IFastModeService>();
+        fastMode.Setup(f => f.IsFastModeActive).Returns(false);
+        fastMode.Setup(f => f.FastModelId).Returns(string.Empty);
+        fastMode.Setup(f => f.PrimaryModelId).Returns(string.Empty);
+        var (cmd, context) = Arrange("", fastMode: fastMode);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("当前模型: 未设置");
+        // 没主模型时 /fast on 会被 OnEnabledAsync 挡回来，先给真正的下一步（TASK231 真机）
+        output.Should().Contain("/model");
+        output.Should().NotContain("使用 /fast on 启用");
+    }
+
     [Theory]
     [InlineData("enable")]
     [InlineData("1")]
@@ -135,7 +152,7 @@ public sealed class FastCommandTest {
     }
 
     [Fact]
-    public async Task Execute_UnrecognizedArgument_WarnsAndShowsStatus() {
+    public async Task Execute_UnrecognizedArgument_WarnsWithoutStatus() {
         var fastMode = CreateFastModeService();
         var (cmd, context) = Arrange("bogus", fastMode: fastMode);
 
@@ -146,7 +163,8 @@ public sealed class FastCommandTest {
         fastMode.Verify(f => f.Deactivate(), Times.Never);
         output.Should().Contain("未知参数: bogus", "拼错的参数不能被静默吞掉");
         output.Should().Contain("用法: /fast [on|off]");
-        output.Should().Contain("使用 /fast on 启用，/fast off 禁用", "提示后仍回显状态与用法");
+        // TASK231：拒绝参数后紧接着打「快速模式: 已禁用」会被读成动作结果
+        output.Should().NotContain("快速模式:");
     }
 
     [Fact]

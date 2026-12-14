@@ -104,7 +104,7 @@ public sealed class AssistantCommandTest {
     }
 
     [Fact]
-    public async Task Execute_UnrecognizedArg_WarnsAndFallsBackToStatus() {
+    public async Task Execute_UnrecognizedArg_WarnsWithoutStatus() {
         var service = new Mock<IAssistantModeService>();
         service.Setup(s => s.IsAssistantModeEnabled).Returns(false);
         var (cmd, context) = Arrange(arguments: "bogus", service: service);
@@ -114,7 +114,8 @@ public sealed class AssistantCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知参数: bogus", "拼错的参数不能被静默吞掉");
         output.Should().Contain("用法: /assistant [on|off|status]");
-        output.Should().Contain("长期助手模式：", "提示后仍回显状态");
+        // TASK231：参数被拒绝时不再回显状态块，避免「先报错后给结果」的歧义
+        output.Should().NotContain("长期助手模式：");
     }
 
     [Fact]

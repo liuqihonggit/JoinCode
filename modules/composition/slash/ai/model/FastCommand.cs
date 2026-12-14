@@ -34,12 +34,14 @@ public sealed class FastCommand : ToggleCommandBase {
     /// <summary>
     /// 未知参数（/fast bogus）不能静默当成「查看状态」——用户会以为快速模式已切换。
     /// </summary>
-    protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
+    /// <returns>true 继续打印状态；参数被拒绝时 false。</returns>
+    protected override Task<bool> OnDefaultAsync(ChatCommandContext context, string args) {
         if (!string.IsNullOrWhiteSpace(args)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"用法: {Usage}");
+            return Task.FromResult(false);
         }
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     /// <summary>
@@ -116,7 +118,12 @@ public sealed class FastCommand : ToggleCommandBase {
             ? FastModeLabel(fastModeService?.FastModelId)
             : FastModeLabel(fastModeService?.PrimaryModelId);
         TerminalHelper.WriteLine($"快速模式: {(isFast ? "已启用" : "已禁用")} (当前模型: {currentModel})");
-        TerminalHelper.WriteLine("使用 /fast on 启用，/fast off 禁用");
+        if (string.IsNullOrWhiteSpace(fastModeService?.PrimaryModelId)) {
+            // 没主模型时 /fast on 只会被 OnEnabledAsync 挡回来，先给真正的下一步
+            TerminalHelper.WriteLine("先设置主模型: /model <model-id>；之后再 /fast on");
+        } else {
+            TerminalHelper.WriteLine("使用 /fast on 启用，/fast off 禁用");
+        }
 
         return Task.CompletedTask;
     }

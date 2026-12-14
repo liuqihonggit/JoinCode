@@ -126,7 +126,7 @@ public sealed class VoiceCommandTest {
     }
 
     [Fact]
-    public async Task Execute_UnrecognizedArg_WarnsAndShowsStatus() {
+    public async Task Execute_UnrecognizedArg_WarnsWithoutStatus() {
         var (cmd, voice, context) = Arrange(arguments: "bogus");
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -136,7 +136,8 @@ public sealed class VoiceCommandTest {
         voice.Verify(v => v.StopRecordingAsync(It.IsAny<CancellationToken>()), Times.Never);
         output.Should().Contain("未知参数: bogus", "拼错的参数不能被静默吞掉");
         output.Should().Contain("用法: /voice [on|off|status]");
-        output.Should().Contain("语音服务状态:", "提示后仍回显状态");
+        // TASK231：参数被拒绝时不再回显状态块，避免「先报错后给结果」的歧义
+        output.Should().NotContain("语音服务状态:");
     }
 
     [Fact]

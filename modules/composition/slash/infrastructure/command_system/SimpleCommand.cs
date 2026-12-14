@@ -46,12 +46,16 @@ public sealed class SimpleCommand : ToggleCommandBase {
     /// </summary>
     /// <param name="context">命令执行上下文</param>
     /// <param name="args">原始参数</param>
-    protected override Task OnDefaultAsync(ChatCommandContext context, string args) {
-        if (string.IsNullOrWhiteSpace(args)) return OnToggleAsync(context);
+    /// <returns>true 继续打印状态；参数被拒绝时 false（状态没变，不能再打「已启用/已禁用」）。</returns>
+    protected override async Task<bool> OnDefaultAsync(ChatCommandContext context, string args) {
+        if (string.IsNullOrWhiteSpace(args)) {
+            await OnToggleAsync(context).ConfigureAwait(false);
+            return true;
+        }
 
         TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"用法: {Usage}，或不带参数切换");
-        return Task.CompletedTask;
+        return false;
     }
 
     /// <summary>

@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
-"""安全开关与阈值注册表门禁 — ADR 0213。
+"""安全开关与阈值/参数注册表门禁 — ADR 0213。
 
 检查 resources/config/feature_flags.yaml：
   1. schema_version 必须为 1；
-  2. flags/thresholds 的 key 唯一、env 唯一、type 合法；
-  3. flags 的 key 集合必须与 JccFeatureFlag 枚举成员一一对应（YAML 是默认值唯一真相）；
-  4. 每个 env 必须能在源码或 JccEnvVar 登记表中找到（防止写了没人读的开关）；
-  5. 每个 key 至少有一个 FeatureFlagCatalog.Get*("key") 消费点（阈值必须被代码读取）。
+  2. flags/thresholds/parameters 的 key 唯一、env 唯一、type 合法；
+  3. flags 的 key 集合必须与 JccFeatureFlag 枚举成员一一对应；
+  4. 每个 env 必须以 JCC_ 开头（防止写了没人能覆盖的开关）；
+  5. thresholds 的每个 key 必须有字面量消费点（参数段允许暂为台账）。
+
+零第三方依赖：用极简解析器读取本文件的固定结构（单层 key:value + `- key:` 序列），
+避免 pyyaml 缺失导致门禁静默空转。
+严禁全仓 grep 兜底以外的宽泛匹配；30 秒内必须结束。
 
 用法: python non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py [--json]
 退出码: 0 通过 / 1 有漂移。
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 import sys
-
-import yaml
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 CATALOG_FILE = REPO / "resources/config/feature_flags.yaml"
@@ -27,7 +30,9 @@ SOURCE_ROOTS = [
     REPO / "modules/cognition",
     REPO / "modules/abstractions",
 ]
-ALLOWED_TYPES = {"bool", "int", "long"}
+ALLOWED_TYPES = {"bool", "int", "long", "double", "float"}
+REQUIRED_FIELDS = {"key", "env", "type", "default", "fail_safe", "group", "description"}
+SECTIONS = ("flags", "thresholds", "parameters")
 
 
 def fail(message: str) -> None:
@@ -36,8 +41,63 @@ def fail(message: str) -> None:
     sys.exit(1)
 
 
+def parse_catalog(text: str) -> dict[str, list[dict[str, str]]]:
+    """极简 YAML 解析：只认 schema_version 标量与三个`- key:`序列段。
+
+    格式固定为：
+        schema_version: 1
+        flags:
+          - key: X
+            env: Y
+            ...
+    解析器忽略注释行与空行，遇到未知段跳过其内容。
+    """
+    result: dict[str, list[dict[str, str]]] = {s: [] for s in SECTIONS}
+    schema_version: int | None = None
+    current: str | None = None
+    item: dict[str, str] | None = None
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        # 顶层标量
+        m = re.match(r"^schema_version:\s*(\d+)", stripped)
+        if m:
+            schema_version = int(m.group(1))
+            current = None
+            continue
+        # 段头（顶格，非缩进）——切换段前先 flush 上一项
+        m = re.match(r"^([a-z_]+):\s*$", line)
+        if m and not line.startswith((" ", "\t")):
+            if item is not None and current is not None:
+                result[current].append(item)
+                item = None
+            current = m.group(1) if m.group(1) in SECTIONS else None
+            continue
+        if current is None:
+            continue
+        # 序列元素起点
+        m = re.match(r"^\s+-\s+key:\s*(.+?)\s*$", line)
+        if m:
+            if item is not None:
+                result[current].append(item)
+            item = {"key": m.group(1).strip().strip('"\'')}
+            continue
+        # 元素字段
+        if item is not None:
+            m = re.match(r"^\s{4}([a-z_]+):\s*(.+?)\s*$", line)
+            if m and m.group(1) in REQUIRED_FIELDS:
+                item[m.group(1)] = m.group(2).strip().strip('"\'')
+    if item is not None and current is not None:
+        result[current].append(item)
+    if schema_version != 1:
+        fail("schema_version 必须为 1")
+    return result
+
+
 def parse_enum_members(path: pathlib.Path) -> set[str]:
-    """从 C# 枚举文件提取成员名（只取 `enum X { ... }` 块内的行首标识符）。"""
+    """从 C# 枚举文件提取成员名。"""
     text = path.read_text(encoding="utf-8")
     match = re.search(r"public\s+enum\s+JccFeatureFlag\s*\{(?P<body>.*?)\n\}", text, re.S)
     if not match:
@@ -46,12 +106,14 @@ def parse_enum_members(path: pathlib.Path) -> set[str]:
 
 
 def collect_source_text() -> str:
-    """拼接所有 C# 源码，用于 env/key 读取点对账。"""
+    """拼接 guard/cognition/abstractions 的 C# 源码，用于消费点对账。"""
     chunks: list[str] = []
     for root in SOURCE_ROOTS:
         if not root.exists():
             continue
         for file in root.rglob("*.cs"):
+            if any(p in str(file) for p in ("/obj/", "\\obj\\", "/bin/", "\\bin\\")):
+                continue
             try:
                 chunks.append(file.read_text(encoding="utf-8"))
             except UnicodeDecodeError:
@@ -63,48 +125,51 @@ def main() -> None:
     """执行全部检查。"""
     if not CATALOG_FILE.exists():
         fail(f"找不到开关目录: {CATALOG_FILE}")
-    document = yaml.safe_load(CATALOG_FILE.read_text(encoding="utf-8"))
-    if not isinstance(document, dict) or document.get("schema_version") != 1:
-        fail("schema_version 必须为 1")
-
+    document = parse_catalog(CATALOG_FILE.read_text(encoding="utf-8"))
     source_text = collect_source_text()
     enum_members = parse_enum_members(FEATURE_FLAG_ENUM_FILE)
 
-    flag_keys: set[str] = set()
+    all_keys: set[str] = set()
     envs: set[str] = set()
-    for section in ("flags", "thresholds"):
-        items = document.get(section)
-        if not isinstance(items, list) or not items:
+    for section in SECTIONS:
+        items = document[section]
+        if not items:
             fail(f"{section} 必须是非空列表")
         for index, item in enumerate(items):
-            if not isinstance(item, dict):
-                fail(f"{section}[{index}] 必须是映射")
-            for field in ("key", "env", "type", "default", "fail_safe", "group", "description"):
-                if field not in item:
-                    fail(f"{section}[{index}] 缺少字段 '{field}'")
-            key = str(item["key"])
-            env = str(item["env"])
-            if key in flag_keys:
-                fail(f"key '{key}' 重复")
+            missing = REQUIRED_FIELDS - item.keys()
+            if missing:
+                fail(f"{section}[{index}] 缺少字段 {sorted(missing)}")
+            key, env = item["key"], item["env"]
+            if key in all_keys:
+                fail(f"key '{key}' 重复（跨段也不允许）")
             if env in envs:
                 fail(f"env '{env}' 重复")
-            flag_keys.add(key)
+            all_keys.add(key)
             envs.add(env)
             if item["type"] not in ALLOWED_TYPES:
                 fail(f"{section}.{key} 的 type '{item['type']}' 不合法")
             if not env.startswith("JCC_"):
                 fail(f"{section}.{key} 的 env '{env}' 必须以 JCC_ 开头")
-            # flags 由 JccFeatureFlags.IsEnabled(flag) 间接消费；thresholds 必须有字面量消费点。
+            if item["fail_safe"] not in ("true", "false"):
+                fail(f"{section}.{key} 的 fail_safe 必须是 true/false")
+            # thresholds 必须有字面量消费点；parameters 允许暂为台账（迁移进行中）。
             if section == "thresholds" and f'"{key}"' not in source_text:
                 fail(f"thresholds.{key} 没有 FeatureFlagCatalog.Get*(\"{key}\") 消费点")
 
-    declared_flags = {str(item["key"]) for item in document["flags"]}
+    declared_flags = {item["key"] for item in document["flags"]}
     if declared_flags != enum_members:
         missing = sorted(enum_members - declared_flags)
         extra = sorted(declared_flags - enum_members)
         fail(f"flags 与 JccFeatureFlag 枚举不一致；缺少={missing}，多出={extra}")
 
-    print(f"[OK] 开关目录通过：{len(document['flags'])} 个开关，{len(document['thresholds'])} 个阈值")
+    summary = (
+        f"[OK] 开关目录通过：{len(document['flags'])} 开关 / "
+        f"{len(document['thresholds'])} 阈值 / {len(document['parameters'])} 参数"
+    )
+    if "--json" in sys.argv:
+        print(json.dumps({"ok": True, **{k: len(v) for k, v in document.items()}}, ensure_ascii=False))
+    else:
+        print(summary)
 
 
 if __name__ == "__main__":

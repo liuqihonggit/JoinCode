@@ -38,7 +38,7 @@ public sealed partial class HookConditionEvaluator : ServiceEntity, IHookConditi
     /// <summary>
     /// 正则匹配超时（毫秒）— ReDoS 防护:超过此时间则视为恶意正则,抛 RegexMatchTimeoutException 被 MatchesPattern catch 后返回 false
     /// </summary>
-    internal const int RegexMatchTimeoutMs = 500;
+    internal static readonly int RegexMatchTimeoutMs = FeatureFlagCatalog.GetInt("HookConditionEvaluator.RegexMatchTimeoutMs"); // yaml默认 500
 
     /// <summary>无锁 CAS 获取或添加缓存的 Regex — 带 matchTimeout 防 ReDoS 指数级回溯</summary>
     private static Regex GetOrAddRegex(ref ImmutableHamT<string, Regex> cache, string pattern) {

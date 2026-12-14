@@ -8,7 +8,7 @@ namespace JoinCode;
 /// <para>入口：<c>jcc --selftest-crossproc</c>（父进程编排）与 <c>jcc --selftest-crossproc worker ...</c>（子进程）。</para>
 /// </summary>
 internal static class CrossProcessSelftest {
-    private const int WorkerCount = 3;
+    private static readonly int WorkerCount = FeatureFlagCatalog.GetInt("CrossProcessSelftest.WorkerCount"); // yaml默认 3
     private const int CompeteSeconds = 8;
     private const int HoldMs = 60;
     private static readonly TimeSpan ChildTimeout = TimeSpan.FromSeconds(60);

@@ -10,7 +10,7 @@ namespace JoinCode.Adapters;
 /// </summary>
 public sealed class BridgeEventConsumer : IResettableEventConsumer {
     /// <summary>工具结果摘要截断上限（对齐 CliEventConsumer 的 200 字符显示截断）。</summary>
-    private const int ToolResultSummaryLimit = 200;
+    private static readonly int ToolResultSummaryLimit = FeatureFlagCatalog.GetInt("BridgeEventConsumer.ToolResultSummaryLimit"); // yaml默认 200
 
     /// <summary>工具结果原始输出预览行数上限（对齐基准 terminal.ts MAX_LINES_TO_SHOW=3 — 超出折叠）。</summary>
     private const int ToolResultPreviewLines = 3;
@@ -18,7 +18,7 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     /// <summary>工具结果原始输出存储上限（字符）— 点击原地展开必须能看全常见输出；
     /// 旧值 960（= 基准 renderTruncatedContent 的 3 行渲染前缀预算）把数据本身截掉，
     /// 展开零新增行 = 数据丢失。64K 覆盖常见 read/grep 输出，同时防 64MB dump 撑爆 JSON 事件行。</summary>
-    private const int ToolResultRawOutputLimit = 64 * 1024;
+    private static readonly int ToolResultRawOutputLimit = FeatureFlagCatalog.GetInt("BridgeEventConsumer.ToolResultRawOutputLimit"); // yaml默认 64 * 1024
 
     /// <summary>预截断注记 — 追加在截断内容尾部（折叠态只显示前 3 行不可见；展开末行诚实告知缺失）。</summary>
     private const string ToolResultTruncationNote = "… (输出超出 64K 字符上限，已截断)";

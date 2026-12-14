@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// 消除 RgEngine 与 MappedFileReader 的重复逻辑，便于独立单测。</para>
 /// </summary>
 public static class RgCore {
-    private const int BinaryDetectionBufferSize = 8192;
+    private static readonly int BinaryDetectionBufferSize = FeatureFlagCatalog.GetInt("RgCore.BinaryDetectionBufferSize"); // yaml默认 8192
 
     /// <summary>
     /// 判断数据是否为纯 ASCII（无 UTF-8 多字节序列）。

@@ -7,8 +7,8 @@ namespace Api.Chat;
 public sealed partial class HubAgentClient : IAsyncDisposable {
     private const string HubEndpoint = "http://localhost:3457";
     private const int HubTcpPort = 3458;
-    private const int HeartbeatIntervalMs = 30_000;
-    private const int MaxSseFailures = 3;
+    private static readonly int HeartbeatIntervalMs = FeatureFlagCatalog.GetInt("HubAgentClient.HeartbeatIntervalMs"); // yaml默认 30_000
+    private static readonly int MaxSseFailures = FeatureFlagCatalog.GetInt("HubAgentClient.MaxSseFailures"); // yaml默认 3
 
     private readonly HttpClient _httpClient;
     private readonly string _agentId;

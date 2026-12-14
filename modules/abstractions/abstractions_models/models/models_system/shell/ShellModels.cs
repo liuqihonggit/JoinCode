@@ -7,12 +7,12 @@ public sealed record ShellExecutionResult {
     /// <summary>
     /// Bash 工具内联输出上限 — 对齐 TS maxResultSizeChars (30K)
     /// </summary>
-    public const int MaxInlineOutputChars = 30_000;
+    public static readonly int MaxInlineOutputChars = FeatureFlagCatalog.GetInt("ShellModels.MaxInlineOutputChars"); // yaml默认 30_000
 
     /// <summary>
     /// 持久化输出硬上限 — 对齐 TS MAX_PERSISTED_SIZE (64MB)
     /// </summary>
-    public const long MaxPersistedSizeBytes = 64 * 1024 * 1024;
+    public static readonly long MaxPersistedSizeBytes = FeatureFlagCatalog.GetLong("ShellModels.MaxPersistedSizeBytes"); // yaml默认 64 * 1024 * 1024
 
     /// <summary>
     /// 预览大小 — 对齐 TS PREVIEW_SIZE_BYTES (2KB)

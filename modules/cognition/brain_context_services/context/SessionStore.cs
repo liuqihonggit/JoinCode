@@ -11,7 +11,7 @@ namespace Core.Context;
 internal sealed class SessionStore : ISessionStore {
     /// <summary>保留的会话代次上限（TASK135 B3）— /clear 保守不回收旧桶（在途查询还要写），
     /// 靠这个上限防止长会话内存线性增长；按最近访问淘汰，在途查询每回合 GetLog 都会刷新访问时间。</summary>
-    internal const int MaxRetainedSessions = 16;
+    internal static readonly int MaxRetainedSessions = FeatureFlagCatalog.GetInt("SessionStore.MaxRetainedSessions"); // yaml默认 16
 
     private string _sessionId;
     private ImmutableHamT<string, AppendOnlyLog> _logs = ImmutableHamT<string, AppendOnlyLog>.Empty;

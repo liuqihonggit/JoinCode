@@ -18,8 +18,8 @@ public sealed partial class McpbExtractionMiddleware : ServiceEntity, IMcpbMiddl
     private readonly IFileSystem _fs;
     private readonly ILogger<McpbExtractionMiddleware>? _logger;
 
-    private const int MaxFileSizeBytes = 512 * 1024 * 1024;
-    private const int MaxTotalSizeBytes = 1024 * 1024 * 1024;
+    private static readonly int MaxFileSizeBytes = FeatureFlagCatalog.GetInt("McpbExtractionMiddleware.MaxFileSizeBytes"); // yaml默认 512 * 1024 * 1024
+    private static readonly int MaxTotalSizeBytes = FeatureFlagCatalog.GetInt("McpbExtractionMiddleware.MaxTotalSizeBytes"); // yaml默认 1024 * 1024 * 1024
 
 
     /// <summary>

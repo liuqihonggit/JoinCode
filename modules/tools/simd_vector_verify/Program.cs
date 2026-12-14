@@ -4,7 +4,7 @@ const int count = 10_000;
 const int dims = 256;
 const int topK = 10;
 const int warmup = 100;
-const int iterations = 1000;
+static readonly int iterations = FeatureFlagCatalog.GetInt("Program.iterations"); // yaml默认 1000
 
 Console.WriteLine($"=== SIMD 向量搜索验证 ===");
 Console.WriteLine($"向量数量: {count}, 维度: {dims}, TopK: {topK}");

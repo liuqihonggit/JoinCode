@@ -10,29 +10,29 @@ public static class SkillDescriptionTruncator {
     /// 技能预算上下文百分比 — 对齐 TS SKILL_BUDGET_CONTEXT_PERCENT
     /// 技能列表占用上下文窗口的 1%
     /// </summary>
-    public const double SkillBudgetContextPercent = 0.01;
+    public static readonly double SkillBudgetContextPercent = FeatureFlagCatalog.GetDouble("SkillDescriptionTruncator.SkillBudgetContextPercent"); // yaml默认 0.01
 
     /// <summary>
     /// 每 token 字符数 — 对齐 TS CHARS_PER_TOKEN
     /// </summary>
-    public const int CharsPerToken = 4;
+    public static readonly int CharsPerToken = FeatureFlagCatalog.GetInt("SkillDescriptionTruncator.CharsPerToken"); // yaml默认 4
 
     /// <summary>
     /// 最大列表描述字符数 — 对齐 TS MAX_LISTING_DESC_CHARS
     /// </summary>
-    public const int MaxListingDescChars = 250;
+    public static readonly int MaxListingDescChars = FeatureFlagCatalog.GetInt("SkillDescriptionTruncator.MaxListingDescChars"); // yaml默认 250
 
     /// <summary>
     /// 最小描述长度 — 对齐 TS MIN_DESC_LENGTH
     /// 低于此值则退化为仅显示名称
     /// </summary>
-    public const int MinDescLength = 20;
+    public static readonly int MinDescLength = FeatureFlagCatalog.GetInt("SkillDescriptionTruncator.MinDescLength"); // yaml默认 20
 
     /// <summary>
     /// 默认字符预算 — 对齐 TS DEFAULT_CHAR_BUDGET
     /// 1% of 200k × 4 = 8,000
     /// </summary>
-    public const int DefaultCharBudget = 8_000;
+    public static readonly int DefaultCharBudget = FeatureFlagCatalog.GetInt("SkillDescriptionTruncator.DefaultCharBudget"); // yaml默认 8_000
 
     /// <summary>
     /// 获取字符预算 — 对齐 TS getCharBudget

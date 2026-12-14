@@ -7,8 +7,8 @@ namespace JoinCode.Cli.Commands.Prefix;
 /// </summary>
 [PrefixCommand(Prefix = "!!", Description = "静默执行/打开，不触发 AI", TriggersAi = false)]
 public sealed class SilentShellPrefixCommandHandler : IPrefixCommandHandler {
-    private const int DefaultTimeoutMs = 30_000;
-    private const int MaxOutputChars = 50_000;
+    private static readonly int DefaultTimeoutMs = FeatureFlagCatalog.GetInt("SilentShellPrefixCommandHandler.DefaultTimeoutMs"); // yaml默认 30_000
+    private static readonly int MaxOutputChars = FeatureFlagCatalog.GetInt("SilentShellPrefixCommandHandler.MaxOutputChars"); // yaml默认 50_000
 
     private static readonly FrozenSet<string> UrlSchemes = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase, "http", "https");

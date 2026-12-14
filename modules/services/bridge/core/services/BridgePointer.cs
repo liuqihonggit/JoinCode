@@ -52,7 +52,7 @@ public sealed class BridgePointerWithAge {
 /// 持久化活跃会话信息到文件，崩溃后可恢复
 /// </summary>
 public sealed class BridgePointerService {
-    private const int PointerTtlMs = 4 * 60 * 60 * 1000; // 4 小时
+    private static readonly int PointerTtlMs = FeatureFlagCatalog.GetInt("BridgePointer.PointerTtlMs"); // yaml默认 4 * 60 * 60 * 1000 // 4 小时
     private const int MaxWorktreeFanout = 50;
     private readonly ILogger? _logger;
     private readonly IFileSystem _fs;

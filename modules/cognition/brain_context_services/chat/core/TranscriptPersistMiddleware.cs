@@ -30,7 +30,7 @@ public sealed partial class TranscriptPersistMiddleware : ServiceEntity, IChatMi
     public ErrorBehavior OnError => ErrorBehavior.Continue;
 
     /// <summary>流式旁路落盘节流：累积字符阈值（ADR 0166 — 与 200ms 时间阈值先到者触发）。</summary>
-    private const int StreamingFlushChars = 512;
+    private static readonly int StreamingFlushChars = FeatureFlagCatalog.GetInt("TranscriptPersistMiddleware.StreamingFlushChars"); // yaml默认 512
 
     /// <summary>流式旁路落盘节流：时间阈值（Stopwatch tick，200ms）。</summary>
     private static readonly long StreamingFlushTicks = Stopwatch.Frequency / 5;

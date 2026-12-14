@@ -13,7 +13,7 @@ public sealed class ToolPatrolEngine : IToolPatrolEngine {
     private readonly ILogger<ToolPatrolEngine>? _logger;
 
     /// <summary>每工具调用超时（30s）— 超过记 [TMO]。</summary>
-    private const int PerToolTimeoutMs = 30_000;
+    private static readonly int PerToolTimeoutMs = FeatureFlagCatalog.GetInt("ToolPatrolEngine.PerToolTimeoutMs"); // yaml默认 30_000
 
     // 有真实 git/网络副作用的工具词表来自 resources/mcp/tool_patrol.yml，
     // 由 ToolPatrolData 解析并冻结；新增工具只改 yml。

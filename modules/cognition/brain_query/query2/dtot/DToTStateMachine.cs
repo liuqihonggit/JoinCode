@@ -48,7 +48,7 @@ internal static class DToTFacts {
 /// </para>
 /// </summary>
 internal sealed class DToTStateMachine {
-    private const int MaxSteps = 64;
+    private static readonly int MaxSteps = FeatureFlagCatalog.GetInt("DToTStateMachine.MaxSteps"); // yaml默认 64
     private static readonly TimeSpan SupplementWindow = TimeSpan.FromMinutes(30);
 
     private readonly DToTGraph _graph;

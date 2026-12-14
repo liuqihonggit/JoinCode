@@ -1,6 +1,6 @@
 # 0213 — 执行工具 YAML 注册与安全开关统一管理
 
-- 状态：部分实施（阶段一：注册表 + 开关 YAML + 删除工具 + PowerShell 防御已落地；`/doctor` 与阶段二待续）
+- 状态：已实施（阶段一：注册表 / 开关 YAML / 删除工具 / PowerShell 防御；阶段二：254 个可调参数 YAML 化 + 类型扩展 + 零依赖门禁 + `/doctor` 参数节，见 TASK232）
 - 日期：2026-12-14
 - 决策者：用户（2026-12-14：「做注册管理，把所有的执行工具全部写成 yml 方式注册」「把开关参数都 yml 化，让用户可以统一管理」）+ AI
 - 关联：[ADR 0180](../../../implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）、[ADR 0176](../../../implemented/adr/state_machine_serialization/0176-config-yaml-migration.md)（配置 YAML 化）、[ADR 0205](../../../implemented/adr/engineering_ci_test/0205-analyzer-three-level-switch.md)（三级开关）、[ADR 0211](./0211-deletion-size-facts-defense-in-depth.md)（删除容量事实与两阶段确认）、[ADR 0008](../../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)（归档不删除）
@@ -135,3 +135,36 @@ tools:
 - 多两张 YAML 需要维护；用门禁脚本降低漂移风险。
 - `ExecutionToolRegistry` 运行期加载增加启动 IO；用内嵌资源 + `Lazy` 一次性加载，成本可忽略。
 - 旧执行工具（未登记）需要一次性盘点，本文档附全量清单（见 TASK231 §2）。
+## 6. 阶段二：可调参数全量 YAML 化（2026-12-14，TASK232）
+
+用户指令「把所有的开关、超参数都写到 yml，方便区分」。盘点和迁移结论：
+
+### D5：参数目录三分层
+对全仓 4126 个 const（其中 3211 个 string、915 个数值）按可迁移性分层：
+- **tier1 可调参数（254 个）**：进 `feature_flags.yaml` 新增 `parameters:` 段，值来自原 const 求值，description 取自 XML 注释，key 用「类名.常量名」（同名加目录/域前缀）。
+- **tier2 只读台账（467 个）**：Win32 魔数、协议码、枚举值——不是超参数，保留 C#。
+- **tier3 编译期约束（150 个）**：switch case / attribute / 数组尺寸 / pattern matching / 方法内局部 const / 循环依赖工程——技术上无法改成运行时读取，保留 C#。
+
+### D6：消费点就地改属性，零改消费侧
+`const TYPE X = V;` → `static readonly TYPE X = FeatureFlagCatalog.GetX("key"); // yaml默认 V`。
+消费点零改动（同名）；`static readonly` 在类型首次加载时求值一次，热路径零环境变量读取（ADR 0186）。
+为每个涉及工程的 GlobalUsings 追加 `Configuration.FeatureFlags`（ADR 0010 禁 .cs 内 using）。
+
+### D7：类型系统扩展
+`FeatureFlagCatalog` 新增 `parameters` 段解析、`GetDouble`/`GetFloat`、`GetInt`/`GetLong` 同时兼容 thresholds 与 parameters；float/double 读取侧统一用 double 解析。
+
+### D8：门禁零依赖化
+`Verify-FeatureFlagCatalog.py` 去掉 pyyaml 依赖，改用极简 YAML 解析器（单层 key:value + `- key:` 序列），对账 flags↔枚举、key/env 唯一、type/前缀/fail_safe 合法、thresholds 消费点；新增 parameters 段计数。0.43s 完成，`python -S` 无 site-packages 仍可跑。
+
+### D9：/doctor 参数节（分页 + 可读口径）
+`DoctorCommand` 新增 `[可调参数]` 节。254 项一次全列会把整块诊断面板淹掉，因此分页：默认只输出首页 20 项 + 各域计数 + 续页提示；`/doctor params [域] [页码]` 进入只看参数视图（不再重复打印环境/工具/网络各节），域过滤 + 页码可互换位置，越界页码钳到末页，未知域/未知参数报错并回显用法。
+展示口径与同期走查对齐：标签用 `description`（不用内部 key）、整型量走 `FormatThreshold` 单位化（`32 KiB（32768 字节）` / `1500 ms`），内部 key 与覆盖环境变量仅在 `JCC_DOCTOR_VERBOSE=1` 下露出。每页条数 `ParameterPageSize = 20` 是表现层常量，不进 YAML。
+
+### 边界：零件化评估结论
+`Scan-ManualServiceRegistrations.py` 的 63 处手写注册全部评估：测试专用装配（24 处 TestPipelineRegistration）、宿主运行时实例注入（config/fs/Options.Create/SafeToolNames）、框架 API（AddHttpClient/AddLogging）、独立程序入口（dream Program.cs）——**均不适合 YAML 零件化**（迁到 YAML 会造成「声明了但主宿主不加载」的假装配，违反 ADR 0023）。台账维持 67（扫描 63 < 台账，门禁只减不增）。
+
+<!-- 🤖 Auto Decision: 2026-12-14 -->
+<!-- 决策: 全量口径取「可调参数全量」，非字面 915 个 const 全迁；Win32/协议魔数与编译期约束保留 C# -->
+<!-- 原因: 4126 个 const 中 3211 是 string 字面量，混入 YAML 会淹没真正可调项；150 个编译期约束技术上无法运行时化 -->
+<!-- 替代方案: 字面全迁 915 个（工作量/回归面过大，且把内部魔数变成外部契约）；只迁集中常量文件（覆盖不足） -->
+<!-- 验证: 全量编译 0/0；254 参数默认值与代码原值算术求值 0 不一致；门禁 0.43s；真机 /doctor 254 项 + 环境变量覆盖生效 -->

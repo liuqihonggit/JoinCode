@@ -8,7 +8,7 @@ namespace McpToolRegistry;
 /// </summary>
 internal static class ToolExecutionSupervisor {
     /// <summary>单次扫描的最大字符数 — 大文件读取/命令输出只扫前 64K，避免事后监督拖慢工具完成。</summary>
-    private const int MaxScanChars = 64 * 1024;
+    private static readonly int MaxScanChars = FeatureFlagCatalog.GetInt("ToolExecutionSupervisor.MaxScanChars"); // yaml默认 64 * 1024
 
     /// <summary>
     /// 检查一次已完成工具调用的输出。

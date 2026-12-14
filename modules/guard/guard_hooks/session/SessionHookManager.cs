@@ -117,7 +117,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
     /// <summary>
     /// 函数钩子默认超时（秒）— 与 TS 端 FunctionHook 默认值对齐
     /// </summary>
-    internal const int DefaultFunctionHookTimeoutSeconds = 5;
+    internal static readonly int DefaultFunctionHookTimeoutSeconds = FeatureFlagCatalog.GetInt("SessionHookManager.DefaultFunctionHookTimeoutSeconds"); // yaml默认 5
 
     private ImmutableHamT<string, SessionHookStore> _sessionStores = ImmutableHamT<string, SessionHookStore>.Empty;
     private readonly ILogger<SessionHookManager>? _logger;

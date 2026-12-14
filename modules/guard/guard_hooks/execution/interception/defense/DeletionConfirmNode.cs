@@ -24,14 +24,14 @@ public sealed class DeletionConfirmNode {
     public const string ConfirmReason = "DeletionConfirm";
 
     /// <summary>默认容量软阈：1 MiB（超过即算容量嫌疑）。</summary>
-    private const long DefaultCautionBytes = 1024 * 1024;
+    private static readonly long DefaultCautionBytes = FeatureFlagCatalog.GetLong("DeletionConfirmNode.DefaultCautionBytes"); // yaml默认 1024 * 1024
 
     /// <summary>默认容量硬阈：512 MiB（0.5GB，达到即阻断）。</summary>
-    private const long DefaultWarnBytes = 512L * 1024 * 1024;
+    private static readonly long DefaultWarnBytes = FeatureFlagCatalog.GetLong("DeletionConfirmNode.DefaultWarnBytes"); // yaml默认 512L * 1024 * 1024
 
-    private const int DefaultMaxFiles = 200_000;
-    private const int DefaultBudgetMs = 1500;
-    private const int DefaultMaxDeleteFiles = 1000;
+    private static readonly int DefaultMaxFiles = FeatureFlagCatalog.GetInt("DeletionConfirmNode.DefaultMaxFiles"); // yaml默认 200_000
+    private static readonly int DefaultBudgetMs = FeatureFlagCatalog.GetInt("DeletionConfirmNode.DefaultBudgetMs"); // yaml默认 1500
+    private static readonly int DefaultMaxDeleteFiles = FeatureFlagCatalog.GetInt("DeletionConfirmNode.DefaultMaxDeleteFiles"); // yaml默认 1000
 
     /// <summary>
     /// DI 友好构造 — 开关与阈值统一从 <see cref="JccFeatureFlags"/> / <see cref="FeatureFlagCatalog"/> 读取（AGENTS §3.2-10）。

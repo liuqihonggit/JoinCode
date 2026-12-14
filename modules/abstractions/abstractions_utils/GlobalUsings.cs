@@ -74,3 +74,4 @@ global using System.Text.RegularExpressions;
 global using System.Threading;
 global using ExecutionContext = JoinCode.Abstractions.Execution.ExecutionContext;
 global using Task = System.Threading.Tasks.Task;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

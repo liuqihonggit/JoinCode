@@ -15,43 +15,43 @@ public static class SearchConfig {
     public const int OversampleFactor = 5;
 
     /// <summary>过采样最小增量 — oversampleK = max(top_k × OversampleFactor, top_k + OversampleMinOffset)。</summary>
-    public const int OversampleMinOffset = 20;
+    public static readonly int OversampleMinOffset = FeatureFlagCatalog.GetInt("SearchConfig.OversampleMinOffset"); // yaml默认 20
 
     /// <summary>向量余弦权重。</summary>
-    public const float VectorWeight = 0.35f;
+    public static readonly float VectorWeight = FeatureFlagCatalog.GetFloat("SearchConfig.VectorWeight"); // yaml默认 0.35f
 
     /// <summary>关键词重叠权重。</summary>
-    public const float KeywordWeight = 0.25f;
+    public static readonly float KeywordWeight = FeatureFlagCatalog.GetFloat("SearchConfig.KeywordWeight"); // yaml默认 0.25f
 
     /// <summary>符号名匹配权重。</summary>
-    public const float SymbolWeight = 0.25f;
+    public static readonly float SymbolWeight = FeatureFlagCatalog.GetFloat("SearchConfig.SymbolWeight"); // yaml默认 0.25f
 
     /// <summary>文件名匹配权重。</summary>
-    public const float FileNameWeight = 0.15f;
+    public static readonly float FileNameWeight = FeatureFlagCatalog.GetFloat("SearchConfig.FileNameWeight"); // yaml默认 0.15f
 
     /// <summary>图谱加权 — 调用关系。</summary>
-    public const float GraphCallWeight = 0.05f;
+    public static readonly float GraphCallWeight = FeatureFlagCatalog.GetFloat("SearchConfig.GraphCallWeight"); // yaml默认 0.05f
 
     /// <summary>图谱加权 — 同文件。</summary>
-    public const float GraphSameFileWeight = 0.03f;
+    public static readonly float GraphSameFileWeight = FeatureFlagCatalog.GetFloat("SearchConfig.GraphSameFileWeight"); // yaml默认 0.03f
 
     /// <summary>图谱加权 — 同命名空间。</summary>
-    public const float GraphSameNamespaceWeight = 0.02f;
+    public static readonly float GraphSameNamespaceWeight = FeatureFlagCatalog.GetFloat("SearchConfig.GraphSameNamespaceWeight"); // yaml默认 0.02f
 
     /// <summary>精确符号名匹配 boost — 查询完全匹配符号名时加分。</summary>
-    public const float ExactSymbolMatchBoost = 0.10f;
+    public static readonly float ExactSymbolMatchBoost = FeatureFlagCatalog.GetFloat("SearchConfig.ExactSymbolMatchBoost"); // yaml默认 0.10f
 
     /// <summary>测试文件 penalty — 测试文件减分（源码优先）。</summary>
-    public const float TestFilePenalty = 0.05f;
+    public static readonly float TestFilePenalty = FeatureFlagCatalog.GetFloat("SearchConfig.TestFilePenalty"); // yaml默认 0.05f
 
     /// <summary>接口文件 boost — 接口定义文件加分（抽象优先于实现）。</summary>
-    public const float InterfaceFileBoost = 0.05f;
+    public static readonly float InterfaceFileBoost = FeatureFlagCatalog.GetFloat("SearchConfig.InterfaceFileBoost"); // yaml默认 0.05f
 
     /// <summary>符号索引注入候选的初始分数 — 中等值，让重排序 boost 接管最终排名。</summary>
-    public const float SymbolInjectionScore = 0.50f;
+    public static readonly float SymbolInjectionScore = FeatureFlagCatalog.GetFloat("SearchConfig.SymbolInjectionScore"); // yaml默认 0.50f
 
     /// <summary>符号索引精确匹配注入分数 — 高值，确保精确匹配进入候选集前列。</summary>
-    public const float SymbolExactInjectionScore = 0.75f;
+    public static readonly float SymbolExactInjectionScore = FeatureFlagCatalog.GetFloat("SearchConfig.SymbolExactInjectionScore"); // yaml默认 0.75f
 
     /// <summary>计算过采样 K 值。</summary>
     public static int ComputeOversampleK(int topK) =>

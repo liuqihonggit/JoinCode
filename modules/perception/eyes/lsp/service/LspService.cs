@@ -4,7 +4,7 @@ namespace Services.Lsp;
 /// LSP 服务 — 封装语言服务器协议操作，提供定义跳转、引用查找、悬停、补全等能力
 /// </summary>
 public sealed partial class LspService : ServiceEntity, ILspService {
-    private const int MaxLspFileSizeBytes = 10_000_000;
+    private static readonly int MaxLspFileSizeBytes = FeatureFlagCatalog.GetInt("LspService.MaxLspFileSizeBytes"); // yaml默认 10_000_000
 
     private readonly ILspManager _lspManager;
     private readonly ILspConfigLoader _configLoader;

@@ -130,8 +130,8 @@ public sealed class InformationEntropyGuardian : ServiceEntity, IOutputLoopDetec
         return Detect(accumulatedText.ToString());
     }
 
-    private const int MinDetectionLength = 100;
-    private const int SbCheckInterval = 50;
+    private static readonly int MinDetectionLength = FeatureFlagCatalog.GetInt("InformationEntropyGuardian.MinDetectionLength"); // yaml默认 100
+    private static readonly int SbCheckInterval = FeatureFlagCatalog.GetInt("InformationEntropyGuardian.SbCheckInterval"); // yaml默认 50
 
     /// <summary>
     /// ILoopDetectionStrategy.TryGetTextLoop — 串行漏斗: OutputLoop(廉价)→LogicFingerprint(中等)→ShannonEntropy(昂贵)

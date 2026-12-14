@@ -6,19 +6,19 @@ namespace Core.Bridge;
 /// </summary>
 public sealed partial class PollConfig {
     /// <summary>默认轮询间隔（毫秒）</summary>
-    public const int DefaultIntervalMs = 100;
+    public static readonly int DefaultIntervalMs = FeatureFlagCatalog.GetInt("PollConfig.DefaultIntervalMs"); // yaml默认 100
 
     /// <summary>默认最大轮询间隔（毫秒）</summary>
-    public const int DefaultMaxIntervalMs = 30000;
+    public static readonly int DefaultMaxIntervalMs = FeatureFlagCatalog.GetInt("PollConfig.DefaultMaxIntervalMs"); // yaml默认 30000
 
     /// <summary>默认退避倍数</summary>
     public const double DefaultBackoffMultiplier = 1.5;
 
     /// <summary>默认抖动百分比</summary>
-    public const double DefaultJitterPercent = 0.1;
+    public static readonly double DefaultJitterPercent = FeatureFlagCatalog.GetDouble("PollConfig.DefaultJitterPercent"); // yaml默认 0.1
 
     /// <summary>默认超时（毫秒）</summary>
-    public const int DefaultTimeoutMs = 30000;
+    public static readonly int DefaultTimeoutMs = FeatureFlagCatalog.GetInt("PollConfig.DefaultTimeoutMs"); // yaml默认 30000
 
     /// <summary>轮询间隔（毫秒）</summary>
     [JsonPropertyName("intervalMs")]

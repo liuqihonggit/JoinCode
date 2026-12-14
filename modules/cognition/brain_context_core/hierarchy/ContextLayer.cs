@@ -4,8 +4,8 @@ namespace Core.Context;
 /// 上下文层实现类，支持三种层类型的不同行为
 /// </summary>
 public sealed partial class ContextLayer : IContextLayer {
-    private const int SummaryTargetRatio = 4;
-    private const int IndexTargetRatio = 10;
+    private static readonly int SummaryTargetRatio = FeatureFlagCatalog.GetInt("ContextLayer.SummaryTargetRatio"); // yaml默认 4
+    private static readonly int IndexTargetRatio = FeatureFlagCatalog.GetInt("ContextLayer.IndexTargetRatio"); // yaml默认 10
     private const int DefaultSummaryLength = 200;
     private const int DefaultIndexLength = 50;
 

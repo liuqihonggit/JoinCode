@@ -14,10 +14,10 @@ namespace JoinCode.Abstractions.Utils;
 /// </summary>
 public sealed class RoundGateSession {
     /// <summary>同一任务最多重规划次数 — 超过强制转 10 求助/升级。</summary>
-    public const int MaxReplans = 2;
+    public static readonly int MaxReplans = FeatureFlagCatalog.GetInt("RoundGateSession.MaxReplans"); // yaml默认 2
 
     /// <summary>同一缺陷最多返工次数 — 超过强制转 7 重新规划（怀疑方案本身有问题）。</summary>
-    public const int MaxDefectReworks = 2;
+    public static readonly int MaxDefectReworks = FeatureFlagCatalog.GetInt("RoundGateSession.MaxDefectReworks"); // yaml默认 2
 
     /// <summary>连续自验不通过次数上限 — 达到强制转 10 求助/升级。</summary>
     public const int MaxSelfAcceptFailStreak = 3;

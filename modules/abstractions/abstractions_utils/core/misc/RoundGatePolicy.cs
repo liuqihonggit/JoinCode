@@ -111,7 +111,7 @@ public enum RoundGateChoice {
 /// </summary>
 public static class RoundGatePolicy {
     /// <summary>默认收尾拦截上限 — 防止模型死不调用闸门时无限燃烧 token。</summary>
-    public const int DefaultMaxStopRejections = 6;
+    public static readonly int DefaultMaxStopRejections = FeatureFlagCatalog.GetInt("RoundGatePolicy.DefaultMaxStopRejections"); // yaml默认 6
 
     /// <summary>最小合法选项编号（隐式出口 阻塞上报）。</summary>
     public const int MinChoiceNumber = (int)RoundGateChoice.BlockedReport;

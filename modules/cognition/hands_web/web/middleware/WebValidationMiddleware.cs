@@ -5,7 +5,7 @@ namespace Services.Web;
 /// Order=100 确保最先执行，验证失败时短路管道
 /// </summary>
 public sealed partial class WebValidationMiddleware : ServiceEntity, IWebMiddleware {
-    private const int MaxUrlLength = 2000;
+    private static readonly int MaxUrlLength = FeatureFlagCatalog.GetInt("WebValidationMiddleware.MaxUrlLength"); // yaml默认 2000
 
     /// <inheritdoc />
 

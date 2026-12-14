@@ -7,7 +7,7 @@ namespace Core.Bridge;
 /// </summary>
 public static class BridgeSessionApi {
     private const string BetaHeader = "ccr-byoc-2025-07-29";
-    private const int DefaultTimeoutMs = 10_000;
+    private static readonly int DefaultTimeoutMs = FeatureFlagCatalog.GetInt("BridgeSessionApi.DefaultTimeoutMs"); // yaml默认 10_000
 
     #region createBridgeSession
 

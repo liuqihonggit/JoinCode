@@ -5,8 +5,8 @@ namespace Core.Skills.BuiltIn;
 /// 批量技能 — 研究并规划大规模变更，然后在隔离的 worktree 代理中并行执行，每个代理开一个 PR
 /// </summary>
 public sealed class BatchSkill {
-    private const int MinAgents = 5;
-    private const int MaxAgents = 30;
+    private static readonly int MinAgents = FeatureFlagCatalog.GetInt("BatchSkill.MinAgents"); // yaml默认 5
+    private static readonly int MaxAgents = FeatureFlagCatalog.GetInt("BatchSkill.MaxAgents"); // yaml默认 30
 
     private const string WorkerInstructions = @"After you finish implementing the change:
 1. **Simplify** — Review and clean up your changes.

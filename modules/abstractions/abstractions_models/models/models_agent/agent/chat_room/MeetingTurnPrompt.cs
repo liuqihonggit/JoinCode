@@ -50,7 +50,7 @@ public sealed record MeetingTurnPromptInput {
 /// </summary>
 public static class MeetingTurnPrompt {
     /// <summary>单条历史发言在提示词中的最大保留字符数（避免上下文爆炸）。</summary>
-    public const int MaxContentChars = 400;
+    public static readonly int MaxContentChars = FeatureFlagCatalog.GetInt("MeetingTurnPrompt.MaxContentChars"); // yaml默认 400
 
     /// <summary>三选项协议说明（提示词固定段）。</summary>
     public const string Instructions = """

@@ -80,7 +80,7 @@ public static class JccFeatureFlags {
     public static bool DeletionSoftDeleteEnabled => IsEnabled(JccFeatureFlag.DeletionSoftDelete);
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
-    private const int DefaultTeamWaterline = 3;
+    private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 
     /// <summary>轮盘水位线阈值（<c>JCC_TEAM_WATERLINE</c>，默认 3）。</summary>
     public static int TeamWaterline {

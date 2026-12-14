@@ -32,7 +32,7 @@ public static class BehaviorProbe {
     private const string NodeId = "stream-rate-limit-mw";
     private const string MaxRequestsKey = "max-requests";
     private const string WindowSecondsKey = "window-seconds";
-    private const int DefaultWindowSeconds = 60;
+    private static readonly int DefaultWindowSeconds = FeatureFlagCatalog.GetInt("BehaviorProbe.DefaultWindowSeconds"); // yaml默认 60
 
     /// <summary>
     /// 对给定 profile 跑一次真实请求序列，返回行为指纹。

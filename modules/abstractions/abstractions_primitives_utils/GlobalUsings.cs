@@ -21,3 +21,4 @@ global using System.Text.RegularExpressions;
 global using System.Threading;
 global using YamlDotNet.Core;
 global using YamlDotNet.RepresentationModel;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

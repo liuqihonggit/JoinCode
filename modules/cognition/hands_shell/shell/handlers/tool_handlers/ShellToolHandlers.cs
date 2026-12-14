@@ -10,7 +10,7 @@ public partial class ShellToolHandlers : ShellToolBase {
     internal const int DefaultTimeoutMs = 180_000;
 
     /// <summary>list 视图里托管任务最多列出的条数 — 宿主持有终态条目，长会话不做上限会淹没"正在跑"的那几条</summary>
-    internal const int MaxManagedTasksListed = 10;
+    internal static readonly int MaxManagedTasksListed = FeatureFlagCatalog.GetInt("ShellToolHandlers.MaxManagedTasksListed"); // yaml默认 10
 
     private readonly MiddlewarePipeline<ShellPipelineContext> _pipeline;
     private readonly ISystemActuatorRegistry _registry;

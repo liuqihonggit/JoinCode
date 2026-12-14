@@ -60,12 +60,12 @@ internal interface IDToTProbeExecutor {
 /// </para>
 /// </summary>
 internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
-    private const int GitLogLimit = 300;
-    private const int MaxDocFiles = 4000;
-    private const int MaxMemoryFiles = 1000;
-    private const int MaxCodeFiles = 6000;
-    private const int MaxRefs = 5;
-    private const long MaxFileBytes = 512 * 1024;
+    private static readonly int GitLogLimit = FeatureFlagCatalog.GetInt("DToTProbes.GitLogLimit"); // yaml默认 300
+    private static readonly int MaxDocFiles = FeatureFlagCatalog.GetInt("DToTProbes.MaxDocFiles"); // yaml默认 4000
+    private static readonly int MaxMemoryFiles = FeatureFlagCatalog.GetInt("DToTProbes.MaxMemoryFiles"); // yaml默认 1000
+    private static readonly int MaxCodeFiles = FeatureFlagCatalog.GetInt("DToTProbes.MaxCodeFiles"); // yaml默认 6000
+    private static readonly int MaxRefs = FeatureFlagCatalog.GetInt("DToTProbes.MaxRefs"); // yaml默认 5
+    private static readonly long MaxFileBytes = FeatureFlagCatalog.GetLong("DToTProbes.MaxFileBytes"); // yaml默认 512 * 1024
 
     private readonly string _workspaceRoot;
     private readonly IGitCommandRunner? _gitCommandRunner;

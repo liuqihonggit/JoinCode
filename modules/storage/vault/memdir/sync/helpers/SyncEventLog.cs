@@ -2,7 +2,7 @@ namespace Memdir.Sync.Helpers;
 
 internal sealed class SyncEventLog {
     private readonly ConcurrentQueue<MemorySyncEvent> _syncHistory = new();
-    private const int MaxSyncHistory = 1000;
+    private static readonly int MaxSyncHistory = FeatureFlagCatalog.GetInt("SyncEventLog.MaxSyncHistory"); // yaml默认 1000
 
     internal ConcurrentQueue<MemorySyncEvent> History => _syncHistory;
 

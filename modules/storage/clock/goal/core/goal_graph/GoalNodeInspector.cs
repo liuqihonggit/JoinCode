@@ -6,7 +6,7 @@ namespace Core.Goal;
 /// 合并原 GoalLoopObserver（循环观察）+ GoalNodeHealthChecker（健康检查）+ GoalQualityScorer（评分）。
 /// </summary>
 public sealed partial class GoalNodeInspector : ServiceEntity, IGoalNodeInspector {
-    private const int DeadLoopMaxIterations = 10;
+    private static readonly int DeadLoopMaxIterations = FeatureFlagCatalog.GetInt("GoalNodeInspector.DeadLoopMaxIterations"); // yaml默认 10
     private static readonly TimeSpan NodeTimeoutThreshold = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan DeadLoopTimeWindow = TimeSpan.FromMinutes(5);
 

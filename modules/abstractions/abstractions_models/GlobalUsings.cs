@@ -63,3 +63,4 @@ global using System.Threading;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using Task = System.Threading.Tasks.Task;
 global using ValidationResult = Structura.Primitives.ValidationResult;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

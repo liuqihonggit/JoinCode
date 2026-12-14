@@ -19,3 +19,4 @@ global using System.Text.Json;
 global using System.Text.Json.Serialization;
 global using YamlDotNet.Core;
 global using YamlDotNet.RepresentationModel;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

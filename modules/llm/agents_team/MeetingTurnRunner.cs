@@ -78,13 +78,13 @@ public sealed class MeetingTurnRunner {
     public const decimal DefaultCompletionCostPer1K = 0.03m;
 
     /// <summary>发言前对输出的乐观 token 估值（预占用）。</summary>
-    public const int DefaultOptimisticOutputTokens = 800;
+    public static readonly int DefaultOptimisticOutputTokens = FeatureFlagCatalog.GetInt("MeetingTurnRunner.DefaultOptimisticOutputTokens"); // yaml默认 800
 
     /// <summary>字符 → token 的保守折算（中文约 1.5-2 字符/token，取 2 使估值偏高更安全）。</summary>
-    public const int CharsPerToken = 2;
+    public static readonly int CharsPerToken = FeatureFlagCatalog.GetInt("MeetingTurnRunner.CharsPerToken"); // yaml默认 2
 
     /// <summary>提示词里携带的历史发言条数上限。</summary>
-    public const int ContextMessageLimit = 10;
+    public static readonly int ContextMessageLimit = FeatureFlagCatalog.GetInt("MeetingTurnRunner.ContextMessageLimit"); // yaml默认 10
 
     private readonly ITeamManager _teamManager;
     private readonly IQueryServiceFactory _queryServiceFactory;

@@ -8,7 +8,7 @@ public static class PromptBudgetEstimator {
     /// <summary>
     /// 每个字符对应的 token 数的倒数（保守估算）
     /// </summary>
-    private const double CharsPerToken = 3.5;
+    private static readonly double CharsPerToken = FeatureFlagCatalog.GetDouble("PromptBudgetEstimator.CharsPerToken"); // yaml默认 3.5
 
     /// <summary>
     /// 估算一段或多段文本的总 token 数

@@ -2,7 +2,7 @@
 
 public sealed partial class SessionController {
     /// <summary>缺省上下文窗口兜底（对齐 ChatContextManager.DefaultContextWindowResolver 的 200K）。</summary>
-    private const int DefaultContextWindowTokens = 200_000;
+    private static readonly int DefaultContextWindowTokens = FeatureFlagCatalog.GetInt("SessionController.Processing.DefaultContextWindowTokens"); // yaml默认 200_000
 
     /// <summary>
     /// 回合耗时显示判定 — WorkflowConfig.ShowTurnDuration（对齐 TS 默认 true）；

@@ -54,7 +54,7 @@ public sealed partial class HookEventBroadcaster : ServiceEntity, IHookEventBroa
     private volatile ImmutableList<HookExecutionEvent> _pendingEvents = ImmutableList<HookExecutionEvent>.Empty;
     private readonly ILogger<HookEventBroadcaster>? _logger;
 
-    private const int MaxPendingEvents = 100;
+    private static readonly int MaxPendingEvents = FeatureFlagCatalog.GetInt("HookEventBroadcaster.MaxPendingEvents"); // yaml默认 100
     private bool _allEventsEnabled = false;
 
     // 始终广播的事件（低噪音的生命周期事件）— 数据见 resources/guard/hook_events.yml

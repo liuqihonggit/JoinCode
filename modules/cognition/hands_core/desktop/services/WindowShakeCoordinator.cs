@@ -15,7 +15,7 @@ public sealed class WindowShakeCoordinator : ServiceEntity, IWindowShakeCoordina
     /// <summary>
     /// 震动最小间隔（毫秒） — 1 秒去抖。
     /// </summary>
-    private const int ShakeIntervalMs = 1000;
+    private static readonly int ShakeIntervalMs = FeatureFlagCatalog.GetInt("WindowShakeCoordinator.ShakeIntervalMs"); // yaml默认 1000
 
     /// <summary>
     /// 配置提供回调 — 返回 WindowShakeEnabled 配置值，null 表示未配置（默认启用）。

@@ -556,7 +556,7 @@ internal static class CliToolCommand {
     }
 
     /// <summary>超时退出码 — 与 GNU timeout(1) 一致，便于上层脚本统一判断。</summary>
-    private const int TimeoutExitCode = 124;
+    private static readonly int TimeoutExitCode = FeatureFlagCatalog.GetInt("CliToolCommand.TimeoutExitCode"); // yaml默认 124
 
     private static void KillTree(Process process) {
         try {

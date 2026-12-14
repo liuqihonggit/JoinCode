@@ -13,7 +13,7 @@ public sealed partial class BridgeJwtService : ServiceEntity {
     private const string TokenType = "JWT";
     private const string Issuer = "JccBridge";
     private const int DefaultExpirationSeconds = 3600;
-    private const int RefreshWindowSeconds = 300;
+    private static readonly int RefreshWindowSeconds = FeatureFlagCatalog.GetInt("JwtUtils.RefreshWindowSeconds"); // yaml默认 300
 
     private static readonly string StaticHeaderJson = JsonSerializer.Serialize(
         new BridgeJwtHeader { Alg = Algorithm, Typ = TokenType },

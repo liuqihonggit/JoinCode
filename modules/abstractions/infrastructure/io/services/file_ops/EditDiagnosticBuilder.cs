@@ -94,13 +94,13 @@ public sealed record EditDiagnostic {
 /// </summary>
 public static class EditDiagnosticBuilder {
     /// <summary>超过此行数的文件跳过相似度计算（性能保护）。</summary>
-    private const int MaxFileLinesForSimilarity = 5000;
+    private static readonly int MaxFileLinesForSimilarity = FeatureFlagCatalog.GetInt("EditDiagnosticBuilder.MaxFileLinesForSimilarity"); // yaml默认 5000
 
     /// <summary>超过此行数的 oldString 跳过行级 diff（性能保护）。</summary>
-    private const int MaxOldStringLinesForDiff = 100;
+    private static readonly int MaxOldStringLinesForDiff = FeatureFlagCatalog.GetInt("EditDiagnosticBuilder.MaxOldStringLinesForDiff"); // yaml默认 100
 
     /// <summary>相似度阈值，超过此值才报告 SimilarFound。</summary>
-    private const double SimilarityThreshold = 0.3;
+    private static readonly double SimilarityThreshold = FeatureFlagCatalog.GetDouble("EditDiagnosticBuilder.SimilarityThreshold"); // yaml默认 0.3
 
     /// <summary>
     /// 分析 oldString 在 fileContent 中找不到的原因，生成诊断信息。

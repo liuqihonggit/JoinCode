@@ -7,7 +7,7 @@ public static class HttpRequestSerializer {
     private const string HttpVersion = "HTTP/1.1";
     private const string HeaderSeparator = ": ";
     private const string LineTerminator = "\r\n";
-    private const int DefaultBufferSize = 4096;
+    private static readonly int DefaultBufferSize = FeatureFlagCatalog.GetInt("HttpRequestSerializer.DefaultBufferSize"); // yaml默认 4096
 
     /// <summary>
     /// 将 HttpRequestMessage 序列化为 HTTP 格式字符串

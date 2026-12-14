@@ -7,8 +7,8 @@ namespace Core.Context.Compact;
 /// </summary>
 public sealed partial class ApiContextManagementService : ServiceEntity, IApiContextManagementService {
     // 对齐 TS: DEFAULT_MAX_INPUT_TOKENS / DEFAULT_TARGET_INPUT_TOKENS
-    private const int DefaultMaxInputTokens = 180_000;
-    private const int DefaultTargetInputTokens = 40_000;
+    private static readonly int DefaultMaxInputTokens = FeatureFlagCatalog.GetInt("ApiContextManagementService.DefaultMaxInputTokens"); // yaml默认 180_000
+    private static readonly int DefaultTargetInputTokens = FeatureFlagCatalog.GetInt("ApiContextManagementService.DefaultTargetInputTokens"); // yaml默认 40_000
 
     /// <summary>
     /// 可清除工具结果的工具名 — 对齐 TS TOOLS_CLEARABLE_RESULTS

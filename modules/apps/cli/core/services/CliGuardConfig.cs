@@ -15,30 +15,30 @@ public static class CliGuardConfig {
 
     // ── BUG-2: NonInteractiveExecuteStep 参数范围 ──
     /// <summary>非交互模式 prompt 最大长度（1MB），-1 表示不限制</summary>
-    public const int MaxPromptLength = 1_048_576;
+    public static readonly int MaxPromptLength = FeatureFlagCatalog.GetInt("CliGuardConfig.MaxPromptLength"); // yaml默认 1_048_576
 
     /// <summary>--await 超时下限（秒），1 秒</summary>
-    public const int MinAwaitSeconds = 1;
+    public static readonly int MinAwaitSeconds = FeatureFlagCatalog.GetInt("CliGuardConfig.MinAwaitSeconds"); // yaml默认 1
 
     /// <summary>--await 超时上限（秒），3600 秒 = 1 小时</summary>
-    public const int MaxAwaitSeconds = 3600;
+    public static readonly int MaxAwaitSeconds = FeatureFlagCatalog.GetInt("CliGuardConfig.MaxAwaitSeconds"); // yaml默认 3600
 
     // ── BUG-3: RestoreMsysPathExpansion 路径守卫 ──
     /// <summary>命令行参数数量上限，防止超量参数导致性能问题</summary>
-    public const int MaxArgCount = 10_000;
+    public static readonly int MaxArgCount = FeatureFlagCatalog.GetInt("CliGuardConfig.MaxArgCount"); // yaml默认 10_000
 
     /// <summary>单个参数长度上限（32KB），防止超长参数</summary>
-    public const int MaxArgLength = 32_768;
+    public static readonly int MaxArgLength = FeatureFlagCatalog.GetInt("CliGuardConfig.MaxArgLength"); // yaml默认 32_768
 
     /// <summary>Git Bash 路径展开检测的最小长度（如 C:/Git/x 最少 8 字符）</summary>
-    public const int MinMsysPathLength = 6;
+    public static readonly int MinMsysPathLength = FeatureFlagCatalog.GetInt("CliGuardConfig.MinMsysPathLength"); // yaml默认 6
 
     // ── BUG-4: CtorScanner 路径守卫 ──
     /// <summary>扫描目录不存在时的退出码</summary>
     public const int ScanDirNotFoundExitCode = 2;
 
     /// <summary>输出路径最大长度（Windows MAX_PATH 留余量）</summary>
-    public const int MaxOutputPathLength = 1024;
+    public static readonly int MaxOutputPathLength = FeatureFlagCatalog.GetInt("CliGuardConfig.MaxOutputPathLength"); // yaml默认 1024
 
     // ── 通用 ──
     /// <summary>-1 表示未设置/不限制</summary>

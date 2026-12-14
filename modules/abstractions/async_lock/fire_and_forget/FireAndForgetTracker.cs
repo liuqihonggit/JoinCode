@@ -8,7 +8,7 @@ namespace Core.Utils;
 public sealed class FireAndForgetTracker : IAsyncDisposable {
     private readonly ConcurrentQueue<IFireAndForgetTask> _tasks = new();
     private int _disposed;
-    private const int CleanupThreshold = 256;
+    private static readonly int CleanupThreshold = FeatureFlagCatalog.GetInt("FireAndForgetTracker.CleanupThreshold"); // yaml默认 256
     private const int CleanupRetain = 64;
 
     /// <summary>注册 fire-and-forget 任务（有返回值）</summary>

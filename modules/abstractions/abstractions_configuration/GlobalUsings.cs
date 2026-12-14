@@ -18,3 +18,4 @@ global using System.Text.Json;
 global using System.Threading;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using Task = System.Threading.Tasks.Task;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

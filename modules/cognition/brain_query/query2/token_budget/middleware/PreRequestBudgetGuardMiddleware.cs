@@ -7,13 +7,13 @@ namespace Core.Query;
 /// </summary>
 public sealed partial class PreRequestBudgetGuardMiddleware : ServiceEntity, IQueryMiddleware {
     private const double PreventiveThreshold = 0.7;
-    private const double EmergencyThreshold = 1.0;
-    private const double PreventiveTargetRatio = 0.65;
-    private const double EmergencyTargetRatio = 0.5;
+    private static readonly double EmergencyThreshold = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.EmergencyThreshold"); // yaml默认 1.0
+    private static readonly double PreventiveTargetRatio = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.PreventiveTargetRatio"); // yaml默认 0.65
+    private static readonly double EmergencyTargetRatio = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.EmergencyTargetRatio"); // yaml默认 0.5
     // ADR 0156 内容类型感知估算：CJK 1.5 字符/token，非 CJK 4 字符/token，每条消息 +4 结构开销
-    private const double CjkCharsPerToken = 1.5;
-    private const double NonCjkCharsPerToken = 4.0;
-    private const double MessageOverheadTokens = 4.0;
+    private static readonly double CjkCharsPerToken = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.CjkCharsPerToken"); // yaml默认 1.5
+    private static readonly double NonCjkCharsPerToken = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.NonCjkCharsPerToken"); // yaml默认 4.0
+    private static readonly double MessageOverheadTokens = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.MessageOverheadTokens"); // yaml默认 4.0
 
     private readonly IHistorySnipService? _historySnipService;
     private readonly IChatContextManager? _contextManager;

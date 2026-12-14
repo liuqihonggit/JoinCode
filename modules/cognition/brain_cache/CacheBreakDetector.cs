@@ -5,8 +5,8 @@ namespace JoinCode.Abstractions.LLM.Chat;
 /// 识别系统提示、工具规格、动态内容、对话历史、模型、快模式等变更导致的缓存失效
 /// </summary>
 public class CacheBreakDetector {
-    private const double CacheEvictionRelativeThreshold = 0.95;
-    private const int CacheEvictionAbsoluteThreshold = 2000;
+    private static readonly double CacheEvictionRelativeThreshold = FeatureFlagCatalog.GetDouble("CacheBreakDetector.CacheEvictionRelativeThreshold"); // yaml默认 0.95
+    private static readonly int CacheEvictionAbsoluteThreshold = FeatureFlagCatalog.GetInt("CacheBreakDetector.CacheEvictionAbsoluteThreshold"); // yaml默认 2000
     private static readonly TimeSpan Ttl5Min = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan Ttl1Hour = TimeSpan.FromHours(1);
 

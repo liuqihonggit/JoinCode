@@ -7,7 +7,7 @@ namespace JoinCode.Rg;
 /// </summary>
 internal static class RgEngine {
     private const long MmapThresholdBytes = 64 * 1024;
-    private const int MaxContentLineLength = 500;
+    private static readonly int MaxContentLineLength = FeatureFlagCatalog.GetInt("RgEngine.MaxContentLineLength"); // yaml默认 500
 
     private static ImmutableHamT<string, GitignoreMatcher?> _gitignoreCache = ImmutableHamT<string, GitignoreMatcher?>.Empty.WithComparers(StringComparer.Ordinal);
 
@@ -367,7 +367,7 @@ internal static class RgEngine {
         return result;
     }
 
-    private const long LineParallelThresholdBytes = 1024 * 1024;
+    private static readonly long LineParallelThresholdBytes = FeatureFlagCatalog.GetLong("RgEngine.LineParallelThresholdBytes"); // yaml默认 1024 * 1024
     private const int LineParallelThresholdLines = 1000;
 
     private static List<int> CollectLineMatches(

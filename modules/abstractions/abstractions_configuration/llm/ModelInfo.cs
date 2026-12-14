@@ -12,7 +12,7 @@ public sealed record ModelInfo
     /// <summary>未知模型窗口的保守默认值（token）— ContextWindowResolver 两源皆未命中时使用；
     /// 模型清单自动拉取未上报 context_length 时也回落同一值（「未知」不能落成 0：
     /// 0 会被 <see cref="ValidateOrThrow"/> 判成用户配置错误，而机器生成的清单用户无从修）。</summary>
-    public const int DefaultContextWindow = 200_000;
+    public static readonly int DefaultContextWindow = FeatureFlagCatalog.GetInt("ModelInfo.DefaultContextWindow"); // yaml默认 200_000
 
     /// <summary>模型标识。</summary>
     public required string ModelId { get; init; }

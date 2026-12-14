@@ -8,13 +8,13 @@ category: file
 exe: jcc-tool-file.exe
 tags: [apply, directory, edit, file, read, send, write]
 tool_count: 14
-local_tool_count: 14
+local_tool_count: 13
 parameters: []
 tools:
   - id: file_delete
     mode: local
   - id: delete_path
-    mode: local
+    mode: host
   - id: edit
     mode: local
   - id: file_edit_regex

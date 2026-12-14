@@ -21,11 +21,11 @@ groups:
     tool_ids: ["notebook_add_cell", "notebook_delete_cell", "notebook_edit_cell", "notebook_move_cell", "notebook_change_cell_type", "notebook_clear_outputs", "notebook_get_cell", "notebook_edit", "notebook_create", "notebook_read", "mcp_ai_workflow_workflow_generate_code", "mcp_ai_workflow_workflow_analyze_code", "recall_list", "recall_read", "recall_search", "analyze_csharp_code", "find_bugs", "optimize_code", "security_audit", "generate_csharp_code", "generate_unit_test", "generate_api_controller", "lsp_goto_definition", "lsp_find_references", "lsp_hover", "lsp_completion", "lsp_document_symbols", "lsp_workspace_symbol", "lsp_goto_implementation", "lsp_prepare_call_hierarchy", "lsp_incoming_calls", "lsp_outgoing_calls"]
   - id: file
     exe: jcc-tool-file
-    tools: 13
+    tools: 14
     local: 13
     delegate: 0
     blurb: "读写删文件、行级与正则编辑、apply_patch、目录列举、发送文件给用户"
-    tool_ids: ["file_delete", "edit", "file_edit_regex", "file_insert_lines", "file_delete_lines", "file_batch_edit", "directory_list", "apply_patch", "read", "file_snip_lines", "file_snip_preview", "write", "send_user_file"]
+    tool_ids: ["file_delete", "delete_path", "edit", "file_edit_regex", "file_insert_lines", "file_delete_lines", "file_batch_edit", "directory_list", "apply_patch", "read", "file_snip_lines", "file_snip_preview", "write", "send_user_file"]
   - id: git
     exe: jcc-tool-git
     tools: 10
@@ -74,7 +74,7 @@ groups:
     local: 4
     delegate: 0
     blurb: "斜杠命令（会话、代理、配置、助手模式）"
-    tool_ids: ["??", "add-dir", "advisor", "agents", "analyze", "assistant", "bridge", "bridge-kick", "brief", "btw", "buddy", "chrome", "clear", "code-index", "commit", "compact", "config", "context", "copy", "cost", "debuglog", "desktop", "diag", "diff", "doctor", "effort", "env", "execute", "exit", "export", "extra-usage", "falv", "fast", "feedback", "files", "fork", "generate", "goal", "heapdump", "help", "history", "hooks", "ide", "init", "insights", "install", "install-github-app", "login", "logout", "mcp", "memory", "mobile", "model", "oauth-refresh", "peers", "permissions", "plan", "plugin", "privacy-settings", "proactive", "profile", "rate-limit-options", "release-notes", "rename", "reset-config", "resume", "review", "rewind", "room", "sampling", "sandbox-toggle", "security-review", "session", "share", "simple", "skills", "stats", "status", "statusline", "stickers", "summary", "switch", "tag", "tasks", "theme", "thinkback", "tools", "trust", "ultraplan", "upgrade", "usage", "vendor", "version", "vim", "voice", "workflows", "worktree"]
+    tool_ids: ["add-dir", "advisor", "agents", "analyze", "ask", "assistant", "bridge", "bridge-kick", "brief", "btw", "buddy", "chrome", "clear", "code-index", "commit", "compact", "config", "context", "copy", "cost", "debuglog", "desktop", "diag", "diff", "doctor", "effort", "env", "execute", "exit", "export", "extra-usage", "falv", "fast", "feedback", "files", "fork", "generate", "goal", "heapdump", "help", "history", "hooks", "ide", "init", "insights", "install", "install-github-app", "login", "logout", "mcp", "memory", "mobile", "model", "oauth-refresh", "peers", "permissions", "plan", "plugin", "privacy-settings", "proactive", "profile", "rate-limit-options", "release-notes", "rename", "reset-config", "resume", "review", "rewind", "room", "sampling", "sandbox-toggle", "security-review", "session", "share", "simple", "skills", "stats", "status", "statusline", "stickers", "summary", "switch", "tag", "tasks", "theme", "thinkback", "tools", "trust", "ultraplan", "upgrade", "usage", "vendor", "version", "vim", "voice", "workflows", "worktree"]
   - id: system
     exe: jcc-tool-system
     tools: 75

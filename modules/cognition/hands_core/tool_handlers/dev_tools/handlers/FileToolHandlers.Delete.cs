@@ -43,8 +43,13 @@ public partial class FileToolHandlers {
         if (fileLength >= warnBytes) {
             var hardGateMessage = $"⛔ 删除被硬闸阻断：文件大小 {DeletionFacts.FormatBytes(fileLength)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行。\n目标：{file_path}";
             await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", BuildFilePlan(file_path, fileLength),
-                0, 0, 0, 1, "Blocked:size", cancellationToken).ConfigureAwait(false);
+                0, 0, 0, 1, "Blocked:size", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
             return ToolResultBuilder.Error().WithText(hardGateMessage).Build();
+        }
+
+        // 默认软删除：与 delete_path 共用隔离区；移动失败不回退物理删除。
+        if (FeatureFlagCatalog.GetBool("DeletionSoftDelete")) {
+            return await SoftDeleteFileAsync(file_path, fileLength, cancellationToken).ConfigureAwait(false);
         }
 
         var success = await _fileOperationService.DeleteFileAsync(
@@ -71,11 +76,43 @@ public partial class FileToolHandlers {
         }
 
         await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", BuildFilePlan(file_path, fileLength),
-            1, 0, 0, 0, "Success", cancellationToken).ConfigureAwait(false);
+            1, 0, 0, 0, "Success", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
 
         // ── 统一写入后通知 ──
         _writeDefense.NotifyWriteComplete(file_path, null, "delete", FileOperationType.Delete);
         return ToolResultBuilder.Success().WithText($"File deleted: {file_path}").Build();
+    }
+
+    /// <summary>文件软删除 — 移入隔离区并写审计；移动失败不物理删除。</summary>
+    private async Task<ToolResult> SoftDeleteFileAsync(string filePath, long fileLength, CancellationToken cancellationToken) {
+        var retentionDays = Math.Max(1, FeatureFlagCatalog.GetInt("DeletionTrashRetentionDays"));
+        DeletionTrashService.TrashMoveResult move;
+        try {
+            move = await DeletionTrashService.MoveToTrashAsync(
+                _fs, filePath, isDirectory: false, ComputePathFingerprint([filePath]), retentionDays).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            var failure = $"移入隔离区失败：{ex.Message}；未执行物理删除。\n目标：{filePath}";
+            await WriteDeletionAuditAsync(filePath, recursive: false, reason: "file_delete",
+                BuildFilePlan(filePath, fileLength), 0, 0, 1, 1, "TrashFailed", cancellationToken,
+                toolName: "file_delete").ConfigureAwait(false);
+            return ToolResultBuilder.Error().WithText(failure).Build();
+        }
+
+        if (_fs.FileExists(filePath)) {
+            var residual = $"隔离区移动后文件仍存在，需人工复核。\n目标：{filePath}\n隔离区：{move.TrashPath}";
+            await WriteDeletionAuditAsync(filePath, recursive: false, reason: "file_delete",
+                BuildFilePlan(filePath, fileLength), 0, 0, 0, 1, "TrashResidual", cancellationToken,
+                move.TrashPath, "file_delete").ConfigureAwait(false);
+            return ToolResultBuilder.Error().WithText(residual).Build();
+        }
+
+        await WriteDeletionAuditAsync(filePath, recursive: false, reason: "file_delete",
+            BuildFilePlan(filePath, fileLength), 0, 0, 0, 0, "SoftDeleted", cancellationToken,
+            move.TrashPath, "file_delete").ConfigureAwait(false);
+        _writeDefense.NotifyWriteComplete(filePath, null, "delete", FileOperationType.Delete);
+        return ToolResultBuilder.Success()
+            .WithText($"File moved to trash（保留 {retentionDays} 天）：{move.TrashPath}\n- 原文件：{filePath}\n- 保留至：{move.ExpiresAt:yyyy-MM-dd}")
+            .Build();
     }
 
     /// <summary>构造单文件删除计划（仅供 file_delete 审计复用）。</summary>

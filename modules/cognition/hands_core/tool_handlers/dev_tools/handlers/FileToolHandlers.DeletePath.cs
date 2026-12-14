@@ -323,13 +323,13 @@ public partial class FileToolHandlers {
     private async Task WriteDeletionAuditAsync(
         string target, bool recursive, string? reason, DeletionPlan plan,
         int deletedFiles, int deletedDirectories, int failed, int remaining, string result,
-        CancellationToken cancellationToken, string? trashPath = null) {
+        CancellationToken cancellationToken, string? trashPath = null, string toolName = "delete_path") {
         try {
             var auditDirectory = Path.Combine(_fs.GetCurrentDirectory(), ".jcc", "audit");
             _fs.CreateDirectory(auditDirectory);
             var auditPath = Path.Combine(auditDirectory, $"deletion-{DateTimeOffset.UtcNow:yyyy-MM-dd}.jsonl");
             var entry = new DeletionAuditEntry(
-                DateTimeOffset.UtcNow, "delete_path", target, recursive, reason,
+                DateTimeOffset.UtcNow, toolName, target, recursive, reason,
                 plan.TotalBytes, plan.Files.Count, plan.Directories.Count, plan.ReparsePointCount,
                 plan.IsIncomplete, plan.Fingerprint, deletedFiles, deletedDirectories, failed, remaining, result,
                 trashPath);

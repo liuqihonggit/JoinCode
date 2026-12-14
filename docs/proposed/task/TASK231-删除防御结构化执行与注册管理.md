@@ -88,7 +88,7 @@ updated: 2026-12-14
 - [x] Bypass 模式专用删除工具拒绝；Unattended 模式删除拒绝（不再自动执行）
 - [x] 权限管道人类审批信号：Ask 模式用户批准后跳过 AI 两阶段自证（TTL/清单指纹跨进程票据仍待做）
 - [x] 删除路径黑名单：系统盘根 / Windows / Program Files / 用户敏感目录 / `.git` / 数据库文件
-- [x] 软删除隔离区：`delete_path` 默认移动到 `.jcc/trash` 并写 manifest；移动失败不回退物理删除
+- [x] 软删除隔离区：`delete_path` / `file_delete` 默认移动到 `.jcc/trash` 并写 manifest；移动失败不回退物理删除
 - [x] 间接删除展开：`bash -c` / `xargs` / `find -exec` 内层命令按同一事实闸评估
 - [x] `/doctor` 增加 `[执行工具]` 与 `[安全开关]` 诊断节
 - [x] 文档：ADR 0213、TASK231、更新 `docs/README.md`
@@ -127,7 +127,7 @@ updated: 2026-12-14
 | Bypass shell 删除拒绝 | Bypass 分支 `DetectDeleteOperation` | shell 删除 | ✅ | ✅ 单测 `Bypass_ShellDelete_ShouldReject` |
 | 间接删除展开（bash -c/xargs/find-exec） | `DeletionConfirmNode.ExpandIndirectDeletion` | shell 防御链 | ✅ | ✅ 单测 3 个；Guard.Hooks 686/686 |
 | 系统路径黑名单 | `DeletionPathPolicy` + `DeletionHardGate` | `delete_path` / `file_delete` / shell | ✅ | ✅ 单测 5+2；真机 `.git`/盘根拒绝 |
-| 软删除隔离区 | `DeletionTrashService` | `delete_path` | ✅ | ✅ 单测 3/3；真机 `.jcc/trash` + 审计 `SoftDeleted`；到期条目惰性清除 |
+| 软删除隔离区 | `DeletionTrashService` | `delete_path` / `file_delete` | ✅ | ✅ 单测 3/3；真机两工具均 `SoftDeleted` + TrashPath；到期条目惰性清除 |
 | `/doctor` 展示执行工具与开关 | `DoctorCommand.AppendExecutionToolStatus/AppendSafetyFlagStatus` | TUI/CLI | ✅ | ✅ 真机 `slash_call doctor` 输出 25 工具 / 19 删除能力 / 10 开关 / 6 阈值 |
 
 ### 真机验收记录（2026-12-14，真实 jcc）

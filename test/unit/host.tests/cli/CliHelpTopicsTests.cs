@@ -2,7 +2,10 @@ namespace Host.Tests.Cli;
 
 /// <summary>
 /// jcc -h 主题渲染测试 — 回归：exit 主题曾只打印「退出码 (10 个)」分类标题，全部退出码不可见
+/// <para>Console.SetOut 是进程全局态：必须与其它捕获测试同处 ConsoleOutput 集合串行，
+/// 否则并行用例会把写坏的 StringWriter 换回来（CI 真红过一次：StringWriter.Write 抛 ObjectDisposedException）。</para>
 /// </summary>
+[Collection("ConsoleOutput")]
 public sealed class CliHelpTopicsTests {
     private static string CaptureShowHelp(string topic) {
         var original = Console.Out;

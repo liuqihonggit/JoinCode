@@ -209,3 +209,30 @@ Gen-UserReferenceDocs.py --check         → [OK] 参考页与源码一致
   DeletionWarnBytes: 536870912 (JCC_DELETION_WARN_BYTES)
   DeletionMaxFiles: 1000 (JCC_DELETION_MAX_FILES)
 ```
+## 5. AB 真机验收（2026-12-14）
+
+> A = 正常路径，B = 阻断/边界路径。全部由真实 `jcc mcp_call` 执行，单测仅作回归，不作为验收依据。
+
+| 编号 | 端 | 场景 | 真机命令 / 开关 | 实际结果 |
+|---|---|---|---|---|
+| A1 | A | `delete_path` 小目录 | `mcp_call delete_path {"path":".xxx/ab_soft_small","recursive":true}` | `已移入隔离区（保留 7 天）...残留：0` |
+| B1 | B | 删除 `.git` | `mcp_call delete_path {"path":".git"}` | `拒绝删除 .git 目录（版本库元数据）`；`.git` 保留 |
+| A2 | A | 空目录删除 | `delete_path {"path":".xxx/ab_empty","recursive":false}` | `已移入隔离区...残留：0` |
+| B2 | B | 非空目录但 `recursive=false` | `delete_path {"path":".xxx/ab_nonempty","recursive":false}` | `目录非空；recursive=false 只允许删除空目录` |
+| A3 | A | 干跑 | `delete_path {... "dry_run":true}` | `删除预览（未执行）...`；文件仍存在 |
+| B3 | B | 扫描预算触顶 | `JCC_DELETION_SCAN_MAX_FILES=1`，目录 2 文件 | `枚举不完整（扫描预算耗尽或权限/IO 异常）`；文件保留 |
+| A4 | A | 关闭系统路径黑名单后受控目录 | `JCC_DELETION_PROTECT_SYSTEM_PATHS=false` + dummy `.git` | `已移入隔离区...`（仅 dummy） |
+| B4 | B | 默认系统路径黑名单 | 默认 + dummy `.git` | `拒绝删除 .git 目录` |
+| A5 | A | `file_delete` 小文件 | `mcp_call file_delete {"file_path":".xxx/ab_file_soft.txt"}` | `File moved to trash...` |
+| B5 | B | `file_delete` 20B + 10B 硬阈 | `JCC_DELETION_WARN_BYTES=10` | `⛔ 删除被硬闸阻断：文件大小 20 B ≥ 硬阈 10 B`；文件保留 |
+| A6 | A | 关闭软删除后物理删除 | `JCC_DELETION_SOFT_DELETE=false` + `delete_path` | `删除完成...残留：0`；文件消失 |
+| B0 | B | shell `rm -rf`（即使空目录） | `mcp_call bash {"command":"rm -rf .xxx/ab_shell_empty"}` | `⚠ Potentially dangerous command detected`；目录保留（通用预检，建议改用 `delete_path`） |
+| B8 | B | 关闭确认开关仍受硬闸 | `JCC_DELETION_CONFIRM=false JCC_DELETION_WARN_BYTES=10` + shell 20B | `⛔ 删除被硬闸阻断：删除容量 20 B ≥ 硬阈 10 B`；目录保留 |
+| B9 | B | PowerShell 5.1 删除 | `JCC_POWERSHELL_PATH=...\\powershell.exe` + `Remove-Item` | `PowerShell 5.1 删除被阻断`；文件保留 |
+| B10 | B | `.ps1` 含删除指令 | `powershell_script` + `Remove-Item` 脚本 | `PowerShell 脚本被阻断：...命中删除指令` |
+| A10 | A | `.ps1` 无删除 | `powershell_script` + `Write-Output ok` | `exit_code:0, success:true` |
+| A11 | A | pwsh 非删除命令 | `pwsh` + `Get-Date` | `exit_code:0, success:true` |
+| B12 | B | 目标本身是 ReparsePoint | `.xxx/ab_junction_link`（真实 junction） | `删除目标本身是符号链接/junction（ReparsePoint），拒绝删除` |
+| B13 | B | 子树命中 ReparsePoint | `delete_path .xxx` | `目标子树命中 1 个符号链接/junction...已阻断` |
+
+**结论**：A 端路径全部可用；B 端阻断均返回明确原因且目标保留。shell `rm -rf` 的 B0 是通用危险命令预检，不依赖 `JCC_DELETION_CONFIRM`；该开关只控制 DeletionConfirmNode 的二阶段确认，不控制硬闸。

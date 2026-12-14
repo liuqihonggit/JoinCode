@@ -5,6 +5,64 @@
 - 决策者：用户（2026-12-14：「做注册管理，把所有的执行工具全部写成 yml 方式注册」「把开关参数都 yml 化，让用户可以统一管理」）+ AI
 - 关联：[ADR 0180](../../../implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）、[ADR 0176](../../../implemented/adr/state_machine_serialization/0176-config-yaml-migration.md)（配置 YAML 化）、[ADR 0205](../../../implemented/adr/engineering_ci_test/0205-analyzer-three-level-switch.md)（三级开关）、[ADR 0211](./0211-deletion-size-facts-defense-in-depth.md)（删除容量事实与两阶段确认）、[ADR 0008](../../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)（归档不删除）
 
+## 0. 行为流程图（先读这张图）
+
+```mermaid
+flowchart TD
+    U["用户：清理缓存 / 删 build / 整理文件 / 误删后恢复"] --> AI["AI 产出操作"]
+    AI -->|"结构化删除意图：path / recursive / reason / dry_run"| DP["delete_path"]
+    AI -->|"单文件删除"| FD["file_delete"]
+    AI -->|"shell：rm / Remove-Item / bash -c / xargs / find -exec"| SH["Shell 删除链<br/>DeletionConfirmNode"]
+
+    DP --> POL["路径策略<br/>JCC_DELETION_PROTECT_SYSTEM_PATHS"]
+    FD --> POL
+    POL -->|"盘根 / Windows / Program Files / 用户敏感目录 / .git / 数据库文件"| BLOCK1["拒绝 + 审计<br/>AI 无权确认"]
+    POL -->|"通过"| ENUM["枚举固化对象列表<br/>跳过并统计 ReparsePoint"]
+    SH --> DCN["DeletionConfirmNode<br/>容量事实 / 两阶段确认"]
+    DCN --> GATE
+    DCN -->|"放行后 rm -rf / Remove-Item"| PREBLOCK["通用危险命令预检<br/>拒绝并提示改用 delete_path"]
+
+    ENUM --> FACTS["计量：文件数 / 字节 / 最大单文件 / 完整性 / 清单指纹<br/>JCC_DELETION_SCAN_MAX_FILES / JCC_DELETION_SCAN_BUDGET_MS"]
+    FACTS --> GATE{"DeletionHardGate<br/>JCC_DELETION_WARN_BYTES / JCC_DELETION_MAX_FILES"}
+    GATE -->|"≥512MiB / >1000 文件 / ReparsePoint / 枚举不完整"| BLOCK2["硬闸阻断<br/>必须用户手动执行"]
+    GATE -->|"通过"| CONFIRM{"需要确认？<br/>非空 / > JCC_DELETION_CAUTION_BYTES"}
+    CONFIRM -->|"否：空目标"| EXEC
+    CONFIRM -->|"是：JCC_DELETION_CONFIRM=on"| MODE{"权限模式<br/>JCC_PERMISSION_MODE"}
+    MODE -->|"Ask：人类确认<br/>PermissionApprovalScope"| EXEC
+    MODE -->|"Auto / Plan / Bypass / Unattended"| BLOCK3["拒绝<br/>无人值守不自动删"]
+
+    EXEC{"软删除？<br/>JCC_DELETION_SOFT_DELETE"}
+    EXEC -->|"on（默认）"| TRASH["移动到 .jcc/trash/{时间戳}_{指纹}<br/>manifest.json + JCC_DELETION_TRASH_RETENTION_DAYS"]
+    EXEC -->|"off"| PHYS["逐项物理删除<br/>不用 Remove-Item -Recurse"]
+    TRASH --> VERIFY["执行后校验残留"]
+    PHYS --> VERIFY
+    VERIFY --> AUDIT["审计 .jcc/audit/deletion-*.jsonl"]
+    TRASH -.-> RESTORE["用户从 .jcc/trash 手工恢复<br/>manifest 记录原路径/指纹/过期时间"]
+    TRASH -.-> PURGE["下次软删除时惰性清理过期条目"]
+    AUDIT --> DONE["返回结果给用户 / AI"]
+```
+
+> 实测 shell 的 `rm -rf` / `Remove-Item` 即使目标为空也会被通用危险命令预检拦截（提示重新执行）；shell 仅作为兜底，删除统一优先 `delete_path`。
+
+### 0.1 开关清单（触发点即施工点）
+
+| 开关 | 默认 | 触发点 | 行为 |
+|---|---|---|---|
+| `JCC_DELETION_CONFIRM` | `true` | `DeletionConfirmNode` | 关闭只跳过 L1 二阶段确认；容量/文件数/ReparsePoint 硬闸仍生效 |
+| `JCC_DELETION_WARN_BYTES` | `536870912`（512MiB） | `DeletionHardGate` / `delete_path` / `file_delete` | 达到即阻断，必须用户手动执行 |
+| `JCC_DELETION_MAX_FILES` | `1000` | `DeletionHardGate` / `delete_path` | 超过即阻断，要求分拆或人工执行 |
+| `JCC_DELETION_CAUTION_BYTES` | `1048576`（1MiB） | `DeletionConfirmNode` | 超过软阈触发确认 |
+| `JCC_DELETION_SCAN_MAX_FILES` | `200000` | `DeletionFactsProvider` / `delete_path` | 枚举文件数上限；触顶标记不完整并阻断 |
+| `JCC_DELETION_SCAN_BUDGET_MS` | `1500` | `DeletionFactsProvider` / `delete_path` | 枚举时限；超时标记不完整并阻断 |
+| `JCC_DELETION_PROTECT_SYSTEM_PATHS` | `true` | `DeletionPathPolicy` / `DeletionHardGate` | 关闭后系统路径黑名单不再生效（危险，仅供受控场景） |
+| `JCC_DELETION_SOFT_DELETE` | `true` | `delete_path` / `file_delete` | 默认移入隔离区；显式 `false` 才物理删除 |
+| `JCC_DELETION_TRASH_RETENTION_DAYS` | `7` | `DeletionTrashService` | 隔离区保留天数；下次软删除时惰性清理过期条目 |
+| `JCC_PERMISSION_MODE` | 宿主配置 | `DangerousCommandProtectionMiddleware` | Ask 人类确认；Auto/Plan/Bypass/Unattended 对删除拒绝 |
+| `JCC_USE_POWERSHELL_TOOL` | `false` | PowerShell 工具网关 | 未启用时 PowerShell 工具整体不可用 |
+| `JCC_POWERSHELL_PATH` | 自动探测 | `PowerShellSystemActuator` | 删除命令要求 `pwsh` 7.4+；`powershell.exe` 5.1 拒绝 |
+
+> 开关默认值的唯一真相：`resources/config/feature_flags.yaml`；`/doctor` 的 `[安全开关]` 节展示当前生效值。
+
 ## 1. 背景
 
 ### 1.1 执行工具治理面散落

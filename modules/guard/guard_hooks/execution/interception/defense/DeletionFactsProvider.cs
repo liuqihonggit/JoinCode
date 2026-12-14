@@ -170,7 +170,7 @@ public sealed class DeletionFactsProvider : IDeletionFactsProvider {
         }
 
         return BuildScanResult(totalBytes, fileCount, dirCount, reparsePointCount, maxFileBytes,
-            isLowerBound: false, isIncomplete, paths);
+            isLowerBound: fileCount >= limit || dirCount >= limit, isIncomplete, paths);
     }
 
     private static DirectoryScanResult BuildScanResult(

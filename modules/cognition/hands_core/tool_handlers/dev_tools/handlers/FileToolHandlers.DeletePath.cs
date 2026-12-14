@@ -47,7 +47,9 @@ public partial class FileToolHandlers {
 
         DeletionPlan plan;
         try {
-            plan = BuildDeletionPlan(_fs, target, recursive);
+            plan = BuildDeletionPlan(_fs, target, recursive,
+                FeatureFlagCatalog.GetInt("DeletionScanMaxFiles"),
+                FeatureFlagCatalog.GetInt("DeletionScanBudgetMs"));
         } catch (UnauthorizedAccessException) {
             return BuildDeletePathError(target, "枚举不完整：访问被拒绝（权限不足），已阻断删除。");
         } catch (IOException ex) {
@@ -157,7 +159,7 @@ public partial class FileToolHandlers {
     private sealed record PlannedFile(string Path, long Length);
 
     /// <summary>构建删除计划 — 逐层枚举，显式跳过 ReparsePoint，禁止 recursive=false 删非空目录。</summary>
-    private static DeletionPlan BuildDeletionPlan(IFileSystem fs, string target, bool recursive) {
+    private static DeletionPlan BuildDeletionPlan(IFileSystem fs, string target, bool recursive, int maxFiles, int budgetMs) {
         var attributes = fs.GetFileAttributes(target);
         var isDirectory = fs.DirectoryExists(target);
         if (!isDirectory && !fs.FileExists(target)) {
@@ -208,8 +210,15 @@ public partial class FileToolHandlers {
         var allPaths = new List<string>();
         var pending = new Stack<string>();
         pending.Push(target);
+        var scanLimit = Math.Max(1, maxFiles);
+        var deadline = DateTime.UtcNow.AddMilliseconds(Math.Max(1, budgetMs));
+        var budgetExceeded = false;
 
         while (pending.Count > 0) {
+            if (DateTime.UtcNow >= deadline || files.Count >= scanLimit) {
+                budgetExceeded = true;
+                break;
+            }
             var current = pending.Pop();
             directories.Add(current);
             allPaths.Add(current);
@@ -235,6 +244,8 @@ public partial class FileToolHandlers {
             }
         }
 
+        if (files.Count >= scanLimit || DateTime.UtcNow >= deadline) budgetExceeded = true;
+
         return new DeletionPlan {
             Target = target,
             IsDirectory = true,
@@ -243,7 +254,7 @@ public partial class FileToolHandlers {
             TotalBytes = files.Sum(static file => file.Length),
             MaxFileBytes = files.Count == 0 ? 0 : files.Max(static file => file.Length),
             ReparsePointCount = reparsePointCount,
-            IsIncomplete = incomplete,
+            IsIncomplete = incomplete || budgetExceeded,
             Fingerprint = ComputePathFingerprint(allPaths),
         };
     }
@@ -269,7 +280,7 @@ public partial class FileToolHandlers {
             return $"目标子树命中 {plan.ReparsePointCount} 个符号链接/junction，递归删除可能越过目标目录，已阻断。";
         }
         if (plan.IsIncomplete) {
-            return "枚举不完整（权限/IO 异常），无法确认实际删除范围，已阻断。";
+            return "枚举不完整（扫描预算耗尽或权限/IO 异常），无法确认实际删除范围，已阻断。";
         }
         if (plan.TotalBytes >= warnBytes) {
             return $"删除容量 {DeletionFacts.FormatBytes(plan.TotalBytes)} ≥ 硬阈 {DeletionFacts.FormatBytes(warnBytes)}，必须由用户手动执行。";

@@ -135,7 +135,8 @@ public sealed class DeletionConfirmNode {
         string? argvHash,
         [NotNullWhen(true)] out string? rejection) {
         rejection = null;
-        if (!_isEnabled()) return false;
+        // JCC_DELETION_CONFIRM 只控制「二阶段确认」；硬闸（容量/文件数/ReparsePoint/不完整）必须始终生效。
+        var confirmationEnabled = _isEnabled();
 
         // 权限管道已由人类确认（同一次工具调用重试）——不再要求 AI 二阶段自证。
         // 该信号由 PermissionAwareToolExecutor 在用户批准后进入，AI 工具参数无法伪造。
@@ -171,7 +172,10 @@ public sealed class DeletionConfirmNode {
                     rejection = BuildHardGateMessage(command, facts, gate.Reason);
                     return true;
                 }
-                if (gate.Verdict == DeletionGateVerdict.RequireConfirm) suspects.Add(facts);
+                if (gate.Verdict == DeletionGateVerdict.RequireConfirm) {
+                    if (confirmationEnabled) suspects.Add(facts);
+                    else return false; // 开关关闭：只跳过二阶段确认，不放宽硬闸
+                }
             }
         }
 

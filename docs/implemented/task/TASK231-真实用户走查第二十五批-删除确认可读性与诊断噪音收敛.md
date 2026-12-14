@@ -109,3 +109,5 @@ rm -rf ./probe-delete（Auto）  → 单行「文件删除操作已被阻止（S
 - `/tag add a b` 把 `a b` 存成单个标签：标签允许含空格是既有语义，未改。
 - `/execute` 裁剪规则基于 `": error "` 行匹配；若将来 `dotnet build` 输出格式变化（如 `error CSxxxx` 无位置前缀），需要同步调整。
 - 走查用的 OpenAI MockServer 与 `jcchub` 会在本机留下进程，跑全量测试前必须先结束，否则会出现假失败（本轮已踩）。
+- 本轮顺手修掉两颗 CI 地雷：`Host.Tests` 里断言 `/trust remove` 旧文案的用例（改文案必须同步）、`SubAgentOutputTruncatorTests` 里写死日期 `20261207` 当「未过期」样本的用例（保留期 7 天，恰在 12-14 当天翻成过期，属存量定时炸弹）。
+- 本地未跑全量测试集（按交接约定交给 PR CI），因此这两颗地雷是 CI 首次暴露后才修的；后续改命令文案请先 `Grep` `test/unit/host.tests` 里的旧字符串。

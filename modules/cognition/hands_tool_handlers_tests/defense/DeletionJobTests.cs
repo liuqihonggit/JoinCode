@@ -47,6 +47,66 @@ public class DeletionJobTests {
         act.Should().Throw<InvalidOperationException>();
     }
 
+    [Fact]
+    public void SelfConfirm_WithoutFingerprint_ShouldNotExecute() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkAwaitingSelfConfirm();
+
+        job.State.Should().Be(DeletionJobState.AwaitingSelfConfirm);
+        var act = () => job.MarkExecuting(DeletionExecutionState.Physical);
+        act.Should().Throw<InvalidOperationException>().WithMessage("*非法状态迁移*");
+    }
+
+    [Fact]
+    public void SelfConfirm_WithFingerprint_ShouldProceedToExecution() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkAwaitingSelfConfirm();
+        job.MarkApproved();
+        job.MarkExecuting(DeletionExecutionState.SoftDelete);
+        job.MarkVerified();
+
+        job.State.Should().Be(DeletionJobState.Verified);
+    }
+
+    [Fact]
+    public void Backtrack_FromApprovalPending_ShouldReturnToPreviewAndAllowRetry() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkAwaitingApproval("等待人类授权");
+
+        job.MarkBackToPreview("重新查看事实");
+        job.State.Should().Be(DeletionJobState.Preview);
+
+        job.MarkAwaitingApproval("再次授权");
+        job.MarkApproved();
+        job.State.Should().Be(DeletionJobState.Approved, "回退后必须能重新批准并继续（ADR 0215）");
+    }
+
+    [Fact]
+    public void Cancelled_ShouldBeTerminal() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkCancelled("用户中断");
+
+        job.State.Should().Be(DeletionJobState.Cancelled);
+        var act = () => job.MarkApproved();
+        act.Should().Throw<InvalidOperationException>().WithMessage("*不能进入 Approved*");
+    }
+
+    [Fact]
+    public void Backtrack_AfterExecution_ShouldThrow() {
+        var job = CreateJob(dryRun: false);
+        job.MarkEvaluated();
+        job.MarkAwaitingApproval("授权");
+        job.MarkApproved();
+        job.MarkExecuting(DeletionExecutionState.Physical);
+
+        var act = () => job.MarkBackToPreview("副作用已发生");
+        act.Should().Throw<InvalidOperationException>("执行后不得回退到只读观察态");
+    }
+
     private static DeletionJob CreateJob(bool dryRun) {
         var plan = new DeletionPlan {
             Target = "/work/cache",

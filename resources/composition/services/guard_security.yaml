@@ -20,6 +20,8 @@ parts:
     type: Core.Security.DangerClassification.CommandDangerClassifier
   - id: service/ICommandExecutionAuditor
     type: Core.Security.Auditing.CommandExecutionAuditor
+  - id: service/IDeletionSupervisor
+    type: Core.Security.Services.DeletionSupervisor
   - id: service/IFileSystemSnapshotService
     type: Core.Security.Auditing.FileSystemSnapshotService
   - id: service/IGitDiffProvider

@@ -8,6 +8,8 @@ public sealed record FileToolHandlersContext {
     public FileHandlerEditGroup Edit { get; init; } = new();
     /// <summary>可观测性依赖组。</summary>
     public FileHandlerObservabilityGroup Observability { get; init; } = new();
+    /// <summary>删除主管（无人值守审核）；null 时按不可用回落（结构化删除放行）。</summary>
+    public IDeletionSupervisor? DeletionSupervisor { get; init; }
     /// <summary>
     /// 从服务提供者构造文件工具处理器上下文，按需获取各依赖组件
     /// </summary>
@@ -34,5 +36,7 @@ public sealed record FileToolHandlersContext {
             FileReadListenerRegistry = sp.GetService<IFileReadListenerRegistry>(),
             FileWriteListenerRegistry = sp.GetService<IFileWriteListenerRegistry>(),
             SubAgentContextAccessor = sp.GetService<ISubAgentContextAccessor>(),
-        } };
+        },
+        DeletionSupervisor = sp.GetService<IDeletionSupervisor>(),
+    };
 }

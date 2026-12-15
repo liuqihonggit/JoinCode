@@ -80,7 +80,7 @@ public class PowerShellToolHandlers : ShellToolBase {
             if (deletionRejection is not null) {
                 var deletionDiag = ToolDiagnostic.Create("PowerShellDeletionBlocked", deletionRejection,
                     [new DiagnosticDetail("command", command)],
-                    ["改用 delete_path 工具；或安装 pwsh 7.4+ 后重试。"]);
+                    ["改用 delete_path（结构化删除）或 Python 脚本；PowerShell 删除在任何版本下都不是删除主通道（ADR 0214）。"]);
                 return ToolResultBuilder.Error().WithText(deletionRejection).WithDiagnostic(deletionDiag).Build();
             }
 

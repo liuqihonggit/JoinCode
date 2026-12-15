@@ -5,6 +5,7 @@ public partial class FileToolHandlers {
     [McpTool(FileToolNameEnumConstants.FileDelete, "删除单文件（默认软删到 .jcc/trash；编译产物直接删除）", "file")]
     public async Task<ToolResult> FileDeleteAsync(
         [McpToolParameter("文件路径，相对或绝对")] string file_path,
+        [McpToolParameter("Bypass 自确认指纹：取上一次预览返回的指纹，一致才执行", Required = false)] string? expected_fingerprint = null,
         CancellationToken cancellationToken = default) {
         // ── 参数校验 ──
         var validationError = ValidationHelper.CombineErrors(
@@ -55,14 +56,30 @@ public partial class FileToolHandlers {
             return ToolResultBuilder.Error().WithText(hardGateMessage).Build();
         }
 
-        // Ask 统一闸门：file_delete 必须先获人类授权，mcp_call 直调不再豁免。
-        job.MarkAwaitingApproval("等待人类在权限确认中批准");
-        if (!PermissionApprovalScope.IsApprovedOnce) {
+        // 指纹可选断言：提供但与当前事实不一致 → 回显新事实，不执行（防清单漂移）。
+        if (!string.IsNullOrWhiteSpace(expected_fingerprint) && !MatchesExpectedFingerprint(expected_fingerprint, plan)) {
+            job.MarkAwaitingSelfConfirm();
+            await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", plan,
+                0, 0, 0, 0, "Blocked:self-confirm", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
+            return ToolResultBuilder.Success().WithText(BuildSelfConfirmText(plan, expected_fingerprint)).Build();
+        }
+
+        // 授权闸门：人类 Ask 批准直接执行；无人值守由主管审核；其余需人类授权。
+        if (PermissionApprovalScope.Source == PermissionGrantSource.Human) {
+            job.MarkAwaitingApproval("人类在权限确认中批准");
+            job.MarkApproved();
+        } else if (PermissionModeScope.IsUnattended) {
+            var supervisorResult = await ReviewUnattendedDeletionAsync(job, "file_delete", "file_delete", cancellationToken)
+                .ConfigureAwait(false);
+            if (supervisorResult is not null) return supervisorResult;
+            job.MarkAwaitingApproval("AI 主管审核通过");
+            job.MarkApproved();
+        } else {
+            job.MarkAwaitingApproval("等待人类在权限确认中批准");
             await WriteDeletionAuditAsync(file_path, recursive: false, reason: "file_delete", plan,
                 0, 0, 0, 0, "Blocked:approval", cancellationToken, toolName: "file_delete").ConfigureAwait(false);
             return BuildApprovalRequiredMessage(job);
         }
-        job.MarkApproved();
 
         // 默认软删除：与 delete_path 共用隔离区；移动失败不回退物理删除。
         if (!isBuildArtifact && FeatureFlagCatalog.GetBool("DeletionSoftDelete")) {

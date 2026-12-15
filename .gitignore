@@ -506,3 +506,9 @@ libs/Terminal.Gui/.nuget/
 dumps/
 build_log.txt
 sync_dry_run.txt
+
+# 运行期数据（审计 / 隔离区 / 删除主管记忆）
+/.jcc/
+
+# 代理工具运行期目录（验收临时副本）
+/.codeartsdoer/

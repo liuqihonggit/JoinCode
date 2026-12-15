@@ -33,41 +33,35 @@ internal static class PowerShellDeletionGuard {
 
     /// <summary>校验 PowerShell 删除命令；非删除命令返回 null。</summary>
     /// <param name="command">PowerShell 命令文本。</param>
-    /// <param name="shellPath">实际执行器路径（用于识别 5.1）。</param>
-    /// <returns>拒绝消息；放行返回 null。</returns>
+    /// <param name="shellPath">实际执行器路径（仅用于消息）。</param>
+    /// <returns>拒绝消息；非删除命令返回 null。</returns>
     internal static string? Validate(string command, string shellPath) {
         if (string.IsNullOrWhiteSpace(command)) return null;
         var tokens = Tokenize(command);
         if (!ContainsDeletionCommand(tokens)) return null;
 
+        // Windows 裸跑无可靠沙箱：PowerShell 删除一律直拦（ADR 0214），不区分版本与参数组合。
+        var detail = BuildDeletionDetail(tokens, shellPath);
+        return "⛔ PowerShell 删除被阻断：" + detail
+            + "。Windows 下 PowerShell 递归/通配符/异步删除语义不可控，请改用 delete_path（结构化删除，默认软删除到 .jcc/trash）或 Python 脚本。";
+    }
+
+    /// <summary>给出具体的命中原因，便于执行 AI 调整方案（不作为放行依据）。</summary>
+    private static string BuildDeletionDetail(IReadOnlyList<string> tokens, string shellPath) {
         var executable = Path.GetFileName(shellPath);
-        if (string.IsNullOrWhiteSpace(executable)) {
-            return "⛔ PowerShell 删除被阻断：执行器路径不可用，无法确认版本。请安装 pwsh 7.4+ 或改用 delete_path（默认软删除到 .jcc/trash）。";
-        }
+        if (string.IsNullOrWhiteSpace(executable)) return "执行器路径不可用，无法确认版本";
         if (executable.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase)) {
-            return "⛔ PowerShell 删除被阻断：当前执行器是 Windows PowerShell 5.1（powershell.exe）。"
-                + "删除命令只允许在 pwsh 7.4+ 下执行；请安装 PowerShell 7 或改用 delete_path（默认软删除到 .jcc/trash）。";
+            return "当前执行器是 Windows PowerShell 5.1（powershell.exe）";
         }
 
         var hasRecursive = tokens.Any(static token => RecursiveFlags.Contains(token));
         var hasFilter = tokens.Any(static token => FilterFlags.Contains(token));
-        if (hasRecursive && hasFilter) {
-            return "⛔ PowerShell 删除被阻断：-Recurse 与 -Include/-Filter/-Exclude 组合会误删目录本身（PowerShell #16153）。"
-                + "请改用 delete_path 工具做结构化删除。";
+        if (hasRecursive && hasFilter) return "-Recurse 与 -Include/-Filter/-Exclude 组合会误删目录本身（PowerShell #16153）";
+        if (tokens.Any(static token => token.Contains('*') || token.Contains('?'))) return "删除目标含通配符（* 或 ?），无法保证只删预期对象";
+        if (!tokens.Any(static token => token.Equals("-LiteralPath", StringComparison.OrdinalIgnoreCase)) && IsPowerShellCmdlet(tokens)) {
+            return "删除命令未使用 -LiteralPath（位置参数路径不可靠）";
         }
-
-        if (tokens.Any(static token => token.Contains('*') || token.Contains('?'))) {
-            return "⛔ PowerShell 删除被阻断：删除目标含通配符（* 或 ?），无法保证只删预期对象。"
-                + "请提供字面路径并使用 delete_path（默认软删除到 .jcc/trash）。";
-        }
-
-        if (!tokens.Any(static token => token.Equals("-LiteralPath", StringComparison.OrdinalIgnoreCase))
-            && IsPowerShellCmdlet(tokens)) {
-            return "⛔ PowerShell 删除被阻断：删除命令必须显式使用 -LiteralPath（禁止位置参数/通配符路径）。"
-                + "请改用 delete_path 工具做结构化删除。";
-        }
-
-        return null;
+        return "PowerShell 删除在任何版本下都不作为删除主通道";
     }
 
     /// <summary>扫描 .ps1 脚本内容中的删除指令；命中即拒绝。</summary>

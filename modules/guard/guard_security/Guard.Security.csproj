@@ -76,6 +76,8 @@
     <EmbeddedResource Include="$(RepoRoot)resources/guard/path_validation.yml" LogicalName="JoinCode.Guard.path_validation.yml" />
     <!-- LLM 自动模式分类规则（命令分隔符/摘要字段） — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/llm_auto_mode.yml" LogicalName="JoinCode.Guard.llm_auto_mode.yml" />
+    <!-- 删除主管审核规范（审核清单/编译产物与 shell 策略） — guard 运行时只读，改 yml 不需要改代码 -->
+    <EmbeddedResource Include="$(RepoRoot)resources/guard/deletion_supervisor.yml" LogicalName="JoinCode.Guard.deletion_supervisor.yml" />
     <!-- Bash 正则检查规则（命令前缀跳过 token） — guard 运行时只读，改 yml 不需要改代码 -->
     <EmbeddedResource Include="$(RepoRoot)resources/guard/bash_regex_checks.yml" LogicalName="JoinCode.Guard.bash_regex_checks.yml" />
     <!-- PS AST 解析器词表（临时错误/可执行名/参数前缀） — guard 运行时只读，改 yml 不需要改代码 -->

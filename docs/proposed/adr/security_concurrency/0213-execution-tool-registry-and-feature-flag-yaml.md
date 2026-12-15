@@ -42,8 +42,13 @@ flowchart TD
     GATE -->|"通过 / 编译产物"| PM{"权限模式<br/>JCC_PERMISSION_MODE"}
 
     PM -->|"Plan / Auto"| NO6["不删：自动拒绝"]
-    PM -->|"Bypass / Unattended"| NO7["不删：禁止删除"]
-    PM -->|"Ask"| HC{"人类确认<br/>JCC_DELETION_CONFIRM"}
+    PM -->|"Ask：人类确认（主管审核后做，本图暂不覆盖）"| HC{"人类确认<br/>JCC_DELETION_CONFIRM"}
+    PM -->|"Bypass / Unattended：无人值守"| REVIEW{"AI 主管模型审核<br/>JCC_DELETION_AI_REVIEW<br/>事实 + 意图 + 阈值"}
+    REVIEW -->|"Block / 超时 / 不可用"| NO9["不删：主管模型阻断或 fail-closed"]
+    REVIEW -->|"Pass"| SELF{"已预览事实？<br/>expected_fingerprint 匹配？"}
+    SELF -->|"否 / 未预览 / 指纹不符"| REPREVIEW["回到 Preview：只回显事实，不执行"]
+    REPREVIEW --> FACT
+    SELF -->|"是"| ART
 
     HC -->|"拒绝 / 超时 / 无宿主"| NO8["不删：人工拒绝或中断"]
     HC -->|"批准"| ART{"编译产物？"}
@@ -61,17 +66,24 @@ flowchart TD
     NO6 --> FINAL_NO
     NO7 --> FINAL_NO
     NO8 --> FINAL_NO
+    NO9 --> FINAL_NO
 
     FINAL_NO["终点：不删"]
     SOFT --> FINAL_SOFT["终点：软删（可恢复）"]
     HARD --> FINAL_HARD["终点：真删（不可恢复）"]
 
-    class NO1,NO2,NO3,NO4,NO5,NO6,NO7,NO8,FINAL_NO noDelete;
+    class NO1,NO2,NO3,NO4,NO5,NO6,NO8,NO9,FINAL_NO noDelete;
     class SOFT,FINAL_SOFT softDelete;
     class HARD,FINAL_HARD hardDelete;
 ```
 
 > 实测 shell 的 `rm -rf` / `Remove-Item` 即使目标为空也会被通用危险命令预检拦截（提示重新执行）；shell 仅作兜底，删除统一优先 `delete_path`。
+>
+> **Bypass / Unattended = 无人值守但不盲删**：删除由 **删除主管 AI** 审核（工具参数 + 动态事实 + 开关快照 + 项目记忆 + 审核清单），通过后直接执行（ADR 0214）。主管不可用时结构化删除（`delete_path` / `file_delete`）放行（硬闸与审计仍在），shell 删除拒绝并引导改用 `delete_path`。指纹 `expected_fingerprint` 为可选断言：提供且与事实不一致才回显新事实、不执行。
+>
+> **PowerShell 删除一律直拦**：Windows 裸跑无可靠沙箱，无论 5.1/7.x 都拒绝删除命令，引导 `delete_path` 或 Python 脚本（ADR 0214）。
+>
+> **Ask 仍走人类确认**：主管审核当前只覆盖 Bypass/Unattended；Ask 的人类确认链路不变，后续再评估是否前置主管。
 >
 > `mcp_call` 是宿主诊断直调，不经过 `PermissionAwareToolExecutor`；它绕过权限管道，不纳入本流程图的三态承诺，只能用于受控验收。
 
@@ -79,10 +91,10 @@ flowchart TD
 
 | 通道 / 工具 | Plan | Auto | Ask | Bypass | Unattended | `mcp_call` 直调 |
 |---|---|---|---|---|---|---|
-| `delete_path` | 不删（自动拒绝） | 不删（自动拒绝） | 人类确认 → 软删/真删 | 不删 | 不删 | 绕过权限管道（诊断边界） |
-| `file_delete` | 不删（自动拒绝） | 不删（自动拒绝） | 人类确认 → 软删/真删 | 不删 | 不删 | 绕过权限管道（诊断边界） |
-| `bash` / `powershell` 删除 | 不删 | 不删 | 人类确认 → Shell 预检/硬闸 | 不删 | 不删 | 绕过权限，但预检/硬闸仍生效 |
-| `powershell_script` | 不删 | 不删 | 静态扫描；命中删除 → 不删 | 不删 | 不删 | 静态扫描仍生效 |
+| `delete_path` | 不删（自动拒绝） | 不删（自动拒绝） | 人类确认 → 软删/真删 | **AI 主管审核 → 软删/真删（无用户）** | **同 Bypass** | 绕过权限管道（诊断边界） |
+| `file_delete` | 不删（自动拒绝） | 不删（自动拒绝） | 人类确认 → 软删/真删 | **AI 主管审核 → 软删/真删（无用户）** | **同 Bypass** | 绕过权限管道（诊断边界） |
+| `bash` 删除 | 不删 | 不删 | 人类确认 → Shell 预检/硬闸 | 预检 + 硬闸；无法核验范围时引导 `delete_path` | 同 Bypass | 绕过权限，但预检/硬闸仍生效 |
+| `powershell` / `powershell_script` 删除 | 不删 | 不删 | **一律直拦** | **一律直拦** | **一律直拦** | 直拦仍生效 |
 | `execute_csharp_code` | 不删 | 不删 | 代码安全扫描 | 不删 | 不删 | 仅登记，不是删除主通道 |
 | 桌面 / 远程 / 进程工具 | 不删 | 不删 | 按原工具策略 | 不删 | 不删 | 不在删除承诺范围 |
 
@@ -113,7 +125,8 @@ flowchart TD
 | `JCC_DELETION_SOFT_DELETE` | `true` | `delete_path` / `file_delete` | 默认移入隔离区；显式 `false` 才物理删除 |
 
 | `JCC_DELETION_TRASH_RETENTION_DAYS` | `7` | `DeletionTrashService` | 隔离区保留天数；下次软删除时惰性清理过期条目 |
-| `JCC_PERMISSION_MODE` | 宿主配置 | `DangerousCommandProtectionMiddleware` | Ask 人类确认；Auto/Plan/Bypass/Unattended 对删除拒绝 |
+| `JCC_DELETION_AI_REVIEW` | `true` | `DeletionSupervisor`（Bypass/Unattended） | 主管模型审核删除意图（事实+意图+阈值）；Ask 前置审核后做；超时/不可用 fail-closed |
+| `JCC_PERMISSION_MODE` | 宿主配置 | `DangerousCommandProtectionMiddleware` | Ask 人类确认；Bypass/Unattended 不请求用户，但删除强制 AI 主管 + Preview + 自确认指纹 |
 | `JCC_USE_POWERSHELL_TOOL` | `false` | PowerShell 工具网关 | 未启用时 PowerShell 工具整体不可用 |
 | `JCC_POWERSHELL_PATH` | 自动探测 | `PowerShellSystemActuator` | 删除命令要求 `pwsh` 7.4+；`powershell.exe` 5.1 拒绝 |
 

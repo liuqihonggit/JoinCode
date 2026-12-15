@@ -16,6 +16,7 @@ public partial class FileToolHandlers {
     /// <param name="recursive">目录是否递归删除；false 时只允许空目录。</param>
     /// <param name="reason">删除原因（写入审计）。</param>
     /// <param name="dry_run">只预览事实，不执行删除。</param>
+    /// <param name="expected_fingerprint">Bypass/Unattended 自确认指纹（取自上一次预览）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>删除结果或预览事实。</returns>
     [McpTool(FileToolNameEnumConstants.DeletePath, "结构化删除文件/目录：先枚举并回显容量；普通数据默认软删到 .jcc/trash，编译产物直接删除", "file")]
@@ -24,6 +25,7 @@ public partial class FileToolHandlers {
         [McpToolParameter("Allow recursive directory deletion (default: false)", Required = false, DefaultValue = "false")] bool recursive = false,
         [McpToolParameter("Human-readable reason for the deletion (written to audit log)", Required = false)] string? reason = null,
         [McpToolParameter("Preview deletion facts without deleting (default: false)", Required = false, DefaultValue = "false")] bool dry_run = false,
+        [McpToolParameter("Bypass 自确认指纹：取上一次预览返回的指纹，一致才执行", Required = false)] string? expected_fingerprint = null,
         CancellationToken cancellationToken = default) {
         var validationError = ValidationHelper.CombineErrors(
             ValidationHelper.ValidateRequired(path, "path"),
@@ -76,13 +78,30 @@ public partial class FileToolHandlers {
                 .Build();
         }
 
-        job.MarkAwaitingApproval("等待人类在权限确认中批准");
-        if (!PermissionApprovalScope.IsApprovedOnce) {
+        // 指纹可选断言：提供但与当前事实不一致 → 回显新事实，不执行（防清单漂移）。
+        if (!string.IsNullOrWhiteSpace(expected_fingerprint) && !MatchesExpectedFingerprint(expected_fingerprint, plan)) {
+            job.MarkAwaitingSelfConfirm();
+            await WriteDeletionAuditAsync(target, recursive, reason, plan,
+                0, 0, 0, 0, "Blocked:self-confirm", cancellationToken).ConfigureAwait(false);
+            return ToolResultBuilder.Success().WithText(BuildSelfConfirmText(plan, expected_fingerprint)).Build();
+        }
+
+        // 授权闸门：人类 Ask 批准直接执行；无人值守由主管审核；其余需人类授权。
+        if (PermissionApprovalScope.Source == PermissionGrantSource.Human) {
+            job.MarkAwaitingApproval("人类在权限确认中批准");
+            job.MarkApproved();
+        } else if (PermissionModeScope.IsUnattended) {
+            var supervisorResult = await ReviewUnattendedDeletionAsync(job, "delete_path", reason, cancellationToken)
+                .ConfigureAwait(false);
+            if (supervisorResult is not null) return supervisorResult;
+            job.MarkAwaitingApproval("AI 主管审核通过");
+            job.MarkApproved();
+        } else {
+            job.MarkAwaitingApproval("等待人类在权限确认中批准");
             await WriteDeletionAuditAsync(target, recursive, reason, plan, 0, 0, 0, 0, "Blocked:approval", cancellationToken)
                 .ConfigureAwait(false);
             return BuildApprovalRequiredMessage(job);
         }
-        job.MarkApproved();
 
         // 编译产物可再生，用户明确要求直接物理删除，不进入回收站。
         if (isBuildArtifact) {
@@ -311,6 +330,60 @@ public partial class FileToolHandlers {
             : "确认无误后去掉 dry_run 重试；默认先移入项目隔离区 .jcc/trash（保留 7 天，可恢复）";
         return $"删除预览（未执行，未改动任何文件）\n{BuildPlanSummary(plan)}\n- 下一步：{nextStep}";
     }
+
+    /// <summary>自确认比对 — 指纹必须与当前枚举事实完全一致，空值/差异一律视为未确认。</summary>
+    private static bool MatchesExpectedFingerprint(string? expectedFingerprint, DeletionPlan plan) =>
+        !string.IsNullOrWhiteSpace(expectedFingerprint)
+        && string.Equals(expectedFingerprint, plan.Fingerprint, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>自确认预览 — 回显事实与真实指纹，要求调用方带指纹二次调用才执行。</summary>
+    private static string BuildSelfConfirmText(DeletionPlan plan, string? providedFingerprint) {
+        var status = string.IsNullOrWhiteSpace(providedFingerprint)
+            ? "首次调用，未提供 expected_fingerprint"
+            : $"提供的指纹与当前事实不一致（provided={providedFingerprint}）";
+        return $"删除自确认（AI 主管已放行审核，但未执行删除）\n{BuildPlanSummary(plan)}"
+            + $"\n- 状态：{status}"
+            + $"\n- 下一步：确认上面事实无误后，带 expected_fingerprint=\"{plan.Fingerprint}\" 再次调用才会执行；"
+            + "未带或不一致不会删除任何文件。";
+    }
+
+    /// <summary>无人值守删除审核 — 主管通过/不可用返回 null（放行）；拒绝/需预览返回错误结果。</summary>
+    private async Task<ToolResult?> ReviewUnattendedDeletionAsync(
+        DeletionJob job, string toolName, string? reason, CancellationToken cancellationToken) {
+        var supervisor = _deletionSupervisor;
+        if (supervisor is null) return null; // 主管不可用：结构化删除放行（硬闸 + 审计仍在）
+
+        var decision = await supervisor.ReviewAsync(new DeletionSupervisorRequest {
+            ToolName = toolName,
+            Facts = ToReviewFacts(job.Plan),
+            Reason = reason,
+        }, cancellationToken).ConfigureAwait(false);
+        if (decision is null) return null;
+        if (decision.Verdict == DeletionReviewVerdict.Approve) return null;
+
+        job.MarkRejected(decision.Reason);
+        var message = $"⛔ AI 主管未批准删除（{decision.Verdict}）：{decision.Reason}\n{BuildPlanSummary(job.Plan)}"
+            + "\n- 下一步：先 dry_run 查看事实；缩小范围后重试；或把事实报告给用户。";
+        return ToolResultBuilder.Error()
+            .WithText(message)
+            .WithDiagnostic(ToolDiagnostic.Create("DeletionSupervisorRejected", message,
+                [new DiagnosticDetail("target", job.Plan.Target), new DiagnosticDetail("verdict", decision.Verdict.ToString())],
+                ["调整范围后重试；主管拒绝不影响改用 delete_path 软删除。"]))
+            .Build();
+    }
+
+    /// <summary>把删除计划映射为主管审核事实（只含计量信息）。</summary>
+    private static DeletionReviewFacts ToReviewFacts(DeletionPlan plan) => new() {
+        TargetPath = plan.Target,
+        TotalBytes = plan.TotalBytes,
+        FileCount = plan.Files.Count,
+        DirectoryCount = plan.Directories.Count,
+        ReparsePointCount = plan.ReparsePointCount,
+        IsIncomplete = plan.IsIncomplete,
+        IsBuildArtifact = DeletionFacts.IsBuildArtifactPath(plan.Target),
+        IsLowerBound = plan.IsIncomplete,
+        Fingerprint = plan.Fingerprint,
+    };
 
     private static ToolResult BuildDeletePathError(string target, string message) {
         var fullMessage = $"{message}\n目标：{target}";

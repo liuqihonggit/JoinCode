@@ -44,11 +44,18 @@ stateDiagram-v2
     [*] --> Draft
     Draft --> Evaluated: 解析意图/规范化路径
     Evaluated --> Rejected: 路径黑名单/硬闸/工具不可用
-    Evaluated --> Preview: dry_run 只读
-    Evaluated --> AwaitingApproval: 需要人类授权
-    AwaitingApproval --> Approved: 人类 ticket（PermissionApprovalScope）
-    AwaitingApproval --> Expired: TTL/无响应
-    AwaitingApproval --> Rejected: 人类拒绝/非交互
+    Evaluated --> Preview: dry_run / 只预览
+    Evaluated --> AwaitingApproval: Ask 需要人类授权
+    Evaluated --> AwaitingApproval: Bypass/Unattended 主管审核通过（无用户）
+    Evaluated --> Rejected: 主管拒绝 / 需预览
+    AwaitingApproval --> Approved: 人类 ticket 或主管通过
+    AwaitingApproval --> Preview: 回退重新查看事实（Backtrack）
+    AwaitingApproval --> Cancelled: 中断（Cancel）
+    Evaluated --> AwaitingSelfConfirm: 提供了 expected_fingerprint
+    AwaitingSelfConfirm --> Approved: 指纹匹配（可选断言）
+    AwaitingSelfConfirm --> Preview: 指纹不符（回到事实）
+    Preview --> AwaitingApproval: Ask 用户确认 / 无人值守主管审核
+    Preview --> Cancelled: 用户取消 / 只预览结束
     Approved --> Executing: 只消费不可变 DeletionPlan
     Executing --> Verified: 执行后残留=0
     Executing --> Partial: 有失败/残留
@@ -56,24 +63,34 @@ stateDiagram-v2
     Verified --> [*]
     Partial --> [*]
     Failed --> [*]
-    Preview --> [*]
     Rejected --> [*]
+    Cancelled --> [*]
     Expired --> [*]
 ```
 
-允许迁移白名单：
+允许迁移白名单（ADR 0215：状态机必须有回退、取消与恢复）：
 
 | From | To | 触发 |
 |---|---|---|
 | Draft | Evaluated | `Evaluate` 完成事实与计划 |
 | Evaluated | Rejected | 路径策略/容量硬闸/Reparse/枚举不完整 |
-| Evaluated | Preview | `dry_run=true` |
-| Evaluated | AwaitingApproval | 非预览且无人类 ticket |
-| AwaitingApproval | Approved | `PermissionApprovalScope.IsApprovedOnce`（Ask 重试） |
-| AwaitingApproval | Rejected | 权限拒绝/非交互 |
-| AwaitingApproval | Expired | 宿主确认超时（阶段二 ticket TTL） |
-| Approved | Executing | 执行器启动 |
+| Evaluated | Preview | `dry_run=true` / 只预览 |
+| Evaluated | AwaitingApproval | Ask 等待人类；Bypass/Unattended 主管审核通过后直接批准（同态） |
+| Evaluated | Rejected | 主管 Reject / NeedPreview |
+| Evaluated | AwaitingSelfConfirm | 提供了 `expected_fingerprint`，等待事实比对 |
+| AwaitingApproval | Approved | 人类 ticket 或主管通过 |
+| AwaitingApproval | Preview | **Backtrack**：重新查看事实（回退不产生副作用） |
+| AwaitingApproval | Cancelled | **Cancel**：用户/AI 中断 |
+| AwaitingSelfConfirm | Approved | 指纹匹配 |
+| AwaitingSelfConfirm | Preview | 指纹不符/未预览（掉头，不执行） |
+| Preview | AwaitingApproval | Ask 用户确认 / 无人值守主管审核 |
+| Preview | Cancelled | 用户取消 / 只预览结束 |
+| Approved | Executing | 只消费不可变 DeletionPlan |
 | Executing | Verified / Partial / Failed | 残留校验/失败/异常 |
+| 任意非终态 | Cancelled | **Cancel**：中断后不得再进入 Executing |
+
+> shell 删除不走本状态机：由 `DeletionConfirmNode` 硬闸 + 引导 `delete_path` 处理；PowerShell 删除一律直拦（ADR 0214）。
+> `expected_fingerprint` 为可选断言：提供且不一致才回到 Preview；未提供不阻断。
 
 ### 3.2 评估子状态机（纯函数，deny-only）
 
@@ -117,12 +134,12 @@ canExecute = job.State == Approved
 ## 4. 统一授权闸门规则
 
 1. **Deny-only guard 不能 Approve**：路径/事实/容量/工具状态只能拒绝；
-2. **只有 Ask 能 Approve**：`PermissionApprovalScope` 仅由 `PermissionAwareToolExecutor` 在用户批准后设置；
+2. **只有 Ask 或 Bypass 自确认能 Approve**：Ask 由 `PermissionApprovalScope` 证明；Bypass 必须由第二次调用携带与 Preview 一致的指纹，不允许盲重发；
 3. **执行态唯一**：只有 `DeletionJob.Executing` 分支可调用 `IFileSystem.DeleteFile/DeleteDirectory`；
-4. **预览免票**：`dry_run` 只进入 `Preview`，不执行；
-5. **`mcp_call` 不再豁免**：无 ticket 时 `delete_path` / `file_delete` 返回 `AwaitingApproval`；
-6. **Auto/Plan/Bypass/Unattended**：不得批准删除；Auto 的预授权仅限阶段二签名策略；
-7. **shell 旧路径**：阶段二迁移到同一 `DeletionJob`，在此之前保持现有多层护栏，并在文档标注为已知边界。
+4. **预览免票**：`dry_run` 只进入 `Preview`，不执行；Bypass 首次调用也只进入 Preview；
+5. **`mcp_call` 不再豁免**：无 ticket/指纹时 `delete_path` / `file_delete` 返回 `AwaitingApproval`；
+6. **Auto/Plan/Unattended**：不得批准删除；Bypass 可自批准但必须先 Preview + 指纹；Auto 的预授权仅限签名策略；
+7. **shell 旧路径**：迁移到同一 `DeletionJob` 前保持现有多层护栏；当前 shell Bypass 仍不删。
 
 ## 5. 代码落点
 

@@ -62,7 +62,7 @@ public class DangerousCommandProtectionMiddlewareTests {
     }
 
     [Fact]
-    public async Task Bypass_DedicatedDeleteTool_ShouldReject() {
+    public async Task Bypass_DedicatedDeleteTool_ShouldDelegateToDownstream() {
         await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeFileDeleteDetector()]);
         var context = new PermissionCheckContext {
             ToolName = FileToolNameEnumConstants.FileDelete,
@@ -76,22 +76,20 @@ public class DangerousCommandProtectionMiddlewareTests {
 
         await middleware.InvokeAsync(context, (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
 
-        nextCalled.Should().BeFalse();
-        context.Result.Should().NotBeNull();
-        context.Result!.IsApproved.Should().BeFalse("Bypass 不得绕过 file_delete / delete_path 的删除红线");
+        nextCalled.Should().BeTrue("Bypass 删除交给工具层主管审核，不再由中间件一刀切拒绝（ADR 0214）");
+        context.Result.Should().BeNull();
     }
 
     [Fact]
-    public async Task Bypass_ShellDelete_ShouldReject() {
+    public async Task Bypass_ShellDelete_ShouldDelegateToDefenseChain() {
         await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeShellDeleteDetector()]);
         var context = CreateContext(PermissionMode.Bypass, "rm -rf ./build");
         var nextCalled = false;
 
         await middleware.InvokeAsync(context, (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
 
-        nextCalled.Should().BeFalse();
-        context.Result.Should().NotBeNull();
-        context.Result!.IsApproved.Should().BeFalse("Bypass 不得绕过 shell 删除红线");
+        nextCalled.Should().BeTrue("shell 删除由 DeletionConfirmNode 硬闸处理（ADR 0214）");
+        context.Result.Should().BeNull();
     }
 
     #endregion
@@ -99,7 +97,7 @@ public class DangerousCommandProtectionMiddlewareTests {
     #region 非 Bypass 模式 Dangerous 拒绝验证
 
     [Fact]
-    public async Task Unattended_FileDelete_ShouldReject() {
+    public async Task Unattended_FileDelete_ShouldDelegateToDownstream() {
         await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeFileDeleteDetector()]);
         var context = new PermissionCheckContext {
             ToolName = FileToolNameEnumConstants.FileDelete,
@@ -113,9 +111,8 @@ public class DangerousCommandProtectionMiddlewareTests {
 
         await middleware.InvokeAsync(context, (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
 
-        nextCalled.Should().BeFalse();
-        context.Result.Should().NotBeNull();
-        context.Result!.IsApproved.Should().BeFalse("无人值守模式没有用户可确认，删除必须拒绝而不是自动执行");
+        nextCalled.Should().BeTrue("无人值守删除交给主管审核，而不是无条件拒绝（ADR 0214）");
+        context.Result.Should().BeNull();
     }
 
     [Theory]
@@ -303,6 +300,56 @@ public class DangerousCommandProtectionMiddlewareTests {
             AutoRejectedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
         };
     }
+
+    #endregion
+
+    #region 无人值守删除：放行到下层主管/硬闸
+
+    // 用户语义：Bypass/Unattended 不打扰用户，但删除不能被一刀切拒绝（ADR 0214）。
+    // 中间件只负责把模式传给下层；删除由工具层主管审核 / shell 硬闸 / PowerShell 直拦处理。
+    [Theory]
+    [InlineData(PermissionMode.Bypass)]
+    [InlineData(PermissionMode.Unattended)]
+    public async Task Unattended_DeleteTool_ShouldDelegateToDownstream(PermissionMode mode) {
+        await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeFileDeleteDetector()]);
+        var context = CreateFileDeleteContext(mode);
+        var nextCalled = false;
+        PermissionMode? observed = null;
+
+        await middleware.InvokeAsync(context, (_, _) => {
+            nextCalled = true;
+            observed = PermissionModeScope.Current;
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+
+        nextCalled.Should().BeTrue("无人值守删除必须交给下层主管审核，而不是一刀切拒绝");
+        observed.Should().Be(mode, "下层需要知道当前模式才能调用主管");
+        context.Result.Should().BeNull();
+    }
+
+    // shell 删除同样放行到 DeletionConfirmNode（硬闸 + 范围核验）。
+    [Theory]
+    [InlineData(PermissionMode.Bypass)]
+    [InlineData(PermissionMode.Unattended)]
+    public async Task Unattended_ShellDelete_ShouldDelegateToDefenseChain(PermissionMode mode) {
+        await using var middleware = new DangerousCommandProtectionMiddleware(deleteDetectors: [new FakeShellDeleteDetector()]);
+        var context = CreateContext(mode, "rm -rf ./build");
+        var nextCalled = false;
+
+        await middleware.InvokeAsync(context, (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
+
+        nextCalled.Should().BeTrue("shell 删除由防御链硬闸处理");
+        context.Result.Should().BeNull();
+    }
+
+    private static PermissionCheckContext CreateFileDeleteContext(PermissionMode mode) => new() {
+        ToolName = FileToolNameEnumConstants.FileDelete,
+        Arguments = [],
+        CurrentMode = mode,
+        Config = PermissionConfig.CreateDefault(),
+        AutoApprovedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        AutoRejectedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+    };
 
     #endregion
 }

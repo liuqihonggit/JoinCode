@@ -121,7 +121,7 @@ public sealed class ToolsCommandTest {
 
     // 真机：无参数时 401 个工具全展开 = 2439 行，终端被冲掉，翻回去也找不到要的那个
     [Fact]
-    public async Task Execute_ManyToolsWithoutFilter_SummarizesNamesInsteadOfDumpingAll() {
+    public async Task Execute_ManyToolsWithoutFilter_ShowsGroupOverviewInsteadOfDumpingAll() {
         var tools = Enumerable.Range(1, 25)
             .Select(index => CreateTool($"tool_{index:00}", "做某事", new Dictionary<string, ToolSchemaProperty> {
                 ["input"] = new() { Type = "string" },
@@ -132,13 +132,33 @@ public sealed class ToolsCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("=== 可用工具 (25) ===");
-        output.Should().Contain("… 另有 5 个未列出", "只列前 20 个名字，剩下的给出数量");
-        output.Should().NotContain("     参数:", "命中超过阈值时只点名，参数留给 /tools <完整工具名>");
-        output.Should().Contain("/tools <关键词>");
+        output.Should().Contain("按名称前缀分成 1 组", "同名前缀聚成一组，不给 25 个名字");
+        output.Should().Contain("tool*(25)");
+        output.Should().NotContain("     参数:", "概览阶段不展开参数，参数留给 /tools <完整工具名>");
+        output.Should().Contain("/tools <前缀>");
     }
 
     [Fact]
-    public async Task Execute_ManyMatches_ShowsNameListAndNarrowsHint() {
+    public async Task Execute_GroupOverview_ListsBigGroupsAndCountsSingletons() {
+        var tools = new List<ToolInfo> {
+            CreateTool("search_code"), CreateTool("search_files"), CreateTool("search_graph"),
+            CreateTool("git_status"), CreateTool("git_diff"),
+            CreateTool("clock"), CreateTool("diff"), CreateTool("bash"), CreateTool("edit"),
+            CreateTool("glob"), CreateTool("grep"), CreateTool("read"), CreateTool("write"),
+        };
+        var (cmd, _, context) = Arrange(tools: tools);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("按名称前缀分成 2 组", "只有 search/git 达到 2 个，其余工具不单独成组");
+        output.Should().Contain("search*(3)");
+        output.Should().Contain("git*(2)");
+        output.Should().NotContain("clock");
+        output.Should().Contain("另有 8 个工具各自成组", "单工具前缀只报数量，不占行");
+    }
+
+    [Fact]
+    public async Task Execute_ManyMatches_ShowsNameListAndPointsToParameters() {
         var tools = Enumerable.Range(1, 20)
             .Select(index => CreateTool($"file_tool_{index:00}", "处理文件", new Dictionary<string, ToolSchemaProperty> {
                 ["path"] = new() { Type = "string" },
@@ -149,8 +169,39 @@ public sealed class ToolsCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("=== 匹配「file」的工具 (20 / 20) ===");
-        output.Should().NotContain("参数:", "命中过多时不展开参数");
-        output.Should().Contain("命中较多，加更精确的关键词");
+        output.Should().NotContain("     参数:", "命中过多时不展开参数");
+        output.Should().Contain("file_tool_20", "40 个以内要能列全，别刚看到一半就断");
+        output.Should().NotContain("另有", "没有截断就不该出现截断提示");
+        output.Should().Contain("看参数: /tools <完整工具名>");
+    }
+
+    [Fact]
+    public async Task Execute_NameMissButDescriptionHit_KeepsNameListClean() {
+        var tools = new List<ToolInfo> {
+            CreateTool("search_repo", "扫描仓库"),
+            CreateTool("edit", "编辑文件时可按 search 结果定位"),
+        };
+        var (cmd, _, context) = Arrange(tools: tools, arguments: "search");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 匹配「search」的工具 (1 / 2) ===", "名称命中优先，描述命中不混进名单");
+        output.Should().Contain("search_repo");
+        output.Should().Contain("另有 1 个工具只在描述里提到「search」");
+        output.Should().NotContain("⚙ edit", "描述命中的工具不展开详情");
+    }
+
+    [Fact]
+    public async Task Execute_TruncatedNameList_AsksToNarrow() {
+        var tools = Enumerable.Range(1, 50)
+            .Select(index => CreateTool($"file_tool_{index:00}", "处理文件"))
+            .ToList();
+        var (cmd, _, context) = Arrange(tools: tools, arguments: "file");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("… 另有 10 个未列出", "超过 40 个才截断");
+        output.Should().Contain("命中较多，加更精确的关键词收窄");
     }
 
     [Fact]

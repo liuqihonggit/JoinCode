@@ -2820,10 +2820,25 @@
     "internal",
     "显示阈值 —— 命中数超过它就不再逐个展开参数，只影响排版密度，不是运行期可调项"
    ],
-   "SummaryNameLimit": [
+   "FilteredNameLimit": [
     "int",
     "internal",
-    "显示阈值 —— 名称名单最多列出多少个，只影响排版长度，不是运行期可调项"
+    "显示阈值 —— 带关键词时名称名单最多列多少个，只影响排版长度，不是运行期可调项"
+   ],
+   "GroupOverviewMinSize": [
+    "int",
+    "internal",
+    "显示阈值 —— 分组概览只列达到该规模的组，单工具前缀不占行，不是运行期可调项"
+   ],
+   "GroupColumns": [
+    "int",
+    "internal",
+    "排版参数 —— 分组概览每行打印几组（80 列终端不折行），不是运行期可调项"
+   ],
+   "GroupCellWidth": [
+    "int",
+    "internal",
+    "排版参数 —— 分组概览单元格宽度，不是运行期可调项"
    ],
    "perLine": [
     "int",

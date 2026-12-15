@@ -1,12 +1,12 @@
 # TASK278. 删除护栏复核修复（P0/P1 收敛）
 
 <!-- TASK-STATUS
-status: in_progress
-evidence: (none)
+status: implemented
+evidence: PR#1053
 updated: 2026-12-16
 -->
 
-- 状态：实施中（本地定向测试通过；全量 CI 待 PR）
+- 状态：已完成（PR #1053 已合并）
 - 日期：2026-12-16
 - 关联：[ADR 0213](../adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[ADR 0214](../adr/security_concurrency/0214-deletion-supervisor-ai-review.md)、[ADR 0215](../adr/architecture/0215-state-machine-backtrack-cancel-resume.md)、TASK272
 
@@ -64,8 +64,8 @@ Verify-ExecutionToolRegistry.py: [OK] 25 个工具，19 个删除能力，20 个
 Verify-FeatureFlagCatalog.py: [OK] 10 开关 / 6 阈值 / 1117 参数 / 97 TUI 参数
 ```
 
-## 5. 未完成 / 风险
+## 5. 遗留 / 风险
 
 - 主管链路的真机模型审核仍需可用模型；本机 Key 失效，stub 已覆盖 approve/reject/needPreview/unavailable 分支。
 - `MarkCancelled` / `MarkExpired` 仍缺宿主 UI/ticket 入口；`Resume` 未做持久化作业（TASK257 阶段三）。
-- 全量跨域编译与 CI 由 PR 流水线执行；本任务只做定向编译/测试。
+- 全量跨域编译与 CI 已随 PR #1053 流水线执行并合并（`d79c3dbdd`）。

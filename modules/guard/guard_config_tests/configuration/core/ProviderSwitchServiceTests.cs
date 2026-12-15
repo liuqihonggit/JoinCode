@@ -171,6 +171,8 @@ public class ProviderSwitchServiceTests {
 
             config.Provider.ApiKey.Should().BeEmpty("把 OpenAI 的密钥发给 Anthropic 只会得到看不懂的 401");
             result.Notes.Should().Contain(note => note.Contains("API Key"));
+            result.Notes.Should().Contain(note => note.Contains("已切换"), "切换已经发生，下一步是配置后重试或切回");
+            result.Notes.Should().NotContain(note => note.Contains("请先配置再切换"), "写回发生在提示之前，顺序不能写反");
         } finally {
             Environment.SetEnvironmentVariable("ANTHROPIC_API_KEY", previous);
         }

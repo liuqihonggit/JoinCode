@@ -144,6 +144,22 @@ public sealed class ContextCommandTest {
     }
 
     [Fact]
+    public async Task Execute_WithoutModel_HubEmptyCatalog_PointsToDoctor() {
+        var fastMode = new Mock<IFastModeService>();
+        fastMode.Setup(f => f.PrimaryModelId).Returns("");
+        fastMode.Setup(f => f.IsFastModeActive).Returns(false);
+        var catalog = CreateCatalog(contextWindow: null);
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>())).Returns([]);
+        var (cmd, context) = Arrange([], catalog: catalog, fastMode: fastMode,
+            workflowConfig: new WorkflowConfig { Provider = new ProviderConfig { Vendor = "hub", Protocol = "hub" } });
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未设置（Hub 没有下发可用模型，运行 /doctor 查看；窗口按默认 128k 估算）");
+        output.Should().NotContain("用 /model <model-id> 选择", "Hub 空目录下选不到模型，不能再给这个提示");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ContextCommand();
         cmd.Name.Should().Be("context");

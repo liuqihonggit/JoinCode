@@ -38,7 +38,7 @@ public sealed class ResetConfigCommand : ChatCommandBase {
                 : $"{scope} 配置";
             var confirmed = context.Confirm?.Invoke($"确认重置 {scopeText}？此操作不可撤销。") ?? false;
             if (!confirmed) {
-                TerminalHelper.WriteLine("已取消 — 配置未改动。非交互场景需显式确认: /reset-config all --yes");
+                TerminalHelper.WriteLine($"已取消 — 配置未改动。非交互场景需显式确认: /reset-config {scope} --yes");
                 return ChatCommandResult.Continue();
             }
         }

@@ -29,10 +29,19 @@ public sealed class VendorCommand : ChatCommandBase {
         // 无参 / list → 列出全部供应商（VendorKind 枚举为唯一数据源，规则7）并标记当前
         if (string.IsNullOrEmpty(args) || args is "list" or "ls") {
             TerminalHelper.WriteLine("=== 可用供应商 ===");
+            var marked = false;
             foreach (var kind in Enum.GetValues<VendorKind>()) {
                 var value = kind.ToValue();
-                var marker = value.Equals(currentVendor, StringComparison.OrdinalIgnoreCase) ? " ← 当前" : string.Empty;
-                TerminalHelper.WriteLine($"  {value}{marker}");
+                var isCurrent = value.Equals(currentVendor, StringComparison.OrdinalIgnoreCase);
+                if (isCurrent) marked = true;
+                TerminalHelper.WriteLine($"  {value}{(isCurrent ? " ← 当前" : string.Empty)}");
+            }
+            if (!marked) {
+                // 默认配置走 Hub 托管、hub 不在 VendorKind 枚举里：没有这行就整页没有任何「当前」标记
+                var suffix = string.Equals(config.Provider?.Protocol, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase)
+                    ? "Hub 托管（供应商与模型由 Hub 下发；/vendor <名称> 会脱离托管改为直连）"
+                    : "未设置";
+                TerminalHelper.WriteLine($"  当前供应商: {currentVendorDisplay} — {suffix}");
             }
             return ChatCommandResult.Continue();
         }

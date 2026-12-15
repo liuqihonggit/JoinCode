@@ -27,19 +27,21 @@ public sealed class ContextCommand : ChatCommandBase {
             currentModel = fastModeService.FastModelId;
         }
 
-        // 模型名是面板的第一行信息：「-」「unknown」既不说原因也不说下一步，用户只能猜是不是坏了
-        var modelLabel = fastModeService is null
-            ? "未知（当前形态未加载模型服务）"
-            : string.IsNullOrWhiteSpace(currentModel) || currentModel is "-" or "unknown"
-                ? "未设置（用 /model <model-id> 选择；窗口按默认 128k 估算）"
-                : currentModel;
-
-        var provider = context.GetCommandServices().WorkflowConfig?.Provider?.Vendor
-            ?? Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue())
-            ?? VendorKind.OpenAi.ToValue();
+        // 供应商解析与 /status、/model 同口径：空串 vendor 不能挡住环境变量/默认值（否则窗口查询与提示都按空供应商走）
+        var provider = ModelAvailabilityHint.ResolveProvider(context.GetCommandServices().WorkflowConfig?.Provider?.Vendor);
         // catalog 缺失（精简启动形态）降级 128k 窗口（对齐"未知模型回退"同一语义 —
         // TASK065 补测代理登记 bug：原 [APP001] 未捕获异常传播 REPL，与 EffortCommand 降级先例不一致）
         var catalog = ChatCommandBase.GetService<IModelCatalog>(context, typeof(IModelCatalog));
+
+        // 模型名是面板的第一行信息：「-」「unknown」既不说原因也不说下一步，用户只能猜是不是坏了；
+        // 空目录时不能再叫用户「用 /model <model-id> 选择」（选不到任何模型）
+        var modelCount = catalog?.GetModelsForProvider(provider)?.Length;
+        var modelLabel = fastModeService is null
+            ? "未知（当前形态未加载模型服务）"
+            : string.IsNullOrWhiteSpace(currentModel) || currentModel is "-" or "unknown"
+                ? $"未设置（{ModelAvailabilityHint.UnsetModelSuffix(provider, modelCount)}；窗口按默认 128k 估算）"
+                : currentModel;
+
         var maxTokens = catalog?.FindModelContextWindow(currentModel, provider)
             ?? 128_000;
 

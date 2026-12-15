@@ -84,11 +84,28 @@ public sealed class StatusCommandTest {
     [Fact]
     public async Task Execute_WithoutModel_ShowsSelectionHint() {
         // 真机（全新配置）：/status 只印「当前模型: -」，用户分不清是自己没配还是坏了。
-        var (cmd, context) = Arrange();
+        var catalog = new Mock<IModelCatalog>();
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>()))
+            .Returns([new ModelEntry("gpt-4o", "GPT-4o", 128_000)]);
+        var (cmd, context) = Arrange(modelCatalog: catalog);
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("未设置（用 /model <model-id> 选择）");
+    }
+
+    [Fact]
+    public async Task Execute_WithoutModel_HubEmptyCatalog_PointsToDoctor() {
+        var catalog = new Mock<IModelCatalog>();
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>())).Returns([]);
+        var (cmd, context) = Arrange(
+            modelCatalog: catalog,
+            workflowConfig: new WorkflowConfig { Provider = new ProviderConfig { Vendor = "hub", Protocol = "hub" } });
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未设置（Hub 没有下发可用模型，运行 /doctor 查看）");
+        output.Should().NotContain("用 /model <model-id> 选择", "Hub 空目录下选不到模型，不能再给这个提示");
     }
 
     [Fact]

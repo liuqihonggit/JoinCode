@@ -192,6 +192,18 @@ public sealed class ResetConfigCommandTest {
         (await fs.ReadAllTextAsync(AuthFile)).Should().Be("{\"openai\":\"sk-key\"}");
     }
 
+    /// <summary>取消提示里的 --yes 示例必须带用户刚输入的范围：照抄 all 会把 settings 重置变成全量重置。</summary>
+    [Fact]
+    public async Task Execute_NoConfirmChannel_SuggestsSameScopeWithYes() {
+        var fs = TestFileSystem.Current;
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new ResetConfigCommand().ExecuteAsync(CreateContext(fs, "settings")));
+
+        output.Should().Contain("/reset-config settings --yes");
+        output.Should().NotContain("/reset-config all --yes");
+    }
+
     /// <summary>交互确认返回「是」时正常执行。</summary>
     [Fact]
     public async Task Execute_ConfirmAccepted_ResetsFiles() {

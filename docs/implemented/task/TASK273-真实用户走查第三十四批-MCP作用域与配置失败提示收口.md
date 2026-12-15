@@ -1,4 +1,4 @@
-# TASK271 真实用户走查第三十四批 — MCP 作用域与配置失败提示收口
+# TASK273 真实用户走查第三十四批 — MCP 作用域与配置失败提示收口
 
 - 起点：`w2 = bd9a9d0d0`（#1044 合并后，= origin/main）。
 - 方式：全新数据目录（`JCC_APP_DATA_FOLDER` 指向空目录 `.xxx/ux34/data1`、`data2`）默认走 Hub 托管，连续输入管理类斜杠命令的边界参数（缺参、拼错、跨作用域、越界页码、未知参数），看屏幕上是否给出「当前真能做到的下一步」。规矩继承 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)。

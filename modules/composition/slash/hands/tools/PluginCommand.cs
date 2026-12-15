@@ -21,7 +21,7 @@ public sealed class PluginCommand : ChatCommandBase {
         var args = ChatCommandBase.GetNormalizedArgs(context);
 
         if (string.IsNullOrEmpty(args)) {
-            return await ListPluginsAsync(pluginManager).ConfigureAwait(false);
+            return await ListPluginsAsync(pluginManager, context).ConfigureAwait(false);
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "list", out var listArgs)) {
@@ -29,7 +29,7 @@ public sealed class PluginCommand : ChatCommandBase {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {listArgs}。用法: /plugin list{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();
             }
-            return await ListPluginsAsync(pluginManager).ConfigureAwait(false);
+            return await ListPluginsAsync(pluginManager, context).ConfigureAwait(false);
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "install", out var path)) {
@@ -69,27 +69,46 @@ public sealed class PluginCommand : ChatCommandBase {
         return ChatCommandResult.Continue();
     }
 
-    private static Task<ChatCommandResult> ListPluginsAsync(IPluginManager? pluginManager) {
+    private static async Task<ChatCommandResult> ListPluginsAsync(IPluginManager? pluginManager, ChatCommandContext context) {
         if (pluginManager is null) {
             TerminalHelper.WriteLine("插件管理器未初始化");
-            return Task.FromResult(ChatCommandResult.Continue());
+            return ChatCommandResult.Continue();
         }
 
+        var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
+        List<string> disabled;
+        try {
+            disabled = await ReadDisabledPluginsAsync(configService, context.CancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) {
+            Diag.WriteLine($"[PLUGIN] 读取 disabledPlugins 失败: {ex.Message}");
+            disabled = [];
+        }
+        var disabledSet = new HashSet<string>(disabled, StringComparer.OrdinalIgnoreCase);
+        var loadedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var allPlugins = new List<(string Name, string Type, string Status)>();
 
         foreach (var name in pluginManager.LoadedWorkflowPluginNames) {
-            allPlugins.Add((name, "工作流", "已加载"));
+            loadedNames.Add(name);
+            allPlugins.Add((name, "工作流", disabledSet.Contains(name) ? "已加载（已禁用，重启后生效）" : "已加载"));
         }
 
         foreach (var name in pluginManager.LoadedExternalPluginNames) {
-            allPlugins.Add((name, "外部", "已加载"));
+            loadedNames.Add(name);
+            allPlugins.Add((name, "外部", disabledSet.Contains(name) ? "已加载（已禁用，重启后生效）" : "已加载"));
+        }
+
+        // 禁用后重启生效的插件不会进入已加载集合；显式列出，避免用户以为配置丢了
+        foreach (var name in disabled) {
+            if (!loadedNames.Contains(name)) {
+                allPlugins.Add((name, "插件", "已禁用（重启后生效）"));
+            }
         }
 
         if (allPlugins.Count == 0) {
             TerminalHelper.WriteLine("  当前无已加载的插件");
             TerminalHelper.NewLine();
             TerminalHelper.WriteLine("使用 /plugin install <exe-path> 安装插件");
-            return Task.FromResult(ChatCommandResult.Continue());
+            return ChatCommandResult.Continue();
         }
 
         // 插件名来自字典枚举，顺序每次启动都可能不同；列成稳定顺序才好对比
@@ -105,8 +124,8 @@ public sealed class PluginCommand : ChatCommandBase {
                 p => $"  {p.Name} ({p.Type}) — {p.Status}",
                 pageSize: 10);
 
-            return list.ShowAsync(CancellationToken.None)
-                .ContinueWith(_ => ChatCommandResult.Continue(), TaskContinuationOptions.ExecuteSynchronously);
+            await list.ShowAsync(CancellationToken.None).ConfigureAwait(false);
+            return ChatCommandResult.Continue();
         }
 
         // 非交互模式：纯文本
@@ -117,7 +136,16 @@ public sealed class PluginCommand : ChatCommandBase {
         }
         TerminalHelper.NewLine();
         TerminalHelper.WriteLine("使用 /plugin install <exe-path> 安装插件");
-        return Task.FromResult(ChatCommandResult.Continue());
+        return ChatCommandResult.Continue();
+    }
+
+    /// <summary>读取 plugins.disabledPlugins（字符串数组；配置缺失返回空集合，解析/读取异常向上抛由调用方决定降级）。</summary>
+    private static async Task<List<string>> ReadDisabledPluginsAsync(IConfigurationService? configService, CancellationToken ct) {
+        if (configService is null) return [];
+        var disabledJson = await configService.GetAsync("plugins.disabledPlugins", ct).ConfigureAwait(false);
+        return string.IsNullOrWhiteSpace(disabledJson)
+            ? []
+            : RelaxedJsonSerializer.Deserialize(disabledJson, CliJsonContext.Default.ListString) ?? [];
     }
 
     private static async Task<ChatCommandResult> InstallPluginAsync(IPluginManager? pluginManager, string exePath, ChatCommandContext context) {
@@ -166,18 +194,18 @@ public sealed class PluginCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        // 只有已加载的插件才可启用/禁用 —— 旧实现会把任意拼错的名字写进 disabledPlugins，
-        // 回执还报「已禁用」，配置里从此多出一个不存在的插件
-        var known = pluginManager.LoadedWorkflowPluginNames.Contains(name, StringComparer.OrdinalIgnoreCase)
+        // 已加载或已被禁用（等待重启生效）的名字才算已知 —— 禁用后的插件重启不再进入已加载集合，
+        // 必须允许用户用它重新 enable，否则禁用后就再也无法从命令恢复。
+        var knownLoaded = pluginManager.LoadedWorkflowPluginNames.Contains(name, StringComparer.OrdinalIgnoreCase)
             || pluginManager.LoadedExternalPluginNames.Contains(name, StringComparer.OrdinalIgnoreCase);
-        if (!known) {
-            TerminalHelper.WriteLine($"插件 '{name}' 未加载");
-            TerminalHelper.WriteLine("使用 /plugin list 查看当前已加载的插件");
-            return ChatCommandResult.Continue();
-        }
 
         var configService = ChatCommandBase.GetService<IConfigurationService>(context, typeof(IConfigurationService));
         if (configService is null) {
+            if (!knownLoaded) {
+                TerminalHelper.WriteLine($"插件 '{name}' 未加载");
+                TerminalHelper.WriteLine("使用 /plugin list 查看当前已加载的插件");
+                return ChatCommandResult.Continue();
+            }
             if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
                 TerminalHelper.WriteLine("配置服务未初始化，无法修改插件状态");
             }
@@ -185,13 +213,18 @@ public sealed class PluginCommand : ChatCommandBase {
         }
 
         try {
-            var disabledJson = await configService.GetAsync("plugins.disabledPlugins", context.CancellationToken).ConfigureAwait(false);
-            var disabled = string.IsNullOrEmpty(disabledJson)
-                ? new List<string>()
-                : RelaxedJsonSerializer.Deserialize(disabledJson, CliJsonContext.Default.ListString) ?? new List<string>();
+            var disabled = await ReadDisabledPluginsAsync(configService, context.CancellationToken).ConfigureAwait(false);
+            var disabledSet = new HashSet<string>(disabled, StringComparer.OrdinalIgnoreCase);
+            if (!knownLoaded && !disabledSet.Contains(name)) {
+                TerminalHelper.WriteLine($"插件 '{name}' 未加载");
+                TerminalHelper.WriteLine("使用 /plugin list 查看当前已加载的插件");
+                return ChatCommandResult.Continue();
+            }
 
             if (enable) {
-                if (disabled.Remove(name)) {
+                var index = disabled.FindIndex(item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+                if (index >= 0) {
+                    disabled.RemoveAt(index);
                     var updatedJson = RelaxedJsonSerializer.Serialize(disabled, CliJsonContext.Default);
                     var saved = await configService.SetAsync("plugins.disabledPlugins", updatedJson, context.CancellationToken).ConfigureAwait(false);
                     TerminalHelper.WriteLine(saved
@@ -201,7 +234,6 @@ public sealed class PluginCommand : ChatCommandBase {
                     TerminalHelper.WriteLine($"插件 '{name}' 未被禁用");
                 }
             } else {
-                var disabledSet = new HashSet<string>(disabled, StringComparer.OrdinalIgnoreCase);
                 if (!disabledSet.Contains(name)) {
                     disabled.Add(name);
                     var updatedJson = RelaxedJsonSerializer.Serialize(disabled, CliJsonContext.Default);

@@ -4,30 +4,37 @@
 # capability: 有值 = 该能力关闭时不加载（profile 的 capabilities 消费点决定）；无值 = 无条件加载。
 # required:   true = 声明缺失/工厂未实现/加载失败都 fail-closed（一律前台等待，忽略 load: background）；false = 记日志降级。
 # load:       background（后台并行，启动不等）| foreground（启动路径等待）| ondemand（不主动加载）。
+# name:       展示名（与 plugin.Name 一致）；/plugin disable|enable 持久化的是展示名，启动加载链按它过滤。
 schema: 1
 plugins:
   - id: telemetry
+    name: Telemetry
     type: Core.Telemetry.TelemetryPlugin
     required: true
     load: background
   - id: agent-roles
+    name: AgentRoles
     type: Core.Agents.AgentRolesPlugin
     required: true
     load: background
   - id: llm-providers
+    name: LlmProviders
     type: JoinCode.Llm.Plugins.LlmProvidersPlugin
     required: true
     load: background
   - id: mcp-init
+    name: McpInit
     type: JoinCode.Mcp.Plugins.McpInitPlugin
     required: true
     load: background
   - id: dream
+    name: Dream
     type: JoinCode.Dream.DreamPlugin
     capability: dream
     required: false
     load: background
   - id: code-index
+    name: CSharpLanguage
     type: JoinCode.CodeIndex.CSharpLanguagePlugin
     capability: code-index
     required: false

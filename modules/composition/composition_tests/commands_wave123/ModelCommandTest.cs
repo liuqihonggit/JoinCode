@@ -102,6 +102,40 @@ public sealed class ModelCommandTest {
         output.Should().Contain("/doctor", "Hub 模式下该找 /doctor 看 Hub 与凭据状态");
         output.Should().Contain("Hub 模式下 /vendor 不生效");
         output.Should().NotContain("或 /vendor 切换供应商后重试", "Hub 下 /vendor 不生效，不能再叫用户白切一遍");
+        output.Should().NotContain("用 /model <model-id> 选择模型", "空目录选不到任何模型，尾部再叫用户选 id 是死路");
+    }
+
+    [Fact]
+    public async Task Execute_Default_HubModeEmptyModels_PointsToDoctorNotModelId() {
+        var catalog = CreateCatalog(defaultModel: "", providerDisplayName: "hub");
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>())).Returns([]);
+        var workflowConfig = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "hub", Protocol = "hub" }
+        };
+        var (cmd, context, _, _) = Arrange("default", catalog: catalog, fastMode: CreateFastMode(primaryModel: ""), workflowConfig: workflowConfig);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("没有可用模型");
+        output.Should().Contain("/doctor");
+        output.Should().NotContain("请显式指定模型 id", "空目录里没有 id 可指定，应指向 /doctor 而不是 /model <id>");
+    }
+
+    [Fact]
+    public async Task Execute_UnknownModel_HubModeEmptyModels_PointsToDoctorNotModelList() {
+        var catalog = CreateCatalog(providerDisplayName: "hub");
+        catalog.Setup(c => c.GetModelsForProvider(It.IsAny<string>())).Returns([]);
+        var workflowConfig = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "hub", Protocol = "hub" }
+        };
+        var (cmd, context, _, _) = Arrange("gpt-4o", catalog: catalog, fastMode: CreateFastMode(primaryModel: ""), workflowConfig: workflowConfig);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知模型: gpt-4o");
+        output.Should().Contain("当前没有可用模型");
+        output.Should().Contain("/doctor");
+        output.Should().NotContain("输入 /model 查看", "空目录再叫用户去 /model 看，看到的还是空列表");
     }
 
     [Fact]

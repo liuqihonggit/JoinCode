@@ -133,9 +133,10 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
 
         provider.ApiKey = string.Empty;
         var envVar = definition.ApiKeyEnvironmentVariable;
+        // 写回已经发生（调用方随后会打印「已切换」）：不能再叫用户「先配置再切换」——顺序反了
         notes.Add(string.IsNullOrEmpty(envVar)
-            ? $"未找到供应商 {definition.ProviderName} 的 API Key，下一轮请求会因认证失败报错；请先配置再切换。"
-            : $"未找到供应商 {definition.ProviderName} 的 API Key（环境变量 {envVar} 为空），下一轮请求会因认证失败报错；请先配置再切换。");
+            ? $"未找到供应商 {definition.ProviderName} 的 API Key：已切换，但下一轮请求会因认证失败报错 — 请配置凭据后重试，或切回有凭据的供应商。"
+            : $"未找到供应商 {definition.ProviderName} 的 API Key（环境变量 {envVar} 为空）：已切换，但下一轮请求会因认证失败报错 — 请配置该环境变量后重试，或切回有凭据的供应商。");
     }
 
     /// <summary>主模型：目标定义的默认模型；缺失时保留当前值（精简启动/目录缺失的降级）。</summary>

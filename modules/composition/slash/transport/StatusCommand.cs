@@ -40,8 +40,11 @@ public sealed class StatusCommand : ChatCommandBase {
             services.WorkflowConfig?.Provider?.Vendor,
             Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue()),
             VendorKind.OpenAi.ToValue());
-        var providerName = ResolveModelCatalog(context).GetProviderDisplayName(provider);
+        var catalog = ResolveModelCatalog(context);
+        var providerName = catalog.GetProviderDisplayName(provider);
         if (string.IsNullOrWhiteSpace(providerName)) providerName = provider;
+        // 只有目录明确为空（0）才改口径：null 是未装配/测试桩，保留原来的选择提示
+        var modelCount = catalog.GetModelsForProvider(provider)?.Length;
 
         // 多态：凭据真相由 CredentialStatus 判定（与 /doctor 共用 — Hub 托管时本地没有 Key 也不算「未配置」）
         var providerDefinition = ResolveProviderDefinition(context, provider);
@@ -132,7 +135,7 @@ public sealed class StatusCommand : ChatCommandBase {
             ["概览", "Token 用量"],
             tabIndex => tabIndex switch {
                 // slash_call / MCP 等无会话上下文时这些字段是空串，直接渲染会变成「会话ID:     」这种断行
-                0 => RenderOverview(new RenderOverviewContext(version, cwd, OrDash(context.SessionId), context.SessionStartedAt, duration, OrDash(providerName), DescribeModel(currentModel), isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
+                0 => RenderOverview(new RenderOverviewContext(version, cwd, OrDash(context.SessionId), context.SessionStartedAt, duration, OrDash(providerName), DescribeModel(currentModel, provider, modelCount), isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
                 1 => RenderTokenUsage(tokenInfo),
                 _ => string.Empty
             });
@@ -152,10 +155,10 @@ public sealed class StatusCommand : ChatCommandBase {
         return separator > 0 ? $"{issue[..separator].TrimEnd()} → 处理步骤见 /doctor" : issue;
     }
 
-    /// <summary>未选模型时给出下一步 — 只印一个「-」用户不知道是自己没配还是坏了。</summary>
-    private static string DescribeModel(string? model) =>
+    /// <summary>未选模型时给出下一步 — 只印一个「-」用户不知道是自己没配还是坏了；空目录时不再指向选不到的模型。</summary>
+    private static string DescribeModel(string? model, string provider, int? modelCount) =>
         string.IsNullOrWhiteSpace(model) || model is "-" or "unknown"
-            ? "未设置（用 /model <model-id> 选择）"
+            ? $"未设置（{ModelAvailabilityHint.UnsetModelSuffix(provider, modelCount)}）"
             : model;
 
     /// <summary>按顺序取第一个非空白值 — 空串配置项不能挡住环境变量与默认值。</summary>

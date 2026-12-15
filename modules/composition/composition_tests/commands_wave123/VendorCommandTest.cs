@@ -218,6 +218,19 @@ public sealed class VendorCommandTest {
         output.Should().Contain("zhipu");
     }
 
+    [Fact]
+    public async Task Execute_NoArgs_HubManaged_ShowsCurrentProviderLine() {
+        var config = new WorkflowConfig {
+            Provider = new ProviderConfig { Vendor = "hub", Protocol = ProtocolKind.Hub.ToValue() },
+        };
+        var (cmd, context, _) = Arrange("", workflowConfig: config);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前供应商: hub — Hub 托管", "hub 不在 VendorKind 枚举里，没有这行整页就没有任何「当前」标记");
+        output.Should().NotContain("← 当前");
+    }
+
     [Theory]
     [InlineData("list")]
     [InlineData("ls")]

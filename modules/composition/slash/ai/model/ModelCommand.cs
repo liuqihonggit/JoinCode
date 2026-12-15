@@ -91,7 +91,8 @@ public sealed class ModelCommand : ChatCommandBase {
                 TerminalHelper.WriteLine($"  {i + 1}. {models[i].DisplayName}{description}{marker}");
             }
             TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
-            if (!hasCurrentModel) {
+            if (!hasCurrentModel && models.Length > 0) {
+                // 空目录时上面已经给出排查入口，再叫用户「用 /model <model-id> 选择」是死路
                 TerminalHelper.WriteLine("提示: 用 /model <model-id> 选择模型，或 /model default 恢复默认");
             }
             TerminalHelper.WriteLine($"推理力度: {effortLevel.ToValue()} | 快速模式: {(isFastModeActive ? "开启" : "关闭")}");
@@ -236,10 +237,19 @@ public sealed class ModelCommand : ChatCommandBase {
     /// </summary>
     /// <param name="provider">当前供应商（Hub 模式下为 hub）。</param>
     private static void WriteEmptyModelsHint(string provider) {
-        var isHubMode = string.Equals(provider, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase);
-        TerminalHelper.WriteLine(isHubMode
-            ? $"{TerminalColors.Muted}Hub 没有下发可用模型 — 运行 /doctor 查看 Hub 与凭据状态（Hub 模式下 /vendor 不生效）{AnsiStyleEnumConstants.Reset}"
-            : $"{TerminalColors.Muted}可运行 /status 查看 API 密钥状态，或 /vendor 切换供应商后重试{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}{ModelAvailabilityHint.EmptyCatalogGuide(provider)}{AnsiStyleEnumConstants.Reset}");
+    }
+
+    /// <summary>未知模型 id 的反馈 — 空目录时不能再叫用户「输入 /model 查看可用模型」（看过去还是空的）。</summary>
+    private static void WriteUnknownModelHint(ChatCommandContext context, string provider, IModelCatalog catalog, string modelArg) {
+        var availableModels = catalog.GetModelsForProvider(provider);
+        if (availableModels.Length == 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知模型: {modelArg}（{catalog.GetProviderDisplayName(provider)} 当前没有可用模型）{AnsiStyleEnumConstants.Reset}");
+            WriteEmptyModelsHint(provider);
+        } else {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知模型: {modelArg}（输入 /model 查看 {catalog.GetProviderDisplayName(provider)} 可用模型）{AnsiStyleEnumConstants.Reset}");
+        }
+        WriteMissingCredentialHint(context);
     }
 
     private static string ResolveModelDisplayName(IModelCatalog? catalog, string provider, string modelId) {
@@ -258,10 +268,19 @@ public sealed class ModelCommand : ChatCommandBase {
         // 旧实现只判 null，空串一路传到 SetPrimaryModel 抛英文 ArgumentException
         if (string.IsNullOrWhiteSpace(defaultModel)) {
             // 目录存在但没有默认模型，与「目录没装配」是两回事；把原因说准，别让用户去查装配。
+            var catalogIsEmpty = catalog is not null && catalog.GetModelsForProvider(provider).Length == 0;
             var reason = catalog is null
                 ? "模型目录不可用 — 无法解析默认模型"
-                : $"供应商 {provider} 没有默认模型 — 无法解析默认模型";
-            TerminalHelper.WriteLine($"{TerminalColors.Warning}{reason}，请显式指定模型 id（/model <id>）{AnsiStyleEnumConstants.Reset}");
+                : catalogIsEmpty
+                    ? $"供应商 {provider} 没有可用模型 — 无法解析默认模型"
+                    : $"供应商 {provider} 没有默认模型 — 无法解析默认模型";
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}{reason}{AnsiStyleEnumConstants.Reset}");
+            if (catalogIsEmpty) {
+                // 空目录一个模型 id 都没有，指回 /model <id> 是死路
+                WriteEmptyModelsHint(provider);
+            } else {
+                TerminalHelper.WriteLine("请显式指定模型 id（/model <id>）");
+            }
             WriteMissingCredentialHint(context);
             return ChatCommandResult.Continue();
         }
@@ -285,8 +304,7 @@ public sealed class ModelCommand : ChatCommandBase {
         if (catalog is not null
             && !catalog.GetModelsForProvider(provider)
                 .Any(m => m.Id.Equals(resolvedModelId, StringComparison.OrdinalIgnoreCase))) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知模型: {modelArg}（输入 /model 查看 {catalog.GetProviderDisplayName(provider)} 可用模型）{AnsiStyleEnumConstants.Reset}");
-            WriteMissingCredentialHint(context);
+            WriteUnknownModelHint(context, provider, catalog, modelArg);
             return ChatCommandResult.Continue();
         }
 
@@ -316,10 +334,7 @@ public sealed class ModelCommand : ChatCommandBase {
 
     private static string GetCurrentProvider(ChatCommandContext context) {
         // 空白 vendor（配置里写了 key 但没值）不能当有效供应商透传：会让模型列表变成「()」且查不到任何模型
-        var configured = context.GetCommandServices().WorkflowConfig?.Provider?.Vendor;
-        if (!string.IsNullOrWhiteSpace(configured)) return configured;
-        var fromEnv = Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue());
-        return string.IsNullOrWhiteSpace(fromEnv) ? VendorKind.OpenAi.ToValue() : fromEnv;
+        return ModelAvailabilityHint.ResolveProvider(context.GetCommandServices().WorkflowConfig?.Provider?.Vendor);
     }
 
     /// <returns>是否已成功持久化；无配置服务视为成功（精简启动）。</returns>

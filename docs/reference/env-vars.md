@@ -160,7 +160,7 @@
 | `JCC_UPDATE_SOURCE_TYPE` | `modules/cognition/hands/integration/core/UpgradeService.cs` |
 | `JCC_USER_TYPE` | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_USE_POWERSHELL_TOOL` | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
-| `JCC_VENDOR` | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 11 处 |
+| `JCC_VENDOR` | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 10 处 |
 | `JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK` | `modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs` |
 
 ---

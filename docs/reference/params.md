@@ -36,7 +36,7 @@
 | `BuildSingleEntry` | true | `JCC_BUILD_SINGLE_ENTRY` | 编译单一入口 |
 | `TeamRoundRobin` | false | `JCC_TEAM_ROUND_ROBIN` | 轮盘辩论发言模式 |
 | `RepoCaseAudit` | true | `JCC_REPO_CASE_AUDIT` | 仓库大小写体检 |
-| `DeletionConfirm` | true | `JCC_DELETION_CONFIRM` | 删除二阶段确认 |
+| `DeletionConfirm` | true | `JCC_DELETION_CONFIRM` | 删除确认：只控制 DeletionConfirmNode 首次 hash 提示；Ask 授权与硬闸永远保留 |
 | `DeletionProtectSystemPaths` | true | `JCC_DELETION_PROTECT_SYSTEM_PATHS` | 删除路径黑名单（系统盘/Windows/Program Files/用户敏感目录/.git/数据库文件） |
 | `DeletionSoftDelete` | true | `JCC_DELETION_SOFT_DELETE` | 删除优先移入隔离区（.jcc/trash），保留期后再物理清除 |
 

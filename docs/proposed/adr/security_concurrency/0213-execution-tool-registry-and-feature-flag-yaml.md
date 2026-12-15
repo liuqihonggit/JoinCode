@@ -1,16 +1,17 @@
 # 0213 — 执行工具 YAML 注册与安全开关统一管理
 
-- 状态：已实施（阶段一：注册表 / 开关 YAML / 删除工具 / PowerShell 防御；阶段二：248 个可调参数 YAML 化 + 类型扩展 + 零依赖门禁 + `/doctor` 参数节，见 TASK232；阶段三：口径修正补迁至 322 参数 + decimal 支持 + 数值常量分类台账与 CI 门禁，见 TASK233 / §7）
+- 状态：proposed（代码已落地；阶段一/二/三完成，待全量验收后迁移 implemented）
 - 日期：2026-12-14
 - 决策者：用户（2026-12-14：「做注册管理，把所有的执行工具全部写成 yml 方式注册」「把开关参数都 yml 化，让用户可以统一管理」）+ AI
 - 关联：[ADR 0180](../../../implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md)（服务装配 YAML 唯一真相）、[ADR 0176](../../../implemented/adr/state_machine_serialization/0176-config-yaml-migration.md)（配置 YAML 化）、[ADR 0205](../../../implemented/adr/engineering_ci_test/0205-analyzer-three-level-switch.md)（三级开关）、[ADR 0211](./0211-deletion-size-facts-defense-in-depth.md)（删除容量事实与两阶段确认）、[ADR 0008](../../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)（归档不删除）
 
-## 0. 行为流程图（先读这张图：终点只有真删 / 软删 / 不删）
+## 0. 行为流程图（先读这张图：终点为真删 / 软删 / 部分删除 / 不删）
 
-三个终态先说清楚：
+四个终态先说清楚：
 
 - **真删**：物理删除，不可恢复（仅当 `JCC_DELETION_SOFT_DELETE=false` 且所有闸门通过）。
 - **软删**：移入 `.jcc/trash`，保留期内可恢复（默认）。
+- **部分删除**：执行中部分对象已删除、部分失败/残留；必须人工复核，不能当作“不删”。
 - **不删**：工具不可用、硬闸阻断、权限自动拒绝、人工拒绝/超时，统一落到此终点；细分原因写入审计。
 
 ```mermaid
@@ -38,13 +39,13 @@ flowchart TD
     POL -->|"黑名单 / ReparsePoint / 枚举不完整 / ≥512MiB / >1000 文件"| NO5["不删：硬闸阻断<br/>AI 无权确认"]
     POL -->|"通过"| FACT["解析后事实回显给模型<br/>绝对路径 / 文件数 / 目录数 / 总字节 / 最大单文件 / ReparsePoint / 完整性 / 指纹"]
     FACT --> GATE{"DeletionHardGate<br/>JCC_DELETION_WARN_BYTES / MAX_FILES"}
-    GATE -->|"ReparsePoint / 枚举不完整 / ≥512MiB / >1000 文件（非编译产物）"| NO5["不删：硬闸阻断<br/>AI 无权确认"]
+    GATE -->|"ReparsePoint / 枚举不完整 / ≥512MiB / >1000 文件（容量只豁免编译产物）"| NO5["不删：硬闸阻断<br/>AI 无权确认"]
     GATE -->|"通过 / 编译产物"| PM{"权限模式<br/>JCC_PERMISSION_MODE"}
 
     PM -->|"Plan / Auto"| NO6["不删：自动拒绝"]
-    PM -->|"Ask：人类确认（主管审核后做，本图暂不覆盖）"| HC{"人类确认<br/>JCC_DELETION_CONFIRM"}
-    PM -->|"Bypass / Unattended：无人值守"| REVIEW{"AI 主管模型审核<br/>JCC_DELETION_AI_REVIEW<br/>事实 + 意图 + 阈值"}
-    REVIEW -->|"Block / 超时 / 不可用"| NO9["不删：主管模型阻断或 fail-closed"]
+    PM -->|"Ask：人类确认"| HC{"人类确认<br/>JCC_DELETION_CONFIRM"}
+    PM -->|"Bypass / Unattended：无人值守"| REVIEW{"AI 主管模型审核<br/>事实 + 意图 + 阈值"}
+    REVIEW -->|"reject / needPreview"| NO9["不删：主管拒绝或回到 Preview"]
     REVIEW -->|"Pass"| SELF{"已预览事实？<br/>expected_fingerprint 匹配？"}
     SELF -->|"否 / 未预览 / 指纹不符"| REPREVIEW["回到 Preview：只回显事实，不执行"]
     REPREVIEW --> FACT
@@ -81,7 +82,7 @@ flowchart TD
 >
 > **Bypass / Unattended = 无人值守但不盲删**：删除由 **删除主管 AI** 审核（工具参数 + 动态事实 + 开关快照 + 项目记忆 + 审核清单），通过后直接执行（ADR 0214）。主管不可用时结构化删除（`delete_path` / `file_delete`）放行（硬闸与审计仍在），shell 删除拒绝并引导改用 `delete_path`。指纹 `expected_fingerprint` 为可选断言：提供且与事实不一致才回显新事实、不执行。
 >
-> **PowerShell 删除一律直拦**：Windows 裸跑无可靠沙箱，无论 5.1/7.x 都拒绝删除命令，引导 `delete_path` 或 Python 脚本（ADR 0214）。
+> **PowerShell 删除一律直拦**：Windows 裸跑无可靠沙箱，无论 5.1/7.x 都拒绝删除命令；`-File` 脚本会扫描内容，`-EncodedCommand` 直接拒绝。引导 `delete_path`。
 >
 > **Ask 仍走人类确认**：主管审核当前只覆盖 Bypass/Unattended；Ask 的人类确认链路不变，后续再评估是否前置主管。
 >
@@ -105,7 +106,7 @@ flowchart TD
 | `delete_path` | 已登记（host 转发） | 是 | dedicated-tool | 枚举 + 硬闸 + 审计 | 编译产物直删 / 软删 / 真删 / 不删 |
 | `file_delete` | 已登记 | 是 | dedicated-tool | 容量硬闸 + 软删除 | 编译产物直删 / 软删 / 真删 / 不删 |
 | `bash` | 已登记 | 是 | shell-pipeline | 通用预检 + DeletionConfirmNode | `rm -rf` → 不删，引导 `delete_path` |
-| `powershell` | 已登记 | `JCC_USE_POWERSHELL_TOOL=false` | shell-pipeline | 5.1 拒绝 + 递归/Filter 组合拒绝 | 5.1 → 不删；pwsh 7.4+ 才进入确认 |
+| `powershell` | 已登记 | `JCC_USE_POWERSHELL_TOOL=false` | shell-pipeline | 任意版本一律直拦；`-File` 扫描、`-EncodedCommand` 拒绝 | 不删 |
 | `powershell_script` | 已登记 | 同 PowerShell | static-scan | 脚本删除 cmdlet 扫描 | 命中 → 不删 |
 | `execute_csharp_code` | 已登记 | 是 | code-scan | 代码安全黑名单 | 只登记，不承诺删除安全 |
 | `mcp_call_tool` | 已登记 | 是 | remote-policy | 远端策略 | 远端不可控，不纳入承诺 |
@@ -115,7 +116,7 @@ flowchart TD
 
 | 开关 | 默认 | 触发点 | 行为 |
 |---|---|---|---|
-| `JCC_DELETION_CONFIRM` | `true` | `DeletionConfirmNode` | 关闭只跳过 L1 二阶段确认；容量/文件数/ReparsePoint 硬闸仍生效 |
+| `JCC_DELETION_CONFIRM` | `true` | `DeletionConfirmNode` | 只控制首次 hash 提示文案；Ask 授权与硬闸永远保留 |
 | `JCC_DELETION_WARN_BYTES` | `536870912`（512MiB） | `DeletionHardGate` / `delete_path` / `file_delete` | 达到即阻断，必须用户手动执行 |
 | `JCC_DELETION_MAX_FILES` | `1000` | `DeletionHardGate` / `delete_path` | 超过即阻断，要求分拆或人工执行 |
 | `JCC_DELETION_CAUTION_BYTES` | `1048576`（1MiB） | `DeletionConfirmNode` | 超过软阈触发确认 |
@@ -125,10 +126,9 @@ flowchart TD
 | `JCC_DELETION_SOFT_DELETE` | `true` | `delete_path` / `file_delete` | 默认移入隔离区；显式 `false` 才物理删除 |
 
 | `JCC_DELETION_TRASH_RETENTION_DAYS` | `7` | `DeletionTrashService` | 隔离区保留天数；下次软删除时惰性清理过期条目 |
-| `JCC_DELETION_AI_REVIEW` | `true` | `DeletionSupervisor`（Bypass/Unattended） | 主管模型审核删除意图（事实+意图+阈值）；Ask 前置审核后做；超时/不可用 fail-closed |
-| `JCC_PERMISSION_MODE` | 宿主配置 | `DangerousCommandProtectionMiddleware` | Ask 人类确认；Bypass/Unattended 不请求用户，但删除强制 AI 主管 + Preview + 自确认指纹 |
+| `JCC_PERMISSION_MODE` | 宿主配置 | `DangerousCommandProtectionMiddleware` | Ask 人类确认；Bypass/Unattended 结构化删除由工具层主管审核，shell 删除由硬闸/Ask 处理 |
 | `JCC_USE_POWERSHELL_TOOL` | `false` | PowerShell 工具网关 | 未启用时 PowerShell 工具整体不可用 |
-| `JCC_POWERSHELL_PATH` | 自动探测 | `PowerShellSystemActuator` | 删除命令要求 `pwsh` 7.4+；`powershell.exe` 5.1 拒绝 |
+| `JCC_POWERSHELL_PATH` | 自动探测 | `PowerShellSystemActuator` | PowerShell 删除一律直拦（含 -File 脚本扫描与 -EncodedCommand 拒绝） |
 
 > 开关默认值的唯一真相：`resources/config/feature_flags.yaml`；`/doctor` 的 `[安全开关]` 节展示当前生效值。
 
@@ -257,7 +257,7 @@ tools:
 | YAML ↔ 枚举 ↔ 实读三方对账 | `Verify-FeatureFlagCatalog.py` | CI 门禁 | ✅ | ✅ 10 个 flags 与枚举一致 |
 | 人类审批信号（Ask → shell 跳过 AI 自证） | `PermissionApprovalScope` | `PermissionAwareToolExecutor` / `DeletionConfirmNode` | ✅ | ✅ 单测 `PermissionApprovedOnce_ShouldSkipTwoStage` |
 | 软删除隔离区 | `DeletionTrashService` | `delete_path` / `file_delete` | ✅ | ✅ 单测 3/3；真机两工具 `SoftDeleted` + TrashPath 审计 + 惰性到期清理 |
-| Bypass / Unattended 删除拒绝 | `DangerousCommandProtectionMiddleware` | `file_delete` / `delete_path` / shell | ✅ | ✅ 单测 `Bypass_*_ShouldReject`、`Unattended_FileDelete_ShouldReject` |
+| Bypass / Unattended 删除委托下层 | `DangerousCommandProtectionMiddleware` | `file_delete` / `delete_path` / shell | ✅ | ✅ 单测 `Bypass_*_ShouldDelegateToDownstream`、`Unattended_FileDelete_ShouldDelegateToDownstream` |
 | `/doctor` 展示执行工具与开关现状 | `DoctorCommand` 新增诊断节 | TUI/CLI | ✅ | ✅ 真机 `slash_call doctor` |
 | 新增执行工具必须同步两张 YAML | 文档 + 门禁 + 模板 | 开发流程 | ✅ | ✅ 门禁脚本 |
 

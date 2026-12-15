@@ -173,6 +173,28 @@ public class DeletionConfirmNodeTests {
     }
 
     [Fact]
+    public void MultipleTargets_OneReparsePoint_ShouldBlock() {
+        var node = new DeletionConfirmNode(
+            new PathAwareFactsProvider(), _argvHash, () => true, 1024 * 1024, 200_000, 1500);
+
+        var blocked = node.TryEvaluate("Remove-Item /test/link /test/file", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("多目标合并不能丢失任一目标的 ReparsePoint 事实");
+        msg!.Should().Contain("ReparsePoint");
+    }
+
+    [Fact]
+    public void MultipleTargets_OneIncompleteScan_ShouldBlock() {
+        var node = new DeletionConfirmNode(
+            new PathAwareFactsProvider(), _argvHash, () => true, 1024 * 1024, 200_000, 1500);
+
+        var blocked = node.TryEvaluate("Remove-Item /test/incomplete /test/file", null, null, null, out var msg);
+
+        blocked.Should().BeTrue("多目标合并不能丢失任一目标的枚举不完整事实");
+        msg!.Should().Contain("枚举不完整");
+    }
+
+    [Fact]
     public void RelativePath_ShouldUseWorkingDirectory() {
         var workDir = Path.GetTempPath();
         _fs.WriteAllText(Path.Combine(workDir, "ai", "out.bin"), new string('x', 2048));
@@ -371,6 +393,19 @@ public class DeletionConfirmNodeTests {
     /// <summary>事实提供者 stub — 返回固定事实，用于硬闸分支测试。</summary>
     private sealed class StubFactsProvider(DeletionFacts facts) : IDeletionFactsProvider {
         public DeletionFacts Compute(string targetPath, int maxFiles, int budgetMs) => facts;
+    }
+
+    /// <summary>按目标路径返回不同事实 — 验证多目标合并不会丢失链接/不完整信号。</summary>
+    private sealed class PathAwareFactsProvider : IDeletionFactsProvider {
+        public DeletionFacts Compute(string targetPath, int maxFiles, int budgetMs) => new() {
+            TargetPath = targetPath,
+            Status = DeletionPathStatus.Found,
+            TotalBytes = 1,
+            FileCount = 1,
+            MaxFileBytes = 1,
+            IsTargetReparsePoint = targetPath.EndsWith("link", StringComparison.OrdinalIgnoreCase),
+            IsIncomplete = targetPath.EndsWith("incomplete", StringComparison.OrdinalIgnoreCase),
+        };
     }
 
     [Fact]

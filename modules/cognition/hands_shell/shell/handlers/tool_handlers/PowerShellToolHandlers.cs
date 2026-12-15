@@ -76,20 +76,24 @@ public class PowerShellToolHandlers : ShellToolBase {
             if (gateResult is not null) return gateResult;
 
             var actuator = _registry.Get(SystemActuatorKind.PowerShell);
+            var workDir = string.IsNullOrEmpty(working_directory) ? _fs.GetCurrentDirectory() : working_directory;
             var deletionRejection = PowerShellDeletionGuard.Validate(command, actuator.ShellPath);
             if (deletionRejection is not null) {
                 var deletionDiag = ToolDiagnostic.Create("PowerShellDeletionBlocked", deletionRejection,
                     [new DiagnosticDetail("command", command)],
-                    ["改用 delete_path（结构化删除）或 Python 脚本；PowerShell 删除在任何版本下都不是删除主通道（ADR 0214）。"]);
+                    ["改用 delete_path（结构化删除）；PowerShell 删除在任何版本下都不是删除主通道（ADR 0214）。"]);
                 return ToolResultBuilder.Error().WithText(deletionRejection).WithDiagnostic(deletionDiag).Build();
             }
+
+            var fileScriptRejection = await ScanPowerShellFileScriptAsync(command, workDir, cancellationToken)
+                .ConfigureAwait(false);
+            if (fileScriptRejection is not null) return fileScriptRejection;
 
             if (string.IsNullOrWhiteSpace(command)) {
                 var diag = BuildCommandEmptyDiagnostic();
                 return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
             }
 
-            var workDir = string.IsNullOrEmpty(working_directory) ? _fs.GetCurrentDirectory() : working_directory;
             if (_psPermissionChecker is not null) {
                 var permResult = _psPermissionChecker.CheckPermission(
                     command, workDir, [], [], [], [], [], false);
@@ -489,6 +493,35 @@ public class PowerShellToolHandlers : ShellToolBase {
                 "Provide a valid .ps1 script file path.",
             ]);
     }
+
+    /// <summary>扫描 <c>powershell -File</c> 指向的脚本内容；无法读取或命中删除指令时拒绝执行。</summary>
+    private async Task<ToolResult?> ScanPowerShellFileScriptAsync(
+        string command, string workDir, CancellationToken cancellationToken) {
+        var scriptPath = PowerShellDeletionGuard.FindScriptPath(command);
+        if (scriptPath is null) return null;
+
+        var resolvedPath = ResolvePowerShellScriptPath(scriptPath, workDir);
+        var fileResult = await _fileOperationService
+            .ReadFileAsync(resolvedPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!fileResult.Success) {
+            var message = $"⛔ PowerShell -File 脚本无法读取，拒绝执行：{resolvedPath}";
+            var diagnostic = ToolDiagnostic.Create("PowerShellFileScriptUnreadable", message,
+                [new DiagnosticDetail("scriptPath", resolvedPath)],
+                ["改用 delete_path；-File 脚本必须可读且通过删除指令静态扫描。"]);
+            return ToolResultBuilder.Error().WithText(message).WithDiagnostic(diagnostic).Build();
+        }
+
+        var rejection = PowerShellDeletionGuard.ScanScript(fileResult.Content, resolvedPath);
+        if (rejection is null) return null;
+
+        var scriptDiagnostic = ToolDiagnostic.Create("PowerShellScriptDeletionBlocked", rejection,
+            [new DiagnosticDetail("scriptPath", resolvedPath)],
+            ["改用 delete_path 工具；脚本中的删除范围无法静态核验。"]);
+        return ToolResultBuilder.Error().WithText(rejection).WithDiagnostic(scriptDiagnostic).Build();
+    }
+
+    private static string ResolvePowerShellScriptPath(string scriptPath, string workDir) =>
+        Path.IsPathRooted(scriptPath) ? scriptPath : Path.Combine(workDir, scriptPath);
 
     internal static ToolDiagnostic BuildInvalidScriptExtensionDiagnostic(string scriptPath) {
         return ToolDiagnostic.Create(

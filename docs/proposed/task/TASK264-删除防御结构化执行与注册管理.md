@@ -8,6 +8,7 @@ updated: 2026-12-14
 
 - 状态：阶段一完成（注册表 + 开关 YAML + 结构化删除 + 硬闸 + PowerShell 防御），阶段二待续
 - 日期：2026-12-14
+- 复核（2026-12-16）：本任务中“Bypass/Unattended 删除拒绝”“PowerShell 5.1/7.4 分支”“file_delete 仅容量闸”等旧结论已被 ADR 0214 / TASK272 取代；当前实现以 ADR 0213/0214/0215 为准。
 - 关联：[ADR 0213](../adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[ADR 0211](../adr/security_concurrency/0211-deletion-size-facts-defense-in-depth.md)、[FIX009](../../implemented/fix/FIX009-二阶段确认第二轮被外层分类二次短路.md)、[FIX010](../../implemented/fix/FIX010-删除确认目标解析与逃逸面收口.md)
 
 ## 1. 调研结论

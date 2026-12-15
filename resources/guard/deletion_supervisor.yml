@@ -28,8 +28,8 @@ build_artifact_policy: |-
 
 shell_policy: |-
   PowerShell 删除一律由宿主直拦，不进入主管审核。
-  Shell 递归删除优先建议执行 AI 改用 delete_path；无人值守下可 approve，但必须在 reason 中写明目标与范围。
+  Shell 删除由宿主 DeletionConfirmNode 硬闸 + Ask 授权处理，不进入主管审核；无人值守下拒绝并引导 delete_path。
   bash 通配符/变量展开的删除目标无法核验时 reject。
 
 memory_limits_max_recent: 20
-memory_limits_max_notes_chars: 6000
+memory_limits_max_notes_chars: 65536

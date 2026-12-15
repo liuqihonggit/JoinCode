@@ -1,6 +1,12 @@
 # TASK272 — 删除主管 AI 审核、PowerShell 直拦与状态机回退
 
-- 状态：实施中（代码已落地，真机验收进行中）
+<!-- TASK-STATUS
+status: in_progress
+evidence: (none)
+updated: 2026-12-16
+-->
+
+- 状态：实施中（复核修复完成，主管真机待模型可用）
 - 日期：2026-12-16
 - 关联：[ADR 0214](../adr/security_concurrency/0214-deletion-supervisor-ai-review.md)、[ADR 0215](../adr/architecture/0215-state-machine-backtrack-cancel-resume.md)、[ADR 0213](../adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、TASK257
 
@@ -31,12 +37,12 @@
 |---|---|---|---|
 | `IDeletionSupervisor` + 请求/决策 DTO | 工具层 `FileToolHandlers`、`DeletionSupervisor` | ✅ | ✅ 单测（stub 主管） |
 | `deletion_supervisor.yml` + 加载器 | `DeletionSupervisorData.Default` | ✅ | ✅ `DeletionSupervisorDataTests` 3 项 |
-| 主管记忆 `.jcc/supervisor/` | `DeletionSupervisor.ReviewAsync` | ✅ | ⚠️ 单测覆盖写入路径，真机模型不可用未跑 |
+| 主管记忆 `.jcc/supervisor/` | `DeletionSupervisor.ReviewAsync` | ✅ | ⚠️ 未找到 `DeletionSupervisorMemory` 单测；真机模型不可用未跑 |
 | 中间件放行到下层 | Bypass/Unattended 删除 | ✅ | ✅ `DangerousCommandProtectionMiddlewareTests` 40 项 |
-| 工具层主管审核 | `delete_path` / `file_delete` | ✅ | ✅ `DeletePathApprovalTests` 6 项（stub） |
+| 工具层主管审核 | `delete_path` / `file_delete` | ✅ | ✅ `DeletePathApprovalTests` 8 项（delete_path 6 + file_delete 2，stub） |
 | 指纹可选 | `expected_fingerprint` | ✅ | ✅ 匹配/不匹配两用例 |
-| PowerShell 直拦 | `PowerShellToolHandlers` | ✅ | ✅ `PowerShellDeletionGuardTests` 8 项 |
-| 状态机回退/取消 | `DeletionJob` | ✅ | ✅ `DeletionJobTests` 9 项 |
+| PowerShell 直拦 | `PowerShellToolHandlers` | ✅ | ✅ `PowerShellDeletionGuardTests` 12 项（含 ri / -EncodedCommand / -File 路径） |
+| 状态机回退/取消 | `DeletionJob` | ✅ | ✅ `DeletionJobTests` 11 项（含 Expired 终态 / Channel / ApprovalKind） |
 | 提示词通道优先级 | 所有代理 | ✅ | ⚠️ 文本变更，真机行为待模型可用后复验 |
 
 ## 4. 真机验收记录
@@ -46,7 +52,7 @@
 | 无授权删除 | `jcc mcp_call delete_path {"path":".xxx/abtest/a.txt"}` | 拒绝：`删除需要人类授权`，文件仍在 |
 | 只读预览 | `jcc mcp_call delete_path {"path":".xxx/abtest/a.txt","dry_run":true}` | 返回事实与指纹，文件仍在 |
 | 主管审核通过 | 需要 Bypass/Unattended 真机 + 可用模型 | ❌ 本机 DeepSeek Key 401，未跑通（stub 覆盖 approve/reject/needPreview） |
-| PowerShell 删除（5.1） | `JCC_USE_POWERSHELL_TOOL=1 jcc mcp_call powershell {"command":"Remove-Item .xxx/abtest/a.txt"}` | 直拦：`PowerShell 删除被阻断：当前执行器是 Windows PowerShell 5.1`，文件仍在 |
+| PowerShell 删除（任意版本） | `JCC_USE_POWERSHELL_TOOL=1 jcc mcp_call powershell {"command":"Remove-Item .xxx/abtest/a.txt"}` | 直拦：`PowerShell 删除被阻断`，文件仍在；`-File` 脚本内容与 `-EncodedCommand` 单测覆盖 |
 | PowerShell 非删除命令 | 同上，`Get-ChildItem` | 放行（单测覆盖） |
 | 状态机回退/取消 | `DeletionJobTests.Backtrack_*` / `Cancelled_*` | 回退后可重新批准；执行后回退抛错；取消后终态 |
 

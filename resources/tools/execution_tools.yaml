@@ -24,7 +24,7 @@ tools:
     default_permission: ask
     bypass_shell_pipeline: false
     requires_pwsh7_for_deletion: false
-    description: 执行 Bash/CMD 命令；删除命令由 DeletionConfirmNode 两阶段确认 + 容量硬闸兜底
+    description: 执行 Bash/CMD 命令；删除命令由 DeletionConfirmNode 硬闸 + Ask 授权兜底，优先改用 delete_path
 
   - id: powershell
     category: powershell
@@ -34,7 +34,7 @@ tools:
     default_permission: ask
     bypass_shell_pipeline: false
     requires_pwsh7_for_deletion: true
-    description: 执行 PowerShell 命令；删除命令要求 pwsh 7.4+，5.1 环境拒绝
+    description: 执行 PowerShell 命令；删除命令一律直拦（含 -File 脚本扫描与 -EncodedCommand 拒绝）
 
   - id: powershell_script
     category: powershell
@@ -106,7 +106,7 @@ tools:
     default_permission: ask
     bypass_shell_pipeline: true
     requires_pwsh7_for_deletion: false
-    description: 单文件删除；写防御链备份 + DeletionFacts 容量硬闸 + 执行后存在性校验
+    description: 单文件删除；DeletionFacts + DeletionHardGate + dry_run 预览 + 执行后校验，备份在 Approved 后执行
 
   - id: delete_path
     category: file

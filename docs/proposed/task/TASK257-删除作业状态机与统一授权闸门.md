@@ -6,7 +6,8 @@ evidence: (none)
 updated: 2026-12-15
 -->
 
-- 状态：阶段一完成（阶段二待续）
+- 状态：阶段一完成（阶段二由 ADR 0214/0215 接手）
+- 复核（2026-12-16）：`DeletionCoordinator` 未落地，评估/授权/执行仍在 `FileToolHandlers`；§4.6 的 Auto/Plan/Unattended 与 Bypass 自批准规则已被 ADR 0214 取代。
 - 日期：2026-12-15
 - 关联：[ADR 0213](../adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[TASK264](./TASK264-删除防御结构化执行与注册管理.md)、[ADR 0211](../adr/security_concurrency/0211-deletion-size-facts-defense-in-depth.md)
 

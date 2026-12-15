@@ -89,6 +89,17 @@ public class ShellClassificationMiddlewareTests {
     }
 
     [Fact]
+    public async Task InvokeAsync_Destructive_HumanApproved_Defers() {
+        await using var sut = CreateDestructiveMiddleware();
+        var context = CreateContext("rm -rf ./target", null, null);
+        using var approval = JoinCode.Abstractions.Security.Permission.PermissionApprovalScope.EnterApprovedOnce();
+
+        await sut.InvokeAsync(context, static (_, _) => Task.CompletedTask, CancellationToken.None);
+
+        context.Result.Should().BeNull("人类 Ask 批准后外层分类必须退让，避免同一条删除被二次拦截");
+    }
+
+    [Fact]
     public async Task InvokeAsync_Destructive_WrongHash_StillBlocked() {
         await using var sut = CreateDestructiveMiddleware();
         var command = "rm -rf ./target";

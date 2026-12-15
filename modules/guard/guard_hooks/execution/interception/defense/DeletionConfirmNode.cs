@@ -1,9 +1,9 @@
 namespace Core.Hooks.Execution.Interception.Defense;
 
 /// <summary>
-/// 删除二阶段确认 node — 任何删除命令只要带有嫌疑信号（非空 / 容量超阈 / 递归强制 /
-/// 路径截断 / 祖先关系 / 容量不可核验），第一轮拒绝并回显<see cref="DeletionFacts"/>客观事实 +
-/// 确认码，要求 AI 原样重发命令并附 argv hash；第二轮逐字相等且 hash 匹配才放行（ADR 0211 §2.4）。
+/// 删除确认 node — 任何删除命令只要带有嫌疑信号（非空 / 容量超阈 / 递归强制 /
+/// 路径截断 / 祖先关系 / 容量不可核验），先回显<see cref="DeletionFacts"/>客观事实 +
+/// 确认码；hash 只防参数漂移，最终必须由人类 Ask 授权（TASK265 / ADR 0214）。
 /// <para>
 /// 与 ADR 0171 单次执行票据的区别：本 node 在 Bash 防御链内，不受票据短路；第二轮必须重新过链。
 /// 与 ADR 0113 argv-hash node 的关系：复用 <see cref="ArgvHashNode"/> 的 hash 算法（防意图反推），
@@ -18,6 +18,7 @@ public sealed class DeletionConfirmNode {
     private readonly int _budgetMs;
     private readonly long _warnBytes;
     private readonly int _maxDeleteFiles;
+    private readonly Func<bool> _isEnabled;
 
     /// <summary>删除确认专用确认模式（审计区分用）。</summary>
     public const string ConfirmReason = "DeletionConfirm";
@@ -86,7 +87,7 @@ public sealed class DeletionConfirmNode {
         int maxDeleteFiles) {
         _facts = facts ?? throw new ArgumentNullException(nameof(facts));
         _argvHash = argvHash ?? throw new ArgumentNullException(nameof(argvHash));
-        _ = isEnabled;
+        _isEnabled = isEnabled;
         _cautionBytes = cautionBytes > 0 ? cautionBytes : DefaultCautionBytes;
         _maxFiles = maxFiles > 0 ? maxFiles : DefaultMaxFiles;
         _budgetMs = budgetMs > 0 ? budgetMs : DefaultBudgetMs;
@@ -174,6 +175,12 @@ public sealed class DeletionConfirmNode {
         if (suspects.Count == 0) return false; // 非删除命令，或全部无嫌疑/空目标
         if (PermissionApprovalScope.Source == PermissionGrantSource.Human) return false; // 人类 Ask 已批准，且硬闸已通过
         var suspect = SelectRepresentative(suspects);
+
+        // 开关关闭只降级“首次 hash 提示”这条额外文案；Ask 授权与硬闸永远保留。
+        if (!_isEnabled()) {
+            rejection = BuildApprovalRequiredMessage(command, suspect);
+            return true;
+        }
 
         // ── 第二轮：逐字相等 + hash 匹配只防参数漂移；仍必须有 Ask 授权 ──
         if (confirmedCommand is not null) {
@@ -378,10 +385,27 @@ public sealed class DeletionConfirmNode {
             TotalBytes = facts.Sum(static f => f.TotalBytes),
             FileCount = facts.Sum(static f => f.FileCount),
             DirectoryCount = facts.Sum(static f => f.DirectoryCount),
+            ReparsePointCount = facts.Sum(static f => f.ReparsePointCount),
+            IsTargetReparsePoint = facts.Any(static f => f.IsTargetReparsePoint),
+            IsIncomplete = facts.Any(static f => f.IsIncomplete),
+            MaxFileBytes = facts.Max(static f => f.MaxFileBytes),
             IsLowerBound = facts.Any(static f => f.IsLowerBound),
+            IsBuildArtifact = facts.All(static f => f.IsBuildArtifact),
+            Fingerprint = CombineFingerprint(facts),
             Status = status,
             Truncation = truncation,
         };
+    }
+
+    /// <summary>合并多个目标的指纹 — 任一目标没有指纹时返回 null，避免产生不可核验的合成指纹。</summary>
+    private static string? CombineFingerprint(IReadOnlyList<DeletionFacts> facts) {
+        var fingerprints = new List<string>(facts.Count);
+        foreach (var fact in facts) {
+            if (string.IsNullOrWhiteSpace(fact.Fingerprint)) return null;
+            fingerprints.Add(fact.Fingerprint);
+        }
+        var payload = string.Join("\n", fingerprints);
+        return "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
     }
 
     /// <summary>事实层无法解析目标路径时 — 构造不可核验事实（fail-closed：按有嫌疑处理）。</summary>
@@ -435,6 +459,7 @@ public sealed class DeletionConfirmNode {
     // ════════════════════════════════════════════════════════════════════
 
     private static string BuildFirstRoundMessage(string command, DeletionFacts f, string hash) {
+        var retentionDays = FeatureFlagCatalog.GetInt("DeletionTrashRetentionDays");
         return $"""
             删除操作需要人类授权（第一轮）— 命令未执行，目标仍在。系统实测事实如下，非推测：
 
@@ -445,15 +470,16 @@ public sealed class DeletionConfirmNode {
 
             ✅ 正确执行：让用户在 Ask 权限确认中批准后重试；AI 不得自证
             ✅ 参数核对：原样重发并附 confirmed_command 与 argv_hash 只用于防漂移，不能替代 Ask
-            ✅ 更安全做法：改用 delete_path（默认移入 .jcc/trash，保留 7 天，可恢复）
+            ✅ 更安全做法：改用 delete_path（默认移入 .jcc/trash，保留 {retentionDays} 天，可恢复）
             ❌ 禁止：改写成 rmdir/cmd /c/del 别名、拆成多次小删除、切 Bypass — 其他防护层仍会审查
             ⚠️ 确认码由命令解析结果计算；没有人类 Ask，即使 hash 正确也不会执行。
             """;
     }
 
     /// <summary>Ask 统一闸门 — 第二轮 hash 正确但无人类授权时拒绝。</summary>
-    private static string BuildApprovalRequiredMessage(string command, DeletionFacts f) =>
-        $"""
+    private static string BuildApprovalRequiredMessage(string command, DeletionFacts f) {
+        var retentionDays = FeatureFlagCatalog.GetInt("DeletionTrashRetentionDays");
+        return $"""
         ⛔ 删除需要人类授权（当前未获批准）
 
         {BuildFactBlock(f)}
@@ -461,8 +487,9 @@ public sealed class DeletionConfirmNode {
         原始命令：{command}
 
         - 下一步：让用户在 Ask 权限确认中批准后重试；AI 不得自证。
-        - 或改用 delete_path（默认移入 .jcc/trash，保留 7 天，可恢复）。
+        - 或改用 delete_path（默认移入 .jcc/trash，保留 {retentionDays} 天，可恢复）。
         """;
+    }
 
     private static string BuildFactBlock(DeletionFacts f) =>
         $"""

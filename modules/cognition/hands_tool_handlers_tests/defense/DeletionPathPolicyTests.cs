@@ -51,4 +51,25 @@ public class DeletionPathPolicyTests {
         rejection.Should().NotBeNull();
         rejection!.Should().Contain("受保护");
     }
+
+    [Fact]
+    public void BuildArtifactUnderUserDocuments_ShouldReject() {
+        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrWhiteSpace(userProfile)) return;
+
+        var path = Path.Combine(userProfile, "Documents", "build", "out.dll");
+
+        var rejection = DeletionPathPolicy.Evaluate(path);
+
+        rejection.Should().NotBeNull("编译产物判定不能绕过用户敏感目录");
+        rejection!.Should().Contain("受保护");
+    }
+
+    [Fact]
+    public void BuildArtifactWithinProject_ShouldAllow() {
+        var projectRoot = Path.Combine(Path.GetTempPath(), "jcc-policy-project");
+        var path = Path.Combine(projectRoot, "bin", "Debug", "out.dll");
+
+        DeletionPathPolicy.Evaluate(path, projectRoot).Should().BeNull("项目根内的构建输出是合法删除目标");
+    }
 }

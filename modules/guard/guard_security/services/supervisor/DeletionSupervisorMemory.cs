@@ -118,6 +118,10 @@ internal sealed record DeletionDecisionRecord {
     public bool IsBuildArtifact { get; init; }
     /// <summary>是否在项目内。</summary>
     public bool IsWithinProject { get; init; }
+    /// <summary>决策时的删除开关快照。</summary>
+    public string FlagsSnapshot { get; init; } = string.Empty;
+    /// <summary>模型置信度（仅记录）。</summary>
+    public double Confidence { get; init; }
     /// <summary>结论。</summary>
     public string Verdict { get; init; } = string.Empty;
     /// <summary>理由。</summary>

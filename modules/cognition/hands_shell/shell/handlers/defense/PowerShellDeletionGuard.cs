@@ -15,7 +15,15 @@ namespace Tools.Handlers;
 /// </summary>
 internal static class PowerShellDeletionGuard {
     private static readonly FrozenSet<string> DeletionCommands = new[] {
-        "remove-item", "rm", "del", "erase", "rmdir", "rd",
+        "remove-item", "rm", "ri", "del", "erase", "rmdir", "rd",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly FrozenSet<string> EncodedCommandFlags = new[] {
+        "-encodedcommand", "-enc",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly FrozenSet<string> FileScriptFlags = new[] {
+        "-file",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     private static readonly FrozenSet<string> RecursiveFlags = new[] {
@@ -26,8 +34,9 @@ internal static class PowerShellDeletionGuard {
         "-include", "-filter", "-exclude",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>扫描脚本中的删除指令别名 — 防止 ri/rm 等 PowerShell 别名绕过。</summary>
     private static readonly FrozenSet<string> ScriptDeletionTokens = new[] {
-        "remove-item", " rm ", " rm-", "del ", "erase ", "rmdir", " rd ", "rd /s",
+        "remove-item", " rm ", " rm-", " ri ", "del ", "erase ", "rmdir", " rd ", "rd /s",
         "[system.io.directory]::delete", "[system.io.file]::delete",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
@@ -38,13 +47,29 @@ internal static class PowerShellDeletionGuard {
     internal static string? Validate(string command, string shellPath) {
         if (string.IsNullOrWhiteSpace(command)) return null;
         var tokens = Tokenize(command);
+        if (ContainsEncodedCommand(tokens)) {
+            return "⛔ PowerShell -EncodedCommand 被阻断：编码脚本无法静态核验是否包含删除指令。"
+                + "请改用 delete_path（结构化删除），或执行可读的 .ps1 脚本。";
+        }
         if (!ContainsDeletionCommand(tokens)) return null;
 
         // Windows 裸跑无可靠沙箱：PowerShell 删除一律直拦（ADR 0214），不区分版本与参数组合。
         var detail = BuildDeletionDetail(tokens, shellPath);
         return "⛔ PowerShell 删除被阻断：" + detail
-            + "。Windows 下 PowerShell 递归/通配符/异步删除语义不可控，请改用 delete_path（结构化删除，默认软删除到 .jcc/trash）或 Python 脚本。";
+            + "。Windows 下 PowerShell 递归/通配符/异步删除语义不可控，请改用 delete_path（结构化删除，默认软删除到 .jcc/trash）。";
     }
+
+    /// <summary>从 <c>-File</c> 参数中读取脚本路径；非脚本执行返回 null。</summary>
+    internal static string? FindScriptPath(string command) {
+        var tokens = Tokenize(command);
+        for (var i = 0; i < tokens.Count - 1; i++) {
+            if (FileScriptFlags.Contains(tokens[i].Trim('"', '\''))) return tokens[i + 1];
+        }
+        return null;
+    }
+
+    private static bool ContainsEncodedCommand(IReadOnlyList<string> tokens) =>
+        tokens.Any(static token => EncodedCommandFlags.Contains(token.Trim('"', '\'')));
 
     /// <summary>给出具体的命中原因，便于执行 AI 调整方案（不作为放行依据）。</summary>
     private static string BuildDeletionDetail(IReadOnlyList<string> tokens, string shellPath) {

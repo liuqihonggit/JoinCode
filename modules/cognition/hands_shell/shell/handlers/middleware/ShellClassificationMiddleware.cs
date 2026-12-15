@@ -33,7 +33,11 @@ public sealed partial class ShellClassificationMiddleware : ServiceEntity, IShel
             string.Equals(context.ConfirmedCommand, context.Command, StringComparison.Ordinal) &&
             ConfirmHashNode.ValidateArgvHash(context.Command, context.ArgvHash);
 
-        var dangerError = ClassifyCommand(context.Command, context.WorkingDirectory, confirmedSecondRound);
+        var dangerError = ClassifyCommand(
+            context.Command,
+            context.WorkingDirectory,
+            confirmedSecondRound,
+            PermissionApprovalScope.Source == PermissionGrantSource.Human);
         if (dangerError != null) {
             context.ClassificationError = dangerError;
             context.Result = dangerError;
@@ -47,14 +51,15 @@ public sealed partial class ShellClassificationMiddleware : ServiceEntity, IShel
     /// 使用 ICommandClassifier 对命令进行分类，返回危险命令的错误结果（或 null 表示安全）
     /// 优先使用 Guard 的 ICommandClassifier（AST 解析），回退到 DestructiveCommandAnalyzer（正则）
     /// </summary>
-    private ToolResult? ClassifyCommand(string command, string? workingDirectory, bool confirmedSecondRound) {
-        if (_commandClassifier is null) return ClassifyWithFallbackAnalyzer(command, confirmedSecondRound);
+    private ToolResult? ClassifyCommand(
+        string command, string? workingDirectory, bool confirmedSecondRound, bool humanApproved) {
+        if (_commandClassifier is null) return ClassifyWithFallbackAnalyzer(command, confirmedSecondRound, humanApproved);
 
         var shellCommand = ShellCommand.Parse(command);
         var classification = _commandClassifier.Classify(shellCommand, workingDirectory ?? string.Empty);
 
         if (classification.Category == CommandCategory.Destructive) {
-            if (confirmedSecondRound) return null; // 已通过二阶段确认闸，外层分类退让
+            if (confirmedSecondRound || humanApproved) return null; // 人类 Ask 批准或已通过二阶段确认闸，外层分类退让
             var warning = new StringBuilder();
             warning.AppendLine($"{StatusSymbol.Warning.ToValue()} Potentially dangerous command detected");
             warning.AppendLine();
@@ -103,10 +108,10 @@ public sealed partial class ShellClassificationMiddleware : ServiceEntity, IShel
     /// <summary>
     /// 回退分类器：使用 DestructiveCommandAnalyzer（正则匹配，无 AST 解析）— 提取自 ClassifyCommand,消除嵌套 if
     /// </summary>
-    private ToolResult? ClassifyWithFallbackAnalyzer(string command, bool confirmedSecondRound) {
+    private ToolResult? ClassifyWithFallbackAnalyzer(string command, bool confirmedSecondRound, bool humanApproved) {
         var dangerAnalysis = DestructiveCommandAnalyzer.Analyze(command);
         if (dangerAnalysis.IsDangerous) {
-            if (confirmedSecondRound) return null; // 已通过二阶段确认闸，外层分类退让
+            if (confirmedSecondRound || humanApproved) return null; // 人类 Ask 批准或已通过二阶段确认闸，外层分类退让
             var warning = new StringBuilder();
             warning.AppendLine($"{StatusSymbol.Warning.ToValue()} Potentially dangerous command detected");
             warning.AppendLine();

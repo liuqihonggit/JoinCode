@@ -83,12 +83,29 @@ public sealed record DeletionFacts {
 
     /// <summary>判断路径是否属于可再生编译产物目录（用户明确：编译产物可删）。</summary>
     /// <param name="path">路径。</param>
+    /// <param name="projectRoot">项目根；非空时要求目标在项目根内，避免把用户数据目录当构建产物。</param>
     /// <returns>命中返回 true。</returns>
-    public static bool IsBuildArtifactPath(string path) {
+    public static bool IsBuildArtifactPath(string path, string? projectRoot = null) {
         if (string.IsNullOrWhiteSpace(path)) return false;
-        var segments = path.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+        string fullPath;
+        try {
+            fullPath = Path.GetFullPath(path);
+        } catch {
+            return false;
+        }
+        if (!string.IsNullOrWhiteSpace(projectRoot) && !IsUnder(fullPath, projectRoot)) return false;
+        var segments = fullPath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
             StringSplitOptions.RemoveEmptyEntries);
         return segments.Any(static segment => BuildArtifactSegments.Contains(segment));
+    }
+
+    private static bool IsUnder(string fullPath, string root) {
+        var normalizedRoot = Path.GetFullPath(root)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var normalizedPath = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return normalizedPath.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase)
+            || normalizedPath.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || normalizedPath.StartsWith(normalizedRoot + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     private static readonly FrozenSet<string> BuildArtifactSegments = new[] {

@@ -84,22 +84,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
         }
 
         // 1. 检查非 Shell 工具的删除操作（如 file_delete）
-        // delete_path 的 dry_run 只枚举与计量、不删任何东西：拦掉它等于让用户连「会删什么」都看不到，
-        // 而预览本身不产生破坏，放行才能让用户先看清事实再决定。
-        if (IsDeletePathPreview(context)) {
-            if (_auditor is not null) {
-                await _auditor.Record(new CommandExecutionAuditEntry(
-                    DateTimeOffset.UtcNow,
-                    context.ToolName,
-                    CommandDangerLevel.LightValidation,
-                    context.CurrentMode,
-                    "DeletePreview",
-                    "delete_path 预览放行（未执行删除）")).ConfigureAwait(false);
-            }
-            await next(context, ct).ConfigureAwait(false);
-            return;
-        }
-
+        // delete_path 的 dry_run 已在方法顶部统一放行，此处不再重复判定。
         var deleteInfo = DetectDeleteOperation(context);
         if (deleteInfo is not null) {
             await HandleDeleteOperationAsync(context, deleteInfo).ConfigureAwait(false);
@@ -228,7 +213,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
 
     /// <summary>
     /// 处理删除操作 — 复用 FileDeletionRiskHandler 的消息构建逻辑
-    /// <para>Unattended 没有宿主可确认：红灯删除自动执行并写审计，避免管道返回 null 被兜底成 ask。</para>
+    /// <para>Unattended/Bypass 在 InvokeAsync 顶部已委托下层；本方法只处理 Auto/Ask/Plan，Unattended 分支仅作 fail-closed 防御。</para>
     /// </summary>
     private async ValueTask HandleDeleteOperationAsync(PermissionCheckContext context, DeleteOperationInfo deleteInfo) {
         var handler = _riskHandlers.GetValueOrDefault(CommandRisk.FileDeletion);
@@ -266,13 +251,11 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             break;
 
             case PermissionMode.Unattended:
-            // 无人值守没有宿主可确认：删除是不可撤回红线，直接拒绝并审计；
-            // 不允许「自动执行 + 事后审计」把 AI 的参数偏差变成不可恢复的数据丢失。
-            _logger?.LogWarning("无人值守模式拒绝文件删除: {Tool} ({Details})",
-                context.ToolName, deleteInfo.SourceDescription);
+            // 防御分支：真实路径在 InvokeAsync 顶部已委托工具层主管审核/硬闸。
+            // 若该分支可达，说明委托链被改动，必须 fail-closed，不能恢复成“无人值守一刀切拒绝”。
+            _logger?.LogError("Unattended 删除不应到达 HandleDeleteOperationAsync: {Tool}", context.ToolName);
             context.Result = ToolPermissionCheckResult.Rejected(
-                $"无人值守模式禁止删除操作（{deleteInfo.SourceDescription}）。请在前台确认后改用 delete_path 软删除（默认 .jcc/trash）。");
-            await RecordAuditAsync(context, CommandDangerLevel.Execution, riskContext, "RejectedUnattended").ConfigureAwait(false);
+                "内部删除委托未生效，已拒绝执行。请检查权限管道顺序，结构化删除应由工具层主管审核。");
             break;
 
             default:

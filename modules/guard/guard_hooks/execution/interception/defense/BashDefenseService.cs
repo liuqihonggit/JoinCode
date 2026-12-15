@@ -246,10 +246,10 @@ public sealed class BashDefenseService {
     }
 
     /// <summary>
-    /// 删除二阶段确认 — 委托 <see cref="DeletionConfirmNode"/>。
+    /// 删除确认 — 委托 <see cref="DeletionConfirmNode"/>。
     /// <para>
     /// 任何删除命令带嫌疑（非空 / 容量超阈 / 递归强制 / 路径截断 / 祖先 / 不可核验）时，
-    /// 第一轮拒绝并回显容量事实 + 确认码，第二轮须原样重发 + hash 匹配才放行（ADR 0211 §2.4）。
+    /// 第一轮回显容量事实 + 确认码；hash 只防漂移，最终必须由人类 Ask 授权（TASK265 / ADR 0214）。
     /// node 未注入（旧装配/测试）时直接放行。
     /// </para>
     /// </summary>

@@ -125,11 +125,33 @@ public static class DeletionHardGate {
             return true;
         }
 
-        return IsUnder(fullPath, Environment.GetFolderPath(Environment.SpecialFolder.Windows))
+        if (IsUnder(fullPath, Environment.GetFolderPath(Environment.SpecialFolder.Windows))
             || IsUnder(fullPath, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles))
             || IsUnder(fullPath, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86))
-            || IsUnder(fullPath, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));
+            || IsUnder(fullPath, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData))) {
+            return true;
+        }
+
+        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrWhiteSpace(userProfile)) return false;
+        if (fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            .Equals(userProfile.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase)) {
+            return true;
+        }
+        return IsInSensitiveUserDirectory(fullPath, userProfile);
     }
+
+    private static bool IsInSensitiveUserDirectory(string fullPath, string userProfile) {
+        foreach (var subdirectory in SensitiveUserSubdirectories) {
+            if (IsUnder(fullPath, Path.Combine(userProfile, subdirectory))) return true;
+        }
+        return false;
+    }
+
+    private static readonly string[] SensitiveUserSubdirectories = [
+        "Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music", "AppData",
+    ];
 
     private static bool IsUnder(string fullPath, string root) {
         if (string.IsNullOrWhiteSpace(root)) return false;

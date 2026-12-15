@@ -432,7 +432,7 @@ PR #1035 合入后用户要求 reset main 继续迁移。TASK235 仍留 15 个�
 <!-- 替代方案: 给 CLI 节点逐个加 Configuration 引用（违反依赖墙、每个 exe 多带配置程序集与 Yaml）；把 FeatureFlagCatalog 源码链接进每个工具节点并内嵌 YAML（13 份重复资源、双份编译）；保留白名单（留 27 行逃逸） -->
 <!-- 验证: slnx 0/0；5 个 CLI 节点与 3 原语工程 0/0；Verify-ComponentReferences 通过；门禁 858 参数 0 白名单（8.6s）+ 原白名单文件注入字面量判红；受影响定向测试 276 项全绿 -->
 
-## 11. 阶段七：台账收口——已可达未迁项、局部超参数与 WorkflowConstants 编译期常量（2026-12-16，TASK267）
+## 11. 阶段七：台账收口——已可达未迁项、局部超参数与 WorkflowConstants 编译期常量（2026-12-16，TASK268）
 
 PR #1038（TASK236）把参数目录下沉 Shared 并把时长字面量白名单清零后，用户追问「是不是可以继续清?」。按常量台账 + 作用域扫描复核，剩余 484 项里仍有三种可清的逃逸：TASK236 后已可达但仍标 `unreachable` 的 CLI 节点常量、散落在方法内的可调局部 `const`、以及因 C# 编译期约束滞留 `compiletime` 的 `WorkflowConstants` 时间/上限超参数。
 

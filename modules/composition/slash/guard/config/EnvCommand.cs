@@ -57,6 +57,9 @@ public sealed class EnvCommand : ChatCommandBase {
             TerminalHelper.NewLine();
             var maskedNote = masked > 0 ? $"（{masked} 个敏感值已脱敏）" : "";
             TerminalHelper.WriteLine($"{TerminalColors.Muted}共 {shown} 个环境变量{maskedNote}{AnsiStyleEnumConstants.Reset}");
+            // 90+ 行的输出翻找困难：明确给出按名过滤这条路（只按名字匹配，避免按值带出无关变量）
+            if (string.IsNullOrEmpty(filter))
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}用 /env <关键词> 按名称过滤（如 /env JCC）{AnsiStyleEnumConstants.Reset}");
         }
 
         return Task.FromResult(ChatCommandResult.Continue());

@@ -17,7 +17,7 @@ namespace JoinCode.CliNode.Web;
 /// 参数名与 [McpToolParameter] 特性逐一对应，说明不在此重复。
 /// </summary>
 internal static class WebCommands {
-    private const int MinChunkBytes = 1024 * 1024;
+    private static readonly int MinChunkBytes = FeatureFlagCatalog.GetInt("WebCommands.MinChunkBytes"); // yaml默认 1048576
 
     private static readonly FrozenDictionary<string, CliNodeHandler> Handlers =
         new Dictionary<string, CliNodeHandler>(StringComparer.Ordinal) {

@@ -148,9 +148,12 @@ public static class PowerShellToolPrompt {
     public static string GetPrompt(
         string? edition = null,
         bool backgroundTasksEnabled = true,
-        int defaultTimeoutMs = WorkflowConstants.ToolExecution.PowerShellDefaultTimeoutMs,
-        int maxTimeoutMs = 600000,
-        int maxOutputLength = WorkflowConstants.ToolExecution.MaxOutputLength) {
+        int? defaultTimeoutMs = null,
+        int? maxTimeoutMs = null,
+        int? maxOutputLength = null) {
+        var resolvedDefaultTimeoutMs = defaultTimeoutMs ?? WorkflowConstants.ToolExecution.PowerShellDefaultTimeoutMs;
+        var resolvedMaxTimeoutMs = maxTimeoutMs ?? FeatureFlagCatalog.GetInt("WorkflowConstants.ToolExecution.PowerShellMaxTimeoutMs");
+        var resolvedMaxOutputLength = maxOutputLength ?? WorkflowConstants.ToolExecution.MaxOutputLength;
         var backgroundNote = backgroundTasksEnabled
             ? BackgroundNoteEnabled
             : string.Empty;
@@ -165,8 +168,8 @@ public static class PowerShellToolPrompt {
             editionSection,
             backgroundNote,
             sleepGuidance,
-            maxTimeoutMs,
-            defaultTimeoutMs,
-            maxOutputLength);
+            resolvedMaxTimeoutMs,
+            resolvedDefaultTimeoutMs,
+            resolvedMaxOutputLength);
     }
 }

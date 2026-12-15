@@ -49,9 +49,9 @@ public sealed class ServiceMessageBus : IDisposable {
     /// <summary>
     /// 构造 ServiceMessageBus — 指定每通道最大历史记录数
     /// </summary>
-    /// <param name="maxHistoryPerChannel">每通道最大历史记录数，缺省使用 WorkflowConstants.Cache.MaxCacheItems</param>
-    public ServiceMessageBus(int maxHistoryPerChannel = WorkflowConstants.Cache.MaxCacheItems) {
-        _maxHistoryPerChannel = maxHistoryPerChannel;
+    /// <param name="maxHistoryPerChannel">每通道最大历史记录数，缺省使用 WorkflowConstants.Cache.MaxCacheItems（可由 YAML 覆盖）</param>
+    public ServiceMessageBus(int? maxHistoryPerChannel = null) {
+        _maxHistoryPerChannel = maxHistoryPerChannel ?? WorkflowConstants.Cache.MaxCacheItems;
     }
 
     /// <summary>消息接收事件 — 每条消息发布时触发</summary>

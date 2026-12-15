@@ -65,68 +65,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/abstractions/abstractions_primitives_configuration/src/app_data/WorkflowConstants.cs": {
-   "DefaultEventHistoryLimit": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "DefaultQRTokenTtlMs": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "DefaultSearchResultLimit": [
-    "int",
-    "compiletime",
-    "模式匹配（C# 要求编译期常量）"
-   ],
-   "LineCountThreshold": [
-    "int",
-    "compiletime",
-    "链式 const 引用（被其它 const 声明引用）"
-   ],
-   "ListItemThreshold": [
-    "int",
-    "compiletime",
-    "链式 const 引用（被其它 const 声明引用）"
-   ],
-   "LongTextThreshold": [
-    "int",
-    "compiletime",
-    "链式 const 引用（被其它 const 声明引用）"
-   ],
-   "MaxCacheItems": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxOutputLength": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxTurns": [
-    "int",
-    "compiletime",
-    "链式 const 引用（被其它 const 声明引用）"
-   ],
-   "PowerShellDefaultTimeoutMs": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "ShortTextThreshold": [
-    "int",
-    "compiletime",
-    "链式 const 引用（被其它 const 声明引用）"
-   ],
-   "StaleTimeoutDays": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/abstractions/abstractions_primitives_configuration/src/execution/FileOperationConfig.cs": {
    "ApiImageMaxBase64Size": [
     "int",
@@ -156,13 +94,13 @@
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliArgNormalizer.cs": {
    "MaxRestorableLength": [
     "int",
-    "unreachable",
-    "上游程序集（参数目录在其下游，反向引用会成环）"
+    "internal",
+    "MSYS 参数还原的防御性长度上限（防超长串逐字符扫描），非运行时可调项"
    ],
    "MinRestorableLength": [
     "int",
-    "unreachable",
-    "上游程序集（参数目录在其下游，反向引用会成环）"
+    "internal",
+    "MSYS 路径协议最小长度（盘符 + /Git/ + 名称），结构性边界"
    ]
   },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliNodeInheritanceResolver.cs": {
@@ -175,23 +113,23 @@
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliNodeRunner.cs": {
    "ExitAuthorizationRequired": [
     "int",
-    "unreachable",
-    "上游程序集（参数目录在其下游，反向引用会成环）"
+    "internal",
+    "CLI 工具节点退出码协议（126 = 需要授权），对外契约固定"
    ],
    "ExitHostUnavailable": [
     "int",
-    "unreachable",
-    "上游程序集（参数目录在其下游，反向引用会成环）"
+    "internal",
+    "CLI 工具节点退出码协议（3 = 宿主不可用），对外契约固定"
    ],
    "ExitInvalidArguments": [
     "int",
-    "unreachable",
-    "上游程序集（参数目录在其下游，反向引用会成环）"
+    "internal",
+    "CLI 工具节点退出码协议（2 = 参数非法），对外契约固定"
    ],
    "ExitSuccess": [
     "int",
-    "unreachable",
-    "上游程序集（参数目录在其下游，反向引用会成环）"
+    "internal",
+    "CLI 工具节点退出码协议（0 = 成功），对外契约固定"
    ],
    "FullHelpEntryLimit": [
     "int",
@@ -200,8 +138,8 @@
    ],
    "lineWidth": [
     "int",
-    "unreachable",
-    "上游程序集（参数目录在其下游，反向引用会成环）"
+    "internal",
+    "CLI 帮助文本排版宽度（显示契约，非运行时可调项）"
    ]
   },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliToolHelp.cs": {
@@ -209,18 +147,6 @@
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliToolSearch.cs": {
-   "ResultSummaryLimit": [
-    "int",
-    "unreachable",
-    "上游程序集（参数目录在其下游，反向引用会成环）"
-   ],
-   "TreeSummaryLimit": [
-    "int",
-    "unreachable",
-    "上游程序集（参数目录在其下游，反向引用会成环）"
    ]
   },
   "modules/abstractions/abstractions_primitives_utils/src/core/misc/AnsiStripper.cs": {
@@ -289,7 +215,7 @@
    "maxIter": [
     "int",
     "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "一年分钟数的算法搜索上界（366*24*60），结构边界"
    ]
   },
   "modules/abstractions/hands/system_actuator/SystemActuatorExecutionResult.cs": {
@@ -310,7 +236,7 @@
    "maxEditFileSize": [
     "long",
     "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "编辑工具 1GB 体积硬护栏（提示文案固定，安全护栏）"
    ]
   },
   "modules/abstractions/infrastructure/io/services/file_ops/FileStateCache.cs": {
@@ -461,13 +387,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/apps/cli/core/commands/core/CliToolCommand.cs": {
-   "defaultTimeoutSeconds": [
-    "int",
-    "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
-   ]
-  },
   "modules/apps/cli/core/commands/core/StdinForwarder.cs": {
    "BrokenPipeExitCode": [
     "int",
@@ -534,7 +453,7 @@
    "maxSafeSeconds": [
     "long",
     "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "时间换算防溢出上限（long.MaxValue / 1000），非可调项"
    ]
   },
   "modules/async_primitives/transport_impl/bridge/shared/messaging/BridgeDebugUtils.cs": {
@@ -802,8 +721,8 @@
    ],
    "crossSize": [
     "int",
-    "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "internal",
+    "桌面脉冲触摸叠加层准星尺寸（像素，显示几何契约）"
    ]
   },
   "modules/cognition/hands_core/desktop/pulse_overlay/PulseNativeMethods.cs": {
@@ -1068,8 +987,8 @@
   "modules/collections/structura/collections/SwissTable.Enumerators.cs": {
    "DictEntry": [
     "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
+    "internal",
+    "字典枚举器返回模式标志（1 = 返回 DictEntry，非可调项）"
    ],
    "KeyValuePair": [
     "int",
@@ -1107,7 +1026,7 @@
    "MaxSuggestions": [
     "int",
     "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "DI 报错候选提示条数上限（UX 显示契约）"
    ]
   },
   "modules/composition/composition/improvement/BehaviorProbe.cs": {
@@ -1127,15 +1046,8 @@
   "modules/composition/composition/node_registry/core/NodeServiceResolver.cs": {
    "MaxSuggestions": [
     "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/composition/slash/ai/info/InsightsCommand.cs": {
-   "chunkSize": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
+    "local",
+    "DI 服务解析失败时的候选提示条数上限（UX 显示契约）"
    ]
   },
   "modules/composition/slash/ai/model/SamplingCommand.cs": {
@@ -1145,18 +1057,11 @@
     "模式匹配（C# 要求编译期常量）"
    ]
   },
-  "modules/composition/slash/brain/session/CompactCommand.cs": {
-   "maxPtRetries": [
-    "int",
-    "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
-   ]
-  },
   "modules/composition/slash/brain/task/GoalCommand.cs": {
    "maxLength": [
     "int",
     "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "目标标题单行截断长度（显示契约）"
    ]
   },
   "modules/composition/slash/guard/config/DoctorCommand.cs": {
@@ -1181,11 +1086,36 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/composition/slash/hands/code/ExecuteCommand.cs": {
-   "maxLength": [
+  "modules/composition/slash/hands/tools/ToolsCommand.cs": {
+   "DetailLimit": [
     "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
+    "internal",
+    "显示阈值 —— 命中数超过它就不再逐个展开参数，只影响排版密度，不是运行期可调项"
+   ],
+   "FilteredNameLimit": [
+    "int",
+    "internal",
+    "显示阈值 —— 带关键词时名称名单最多列多少个，只影响排版长度，不是运行期可调项"
+   ],
+   "GroupCellWidth": [
+    "int",
+    "internal",
+    "排版参数 —— 分组概览单元格宽度，不是运行期可调项"
+   ],
+   "GroupColumns": [
+    "int",
+    "internal",
+    "排版参数 —— 分组概览每行打印几组（80 列终端不折行），不是运行期可调项"
+   ],
+   "GroupOverviewMinSize": [
+    "int",
+    "internal",
+    "显示阈值 —— 分组概览只列达到该规模的组，单工具前缀不占行，不是运行期可调项"
+   ],
+   "perLine": [
+    "int",
+    "local",
+    "工具名称名单每行打印个数（显示布局契约）"
    ]
   },
   "modules/composition/slash/infrastructure/stats/StatsRenderer.cs": {
@@ -1219,28 +1149,28 @@
    "MaxAllowedIfNesting": [
     "int",
     "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "构建期 AOT 分析规则阈值（生成器无运行参数目录依赖）"
    ]
   },
   "modules/generators/aot_safety_generator/rules/nullable_container/NullForgivingOperatorRule.cs": {
    "MaxGuardLookback": [
     "int",
     "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "构建期 AOT 分析规则回看窗口（生成器无运行参数目录依赖）"
    ]
   },
   "modules/generators/aot_safety_generator/rules/performance/ListContainsToHashSetRule.cs": {
    "threshold": [
     "int",
     "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "构建期 AOT 性能规则阈值（生成器无运行参数目录依赖）"
    ]
   },
   "modules/generators/mcp_tool_dispatch_generator/McpToolDispatchGenerator.Generate.cs": {
    "BatchCount": [
     "int",
     "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
+    "构建期源码生成器批处理数量（生成器无运行参数目录依赖）"
    ]
   },
   "modules/generators/mcp_tool_dispatch_generator/ServiceRegistrationGenerator.CodeEmitter.cs": {
@@ -1440,25 +1370,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/mcp/mcp_tool_dispatch/code_tools/CodeIndexToolHandlers.Explore.cs": {
-   "EdgeLimit": [
-    "int",
-    "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
-   ],
-   "FqnLimit": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/mcp/mcp_tool_dispatch/code_tools/LspToolHandlers.cs": {
-   "batchSize": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/mcp/mcp_tool_dispatch/core/aesthetic/MultiFieldAnalyzer.cs": {
    "FieldThreshold": [
     "int",
@@ -1477,30 +1388,10 @@
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
    ],
-   "LineCountThreshold": [
-    "int",
-    "compiletime",
-    "链式 const 引用（引用 WorkflowConstants 的 const）"
-   ],
-   "ListItemThreshold": [
-    "int",
-    "compiletime",
-    "链式 const 引用（引用 WorkflowConstants 的 const）"
-   ],
-   "LongTextThreshold": [
-    "int",
-    "compiletime",
-    "链式 const 引用（引用 WorkflowConstants 的 const）"
-   ],
    "MB": [
     "long",
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
-   ],
-   "ShortTextThreshold": [
-    "int",
-    "compiletime",
-    "链式 const 引用（引用 WorkflowConstants 的 const）"
    ]
   },
   "modules/mcp/mcp_tool_dispatch/core/handlers/CronToolHandlers.cs": {
@@ -1510,37 +1401,11 @@
     "默认参数值（C# 要求编译期常量）"
    ]
   },
-  "modules/mcp/mcp_tool_handlers/task/core/SleepToolHandlers.cs": {
-   "maxDuration": [
-    "int",
-    "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
-   ],
-   "maxWaitSeconds": [
-    "int",
-    "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
-   ]
-  },
   "modules/perception/code_index/analytics/GraphPersistence.cs": {
    "CurrentVersion": [
     "int",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/perception/code_index/embedding/EmbeddingIndex.cs": {
-   "maxLines": [
-    "int",
-    "compiletime",
-    "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "modules/perception/code_index/indexing/CodeIndexer.Build.cs": {
-   "MmapThreshold": [
-    "long",
-    "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
    ]
   },
   "modules/perception/eyes/lsp/core/LspDiagnosticRegistry.cs": {
@@ -1684,13 +1549,6 @@
     "特性参数（C# 要求编译期常量）"
    ]
   },
-  "modules/services/dream/task/DreamTaskState.cs": {
-   "MaxTurns": [
-    "int",
-    "compiletime",
-    "链式 const 引用（引用 WorkflowConstants 的 const）"
-   ]
-  },
   "modules/services/hub/app/Program.cs": {
    "DefaultPort": [
     "int",
@@ -1757,13 +1615,6 @@
     "默认参数值（C# 要求编译期常量）"
    ]
   },
-  "modules/tools/cli_nodes/groups/code/private/LspCommands.cs": {
-   "MaxLspFileSizeBytes": [
-    "int",
-    "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
-   ]
-  },
   "modules/tools/cli_nodes/groups/code/private/NotebookCommands.cs": {
    "PreviewLength": [
     "int",
@@ -1776,18 +1627,6 @@
     "int",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
-   ],
-   "TruncateAt": [
-    "int",
-    "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
-   ]
-  },
-  "modules/tools/cli_nodes/groups/media/private/MediaCommands.cs": {
-   "steps": [
-    "int",
-    "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
    ]
   },
   "modules/tools/cli_nodes/groups/media/private/MediaNative.cs": {
@@ -1912,8 +1751,8 @@
    ],
    "NullBrush": [
     "int",
-    "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+    "internal",
+    "Win32 GDI 预定义画刷索引（NULL_BRUSH = 5，系统协议常量）"
    ],
    "SW_SHOWNOACTIVATE": [
     "int",
@@ -1967,27 +1806,8 @@
    ],
    "cross": [
     "int",
-    "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
-   ]
-  },
-  "modules/tools/cli_nodes/groups/search/private/SearchCommands.cs": {
-   "DefaultHeadLimit": [
-    "int",
-    "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
-   ],
-   "MaxOutputChars": [
-    "int",
-    "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
-   ]
-  },
-  "modules/tools/cli_nodes/groups/system/private/SystemCommands.cs": {
-   "MaxSleepSeconds": [
-    "int",
-    "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+    "internal",
+    "触摸叠加层准星臂长（像素，显示几何契约）"
    ]
   },
   "modules/tools/cli_nodes/groups/web/private/WebCommands.cs": {
@@ -2000,37 +1820,6 @@
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）"
-   ],
-   "MinChunkBytes": [
-    "int",
-    "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
-   ]
-  },
-  "modules/tools/gh/handlers/GitHubToolHandlers.RunWait.cs": {
-   "maxLines": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/tools/gh/log_fetcher/GitHubRunLogFetcher.cs": {
-   "maxNonSuccessDisplay": [
-    "int",
-    "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
-   ],
-   "maxSuccessDisplay": [
-    "int",
-    "local",
-    "方法内局部常量（作用域局部，非全局可调参数）"
-   ]
-  },
-  "modules/tools/gh/log_fetcher/GitHubRunLogFilterRunner.Fetch.cs": {
-   "LineBatchSize": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/tools/github_client/GitHubApiClient.LogStreams.cs": {
@@ -2066,17 +1855,17 @@
    "iterations": [
     "int",
     "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+    "独立基准验证程序（零项目引用，无法访问参数目录）"
    ],
    "topK": [
     "int",
     "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+    "独立基准验证程序（零项目引用，无法访问参数目录）"
    ],
    "warmup": [
     "int",
     "unreachable",
-    "独立工具节点/顶层语句程序（不引用 Abstractions 依赖链）"
+    "独立基准验证程序（零项目引用，无法访问参数目录）"
    ]
   },
   "native_gui/src/NativeGui.Core/web_host/DshConPty.cs": {
@@ -2178,8 +1967,8 @@
   "native_gui/src/NativeGui.Core/web_host/DshTranscriptProjector.cs": {
    "Step": [
     "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
+    "internal",
+    "转录投影事件固定 step 序号（协议字段值）"
    ]
   },
   "native_gui/src/NativeGui.Core/web_host/DshTurnRunner.cs": {
@@ -2346,11 +2135,6 @@
    ]
   },
   "native_tui/src/NativeTui.Core/repl/MessageRenderer.Tool.cs": {
-   "BlinkIntervalMs": [
-    "int",
-    "local",
-    "方法内局部常量（动画闪烁方波周期，方法内自用）"
-   ],
    "ErrorBodyIndent": [
     "int",
     "internal",
@@ -2812,38 +2596,6 @@
     "uint",
     "internal",
     "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
-   ]
-  },
-  "modules/composition/slash/hands/tools/ToolsCommand.cs": {
-   "DetailLimit": [
-    "int",
-    "internal",
-    "显示阈值 —— 命中数超过它就不再逐个展开参数，只影响排版密度，不是运行期可调项"
-   ],
-   "FilteredNameLimit": [
-    "int",
-    "internal",
-    "显示阈值 —— 带关键词时名称名单最多列多少个，只影响排版长度，不是运行期可调项"
-   ],
-   "GroupOverviewMinSize": [
-    "int",
-    "internal",
-    "显示阈值 —— 分组概览只列达到该规模的组，单工具前缀不占行，不是运行期可调项"
-   ],
-   "GroupColumns": [
-    "int",
-    "internal",
-    "排版参数 —— 分组概览每行打印几组（80 列终端不折行），不是运行期可调项"
-   ],
-   "GroupCellWidth": [
-    "int",
-    "internal",
-    "排版参数 —— 分组概览单元格宽度，不是运行期可调项"
-   ],
-   "perLine": [
-    "int",
-    "local",
-    "方法内局部常量（每行打印几个工具名，作用域局部）"
    ]
   }
  }

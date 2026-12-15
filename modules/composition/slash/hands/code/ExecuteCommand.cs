@@ -100,7 +100,7 @@ public sealed partial class ExecuteCommand : ChatCommandBase {
 
     /// <summary>截断过长的编译/运行输出，避免一次错误刷满整个终端。</summary>
     private static string TrimDetail(string detail) {
-        const int maxLength = 4000;
+        var maxLength = FeatureFlagCatalog.GetInt("ExecuteCommand.MaxOutputDetailChars"); // yaml默认 4000
         return detail.Length <= maxLength ? detail : detail[..maxLength] + "\n...（输出已截断）";
     }
 }

@@ -203,7 +203,7 @@ internal static partial class MediaCommands {
         CheckInteractive();
         User32.SetCursorPos(fx, fy);
         SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
-        const int steps = 20;
+        var steps = FeatureFlagCatalog.GetInt("MediaCommands.MoveSteps"); // yaml默认 20
         for (var i = 1; i <= steps; i++) {
             User32.SetCursorPos(fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps);
             await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.MoveStepDelayMs"), ct).ConfigureAwait(false);
@@ -265,7 +265,7 @@ internal static partial class MediaCommands {
         CheckInteractive();
         User32.SetCursorPos(fx, fy);
         SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
-        const int steps = 20;
+        var steps = FeatureFlagCatalog.GetInt("MediaCommands.MoveSteps"); // yaml默认 20
         for (var i = 1; i <= steps; i++) {
             User32.SetCursorPos(fx + (tx - fx) * i / steps, fy + (ty - fy) * i / steps);
             await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaCommands.MoveStepDelayMs"), ct).ConfigureAwait(false);

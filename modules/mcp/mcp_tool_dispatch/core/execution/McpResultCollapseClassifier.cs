@@ -71,10 +71,10 @@ public sealed record CollapseClassification(
 /// MCP 结果折叠分类器 - 根据内容类型和长度决定是否需要折叠显示
 /// </summary>
 public static class McpResultCollapseClassifier {
-    private const int ShortTextThreshold = WorkflowConstants.Collapse.ShortTextThreshold;
-    private const int LongTextThreshold = WorkflowConstants.Collapse.LongTextThreshold;
-    private const int ListItemThreshold = WorkflowConstants.Collapse.ListItemThreshold;
-    private const int LineCountThreshold = WorkflowConstants.ContextCompression.LineCountThreshold;
+    private static readonly int ShortTextThreshold = WorkflowConstants.Collapse.ShortTextThreshold;
+    private static readonly int LongTextThreshold = WorkflowConstants.Collapse.LongTextThreshold;
+    private static readonly int ListItemThreshold = WorkflowConstants.Collapse.ListItemThreshold;
+    private static readonly int LineCountThreshold = WorkflowConstants.ContextCompression.LineCountThreshold;
 
     private static readonly Regex CodeBlockPattern = new(
         @"```[\s\S]*?```|`[^`]+`",

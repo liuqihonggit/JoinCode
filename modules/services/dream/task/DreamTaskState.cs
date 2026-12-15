@@ -63,7 +63,7 @@ public sealed class DreamTaskState {
     /// <summary>
     /// 最大保留回合数
     /// </summary>
-    private const int MaxTurns = WorkflowConstants.Dream.MaxTurns;
+    private static readonly int MaxTurns = WorkflowConstants.Dream.MaxTurns;
 
     /// <summary>
     /// 添加新的回合记录

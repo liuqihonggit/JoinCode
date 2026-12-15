@@ -431,3 +431,34 @@ PR #1035 合入后用户要求 reset main 继续迁移。TASK235 仍留 15 个�
 <!-- 原因: 白名单根因是目录位置过高，导致 14 个可迁文件被依赖边界挡在门外；继续保留白名单会让「裸写时长」门禁形同虚设。Shared 是被所有原语引用的叶子，下沉不产生环也满足组件打包约束 -->
 <!-- 替代方案: 给 CLI 节点逐个加 Configuration 引用（违反依赖墙、每个 exe 多带配置程序集与 Yaml）；把 FeatureFlagCatalog 源码链接进每个工具节点并内嵌 YAML（13 份重复资源、双份编译）；保留白名单（留 27 行逃逸） -->
 <!-- 验证: slnx 0/0；5 个 CLI 节点与 3 原语工程 0/0；Verify-ComponentReferences 通过；门禁 858 参数 0 白名单（8.6s）+ 原白名单文件注入字面量判红；受影响定向测试 276 项全绿 -->
+
+## 11. 阶段七：台账收口——已可达未迁项、局部超参数与 WorkflowConstants 编译期常量（2026-12-16，TASK267）
+
+PR #1038（TASK236）把参数目录下沉 Shared 并把时长字面量白名单清零后，用户追问「是不是可以继续清?」。按常量台账 + 作用域扫描复核，剩余 484 项里仍有三种可清的逃逸：TASK236 后已可达但仍标 `unreachable` 的 CLI 节点常量、散落在方法内的可调局部 `const`、以及因 C# 编译期约束滞留 `compiletime` 的 `WorkflowConstants` 时间/上限超参数。
+
+### D21：已可达未迁项与局部超参数全量迁入目录
+- 迁入主目录 37 项（858 → 895 参数），TUI 1 项（76 → 77）：9 项 CLI 节点（`CliToolSearch`、`LspCommands`、`FilePatchCommands`、`MediaCommands.MoveSteps`、`SearchCommands`、`SystemCommands.MaxSleepSeconds`、`WebCommands.MinChunkBytes`）、15 项局部/输出/性能超参数（`CliToolCommand`、`CompactCommand`、`CodeIndexer`、`GitHubRunLogFetcher`、`SleepToolHandlers`、`CodeIndexToolHandlers`、`InsightsCommand`、`ExecuteCommand`、`LspToolHandlers`、`EmbeddingIndex`、`GitHubToolHandlers.RunWait`、`GitHubRunLogFilterRunner`）、12 项 `WorkflowConstants` 编译期常量、1 项 `PowerShellToolPrompt` 内联默认（`PowerShellMaxTimeoutMs = 600000`）。
+- `file`/`search` 两个 CLI 分组补 `JoinCode.Abstractions.Configuration.FeatureFlags` 全局 using；其余被改工程均已具备。
+- NativeTui 保持零项目依赖：`MessageRenderer.Tool` 两处闪烁周期共用 `tui_params.yml` 的 `MessageRenderer.ToolBlinkIntervalMs`（`TuiParams.GetInt`）。
+
+### D22：把「C# 编译期约束」与「业务不可调」分开
+- `WorkflowConstants` 12 项改 `static readonly = FeatureFlagCatalog.GetInt(...)`；消费点把编译期依赖改成运行期解析：
+  - 默认参数值 → 可空参数 + 方法内 fallback（`ServiceMessageBus` ctor、`BridgeUI.GenerateQRDataAsync`、`IAnalyticsService/AnalyticsService.GetEventHistory`、`CronCreateToolPrompt.GetPrompt`、`PowerShellToolPrompt.GetPrompt`）；
+  - 关系模式 `is < 1 or > 常量` → 布尔比较（`PlanModeToolHandlers`）；
+  - 链式 `const` → `static readonly`（`McpResultCollapseClassifier` 4 别名、`DreamTaskState.MaxTurns`）。
+- 结论：此前标 `compiletime` 的项目中，只有真正需要编译期常量语义的才应保留（特性参数/数组尺寸/链式声明）；默认参数与模式匹配可以先改 API 形态再进目录。
+
+### D23：台账按作用域校准，`unreachable` 缩到真正无依赖程序
+- `--write` 清 42 条已迁移过期项；`unreachable` 21 → 3：9 项迁入目录，9 项已可达但结构性常量按真实原因重归 `internal`（CLI 退出码协议 4 + 排版宽度 1 + Win32 NULL_BRUSH/准星几何 2 + MSYS 参数解析护栏 2）；仅 `simd_vector_verify/Program.cs` 3 项（零项目引用独立基准程序）保留。
+- 9 项误标 `compiletime` 的局部常量：6 项迁入目录，3 项重归（`DictEntry`/`Step` → `internal`，`NodeServiceResolver.MaxSuggestions` → `local`）；另把剩余 `local` 原因细化为显示/算法/生成器契约。
+- 结果：台账 484 → 442 项（compiletime=151 / local=11 / unreachable=3 / internal=277）。
+
+### 边界与诚实记录
+- 不迁：剩余 151 项 `compiletime` 中多数仍是特性参数/数组尺寸/接口默认值/模式匹配；非时长内联数值与纯算法系数（`Math.Pow(2, retry)`、倍率、夹逼）按 ADR 0023 保持；`simd_vector_verify` 独立基准程序无依赖链。
+- 验收：门禁 `10 开关 / 6 阈值 / 895 参数 / 77 TUI 参数`（8.1s，负向孤立 key 判红）；台账 `442 项在册`；slnx 0 警告 0 错误；NativeTui.Core/Host 0/0；定向单测 4838 项全绿（含 NativeTui 3468，首次 1 项偶发 `RepeatedQuery_ReplyRoutesToLatestOnly` 单跑通过后全量重跑全绿）；真机 `/doctor params composition` 显示 27 项新参数且 `JCC_PARAM_COMPACT_COMMAND_MAX_PT_RETRIES=7` 覆盖生效。
+
+<!-- 🤖 Auto Decision: 2026-12-16 -->
+<!-- 决策: 把 TASK236 后已可达的 CLI 节点常量、15 项局部超参数与 12 项 WorkflowConstants 编译期超参数迁入 YAML；默认参数改可空 fallback、关系模式改布尔比较；台账按作用域校准，unreachable 收缩到仅独立基准程序 3 项 -->
+<!-- 原因: 用户要求继续清；目录下沉后旧 unreachable 分类已过期，部分 local/compiletime 归类与真实作用域不符，且 WorkflowConstants 中的缓存容量/worktree 天数/QR TTL/折叠阈值/搜索上限都是典型可调超参数，不能因 C# const 语法永久硬编码 -->
+<!-- 替代方案: 停在 858 参数（留下 37 项可调硬编码并对用户谎称已清完）；直接全量改 151 项 compiletime（大量特性/数组尺寸/接口签名无收益且高风险）；把台账当静态文档只改计数不做作用域核对（分类语义失真） -->
+<!-- 验证: 门禁 895 参数/77 TUI + 孤立 key 负向判红；台账 442 项（compiletime=151/local=11/unreachable=3/internal=277）；slnx 与 NativeTui 工程 0/0；定向单测 4838 全绿；真机 /doctor 参数展示与环境变量覆盖生效 -->

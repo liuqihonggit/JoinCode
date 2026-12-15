@@ -397,7 +397,7 @@ public sealed class InsightsCommand : ChatCommandBase {
         IChatService chatService,
         CancellationToken cancellationToken,
         ILogger? logger = null) {
-        const int chunkSize = 25000;
+        var chunkSize = FeatureFlagCatalog.GetInt("InsightsCommand.ChunkSize"); // yaml默认 25000
         var chunks = new List<string>();
 
         for (var i = 0; i < transcriptText.Length; i += chunkSize) {

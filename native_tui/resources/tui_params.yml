@@ -309,3 +309,7 @@ params:
     type: long
     default: 3000
     description: "未注入提示词时提示停留时长（毫秒）"
+  - key: MessageRenderer.ToolBlinkIntervalMs
+    type: int
+    default: 600
+    description: "工具行状态圆点闪烁方波周期（毫秒）"

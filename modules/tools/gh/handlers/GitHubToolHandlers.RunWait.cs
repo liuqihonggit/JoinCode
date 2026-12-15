@@ -172,7 +172,7 @@ public partial class GitHubToolHandlers {
     /// </summary>
     private async Task<string> FetchFailedJobLogsInlineAsync(string owner, string repo, string runId, List<long>? jobIds, CancellationToken ct) {
         if (_logFilterRunner is null) return "(日志过滤运行器未初始化)";
-        const int maxLines = 200;
+        var maxLines = FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitLogMaxLines"); // yaml默认 200
         var sb = new StringBuilder();
         var lineCount = 0;
         try {

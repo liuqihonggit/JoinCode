@@ -61,7 +61,7 @@ public sealed class StatusCommandTest {
         output.Should().Contain("供应商:     OpenAI");
         output.Should().Contain("API密钥:");
         output.Should().Contain("未配置", "无 ProviderDefinitionRegistry 时 API Key 应显示未配置");
-        output.Should().Contain("MCP工具:");
+        output.Should().Contain("可用工具:", "标签要说明统计口径，原来叫 MCP工具: 401 个既像报错又像 401 错误码");
         output.Should().Contain("未注册", "ToolRegistry 缺失时应说明未注册");
         output.Should().Contain("总消息数:   3");
         output.Should().Contain("用户输入:   2");
@@ -79,6 +79,16 @@ public sealed class StatusCommandTest {
 
         output.Should().Contain("供应商:     OpenAI");
         output.Should().NotContain("供应商:     -");
+    }
+
+    [Fact]
+    public async Task Execute_WithoutModel_ShowsSelectionHint() {
+        // 真机（全新配置）：/status 只印「当前模型: -」，用户分不清是自己没配还是坏了。
+        var (cmd, context) = Arrange();
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未设置（用 /model <model-id> 选择）");
     }
 
     [Fact]
@@ -170,8 +180,8 @@ public sealed class StatusCommandTest {
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        output.Should().Contain("MCP工具:");
-        output.Should().Contain("2 个", "注册表存在但没有工具时不能说「已注册」，要报真实数量");
+        output.Should().Contain("可用工具:");
+        output.Should().Contain("2 个（内置 + MCP）", "注册表存在但没有工具时不能说「已注册」，要报真实数量与口径");
     }
 
     [Fact]

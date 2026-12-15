@@ -301,7 +301,7 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     private void RenderEscHint(Screen screen, Rect frame, Theme theme, PermissionFormKind kind)
     {
         _ = kind;
-        var text = " Esc to cancel";
+        var text = " Esc 取消";
         if (Coordinator.ExplanationEnabled)
         {
             text += Coordinator.ExplanationVisible ? " · ctrl+e 收起解释" : " · ctrl+e 解释";

@@ -75,7 +75,7 @@
 |---|---|---|---|---|---|
 | `/ask` | 需求澄清模式 — AI 多轮提问帮你明确需求 | description | ?? | — | — |
 | `/context` | 显示当前会话上下文统计 | — | — | — | — |
-| `/help` | 显示可用命令帮助 | — | ? | 是 | — |
+| `/help` | 显示常用命令或指定命令帮助 | — | ? | 是 | — |
 | `/insights` | AI生成会话洞察分析 | mode=stats\|deep\|report | — | — | — |
 | `/release-notes` | 查看版本发布说明 | version | — | — | 是 |
 | `/stats` | 查看会话统计 | scope=today\|total\|7d\|30d\|all\|session | stat | 是 | — |

@@ -208,7 +208,7 @@ public sealed class PermissionDialogTests
         Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 7, 0, 24));
         Assert.Equal(0, screen[7, 1].StyleId);
 
-        Assert.Equal(" Esc to cancel", RowText.Of(screen, 12, 0, 14));
+        Assert.Equal(" Esc 取消", RowText.Of(screen, 12, 0, 9));
         Assert.Equal(dim, screen[12, 1].StyleId);
     }
 
@@ -263,7 +263,7 @@ public sealed class PermissionDialogTests
         var coordinator = BeginCoordinator();
         new PermissionRequestItem(coordinator).Render(screen, new Rect(0, 0, 60, 14), Theme.Dark);
 
-        Assert.Contains("Esc to cancel", RowText.Of(screen, 12, 0, 60));
+        Assert.Contains("Esc 取消", RowText.Of(screen, 12, 0, 60));
         Assert.Contains("Tab 修改说明", RowText.Of(screen, 12, 0, 60));
     }
 

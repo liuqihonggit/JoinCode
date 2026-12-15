@@ -198,10 +198,34 @@ public static class SpinnerVerbs
         "Zigzagging",
     ];
 
+    /// <summary>中文界面随机动词表（与 <see cref="All"/> 的英文基准表分离，避免中文界面出现英文随机词）。</summary>
+    public static readonly string[] ChineseAll =
+    [
+        "思考中",
+        "分析中",
+        "梳理中",
+        "编写中",
+        "整理中",
+        "处理中",
+        "查找中",
+        "推演中",
+        "规划中",
+        "构思中",
+        "计算中",
+        "琢磨中",
+        "核对中",
+        "汇总中",
+        "探索中",
+    ];
+
     /// <summary>随机选一个动词；表空兜底 "Working"（基准 sample(...) ?? "Working"）。</summary>
     public static string Sample(Random random, IReadOnlyList<string>? verbs = null)
     {
         var table = verbs ?? All;
         return table.Count > 0 ? table[random.Next(table.Count)] : "Working";
     }
+
+    /// <summary>中文界面随机选一个动词；表空兜底 "处理中"。</summary>
+    public static string SampleChinese(Random random) =>
+        ChineseAll.Length > 0 ? ChineseAll[random.Next(ChineseAll.Length)] : "处理中";
 }

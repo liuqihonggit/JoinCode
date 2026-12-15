@@ -62,11 +62,11 @@ public static partial class MessageRenderer
         screen.WriteText(frame.Y, frame.X + 5, label, 0, frame.Right);
     }
 
-    /// <summary>渲染权限取消提示行 — 1 空格缩进 dim（基准 "Esc to cancel"）。</summary>
+    /// <summary>渲染权限取消提示行 — 1 空格缩进 dim（中文界面统一为「Esc 取消」）。</summary>
     public static void RenderPermissionEscHint(Screen screen, Rect frame, Theme theme)
     {
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, " Esc to cancel", dim, frame.Right);
+        screen.WriteText(frame.Y, frame.X, " Esc 取消", dim, frame.Right);
     }
 
     /// <summary>渲染模型选择器标题行 — 1 空格缩进 + bold permission 色（M7-6，基准 "Select model" remember bold）。</summary>

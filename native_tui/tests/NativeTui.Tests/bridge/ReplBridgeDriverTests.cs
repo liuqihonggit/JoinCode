@@ -739,6 +739,19 @@ public sealed class ReplBridgeDriverTests
         Assert.Equal(["partial output"], streamingItem.DisplayLines);
     }
 
+    /// <summary>有部分正文时被打断 — 定格已见输出之外补一条明确的“已中断”旁白，避免半截回答被当作完整结果。</summary>
+    [Fact]
+    public void Apply_TurnInterrupted_WithPartialAnswer_AddsInterruptedNotice()
+    {
+        _driver.Apply(new BridgeEvent.TurnStarted());
+        _driver.Apply(new BridgeEvent.TokenDelta(14, "partial answer"));
+        _driver.Apply(new BridgeEvent.TurnInterrupted());
+
+        var notice = Assert.Single(_view.Messages.Items.OfType<SystemNoticeItem>());
+        Assert.Contains("已中断", notice.Text);
+        Assert.Contains(_view.Messages.Items, item => item is AssistantMessageItem);
+    }
+
     /// <summary>TASK065 P3 — 新 tool_call 到达旧流式项定格（引用清空不删项 —
     /// 引擎漏发上一工具 tool_result 时不串新工具输出到旧尾巴）。</summary>
     [Fact]

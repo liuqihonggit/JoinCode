@@ -128,7 +128,7 @@ public sealed class LoginCommand : ChatCommandBase {
         // Hub 形态（ADR 0155）：凭据落在本机登录存储，Hub 每次请求都按名读同一份凭据，
         // 所以登录即生效，不需要重启 jcchub —— 这句提示是给「以为要重启守护进程」的用户看的。
         // TASK211 — 不点名具体文件：Hub 的凭据也可能来自供应商环境变量，点名文件会把用户引到错的地方。
-        if (string.Equals(context.GetCommandServices().WorkflowConfig?.Provider?.Vendor, "hub", StringComparison.OrdinalIgnoreCase))
+        if (IsHubProvider(context.GetCommandServices().WorkflowConfig?.Provider))
             TerminalHelper.WriteLine($"{TerminalColors.Muted}  Hub 与 jcc 共用同一份登录凭据，凭据即时生效{AnsiStyleEnumConstants.Reset}");
 
         return Task.CompletedTask;
@@ -161,16 +161,20 @@ public sealed class LoginCommand : ChatCommandBase {
         var providers = registry.GetRegisteredProviders();
         if (providers.Length == 0) return defaultProvider;
 
-        TerminalHelper.WriteLine($"{TerminalColors.Muted}可登录的供应商（内置端点 = 只需 API Key）:{AnsiStyleEnumConstants.Reset}");
+        // 列表直接并入 Prompt 消息：TUI 命令输出在命令返回前不会上屏，
+        // 先 WriteLine 再 Prompt 会让用户只看到“请输入序号 1-7”却在选择时看不到选项（真机走查）。
+        // 同时兼容 CLI 的 WriteRaw(msg)（内嵌换行正常显示）与 TUI 多行 CommandDialogItem。
+        var promptLines = new List<string> { "请选择要登录的供应商（内置端点 = 只需 API Key）:" };
         for (var i = 0; i < providers.Length; i++) {
             var definition = registry.TryGet(providers[i]);
             var hint = definition?.RequiresInteractiveEndpoint == true
                 ? "（需自备 Endpoint）"
                 : definition?.DefaultEndpoint is not null ? "（内置端点）" : string.Empty;
-            TerminalHelper.WriteLine($"  {TerminalColors.Muted}{i + 1}.{AnsiStyleEnumConstants.Reset} {providers[i]}{hint}");
+            promptLines.Add($"  {i + 1}. {providers[i]}{hint}");
         }
 
-        var input = context.Prompt($"请输入供应商序号 (1-{providers.Length}，直接回车默认 {defaultProvider}):");
+        promptLines.Add($"请输入供应商序号 (1-{providers.Length}，直接回车默认 {defaultProvider}):");
+        var input = context.Prompt(string.Join('\n', promptLines));
         if (int.TryParse(input?.Trim(), out var index) && index >= 1 && index <= providers.Length)
             return providers[index - 1].ToLowerInvariant();
         return defaultProvider;
@@ -237,6 +241,10 @@ public sealed class LoginCommand : ChatCommandBase {
         var provider = context.GetCommandServices().WorkflowConfig?.Provider;
         if (provider is null) return;
 
+        // Hub 是会话路由而不是可切换供应商：Hub 每次请求按名读取本机共享凭据，
+        // 登录即生效（与 PostLoginRefreshAsync 的说明一致），不能再说“本次会话不会使用”。
+        if (IsHubProvider(provider)) return;
+
         if (!string.Equals(provider.Vendor, definition.ProviderName, StringComparison.OrdinalIgnoreCase)) {
             var active = string.IsNullOrWhiteSpace(provider.Vendor) ? "（未设置）" : provider.Vendor;
             TerminalHelper.WriteLine(
@@ -246,6 +254,12 @@ public sealed class LoginCommand : ChatCommandBase {
 
         provider.ApiKey = apiKey;
     }
+
+    /// <summary>当前 Provider 是否 Hub 会话路由（Vendor 或 Protocol 任一标为 hub）。</summary>
+    private static bool IsHubProvider(ProviderConfig? provider) =>
+        provider is not null
+        && (string.Equals(provider.Vendor, "hub", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(provider.Protocol, "hub", StringComparison.OrdinalIgnoreCase));
 
     private async Task<bool> LoginWithOAuthAsync(ChatCommandContext context, IProviderDefinition definition) {
         var services = context.GetCommandServices();

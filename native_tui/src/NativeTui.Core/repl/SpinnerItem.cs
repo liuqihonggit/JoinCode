@@ -263,7 +263,7 @@ public sealed class SpinnerItem : IScrollItem, IAnimatable, ICompactAware
 
     /// <summary>生效消息：显式 Message 优先，空时随机动词 + '…'（基准 verb = overrideMessage ?? randomVerb; message = verb + '…'）。</summary>
     private string EffectiveMessage() =>
-        Message.Length > 0 ? Message : (_cachedVerb ??= SpinnerVerbs.Sample(_random)) + "…";
+        Message.Length > 0 ? Message : (_cachedVerb ??= SpinnerVerbs.SampleChinese(_random)) + "…";
 
     /// <summary>overrideColor 抑制停滞红（基准 stalledIntensity={overrideColor ? 0 : ...}）。</summary>
     private SpinnerAnimState RenderState(SpinnerAnimState state) =>
@@ -321,7 +321,7 @@ public sealed class SpinnerItem : IScrollItem, IAnimatable, ICompactAware
         var showThinking = thinkingText != null && availableSpace > StringWidth.Of(thinkingText);
         if (!showThinking && thinkingText != null && thinking is ThinkingState.Active { EffortSuffix: { Length: > 0 } } && availableSpace > ThinkingBareWidth)
         {
-            thinkingText = "thinking";
+            thinkingText = "思考中";
             showThinking = true;
         }
 
@@ -379,11 +379,11 @@ public sealed class SpinnerItem : IScrollItem, IAnimatable, ICompactAware
         return SpinnerMath.Interpolate(ThinkingInactive, ThinkingInactiveShimmer, opacity);
     }
 
-    /// <summary>思考文本（Active → "thinking"+后缀；ThoughtFor → "thought for Ns"；Off → null）。</summary>
+    /// <summary>思考文本（Active → "思考中"+后缀；ThoughtFor → "已思考 Ns"；Off → null）。</summary>
     private static string? ThinkingText(ThinkingState thinking) => thinking switch
     {
-        ThinkingState.Active active => $"thinking{active.EffortSuffix}",
-        ThinkingState.ThoughtFor thought => $"thought for {Math.Max(1L, (long)Math.Round(thought.DurationMs / 1000.0, MidpointRounding.AwayFromZero))}s",
+        ThinkingState.Active active => $"思考中{active.EffortSuffix}",
+        ThinkingState.ThoughtFor thought => $"已思考 {Math.Max(1L, (long)Math.Round(thought.DurationMs / 1000.0, MidpointRounding.AwayFromZero))}s",
         _ => null,
     };
 }

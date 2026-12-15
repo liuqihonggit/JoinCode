@@ -1032,14 +1032,7 @@ public sealed partial class ReplShell
     internal void RemoveDialogItem<TDialog>()
         where TDialog : class, IScrollItem
     {
-        for (var i = 0; i < _collab.View.Messages.Count; i++)
-        {
-            if (_collab.View.Messages.Items[i] is TDialog)
-            {
-                _collab.View.Messages.RemoveAt(i);
-                return;
-            }
-        }
+        _collab.View.Messages.RemoveFirstOfType<TDialog>();
     }
 
     /// <summary>新消息插入到常驻 spinner 之前（spinner 恒为滚动区最后一项）。</summary>

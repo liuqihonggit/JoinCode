@@ -55,7 +55,7 @@ public sealed class PermissionRequestItemFormTests
         //（P4 改口径：解释未装配时不再承诺 ctrl+e —— 原来那半句在没有消费者的年代是空头承诺）
         Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 9, 0, 24));
         Assert.Equal("❯ 1. Yes", RowText.Of(screen, 10, 0, 8));
-        Assert.StartsWith(" Esc to cancel", RowText.Of(screen, 14, 0, 40));
+        Assert.StartsWith(" Esc 取消", RowText.Of(screen, 14, 0, 40));
         Assert.DoesNotContain("ctrl+e", RowText.Of(screen, 14, 0, 40), StringComparison.Ordinal);
         Assert.Equal(dim, screen[14, 1].StyleId);
     }
@@ -117,7 +117,7 @@ public sealed class PermissionRequestItemFormTests
 
         // row8 问题行 + row13 基准 Esc 行（File 无 ctrl+e 变体）
         Assert.Equal(" Do you want to proceed?", RowText.Of(screen, 8, 0, 24));
-        Assert.Equal(" Esc to cancel", RowText.Of(screen, 13, 0, 14));
+        Assert.Equal(" Esc 取消", RowText.Of(screen, 13, 0, 9));
         Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Edit", "编辑 'src/a.cs' (+3 -1)")).MeasureHeight(width: 40));
     }
 
@@ -165,7 +165,7 @@ public sealed class PermissionRequestItemFormTests
         Assert.Equal("❯ 1. Yes", RowText.Of(screen, 8, 0, 8));
         Assert.Equal("  2. Yes, and don't ask again for this tool", RowText.Of(screen, 9, 0, 43));
         Assert.Equal("  3. No", RowText.Of(screen, 10, 0, 7));
-        Assert.Equal(" Esc to cancel", RowText.Of(screen, 12, 0, 14));
+        Assert.Equal(" Esc 取消", RowText.Of(screen, 12, 0, 9));
     }
 
     /// <summary>Fallback MeasureHeight — 与 M7-3 公式一致（13 含描述 / 12 无描述）。</summary>

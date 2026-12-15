@@ -6,12 +6,14 @@ namespace NativeTui.Core.Repl;
 /// Select 数字前缀选项 + Esc 取消提示），confirm 两档（1.Yes / 2.No 焦点 ❯ suggestion）；
 /// prompt 形态为输入行（❯ suggestion + 输入缓冲 + 行尾反色光标块）；password 形态回显
 /// PasswordMask 等宽遮蔽（TASK065 F2b — 明文仅存协调器数据层，渲染层不落明文）。
+/// 消息支持多行（如 /login 供应商列表）— 每行独立渲染并按行数扩展高度，
+/// 避免 TUI 中命令执行期输出被捕获到命令结束后才上屏，用户在交互时看不到上下文。
 /// 状态源 = CommandDialogCoordinator（消息/焦点/输入缓冲/形态），Begin 时插入 Messages，Complete 时移除。
 /// </summary>
 public sealed class CommandDialogItem(CommandDialogCoordinator coordinator) : IScrollItem
 {
-    /// <summary>固定标题（对齐权限对话框 "Tool use" 的领域命名形态）。</summary>
-    private const string Title = "Command";
+    /// <summary>固定标题（对齐权限对话框 "Tool use" 的领域命名形态 — 中文界面统一中文标题）。</summary>
+    private const string Title = "命令";
 
     /// <summary>confirm 两档选项标签。</summary>
     private static readonly string[] ConfirmOptionLabels = ["Yes", "No"];
@@ -19,10 +21,10 @@ public sealed class CommandDialogItem(CommandDialogCoordinator coordinator) : IS
     /// <summary>协调器（消息/焦点/输入状态的唯一来源）。</summary>
     public CommandDialogCoordinator Coordinator { get; } = coordinator;
 
-    /// <summary>内容高度 = margin1 + 边框1 + 标题1 + 空行1 + 消息1 + 空行1 +
-    /// confirm 选项2 + Esc margin1 + Esc1（=10）/ prompt 输入1 + Esc margin1 + Esc1（=9）。</summary>
+    /// <summary>内容高度 = margin1 + 边框1 + 标题1 + 空行1 + 消息行数 N + 空行1 +
+    /// confirm 选项2 + Esc margin1 + Esc1（=N+9）/ prompt 输入1 + Esc margin1 + Esc1（=N+8）。</summary>
     public int MeasureHeight(int width) =>
-        Coordinator.IsPrompt ? 9 : 10;
+        (Coordinator.IsPrompt ? 8 : 9) + MessageLineCount(Coordinator.Message);
 
     /// <summary>渲染：按固定行序绘制（状态由 Coordinator 投影 — 挂起被清除时只画空 margin）。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
@@ -37,7 +39,11 @@ public sealed class CommandDialogItem(CommandDialogCoordinator coordinator) : IS
         MessageRenderer.RenderPermissionBorder(screen, DialogLayout.RowFrame(frame, row++), theme);
         MessageRenderer.RenderPermissionTitle(screen, DialogLayout.RowFrame(frame, row++), theme, Title);
         row++;
-        MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, message);
+        foreach (var line in SplitMessageLines(message))
+        {
+            MessageRenderer.RenderPermissionDescription(screen, DialogLayout.RowFrame(frame, row++), theme, line);
+        }
+
         row++;
         if (Coordinator.IsPrompt)
         {
@@ -54,6 +60,16 @@ public sealed class CommandDialogItem(CommandDialogCoordinator coordinator) : IS
         row++;
         MessageRenderer.RenderPermissionEscHint(screen, DialogLayout.RowFrame(frame, row), theme);
     }
+
+    /// <summary>消息行数（空消息按 1 行计 — 与既有单行对话框高度兼容）。</summary>
+    private static int MessageLineCount(string? message) =>
+        Math.Max(1, SplitMessageLines(message).Length);
+
+    /// <summary>消息按换行拆分（统一 CRLF/CR 为 LF），空字符串保留一个空行槽位。</summary>
+    private static string[] SplitMessageLines(string? message) =>
+        string.IsNullOrEmpty(message)
+            ? [string.Empty]
+            : message.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
 
     /// <summary>prompt 输入行 — 3 缩进 ❯ suggestion + 输入缓冲 + 行尾反色光标块（输入光标语义）；
     /// 密文形态（TASK065 F2b）回显 PasswordMask 等宽遮蔽 — 长度 1:1 保持，光标块/退格语义不变。</summary>

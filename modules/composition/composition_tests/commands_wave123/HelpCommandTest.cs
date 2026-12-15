@@ -7,9 +7,9 @@ namespace Composition.Tests.Commands;
 /// </summary>
 [Collection("command-output")]
 public sealed class HelpCommandTest {
-    private static ChatCommandContext CreateContext(ChatCommandRegistry? registry) {
+    private static ChatCommandContext CreateContext(ChatCommandRegistry? registry, string arguments = "") {
         var services = CommandTestHarness.CreateServices(commandRegistry: registry);
-        return CommandTestHarness.CreateContext(services);
+        return CommandTestHarness.CreateContext(services, arguments: arguments);
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class HelpCommandTest {
         registry.Register(new VersionCommand());
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(
-            () => new HelpCommand().ExecuteAsync(CreateContext(registry)));
+            () => new HelpCommand().ExecuteAsync(CreateContext(registry, "all")));
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("/exit", "应渲染命令 usage");
@@ -56,7 +56,7 @@ public sealed class HelpCommandTest {
         registry.SetCategory("version", ChatCommandCategory.Info);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(
-            () => new HelpCommand().ExecuteAsync(CreateContext(registry)));
+            () => new HelpCommand().ExecuteAsync(CreateContext(registry, "all")));
 
         result.ShouldContinue.Should().BeTrue();
         // TabPanel 对多个分类顺序渲染,分类之间应有分隔线
@@ -65,6 +65,25 @@ public sealed class HelpCommandTest {
         var versionIndex = output.IndexOf("/version", StringComparison.Ordinal);
         exitIndex.Should().BeGreaterThanOrEqualTo(0);
         versionIndex.Should().BeGreaterThanOrEqualTo(0);
+    }
+
+    [Fact]
+    public async Task Execute_NoArgs_ShowsCompactFeaturedCommandsAndAllHint() {
+        var registry = new ChatCommandRegistry();
+        registry.Register(new ExitCommand());
+        registry.Register(new PlanCommand());
+        registry.Register(new ConfigCommand());
+        registry.Register(new VersionCommand());
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new HelpCommand().ExecuteAsync(CreateContext(registry)));
+
+        output.Should().Contain("常用命令");
+        output.Should().Contain("/exit");
+        output.Should().Contain("/plan");
+        output.Should().Contain("/config");
+        output.Should().Contain("/help all");
+        output.Should().NotContain("/version", "默认总览只列高频命令，完整列表走 /help all");
     }
 
     [Fact]
@@ -167,14 +186,14 @@ public sealed class HelpCommandTest {
             () => new HelpCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("用法: /help [命令]");
+        output.Should().Contain("用法: /help [命令|all]");
     }
 
     [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new HelpCommand();
         cmd.Name.Should().Be("help");
-        cmd.Usage.Should().Be("/help [命令]");
+        cmd.Usage.Should().Be("/help [命令|all]");
         cmd.Aliases.Should().Contain("?", "? 为 /help 的别名");
         cmd.ExposeToMcp.Should().BeTrue("help 应暴露给 MCP");
     }

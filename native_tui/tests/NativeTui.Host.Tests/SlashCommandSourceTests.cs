@@ -78,7 +78,7 @@ public sealed class SlashCommandSourceTests
         Assert.Contains("unset", effort.ArgumentValues);
 
         var config = commands.Single(c => c.Name == "config");
-        Assert.Equal(["get", "set", "list", "remove"], config.ArgumentValues);
+        Assert.Equal(["list", "get", "set", "remove"], config.ArgumentValues);
     }
 
     /// <summary>ArgumentHint 透传：特性声明的参数提示进建议项。</summary>

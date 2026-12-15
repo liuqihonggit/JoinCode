@@ -41,7 +41,7 @@ internal sealed class UiStateController(ReplShell host) {
     public void PostInfo(string text) => AddMessage(new AssistantMessageItem(text));
 
     public void AddMessage(IScrollItem item) =>
-        host._collab.View.Messages.Insert(host._collab.View.Messages.Count - 1, item);
+        host._collab.View.Messages.InsertBeforeLast(item);
 
     public void InsertAtCursor(string insertion)
     {

@@ -89,7 +89,7 @@ public interface IMemorySearchHistoryService : IAsyncDisposable {
     /// <returns>匹配的记忆条目列表</returns>
     Task<IReadOnlyList<MemoryEntry>> SearchPastConversationsAsync(
         string query,
-        int maxResults = 10,
+        int? maxResults = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -109,7 +109,7 @@ public interface IMemorySearchHistoryService : IAsyncDisposable {
     /// </summary>
     /// <param name="limit">最大条目数</param>
     /// <returns>搜索历史条目列表</returns>
-    IReadOnlyList<SearchHistoryEntry> GetRecentSearches(int limit = 20);
+    IReadOnlyList<SearchHistoryEntry> GetRecentSearches(int? limit = null);
 }
 
 /// <summary>
@@ -183,15 +183,16 @@ public sealed partial class MemorySearchHistoryService : ServiceEntity, IMemoryS
     /// <inheritdoc />
     public Task<IReadOnlyList<MemoryEntry>> SearchPastConversationsAsync(
         string query,
-        int maxResults = 10,
+        int? maxResults = null,
         CancellationToken cancellationToken = default) {
+        var effectiveMaxResults = maxResults ?? FeatureFlagCatalog.GetInt("MemorySearchHistory.DefaultPastConversationResults");
         ArgumentNullException.ThrowIfNull(query);
 
         cancellationToken.ThrowIfCancellationRequested();
 
         // 从 MemoryStore 搜索，优先匹配 Feedback 和 User 类型（过往对话记忆）
-        var feedbackResults = _memoryStore.Search(query, MemoryType.Feedback, maxResults);
-        var userResults = _memoryStore.Search(query, MemoryType.User, maxResults);
+        var feedbackResults = _memoryStore.Search(query, MemoryType.Feedback, effectiveMaxResults);
+        var userResults = _memoryStore.Search(query, MemoryType.User, effectiveMaxResults);
 
         // 合并去重，按相关性排序
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -206,7 +207,7 @@ public sealed partial class MemorySearchHistoryService : ServiceEntity, IMemoryS
         var result = combinedResults
             .OrderByDescending(m => m.RelevanceScore)
             .ThenByDescending(m => m.CreatedAt)
-            .Take(maxResults)
+            .Take(effectiveMaxResults)
             .ToImmutableList();
 
         _logger?.LogDebug(
@@ -300,10 +301,11 @@ public sealed partial class MemorySearchHistoryService : ServiceEntity, IMemoryS
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<SearchHistoryEntry> GetRecentSearches(int limit = 20) {
-        if (limit < 0)
-            throw new ArgumentOutOfRangeException(nameof(limit), limit, "limit 不能为负数");
-        return Volatile.Read(ref _searchHistory).Take(limit).ToImmutableList();
+    public IReadOnlyList<SearchHistoryEntry> GetRecentSearches(int? limit = null) {
+        var effectiveLimit = limit ?? FeatureFlagCatalog.GetInt("MemorySearchHistory.DefaultRecentSearches");
+        if (effectiveLimit < 0)
+            throw new ArgumentOutOfRangeException(nameof(limit), effectiveLimit, "limit 不能为负数");
+        return Volatile.Read(ref _searchHistory).Take(effectiveLimit).ToImmutableList();
     }
 
     /// <summary>

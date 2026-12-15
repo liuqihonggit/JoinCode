@@ -30,7 +30,7 @@ public class MemoryManagementToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var result = await _memoryManagementService.ScanMemoriesAsync(query, category, limit ?? 10, cancellationToken).ConfigureAwait(false);
+        var result = await _memoryManagementService.ScanMemoriesAsync(query, category, limit ?? FeatureFlagCatalog.GetInt("MemoryManagementToolHandlers.DefaultScanLimit"), cancellationToken).ConfigureAwait(false);
 
         var response = new System.Text.StringBuilder();
         response.AppendLine($"{ObjectSymbol.Search.ToValue()} {L.T(StringKey.VaultMemoryScanResult)}");
@@ -46,7 +46,7 @@ public class MemoryManagementToolHandlers {
                 var memory = scored.Memory;
 
                 response.AppendLine(L.T(StringKey.VaultLabelScore, i + 1, memory.Id, scored.RelevanceScore));
-                response.AppendLine(L.T(StringKey.VaultLabelContent, memory.Content[..Math.Min(100, memory.Content.Length)]));
+                response.AppendLine(L.T(StringKey.VaultLabelContent, memory.Content[..Math.Min(FeatureFlagCatalog.GetInt("MemoryManagementToolHandlers.MaxContentPreviewChars"), memory.Content.Length)]));
 
                 if (!string.IsNullOrEmpty(scored.MatchReason)) {
                     response.AppendLine(L.T(StringKey.VaultLabelMatch, scored.MatchReason));
@@ -139,14 +139,15 @@ public class MemoryManagementToolHandlers {
         response.AppendLine(L.T(StringKey.VaultRetainedMemories, result.RetainedCount));
 
         if (result.ProcessedIds.Count > 0) {
+            var processedIdDisplayLimit = FeatureFlagCatalog.GetInt("MemoryManagementToolHandlers.ProcessedIdsDisplayLimit");
             response.AppendLine();
             response.AppendLine(L.T(StringKey.VaultProcessedMemoryIds));
-            foreach (var id in result.ProcessedIds.Take(10)) {
+            foreach (var id in result.ProcessedIds.Take(processedIdDisplayLimit)) {
                 response.AppendLine($"  - {id}");
             }
 
-            if (result.ProcessedIds.Count > 10) {
-                response.AppendLine(L.T(StringKey.VaultMoreItems, result.ProcessedIds.Count - 10));
+            if (result.ProcessedIds.Count > processedIdDisplayLimit) {
+                response.AppendLine(L.T(StringKey.VaultMoreItems, result.ProcessedIds.Count - processedIdDisplayLimit));
             }
         }
 
@@ -326,7 +327,7 @@ public class MemoryManagementToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var result = await _memoryManagementService.ScanTeamMemoriesAsync(team_id, query, limit ?? 10, cancellationToken).ConfigureAwait(false);
+        var result = await _memoryManagementService.ScanTeamMemoriesAsync(team_id, query, limit ?? FeatureFlagCatalog.GetInt("MemoryManagementToolHandlers.DefaultScanLimit"), cancellationToken).ConfigureAwait(false);
 
         var response = new System.Text.StringBuilder();
         response.AppendLine(L.T(StringKey.VaultTeamSharedMemoryScan, PrioritySymbol.Critical.ToValue(), team_id));
@@ -342,7 +343,7 @@ public class MemoryManagementToolHandlers {
                 var memory = scored.Memory;
 
                 response.AppendLine(L.T(StringKey.VaultLabelScore, i + 1, memory.Id, scored.RelevanceScore));
-                response.AppendLine(L.T(StringKey.VaultLabelContent, memory.Content[..Math.Min(100, memory.Content.Length)]));
+                response.AppendLine(L.T(StringKey.VaultLabelContent, memory.Content[..Math.Min(FeatureFlagCatalog.GetInt("MemoryManagementToolHandlers.MaxContentPreviewChars"), memory.Content.Length)]));
                 response.AppendLine(L.T(StringKey.VaultLabelSource, memory.Source));
                 response.AppendLine();
             }

@@ -269,7 +269,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
     /// 构造期预计算 gutter 行号 + 语法色段（ToolCallItem._displayLines 先例 — 渲染帧拍零推导成本）。
     /// </summary>
     public ToolResultItem(string summary, DiffHunk[]? patch, string? rawOutput, int hiddenLines,
-        int previewLimit = ToolFoldingPolicy.MaxToolOutputLines,
+        int? previewLimit = null,
         ICodeHighlighter? codeHighlighter = null,
         bool isError = false)
     {
@@ -280,7 +280,7 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
         Stats = patch is { Length: > 0 } ? DiffStats.From(patch) : null;
         RawOutput = rawOutput;
         HiddenLines = hiddenLines;
-        PreviewLimit = previewLimit;
+        PreviewLimit = previewLimit ?? ToolFoldingPolicy.MaxToolOutputLines;
         IsError = isError;
         _outputLines = SplitRawOutput(rawOutput);
         // TASK181 D5 — 逐行标记引擎注入（`<system-reminder>…`）：渲染时弱化，

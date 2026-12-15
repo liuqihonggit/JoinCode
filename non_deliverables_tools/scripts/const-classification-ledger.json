@@ -1703,13 +1703,6 @@
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
    ]
   },
-  "native_tui/src/NativeTui.Core/repl/tool_folding/ToolFoldingPolicy.cs": {
-   "MaxToolOutputLines": [
-    "int",
-    "compiletime",
-    "作为 ToolResultItem 构造器默认参数值被引用（C# 要求编译期常量）"
-   ]
-  },
   "native_tui/src/NativeTui.Core/repl/transcript/TranscriptLines.cs": {
    "UnboundedLayoutWidth": [
     "int",

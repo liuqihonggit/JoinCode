@@ -64,7 +64,7 @@ internal sealed class BridgeWorkHandler {
 
             _ = _owner.MonitorSessionCompletionAsync(config, work, ctx.Handle, ct);
 
-            var timeoutMs = config.SessionTimeoutMs > 0 ? config.SessionTimeoutMs : 24 * 60 * 60 * 1000;
+            var timeoutMs = config.SessionTimeoutMs > 0 ? config.SessionTimeoutMs : FeatureFlagCatalog.GetInt("BridgeWorkHandler.SessionTimeoutFallbackMs");
             _ = _owner.MonitorSessionTimeoutAsync(config, work, ctx.Handle, timeoutMs, ct);
 
             if (ctx.SessionIngressToken is not null && _owner.Run.TokenRefresh is not null) {
@@ -95,7 +95,7 @@ internal sealed class BridgeWorkHandler {
                 var pollConfig = _owner._deps.PollConfig;
                 var delayMs = pollConfig?.NonExclusiveHeartbeatIntervalMs > 0
                     ? pollConfig.NonExclusiveHeartbeatIntervalMs
-                    : pollConfig?.HeartbeatIntervalMs ?? 30000;
+                    : pollConfig?.HeartbeatIntervalMs ?? FeatureFlagCatalog.GetInt("BridgeWorkHandler.HeartbeatIntervalFallbackMs");
                 try {
                     await Task.Delay(delayMs, ct).ConfigureAwait(false);
                 } catch (OperationCanceledException) { }
@@ -322,7 +322,7 @@ internal sealed class BridgeWorkHandler {
         _ = _owner.MonitorSessionCompletionAsync(config, work, handle, ct);
 
         // 会话超时看门狗 — 对齐 TS 端: setTimeout(onSessionTimeout, timeoutMs)
-        var timeoutMs = config.SessionTimeoutMs > 0 ? config.SessionTimeoutMs : 24 * 60 * 60 * 1000;
+        var timeoutMs = config.SessionTimeoutMs > 0 ? config.SessionTimeoutMs : FeatureFlagCatalog.GetInt("BridgeWorkHandler.SessionTimeoutFallbackMs");
         _ = _owner.MonitorSessionTimeoutAsync(config, work, handle, timeoutMs, ct);
 
         // Token 刷新调度 — 对齐 TS 端: tokenRefresh?.schedule(sessionId, secret.session_ingress_token)

@@ -75,21 +75,22 @@ public sealed partial class HousekeepingService : ServiceEntity, IHousekeepingSe
     /// 清理旧会话文件 — 对齐 TS cleanupOldSessionFiles
     /// 删除 sessions/*.json + *.cast + tool-results/ 中 mtime 超过指定天数的
     /// </summary>
-    public int CleanupOldSessionFiles(int maxAgeDays = 30) {
+    public int CleanupOldSessionFiles(int? maxAgeDays = null) {
+        var effectiveMaxAgeDays = maxAgeDays ?? FeatureFlagCatalog.GetInt("HousekeepingService.DefaultRetentionDays");
         // cleanupPeriodDays 语义守卫 — maxAgeDays <= 0 = 禁用会话清理（对齐 TS 0=禁用持久化；防 0 被当有效周期全删）
-        if (maxAgeDays <= 0)
+        if (effectiveMaxAgeDays <= 0)
             return 0;
 
         var sessionsDir = AppDataConstants.Paths.SessionsDirectory;
 
         var total = CleanupFilesInDirectory(
             sessionsDir,
-            maxAgeDays,
+            effectiveMaxAgeDays,
             ["*.json", "*.cast"],
             includeSubDirPattern: AppDataConstants.ToolResultsFolderName);
 
         // 清理过期的会话子目录(每会话一文件夹格式 {id}/)
-        total += CleanupSessionDirectories(sessionsDir, maxAgeDays);
+        total += CleanupSessionDirectories(sessionsDir, effectiveMaxAgeDays);
 
         return total;
     }
@@ -120,47 +121,51 @@ public sealed partial class HousekeepingService : ServiceEntity, IHousekeepingSe
     /// <summary>
     /// 清理旧文件历史备份 — 对齐 TS cleanupOldFileHistoryBackups
     /// </summary>
-    public int CleanupOldFileHistoryBackups(int maxAgeDays = 30) {
+    public int CleanupOldFileHistoryBackups(int? maxAgeDays = null) {
+        var effectiveMaxAgeDays = maxAgeDays ?? FeatureFlagCatalog.GetInt("HousekeepingService.DefaultRetentionDays");
         return CleanupDirectoryChildren(
             AppDataConstants.Paths.FileHistoryDirectory,
-            maxAgeDays);
+            effectiveMaxAgeDays);
     }
 
     /// <summary>
     /// 清理旧会话环境目录 — 对齐 TS cleanupOldSessionEnvDirs
     /// </summary>
-    public int CleanupOldSessionEnvDirs(int maxAgeDays = 30) {
+    public int CleanupOldSessionEnvDirs(int? maxAgeDays = null) {
+        var effectiveMaxAgeDays = maxAgeDays ?? FeatureFlagCatalog.GetInt("HousekeepingService.DefaultRetentionDays");
         return CleanupDirectoryChildren(
             Path.Combine(JccDir, "session-env"),
-            maxAgeDays);
+            effectiveMaxAgeDays);
     }
 
     /// <summary>
     /// 清理旧调试日志 — 对齐 TS cleanupOldDebugLogs
     /// </summary>
-    public int CleanupOldDebugLogs(int maxAgeDays = 30) {
+    public int CleanupOldDebugLogs(int? maxAgeDays = null) {
+        var effectiveMaxAgeDays = maxAgeDays ?? FeatureFlagCatalog.GetInt("HousekeepingService.DefaultRetentionDays");
         return CleanupFilesInDirectory(
             Path.Combine(JccDir, "debug"),
-            maxAgeDays,
+            effectiveMaxAgeDays,
             ["*.txt"]);
     }
 
     /// <summary>
     /// 清理旧消息/错误日志 — 对齐 TS cleanupOldMessageFiles
     /// </summary>
-    public int CleanupOldMessageFiles(int maxAgeDays = 30) {
+    public int CleanupOldMessageFiles(int? maxAgeDays = null) {
+        var effectiveMaxAgeDays = maxAgeDays ?? FeatureFlagCatalog.GetInt("HousekeepingService.DefaultRetentionDays");
         var total = 0;
 
         total += CleanupFilesInDirectory(
             Path.Combine(JccDir, "errors"),
-            maxAgeDays,
+            effectiveMaxAgeDays,
             ["*"]);
 
         try {
             if (!_fs.DirectoryExists(JccDir)) return total;
 
             foreach (var mcpLogDir in _fs.EnumerateDirectories(JccDir, "mcp-logs-*", SearchOption.TopDirectoryOnly)) {
-                total += CleanupFilesInDirectory(mcpLogDir, maxAgeDays, ["*"]);
+                total += CleanupFilesInDirectory(mcpLogDir, effectiveMaxAgeDays, ["*"]);
             }
         } catch (Exception ex) {
             _logger?.LogDebug(ex, "清理 mcp-logs 目录失败");
@@ -384,13 +389,14 @@ public sealed partial class HousekeepingService : ServiceEntity, IHousekeepingSe
     /// 清理旧粘贴缓存 — 对齐 TS cleanupOldPastes
     /// 删除 paste-cache/ 中 mtime 超过指定天数的 .txt 文件
     /// </summary>
-    public int CleanupOldPastes(int maxAgeDays = 30) {
+    public int CleanupOldPastes(int? maxAgeDays = null) {
+        var effectiveMaxAgeDays = maxAgeDays ?? FeatureFlagCatalog.GetInt("HousekeepingService.DefaultRetentionDays");
         var pasteCacheDir = AppDataConstants.Paths.PasteCacheDirectory;
 
         if (!_fs.DirectoryExists(pasteCacheDir)) return 0;
 
         try {
-            var cutoffDate = _clock.GetUtcNow().AddDays(-maxAgeDays);
+            var cutoffDate = _clock.GetUtcNow().AddDays(-effectiveMaxAgeDays);
             var deletedCount = 0;
 
             foreach (var file in _fs.EnumerateFiles(pasteCacheDir, "*.txt", SearchOption.TopDirectoryOnly)) {
@@ -415,9 +421,10 @@ public sealed partial class HousekeepingService : ServiceEntity, IHousekeepingSe
     /// 清理旧计划文件 — 对齐 TS cleanupOldPlanFiles
     /// 委托 IPlanModeManager.CleanupOldPlanFiles
     /// </summary>
-    public int CleanupOldPlanFiles(int maxAgeDays = 30) {
+    public int CleanupOldPlanFiles(int? maxAgeDays = null) {
+        var effectiveMaxAgeDays = maxAgeDays ?? FeatureFlagCatalog.GetInt("HousekeepingService.DefaultRetentionDays");
         try {
-            return _planModeManager.CleanupOldPlanFiles(maxAgeDays);
+            return _planModeManager.CleanupOldPlanFiles(effectiveMaxAgeDays);
         } catch (Exception ex) {
             _logger?.LogDebug(ex, "清理计划文件失败");
             return 0;

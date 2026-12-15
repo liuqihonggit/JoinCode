@@ -389,3 +389,7 @@ params:
     type: int
     default: 200
     description: "转录层思考内容最大行数"
+  - key: ToolFoldingPolicy.MaxToolOutputLines
+    type: int
+    default: 3
+    description: "工具输出折叠预览行数上限（Bash 结果形态）"

@@ -7,17 +7,17 @@ public sealed record AutoDreamConfig {
     /// <summary>
     /// 最小间隔小时数（默认24小时）
     /// </summary>
-    public int MinHours { get; init; } = 24;
+    public int MinHours { get; init; } = FeatureFlagCatalog.GetInt("AutoDreamConfig.MinHours"); // yaml默认 24
 
     /// <summary>
     /// 最小会话数量（默认5个）
     /// </summary>
-    public int MinSessions { get; init; } = 5;
+    public int MinSessions { get; init; } = FeatureFlagCatalog.GetInt("AutoDreamConfig.MinSessions"); // yaml默认 5
 
     /// <summary>
     /// 会话扫描间隔（毫秒，默认10分钟）
     /// </summary>
-    public int SessionScanIntervalMs { get; init; } = 10 * 60 * 1000;
+    public int SessionScanIntervalMs { get; init; } = FeatureFlagCatalog.GetInt("AutoDreamConfig.SessionScanIntervalMs"); // yaml默认 600000
 
     /// <summary>
     /// 是否启用自动做梦
@@ -56,9 +56,9 @@ public readonly record struct SessionScanResult(
 /// 自动做梦配置构建器 - 支持链式配置
 /// </summary>
 public sealed class AutoDreamConfigBuilder {
-    private int _minHours = 24;
-    private int _minSessions = 5;
-    private int _sessionScanIntervalMs = 10 * 60 * 1000;
+    private int _minHours = FeatureFlagCatalog.GetInt("AutoDreamConfig.MinHours"); // yaml默认 24
+    private int _minSessions = FeatureFlagCatalog.GetInt("AutoDreamConfig.MinSessions"); // yaml默认 5
+    private int _sessionScanIntervalMs = FeatureFlagCatalog.GetInt("AutoDreamConfig.SessionScanIntervalMs"); // yaml默认 600000
     private bool _enabled = true;
     private bool _autoMemoryEnabled = true;
     private string? _autoMemoryPath;

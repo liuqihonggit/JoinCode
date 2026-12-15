@@ -98,7 +98,7 @@ public sealed partial class DockerSandboxProvider : SandboxProviderBase {
         var result = await _processService.ExecuteAsync(new ProcessOptions {
             FileName = "docker",
             ArgumentList = args,
-            TimeoutMs = 30000
+            TimeoutMs = FeatureFlagCatalog.GetInt("DockerSandboxProvider.ContainerCreateTimeoutMs")
         }, ct).ConfigureAwait(false);
 
         if (!result.Success) {
@@ -131,7 +131,7 @@ public sealed partial class DockerSandboxProvider : SandboxProviderBase {
                 await _processService.ExecuteAsync(new ProcessOptions {
                     FileName = "docker",
                     ArgumentList = new[] { "rm", "-f", containerId },
-                    TimeoutMs = 10000
+                    TimeoutMs = FeatureFlagCatalog.GetInt("DockerSandboxProvider.ContainerRemoveTimeoutMs")
                 }, ct).ConfigureAwait(false);
 
                 Logger?.LogInformation("[Sandbox:Docker] 容器已移除: {ContainerId}", containerId);
@@ -154,8 +154,9 @@ public sealed partial class DockerSandboxProvider : SandboxProviderBase {
     public async Task<ProviderExecutionResult> ExecuteInContainerAsync(
         string sandboxId,
         string command,
-        int timeoutMs = 30000,
+        int? timeoutMs = null,
         CancellationToken ct = default) {
+        var effectiveTimeoutMs = timeoutMs ?? FeatureFlagCatalog.GetInt("DockerSandboxProvider.ExecuteTimeoutMs");
         if (!_containerIds.TryGetValue(sandboxId, out var containerId)) {
             throw new InvalidOperationException($"[GRD014] Docker 沙箱 '{sandboxId}' 容器未运行");
         }
@@ -163,7 +164,7 @@ public sealed partial class DockerSandboxProvider : SandboxProviderBase {
         var result = await _processService.ExecuteAsync(new ProcessOptions {
             FileName = "docker",
             ArgumentList = new[] { "exec", containerId, "/bin/sh", "-c", ShellCommandEscape.EscapeForSingleQuotedShell(command) },
-            TimeoutMs = timeoutMs
+            TimeoutMs = effectiveTimeoutMs
         }, ct).ConfigureAwait(false);
 
         return new ProviderExecutionResult {

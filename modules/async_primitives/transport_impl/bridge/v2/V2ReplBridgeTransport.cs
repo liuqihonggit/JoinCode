@@ -76,10 +76,10 @@ public sealed class V2ReplBridgeTransport : IReplBridgeTransport {
                 actualWriteClient,
                 $"{options.ApiBaseUrl}/worker/events",
                 new SerialBatchUploaderOptions {
-                    MaxBatchSize = 100,
-                    MaxQueueSize = 10_000,
-                    BaseDelayMs = 100,
-                    JitterMs = 500,
+                    MaxBatchSize = FeatureFlagCatalog.GetInt("V2ReplBridgeTransport.EventBatchSize"),
+                    MaxQueueSize = FeatureFlagCatalog.GetInt("V2ReplBridgeTransport.EventMaxQueueSize"),
+                    BaseDelayMs = FeatureFlagCatalog.GetInt("V2ReplBridgeTransport.EventBaseDelayMs"),
+                    JitterMs = FeatureFlagCatalog.GetInt("V2ReplBridgeTransport.EventJitterMs"),
                 },
                 logger);
 
@@ -87,10 +87,10 @@ public sealed class V2ReplBridgeTransport : IReplBridgeTransport {
                 actualWriteClient,
                 $"{options.ApiBaseUrl}/worker/events/delivery",
                 new SerialBatchUploaderOptions {
-                    MaxBatchSize = 100,
-                    MaxQueueSize = 10_000,
-                    BaseDelayMs = 50,
-                    JitterMs = 500,
+                    MaxBatchSize = FeatureFlagCatalog.GetInt("V2ReplBridgeTransport.DeliveryBatchSize"),
+                    MaxQueueSize = FeatureFlagCatalog.GetInt("V2ReplBridgeTransport.DeliveryMaxQueueSize"),
+                    BaseDelayMs = FeatureFlagCatalog.GetInt("V2ReplBridgeTransport.DeliveryBaseDelayMs"),
+                    JitterMs = FeatureFlagCatalog.GetInt("V2ReplBridgeTransport.DeliveryJitterMs"),
                 },
                 logger);
 

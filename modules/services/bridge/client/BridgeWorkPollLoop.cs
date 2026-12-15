@@ -579,31 +579,31 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
 /// </summary>
 public sealed class BridgeWorkPollOptions {
     /// <summary>空闲轮询间隔（毫秒）</summary>
-    public int IdlePollIntervalMs { get; init; } = 5000;
+    public int IdlePollIntervalMs { get; init; } = FeatureFlagCatalog.GetInt("BridgeWorkPollOptions.IdlePollIntervalMs"); // yaml默认 5000
 
     /// <summary>at-capacity 轮询间隔（毫秒）</summary>
-    public int AtCapacityPollIntervalMs { get; init; } = 30000;
+    public int AtCapacityPollIntervalMs { get; init; } = FeatureFlagCatalog.GetInt("BridgeWorkPollOptions.AtCapacityPollIntervalMs"); // yaml默认 30000
 
     /// <summary>心跳间隔（毫秒）</summary>
-    public int HeartbeatIntervalMs { get; init; } = 20000;
+    public int HeartbeatIntervalMs { get; init; } = FeatureFlagCatalog.GetInt("BridgeWorkPollOptions.HeartbeatIntervalMs"); // yaml默认 20000
 
     /// <summary>错误重试基础延迟（毫秒）</summary>
-    public int ErrorRetryBaseDelayMs { get; init; } = 2000;
+    public int ErrorRetryBaseDelayMs { get; init; } = FeatureFlagCatalog.GetInt("BridgeWorkPollOptions.ErrorRetryBaseDelayMs"); // yaml默认 2000
 
     /// <summary>错误重试最大延迟（毫秒）</summary>
-    public int ErrorRetryMaxDelayMs { get; init; } = 60000;
+    public int ErrorRetryMaxDelayMs { get; init; } = FeatureFlagCatalog.GetInt("BridgeWorkPollOptions.ErrorRetryMaxDelayMs"); // yaml默认 60000
 
     /// <summary>最大环境重建次数</summary>
-    public int MaxEnvironmentRecreations { get; init; } = 3;
+    public int MaxEnvironmentRecreations { get; init; } = FeatureFlagCatalog.GetInt("BridgeWorkPollOptions.MaxEnvironmentRecreations"); // yaml默认 3
 
     /// <summary>UUID 去重缓冲区大小</summary>
-    public int UuidDedupBufferSize { get; init; } = 2000;
+    public int UuidDedupBufferSize { get; init; } = FeatureFlagCatalog.GetInt("BridgeWorkPollOptions.UuidDedupBufferSize"); // yaml默认 2000
 
     /// <summary>
     /// 回收超时未确认工作项的阈值（毫秒）— 对齐 TS 端 reclaim_older_than_ms
     /// 默认 5000ms，与服务端 DEFAULT_RECLAIM_OLDER_THAN_MS 匹配
     /// </summary>
-    public int ReclaimOlderThanMs { get; init; } = 5000;
+    public int ReclaimOlderThanMs { get; init; } = FeatureFlagCatalog.GetInt("BridgeWorkPollOptions.ReclaimOlderThanMs"); // yaml默认 5000
 }
 
 #region 事件参数

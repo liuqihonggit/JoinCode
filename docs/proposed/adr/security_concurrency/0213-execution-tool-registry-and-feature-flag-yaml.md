@@ -530,3 +530,26 @@ TASK268 收口后用户再问「是不是可以继续清?」。台账 442 项里
 <!-- 替代方案: 只迁上轮点名的 LlmAutoModeClassifier 11 项（又变成高频小 PR）；把 117 项全部强迁（协议/特性/数组尺寸无法或不应迁）；给 PithosDB 加 JoinCode 项目引用（破坏 ADR 0187 可独立打包边界） -->
 <!-- 验证: 门禁 990 参数/96 TUI 参数；台账 328 项（compiletime=37/local=11/unreachable=3/internal=277）；slnx 与 9 个 slnx 外工程 0/0；27 个测试工程 16060 项通过；真机 /doctor params verbose 展示单下划线 env 且覆盖生效 -->
 
+## 14. 阶段十：Options 默认值与硬编码阈值批量迁移（2026-12-16，TASK274）
+
+前九个阶段清的是 `const` 与默认参数（编译期常量），但 **Options / Config 属性默认值**（`public int X { get; init; } = 4000;`）与**方法体内联阈值**从未进台账——它们不是 `const` 声明，却是业务最常调的阈值。本轮从「扫描全部生产代码非 const 阈值字面量」入手，一次性迁移 128 项（主目录 127 + TUI 1）。
+
+### D28：属性默认值直读目录，默认参数一律可空 fallback
+- Options/Config/Builder 属性与私有字段默认值：`= V` → `= FeatureFlagCatalog.GetInt("key")`（静态方法调用合法出现在属性初始化器），`set;` 访问器同样处理；保留 `// yaml默认 V` 注释便于对照。
+- 构造内联配置（`V1ReplBridgeTransport` / `V2ReplBridgeTransport` 的 `SerialBatchUploaderOptions`、退避参数、LSP 上限、容器超时、内存目录扫描/预览上限）改读目录；event 与 delivery 同字段用不同 key 前缀区分。
+- 方法默认参数（`ActorBackpressure` 构造、`IHousekeepingService`/`HousekeepingService` 7 个清理方法、`OutputLoopDetector` 构造 6 参数、`MemorySearchHistory` 接口与实现、`DockerSandboxProvider.ExecuteInContainerAsync`、`MessageItems.ToolResultItem` 构造）改为 `int? x = null` + `x ?? FeatureFlagCatalog.GetInt("key")`；显式传值语义不变。
+- TUI 唯一剩余编译期项 `ToolFoldingPolicy.MaxToolOutputLines` 改 `static readonly = TuiParams.GetInt(...)`，`ToolResultItem` 构造器默认参数同步改可空 fallback，解掉上一轮的编译期依赖。
+- 需补 FeatureFlags 全局 using 的两个工程：`Brain.ContextCollapse`、`Abstractions.Brain`。
+
+### 边界与验收
+- 计数：参数 990 → **1117**（+127），TUI 参数 96 → **97**（+1）；台账 328 → **327** 项（compiletime=36 / local=11 / unreachable=3 / internal=277）。
+- 门禁：`10 开关 / 6 阈值 / 1117 参数 / 97 TUI 参数`；台账 `327 项在册`；任务编号与文档状态门禁通过。
+- 编译：slnx 0 警告 0 错误（3m27.81s）；slnx 外 `NativeTui.Core`、`NativeTui.Tests`、`NativeTui.Host.Tests` 全部 0/0。
+- 单测：18 个受影响测试工程 **10428** 项通过（Reasoning 385、Abs.Ai 113、AsyncLock 546、Transport.Impl 218、Bridge 639、Dream 220、Vault.Memdir 493、Brain.Context 981、Brain.Other 680、McpToolDispatch 540、Abs.Core 518、Abs.Hands 65、Abs.Guard 125、NativeTui 3468、Hub 66、Hands.Shell 591、Infra.IO 338、Infra.Services 442）。
+- 真机：`/doctor params llm 3` 显示「推理引擎 DAG 最大节点数: 100  [ReasoningOptions.MaxNodes → JCC_PARAM_REASONING_OPTIONS_MAX_NODES]」，设 `JCC_PARAM_REASONING_OPTIONS_MAX_NODES=120` 后显示 120；`abstractions 1` 显示 `ActorBase.AskTimeoutMs → JCC_PARAM_ACTOR_BASE_ASK_TIMEOUT_MS`（10000 ms），覆盖为 15000 后显示 15000；`services 5` 显示 `V2BridgeConfig.HttpTimeoutMs → JCC_PARAM_V2_BRIDGE_CONFIG_HTTP_TIMEOUT_MS`（10000 ms），覆盖为 12000 后显示 12000。
+
+<!-- 🤖 Auto Decision: 2026-12-16 -->
+<!-- 决策: 一次性迁移 128 项 Options/Config 默认值与硬编码阈值（主目录 +127 / TUI +1）；属性默认值直读 FeatureFlagCatalog；同类重名属性 key 带类名前缀；默认参数统一可空 fallback；TUI 剩余编译期项转 static readonly -->
+<!-- 原因: 前 9 阶段只覆盖 const 与默认参数，属性默认值和方法体内联阈值因不是 const 被台账遗漏，却是推理/压缩/SSH/桥接/做梦/清理最常调的业务阈值；攒一批一次 PR 符合用户要求 -->
+<!-- 替代方案: 只迁几个显眼 Options（又变成高频小 PR）；把属性默认值保留字面量只在构造里覆盖（默认值仍写死且不可观测）；把重名属性合并成共享 key（跨类语义不同，易互相污染） -->
+<!-- 验证: 门禁 1117 参数/97 TUI 参数；台账 327 项（compiletime=36/local=11/unreachable=3/internal=277）；slnx 与 3 个 slnx 外 UI 工程 0/0；18 个测试工程 10428 项通过；真机 /doctor params llm/abstractions/services 展示新参数且环境变量覆盖生效 -->

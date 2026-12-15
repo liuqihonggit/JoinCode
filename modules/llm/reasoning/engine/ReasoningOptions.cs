@@ -7,17 +7,17 @@ public sealed class ReasoningOptions {
     /// <summary>
     /// DAG 最大节点数（包含假定、证据、裁决），超过后拒绝添加新节点
     /// </summary>
-    public int MaxNodes { get; init; } = 100;
+    public int MaxNodes { get; init; } = FeatureFlagCatalog.GetInt("ReasoningOptions.MaxNodes"); // yaml默认 100
 
     /// <summary>
     /// 每个假定最大证据数（控方 + 辩方合计），超过后拒绝添加新证据
     /// </summary>
-    public int MaxEvidencePerClaim { get; init; } = 20;
+    public int MaxEvidencePerClaim { get; init; } = FeatureFlagCatalog.GetInt("ReasoningOptions.MaxEvidencePerClaim"); // yaml默认 20
 
     /// <summary>
     /// DAG 最大深度（从根节点到叶节点的最长路径），超过后拒绝添加更深层节点
     /// </summary>
-    public int MaxDepth { get; init; } = 10;
+    public int MaxDepth { get; init; } = FeatureFlagCatalog.GetInt("ReasoningOptions.MaxDepth"); // yaml默认 10
 
     /// <summary>
     /// 有限视锥窗口大小 — 每个角色同时可见的最大片段数
@@ -32,7 +32,7 @@ public sealed class ReasoningOptions {
     /// <summary>
     /// Token 预算上限，谁先触底谁停止
     /// </summary>
-    public int MaxTokens { get; init; } = 10000;
+    public int MaxTokens { get; init; } = FeatureFlagCatalog.GetInt("ReasoningOptions.MaxTokens"); // yaml默认 10000
 
     /// <summary>
     /// 续费时默认增加的轮次数
@@ -97,22 +97,22 @@ public sealed class ReasoningOptions {
     /// <summary>
     /// Agent单次LLM调用最大token数
     /// </summary>
-    public int DefaultLlmMaxTokens { get; init; } = 2000;
+    public int DefaultLlmMaxTokens { get; init; } = FeatureFlagCatalog.GetInt("ReasoningOptions.DefaultLlmMaxTokens"); // yaml默认 2000
 
     /// <summary>
     /// Agent Prompt 最大 token 估算值（超过此值触发压缩）
     /// </summary>
-    public int MaxPromptTokens { get; init; } = 4000;
+    public int MaxPromptTokens { get; init; } = FeatureFlagCatalog.GetInt("ReasoningOptions.MaxPromptTokens"); // yaml默认 4000
 
     /// <summary>
     /// DAG 节点摘要触发阈值（节点数超过此值时触发摘要）
     /// </summary>
-    public int DagSummarizationThreshold { get; init; } = 30;
+    public int DagSummarizationThreshold { get; init; } = FeatureFlagCatalog.GetInt("ReasoningOptions.DagSummarizationThreshold"); // yaml默认 30
 
     /// <summary>
     /// 每轮对抗流程固定token开销（不含LLM调用）
     /// </summary>
-    public int RoundOverheadTokens { get; init; } = 100;
+    public int RoundOverheadTokens { get; init; } = FeatureFlagCatalog.GetInt("ReasoningOptions.RoundOverheadTokens"); // yaml默认 100
 
     /// <summary>
     /// 降级/待补充时默认置信度
@@ -195,11 +195,11 @@ public sealed class ReasoningOptions {
 /// 推理引擎配置构建器 — 支持链式配置
 /// </summary>
 public sealed class ReasoningOptionsBuilder {
-    private int _maxNodes = 100;
-    private int _maxEvidencePerClaim = 20;
-    private int _maxDepth = 10;
+    private int _maxNodes = FeatureFlagCatalog.GetInt("ReasoningOptions.MaxNodes"); // yaml默认 100
+    private int _maxEvidencePerClaim = FeatureFlagCatalog.GetInt("ReasoningOptions.MaxEvidencePerClaim"); // yaml默认 20
+    private int _maxDepth = FeatureFlagCatalog.GetInt("ReasoningOptions.MaxDepth"); // yaml默认 10
     private int _maxAdversarialRounds = 5;
-    private int _maxTokens = 10000;
+    private int _maxTokens = FeatureFlagCatalog.GetInt("ReasoningOptions.MaxTokens"); // yaml默认 10000
     private int _defaultRefillRounds = 3;
     private int _defaultRefillTokens = 5000;
     private BudgetRefillMode _defaultRefillMode = BudgetRefillMode.Both;

@@ -7,7 +7,7 @@ public record CacheSettings {
     /// <summary>
     /// 缓存过期时间（分钟）
     /// </summary>
-    public int ExpirationMinutes { get; init; } = 60;
+    public int ExpirationMinutes { get; init; } = FeatureFlagCatalog.GetInt("CacheSettings.ExpirationMinutes"); // yaml默认 60
 
     /// <summary>
     /// 最大缓存项数
@@ -42,7 +42,7 @@ public record ToolExecutionSettings {
     /// <summary>
     /// 工具缓存过期时间（分钟）
     /// </summary>
-    public int ToolCacheExpirationMinutes { get; init; } = 60;
+    public int ToolCacheExpirationMinutes { get; init; } = FeatureFlagCatalog.GetInt("ToolExecutionSettings.ToolCacheExpirationMinutes"); // yaml默认 60
 
     /// <summary>
     /// 是否启用工具结果验证
@@ -150,7 +150,7 @@ public record LlmExecutionSettings {
     /// <summary>
     /// 最大令牌数
     /// </summary>
-    public int MaxTokens { get; init; } = 4096;
+    public int MaxTokens { get; init; } = FeatureFlagCatalog.GetInt("LlmExecutionSettings.MaxTokens"); // yaml默认 4096
 
     /// <summary>
     /// Top P 采样参数
@@ -175,7 +175,7 @@ public record LlmExecutionSettings {
     /// <summary>
     /// 超时时间（秒）
     /// </summary>
-    public int TimeoutSeconds { get; init; } = 120;
+    public int TimeoutSeconds { get; init; } = FeatureFlagCatalog.GetInt("LlmExecutionSettings.TimeoutSeconds"); // yaml默认 120
 
     /// <summary>
     /// 重试次数
@@ -201,7 +201,7 @@ public record SearchScopeSettings {
     /// <summary>
     /// 搜索类命令超时时间（秒，默认30）— 搜索命令超时自动缩短
     /// </summary>
-    public int SearchCommandTimeoutSeconds { get; init; } = 30;
+    public int SearchCommandTimeoutSeconds { get; init; } = FeatureFlagCatalog.GetInt("SearchScopeSettings.SearchCommandTimeoutSeconds"); // yaml默认 30
 
     /// <summary>
     /// 额外的危险标志映射 — 键为命令名（如 "rg"），值为该命令的危险标志列表

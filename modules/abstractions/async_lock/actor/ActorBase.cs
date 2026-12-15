@@ -616,28 +616,30 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <param name="timeoutMs">超时(默认10s,超时抛死锁诊断异常)</param>
     /// <exception cref="ActorAskDeadlockException">Ask 超时 — 可能线程池饥饿导致 Consumer 无法调度</exception>
     /// <exception cref="ActorCyclicAskException">等待图检测到环 — 循环 Ask 死锁</exception>
-    protected async Task<T> AskAwait<T>(TaskCompletionSource<T> tcs, CancellationToken ct = default, int timeoutMs = 10_000) {
+    protected async Task<T> AskAwait<T>(TaskCompletionSource<T> tcs, CancellationToken ct = default, int? timeoutMs = null) {
+        var effectiveTimeoutMs = timeoutMs ?? FeatureFlagCatalog.GetInt("ActorBase.AskTimeoutMs");
         using var waitScope = EnterWaitGraph(TryGetCallerActorId());
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        linkedCts.CancelAfter(timeoutMs);
+        linkedCts.CancelAfter(effectiveTimeoutMs);
         try {
             return await tcs.Task.WaitAsync(linkedCts.Token).ConfigureAwait(false);
         } catch (OperationCanceledException) when (IsTimeoutCancellation(ct)) {
-            throw CreateAskDeadlockException(GetType().Name, timeoutMs);
+            throw CreateAskDeadlockException(GetType().Name, effectiveTimeoutMs);
         }
     }
 
     /// <summary>
     /// Ask 模式等待回复(无返回值) — 内置死锁检测 + 等待图环检测,非泛型重载
     /// </summary>
-    protected async Task AskAwait(TaskCompletionSource tcs, CancellationToken ct = default, int timeoutMs = 10_000) {
+    protected async Task AskAwait(TaskCompletionSource tcs, CancellationToken ct = default, int? timeoutMs = null) {
+        var effectiveTimeoutMs = timeoutMs ?? FeatureFlagCatalog.GetInt("ActorBase.AskTimeoutMs");
         using var waitScope = EnterWaitGraph(TryGetCallerActorId());
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        linkedCts.CancelAfter(timeoutMs);
+        linkedCts.CancelAfter(effectiveTimeoutMs);
         try {
             await tcs.Task.WaitAsync(linkedCts.Token).ConfigureAwait(false);
         } catch (OperationCanceledException) when (IsTimeoutCancellation(ct)) {
-            throw CreateAskDeadlockException(GetType().Name, timeoutMs);
+            throw CreateAskDeadlockException(GetType().Name, effectiveTimeoutMs);
         }
     }
 
@@ -645,9 +647,12 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <param name="attempt">当前重试次数(0基)</param>
     /// <returns>退避延迟(ms): attempt=0→100, 1→200, 2→400, ..., ≥10→5000(上限)</returns>
     internal static int ComputeBackoffDelayMs(int attempt) {
-        if (attempt < 0) return 100;
-        var clamped = Math.Min(attempt, 10);
-        return Math.Min(100 * (1 << clamped), 5000);
+        var baseDelayMs = FeatureFlagCatalog.GetInt("ActorBase.BackoffBaseDelayMs");
+        var maxDelayMs = FeatureFlagCatalog.GetInt("ActorBase.BackoffMaxDelayMs");
+        var maxExponent = FeatureFlagCatalog.GetInt("ActorBase.BackoffMaxExponent");
+        if (attempt < 0) return baseDelayMs;
+        var clamped = Math.Min(attempt, maxExponent);
+        return Math.Min(baseDelayMs * (1 << clamped), maxDelayMs);
     }
 
     /// <summary>计算总超时(ms) — singleTimeoutMs × (maxRetries+1),用于诊断异常消息</summary>
@@ -689,11 +694,13 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     protected async Task<T> AskWithRetryAsync<T>(
         Func<TaskCompletionSource<T>, TCommand> commandFactory,
         CancellationToken ct = default,
-        int singleTimeoutMs = 10_000,
-        int maxRetries = 16,
+        int? singleTimeoutMs = null,
+        int? maxRetries = null,
         bool allowNonIdempotentRetry = true) {
+        var effectiveSingleTimeoutMs = singleTimeoutMs ?? FeatureFlagCatalog.GetInt("ActorBase.RetrySingleTimeoutMs");
+        var effectiveMaxRetries = maxRetries ?? FeatureFlagCatalog.GetInt("ActorBase.RetryMaxRetries");
         using var waitScope = EnterWaitGraph(TryGetCallerActorId());
-        for (var attempt = 0; attempt <= maxRetries; attempt++) {
+        for (var attempt = 0; attempt <= effectiveMaxRetries; attempt++) {
             var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
             var cmd = commandFactory(tcs);
             var cmdType = cmd?.GetType().Name ?? "null";
@@ -704,24 +711,24 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
                 _logger?.LogWarning("[Actor:{ActorId}] AskWithRetryAsync 使用非幂等命令 {CmdType}, 重试可能产生重复副作用", Id, cmdType);
             }
             if (!TrySend(cmd)) {
-                if (attempt >= maxRetries)
-                    throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(singleTimeoutMs, maxRetries));
+                if (attempt >= effectiveMaxRetries)
+                    throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(effectiveSingleTimeoutMs, effectiveMaxRetries));
                 var delayMs = ComputeBackoffDelayMs(attempt);
                 await Task.Delay(delayMs, ct).ConfigureAwait(false);
                 continue;
             }
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            linkedCts.CancelAfter(singleTimeoutMs);
+            linkedCts.CancelAfter(effectiveSingleTimeoutMs);
             try {
                 return await tcs.Task.WaitAsync(linkedCts.Token).ConfigureAwait(false);
             } catch (OperationCanceledException) when (IsTimeoutCancellation(ct)) {
-                if (attempt >= maxRetries)
-                    throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(singleTimeoutMs, maxRetries));
+                if (attempt >= effectiveMaxRetries)
+                    throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(effectiveSingleTimeoutMs, effectiveMaxRetries));
                 var delayMs = ComputeBackoffDelayMs(attempt);
                 await Task.Delay(delayMs, ct).ConfigureAwait(false);
             }
         }
-        throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(singleTimeoutMs, maxRetries));
+        throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(effectiveSingleTimeoutMs, effectiveMaxRetries));
     }
 
     /// <summary>
@@ -735,11 +742,13 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     protected async Task AskWithRetryAsync(
         Func<TaskCompletionSource, TCommand> commandFactory,
         CancellationToken ct = default,
-        int singleTimeoutMs = 10_000,
-        int maxRetries = 16,
+        int? singleTimeoutMs = null,
+        int? maxRetries = null,
         bool allowNonIdempotentRetry = true) {
+        var effectiveSingleTimeoutMs = singleTimeoutMs ?? FeatureFlagCatalog.GetInt("ActorBase.RetrySingleTimeoutMs");
+        var effectiveMaxRetries = maxRetries ?? FeatureFlagCatalog.GetInt("ActorBase.RetryMaxRetries");
         using var waitScope = EnterWaitGraph(TryGetCallerActorId());
-        for (var attempt = 0; attempt <= maxRetries; attempt++) {
+        for (var attempt = 0; attempt <= effectiveMaxRetries; attempt++) {
             var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var cmd = commandFactory(tcs);
             var cmdType = cmd?.GetType().Name ?? "null";
@@ -750,25 +759,25 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
                 _logger?.LogWarning("[Actor:{ActorId}] AskWithRetryAsync 使用非幂等命令 {CmdType}, 重试可能产生重复副作用", Id, cmdType);
             }
             if (!TrySend(cmd)) {
-                if (attempt >= maxRetries)
-                    throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(singleTimeoutMs, maxRetries));
+                if (attempt >= effectiveMaxRetries)
+                    throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(effectiveSingleTimeoutMs, effectiveMaxRetries));
                 var delayMs = ComputeBackoffDelayMs(attempt);
                 await Task.Delay(delayMs, ct).ConfigureAwait(false);
                 continue;
             }
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            linkedCts.CancelAfter(singleTimeoutMs);
+            linkedCts.CancelAfter(effectiveSingleTimeoutMs);
             try {
                 await tcs.Task.WaitAsync(linkedCts.Token).ConfigureAwait(false);
                 return;
             } catch (OperationCanceledException) when (IsTimeoutCancellation(ct)) {
-                if (attempt >= maxRetries)
-                    throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(singleTimeoutMs, maxRetries));
+                if (attempt >= effectiveMaxRetries)
+                    throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(effectiveSingleTimeoutMs, effectiveMaxRetries));
                 var delayMs = ComputeBackoffDelayMs(attempt);
                 await Task.Delay(delayMs, ct).ConfigureAwait(false);
             }
         }
-        throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(singleTimeoutMs, maxRetries));
+        throw CreateAskDeadlockException(GetType().Name, ComputeTotalTimeoutMs(effectiveSingleTimeoutMs, effectiveMaxRetries));
     }
 
     /// <summary>

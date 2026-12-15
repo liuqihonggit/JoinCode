@@ -145,11 +145,13 @@ public class LspToolHandlers {
                 return ToolResultBuilder.Success().WithText(L.T(StringKey.NoCompletionSuggestions)).Build();
             }
 
+            var maxCompletions = FeatureFlagCatalog.GetInt("LspToolHandlers.MaxCompletionSuggestions");
+            var maxDocumentationChars = FeatureFlagCatalog.GetInt("LspToolHandlers.MaxDocumentationChars");
             var response = new System.Text.StringBuilder();
             response.AppendLine(L.T(StringKey.FoundCompletionCount, completions.Count));
             response.AppendLine();
 
-            for (var i = 0; i < Math.Min(completions.Count, 20); i++) {
+            for (var i = 0; i < Math.Min(completions.Count, maxCompletions); i++) {
                 var item = completions[i];
                 var kindIcon = GetCompletionKindIcon(item.Kind);
 
@@ -162,15 +164,15 @@ public class LspToolHandlers {
                 if (item.Documentation != null) {
                     var doc = FormatDocumentation(item.Documentation);
                     if (!string.IsNullOrEmpty(doc)) {
-                        response.AppendLine($"   {L.T(StringKey.LabelDocumentation, doc[..Math.Min(100, doc.Length)])}");
+                        response.AppendLine($"   {L.T(StringKey.LabelDocumentation, doc[..Math.Min(maxDocumentationChars, doc.Length)])}");
                     }
                 }
 
                 response.AppendLine();
             }
 
-            if (completions.Count > 20) {
-                response.AppendLine(L.T(StringKey.MoreSuggestions, completions.Count - 20));
+            if (completions.Count > maxCompletions) {
+                response.AppendLine(L.T(StringKey.MoreSuggestions, completions.Count - maxCompletions));
             }
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
@@ -225,11 +227,12 @@ public class LspToolHandlers {
                 return ToolResultBuilder.Success().WithText(L.T(StringKey.NoMatchingSymbolsLsp, query)).Build();
             }
 
+            var maxWorkspaceSymbols = FeatureFlagCatalog.GetInt("LspToolHandlers.MaxWorkspaceSymbols");
             var response = new System.Text.StringBuilder();
             response.AppendLine($"{ObjectSymbol.Search.ToValue()} {L.T(StringKey.WorkspaceSymbolResults, symbols.Count)}");
             response.AppendLine();
 
-            for (var i = 0; i < Math.Min(symbols.Count, 30); i++) {
+            for (var i = 0; i < Math.Min(symbols.Count, maxWorkspaceSymbols); i++) {
                 var symbol = symbols[i];
                 var kindIcon = GetSymbolKindIcon(symbol.Kind);
                 var filePath = UriToFilePath(symbol.Location.Uri);
@@ -244,8 +247,8 @@ public class LspToolHandlers {
                 response.AppendLine();
             }
 
-            if (symbols.Count > 30) {
-                response.AppendLine(L.T(StringKey.MoreResultsLsp, symbols.Count - 30));
+            if (symbols.Count > maxWorkspaceSymbols) {
+                response.AppendLine(L.T(StringKey.MoreResultsLsp, symbols.Count - maxWorkspaceSymbols));
             }
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();

@@ -1,0 +1,629 @@
+# 环境变量语义词典（组织层）
+# 由手工维护的唯一来源；读取点由 Gen-UserReferenceDocs.py 从源码扫描后合并展示。
+# 新增/删除源码读取点时，Verify-EnvCatalog.py 会要求同步本表。
+schema_version: 1
+env_vars:
+  - name: CLAUDE_CODE_DISABLE_TERMINAL_TITLE
+    category: "界面与终端"
+    audience: user
+    description: "兼容 Claude Code：禁用终端标题更新。"
+  - name: CLAUDE_CODE_SCROLL_SPEED
+    category: "界面与终端"
+    audience: user
+    description: "兼容 Claude Code：终端滚动速度倍率。"
+  - name: CLAUDE_CODE_UNATTENDED_RETRY
+    category: "运行时与会话"
+    audience: user
+    description: "兼容 Claude Code：无人值守模式的重试开关。"
+  - name: JCC_ABSOLUTE_TIMEOUT_SECONDS
+    category: "运行时与会话"
+    audience: user
+    description: "单次运行的绝对超时秒数。"
+  - name: JCC_AGENT_ROLE
+    category: "运行时与会话"
+    audience: internal
+    description: "当前会话的代理角色标识（主代理/子代理等）。"
+  - name: JCC_ALLOW_DIRECT_FALLBACK
+    category: "运行时与会话"
+    audience: internal
+    description: "允许引擎在装配失败时走直接回退路径。"
+  - name: JCC_ALLOW_NESTED_LAUNCH
+    category: "运行时与会话"
+    audience: internal
+    description: "允许在已有 JCC 进程内再次启动（嵌套启动）。"
+  - name: JCC_ALLOW_UNSANDBOXED
+    category: "沙箱与安全"
+    audience: user
+    description: "允许 Shell 工具在未沙箱模式下执行。"
+  - name: JCC_ANN_TYPE
+    category: "代码索引与感知"
+    audience: internal
+    description: "代码索引使用的近似最近邻检索类型。"
+  - name: JCC_API_BASE_URL
+    category: "模型与供应商"
+    audience: user
+    description: "LLM API 基础地址覆盖。"
+  - name: JCC_API_TIMEOUT_MS
+    category: "模型与供应商"
+    audience: user
+    description: "单次 LLM API 请求超时毫秒数。"
+  - name: JCC_API_VERSION
+    category: "模型与供应商"
+    audience: user
+    description: "LLM API 版本号。"
+  - name: JCC_APP_DATA_FOLDER
+    category: "路径与文件"
+    audience: user
+    description: "JCC 应用数据根目录覆盖（默认 ~/.jcc）。"
+  - name: JCC_ASSISTANT_MODE
+    category: "运行时与会话"
+    audience: user
+    description: "助手模式（默认/规划等交互模式）。"
+  - name: JCC_AUTO_MODE_GATE_ENABLED
+    category: "安全与权限"
+    audience: user
+    description: "自动模式下启用规划审批门禁。"
+  - name: JCC_BACKGROUND_DRAIN_MS
+    category: "运行时与会话"
+    audience: user
+    description: "非交互模式退出前等待后台任务排空的毫秒数。"
+  - name: JCC_BASH_AST_ESCALATE
+    category: "沙箱与安全"
+    audience: diagnostic
+    description: "Bash AST 风险升级开关（诊断/验证用）。"
+  - name: JCC_BRIDGE_MIN_VERSION
+    category: "桥接与传输"
+    audience: internal
+    description: "桥接协议最低版本要求。"
+  - name: JCC_BRIDGE_MODE
+    category: "桥接与传输"
+    audience: internal
+    description: "桥接运行模式选择。"
+  - name: JCC_BRIDGE_SESSION_INGRESS_URL
+    category: "桥接与传输"
+    audience: user
+    description: "桥接会话入口地址。"
+  - name: JCC_BRIDGE_USE_CCR_V2
+    category: "桥接与传输"
+    audience: internal
+    description: "桥接注册走 CCR v2 扩散层。"
+  - name: JCC_BRIEF
+    category: "测试与故障注入"
+    audience: test
+    description: "Brief 命令测试用环境变量开关。"
+  - name: JCC_BROWSER_AUTOMATION
+    category: "工具与外围"
+    audience: user
+    description: "启用浏览器自动化能力装配。"
+  - name: JCC_CAPABILITIES_DIR
+    category: "路径与文件"
+    audience: user
+    description: "能力清单外部目录覆盖。"
+  - name: JCC_CLI_AUDIT_LOG
+    category: "测试与故障注入"
+    audience: test
+    description: "CLI 授权审计日志测试用路径。"
+  - name: JCC_CLI_AUTH_PIPE
+    category: "认证与权限"
+    audience: internal
+    description: "CLI 宿主授权管道标识。"
+  - name: JCC_CLI_AUTH_TOKEN
+    category: "认证与权限"
+    audience: internal
+    description: "CLI 宿主授权令牌（敏感，勿记录）。"
+  - name: JCC_CLI_TOOLS_DIR
+    category: "路径与文件"
+    audience: user
+    description: "CLI 工具可执行文件目录。"
+  - name: JCC_CLOCK_MODE
+    category: "运行时与会话"
+    audience: diagnostic
+    description: "时钟服务模式（真实/可替换时钟）。"
+  - name: JCC_CLUSTER_DECOMPOSITION_OVERRIDE
+    category: "运行时与会话"
+    audience: diagnostic
+    description: "覆盖目标可分解性判定的开关。"
+  - name: JCC_CLUSTER_MAX_CONCURRENCY
+    category: "运行时与会话"
+    audience: user
+    description: "集群/子任务最大并发数。"
+  - name: JCC_CLUSTER_TIMEOUT_SECONDS
+    category: "运行时与会话"
+    audience: user
+    description: "集群执行超时秒数。"
+  - name: JCC_CMD_PATH
+    category: "工具与外围"
+    audience: user
+    description: "Windows cmd 可执行文件路径覆盖。"
+  - name: JCC_CODE_EXECUTION_MAX_MEMORY
+    category: "沙箱与安全"
+    audience: user
+    description: "代码执行沙箱最大内存限制。"
+  - name: JCC_CODE_EXECUTION_TIMEOUT
+    category: "沙箱与安全"
+    audience: user
+    description: "代码执行超时限制（秒）。"
+  - name: JCC_CONSOLE_MODE
+    category: "界面与终端"
+    audience: diagnostic
+    description: "控制台输出实现选择（诊断用）。"
+  - name: JCC_COORDINATOR_MODE
+    category: "运行时与会话"
+    audience: internal
+    description: "协调器模式开关（多代理编排）。"
+  - name: JCC_CUSTOM_MODEL_OPTION
+    category: "模型与供应商"
+    audience: user
+    description: "自定义模型选项标识（模型目录覆盖）。"
+  - name: JCC_CUSTOM_MODEL_OPTION_DESCRIPTION
+    category: "模型与供应商"
+    audience: user
+    description: "自定义模型选项说明文字。"
+  - name: JCC_CUSTOM_MODEL_OPTION_NAME
+    category: "模型与供应商"
+    audience: user
+    description: "自定义模型选项显示名。"
+  - name: JCC_DEBUGLOG
+    category: "遥测与诊断"
+    audience: diagnostic
+    description: "启用调试日志输出。"
+  - name: JCC_DEBUG_TIMING
+    category: "遥测与诊断"
+    audience: diagnostic
+    description: "输出阶段耗时统计（PerfTimer）。"
+  - name: JCC_DIAG_TARGET
+    category: "遥测与诊断"
+    audience: diagnostic
+    description: "诊断日志目标通道选择。"
+  - name: JCC_DISABLE_RETRY
+    category: "运行时与会话"
+    audience: user
+    description: "关闭请求/操作自动重试。"
+  - name: JCC_DISABLE_STREAMING_FALLBACK
+    category: "模型与供应商"
+    audience: diagnostic
+    description: "关闭流式失败后的非流式回退。"
+  - name: JCC_DI_TRACE
+    category: "遥测与诊断"
+    audience: diagnostic
+    description: "启用依赖注入解析追踪。"
+  - name: JCC_DOCTOR_VERBOSE
+    category: "遥测与诊断"
+    audience: diagnostic
+    description: "让 /doctor 输出包含参数 key 与来源等详细信息。"
+  - name: JCC_DTOT_DIR
+    category: "推理与 D-ToT"
+    audience: user
+    description: "D-ToT 外部状态机/策略目录覆盖（同名覆盖内嵌 yml）。"
+  - name: JCC_DTOT_STATE_DIR
+    category: "推理与 D-ToT"
+    audience: user
+    description: "D-ToT 状态快照目录覆盖（默认会话目录下 dtot/）。"
+  - name: JCC_DUMP_MESSAGES
+    category: "遥测与诊断"
+    audience: diagnostic
+    description: "转储中间消息供排障。"
+  - name: JCC_EAGER_TOOL_REGISTRATION
+    category: "工具与外围"
+    audience: internal
+    description: "启动时预注册 MCP/工具，而非延迟注册。"
+  - name: JCC_EFFORT_LEVEL
+    category: "模型与供应商"
+    audience: user
+    description: "推理努力级别（low/medium/high）。"
+  - name: JCC_EMBEDDING_BACKEND
+    category: "代码索引与感知"
+    audience: user
+    description: "代码索引嵌入后端选择。"
+  - name: JCC_ENABLE_OAUTH
+    category: "认证与权限"
+    audience: user
+    description: "启用 OAuth 认证流程。"
+  - name: JCC_ENABLE_STREAM_WATCHDOG
+    category: "模型与供应商"
+    audience: diagnostic
+    description: "启用流式响应空闲看门狗。"
+  - name: JCC_ENDPOINT
+    category: "模型与供应商"
+    audience: user
+    description: "LLM 服务端点地址。"
+  - name: JCC_ENTRYPOINT
+    category: "桥接与传输"
+    audience: internal
+    description: "桥接会话入口类型标识。"
+  - name: JCC_EXEC_PATH
+    category: "桥接与传输"
+    audience: user
+    description: "桥接命令使用的 JCC 可执行文件路径。"
+  - name: JCC_EXPERIENCE_ADOPT
+    category: "运行时与会话"
+    audience: internal
+    description: "启动期采纳的经验 cue（经验库实验）。"
+  - name: JCC_FAULT_AT
+    category: "测试与故障注入"
+    audience: test
+    description: "故障注入点名称（测试专用）。"
+  - name: JCC_FILE_SYSTEM_MODE
+    category: "路径与文件"
+    audience: diagnostic
+    description: "文件系统服务实现模式（诊断用）。"
+  - name: JCC_FORCE_TERMINAL
+    category: "界面与终端"
+    audience: diagnostic
+    description: "强制按终端环境处理（测试/诊断）。"
+  - name: JCC_FORCE_TTY
+    category: "界面与终端"
+    audience: diagnostic
+    description: "强制启用 TTY 交互路径。"
+  - name: JCC_GH_DEBUG
+    category: "工具与外围"
+    audience: diagnostic
+    description: "GitHub CLI 桥接调试输出。"
+  - name: JCC_GH_LOG_SHARDS
+    category: "工具与外围"
+    audience: user
+    description: "gh 日志并行抓取分片数。"
+  - name: JCC_GH_MAX_CONCURRENCY
+    category: "工具与外围"
+    audience: user
+    description: "gh 请求/日志抓取最大并发数。"
+  - name: JCC_GH_NO_RANGE
+    category: "工具与外围"
+    audience: diagnostic
+    description: "禁用 gh 日志 Range 分段请求。"
+  - name: JCC_GH_PROGRESS
+    category: "工具与外围"
+    audience: user
+    description: "gh 长任务进度输出开关。"
+  - name: JCC_GITEA_API_BASE
+    category: "工具与外围"
+    audience: user
+    description: "Gitea API 基础地址覆盖。"
+  - name: JCC_GITHUB_API_BASE
+    category: "工具与外围"
+    audience: user
+    description: "GitHub API 基础地址覆盖。"
+  - name: JCC_GITHUB_API_FALLBACK_URLS
+    category: "工具与外围"
+    audience: user
+    description: "GitHub API 备用地址列表（逗号分隔）。"
+  - name: JCC_GITHUB_API_URL
+    category: "工具与外围"
+    audience: user
+    description: "GitHub API 请求地址覆盖。"
+  - name: JCC_GITHUB_HOST
+    category: "工具与外围"
+    audience: user
+    description: "GitHub 主机名覆盖（企业实例）。"
+  - name: JCC_GITHUB_TOKEN
+    category: "工具与外围"
+    audience: user
+    description: "GitHub 访问令牌（敏感，勿记录）。"
+  - name: JCC_GITHUB_UPLOADS_URL
+    category: "工具与外围"
+    audience: user
+    description: "GitHub 上传接口地址覆盖。"
+  - name: JCC_GITLAB_API_BASE
+    category: "工具与外围"
+    audience: user
+    description: "GitLab API 基础地址覆盖。"
+  - name: JCC_GIT_BASH_PATH
+    category: "工具与外围"
+    audience: user
+    description: "Git Bash 可执行文件路径覆盖。"
+  - name: JCC_HTTP_MODE
+    category: "网络与传输"
+    audience: diagnostic
+    description: "HTTP 客户端实现模式（诊断/测试）。"
+  - name: JCC_IMPROVEMENT_FILE
+    category: "路径与文件"
+    audience: user
+    description: "经验库 JSONL 文件路径覆盖。"
+  - name: JCC_LANGUAGE
+    category: "界面与终端"
+    audience: user
+    description: "界面语言（zh/en）。"
+  - name: JCC_LOG_LEVEL
+    category: "遥测与诊断"
+    audience: user
+    description: "日志级别（如 debug/info/warn/error）。"
+  - name: JCC_LSP_REQUEST_TIMEOUT_SECONDS
+    category: "工具与外围"
+    audience: user
+    description: "LSP 请求超时秒数。"
+  - name: JCC_MAX_OUTPUT_CHARS
+    category: "运行时与会话"
+    audience: user
+    description: "单次文本输出字符上限（内容替换阈值）。"
+  - name: JCC_MCP_REGISTRY_URL
+    category: "工具与外围"
+    audience: user
+    description: "MCP 注册表地址。"
+  - name: JCC_MEETING_CONFIG
+    category: "路径与文件"
+    audience: user
+    description: "meeting.json 路径覆盖；未设置时加载器明确报错。"
+  - name: JCC_MODEL_ID
+    category: "模型与供应商"
+    audience: user
+    description: "当前使用的模型 ID。"
+  - name: JCC_NODE_PROFILE
+    category: "运行时与会话"
+    audience: user
+    description: "节点管道 Profile（base/headless/sdk/ci）。"
+  - name: JCC_NON_STREAMING_TIMEOUT_MS
+    category: "模型与供应商"
+    audience: user
+    description: "非流式回退请求超时毫秒数。"
+  - name: JCC_NO_MOUSE_TRACKING
+    category: "界面与终端"
+    audience: user
+    description: "禁用 TUI 鼠标追踪。"
+  - name: JCC_ONNX_MAX_SEQ_LEN
+    category: "代码索引与感知"
+    audience: user
+    description: "ONNX 嵌入模型最大序列长度。"
+  - name: JCC_ORGANIZATION_ID
+    category: "认证与权限"
+    audience: user
+    description: "组织 ID（企业/计费认证）。"
+  - name: JCC_OUTPUT_FORMAT
+    category: "运行时与会话"
+    audience: user
+    description: "CLI 输出格式（如 text/json）。"
+  - name: JCC_PAGE_SIZE
+    category: "工具与外围"
+    audience: user
+    description: "gh 分页抓取每页数量。"
+  - name: JCC_PERMISSION_AUDIT_PATH
+    category: "路径与文件"
+    audience: user
+    description: "权限审计日志输出路径。"
+  - name: JCC_PERMISSION_MODE
+    category: "安全与权限"
+    audience: user
+    description: "权限审批模式设置。"
+  - name: JCC_PLUGINS_FILE
+    category: "路径与文件"
+    audience: user
+    description: "插件清单文件路径覆盖。"
+  - name: JCC_POWERSHELL_PATH
+    category: "工具与外围"
+    audience: user
+    description: "PowerShell 可执行文件路径覆盖。"
+  - name: JCC_PROBE
+    category: "运行时与会话"
+    audience: diagnostic
+    description: "启动期行为门禁探针（JCC_PROBE=1 时启用）。"
+  - name: JCC_PROCESS_MODE
+    category: "运行时与会话"
+    audience: diagnostic
+    description: "进程服务实现模式（诊断用）。"
+  - name: JCC_PROFILE
+    category: "运行时与会话"
+    audience: user
+    description: "运行 profile 选择。"
+  - name: JCC_PROFILE_DIR
+    category: "路径与文件"
+    audience: user
+    description: "外部 profile 目录 — 同名覆盖内嵌 profile，改配置不必重编译。"
+  - name: JCC_PROMPT_DIR
+    category: "路径与文件"
+    audience: user
+    description: "外部提示词目录 — 同名覆盖内嵌提示词 yml。"
+  - name: JCC_PROTOCOL
+    category: "模型与供应商"
+    audience: user
+    description: "LLM 供应商协议/接口类型。"
+  - name: JCC_PYTHON_PATH
+    category: "工具与外围"
+    audience: user
+    description: "Python 可执行文件路径覆盖。"
+  - name: JCC_REMOTE_MEMORY_DIR
+    category: "路径与文件"
+    audience: user
+    description: "远程记忆目录。"
+  - name: JCC_REMOTE_POLICY_ENDPOINT
+    category: "安全与权限"
+    audience: user
+    description: "远端策略服务地址。"
+  - name: JCC_REMOTE_POLICY_KEY
+    category: "安全与权限"
+    audience: user
+    description: "远端策略服务访问密钥（敏感，勿记录）。"
+  - name: JCC_REMOTE_TRIGGER_TOKEN
+    category: "安全与权限"
+    audience: user
+    description: "远程触发令牌（敏感，勿记录）。"
+  - name: JCC_REPO_NAME
+    category: "工具与外围"
+    audience: internal
+    description: "仓库名覆盖（GitHub 端点解析）。"
+  - name: JCC_REPO_OWNER
+    category: "工具与外围"
+    audience: internal
+    description: "仓库所有者覆盖（GitHub 端点解析）。"
+  - name: JCC_RESILIENCE_ENABLED
+    category: "桥接与传输"
+    audience: user
+    description: "启用传输弹性（重试/降级）机制。"
+  - name: JCC_RESILIENCE_WS_READ_TIMEOUT_MS
+    category: "桥接与传输"
+    audience: user
+    description: "桥接 WebSocket 读取超时毫秒数。"
+  - name: JCC_RESUME_TIMEOUT_SECONDS
+    category: "运行时与会话"
+    audience: user
+    description: "恢复会话超时秒数。"
+  - name: JCC_RG_EXE
+    category: "工具与外围"
+    audience: user
+    description: "ripgrep 可执行文件路径覆盖。"
+  - name: JCC_ROUND_GATE
+    category: "运行时与会话"
+    audience: user
+    description: "轮次闸门模式（on/off/auto）。"
+  - name: JCC_ROUND_GATE_MAX_REJECT
+    category: "运行时与会话"
+    audience: user
+    description: "轮次闸门最大拒绝次数。"
+  - name: JCC_ROUND_GATE_STRICT
+    category: "运行时与会话"
+    audience: user
+    description: "轮次闸门严格模式开关。"
+  - name: JCC_RUN_LOG_FETCHER
+    category: "工具与外围"
+    audience: diagnostic
+    description: "gh 运行日志抓取器选择（诊断/测试）。"
+  - name: JCC_SANDBOX_ENABLED
+    category: "沙箱与安全"
+    audience: user
+    description: "启用 Shell 工具沙箱。"
+  - name: JCC_SANDBOX_MODE
+    category: "沙箱与安全"
+    audience: user
+    description: "沙箱实现模式选择。"
+  - name: JCC_SERVICES_DIR
+    category: "路径与文件"
+    audience: user
+    description: "外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本。"
+  - name: JCC_SESSION_KIND
+    category: "桥接与传输"
+    audience: internal
+    description: "并发会话类型标识。"
+  - name: JCC_SETTINGS_FILE_NAME
+    category: "路径与文件"
+    audience: user
+    description: "设置文件名覆盖。"
+  - name: JCC_SHELL_PREFIX
+    category: "工具与外围"
+    audience: user
+    description: "Shell 命令前缀覆盖。"
+  - name: JCC_SKIP_CODE_INDEX
+    category: "代码索引与感知"
+    audience: user
+    description: "启动时跳过代码索引构建。"
+  - name: JCC_SKIP_MODEL_FETCH
+    category: "模型与供应商"
+    audience: user
+    description: "跳过启动时模型列表拉取（1/true/yes）。"
+  - name: JCC_SNAPSHOT_UPDATE
+    category: "测试与故障注入"
+    audience: test
+    description: "重建系统提示词黄金快照（测试专用）。"
+  - name: JCC_STATE_FILE_PATH
+    category: "路径与文件"
+    audience: user
+    description: "状态文件路径覆盖。"
+  - name: JCC_STREAM_IDLE_TIMEOUT_MS
+    category: "模型与供应商"
+    audience: user
+    description: "流式响应空闲超时毫秒数。"
+  - name: JCC_SUBAGENT_MODEL
+    category: "模型与供应商"
+    audience: user
+    description: "子代理使用的模型覆盖。"
+  - name: JCC_SUBPROCESS_ENV_SCRUB
+    category: "沙箱与安全"
+    audience: user
+    description: "清理子进程环境变量（敏感信息隔离）。"
+  - name: JCC_TEAM_ROUND_ROBIN
+    category: "测试与故障注入"
+    audience: test
+    description: "团队轮转调度测试开关。"
+  - name: JCC_TEAM_WATERLINE
+    category: "运行时与会话"
+    audience: user
+    description: "团队并发水位/阈值配置。"
+  - name: JCC_TELEMETRY_ENABLED
+    category: "遥测与诊断"
+    audience: user
+    description: "启用遥测采集。"
+  - name: JCC_TELEMETRY_EXPORT
+    category: "遥测与诊断"
+    audience: user
+    description: "遥测导出目标/开关。"
+  - name: JCC_TELEMETRY_METRICS
+    category: "遥测与诊断"
+    audience: user
+    description: "启用指标（metrics）遥测。"
+  - name: JCC_TELEMETRY_TRACING
+    category: "遥测与诊断"
+    audience: user
+    description: "启用链路追踪（tracing）。"
+  - name: JCC_TOOL_EXE_DIR
+    category: "路径与文件"
+    audience: user
+    description: "独立工具可执行文件目录。"
+  - name: JCC_TOOL_SELFTEST
+    category: "工具与外围"
+    audience: diagnostic
+    description: "工具自检模式开关。"
+  - name: JCC_TRANSPORT_CB_COOLDOWN_MS
+    category: "桥接与传输"
+    audience: user
+    description: "传输熔断冷却毫秒数。"
+  - name: JCC_TRANSPORT_CB_THRESHOLD
+    category: "桥接与传输"
+    audience: user
+    description: "传输熔断触发阈值。"
+  - name: JCC_TRANSPORT_CHAIN_TIMEOUT_MS
+    category: "桥接与传输"
+    audience: user
+    description: "传输链总超时毫秒数。"
+  - name: JCC_TRANSPORT_CIRCUIT_BREAKER
+    category: "桥接与传输"
+    audience: user
+    description: "启用传输熔断器。"
+  - name: JCC_TRANSPORT_CONNECT_TIMEOUT_MS
+    category: "桥接与传输"
+    audience: user
+    description: "传输连接超时毫秒数。"
+  - name: JCC_TRANSPORT_FALLBACK
+    category: "桥接与传输"
+    audience: user
+    description: "启用传输回退链。"
+  - name: JCC_TRANSPORT_HEALTH_CHECK
+    category: "桥接与传输"
+    audience: user
+    description: "启用传输健康检查。"
+  - name: JCC_TRUSTED_DEVICE_TOKEN
+    category: "测试与故障注入"
+    audience: test
+    description: "可信设备令牌测试用值。"
+  - name: JCC_TUI_PERMISSION_PROBE
+    category: "界面与终端"
+    audience: diagnostic
+    description: "权限确认对话框真机诊断探针（仅交互 TUI，不调 LLM）。"
+  - name: JCC_TUI_TAB_STATUS
+    category: "界面与终端"
+    audience: user
+    description: "TUI 标签页状态显示开关。"
+  - name: JCC_UPDATE_CHANNEL
+    category: "更新与分发"
+    audience: user
+    description: "更新通道（如 stable/beta）。"
+  - name: JCC_UPDATE_MANIFEST_URL
+    category: "更新与分发"
+    audience: user
+    description: "更新清单地址覆盖。"
+  - name: JCC_UPDATE_SOURCE_TYPE
+    category: "更新与分发"
+    audience: user
+    description: "更新来源类型选择。"
+  - name: JCC_USER_TYPE
+    category: "安全与权限"
+    audience: user
+    description: "用户类型（影响 Shell 工具授权策略）。"
+  - name: JCC_USE_POWERSHELL_TOOL
+    category: "工具与外围"
+    audience: user
+    description: "在 Windows 上优先使用 PowerShell 工具执行 Shell。"
+  - name: JCC_VENDOR
+    category: "模型与供应商"
+    audience: user
+    description: "LLM 供应商名称。"
+  - name: JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK
+    category: "工具与外围"
+    audience: user
+    description: "网页搜索允许回退到公共检索实现。"

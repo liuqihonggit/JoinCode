@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""组织层参考页生成/校验：参数目录索引、错误词典、门禁索引。
+"""组织层参考页生成/校验：参数目录索引、错误词典、门禁索引、模块地图。
 
 数据源唯一（本脚本只读、不改业务数据）：
   - resources/config/feature_flags/*.yaml + native_tui/resources/tui_params.yml -> docs/reference/params.md
   - resources/errors/catalog.yaml -> docs/reference/errors.md
   - non_deliverables_tools/scripts/Verify-*.py + .github/workflows/*.yml -> docs/reference/gates.md
+  - modules/*/README.md 标题 + 各 *.csproj 的 Description/OutputType/ProjectReference -> docs/reference/modules.md
 
 用法:
   python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py           # 重新生成
@@ -13,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import html
 import pathlib
 import re
 import sys
@@ -23,6 +25,8 @@ TUI_PARAMS = REPO / "native_tui/resources/tui_params.yml"
 ERRORS = REPO / "resources/errors/catalog.yaml"
 GATES_DIR = REPO / "non_deliverables_tools/scripts"
 WORKFLOWS_DIR = REPO / ".github/workflows"
+MODULES_DIR = REPO / "modules"
+UI_DOMAINS = (("native_tui", "原生终端界面（TUI）"), ("native_gui", "原生桌面界面（GUI）"))
 OUT_DIR = REPO / "docs/reference"
 GEN_WARN = "> ⚠️ 本文件由 `non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 生成，**不要手改**；改数据源后运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 重新生成（CI 校验是否过期）。"
 
@@ -217,10 +221,153 @@ def render_gates() -> str:
     return "\n".join(out)
 
 
+
+def _read_csproj_meta(path: pathlib.Path) -> tuple[str, str, list[str]]:
+    """读取 csproj 的说明、OutputType 与 ProjectReference 指向的域。"""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    m = re.search(r"<Description>(.*?)</Description>", text, re.S)
+    desc = re.sub(r"\s+", " ", html.unescape(m.group(1))).strip() if m else ""
+    m = re.search(r"<OutputType>([^<]+)</OutputType>", text)
+    output = m.group(1).strip() if m else ""
+    refs: set[str] = set()
+    for inc in re.findall(r'<ProjectReference[^>]*Include="([^"]+)"', text):
+        inc = inc.replace("\\", "/").replace("$(RepoRoot)", "")
+        if inc.startswith("modules/"):
+            refs.add(inc.split("/")[1])
+        elif inc.startswith(("native_tui/", "native_gui/")):
+            refs.add(inc.split("/")[0])
+    return desc, output, sorted(refs)
+
+
+def _project_role(rel: str, name: str, output_type: str) -> str:
+    """按路径/命名/OutputType 给工程一个粗角色（与 Update-ModuleReadme 口径一致）。"""
+    if re.search(r"(^|/)(tests?)/", rel, re.I) or re.search(r"\.(Tests?|tests?)$", name):
+        return "测试"
+    if name.endswith(".FastRunner"):
+        return "测试运行器"
+    if name.lower().endswith(".generator"):
+        return "源码生成器"
+    if any(token in name.lower() for token in ("demo", "probe", "sample")):
+        return "示例/探针"
+    if output_type in ("Exe", "WinExe"):
+        return "可执行入口"
+    return "库"
+
+
+def _domain_title(root: pathlib.Path, fallback: str) -> str:
+    readme = root / "README.md"
+    if not readme.exists():
+        return fallback
+    first = readme.read_text(encoding="utf-8", errors="replace").splitlines()[0].strip()
+    m = re.match(r"^#\s+.+?\s+[—-]\s+(.+)$", first)
+    return m.group(1).strip() if m else fallback
+
+
+def _params_cell(domain: str) -> str:
+    file = FLAGS_DIR / f"params-{domain}.yaml"
+    if not file.exists():
+        return "—"
+    count = sum(1 for line in file.read_text(encoding="utf-8").splitlines() if re.match(r"\s+- key:", line))
+    return f"[params-{domain}.yaml](../../resources/config/feature_flags/params-{domain}.yaml)（{count} 项）"
+
+
+def _collect_domain(domain: str, root: pathlib.Path, title: str) -> dict:
+    projects: list[dict[str, str | bool]] = []
+    deps: set[str] = set()
+    for csproj in sorted(root.rglob("*.csproj"), key=lambda p: p.relative_to(root).as_posix()):
+        rel = csproj.relative_to(root).as_posix()
+        if rel.split("/")[0] in ("obj", "bin"):
+            continue
+        desc, output, refs = _read_csproj_meta(csproj)
+        role = _project_role(rel, csproj.stem, output)
+        projects.append({
+            "name": csproj.stem,
+            "path": f"../../{domain}/{rel}",
+            "role": role,
+            "desc": desc,
+            "test": role in ("测试", "测试运行器"),
+            "entry": role == "可执行入口",
+        })
+        deps.update(ref for ref in refs if ref != domain)
+    return {
+        "domain": domain,
+        "title": title,
+        "projects": projects,
+        "deps": sorted(deps),
+        "params": _params_cell(domain),
+        "has_readme": (root / "README.md").exists() if root.parent == MODULES_DIR else False,
+    }
+
+
+def render_modules() -> str:
+    """生成 docs/reference/modules.md（模块地图）。"""
+    domains: list[dict] = []
+    for root in sorted((p for p in MODULES_DIR.iterdir() if p.is_dir()), key=lambda p: p.name):
+        title = _domain_title(root, "—")
+        domains.append(_collect_domain(root.name, root, title))
+    for domain, fallback in UI_DOMAINS:
+        root = REPO / domain
+        domains.append(_collect_domain(domain, root, fallback))
+
+    total_projects = sum(len(d["projects"]) for d in domains)
+    out: list[str] = [
+        "# 模块地图",
+        "",
+        GEN_WARN,
+        "",
+        "> 数据源：`modules/*/README.md` 标题（定位）+ 各 `*.csproj` 的 `<Description>` / `<OutputType>` / "
+        "`<ProjectReference>`（依赖域）+ `resources/config/feature_flags/params-*.yaml`（参数目录）。",
+        "> 共 **{} 个域 / {} 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。".format(len(domains), total_projects),
+        "> 找代码：先按域定位责任，再按工程表的 `<Description>` 下钻；域内完整项目清单见对应 `README.md`。",
+        "",
+        "## 域总览",
+        "",
+        "| 域 | 定位 | 工程数（生产 / 测试） | 可执行入口 | 依赖域 | 参数目录 |",
+        "|---|---|---|---|---|---|",
+    ]
+    for d in domains:
+        total = len(d["projects"])
+        tests = sum(1 for p in d["projects"] if p["test"])
+        entries = [f"`{p['name']}`" for p in d["projects"] if p["entry"]]
+        entry_cell = "、".join(entries) if entries else "—"
+        deps = "、".join(f"`{dep}`" for dep in d["deps"]) if d["deps"] else "—"
+        out.append(
+            f"| [`{d['domain']}`](#domain-{d['domain']}) | {md_cell(str(d['title']))} | {total}（{total - tests} / {tests}） | "
+            f"{entry_cell} | {deps} | {d['params']} |"
+        )
+
+    out += [
+        "",
+        "## 说明",
+        "",
+        "- **定位**取自域 README 首行标题；`modules/*/README.md` 的项目表由 `Update-ModuleReadme.ps1` 维护。",
+        "- **依赖域**由本域所有 csproj 的 `ProjectReference` 反推（去重、不含自身）；域内依赖不列出。",
+        "- **参数目录**按域同名分域文件统计；全局 flags/thresholds 与域全表见 [`params.md`](params.md)。",
+        "- 相关组织层页面：[`params.md`](params.md) · [`errors.md`](errors.md) · [`gates.md`](gates.md) · [`env-vars.md`](env-vars.md)。",
+        "",
+    ]
+    for d in domains:
+        out += [f'<a id="domain-{d["domain"]}"></a>', "", f"## {d['domain']}", ""]
+        out.append(f"- **定位**：{d['title']}")
+        entries = [f"`{p['name']}`" for p in d["projects"] if p["entry"]]
+        out.append(f"- **可执行入口**：{'、'.join(entries) if entries else '—'}")
+        out.append(f"- **依赖域**：{'、'.join(f'`{dep}`' for dep in d['deps']) if d['deps'] else '—'}")
+        out.append(f"- **参数目录**：{d['params']}")
+        if d["has_readme"]:
+            out.append(f"- **项目清单**：[`modules/{d['domain']}/README.md`](../../modules/{d['domain']}/README.md)")
+        out += ["", "| 工程 | 角色 | 说明 |", "|---|---|---|"]
+        for p in d["projects"]:
+            desc = md_cell(str(p["desc"])) if p["desc"] else "—"
+            out.append(f"| [`{p['name']}`]({p['path']}) | {p['role']} | {desc} |")
+        out.append("")
+    return "\n".join(out)
+
+
 TARGETS = {
     "params.md": render_params,
     "errors.md": render_errors,
     "gates.md": render_gates,
+    "modules.md": render_modules,
 }
 
 
@@ -246,7 +393,7 @@ def main() -> None:
         if stale:
             print(f"[FAIL] 组织层参考页已过期（运行 Sync-OrgReferenceDocs.py 重新生成）: {stale}")
             sys.exit(1)
-        print("[OK] 组织层参考页最新：params.md / errors.md / gates.md")
+        print("[OK] 组织层参考页最新：params.md / errors.md / gates.md / modules.md")
 
 
 if __name__ == "__main__":

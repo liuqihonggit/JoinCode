@@ -1,4 +1,4 @@
-# TASK237 真实用户走查第三十一批 — 首次运行与会话启动的横幅口径
+# TASK266 真实用户走查第三十一批 — 首次运行与会话启动的横幅口径
 
 - 起点：`w2 = 8fb06ac02`（#1037 合并后，`w2 == origin/main`）。
 - 方式：全新数据目录（`JCC_APP_DATA_FOLDER` 指向空目录）模拟新用户第一次 `jcc -p "你好"`，只看**模型回合之前**用户能看到的那几行，再故意传错参数（`--vendor nosuch`、`-m nosuch-model-xyz`）看反馈是否诚实。规矩继承 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)。

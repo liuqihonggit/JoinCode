@@ -13,7 +13,6 @@ namespace Core.Hooks.Execution.Interception.Defense;
 public sealed class DeletionConfirmNode {
     private readonly IDeletionFactsProvider _facts;
     private readonly ArgvHashNode _argvHash;
-    private readonly Func<bool> _isEnabled;
     private readonly long _cautionBytes;
     private readonly int _maxFiles;
     private readonly int _budgetMs;
@@ -87,7 +86,7 @@ public sealed class DeletionConfirmNode {
         int maxDeleteFiles) {
         _facts = facts ?? throw new ArgumentNullException(nameof(facts));
         _argvHash = argvHash ?? throw new ArgumentNullException(nameof(argvHash));
-        _isEnabled = isEnabled ?? throw new ArgumentNullException(nameof(isEnabled));
+        _ = isEnabled;
         _cautionBytes = cautionBytes > 0 ? cautionBytes : DefaultCautionBytes;
         _maxFiles = maxFiles > 0 ? maxFiles : DefaultMaxFiles;
         _budgetMs = budgetMs > 0 ? budgetMs : DefaultBudgetMs;
@@ -135,13 +134,7 @@ public sealed class DeletionConfirmNode {
         string? argvHash,
         [NotNullWhen(true)] out string? rejection) {
         rejection = null;
-        // JCC_DELETION_CONFIRM 只控制「二阶段确认」；硬闸（容量/文件数/ReparsePoint/不完整）必须始终生效。
-        var confirmationEnabled = _isEnabled();
-
-        // 权限管道已由人类确认（同一次工具调用重试）——不再要求 AI 二阶段自证。
-        // 该信号由 PermissionAwareToolExecutor 在用户批准后进入，AI 工具参数无法伪造。
-        if (PermissionApprovalScope.IsApprovedOnce) return false;
-
+        // 硬闸（容量/文件数/ReparsePoint/不完整）必须先评估；人类授权也不能绕过硬闸。
         // 按「最小执行单元」拆段（含管道右侧）：Get-ChildItem | Remove-Item 也必须能命中。
         var suspects = new List<DeletionFacts>();
         foreach (var sub in ShellCommand.SplitPipelineStages(command)) {
@@ -173,16 +166,16 @@ public sealed class DeletionConfirmNode {
                     return true;
                 }
                 if (gate.Verdict == DeletionGateVerdict.RequireConfirm) {
-                    if (confirmationEnabled) suspects.Add(facts);
-                    else continue; // 开关关闭：跳过本目标的二阶段确认，但继续检查其它目标/硬闸
+                    suspects.Add(facts);
                 }
             }
         }
 
         if (suspects.Count == 0) return false; // 非删除命令，或全部无嫌疑/空目标
+        if (PermissionApprovalScope.IsApprovedOnce) return false; // 人类 Ask 已批准，且硬闸已通过
         var suspect = SelectRepresentative(suspects);
 
-        // ── 第二轮：逐字相等 + hash 匹配才放行 ──
+        // ── 第二轮：逐字相等 + hash 匹配只防参数漂移；仍必须有 Ask 授权 ──
         if (confirmedCommand is not null) {
             if (!string.Equals(confirmedCommand, command, StringComparison.Ordinal)) {
                 rejection = BuildMismatchMessage(confirmedCommand, command, suspect);
@@ -192,10 +185,11 @@ public sealed class DeletionConfirmNode {
                 rejection = BuildHashMismatchMessage(argvHash, _argvHash.ComputeArgvHash(command), suspect);
                 return true;
             }
-            return false; // 确认通过
+            rejection = BuildApprovalRequiredMessage(command, suspect);
+            return true;
         }
 
-        // ── 第一轮：拒绝 + 事实块 + 确认码 ──
+        // ── 第一轮：拒绝 + 事实块；AI 不得自证 ──
         rejection = BuildFirstRoundMessage(command, suspect, _argvHash.ComputeArgvHash(command));
         return true;
     }
@@ -442,20 +436,33 @@ public sealed class DeletionConfirmNode {
 
     private static string BuildFirstRoundMessage(string command, DeletionFacts f, string hash) {
         return $"""
-            删除操作需要二阶段确认（第一轮）— 命令未执行，目标仍在。系统实测事实如下，非推测：
+            删除操作需要人类授权（第一轮）— 命令未执行，目标仍在。系统实测事实如下，非推测：
 
             {BuildFactBlock(f)}
 
             原始命令：{command}
-            确认码：#{hash}
+            确认码：#{hash}（仅用于防参数漂移，不是批准凭证）
 
-            ✅ 确认执行：原样重发上面完全相同的命令，并附参数 confirmed_command 与 argv_hash='#{hash}'
-            ✅ 作废重发：直接输入新命令即可（视为新一轮第一轮，无需额外作废指令）
+            ✅ 正确执行：让用户在 Ask 权限确认中批准后重试；AI 不得自证
+            ✅ 参数核对：原样重发并附 confirmed_command 与 argv_hash 只用于防漂移，不能替代 Ask
             ✅ 更安全做法：改用 delete_path（默认移入 .jcc/trash，保留 7 天，可恢复）
             ❌ 禁止：改写成 rmdir/cmd /c/del 别名、拆成多次小删除、切 Bypass — 其他防护层仍会审查
-            ⚠️ 确认码由命令解析结果计算，无法从意图反推；两轮命令必须逐字一致。
+            ⚠️ 确认码由命令解析结果计算；没有人类 Ask，即使 hash 正确也不会执行。
             """;
     }
+
+    /// <summary>Ask 统一闸门 — 第二轮 hash 正确但无人类授权时拒绝。</summary>
+    private static string BuildApprovalRequiredMessage(string command, DeletionFacts f) =>
+        $"""
+        ⛔ 删除需要人类授权（当前未获批准）
+
+        {BuildFactBlock(f)}
+
+        原始命令：{command}
+
+        - 下一步：让用户在 Ask 权限确认中批准后重试；AI 不得自证。
+        - 或改用 delete_path（默认移入 .jcc/trash，保留 7 天，可恢复）。
+        """;
 
     private static string BuildFactBlock(DeletionFacts f) =>
         $"""

@@ -28,7 +28,7 @@
 |----------|------|----------|
 | [`implemented/`](implemented/) | 当前有效的决策记录（adr 187 / design 9 / refactor 8 / task 99 / fix 5） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 2 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
-| [`proposed/`](proposed/) | 提议中、待讨论（adr 15 / design 21 / task 144） | **待转化**：讨论后转 implemented 或 rejected |
+| [`proposed/`](proposed/) | 提议中、待讨论（adr 15 / design 21 / task 145） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
 
 状态转换：
@@ -179,6 +179,7 @@ modules/<domain>/docs/
 |------|------|
 | 2026-12-15 | **修复 TASK 编号冲突（全仓活跃段编号唯一化）**。走查批次与主线迁移两条并行编号线重号导致同号多文件：走查冲突文件重编（原 191~196→237~242、214×2→243/244、223~236→245~256），删除作业状态机 236→257，活跃提案 158/160/161/162/211/212/231→258~264；同步全部引用（README、ADR 0213/0158、交接、代码注释、探针脚本）。新增 `Verify-TaskNumbering.py` 门禁（TASK152+ 强唯一 + 标题与文件名一致；TASK151 及以前 32 组历史归档重号基线冻结、只减不增）并接入 `ci-unit-tests.yml`。`Check-TaskDocStatus.py --scope all` 0 fail。 |
 | 2026-12-15 | 新增 TASK236 + ADR 0213 §10：**参数目录下沉 Shared + 时长字面量白名单清零**。`FeatureFlagCatalog` 从 `Abstractions.Primitives.Configuration` 移到零项目依赖的 `Abstractions.Primitives.Shared`（内嵌 YAML + YamlDotNet），`Tools`/`Http`/`Clock` 增 Shared 条件引用对，CLI 工具节点经 `Tools → Shared` 传递获得目录（工具节点产物 5→6 DLL）；26 处原白名单时长字面量与 12 项内联兜底/边界迁入主目录（+36，参数 822→**858**）；`Verify-FeatureFlagCatalog.py` 扫描前剥离注释/字符串，删除 15 文件白名单（0 例外），注入字面量负向判红；`Verify-ComponentReferences.py` 通过。slnx 全量编译 0/0，5 个 CLI 节点与 3 个原语工程 0/0，定向单测 276 项全绿。 |
+| 2026-12-15 | 新增 TASK265：Shell 删除统一 Ask。`DeletionConfirmNode` 先跑硬闸再判授权；`PermissionApprovalScope` 外一律返回“需要人类授权”；AI hash 不再能自证；`JCC_DELETION_CONFIRM=false` 不再绕过 Ask。真机 `find -exec` 无 scope 被拒且目标保留。 |
 | 2026-12-15 | 新增 TASK235 + ADR 0213 §9：**彻底全量 YAML 化（剩余可调常量 + 全部生产时长字面量）**。推翻 §7「TimeSpan 不在口径内」的边界：`FeatureFlagCatalog` 新增 `GetTimeSpan`（YAML `type: long` 毫秒、key 以 `Ms` 结尾）；33 个剩余可调 const（IO 令牌消耗、搜索 top_k、PDF 渲染、搜索提供方优先级、退避/重试、预览与摘要上限等）进主目录；可达工程 237 文件 450 处 `TimeSpan.From*` / `Task.Delay` / `CancelAfter` 字面量脚本化迁入（含 4 处计算基数），`NativeTui` 3 处进 `tui_params.yml`（73→76）；参数 335→**822**；`Verify-FeatureFlagCatalog.py` 新增裸写时长字面量门禁（15 文件白名单：依赖边界 + 文案示例）；台账清 33 条过期项后 478 项。全量编译与 4 个 native 工程 0/0，六组相关测试 4014 项全绿。 |
 | 2026-12-15 | 新增 TASK257：删除作业状态机与统一 Ask 闸门。`DeletionJob` 外层 Draft→Evaluated→Preview/AwaitingApproval/Rejected→Approved→Executing→Verified/Partial/Failed；`delete_path`/`file_delete` 未获 `PermissionApprovalScope` 时返回待授权、不执行；`dry_run` 只进入 Preview；`mcp_call` 直调不再豁免。真机验证预览放行、两工具未授权均被拒且目标保留。 |
 | 2026-12-15 | 新增 TASK234 + ADR 0213 §8：**native 域可调常量收口 + 死常量清理**。删除 `WorkflowConstants` 14 个零引用死常量；`NativeTui.Core` 新增本地参数目录 `native_tui/resources/tui_params.yml`（73 key）与零依赖 `TuiParams`（YamlDotNet、fail-closed、`JCC_TUI_PARAM_*` 覆盖），74 处 const 改运行期读取，保持渲染框架零项目依赖；`NativeGui` 13 个参数接入主 `feature_flags.yaml`（参数 322→335，group `native_gui`）；native 剩余 87 项按真实原因重归 `internal`/`local`，`unreachable` 仅留 modules 21 项；台账 614→511 项；`Verify-FeatureFlagCatalog.py` 增加 `tui_params ↔ TuiParams.Get*` 双向对账（孤立项负向判红）。全量编译与 TUI/GUI 宿主 0/0，`TuiParamsTests` 5 项全绿。 |

@@ -27,7 +27,7 @@ public class DeletionConfirmNodeTests {
 
         blocked.Should().BeTrue("非空目录删除有嫌疑，第一轮必须拦截");
         msg.Should().NotBeNull();
-        msg!.Should().Contain("删除操作需要二阶段确认");
+        msg!.Should().Contain("删除操作需要人类授权");
         msg.Should().Contain("命令未执行", "第一轮只是确认请求，用户/AI 都不能以为目录已经没了");
         msg.Should().Contain("/test/ai", "必须回显客观目标路径");
         msg.Should().Contain("确认码：#", "必须给出确认码供第二轮回传");
@@ -36,7 +36,7 @@ public class DeletionConfirmNodeTests {
     }
 
     [Fact]
-    public void CorrectHash_SecondRound_ShouldPass() {
+    public void CorrectHash_WithoutAsk_ShouldReject() {
         _fs.WriteAllText("/test/ai/output.bin", new string('x', 2048));
         var node = CreateNode();
         var cmd = "Remove-Item -Recurse -Force /test/ai";
@@ -44,8 +44,35 @@ public class DeletionConfirmNodeTests {
 
         var blocked = node.TryEvaluate(cmd, null, cmd, $"#{hash}", out var msg);
 
-        blocked.Should().BeFalse("原样重发 + 正确 hash 应放行");
-        msg.Should().BeNull();
+        blocked.Should().BeTrue("hash 只防参数漂移，不能替代人类 Ask");
+        msg.Should().Contain("需要人类授权");
+        msg.Should().Contain("AI 不得自证");
+    }
+
+    [Fact]
+    public void WithAskScope_ShouldPassAfterGates() {
+        _fs.WriteAllText("/test/ai/output.bin", new string('x', 2048));
+        var node = CreateNode();
+        var cmd = "Remove-Item -Recurse -Force /test/ai";
+
+        using (JoinCode.Abstractions.Security.Permission.PermissionApprovalScope.EnterApprovedOnce()) {
+            var blocked = node.TryEvaluate(cmd, null, null, null, out var msg);
+            blocked.Should().BeFalse("人类 Ask 批准后应放行");
+            msg.Should().BeNull();
+        }
+    }
+
+    [Fact]
+    public void WithAskScope_ShouldNotBypassHardGate() {
+        _fs.WriteAllText("/test/big.bin", new string('x', 20));
+        var node = new DeletionConfirmNode(new DeletionFactsProvider(_fs), _argvHash,
+            () => true, 1024, 200_000, 1500, warnBytes: 10, maxDeleteFiles: 1000);
+
+        using (JoinCode.Abstractions.Security.Permission.PermissionApprovalScope.EnterApprovedOnce()) {
+            var blocked = node.TryEvaluate("Remove-Item /test/big.bin", null, null, null, out var msg);
+            blocked.Should().BeTrue("人类授权不能绕过硬闸");
+            msg.Should().Contain("硬闸阻断");
+        }
     }
 
     [Fact]
@@ -76,15 +103,15 @@ public class DeletionConfirmNodeTests {
     }
 
     [Fact]
-    public void FeatureDisabled_ShouldPass() {
+    public void FeatureDisabled_ShouldStillRequireAsk() {
         _fs.WriteAllText("/test/ai/output.bin", new string('x', 2048));
         var node = CreateNode(enabled: false);
         var cmd = "Remove-Item -Recurse -Force /test/ai";
 
         var blocked = node.TryEvaluate(cmd, null, null, null, out var msg);
 
-        blocked.Should().BeFalse("开关关闭时应放行");
-        msg.Should().BeNull();
+        blocked.Should().BeTrue("开关关闭也不能绕过 Ask");
+        msg.Should().Contain("需要人类授权");
     }
 
     [Fact]
@@ -365,7 +392,7 @@ public class DeletionConfirmNodeTests {
         rejection.Should().NotBeNull("防御链接入删除 node 后应拦截非空删除");
         rejection!.IsError.Should().BeTrue();
         var text = string.Concat(rejection.Content.Select(static c => c.Text ?? string.Empty));
-        text.Should().Contain("二阶段确认");
+        text.Should().Contain("需要人类授权");
         text.Should().Contain("确认码：#");
     }
 

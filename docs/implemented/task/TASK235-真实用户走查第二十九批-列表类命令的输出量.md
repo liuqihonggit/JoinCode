@@ -35,8 +35,10 @@
 ## 4. 统一验证
 
 - 分域编译：`JoinCode.csproj`、`Composition.Tests.csproj` 0 警告 0 错误。
-- 全仓编译：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Mode Fast`（结果见 PR）。
+- 全仓编译：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Mode Fast`（239 工程通过）。
 - 定向测试：`Composition.Tests` 的 `ToolsCommandTest` 9 例全绿（新增 3 例；原 2 工具/1 工具用例仍在详情分支，行为未变）。
+- 门禁：`Verify-ConstClassification.py`、`Verify-FeatureFlagCatalog.py`、`Gen-UserReferenceDocs.py --check`、`Verify-ExplicitOrder.py`、`Verify-NodeConsistency.py`、`Verify-ProfileFragments.py`、`Verify-PartCatalog.py` 全绿。
+  - 首轮 CI 正是栽在 `Verify-ConstClassification`（ADR 0213 阶段三）：新增的 `DetailLimit`/`SummaryNameLimit`/`perLine` 未登记 → 已在 `const-classification-ledger.json` 归类（两个显示阈值 `internal`、每行个数 `local`），并说明是排版参数而非运行期可调项。
 - 真机证据：`.xxx/ux29/logs/`（`_tools`、`_tools_file`、`_tools_nosuchword`、`v2_tools*`、`_env`、`_mcp_list`、`_permissions_list`、`_agents_list`、`_tasks_list`、`_skills_list`、`_hooks_list`、`_plugin_list`、`_workflows_list`、`_tag_list`、`_session_list`）。
 
 ## 5. 残余

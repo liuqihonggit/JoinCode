@@ -252,7 +252,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
             case PermissionMode.Ask:
             var confirmation = handler is not null
                 ? handler.BuildConfirmationMessage(riskContext)
-                : $"工具 '{context.ToolName}' 请求删除文件（{deleteInfo.SourceDescription}）。建议移动到 {TrashDirectoryCatalog.Name}/ 目录。是否允许删除？";
+                : $"工具 '{context.ToolName}' 请求删除文件（{deleteInfo.SourceDescription}）。建议改用 delete_path（默认移入 .jcc/trash，保留 7 天，可恢复）。是否允许删除？";
             context.Result = ToolPermissionCheckResult.PendingConfirmation(confirmation);
             break;
 

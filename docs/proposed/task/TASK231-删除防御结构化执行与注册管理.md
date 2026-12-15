@@ -236,8 +236,7 @@ Gen-UserReferenceDocs.py --check         → [OK] 参考页与源码一致
 | A11 | A | pwsh 非删除命令 | `pwsh` + `Get-Date` | `exit_code:0, success:true` |
 | B12 | B | 目标本身是 ReparsePoint | `.xxx/ab_junction_link`（真实 junction） | `删除目标本身是符号链接/junction（ReparsePoint），拒绝删除` |
 | B13 | B | 子树命中 ReparsePoint | `delete_path .xxx` | `目标子树命中 1 个符号链接/junction...已阻断` |
-| A12 | A | 编译产物直删（不进回收站） | `JCC_DELETION_MAX_FILES=1` + `delete_path .xxx/ab_build_artifact/obj` | `编译产物已直接删除（不进入回收站）...3 文件 / 1 目录`；`.jcc/trash` 无该目标 |
-
-| A13 | A | `file_delete` 编译产物 | `file_delete .xxx/ab_build_file/obj/a.dll` | `Build artifact deleted (no trash)`；文件消失且不在 `.jcc/trash` |
+| A12 | A | 编译产物直删（不进项目隔离区） | `JCC_DELETION_MAX_FILES=1` + `delete_path .xxx/ab_build_artifact/obj` | `编译产物已直接删除（不进入项目隔离区）...3 文件 / 1 目录`；`.jcc/trash` 无该目标 |
+| A13 | A | `file_delete` 编译产物 | `file_delete .xxx/ab_build_file/obj/a.dll` | `编译产物已直接删除（不进入项目隔离区）`；文件消失且不在 `.jcc/trash` |
 
 **结论**：A 端路径全部可用；B 端阻断均返回明确原因且目标保留。shell `rm -rf` 的 B0 是通用危险命令预检，不依赖 `JCC_DELETION_CONFIRM`；该开关只控制 DeletionConfirmNode 的二阶段确认，不控制硬闸。

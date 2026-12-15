@@ -451,7 +451,7 @@ public sealed class DeletionConfirmNode {
 
             ✅ 确认执行：原样重发上面完全相同的命令，并附参数 confirmed_command 与 argv_hash='#{hash}'
             ✅ 作废重发：直接输入新命令即可（视为新一轮第一轮，无需额外作废指令）
-            ✅ 更安全做法：只删本次创建的子目录，或 Move-Item 到 .xxx/ 归档目录
+            ✅ 更安全做法：改用 delete_path（默认移入 .jcc/trash，保留 7 天，可恢复）
             ❌ 禁止：改写成 rmdir/cmd /c/del 别名、拆成多次小删除、切 Bypass — 其他防护层仍会审查
             ⚠️ 确认码由命令解析结果计算，无法从意图反推；两轮命令必须逐字一致。
             """;

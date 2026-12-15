@@ -72,7 +72,7 @@ def load_params() -> tuple[list[dict[str, str]], list[dict[str, str]], list[dict
     thresholds: list[dict[str, str]] = []
     parameters: list[dict[str, str]] = []
     fields = ("key", "env", "type", "default", "fail_safe", "group", "description")
-    for file in sorted(FLAGS_DIR.glob("*.yaml")):
+    for file in sorted(FLAGS_DIR.glob("*.yaml"), key=lambda p: p.name):
         doc = parse_simple_sequence(file.read_text(encoding="utf-8"), ("flags", "thresholds", "parameters"), fields)
         flags.extend(doc["flags"])
         thresholds.extend(doc["thresholds"])
@@ -187,8 +187,10 @@ def gate_summary(path: pathlib.Path) -> str:
 
 def render_gates() -> str:
     """生成 docs/reference/gates.md（门禁索引）。"""
+    # 排序统一用 p.name（大小写敏感的字符串序）：Windows 下 Path 排序大小写不敏感，
+    # 会让 NoHandwritten/NoLock/NodeBridge 等行序与 Linux CI 不一致，导致 --check 误报过期。
     workflows: dict[str, list[str]] = {}
-    for wf in sorted(WORKFLOWS_DIR.glob("*.yml")):
+    for wf in sorted(WORKFLOWS_DIR.glob("*.yml"), key=lambda p: p.name):
         text = wf.read_text(encoding="utf-8")
         for script in GATES_DIR.glob("Verify-*.py"):
             if script.name in text:
@@ -206,7 +208,7 @@ def render_gates() -> str:
         "| 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |",
         "|---|---|---|",
     ]
-    for script in sorted(GATES_DIR.glob("Verify-*.py")):
+    for script in sorted(GATES_DIR.glob("Verify-*.py"), key=lambda p: p.name):
         summary = md_cell(gate_summary(script))
         wired = workflows.get(script.name, [])
         ci = "、".join(f"`{name}`" for name in wired) if wired else "—（本地）"

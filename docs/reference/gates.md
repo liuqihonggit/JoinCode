@@ -25,12 +25,12 @@
 | [`Verify-HonestyChecklist.py`](../../non_deliverables_tools/scripts/Verify-HonestyChecklist.py) | 诚实清单一致性门禁 —— resources/honesty/checklist.yaml 与它的可视化文档必须同源。 | `ci-unit-tests.yml` |
 | [`Verify-LineEndings.py`](../../non_deliverables_tools/scripts/Verify-LineEndings.py) | 仓库行尾门禁 — 索引中的文本文件必须存 LF。 | `ci-unit-tests.yml` |
 | [`Verify-NoBareTaskCompletionSource.py`](../../non_deliverables_tools/scripts/Verify-NoBareTaskCompletionSource.py) | JCC 门禁：生产代码禁止裸 TaskCompletionSource（ADR 0200）。 | `ci-unit-tests.yml` |
-| [`Verify-NodeBridgeCapability.py`](../../non_deliverables_tools/scripts/Verify-NodeBridgeCapability.py) | TASK097 §15 — 锁住插件节点桥接与能力路由的架构约定。 | `ci-unit-tests.yml` |
-| [`Verify-NodeConsistency.py`](../../non_deliverables_tools/scripts/Verify-NodeConsistency.py) | 真机校验「节点表 ↔ 工厂 catalog ↔ 契约」三方一致 — 启动 jcc 读结构化 dump。 | `ci-unit-tests.yml` |
-| [`Verify-NodeFactoryCoverage.py`](../../non_deliverables_tools/scripts/Verify-NodeFactoryCoverage.py) | 真机校验「节点声明 ↔ 运行期工厂来源」的分类一致性 — 启动 jcc 读结构化 dump。 | `ci-unit-tests.yml` |
 | [`Verify-NoHandwrittenNodeFactory.py`](../../non_deliverables_tools/scripts/Verify-NoHandwrittenNodeFactory.py) | 禁止新增手写节点工厂 — 「一个节点只在一处声明」的最后一道闸。 | `ci-unit-tests.yml` |
 | [`Verify-NoLockPrimitives.py`](../../non_deliverables_tools/scripts/Verify-NoLockPrimitives.py) | JCC4008 门禁：显式锁原语基线只减不增。 | `ci-unit-tests.yml` |
 | [`Verify-NoWarnCentralized.py`](../../non_deliverables_tools/scripts/Verify-NoWarnCentralized.py) | 豁免归零门禁（ADR 0210）。 | `ci-architecture.yml` |
+| [`Verify-NodeBridgeCapability.py`](../../non_deliverables_tools/scripts/Verify-NodeBridgeCapability.py) | TASK097 §15 — 锁住插件节点桥接与能力路由的架构约定。 | `ci-unit-tests.yml` |
+| [`Verify-NodeConsistency.py`](../../non_deliverables_tools/scripts/Verify-NodeConsistency.py) | 真机校验「节点表 ↔ 工厂 catalog ↔ 契约」三方一致 — 启动 jcc 读结构化 dump。 | `ci-unit-tests.yml` |
+| [`Verify-NodeFactoryCoverage.py`](../../non_deliverables_tools/scripts/Verify-NodeFactoryCoverage.py) | 真机校验「节点声明 ↔ 运行期工厂来源」的分类一致性 — 启动 jcc 读结构化 dump。 | `ci-unit-tests.yml` |
 | [`Verify-NullForgivingBudget.py`](../../non_deliverables_tools/scripts/Verify-NullForgivingBudget.py) | JCC11003 门禁：null-forgiving `!` 生产代码零容忍 + 测试代码存量只减不增。 | —（本地） |
 | [`Verify-ParkedParts.py`](../../non_deliverables_tools/scripts/Verify-ParkedParts.py) | 校验停放台账纪律 — 「未声明零件必须 parked；parked 必须交代原因、ADR、负责人、到期条件」。 | `ci-unit-tests.yml` |
 | [`Verify-PartCatalog.py`](../../non_deliverables_tools/scripts/Verify-PartCatalog.py) | 校验零件目录三方一致 — 「profile 声明 ↔ 零件目录 ↔ 工厂实现」。 | `ci-unit-tests.yml` |

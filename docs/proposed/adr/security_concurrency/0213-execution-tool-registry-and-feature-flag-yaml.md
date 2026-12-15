@@ -530,7 +530,7 @@ TASK268 收口后用户再问「是不是可以继续清?」。台账 442 项里
 <!-- 替代方案: 只迁上轮点名的 LlmAutoModeClassifier 11 项（又变成高频小 PR）；把 117 项全部强迁（协议/特性/数组尺寸无法或不应迁）；给 PithosDB 加 JoinCode 项目引用（破坏 ADR 0187 可独立打包边界） -->
 <!-- 验证: 门禁 990 参数/96 TUI 参数；台账 328 项（compiletime=37/local=11/unreachable=3/internal=277）；slnx 与 9 个 slnx 外工程 0/0；27 个测试工程 16060 项通过；真机 /doctor params verbose 展示单下划线 env 且覆盖生效 -->
 
-## 14. 阶段十：Options 默认值与硬编码阈值批量迁移（2026-12-16，TASK274）
+## 14. 阶段十：Options 默认值与硬编码阈值批量迁移（2026-12-16，TASK275）
 
 前九个阶段清的是 `const` 与默认参数（编译期常量），但 **Options / Config 属性默认值**（`public int X { get; init; } = 4000;`）与**方法体内联阈值**从未进台账——它们不是 `const` 声明，却是业务最常调的阈值。本轮从「扫描全部生产代码非 const 阈值字面量」入手，一次性迁移 128 项（主目录 127 + TUI 1）。
 

@@ -22,7 +22,7 @@
 | `ApplyLoginToActiveSession` 未识别 Hub 共享凭据会话；`RefreshHubSessionAsync` 等模型目录轮询完成后才刷新 `session_info` | 新增 `IsHubProvider`（Vendor/Protocol），Hub 会话登录完成不再输出“本次会话不会使用”警告；`EngineSession.RefreshHubSessionAsync` 在凭据态/提示变化时立即 `RefreshSessionInfo()`，模型目录继续后台轮询 | `LoginCommandTest.Execute_HubMode_WritesSharedAuthFileInsteadOfRefusing` 增加反向断言；真机登录后状态栏与 `/status` 复验 |
 | 裸 `/help` 永远展示全量分类列表 | 默认改为 12 条按使用顺序排列的紧凑常用命令总览（命令名+描述，底部提示 `/help all` 与 `/help <命令>`）；`/help all` 保留完整分类 `TabPanel`，`/help <命令>` 保持富帮助 | `HelpCommandTest` 拆分为默认总览 + `/help all` 用例；刷新 `docs/reference/slash-commands.md` 与 `modules/tools/cli_nodes/groups/slash/help.txt` |
 | 中断只定格 partial 输出无终态标记；Spinner 英文随机动词与 `thinking`；UI 取消提示英文 | `ReplBridgeDriver.EndTurn` 在打断且有部分正文时追加 `SystemNoticeItem("已中断生成 — 以上为部分回答")`；`SpinnerVerbs` 新增中文表 `ChineseAll/SampleChinese` 供默认等待态使用（保留英文基准表）；`ThinkingText` 输出「思考中 / 已思考 Ns」；对话框/权限 Esc 提示统一「Esc 取消」 | `ReplBridgeDriverTests.Apply_TurnInterrupted_WithPartialAnswer_AddsInterruptedNotice`；更新 `SpinnerItemTests`、`SpinnerVerbFallbackTests`、`PermissionDialogTests`、`PermissionRequestItemFormTests`；`ScrollBoxTests` 新增渲染期插项快照回归 |
-| `ScrollBox` 渲染时按实时 `_items.Count` 遍历但 `heights` 为一次测量数组，后台线程插项即越界 | `ScrollBox` 增加 `_gate` 锁：变更方法加锁，`Render` 先锁内取项快照再测量/遍历；`AddMessage` 改原子 `InsertBeforeLast`；`RemoveDialogItem` 改原子 `RemoveFirstOfType` | `ScrollBoxTests.Render_ItemAddsAnotherItemDuringRender_UsesSnapshotWithoutIndexOutOfRange` + 真机 `/login` 双交互不再崩溃 |
+| `ScrollBox` 渲染时按实时 `_items.Count` 遍历但 `heights` 为一次测量数组，后台线程插项即越界 | 新增无锁快照容器 `SnapshotList<T>`（不可变数组副本 + CAS 发布，无锁原语）：`ScrollBox` 改用该容器，`Render` 单次读取自洽数组快照再测量/遍历；`AddMessage` 改原子 `InsertBeforeLast`；`RemoveDialogItem` 改原子 `RemoveFirstOfType`（JCC4008 门禁通过） | `ScrollBoxTests.Render_ItemAddsAnotherItemDuringRender_UsesSnapshotWithoutIndexOutOfRange` + 真机 `/login` 双交互不再崩溃 |
 | TASK279 遗留：`SlashCommandSourceTests` 仍断言 `/config` 旧枚举顺序 | 更新生成目录断言为 `list,get,set,remove`（与引擎真值/TASK279 生命周期顺序一致） | `NativeTui.Host.Tests` 194/194 通过 |
 
 ## 3. 验收表
@@ -33,7 +33,7 @@
 | Hub 登录即生效与状态同步 | `LoginCommand.ApplyLoginToActiveSession`、`EngineSession.RefreshHubSessionAsync` | 是 | 是：登录成功只输出「Hub 与 jcc 共用同一份登录凭据，凭据即时生效」，无“本次会话不会使用”；4s 内状态栏清除「未登录 · 未配置凭据」，`/status` 显示 `API密钥: 由本机 Hub 管理（客户端不可见）` |
 | 常用命令一屏总览 | `HelpCommand.ShowOverview` / `ShowAllCommandsAsync` | 是 | 是：真机 `/help` 在 45 行终端完整显示 12 条常用命令与 `/help all` / `/help <命令>` 提示；`/help all` 仍输出完整 80 命令分类列表 |
 | 中断终态与中文等待态 | `ReplBridgeDriver.EndTurn`、`SpinnerVerbs`、`SpinnerItem`、`MessageRenderer` | 是 | 是：本地 SSE 真实流式提问后 Ctrl+C，界面显示「● 正在分析」+「已中断生成 — 以上为部分回答」，等待阶段显示「琢磨中… (思考中)」等中文文案（`.xxx/ux38/logs/ux39_chat.txt`） |
-| 滚动区并发快照 | `ScrollBox`、`UiStateController.AddMessage`、`ReplShell.RemoveDialogItem` | 是 | 是：真机 `/login` 连续两次对话框交互无崩溃；回归测试 + 219 条定向测试通过 |
+| 滚动区无锁快照容器 | `SnapshotList<T>`、`ScrollBox`、`UiStateController.AddMessage`、`ReplShell.RemoveDialogItem` | 是 | 是：真机 `/login` 连续两次对话框交互无崩溃；`ScrollBoxTests` 回归 + 219 条定向测试通过；`Verify-NoLockPrimitives.py` JCC4008 通过（28 文件 64 处存量，零新增） |
 
 ## 4. 统一验证
 
@@ -41,7 +41,8 @@
 - 定向测试：`dotnet test native_tui\tests\NativeTui.Tests\NativeTui.Tests.csproj --filter "ScrollBoxTests|CommandDialogTests|Spinner|PermissionDialogTests|PermissionRequestItemFormTests|ReplBridgeDriverTests"` → **219/219** 通过。
 - 全量测试：Composition.Tests **1520/1520**、NativeTui.Tests **3471/3471**、NativeTui.Host.Tests **194/194** 通过。
 - 编译：`JoinCode.csproj` 0 警告 0 错误；`Build-AllDomains.ps1 -Mode Fast` 239 工程通过。
-- 门禁：`Verify-TaskNumbering.py`、`Verify-SlashCommandPolicies.py`、`Verify-ExplicitOrder.py`、`Gen-UserReferenceDocs.py --check` 通过。
+- 门禁：`Verify-TaskNumbering.py`、`Verify-SlashCommandPolicies.py`、`Verify-ExplicitOrder.py`、`Verify-NoLockPrimitives.py`、`Gen-UserReferenceDocs.py --check` 通过。
+- CI 修复：PR #1057 静态门禁 JCC4008 曾报 `ScrollBox.cs` 新增 10 处锁原语；已改为无锁快照容器 `SnapshotList<T>`（CAS 发布不可变数组），重跑锁门禁通过。
 
 ## 5. 残余
 

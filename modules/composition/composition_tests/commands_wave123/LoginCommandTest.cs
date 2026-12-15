@@ -164,6 +164,26 @@ public sealed class LoginCommandTest {
     }
 
     [Fact]
+    public async Task Execute_EmptyArgs_HubVendor_FallsBackToOpenAiInsteadOfReportingHubUnsupported() {
+        var definition = new FakeProviderDefinition();
+        var registry = CreateRegistry(name => string.Equals(name, "openai", StringComparison.OrdinalIgnoreCase) ? definition : null, "openai");
+        var fs = TestFileSystem.Current;
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: fs,
+            configureDi: di => di.AddSingleton(registry.Object),
+            workflowConfig: new WorkflowConfig { Provider = new ProviderConfig { Vendor = "hub" } });
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "",
+            readPassword: _ => "sk-hub-123");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        output.Should().NotContain("不支持的提供商: hub", "hub 是会话路由，不是可登录供应商，裸 /login 应回落到默认 openai");
+        output.Should().Contain("OpenAI 登录成功！");
+    }
+
+    [Fact]
     public async Task Execute_EmptyArgs_ResolvesDefaultOpenAiProvider() {
         string? resolved = null;
         var registry = CreateRegistry(name => {

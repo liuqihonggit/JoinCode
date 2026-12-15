@@ -155,6 +155,7 @@ public sealed class WorkflowsCommand : ChatCommandBase {
             if (status.TotalSteps == 0 && status.StepStatuses.Count == 0) {
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}{L.T(StringKey.HostWorkflowsStatusNotFound, workflowId)}{AnsiStyleEnumConstants.Reset}");
                 TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsListHint));
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}工作流 ID 来自 /workflows run 的输出{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();
             }
 

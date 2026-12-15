@@ -147,11 +147,15 @@ public sealed class LoginCommand : ChatCommandBase {
     /// 列表标注是否内置端点：azure/agnes/sensenova 需要用户自备 Endpoint，选错会多一步交互。
     /// </summary>
     private static string PickProviderName(ChatCommandContext context) {
-        var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
         // 默认供应商取当前生效的供应商：硬编码 openai 时 deepseek 用户会把 key 贴进 openai 项，
-        // 登录成功但请求仍无凭据（真机：标题显示 deepseek、/login 却提示输入 openai API Key）
+        // 登录成功但请求仍无凭据（真机：标题显示 deepseek、/login 却提示输入 openai API Key）。
+        // Hub 是会话路由而不是可登录的供应商：直接把 hub 当默认值会让裸 /login 报「不支持的提供商: hub」。
+        var registry = ChatCommandBase.GetService<IProviderDefinitionRegistry>(context, typeof(IProviderDefinitionRegistry));
         var configured = context.GetCommandServices().WorkflowConfig?.Provider?.Vendor;
-        var defaultProvider = string.IsNullOrWhiteSpace(configured) ? VendorKind.OpenAi.ToValue() : configured;
+        var defaultProvider = !string.IsNullOrWhiteSpace(configured)
+            && registry?.TryGet(configured.Trim().ToLowerInvariant()) is not null
+            ? configured.Trim().ToLowerInvariant()
+            : VendorKind.OpenAi.ToValue();
         if (registry is null || context.Prompt is null) return defaultProvider;
 
         var providers = registry.GetRegisteredProviders();

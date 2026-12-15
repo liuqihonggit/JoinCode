@@ -260,6 +260,7 @@ public sealed class WorkflowsCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未找到工作流执行记录：ghost");
         output.Should().Contain("使用 /workflows list");
+        output.Should().Contain("工作流 ID 来自 /workflows run 的输出", "status 查的是运行 ID，不能只把人指到插件清单");
         output.Should().NotContain("状态：Failed", "未知 id 不能展示成真实失败");
     }
 

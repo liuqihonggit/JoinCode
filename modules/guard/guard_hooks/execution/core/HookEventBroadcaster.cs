@@ -265,7 +265,7 @@ public sealed partial class HookProgressReporter : IHookProgressReporter, IDispo
         _hookName = hookName;
         _hookEvent = hookEvent;
         _getOutput = getOutput;
-        _interval = interval ?? TimeSpan.FromSeconds(1);
+        _interval = interval ?? FeatureFlagCatalog.GetTimeSpan("HookEventBroadcaster.DurationMs");
         _logger = logger;
     }
 

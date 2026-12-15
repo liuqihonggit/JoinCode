@@ -188,7 +188,7 @@ public static class InputTokenizer {
 public static class DynamicKeywordMatcher {
     private static readonly ConditionalWeakTable<DynamicKeywordConfig, HashSet<string>> DictionaryCache = new();
     private static readonly ConcurrentDictionary<string, Regex?> RegexCache = new();
-    private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan RegexTimeout = FeatureFlagCatalog.GetTimeSpan("DynamicKeywordConfig.RegexTimeoutMs");
 
     /// <summary>
     /// 在给定配置中匹配用户输入的关键词

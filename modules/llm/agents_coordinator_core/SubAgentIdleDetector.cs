@@ -81,8 +81,8 @@ public sealed class SubAgentIdleDetector {
         TimeSpan? idleThreshold = null,
         TimeSpan? confirmationWindow = null,
         Func<DateTimeOffset>? clock = null) {
-        _idleThreshold = idleThreshold ?? TimeSpan.FromSeconds(30);
-        _confirmationWindow = confirmationWindow ?? TimeSpan.FromSeconds(5);
+        _idleThreshold = idleThreshold ?? FeatureFlagCatalog.GetTimeSpan("SubAgentIdleDetector.DurationMs");
+        _confirmationWindow = confirmationWindow ?? FeatureFlagCatalog.GetTimeSpan("SubAgentIdleDetector.Duration1Ms");
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
     }
 

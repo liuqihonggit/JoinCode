@@ -75,8 +75,8 @@ public sealed class HostElectionService : ActorBase<IHostElectionCommand, Unit> 
         _pipeName = pipeName;
         _logger = logger;
         _processId = processId ?? Environment.ProcessId.ToString();
-        _heartbeatInterval = heartbeatInterval ?? TimeSpan.FromSeconds(3);
-        _heartbeatTimeout = heartbeatTimeout ?? TimeSpan.FromSeconds(10);
+        _heartbeatInterval = heartbeatInterval ?? FeatureFlagCatalog.GetTimeSpan("HostElectionService.DurationMs");
+        _heartbeatTimeout = heartbeatTimeout ?? FeatureFlagCatalog.GetTimeSpan("HostElectionService.TimeoutMs");
     }
 
     /// <summary>当前进程标识 — 使用 PID 或注入的测试值。</summary>
@@ -234,7 +234,7 @@ public sealed class HostElectionService : ActorBase<IHostElectionCommand, Unit> 
             await using var client = NamedPipeFactory.CreateClient(_pipeName);
 
             using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            connectCts.CancelAfter(TimeSpan.FromSeconds(2));
+            connectCts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("HostElectionService.CancelAfterMs"));
 
             await client.ConnectAsync(connectCts.Token).ConfigureAwait(false);
 
@@ -253,7 +253,7 @@ public sealed class HostElectionService : ActorBase<IHostElectionCommand, Unit> 
     private async ValueTask<string?> ReadHostPidAsync(NamedPipeClientStream client, CancellationToken ct) {
         try {
             using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            readCts.CancelAfter(TimeSpan.FromSeconds(2));
+            readCts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("HostElectionService.CancelAfter1Ms"));
             var line = await BinaryProtocol.ReadLineRawAsync(client, readCts.Token).ConfigureAwait(false);
             if (line is null || !line.StartsWith("HOST:", StringComparison.Ordinal)) return null;
             return line["HOST:".Length..].Trim();

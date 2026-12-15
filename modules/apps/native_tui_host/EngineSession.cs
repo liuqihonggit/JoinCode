@@ -105,7 +105,7 @@ public sealed class EngineSession : IAsyncDisposable {
                     break;
                 }
                 if (Environment.TickCount64 >= deadlineMs) break;
-                await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("EngineSession.DelayMs"), cancellationToken).ConfigureAwait(false);
             }
 
             RefreshSessionInfo();

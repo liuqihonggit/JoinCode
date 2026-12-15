@@ -901,7 +901,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
             return OperationResult<TeamInfo?>.Fail($"撤回者 {revokerId} 无权限：仅发送者或管理员可撤回");
         }
 
-        var revokeTimeLimit = TimeSpan.FromMinutes(2);
+        var revokeTimeLimit = FeatureFlagCatalog.GetTimeSpan("TeamManager.RevokeTimeLimitMs");
         if (!isAdmin && _clock.GetUtcNow() - originalMsg.Timestamp > revokeTimeLimit) {
             return OperationResult<TeamInfo?>.Fail("消息发送超过 2 分钟，非管理员无法撤回");
         }

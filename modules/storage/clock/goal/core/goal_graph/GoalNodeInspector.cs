@@ -7,8 +7,8 @@ namespace Core.Goal;
 /// </summary>
 public sealed partial class GoalNodeInspector : ServiceEntity, IGoalNodeInspector {
     private static readonly int DeadLoopMaxIterations = FeatureFlagCatalog.GetInt("GoalNodeInspector.DeadLoopMaxIterations"); // yaml默认 10
-    private static readonly TimeSpan NodeTimeoutThreshold = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan DeadLoopTimeWindow = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan NodeTimeoutThreshold = FeatureFlagCatalog.GetTimeSpan("GoalNodeInspector.NodeTimeoutThresholdMs");
+    private static readonly TimeSpan DeadLoopTimeWindow = FeatureFlagCatalog.GetTimeSpan("GoalNodeInspector.DeadLoopTimeWindowMs");
 
     private readonly Dictionary<string, List<int>> _loopHistoryByGoal = new(StringComparer.Ordinal);
     private readonly IChatClient? _kernel;

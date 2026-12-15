@@ -83,7 +83,7 @@ public partial class Store<TState> : IStore<TState>, IDisposable where TState : 
                 NotifySubscribers(oldState, newState);
 
                 if (_persistence != null) {
-                    _ = PersistStateAsync(newState, _disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+                    _ = PersistStateAsync(newState, _disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("Store.WaitTimeoutMs"), _disposeCts.Token).ConfigureAwait(false);
                 }
 
                 return;
@@ -108,7 +108,7 @@ public partial class Store<TState> : IStore<TState>, IDisposable where TState : 
                 NotifySubscribers(oldState, newState);
 
                 if (_persistence != null) {
-                    _ = PersistStateAsync(newState, _disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+                    _ = PersistStateAsync(newState, _disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("Store.WaitTimeout1Ms"), _disposeCts.Token).ConfigureAwait(false);
                 }
 
                 return;
@@ -155,7 +155,7 @@ public partial class Store<TState> : IStore<TState>, IDisposable where TState : 
 
         try {
             await _persistence.SaveAsync(state, cancellationToken)
-                .WaitAsync(TimeSpan.FromSeconds(10), cancellationToken)
+                .WaitAsync(FeatureFlagCatalog.GetTimeSpan("Store.WaitTimeout2Ms"), cancellationToken)
                 .ConfigureAwait(false);
             _logger?.LogDebug(L.T(StringKey.VaultLogStatePersistedStore));
         } catch (OperationCanceledException) { } catch (Exception ex) {

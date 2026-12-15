@@ -6,8 +6,8 @@ namespace Services.Web;
 /// </summary>
 public sealed partial class WebFetchCache : ServiceEntity, IWebFetchCache, IDisposable {
     private const int MaxCacheSizeBytes = 50 * 1024 * 1024; // 50MB
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan DomainCheckTtl = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan CacheTtl = FeatureFlagCatalog.GetTimeSpan("WebFetchCache.CacheTtlMs");
+    private static readonly TimeSpan DomainCheckTtl = FeatureFlagCatalog.GetTimeSpan("WebFetchCache.DomainCheckTtlMs");
     private const int MaxDomainCheckEntries = 128;
 
     private readonly MemoryCache _urlCache;
@@ -24,12 +24,12 @@ public sealed partial class WebFetchCache : ServiceEntity, IWebFetchCache, IDisp
         _urlCache = new MemoryCache(new MemoryCacheOptions {
             SizeLimit = MaxCacheSizeBytes,
             CompactionPercentage = 0.25,
-            ExpirationScanFrequency = TimeSpan.FromMinutes(5)
+            ExpirationScanFrequency = FeatureFlagCatalog.GetTimeSpan("WebFetchCache.ExpirationScanFrequencyMs")
         });
         _domainCheckCache = new MemoryCache(new MemoryCacheOptions {
             SizeLimit = MaxDomainCheckEntries,
             CompactionPercentage = 0.25,
-            ExpirationScanFrequency = TimeSpan.FromMinutes(2)
+            ExpirationScanFrequency = FeatureFlagCatalog.GetTimeSpan("WebFetchCache.ExpirationScanFrequency1Ms")
         });
     }
 

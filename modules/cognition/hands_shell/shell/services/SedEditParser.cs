@@ -186,7 +186,7 @@ public static class SedEditParser {
             var jsReplacement = ConvertSedReplacement(sedInfo.Replacement);
             var regexFlags = BuildRegexFlags(sedInfo.Flags);
 
-            var regex = new Regex(jsPattern, regexFlags, TimeSpan.FromSeconds(5));
+            var regex = new Regex(jsPattern, regexFlags, FeatureFlagCatalog.GetTimeSpan("SedEditParser.RegexTimeoutMs"));
             return regex.Replace(content, jsReplacement);
         } catch (RegexMatchTimeoutException) {
             return content;

@@ -4,7 +4,7 @@ internal sealed class CrossProcessBuildLock : IAsyncDisposable {
     private const string DefaultLockFileName = "JoinCode.Build.lock";
     private const string GitDirName = ".git";
     private static readonly string GitWorktreesMarker = $"{GitDirName}{Path.DirectorySeparatorChar}worktrees{Path.DirectorySeparatorChar}";
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan PollInterval = FeatureFlagCatalog.GetTimeSpan("CrossProcessBuildLock.PollIntervalMs");
 
     private readonly IFileSystem _fs;
     private readonly ILogger? _logger;

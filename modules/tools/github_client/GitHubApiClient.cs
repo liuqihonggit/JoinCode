@@ -106,7 +106,7 @@ public sealed partial class GitHubApiClient : ServiceEntity, IGitHubApiClient {
 
                 if (IsRateLimited(response)) {
                     var retryAfter = ParseRetryAfter(response);
-                    if (retryAfter is null || retryAfter.Value > TimeSpan.FromMinutes(1)) {
+                    if (retryAfter is null || retryAfter.Value > FeatureFlagCatalog.GetTimeSpan("GitHubApiClient.RetryAfterThresholdMs")) {
                         return new GitHubApiResponse { Success = false, StatusCode = 429, Error = $"GitHub rate limit exceeded. {responseBody}" };
                     }
                     _logger?.LogWarning("GitHub rate limit 命中，{Delay}s 后重试", retryAfter.Value.TotalSeconds);

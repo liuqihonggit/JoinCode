@@ -7,9 +7,9 @@ namespace Core.Security.Interceptors;
 /// </summary>
 public static class CommitConstraintEchoChecker {
     private static readonly Regex[] ConstraintEchoPatterns = [
-        new(@"\([^)]*(?:不含|不放|不删|不提|无.{0,4}版|非.{0,4}版|按.{0,6}要求|隐匿|省略若干)[^)]*\)", RegexOptions.None, TimeSpan.FromMilliseconds(500)),
-        new(@"\[[^]]*(?:free|无|非|不含)[^]]*\]", RegexOptions.None, TimeSpan.FromMilliseconds(500)),
-        new(@"按用户要求|面向.{0,6}汇报|给领导看", RegexOptions.None, TimeSpan.FromMilliseconds(500)),
+        new(@"\([^)]*(?:不含|不放|不删|不提|无.{0,4}版|非.{0,4}版|按.{0,6}要求|隐匿|省略若干)[^)]*\)", RegexOptions.None, FeatureFlagCatalog.GetTimeSpan("CommitConstraintEchoChecker.DurationMs")),
+        new(@"\[[^]]*(?:free|无|非|不含)[^]]*\]", RegexOptions.None, FeatureFlagCatalog.GetTimeSpan("CommitConstraintEchoChecker.Duration1Ms")),
+        new(@"按用户要求|面向.{0,6}汇报|给领导看", RegexOptions.None, FeatureFlagCatalog.GetTimeSpan("CommitConstraintEchoChecker.Duration2Ms")),
     ];
 
     /// <summary>

@@ -21,11 +21,11 @@ public sealed record GateConfig {
     /// <summary>默认低频配置 — 距上次10分钟触发</summary>
     public static readonly GateConfig DefaultLow = new() {
         Direction = GateDirection.LowFrequency,
-        Window = TimeSpan.FromMinutes(10),
+        Window = FeatureFlagCatalog.GetTimeSpan("FrequencyGate.WindowMs"),
     };
 
     /// <summary>时间窗口。高频: 计数窗口; 低频: 距上次的间隔</summary>
-    public TimeSpan Window { get; init; } = TimeSpan.FromMinutes(1);
+    public TimeSpan Window { get; init; } = FeatureFlagCatalog.GetTimeSpan("FrequencyGate.Window1Ms");
 
     /// <summary>次数阈值。高频: 窗口内次数达此值触发; 低频: 忽略（仅需距上次 >= Window）</summary>
     public int Threshold { get; init; } = 20;
@@ -84,7 +84,7 @@ public sealed class FrequencyGate {
     /// <param name="window">时间窗口（可选，用于清过期，默认1分钟）</param>
     public void Record(string key, TimeSpan? window = null) {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var w = window ?? TimeSpan.FromMinutes(1);
+        var w = window ?? FeatureFlagCatalog.GetTimeSpan("FrequencyGate.DurationMs");
         var queue = _events.GetOrAdd(key, _ => new ConcurrentQueue<DateTime>());
         var now = DateTime.UtcNow;
         queue.Enqueue(now);

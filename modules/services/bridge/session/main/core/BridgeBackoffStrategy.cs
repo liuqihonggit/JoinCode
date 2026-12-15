@@ -27,7 +27,7 @@ public sealed class BridgeBackoffStrategy {
     public BridgeBackoffStrategy(IClockService clock, ILogger? logger = null, TimeSpan? giveUpThreshold = null) {
         _clock = clock;
         _logger = logger;
-        _giveUpThreshold = giveUpThreshold ?? TimeSpan.FromHours(24);
+        _giveUpThreshold = giveUpThreshold ?? FeatureFlagCatalog.GetTimeSpan("BridgeBackoffStrategy.DurationMs");
     }
 
     /// <summary>是否处于错误状态</summary>

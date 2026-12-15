@@ -38,7 +38,7 @@ public sealed class McpOAuthOptions {
     /// <summary>
     /// 授权流程超时时间（默认 5 分钟）
     /// </summary>
-    public TimeSpan AuthorizationTimeout { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan AuthorizationTimeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("McpOAuthOptions.AuthorizationTimeoutMs");
 
     /// <summary>
     /// 令牌持久化存储路径（为空则不持久化）

@@ -17,9 +17,9 @@ public sealed partial class GitHubCommandRunner : ServiceEntity, IGitHubCommandR
 
     // 重试配置
     private readonly int _maxRetries = 3;
-    private readonly TimeSpan _initialBackoff = TimeSpan.FromSeconds(1);
-    private readonly TimeSpan _maxBackoff = TimeSpan.FromSeconds(10);
-    private readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
+    private readonly TimeSpan _initialBackoff = FeatureFlagCatalog.GetTimeSpan("GitHubCommandRunner._initialBackoffMs");
+    private readonly TimeSpan _maxBackoff = FeatureFlagCatalog.GetTimeSpan("GitHubCommandRunner._maxBackoffMs");
+    private readonly TimeSpan _timeout = FeatureFlagCatalog.GetTimeSpan("GitHubCommandRunner._timeoutMs");
 
     /// <summary>
     /// 构造 GitHub CLI 命令执行器

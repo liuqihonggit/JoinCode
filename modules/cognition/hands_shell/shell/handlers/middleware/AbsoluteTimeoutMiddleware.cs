@@ -95,7 +95,7 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
     private static async Task<bool> WaitForActiveBudgetAsync(Task exec, TimeSpan budget, CancellationToken ct) {
         var clock = new ActiveRuntimeClock();
         var remaining = budget;
-        var maxSlice = TimeSpan.FromSeconds(30);
+        var maxSlice = FeatureFlagCatalog.GetTimeSpan("AbsoluteTimeoutMiddleware.MaxSliceMs");
 
         while (remaining > TimeSpan.Zero) {
             if (ct.IsCancellationRequested)

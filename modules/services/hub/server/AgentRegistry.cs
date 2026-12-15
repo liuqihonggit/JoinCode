@@ -5,8 +5,8 @@ public sealed partial class AgentRegistry {
     private readonly ConcurrentDictionary<string, AgentInfo> _agents = new();
     private readonly ConcurrentDictionary<string, Channel<AgentMessageRequest>> _mailboxes = new();
     private readonly ILogger? _logger;
-    private readonly TimeSpan _heartbeatTimeout = TimeSpan.FromSeconds(90);
-    private readonly TimeSpan _scanInterval = TimeSpan.FromSeconds(60);
+    private readonly TimeSpan _heartbeatTimeout = FeatureFlagCatalog.GetTimeSpan("AgentRegistry._heartbeatTimeoutMs");
+    private readonly TimeSpan _scanInterval = FeatureFlagCatalog.GetTimeSpan("AgentRegistry._scanIntervalMs");
     private Timer? _heartbeatScanner;
 
     /// <summary>获取已注册 Agent 数量。</summary>

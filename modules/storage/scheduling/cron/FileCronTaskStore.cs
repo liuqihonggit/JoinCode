@@ -71,7 +71,7 @@ public sealed partial class FileCronTaskStore : ActorBase<ICronStoreCommand, Uni
 
         _watcher = _fs.Watch(directory, Path.GetFileName(_filePath));
         _watcher.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime;
-        _watcher.DebounceInterval = TimeSpan.FromMilliseconds(300);
+        _watcher.DebounceInterval = FeatureFlagCatalog.GetTimeSpan("FileCronTaskStore.DebounceIntervalMs");
 
         _watcher.DebouncedChanged += OnFileChanged;
         _watcher.DebouncedCreated += OnFileChanged;

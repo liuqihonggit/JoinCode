@@ -47,7 +47,7 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
 
         _logger?.LogDebug(L.T(StringKey.VaultLogThinkingStore), sessionId, content.Length);
 
-        _ = SaveAsync(_disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+        _ = SaveAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("ThinkingStore.WaitTimeoutMs"), _disposeCts.Token).ConfigureAwait(false);
         return Task.CompletedTask;
     }
 
@@ -73,7 +73,7 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
     /// <inheritdoc />
     public Task ClearAsync(string sessionId, CancellationToken cancellationToken = default) {
         ImmutableInterlocked.Update(ref _entries, d => d.Remove(sessionId));
-        _ = SaveAsync(_disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+        _ = SaveAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("ThinkingStore.WaitTimeout1Ms"), _disposeCts.Token).ConfigureAwait(false);
         return Task.CompletedTask;
     }
 

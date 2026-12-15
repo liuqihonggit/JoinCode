@@ -47,7 +47,7 @@ public sealed partial class WorkCcrV2RegisterMiddleware : ServiceEntity, IHandle
                     if (attempt < 2) {
                         _logger?.LogDebug(ex,
                             "BridgeMain: CCR v2 registerWorker attempt {Attempt} failed, retrying", attempt);
-                        await Task.Delay(2000, ct).ConfigureAwait(false);
+                        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("WorkCcrV2RegisterMiddleware.DelayMs"), ct).ConfigureAwait(false);
                         continue;
                     }
 

@@ -63,7 +63,7 @@ public abstract class ConfigPersistentServiceBase<TValue> : IDisposable {
         _value = value;
         Interlocked.MemoryBarrier();
         if (Volatile.Read(ref _disposed) == 0)
-            _ = PersistAsync(_disposeCts.Token).WaitAsync(TimeSpan.FromSeconds(10), _disposeCts.Token).ConfigureAwait(false);
+            _ = PersistAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("ConfigPersistentServiceBase.WaitTimeoutMs"), _disposeCts.Token).ConfigureAwait(false);
     }
 
     private async Task EnsureInitializedAsync() {
@@ -109,7 +109,7 @@ public abstract class ConfigPersistentServiceBase<TValue> : IDisposable {
         if (_configService == null) return;
         try {
             await _configService.SetAsync(ConfigKey, FormatConfigValue(_value))
-                .WaitAsync(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
+                .WaitAsync(FeatureFlagCatalog.GetTimeSpan("ConfigPersistentServiceBase.WaitTimeout1Ms"), cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) { } catch (Exception ex) {
             _logger?.LogWarning(ex, "{TypeName}: 持久化 {ConfigKey} 失败", GetType().Name, ConfigKey);
         }

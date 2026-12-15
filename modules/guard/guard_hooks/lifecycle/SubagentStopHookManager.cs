@@ -8,7 +8,7 @@ public sealed partial class SubagentStopHookManager : ServiceEntity, ISubagentSt
     private readonly IHookOrchestrator _orchestrator;
     private readonly ILogger<SubagentStopHookManager>? _logger;
     private readonly ITelemetryService? _telemetryService;
-    private static readonly TimeSpan HookTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan HookTimeout = FeatureFlagCatalog.GetTimeSpan("SubagentStopHookManager.HookTimeoutMs");
 
     /// <summary>
     /// 构造函数 — 注入 Hook 编排器、可选的日志器和遥测服务

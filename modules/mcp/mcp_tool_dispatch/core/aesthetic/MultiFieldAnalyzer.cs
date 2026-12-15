@@ -6,14 +6,14 @@ namespace McpToolRegistry;
 /// </summary>
 public sealed class MultiFieldAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "multi-field-sadness";
-    private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan Cooldown = FeatureFlagCatalog.GetTimeSpan("MultiFieldAnalyzer.CooldownMs");
     private readonly CooldownService _cooldown;
     private static readonly Regex FieldPattern = new(
         @"(?:public|private|internal|protected)\s+(?:readonly\s+|static\s+|volatile\s+|const\s+)?(?:\w+(?:<[^>]+>)?(?:\[\])?)\s+\w+\s*(?:\{|;|=)",
         // NonBacktracking：工具结果可能是整文件/整段日志（真机：write 工具结果触发 Regex 50ms 超时，
         // 用户屏幕上出现诊断堆栈）。线性时间匹配 + 超时兜底，分析器永不因输入长度失败。
         RegexOptions.NonBacktracking,
-        TimeSpan.FromMilliseconds(50));
+        FeatureFlagCatalog.GetTimeSpan("MultiFieldAnalyzer.DurationMs"));
 
     private const int FieldThreshold = 7;
 

@@ -2469,3 +2469,3412 @@ parameters:
     fail_safe: true
     group: native_gui
     description: "后台通知轮询间隔（毫秒）— 与 AvaloniaInteractiveService 的帧拍一致。"
+  - key: GhSubCommand.DelayMs
+    env: JCC_PARAM_GH_SUB_COMMAND_DELAY_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: tools
+    description: "GhSubCommand Delay（时长；默认 2 秒）"
+  - key: GitHubApiClient.RetryAfterThresholdMs
+    env: JCC_PARAM_GIT_HUB_API_CLIENT_RETRY_AFTER_THRESHOLD_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: tools
+    description: "GitHubApiClient RetryAfterThreshold（时长；默认 1 分钟）"
+  - key: GitHubApiClient.PortCheckTimeoutMs
+    env: JCC_PARAM_GIT_HUB_API_CLIENT_PORT_CHECK_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: tools
+    description: "GitHubApiClient PortCheckTimeout（时长；默认 2 秒）"
+  - key: RgStreamRunner.InferredStdinTimeoutMs
+    env: JCC_PARAM_RG_STREAM_RUNNER_INFERRED_STDIN_TIMEOUT_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: tools
+    description: "RgStreamRunner InferredStdinTimeout（时长；默认 3 秒）"
+  - key: CacheGitHubApiClient.SearchTtlMs
+    env: JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_SEARCH_TTL_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: tools
+    description: "CacheGitHubApiClient SearchTtl（时长；默认 2 分钟）"
+  - key: CacheGitHubApiClient.DetailTtlMs
+    env: JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_DETAIL_TTL_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: tools
+    description: "CacheGitHubApiClient DetailTtl（时长；默认 30 秒）"
+  - key: CacheGitHubApiClient.ListTtlMs
+    env: JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_LIST_TTL_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: tools
+    description: "CacheGitHubApiClient ListTtl（时长；默认 15 秒）"
+  - key: CacheGitHubApiClient.GraphqlTtlMs
+    env: JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_GRAPHQL_TTL_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: tools
+    description: "CacheGitHubApiClient GraphqlTtl（时长；默认 15 秒）"
+  - key: CacheGitHubApiClient.LogTtlMs
+    env: JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_LOG_TTL_MS
+    type: long
+    default: 604800000
+    fail_safe: true
+    group: tools
+    description: "CacheGitHubApiClient LogTtl（时长；默认 7 天）"
+  - key: CacheGitHubApiClient.RunIdReverseLookupTtlMs
+    env: JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_RUN_ID_REVERSE_LOOKUP_TTL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: tools
+    description: "CacheGitHubApiClient RunIdReverseLookupTtl（时长；默认 5 分钟）"
+  - key: GitHubToolHandlers.RegexTimeoutMs
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_REGEX_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: tools
+    description: "GitHubToolHandlers RegexTimeout（时长；默认 5 秒）"
+  - key: GitHubToolHandlers.IntervalMs
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_INTERVAL_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: tools
+    description: "GitHubToolHandlers Interval（时长；默认 10 秒）"
+  - key: GitHubRunLogFilterRunner.RunIdReverseLookupTtlMs
+    env: JCC_PARAM_GIT_HUB_RUN_LOG_FILTER_RUNNER_RUN_ID_REVERSE_LOOKUP_TTL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: tools
+    description: "GitHubRunLogFilterRunner RunIdReverseLookupTtl（时长；默认 5 分钟）"
+  - key: GitHubRunPoller.MaxPollIntervalMs
+    env: JCC_PARAM_GIT_HUB_RUN_POLLER_MAX_POLL_INTERVAL_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: tools
+    description: "GitHubRunPoller MaxPollInterval（时长；默认 1 分钟）"
+  - key: Store.WaitTimeoutMs
+    env: JCC_PARAM_STORE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "Store WaitTimeout（时长；默认 10 秒）"
+  - key: Store.WaitTimeout1Ms
+    env: JCC_PARAM_STORE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "Store WaitTimeout（时长；默认 10 秒）"
+  - key: Store.WaitTimeout2Ms
+    env: JCC_PARAM_STORE_WAIT_TIMEOUT2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "Store WaitTimeout（时长；默认 10 秒）"
+  - key: TeamMemorySyncOptions.SyncIntervalMs
+    env: JCC_PARAM_TEAM_MEMORY_SYNC_OPTIONS_SYNC_INTERVAL_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: storage
+    description: "TeamMemorySyncOptions SyncInterval（时长；默认 30 秒）"
+  - key: TeamMemorySyncOptions.ConflictDetectionWindowMs
+    env: JCC_PARAM_TEAM_MEMORY_SYNC_OPTIONS_CONFLICT_DETECTION_WINDOW_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: storage
+    description: "TeamMemorySyncOptions ConflictDetectionWindow（时长；默认 5 秒）"
+  - key: TeamMemorySyncService.DebounceIntervalMs
+    env: JCC_PARAM_TEAM_MEMORY_SYNC_SERVICE_DEBOUNCE_INTERVAL_MS
+    type: long
+    default: 300
+    fail_safe: true
+    group: storage
+    description: "TeamMemorySyncService DebounceInterval（时长；默认 300 毫秒）"
+  - key: TeamMemorySyncService.DebounceInterval1Ms
+    env: JCC_PARAM_TEAM_MEMORY_SYNC_SERVICE_DEBOUNCE_INTERVAL1_MS
+    type: long
+    default: 300
+    fail_safe: true
+    group: storage
+    description: "TeamMemorySyncService DebounceInterval（时长；默认 300 毫秒）"
+  - key: MemoryAgeCalculator.MaxAgeMs
+    env: JCC_PARAM_MEMORY_AGE_CALCULATOR_MAX_AGE_MS
+    type: long
+    default: 31536000000
+    fail_safe: true
+    group: storage
+    description: "MemoryAgeCalculator MaxAge（时长；默认 365 天）"
+  - key: MemoryStore.WaitTimeoutMs
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryStore.WaitTimeout1Ms
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryStore.WaitTimeout2Ms
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryStore.WaitTimeout3Ms
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT3_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryStore.WaitTimeout4Ms
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT4_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryType.UserRetentionMs
+    env: JCC_PARAM_MEMORY_TYPE_USER_RETENTION_MS
+    type: long
+    default: 31536000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType UserRetention（时长；默认 365 天）"
+  - key: MemoryType.FeedbackRetentionMs
+    env: JCC_PARAM_MEMORY_TYPE_FEEDBACK_RETENTION_MS
+    type: long
+    default: 15552000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType FeedbackRetention（时长；默认 180 天）"
+  - key: MemoryType.ProjectRetentionMs
+    env: JCC_PARAM_MEMORY_TYPE_PROJECT_RETENTION_MS
+    type: long
+    default: 7776000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType ProjectRetention（时长；默认 90 天）"
+  - key: MemoryType.ReferenceRetentionMs
+    env: JCC_PARAM_MEMORY_TYPE_REFERENCE_RETENTION_MS
+    type: long
+    default: 2592000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType ReferenceRetention（时长；默认 30 天）"
+  - key: MemoryType.DurationMs
+    env: JCC_PARAM_MEMORY_TYPE_DURATION_MS
+    type: long
+    default: 2592000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType Duration（时长；默认 30 天）"
+  - key: ConfigPersistentServiceBase.WaitTimeoutMs
+    env: JCC_PARAM_CONFIG_PERSISTENT_SERVICE_BASE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "ConfigPersistentServiceBase WaitTimeout（时长；默认 10 秒）"
+  - key: ConfigPersistentServiceBase.WaitTimeout1Ms
+    env: JCC_PARAM_CONFIG_PERSISTENT_SERVICE_BASE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "ConfigPersistentServiceBase WaitTimeout（时长；默认 10 秒）"
+  - key: ThinkingStore.WaitTimeoutMs
+    env: JCC_PARAM_THINKING_STORE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "ThinkingStore WaitTimeout（时长；默认 10 秒）"
+  - key: ThinkingStore.WaitTimeout1Ms
+    env: JCC_PARAM_THINKING_STORE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "ThinkingStore WaitTimeout（时长；默认 10 秒）"
+  - key: FileCronTaskStore.DebounceIntervalMs
+    env: JCC_PARAM_FILE_CRON_TASK_STORE_DEBOUNCE_INTERVAL_MS
+    type: long
+    default: 300
+    fail_safe: true
+    group: storage
+    description: "FileCronTaskStore DebounceInterval（时长；默认 300 毫秒）"
+  - key: ParallelTaskScheduler.DelayMs
+    env: JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: storage
+    description: "ParallelTaskScheduler Delay（时长；默认 100 毫秒）"
+  - key: ParallelTaskScheduler.Delay1Ms
+    env: JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY1_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: storage
+    description: "ParallelTaskScheduler Delay（时长；默认 100 毫秒）"
+  - key: McpMonitorConfig.PollIntervalMs
+    env: JCC_PARAM_MCP_MONITOR_CONFIG_POLL_INTERVAL_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: storage
+    description: "McpMonitorConfig PollInterval（时长；默认 5 秒）"
+  - key: TeammateLoopRunner.DelayMs
+    env: JCC_PARAM_TEAMMATE_LOOP_RUNNER_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: storage
+    description: "TeammateLoopRunner Delay（时长；默认 1 秒）"
+  - key: DownloadOptions.TimeoutMs
+    env: JCC_PARAM_DOWNLOAD_OPTIONS_TIMEOUT_MS
+    type: long
+    default: 100000
+    fail_safe: true
+    group: storage
+    description: "DownloadOptions Timeout（时长；默认 100 秒）"
+  - key: ServiceHost.LinkedTimeoutMs
+    env: JCC_PARAM_SERVICE_HOST_LINKED_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: storage
+    description: "ServiceHost LinkedTimeout（时长；默认 30 秒）"
+  - key: GoalHeartbeat.DurationMs
+    env: JCC_PARAM_GOAL_HEARTBEAT_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: storage
+    description: "GoalHeartbeat Duration（时长；默认 30 秒）"
+  - key: GoalNodeInspector.NodeTimeoutThresholdMs
+    env: JCC_PARAM_GOAL_NODE_INSPECTOR_NODE_TIMEOUT_THRESHOLD_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: storage
+    description: "GoalNodeInspector NodeTimeoutThreshold（时长；默认 30 分钟）"
+  - key: GoalNodeInspector.DeadLoopTimeWindowMs
+    env: JCC_PARAM_GOAL_NODE_INSPECTOR_DEAD_LOOP_TIME_WINDOW_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: storage
+    description: "GoalNodeInspector DeadLoopTimeWindow（时长；默认 5 分钟）"
+  - key: PollingGraphScheduler.CancelAfterMs
+    env: JCC_PARAM_POLLING_GRAPH_SCHEDULER_CANCEL_AFTER_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: storage
+    description: "PollingGraphScheduler CancelAfter（时长；默认 1 秒）"
+  - key: BridgePollConfig._cacheRefreshWindowMs
+    env: JCC_PARAM_BRIDGE_POLL_CONFIG_CACHE_REFRESH_WINDOW_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: services
+    description: "BridgePollConfig _cacheRefreshWindow（时长；默认 5 分钟）"
+  - key: UpdateServer.DelayMs
+    env: JCC_PARAM_UPDATE_SERVER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: services
+    description: "UpdateServer Delay（时长；默认 100 毫秒）"
+  - key: AgentHubServer.TimeoutMs
+    env: JCC_PARAM_AGENT_HUB_SERVER_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: services
+    description: "AgentHubServer Timeout（时长；默认 10 秒）"
+  - key: AgentHubServer.Timeout1Ms
+    env: JCC_PARAM_AGENT_HUB_SERVER_TIMEOUT1_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "AgentHubServer Timeout（时长；默认 2 秒）"
+  - key: AgentHubServer.Timeout2Ms
+    env: JCC_PARAM_AGENT_HUB_SERVER_TIMEOUT2_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: services
+    description: "AgentHubServer Timeout（时长；默认 5 分钟）"
+  - key: AgentHubServer.FirstModelFetchBudgetMs
+    env: JCC_PARAM_AGENT_HUB_SERVER_FIRST_MODEL_FETCH_BUDGET_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "AgentHubServer FirstModelFetchBudget（时长；默认 5 秒）"
+  - key: AgentRegistry._heartbeatTimeoutMs
+    env: JCC_PARAM_AGENT_REGISTRY_HEARTBEAT_TIMEOUT_MS
+    type: long
+    default: 90000
+    fail_safe: true
+    group: services
+    description: "AgentRegistry _heartbeatTimeout（时长；默认 90 秒）"
+  - key: AgentRegistry._scanIntervalMs
+    env: JCC_PARAM_AGENT_REGISTRY_SCAN_INTERVAL_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: services
+    description: "AgentRegistry _scanInterval（时长；默认 1 分钟）"
+  - key: BridgeWorkPollLoop.PollErrorGiveUpMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_LOOP_POLL_ERROR_GIVE_UP_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: services
+    description: "BridgeWorkPollLoop PollErrorGiveUp（时长；默认 15 分钟）"
+  - key: BridgeWorkPollLoop.CancelAfterMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_LOOP_CANCEL_AFTER_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: services
+    description: "BridgeWorkPollLoop CancelAfter（时长；默认 100 毫秒）"
+  - key: BridgeServer.WsReadTimeoutMs
+    env: JCC_PARAM_BRIDGE_SERVER_WS_READ_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "BridgeServer WsReadTimeout（时长；默认 30 秒）"
+  - key: BridgeServer.CancelAfterMs
+    env: JCC_PARAM_BRIDGE_SERVER_CANCEL_AFTER_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: services
+    description: "BridgeServer CancelAfter（时长；默认 10 秒）"
+  - key: V1BridgeHandle.DurationMs
+    env: JCC_PARAM_V1_BRIDGE_HANDLE_DURATION_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: services
+    description: "V1BridgeHandle Duration（时长；默认 2 分钟）"
+  - key: V1BridgeHandle.Duration1Ms
+    env: JCC_PARAM_V1_BRIDGE_HANDLE_DURATION1_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: services
+    description: "V1BridgeHandle Duration（时长；默认 2 分钟）"
+  - key: V1BridgeHandle.Duration2Ms
+    env: JCC_PARAM_V1_BRIDGE_HANDLE_DURATION2_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "V1BridgeHandle Duration（时长；默认 1 小时）"
+  - key: V1BridgeHandle.Duration3Ms
+    env: JCC_PARAM_V1_BRIDGE_HANDLE_DURATION3_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "V1BridgeHandle Duration（时长；默认 1 小时）"
+  - key: BridgeSessionConfiguration.SessionTimeoutMs
+    env: JCC_PARAM_BRIDGE_SESSION_CONFIGURATION_SESSION_TIMEOUT_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: services
+    description: "BridgeSessionConfiguration SessionTimeout（时长；默认 30 分钟）"
+  - key: BridgeSessionConfiguration.CleanupIntervalMs
+    env: JCC_PARAM_BRIDGE_SESSION_CONFIGURATION_CLEANUP_INTERVAL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: services
+    description: "BridgeSessionConfiguration CleanupInterval（时长；默认 5 分钟）"
+  - key: BridgeBackoffStrategy.DurationMs
+    env: JCC_PARAM_BRIDGE_BACKOFF_STRATEGY_DURATION_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: services
+    description: "BridgeBackoffStrategy Duration（时长；默认 1 天）"
+  - key: BridgePointerManager.DurationMs
+    env: JCC_PARAM_BRIDGE_POINTER_MANAGER_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "BridgePointerManager Duration（时长；默认 1 小时）"
+  - key: BridgePointerManager.Duration1Ms
+    env: JCC_PARAM_BRIDGE_POINTER_MANAGER_DURATION1_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "BridgePointerManager Duration（时长；默认 1 小时）"
+  - key: BridgeRunOrchestrator.DurationMs
+    env: JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "BridgeRunOrchestrator Duration（时长；默认 1 秒）"
+  - key: BridgeRunOrchestrator.Duration1Ms
+    env: JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION1_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "BridgeRunOrchestrator Duration（时长；默认 1 秒）"
+  - key: BridgeRunOrchestrator.Duration2Ms
+    env: JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION2_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "BridgeRunOrchestrator Duration（时长；默认 1 秒）"
+  - key: BridgeRunOrchestrator.Duration3Ms
+    env: JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION3_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "BridgeRunOrchestrator Duration（时长；默认 1 秒）"
+  - key: BridgeSessionMonitor.DurationMs
+    env: JCC_PARAM_BRIDGE_SESSION_MONITOR_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "BridgeSessionMonitor Duration（时长；默认 5 秒）"
+  - key: BridgeWorkHandler.DelayMs
+    env: JCC_PARAM_BRIDGE_WORK_HANDLER_DELAY_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "BridgeWorkHandler Delay（时长；默认 2 秒）"
+  - key: WorkCcrV2RegisterMiddleware.DelayMs
+    env: JCC_PARAM_WORK_CCR_V2_REGISTER_MIDDLEWARE_DELAY_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "WorkCcrV2RegisterMiddleware Delay（时长；默认 2 秒）"
+  - key: BridgeRuntimeGate.LinkedTimeoutMs
+    env: JCC_PARAM_BRIDGE_RUNTIME_GATE_LINKED_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: services
+    description: "BridgeRuntimeGate LinkedTimeout（时长；默认 10 秒）"
+  - key: BridgeRuntimeGate.WaitTimeoutMs
+    env: JCC_PARAM_BRIDGE_RUNTIME_GATE_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "BridgeRuntimeGate WaitTimeout（时长；默认 30 秒）"
+  - key: PluginUnloadOptions.CooperativeTimeoutMs
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions CooperativeTimeout（时长；默认 5 秒）"
+  - key: PluginUnloadOptions.CooperativeTimeout1Ms
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT1_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions CooperativeTimeout（时长；默认 1 秒）"
+  - key: PluginUnloadOptions.CooperativeTimeout2Ms
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions CooperativeTimeout（时长；默认 10 秒）"
+  - key: PluginUnloadOptions._cooperativeTimeout3Ms
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT3_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions _cooperativeTimeout（时长；默认 5 秒）"
+  - key: PluginUnloadOptions.WithTimeoutMs
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_WITH_TIMEOUT_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions WithTimeout（时长；默认 1 秒）"
+  - key: PluginUnloadOptions.WithTimeout1Ms
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_WITH_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions WithTimeout（时长；默认 10 秒）"
+  - key: PluginManager.DurationMs
+    env: JCC_PARAM_PLUGIN_MANAGER_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: plugins
+    description: "PluginManager Duration（时长；默认 5 秒）"
+  - key: PluginManager.DelayMs
+    env: JCC_PARAM_PLUGIN_MANAGER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: plugins
+    description: "PluginManager Delay（时长；默认 100 毫秒）"
+  - key: PluginContext.DurationMs
+    env: JCC_PARAM_PLUGIN_CONTEXT_DURATION_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: plugins
+    description: "PluginContext Duration（时长；默认 2 秒）"
+  - key: LspIntegration.WaitTimeoutMs
+    env: JCC_PARAM_LSP_INTEGRATION_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: perception
+    description: "LspIntegration WaitTimeout（时长；默认 10 秒）"
+  - key: LspClient.WaitTimeoutMs
+    env: JCC_PARAM_LSP_CLIENT_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: perception
+    description: "LspClient WaitTimeout（时长；默认 10 秒）"
+  - key: EmbeddingModelDownloader.CancelAfterMs
+    env: JCC_PARAM_EMBEDDING_MODEL_DOWNLOADER_CANCEL_AFTER_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: perception
+    description: "EmbeddingModelDownloader CancelAfter（时长；默认 3 秒）"
+  - key: FileWatcherIntegration.DurationMs
+    env: JCC_PARAM_FILE_WATCHER_INTEGRATION_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: perception
+    description: "FileWatcherIntegration Duration（时长；默认 500 毫秒）"
+  - key: CSharpSymbolExtractor.ParseTimeoutMs
+    env: JCC_PARAM_CSHARP_SYMBOL_EXTRACTOR_PARSE_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: perception
+    description: "CSharpSymbolExtractor ParseTimeout（时长；默认 30 秒）"
+  - key: McpHttpServer.DelayMs
+    env: JCC_PARAM_MCP_HTTP_SERVER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: mcp
+    description: "McpHttpServer Delay（时长；默认 100 毫秒）"
+  - key: McpServer.DelayMs
+    env: JCC_PARAM_MCP_SERVER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: mcp
+    description: "McpServer Delay（时长；默认 100 毫秒）"
+  - key: McpInitPlugin.LinkedTimeoutMs
+    env: JCC_PARAM_MCP_INIT_PLUGIN_LINKED_TIMEOUT_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: mcp
+    description: "McpInitPlugin LinkedTimeout（时长；默认 15 秒）"
+  - key: CodeIndexToolHandlers.AgeThresholdMs
+    env: JCC_PARAM_CODE_INDEX_TOOL_HANDLERS_AGE_THRESHOLD_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "CodeIndexToolHandlers AgeThreshold（时长；默认 1 小时）"
+  - key: GraphToolHandlers.AgeThresholdMs
+    env: JCC_PARAM_GRAPH_TOOL_HANDLERS_AGE_THRESHOLD_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "GraphToolHandlers AgeThreshold（时长；默认 1 小时）"
+  - key: BugKeywordAnalyzer.CooldownMs
+    env: JCC_PARAM_BUG_KEYWORD_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: mcp
+    description: "BugKeywordAnalyzer Cooldown（时长；默认 10 分钟）"
+  - key: BugKeywordAnalyzer.DurationMs
+    env: JCC_PARAM_BUG_KEYWORD_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "BugKeywordAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: DeadCodeHintAnalyzer.CooldownMs
+    env: JCC_PARAM_DEAD_CODE_HINT_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: mcp
+    description: "DeadCodeHintAnalyzer Cooldown（时长；默认 10 分钟）"
+  - key: DeadCodeHintAnalyzer.DurationMs
+    env: JCC_PARAM_DEAD_CODE_HINT_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "DeadCodeHintAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: MultiFieldAnalyzer.CooldownMs
+    env: JCC_PARAM_MULTI_FIELD_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: mcp
+    description: "MultiFieldAnalyzer Cooldown（时长；默认 10 分钟）"
+  - key: MultiFieldAnalyzer.DurationMs
+    env: JCC_PARAM_MULTI_FIELD_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "MultiFieldAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: SympathyAnalyzer.CooldownMs
+    env: JCC_PARAM_SYMPATHY_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: mcp
+    description: "SympathyAnalyzer Cooldown（时长；默认 30 分钟）"
+  - key: SympathyAnalyzer.DurationMs
+    env: JCC_PARAM_SYMPATHY_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "SympathyAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: UrgencyAnalyzer.CooldownMs
+    env: JCC_PARAM_URGENCY_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: mcp
+    description: "UrgencyAnalyzer Cooldown（时长；默认 5 分钟）"
+  - key: UrgencyAnalyzer.DurationMs
+    env: JCC_PARAM_URGENCY_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "UrgencyAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: ToolHealthMonitor.IntervalMs
+    env: JCC_PARAM_TOOL_HEALTH_MONITOR_INTERVAL_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHealthMonitor Interval（时长；默认 1 小时）"
+  - key: ToolHealthMonitor.Interval1Ms
+    env: JCC_PARAM_TOOL_HEALTH_MONITOR_INTERVAL1_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHealthMonitor Interval（时长；默认 1 小时）"
+  - key: ToolHealthMonitor.DurationMs
+    env: JCC_PARAM_TOOL_HEALTH_MONITOR_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHealthMonitor Duration（时长；默认 1 小时）"
+  - key: ToolHypergraphScorer.DurationMs
+    env: JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHypergraphScorer Duration（时长；默认 1 小时）"
+  - key: ToolHypergraphScorer.Duration1Ms
+    env: JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION1_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHypergraphScorer Duration（时长；默认 1 小时）"
+  - key: ToolHypergraphScorer.Duration2Ms
+    env: JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION2_MS
+    type: long
+    default: 7200000
+    fail_safe: true
+    group: mcp
+    description: "ToolHypergraphScorer Duration（时长；默认 2 小时）"
+  - key: ToolHypergraphScorer.Duration3Ms
+    env: JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION3_MS
+    type: long
+    default: 7200000
+    fail_safe: true
+    group: mcp
+    description: "ToolHypergraphScorer Duration（时长；默认 2 小时）"
+  - key: ToolPatrolService.DurationMs
+    env: JCC_PARAM_TOOL_PATROL_SERVICE_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolPatrolService Duration（时长；默认 1 小时）"
+  - key: McpHeadersHelper.TimeoutMs
+    env: JCC_PARAM_MCP_HEADERS_HELPER_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: mcp
+    description: "McpHeadersHelper Timeout（时长；默认 10 秒）"
+  - key: StdioTransport.DelayMs
+    env: JCC_PARAM_STDIO_TRANSPORT_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: mcp
+    description: "StdioTransport Delay（时长；默认 100 毫秒）"
+  - key: WebSocketTransport.LinkedTimeoutMs
+    env: JCC_PARAM_WEB_SOCKET_TRANSPORT_LINKED_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: mcp
+    description: "WebSocketTransport LinkedTimeout（时长；默认 5 秒）"
+  - key: RemoteClientManager.WaitTimeoutMs
+    env: JCC_PARAM_REMOTE_CLIENT_MANAGER_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: mcp
+    description: "RemoteClientManager WaitTimeout（时长；默认 30 秒）"
+  - key: McpStdioClient.WaitTimeoutMs
+    env: JCC_PARAM_MCP_STDIO_CLIENT_WAIT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: mcp
+    description: "McpStdioClient WaitTimeout（时长；默认 5 秒）"
+  - key: McpStdioClient.WaitTimeout1Ms
+    env: JCC_PARAM_MCP_STDIO_CLIENT_WAIT_TIMEOUT1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: mcp
+    description: "McpStdioClient WaitTimeout（时长；默认 5 秒）"
+  - key: McpOAuthOptions.AuthorizationTimeoutMs
+    env: JCC_PARAM_MCP_OAUTH_OPTIONS_AUTHORIZATION_TIMEOUT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: mcp
+    description: "McpOAuthOptions AuthorizationTimeout（时长；默认 5 分钟）"
+  - key: TmuxPaneBackend.DelayMs
+    env: JCC_PARAM_TMUX_PANE_BACKEND_DELAY_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "TmuxPaneBackend Delay（时长；默认 200 毫秒）"
+  - key: TmuxPaneBackend.Delay1Ms
+    env: JCC_PARAM_TMUX_PANE_BACKEND_DELAY1_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "TmuxPaneBackend Delay（时长；默认 200 毫秒）"
+  - key: TmuxPaneBackend.Delay2Ms
+    env: JCC_PARAM_TMUX_PANE_BACKEND_DELAY2_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "TmuxPaneBackend Delay（时长；默认 200 毫秒）"
+  - key: TmuxPaneBackend.Delay3Ms
+    env: JCC_PARAM_TMUX_PANE_BACKEND_DELAY3_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "TmuxPaneBackend Delay（时长；默认 200 毫秒）"
+  - key: AgentServiceImpl.DefaultSubAgentExpiryThresholdMs
+    env: JCC_PARAM_AGENT_SERVICE_IMPL_DEFAULT_SUB_AGENT_EXPIRY_THRESHOLD_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: llm
+    description: "AgentServiceImpl DefaultSubAgentExpiryThreshold（时长；默认 15 分钟）"
+  - key: AgentServiceImpl.MaxSliceMs
+    env: JCC_PARAM_AGENT_SERVICE_IMPL_MAX_SLICE_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "AgentServiceImpl MaxSlice（时长；默认 30 秒）"
+  - key: AgentStateMachine.DelayMs
+    env: JCC_PARAM_AGENT_STATE_MACHINE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "AgentStateMachine Delay（时长；默认 100 毫秒）"
+  - key: SubAgentIdleDetector.DurationMs
+    env: JCC_PARAM_SUB_AGENT_IDLE_DETECTOR_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "SubAgentIdleDetector Duration（时长；默认 30 秒）"
+  - key: SubAgentIdleDetector.Duration1Ms
+    env: JCC_PARAM_SUB_AGENT_IDLE_DETECTOR_DURATION1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: llm
+    description: "SubAgentIdleDetector Duration（时长；默认 5 秒）"
+  - key: SubAgentLivenessScanner.DisposeTimeoutMs
+    env: JCC_PARAM_SUB_AGENT_LIVENESS_SCANNER_DISPOSE_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: llm
+    description: "SubAgentLivenessScanner DisposeTimeout（时长；默认 5 秒）"
+  - key: AgentDiscoveryService.AThresholdMs
+    env: JCC_PARAM_AGENT_DISCOVERY_SERVICE_ATHRESHOLD_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "AgentDiscoveryService AThreshold（时长；默认 30 秒）"
+  - key: AgentDiscoveryService.DurationMs
+    env: JCC_PARAM_AGENT_DISCOVERY_SERVICE_DURATION_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "AgentDiscoveryService Duration（时长；默认 10 秒）"
+  - key: AgentDiscoveryService.AcquireTimeoutMs
+    env: JCC_PARAM_AGENT_DISCOVERY_SERVICE_ACQUIRE_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "AgentDiscoveryService AcquireTimeout（时长；默认 10 秒）"
+  - key: AgentDiscoveryService.AcquireTimeout1Ms
+    env: JCC_PARAM_AGENT_DISCOVERY_SERVICE_ACQUIRE_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "AgentDiscoveryService AcquireTimeout（时长；默认 10 秒）"
+  - key: AgentBase.PauseWaitTimeoutMs
+    env: JCC_PARAM_AGENT_BASE_PAUSE_WAIT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: llm
+    description: "AgentBase PauseWaitTimeout（时长；默认 5 秒）"
+  - key: ForkSubAgentManagerActor.WaitTimeoutMs
+    env: JCC_PARAM_FORK_SUB_AGENT_MANAGER_ACTOR_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "ForkSubAgentManagerActor WaitTimeout（时长；默认 10 秒）"
+  - key: MailboxPoller.DurationMs
+    env: JCC_PARAM_MAILBOX_POLLER_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: llm
+    description: "MailboxPoller Duration（时长；默认 500 毫秒）"
+  - key: AgentWorktreeService.DelayMs
+    env: JCC_PARAM_AGENT_WORKTREE_SERVICE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "AgentWorktreeService Delay（时长；默认 100 毫秒）"
+  - key: PlanApprovalMessageRouter.WaitTimeoutMs
+    env: JCC_PARAM_PLAN_APPROVAL_MESSAGE_ROUTER_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "PlanApprovalMessageRouter WaitTimeout（时长；默认 10 秒）"
+  - key: SwarmPermissionMessageRouter.WaitTimeoutMs
+    env: JCC_PARAM_SWARM_PERMISSION_MESSAGE_ROUTER_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "SwarmPermissionMessageRouter WaitTimeout（时长；默认 10 秒）"
+  - key: MailboxActor.AcquireTimeoutMs
+    env: JCC_PARAM_MAILBOX_ACTOR_ACQUIRE_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "MailboxActor AcquireTimeout（时长；默认 30 秒）"
+  - key: MailboxActor.AcquireTimeout1Ms
+    env: JCC_PARAM_MAILBOX_ACTOR_ACQUIRE_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "MailboxActor AcquireTimeout（时长；默认 30 秒）"
+  - key: TeamManager.RevokeTimeLimitMs
+    env: JCC_PARAM_TEAM_MANAGER_REVOKE_TIME_LIMIT_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: llm
+    description: "TeamManager RevokeTimeLimit（时长；默认 2 分钟）"
+  - key: ServiceRegistration.BaseDelayMs
+    env: JCC_PARAM_SERVICE_REGISTRATION_BASE_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: llm
+    description: "ServiceRegistration BaseDelay（时长；默认 1 秒）"
+  - key: ServiceRegistration.MaxDelayMs
+    env: JCC_PARAM_SERVICE_REGISTRATION_MAX_DELAY_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "ServiceRegistration MaxDelay（时长；默认 30 秒）"
+  - key: ServiceRegistration.OperationTimeoutMs
+    env: JCC_PARAM_SERVICE_REGISTRATION_OPERATION_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "ServiceRegistration OperationTimeout（时长；默认 30 秒）"
+  - key: QueryServiceBase.TimeoutMs
+    env: JCC_PARAM_QUERY_SERVICE_BASE_TIMEOUT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: llm
+    description: "QueryServiceBase Timeout（时长；默认 5 分钟）"
+  - key: HubAgentClient.TimeoutMs
+    env: JCC_PARAM_HUB_AGENT_CLIENT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Timeout（时长；默认 5 秒）"
+  - key: HubAgentClient.DelayMs
+    env: JCC_PARAM_HUB_AGENT_CLIENT_DELAY_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Delay（时长；默认 3 秒）"
+  - key: HubAgentClient.Delay1Ms
+    env: JCC_PARAM_HUB_AGENT_CLIENT_DELAY1_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Delay（时长；默认 2 秒）"
+  - key: HubAgentClient.Delay2Ms
+    env: JCC_PARAM_HUB_AGENT_CLIENT_DELAY2_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Delay（时长；默认 3 秒）"
+  - key: HubAgentClient.Delay3Ms
+    env: JCC_PARAM_HUB_AGENT_CLIENT_DELAY3_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Delay（时长；默认 2 秒）"
+  - key: TokenRefreshScheduler.DurationMs
+    env: JCC_PARAM_TOKEN_REFRESH_SCHEDULER_DURATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: guard
+    description: "TokenRefreshScheduler Duration（时长；默认 5 分钟）"
+  - key: RemotePolicyOptions.DurationMs
+    env: JCC_PARAM_REMOTE_POLICY_OPTIONS_DURATION_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: guard
+    description: "RemotePolicyOptions Duration（时长；默认 10 分钟）"
+  - key: RemotePolicyOptions.Duration1Ms
+    env: JCC_PARAM_REMOTE_POLICY_OPTIONS_DURATION1_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: guard
+    description: "RemotePolicyOptions Duration（时长；默认 15 分钟）"
+  - key: CommitConstraintEchoChecker.DurationMs
+    env: JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "CommitConstraintEchoChecker Duration（时长；默认 500 毫秒）"
+  - key: CommitConstraintEchoChecker.Duration1Ms
+    env: JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION1_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "CommitConstraintEchoChecker Duration（时长；默认 500 毫秒）"
+  - key: CommitConstraintEchoChecker.Duration2Ms
+    env: JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION2_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "CommitConstraintEchoChecker Duration（时长；默认 500 毫秒）"
+  - key: LlmAutoModeClassifier.CacheTtlMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_CACHE_TTL_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: guard
+    description: "LlmAutoModeClassifier CacheTtl（时长；默认 30 分钟）"
+  - key: LlmAutoModeClassifier.BudgetTtlMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_BUDGET_TTL_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: guard
+    description: "LlmAutoModeClassifier BudgetTtl（时长；默认 30 分钟）"
+  - key: LlmAutoModeClassifier.ExpirationScanFrequencyMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_EXPIRATION_SCAN_FREQUENCY_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: guard
+    description: "LlmAutoModeClassifier ExpirationScanFrequency（时长；默认 2 分钟）"
+  - key: LlmAutoModeClassifier.ExpirationScanFrequency1Ms
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_EXPIRATION_SCAN_FREQUENCY1_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: guard
+    description: "LlmAutoModeClassifier ExpirationScanFrequency（时长；默认 2 分钟）"
+  - key: SandboxIpcClient.CancelAfterMs
+    env: JCC_PARAM_SANDBOX_IPC_CLIENT_CANCEL_AFTER_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: guard
+    description: "SandboxIpcClient CancelAfter（时长；默认 1 分钟）"
+  - key: PermissionExplainerService.DefaultTimeoutMs
+    env: JCC_PARAM_PERMISSION_EXPLAINER_SERVICE_DEFAULT_TIMEOUT_MS
+    type: long
+    default: 20000
+    fail_safe: true
+    group: guard
+    description: "PermissionExplainerService DefaultTimeout（时长；默认 20 秒）"
+  - key: PermissionManager.CacheExpirationMs
+    env: JCC_PARAM_PERMISSION_MANAGER_CACHE_EXPIRATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: guard
+    description: "PermissionManager CacheExpiration（时长；默认 5 分钟）"
+  - key: PermissionManager.DurationMs
+    env: JCC_PARAM_PERMISSION_MANAGER_DURATION_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: guard
+    description: "PermissionManager Duration（时长；默认 30 分钟）"
+  - key: ClusterPlanApprovalHookManager.DefaultTimeoutMs
+    env: JCC_PARAM_CLUSTER_PLAN_APPROVAL_HOOK_MANAGER_DEFAULT_TIMEOUT_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: guard
+    description: "ClusterPlanApprovalHookManager DefaultTimeout（时长；默认 1 分钟）"
+  - key: SubagentStopHookManager.HookTimeoutMs
+    env: JCC_PARAM_SUBAGENT_STOP_HOOK_MANAGER_HOOK_TIMEOUT_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: guard
+    description: "SubagentStopHookManager HookTimeout（时长；默认 1 分钟）"
+  - key: InteractiveHandler.WaitTimeoutMs
+    env: JCC_PARAM_INTERACTIVE_HANDLER_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: guard
+    description: "InteractiveHandler WaitTimeout（时长；默认 10 秒）"
+  - key: InteractiveHandler.WaitTimeout1Ms
+    env: JCC_PARAM_INTERACTIVE_HANDLER_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: guard
+    description: "InteractiveHandler WaitTimeout（时长；默认 10 秒）"
+  - key: SwarmWorkerHandler.LeaderResponseTimeoutMs
+    env: JCC_PARAM_SWARM_WORKER_HANDLER_LEADER_RESPONSE_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: guard
+    description: "SwarmWorkerHandler LeaderResponseTimeout（时长；默认 30 秒）"
+  - key: AsyncHookRegistry.TimeoutMs
+    env: JCC_PARAM_ASYNC_HOOK_REGISTRY_TIMEOUT_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: guard
+    description: "AsyncHookRegistry Timeout（时长；默认 15 秒）"
+  - key: HookEventBroadcaster.DurationMs
+    env: JCC_PARAM_HOOK_EVENT_BROADCASTER_DURATION_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: guard
+    description: "HookEventBroadcaster Duration（时长；默认 1 秒）"
+  - key: ConfigChangeNotifier.DurationMs
+    env: JCC_PARAM_CONFIG_CHANGE_NOTIFIER_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "ConfigChangeNotifier Duration（时长；默认 500 毫秒）"
+  - key: ConfigRoot.CacheSlidingExpirationMs
+    env: JCC_PARAM_CONFIG_ROOT_CACHE_SLIDING_EXPIRATION_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: guard
+    description: "ConfigRoot CacheSlidingExpiration（时长；默认 30 分钟）"
+  - key: ServiceRegistration.ExpirationScanFrequencyMs
+    env: JCC_PARAM_SERVICE_REGISTRATION_EXPIRATION_SCAN_FREQUENCY_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: guard
+    description: "ServiceRegistration ExpirationScanFrequency（时长；默认 5 分钟）"
+  - key: RemoteSettingsOptions.DurationMs
+    env: JCC_PARAM_REMOTE_SETTINGS_OPTIONS_DURATION_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: guard
+    description: "RemoteSettingsOptions Duration（时长；默认 15 分钟）"
+  - key: RemoteSettingsOptions.Duration1Ms
+    env: JCC_PARAM_REMOTE_SETTINGS_OPTIONS_DURATION1_MS
+    type: long
+    default: 1200000
+    fail_safe: true
+    group: guard
+    description: "RemoteSettingsOptions Duration（时长；默认 20 分钟）"
+  - key: FastModeService.DurationMs
+    env: JCC_PARAM_FAST_MODE_SERVICE_DURATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: guard
+    description: "FastModeService Duration（时长；默认 5 分钟）"
+  - key: BridgeMainCommand.TimeoutMs
+    env: JCC_PARAM_BRIDGE_MAIN_COMMAND_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: composition
+    description: "BridgeMainCommand Timeout（时长；默认 30 秒）"
+  - key: DiffCommand.CancelAfterMs
+    env: JCC_PARAM_DIFF_COMMAND_CANCEL_AFTER_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: composition
+    description: "DiffCommand CancelAfter（时长；默认 15 秒）"
+  - key: SecurityReviewCommand.CancelAfterMs
+    env: JCC_PARAM_SECURITY_REVIEW_COMMAND_CANCEL_AFTER_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: composition
+    description: "SecurityReviewCommand CancelAfter（时长；默认 15 秒）"
+  - key: CommitCommand.ConfirmationWindowMs
+    env: JCC_PARAM_COMMIT_COMMAND_CONFIRMATION_WINDOW_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: composition
+    description: "CommitCommand ConfirmationWindow（时长；默认 1 分钟）"
+  - key: CommitCommand.CancelAfterMs
+    env: JCC_PARAM_COMMIT_COMMAND_CANCEL_AFTER_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: composition
+    description: "CommitCommand CancelAfter（时长；默认 15 秒）"
+  - key: WorktreeCommand.StaleTimeoutMs
+    env: JCC_PARAM_WORKTREE_COMMAND_STALE_TIMEOUT_MS
+    type: long
+    default: 604800000
+    fail_safe: true
+    group: composition
+    description: "WorktreeCommand StaleTimeout（时长；默认 7 天）"
+  - key: HubCredentialProbe.TimeoutMs
+    env: JCC_PARAM_HUB_CREDENTIAL_PROBE_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: composition
+    description: "HubCredentialProbe Timeout（时长；默认 2 秒）"
+  - key: DoctorCommand.TimeoutMs
+    env: JCC_PARAM_DOCTOR_COMMAND_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: composition
+    description: "DoctorCommand Timeout（时长；默认 5 秒）"
+  - key: DoctorCommand.CancelAfterMs
+    env: JCC_PARAM_DOCTOR_COMMAND_CANCEL_AFTER_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: composition
+    description: "DoctorCommand CancelAfter（时长；默认 10 秒）"
+  - key: InitCommand.TimeoutMs
+    env: JCC_PARAM_INIT_COMMAND_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: composition
+    description: "InitCommand Timeout（时长；默认 2 秒）"
+  - key: ResetConfigCommand.TimeoutMs
+    env: JCC_PARAM_RESET_CONFIG_COMMAND_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: composition
+    description: "ResetConfigCommand Timeout（时长；默认 2 秒）"
+  - key: AutoDreamStopHook.WaitTimeoutMs
+    env: JCC_PARAM_AUTO_DREAM_STOP_HOOK_WAIT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: composition
+    description: "AutoDreamStopHook WaitTimeout（时长；默认 5 秒）"
+  - key: AutoDreamStopHook.DurationMs
+    env: JCC_PARAM_AUTO_DREAM_STOP_HOOK_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: composition
+    description: "AutoDreamStopHook Duration（时长；默认 5 秒）"
+  - key: PermissionJudgeClient.JudgeTimeoutMs
+    env: JCC_PARAM_PERMISSION_JUDGE_CLIENT_JUDGE_TIMEOUT_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: composition
+    description: "PermissionJudgeClient JudgeTimeout（时长；默认 3 秒）"
+  - key: ToolTimeoutNotifier.InfoThresholdMs
+    env: JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_INFO_THRESHOLD_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: composition
+    description: "ToolTimeoutNotifier InfoThreshold（时长；默认 1 分钟）"
+  - key: ToolTimeoutNotifier.TimeoutMs
+    env: JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_TIMEOUT_MS
+    type: long
+    default: 180000
+    fail_safe: true
+    group: composition
+    description: "ToolTimeoutNotifier Timeout（时长；默认 3 分钟）"
+  - key: ShakeMessagePollerHostedService.PollIntervalMs
+    env: JCC_PARAM_SHAKE_MESSAGE_POLLER_HOSTED_SERVICE_POLL_INTERVAL_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: composition
+    description: "ShakeMessagePollerHostedService PollInterval（时长；默认 2 秒）"
+  - key: CacheBreakDetector.Ttl5MinMs
+    env: JCC_PARAM_CACHE_BREAK_DETECTOR_TTL5_MIN_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "CacheBreakDetector Ttl5Min（时长；默认 5 分钟）"
+  - key: CacheBreakDetector.Ttl1HourMs
+    env: JCC_PARAM_CACHE_BREAK_DETECTOR_TTL1_HOUR_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: cognition
+    description: "CacheBreakDetector Ttl1Hour（时长；默认 1 小时）"
+  - key: DynamicKeywordConfig.RegexTimeoutMs
+    env: JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_REGEX_TIMEOUT_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "DynamicKeywordConfig RegexTimeout（时长；默认 500 毫秒）"
+  - key: DynamicKeywordConfigService.DebounceIntervalMs
+    env: JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_SERVICE_DEBOUNCE_INTERVAL_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "DynamicKeywordConfigService DebounceInterval（时长；默认 200 毫秒）"
+  - key: DomainBlocklistChecker.CheckTimeoutMs
+    env: JCC_PARAM_DOMAIN_BLOCKLIST_CHECKER_CHECK_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: cognition
+    description: "DomainBlocklistChecker CheckTimeout（时长；默认 10 秒）"
+  - key: WebFetchCache.CacheTtlMs
+    env: JCC_PARAM_WEB_FETCH_CACHE_CACHE_TTL_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchCache CacheTtl（时长；默认 15 分钟）"
+  - key: WebFetchCache.DomainCheckTtlMs
+    env: JCC_PARAM_WEB_FETCH_CACHE_DOMAIN_CHECK_TTL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchCache DomainCheckTtl（时长；默认 5 分钟）"
+  - key: WebFetchCache.ExpirationScanFrequencyMs
+    env: JCC_PARAM_WEB_FETCH_CACHE_EXPIRATION_SCAN_FREQUENCY_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchCache ExpirationScanFrequency（时长；默认 5 分钟）"
+  - key: WebFetchCache.ExpirationScanFrequency1Ms
+    env: JCC_PARAM_WEB_FETCH_CACHE_EXPIRATION_SCAN_FREQUENCY1_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchCache ExpirationScanFrequency（时长；默认 2 分钟）"
+  - key: SessionToolMap.DurationMs
+    env: JCC_PARAM_SESSION_TOOL_MAP_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "SessionToolMap Duration（时长；默认 5 秒）"
+  - key: SessionToolMap.HardLimitMs
+    env: JCC_PARAM_SESSION_TOOL_MAP_HARD_LIMIT_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: cognition
+    description: "SessionToolMap HardLimit（时长；默认 30 分钟）"
+  - key: SessionToolMap.GracePeriodMs
+    env: JCC_PARAM_SESSION_TOOL_MAP_GRACE_PERIOD_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: cognition
+    description: "SessionToolMap GracePeriod（时长；默认 2 分钟）"
+  - key: SessionToolMap.UndeliveredFallbackMs
+    env: JCC_PARAM_SESSION_TOOL_MAP_UNDELIVERED_FALLBACK_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: cognition
+    description: "SessionToolMap UndeliveredFallback（时长；默认 1 小时）"
+  - key: SystemActuatorBase.SystemActuatorReclaimTimeoutMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_BASE_SYSTEM_ACTUATOR_RECLAIM_TIMEOUT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorBase SystemActuatorReclaimTimeout（时长；默认 5 分钟）"
+  - key: SystemActuatorCommandContext.WaitTimeoutMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorCommandContext WaitTimeout（时长；默认 10 秒）"
+  - key: SystemActuatorCommandContext.TimeoutDurationMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_TIMEOUT_DURATION_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorCommandContext TimeoutDuration（时长；默认 10 分钟）"
+  - key: SystemActuatorCommandContext.WarningThresholdMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_WARNING_THRESHOLD_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorCommandContext WarningThreshold（时长；默认 30 秒）"
+  - key: SystemActuatorCommandContext.KillThresholdMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_KILL_THRESHOLD_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorCommandContext KillThreshold（时长；默认 5 分钟）"
+  - key: SystemActuatorRegistry.DelayMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_REGISTRY_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorRegistry Delay（时长；默认 100 毫秒）"
+  - key: SedEditParser.RegexTimeoutMs
+    env: JCC_PARAM_SED_EDIT_PARSER_REGEX_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "SedEditParser RegexTimeout（时长；默认 5 秒）"
+  - key: AbsoluteTimeoutMiddleware.MaxSliceMs
+    env: JCC_PARAM_ABSOLUTE_TIMEOUT_MIDDLEWARE_MAX_SLICE_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "AbsoluteTimeoutMiddleware MaxSlice（时长；默认 30 秒）"
+  - key: ShellBuildInterceptMiddleware.DefaultTimeoutMs
+    env: JCC_PARAM_SHELL_BUILD_INTERCEPT_MIDDLEWARE_DEFAULT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "ShellBuildInterceptMiddleware DefaultTimeout（时长；默认 30 秒）"
+  - key: ShellExecutionMiddleware.DurationMs
+    env: JCC_PARAM_SHELL_EXECUTION_MIDDLEWARE_DURATION_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "ShellExecutionMiddleware Duration（时长；默认 1 秒）"
+  - key: ShellSedInterceptMiddleware.SedConfirmationWindowMs
+    env: JCC_PARAM_SHELL_SED_INTERCEPT_MIDDLEWARE_SED_CONFIRMATION_WINDOW_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "ShellSedInterceptMiddleware SedConfirmationWindow（时长；默认 1 分钟）"
+  - key: ShellSedInterceptMiddleware.CreatedAtThresholdMs
+    env: JCC_PARAM_SHELL_SED_INTERCEPT_MIDDLEWARE_CREATED_AT_THRESHOLD_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "ShellSedInterceptMiddleware CreatedAtThreshold（时长；默认 1 分钟）"
+  - key: ShellToolHandlers.SuspendedThresholdMs
+    env: JCC_PARAM_SHELL_TOOL_HANDLERS_SUSPENDED_THRESHOLD_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "ShellToolHandlers SuspendedThreshold（时长；默认 1 分钟）"
+  - key: AgentBackgroundSpawnMiddleware.SyncWaitBudgetMs
+    env: JCC_PARAM_AGENT_BACKGROUND_SPAWN_MIDDLEWARE_SYNC_WAIT_BUDGET_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "AgentBackgroundSpawnMiddleware SyncWaitBudget（时长；默认 1 分钟）"
+  - key: WriteNotifyNode.WaitTimeoutMs
+    env: JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: cognition
+    description: "WriteNotifyNode WaitTimeout（时长；默认 10 秒）"
+  - key: WriteNotifyNode.WaitTimeout1Ms
+    env: JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "WriteNotifyNode WaitTimeout（时长；默认 5 秒）"
+  - key: SubmoduleParallelDownloader.LatencyThresholdMs
+    env: JCC_PARAM_SUBMODULE_PARALLEL_DOWNLOADER_LATENCY_THRESHOLD_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "SubmoduleParallelDownloader LatencyThreshold（时长；默认 2 秒）"
+  - key: SubmoduleParallelDownloader.ProbeTimeoutMs
+    env: JCC_PARAM_SUBMODULE_PARALLEL_DOWNLOADER_PROBE_TIMEOUT_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: cognition
+    description: "SubmoduleParallelDownloader ProbeTimeout（时长；默认 3 秒）"
+  - key: SkillDiscoveryService.DurationMs
+    env: JCC_PARAM_SKILL_DISCOVERY_SERVICE_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "SkillDiscoveryService Duration（时长；默认 500 毫秒）"
+  - key: SkillSearchService.IndexTtlMs
+    env: JCC_PARAM_SKILL_SEARCH_SERVICE_INDEX_TTL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "SkillSearchService IndexTtl（时长；默认 5 分钟）"
+  - key: CodeCacheMiddleware.DurationMs
+    env: JCC_PARAM_CODE_CACHE_MIDDLEWARE_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: cognition
+    description: "CodeCacheMiddleware Duration（时长；默认 1 小时）"
+  - key: SkillService.CacheExpirationMs
+    env: JCC_PARAM_SKILL_SERVICE_CACHE_EXPIRATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "SkillService CacheExpiration（时长；默认 5 分钟）"
+  - key: CompoundOperationToolHandlers.DelayMs
+    env: JCC_PARAM_COMPOUND_OPERATION_TOOL_HANDLERS_DELAY_MS
+    type: long
+    default: 300
+    fail_safe: true
+    group: cognition
+    description: "CompoundOperationToolHandlers Delay（时长；默认 300 毫秒）"
+  - key: DesktopOverlayToolHandlers.DelayMs
+    env: JCC_PARAM_DESKTOP_OVERLAY_TOOL_HANDLERS_DELAY_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "DesktopOverlayToolHandlers Delay（时长；默认 50 毫秒）"
+  - key: ProcessToolHandlers.DelayMs
+    env: JCC_PARAM_PROCESS_TOOL_HANDLERS_DELAY_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "ProcessToolHandlers Delay（时长；默认 500 毫秒）"
+  - key: VisionToolHandlers.CancelAfterMs
+    env: JCC_PARAM_VISION_TOOL_HANDLERS_CANCEL_AFTER_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "VisionToolHandlers CancelAfter（时长；默认 30 秒）"
+  - key: VisionToolHandlers.CancelAfter1Ms
+    env: JCC_PARAM_VISION_TOOL_HANDLERS_CANCEL_AFTER1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "VisionToolHandlers CancelAfter（时长；默认 30 秒）"
+  - key: Win32EnvironmentAwarenessService.DelayMs
+    env: JCC_PARAM_WIN32_ENVIRONMENT_AWARENESS_SERVICE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "Win32EnvironmentAwarenessService Delay（时长；默认 100 毫秒）"
+  - key: ApiClient.TimeoutMs
+    env: JCC_PARAM_API_CLIENT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "ApiClient Timeout（时长；默认 30 秒）"
+  - key: ApiClient.Timeout1Ms
+    env: JCC_PARAM_API_CLIENT_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "ApiClient Timeout（时长；默认 30 秒）"
+  - key: ApiClient.WaitTimeoutMs
+    env: JCC_PARAM_API_CLIENT_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "ApiClient WaitTimeout（时长；默认 30 秒）"
+  - key: RetryPolicy.InitialDelayMs
+    env: JCC_PARAM_RETRY_POLICY_INITIAL_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy InitialDelay（时长；默认 1 秒）"
+  - key: RetryPolicy.MaxDelayMs
+    env: JCC_PARAM_RETRY_POLICY_MAX_DELAY_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy MaxDelay（时长；默认 30 秒）"
+  - key: RetryPolicy.InitialDelay1Ms
+    env: JCC_PARAM_RETRY_POLICY_INITIAL_DELAY1_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy InitialDelay（时长；默认 500 毫秒）"
+  - key: RetryPolicy.MaxDelay1Ms
+    env: JCC_PARAM_RETRY_POLICY_MAX_DELAY1_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy MaxDelay（时长；默认 1 分钟）"
+  - key: RetryPolicy.InitialDelay2Ms
+    env: JCC_PARAM_RETRY_POLICY_INITIAL_DELAY2_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy InitialDelay（时长；默认 2 秒）"
+  - key: RetryPolicy.MaxDelay2Ms
+    env: JCC_PARAM_RETRY_POLICY_MAX_DELAY2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy MaxDelay（时长；默认 10 秒）"
+  - key: VcrOptions.RequestTimeoutMs
+    env: JCC_PARAM_VCR_OPTIONS_REQUEST_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "VcrOptions RequestTimeout（时长；默认 30 秒）"
+  - key: BuildQueueBase.DurationMs
+    env: JCC_PARAM_BUILD_QUEUE_BASE_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "BuildQueueBase Duration（时长；默认 30 秒）"
+  - key: CrossProcessBuildLock.PollIntervalMs
+    env: JCC_PARAM_CROSS_PROCESS_BUILD_LOCK_POLL_INTERVAL_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "CrossProcessBuildLock PollInterval（时长；默认 100 毫秒）"
+  - key: SourceFingerprintCache.CacheValidityMs
+    env: JCC_PARAM_SOURCE_FINGERPRINT_CACHE_CACHE_VALIDITY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "SourceFingerprintCache CacheValidity（时长；默认 1 秒）"
+  - key: RemoteTriggerService.LinkedTimeoutMs
+    env: JCC_PARAM_REMOTE_TRIGGER_SERVICE_LINKED_TIMEOUT_MS
+    type: long
+    default: 20000
+    fail_safe: true
+    group: cognition
+    description: "RemoteTriggerService LinkedTimeout（时长；默认 20 秒）"
+  - key: VoiceOptions.MaxRecordingDurationMs
+    env: JCC_PARAM_VOICE_OPTIONS_MAX_RECORDING_DURATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "VoiceOptions MaxRecordingDuration（时长；默认 5 分钟）"
+  - key: VoiceOptions.SilenceDetectionIntervalMs
+    env: JCC_PARAM_VOICE_OPTIONS_SILENCE_DETECTION_INTERVAL_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "VoiceOptions SilenceDetectionInterval（时长；默认 1 秒）"
+  - key: VoiceOptions.SilenceTimeoutMs
+    env: JCC_PARAM_VOICE_OPTIONS_SILENCE_TIMEOUT_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: cognition
+    description: "VoiceOptions SilenceTimeout（时长；默认 3 秒）"
+  - key: VoiceService.DelayMs
+    env: JCC_PARAM_VOICE_SERVICE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "VoiceService Delay（时长；默认 100 毫秒）"
+  - key: ReleaseNotesService.TimeoutMs
+    env: JCC_PARAM_RELEASE_NOTES_SERVICE_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "ReleaseNotesService Timeout（时长；默认 5 秒）"
+  - key: ReleaseNotesService.DurationMs
+    env: JCC_PARAM_RELEASE_NOTES_SERVICE_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: cognition
+    description: "ReleaseNotesService Duration（时长；默认 1 小时）"
+  - key: AwaySummaryOptions.MaxEventAgeMs
+    env: JCC_PARAM_AWAY_SUMMARY_OPTIONS_MAX_EVENT_AGE_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: cognition
+    description: "AwaySummaryOptions MaxEventAge（时长；默认 1 天）"
+  - key: AwaySummaryOptions.AutoSaveIntervalMs
+    env: JCC_PARAM_AWAY_SUMMARY_OPTIONS_AUTO_SAVE_INTERVAL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "AwaySummaryOptions AutoSaveInterval（时长；默认 5 分钟）"
+  - key: DToTStateMachine.SupplementWindowMs
+    env: JCC_PARAM_DTO_TSTATE_MACHINE_SUPPLEMENT_WINDOW_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: cognition
+    description: "DToTStateMachine SupplementWindow（时长；默认 30 分钟）"
+  - key: FeatureFlagOptions.DurationMs
+    env: JCC_PARAM_FEATURE_FLAG_OPTIONS_DURATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "FeatureFlagOptions Duration（时长；默认 5 分钟）"
+  - key: FeatureFlagOptions.Duration1Ms
+    env: JCC_PARAM_FEATURE_FLAG_OPTIONS_DURATION1_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "FeatureFlagOptions Duration（时长；默认 10 分钟）"
+  - key: LoopInterventionMiddleware.InductionIntervalMs
+    env: JCC_PARAM_LOOP_INTERVENTION_MIDDLEWARE_INDUCTION_INTERVAL_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "LoopInterventionMiddleware InductionInterval（时长；默认 10 分钟）"
+  - key: LoopInterventionOptions.ConfirmationWindowMs
+    env: JCC_PARAM_LOOP_INTERVENTION_OPTIONS_CONFIRMATION_WINDOW_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "LoopInterventionOptions ConfirmationWindow（时长；默认 5 秒）"
+  - key: StreamTokenDetector.DurationMs
+    env: JCC_PARAM_STREAM_TOKEN_DETECTOR_DURATION_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "StreamTokenDetector Duration（时长；默认 100 毫秒）"
+  - key: ReminderInjectionMiddleware.DurationMs
+    env: JCC_PARAM_REMINDER_INJECTION_MIDDLEWARE_DURATION_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: cognition
+    description: "ReminderInjectionMiddleware Duration（时长；默认 2 分钟）"
+  - key: SendReminderInjector.DefaultCooldownMs
+    env: JCC_PARAM_SEND_REMINDER_INJECTOR_DEFAULT_COOLDOWN_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "SendReminderInjector DefaultCooldown（时长；默认 10 分钟）"
+  - key: SaveContextMiddleware.DelayMs
+    env: JCC_PARAM_SAVE_CONTEXT_MIDDLEWARE_DELAY_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "SaveContextMiddleware Delay（时长；默认 200 毫秒）"
+  - key: SseAgentTransport.ConnectTimeoutMs
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_CONNECT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport ConnectTimeout（时长；默认 10 秒）"
+  - key: SseAgentTransport.TimeoutMs
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_TIMEOUT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Timeout（时长；默认 5 分钟）"
+  - key: SseAgentTransport.DurationMs
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 30 秒）"
+  - key: SseAgentTransport.Duration1Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration2Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION2_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 30 秒）"
+  - key: SseAgentTransport.Duration3Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION3_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration4Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION4_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration5Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION5_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration6Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION6_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration7Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION7_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration8Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION8_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.DelayMs
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DELAY_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Delay（时长；默认 50 毫秒）"
+  - key: SseAgentTransport.Delay1Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DELAY1_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Delay（时长；默认 50 毫秒）"
+  - key: StdioProcessManager.DurationMs
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 30 秒）"
+  - key: StdioProcessManager.Duration1Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration2Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION2_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration3Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION3_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration4Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION4_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration5Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION5_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration6Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION6_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration7Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION7_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 30 秒）"
+  - key: StdioProcessManager.Duration8Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION8_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.WaitTimeoutMs
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager WaitTimeout（时长；默认 30 秒）"
+  - key: StdioProcessManager.WaitTimeout1Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_WAIT_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager WaitTimeout（时长；默认 30 秒）"
+  - key: StdioProcessManager.DelayMs
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DELAY_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Delay（时长；默认 500 毫秒）"
+  - key: StdioProcessManager.Delay1Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DELAY1_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Delay（时长；默认 50 毫秒）"
+  - key: StdioProcessManager.Delay2Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DELAY2_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Delay（时长；默认 50 毫秒）"
+  - key: V2ReplBridgeTransport.DelayMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "V2ReplBridgeTransport Delay（时长；默认 1 秒）"
+  - key: ConnectionManager.WaitTimeoutMs
+    env: JCC_PARAM_CONNECTION_MANAGER_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "ConnectionManager WaitTimeout（时长；默认 30 秒）"
+  - key: EngineSession.DelayMs
+    env: JCC_PARAM_ENGINE_SESSION_DELAY_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: apps
+    description: "EngineSession Delay（时长；默认 500 毫秒）"
+  - key: HubSessionProbe.TimeoutMs
+    env: JCC_PARAM_HUB_SESSION_PROBE_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "HubSessionProbe Timeout（时长；默认 2 秒）"
+  - key: HubSessionProbe.Timeout1Ms
+    env: JCC_PARAM_HUB_SESSION_PROBE_TIMEOUT1_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "HubSessionProbe Timeout（时长；默认 2 秒）"
+  - key: NativeTuiHostProgram.CancelAfterMs
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_CANCEL_AFTER_MS
+    type: long
+    default: 25000
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram CancelAfter（时长；默认 25 秒）"
+  - key: NativeTuiHostProgram.DelayMs
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 5 秒）"
+  - key: NativeTuiHostProgram.CancelAfter1Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_CANCEL_AFTER1_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram CancelAfter（时长；默认 15 秒）"
+  - key: NativeTuiHostProgram.CancelAfter2Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_CANCEL_AFTER2_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram CancelAfter（时长；默认 5 秒）"
+  - key: NativeTuiHostProgram.Delay1Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY1_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 100 毫秒）"
+  - key: NativeTuiHostProgram.Delay2Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY2_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 100 毫秒）"
+  - key: NativeTuiHostProgram.Delay3Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY3_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 100 毫秒）"
+  - key: NativeTuiHostProgram.Delay4Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY4_MS
+    type: long
+    default: 10
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 10 毫秒）"
+  - key: SubagentSelftest.WaitTimeoutMs
+    env: JCC_PARAM_SUBAGENT_SELFTEST_WAIT_TIMEOUT_MS
+    type: long
+    default: 25000
+    fail_safe: true
+    group: apps
+    description: "SubagentSelftest WaitTimeout（时长；默认 25 秒）"
+  - key: SubagentSelftest.WaitTimeout1Ms
+    env: JCC_PARAM_SUBAGENT_SELFTEST_WAIT_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "SubagentSelftest WaitTimeout（时长；默认 30 秒）"
+  - key: EngineApplicationBuilder.TimeoutMs
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 1 秒）"
+  - key: EngineApplicationBuilder.Timeout1Ms
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT1_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 2 秒）"
+  - key: EngineApplicationBuilder.Timeout2Ms
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT2_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 2 秒）"
+  - key: EngineApplicationBuilder.Timeout3Ms
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT3_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 2 秒）"
+  - key: EngineApplicationBuilder.Timeout4Ms
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT4_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 2 秒）"
+  - key: ProactiveTickScheduler.DurationMs
+    env: JCC_PARAM_PROACTIVE_TICK_SCHEDULER_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "ProactiveTickScheduler Duration（时长；默认 5 秒）"
+  - key: ProactiveTickScheduler.Duration1Ms
+    env: JCC_PARAM_PROACTIVE_TICK_SCHEDULER_DURATION1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "ProactiveTickScheduler Duration（时长；默认 30 秒）"
+  - key: BridgeHeartbeatService.DurationMs
+    env: JCC_PARAM_BRIDGE_HEARTBEAT_SERVICE_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "BridgeHeartbeatService Duration（时长；默认 30 秒）"
+  - key: BridgeHeartbeatService.Duration1Ms
+    env: JCC_PARAM_BRIDGE_HEARTBEAT_SERVICE_DURATION1_MS
+    type: long
+    default: 90000
+    fail_safe: true
+    group: apps
+    description: "BridgeHeartbeatService Duration（时长；默认 90 秒）"
+  - key: TerminalHelper.DurationMs
+    env: JCC_PARAM_TERMINAL_HELPER_DURATION_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "TerminalHelper Duration（时长；默认 2 秒）"
+  - key: TerminalInteractiveService.DelayMs
+    env: JCC_PARAM_TERMINAL_INTERACTIVE_SERVICE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "TerminalInteractiveService Delay（时长；默认 100 毫秒）"
+  - key: CliSession.DelayMs
+    env: JCC_PARAM_CLI_SESSION_DELAY_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "CliSession Delay（时长；默认 5 秒）"
+  - key: CliToolCommand.WaitTimeoutMs
+    env: JCC_PARAM_CLI_TOOL_COMMAND_WAIT_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "CliToolCommand WaitTimeout（时长；默认 2 秒）"
+  - key: CrossProcessSelftest.ChildTimeoutMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_CHILD_TIMEOUT_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest ChildTimeout（时长；默认 1 分钟）"
+  - key: CrossProcessSelftest.AcquiredWaitTimeoutMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_ACQUIRED_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest AcquiredWaitTimeout（时长；默认 30 秒）"
+  - key: CrossProcessSelftest.TakeoverWaitTimeoutMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_TAKEOVER_WAIT_TIMEOUT_MS
+    type: long
+    default: 45000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest TakeoverWaitTimeout（时长；默认 45 秒）"
+  - key: CrossProcessSelftest.MinTakeoverDelayMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_MIN_TAKEOVER_DELAY_MS
+    type: long
+    default: 8000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest MinTakeoverDelay（时长；默认 8 秒）"
+  - key: CrossProcessSelftest.DelayMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY_MS
+    type: long
+    default: 11000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest Delay（时长；默认 11 秒）"
+  - key: CrossProcessSelftest.Delay1Ms
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY1_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest Delay（时长；默认 2 分钟）"
+  - key: CrossProcessSelftest.Delay2Ms
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY2_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest Delay（时长；默认 500 毫秒）"
+  - key: CrossProcessSelftest.Delay3Ms
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY3_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest Delay（时长；默认 100 毫秒）"
+  - key: HubLaunchCoordinator.TimeoutMs
+    env: JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: apps
+    description: "HubLaunchCoordinator Timeout（时长；默认 1 秒）"
+  - key: HubLaunchCoordinator.Timeout1Ms
+    env: JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT1_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: apps
+    description: "HubLaunchCoordinator Timeout（时长；默认 1 秒）"
+  - key: HubLaunchCoordinator.Timeout2Ms
+    env: JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT2_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: apps
+    description: "HubLaunchCoordinator Timeout（时长；默认 1 秒）"
+  - key: ApplicationBuilder.DurationMs
+    env: JCC_PARAM_APPLICATION_BUILDER_DURATION_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: apps
+    description: "ApplicationBuilder Duration（时长；默认 10 分钟）"
+  - key: ApplicationBuilder.Duration1Ms
+    env: JCC_PARAM_APPLICATION_BUILDER_DURATION1_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: apps
+    description: "ApplicationBuilder Duration（时长；默认 15 分钟）"
+  - key: NetworkRetryOptions.TotalBudgetMs
+    env: JCC_PARAM_NETWORK_RETRY_OPTIONS_TOTAL_BUDGET_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: abstractions
+    description: "NetworkRetryOptions TotalBudget（时长；默认 1 天）"
+  - key: NetworkRetryOptions.BaseDelayMs
+    env: JCC_PARAM_NETWORK_RETRY_OPTIONS_BASE_DELAY_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "NetworkRetryOptions BaseDelay（时长；默认 2 秒）"
+  - key: NetworkRetryOptions.MaxDelayMs
+    env: JCC_PARAM_NETWORK_RETRY_OPTIONS_MAX_DELAY_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "NetworkRetryOptions MaxDelay（时长；默认 30 秒）"
+  - key: NetworkRetryOptions.UnattendedSingleDelayCapMs
+    env: JCC_PARAM_NETWORK_RETRY_OPTIONS_UNATTENDED_SINGLE_DELAY_CAP_MS
+    type: long
+    default: 21600000
+    fail_safe: true
+    group: abstractions
+    description: "NetworkRetryOptions UnattendedSingleDelayCap（时长；默认 6 小时）"
+  - key: NetworkRetryOptions.UnattendedHeartbeatIntervalMs
+    env: JCC_PARAM_NETWORK_RETRY_OPTIONS_UNATTENDED_HEARTBEAT_INTERVAL_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "NetworkRetryOptions UnattendedHeartbeatInterval（时长；默认 30 秒）"
+  - key: NetworkRetryOptions.ReconnectBaseDelayMs
+    env: JCC_PARAM_NETWORK_RETRY_OPTIONS_RECONNECT_BASE_DELAY_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "NetworkRetryOptions ReconnectBaseDelay（时长；默认 2 秒）"
+  - key: NetworkRetryOptions.ReconnectMaxDelayMs
+    env: JCC_PARAM_NETWORK_RETRY_OPTIONS_RECONNECT_MAX_DELAY_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: abstractions
+    description: "NetworkRetryOptions ReconnectMaxDelay（时长；默认 5 分钟）"
+  - key: ResilientHttpExecutor.DurationMs
+    env: JCC_PARAM_RESILIENT_HTTP_EXECUTOR_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ResilientHttpExecutor Duration（时长；默认 30 秒）"
+  - key: SubprocessResiliencePolicy.WriteTimeoutMs
+    env: JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_WRITE_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "SubprocessResiliencePolicy WriteTimeout（时长；默认 10 秒）"
+  - key: SubprocessResiliencePolicy.ReadTimeoutMs
+    env: JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_READ_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "SubprocessResiliencePolicy ReadTimeout（时长；默认 30 秒）"
+  - key: SubprocessResiliencePolicy.OpenDurationMs
+    env: JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_OPEN_DURATION_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "SubprocessResiliencePolicy OpenDuration（时长；默认 1 分钟）"
+  - key: SubprocessResiliencePolicy.WriteTimeout1Ms
+    env: JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_WRITE_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "SubprocessResiliencePolicy WriteTimeout（时长；默认 10 秒）"
+  - key: SubprocessResiliencePolicy.ReadTimeout1Ms
+    env: JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_READ_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "SubprocessResiliencePolicy ReadTimeout（时长；默认 30 秒）"
+  - key: SubprocessResiliencePolicy.WriteTimeout2Ms
+    env: JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_WRITE_TIMEOUT2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "SubprocessResiliencePolicy WriteTimeout（时长；默认 10 秒）"
+  - key: SubprocessResiliencePolicy.ReadTimeout2Ms
+    env: JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_READ_TIMEOUT2_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "SubprocessResiliencePolicy ReadTimeout（时长；默认 30 秒）"
+  - key: SubprocessResiliencePolicy.WriteTimeout3Ms
+    env: JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_WRITE_TIMEOUT3_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "SubprocessResiliencePolicy WriteTimeout（时长；默认 10 秒）"
+  - key: SubprocessResiliencePolicy.ReadTimeout3Ms
+    env: JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_READ_TIMEOUT3_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "SubprocessResiliencePolicy ReadTimeout（时长；默认 30 秒）"
+  - key: CircuitBreakerConfig.OpenDurationMs
+    env: JCC_PARAM_CIRCUIT_BREAKER_CONFIG_OPEN_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "CircuitBreakerConfig OpenDuration（时长；默认 30 秒）"
+  - key: ExponentialBackoff.DurationMs
+    env: JCC_PARAM_EXPONENTIAL_BACKOFF_DURATION_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: abstractions
+    description: "ExponentialBackoff Duration（时长；默认 200 毫秒）"
+  - key: ExponentialBackoff.Duration1Ms
+    env: JCC_PARAM_EXPONENTIAL_BACKOFF_DURATION1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ExponentialBackoff Duration（时长；默认 30 秒）"
+  - key: HealthCheckConfig.IntervalMs
+    env: JCC_PARAM_HEALTH_CHECK_CONFIG_INTERVAL_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "HealthCheckConfig Interval（时长；默认 10 秒）"
+  - key: HealthCheckConfig.TimeoutMs
+    env: JCC_PARAM_HEALTH_CHECK_CONFIG_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "HealthCheckConfig Timeout（时长；默认 5 秒）"
+  - key: ResiliencePolicy.TotalTimeoutMs
+    env: JCC_PARAM_RESILIENCE_POLICY_TOTAL_TIMEOUT_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy TotalTimeout（时长；默认 1 分钟）"
+  - key: ResiliencePolicy.OperationTimeoutMs
+    env: JCC_PARAM_RESILIENCE_POLICY_OPERATION_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy OperationTimeout（时长；默认 30 秒）"
+  - key: ResiliencePolicy.TotalTimeout1Ms
+    env: JCC_PARAM_RESILIENCE_POLICY_TOTAL_TIMEOUT1_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy TotalTimeout（时长；默认 2 分钟）"
+  - key: ResiliencePolicy.OperationTimeout1Ms
+    env: JCC_PARAM_RESILIENCE_POLICY_OPERATION_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy OperationTimeout（时长；默认 30 秒）"
+  - key: ResiliencePolicy.BaseDelayMs
+    env: JCC_PARAM_RESILIENCE_POLICY_BASE_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy BaseDelay（时长；默认 1 秒）"
+  - key: ResiliencePolicy.MaxDelayMs
+    env: JCC_PARAM_RESILIENCE_POLICY_MAX_DELAY_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy MaxDelay（时长；默认 30 秒）"
+  - key: ResiliencePolicy.OpenDurationMs
+    env: JCC_PARAM_RESILIENCE_POLICY_OPEN_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy OpenDuration（时长；默认 30 秒）"
+  - key: ResiliencePolicy.OperationTimeout2Ms
+    env: JCC_PARAM_RESILIENCE_POLICY_OPERATION_TIMEOUT2_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy OperationTimeout（时长；默认 30 秒）"
+  - key: ResiliencePolicy.OpenDuration1Ms
+    env: JCC_PARAM_RESILIENCE_POLICY_OPEN_DURATION1_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy OpenDuration（时长；默认 1 分钟）"
+  - key: ResiliencePolicy.IntervalMs
+    env: JCC_PARAM_RESILIENCE_POLICY_INTERVAL_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy Interval（时长；默认 5 秒）"
+  - key: ResiliencePolicy.TimeoutMs
+    env: JCC_PARAM_RESILIENCE_POLICY_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "ResiliencePolicy Timeout（时长；默认 5 秒）"
+  - key: RetryConfig.BaseDelayMs
+    env: JCC_PARAM_RETRY_CONFIG_BASE_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "RetryConfig BaseDelay（时长；默认 1 秒）"
+  - key: RetryConfig.MaxDelayMs
+    env: JCC_PARAM_RETRY_CONFIG_MAX_DELAY_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "RetryConfig MaxDelay（时长；默认 30 秒）"
+  - key: UnifiedCircuitBreaker.DurationMs
+    env: JCC_PARAM_UNIFIED_CIRCUIT_BREAKER_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "UnifiedCircuitBreaker Duration（时长；默认 30 秒）"
+  - key: AnalyticsFileSink.DurationMs
+    env: JCC_PARAM_ANALYTICS_FILE_SINK_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "AnalyticsFileSink Duration（时长；默认 5 秒）"
+  - key: KvStoreTtlExtensions.RenewSuppressThresholdMs
+    env: JCC_PARAM_KV_STORE_TTL_EXTENSIONS_RENEW_SUPPRESS_THRESHOLD_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "KvStoreTtlExtensions RenewSuppressThreshold（时长；默认 1 分钟）"
+  - key: CrossProcessLock.DefaultTtlMs
+    env: JCC_PARAM_CROSS_PROCESS_LOCK_DEFAULT_TTL_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: abstractions
+    description: "CrossProcessLock DefaultTtl（时长；默认 15 秒）"
+  - key: CrossProcessLock.HeartbeatIntervalMs
+    env: JCC_PARAM_CROSS_PROCESS_LOCK_HEARTBEAT_INTERVAL_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "CrossProcessLock HeartbeatInterval（时长；默认 5 秒）"
+  - key: CrossProcessLock.ClockSkewToleranceMs
+    env: JCC_PARAM_CROSS_PROCESS_LOCK_CLOCK_SKEW_TOLERANCE_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "CrossProcessLock ClockSkewTolerance（时长；默认 2 秒）"
+  - key: BackgroundEntityReaperService.DurationMs
+    env: JCC_PARAM_BACKGROUND_ENTITY_REAPER_SERVICE_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "BackgroundEntityReaperService Duration（时长；默认 30 秒）"
+  - key: BackgroundHousekeepingService.DurationMs
+    env: JCC_PARAM_BACKGROUND_HOUSEKEEPING_SERVICE_DURATION_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: abstractions
+    description: "BackgroundHousekeepingService Duration（时长；默认 10 分钟）"
+  - key: BackgroundHousekeepingService.Duration1Ms
+    env: JCC_PARAM_BACKGROUND_HOUSEKEEPING_SERVICE_DURATION1_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: abstractions
+    description: "BackgroundHousekeepingService Duration（时长；默认 1 天）"
+  - key: BackgroundHousekeepingService.MarkerValidityMs
+    env: JCC_PARAM_BACKGROUND_HOUSEKEEPING_SERVICE_MARKER_VALIDITY_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: abstractions
+    description: "BackgroundHousekeepingService MarkerValidity（时长；默认 1 天）"
+  - key: KvStoreTtlCleanupService.DurationMs
+    env: JCC_PARAM_KV_STORE_TTL_CLEANUP_SERVICE_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "KvStoreTtlCleanupService Duration（时长；默认 30 秒）"
+  - key: KvStoreTtlCleanupService.Duration1Ms
+    env: JCC_PARAM_KV_STORE_TTL_CLEANUP_SERVICE_DURATION1_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: abstractions
+    description: "KvStoreTtlCleanupService Duration（时长；默认 1 天）"
+  - key: ShellProcessWatchdog.IntervalMs
+    env: JCC_PARAM_SHELL_PROCESS_WATCHDOG_INTERVAL_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ShellProcessWatchdog Interval（时长；默认 30 秒）"
+  - key: ShellProcessWatchdog.Interval1Ms
+    env: JCC_PARAM_SHELL_PROCESS_WATCHDOG_INTERVAL1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ShellProcessWatchdog Interval（时长；默认 30 秒）"
+  - key: ShellProcessWatchdog.DelayMs
+    env: JCC_PARAM_SHELL_PROCESS_WATCHDOG_DELAY_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "ShellProcessWatchdog Delay（时长；默认 2 秒）"
+  - key: SshSession.DelayMs
+    env: JCC_PARAM_SSH_SESSION_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "SshSession Delay（时长；默认 1 秒）"
+  - key: SshSession.Delay1Ms
+    env: JCC_PARAM_SSH_SESSION_DELAY1_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "SshSession Delay（时长；默认 1 秒）"
+  - key: ClockSeam.DurationMs
+    env: JCC_PARAM_CLOCK_SEAM_DURATION_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "ClockSeam Duration（时长；默认 1 秒）"
+  - key: ClockSeam.Duration1Ms
+    env: JCC_PARAM_CLOCK_SEAM_DURATION1_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: abstractions
+    description: "ClockSeam Duration（时长；默认 50 毫秒）"
+  - key: ClockSeam.Duration2Ms
+    env: JCC_PARAM_CLOCK_SEAM_DURATION2_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: abstractions
+    description: "ClockSeam Duration（时长；默认 50 毫秒）"
+  - key: ClockSeam.DelayMs
+    env: JCC_PARAM_CLOCK_SEAM_DELAY_MS
+    type: long
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "ClockSeam Delay（时长；默认 30 毫秒）"
+  - key: ClockSeam.Delay1Ms
+    env: JCC_PARAM_CLOCK_SEAM_DELAY1_MS
+    type: long
+    default: 10
+    fail_safe: true
+    group: abstractions
+    description: "ClockSeam Delay（时长；默认 10 毫秒）"
+  - key: DebounceTracker.DebounceIntervalMs
+    env: JCC_PARAM_DEBOUNCE_TRACKER_DEBOUNCE_INTERVAL_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: abstractions
+    description: "DebounceTracker DebounceInterval（时长；默认 500 毫秒）"
+  - key: CpuParallelism.DurationMs
+    env: JCC_PARAM_CPU_PARALLELISM_DURATION_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "CpuParallelism Duration（时长；默认 1 秒）"
+  - key: TokenBucket.DelayMs
+    env: JCC_PARAM_TOKEN_BUCKET_DELAY_MS
+    type: long
+    default: 10
+    fail_safe: true
+    group: abstractions
+    description: "TokenBucket Delay（时长；默认 10 毫秒）"
+  - key: PendingConfirmationQueue.DefaultTtlMs
+    env: JCC_PARAM_PENDING_CONFIRMATION_QUEUE_DEFAULT_TTL_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: abstractions
+    description: "PendingConfirmationQueue DefaultTtl（时长；默认 30 分钟）"
+  - key: FileWatcherActorBase._internalWriteWindowMs
+    env: JCC_PARAM_FILE_WATCHER_ACTOR_BASE_INTERNAL_WRITE_WINDOW_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "FileWatcherActorBase _internalWriteWindow（时长；默认 5 秒）"
+  - key: GitHubCommandRunner._initialBackoffMs
+    env: JCC_PARAM_GIT_HUB_COMMAND_RUNNER_INITIAL_BACKOFF_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "GitHubCommandRunner _initialBackoff（时长；默认 1 秒）"
+  - key: GitHubCommandRunner._maxBackoffMs
+    env: JCC_PARAM_GIT_HUB_COMMAND_RUNNER_MAX_BACKOFF_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "GitHubCommandRunner _maxBackoff（时长；默认 10 秒）"
+  - key: GitHubCommandRunner._timeoutMs
+    env: JCC_PARAM_GIT_HUB_COMMAND_RUNNER_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "GitHubCommandRunner _timeout（时长；默认 30 秒）"
+  - key: AtomicFile.DurationMs
+    env: JCC_PARAM_ATOMIC_FILE_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "AtomicFile Duration（时长；默认 5 秒）"
+  - key: AtomicFile.Duration1Ms
+    env: JCC_PARAM_ATOMIC_FILE_DURATION1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "AtomicFile Duration（时长；默认 30 秒）"
+  - key: SearchRegexCompiler.RegexTimeoutMs
+    env: JCC_PARAM_SEARCH_REGEX_COMPILER_REGEX_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "SearchRegexCompiler RegexTimeout（时长；默认 5 秒）"
+  - key: SecurityPatterns.RegexTimeoutMs
+    env: JCC_PARAM_SECURITY_PATTERNS_REGEX_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "SecurityPatterns RegexTimeout（时长；默认 5 秒）"
+  - key: SecurityPatterns.RegexTimeout1Ms
+    env: JCC_PARAM_SECURITY_PATTERNS_REGEX_TIMEOUT1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "SecurityPatterns RegexTimeout（时长；默认 5 秒）"
+  - key: SecurityPatternsData.RegexTimeoutMs
+    env: JCC_PARAM_SECURITY_PATTERNS_DATA_REGEX_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "SecurityPatternsData RegexTimeout（时长；默认 5 秒）"
+  - key: ActorBackpressure.SendTimeoutMs
+    env: JCC_PARAM_ACTOR_BACKPRESSURE_SEND_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "ActorBackpressure SendTimeout（时长；默认 30 秒）"
+  - key: ActorBackpressure.SendTimeout1Ms
+    env: JCC_PARAM_ACTOR_BACKPRESSURE_SEND_TIMEOUT1_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "ActorBackpressure SendTimeout（时长；默认 1 分钟）"
+  - key: ActorBackpressure.SendTimeout2Ms
+    env: JCC_PARAM_ACTOR_BACKPRESSURE_SEND_TIMEOUT2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "ActorBackpressure SendTimeout（时长；默认 10 秒）"
+  - key: ActorBackpressure.SendTimeout3Ms
+    env: JCC_PARAM_ACTOR_BACKPRESSURE_SEND_TIMEOUT3_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "ActorBackpressure SendTimeout（时长；默认 1 分钟）"
+  - key: ActorGracefulStop.DelayMs
+    env: JCC_PARAM_ACTOR_GRACEFUL_STOP_DELAY_MS
+    type: long
+    default: 10
+    fail_safe: true
+    group: abstractions
+    description: "ActorGracefulStop Delay（时长；默认 10 毫秒）"
+  - key: GatewayActor.DurationMs
+    env: JCC_PARAM_GATEWAY_ACTOR_DURATION_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "GatewayActor Duration（时长；默认 1 秒）"
+  - key: GatewayActor.Duration1Ms
+    env: JCC_PARAM_GATEWAY_ACTOR_DURATION1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "GatewayActor Duration（时长；默认 30 秒）"
+  - key: SupervisedActor.DurationMs
+    env: JCC_PARAM_SUPERVISED_ACTOR_DURATION_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "SupervisedActor Duration（时长；默认 1 分钟）"
+  - key: SupervisedActor.Duration1Ms
+    env: JCC_PARAM_SUPERVISED_ACTOR_DURATION1_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "SupervisedActor Duration（时长；默认 1 分钟）"
+  - key: BackpressureChannel.DurationMs
+    env: JCC_PARAM_BACKPRESSURE_CHANNEL_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: abstractions
+    description: "BackpressureChannel Duration（时长；默认 50 毫秒）"
+  - key: HostContextSyncService.DurationMs
+    env: JCC_PARAM_HOST_CONTEXT_SYNC_SERVICE_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "HostContextSyncService Duration（时长；默认 5 秒）"
+  - key: HostElectionService.DurationMs
+    env: JCC_PARAM_HOST_ELECTION_SERVICE_DURATION_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: abstractions
+    description: "HostElectionService Duration（时长；默认 3 秒）"
+  - key: HostElectionService.TimeoutMs
+    env: JCC_PARAM_HOST_ELECTION_SERVICE_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "HostElectionService Timeout（时长；默认 10 秒）"
+  - key: HostElectionService.CancelAfterMs
+    env: JCC_PARAM_HOST_ELECTION_SERVICE_CANCEL_AFTER_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "HostElectionService CancelAfter（时长；默认 2 秒）"
+  - key: HostElectionService.CancelAfter1Ms
+    env: JCC_PARAM_HOST_ELECTION_SERVICE_CANCEL_AFTER1_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "HostElectionService CancelAfter（时长；默认 2 秒）"
+  - key: MailboxBase.SendTimeoutMs
+    env: JCC_PARAM_MAILBOX_BASE_SEND_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "MailboxBase SendTimeout（时长；默认 10 秒）"
+  - key: MailboxBase.DelayMs
+    env: JCC_PARAM_MAILBOX_BASE_DELAY_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: abstractions
+    description: "MailboxBase Delay（时长；默认 500 毫秒）"
+  - key: AsyncStderrWriter.DurationMs
+    env: JCC_PARAM_ASYNC_STDERR_WRITER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: abstractions
+    description: "AsyncStderrWriter Duration（时长；默认 50 毫秒）"
+  - key: MeshTransport.CancelAfterMs
+    env: JCC_PARAM_MESH_TRANSPORT_CANCEL_AFTER_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "MeshTransport CancelAfter（时长；默认 5 秒）"
+  - key: CacheTtlResolver.DashScopeTtlMs
+    env: JCC_PARAM_CACHE_TTL_RESOLVER_DASH_SCOPE_TTL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: abstractions
+    description: "CacheTtlResolver DashScopeTtl（时长；默认 5 分钟）"
+  - key: CacheTtlResolver.AnthropicTtlMs
+    env: JCC_PARAM_CACHE_TTL_RESOLVER_ANTHROPIC_TTL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: abstractions
+    description: "CacheTtlResolver AnthropicTtl（时长；默认 5 分钟）"
+  - key: CacheTtlResolver.DeepSeekDefaultTtlMs
+    env: JCC_PARAM_CACHE_TTL_RESOLVER_DEEP_SEEK_DEFAULT_TTL_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: abstractions
+    description: "CacheTtlResolver DeepSeekDefaultTtl（时长；默认 1 天）"
+  - key: AttentionFatigueDetector.DurationThresholdMs
+    env: JCC_PARAM_ATTENTION_FATIGUE_DETECTOR_DURATION_THRESHOLD_MS
+    type: long
+    default: 7200000
+    fail_safe: true
+    group: abstractions
+    description: "AttentionFatigueDetector DurationThreshold（时长；默认 2 小时）"
+  - key: ToolQuotaService.WindowMs
+    env: JCC_PARAM_TOOL_QUOTA_SERVICE_WINDOW_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "ToolQuotaService Window（时长；默认 1 分钟）"
+  - key: CooldownService.DefaultCooldownMs
+    env: JCC_PARAM_COOLDOWN_SERVICE_DEFAULT_COOLDOWN_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: abstractions
+    description: "CooldownService DefaultCooldown（时长；默认 5 分钟）"
+  - key: CooldownService.DurationMs
+    env: JCC_PARAM_COOLDOWN_SERVICE_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: abstractions
+    description: "CooldownService Duration（时长；默认 1 小时）"
+  - key: FrequencyGate.WindowMs
+    env: JCC_PARAM_FREQUENCY_GATE_WINDOW_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: abstractions
+    description: "FrequencyGate Window（时长；默认 10 分钟）"
+  - key: FrequencyGate.Window1Ms
+    env: JCC_PARAM_FREQUENCY_GATE_WINDOW1_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "FrequencyGate Window（时长；默认 1 分钟）"
+  - key: FrequencyGate.DurationMs
+    env: JCC_PARAM_FREQUENCY_GATE_DURATION_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "FrequencyGate Duration（时长；默认 1 分钟）"
+  - key: EntityReaperConfig.ScanIntervalMs
+    env: JCC_PARAM_ENTITY_REAPER_CONFIG_SCAN_INTERVAL_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: abstractions
+    description: "EntityReaperConfig ScanInterval（时长；默认 1 分钟）"
+  - key: EntityReaperConfig.MaxAgeBeforeLeakWarningMs
+    env: JCC_PARAM_ENTITY_REAPER_CONFIG_MAX_AGE_BEFORE_LEAK_WARNING_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: abstractions
+    description: "EntityReaperConfig MaxAgeBeforeLeakWarning（时长；默认 30 分钟）"
+  - key: AgentInfo.LastHeartbeatThresholdMs
+    env: JCC_PARAM_AGENT_INFO_LAST_HEARTBEAT_THRESHOLD_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: abstractions
+    description: "AgentInfo LastHeartbeatThreshold（时长；默认 30 秒）"
+  - key: BackgroundEventTexts.SleepDisplayThresholdMs
+    env: JCC_PARAM_BACKGROUND_EVENT_TEXTS_SLEEP_DISPLAY_THRESHOLD_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: abstractions
+    description: "BackgroundEventTexts SleepDisplayThreshold（时长；默认 5 秒）"
+  - key: AgentWorktreeSession.StaleTimeoutMs
+    env: JCC_PARAM_AGENT_WORKTREE_SESSION_STALE_TIMEOUT_MS
+    type: long
+    default: 2592000000
+    fail_safe: true
+    group: abstractions
+    description: "AgentWorktreeSession StaleTimeout（时长；默认 30 天）"
+  - key: PermissionPromptBroker.DurationMs
+    env: JCC_PARAM_PERMISSION_PROMPT_BROKER_DURATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: native_gui
+    description: "PermissionPromptBroker Duration（时长；默认 5 分钟）"
+  - key: DshFileReferenceService.DefaultCacheTtlMs
+    env: JCC_PARAM_DSH_FILE_REFERENCE_SERVICE_DEFAULT_CACHE_TTL_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: native_gui
+    description: "DshFileReferenceService DefaultCacheTtl（时长；默认 5 秒）"
+  - key: DshModelDiscoveryService.RequestTimeoutMs
+    env: JCC_PARAM_DSH_MODEL_DISCOVERY_SERVICE_REQUEST_TIMEOUT_MS
+    type: long
+    default: 20000
+    fail_safe: true
+    group: native_gui
+    description: "DshModelDiscoveryService RequestTimeout（时长；默认 20 秒）"
+  - key: DshWebHost.JobPollIntervalMs
+    env: JCC_PARAM_DSH_WEB_HOST_JOB_POLL_INTERVAL_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: native_gui
+    description: "DshWebHost JobPollInterval（时长；默认 500 毫秒）"
+  - key: GuiAppResources.DurationMs
+    env: JCC_PARAM_GUI_APP_RESOURCES_DURATION_MS
+    type: long
+    default: 160
+    fail_safe: true
+    group: native_gui
+    description: "GuiAppResources Duration（时长；默认 160 毫秒）"
+  - key: WebUiWindow.DelayMs
+    env: JCC_PARAM_WEB_UI_WINDOW_DELAY_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: native_gui
+    description: "WebUiWindow Delay（时长；默认 5 秒）"
+  - key: DshSmokeRunner.CancelAfterMs
+    env: JCC_PARAM_DSH_SMOKE_RUNNER_CANCEL_AFTER_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: native_gui
+    description: "DshSmokeRunner CancelAfter（时长；默认 1 分钟）"
+  - key: DshSmokeRunner.CancelAfter1Ms
+    env: JCC_PARAM_DSH_SMOKE_RUNNER_CANCEL_AFTER1_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: native_gui
+    description: "DshSmokeRunner CancelAfter（时长；默认 15 秒）"
+  - key: IOThrottleOptions.DefaultReadTokenCost
+    env: JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_READ_TOKEN_COST
+    type: double
+    default: 1
+    fail_safe: true
+    group: abstractions
+    description: "读操作默认令牌消耗"
+  - key: IOThrottleOptions.DefaultWriteTokenCost
+    env: JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_WRITE_TOKEN_COST
+    type: double
+    default: 3
+    fail_safe: true
+    group: abstractions
+    description: "写操作默认令牌消耗"
+  - key: IOThrottleOptions.DefaultDeleteTokenCost
+    env: JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_DELETE_TOKEN_COST
+    type: double
+    default: 5
+    fail_safe: true
+    group: abstractions
+    description: "删除操作默认令牌消耗"
+  - key: SearchConfig.DefaultTopK
+    env: JCC_PARAM_SEARCH_CONFIG_DEFAULT_TOP_K
+    type: int
+    default: 20
+    fail_safe: true
+    group: abstractions
+    description: "默认 top_k — 搜索结果数量"
+  - key: SearchConfig.OversampleFactor
+    env: JCC_PARAM_SEARCH_CONFIG_OVERSAMPLE_FACTOR
+    type: int
+    default: 5
+    fail_safe: true
+    group: abstractions
+    description: "过采样倍数 — oversampleK = top_k × OversampleFactor"
+  - key: BridgeEventConsumer.ToolResultPreviewLines
+    env: JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_PREVIEW_LINES
+    type: int
+    default: 3
+    fail_safe: true
+    group: apps
+    description: "桥接事件流中工具结果预览行数"
+  - key: InProcessEventConsumer.ToolResultPreviewLines
+    env: JCC_PARAM_IN_PROCESS_EVENT_CONSUMER_TOOL_RESULT_PREVIEW_LINES
+    type: int
+    default: 3
+    fail_safe: true
+    group: apps
+    description: "进程内事件流中工具结果预览行数"
+  - key: HistorySeeder.ScanSessions
+    env: JCC_PARAM_HISTORY_SEEDER_SCAN_SESSIONS
+    type: int
+    default: 15
+    fail_safe: true
+    group: apps
+    description: "启动时扫描历史会话的数量上限"
+  - key: ContextLayer.DefaultIndexLength
+    env: JCC_PARAM_CONTEXT_LAYER_DEFAULT_INDEX_LENGTH
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "上下文层默认索引摘要长度（字符）"
+  - key: ContextLayer.DefaultSummaryLength
+    env: JCC_PARAM_CONTEXT_LAYER_DEFAULT_SUMMARY_LENGTH
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "上下文层默认内容摘要长度（字符）"
+  - key: PdfPageRenderer.RenderWidth
+    env: JCC_PARAM_PDF_PAGE_RENDERER_RENDER_WIDTH
+    type: int
+    default: 850
+    fail_safe: true
+    group: cognition
+    description: "PDF 页渲染宽度（像素）"
+  - key: PdfPageRenderer.RenderHeight
+    env: JCC_PARAM_PDF_PAGE_RENDERER_RENDER_HEIGHT
+    type: int
+    default: 1100
+    fail_safe: true
+    group: cognition
+    description: "PDF 页渲染高度（像素）"
+  - key: PdfPageRenderer.JpegQuality
+    env: JCC_PARAM_PDF_PAGE_RENDERER_JPEG_QUALITY
+    type: int
+    default: 80
+    fail_safe: true
+    group: cognition
+    description: "PDF 页渲染 JPEG 质量（1-100）"
+  - key: PollConfig.DefaultBackoffMultiplier
+    env: JCC_PARAM_POLL_CONFIG_DEFAULT_BACKOFF_MULTIPLIER
+    type: double
+    default: 1.5
+    fail_safe: true
+    group: services
+    description: "默认退避倍数"
+  - key: ChunkPlanner.AutoChunkTarget
+    env: JCC_PARAM_CHUNK_PLANNER_AUTO_CHUNK_TARGET
+    type: long
+    default: 524288
+    fail_safe: true
+    group: storage
+    description: "自动分块目标字节数（默认 512 KiB）"
+  - key: InteractiveHandler.GracePeriodMs
+    env: JCC_PARAM_INTERACTIVE_HANDLER_GRACE_PERIOD_MS
+    type: int
+    default: 200
+    fail_safe: true
+    group: guard
+    description: "权限弹窗交互后的宽限期（毫秒），避免误触"
+  - key: SemanticSearchReranker.CallRelationBonus
+    env: JCC_PARAM_SEMANTIC_SEARCH_RERANKER_CALL_RELATION_BONUS
+    type: float
+    default: 0.05
+    fail_safe: true
+    group: mcp
+    description: "结果间存在调用关系的图谱加权加分"
+  - key: SemanticSearchReranker.SameFileBonus
+    env: JCC_PARAM_SEMANTIC_SEARCH_RERANKER_SAME_FILE_BONUS
+    type: float
+    default: 0.03
+    fail_safe: true
+    group: mcp
+    description: "结果位于同一文件的图谱加权加分"
+  - key: SemanticSearchReranker.SameNamespaceBonus
+    env: JCC_PARAM_SEMANTIC_SEARCH_RERANKER_SAME_NAMESPACE_BONUS
+    type: float
+    default: 0.02
+    fail_safe: true
+    group: mcp
+    description: "结果位于同一命名空间的图谱加权加分"
+  - key: EditDiagnosticBuilder.SimilarSnippetContextLines
+    env: JCC_PARAM_EDIT_DIAGNOSTIC_BUILDER_SIMILAR_SNIPPET_CONTEXT_LINES
+    type: int
+    default: 3
+    fail_safe: true
+    group: abstractions
+    description: "相似片段诊断展示的上下文行数"
+  - key: QuadtreeRenderer.BaseStrokeWidth
+    env: JCC_PARAM_QUADTREE_RENDERER_BASE_STROKE_WIDTH
+    type: float
+    default: 2.0
+    fail_safe: true
+    group: perception
+    description: "四叉树渲染基础线宽"
+  - key: GitHubRunLogFilterRunner.ContextBefore
+    env: JCC_PARAM_GIT_HUB_RUN_LOG_FILTER_RUNNER_CONTEXT_BEFORE
+    type: int
+    default: 5
+    fail_safe: true
+    group: tools
+    description: "错误行前保留的上下文行数"
+  - key: GitHubRunLogFilterRunner.TailFallback
+    env: JCC_PARAM_GIT_HUB_RUN_LOG_FILTER_RUNNER_TAIL_FALLBACK
+    type: int
+    default: 20
+    fail_safe: true
+    group: tools
+    description: "未命中错误时回退 tail 的行数"
+  - key: CrossProcessSelftest.CompeteSeconds
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_COMPETE_SECONDS
+    type: int
+    default: 8
+    fail_safe: true
+    group: apps
+    description: "跨进程自检竞争窗口（秒）"
+  - key: CrossProcessSelftest.HoldMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_HOLD_MS
+    type: int
+    default: 60
+    fail_safe: true
+    group: apps
+    description: "跨进程自检持锁时长（毫秒）"
+  - key: FireAndForgetTracker.CleanupRetain
+    env: JCC_PARAM_FIRE_AND_FORGET_TRACKER_CLEANUP_RETAIN
+    type: int
+    default: 64
+    fail_safe: true
+    group: abstractions
+    description: "已完成任务清理时保留的条目数"
+  - key: AnthropicSearchProvider.DefaultPriority
+    env: JCC_PARAM_ANTHROPIC_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "AnthropicSearchProvider 默认搜索优先级"
+  - key: BraveSearchProvider.DefaultPriority
+    env: JCC_PARAM_BRAVE_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 300
+    fail_safe: true
+    group: cognition
+    description: "BraveSearchProvider 默认搜索优先级"
+  - key: DeepSeekSearchProvider.DefaultPriority
+    env: JCC_PARAM_DEEP_SEEK_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 90
+    fail_safe: true
+    group: cognition
+    description: "DeepSeekSearchProvider 默认搜索优先级"
+  - key: SearXngSearchProvider.DefaultPriority
+    env: JCC_PARAM_SEAR_XNG_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 400
+    fail_safe: true
+    group: cognition
+    description: "SearXngSearchProvider 默认搜索优先级"
+  - key: SerperSearchProvider.DefaultPriority
+    env: JCC_PARAM_SERPER_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "SerperSearchProvider 默认搜索优先级"
+  - key: SubAgentSearchProvider.DefaultPriority
+    env: JCC_PARAM_SUB_AGENT_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 999
+    fail_safe: true
+    group: cognition
+    description: "SubAgentSearchProvider 默认搜索优先级"
+  - key: TavilySearchProvider.DefaultPriority
+    env: JCC_PARAM_TAVILY_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "TavilySearchProvider 默认搜索优先级"
+  - key: AttentionFatigueDetector.CumulativeWindowMs
+    env: JCC_PARAM_ATTENTION_FATIGUE_DETECTOR_CUMULATIVE_WINDOW_MS
+    type: long
+    default: 315360000000
+    fail_safe: true
+    group: abstractions
+    description: "注意力疲劳统计的累计观察窗口（默认 10 年）"
+  - key: RemoteAgentTask.BackoffBaseMs
+    env: JCC_PARAM_REMOTE_AGENT_TASK_BACKOFF_BASE_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: storage
+    description: "重试退避基础间隔（毫秒，按剩余重试次数线性放大）"
+  - key: WorkflowTaskExecutor.BackoffBaseMs
+    env: JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: storage
+    description: "任务重试退避基础间隔（毫秒，按尝试次数线性放大）"
+  - key: BackpressureWriter.BackoffBaseMs
+    env: JCC_PARAM_BACKPRESSURE_WRITER_BACKOFF_BASE_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "背压写入重试退避基础间隔（毫秒，按 2^retry 指数放大）"

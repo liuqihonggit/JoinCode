@@ -35,7 +35,7 @@ internal static class DshSmokeRunner {
             appDataPaths: appData);
         services.Sessions.AttachTranscripts(transcripts);
         await using var host = DshWebHost.Start(services);
-        using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var lifetime = new CancellationTokenSource(FeatureFlagCatalog.GetTimeSpan("DshSmokeRunner.CancelAfterMs"));
         using var http = new HttpClient { BaseAddress = new Uri(host.BaseUrl) };
         using var socket = new ClientWebSocket();
         await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{host.Port}/api/remote.mux"), lifetime.Token);
@@ -205,7 +205,7 @@ internal static class DshSmokeRunner {
     /// <summary>等待 $events 上的 goal/activation-changed 帧并校验载荷。</summary>
     private static async Task ExpectActivationFrameAsync(ClientWebSocket socket, string sessionId, CancellationToken cancellationToken) {
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        wait.CancelAfter(TimeSpan.FromSeconds(15));
+        wait.CancelAfter(FeatureFlagCatalog.GetTimeSpan("DshSmokeRunner.CancelAfter1Ms"));
         while (true) {
             var item = await ReceiveItemAsync(socket, wait.Token);
             if (!string.Equals(item.StreamId, EventsStreamId, StringComparison.Ordinal)

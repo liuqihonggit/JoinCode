@@ -279,7 +279,7 @@ internal sealed class UiStateController(ReplShell host) {
         var item = target ?? host._collab.View.Messages.Items.OfType<PromptContextItem>().LastOrDefault();
         if (item is null)
         {
-            host._hostState.Notifications.Enqueue("本轮尚未注入提示词 — 发送一条消息后可查看", timeout: TimeSpan.FromSeconds(3));
+            host._hostState.Notifications.Enqueue("本轮尚未注入提示词 — 发送一条消息后可查看", timeout: TimeSpan.FromMilliseconds(TuiParams.GetLong("UiStateController.NoPromptNoticeMs")));
             return;
         }
 

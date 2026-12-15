@@ -163,7 +163,7 @@ public abstract class BuildQueueBase : IBuildQueueService {
         var wallElapsed = DateTimeOffset.UtcNow - wallStart;
 
         var buildDuration = preferResultExecutionTime ? result.ExecutionTime : sw.Elapsed;
-        var sleepDetected = wallElapsed > buildDuration + TimeSpan.FromSeconds(30);
+        var sleepDetected = wallElapsed > buildDuration + FeatureFlagCatalog.GetTimeSpan("BuildQueueBase.DurationMs");
         if (sleepDetected) {
             logger?.LogWarning(
                 "Sleep detected during build {BuildId}: wall={Wall}, cpu={Cpu}",

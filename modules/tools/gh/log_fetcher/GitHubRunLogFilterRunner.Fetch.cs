@@ -144,7 +144,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
     }
 
     /// <summary>反查索引 TTL — PR→run-id 映射可能随新 push 变化,5 分钟过期;SHA→run-id 固定用 CacheTtl(7天)</summary>
-    internal static readonly TimeSpan RunIdReverseLookupTtl = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan RunIdReverseLookupTtl = FeatureFlagCatalog.GetTimeSpan("GitHubRunLogFilterRunner.RunIdReverseLookupTtlMs");
 
     /// <summary>反查 PR → run-id — key=gh:runid:pr:{prNumber},命中则跳过 API 调用</summary>
     public async Task<string?> TryGetRunIdByPrAsync(int prNumber, CancellationToken ct) {

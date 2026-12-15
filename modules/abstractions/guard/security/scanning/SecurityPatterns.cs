@@ -137,7 +137,7 @@ public static partial class SecurityPatterns {
     public static CompiledGitleaksRule[] GetCompiledGitleaksRules() {
         if (_compiledGitleaksRules is null) {
             _compiledGitleaksRules = GitleaksRules
-                .Select(r => new CompiledGitleaksRule(r.Id, new Regex(r.Pattern, r.Flags == "i" ? RegexOptions.IgnoreCase : RegexOptions.None, TimeSpan.FromSeconds(5))))
+                .Select(r => new CompiledGitleaksRule(r.Id, new Regex(r.Pattern, r.Flags == "i" ? RegexOptions.IgnoreCase : RegexOptions.None, FeatureFlagCatalog.GetTimeSpan("SecurityPatterns.RegexTimeoutMs"))))
                 .ToArray();
         }
         return _compiledGitleaksRules;
@@ -195,7 +195,7 @@ public static partial class SecurityPatterns {
     // P2-⑨ 源+派生缓存合并: 直接从正则源构建编译缓存,消除中间 string[] 字段
     // 正则模式来自 resources/guard/security_patterns.yml
     private static readonly Regex[] _compiledSecretRegexes = SecurityPatternsData.Default.LegacySecretRegexPatterns
-        .Select(pattern => new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(5)))
+        .Select(pattern => new Regex(pattern, RegexOptions.None, FeatureFlagCatalog.GetTimeSpan("SecurityPatterns.RegexTimeout1Ms")))
         .ToArray();
 
     /// <summary>获取已编译的密钥检测正则表达式列表。</summary>

@@ -11,7 +11,7 @@ public sealed class BackgroundEntityReaperService : PeriodicBackgroundServiceBas
     private readonly ILogger<BackgroundEntityReaperService>? _logger;
 
     /// <inheritdoc/>
-    protected override TimeSpan InitialDelay => TimeSpan.FromSeconds(30);
+    protected override TimeSpan InitialDelay => FeatureFlagCatalog.GetTimeSpan("BackgroundEntityReaperService.DurationMs");
     /// <inheritdoc/>
     protected override TimeSpan Interval => _config.ScanInterval;
     /// <inheritdoc/>

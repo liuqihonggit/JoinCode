@@ -19,7 +19,7 @@ public sealed class CommitCommand : ChatCommandBase {
     /// <summary>
     /// 读说明确认窗口 — 60s 内有效(对齐 sed SedConfirmationWindow)
     /// </summary>
-    private static readonly TimeSpan ConfirmationWindow = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan ConfirmationWindow = FeatureFlagCatalog.GetTimeSpan("CommitCommand.ConfirmationWindowMs");
 
     /// <summary>
     /// 异步执行 /commit 命令，创建 Git 提交（含敏感文件检测和渐进式披露确认）
@@ -184,7 +184,7 @@ public sealed class CommitCommand : ChatCommandBase {
     private static async Task<string> RunGitCommandAsync(string arguments, CancellationToken cancellationToken, IFileSystem fs, IGitCommandRunner gitRunner) {
         try {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(TimeSpan.FromSeconds(15));
+            cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("CommitCommand.CancelAfterMs"));
             var result = await gitRunner.ExecuteAsync(arguments, fs.GetCurrentDirectory(), cts.Token).ConfigureAwait(false);
             return string.IsNullOrEmpty(result.Output) ? result.Error : result.Output;
         } catch (Exception ex) {

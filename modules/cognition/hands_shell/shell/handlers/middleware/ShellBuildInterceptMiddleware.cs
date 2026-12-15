@@ -18,7 +18,7 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
         _subAgentContextAccessor = subAgentContextAccessor;
         _clock = clock;
     }
-    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan DefaultTimeout = FeatureFlagCatalog.GetTimeSpan("ShellBuildInterceptMiddleware.DefaultTimeoutMs");
 
     private readonly IBuildQueueService _buildQueueService;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;

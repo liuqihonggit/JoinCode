@@ -49,7 +49,7 @@ public static class BridgeRuntimeGate {
     public static async Task<bool> IsBridgeEnabledBlockingAsync(CancellationToken ct = default) {
         if (_initialized) return _bridgeEnabled;
 
-        using var cts = TimeoutHelper.CreateLinkedTimeout(ct, TimeSpan.FromSeconds(10));
+        using var cts = TimeoutHelper.CreateLinkedTimeout(ct, FeatureFlagCatalog.GetTimeSpan("BridgeRuntimeGate.LinkedTimeoutMs"));
 
         try {
             return await _initTcs.Task.WaitAsync(cts.Token).ConfigureAwait(false);
@@ -117,7 +117,7 @@ public static class BridgeRuntimeGate {
         networkService.StateChanged += handler;
         try {
             if (!networkService.IsNetworkAvailable()) {
-                await tcs.Task.WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+                await tcs.Task.WaitAsync(FeatureFlagCatalog.GetTimeSpan("BridgeRuntimeGate.WaitTimeoutMs"), ct).ConfigureAwait(false);
             }
         } catch (TimeoutException) {
             logger?.LogWarning("Bridge V1/V2 切换:等待网络恢复超时(30s),继续切换");

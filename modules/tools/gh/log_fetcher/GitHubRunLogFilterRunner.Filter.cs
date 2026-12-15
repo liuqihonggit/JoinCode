@@ -261,8 +261,8 @@ internal sealed partial class GitHubRunLogFilterRunner {
     /// <summary>--log_failed 模式：找到第一个错误行,输出上下文 + 后续行(跳过纯 Passed 行省 token);无错误时回退 tail</summary>
     private async Task<(List<string> matched, int totalLines)> CollectSmartStartTailAsync(
         IAsyncEnumerable<string> logLines, int maxLines, int skipLines, CancellationToken ct, int? contextOverride = null) {
-        const int contextBefore = 5;
-        const int tailFallback = 20;
+        var contextBefore = FeatureFlagCatalog.GetInt("GitHubRunLogFilterRunner.ContextBefore");
+        var tailFallback = FeatureFlagCatalog.GetInt("GitHubRunLogFilterRunner.TailFallback");
         var effectiveContext = contextOverride ?? contextBefore;
         var matched = new List<string>(maxLines);
         var contextWindow = new Queue<string>(effectiveContext);

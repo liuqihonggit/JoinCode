@@ -8,7 +8,7 @@ public sealed class AwaySummaryOptions {
     /// <summary>
     /// 获取或设置事件最大保留时长；超过此时长的事件将被丢弃。默认 24 小时。
     /// </summary>
-    public TimeSpan MaxEventAge { get; init; } = TimeSpan.FromHours(24);
+    public TimeSpan MaxEventAge { get; init; } = FeatureFlagCatalog.GetTimeSpan("AwaySummaryOptions.MaxEventAgeMs");
 
     /// <summary>
     /// 获取或设置跟踪事件的最大数量。默认 1000。
@@ -43,7 +43,7 @@ public sealed class AwaySummaryOptions {
     /// <summary>
     /// 获取或设置自动保存间隔。默认 5 分钟。
     /// </summary>
-    public TimeSpan AutoSaveInterval { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan AutoSaveInterval { get; init; } = FeatureFlagCatalog.GetTimeSpan("AwaySummaryOptions.AutoSaveIntervalMs");
 
     /// <summary>
     /// 默认摘要模板，包含离开时间、返回时间、时长、活动概要、关键事件、错误详情与待处理事项占位符。

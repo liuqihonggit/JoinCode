@@ -15,10 +15,10 @@ public sealed record GatewayOptions(
     int CircuitBreakerThreshold = 5,
     TimeSpan CircuitBreakerRecoveryDelay = default) {
     /// <summary>实际重试基础延迟(默认 1s)</summary>
-    public TimeSpan EffectiveRetryDelay => RetryBaseDelay == default ? TimeSpan.FromSeconds(1) : RetryBaseDelay;
+    public TimeSpan EffectiveRetryDelay => RetryBaseDelay == default ? FeatureFlagCatalog.GetTimeSpan("GatewayActor.DurationMs") : RetryBaseDelay;
 
     /// <summary>实际熔断恢复延迟(默认 30s)</summary>
-    public TimeSpan EffectiveRecoveryDelay => CircuitBreakerRecoveryDelay == default ? TimeSpan.FromSeconds(30) : CircuitBreakerRecoveryDelay;
+    public TimeSpan EffectiveRecoveryDelay => CircuitBreakerRecoveryDelay == default ? FeatureFlagCatalog.GetTimeSpan("GatewayActor.Duration1Ms") : CircuitBreakerRecoveryDelay;
 
     /// <summary>LLM Gateway 推荐配置 — 10 并发 + 3 重试 + 5 次熔断</summary>
     public static readonly GatewayOptions LlmGateway = new(

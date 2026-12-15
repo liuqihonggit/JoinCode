@@ -11,7 +11,7 @@ public sealed record SkillOptions {
     /// <summary>
     /// 缓存过期时间
     /// </summary>
-    public TimeSpan CacheExpiration { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan CacheExpiration { get; init; } = FeatureFlagCatalog.GetTimeSpan("SkillService.CacheExpirationMs");
 
     /// <summary>
     /// 创建默认配置

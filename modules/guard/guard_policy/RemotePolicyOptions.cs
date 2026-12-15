@@ -11,7 +11,7 @@ public sealed class RemotePolicyOptions : RemoteRefreshOptionsBase {
     /// <summary>
     /// 初始化远程策略选项 — 刷新间隔默认 10 分钟,缓存过期默认 15 分钟
     /// </summary>
-    public RemotePolicyOptions() : base(TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(15)) { }
+    public RemotePolicyOptions() : base(FeatureFlagCatalog.GetTimeSpan("RemotePolicyOptions.DurationMs"), FeatureFlagCatalog.GetTimeSpan("RemotePolicyOptions.Duration1Ms")) { }
 
     /// <summary>是否启用变更通知 — 默认启用</summary>
     public bool EnableNotifications { get; set; } = true;

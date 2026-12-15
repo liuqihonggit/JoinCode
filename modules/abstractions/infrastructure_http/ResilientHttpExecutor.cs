@@ -176,7 +176,7 @@ public sealed class ResilientHttpExecutor {
                     await WaitForNetworkAsync(effectiveCt, null).ConfigureAwait(false);
                     sw.Start();
                 } else {
-                    await WaitForNetworkAsync(effectiveCt, TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+                    await WaitForNetworkAsync(effectiveCt, FeatureFlagCatalog.GetTimeSpan("ResilientHttpExecutor.DurationMs")).ConfigureAwait(false);
                 }
 
                 await DelayWithHeartbeatAsync(delay, retry, ex, attempt, ct).ConfigureAwait(false);

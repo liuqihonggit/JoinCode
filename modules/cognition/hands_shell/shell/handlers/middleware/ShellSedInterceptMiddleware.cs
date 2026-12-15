@@ -31,7 +31,7 @@ public sealed partial class ShellSedInterceptMiddleware : ServiceEntity, IShellM
     /// <summary>
     /// sed 确认窗口 — 60s 内有效
     /// </summary>
-    private static readonly TimeSpan SedConfirmationWindow = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan SedConfirmationWindow = FeatureFlagCatalog.GetTimeSpan("ShellSedInterceptMiddleware.SedConfirmationWindowMs");
 
     /// <inheritdoc />
 
@@ -276,6 +276,6 @@ public sealed partial class ShellSedInterceptMiddleware : ServiceEntity, IShellM
         /// <summary>
         /// 是否已过期（60s 窗口）
         /// </summary>
-        public bool IsExpired => DateTime.UtcNow - CreatedAt > TimeSpan.FromSeconds(60);
+        public bool IsExpired => DateTime.UtcNow - CreatedAt > FeatureFlagCatalog.GetTimeSpan("ShellSedInterceptMiddleware.CreatedAtThresholdMs");
     }
 }

@@ -3,6 +3,7 @@ global using System.Diagnostics.CodeAnalysis;
 global using IO;
 global using IO.FileSystem;
 global using JoinCode.Abstractions.Configuration.AppData;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Models.Update;
 global using JoinCode.Abstractions.Utils;

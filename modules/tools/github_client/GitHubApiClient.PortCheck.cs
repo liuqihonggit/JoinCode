@@ -7,7 +7,7 @@ namespace IO.ProcessService;
 /// <para>路由模式: 主 URL 不可达时自动切换到备用 URL(通过 JCC_GITHUB_API_FALLBACK_URLS 环境变量配置,逗号分隔)</para>
 /// </summary>
 public sealed partial class GitHubApiClient {
-    private static readonly TimeSpan PortCheckTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan PortCheckTimeout = FeatureFlagCatalog.GetTimeSpan("GitHubApiClient.PortCheckTimeoutMs");
     private static readonly string[] FallbackUrls = ParseFallbackUrls();
 
     /// <summary>

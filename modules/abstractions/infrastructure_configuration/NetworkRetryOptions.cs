@@ -8,13 +8,13 @@ namespace Infrastructure.Configuration;
 /// </summary>
 public sealed class NetworkRetryOptions {
     /// <summary>重试总预算，默认 24h，耗尽抛 NetworkRetryBudgetExhaustedException</summary>
-    public TimeSpan TotalBudget { get; init; } = TimeSpan.FromHours(24);
+    public TimeSpan TotalBudget { get; init; } = FeatureFlagCatalog.GetTimeSpan("NetworkRetryOptions.TotalBudgetMs");
 
     /// <summary>退避起始延迟，默认 2s</summary>
-    public TimeSpan BaseDelay { get; init; } = TimeSpan.FromSeconds(2);
+    public TimeSpan BaseDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("NetworkRetryOptions.BaseDelayMs");
 
     /// <summary>退避上限延迟，默认 30s（交互式模式），无人值守模式可用更大值</summary>
-    public TimeSpan MaxDelay { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan MaxDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("NetworkRetryOptions.MaxDelayMs");
 
     /// <summary>退避策略，默认 ExponentialWithJitter</summary>
     public string Strategy { get; init; } = "ExponentialWithJitter";
@@ -26,16 +26,16 @@ public sealed class NetworkRetryOptions {
     public bool PauseBudgetOnNetworkUnavailable { get; init; } = true;
 
     /// <summary>无人值守模式单次延迟上限，默认 6h（对齐基准 PERSISTENT_RESET_CAP_MS）</summary>
-    public TimeSpan UnattendedSingleDelayCap { get; init; } = TimeSpan.FromHours(6);
+    public TimeSpan UnattendedSingleDelayCap { get; init; } = FeatureFlagCatalog.GetTimeSpan("NetworkRetryOptions.UnattendedSingleDelayCapMs");
 
     /// <summary>无人值守模式心跳间隔，默认 30s（对齐基准 HEARTBEAT_INTERVAL_MS）</summary>
-    public TimeSpan UnattendedHeartbeatInterval { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan UnattendedHeartbeatInterval { get; init; } = FeatureFlagCatalog.GetTimeSpan("NetworkRetryOptions.UnattendedHeartbeatIntervalMs");
 
     /// <summary>长连接重连起始延迟，默认 2s（供 SSE/SSH/Bridge/MCP 统一取用）</summary>
-    public TimeSpan ReconnectBaseDelay { get; init; } = TimeSpan.FromSeconds(2);
+    public TimeSpan ReconnectBaseDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("NetworkRetryOptions.ReconnectBaseDelayMs");
 
     /// <summary>长连接重连上限延迟，默认 5min</summary>
-    public TimeSpan ReconnectMaxDelay { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan ReconnectMaxDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("NetworkRetryOptions.ReconnectMaxDelayMs");
 
     /// <summary>
     /// 转换为 ResilientHttpExecutor 的 RetryConfig — 请求-响应型重试配置

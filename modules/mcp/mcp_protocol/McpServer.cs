@@ -80,7 +80,7 @@ public class McpServer {
                 break;
             }
             if (string.IsNullOrEmpty(line)) {
-                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("McpServer.DelayMs"), cancellationToken).ConfigureAwait(false);
                 continue;
             }
 

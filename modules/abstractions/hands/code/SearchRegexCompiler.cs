@@ -9,7 +9,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// <para>正则超时 5s 防御灾难性回溯(fallback 引擎)。</para>
 /// </summary>
 public static class SearchRegexCompiler {
-    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RegexTimeout = FeatureFlagCatalog.GetTimeSpan("SearchRegexCompiler.RegexTimeoutMs");
 
     /// <summary>
     /// 编译正则表达式

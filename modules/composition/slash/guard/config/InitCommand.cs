@@ -163,7 +163,7 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
     /// 从 Hub /config/default 获取供应商配置 — Hub 不可达时抛异常
     /// </summary>
     private static async Task<HubConfigDefaultResponse> FetchHubConfigDefaultAsync(CancellationToken ct) {
-        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("InitCommand.TimeoutMs") };
         var response = await client.GetAsync("http://localhost:3457/config/default", ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"Hub /config/default 返回 {response.StatusCode}");

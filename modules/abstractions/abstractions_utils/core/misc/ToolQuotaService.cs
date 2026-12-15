@@ -8,7 +8,7 @@ public sealed record ToolQuotaConfig {
     public static readonly ToolQuotaConfig Default = new();
 
     /// <summary>计次时间窗口，默认1分钟</summary>
-    public TimeSpan Window { get; init; } = TimeSpan.FromMinutes(1);
+    public TimeSpan Window { get; init; } = FeatureFlagCatalog.GetTimeSpan("ToolQuotaService.WindowMs");
 
     /// <summary>窗口内调用次数阈值，达到则触发强烈重复性警告，默认20次</summary>
     public int Threshold { get; init; } = 20;

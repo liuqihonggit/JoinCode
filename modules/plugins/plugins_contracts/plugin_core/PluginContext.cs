@@ -78,7 +78,7 @@ public sealed class PluginContext {
             try { await work(token).ConfigureAwait(false); } catch (OperationCanceledException) { } catch (Exception ex) { Console.WriteLine($"[{pluginName}] 后台任务异常: {ex.Message}"); }
         }, token);
 
-        var wait = waitOnUnload ?? TimeSpan.FromSeconds(2);
+        var wait = waitOnUnload ?? FeatureFlagCatalog.GetTimeSpan("PluginContext.DurationMs");
         _undoChain.Add(new NonEmptyUndo(() => WaitForBackgroundTaskExit(task, wait, pluginName)));
         return task;
     }

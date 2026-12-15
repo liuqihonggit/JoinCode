@@ -37,7 +37,7 @@ public sealed class StreamTokenDetector : IDisposable {
         ArgumentOutOfRangeException.ThrowIfLessThan(requiredRepeats, 2);
 
         var tokenWindow = new RingBuffer<string>(RingBuffer<string>.RoundUpToPowerOfTwo(windowCapacity));
-        var interval = detectInterval ?? TimeSpan.FromMilliseconds(100);
+        var interval = detectInterval ?? FeatureFlagCatalog.GetTimeSpan("StreamTokenDetector.DurationMs");
         var cts = new CancellationTokenSource();
         var detector = new StreamTokenDetector(tokenWindow, interval, minPatternLength, requiredRepeats, maxPatternLength, cts);
         try {

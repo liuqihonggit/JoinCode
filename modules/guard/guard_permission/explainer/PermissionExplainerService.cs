@@ -10,7 +10,7 @@ namespace Core.Permission;
 /// </summary>
 public sealed class PermissionExplainerService : IPermissionExplainer {
     /// <summary>解释请求的等待上限 — 超时即视为不可用（不阻塞对话框）。</summary>
-    internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(20);
+    internal static readonly TimeSpan DefaultTimeout = FeatureFlagCatalog.GetTimeSpan("PermissionExplainerService.DefaultTimeoutMs");
 
     private static readonly ChatOptions ExplainChatOptions = new() {
         Temperature = 0.2f,

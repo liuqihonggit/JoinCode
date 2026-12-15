@@ -9,7 +9,7 @@ namespace McpToolDispatch;
 /// <para>公共引擎 PollUntilAsync 消除两个 wait 方法的重复,各方法只传 poll + progressMessage</para>
 /// </summary>
 internal static class GitHubRunPoller {
-    private static readonly TimeSpan MaxPollInterval = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan MaxPollInterval = FeatureFlagCatalog.GetTimeSpan("GitHubRunPoller.MaxPollIntervalMs");
 
     // === 公共轮询引擎(状态机驱动) ===
 

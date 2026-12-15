@@ -95,7 +95,7 @@ public class ProcessToolHandlers {
         if (process is null)
             return ToolResultBuilder.Error().WithText($"启动失败: {fileName}").Build();
 
-        await Task.Delay(500, ct).ConfigureAwait(false);
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("ProcessToolHandlers.DelayMs"), ct).ConfigureAwait(false);
 
         return ToolResultBuilder.Success()
             .WithText($"已启动: {fileName} PID={process.Id}")

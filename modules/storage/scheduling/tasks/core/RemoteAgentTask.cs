@@ -102,7 +102,7 @@ public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgen
             } catch (Exception ex) when (remainingRetries > 0) {
                 _logger?.LogWarning(ex, "Remote agent task {TaskId} failed, retrying ({RetriesLeft} left)", definition.TaskId, remainingRetries);
                 remainingRetries--;
-                await Task.Delay(TimeSpan.FromMilliseconds(500 * (definition.MaxRetries - remainingRetries)), ct).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromMilliseconds(FeatureFlagCatalog.GetLong("RemoteAgentTask.BackoffBaseMs") * (definition.MaxRetries - remainingRetries)), ct).ConfigureAwait(false);
             } catch (Exception ex) {
                 var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
                 RecordRemoteMetrics("execute", false);

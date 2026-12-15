@@ -314,7 +314,7 @@ internal sealed partial class DshWebHost {
             new DshJobRowsFrame { Jobs = [.. jobs] }, DshJsonContext.Default.DshJobRowsFrame));
 
     /// <summary>后台任务轮询间隔（引擎是拉取式快照；500ms 足够覆盖任务面板刷新）</summary>
-    private static readonly TimeSpan JobPollInterval = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan JobPollInterval = FeatureFlagCatalog.GetTimeSpan("DshWebHost.JobPollIntervalMs");
 
     /// <summary>
     /// 打开终端跟随流（TASK066 C3）：snapshot（屏幕基线 + 元数据）→ output/state 增量。

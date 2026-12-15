@@ -4,7 +4,7 @@ namespace McpClient;
 /// MCP 请求头辅助方法 — 提供动态请求头获取和请求头合并功能
 /// </summary>
 public static class McpHeadersHelper {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Timeout = FeatureFlagCatalog.GetTimeSpan("McpHeadersHelper.TimeoutMs");
 
     /// <summary>
     /// 执行 headersHelper 命令获取动态请求头 — 通过子进程执行命令，解析 JSON 输出为请求头字典

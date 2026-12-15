@@ -33,7 +33,7 @@ public sealed partial class GoalHeartbeat : ActorBase<IGoalHeartbeatCommand, Uni
     /// <param name="clock">可选时钟服务，缺省使用系统时钟</param>
     public GoalHeartbeat(TimeSpan? heartbeatInterval = null, ILogger<GoalHeartbeat>? logger = null, IClockService? clock = null)
         : base() {
-        _heartbeatInterval = heartbeatInterval ?? TimeSpan.FromSeconds(30);
+        _heartbeatInterval = heartbeatInterval ?? FeatureFlagCatalog.GetTimeSpan("GoalHeartbeat.DurationMs");
         _logger = logger;
         _clock = clock ?? SystemClockService.Instance;
         _timers = new ActorTimers<IGoalHeartbeatCommand>(this);

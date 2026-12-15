@@ -148,10 +148,10 @@ public static class Program {
         var texts = new List<string>();
         string? error = null;
         var finished = false;
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var cts = new CancellationTokenSource(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.CancelAfterMs"));
         try {
             while (!cts.Token.IsCancellationRequested && !finished) {
-                await Task.Delay(100, cts.Token).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.Delay1Ms"), cts.Token).ConfigureAwait(false);
                 foreach (var evt in session.Client.DrainEvents()) {
                     switch (evt) {
                         case BridgeEvent.AssistantMessage(var text, _, _, _, _, _):
@@ -202,7 +202,7 @@ public static class Program {
         var tokenTotal = 0;
         var assistantMessages = new List<string>();
         while (sw.ElapsedMilliseconds < 60_000) {
-            await Task.Delay(100).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.Delay2Ms")).ConfigureAwait(false);
             foreach (var evt in session.Client.DrainEvents()) {
                 switch (evt) {
                     case BridgeEvent.TurnStarted:
@@ -246,7 +246,7 @@ public static class Program {
         using var cts = new CancellationTokenSource(timeout);
         try {
             while (!cts.Token.IsCancellationRequested) {
-                await Task.Delay(100, cts.Token).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.Delay3Ms"), cts.Token).ConfigureAwait(false);
                 foreach (var evt in session.Client.DrainEvents()) {
                     if (evt is BridgeEvent.TurnCompleted or BridgeEvent.TurnInterrupted or BridgeEvent.Error) {
                         return;
@@ -502,7 +502,7 @@ public static class Program {
 
         // TASK078 — 等待后台引擎加载完成（5s 超时 — 引擎卡住时不阻塞退出）
         try {
-            await Task.WhenAny(engineLoadTask, Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+            await Task.WhenAny(engineLoadTask, Task.Delay(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.DelayMs"))).ConfigureAwait(false);
         } catch { }
         try {
             await engineLoadTask.ConfigureAwait(false);
@@ -582,7 +582,7 @@ public static class Program {
 
         var path = Path.Combine(Path.GetTempPath(), "claude_cli_latest_screenshot.png");
         try {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var timeout = new CancellationTokenSource(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.CancelAfter1Ms"));
             using var process = new System.Diagnostics.Process();
             process.StartInfo = new System.Diagnostics.ProcessStartInfo {
                 FileName = "powershell",
@@ -721,7 +721,7 @@ public static class Program {
     ///（短形态 #NNN 不展开，完整形态 owner/repo#NNN 不受影响）。5s 超时守卫防启动挂起。</summary>
     private static async Task<string?> ResolveIssueOwnerRepoAsync() {
         try {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var timeout = new CancellationTokenSource(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.CancelAfter2Ms"));
             using var process = new System.Diagnostics.Process();
             process.StartInfo = new System.Diagnostics.ProcessStartInfo {
                 FileName = "git",
@@ -798,7 +798,7 @@ public static class Program {
             }
 
             pump.Drain(keys.Add);
-            await Task.Delay(10).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.Delay4Ms")).ConfigureAwait(false);
         }
 
         pump.Drain(keys.Add);

@@ -308,7 +308,7 @@ public sealed partial class LoopInterventionMiddleware : ServiceEntity, IChatMid
             prompt += AttentionFatigueDetector.GetFatiguePrompt();
 
         const string inductionKey = "loop-intervention-health";
-        var inductionInterval = TimeSpan.FromMinutes(10);
+        var inductionInterval = FeatureFlagCatalog.GetTimeSpan("LoopInterventionMiddleware.InductionIntervalMs");
         if (LowFrequencyInductionService.ShouldInduce(inductionKey, inductionInterval)) {
             prompt += LowFrequencyInductionService.GetInductionPrompt(inductionKey, "循环干预健康检查");
             LowFrequencyInductionService.RecordInduction(inductionKey);

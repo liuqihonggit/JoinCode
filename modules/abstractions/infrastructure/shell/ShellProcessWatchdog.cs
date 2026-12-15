@@ -39,7 +39,7 @@ public sealed class ShellProcessWatchdog : ActorBase<IShellWatchdogCommand, Unit
         : base() {
         _logger = logger;
         _timers = new ActorTimers<IShellWatchdogCommand>(this);
-        _timers.StartPeriodicTimer("check", new ShellCheckAllTickCmd(), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        _timers.StartPeriodicTimer("check", new ShellCheckAllTickCmd(), FeatureFlagCatalog.GetTimeSpan("ShellProcessWatchdog.IntervalMs"), FeatureFlagCatalog.GetTimeSpan("ShellProcessWatchdog.Interval1Ms"));
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ public sealed class ShellProcessWatchdog : ActorBase<IShellWatchdogCommand, Unit
             CheckAllProcesses();
             break;
             case ShellSystemResumedCmd:
-            await Task.Delay(2000, ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("ShellProcessWatchdog.DelayMs"), ct).ConfigureAwait(false);
             CheckAllProcesses();
             break;
         }

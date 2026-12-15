@@ -570,7 +570,7 @@ internal static class CliToolCommand {
     /// <summary>超时后尽力取回已产生的输出 — 进程已被杀，读取可能立即完成，也可能拿不到。</summary>
     private static async Task<string> ReadPartialAsync(Task<string> readTask) {
         try {
-            return await readTask.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            return await readTask.WaitAsync(FeatureFlagCatalog.GetTimeSpan("CliToolCommand.WaitTimeoutMs")).ConfigureAwait(false);
         } catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or InvalidOperationException) {
             return string.Empty;
         }

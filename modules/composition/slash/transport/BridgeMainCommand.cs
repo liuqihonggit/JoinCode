@@ -176,7 +176,7 @@ public sealed class BridgeMainCommand {
 
         // 创建 HTTP 客户端
         var httpClient = new HttpClient {
-            Timeout = TimeSpan.FromSeconds(30),
+            Timeout = FeatureFlagCatalog.GetTimeSpan("BridgeMainCommand.TimeoutMs"),
         };
 
         // 创建 API 客户端

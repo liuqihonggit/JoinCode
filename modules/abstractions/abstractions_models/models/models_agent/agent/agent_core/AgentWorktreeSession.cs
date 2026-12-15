@@ -145,7 +145,7 @@ public sealed record WorktreeOptions {
     /// <summary>
     /// 过期时间（默认 30 天）
     /// </summary>
-    public TimeSpan StaleTimeout { get; init; } = TimeSpan.FromDays(30);
+    public TimeSpan StaleTimeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("AgentWorktreeSession.StaleTimeoutMs");
 
     /// <summary>
     /// 过期时间（小时，便捷属性）

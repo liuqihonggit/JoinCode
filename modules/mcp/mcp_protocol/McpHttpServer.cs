@@ -208,7 +208,7 @@ public sealed class McpHttpServer : ServiceEntity {
                     await writer.WriteLineAsync().ConfigureAwait(false);
                     await writer.FlushAsync(ct).ConfigureAwait(false);
                 } else {
-                    await Task.Delay(100, ct).ConfigureAwait(false);
+                    await Task.Delay(FeatureFlagCatalog.GetTimeSpan("McpHttpServer.DelayMs"), ct).ConfigureAwait(false);
                 }
             }
         } catch (OperationCanceledException) { } finally {

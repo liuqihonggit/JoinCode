@@ -8,7 +8,7 @@ namespace JoinCode.Guard.Configuration.ConfigRoot;
 /// </summary>
 public sealed class UnifiedConfigRoot : IConfigRoot {
     private const string CacheKeyPrefix = "cfg:";
-    private static readonly TimeSpan CacheSlidingExpiration = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan CacheSlidingExpiration = FeatureFlagCatalog.GetTimeSpan("ConfigRoot.CacheSlidingExpirationMs");
     private const int CacheEntrySize = 1;
     private readonly IConfigLayer _user;
     private readonly IConfigLayer _pro;

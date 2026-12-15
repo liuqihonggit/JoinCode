@@ -3,7 +3,7 @@ namespace JoinCode.Rg;
 /// <summary>按职责从 RgSubCommand.cs 提取。</summary>
 internal static class RgStreamRunner {
     /// <summary>猜测 stdin 时的等待上限：超时即判定「没有管道数据」，报错退出而不是挂死。</summary>
-    internal static readonly TimeSpan InferredStdinTimeout = TimeSpan.FromSeconds(3);
+    internal static readonly TimeSpan InferredStdinTimeout = FeatureFlagCatalog.GetTimeSpan("RgStreamRunner.InferredStdinTimeoutMs");
 
     internal static bool CanStream(RgOptions opts) =>
         opts.Output.Stream

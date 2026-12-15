@@ -87,7 +87,7 @@ public sealed record ShannonEntropyConfig {
     /// 二次确认时间窗口 — Suspected 状态下在此窗口内再次触发则确认死循环
     /// 窗口超时则复位到 Monitoring（误报消除）
     /// </summary>
-    public TimeSpan ConfirmationWindow { get; init; } = TimeSpan.FromSeconds(5);
+    public TimeSpan ConfirmationWindow { get; init; } = FeatureFlagCatalog.GetTimeSpan("LoopInterventionOptions.ConfirmationWindowMs");
 }
 
 /// <summary>

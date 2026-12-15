@@ -36,7 +36,7 @@ internal sealed class PollingGraphScheduler : IGraphScheduler {
                     return NodeCompletionOutcome.Continue;
                 try {
                     using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    waitCts.CancelAfter(TimeSpan.FromSeconds(1));
+                    waitCts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("PollingGraphScheduler.CancelAfterMs"));
                     if (!await context.NodeCompletedSignal.Reader.WaitToReadAsync(waitCts.Token).ConfigureAwait(false)) {
                         return NodeCompletionOutcome.Continue;
                     }

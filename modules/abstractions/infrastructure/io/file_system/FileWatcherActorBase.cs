@@ -11,7 +11,7 @@ namespace IO.FileSystem;
 public abstract class FileWatcherActorBase : ActorBase<FileWatcherCommand, Unit> {
     private IFileSystemWatcher? _watcher;
     private readonly Dictionary<string, DateTimeOffset> _internalWrites = new(StringComparer.Ordinal);
-    private TimeSpan _internalWriteWindow = TimeSpan.FromSeconds(5);
+    private TimeSpan _internalWriteWindow = FeatureFlagCatalog.GetTimeSpan("FileWatcherActorBase._internalWriteWindowMs");
     private volatile bool _disposing;
 
     /// <summary>文件系统抽象 — 子类可访问用于路径检查等</summary>

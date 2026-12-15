@@ -19,7 +19,7 @@ internal static class HubLaunchCoordinator {
             return null;
 
         try {
-            using var healthClient = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
+            using var healthClient = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("HubLaunchCoordinator.TimeoutMs") };
             var healthResponse = await healthClient.GetAsync("http://localhost:3457/health").ConfigureAwait(false);
             if (!healthResponse.IsSuccessStatusCode) return null;
 
@@ -403,7 +403,7 @@ internal static class HubLaunchCoordinator {
 
     private static async Task<bool> IsHubServerRunningAsync(string endpoint) {
         try {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
+            using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("HubLaunchCoordinator.Timeout1Ms") };
             var response = await client.GetAsync($"{endpoint}/health").ConfigureAwait(false);
             return response.IsSuccessStatusCode;
         } catch {
@@ -422,7 +422,7 @@ internal static class HubLaunchCoordinator {
     /// <returns>挂载的 agent 数；不可达时为 <see langword="null"/>。</returns>
     private static async Task<int?> ReadHubAgentsAsync(string endpoint) {
         try {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
+            using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("HubLaunchCoordinator.Timeout2Ms") };
             var json = await client.GetStringAsync($"{endpoint}/health").ConfigureAwait(false);
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             return doc.RootElement.TryGetProperty("agents", out var agents)

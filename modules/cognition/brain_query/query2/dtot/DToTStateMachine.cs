@@ -49,7 +49,7 @@ internal static class DToTFacts {
 /// </summary>
 internal sealed class DToTStateMachine {
     private static readonly int MaxSteps = FeatureFlagCatalog.GetInt("DToTStateMachine.MaxSteps"); // yaml默认 64
-    private static readonly TimeSpan SupplementWindow = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan SupplementWindow = FeatureFlagCatalog.GetTimeSpan("DToTStateMachine.SupplementWindowMs");
 
     private readonly DToTGraph _graph;
     private readonly IDToTProbeExecutor _probes;

@@ -28,7 +28,7 @@ public sealed class VcrOptions {
     /// <summary>
     /// 请求超时时间
     /// </summary>
-    public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan RequestTimeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("VcrOptions.RequestTimeoutMs");
 
     /// <summary>
     /// 是否启用严格回放模式（未匹配到录制交互时抛出异常）

@@ -8,10 +8,10 @@ public sealed class SubprocessResiliencePolicy {
     public required string Name { get; init; }
 
     /// <summary>写入标准输入的超时时间，默认 10 秒</summary>
-    public TimeSpan WriteTimeout { get; init; } = TimeSpan.FromSeconds(10);
+    public TimeSpan WriteTimeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("SubprocessResiliencePolicy.WriteTimeoutMs");
 
     /// <summary>读取标准输出的超时时间，默认 30 秒</summary>
-    public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan ReadTimeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("SubprocessResiliencePolicy.ReadTimeoutMs");
 
     /// <summary>健康检查配置</summary>
     public HealthCheckConfig HealthCheck { get; init; } = new();
@@ -22,7 +22,7 @@ public sealed class SubprocessResiliencePolicy {
     /// <summary>断路器配置，默认失败阈值 5、开启 60 秒</summary>
     public CircuitBreakerConfig CircuitBreaker { get; init; } = new() {
         FailureThreshold = 5,
-        OpenDuration = TimeSpan.FromSeconds(60),
+        OpenDuration = FeatureFlagCatalog.GetTimeSpan("SubprocessResiliencePolicy.OpenDurationMs"),
     };
 
     /// <summary>
@@ -35,24 +35,24 @@ public sealed class SubprocessResiliencePolicy {
     /// <summary>桥接子进程默认策略 — 10s 写超时、30s 读超时、最多 3 次重启</summary>
     public static SubprocessResiliencePolicy BridgeDefault => new() {
         Name = "bridge-subprocess",
-        WriteTimeout = TimeSpan.FromSeconds(10),
-        ReadTimeout = TimeSpan.FromSeconds(30),
+        WriteTimeout = FeatureFlagCatalog.GetTimeSpan("SubprocessResiliencePolicy.WriteTimeout1Ms"),
+        ReadTimeout = FeatureFlagCatalog.GetTimeSpan("SubprocessResiliencePolicy.ReadTimeout1Ms"),
         MaxRestarts = 3,
     };
 
     /// <summary>Doctor 子进程默认策略 — 10s 写超时、30s 读超时、最多 3 次重启</summary>
     public static SubprocessResiliencePolicy DoctorDefault => new() {
         Name = "doctor-subprocess",
-        WriteTimeout = TimeSpan.FromSeconds(10),
-        ReadTimeout = TimeSpan.FromSeconds(30),
+        WriteTimeout = FeatureFlagCatalog.GetTimeSpan("SubprocessResiliencePolicy.WriteTimeout2Ms"),
+        ReadTimeout = FeatureFlagCatalog.GetTimeSpan("SubprocessResiliencePolicy.ReadTimeout2Ms"),
         MaxRestarts = 3,
     };
 
     /// <summary>沙箱卫星进程默认策略 — 不重启，不健康时直接 Kill</summary>
     public static SubprocessResiliencePolicy SandboxDefault => new() {
         Name = "sandbox-satellite",
-        WriteTimeout = TimeSpan.FromSeconds(10),
-        ReadTimeout = TimeSpan.FromSeconds(30),
+        WriteTimeout = FeatureFlagCatalog.GetTimeSpan("SubprocessResiliencePolicy.WriteTimeout3Ms"),
+        ReadTimeout = FeatureFlagCatalog.GetTimeSpan("SubprocessResiliencePolicy.ReadTimeout3Ms"),
         MaxRestarts = 0,
         HealthCheck = new HealthCheckConfig { Action = UnhealthyAction.Kill },
     };

@@ -7,12 +7,12 @@ namespace McpToolRegistry;
 /// </summary>
 public sealed class UrgencyAnalyzer : IAestheticAnalyzer {
     private const string CooldownKey = "urgency";
-    private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan Cooldown = FeatureFlagCatalog.GetTimeSpan("UrgencyAnalyzer.CooldownMs");
     private readonly CooldownService _cooldown;
     private static readonly Regex UrgencyKeywordsRegex = new(
         @"(没有弄好|没有弄对|没弄好|没弄对|不对|不对啊|不对呀|还有其他方法吗|还有别的办法吗|不行|不行啊|搞不定|搞不了|做不好|做不了|救命|求求你|求你了|快点|赶紧|抓紧|快一点|马上|立刻|急|急用|着急|催|催我)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
-        TimeSpan.FromMilliseconds(50));
+        FeatureFlagCatalog.GetTimeSpan("UrgencyAnalyzer.DurationMs"));
 
     /// <summary>
     /// 构造迫切分析器 — 注入可选冷却服务，默认用全局单例

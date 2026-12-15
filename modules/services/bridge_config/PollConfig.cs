@@ -12,7 +12,7 @@ public sealed partial class PollConfig {
     public static readonly int DefaultMaxIntervalMs = FeatureFlagCatalog.GetInt("PollConfig.DefaultMaxIntervalMs"); // yaml默认 30000
 
     /// <summary>默认退避倍数</summary>
-    public const double DefaultBackoffMultiplier = 1.5;
+    public static readonly double DefaultBackoffMultiplier = FeatureFlagCatalog.GetDouble("PollConfig.DefaultBackoffMultiplier"); // yaml默认 1.5
 
     /// <summary>默认抖动百分比</summary>
     public static readonly double DefaultJitterPercent = FeatureFlagCatalog.GetDouble("PollConfig.DefaultJitterPercent"); // yaml默认 0.1

@@ -13,9 +13,9 @@ public sealed class KvStoreTtlCleanupService : PeriodicBackgroundServiceBase {
     private readonly ILogger<KvStoreTtlCleanupService>? _logger;
 
     /// <inheritdoc/>
-    protected override TimeSpan InitialDelay => TimeSpan.FromSeconds(30);
+    protected override TimeSpan InitialDelay => FeatureFlagCatalog.GetTimeSpan("KvStoreTtlCleanupService.DurationMs");
     /// <inheritdoc/>
-    protected override TimeSpan Interval => TimeSpan.FromHours(24);
+    protected override TimeSpan Interval => FeatureFlagCatalog.GetTimeSpan("KvStoreTtlCleanupService.Duration1Ms");
     /// <inheritdoc/>
     protected override IClockService Clock => _clock;
     /// <inheritdoc/>

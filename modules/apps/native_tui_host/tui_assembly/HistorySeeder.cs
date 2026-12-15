@@ -8,7 +8,7 @@ namespace NativeTui.Host;
 public static class HistorySeeder
 {
     /// <summary>扫描会话数（项目过滤前取样的窗口）。</summary>
-    private const int ScanSessions = 15;
+    private static readonly int ScanSessions = FeatureFlagCatalog.GetInt("HistorySeeder.ScanSessions"); // yaml默认 15
 
     /// <summary>参与种子的同项目会话数上限。</summary>
     private const int MaxProjectSessions = 5;

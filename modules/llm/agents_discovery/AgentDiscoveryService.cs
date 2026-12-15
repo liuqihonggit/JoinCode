@@ -94,7 +94,7 @@ public sealed partial class AgentDiscoveryService : ServiceEntity, IAgentDiscove
     public async Task<IReadOnlyList<AgentRegistryInfo>> DiscoverAsync(CancellationToken cancellationToken = default) {
         var agents = await ReadRegistryAsync(cancellationToken).ConfigureAwait(false);
         var now = _clock.GetUtcNow();
-        return agents.Where(a => now - a.LastHeartbeat < TimeSpan.FromSeconds(30)).ToList();
+        return agents.Where(a => now - a.LastHeartbeat < FeatureFlagCatalog.GetTimeSpan("AgentDiscoveryService.AThresholdMs")).ToList();
     }
 
     /// <summary>
@@ -109,7 +109,7 @@ public sealed partial class AgentDiscoveryService : ServiceEntity, IAgentDiscove
     /// 启动心跳循环 — 定期更新心跳时间
     /// </summary>
     public async Task StartHeartbeatLoopAsync(string agentId, string sessionId, TimeSpan? interval = null, CancellationToken cancellationToken = default) {
-        var heartbeatInterval = interval ?? TimeSpan.FromSeconds(10);
+        var heartbeatInterval = interval ?? FeatureFlagCatalog.GetTimeSpan("AgentDiscoveryService.DurationMs");
         using var timer = new PeriodicTimer(heartbeatInterval);
 
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false)) {
@@ -124,7 +124,7 @@ public sealed partial class AgentDiscoveryService : ServiceEntity, IAgentDiscove
 
     private async Task UpdateRegistryAsync(Action<List<AgentRegistryInfo>> update, CancellationToken cancellationToken) {
         var fs = _fs;
-        await using var fileLock = await NamedMutexMailboxLock.AcquireAsync(_registryPath, TimeSpan.FromSeconds(10), cancellationToken, _logger).ConfigureAwait(false);
+        await using var fileLock = await NamedMutexMailboxLock.AcquireAsync(_registryPath, FeatureFlagCatalog.GetTimeSpan("AgentDiscoveryService.AcquireTimeoutMs"), cancellationToken, _logger).ConfigureAwait(false);
 
         var agents = await ReadRegistryRawAsync(fs, cancellationToken).ConfigureAwait(false);
         update(agents);
@@ -136,7 +136,7 @@ public sealed partial class AgentDiscoveryService : ServiceEntity, IAgentDiscove
         if (!fs.FileExists(_registryPath))
             return [];
 
-        await using var fileLock = await NamedMutexMailboxLock.AcquireAsync(_registryPath, TimeSpan.FromSeconds(10), cancellationToken, _logger).ConfigureAwait(false);
+        await using var fileLock = await NamedMutexMailboxLock.AcquireAsync(_registryPath, FeatureFlagCatalog.GetTimeSpan("AgentDiscoveryService.AcquireTimeout1Ms"), cancellationToken, _logger).ConfigureAwait(false);
         return await ReadRegistryRawAsync(fs, cancellationToken).ConfigureAwait(false);
     }
 

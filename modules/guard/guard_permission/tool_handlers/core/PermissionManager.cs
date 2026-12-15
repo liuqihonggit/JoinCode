@@ -18,7 +18,7 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
     /// <summary>
     /// 缓存过期时间
     /// </summary>
-    public TimeSpan CacheExpiration { get; set; } = TimeSpan.FromMinutes(5);
+    public TimeSpan CacheExpiration { get; set; } = FeatureFlagCatalog.GetTimeSpan("PermissionManager.CacheExpirationMs");
 
     /// <summary>
     /// 创建权限管理器
@@ -124,7 +124,7 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
         // 对齐 TS allowedPrompts: 将语义级Bash权限注册为临时批准
         // prompt 是语义描述（如"run tests"），映射到 Bash 工具的临时批准
         // 当前实现：将 prompt 作为 Bash 工具的临时批准，有效期 30 分钟
-        ApproveToolTemporarily(ShellToolNameEnumConstants.Bash, TimeSpan.FromMinutes(30));
+        ApproveToolTemporarily(ShellToolNameEnumConstants.Bash, FeatureFlagCatalog.GetTimeSpan("PermissionManager.DurationMs"));
 
         _logger?.LogInformation("已添加语义级Bash权限: Prompt={Prompt}", prompt);
         return Task.CompletedTask;

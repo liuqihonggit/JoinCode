@@ -7,7 +7,7 @@ namespace Services.Web;
 /// </summary>
 public sealed partial class BraveSearchProvider : SearchProviderBase {
     private const string Endpoint = "https://api.search.brave.com/res/v1/web/search";
-    private const int DefaultPriority = 300;
+    private static readonly int DefaultPriority = FeatureFlagCatalog.GetInt("BraveSearchProvider.DefaultPriority"); // yaml默认 300
 
     private const string DefaultApiKeyEnvVar = "BRAVE_API_KEY";
 

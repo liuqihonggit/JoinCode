@@ -294,7 +294,7 @@ public static class EditDiagnosticBuilder {
         };
     }
 
-    private const int SimilarSnippetContextLines = 3;
+    private static readonly int SimilarSnippetContextLines = FeatureFlagCatalog.GetInt("EditDiagnosticBuilder.SimilarSnippetContextLines"); // yaml默认 3
 
     /// <summary>
     /// 计算 fileLines[start..start+windowSize] 与 oldLines 的 Jaccard 相似度。

@@ -297,3 +297,15 @@ params:
     type: int
     default: 24
     description: "默认视口行数（宿主设置前的占位 — 常见 24 行终端）。"
+  - key: ReplShell.BashDirectTimeoutMs
+    type: long
+    default: 30000
+    description: "Bash 直通命令超时（毫秒）"
+  - key: ReplShell.ImageNotFoundNoticeMs
+    type: long
+    default: 1000
+    description: "剪贴板未找到图片提示停留时长（毫秒）"
+  - key: UiStateController.NoPromptNoticeMs
+    type: long
+    default: 3000
+    description: "未注入提示词时提示停留时长（毫秒）"

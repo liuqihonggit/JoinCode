@@ -18,8 +18,8 @@ public sealed class SubmoduleParallelDownloader {
     private readonly IGitCommandRunner _gitRunner;
     private readonly ILogger<SubmoduleParallelDownloader>? _logger;
 
-    private static readonly TimeSpan LatencyThreshold = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan LatencyThreshold = FeatureFlagCatalog.GetTimeSpan("SubmoduleParallelDownloader.LatencyThresholdMs");
+    private static readonly TimeSpan ProbeTimeout = FeatureFlagCatalog.GetTimeSpan("SubmoduleParallelDownloader.ProbeTimeoutMs");
 
     /// <summary>
     /// 构造自适应子模块下载器。

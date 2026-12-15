@@ -136,7 +136,7 @@ public sealed class BackpressureChannel<T> : IAsyncDisposable where T : notnull 
         _lastNotifiedLevel = level;
         var delay = level switch {
             WatermarkLevel.Critical => CalculateCriticalDelay(Count, _config.EffectiveHighWatermark),
-            WatermarkLevel.High => TimeSpan.FromMilliseconds(50),
+            WatermarkLevel.High => FeatureFlagCatalog.GetTimeSpan("BackpressureChannel.DurationMs"),
             WatermarkLevel.Normal => TimeSpan.Zero,
             _ => TimeSpan.Zero
         };

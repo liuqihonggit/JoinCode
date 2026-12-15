@@ -44,7 +44,7 @@ public sealed partial class CodeCacheMiddleware : ServiceEntity, ICodeMiddleware
 
         // 缓存写入
         if (context.Result is not null) {
-            await _cacheService.SetAsync(cacheKey, context.Result, TimeSpan.FromHours(1), ct).ConfigureAwait(false);
+            await _cacheService.SetAsync(cacheKey, context.Result, FeatureFlagCatalog.GetTimeSpan("CodeCacheMiddleware.DurationMs"), ct).ConfigureAwait(false);
         }
     }
 }

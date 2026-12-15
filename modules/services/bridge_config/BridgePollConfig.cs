@@ -54,7 +54,7 @@ public static class BridgePollConfig {
     private static readonly int MinReclaimMs = FeatureFlagCatalog.GetInt("BridgePollConfig.MinReclaimMs"); // yaml默认 1
 
     /// <summary>5分钟缓存刷新窗口 — 对齐 TS 端 getFeatureValue_CACHED_WITH_REFRESH</summary>
-    private static readonly TimeSpan _cacheRefreshWindow = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan _cacheRefreshWindow = FeatureFlagCatalog.GetTimeSpan("BridgePollConfig._cacheRefreshWindowMs");
 
     private static volatile BridgePollIntervalConfig? _cachedConfig;
     private static long _lastRefreshTicks;

@@ -197,11 +197,11 @@ public static partial class ServiceRegistration {
         };
 
         var defaultPolicy = ResiliencePolicy.LlmDefault("LLM");
-        var defaultRetry = defaultPolicy.Retry ?? new RetryConfig { MaxRetries = 3, BaseDelay = TimeSpan.FromSeconds(1), MaxDelay = TimeSpan.FromSeconds(30) };
+        var defaultRetry = defaultPolicy.Retry ?? new RetryConfig { MaxRetries = 3, BaseDelay = FeatureFlagCatalog.GetTimeSpan("ServiceRegistration.BaseDelayMs"), MaxDelay = FeatureFlagCatalog.GetTimeSpan("ServiceRegistration.MaxDelayMs") };
         var policy = retryOptions is not null
             ? new ResiliencePolicy {
                 Name = "LLM",
-                OperationTimeout = TimeSpan.FromSeconds(30),
+                OperationTimeout = FeatureFlagCatalog.GetTimeSpan("ServiceRegistration.OperationTimeoutMs"),
                 Retry = retryConfig,
             }
             : new ResiliencePolicy {

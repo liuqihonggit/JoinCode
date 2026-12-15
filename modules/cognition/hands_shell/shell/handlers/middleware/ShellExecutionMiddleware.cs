@@ -117,7 +117,7 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
             } catch (Exception ex) {
                 logger?.LogWarning(ex, "进度报告发送失败");
             }
-        }, null, TimeSpan.FromMilliseconds(SystemActuatorBackgroundConstants.ProgressThresholdMs), TimeSpan.FromSeconds(1));
+        }, null, TimeSpan.FromMilliseconds(SystemActuatorBackgroundConstants.ProgressThresholdMs), FeatureFlagCatalog.GetTimeSpan("ShellExecutionMiddleware.DurationMs"));
     }
 
     /// <summary>

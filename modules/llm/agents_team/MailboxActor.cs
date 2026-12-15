@@ -58,7 +58,7 @@ internal sealed class MailboxActor : ActorBase<MailboxCommand, Unit> {
     private async ValueTask AppendMessageCoreAsync(MailboxMessage message, CancellationToken ct) {
         var line = JsonSerializer.Serialize(message, MailboxJsonContext.Default.CoordinatorMessage);
         if (_crossProcess) {
-            await using var fileLock = await NamedMutexMailboxLock.AcquireAsync(_filePath, TimeSpan.FromSeconds(30), ct, _logger, _fs).ConfigureAwait(false);
+            await using var fileLock = await NamedMutexMailboxLock.AcquireAsync(_filePath, FeatureFlagCatalog.GetTimeSpan("MailboxActor.AcquireTimeoutMs"), ct, _logger, _fs).ConfigureAwait(false);
             await _fs.AppendAllTextAsync(_filePath, line + '\n', ct).ConfigureAwait(false);
         } else {
             await _fs.AppendAllTextAsync(_filePath, line + '\n', ct).ConfigureAwait(false);
@@ -69,7 +69,7 @@ internal sealed class MailboxActor : ActorBase<MailboxCommand, Unit> {
         if (_crossProcess) {
             // 租约必须覆盖整个读-改-写：锁外读快照、锁内覆盖写会把窗口内的追加抹掉。
             // 租约跟随注入的文件系统，避免内容写在内存 FS、租约却落在物理盘。
-            await using var fileLock = await NamedMutexMailboxLock.AcquireAsync(_filePath, TimeSpan.FromSeconds(30), ct, _logger, _fs).ConfigureAwait(false);
+            await using var fileLock = await NamedMutexMailboxLock.AcquireAsync(_filePath, FeatureFlagCatalog.GetTimeSpan("MailboxActor.AcquireTimeout1Ms"), ct, _logger, _fs).ConfigureAwait(false);
             await MarkAsReadUnlockedAsync(messageIds, ct).ConfigureAwait(false);
         } else {
             await MarkAsReadUnlockedAsync(messageIds, ct).ConfigureAwait(false);

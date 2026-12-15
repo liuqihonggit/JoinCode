@@ -6,7 +6,7 @@ namespace JoinCode.Vision.Rendering;
 /// </summary>
 public sealed partial class QuadtreeRenderer : IQuadtreeRenderer {
     private readonly IQuadtreeAnnotator _annotator;
-    private const float BaseStrokeWidth = 2.0f;
+    private static readonly float BaseStrokeWidth = FeatureFlagCatalog.GetFloat("QuadtreeRenderer.BaseStrokeWidth"); // yaml默认 2.0
 
     /// <param name="annotator">四叉树标注器（用于 ZoomAsync 重新构建子图网格）</param>
     public QuadtreeRenderer(IQuadtreeAnnotator annotator) {

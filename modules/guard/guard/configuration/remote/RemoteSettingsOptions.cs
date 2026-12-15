@@ -13,7 +13,7 @@ public sealed class RemoteSettingsOptions : RemoteRefreshOptionsBase {
     /// <summary>
     /// 初始化远程设置刷新选项 — 刷新间隔默认 15 分钟,缓存过期默认 20 分钟
     /// </summary>
-    public RemoteSettingsOptions() : base(TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(20)) { }
+    public RemoteSettingsOptions() : base(FeatureFlagCatalog.GetTimeSpan("RemoteSettingsOptions.DurationMs"), FeatureFlagCatalog.GetTimeSpan("RemoteSettingsOptions.Duration1Ms")) { }
 
     /// <summary>
     /// 是否启用通知

@@ -175,7 +175,7 @@ public sealed class SecurityPatternsData {
 
     private static void ValidateRegex(string pattern, string source, YamlNode node, string field) {
         try {
-            _ = new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(5));
+            _ = new Regex(pattern, RegexOptions.None, FeatureFlagCatalog.GetTimeSpan("SecurityPatternsData.RegexTimeoutMs"));
         } catch (ArgumentException ex) {
             throw SimpleYaml.Fail(source, node, $"{field} 不是合法正则：{ex.Message}");
         }

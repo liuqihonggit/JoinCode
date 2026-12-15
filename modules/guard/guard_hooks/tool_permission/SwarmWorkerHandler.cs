@@ -28,7 +28,7 @@ public sealed partial class SwarmWorkerHandler : ServiceEntity {
     private readonly ILogger<SwarmWorkerHandler>? _logger;
     private readonly ISwarmPermissionCallbacks? _injectedCallbacks;
 
-    private static readonly TimeSpan LeaderResponseTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan LeaderResponseTimeout = FeatureFlagCatalog.GetTimeSpan("SwarmWorkerHandler.LeaderResponseTimeoutMs");
 
     /// <summary>
     /// 构造函数 — 注入可选的日志器和 Swarm 权限回调

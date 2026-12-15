@@ -40,7 +40,7 @@ public sealed class HostContextSyncService : IAsyncDisposable {
         _election = election ?? throw new ArgumentNullException(nameof(election));
         _snapshotProvider = snapshotProvider;
         _logger = logger;
-        _syncInterval = syncInterval ?? TimeSpan.FromSeconds(5);
+        _syncInterval = syncInterval ?? FeatureFlagCatalog.GetTimeSpan("HostContextSyncService.DurationMs");
         _cts = new CancellationTokenSource();
     }
 

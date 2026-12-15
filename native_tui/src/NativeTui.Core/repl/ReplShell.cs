@@ -234,7 +234,7 @@ public sealed partial class ReplShell
     /// <summary>解释请求取消源（对话框结束/收起/重开时取消在途请求 — 不让它跑完整超时）。</summary>
 
     /// <summary>bash 直通超时守卫（S10 接线 — 执行命令允许超时：30s 杀进程树返回部分输出 + Interrupted）。</summary>
-    private static readonly TimeSpan BashDirectTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan BashDirectTimeout = TimeSpan.FromMilliseconds(TuiParams.GetLong("ReplShell.BashDirectTimeoutMs")); // yaml默认 30000
 
     /// <summary>当前输入模式（TASK074 D1 — 对齐基准 inputModes.ts prompt/bash 两态；
     /// Bash 模式：空输入+! 进入，提交后退出回 Prompt；Esc+空输入退 Prompt）。</summary>
@@ -1770,7 +1770,7 @@ public sealed partial class ReplShell
             _uiState.ClipboardImageActive = false;
             if (attachment is null)
             {
-                _hostState.Notifications.Enqueue("剪贴板未找到图片", NotificationPriority.Immediate, TimeSpan.FromMilliseconds(1000));
+                _hostState.Notifications.Enqueue("剪贴板未找到图片", NotificationPriority.Immediate, TimeSpan.FromMilliseconds(TuiParams.GetLong("ReplShell.ImageNotFoundNoticeMs")));
                 continue;
             }
 

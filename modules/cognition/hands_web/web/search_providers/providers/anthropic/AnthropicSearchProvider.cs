@@ -6,7 +6,7 @@ namespace Services.Web;
 /// 优先级 500，由 <see cref="AnthropicWebSearchCore"/> 提供共享逻辑。
 /// </summary>
 public sealed partial class AnthropicSearchProvider : SearchProviderBase {
-    private const int DefaultPriority = 500;
+    private static readonly int DefaultPriority = FeatureFlagCatalog.GetInt("AnthropicSearchProvider.DefaultPriority"); // yaml默认 500
 
     private readonly IQueryService? _queryService;
     private readonly ProviderConfig? _providerConfig;

@@ -409,7 +409,7 @@ public sealed class V2ReplBridgeTransport : IReplBridgeTransport {
                 break;
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, "[V2Transport] SSE 读流错误，将重连");
-                await Task.Delay(1000, _heartbeatCts.Token).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("V2ReplBridgeTransport.DelayMs"), _heartbeatCts.Token).ConfigureAwait(false);
             }
         }
     }

@@ -155,7 +155,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
             return;
         }
 
-        var options = new WorktreeOptions { StaleTimeout = TimeSpan.FromDays(7) };
+        var options = new WorktreeOptions { StaleTimeout = FeatureFlagCatalog.GetTimeSpan("WorktreeCommand.StaleTimeoutMs") };
         var cleanedCount = await worktreeService.CleanupStaleWorktreesAsync(options, context.CancellationToken).ConfigureAwait(false);
 
         TerminalHelper.WriteLine($"{TerminalColors.Success}\n成功清理 {cleanedCount} 个过期 worktree{AnsiStyleEnumConstants.Reset}");

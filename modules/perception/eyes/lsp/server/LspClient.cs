@@ -85,7 +85,7 @@ public sealed partial class LspClient : ILspClient {
     /// <param name="cancellationToken">取消令牌</param>
     public async Task DisconnectAsync(CancellationToken cancellationToken = default) {
         await _channel.DisconnectAsync(
-            sendShutdownNotification: () => SendNotificationAsync(LspMethod.Shutdown.ToValue(), null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10)),
+            sendShutdownNotification: () => SendNotificationAsync(LspMethod.Shutdown.ToValue(), null, CancellationToken.None).WaitAsync(FeatureFlagCatalog.GetTimeSpan("LspClient.WaitTimeoutMs")),
             cancellationToken).ConfigureAwait(false);
 
         _router.NotificationReceived -= OnRouterNotificationReceived;

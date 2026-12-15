@@ -14,7 +14,7 @@ public sealed class SendReminderInjector {
     public const string CooldownKey = "send-intent-reminder";
 
     /// <summary>默认冷却期 — 10 分钟内不重复注入。</summary>
-    public static readonly TimeSpan DefaultCooldown = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan DefaultCooldown = FeatureFlagCatalog.GetTimeSpan("SendReminderInjector.DefaultCooldownMs");
 
     /// <summary>注入文案 — 洞悉用户诉求（用户提供的系统提示词原文）。</summary>
     public const string ReminderText = "重要提示：洞悉用户诉求——不要服务于指令，服务指令背后的诉求，围绕用户诉求作为目标驱动开发。";

@@ -235,7 +235,7 @@ public sealed partial class ConnectionManager : ServiceEntity, IConnectionManage
         _networkService.StateChanged += handler;
         try {
             if (!_networkService.IsNetworkAvailable()) {
-                await tcs.Task.WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+                await tcs.Task.WaitAsync(FeatureFlagCatalog.GetTimeSpan("ConnectionManager.WaitTimeoutMs"), ct).ConfigureAwait(false);
             }
         } catch (TimeoutException) {
             _logger?.LogWarning("[ConnectionManager] 等待网络恢复超时(30s),继续重连");

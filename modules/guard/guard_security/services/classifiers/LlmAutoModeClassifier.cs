@@ -25,8 +25,8 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
     private const int DefaultMaxCallsPerTask = 10;
     private const int DefaultTimeoutMs = 2500;
     private const int MaxTimeoutMs = 3_000;
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan BudgetTtl = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan CacheTtl = FeatureFlagCatalog.GetTimeSpan("LlmAutoModeClassifier.CacheTtlMs");
+    private static readonly TimeSpan BudgetTtl = FeatureFlagCatalog.GetTimeSpan("LlmAutoModeClassifier.BudgetTtlMs");
 
     /// <summary>判定策略版本 — 提示词、硬约束或门槛语义变化时递增，用于审计回放分组。</summary>
     internal const string JudgePolicyVersion = "judge-2026-11-24.1";
@@ -151,14 +151,14 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
     /// <summary>生产与测试共享容量、扫描间隔及淘汰逻辑；测试只替换时间源。</summary>
     private static MemoryCache CreateCache(TimeProvider? timeProvider = null) => new(new MemoryCacheOptions {
         SizeLimit = CacheEntryLimit,
-        ExpirationScanFrequency = TimeSpan.FromMinutes(2),
+        ExpirationScanFrequency = FeatureFlagCatalog.GetTimeSpan("LlmAutoModeClassifier.ExpirationScanFrequencyMs"),
         Clock = timeProvider is null ? null : new CacheClock(timeProvider),
     });
 
     /// <summary>预算缓存只保存计数，条目数与任务数有界；过期后新任务自然重新计数。</summary>
     private static MemoryCache CreateBudgetCache() => new(new MemoryCacheOptions {
         SizeLimit = BudgetEntryLimit,
-        ExpirationScanFrequency = TimeSpan.FromMinutes(2),
+        ExpirationScanFrequency = FeatureFlagCatalog.GetTimeSpan("LlmAutoModeClassifier.ExpirationScanFrequency1Ms"),
     });
 
     /// <inheritdoc />

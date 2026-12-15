@@ -9,7 +9,7 @@ public sealed partial class PermissionJudgeClient : ServiceEntity, IPermissionJu
     private readonly ILogger<PermissionJudgeClient>? _logger;
 
     /// <summary>判定请求最长等待时间 — 权限检查不能因 AI 判定无限阻塞。</summary>
-    private static readonly TimeSpan JudgeTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan JudgeTimeout = FeatureFlagCatalog.GetTimeSpan("PermissionJudgeClient.JudgeTimeoutMs");
 
     /// <summary>
     /// 初始化 <see cref="PermissionJudgeClient"/> 实例。

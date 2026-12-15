@@ -2,6 +2,7 @@ global using Core.Agents.Coordinator;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Clock;
 global using JoinCode.Abstractions.Configuration.AppData;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Models.Agent;

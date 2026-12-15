@@ -66,7 +66,7 @@ public static class BackpressureWriter {
             if (channel.TryWrite(item, targetId, retry))
                 return true;
 
-            var backoff = TimeSpan.FromMilliseconds(100 * Math.Pow(2, Math.Min(retry, 10)));
+            var backoff = TimeSpan.FromMilliseconds(FeatureFlagCatalog.GetInt("BackpressureWriter.BackoffBaseMs") * Math.Pow(2, Math.Min(retry, 10)));
             await Task.Delay(backoff, ct).ConfigureAwait(false);
         }
 

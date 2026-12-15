@@ -82,7 +82,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
                 Timeout.Infinite);
         }
 
-        _ = MonitorProcessExitAsync().WaitAsync(TimeSpan.FromSeconds(10), _processCts.Token).ConfigureAwait(false);
+        _ = MonitorProcessExitAsync().WaitAsync(FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.WaitTimeoutMs"), _processCts.Token).ConfigureAwait(false);
 
         StartSizeWatchdog();
     }
@@ -149,9 +149,9 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
                 ToolName: toolName,
                 ProcessId: process.Id,
                 StartTime: DateTime.UtcNow,
-                TimeoutDuration: TimeSpan.FromMinutes(10),
-                WarningThreshold: TimeSpan.FromSeconds(30),
-                KillThreshold: TimeSpan.FromMinutes(5),
+                TimeoutDuration: FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.TimeoutDurationMs"),
+                WarningThreshold: FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.WarningThresholdMs"),
+                KillThreshold: FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.KillThresholdMs"),
                 AgentId: agentId) {
                 SessionId = attributionSessionId,
                 InstanceId = instanceKey,

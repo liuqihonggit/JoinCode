@@ -32,7 +32,7 @@ public sealed partial class HubAgentClient : IAsyncDisposable {
         _agentId = agentId ?? throw new ArgumentNullException(nameof(agentId));
         _capabilities = capabilities ?? [];
         _logger = logger;
-        _httpClient = new HttpClient { BaseAddress = new Uri(HubEndpoint), Timeout = TimeSpan.FromSeconds(5) };
+        _httpClient = new HttpClient { BaseAddress = new Uri(HubEndpoint), Timeout = FeatureFlagCatalog.GetTimeSpan("HubAgentClient.TimeoutMs") };
     }
 
     /// <summary>注册 Agent 到 Hub 服务端。</summary>
@@ -123,7 +123,7 @@ public sealed partial class HubAgentClient : IAsyncDisposable {
 
             if (ct.IsCancellationRequested) break;
             _logger?.LogInformation("[HubAgentClient] TCP 连接断开，重新尝试 SSE");
-            await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("HubAgentClient.DelayMs"), ct).ConfigureAwait(false);
         }
     }
 
@@ -142,7 +142,7 @@ public sealed partial class HubAgentClient : IAsyncDisposable {
                     _logger?.LogWarning("[HubAgentClient] SSE 连接失败 ({Count}/{Max}): {StatusCode}",
                         failures, MaxSseFailures, sseResponse.StatusCode);
                     if (failures < MaxSseFailures) {
-                        await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+                        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("HubAgentClient.Delay1Ms"), ct).ConfigureAwait(false);
                     }
                     continue;
                 }
@@ -161,7 +161,7 @@ public sealed partial class HubAgentClient : IAsyncDisposable {
                 }
 
                 _logger?.LogWarning("[HubAgentClient] SSE 连接断开, 3s 后重连");
-                await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+                await Task.Delay(FeatureFlagCatalog.GetTimeSpan("HubAgentClient.Delay2Ms"), ct).ConfigureAwait(false);
                 return true;
             } catch (OperationCanceledException) {
                 return true;
@@ -171,7 +171,7 @@ public sealed partial class HubAgentClient : IAsyncDisposable {
                     failures, MaxSseFailures);
                 if (failures < MaxSseFailures) {
                     try {
-                        await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+                        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("HubAgentClient.Delay3Ms"), ct).ConfigureAwait(false);
                     } catch (OperationCanceledException) {
                         return true;
                     }

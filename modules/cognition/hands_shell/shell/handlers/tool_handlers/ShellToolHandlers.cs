@@ -278,7 +278,7 @@ public partial class ShellToolHandlers : ShellToolBase {
             var wall = now - info.StartTime;
             var suspended = wall > active ? wall - active : TimeSpan.Zero;
             var elapsed = (int)Math.Max(0, active.TotalSeconds);
-            var suspendedNote = suspended >= TimeSpan.FromMinutes(1)
+            var suspendedNote = suspended >= FeatureFlagCatalog.GetTimeSpan("ShellToolHandlers.SuspendedThresholdMs")
                 ? $"（挂起 {(int)suspended.TotalSeconds}s）"
                 : string.Empty;
             var handle = info.BackgroundTaskId is { Length: > 0 } taskId ? $" | task_id={taskId}" : string.Empty;

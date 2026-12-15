@@ -12,9 +12,9 @@ public sealed class BackgroundHousekeepingService : PeriodicBackgroundServiceBas
     private readonly ILogger<BackgroundHousekeepingService>? _logger;
 
     /// <inheritdoc/>
-    protected override TimeSpan InitialDelay => TimeSpan.FromMinutes(10);
+    protected override TimeSpan InitialDelay => FeatureFlagCatalog.GetTimeSpan("BackgroundHousekeepingService.DurationMs");
     /// <inheritdoc/>
-    protected override TimeSpan Interval => TimeSpan.FromHours(24);
+    protected override TimeSpan Interval => FeatureFlagCatalog.GetTimeSpan("BackgroundHousekeepingService.Duration1Ms");
     /// <inheritdoc/>
     protected override IClockService Clock => _clock;
     /// <inheritdoc/>
@@ -26,7 +26,7 @@ public sealed class BackgroundHousekeepingService : PeriodicBackgroundServiceBas
     private static readonly string MarkerFilePath = Path.Combine(
         AppDataConstants.Paths.JccDirectory, ".housekeeping-last-run");
 
-    private static readonly TimeSpan MarkerValidity = TimeSpan.FromHours(24);
+    private static readonly TimeSpan MarkerValidity = FeatureFlagCatalog.GetTimeSpan("BackgroundHousekeepingService.MarkerValidityMs");
 
     /// <summary>
     /// 构造函数 — 注入家政清理服务、文件系统、时钟和日志

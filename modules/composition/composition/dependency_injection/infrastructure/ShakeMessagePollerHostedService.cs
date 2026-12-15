@@ -11,7 +11,7 @@ namespace Core.DependencyInjection;
 public sealed partial class ShakeMessagePollerHostedService : ServiceEntity, IHostedService {
     private const string MailboxAgentId = "all-agents";
     private const string MailboxSessionId = "shake-broadcast";
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan PollInterval = FeatureFlagCatalog.GetTimeSpan("ShakeMessagePollerHostedService.PollIntervalMs");
 
     private readonly ITeammateMailboxService? _mailboxService;
     private readonly IWindowShakeService? _shakeService;

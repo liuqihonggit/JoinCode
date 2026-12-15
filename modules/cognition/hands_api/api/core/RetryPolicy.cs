@@ -12,12 +12,12 @@ public sealed record RetryPolicyOptions {
     /// <summary>
     /// 初始退避延迟
     /// </summary>
-    public TimeSpan InitialDelay { get; init; } = TimeSpan.FromSeconds(1);
+    public TimeSpan InitialDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.InitialDelayMs");
 
     /// <summary>
     /// 最大退避延迟
     /// </summary>
-    public TimeSpan MaxDelay { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan MaxDelay { get; init; } = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.MaxDelayMs");
 
     /// <summary>
     /// 退避乘数（指数退避）
@@ -68,8 +68,8 @@ public sealed record RetryPolicyOptions {
     /// </summary>
     public static RetryPolicyOptions Aggressive => new() {
         MaxRetryCount = 5,
-        InitialDelay = TimeSpan.FromMilliseconds(500),
-        MaxDelay = TimeSpan.FromSeconds(60),
+        InitialDelay = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.InitialDelay1Ms"),
+        MaxDelay = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.MaxDelay1Ms"),
         BackoffMultiplier = 2.0,
         EnableJitter = true,
         JitterFactor = 0.2
@@ -80,8 +80,8 @@ public sealed record RetryPolicyOptions {
     /// </summary>
     public static RetryPolicyOptions Conservative => new() {
         MaxRetryCount = 2,
-        InitialDelay = TimeSpan.FromSeconds(2),
-        MaxDelay = TimeSpan.FromSeconds(10),
+        InitialDelay = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.InitialDelay2Ms"),
+        MaxDelay = FeatureFlagCatalog.GetTimeSpan("RetryPolicy.MaxDelay2Ms"),
         BackoffMultiplier = 2.0,
         EnableJitter = true,
         JitterFactor = 0.05

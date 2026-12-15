@@ -117,7 +117,7 @@ internal static class GhSubCommand {
             var printed = false;
             try {
                 while (true) {
-                    await Task.Delay(TimeSpan.FromSeconds(2), cts.Token).ConfigureAwait(false);
+                    await Task.Delay(FeatureFlagCatalog.GetTimeSpan("GhSubCommand.DelayMs"), cts.Token).ConfigureAwait(false);
                     var seconds = (Stopwatch.GetTimestamp() - started) / (double)Stopwatch.Frequency;
                     var message = $"[gh] 执行中... {seconds:F0}s";
                     if (inline) Console.Error.Write($"\r{message}   ");

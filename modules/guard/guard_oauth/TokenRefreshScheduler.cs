@@ -70,7 +70,7 @@ public sealed partial class TokenRefreshScheduler : ServiceEntity, ITokenRefresh
     /// <param name="clock">时钟服务,用于测试时间控制</param>
     public TokenRefreshScheduler(ILogger<TokenRefreshScheduler>? logger = null, TimeSpan? refreshBuffer = null, IClockService? clock = null) {
         _logger = logger;
-        _refreshBuffer = refreshBuffer ?? TimeSpan.FromMinutes(5);
+        _refreshBuffer = refreshBuffer ?? FeatureFlagCatalog.GetTimeSpan("TokenRefreshScheduler.DurationMs");
         _clock = clock ?? SystemClockService.Instance;
     }
 

@@ -117,7 +117,7 @@ public sealed class AutoDreamStopHook : Core.Query.StopHooks.IQueryStopHook, Cor
         Diag.WriteLine($"[DREAM-AUTO] drain timeout {timeout.TotalSeconds:F0}s — cancel in-flight consolidation（锁会回滚）");
         _drainCts.Cancel();
         try {
-            await pending.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            await pending.WaitAsync(FeatureFlagCatalog.GetTimeSpan("AutoDreamStopHook.WaitTimeoutMs")).ConfigureAwait(false);
         } catch (TimeoutException) {
             Diag.WriteLine("[DREAM-AUTO] drain cancel 后仍未收敛（进程即将退出）");
         } catch (OperationCanceledException) {
@@ -131,7 +131,7 @@ public sealed class AutoDreamStopHook : Core.Query.StopHooks.IQueryStopHook, Cor
     /// </summary>
     public async ValueTask DisposeAsync() {
         try {
-            await DrainAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            await DrainAsync(FeatureFlagCatalog.GetTimeSpan("AutoDreamStopHook.DurationMs")).ConfigureAwait(false);
         } catch (Exception ex) {
             // 退出路径上的清理不许再抛 —— 它已经在退出路径上，抛了也没人接。
             Diag.WriteLine($"[DREAM-AUTO] dispose drain failed: {ex.GetType().Name}");

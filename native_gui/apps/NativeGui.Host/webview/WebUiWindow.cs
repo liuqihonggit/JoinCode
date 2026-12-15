@@ -298,7 +298,7 @@ internal sealed class WebUiWindow : Window {
 
     /// <summary>冒烟看门狗：握手 + ping/pong 若 5s 内未完成（正常路径已 Exit）则判桥接超时</summary>
     private static async Task BridgeWatchdogAsync() {
-        await Task.Delay(TimeSpan.FromSeconds(5));
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("WebUiWindow.DelayMs"));
         App.LogDiag("[WebUI] BRIDGE-SMOKE timeout");
         Environment.Exit(4);
     }

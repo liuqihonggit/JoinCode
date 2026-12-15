@@ -193,7 +193,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         _networkService.StateChanged += handler;
         try {
             if (!_networkService.IsNetworkAvailable()) {
-                await tcs.Task.WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+                await tcs.Task.WaitAsync(FeatureFlagCatalog.GetTimeSpan("RemoteClientManager.WaitTimeoutMs"), ct).ConfigureAwait(false);
             }
         } catch (TimeoutException) {
             _logger.LogWarning("远程客户端重连:等待网络恢复超时(30s),继续重连");

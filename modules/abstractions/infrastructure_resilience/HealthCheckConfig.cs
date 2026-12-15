@@ -5,10 +5,10 @@ namespace Infrastructure.Utils.Resilience;
 /// </summary>
 public sealed class HealthCheckConfig {
     /// <summary>健康检查间隔，默认 10 秒</summary>
-    public TimeSpan Interval { get; init; } = TimeSpan.FromSeconds(10);
+    public TimeSpan Interval { get; init; } = FeatureFlagCatalog.GetTimeSpan("HealthCheckConfig.IntervalMs");
 
     /// <summary>单次健康检查超时，默认 5 秒</summary>
-    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(5);
+    public TimeSpan Timeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("HealthCheckConfig.TimeoutMs");
 
     /// <summary>连续失败阈值，达到后触发不健康事件，默认 3</summary>
     public int FailureThreshold { get; init; } = 3;

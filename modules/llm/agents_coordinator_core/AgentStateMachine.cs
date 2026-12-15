@@ -122,7 +122,7 @@ public sealed partial class AgentStateMachine {
     public async Task WaitAllFinalAsync(CancellationToken cancellationToken = default) {
         while (_states.Values.Any(c => !IsFinalState(c.CurrentState))) {
             cancellationToken.ThrowIfCancellationRequested();
-            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(FeatureFlagCatalog.GetTimeSpan("AgentStateMachine.DelayMs"), cancellationToken).ConfigureAwait(false);
         }
     }
 

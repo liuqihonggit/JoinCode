@@ -6,7 +6,7 @@ namespace Services.Web;
 /// 优先级 400，需 SEARXNG_URL 就绪。
 /// </summary>
 public sealed partial class SearXngSearchProvider : SearchProviderBase {
-    private const int DefaultPriority = 400;
+    private static readonly int DefaultPriority = FeatureFlagCatalog.GetInt("SearXngSearchProvider.DefaultPriority"); // yaml默认 400
     private const string DefaultEndpointEnvVar = "SEARXNG_URL";
 
     private readonly IApiClient _apiClient;

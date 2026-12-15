@@ -3016,6 +3016,23 @@
     "internal",
     "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
    ]
+  },
+  "modules/composition/slash/hands/tools/ToolsCommand.cs": {
+   "DetailLimit": [
+    "int",
+    "internal",
+    "显示阈值 —— 命中数超过它就不再逐个展开参数，只影响排版密度，不是运行期可调项"
+   ],
+   "SummaryNameLimit": [
+    "int",
+    "internal",
+    "显示阈值 —— 名称名单最多列出多少个，只影响排版长度，不是运行期可调项"
+   ],
+   "perLine": [
+    "int",
+    "local",
+    "方法内局部常量（每行打印几个工具名，作用域局部）"
+   ]
   }
  }
 }

@@ -22,7 +22,8 @@ public sealed class ToolsCommandTest {
 
     private static (ToolsCommand Command, Mock<IToolRegistry> Registry, ChatCommandContext Context) Arrange(
         IReadOnlyList<ToolInfo>? tools = null,
-        bool withRegistry = true) {
+        bool withRegistry = true,
+        string arguments = "") {
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.GetAllToolInfosAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(tools ?? []);
@@ -35,7 +36,7 @@ public sealed class ToolsCommandTest {
             ServiceProvider = new ServiceCollection().BuildServiceProvider(),
             ToolRegistry = withRegistry ? registry.Object : null,
         };
-        var context = CommandTestHarness.CreateContext(commandServices);
+        var context = CommandTestHarness.CreateContext(commandServices, arguments: arguments);
         return (new ToolsCommand(), registry, context);
     }
 
@@ -116,5 +117,53 @@ public sealed class ToolsCommandTest {
         cmd.Name.Should().Be("tools");
         cmd.Usage.Should().Be("/tools [关键词]", "TASK214 起支持关键词过滤，用法需写进元数据");
         cmd.ExposeToMcp.Should().BeTrue();
+    }
+
+    // 真机：无参数时 401 个工具全展开 = 2439 行，终端被冲掉，翻回去也找不到要的那个
+    [Fact]
+    public async Task Execute_ManyToolsWithoutFilter_SummarizesNamesInsteadOfDumpingAll() {
+        var tools = Enumerable.Range(1, 25)
+            .Select(index => CreateTool($"tool_{index:00}", "做某事", new Dictionary<string, ToolSchemaProperty> {
+                ["input"] = new() { Type = "string" },
+            }))
+            .ToList();
+        var (cmd, _, context) = Arrange(tools: tools);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 可用工具 (25) ===");
+        output.Should().Contain("… 另有 5 个未列出", "只列前 20 个名字，剩下的给出数量");
+        output.Should().NotContain("     参数:", "命中超过阈值时只点名，参数留给 /tools <完整工具名>");
+        output.Should().Contain("/tools <关键词>");
+    }
+
+    [Fact]
+    public async Task Execute_ManyMatches_ShowsNameListAndNarrowsHint() {
+        var tools = Enumerable.Range(1, 20)
+            .Select(index => CreateTool($"file_tool_{index:00}", "处理文件", new Dictionary<string, ToolSchemaProperty> {
+                ["path"] = new() { Type = "string" },
+            }))
+            .ToList();
+        var (cmd, _, context) = Arrange(tools: tools, arguments: "file");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 匹配「file」的工具 (20 / 20) ===");
+        output.Should().NotContain("参数:", "命中过多时不展开参数");
+        output.Should().Contain("命中较多，加更精确的关键词");
+    }
+
+    [Fact]
+    public async Task Execute_FewMatches_StillShowsParameters() {
+        var tools = Enumerable.Range(1, 3)
+            .Select(index => CreateTool($"file_tool_{index}", "处理文件", new Dictionary<string, ToolSchemaProperty> {
+                ["path"] = new() { Type = "string" },
+            }))
+            .ToList();
+        var (cmd, _, context) = Arrange(tools: tools, arguments: "file");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("参数:", "命中少时仍要能直接看到怎么用");
     }
 }

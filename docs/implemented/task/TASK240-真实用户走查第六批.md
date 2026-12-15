@@ -1,8 +1,8 @@
-# TASK194 真实用户走查第六批（工作区与参数入口）
+# TASK240 真实用户走查第六批（工作区与参数入口）
 
 - 状态：进行中（2026-12-12）
 - 起点基线：`00dca19f9`（#988 合入后的 main，分支 `w2` 与其同步）。
-- 规矩继承 [TASK193](./TASK193-真实用户走查第五批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、三路径复验、P1→P3 排序、不删文件、不自动 pull、不并行提交。
+- 规矩继承 [TASK239](./TASK239-真实用户走查第五批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、三路径复验、P1→P3 排序、不删文件、不自动 pull、不并行提交。
 - 本批边界：延续上一批「日常命令」，但转向**工作区 / 参数入口**——`slash_call` 内联参数、`/add-dir`、`/permissions workspace`、`/model`、`/session` 等；不重复 #986–#988 已修项。
 
 ## 1. 问题台账

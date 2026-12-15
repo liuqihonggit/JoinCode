@@ -1,4 +1,4 @@
-# TASK236. 删除作业状态机与统一授权闸门
+# TASK257. 删除作业状态机与统一授权闸门
 
 <!-- TASK-STATUS
 status: in_progress
@@ -8,11 +8,11 @@ updated: 2026-12-15
 
 - 状态：阶段一完成（阶段二待续）
 - 日期：2026-12-15
-- 关联：[ADR 0213](../adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[TASK231](./TASK231-删除防御结构化执行与注册管理.md)、[ADR 0211](../adr/security_concurrency/0211-deletion-size-facts-defense-in-depth.md)
+- 关联：[ADR 0213](../adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[TASK264](./TASK264-删除防御结构化执行与注册管理.md)、[ADR 0211](../adr/security_concurrency/0211-deletion-size-facts-defense-in-depth.md)
 
 ## 1. 背景
 
-TASK231 把删除收口到 `delete_path` + shell 兜底，但流程仍由多段 if/guard 串联：路径策略、枚举、硬闸、软删、审计、权限中间件各自判断。用户指出的核心问题：
+TASK264 把删除收口到 `delete_path` + shell 兜底，但流程仍由多段 if/guard 串联：路径策略、枚举、硬闸、软删、审计、权限中间件各自判断。用户指出的核心问题：
 
 1. 删除流程不直观：执行顺序与允许条件散在多个方法；
 2. 存在穿透 Ask 的路径：`mcp_call` 直调、shell 的 AI 两阶段自证、工具内部直接调用文件系统；

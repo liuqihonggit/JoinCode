@@ -1,8 +1,8 @@
-# TASK195 真实用户走查第七批（CLI 参数与信息面板）
+# TASK241 真实用户走查第七批（CLI 参数与信息面板）
 
 - 状态：进行中（2026-12-12）
 - 起点基线：`4144393dd`（#990 合入后的 main，分支 `w2` 与其同步）。
-- 规矩继承 [TASK194](./TASK194-真实用户走查第六批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、P1→P3 排序、不删文件、不自动 pull、不并行提交。
+- 规矩继承 [TASK240](./TASK240-真实用户走查第六批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、P1→P3 排序、不删文件、不自动 pull、不并行提交。
 - 本批边界：CLI 入口参数错误路径（`slash_call --args-file` 等）与信息面板（`/context`、`/plugins`、`/stats`、`/agents`）的排版/文案；不重复 #986–#990 已修项。
 
 ## 1. 问题台账

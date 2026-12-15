@@ -60,7 +60,7 @@ public sealed class DreamTaskPersistenceRealLockTests {
 
             var task = new DreamTaskState {
                 Id = "delete-self-deadlock-probe",
-                Description = "TASK160",
+                Description = "TASK259",
                 StartTime = DateTime.UtcNow,
                 SessionsReviewing = 2,
                 PriorMtime = 0,

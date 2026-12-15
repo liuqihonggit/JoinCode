@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="YamlDotNet" Version="$(YamlDotNetVersion)" />
+    <EmbeddedResource Include="$(RepoRoot)resources/config/feature_flags.yaml" LogicalName="JoinCode.Configuration.feature_flags.yaml" />
   </ItemGroup>
 
 </Project>

@@ -185,7 +185,7 @@ public sealed partial class PipeQueryService : IQueryService {
         // 流读取无兜底（run #858 回归：流卡死导致测试无限挂死直至 job 10 分钟超时）。
         // 每行读取独立计时，行间有数据的正常慢流不会误杀，行间静默超过上限才快速失败。
         using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var idleTimeout = TimeSpan.FromMilliseconds(Math.Max(_config.RequestTimeoutMs, 1_000));
+        var idleTimeout = TimeSpan.FromMilliseconds(Math.Max(_config.RequestTimeoutMs, FeatureFlagCatalog.GetInt("PipeQueryService.MinStreamIdleTimeoutMs")));
 
         string? line;
         while (true) {

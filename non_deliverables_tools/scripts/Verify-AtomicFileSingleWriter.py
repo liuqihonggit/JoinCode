@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """原子文件写入门禁：租约 + 临时文件 + rename 只允许存在于 AtomicFile.cs。
 
-背景（TASK161）：该模式原先在 FileWriter / FileEditor / ThrottledFileService
-各复制一份，共 9 处租约获取点。TASK160 的 Delete 自锁就是「改了一份、漏了一份」
+背景（TASK260）：该模式原先在 FileWriter / FileEditor / ThrottledFileService
+各复制一份，共 9 处租约获取点。TASK259 的 Delete 自锁就是「改了一份、漏了一份」
 造成的：外层持锁后又调用同样加锁的文件服务。把实现收口到单一类型后，
 新增副本必须被 CI 拦下，否则自锁会以同样的方式长回来。
 
-TASK162 起租约入口只有 NamedMutexMailboxLock / MultiLease（FileLockService、
+TASK261 起租约入口只有 NamedMutexMailboxLock / MultiLease（FileLockService、
 BatchLock 已删除），门禁同时认这两个名字，防止换个类型名就绕过。
 
 检查规则：
@@ -80,12 +80,12 @@ def main() -> int:
         failures.append(f"{TARGET_DIR}/{OWNER}: 未找到租约或原子替换实现，门禁不得被架空")
 
     if failures:
-        print("TASK161 原子文件写入门禁失败:", file=sys.stderr)
+        print("TASK260 原子文件写入门禁失败:", file=sys.stderr)
         for failure in failures:
             print(f"  - {failure}", file=sys.stderr)
         return 1
 
-    print(f"TASK161 原子文件写入门禁通过: 租约获取点仅存在于 {OWNER}（{owner_acquires} 处）")
+    print(f"TASK260 原子文件写入门禁通过: 租约获取点仅存在于 {OWNER}（{owner_acquires} 处）")
     return 0
 
 

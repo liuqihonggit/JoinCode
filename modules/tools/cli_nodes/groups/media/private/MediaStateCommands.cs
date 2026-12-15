@@ -213,7 +213,7 @@ internal static partial class MediaCommands {
         CheckInteractive();
         User32.SetCursorPos(x, y);
         SendMouse(User32.MOUSEEVENTF_LEFTDOWN);
-        await Task.Delay(60, ct).ConfigureAwait(false);
+        await Task.Delay(FeatureFlagCatalog.GetTimeSpan("MediaStateCommands.ClickDelayMs"), ct).ConfigureAwait(false);
         SendMouse(User32.MOUSEEVENTF_LEFTUP);
         // 记录到文件化撤销栈
         var stack = LoadUndoStack();
@@ -380,7 +380,7 @@ internal static partial class MediaCommands {
         using var req = new HttpRequestMessage(HttpMethod.Post, cfg.Endpoint + "/audio/transcriptions");
         req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + cfg.ApiKey);
         req.Content = form;
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        using var http = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("MediaStateCommands.HttpTimeoutMs") };
         using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
         var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         try {

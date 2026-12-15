@@ -93,7 +93,7 @@ public sealed partial class GitHubCommandRunner : ServiceEntity, IGitHubCommandR
         int? timeoutMs = null,
         [EnumeratorCancellation] CancellationToken ct = default) {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromMilliseconds(timeoutMs ?? 120_000));
+        cts.CancelAfter(timeoutMs is { } ms ? TimeSpan.FromMilliseconds(ms) : FeatureFlagCatalog.GetTimeSpan("GitHubCommandRunner.DefaultStreamingTimeoutMs"));
 
         var options = new InteractiveProcessOptions {
             FileName = "gh",

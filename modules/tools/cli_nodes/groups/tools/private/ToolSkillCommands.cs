@@ -274,7 +274,7 @@ internal static partial class ToolsCommands {
             var psi = new ProcessStartInfo(exe) { WorkingDirectory = workDir, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             foreach (var a in args) psi.ArgumentList.Add(a);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(TimeSpan.FromMinutes(2));
+            cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("ToolSkillCommands.ProcessTimeoutMs"));
             var proc = Process.Start(psi);
             if (proc is null) return (-1, $"无法启动 {exe}");
             using var p = proc;

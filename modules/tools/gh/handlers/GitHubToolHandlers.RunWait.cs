@@ -67,8 +67,8 @@ public partial class GitHubToolHandlers {
         CancellationToken cancellationToken = default,
         ToolProgressCallback? onProgress = null)
         => await ExecuteGhAsync(common?.Repo, common?.WorkingDir, cancellationToken, async (client, owner, repoName) => {
-            var timeout = TimeSpan.FromSeconds(Math.Clamp(timeout_seconds ?? 1800, 1, 7200));
-            var initialInterval = TimeSpan.FromSeconds(Math.Clamp(poll_interval_seconds ?? 5, 1, 60));
+            var timeout = TimeSpan.FromSeconds(Math.Clamp(timeout_seconds ?? FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitDefaultTimeoutSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.MinPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitMaxTimeoutSeconds")));
+            var initialInterval = TimeSpan.FromSeconds(Math.Clamp(poll_interval_seconds ?? FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitDefaultPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.MinPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.WaitMaxPollIntervalSeconds")));
             var startTime = Environment.TickCount64;
             using var timeoutCts = new CancellationTokenSource(timeout);
             using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);

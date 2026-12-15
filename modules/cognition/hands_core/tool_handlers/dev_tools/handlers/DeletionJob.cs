@@ -35,7 +35,7 @@ internal enum DeletionExecutionState {
 }
 
 /// <summary>
-/// 删除作业 — 把删除从多段 if 收敛成显式状态机（TASK235）。
+/// 删除作业 — 把删除从多段 if 收敛成显式状态机（TASK257）。
 /// <para>
 /// 迁移白名单：Draft → Evaluated → Preview/AwaitingApproval/Rejected；
 /// AwaitingApproval → Approved/Rejected/Expired；Approved → Executing → Verified/Partial/Failed。

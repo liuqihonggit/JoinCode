@@ -4,7 +4,7 @@ namespace JoinCode.Abstractions.Configuration.FeatureFlags;
 /// 开关/阈值定义 — ADR 0213。
 /// <para>默认值、环境变量名、分组与说明的唯一来源是 <c>resources/config/feature_flags.yaml</c>。</para>
 /// </summary>
-/// <param name="Key">C# 侧键名（与 <see cref="JccFeatureFlag"/> 成员名一致）。</param>
+/// <param name="Key">C# 侧键名（与 <c>JccFeatureFlag</c> 成员名一致，枚举定义在 Configuration 程序集）。</param>
 /// <param name="Env">环境变量名（部署覆盖）。</param>
 /// <param name="Type">类型：bool/int/long/double/float/decimal。</param>
 /// <param name="DefaultValue">默认值（字符串，运行时按类型解析）。</param>

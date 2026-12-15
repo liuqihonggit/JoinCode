@@ -264,7 +264,7 @@ tools:
 ### 负面 / 风险
 - 多两张 YAML 需要维护；用门禁脚本降低漂移风险。
 - `ExecutionToolRegistry` 运行期加载增加启动 IO；用内嵌资源 + `Lazy` 一次性加载，成本可忽略。
-- 旧执行工具（未登记）需要一次性盘点，本文档附全量清单（见 TASK231 §2）。
+- 旧执行工具（未登记）需要一次性盘点，本文档附全量清单（见 TASK264 §2）。
 ## 6. 阶段二：可调参数全量 YAML 化（2026-12-14，TASK232）
 
 用户指令「把所有的开关、超参数都写到 yml，方便区分」。盘点和迁移结论：
@@ -407,3 +407,27 @@ tools:
 <!-- 替代方案: 只迁 static readonly TimeSpan（仍漏 400+ 内联字面量）；全仓所有数字字面量进 YAML（把协议码/布局/算法结构变成外部契约，违反 ADR 0023 减法原则，噪音淹没真正可调项） -->
 <!-- 验证: slnx 0/0 + 4 native 工程 0/0；门禁 822 参数/76 TUI（约 3s）+ 裸写时长负向判红；台账 478 项；六组相关测试 4014 项全绿 -->
 
+## 10. 阶段六：参数目录下沉 Shared + 清空时长字面量白名单（2026-12-15，TASK236）
+
+PR #1035 合入后用户要求 reset main 继续迁移。TASK235 仍留 15 个文件白名单（10 个独立 CLI 工具节点、4 个上游原语程序集、1 处错误文案示例字符串），根因是 `FeatureFlagCatalog` 放在 `Abstractions.Primitives.Configuration`：工具节点只允许引用 `Tools`，上游原语（`Tools`/`Http`/`Clock`）不能反向引用配置层。本轮把目录下沉到零项目依赖的 `Abstractions.Primitives.Shared`，并把白名单清零。
+
+### D19：目录下沉 Shared，靠传递引用打破依赖墙
+- `FeatureFlagCatalog.cs` 移入 `abstractions_primitives_shared/shared/`，命名空间保持 `JoinCode.Abstractions.Configuration.FeatureFlags`；Shared 内嵌 `resources/config/feature_flags.yaml` 并引入 YamlDotNet（逻辑资源名不变）；Configuration 移除内嵌资源与 YamlDotNet 包，仍通过引用 Shared 暴露类型。
+- `Abstractions.Primitives.Tools` / `Http` / `Clock` 增加 Shared 的源码/打包组件条件引用对（ADR 0187）；CLI 工具节点保持只引用 Tools，经 Tools → Shared 传递获得目录；`Verify-ComponentReferences.py` 通过。
+- 代价：每个 CLI 工具节点输出多 1 个 `Abstractions.Primitives.Shared.dll`（5 → 6 DLL），不引入 Infrastructure/DI/引擎；工具节点首次使用参数时懒加载解析内嵌 YAML。
+
+### D20：白名单清零，门禁不设例外
+- 26 处真实时长字面量（`WebCommands`、各 `*Llm`、`MediaStateCommands`、`ToolSkillCommands`、`SystemCommands`、`SystemConfigCommands`、`LspConnection`、`CliAuthorizationBroker`、`CliToolAuthorizationClient`、`SocketsHttpHandlerFactory`、`ActiveRuntimeClock`）迁入主目录；表达式内联兜底/边界（gh 等待默认与上下界 7 项、`EnvironmentToolHandlers`、`GitHubCommandRunner`、3 个 LLM 查询服务空闲下限）同步参数化；共 36 项，参数 822 → 858。
+- `PluginErrors.cs` 文案示例字符串不迁代码；改为门禁扫描前剥离注释与字符串/字符字面量（含 `$`/`@`/逐字/`"""` 原始字符串），`TIME_LITERAL_ALLOWLIST` 整体删除。
+- 负向实验：向 `WebCommands.cs` 注入 `TimeSpan.FromSeconds(3)` 判红 1 处，恢复后 OK。
+
+### 边界
+- 不迁：纯算法系数（`Math.Pow(2, retry)`、`2`/`30` 倍率、`Math.Max(0, ...)` 夹逼）；`PluginErrors` 文案示例字符串；非时长的内联数值（重试次数、协议码、布局等，ADR 0023）。
+- 结果：门禁 `10 开关 / 6 阈值 / 858 参数 / 76 TUI 参数`，0 白名单；台账 481 项不变。
+- 验收：slnx 0/0（2m47s）；Shared/Configuration/Tools/Http/Clock 与 5 个受影响 CLI 工具节点各 0/0；Abs.Core FeatureFlags 26、CliNodes.Tests 172、Gh.Tests 42、Infra.IO 26、Composition Doctor 10 全绿。
+
+<!-- 🤖 Auto Decision: 2026-12-15 -->
+<!-- 决策: 将 FeatureFlagCatalog 从 Abstractions.Primitives.Configuration 下沉到零依赖的 Abstractions.Primitives.Shared，Tools/Http/Clock 条件引用 Shared，CLI 工具节点经 Tools 传递获得；删除时长字面量白名单并对字符串/注释做剥离 -->
+<!-- 原因: 白名单根因是目录位置过高，导致 14 个可迁文件被依赖边界挡在门外；继续保留白名单会让「裸写时长」门禁形同虚设。Shared 是被所有原语引用的叶子，下沉不产生环也满足组件打包约束 -->
+<!-- 替代方案: 给 CLI 节点逐个加 Configuration 引用（违反依赖墙、每个 exe 多带配置程序集与 Yaml）；把 FeatureFlagCatalog 源码链接进每个工具节点并内嵌 YAML（13 份重复资源、双份编译）；保留白名单（留 27 行逃逸） -->
+<!-- 验证: slnx 0/0；5 个 CLI 节点与 3 原语工程 0/0；Verify-ComponentReferences 通过；门禁 858 参数 0 白名单（8.6s）+ 原白名单文件注入字面量判红；受影响定向测试 276 项全绿 -->

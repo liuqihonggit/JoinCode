@@ -27,7 +27,7 @@ public partial class GitHubToolHandlers {
     /// GhPrChecks watch 模式 — 轮询 check-runs 直到全部 completed，用 interval 间隔
     /// </summary>
     private async Task<ToolResult> GhPrChecksWatchAsync(IGitHubApiClient client, string owner, string repoName, string prNumber, int? intervalSec, bool? failFast, bool? required, int? limit, CancellationToken ct) {
-        var delay = TimeSpan.FromSeconds(Math.Clamp(intervalSec ?? 10, 1, 300));
+        var delay = TimeSpan.FromSeconds(Math.Clamp(intervalSec ?? FeatureFlagCatalog.GetInt("GitHubToolHandlers.PrChecksDefaultIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.MinPollIntervalSeconds"), FeatureFlagCatalog.GetInt("GitHubToolHandlers.PrChecksMaxIntervalSeconds")));
         var tracker = GhTimingTracker.CurrentTimer.Value;
         var prevCacheDisabled = tracker?.CacheDisabled ?? false;
         if (tracker is not null) tracker.CacheDisabled = true;

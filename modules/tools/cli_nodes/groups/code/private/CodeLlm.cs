@@ -19,7 +19,7 @@ namespace JoinCode.CliNode.Code;
 internal sealed partial class CodeLlmJsonContext : JsonSerializerContext;
 
 internal static class CodeLlm {
-    private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromMinutes(3) };
+    private static readonly HttpClient HttpClient = new() { Timeout = FeatureFlagCatalog.GetTimeSpan("CodeLlm.HttpTimeoutMs") };
 
     /// <summary>从 settings.yml（缺失时回退旧 settings.json）+ 环境变量解析 LLM 配置。profile 支持 "vendor/profile" 形式取第一段。</summary>
     public static LlmConfig ResolveConfig() {

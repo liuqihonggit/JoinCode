@@ -1,6 +1,6 @@
 namespace Hands.Tests.ToolHandlers;
 
-/// <summary>删除作业状态机测试 — TASK235：迁移白名单与 Ask 闸门。</summary>
+/// <summary>删除作业状态机测试 — TASK257：迁移白名单与 Ask 闸门。</summary>
 public class DeletionJobTests {
     [Fact]
     public void HappyPath_ShouldRequireApprovalBeforeExecution() {

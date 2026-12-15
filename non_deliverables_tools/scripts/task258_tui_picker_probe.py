@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TASK158 真机探针：TUI 选择器回调（`ModelPickerAssembly.ApplyModel` /
+"""TASK258 真机探针：TUI 选择器回调（`ModelPickerAssembly.ApplyModel` /
 `VendorPickerAssembly.ApplyVendor`）在进程里到底有没有生效。
 
 为什么需要它：这两个回调只有单测覆盖 —— 单测证明「调用后共享 ProviderConfig 变了」，
@@ -15,10 +15,10 @@
 以及屏幕上的选择器模态与焦点行。
 
 用法：
-  python task158_tui_picker_probe.py                   # 两个场景都跑
-  python task158_tui_picker_probe.py --scenario model
-  python task158_tui_picker_probe.py --scenario vendor
-  python task158_tui_picker_probe.py --keep-screen     # 打印最终屏幕（排查用）
+  python task258_tui_picker_probe.py                   # 两个场景都跑
+  python task258_tui_picker_probe.py --scenario model
+  python task258_tui_picker_probe.py --scenario vendor
+  python task258_tui_picker_probe.py --keep-screen     # 打印最终屏幕（排查用）
 
 依赖：pywinpty、pyte（pip install pywinpty pyte）。
 退出码：0 = 断言全过；1 = 断言失败；2 = 环境/启动错误。

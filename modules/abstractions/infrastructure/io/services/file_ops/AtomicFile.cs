@@ -15,7 +15,7 @@ internal sealed record FileSnapshot(string Text, Encoding Encoding, bool HasCrlf
 /// 原子文件操作 — 「取租约 → 临时文件 → rename」的唯一实现。
 /// <para>
 /// 收口前该模式在 FileWriter / FileEditor / ThrottledFileService 中共 9 处租约获取点，
-/// 每处自带超时与错误处理；漏改一处就会出现 TASK160 那类自锁。
+/// 每处自带超时与错误处理；漏改一处就会出现 TASK259 那类自锁。
 /// 现在文件服务只有两处取租约入口：单路径（<see cref="LeaseAsync"/>）与 copy/move 的双路径
 /// （<see cref="LeasePairAsync"/>，由 <see cref="MultiLease"/> 排序后获取）。
 /// </para>

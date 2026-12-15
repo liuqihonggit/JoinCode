@@ -93,7 +93,7 @@ internal static partial class SystemCommands {
         while (target <= now) target = target.AddDays(1);
 
         var wait = target - now;
-        if (wait > TimeSpan.FromHours(24))
+        if (wait > FeatureFlagCatalog.GetTimeSpan("SystemCommands.MaxSleepMs"))
             throw new ArgumentException($"目标时间 {raw} 距现在超过 24 小时，sleep_until 只做单次等待。");
 
         Console.Out.WriteLine($"等待到 {target:yyyy-MM-dd HH:mm:ss}（UTC{FormatOffset(target.Offset)}），剩余 {wait.TotalMinutes:F1} 分钟");

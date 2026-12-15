@@ -403,7 +403,7 @@ internal static partial class SystemCommands {
     }
 
     private static async Task<int> RunTriggerRequestAsync(string url, string method, CancellationToken ct) {
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        using var http = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("SystemConfigCommands.HttpTimeoutMs") };
         using var req = new HttpRequestMessage(new HttpMethod(method.ToUpperInvariant()), url);
         var token = Environment.GetEnvironmentVariable("JCC_REMOTE_TRIGGER_TOKEN");
         if (!string.IsNullOrEmpty(token)) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
@@ -477,7 +477,7 @@ internal static partial class SystemCommands {
             var psi = new ProcessStartInfo(exe) { WorkingDirectory = workDir, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             foreach (var a in args) psi.ArgumentList.Add(a);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(TimeSpan.FromMinutes(2));
+            cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("SystemConfigCommands.ProcessTimeoutMs"));
             var proc = Process.Start(psi);
             if (proc is null) return (-1, "", "无法启动 " + exe);
             using var p = proc;

@@ -21,7 +21,7 @@ public sealed class ClarifyModeEngine(
 
     /// <summary>外壳绑定透传 — 叠层装饰时传播给内层 CommandPickerEngine（对齐 CommandPickerEngine.Attach 先例）。</summary>
     public void Attach(ReplShell shell) {
-        // 本层不持有外壳，只负责把绑定往内传 —— 断了这层，内层选择器就拿不到外壳（TASK158）。
+        // 本层不持有外壳，只负责把绑定往内传 —— 断了这层，内层选择器就拿不到外壳（TASK258）。
         if (inner is IShellAttachable nested) {
             nested.Attach(shell);
         }

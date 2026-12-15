@@ -1,4 +1,4 @@
-# TASK214 真实用户走查第十批（任务/聊天室/模型状态参数边界）
+# TASK244 真实用户走查第十批（任务/聊天室/模型状态参数边界）
 
 - 状态：已完成，12 个提交，全量门禁通过，待 PR（2026-12-12）
 - 走查面：`/tasks` 的 create/update/detail/complete 参数与回执，`/room` 的 init/new/model 新手主路径与配置错误归因，`/privacy-settings`、`/context`、`/model default` 的空态与文案。

@@ -1,8 +1,8 @@
-# TASK192 真实用户走查第四批（参数边界与首跑一致性）
+# TASK238 真实用户走查第四批（参数边界与首跑一致性）
 
 - 状态：进行中（2026-12-12）
 - 起点基线：`382cd2496`（PR #978 合并后的 main），分支 `w2` 与 `origin/main` 同步。
-- 规矩继承 [TASK191](./TASK191-真实用户走查第三批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、三路径复验、P1→P3 排序、不删文件、不自动 pull、不并行提交。
+- 规矩继承 [TASK237](./TASK237-真实用户走查第三批.md) §1 与 [ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)：只认真实入口（命令 + stdout/stderr + 退出码）、无复现不修、一次一个根因、三路径复验、P1→P3 排序、不删文件、不自动 pull、不并行提交。
 - 范围：参数非法值、未知子命令、帮助与实现的默认值一致性、首跑引导；不重复 TASK189/190/191 已修项。
 
 ## 1. 本批额外约束

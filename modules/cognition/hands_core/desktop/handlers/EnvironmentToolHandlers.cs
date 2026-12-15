@@ -59,7 +59,7 @@ public class EnvironmentToolHandlers {
     public async Task<ToolResult> WaitForIdleAsync(
         [McpToolParameter("最大等待秒数", Required = false)] int timeoutSeconds = 10,
         CancellationToken ct = default) {
-        var timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 120));
+        var timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, FeatureFlagCatalog.GetInt("EnvironmentToolHandlers.MaxWaitForIdleSeconds")));
         var idle = await _env.WaitForIdleAsync(timeout, ct).ConfigureAwait(false);
 
         var msg = idle

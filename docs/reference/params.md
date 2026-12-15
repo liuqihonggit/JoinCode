@@ -1,0 +1,1343 @@
+# 可调开关与参数总表
+
+> ⚠️ 本文件由 `non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 生成，**不要手改**；改数据源后运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 重新生成（CI 校验是否过期）。
+
+> 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
+
+总数：开关 **10** / 阈值 **6** / 参数 **1117** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+
+## 参数分域导航
+
+| 域 | 参数数 | 分域文件 |
+|---|---:|---|
+| `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
+| `apps` | 71 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
+| `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
+| `cognition` | 184 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `composition` | 30 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
+| `guard` | 62 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
+| `llm` | 63 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
+| `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
+| `native_gui` | 32 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
+| `perception` | 17 | [resources/config/feature_flags/params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml) |
+| `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
+| `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
+| `storage` | 57 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
+| `tools` | 68 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+
+## 安全开关（flags）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `DToT` | true | `JCC_DTOT` | D-ToT 确定性前置检查 |
+| `DebugLog` | false | `JCC_DEBUGLOG` | 调试日志 |
+| `BackgroundWaitTarget` | true | `JCC_BG_WAIT_TARGET` | 后台等待目标身份与摘要分组 |
+| `NotifyCompaction` | true | `JCC_NOTIFY_COMPACT` | 后台通知断言/事实压实 |
+| `BuildSingleEntry` | true | `JCC_BUILD_SINGLE_ENTRY` | 编译单一入口 |
+| `TeamRoundRobin` | false | `JCC_TEAM_ROUND_ROBIN` | 轮盘辩论发言模式 |
+| `RepoCaseAudit` | true | `JCC_REPO_CASE_AUDIT` | 仓库大小写体检 |
+| `DeletionConfirm` | true | `JCC_DELETION_CONFIRM` | 删除二阶段确认 |
+| `DeletionProtectSystemPaths` | true | `JCC_DELETION_PROTECT_SYSTEM_PATHS` | 删除路径黑名单（系统盘/Windows/Program Files/用户敏感目录/.git/数据库文件） |
+| `DeletionSoftDelete` | true | `JCC_DELETION_SOFT_DELETE` | 删除优先移入隔离区（.jcc/trash），保留期后再物理清除 |
+
+## 安全阈值（thresholds）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `DeletionWarnBytes` | 536870912 | `JCC_DELETION_WARN_BYTES` | 删除容量硬闸（0.5GB，达到即强制人工确认/拒绝） |
+| `DeletionCautionBytes` | 1048576 | `JCC_DELETION_CAUTION_BYTES` | 删除容量软阈（超过即触发二阶段确认） |
+| `DeletionScanMaxFiles` | 200000 | `JCC_DELETION_SCAN_MAX_FILES` | 删除容量扫描文件数上限 |
+| `DeletionScanBudgetMs` | 1500 | `JCC_DELETION_SCAN_BUDGET_MS` | 删除容量扫描时限（毫秒） |
+| `DeletionMaxFiles` | 1000 | `JCC_DELETION_MAX_FILES` | 删除文件数硬阈（超过即强制人工确认/拒绝） |
+| `DeletionTrashRetentionDays` | 7 | `JCC_DELETION_TRASH_RETENTION_DAYS` | 隔离区保留天数（到期后物理清除） |
+
+## 可调参数（parameters）
+
+### abstractions（306）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `ActiveRuntimeClock.SuspendThresholdMs` | 60000 | `JCC_PARAM_ACTIVE_RUNTIME_CLOCK_SUSPEND_THRESHOLD_MS` | 活动运行时钟的挂起检测阈值（毫秒） |
+| `ActorBackpressure.MaxRetries` | 16 | `JCC_PARAM_ACTOR_BACKPRESSURE_MAX_RETRIES` | Actor 背压重试最大次数 |
+| `ActorBackpressure.RetryQueueCapacity` | 1024 | `JCC_PARAM_ACTOR_BACKPRESSURE_RETRY_QUEUE_CAPACITY` | Actor 背压重试队列容量 |
+| `ActorBackpressure.SendTimeout1Ms` | 60000 | `JCC_PARAM_ACTOR_BACKPRESSURE_SEND_TIMEOUT1_MS` | ActorBackpressure SendTimeout（时长；默认 1 分钟） |
+| `ActorBackpressure.SendTimeout2Ms` | 10000 | `JCC_PARAM_ACTOR_BACKPRESSURE_SEND_TIMEOUT2_MS` | ActorBackpressure SendTimeout（时长；默认 10 秒） |
+| `ActorBackpressure.SendTimeout3Ms` | 60000 | `JCC_PARAM_ACTOR_BACKPRESSURE_SEND_TIMEOUT3_MS` | ActorBackpressure SendTimeout（时长；默认 1 分钟） |
+| `ActorBackpressure.SendTimeoutMs` | 30000 | `JCC_PARAM_ACTOR_BACKPRESSURE_SEND_TIMEOUT_MS` | ActorBackpressure SendTimeout（时长；默认 30 秒） |
+| `ActorBase.AskTimeoutMs` | 10000 | `JCC_PARAM_ACTOR_BASE_ASK_TIMEOUT_MS` | Actor Ask 等待超时（毫秒） |
+| `ActorBase.BackoffBaseDelayMs` | 100 | `JCC_PARAM_ACTOR_BASE_BACKOFF_BASE_DELAY_MS` | Actor Ask 重试退避基础延迟（毫秒） |
+| `ActorBase.BackoffMaxDelayMs` | 5000 | `JCC_PARAM_ACTOR_BASE_BACKOFF_MAX_DELAY_MS` | Actor Ask 重试退避最大延迟（毫秒） |
+| `ActorBase.BackoffMaxExponent` | 10 | `JCC_PARAM_ACTOR_BASE_BACKOFF_MAX_EXPONENT` | Actor Ask 重试退避指数上限 |
+| `ActorBase.BackpressureMaxRetries` | 16 | `JCC_PARAM_ACTOR_BASE_BACKPRESSURE_MAX_RETRIES` | 背压重试最大次数 |
+| `ActorBase.DefaultChannelCapacity` | 2048 | `JCC_PARAM_ACTOR_BASE_DEFAULT_CHANNEL_CAPACITY` | 默认通道容量 — 无显式背压配置时使用,统一有界防 OOM |
+| `ActorBase.RetryMaxRetries` | 16 | `JCC_PARAM_ACTOR_BASE_RETRY_MAX_RETRIES` | Actor Ask 重试最大次数 |
+| `ActorBase.RetrySingleTimeoutMs` | 10000 | `JCC_PARAM_ACTOR_BASE_RETRY_SINGLE_TIMEOUT_MS` | Actor Ask 重试单次超时（毫秒） |
+| `ActorGracefulStop.DelayMs` | 10 | `JCC_PARAM_ACTOR_GRACEFUL_STOP_DELAY_MS` | ActorGracefulStop Delay（时长；默认 10 毫秒） |
+| `AgentInfo.LastHeartbeatThresholdMs` | 30000 | `JCC_PARAM_AGENT_INFO_LAST_HEARTBEAT_THRESHOLD_MS` | AgentInfo LastHeartbeatThreshold（时长；默认 30 秒） |
+| `AgentWorktreeSession.StaleTimeoutMs` | 2592000000 | `JCC_PARAM_AGENT_WORKTREE_SESSION_STALE_TIMEOUT_MS` | AgentWorktreeSession StaleTimeout（时长；默认 30 天） |
+| `AnalyticsFileSink.DurationMs` | 5000 | `JCC_PARAM_ANALYTICS_FILE_SINK_DURATION_MS` | AnalyticsFileSink Duration（时长；默认 5 秒） |
+| `AnsiStripper.StackAllocThreshold` | 4096 | `JCC_PARAM_ANSI_STRIPPER_STACK_ALLOC_THRESHOLD` | ANSI 剥离栈上缓冲区长度阈值（字符） |
+| `AsyncStderrWriter.DurationMs` | 50 | `JCC_PARAM_ASYNC_STDERR_WRITER_DURATION_MS` | AsyncStderrWriter Duration（时长；默认 50 毫秒） |
+| `AsyncStderrWriter.MaxQueueSize` | 16384 | `JCC_PARAM_ASYNC_STDERR_WRITER_MAX_QUEUE_SIZE` | MaxQueueSize（abstractions） |
+| `AtomicFile.Duration1Ms` | 30000 | `JCC_PARAM_ATOMIC_FILE_DURATION1_MS` | AtomicFile Duration（时长；默认 30 秒） |
+| `AtomicFile.DurationMs` | 5000 | `JCC_PARAM_ATOMIC_FILE_DURATION_MS` | AtomicFile Duration（时长；默认 5 秒） |
+| `AttentionFatigueDetector.CumulativeWindowMs` | 315360000000 | `JCC_PARAM_ATTENTION_FATIGUE_DETECTOR_CUMULATIVE_WINDOW_MS` | 注意力疲劳统计的累计观察窗口（默认 10 年） |
+| `AttentionFatigueDetector.DurationThresholdMs` | 7200000 | `JCC_PARAM_ATTENTION_FATIGUE_DETECTOR_DURATION_THRESHOLD_MS` | AttentionFatigueDetector DurationThreshold（时长；默认 2 小时） |
+| `BackgroundEntityReaperService.DurationMs` | 30000 | `JCC_PARAM_BACKGROUND_ENTITY_REAPER_SERVICE_DURATION_MS` | BackgroundEntityReaperService Duration（时长；默认 30 秒） |
+| `BackgroundEventTexts.SleepDisplayThresholdMs` | 5000 | `JCC_PARAM_BACKGROUND_EVENT_TEXTS_SLEEP_DISPLAY_THRESHOLD_MS` | BackgroundEventTexts SleepDisplayThreshold（时长；默认 5 秒） |
+| `BackgroundHousekeepingService.Duration1Ms` | 86400000 | `JCC_PARAM_BACKGROUND_HOUSEKEEPING_SERVICE_DURATION1_MS` | BackgroundHousekeepingService Duration（时长；默认 1 天） |
+| `BackgroundHousekeepingService.DurationMs` | 600000 | `JCC_PARAM_BACKGROUND_HOUSEKEEPING_SERVICE_DURATION_MS` | BackgroundHousekeepingService Duration（时长；默认 10 分钟） |
+| `BackgroundHousekeepingService.MarkerValidityMs` | 86400000 | `JCC_PARAM_BACKGROUND_HOUSEKEEPING_SERVICE_MARKER_VALIDITY_MS` | BackgroundHousekeepingService MarkerValidity（时长；默认 1 天） |
+| `BackpressureChannel.DurationMs` | 50 | `JCC_PARAM_BACKPRESSURE_CHANNEL_DURATION_MS` | BackpressureChannel Duration（时长；默认 50 毫秒） |
+| `BackpressureWriter.BackoffBaseMs` | 100 | `JCC_PARAM_BACKPRESSURE_WRITER_BACKOFF_BASE_MS` | 背压写入重试退避基础间隔（毫秒，按 2^retry 指数放大） |
+| `BackpressureWriter.MaxRetries` | 16 | `JCC_PARAM_BACKPRESSURE_WRITER_MAX_RETRIES` | 最大重试次数 |
+| `BuildCommandDetector.MaxDepth` | 3 | `JCC_PARAM_BUILD_COMMAND_DETECTOR_MAX_DEPTH` | 包装器递归展开深度上限 — 防构造深层嵌套把解析拖成 O(n^depth)。 |
+| `CacheSettings.ExpirationMinutes` | 60 | `JCC_PARAM_CACHE_SETTINGS_EXPIRATION_MINUTES` | 缓存默认过期时间（分钟） |
+| `CacheTtlResolver.AnthropicTtlMs` | 300000 | `JCC_PARAM_CACHE_TTL_RESOLVER_ANTHROPIC_TTL_MS` | CacheTtlResolver AnthropicTtl（时长；默认 5 分钟） |
+| `CacheTtlResolver.DashScopeTtlMs` | 300000 | `JCC_PARAM_CACHE_TTL_RESOLVER_DASH_SCOPE_TTL_MS` | CacheTtlResolver DashScopeTtl（时长；默认 5 分钟） |
+| `CacheTtlResolver.DeepSeekDefaultTtlMs` | 86400000 | `JCC_PARAM_CACHE_TTL_RESOLVER_DEEP_SEEK_DEFAULT_TTL_MS` | CacheTtlResolver DeepSeekDefaultTtl（时长；默认 1 天） |
+| `CasRetry.MaxSpinCount` | 100 | `JCC_PARAM_CAS_RETRY_MAX_SPIN_COUNT` | CAS 自旋重试上限（超过判定活锁） |
+| `CircuitBreakerConfig.OpenDurationMs` | 30000 | `JCC_PARAM_CIRCUIT_BREAKER_CONFIG_OPEN_DURATION_MS` | CircuitBreakerConfig OpenDuration（时长；默认 30 秒） |
+| `CliAuthorizationBroker.GrantLifetimeMs` | 30000 | `JCC_PARAM_CLI_AUTHORIZATION_BROKER_GRANT_LIFETIME_MS` | CLI 一次性授权 grant 存活窗口（毫秒） |
+| `CliNodeInheritanceResolver.MaxDepth` | 3 | `JCC_PARAM_CLI_NODE_INHERITANCE_RESOLVER_MAX_DEPTH` | CLI 节点继承链最大深度 |
+| `CliNodeRunner.FullHelpEntryLimit` | 20 | `JCC_PARAM_CLI_NODE_RUNNER_FULL_HELP_ENTRY_LIMIT` | CLI 全量帮助直接展示的条目上限 |
+| `CliToolAuthorizationClient.ConnectTimeoutMs` | 5000 | `JCC_PARAM_CLI_TOOL_AUTHORIZATION_CLIENT_CONNECT_TIMEOUT_MS` | CLI 授权管道连接超时（毫秒） |
+| `CliToolHelp.ToolListPreviewLimit` | 20 | `JCC_PARAM_CLI_TOOL_HELP_TOOL_LIST_PREVIEW_LIMIT` | CLI 工具列表预览条目上限 |
+| `ClockSeam.Delay1Ms` | 10 | `JCC_PARAM_CLOCK_SEAM_DELAY1_MS` | ClockSeam Delay（时长；默认 10 毫秒） |
+| `ClockSeam.DelayMs` | 30 | `JCC_PARAM_CLOCK_SEAM_DELAY_MS` | ClockSeam Delay（时长；默认 30 毫秒） |
+| `ClockSeam.Duration1Ms` | 50 | `JCC_PARAM_CLOCK_SEAM_DURATION1_MS` | ClockSeam Duration（时长；默认 50 毫秒） |
+| `ClockSeam.Duration2Ms` | 50 | `JCC_PARAM_CLOCK_SEAM_DURATION2_MS` | ClockSeam Duration（时长；默认 50 毫秒） |
+| `ClockSeam.DurationMs` | 1000 | `JCC_PARAM_CLOCK_SEAM_DURATION_MS` | ClockSeam Duration（时长；默认 1 秒） |
+| `CompressionOptions.CompressionTimeoutMs` | 5000 | `JCC_PARAM_COMPRESSION_OPTIONS_COMPRESSION_TIMEOUT_MS` | 上下文压缩超时（毫秒） |
+| `CompressionOptions.MaxOutputTokens` | 4000 | `JCC_PARAM_COMPRESSION_OPTIONS_MAX_OUTPUT_TOKENS` | 上下文压缩摘要输出最大 Token 数 |
+| `CompressionOptions.MaxSummaryLength` | 500 | `JCC_PARAM_COMPRESSION_OPTIONS_MAX_SUMMARY_LENGTH` | 上下文压缩摘要最大字符数 |
+| `ConsoleSuppressionGate.RingCap` | 1024 | `JCC_PARAM_CONSOLE_SUPPRESSION_GATE_RING_CAP` | RingCap（abstractions） |
+| `ContentReplacementConstants.DefaultMaxResultSizeChars` | 50000 | `JCC_PARAM_CONTENT_REPLACEMENT_CONSTANTS_DEFAULT_MAX_RESULT_SIZE_CHARS` | DefaultMaxResultSizeChars（abstractions） |
+| `ContentReplacementConstants.MaxToolResultsPerMessageChars` | 200000 | `JCC_PARAM_CONTENT_REPLACEMENT_CONSTANTS_MAX_TOOL_RESULTS_PER_MESSAGE_CHARS` | MaxToolResultsPerMessageChars（abstractions） |
+| `ContentReplacementConstants.PreviewSizeChars` | 2000 | `JCC_PARAM_CONTENT_REPLACEMENT_CONSTANTS_PREVIEW_SIZE_CHARS` | PreviewSizeChars（abstractions） |
+| `ContextFoldThresholds.PruneMinimumTokens` | 20000 | `JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_PRUNE_MINIMUM_TOKENS` | 上下文剪裁可剪裁过期结果的 Token 门槛 |
+| `ContextFoldThresholds.PruneProtectTokens` | 40000 | `JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_PRUNE_PROTECT_TOKENS` | 上下文剪裁保护最近消息的 Token 阈值 |
+| `ContextFoldThresholds.SnipHeadChars` | 8000 | `JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_SNIP_HEAD_CHARS` | 上下文剪裁保留头部字符数 |
+| `ContextFoldThresholds.SnipHeadLines` | 40 | `JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_SNIP_HEAD_LINES` | 上下文剪裁保留头部行数 |
+| `ContextFoldThresholds.SnipTailChars` | 8000 | `JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_SNIP_TAIL_CHARS` | 上下文剪裁保留尾部字符数 |
+| `ContextFoldThresholds.SnipTailLines` | 40 | `JCC_PARAM_CONTEXT_FOLD_THRESHOLDS_SNIP_TAIL_LINES` | 上下文剪裁保留尾部行数 |
+| `ContextHierarchyOptions.MaxLayers` | 3 | `JCC_PARAM_CONTEXT_HIERARCHY_OPTIONS_MAX_LAYERS` | 上下文层级最大层数 |
+| `ContextHierarchyOptions.TokenThreshold` | 4000 | `JCC_PARAM_CONTEXT_HIERARCHY_OPTIONS_TOKEN_THRESHOLD` | 上下文层级压缩触发 Token 阈值 |
+| `CooldownService.DefaultCooldownMs` | 300000 | `JCC_PARAM_COOLDOWN_SERVICE_DEFAULT_COOLDOWN_MS` | CooldownService DefaultCooldown（时长；默认 5 分钟） |
+| `CooldownService.DurationMs` | 3600000 | `JCC_PARAM_COOLDOWN_SERVICE_DURATION_MS` | CooldownService Duration（时长；默认 1 小时） |
+| `CpuParallelism.DurationMs` | 1000 | `JCC_PARAM_CPU_PARALLELISM_DURATION_MS` | CpuParallelism Duration（时长；默认 1 秒） |
+| `CronJitterConfig.OneShotMaxMs` | 90000 | `JCC_PARAM_CRON_JITTER_CONFIG_ONE_SHOT_MAX_MS` | 一次性任务抖动后向提前上限（毫秒） |
+| `CronJitterConfig.RecurringCapMs` | 900000 | `JCC_PARAM_CRON_JITTER_CONFIG_RECURRING_CAP_MS` | 重复任务抖动前向延迟上限（毫秒） |
+| `CronJitterConfig.RecurringMaxAgeMs` | 604800000 | `JCC_PARAM_CRON_JITTER_CONFIG_RECURRING_MAX_AGE_MS` | 重复任务最大存活时间（毫秒） |
+| `CrossProcessLock.ClockSkewToleranceMs` | 2000 | `JCC_PARAM_CROSS_PROCESS_LOCK_CLOCK_SKEW_TOLERANCE_MS` | CrossProcessLock ClockSkewTolerance（时长；默认 2 秒） |
+| `CrossProcessLock.DefaultTtlMs` | 15000 | `JCC_PARAM_CROSS_PROCESS_LOCK_DEFAULT_TTL_MS` | CrossProcessLock DefaultTtl（时长；默认 15 秒） |
+| `CrossProcessLock.HeartbeatIntervalMs` | 5000 | `JCC_PARAM_CROSS_PROCESS_LOCK_HEARTBEAT_INTERVAL_MS` | CrossProcessLock HeartbeatInterval（时长；默认 5 秒） |
+| `CrossProcessLock.MaxLeaseFileBytes` | 32768 | `JCC_PARAM_CROSS_PROCESS_LOCK_MAX_LEASE_FILE_BYTES` | 租约文件超过该大小时心跳触发压缩重写。 |
+| `DebounceTracker.DebounceIntervalMs` | 500 | `JCC_PARAM_DEBOUNCE_TRACKER_DEBOUNCE_INTERVAL_MS` | DebounceTracker DebounceInterval（时长；默认 500 毫秒） |
+| `EditDiagnosticBuilder.MaxFileLinesForSimilarity` | 5000 | `JCC_PARAM_EDIT_DIAGNOSTIC_BUILDER_MAX_FILE_LINES_FOR_SIMILARITY` | 超过此行数的文件跳过相似度计算（性能保护）。 |
+| `EditDiagnosticBuilder.MaxOldStringLinesForDiff` | 100 | `JCC_PARAM_EDIT_DIAGNOSTIC_BUILDER_MAX_OLD_STRING_LINES_FOR_DIFF` | 超过此行数的 oldString 跳过行级 diff（性能保护）。 |
+| `EditDiagnosticBuilder.SimilarSnippetContextLines` | 3 | `JCC_PARAM_EDIT_DIAGNOSTIC_BUILDER_SIMILAR_SNIPPET_CONTEXT_LINES` | 相似片段诊断展示的上下文行数 |
+| `EditDiagnosticBuilder.SimilarityThreshold` | 0.3 | `JCC_PARAM_EDIT_DIAGNOSTIC_BUILDER_SIMILARITY_THRESHOLD` | 相似度阈值，超过此值才报告 SimilarFound。 |
+| `EntityReaperConfig.MaxAgeBeforeLeakWarningMs` | 1800000 | `JCC_PARAM_ENTITY_REAPER_CONFIG_MAX_AGE_BEFORE_LEAK_WARNING_MS` | EntityReaperConfig MaxAgeBeforeLeakWarning（时长；默认 30 分钟） |
+| `EntityReaperConfig.ScanIntervalMs` | 60000 | `JCC_PARAM_ENTITY_REAPER_CONFIG_SCAN_INTERVAL_MS` | EntityReaperConfig ScanInterval（时长；默认 1 分钟） |
+| `ExponentialBackoff.Duration1Ms` | 30000 | `JCC_PARAM_EXPONENTIAL_BACKOFF_DURATION1_MS` | ExponentialBackoff Duration（时长；默认 30 秒） |
+| `ExponentialBackoff.DurationMs` | 200 | `JCC_PARAM_EXPONENTIAL_BACKOFF_DURATION_MS` | ExponentialBackoff Duration（时长；默认 200 毫秒） |
+| `FileOperationConfig.ApiImageMaxBase64Size` | 5242880 | `JCC_PARAM_FILE_OPERATION_CONFIG_API_IMAGE_MAX_BASE64_SIZE` | API 图像 base64 编码长度上限（字节） |
+| `FileOperationConfig.ImageMaxHeight` | 2000 | `JCC_PARAM_FILE_OPERATION_CONFIG_IMAGE_MAX_HEIGHT` | 客户端最大图像高度（像素）。 TS: IMAGE_MAX_HEIGHT = 2000 |
+| `FileOperationConfig.ImageMaxWidth` | 2000 | `JCC_PARAM_FILE_OPERATION_CONFIG_IMAGE_MAX_WIDTH` | 客户端最大图像宽度（像素）。 API 内部会调整超过 1568px 的图像（服务端处理）， 客户端限制稍大以保留质量。 TS: IMAGE_MAX_WIDTH = 2000 |
+| `FileOperationConfig.ImageTargetRawSize` | 3932160 | `JCC_PARAM_FILE_OPERATION_CONFIG_IMAGE_TARGET_RAW_SIZE` | 图像压缩目标原始大小上限（字节） |
+| `FileOperationConfig.PdfExtractSizeThreshold` | 3145728 | `JCC_PARAM_FILE_OPERATION_CONFIG_PDF_EXTRACT_SIZE_THRESHOLD` | PDF 提取大小阈值（3MB）。 超过此大小的 PDF 需要提取页面而非整文件发送。 TS: PDF_EXTRACT_SIZE_THRESHOLD = 3 * 1024 * 1024 |
+| `FileOperationConfig.PdfMaxInlinePageCount` | 10 | `JCC_PARAM_FILE_OPERATION_CONFIG_PDF_MAX_INLINE_PAGE_COUNT` | PDF 内联读取最大页数。 超过此页数的 PDF 必须使用 pages 参数指定范围，不允许一次性读取。 TS: PDF_AT_MENTION_INLINE_THRESHOLD = 10 |
+| `FileOperationConfig.PdfMaxPagesPerRead` | 20 | `JCC_PARAM_FILE_OPERATION_CONFIG_PDF_MAX_PAGES_PER_READ` | PDF 单次读取最大页数。 对齐 TS: PDF_MAX_PAGES_PER_READ = 20 |
+| `FileOperationConfig.PdfTargetRawSize` | 20971520 | `JCC_PARAM_FILE_OPERATION_CONFIG_PDF_TARGET_RAW_SIZE` | PdfTargetRawSize（abstractions） |
+| `FileReadToolPrompt.MaxLinesToRead` | 2000 | `JCC_PARAM_FILE_READ_TOOL_PROMPT_MAX_LINES_TO_READ` | MaxLinesToRead（abstractions） |
+| `FileStateCache.DefaultMaxEntries` | 100 | `JCC_PARAM_FILE_STATE_CACHE_DEFAULT_MAX_ENTRIES` | 文件状态缓存默认最大条目数 |
+| `FileStateCache.DefaultMaxSizeBytes` | 26214400 | `JCC_PARAM_FILE_STATE_CACHE_DEFAULT_MAX_SIZE_BYTES` | 文件状态缓存默认最大字节数 |
+| `FileWatcherActorBase._internalWriteWindowMs` | 5000 | `JCC_PARAM_FILE_WATCHER_ACTOR_BASE_INTERNAL_WRITE_WINDOW_MS` | FileWatcherActorBase _internalWriteWindow（时长；默认 5 秒） |
+| `FireAndForgetTracker.CleanupRetain` | 64 | `JCC_PARAM_FIRE_AND_FORGET_TRACKER_CLEANUP_RETAIN` | 已完成任务清理时保留的条目数 |
+| `FireAndForgetTracker.CleanupThreshold` | 256 | `JCC_PARAM_FIRE_AND_FORGET_TRACKER_CLEANUP_THRESHOLD` | CleanupThreshold（abstractions） |
+| `FrequencyGate.DurationMs` | 60000 | `JCC_PARAM_FREQUENCY_GATE_DURATION_MS` | FrequencyGate Duration（时长；默认 1 分钟） |
+| `FrequencyGate.Window1Ms` | 60000 | `JCC_PARAM_FREQUENCY_GATE_WINDOW1_MS` | FrequencyGate Window（时长；默认 1 分钟） |
+| `FrequencyGate.WindowMs` | 600000 | `JCC_PARAM_FREQUENCY_GATE_WINDOW_MS` | FrequencyGate Window（时长；默认 10 分钟） |
+| `GatewayActor.Duration1Ms` | 30000 | `JCC_PARAM_GATEWAY_ACTOR_DURATION1_MS` | GatewayActor Duration（时长；默认 30 秒） |
+| `GatewayActor.DurationMs` | 1000 | `JCC_PARAM_GATEWAY_ACTOR_DURATION_MS` | GatewayActor Duration（时长；默认 1 秒） |
+| `GitHubCommandRunner.DefaultStreamingTimeoutMs` | 120000 | `JCC_PARAM_GIT_HUB_COMMAND_RUNNER_DEFAULT_STREAMING_TIMEOUT_MS` | gh 流式执行默认超时（毫秒） |
+| `GitHubCommandRunner._initialBackoffMs` | 1000 | `JCC_PARAM_GIT_HUB_COMMAND_RUNNER_INITIAL_BACKOFF_MS` | GitHubCommandRunner _initialBackoff（时长；默认 1 秒） |
+| `GitHubCommandRunner._maxBackoffMs` | 10000 | `JCC_PARAM_GIT_HUB_COMMAND_RUNNER_MAX_BACKOFF_MS` | GitHubCommandRunner _maxBackoff（时长；默认 10 秒） |
+| `GitHubCommandRunner._timeoutMs` | 30000 | `JCC_PARAM_GIT_HUB_COMMAND_RUNNER_TIMEOUT_MS` | GitHubCommandRunner _timeout（时长；默认 30 秒） |
+| `HealthCheckConfig.IntervalMs` | 10000 | `JCC_PARAM_HEALTH_CHECK_CONFIG_INTERVAL_MS` | HealthCheckConfig Interval（时长；默认 10 秒） |
+| `HealthCheckConfig.TimeoutMs` | 5000 | `JCC_PARAM_HEALTH_CHECK_CONFIG_TIMEOUT_MS` | HealthCheckConfig Timeout（时长；默认 5 秒） |
+| `HostContextSyncService.DurationMs` | 5000 | `JCC_PARAM_HOST_CONTEXT_SYNC_SERVICE_DURATION_MS` | HostContextSyncService Duration（时长；默认 5 秒） |
+| `HostElectionService.CancelAfter1Ms` | 2000 | `JCC_PARAM_HOST_ELECTION_SERVICE_CANCEL_AFTER1_MS` | HostElectionService CancelAfter（时长；默认 2 秒） |
+| `HostElectionService.CancelAfterMs` | 2000 | `JCC_PARAM_HOST_ELECTION_SERVICE_CANCEL_AFTER_MS` | HostElectionService CancelAfter（时长；默认 2 秒） |
+| `HostElectionService.DurationMs` | 3000 | `JCC_PARAM_HOST_ELECTION_SERVICE_DURATION_MS` | HostElectionService Duration（时长；默认 3 秒） |
+| `HostElectionService.TimeoutMs` | 10000 | `JCC_PARAM_HOST_ELECTION_SERVICE_TIMEOUT_MS` | HostElectionService Timeout（时长；默认 10 秒） |
+| `HousekeepingService.DefaultRetentionDays` | 30 | `JCC_PARAM_HOUSEKEEPING_SERVICE_DEFAULT_RETENTION_DAYS` | 内务清理默认保留天数 |
+| `IOThrottleOptions.DefaultDeleteTokenCost` | 5 | `JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_DELETE_TOKEN_COST` | 删除操作默认令牌消耗 |
+| `IOThrottleOptions.DefaultMaxConcurrentDeletes` | 3 | `JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_MAX_CONCURRENT_DELETES` | 默认最大并发删除操作数 |
+| `IOThrottleOptions.DefaultMaxConcurrentReads` | 10 | `JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_MAX_CONCURRENT_READS` | 默认最大并发读操作数 |
+| `IOThrottleOptions.DefaultMaxConcurrentWrites` | 5 | `JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_MAX_CONCURRENT_WRITES` | 默认最大并发写操作数 |
+| `IOThrottleOptions.DefaultReadTokenCost` | 1 | `JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_READ_TOKEN_COST` | 读操作默认令牌消耗 |
+| `IOThrottleOptions.DefaultTokenBucketCapacity` | 100 | `JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_TOKEN_BUCKET_CAPACITY` | 默认令牌桶容量 |
+| `IOThrottleOptions.DefaultTokenRefillRatePerSecond` | 50 | `JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_TOKEN_REFILL_RATE_PER_SECOND` | 默认令牌填充速率（每秒令牌数） |
+| `IOThrottleOptions.DefaultWriteTokenCost` | 3 | `JCC_PARAM_IOTHROTTLE_OPTIONS_DEFAULT_WRITE_TOKEN_COST` | 写操作默认令牌消耗 |
+| `JccFeatureFlags.DefaultTeamWaterline` | 3 | `JCC_PARAM_JCC_FEATURE_FLAGS_DEFAULT_TEAM_WATERLINE` | 轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。 |
+| `KvStoreTtlCleanupService.Duration1Ms` | 86400000 | `JCC_PARAM_KV_STORE_TTL_CLEANUP_SERVICE_DURATION1_MS` | KvStoreTtlCleanupService Duration（时长；默认 1 天） |
+| `KvStoreTtlCleanupService.DurationMs` | 30000 | `JCC_PARAM_KV_STORE_TTL_CLEANUP_SERVICE_DURATION_MS` | KvStoreTtlCleanupService Duration（时长；默认 30 秒） |
+| `KvStoreTtlExtensions.RenewSuppressThresholdMs` | 60000 | `JCC_PARAM_KV_STORE_TTL_EXTENSIONS_RENEW_SUPPRESS_THRESHOLD_MS` | KvStoreTtlExtensions RenewSuppressThreshold（时长；默认 1 分钟） |
+| `LlmExecutionSettings.MaxTokens` | 4096 | `JCC_PARAM_LLM_EXECUTION_SETTINGS_MAX_TOKENS` | LLM 执行配置默认最大输出 Token 数 |
+| `LlmExecutionSettings.TimeoutSeconds` | 120 | `JCC_PARAM_LLM_EXECUTION_SETTINGS_TIMEOUT_SECONDS` | LLM 执行配置默认超时（秒） |
+| `LoopLimits.DefaultMaxStopHookReplyRounds` | 5 | `JCC_PARAM_LOOP_LIMITS_DEFAULT_MAX_STOP_HOOK_REPLY_ROUNDS` | 默认 Stop hook 回灌轮次上限。 |
+| `LoopLimits.DefaultMaxToolCallIterations` | 128 | `JCC_PARAM_LOOP_LIMITS_DEFAULT_MAX_TOOL_CALL_ITERATIONS` | 默认单回合最大工具调用轮次。 |
+| `MailboxBase.DelayMs` | 500 | `JCC_PARAM_MAILBOX_BASE_DELAY_MS` | MailboxBase Delay（时长；默认 500 毫秒） |
+| `MailboxBase.SendTimeoutMs` | 10000 | `JCC_PARAM_MAILBOX_BASE_SEND_TIMEOUT_MS` | MailboxBase SendTimeout（时长；默认 10 秒） |
+| `MeetingBudget.DefaultTotalUsd` | 200 | `JCC_PARAM_MEETING_BUDGET_DEFAULT_TOTAL_USD` | 会议总池默认上限（USD）。 |
+| `MeetingTurnPrompt.MaxContentChars` | 400 | `JCC_PARAM_MEETING_TURN_PROMPT_MAX_CONTENT_CHARS` | 单条历史发言在提示词中的最大保留字符数（避免上下文爆炸）。 |
+| `MeshTransport.CancelAfterMs` | 5000 | `JCC_PARAM_MESH_TRANSPORT_CANCEL_AFTER_MS` | MeshTransport CancelAfter（时长；默认 5 秒） |
+| `MeshTransport.ConnectRetryBackoffMs` | 100 | `JCC_PARAM_MESH_TRANSPORT_CONNECT_RETRY_BACKOFF_MS` | 连接重试退避基数（毫秒，按尝试次数线性放大）。 |
+| `MeshTransport.ConnectRetryLimit` | 3 | `JCC_PARAM_MESH_TRANSPORT_CONNECT_RETRY_LIMIT` | 连接重试上限。 |
+| `ModelInfo.DefaultContextWindow` | 200000 | `JCC_PARAM_MODEL_INFO_DEFAULT_CONTEXT_WINDOW` | DefaultContextWindow（abstractions） |
+| `ModelPricingTable.DefaultCompletionCostPer1K` | 0.03 | `JCC_PARAM_MODEL_PRICING_TABLE_DEFAULT_COMPLETION_COST_PER1_K` | DefaultCompletionCostPer1K（abstractions） |
+| `ModelPricingTable.DefaultPromptCostPer1K` | 0.01 | `JCC_PARAM_MODEL_PRICING_TABLE_DEFAULT_PROMPT_COST_PER1_K` | DefaultPromptCostPer1K（abstractions） |
+| `NamedPipeFactory.PipeBufferSize` | 65536 | `JCC_PARAM_NAMED_PIPE_FACTORY_PIPE_BUFFER_SIZE` | 管道缓冲区大小 — 65536 字节(64KB)。 足够容纳多条消息,避免写操作因缓冲区满而阻塞。 历史根因: �' 缓冲区大小为0,写操作阻塞直到对端读取,导致死锁。 |
+| `NetworkRetryOptions.BaseDelayMs` | 2000 | `JCC_PARAM_NETWORK_RETRY_OPTIONS_BASE_DELAY_MS` | NetworkRetryOptions BaseDelay（时长；默认 2 秒） |
+| `NetworkRetryOptions.MaxDelayMs` | 30000 | `JCC_PARAM_NETWORK_RETRY_OPTIONS_MAX_DELAY_MS` | NetworkRetryOptions MaxDelay（时长；默认 30 秒） |
+| `NetworkRetryOptions.ReconnectBaseDelayMs` | 2000 | `JCC_PARAM_NETWORK_RETRY_OPTIONS_RECONNECT_BASE_DELAY_MS` | NetworkRetryOptions ReconnectBaseDelay（时长；默认 2 秒） |
+| `NetworkRetryOptions.ReconnectMaxDelayMs` | 300000 | `JCC_PARAM_NETWORK_RETRY_OPTIONS_RECONNECT_MAX_DELAY_MS` | NetworkRetryOptions ReconnectMaxDelay（时长；默认 5 分钟） |
+| `NetworkRetryOptions.TotalBudgetMs` | 86400000 | `JCC_PARAM_NETWORK_RETRY_OPTIONS_TOTAL_BUDGET_MS` | NetworkRetryOptions TotalBudget（时长；默认 1 天） |
+| `NetworkRetryOptions.UnattendedHeartbeatIntervalMs` | 30000 | `JCC_PARAM_NETWORK_RETRY_OPTIONS_UNATTENDED_HEARTBEAT_INTERVAL_MS` | NetworkRetryOptions UnattendedHeartbeatInterval（时长；默认 30 秒） |
+| `NetworkRetryOptions.UnattendedSingleDelayCapMs` | 21600000 | `JCC_PARAM_NETWORK_RETRY_OPTIONS_UNATTENDED_SINGLE_DELAY_CAP_MS` | NetworkRetryOptions UnattendedSingleDelayCap（时长；默认 6 小时） |
+| `NotebookReader.LargeOutputThreshold` | 10000 | `JCC_PARAM_NOTEBOOK_READER_LARGE_OUTPUT_THRESHOLD` | Notebook 读取输出视为大输出的阈值（字符） |
+| `OutputInterventionPrompts.MaxConsecutiveMalformed` | 3 | `JCC_PARAM_OUTPUT_INTERVENTION_PROMPTS_MAX_CONSECUTIVE_MALFORMED` | 连续畸形输出触发干预的默认次数上限 |
+| `PendingConfirmationQueue.DefaultMaxEntries` | 200 | `JCC_PARAM_PENDING_CONFIRMATION_QUEUE_DEFAULT_MAX_ENTRIES` | 默认票据上限 — 超过后丢弃最旧票据，避免长时间运行内存无界增长。 |
+| `PendingConfirmationQueue.DefaultTtlMs` | 1800000 | `JCC_PARAM_PENDING_CONFIRMATION_QUEUE_DEFAULT_TTL_MS` | PendingConfirmationQueue DefaultTtl（时长；默认 30 分钟） |
+| `PendingConfirmationQueue.MaxArgumentKeyLength` | 64 | `JCC_PARAM_PENDING_CONFIRMATION_QUEUE_MAX_ARGUMENT_KEY_LENGTH` | 参数键名展示上限（字符）。 |
+| `PendingConfirmationQueue.MaxArgumentKeys` | 32 | `JCC_PARAM_PENDING_CONFIRMATION_QUEUE_MAX_ARGUMENT_KEYS` | 待确认队列参数快照的键数上限 |
+| `PendingConfirmationQueue.MaxArgumentTextLength` | 512 | `JCC_PARAM_PENDING_CONFIRMATION_QUEUE_MAX_ARGUMENT_TEXT_LENGTH` | 待确认队列参数文本截断长度 |
+| `PresencePolicy.DefaultErrorThreshold` | 3 | `JCC_PARAM_PRESENCE_POLICY_DEFAULT_ERROR_THRESHOLD` | 聊天室成员连续错误达到即掉线的默认阈值 |
+| `ReferenceResolutionOptions.MaxResults` | 50 | `JCC_PARAM_REFERENCE_RESOLUTION_OPTIONS_MAX_RESULTS` | 引用解析最大返回结果数 |
+| `ReferenceResolutionOptions.SearchDepth` | 10 | `JCC_PARAM_REFERENCE_RESOLUTION_OPTIONS_SEARCH_DEPTH` | 引用解析最大搜索深度 |
+| `ResiliencePolicy.BaseDelayMs` | 1000 | `JCC_PARAM_RESILIENCE_POLICY_BASE_DELAY_MS` | ResiliencePolicy BaseDelay（时长；默认 1 秒） |
+| `ResiliencePolicy.IntervalMs` | 5000 | `JCC_PARAM_RESILIENCE_POLICY_INTERVAL_MS` | ResiliencePolicy Interval（时长；默认 5 秒） |
+| `ResiliencePolicy.MaxDelayMs` | 30000 | `JCC_PARAM_RESILIENCE_POLICY_MAX_DELAY_MS` | ResiliencePolicy MaxDelay（时长；默认 30 秒） |
+| `ResiliencePolicy.OpenDuration1Ms` | 60000 | `JCC_PARAM_RESILIENCE_POLICY_OPEN_DURATION1_MS` | ResiliencePolicy OpenDuration（时长；默认 1 分钟） |
+| `ResiliencePolicy.OpenDurationMs` | 30000 | `JCC_PARAM_RESILIENCE_POLICY_OPEN_DURATION_MS` | ResiliencePolicy OpenDuration（时长；默认 30 秒） |
+| `ResiliencePolicy.OperationTimeout1Ms` | 30000 | `JCC_PARAM_RESILIENCE_POLICY_OPERATION_TIMEOUT1_MS` | ResiliencePolicy OperationTimeout（时长；默认 30 秒） |
+| `ResiliencePolicy.OperationTimeout2Ms` | 30000 | `JCC_PARAM_RESILIENCE_POLICY_OPERATION_TIMEOUT2_MS` | ResiliencePolicy OperationTimeout（时长；默认 30 秒） |
+| `ResiliencePolicy.OperationTimeoutMs` | 30000 | `JCC_PARAM_RESILIENCE_POLICY_OPERATION_TIMEOUT_MS` | ResiliencePolicy OperationTimeout（时长；默认 30 秒） |
+| `ResiliencePolicy.TimeoutMs` | 5000 | `JCC_PARAM_RESILIENCE_POLICY_TIMEOUT_MS` | ResiliencePolicy Timeout（时长；默认 5 秒） |
+| `ResiliencePolicy.TotalTimeout1Ms` | 120000 | `JCC_PARAM_RESILIENCE_POLICY_TOTAL_TIMEOUT1_MS` | ResiliencePolicy TotalTimeout（时长；默认 2 分钟） |
+| `ResiliencePolicy.TotalTimeoutMs` | 60000 | `JCC_PARAM_RESILIENCE_POLICY_TOTAL_TIMEOUT_MS` | ResiliencePolicy TotalTimeout（时长；默认 1 分钟） |
+| `ResilientHttpExecutor.DurationMs` | 30000 | `JCC_PARAM_RESILIENT_HTTP_EXECUTOR_DURATION_MS` | ResilientHttpExecutor Duration（时长；默认 30 秒） |
+| `RetryConfig.BaseDelayMs` | 1000 | `JCC_PARAM_RETRY_CONFIG_BASE_DELAY_MS` | RetryConfig BaseDelay（时长；默认 1 秒） |
+| `RetryConfig.MaxDelayMs` | 30000 | `JCC_PARAM_RETRY_CONFIG_MAX_DELAY_MS` | RetryConfig MaxDelay（时长；默认 30 秒） |
+| `RgCore.BinaryDetectionBufferSize` | 8192 | `JCC_PARAM_RG_CORE_BINARY_DETECTION_BUFFER_SIZE` | BinaryDetectionBufferSize（abstractions） |
+| `RoundGatePolicy.DefaultMaxStopRejections` | 6 | `JCC_PARAM_ROUND_GATE_POLICY_DEFAULT_MAX_STOP_REJECTIONS` | 默认收尾拦截上限 — 防止模型死不调用闸门时无限燃烧 token。 |
+| `RoundGatePolicy.MaxChoiceNumber` | 11 | `JCC_PARAM_ROUND_GATE_POLICY_MAX_CHOICE_NUMBER` | 评审门禁可选编号上限 |
+| `RoundGatePolicy.MinChoiceNumber` | 0 | `JCC_PARAM_ROUND_GATE_POLICY_MIN_CHOICE_NUMBER` | 评审门禁可选编号下限 |
+| `RoundGateSession.MaxAppealStreak` | 2 | `JCC_PARAM_ROUND_GATE_SESSION_MAX_APPEAL_STREAK` | 评审门禁申诉连续上限 |
+| `RoundGateSession.MaxDefectReworks` | 2 | `JCC_PARAM_ROUND_GATE_SESSION_MAX_DEFECT_REWORKS` | 同一缺陷最多返工次数 — 超过强制转 7 重新规划（怀疑方案本身有问题）。 |
+| `RoundGateSession.MaxIdleStreak` | 2 | `JCC_PARAM_ROUND_GATE_SESSION_MAX_IDLE_STREAK` | 评审门禁连续空转上限 |
+| `RoundGateSession.MaxReplans` | 2 | `JCC_PARAM_ROUND_GATE_SESSION_MAX_REPLANS` | 同一任务最多重规划次数 — 超过强制转 10 求助/升级。 |
+| `RoundGateSession.MaxSelfAcceptFailStreak` | 3 | `JCC_PARAM_ROUND_GATE_SESSION_MAX_SELF_ACCEPT_FAIL_STREAK` | 评审门禁自验收连续失败上限 |
+| `RoundGateSession.MaxUserRejectStreak` | 2 | `JCC_PARAM_ROUND_GATE_SESSION_MAX_USER_REJECT_STREAK` | 评审门禁用户连续拒绝上限 |
+| `RoundRobinScheduler.DefaultWaterlineThreshold` | 3 | `JCC_PARAM_ROUND_ROBIN_SCHEDULER_DEFAULT_WATERLINE_THRESHOLD` | 轮盘调度默认水位线阈值 |
+| `SearchConfig.DefaultTopK` | 20 | `JCC_PARAM_SEARCH_CONFIG_DEFAULT_TOP_K` | 默认 top_k — 搜索结果数量 |
+| `SearchConfig.ExactSymbolMatchBoost` | 0.1 | `JCC_PARAM_SEARCH_CONFIG_EXACT_SYMBOL_MATCH_BOOST` | 精确符号名匹配 boost — 查询完全匹配符号名时加分。 |
+| `SearchConfig.FileNameWeight` | 0.15 | `JCC_PARAM_SEARCH_CONFIG_FILE_NAME_WEIGHT` | 文件名匹配权重。 |
+| `SearchConfig.GraphCallWeight` | 0.05 | `JCC_PARAM_SEARCH_CONFIG_GRAPH_CALL_WEIGHT` | 图谱加权 — 调用关系。 |
+| `SearchConfig.GraphSameFileWeight` | 0.03 | `JCC_PARAM_SEARCH_CONFIG_GRAPH_SAME_FILE_WEIGHT` | 图谱加权 — 同文件。 |
+| `SearchConfig.GraphSameNamespaceWeight` | 0.02 | `JCC_PARAM_SEARCH_CONFIG_GRAPH_SAME_NAMESPACE_WEIGHT` | 图谱加权 — 同命名空间。 |
+| `SearchConfig.InterfaceFileBoost` | 0.05 | `JCC_PARAM_SEARCH_CONFIG_INTERFACE_FILE_BOOST` | 接口文件 boost — 接口定义文件加分（抽象优先于实现）。 |
+| `SearchConfig.KeywordWeight` | 0.25 | `JCC_PARAM_SEARCH_CONFIG_KEYWORD_WEIGHT` | 关键词重叠权重。 |
+| `SearchConfig.OversampleFactor` | 5 | `JCC_PARAM_SEARCH_CONFIG_OVERSAMPLE_FACTOR` | 过采样倍数 — oversampleK = top_k × OversampleFactor |
+| `SearchConfig.OversampleMinOffset` | 20 | `JCC_PARAM_SEARCH_CONFIG_OVERSAMPLE_MIN_OFFSET` | 过采样最小增量 — oversampleK = max(top_k × OversampleFactor, top_k + OversampleMinOffset)。 |
+| `SearchConfig.SymbolExactInjectionScore` | 0.75 | `JCC_PARAM_SEARCH_CONFIG_SYMBOL_EXACT_INJECTION_SCORE` | 符号索引精确匹配注入分数 — 高值，确保精确匹配进入候选集前列。 |
+| `SearchConfig.SymbolInjectionScore` | 0.5 | `JCC_PARAM_SEARCH_CONFIG_SYMBOL_INJECTION_SCORE` | 符号索引注入候选的初始分数 — 中等值，让重排序 boost 接管最终排名。 |
+| `SearchConfig.SymbolWeight` | 0.25 | `JCC_PARAM_SEARCH_CONFIG_SYMBOL_WEIGHT` | 符号名匹配权重。 |
+| `SearchConfig.TestFilePenalty` | 0.05 | `JCC_PARAM_SEARCH_CONFIG_TEST_FILE_PENALTY` | 测试文件 penalty — 测试文件减分（源码优先）。 |
+| `SearchConfig.VectorWeight` | 0.35 | `JCC_PARAM_SEARCH_CONFIG_VECTOR_WEIGHT` | 向量余弦权重。 |
+| `SearchRegexCompiler.RegexTimeoutMs` | 5000 | `JCC_PARAM_SEARCH_REGEX_COMPILER_REGEX_TIMEOUT_MS` | SearchRegexCompiler RegexTimeout（时长；默认 5 秒） |
+| `SearchScopeSettings.SearchCommandTimeoutSeconds` | 30 | `JCC_PARAM_SEARCH_SCOPE_SETTINGS_SEARCH_COMMAND_TIMEOUT_SECONDS` | 搜索范围配置的搜索命令默认超时（秒） |
+| `SecurityPatterns.RegexTimeout1Ms` | 5000 | `JCC_PARAM_SECURITY_PATTERNS_REGEX_TIMEOUT1_MS` | SecurityPatterns RegexTimeout（时长；默认 5 秒） |
+| `SecurityPatterns.RegexTimeoutMs` | 5000 | `JCC_PARAM_SECURITY_PATTERNS_REGEX_TIMEOUT_MS` | SecurityPatterns RegexTimeout（时长；默认 5 秒） |
+| `SecurityPatternsData.RegexTimeoutMs` | 5000 | `JCC_PARAM_SECURITY_PATTERNS_DATA_REGEX_TIMEOUT_MS` | SecurityPatternsData RegexTimeout（时长；默认 5 秒） |
+| `ShellExecutionConfig.AbsoluteTimeoutSeconds` | 180 | `JCC_PARAM_SHELL_EXECUTION_CONFIG_ABSOLUTE_TIMEOUT_SECONDS` | Shell 命令绝对超时上限（秒） |
+| `ShellExecutionConfig.DefaultTimeoutSeconds` | 180 | `JCC_PARAM_SHELL_EXECUTION_CONFIG_DEFAULT_TIMEOUT_SECONDS` | Shell 命令默认超时（秒） |
+| `ShellExecutionConfig.MaxOutputBytes` | 30000 | `JCC_PARAM_SHELL_EXECUTION_CONFIG_MAX_OUTPUT_BYTES` | Shell 命令最大输出字节数 |
+| `ShellExecutionConfig.ResumeTimeoutSeconds` | 600 | `JCC_PARAM_SHELL_EXECUTION_CONFIG_RESUME_TIMEOUT_SECONDS` | 超时任务续期默认超时（秒） |
+| `ShellExecutionConfig.SearchCommandTimeoutSeconds` | 30 | `JCC_PARAM_SHELL_EXECUTION_CONFIG_SEARCH_COMMAND_TIMEOUT_SECONDS` | 搜索类 Shell 命令默认超时（秒） |
+| `ShellExecutionConfig.TimeoutKeywordBufferSeconds` | 30 | `JCC_PARAM_SHELL_EXECUTION_CONFIG_TIMEOUT_KEYWORD_BUFFER_SECONDS` | 超时关键字检测缓冲时间（秒） |
+| `ShellModels.MaxInlineOutputChars` | 30000 | `JCC_PARAM_SHELL_MODELS_MAX_INLINE_OUTPUT_CHARS` | Bash 工具内联输出上限 — 对齐 TS maxResultSizeChars (30K) |
+| `ShellModels.MaxPersistedSizeBytes` | 67108864 | `JCC_PARAM_SHELL_MODELS_MAX_PERSISTED_SIZE_BYTES` | 持久化输出硬上限 — 对齐 TS MAX_PERSISTED_SIZE (64MB) |
+| `ShellProcessWatchdog.DelayMs` | 2000 | `JCC_PARAM_SHELL_PROCESS_WATCHDOG_DELAY_MS` | ShellProcessWatchdog Delay（时长；默认 2 秒） |
+| `ShellProcessWatchdog.Interval1Ms` | 30000 | `JCC_PARAM_SHELL_PROCESS_WATCHDOG_INTERVAL1_MS` | ShellProcessWatchdog Interval（时长；默认 30 秒） |
+| `ShellProcessWatchdog.IntervalMs` | 30000 | `JCC_PARAM_SHELL_PROCESS_WATCHDOG_INTERVAL_MS` | ShellProcessWatchdog Interval（时长；默认 30 秒） |
+| `SkillDescriptionTruncator.CharsPerToken` | 4 | `JCC_PARAM_SKILL_DESCRIPTION_TRUNCATOR_CHARS_PER_TOKEN` | 每 token 字符数 — 对齐 TS CHARS_PER_TOKEN |
+| `SkillDescriptionTruncator.DefaultCharBudget` | 8000 | `JCC_PARAM_SKILL_DESCRIPTION_TRUNCATOR_DEFAULT_CHAR_BUDGET` | 默认字符预算 — 对齐 TS DEFAULT_CHAR_BUDGET 1% of 200k × 4 = 8,000 |
+| `SkillDescriptionTruncator.MaxListingDescChars` | 250 | `JCC_PARAM_SKILL_DESCRIPTION_TRUNCATOR_MAX_LISTING_DESC_CHARS` | 最大列表描述字符数 — 对齐 TS MAX_LISTING_DESC_CHARS |
+| `SkillDescriptionTruncator.MinDescLength` | 20 | `JCC_PARAM_SKILL_DESCRIPTION_TRUNCATOR_MIN_DESC_LENGTH` | 最小描述长度 — 对齐 TS MIN_DESC_LENGTH 低于此值则退化为仅显示名称 |
+| `SkillDescriptionTruncator.SkillBudgetContextPercent` | 0.01 | `JCC_PARAM_SKILL_DESCRIPTION_TRUNCATOR_SKILL_BUDGET_CONTEXT_PERCENT` | 技能预算上下文百分比 — 对齐 TS SKILL_BUDGET_CONTEXT_PERCENT 技能列表占用上下文窗口的 1% |
+| `SocketsHttpHandlerFactory.ConnectTimeoutMs` | 5000 | `JCC_PARAM_SOCKETS_HTTP_HANDLER_FACTORY_CONNECT_TIMEOUT_MS` | HTTP 默认连接超时（毫秒） |
+| `SocketsHttpHandlerFactory.PooledConnectionLifetimeMs` | 60000 | `JCC_PARAM_SOCKETS_HTTP_HANDLER_FACTORY_POOLED_CONNECTION_LIFETIME_MS` | HTTP 连接池默认存活时长（毫秒） |
+| `SshSession.Delay1Ms` | 1000 | `JCC_PARAM_SSH_SESSION_DELAY1_MS` | SshSession Delay（时长；默认 1 秒） |
+| `SshSession.DelayMs` | 1000 | `JCC_PARAM_SSH_SESSION_DELAY_MS` | SshSession Delay（时长；默认 1 秒） |
+| `SshSessionConfig.ConnectionTimeoutMs` | 30000 | `JCC_PARAM_SSH_SESSION_CONFIG_CONNECTION_TIMEOUT_MS` | SSH 连接超时（毫秒） |
+| `SshSessionConfig.KeepAliveIntervalMs` | 30000 | `JCC_PARAM_SSH_SESSION_CONFIG_KEEP_ALIVE_INTERVAL_MS` | SSH 保活间隔（毫秒） |
+| `SshSessionConfig.MaxReconnectAttempts` | 10 | `JCC_PARAM_SSH_SESSION_CONFIG_MAX_RECONNECT_ATTEMPTS` | SSH 最大重连次数 |
+| `SshSessionConfig.MaxReconnectDelayMs` | 30000 | `JCC_PARAM_SSH_SESSION_CONFIG_MAX_RECONNECT_DELAY_MS` | SSH 重连最大延迟（毫秒） |
+| `SshSessionConfig.ReconnectDelayMs` | 1000 | `JCC_PARAM_SSH_SESSION_CONFIG_RECONNECT_DELAY_MS` | SSH 重连基础延迟（毫秒） |
+| `StructuredPatchGenerator.DefaultContextLines` | 4 | `JCC_PARAM_STRUCTURED_PATCH_GENERATOR_DEFAULT_CONTEXT_LINES` | 结构化补丁默认上下文行数 |
+| `StructuredPatchGenerator.DiffTimeoutMs` | 5000 | `JCC_PARAM_STRUCTURED_PATCH_GENERATOR_DIFF_TIMEOUT_MS` | Diff 超时时间 — 对齐 TS DIFF_TIMEOUT_MS = 5000 |
+| `SubprocessResiliencePolicy.OpenDurationMs` | 60000 | `JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_OPEN_DURATION_MS` | SubprocessResiliencePolicy OpenDuration（时长；默认 1 分钟） |
+| `SubprocessResiliencePolicy.ReadTimeout1Ms` | 30000 | `JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_READ_TIMEOUT1_MS` | SubprocessResiliencePolicy ReadTimeout（时长；默认 30 秒） |
+| `SubprocessResiliencePolicy.ReadTimeout2Ms` | 30000 | `JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_READ_TIMEOUT2_MS` | SubprocessResiliencePolicy ReadTimeout（时长；默认 30 秒） |
+| `SubprocessResiliencePolicy.ReadTimeout3Ms` | 30000 | `JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_READ_TIMEOUT3_MS` | SubprocessResiliencePolicy ReadTimeout（时长；默认 30 秒） |
+| `SubprocessResiliencePolicy.ReadTimeoutMs` | 30000 | `JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_READ_TIMEOUT_MS` | SubprocessResiliencePolicy ReadTimeout（时长；默认 30 秒） |
+| `SubprocessResiliencePolicy.WriteTimeout1Ms` | 10000 | `JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_WRITE_TIMEOUT1_MS` | SubprocessResiliencePolicy WriteTimeout（时长；默认 10 秒） |
+| `SubprocessResiliencePolicy.WriteTimeout2Ms` | 10000 | `JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_WRITE_TIMEOUT2_MS` | SubprocessResiliencePolicy WriteTimeout（时长；默认 10 秒） |
+| `SubprocessResiliencePolicy.WriteTimeout3Ms` | 10000 | `JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_WRITE_TIMEOUT3_MS` | SubprocessResiliencePolicy WriteTimeout（时长；默认 10 秒） |
+| `SubprocessResiliencePolicy.WriteTimeoutMs` | 10000 | `JCC_PARAM_SUBPROCESS_RESILIENCE_POLICY_WRITE_TIMEOUT_MS` | SubprocessResiliencePolicy WriteTimeout（时长；默认 10 秒） |
+| `SupervisedActor.Duration1Ms` | 60000 | `JCC_PARAM_SUPERVISED_ACTOR_DURATION1_MS` | SupervisedActor Duration（时长；默认 1 分钟） |
+| `SupervisedActor.DurationMs` | 60000 | `JCC_PARAM_SUPERVISED_ACTOR_DURATION_MS` | SupervisedActor Duration（时长；默认 1 分钟） |
+| `SystemActuatorBackgroundConstants.AssistantBlockingBudgetMs` | 15000 | `JCC_PARAM_SYSTEM_ACTUATOR_BACKGROUND_CONSTANTS_ASSISTANT_BLOCKING_BUDGET_MS` | 后台化预算（15s）— Assistant 模式下命令运行超过此时间自动转后台 |
+| `SystemActuatorBackgroundConstants.ProgressThresholdMs` | 2000 | `JCC_PARAM_SYSTEM_ACTUATOR_BACKGROUND_CONSTANTS_PROGRESS_THRESHOLD_MS` | 前台注册阈值（2s）— 命令运行超过此时间才注册为前台任务 |
+| `SystemActuatorExecutionResult.MaxInlineOutputChars` | 30000 | `JCC_PARAM_SYSTEM_ACTUATOR_EXECUTION_RESULT_MAX_INLINE_OUTPUT_CHARS` | 内联输出上限（30K） |
+| `SystemActuatorExecutionResult.MaxPersistedSizeBytes` | 67108864 | `JCC_PARAM_SYSTEM_ACTUATOR_EXECUTION_RESULT_MAX_PERSISTED_SIZE_BYTES` | 持久化输出硬上限（64MB） |
+| `TokenBucket.DelayMs` | 10 | `JCC_PARAM_TOKEN_BUCKET_DELAY_MS` | TokenBucket Delay（时长；默认 10 毫秒） |
+| `ToolExecutionSettings.ToolCacheExpirationMinutes` | 60 | `JCC_PARAM_TOOL_EXECUTION_SETTINGS_TOOL_CACHE_EXPIRATION_MINUTES` | 工具缓存默认过期时间（分钟） |
+| `ToolQuotaService.WindowMs` | 60000 | `JCC_PARAM_TOOL_QUOTA_SERVICE_WINDOW_MS` | ToolQuotaService Window（时长；默认 1 分钟） |
+| `UnifiedCircuitBreaker.DurationMs` | 30000 | `JCC_PARAM_UNIFIED_CIRCUIT_BREAKER_DURATION_MS` | UnifiedCircuitBreaker Duration（时长；默认 30 秒） |
+| `WaitTarget.MaxSubjectChars` | 40 | `JCC_PARAM_WAIT_TARGET_MAX_SUBJECT_CHARS` | 等待目标主题默认截断字符数 |
+| `WorkflowConstants.Analytics.DefaultEventHistoryLimit` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_ANALYTICS_DEFAULT_EVENT_HISTORY_LIMIT` | 分析事件历史默认返回条数上限 |
+| `WorkflowConstants.Analytics.MaxEvents` | 10000 | `JCC_PARAM_WORKFLOW_CONSTANTS_ANALYTICS_MAX_EVENTS` | 分析服务常量 |
+| `WorkflowConstants.Bridge.DefaultErrorRetryDelayMs` | 1000 | `JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_ERROR_RETRY_DELAY_MS` | Bridge 客户端常量 |
+| `WorkflowConstants.Bridge.DefaultHeartbeatIntervalMs` | 30000 | `JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_HEARTBEAT_INTERVAL_MS` | Bridge 客户端常量 |
+| `WorkflowConstants.Bridge.DefaultMessageDeduplicationCapacity` | 1000 | `JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_MESSAGE_DEDUPLICATION_CAPACITY` | Bridge 客户端常量 |
+| `WorkflowConstants.Bridge.DefaultPollingIntervalMs` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_POLLING_INTERVAL_MS` | Bridge 客户端常量 |
+| `WorkflowConstants.Bridge.DefaultQRTokenTtlMs` | 300000 | `JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_QR_TOKEN_TTL_MS` | Bridge QR 令牌默认有效期（毫秒） |
+| `WorkflowConstants.Bridge.MaxReconnectDelayMs` | 30000 | `JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_MAX_RECONNECT_DELAY_MS` | Bridge 客户端常量 |
+| `WorkflowConstants.Bridge.ReconnectDelayMs` | 1000 | `JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_RECONNECT_DELAY_MS` | Bridge 客户端常量 |
+| `WorkflowConstants.Budget.DefaultMonthlyLimit` | 100.0 | `JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_MONTHLY_LIMIT` | 预算相关常量 |
+| `WorkflowConstants.Budget.DefaultTotalLimit` | 1000.0 | `JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_TOTAL_LIMIT` | 预算相关常量 |
+| `WorkflowConstants.Cache.ContextCacheExpirationMinutes` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_CACHE_CONTEXT_CACHE_EXPIRATION_MINUTES` | 缓存相关常量 |
+| `WorkflowConstants.Cache.MaxCacheItems` | 1000 | `JCC_PARAM_WORKFLOW_CONSTANTS_CACHE_MAX_CACHE_ITEMS` | 缓存/消息总线每通道最大条目数 |
+| `WorkflowConstants.Cache.ToolInfoCacheExpirationMinutes` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_CACHE_TOOL_INFO_CACHE_EXPIRATION_MINUTES` | 缓存相关常量 |
+| `WorkflowConstants.CodeExecution.MaxMemoryMB` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_CODE_EXECUTION_MAX_MEMORY_MB` | 代码执行限制常量 |
+| `WorkflowConstants.CodeExecution.MaxOpenFiles` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_CODE_EXECUTION_MAX_OPEN_FILES` | 代码执行限制常量 |
+| `WorkflowConstants.CodeExecution.MaxProcesses` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_CODE_EXECUTION_MAX_PROCESSES` | 代码执行限制常量 |
+| `WorkflowConstants.Collapse.ListItemThreshold` | 10 | `JCC_PARAM_WORKFLOW_CONSTANTS_COLLAPSE_LIST_ITEM_THRESHOLD` | 折叠分类：列表/代码行数阈值 |
+| `WorkflowConstants.Collapse.LongTextThreshold` | 2000 | `JCC_PARAM_WORKFLOW_CONSTANTS_COLLAPSE_LONG_TEXT_THRESHOLD` | 折叠分类：长文本字符阈值 |
+| `WorkflowConstants.Collapse.ShortTextThreshold` | 200 | `JCC_PARAM_WORKFLOW_CONSTANTS_COLLAPSE_SHORT_TEXT_THRESHOLD` | 折叠分类：短文本字符阈值 |
+| `WorkflowConstants.ContextCompression.DefaultTokenThreshold` | 10000 | `JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_DEFAULT_TOKEN_THRESHOLD` | 上下文压缩常量 |
+| `WorkflowConstants.ContextCompression.LineCountThreshold` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_LINE_COUNT_THRESHOLD` | 结果折叠的行数阈值 |
+| `WorkflowConstants.ContextCompression.MaxHistorySize` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_MAX_HISTORY_SIZE` | 上下文压缩常量 |
+| `WorkflowConstants.ContextCompression.MaxReferenceEntries` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_MAX_REFERENCE_ENTRIES` | 上下文压缩常量 |
+| `WorkflowConstants.ContextCompression.MinCompressionThreshold` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_MIN_COMPRESSION_THRESHOLD` | 上下文压缩常量 |
+| `WorkflowConstants.Dream.MaxTurns` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_DREAM_MAX_TURNS` | Dream 任务保留的最大回合数 |
+| `WorkflowConstants.Limits.BufferSizeBytes` | 8192 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_BUFFER_SIZE_BYTES` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.CodeBlockCollapseThreshold` | 500 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_CODE_BLOCK_COLLAPSE_THRESHOLD` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.CodeLengthMax` | 10000 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_CODE_LENGTH_MAX` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.DefaultGrepResultLimit` | 250 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_DEFAULT_GREP_RESULT_LIMIT` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.DefaultSearchResultLimit` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_DEFAULT_SEARCH_RESULT_LIMIT` | 默认搜索结果条数上限 |
+| `WorkflowConstants.Limits.ExecutionHistoryMax` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_EXECUTION_HISTORY_MAX` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.GlobMaxResultSizeChars` | 100000 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_GLOB_MAX_RESULT_SIZE_CHARS` | 限制和阈值常量 — Glob 搜索结果最大字符数，对齐 TS GlobTool maxResultSizeChars = 100000 |
+| `WorkflowConstants.Limits.GrepMaxResultSizeChars` | 20000 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_GREP_MAX_RESULT_SIZE_CHARS` | 限制和阈值常量 — Grep 搜索结果最大字符数，对齐 TS GrepTool maxResultSizeChars = 20000 |
+| `WorkflowConstants.Limits.JsonTruncateLength` | 2000 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_JSON_TRUNCATE_LENGTH` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.LineLengthMax` | 120 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_LINE_LENGTH_MAX` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.OutputTruncateLength` | 500 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_OUTPUT_TRUNCATE_LENGTH` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.PreviewTextMediumLength` | 150 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_PREVIEW_TEXT_MEDIUM_LENGTH` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.PreviewTextShortLength` | 100 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_PREVIEW_TEXT_SHORT_LENGTH` | 限制和阈值常量 |
+| `WorkflowConstants.Limits.SearchTimeoutSeconds` | 20 | `JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_SEARCH_TIMEOUT_SECONDS` | 限制和阈值常量 — 搜索操作超时时间（秒），对齐 TS ripgrep 20s 超时 |
+| `WorkflowConstants.Retry.DefaultRetryDelayMs` | 1000 | `JCC_PARAM_WORKFLOW_CONSTANTS_RETRY_DEFAULT_RETRY_DELAY_MS` | 重试相关常量 |
+| `WorkflowConstants.Retry.MaxDelayMs` | 30000 | `JCC_PARAM_WORKFLOW_CONSTANTS_RETRY_MAX_DELAY_MS` | 重试相关常量 |
+| `WorkflowConstants.Retry.MaxReconnectAttempts` | 10 | `JCC_PARAM_WORKFLOW_CONSTANTS_RETRY_MAX_RECONNECT_ATTEMPTS` | 重试相关常量 |
+| `WorkflowConstants.Scheduling.CronCheckIntervalMs` | 1000 | `JCC_PARAM_WORKFLOW_CONSTANTS_SCHEDULING_CRON_CHECK_INTERVAL_MS` | 调度相关常量 |
+| `WorkflowConstants.Scheduling.OneShotMinuteMod` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_SCHEDULING_ONE_SHOT_MINUTE_MOD` | 调度相关常量 |
+| `WorkflowConstants.Timeouts.AgentTimeoutSeconds` | 300 | `JCC_PARAM_WORKFLOW_CONSTANTS_TIMEOUTS_AGENT_TIMEOUT_SECONDS` | 超时相关常量（秒） |
+| `WorkflowConstants.Timeouts.CodeExecutionTimeoutSeconds` | 10 | `JCC_PARAM_WORKFLOW_CONSTANTS_TIMEOUTS_CODE_EXECUTION_TIMEOUT_SECONDS` | 超时相关常量（秒） |
+| `WorkflowConstants.Timeouts.DefaultTimeoutSeconds` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_TIMEOUTS_DEFAULT_TIMEOUT_SECONDS` | 超时相关常量（秒） |
+| `WorkflowConstants.Timeouts.ToolDefaultTimeoutSeconds` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_TIMEOUTS_TOOL_DEFAULT_TIMEOUT_SECONDS` | 超时相关常量（秒） |
+| `WorkflowConstants.ToolExecution.DefaultTimeoutMs` | 30000 | `JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_DEFAULT_TIMEOUT_MS` | 工具执行相关常量 |
+| `WorkflowConstants.ToolExecution.MaxOutputLength` | 10000 | `JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_MAX_OUTPUT_LENGTH` | 工具输出最大长度（字符） |
+| `WorkflowConstants.ToolExecution.PowerShellDefaultTimeoutMs` | 300000 | `JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_POWER_SHELL_DEFAULT_TIMEOUT_MS` | PowerShell 工具默认超时（毫秒） |
+| `WorkflowConstants.ToolExecution.PowerShellMaxTimeoutMs` | 600000 | `JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_POWER_SHELL_MAX_TIMEOUT_MS` | PowerShell 工具最大超时（毫秒） |
+| `WorkflowConstants.Worktree.StaleTimeoutDays` | 30 | `JCC_PARAM_WORKFLOW_CONSTANTS_WORKTREE_STALE_TIMEOUT_DAYS` | worktree 过期天数 |
+
+### apps（71）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `ApiKeyRedLine.OpaqueSecretMinLength` | 24 | `JCC_PARAM_API_KEY_RED_LINE_OPAQUE_SECRET_MIN_LENGTH` | 不透明密钥形态的最小长度 —— 短于此的基本不是密钥。 |
+| `ApplicationBuilder.Duration1Ms` | 900000 | `JCC_PARAM_APPLICATION_BUILDER_DURATION1_MS` | ApplicationBuilder Duration（时长；默认 15 分钟） |
+| `ApplicationBuilder.DurationMs` | 600000 | `JCC_PARAM_APPLICATION_BUILDER_DURATION_MS` | ApplicationBuilder Duration（时长；默认 10 分钟） |
+| `BridgeEventConsumer.ToolResultPreviewLines` | 3 | `JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_PREVIEW_LINES` | 桥接事件流中工具结果预览行数 |
+| `BridgeEventConsumer.ToolResultRawOutputLimit` | 65536 | `JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_RAW_OUTPUT_LIMIT` | ToolResultRawOutputLimit（apps） |
+| `BridgeEventConsumer.ToolResultSummaryLimit` | 200 | `JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_SUMMARY_LIMIT` | 工具结果摘要截断上限（对齐 CliEventConsumer 的 200 字符显示截断）。 |
+| `BridgeHeartbeatService.Duration1Ms` | 90000 | `JCC_PARAM_BRIDGE_HEARTBEAT_SERVICE_DURATION1_MS` | BridgeHeartbeatService Duration（时长；默认 90 秒） |
+| `BridgeHeartbeatService.DurationMs` | 30000 | `JCC_PARAM_BRIDGE_HEARTBEAT_SERVICE_DURATION_MS` | BridgeHeartbeatService Duration（时长；默认 30 秒） |
+| `CliGuardConfig.MaxArgCount` | 10000 | `JCC_PARAM_CLI_GUARD_CONFIG_MAX_ARG_COUNT` | 命令行参数数量上限，防止超量参数导致性能问题 |
+| `CliGuardConfig.MaxArgLength` | 32768 | `JCC_PARAM_CLI_GUARD_CONFIG_MAX_ARG_LENGTH` | 单个参数长度上限（32KB），防止超长参数 |
+| `CliGuardConfig.MaxAwaitSeconds` | 3600 | `JCC_PARAM_CLI_GUARD_CONFIG_MAX_AWAIT_SECONDS` | --await 超时上限（秒），3600 秒 = 1 小时 |
+| `CliGuardConfig.MaxOutputPathLength` | 1024 | `JCC_PARAM_CLI_GUARD_CONFIG_MAX_OUTPUT_PATH_LENGTH` | 输出路径最大长度（Windows MAX_PATH 留余量） |
+| `CliGuardConfig.MaxPromptLength` | 1048576 | `JCC_PARAM_CLI_GUARD_CONFIG_MAX_PROMPT_LENGTH` | 非交互模式 prompt 最大长度（1MB），-1 表示不限制 |
+| `CliGuardConfig.MinAwaitSeconds` | 1 | `JCC_PARAM_CLI_GUARD_CONFIG_MIN_AWAIT_SECONDS` | --await 超时下限（秒），1 秒 |
+| `CliGuardConfig.MinMsysPathLength` | 6 | `JCC_PARAM_CLI_GUARD_CONFIG_MIN_MSYS_PATH_LENGTH` | Git Bash 路径展开检测的最小长度（如 C:/Git/x 最少 8 字符） |
+| `CliSession.DelayMs` | 5000 | `JCC_PARAM_CLI_SESSION_DELAY_MS` | CliSession Delay（时长；默认 5 秒） |
+| `CliToolCommand.DefaultTimeoutSeconds` | 180 | `JCC_PARAM_CLI_TOOL_COMMAND_DEFAULT_TIMEOUT_SECONDS` | cli 工具调用默认超时（秒） |
+| `CliToolCommand.TimeoutExitCode` | 124 | `JCC_PARAM_CLI_TOOL_COMMAND_TIMEOUT_EXIT_CODE` | 超时退出码 — 与 GNU timeout(1) 一致，便于上层脚本统一判断。 |
+| `CliToolCommand.WaitTimeoutMs` | 2000 | `JCC_PARAM_CLI_TOOL_COMMAND_WAIT_TIMEOUT_MS` | CliToolCommand WaitTimeout（时长；默认 2 秒） |
+| `CrossProcessSelftest.AcquiredWaitTimeoutMs` | 30000 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_ACQUIRED_WAIT_TIMEOUT_MS` | CrossProcessSelftest AcquiredWaitTimeout（时长；默认 30 秒） |
+| `CrossProcessSelftest.ChildTimeoutMs` | 60000 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_CHILD_TIMEOUT_MS` | CrossProcessSelftest ChildTimeout（时长；默认 1 分钟） |
+| `CrossProcessSelftest.CompeteSeconds` | 8 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_COMPETE_SECONDS` | 跨进程自检竞争窗口（秒） |
+| `CrossProcessSelftest.Delay1Ms` | 120000 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY1_MS` | CrossProcessSelftest Delay（时长；默认 2 分钟） |
+| `CrossProcessSelftest.Delay2Ms` | 500 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY2_MS` | CrossProcessSelftest Delay（时长；默认 500 毫秒） |
+| `CrossProcessSelftest.Delay3Ms` | 100 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY3_MS` | CrossProcessSelftest Delay（时长；默认 100 毫秒） |
+| `CrossProcessSelftest.DelayMs` | 11000 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY_MS` | CrossProcessSelftest Delay（时长；默认 11 秒） |
+| `CrossProcessSelftest.HoldMs` | 60 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_HOLD_MS` | 跨进程自检持锁时长（毫秒） |
+| `CrossProcessSelftest.MinTakeoverDelayMs` | 8000 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_MIN_TAKEOVER_DELAY_MS` | CrossProcessSelftest MinTakeoverDelay（时长；默认 8 秒） |
+| `CrossProcessSelftest.TakeoverWaitTimeoutMs` | 45000 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_TAKEOVER_WAIT_TIMEOUT_MS` | CrossProcessSelftest TakeoverWaitTimeout（时长；默认 45 秒） |
+| `CrossProcessSelftest.WorkerCount` | 3 | `JCC_PARAM_CROSS_PROCESS_SELFTEST_WORKER_COUNT` | WorkerCount（apps） |
+| `EngineApplicationBuilder.Timeout1Ms` | 2000 | `JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT1_MS` | EngineApplicationBuilder Timeout（时长；默认 2 秒） |
+| `EngineApplicationBuilder.Timeout2Ms` | 2000 | `JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT2_MS` | EngineApplicationBuilder Timeout（时长；默认 2 秒） |
+| `EngineApplicationBuilder.Timeout3Ms` | 2000 | `JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT3_MS` | EngineApplicationBuilder Timeout（时长；默认 2 秒） |
+| `EngineApplicationBuilder.Timeout4Ms` | 2000 | `JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT4_MS` | EngineApplicationBuilder Timeout（时长；默认 2 秒） |
+| `EngineApplicationBuilder.TimeoutMs` | 1000 | `JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT_MS` | EngineApplicationBuilder Timeout（时长；默认 1 秒） |
+| `EngineSession.DelayMs` | 500 | `JCC_PARAM_ENGINE_SESSION_DELAY_MS` | EngineSession Delay（时长；默认 500 毫秒） |
+| `HistorySeeder.MaxProjectSessions` | 5 | `JCC_PARAM_HISTORY_SEEDER_MAX_PROJECT_SESSIONS` | TUI 历史种子最多读取的同项目会话数 |
+| `HistorySeeder.ScanSessions` | 15 | `JCC_PARAM_HISTORY_SEEDER_SCAN_SESSIONS` | 启动时扫描历史会话的数量上限 |
+| `HubLaunchCoordinator.Timeout1Ms` | 1000 | `JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT1_MS` | HubLaunchCoordinator Timeout（时长；默认 1 秒） |
+| `HubLaunchCoordinator.Timeout2Ms` | 1000 | `JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT2_MS` | HubLaunchCoordinator Timeout（时长；默认 1 秒） |
+| `HubLaunchCoordinator.TimeoutMs` | 1000 | `JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT_MS` | HubLaunchCoordinator Timeout（时长；默认 1 秒） |
+| `HubSessionProbe.Timeout1Ms` | 2000 | `JCC_PARAM_HUB_SESSION_PROBE_TIMEOUT1_MS` | HubSessionProbe Timeout（时长；默认 2 秒） |
+| `HubSessionProbe.TimeoutMs` | 2000 | `JCC_PARAM_HUB_SESSION_PROBE_TIMEOUT_MS` | HubSessionProbe Timeout（时长；默认 2 秒） |
+| `InProcessEventConsumer.ToolResultPreviewLines` | 3 | `JCC_PARAM_IN_PROCESS_EVENT_CONSUMER_TOOL_RESULT_PREVIEW_LINES` | 进程内事件流中工具结果预览行数 |
+| `InProcessEventConsumer.ToolResultRawOutputLimit` | 65536 | `JCC_PARAM_IN_PROCESS_EVENT_CONSUMER_TOOL_RESULT_RAW_OUTPUT_LIMIT` | 工具结果原始输出存储上限（字符）— 点击原地展开必须能看全常见输出； 旧值 960（= 基准 renderTruncatedContent 的 3 行渲染前缀预算）把数据本身截掉， 展开零新增行 = 数据丢失。64K 覆盖常见 read/g |
+| `InProcessEventConsumer.ToolResultSummaryLimit` | 200 | `JCC_PARAM_IN_PROCESS_EVENT_CONSUMER_TOOL_RESULT_SUMMARY_LIMIT` | 工具结果摘要截断上限（对齐 engine BridgeEventConsumer 的 200 字符显示截断）。 |
+| `NativeTuiHostProgram.CancelAfter1Ms` | 15000 | `JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_CANCEL_AFTER1_MS` | NativeTuiHostProgram CancelAfter（时长；默认 15 秒） |
+| `NativeTuiHostProgram.CancelAfter2Ms` | 5000 | `JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_CANCEL_AFTER2_MS` | NativeTuiHostProgram CancelAfter（时长；默认 5 秒） |
+| `NativeTuiHostProgram.CancelAfterMs` | 25000 | `JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_CANCEL_AFTER_MS` | NativeTuiHostProgram CancelAfter（时长；默认 25 秒） |
+| `NativeTuiHostProgram.Delay1Ms` | 100 | `JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY1_MS` | NativeTuiHostProgram Delay（时长；默认 100 毫秒） |
+| `NativeTuiHostProgram.Delay2Ms` | 100 | `JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY2_MS` | NativeTuiHostProgram Delay（时长；默认 100 毫秒） |
+| `NativeTuiHostProgram.Delay3Ms` | 100 | `JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY3_MS` | NativeTuiHostProgram Delay（时长；默认 100 毫秒） |
+| `NativeTuiHostProgram.Delay4Ms` | 10 | `JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY4_MS` | NativeTuiHostProgram Delay（时长；默认 10 毫秒） |
+| `NativeTuiHostProgram.DelayMs` | 5000 | `JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY_MS` | NativeTuiHostProgram Delay（时长；默认 5 秒） |
+| `OnboardingFlowController.TotalStepCount` | 4 | `JCC_PARAM_ONBOARDING_FLOW_CONTROLLER_TOTAL_STEP_COUNT` | 引导流程总步数 |
+| `ProactiveTickScheduler.Duration1Ms` | 30000 | `JCC_PARAM_PROACTIVE_TICK_SCHEDULER_DURATION1_MS` | ProactiveTickScheduler Duration（时长；默认 30 秒） |
+| `ProactiveTickScheduler.DurationMs` | 5000 | `JCC_PARAM_PROACTIVE_TICK_SCHEDULER_DURATION_MS` | ProactiveTickScheduler Duration（时长；默认 5 秒） |
+| `SdkModelSwitchApplier.MaxListedModels` | 8 | `JCC_PARAM_SDK_MODEL_SWITCH_APPLIER_MAX_LISTED_MODELS` | 错误信息里列出的候选上限 —— 模型多的供应商列全了读不动。 |
+| `SessionController.Processing.DefaultContextWindowTokens` | 200000 | `JCC_PARAM_SESSION_CONTROLLER_PROCESSING_DEFAULT_CONTEXT_WINDOW_TOKENS` | 缺省上下文窗口兜底（对齐 ChatContextManager.DefaultContextWindowResolver 的 200K）。 |
+| `ShellPrefixCommandHandler.DefaultTimeoutMs` | 30000 | `JCC_PARAM_SHELL_PREFIX_COMMAND_HANDLER_DEFAULT_TIMEOUT_MS` | DefaultTimeoutMs（apps） |
+| `ShellPrefixCommandHandler.MaxOutputChars` | 50000 | `JCC_PARAM_SHELL_PREFIX_COMMAND_HANDLER_MAX_OUTPUT_CHARS` | MaxOutputChars（apps） |
+| `SilentShellPrefixCommandHandler.DefaultTimeoutMs` | 30000 | `JCC_PARAM_SILENT_SHELL_PREFIX_COMMAND_HANDLER_DEFAULT_TIMEOUT_MS` | DefaultTimeoutMs（apps） |
+| `SilentShellPrefixCommandHandler.MaxOutputChars` | 50000 | `JCC_PARAM_SILENT_SHELL_PREFIX_COMMAND_HANDLER_MAX_OUTPUT_CHARS` | MaxOutputChars（apps） |
+| `SubagentSelftest.WaitTimeout1Ms` | 30000 | `JCC_PARAM_SUBAGENT_SELFTEST_WAIT_TIMEOUT1_MS` | SubagentSelftest WaitTimeout（时长；默认 30 秒） |
+| `SubagentSelftest.WaitTimeoutMs` | 25000 | `JCC_PARAM_SUBAGENT_SELFTEST_WAIT_TIMEOUT_MS` | SubagentSelftest WaitTimeout（时长；默认 25 秒） |
+| `TerminalHelper.DurationMs` | 2000 | `JCC_PARAM_TERMINAL_HELPER_DURATION_MS` | TerminalHelper Duration（时长；默认 2 秒） |
+| `TerminalInputProbe.PollMilliseconds` | 50 | `JCC_PARAM_TERMINAL_INPUT_PROBE_POLL_MILLISECONDS` | PollMilliseconds（apps） |
+| `TerminalInputProbe.SampleWindowMilliseconds` | 180000 | `JCC_PARAM_TERMINAL_INPUT_PROBE_SAMPLE_WINDOW_MILLISECONDS` | SampleWindowMilliseconds（apps） |
+| `TerminalInteractiveService.DelayMs` | 100 | `JCC_PARAM_TERMINAL_INTERACTIVE_SERVICE_DELAY_MS` | TerminalInteractiveService Delay（时长；默认 100 毫秒） |
+| `TuiPermissionProbe.BetweenCasesMs` | 350 | `JCC_PARAM_TUI_PERMISSION_PROBE_BETWEEN_CASES_MS` | BetweenCasesMs（apps） |
+| `TuiPermissionProbe.WarmupMs` | 2500 | `JCC_PARAM_TUI_PERMISSION_PROBE_WARMUP_MS` | WarmupMs（apps） |
+
+### async_primitives（71）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `BridgeDebugUtils.DebugTruncateLimit` | 2000 | `JCC_PARAM_BRIDGE_DEBUG_UTILS_DEBUG_TRUNCATE_LIMIT` | 桥调试日志文本截断长度 |
+| `BridgeTokenRefreshScheduler.FailureRetryDelayMs` | 60000 | `JCC_PARAM_BRIDGE_TOKEN_REFRESH_SCHEDULER_FAILURE_RETRY_DELAY_MS` | FailureRetryDelayMs（async_primitives） |
+| `BridgeTokenRefreshScheduler.FallbackRefreshIntervalMs` | 1800000 | `JCC_PARAM_BRIDGE_TOKEN_REFRESH_SCHEDULER_FALLBACK_REFRESH_INTERVAL_MS` | FallbackRefreshIntervalMs（async_primitives） |
+| `BridgeTokenRefreshScheduler.MaxRefreshFailures` | 3 | `JCC_PARAM_BRIDGE_TOKEN_REFRESH_SCHEDULER_MAX_REFRESH_FAILURES` | MaxRefreshFailures（async_primitives） |
+| `BridgeTokenRefreshScheduler.MinRefreshDelayMs` | 30000 | `JCC_PARAM_BRIDGE_TOKEN_REFRESH_SCHEDULER_MIN_REFRESH_DELAY_MS` | 刷新延迟下限（TASK071 #3 — 对齐 TS jwtUtils.ts:157 clamp 30s：buffer 超过 expires_in 时防紧循环）。 |
+| `ConnectionManager.WaitTimeoutMs` | 30000 | `JCC_PARAM_CONNECTION_MANAGER_WAIT_TIMEOUT_MS` | ConnectionManager WaitTimeout（时长；默认 30 秒） |
+| `FlushGateOptions.DefaultFlushIntervalMs` | 1000 | `JCC_PARAM_FLUSH_GATE_OPTIONS_DEFAULT_FLUSH_INTERVAL_MS` | 定时刷新间隔（毫秒） |
+| `FlushGateOptions.DefaultMaxBatchSize` | 100 | `JCC_PARAM_FLUSH_GATE_OPTIONS_DEFAULT_MAX_BATCH_SIZE` | 每批最大条目数 |
+| `FlushGateOptions.DefaultMaxWaitMs` | 5000 | `JCC_PARAM_FLUSH_GATE_OPTIONS_DEFAULT_MAX_WAIT_MS` | 最大等待时间（毫秒），超过此时间强制刷新 |
+| `HttpRequestSerializer.DefaultBufferSize` | 4096 | `JCC_PARAM_HTTP_REQUEST_SERIALIZER_DEFAULT_BUFFER_SIZE` | DefaultBufferSize（async_primitives） |
+| `NdjsonParser.MaxSummaryLen` | 80 | `JCC_PARAM_NDJSON_PARSER_MAX_SUMMARY_LEN` | NDJSON 事件摘要截断长度 |
+| `PipeHttpMessageHandler.ConnectTimeoutMs` | 5000 | `JCC_PARAM_PIPE_HTTP_MESSAGE_HANDLER_CONNECT_TIMEOUT_MS` | ConnectTimeoutMs（async_primitives） |
+| `SerialBatchUploaderOptions.BaseDelayMs` | 500 | `JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_BASE_DELAY_MS` | 批量事件上传指数退避基础延迟（毫秒） |
+| `SerialBatchUploaderOptions.JitterMs` | 1000 | `JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_JITTER_MS` | 批量事件上传抖动范围（毫秒） |
+| `SerialBatchUploaderOptions.MaxBatchSize` | 500 | `JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_MAX_BATCH_SIZE` | 批量事件上传最大批次大小 |
+| `SerialBatchUploaderOptions.MaxDelayMs` | 8000 | `JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_MAX_DELAY_MS` | 批量事件上传指数退避最大延迟（毫秒） |
+| `SerialBatchUploaderOptions.MaxQueueSize` | 100000 | `JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_MAX_QUEUE_SIZE` | 批量事件上传最大队列深度 |
+| `SseAgentTransport.ConnectTimeoutMs` | 10000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_CONNECT_TIMEOUT_MS` | SseAgentTransport ConnectTimeout（时长；默认 10 秒） |
+| `SseAgentTransport.Delay1Ms` | 50 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DELAY1_MS` | SseAgentTransport Delay（时长；默认 50 毫秒） |
+| `SseAgentTransport.DelayMs` | 50 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DELAY_MS` | SseAgentTransport Delay（时长；默认 50 毫秒） |
+| `SseAgentTransport.Duration1Ms` | 5000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION1_MS` | SseAgentTransport Duration（时长；默认 5 秒） |
+| `SseAgentTransport.Duration2Ms` | 30000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION2_MS` | SseAgentTransport Duration（时长；默认 30 秒） |
+| `SseAgentTransport.Duration3Ms` | 5000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION3_MS` | SseAgentTransport Duration（时长；默认 5 秒） |
+| `SseAgentTransport.Duration4Ms` | 5000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION4_MS` | SseAgentTransport Duration（时长；默认 5 秒） |
+| `SseAgentTransport.Duration5Ms` | 5000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION5_MS` | SseAgentTransport Duration（时长；默认 5 秒） |
+| `SseAgentTransport.Duration6Ms` | 5000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION6_MS` | SseAgentTransport Duration（时长；默认 5 秒） |
+| `SseAgentTransport.Duration7Ms` | 5000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION7_MS` | SseAgentTransport Duration（时长；默认 5 秒） |
+| `SseAgentTransport.Duration8Ms` | 5000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION8_MS` | SseAgentTransport Duration（时长；默认 5 秒） |
+| `SseAgentTransport.DurationMs` | 30000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION_MS` | SseAgentTransport Duration（时长；默认 30 秒） |
+| `SseAgentTransport.TimeoutMs` | 300000 | `JCC_PARAM_SSE_AGENT_TRANSPORT_TIMEOUT_MS` | SseAgentTransport Timeout（时长；默认 5 分钟） |
+| `StdioProcessManager.Delay1Ms` | 50 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DELAY1_MS` | StdioProcessManager Delay（时长；默认 50 毫秒） |
+| `StdioProcessManager.Delay2Ms` | 50 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DELAY2_MS` | StdioProcessManager Delay（时长；默认 50 毫秒） |
+| `StdioProcessManager.DelayMs` | 500 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DELAY_MS` | StdioProcessManager Delay（时长；默认 500 毫秒） |
+| `StdioProcessManager.Duration1Ms` | 5000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION1_MS` | StdioProcessManager Duration（时长；默认 5 秒） |
+| `StdioProcessManager.Duration2Ms` | 5000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION2_MS` | StdioProcessManager Duration（时长；默认 5 秒） |
+| `StdioProcessManager.Duration3Ms` | 5000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION3_MS` | StdioProcessManager Duration（时长；默认 5 秒） |
+| `StdioProcessManager.Duration4Ms` | 5000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION4_MS` | StdioProcessManager Duration（时长；默认 5 秒） |
+| `StdioProcessManager.Duration5Ms` | 5000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION5_MS` | StdioProcessManager Duration（时长；默认 5 秒） |
+| `StdioProcessManager.Duration6Ms` | 5000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION6_MS` | StdioProcessManager Duration（时长；默认 5 秒） |
+| `StdioProcessManager.Duration7Ms` | 30000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION7_MS` | StdioProcessManager Duration（时长；默认 30 秒） |
+| `StdioProcessManager.Duration8Ms` | 5000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION8_MS` | StdioProcessManager Duration（时长；默认 5 秒） |
+| `StdioProcessManager.DurationMs` | 30000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION_MS` | StdioProcessManager Duration（时长；默认 30 秒） |
+| `StdioProcessManager.WaitTimeout1Ms` | 30000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_WAIT_TIMEOUT1_MS` | StdioProcessManager WaitTimeout（时长；默认 30 秒） |
+| `StdioProcessManager.WaitTimeoutMs` | 30000 | `JCC_PARAM_STDIO_PROCESS_MANAGER_WAIT_TIMEOUT_MS` | StdioProcessManager WaitTimeout（时长；默认 30 秒） |
+| `TransportConfiguration.DefaultBufferSizeBytes` | 8192 | `JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_BUFFER_SIZE_BYTES` | 默认缓冲区大小（字节） |
+| `TransportConfiguration.DefaultMaxReconnectAttempts` | 10 | `JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_MAX_RECONNECT_ATTEMPTS` | 默认最大重连次数 |
+| `TransportConfiguration.DefaultMaxReconnectDelayMs` | 30000 | `JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_MAX_RECONNECT_DELAY_MS` | 默认最大重连延迟（毫秒） |
+| `TransportConfiguration.DefaultMessageDeduplicationCapacity` | 1000 | `JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_MESSAGE_DEDUPLICATION_CAPACITY` | 默认消息去重容量 |
+| `TransportConfiguration.DefaultReconnectDelayMs` | 1000 | `JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_RECONNECT_DELAY_MS` | 默认重连延迟（毫秒） |
+| `TransportConfiguration.DefaultRetryDelayMs` | 1000 | `JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_RETRY_DELAY_MS` | 默认重试延迟（毫秒） |
+| `V1ReplBridgeTransport.BaseDelayMs` | 500 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_BASE_DELAY_MS` | 桥 v1 传输上传退避基础延迟（毫秒） |
+| `V1ReplBridgeTransport.BatchFlushIntervalMs` | 100 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_BATCH_FLUSH_INTERVAL_MS` | BatchFlushIntervalMs（async_primitives） |
+| `V1ReplBridgeTransport.BatchSize` | 500 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_BATCH_SIZE` | 桥 v1 传输上传最大批次大小 |
+| `V1ReplBridgeTransport.CloseGraceMs` | 3000 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_CLOSE_GRACE_MS` | CloseGraceMs（async_primitives） |
+| `V1ReplBridgeTransport.DefaultBaseReconnectDelayMs` | 1000 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_DEFAULT_BASE_RECONNECT_DELAY_MS` | DefaultBaseReconnectDelayMs（async_primitives） |
+| `V1ReplBridgeTransport.DefaultMaxReconnectDelayMs` | 30000 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_DEFAULT_MAX_RECONNECT_DELAY_MS` | DefaultMaxReconnectDelayMs（async_primitives） |
+| `V1ReplBridgeTransport.DefaultReconnectGiveUpMs` | 600000 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_DEFAULT_RECONNECT_GIVE_UP_MS` | DefaultReconnectGiveUpMs（async_primitives） |
+| `V1ReplBridgeTransport.JitterMs` | 1000 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_JITTER_MS` | 桥 v1 传输上传抖动范围（毫秒） |
+| `V1ReplBridgeTransport.MaxDelayMs` | 8000 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_MAX_DELAY_MS` | 桥 v1 传输上传退避最大延迟（毫秒） |
+| `V1ReplBridgeTransport.MaxQueueSize` | 100000 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_MAX_QUEUE_SIZE` | 桥 v1 传输上传最大队列深度 |
+| `V1ReplBridgeTransport.PostTimeoutMs` | 15000 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_POST_TIMEOUT_MS` | PostTimeoutMs（async_primitives） |
+| `V1ReplBridgeTransport.SleepDetectionThresholdMs` | 60000 | `JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_SLEEP_DETECTION_THRESHOLD_MS` | SleepDetectionThresholdMs（async_primitives） |
+| `V2ReplBridgeTransport.DelayMs` | 1000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELAY_MS` | V2ReplBridgeTransport Delay（时长；默认 1 秒） |
+| `V2ReplBridgeTransport.DeliveryBaseDelayMs` | 50 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_BASE_DELAY_MS` | 桥 v2 投递上传退避基础延迟（毫秒） |
+| `V2ReplBridgeTransport.DeliveryBatchSize` | 100 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_BATCH_SIZE` | 桥 v2 投递上传最大批次大小 |
+| `V2ReplBridgeTransport.DeliveryJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_JITTER_MS` | 桥 v2 投递上传抖动范围（毫秒） |
+| `V2ReplBridgeTransport.DeliveryMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_MAX_QUEUE_SIZE` | 桥 v2 投递上传最大队列深度 |
+| `V2ReplBridgeTransport.EventBaseDelayMs` | 100 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_BASE_DELAY_MS` | 桥 v2 事件上传退避基础延迟（毫秒） |
+| `V2ReplBridgeTransport.EventBatchSize` | 100 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_BATCH_SIZE` | 桥 v2 事件上传最大批次大小 |
+| `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
+| `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
+
+### cognition（184）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `AbsoluteTimeoutMiddleware.MaxSliceMs` | 30000 | `JCC_PARAM_ABSOLUTE_TIMEOUT_MIDDLEWARE_MAX_SLICE_MS` | AbsoluteTimeoutMiddleware MaxSlice（时长；默认 30 秒） |
+| `AgentBackgroundSpawnMiddleware.SyncWaitBudgetMs` | 60000 | `JCC_PARAM_AGENT_BACKGROUND_SPAWN_MIDDLEWARE_SYNC_WAIT_BUDGET_MS` | AgentBackgroundSpawnMiddleware SyncWaitBudget（时长；默认 1 分钟） |
+| `AnthropicSearchProvider.DefaultPriority` | 500 | `JCC_PARAM_ANTHROPIC_SEARCH_PROVIDER_DEFAULT_PRIORITY` | AnthropicSearchProvider 默认搜索优先级 |
+| `ApiClient.Timeout1Ms` | 30000 | `JCC_PARAM_API_CLIENT_TIMEOUT1_MS` | ApiClient Timeout（时长；默认 30 秒） |
+| `ApiClient.TimeoutMs` | 30000 | `JCC_PARAM_API_CLIENT_TIMEOUT_MS` | ApiClient Timeout（时长；默认 30 秒） |
+| `ApiClient.WaitTimeoutMs` | 30000 | `JCC_PARAM_API_CLIENT_WAIT_TIMEOUT_MS` | ApiClient WaitTimeout（时长；默认 30 秒） |
+| `ApiContextManagementService.DefaultMaxInputTokens` | 180000 | `JCC_PARAM_API_CONTEXT_MANAGEMENT_SERVICE_DEFAULT_MAX_INPUT_TOKENS` | DefaultMaxInputTokens（cognition） |
+| `ApiContextManagementService.DefaultTargetInputTokens` | 40000 | `JCC_PARAM_API_CONTEXT_MANAGEMENT_SERVICE_DEFAULT_TARGET_INPUT_TOKENS` | DefaultTargetInputTokens（cognition） |
+| `AwaySummaryOptions.AutoSaveIntervalMs` | 300000 | `JCC_PARAM_AWAY_SUMMARY_OPTIONS_AUTO_SAVE_INTERVAL_MS` | AwaySummaryOptions AutoSaveInterval（时长；默认 5 分钟） |
+| `AwaySummaryOptions.MaxEventAgeMs` | 86400000 | `JCC_PARAM_AWAY_SUMMARY_OPTIONS_MAX_EVENT_AGE_MS` | AwaySummaryOptions MaxEventAge（时长；默认 1 天） |
+| `BashSystemActuator.MaxSnapshotCount` | 200 | `JCC_PARAM_BASH_SYSTEM_ACTUATOR_MAX_SNAPSHOT_COUNT` | Bash 环境快照保留数量上限 |
+| `BatchSkill.MaxAgents` | 30 | `JCC_PARAM_BATCH_SKILL_MAX_AGENTS` | MaxAgents（cognition） |
+| `BatchSkill.MinAgents` | 5 | `JCC_PARAM_BATCH_SKILL_MIN_AGENTS` | MinAgents（cognition） |
+| `BraveSearchProvider.DefaultPriority` | 300 | `JCC_PARAM_BRAVE_SEARCH_PROVIDER_DEFAULT_PRIORITY` | BraveSearchProvider 默认搜索优先级 |
+| `BriefLogic.DefaultMaxAttachmentSize` | 10485760 | `JCC_PARAM_BRIEF_LOGIC_DEFAULT_MAX_ATTACHMENT_SIZE` | DefaultMaxAttachmentSize（cognition） |
+| `BuildQueueBase.DurationMs` | 30000 | `JCC_PARAM_BUILD_QUEUE_BASE_DURATION_MS` | BuildQueueBase Duration（时长；默认 30 秒） |
+| `CacheBreakDetector.CacheEvictionAbsoluteThreshold` | 2000 | `JCC_PARAM_CACHE_BREAK_DETECTOR_CACHE_EVICTION_ABSOLUTE_THRESHOLD` | CacheEvictionAbsoluteThreshold（cognition） |
+| `CacheBreakDetector.CacheEvictionRelativeThreshold` | 0.95 | `JCC_PARAM_CACHE_BREAK_DETECTOR_CACHE_EVICTION_RELATIVE_THRESHOLD` | CacheEvictionRelativeThreshold（cognition） |
+| `CacheBreakDetector.Ttl1HourMs` | 3600000 | `JCC_PARAM_CACHE_BREAK_DETECTOR_TTL1_HOUR_MS` | CacheBreakDetector Ttl1Hour（时长；默认 1 小时） |
+| `CacheBreakDetector.Ttl5MinMs` | 300000 | `JCC_PARAM_CACHE_BREAK_DETECTOR_TTL5_MIN_MS` | CacheBreakDetector Ttl5Min（时长；默认 5 分钟） |
+| `CodeCacheMiddleware.DurationMs` | 3600000 | `JCC_PARAM_CODE_CACHE_MIDDLEWARE_DURATION_MS` | CodeCacheMiddleware Duration（时长；默认 1 小时） |
+| `CompoundOperationToolHandlers.DelayMs` | 300 | `JCC_PARAM_COMPOUND_OPERATION_TOOL_HANDLERS_DELAY_MS` | CompoundOperationToolHandlers Delay（时长；默认 300 毫秒） |
+| `ContextCollapseOptions.MaxSegmentsToCollapse` | 10 | `JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MAX_SEGMENTS_TO_COLLAPSE` | 上下文折叠单次最多折叠段数 |
+| `ContextCollapseOptions.MaxSummaryLength` | 200 | `JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MAX_SUMMARY_LENGTH` | 上下文折叠摘要最大字符数 |
+| `ContextCollapseOptions.MinSegmentTokenCount` | 100 | `JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MIN_SEGMENT_TOKEN_COUNT` | 上下文折叠可折叠段最小 Token 数 |
+| `ContextLayer.DefaultIndexLength` | 50 | `JCC_PARAM_CONTEXT_LAYER_DEFAULT_INDEX_LENGTH` | 上下文层默认索引摘要长度（字符） |
+| `ContextLayer.DefaultSummaryLength` | 200 | `JCC_PARAM_CONTEXT_LAYER_DEFAULT_SUMMARY_LENGTH` | 上下文层默认内容摘要长度（字符） |
+| `ContextLayer.IndexTargetRatio` | 10 | `JCC_PARAM_CONTEXT_LAYER_INDEX_TARGET_RATIO` | IndexTargetRatio（cognition） |
+| `ContextLayer.SummaryTargetRatio` | 4 | `JCC_PARAM_CONTEXT_LAYER_SUMMARY_TARGET_RATIO` | SummaryTargetRatio（cognition） |
+| `CrossProcessBuildLock.PollIntervalMs` | 100 | `JCC_PARAM_CROSS_PROCESS_BUILD_LOCK_POLL_INTERVAL_MS` | CrossProcessBuildLock PollInterval（时长；默认 100 毫秒） |
+| `DToTProbes.GitLogLimit` | 300 | `JCC_PARAM_DTO_TPROBES_GIT_LOG_LIMIT` | GitLogLimit（cognition） |
+| `DToTProbes.MaxCodeFiles` | 6000 | `JCC_PARAM_DTO_TPROBES_MAX_CODE_FILES` | MaxCodeFiles（cognition） |
+| `DToTProbes.MaxDocFiles` | 4000 | `JCC_PARAM_DTO_TPROBES_MAX_DOC_FILES` | MaxDocFiles（cognition） |
+| `DToTProbes.MaxFileBytes` | 524288 | `JCC_PARAM_DTO_TPROBES_MAX_FILE_BYTES` | MaxFileBytes（cognition） |
+| `DToTProbes.MaxMemoryFiles` | 1000 | `JCC_PARAM_DTO_TPROBES_MAX_MEMORY_FILES` | MaxMemoryFiles（cognition） |
+| `DToTProbes.MaxRefs` | 5 | `JCC_PARAM_DTO_TPROBES_MAX_REFS` | MaxRefs（cognition） |
+| `DToTStateMachine.MaxSteps` | 64 | `JCC_PARAM_DTO_TSTATE_MACHINE_MAX_STEPS` | MaxSteps（cognition） |
+| `DToTStateMachine.SupplementWindowMs` | 1800000 | `JCC_PARAM_DTO_TSTATE_MACHINE_SUPPLEMENT_WINDOW_MS` | DToTStateMachine SupplementWindow（时长；默认 30 分钟） |
+| `DeepSeekSearchProvider.DefaultPriority` | 90 | `JCC_PARAM_DEEP_SEEK_SEARCH_PROVIDER_DEFAULT_PRIORITY` | DeepSeekSearchProvider 默认搜索优先级 |
+| `DesktopOverlayToolHandlers.DelayMs` | 50 | `JCC_PARAM_DESKTOP_OVERLAY_TOOL_HANDLERS_DELAY_MS` | DesktopOverlayToolHandlers Delay（时长；默认 50 毫秒） |
+| `DesktopPulseOverlay.FrameCount` | 10 | `JCC_PARAM_DESKTOP_PULSE_OVERLAY_FRAME_COUNT` | FrameCount（cognition） |
+| `DesktopSceneZoomService.ClearThreshold` | 64 | `JCC_PARAM_DESKTOP_SCENE_ZOOM_SERVICE_CLEAR_THRESHOLD` | ClearThreshold（cognition） |
+| `DiminishingReturnsDetector.ConsecutiveThreshold` | 3 | `JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_CONSECUTIVE_THRESHOLD` | ConsecutiveThreshold（cognition） |
+| `DiminishingReturnsDetector.LowValueThreshold` | 0.1 | `JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_LOW_VALUE_THRESHOLD` | LowValueThreshold（cognition） |
+| `DiminishingReturnsDetector.MinimumSampleSize` | 2 | `JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_MINIMUM_SAMPLE_SIZE` | MinimumSampleSize（cognition） |
+| `DomainBlocklistChecker.CheckTimeoutMs` | 10000 | `JCC_PARAM_DOMAIN_BLOCKLIST_CHECKER_CHECK_TIMEOUT_MS` | DomainBlocklistChecker CheckTimeout（时长；默认 10 秒） |
+| `DynamicKeywordConfig.RegexTimeoutMs` | 500 | `JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_REGEX_TIMEOUT_MS` | DynamicKeywordConfig RegexTimeout（时长；默认 500 毫秒） |
+| `DynamicKeywordConfigService.DebounceIntervalMs` | 200 | `JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_SERVICE_DEBOUNCE_INTERVAL_MS` | DynamicKeywordConfigService DebounceInterval（时长；默认 200 毫秒） |
+| `EnvironmentToolHandlers.MaxWaitForIdleSeconds` | 120 | `JCC_PARAM_ENVIRONMENT_TOOL_HANDLERS_MAX_WAIT_FOR_IDLE_SECONDS` | 桌面 wait_for_idle 最大等待（秒） |
+| `FeatureFlagOptions.Duration1Ms` | 600000 | `JCC_PARAM_FEATURE_FLAG_OPTIONS_DURATION1_MS` | FeatureFlagOptions Duration（时长；默认 10 分钟） |
+| `FeatureFlagOptions.DurationMs` | 300000 | `JCC_PARAM_FEATURE_FLAG_OPTIONS_DURATION_MS` | FeatureFlagOptions Duration（时长；默认 5 分钟） |
+| `FileSpecialFormatReader.DefaultMaxReadTokens` | 25000 | `JCC_PARAM_FILE_SPECIAL_FORMAT_READER_DEFAULT_MAX_READ_TOKENS` | DefaultMaxReadTokens（cognition） |
+| `HistorySnipService.EstimatedCharsPerToken` | 4 | `JCC_PARAM_HISTORY_SNIP_SERVICE_ESTIMATED_CHARS_PER_TOKEN` | EstimatedCharsPerToken（cognition） |
+| `InformationEntropyGuardian.MinDetectionLength` | 100 | `JCC_PARAM_INFORMATION_ENTROPY_GUARDIAN_MIN_DETECTION_LENGTH` | MinDetectionLength（cognition） |
+| `InformationEntropyGuardian.SbCheckInterval` | 50 | `JCC_PARAM_INFORMATION_ENTROPY_GUARDIAN_SB_CHECK_INTERVAL` | SbCheckInterval（cognition） |
+| `KeywordInjectionMiddleware.MaxMissLogSize` | 1048576 | `JCC_PARAM_KEYWORD_INJECTION_MIDDLEWARE_MAX_MISS_LOG_SIZE` | MaxMissLogSize（cognition） |
+| `LogicFingerprintConfig.FingerprintPrefixLen` | 200 | `JCC_PARAM_LOGIC_FINGERPRINT_CONFIG_FINGERPRINT_PREFIX_LEN` | 逻辑指纹检测前缀长度（字符） |
+| `LogicFingerprintConfig.FingerprintSuffixLen` | 200 | `JCC_PARAM_LOGIC_FINGERPRINT_CONFIG_FINGERPRINT_SUFFIX_LEN` | 逻辑指纹检测后缀长度（字符） |
+| `LongRunningTaskRegistry.MaxRetries` | 5 | `JCC_PARAM_LONG_RUNNING_TASK_REGISTRY_MAX_RETRIES` | 长时间任务最大续期次数 |
+| `LoopInterventionMiddleware.InductionIntervalMs` | 600000 | `JCC_PARAM_LOOP_INTERVENTION_MIDDLEWARE_INDUCTION_INTERVAL_MS` | LoopInterventionMiddleware InductionInterval（时长；默认 10 分钟） |
+| `LoopInterventionOptions.ConfirmationWindowMs` | 5000 | `JCC_PARAM_LOOP_INTERVENTION_OPTIONS_CONFIRMATION_WINDOW_MS` | LoopInterventionOptions ConfirmationWindow（时长；默认 5 秒） |
+| `LoopPatternDetectorConfig.WindowSize` | 100 | `JCC_PARAM_LOOP_PATTERN_DETECTOR_CONFIG_WINDOW_SIZE` | 循环模式检测器基类默认窗口大小 |
+| `MemoryRecallMiddleware.MaxContentChars` | 240 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_CONTENT_CHARS` | 单条内容截断长度。 |
+| `MemoryRecallMiddleware.MaxMemories` | 5 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_MEMORIES` | 查询期记忆召回单轮最多注入条数 |
+| `MemoryRecallMiddleware.MaxTotalChars` | 1500 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_TOTAL_CHARS` | 注入文本总字符上限 —— 这是本行为唯一的上下文成本。 |
+| `MemoryRecallMiddleware.MinQueryLength` | 4 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MIN_QUERY_LENGTH` | 触发召回的最小输入长度（基准用「含空格」，中文没有词边界，改用字符数）。 |
+| `MemoryRecallMiddleware.MinTopScore` | 0.15 | `JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MIN_TOP_SCORE` | 最高分低于此值视为「全不相关」，宁可不注入。 |
+| `MessageHealer.DefaultMaxToolResultChars` | 50000 | `JCC_PARAM_MESSAGE_HEALER_DEFAULT_MAX_TOOL_RESULT_CHARS` | 消息修复默认截断工具结果的最大字符数 |
+| `MicrocompactService.BytesPerToken` | 4 | `JCC_PARAM_MICROCOMPACT_SERVICE_BYTES_PER_TOKEN` | 粗略估算：每4字节≈1个token（英文为主时约4字符/token） |
+| `MicrocompactService.ImageMaxTokenSize` | 2000 | `JCC_PARAM_MICROCOMPACT_SERVICE_IMAGE_MAX_TOKEN_SIZE` | 图片/文档类内容块的固定token估算值 — 对齐 TS 端逻辑 |
+| `OutputLoopConfig.CheckInterval` | 50 | `JCC_PARAM_OUTPUT_LOOP_CONFIG_CHECK_INTERVAL` | 输出循环检测最小检查间隔（字符） |
+| `OutputLoopConfig.CooldownChars` | 500 | `JCC_PARAM_OUTPUT_LOOP_CONFIG_COOLDOWN_CHARS` | 输出循环检测冷却期字符数 |
+| `OutputLoopConfig.MaxPatternLength` | 500 | `JCC_PARAM_OUTPUT_LOOP_CONFIG_MAX_PATTERN_LENGTH` | 输出循环检测最大重复模式长度 |
+| `OutputLoopConfig.MinPatternLength` | 10 | `JCC_PARAM_OUTPUT_LOOP_CONFIG_MIN_PATTERN_LENGTH` | 输出循环检测最小重复模式长度 |
+| `OutputLoopConfig.RequiredRepeats` | 10 | `JCC_PARAM_OUTPUT_LOOP_CONFIG_REQUIRED_REPEATS` | 输出循环检测触发所需重复次数 |
+| `OutputLoopConfig.WindowSize` | 2000 | `JCC_PARAM_OUTPUT_LOOP_CONFIG_WINDOW_SIZE` | 输出循环检测器窗口大小（字符） |
+| `OutputLoopDetector.CheckInterval` | 50 | `JCC_PARAM_OUTPUT_LOOP_DETECTOR_CHECK_INTERVAL` | 输出循环检测器默认检查间隔（字符） |
+| `OutputLoopDetector.CooldownChars` | 500 | `JCC_PARAM_OUTPUT_LOOP_DETECTOR_COOLDOWN_CHARS` | 输出循环检测器默认冷却期字符数 |
+| `OutputLoopDetector.MaxPatternLength` | 500 | `JCC_PARAM_OUTPUT_LOOP_DETECTOR_MAX_PATTERN_LENGTH` | 输出循环检测器默认最大模式长度 |
+| `OutputLoopDetector.MinPatternLength` | 10 | `JCC_PARAM_OUTPUT_LOOP_DETECTOR_MIN_PATTERN_LENGTH` | 输出循环检测器默认最小模式长度 |
+| `OutputLoopDetector.RequiredRepeats` | 10 | `JCC_PARAM_OUTPUT_LOOP_DETECTOR_REQUIRED_REPEATS` | 输出循环检测器默认所需重复次数 |
+| `OutputLoopDetector.WindowSize` | 2000 | `JCC_PARAM_OUTPUT_LOOP_DETECTOR_WINDOW_SIZE` | 输出循环检测器默认窗口大小（字符） |
+| `PdfPageRenderer.JpegQuality` | 80 | `JCC_PARAM_PDF_PAGE_RENDERER_JPEG_QUALITY` | PDF 页渲染 JPEG 质量（1-100） |
+| `PdfPageRenderer.RenderHeight` | 1100 | `JCC_PARAM_PDF_PAGE_RENDERER_RENDER_HEIGHT` | PDF 页渲染高度（像素） |
+| `PdfPageRenderer.RenderWidth` | 850 | `JCC_PARAM_PDF_PAGE_RENDERER_RENDER_WIDTH` | PDF 页渲染宽度（像素） |
+| `PlanSlugGenerator.MaxSlugRetries` | 10 | `JCC_PARAM_PLAN_SLUG_GENERATOR_MAX_SLUG_RETRIES` | MaxSlugRetries（cognition） |
+| `PreRequestBudgetGuardMiddleware.CjkCharsPerToken` | 1.5 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_CJK_CHARS_PER_TOKEN` | CjkCharsPerToken（cognition） |
+| `PreRequestBudgetGuardMiddleware.EmergencyTargetRatio` | 0.5 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_EMERGENCY_TARGET_RATIO` | EmergencyTargetRatio（cognition） |
+| `PreRequestBudgetGuardMiddleware.EmergencyThreshold` | 1.0 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_EMERGENCY_THRESHOLD` | EmergencyThreshold（cognition） |
+| `PreRequestBudgetGuardMiddleware.MessageOverheadTokens` | 4.0 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_MESSAGE_OVERHEAD_TOKENS` | MessageOverheadTokens（cognition） |
+| `PreRequestBudgetGuardMiddleware.NonCjkCharsPerToken` | 4.0 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_NON_CJK_CHARS_PER_TOKEN` | NonCjkCharsPerToken（cognition） |
+| `PreRequestBudgetGuardMiddleware.PreventiveTargetRatio` | 0.65 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_PREVENTIVE_TARGET_RATIO` | PreventiveTargetRatio（cognition） |
+| `PreRequestBudgetGuardMiddleware.PreventiveThreshold` | 0.7 | `JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_PREVENTIVE_THRESHOLD` | 请求前预算守卫的预防性裁剪触发占比 |
+| `ProcessOutputCollector.SpillThresholdChars` | 100000 | `JCC_PARAM_PROCESS_OUTPUT_COLLECTOR_SPILL_THRESHOLD_CHARS` | SpillThresholdChars（cognition） |
+| `ProcessToolHandlers.DelayMs` | 500 | `JCC_PARAM_PROCESS_TOOL_HANDLERS_DELAY_MS` | ProcessToolHandlers Delay（时长；默认 500 毫秒） |
+| `QueryEngine.LoopIntervention.MaxLoopWarnings` | 3 | `JCC_PARAM_QUERY_ENGINE_LOOP_INTERVENTION_MAX_LOOP_WARNINGS` | 查询循环检测的累计警告上限，达到后强制结束 |
+| `QueryEngine.LoopIntervention.MaxRepeatedToolCalls` | 3 | `JCC_PARAM_QUERY_ENGINE_LOOP_INTERVENTION_MAX_REPEATED_TOOL_CALLS` | 同签名工具连续重复调用次数上限 |
+| `QueryLoopMiddleware.QueryBackendChannelCapacity` | 256 | `JCC_PARAM_QUERY_LOOP_MIDDLEWARE_QUERY_BACKEND_CHANNEL_CAPACITY` | 查询后端 chunk 通道容量 — 有界通道向引擎施加背压，防止消费端停滞时无限堆积。 |
+| `QueryLoopMiddleware.QueryBackendPollIntervalMs` | 50 | `JCC_PARAM_QUERY_LOOP_MIDDLEWARE_QUERY_BACKEND_POLL_INTERVAL_MS` | 查询后端等待引擎 chunk 的轮询间隔（毫秒）— 期间排空子代理事件。 |
+| `ReleaseNotesService.DurationMs` | 3600000 | `JCC_PARAM_RELEASE_NOTES_SERVICE_DURATION_MS` | ReleaseNotesService Duration（时长；默认 1 小时） |
+| `ReleaseNotesService.TimeoutMs` | 5000 | `JCC_PARAM_RELEASE_NOTES_SERVICE_TIMEOUT_MS` | ReleaseNotesService Timeout（时长；默认 5 秒） |
+| `ReminderInjectionMiddleware.DurationMs` | 120000 | `JCC_PARAM_REMINDER_INJECTION_MIDDLEWARE_DURATION_MS` | ReminderInjectionMiddleware Duration（时长；默认 2 分钟） |
+| `RemoteTriggerService.LinkedTimeoutMs` | 20000 | `JCC_PARAM_REMOTE_TRIGGER_SERVICE_LINKED_TIMEOUT_MS` | RemoteTriggerService LinkedTimeout（时长；默认 20 秒） |
+| `RetryPolicy.InitialDelay1Ms` | 500 | `JCC_PARAM_RETRY_POLICY_INITIAL_DELAY1_MS` | RetryPolicy InitialDelay（时长；默认 500 毫秒） |
+| `RetryPolicy.InitialDelay2Ms` | 2000 | `JCC_PARAM_RETRY_POLICY_INITIAL_DELAY2_MS` | RetryPolicy InitialDelay（时长；默认 2 秒） |
+| `RetryPolicy.InitialDelayMs` | 1000 | `JCC_PARAM_RETRY_POLICY_INITIAL_DELAY_MS` | RetryPolicy InitialDelay（时长；默认 1 秒） |
+| `RetryPolicy.MaxDelay1Ms` | 60000 | `JCC_PARAM_RETRY_POLICY_MAX_DELAY1_MS` | RetryPolicy MaxDelay（时长；默认 1 分钟） |
+| `RetryPolicy.MaxDelay2Ms` | 10000 | `JCC_PARAM_RETRY_POLICY_MAX_DELAY2_MS` | RetryPolicy MaxDelay（时长；默认 10 秒） |
+| `RetryPolicy.MaxDelayMs` | 30000 | `JCC_PARAM_RETRY_POLICY_MAX_DELAY_MS` | RetryPolicy MaxDelay（时长；默认 30 秒） |
+| `SaveContextMiddleware.DelayMs` | 200 | `JCC_PARAM_SAVE_CONTEXT_MIDDLEWARE_DELAY_MS` | SaveContextMiddleware Delay（时长；默认 200 毫秒） |
+| `SearXngSearchProvider.DefaultPriority` | 400 | `JCC_PARAM_SEAR_XNG_SEARCH_PROVIDER_DEFAULT_PRIORITY` | SearXngSearchProvider 默认搜索优先级 |
+| `SearchService.MaxContentLineLength` | 500 | `JCC_PARAM_SEARCH_SERVICE_MAX_CONTENT_LINE_LENGTH` | MaxContentLineLength（cognition） |
+| `SedEditParser.RegexTimeoutMs` | 5000 | `JCC_PARAM_SED_EDIT_PARSER_REGEX_TIMEOUT_MS` | SedEditParser RegexTimeout（时长；默认 5 秒） |
+| `SendReminderInjector.DefaultCooldownMs` | 600000 | `JCC_PARAM_SEND_REMINDER_INJECTOR_DEFAULT_COOLDOWN_MS` | SendReminderInjector DefaultCooldown（时长；默认 10 分钟） |
+| `SerperSearchProvider.DefaultPriority` | 200 | `JCC_PARAM_SERPER_SEARCH_PROVIDER_DEFAULT_PRIORITY` | SerperSearchProvider 默认搜索优先级 |
+| `SessionMemoryPromptTemplate.MaxSectionLength` | 2000 | `JCC_PARAM_SESSION_MEMORY_PROMPT_TEMPLATE_MAX_SECTION_LENGTH` | MaxSectionLength（cognition） |
+| `SessionMemoryPromptTemplate.MaxTotalSessionMemoryTokens` | 12000 | `JCC_PARAM_SESSION_MEMORY_PROMPT_TEMPLATE_MAX_TOTAL_SESSION_MEMORY_TOKENS` | MaxTotalSessionMemoryTokens（cognition） |
+| `SessionStore.MaxRetainedSessions` | 16 | `JCC_PARAM_SESSION_STORE_MAX_RETAINED_SESSIONS` | 保留的会话代次上限（TASK135 B3）— /clear 保守不回收旧桶（在途查询还要写）， 靠这个上限防止长会话内存线性增长；按最近访问淘汰，在途查询每回合 GetLog 都会刷新访问时间。 |
+| `SessionToolMap.DurationMs` | 5000 | `JCC_PARAM_SESSION_TOOL_MAP_DURATION_MS` | SessionToolMap Duration（时长；默认 5 秒） |
+| `SessionToolMap.GracePeriodMs` | 120000 | `JCC_PARAM_SESSION_TOOL_MAP_GRACE_PERIOD_MS` | SessionToolMap GracePeriod（时长；默认 2 分钟） |
+| `SessionToolMap.HardLimitMs` | 1800000 | `JCC_PARAM_SESSION_TOOL_MAP_HARD_LIMIT_MS` | SessionToolMap HardLimit（时长；默认 30 分钟） |
+| `SessionToolMap.UndeliveredFallbackMs` | 3600000 | `JCC_PARAM_SESSION_TOOL_MAP_UNDELIVERED_FALLBACK_MS` | SessionToolMap UndeliveredFallback（时长；默认 1 小时） |
+| `ShannonEntropyConfig.WindowSize` | 10 | `JCC_PARAM_SHANNON_ENTROPY_CONFIG_WINDOW_SIZE` | Shannon 熵减检测器历史窗口大小 |
+| `ShellBuildInterceptMiddleware.DefaultTimeoutMs` | 30000 | `JCC_PARAM_SHELL_BUILD_INTERCEPT_MIDDLEWARE_DEFAULT_TIMEOUT_MS` | ShellBuildInterceptMiddleware DefaultTimeout（时长；默认 30 秒） |
+| `ShellBuildInterceptMiddleware.MaxTailLines` | 15 | `JCC_PARAM_SHELL_BUILD_INTERCEPT_MIDDLEWARE_MAX_TAIL_LINES` | 编译输出截断后保留的尾部行数 |
+| `ShellExecutionMiddleware.DurationMs` | 1000 | `JCC_PARAM_SHELL_EXECUTION_MIDDLEWARE_DURATION_MS` | ShellExecutionMiddleware Duration（时长；默认 1 秒） |
+| `ShellImageOutputDetector.MaxImageFileSizeBytes` | 20971520 | `JCC_PARAM_SHELL_IMAGE_OUTPUT_DETECTOR_MAX_IMAGE_FILE_SIZE_BYTES` | Shell 输出图片自动压缩阈值（字节） |
+| `ShellSedInterceptMiddleware.CreatedAtThresholdMs` | 60000 | `JCC_PARAM_SHELL_SED_INTERCEPT_MIDDLEWARE_CREATED_AT_THRESHOLD_MS` | ShellSedInterceptMiddleware CreatedAtThreshold（时长；默认 1 分钟） |
+| `ShellSedInterceptMiddleware.SedConfirmationWindowMs` | 60000 | `JCC_PARAM_SHELL_SED_INTERCEPT_MIDDLEWARE_SED_CONFIRMATION_WINDOW_MS` | ShellSedInterceptMiddleware SedConfirmationWindow（时长；默认 1 分钟） |
+| `ShellToolHandlers.BackgroundOutput.DefaultOutputTimeoutMs` | 30000 | `JCC_PARAM_SHELL_TOOL_HANDLERS_BACKGROUND_OUTPUT_DEFAULT_OUTPUT_TIMEOUT_MS` | 默认阻塞等待上限（毫秒）— 对齐基准 30000。 |
+| `ShellToolHandlers.BackgroundOutput.MaxOutputTimeoutMs` | 600000 | `JCC_PARAM_SHELL_TOOL_HANDLERS_BACKGROUND_OUTPUT_MAX_OUTPUT_TIMEOUT_MS` | 等待上限硬上限（毫秒）— 对齐基准 600000。 |
+| `ShellToolHandlers.DefaultTimeoutMs` | 180000 | `JCC_PARAM_SHELL_TOOL_HANDLERS_DEFAULT_TIMEOUT_MS` | Shell 命令默认超时（毫秒） |
+| `ShellToolHandlers.MaxManagedTasksListed` | 10 | `JCC_PARAM_SHELL_TOOL_HANDLERS_MAX_MANAGED_TASKS_LISTED` | list 视图里托管任务最多列出的条数 — 宿主持有终态条目，长会话不做上限会淹没'正在跑'的那几条 |
+| `ShellToolHandlers.SuspendedThresholdMs` | 60000 | `JCC_PARAM_SHELL_TOOL_HANDLERS_SUSPENDED_THRESHOLD_MS` | ShellToolHandlers SuspendedThreshold（时长；默认 1 分钟） |
+| `SkillDiscoveryService.DurationMs` | 500 | `JCC_PARAM_SKILL_DISCOVERY_SERVICE_DURATION_MS` | SkillDiscoveryService Duration（时长；默认 500 毫秒） |
+| `SkillSearchService.IndexTtlMs` | 300000 | `JCC_PARAM_SKILL_SEARCH_SERVICE_INDEX_TTL_MS` | SkillSearchService IndexTtl（时长；默认 5 分钟） |
+| `SkillService.CacheExpirationMs` | 300000 | `JCC_PARAM_SKILL_SERVICE_CACHE_EXPIRATION_MS` | SkillService CacheExpiration（时长；默认 5 分钟） |
+| `SourceFingerprintCache.CacheValidityMs` | 1000 | `JCC_PARAM_SOURCE_FINGERPRINT_CACHE_CACHE_VALIDITY_MS` | SourceFingerprintCache CacheValidity（时长；默认 1 秒） |
+| `StreamTokenDetector.DurationMs` | 100 | `JCC_PARAM_STREAM_TOKEN_DETECTOR_DURATION_MS` | StreamTokenDetector Duration（时长；默认 100 毫秒） |
+| `SubAgentSearchProvider.DefaultPriority` | 999 | `JCC_PARAM_SUB_AGENT_SEARCH_PROVIDER_DEFAULT_PRIORITY` | SubAgentSearchProvider 默认搜索优先级 |
+| `SubAgentSearchProvider.MaxHtmlLength` | 50000 | `JCC_PARAM_SUB_AGENT_SEARCH_PROVIDER_MAX_HTML_LENGTH` | 子智能体搜索抓取 HTML 截断长度 |
+| `SubmoduleParallelDownloader.LatencyThresholdMs` | 2000 | `JCC_PARAM_SUBMODULE_PARALLEL_DOWNLOADER_LATENCY_THRESHOLD_MS` | SubmoduleParallelDownloader LatencyThreshold（时长；默认 2 秒） |
+| `SubmoduleParallelDownloader.ProbeTimeoutMs` | 3000 | `JCC_PARAM_SUBMODULE_PARALLEL_DOWNLOADER_PROBE_TIMEOUT_MS` | SubmoduleParallelDownloader ProbeTimeout（时长；默认 3 秒） |
+| `SystemActuatorBase.SystemActuatorReclaimTimeoutMs` | 300000 | `JCC_PARAM_SYSTEM_ACTUATOR_BASE_SYSTEM_ACTUATOR_RECLAIM_TIMEOUT_MS` | SystemActuatorBase SystemActuatorReclaimTimeout（时长；默认 5 分钟） |
+| `SystemActuatorCommandContext.KillThresholdMs` | 300000 | `JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_KILL_THRESHOLD_MS` | SystemActuatorCommandContext KillThreshold（时长；默认 5 分钟） |
+| `SystemActuatorCommandContext.SizeWatchdogIntervalMs` | 5000 | `JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_SIZE_WATCHDOG_INTERVAL_MS` | SizeWatchdogIntervalMs（cognition） |
+| `SystemActuatorCommandContext.TimeoutDurationMs` | 600000 | `JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_TIMEOUT_DURATION_MS` | SystemActuatorCommandContext TimeoutDuration（时长；默认 10 分钟） |
+| `SystemActuatorCommandContext.WaitTimeoutMs` | 10000 | `JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_WAIT_TIMEOUT_MS` | SystemActuatorCommandContext WaitTimeout（时长；默认 10 秒） |
+| `SystemActuatorCommandContext.WarningThresholdMs` | 30000 | `JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_WARNING_THRESHOLD_MS` | SystemActuatorCommandContext WarningThreshold（时长；默认 30 秒） |
+| `SystemActuatorRegistry.DelayMs` | 100 | `JCC_PARAM_SYSTEM_ACTUATOR_REGISTRY_DELAY_MS` | SystemActuatorRegistry Delay（时长；默认 100 毫秒） |
+| `TarballDownloader.MaxRetries` | 3 | `JCC_PARAM_TARBALL_DOWNLOADER_MAX_RETRIES` | MaxRetries（cognition） |
+| `TavilySearchProvider.DefaultPriority` | 100 | `JCC_PARAM_TAVILY_SEARCH_PROVIDER_DEFAULT_PRIORITY` | TavilySearchProvider 默认搜索优先级 |
+| `ToolDurationHistory.MaxSampleMs` | 14400000 | `JCC_PARAM_TOOL_DURATION_HISTORY_MAX_SAMPLE_MS` | 样本上限（毫秒）— 超过 4 小时视为异常样本（进程被外部挂住），不进推荐 |
+| `ToolDurationHistory.MaxSamples` | 8 | `JCC_PARAM_TOOL_DURATION_HISTORY_MAX_SAMPLES` | 命令时长历史每个命令保留的样本数 |
+| `ToolDurationHistory.MaxSuggestMs` | 1500000 | `JCC_PARAM_TOOL_DURATION_HISTORY_MAX_SUGGEST_MS` | 推荐超时安全上界 — 必须低于 SessionToolMap 硬上限（默认 30 分钟），免得推荐值自己撞到兜底处决 |
+| `ToolDurationHistory.MinSampleMs` | 500 | `JCC_PARAM_TOOL_DURATION_HISTORY_MIN_SAMPLE_MS` | 样本下限（毫秒）— 低于此值多半是缓存命中或命令不存在，不进推荐 |
+| `ToolTaskToolHandlers.DefaultWaitMilliseconds` | 30000 | `JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_WAIT_MILLISECONDS` | DefaultWaitMilliseconds（cognition） |
+| `TranscriptPersistMiddleware.StreamingFlushChars` | 512 | `JCC_PARAM_TRANSCRIPT_PERSIST_MIDDLEWARE_STREAMING_FLUSH_CHARS` | 流式旁路落盘节流：累积字符阈值（ADR 0166 — 与 200ms 时间阈值先到者触发）。 |
+| `VcrOptions.RequestTimeoutMs` | 30000 | `JCC_PARAM_VCR_OPTIONS_REQUEST_TIMEOUT_MS` | VcrOptions RequestTimeout（时长；默认 30 秒） |
+| `VisionToolHandlers.CancelAfter1Ms` | 30000 | `JCC_PARAM_VISION_TOOL_HANDLERS_CANCEL_AFTER1_MS` | VisionToolHandlers CancelAfter（时长；默认 30 秒） |
+| `VisionToolHandlers.CancelAfterMs` | 30000 | `JCC_PARAM_VISION_TOOL_HANDLERS_CANCEL_AFTER_MS` | VisionToolHandlers CancelAfter（时长；默认 30 秒） |
+| `VoiceOptions.MaxRecordingDurationMs` | 300000 | `JCC_PARAM_VOICE_OPTIONS_MAX_RECORDING_DURATION_MS` | VoiceOptions MaxRecordingDuration（时长；默认 5 分钟） |
+| `VoiceOptions.SilenceDetectionIntervalMs` | 1000 | `JCC_PARAM_VOICE_OPTIONS_SILENCE_DETECTION_INTERVAL_MS` | VoiceOptions SilenceDetectionInterval（时长；默认 1 秒） |
+| `VoiceOptions.SilenceTimeoutMs` | 3000 | `JCC_PARAM_VOICE_OPTIONS_SILENCE_TIMEOUT_MS` | VoiceOptions SilenceTimeout（时长；默认 3 秒） |
+| `VoiceService.DelayMs` | 100 | `JCC_PARAM_VOICE_SERVICE_DELAY_MS` | VoiceService Delay（时长；默认 100 毫秒） |
+| `WebContentProcessingMiddleware.MaxMarkdownLength` | 100000 | `JCC_PARAM_WEB_CONTENT_PROCESSING_MIDDLEWARE_MAX_MARKDOWN_LENGTH` | Web 内容处理 Markdown 长度上限 |
+| `WebFetchCache.CacheTtlMs` | 900000 | `JCC_PARAM_WEB_FETCH_CACHE_CACHE_TTL_MS` | WebFetchCache CacheTtl（时长；默认 15 分钟） |
+| `WebFetchCache.DomainCheckTtlMs` | 300000 | `JCC_PARAM_WEB_FETCH_CACHE_DOMAIN_CHECK_TTL_MS` | WebFetchCache DomainCheckTtl（时长；默认 5 分钟） |
+| `WebFetchCache.ExpirationScanFrequency1Ms` | 120000 | `JCC_PARAM_WEB_FETCH_CACHE_EXPIRATION_SCAN_FREQUENCY1_MS` | WebFetchCache ExpirationScanFrequency（时长；默认 2 分钟） |
+| `WebFetchCache.ExpirationScanFrequencyMs` | 300000 | `JCC_PARAM_WEB_FETCH_CACHE_EXPIRATION_SCAN_FREQUENCY_MS` | WebFetchCache ExpirationScanFrequency（时长；默认 5 分钟） |
+| `WebFetchCache.MaxCacheSizeBytes` | 52428800 | `JCC_PARAM_WEB_FETCH_CACHE_MAX_CACHE_SIZE_BYTES` | WebFetch URL 缓存容量上限（字节） |
+| `WebFetchCache.MaxDomainCheckEntries` | 128 | `JCC_PARAM_WEB_FETCH_CACHE_MAX_DOMAIN_CHECK_ENTRIES` | WebFetch 域名预检缓存条目上限 |
+| `WebFetchMiddleware.MaxHttpContentLength` | 10485760 | `JCC_PARAM_WEB_FETCH_MIDDLEWARE_MAX_HTTP_CONTENT_LENGTH` | MaxHttpContentLength（cognition） |
+| `WebFetchMiddleware.MaxRedirects` | 10 | `JCC_PARAM_WEB_FETCH_MIDDLEWARE_MAX_REDIRECTS` | MaxRedirects（cognition） |
+| `WebValidationMiddleware.MaxUrlLength` | 2000 | `JCC_PARAM_WEB_VALIDATION_MIDDLEWARE_MAX_URL_LENGTH` | MaxUrlLength（cognition） |
+| `Win32DesktopInputService.ClickIntervalMs` | 50 | `JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_CLICK_INTERVAL_MS` | ClickIntervalMs（cognition） |
+| `Win32DesktopInputService.DragStepCount` | 20 | `JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_DRAG_STEP_COUNT` | DragStepCount（cognition） |
+| `Win32DesktopInputService.DragStepDelayMs` | 10 | `JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_DRAG_STEP_DELAY_MS` | DragStepDelayMs（cognition） |
+| `Win32EnvironmentAwarenessService.DelayMs` | 100 | `JCC_PARAM_WIN32_ENVIRONMENT_AWARENESS_SERVICE_DELAY_MS` | Win32EnvironmentAwarenessService Delay（时长；默认 100 毫秒） |
+| `Win32WindowShakeService.MaxParentTraversal` | 16 | `JCC_PARAM_WIN32_WINDOW_SHAKE_SERVICE_MAX_PARENT_TRAVERSAL` | MaxParentTraversal（cognition） |
+| `Win32WindowShakeService.StepMs` | 80 | `JCC_PARAM_WIN32_WINDOW_SHAKE_SERVICE_STEP_MS` | StepMs（cognition） |
+| `WindowShakeCoordinator.ShakeIntervalMs` | 1000 | `JCC_PARAM_WINDOW_SHAKE_COORDINATOR_SHAKE_INTERVAL_MS` | 震动最小间隔（毫秒） — 1 秒去抖。 |
+| `WriteNotifyNode.WaitTimeout1Ms` | 5000 | `JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT1_MS` | WriteNotifyNode WaitTimeout（时长；默认 5 秒） |
+| `WriteNotifyNode.WaitTimeoutMs` | 10000 | `JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT_MS` | WriteNotifyNode WaitTimeout（时长；默认 10 秒） |
+
+### composition（30）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `AgentWaker.WakeCooldownMs` | 500 | `JCC_PARAM_AGENT_WAKER_WAKE_COOLDOWN_MS` | 同类事件冷却窗口（毫秒）— 一次投递窗口内的重复事件直接丢弃 |
+| `AuditLogMiddleware.MaxAuditLength` | 200 | `JCC_PARAM_AUDIT_LOG_MIDDLEWARE_MAX_AUDIT_LENGTH` | MaxAuditLength（composition） |
+| `AutoDreamStopHook.DurationMs` | 5000 | `JCC_PARAM_AUTO_DREAM_STOP_HOOK_DURATION_MS` | AutoDreamStopHook Duration（时长；默认 5 秒） |
+| `AutoDreamStopHook.WaitTimeoutMs` | 5000 | `JCC_PARAM_AUTO_DREAM_STOP_HOOK_WAIT_TIMEOUT_MS` | AutoDreamStopHook WaitTimeout（时长；默认 5 秒） |
+| `BackgroundStatusDigestProvider.MaxCommandChars` | 40 | `JCC_PARAM_BACKGROUND_STATUS_DIGEST_PROVIDER_MAX_COMMAND_CHARS` | 单条命令/描述的截断长度 — 一行一条，避免长命令撑爆摘要。 |
+| `BackgroundStatusDigestProvider.MaxEntries` | 5 | `JCC_PARAM_BACKGROUND_STATUS_DIGEST_PROVIDER_MAX_ENTRIES` | 摘要最多列出的目标组数 — 注入面是'现状提醒'不是审计视图，超出部分折叠。 |
+| `BackgroundStatusDigestProvider.MaxHandlesPerGroup` | 4 | `JCC_PARAM_BACKGROUND_STATUS_DIGEST_PROVIDER_MAX_HANDLES_PER_GROUP` | 同一目标最多列出的句柄数 — 重复发起不该把一行写成句柄墙，其余折叠成计数。 |
+| `BehaviorProbe.DefaultRequests` | 60 | `JCC_PARAM_BEHAVIOR_PROBE_DEFAULT_REQUESTS` | 行为探针默认请求数 |
+| `BehaviorProbe.DefaultWindowSeconds` | 60 | `JCC_PARAM_BEHAVIOR_PROBE_DEFAULT_WINDOW_SECONDS` | DefaultWindowSeconds（composition） |
+| `BridgeMainCommand.TimeoutMs` | 30000 | `JCC_PARAM_BRIDGE_MAIN_COMMAND_TIMEOUT_MS` | BridgeMainCommand Timeout（时长；默认 30 秒） |
+| `CommitCommand.CancelAfterMs` | 15000 | `JCC_PARAM_COMMIT_COMMAND_CANCEL_AFTER_MS` | CommitCommand CancelAfter（时长；默认 15 秒） |
+| `CommitCommand.ConfirmationWindowMs` | 60000 | `JCC_PARAM_COMMIT_COMMAND_CONFIRMATION_WINDOW_MS` | CommitCommand ConfirmationWindow（时长；默认 1 分钟） |
+| `CompactCommand.MaxPtRetries` | 3 | `JCC_PARAM_COMPACT_COMMAND_MAX_PT_RETRIES` | 上下文过长时自动精简后的最大重试次数 |
+| `DiffCommand.CancelAfterMs` | 15000 | `JCC_PARAM_DIFF_COMMAND_CANCEL_AFTER_MS` | DiffCommand CancelAfter（时长；默认 15 秒） |
+| `DoctorCommand.CancelAfterMs` | 10000 | `JCC_PARAM_DOCTOR_COMMAND_CANCEL_AFTER_MS` | DoctorCommand CancelAfter（时长；默认 10 秒） |
+| `DoctorCommand.TimeoutMs` | 5000 | `JCC_PARAM_DOCTOR_COMMAND_TIMEOUT_MS` | DoctorCommand Timeout（时长；默认 5 秒） |
+| `ExecuteCommand.MaxOutputDetailChars` | 4000 | `JCC_PARAM_EXECUTE_COMMAND_MAX_OUTPUT_DETAIL_CHARS` | 工具执行结果详情输出截断长度（字符） |
+| `HubCredentialProbe.TimeoutMs` | 2000 | `JCC_PARAM_HUB_CREDENTIAL_PROBE_TIMEOUT_MS` | HubCredentialProbe Timeout（时长；默认 2 秒） |
+| `InitCommand.TimeoutMs` | 2000 | `JCC_PARAM_INIT_COMMAND_TIMEOUT_MS` | InitCommand Timeout（时长；默认 2 秒） |
+| `InsightsCommand.ChunkSize` | 25000 | `JCC_PARAM_INSIGHTS_COMMAND_CHUNK_SIZE` | 洞察命令分析转录文本的分块大小（字符） |
+| `NodeProfileResolver.MaxInheritanceDepth` | 3 | `JCC_PARAM_NODE_PROFILE_RESOLVER_MAX_INHERITANCE_DEPTH` | MaxInheritanceDepth（composition） |
+| `PermissionJudgeClient.JudgeTimeoutMs` | 3000 | `JCC_PARAM_PERMISSION_JUDGE_CLIENT_JUDGE_TIMEOUT_MS` | PermissionJudgeClient JudgeTimeout（时长；默认 3 秒） |
+| `ResetConfigCommand.TimeoutMs` | 2000 | `JCC_PARAM_RESET_CONFIG_COMMAND_TIMEOUT_MS` | ResetConfigCommand Timeout（时长；默认 2 秒） |
+| `SamplingCommand.MaxTemperature` | 2.0 | `JCC_PARAM_SAMPLING_COMMAND_MAX_TEMPERATURE` | 采样温度参数上限 |
+| `SecurityReviewCommand.CancelAfterMs` | 15000 | `JCC_PARAM_SECURITY_REVIEW_COMMAND_CANCEL_AFTER_MS` | SecurityReviewCommand CancelAfter（时长；默认 15 秒） |
+| `ShakeMessagePollerHostedService.PollIntervalMs` | 2000 | `JCC_PARAM_SHAKE_MESSAGE_POLLER_HOSTED_SERVICE_POLL_INTERVAL_MS` | ShakeMessagePollerHostedService PollInterval（时长；默认 2 秒） |
+| `ToolCapabilityGate.SampleLimit` | 6 | `JCC_PARAM_TOOL_CAPABILITY_GATE_SAMPLE_LIMIT` | 能力门禁诊断展示的被裁工具名样本数 |
+| `ToolTimeoutNotifier.InfoThresholdMs` | 60000 | `JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_INFO_THRESHOLD_MS` | ToolTimeoutNotifier InfoThreshold（时长；默认 1 分钟） |
+| `ToolTimeoutNotifier.TimeoutMs` | 180000 | `JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_TIMEOUT_MS` | ToolTimeoutNotifier Timeout（时长；默认 3 分钟） |
+| `WorktreeCommand.StaleTimeoutMs` | 604800000 | `JCC_PARAM_WORKTREE_COMMAND_STALE_TIMEOUT_MS` | WorktreeCommand StaleTimeout（时长；默认 7 天） |
+
+### guard（62）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `AsyncHookRegistry.TimeoutMs` | 15000 | `JCC_PARAM_ASYNC_HOOK_REGISTRY_TIMEOUT_MS` | AsyncHookRegistry Timeout（时长；默认 15 秒） |
+| `ClusterPlanApprovalHookManager.DefaultTimeoutMs` | 60000 | `JCC_PARAM_CLUSTER_PLAN_APPROVAL_HOOK_MANAGER_DEFAULT_TIMEOUT_MS` | ClusterPlanApprovalHookManager DefaultTimeout（时长；默认 1 分钟） |
+| `CommandDangerClassifier.MaxIndirectDepth` | 4 | `JCC_PARAM_COMMAND_DANGER_CLASSIFIER_MAX_INDIRECT_DEPTH` | 危险命令分类的间接命令展开最大深度 |
+| `CommitConstraintEchoChecker.Duration1Ms` | 500 | `JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION1_MS` | CommitConstraintEchoChecker Duration（时长；默认 500 毫秒） |
+| `CommitConstraintEchoChecker.Duration2Ms` | 500 | `JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION2_MS` | CommitConstraintEchoChecker Duration（时长；默认 500 毫秒） |
+| `CommitConstraintEchoChecker.DurationMs` | 500 | `JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION_MS` | CommitConstraintEchoChecker Duration（时长；默认 500 毫秒） |
+| `ConfigChangeNotifier.DurationMs` | 500 | `JCC_PARAM_CONFIG_CHANGE_NOTIFIER_DURATION_MS` | ConfigChangeNotifier Duration（时长；默认 500 毫秒） |
+| `ConfigMigrationRunner.HistoryLimit` | 10 | `JCC_PARAM_CONFIG_MIGRATION_RUNNER_HISTORY_LIMIT` | 版本标记里最多保留的记录条数 —— 只留最近几步，避免文件随时间无限增长。 |
+| `ConfigRoot.CacheSlidingExpirationMs` | 1800000 | `JCC_PARAM_CONFIG_ROOT_CACHE_SLIDING_EXPIRATION_MS` | ConfigRoot CacheSlidingExpiration（时长；默认 30 分钟） |
+| `DeletionConfirmNode.DefaultBudgetMs` | 1500 | `JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_BUDGET_MS` | DefaultBudgetMs（guard） |
+| `DeletionConfirmNode.DefaultCautionBytes` | 1048576 | `JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_CAUTION_BYTES` | 默认容量软阈：1 MiB（超过即算容量嫌疑）。 |
+| `DeletionConfirmNode.DefaultMaxDeleteFiles` | 1000 | `JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_MAX_DELETE_FILES` | DefaultMaxDeleteFiles（guard） |
+| `DeletionConfirmNode.DefaultMaxFiles` | 200000 | `JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_MAX_FILES` | DefaultMaxFiles（guard） |
+| `DeletionConfirmNode.DefaultWarnBytes` | 536870912 | `JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_WARN_BYTES` | 默认容量硬阈：512 MiB（0.5GB，达到即阻断）。 |
+| `DockerSandboxProvider.ContainerCreateTimeoutMs` | 30000 | `JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_CREATE_TIMEOUT_MS` | Docker 沙箱创建容器超时（毫秒） |
+| `DockerSandboxProvider.ContainerRemoveTimeoutMs` | 10000 | `JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_REMOVE_TIMEOUT_MS` | Docker 沙箱移除容器超时（毫秒） |
+| `DockerSandboxProvider.ExecuteTimeoutMs` | 30000 | `JCC_PARAM_DOCKER_SANDBOX_PROVIDER_EXECUTE_TIMEOUT_MS` | Docker 沙箱执行命令默认超时（毫秒） |
+| `FastModeService.DurationMs` | 300000 | `JCC_PARAM_FAST_MODE_SERVICE_DURATION_MS` | FastModeService Duration（时长；默认 5 分钟） |
+| `HookConditionEvaluator.RegexMatchTimeoutMs` | 500 | `JCC_PARAM_HOOK_CONDITION_EVALUATOR_REGEX_MATCH_TIMEOUT_MS` | 正则匹配超时（毫秒）— ReDoS 防护:超过此时间则视为恶意正则,抛 RegexMatchTimeoutException 被 MatchesPattern catch 后返回 false |
+| `HookEventBroadcaster.DurationMs` | 1000 | `JCC_PARAM_HOOK_EVENT_BROADCASTER_DURATION_MS` | HookEventBroadcaster Duration（时长；默认 1 秒） |
+| `HookEventBroadcaster.MaxPendingEvents` | 100 | `JCC_PARAM_HOOK_EVENT_BROADCASTER_MAX_PENDING_EVENTS` | MaxPendingEvents（guard） |
+| `InteractiveHandler.AutoApproveConfidenceThreshold` | 0.85 | `JCC_PARAM_INTERACTIVE_HANDLER_AUTO_APPROVE_CONFIDENCE_THRESHOLD` | 分类器自动批准所需的最低置信度 |
+| `InteractiveHandler.GracePeriodMs` | 200 | `JCC_PARAM_INTERACTIVE_HANDLER_GRACE_PERIOD_MS` | 权限弹窗交互后的宽限期（毫秒），避免误触 |
+| `InteractiveHandler.WaitTimeout1Ms` | 10000 | `JCC_PARAM_INTERACTIVE_HANDLER_WAIT_TIMEOUT1_MS` | InteractiveHandler WaitTimeout（时长；默认 10 秒） |
+| `InteractiveHandler.WaitTimeoutMs` | 10000 | `JCC_PARAM_INTERACTIVE_HANDLER_WAIT_TIMEOUT_MS` | InteractiveHandler WaitTimeout（时长；默认 10 秒） |
+| `LlmAutoModeClassifier.BudgetEntryLimit` | 1024 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_BUDGET_ENTRY_LIMIT` | LLM 自动模式分类器预算缓存条目上限 |
+| `LlmAutoModeClassifier.BudgetTtlMs` | 1800000 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_BUDGET_TTL_MS` | LlmAutoModeClassifier BudgetTtl（时长；默认 30 分钟） |
+| `LlmAutoModeClassifier.CacheEntryLimit` | 512 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_CACHE_ENTRY_LIMIT` | LLM 自动模式分类器结果缓存条目上限 |
+| `LlmAutoModeClassifier.CacheTtlMs` | 1800000 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_CACHE_TTL_MS` | LlmAutoModeClassifier CacheTtl（时长；默认 30 分钟） |
+| `LlmAutoModeClassifier.DefaultMaxCallsPerTask` | 10 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_DEFAULT_MAX_CALLS_PER_TASK` | LLM 自动模式分类器单任务默认最大调用次数 |
+| `LlmAutoModeClassifier.DefaultTimeoutMs` | 2500 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_DEFAULT_TIMEOUT_MS` | LLM 自动模式分类器默认超时（毫秒） |
+| `LlmAutoModeClassifier.ExpirationScanFrequency1Ms` | 120000 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_EXPIRATION_SCAN_FREQUENCY1_MS` | LlmAutoModeClassifier ExpirationScanFrequency（时长；默认 2 分钟） |
+| `LlmAutoModeClassifier.ExpirationScanFrequencyMs` | 120000 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_EXPIRATION_SCAN_FREQUENCY_MS` | LlmAutoModeClassifier ExpirationScanFrequency（时长；默认 2 分钟） |
+| `LlmAutoModeClassifier.MaxCacheDirectoryLength` | 2048 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_DIRECTORY_LENGTH` | LLM 自动模式分类器缓存目录路径最大长度 |
+| `LlmAutoModeClassifier.MaxCacheIdentityLength` | 256 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_IDENTITY_LENGTH` | LLM 自动模式分类器缓存身份字段最大长度 |
+| `LlmAutoModeClassifier.MaxCacheParameterBytes` | 16384 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_PARAMETER_BYTES` | LLM 自动模式分类器缓存参数最大字节数 |
+| `LlmAutoModeClassifier.MaxCacheParameters` | 32 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_PARAMETERS` | LLM 自动模式分类器缓存参数最多个数 |
+| `LlmAutoModeClassifier.MaxCacheReasonLength` | 256 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_REASON_LENGTH` | LLM 自动模式分类器缓存理由最大长度 |
+| `LlmAutoModeClassifier.MaxOperationFieldLength` | 256 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_OPERATION_FIELD_LENGTH` | LLM 自动模式分类器操作字段最大长度 |
+| `LlmAutoModeClassifier.MaxTimeoutMs` | 3000 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_TIMEOUT_MS` | LLM 自动模式分类器超时上限（毫秒） |
+| `MtpPerturbationNode.AnomalyThreshold` | 3 | `JCC_PARAM_MTP_PERTURBATION_NODE_ANOMALY_THRESHOLD` | MTP 扰动防御连续异常触发阈值 |
+| `MtpPerturbationNode.LengthDeviationThreshold` | 2 | `JCC_PARAM_MTP_PERTURBATION_NODE_LENGTH_DEVIATION_THRESHOLD` | LengthDeviationThreshold（guard） |
+| `MtpPerturbationNode.MaxRecords` | 100 | `JCC_PARAM_MTP_PERTURBATION_NODE_MAX_RECORDS` | MaxRecords（guard） |
+| `PermissionExplainerPrompt.ContextMaxChars` | 1000 | `JCC_PARAM_PERMISSION_EXPLAINER_PROMPT_CONTEXT_MAX_CHARS` | 上下文预算 — 基准 extractConversationContext(messages, maxChars = 1000)。 |
+| `PermissionExplainerPrompt.ContextMessageCount` | 3 | `JCC_PARAM_PERMISSION_EXPLAINER_PROMPT_CONTEXT_MESSAGE_COUNT` | 取最近几条 assistant 消息 — 基准 slice(-3)。 |
+| `PermissionExplainerService.DefaultTimeoutMs` | 20000 | `JCC_PARAM_PERMISSION_EXPLAINER_SERVICE_DEFAULT_TIMEOUT_MS` | PermissionExplainerService DefaultTimeout（时长；默认 20 秒） |
+| `PermissionManager.CacheExpirationMs` | 300000 | `JCC_PARAM_PERMISSION_MANAGER_CACHE_EXPIRATION_MS` | PermissionManager CacheExpiration（时长；默认 5 分钟） |
+| `PermissionManager.DurationMs` | 1800000 | `JCC_PARAM_PERMISSION_MANAGER_DURATION_MS` | PermissionManager Duration（时长；默认 30 分钟） |
+| `PkceGenerator.MaxVerifierLength` | 128 | `JCC_PARAM_PKCE_GENERATOR_MAX_VERIFIER_LENGTH` | MaxVerifierLength（guard） |
+| `PkceGenerator.MinVerifierLength` | 43 | `JCC_PARAM_PKCE_GENERATOR_MIN_VERIFIER_LENGTH` | MinVerifierLength（guard） |
+| `PsAstParser.MaxCacheSize` | 256 | `JCC_PARAM_PS_AST_PARSER_MAX_CACHE_SIZE` | PowerShell AST 解析缓存条目上限 |
+| `PsPathValidation.MaxDirsToList` | 5 | `JCC_PARAM_PS_PATH_VALIDATION_MAX_DIRS_TO_LIST` | 错误消息中最多显示的目录数 |
+| `RemotePolicyOptions.Duration1Ms` | 900000 | `JCC_PARAM_REMOTE_POLICY_OPTIONS_DURATION1_MS` | RemotePolicyOptions Duration（时长；默认 15 分钟） |
+| `RemotePolicyOptions.DurationMs` | 600000 | `JCC_PARAM_REMOTE_POLICY_OPTIONS_DURATION_MS` | RemotePolicyOptions Duration（时长；默认 10 分钟） |
+| `RemoteSettingsOptions.Duration1Ms` | 1200000 | `JCC_PARAM_REMOTE_SETTINGS_OPTIONS_DURATION1_MS` | RemoteSettingsOptions Duration（时长；默认 20 分钟） |
+| `RemoteSettingsOptions.DurationMs` | 900000 | `JCC_PARAM_REMOTE_SETTINGS_OPTIONS_DURATION_MS` | RemoteSettingsOptions Duration（时长；默认 15 分钟） |
+| `SandboxIpcClient.CancelAfterMs` | 60000 | `JCC_PARAM_SANDBOX_IPC_CLIENT_CANCEL_AFTER_MS` | SandboxIpcClient CancelAfter（时长；默认 1 分钟） |
+| `ServiceRegistration.ExpirationScanFrequencyMs` | 300000 | `JCC_PARAM_SERVICE_REGISTRATION_EXPIRATION_SCAN_FREQUENCY_MS` | ServiceRegistration ExpirationScanFrequency（时长；默认 5 分钟） |
+| `SessionHookManager.DefaultFunctionHookTimeoutSeconds` | 5 | `JCC_PARAM_SESSION_HOOK_MANAGER_DEFAULT_FUNCTION_HOOK_TIMEOUT_SECONDS` | 函数钩子默认超时（秒）— 与 TS 端 FunctionHook 默认值对齐 |
+| `SubagentStopHookManager.HookTimeoutMs` | 60000 | `JCC_PARAM_SUBAGENT_STOP_HOOK_MANAGER_HOOK_TIMEOUT_MS` | SubagentStopHookManager HookTimeout（时长；默认 1 分钟） |
+| `SwarmWorkerHandler.LeaderResponseTimeoutMs` | 30000 | `JCC_PARAM_SWARM_WORKER_HANDLER_LEADER_RESPONSE_TIMEOUT_MS` | SwarmWorkerHandler LeaderResponseTimeout（时长；默认 30 秒） |
+| `TokenRefreshScheduler.DurationMs` | 300000 | `JCC_PARAM_TOKEN_REFRESH_SCHEDULER_DURATION_MS` | TokenRefreshScheduler Duration（时长；默认 5 分钟） |
+
+### llm（63）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `AgentActivityHistory.MaxEntries` | 200 | `JCC_PARAM_AGENT_ACTIVITY_HISTORY_MAX_ENTRIES` | MaxEntries（llm） |
+| `AgentBase.PauseWaitTimeoutMs` | 5000 | `JCC_PARAM_AGENT_BASE_PAUSE_WAIT_TIMEOUT_MS` | AgentBase PauseWaitTimeout（时长；默认 5 秒） |
+| `AgentDiscoveryService.AThresholdMs` | 30000 | `JCC_PARAM_AGENT_DISCOVERY_SERVICE_ATHRESHOLD_MS` | AgentDiscoveryService AThreshold（时长；默认 30 秒） |
+| `AgentDiscoveryService.AcquireTimeout1Ms` | 10000 | `JCC_PARAM_AGENT_DISCOVERY_SERVICE_ACQUIRE_TIMEOUT1_MS` | AgentDiscoveryService AcquireTimeout（时长；默认 10 秒） |
+| `AgentDiscoveryService.AcquireTimeoutMs` | 10000 | `JCC_PARAM_AGENT_DISCOVERY_SERVICE_ACQUIRE_TIMEOUT_MS` | AgentDiscoveryService AcquireTimeout（时长；默认 10 秒） |
+| `AgentDiscoveryService.DurationMs` | 10000 | `JCC_PARAM_AGENT_DISCOVERY_SERVICE_DURATION_MS` | AgentDiscoveryService Duration（时长；默认 10 秒） |
+| `AgentMemoryService.MaxEntrypointBytes` | 25000 | `JCC_PARAM_AGENT_MEMORY_SERVICE_MAX_ENTRYPOINT_BYTES` | MEMORY.md 最大字节数 — 对齐 TS MAX_ENTRYPOINT_BYTES |
+| `AgentMemoryService.MaxEntrypointLines` | 200 | `JCC_PARAM_AGENT_MEMORY_SERVICE_MAX_ENTRYPOINT_LINES` | 子智能体入口记忆文件最大行数 |
+| `AgentServiceImpl.DefaultSubAgentExpiryThresholdMs` | 900000 | `JCC_PARAM_AGENT_SERVICE_IMPL_DEFAULT_SUB_AGENT_EXPIRY_THRESHOLD_MS` | AgentServiceImpl DefaultSubAgentExpiryThreshold（时长；默认 15 分钟） |
+| `AgentServiceImpl.MaxSliceMs` | 30000 | `JCC_PARAM_AGENT_SERVICE_IMPL_MAX_SLICE_MS` | AgentServiceImpl MaxSlice（时长；默认 30 秒） |
+| `AgentStateMachine.DelayMs` | 100 | `JCC_PARAM_AGENT_STATE_MACHINE_DELAY_MS` | AgentStateMachine Delay（时长；默认 100 毫秒） |
+| `AgentWorktreeService.DelayMs` | 100 | `JCC_PARAM_AGENT_WORKTREE_SERVICE_DELAY_MS` | AgentWorktreeService Delay（时长；默认 100 毫秒） |
+| `BuiltInAgentToolHandlers.DefaultOutputTokenBudget` | 50000 | `JCC_PARAM_BUILT_IN_AGENT_TOOL_HANDLERS_DEFAULT_OUTPUT_TOKEN_BUDGET` | DefaultOutputTokenBudget（llm） |
+| `ForkSubAgentManagerActor.WaitTimeoutMs` | 10000 | `JCC_PARAM_FORK_SUB_AGENT_MANAGER_ACTOR_WAIT_TIMEOUT_MS` | ForkSubAgentManagerActor WaitTimeout（时长；默认 10 秒） |
+| `HubAgentClient.Delay1Ms` | 2000 | `JCC_PARAM_HUB_AGENT_CLIENT_DELAY1_MS` | HubAgentClient Delay（时长；默认 2 秒） |
+| `HubAgentClient.Delay2Ms` | 3000 | `JCC_PARAM_HUB_AGENT_CLIENT_DELAY2_MS` | HubAgentClient Delay（时长；默认 3 秒） |
+| `HubAgentClient.Delay3Ms` | 2000 | `JCC_PARAM_HUB_AGENT_CLIENT_DELAY3_MS` | HubAgentClient Delay（时长；默认 2 秒） |
+| `HubAgentClient.DelayMs` | 3000 | `JCC_PARAM_HUB_AGENT_CLIENT_DELAY_MS` | HubAgentClient Delay（时长；默认 3 秒） |
+| `HubAgentClient.HeartbeatIntervalMs` | 30000 | `JCC_PARAM_HUB_AGENT_CLIENT_HEARTBEAT_INTERVAL_MS` | HeartbeatIntervalMs（llm） |
+| `HubAgentClient.MaxSseFailures` | 3 | `JCC_PARAM_HUB_AGENT_CLIENT_MAX_SSE_FAILURES` | MaxSseFailures（llm） |
+| `HubAgentClient.TimeoutMs` | 5000 | `JCC_PARAM_HUB_AGENT_CLIENT_TIMEOUT_MS` | HubAgentClient Timeout（时长；默认 5 秒） |
+| `HubQueryService.MinStreamIdleTimeoutMs` | 1000 | `JCC_PARAM_HUB_QUERY_SERVICE_MIN_STREAM_IDLE_TIMEOUT_MS` | Hub 流式空闲超时下限（毫秒） |
+| `MailboxActor.AcquireTimeout1Ms` | 30000 | `JCC_PARAM_MAILBOX_ACTOR_ACQUIRE_TIMEOUT1_MS` | MailboxActor AcquireTimeout（时长；默认 30 秒） |
+| `MailboxActor.AcquireTimeoutMs` | 30000 | `JCC_PARAM_MAILBOX_ACTOR_ACQUIRE_TIMEOUT_MS` | MailboxActor AcquireTimeout（时长；默认 30 秒） |
+| `MailboxPoller.DurationMs` | 500 | `JCC_PARAM_MAILBOX_POLLER_DURATION_MS` | MailboxPoller Duration（时长；默认 500 毫秒） |
+| `MeetingConfigValidator.DefaultBudgetUsd` | 200 | `JCC_PARAM_MEETING_CONFIG_VALIDATOR_DEFAULT_BUDGET_USD` | 会议总池默认预算（USD）— 与 MeetingBudget.TotalUsd 缺省一致。 |
+| `MeetingConfigValidator.DefaultWaterline` | 3 | `JCC_PARAM_MEETING_CONFIG_VALIDATOR_DEFAULT_WATERLINE` | 轮盘水位线默认阈值 — 与 RoundRobinScheduler.DefaultWaterlineThreshold 一致。 |
+| `MeetingTurnRunner.CharsPerToken` | 2 | `JCC_PARAM_MEETING_TURN_RUNNER_CHARS_PER_TOKEN` | 字符 → token 的保守折算（中文约 1.5-2 字符/token，取 2 使估值偏高更安全）。 |
+| `MeetingTurnRunner.ContextMessageLimit` | 10 | `JCC_PARAM_MEETING_TURN_RUNNER_CONTEXT_MESSAGE_LIMIT` | 提示词里携带的历史发言条数上限。 |
+| `MeetingTurnRunner.DefaultCompletionCostPer1K` | 0.03 | `JCC_PARAM_MEETING_TURN_RUNNER_DEFAULT_COMPLETION_COST_PER1_K` | 默认输出单价（USD / 1K token），沿用 ModelPricingTable 默认值。 |
+| `MeetingTurnRunner.DefaultOptimisticOutputTokens` | 800 | `JCC_PARAM_MEETING_TURN_RUNNER_DEFAULT_OPTIMISTIC_OUTPUT_TOKENS` | 发言前对输出的乐观 token 估值（预占用）。 |
+| `MeetingTurnRunner.DefaultPromptCostPer1K` | 0.01 | `JCC_PARAM_MEETING_TURN_RUNNER_DEFAULT_PROMPT_COST_PER1_K` | 默认输入单价（USD / 1K token），沿用 ModelPricingTable 默认值。 |
+| `OpenAIQueryService.MinStreamIdleTimeoutMs` | 1000 | `JCC_PARAM_OPEN_AI_QUERY_SERVICE_MIN_STREAM_IDLE_TIMEOUT_MS` | OpenAI 流式空闲超时下限（毫秒） |
+| `PipeQueryService.MinStreamIdleTimeoutMs` | 1000 | `JCC_PARAM_PIPE_QUERY_SERVICE_MIN_STREAM_IDLE_TIMEOUT_MS` | Pipe 流式空闲超时下限（毫秒） |
+| `PlanApprovalMessageRouter.WaitTimeoutMs` | 10000 | `JCC_PARAM_PLAN_APPROVAL_MESSAGE_ROUTER_WAIT_TIMEOUT_MS` | PlanApprovalMessageRouter WaitTimeout（时长；默认 10 秒） |
+| `PromptBudgetEstimator.CharsPerToken` | 3.5 | `JCC_PARAM_PROMPT_BUDGET_ESTIMATOR_CHARS_PER_TOKEN` | 每个字符对应的 token 数的倒数（保守估算） |
+| `QueryServiceBase.TimeoutMs` | 300000 | `JCC_PARAM_QUERY_SERVICE_BASE_TIMEOUT_MS` | QueryServiceBase Timeout（时长；默认 5 分钟） |
+| `ReasoningOptions.DagSummarizationThreshold` | 30 | `JCC_PARAM_REASONING_OPTIONS_DAG_SUMMARIZATION_THRESHOLD` | 推理引擎 DAG 摘要触发节点数阈值 |
+| `ReasoningOptions.DefaultLlmMaxTokens` | 2000 | `JCC_PARAM_REASONING_OPTIONS_DEFAULT_LLM_MAX_TOKENS` | 推理引擎默认 LLM 响应最大 Token 数 |
+| `ReasoningOptions.MaxDepth` | 10 | `JCC_PARAM_REASONING_OPTIONS_MAX_DEPTH` | 推理引擎 DAG 最大深度 |
+| `ReasoningOptions.MaxEvidencePerClaim` | 20 | `JCC_PARAM_REASONING_OPTIONS_MAX_EVIDENCE_PER_CLAIM` | 推理引擎单个假定最大证据数 |
+| `ReasoningOptions.MaxNodes` | 100 | `JCC_PARAM_REASONING_OPTIONS_MAX_NODES` | 推理引擎 DAG 最大节点数 |
+| `ReasoningOptions.MaxPromptTokens` | 4000 | `JCC_PARAM_REASONING_OPTIONS_MAX_PROMPT_TOKENS` | 推理引擎提示词最大 Token 数 |
+| `ReasoningOptions.MaxTokens` | 10000 | `JCC_PARAM_REASONING_OPTIONS_MAX_TOKENS` | 推理引擎 Token 预算上限 |
+| `ReasoningOptions.RoundOverheadTokens` | 100 | `JCC_PARAM_REASONING_OPTIONS_ROUND_OVERHEAD_TOKENS` | 推理引擎每轮固定 Token 开销估算 |
+| `ServiceRegistration.BaseDelayMs` | 1000 | `JCC_PARAM_SERVICE_REGISTRATION_BASE_DELAY_MS` | ServiceRegistration BaseDelay（时长；默认 1 秒） |
+| `ServiceRegistration.MaxDelayMs` | 30000 | `JCC_PARAM_SERVICE_REGISTRATION_MAX_DELAY_MS` | ServiceRegistration MaxDelay（时长；默认 30 秒） |
+| `ServiceRegistration.OperationTimeoutMs` | 30000 | `JCC_PARAM_SERVICE_REGISTRATION_OPERATION_TIMEOUT_MS` | ServiceRegistration OperationTimeout（时长；默认 30 秒） |
+| `SubAgentIdleDetector.Duration1Ms` | 5000 | `JCC_PARAM_SUB_AGENT_IDLE_DETECTOR_DURATION1_MS` | SubAgentIdleDetector Duration（时长；默认 5 秒） |
+| `SubAgentIdleDetector.DurationMs` | 30000 | `JCC_PARAM_SUB_AGENT_IDLE_DETECTOR_DURATION_MS` | SubAgentIdleDetector Duration（时长；默认 30 秒） |
+| `SubAgentLivenessScanner.DisposeTimeoutMs` | 5000 | `JCC_PARAM_SUB_AGENT_LIVENESS_SCANNER_DISPOSE_TIMEOUT_MS` | SubAgentLivenessScanner DisposeTimeout（时长；默认 5 秒） |
+| `SubAgentOutputEnvelope.MaxSummaryChars` | 100 | `JCC_PARAM_SUB_AGENT_OUTPUT_ENVELOPE_MAX_SUMMARY_CHARS` | 子智能体输出概要最大字符数 |
+| `SubAgentOutputTruncator.CharsPerToken` | 4 | `JCC_PARAM_SUB_AGENT_OUTPUT_TRUNCATOR_CHARS_PER_TOKEN` | CharsPerToken（llm） |
+| `SwarmPermissionMessageRouter.WaitTimeoutMs` | 10000 | `JCC_PARAM_SWARM_PERMISSION_MESSAGE_ROUTER_WAIT_TIMEOUT_MS` | SwarmPermissionMessageRouter WaitTimeout（时长；默认 10 秒） |
+| `TeamManager.AdvanceContextLimit` | 10 | `JCC_PARAM_TEAM_MANAGER_ADVANCE_CONTEXT_LIMIT` | 上下文消息条数上限（避免全量注入）。 |
+| `TeamManager.RevokeTimeLimitMs` | 120000 | `JCC_PARAM_TEAM_MANAGER_REVOKE_TIME_LIMIT_MS` | TeamManager RevokeTimeLimit（时长；默认 2 分钟） |
+| `TeammateReconnectService.InitialBackoffMs` | 2000 | `JCC_PARAM_TEAMMATE_RECONNECT_SERVICE_INITIAL_BACKOFF_MS` | InitialBackoffMs（llm） |
+| `TeammateReconnectService.MaxBackoffMs` | 300000 | `JCC_PARAM_TEAMMATE_RECONNECT_SERVICE_MAX_BACKOFF_MS` | MaxBackoffMs（llm） |
+| `TeammateReconnectService.MaxReconnectAttempts` | 5 | `JCC_PARAM_TEAMMATE_RECONNECT_SERVICE_MAX_RECONNECT_ATTEMPTS` | MaxReconnectAttempts（llm） |
+| `TmuxPaneBackend.Delay1Ms` | 200 | `JCC_PARAM_TMUX_PANE_BACKEND_DELAY1_MS` | TmuxPaneBackend Delay（时长；默认 200 毫秒） |
+| `TmuxPaneBackend.Delay2Ms` | 200 | `JCC_PARAM_TMUX_PANE_BACKEND_DELAY2_MS` | TmuxPaneBackend Delay（时长；默认 200 毫秒） |
+| `TmuxPaneBackend.Delay3Ms` | 200 | `JCC_PARAM_TMUX_PANE_BACKEND_DELAY3_MS` | TmuxPaneBackend Delay（时长；默认 200 毫秒） |
+| `TmuxPaneBackend.DelayMs` | 200 | `JCC_PARAM_TMUX_PANE_BACKEND_DELAY_MS` | TmuxPaneBackend Delay（时长；默认 200 毫秒） |
+
+### mcp（53）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `BugKeywordAnalyzer.CooldownMs` | 600000 | `JCC_PARAM_BUG_KEYWORD_ANALYZER_COOLDOWN_MS` | BugKeywordAnalyzer Cooldown（时长；默认 10 分钟） |
+| `BugKeywordAnalyzer.DurationMs` | 50 | `JCC_PARAM_BUG_KEYWORD_ANALYZER_DURATION_MS` | BugKeywordAnalyzer Duration（时长；默认 50 毫秒） |
+| `CodeIndexToolHandlers.AgeThresholdMs` | 3600000 | `JCC_PARAM_CODE_INDEX_TOOL_HANDLERS_AGE_THRESHOLD_MS` | CodeIndexToolHandlers AgeThreshold（时长；默认 1 小时） |
+| `CodeIndexToolHandlers.EdgeLimit` | 2 | `JCC_PARAM_CODE_INDEX_TOOL_HANDLERS_EDGE_LIMIT` | explore 图扩展处理的每条 FQN 边数上限 |
+| `CodeIndexToolHandlers.FqnLimit` | 5 | `JCC_PARAM_CODE_INDEX_TOOL_HANDLERS_FQN_LIMIT` | explore 图扩展处理的 FQN 数量上限 |
+| `CronToolHandlers.MaxTasks` | 50 | `JCC_PARAM_CRON_TOOL_HANDLERS_MAX_TASKS` | 定时任务数量上限 |
+| `DeadCodeHintAnalyzer.CooldownMs` | 600000 | `JCC_PARAM_DEAD_CODE_HINT_ANALYZER_COOLDOWN_MS` | DeadCodeHintAnalyzer Cooldown（时长；默认 10 分钟） |
+| `DeadCodeHintAnalyzer.DurationMs` | 50 | `JCC_PARAM_DEAD_CODE_HINT_ANALYZER_DURATION_MS` | DeadCodeHintAnalyzer Duration（时长；默认 50 毫秒） |
+| `GraphToolHandlers.AgeThresholdMs` | 3600000 | `JCC_PARAM_GRAPH_TOOL_HANDLERS_AGE_THRESHOLD_MS` | GraphToolHandlers AgeThreshold（时长；默认 1 小时） |
+| `HttpTransport.PostTimeoutMs` | 60000 | `JCC_PARAM_HTTP_TRANSPORT_POST_TIMEOUT_MS` | PostTimeoutMs（mcp） |
+| `LspToolHandlers.BatchSize` | 50 | `JCC_PARAM_LSP_TOOL_HANDLERS_BATCH_SIZE` | LSP 批量请求每批路径数 |
+| `LspToolHandlers.MaxCompletionSuggestions` | 20 | `JCC_PARAM_LSP_TOOL_HANDLERS_MAX_COMPLETION_SUGGESTIONS` | LSP 补全建议展示条数上限 |
+| `LspToolHandlers.MaxDocumentationChars` | 100 | `JCC_PARAM_LSP_TOOL_HANDLERS_MAX_DOCUMENTATION_CHARS` | LSP 补全文档展示最大字符数 |
+| `LspToolHandlers.MaxWorkspaceSymbols` | 30 | `JCC_PARAM_LSP_TOOL_HANDLERS_MAX_WORKSPACE_SYMBOLS` | LSP 工作区符号展示条数上限 |
+| `McpHeadersHelper.TimeoutMs` | 10000 | `JCC_PARAM_MCP_HEADERS_HELPER_TIMEOUT_MS` | McpHeadersHelper Timeout（时长；默认 10 秒） |
+| `McpHttpServer.DelayMs` | 100 | `JCC_PARAM_MCP_HTTP_SERVER_DELAY_MS` | McpHttpServer Delay（时长；默认 100 毫秒） |
+| `McpInitPlugin.LinkedTimeoutMs` | 15000 | `JCC_PARAM_MCP_INIT_PLUGIN_LINKED_TIMEOUT_MS` | McpInitPlugin LinkedTimeout（时长；默认 15 秒） |
+| `McpOAuthOptions.AuthorizationTimeoutMs` | 300000 | `JCC_PARAM_MCP_OAUTH_OPTIONS_AUTHORIZATION_TIMEOUT_MS` | McpOAuthOptions AuthorizationTimeout（时长；默认 5 分钟） |
+| `McpServer.DelayMs` | 100 | `JCC_PARAM_MCP_SERVER_DELAY_MS` | McpServer Delay（时长；默认 100 毫秒） |
+| `McpStdioClient.WaitTimeout1Ms` | 5000 | `JCC_PARAM_MCP_STDIO_CLIENT_WAIT_TIMEOUT1_MS` | McpStdioClient WaitTimeout（时长；默认 5 秒） |
+| `McpStdioClient.WaitTimeoutMs` | 5000 | `JCC_PARAM_MCP_STDIO_CLIENT_WAIT_TIMEOUT_MS` | McpStdioClient WaitTimeout（时长；默认 5 秒） |
+| `McpUnicodeSanitizer.MaxIterations` | 10 | `JCC_PARAM_MCP_UNICODE_SANITIZER_MAX_ITERATIONS` | 最大迭代轮次 — 防止恶意构造的深层嵌套 Unicode 字符串导致无限循环 |
+| `McpbExtractionMiddleware.MaxFileSizeBytes` | 536870912 | `JCC_PARAM_MCPB_EXTRACTION_MIDDLEWARE_MAX_FILE_SIZE_BYTES` | MaxFileSizeBytes（mcp） |
+| `McpbExtractionMiddleware.MaxTotalSizeBytes` | 1073741824 | `JCC_PARAM_MCPB_EXTRACTION_MIDDLEWARE_MAX_TOTAL_SIZE_BYTES` | MaxTotalSizeBytes（mcp） |
+| `MultiFieldAnalyzer.CooldownMs` | 600000 | `JCC_PARAM_MULTI_FIELD_ANALYZER_COOLDOWN_MS` | MultiFieldAnalyzer Cooldown（时长；默认 10 分钟） |
+| `MultiFieldAnalyzer.DurationMs` | 50 | `JCC_PARAM_MULTI_FIELD_ANALYZER_DURATION_MS` | MultiFieldAnalyzer Duration（时长；默认 50 毫秒） |
+| `MultiFieldAnalyzer.FieldThreshold` | 7 | `JCC_PARAM_MULTI_FIELD_ANALYZER_FIELD_THRESHOLD` | 多字段分析器判定字段过多的阈值 |
+| `NameNormalizer.DefaultMaxNameLength` | 64 | `JCC_PARAM_NAME_NORMALIZER_DEFAULT_MAX_NAME_LENGTH` | MCP 名称规范化默认最大长度 |
+| `RemoteClientManager.InitialBackoffMs` | 2000 | `JCC_PARAM_REMOTE_CLIENT_MANAGER_INITIAL_BACKOFF_MS` | InitialBackoffMs（mcp） |
+| `RemoteClientManager.MaxBackoffMs` | 300000 | `JCC_PARAM_REMOTE_CLIENT_MANAGER_MAX_BACKOFF_MS` | MaxBackoffMs（mcp） |
+| `RemoteClientManager.MaxReconnectAttempts` | 5 | `JCC_PARAM_REMOTE_CLIENT_MANAGER_MAX_RECONNECT_ATTEMPTS` | 远程 MCP 客户端重连最大尝试次数 |
+| `RemoteClientManager.WaitTimeoutMs` | 30000 | `JCC_PARAM_REMOTE_CLIENT_MANAGER_WAIT_TIMEOUT_MS` | RemoteClientManager WaitTimeout（时长；默认 30 秒） |
+| `SemanticSearchReranker.CallRelationBonus` | 0.05 | `JCC_PARAM_SEMANTIC_SEARCH_RERANKER_CALL_RELATION_BONUS` | 结果间存在调用关系的图谱加权加分 |
+| `SemanticSearchReranker.SameFileBonus` | 0.03 | `JCC_PARAM_SEMANTIC_SEARCH_RERANKER_SAME_FILE_BONUS` | 结果位于同一文件的图谱加权加分 |
+| `SemanticSearchReranker.SameNamespaceBonus` | 0.02 | `JCC_PARAM_SEMANTIC_SEARCH_RERANKER_SAME_NAMESPACE_BONUS` | 结果位于同一命名空间的图谱加权加分 |
+| `SleepToolHandlers.MaxDurationSeconds` | 1800 | `JCC_PARAM_SLEEP_TOOL_HANDLERS_MAX_DURATION_SECONDS` | sleep 工具 duration_seconds 上限（秒） |
+| `SleepToolHandlers.MaxWaitSeconds` | 1800 | `JCC_PARAM_SLEEP_TOOL_HANDLERS_MAX_WAIT_SECONDS` | wait 工具最长等待上限（秒） |
+| `StdioTransport.DelayMs` | 100 | `JCC_PARAM_STDIO_TRANSPORT_DELAY_MS` | StdioTransport Delay（时长；默认 100 毫秒） |
+| `SympathyAnalyzer.CooldownMs` | 1800000 | `JCC_PARAM_SYMPATHY_ANALYZER_COOLDOWN_MS` | SympathyAnalyzer Cooldown（时长；默认 30 分钟） |
+| `SympathyAnalyzer.DurationMs` | 50 | `JCC_PARAM_SYMPATHY_ANALYZER_DURATION_MS` | SympathyAnalyzer Duration（时长；默认 50 毫秒） |
+| `ToolExecutionSupervisor.MaxScanChars` | 65536 | `JCC_PARAM_TOOL_EXECUTION_SUPERVISOR_MAX_SCAN_CHARS` | 单次扫描的最大字符数 — 大文件读取/命令输出只扫前 64K，避免事后监督拖慢工具完成。 |
+| `ToolHealthMonitor.DurationMs` | 3600000 | `JCC_PARAM_TOOL_HEALTH_MONITOR_DURATION_MS` | ToolHealthMonitor Duration（时长；默认 1 小时） |
+| `ToolHealthMonitor.Interval1Ms` | 3600000 | `JCC_PARAM_TOOL_HEALTH_MONITOR_INTERVAL1_MS` | ToolHealthMonitor Interval（时长；默认 1 小时） |
+| `ToolHealthMonitor.IntervalMs` | 3600000 | `JCC_PARAM_TOOL_HEALTH_MONITOR_INTERVAL_MS` | ToolHealthMonitor Interval（时长；默认 1 小时） |
+| `ToolHypergraphScorer.Duration1Ms` | 3600000 | `JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION1_MS` | ToolHypergraphScorer Duration（时长；默认 1 小时） |
+| `ToolHypergraphScorer.Duration2Ms` | 7200000 | `JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION2_MS` | ToolHypergraphScorer Duration（时长；默认 2 小时） |
+| `ToolHypergraphScorer.Duration3Ms` | 7200000 | `JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION3_MS` | ToolHypergraphScorer Duration（时长；默认 2 小时） |
+| `ToolHypergraphScorer.DurationMs` | 3600000 | `JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION_MS` | ToolHypergraphScorer Duration（时长；默认 1 小时） |
+| `ToolPatrolEngine.PerToolTimeoutMs` | 30000 | `JCC_PARAM_TOOL_PATROL_ENGINE_PER_TOOL_TIMEOUT_MS` | 每工具调用超时（30s）— 超过记 [TMO]。 |
+| `ToolPatrolService.DurationMs` | 3600000 | `JCC_PARAM_TOOL_PATROL_SERVICE_DURATION_MS` | ToolPatrolService Duration（时长；默认 1 小时） |
+| `UrgencyAnalyzer.CooldownMs` | 300000 | `JCC_PARAM_URGENCY_ANALYZER_COOLDOWN_MS` | UrgencyAnalyzer Cooldown（时长；默认 5 分钟） |
+| `UrgencyAnalyzer.DurationMs` | 50 | `JCC_PARAM_URGENCY_ANALYZER_DURATION_MS` | UrgencyAnalyzer Duration（时长；默认 50 毫秒） |
+| `WebSocketTransport.LinkedTimeoutMs` | 5000 | `JCC_PARAM_WEB_SOCKET_TRANSPORT_LINKED_TIMEOUT_MS` | WebSocketTransport LinkedTimeout（时长；默认 5 秒） |
+
+### native_gui（32）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `DshDirectoryBrowser.DefaultMaxEntries` | 1000 | `JCC_PARAM_DSH_DIRECTORY_BROWSER_DEFAULT_MAX_ENTRIES` | 目录选择单次列表条目上限 |
+| `DshFileReferenceService.DefaultCacheTtlMs` | 5000 | `JCC_PARAM_DSH_FILE_REFERENCE_SERVICE_DEFAULT_CACHE_TTL_MS` | DshFileReferenceService DefaultCacheTtl（时长；默认 5 秒） |
+| `DshFileReferenceService.DefaultMaxEntries` | 50000 | `JCC_PARAM_DSH_FILE_REFERENCE_SERVICE_DEFAULT_MAX_ENTRIES` | 文件引用索引条目上限 |
+| `DshFileReferenceService.DefaultMaxResults` | 20 | `JCC_PARAM_DSH_FILE_REFERENCE_SERVICE_DEFAULT_MAX_RESULTS` | 文件引用补全返回条数上限 |
+| `DshModelDiscoveryService.ModelLimit` | 500 | `JCC_PARAM_DSH_MODEL_DISCOVERY_SERVICE_MODEL_LIMIT` | 模型发现条目上限 |
+| `DshModelDiscoveryService.RequestTimeoutMs` | 20000 | `JCC_PARAM_DSH_MODEL_DISCOVERY_SERVICE_REQUEST_TIMEOUT_MS` | DshModelDiscoveryService RequestTimeout（时长；默认 20 秒） |
+| `DshSessionStore.ReferenceCandidateLimit` | 20 | `JCC_PARAM_DSH_SESSION_STORE_REFERENCE_CANDIDATE_LIMIT` | 会话引用候选条数上限 |
+| `DshSmokeRunner.CancelAfter1Ms` | 15000 | `JCC_PARAM_DSH_SMOKE_RUNNER_CANCEL_AFTER1_MS` | DshSmokeRunner CancelAfter（时长；默认 15 秒） |
+| `DshSmokeRunner.CancelAfterMs` | 60000 | `JCC_PARAM_DSH_SMOKE_RUNNER_CANCEL_AFTER_MS` | DshSmokeRunner CancelAfter（时长；默认 1 分钟） |
+| `DshTerminalService.MaxCols` | 500 | `JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_COLS` | 嵌入式终端最大列数 |
+| `DshTerminalService.MaxInputBytes` | 65536 | `JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_INPUT_BYTES` | 嵌入式终端单次输入最大字节数 |
+| `DshTerminalService.MaxReplayChars` | 200000 | `JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_REPLAY_CHARS` | 嵌入式终端回放输出最大字符数 |
+| `DshTerminalService.MaxRows` | 200 | `JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_ROWS` | 嵌入式终端最大行数 |
+| `DshTerminalService.MaxTerminals` | 8 | `JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_TERMINALS` | 嵌入式终端会话最大终端数 |
+| `DshTerminalService.Scrollback` | 5000 | `JCC_PARAM_DSH_TERMINAL_SERVICE_SCROLLBACK` | 嵌入式终端回滚缓冲区行数 |
+| `DshWebHost.JobPollIntervalMs` | 500 | `JCC_PARAM_DSH_WEB_HOST_JOB_POLL_INTERVAL_MS` | DshWebHost JobPollInterval（时长；默认 500 毫秒） |
+| `GuiAppResources.DurationMs` | 160 | `JCC_PARAM_GUI_APP_RESOURCES_DURATION_MS` | GuiAppResources Duration（时长；默认 160 毫秒） |
+| `NativeGui.AvaloniaInteractiveService.BackgroundNotificationPollMs` | 100 | `JCC_PARAM_NATIVE_GUI_AVALONIA_INTERACTIVE_SERVICE_BACKGROUND_NOTIFICATION_POLL_MS` | 后台通知轮询间隔（毫秒）— 问答卡片挂起期间检测待处理通知。 |
+| `NativeGui.DshGoalStore.DefaultMaxGoalRounds` | 10 | `JCC_PARAM_NATIVE_GUI_DSH_GOAL_STORE_DEFAULT_MAX_GOAL_ROUNDS` | Goal 默认轮次上限（前端 zod 可选；v1 常量 10）。 |
+| `NativeGui.DshMessageFeedbackStore.MaxNoteBytes` | 4096 | `JCC_PARAM_NATIVE_GUI_DSH_MESSAGE_FEEDBACK_STORE_MAX_NOTE_BYTES` | 消息反馈备注 UTF-8 字节上限（DSH note-too-large 阈值）。 |
+| `NativeGui.DshSessionStore.DefaultPageSize` | 100 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_DEFAULT_PAGE_SIZE` | 会话列表默认分页大小。 |
+| `NativeGui.DshSessionStore.MaxSessions` | 200 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_MAX_SESSIONS` | 一次投影/列表返回的最大会话条数（前端空 cursor 即从头拉取）。 |
+| `NativeGui.DshSessionStore.ReferenceScanLimit` | 50 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_REFERENCE_SCAN_LIMIT` | @ 补全扫描的会话上限（按更新时间取最近会话，控制逐条读标题/元信息的 I/O）。 |
+| `NativeGui.DshSessionStore.SearchResultLimit` | 20 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_SEARCH_RESULT_LIMIT` | 会话搜索命中上限（DSH session/search 固定 20）。 |
+| `NativeGui.DshSessionStore.SnippetLimit` | 240 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_SNIPPET_LIMIT` | 会话搜索片段截断长度。 |
+| `NativeGui.DshSessionStore.SnippetPadding` | 80 | `JCC_PARAM_NATIVE_GUI_DSH_SESSION_STORE_SNIPPET_PADDING` | 搜索命中点前保留的上下文字符数。 |
+| `NativeGui.DshTurnChangeCollector.BinaryProbeBytes` | 8192 | `JCC_PARAM_NATIVE_GUI_DSH_TURN_CHANGE_COLLECTOR_BINARY_PROBE_BYTES` | 二进制探测窗口字节数（出现 NUL 即视为二进制）。 |
+| `NativeGui.DshTurnChangeCollector.OversizedBytes` | 1048576 | `JCC_PARAM_NATIVE_GUI_DSH_TURN_CHANGE_COLLECTOR_OVERSIZED_BYTES` | 超过该大小的文件只报 oversized，不做逐行对比（前端显示\\"过大\\"）。 |
+| `NativeGui.DshUserQuestionBroker.BackgroundPollIntervalMs` | 100 | `JCC_PARAM_NATIVE_GUI_DSH_USER_QUESTION_BROKER_BACKGROUND_POLL_INTERVAL_MS` | 后台通知轮询间隔（毫秒）— 与 AvaloniaInteractiveService 的帧拍一致。 |
+| `NativeGui.ShakeAnimationHelper.StepMs` | 50 | `JCC_PARAM_NATIVE_GUI_SHAKE_ANIMATION_HELPER_STEP_MS` | 抖动动画每步间隔（毫秒）。 |
+| `PermissionPromptBroker.DurationMs` | 300000 | `JCC_PARAM_PERMISSION_PROMPT_BROKER_DURATION_MS` | PermissionPromptBroker Duration（时长；默认 5 分钟） |
+| `WebUiWindow.DelayMs` | 5000 | `JCC_PARAM_WEB_UI_WINDOW_DELAY_MS` | WebUiWindow Delay（时长；默认 5 秒） |
+
+### perception（17）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `CSharpSymbolExtractor.ParseTimeoutMs` | 30000 | `JCC_PARAM_CSHARP_SYMBOL_EXTRACTOR_PARSE_TIMEOUT_MS` | CSharpSymbolExtractor ParseTimeout（时长；默认 30 秒） |
+| `CodeIndexer.MmapThresholdBytes` | 1048576 | `JCC_PARAM_CODE_INDEXER_MMAP_THRESHOLD_BYTES` | 大文件使用 mmap 零拷贝读取的阈值（字节） |
+| `EmbeddingIndex.MaxParentLines` | 2000 | `JCC_PARAM_EMBEDDING_INDEX_MAX_PARENT_LINES` | 嵌入索引父级上下文的最大行数 |
+| `EmbeddingModelDownloader.CancelAfterMs` | 3000 | `JCC_PARAM_EMBEDDING_MODEL_DOWNLOADER_CANCEL_AFTER_MS` | EmbeddingModelDownloader CancelAfter（时长；默认 3 秒） |
+| `FileWatcherIntegration.DurationMs` | 500 | `JCC_PARAM_FILE_WATCHER_INTEGRATION_DURATION_MS` | FileWatcherIntegration Duration（时长；默认 500 毫秒） |
+| `LspClient.WaitTimeoutMs` | 10000 | `JCC_PARAM_LSP_CLIENT_WAIT_TIMEOUT_MS` | LspClient WaitTimeout（时长；默认 10 秒） |
+| `LspDiagnosticRegistry.MaxDeliveredFiles` | 500 | `JCC_PARAM_LSP_DIAGNOSTIC_REGISTRY_MAX_DELIVERED_FILES` | MaxDeliveredFiles（perception） |
+| `LspDiagnosticRegistry.MaxDiagnosticsPerFile` | 10 | `JCC_PARAM_LSP_DIAGNOSTIC_REGISTRY_MAX_DIAGNOSTICS_PER_FILE` | LSP 诊断登记每文件最多保留条数 |
+| `LspDiagnosticRegistry.MaxTotalDiagnostics` | 30 | `JCC_PARAM_LSP_DIAGNOSTIC_REGISTRY_MAX_TOTAL_DIAGNOSTICS` | MaxTotalDiagnostics（perception） |
+| `LspIntegration.WaitTimeoutMs` | 10000 | `JCC_PARAM_LSP_INTEGRATION_WAIT_TIMEOUT_MS` | LspIntegration WaitTimeout（时长；默认 10 秒） |
+| `LspManager.MaxLspFileSizeBytes` | 10000000 | `JCC_PARAM_LSP_MANAGER_MAX_LSP_FILE_SIZE_BYTES` | MaxLspFileSizeBytes（perception） |
+| `LspServerInstance.DefaultMaxRestarts` | 3 | `JCC_PARAM_LSP_SERVER_INSTANCE_DEFAULT_MAX_RESTARTS` | DefaultMaxRestarts（perception） |
+| `LspServerInstance.MaxRetriesForTransientErrors` | 3 | `JCC_PARAM_LSP_SERVER_INSTANCE_MAX_RETRIES_FOR_TRANSIENT_ERRORS` | MaxRetriesForTransientErrors（perception） |
+| `LspServerInstance.RetryBaseDelayMs` | 500 | `JCC_PARAM_LSP_SERVER_INSTANCE_RETRY_BASE_DELAY_MS` | RetryBaseDelayMs（perception） |
+| `LspService.MaxLspFileSizeBytes` | 10000000 | `JCC_PARAM_LSP_SERVICE_MAX_LSP_FILE_SIZE_BYTES` | MaxLspFileSizeBytes（perception） |
+| `QuadtreeRenderer.BaseStrokeWidth` | 2.0 | `JCC_PARAM_QUADTREE_RENDERER_BASE_STROKE_WIDTH` | 四叉树渲染基础线宽 |
+| `TemporalMetaphorToolHandlers.MaxFrames` | 10 | `JCC_PARAM_TEMPORAL_METAPHOR_TOOL_HANDLERS_MAX_FRAMES` | MaxFrames（perception） |
+
+### plugins（9）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `PluginContext.DurationMs` | 2000 | `JCC_PARAM_PLUGIN_CONTEXT_DURATION_MS` | PluginContext Duration（时长；默认 2 秒） |
+| `PluginManager.DelayMs` | 100 | `JCC_PARAM_PLUGIN_MANAGER_DELAY_MS` | PluginManager Delay（时长；默认 100 毫秒） |
+| `PluginManager.DurationMs` | 5000 | `JCC_PARAM_PLUGIN_MANAGER_DURATION_MS` | PluginManager Duration（时长；默认 5 秒） |
+| `PluginUnloadOptions.CooperativeTimeout1Ms` | 1000 | `JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT1_MS` | PluginUnloadOptions CooperativeTimeout（时长；默认 1 秒） |
+| `PluginUnloadOptions.CooperativeTimeout2Ms` | 10000 | `JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT2_MS` | PluginUnloadOptions CooperativeTimeout（时长；默认 10 秒） |
+| `PluginUnloadOptions.CooperativeTimeoutMs` | 5000 | `JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT_MS` | PluginUnloadOptions CooperativeTimeout（时长；默认 5 秒） |
+| `PluginUnloadOptions.WithTimeout1Ms` | 10000 | `JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_WITH_TIMEOUT1_MS` | PluginUnloadOptions WithTimeout（时长；默认 10 秒） |
+| `PluginUnloadOptions.WithTimeoutMs` | 1000 | `JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_WITH_TIMEOUT_MS` | PluginUnloadOptions WithTimeout（时长；默认 1 秒） |
+| `PluginUnloadOptions._cooperativeTimeout3Ms` | 5000 | `JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT3_MS` | PluginUnloadOptions _cooperativeTimeout（时长；默认 5 秒） |
+
+### services（94）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `AgentHubServer.FirstModelFetchBudgetMs` | 5000 | `JCC_PARAM_AGENT_HUB_SERVER_FIRST_MODEL_FETCH_BUDGET_MS` | AgentHubServer FirstModelFetchBudget（时长；默认 5 秒） |
+| `AgentHubServer.Timeout1Ms` | 2000 | `JCC_PARAM_AGENT_HUB_SERVER_TIMEOUT1_MS` | AgentHubServer Timeout（时长；默认 2 秒） |
+| `AgentHubServer.Timeout2Ms` | 300000 | `JCC_PARAM_AGENT_HUB_SERVER_TIMEOUT2_MS` | AgentHubServer Timeout（时长；默认 5 分钟） |
+| `AgentHubServer.TimeoutMs` | 10000 | `JCC_PARAM_AGENT_HUB_SERVER_TIMEOUT_MS` | AgentHubServer Timeout（时长；默认 10 秒） |
+| `AgentRegistry._heartbeatTimeoutMs` | 90000 | `JCC_PARAM_AGENT_REGISTRY_HEARTBEAT_TIMEOUT_MS` | AgentRegistry _heartbeatTimeout（时长；默认 90 秒） |
+| `AgentRegistry._scanIntervalMs` | 60000 | `JCC_PARAM_AGENT_REGISTRY_SCAN_INTERVAL_MS` | AgentRegistry _scanInterval（时长；默认 1 分钟） |
+| `AutoDreamConfig.MinHours` | 24 | `JCC_PARAM_AUTO_DREAM_CONFIG_MIN_HOURS` | 自动做梦最小间隔小时数 |
+| `AutoDreamConfig.MinSessions` | 5 | `JCC_PARAM_AUTO_DREAM_CONFIG_MIN_SESSIONS` | 自动做梦最小会话数量 |
+| `AutoDreamConfig.SessionScanIntervalMs` | 600000 | `JCC_PARAM_AUTO_DREAM_CONFIG_SESSION_SCAN_INTERVAL_MS` | 自动做梦会话扫描间隔（毫秒） |
+| `BridgeApiOptions.DefaultMaxRetries` | 3 | `JCC_PARAM_BRIDGE_API_OPTIONS_DEFAULT_MAX_RETRIES` | 默认重试次数 |
+| `BridgeApiOptions.DefaultOAuthRetryTimeoutMs` | 30000 | `JCC_PARAM_BRIDGE_API_OPTIONS_DEFAULT_OAUTH_RETRY_TIMEOUT_MS` | 默认 OAuth 重试超时（毫秒） |
+| `BridgeApiOptions.DefaultRetryBaseDelayMs` | 1000 | `JCC_PARAM_BRIDGE_API_OPTIONS_DEFAULT_RETRY_BASE_DELAY_MS` | 默认重试基础延迟（毫秒） |
+| `BridgeApiOptions.DefaultTimeoutSeconds` | 30 | `JCC_PARAM_BRIDGE_API_OPTIONS_DEFAULT_TIMEOUT_SECONDS` | 默认 API 超时（秒） |
+| `BridgeBackoffStrategy.DurationMs` | 86400000 | `JCC_PARAM_BRIDGE_BACKOFF_STRATEGY_DURATION_MS` | BridgeBackoffStrategy Duration（时长；默认 1 天） |
+| `BridgeClientOptions.DefaultErrorRetryDelayMs` | 1000 | `JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_ERROR_RETRY_DELAY_MS` | 默认错误重试延迟（毫秒） |
+| `BridgeClientOptions.DefaultHeartbeatIntervalMs` | 30000 | `JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_HEARTBEAT_INTERVAL_MS` | 默认心跳间隔（毫秒） |
+| `BridgeClientOptions.DefaultMessageDeduplicationCapacity` | 1000 | `JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_MESSAGE_DEDUPLICATION_CAPACITY` | 默认消息去重容量 |
+| `BridgeClientOptions.DefaultPollingIntervalMs` | 100 | `JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_POLLING_INTERVAL_MS` | 默认轮询间隔（毫秒） |
+| `BridgeClientOptions.DefaultRequestTimeoutSeconds` | 30 | `JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_REQUEST_TIMEOUT_SECONDS` | 默认请求超时（秒） |
+| `BridgeInit.TitleMaxLen` | 50 | `JCC_PARAM_BRIDGE_INIT_TITLE_MAX_LEN` | TitleMaxLen（services） |
+| `BridgeMain.TitleMaxLen` | 80 | `JCC_PARAM_BRIDGE_MAIN_TITLE_MAX_LEN` | Bridge 会话标题最大长度 |
+| `BridgePointer.MaxWorktreeFanout` | 50 | `JCC_PARAM_BRIDGE_POINTER_MAX_WORKTREE_FANOUT` | 桥指针 worktree 遍历扇出上限 |
+| `BridgePointer.PointerTtlMs` | 14400000 | `JCC_PARAM_BRIDGE_POINTER_POINTER_TTL_MS` | PointerTtlMs（services） |
+| `BridgePointerManager.Duration1Ms` | 3600000 | `JCC_PARAM_BRIDGE_POINTER_MANAGER_DURATION1_MS` | BridgePointerManager Duration（时长；默认 1 小时） |
+| `BridgePointerManager.DurationMs` | 3600000 | `JCC_PARAM_BRIDGE_POINTER_MANAGER_DURATION_MS` | BridgePointerManager Duration（时长；默认 1 小时） |
+| `BridgePollConfig.MinPollIntervalMs` | 100 | `JCC_PARAM_BRIDGE_POLL_CONFIG_MIN_POLL_INTERVAL_MS` | 轮询间隔最小值（毫秒） |
+| `BridgePollConfig.MinReclaimMs` | 1 | `JCC_PARAM_BRIDGE_POLL_CONFIG_MIN_RECLAIM_MS` | 回收超时最小值（毫秒）— 对齐 TS 端 .min(1) |
+| `BridgePollConfig._cacheRefreshWindowMs` | 300000 | `JCC_PARAM_BRIDGE_POLL_CONFIG_CACHE_REFRESH_WINDOW_MS` | BridgePollConfig _cacheRefreshWindow（时长；默认 5 分钟） |
+| `BridgePollIntervalConfig.MultisessionPollIntervalMsAtCapacity` | 600000 | `JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_MULTISESSION_POLL_INTERVAL_MS_AT_CAPACITY` | 多会话桥容量满时轮询间隔（毫秒） |
+| `BridgePollIntervalConfig.MultisessionPollIntervalMsNotAtCapacity` | 2000 | `JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_MULTISESSION_POLL_INTERVAL_MS_NOT_AT_CAPACITY` | 多会话桥非容量时轮询间隔（毫秒） |
+| `BridgePollIntervalConfig.MultisessionPollIntervalMsPartialCapacity` | 2000 | `JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_MULTISESSION_POLL_INTERVAL_MS_PARTIAL_CAPACITY` | 多会话桥部分容量时轮询间隔（毫秒） |
+| `BridgePollIntervalConfig.PollIntervalMsAtCapacity` | 600000 | `JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_POLL_INTERVAL_MS_AT_CAPACITY` | 桥轮询容量满时轮询间隔（毫秒） |
+| `BridgePollIntervalConfig.PollIntervalMsNotAtCapacity` | 2000 | `JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_POLL_INTERVAL_MS_NOT_AT_CAPACITY` | 桥轮询非容量时轮询间隔（毫秒） |
+| `BridgePollIntervalConfig.ReclaimOlderThanMs` | 5000 | `JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_RECLAIM_OLDER_THAN_MS` | 桥轮询回收超时阈值（毫秒） |
+| `BridgePollIntervalConfig.SessionKeepaliveIntervalV2Ms` | 120000 | `JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_SESSION_KEEPALIVE_INTERVAL_V2_MS` | 桥轮询 v2 会话 keepalive 间隔（毫秒） |
+| `BridgeRunOrchestrator.Duration1Ms` | 1000 | `JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION1_MS` | BridgeRunOrchestrator Duration（时长；默认 1 秒） |
+| `BridgeRunOrchestrator.Duration2Ms` | 1000 | `JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION2_MS` | BridgeRunOrchestrator Duration（时长；默认 1 秒） |
+| `BridgeRunOrchestrator.Duration3Ms` | 1000 | `JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION3_MS` | BridgeRunOrchestrator Duration（时长；默认 1 秒） |
+| `BridgeRunOrchestrator.DurationMs` | 1000 | `JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION_MS` | BridgeRunOrchestrator Duration（时长；默认 1 秒） |
+| `BridgeRuntimeGate.LinkedTimeoutMs` | 10000 | `JCC_PARAM_BRIDGE_RUNTIME_GATE_LINKED_TIMEOUT_MS` | BridgeRuntimeGate LinkedTimeout（时长；默认 10 秒） |
+| `BridgeRuntimeGate.WaitTimeoutMs` | 30000 | `JCC_PARAM_BRIDGE_RUNTIME_GATE_WAIT_TIMEOUT_MS` | BridgeRuntimeGate WaitTimeout（时长；默认 30 秒） |
+| `BridgeServer.CancelAfterMs` | 10000 | `JCC_PARAM_BRIDGE_SERVER_CANCEL_AFTER_MS` | BridgeServer CancelAfter（时长；默认 10 秒） |
+| `BridgeServer.WsReadTimeoutMs` | 30000 | `JCC_PARAM_BRIDGE_SERVER_WS_READ_TIMEOUT_MS` | BridgeServer WsReadTimeout（时长；默认 30 秒） |
+| `BridgeSessionApi.DefaultTimeoutMs` | 10000 | `JCC_PARAM_BRIDGE_SESSION_API_DEFAULT_TIMEOUT_MS` | DefaultTimeoutMs（services） |
+| `BridgeSessionConfiguration.CleanupIntervalMs` | 300000 | `JCC_PARAM_BRIDGE_SESSION_CONFIGURATION_CLEANUP_INTERVAL_MS` | BridgeSessionConfiguration CleanupInterval（时长；默认 5 分钟） |
+| `BridgeSessionConfiguration.SessionTimeoutMs` | 1800000 | `JCC_PARAM_BRIDGE_SESSION_CONFIGURATION_SESSION_TIMEOUT_MS` | BridgeSessionConfiguration SessionTimeout（时长；默认 30 分钟） |
+| `BridgeSessionMonitor.DurationMs` | 5000 | `JCC_PARAM_BRIDGE_SESSION_MONITOR_DURATION_MS` | BridgeSessionMonitor Duration（时长；默认 5 秒） |
+| `BridgeStatusUtil.ShimmerIntervalMs` | 150 | `JCC_PARAM_BRIDGE_STATUS_UTIL_SHIMMER_INTERVAL_MS` | 闪烁动画间隔 (150ms) |
+| `BridgeStatusUtil.ToolDisplayExpiryMs` | 30000 | `JCC_PARAM_BRIDGE_STATUS_UTIL_TOOL_DISPLAY_EXPIRY_MS` | 工具活动行显示过期时间 (30s) |
+| `BridgeWorkHandler.DelayMs` | 2000 | `JCC_PARAM_BRIDGE_WORK_HANDLER_DELAY_MS` | BridgeWorkHandler Delay（时长；默认 2 秒） |
+| `BridgeWorkHandler.HeartbeatIntervalFallbackMs` | 30000 | `JCC_PARAM_BRIDGE_WORK_HANDLER_HEARTBEAT_INTERVAL_FALLBACK_MS` | 桥工作容量节流延迟默认兜底（毫秒） |
+| `BridgeWorkHandler.SessionTimeoutFallbackMs` | 86400000 | `JCC_PARAM_BRIDGE_WORK_HANDLER_SESSION_TIMEOUT_FALLBACK_MS` | 桥工作会话超时看门狗默认兜底（毫秒） |
+| `BridgeWorkPollLoop.CancelAfterMs` | 100 | `JCC_PARAM_BRIDGE_WORK_POLL_LOOP_CANCEL_AFTER_MS` | BridgeWorkPollLoop CancelAfter（时长；默认 100 毫秒） |
+| `BridgeWorkPollLoop.PollErrorGiveUpMs` | 900000 | `JCC_PARAM_BRIDGE_WORK_POLL_LOOP_POLL_ERROR_GIVE_UP_MS` | BridgeWorkPollLoop PollErrorGiveUp（时长；默认 15 分钟） |
+| `BridgeWorkPollOptions.AtCapacityPollIntervalMs` | 30000 | `JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_AT_CAPACITY_POLL_INTERVAL_MS` | 桥工作轮询容量满时间隔（毫秒） |
+| `BridgeWorkPollOptions.ErrorRetryBaseDelayMs` | 2000 | `JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_ERROR_RETRY_BASE_DELAY_MS` | 桥工作轮询错误重试基础延迟（毫秒） |
+| `BridgeWorkPollOptions.ErrorRetryMaxDelayMs` | 60000 | `JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_ERROR_RETRY_MAX_DELAY_MS` | 桥工作轮询错误重试最大延迟（毫秒） |
+| `BridgeWorkPollOptions.HeartbeatIntervalMs` | 20000 | `JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_HEARTBEAT_INTERVAL_MS` | 桥工作轮询心跳间隔（毫秒） |
+| `BridgeWorkPollOptions.IdlePollIntervalMs` | 5000 | `JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_IDLE_POLL_INTERVAL_MS` | 桥工作轮询空闲间隔（毫秒） |
+| `BridgeWorkPollOptions.MaxEnvironmentRecreations` | 3 | `JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_MAX_ENVIRONMENT_RECREATIONS` | 桥工作轮询最大环境重建次数 |
+| `BridgeWorkPollOptions.ReclaimOlderThanMs` | 5000 | `JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_RECLAIM_OLDER_THAN_MS` | 桥工作轮询回收超时阈值（毫秒） |
+| `BridgeWorkPollOptions.UuidDedupBufferSize` | 2000 | `JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_UUID_DEDUP_BUFFER_SIZE` | 桥工作轮询 UUID 去重缓冲区大小 |
+| `CapacityWake.DefaultCheckIntervalMs` | 5000 | `JCC_PARAM_CAPACITY_WAKE_DEFAULT_CHECK_INTERVAL_MS` | 默认检查间隔（毫秒） |
+| `CapacityWake.DefaultMaxInstances` | 5 | `JCC_PARAM_CAPACITY_WAKE_DEFAULT_MAX_INSTANCES` | 默认最大实例数 |
+| `CapacityWake.DefaultMinInstances` | 1 | `JCC_PARAM_CAPACITY_WAKE_DEFAULT_MIN_INSTANCES` | 默认最小实例数 |
+| `CapacityWake.DefaultScaleDownThresholdPercent` | 20 | `JCC_PARAM_CAPACITY_WAKE_DEFAULT_SCALE_DOWN_THRESHOLD_PERCENT` | 默认缩容阈值百分比 |
+| `CapacityWake.DefaultScaleUpThresholdPercent` | 80 | `JCC_PARAM_CAPACITY_WAKE_DEFAULT_SCALE_UP_THRESHOLD_PERCENT` | 默认扩容阈值百分比 |
+| `ConsolidationLock.HolderStaleMs` | 3600000 | `JCC_PARAM_CONSOLIDATION_LOCK_HOLDER_STALE_MS` | 持锁超过此时长即视为过期（即使 pid 还活着）— 对齐 TS HOLDER_STALE_MS，防 pid 复用。 |
+| `ConsolidationPrompt.MaxEntrypointLines` | 200 | `JCC_PARAM_CONSOLIDATION_PROMPT_MAX_ENTRYPOINT_LINES` | 入口文件最大行数 |
+| `JwtUtils.DefaultExpirationSeconds` | 3600 | `JCC_PARAM_JWT_UTILS_DEFAULT_EXPIRATION_SECONDS` | Bridge JWT 默认过期时间（秒） |
+| `JwtUtils.RefreshWindowSeconds` | 300 | `JCC_PARAM_JWT_UTILS_REFRESH_WINDOW_SECONDS` | RefreshWindowSeconds（services） |
+| `PollConfig.DefaultBackoffMultiplier` | 1.5 | `JCC_PARAM_POLL_CONFIG_DEFAULT_BACKOFF_MULTIPLIER` | 默认退避倍数 |
+| `PollConfig.DefaultIntervalMs` | 100 | `JCC_PARAM_POLL_CONFIG_DEFAULT_INTERVAL_MS` | 默认轮询间隔（毫秒） |
+| `PollConfig.DefaultJitterPercent` | 0.1 | `JCC_PARAM_POLL_CONFIG_DEFAULT_JITTER_PERCENT` | 默认抖动百分比 |
+| `PollConfig.DefaultMaxIntervalMs` | 30000 | `JCC_PARAM_POLL_CONFIG_DEFAULT_MAX_INTERVAL_MS` | 默认最大轮询间隔（毫秒） |
+| `PollConfig.DefaultTimeoutMs` | 30000 | `JCC_PARAM_POLL_CONFIG_DEFAULT_TIMEOUT_MS` | 默认超时（毫秒） |
+| `SubprocessIoChannels.MaxActivities` | 10 | `JCC_PARAM_SUBPROCESS_IO_CHANNELS_MAX_ACTIVITIES` | MaxActivities（services） |
+| `SubprocessIoChannels.MaxStderrLines` | 10 | `JCC_PARAM_SUBPROCESS_IO_CHANNELS_MAX_STDERR_LINES` | MaxStderrLines（services） |
+| `UpdateServer.DelayMs` | 100 | `JCC_PARAM_UPDATE_SERVER_DELAY_MS` | UpdateServer Delay（时长；默认 100 毫秒） |
+| `V1BridgeHandle.Duration1Ms` | 120000 | `JCC_PARAM_V1_BRIDGE_HANDLE_DURATION1_MS` | V1BridgeHandle Duration（时长；默认 2 分钟） |
+| `V1BridgeHandle.Duration2Ms` | 3600000 | `JCC_PARAM_V1_BRIDGE_HANDLE_DURATION2_MS` | V1BridgeHandle Duration（时长；默认 1 小时） |
+| `V1BridgeHandle.Duration3Ms` | 3600000 | `JCC_PARAM_V1_BRIDGE_HANDLE_DURATION3_MS` | V1BridgeHandle Duration（时长；默认 1 小时） |
+| `V1BridgeHandle.DurationMs` | 120000 | `JCC_PARAM_V1_BRIDGE_HANDLE_DURATION_MS` | V1BridgeHandle Duration（时长；默认 2 分钟） |
+| `V2BridgeConfig.ConnectTimeoutMs` | 15000 | `JCC_PARAM_V2_BRIDGE_CONFIG_CONNECT_TIMEOUT_MS` | 桥 v2 连接超时（毫秒） |
+| `V2BridgeConfig.HeartbeatIntervalMs` | 20000 | `JCC_PARAM_V2_BRIDGE_CONFIG_HEARTBEAT_INTERVAL_MS` | 桥 v2 心跳间隔（毫秒） |
+| `V2BridgeConfig.HttpTimeoutMs` | 10000 | `JCC_PARAM_V2_BRIDGE_CONFIG_HTTP_TIMEOUT_MS` | 桥 v2 HTTP 超时（毫秒） |
+| `V2BridgeConfig.InitRetryBaseDelayMs` | 500 | `JCC_PARAM_V2_BRIDGE_CONFIG_INIT_RETRY_BASE_DELAY_MS` | 桥 v2 初始化重试基础延迟（毫秒） |
+| `V2BridgeConfig.InitRetryMaxAttempts` | 3 | `JCC_PARAM_V2_BRIDGE_CONFIG_INIT_RETRY_MAX_ATTEMPTS` | 桥 v2 初始化重试最大次数 |
+| `V2BridgeConfig.InitRetryMaxDelayMs` | 4000 | `JCC_PARAM_V2_BRIDGE_CONFIG_INIT_RETRY_MAX_DELAY_MS` | 桥 v2 初始化重试最大延迟（毫秒） |
+| `V2BridgeConfig.SessionKeepaliveIntervalV2Ms` | 120000 | `JCC_PARAM_V2_BRIDGE_CONFIG_SESSION_KEEPALIVE_INTERVAL_V2_MS` | 桥 v2 keepalive 帧间隔（毫秒） |
+| `V2BridgeConfig.TeardownArchiveTimeoutMs` | 1500 | `JCC_PARAM_V2_BRIDGE_CONFIG_TEARDOWN_ARCHIVE_TIMEOUT_MS` | 桥 v2 拆卸归档超时（毫秒） |
+| `V2BridgeConfig.TokenRefreshBufferMs` | 300000 | `JCC_PARAM_V2_BRIDGE_CONFIG_TOKEN_REFRESH_BUFFER_MS` | 桥 v2 Token 刷新提前缓冲（毫秒） |
+| `V2BridgeConfig.UuidDedupBufferSize` | 2000 | `JCC_PARAM_V2_BRIDGE_CONFIG_UUID_DEDUP_BUFFER_SIZE` | 桥 v2 UUID 去重缓冲区大小 |
+| `WorkCcrV2RegisterMiddleware.DelayMs` | 2000 | `JCC_PARAM_WORK_CCR_V2_REGISTER_MIDDLEWARE_DELAY_MS` | WorkCcrV2RegisterMiddleware Delay（时长；默认 2 秒） |
+
+### storage（57）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `ChunkPlanner.AutoChunkTarget` | 524288 | `JCC_PARAM_CHUNK_PLANNER_AUTO_CHUNK_TARGET` | 自动分块目标字节数（默认 512 KiB） |
+| `ChunkPlanner.MaxAutoThreads` | 16 | `JCC_PARAM_CHUNK_PLANNER_MAX_AUTO_THREADS` | 自动并发上限:16(再多只是排队,且容易触发服务端二级限速) |
+| `ChunkPlanner.MaxChunkSize` | 16777216 | `JCC_PARAM_CHUNK_PLANNER_MAX_CHUNK_SIZE` | 分片下载最大分片大小（字节） |
+| `ChunkPlanner.MinAutoThreads` | 2 | `JCC_PARAM_CHUNK_PLANNER_MIN_AUTO_THREADS` | 自动并发下限:2(即使小文件也切两片,单流的上限就是一条 TCP 的窗口) |
+| `ChunkPlanner.MinChunkSize` | 1048576 | `JCC_PARAM_CHUNK_PLANNER_MIN_CHUNK_SIZE` | 分片下载最小分片大小（字节） |
+| `ClusterPlanValidator.MaxFileOverlap` | 2 | `JCC_PARAM_CLUSTER_PLAN_VALIDATOR_MAX_FILE_OVERLAP` | 集群计划文件重叠校验的单任务最大重叠数 |
+| `ClusterPlanValidator.MaxSubTasks` | 8 | `JCC_PARAM_CLUSTER_PLAN_VALIDATOR_MAX_SUB_TASKS` | MaxSubTasks（storage） |
+| `ConfigPersistentServiceBase.WaitTimeout1Ms` | 10000 | `JCC_PARAM_CONFIG_PERSISTENT_SERVICE_BASE_WAIT_TIMEOUT1_MS` | ConfigPersistentServiceBase WaitTimeout（时长；默认 10 秒） |
+| `ConfigPersistentServiceBase.WaitTimeoutMs` | 10000 | `JCC_PARAM_CONFIG_PERSISTENT_SERVICE_BASE_WAIT_TIMEOUT_MS` | ConfigPersistentServiceBase WaitTimeout（时长；默认 10 秒） |
+| `DownloadOptions.TimeoutMs` | 100000 | `JCC_PARAM_DOWNLOAD_OPTIONS_TIMEOUT_MS` | DownloadOptions Timeout（时长；默认 100 秒） |
+| `FileCronTaskStore.DebounceIntervalMs` | 300 | `JCC_PARAM_FILE_CRON_TASK_STORE_DEBOUNCE_INTERVAL_MS` | FileCronTaskStore DebounceInterval（时长；默认 300 毫秒） |
+| `GoalEngine.Runtime.StagnationElapsedThresholdSeconds` | 60 | `JCC_PARAM_GOAL_ENGINE_RUNTIME_STAGNATION_ELAPSED_THRESHOLD_SECONDS` | StagnationElapsedThresholdSeconds（storage） |
+| `GoalEngine.Runtime.StagnationMaxTurnsThreshold` | 3 | `JCC_PARAM_GOAL_ENGINE_RUNTIME_STAGNATION_MAX_TURNS_THRESHOLD` | Goal 引擎停滞告警的回合数阈值 |
+| `GoalEngine.StagnationCooldownSeconds` | 60 | `JCC_PARAM_GOAL_ENGINE_STAGNATION_COOLDOWN_SECONDS` | StagnationCooldownSeconds（storage） |
+| `GoalHeartbeat.DurationMs` | 30000 | `JCC_PARAM_GOAL_HEARTBEAT_DURATION_MS` | GoalHeartbeat Duration（时长；默认 30 秒） |
+| `GoalNodeInspector.DeadLoopMaxIterations` | 10 | `JCC_PARAM_GOAL_NODE_INSPECTOR_DEAD_LOOP_MAX_ITERATIONS` | DeadLoopMaxIterations（storage） |
+| `GoalNodeInspector.DeadLoopTimeWindowMs` | 300000 | `JCC_PARAM_GOAL_NODE_INSPECTOR_DEAD_LOOP_TIME_WINDOW_MS` | GoalNodeInspector DeadLoopTimeWindow（时长；默认 5 分钟） |
+| `GoalNodeInspector.NodeTimeoutThresholdMs` | 1800000 | `JCC_PARAM_GOAL_NODE_INSPECTOR_NODE_TIMEOUT_THRESHOLD_MS` | GoalNodeInspector NodeTimeoutThreshold（时长；默认 30 分钟） |
+| `GoalRetryPolicy.AbandonThreshold` | 0.3 | `JCC_PARAM_GOAL_RETRY_POLICY_ABANDON_THRESHOLD` | AbandonThreshold（storage） |
+| `GoalRetryPolicy.AcceptThreshold` | 0.7 | `JCC_PARAM_GOAL_RETRY_POLICY_ACCEPT_THRESHOLD` | Goal 重试策略接受分数的阈值 |
+| `GoalRetryPolicy.MaxRetryWithPatch` | 2 | `JCC_PARAM_GOAL_RETRY_POLICY_MAX_RETRY_WITH_PATCH` | Goal 有限重试的最大带补丁重试次数 |
+| `McpMonitorConfig.PollIntervalMs` | 5000 | `JCC_PARAM_MCP_MONITOR_CONFIG_POLL_INTERVAL_MS` | McpMonitorConfig PollInterval（时长；默认 5 秒） |
+| `MemoryAgeCalculator.MaxAgeMs` | 31536000000 | `JCC_PARAM_MEMORY_AGE_CALCULATOR_MAX_AGE_MS` | MemoryAgeCalculator MaxAge（时长；默认 365 天） |
+| `MemoryManagementToolHandlers.DefaultScanLimit` | 10 | `JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_DEFAULT_SCAN_LIMIT` | 记忆扫描默认返回条数上限 |
+| `MemoryManagementToolHandlers.MaxContentPreviewChars` | 100 | `JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_MAX_CONTENT_PREVIEW_CHARS` | 记忆内容预览展示最大字符数 |
+| `MemoryManagementToolHandlers.ProcessedIdsDisplayLimit` | 10 | `JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_PROCESSED_IDS_DISPLAY_LIMIT` | 记忆清理已处理 ID 展示条数上限 |
+| `MemorySearchHistory.DefaultPastConversationResults` | 10 | `JCC_PARAM_MEMORY_SEARCH_HISTORY_DEFAULT_PAST_CONVERSATION_RESULTS` | 过往对话记忆搜索默认最大结果数 |
+| `MemorySearchHistory.DefaultRecentSearches` | 20 | `JCC_PARAM_MEMORY_SEARCH_HISTORY_DEFAULT_RECENT_SEARCHES` | 最近搜索历史默认返回条数 |
+| `MemorySearchHistory.MaxHistorySize` | 100 | `JCC_PARAM_MEMORY_SEARCH_HISTORY_MAX_HISTORY_SIZE` | MaxHistorySize（storage） |
+| `MemoryStore.WaitTimeout1Ms` | 10000 | `JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT1_MS` | MemoryStore WaitTimeout（时长；默认 10 秒） |
+| `MemoryStore.WaitTimeout2Ms` | 10000 | `JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT2_MS` | MemoryStore WaitTimeout（时长；默认 10 秒） |
+| `MemoryStore.WaitTimeout3Ms` | 10000 | `JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT3_MS` | MemoryStore WaitTimeout（时长；默认 10 秒） |
+| `MemoryStore.WaitTimeout4Ms` | 10000 | `JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT4_MS` | MemoryStore WaitTimeout（时长；默认 10 秒） |
+| `MemoryStore.WaitTimeoutMs` | 10000 | `JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT_MS` | MemoryStore WaitTimeout（时长；默认 10 秒） |
+| `MemoryType.DurationMs` | 2592000000 | `JCC_PARAM_MEMORY_TYPE_DURATION_MS` | MemoryType Duration（时长；默认 30 天） |
+| `MemoryType.FeedbackRetentionMs` | 15552000000 | `JCC_PARAM_MEMORY_TYPE_FEEDBACK_RETENTION_MS` | MemoryType FeedbackRetention（时长；默认 180 天） |
+| `MemoryType.ProjectRetentionMs` | 7776000000 | `JCC_PARAM_MEMORY_TYPE_PROJECT_RETENTION_MS` | MemoryType ProjectRetention（时长；默认 90 天） |
+| `MemoryType.ReferenceRetentionMs` | 2592000000 | `JCC_PARAM_MEMORY_TYPE_REFERENCE_RETENTION_MS` | MemoryType ReferenceRetention（时长；默认 30 天） |
+| `MemoryType.UserRetentionMs` | 31536000000 | `JCC_PARAM_MEMORY_TYPE_USER_RETENTION_MS` | MemoryType UserRetention（时长；默认 365 天） |
+| `ParallelTaskScheduler.Delay1Ms` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY1_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
+| `ParallelTaskScheduler.DelayMs` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
+| `PollingGraphScheduler.CancelAfterMs` | 1000 | `JCC_PARAM_POLLING_GRAPH_SCHEDULER_CANCEL_AFTER_MS` | PollingGraphScheduler CancelAfter（时长；默认 1 秒） |
+| `RemoteAgentTask.BackoffBaseMs` | 500 | `JCC_PARAM_REMOTE_AGENT_TASK_BACKOFF_BASE_MS` | 重试退避基础间隔（毫秒，按剩余重试次数线性放大） |
+| `ServiceHost.LinkedTimeoutMs` | 30000 | `JCC_PARAM_SERVICE_HOST_LINKED_TIMEOUT_MS` | ServiceHost LinkedTimeout（时长；默认 30 秒） |
+| `Store.WaitTimeout1Ms` | 10000 | `JCC_PARAM_STORE_WAIT_TIMEOUT1_MS` | Store WaitTimeout（时长；默认 10 秒） |
+| `Store.WaitTimeout2Ms` | 10000 | `JCC_PARAM_STORE_WAIT_TIMEOUT2_MS` | Store WaitTimeout（时长；默认 10 秒） |
+| `Store.WaitTimeoutMs` | 10000 | `JCC_PARAM_STORE_WAIT_TIMEOUT_MS` | Store WaitTimeout（时长；默认 10 秒） |
+| `SyncEventLog.MaxSyncHistory` | 1000 | `JCC_PARAM_SYNC_EVENT_LOG_MAX_SYNC_HISTORY` | MaxSyncHistory（storage） |
+| `TeamMemorySyncOptions.ConflictDetectionWindowMs` | 5000 | `JCC_PARAM_TEAM_MEMORY_SYNC_OPTIONS_CONFLICT_DETECTION_WINDOW_MS` | TeamMemorySyncOptions ConflictDetectionWindow（时长；默认 5 秒） |
+| `TeamMemorySyncOptions.SyncIntervalMs` | 30000 | `JCC_PARAM_TEAM_MEMORY_SYNC_OPTIONS_SYNC_INTERVAL_MS` | TeamMemorySyncOptions SyncInterval（时长；默认 30 秒） |
+| `TeamMemorySyncService.DebounceInterval1Ms` | 300 | `JCC_PARAM_TEAM_MEMORY_SYNC_SERVICE_DEBOUNCE_INTERVAL1_MS` | TeamMemorySyncService DebounceInterval（时长；默认 300 毫秒） |
+| `TeamMemorySyncService.DebounceIntervalMs` | 300 | `JCC_PARAM_TEAM_MEMORY_SYNC_SERVICE_DEBOUNCE_INTERVAL_MS` | TeamMemorySyncService DebounceInterval（时长；默认 300 毫秒） |
+| `TeammateLoopRunner.DelayMs` | 1000 | `JCC_PARAM_TEAMMATE_LOOP_RUNNER_DELAY_MS` | TeammateLoopRunner Delay（时长；默认 1 秒） |
+| `ThinkingStore.WaitTimeout1Ms` | 10000 | `JCC_PARAM_THINKING_STORE_WAIT_TIMEOUT1_MS` | ThinkingStore WaitTimeout（时长；默认 10 秒） |
+| `ThinkingStore.WaitTimeoutMs` | 10000 | `JCC_PARAM_THINKING_STORE_WAIT_TIMEOUT_MS` | ThinkingStore WaitTimeout（时长；默认 10 秒） |
+| `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
+| `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
+
+### tools（68）
+
+| key | 默认 | env | 说明 |
+|---|---|---|---|
+| `CacheGitHubApiClient.DetailTtlMs` | 30000 | `JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_DETAIL_TTL_MS` | CacheGitHubApiClient DetailTtl（时长；默认 30 秒） |
+| `CacheGitHubApiClient.GraphqlTtlMs` | 15000 | `JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_GRAPHQL_TTL_MS` | CacheGitHubApiClient GraphqlTtl（时长；默认 15 秒） |
+| `CacheGitHubApiClient.ListTtlMs` | 15000 | `JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_LIST_TTL_MS` | CacheGitHubApiClient ListTtl（时长；默认 15 秒） |
+| `CacheGitHubApiClient.LogTtlMs` | 604800000 | `JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_LOG_TTL_MS` | CacheGitHubApiClient LogTtl（时长；默认 7 天） |
+| `CacheGitHubApiClient.RunIdReverseLookupTtlMs` | 300000 | `JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_RUN_ID_REVERSE_LOOKUP_TTL_MS` | CacheGitHubApiClient RunIdReverseLookupTtl（时长；默认 5 分钟） |
+| `CacheGitHubApiClient.SearchTtlMs` | 120000 | `JCC_PARAM_CACHE_GIT_HUB_API_CLIENT_SEARCH_TTL_MS` | CacheGitHubApiClient SearchTtl（时长；默认 2 分钟） |
+| `CliToolSearch.ResultSummaryLimit` | 180 | `JCC_PARAM_CLI_TOOL_SEARCH_RESULT_SUMMARY_LIMIT` | 工具搜索结果摘要字符上限 |
+| `CliToolSearch.TreeSummaryLimit` | 110 | `JCC_PARAM_CLI_TOOL_SEARCH_TREE_SUMMARY_LIMIT` | 工具搜索结果目录树每行摘要字符上限 |
+| `CodeLlm.HttpTimeoutMs` | 180000 | `JCC_PARAM_CODE_LLM_HTTP_TIMEOUT_MS` | code 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟） |
+| `FilePatchCommands.MaxDiagnosticDiffs` | 5 | `JCC_PARAM_FILE_PATCH_COMMANDS_MAX_DIAGNOSTIC_DIFFS` | 补丁应用失败时展示的诊断差异数上限 |
+| `FilePatchCommands.TruncateAt` | 120 | `JCC_PARAM_FILE_PATCH_COMMANDS_TRUNCATE_AT` | 补丁应用输出行截断长度 |
+| `GhSubCommand.DelayMs` | 2000 | `JCC_PARAM_GH_SUB_COMMAND_DELAY_MS` | GhSubCommand Delay（时长；默认 2 秒） |
+| `GitHubApiClient.LogShardMinChunkSize` | 32768 | `JCC_PARAM_GIT_HUB_API_CLIENT_LOG_SHARD_MIN_CHUNK_SIZE` | GitHub 运行日志分片最小分块大小（字节） |
+| `GitHubApiClient.Max5xxRetries` | 3 | `JCC_PARAM_GIT_HUB_API_CLIENT_MAX5XX_RETRIES` | Max5xxRetries（tools） |
+| `GitHubApiClient.MaxRateLimitRetries` | 3 | `JCC_PARAM_GIT_HUB_API_CLIENT_MAX_RATE_LIMIT_RETRIES` | MaxRateLimitRetries（tools） |
+| `GitHubApiClient.PortCheckTimeoutMs` | 2000 | `JCC_PARAM_GIT_HUB_API_CLIENT_PORT_CHECK_TIMEOUT_MS` | GitHubApiClient PortCheckTimeout（时长；默认 2 秒） |
+| `GitHubApiClient.RetryAfterThresholdMs` | 60000 | `JCC_PARAM_GIT_HUB_API_CLIENT_RETRY_AFTER_THRESHOLD_MS` | GitHubApiClient RetryAfterThreshold（时长；默认 1 分钟） |
+| `GitHubRunLogFetcher.MaxNonSuccessDisplay` | 25 | `JCC_PARAM_GIT_HUB_RUN_LOG_FETCHER_MAX_NON_SUCCESS_DISPLAY` | 失败 job 最多显示数量（避免触发结果折叠） |
+| `GitHubRunLogFetcher.MaxSuccessDisplay` | 5 | `JCC_PARAM_GIT_HUB_RUN_LOG_FETCHER_MAX_SUCCESS_DISPLAY` | 成功 job 最多显示数量（--all 除外） |
+| `GitHubRunLogFilterRunner.ContextBefore` | 5 | `JCC_PARAM_GIT_HUB_RUN_LOG_FILTER_RUNNER_CONTEXT_BEFORE` | 错误行前保留的上下文行数 |
+| `GitHubRunLogFilterRunner.LineBatchSize` | 256 | `JCC_PARAM_GIT_HUB_RUN_LOG_FILTER_RUNNER_LINE_BATCH_SIZE` | gh 日志过滤流式读取批大小 |
+| `GitHubRunLogFilterRunner.RunIdReverseLookupTtlMs` | 300000 | `JCC_PARAM_GIT_HUB_RUN_LOG_FILTER_RUNNER_RUN_ID_REVERSE_LOOKUP_TTL_MS` | GitHubRunLogFilterRunner RunIdReverseLookupTtl（时长；默认 5 分钟） |
+| `GitHubRunLogFilterRunner.TailFallback` | 20 | `JCC_PARAM_GIT_HUB_RUN_LOG_FILTER_RUNNER_TAIL_FALLBACK` | 未命中错误时回退 tail 的行数 |
+| `GitHubRunPoller.MaxPollIntervalMs` | 60000 | `JCC_PARAM_GIT_HUB_RUN_POLLER_MAX_POLL_INTERVAL_MS` | GitHubRunPoller MaxPollInterval（时长；默认 1 分钟） |
+| `GitHubToolHandlers.IntervalMs` | 10000 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_INTERVAL_MS` | GitHubToolHandlers Interval（时长；默认 10 秒） |
+| `GitHubToolHandlers.MinPollIntervalSeconds` | 1 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_MIN_POLL_INTERVAL_SECONDS` | gh 等待类工具轮询间隔下限（秒） |
+| `GitHubToolHandlers.PrChecksDefaultIntervalSeconds` | 10 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_PR_CHECKS_DEFAULT_INTERVAL_SECONDS` | gh_pr_checks watch 轮询间隔默认值（秒） |
+| `GitHubToolHandlers.PrChecksMaxIntervalSeconds` | 300 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_PR_CHECKS_MAX_INTERVAL_SECONDS` | gh_pr_checks watch 轮询间隔上限（秒） |
+| `GitHubToolHandlers.RegexTimeoutMs` | 5000 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_REGEX_TIMEOUT_MS` | GitHubToolHandlers RegexTimeout（时长；默认 5 秒） |
+| `GitHubToolHandlers.WaitDefaultPollIntervalSeconds` | 5 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_DEFAULT_POLL_INTERVAL_SECONDS` | gh_pr_wait / gh_run_wait 初始轮询间隔默认值（秒） |
+| `GitHubToolHandlers.WaitDefaultTimeoutSeconds` | 1800 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_DEFAULT_TIMEOUT_SECONDS` | gh_pr_wait / gh_run_wait 默认超时（秒） |
+| `GitHubToolHandlers.WaitLogMaxLines` | 200 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_LOG_MAX_LINES` | gh 运行等待日志输出最大行数 |
+| `GitHubToolHandlers.WaitMaxPollIntervalSeconds` | 60 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_MAX_POLL_INTERVAL_SECONDS` | gh_pr_wait / gh_run_wait 轮询间隔上限（秒） |
+| `GitHubToolHandlers.WaitMaxTimeoutSeconds` | 7200 | `JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_MAX_TIMEOUT_SECONDS` | gh_pr_wait / gh_run_wait 超时上限（秒） |
+| `LspCommands.MaxLspFileSizeBytes` | 10000000 | `JCC_PARAM_LSP_COMMANDS_MAX_LSP_FILE_SIZE_BYTES` | lsp 打开文件的大小上限（字节） |
+| `LspConnection.ShutdownTimeoutMs` | 5000 | `JCC_PARAM_LSP_CONNECTION_SHUTDOWN_TIMEOUT_MS` | code 工具 LSP shutdown/exit 超时（毫秒） |
+| `LspConnection.StartupTimeoutFallbackMs` | 30000 | `JCC_PARAM_LSP_CONNECTION_STARTUP_TIMEOUT_FALLBACK_MS` | code 工具 LSP 启动超时未配置时的兜底值（毫秒） |
+| `MediaCommands.IdlePollDelayMs` | 150 | `JCC_PARAM_MEDIA_COMMANDS_IDLE_POLL_DELAY_MS` | 等待鼠标空闲的轮询间隔（毫秒） |
+| `MediaCommands.InputEnterDelayMs` | 60 | `JCC_PARAM_MEDIA_COMMANDS_INPUT_ENTER_DELAY_MS` | 鼠标按下/抬起的输入间隔（毫秒） |
+| `MediaCommands.LaunchDelayMs` | 200 | `JCC_PARAM_MEDIA_COMMANDS_LAUNCH_DELAY_MS` | 启动媒体程序后的等待（毫秒） |
+| `MediaCommands.MoveStepDelayMs` | 8 | `JCC_PARAM_MEDIA_COMMANDS_MOVE_STEP_DELAY_MS` | 鼠标移动每一步的间隔（毫秒） |
+| `MediaCommands.MoveSteps` | 20 | `JCC_PARAM_MEDIA_COMMANDS_MOVE_STEPS` | 鼠标移动插值步数（越大越平滑） |
+| `MediaCommands.OverlayFrameDelayMs` | 50 | `JCC_PARAM_MEDIA_COMMANDS_OVERLAY_FRAME_DELAY_MS` | 叠加层动画帧间隔（毫秒） |
+| `MediaLlm.HttpTimeoutMs` | 180000 | `JCC_PARAM_MEDIA_LLM_HTTP_TIMEOUT_MS` | media 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟） |
+| `MediaStateCommands.ClickDelayMs` | 60 | `JCC_PARAM_MEDIA_STATE_COMMANDS_CLICK_DELAY_MS` | media 单击按下/抬起间隔（毫秒） |
+| `MediaStateCommands.HttpTimeoutMs` | 180000 | `JCC_PARAM_MEDIA_STATE_COMMANDS_HTTP_TIMEOUT_MS` | media 状态工具 HTTP 超时（毫秒，默认 3 分钟） |
+| `NotebookCommands.PreviewLength` | 80 | `JCC_PARAM_NOTEBOOK_COMMANDS_PREVIEW_LENGTH` | Notebook 命令预览截断长度 |
+| `RgEngine.LineParallelThresholdBytes` | 1048576 | `JCC_PARAM_RG_ENGINE_LINE_PARALLEL_THRESHOLD_BYTES` | LineParallelThresholdBytes（tools） |
+| `RgEngine.LineParallelThresholdLines` | 1000 | `JCC_PARAM_RG_ENGINE_LINE_PARALLEL_THRESHOLD_LINES` | rg 行匹配启用并行的最小行数阈值 |
+| `RgEngine.MaxContentLineLength` | 500 | `JCC_PARAM_RG_ENGINE_MAX_CONTENT_LINE_LENGTH` | MaxContentLineLength（tools） |
+| `RgEngine.MmapThresholdBytes` | 65536 | `JCC_PARAM_RG_ENGINE_MMAP_THRESHOLD_BYTES` | rg 启用 mmap 读取的最小文件字节数 |
+| `RgStreamRunner.InferredStdinTimeoutMs` | 3000 | `JCC_PARAM_RG_STREAM_RUNNER_INFERRED_STDIN_TIMEOUT_MS` | RgStreamRunner InferredStdinTimeout（时长；默认 3 秒） |
+| `RgSubCommand.DefaultTimeoutSeconds` | 30 | `JCC_PARAM_RG_SUB_COMMAND_DEFAULT_TIMEOUT_SECONDS` | DefaultTimeoutSeconds（tools） |
+| `RgSubCommand.MaxTimeoutSeconds` | 300 | `JCC_PARAM_RG_SUB_COMMAND_MAX_TIMEOUT_SECONDS` | MaxTimeoutSeconds（tools） |
+| `SearchCommands.DefaultHeadLimit` | 250 | `JCC_PARAM_SEARCH_COMMANDS_DEFAULT_HEAD_LIMIT` | search 工具默认返回条数上限 |
+| `SearchCommands.MaxOutputChars` | 60000 | `JCC_PARAM_SEARCH_COMMANDS_MAX_OUTPUT_CHARS` | search 工具输出字符上限（防止一次搜索灌满上下文） |
+| `SystemCommands.MaxSleepMs` | 86400000 | `JCC_PARAM_SYSTEM_COMMANDS_MAX_SLEEP_MS` | sleep_until 单次等待上限（毫秒，默认 24 小时） |
+| `SystemCommands.MaxSleepSeconds` | 1800 | `JCC_PARAM_SYSTEM_COMMANDS_MAX_SLEEP_SECONDS` | sleep 单次等待时长上限（秒） |
+| `SystemConfigCommands.HttpTimeoutMs` | 30000 | `JCC_PARAM_SYSTEM_CONFIG_COMMANDS_HTTP_TIMEOUT_MS` | system 工具触发请求 HTTP 超时（毫秒，默认 30 秒） |
+| `SystemConfigCommands.ProcessTimeoutMs` | 120000 | `JCC_PARAM_SYSTEM_CONFIG_COMMANDS_PROCESS_TIMEOUT_MS` | system 工具子进程执行超时（毫秒，默认 2 分钟） |
+| `ToolSkillCommands.ProcessTimeoutMs` | 120000 | `JCC_PARAM_TOOL_SKILL_COMMANDS_PROCESS_TIMEOUT_MS` | 工具/技能子进程执行超时（毫秒，默认 2 分钟） |
+| `WebCommands.FallbackExcerptChars` | 5000 | `JCC_PARAM_WEB_COMMANDS_FALLBACK_EXCERPT_CHARS` | Web 抓取回退摘要截断字符数 |
+| `WebCommands.HttpConnectTimeoutMs` | 20000 | `JCC_PARAM_WEB_COMMANDS_HTTP_CONNECT_TIMEOUT_MS` | web 工具 HTTP 连接超时（毫秒） |
+| `WebCommands.HttpPooledConnectionLifetimeMs` | 300000 | `JCC_PARAM_WEB_COMMANDS_HTTP_POOLED_CONNECTION_LIFETIME_MS` | web 工具 HTTP 连接池存活时长（毫秒） |
+| `WebCommands.HttpTimeoutMs` | 1800000 | `JCC_PARAM_WEB_COMMANDS_HTTP_TIMEOUT_MS` | web 工具 HTTP 总超时（毫秒，默认 30 分钟） |
+| `WebCommands.MaxFetchMarkdownChars` | 100000 | `JCC_PARAM_WEB_COMMANDS_MAX_FETCH_MARKDOWN_CHARS` | Web 抓取 Markdown 最大字符数 |
+| `WebCommands.MinChunkBytes` | 1048576 | `JCC_PARAM_WEB_COMMANDS_MIN_CHUNK_BYTES` | web 抓取内容分块的最小块大小（字节） |
+| `WebLlm.HttpTimeoutMs` | 180000 | `JCC_PARAM_WEB_LLM_HTTP_TIMEOUT_MS` | web 工具 LLM 请求 HTTP 超时（毫秒，默认 3 分钟） |
+
+## TUI 参数（tui_params.yml）
+
+| key | 类型 | 默认 | 说明 |
+|---|---|---|---|
+| `AtFileSuggester.IndexTimeToLiveMs` | int | 30000 | 索引存活时长 ms（超时下次建议惰性重建 — 目录变更最迟此时长后可见）。 |
+| `AtFileSuggester.MaxIndexedFiles` | int | 50000 | 枚举文件数截断守卫（大仓库防卡死 — 基准 git ls-files 5s 超时的同步等价）。 |
+| `AtFileSuggester.MaxSuggestions` | int | 20 | 建议条数上限（基准 typeahead file suggestions 上限 20）。 |
+| `BackgroundTaskPanel.EvictAfterMs` | int | 5000 | 后台任务面板终态条目驻留时长（毫秒） |
+| `BackgroundTaskPanel.MaxVisible` | int | 10 | 最大可见条数（对齐 MaxQueuedInputs=10 / SubagentGroupCoordinator.MaxVisible 先例 — 防 300 规模刷屏）。 |
+| `CellDiffer.MergeGapThreshold` | int | 8 | 帧差分段合并的最大间隙列数 |
+| `CommandGrouping.RecentLimit` | int | 5 | 最近使用组条数上限（基准 top 5 recently used skills）。 |
+| `CommandUsageMemory.DefaultCapacity` | int | 32 | 命令使用记忆默认容量 |
+| `EscapeFlushPolicy.NormalTimeoutMs` | int | 50 | 普通 ESC 前缀超时阈值（ms — 序列后半段通常原子到达，50ms 足够覆盖慢链路分裂）。 |
+| `EscapeFlushPolicy.PasteTimeoutMs` | int | 500 | 粘贴前缀超时阈值（ms — 大块粘贴跨包传输，基准 PASTE_TIMEOUT）。 |
+| `FuzzyMatcher.BasePerMatchedChar` | int | 16 | 每个匹配字符的基础分。 |
+| `FuzzyMatcher.BasenameBonus` | int | 8 | 文件名区匹配奖励（basename 段内每匹配字符）。 |
+| `FuzzyMatcher.ConsecutiveBonus` | int | 12 | 连续接续奖励（每对相邻匹配位置）。 |
+| `FuzzyMatcher.EmptyQueryScore` | int | 1 | 空查询基础分（全匹配最低分 — 排序退化为路径短优先 + 字母序）。 |
+| `FuzzyMatcher.ScoreNoMatch` | int | 0 | 不匹配哨兵分（子序列不满足或空路径非空查询）。 |
+| `FuzzyMatcher.ShortPathBonusCap` | int | 96 | 短路径奖励上限（加 max(0, cap - path.Length) — 路径越短加分越高，长路径归零）。 |
+| `FuzzyMatcher.WordStartBonus` | int | 28 | 词首匹配奖励（分隔符/点/下划线/连字符/空格后首位或驼峰大写首）。 |
+| `GlobalSearchDialog.DefaultVisibleResultCount` | int | 8 | 全局搜索对话框默认可见结果行数 |
+| `GlobalSearchDialog.MaxResults` | int | 100 | 全局搜索结果收集上限 |
+| `History.Capacity` | int | 100 | 历史环形缓冲容量（HistoryRing / HistorySearch 共用） |
+| `InputBuffer.UndoCapacity` | int | 100 | undo 快照栈容量（超容量淘汰最旧）。 |
+| `InputBuffer.UndoDebounceMs` | long | 1000 | undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。 |
+| `KillRing.MaxSize` | int | 10 | 环容量（基准 KILL_RING_MAX_SIZE）。 |
+| `MarkdownMessageItem.BodyIndentCols` | int | 2 | Markdown 消息正文缩进列数 |
+| `MarkdownMessageItem.MaxThinkingLines` | int | 200 | Markdown 思考内容最大行数 |
+| `MessageItems.MaxThinkingLines` | int | 200 | 消息项思考内容最大行数 |
+| `MessageRenderer.ToolBlinkIntervalMs` | int | 600 | 工具行状态圆点闪烁方波周期（毫秒） |
+| `ModelPicker.MaxVisible` | int | 10 | 最大可见条数（基准 visibleOptionCount=Math.min(10, n)）。 |
+| `PastedContentTracker.DefaultMaxVisibleLines` | int | 2 | 粘贴内容折叠默认可见行数 |
+| `PastedContentTracker.PasteThreshold` | int | 800 | 粘贴折叠阈值（基准 PASTE_THRESHOLD = 800）。 |
+| `PastedContentTracker.PreviewLength` | int | 1000 | 截断保留预览长度（基准 PREVIEW_LENGTH = 1000 — 前 500 + 后 500）。 |
+| `PastedContentTracker.TruncationThreshold` | int | 10000 | 粘贴内容截断阈值（字符） |
+| `QuickOpenDialog.MaxResults` | int | 20 | 快速打开过滤结果上限 |
+| `QuickOpenDialog.MaxVisible` | int | 8 | 可见行数（基准 QuickOpenDialog VISIBLE_RESULTS = 8）。 |
+| `RawStdinPump.ChannelCapacity` | int | 256 | 键事件通道容量（键风暴缓冲上限 — FullMode=Wait 下 TryWrite 满返 false 走回退续投 路径，不丢键不阻塞；DropWrite 会静默吞键与本泵\\"满即停\\"语义相反，禁用）。 |
+| `RawStdinPump.CommandCapacity` | int | 64 | 解析命令邮箱容量（读线程解码块 + 帧拍冲刷屏障；有界背压防无界增长）。 |
+| `ReplNotifications.DefaultTimeoutMs` | long | 8000 | 默认显示时长（基准 DEFAULT_TIMEOUT_MS = 8000ms）。 |
+| `ReplShell.BashDirectTimeoutMs` | long | 30000 | Bash 直通命令超时（毫秒） |
+| `ReplShell.EscapeDoubleClickWindowMs` | int | 800 | Esc 双击窗口时长（ms — 闲时双击清空输入的判定窗口；基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800）。 |
+| `ReplShell.ExitConfirmWindowMs` | int | 800 | ctrl+d/ctrl+c 退出双击确认窗口时长（ms — 基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800 统一； 窗口内二次空输入按下才退出，通知提示与窗口同长自然到期清除）。 |
+| `ReplShell.GlobalSearchDebounceMs` | int | 300 | 原 repl/ReplShell.Dialogs.cs 常量 GlobalSearchDebounceMs |
+| `ReplShell.ImageNotFoundNoticeMs` | long | 1000 | 剪贴板未找到图片提示停留时长（毫秒） |
+| `ReplShell.MaxQueuedInputs` | int | 10 | 排队输入条数上限（守卫 — 狂敲防队列无限膨胀：满后新输入丢弃带反馈）。 |
+| `ReplShell.TerminalResumeGapMs` | long | 5000 | stdin 静默 gap 阈值（ms）— 超过即重断言终端模式（bracketed paste 等可能被外部重置）。 |
+| `ReplShell.TickMs` | int | 50 | 动画 tick 周期（基准 spinner setInterval 50ms）。 |
+| `ReplView.CompactRowsThreshold` | int | 24 | 小终端塌缩阈值（TASK066 F3 — 基准 PromptInputFooter.tsx:110 isShort = rows &lt; 24： 全屏 bottom slot flexShrink=0 每行挤占消息区，行数不足先丢可选行 — footer 附加行 （C# Row2 通知/告警/Token 警告 — 基准塌 StatusLine）+ spinner lastToolInfo 行 （ICompactAware 投影抑制）；工具进度域 rows &lt; N*9+7 塌缩在 Driver 侧既有实现 （ToolFoldingPolicy.ShouldCondense — AgentTool/UI.tsx:469-470 公式）。 rows ≥ 阈值零破坏走原路径。 |
+| `ReplView.FoldStep` | int | 50 | 折叠推进步长（基准 MESSAGE_CAP_STEP=50 — 量化推进，减少每帧头部裁剪位移抖动）。 |
+| `ReplView.VisibleItemLimit` | int | 200 | 渲染项数上限（超出触发头部折叠 — 基准 MAX_MESSAGES_WITHOUT_VIRTUALIZATION=200， 非虚拟化渲染内存守卫；被裁内容已滚入终端 scrollback 可回看）。 |
+| `RipgrepSearcher.MaxCountPerFile` | int | 50 | 快速搜索每文件最大命中数 |
+| `ScrollBox.DefaultOverscanRows` | int | 80 | 虚拟滚动默认预渲染行数 |
+| `SelectionState.MultiClickDistance` | int | 1 | 多击判定距离窗（cell 容差）— 基准 MULTI_CLICK_DISTANCE（App.tsx:93）。 |
+| `SelectionState.MultiClickTimeoutMs` | long | 500 | 多击判定时间窗（ms）— 基准 MULTI_CLICK_TIMEOUT_MS（App.tsx:92）。 |
+| `SlashSuggester.AliasSubsequenceMinQueryLength` | int | 3 | 别名字序列匹配的最短查询长度 — 1~2 字符的别名字序列几乎命中所有命令 （TASK214 真机：输入 `/he` 由别名带出 /tasks（bashes）、/rewind（checkpoint）等无关项）。 命令名子序列不受此限（名字本身是强相关信号）。 |
+| `Spinner.GlimmerFastMs` | int | 50 | requesting shimmer 步长 50ms。 |
+| `Spinner.GlimmerMargin` | int | 10 | shimmer 窗口左右各延 10 列（进入/退出消息两侧的缓冲）。 |
+| `Spinner.GlimmerSlowMs` | int | 200 | 非 requesting shimmer 步长 200ms。 |
+| `Spinner.GlimmerTrail` | int | 20 | cycleLength = messageWidth + 20（一个完整往返周期宽度）。 |
+| `Spinner.GlyphFrameMs` | int | 120 | glyph 帧周期 120ms（SpinnerAnimationRow: floor(time/120)）。 |
+| `Spinner.StallFadeMs` | double | 2000 | 停滞渐变时长：2s 内 0→1。 |
+| `Spinner.StallSmoothRate` | double | 0.1 | 停滞平滑每步逼近比例（diff * 0.1）。 |
+| `Spinner.StallSmoothStepMs` | int | 50 | 停滞平滑步长周期（每 50ms 步进一次）。 |
+| `Spinner.StallThresholdMs` | double | 3000 | 停滞判定阈值：3s 无新 token。 |
+| `SpinnerItem.BtwTipThresholdMs` | long | 30000 | /btw 提示阈值（基准 Spinner.tsx:258 — elapsed &gt; 30_000ms 且未用过 /btw）。 |
+| `SpinnerItem.ClearTipThresholdMs` | long | 1800000 | /clear 提示阈值（基准 Spinner.tsx:257 — elapsed &gt; 1_800_000ms）。 |
+| `SpinnerItem.ShowTokensAfterMs` | long | 30000 | 30s 后无需 verbose 也显示 timer/tokens（基准 SHOW_TOKENS_AFTER_MS）。 |
+| `SpinnerItem.ThinkingBareWidth` | int | 8 | 裸 \\"thinking\\" 宽度（缩退阈值，基准 THINKING_BARE_WIDTH）。 |
+| `SpinnerItem.ThinkingDelayMs` | int | 3000 | 思考 shimmer 延迟（基准 THINKING_DELAY_MS）。 |
+| `SpinnerItem.ThinkingGlowPeriodS` | double | 2 | 思考 shimmer 周期秒（基准 THINKING_GLOW_PERIOD_S）。 |
+| `SubagentGroup.MaxRecentActivities` | int | 3 | 活动日志环形容量（交互层 Step2 — 基准单代理折叠尾部窗口 3 条语义：最近 3 条 + \\"+N more\\"）。 |
+| `SubagentGroup.MaxVisible` | int | 10 | 最大可见条数（对齐模型选择器 visibleOptionCount=Math.min(10, n) 先例；基准组内无截断靠虚拟化，本项目窗口为对等机制）。 |
+| `SuggestionBox.MaxVisibleItems` | int | 6 | 可见条数上限（基准非全屏 maxVisibleItems = min(6, rows-3)，TUI 固定 6）。 |
+| `TerminalTitleTracker.FrameIntervalMs` | int | 960 | 帧间隔 ms（基准 REPL.tsx:475 TITLE_ANIMATION_INTERVAL_MS = 960）。 |
+| `ThinkingLifecycle.DurationDisplayMs` | long | 2000 | 时长展示窗口（基准 setTimeout(clear, 2000)）。 |
+| `ThinkingLifecycle.MinThinkingDisplayMs` | long | 2000 | thinking 最短总展示时长（基准 2000ms）。 |
+| `TokenUsageTracker.AutoCompactBufferTokens` | long | 13000 | 自动压缩缓冲（基准 AUTOCOMPACT_BUFFER_TOKENS = 13000 — limit 减得自动压缩触发线）。 |
+| `TokenUsageTracker.WarningBufferTokens` | long | 20000 | 警告显示缓冲（基准 WARNING_THRESHOLD_BUFFER_TOKENS = 20000 — 触发线再减得显示阈值）。 |
+| `ToolErrorJsonText.MaxDetails` | int | 3 | 工具错误 JSON 详情最多展示项数 |
+| `ToolFoldingPolicy.EstimatedLinesPerTool` | int | 9 | 单工具渲染行数估值（小终端塌缩估算 — AgentTool/UI.tsx ESTIMATED_LINES_PER_TOOL）。 |
+| `ToolFoldingPolicy.MaxApiErrorChars` | int | 1000 | API 错误正文显示上限字符（TASK069-E4 — 对齐基准 AssistantTextMessage.tsx:19 MAX_API_ERROR_CHARS=1000：超限截断 + 展开引导，ctrl+o 进 transcript 看全文）。 |
+| `ToolFoldingPolicy.MaxErrorRenderLines` | int | 10 | 错误结果块渲染行数上限（FallbackToolUseErrorMessage MAX_RENDERED_LINES=10 — 错误内容整体渲染为红块，超出截断并给展开引导）。 |
+| `ToolFoldingPolicy.MaxToolOutputLines` | int | 3 | 工具输出折叠预览行数上限（Bash 结果形态） |
+| `ToolFoldingPolicy.MaxWritePreviewLines` | int | 10 | Write 结果预览行数上限（FileWriteTool/UI.tsx MAX_LINES_TO_RENDER）。 |
+| `ToolFoldingPolicy.MinHintDisplayMs` | int | 700 | 聚合 hint 最短展示时长 ms（CollapsedReadSearchContent.tsx MIN_HINT_DISPLAY_MS — 防快完成工具一帧闪过）。 |
+| `ToolFoldingPolicy.TerminalBufferLines` | int | 7 | 终端缓冲行数（小终端塌缩估算的固定头部余量 — AgentTool/UI.tsx TERMINAL_BUFFER_LINES）。 |
+| `ToolStreamingItem.LineCharLimit` | int | 200 | 单行输出字符截断上限（对齐 ToolResultSummaryLimit=200 显示截断先例 — 防单行 dump 刷宽）。 |
+| `ToolTitleFormatter.MaxCommandDisplayChars` | int | 160 | 工具标题命令参数最大展示字符数 |
+| `ToolTitleFormatter.MaxCommandDisplayLines` | int | 2 | 工具标题命令参数最大展示行数 |
+| `TranscriptController.DefaultViewportHeight` | int | 24 | 默认视口行数（宿主设置前的占位 — 常见 24 行终端）。 |
+| `TranscriptLines.MaxThinkingLines` | int | 200 | 转录层思考内容最大行数 |
+| `UiStateController.NoPromptNoticeMs` | long | 3000 | 未注入提示词时提示停留时长（毫秒） |
+| `UserMessageTruncator.HeadChars` | int | 2500 | 用户消息截断保留头部字符数 |
+| `UserMessageTruncator.MaxDisplayChars` | int | 10000 | 显示字符上限（基准 MAX_DISPLAY_CHARS）。 |
+| `UserMessageTruncator.TailChars` | int | 2500 | 用户消息截断保留尾部字符数 |
+| `WheelSpeedTracker.AccelMax` | double | 6 | 加速度上限 — 基准 WHEEL_ACCEL_MAX（ScrollKeybindingHandler.tsx:49）； 有效 cap = max(本值, base×2)（:262 — 高 base 旋钮时上限随之上抬）。 |
+| `WheelSpeedTracker.AccelStep` | double | 0.3 | 窗内乘数步进 — 基准 WHEEL_ACCEL_STEP（ScrollKeybindingHandler.tsx:48）： 浮点累积（非整数计数），返回时 floor。 |
+| `WheelSpeedTracker.AccelWindowMs` | long | 40 | 加速度判定窗（ms）— 基准 WHEEL_ACCEL_WINDOW_MS（ScrollKeybindingHandler.tsx:47）： 间隔 ≤ 窗的连续事件 ramp；基准 :259 gap &gt; 窗才重置（gap=40 恰在窗内）。 |
+| `WheelSpeedTracker.BounceGapMaxMs` | long | 200 | 弹跳判定窗（ms）— 基准 WHEEL_BOUNCE_GAP_MAX_MS（ScrollKeybindingHandler.tsx:65）： 翻转事件挂起后，翻回原方向事件须在 ≤ 窗内到达才算编码器弹跳（翻转+翻回的 噪声模式）；超窗按真翻转提交重置。磨损/廉价光电编码器快速旋转时发反向 假刻度（实测 28% 事件率 :51-54），模式恒为翻转后翻回。 |

@@ -1,0 +1,503 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/async_primitives：71 项
+schema_version: 1
+
+parameters:
+  - key: HttpRequestSerializer.DefaultBufferSize
+    env: JCC_PARAM_HTTP_REQUEST_SERIALIZER_DEFAULT_BUFFER_SIZE
+    type: int
+    default: 4096
+    fail_safe: true
+    group: async_primitives
+    description: "DefaultBufferSize（async_primitives）"
+  - key: V1ReplBridgeTransport.BatchFlushIntervalMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_BATCH_FLUSH_INTERVAL_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: async_primitives
+    description: "BatchFlushIntervalMs（async_primitives）"
+  - key: V1ReplBridgeTransport.DefaultBaseReconnectDelayMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_DEFAULT_BASE_RECONNECT_DELAY_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "DefaultBaseReconnectDelayMs（async_primitives）"
+  - key: V1ReplBridgeTransport.DefaultMaxReconnectDelayMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_DEFAULT_MAX_RECONNECT_DELAY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "DefaultMaxReconnectDelayMs（async_primitives）"
+  - key: V1ReplBridgeTransport.SleepDetectionThresholdMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_SLEEP_DETECTION_THRESHOLD_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: async_primitives
+    description: "SleepDetectionThresholdMs（async_primitives）"
+  - key: V1ReplBridgeTransport.PostTimeoutMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_POST_TIMEOUT_MS
+    type: int
+    default: 15000
+    fail_safe: true
+    group: async_primitives
+    description: "PostTimeoutMs（async_primitives）"
+  - key: BridgeTokenRefreshScheduler.MaxRefreshFailures
+    env: JCC_PARAM_BRIDGE_TOKEN_REFRESH_SCHEDULER_MAX_REFRESH_FAILURES
+    type: int
+    default: 3
+    fail_safe: true
+    group: async_primitives
+    description: "MaxRefreshFailures（async_primitives）"
+  - key: BridgeTokenRefreshScheduler.FailureRetryDelayMs
+    env: JCC_PARAM_BRIDGE_TOKEN_REFRESH_SCHEDULER_FAILURE_RETRY_DELAY_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: async_primitives
+    description: "FailureRetryDelayMs（async_primitives）"
+  - key: BridgeTokenRefreshScheduler.FallbackRefreshIntervalMs
+    env: JCC_PARAM_BRIDGE_TOKEN_REFRESH_SCHEDULER_FALLBACK_REFRESH_INTERVAL_MS
+    type: int
+    default: 1800000
+    fail_safe: true
+    group: async_primitives
+    description: "FallbackRefreshIntervalMs（async_primitives）"
+  - key: BridgeTokenRefreshScheduler.MinRefreshDelayMs
+    env: JCC_PARAM_BRIDGE_TOKEN_REFRESH_SCHEDULER_MIN_REFRESH_DELAY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "刷新延迟下限（TASK071 #3 — 对齐 TS jwtUtils.ts:157 clamp 30s：buffer 超过 expires_in 时防紧循环）。"
+  - key: FlushGateOptions.DefaultMaxBatchSize
+    env: JCC_PARAM_FLUSH_GATE_OPTIONS_DEFAULT_MAX_BATCH_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: async_primitives
+    description: "每批最大条目数"
+  - key: FlushGateOptions.DefaultFlushIntervalMs
+    env: JCC_PARAM_FLUSH_GATE_OPTIONS_DEFAULT_FLUSH_INTERVAL_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "定时刷新间隔（毫秒）"
+  - key: FlushGateOptions.DefaultMaxWaitMs
+    env: JCC_PARAM_FLUSH_GATE_OPTIONS_DEFAULT_MAX_WAIT_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "最大等待时间（毫秒），超过此时间强制刷新"
+  - key: TransportConfiguration.DefaultMaxReconnectAttempts
+    env: JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_MAX_RECONNECT_ATTEMPTS
+    type: int
+    default: 10
+    fail_safe: true
+    group: async_primitives
+    description: "默认最大重连次数"
+  - key: TransportConfiguration.DefaultReconnectDelayMs
+    env: JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_RECONNECT_DELAY_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "默认重连延迟（毫秒）"
+  - key: TransportConfiguration.DefaultMaxReconnectDelayMs
+    env: JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_MAX_RECONNECT_DELAY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "默认最大重连延迟（毫秒）"
+  - key: TransportConfiguration.DefaultMessageDeduplicationCapacity
+    env: JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_MESSAGE_DEDUPLICATION_CAPACITY
+    type: int
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "默认消息去重容量"
+  - key: TransportConfiguration.DefaultBufferSizeBytes
+    env: JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_BUFFER_SIZE_BYTES
+    type: int
+    default: 8192
+    fail_safe: true
+    group: async_primitives
+    description: "默认缓冲区大小（字节）"
+  - key: TransportConfiguration.DefaultRetryDelayMs
+    env: JCC_PARAM_TRANSPORT_CONFIGURATION_DEFAULT_RETRY_DELAY_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "默认重试延迟（毫秒）"
+  - key: PipeHttpMessageHandler.ConnectTimeoutMs
+    env: JCC_PARAM_PIPE_HTTP_MESSAGE_HANDLER_CONNECT_TIMEOUT_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "ConnectTimeoutMs（async_primitives）"
+  - key: V1ReplBridgeTransport.CloseGraceMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_CLOSE_GRACE_MS
+    type: int
+    default: 3000
+    fail_safe: true
+    group: async_primitives
+    description: "CloseGraceMs（async_primitives）"
+  - key: V1ReplBridgeTransport.DefaultReconnectGiveUpMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_DEFAULT_RECONNECT_GIVE_UP_MS
+    type: int
+    default: 600000
+    fail_safe: true
+    group: async_primitives
+    description: "DefaultReconnectGiveUpMs（async_primitives）"
+  - key: SseAgentTransport.ConnectTimeoutMs
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_CONNECT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport ConnectTimeout（时长；默认 10 秒）"
+  - key: SseAgentTransport.TimeoutMs
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_TIMEOUT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Timeout（时长；默认 5 分钟）"
+  - key: SseAgentTransport.DurationMs
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 30 秒）"
+  - key: SseAgentTransport.Duration1Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration2Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION2_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 30 秒）"
+  - key: SseAgentTransport.Duration3Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION3_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration4Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION4_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration5Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION5_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration6Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION6_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration7Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION7_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.Duration8Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DURATION8_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Duration（时长；默认 5 秒）"
+  - key: SseAgentTransport.DelayMs
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DELAY_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Delay（时长；默认 50 毫秒）"
+  - key: SseAgentTransport.Delay1Ms
+    env: JCC_PARAM_SSE_AGENT_TRANSPORT_DELAY1_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "SseAgentTransport Delay（时长；默认 50 毫秒）"
+  - key: StdioProcessManager.DurationMs
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 30 秒）"
+  - key: StdioProcessManager.Duration1Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration2Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION2_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration3Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION3_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration4Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION4_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration5Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION5_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration6Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION6_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.Duration7Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION7_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 30 秒）"
+  - key: StdioProcessManager.Duration8Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DURATION8_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Duration（时长；默认 5 秒）"
+  - key: StdioProcessManager.WaitTimeoutMs
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager WaitTimeout（时长；默认 30 秒）"
+  - key: StdioProcessManager.WaitTimeout1Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_WAIT_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager WaitTimeout（时长；默认 30 秒）"
+  - key: StdioProcessManager.DelayMs
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DELAY_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Delay（时长；默认 500 毫秒）"
+  - key: StdioProcessManager.Delay1Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DELAY1_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Delay（时长；默认 50 毫秒）"
+  - key: StdioProcessManager.Delay2Ms
+    env: JCC_PARAM_STDIO_PROCESS_MANAGER_DELAY2_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "StdioProcessManager Delay（时长；默认 50 毫秒）"
+  - key: V2ReplBridgeTransport.DelayMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "V2ReplBridgeTransport Delay（时长；默认 1 秒）"
+  - key: ConnectionManager.WaitTimeoutMs
+    env: JCC_PARAM_CONNECTION_MANAGER_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: async_primitives
+    description: "ConnectionManager WaitTimeout（时长；默认 30 秒）"
+  - key: BridgeDebugUtils.DebugTruncateLimit
+    env: JCC_PARAM_BRIDGE_DEBUG_UTILS_DEBUG_TRUNCATE_LIMIT
+    type: int
+    default: 2000
+    fail_safe: true
+    group: async_primitives
+    description: "桥调试日志文本截断长度"
+  - key: NdjsonParser.MaxSummaryLen
+    env: JCC_PARAM_NDJSON_PARSER_MAX_SUMMARY_LEN
+    type: int
+    default: 80
+    fail_safe: true
+    group: async_primitives
+    description: "NDJSON 事件摘要截断长度"
+  - key: SerialBatchUploaderOptions.MaxBatchSize
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_MAX_BATCH_SIZE
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传最大批次大小"
+  - key: SerialBatchUploaderOptions.MaxQueueSize
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_MAX_QUEUE_SIZE
+    type: int
+    default: 100000
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传最大队列深度"
+  - key: SerialBatchUploaderOptions.BaseDelayMs
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_BASE_DELAY_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传指数退避基础延迟（毫秒）"
+  - key: SerialBatchUploaderOptions.MaxDelayMs
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_MAX_DELAY_MS
+    type: int
+    default: 8000
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传指数退避最大延迟（毫秒）"
+  - key: SerialBatchUploaderOptions.JitterMs
+    env: JCC_PARAM_SERIAL_BATCH_UPLOADER_OPTIONS_JITTER_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "批量事件上传抖动范围（毫秒）"
+  - key: V1ReplBridgeTransport.BatchSize
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_BATCH_SIZE
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传最大批次大小"
+  - key: V1ReplBridgeTransport.MaxQueueSize
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_MAX_QUEUE_SIZE
+    type: int
+    default: 100000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传最大队列深度"
+  - key: V1ReplBridgeTransport.BaseDelayMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_BASE_DELAY_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传退避基础延迟（毫秒）"
+  - key: V1ReplBridgeTransport.MaxDelayMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_MAX_DELAY_MS
+    type: int
+    default: 8000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传退避最大延迟（毫秒）"
+  - key: V1ReplBridgeTransport.JitterMs
+    env: JCC_PARAM_V1_REPL_BRIDGE_TRANSPORT_JITTER_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v1 传输上传抖动范围（毫秒）"
+  - key: V2ReplBridgeTransport.EventBatchSize
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_BATCH_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 事件上传最大批次大小"
+  - key: V2ReplBridgeTransport.EventMaxQueueSize
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE
+    type: int
+    default: 10000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 事件上传最大队列深度"
+  - key: V2ReplBridgeTransport.EventBaseDelayMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_BASE_DELAY_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 事件上传退避基础延迟（毫秒）"
+  - key: V2ReplBridgeTransport.EventJitterMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 事件上传抖动范围（毫秒）"
+  - key: V2ReplBridgeTransport.DeliveryBatchSize
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_BATCH_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 投递上传最大批次大小"
+  - key: V2ReplBridgeTransport.DeliveryMaxQueueSize
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_MAX_QUEUE_SIZE
+    type: int
+    default: 10000
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 投递上传最大队列深度"
+  - key: V2ReplBridgeTransport.DeliveryBaseDelayMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_BASE_DELAY_MS
+    type: int
+    default: 50
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 投递上传退避基础延迟（毫秒）"
+  - key: V2ReplBridgeTransport.DeliveryJitterMs
+    env: JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_DELIVERY_JITTER_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: async_primitives
+    description: "桥 v2 投递上传抖动范围（毫秒）"

@@ -43,7 +43,7 @@ public enum JccFeatureFlag {
 /// <summary>
 /// JCC 功能开关门面 — 统一消费布尔型环境变量，禁止散落 ad-hoc <c>GetEnvironmentVariable</c> 判定。
 /// <para>
-/// 默认值/环境变量名/说明的唯一来源是 <c>resources/config/feature_flags.yaml</c>（ADR 0213）；
+/// 默认值/环境变量名/说明的唯一来源是 <c>resources/config/feature_flags/</c> 分域目录（ADR 0213）；
 /// 本门面只做「枚举 → 目录项」的强类型映射，环境变量仍可覆盖。
 /// 真值集合：<c>1/true/yes/on</c>；假值集合：<c>0/false/no/off</c>。
 /// 未设置或无法识别时按 YAML 默认值处理（fail-safe：拼错开关名不会关掉防护）。
@@ -99,7 +99,7 @@ public static class JccFeatureFlags {
         var key = flag.ToString();
         if (!FeatureFlagCatalog.Default.Flags.ContainsKey(key)) {
             throw new ArgumentOutOfRangeException(nameof(flag), flag,
-                $"未在 resources/config/feature_flags.yaml 登记的功能开关 '{key}'");
+                $"未在 resources/config/feature_flags/ 分域目录登记的功能开关 '{key}'");
         }
         return FeatureFlagCatalog.GetBool(key);
     }

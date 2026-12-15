@@ -553,3 +553,30 @@ TASK268 收口后用户再问「是不是可以继续清?」。台账 442 项里
 <!-- 原因: 前 9 阶段只覆盖 const 与默认参数，属性默认值和方法体内联阈值因不是 const 被台账遗漏，却是推理/压缩/SSH/桥接/做梦/清理最常调的业务阈值；攒一批一次 PR 符合用户要求 -->
 <!-- 替代方案: 只迁几个显眼 Options（又变成高频小 PR）；把属性默认值保留字面量只在构造里覆盖（默认值仍写死且不可观测）；把重名属性合并成共享 key（跨类语义不同，易互相污染） -->
 <!-- 验证: 门禁 1117 参数/97 TUI 参数；台账 327 项（compiletime=36/local=11/unreachable=3/internal=277）；slnx 与 3 个 slnx 外 UI 工程 0/0；18 个测试工程 10428 项通过；真机 /doctor params llm/abstractions/services 展示新参数且环境变量覆盖生效 -->
+## 15. 阶段十一：组织层可读性——参数分域、错误词典与门禁索引（2026-12-16，TASK277）
+
+用户提出「yml 是为了组织，代码是为了零件化，组织要直观好看，上下文被 AI 读取时候方便」，并要求一次做完。盘点已有 278 份 YAML 与 `docs/reference/` 生成物后确认：环境变量（156）与斜杠命令（97）已有源码生成的 `env-vars.md` / `slash-commands.md`，再建手写 YAML 会成第二份真相；真正缺的是参数目录的域索引、错误码词典、门禁选跑索引。本轮一次补齐。
+
+### D29：参数目录按 group 分域 + 加载器合并
+- 原 `resources/config/feature_flags.yaml`（7945 行 / 1117 参数）按段/分组拆为 16 个文件：`flags.yaml`、`thresholds.yaml`、`params-<group>.yaml` ×14（abstractions/cognition/services/async_primitives/apps/tools/llm/guard/storage/mcp/native_gui/composition/perception/plugins），保留每条原始字段文本，计数不变。
+- Shared csproj 以 `LogicalName="JoinCode.Configuration.feature_flags.%(Filename).yaml"` 嵌入整个目录；`FeatureFlagCatalog.Load()` 合并所有内嵌分域资源，`ParseFragment` 允许单文件仅含部分段，跨文件重复 key 抛错；公开 `Parse()` 单文档语义保持不变。
+- `Verify-FeatureFlagCatalog.py` 改为聚合目录读取，校验规则（跨文件 key/env 唯一、消费点存在、时长字面量、TUI 对账）不变；Doctor 与错误提示改为指向 `resources/config/feature_flags/` 分域目录。
+
+### D30：错误词典与生成式组织参考页
+- 新增 `resources/errors/catalog.yaml`：`error_codes` 33 条对应 `ErrorCode`、`tool_error_codes` 23 条对应 `ToolErrorCode`，每条 `code/name/title/cause/next_step`；`Verify-ErrorCatalog.py` 对账枚举 `[EnumValue]`（缺项/多项/名称漂移判红），接入 `ci-unit-tests.yml`。
+- 新增 `Sync-OrgReferenceDocs.py` 生成 `docs/reference/params.md`（域导航 + 全表）、`errors.md`、`gates.md`（38 个 `Verify-*.py` 的脚本头摘要 + CI 接线），`--check` 接入 `ci-architecture.yml` 防过期。
+- 不把已有源码生成物改手写 YAML：环境变量/斜杠命令继续由 `Gen-UserReferenceDocs.py --check` 守护。
+
+### 边界与验收
+- 计数：分域文件 16（flags 10 / thresholds 6 / parameters 1117 / TUI 97）；错误词典 33 + 23；门禁索引 38。
+- 门禁：`Verify-FeatureFlagCatalog.py`（`分域 16 文件`）、`Verify-ErrorCatalog.py`、`Sync-OrgReferenceDocs.py --check`、`Verify-TaskNumbering.py`、`Check-TaskDocStatus.py --scope all` 全通过。
+- 编译：`dotnet build build/sln/JoinCode.slnx -m:1` 0 警告 0 错误（3m04.65s）。
+- 单测：`Reasoning.Tests` 385 通过；`Composition.Tests` 1513 通过 + 1 已知环境失败（`StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing`，本机 `DEEPSEEK_API_KEY` 被上游拒绝）。
+- 真机：`/doctor params llm 3` 显示 63 项且页头改法指向分域目录；`JCC_PARAM_REASONING_OPTIONS_MAX_NODES=120` 覆盖后显示 120。
+- 未做：模块地图（需生成骨架 + 人工补职责）、语言/LSP 映射迁移（消费方少），留作后续候选。
+
+<!-- 🤖 Auto Decision: 2026-12-16 -->
+<!-- 决策: 参数目录按 group 拆 16 个分域文件并由加载器合并读取；新增错误词典 catalog.yaml 与枚举对账门禁；新增 Sync-OrgReferenceDocs 生成 params/errors/gates 三页并 --check 防过期；已有 env/命令生成文档不重复造 YAML -->
+<!-- 原因: 用户要求组织层直观好看、方便 AI 读上下文并一次做完；7945 行单文件对 AI 不友好，错误码与门禁缺可读索引，env/slash 已有生成物若再造表会成双真相 -->
+<!-- 替代方案: 只加一份索引文档不拆文件（AI 仍需打开大文件）；把 env/命令也做成手写 YAML（与源码生成物重复且必漂移）；直接把错误说明写进 C# 枚举（文案与指引仍不可检索） -->
+<!-- 验证: 门禁 10 开关/6 阈值/1117 参数/97 TUI 参数（分域 16 文件）；错误词典 33+23 通过；38 门禁索引生成物 --check 通过；slnx 0/0（3m04s）；Reasoning 385、Composition 1513 通过（1 已知环境失败）；真机 doctor params 分域后仍正常且覆盖 120 生效 -->

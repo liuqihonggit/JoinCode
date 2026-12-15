@@ -1,0 +1,69 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/plugins：9 项
+schema_version: 1
+
+parameters:
+  - key: PluginUnloadOptions.CooperativeTimeoutMs
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions CooperativeTimeout（时长；默认 5 秒）"
+  - key: PluginUnloadOptions.CooperativeTimeout1Ms
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT1_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions CooperativeTimeout（时长；默认 1 秒）"
+  - key: PluginUnloadOptions.CooperativeTimeout2Ms
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions CooperativeTimeout（时长；默认 10 秒）"
+  - key: PluginUnloadOptions._cooperativeTimeout3Ms
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_COOPERATIVE_TIMEOUT3_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions _cooperativeTimeout（时长；默认 5 秒）"
+  - key: PluginUnloadOptions.WithTimeoutMs
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_WITH_TIMEOUT_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions WithTimeout（时长；默认 1 秒）"
+  - key: PluginUnloadOptions.WithTimeout1Ms
+    env: JCC_PARAM_PLUGIN_UNLOAD_OPTIONS_WITH_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: plugins
+    description: "PluginUnloadOptions WithTimeout（时长；默认 10 秒）"
+  - key: PluginManager.DurationMs
+    env: JCC_PARAM_PLUGIN_MANAGER_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: plugins
+    description: "PluginManager Duration（时长；默认 5 秒）"
+  - key: PluginManager.DelayMs
+    env: JCC_PARAM_PLUGIN_MANAGER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: plugins
+    description: "PluginManager Delay（时长；默认 100 毫秒）"
+  - key: PluginContext.DurationMs
+    env: JCC_PARAM_PLUGIN_CONTEXT_DURATION_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: plugins
+    description: "PluginContext Duration（时长；默认 2 秒）"

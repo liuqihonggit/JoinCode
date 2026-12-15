@@ -291,12 +291,16 @@ jobs:
       - name: Verify service classification coverage does not regress
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-ServiceClassification.py
-      # ADR 0213：开关/阈值/参数目录的唯一真相是 feature_flags.yaml。
+      # ADR 0213：开关/阈值/参数目录的唯一真相是 resources/config/feature_flags/ 分域目录。
       # 缺这道闸的后果：YAML 里加了 key 但没人 Get*（孤项）或删了消费点忘了清 YAML，
       # 运行期不报错、/doctor 照样展示，直到有人设环境变量才发现它根本没生效。
       - name: Verify feature flag and parameter catalog
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py
+      # ADR 0213 组织层：错误码词典（resources/errors/catalog.yaml）必须与 ErrorCode/ToolErrorCode 枚举一一对应。
+      - name: Verify runtime error catalog
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-ErrorCatalog.py
       # ADR 0213 阶段三：可调参数之外的数值 const 必须已归类（compiletime/local/unreachable/internal）。
       # 缺这道闸的后果：新写一个 const int MaxRetries = 5 绕过 YAML 悄悄变成硬编码超参数，
       # 而编译、测试、启动全部正常 —— 又回到「找不到哪些可调」的旧状态。

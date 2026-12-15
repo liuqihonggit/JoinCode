@@ -1,0 +1,440 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/guard：62 项
+schema_version: 1
+
+parameters:
+  - key: PkceGenerator.MinVerifierLength
+    env: JCC_PARAM_PKCE_GENERATOR_MIN_VERIFIER_LENGTH
+    type: int
+    default: 43
+    fail_safe: true
+    group: guard
+    description: "MinVerifierLength（guard）"
+  - key: PkceGenerator.MaxVerifierLength
+    env: JCC_PARAM_PKCE_GENERATOR_MAX_VERIFIER_LENGTH
+    type: int
+    default: 128
+    fail_safe: true
+    group: guard
+    description: "MaxVerifierLength（guard）"
+  - key: PsPathValidation.MaxDirsToList
+    env: JCC_PARAM_PS_PATH_VALIDATION_MAX_DIRS_TO_LIST
+    type: int
+    default: 5
+    fail_safe: true
+    group: guard
+    description: "错误消息中最多显示的目录数 "
+  - key: PermissionExplainerPrompt.ContextMaxChars
+    env: JCC_PARAM_PERMISSION_EXPLAINER_PROMPT_CONTEXT_MAX_CHARS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: guard
+    description: "上下文预算 — 基准 extractConversationContext(messages, maxChars = 1000)。"
+  - key: PermissionExplainerPrompt.ContextMessageCount
+    env: JCC_PARAM_PERMISSION_EXPLAINER_PROMPT_CONTEXT_MESSAGE_COUNT
+    type: int
+    default: 3
+    fail_safe: true
+    group: guard
+    description: "取最近几条 assistant 消息 — 基准 slice(-3)。"
+  - key: HookConditionEvaluator.RegexMatchTimeoutMs
+    env: JCC_PARAM_HOOK_CONDITION_EVALUATOR_REGEX_MATCH_TIMEOUT_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "正则匹配超时（毫秒）— ReDoS 防护:超过此时间则视为恶意正则,抛 RegexMatchTimeoutException 被 MatchesPattern catch 后返回 false "
+  - key: SessionHookManager.DefaultFunctionHookTimeoutSeconds
+    env: JCC_PARAM_SESSION_HOOK_MANAGER_DEFAULT_FUNCTION_HOOK_TIMEOUT_SECONDS
+    type: int
+    default: 5
+    fail_safe: true
+    group: guard
+    description: "函数钩子默认超时（秒）— 与 TS 端 FunctionHook 默认值对齐 "
+  - key: HookEventBroadcaster.MaxPendingEvents
+    env: JCC_PARAM_HOOK_EVENT_BROADCASTER_MAX_PENDING_EVENTS
+    type: int
+    default: 100
+    fail_safe: true
+    group: guard
+    description: "MaxPendingEvents（guard）"
+  - key: DeletionConfirmNode.DefaultCautionBytes
+    env: JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_CAUTION_BYTES
+    type: long
+    default: 1048576
+    fail_safe: true
+    group: guard
+    description: "默认容量软阈：1 MiB（超过即算容量嫌疑）。"
+  - key: DeletionConfirmNode.DefaultWarnBytes
+    env: JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_WARN_BYTES
+    type: long
+    default: 536870912
+    fail_safe: true
+    group: guard
+    description: "默认容量硬阈：512 MiB（0.5GB，达到即阻断）。"
+  - key: DeletionConfirmNode.DefaultMaxFiles
+    env: JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_MAX_FILES
+    type: int
+    default: 200000
+    fail_safe: true
+    group: guard
+    description: "DefaultMaxFiles（guard）"
+  - key: DeletionConfirmNode.DefaultBudgetMs
+    env: JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_BUDGET_MS
+    type: int
+    default: 1500
+    fail_safe: true
+    group: guard
+    description: "DefaultBudgetMs（guard）"
+  - key: DeletionConfirmNode.DefaultMaxDeleteFiles
+    env: JCC_PARAM_DELETION_CONFIRM_NODE_DEFAULT_MAX_DELETE_FILES
+    type: int
+    default: 1000
+    fail_safe: true
+    group: guard
+    description: "DefaultMaxDeleteFiles（guard）"
+  - key: MtpPerturbationNode.MaxRecords
+    env: JCC_PARAM_MTP_PERTURBATION_NODE_MAX_RECORDS
+    type: int
+    default: 100
+    fail_safe: true
+    group: guard
+    description: "MaxRecords（guard）"
+  - key: MtpPerturbationNode.LengthDeviationThreshold
+    env: JCC_PARAM_MTP_PERTURBATION_NODE_LENGTH_DEVIATION_THRESHOLD
+    type: int
+    default: 2
+    fail_safe: true
+    group: guard
+    description: "LengthDeviationThreshold（guard）"
+  - key: ConfigMigrationRunner.HistoryLimit
+    env: JCC_PARAM_CONFIG_MIGRATION_RUNNER_HISTORY_LIMIT
+    type: int
+    default: 10
+    fail_safe: true
+    group: guard
+    description: "版本标记里最多保留的记录条数 —— 只留最近几步，避免文件随时间无限增长。"
+  - key: TokenRefreshScheduler.DurationMs
+    env: JCC_PARAM_TOKEN_REFRESH_SCHEDULER_DURATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: guard
+    description: "TokenRefreshScheduler Duration（时长；默认 5 分钟）"
+  - key: RemotePolicyOptions.DurationMs
+    env: JCC_PARAM_REMOTE_POLICY_OPTIONS_DURATION_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: guard
+    description: "RemotePolicyOptions Duration（时长；默认 10 分钟）"
+  - key: RemotePolicyOptions.Duration1Ms
+    env: JCC_PARAM_REMOTE_POLICY_OPTIONS_DURATION1_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: guard
+    description: "RemotePolicyOptions Duration（时长；默认 15 分钟）"
+  - key: CommitConstraintEchoChecker.DurationMs
+    env: JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "CommitConstraintEchoChecker Duration（时长；默认 500 毫秒）"
+  - key: CommitConstraintEchoChecker.Duration1Ms
+    env: JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION1_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "CommitConstraintEchoChecker Duration（时长；默认 500 毫秒）"
+  - key: CommitConstraintEchoChecker.Duration2Ms
+    env: JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION2_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "CommitConstraintEchoChecker Duration（时长；默认 500 毫秒）"
+  - key: LlmAutoModeClassifier.CacheTtlMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_CACHE_TTL_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: guard
+    description: "LlmAutoModeClassifier CacheTtl（时长；默认 30 分钟）"
+  - key: LlmAutoModeClassifier.BudgetTtlMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_BUDGET_TTL_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: guard
+    description: "LlmAutoModeClassifier BudgetTtl（时长；默认 30 分钟）"
+  - key: LlmAutoModeClassifier.ExpirationScanFrequencyMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_EXPIRATION_SCAN_FREQUENCY_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: guard
+    description: "LlmAutoModeClassifier ExpirationScanFrequency（时长；默认 2 分钟）"
+  - key: LlmAutoModeClassifier.ExpirationScanFrequency1Ms
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_EXPIRATION_SCAN_FREQUENCY1_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: guard
+    description: "LlmAutoModeClassifier ExpirationScanFrequency（时长；默认 2 分钟）"
+  - key: SandboxIpcClient.CancelAfterMs
+    env: JCC_PARAM_SANDBOX_IPC_CLIENT_CANCEL_AFTER_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: guard
+    description: "SandboxIpcClient CancelAfter（时长；默认 1 分钟）"
+  - key: PermissionExplainerService.DefaultTimeoutMs
+    env: JCC_PARAM_PERMISSION_EXPLAINER_SERVICE_DEFAULT_TIMEOUT_MS
+    type: long
+    default: 20000
+    fail_safe: true
+    group: guard
+    description: "PermissionExplainerService DefaultTimeout（时长；默认 20 秒）"
+  - key: PermissionManager.CacheExpirationMs
+    env: JCC_PARAM_PERMISSION_MANAGER_CACHE_EXPIRATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: guard
+    description: "PermissionManager CacheExpiration（时长；默认 5 分钟）"
+  - key: PermissionManager.DurationMs
+    env: JCC_PARAM_PERMISSION_MANAGER_DURATION_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: guard
+    description: "PermissionManager Duration（时长；默认 30 分钟）"
+  - key: ClusterPlanApprovalHookManager.DefaultTimeoutMs
+    env: JCC_PARAM_CLUSTER_PLAN_APPROVAL_HOOK_MANAGER_DEFAULT_TIMEOUT_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: guard
+    description: "ClusterPlanApprovalHookManager DefaultTimeout（时长；默认 1 分钟）"
+  - key: SubagentStopHookManager.HookTimeoutMs
+    env: JCC_PARAM_SUBAGENT_STOP_HOOK_MANAGER_HOOK_TIMEOUT_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: guard
+    description: "SubagentStopHookManager HookTimeout（时长；默认 1 分钟）"
+  - key: InteractiveHandler.WaitTimeoutMs
+    env: JCC_PARAM_INTERACTIVE_HANDLER_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: guard
+    description: "InteractiveHandler WaitTimeout（时长；默认 10 秒）"
+  - key: InteractiveHandler.WaitTimeout1Ms
+    env: JCC_PARAM_INTERACTIVE_HANDLER_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: guard
+    description: "InteractiveHandler WaitTimeout（时长；默认 10 秒）"
+  - key: SwarmWorkerHandler.LeaderResponseTimeoutMs
+    env: JCC_PARAM_SWARM_WORKER_HANDLER_LEADER_RESPONSE_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: guard
+    description: "SwarmWorkerHandler LeaderResponseTimeout（时长；默认 30 秒）"
+  - key: AsyncHookRegistry.TimeoutMs
+    env: JCC_PARAM_ASYNC_HOOK_REGISTRY_TIMEOUT_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: guard
+    description: "AsyncHookRegistry Timeout（时长；默认 15 秒）"
+  - key: HookEventBroadcaster.DurationMs
+    env: JCC_PARAM_HOOK_EVENT_BROADCASTER_DURATION_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: guard
+    description: "HookEventBroadcaster Duration（时长；默认 1 秒）"
+  - key: ConfigChangeNotifier.DurationMs
+    env: JCC_PARAM_CONFIG_CHANGE_NOTIFIER_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "ConfigChangeNotifier Duration（时长；默认 500 毫秒）"
+  - key: ConfigRoot.CacheSlidingExpirationMs
+    env: JCC_PARAM_CONFIG_ROOT_CACHE_SLIDING_EXPIRATION_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: guard
+    description: "ConfigRoot CacheSlidingExpiration（时长；默认 30 分钟）"
+  - key: ServiceRegistration.ExpirationScanFrequencyMs
+    env: JCC_PARAM_SERVICE_REGISTRATION_EXPIRATION_SCAN_FREQUENCY_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: guard
+    description: "ServiceRegistration ExpirationScanFrequency（时长；默认 5 分钟）"
+  - key: RemoteSettingsOptions.DurationMs
+    env: JCC_PARAM_REMOTE_SETTINGS_OPTIONS_DURATION_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: guard
+    description: "RemoteSettingsOptions Duration（时长；默认 15 分钟）"
+  - key: RemoteSettingsOptions.Duration1Ms
+    env: JCC_PARAM_REMOTE_SETTINGS_OPTIONS_DURATION1_MS
+    type: long
+    default: 1200000
+    fail_safe: true
+    group: guard
+    description: "RemoteSettingsOptions Duration（时长；默认 20 分钟）"
+  - key: FastModeService.DurationMs
+    env: JCC_PARAM_FAST_MODE_SERVICE_DURATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: guard
+    description: "FastModeService Duration（时长；默认 5 分钟）"
+  - key: InteractiveHandler.GracePeriodMs
+    env: JCC_PARAM_INTERACTIVE_HANDLER_GRACE_PERIOD_MS
+    type: int
+    default: 200
+    fail_safe: true
+    group: guard
+    description: "权限弹窗交互后的宽限期（毫秒），避免误触"
+  - key: CommandDangerClassifier.MaxIndirectDepth
+    env: JCC_PARAM_COMMAND_DANGER_CLASSIFIER_MAX_INDIRECT_DEPTH
+    type: int
+    default: 4
+    fail_safe: true
+    group: guard
+    description: "危险命令分类的间接命令展开最大深度"
+  - key: InteractiveHandler.AutoApproveConfidenceThreshold
+    env: JCC_PARAM_INTERACTIVE_HANDLER_AUTO_APPROVE_CONFIDENCE_THRESHOLD
+    type: double
+    default: 0.85
+    fail_safe: true
+    group: guard
+    description: "分类器自动批准所需的最低置信度"
+  - key: PsAstParser.MaxCacheSize
+    env: JCC_PARAM_PS_AST_PARSER_MAX_CACHE_SIZE
+    type: int
+    default: 256
+    fail_safe: true
+    group: guard
+    description: "PowerShell AST 解析缓存条目上限"
+  - key: MtpPerturbationNode.AnomalyThreshold
+    env: JCC_PARAM_MTP_PERTURBATION_NODE_ANOMALY_THRESHOLD
+    type: int
+    default: 3
+    fail_safe: true
+    group: guard
+    description: "MTP 扰动防御连续异常触发阈值"
+  - key: LlmAutoModeClassifier.BudgetEntryLimit
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_BUDGET_ENTRY_LIMIT
+    type: int
+    default: 1024
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器预算缓存条目上限"
+  - key: LlmAutoModeClassifier.CacheEntryLimit
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_CACHE_ENTRY_LIMIT
+    type: int
+    default: 512
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器结果缓存条目上限"
+  - key: LlmAutoModeClassifier.DefaultMaxCallsPerTask
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_DEFAULT_MAX_CALLS_PER_TASK
+    type: int
+    default: 10
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器单任务默认最大调用次数"
+  - key: LlmAutoModeClassifier.DefaultTimeoutMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 2500
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器默认超时（毫秒）"
+  - key: LlmAutoModeClassifier.MaxCacheDirectoryLength
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_DIRECTORY_LENGTH
+    type: int
+    default: 2048
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存目录路径最大长度"
+  - key: LlmAutoModeClassifier.MaxCacheIdentityLength
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_IDENTITY_LENGTH
+    type: int
+    default: 256
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存身份字段最大长度"
+  - key: LlmAutoModeClassifier.MaxCacheParameterBytes
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_PARAMETER_BYTES
+    type: int
+    default: 16384
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存参数最大字节数"
+  - key: LlmAutoModeClassifier.MaxCacheParameters
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_PARAMETERS
+    type: int
+    default: 32
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存参数最多个数"
+  - key: LlmAutoModeClassifier.MaxCacheReasonLength
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_CACHE_REASON_LENGTH
+    type: int
+    default: 256
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器缓存理由最大长度"
+  - key: LlmAutoModeClassifier.MaxOperationFieldLength
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_OPERATION_FIELD_LENGTH
+    type: int
+    default: 256
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器操作字段最大长度"
+  - key: LlmAutoModeClassifier.MaxTimeoutMs
+    env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_MAX_TIMEOUT_MS
+    type: int
+    default: 3000
+    fail_safe: true
+    group: guard
+    description: "LLM 自动模式分类器超时上限（毫秒）"
+  - key: DockerSandboxProvider.ContainerCreateTimeoutMs
+    env: JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_CREATE_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: guard
+    description: "Docker 沙箱创建容器超时（毫秒）"
+  - key: DockerSandboxProvider.ContainerRemoveTimeoutMs
+    env: JCC_PARAM_DOCKER_SANDBOX_PROVIDER_CONTAINER_REMOVE_TIMEOUT_MS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: guard
+    description: "Docker 沙箱移除容器超时（毫秒）"
+  - key: DockerSandboxProvider.ExecuteTimeoutMs
+    env: JCC_PARAM_DOCKER_SANDBOX_PROVIDER_EXECUTE_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: guard
+    description: "Docker 沙箱执行命令默认超时（毫秒）"

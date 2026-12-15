@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Configuration.FeatureFlags;
 
 /// <summary>
 /// 开关/阈值定义 — ADR 0213。
-/// <para>默认值、环境变量名、分组与说明的唯一来源是 <c>resources/config/feature_flags.yaml</c>。</para>
+/// <para>默认值、环境变量名、分组与说明的唯一来源是 <c>resources/config/feature_flags/</c> 分域目录（原单文件按 group 拆分）。</para>
 /// </summary>
 /// <param name="Key">C# 侧键名（与 <c>JccFeatureFlag</c> 成员名一致，枚举定义在 Configuration 程序集）。</param>
 /// <param name="Env">环境变量名（部署覆盖）。</param>
@@ -21,12 +21,12 @@ public sealed record FeatureFlagDefinition(
     string Description);
 
 /// <summary>
-/// 安全开关与阈值目录 — 从内嵌 <c>resources/config/feature_flags.yaml</c> 读取。
-/// <para>解析失败即抛错（fail-closed）；未知字段直接判非法。</para>
+/// 安全开关与阈值目录 — 从内嵌的 <c>resources/config/feature_flags/*.yaml</c> 分域文件合并读取。
+/// <para>解析失败即抛错（fail-closed）；未知字段直接判非法；跨文件 key 重复即抛错。</para>
 /// </summary>
 public static class FeatureFlagCatalog {
-    /// <summary>内嵌资源名。</summary>
-    public const string ResourceName = "JoinCode.Configuration.feature_flags.yaml";
+    /// <summary>内嵌资源名前缀（LogicalName 为 前缀 + 文件名，如 flags.yaml / params-llm.yaml）。</summary>
+    public const string ResourceNamePrefix = "JoinCode.Configuration.feature_flags.";
 
     private static readonly Lazy<FeatureFlagCatalogData> SharedLazy =
         new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -45,17 +45,17 @@ public static class FeatureFlagCatalog {
             throw Fail(source, root, $"schema_version 只支持 '1'，实际为 '{schemaVersion}'");
         }
 
-        var flags = ParseSection(root, "flags", source);
-        var thresholds = ParseSection(root, "thresholds", source);
+        var flags = ParseSection(root, "flags", source).ToFrozenDictionary(StringComparer.Ordinal);
+        var thresholds = ParseSection(root, "thresholds", source).ToFrozenDictionary(StringComparer.Ordinal);
         // parameters 段（ADR 0213 扩展）：可选，缺失时为空，兼容旧 YAML。
         var parameters = root.Children.TryGetValue(new YamlScalarNode("parameters"), out var paramNode)
             && paramNode is YamlSequenceNode paramSeq && paramSeq.Children.Count > 0
-                ? ParseSection(root, "parameters", source)
+                ? ParseSection(root, "parameters", source).ToFrozenDictionary(StringComparer.Ordinal)
                 : FrozenDictionary<string, FeatureFlagDefinition>.Empty;
         return new FeatureFlagCatalogData(flags, thresholds, parameters);
     }
 
-    private static FrozenDictionary<string, FeatureFlagDefinition> ParseSection(
+    private static Dictionary<string, FeatureFlagDefinition> ParseSection(
         YamlMappingNode root, string sectionName, string source) {
         if (!root.Children.TryGetValue(new YamlScalarNode(sectionName), out var node)
             || node is not YamlSequenceNode sequence || sequence.Children.Count == 0) {
@@ -83,16 +83,88 @@ public static class FeatureFlagCatalog {
                 throw Fail(source, map, $"'{sectionName}' 中 key '{definition.Key}' 重复");
             }
         }
-        return result.ToFrozenDictionary(StringComparer.Ordinal);
+        return result;
     }
 
     private static FeatureFlagCatalogData Load() {
         var assembly = typeof(FeatureFlagCatalog).Assembly;
-        using var stream = assembly.GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidOperationException(
-                $"[FEATURE-FLAG-RESOURCE-MISSING] 未找到内嵌资源 '{ResourceName}'；检查 Abstractions.Primitives.Configuration.csproj 的 EmbeddedResource 声明");
-        using var reader = new StreamReader(stream);
-        return Parse(reader.ReadToEnd(), "embedded:" + ResourceName);
+        var names = new List<string>();
+        foreach (var name in assembly.GetManifestResourceNames()) {
+            if (name.StartsWith(ResourceNamePrefix, StringComparison.Ordinal)
+                && name.EndsWith(".yaml", StringComparison.Ordinal)) {
+                names.Add(name);
+            }
+        }
+        names.Sort(StringComparer.Ordinal);
+        if (names.Count == 0) {
+            throw new InvalidOperationException(
+                $"[FEATURE-FLAG-RESOURCE-MISSING] 未找到内嵌资源 '{ResourceNamePrefix}*.yaml'；检查 Abstractions.Primitives.Shared.csproj 的 EmbeddedResource 声明");
+        }
+
+        var flags = new Dictionary<string, FeatureFlagDefinition>(StringComparer.Ordinal);
+        var thresholds = new Dictionary<string, FeatureFlagDefinition>(StringComparer.Ordinal);
+        var parameters = new Dictionary<string, FeatureFlagDefinition>(StringComparer.Ordinal);
+        foreach (var resourceName in names) {
+            using var stream = assembly.GetManifestResourceStream(resourceName)
+                ?? throw new InvalidOperationException(
+                    $"[FEATURE-FLAG-RESOURCE-MISSING] 未找到内嵌资源 '{resourceName}'；检查 Abstractions.Primitives.Shared.csproj 的 EmbeddedResource 声明");
+            using var reader = new StreamReader(stream);
+            var (fragmentFlags, fragmentThresholds, fragmentParameters) =
+                ParseFragment(reader.ReadToEnd(), "embedded:" + resourceName);
+            MergeSection(flags, fragmentFlags, "flags", resourceName);
+            MergeSection(thresholds, fragmentThresholds, "thresholds", resourceName);
+            MergeSection(parameters, fragmentParameters, "parameters", resourceName);
+        }
+        if (flags.Count == 0 || thresholds.Count == 0) {
+            throw new InvalidOperationException(
+                "[FEATURE-FLAG-CONFIG] 分域目录合并后 flags/thresholds 不得为空");
+        }
+        return new FeatureFlagCatalogData(
+            flags.ToFrozenDictionary(StringComparer.Ordinal),
+            thresholds.ToFrozenDictionary(StringComparer.Ordinal),
+            parameters.ToFrozenDictionary(StringComparer.Ordinal));
+    }
+
+    /// <summary>解析单个分域文件：至少含一个段，缺失的段视为空。</summary>
+    private static (Dictionary<string, FeatureFlagDefinition> Flags,
+        Dictionary<string, FeatureFlagDefinition> Thresholds,
+        Dictionary<string, FeatureFlagDefinition> Parameters) ParseFragment(string yaml, string source) {
+        var root = ParseRoot(yaml, source);
+        var schemaVersion = ReadScalar(root, "schema_version") ?? "1";
+        if (schemaVersion != "1") {
+            throw Fail(source, root, $"schema_version 只支持 '1'，实际为 '{schemaVersion}'");
+        }
+        var flags = ParseOptionalSection(root, "flags", source);
+        var thresholds = ParseOptionalSection(root, "thresholds", source);
+        var parameters = ParseOptionalSection(root, "parameters", source);
+        if (flags.Count == 0 && thresholds.Count == 0 && parameters.Count == 0) {
+            throw Fail(source, root, "分域文件至少要包含 flags/thresholds/parameters 之一且非空");
+        }
+        return (flags, thresholds, parameters);
+    }
+
+    private static Dictionary<string, FeatureFlagDefinition> ParseOptionalSection(
+        YamlMappingNode root, string sectionName, string source) {
+        if (!root.Children.TryGetValue(new YamlScalarNode(sectionName), out var node)) {
+            return new Dictionary<string, FeatureFlagDefinition>(StringComparer.Ordinal);
+        }
+        if (node is not YamlSequenceNode sequence || sequence.Children.Count == 0) {
+            throw Fail(source, node, $"'{sectionName}' 必须是非空序列");
+        }
+        return ParseSection(root, sectionName, source);
+    }
+
+    private static void MergeSection(
+        Dictionary<string, FeatureFlagDefinition> target,
+        Dictionary<string, FeatureFlagDefinition> fragment,
+        string sectionName,
+        string resourceName) {
+        foreach (var pair in fragment) {
+            if (!target.TryAdd(pair.Key, pair.Value)) {
+                throw new InvalidOperationException(
+                    $"[FEATURE-FLAG-CONFIG] {resourceName}: '{sectionName}' 中 key '{pair.Key}' 与其他分域文件重复");
+            }
+        }
     }
 
     /// <summary>读取布尔开关：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
@@ -153,7 +225,7 @@ public static class FeatureFlagCatalog {
         else if (data.Parameters.TryGetValue(key, out var p)) definition = p;
         if (definition is null) {
             throw new InvalidOperationException(
-                $"[FEATURE-FLAG-CONFIG] thresholds/parameters 均未登记 '{key}'；请在 resources/config/feature_flags.yaml 补充定义");
+                $"[FEATURE-FLAG-CONFIG] thresholds/parameters 均未登记 '{key}'；请在 resources/config/feature_flags/ 对应分域文件补充定义");
         }
         if (definition.Type != expectedType) {
             throw new InvalidOperationException(
@@ -167,7 +239,7 @@ public static class FeatureFlagCatalog {
         return source.TryGetValue(key, out var definition)
             ? definition
             : throw new InvalidOperationException(
-                $"[FEATURE-FLAG-CONFIG] {section} 未登记 '{key}'；请在 resources/config/feature_flags.yaml 补充定义");
+                $"[FEATURE-FLAG-CONFIG] {section} 未登记 '{key}'；请在 resources/config/feature_flags/ 对应分域文件补充定义");
     }
 
     /// <summary>读取浮点参数：环境变量优先，未设置/非法回退 YAML 默认值。</summary>
@@ -207,7 +279,7 @@ public static class FeatureFlagCatalog {
         var parameters = Default.Parameters;
         if (!parameters.TryGetValue(key, out var definition)) {
             throw new InvalidOperationException(
-                $"[FEATURE-FLAG-CONFIG] parameters 未登记 '{key}'；请在 resources/config/feature_flags.yaml 补充定义");
+                $"[FEATURE-FLAG-CONFIG] parameters 未登记 '{key}'；请在 resources/config/feature_flags/ 对应分域文件补充定义");
         }
         // double 与 float 在读取侧都用 double 解析，互相兼容。
         var compatible = expectedType == definition.Type

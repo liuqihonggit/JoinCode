@@ -52,6 +52,11 @@ jobs:
         shell: bash
         run: timeout 30 python3 non_deliverables_tools/scripts/Gen-UserReferenceDocs.py --check
 
+      # 组织层参考页（参数分域总表 / 错误词典 / 门禁索引）同理：数据源变更后必须重跑生成。
+      - name: Verify generated org reference docs
+        shell: bash
+        run: timeout 60 python3 non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py --check
+
   # 契约面改动专用闸门（PR #723 事故）：`Build` 只编 source-only 的 Pack.slnx（设计如此，跳过 tests），
   # 于是「接口加一个参数、4 个测试 fake 没跟」漂移要等 9 个测试 job 各自编到才暴露 —— 一次红九份。
   # 这里在 PR 早期用全量解决方案（含 test/ 全部实现方）编一遍，让漂移变成 1 个红。

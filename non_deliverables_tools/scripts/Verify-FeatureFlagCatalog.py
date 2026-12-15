@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """安全开关与阈值/参数注册表门禁 — ADR 0213。
 
-检查 resources/config/feature_flags.yaml：
+检查 resources/config/feature_flags/*.yaml（分域目录，按 group 拆分，合并后校验）：
   1. schema_version 必须为 1；
   2. flags/thresholds/parameters 的 key 唯一、env 唯一、type 合法；
   3. flags 的 key 集合必须与 JccFeatureFlag 枚举成员一一对应；
@@ -25,7 +25,7 @@ import re
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-CATALOG_FILE = REPO / "resources/config/feature_flags.yaml"
+CATALOG_DIR = REPO / "resources/config/feature_flags"
 TUI_PARAMS_FILE = REPO / "native_tui/resources/tui_params.yml"
 TUI_SOURCE_ROOT = REPO / "native_tui"
 FEATURE_FLAG_ENUM_FILE = REPO / "modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs"
@@ -313,11 +313,22 @@ def verify_time_literals() -> None:
         fail(f"发现未接 YAML 的时长字面量（{len(offenders)} 处，改用 FeatureFlagCatalog.GetTimeSpan / 登记参数）: {offenders[:10]}")
 
 
+def load_catalog() -> tuple[dict[str, list[dict[str, str]]], list[pathlib.Path]]:
+    """读取分域目录并合并各段（跨文件重复 key/env 由 main 统一判红）。"""
+    files = sorted(CATALOG_DIR.glob("*.yaml"))
+    if not files:
+        fail(f"找不到开关目录分域文件: {CATALOG_DIR}/*.yaml")
+    merged: dict[str, list[dict[str, str]]] = {s: [] for s in SECTIONS}
+    for file in files:
+        document = parse_catalog(file.read_text(encoding="utf-8"))
+        for section in SECTIONS:
+            merged[section].extend(document[section])
+    return merged, files
+
+
 def main() -> None:
     """执行全部检查。"""
-    if not CATALOG_FILE.exists():
-        fail(f"找不到开关目录: {CATALOG_FILE}")
-    document = parse_catalog(CATALOG_FILE.read_text(encoding="utf-8"))
+    document, catalog_files = load_catalog()
     consumed_keys = collect_consumed_keys()
     enum_members = parse_enum_members(FEATURE_FLAG_ENUM_FILE)
 
@@ -359,7 +370,7 @@ def main() -> None:
     summary = (
         f"[OK] 开关目录通过：{len(document['flags'])} 开关 / "
         f"{len(document['thresholds'])} 阈值 / {len(document['parameters'])} 参数 / "
-        f"{tui_count} TUI 参数"
+        f"{tui_count} TUI 参数（分域 {len(catalog_files)} 文件）"
     )
     if "--json" in sys.argv:
         print(json.dumps({"ok": True, **{k: len(v) for k, v in document.items()}, "tui_params": tui_count}, ensure_ascii=False))

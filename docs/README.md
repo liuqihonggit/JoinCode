@@ -50,17 +50,17 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 | 类型 | 落点 | 判据 |
 |------|------|------|
+| 2026-12-16 | 新增 TASK277 + ADR 0213 §15：**组织层可读性——参数分域、错误词典与门禁索引**。把 7945 行 / 1117 参数的单体 `feature_flags.yaml` 按 group 拆为 `resources/config/feature_flags/` 16 个分域文件（`flags.yaml`、`thresholds.yaml`、`params-<group>.yaml` ×14），加载器合并内嵌资源、跨文件重复 key 抛错、门禁聚合校验，计数不变（10 开关 / 6 阈值 / 1117 参数 / 97 TUI 参数）；新增 `resources/errors/catalog.yaml`（33 个 `ErrorCode` + 23 个 `ToolErrorCode`，含含义/原因/下一步）与 `Verify-ErrorCatalog.py` 枚举对账门禁；新增 `Sync-OrgReferenceDocs.py` 生成 `docs/reference/params.md`（域导航 + 全表）、`errors.md`、`gates.md`（38 个门禁脚本索引 + CI 接线）并以 `--check` 接入 `ci-architecture.yml`，`Verify-ErrorCatalog.py` 接入 `ci-unit-tests.yml`；已有 `env-vars.md`（156）/`slash-commands.md`（97）继续由源码生成，不重复造手写 YAML。slnx 0/0（3m04s）；Reasoning 385、Composition 1513 通过（1 已知环境失败）；真机 `/doctor params` 分域后仍正常且环境变量覆盖生效。 |
 | 2026-12-16 | 新增 TASK275 + ADR 0213 §14：**Options 默认值与硬编码阈值迁移第四批**。前九阶段只覆盖 const 与默认参数，本轮从「非 const 阈值字面量」扫描入手，一次性迁移 128 项：主目录 990 → **1117** 参数（+127）、TUI 96 → **97**（+1）；`ReasoningOptions`/`ContextFoldThresholds`/`OutputLoopConfig`/`ShellExecutionConfig`/`V2BridgeConfig`/`BridgePollIntervalConfig`/`BridgeWorkPollOptions`/`V1+V2ReplBridgeTransport`/`ActorBase`/`AutoDreamConfig`/`CronJitterConfig`/`LspToolHandlers`/`DockerSandboxProvider`/`HousekeepingService`/`MemoryManagementToolHandlers`/`MemorySearchHistory` 等属性默认值直读 `FeatureFlagCatalog`，方法体阈值改局部读取，默认参数（7 个清理方法、`OutputLoopDetector` 构造 6 参数、`ActorBackpressure` 构造、`MemorySearchHistory`、`ToolResultItem` 构造）改可空 fallback；`ToolFoldingPolicy.MaxToolOutputLines` 转 `static readonly` 进 TUI 目录；台账 328 → **327** 项（compiletime=36）。门禁 `1117 参数 / 97 TUI 参数` 通过；slnx 与 3 个 slnx 外 UI 工程 0/0；18 个测试工程 **10428** 项通过；真机 `/doctor params` 展示 `ReasoningOptions.MaxNodes`/`ActorBase.AskTimeoutMs`/`V2BridgeConfig.HttpTimeoutMs` 且环境变量覆盖生效。 |
 | 全局规范 / 跨模块架构决策 | `{状态}/adr/<主题>/` | 有"替代方案取舍"、长期约束所有人和所有未来改动 |
 | 方案设计（可含多个候选） | `{状态}/design/` | 描述"怎么设计"，尚未收敛为规范 |
 | 一次性执行（迁移/对齐/功能实现） | `{状态}/task/` | 有明确完成态，完成后价值递减 |
 | 缺陷修复记录 | `{状态}/fix/` | 复现 → 根因 → 修复 → 验收 |
 | 重构记录 | `{状态}/refactor/` | 结构调整、行为不变 |
-| 面向用户的全量参考表 | [`reference/`](reference/) | **生成物**：命令 / 参数 / 环境变量 / 配置文件，禁止手改（见下） |
+| 面向用户的全量参考表 | [`reference/`](reference/) | **生成物**：命令 / 参数 / 环境变量 / 配置文件 / 错误词典 / 门禁索引，禁止手改（见下） |
 
-[`reference/`](reference/) 不是决策记录，而是 `non_deliverables_tools/scripts/Gen-UserReferenceDocs.py`
-从源码特性（`[ChatCommand]` / `[CliOption]` / `CliArgParser.g.cs` / `AppDataPaths`）抽取的用户手册附件。
-改命令或参数后重跑该脚本刷新；README 只保留 3 屏上手 + 指向这里的链接，长表格一律进 `reference/`。
+[`reference/`](reference/) 不是决策记录，而是脚本生成的用户手册附件：
+`Gen-UserReferenceDocs.py` 从源码特性（`[ChatCommand]` / `[CliOption]` / `CliArgParser.g.cs` / `AppDataPaths`）抽取命令/参数/环境变量/配置文件；`Sync-OrgReferenceDocs.py` 从组织层 YAML 与门禁脚本生成 `params.md` / `errors.md` / `gates.md`。改源码或数据源后重跑对应脚本刷新；README 只保留 3 屏上手 + 指向这里的链接，长表格一律进 `reference/`。
 
 **判定口诀：将来是否有人会违反它？** 会 —— ADR；只是"做过这件事" —— TASK / FIX / REFACTOR。
 

@@ -1,0 +1,48 @@
+# 门禁脚本索引
+
+> ⚠️ 本文件由 `non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 生成，**不要手改**；改数据源后运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 重新生成（CI 校验是否过期）。
+
+> 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
+
+共 **38** 个门禁脚本。
+
+| 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
+|---|---|---|
+| [`Verify-AnalyzerGuidance.py`](../../non_deliverables_tools/scripts/Verify-AnalyzerGuidance.py) | AI 引导式诊断契约审计（ADR 0207）。 | —（本地） |
+| [`Verify-AnalyzerRuleIds.py`](../../non_deliverables_tools/scripts/Verify-AnalyzerRuleIds.py) | 扫描 [AnalyzerRule] 的 Id 唯一性与号段占用。 | —（本地） |
+| [`Verify-AtomicFileSingleWriter.py`](../../non_deliverables_tools/scripts/Verify-AtomicFileSingleWriter.py) | 原子文件写入门禁：租约 + 临时文件 + rename 只允许存在于 AtomicFile.cs。 | `ci-unit-tests.yml` |
+| [`Verify-BuildCoverage.py`](../../non_deliverables_tools/scripts/Verify-BuildCoverage.py) | 构建覆盖门禁（ADR 0210）。 | `ci-architecture.yml` |
+| [`Verify-Capabilities.py`](../../non_deliverables_tools/scripts/Verify-Capabilities.py) | 能力/插件清单一致性门禁（TASK169 P4）。 | `ci-unit-tests.yml` |
+| [`Verify-CliNodeInheritance.py`](../../non_deliverables_tools/scripts/Verify-CliNodeInheritance.py) | G2 节点继承的生产落地门禁（TASK097 §14）：node.inherit.yaml 叠加文件必须真的生效。 | `ci-unit-tests.yml` |
+| [`Verify-ComponentReferences.py`](../../non_deliverables_tools/scripts/Verify-ComponentReferences.py) | 门禁：modules/** 方向的 ProjectReference 必须带「源码 / 打包组件」条件对。 | `ci-unit-tests.yml` |
+| [`Verify-ConstClassification.py`](../../non_deliverables_tools/scripts/Verify-ConstClassification.py) | 数值常量分类台账门禁 — ADR 0213 阶段三。 | `ci-unit-tests.yml` |
+| [`Verify-ErrorCatalog.py`](../../non_deliverables_tools/scripts/Verify-ErrorCatalog.py) | 运行时错误词典门禁 — ADR 0213 组织层扩展。 | `ci-unit-tests.yml` |
+| [`Verify-ExecutionToolRegistry.py`](../../non_deliverables_tools/scripts/Verify-ExecutionToolRegistry.py) | 执行工具治理注册表门禁 — ADR 0213。 | —（本地） |
+| [`Verify-ExplicitOrder.py`](../../non_deliverables_tools/scripts/Verify-ExplicitOrder.py) | 真机校验「显式顺序表」是否生效 — 启动 jcc 比对实际装配顺序与 YAML 声明。 | `ci-unit-tests.yml` |
+| [`Verify-FailFastConsumers.py`](../../non_deliverables_tools/scripts/Verify-FailFastConsumers.py) | TASK100 S10 / §25.7 D6 — 锁住「实例型消费点必须显式开启 failFastOnMissing」。 | `ci-unit-tests.yml` |
+| [`Verify-FastRunnerSubset.py`](../../non_deliverables_tools/scripts/Verify-FastRunnerSubset.py) | 校验 fastrunner 用例集是正式测试集的子集（ADR 0186）。 | `ci-unit-tests.yml` |
+| [`Verify-FeatureFlagCatalog.py`](../../non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py) | 安全开关与阈值/参数注册表门禁 — ADR 0213。 | `ci-unit-tests.yml` |
+| [`Verify-HonestyChecklist.py`](../../non_deliverables_tools/scripts/Verify-HonestyChecklist.py) | 诚实清单一致性门禁 —— resources/honesty/checklist.yaml 与它的可视化文档必须同源。 | `ci-unit-tests.yml` |
+| [`Verify-LineEndings.py`](../../non_deliverables_tools/scripts/Verify-LineEndings.py) | 仓库行尾门禁 — 索引中的文本文件必须存 LF。 | `ci-unit-tests.yml` |
+| [`Verify-NoBareTaskCompletionSource.py`](../../non_deliverables_tools/scripts/Verify-NoBareTaskCompletionSource.py) | JCC 门禁：生产代码禁止裸 TaskCompletionSource（ADR 0200）。 | `ci-unit-tests.yml` |
+| [`Verify-NoHandwrittenNodeFactory.py`](../../non_deliverables_tools/scripts/Verify-NoHandwrittenNodeFactory.py) | 禁止新增手写节点工厂 — 「一个节点只在一处声明」的最后一道闸。 | `ci-unit-tests.yml` |
+| [`Verify-NoLockPrimitives.py`](../../non_deliverables_tools/scripts/Verify-NoLockPrimitives.py) | JCC4008 门禁：显式锁原语基线只减不增。 | `ci-unit-tests.yml` |
+| [`Verify-NoWarnCentralized.py`](../../non_deliverables_tools/scripts/Verify-NoWarnCentralized.py) | 豁免归零门禁（ADR 0210）。 | `ci-architecture.yml` |
+| [`Verify-NodeBridgeCapability.py`](../../non_deliverables_tools/scripts/Verify-NodeBridgeCapability.py) | TASK097 §15 — 锁住插件节点桥接与能力路由的架构约定。 | `ci-unit-tests.yml` |
+| [`Verify-NodeConsistency.py`](../../non_deliverables_tools/scripts/Verify-NodeConsistency.py) | 真机校验「节点表 ↔ 工厂 catalog ↔ 契约」三方一致 — 启动 jcc 读结构化 dump。 | `ci-unit-tests.yml` |
+| [`Verify-NodeFactoryCoverage.py`](../../non_deliverables_tools/scripts/Verify-NodeFactoryCoverage.py) | 真机校验「节点声明 ↔ 运行期工厂来源」的分类一致性 — 启动 jcc 读结构化 dump。 | `ci-unit-tests.yml` |
+| [`Verify-NullForgivingBudget.py`](../../non_deliverables_tools/scripts/Verify-NullForgivingBudget.py) | JCC11003 门禁：null-forgiving `!` 生产代码零容忍 + 测试代码存量只减不增。 | —（本地） |
+| [`Verify-ParkedParts.py`](../../non_deliverables_tools/scripts/Verify-ParkedParts.py) | 校验停放台账纪律 — 「未声明零件必须 parked；parked 必须交代原因、ADR、负责人、到期条件」。 | `ci-unit-tests.yml` |
+| [`Verify-PartCatalog.py`](../../non_deliverables_tools/scripts/Verify-PartCatalog.py) | 校验零件目录三方一致 — 「profile 声明 ↔ 零件目录 ↔ 工厂实现」。 | `ci-unit-tests.yml` |
+| [`Verify-ProfileFragments.py`](../../non_deliverables_tools/scripts/Verify-ProfileFragments.py) | 校验 profile 分片结构 — 「分片存在、无环、无重复 consumer:node、根清单完整」。 | `ci-unit-tests.yml` |
+| [`Verify-PromptYamlConsistency.py`](../../non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py) | 提示词 yml 一致性门禁（DSG055）。 | `ci-unit-tests.yml` |
+| [`Verify-RegistrationOrder.py`](../../non_deliverables_tools/scripts/Verify-RegistrationOrder.py) | 注册顺序表双向对账 — resources/orders.yaml 与源码实现必须完全一致。 | `ci-unit-tests.yml` |
+| [`Verify-ServiceClassification.py`](../../non_deliverables_tools/scripts/Verify-ServiceClassification.py) | 服务装配清单门禁 — `services/*.yaml` 必须覆盖零件目录里的每个服务，且条目只增不减。 | `ci-unit-tests.yml` |
+| [`Verify-SlashCommandPolicies.py`](../../non_deliverables_tools/scripts/Verify-SlashCommandPolicies.py) | 斜杠命令源码与生成物/权限策略对账 — ADR 0168「有参无权/有权无参编译期拦截」。 | `ci-unit-tests.yml` |
+| [`Verify-StyleGate.py`](../../non_deliverables_tools/scripts/Verify-StyleGate.py) | 风格门禁 — 全仓风格统一检查（TASK099 B7）。 | —（本地） |
+| [`Verify-TaskNumbering.py`](../../non_deliverables_tools/scripts/Verify-TaskNumbering.py) | TASK 编号唯一性门禁 — 防止任务文档重号复发。 | `ci-unit-tests.yml` |
+| [`Verify-ToolExecutionPolicy.py`](../../non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py) | 执行语义注册表门禁 — 把 node.yaml 的真实工具清单与 tool_execution.yaml 对齐（ADR 0173）。 | —（本地） |
+| [`Verify-ToolGroupNodes.py`](../../non_deliverables_tools/scripts/Verify-ToolGroupNodes.py) | 工具组三方一致性门禁 + profile 工具面对账表。 | `ci-unit-tests.yml` |
+| [`Verify-ToolParamNames.py`](../../non_deliverables_tools/scripts/Verify-ToolParamNames.py) | 真机验证：独立工具 exe 的参数名归一化与宿主路径一致。 | `ci-unit-tests.yml` |
+| [`Verify-ToolSurface.py`](../../non_deliverables_tools/scripts/Verify-ToolSurface.py) | 工具与命令表面四表对账（TASK168 S1）。 | `ci-unit-tests.yml` |
+| [`Verify-WarningSuppression.py`](../../non_deliverables_tools/scripts/Verify-WarningSuppression.py) | 警告抑制审计：三层载体（NoWarn / pragma / SuppressMessage）分类 + 分级建议。 | —（本地） |

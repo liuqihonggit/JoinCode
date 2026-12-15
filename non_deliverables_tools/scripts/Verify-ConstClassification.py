@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """数值常量分类台账门禁 — ADR 0213 阶段三。
 
-可调参数进 `resources/config/feature_flags.yaml` 的 parameters 段之后，
+可调参数进 `resources/config/feature_flags/ 分域目录` 的 parameters 段之后，
 仍然留在 C# 里的数值 const 必须有明确归类（为什么不能/不应运行期可调）。
 本脚本扫描生产代码里的数值常量和台账对账：
 
   1. 扫描到的每个数值常量都必须在台账中（file + name），否则 `[FAIL]` 并提示
-     「迁入 feature_flags.yaml parameters，或在台账登记分类与原因」；
+     「迁入 feature_flags 分域目录 parameters，或在台账登记分类与原因」；
   2. 台账中类型与源码不一致、分类非法或为 `unclassified` 均 `[FAIL]`；
   3. 台账里已不存在的条目（已迁移/已删除）视为过期，`[FAIL]` 要求清理。
 
@@ -133,7 +133,7 @@ def write_ledger() -> None:
                 new_entries.setdefault(file, {})[name] = [ctype, "unclassified", "类型变更，请复核归类"]
                 retyped += 1
             else:
-                new_entries.setdefault(file, {})[name] = [ctype, "unclassified", "新增常量：迁入 feature_flags.yaml parameters，或在此登记分类与原因"]
+                new_entries.setdefault(file, {})[name] = [ctype, "unclassified", "新增常量：迁入 feature_flags 分域目录 parameters，或在此登记分类与原因"]
                 added += 1
 
     stale = 0
@@ -174,7 +174,7 @@ def main() -> None:
         for name, ctype in sorted(items.items()):
             entry = entries.get(file, {}).get(name)
             if entry is None:
-                errors.append(f"新增未登记常量 {file}::{name} ({ctype}) — 迁入 feature_flags.yaml parameters 或在台账登记归类")
+                errors.append(f"新增未登记常量 {file}::{name} ({ctype}) — 迁入 feature_flags 分域目录 parameters 或在台账登记归类")
                 continue
             if not isinstance(entry, list) or len(entry) != 3:
                 errors.append(f"台账条目格式非法 {file}::{name}（应为 [type, category, reason]）")

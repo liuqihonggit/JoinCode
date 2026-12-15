@@ -45,8 +45,10 @@
 |---|---|---|
 | 无授权删除 | `jcc mcp_call delete_path {"path":".xxx/abtest/a.txt"}` | 拒绝：`删除需要人类授权`，文件仍在 |
 | 只读预览 | `jcc mcp_call delete_path {"path":".xxx/abtest/a.txt","dry_run":true}` | 返回事实与指纹，文件仍在 |
-| 主管审核通过 | 需要 Bypass/Unattended 真机 + 可用模型 | ❌ 本机 DeepSeek Key 401，未跑通 |
-| PowerShell 删除 | `jcc mcp_call powershell {...}` | 待跑 |
+| 主管审核通过 | 需要 Bypass/Unattended 真机 + 可用模型 | ❌ 本机 DeepSeek Key 401，未跑通（stub 覆盖 approve/reject/needPreview） |
+| PowerShell 删除（5.1） | `JCC_USE_POWERSHELL_TOOL=1 jcc mcp_call powershell {"command":"Remove-Item .xxx/abtest/a.txt"}` | 直拦：`PowerShell 删除被阻断：当前执行器是 Windows PowerShell 5.1`，文件仍在 |
+| PowerShell 非删除命令 | 同上，`Get-ChildItem` | 放行（单测覆盖） |
+| 状态机回退/取消 | `DeletionJobTests.Backtrack_*` / `Cancelled_*` | 回退后可重新批准；执行后回退抛错；取消后终态 |
 
 ## 5. 未完成 / 风险
 

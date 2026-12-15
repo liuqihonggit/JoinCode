@@ -7,7 +7,7 @@ namespace Tools.Handlers;
 [McpToolDispatch(ToolCategory.Shell)]
 public partial class ShellToolHandlers : ShellToolBase {
     /// <summary>命令默认超时（毫秒）— 与 `timeout` 参数默认值一致；时长记忆以此为下限</summary>
-    internal const int DefaultTimeoutMs = 180_000;
+    internal static readonly int DefaultTimeoutMs = FeatureFlagCatalog.GetInt("ShellToolHandlers.DefaultTimeoutMs"); // yaml默认 180000
 
     /// <summary>list 视图里托管任务最多列出的条数 — 宿主持有终态条目，长会话不做上限会淹没"正在跑"的那几条</summary>
     internal static readonly int MaxManagedTasksListed = FeatureFlagCatalog.GetInt("ShellToolHandlers.MaxManagedTasksListed"); // yaml默认 10

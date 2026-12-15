@@ -432,7 +432,7 @@ PR #1035 合入后用户要求 reset main 继续迁移。TASK235 仍留 15 个�
 <!-- 替代方案: 给 CLI 节点逐个加 Configuration 引用（违反依赖墙、每个 exe 多带配置程序集与 Yaml）；把 FeatureFlagCatalog 源码链接进每个工具节点并内嵌 YAML（13 份重复资源、双份编译）；保留白名单（留 27 行逃逸） -->
 <!-- 验证: slnx 0/0；5 个 CLI 节点与 3 原语工程 0/0；Verify-ComponentReferences 通过；门禁 858 参数 0 白名单（8.6s）+ 原白名单文件注入字面量判红；受影响定向测试 276 项全绿 -->
 
-## 11. 阶段七：台账收口——已可达未迁项、局部超参数与 WorkflowConstants 编译期常量（2026-12-16，TASK267）
+## 11. 阶段七：台账收口——已可达未迁项、局部超参数与 WorkflowConstants 编译期常量（2026-12-16，TASK268）
 
 PR #1038（TASK236）把参数目录下沉 Shared 并把时长字面量白名单清零后，用户追问「是不是可以继续清?」。按常量台账 + 作用域扫描复核，剩余 484 项里仍有三种可清的逃逸：TASK236 后已可达但仍标 `unreachable` 的 CLI 节点常量、散落在方法内的可调局部 `const`、以及因 C# 编译期约束滞留 `compiletime` 的 `WorkflowConstants` 时间/上限超参数。
 
@@ -462,3 +462,28 @@ PR #1038（TASK236）把参数目录下沉 Shared 并把时长字面量白名单
 <!-- 原因: 用户要求继续清；目录下沉后旧 unreachable 分类已过期，部分 local/compiletime 归类与真实作用域不符，且 WorkflowConstants 中的缓存容量/worktree 天数/QR TTL/折叠阈值/搜索上限都是典型可调超参数，不能因 C# const 语法永久硬编码 -->
 <!-- 替代方案: 停在 858 参数（留下 37 项可调硬编码并对用户谎称已清完）；直接全量改 151 项 compiletime（大量特性/数组尺寸/接口签名无收益且高风险）；把台账当静态文档只改计数不做作用域核对（分类语义失真） -->
 <!-- 验证: 门禁 895 参数/77 TUI + 孤立 key 负向判红；台账 442 项（compiletime=151/local=11/unreachable=3/internal=277）；slnx 与 NativeTui 工程 0/0；定向单测 4838 全绿；真机 /doctor 参数展示与环境变量覆盖生效 -->
+
+
+## 12. 阶段八：默认参数值的可空 fallback 批量迁移（2026-12-16，TASK269）
+
+TASK268 收口后用户再问「是不是可以继续清?」。台账 442 项里 `compiletime=151` 仍有 93 项理由为「默认参数值（C# 要求编译期常量）」——它们不是不能调，而是签名用了编译期默认值。本轮选其中 34 项业务可调阈值（超时/容量/次数/置信阈值）迁入目录。
+
+### D24：默认参数值改用「可空参数 + 方法内 fallback」
+- 类级常量多方法引用 → `static readonly = FeatureFlagCatalog.GetInt/GetLong/GetDouble("key"); // yaml默认 V`（29 项）。
+- 方法默认参数 → 参数类型改可空（`int?`/`long?`/`double?` = null）+ 方法内 `?? FeatureFlagCatalog.GetX("key")`（`MessageHealer.Heal`、`InteractiveHandler.ShouldAutoApprove`、`JwtUtils.GenerateToken/RefreshToken`、`FileStateCache` ctor、`StructuredPatchGenerator.Generate`、`NameNormalizer.NormalizeForMcp`）。调用点零改动；显式传值语义不变（含 `<= 0` 回落默认值的原逻辑）。
+- `guard_danger_classification` 补 `JoinCode.Abstractions.Configuration.FeatureFlags` 全局 using；跨 slnx 外的 `jcc_tool_file`、`NativeTui.Host` 单独编译 0/0。
+
+### D25：只迁业务可调值，协议/版本/特性/测试模拟保持
+- 迁入 34 项（895 → 929 参数）：`MemoryRecallMiddleware.MaxMemories`、`MessageHealer.DefaultMaxToolResultChars`、`QueryEngine.LoopIntervention.MaxLoopWarnings/MaxRepeatedToolCalls`、`PreRequestBudgetGuardMiddleware.PreventiveThreshold`、`LongRunningTaskRegistry.MaxRetries`、`ShellToolHandlers.DefaultTimeoutMs`、`ShellImageOutputDetector.MaxImageFileSizeBytes`、`BashSystemActuator.MaxSnapshotCount`、`WebFetchCache.MaxCacheSizeBytes/MaxDomainCheckEntries`、`ToolCapabilityGate.SampleLimit`、`CommandDangerClassifier.MaxIndirectDepth`、`InteractiveHandler.AutoApproveConfidenceThreshold`、`PsAstParser.MaxCacheSize`、`RemoteClientManager.MaxReconnectAttempts`、`MultiFieldAnalyzer.FieldThreshold`、`CronToolHandlers.MaxTasks`、`BridgePointer.MaxWorktreeFanout`、`JwtUtils.DefaultExpirationSeconds`、`ClusterPlanValidator.MaxFileOverlap`、`GoalEngine.Runtime.StagnationMaxTurnsThreshold`、`GoalRetryPolicy.AcceptThreshold/MaxRetryWithPatch`、`TranscriptFileWriter.MaxPastedContentLength`、`FilePatchCommands.MaxDiagnosticDiffs`、`RgEngine.LineParallelThresholdLines/MmapThresholdBytes`、`HistorySeeder.MaxProjectSessions`、`NotebookReader.LargeOutputThreshold`、`FileStateCache.DefaultMaxEntries/DefaultMaxSizeBytes`、`StructuredPatchGenerator.DefaultContextLines`、`NameNormalizer.DefaultMaxNameLength`。
+- 不迁：`ValueCodec` 标志位、`Manifest` 魔数与版本、`GraphPersistence.CurrentVersion`、`McpToolAttribute` 默认值、数组尺寸/特性参数；`LlmAutoModeClassifier` 11 项（缓存护栏边界与内联字面量模式匹配）留下一批。
+- 台账 442 → 408 项（compiletime=151 → 117）。
+
+### 边界与验收
+- 上次 #1041/#1042 同号合入导致的 TASK267 重号在合并后本地复核时由 `Verify-TaskNumbering.py` 发现；台账任务先合入方保留、后合入方按先到先得改名 TASK268，同步 ADR §11 与 README，门禁恢复通过。
+- 验收：门禁 `10 开关 / 6 阈值 / 929 参数 / 77 TUI 参数`；台账 `408 项在册（compiletime=117 / local=11 / unreachable=3 / internal=277）`；slnx 0/0、`jcc_tool_file` 0/0、`NativeTui.Host` 0/0；受影响 19 个测试工程 **11919** 项全绿（`Composition.Tests` 1 项 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing` 因本机 `DEEPSEEK_API_KEY` 凭据被上游拒绝而红，与阈值改动无关）；真机 `/doctor params composition 2` 显示 `能力门禁诊断展示的被裁工具名样本数: 6`，`JCC_PARAM_TOOL_CAPABILITY_GATE_SAMPLE_LIMIT=11` 时显示 `11`。
+
+<!-- 🤖 Auto Decision: 2026-12-16 -->
+<!-- 决策: 把 93 项「默认参数值」中 34 项业务可调阈值用「可空参数 + 方法内 fallback」迁入 YAML，其余协议/版本/特性/模拟器保留 compiletime；同步把 #1041/#1042 导致的 TASK267 重号修正为 TASK268 -->
+<!-- 原因: 默认参数值只是 C# 语法限制，不是不可调；这些超时/容量/次数/置信度阈值是运维最常需要按环境调的项。重号是 main 上不跑 CI 的盲区，合并后必须本地复核 -->
+<!-- 替代方案: 把默认参数重载成两个方法（API 膨胀）；给所有 93 项强行迁（大量协议/版本/测试常量无业务收益）；把重号留在库里等下一次 CI 红 -->
+<!-- 验证: 门禁 929 参数/77 TUI；台账 408 项；slnx + jcc_tool_file + NativeTui.Host 0/0；19 个受影响测试工程 11919 项全绿；真机 /doctor params 展示与 JCC_PARAM_* 覆盖生效 -->

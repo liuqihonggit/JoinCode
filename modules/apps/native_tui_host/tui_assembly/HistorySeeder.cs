@@ -11,7 +11,7 @@ public static class HistorySeeder
     private static readonly int ScanSessions = FeatureFlagCatalog.GetInt("HistorySeeder.ScanSessions"); // yaml默认 15
 
     /// <summary>参与种子的同项目会话数上限。</summary>
-    private const int MaxProjectSessions = 5;
+    private static readonly int MaxProjectSessions = FeatureFlagCatalog.GetInt("HistorySeeder.MaxProjectSessions"); // yaml默认 5
 
     /// <summary>加载历史种子并注入 shell — transcript 服务未注册/加载失败返回（无历史降级）。</summary>
     public static async Task SeedAsync(ReplShell shell, IServiceProvider services, string excludeSessionId, CancellationToken cancellationToken = default)

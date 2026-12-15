@@ -6,7 +6,7 @@ namespace JoinCode.Rg;
 /// PLINQ 链式组织并行搜索，Regex.IsMatch(ReadOnlySpan&lt;char&gt;) 零分配匹配。</para>
 /// </summary>
 internal static class RgEngine {
-    private const long MmapThresholdBytes = 64 * 1024;
+    private static readonly long MmapThresholdBytes = FeatureFlagCatalog.GetLong("RgEngine.MmapThresholdBytes"); // yaml默认 65536
     private static readonly int MaxContentLineLength = FeatureFlagCatalog.GetInt("RgEngine.MaxContentLineLength"); // yaml默认 500
 
     private static ImmutableHamT<string, GitignoreMatcher?> _gitignoreCache = ImmutableHamT<string, GitignoreMatcher?>.Empty.WithComparers(StringComparer.Ordinal);
@@ -368,7 +368,7 @@ internal static class RgEngine {
     }
 
     private static readonly long LineParallelThresholdBytes = FeatureFlagCatalog.GetLong("RgEngine.LineParallelThresholdBytes"); // yaml默认 1024 * 1024
-    private const int LineParallelThresholdLines = 1000;
+    private static readonly int LineParallelThresholdLines = FeatureFlagCatalog.GetInt("RgEngine.LineParallelThresholdLines"); // yaml默认 1000
 
     private static List<int> CollectLineMatches(
         ReadOnlySpan<char> contentSpan, Regex regex,

@@ -3,10 +3,10 @@ namespace Core.Query;
 public sealed partial class QueryEngine {
 
     /// <summary>循环警告上限 — 达到后强制结束，避免 mainAgent 路径无干预。</summary>
-    private const int MaxLoopWarnings = 3;
+    private static readonly int MaxLoopWarnings = FeatureFlagCatalog.GetInt("QueryEngine.LoopIntervention.MaxLoopWarnings"); // yaml默认 3
 
     /// <summary>同签名工具连续重复上限 — 覆盖单工具死循环（Guardian 序列检测要求多工具模式）。</summary>
-    private const int MaxRepeatedToolCalls = 3;
+    private static readonly int MaxRepeatedToolCalls = FeatureFlagCatalog.GetInt("QueryEngine.LoopIntervention.MaxRepeatedToolCalls"); // yaml默认 3
 
     /// <summary>文本循环处理动作。</summary>
     private enum LoopHandling { None, Continue, Stop }

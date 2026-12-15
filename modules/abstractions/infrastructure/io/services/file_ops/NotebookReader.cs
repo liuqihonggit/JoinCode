@@ -75,7 +75,7 @@ public static class NotebookReader {
     /// <summary>
     /// 大输出阈值（对齐 TS: LARGE_OUTPUT_THRESHOLD = 10000）
     /// </summary>
-    private const int LargeOutputThreshold = 10000;
+    private static readonly int LargeOutputThreshold = FeatureFlagCatalog.GetInt("NotebookReader.LargeOutputThreshold"); // yaml默认 10000
 
     /// <summary>
     /// 判断文件扩展名是否为 Notebook

@@ -8,7 +8,7 @@ public static partial class PsAstParser {
     private static readonly string ParseScriptBody = BuildParseScript();
     private static string? _cachedPwshPath;
 
-    private const int MaxCacheSize = 256;
+    private static readonly int MaxCacheSize = FeatureFlagCatalog.GetInt("PsAstParser.MaxCacheSize"); // yaml默认 256
     private static ImmutableHamT<string, PsParsedCommand> ParseCache = ImmutableHamT<string, PsParsedCommand>.Empty;
 
     // 词表数据见 resources/guard/ps_ast_parser.yml

@@ -15,7 +15,7 @@ public sealed class MultiFieldAnalyzer : IAestheticAnalyzer {
         RegexOptions.NonBacktracking,
         FeatureFlagCatalog.GetTimeSpan("MultiFieldAnalyzer.DurationMs"));
 
-    private const int FieldThreshold = 7;
+    private static readonly int FieldThreshold = FeatureFlagCatalog.GetInt("MultiFieldAnalyzer.FieldThreshold"); // yaml默认 7
 
     /// <summary>
     /// 构造多字段分析器 — 注入可选冷却服务，默认用全局单例

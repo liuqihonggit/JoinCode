@@ -53,7 +53,7 @@ public sealed class BridgePointerWithAge {
 /// </summary>
 public sealed class BridgePointerService {
     private static readonly int PointerTtlMs = FeatureFlagCatalog.GetInt("BridgePointer.PointerTtlMs"); // yaml默认 4 * 60 * 60 * 1000 // 4 小时
-    private const int MaxWorktreeFanout = 50;
+    private static readonly int MaxWorktreeFanout = FeatureFlagCatalog.GetInt("BridgePointer.MaxWorktreeFanout"); // yaml默认 50
     private readonly ILogger? _logger;
     private readonly IFileSystem _fs;
     private readonly IClockService _clock;

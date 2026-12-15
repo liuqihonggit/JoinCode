@@ -35,7 +35,7 @@ public sealed partial class GoalEngine {
     }
 
     private static readonly int StagnationElapsedThresholdSeconds = FeatureFlagCatalog.GetInt("GoalEngine.Runtime.StagnationElapsedThresholdSeconds"); // yaml默认 60
-    private const int StagnationMaxTurnsThreshold = 3;
+    private static readonly int StagnationMaxTurnsThreshold = FeatureFlagCatalog.GetInt("GoalEngine.Runtime.StagnationMaxTurnsThreshold"); // yaml默认 3
     private static readonly int StagnationCooldownSeconds = FeatureFlagCatalog.GetInt("GoalEngine.StagnationCooldownSeconds"); // yaml默认 60
 
     private void CheckStagnationAndAlert() {

@@ -6,7 +6,7 @@ namespace Core.Goal;
 /// </summary>
 public sealed partial class ClusterPlanValidator : ServiceEntity, IClusterPlanValidator {
     private static readonly int MaxSubTasks = FeatureFlagCatalog.GetInt("ClusterPlanValidator.MaxSubTasks"); // yaml默认 8
-    private const int MaxFileOverlap = 2;
+    private static readonly int MaxFileOverlap = FeatureFlagCatalog.GetInt("ClusterPlanValidator.MaxFileOverlap"); // yaml默认 2
 
     /// <inheritdoc />
     public ClusterPlanValidationResult Validate(ClusterPlan plan) {

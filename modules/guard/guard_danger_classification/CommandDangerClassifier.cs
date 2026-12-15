@@ -119,7 +119,7 @@ public sealed partial class CommandDangerClassifier : ServiceEntity, ICommandDan
     internal static IEnumerable<ShellCommand> EnumerateIndirectCommands(ShellCommand command)
         => ExpandIndirect(DirectIndirectTargets(command), depth: 0);
 
-    private const int MaxIndirectDepth = 4;
+    private static readonly int MaxIndirectDepth = FeatureFlagCatalog.GetInt("CommandDangerClassifier.MaxIndirectDepth"); // yaml默认 4
 
     private static IEnumerable<ShellCommand> ExpandIndirect(IEnumerable<ShellCommand> targets, int depth) {
         if (depth >= MaxIndirectDepth)

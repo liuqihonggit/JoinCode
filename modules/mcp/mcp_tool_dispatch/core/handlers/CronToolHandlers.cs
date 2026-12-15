@@ -6,7 +6,7 @@ namespace McpToolDispatch;
 /// </summary>
 [McpToolDispatch(ToolCategory.Cron)]
 public class CronToolHandlers {
-    private const int MaxTasks = 50;
+    private static readonly int MaxTasks = FeatureFlagCatalog.GetInt("CronToolHandlers.MaxTasks"); // yaml默认 50
 
     private static readonly string[] CommonCronPatterns =
     new[] {

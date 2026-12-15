@@ -22,8 +22,8 @@ public enum RetryDecision {
 /// </summary>
 public sealed class GoalRetryPolicy {
     private static readonly double AbandonThreshold = FeatureFlagCatalog.GetDouble("GoalRetryPolicy.AbandonThreshold"); // yaml默认 0.3
-    private const double AcceptThreshold = 0.7;
-    private const int MaxRetryWithPatch = 2;
+    private static readonly double AcceptThreshold = FeatureFlagCatalog.GetDouble("GoalRetryPolicy.AcceptThreshold"); // yaml默认 0.7
+    private static readonly int MaxRetryWithPatch = FeatureFlagCatalog.GetInt("GoalRetryPolicy.MaxRetryWithPatch"); // yaml默认 2
 
     /// <summary>
     /// 根据质量分数和当前重试次数决定重试行为。

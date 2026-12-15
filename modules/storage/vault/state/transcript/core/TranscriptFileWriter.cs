@@ -14,7 +14,7 @@ internal sealed class TranscriptFileWriter : IAsyncDisposable {
     private readonly IPasteStore? _pasteStore;
     private int _disposed;
 
-    private const int MaxPastedContentLength = 1024;
+    private static readonly int MaxPastedContentLength = FeatureFlagCatalog.GetInt("TranscriptFileWriter.MaxPastedContentLength"); // yaml默认 1024
 
     private bool? _isFileSystemRestricted;
 

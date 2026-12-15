@@ -13,7 +13,7 @@ namespace Core.Context;
 /// </summary>
 public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePreprocessMiddleware {
     /// <summary>单轮最多注入的记忆条数（基准 ≤5）。</summary>
-    internal const int MaxMemories = 5;
+    internal static readonly int MaxMemories = FeatureFlagCatalog.GetInt("MemoryRecallMiddleware.MaxMemories"); // yaml默认 5
 
     /// <summary>注入文本总字符上限 —— 这是本行为唯一的上下文成本。</summary>
     internal static readonly int MaxTotalChars = FeatureFlagCatalog.GetInt("MemoryRecallMiddleware.MaxTotalChars"); // yaml默认 1500

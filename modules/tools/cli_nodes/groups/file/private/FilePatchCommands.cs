@@ -12,7 +12,7 @@ namespace JoinCode.CliNode.File;
 /// 「期望行 vs 实际行」对照，让 LLM 知道该改哪一行，而不是只拿到一句 context mismatch。</para>
 /// </summary>
 internal static partial class FilePatchCommands {
-    private const int MaxDiagnosticDiffs = 5;
+    private static readonly int MaxDiagnosticDiffs = FeatureFlagCatalog.GetInt("FilePatchCommands.MaxDiagnosticDiffs"); // yaml默认 5
     private static readonly int TruncateAt = FeatureFlagCatalog.GetInt("FilePatchCommands.TruncateAt"); // yaml默认 120
 
     public static Task<int> ApplyPatchAsync(IReadOnlyDictionary<string, string> options, CancellationToken ct) {

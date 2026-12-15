@@ -8,7 +8,7 @@ public static class ShellImageOutputDetector {
     /// <summary>
     /// 图片最大文件大小 — 对齐 TS MAX_IMAGE_FILE_SIZE (20MB)
     /// </summary>
-    private const int MaxImageFileSizeBytes = 20 * 1024 * 1024;
+    private static readonly int MaxImageFileSizeBytes = FeatureFlagCatalog.GetInt("ShellImageOutputDetector.MaxImageFileSizeBytes"); // yaml默认 20971520
 
     /// <summary>
     /// 检测 stdout 是否为 Data URI 格式的图片输出 — 对齐 TS isImageOutput

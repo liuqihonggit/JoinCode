@@ -225,37 +225,11 @@
     "特性参数（C# 要求编译期常量）"
    ]
   },
-  "modules/abstractions/infrastructure/io/services/diff/StructuredPatchGenerator.cs": {
-   "DefaultContextLines": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/abstractions/infrastructure/io/services/file_ops/FileEditor.cs": {
    "maxEditFileSize": [
     "long",
     "local",
     "编辑工具 1GB 体积硬护栏（提示文案固定，安全护栏）"
-   ]
-  },
-  "modules/abstractions/infrastructure/io/services/file_ops/FileStateCache.cs": {
-   "DefaultMaxEntries": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "DefaultMaxSizeBytes": [
-    "long",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/abstractions/infrastructure/io/services/file_ops/NotebookReader.cs": {
-   "LargeOutputThreshold": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/abstractions/infrastructure/io/services/terminal/TerminalCaptureService.cs": {
@@ -442,13 +416,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/apps/native_tui_host/tui_assembly/HistorySeeder.cs": {
-   "MaxProjectSessions": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/async_primitives/transport_impl/bridge/shared/auth/BridgeTokenRefreshScheduler.cs": {
    "maxSafeSeconds": [
     "long",
@@ -475,39 +442,6 @@
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
-   ]
-  },
-  "modules/cognition/brain_context_services/preprocess/MemoryRecallMiddleware.cs": {
-   "MaxMemories": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/cognition/brain_query/healers/MessageHealer.cs": {
-   "DefaultMaxToolResultChars": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/cognition/brain_query/query2/token_budget/core/QueryEngine.LoopIntervention.cs": {
-   "MaxLoopWarnings": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxRepeatedToolCalls": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/cognition/brain_query/query2/token_budget/middleware/PreRequestBudgetGuardMiddleware.cs": {
-   "PreventiveThreshold": [
-    "double",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/cognition/hands_core/desktop/native/CursorNativeMethods.cs": {
@@ -848,32 +782,11 @@
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
    ]
   },
-  "modules/cognition/hands_core/tool_handlers/system_tools/utils/LongRunningTaskRegistry.cs": {
-   "MaxRetries": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/cognition/hands_shell/shell/handlers/middleware/ShellBuildInterceptMiddleware.cs": {
    "MaxTailLines": [
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）、默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolHandlers.cs": {
-   "DefaultTimeoutMs": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/cognition/hands_shell/shell/services/ShellImageOutputDetector.cs": {
-   "MaxImageFileSizeBytes": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/cognition/hands_shell/shell/services/ToolDurationHistory.cs": {
@@ -905,13 +818,6 @@
     "Win32/协议/枚举魔数（非可调项）"
    ]
   },
-  "modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs": {
-   "MaxSnapshotCount": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/cognition/hands_web/web/middleware/WebContentProcessingMiddleware.cs": {
    "MaxMarkdownLength": [
     "int",
@@ -924,18 +830,6 @@
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "modules/cognition/hands_web/web/services/WebFetchCache.cs": {
-   "MaxCacheSizeBytes": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxDomainCheckEntries": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/collections/structura/collections/ImmutableHamT.cs": {
@@ -1031,13 +925,6 @@
   },
   "modules/composition/composition/improvement/BehaviorProbe.cs": {
    "DefaultRequests": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/composition/composition/node_registry/capability/ToolCapabilityGate.cs": {
-   "SampleLimit": [
     "int",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
@@ -1197,13 +1084,6 @@
     "默认参数值（C# 要求编译期常量）"
    ]
   },
-  "modules/guard/guard_danger_classification/CommandDangerClassifier.cs": {
-   "MaxIndirectDepth": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/guard/guard_hooks/execution/interception/defense/ArgvHashNode.cs": {
    "HashLength": [
     "int",
@@ -1218,25 +1098,11 @@
     "默认参数值（C# 要求编译期常量）"
    ]
   },
-  "modules/guard/guard_hooks/tool_permission/InteractiveHandler.cs": {
-   "AutoApproveConfidenceThreshold": [
-    "double",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/guard/guard_oauth/PkceGenerator.cs": {
    "DefaultVerifierLength": [
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
-   ]
-  },
-  "modules/guard/guard_security/power_shell/ast/PsAstParser.cs": {
-   "MaxCacheSize": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs": {
@@ -1329,20 +1195,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/mcp/mcp/remote/core/RemoteClientManager.cs": {
-   "MaxReconnectAttempts": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/mcp/mcp/utils/NameNormalizer.cs": {
-   "DefaultMaxNameLength": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/mcp/mcp_protocol_contracts/JsonRpcConstants.cs": {
    "InternalError": [
     "int",
@@ -1370,13 +1222,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/mcp/mcp_tool_dispatch/core/aesthetic/MultiFieldAnalyzer.cs": {
-   "FieldThreshold": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/mcp/mcp_tool_dispatch/core/execution/McpResultCollapseClassifier.cs": {
    "GB": [
     "long",
@@ -1392,13 +1237,6 @@
     "long",
     "internal",
     "Win32/协议/枚举魔数（非可调项）"
-   ]
-  },
-  "modules/mcp/mcp_tool_dispatch/core/handlers/CronToolHandlers.cs": {
-   "MaxTasks": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/perception/code_index/analytics/GraphPersistence.cs": {
@@ -1511,20 +1349,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/services/bridge/core/services/BridgePointer.cs": {
-   "MaxWorktreeFanout": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/services/bridge/security/core/JwtUtils.cs": {
-   "DefaultExpirationSeconds": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/services/bridge/security/core/WorkSecret.cs": {
    "KeySizeBytes": [
     "int",
@@ -1563,32 +1387,6 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/storage/clock/goal/core/cluster/ClusterPlanValidator.cs": {
-   "MaxFileOverlap": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/storage/clock/goal/core/goal_engine/GoalEngine.Runtime.cs": {
-   "StagnationMaxTurnsThreshold": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/storage/clock/goal/core/goal_engine/GoalRetryPolicy.cs": {
-   "AcceptThreshold": [
-    "double",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MaxRetryWithPatch": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/storage/downloader/chunk/ChunkDownloader.cs": {
    "BufferSize": [
     "int",
@@ -1608,25 +1406,11 @@
     "默认参数值（C# 要求编译期常量）"
    ]
   },
-  "modules/storage/vault/state/transcript/core/TranscriptFileWriter.cs": {
-   "MaxPastedContentLength": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
   "modules/tools/cli_nodes/groups/code/private/NotebookCommands.cs": {
    "PreviewLength": [
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）"
-   ]
-  },
-  "modules/tools/cli_nodes/groups/file/private/FilePatchCommands.cs": {
-   "MaxDiagnosticDiffs": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
    ]
   },
   "modules/tools/cli_nodes/groups/media/private/MediaNative.cs": {
@@ -1824,18 +1608,6 @@
   },
   "modules/tools/github_client/GitHubApiClient.LogStreams.cs": {
    "LogShardMinChunkSize": [
-    "long",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/tools/rg/RgEngine.cs": {
-   "LineParallelThresholdLines": [
-    "int",
-    "compiletime",
-    "默认参数值（C# 要求编译期常量）"
-   ],
-   "MmapThresholdBytes": [
     "long",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"

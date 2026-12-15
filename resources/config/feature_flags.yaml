@@ -6389,3 +6389,241 @@ parameters:
     fail_safe: true
     group: tools
     description: "gh 日志过滤流式读取批大小"
+  - key: MemoryRecallMiddleware.MaxMemories
+    env: JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_MEMORIES
+    type: int
+    default: 5
+    fail_safe: true
+    group: cognition
+    description: "查询期记忆召回单轮最多注入条数"
+  - key: MessageHealer.DefaultMaxToolResultChars
+    env: JCC_PARAM_MESSAGE_HEALER_DEFAULT_MAX_TOOL_RESULT_CHARS
+    type: int
+    default: 50000
+    fail_safe: true
+    group: cognition
+    description: "消息修复默认截断工具结果的最大字符数"
+  - key: QueryEngine.LoopIntervention.MaxLoopWarnings
+    env: JCC_PARAM_QUERY_ENGINE_LOOP_INTERVENTION_MAX_LOOP_WARNINGS
+    type: int
+    default: 3
+    fail_safe: true
+    group: cognition
+    description: "查询循环检测的累计警告上限，达到后强制结束"
+  - key: QueryEngine.LoopIntervention.MaxRepeatedToolCalls
+    env: JCC_PARAM_QUERY_ENGINE_LOOP_INTERVENTION_MAX_REPEATED_TOOL_CALLS
+    type: int
+    default: 3
+    fail_safe: true
+    group: cognition
+    description: "同签名工具连续重复调用次数上限"
+  - key: PreRequestBudgetGuardMiddleware.PreventiveThreshold
+    env: JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_PREVENTIVE_THRESHOLD
+    type: double
+    default: 0.7
+    fail_safe: true
+    group: cognition
+    description: "请求前预算守卫的预防性裁剪触发占比"
+  - key: LongRunningTaskRegistry.MaxRetries
+    env: JCC_PARAM_LONG_RUNNING_TASK_REGISTRY_MAX_RETRIES
+    type: int
+    default: 5
+    fail_safe: true
+    group: cognition
+    description: "长时间任务最大续期次数"
+  - key: ShellToolHandlers.DefaultTimeoutMs
+    env: JCC_PARAM_SHELL_TOOL_HANDLERS_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 180000
+    fail_safe: true
+    group: cognition
+    description: "Shell 命令默认超时（毫秒）"
+  - key: ShellImageOutputDetector.MaxImageFileSizeBytes
+    env: JCC_PARAM_SHELL_IMAGE_OUTPUT_DETECTOR_MAX_IMAGE_FILE_SIZE_BYTES
+    type: int
+    default: 20971520
+    fail_safe: true
+    group: cognition
+    description: "Shell 输出图片自动压缩阈值（字节）"
+  - key: BashSystemActuator.MaxSnapshotCount
+    env: JCC_PARAM_BASH_SYSTEM_ACTUATOR_MAX_SNAPSHOT_COUNT
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "Bash 环境快照保留数量上限"
+  - key: WebFetchCache.MaxCacheSizeBytes
+    env: JCC_PARAM_WEB_FETCH_CACHE_MAX_CACHE_SIZE_BYTES
+    type: int
+    default: 52428800
+    fail_safe: true
+    group: cognition
+    description: "WebFetch URL 缓存容量上限（字节）"
+  - key: WebFetchCache.MaxDomainCheckEntries
+    env: JCC_PARAM_WEB_FETCH_CACHE_MAX_DOMAIN_CHECK_ENTRIES
+    type: int
+    default: 128
+    fail_safe: true
+    group: cognition
+    description: "WebFetch 域名预检缓存条目上限"
+  - key: ToolCapabilityGate.SampleLimit
+    env: JCC_PARAM_TOOL_CAPABILITY_GATE_SAMPLE_LIMIT
+    type: int
+    default: 6
+    fail_safe: true
+    group: composition
+    description: "能力门禁诊断展示的被裁工具名样本数"
+  - key: CommandDangerClassifier.MaxIndirectDepth
+    env: JCC_PARAM_COMMAND_DANGER_CLASSIFIER_MAX_INDIRECT_DEPTH
+    type: int
+    default: 4
+    fail_safe: true
+    group: guard
+    description: "危险命令分类的间接命令展开最大深度"
+  - key: InteractiveHandler.AutoApproveConfidenceThreshold
+    env: JCC_PARAM_INTERACTIVE_HANDLER_AUTO_APPROVE_CONFIDENCE_THRESHOLD
+    type: double
+    default: 0.85
+    fail_safe: true
+    group: guard
+    description: "分类器自动批准所需的最低置信度"
+  - key: PsAstParser.MaxCacheSize
+    env: JCC_PARAM_PS_AST_PARSER_MAX_CACHE_SIZE
+    type: int
+    default: 256
+    fail_safe: true
+    group: guard
+    description: "PowerShell AST 解析缓存条目上限"
+  - key: RemoteClientManager.MaxReconnectAttempts
+    env: JCC_PARAM_REMOTE_CLIENT_MANAGER_MAX_RECONNECT_ATTEMPTS
+    type: int
+    default: 5
+    fail_safe: true
+    group: mcp
+    description: "远程 MCP 客户端重连最大尝试次数"
+  - key: MultiFieldAnalyzer.FieldThreshold
+    env: JCC_PARAM_MULTI_FIELD_ANALYZER_FIELD_THRESHOLD
+    type: int
+    default: 7
+    fail_safe: true
+    group: mcp
+    description: "多字段分析器判定字段过多的阈值"
+  - key: CronToolHandlers.MaxTasks
+    env: JCC_PARAM_CRON_TOOL_HANDLERS_MAX_TASKS
+    type: int
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "定时任务数量上限"
+  - key: BridgePointer.MaxWorktreeFanout
+    env: JCC_PARAM_BRIDGE_POINTER_MAX_WORKTREE_FANOUT
+    type: int
+    default: 50
+    fail_safe: true
+    group: services
+    description: "桥指针 worktree 遍历扇出上限"
+  - key: JwtUtils.DefaultExpirationSeconds
+    env: JCC_PARAM_JWT_UTILS_DEFAULT_EXPIRATION_SECONDS
+    type: int
+    default: 3600
+    fail_safe: true
+    group: services
+    description: "Bridge JWT 默认过期时间（秒）"
+  - key: ClusterPlanValidator.MaxFileOverlap
+    env: JCC_PARAM_CLUSTER_PLAN_VALIDATOR_MAX_FILE_OVERLAP
+    type: int
+    default: 2
+    fail_safe: true
+    group: storage
+    description: "集群计划文件重叠校验的单任务最大重叠数"
+  - key: GoalEngine.Runtime.StagnationMaxTurnsThreshold
+    env: JCC_PARAM_GOAL_ENGINE_RUNTIME_STAGNATION_MAX_TURNS_THRESHOLD
+    type: int
+    default: 3
+    fail_safe: true
+    group: storage
+    description: "Goal 引擎停滞告警的回合数阈值"
+  - key: GoalRetryPolicy.AcceptThreshold
+    env: JCC_PARAM_GOAL_RETRY_POLICY_ACCEPT_THRESHOLD
+    type: double
+    default: 0.7
+    fail_safe: true
+    group: storage
+    description: "Goal 重试策略接受分数的阈值"
+  - key: GoalRetryPolicy.MaxRetryWithPatch
+    env: JCC_PARAM_GOAL_RETRY_POLICY_MAX_RETRY_WITH_PATCH
+    type: int
+    default: 2
+    fail_safe: true
+    group: storage
+    description: "Goal 有限重试的最大带补丁重试次数"
+  - key: TranscriptFileWriter.MaxPastedContentLength
+    env: JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH
+    type: int
+    default: 1024
+    fail_safe: true
+    group: storage
+    description: "转录文件中粘贴内容内联的最大长度"
+  - key: FilePatchCommands.MaxDiagnosticDiffs
+    env: JCC_PARAM_FILE_PATCH_COMMANDS_MAX_DIAGNOSTIC_DIFFS
+    type: int
+    default: 5
+    fail_safe: true
+    group: tools
+    description: "补丁应用失败时展示的诊断差异数上限"
+  - key: RgEngine.LineParallelThresholdLines
+    env: JCC_PARAM_RG_ENGINE_LINE_PARALLEL_THRESHOLD_LINES
+    type: int
+    default: 1000
+    fail_safe: true
+    group: tools
+    description: "rg 行匹配启用并行的最小行数阈值"
+  - key: RgEngine.MmapThresholdBytes
+    env: JCC_PARAM_RG_ENGINE_MMAP_THRESHOLD_BYTES
+    type: long
+    default: 65536
+    fail_safe: true
+    group: tools
+    description: "rg 启用 mmap 读取的最小文件字节数"
+  - key: HistorySeeder.MaxProjectSessions
+    env: JCC_PARAM_HISTORY_SEEDER_MAX_PROJECT_SESSIONS
+    type: int
+    default: 5
+    fail_safe: true
+    group: apps
+    description: "TUI 历史种子最多读取的同项目会话数"
+  - key: NotebookReader.LargeOutputThreshold
+    env: JCC_PARAM_NOTEBOOK_READER_LARGE_OUTPUT_THRESHOLD
+    type: int
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "Notebook 读取输出视为大输出的阈值（字符）"
+  - key: FileStateCache.DefaultMaxEntries
+    env: JCC_PARAM_FILE_STATE_CACHE_DEFAULT_MAX_ENTRIES
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "文件状态缓存默认最大条目数"
+  - key: FileStateCache.DefaultMaxSizeBytes
+    env: JCC_PARAM_FILE_STATE_CACHE_DEFAULT_MAX_SIZE_BYTES
+    type: long
+    default: 26214400
+    fail_safe: true
+    group: abstractions
+    description: "文件状态缓存默认最大字节数"
+  - key: StructuredPatchGenerator.DefaultContextLines
+    env: JCC_PARAM_STRUCTURED_PATCH_GENERATOR_DEFAULT_CONTEXT_LINES
+    type: int
+    default: 4
+    fail_safe: true
+    group: abstractions
+    description: "结构化补丁默认上下文行数"
+  - key: NameNormalizer.DefaultMaxNameLength
+    env: JCC_PARAM_NAME_NORMALIZER_DEFAULT_MAX_NAME_LENGTH
+    type: int
+    default: 64
+    fail_safe: true
+    group: mcp
+    description: "MCP 名称规范化默认最大长度"

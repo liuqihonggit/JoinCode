@@ -1,4 +1,4 @@
-# TASK267 台账剩余项收口与编译期超参数迁移
+# TASK268 台账剩余项收口与编译期超参数迁移
 
 - 状态：已完成（2026-12-16）
 - 关联：[ADR 0213 §11](../proposed/adr/security_concurrency/0213-execution-tool-registry-and-feature-flag-yaml.md)、[TASK236](TASK236-参数目录下沉Shared与时长字面量白名单清零.md)、[TASK235](TASK235-全量时长与剩余可调常量YAML化.md)

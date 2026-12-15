@@ -1,0 +1,377 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/mcp：53 项
+schema_version: 1
+
+parameters:
+  - key: ToolExecutionSupervisor.MaxScanChars
+    env: JCC_PARAM_TOOL_EXECUTION_SUPERVISOR_MAX_SCAN_CHARS
+    type: int
+    default: 65536
+    fail_safe: true
+    group: mcp
+    description: "单次扫描的最大字符数 — 大文件读取/命令输出只扫前 64K，避免事后监督拖慢工具完成。"
+  - key: ToolPatrolEngine.PerToolTimeoutMs
+    env: JCC_PARAM_TOOL_PATROL_ENGINE_PER_TOOL_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: mcp
+    description: "每工具调用超时（30s）— 超过记 [TMO]。"
+  - key: HttpTransport.PostTimeoutMs
+    env: JCC_PARAM_HTTP_TRANSPORT_POST_TIMEOUT_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: mcp
+    description: "PostTimeoutMs（mcp）"
+  - key: RemoteClientManager.MaxBackoffMs
+    env: JCC_PARAM_REMOTE_CLIENT_MANAGER_MAX_BACKOFF_MS
+    type: int
+    default: 300000
+    fail_safe: true
+    group: mcp
+    description: "MaxBackoffMs（mcp）"
+  - key: McpbExtractionMiddleware.MaxFileSizeBytes
+    env: JCC_PARAM_MCPB_EXTRACTION_MIDDLEWARE_MAX_FILE_SIZE_BYTES
+    type: int
+    default: 536870912
+    fail_safe: true
+    group: mcp
+    description: "MaxFileSizeBytes（mcp）"
+  - key: McpbExtractionMiddleware.MaxTotalSizeBytes
+    env: JCC_PARAM_MCPB_EXTRACTION_MIDDLEWARE_MAX_TOTAL_SIZE_BYTES
+    type: int
+    default: 1073741824
+    fail_safe: true
+    group: mcp
+    description: "MaxTotalSizeBytes（mcp）"
+  - key: McpUnicodeSanitizer.MaxIterations
+    env: JCC_PARAM_MCP_UNICODE_SANITIZER_MAX_ITERATIONS
+    type: int
+    default: 10
+    fail_safe: true
+    group: mcp
+    description: "最大迭代轮次 — 防止恶意构造的深层嵌套 Unicode 字符串导致无限循环 "
+  - key: RemoteClientManager.InitialBackoffMs
+    env: JCC_PARAM_REMOTE_CLIENT_MANAGER_INITIAL_BACKOFF_MS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: mcp
+    description: "InitialBackoffMs（mcp）"
+  - key: McpHttpServer.DelayMs
+    env: JCC_PARAM_MCP_HTTP_SERVER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: mcp
+    description: "McpHttpServer Delay（时长；默认 100 毫秒）"
+  - key: McpServer.DelayMs
+    env: JCC_PARAM_MCP_SERVER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: mcp
+    description: "McpServer Delay（时长；默认 100 毫秒）"
+  - key: McpInitPlugin.LinkedTimeoutMs
+    env: JCC_PARAM_MCP_INIT_PLUGIN_LINKED_TIMEOUT_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: mcp
+    description: "McpInitPlugin LinkedTimeout（时长；默认 15 秒）"
+  - key: CodeIndexToolHandlers.AgeThresholdMs
+    env: JCC_PARAM_CODE_INDEX_TOOL_HANDLERS_AGE_THRESHOLD_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "CodeIndexToolHandlers AgeThreshold（时长；默认 1 小时）"
+  - key: GraphToolHandlers.AgeThresholdMs
+    env: JCC_PARAM_GRAPH_TOOL_HANDLERS_AGE_THRESHOLD_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "GraphToolHandlers AgeThreshold（时长；默认 1 小时）"
+  - key: BugKeywordAnalyzer.CooldownMs
+    env: JCC_PARAM_BUG_KEYWORD_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: mcp
+    description: "BugKeywordAnalyzer Cooldown（时长；默认 10 分钟）"
+  - key: BugKeywordAnalyzer.DurationMs
+    env: JCC_PARAM_BUG_KEYWORD_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "BugKeywordAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: DeadCodeHintAnalyzer.CooldownMs
+    env: JCC_PARAM_DEAD_CODE_HINT_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: mcp
+    description: "DeadCodeHintAnalyzer Cooldown（时长；默认 10 分钟）"
+  - key: DeadCodeHintAnalyzer.DurationMs
+    env: JCC_PARAM_DEAD_CODE_HINT_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "DeadCodeHintAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: MultiFieldAnalyzer.CooldownMs
+    env: JCC_PARAM_MULTI_FIELD_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: mcp
+    description: "MultiFieldAnalyzer Cooldown（时长；默认 10 分钟）"
+  - key: MultiFieldAnalyzer.DurationMs
+    env: JCC_PARAM_MULTI_FIELD_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "MultiFieldAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: SympathyAnalyzer.CooldownMs
+    env: JCC_PARAM_SYMPATHY_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: mcp
+    description: "SympathyAnalyzer Cooldown（时长；默认 30 分钟）"
+  - key: SympathyAnalyzer.DurationMs
+    env: JCC_PARAM_SYMPATHY_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "SympathyAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: UrgencyAnalyzer.CooldownMs
+    env: JCC_PARAM_URGENCY_ANALYZER_COOLDOWN_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: mcp
+    description: "UrgencyAnalyzer Cooldown（时长；默认 5 分钟）"
+  - key: UrgencyAnalyzer.DurationMs
+    env: JCC_PARAM_URGENCY_ANALYZER_DURATION_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "UrgencyAnalyzer Duration（时长；默认 50 毫秒）"
+  - key: ToolHealthMonitor.IntervalMs
+    env: JCC_PARAM_TOOL_HEALTH_MONITOR_INTERVAL_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHealthMonitor Interval（时长；默认 1 小时）"
+  - key: ToolHealthMonitor.Interval1Ms
+    env: JCC_PARAM_TOOL_HEALTH_MONITOR_INTERVAL1_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHealthMonitor Interval（时长；默认 1 小时）"
+  - key: ToolHealthMonitor.DurationMs
+    env: JCC_PARAM_TOOL_HEALTH_MONITOR_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHealthMonitor Duration（时长；默认 1 小时）"
+  - key: ToolHypergraphScorer.DurationMs
+    env: JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHypergraphScorer Duration（时长；默认 1 小时）"
+  - key: ToolHypergraphScorer.Duration1Ms
+    env: JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION1_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolHypergraphScorer Duration（时长；默认 1 小时）"
+  - key: ToolHypergraphScorer.Duration2Ms
+    env: JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION2_MS
+    type: long
+    default: 7200000
+    fail_safe: true
+    group: mcp
+    description: "ToolHypergraphScorer Duration（时长；默认 2 小时）"
+  - key: ToolHypergraphScorer.Duration3Ms
+    env: JCC_PARAM_TOOL_HYPERGRAPH_SCORER_DURATION3_MS
+    type: long
+    default: 7200000
+    fail_safe: true
+    group: mcp
+    description: "ToolHypergraphScorer Duration（时长；默认 2 小时）"
+  - key: ToolPatrolService.DurationMs
+    env: JCC_PARAM_TOOL_PATROL_SERVICE_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: mcp
+    description: "ToolPatrolService Duration（时长；默认 1 小时）"
+  - key: McpHeadersHelper.TimeoutMs
+    env: JCC_PARAM_MCP_HEADERS_HELPER_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: mcp
+    description: "McpHeadersHelper Timeout（时长；默认 10 秒）"
+  - key: StdioTransport.DelayMs
+    env: JCC_PARAM_STDIO_TRANSPORT_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: mcp
+    description: "StdioTransport Delay（时长；默认 100 毫秒）"
+  - key: WebSocketTransport.LinkedTimeoutMs
+    env: JCC_PARAM_WEB_SOCKET_TRANSPORT_LINKED_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: mcp
+    description: "WebSocketTransport LinkedTimeout（时长；默认 5 秒）"
+  - key: RemoteClientManager.WaitTimeoutMs
+    env: JCC_PARAM_REMOTE_CLIENT_MANAGER_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: mcp
+    description: "RemoteClientManager WaitTimeout（时长；默认 30 秒）"
+  - key: McpStdioClient.WaitTimeoutMs
+    env: JCC_PARAM_MCP_STDIO_CLIENT_WAIT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: mcp
+    description: "McpStdioClient WaitTimeout（时长；默认 5 秒）"
+  - key: McpStdioClient.WaitTimeout1Ms
+    env: JCC_PARAM_MCP_STDIO_CLIENT_WAIT_TIMEOUT1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: mcp
+    description: "McpStdioClient WaitTimeout（时长；默认 5 秒）"
+  - key: McpOAuthOptions.AuthorizationTimeoutMs
+    env: JCC_PARAM_MCP_OAUTH_OPTIONS_AUTHORIZATION_TIMEOUT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: mcp
+    description: "McpOAuthOptions AuthorizationTimeout（时长；默认 5 分钟）"
+  - key: SemanticSearchReranker.CallRelationBonus
+    env: JCC_PARAM_SEMANTIC_SEARCH_RERANKER_CALL_RELATION_BONUS
+    type: float
+    default: 0.05
+    fail_safe: true
+    group: mcp
+    description: "结果间存在调用关系的图谱加权加分"
+  - key: SemanticSearchReranker.SameFileBonus
+    env: JCC_PARAM_SEMANTIC_SEARCH_RERANKER_SAME_FILE_BONUS
+    type: float
+    default: 0.03
+    fail_safe: true
+    group: mcp
+    description: "结果位于同一文件的图谱加权加分"
+  - key: SemanticSearchReranker.SameNamespaceBonus
+    env: JCC_PARAM_SEMANTIC_SEARCH_RERANKER_SAME_NAMESPACE_BONUS
+    type: float
+    default: 0.02
+    fail_safe: true
+    group: mcp
+    description: "结果位于同一命名空间的图谱加权加分"
+  - key: SleepToolHandlers.MaxDurationSeconds
+    env: JCC_PARAM_SLEEP_TOOL_HANDLERS_MAX_DURATION_SECONDS
+    type: int
+    default: 1800
+    fail_safe: true
+    group: mcp
+    description: "sleep 工具 duration_seconds 上限（秒）"
+  - key: SleepToolHandlers.MaxWaitSeconds
+    env: JCC_PARAM_SLEEP_TOOL_HANDLERS_MAX_WAIT_SECONDS
+    type: int
+    default: 1800
+    fail_safe: true
+    group: mcp
+    description: "wait 工具最长等待上限（秒）"
+  - key: CodeIndexToolHandlers.FqnLimit
+    env: JCC_PARAM_CODE_INDEX_TOOL_HANDLERS_FQN_LIMIT
+    type: int
+    default: 5
+    fail_safe: true
+    group: mcp
+    description: "explore 图扩展处理的 FQN 数量上限"
+  - key: CodeIndexToolHandlers.EdgeLimit
+    env: JCC_PARAM_CODE_INDEX_TOOL_HANDLERS_EDGE_LIMIT
+    type: int
+    default: 2
+    fail_safe: true
+    group: mcp
+    description: "explore 图扩展处理的每条 FQN 边数上限"
+  - key: LspToolHandlers.BatchSize
+    env: JCC_PARAM_LSP_TOOL_HANDLERS_BATCH_SIZE
+    type: int
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "LSP 批量请求每批路径数"
+  - key: RemoteClientManager.MaxReconnectAttempts
+    env: JCC_PARAM_REMOTE_CLIENT_MANAGER_MAX_RECONNECT_ATTEMPTS
+    type: int
+    default: 5
+    fail_safe: true
+    group: mcp
+    description: "远程 MCP 客户端重连最大尝试次数"
+  - key: MultiFieldAnalyzer.FieldThreshold
+    env: JCC_PARAM_MULTI_FIELD_ANALYZER_FIELD_THRESHOLD
+    type: int
+    default: 7
+    fail_safe: true
+    group: mcp
+    description: "多字段分析器判定字段过多的阈值"
+  - key: CronToolHandlers.MaxTasks
+    env: JCC_PARAM_CRON_TOOL_HANDLERS_MAX_TASKS
+    type: int
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "定时任务数量上限"
+  - key: NameNormalizer.DefaultMaxNameLength
+    env: JCC_PARAM_NAME_NORMALIZER_DEFAULT_MAX_NAME_LENGTH
+    type: int
+    default: 64
+    fail_safe: true
+    group: mcp
+    description: "MCP 名称规范化默认最大长度"
+  - key: LspToolHandlers.MaxCompletionSuggestions
+    env: JCC_PARAM_LSP_TOOL_HANDLERS_MAX_COMPLETION_SUGGESTIONS
+    type: int
+    default: 20
+    fail_safe: true
+    group: mcp
+    description: "LSP 补全建议展示条数上限"
+  - key: LspToolHandlers.MaxWorkspaceSymbols
+    env: JCC_PARAM_LSP_TOOL_HANDLERS_MAX_WORKSPACE_SYMBOLS
+    type: int
+    default: 30
+    fail_safe: true
+    group: mcp
+    description: "LSP 工作区符号展示条数上限"
+  - key: LspToolHandlers.MaxDocumentationChars
+    env: JCC_PARAM_LSP_TOOL_HANDLERS_MAX_DOCUMENTATION_CHARS
+    type: int
+    default: 100
+    fail_safe: true
+    group: mcp
+    description: "LSP 补全文档展示最大字符数"

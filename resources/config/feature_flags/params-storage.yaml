@@ -1,0 +1,405 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/storage：57 项
+schema_version: 1
+
+parameters:
+  - key: SyncEventLog.MaxSyncHistory
+    env: JCC_PARAM_SYNC_EVENT_LOG_MAX_SYNC_HISTORY
+    type: int
+    default: 1000
+    fail_safe: true
+    group: storage
+    description: "MaxSyncHistory（storage）"
+  - key: MemorySearchHistory.MaxHistorySize
+    env: JCC_PARAM_MEMORY_SEARCH_HISTORY_MAX_HISTORY_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: storage
+    description: "MaxHistorySize（storage）"
+  - key: ChunkPlanner.MinAutoThreads
+    env: JCC_PARAM_CHUNK_PLANNER_MIN_AUTO_THREADS
+    type: int
+    default: 2
+    fail_safe: true
+    group: storage
+    description: "自动并发下限:2(即使小文件也切两片,单流的上限就是一条 TCP 的窗口)"
+  - key: ChunkPlanner.MaxAutoThreads
+    env: JCC_PARAM_CHUNK_PLANNER_MAX_AUTO_THREADS
+    type: int
+    default: 16
+    fail_safe: true
+    group: storage
+    description: "自动并发上限:16(再多只是排队,且容易触发服务端二级限速)"
+  - key: ClusterPlanValidator.MaxSubTasks
+    env: JCC_PARAM_CLUSTER_PLAN_VALIDATOR_MAX_SUB_TASKS
+    type: int
+    default: 8
+    fail_safe: true
+    group: storage
+    description: "MaxSubTasks（storage）"
+  - key: GoalEngine.Runtime.StagnationElapsedThresholdSeconds
+    env: JCC_PARAM_GOAL_ENGINE_RUNTIME_STAGNATION_ELAPSED_THRESHOLD_SECONDS
+    type: int
+    default: 60
+    fail_safe: true
+    group: storage
+    description: "StagnationElapsedThresholdSeconds（storage）"
+  - key: GoalRetryPolicy.AbandonThreshold
+    env: JCC_PARAM_GOAL_RETRY_POLICY_ABANDON_THRESHOLD
+    type: double
+    default: 0.3
+    fail_safe: true
+    group: storage
+    description: "AbandonThreshold（storage）"
+  - key: GoalNodeInspector.DeadLoopMaxIterations
+    env: JCC_PARAM_GOAL_NODE_INSPECTOR_DEAD_LOOP_MAX_ITERATIONS
+    type: int
+    default: 10
+    fail_safe: true
+    group: storage
+    description: "DeadLoopMaxIterations（storage）"
+  - key: GoalEngine.StagnationCooldownSeconds
+    env: JCC_PARAM_GOAL_ENGINE_STAGNATION_COOLDOWN_SECONDS
+    type: int
+    default: 60
+    fail_safe: true
+    group: storage
+    description: "StagnationCooldownSeconds（storage）"
+  - key: Store.WaitTimeoutMs
+    env: JCC_PARAM_STORE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "Store WaitTimeout（时长；默认 10 秒）"
+  - key: Store.WaitTimeout1Ms
+    env: JCC_PARAM_STORE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "Store WaitTimeout（时长；默认 10 秒）"
+  - key: Store.WaitTimeout2Ms
+    env: JCC_PARAM_STORE_WAIT_TIMEOUT2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "Store WaitTimeout（时长；默认 10 秒）"
+  - key: TeamMemorySyncOptions.SyncIntervalMs
+    env: JCC_PARAM_TEAM_MEMORY_SYNC_OPTIONS_SYNC_INTERVAL_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: storage
+    description: "TeamMemorySyncOptions SyncInterval（时长；默认 30 秒）"
+  - key: TeamMemorySyncOptions.ConflictDetectionWindowMs
+    env: JCC_PARAM_TEAM_MEMORY_SYNC_OPTIONS_CONFLICT_DETECTION_WINDOW_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: storage
+    description: "TeamMemorySyncOptions ConflictDetectionWindow（时长；默认 5 秒）"
+  - key: TeamMemorySyncService.DebounceIntervalMs
+    env: JCC_PARAM_TEAM_MEMORY_SYNC_SERVICE_DEBOUNCE_INTERVAL_MS
+    type: long
+    default: 300
+    fail_safe: true
+    group: storage
+    description: "TeamMemorySyncService DebounceInterval（时长；默认 300 毫秒）"
+  - key: TeamMemorySyncService.DebounceInterval1Ms
+    env: JCC_PARAM_TEAM_MEMORY_SYNC_SERVICE_DEBOUNCE_INTERVAL1_MS
+    type: long
+    default: 300
+    fail_safe: true
+    group: storage
+    description: "TeamMemorySyncService DebounceInterval（时长；默认 300 毫秒）"
+  - key: MemoryAgeCalculator.MaxAgeMs
+    env: JCC_PARAM_MEMORY_AGE_CALCULATOR_MAX_AGE_MS
+    type: long
+    default: 31536000000
+    fail_safe: true
+    group: storage
+    description: "MemoryAgeCalculator MaxAge（时长；默认 365 天）"
+  - key: MemoryStore.WaitTimeoutMs
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryStore.WaitTimeout1Ms
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryStore.WaitTimeout2Ms
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryStore.WaitTimeout3Ms
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT3_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryStore.WaitTimeout4Ms
+    env: JCC_PARAM_MEMORY_STORE_WAIT_TIMEOUT4_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "MemoryStore WaitTimeout（时长；默认 10 秒）"
+  - key: MemoryType.UserRetentionMs
+    env: JCC_PARAM_MEMORY_TYPE_USER_RETENTION_MS
+    type: long
+    default: 31536000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType UserRetention（时长；默认 365 天）"
+  - key: MemoryType.FeedbackRetentionMs
+    env: JCC_PARAM_MEMORY_TYPE_FEEDBACK_RETENTION_MS
+    type: long
+    default: 15552000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType FeedbackRetention（时长；默认 180 天）"
+  - key: MemoryType.ProjectRetentionMs
+    env: JCC_PARAM_MEMORY_TYPE_PROJECT_RETENTION_MS
+    type: long
+    default: 7776000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType ProjectRetention（时长；默认 90 天）"
+  - key: MemoryType.ReferenceRetentionMs
+    env: JCC_PARAM_MEMORY_TYPE_REFERENCE_RETENTION_MS
+    type: long
+    default: 2592000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType ReferenceRetention（时长；默认 30 天）"
+  - key: MemoryType.DurationMs
+    env: JCC_PARAM_MEMORY_TYPE_DURATION_MS
+    type: long
+    default: 2592000000
+    fail_safe: true
+    group: storage
+    description: "MemoryType Duration（时长；默认 30 天）"
+  - key: ConfigPersistentServiceBase.WaitTimeoutMs
+    env: JCC_PARAM_CONFIG_PERSISTENT_SERVICE_BASE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "ConfigPersistentServiceBase WaitTimeout（时长；默认 10 秒）"
+  - key: ConfigPersistentServiceBase.WaitTimeout1Ms
+    env: JCC_PARAM_CONFIG_PERSISTENT_SERVICE_BASE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "ConfigPersistentServiceBase WaitTimeout（时长；默认 10 秒）"
+  - key: ThinkingStore.WaitTimeoutMs
+    env: JCC_PARAM_THINKING_STORE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "ThinkingStore WaitTimeout（时长；默认 10 秒）"
+  - key: ThinkingStore.WaitTimeout1Ms
+    env: JCC_PARAM_THINKING_STORE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: storage
+    description: "ThinkingStore WaitTimeout（时长；默认 10 秒）"
+  - key: FileCronTaskStore.DebounceIntervalMs
+    env: JCC_PARAM_FILE_CRON_TASK_STORE_DEBOUNCE_INTERVAL_MS
+    type: long
+    default: 300
+    fail_safe: true
+    group: storage
+    description: "FileCronTaskStore DebounceInterval（时长；默认 300 毫秒）"
+  - key: ParallelTaskScheduler.DelayMs
+    env: JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: storage
+    description: "ParallelTaskScheduler Delay（时长；默认 100 毫秒）"
+  - key: ParallelTaskScheduler.Delay1Ms
+    env: JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY1_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: storage
+    description: "ParallelTaskScheduler Delay（时长；默认 100 毫秒）"
+  - key: McpMonitorConfig.PollIntervalMs
+    env: JCC_PARAM_MCP_MONITOR_CONFIG_POLL_INTERVAL_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: storage
+    description: "McpMonitorConfig PollInterval（时长；默认 5 秒）"
+  - key: TeammateLoopRunner.DelayMs
+    env: JCC_PARAM_TEAMMATE_LOOP_RUNNER_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: storage
+    description: "TeammateLoopRunner Delay（时长；默认 1 秒）"
+  - key: DownloadOptions.TimeoutMs
+    env: JCC_PARAM_DOWNLOAD_OPTIONS_TIMEOUT_MS
+    type: long
+    default: 100000
+    fail_safe: true
+    group: storage
+    description: "DownloadOptions Timeout（时长；默认 100 秒）"
+  - key: ServiceHost.LinkedTimeoutMs
+    env: JCC_PARAM_SERVICE_HOST_LINKED_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: storage
+    description: "ServiceHost LinkedTimeout（时长；默认 30 秒）"
+  - key: GoalHeartbeat.DurationMs
+    env: JCC_PARAM_GOAL_HEARTBEAT_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: storage
+    description: "GoalHeartbeat Duration（时长；默认 30 秒）"
+  - key: GoalNodeInspector.NodeTimeoutThresholdMs
+    env: JCC_PARAM_GOAL_NODE_INSPECTOR_NODE_TIMEOUT_THRESHOLD_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: storage
+    description: "GoalNodeInspector NodeTimeoutThreshold（时长；默认 30 分钟）"
+  - key: GoalNodeInspector.DeadLoopTimeWindowMs
+    env: JCC_PARAM_GOAL_NODE_INSPECTOR_DEAD_LOOP_TIME_WINDOW_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: storage
+    description: "GoalNodeInspector DeadLoopTimeWindow（时长；默认 5 分钟）"
+  - key: PollingGraphScheduler.CancelAfterMs
+    env: JCC_PARAM_POLLING_GRAPH_SCHEDULER_CANCEL_AFTER_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: storage
+    description: "PollingGraphScheduler CancelAfter（时长；默认 1 秒）"
+  - key: ChunkPlanner.AutoChunkTarget
+    env: JCC_PARAM_CHUNK_PLANNER_AUTO_CHUNK_TARGET
+    type: long
+    default: 524288
+    fail_safe: true
+    group: storage
+    description: "自动分块目标字节数（默认 512 KiB）"
+  - key: RemoteAgentTask.BackoffBaseMs
+    env: JCC_PARAM_REMOTE_AGENT_TASK_BACKOFF_BASE_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: storage
+    description: "重试退避基础间隔（毫秒，按剩余重试次数线性放大）"
+  - key: WorkflowTaskExecutor.BackoffBaseMs
+    env: JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: storage
+    description: "任务重试退避基础间隔（毫秒，按尝试次数线性放大）"
+  - key: ClusterPlanValidator.MaxFileOverlap
+    env: JCC_PARAM_CLUSTER_PLAN_VALIDATOR_MAX_FILE_OVERLAP
+    type: int
+    default: 2
+    fail_safe: true
+    group: storage
+    description: "集群计划文件重叠校验的单任务最大重叠数"
+  - key: GoalEngine.Runtime.StagnationMaxTurnsThreshold
+    env: JCC_PARAM_GOAL_ENGINE_RUNTIME_STAGNATION_MAX_TURNS_THRESHOLD
+    type: int
+    default: 3
+    fail_safe: true
+    group: storage
+    description: "Goal 引擎停滞告警的回合数阈值"
+  - key: GoalRetryPolicy.AcceptThreshold
+    env: JCC_PARAM_GOAL_RETRY_POLICY_ACCEPT_THRESHOLD
+    type: double
+    default: 0.7
+    fail_safe: true
+    group: storage
+    description: "Goal 重试策略接受分数的阈值"
+  - key: GoalRetryPolicy.MaxRetryWithPatch
+    env: JCC_PARAM_GOAL_RETRY_POLICY_MAX_RETRY_WITH_PATCH
+    type: int
+    default: 2
+    fail_safe: true
+    group: storage
+    description: "Goal 有限重试的最大带补丁重试次数"
+  - key: TranscriptFileWriter.MaxPastedContentLength
+    env: JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH
+    type: int
+    default: 1024
+    fail_safe: true
+    group: storage
+    description: "转录文件中粘贴内容内联的最大长度"
+  - key: ChunkPlanner.MaxChunkSize
+    env: JCC_PARAM_CHUNK_PLANNER_MAX_CHUNK_SIZE
+    type: long
+    default: 16777216
+    fail_safe: true
+    group: storage
+    description: "分片下载最大分片大小（字节）"
+  - key: ChunkPlanner.MinChunkSize
+    env: JCC_PARAM_CHUNK_PLANNER_MIN_CHUNK_SIZE
+    type: long
+    default: 1048576
+    fail_safe: true
+    group: storage
+    description: "分片下载最小分片大小（字节）"
+  - key: MemoryManagementToolHandlers.DefaultScanLimit
+    env: JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_DEFAULT_SCAN_LIMIT
+    type: int
+    default: 10
+    fail_safe: true
+    group: storage
+    description: "记忆扫描默认返回条数上限"
+  - key: MemoryManagementToolHandlers.MaxContentPreviewChars
+    env: JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_MAX_CONTENT_PREVIEW_CHARS
+    type: int
+    default: 100
+    fail_safe: true
+    group: storage
+    description: "记忆内容预览展示最大字符数"
+  - key: MemoryManagementToolHandlers.ProcessedIdsDisplayLimit
+    env: JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_PROCESSED_IDS_DISPLAY_LIMIT
+    type: int
+    default: 10
+    fail_safe: true
+    group: storage
+    description: "记忆清理已处理 ID 展示条数上限"
+  - key: MemorySearchHistory.DefaultPastConversationResults
+    env: JCC_PARAM_MEMORY_SEARCH_HISTORY_DEFAULT_PAST_CONVERSATION_RESULTS
+    type: int
+    default: 10
+    fail_safe: true
+    group: storage
+    description: "过往对话记忆搜索默认最大结果数"
+  - key: MemorySearchHistory.DefaultRecentSearches
+    env: JCC_PARAM_MEMORY_SEARCH_HISTORY_DEFAULT_RECENT_SEARCHES
+    type: int
+    default: 20
+    fail_safe: true
+    group: storage
+    description: "最近搜索历史默认返回条数"

@@ -1,0 +1,1294 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/cognition：184 项
+schema_version: 1
+
+parameters:
+  - key: CacheBreakDetector.CacheEvictionRelativeThreshold
+    env: JCC_PARAM_CACHE_BREAK_DETECTOR_CACHE_EVICTION_RELATIVE_THRESHOLD
+    type: double
+    default: 0.95
+    fail_safe: true
+    group: cognition
+    description: "CacheEvictionRelativeThreshold（cognition）"
+  - key: CacheBreakDetector.CacheEvictionAbsoluteThreshold
+    env: JCC_PARAM_CACHE_BREAK_DETECTOR_CACHE_EVICTION_ABSOLUTE_THRESHOLD
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "CacheEvictionAbsoluteThreshold（cognition）"
+  - key: SessionMemoryPromptTemplate.MaxSectionLength
+    env: JCC_PARAM_SESSION_MEMORY_PROMPT_TEMPLATE_MAX_SECTION_LENGTH
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "MaxSectionLength（cognition）"
+  - key: SessionMemoryPromptTemplate.MaxTotalSessionMemoryTokens
+    env: JCC_PARAM_SESSION_MEMORY_PROMPT_TEMPLATE_MAX_TOTAL_SESSION_MEMORY_TOKENS
+    type: int
+    default: 12000
+    fail_safe: true
+    group: cognition
+    description: "MaxTotalSessionMemoryTokens（cognition）"
+  - key: WebFetchMiddleware.MaxRedirects
+    env: JCC_PARAM_WEB_FETCH_MIDDLEWARE_MAX_REDIRECTS
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "MaxRedirects（cognition）"
+  - key: WebFetchMiddleware.MaxHttpContentLength
+    env: JCC_PARAM_WEB_FETCH_MIDDLEWARE_MAX_HTTP_CONTENT_LENGTH
+    type: int
+    default: 10485760
+    fail_safe: true
+    group: cognition
+    description: "MaxHttpContentLength（cognition）"
+  - key: WebValidationMiddleware.MaxUrlLength
+    env: JCC_PARAM_WEB_VALIDATION_MIDDLEWARE_MAX_URL_LENGTH
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "MaxUrlLength（cognition）"
+  - key: ProcessOutputCollector.SpillThresholdChars
+    env: JCC_PARAM_PROCESS_OUTPUT_COLLECTOR_SPILL_THRESHOLD_CHARS
+    type: int
+    default: 100000
+    fail_safe: true
+    group: cognition
+    description: "SpillThresholdChars（cognition）"
+  - key: SystemActuatorCommandContext.SizeWatchdogIntervalMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_SIZE_WATCHDOG_INTERVAL_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "SizeWatchdogIntervalMs（cognition）"
+  - key: ToolDurationHistory.MaxSuggestMs
+    env: JCC_PARAM_TOOL_DURATION_HISTORY_MAX_SUGGEST_MS
+    type: int
+    default: 1500000
+    fail_safe: true
+    group: cognition
+    description: "推荐超时安全上界 — 必须低于 SessionToolMap 硬上限（默认 30 分钟），免得推荐值自己撞到兜底处决"
+  - key: ToolDurationHistory.MinSampleMs
+    env: JCC_PARAM_TOOL_DURATION_HISTORY_MIN_SAMPLE_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "样本下限（毫秒）— 低于此值多半是缓存命中或命令不存在，不进推荐"
+  - key: ToolDurationHistory.MaxSampleMs
+    env: JCC_PARAM_TOOL_DURATION_HISTORY_MAX_SAMPLE_MS
+    type: int
+    default: 14400000
+    fail_safe: true
+    group: cognition
+    description: "样本上限（毫秒）— 超过 4 小时视为异常样本（进程被外部挂住），不进推荐"
+  - key: ShellToolHandlers.BackgroundOutput.DefaultOutputTimeoutMs
+    env: JCC_PARAM_SHELL_TOOL_HANDLERS_BACKGROUND_OUTPUT_DEFAULT_OUTPUT_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "默认阻塞等待上限（毫秒）— 对齐基准 30000。"
+  - key: ShellToolHandlers.BackgroundOutput.MaxOutputTimeoutMs
+    env: JCC_PARAM_SHELL_TOOL_HANDLERS_BACKGROUND_OUTPUT_MAX_OUTPUT_TIMEOUT_MS
+    type: int
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "等待上限硬上限（毫秒）— 对齐基准 600000。"
+  - key: ShellToolHandlers.MaxManagedTasksListed
+    env: JCC_PARAM_SHELL_TOOL_HANDLERS_MAX_MANAGED_TASKS_LISTED
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "list 视图里托管任务最多列出的条数 — 宿主持有终态条目，长会话不做上限会淹没'正在跑'的那几条"
+  - key: FileSpecialFormatReader.DefaultMaxReadTokens
+    env: JCC_PARAM_FILE_SPECIAL_FORMAT_READER_DEFAULT_MAX_READ_TOKENS
+    type: int
+    default: 25000
+    fail_safe: true
+    group: cognition
+    description: "DefaultMaxReadTokens（cognition）"
+  - key: TarballDownloader.MaxRetries
+    env: JCC_PARAM_TARBALL_DOWNLOADER_MAX_RETRIES
+    type: int
+    default: 3
+    fail_safe: true
+    group: cognition
+    description: "MaxRetries（cognition）"
+  - key: SearchService.MaxContentLineLength
+    env: JCC_PARAM_SEARCH_SERVICE_MAX_CONTENT_LINE_LENGTH
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "MaxContentLineLength（cognition）"
+  - key: BriefLogic.DefaultMaxAttachmentSize
+    env: JCC_PARAM_BRIEF_LOGIC_DEFAULT_MAX_ATTACHMENT_SIZE
+    type: long
+    default: 10485760
+    fail_safe: true
+    group: cognition
+    description: "DefaultMaxAttachmentSize（cognition）"
+  - key: BatchSkill.MinAgents
+    env: JCC_PARAM_BATCH_SKILL_MIN_AGENTS
+    type: int
+    default: 5
+    fail_safe: true
+    group: cognition
+    description: "MinAgents（cognition）"
+  - key: BatchSkill.MaxAgents
+    env: JCC_PARAM_BATCH_SKILL_MAX_AGENTS
+    type: int
+    default: 30
+    fail_safe: true
+    group: cognition
+    description: "MaxAgents（cognition）"
+  - key: DesktopPulseOverlay.FrameCount
+    env: JCC_PARAM_DESKTOP_PULSE_OVERLAY_FRAME_COUNT
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "FrameCount（cognition）"
+  - key: DesktopSceneZoomService.ClearThreshold
+    env: JCC_PARAM_DESKTOP_SCENE_ZOOM_SERVICE_CLEAR_THRESHOLD
+    type: int
+    default: 64
+    fail_safe: true
+    group: cognition
+    description: "ClearThreshold（cognition）"
+  - key: WindowShakeCoordinator.ShakeIntervalMs
+    env: JCC_PARAM_WINDOW_SHAKE_COORDINATOR_SHAKE_INTERVAL_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "震动最小间隔（毫秒） — 1 秒去抖。 "
+  - key: DToTProbes.GitLogLimit
+    env: JCC_PARAM_DTO_TPROBES_GIT_LOG_LIMIT
+    type: int
+    default: 300
+    fail_safe: true
+    group: cognition
+    description: "GitLogLimit（cognition）"
+  - key: DToTProbes.MaxDocFiles
+    env: JCC_PARAM_DTO_TPROBES_MAX_DOC_FILES
+    type: int
+    default: 4000
+    fail_safe: true
+    group: cognition
+    description: "MaxDocFiles（cognition）"
+  - key: DToTProbes.MaxMemoryFiles
+    env: JCC_PARAM_DTO_TPROBES_MAX_MEMORY_FILES
+    type: int
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "MaxMemoryFiles（cognition）"
+  - key: DToTProbes.MaxCodeFiles
+    env: JCC_PARAM_DTO_TPROBES_MAX_CODE_FILES
+    type: int
+    default: 6000
+    fail_safe: true
+    group: cognition
+    description: "MaxCodeFiles（cognition）"
+  - key: DToTProbes.MaxRefs
+    env: JCC_PARAM_DTO_TPROBES_MAX_REFS
+    type: int
+    default: 5
+    fail_safe: true
+    group: cognition
+    description: "MaxRefs（cognition）"
+  - key: DToTProbes.MaxFileBytes
+    env: JCC_PARAM_DTO_TPROBES_MAX_FILE_BYTES
+    type: long
+    default: 524288
+    fail_safe: true
+    group: cognition
+    description: "MaxFileBytes（cognition）"
+  - key: DToTStateMachine.MaxSteps
+    env: JCC_PARAM_DTO_TSTATE_MACHINE_MAX_STEPS
+    type: int
+    default: 64
+    fail_safe: true
+    group: cognition
+    description: "MaxSteps（cognition）"
+  - key: HistorySnipService.EstimatedCharsPerToken
+    env: JCC_PARAM_HISTORY_SNIP_SERVICE_ESTIMATED_CHARS_PER_TOKEN
+    type: int
+    default: 4
+    fail_safe: true
+    group: cognition
+    description: "EstimatedCharsPerToken（cognition）"
+  - key: DiminishingReturnsDetector.LowValueThreshold
+    env: JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_LOW_VALUE_THRESHOLD
+    type: double
+    default: 0.1
+    fail_safe: true
+    group: cognition
+    description: "LowValueThreshold（cognition）"
+  - key: DiminishingReturnsDetector.ConsecutiveThreshold
+    env: JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_CONSECUTIVE_THRESHOLD
+    type: int
+    default: 3
+    fail_safe: true
+    group: cognition
+    description: "ConsecutiveThreshold（cognition）"
+  - key: DiminishingReturnsDetector.MinimumSampleSize
+    env: JCC_PARAM_DIMINISHING_RETURNS_DETECTOR_MINIMUM_SAMPLE_SIZE
+    type: int
+    default: 2
+    fail_safe: true
+    group: cognition
+    description: "MinimumSampleSize（cognition）"
+  - key: PreRequestBudgetGuardMiddleware.EmergencyThreshold
+    env: JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_EMERGENCY_THRESHOLD
+    type: double
+    default: 1.0
+    fail_safe: true
+    group: cognition
+    description: "EmergencyThreshold（cognition）"
+  - key: PreRequestBudgetGuardMiddleware.PreventiveTargetRatio
+    env: JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_PREVENTIVE_TARGET_RATIO
+    type: double
+    default: 0.65
+    fail_safe: true
+    group: cognition
+    description: "PreventiveTargetRatio（cognition）"
+  - key: PreRequestBudgetGuardMiddleware.EmergencyTargetRatio
+    env: JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_EMERGENCY_TARGET_RATIO
+    type: double
+    default: 0.5
+    fail_safe: true
+    group: cognition
+    description: "EmergencyTargetRatio（cognition）"
+  - key: PreRequestBudgetGuardMiddleware.CjkCharsPerToken
+    env: JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_CJK_CHARS_PER_TOKEN
+    type: double
+    default: 1.5
+    fail_safe: true
+    group: cognition
+    description: "CjkCharsPerToken（cognition）"
+  - key: PreRequestBudgetGuardMiddleware.NonCjkCharsPerToken
+    env: JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_NON_CJK_CHARS_PER_TOKEN
+    type: double
+    default: 4.0
+    fail_safe: true
+    group: cognition
+    description: "NonCjkCharsPerToken（cognition）"
+  - key: PreRequestBudgetGuardMiddleware.MessageOverheadTokens
+    env: JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_MESSAGE_OVERHEAD_TOKENS
+    type: double
+    default: 4.0
+    fail_safe: true
+    group: cognition
+    description: "MessageOverheadTokens（cognition）"
+  - key: PlanSlugGenerator.MaxSlugRetries
+    env: JCC_PARAM_PLAN_SLUG_GENERATOR_MAX_SLUG_RETRIES
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "MaxSlugRetries（cognition）"
+  - key: SessionStore.MaxRetainedSessions
+    env: JCC_PARAM_SESSION_STORE_MAX_RETAINED_SESSIONS
+    type: int
+    default: 16
+    fail_safe: true
+    group: cognition
+    description: "保留的会话代次上限（TASK135 B3）— /clear 保守不回收旧桶（在途查询还要写）， 靠这个上限防止长会话内存线性增长；按最近访问淘汰，在途查询每回合 GetLog 都会刷新访问时间。"
+  - key: InformationEntropyGuardian.MinDetectionLength
+    env: JCC_PARAM_INFORMATION_ENTROPY_GUARDIAN_MIN_DETECTION_LENGTH
+    type: int
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "MinDetectionLength（cognition）"
+  - key: InformationEntropyGuardian.SbCheckInterval
+    env: JCC_PARAM_INFORMATION_ENTROPY_GUARDIAN_SB_CHECK_INTERVAL
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "SbCheckInterval（cognition）"
+  - key: KeywordInjectionMiddleware.MaxMissLogSize
+    env: JCC_PARAM_KEYWORD_INJECTION_MIDDLEWARE_MAX_MISS_LOG_SIZE
+    type: int
+    default: 1048576
+    fail_safe: true
+    group: cognition
+    description: "MaxMissLogSize（cognition）"
+  - key: MemoryRecallMiddleware.MaxTotalChars
+    env: JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_TOTAL_CHARS
+    type: int
+    default: 1500
+    fail_safe: true
+    group: cognition
+    description: "注入文本总字符上限 —— 这是本行为唯一的上下文成本。"
+  - key: MemoryRecallMiddleware.MaxContentChars
+    env: JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_CONTENT_CHARS
+    type: int
+    default: 240
+    fail_safe: true
+    group: cognition
+    description: "单条内容截断长度。"
+  - key: MemoryRecallMiddleware.MinTopScore
+    env: JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MIN_TOP_SCORE
+    type: double
+    default: 0.15
+    fail_safe: true
+    group: cognition
+    description: "最高分低于此值视为「全不相关」，宁可不注入。"
+  - key: MemoryRecallMiddleware.MinQueryLength
+    env: JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MIN_QUERY_LENGTH
+    type: int
+    default: 4
+    fail_safe: true
+    group: cognition
+    description: "触发召回的最小输入长度（基准用「含空格」，中文没有词边界，改用字符数）。"
+  - key: QueryLoopMiddleware.QueryBackendPollIntervalMs
+    env: JCC_PARAM_QUERY_LOOP_MIDDLEWARE_QUERY_BACKEND_POLL_INTERVAL_MS
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "查询后端等待引擎 chunk 的轮询间隔（毫秒）— 期间排空子代理事件。"
+  - key: QueryLoopMiddleware.QueryBackendChannelCapacity
+    env: JCC_PARAM_QUERY_LOOP_MIDDLEWARE_QUERY_BACKEND_CHANNEL_CAPACITY
+    type: int
+    default: 256
+    fail_safe: true
+    group: cognition
+    description: "查询后端 chunk 通道容量 — 有界通道向引擎施加背压，防止消费端停滞时无限堆积。"
+  - key: TranscriptPersistMiddleware.StreamingFlushChars
+    env: JCC_PARAM_TRANSCRIPT_PERSIST_MIDDLEWARE_STREAMING_FLUSH_CHARS
+    type: int
+    default: 512
+    fail_safe: true
+    group: cognition
+    description: "流式旁路落盘节流：累积字符阈值（ADR 0166 — 与 200ms 时间阈值先到者触发）。"
+  - key: ContextLayer.SummaryTargetRatio
+    env: JCC_PARAM_CONTEXT_LAYER_SUMMARY_TARGET_RATIO
+    type: int
+    default: 4
+    fail_safe: true
+    group: cognition
+    description: "SummaryTargetRatio（cognition）"
+  - key: ContextLayer.IndexTargetRatio
+    env: JCC_PARAM_CONTEXT_LAYER_INDEX_TARGET_RATIO
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "IndexTargetRatio（cognition）"
+  - key: ApiContextManagementService.DefaultMaxInputTokens
+    env: JCC_PARAM_API_CONTEXT_MANAGEMENT_SERVICE_DEFAULT_MAX_INPUT_TOKENS
+    type: int
+    default: 180000
+    fail_safe: true
+    group: cognition
+    description: "DefaultMaxInputTokens（cognition）"
+  - key: ApiContextManagementService.DefaultTargetInputTokens
+    env: JCC_PARAM_API_CONTEXT_MANAGEMENT_SERVICE_DEFAULT_TARGET_INPUT_TOKENS
+    type: int
+    default: 40000
+    fail_safe: true
+    group: cognition
+    description: "DefaultTargetInputTokens（cognition）"
+  - key: MicrocompactService.BytesPerToken
+    env: JCC_PARAM_MICROCOMPACT_SERVICE_BYTES_PER_TOKEN
+    type: int
+    default: 4
+    fail_safe: true
+    group: cognition
+    description: "粗略估算：每4字节≈1个token（英文为主时约4字符/token）"
+  - key: MicrocompactService.ImageMaxTokenSize
+    env: JCC_PARAM_MICROCOMPACT_SERVICE_IMAGE_MAX_TOKEN_SIZE
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "图片/文档类内容块的固定token估算值 — 对齐 TS 端逻辑"
+  - key: ToolTaskToolHandlers.DefaultWaitMilliseconds
+    env: JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_WAIT_MILLISECONDS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "DefaultWaitMilliseconds（cognition）"
+  - key: Win32DesktopInputService.ClickIntervalMs
+    env: JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_CLICK_INTERVAL_MS
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "ClickIntervalMs（cognition）"
+  - key: Win32DesktopInputService.DragStepCount
+    env: JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_DRAG_STEP_COUNT
+    type: int
+    default: 20
+    fail_safe: true
+    group: cognition
+    description: "DragStepCount（cognition）"
+  - key: Win32DesktopInputService.DragStepDelayMs
+    env: JCC_PARAM_WIN32_DESKTOP_INPUT_SERVICE_DRAG_STEP_DELAY_MS
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "DragStepDelayMs（cognition）"
+  - key: Win32WindowShakeService.StepMs
+    env: JCC_PARAM_WIN32_WINDOW_SHAKE_SERVICE_STEP_MS
+    type: int
+    default: 80
+    fail_safe: true
+    group: cognition
+    description: "StepMs（cognition）"
+  - key: Win32WindowShakeService.MaxParentTraversal
+    env: JCC_PARAM_WIN32_WINDOW_SHAKE_SERVICE_MAX_PARENT_TRAVERSAL
+    type: int
+    default: 16
+    fail_safe: true
+    group: cognition
+    description: "MaxParentTraversal（cognition）"
+  - key: CacheBreakDetector.Ttl5MinMs
+    env: JCC_PARAM_CACHE_BREAK_DETECTOR_TTL5_MIN_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "CacheBreakDetector Ttl5Min（时长；默认 5 分钟）"
+  - key: CacheBreakDetector.Ttl1HourMs
+    env: JCC_PARAM_CACHE_BREAK_DETECTOR_TTL1_HOUR_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: cognition
+    description: "CacheBreakDetector Ttl1Hour（时长；默认 1 小时）"
+  - key: DynamicKeywordConfig.RegexTimeoutMs
+    env: JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_REGEX_TIMEOUT_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "DynamicKeywordConfig RegexTimeout（时长；默认 500 毫秒）"
+  - key: DynamicKeywordConfigService.DebounceIntervalMs
+    env: JCC_PARAM_DYNAMIC_KEYWORD_CONFIG_SERVICE_DEBOUNCE_INTERVAL_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "DynamicKeywordConfigService DebounceInterval（时长；默认 200 毫秒）"
+  - key: DomainBlocklistChecker.CheckTimeoutMs
+    env: JCC_PARAM_DOMAIN_BLOCKLIST_CHECKER_CHECK_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: cognition
+    description: "DomainBlocklistChecker CheckTimeout（时长；默认 10 秒）"
+  - key: WebFetchCache.CacheTtlMs
+    env: JCC_PARAM_WEB_FETCH_CACHE_CACHE_TTL_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchCache CacheTtl（时长；默认 15 分钟）"
+  - key: WebFetchCache.DomainCheckTtlMs
+    env: JCC_PARAM_WEB_FETCH_CACHE_DOMAIN_CHECK_TTL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchCache DomainCheckTtl（时长；默认 5 分钟）"
+  - key: WebFetchCache.ExpirationScanFrequencyMs
+    env: JCC_PARAM_WEB_FETCH_CACHE_EXPIRATION_SCAN_FREQUENCY_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchCache ExpirationScanFrequency（时长；默认 5 分钟）"
+  - key: WebFetchCache.ExpirationScanFrequency1Ms
+    env: JCC_PARAM_WEB_FETCH_CACHE_EXPIRATION_SCAN_FREQUENCY1_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: cognition
+    description: "WebFetchCache ExpirationScanFrequency（时长；默认 2 分钟）"
+  - key: SessionToolMap.DurationMs
+    env: JCC_PARAM_SESSION_TOOL_MAP_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "SessionToolMap Duration（时长；默认 5 秒）"
+  - key: SessionToolMap.HardLimitMs
+    env: JCC_PARAM_SESSION_TOOL_MAP_HARD_LIMIT_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: cognition
+    description: "SessionToolMap HardLimit（时长；默认 30 分钟）"
+  - key: SessionToolMap.GracePeriodMs
+    env: JCC_PARAM_SESSION_TOOL_MAP_GRACE_PERIOD_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: cognition
+    description: "SessionToolMap GracePeriod（时长；默认 2 分钟）"
+  - key: SessionToolMap.UndeliveredFallbackMs
+    env: JCC_PARAM_SESSION_TOOL_MAP_UNDELIVERED_FALLBACK_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: cognition
+    description: "SessionToolMap UndeliveredFallback（时长；默认 1 小时）"
+  - key: SystemActuatorBase.SystemActuatorReclaimTimeoutMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_BASE_SYSTEM_ACTUATOR_RECLAIM_TIMEOUT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorBase SystemActuatorReclaimTimeout（时长；默认 5 分钟）"
+  - key: SystemActuatorCommandContext.WaitTimeoutMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorCommandContext WaitTimeout（时长；默认 10 秒）"
+  - key: SystemActuatorCommandContext.TimeoutDurationMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_TIMEOUT_DURATION_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorCommandContext TimeoutDuration（时长；默认 10 分钟）"
+  - key: SystemActuatorCommandContext.WarningThresholdMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_WARNING_THRESHOLD_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorCommandContext WarningThreshold（时长；默认 30 秒）"
+  - key: SystemActuatorCommandContext.KillThresholdMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_COMMAND_CONTEXT_KILL_THRESHOLD_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorCommandContext KillThreshold（时长；默认 5 分钟）"
+  - key: SystemActuatorRegistry.DelayMs
+    env: JCC_PARAM_SYSTEM_ACTUATOR_REGISTRY_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "SystemActuatorRegistry Delay（时长；默认 100 毫秒）"
+  - key: SedEditParser.RegexTimeoutMs
+    env: JCC_PARAM_SED_EDIT_PARSER_REGEX_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "SedEditParser RegexTimeout（时长；默认 5 秒）"
+  - key: AbsoluteTimeoutMiddleware.MaxSliceMs
+    env: JCC_PARAM_ABSOLUTE_TIMEOUT_MIDDLEWARE_MAX_SLICE_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "AbsoluteTimeoutMiddleware MaxSlice（时长；默认 30 秒）"
+  - key: ShellBuildInterceptMiddleware.DefaultTimeoutMs
+    env: JCC_PARAM_SHELL_BUILD_INTERCEPT_MIDDLEWARE_DEFAULT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "ShellBuildInterceptMiddleware DefaultTimeout（时长；默认 30 秒）"
+  - key: ShellExecutionMiddleware.DurationMs
+    env: JCC_PARAM_SHELL_EXECUTION_MIDDLEWARE_DURATION_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "ShellExecutionMiddleware Duration（时长；默认 1 秒）"
+  - key: ShellSedInterceptMiddleware.SedConfirmationWindowMs
+    env: JCC_PARAM_SHELL_SED_INTERCEPT_MIDDLEWARE_SED_CONFIRMATION_WINDOW_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "ShellSedInterceptMiddleware SedConfirmationWindow（时长；默认 1 分钟）"
+  - key: ShellSedInterceptMiddleware.CreatedAtThresholdMs
+    env: JCC_PARAM_SHELL_SED_INTERCEPT_MIDDLEWARE_CREATED_AT_THRESHOLD_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "ShellSedInterceptMiddleware CreatedAtThreshold（时长；默认 1 分钟）"
+  - key: ShellToolHandlers.SuspendedThresholdMs
+    env: JCC_PARAM_SHELL_TOOL_HANDLERS_SUSPENDED_THRESHOLD_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "ShellToolHandlers SuspendedThreshold（时长；默认 1 分钟）"
+  - key: AgentBackgroundSpawnMiddleware.SyncWaitBudgetMs
+    env: JCC_PARAM_AGENT_BACKGROUND_SPAWN_MIDDLEWARE_SYNC_WAIT_BUDGET_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "AgentBackgroundSpawnMiddleware SyncWaitBudget（时长；默认 1 分钟）"
+  - key: WriteNotifyNode.WaitTimeoutMs
+    env: JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: cognition
+    description: "WriteNotifyNode WaitTimeout（时长；默认 10 秒）"
+  - key: WriteNotifyNode.WaitTimeout1Ms
+    env: JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "WriteNotifyNode WaitTimeout（时长；默认 5 秒）"
+  - key: SubmoduleParallelDownloader.LatencyThresholdMs
+    env: JCC_PARAM_SUBMODULE_PARALLEL_DOWNLOADER_LATENCY_THRESHOLD_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "SubmoduleParallelDownloader LatencyThreshold（时长；默认 2 秒）"
+  - key: SubmoduleParallelDownloader.ProbeTimeoutMs
+    env: JCC_PARAM_SUBMODULE_PARALLEL_DOWNLOADER_PROBE_TIMEOUT_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: cognition
+    description: "SubmoduleParallelDownloader ProbeTimeout（时长；默认 3 秒）"
+  - key: SkillDiscoveryService.DurationMs
+    env: JCC_PARAM_SKILL_DISCOVERY_SERVICE_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "SkillDiscoveryService Duration（时长；默认 500 毫秒）"
+  - key: SkillSearchService.IndexTtlMs
+    env: JCC_PARAM_SKILL_SEARCH_SERVICE_INDEX_TTL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "SkillSearchService IndexTtl（时长；默认 5 分钟）"
+  - key: CodeCacheMiddleware.DurationMs
+    env: JCC_PARAM_CODE_CACHE_MIDDLEWARE_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: cognition
+    description: "CodeCacheMiddleware Duration（时长；默认 1 小时）"
+  - key: SkillService.CacheExpirationMs
+    env: JCC_PARAM_SKILL_SERVICE_CACHE_EXPIRATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "SkillService CacheExpiration（时长；默认 5 分钟）"
+  - key: CompoundOperationToolHandlers.DelayMs
+    env: JCC_PARAM_COMPOUND_OPERATION_TOOL_HANDLERS_DELAY_MS
+    type: long
+    default: 300
+    fail_safe: true
+    group: cognition
+    description: "CompoundOperationToolHandlers Delay（时长；默认 300 毫秒）"
+  - key: DesktopOverlayToolHandlers.DelayMs
+    env: JCC_PARAM_DESKTOP_OVERLAY_TOOL_HANDLERS_DELAY_MS
+    type: long
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "DesktopOverlayToolHandlers Delay（时长；默认 50 毫秒）"
+  - key: ProcessToolHandlers.DelayMs
+    env: JCC_PARAM_PROCESS_TOOL_HANDLERS_DELAY_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "ProcessToolHandlers Delay（时长；默认 500 毫秒）"
+  - key: VisionToolHandlers.CancelAfterMs
+    env: JCC_PARAM_VISION_TOOL_HANDLERS_CANCEL_AFTER_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "VisionToolHandlers CancelAfter（时长；默认 30 秒）"
+  - key: VisionToolHandlers.CancelAfter1Ms
+    env: JCC_PARAM_VISION_TOOL_HANDLERS_CANCEL_AFTER1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "VisionToolHandlers CancelAfter（时长；默认 30 秒）"
+  - key: Win32EnvironmentAwarenessService.DelayMs
+    env: JCC_PARAM_WIN32_ENVIRONMENT_AWARENESS_SERVICE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "Win32EnvironmentAwarenessService Delay（时长；默认 100 毫秒）"
+  - key: ApiClient.TimeoutMs
+    env: JCC_PARAM_API_CLIENT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "ApiClient Timeout（时长；默认 30 秒）"
+  - key: ApiClient.Timeout1Ms
+    env: JCC_PARAM_API_CLIENT_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "ApiClient Timeout（时长；默认 30 秒）"
+  - key: ApiClient.WaitTimeoutMs
+    env: JCC_PARAM_API_CLIENT_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "ApiClient WaitTimeout（时长；默认 30 秒）"
+  - key: RetryPolicy.InitialDelayMs
+    env: JCC_PARAM_RETRY_POLICY_INITIAL_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy InitialDelay（时长；默认 1 秒）"
+  - key: RetryPolicy.MaxDelayMs
+    env: JCC_PARAM_RETRY_POLICY_MAX_DELAY_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy MaxDelay（时长；默认 30 秒）"
+  - key: RetryPolicy.InitialDelay1Ms
+    env: JCC_PARAM_RETRY_POLICY_INITIAL_DELAY1_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy InitialDelay（时长；默认 500 毫秒）"
+  - key: RetryPolicy.MaxDelay1Ms
+    env: JCC_PARAM_RETRY_POLICY_MAX_DELAY1_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy MaxDelay（时长；默认 1 分钟）"
+  - key: RetryPolicy.InitialDelay2Ms
+    env: JCC_PARAM_RETRY_POLICY_INITIAL_DELAY2_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy InitialDelay（时长；默认 2 秒）"
+  - key: RetryPolicy.MaxDelay2Ms
+    env: JCC_PARAM_RETRY_POLICY_MAX_DELAY2_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: cognition
+    description: "RetryPolicy MaxDelay（时长；默认 10 秒）"
+  - key: VcrOptions.RequestTimeoutMs
+    env: JCC_PARAM_VCR_OPTIONS_REQUEST_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "VcrOptions RequestTimeout（时长；默认 30 秒）"
+  - key: BuildQueueBase.DurationMs
+    env: JCC_PARAM_BUILD_QUEUE_BASE_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: cognition
+    description: "BuildQueueBase Duration（时长；默认 30 秒）"
+  - key: CrossProcessBuildLock.PollIntervalMs
+    env: JCC_PARAM_CROSS_PROCESS_BUILD_LOCK_POLL_INTERVAL_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "CrossProcessBuildLock PollInterval（时长；默认 100 毫秒）"
+  - key: SourceFingerprintCache.CacheValidityMs
+    env: JCC_PARAM_SOURCE_FINGERPRINT_CACHE_CACHE_VALIDITY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "SourceFingerprintCache CacheValidity（时长；默认 1 秒）"
+  - key: RemoteTriggerService.LinkedTimeoutMs
+    env: JCC_PARAM_REMOTE_TRIGGER_SERVICE_LINKED_TIMEOUT_MS
+    type: long
+    default: 20000
+    fail_safe: true
+    group: cognition
+    description: "RemoteTriggerService LinkedTimeout（时长；默认 20 秒）"
+  - key: VoiceOptions.MaxRecordingDurationMs
+    env: JCC_PARAM_VOICE_OPTIONS_MAX_RECORDING_DURATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "VoiceOptions MaxRecordingDuration（时长；默认 5 分钟）"
+  - key: VoiceOptions.SilenceDetectionIntervalMs
+    env: JCC_PARAM_VOICE_OPTIONS_SILENCE_DETECTION_INTERVAL_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: cognition
+    description: "VoiceOptions SilenceDetectionInterval（时长；默认 1 秒）"
+  - key: VoiceOptions.SilenceTimeoutMs
+    env: JCC_PARAM_VOICE_OPTIONS_SILENCE_TIMEOUT_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: cognition
+    description: "VoiceOptions SilenceTimeout（时长；默认 3 秒）"
+  - key: VoiceService.DelayMs
+    env: JCC_PARAM_VOICE_SERVICE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "VoiceService Delay（时长；默认 100 毫秒）"
+  - key: ReleaseNotesService.TimeoutMs
+    env: JCC_PARAM_RELEASE_NOTES_SERVICE_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "ReleaseNotesService Timeout（时长；默认 5 秒）"
+  - key: ReleaseNotesService.DurationMs
+    env: JCC_PARAM_RELEASE_NOTES_SERVICE_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: cognition
+    description: "ReleaseNotesService Duration（时长；默认 1 小时）"
+  - key: AwaySummaryOptions.MaxEventAgeMs
+    env: JCC_PARAM_AWAY_SUMMARY_OPTIONS_MAX_EVENT_AGE_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: cognition
+    description: "AwaySummaryOptions MaxEventAge（时长；默认 1 天）"
+  - key: AwaySummaryOptions.AutoSaveIntervalMs
+    env: JCC_PARAM_AWAY_SUMMARY_OPTIONS_AUTO_SAVE_INTERVAL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "AwaySummaryOptions AutoSaveInterval（时长；默认 5 分钟）"
+  - key: DToTStateMachine.SupplementWindowMs
+    env: JCC_PARAM_DTO_TSTATE_MACHINE_SUPPLEMENT_WINDOW_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: cognition
+    description: "DToTStateMachine SupplementWindow（时长；默认 30 分钟）"
+  - key: FeatureFlagOptions.DurationMs
+    env: JCC_PARAM_FEATURE_FLAG_OPTIONS_DURATION_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: cognition
+    description: "FeatureFlagOptions Duration（时长；默认 5 分钟）"
+  - key: FeatureFlagOptions.Duration1Ms
+    env: JCC_PARAM_FEATURE_FLAG_OPTIONS_DURATION1_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "FeatureFlagOptions Duration（时长；默认 10 分钟）"
+  - key: LoopInterventionMiddleware.InductionIntervalMs
+    env: JCC_PARAM_LOOP_INTERVENTION_MIDDLEWARE_INDUCTION_INTERVAL_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "LoopInterventionMiddleware InductionInterval（时长；默认 10 分钟）"
+  - key: LoopInterventionOptions.ConfirmationWindowMs
+    env: JCC_PARAM_LOOP_INTERVENTION_OPTIONS_CONFIRMATION_WINDOW_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: cognition
+    description: "LoopInterventionOptions ConfirmationWindow（时长；默认 5 秒）"
+  - key: StreamTokenDetector.DurationMs
+    env: JCC_PARAM_STREAM_TOKEN_DETECTOR_DURATION_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "StreamTokenDetector Duration（时长；默认 100 毫秒）"
+  - key: ReminderInjectionMiddleware.DurationMs
+    env: JCC_PARAM_REMINDER_INJECTION_MIDDLEWARE_DURATION_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: cognition
+    description: "ReminderInjectionMiddleware Duration（时长；默认 2 分钟）"
+  - key: SendReminderInjector.DefaultCooldownMs
+    env: JCC_PARAM_SEND_REMINDER_INJECTOR_DEFAULT_COOLDOWN_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: cognition
+    description: "SendReminderInjector DefaultCooldown（时长；默认 10 分钟）"
+  - key: SaveContextMiddleware.DelayMs
+    env: JCC_PARAM_SAVE_CONTEXT_MIDDLEWARE_DELAY_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "SaveContextMiddleware Delay（时长；默认 200 毫秒）"
+  - key: ContextLayer.DefaultIndexLength
+    env: JCC_PARAM_CONTEXT_LAYER_DEFAULT_INDEX_LENGTH
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "上下文层默认索引摘要长度（字符）"
+  - key: ContextLayer.DefaultSummaryLength
+    env: JCC_PARAM_CONTEXT_LAYER_DEFAULT_SUMMARY_LENGTH
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "上下文层默认内容摘要长度（字符）"
+  - key: PdfPageRenderer.RenderWidth
+    env: JCC_PARAM_PDF_PAGE_RENDERER_RENDER_WIDTH
+    type: int
+    default: 850
+    fail_safe: true
+    group: cognition
+    description: "PDF 页渲染宽度（像素）"
+  - key: PdfPageRenderer.RenderHeight
+    env: JCC_PARAM_PDF_PAGE_RENDERER_RENDER_HEIGHT
+    type: int
+    default: 1100
+    fail_safe: true
+    group: cognition
+    description: "PDF 页渲染高度（像素）"
+  - key: PdfPageRenderer.JpegQuality
+    env: JCC_PARAM_PDF_PAGE_RENDERER_JPEG_QUALITY
+    type: int
+    default: 80
+    fail_safe: true
+    group: cognition
+    description: "PDF 页渲染 JPEG 质量（1-100）"
+  - key: AnthropicSearchProvider.DefaultPriority
+    env: JCC_PARAM_ANTHROPIC_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "AnthropicSearchProvider 默认搜索优先级"
+  - key: BraveSearchProvider.DefaultPriority
+    env: JCC_PARAM_BRAVE_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 300
+    fail_safe: true
+    group: cognition
+    description: "BraveSearchProvider 默认搜索优先级"
+  - key: DeepSeekSearchProvider.DefaultPriority
+    env: JCC_PARAM_DEEP_SEEK_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 90
+    fail_safe: true
+    group: cognition
+    description: "DeepSeekSearchProvider 默认搜索优先级"
+  - key: SearXngSearchProvider.DefaultPriority
+    env: JCC_PARAM_SEAR_XNG_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 400
+    fail_safe: true
+    group: cognition
+    description: "SearXngSearchProvider 默认搜索优先级"
+  - key: SerperSearchProvider.DefaultPriority
+    env: JCC_PARAM_SERPER_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "SerperSearchProvider 默认搜索优先级"
+  - key: SubAgentSearchProvider.DefaultPriority
+    env: JCC_PARAM_SUB_AGENT_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 999
+    fail_safe: true
+    group: cognition
+    description: "SubAgentSearchProvider 默认搜索优先级"
+  - key: TavilySearchProvider.DefaultPriority
+    env: JCC_PARAM_TAVILY_SEARCH_PROVIDER_DEFAULT_PRIORITY
+    type: int
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "TavilySearchProvider 默认搜索优先级"
+  - key: EnvironmentToolHandlers.MaxWaitForIdleSeconds
+    env: JCC_PARAM_ENVIRONMENT_TOOL_HANDLERS_MAX_WAIT_FOR_IDLE_SECONDS
+    type: int
+    default: 120
+    fail_safe: true
+    group: cognition
+    description: "桌面 wait_for_idle 最大等待（秒）"
+  - key: MemoryRecallMiddleware.MaxMemories
+    env: JCC_PARAM_MEMORY_RECALL_MIDDLEWARE_MAX_MEMORIES
+    type: int
+    default: 5
+    fail_safe: true
+    group: cognition
+    description: "查询期记忆召回单轮最多注入条数"
+  - key: MessageHealer.DefaultMaxToolResultChars
+    env: JCC_PARAM_MESSAGE_HEALER_DEFAULT_MAX_TOOL_RESULT_CHARS
+    type: int
+    default: 50000
+    fail_safe: true
+    group: cognition
+    description: "消息修复默认截断工具结果的最大字符数"
+  - key: QueryEngine.LoopIntervention.MaxLoopWarnings
+    env: JCC_PARAM_QUERY_ENGINE_LOOP_INTERVENTION_MAX_LOOP_WARNINGS
+    type: int
+    default: 3
+    fail_safe: true
+    group: cognition
+    description: "查询循环检测的累计警告上限，达到后强制结束"
+  - key: QueryEngine.LoopIntervention.MaxRepeatedToolCalls
+    env: JCC_PARAM_QUERY_ENGINE_LOOP_INTERVENTION_MAX_REPEATED_TOOL_CALLS
+    type: int
+    default: 3
+    fail_safe: true
+    group: cognition
+    description: "同签名工具连续重复调用次数上限"
+  - key: PreRequestBudgetGuardMiddleware.PreventiveThreshold
+    env: JCC_PARAM_PRE_REQUEST_BUDGET_GUARD_MIDDLEWARE_PREVENTIVE_THRESHOLD
+    type: double
+    default: 0.7
+    fail_safe: true
+    group: cognition
+    description: "请求前预算守卫的预防性裁剪触发占比"
+  - key: LongRunningTaskRegistry.MaxRetries
+    env: JCC_PARAM_LONG_RUNNING_TASK_REGISTRY_MAX_RETRIES
+    type: int
+    default: 5
+    fail_safe: true
+    group: cognition
+    description: "长时间任务最大续期次数"
+  - key: ShellToolHandlers.DefaultTimeoutMs
+    env: JCC_PARAM_SHELL_TOOL_HANDLERS_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 180000
+    fail_safe: true
+    group: cognition
+    description: "Shell 命令默认超时（毫秒）"
+  - key: ShellImageOutputDetector.MaxImageFileSizeBytes
+    env: JCC_PARAM_SHELL_IMAGE_OUTPUT_DETECTOR_MAX_IMAGE_FILE_SIZE_BYTES
+    type: int
+    default: 20971520
+    fail_safe: true
+    group: cognition
+    description: "Shell 输出图片自动压缩阈值（字节）"
+  - key: BashSystemActuator.MaxSnapshotCount
+    env: JCC_PARAM_BASH_SYSTEM_ACTUATOR_MAX_SNAPSHOT_COUNT
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "Bash 环境快照保留数量上限"
+  - key: WebFetchCache.MaxCacheSizeBytes
+    env: JCC_PARAM_WEB_FETCH_CACHE_MAX_CACHE_SIZE_BYTES
+    type: int
+    default: 52428800
+    fail_safe: true
+    group: cognition
+    description: "WebFetch URL 缓存容量上限（字节）"
+  - key: WebFetchCache.MaxDomainCheckEntries
+    env: JCC_PARAM_WEB_FETCH_CACHE_MAX_DOMAIN_CHECK_ENTRIES
+    type: int
+    default: 128
+    fail_safe: true
+    group: cognition
+    description: "WebFetch 域名预检缓存条目上限"
+  - key: ShellBuildInterceptMiddleware.MaxTailLines
+    env: JCC_PARAM_SHELL_BUILD_INTERCEPT_MIDDLEWARE_MAX_TAIL_LINES
+    type: int
+    default: 15
+    fail_safe: true
+    group: cognition
+    description: "编译输出截断后保留的尾部行数"
+  - key: ToolDurationHistory.MaxSamples
+    env: JCC_PARAM_TOOL_DURATION_HISTORY_MAX_SAMPLES
+    type: int
+    default: 8
+    fail_safe: true
+    group: cognition
+    description: "命令时长历史每个命令保留的样本数"
+  - key: WebContentProcessingMiddleware.MaxMarkdownLength
+    env: JCC_PARAM_WEB_CONTENT_PROCESSING_MIDDLEWARE_MAX_MARKDOWN_LENGTH
+    type: int
+    default: 100000
+    fail_safe: true
+    group: cognition
+    description: "Web 内容处理 Markdown 长度上限"
+  - key: SubAgentSearchProvider.MaxHtmlLength
+    env: JCC_PARAM_SUB_AGENT_SEARCH_PROVIDER_MAX_HTML_LENGTH
+    type: int
+    default: 50000
+    fail_safe: true
+    group: cognition
+    description: "子智能体搜索抓取 HTML 截断长度"
+  - key: ContextCollapseOptions.MaxSegmentsToCollapse
+    env: JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MAX_SEGMENTS_TO_COLLAPSE
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "上下文折叠单次最多折叠段数"
+  - key: ContextCollapseOptions.MinSegmentTokenCount
+    env: JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MIN_SEGMENT_TOKEN_COUNT
+    type: int
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "上下文折叠可折叠段最小 Token 数"
+  - key: ContextCollapseOptions.MaxSummaryLength
+    env: JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MAX_SUMMARY_LENGTH
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "上下文折叠摘要最大字符数"
+  - key: ShannonEntropyConfig.WindowSize
+    env: JCC_PARAM_SHANNON_ENTROPY_CONFIG_WINDOW_SIZE
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "Shannon 熵减检测器历史窗口大小"
+  - key: OutputLoopConfig.WindowSize
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_WINDOW_SIZE
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器窗口大小（字符）"
+  - key: OutputLoopConfig.MinPatternLength
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_MIN_PATTERN_LENGTH
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测最小重复模式长度"
+  - key: OutputLoopConfig.RequiredRepeats
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_REQUIRED_REPEATS
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测触发所需重复次数"
+  - key: OutputLoopConfig.MaxPatternLength
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_MAX_PATTERN_LENGTH
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测最大重复模式长度"
+  - key: OutputLoopConfig.CheckInterval
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_CHECK_INTERVAL
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测最小检查间隔（字符）"
+  - key: OutputLoopConfig.CooldownChars
+    env: JCC_PARAM_OUTPUT_LOOP_CONFIG_COOLDOWN_CHARS
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测冷却期字符数"
+  - key: LogicFingerprintConfig.FingerprintPrefixLen
+    env: JCC_PARAM_LOGIC_FINGERPRINT_CONFIG_FINGERPRINT_PREFIX_LEN
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "逻辑指纹检测前缀长度（字符）"
+  - key: LogicFingerprintConfig.FingerprintSuffixLen
+    env: JCC_PARAM_LOGIC_FINGERPRINT_CONFIG_FINGERPRINT_SUFFIX_LEN
+    type: int
+    default: 200
+    fail_safe: true
+    group: cognition
+    description: "逻辑指纹检测后缀长度（字符）"
+  - key: LoopPatternDetectorConfig.WindowSize
+    env: JCC_PARAM_LOOP_PATTERN_DETECTOR_CONFIG_WINDOW_SIZE
+    type: int
+    default: 100
+    fail_safe: true
+    group: cognition
+    description: "循环模式检测器基类默认窗口大小"
+  - key: OutputLoopDetector.WindowSize
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_WINDOW_SIZE
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认窗口大小（字符）"
+  - key: OutputLoopDetector.MinPatternLength
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_MIN_PATTERN_LENGTH
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认最小模式长度"
+  - key: OutputLoopDetector.MaxPatternLength
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_MAX_PATTERN_LENGTH
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认最大模式长度"
+  - key: OutputLoopDetector.RequiredRepeats
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_REQUIRED_REPEATS
+    type: int
+    default: 10
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认所需重复次数"
+  - key: OutputLoopDetector.CheckInterval
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_CHECK_INTERVAL
+    type: int
+    default: 50
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认检查间隔（字符）"
+  - key: OutputLoopDetector.CooldownChars
+    env: JCC_PARAM_OUTPUT_LOOP_DETECTOR_COOLDOWN_CHARS
+    type: int
+    default: 500
+    fail_safe: true
+    group: cognition
+    description: "输出循环检测器默认冷却期字符数"

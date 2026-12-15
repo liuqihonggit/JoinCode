@@ -1,0 +1,447 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/llm：63 项
+schema_version: 1
+
+parameters:
+  - key: MeetingConfigValidator.DefaultWaterline
+    env: JCC_PARAM_MEETING_CONFIG_VALIDATOR_DEFAULT_WATERLINE
+    type: int
+    default: 3
+    fail_safe: true
+    group: llm
+    description: "轮盘水位线默认阈值 — 与 RoundRobinScheduler.DefaultWaterlineThreshold 一致。"
+  - key: AgentActivityHistory.MaxEntries
+    env: JCC_PARAM_AGENT_ACTIVITY_HISTORY_MAX_ENTRIES
+    type: int
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "MaxEntries（llm）"
+  - key: BuiltInAgentToolHandlers.DefaultOutputTokenBudget
+    env: JCC_PARAM_BUILT_IN_AGENT_TOOL_HANDLERS_DEFAULT_OUTPUT_TOKEN_BUDGET
+    type: int
+    default: 50000
+    fail_safe: true
+    group: llm
+    description: "DefaultOutputTokenBudget（llm）"
+  - key: SubAgentOutputTruncator.CharsPerToken
+    env: JCC_PARAM_SUB_AGENT_OUTPUT_TRUNCATOR_CHARS_PER_TOKEN
+    type: int
+    default: 4
+    fail_safe: true
+    group: llm
+    description: "CharsPerToken（llm）"
+  - key: AgentMemoryService.MaxEntrypointBytes
+    env: JCC_PARAM_AGENT_MEMORY_SERVICE_MAX_ENTRYPOINT_BYTES
+    type: int
+    default: 25000
+    fail_safe: true
+    group: llm
+    description: "MEMORY.md 最大字节数 — 对齐 TS MAX_ENTRYPOINT_BYTES "
+  - key: MeetingTurnRunner.DefaultOptimisticOutputTokens
+    env: JCC_PARAM_MEETING_TURN_RUNNER_DEFAULT_OPTIMISTIC_OUTPUT_TOKENS
+    type: int
+    default: 800
+    fail_safe: true
+    group: llm
+    description: "发言前对输出的乐观 token 估值（预占用）。"
+  - key: MeetingTurnRunner.CharsPerToken
+    env: JCC_PARAM_MEETING_TURN_RUNNER_CHARS_PER_TOKEN
+    type: int
+    default: 2
+    fail_safe: true
+    group: llm
+    description: "字符 → token 的保守折算（中文约 1.5-2 字符/token，取 2 使估值偏高更安全）。"
+  - key: MeetingTurnRunner.ContextMessageLimit
+    env: JCC_PARAM_MEETING_TURN_RUNNER_CONTEXT_MESSAGE_LIMIT
+    type: int
+    default: 10
+    fail_safe: true
+    group: llm
+    description: "提示词里携带的历史发言条数上限。"
+  - key: TeamManager.AdvanceContextLimit
+    env: JCC_PARAM_TEAM_MANAGER_ADVANCE_CONTEXT_LIMIT
+    type: int
+    default: 10
+    fail_safe: true
+    group: llm
+    description: "上下文消息条数上限（避免全量注入）。"
+  - key: TeammateReconnectService.MaxReconnectAttempts
+    env: JCC_PARAM_TEAMMATE_RECONNECT_SERVICE_MAX_RECONNECT_ATTEMPTS
+    type: int
+    default: 5
+    fail_safe: true
+    group: llm
+    description: "MaxReconnectAttempts（llm）"
+  - key: TeammateReconnectService.MaxBackoffMs
+    env: JCC_PARAM_TEAMMATE_RECONNECT_SERVICE_MAX_BACKOFF_MS
+    type: int
+    default: 300000
+    fail_safe: true
+    group: llm
+    description: "MaxBackoffMs（llm）"
+  - key: PromptBudgetEstimator.CharsPerToken
+    env: JCC_PARAM_PROMPT_BUDGET_ESTIMATOR_CHARS_PER_TOKEN
+    type: double
+    default: 3.5
+    fail_safe: true
+    group: llm
+    description: "每个字符对应的 token 数的倒数（保守估算） "
+  - key: HubAgentClient.HeartbeatIntervalMs
+    env: JCC_PARAM_HUB_AGENT_CLIENT_HEARTBEAT_INTERVAL_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "HeartbeatIntervalMs（llm）"
+  - key: HubAgentClient.MaxSseFailures
+    env: JCC_PARAM_HUB_AGENT_CLIENT_MAX_SSE_FAILURES
+    type: int
+    default: 3
+    fail_safe: true
+    group: llm
+    description: "MaxSseFailures（llm）"
+  - key: TeammateReconnectService.InitialBackoffMs
+    env: JCC_PARAM_TEAMMATE_RECONNECT_SERVICE_INITIAL_BACKOFF_MS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: llm
+    description: "InitialBackoffMs（llm）"
+  - key: MeetingConfigValidator.DefaultBudgetUsd
+    env: JCC_PARAM_MEETING_CONFIG_VALIDATOR_DEFAULT_BUDGET_USD
+    type: decimal
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "会议总池默认预算（USD）— 与 MeetingBudget.TotalUsd 缺省一致。"
+  - key: MeetingTurnRunner.DefaultPromptCostPer1K
+    env: JCC_PARAM_MEETING_TURN_RUNNER_DEFAULT_PROMPT_COST_PER1_K
+    type: decimal
+    default: 0.01
+    fail_safe: true
+    group: llm
+    description: "默认输入单价（USD / 1K token），沿用 ModelPricingTable 默认值。"
+  - key: MeetingTurnRunner.DefaultCompletionCostPer1K
+    env: JCC_PARAM_MEETING_TURN_RUNNER_DEFAULT_COMPLETION_COST_PER1_K
+    type: decimal
+    default: 0.03
+    fail_safe: true
+    group: llm
+    description: "默认输出单价（USD / 1K token），沿用 ModelPricingTable 默认值。"
+  - key: TmuxPaneBackend.DelayMs
+    env: JCC_PARAM_TMUX_PANE_BACKEND_DELAY_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "TmuxPaneBackend Delay（时长；默认 200 毫秒）"
+  - key: TmuxPaneBackend.Delay1Ms
+    env: JCC_PARAM_TMUX_PANE_BACKEND_DELAY1_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "TmuxPaneBackend Delay（时长；默认 200 毫秒）"
+  - key: TmuxPaneBackend.Delay2Ms
+    env: JCC_PARAM_TMUX_PANE_BACKEND_DELAY2_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "TmuxPaneBackend Delay（时长；默认 200 毫秒）"
+  - key: TmuxPaneBackend.Delay3Ms
+    env: JCC_PARAM_TMUX_PANE_BACKEND_DELAY3_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "TmuxPaneBackend Delay（时长；默认 200 毫秒）"
+  - key: AgentServiceImpl.DefaultSubAgentExpiryThresholdMs
+    env: JCC_PARAM_AGENT_SERVICE_IMPL_DEFAULT_SUB_AGENT_EXPIRY_THRESHOLD_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: llm
+    description: "AgentServiceImpl DefaultSubAgentExpiryThreshold（时长；默认 15 分钟）"
+  - key: AgentServiceImpl.MaxSliceMs
+    env: JCC_PARAM_AGENT_SERVICE_IMPL_MAX_SLICE_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "AgentServiceImpl MaxSlice（时长；默认 30 秒）"
+  - key: AgentStateMachine.DelayMs
+    env: JCC_PARAM_AGENT_STATE_MACHINE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "AgentStateMachine Delay（时长；默认 100 毫秒）"
+  - key: SubAgentIdleDetector.DurationMs
+    env: JCC_PARAM_SUB_AGENT_IDLE_DETECTOR_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "SubAgentIdleDetector Duration（时长；默认 30 秒）"
+  - key: SubAgentIdleDetector.Duration1Ms
+    env: JCC_PARAM_SUB_AGENT_IDLE_DETECTOR_DURATION1_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: llm
+    description: "SubAgentIdleDetector Duration（时长；默认 5 秒）"
+  - key: SubAgentLivenessScanner.DisposeTimeoutMs
+    env: JCC_PARAM_SUB_AGENT_LIVENESS_SCANNER_DISPOSE_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: llm
+    description: "SubAgentLivenessScanner DisposeTimeout（时长；默认 5 秒）"
+  - key: AgentDiscoveryService.AThresholdMs
+    env: JCC_PARAM_AGENT_DISCOVERY_SERVICE_ATHRESHOLD_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "AgentDiscoveryService AThreshold（时长；默认 30 秒）"
+  - key: AgentDiscoveryService.DurationMs
+    env: JCC_PARAM_AGENT_DISCOVERY_SERVICE_DURATION_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "AgentDiscoveryService Duration（时长；默认 10 秒）"
+  - key: AgentDiscoveryService.AcquireTimeoutMs
+    env: JCC_PARAM_AGENT_DISCOVERY_SERVICE_ACQUIRE_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "AgentDiscoveryService AcquireTimeout（时长；默认 10 秒）"
+  - key: AgentDiscoveryService.AcquireTimeout1Ms
+    env: JCC_PARAM_AGENT_DISCOVERY_SERVICE_ACQUIRE_TIMEOUT1_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "AgentDiscoveryService AcquireTimeout（时长；默认 10 秒）"
+  - key: AgentBase.PauseWaitTimeoutMs
+    env: JCC_PARAM_AGENT_BASE_PAUSE_WAIT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: llm
+    description: "AgentBase PauseWaitTimeout（时长；默认 5 秒）"
+  - key: ForkSubAgentManagerActor.WaitTimeoutMs
+    env: JCC_PARAM_FORK_SUB_AGENT_MANAGER_ACTOR_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "ForkSubAgentManagerActor WaitTimeout（时长；默认 10 秒）"
+  - key: MailboxPoller.DurationMs
+    env: JCC_PARAM_MAILBOX_POLLER_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: llm
+    description: "MailboxPoller Duration（时长；默认 500 毫秒）"
+  - key: AgentWorktreeService.DelayMs
+    env: JCC_PARAM_AGENT_WORKTREE_SERVICE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "AgentWorktreeService Delay（时长；默认 100 毫秒）"
+  - key: PlanApprovalMessageRouter.WaitTimeoutMs
+    env: JCC_PARAM_PLAN_APPROVAL_MESSAGE_ROUTER_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "PlanApprovalMessageRouter WaitTimeout（时长；默认 10 秒）"
+  - key: SwarmPermissionMessageRouter.WaitTimeoutMs
+    env: JCC_PARAM_SWARM_PERMISSION_MESSAGE_ROUTER_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "SwarmPermissionMessageRouter WaitTimeout（时长；默认 10 秒）"
+  - key: MailboxActor.AcquireTimeoutMs
+    env: JCC_PARAM_MAILBOX_ACTOR_ACQUIRE_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "MailboxActor AcquireTimeout（时长；默认 30 秒）"
+  - key: MailboxActor.AcquireTimeout1Ms
+    env: JCC_PARAM_MAILBOX_ACTOR_ACQUIRE_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "MailboxActor AcquireTimeout（时长；默认 30 秒）"
+  - key: TeamManager.RevokeTimeLimitMs
+    env: JCC_PARAM_TEAM_MANAGER_REVOKE_TIME_LIMIT_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: llm
+    description: "TeamManager RevokeTimeLimit（时长；默认 2 分钟）"
+  - key: ServiceRegistration.BaseDelayMs
+    env: JCC_PARAM_SERVICE_REGISTRATION_BASE_DELAY_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: llm
+    description: "ServiceRegistration BaseDelay（时长；默认 1 秒）"
+  - key: ServiceRegistration.MaxDelayMs
+    env: JCC_PARAM_SERVICE_REGISTRATION_MAX_DELAY_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "ServiceRegistration MaxDelay（时长；默认 30 秒）"
+  - key: ServiceRegistration.OperationTimeoutMs
+    env: JCC_PARAM_SERVICE_REGISTRATION_OPERATION_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "ServiceRegistration OperationTimeout（时长；默认 30 秒）"
+  - key: QueryServiceBase.TimeoutMs
+    env: JCC_PARAM_QUERY_SERVICE_BASE_TIMEOUT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: llm
+    description: "QueryServiceBase Timeout（时长；默认 5 分钟）"
+  - key: HubAgentClient.TimeoutMs
+    env: JCC_PARAM_HUB_AGENT_CLIENT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Timeout（时长；默认 5 秒）"
+  - key: HubAgentClient.DelayMs
+    env: JCC_PARAM_HUB_AGENT_CLIENT_DELAY_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Delay（时长；默认 3 秒）"
+  - key: HubAgentClient.Delay1Ms
+    env: JCC_PARAM_HUB_AGENT_CLIENT_DELAY1_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Delay（时长；默认 2 秒）"
+  - key: HubAgentClient.Delay2Ms
+    env: JCC_PARAM_HUB_AGENT_CLIENT_DELAY2_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Delay（时长；默认 3 秒）"
+  - key: HubAgentClient.Delay3Ms
+    env: JCC_PARAM_HUB_AGENT_CLIENT_DELAY3_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: llm
+    description: "HubAgentClient Delay（时长；默认 2 秒）"
+  - key: OpenAIQueryService.MinStreamIdleTimeoutMs
+    env: JCC_PARAM_OPEN_AI_QUERY_SERVICE_MIN_STREAM_IDLE_TIMEOUT_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: llm
+    description: "OpenAI 流式空闲超时下限（毫秒）"
+  - key: HubQueryService.MinStreamIdleTimeoutMs
+    env: JCC_PARAM_HUB_QUERY_SERVICE_MIN_STREAM_IDLE_TIMEOUT_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: llm
+    description: "Hub 流式空闲超时下限（毫秒）"
+  - key: PipeQueryService.MinStreamIdleTimeoutMs
+    env: JCC_PARAM_PIPE_QUERY_SERVICE_MIN_STREAM_IDLE_TIMEOUT_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: llm
+    description: "Pipe 流式空闲超时下限（毫秒）"
+  - key: SubAgentOutputEnvelope.MaxSummaryChars
+    env: JCC_PARAM_SUB_AGENT_OUTPUT_ENVELOPE_MAX_SUMMARY_CHARS
+    type: int
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "子智能体输出概要最大字符数"
+  - key: AgentMemoryService.MaxEntrypointLines
+    env: JCC_PARAM_AGENT_MEMORY_SERVICE_MAX_ENTRYPOINT_LINES
+    type: int
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "子智能体入口记忆文件最大行数"
+  - key: ReasoningOptions.MaxNodes
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_NODES
+    type: int
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "推理引擎 DAG 最大节点数"
+  - key: ReasoningOptions.MaxEvidencePerClaim
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_EVIDENCE_PER_CLAIM
+    type: int
+    default: 20
+    fail_safe: true
+    group: llm
+    description: "推理引擎单个假定最大证据数"
+  - key: ReasoningOptions.MaxDepth
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_DEPTH
+    type: int
+    default: 10
+    fail_safe: true
+    group: llm
+    description: "推理引擎 DAG 最大深度"
+  - key: ReasoningOptions.MaxTokens
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_TOKENS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "推理引擎 Token 预算上限"
+  - key: ReasoningOptions.DefaultLlmMaxTokens
+    env: JCC_PARAM_REASONING_OPTIONS_DEFAULT_LLM_MAX_TOKENS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: llm
+    description: "推理引擎默认 LLM 响应最大 Token 数"
+  - key: ReasoningOptions.MaxPromptTokens
+    env: JCC_PARAM_REASONING_OPTIONS_MAX_PROMPT_TOKENS
+    type: int
+    default: 4000
+    fail_safe: true
+    group: llm
+    description: "推理引擎提示词最大 Token 数"
+  - key: ReasoningOptions.DagSummarizationThreshold
+    env: JCC_PARAM_REASONING_OPTIONS_DAG_SUMMARIZATION_THRESHOLD
+    type: int
+    default: 30
+    fail_safe: true
+    group: llm
+    description: "推理引擎 DAG 摘要触发节点数阈值"
+  - key: ReasoningOptions.RoundOverheadTokens
+    env: JCC_PARAM_REASONING_OPTIONS_ROUND_OVERHEAD_TOKENS
+    type: int
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "推理引擎每轮固定 Token 开销估算"

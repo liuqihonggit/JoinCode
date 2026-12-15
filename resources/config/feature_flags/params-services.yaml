@@ -1,0 +1,664 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/services：94 项
+schema_version: 1
+
+parameters:
+  - key: BridgePollConfig.MinPollIntervalMs
+    env: JCC_PARAM_BRIDGE_POLL_CONFIG_MIN_POLL_INTERVAL_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: services
+    description: "轮询间隔最小值（毫秒）"
+  - key: BridgePollConfig.MinReclaimMs
+    env: JCC_PARAM_BRIDGE_POLL_CONFIG_MIN_RECLAIM_MS
+    type: int
+    default: 1
+    fail_safe: true
+    group: services
+    description: "回收超时最小值（毫秒）— 对齐 TS 端 .min(1)"
+  - key: PollConfig.DefaultIntervalMs
+    env: JCC_PARAM_POLL_CONFIG_DEFAULT_INTERVAL_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: services
+    description: "默认轮询间隔（毫秒）"
+  - key: PollConfig.DefaultMaxIntervalMs
+    env: JCC_PARAM_POLL_CONFIG_DEFAULT_MAX_INTERVAL_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "默认最大轮询间隔（毫秒）"
+  - key: PollConfig.DefaultJitterPercent
+    env: JCC_PARAM_POLL_CONFIG_DEFAULT_JITTER_PERCENT
+    type: double
+    default: 0.1
+    fail_safe: true
+    group: services
+    description: "默认抖动百分比"
+  - key: PollConfig.DefaultTimeoutMs
+    env: JCC_PARAM_POLL_CONFIG_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "默认超时（毫秒）"
+  - key: ConsolidationPrompt.MaxEntrypointLines
+    env: JCC_PARAM_CONSOLIDATION_PROMPT_MAX_ENTRYPOINT_LINES
+    type: int
+    default: 200
+    fail_safe: true
+    group: services
+    description: "入口文件最大行数"
+  - key: BridgeApiOptions.DefaultMaxRetries
+    env: JCC_PARAM_BRIDGE_API_OPTIONS_DEFAULT_MAX_RETRIES
+    type: int
+    default: 3
+    fail_safe: true
+    group: services
+    description: "默认重试次数"
+  - key: BridgeApiOptions.DefaultRetryBaseDelayMs
+    env: JCC_PARAM_BRIDGE_API_OPTIONS_DEFAULT_RETRY_BASE_DELAY_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "默认重试基础延迟（毫秒）"
+  - key: BridgeApiOptions.DefaultTimeoutSeconds
+    env: JCC_PARAM_BRIDGE_API_OPTIONS_DEFAULT_TIMEOUT_SECONDS
+    type: int
+    default: 30
+    fail_safe: true
+    group: services
+    description: "默认 API 超时（秒）"
+  - key: BridgeApiOptions.DefaultOAuthRetryTimeoutMs
+    env: JCC_PARAM_BRIDGE_API_OPTIONS_DEFAULT_OAUTH_RETRY_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "默认 OAuth 重试超时（毫秒）"
+  - key: BridgeClientOptions.DefaultPollingIntervalMs
+    env: JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_POLLING_INTERVAL_MS
+    type: int
+    default: 100
+    fail_safe: true
+    group: services
+    description: "默认轮询间隔（毫秒）"
+  - key: BridgeClientOptions.DefaultErrorRetryDelayMs
+    env: JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_ERROR_RETRY_DELAY_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "默认错误重试延迟（毫秒）"
+  - key: BridgeClientOptions.DefaultHeartbeatIntervalMs
+    env: JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_HEARTBEAT_INTERVAL_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "默认心跳间隔（毫秒）"
+  - key: BridgeClientOptions.DefaultMessageDeduplicationCapacity
+    env: JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_MESSAGE_DEDUPLICATION_CAPACITY
+    type: int
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "默认消息去重容量"
+  - key: BridgeClientOptions.DefaultRequestTimeoutSeconds
+    env: JCC_PARAM_BRIDGE_CLIENT_OPTIONS_DEFAULT_REQUEST_TIMEOUT_SECONDS
+    type: int
+    default: 30
+    fail_safe: true
+    group: services
+    description: "默认请求超时（秒）"
+  - key: BridgeSessionApi.DefaultTimeoutMs
+    env: JCC_PARAM_BRIDGE_SESSION_API_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: services
+    description: "DefaultTimeoutMs（services）"
+  - key: BridgeInit.TitleMaxLen
+    env: JCC_PARAM_BRIDGE_INIT_TITLE_MAX_LEN
+    type: int
+    default: 50
+    fail_safe: true
+    group: services
+    description: "TitleMaxLen（services）"
+  - key: SubprocessIoChannels.MaxStderrLines
+    env: JCC_PARAM_SUBPROCESS_IO_CHANNELS_MAX_STDERR_LINES
+    type: int
+    default: 10
+    fail_safe: true
+    group: services
+    description: "MaxStderrLines（services）"
+  - key: SubprocessIoChannels.MaxActivities
+    env: JCC_PARAM_SUBPROCESS_IO_CHANNELS_MAX_ACTIVITIES
+    type: int
+    default: 10
+    fail_safe: true
+    group: services
+    description: "MaxActivities（services）"
+  - key: JwtUtils.RefreshWindowSeconds
+    env: JCC_PARAM_JWT_UTILS_REFRESH_WINDOW_SECONDS
+    type: int
+    default: 300
+    fail_safe: true
+    group: services
+    description: "RefreshWindowSeconds（services）"
+  - key: CapacityWake.DefaultMinInstances
+    env: JCC_PARAM_CAPACITY_WAKE_DEFAULT_MIN_INSTANCES
+    type: int
+    default: 1
+    fail_safe: true
+    group: services
+    description: "默认最小实例数"
+  - key: CapacityWake.DefaultMaxInstances
+    env: JCC_PARAM_CAPACITY_WAKE_DEFAULT_MAX_INSTANCES
+    type: int
+    default: 5
+    fail_safe: true
+    group: services
+    description: "默认最大实例数"
+  - key: CapacityWake.DefaultScaleUpThresholdPercent
+    env: JCC_PARAM_CAPACITY_WAKE_DEFAULT_SCALE_UP_THRESHOLD_PERCENT
+    type: int
+    default: 80
+    fail_safe: true
+    group: services
+    description: "默认扩容阈值百分比"
+  - key: CapacityWake.DefaultScaleDownThresholdPercent
+    env: JCC_PARAM_CAPACITY_WAKE_DEFAULT_SCALE_DOWN_THRESHOLD_PERCENT
+    type: int
+    default: 20
+    fail_safe: true
+    group: services
+    description: "默认缩容阈值百分比"
+  - key: CapacityWake.DefaultCheckIntervalMs
+    env: JCC_PARAM_CAPACITY_WAKE_DEFAULT_CHECK_INTERVAL_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "默认检查间隔（毫秒）"
+  - key: BridgePointer.PointerTtlMs
+    env: JCC_PARAM_BRIDGE_POINTER_POINTER_TTL_MS
+    type: int
+    default: 14400000
+    fail_safe: true
+    group: services
+    description: "PointerTtlMs（services）"
+  - key: BridgeStatusUtil.ShimmerIntervalMs
+    env: JCC_PARAM_BRIDGE_STATUS_UTIL_SHIMMER_INTERVAL_MS
+    type: int
+    default: 150
+    fail_safe: true
+    group: services
+    description: "闪烁动画间隔 (150ms)"
+  - key: ConsolidationLock.HolderStaleMs
+    env: JCC_PARAM_CONSOLIDATION_LOCK_HOLDER_STALE_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "持锁超过此时长即视为过期（即使 pid 还活着）— 对齐 TS HOLDER_STALE_MS，防 pid 复用。"
+  - key: BridgeStatusUtil.ToolDisplayExpiryMs
+    env: JCC_PARAM_BRIDGE_STATUS_UTIL_TOOL_DISPLAY_EXPIRY_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "工具活动行显示过期时间 (30s)"
+  - key: BridgePollConfig._cacheRefreshWindowMs
+    env: JCC_PARAM_BRIDGE_POLL_CONFIG_CACHE_REFRESH_WINDOW_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: services
+    description: "BridgePollConfig _cacheRefreshWindow（时长；默认 5 分钟）"
+  - key: UpdateServer.DelayMs
+    env: JCC_PARAM_UPDATE_SERVER_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: services
+    description: "UpdateServer Delay（时长；默认 100 毫秒）"
+  - key: AgentHubServer.TimeoutMs
+    env: JCC_PARAM_AGENT_HUB_SERVER_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: services
+    description: "AgentHubServer Timeout（时长；默认 10 秒）"
+  - key: AgentHubServer.Timeout1Ms
+    env: JCC_PARAM_AGENT_HUB_SERVER_TIMEOUT1_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "AgentHubServer Timeout（时长；默认 2 秒）"
+  - key: AgentHubServer.Timeout2Ms
+    env: JCC_PARAM_AGENT_HUB_SERVER_TIMEOUT2_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: services
+    description: "AgentHubServer Timeout（时长；默认 5 分钟）"
+  - key: AgentHubServer.FirstModelFetchBudgetMs
+    env: JCC_PARAM_AGENT_HUB_SERVER_FIRST_MODEL_FETCH_BUDGET_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "AgentHubServer FirstModelFetchBudget（时长；默认 5 秒）"
+  - key: AgentRegistry._heartbeatTimeoutMs
+    env: JCC_PARAM_AGENT_REGISTRY_HEARTBEAT_TIMEOUT_MS
+    type: long
+    default: 90000
+    fail_safe: true
+    group: services
+    description: "AgentRegistry _heartbeatTimeout（时长；默认 90 秒）"
+  - key: AgentRegistry._scanIntervalMs
+    env: JCC_PARAM_AGENT_REGISTRY_SCAN_INTERVAL_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: services
+    description: "AgentRegistry _scanInterval（时长；默认 1 分钟）"
+  - key: BridgeWorkPollLoop.PollErrorGiveUpMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_LOOP_POLL_ERROR_GIVE_UP_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: services
+    description: "BridgeWorkPollLoop PollErrorGiveUp（时长；默认 15 分钟）"
+  - key: BridgeWorkPollLoop.CancelAfterMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_LOOP_CANCEL_AFTER_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: services
+    description: "BridgeWorkPollLoop CancelAfter（时长；默认 100 毫秒）"
+  - key: BridgeServer.WsReadTimeoutMs
+    env: JCC_PARAM_BRIDGE_SERVER_WS_READ_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "BridgeServer WsReadTimeout（时长；默认 30 秒）"
+  - key: BridgeServer.CancelAfterMs
+    env: JCC_PARAM_BRIDGE_SERVER_CANCEL_AFTER_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: services
+    description: "BridgeServer CancelAfter（时长；默认 10 秒）"
+  - key: V1BridgeHandle.DurationMs
+    env: JCC_PARAM_V1_BRIDGE_HANDLE_DURATION_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: services
+    description: "V1BridgeHandle Duration（时长；默认 2 分钟）"
+  - key: V1BridgeHandle.Duration1Ms
+    env: JCC_PARAM_V1_BRIDGE_HANDLE_DURATION1_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: services
+    description: "V1BridgeHandle Duration（时长；默认 2 分钟）"
+  - key: V1BridgeHandle.Duration2Ms
+    env: JCC_PARAM_V1_BRIDGE_HANDLE_DURATION2_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "V1BridgeHandle Duration（时长；默认 1 小时）"
+  - key: V1BridgeHandle.Duration3Ms
+    env: JCC_PARAM_V1_BRIDGE_HANDLE_DURATION3_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "V1BridgeHandle Duration（时长；默认 1 小时）"
+  - key: BridgeSessionConfiguration.SessionTimeoutMs
+    env: JCC_PARAM_BRIDGE_SESSION_CONFIGURATION_SESSION_TIMEOUT_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: services
+    description: "BridgeSessionConfiguration SessionTimeout（时长；默认 30 分钟）"
+  - key: BridgeSessionConfiguration.CleanupIntervalMs
+    env: JCC_PARAM_BRIDGE_SESSION_CONFIGURATION_CLEANUP_INTERVAL_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: services
+    description: "BridgeSessionConfiguration CleanupInterval（时长；默认 5 分钟）"
+  - key: BridgeBackoffStrategy.DurationMs
+    env: JCC_PARAM_BRIDGE_BACKOFF_STRATEGY_DURATION_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: services
+    description: "BridgeBackoffStrategy Duration（时长；默认 1 天）"
+  - key: BridgePointerManager.DurationMs
+    env: JCC_PARAM_BRIDGE_POINTER_MANAGER_DURATION_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "BridgePointerManager Duration（时长；默认 1 小时）"
+  - key: BridgePointerManager.Duration1Ms
+    env: JCC_PARAM_BRIDGE_POINTER_MANAGER_DURATION1_MS
+    type: long
+    default: 3600000
+    fail_safe: true
+    group: services
+    description: "BridgePointerManager Duration（时长；默认 1 小时）"
+  - key: BridgeRunOrchestrator.DurationMs
+    env: JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "BridgeRunOrchestrator Duration（时长；默认 1 秒）"
+  - key: BridgeRunOrchestrator.Duration1Ms
+    env: JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION1_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "BridgeRunOrchestrator Duration（时长；默认 1 秒）"
+  - key: BridgeRunOrchestrator.Duration2Ms
+    env: JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION2_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "BridgeRunOrchestrator Duration（时长；默认 1 秒）"
+  - key: BridgeRunOrchestrator.Duration3Ms
+    env: JCC_PARAM_BRIDGE_RUN_ORCHESTRATOR_DURATION3_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: services
+    description: "BridgeRunOrchestrator Duration（时长；默认 1 秒）"
+  - key: BridgeSessionMonitor.DurationMs
+    env: JCC_PARAM_BRIDGE_SESSION_MONITOR_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "BridgeSessionMonitor Duration（时长；默认 5 秒）"
+  - key: BridgeWorkHandler.DelayMs
+    env: JCC_PARAM_BRIDGE_WORK_HANDLER_DELAY_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "BridgeWorkHandler Delay（时长；默认 2 秒）"
+  - key: WorkCcrV2RegisterMiddleware.DelayMs
+    env: JCC_PARAM_WORK_CCR_V2_REGISTER_MIDDLEWARE_DELAY_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "WorkCcrV2RegisterMiddleware Delay（时长；默认 2 秒）"
+  - key: BridgeRuntimeGate.LinkedTimeoutMs
+    env: JCC_PARAM_BRIDGE_RUNTIME_GATE_LINKED_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: services
+    description: "BridgeRuntimeGate LinkedTimeout（时长；默认 10 秒）"
+  - key: BridgeRuntimeGate.WaitTimeoutMs
+    env: JCC_PARAM_BRIDGE_RUNTIME_GATE_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "BridgeRuntimeGate WaitTimeout（时长；默认 30 秒）"
+  - key: PollConfig.DefaultBackoffMultiplier
+    env: JCC_PARAM_POLL_CONFIG_DEFAULT_BACKOFF_MULTIPLIER
+    type: double
+    default: 1.5
+    fail_safe: true
+    group: services
+    description: "默认退避倍数"
+  - key: BridgePointer.MaxWorktreeFanout
+    env: JCC_PARAM_BRIDGE_POINTER_MAX_WORKTREE_FANOUT
+    type: int
+    default: 50
+    fail_safe: true
+    group: services
+    description: "桥指针 worktree 遍历扇出上限"
+  - key: JwtUtils.DefaultExpirationSeconds
+    env: JCC_PARAM_JWT_UTILS_DEFAULT_EXPIRATION_SECONDS
+    type: int
+    default: 3600
+    fail_safe: true
+    group: services
+    description: "Bridge JWT 默认过期时间（秒）"
+  - key: BridgeMain.TitleMaxLen
+    env: JCC_PARAM_BRIDGE_MAIN_TITLE_MAX_LEN
+    type: int
+    default: 80
+    fail_safe: true
+    group: services
+    description: "Bridge 会话标题最大长度"
+  - key: V2BridgeConfig.InitRetryMaxAttempts
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_INIT_RETRY_MAX_ATTEMPTS
+    type: int
+    default: 3
+    fail_safe: true
+    group: services
+    description: "桥 v2 初始化重试最大次数"
+  - key: V2BridgeConfig.InitRetryBaseDelayMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_INIT_RETRY_BASE_DELAY_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: services
+    description: "桥 v2 初始化重试基础延迟（毫秒）"
+  - key: V2BridgeConfig.InitRetryMaxDelayMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_INIT_RETRY_MAX_DELAY_MS
+    type: int
+    default: 4000
+    fail_safe: true
+    group: services
+    description: "桥 v2 初始化重试最大延迟（毫秒）"
+  - key: V2BridgeConfig.HttpTimeoutMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_HTTP_TIMEOUT_MS
+    type: int
+    default: 10000
+    fail_safe: true
+    group: services
+    description: "桥 v2 HTTP 超时（毫秒）"
+  - key: V2BridgeConfig.UuidDedupBufferSize
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_UUID_DEDUP_BUFFER_SIZE
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "桥 v2 UUID 去重缓冲区大小"
+  - key: V2BridgeConfig.HeartbeatIntervalMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_HEARTBEAT_INTERVAL_MS
+    type: int
+    default: 20000
+    fail_safe: true
+    group: services
+    description: "桥 v2 心跳间隔（毫秒）"
+  - key: V2BridgeConfig.TokenRefreshBufferMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_TOKEN_REFRESH_BUFFER_MS
+    type: int
+    default: 300000
+    fail_safe: true
+    group: services
+    description: "桥 v2 Token 刷新提前缓冲（毫秒）"
+  - key: V2BridgeConfig.TeardownArchiveTimeoutMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_TEARDOWN_ARCHIVE_TIMEOUT_MS
+    type: int
+    default: 1500
+    fail_safe: true
+    group: services
+    description: "桥 v2 拆卸归档超时（毫秒）"
+  - key: V2BridgeConfig.ConnectTimeoutMs
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_CONNECT_TIMEOUT_MS
+    type: int
+    default: 15000
+    fail_safe: true
+    group: services
+    description: "桥 v2 连接超时（毫秒）"
+  - key: V2BridgeConfig.SessionKeepaliveIntervalV2Ms
+    env: JCC_PARAM_V2_BRIDGE_CONFIG_SESSION_KEEPALIVE_INTERVAL_V2_MS
+    type: int
+    default: 120000
+    fail_safe: true
+    group: services
+    description: "桥 v2 keepalive 帧间隔（毫秒）"
+  - key: BridgePollIntervalConfig.PollIntervalMsNotAtCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_POLL_INTERVAL_MS_NOT_AT_CAPACITY
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "桥轮询非容量时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.PollIntervalMsAtCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_POLL_INTERVAL_MS_AT_CAPACITY
+    type: int
+    default: 600000
+    fail_safe: true
+    group: services
+    description: "桥轮询容量满时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.MultisessionPollIntervalMsNotAtCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_MULTISESSION_POLL_INTERVAL_MS_NOT_AT_CAPACITY
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "多会话桥非容量时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.MultisessionPollIntervalMsPartialCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_MULTISESSION_POLL_INTERVAL_MS_PARTIAL_CAPACITY
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "多会话桥部分容量时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.MultisessionPollIntervalMsAtCapacity
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_MULTISESSION_POLL_INTERVAL_MS_AT_CAPACITY
+    type: int
+    default: 600000
+    fail_safe: true
+    group: services
+    description: "多会话桥容量满时轮询间隔（毫秒）"
+  - key: BridgePollIntervalConfig.ReclaimOlderThanMs
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_RECLAIM_OLDER_THAN_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "桥轮询回收超时阈值（毫秒）"
+  - key: BridgePollIntervalConfig.SessionKeepaliveIntervalV2Ms
+    env: JCC_PARAM_BRIDGE_POLL_INTERVAL_CONFIG_SESSION_KEEPALIVE_INTERVAL_V2_MS
+    type: int
+    default: 120000
+    fail_safe: true
+    group: services
+    description: "桥轮询 v2 会话 keepalive 间隔（毫秒）"
+  - key: BridgeWorkPollOptions.IdlePollIntervalMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_IDLE_POLL_INTERVAL_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询空闲间隔（毫秒）"
+  - key: BridgeWorkPollOptions.AtCapacityPollIntervalMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_AT_CAPACITY_POLL_INTERVAL_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询容量满时间隔（毫秒）"
+  - key: BridgeWorkPollOptions.HeartbeatIntervalMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_HEARTBEAT_INTERVAL_MS
+    type: int
+    default: 20000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询心跳间隔（毫秒）"
+  - key: BridgeWorkPollOptions.ErrorRetryBaseDelayMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_ERROR_RETRY_BASE_DELAY_MS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询错误重试基础延迟（毫秒）"
+  - key: BridgeWorkPollOptions.ErrorRetryMaxDelayMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_ERROR_RETRY_MAX_DELAY_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询错误重试最大延迟（毫秒）"
+  - key: BridgeWorkPollOptions.MaxEnvironmentRecreations
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_MAX_ENVIRONMENT_RECREATIONS
+    type: int
+    default: 3
+    fail_safe: true
+    group: services
+    description: "桥工作轮询最大环境重建次数"
+  - key: BridgeWorkPollOptions.UuidDedupBufferSize
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_UUID_DEDUP_BUFFER_SIZE
+    type: int
+    default: 2000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询 UUID 去重缓冲区大小"
+  - key: BridgeWorkPollOptions.ReclaimOlderThanMs
+    env: JCC_PARAM_BRIDGE_WORK_POLL_OPTIONS_RECLAIM_OLDER_THAN_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: services
+    description: "桥工作轮询回收超时阈值（毫秒）"
+  - key: AutoDreamConfig.MinHours
+    env: JCC_PARAM_AUTO_DREAM_CONFIG_MIN_HOURS
+    type: int
+    default: 24
+    fail_safe: true
+    group: services
+    description: "自动做梦最小间隔小时数"
+  - key: AutoDreamConfig.MinSessions
+    env: JCC_PARAM_AUTO_DREAM_CONFIG_MIN_SESSIONS
+    type: int
+    default: 5
+    fail_safe: true
+    group: services
+    description: "自动做梦最小会话数量"
+  - key: AutoDreamConfig.SessionScanIntervalMs
+    env: JCC_PARAM_AUTO_DREAM_CONFIG_SESSION_SCAN_INTERVAL_MS
+    type: int
+    default: 600000
+    fail_safe: true
+    group: services
+    description: "自动做梦会话扫描间隔（毫秒）"
+  - key: BridgeWorkHandler.SessionTimeoutFallbackMs
+    env: JCC_PARAM_BRIDGE_WORK_HANDLER_SESSION_TIMEOUT_FALLBACK_MS
+    type: int
+    default: 86400000
+    fail_safe: true
+    group: services
+    description: "桥工作会话超时看门狗默认兜底（毫秒）"
+  - key: BridgeWorkHandler.HeartbeatIntervalFallbackMs
+    env: JCC_PARAM_BRIDGE_WORK_HANDLER_HEARTBEAT_INTERVAL_FALLBACK_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: services
+    description: "桥工作容量节流延迟默认兜底（毫秒）"

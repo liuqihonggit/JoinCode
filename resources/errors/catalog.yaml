@@ -1,0 +1,292 @@
+# 运行时错误词典 — ADR 0213 组织层扩展
+#
+# 这是「错误码 → 人/AI 可读解释与下一步动作」的唯一组织表。
+# 代码仍负责抛错与行为（ErrorCode / ToolErrorCode 枚举），本表只做组织与说明：
+#   - error_codes      对应 JoinCode.Abstractions.Exceptions.ErrorCode（WF/CFG/API/CE/PERM/MCP/VAL/CTX/GEN）
+#   - tool_error_codes 对应 JoinCode.Abstractions.Tools.ToolErrorCode（PM/SV/PD/PR/TNF/EF/CNL）
+# 门禁：Verify-ErrorCatalog.py 对账枚举成员 ↔ 本表（缺项/多项/名称不一致/缺字段均判红）。
+schema_version: 1
+
+error_codes:
+  - code: WF001
+    name: WorkflowGeneral
+    title: 工作流通用错误
+    cause: 工作流定义或执行中出现未归类的失败
+    next_step: 查看错误上下文中的工作流节点与输入，核对工作流定义
+  - code: WF003
+    name: WorkflowExecution
+    title: 工作流执行失败
+    cause: 某个工作流步骤返回失败，或状态机无法继续推进
+    next_step: 定位失败步骤，检查该步骤输入与前置条件后重试
+  - code: WF005
+    name: WorkflowHookExecution
+    title: 工作流钩子执行失败
+    cause: 工作流钩子（hook）执行抛错或超时
+    next_step: 查看钩子命令与输出日志，确认钩子脚本可执行后重试
+  - code: WF006
+    name: WorkflowConditionEvaluation
+    title: 工作流条件判定失败
+    cause: 条件表达式求值异常，或引用了不存在的变量
+    next_step: 检查条件表达式语法与可用上下文变量
+  - code: CFG001
+    name: ConfigurationGeneral
+    title: 配置通用错误
+    cause: 配置加载或合并过程中出现未归类问题
+    next_step: 检查配置文件格式与路径，运行 /doctor 查看配置诊断
+  - code: CFG002
+    name: ConfigurationMissing
+    title: 缺少配置项
+    cause: 必需的配置项或配置文件不存在
+    next_step: 按错误提示补齐配置项或文件，参考 docs/reference/config-files.md
+  - code: CFG003
+    name: ConfigurationInvalid
+    title: 配置不合法
+    cause: 配置值的类型、枚举或范围不符合约束
+    next_step: 对照提示中的期望值与当前值，修正配置后重试
+  - code: CFG004
+    name: ConfigurationParseError
+    title: 配置解析失败
+    cause: 配置文件存在 YAML/JSON 语法错误
+    next_step: 检查语法与缩进并用解析器校验，修复后重试
+  - code: API001
+    name: ApiGeneral
+    title: API 通用错误
+    cause: 模型或外部 API 调用出现未归类失败
+    next_step: 查看附带的状态码与响应体，确认服务可用性
+  - code: API002
+    name: ApiConnection
+    title: API 连接失败
+    cause: 网络不可达、DNS/TLS 失败或代理连接异常
+    next_step: 检查网络、代理与 endpoint 配置后重试
+  - code: API003
+    name: ApiTimeout
+    title: API 超时
+    cause: 请求在超时时间内未返回
+    next_step: 检查网络与服务延迟，必要时调整超时参数
+  - code: API004
+    name: ApiRateLimit
+    title: API 限流
+    cause: 触发供应商速率限制（通常为 HTTP 429）
+    next_step: 按退避策略重试，或降低并发与请求频率
+  - code: API005
+    name: ApiAuthentication
+    title: API 鉴权失败
+    cause: API Key 缺失、无效或已过期（HTTP 401）
+    next_step: 运行 /login 检查凭据，或设置对应供应商的环境变量
+  - code: API006
+    name: ApiAuthorization
+    title: API 无权限
+    cause: 身份有效但无权访问该模型或资源（HTTP 403）
+    next_step: 核对账号权限、模型开通状态或组织策略
+  - code: API007
+    name: ApiResponseError
+    title: API 响应错误
+    cause: 响应格式不可解析，或返回业务错误码
+    next_step: 查看响应体与请求参数，确认接口协议与版本
+  - code: API008
+    name: ApiServerError
+    title: API 服务端错误
+    cause: 供应商返回 5xx，或服务暂时不可用
+    next_step: 等待后重试，或切换供应商/端点
+  - code: API009
+    name: ApiValidation
+    title: API 参数校验失败
+    cause: 请求参数不满足接口 schema（HTTP 400/422）
+    next_step: 按错误信息修正模型名、消息结构或参数
+  - code: API010
+    name: ApiOAuth
+    title: API OAuth 失败
+    cause: OAuth 授权或刷新令牌流程失败
+    next_step: 重新登录授权，检查客户端配置与回调地址
+  - code: API011
+    name: ApiRetryExhausted
+    title: API 重试耗尽
+    cause: 连续重试后仍然失败
+    next_step: 查看最后一次错误原因，排查网络、配额或凭据
+  - code: CE001
+    name: CodeExecutionGeneral
+    title: 代码执行通用错误
+    cause: 代码执行通道出现未归类失败
+    next_step: 查看 stderr 与退出码，确认运行环境可用
+  - code: CE003
+    name: CodeExecutionCompilation
+    title: 代码编译失败
+    cause: 编译或构建阶段报错
+    next_step: 查看编译错误并修复源码或依赖
+  - code: CE004
+    name: CodeExecutionRuntime
+    title: 代码运行失败
+    cause: 可执行程序在运行期报错
+    next_step: 查看 stderr、堆栈与退出码定位原因
+  - code: PERM001
+    name: PermissionDenied
+    title: 权限被拒绝
+    cause: 操作未获得策略或用户授权
+    next_step: 请求确认，或调整权限模式与策略
+  - code: PERM002
+    name: PermissionToolDenied
+    title: 工具调用被拒绝
+    cause: 该工具在当前权限模式下被禁止
+    next_step: 检查权限模式与工具策略，必要时由用户批准
+  - code: PERM003
+    name: PermissionPathDenied
+    title: 路径访问被拒绝
+    cause: 目标路径超出允许工作区，或命中路径规则
+    next_step: 在允许目录内操作，或调整路径授权
+  - code: PERM004
+    name: PermissionInvalidMode
+    title: 权限模式非法
+    cause: 权限模式值不在支持集合中
+    next_step: 使用受支持的权限模式（如 default、acceptEdits、plan）后重试
+  - code: MCP002
+    name: McpProtocol
+    title: MCP 协议错误
+    cause: MCP 握手或消息不符合协议
+    next_step: 检查 MCP 服务版本与通信配置
+  - code: MCP004
+    name: McpToolNotFound
+    title: 未找到 MCP 工具
+    cause: 请求的工具名未在已连接的 MCP 服务中注册
+    next_step: 查看已启用的 MCP 服务与工具名拼写
+  - code: MCP005
+    name: McpInstanceCreation
+    title: MCP 实例创建失败
+    cause: MCP 服务启动或连接失败
+    next_step: 检查 MCP 启动命令、参数与依赖是否可执行
+  - code: VAL005
+    name: ValidationVariableResolution
+    title: 变量解析失败
+    cause: 模板或表达式引用的变量不存在
+    next_step: 检查变量名与当前上下文可用的变量
+  - code: CTX001
+    name: ContextOverflow
+    title: 上下文溢出
+    cause: 输入超出模型上下文窗口
+    next_step: 压缩或裁剪历史，或切换到更大上下文的模型
+  - code: GEN001
+    name: General
+    title: 通用错误
+    cause: 未归类的一般错误
+    next_step: 查看错误详情与日志
+  - code: GEN004
+    name: OperationCancelled
+    title: 操作已取消
+    cause: 用户或上层取消导致操作中止
+    next_step: 如需继续请重新发起操作
+
+tool_error_codes:
+  - code: PM001
+    name: ParameterMissingRequired
+    title: 缺少必填参数
+    cause: 调用未提供 schema 中标记为 required 的参数
+    next_step: 按工具 schema 补全必填参数后重试
+  - code: PM002
+    name: ParameterMissingOptionalButRequired
+    title: 条件必填参数缺失
+    cause: 参数本身可选，但在当前模式或与其他参数组合时变成必填
+    next_step: 查看工具说明中的条件必填规则并补齐参数
+  - code: SV001
+    name: SchemaValidationTypeMismatch
+    title: 参数类型不匹配
+    cause: 传入值类型与 schema 声明不符
+    next_step: 按 schema 传入正确的 JSON 类型
+  - code: SV002
+    name: SchemaValidationOutOfRange
+    title: 参数超出范围
+    cause: 数值或长度超出 minimum/maximum 约束
+    next_step: 将参数调整到 schema 允许的范围内
+  - code: SV003
+    name: SchemaValidationUnknownField
+    title: 未知参数字段
+    cause: 传入了 schema 未声明的字段
+    next_step: 移除拼写错误或多余的字段
+  - code: SV004
+    name: SchemaValidationFormatError
+    title: 参数格式错误
+    cause: 值不符合 format 或 pattern 约束
+    next_step: 按 schema 格式（路径、URL、枚举等）修正参数
+  - code: PD001
+    name: PermissionDeniedByPolicy
+    title: 被策略拒绝
+    cause: 工具策略或权限规则禁止此次调用
+    next_step: 查看授权拒绝原因，必要时申请用户确认或调整策略
+  - code: PD002
+    name: PermissionDeniedByUser
+    title: 被用户拒绝
+    cause: 用户在确认对话框中拒绝了此次调用
+    next_step: 尊重用户决定，说明理由后再请求
+  - code: PD00B
+    name: PermissionDeniedByAgentRestriction
+    title: 被代理限制拒绝
+    cause: 当前代理可用的工具或范围受限
+    next_step: 在当前代理权限范围内调用，或交由主代理执行
+  - code: PD003
+    name: PermissionDeniedByRemotePolicy
+    title: 被远端策略拒绝
+    cause: 服务端或宿主策略拒绝此次调用
+    next_step: 查看远端策略说明并调整请求
+  - code: PD004
+    name: PermissionDeniedByFeatureFlag
+    title: 被开关拒绝
+    cause: 对应功能开关关闭导致工具不可用
+    next_step: 检查并开启相关开关后重试
+  - code: PD005
+    name: PermissionDeniedByHook
+    title: 被钩子拒绝
+    cause: 前置或后置 hook 拦截了此次调用
+    next_step: 查看 hook 输出与配置，调整命令或 hook 规则
+  - code: PR001
+    name: PermissionRequiredNoHandler
+    title: 需要确认但没有处理器
+    cause: 工具要求用户确认，但当前环境没有交互处理器
+    next_step: 在可交互环境中运行，或配置无人值守/自动批准策略
+  - code: PR002
+    name: PermissionRequiredPendingConfirmation
+    title: 等待用户确认
+    cause: 调用已发起确认请求，结果尚未返回
+    next_step: 等待确认结果，或提示用户处理确认对话框
+  - code: TNF001
+    name: ToolNotFoundInRegistry
+    title: 工具未注册
+    cause: 工具名不在工具注册表中
+    next_step: 检查工具名拼写与已启用的工具组
+  - code: TNF002
+    name: HandlerNotFoundInContext
+    title: 处理程序不存在
+    cause: 工具已注册，但当前上下文未装配对应处理器
+    next_step: 检查对应零件/服务装配与开关
+  - code: EF001
+    name: ExecutionFailedException
+    title: 执行异常
+    cause: 工具执行抛出未归类异常
+    next_step: 查看错误详情与日志定位异常点
+  - code: EF002
+    name: ExecutionFailedTimeout
+    title: 执行超时
+    cause: 工具执行超过允许的时长
+    next_step: 缩小任务范围，或调整对应超时参数
+  - code: EF003
+    name: ExecutionFailedNoResult
+    title: 执行无结果
+    cause: 执行完成但没有产出可返回的结果
+    next_step: 检查输入与执行环境，必要时重试
+  - code: EF004
+    name: ExecutionFailedGatewayUnavailable
+    title: 执行网关不可用
+    cause: 委托执行所需的网关或服务不可用
+    next_step: 检查网关服务与连接状态后重试
+  - code: CNL001
+    name: CancelledByUser
+    title: 用户取消
+    cause: 用户主动中止了操作
+    next_step: 如需继续请重新发起操作
+  - code: CNL002
+    name: CancelledBySiblingError
+    title: 因同批错误取消
+    cause: 并行或同批其他任务失败导致本任务取消
+    next_step: 先修复同批失败项再重试
+  - code: CNL003
+    name: CancelledByTimeout
+    title: 因超时取消
+    cause: 操作超过总时限被取消
+    next_step: 缩短操作范围，或调整超时设置

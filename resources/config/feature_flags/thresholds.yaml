@@ -1,0 +1,48 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# thresholds：数值安全阈值（6 项）
+schema_version: 1
+
+thresholds:
+  - key: DeletionWarnBytes
+    env: JCC_DELETION_WARN_BYTES
+    type: long
+    default: 536870912
+    fail_safe: true
+    group: safety
+    description: 删除容量硬闸（0.5GB，达到即强制人工确认/拒绝）
+  - key: DeletionCautionBytes
+    env: JCC_DELETION_CAUTION_BYTES
+    type: long
+    default: 1048576
+    fail_safe: true
+    group: safety
+    description: 删除容量软阈（超过即触发二阶段确认）
+  - key: DeletionScanMaxFiles
+    env: JCC_DELETION_SCAN_MAX_FILES
+    type: int
+    default: 200000
+    fail_safe: true
+    group: safety
+    description: 删除容量扫描文件数上限
+  - key: DeletionScanBudgetMs
+    env: JCC_DELETION_SCAN_BUDGET_MS
+    type: int
+    default: 1500
+    fail_safe: true
+    group: safety
+    description: 删除容量扫描时限（毫秒）
+  - key: DeletionMaxFiles
+    env: JCC_DELETION_MAX_FILES
+    type: int
+    default: 1000
+    fail_safe: true
+    group: safety
+    description: 删除文件数硬阈（超过即强制人工确认/拒绝）
+  - key: DeletionTrashRetentionDays
+    env: JCC_DELETION_TRASH_RETENTION_DAYS
+    type: int
+    default: 7
+    fail_safe: true
+    group: safety
+    description: 隔离区保留天数（到期后物理清除）

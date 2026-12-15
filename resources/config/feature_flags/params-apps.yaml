@@ -1,0 +1,503 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/apps：71 项
+schema_version: 1
+
+parameters:
+  - key: BridgeEventConsumer.ToolResultSummaryLimit
+    env: JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_SUMMARY_LIMIT
+    type: int
+    default: 200
+    fail_safe: true
+    group: apps
+    description: "工具结果摘要截断上限（对齐 CliEventConsumer 的 200 字符显示截断）。"
+  - key: BridgeEventConsumer.ToolResultRawOutputLimit
+    env: JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_RAW_OUTPUT_LIMIT
+    type: int
+    default: 65536
+    fail_safe: true
+    group: apps
+    description: "ToolResultRawOutputLimit（apps）"
+  - key: SessionController.Processing.DefaultContextWindowTokens
+    env: JCC_PARAM_SESSION_CONTROLLER_PROCESSING_DEFAULT_CONTEXT_WINDOW_TOKENS
+    type: int
+    default: 200000
+    fail_safe: true
+    group: apps
+    description: "缺省上下文窗口兜底（对齐 ChatContextManager.DefaultContextWindowResolver 的 200K）。"
+  - key: ShellPrefixCommandHandler.DefaultTimeoutMs
+    env: JCC_PARAM_SHELL_PREFIX_COMMAND_HANDLER_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "DefaultTimeoutMs（apps）"
+  - key: ShellPrefixCommandHandler.MaxOutputChars
+    env: JCC_PARAM_SHELL_PREFIX_COMMAND_HANDLER_MAX_OUTPUT_CHARS
+    type: int
+    default: 50000
+    fail_safe: true
+    group: apps
+    description: "MaxOutputChars（apps）"
+  - key: SilentShellPrefixCommandHandler.DefaultTimeoutMs
+    env: JCC_PARAM_SILENT_SHELL_PREFIX_COMMAND_HANDLER_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "DefaultTimeoutMs（apps）"
+  - key: SilentShellPrefixCommandHandler.MaxOutputChars
+    env: JCC_PARAM_SILENT_SHELL_PREFIX_COMMAND_HANDLER_MAX_OUTPUT_CHARS
+    type: int
+    default: 50000
+    fail_safe: true
+    group: apps
+    description: "MaxOutputChars（apps）"
+  - key: ApiKeyRedLine.OpaqueSecretMinLength
+    env: JCC_PARAM_API_KEY_RED_LINE_OPAQUE_SECRET_MIN_LENGTH
+    type: int
+    default: 24
+    fail_safe: true
+    group: apps
+    description: "不透明密钥形态的最小长度 —— 短于此的基本不是密钥。"
+  - key: SdkModelSwitchApplier.MaxListedModels
+    env: JCC_PARAM_SDK_MODEL_SWITCH_APPLIER_MAX_LISTED_MODELS
+    type: int
+    default: 8
+    fail_safe: true
+    group: apps
+    description: "错误信息里列出的候选上限 —— 模型多的供应商列全了读不动。"
+  - key: CliGuardConfig.MaxPromptLength
+    env: JCC_PARAM_CLI_GUARD_CONFIG_MAX_PROMPT_LENGTH
+    type: int
+    default: 1048576
+    fail_safe: true
+    group: apps
+    description: "非交互模式 prompt 最大长度（1MB），-1 表示不限制"
+  - key: CliGuardConfig.MinAwaitSeconds
+    env: JCC_PARAM_CLI_GUARD_CONFIG_MIN_AWAIT_SECONDS
+    type: int
+    default: 1
+    fail_safe: true
+    group: apps
+    description: "--await 超时下限（秒），1 秒"
+  - key: CliGuardConfig.MaxAwaitSeconds
+    env: JCC_PARAM_CLI_GUARD_CONFIG_MAX_AWAIT_SECONDS
+    type: int
+    default: 3600
+    fail_safe: true
+    group: apps
+    description: "--await 超时上限（秒），3600 秒 = 1 小时"
+  - key: CliGuardConfig.MaxArgCount
+    env: JCC_PARAM_CLI_GUARD_CONFIG_MAX_ARG_COUNT
+    type: int
+    default: 10000
+    fail_safe: true
+    group: apps
+    description: "命令行参数数量上限，防止超量参数导致性能问题"
+  - key: CliGuardConfig.MaxArgLength
+    env: JCC_PARAM_CLI_GUARD_CONFIG_MAX_ARG_LENGTH
+    type: int
+    default: 32768
+    fail_safe: true
+    group: apps
+    description: "单个参数长度上限（32KB），防止超长参数"
+  - key: CliGuardConfig.MinMsysPathLength
+    env: JCC_PARAM_CLI_GUARD_CONFIG_MIN_MSYS_PATH_LENGTH
+    type: int
+    default: 6
+    fail_safe: true
+    group: apps
+    description: "Git Bash 路径展开检测的最小长度（如 C:/Git/x 最少 8 字符）"
+  - key: CliGuardConfig.MaxOutputPathLength
+    env: JCC_PARAM_CLI_GUARD_CONFIG_MAX_OUTPUT_PATH_LENGTH
+    type: int
+    default: 1024
+    fail_safe: true
+    group: apps
+    description: "输出路径最大长度（Windows MAX_PATH 留余量）"
+  - key: CliToolCommand.TimeoutExitCode
+    env: JCC_PARAM_CLI_TOOL_COMMAND_TIMEOUT_EXIT_CODE
+    type: int
+    default: 124
+    fail_safe: true
+    group: apps
+    description: "超时退出码 — 与 GNU timeout(1) 一致，便于上层脚本统一判断。"
+  - key: CrossProcessSelftest.WorkerCount
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_WORKER_COUNT
+    type: int
+    default: 3
+    fail_safe: true
+    group: apps
+    description: "WorkerCount（apps）"
+  - key: InProcessEventConsumer.ToolResultSummaryLimit
+    env: JCC_PARAM_IN_PROCESS_EVENT_CONSUMER_TOOL_RESULT_SUMMARY_LIMIT
+    type: int
+    default: 200
+    fail_safe: true
+    group: apps
+    description: "工具结果摘要截断上限（对齐 engine BridgeEventConsumer 的 200 字符显示截断）。"
+  - key: InProcessEventConsumer.ToolResultRawOutputLimit
+    env: JCC_PARAM_IN_PROCESS_EVENT_CONSUMER_TOOL_RESULT_RAW_OUTPUT_LIMIT
+    type: int
+    default: 65536
+    fail_safe: true
+    group: apps
+    description: "工具结果原始输出存储上限（字符）— 点击原地展开必须能看全常见输出； 旧值 960（= 基准 renderTruncatedContent 的 3 行渲染前缀预算）把数据本身截掉， 展开零新增行 = 数据丢失。64K 覆盖常见 read/g"
+  - key: TerminalInputProbe.PollMilliseconds
+    env: JCC_PARAM_TERMINAL_INPUT_PROBE_POLL_MILLISECONDS
+    type: int
+    default: 50
+    fail_safe: true
+    group: apps
+    description: "PollMilliseconds（apps）"
+  - key: TerminalInputProbe.SampleWindowMilliseconds
+    env: JCC_PARAM_TERMINAL_INPUT_PROBE_SAMPLE_WINDOW_MILLISECONDS
+    type: int
+    default: 180000
+    fail_safe: true
+    group: apps
+    description: "SampleWindowMilliseconds（apps）"
+  - key: TuiPermissionProbe.WarmupMs
+    env: JCC_PARAM_TUI_PERMISSION_PROBE_WARMUP_MS
+    type: int
+    default: 2500
+    fail_safe: true
+    group: apps
+    description: "WarmupMs（apps）"
+  - key: TuiPermissionProbe.BetweenCasesMs
+    env: JCC_PARAM_TUI_PERMISSION_PROBE_BETWEEN_CASES_MS
+    type: int
+    default: 350
+    fail_safe: true
+    group: apps
+    description: "BetweenCasesMs（apps）"
+  - key: EngineSession.DelayMs
+    env: JCC_PARAM_ENGINE_SESSION_DELAY_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: apps
+    description: "EngineSession Delay（时长；默认 500 毫秒）"
+  - key: HubSessionProbe.TimeoutMs
+    env: JCC_PARAM_HUB_SESSION_PROBE_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "HubSessionProbe Timeout（时长；默认 2 秒）"
+  - key: HubSessionProbe.Timeout1Ms
+    env: JCC_PARAM_HUB_SESSION_PROBE_TIMEOUT1_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "HubSessionProbe Timeout（时长；默认 2 秒）"
+  - key: NativeTuiHostProgram.CancelAfterMs
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_CANCEL_AFTER_MS
+    type: long
+    default: 25000
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram CancelAfter（时长；默认 25 秒）"
+  - key: NativeTuiHostProgram.DelayMs
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 5 秒）"
+  - key: NativeTuiHostProgram.CancelAfter1Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_CANCEL_AFTER1_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram CancelAfter（时长；默认 15 秒）"
+  - key: NativeTuiHostProgram.CancelAfter2Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_CANCEL_AFTER2_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram CancelAfter（时长；默认 5 秒）"
+  - key: NativeTuiHostProgram.Delay1Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY1_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 100 毫秒）"
+  - key: NativeTuiHostProgram.Delay2Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY2_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 100 毫秒）"
+  - key: NativeTuiHostProgram.Delay3Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY3_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 100 毫秒）"
+  - key: NativeTuiHostProgram.Delay4Ms
+    env: JCC_PARAM_NATIVE_TUI_HOST_PROGRAM_DELAY4_MS
+    type: long
+    default: 10
+    fail_safe: true
+    group: apps
+    description: "NativeTuiHostProgram Delay（时长；默认 10 毫秒）"
+  - key: SubagentSelftest.WaitTimeoutMs
+    env: JCC_PARAM_SUBAGENT_SELFTEST_WAIT_TIMEOUT_MS
+    type: long
+    default: 25000
+    fail_safe: true
+    group: apps
+    description: "SubagentSelftest WaitTimeout（时长；默认 25 秒）"
+  - key: SubagentSelftest.WaitTimeout1Ms
+    env: JCC_PARAM_SUBAGENT_SELFTEST_WAIT_TIMEOUT1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "SubagentSelftest WaitTimeout（时长；默认 30 秒）"
+  - key: EngineApplicationBuilder.TimeoutMs
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 1 秒）"
+  - key: EngineApplicationBuilder.Timeout1Ms
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT1_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 2 秒）"
+  - key: EngineApplicationBuilder.Timeout2Ms
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT2_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 2 秒）"
+  - key: EngineApplicationBuilder.Timeout3Ms
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT3_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 2 秒）"
+  - key: EngineApplicationBuilder.Timeout4Ms
+    env: JCC_PARAM_ENGINE_APPLICATION_BUILDER_TIMEOUT4_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "EngineApplicationBuilder Timeout（时长；默认 2 秒）"
+  - key: ProactiveTickScheduler.DurationMs
+    env: JCC_PARAM_PROACTIVE_TICK_SCHEDULER_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "ProactiveTickScheduler Duration（时长；默认 5 秒）"
+  - key: ProactiveTickScheduler.Duration1Ms
+    env: JCC_PARAM_PROACTIVE_TICK_SCHEDULER_DURATION1_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "ProactiveTickScheduler Duration（时长；默认 30 秒）"
+  - key: BridgeHeartbeatService.DurationMs
+    env: JCC_PARAM_BRIDGE_HEARTBEAT_SERVICE_DURATION_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "BridgeHeartbeatService Duration（时长；默认 30 秒）"
+  - key: BridgeHeartbeatService.Duration1Ms
+    env: JCC_PARAM_BRIDGE_HEARTBEAT_SERVICE_DURATION1_MS
+    type: long
+    default: 90000
+    fail_safe: true
+    group: apps
+    description: "BridgeHeartbeatService Duration（时长；默认 90 秒）"
+  - key: TerminalHelper.DurationMs
+    env: JCC_PARAM_TERMINAL_HELPER_DURATION_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "TerminalHelper Duration（时长；默认 2 秒）"
+  - key: TerminalInteractiveService.DelayMs
+    env: JCC_PARAM_TERMINAL_INTERACTIVE_SERVICE_DELAY_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "TerminalInteractiveService Delay（时长；默认 100 毫秒）"
+  - key: CliSession.DelayMs
+    env: JCC_PARAM_CLI_SESSION_DELAY_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: apps
+    description: "CliSession Delay（时长；默认 5 秒）"
+  - key: CliToolCommand.WaitTimeoutMs
+    env: JCC_PARAM_CLI_TOOL_COMMAND_WAIT_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: apps
+    description: "CliToolCommand WaitTimeout（时长；默认 2 秒）"
+  - key: CrossProcessSelftest.ChildTimeoutMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_CHILD_TIMEOUT_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest ChildTimeout（时长；默认 1 分钟）"
+  - key: CrossProcessSelftest.AcquiredWaitTimeoutMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_ACQUIRED_WAIT_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest AcquiredWaitTimeout（时长；默认 30 秒）"
+  - key: CrossProcessSelftest.TakeoverWaitTimeoutMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_TAKEOVER_WAIT_TIMEOUT_MS
+    type: long
+    default: 45000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest TakeoverWaitTimeout（时长；默认 45 秒）"
+  - key: CrossProcessSelftest.MinTakeoverDelayMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_MIN_TAKEOVER_DELAY_MS
+    type: long
+    default: 8000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest MinTakeoverDelay（时长；默认 8 秒）"
+  - key: CrossProcessSelftest.DelayMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY_MS
+    type: long
+    default: 11000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest Delay（时长；默认 11 秒）"
+  - key: CrossProcessSelftest.Delay1Ms
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY1_MS
+    type: long
+    default: 120000
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest Delay（时长；默认 2 分钟）"
+  - key: CrossProcessSelftest.Delay2Ms
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY2_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest Delay（时长；默认 500 毫秒）"
+  - key: CrossProcessSelftest.Delay3Ms
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_DELAY3_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: apps
+    description: "CrossProcessSelftest Delay（时长；默认 100 毫秒）"
+  - key: HubLaunchCoordinator.TimeoutMs
+    env: JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: apps
+    description: "HubLaunchCoordinator Timeout（时长；默认 1 秒）"
+  - key: HubLaunchCoordinator.Timeout1Ms
+    env: JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT1_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: apps
+    description: "HubLaunchCoordinator Timeout（时长；默认 1 秒）"
+  - key: HubLaunchCoordinator.Timeout2Ms
+    env: JCC_PARAM_HUB_LAUNCH_COORDINATOR_TIMEOUT2_MS
+    type: long
+    default: 1000
+    fail_safe: true
+    group: apps
+    description: "HubLaunchCoordinator Timeout（时长；默认 1 秒）"
+  - key: ApplicationBuilder.DurationMs
+    env: JCC_PARAM_APPLICATION_BUILDER_DURATION_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: apps
+    description: "ApplicationBuilder Duration（时长；默认 10 分钟）"
+  - key: ApplicationBuilder.Duration1Ms
+    env: JCC_PARAM_APPLICATION_BUILDER_DURATION1_MS
+    type: long
+    default: 900000
+    fail_safe: true
+    group: apps
+    description: "ApplicationBuilder Duration（时长；默认 15 分钟）"
+  - key: BridgeEventConsumer.ToolResultPreviewLines
+    env: JCC_PARAM_BRIDGE_EVENT_CONSUMER_TOOL_RESULT_PREVIEW_LINES
+    type: int
+    default: 3
+    fail_safe: true
+    group: apps
+    description: "桥接事件流中工具结果预览行数"
+  - key: InProcessEventConsumer.ToolResultPreviewLines
+    env: JCC_PARAM_IN_PROCESS_EVENT_CONSUMER_TOOL_RESULT_PREVIEW_LINES
+    type: int
+    default: 3
+    fail_safe: true
+    group: apps
+    description: "进程内事件流中工具结果预览行数"
+  - key: HistorySeeder.ScanSessions
+    env: JCC_PARAM_HISTORY_SEEDER_SCAN_SESSIONS
+    type: int
+    default: 15
+    fail_safe: true
+    group: apps
+    description: "启动时扫描历史会话的数量上限"
+  - key: CrossProcessSelftest.CompeteSeconds
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_COMPETE_SECONDS
+    type: int
+    default: 8
+    fail_safe: true
+    group: apps
+    description: "跨进程自检竞争窗口（秒）"
+  - key: CrossProcessSelftest.HoldMs
+    env: JCC_PARAM_CROSS_PROCESS_SELFTEST_HOLD_MS
+    type: int
+    default: 60
+    fail_safe: true
+    group: apps
+    description: "跨进程自检持锁时长（毫秒）"
+  - key: CliToolCommand.DefaultTimeoutSeconds
+    env: JCC_PARAM_CLI_TOOL_COMMAND_DEFAULT_TIMEOUT_SECONDS
+    type: int
+    default: 180
+    fail_safe: true
+    group: apps
+    description: "cli 工具调用默认超时（秒）"
+  - key: HistorySeeder.MaxProjectSessions
+    env: JCC_PARAM_HISTORY_SEEDER_MAX_PROJECT_SESSIONS
+    type: int
+    default: 5
+    fail_safe: true
+    group: apps
+    description: "TUI 历史种子最多读取的同项目会话数"
+  - key: OnboardingFlowController.TotalStepCount
+    env: JCC_PARAM_ONBOARDING_FLOW_CONTROLLER_TOTAL_STEP_COUNT
+    type: int
+    default: 4
+    fail_safe: true
+    group: apps
+    description: "引导流程总步数"

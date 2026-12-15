@@ -1,0 +1,216 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/composition：30 项
+schema_version: 1
+
+parameters:
+  - key: AuditLogMiddleware.MaxAuditLength
+    env: JCC_PARAM_AUDIT_LOG_MIDDLEWARE_MAX_AUDIT_LENGTH
+    type: int
+    default: 200
+    fail_safe: true
+    group: composition
+    description: "MaxAuditLength（composition）"
+  - key: BehaviorProbe.DefaultWindowSeconds
+    env: JCC_PARAM_BEHAVIOR_PROBE_DEFAULT_WINDOW_SECONDS
+    type: int
+    default: 60
+    fail_safe: true
+    group: composition
+    description: "DefaultWindowSeconds（composition）"
+  - key: NodeProfileResolver.MaxInheritanceDepth
+    env: JCC_PARAM_NODE_PROFILE_RESOLVER_MAX_INHERITANCE_DEPTH
+    type: int
+    default: 3
+    fail_safe: true
+    group: composition
+    description: "MaxInheritanceDepth（composition）"
+  - key: BackgroundStatusDigestProvider.MaxEntries
+    env: JCC_PARAM_BACKGROUND_STATUS_DIGEST_PROVIDER_MAX_ENTRIES
+    type: int
+    default: 5
+    fail_safe: true
+    group: composition
+    description: "摘要最多列出的目标组数 — 注入面是'现状提醒'不是审计视图，超出部分折叠。"
+  - key: BackgroundStatusDigestProvider.MaxHandlesPerGroup
+    env: JCC_PARAM_BACKGROUND_STATUS_DIGEST_PROVIDER_MAX_HANDLES_PER_GROUP
+    type: int
+    default: 4
+    fail_safe: true
+    group: composition
+    description: "同一目标最多列出的句柄数 — 重复发起不该把一行写成句柄墙，其余折叠成计数。"
+  - key: BackgroundStatusDigestProvider.MaxCommandChars
+    env: JCC_PARAM_BACKGROUND_STATUS_DIGEST_PROVIDER_MAX_COMMAND_CHARS
+    type: int
+    default: 40
+    fail_safe: true
+    group: composition
+    description: "单条命令/描述的截断长度 — 一行一条，避免长命令撑爆摘要。"
+  - key: AgentWaker.WakeCooldownMs
+    env: JCC_PARAM_AGENT_WAKER_WAKE_COOLDOWN_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: composition
+    description: "同类事件冷却窗口（毫秒）— 一次投递窗口内的重复事件直接丢弃"
+  - key: BridgeMainCommand.TimeoutMs
+    env: JCC_PARAM_BRIDGE_MAIN_COMMAND_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: composition
+    description: "BridgeMainCommand Timeout（时长；默认 30 秒）"
+  - key: DiffCommand.CancelAfterMs
+    env: JCC_PARAM_DIFF_COMMAND_CANCEL_AFTER_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: composition
+    description: "DiffCommand CancelAfter（时长；默认 15 秒）"
+  - key: SecurityReviewCommand.CancelAfterMs
+    env: JCC_PARAM_SECURITY_REVIEW_COMMAND_CANCEL_AFTER_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: composition
+    description: "SecurityReviewCommand CancelAfter（时长；默认 15 秒）"
+  - key: CommitCommand.ConfirmationWindowMs
+    env: JCC_PARAM_COMMIT_COMMAND_CONFIRMATION_WINDOW_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: composition
+    description: "CommitCommand ConfirmationWindow（时长；默认 1 分钟）"
+  - key: CommitCommand.CancelAfterMs
+    env: JCC_PARAM_COMMIT_COMMAND_CANCEL_AFTER_MS
+    type: long
+    default: 15000
+    fail_safe: true
+    group: composition
+    description: "CommitCommand CancelAfter（时长；默认 15 秒）"
+  - key: WorktreeCommand.StaleTimeoutMs
+    env: JCC_PARAM_WORKTREE_COMMAND_STALE_TIMEOUT_MS
+    type: long
+    default: 604800000
+    fail_safe: true
+    group: composition
+    description: "WorktreeCommand StaleTimeout（时长；默认 7 天）"
+  - key: HubCredentialProbe.TimeoutMs
+    env: JCC_PARAM_HUB_CREDENTIAL_PROBE_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: composition
+    description: "HubCredentialProbe Timeout（时长；默认 2 秒）"
+  - key: DoctorCommand.TimeoutMs
+    env: JCC_PARAM_DOCTOR_COMMAND_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: composition
+    description: "DoctorCommand Timeout（时长；默认 5 秒）"
+  - key: DoctorCommand.CancelAfterMs
+    env: JCC_PARAM_DOCTOR_COMMAND_CANCEL_AFTER_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: composition
+    description: "DoctorCommand CancelAfter（时长；默认 10 秒）"
+  - key: InitCommand.TimeoutMs
+    env: JCC_PARAM_INIT_COMMAND_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: composition
+    description: "InitCommand Timeout（时长；默认 2 秒）"
+  - key: ResetConfigCommand.TimeoutMs
+    env: JCC_PARAM_RESET_CONFIG_COMMAND_TIMEOUT_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: composition
+    description: "ResetConfigCommand Timeout（时长；默认 2 秒）"
+  - key: AutoDreamStopHook.WaitTimeoutMs
+    env: JCC_PARAM_AUTO_DREAM_STOP_HOOK_WAIT_TIMEOUT_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: composition
+    description: "AutoDreamStopHook WaitTimeout（时长；默认 5 秒）"
+  - key: AutoDreamStopHook.DurationMs
+    env: JCC_PARAM_AUTO_DREAM_STOP_HOOK_DURATION_MS
+    type: long
+    default: 5000
+    fail_safe: true
+    group: composition
+    description: "AutoDreamStopHook Duration（时长；默认 5 秒）"
+  - key: PermissionJudgeClient.JudgeTimeoutMs
+    env: JCC_PARAM_PERMISSION_JUDGE_CLIENT_JUDGE_TIMEOUT_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: composition
+    description: "PermissionJudgeClient JudgeTimeout（时长；默认 3 秒）"
+  - key: ToolTimeoutNotifier.InfoThresholdMs
+    env: JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_INFO_THRESHOLD_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: composition
+    description: "ToolTimeoutNotifier InfoThreshold（时长；默认 1 分钟）"
+  - key: ToolTimeoutNotifier.TimeoutMs
+    env: JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_TIMEOUT_MS
+    type: long
+    default: 180000
+    fail_safe: true
+    group: composition
+    description: "ToolTimeoutNotifier Timeout（时长；默认 3 分钟）"
+  - key: ShakeMessagePollerHostedService.PollIntervalMs
+    env: JCC_PARAM_SHAKE_MESSAGE_POLLER_HOSTED_SERVICE_POLL_INTERVAL_MS
+    type: long
+    default: 2000
+    fail_safe: true
+    group: composition
+    description: "ShakeMessagePollerHostedService PollInterval（时长；默认 2 秒）"
+  - key: CompactCommand.MaxPtRetries
+    env: JCC_PARAM_COMPACT_COMMAND_MAX_PT_RETRIES
+    type: int
+    default: 3
+    fail_safe: true
+    group: composition
+    description: "上下文过长时自动精简后的最大重试次数"
+  - key: InsightsCommand.ChunkSize
+    env: JCC_PARAM_INSIGHTS_COMMAND_CHUNK_SIZE
+    type: int
+    default: 25000
+    fail_safe: true
+    group: composition
+    description: "洞察命令分析转录文本的分块大小（字符）"
+  - key: ExecuteCommand.MaxOutputDetailChars
+    env: JCC_PARAM_EXECUTE_COMMAND_MAX_OUTPUT_DETAIL_CHARS
+    type: int
+    default: 4000
+    fail_safe: true
+    group: composition
+    description: "工具执行结果详情输出截断长度（字符）"
+  - key: ToolCapabilityGate.SampleLimit
+    env: JCC_PARAM_TOOL_CAPABILITY_GATE_SAMPLE_LIMIT
+    type: int
+    default: 6
+    fail_safe: true
+    group: composition
+    description: "能力门禁诊断展示的被裁工具名样本数"
+  - key: BehaviorProbe.DefaultRequests
+    env: JCC_PARAM_BEHAVIOR_PROBE_DEFAULT_REQUESTS
+    type: int
+    default: 60
+    fail_safe: true
+    group: composition
+    description: "行为探针默认请求数"
+  - key: SamplingCommand.MaxTemperature
+    env: JCC_PARAM_SAMPLING_COMMAND_MAX_TEMPERATURE
+    type: float
+    default: 2.0
+    fail_safe: true
+    group: composition
+    description: "采样温度参数上限"

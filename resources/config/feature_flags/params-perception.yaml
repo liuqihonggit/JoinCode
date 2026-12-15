@@ -1,0 +1,125 @@
+# 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
+# 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
+# parameters/perception：17 项
+schema_version: 1
+
+parameters:
+  - key: TemporalMetaphorToolHandlers.MaxFrames
+    env: JCC_PARAM_TEMPORAL_METAPHOR_TOOL_HANDLERS_MAX_FRAMES
+    type: int
+    default: 10
+    fail_safe: true
+    group: perception
+    description: "MaxFrames（perception）"
+  - key: LspDiagnosticRegistry.MaxTotalDiagnostics
+    env: JCC_PARAM_LSP_DIAGNOSTIC_REGISTRY_MAX_TOTAL_DIAGNOSTICS
+    type: int
+    default: 30
+    fail_safe: true
+    group: perception
+    description: "MaxTotalDiagnostics（perception）"
+  - key: LspDiagnosticRegistry.MaxDeliveredFiles
+    env: JCC_PARAM_LSP_DIAGNOSTIC_REGISTRY_MAX_DELIVERED_FILES
+    type: int
+    default: 500
+    fail_safe: true
+    group: perception
+    description: "MaxDeliveredFiles（perception）"
+  - key: LspServerInstance.MaxRetriesForTransientErrors
+    env: JCC_PARAM_LSP_SERVER_INSTANCE_MAX_RETRIES_FOR_TRANSIENT_ERRORS
+    type: int
+    default: 3
+    fail_safe: true
+    group: perception
+    description: "MaxRetriesForTransientErrors（perception）"
+  - key: LspServerInstance.RetryBaseDelayMs
+    env: JCC_PARAM_LSP_SERVER_INSTANCE_RETRY_BASE_DELAY_MS
+    type: int
+    default: 500
+    fail_safe: true
+    group: perception
+    description: "RetryBaseDelayMs（perception）"
+  - key: LspServerInstance.DefaultMaxRestarts
+    env: JCC_PARAM_LSP_SERVER_INSTANCE_DEFAULT_MAX_RESTARTS
+    type: int
+    default: 3
+    fail_safe: true
+    group: perception
+    description: "DefaultMaxRestarts（perception）"
+  - key: LspManager.MaxLspFileSizeBytes
+    env: JCC_PARAM_LSP_MANAGER_MAX_LSP_FILE_SIZE_BYTES
+    type: int
+    default: 10000000
+    fail_safe: true
+    group: perception
+    description: "MaxLspFileSizeBytes（perception）"
+  - key: LspService.MaxLspFileSizeBytes
+    env: JCC_PARAM_LSP_SERVICE_MAX_LSP_FILE_SIZE_BYTES
+    type: int
+    default: 10000000
+    fail_safe: true
+    group: perception
+    description: "MaxLspFileSizeBytes（perception）"
+  - key: LspIntegration.WaitTimeoutMs
+    env: JCC_PARAM_LSP_INTEGRATION_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: perception
+    description: "LspIntegration WaitTimeout（时长；默认 10 秒）"
+  - key: LspClient.WaitTimeoutMs
+    env: JCC_PARAM_LSP_CLIENT_WAIT_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: perception
+    description: "LspClient WaitTimeout（时长；默认 10 秒）"
+  - key: EmbeddingModelDownloader.CancelAfterMs
+    env: JCC_PARAM_EMBEDDING_MODEL_DOWNLOADER_CANCEL_AFTER_MS
+    type: long
+    default: 3000
+    fail_safe: true
+    group: perception
+    description: "EmbeddingModelDownloader CancelAfter（时长；默认 3 秒）"
+  - key: FileWatcherIntegration.DurationMs
+    env: JCC_PARAM_FILE_WATCHER_INTEGRATION_DURATION_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: perception
+    description: "FileWatcherIntegration Duration（时长；默认 500 毫秒）"
+  - key: CSharpSymbolExtractor.ParseTimeoutMs
+    env: JCC_PARAM_CSHARP_SYMBOL_EXTRACTOR_PARSE_TIMEOUT_MS
+    type: long
+    default: 30000
+    fail_safe: true
+    group: perception
+    description: "CSharpSymbolExtractor ParseTimeout（时长；默认 30 秒）"
+  - key: QuadtreeRenderer.BaseStrokeWidth
+    env: JCC_PARAM_QUADTREE_RENDERER_BASE_STROKE_WIDTH
+    type: float
+    default: 2.0
+    fail_safe: true
+    group: perception
+    description: "四叉树渲染基础线宽"
+  - key: CodeIndexer.MmapThresholdBytes
+    env: JCC_PARAM_CODE_INDEXER_MMAP_THRESHOLD_BYTES
+    type: long
+    default: 1048576
+    fail_safe: true
+    group: perception
+    description: "大文件使用 mmap 零拷贝读取的阈值（字节）"
+  - key: EmbeddingIndex.MaxParentLines
+    env: JCC_PARAM_EMBEDDING_INDEX_MAX_PARENT_LINES
+    type: int
+    default: 2000
+    fail_safe: true
+    group: perception
+    description: "嵌入索引父级上下文的最大行数"
+  - key: LspDiagnosticRegistry.MaxDiagnosticsPerFile
+    env: JCC_PARAM_LSP_DIAGNOSTIC_REGISTRY_MAX_DIAGNOSTICS_PER_FILE
+    type: int
+    default: 10
+    fail_safe: true
+    group: perception
+    description: "LSP 诊断登记每文件最多保留条数"

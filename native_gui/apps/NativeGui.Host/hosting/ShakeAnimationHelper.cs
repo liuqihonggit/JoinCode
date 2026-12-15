@@ -13,7 +13,7 @@ public static class ShakeAnimationHelper {
     /// <summary>
     /// 每步间隔（毫秒）
     /// </summary>
-    private const int StepMs = 50;
+    private static readonly int StepMs = FeatureFlagCatalog.GetInt("NativeGui.ShakeAnimationHelper.StepMs"); // yaml默认 50
 
     /// <summary>
     /// 对指定 <see cref="Visual"/> 施加 X 轴阻尼震动动画。

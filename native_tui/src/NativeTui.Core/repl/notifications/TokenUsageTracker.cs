@@ -38,10 +38,10 @@ public sealed record TokenWarningInfo(TokenWarningLevel Level, int PercentLeft, 
 public sealed class TokenUsageTracker
 {
     /// <summary>自动压缩缓冲（基准 AUTOCOMPACT_BUFFER_TOKENS = 13000 — limit 减得自动压缩触发线）。</summary>
-    public const long AutoCompactBufferTokens = 13_000;
+    public static readonly long AutoCompactBufferTokens = TuiParams.GetLong("TokenUsageTracker.AutoCompactBufferTokens"); // yaml默认 13000
 
     /// <summary>警告显示缓冲（基准 WARNING_THRESHOLD_BUFFER_TOKENS = 20000 — 触发线再减得显示阈值）。</summary>
-    public const long WarningBufferTokens = 20_000;
+    public static readonly long WarningBufferTokens = TuiParams.GetLong("TokenUsageTracker.WarningBufferTokens"); // yaml默认 20000
 
     /// <summary>累计输入 token（逐次 RecordUsage 求和）。</summary>
     public long InputTokens { get; private set; }

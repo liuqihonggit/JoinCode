@@ -45,10 +45,10 @@ public sealed class ReplView
 {
     /// <summary>渲染项数上限（超出触发头部折叠 — 基准 MAX_MESSAGES_WITHOUT_VIRTUALIZATION=200，
     /// 非虚拟化渲染内存守卫；被裁内容已滚入终端 scrollback 可回看）。</summary>
-    public const int VisibleItemLimit = 200;
+    public static readonly int VisibleItemLimit = TuiParams.GetInt("ReplView.VisibleItemLimit"); // yaml默认 200
 
     /// <summary>折叠推进步长（基准 MESSAGE_CAP_STEP=50 — 量化推进，减少每帧头部裁剪位移抖动）。</summary>
-    private const int FoldStep = 50;
+    private static readonly int FoldStep = TuiParams.GetInt("ReplView.FoldStep"); // yaml默认 50
 
     /// <summary>小终端塌缩阈值（TASK066 F3 — 基准 PromptInputFooter.tsx:110 isShort = rows &lt; 24：
     /// 全屏 bottom slot flexShrink=0 每行挤占消息区，行数不足先丢可选行 — footer 附加行
@@ -56,7 +56,7 @@ public sealed class ReplView
     ///（ICompactAware 投影抑制）；工具进度域 rows &lt; N*9+7 塌缩在 Driver 侧既有实现
     ///（ToolFoldingPolicy.ShouldCondense — AgentTool/UI.tsx:469-470 公式）。
     /// rows ≥ 阈值零破坏走原路径。</summary>
-    public const int CompactRowsThreshold = 24;
+    public static readonly int CompactRowsThreshold = TuiParams.GetInt("ReplView.CompactRowsThreshold"); // yaml默认 24
 
     /// <summary>视口渲染模式（TASK066 F3 — ReplShell 每帧投影：true = 屏高即终端行数
     /// [视口/全屏模式]，塌缩判定生效；false = inline 模式[屏高=内容高]不塌 — 基准

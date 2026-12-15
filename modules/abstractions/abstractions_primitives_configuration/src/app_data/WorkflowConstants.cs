@@ -12,16 +12,12 @@ public static class WorkflowConstants {
         public static readonly int AgentTimeoutSeconds = FeatureFlagCatalog.GetInt("WorkflowConstants.Timeouts.AgentTimeoutSeconds"); // yaml默认 300
         public static readonly int CodeExecutionTimeoutSeconds = FeatureFlagCatalog.GetInt("WorkflowConstants.Timeouts.CodeExecutionTimeoutSeconds"); // yaml默认 10
         public static readonly int ToolDefaultTimeoutSeconds = FeatureFlagCatalog.GetInt("WorkflowConstants.Timeouts.ToolDefaultTimeoutSeconds"); // yaml默认 30
-        public const int BridgeRequestTimeoutSeconds = 30;
     }
 
     /// <summary>
     /// 重试相关常量
     /// </summary>
     public static class Retry {
-        public const int DefaultRetryCount = 30;
-        public const int MinRetryDelayMs = 5;
-        public const int MaxRetryDelayMs = 100;
         public static readonly int DefaultRetryDelayMs = FeatureFlagCatalog.GetInt("WorkflowConstants.Retry.DefaultRetryDelayMs"); // yaml默认 1000
         public static readonly int MaxDelayMs = FeatureFlagCatalog.GetInt("WorkflowConstants.Retry.MaxDelayMs"); // yaml默认 30000
         public static readonly int MaxReconnectAttempts = FeatureFlagCatalog.GetInt("WorkflowConstants.Retry.MaxReconnectAttempts"); // yaml默认 10
@@ -71,7 +67,6 @@ public static class WorkflowConstants {
     /// 工具执行相关常量
     /// </summary>
     public static class ToolExecution {
-        public const int MaxToolResultLength = 100000;
         public static readonly int DefaultTimeoutMs = FeatureFlagCatalog.GetInt("WorkflowConstants.ToolExecution.DefaultTimeoutMs"); // yaml默认 30000
         public const int MaxOutputLength = 10000;
         public const int PowerShellDefaultTimeoutMs = 300000;
@@ -92,7 +87,6 @@ public static class WorkflowConstants {
         public static readonly int DefaultTokenThreshold = FeatureFlagCatalog.GetInt("WorkflowConstants.ContextCompression.DefaultTokenThreshold"); // yaml默认 10000
         public static readonly int MaxReferenceEntries = FeatureFlagCatalog.GetInt("WorkflowConstants.ContextCompression.MaxReferenceEntries"); // yaml默认 100
         public static readonly int MinCompressionThreshold = FeatureFlagCatalog.GetInt("WorkflowConstants.ContextCompression.MinCompressionThreshold"); // yaml默认 100
-        public const int SummaryIntervalMs = 30000;
         public static readonly int MaxHistorySize = FeatureFlagCatalog.GetInt("WorkflowConstants.ContextCompression.MaxHistorySize"); // yaml默认 100
         public const int LineCountThreshold = 30;
     }
@@ -121,13 +115,6 @@ public static class WorkflowConstants {
     }
 
     /// <summary>
-    /// 进度条常量
-    /// </summary>
-    public static class ProgressBar {
-        public const int DefaultBarWidth = 30;
-    }
-
-    /// <summary>
     /// 路径和文件名常量
     /// </summary>
     public static class Paths {
@@ -135,7 +122,6 @@ public static class WorkflowConstants {
         public const string DefaultWebSocketEndpoint = "ws://localhost:3456/bridge";
         public const string DefaultSseEndpoint = "http://localhost:3456/sse";
         public const string LocalHost = "localhost";
-        public const int DefaultBridgePort = 3456;
 
         /// <summary>
         /// 获取 .jcc 目录的完整路径 — 委托到 AppDataConstants.Paths,消除重复定义
@@ -193,18 +179,12 @@ public static class WorkflowConstants {
         public static readonly int CodeLengthMax = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.CodeLengthMax"); // yaml默认 10000
         public static readonly int OutputTruncateLength = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.OutputTruncateLength"); // yaml默认 500
         public static readonly int JsonTruncateLength = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.JsonTruncateLength"); // yaml默认 2000
-        public const int FileContentTruncateLength = 2000;
         public static readonly int PreviewTextShortLength = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.PreviewTextShortLength"); // yaml默认 100
         public static readonly int PreviewTextMediumLength = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.PreviewTextMediumLength"); // yaml默认 150
         public static readonly int CodeBlockCollapseThreshold = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.CodeBlockCollapseThreshold"); // yaml默认 500
-        public const int CodeLinesCollapseThreshold = 10;
         public static readonly int LineLengthMax = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.LineLengthMax"); // yaml默认 120
-        public const int FileSizeWarningBytes = 1024 * 1024; // 1MB
-        public const int FileLinesWarning = 500;
         public static readonly int ExecutionHistoryMax = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.ExecutionHistoryMax"); // yaml默认 100
         public static readonly int BufferSizeBytes = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.BufferSizeBytes"); // yaml默认 8192
-        public const int DockerExtraTimeoutSeconds = 15;
-        public const int NotificationDurationMs = 5000;
         public const int DefaultSearchResultLimit = 100;
         public static readonly int DefaultGrepResultLimit = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.DefaultGrepResultLimit"); // yaml默认 250
 

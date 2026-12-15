@@ -9,7 +9,7 @@ namespace NativeTui.Core.Repl;
 public static class UserMessageTruncator
 {
     /// <summary>显示字符上限（基准 MAX_DISPLAY_CHARS）。</summary>
-    public const int MaxDisplayChars = 10_000;
+    public static readonly int MaxDisplayChars = TuiParams.GetInt("UserMessageTruncator.MaxDisplayChars"); // yaml默认 10000
 
     /// <summary>截断保留头部长度（基准 TRUNCATE_HEAD_CHARS）。</summary>
     public const int HeadChars = 2_500;

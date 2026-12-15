@@ -16,10 +16,10 @@ public sealed class RawStdinPump : IInputPump, IDisposable
 {
     /// <summary>键事件通道容量（键风暴缓冲上限 — FullMode=Wait 下 TryWrite 满返 false 走回退续投
     /// 路径，不丢键不阻塞；DropWrite 会静默吞键与本泵"满即停"语义相反，禁用）。</summary>
-    private const int ChannelCapacity = 256;
+    private static readonly int ChannelCapacity = TuiParams.GetInt("RawStdinPump.ChannelCapacity"); // yaml默认 256
 
     /// <summary>解析命令邮箱容量（读线程解码块 + 帧拍冲刷屏障；有界背压防无界增长）。</summary>
-    private const int CommandCapacity = 64;
+    private static readonly int CommandCapacity = TuiParams.GetInt("RawStdinPump.CommandCapacity"); // yaml默认 64
 
     /// <summary>字节读取块大小（单次 stdin Read 上限 — 粘贴大块跨多块到达）。</summary>
     private const int ReadBlockSize = 4096;

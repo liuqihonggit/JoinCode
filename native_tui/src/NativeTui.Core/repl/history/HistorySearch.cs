@@ -8,7 +8,7 @@ namespace NativeTui.Core.Repl;
 public sealed class HistorySearch
 {
     /// <summary>匹配窗口容量（基准 MAX_HISTORY_ITEMS）。</summary>
-    public const int Capacity = 100;
+    public static readonly int Capacity = TuiParams.GetInt("History.Capacity"); // yaml默认 100
 
     /// <summary>当前查询。</summary>
     public string Query { get; private set; } = string.Empty;

@@ -11,7 +11,7 @@ public sealed class AvaloniaInteractiveService : IInteractiveService {
     private readonly IAgentNotificationQueue? _notificationQueue;
 
     /// <summary>后台通知轮询间隔 — 问答卡片挂起期间检测待处理通知。</summary>
-    private const int BackgroundNotificationPollMs = 100;
+    private static readonly int BackgroundNotificationPollMs = FeatureFlagCatalog.GetInt("NativeGui.AvaloniaInteractiveService.BackgroundNotificationPollMs"); // yaml默认 100
 
     /// <summary>
     /// 弹窗回调 — 由 MainWindow 在初始化时设置，提供父窗口引用。

@@ -28,6 +28,8 @@
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../resources/primary_input.yml" LogicalName="NativeTui.Core.primary_input.yml" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../resources/default_keybindings.yml" LogicalName="NativeTui.Core.default_keybindings.yml" />
+    <!-- 可调参数目录：动画/时序/容量/上限/评权等 TUI 超参数（TuiParams 解析，环境变量可覆盖） -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../resources/tui_params.yml" LogicalName="NativeTui.Core.tui_params.yml" />
   </ItemGroup>
 
 </Project>

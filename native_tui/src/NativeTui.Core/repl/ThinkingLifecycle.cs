@@ -9,10 +9,10 @@ namespace NativeTui.Core.Repl;
 public sealed class ThinkingLifecycle
 {
     /// <summary>thinking 最短总展示时长（基准 2000ms）。</summary>
-    public const long MinThinkingDisplayMs = 2000;
+    public static readonly long MinThinkingDisplayMs = TuiParams.GetLong("ThinkingLifecycle.MinThinkingDisplayMs"); // yaml默认 2000
 
     /// <summary>时长展示窗口（基准 setTimeout(clear, 2000)）。</summary>
-    public const long DurationDisplayMs = 2000;
+    public static readonly long DurationDisplayMs = TuiParams.GetLong("ThinkingLifecycle.DurationDisplayMs"); // yaml默认 2000
 
     private long? _startMs;
     private long? _stopMs;

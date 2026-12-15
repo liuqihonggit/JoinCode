@@ -285,7 +285,7 @@ public sealed partial class InputBuffer {
     private readonly record struct UndoSnapshot(string Text, int CursorCol, long GroupBucket, IReadOnlyDictionary<int, string> PastedContents);
 
     /// <summary>undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。</summary>
-    private const long UndoDebounceMs = 1000;
+    private static readonly long UndoDebounceMs = TuiParams.GetLong("InputBuffer.UndoDebounceMs"); // yaml默认 1000
 
     /// <summary>undo 时钟源（internal — 测试注入可控时间戳；默认墙钟）。</summary>
     internal Func<long> UndoClock { get; set; } = static () => Environment.TickCount64;

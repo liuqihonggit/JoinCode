@@ -61,7 +61,7 @@ internal sealed record NotificationEntry(
 public sealed class ReplNotifications
 {
     /// <summary>默认显示时长（基准 DEFAULT_TIMEOUT_MS = 8000ms）。</summary>
-    public const long DefaultTimeoutMs = 8000;
+    public static readonly long DefaultTimeoutMs = TuiParams.GetLong("ReplNotifications.DefaultTimeoutMs"); // yaml默认 8000
 
     private readonly List<NotificationEntry> _queue = [];
     private NotificationEntry? _current;

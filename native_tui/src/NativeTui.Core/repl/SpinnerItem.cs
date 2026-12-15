@@ -23,22 +23,22 @@ public sealed class SpinnerItem : IScrollItem, IAnimatable, ICompactAware
     private static readonly Color ThinkingInactiveShimmer = Color.FromRgb(185, 185, 185);
 
     /// <summary>思考 shimmer 延迟（基准 THINKING_DELAY_MS）。</summary>
-    private const int ThinkingDelayMs = 3000;
+    private static readonly int ThinkingDelayMs = TuiParams.GetInt("SpinnerItem.ThinkingDelayMs"); // yaml默认 3000
 
     /// <summary>思考 shimmer 周期秒（基准 THINKING_GLOW_PERIOD_S）。</summary>
-    private const double ThinkingGlowPeriodS = 2;
+    private static readonly double ThinkingGlowPeriodS = TuiParams.GetDouble("SpinnerItem.ThinkingGlowPeriodS"); // yaml默认 2
 
     /// <summary>裸 "thinking" 宽度（缩退阈值，基准 THINKING_BARE_WIDTH）。</summary>
-    private const int ThinkingBareWidth = 8;
+    private static readonly int ThinkingBareWidth = TuiParams.GetInt("SpinnerItem.ThinkingBareWidth"); // yaml默认 8
 
     /// <summary>30s 后无需 verbose 也显示 timer/tokens（基准 SHOW_TOKENS_AFTER_MS）。</summary>
-    private const long ShowTokensAfterMs = 30_000;
+    private static readonly long ShowTokensAfterMs = TuiParams.GetLong("SpinnerItem.ShowTokensAfterMs"); // yaml默认 30000
 
     /// <summary>/btw 提示阈值（基准 Spinner.tsx:258 — elapsed &gt; 30_000ms 且未用过 /btw）。</summary>
-    private const long BtwTipThresholdMs = 30_000;
+    private static readonly long BtwTipThresholdMs = TuiParams.GetLong("SpinnerItem.BtwTipThresholdMs"); // yaml默认 30000
 
     /// <summary>/clear 提示阈值（基准 Spinner.tsx:257 — elapsed &gt; 1_800_000ms）。</summary>
-    private const long ClearTipThresholdMs = 1_800_000;
+    private static readonly long ClearTipThresholdMs = TuiParams.GetLong("SpinnerItem.ClearTipThresholdMs"); // yaml默认 1800000
 
     /// <summary>/btw 提示文案（汉化 — 基准 "Use /btw to ask a quick side question..."）。</summary>
     private const string BtwTipText = "/btw 记录随想";

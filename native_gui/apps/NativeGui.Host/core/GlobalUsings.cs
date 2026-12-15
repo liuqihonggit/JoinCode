@@ -35,6 +35,7 @@ global using Infrastructure.IO.Services.Diff;
 global using IO.FileSystem;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Configuration.AppData;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Configuration.Llm;
 global using JoinCode.Abstractions.Configuration.Providers;
 global using JoinCode.Abstractions.Configuration.Settings;

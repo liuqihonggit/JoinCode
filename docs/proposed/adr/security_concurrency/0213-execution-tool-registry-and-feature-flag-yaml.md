@@ -351,3 +351,29 @@ tools:
 <!-- 原因: 用户诉求是「所有开关超参数进 YAML 方便区分」，口径不完整时 248 是虚假满足；留下未登记的 const 会持续产生新的硬编码超参数 -->
 <!-- 替代方案: 只补台账不补迁移（WorkflowConstants 可调项继续硬编码，YAML 不是唯一真相）；把 native_tui 强接参数目录（破坏零依赖架构，代价过大） -->
 <!-- 验证: 全量编译 0/0；322 参数默认值与原值算术对账 0 漂移、0 孤立消费点；门禁 OK 322；台账门禁 614 项 + 两项负向实验；真机 /doctor 显示 322 项且 decimal 环境变量覆盖 250.5 生效 -->
+
+## 8. 阶段四：native 域可调常量收口与死常量清理（2026-12-15，TASK234）
+
+阶段三把 `native_tui`/`native_gui` 174 个常量一刀切登记 `unreachable` 后，复核发现它们并非同类：有真正可调的动画/时序/容量/评权参数，也有 Win32 控制台魔数、演示夹具与布局契约；14 个死常量只记账未清理。
+
+### D14：按「零项目依赖」边界分两条路收口
+
+- **NativeTui.Core**：不引用任何域项目，改走本地参数目录 `native_tui/resources/tui_params.yml`（73 key），新增 `TuiParams`（YamlDotNet 解析，fail-closed，环境变量 `JCC_TUI_PARAM_<KEY>` 覆盖）；沿 `PrimaryInputData` 同款内嵌资源模式，保持「目录可整体搬离仓库独立编译」。布局/对话框结构、Win32 控制台 API、VT 协议、演示时间线、哨兵值等 87 项归 `internal`（真实原因写入台账）。
+- **NativeGui**：已引用 `Guard → Abstractions.Configuration`，直接接入主 `feature_flags.yaml`（13 项，`group: native_gui`）；`SessionListLimit` 两处别名改引用 `DshSessionStore.MaxSessions`，不重复占 key。
+- `ToolFoldingPolicy.MaxToolOutputLines` 被 `ToolResultItem` 构造器默认参数值引用（CS1736），保持 `const`，台账归 `compiletime`。
+
+### D15：TUI 参数也做双向对账
+
+`Verify-FeatureFlagCatalog.py` 增 `verify_tui_params()`：`tui_params.yml` 声明的 key 必须有 `TuiParams.Get*("key")` 消费点；读取了未声明的 key 同样判红（否则运行期 `[TUI-PARAM-UNKNOWN]` 才暴露）。输出合并为 `10 开关 / 6 阈值 / 335 参数 / 73 TUI 参数`。
+
+### 边界与诚实记录
+
+- 死常量清理后 `WorkflowConstants` 不再含零引用项；台账从 614 收敛到 511 项（compiletime=178 / local=19 / unreachable=21 / internal=293），`unreachable` 仅代码量边界（独立工具节点 / 上游程序集）。
+- `TuiParams` 未接 `/doctor params`（TUI 无该命令）；GUI 宿主 `/doctor` 仍未实测；迁移项默认值逐一保留，行为回归依赖测试套件而非逐项手工验证。
+
+<!-- 🤖 Auto Decision: 2026-12-15 -->
+<!-- 决策: native 域不一刀切——TUI 走本地 tui_params.yml 保零项目依赖，GUI 接入主 feature_flags.yaml，其余按真实原因归 internal -->
+<!-- 原因: 阶段三把 174 个 native 常量全标 unreachable，既掩盖了真正可调项（动画/时序/容量/评权）又把 Win32 魔数与演示夹具混在一起；用户诉求是所有超参数可 YAML 区分 -->
+<!-- 替代方案: 继续维持 unreachable（可调项永远硬编码）；把 NativeTui.Core 强接主参数目录（破坏零依赖与可搬离设计，违反架构约束）；把 Win32 魔数也塞进 YAML（语义错误，只增噪音） -->
+<!-- 验证: 全量编译 0/0；TUI Host / GUI Host 单独编译 0/0；门禁 10 开关/6 阈值/335 参数/73 TUI 参数 + 孤立项负向判红；台账 511 项（unreachable 仅余 modules 21）；TuiParamsTests 5 项全绿 -->
+

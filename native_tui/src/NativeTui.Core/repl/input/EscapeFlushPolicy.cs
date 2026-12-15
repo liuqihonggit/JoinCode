@@ -10,10 +10,10 @@ namespace NativeTui.Core.Repl;
 public static class EscapeFlushPolicy
 {
     /// <summary>普通 ESC 前缀超时阈值（ms — 序列后半段通常原子到达，50ms 足够覆盖慢链路分裂）。</summary>
-    public const int NormalTimeoutMs = 50;
+    public static readonly int NormalTimeoutMs = TuiParams.GetInt("EscapeFlushPolicy.NormalTimeoutMs"); // yaml默认 50
 
     /// <summary>粘贴前缀超时阈值（ms — 大块粘贴跨包传输，基准 PASTE_TIMEOUT）。</summary>
-    public const int PasteTimeoutMs = 500;
+    public static readonly int PasteTimeoutMs = TuiParams.GetInt("EscapeFlushPolicy.PasteTimeoutMs"); // yaml默认 500
 
     /// <summary>滞留时长是否超过该 pending 形态的阈值（paste 前缀 500ms、其余 ESC 前缀 50ms；
     /// 非 ESC 开头不触发 — 文本解析永成功滞留仅 ESC 形态）。</summary>

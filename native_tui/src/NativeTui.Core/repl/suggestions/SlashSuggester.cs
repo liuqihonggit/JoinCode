@@ -303,5 +303,5 @@ public sealed class SlashSuggester
     /// （TASK214 真机：输入 `/he` 由别名带出 /tasks（bashes）、/rewind（checkpoint）等无关项）。
     /// 命令名子序列不受此限（名字本身是强相关信号）。
     /// </summary>
-    private const int AliasSubsequenceMinQueryLength = 3;
+    private static readonly int AliasSubsequenceMinQueryLength = TuiParams.GetInt("SlashSuggester.AliasSubsequenceMinQueryLength"); // yaml默认 3
 }

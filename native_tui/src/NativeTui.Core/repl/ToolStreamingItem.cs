@@ -15,7 +15,7 @@ namespace NativeTui.Core.Repl;
 public sealed class ToolStreamingItem : IScrollItem, ITextMatchable
 {
     /// <summary>单行输出字符截断上限（对齐 ToolResultSummaryLimit=200 显示截断先例 — 防单行 dump 刷宽）。</summary>
-    private const int LineCharLimit = 200;
+    private static readonly int LineCharLimit = TuiParams.GetInt("ToolStreamingItem.LineCharLimit"); // yaml默认 200
 
     /// <summary>溢出提示前缀（… 表示上方还有被截的输出行）。</summary>
     private const string OverflowPrefix = "… +";

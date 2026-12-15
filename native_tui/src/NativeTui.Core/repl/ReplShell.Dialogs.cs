@@ -4,7 +4,7 @@ namespace NativeTui.Core.Repl;
 public sealed partial class ReplShell
 {
 
-    internal const int GlobalSearchDebounceMs = 300;
+    internal static readonly int GlobalSearchDebounceMs = TuiParams.GetInt("ReplShell.GlobalSearchDebounceMs"); // yaml默认 300
 
     private readonly DialogController _dialogCtrl;
     internal void HandlePermissionKey(KeyPress key) => _dialogCtrl.HandlePermissionKey(key);

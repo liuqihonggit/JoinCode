@@ -22,7 +22,7 @@ namespace NativeTui.Core.Repl;
 public sealed class TranscriptController
 {
     /// <summary>默认视口行数（宿主设置前的占位 — 常见 24 行终端）。</summary>
-    public const int DefaultViewportHeight = 24;
+    public static readonly int DefaultViewportHeight = TuiParams.GetInt("TranscriptController.DefaultViewportHeight"); // yaml默认 24
 
     private readonly Func<TranscriptSnapshot> _snapshotProvider;
     private readonly Action<bool> _onVerboseChanged;

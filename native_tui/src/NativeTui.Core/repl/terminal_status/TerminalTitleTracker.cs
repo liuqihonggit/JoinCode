@@ -17,7 +17,7 @@ public sealed class TerminalTitleTracker
     private const string StaticPrefix = "✳";
 
     /// <summary>帧间隔 ms（基准 REPL.tsx:475 TITLE_ANIMATION_INTERVAL_MS = 960）。</summary>
-    private const int FrameIntervalMs = 960;
+    private static readonly int FrameIntervalMs = TuiParams.GetInt("TerminalTitleTracker.FrameIntervalMs"); // yaml默认 960
 
     private readonly string _title;
     private readonly Action<string>? _setTitle;

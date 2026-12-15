@@ -11,7 +11,7 @@ namespace NativeTui.Core.Repl;
 public sealed partial class InputBuffer
 {
     /// <summary>undo 快照栈容量（超容量淘汰最旧）。</summary>
-    private const int UndoCapacity = 100;
+    private static readonly int UndoCapacity = TuiParams.GetInt("InputBuffer.UndoCapacity"); // yaml默认 100
 
     private readonly StringBuilder _text = new();
     private readonly PastedContentTracker _pasteTracker = new();

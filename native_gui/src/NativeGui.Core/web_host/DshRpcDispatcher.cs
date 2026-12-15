@@ -24,7 +24,7 @@ internal sealed partial class DshRpcDispatcher {
     private readonly DshPlatformRpcHandlers _platform;
 
     /// <summary>会话列表一次返回的最大条数（前端空 cursor 即从头拉取）</summary>
-    private const int SessionListLimit = DshSessionStore.MaxSessions;
+    private static readonly int SessionListLimit = DshSessionStore.MaxSessions; // 复用 NativeGui.DshSessionStore.MaxSessions（YAML 参数）
 
     /// <summary>Office→PDF 的 generation 令牌（本地宿主没有转换服务，仅给前端一个稳定字符串）</summary>
     private const string OfficePdfGeneration = "local-host-no-office-conversion";

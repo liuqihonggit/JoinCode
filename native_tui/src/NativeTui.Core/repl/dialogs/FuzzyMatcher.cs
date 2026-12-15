@@ -11,25 +11,25 @@ namespace NativeTui.Core.Repl;
 public static class FuzzyMatcher
 {
     /// <summary>不匹配哨兵分（子序列不满足或空路径非空查询）。</summary>
-    public const int ScoreNoMatch = 0;
+    public static readonly int ScoreNoMatch = TuiParams.GetInt("FuzzyMatcher.ScoreNoMatch"); // yaml默认 0
 
     /// <summary>空查询基础分（全匹配最低分 — 排序退化为路径短优先 + 字母序）。</summary>
-    public const int EmptyQueryScore = 1;
+    public static readonly int EmptyQueryScore = TuiParams.GetInt("FuzzyMatcher.EmptyQueryScore"); // yaml默认 1
 
     /// <summary>每个匹配字符的基础分。</summary>
-    private const int BasePerMatchedChar = 16;
+    private static readonly int BasePerMatchedChar = TuiParams.GetInt("FuzzyMatcher.BasePerMatchedChar"); // yaml默认 16
 
     /// <summary>连续接续奖励（每对相邻匹配位置）。</summary>
-    private const int ConsecutiveBonus = 12;
+    private static readonly int ConsecutiveBonus = TuiParams.GetInt("FuzzyMatcher.ConsecutiveBonus"); // yaml默认 12
 
     /// <summary>词首匹配奖励（分隔符/点/下划线/连字符/空格后首位或驼峰大写首）。</summary>
-    private const int WordStartBonus = 28;
+    private static readonly int WordStartBonus = TuiParams.GetInt("FuzzyMatcher.WordStartBonus"); // yaml默认 28
 
     /// <summary>文件名区匹配奖励（basename 段内每匹配字符）。</summary>
-    private const int BasenameBonus = 8;
+    private static readonly int BasenameBonus = TuiParams.GetInt("FuzzyMatcher.BasenameBonus"); // yaml默认 8
 
     /// <summary>短路径奖励上限（加 max(0, cap - path.Length) — 路径越短加分越高，长路径归零）。</summary>
-    private const int ShortPathBonusCap = 96;
+    private static readonly int ShortPathBonusCap = TuiParams.GetInt("FuzzyMatcher.ShortPathBonusCap"); // yaml默认 96
 
     /// <summary>打分 — query 与 path 的模糊匹配分（0 = 不匹配；空查询恒 EmptyQueryScore）。</summary>
     /// <param name="query">查询（用户输入的模糊串）。</param>

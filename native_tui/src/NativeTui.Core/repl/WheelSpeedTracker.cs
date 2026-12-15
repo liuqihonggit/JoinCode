@@ -23,21 +23,21 @@ public sealed class WheelSpeedTracker
 {
     /// <summary>加速度判定窗（ms）— 基准 WHEEL_ACCEL_WINDOW_MS（ScrollKeybindingHandler.tsx:47）：
     /// 间隔 ≤ 窗的连续事件 ramp；基准 :259 gap &gt; 窗才重置（gap=40 恰在窗内）。</summary>
-    public const long AccelWindowMs = 40;
+    public static readonly long AccelWindowMs = TuiParams.GetLong("WheelSpeedTracker.AccelWindowMs"); // yaml默认 40
 
     /// <summary>窗内乘数步进 — 基准 WHEEL_ACCEL_STEP（ScrollKeybindingHandler.tsx:48）：
     /// 浮点累积（非整数计数），返回时 floor。</summary>
-    public const double AccelStep = 0.3;
+    public static readonly double AccelStep = TuiParams.GetDouble("WheelSpeedTracker.AccelStep"); // yaml默认 0.3
 
     /// <summary>加速度上限 — 基准 WHEEL_ACCEL_MAX（ScrollKeybindingHandler.tsx:49）；
     /// 有效 cap = max(本值, base×2)（:262 — 高 base 旋钮时上限随之上抬）。</summary>
-    public const double AccelMax = 6;
+    public static readonly double AccelMax = TuiParams.GetDouble("WheelSpeedTracker.AccelMax"); // yaml默认 6
 
     /// <summary>弹跳判定窗（ms）— 基准 WHEEL_BOUNCE_GAP_MAX_MS（ScrollKeybindingHandler.tsx:65）：
     /// 翻转事件挂起后，翻回原方向事件须在 ≤ 窗内到达才算编码器弹跳（翻转+翻回的
     /// 噪声模式）；超窗按真翻转提交重置。磨损/廉价光电编码器快速旋转时发反向
     /// 假刻度（实测 28% 事件率 :51-54），模式恒为翻转后翻回。</summary>
-    public const long BounceGapMaxMs = 200;
+    public static readonly long BounceGapMaxMs = TuiParams.GetLong("WheelSpeedTracker.BounceGapMaxMs"); // yaml默认 200
 
     /// <summary>基础步长（行/事件）— 基准 readScrollSpeedBase（:305-310）：CLAUDE_CODE_SCROLL_SPEED
     /// clamp (0,20] 默认 1；首事件/超窗/真翻转提交的重置目标。</summary>

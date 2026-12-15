@@ -33,7 +33,7 @@ public sealed record PickerEffortConfig(PickerEffortLevel? InitialEffort);
 public sealed class ModelPickerCoordinator
 {
     /// <summary>最大可见条数（基准 visibleOptionCount=Math.min(10, n)）。</summary>
-    public const int MaxVisible = 10;
+    public static readonly int MaxVisible = TuiParams.GetInt("ModelPicker.MaxVisible"); // yaml默认 10
 
     private IReadOnlyList<ModelPickerItem> _items = [];
 

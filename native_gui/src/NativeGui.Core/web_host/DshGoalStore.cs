@@ -209,5 +209,5 @@ internal sealed class DshGoalStore(IFileSystem fs, string? filePath = null) {
     }
 
     /// <summary>默认轮次上限（前端 zod 可选；v1 常量 10）</summary>
-    private const int DefaultMaxGoalRounds = 10;
+    private static readonly int DefaultMaxGoalRounds = FeatureFlagCatalog.GetInt("NativeGui.DshGoalStore.DefaultMaxGoalRounds"); // yaml默认 10
 }

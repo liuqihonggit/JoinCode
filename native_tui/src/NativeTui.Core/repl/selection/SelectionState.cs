@@ -107,10 +107,10 @@ public readonly record struct SelectionScreen(
 public sealed class SelectionState
 {
     /// <summary>多击判定时间窗（ms）— 基准 MULTI_CLICK_TIMEOUT_MS（App.tsx:92）。</summary>
-    public const long MultiClickTimeoutMs = 500;
+    public static readonly long MultiClickTimeoutMs = TuiParams.GetLong("SelectionState.MultiClickTimeoutMs"); // yaml默认 500
 
     /// <summary>多击判定距离窗（cell 容差）— 基准 MULTI_CLICK_DISTANCE（App.tsx:93）。</summary>
-    public const int MultiClickDistance = 1;
+    public static readonly int MultiClickDistance = TuiParams.GetInt("SelectionState.MultiClickDistance"); // yaml默认 1
 
     /// <summary>时钟注入（默认墙钟；测试传可控时钟 — 对齐 ReplShell.EscClock 先例）。</summary>
     private readonly Func<long> _clock;

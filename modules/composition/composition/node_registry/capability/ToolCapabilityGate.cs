@@ -159,7 +159,7 @@ public sealed class ToolCapabilityGate {
         return $"indexed={_categoryByTool.Count} off=[{offText}] blocked={CountBlocked()} samples=[{sampleText}]";
     }
 
-    private const int SampleLimit = 6;
+    private static readonly int SampleLimit = FeatureFlagCatalog.GetInt("ToolCapabilityGate.SampleLimit"); // yaml默认 6
 
     /// <summary>
     /// 取前几个被裁掉的工具名 —— 「少了哪几个」是排查时第一个问题，

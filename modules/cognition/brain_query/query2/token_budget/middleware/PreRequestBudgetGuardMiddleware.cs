@@ -6,7 +6,7 @@ namespace Core.Query;
 /// <para>HistorySnipMiddleware 只在工具调用后触发，单轮内工具输出突增仍可能越界；本中间件补请求前检查。</para>
 /// </summary>
 public sealed partial class PreRequestBudgetGuardMiddleware : ServiceEntity, IQueryMiddleware {
-    private const double PreventiveThreshold = 0.7;
+    private static readonly double PreventiveThreshold = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.PreventiveThreshold"); // yaml默认 0.7
     private static readonly double EmergencyThreshold = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.EmergencyThreshold"); // yaml默认 1.0
     private static readonly double PreventiveTargetRatio = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.PreventiveTargetRatio"); // yaml默认 0.65
     private static readonly double EmergencyTargetRatio = FeatureFlagCatalog.GetDouble("PreRequestBudgetGuardMiddleware.EmergencyTargetRatio"); // yaml默认 0.5

@@ -5,8 +5,8 @@ namespace IO;
 /// Mirrors TS FileStateCache with normalized path keys and size limits.
 /// </summary>
 public sealed partial class FileStateCache : ServiceEntity, IFileStateCache {
-    private const int DefaultMaxEntries = 100;
-    private const long DefaultMaxSizeBytes = 25 * 1024 * 1024; // 25MB
+    private static readonly int DefaultMaxEntries = FeatureFlagCatalog.GetInt("FileStateCache.DefaultMaxEntries"); // yaml默认 100
+    private static readonly long DefaultMaxSizeBytes = FeatureFlagCatalog.GetLong("FileStateCache.DefaultMaxSizeBytes"); // yaml默认 26214400
 
     private readonly LruCache<string, FileReadState> _cache;
 
@@ -15,10 +15,12 @@ public sealed partial class FileStateCache : ServiceEntity, IFileStateCache {
     /// </summary>
     /// <param name="maxEntries">最大缓存条目数</param>
     /// <param name="maxSizeBytes">最大缓存字节数</param>
-    public FileStateCache(int maxEntries = DefaultMaxEntries, long maxSizeBytes = DefaultMaxSizeBytes) {
+    public FileStateCache(int? maxEntries = null, long? maxSizeBytes = null) {
+        var effectiveMaxEntries = maxEntries ?? DefaultMaxEntries;
+        var effectiveMaxSizeBytes = maxSizeBytes ?? DefaultMaxSizeBytes;
         _cache = new LruCache<string, FileReadState>(
-            maxEntries,
-            maxSizeBytes,
+            effectiveMaxEntries,
+            effectiveMaxSizeBytes,
             static state => Math.Max(1, state.Content.Length * sizeof(char)),
             StringComparer.OrdinalIgnoreCase);
     }

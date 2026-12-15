@@ -5,10 +5,10 @@ namespace Services.Web;
 /// 对齐TS版 URL_CACHE + DOMAIN_CHECK_CACHE
 /// </summary>
 public sealed partial class WebFetchCache : ServiceEntity, IWebFetchCache, IDisposable {
-    private const int MaxCacheSizeBytes = 50 * 1024 * 1024; // 50MB
+    private static readonly int MaxCacheSizeBytes = FeatureFlagCatalog.GetInt("WebFetchCache.MaxCacheSizeBytes"); // yaml默认 52428800
     private static readonly TimeSpan CacheTtl = FeatureFlagCatalog.GetTimeSpan("WebFetchCache.CacheTtlMs");
     private static readonly TimeSpan DomainCheckTtl = FeatureFlagCatalog.GetTimeSpan("WebFetchCache.DomainCheckTtlMs");
-    private const int MaxDomainCheckEntries = 128;
+    private static readonly int MaxDomainCheckEntries = FeatureFlagCatalog.GetInt("WebFetchCache.MaxDomainCheckEntries"); // yaml默认 128
 
     private readonly MemoryCache _urlCache;
     private readonly MemoryCache _domainCheckCache;

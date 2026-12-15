@@ -12,7 +12,7 @@ public sealed partial class BridgeJwtService : ServiceEntity {
     private const string Algorithm = "HS256";
     private const string TokenType = "JWT";
     private const string Issuer = "JccBridge";
-    private const int DefaultExpirationSeconds = 3600;
+    private static readonly int DefaultExpirationSeconds = FeatureFlagCatalog.GetInt("JwtUtils.DefaultExpirationSeconds"); // yaml默认 3600
     private static readonly int RefreshWindowSeconds = FeatureFlagCatalog.GetInt("JwtUtils.RefreshWindowSeconds"); // yaml默认 300
 
     private static readonly string StaticHeaderJson = JsonSerializer.Serialize(
@@ -43,18 +43,19 @@ public sealed partial class BridgeJwtService : ServiceEntity {
     /// <param name="clientId">客户端标识</param>
     /// <param name="expirationSeconds">过期时间（秒），默认 3600</param>
     /// <returns>签名的 JWT Token 字符串</returns>
-    public string GenerateToken(string clientId, int expirationSeconds = DefaultExpirationSeconds) {
+    public string GenerateToken(string clientId, int? expirationSeconds = null) {
         ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
 
-        if (expirationSeconds <= 0)
-            expirationSeconds = DefaultExpirationSeconds;
+        var effectiveExpirationSeconds = expirationSeconds ?? DefaultExpirationSeconds;
+        if (effectiveExpirationSeconds <= 0)
+            effectiveExpirationSeconds = DefaultExpirationSeconds;
 
         var now = _timeProvider.GetUtcNow().ToUnixTimeSeconds();
 
         var payload = new BridgeJwtPayload {
             Sub = clientId,
             Iat = now,
-            Exp = now + expirationSeconds,
+            Exp = now + effectiveExpirationSeconds,
             Iss = Issuer
         };
 
@@ -72,7 +73,7 @@ public sealed partial class BridgeJwtService : ServiceEntity {
 
         var token = $"{signingInput}.{signatureSegment}";
 
-        _logger?.LogDebug("[BridgeJwt] Token 已生成，clientId: {ClientId}, 过期: {Exp}s", clientId, expirationSeconds);
+        _logger?.LogDebug("[BridgeJwt] Token 已生成，clientId: {ClientId}, 过期: {Exp}s", clientId, effectiveExpirationSeconds);
 
         return token;
     }
@@ -140,7 +141,7 @@ public sealed partial class BridgeJwtService : ServiceEntity {
     /// <param name="token">当前 Token</param>
     /// <param name="expirationSeconds">新 Token 过期时间（秒），默认 3600</param>
     /// <returns>刷新结果</returns>
-    public BridgeJwtRefreshResult RefreshToken(string token, int expirationSeconds = DefaultExpirationSeconds) {
+    public BridgeJwtRefreshResult RefreshToken(string token, int? expirationSeconds = null) {
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
 
         var validationResult = ValidateToken(token);
@@ -165,7 +166,7 @@ public sealed partial class BridgeJwtService : ServiceEntity {
             };
         }
 
-        var newToken = GenerateToken(payload.Sub, expirationSeconds);
+        var newToken = GenerateToken(payload.Sub, expirationSeconds ?? DefaultExpirationSeconds);
 
         _logger?.LogDebug(
             "[BridgeJwt] Token 已刷新，clientId: {ClientId}, 原剩余: {Remaining}s",

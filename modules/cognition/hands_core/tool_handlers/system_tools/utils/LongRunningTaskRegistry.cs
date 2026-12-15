@@ -10,7 +10,7 @@ public sealed class LongRunningTaskRegistry {
     private readonly ILogger<LongRunningTaskRegistry>? _logger;
     private int _nextId;
 
-    private const int MaxRetries = 5;
+    private static readonly int MaxRetries = FeatureFlagCatalog.GetInt("LongRunningTaskRegistry.MaxRetries"); // yaml默认 5
 
     /// <summary>
     /// 构造长时间任务注册表

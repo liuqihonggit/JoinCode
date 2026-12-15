@@ -15,7 +15,7 @@ public sealed partial class BashSystemActuator : SystemActuatorBase {
 
     private static readonly string SnapshotDir = AppDataConstants.Paths.ShellSnapshotsDirectory;
 
-    private const int MaxSnapshotCount = 200;
+    private static readonly int MaxSnapshotCount = FeatureFlagCatalog.GetInt("BashSystemActuator.MaxSnapshotCount"); // yaml默认 200
 
     /// <summary>
     /// 构造 Bash 系统执行器实例 — 同时创建登录 shell 环境快照以加速后续命令执行

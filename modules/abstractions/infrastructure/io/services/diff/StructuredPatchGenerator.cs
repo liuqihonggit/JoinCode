@@ -8,7 +8,7 @@ public static class StructuredPatchGenerator {
     /// <summary>
     /// 默认上下文行数 — 需求要求 diff 窗口上下各留 4 行上下文
     /// </summary>
-    private const int DefaultContextLines = 4;
+    private static readonly int DefaultContextLines = FeatureFlagCatalog.GetInt("StructuredPatchGenerator.DefaultContextLines"); // yaml默认 4
 
     /// <summary>
     /// Diff 超时时间 — 对齐 TS DIFF_TIMEOUT_MS = 5000
@@ -41,8 +41,9 @@ public static class StructuredPatchGenerator {
         string filePath,
         string oldContent,
         string newContent,
-        int contextLines = DefaultContextLines,
+        int? contextLines = null,
         CancellationToken cancellationToken = default) {
+        var effectiveContextLines = contextLines ?? DefaultContextLines;
         // 对齐 TS: escapeForDiff — 转义 & 和 $ 字符避免 diff 算法 bug
         var escapedOld = EscapeForDiff(oldContent);
         var escapedNew = EscapeForDiff(newContent);
@@ -64,7 +65,7 @@ public static class StructuredPatchGenerator {
             return []; // 超时或取消，返回空数组（对齐 TS: if (!result) return []）
 
         // 从编辑脚本生成 hunks
-        var hunks = BuildHunks(edits, oldLines, newLines, contextLines);
+        var hunks = BuildHunks(edits, oldLines, newLines, effectiveContextLines);
 
         // 对齐 TS: unescapeFromDiff — 反转义每一行的 Content
         for (var i = 0; i < hunks.Length; i++) {

@@ -4,7 +4,6 @@ namespace JoinCode.Abstractions.LLM.Chat;
 /// 消息修复器 — 修复对话历史中悬空的工具调用与超长工具结果
 /// </summary>
 public static class MessageHealer {
-    private const int DefaultMaxToolResultChars = 50000;
     private const string SyntheticToolResultPlaceholder = "<tool_use_error>Tool call was interrupted or its result was lost. Please retry if needed.</tool_use_error>";
 
     /// <summary>
@@ -15,10 +14,12 @@ public static class MessageHealer {
     /// <returns>修复后的消息列表</returns>
     public static IReadOnlyList<ApiMessage> Heal(
         IReadOnlyList<ApiMessage> messages,
-        int maxToolResultChars = DefaultMaxToolResultChars) {
+        int? maxToolResultChars = null) {
         ArgumentNullException.ThrowIfNull(messages);
 
         if (messages.Count == 0) return [];
+
+        var effectiveMaxToolResultChars = maxToolResultChars ?? FeatureFlagCatalog.GetInt("MessageHealer.DefaultMaxToolResultChars"); // yaml默认 50000
 
         var result = new List<ApiMessage>(messages.Count);
         var pendingToolCallIds = new HashSet<string>();
@@ -56,9 +57,9 @@ public static class MessageHealer {
                 pendingToolCallIds.Remove(toolCallId);
 
                 var content = msg.Content;
-                if (content != null && content.Length > maxToolResultChars) {
+                if (content != null && content.Length > effectiveMaxToolResultChars) {
                     content = string.Concat(
-                        content.AsSpan(0, maxToolResultChars),
+                        content.AsSpan(0, effectiveMaxToolResultChars),
                         "\n...[truncated]");
                 }
 

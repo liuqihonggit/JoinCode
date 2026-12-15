@@ -21,7 +21,7 @@ public sealed class InstallCommand : ChatCommandBase {
             // 无参数时：StepFlow 引导选择安装目标
             var flow = new StepFlow(
             [
-                new Step("选择安装类型", "请选择要安装的类型:\n\n  1. 系统工具 (nodejs, python, docker, git...)\n  2. NuGet 包\n  3. npm 包\n  4. 其他\n\n使用 /install <名称> 直接指定安装目标"),
+                new Step("选择安装类型", "按类型确定要装的名称，再用 /install <名称> 开始安装:\n\n  - 系统工具（nodejs、python、docker、git...）\n  - NuGet 包\n  - npm 包\n  - 其他\n\n例如: /install nodejs"),
                 new Step("安装说明", "AI 将自动检测操作系统并使用合适的包管理器完成安装。\n\n示例:\n  /install nodejs\n  /install python\n  /install docker\n  /install <nuget-package-name>\n\n安装完成后 AI 会验证安装是否成功。"),
             ]);
 

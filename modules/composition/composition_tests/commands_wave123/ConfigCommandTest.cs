@@ -181,6 +181,18 @@ public sealed class ConfigCommandTest {
     }
 
     [Fact]
+    public async Task Execute_SetUnknownKeyWithTypo_SingleFailureMessageCarriesSuggestion() {
+        var (cmd, config, context) = Arrange(arguments: "set them dark");
+        config.Setup(c => c.SetAsync("them", "dark", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("设置失败: them");
+        output.Should().Contain("你是不是想用: theme？", "拼写建议应并入唯一的失败消息");
+        output.Should().NotContain("写入可能失败", "不能在真正失败前先预告一条重复的「可能失败」");
+    }
+
+    [Fact]
     public async Task Execute_SetWithSpacesInValue_JoinsRemainingArgs() {
         var (cmd, config, context) = Arrange(arguments: "set custom.note dark mode");
 

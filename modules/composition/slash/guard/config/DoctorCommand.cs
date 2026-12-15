@@ -364,7 +364,8 @@ public sealed class DoctorCommand : ChatCommandBase {
         var pageCount = Math.Max(1, (ordered.Count + ParameterPageSize - 1) / ParameterPageSize);
         var currentPage = Math.Clamp(page, 1, pageCount);
         var scopeText = group is null ? "全部域" : group;
-        sb.AppendLine($"\n[可调参数] {scopeText} {ordered.Count} 项 — 第 {currentPage}/{pageCount} 页（每页 {ParameterPageSize} 项，默认值/覆盖来自 feature_flags.yaml）");
+        var requestedNote = page > pageCount ? $"（请求第 {page} 页超出范围，已按末页显示）" : string.Empty;
+        sb.AppendLine($"\n[可调参数] {scopeText} {ordered.Count} 项 — 第 {currentPage}/{pageCount} 页（每页 {ParameterPageSize} 项，默认值/覆盖来自 feature_flags.yaml）{requestedNote}");
         // 表头只说「来自 YAML」用户改不动：给出两条真实可执行的覆盖入口，env 名在 verbose 下逐项露出。
         sb.AppendLine("  改法: 编辑 resources/config/feature_flags.yaml，或设对应环境变量（JCC_DOCTOR_VERBOSE=1 可看每项的 JCC_PARAM_* 名）");
         // 同一份 YAML 里还有开关与阈值，只报参数条数会让人以为漏了

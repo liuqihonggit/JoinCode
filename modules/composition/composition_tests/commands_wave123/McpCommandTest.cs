@@ -156,6 +156,8 @@ public sealed class McpCommandTest {
 
         output.Should().Contain("不支持的传输类型: bogus");
         output.Should().Contain("stdio");
+        output.Should().Contain("sse", "用法与缺值提示都列了 sse，错误提示不能漏");
+        output.Should().Contain("websocket");
         store.Verify(s => s.AddServerAsync(It.IsAny<string>(), It.IsAny<McpServerConfigEntry>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
             "无效传输不应写入配置");
     }
@@ -168,6 +170,16 @@ public sealed class McpCommandTest {
 
         output.Should().Contain("不支持的作用域: global");
         output.Should().Contain("user");
+    }
+
+    [Fact]
+    public async Task Execute_AddWithLocalScope_RejectedInsteadOfAliasingProjectConfig() {
+        var (cmd, store, context) = Arrange(arguments: "create srv npx foo -s local");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("不支持的作用域: local", "MCP 只有 user/project 两份配置文件，local 不应被当成 project 写入");
+        store.Verify(s => s.AddServerAsync(It.IsAny<string>(), It.IsAny<McpServerConfigEntry>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -258,6 +270,20 @@ public sealed class McpCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("在 project 配置中未找到 MCP 服务器 'ghost'");
+    }
+
+    [Fact]
+    public async Task Execute_RemoveMissingInDefaultScope_PointsToScopeWhereServerLives() {
+        var servers = new Dictionary<string, McpServerScopedEntry> {
+            ["demo"] = new("user", new McpServerConfigEntry { Type = "stdio", Command = "npx" }),
+        };
+        var (cmd, store, context) = Arrange(arguments: "remove demo", servers: servers);
+        store.Setup(s => s.RemoveServerAsync("demo", "project", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("在 project 配置中未找到 MCP 服务器 'demo'");
+        output.Should().Contain("/mcp remove demo -s user", "服务器在 user 作用域时要直接给出补上 -s 的完整命令");
     }
 
     [Fact]

@@ -158,7 +158,7 @@ public sealed class McpCommand : ChatCommandBase {
 
     private static async Task AddServerAsync(ChatCommandContext context, string[] args) {
         if (args.Length < 3) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp add <name> <command|url> [args...] [-t stdio|sse|http] [-s user|project] [-e KEY=VALUE]{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp add <name> <command|url> [args...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE]{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.NewLine();
             TerminalHelper.WriteLine("示例:");
             TerminalHelper.WriteLine("  /mcp add myserver npx my-mcp-server");
@@ -178,13 +178,13 @@ public sealed class McpCommand : ChatCommandBase {
         for (var i = 3; i < args.Length; i++) {
             if (args[i] is "-t" or "--transport") {
                 if (i + 1 >= args.Length) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: stdio, http, websocket）{AnsiStyleEnumConstants.Reset}");
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: stdio, sse, http, websocket）{AnsiStyleEnumConstants.Reset}");
                     return;
                 }
                 transport = args[++i].ToLowerInvariant();
             } else if (args[i] is "-s" or "--scope") {
                 if (i + 1 >= args.Length) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: user, project, local）{AnsiStyleEnumConstants.Reset}");
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: user, project）{AnsiStyleEnumConstants.Reset}");
                     return;
                 }
                 scope = args[++i].ToLowerInvariant();
@@ -207,13 +207,13 @@ public sealed class McpCommand : ChatCommandBase {
         }
 
         if (McpTransportTypeExtensions.FromValue(transport) is null) {
-            string[] validTransports = [McpTransportTypeEnumConstants.Stdio, McpTransportTypeEnumConstants.Http, McpTransportTypeEnumConstants.WebSocket];
+            string[] validTransports = [McpTransportTypeEnumConstants.Stdio, McpTransportTypeEnumConstants.Sse, McpTransportTypeEnumConstants.Http, McpTransportTypeEnumConstants.WebSocket];
             TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的传输类型: {transport}，支持: {string.Join(", ", validTransports)}{AnsiStyleEnumConstants.Reset}");
             return;
         }
 
-        if (AgentMemoryScopeExtensions.FromValue(scope) is null) {
-            string[] validScopes = [AgentMemoryScopeEnumConstants.User, AgentMemoryScopeEnumConstants.Project, AgentMemoryScopeEnumConstants.Local];
+        if (!IsSupportedScope(scope)) {
+            string[] validScopes = [AgentMemoryScopeEnumConstants.User, AgentMemoryScopeEnumConstants.Project];
             TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的作用域: {scope}，支持: {string.Join(", ", validScopes)}{AnsiStyleEnumConstants.Reset}");
             return;
         }
@@ -251,7 +251,7 @@ public sealed class McpCommand : ChatCommandBase {
         for (var i = 2; i < args.Length; i++) {
             if (args[i] is "-s" or "--scope") {
                 if (i + 1 >= args.Length) {
-                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: user, project, local）{AnsiStyleEnumConstants.Reset}");
+                    TerminalHelper.WriteLine($"{TerminalColors.Error}选项 {args[i]} 缺少取值（可选: user, project）{AnsiStyleEnumConstants.Reset}");
                     return;
                 }
                 scope = args[++i].ToLowerInvariant();
@@ -259,18 +259,25 @@ public sealed class McpCommand : ChatCommandBase {
         }
 
         // 作用域拼错时会去读一个不存在的配置分区，回执「未找到服务器」把人引向错误方向
-        if (AgentMemoryScopeExtensions.FromValue(scope) is null) {
-            string[] validScopes = [AgentMemoryScopeEnumConstants.User, AgentMemoryScopeEnumConstants.Project, AgentMemoryScopeEnumConstants.Local];
+        if (!IsSupportedScope(scope)) {
+            string[] validScopes = [AgentMemoryScopeEnumConstants.User, AgentMemoryScopeEnumConstants.Project];
             TerminalHelper.WriteLine($"{TerminalColors.Error}不支持的作用域: {scope}，支持: {string.Join(", ", validScopes)}{AnsiStyleEnumConstants.Reset}");
             return;
         }
 
         try {
-            var removed = await ResolveConfigStore(context).RemoveServerAsync(name, scope, context.CancellationToken).ConfigureAwait(false);
+            var store = ResolveConfigStore(context);
+            var removed = await store.RemoveServerAsync(name, scope, context.CancellationToken).ConfigureAwait(false);
             if (removed) {
                 TerminalHelper.WriteLine($"{TerminalColors.Success}已从 {scope} 配置中移除 MCP 服务器 '{name}'{AnsiStyleEnumConstants.Reset}");
             } else {
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}在 {scope} 配置中未找到 MCP 服务器 '{name}'{AnsiStyleEnumConstants.Reset}");
+                // 服务器可能添加在别的作用域（默认只查 project）：直接给出补上 -s 的完整命令，别让「列表里有、删不掉」劝退用户
+                var allServers = await store.GetAllServersAsync(context.CancellationToken).ConfigureAwait(false);
+                if (allServers.TryGetValue(name, out var located)
+                    && !string.Equals(located.Scope, scope, StringComparison.OrdinalIgnoreCase)) {
+                    TerminalHelper.WriteLine($"{TerminalColors.Muted}该服务器登记在 {located.Scope} 配置中 — 请改用 /mcp remove {name} -s {located.Scope}{AnsiStyleEnumConstants.Reset}");
+                }
             }
         } catch (Exception ex) {
             ChatCommandBase.HandleError("移除MCP服务器", ex);
@@ -402,6 +409,10 @@ public sealed class McpCommand : ChatCommandBase {
         var remoteCount = await mcpRegistry.GetRemoteClientCountAsync(ct).ConfigureAwait(false);
         connectedContent.AppendLine($"本地工具: {localCount} | 远程服务器: {remoteCount}");
     }
+
+    /// <summary>MCP 配置文件只有用户级与项目级两处；local 虽属通用记忆作用域枚举，但没有独立 MCP 存储区，接受它会把项目级文件误报成 local。</summary>
+    private static bool IsSupportedScope(string scope) =>
+        AgentMemoryScopeExtensions.FromValue(scope) is AgentMemoryScope.User or AgentMemoryScope.Project;
 
     private static IMcpToolRegistry? ResolveMcpRegistry(ChatCommandContext context) {
         if (context.GetCommandServices().ToolRegistry is IMcpToolRegistry mcpRegistry) {

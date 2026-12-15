@@ -13,13 +13,13 @@ public sealed partial class PastedContentTracker
     public static readonly int PasteThreshold = TuiParams.GetInt("PastedContentTracker.PasteThreshold"); // yaml默认 800
 
     /// <summary>全输入截断阈值（基准 TRUNCATION_THRESHOLD = 10000）。</summary>
-    public const int TruncationThreshold = 10000;
+    public static readonly int TruncationThreshold = TuiParams.GetInt("PastedContentTracker.TruncationThreshold"); // yaml默认 10000
 
     /// <summary>截断保留预览长度（基准 PREVIEW_LENGTH = 1000 — 前 500 + 后 500）。</summary>
     public static readonly int PreviewLength = TuiParams.GetInt("PastedContentTracker.PreviewLength"); // yaml默认 1000
 
     /// <summary>折叠引用行数上限默认值（基准 maxLines = min(rows - 10, 2) 的保守基线）。</summary>
-    public const int DefaultMaxVisibleLines = 2;
+    public static readonly int DefaultMaxVisibleLines = TuiParams.GetInt("PastedContentTracker.DefaultMaxVisibleLines"); // yaml默认 2
 
     private readonly Dictionary<int, string> _contents = [];
     private int _nextId = 1;
@@ -34,11 +34,12 @@ public sealed partial class PastedContentTracker
     /// 粘贴入口：清洗（去 ANSI 转义 / \r 归一 \n / Tab 展开 4 空格 — 基准 onTextPaste 清洗链）
     /// 后判定折叠 — 超阈值（&gt;800 字符或行数 &gt; maxVisibleLines）登记并返回折叠引用，否则原文直插。
     /// </summary>
-    public string RegisterPaste(string rawText, int maxVisibleLines = DefaultMaxVisibleLines)
+    public string RegisterPaste(string rawText, int? maxVisibleLines = null)
     {
+        var maxLines = maxVisibleLines ?? DefaultMaxVisibleLines;
         var text = Sanitize(rawText);
         var numLines = CountNewlines(text);
-        if (text.Length <= PasteThreshold && numLines <= maxVisibleLines)
+        if (text.Length <= PasteThreshold && numLines <= maxLines)
         {
             return text;
         }

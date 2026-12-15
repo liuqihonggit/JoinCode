@@ -14,7 +14,7 @@ namespace NativeTui.Core.Repl;
 public sealed class QuickOpenDialog : IScrollItem
 {
     /// <summary>过滤结果上限（任务契约 — 基准 file suggestions 上限 20 形态对齐 AtFileSuggester）。</summary>
-    public const int MaxResults = 20;
+    public static readonly int MaxResults = TuiParams.GetInt("QuickOpenDialog.MaxResults"); // yaml默认 20
 
     /// <summary>可见行数（基准 QuickOpenDialog VISIBLE_RESULTS = 8）。</summary>
     public static readonly int MaxVisible = TuiParams.GetInt("QuickOpenDialog.MaxVisible"); // yaml默认 8

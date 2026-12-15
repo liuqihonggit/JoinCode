@@ -6,17 +6,17 @@ namespace JoinCode.Gui.WebHost;
 /// </summary>
 internal sealed class DshTerminalService {
     /// <summary>单会话终端上限（对齐 DSH maxTerminals）</summary>
-    internal const int MaxTerminals = 8;
+    internal static readonly int MaxTerminals = FeatureFlagCatalog.GetInt("DshTerminalService.MaxTerminals"); // yaml默认 8
     /// <summary>单次输入字节上限</summary>
-    internal const int MaxInputBytes = 64 * 1024;
+    internal static readonly int MaxInputBytes = FeatureFlagCatalog.GetInt("DshTerminalService.MaxInputBytes"); // yaml默认 65536
     /// <summary>最大列数</summary>
-    internal const int MaxCols = 500;
+    internal static readonly int MaxCols = FeatureFlagCatalog.GetInt("DshTerminalService.MaxCols"); // yaml默认 500
     /// <summary>最大行数</summary>
-    internal const int MaxRows = 200;
+    internal static readonly int MaxRows = FeatureFlagCatalog.GetInt("DshTerminalService.MaxRows"); // yaml默认 200
     /// <summary>保留的回滚行数（前端 xterm 配置）</summary>
-    internal const int Scrollback = 5000;
+    internal static readonly int Scrollback = FeatureFlagCatalog.GetInt("DshTerminalService.Scrollback"); // yaml默认 5000
     /// <summary>屏幕恢复基线最多保留的原始字符数（超出丢头部；下一帧标记 lossy 由前端重绘）</summary>
-    private const int MaxReplayChars = 200_000;
+    private static readonly int MaxReplayChars = FeatureFlagCatalog.GetInt("DshTerminalService.MaxReplayChars"); // yaml默认 200000
 
     private readonly Func<string, CancellationToken, Task<string?>> _cwdProvider;
     private readonly Func<string, IReadOnlyList<string>, string, int, int, IDshPty> _spawn;
@@ -340,7 +340,7 @@ internal sealed class DshTerminalService {
 
     /// <summary>校验尺寸</summary>
     private static void ValidateDimensions(int cols, int rows) {
-        if (cols is < 2 or > MaxCols || rows is < 1 or > MaxRows) {
+        if (cols < 2 || cols > MaxCols || rows < 1 || rows > MaxRows) {
             throw new DshTerminalException("terminal/rejected",
                 $"终端尺寸非法：{cols}x{rows}；列需在 2–{MaxCols}，行需在 1–{MaxRows} 之间");
         }

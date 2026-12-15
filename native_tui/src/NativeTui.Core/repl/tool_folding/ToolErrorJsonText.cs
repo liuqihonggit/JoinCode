@@ -20,7 +20,7 @@ public static class ToolErrorJsonText
     public const string ErrorPrefix = "Error: ";
 
     /// <summary>details 折入上限（超出丢弃 — 摘要行保持单行可读，原文仍在 Summary）。</summary>
-    private const int MaxDetails = 3;
+    private static readonly int MaxDetails = TuiParams.GetInt("ToolErrorJsonText.MaxDetails"); // yaml默认 3
 
     /// <summary>归一为人类可读文本（非错误 JSON 原样返回）。</summary>
     public static string Humanize(string? text)

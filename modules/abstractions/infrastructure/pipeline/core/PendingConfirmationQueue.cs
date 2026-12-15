@@ -15,10 +15,10 @@ public sealed partial class PendingConfirmationQueue : ServiceEntity, JoinCode.A
     private static readonly int DefaultMaxEntries = FeatureFlagCatalog.GetInt("PendingConfirmationQueue.DefaultMaxEntries"); // yaml默认 200
 
     /// <summary>单条字符串参数展示上限（字符）。</summary>
-    private const int MaxArgumentTextLength = 512;
+    private static readonly int MaxArgumentTextLength = FeatureFlagCatalog.GetInt("PendingConfirmationQueue.MaxArgumentTextLength"); // yaml默认 512
 
     /// <summary>单张票据最多保留的参数键数。</summary>
-    private const int MaxArgumentKeys = 32;
+    private static readonly int MaxArgumentKeys = FeatureFlagCatalog.GetInt("PendingConfirmationQueue.MaxArgumentKeys"); // yaml默认 32
 
     /// <summary>参数键名展示上限（字符）。</summary>
     private static readonly int MaxArgumentKeyLength = FeatureFlagCatalog.GetInt("PendingConfirmationQueue.MaxArgumentKeyLength"); // yaml默认 64

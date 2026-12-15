@@ -17,7 +17,7 @@ internal sealed class DshModelDiscoveryService {
     internal Func<HttpMessageHandler> HandlerFactory { get; set; } = () => new HttpClientHandler();
 
     /// <summary>一次发现最多回传的模型数（防止供应商返回超长清单拖垮前端下拉）</summary>
-    private const int ModelLimit = 500;
+    private static readonly int ModelLimit = FeatureFlagCatalog.GetInt("DshModelDiscoveryService.ModelLimit"); // yaml默认 500
 
     /// <summary>请求超时（发现是用户主动点按的一次性动作，超时后给出可重试的引导错误）</summary>
     private static readonly TimeSpan RequestTimeout = FeatureFlagCatalog.GetTimeSpan("DshModelDiscoveryService.RequestTimeoutMs");

@@ -107,7 +107,7 @@ public sealed class NdjsonTextBlockDto {
 /// 从子进程 stdout 的 NDJSON 行中提取活动信息和权限请求
 /// </summary>
 public static class NdjsonParser {
-    private const int MaxSummaryLen = 80; // 对齐 TS 端 toolSummary 截断长度
+    private static readonly int MaxSummaryLen = FeatureFlagCatalog.GetInt("NdjsonParser.MaxSummaryLen"); // yaml默认 80 // 对齐 TS 端 toolSummary 截断长度
 
     /// <summary>
     /// 从 NDJSON 行提取活动 — 对齐 TS 端 extractActivities

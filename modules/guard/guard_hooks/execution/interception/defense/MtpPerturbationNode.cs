@@ -44,7 +44,7 @@ public sealed record PerturbationReport(
 /// </summary>
 public sealed class MtpPerturbationNode {
     private static readonly int MaxRecords = FeatureFlagCatalog.GetInt("MtpPerturbationNode.MaxRecords"); // yaml默认 100
-    private const int AnomalyThreshold = 3;
+    private static readonly int AnomalyThreshold = FeatureFlagCatalog.GetInt("MtpPerturbationNode.AnomalyThreshold"); // yaml默认 3
     private static readonly int LengthDeviationThreshold = FeatureFlagCatalog.GetInt("MtpPerturbationNode.LengthDeviationThreshold"); // yaml默认 2
 
     private volatile ImmutableList<PerturbationRecord> _recentRecords = ImmutableList<PerturbationRecord>.Empty;

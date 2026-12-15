@@ -7,10 +7,10 @@ namespace Infrastructure.Network.Downloader.Planning;
 /// </summary>
 internal static class ChunkPlanner {
     /// <summary>最小分片大小:1MB(避免分片过小导致 HTTP 请求开销过大)</summary>
-    internal const long MinChunkSize = 1024 * 1024;
+    internal static readonly long MinChunkSize = FeatureFlagCatalog.GetLong("ChunkPlanner.MinChunkSize"); // yaml默认 1048576
 
     /// <summary>最大分片大小:16MB(避免分片过大导致单线程下载时间长)</summary>
-    internal const long MaxChunkSize = 16 * 1024 * 1024;
+    internal static readonly long MaxChunkSize = FeatureFlagCatalog.GetLong("ChunkPlanner.MaxChunkSize"); // yaml默认 16777216
 
     /// <summary>自动并发的每片目标字节数:512KB — 低于此值再切分只会多付请求开销</summary>
     internal static readonly long AutoChunkTarget = FeatureFlagCatalog.GetLong("ChunkPlanner.AutoChunkTarget"); // yaml默认 524288
@@ -47,20 +47,21 @@ internal static class ChunkPlanner {
     /// <returns>分片列表,按 Index 升序,连续无间隙无重叠,覆盖 [0, contentLength-1]</returns>
     /// <exception cref="ArgumentOutOfRangeException">contentLength&lt;=0 或 maxThreads&lt;1 或 chunkSize&lt;=0</exception>
     internal static IReadOnlyList<DownloadChunk> Plan(
-        long contentLength, int maxThreads, long? chunkSize = null, long minChunkSize = MinChunkSize) {
+        long contentLength, int maxThreads, long? chunkSize = null, long? minChunkSize = null) {
+        var minSize = minChunkSize ?? MinChunkSize;
         if (contentLength <= 0)
             throw new ArgumentOutOfRangeException(nameof(contentLength), contentLength, "[DOWN007] contentLength 必须 > 0");
         if (maxThreads < 1)
             throw new ArgumentOutOfRangeException(nameof(maxThreads), maxThreads, "[DOWN003] maxThreads 必须 >= 1");
         if (chunkSize is { } cs && cs <= 0)
             throw new ArgumentOutOfRangeException(nameof(chunkSize), cs, "[DOWN004] chunkSize 必须 > 0");
-        if (minChunkSize <= 0)
-            throw new ArgumentOutOfRangeException(nameof(minChunkSize), minChunkSize, "[DOWN011] minChunkSize 必须 > 0");
+        if (minSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(minChunkSize), minSize, "[DOWN011] minChunkSize 必须 > 0");
 
         if (maxThreads == 1)
             return [CreateChunk(0, 0, contentLength - 1)];
 
-        var size = ComputeChunkSize(contentLength, maxThreads, chunkSize, minChunkSize);
+        var size = ComputeChunkSize(contentLength, maxThreads, chunkSize, minSize);
 
         var chunks = new List<DownloadChunk>();
         var index = 0;

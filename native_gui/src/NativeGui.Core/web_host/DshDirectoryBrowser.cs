@@ -7,7 +7,7 @@ namespace JoinCode.Gui.WebHost;
 /// </summary>
 internal sealed class DshDirectoryBrowser {
     /// <summary>单次列表条目上限（对齐 DSH browse 后端默认值）</summary>
-    internal const int DefaultMaxEntries = 1000;
+    internal static readonly int DefaultMaxEntries = FeatureFlagCatalog.GetInt("DshDirectoryBrowser.DefaultMaxEntries"); // yaml默认 1000
 
     private readonly IFileSystem _fileSystem;
     private readonly Func<string> _homeDirectory;
@@ -17,10 +17,10 @@ internal sealed class DshDirectoryBrowser {
     /// <param name="fileSystem">文件系统抽象</param>
     /// <param name="homeDirectory">主目录提供器（默认取用户目录；测试可注入）</param>
     /// <param name="maxEntries">单次列表目录条目上限</param>
-    internal DshDirectoryBrowser(IFileSystem fileSystem, Func<string>? homeDirectory = null, int maxEntries = DefaultMaxEntries) {
+    internal DshDirectoryBrowser(IFileSystem fileSystem, Func<string>? homeDirectory = null, int? maxEntries = null) {
         _fileSystem = fileSystem;
         _homeDirectory = homeDirectory ?? DefaultHome;
-        _maxEntries = maxEntries > 0 ? maxEntries : DefaultMaxEntries;
+        _maxEntries = maxEntries is > 0 ? maxEntries.Value : DefaultMaxEntries;
     }
 
     /// <summary>列出目录（path 为空从主目录开始）；失败抛 <see cref="DshDirectoryBrowserException"/></summary>

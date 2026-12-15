@@ -313,3 +313,79 @@ params:
     type: int
     default: 600
     description: "工具行状态圆点闪烁方波周期（毫秒）"
+  - key: CellDiffer.MergeGapThreshold
+    type: int
+    default: 8
+    description: "帧差分段合并的最大间隙列数"
+  - key: ScrollBox.DefaultOverscanRows
+    type: int
+    default: 80
+    description: "虚拟滚动默认预渲染行数"
+  - key: BackgroundTaskPanel.EvictAfterMs
+    type: int
+    default: 5000
+    description: "后台任务面板终态条目驻留时长（毫秒）"
+  - key: MarkdownMessageItem.BodyIndentCols
+    type: int
+    default: 2
+    description: "Markdown 消息正文缩进列数"
+  - key: MarkdownMessageItem.MaxThinkingLines
+    type: int
+    default: 200
+    description: "Markdown 思考内容最大行数"
+  - key: MessageItems.MaxThinkingLines
+    type: int
+    default: 200
+    description: "消息项思考内容最大行数"
+  - key: UserMessageTruncator.HeadChars
+    type: int
+    default: 2500
+    description: "用户消息截断保留头部字符数"
+  - key: UserMessageTruncator.TailChars
+    type: int
+    default: 2500
+    description: "用户消息截断保留尾部字符数"
+  - key: CommandUsageMemory.DefaultCapacity
+    type: int
+    default: 32
+    description: "命令使用记忆默认容量"
+  - key: GlobalSearchDialog.DefaultVisibleResultCount
+    type: int
+    default: 8
+    description: "全局搜索对话框默认可见结果行数"
+  - key: GlobalSearchDialog.MaxResults
+    type: int
+    default: 100
+    description: "全局搜索结果收集上限"
+  - key: QuickOpenDialog.MaxResults
+    type: int
+    default: 20
+    description: "快速打开过滤结果上限"
+  - key: RipgrepSearcher.MaxCountPerFile
+    type: int
+    default: 50
+    description: "快速搜索每文件最大命中数"
+  - key: PastedContentTracker.DefaultMaxVisibleLines
+    type: int
+    default: 2
+    description: "粘贴内容折叠默认可见行数"
+  - key: PastedContentTracker.TruncationThreshold
+    type: int
+    default: 10000
+    description: "粘贴内容截断阈值（字符）"
+  - key: ToolErrorJsonText.MaxDetails
+    type: int
+    default: 3
+    description: "工具错误 JSON 详情最多展示项数"
+  - key: ToolTitleFormatter.MaxCommandDisplayChars
+    type: int
+    default: 160
+    description: "工具标题命令参数最大展示字符数"
+  - key: ToolTitleFormatter.MaxCommandDisplayLines
+    type: int
+    default: 2
+    description: "工具标题命令参数最大展示行数"
+  - key: TranscriptLines.MaxThinkingLines
+    type: int
+    default: 200
+    description: "转录层思考内容最大行数"

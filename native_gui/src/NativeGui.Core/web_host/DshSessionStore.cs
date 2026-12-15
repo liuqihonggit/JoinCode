@@ -208,7 +208,7 @@ internal sealed class DshSessionStore {
         string.IsNullOrWhiteSpace(path) ? "" : path.Replace('\\', '/').TrimEnd('/');
 
     /// <summary>一次 @ 补全最多回传的候选条数（前端下拉展示上限量级）</summary>
-    private const int ReferenceCandidateLimit = 20;
+    private static readonly int ReferenceCandidateLimit = FeatureFlagCatalog.GetInt("DshSessionStore.ReferenceCandidateLimit"); // yaml默认 20
 
     /// <summary>@ 补全扫描的会话上限（按更新时间取最近的会话，控制逐条读标题/元信息的 I/O）</summary>
     private static readonly int ReferenceScanLimit = FeatureFlagCatalog.GetInt("NativeGui.DshSessionStore.ReferenceScanLimit"); // yaml默认 50

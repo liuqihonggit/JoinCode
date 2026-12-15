@@ -32,7 +32,7 @@ internal static class NotebookCommands {
 
     public static IEnumerable<string> LocalToolIds => Handlers.Keys.OrderBy(id => id, StringComparer.Ordinal);
 
-    private const int PreviewLength = 80;
+    private static readonly int PreviewLength = FeatureFlagCatalog.GetInt("NotebookCommands.PreviewLength"); // yaml默认 80
 
     private static Task<int> CreateAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
         var path = EnsureExtension(Required(o, "file_path", "notebook_create"));

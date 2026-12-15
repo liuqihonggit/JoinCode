@@ -487,3 +487,33 @@ TASK268 收口后用户再问「是不是可以继续清?」。台账 442 项里
 <!-- 原因: 默认参数值只是 C# 语法限制，不是不可调；这些超时/容量/次数/置信度阈值是运维最常需要按环境调的项。重号是 main 上不跑 CI 的盲区，合并后必须本地复核 -->
 <!-- 替代方案: 把默认参数重载成两个方法（API 膨胀）；给所有 93 项强行迁（大量协议/版本/测试常量无业务收益）；把重号留在库里等下一次 CI 红 -->
 <!-- 验证: 门禁 929 参数/77 TUI；台账 408 项；slnx + jcc_tool_file + NativeTui.Host 0/0；19 个受影响测试工程 11919 项全绿；真机 /doctor params 展示与 JCC_PARAM_* 覆盖生效 -->
+
+
+## 13. 阶段九：编译期常量与模式匹配阈值批量迁移（2026-12-16，TASK271）
+
+用户要求「一次做一批再 PR，不要高频 PR」。台账 408 项中 `compiletime=117` 分解为：默认参数值 56、特性参数 47、模式匹配 11、链式 const 2、ToolResultItem 构造器默认参数 1。本轮一次性迁移 82 项业务可调值（主目录新增 61、TUI 新增 19），把「剩余可迁编译期常量」一次清完。
+
+### D26：默认参数用可空 fallback，模式匹配用布尔比较
+- 类/静态方法内常量：`const` → `static readonly = FeatureFlagCatalog.GetX("key")`（TUI 走 `TuiParams.GetInt`）。
+- 默认参数：`int? x = null` / `long? x = null`，方法内 `x ?? FeatureFlagCatalog.GetX("key")`（显式传 0/负数仍按原 `<= 0`/`> 0` 回落语义处理）。
+- 模式匹配（`is >= X and <= Y`、`is < 2 or > X`、`is { Length: > 0 and <= X }`）改为布尔比较或拆成独立长度判断，避免编译期常量约束。
+- 受影响 27 个测试工程 16060 项通过；`GlobalSearchDialogTests.NewDialog` 的默认参数同步改可空。
+
+### D27：新增参数的 env 命名与独立打包组件边界
+- 新增条目 env 名 = `JCC_PARAM_` + 按 `.` 分段、段内 CamelCase 插入下划线后全大写、单下划线拼接（如 `LlmAutoModeClassifier.DefaultTimeoutMs → JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_DEFAULT_TIMEOUT_MS`），与既有条目一致。批量脚本首次生成的双下划线已修正，误改的 47 条既有 env（如 `JCC_DTOT`）已从备份还原。
+- `PithosDB.Core` 是独立可打包组件（ADR 0187），不得引入 JoinCode 项目引用：`LruBlockCache/S3FifoBlockCache.EvictionSampleSize` 回退为 `const`，不迁入主目录。
+- 余下 `compiletime=37` 为特性参数（`McpToolAttribute`/`ContentHash.HexLength`/`PkceGenerator` 数组尺寸）、协议/版本（`ValueCodec` 标志位/`Manifest.Magic+Version`/`GraphPersistence.CurrentVersion`）、存储格式常量（`SSTableWriter.BlockSize`、归档时间戳位数、`DshTurnRunner.Step`、TUI 模拟器常量）及 `ToolFoldingPolicy.MaxToolOutputLines`（仍被 `ToolResultItem` 构造器默认参数引用），按 ADR 0023 保持。
+
+### 边界与验收
+- 计数：参数 929 → **990**（+61），TUI 参数 77 → **96**（+19）；台账 408 → **328** 项（compiletime=37 / local=11 / unreachable=3 / internal=277）。
+- 门禁：`10 开关 / 6 阈值 / 990 参数 / 96 TUI 参数`；台账 `328 项在册`；任务编号与文档状态门禁通过。
+- 编译：slnx 0 警告 0 错误（4m37s）；slnx 外 9 个工程（`Abstractions.Primitives.Tools.Tests`、`jcc_tool_code/file/web`、`NativeTui.Host`、`NativeTui.Core`、`NativeTui.Tests`、`NativeGui.Core`、`NativeGui.Core.Tests`）全部 0/0。
+- 单测：27 个受影响测试工程 **16060** 项通过；`Composition.Tests` 1 项 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing` 因本机 `DEEPSEEK_API_KEY` 凭据被上游拒绝而红（与改动无关，连续第三轮同项）。
+- 真机：`/doctor params abstractions 7` verbose 显示 `PresencePolicy.DefaultErrorThreshold → JCC_PARAM_PRESENCE_POLICY_DEFAULT_ERROR_THRESHOLD`（默认 3），设 `JCC_PARAM_PRESENCE_POLICY_DEFAULT_ERROR_THRESHOLD=9` 后显示 9；`guard 2` 显示 `LlmAutoModeClassifier.DefaultTimeoutMs → JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_DEFAULT_TIMEOUT_MS`（2500 ms）；`native_gui 1` 显示 `DshTerminalService.MaxCols → JCC_PARAM_DSH_TERMINAL_SERVICE_MAX_COLS`（500）；`llm` 显示 `SubAgentOutputEnvelope.MaxSummaryChars`（100）。
+
+<!-- 🤖 Auto Decision: 2026-12-16 -->
+<!-- 决策: 一次性迁移 82 项剩余可迁编译期常量（主目录 +61 / TUI +19），默认参数改可空 fallback、模式匹配改布尔比较；env 命名按既有单下划线规则并还原误改的 47 条既有 env；PithosDB 独立打包组件两项保持 const -->
+<!-- 原因: 用户明确要求攒一批再 PR 避免高频 PR；台账 compiletime 中 56 默认参数 + 11 模式匹配 + 若干截断/容量常量都可运行期调，只剩 37 项真正属于协议/特性/数组尺寸约束 -->
+<!-- 替代方案: 只迁上轮点名的 LlmAutoModeClassifier 11 项（又变成高频小 PR）；把 117 项全部强迁（协议/特性/数组尺寸无法或不应迁）；给 PithosDB 加 JoinCode 项目引用（破坏 ADR 0187 可独立打包边界） -->
+<!-- 验证: 门禁 990 参数/96 TUI 参数；台账 328 项（compiletime=37/local=11/unreachable=3/internal=277）；slnx 与 9 个 slnx 外工程 0/0；27 个测试工程 16060 项通过；真机 /doctor params verbose 展示单下划线 env 且覆盖生效 -->
+

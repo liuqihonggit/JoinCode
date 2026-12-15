@@ -8,7 +8,7 @@ namespace JoinCode.Abstractions.Tools;
 /// </summary>
 public static class CliToolHelp {
     /// <summary>子工具清单的预览上限 —— 超出部分交给 exe 的分组索引，避免两处重复列同一份清单。</summary>
-    private const int ToolListPreviewLimit = 20;
+    private static readonly int ToolListPreviewLimit = FeatureFlagCatalog.GetInt("CliToolHelp.ToolListPreviewLimit"); // yaml默认 20
 
     public static string Render(CliToolDescriptor descriptor) {
         var sb = new StringBuilder();

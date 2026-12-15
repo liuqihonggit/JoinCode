@@ -113,7 +113,7 @@ public sealed record AdvanceResult {
 /// </summary>
 public static class RoundRobinScheduler {
     /// <summary>默认水位线阈值。</summary>
-    public const int DefaultWaterlineThreshold = 3;
+    public static readonly int DefaultWaterlineThreshold = FeatureFlagCatalog.GetInt("RoundRobinScheduler.DefaultWaterlineThreshold"); // yaml默认 3
 
     /// <summary>
     /// 推进一轮：从有序活跃成员表中选出下一个尚未获得机会的成员。
@@ -128,8 +128,8 @@ public static class RoundRobinScheduler {
         RoundRobinState state,
         IReadOnlyList<string> orderedActiveMembers,
         IReadOnlyList<TeamMessage> context,
-        int waterlineThreshold = DefaultWaterlineThreshold) {
-        var threshold = waterlineThreshold <= 0 ? DefaultWaterlineThreshold : waterlineThreshold;
+        int? waterlineThreshold = null) {
+        var threshold = waterlineThreshold is > 0 ? waterlineThreshold.Value : DefaultWaterlineThreshold;
 
         if (orderedActiveMembers.Count == 0) {
             return new AdvanceResult {

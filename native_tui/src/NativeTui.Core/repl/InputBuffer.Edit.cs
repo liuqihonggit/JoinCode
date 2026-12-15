@@ -15,7 +15,7 @@ public sealed partial class InputBuffer {
     /// 粘贴入口（bracketed paste 事件到达）— 清洗（去 ANSI/\r 归一/Tab 展开）后判定折叠：
     /// 超阈值登记为 [Pasted text #N +M lines] 引用插入，否则原文直插；显示折叠形态，提交取 ExpandedText。
     /// </summary>
-    public void Paste(string rawText, int maxVisibleLines = PastedContentTracker.DefaultMaxVisibleLines)
+    public void Paste(string rawText, int? maxVisibleLines = null)
     {
         // DSG045 批2 — 快照须捕获粘贴前登记（登记动作先于 InsertText 的 Push 会污染快照）；
         // 先显式压栈（同 Text 去重使 InsertText 内的 Push 合并，栈内快照登记=粘贴前状态）

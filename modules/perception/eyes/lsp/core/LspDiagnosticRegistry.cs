@@ -90,7 +90,7 @@ public sealed partial class LspDiagnosticRegistry : ServiceEntity, ILspDiagnosti
     public LspDiagnosticRegistry(IClockService clock) {
         _clock = clock;
     }
-    private const int MaxDiagnosticsPerFile = 10;
+    private static readonly int MaxDiagnosticsPerFile = FeatureFlagCatalog.GetInt("LspDiagnosticRegistry.MaxDiagnosticsPerFile"); // yaml默认 10
     private static readonly int MaxTotalDiagnostics = FeatureFlagCatalog.GetInt("LspDiagnosticRegistry.MaxTotalDiagnostics"); // yaml默认 30
     private static readonly int MaxDeliveredFiles = FeatureFlagCatalog.GetInt("LspDiagnosticRegistry.MaxDeliveredFiles"); // yaml默认 500
 

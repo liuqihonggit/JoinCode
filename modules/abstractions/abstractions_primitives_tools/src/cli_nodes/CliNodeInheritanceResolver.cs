@@ -10,7 +10,7 @@ namespace JoinCode.Abstractions.Tools;
 /// </summary>
 public static class CliNodeInheritanceResolver {
     /// <summary>继承链最大节点数（含自身）——与 NodeProfileResolver 的深度上限对齐。</summary>
-    private const int MaxDepth = 3;
+    private static readonly int MaxDepth = FeatureFlagCatalog.GetInt("CliNodeInheritanceResolver.MaxDepth"); // yaml默认 3
 
     /// <summary>
     /// 解析单节点继承链。<see cref="CliToolDescriptor.Inherits"/> 为 null 时原样返回（绝大多数节点走这条路）。

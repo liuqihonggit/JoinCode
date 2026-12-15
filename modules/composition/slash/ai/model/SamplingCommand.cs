@@ -9,7 +9,7 @@ namespace JoinCode.ChatCommands;
 [ChatCommandArg("maxTokens", Type = "number", Description = "最大输出 Token 数,须为正整数;传 unset 则只清除最大Token覆盖;仅在 temperature 之后位置传入")]
 public sealed class SamplingCommand : ChatCommandBase {
     /// <summary>温度合法上界 — 主流 LLM API 约定 0-2</summary>
-    private const float MaxTemperature = 2f;
+    private static readonly float MaxTemperature = FeatureFlagCatalog.GetFloat("SamplingCommand.MaxTemperature"); // yaml默认 2.0
 
     /// <summary>
     /// 执行采样参数命令,无参时查询当前值,unset 时重置为引擎默认,否则按参数更新温度与最大 Token
@@ -46,7 +46,7 @@ public sealed class SamplingCommand : ChatCommandBase {
             return Task.FromResult(ChatCommandResult.Continue());
         }
 
-        if (!float.TryParse(args[0], out var temperature) || temperature is < 0f or > MaxTemperature) {
+        if (!float.TryParse(args[0], out var temperature) || temperature < 0f || temperature > MaxTemperature) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}无效温度: {args[0]}。有效范围 0-{MaxTemperature.ToString("0")}，或不带参数查询当前值{AnsiStyleEnumConstants.Reset}");
             return Task.FromResult(ChatCommandResult.Continue());
         }

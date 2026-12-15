@@ -134,7 +134,7 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
             ],
             suggestions: ["检查编译输出中的错误信息", $"使用 {SystemToolNameEnumConstants.BuildOutput} 工具查看完整编译日志"]);
 
-    private const int MaxTailLines = 15;
+    private static readonly int MaxTailLines = FeatureFlagCatalog.GetInt("ShellBuildInterceptMiddleware.MaxTailLines"); // yaml默认 15
 
     /// <summary>
     /// 截断编译输出 — 超过 MaxTailLines 行只返回尾部，附带行数提示

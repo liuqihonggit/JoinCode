@@ -20,16 +20,16 @@ public sealed class RoundGateSession {
     public static readonly int MaxDefectReworks = FeatureFlagCatalog.GetInt("RoundGateSession.MaxDefectReworks"); // yaml默认 2
 
     /// <summary>连续自验不通过次数上限 — 达到强制转 10 求助/升级。</summary>
-    public const int MaxSelfAcceptFailStreak = 3;
+    public static readonly int MaxSelfAcceptFailStreak = FeatureFlagCatalog.GetInt("RoundGateSession.MaxSelfAcceptFailStreak"); // yaml默认 3
 
     /// <summary>连续空转（无证据推进）轮次上限 — 达到强制转 7 重新规划。</summary>
-    public const int MaxIdleStreak = 2;
+    public static readonly int MaxIdleStreak = FeatureFlagCatalog.GetInt("RoundGateSession.MaxIdleStreak"); // yaml默认 2
 
     /// <summary>用户验收连续被驳回次数上限 — 达到强制转 7 重新规划。</summary>
-    public const int MaxUserRejectStreak = 2;
+    public static readonly int MaxUserRejectStreak = FeatureFlagCatalog.GetInt("RoundGateSession.MaxUserRejectStreak"); // yaml默认 2
 
     /// <summary>连续申诉（实选偏离推荐）次数上限 — 达到后闸门锁定推荐项。</summary>
-    public const int MaxAppealStreak = 2;
+    public static readonly int MaxAppealStreak = FeatureFlagCatalog.GetInt("RoundGateSession.MaxAppealStreak"); // yaml默认 2
 
     /// <summary>未提供缺陷标识时使用的默认键。</summary>
     public const string DefaultSubject = "__default__";

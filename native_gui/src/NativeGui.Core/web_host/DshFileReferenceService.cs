@@ -7,10 +7,10 @@ namespace JoinCode.Gui.WebHost;
 /// </summary>
 internal sealed class DshFileReferenceService {
     /// <summary>单次补全返回上限（对齐 DSH 默认 20 条）</summary>
-    internal const int DefaultMaxResults = 20;
+    internal static readonly int DefaultMaxResults = FeatureFlagCatalog.GetInt("DshFileReferenceService.DefaultMaxResults"); // yaml默认 20
 
     /// <summary>索引条目上限（对齐 DSH 默认 5 万条）</summary>
-    internal const int DefaultMaxEntries = 50_000;
+    internal static readonly int DefaultMaxEntries = FeatureFlagCatalog.GetInt("DshFileReferenceService.DefaultMaxEntries"); // yaml默认 50000
 
     /// <summary>索引缓存时长：避免每次击键都全树遍历</summary>
     internal static readonly TimeSpan DefaultCacheTtl = FeatureFlagCatalog.GetTimeSpan("DshFileReferenceService.DefaultCacheTtlMs");
@@ -37,13 +37,13 @@ internal sealed class DshFileReferenceService {
     internal DshFileReferenceService(
         DshSessionStore sessions,
         IFileSystem fileSystem,
-        int maxResults = DefaultMaxResults,
-        int maxEntries = DefaultMaxEntries,
+        int? maxResults = null,
+        int? maxEntries = null,
         TimeSpan? cacheTtl = null) {
         _sessions = sessions;
         _fileSystem = fileSystem;
-        _maxResults = maxResults > 0 ? maxResults : DefaultMaxResults;
-        _maxEntries = maxEntries > 0 ? maxEntries : DefaultMaxEntries;
+        _maxResults = maxResults is > 0 ? maxResults.Value : DefaultMaxResults;
+        _maxEntries = maxEntries is > 0 ? maxEntries.Value : DefaultMaxEntries;
         _cacheTtl = cacheTtl ?? DefaultCacheTtl;
     }
 

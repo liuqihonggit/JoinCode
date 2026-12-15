@@ -44,7 +44,7 @@ public sealed class ScrollBox
 {
     /// <summary>默认 overscan 行数（TASK066 F6 — 基准 useVirtualScroll.ts:24 OVERSCAN_ROWS=80：
     /// 视口上下各预留渲染行数；"Generous because real heights can be 10x the estimate"）。</summary>
-    public const int DefaultOverscanRows = 80;
+    public static readonly int DefaultOverscanRows = TuiParams.GetInt("ScrollBox.DefaultOverscanRows"); // yaml默认 80
 
     private readonly List<IScrollItem> _items = [];
     private int _lastMaxScroll = -1;

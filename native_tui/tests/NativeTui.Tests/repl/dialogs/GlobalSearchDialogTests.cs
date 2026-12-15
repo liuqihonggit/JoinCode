@@ -22,7 +22,7 @@ public sealed class GlobalSearchDialogTests
     private static SearchMatch Match(string file, int line, string text) => new(file, line, text);
 
     /// <summary>对话框工厂 — 搜索根取临时路径（非空即可，测试不落盘）。</summary>
-    private static GlobalSearchDialog NewDialog(ISearchSource? source = null, int visible = GlobalSearchDialog.DefaultVisibleResultCount) =>
+    private static GlobalSearchDialog NewDialog(ISearchSource? source = null, int? visible = null) =>
         new(Path.GetTempPath(), source, visible);
 
     /// <summary>线性命中序列工厂（1..count）。</summary>

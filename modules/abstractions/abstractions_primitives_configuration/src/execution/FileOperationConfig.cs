@@ -56,14 +56,14 @@ public sealed record FileOperationConfig {
     /// 注意：这是 base64 长度，不是原始字节数。Base64 增加约 33% 大小。
     /// TS: API_IMAGE_MAX_BASE64_SIZE = 5 * 1024 * 1024
     /// </summary>
-    public const int ApiImageMaxBase64Size = 5 * 1024 * 1024;
+    public static readonly int ApiImageMaxBase64Size = FeatureFlagCatalog.GetInt("FileOperationConfig.ApiImageMaxBase64Size"); // yaml默认 5242880
 
     /// <summary>
     /// 目标原始图像大小（3.75MB），确保 base64 编码后不超过上限。
     /// Base64 编码增加 4/3 大小：raw_size * 4/3 = base64_size → raw_size = base64_size * 3/4
     /// TS: IMAGE_TARGET_RAW_SIZE = (API_IMAGE_MAX_BASE64_SIZE * 3) / 4
     /// </summary>
-    public const int ImageTargetRawSize = (ApiImageMaxBase64Size * 3) / 4;
+    public static readonly int ImageTargetRawSize = FeatureFlagCatalog.GetInt("FileOperationConfig.ImageTargetRawSize"); // yaml默认 3932160
 
     /// <summary>
     /// 客户端最大图像宽度（像素）。

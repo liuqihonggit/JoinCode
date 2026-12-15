@@ -52,7 +52,7 @@ public sealed class UserMessageItem(string text) : IScrollItem, ICursorNavigable
 public sealed class AssistantMessageItem(string text, int thinkingDurationMs = 0, string? thinkingContent = null, int messageId = 0, bool thinkingRedacted = false) : IScrollItem, ICursorNavigable, ITextMatchable
 {
     /// <summary>思考内容行数上限守卫（超限折叠为截断提示 — CoT 刷屏防护）。</summary>
-    private const int MaxThinkingLines = 200;
+    private static readonly int MaxThinkingLines = TuiParams.GetInt("MessageItems.MaxThinkingLines"); // yaml默认 200
 
     /// <summary>正文（宿主反馈消息断言面 — M7-6 模型切换反馈等）。</summary>
     public string Text => text;

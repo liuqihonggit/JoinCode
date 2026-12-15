@@ -10,7 +10,7 @@ namespace JoinCode.Abstractions.Utils;
 /// </summary>
 public static class AnsiStripper {
     private const char Esc = '\x1b';
-    private const int StackAllocThreshold = 4096;
+    private static readonly int StackAllocThreshold = FeatureFlagCatalog.GetInt("AnsiStripper.StackAllocThreshold"); // yaml默认 4096
 
     /// <summary>
     /// 清洗 ANSI 转义序列 — string 版本。

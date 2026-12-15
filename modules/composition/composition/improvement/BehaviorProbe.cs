@@ -26,7 +26,7 @@ public sealed record ProbeVerdict(bool Passed, string Reason, ProbeFingerprint B
 /// </summary>
 public static class BehaviorProbe {
     /// <summary>探针默认请求数 — 大于 base(30) 与常见 patch(50)，确保能区分两档行为。</summary>
-    public const int DefaultRequests = 60;
+    public static readonly int DefaultRequests = FeatureFlagCatalog.GetInt("BehaviorProbe.DefaultRequests"); // yaml默认 60
 
     private const string ConsumerId = "chat-pipeline";
     private const string NodeId = "stream-rate-limit-mw";
@@ -40,19 +40,20 @@ public static class BehaviorProbe {
     /// <param name="profile">被测 profile（H₀ 或叠加 delta 后）。</param>
     /// <param name="requests">发出的请求数，须为正。</param>
     /// <returns>allow/deny 指纹。</returns>
-    public static ProbeFingerprint Fingerprint(ResolvedProfile profile, int requests = DefaultRequests) {
+    public static ProbeFingerprint Fingerprint(ResolvedProfile profile, int? requests = null) {
         ArgumentNullException.ThrowIfNull(profile);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requests);
+        var requestCount = requests ?? DefaultRequests;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requestCount);
 
         var max = ReadPositiveInt(profile, MaxRequestsKey, 30);
         var windowSeconds = ReadPositiveInt(profile, WindowSecondsKey, DefaultWindowSeconds);
         var limiter = new FixedWindowRateLimiter(max, TimeSpan.FromSeconds(windowSeconds));
 
         var allowed = 0;
-        for (var i = 0; i < requests; i++) {
+        for (var i = 0; i < requestCount; i++) {
             if (limiter.TryAcquire()) allowed++;
         }
-        return new ProbeFingerprint(requests, allowed, requests - allowed, max);
+        return new ProbeFingerprint(requestCount, allowed, requestCount - allowed, max);
     }
 
     /// <summary>
@@ -66,20 +67,21 @@ public static class BehaviorProbe {
     /// <param name="candidate">叠加 Round delta 后的 profile。</param>
     /// <param name="requests">请求数。</param>
     /// <returns>门禁判定，含两侧指纹与原因。</returns>
-    public static ProbeVerdict Compare(ResolvedProfile baseline, ResolvedProfile candidate, int requests = DefaultRequests) {
-        var b = Fingerprint(baseline, requests);
-        var c = Fingerprint(candidate, requests);
+    public static ProbeVerdict Compare(ResolvedProfile baseline, ResolvedProfile candidate, int? requests = null) {
+        var requestCount = requests ?? DefaultRequests;
+        var b = Fingerprint(baseline, requestCount);
+        var c = Fingerprint(candidate, requestCount);
 
         if (b.Allowed == c.Allowed)
             return new ProbeVerdict(false,
-                $"行为零差异：H₀ 与候选均允许 {b.Allowed}/{requests} 次请求——经验声称改变但限流器行为未变（死经验），已拒绝采纳。",
+                $"行为零差异：H₀ 与候选均允许 {b.Allowed}/{requestCount} 次请求——经验声称改变但限流器行为未变（死经验），已拒绝采纳。",
                 b, c);
         if (c.Allowed < b.Allowed)
             return new ProbeVerdict(false,
                 $"行为反向：H₀ 允许 {b.Allowed} 次，候选仅允许 {c.Allowed} 次——经验把系统改紧了，与目标相悖，已拒绝采纳。",
                 b, c);
         return new ProbeVerdict(true,
-            $"行为差异成立：H₀ 允许 {b.Allowed}/{requests} → 候选允许 {c.Allowed}/{requests}（+{c.Allowed - b.Allowed}），经验真实改变限流行为，采纳。",
+            $"行为差异成立：H₀ 允许 {b.Allowed}/{requestCount} → 候选允许 {c.Allowed}/{requestCount}（+{c.Allowed - b.Allowed}），经验真实改变限流行为，采纳。",
             b, c);
     }
 

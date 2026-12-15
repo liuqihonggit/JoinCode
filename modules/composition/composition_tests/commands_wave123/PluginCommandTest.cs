@@ -354,6 +354,64 @@ public sealed class PluginCommandTest {
     }
 
     [Fact]
+    public async Task Execute_EnablePersistedDisabledPluginNotLoaded_RemovesFromDisabledList() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.GetAsync("plugins.disabledPlugins", It.IsAny<CancellationToken>()))
+            .ReturnsAsync("""["McpInit"]""");
+        config.Setup(c => c.SetAsync("plugins.disabledPlugins", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var (cmd, _, configMock, _, context) = Arrange(arguments: "enable mcpinit", configOverride: config);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已启用插件: mcpinit（重启后生效）", "重启后禁用的插件不在已加载集合，也必须能按配置名重新启用");
+        configMock.Verify(c => c.SetAsync(
+            "plugins.disabledPlugins",
+            It.Is<string>(json => !json.Contains("McpInit")),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_DisablePersistedDisabledPluginNotLoaded_ShowsAlreadyDisabled() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.GetAsync("plugins.disabledPlugins", It.IsAny<CancellationToken>()))
+            .ReturnsAsync("""["McpInit"]""");
+        var (cmd, _, configMock, _, context) = Arrange(arguments: "disable McpInit", configOverride: config);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("插件 'McpInit' 已被禁用");
+        configMock.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "已禁用但未加载的插件不应重复写入配置");
+    }
+
+    [Fact]
+    public async Task Execute_ListShowsPersistedDisabledPluginNotLoaded() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.GetAsync("plugins.disabledPlugins", It.IsAny<CancellationToken>()))
+            .ReturnsAsync("""["McpInit"]""");
+        var (cmd, _, _, _, context) = Arrange(arguments: "list", configOverride: config);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("McpInit (插件) — 已禁用（重启后生效）");
+        output.Should().NotContain("当前无已加载的插件");
+    }
+
+    [Fact]
+    public async Task Execute_ListMarksLoadedPluginAsPendingDisable() {
+        var config = new Mock<IConfigurationService>();
+        config.Setup(c => c.GetAsync("plugins.disabledPlugins", It.IsAny<CancellationToken>()))
+            .ReturnsAsync("""["tool-x"]""");
+        var (cmd, _, _, _, context) = Arrange(arguments: "list", configOverride: config, managerOverride: ManagerWithLoaded("tool-x"));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("tool-x (外部) — 已加载（已禁用，重启后生效）");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new PluginCommand();
         cmd.Name.Should().Be("plugin");

@@ -132,11 +132,15 @@ internal sealed class PluginManifest {
             }
 
             var type = SimpleYaml.RequireScalar(map, "type", source);
+            // name 是 /plugin list|disable|enable 展示与持久化使用的名称（与 plugin.Name 一致）；
+            // 缺省回退 id，兼容旧清单与测试清单。
+            var displayName = SimpleYaml.TryGetScalar(map, "name");
             var capability = SimpleYaml.TryGetScalar(map, "capability");
             var required = ParseBool(SimpleYaml.TryGetScalar(map, "required"), defaultValue: false, map, source, "required");
             var load = ParseLoadMode(SimpleYaml.TryGetScalar(map, "load"), map, source);
             result.Add(new PluginEntry(
                 id,
+                string.IsNullOrWhiteSpace(displayName) ? id : displayName.Trim(),
                 type,
                 string.IsNullOrWhiteSpace(capability) ? null : capability,
                 required,
@@ -179,12 +183,14 @@ internal enum PluginLoadMode {
 /// 单个插件条目 — YAML 字段的一一映射。
 /// </summary>
 /// <param name="Id">插件 id（与 <see cref="CapabilityPluginCatalog"/> 的工厂 id 一致）。</param>
+/// <param name="Name">展示名（与运行时 <c>plugin.Name</c> 一致，配置 <c>plugins.disabledPlugins</c> 按此匹配）。</param>
 /// <param name="Type">插件类型全名（仅做静态对账，不做反射加载）。</param>
 /// <param name="Capability">门控能力 id；为空表示无条件加载。</param>
 /// <param name="Required">缺少实现或加载失败是否 fail-closed。</param>
 /// <param name="Load">加载时机。</param>
 internal sealed record PluginEntry(
     string Id,
+    string Name,
     string Type,
     string? Capability,
     bool Required,

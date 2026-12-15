@@ -9,27 +9,33 @@
 schema: 1
 plugins:
   - id: telemetry
+    name: Telemetry
     type: Core.Telemetry.TelemetryPlugin
     required: true
     load: background
   - id: agent-roles
+    name: AgentRoles
     type: Core.Agents.AgentRolesPlugin
     required: true
     load: background
   - id: llm-providers
+    name: LlmProviders
     type: JoinCode.Llm.Plugins.LlmProvidersPlugin
     required: true
     load: background
   - id: mcp-init
+    name: McpInit
     type: JoinCode.Mcp.Plugins.McpInitPlugin
     required: true
     load: background
   - id: dream
+    name: Dream
     type: JoinCode.Dream.DreamPlugin
     capability: dream
     required: false
     load: ondemand
   - id: code-index
+    name: CSharpLanguage
     type: JoinCode.CodeIndex.CSharpLanguagePlugin
     capability: code-index
     required: false

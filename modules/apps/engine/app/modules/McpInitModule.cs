@@ -92,7 +92,8 @@ public sealed class McpInitModule : IAppModule {
         // ondemand/能力关闭则不加载；工具就绪后就绪钩子自动补齐
         // （toolsBridge 同步 + kernel.Plugins 刷新 — 与 ToolsListChanged 事件增量刷新双保险）；
         // 生命周期经 Handle 单例绑定宿主 Dispose（退出竞态防护 — 先取消加速断链再无超时等待收尾）
-        var (foreground, background) = PlanPluginLoads(services, logger);
+        var disabledPlugins = await LoadDisabledPluginsAsync(services, logger, ct).ConfigureAwait(false);
+        var (foreground, background) = PlanPluginLoads(services, logger, disabledPlugins);
         await Task.WhenAll(foreground.Select(load => LoadPluginSafeAsync(load, services, logger, ct))).ConfigureAwait(false);
 
         services.GetRequiredService<McpPluginBootstrapHandle>()
@@ -111,9 +112,10 @@ public sealed class McpInitModule : IAppModule {
     /// </summary>
     /// <param name="services">已构建的服务提供者（取 <see cref="Composition.NodeRegistry.CapabilitySet"/>）。</param>
     /// <param name="logger">日志记录器。</param>
+    /// <param name="disabledPlugins">用户禁用的插件展示名集合（plugins.disabledPlugins）。</param>
     /// <returns>前台（启动等待）与后台（并行加载）两组计划。</returns>
     private static (List<PluginLoad> Foreground, List<PluginLoad> Background) PlanPluginLoads(
-        IServiceProvider services, ILogger? logger) {
+        IServiceProvider services, ILogger? logger, HashSet<string> disabledPlugins) {
         var capabilities = services.GetService<Composition.NodeRegistry.CapabilitySet>()
             ?? Composition.NodeRegistry.CapabilitySet.AllEnabled;
         var manifest = PluginManifest.Current;
@@ -122,6 +124,11 @@ public sealed class McpInitModule : IAppModule {
         var foreground = new List<PluginLoad>();
         var background = new List<PluginLoad>(manifest.Plugins.Count);
         foreach (var entry in manifest.Plugins) {
+            if (disabledPlugins.Contains(entry.Name)) {
+                Diag.WriteLine($"[CAPS-PLUGIN] {entry.Id}=disabled name={entry.Name}");
+                continue;
+            }
+
             if (entry.Capability is { } gate && !capabilities.IsEnabled(gate)) {
                 Diag.WriteLine($"[CAPS-PLUGIN] {entry.Id}=skip gate={gate}");
                 continue;
@@ -158,6 +165,30 @@ public sealed class McpInitModule : IAppModule {
         }
 
         return (foreground, background);
+    }
+
+    /// <summary>
+    /// 读取用户禁用的插件展示名集合（/plugin disable 持久化的 plugins.disabledPlugins）。
+    /// 配置缺失/格式损坏/读取异常时返回空集合（fail-open 继续加载 — 禁用是用户偏好，不是安全边界，
+    /// 不能因配置坏掉把启动链一起打断）；Diag 留痕便于排查。
+    /// </summary>
+    private static async Task<HashSet<string>> LoadDisabledPluginsAsync(
+        IServiceProvider services, ILogger? logger, CancellationToken ct) {
+        var empty = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var configService = services.GetService<IConfigurationService>();
+        if (configService is null) return empty;
+        try {
+            var disabledJson = await configService.GetAsync("plugins.disabledPlugins", ct).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(disabledJson)) return empty;
+            var names = RelaxedJsonSerializer.Deserialize(disabledJson, PluginSettingsJsonContext.Default.ListString);
+            if (names is null || names.Count == 0) return empty;
+            Diag.WriteLine($"[CAPS-PLUGIN] disabled={string.Join(",", names)}");
+            return new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            logger?.LogWarning(ex, "[MCP] 读取 plugins.disabledPlugins 失败，按全部启用处理");
+            Diag.WriteLine($"[CAPS-PLUGIN] disabled-read-failed {ex.GetType().Name}: {ex.Message}");
+            return empty;
+        }
     }
 
     /// <summary>
@@ -315,3 +346,7 @@ public sealed class McpInitModule : IAppModule {
         logger?.LogError(ex, "[MCP] 刷新 kernel.Plugins 失败");
     }
 }
+
+/// <summary>引擎侧读取 plugins.disabledPlugins（字符串数组）的源码生成 JSON 上下文（AOT 安全）。</summary>
+[JsonSerializable(typeof(List<string>))]
+internal sealed partial class PluginSettingsJsonContext : JsonSerializerContext;

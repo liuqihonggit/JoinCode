@@ -172,7 +172,7 @@ public sealed class DeletionConfirmNode {
         }
 
         if (suspects.Count == 0) return false; // 非删除命令，或全部无嫌疑/空目标
-        if (PermissionApprovalScope.IsApprovedOnce) return false; // 人类 Ask 已批准，且硬闸已通过
+        if (PermissionApprovalScope.Source == PermissionGrantSource.Human) return false; // 人类 Ask 已批准，且硬闸已通过
         var suspect = SelectRepresentative(suspects);
 
         // ── 第二轮：逐字相等 + hash 匹配只防参数漂移；仍必须有 Ask 授权 ──

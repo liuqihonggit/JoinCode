@@ -6,12 +6,14 @@ internal enum DeletionJobState {
     Evaluated,
     Preview,
     AwaitingApproval,
+    AwaitingSelfConfirm,
     Approved,
     Executing,
     Verified,
     Partial,
     Failed,
     Rejected,
+    Cancelled,
     Expired,
 }
 
@@ -91,15 +93,25 @@ internal sealed class DeletionJob {
 
     /// <summary>等待人类授权。</summary>
     public void MarkAwaitingApproval(string reason) {
-        Require(DeletionJobState.Evaluated);
+        if (State is not (DeletionJobState.Evaluated or DeletionJobState.Preview)) {
+            throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能进入 AwaitingApproval");
+        }
         Reason = reason;
         State = DeletionJobState.AwaitingApproval;
     }
 
-    /// <summary>人类授权通过（阶段一由 PermissionApprovalScope 证明）。</summary>
+    /// <summary>人类授权通过（或 AI 主管 + Bypass 自确认指纹通过）。</summary>
     public void MarkApproved() {
-        Require(DeletionJobState.AwaitingApproval);
+        if (State is not (DeletionJobState.AwaitingApproval or DeletionJobState.AwaitingSelfConfirm)) {
+            throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能进入 Approved");
+        }
         State = DeletionJobState.Approved;
+    }
+
+    /// <summary>Bypass/Unattended 首次调用 — 等待自确认指纹。</summary>
+    public void MarkAwaitingSelfConfirm() {
+        Require(DeletionJobState.Evaluated);
+        State = DeletionJobState.AwaitingSelfConfirm;
     }
 
     /// <summary>开始执行，唯一允许调用文件系统删除的状态。</summary>
@@ -138,6 +150,25 @@ internal sealed class DeletionJob {
             throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能进入 Rejected");
         Reason = reason;
         State = DeletionJobState.Rejected;
+    }
+
+    /// <summary>回退到只读预览 — 批准前/拒绝后均可重新查看事实（ADR 0215 Backtrack）。</summary>
+    public void MarkBackToPreview(string reason) {
+        if (State is not (DeletionJobState.AwaitingApproval or DeletionJobState.AwaitingSelfConfirm or DeletionJobState.Rejected)) {
+            throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能回退到 Preview");
+        }
+        Reason = reason;
+        State = DeletionJobState.Preview;
+    }
+
+    /// <summary>取消作业 — 任何非终态可中断，取消后不得再进入执行（ADR 0215 Cancel）。</summary>
+    public void MarkCancelled(string reason) {
+        if (State is DeletionJobState.Executing or DeletionJobState.Verified
+            or DeletionJobState.Partial or DeletionJobState.Failed or DeletionJobState.Cancelled) {
+            throw new InvalidOperationException($"[DELETION-JOB] {JobId}: 状态 {State} 不能取消");
+        }
+        Reason = reason;
+        State = DeletionJobState.Cancelled;
     }
 
     /// <summary>等待授权超时（阶段二 ticket TTL）。</summary>

@@ -12,6 +12,7 @@ namespace Core.Permission;
 public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity, IPermissionMiddleware {
     private readonly ICommandDangerClassifier? _dangerClassifier;
     private readonly IBashAstRiskEscalator? _astEscalator;
+
     private readonly FrozenDictionary<CommandRisk, ICommandRiskHandler> _riskHandlers;
     private readonly IReadOnlyList<IDeleteOperationDetector> _deleteDetectors;
     private readonly IRealPathResolver? _realPathResolver;
@@ -46,25 +47,28 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
     /// <inheritdoc />
 
     public async Task InvokeAsync(PermissionCheckContext context, MiddlewareDelegate<PermissionCheckContext> next, CancellationToken ct) {
-        // Bypass 模式：仍需拦截 Dangerous 级（黑灯），其余放行
-        // 安全红线: rm -rf /、mkfs、format c: 等整盘/系统级不可逆操作即使在 Bypass 下也必须拒绝
-        if (context.CurrentMode == PermissionMode.Bypass) {
-            if (TryRejectDangerousInBypass(context))
-                return;
+        using var modeScope = PermissionModeScope.Enter(context.CurrentMode);
 
-            // Bypass 只应绕过「普通权限」，不应绕过删除红线：file_delete / delete_path 一律拒绝。
-            // Shell 删除仍由 shell 防御链的 DeletionConfirmNode 兜底，这里只拦非 Shell 的专用删除工具。
-            var bypassDelete = DetectDeleteOperation(context);
-            if (bypassDelete is not null) {
-                context.Result = ToolPermissionCheckResult.Rejected(
-                    $"Bypass 模式禁止删除操作（{bypassDelete.SourceDescription}）。请切换到 Ask，或改用 delete_path 软删除（默认 .jcc/trash）。");
-                await RecordAuditAsync(context, CommandDangerLevel.Execution, new CommandRiskContext {
-                    ToolName = context.ToolName,
-                    Risks = [CommandRisk.FileDeletion],
-                    Details = bypassDelete.SourceDescription,
-                }, "RejectedBypassDelete").ConfigureAwait(false);
-                return;
+        // 预览只读：任何模式都放行，否则用户连「会删什么」都看不到。
+        if (IsDeletePathPreview(context)) {
+            if (_auditor is not null) {
+                await _auditor.Record(new CommandExecutionAuditEntry(
+                    DateTimeOffset.UtcNow,
+                    context.ToolName,
+                    CommandDangerLevel.LightValidation,
+                    context.CurrentMode,
+                    "DeletePreview",
+                    "delete_path 预览放行（未执行删除）")).ConfigureAwait(false);
             }
+            await next(context, ct).ConfigureAwait(false);
+            return;
+        }
+
+        // 无人值守（Bypass / Unattended）：删除不再由本中间件一刀切拒绝。
+        // 下层负责：工具层主管审核（delete_path / file_delete）、shell 删除硬闸、PowerShell 直拦。
+        if (context.CurrentMode is PermissionMode.Unattended or PermissionMode.Bypass) {
+            if (context.CurrentMode == PermissionMode.Bypass && TryRejectDangerousInBypass(context))
+                return;
 
             if (_auditor is not null) {
                 await _auditor.Record(new CommandExecutionAuditEntry(
@@ -72,8 +76,8 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
                     context.ToolName,
                     CommandDangerLevel.LightValidation,
                     context.CurrentMode,
-                    "Bypassed",
-                    "Bypass 模式放行")).ConfigureAwait(false);
+                    context.CurrentMode == PermissionMode.Bypass ? "Bypassed" : "UnattendedDelegated",
+                    "删除交由下层主管审核/硬闸处理")).ConfigureAwait(false);
             }
             await next(context, ct).ConfigureAwait(false);
             return;
@@ -204,8 +208,8 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
     }
 
 
-    /// <summary>
-    /// 检测非 Shell 工具的删除操作
+
+    /// <summary>检测非 Shell 工具的删除操作
     /// </summary>
     private DeleteOperationInfo? DetectDeleteOperation(PermissionCheckContext context) {
         for (var i = 0; i < _deleteDetectors.Count; i++) {

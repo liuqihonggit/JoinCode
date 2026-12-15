@@ -263,13 +263,14 @@ public sealed partial class AnalyticsService : ServiceEntity, IAnalyticsService,
     /// <param name="type">事件类型过滤（可选，默认不过滤）</param>
     /// <param name="limit">返回条数上限</param>
     /// <returns>按时间降序排列的事件列表</returns>
-    public List<AnalyticsEvent> GetEventHistory(AnalyticsEventType? type = null, int limit = WorkflowConstants.Analytics.DefaultEventHistoryLimit) {
+    public List<AnalyticsEvent> GetEventHistory(AnalyticsEventType? type = null, int? limit = null) {
+        var effectiveLimit = limit ?? WorkflowConstants.Analytics.DefaultEventHistoryLimit;
         var list = type.HasValue && _byType.TryGetValue(type.Value, out var typedList)
             ? typedList
             : _events;
 
         if (list.Count == 0) return new List<AnalyticsEvent>();
-        var take = Math.Min(limit, list.Count);
+        var take = Math.Min(effectiveLimit, list.Count);
         var result = new List<AnalyticsEvent>(take);
         for (var i = list.Count - 1; i >= 0 && result.Count < take; i--) {
             result.Add(list[i]);

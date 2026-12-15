@@ -476,7 +476,7 @@ public class PlanModeToolHandlers {
             RejectPlanStepCommand cmd => cmd.StepIndex < 0 ? "step_index 必须是非负数" : null,
             ModifyPlanStepCommand cmd => cmd.StepIndex < 0 ? "step_index 必须是非负数" : null,
             RemovePlanStepCommand cmd => cmd.StepIndex < 0 ? "step_index 必须是非负数" : null,
-            GetPlanHistoryCommand cmd => cmd.Limit is < 1 or > WorkflowConstants.Limits.DefaultSearchResultLimit ? $"limit 必须在1-{WorkflowConstants.Limits.DefaultSearchResultLimit}之间" : null,
+            GetPlanHistoryCommand cmd => cmd.Limit < 1 || cmd.Limit > WorkflowConstants.Limits.DefaultSearchResultLimit ? $"limit 必须在1-{WorkflowConstants.Limits.DefaultSearchResultLimit}之间" : null,
             _ => null
         };
     }

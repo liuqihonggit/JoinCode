@@ -76,13 +76,13 @@ public sealed partial class BridgeUIService : ServiceEntity {
     public Task<BridgeQRCodeData> GenerateQRDataAsync(
         string sessionId,
         string endpoint,
-        int ttlMs = WorkflowConstants.Bridge.DefaultQRTokenTtlMs,
+        int? ttlMs = null,
         CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(sessionId);
         ArgumentNullException.ThrowIfNull(endpoint);
 
         var token = GenerateAuthToken();
-        var expiresAt = _clock.GetUtcNowOffset().AddMilliseconds(ttlMs).ToUnixTimeMilliseconds();
+        var expiresAt = _clock.GetUtcNowOffset().AddMilliseconds(ttlMs ?? WorkflowConstants.Bridge.DefaultQRTokenTtlMs).ToUnixTimeMilliseconds();
 
         var qrData = new BridgeQRCodeData {
             SessionId = sessionId,

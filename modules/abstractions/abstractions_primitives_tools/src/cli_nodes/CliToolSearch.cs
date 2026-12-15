@@ -23,10 +23,10 @@ public static class CliToolSearch {
     }
 
     /// <summary>树里每行的摘要上限 — 分组节点的 summary 是前 3 个工具描述的拼接，不截断会占满一行。</summary>
-    private const int TreeSummaryLimit = 110;
+    private static readonly int TreeSummaryLimit = FeatureFlagCatalog.GetInt("CliToolSearch.TreeSummaryLimit"); // yaml默认 110
 
     /// <summary>搜索结果里的摘要上限 — 比目录树宽松，但仍要留住「一行看清是什么」的定位作用。</summary>
-    private const int ResultSummaryLimit = 180;
+    private static readonly int ResultSummaryLimit = FeatureFlagCatalog.GetInt("CliToolSearch.ResultSummaryLimit"); // yaml默认 180
 
     /// <summary>渲染目录树 — 分类即目录，节点即叶子；分组节点附带本地实现覆盖率。</summary>
     public static string RenderTree(IEnumerable<CliToolDescriptor> nodes) {

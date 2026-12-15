@@ -32,7 +32,7 @@ public partial class SleepToolHandlers {
                 .Build();
         }
 
-        const int maxDuration = 1800;
+        var maxDuration = FeatureFlagCatalog.GetInt("SleepToolHandlers.MaxDurationSeconds"); // yaml默认 1800
         if (duration_seconds > maxDuration) {
             return ToolResultBuilder.Error()
                 .WithText(L.T(StringKey.SleepDurationTooLarge, maxDuration))
@@ -162,7 +162,7 @@ public partial class SleepToolHandlers {
         }
 
         // 检查最大等待时间（30分钟）
-        const int maxWaitSeconds = 1800;
+        var maxWaitSeconds = FeatureFlagCatalog.GetInt("SleepToolHandlers.MaxWaitSeconds"); // yaml默认 1800
         if (waitDuration.TotalSeconds > maxWaitSeconds) {
             return ToolResultBuilder.Error()
                 .WithText(L.T(StringKey.SleepWaitTooLong, waitDuration.TotalMinutes, maxWaitSeconds / 60))

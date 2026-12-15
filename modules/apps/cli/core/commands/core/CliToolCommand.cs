@@ -323,7 +323,7 @@ internal static class CliToolCommand {
     /// 其后全部原样透传给工具（工具自己的 <c>--参数</c> 不在这里解释）。
     /// </summary>
     private static CallArguments ParseCallArguments(string[] args) {
-        const int defaultTimeoutSeconds = 180;
+        var defaultTimeoutSeconds = FeatureFlagCatalog.GetInt("CliToolCommand.DefaultTimeoutSeconds"); // yaml默认 180
         var names = new List<string>();
         var passThrough = new List<string>();
         string? explicitExe = null;

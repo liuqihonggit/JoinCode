@@ -491,7 +491,7 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         var end = Math.Min(allLines.Length, meta.ParentEndLine);
         if (end <= start) return result;
         var parentLines = allLines[start..end];
-        const int maxLines = 2000;
+        var maxLines = FeatureFlagCatalog.GetInt("EmbeddingIndex.MaxParentLines"); // yaml默认 2000
         if (parentLines.Length > maxLines) {
             parentLines = parentLines[..maxLines];
         }

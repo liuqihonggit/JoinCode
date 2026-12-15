@@ -20,7 +20,8 @@ public static class CronCreateToolPrompt {
     /// <summary>
     /// 获取工具提示词
     /// </summary>
-    public static string GetPrompt(bool durableEnabled, double defaultMaxAgeDays = WorkflowConstants.Worktree.StaleTimeoutDays) {
+    public static string GetPrompt(bool durableEnabled, double? defaultMaxAgeDays = null) {
+        var maxAgeDays = defaultMaxAgeDays ?? WorkflowConstants.Worktree.StaleTimeoutDays;
         var durabilitySection = durableEnabled
             ? $@"## 持久性
 
@@ -64,7 +65,7 @@ public static class CronCreateToolPrompt {
 
 作业仅在 REPL 空闲时（不在查询中）触发。{durableRuntimeNote}调度器在你选择的任何时间上添加一个小的确定性抖动：重复任务在其周期最多 10% 后触发（最多 15 分钟）；落在 :00 或 :30 的一次性任务最多提前 90 秒触发。选择非整点分钟仍然是更大的杠杆。
 
-重复任务在 {defaultMaxAgeDays} 天后自动过期 —— 它们最后一次触发，然后被删除。这限制了会话生命周期。在安排重复作业时告诉用户关于 {defaultMaxAgeDays} 天的限制。
+重复任务在 {maxAgeDays} 天后自动过期 —— 它们最后一次触发，然后被删除。这限制了会话生命周期。在安排重复作业时告诉用户关于 {maxAgeDays} 天的限制。
 
 返回一个你可以传递给 CronDelete 的作业 ID。";
     }

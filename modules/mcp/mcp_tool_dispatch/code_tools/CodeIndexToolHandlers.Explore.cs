@@ -146,8 +146,8 @@ public sealed partial class CodeIndexToolHandlers {
 
                 if (include_graph && r.ContainedSymbolFqns.Count > 0) {
                     var graphWritten = false;
-                    const int FqnLimit = 5;
-                    const int EdgeLimit = 2;
+                    var FqnLimit = FeatureFlagCatalog.GetInt("CodeIndexToolHandlers.FqnLimit"); // yaml默认 5
+                    var EdgeLimit = FeatureFlagCatalog.GetInt("CodeIndexToolHandlers.EdgeLimit"); // yaml默认 2
                     var fqnProcessed = 0;
                     foreach (var fqn in r.ContainedSymbolFqns) {
                         if (fqnProcessed >= FqnLimit) break;

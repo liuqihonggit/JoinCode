@@ -23,7 +23,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
         // 多 job: Channel 并行合并(Actor 邮箱模型),每个 job 走缓存
         // 并发限制参数化,避免 GitHub API 二级限速(对齐旧系统 TryDownloadJobsAsync)
         // 批量写入: 每 256 行一批,把「每行一次 SemaphoreSlim 等待 + 续体调度」压成 1/256
-        const int LineBatchSize = 256;
+        var LineBatchSize = FeatureFlagCatalog.GetInt("GitHubRunLogFilterRunner.LineBatchSize"); // yaml默认 256
         var channel = Channel.CreateBounded<List<string>>(new BoundedChannelOptions(64) {
             FullMode = BoundedChannelFullMode.Wait,
             SingleReader = true,

@@ -6130,3 +6130,262 @@ parameters:
     fail_safe: true
     group: abstractions
     description: "活动运行时钟的挂起检测阈值（毫秒）"
+  - key: CliToolSearch.TreeSummaryLimit
+    env: JCC_PARAM_CLI_TOOL_SEARCH_TREE_SUMMARY_LIMIT
+    type: int
+    default: 110
+    fail_safe: true
+    group: tools
+    description: "工具搜索结果目录树每行摘要字符上限"
+  - key: CliToolSearch.ResultSummaryLimit
+    env: JCC_PARAM_CLI_TOOL_SEARCH_RESULT_SUMMARY_LIMIT
+    type: int
+    default: 180
+    fail_safe: true
+    group: tools
+    description: "工具搜索结果摘要字符上限"
+  - key: LspCommands.MaxLspFileSizeBytes
+    env: JCC_PARAM_LSP_COMMANDS_MAX_LSP_FILE_SIZE_BYTES
+    type: int
+    default: 10000000
+    fail_safe: true
+    group: tools
+    description: "lsp 打开文件的大小上限（字节）"
+  - key: FilePatchCommands.TruncateAt
+    env: JCC_PARAM_FILE_PATCH_COMMANDS_TRUNCATE_AT
+    type: int
+    default: 120
+    fail_safe: true
+    group: tools
+    description: "补丁应用输出行截断长度"
+  - key: MediaCommands.MoveSteps
+    env: JCC_PARAM_MEDIA_COMMANDS_MOVE_STEPS
+    type: int
+    default: 20
+    fail_safe: true
+    group: tools
+    description: "鼠标移动插值步数（越大越平滑）"
+  - key: SearchCommands.DefaultHeadLimit
+    env: JCC_PARAM_SEARCH_COMMANDS_DEFAULT_HEAD_LIMIT
+    type: int
+    default: 250
+    fail_safe: true
+    group: tools
+    description: "search 工具默认返回条数上限"
+  - key: SearchCommands.MaxOutputChars
+    env: JCC_PARAM_SEARCH_COMMANDS_MAX_OUTPUT_CHARS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: tools
+    description: "search 工具输出字符上限（防止一次搜索灌满上下文）"
+  - key: SystemCommands.MaxSleepSeconds
+    env: JCC_PARAM_SYSTEM_COMMANDS_MAX_SLEEP_SECONDS
+    type: int
+    default: 1800
+    fail_safe: true
+    group: tools
+    description: "sleep 单次等待时长上限（秒）"
+  - key: WebCommands.MinChunkBytes
+    env: JCC_PARAM_WEB_COMMANDS_MIN_CHUNK_BYTES
+    type: int
+    default: 1048576
+    fail_safe: true
+    group: tools
+    description: "web 抓取内容分块的最小块大小（字节）"
+  - key: CliToolCommand.DefaultTimeoutSeconds
+    env: JCC_PARAM_CLI_TOOL_COMMAND_DEFAULT_TIMEOUT_SECONDS
+    type: int
+    default: 180
+    fail_safe: true
+    group: apps
+    description: "cli 工具调用默认超时（秒）"
+  - key: CompactCommand.MaxPtRetries
+    env: JCC_PARAM_COMPACT_COMMAND_MAX_PT_RETRIES
+    type: int
+    default: 3
+    fail_safe: true
+    group: composition
+    description: "上下文过长时自动精简后的最大重试次数"
+  - key: CodeIndexer.MmapThresholdBytes
+    env: JCC_PARAM_CODE_INDEXER_MMAP_THRESHOLD_BYTES
+    type: long
+    default: 1048576
+    fail_safe: true
+    group: perception
+    description: "大文件使用 mmap 零拷贝读取的阈值（字节）"
+  - key: GitHubRunLogFetcher.MaxNonSuccessDisplay
+    env: JCC_PARAM_GIT_HUB_RUN_LOG_FETCHER_MAX_NON_SUCCESS_DISPLAY
+    type: int
+    default: 25
+    fail_safe: true
+    group: tools
+    description: "失败 job 最多显示数量（避免触发结果折叠）"
+  - key: GitHubRunLogFetcher.MaxSuccessDisplay
+    env: JCC_PARAM_GIT_HUB_RUN_LOG_FETCHER_MAX_SUCCESS_DISPLAY
+    type: int
+    default: 5
+    fail_safe: true
+    group: tools
+    description: "成功 job 最多显示数量（--all 除外）"
+  - key: SleepToolHandlers.MaxDurationSeconds
+    env: JCC_PARAM_SLEEP_TOOL_HANDLERS_MAX_DURATION_SECONDS
+    type: int
+    default: 1800
+    fail_safe: true
+    group: mcp
+    description: "sleep 工具 duration_seconds 上限（秒）"
+  - key: SleepToolHandlers.MaxWaitSeconds
+    env: JCC_PARAM_SLEEP_TOOL_HANDLERS_MAX_WAIT_SECONDS
+    type: int
+    default: 1800
+    fail_safe: true
+    group: mcp
+    description: "wait 工具最长等待上限（秒）"
+  - key: CodeIndexToolHandlers.FqnLimit
+    env: JCC_PARAM_CODE_INDEX_TOOL_HANDLERS_FQN_LIMIT
+    type: int
+    default: 5
+    fail_safe: true
+    group: mcp
+    description: "explore 图扩展处理的 FQN 数量上限"
+  - key: CodeIndexToolHandlers.EdgeLimit
+    env: JCC_PARAM_CODE_INDEX_TOOL_HANDLERS_EDGE_LIMIT
+    type: int
+    default: 2
+    fail_safe: true
+    group: mcp
+    description: "explore 图扩展处理的每条 FQN 边数上限"
+  - key: WorkflowConstants.Bridge.DefaultQRTokenTtlMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_BRIDGE_DEFAULT_QR_TOKEN_TTL_MS
+    type: int
+    default: 300000
+    fail_safe: true
+    group: abstractions
+    description: "Bridge QR 令牌默认有效期（毫秒）"
+  - key: WorkflowConstants.Cache.MaxCacheItems
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CACHE_MAX_CACHE_ITEMS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: abstractions
+    description: "缓存/消息总线每通道最大条目数"
+  - key: WorkflowConstants.Worktree.StaleTimeoutDays
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_WORKTREE_STALE_TIMEOUT_DAYS
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "worktree 过期天数"
+  - key: WorkflowConstants.ToolExecution.MaxOutputLength
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_MAX_OUTPUT_LENGTH
+    type: int
+    default: 10000
+    fail_safe: true
+    group: abstractions
+    description: "工具输出最大长度（字符）"
+  - key: WorkflowConstants.ToolExecution.PowerShellDefaultTimeoutMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_POWER_SHELL_DEFAULT_TIMEOUT_MS
+    type: int
+    default: 300000
+    fail_safe: true
+    group: abstractions
+    description: "PowerShell 工具默认超时（毫秒）"
+  - key: WorkflowConstants.ToolExecution.PowerShellMaxTimeoutMs
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_TOOL_EXECUTION_POWER_SHELL_MAX_TIMEOUT_MS
+    type: int
+    default: 600000
+    fail_safe: true
+    group: abstractions
+    description: "PowerShell 工具最大超时（毫秒）"
+  - key: WorkflowConstants.ContextCompression.LineCountThreshold
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_CONTEXT_COMPRESSION_LINE_COUNT_THRESHOLD
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "结果折叠的行数阈值"
+  - key: WorkflowConstants.Analytics.DefaultEventHistoryLimit
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_ANALYTICS_DEFAULT_EVENT_HISTORY_LIMIT
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "分析事件历史默认返回条数上限"
+  - key: WorkflowConstants.Dream.MaxTurns
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_DREAM_MAX_TURNS
+    type: int
+    default: 30
+    fail_safe: true
+    group: abstractions
+    description: "Dream 任务保留的最大回合数"
+  - key: WorkflowConstants.Limits.DefaultSearchResultLimit
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_LIMITS_DEFAULT_SEARCH_RESULT_LIMIT
+    type: int
+    default: 100
+    fail_safe: true
+    group: abstractions
+    description: "默认搜索结果条数上限"
+  - key: WorkflowConstants.Collapse.ShortTextThreshold
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_COLLAPSE_SHORT_TEXT_THRESHOLD
+    type: int
+    default: 200
+    fail_safe: true
+    group: abstractions
+    description: "折叠分类：短文本字符阈值"
+  - key: WorkflowConstants.Collapse.LongTextThreshold
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_COLLAPSE_LONG_TEXT_THRESHOLD
+    type: int
+    default: 2000
+    fail_safe: true
+    group: abstractions
+    description: "折叠分类：长文本字符阈值"
+  - key: WorkflowConstants.Collapse.ListItemThreshold
+    env: JCC_PARAM_WORKFLOW_CONSTANTS_COLLAPSE_LIST_ITEM_THRESHOLD
+    type: int
+    default: 10
+    fail_safe: true
+    group: abstractions
+    description: "折叠分类：列表/代码行数阈值"
+  - key: InsightsCommand.ChunkSize
+    env: JCC_PARAM_INSIGHTS_COMMAND_CHUNK_SIZE
+    type: int
+    default: 25000
+    fail_safe: true
+    group: composition
+    description: "洞察命令分析转录文本的分块大小（字符）"
+  - key: ExecuteCommand.MaxOutputDetailChars
+    env: JCC_PARAM_EXECUTE_COMMAND_MAX_OUTPUT_DETAIL_CHARS
+    type: int
+    default: 4000
+    fail_safe: true
+    group: composition
+    description: "工具执行结果详情输出截断长度（字符）"
+  - key: LspToolHandlers.BatchSize
+    env: JCC_PARAM_LSP_TOOL_HANDLERS_BATCH_SIZE
+    type: int
+    default: 50
+    fail_safe: true
+    group: mcp
+    description: "LSP 批量请求每批路径数"
+  - key: EmbeddingIndex.MaxParentLines
+    env: JCC_PARAM_EMBEDDING_INDEX_MAX_PARENT_LINES
+    type: int
+    default: 2000
+    fail_safe: true
+    group: perception
+    description: "嵌入索引父级上下文的最大行数"
+  - key: GitHubToolHandlers.WaitLogMaxLines
+    env: JCC_PARAM_GIT_HUB_TOOL_HANDLERS_WAIT_LOG_MAX_LINES
+    type: int
+    default: 200
+    fail_safe: true
+    group: tools
+    description: "gh 运行等待日志输出最大行数"
+  - key: GitHubRunLogFilterRunner.LineBatchSize
+    env: JCC_PARAM_GIT_HUB_RUN_LOG_FILTER_RUNNER_LINE_BATCH_SIZE
+    type: int
+    default: 256
+    fail_safe: true
+    group: tools
+    description: "gh 日志过滤流式读取批大小"

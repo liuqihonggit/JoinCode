@@ -17,7 +17,7 @@ public interface IAnalyticsService {
     /// <summary>获取使用量报告。</summary>
     UsageStatisticsReport GetUsageReport(int? days = null);
     /// <summary>获取事件历史。</summary>
-    List<AnalyticsEvent> GetEventHistory(AnalyticsEventType? type = null, int limit = WorkflowConstants.Analytics.DefaultEventHistoryLimit);
+    List<AnalyticsEvent> GetEventHistory(AnalyticsEventType? type = null, int? limit = null);
     /// <summary>清除历史数据。</summary>
     void ClearHistory(int? olderThanDays = null);
     /// <summary>异步导出数据。</summary>

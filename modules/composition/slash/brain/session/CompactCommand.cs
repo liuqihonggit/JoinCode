@@ -41,7 +41,7 @@ public sealed class CompactCommand : ChatCommandBase {
         TerminalHelper.WriteLine("正在压缩上下文...");
 
         // 对齐 TS: truncateHeadForPTLRetry — compact 自身 PTL 时丢弃最旧消息重试（最多 3 次）
-        const int maxPtRetries = 3;
+        var maxPtRetries = FeatureFlagCatalog.GetInt("CompactCommand.MaxPtRetries"); // yaml默认 3
         var contextManager = context.Services?.GetService(typeof(IChatContextManager)) as IChatContextManager;
 
         // 对齐基准侧 commands/compact/compact.ts:153 — 压缩开始时触发 system/status 事件

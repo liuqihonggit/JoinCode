@@ -454,7 +454,7 @@ public class LspToolHandlers {
         var ignored = new HashSet<string>();
         if (paths.Count == 0) return ignored;
 
-        const int batchSize = 50;
+        var batchSize = FeatureFlagCatalog.GetInt("LspToolHandlers.BatchSize"); // yaml默认 50
         for (var i = 0; i < paths.Count; i += batchSize) {
             var batch = paths.Skip(i).Take(batchSize).ToList();
             var args = string.Join(" ", new[] { "check-ignore" }.Concat(batch.Select(p => $"\"{p}\"")));

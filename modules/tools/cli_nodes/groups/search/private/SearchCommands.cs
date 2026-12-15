@@ -16,8 +16,8 @@ namespace JoinCode.CliNode.Search;
 /// </summary>
 internal static class SearchCommands {
     /// <summary>与宿主 GlobMaxResultSizeChars 同量级的输出上限，防止一次搜索把上下文灌满。</summary>
-    private const int MaxOutputChars = 60_000;
-    private const int DefaultHeadLimit = 250;
+    private static readonly int MaxOutputChars = FeatureFlagCatalog.GetInt("SearchCommands.MaxOutputChars"); // yaml默认 60000
+    private static readonly int DefaultHeadLimit = FeatureFlagCatalog.GetInt("SearchCommands.DefaultHeadLimit"); // yaml默认 250
 
     private static readonly FrozenDictionary<string, CliNodeHandler> Handlers =
         new Dictionary<string, CliNodeHandler>(StringComparer.Ordinal) {

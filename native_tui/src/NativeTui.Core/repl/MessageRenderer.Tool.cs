@@ -32,7 +32,7 @@ public static partial class MessageRenderer
     /// 单一实现源 — 工具行 / 聚合摘要行 / 子代理组头共用。</summary>
     internal static string BulletChar(bool isActive, bool hasError, long animTimeMs)
     {
-        const int BlinkIntervalMs = 600;
+        var BlinkIntervalMs = TuiParams.GetInt("MessageRenderer.ToolBlinkIntervalMs"); // yaml默认 600
         return hasError || !isActive || animTimeMs / BlinkIntervalMs % 2 == 0 ? Figures.MessageBullet : " ";
     }
 
@@ -461,7 +461,7 @@ public static partial class MessageRenderer
     /// </summary>
     public static void RenderCollapsedGroupSummary(Screen screen, Rect frame, Theme theme, string text, bool isActive, long animTimeMs)
     {
-        const int BlinkIntervalMs = 600;
+        var BlinkIntervalMs = TuiParams.GetInt("MessageRenderer.ToolBlinkIntervalMs"); // yaml默认 600
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var bullet = !isActive || animTimeMs / BlinkIntervalMs % 2 == 0 ? Figures.MessageBullet : " ";
         screen.WriteText(frame.Y, frame.X, $"{bullet} ", dim, frame.Right);

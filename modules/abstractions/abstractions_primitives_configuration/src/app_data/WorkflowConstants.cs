@@ -42,14 +42,14 @@ public static class WorkflowConstants {
         public static readonly int DefaultMessageDeduplicationCapacity = FeatureFlagCatalog.GetInt("WorkflowConstants.Bridge.DefaultMessageDeduplicationCapacity"); // yaml默认 1000
         public static readonly int ReconnectDelayMs = FeatureFlagCatalog.GetInt("WorkflowConstants.Bridge.ReconnectDelayMs"); // yaml默认 1000
         public static readonly int MaxReconnectDelayMs = FeatureFlagCatalog.GetInt("WorkflowConstants.Bridge.MaxReconnectDelayMs"); // yaml默认 30000
-        public const int DefaultQRTokenTtlMs = 300000;
+        public static readonly int DefaultQRTokenTtlMs = FeatureFlagCatalog.GetInt("WorkflowConstants.Bridge.DefaultQRTokenTtlMs"); // yaml默认 300000
     }
 
     /// <summary>
     /// 缓存相关常量
     /// </summary>
     public static class Cache {
-        public const int MaxCacheItems = 1000;
+        public static readonly int MaxCacheItems = FeatureFlagCatalog.GetInt("WorkflowConstants.Cache.MaxCacheItems"); // yaml默认 1000
         public static readonly int ContextCacheExpirationMinutes = FeatureFlagCatalog.GetInt("WorkflowConstants.Cache.ContextCacheExpirationMinutes"); // yaml默认 30
         public static readonly int ToolInfoCacheExpirationMinutes = FeatureFlagCatalog.GetInt("WorkflowConstants.Cache.ToolInfoCacheExpirationMinutes"); // yaml默认 30
     }
@@ -58,7 +58,7 @@ public static class WorkflowConstants {
     /// Worktree 相关常量
     /// </summary>
     public static class Worktree {
-        public const int StaleTimeoutDays = 30;
+        public static readonly int StaleTimeoutDays = FeatureFlagCatalog.GetInt("WorkflowConstants.Worktree.StaleTimeoutDays"); // yaml默认 30
         /// <summary>获取默认 worktree 目录路径。</summary>
         public static string DefaultWorktreesDirectory => AppDataConstants.AppDataFolder + "/" + AppDataConstants.WorktreesFolderName;
     }
@@ -68,8 +68,8 @@ public static class WorkflowConstants {
     /// </summary>
     public static class ToolExecution {
         public static readonly int DefaultTimeoutMs = FeatureFlagCatalog.GetInt("WorkflowConstants.ToolExecution.DefaultTimeoutMs"); // yaml默认 30000
-        public const int MaxOutputLength = 10000;
-        public const int PowerShellDefaultTimeoutMs = 300000;
+        public static readonly int MaxOutputLength = FeatureFlagCatalog.GetInt("WorkflowConstants.ToolExecution.MaxOutputLength"); // yaml默认 10000
+        public static readonly int PowerShellDefaultTimeoutMs = FeatureFlagCatalog.GetInt("WorkflowConstants.ToolExecution.PowerShellDefaultTimeoutMs"); // yaml默认 300000
     }
 
     /// <summary>
@@ -88,14 +88,14 @@ public static class WorkflowConstants {
         public static readonly int MaxReferenceEntries = FeatureFlagCatalog.GetInt("WorkflowConstants.ContextCompression.MaxReferenceEntries"); // yaml默认 100
         public static readonly int MinCompressionThreshold = FeatureFlagCatalog.GetInt("WorkflowConstants.ContextCompression.MinCompressionThreshold"); // yaml默认 100
         public static readonly int MaxHistorySize = FeatureFlagCatalog.GetInt("WorkflowConstants.ContextCompression.MaxHistorySize"); // yaml默认 100
-        public const int LineCountThreshold = 30;
+        public static readonly int LineCountThreshold = FeatureFlagCatalog.GetInt("WorkflowConstants.ContextCompression.LineCountThreshold"); // yaml默认 30
     }
 
     /// <summary>
     /// 分析服务常量
     /// </summary>
     public static class Analytics {
-        public const int DefaultEventHistoryLimit = 100;
+        public static readonly int DefaultEventHistoryLimit = FeatureFlagCatalog.GetInt("WorkflowConstants.Analytics.DefaultEventHistoryLimit"); // yaml默认 100
         public static readonly int MaxEvents = FeatureFlagCatalog.GetInt("WorkflowConstants.Analytics.MaxEvents"); // yaml默认 10000
     }
 
@@ -111,7 +111,7 @@ public static class WorkflowConstants {
     /// Dream 任务常量
     /// </summary>
     public static class Dream {
-        public const int MaxTurns = 30;
+        public static readonly int MaxTurns = FeatureFlagCatalog.GetInt("WorkflowConstants.Dream.MaxTurns"); // yaml默认 30
     }
 
     /// <summary>
@@ -185,7 +185,7 @@ public static class WorkflowConstants {
         public static readonly int LineLengthMax = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.LineLengthMax"); // yaml默认 120
         public static readonly int ExecutionHistoryMax = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.ExecutionHistoryMax"); // yaml默认 100
         public static readonly int BufferSizeBytes = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.BufferSizeBytes"); // yaml默认 8192
-        public const int DefaultSearchResultLimit = 100;
+        public static readonly int DefaultSearchResultLimit = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.DefaultSearchResultLimit"); // yaml默认 100
         public static readonly int DefaultGrepResultLimit = FeatureFlagCatalog.GetInt("WorkflowConstants.Limits.DefaultGrepResultLimit"); // yaml默认 250
 
         /// <summary>
@@ -220,8 +220,8 @@ public static class WorkflowConstants {
     /// 折叠分类器常量
     /// </summary>
     public static class Collapse {
-        public const int ShortTextThreshold = 200;
-        public const int LongTextThreshold = 2000;
-        public const int ListItemThreshold = 10;
+        public static readonly int ShortTextThreshold = FeatureFlagCatalog.GetInt("WorkflowConstants.Collapse.ShortTextThreshold"); // yaml默认 200
+        public static readonly int LongTextThreshold = FeatureFlagCatalog.GetInt("WorkflowConstants.Collapse.LongTextThreshold"); // yaml默认 2000
+        public static readonly int ListItemThreshold = FeatureFlagCatalog.GetInt("WorkflowConstants.Collapse.ListItemThreshold"); // yaml默认 10
     }
 }

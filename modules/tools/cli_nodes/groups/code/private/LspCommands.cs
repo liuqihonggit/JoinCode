@@ -8,7 +8,7 @@
 namespace JoinCode.CliNode.Code;
 
 internal static partial class CodeCommands {
-    private const int MaxLspFileSizeBytes = 10_000_000;
+    private static readonly int MaxLspFileSizeBytes = FeatureFlagCatalog.GetInt("LspCommands.MaxLspFileSizeBytes"); // yaml默认 10000000
 
     // ==================== lsp 工具入口 ====================
 

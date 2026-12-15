@@ -50,13 +50,13 @@ internal sealed class GitHubRunLogFetcher {
             .Where(j => j.severity == CiJobSeverity.Success)
             .OrderBy(j => j.Name)
             .ToList();
-        const int maxSuccessDisplay = 5;
+        var maxSuccessDisplay = FeatureFlagCatalog.GetInt("GitHubRunLogFetcher.MaxSuccessDisplay"); // yaml默认 5
         var effectiveMaxSuccess = all ? int.MaxValue : maxSuccessDisplay;
         var displayedSuccess = successJobs.Take(effectiveMaxSuccess).ToList();
         var omittedSuccess = successCount - displayedSuccess.Count;
 
         // 缺陷5: 限制非成功 job 显示数量,避免超 2000 字符触发 McpResultCollapseClassifier 折叠
-        const int maxNonSuccessDisplay = 25;
+        var maxNonSuccessDisplay = FeatureFlagCatalog.GetInt("GitHubRunLogFetcher.MaxNonSuccessDisplay"); // yaml默认 25
         var displayedNonSuccess = nonSuccess.Take(maxNonSuccessDisplay).ToList();
         var omittedNonSuccess = nonSuccess.Count - displayedNonSuccess.Count;
 

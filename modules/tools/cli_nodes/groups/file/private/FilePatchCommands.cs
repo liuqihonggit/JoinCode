@@ -13,7 +13,7 @@ namespace JoinCode.CliNode.File;
 /// </summary>
 internal static partial class FilePatchCommands {
     private const int MaxDiagnosticDiffs = 5;
-    private const int TruncateAt = 120;
+    private static readonly int TruncateAt = FeatureFlagCatalog.GetInt("FilePatchCommands.TruncateAt"); // yaml默认 120
 
     public static Task<int> ApplyPatchAsync(IReadOnlyDictionary<string, string> options, CancellationToken ct) {
         ct.ThrowIfCancellationRequested();

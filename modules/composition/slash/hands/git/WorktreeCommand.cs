@@ -61,7 +61,15 @@ public sealed class WorktreeCommand : ChatCommandBase {
         var sessions = await worktreeService.GetAllSessionsAsync(context.CancellationToken).ConfigureAwait(false);
 
         if (worktrees.Count == 0) {
-            TerminalHelper.WriteLine("没有找到任何 worktree");
+            // 「没有 worktree」和「git 不可用」是两码事：后者要给原因，
+            // 否则用户看到「没有找到任何 worktree」会以为没建过（真机：git 不在 PATH 时就是这样）
+            var cwd = context.GetCommandServices().FileSystem.GetCurrentDirectory();
+            var gitRoot = await worktreeService.FindGitRootAsync(cwd, context.CancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(gitRoot)) {
+                TerminalHelper.WriteLine($"当前目录不在 Git 仓库内（{cwd}），没有 worktree 可列");
+            } else {
+                TerminalHelper.WriteLine($"没有拿到 worktree 列表（{gitRoot}）— git 可能不可用，确认 git 在 PATH 中（/doctor 可检查环境）");
+            }
             return;
         }
 

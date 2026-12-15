@@ -5,9 +5,11 @@ namespace JoinCode.Cli.Display;
 /// <para>替代 AddConsole（AnsiLogConsole 在构造时捕获 Console.Out，可能绕过 SetOut 重定向）。</para>
 /// <para>格式对齐 AddConsole 的 simple formatter：warn: CategoryName[EventId]\n      Message</para>
 /// <para>架构决策见 ADR 0100。</para>
+/// <para>无 ConsoleActor 的路径（-p 非交互 / mcp serve / bridge）经 <see cref="WriteToStderr"/> 走同一套格式与堆栈规则 —
+/// 否则引擎回退到 AddConsole，异常堆栈整段打在用户屏幕上（真机：git 不在 PATH 时 /worktree 打出 6 行 at ...）。</para>
 /// </summary>
 public sealed class ConsoleActorLoggerProvider : ILoggerProvider {
-    private readonly ConsoleActor _actor;
+    private readonly Action<string> _writeLine;
     private readonly LogLevel _minLevel;
 
     /// <summary>
@@ -15,17 +17,31 @@ public sealed class ConsoleActorLoggerProvider : ILoggerProvider {
     /// </summary>
     /// <param name="actor">ConsoleActor 实例，logger 输出将经过其串行化</param>
     /// <param name="minLevel">最低日志级别，低于此级别的日志被丢弃</param>
-    public ConsoleActorLoggerProvider(ConsoleActor actor, LogLevel minLevel = LogLevel.Warning) {
-        _actor = actor;
+    public ConsoleActorLoggerProvider(ConsoleActor actor, LogLevel minLevel = LogLevel.Warning)
+        : this(actor.WriteLine, minLevel) {
+    }
+
+    /// <summary>
+    /// 构造 LoggerProvider — 直接写文本输出（无 Actor 的终端路径传 <see cref="WriteToStderr"/>）
+    /// </summary>
+    /// <param name="writeLine">写出一行文本的委托</param>
+    /// <param name="minLevel">最低日志级别，低于此级别的日志被丢弃</param>
+    public ConsoleActorLoggerProvider(Action<string> writeLine, LogLevel minLevel = LogLevel.Warning) {
+        _writeLine = writeLine;
         _minLevel = minLevel;
     }
+
+    /// <summary>
+    /// 无 ConsoleActor 时的终端出口 — 写 stderr（与引擎原 AddConsole 的 LogToStandardErrorThreshold=Trace 一致，不污染 stdout 的 JSON 输出）
+    /// </summary>
+    public static Action<string> WriteToStderr => static text => Console.Error.WriteLine(text);
 
     /// <summary>
     /// 创建指定分类名称的 logger 实例
     /// </summary>
     /// <param name="name">logger 分类名称</param>
-    /// <returns>绑定到 ConsoleActor 的 logger 实例</returns>
-    public ILogger CreateLogger(string name) => new ConsoleActorLogger(name, _actor, _minLevel);
+    /// <returns>绑定到输出的 logger 实例</returns>
+    public ILogger CreateLogger(string name) => new ConsoleActorLogger(name, _writeLine, _minLevel);
 
     /// <summary>
     /// 释放资源 — 无托管资源需要释放
@@ -35,12 +51,12 @@ public sealed class ConsoleActorLoggerProvider : ILoggerProvider {
 
 internal sealed class ConsoleActorLogger : ILogger {
     private readonly string _name;
-    private readonly ConsoleActor _actor;
+    private readonly Action<string> _writeLine;
     private readonly LogLevel _minLevel;
 
-    internal ConsoleActorLogger(string name, ConsoleActor actor, LogLevel minLevel) {
+    internal ConsoleActorLogger(string name, Action<string> writeLine, LogLevel minLevel) {
         _name = name;
-        _actor = actor;
+        _writeLine = writeLine;
         _minLevel = minLevel;
     }
 
@@ -95,6 +111,6 @@ internal sealed class ConsoleActorLogger : ILogger {
             }
         }
 
-        _actor.WriteLine(sb.ToString());
+        _writeLine(sb.ToString());
     }
 }

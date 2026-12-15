@@ -98,6 +98,42 @@ public sealed class WorktreeCommandTests {
     }
 
     [Fact]
+    public async Task Execute_List_WhenNotInGitRepo_SaysNotInRepo() {
+        var worktreeService = Mock.Get(CreateMockWorktreeService());
+        worktreeService.Setup(s => s.FindGitRootAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string?)null);
+
+        var output = await RunCaptureAsync(CreateContext("list", worktreeService.Object));
+
+        output.Should().Contain("不在 Git 仓库内", "空列表的真实原因是当前目录不在 Git 仓库里");
+        output.Should().NotContain("没有找到任何 worktree", "不能把「不在仓库内」说成「没有 worktree」");
+    }
+
+    [Fact]
+    public async Task Execute_List_InsideRepoButEmpty_PointsToGitAvailability() {
+        var worktreeService = Mock.Get(CreateMockWorktreeService());
+        worktreeService.Setup(s => s.FindGitRootAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Path.Combine(Path.GetTempPath(), "repo"));
+
+        var output = await RunCaptureAsync(CreateContext("list", worktreeService.Object));
+
+        output.Should().Contain("没有拿到 worktree 列表", "在仓库内但列表为空 = git 命令失败，不是「没有 worktree」");
+        output.Should().Contain("git").And.Contain("/doctor", "应说明 git 可能不可用并给出检查入口");
+    }
+
+    private static async Task<string> RunCaptureAsync(ChatCommandContext context) {
+        var originalOut = Console.Out;
+        using var writer = new StringWriter();
+        try {
+            JoinCode.Cli.TerminalHelper.SetOut(writer);
+            await new WorktreeCommand().ExecuteAsync(context).ConfigureAwait(true);
+        } finally {
+            JoinCode.Cli.TerminalHelper.SetOut(originalOut);
+        }
+        return writer.ToString();
+    }
+
+    [Fact]
     public async Task Execute_WithLsAlias_Should_Return_Continue() {
         // CrudActionEnumConstants.Ls("ls") → ListWorktreesAsync (走 List 相同分支)
         var worktreeService = CreateMockWorktreeService();

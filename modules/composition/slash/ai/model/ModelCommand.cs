@@ -83,7 +83,7 @@ public sealed class ModelCommand : ChatCommandBase {
             if (models.Length == 0) {
                 TerminalHelper.WriteLine("  （该供应商没有可用模型）");
                 WriteMissingCredentialHint(context);
-                WriteEmptyModelsHint();
+                WriteEmptyModelsHint(provider);
             }
             for (var i = 0; i < models.Length; i++) {
                 var marker = models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase) ? " *" : "";
@@ -102,7 +102,7 @@ public sealed class ModelCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}该供应商没有可用模型，无法打开选择器。{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"当前模型: {ModelLabel(currentModelId)}");
             WriteMissingCredentialHint(context);
-            WriteEmptyModelsHint();
+            WriteEmptyModelsHint(provider);
             return ChatCommandResult.Continue();
         }
 
@@ -232,9 +232,14 @@ public sealed class ModelCommand : ChatCommandBase {
     /// <summary>
     /// 空模型清单的可执行排查路径 — 只写「该供应商没有可用模型」会让用户卡住：
     /// 既可能是没登录，也可能是 Hub 尚未拉到目录或 /vendor 选错。
+    /// <para>Hub 模式下 /vendor 不生效（供应商与模型由 Hub 下发），这时指向 /doctor 而不是让用户白切一遍。</para>
     /// </summary>
-    private static void WriteEmptyModelsHint() {
-        TerminalHelper.WriteLine($"{TerminalColors.Muted}可运行 /status 查看 API 密钥状态，或 /vendor 切换供应商后重试{AnsiStyleEnumConstants.Reset}");
+    /// <param name="provider">当前供应商（Hub 模式下为 hub）。</param>
+    private static void WriteEmptyModelsHint(string provider) {
+        var isHubMode = string.Equals(provider, ProtocolKind.Hub.ToValue(), StringComparison.OrdinalIgnoreCase);
+        TerminalHelper.WriteLine(isHubMode
+            ? $"{TerminalColors.Muted}Hub 没有下发可用模型 — 运行 /doctor 查看 Hub 与凭据状态（Hub 模式下 /vendor 不生效）{AnsiStyleEnumConstants.Reset}"
+            : $"{TerminalColors.Muted}可运行 /status 查看 API 密钥状态，或 /vendor 切换供应商后重试{AnsiStyleEnumConstants.Reset}");
     }
 
     private static string ResolveModelDisplayName(IModelCatalog? catalog, string provider, string modelId) {

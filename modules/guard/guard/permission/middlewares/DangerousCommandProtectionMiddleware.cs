@@ -213,7 +213,7 @@ public sealed partial class DangerousCommandProtectionMiddleware : ServiceEntity
 
     /// <summary>
     /// 处理删除操作 — 复用 FileDeletionRiskHandler 的消息构建逻辑
-    /// <para>Unattended 没有宿主可确认：红灯删除自动执行并写审计，避免管道返回 null 被兜底成 ask。</para>
+    /// <para>Unattended/Bypass 在 InvokeAsync 顶部已委托下层；本方法只处理 Auto/Ask/Plan，Unattended 分支仅作 fail-closed 防御。</para>
     /// </summary>
     private async ValueTask HandleDeleteOperationAsync(PermissionCheckContext context, DeleteOperationInfo deleteInfo) {
         var handler = _riskHandlers.GetValueOrDefault(CommandRisk.FileDeletion);

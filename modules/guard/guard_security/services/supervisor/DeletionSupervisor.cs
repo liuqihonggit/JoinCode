@@ -3,7 +3,7 @@ namespace Core.Security.Services;
 /// <summary>
 /// 删除主管 — 读取事实、开关快照、项目记忆与审核规范后判定是否允许删除（ADR 0214）。
 /// <para>
-/// 只做判定，不执行工具、不读写文件。模型不可用/超时/解析失败返回 <see langword="null"/>，
+/// 只做判定，不执行工具；只读写 <c>.jcc/supervisor</c> 记忆。模型不可用/超时/解析失败返回 <see langword="null"/>，
 /// 由调用方按回落策略处理（结构化删除放行、shell 删除拒绝）。
 /// </para>
 /// </summary>

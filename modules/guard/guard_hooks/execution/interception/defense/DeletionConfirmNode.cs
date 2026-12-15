@@ -1,9 +1,9 @@
 namespace Core.Hooks.Execution.Interception.Defense;
 
 /// <summary>
-/// 删除二阶段确认 node — 任何删除命令只要带有嫌疑信号（非空 / 容量超阈 / 递归强制 /
-/// 路径截断 / 祖先关系 / 容量不可核验），第一轮拒绝并回显<see cref="DeletionFacts"/>客观事实 +
-/// 确认码，要求 AI 原样重发命令并附 argv hash；第二轮逐字相等且 hash 匹配才放行（ADR 0211 §2.4）。
+/// 删除确认 node — 任何删除命令只要带有嫌疑信号（非空 / 容量超阈 / 递归强制 /
+/// 路径截断 / 祖先关系 / 容量不可核验），先回显<see cref="DeletionFacts"/>客观事实 +
+/// 确认码；hash 只防参数漂移，最终必须由人类 Ask 授权（TASK265 / ADR 0214）。
 /// <para>
 /// 与 ADR 0171 单次执行票据的区别：本 node 在 Bash 防御链内，不受票据短路；第二轮必须重新过链。
 /// 与 ADR 0113 argv-hash node 的关系：复用 <see cref="ArgvHashNode"/> 的 hash 算法（防意图反推），

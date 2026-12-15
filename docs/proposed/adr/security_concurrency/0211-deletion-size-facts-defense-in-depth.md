@@ -2,6 +2,7 @@
 
 - 状态：proposed
 - 日期：2026-12-14
+- 复核（2026-12-16）：§2.4 的“hash 匹配即放行”已被 TASK265 / ADR 0214 取代（hash 只防漂移）；§2.3 的 `IWrittenPathRegistry` 未实现；当前实现以 ADR 0213/0214 为准。
 - 决策者：用户（2026-12-14 明确三点诉求）+ AI
 - 关联：[ADR 0047](../../../implemented/adr/security_concurrency/0047-unified-danger-level-classification.md)（五级分级）、[ADR 0113](../../../implemented/adr/data_core_selection/0113-mtp-perturbation-bash-defense.md)（argv hash 二次确认）、[ADR 0139](../../../implemented/adr/security_concurrency/0139-permission-pipeline-path-boundary-shortcircuit.md)（管道短路）、[ADR 0168](../../../implemented/adr/security_concurrency/0168-cli-tool-central-authorization-and-parameter-policy.md)（参数策略）、[ADR 0171](../../../implemented/adr/security_concurrency/0171-permission-allow-once-execution-ticket.md)（单次执行票据）、[ADR 0196](../../../implemented/adr/security_concurrency/0196-security-critical-fail-closed.md)（安全 fail-closed）、[ADR 0207](../../../implemented/adr/engineering_ci_test/0207-ai-guided-diagnostics-contract.md)（AI 引导式诊断契约）、[ADR 0095](../../../implemented/adr/script_path_validation/0095-unified-path-normalizer.md)（路径归一化）
 

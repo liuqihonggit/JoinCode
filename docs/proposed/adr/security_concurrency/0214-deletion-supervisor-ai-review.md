@@ -1,6 +1,6 @@
 # 0214 — 删除主管 AI：把开关与提示词交给主管模型判定，代码只保留不可协商硬闸
 
-- 状态：已实施（TASK272；主管审核 + PowerShell 直拦 + 项目记忆 + Bypass 放行）
+- 状态：proposed（代码已落地；TASK272 主管审核 + PowerShell 直拦 + 项目记忆，主管真机待可用模型）
 - 日期：2026-12-16
 - 决策者：用户（2026-12-16：「把不同的开关和提示词给主管 AI，让他根据实际情况来操作执行 AI」「遇到 powershell 也可以直接拦截，毕竟 win 沙箱很难，很多都是裸跑」）+ AI
 - 关联：[ADR 0213](./0213-execution-tool-registry-and-feature-flag-yaml.md)（执行工具注册与开关）、[ADR 0211](./0211-deletion-size-facts-defense-in-depth.md)（删除容量事实）、[ADR 0163](./0163-ai-permission-judge-and-autonomous-mode.md)（AI 权限判定）、[ADR 0215](../architecture/0215-state-machine-backtrack-cancel-resume.md)（状态机回退/取消/恢复）、[ADR 0008](../../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)
@@ -22,22 +22,25 @@ flowchart TD
     classDef exec fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20;
     classDef review fill:#e3f2fd,stroke:#1565c0,color:#0d47a1;
 
-    U["删除请求<br/>delete_path / file_delete / shell"] --> PRE{"只读预览 dry_run？"}
+    U["删除请求<br/>delete_path / file_delete"] --> PRE{"只读预览 dry_run？"}
     PRE -->|"是"| EXEC_PREVIEW["放行：只枚举与计量"]
     PRE -->|"否"| HARD{"不可协商硬闸<br/>盘根 / ReparsePoint / 枚举不完整<br/>数据库 / .git / 敏感目录 / 超阈"}
     HARD -->|"命中"| NO1["不删：硬闸阻断"]
     HARD -->|"通过"| PS{"是 PowerShell 删除命令？"}
-    PS -->|"是"| NO2["不删：PowerShell 直拦<br/>引导 delete_path / Python"]
+    PS -->|"是"| NO2["不删：PowerShell 直拦<br/>引导 delete_path"]
     PS -->|"否"| MODE{"权限模式"}
 
     MODE -->|"Ask / Auto / Plan"| HUMAN["既有流程：人类确认或自动拒绝"]
     MODE -->|"Bypass / Unattended"| SUP{"主管 AI 审核<br/>事实 + 意图 + 开关 + 记忆 + 提示词"}
-    SUP -->|"approve"| EXEC["执行删除<br/>打 AiSupervisor 票据"]
-    SUP -->|"reject / needPreview"| NO3["不删：回显理由与建议"]
+    SUP -->|"approve"| EXEC["执行删除<br/>记录 DeletionApprovalKind.Supervisor"]
+    SUP -->|"reject"| NO3["不删：回显理由与建议"]
+    SUP -->|"needPreview"| PREVIEW["回到 Preview：回显事实与指纹"]
     SUP -->|"不可用（无模型/超时/解析失败）"| FB{"结构化删除工具？"}
     FB -->|"delete_path / file_delete"| EXEC
     FB -->|"shell"| NO4["不删：引导改用 delete_path"]
 ```
+
+> shell 删除不进入主管：`bash` 由 `DeletionConfirmNode` 硬闸 + Ask 授权处理，`powershell / powershell_script` 由宿主一律直拦。此图只覆盖结构化删除工具。
 
 ## 3. 主管输入契约
 
@@ -45,16 +48,13 @@ flowchart TD
 
 | 字段 | 来源 | 说明 |
 |------|------|------|
-| `ToolName` | 权限上下文 | delete_path / file_delete / bash / powershell |
-| `TargetPath` | 检测器或工具参数 | 解析后的绝对路径 |
-| `Arguments` | 权限上下文 | 白名单摘要字段，禁止正文/密钥 |
-| `Facts` | `DeletionFactsProvider` | 容量/文件数/目录数/ReparsePoint/完整性/编译产物 |
-| `ProjectRoot` | `IFileSystem.GetCurrentDirectory()` | 目标是否在项目内 |
-| `IsWithinProject` | 路径比较 | 项目外目标更严格 |
-| `MixedProjectHints` | 项目根探测 | 多 `.sln`/`.csproj`/`native_*` 目录，提示混合工程 |
-| `Flags` | `FeatureFlagCatalog` | `DeletionSoftDelete` / `DeletionProtectSystemPaths` + 6 阈值 |
-| `Memory` | `.jcc/supervisor/` | 最近决策摘要 + 项目备注 |
-| `Rules` | `resources/guard/deletion_supervisor.yml` | 系统提示词与审核清单 |
+| `ToolName` | 工具层 | `delete_path` / `file_delete` |
+| `Facts` | `DeletionFactsProvider` / `DeletionPlan` | 容量/文件数/目录数/ReparsePoint/完整性/编译产物/指纹 |
+| `Reason` | 工具参数 | 删除原因（不可信数据） |
+| `ArgumentsSummary` | 工具层 | 路径/recursive/dry_run 白名单摘要，禁止正文/密钥 |
+| `CommandSummary` / `IsShellCommand` | 预留 | shell 主管通道预留字段，当前不填充 |
+
+项目根、`IsWithinProject`、系统临时目录、混合工程提示、开关快照、记忆与审核规则由 `DeletionSupervisor` 读取后拼进提示词，不再伪装成 DTO 字段。
 
 ## 4. 主管输出契约
 
@@ -79,7 +79,7 @@ flowchart TD
 ## 6. 项目记忆（主管自己的记忆文档）
 
 - `.jcc/supervisor/deletion-decisions.jsonl`：每次决策一条（时间、工具、目标、事实摘要、开关快照、verdict、reason、note），供下次审核读取最近 20 条。
-- `.jcc/supervisor/deletion-notes.md`：主管追加的项目级经验（如"混合工程 native_gui 的 build 不要删"），上限 200 行 / 64 KiB，写入前去重。
+- `.jcc/supervisor/deletion-notes.md`：主管追加的项目级经验（如"混合工程 native_gui 的 build 不要删"），上限 65536 字符 / 最近 200 行，写入前去重。
 - 两文件均在 `.jcc/` 下（运行时数据，不入库）。
 
 ## 7. 失败与回退

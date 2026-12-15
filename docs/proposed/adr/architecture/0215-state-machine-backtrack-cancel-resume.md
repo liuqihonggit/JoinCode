@@ -1,6 +1,6 @@
 # 0215 — 状态机必须声明回退、取消与恢复（禁止单向死链）
 
-- 状态：已实施（规矩 + `DeletionJob` 首个落地）
+- 状态：proposed（DeletionJob 已落地 Backtrack/Cancel/Expired；Resume 持久化未实现）
 - 日期：2026-12-16
 - 决策者：用户（2026-12-16：「任何状态机都要有回退和退出策略，避免控制 AI 的行为死板，尤其是 ToT 也有相关设计，宁可回头和中断继续，也不要错误扩大造成污染」）+ AI
 - 关联：[ADR 0214](../security_concurrency/0214-deletion-supervisor-ai-review.md)（删除主管）、TASK257（删除作业状态机）
@@ -34,15 +34,17 @@ Draft → Evaluated → Preview
                   → AwaitingApproval ─┐
                   → AwaitingSelfConfirm ─┴→ Approved → Executing → Verified/Partial/Failed
                   → Rejected
-任意非终态 → Cancelled
+执行前非终态 → Cancelled；AwaitingApproval → Expired（授权超时）
 AwaitingApproval / AwaitingSelfConfirm / Rejected → Preview（Backtrack）
 ```
 
-- `MarkBackToPreview(reason)`：回到只读观察态，允许重新看事实后重试。
-- `MarkCancelled(reason)`：任何非终态可取消；取消后不得再进入 Executing。
+- `MarkBackToPreview(reason)`：回到只读观察态，允许重新看事实后重试；已用于指纹不一致与主管 `needPreview`。
+- `MarkCancelled(reason)`：执行前非终态可取消；取消后不得再进入 Executing。`Executing` 不可取消，只能走 `Partial/Failed` 并报告残留（原子删除无法安全中断）。
+- `MarkExpired(reason)`：授权 ticket 超时终态；`Expired` 与 `Cancelled/Verified/Partial/Failed` 一样禁止再次取消。
 - 已执行（Executing）后不提供回退到 Preview：副作用已发生，只能走 Partial/Failed 并报告残留。
+- `Resume`：当前未做持久化作业，下一次工具调用会新建 `DeletionJob`；长任务恢复仍待 TASK257 阶段三。
 
 ## 4. 验收
 
-- 单测覆盖：Backtrack 后能重新批准并执行；Cancel 后不能再执行；非法回退（Executing→Preview）抛错。
+- 单测覆盖：Backtrack 后能重新批准并执行；Cancel 后不能再执行；Expired 不能再取消；非法回退（Executing→Preview）抛错。
 - 文档：新状态机设计必须附本节的三类边表格，缺失不通过评审。

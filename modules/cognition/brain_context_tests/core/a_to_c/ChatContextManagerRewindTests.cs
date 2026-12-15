@@ -112,6 +112,16 @@ public sealed class ChatContextManagerRewindTests {
     }
 
     [Fact]
+    public async Task RewindToMessageIndex_EmptyHistory_ReportsNothingToRewind() {
+        await using var sut = CreateSut();
+
+        var result = await sut.RewindToMessageIndexAsync(1).ConfigureAwait(true);
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Be("当前没有可撤回的对话", "空会话不应报技术性的 [0, 0] 索引范围");
+    }
+
+    [Fact]
     public async Task RewindToMessageIndex_PreservesPrefixOfOriginalMessages() {
         var sut = await BuildMultiTurnContextAsync().ConfigureAwait(true);
         var originalMessages = await sut.GetMessageListAsync().ConfigureAwait(true);

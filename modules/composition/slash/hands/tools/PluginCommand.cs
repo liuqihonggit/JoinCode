@@ -172,6 +172,7 @@ public sealed class PluginCommand : ChatCommandBase {
             || pluginManager.LoadedExternalPluginNames.Contains(name, StringComparer.OrdinalIgnoreCase);
         if (!known) {
             TerminalHelper.WriteLine($"插件 '{name}' 未加载");
+            TerminalHelper.WriteLine("使用 /plugin list 查看当前已加载的插件");
             return ChatCommandResult.Continue();
         }
 
@@ -227,6 +228,7 @@ public sealed class PluginCommand : ChatCommandBase {
 
         if (!pluginManager.IsPluginLoaded(name)) {
             TerminalHelper.WriteLine($"插件 '{name}' 未加载");
+            TerminalHelper.WriteLine("使用 /plugin list 查看当前已加载的插件");
             return ChatCommandResult.Continue();
         }
 

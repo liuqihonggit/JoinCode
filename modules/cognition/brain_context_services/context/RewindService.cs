@@ -36,9 +36,11 @@ internal sealed class RewindService : IRewindService {
 
     /// <inheritdoc />
     public RewindResult RewindToMessageIndex(int messageIndex, string? sessionId) {
-        if (messageIndex < 0 || messageIndex > _sessionStore.CountOf(sessionId)) {
-            return RewindResult.Fail(
-                $"消息索引 {messageIndex} 超出范围 [0, {_sessionStore.CountOf(sessionId)}]");
+        var count = _sessionStore.CountOf(sessionId);
+        if (messageIndex < 0 || messageIndex > count) {
+            return RewindResult.Fail(count == 0
+                ? "当前没有可撤回的对话"
+                : $"消息索引 {messageIndex} 超出范围 [0, {count}]");
         }
 
         var removed = _sessionStore.TruncateTo(messageIndex, sessionId);

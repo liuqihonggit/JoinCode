@@ -199,6 +199,7 @@ public sealed class PluginCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("插件 'ghost' 未加载");
+        output.Should().Contain("使用 /plugin list 查看当前已加载的插件");
         manager.Verify(m => m.UnloadPluginAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -253,6 +254,7 @@ public sealed class PluginCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("插件 'ghost' 未加载");
+        output.Should().Contain("使用 /plugin list 查看当前已加载的插件", "拼错插件名时要给出查看已加载插件的下一步");
         output.Should().NotContain("已禁用插件");
         configMock.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
             "不存在的插件不能写进 disabledPlugins");
